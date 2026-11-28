@@ -681,33 +681,36 @@ private theorem completedHeckeL_order_reflect (χ : U[F]) (s : ℂ) :
   rw [e, meromorphicOrderAt_mul_of_ne_zero (hε.analyticAt s) (hne s)] at ho
   exact ho
 
-/-- Paper: Theorem 12.5.1.1, pp. 519–520. A right-hand nonvanishing margin for
-every character trivial on the norm section excludes the completed exterior zeros
-at any strictly larger width.
-Deviation: Nonvanishing of the shifted regularized finite functions is the hypothesis. -/
-theorem isEmpty_exteriorZeros_of_shiftedRegularizedFiniteHeckeL
+private theorem isEmpty_exteriorZeros_of_shiftedRegularizedFiniteHeckeL_on_strip
     (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
     {a α : ℝ} (ha : 0 ≤ a) (haα : a < α)
     (hr : ∀ (χ : U[F]), (∀ t, χ (τ t) = 1) →
       ∃ L : ℂ → ℂ, MeromorphicNFOn L univ ∧
         (∀ s : halfPlane, L s = finiteHeckeL χ s) ∧
-        ∀ z : ℂ, a < z.re → shiftedRegularizedFiniteHeckeL χ L z ≠ 0) :
+        ∀ z : ℂ, a < z.re → z.re < 1 / 2 → shiftedRegularizedFiniteHeckeL χ L z ≠ 0) :
     IsEmpty {p : {χ : U[F] // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
       0 < MeromorphicOn.divisor (continuedCompletedHeckeL p.1.val) univ p.2 ∧
         α ≤ |p.2.re - 1 / 2|} := by
   have hright (χ : U[F]) (hχ : ∀ t, χ (τ t) = 1) (s : ℂ)
       (hs : a < s.re - 1 / 2) : meromorphicOrderAt (continuedCompletedHeckeL χ) s ≤ 0 := by
+    by_contra! hS
+    obtain ⟨hC, hEq⟩ := continuedCompletedHeckeL_spec χ
+    have hlt : s.re < 1 :=
+      completedHeckeL_continuation_zeros χ _ hC hEq (by linarith) hS
     obtain ⟨L, hL, hSeries, hn⟩ := hr χ hχ
     let z := s - (1 / 2 : ℂ)
     have he : z + 1 / 2 = s := sub_add_cancel s _
     have hza : a < z.re := by
       simpa [z, Complex.sub_re, Complex.div_re] using hs
     have hz : -(1 / 2) < z.re := by linarith
+    have hzu : z.re < 1 / 2 := by
+      norm_num [z, Complex.sub_re, Complex.div_re]
+      linarith
     have hAz := shiftedRegularizedFiniteHeckeL_analyticOnNhd τ hτ χ hχ L hL hSeries z hz
-    have h0 := hAz.meromorphicNFAt.meromorphicOrderAt_eq_zero_iff.mpr (hn z hza)
+    have h0 := hAz.meromorphicNFAt.meromorphicOrderAt_eq_zero_iff.mpr (hn z hza hzu)
     have hord := shiftedRegularizedFiniteHeckeL_order_pos_iff τ hτ χ hχ L hL hSeries hz
     rw [he, h0] at hord
-    exact le_of_not_gt fun h ↦ (lt_irrefl _ (hord.mpr h))
+    exact lt_irrefl _ (hord.mpr hS)
   refine ⟨fun ⟨⟨⟨χ, hχ⟩, s⟩, hs, hfar⟩ ↦ ?_⟩
   have hspec := continuedCompletedHeckeL_spec χ
   have hpos : 0 < meromorphicOrderAt (continuedCompletedHeckeL χ) s := by
@@ -727,6 +730,25 @@ theorem isEmpty_exteriorZeros_of_shiftedRegularizedFiniteHeckeL
     apply hpos.not_ge (hright χ⁻¹ hχinv (1 - s) _)
     simp only [Complex.sub_re, Complex.one_re]
     linarith
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. A right-hand nonvanishing margin for
+every character trivial on the norm section excludes the completed exterior zeros
+at any strictly larger width.
+Deviation: Nonvanishing of the shifted regularized finite functions is the hypothesis. -/
+theorem isEmpty_exteriorZeros_of_shiftedRegularizedFiniteHeckeL
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    {a α : ℝ} (ha : 0 ≤ a) (haα : a < α)
+    (hr : ∀ (χ : U[F]), (∀ t, χ (τ t) = 1) →
+      ∃ L : ℂ → ℂ, MeromorphicNFOn L univ ∧
+        (∀ s : halfPlane, L s = finiteHeckeL χ s) ∧
+        ∀ z : ℂ, a < z.re → shiftedRegularizedFiniteHeckeL χ L z ≠ 0) :
+    IsEmpty {p : {χ : U[F] // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL p.1.val) univ p.2 ∧
+        α ≤ |p.2.re - 1 / 2|} := by
+  apply isEmpty_exteriorZeros_of_shiftedRegularizedFiniteHeckeL_on_strip τ hτ ha haα
+  intro χ hχ
+  obtain ⟨L, hL, hSeries, hn⟩ := hr χ hχ
+  exact ⟨L, hL, hSeries, fun z hz _ ↦ hn z hz⟩
 
 private theorem shiftedRegularizedFiniteHeckeL_ne_zero_of_half_lt_re
     (χ : U[F]) (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ)
@@ -913,16 +935,21 @@ theorem heckeRieszNegativeMass_iff_primeNorm (χ : U[F]) {a : ℝ} (ha : 0 < a) 
     change f Y = g Y + (f Y - g Y)
     ring
 
-private theorem shiftedRegularizedFiniteHeckeL_ne_zero_of_heckeRieszControl
+open Classical in
+private theorem shiftedRegularizedFiniteHeckeL_real_logDerivData
     (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
     (χ : U[F]) (hχ : ∀ t, χ (τ t) = 1)
     (L Ldual : ℂ → ℂ) (hL : MeromorphicNFOn L univ)
     (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
     (hLdual : MeromorphicNFOn Ldual univ)
     (hSeriesDual : ∀ s : halfPlane, Ldual s = finiteHeckeL χ⁻¹ s)
-    {a : ℝ} (ha : 0 ≤ a) (ha' : a < 1 / 2)
-    (hBound : HeckeRieszLowerBound χ a ∨ HeckeRieszNegativeMass χ a)
-    {z : ℂ} (hz : a < z.re) : shiftedRegularizedFiniteHeckeL χ L z ≠ 0 := by
+    {a : ℝ} (ha : 0 ≤ a) (ha' : a < 1 / 2) :
+    let ε : ℝ := if χ = 1 then 1 else 0
+    let Z := shiftedRegularizedFiniteHeckeL χ L * shiftedRegularizedFiniteHeckeL χ⁻¹ Ldual
+    AnalyticOnNhd ℂ Z {w | a < w.re} ∧ (∃ w : ℂ, a < w.re ∧ Z w ≠ 0) ∧
+      ∀ w : ℂ, 1 / 2 < w.re →
+        LSeriesHasSum (fun n ↦ (realHeckeLogDerivCoefficient χ n : ℂ)) (1 / 2 + w)
+          (-logDeriv Z w / 2 + (ε : ℂ) / (w - 1 / 2)) := by
   classical
   let ε : ℝ := if χ = 1 then 1 else 0
   let Z₁ := shiftedRegularizedFiniteHeckeL χ L
@@ -968,6 +995,29 @@ private theorem shiftedRegularizedFiniteHeckeL_ne_zero_of_heckeRieszControl
     · simp only [ε, hχ₀, ite_true, Complex.ofReal_one]
       ring
     · simp [ε, hχ₀]
+  refine ⟨hZ, hZ0, fun w hw ↦ ?_⟩
+  have h := hS w hw
+  have e := h.LSeries_eq.symm.trans (hLog w hw)
+  exact e ▸ h
+
+private theorem shiftedRegularizedFiniteHeckeL_ne_zero_of_heckeRieszControl
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U[F]) (hχ : ∀ t, χ (τ t) = 1)
+    (L Ldual : ℂ → ℂ) (hL : MeromorphicNFOn L univ)
+    (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
+    (hLdual : MeromorphicNFOn Ldual univ)
+    (hSeriesDual : ∀ s : halfPlane, Ldual s = finiteHeckeL χ⁻¹ s)
+    {a : ℝ} (ha : 0 ≤ a) (ha' : a < 1 / 2)
+    (hBound : HeckeRieszLowerBound χ a ∨ HeckeRieszNegativeMass χ a)
+    {z : ℂ} (hz : a < z.re) : shiftedRegularizedFiniteHeckeL χ L z ≠ 0 := by
+  classical
+  let ε : ℝ := if χ = 1 then 1 else 0
+  let Z₁ := shiftedRegularizedFiniteHeckeL χ L
+  let Z₂ := shiftedRegularizedFiniteHeckeL χ⁻¹ Ldual
+  obtain ⟨hZ, hZ0, hS⟩ :=
+    shiftedRegularizedFiniteHeckeL_real_logDerivData τ hτ χ hχ
+      L Ldual hL hSeries hLdual hSeriesDual ha ha'
+  have hLog (w : ℂ) (hw : 1 / 2 < w.re) := (hS w hw).LSeries_eq
   have hne : (Z₁ * Z₂) z ≠ 0 := by
     rcases hBound with ⟨C, hC⟩ | hNeg
     · exact ne_zero_of_realDirichletRieszMean_lower_bound (realHeckeLogDerivCoefficient χ)
@@ -1073,6 +1123,65 @@ theorem traceFormula_exteriorZeros_of_heckePrimeNormRieszNegativeMass
     (isEmpty_exteriorZeros_of_heckeRieszControl τ hτ ha.le ha' (hlt.trans_le (min_le_left _ _))
       (fun χ hχ ↦ Or.inr ((heckeRieszNegativeMass_iff_primeNorm χ ha).mpr
         (hNeg χ hχ a ha ha')))) φ hφ
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. A compact signed ideal band with
+finite weighted negative mass suffices for the exact exterior cancellation.
+Reconstruction: The kernel is filtered by two shifted derivatives to cancel
+the principal terms in the logarithmic derivative series (B.7.1.1), p. 643.
+Deviation: The weighted negative mass is an extra arithmetic hypothesis. -/
+theorem traceFormula_exteriorZeros_of_filteredHeckeBandNegativeMass
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    {K : ℝ → ℝ} (hK : ContDiff ℝ 2 K) (hKs : HasCompactSupport K)
+    (hK₀ : ∀ y ≤ 0, K y = 0)
+    (hKpos : ∀ x : ℝ, 0 < x →
+      0 < (bilateralLaplace (fun y ↦ (K y : ℂ)) (-(x : ℂ))).re)
+    (hKne : ∀ z : ℂ, 0 < z.re → z.re < 1 / 2 →
+      bilateralLaplace (fun y ↦ (K y : ℂ)) (-z) ≠ 0)
+    (hNeg : ∀ (χ : U[F]), (∀ t, χ (τ t) = 1) →
+      ∀ a : ℝ, 0 < a → a < 1 / 2 →
+        IntegrableOn (fun Y : ℝ ↦ max 0 (-(realDirichletBand (realHeckeLogDerivCoefficient χ)
+          (iteratedShiftedDerivKernel (1 / 2) K) Y)) * Real.exp (-a * Y)) (Ioi 0))
+    (φ : BruhatCompactSupport C[F]) (hφ : ∀ g : normOne, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α) : HasSum (fun z : extZeros(τ, α) ↦ extTerm(φ, z)) 0 := by
+  classical
+  obtain ⟨a, ha, hlt⟩ := exists_between (lt_min hα (by norm_num : (0 : ℝ) < 1 / 2))
+  have ha' : a < 1 / 2 := hlt.trans_le (min_le_right _ _)
+  let K₂ := iteratedShiftedDerivKernel (1 / 2) K
+  let B (w : ℂ) := bilateralLaplace (fun y ↦ (K y : ℂ)) (-w)
+  let B₂ (w : ℂ) := bilateralLaplace (fun y ↦ (K₂ y : ℂ)) (-w)
+  obtain ⟨hKC, hK₂s, hK₂₀⟩ := iterated_shifted_deriv_real_compact_and_causal
+    (1 / 2) hK hKs hK₀
+  have hB (w : ℂ) : B₂ w = (w - 1 / 2) ^ 2 * B w := by
+    simpa only [B₂, B, K₂, Complex.ofReal_div, Complex.ofReal_one, Complex.ofReal_ofNat]
+      using bilateralLaplace_iterated_shifted_deriv_real_compact (1 / 2) hK hKs w
+  have hBpole : B₂ (1 / 2) = 0 := by rw [hB, sub_self]; simp
+  have hBpos (x : ℝ) (hx : a < x) : B₂ x = 0 ∨ 0 < (B₂ x).re := by
+    by_cases h : x = 1 / 2
+    · left
+      simpa only [h, Complex.ofReal_div, Complex.ofReal_one, Complex.ofReal_ofNat] using hBpole
+    · right
+      rw [hB, show (x : ℂ) - 1 / 2 = ((x - 1 / 2 : ℝ) : ℂ) by push_cast; rfl,
+        ← Complex.ofReal_pow, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
+      exact mul_pos (sq_pos_of_ne_zero (sub_ne_zero.mpr h)) (hKpos x (ha.trans hx))
+  refine (hasSum_exteriorZeros_iff_isEmpty τ hτ α).mpr
+    (isEmpty_exteriorZeros_of_shiftedRegularizedFiniteHeckeL_on_strip τ hτ ha.le
+      (hlt.trans_le (min_le_left _ _)) ?_) φ hφ
+  intro χ hχ
+  obtain ⟨L, hL, hSeries⟩ := finiteHeckeL_exists_continuation χ
+  obtain ⟨Ldual, hLdual, hSeriesDual⟩ := finiteHeckeL_exists_continuation χ⁻¹
+  obtain ⟨hZ, hZ0, hS⟩ :=
+    shiftedRegularizedFiniteHeckeL_real_logDerivData τ hτ χ hχ
+      L Ldual hL hSeries hLdual hSeriesDual ha.le ha'
+  refine ⟨L, hL, hSeries, ?_⟩
+  intro z hz hzu
+  apply left_ne_zero_of_mul (b := shiftedRegularizedFiniteHeckeL χ⁻¹ Ldual z)
+  have hz' : z ≠ 1 / 2 := fun e ↦ (ne_of_lt hzu) (by simpa using congrArg Complex.re e)
+  have hn : B₂ z ≠ 0 := by
+    rw [hB]
+    exact mul_ne_zero (pow_ne_zero _ (sub_ne_zero.mpr hz')) (hKne z (ha.trans hz) hzu)
+  exact ne_zero_of_realDirichletBand_integrable_negative_part (realHeckeLogDerivCoefficient χ)
+    hKC hK₂s hK₂₀ ha' (fun w hw ↦ (hS w hw).summable) (fun _ ↦ rfl)
+    hBpole hBpos (hNeg χ hχ a ha ha') hZ hZ0 (fun w hw ↦ (hS w hw).LSeries_eq) hz hn
 
 end HeckeRiesz
 

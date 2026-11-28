@@ -410,18 +410,17 @@ theorem tendsto_sub_mul_logDeriv_of_meromorphicOrderAt_eq_int
   rw [hl, logDeriv_mul w hpne hj hdp hd.differentiableAt, hlogp]
   field_simp
 
-/-- If a negative logarithmic derivative has a positive Laplace representation
-up to an analytic correction, its analytic underlying function has no zeros
-where the coefficient is nonzero. Positivity of the coefficient on the real
-axis excludes negative residues there. -/
-theorem ne_zero_of_positive_laplace_logDeriv
+/-- A positive Laplace transform excludes zeros detected by the coefficient of a
+negative logarithmic derivative. At a real zero of the coefficient the product
+has a removable singularity, so only nonzero coefficients need strict positivity. -/
+theorem ne_zero_of_positive_laplace_logDeriv_of_positive_or_zero
     {X : Type*} [MeasurableSpace X] (μ : Measure X) (T : X → ℝ)
     (hT : Measurable T) (hT₀ : ∀ x, 0 ≤ T x) {a b : ℝ}
     (hab : a < b) (hM : Integrable (fun y ↦ Real.exp (-b * T y)) μ)
     {Z A E : ℂ → ℂ} (hZ : AnalyticOnNhd ℂ Z {w | a < w.re})
     (hZ₀ : ∃ w : ℂ, a < w.re ∧ Z w ≠ 0)
     (hA : AnalyticOnNhd ℂ A {w | a < w.re})
-    (hApos : ∀ x : ℝ, a < x → 0 < (A (x : ℂ)).re)
+    (hApos : ∀ x : ℝ, a < x → A (x : ℂ) = 0 ∨ 0 < (A (x : ℂ)).re)
     (hE : AnalyticOnNhd ℂ E {w | a < w.re})
     (heq : EqOn (fun w ↦ -A w * logDeriv Z w + E w)
       (fun w ↦ ∫ y, Complex.exp (-w * (T y : ℂ)) ∂μ) {w | b < w.re})
@@ -447,41 +446,63 @@ theorem ne_zero_of_positive_laplace_logDeriv
     let qₓ : ℂ := (x : ℂ)
     have hxU : qₓ ∈ U := by simpa [qₓ, U] using hx
     by_cases hzx : Z qₓ = 0
-    · right
-      obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.mp (hZnt qₓ hxU)
-      have hnpos : 0 < n := by simpa only [← hn, WithTop.coe_pos] using hZpos qₓ hxU hzx
-      have hRes := tendsto_sub_mul_logDeriv_of_meromorphicOrderAt_eq_int (hZm qₓ hxU) hn.symm
-      have hAt : Tendsto (fun w : ℂ ↦ -A w) (𝓝[≠] qₓ) (𝓝 (-A qₓ)) :=
-        (hA qₓ hxU).neg.continuousAt.continuousWithinAt.tendsto
-      have hEt : Tendsto (fun w : ℂ ↦ (w - qₓ) * E w) (𝓝[≠] qₓ) (𝓝 0) := by
-        have hcont : AnalyticAt ℂ (fun w : ℂ ↦ (w - qₓ) * E w) qₓ :=
-          (by fun_prop : AnalyticAt ℂ (fun w : ℂ ↦ w - qₓ) qₓ).mul (hE qₓ hxU)
-        simpa only [sub_self, zero_mul] using hcont.continuousAt.continuousWithinAt.tendsto
-      have hlim : Tendsto (fun w : ℂ ↦ (w - qₓ) * G w) (𝓝[≠] qₓ)
-          (𝓝 (-A qₓ * (n : ℂ))) := by
-        have h := (hAt.mul hRes).add hEt
-        refine (by simpa only [add_zero] using h :
-          Tendsto (fun w : ℂ ↦ -A w * ((w - qₓ) * logDeriv Z w) + (w - qₓ) * E w)
-            (𝓝[≠] qₓ) (𝓝 (-A qₓ * (n : ℂ)))).congr' (Eventually.of_forall fun w ↦ ?_)
-        dsimp only [G]
-        ring
-      have hmap : Tendsto Complex.ofReal (𝓝[>] x) (𝓝[≠] qₓ) := by
-        refine tendsto_nhdsWithin_iff.mpr
-          ⟨Complex.continuous_ofReal.continuousAt.tendsto.mono_left nhdsWithin_le_nhds, ?_⟩
-        filter_upwards [self_mem_nhdsWithin (a := x) (s := Ioi x)] with y hy
-        simpa [qₓ] using (show x < y from hy).ne'
-      have hneg : (-A qₓ * (n : ℂ)).re < 0 := by
-        have hnreal : (0 : ℝ) < (n : ℝ) := by exact_mod_cast hnpos
-        simpa only [neg_mul, Complex.neg_re, Complex.mul_re, Complex.intCast_re,
-          Complex.intCast_im, mul_zero, sub_zero, neg_lt_zero] using mul_pos (hApos x hx) hnreal
-      have hneg' := (Complex.continuous_re.continuousAt.tendsto.comp (hlim.comp hmap)).eventually
-        (eventually_lt_nhds hneg)
-      filter_upwards [hneg', self_mem_nhdsWithin (a := x) (s := Ioi x)] with y hy hyx
-      change (((y : ℂ) - qₓ) * G (y : ℂ)).re < 0 at hy
-      have hy' : (y - x) * (G (y : ℂ)).re < 0 := by
-        simpa only [qₓ, Complex.mul_re, Complex.sub_re, Complex.sub_im, Complex.ofReal_re,
-          Complex.ofReal_im, sub_self, zero_mul, sub_zero] using hy
-      exact neg_of_mul_neg_right hy' (sub_nonneg.mpr hyx.le)
+    · rcases hApos x hx with hvanish | hpositive
+      · left
+        have hAo : 0 < meromorphicOrderAt (-A) qₓ := by
+          apply (tendsto_zero_iff_meromorphicOrderAt_pos (hA qₓ hxU).neg.meromorphicAt).mp
+          have hAt : ContinuousWithinAt (-A) {qₓ}ᶜ qₓ :=
+            (hA qₓ hxU).neg.continuousAt.continuousWithinAt
+          simpa only [Pi.neg_apply, show A qₓ = 0 from hvanish, neg_zero] using hAt.tendsto
+        have hLog := meromorphicOrderAt_logDeriv_eq_neg_one
+          (hZpos qₓ hxU hzx).ne' (hZnt qₓ hxU)
+        have hProd : 0 ≤ meromorphicOrderAt ((-A) * logDeriv Z) qₓ := by
+          rw [meromorphicOrderAt_mul (hA qₓ hxU).neg.meromorphicAt (hZm qₓ hxU).logDeriv, hLog]
+          by_cases htop : meromorphicOrderAt (-A) qₓ = ⊤
+          · simp [htop]
+          · obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.mp htop
+            have hn' : (0 : ℤ) < n := by simpa only [← hn, WithTop.coe_pos] using hAo
+            rw [← hn]
+            exact WithTop.coe_nonneg.mpr (show 0 ≤ n + (-1) by omega)
+        change 0 ≤ meromorphicOrderAt (((-A) * logDeriv Z) + E) qₓ
+        exact (le_min hProd (hE qₓ hxU).meromorphicOrderAt_nonneg).trans
+          (meromorphicOrderAt_add
+            ((hA qₓ hxU).neg.meromorphicAt.mul (hZm qₓ hxU).logDeriv)
+            (hE qₓ hxU).meromorphicAt)
+      · right
+        obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.mp (hZnt qₓ hxU)
+        have hnpos : 0 < n := by simpa only [← hn, WithTop.coe_pos] using hZpos qₓ hxU hzx
+        have hRes := tendsto_sub_mul_logDeriv_of_meromorphicOrderAt_eq_int (hZm qₓ hxU) hn.symm
+        have hAt : Tendsto (fun w : ℂ ↦ -A w) (𝓝[≠] qₓ) (𝓝 (-A qₓ)) :=
+          (hA qₓ hxU).neg.continuousAt.continuousWithinAt.tendsto
+        have hEt : Tendsto (fun w : ℂ ↦ (w - qₓ) * E w) (𝓝[≠] qₓ) (𝓝 0) := by
+          have hcont : AnalyticAt ℂ (fun w : ℂ ↦ (w - qₓ) * E w) qₓ :=
+            (by fun_prop : AnalyticAt ℂ (fun w : ℂ ↦ w - qₓ) qₓ).mul (hE qₓ hxU)
+          simpa only [sub_self, zero_mul] using hcont.continuousAt.continuousWithinAt.tendsto
+        have hlim : Tendsto (fun w : ℂ ↦ (w - qₓ) * G w) (𝓝[≠] qₓ)
+            (𝓝 (-A qₓ * (n : ℂ))) := by
+          have h := (hAt.mul hRes).add hEt
+          refine (by simpa only [add_zero] using h :
+            Tendsto (fun w : ℂ ↦ -A w * ((w - qₓ) * logDeriv Z w) + (w - qₓ) * E w)
+              (𝓝[≠] qₓ) (𝓝 (-A qₓ * (n : ℂ)))).congr' (Eventually.of_forall fun w ↦ ?_)
+          dsimp only [G]
+          ring
+        have hmap : Tendsto Complex.ofReal (𝓝[>] x) (𝓝[≠] qₓ) := by
+          refine tendsto_nhdsWithin_iff.mpr
+            ⟨Complex.continuous_ofReal.continuousAt.tendsto.mono_left nhdsWithin_le_nhds, ?_⟩
+          filter_upwards [self_mem_nhdsWithin (a := x) (s := Ioi x)] with y hy
+          simpa [qₓ] using (show x < y from hy).ne'
+        have hneg : (-A qₓ * (n : ℂ)).re < 0 := by
+          have hnreal : (0 : ℝ) < (n : ℝ) := by exact_mod_cast hnpos
+          simpa only [neg_mul, Complex.neg_re, Complex.mul_re, Complex.intCast_re,
+            Complex.intCast_im, mul_zero, sub_zero, neg_lt_zero] using mul_pos hpositive hnreal
+        have hneg' := (Complex.continuous_re.continuousAt.tendsto.comp (hlim.comp hmap)).eventually
+          (eventually_lt_nhds hneg)
+        filter_upwards [hneg', self_mem_nhdsWithin (a := x) (s := Ioi x)] with y hy hyx
+        change (((y : ℂ) - qₓ) * G (y : ℂ)).re < 0 at hy
+        have hy' : (y - x) * (G (y : ℂ)).re < 0 := by
+          simpa only [qₓ, Complex.mul_re, Complex.sub_re, Complex.sub_im, Complex.ofReal_re,
+            Complex.ofReal_im, sub_self, zero_mul, sub_zero] using hy
+        exact neg_of_mul_neg_right hy' (sub_nonneg.mpr hyx.le)
     · left
       have hAnalytic : AnalyticAt ℂ G qₓ :=
         ((hA qₓ hxU).neg.mul ((hZ qₓ hxU).deriv.div (hZ qₓ hxU) hzx)).add (hE qₓ hxU)
@@ -500,6 +521,25 @@ theorem ne_zero_of_positive_laplace_logDeriv
   rw [meromorphicOrderAt_add_eq_left_of_lt (hE z hz).meromorphicAt
     (hN ▸ (show (-1 : WithTop ℤ) < 0 by decide).trans_le (hE z hz).meromorphicOrderAt_nonneg), hN] at hGord
   exact (by decide : ¬ (0 : WithTop ℤ) ≤ -1) hGord
+
+/-- If a negative logarithmic derivative has a positive Laplace representation
+up to an analytic correction, its analytic underlying function has no zeros
+where the coefficient is nonzero. Positivity of the coefficient on the real
+axis excludes negative residues there. -/
+theorem ne_zero_of_positive_laplace_logDeriv
+    {X : Type*} [MeasurableSpace X] (μ : Measure X) (T : X → ℝ)
+    (hT : Measurable T) (hT₀ : ∀ x, 0 ≤ T x) {a b : ℝ}
+    (hab : a < b) (hM : Integrable (fun y ↦ Real.exp (-b * T y)) μ)
+    {Z A E : ℂ → ℂ} (hZ : AnalyticOnNhd ℂ Z {w | a < w.re})
+    (hZ₀ : ∃ w : ℂ, a < w.re ∧ Z w ≠ 0)
+    (hA : AnalyticOnNhd ℂ A {w | a < w.re})
+    (hApos : ∀ x : ℝ, a < x → 0 < (A (x : ℂ)).re)
+    (hE : AnalyticOnNhd ℂ E {w | a < w.re})
+    (heq : EqOn (fun w ↦ -A w * logDeriv Z w + E w)
+      (fun w ↦ ∫ y, Complex.exp (-w * (T y : ℂ)) ∂μ) {w | b < w.re})
+    {z : ℂ} (hz : a < z.re) (hzA : A z ≠ 0) : Z z ≠ 0 :=
+  ne_zero_of_positive_laplace_logDeriv_of_positive_or_zero μ T hT hT₀ hab hM hZ hZ₀ hA
+    (fun x hx ↦ Or.inr (hApos x hx)) hE heq hz hzA
 
 open Complex in
 /-- An exponential lower bound gives a positive measure for the Laplace transform

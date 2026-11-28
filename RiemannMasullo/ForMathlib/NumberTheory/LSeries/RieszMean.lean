@@ -1,7 +1,7 @@
 module
 
 public import Mathlib.NumberTheory.LSeries.Basic
-public import RiemannMasullo.ForMathlib.Analysis.Fourier.StripLaplace
+public import RiemannMasullo.ForMathlib.NumberTheory.LSeries.DirichletBand
 import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 import Mathlib.MeasureTheory.Constructions.Polish.Basic
@@ -111,73 +111,28 @@ theorem integral_norm_shiftedRamp_mul_cexp {u : ℝ} (hu : 0 ≤ u) {z : ℂ} (h
 noncomputable def dirichletRieszMean (c : ℕ → ℂ) (Y : ℝ) : ℂ :=
   ∑' n : ℕ, LSeries.term c (1 / 2) n * (↑(max 0 (Y - Real.log n)) : ℂ)
 
-private theorem term_mul_exp_neg_log (c : ℕ → ℂ) (z : ℂ) (n : ℕ) :
-    LSeries.term c (1 / 2) n * Complex.exp (-z * (Real.log n : ℂ)) =
-      LSeries.term c (1 / 2 + z) n := by
-  by_cases h : n = 0
-  · simp [h]
-  have hn : 0 < (n : ℝ) := by exact_mod_cast Nat.pos_of_ne_zero h
-  have hn' : (n : ℂ) ≠ 0 := by exact_mod_cast h
-  rw [LSeries.term_of_ne_zero h, LSeries.term_of_ne_zero h, Complex.ofReal_log hn.le,
-    Complex.ofReal_natCast, Complex.cpow_def_of_ne_zero hn', Complex.cpow_def_of_ne_zero hn']
-  simp only [div_eq_mul_inv, ← Complex.exp_neg]
-  rw [mul_assoc, ← Complex.exp_add]
-  congr 2
-  ring
-
 /-- The weighted Riesz mean is integrable in the convergence half-plane, where its
 Laplace transform is the shifted Dirichlet series divided by `z ^ 2`. -/
 theorem integrable_and_bilateralLaplace_dirichletRieszMean (c : ℕ → ℂ) {z : ℂ}
     (hz : 0 < z.re) (hc : LSeriesSummable c (1 / 2 + z)) :
     Integrable (fun y : ℝ ↦ dirichletRieszMean c y * Complex.exp (-z * (y : ℂ))) ∧
       bilateralLaplace (dirichletRieszMean c) (-z) = LSeries c (1 / 2 + z) / z ^ 2 := by
-  let a (n : ℕ) := LSeries.term c (1 / 2) n
-  let g (n : ℕ) (y : ℝ) := a n *
-    ((↑(max 0 (y - Real.log n)) : ℂ) * Complex.exp (-z * (y : ℂ)))
-  have hi (n : ℕ) : Integrable (g n) :=
-    (integrable_shiftedRamp_mul_cexp (Real.log_natCast_nonneg n) hz).const_mul (a n)
-  have hnorm (n : ℕ) : (∫ y, ‖g n y‖) = ‖LSeries.term c (1 / 2 + z) n‖ / z.re ^ 2 := by
-    calc
-      _ = ‖a n‖ * (∫ y : ℝ, ‖(↑(max 0 (y - Real.log n)) : ℂ) *
-          Complex.exp (-z * (y : ℂ))‖) := by
-        simp_rw [g, norm_mul (a n), integral_const_mul]
-      _ = _ := by
-        rw [integral_norm_shiftedRamp_mul_cexp (Real.log_natCast_nonneg n) hz, ← term_mul_exp_neg_log]
-        simp only [a, norm_mul, Complex.norm_exp, Complex.mul_re, Complex.neg_re, Complex.ofReal_re,
-          Complex.ofReal_im, mul_zero, sub_zero, mul_div_assoc]
-  have hsum : Summable (fun n ↦ ∫ y, ‖g n y‖) := by
-    have hc' : Summable (LSeries.term c (1 / 2 + z)) := hc
-    simpa only [hnorm, div_eq_mul_inv] using hc'.norm.mul_right ((z.re ^ 2)⁻¹)
-  have hgmeas (n : ℕ) : AEMeasurable (fun y ↦ ‖g n y‖ₑ) := (hi n).1.eNorm
-  have hmass : (∫⁻ y, ∑' n, ‖g n y‖ₑ) < ∞ := by
-    rw [lintegral_tsum hgmeas]
-    have hn (n : ℕ) : (∫⁻ y, ‖g n y‖ₑ) = ENNReal.ofReal (∫ y, ‖g n y‖) := by
-      rw [ofReal_integral_eq_lintegral_ofReal (hi n).norm (Filter.Eventually.of_forall
-        fun y ↦ norm_nonneg _)]
-      simp only [ofReal_norm]
-    simp_rw [hn]
-    rw [← ENNReal.ofReal_tsum_of_nonneg (fun _ ↦ integral_nonneg fun _ ↦ norm_nonneg _) hsum]
-    exact ENNReal.ofReal_lt_top
-  have hInt : Integrable (fun y ↦ ∑' n, g n y) := by
-    have hmeas : Measurable (fun y ↦ ∑' n, g n y) := Measurable.tsum fun n ↦ by
-      dsimp only [g]
-      fun_prop
-    refine ⟨hmeas.aestronglyMeasurable, ?_⟩
-    rw [hasFiniteIntegral_iff_eNorm]
-    exact (lintegral_mono fun _ ↦ eNorm_tsum_le_tsum_eNorm).trans_lt hmass
-  have hseries (y : ℝ) : dirichletRieszMean c y * Complex.exp (-z * (y : ℂ)) = ∑' n, g n y := by
-    simp_rw [dirichletRieszMean, ← tsum_mul_right, g, a, mul_assoc]
-  have hval (n : ℕ) : (∫ y, g n y) = LSeries.term c (1 / 2 + z) n / z ^ 2 := by
-    dsimp only [g]
-    rw [integral_const_mul, integral_shiftedRamp_mul_cexp (Real.log_natCast_nonneg n) hz,
-      ← term_mul_exp_neg_log]
-    simp only [a, mul_div_assoc]
-  refine ⟨hInt.congr (Filter.Eventually.of_forall fun y ↦ (hseries y).symm), ?_⟩
-  rw [bilateralLaplace]
-  simp_rw [hseries]
-  rw [← integral_tsum_of_summable_integral_norm hi hsum]
-  simp_rw [hval, div_eq_mul_inv, tsum_mul_right]
-  rfl
+  let K (y : ℝ) := (max 0 y : ℝ)
+  have hK : Continuous (fun y ↦ (K y : ℂ)) := Complex.continuous_ofReal.comp (by
+    dsimp [K]
+    fun_prop)
+  have hInt : Integrable (fun y ↦ (K y : ℂ) * Complex.exp (-z * (y : ℂ))) := by
+    simpa only [K, sub_zero] using (integrable_shiftedRamp_mul_cexp (u := 0) le_rfl hz)
+  have hVal : bilateralLaplace (fun y ↦ (K y : ℂ)) (-z) = 1 / z ^ 2 := by
+    simpa only [bilateralLaplace, K, sub_zero, Complex.ofReal_zero, mul_zero,
+      Complex.exp_zero] using (integral_shiftedRamp_mul_cexp (u := 0) le_rfl hz)
+  obtain ⟨hI, hT⟩ := integrable_and_bilateralLaplace_dirichletBand c hK.measurable hInt hc
+  change Integrable (fun y ↦ dirichletBand c (fun t ↦ (K t : ℂ)) y *
+    Complex.exp (-z * (y : ℂ))) ∧ _
+  refine ⟨hI, ?_⟩
+  change bilateralLaplace (dirichletBand c (fun t ↦ (K t : ℂ))) (-z) = _
+  rw [hT, hVal]
+  ring
 
 /-- Real logarithmic Riesz means are the real counterparts of `dirichletRieszMean`. -/
 noncomputable def realDirichletRieszMean (c : ℕ → ℝ) (Y : ℝ) : ℝ :=
