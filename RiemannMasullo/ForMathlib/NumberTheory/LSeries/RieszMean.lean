@@ -210,6 +210,69 @@ theorem realDirichletRieszMean_eq_zero_of_nonpos (c : ℕ → ℝ) {Y : ℝ} (hY
     simp [max_eq_left (sub_nonpos.mpr (hY.trans (Real.log_natCast_nonneg n)))]
   · simp
 
+/-- The logarithmic ramp cuts off the Riesz mean at the ordinary radius `exp Y`. -/
+theorem realDirichletRieszMean_eq_sum (c : ℕ → ℝ) (Y : ℝ) :
+    realDirichletRieszMean c Y = ∑ n ∈ Finset.Ioc 0 ⌊Real.exp Y⌋₊,
+      c n / (n : ℝ) ^ (1 / 2 : ℝ) * max 0 (Y - Real.log n) := by
+  unfold realDirichletRieszMean
+  refine tsum_eq_sum (s := Finset.Ioc 0 ⌊Real.exp Y⌋₊) fun n hn ↦ ?_
+  rcases eq_or_ne n 0 with rfl | hn₀
+  · simp
+  have hnpos : 0 < n := Nat.pos_of_ne_zero hn₀
+  have hcut : ⌊Real.exp Y⌋₊ < n := lt_of_not_ge fun h ↦ hn (Finset.mem_Ioc.mpr ⟨hnpos, h⟩)
+  have hy : Y ≤ Real.log n := (Real.le_log_iff_exp_le (by exact_mod_cast hnpos)).mpr
+    (Nat.lt_of_floor_lt hcut).le
+  rw [max_eq_left (sub_nonpos.mpr hy), mul_zero]
+
+/-- The real Riesz mean is additive in its coefficients. -/
+theorem realDirichletRieszMean_add (c d : ℕ → ℝ) (Y : ℝ) :
+    realDirichletRieszMean (c + d) Y = realDirichletRieszMean c Y + realDirichletRieszMean d Y := by
+  simp_rw [realDirichletRieszMean_eq_sum, Pi.add_apply, add_div, add_mul, Finset.sum_add_distrib]
+
+/-- Absolute convergence at `1/2+a` gives an `exp(aY)` envelope for the real Riesz mean. -/
+theorem abs_realDirichletRieszMean_le_of_LSeriesSummable (c : ℕ → ℝ) {a : ℝ}
+    (ha : 0 < a) (hc : LSeriesSummable (fun n ↦ (c n : ℂ)) ((1 / 2 + a : ℝ) : ℂ)) (Y : ℝ) :
+    |realDirichletRieszMean c Y| ≤
+      ((∑' n, ‖LSeries.term (fun k ↦ (c k : ℂ)) ((1 / 2 + a : ℝ) : ℂ) n‖) / a) *
+        Real.exp (a * Y) := by
+  let S := Finset.Ioc 0 ⌊Real.exp Y⌋₊
+  let W (n : ℕ) := ‖LSeries.term (fun k ↦ (c k : ℂ)) ((1 / 2 + a : ℝ) : ℂ) n‖
+  let M := Real.exp (a * Y) / a
+  have hM : 0 ≤ M := div_nonneg (Real.exp_nonneg _) ha.le
+  have hS : Summable W := by
+    have h : Summable (LSeries.term (fun k ↦ (c k : ℂ)) ((1 / 2 + a : ℝ) : ℂ)) := hc
+    exact h.norm
+  have hRamp (x : ℝ) : max 0 x ≤ Real.exp (a * x) / a := by
+    refine max_le (by positivity) ((le_div_iff₀ ha).mpr ?_)
+    rw [mul_comm x a]
+    linarith [Real.add_one_le_exp (a * x)]
+  have hTerm (n : ℕ) (hn : n ∈ S) :
+      |c n / (n : ℝ) ^ (1 / 2 : ℝ) * max 0 (Y - Real.log n)| ≤ M * W n := by
+    have hn' : 0 < n := (Finset.mem_Ioc.mp hn).1
+    have hnR : 0 < (n : ℝ) := by exact_mod_cast hn'
+    have hExp : Real.exp (a * (Y - Real.log n)) = Real.exp (a * Y) / (n : ℝ) ^ a := by
+      rw [Real.rpow_def_of_pos hnR, mul_sub, Real.exp_sub, mul_comm (Real.log n) a]
+    rw [abs_mul, abs_div, abs_of_nonneg (Real.rpow_nonneg hnR.le (1 / 2 : ℝ)),
+      abs_of_nonneg (show (0 : ℝ) ≤ max 0 (Y - Real.log n) from le_max_left _ _)]
+    calc
+      _ ≤ (|c n| / (n : ℝ) ^ (1 / 2 : ℝ)) * (Real.exp (a * (Y - Real.log n)) / a) :=
+        mul_le_mul_of_nonneg_left (hRamp _) (by positivity)
+      _ = _ := by
+        simp only [hExp, M, W, LSeries.norm_term_eq, hn'.ne', ite_false, Complex.norm_real,
+          Real.norm_eq_abs, Complex.ofReal_re, Real.rpow_add hnR]
+        ring
+  rw [realDirichletRieszMean_eq_sum]
+  change |∑ n ∈ S, c n / (n : ℝ) ^ (1 / 2 : ℝ) * max 0 (Y - Real.log n)| ≤
+    ((∑' n, W n) / a) * Real.exp (a * Y)
+  calc
+    _ ≤ ∑ n ∈ S, |c n / (n : ℝ) ^ (1 / 2 : ℝ) * max 0 (Y - Real.log n)| :=
+      Finset.abs_sum_le_sum_abs _ _
+    _ ≤ ∑ n ∈ S, M * W n := Finset.sum_le_sum hTerm
+    _ = M * ∑ n ∈ S, W n := (Finset.mul_sum ..).symm
+    _ ≤ M * ∑' n, W n :=
+      mul_le_mul_of_nonneg_left (hS.sum_le_tsum S (fun _ _ ↦ norm_nonneg _)) hM
+    _ = _ := by dsimp only [M]; ring
+
 /-- The real Riesz mean with a pole term subtracted is integrable on positive log-radii
 after damping by any exponent beyond both the Dirichlet series and the pole. -/
 theorem integrableOn_realDirichletRieszMean_sub_pole_mul_exp (c : ℕ → ℝ) (P : ℝ) {b : ℝ}

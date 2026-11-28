@@ -1,6 +1,8 @@
 module
 
 import Mathlib.Geometry.Manifold.PartitionOfUnity
+import Mathlib.NumberTheory.Chebyshev
+import Mathlib.NumberTheory.LSeries.SumCoeff
 import RiemannMasullo.Ch10_TraceSpectral.Sec4b_ProjectedKernels
 public import RiemannMasullo.AppB_AnalyticNT.Sec7a
 public import RiemannMasullo.Ch12_TraceGeometric.Sec5
@@ -755,6 +757,79 @@ def HeckeRieszLowerBound (χ : U[F]) (a : ℝ) : Prop :=
   ∃ C : ℝ, ∀ Y > 0, 0 ≤ realDirichletRieszMean (realHeckeLogDerivCoefficient χ) Y -
     4 * (if χ = 1 then 1 else 0) * Real.exp (Y / 2) + C * Real.exp (a * Y)
 
+open Classical in
+/-- The one-sided Hecke Riesz estimate restricted to prime absolute norms.
+Reconstruction: In the logarithmic derivative series (B.7.1.1), p. 643,
+prime norms come from degree-one prime ideals. The other prime-power
+contributions are absorbed into the allowed error at positive exponents. -/
+def HeckePrimeNormRieszLowerBound (χ : U[F]) (a : ℝ) : Prop :=
+  ∃ C : ℝ, ∀ Y > 0, 0 ≤
+    realDirichletRieszMean (fun n ↦ if n.Prime then realHeckeLogDerivCoefficient χ n else 0) Y -
+      4 * (if χ = 1 then 1 else 0) * Real.exp (Y / 2) + C * Real.exp (a * Y)
+
+open Asymptotics Finset in
+private theorem heckeCompositeNorm_lSeriesSummable
+    (χ : U[F])
+    {s : ℂ} (hs : 1 / 2 < s.re) :
+    LSeriesSummable (fun n ↦ if n.Prime then 0 else (realHeckeLogDerivCoefficient χ n : ℂ)) s := by
+  obtain ⟨C, hC⟩ := Chebyshev.psi_sub_theta_le_mul_sqrt
+  refine LSeriesSummable_of_sum_norm_bigO ?_ (by norm_num : (0 : ℝ) ≤ 1 / 2) hs
+  rw [isBigO_iff]
+  refine ⟨(Module.finrank ℚ F : ℝ) * C, Eventually.of_forall fun m ↦ ?_⟩
+  rw [Real.norm_of_nonneg (Finset.sum_nonneg fun _ _ ↦ norm_nonneg _),
+    Real.norm_of_nonneg (Real.rpow_nonneg (Nat.cast_nonneg _) _), ← Real.sqrt_eq_rpow]
+  have hsum : Chebyshev.psi m - Chebyshev.theta m =
+      ∑ n ∈ Icc 1 m, if n.Prime then 0 else ArithmeticFunction.vonMangoldt n := by
+    rw [Chebyshev.psi_sub_theta_eq_sum_not_prime, Nat.floor_natCast, Finset.sum_filter]
+    rw [← Finset.Icc_succ_left_eq_Ioc]
+    exact Finset.sum_congr rfl fun n _ ↦ by split_ifs <;> simp_all
+  calc
+    _ ≤ ∑ n ∈ Icc 1 m, (Module.finrank ℚ F : ℝ) *
+         (if n.Prime then 0 else ArithmeticFunction.vonMangoldt n) := by
+      refine Finset.sum_le_sum fun n _ ↦ ?_
+      split_ifs with hp
+      · simp
+      simp only [Complex.norm_real, Real.norm_eq_abs]
+      exact (Complex.abs_re_le_norm _).trans (heckeLogDerivCoefficient_le_vonMangoldt χ n)
+    _ = (Module.finrank ℚ F : ℝ) * (Chebyshev.psi m - Chebyshev.theta m) := by
+      rw [hsum, Finset.mul_sum]
+    _ ≤ _ := by
+      rw [mul_assoc]
+      exact mul_le_mul_of_nonneg_left (hC m) (Nat.cast_nonneg _)
+
+/-- At a positive error exponent, only the prime-norm terms are needed for
+the one-sided Hecke Riesz estimate. -/
+theorem heckeRieszLowerBound_iff_primeNorm (χ : U[F]) {a : ℝ} (ha : 0 < a) :
+    HeckeRieszLowerBound χ a ↔ HeckePrimeNormRieszLowerBound χ a := by
+  classical
+  let prime (n : ℕ) := if n.Prime then realHeckeLogDerivCoefficient χ n else 0
+  let tail (n : ℕ) := if n.Prime then 0 else realHeckeLogDerivCoefficient χ n
+  have hTail : LSeriesSummable (fun n ↦ (tail n : ℂ)) ((1 / 2 + a : ℝ) : ℂ) := by
+    have hs : 1 / 2 < ((1 / 2 + a : ℝ) : ℂ).re := by
+      rw [Complex.ofReal_re]
+      linarith
+    convert heckeCompositeNorm_lSeriesSummable χ hs using 1
+    funext n
+    by_cases hn : n.Prime <;> simp [tail, hn]
+  let D : ℝ := (∑' n, ‖LSeries.term (fun k ↦ (tail k : ℂ))
+    ((1 / 2 + a : ℝ) : ℂ) n‖) / a
+  have hEnvelope (Y : ℝ) : |realDirichletRieszMean tail Y| ≤ D * Real.exp (a * Y) :=
+    abs_realDirichletRieszMean_le_of_LSeriesSummable tail ha hTail Y
+  have hSplit : realHeckeLogDerivCoefficient χ = prime + tail := by
+    funext n
+    by_cases hn : n.Prime <;> simp [prime, tail, hn]
+  change _ ↔ ∃ C : ℝ, ∀ Y > 0, 0 ≤ realDirichletRieszMean prime Y -
+    4 * (if χ = 1 then 1 else 0) * Real.exp (Y / 2) + C * Real.exp (a * Y)
+  unfold HeckeRieszLowerBound
+  simp_rw [hSplit, realDirichletRieszMean_add]
+  constructor
+  · rintro ⟨C, hC⟩
+    exact ⟨C + D, fun Y hY ↦ by
+      linarith only [hC Y hY, (abs_le.mp (hEnvelope Y)).2]⟩
+  · rintro ⟨C, hC⟩
+    exact ⟨C + D, fun Y hY ↦ by
+      linarith only [hC Y hY, (abs_le.mp (hEnvelope Y)).1]⟩
+
 private theorem shiftedRegularizedFiniteHeckeL_ne_zero_of_heckeRieszLowerBound
     (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
     (χ : U[F]) (hχ : ∀ t, χ (τ t) = 1)
@@ -866,6 +941,21 @@ theorem traceFormula_exteriorZeros_of_heckeRieszLowerBounds
   exact (hasSum_exteriorZeros_iff_isEmpty τ hτ α).mpr
     (isEmpty_exteriorZeros_of_heckeRieszLowerBound τ hτ ha.le ha' (hlt.trans_le (min_le_left _ _))
       (fun χ hχ ↦ hBound χ hχ a ha ha')) φ hφ
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. Prime-norm Riesz bounds suffice for
+exterior-zero cancellation at every positive width.
+Reconstruction: The input keeps the degree-one prime terms in the
+logarithmic derivative series (B.7.1.1), p. 643.
+Deviation: The cancellation is conditional on this degree-one bound. -/
+theorem traceFormula_exteriorZeros_of_heckePrimeNormRieszLowerBounds
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (hBound : ∀ (χ : U[F]), (∀ t, χ (τ t) = 1) →
+      ∀ a : ℝ, 0 < a → a < 1 / 2 → HeckePrimeNormRieszLowerBound χ a)
+    (φ : BruhatCompactSupport C[F]) (hφ : ∀ g : normOne, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α) : HasSum (fun z : extZeros(τ, α) ↦ extTerm(φ, z)) 0 :=
+  traceFormula_exteriorZeros_of_heckeRieszLowerBounds τ hτ
+    (fun χ hχ a ha ha' ↦ (heckeRieszLowerBound_iff_primeNorm χ ha).mpr (hBound χ hχ a ha ha'))
+    φ hφ hα
 
 end HeckeRiesz
 
