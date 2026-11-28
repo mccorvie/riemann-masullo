@@ -5,6 +5,7 @@ public import Mathlib.NumberTheory.LSeries.Basic
 public import RiemannMasullo.ForMathlib.Analysis.Fourier.StripLaplace
 import Mathlib.Analysis.Calculus.DSlope
 import Mathlib.Analysis.Calculus.Deriv.Support
+import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 import Mathlib.MeasureTheory.Function.LocallyIntegrable
 import Mathlib.MeasureTheory.Group.Integral
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
@@ -17,7 +18,7 @@ import RiemannMasullo.ForMathlib.Analysis.MellinTransform.PositiveLaplace
 @[expose] public noncomputable section
 
 open Complex Filter MeasureTheory Set
-open scoped ENNReal Topology
+open scoped BigOperators ENNReal Topology
 
 namespace RiemannMasullo
 
@@ -40,6 +41,101 @@ theorem realDirichletBand_eq_zero_of_nonpos (c : ℕ → ℝ) {K : ℝ → ℝ}
     (hK : ∀ t ≤ 0, K t = 0) {Y : ℝ} (hY : Y ≤ 0) : realDirichletBand c K Y = 0 := by
   unfold realDirichletBand
   simp_rw [hK _ (sub_nonpos.mpr (hY.trans (Real.log_natCast_nonneg _))), mul_zero, tsum_zero]
+
+/-- A causal logarithmic kernel makes each real Dirichlet band a finite sum up to `exp Y`. -/
+theorem realDirichletBand_eq_sum (c : ℕ → ℝ) {K : ℝ → ℝ} (hK : ∀ t ≤ 0, K t = 0) (Y : ℝ) :
+    realDirichletBand c K Y = ∑ n ∈ Finset.Ioc 0 ⌊Real.exp Y⌋₊,
+      c n / (n : ℝ) ^ (1 / 2 : ℝ) * K (Y - Real.log n) := by
+  unfold realDirichletBand
+  refine tsum_eq_sum (s := Finset.Ioc 0 ⌊Real.exp Y⌋₊) fun n hn ↦ ?_
+  rcases eq_or_ne n 0 with rfl | hn₀
+  · simp
+  have hnpos := Nat.pos_of_ne_zero hn₀
+  have hcut : ⌊Real.exp Y⌋₊ < n := lt_of_not_ge fun h ↦ hn (Finset.mem_Ioc.mpr ⟨hnpos, h⟩)
+  have hy : Y ≤ Real.log n := (Real.le_log_iff_exp_le (by exact_mod_cast hnpos)).mpr
+    (Nat.lt_of_floor_lt hcut).le
+  rw [hK _ (sub_nonpos.mpr hy), mul_zero]
+
+/-- The Dirichlet band of a causal kernel is additive in its coefficients. -/
+theorem realDirichletBand_add (c d : ℕ → ℝ) {K : ℝ → ℝ} (hK : ∀ t ≤ 0, K t = 0) (Y : ℝ) :
+    realDirichletBand (c + d) K Y = realDirichletBand c K Y + realDirichletBand d K Y := by
+  simp_rw [realDirichletBand_eq_sum _ hK, Pi.add_apply, add_div, add_mul, Finset.sum_add_distrib]
+
+/-- A square-root bound on the absolute coefficient sum gives a uniform bound on the
+band of a compact causal kernel. The multiplier depends only on the kernel. -/
+theorem exists_abs_realDirichletBand_le_of_sum_abs_le_exp_half {K : ℝ → ℝ}
+    (hK : Continuous K) (hKs : HasCompactSupport K) (hK₀ : ∀ t ≤ 0, K t = 0) :
+    ∃ M : ℝ, 0 ≤ M ∧ ∀ (c : ℕ → ℝ) (C Y : ℝ),
+      (∑ n ∈ Finset.Ioc 0 ⌊Real.exp Y⌋₊, |c n|) ≤ C * Real.exp (Y / 2) →
+      |realDirichletBand c K Y| ≤ M * C := by
+  obtain ⟨H, hH⟩ := hKs.bddAbove
+  have hKH (t : ℝ) (ht : H < t) : K t = 0 := by
+    by_contra! hn
+    exact ht.not_ge (hH (subset_closure (show t ∈ Function.support K from hn)))
+  obtain ⟨M, hM⟩ := hK.abs.bddAbove_range_of_hasCompactSupport (hKs.comp_left abs_zero)
+  let L := max 0 M
+  have hL : 0 ≤ L := le_max_left _ _
+  have hKM (t : ℝ) : |K t| ≤ L :=
+    (hM (show |K t| ∈ range (fun x ↦ |K x|) from ⟨t, rfl⟩)).trans (le_max_right _ _)
+  refine ⟨L * Real.exp (H / 2), mul_nonneg hL (Real.exp_nonneg _), fun c C Y hc ↦ ?_⟩
+  let S := Finset.Ioc 0 ⌊Real.exp Y⌋₊
+  have hTerm (n : ℕ) (hn : n ∈ S) :
+      |c n / (n : ℝ) ^ (1 / 2 : ℝ) * K (Y - Real.log n)| ≤
+      (L * Real.exp ((H - Y) / 2)) * |c n| := by
+    have hnR : 0 < (n : ℝ) := by exact_mod_cast (Finset.mem_Ioc.mp hn).1
+    by_cases hk : H < Y - Real.log n
+    · rw [hKH _ hk, mul_zero, abs_zero]
+      positivity
+    · have hp : (n : ℝ) ^ (1 / 2 : ℝ) = Real.exp (Real.log n / 2) := by
+        rw [Real.rpow_def_of_pos hnR]
+        congr 1
+        ring
+      have hi : ((n : ℝ) ^ (1 / 2 : ℝ))⁻¹ ≤ Real.exp ((H - Y) / 2) := by
+        rw [hp, ← Real.exp_neg, Real.exp_le_exp]
+        linarith [le_of_not_gt hk]
+      rw [abs_mul, abs_div, abs_of_nonneg (Real.rpow_nonneg hnR.le _), div_eq_mul_inv]
+      calc
+        _ ≤ (|c n| * Real.exp ((H - Y) / 2)) * L :=
+          mul_le_mul (mul_le_mul_of_nonneg_left hi (abs_nonneg _)) (hKM _)
+            (abs_nonneg _) (by positivity)
+        _ = _ := by ring
+  rw [realDirichletBand_eq_sum c hK₀]
+  calc
+    _ ≤ ∑ n ∈ S, |c n / (n : ℝ) ^ (1 / 2 : ℝ) * K (Y - Real.log n)| :=
+      Finset.abs_sum_le_sum_abs _ _
+    _ ≤ ∑ n ∈ S, (L * Real.exp ((H - Y) / 2)) * |c n| := Finset.sum_le_sum hTerm
+    _ = (L * Real.exp ((H - Y) / 2)) * ∑ n ∈ S, |c n| := (Finset.mul_sum ..).symm
+    _ ≤ (L * Real.exp ((H - Y) / 2)) * (C * Real.exp (Y / 2)) :=
+      mul_le_mul_of_nonneg_left hc (by positivity)
+    _ = _ := by
+      rw [show (L * Real.exp ((H - Y) / 2)) * (C * Real.exp (Y / 2)) =
+        (L * C) * (Real.exp ((H - Y) / 2) * Real.exp (Y / 2)) by ring, ← Real.exp_add]
+      ring_nf
+
+/-- Bounded differences between real bands preserve weighted negative mass when
+the damping exponent is positive. -/
+theorem integrableOn_weighted_negative_realDirichletBand_iff_of_abs_sub_le (c d : ℕ → ℝ)
+    {K : ℝ → ℝ} (hK : Measurable K) {a C : ℝ} (ha : 0 < a) (hC : 0 ≤ C)
+    (hcd : ∀ y > 0, |realDirichletBand c K y - realDirichletBand d K y| ≤ C) :
+    IntegrableOn (fun y ↦ max 0 (-realDirichletBand c K y) * Real.exp (-a * y)) (Ioi 0) ↔
+      IntegrableOn (fun y ↦ max 0 (-realDirichletBand d K y) * Real.exp (-a * y)) (Ioi 0) := by
+  have hStep {F G : ℝ → ℝ} (hG : Measurable G) (hFG : ∀ y > 0, F y - G y ≤ C)
+      (h : IntegrableOn (fun y ↦ max 0 (-F y) * Real.exp (-a * y)) (Ioi 0)) :
+      IntegrableOn (fun y ↦ max 0 (-G y) * Real.exp (-a * y)) (Ioi 0) := by
+    have hE := (integrableOn_exp_mul_Ioi (neg_lt_zero.mpr ha) 0).const_mul C
+    refine (h.add hE).mono' ?_ ?_
+    · exact ((measurable_const.max hG.neg).mul (by fun_prop)).aestronglyMeasurable
+    · filter_upwards [ae_restrict_mem measurableSet_Ioi (μ := volume)] with y hy
+      have hy' : 0 < y := hy
+      have hu : max 0 (-G y) ≤ max 0 (-F y) + C := by
+        refine max_le (add_nonneg (le_max_left _ _) hC) ?_
+        linarith [hFG y hy', le_max_right 0 (-F y)]
+      rw [Real.norm_of_nonneg (by positivity)]
+      simpa only [Pi.add_apply, add_mul] using mul_le_mul_of_nonneg_right hu (Real.exp_nonneg _)
+  constructor
+  · exact hStep (measurable_realDirichletBand d hK) (fun y hy ↦ (abs_le.mp (hcd y hy)).2)
+  · refine hStep (measurable_realDirichletBand c hK) (fun y hy ↦ ?_)
+    linarith [(abs_le.mp (hcd y hy)).1]
 
 theorem ofReal_realDirichletBand (c : ℕ → ℝ) (K : ℝ → ℝ) (Y : ℝ) :
     (realDirichletBand c K Y : ℂ) = dirichletBand (fun n ↦ (c n : ℂ)) (fun y ↦ (K y : ℂ)) Y := by

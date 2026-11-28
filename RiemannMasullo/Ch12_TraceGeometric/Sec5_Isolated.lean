@@ -1279,6 +1279,84 @@ theorem traceFormula_exteriorZeros_of_fourBoxHeckeBandNegativeMass_at_width
     left_ne_zero_of_mul (b := shiftedRegularizedFiniteHeckeL χ⁻¹ Ldual z)
       (hStrip z hz (hBne z (hα.trans_le hz) hz'))⟩
 
+open Classical in
+private theorem exists_abs_sub_realHeckeBand_primeNorm_le (χ : U[F])
+    {K : ℝ → ℝ} (hK : Continuous K) (hKs : HasCompactSupport K) (hK₀ : ∀ t ≤ 0, K t = 0) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ Y : ℝ,
+      |realDirichletBand (realHeckeLogDerivCoefficient χ) K Y -
+        realDirichletBand (fun n ↦ if n.Prime then realHeckeLogDerivCoefficient χ n else 0) K Y| ≤ C := by
+  let c := realHeckeLogDerivCoefficient χ
+  let prime (n : ℕ) := if n.Prime then c n else 0
+  let tail (n : ℕ) := if n.Prime then 0 else c n
+  let d : ℝ := Module.finrank ℚ F
+  have hd : 0 ≤ d := Nat.cast_nonneg _
+  have hSplit : c = prime + tail := by
+    funext n
+    by_cases hp : n.Prime <;> simp [prime, tail, Pi.add_apply, hp]
+  have hc (n : ℕ) : |c n| ≤ d * ArithmeticFunction.vonMangoldt n :=
+    (Complex.abs_re_le_norm _).trans (heckeLogDerivCoefficient_le_vonMangoldt χ n)
+  obtain ⟨M, hM, hBand⟩ := exists_abs_realDirichletBand_le_of_sum_abs_le_exp_half hK hKs hK₀
+  obtain ⟨C, hC⟩ := Chebyshev.psi_sub_theta_le_mul_sqrt
+  refine ⟨M * (d * max 0 C), by positivity, fun Y ↦ ?_⟩
+  let N := ⌊Real.exp Y⌋₊
+  have hSum : (∑ n ∈ Finset.Ioc 0 N, |tail n|) ≤ d * max 0 C * Real.exp (Y / 2) := by
+    have hCheb : Chebyshev.psi (Real.exp Y) - Chebyshev.theta (Real.exp Y) =
+        ∑ n ∈ Finset.Ioc 0 N, if n.Prime then 0 else ArithmeticFunction.vonMangoldt n := by
+      rw [Chebyshev.psi_sub_theta_eq_sum_not_prime, Finset.sum_filter]
+      exact Finset.sum_congr rfl fun n _ ↦ by split_ifs <;> simp_all
+    have hExp : Real.sqrt (Real.exp Y) = Real.exp (Y / 2) := by
+      rw [Real.sqrt_eq_rpow, ← Real.exp_mul]; congr 1; ring
+    calc
+      _ ≤ ∑ n ∈ Finset.Ioc 0 N, d * (if n.Prime then 0 else ArithmeticFunction.vonMangoldt n) := by
+        refine Finset.sum_le_sum fun n _ ↦ ?_
+        by_cases h : n.Prime
+        · simp [tail, h]
+        · simpa [tail, h] using hc n
+      _ = d * (Chebyshev.psi (Real.exp Y) - Chebyshev.theta (Real.exp Y)) := by
+        rw [hCheb, Finset.mul_sum]
+      _ ≤ d * (C * Real.sqrt (Real.exp Y)) := mul_le_mul_of_nonneg_left (hC _) hd
+      _ ≤ _ := by
+        rw [hExp, mul_assoc]
+        exact mul_le_mul_of_nonneg_left
+          (mul_le_mul_of_nonneg_right (le_max_right _ _) (Real.exp_nonneg _)) hd
+  change |realDirichletBand c K Y - realDirichletBand prime K Y| ≤ _
+  rw [hSplit, realDirichletBand_add prime tail hK₀, add_sub_cancel_left]
+  exact hBand tail (d * max 0 C) Y hSum
+
+/-- On a compact causal Hecke band, composite norms do not affect finiteness of
+the weighted negative mass at a positive exponent. -/
+theorem realHeckeBandNegativeMass_iff_primeNorm (χ : U[F])
+    {K : ℝ → ℝ} (hK : Continuous K) (hKs : HasCompactSupport K) (hK₀ : ∀ t ≤ 0, K t = 0)
+    {a : ℝ} (ha : 0 < a) :
+    IntegrableOn (fun y ↦ max 0 (-realDirichletBand (realHeckeLogDerivCoefficient χ) K y) *
+      Real.exp (-a * y)) (Ioi 0) ↔
+      IntegrableOn (fun y ↦ max 0 (-(realDirichletBand
+        (fun n ↦ if n.Prime then realHeckeLogDerivCoefficient χ n else 0) K y)) *
+        Real.exp (-a * y)) (Ioi 0) := by
+  obtain ⟨C, hC, hErr⟩ := exists_abs_sub_realHeckeBand_primeNorm_le χ hK hKs hK₀
+  exact integrableOn_weighted_negative_realDirichletBand_iff_of_abs_sub_le _ _ hK.measurable ha hC
+    (fun y _ ↦ hErr y)
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. Weighted negative mass at the
+specified width can be tested using only ideals of prime absolute norm.
+Reconstruction: The compact four-box band for (B.7.1.1), p. 643, has a
+uniformly bounded contribution from composite norms.
+Deviation: Finiteness of the weighted negative mass is an arithmetic hypothesis. -/
+theorem traceFormula_exteriorZeros_of_fourBoxHeckePrimeBandNegativeMass_at_width
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    {α : ℝ} (hα : 0 < α) (hα' : α < 1 / 2)
+    (hNeg : ∀ (χ : U[F]), (∀ t, χ (τ t) = 1) →
+      IntegrableOn (fun Y : ℝ ↦ max 0 (-(realDirichletBand
+        (fun n ↦ if n.Prime then realHeckeLogDerivCoefficient χ n else 0)
+        (iteratedShiftedDerivKernel (1 / 2) fourBoxSpline) Y)) * Real.exp (-α * Y)) (Ioi 0))
+    (φ : BruhatCompactSupport C[F]) (hφ : ∀ g : normOne, φ.val g = 0) :
+    HasSum (fun z : extZeros(τ, α) ↦ extTerm(φ, z)) 0 := by
+  obtain ⟨hKC, hKs, hK₀⟩ := iterated_shifted_deriv_real_compact_and_causal
+    (1 / 2) contDiff_fourBoxSpline hasCompactSupport_fourBoxSpline fourBoxSpline_eq_zero_of_nonpos
+  refine traceFormula_exteriorZeros_of_fourBoxHeckeBandNegativeMass_at_width τ hτ hα hα'
+    (fun χ hχ ↦ ?_) φ hφ
+  exact (realHeckeBandNegativeMass_iff_primeNorm χ hKC hKs hK₀ hα).mpr (hNeg χ hχ)
+
 end HeckeRiesz
 
 end RiemannMasullo.Isolated
