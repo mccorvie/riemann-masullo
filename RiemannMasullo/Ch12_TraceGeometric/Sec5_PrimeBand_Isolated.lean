@@ -278,25 +278,7 @@ private theorem riemannZeta_ne_zero_of_smoothedVonMangoldtBand_lower_bound_aux
     (hFactor : EqOn (bilateralLaplace φ) (fun w ↦ (w - 1 / 2) * A w) {w | b < w.re})
     {z : ℂ} (hz : a < z.re) (hz₁ : z ≠ 1 / 2) (hzA : A z ≠ 0) :
     riemannZeta (1 / 2 + z) ≠ 0 := by
-  let d (y : ℝ) : ℝ≥0 := ⟨max 0 (P y + C * Real.exp (a * y)), le_max_left _ _⟩
-  have hd : Measurable d := by
-    apply Measurable.subtype_mk
-    exact measurable_const.max (hP.add ((measurable_const.mul measurable_id).exp.const_mul C))
-  let μ := (volume.restrict (Ioi (0 : ℝ))).withDensity (fun y ↦ (d y : ℝ≥0∞))
-  let T (y : ℝ) := max 0 y
-  have hT : Measurable T := measurable_const.max measurable_id
-  have hd_eq {y : ℝ} (hy : 0 < y) : (d y : ℝ) = P y + C * Real.exp (a * y) :=
-    max_eq_right (hLower y hy)
-  have hT_eq {y : ℝ} (hy : 0 < y) : T y = y := max_eq_right hy.le
-  have hM : Integrable (fun y ↦ Real.exp (-b * T y)) μ := by
-    rw [integrable_withDensity_iff_integrable_coe_smul hd]
-    have hAdd := hInt.add ((integrableOn_exp_mul_Ioi (sub_neg.mpr hab) 0).const_mul C)
-    refine hAdd.congr ((ae_restrict_mem measurableSet_Ioi).mono fun y hy ↦ ?_)
-    change P y * Real.exp (-b * y) + C * Real.exp ((a - b) * y) =
-      (d y : ℝ) * Real.exp (-b * T y)
-    rw [hd_eq hy, hT_eq hy, add_mul, mul_assoc, ← Real.exp_add]
-    congr 3
-    ring
+  obtain ⟨μ, hM, hEq⟩ := exists_positive_measure_laplace_eq_of_lower_bound hP hab hLower hInt
   let E (w : ℂ) := (C : ℂ) / (w - a)
   have hE : AnalyticOnNhd ℂ E {w | a < w.re} := by
     intro w hw
@@ -304,25 +286,10 @@ private theorem riemannZeta_ne_zero_of_smoothedVonMangoldtBand_lower_bound_aux
       (ne_of_gt hw) (by simpa using congrArg Complex.re h)
     dsimp [E]
     exact analyticAt_const.div (by fun_prop) hn
-  refine riemannZeta_ne_zero_of_positivePrimeBandLaplace μ T hT (fun _ ↦ le_max_left _ _)
+  refine riemannZeta_ne_zero_of_positivePrimeBandLaplace μ (fun y : ℝ ↦ max 0 y)
+    (measurable_const.max measurable_id) (fun _ ↦ le_max_left _ _)
     ha hab hb hM φ hA hE hφ hFactor ?_ hz hz₁ hzA
   intro w hw
-  have hwb : b < w.re := hw
-  have hPint : IntegrableOn (fun y : ℝ ↦ (P y : ℂ) * exp (-w * (y : ℂ))) (Ioi 0) := by
-    have hm : Measurable (fun y : ℝ ↦ (P y : ℂ) * exp (-w * (y : ℂ))) :=
-      hP.complex_ofReal.mul (Complex.continuous_exp.measurable.comp
-        (Complex.continuous_ofReal.measurable.const_mul (-w)))
-    refine hInt.norm.mono' hm.aestronglyMeasurable
-      ((ae_restrict_mem measurableSet_Ioi).mono fun y hy ↦ ?_)
-    have hy₀ : 0 ≤ y := (show 0 < y from hy).le
-    simp only [norm_mul, norm_real, Real.norm_eq_abs, norm_exp, mul_re, neg_re,
-      ofReal_re, ofReal_im, mul_zero, sub_zero, abs_of_pos (Real.exp_pos _)]
-    exact mul_le_mul_of_nonneg_left
-      (Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_right (neg_le_neg hwb.le) hy₀)) (abs_nonneg _)
-  have hwa : ((a : ℂ) - w).re < 0 := by
-    rw [sub_re, ofReal_re]
-    exact sub_neg.mpr (hab.trans hwb)
-  have hEint := (integrableOn_exp_mul_complex_Ioi hwa 0).const_mul (C : ℂ)
   have hval : bilateralLaplace (smoothedVonMangoldtBand φ) (-w) =
       ∫ y : ℝ in Ioi 0, (P y : ℂ) * exp (-w * (y : ℂ)) := by
     rw [bilateralLaplace, ← integral_indicator measurableSet_Ioi]
@@ -330,23 +297,9 @@ private theorem riemannZeta_ne_zero_of_smoothedVonMangoldtBand_lower_bound_aux
     by_cases hy : 0 < y
     · simp [hy, hBand]
     · simp [hy, hBand, hZero y (le_of_not_gt hy)]
-  have hEval : E w = ∫ y : ℝ in Ioi 0, (C : ℂ) * exp (((a : ℂ) - w) * (y : ℂ)) := by
-    change (C : ℂ) / (w - a) = _
-    rw [integral_const_mul, integral_exp_mul_complex_Ioi hwa]
-    simp only [ofReal_zero, mul_zero, exp_zero]
-    rw [show (a : ℂ) - w = -(w - a) by ring]
-    simp only [div_eq_mul_inv, inv_neg, neg_mul, one_mul, neg_neg]
-  change bilateralLaplace (smoothedVonMangoldtBand φ) (-w) + E w =
-    ∫ y, exp (-w * (T y : ℂ)) ∂μ
-  rw [hval, hEval, ← integral_add hPint hEint, integral_withDensity_eq_integral_smul hd]
-  refine integral_congr_ae ((ae_restrict_mem measurableSet_Ioi).mono fun y hy ↦ ?_)
-  change (P y : ℂ) * exp (-w * (y : ℂ)) +
-    (C : ℂ) * exp (((a : ℂ) - w) * (y : ℂ)) = (d y : ℝ) • exp (-w * (T y : ℂ))
-  rw [real_smul, hd_eq hy, hT_eq hy, ofReal_add, ofReal_mul, ofReal_exp, add_mul, mul_assoc,
-    ← exp_add]
-  congr 3
-  push_cast
-  ring
+  dsimp only
+  rw [hval]
+  exact hEq hw
 
 /-- A one-sided exponential bound on a real smoothed von Mangoldt band rules out the
 zeta zeros detected by its pole-canceled Mellin profile. Integrability of the weighted
