@@ -2,6 +2,9 @@
 
 - **Source** [jonhanke/algebraic-number-theory-lean](https://github.com/jonhanke/algebraic-number-theory-lean)
 - **Pinned commit** [`5ea368e03a066197d53114efa8be66d351a9f060`](https://github.com/jonhanke/algebraic-number-theory-lean/tree/5ea368e03a066197d53114efa8be66d351a9f060) (Lean and Mathlib v4.35.0 upstream)
+- **Upstream availability** The repository is no longer public: on 28 November 2026 both links
+  above returned 404. The pinned commit can therefore no longer be checked against upstream.
+  The files here still match the hashes that [SOURCE_MAP.json](SOURCE_MAP.json) records for them.
 - **Author** Jonathan Hanke, as credited in the upstream citation and copyright notice.
 - **License** Apache-2.0. See the unmodified [LICENSE](LICENSE) and the applicable upstream [NOTICE](NOTICE).
 
