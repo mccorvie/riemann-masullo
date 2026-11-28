@@ -276,6 +276,34 @@ theorem analyticOnNhd_bilateralLaplace_real_compact {K : ℝ → ℝ}
     measurable_id.neg.exp hN isOpen_univ hInt
   simpa only [bilateralLaplace, hpow, preimage_univ] using h
 
+private theorem signedLaplace_realDirichletBand_eq_logDeriv
+    (c : ℕ → ℝ) {K : ℝ → ℝ} (hK : Continuous K) (hKs : HasCompactSupport K)
+    (hK₀ : ∀ t ≤ 0, K t = 0) {ε : ℝ}
+    {B : ℂ → ℂ} (hB : ∀ w, B w = bilateralLaplace (fun t ↦ (K t : ℂ)) (-w))
+    (hBpole : B (1 / 2) = 0) {Z : ℂ → ℂ} {w : ℂ} (hwσ : 1 / 2 < w.re)
+    (hc : LSeriesSummable (fun n ↦ (c n : ℂ)) (1 / 2 + w))
+    (hL : LSeries (fun n ↦ (c n : ℂ)) (1 / 2 + w) =
+      -logDeriv Z w / 2 + (ε : ℂ) / (w - 1 / 2)) :
+    (∫ y : ℝ in Ioi 0, (realDirichletBand c K y : ℂ) * exp (-w * (y : ℂ))) =
+      -(B w / 2) * logDeriv Z w + (ε : ℂ) * dslope B (1 / 2 : ℂ) w := by
+  let P := realDirichletBand c K
+  have hwn : w ≠ 1 / 2 := fun he ↦ (ne_of_gt hwσ) (by simpa using congrArg Complex.re he)
+  have hFactor : dslope B (1 / 2 : ℂ) w = B w / (w - 1 / 2) := by
+    rw [dslope_of_ne _ hwn, slope_def_field, hBpole, sub_zero]
+  have hTrans := (integrable_and_bilateralLaplace_realDirichletBand c hK hKs hc).2
+  have hVal : (∫ y : ℝ in Ioi 0, (P y : ℂ) * exp (-w * (y : ℂ))) =
+      B w * LSeries (fun n ↦ (c n : ℂ)) (1 / 2 + w) := by
+    rw [hB w, ← hTrans, bilateralLaplace, ← integral_indicator measurableSet_Ioi]
+    refine integral_congr_ae (ae_of_all _ fun y ↦ ?_)
+    by_cases hy : y ∈ Ioi (0 : ℝ)
+    · simp only [indicator_of_mem hy, P]
+    · have hPy : P y = 0 := realDirichletBand_eq_zero_of_nonpos c hK₀ (le_of_not_gt hy)
+      rw [indicator_of_notMem hy]
+      change 0 = (P y : ℂ) * _
+      rw [hPy, ofReal_zero, zero_mul]
+  rw [hVal, hL, hFactor]
+  ring
+
 /-- Finite weighted negative mass of a causal compact Dirichlet band excludes
 zeros detected by its Laplace multiplier. Vanishing of the multiplier at one
 half removes the principal-pole contribution. -/
@@ -322,28 +350,64 @@ theorem ne_zero_of_realDirichletBand_integrable_negative_part
   intro w hw
   have hw₁ : (1 : ℝ) < w.re := hw
   have hwσ : (1 / 2 : ℝ) < w.re := (by norm_num : (1 / 2 : ℝ) < 1).trans hw₁
-  have hwn : w ≠ 1 / 2 := fun he ↦ (ne_of_gt hwσ) (by simpa using congrArg Complex.re he)
-  have hFactor : C w = B w / (w - 1 / 2) := by
-    dsimp only [C]
-    rw [dslope_of_ne _ hwn, slope_def_field, hBpole, sub_zero]
-  have hTrans := (integrable_and_bilateralLaplace_realDirichletBand c hK hKs (hc w hwσ)).2
-  have hVal : (∫ y : ℝ in Ioi 0, (P y : ℂ) * exp (-w * (y : ℂ))) =
-      B w * LSeries (fun n ↦ (c n : ℂ)) (1 / 2 + w) := by
-    rw [hB w, ← hTrans, bilateralLaplace, ← integral_indicator measurableSet_Ioi]
-    refine integral_congr_ae (ae_of_all _ fun y ↦ ?_)
-    by_cases hy : y ∈ Ioi (0 : ℝ)
-    · simp only [indicator_of_mem hy, P]
-    · have hPy : P y = 0 := realDirichletBand_eq_zero_of_nonpos c hK₀ (le_of_not_gt hy)
-      rw [indicator_of_notMem hy]
-      change 0 = (P y : ℂ) * _
-      rw [hPy, ofReal_zero, zero_mul]
-  change -A w * logDeriv Z w + E w = _
   rw [← hEq hw]
-  change -A w * logDeriv Z w + E w =
-    (∫ y : ℝ in Ioi 0, (P y : ℂ) * exp (-w * (y : ℂ))) + D w
-  rw [hVal, hL w hwσ]
-  dsimp only [A, E]
-  rw [hFactor]
-  ring
+  simp only [signedLaplace_realDirichletBand_eq_logDeriv
+    c hK hKs hK₀ hB hBpole hwσ (hc w hwσ) (hL w hwσ), A, E, C, add_assoc]
+
+/-- At the exact damping exponent, finite weighted negative mass gives finite
+weighted absolute mass and excludes detected zeros on the closed half-plane. -/
+theorem integrable_abs_and_ne_zero_of_realDirichletBand_integrable_negative_part
+    (c : ℕ → ℝ) {K : ℝ → ℝ} (hK : Continuous K) (hKs : HasCompactSupport K)
+    (hK₀ : ∀ t ≤ 0, K t = 0) {a₀ a δ ε : ℝ} (ha₀ : a₀ < a) (ha' : a < 1 / 2)
+    (hδ : 0 < δ)
+    (hc : ∀ w : ℂ, 1 / 2 < w.re → LSeriesSummable (fun n ↦ (c n : ℂ)) (1 / 2 + w))
+    {B : ℂ → ℂ} (hB : ∀ w, B w = bilateralLaplace (fun t ↦ (K t : ℂ)) (-w))
+    (hBpole : B (1 / 2) = 0) (hBpos : ∀ x : ℝ, a < x → B x = 0 ∨ 0 < (B x).re)
+    (hBa : 0 < (B (a : ℂ)).re)
+    (hBne : ∀ w : ℂ, a < w.re → w.re < a + δ → B w ≠ 0)
+    (hNeg : IntegrableOn (fun y : ℝ ↦ max 0 (-realDirichletBand c K y) *
+      Real.exp (-a * y)) (Ioi 0))
+    {Z : ℂ → ℂ} (hZ : AnalyticOnNhd ℂ Z {w | a₀ < w.re})
+    (hZ₀ : ∃ w : ℂ, a < w.re ∧ Z w ≠ 0)
+    (hL : ∀ w : ℂ, 1 / 2 < w.re →
+      LSeries (fun n ↦ (c n : ℂ)) (1 / 2 + w) = -logDeriv Z w / 2 + (ε : ℂ) / (w - 1 / 2)) :
+    IntegrableOn (fun y : ℝ ↦ |realDirichletBand c K y| * Real.exp (-a * y)) (Ioi 0) ∧
+      ∀ z : ℂ, a ≤ z.re → B z ≠ 0 → Z z ≠ 0 := by
+  let P := realDirichletBand c K
+  let A (w : ℂ) := B w / 2
+  let E (w : ℂ) := (ε : ℂ) * dslope B (1 / 2 : ℂ) w
+  have hBan : AnalyticOnNhd ℂ B univ := by
+    rw [show B = _ from funext hB]
+    exact analyticOnNhd_bilateralLaplace_real_compact hK hKs
+  have hA : AnalyticOnNhd ℂ A {w | a₀ < w.re} := fun w _ ↦
+    (hBan w (mem_univ _)).div_const
+  have hE : AnalyticOnNhd ℂ E {w | a₀ < w.re} := fun w _ ↦
+    analyticAt_const.mul ((hBan.dslope _) w (mem_univ _))
+  have hApos (x : ℝ) (hx : a < x) : A x = 0 ∨ 0 < (A x).re := by
+    rcases hBpos x hx with h | h
+    · exact Or.inl (by simp [A, h])
+    · right
+      simpa [A, Complex.div_re] using (half_pos h)
+  have hAa : 0 < (A (a : ℂ)).re := by
+    simpa [A, Complex.div_re] using (half_pos hBa)
+  have hab : a < 1 := ha'.trans (by norm_num)
+  have hInt : IntegrableOn (fun y ↦ P y * Real.exp (-(1 : ℝ) * y)) (Ioi 0) :=
+    (integrable_realDirichletBand_mul_exp c hK hKs (hc 1 (by norm_num))).integrableOn
+  obtain ⟨μ, D, hM, hD, hDbdd, hAbs, hEq⟩ :=
+    exists_positive_measure_laplace_eq_of_integrable_negative_part_with_boundary
+      (measurable_realDirichletBand c hK.measurable) hab hInt hNeg
+  have hEq' : EqOn (fun w ↦ -A w * logDeriv Z w + E w + D w)
+      (fun w ↦ ∫ y : ℝ, exp (-w * (max 0 y : ℝ)) ∂μ) {w : ℂ | (1 : ℝ) < w.re} := by
+    intro w hw
+    have hwσ : (1 / 2 : ℝ) < w.re := (by norm_num : (1 / 2 : ℝ) < 1).trans hw
+    rw [← hEq hw]
+    simp only [signedLaplace_realDirichletBand_eq_logDeriv
+      c hK hKs hK₀ hB hBpole hwσ (hc w hwσ) (hL w hwσ), A, E]
+  obtain ⟨hBoundary, hNonzero⟩ :=
+    positive_laplace_logDeriv_closed_moment_and_ne_zero μ (fun t : ℝ ↦ max 0 t)
+      (measurable_const.max measurable_id) (fun _ ↦ le_max_left _ _) ha₀ hab hδ hM
+      hZ hZ₀ hA hE hD (fun w hw _ ↦ hDbdd w hw.le) hApos hAa
+      (fun w hw hwδ ↦ div_ne_zero (hBne w hw hwδ) two_ne_zero) hEq'
+  exact ⟨hAbs hBoundary, fun z hz hNz ↦ hNonzero z hz (div_ne_zero hNz two_ne_zero)⟩
 
 end RiemannMasullo

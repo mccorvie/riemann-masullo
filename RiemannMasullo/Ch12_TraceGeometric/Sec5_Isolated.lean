@@ -682,18 +682,18 @@ private theorem completedHeckeL_order_reflect (χ : U[F]) (s : ℂ) :
   rw [e, meromorphicOrderAt_mul_of_ne_zero (hε.analyticAt s) (hne s)] at ho
   exact ho
 
-private theorem isEmpty_exteriorZeros_of_shiftedRegularizedFiniteHeckeL_on_strip
+private theorem isEmpty_exteriorZeros_of_shiftedRegularizedFiniteHeckeL_on_closed_strip
     (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
-    {a α : ℝ} (ha : 0 ≤ a) (haα : a < α)
+    {α : ℝ} (hα : 0 < α)
     (hr : ∀ (χ : U[F]), (∀ t, χ (τ t) = 1) →
       ∃ L : ℂ → ℂ, MeromorphicNFOn L univ ∧
         (∀ s : halfPlane, L s = finiteHeckeL χ s) ∧
-        ∀ z : ℂ, a < z.re → z.re < 1 / 2 → shiftedRegularizedFiniteHeckeL χ L z ≠ 0) :
+        ∀ z : ℂ, α ≤ z.re → z.re < 1 / 2 → shiftedRegularizedFiniteHeckeL χ L z ≠ 0) :
     IsEmpty {p : {χ : U[F] // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
       0 < MeromorphicOn.divisor (continuedCompletedHeckeL p.1.val) univ p.2 ∧
         α ≤ |p.2.re - 1 / 2|} := by
   have hright (χ : U[F]) (hχ : ∀ t, χ (τ t) = 1) (s : ℂ)
-      (hs : a < s.re - 1 / 2) : meromorphicOrderAt (continuedCompletedHeckeL χ) s ≤ 0 := by
+      (hs : α ≤ s.re - 1 / 2) : meromorphicOrderAt (continuedCompletedHeckeL χ) s ≤ 0 := by
     by_contra! hS
     obtain ⟨hC, hEq⟩ := continuedCompletedHeckeL_spec χ
     have hlt : s.re < 1 :=
@@ -701,7 +701,7 @@ private theorem isEmpty_exteriorZeros_of_shiftedRegularizedFiniteHeckeL_on_strip
     obtain ⟨L, hL, hSeries, hn⟩ := hr χ hχ
     let z := s - (1 / 2 : ℂ)
     have he : z + 1 / 2 = s := sub_add_cancel s _
-    have hza : a < z.re := by
+    have hza : α ≤ z.re := by
       simpa [z, Complex.sub_re, Complex.div_re] using hs
     have hz : -(1 / 2) < z.re := by linarith
     have hzu : z.re < 1 / 2 := by
@@ -722,7 +722,7 @@ private theorem isEmpty_exteriorZeros_of_shiftedRegularizedFiniteHeckeL_on_strip
   change α ≤ |s.re - 1 / 2| at hfar
   rcases le_or_gt 0 (s.re - 1 / 2) with h | h
   · rw [abs_of_nonneg h] at hfar
-    exact hpos.not_ge (hright χ hχ s (haα.trans_le hfar))
+    exact hpos.not_ge (hright χ hχ s hfar)
   · rw [abs_of_neg h] at hfar
     have hχinv : ∀ t, χ⁻¹ (τ t) = 1 := fun t ↦ by
       change (χ (τ t))⁻¹ = 1
@@ -731,6 +731,21 @@ private theorem isEmpty_exteriorZeros_of_shiftedRegularizedFiniteHeckeL_on_strip
     apply hpos.not_ge (hright χ⁻¹ hχinv (1 - s) _)
     simp only [Complex.sub_re, Complex.one_re]
     linarith
+
+private theorem isEmpty_exteriorZeros_of_shiftedRegularizedFiniteHeckeL_on_strip
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    {a α : ℝ} (ha : 0 ≤ a) (haα : a < α)
+    (hr : ∀ (χ : U[F]), (∀ t, χ (τ t) = 1) →
+      ∃ L : ℂ → ℂ, MeromorphicNFOn L univ ∧
+        (∀ s : halfPlane, L s = finiteHeckeL χ s) ∧
+        ∀ z : ℂ, a < z.re → z.re < 1 / 2 → shiftedRegularizedFiniteHeckeL χ L z ≠ 0) :
+    IsEmpty {p : {χ : U[F] // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL p.1.val) univ p.2 ∧
+        α ≤ |p.2.re - 1 / 2|} :=
+  isEmpty_exteriorZeros_of_shiftedRegularizedFiniteHeckeL_on_closed_strip τ hτ
+    (ha.trans_lt haα) (fun χ hχ ↦ by
+      obtain ⟨L, hL, hS, hNZ⟩ := hr χ hχ
+      exact ⟨L, hL, hS, fun z hz hz' ↦ hNZ z (haα.trans_le hz) hz'⟩)
 
 /-- Paper: Theorem 12.5.1.1, pp. 519–520. A right-hand nonvanishing margin for
 every character trivial on the norm section excludes the completed exterior zeros
@@ -1201,6 +1216,68 @@ theorem traceFormula_exteriorZeros_of_fourBoxHeckeBandNegativeMass
     contDiff_fourBoxSpline hasCompactSupport_fourBoxSpline fourBoxSpline_eq_zero_of_nonpos
     (fun _ hx ↦ bilateralLaplace_fourBoxSpline_re_pos hx)
     (fun _ hz _ ↦ bilateralLaplace_fourBoxSpline_ne_zero hz) hNeg φ hφ hα
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. The weighted negative mass at the
+specified width suffices for exterior-zero cancellation at that width.
+Reconstruction: The four-box profile filters the ideal logarithmic derivative
+series (B.7.1.1), p. 643, and the Laplace argument includes the boundary line.
+Deviation: Finiteness of the weighted negative mass is an arithmetic hypothesis. -/
+theorem traceFormula_exteriorZeros_of_fourBoxHeckeBandNegativeMass_at_width
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    {α : ℝ} (hα : 0 < α) (hα' : α < 1 / 2)
+    (hNeg : ∀ (χ : U[F]), (∀ t, χ (τ t) = 1) →
+      IntegrableOn (fun Y : ℝ ↦ max 0 (-(realDirichletBand (realHeckeLogDerivCoefficient χ)
+        (iteratedShiftedDerivKernel (1 / 2) fourBoxSpline) Y)) * Real.exp (-α * Y)) (Ioi 0))
+    (φ : BruhatCompactSupport C[F]) (hφ : ∀ g : normOne, φ.val g = 0) :
+    HasSum (fun z : extZeros(τ, α) ↦ extTerm(φ, z)) 0 := by
+  classical
+  let K₂ := iteratedShiftedDerivKernel (1 / 2) fourBoxSpline
+  let B₂ (w : ℂ) := bilateralLaplace (fun y ↦ (K₂ y : ℂ)) (-w)
+  let δ : ℝ := (1 / 2 - α) / 2
+  have hδ : 0 < δ := by dsimp [δ]; linarith
+  obtain ⟨hKC, hKs, hK₀⟩ := iterated_shifted_deriv_real_compact_and_causal
+    (1 / 2) contDiff_fourBoxSpline hasCompactSupport_fourBoxSpline fourBoxSpline_eq_zero_of_nonpos
+  have hB (w : ℂ) : B₂ w =
+      (w - 1 / 2) ^ 2 * bilateralLaplace (fun y ↦ (fourBoxSpline y : ℂ)) (-w) := by
+    simpa only [B₂, K₂, Complex.ofReal_div, Complex.ofReal_one, Complex.ofReal_ofNat]
+      using bilateralLaplace_iterated_shifted_deriv_real_compact (1 / 2)
+        contDiff_fourBoxSpline hasCompactSupport_fourBoxSpline w
+  have hBpole : B₂ (1 / 2) = 0 := by rw [hB, sub_self]; simp
+  have hBpositive (x : ℝ) (hx : 0 < x) (hx' : x ≠ 1 / 2) : 0 < (B₂ (x : ℂ)).re := by
+    rw [hB, show (x : ℂ) - 1 / 2 = ((x - 1 / 2 : ℝ) : ℂ) by push_cast; rfl,
+      ← Complex.ofReal_pow, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
+    exact mul_pos (sq_pos_of_ne_zero (sub_ne_zero.mpr hx')) (bilateralLaplace_fourBoxSpline_re_pos hx)
+  have hBpos (x : ℝ) (hx : α < x) : B₂ x = 0 ∨ 0 < (B₂ x).re := by
+    by_cases h : x = 1 / 2
+    · left
+      simpa only [h, Complex.ofReal_div, Complex.ofReal_one, Complex.ofReal_ofNat] using hBpole
+    · exact Or.inr (hBpositive x (hα.trans hx) h)
+  have hBne (w : ℂ) (hw : 0 < w.re) (hw' : w.re < 1 / 2) : B₂ w ≠ 0 := by
+    have hne : w ≠ (1 / 2 : ℂ) := fun h ↦ (ne_of_lt hw') (by simpa using congrArg Complex.re h)
+    rw [hB]
+    exact mul_ne_zero (pow_ne_zero _ (sub_ne_zero.mpr hne)) (bilateralLaplace_fourBoxSpline_ne_zero hw)
+  refine (hasSum_exteriorZeros_iff_isEmpty τ hτ α).mpr
+    (isEmpty_exteriorZeros_of_shiftedRegularizedFiniteHeckeL_on_closed_strip τ hτ hα ?_) φ hφ
+  intro χ hχ
+  obtain ⟨L, hL, hSeries⟩ := finiteHeckeL_exists_continuation χ
+  obtain ⟨Ldual, hLdual, hSeriesDual⟩ := finiteHeckeL_exists_continuation χ⁻¹
+  obtain ⟨hZ, _, hS⟩ :=
+    shiftedRegularizedFiniteHeckeL_real_logDerivData τ hτ χ hχ
+      L Ldual hL hSeries hLdual hSeriesDual (a := 0) le_rfl (by norm_num)
+  let Z := shiftedRegularizedFiniteHeckeL χ L * shiftedRegularizedFiniteHeckeL χ⁻¹ Ldual
+  have hZ₀ : ∃ w : ℂ, α < w.re ∧ Z w ≠ 0 :=
+    ⟨1, hα'.trans (by norm_num), mul_ne_zero
+      (shiftedRegularizedFiniteHeckeL_ne_zero_of_half_lt_re χ L hL hSeries (by norm_num))
+      (shiftedRegularizedFiniteHeckeL_ne_zero_of_half_lt_re χ⁻¹ Ldual hLdual hSeriesDual (by norm_num))⟩
+  have hStrip := (integrable_abs_and_ne_zero_of_realDirichletBand_integrable_negative_part
+    (realHeckeLogDerivCoefficient χ) hKC hKs hK₀ hα hα' hδ
+    (fun w hw ↦ (hS w hw).summable) (fun _ ↦ rfl) hBpole hBpos
+    (hBpositive α hα hα'.ne)
+    (fun w hw hwδ ↦ hBne w (hα.trans hw) (by dsimp [δ] at hwδ; linarith))
+    (hNeg χ hχ) hZ hZ₀ (fun w hw ↦ (hS w hw).LSeries_eq)).2
+  exact ⟨L, hL, hSeries, fun z hz hz' ↦
+    left_ne_zero_of_mul (b := shiftedRegularizedFiniteHeckeL χ⁻¹ Ldual z)
+      (hStrip z hz (hBne z (hα.trans_le hz) hz'))⟩
 
 end HeckeRiesz
 

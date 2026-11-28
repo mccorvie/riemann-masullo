@@ -10,6 +10,7 @@ import Mathlib.Analysis.Meromorphic.LogDeriv
 import Mathlib.Analysis.Meromorphic.NormalForm
 import Mathlib.Analysis.Normed.Module.Convex
 import Mathlib.Analysis.SpecialFunctions.Exponential
+import Mathlib.Analysis.SpecificLimits.Basic
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 import RiemannMasullo.ForMathlib.Analysis.MellinTransform.Holomorphic
@@ -256,10 +257,7 @@ theorem integrable_exp_neg_of_laplace_continuation_on_segment {α : Type*} [Meas
   have hxa : x = a := by dsimp [x]; rw [hσa, max_eq_left (sub_le_self _ (by positivity))]
   exact hxa ▸ hxD
 
-/-- A meromorphic continuation of a positive Laplace integral has no poles in a
-right half-plane if every real pole there has negative real values immediately
-to its right. -/
-theorem meromorphicOrderAt_nonneg_of_positive_laplace_continuation_or_real_negative
+private theorem positive_laplace_moments_and_agreement_of_meromorphic_continuation
     {α : Type*} [MeasurableSpace α]
     (μ : Measure α) (T : α → ℝ) (hT : Measurable T) (hT₀ : ∀ y, 0 ≤ T y)
     {a b : ℝ} (hab : a < b) (hM : Integrable (fun y ↦ Real.exp (-b * T y)) μ)
@@ -267,7 +265,8 @@ theorem meromorphicOrderAt_nonneg_of_positive_laplace_continuation_or_real_negat
     (hReal : ∀ x : ℝ, a < x → 0 ≤ meromorphicOrderAt G (x : ℂ) ∨
       ∀ᶠ u : ℝ in 𝓝[>] x, (G (u : ℂ)).re < 0)
     (heq : EqOn G (fun z ↦ ∫ y, Complex.exp (-z * (T y : ℂ)) ∂μ) {z | b < z.re})
-    {z : ℂ} (hz : a < z.re) : 0 ≤ meromorphicOrderAt G z := by
+    : (∀ u : ℝ, a < u → Integrable (fun y ↦ Real.exp (-u * T y)) μ) ∧
+      ∀ z : ℂ, a < z.re → G =ᶠ[𝓝[≠] z] fun w ↦ ∫ y, Complex.exp (-w * (T y : ℂ)) ∂μ := by
   let D (u : ℝ) := Integrable (fun y ↦ Real.exp (-u * T y)) μ
   have hmono : Monotone D := by
     intro u v huv hu
@@ -360,8 +359,24 @@ theorem meromorphicOrderAt_nonneg_of_positive_laplace_continuation_or_real_negat
         exact (not_lt_of_ge hpos) hneg
       obtain ⟨_, hfalse⟩ := hBad.exists
       exact hfalse
-  have hzU : z ∈ U := by simpa [U, hσa] using hz
-  exact (meromorphicOrderAt_congr (hEq _ hzU)).symm ▸ (hL _ hzU).meromorphicOrderAt_nonneg
+  exact ⟨fun u hu ↦ hD u (hσa.symm ▸ hu), fun z hz ↦ hEq z (by simpa [U, hσa] using hz)⟩
+
+/-- A meromorphic continuation of a positive Laplace integral has no poles in a
+right half-plane if every real pole there has negative real values immediately
+to its right. -/
+theorem meromorphicOrderAt_nonneg_of_positive_laplace_continuation_or_real_negative
+    {α : Type*} [MeasurableSpace α]
+    (μ : Measure α) (T : α → ℝ) (hT : Measurable T) (hT₀ : ∀ y, 0 ≤ T y)
+    {a b : ℝ} (hab : a < b) (hM : Integrable (fun y ↦ Real.exp (-b * T y)) μ)
+    {G : ℂ → ℂ} (hG : MeromorphicOn G {z | a < z.re})
+    (hReal : ∀ x : ℝ, a < x → 0 ≤ meromorphicOrderAt G (x : ℂ) ∨
+      ∀ᶠ u : ℝ in 𝓝[>] x, (G (u : ℂ)).re < 0)
+    (heq : EqOn G (fun z ↦ ∫ y, Complex.exp (-z * (T y : ℂ)) ∂μ) {z | b < z.re})
+    {z : ℂ} (hz : a < z.re) : 0 ≤ meromorphicOrderAt G z := by
+  obtain ⟨hI, hEq⟩ := positive_laplace_moments_and_agreement_of_meromorphic_continuation
+    μ T hT hT₀ hab hM hG hReal heq
+  exact (meromorphicOrderAt_congr (hEq z hz)).symm ▸
+    (analyticOnNhd_laplaceIntegral μ T hT a hI z hz).meromorphicOrderAt_nonneg
 
 /-- A meromorphic continuation of a positive Laplace integral to a right half-plane
 has no poles there if it is holomorphic along the real part of that half-plane. -/
@@ -410,10 +425,7 @@ theorem tendsto_sub_mul_logDeriv_of_meromorphicOrderAt_eq_int
   rw [hl, logDeriv_mul w hpne hj hdp hd.differentiableAt, hlogp]
   field_simp
 
-/-- A positive Laplace transform excludes zeros detected by the coefficient of a
-negative logarithmic derivative. At a real zero of the coefficient the product
-has a removable singularity, so only nonzero coefficients need strict positivity. -/
-theorem ne_zero_of_positive_laplace_logDeriv_of_positive_or_zero
+private theorem positive_laplace_logDeriv_open_data
     {X : Type*} [MeasurableSpace X] (μ : Measure X) (T : X → ℝ)
     (hT : Measurable T) (hT₀ : ∀ x, 0 ≤ T x) {a b : ℝ}
     (hab : a < b) (hM : Integrable (fun y ↦ Real.exp (-b * T y)) μ)
@@ -424,7 +436,10 @@ theorem ne_zero_of_positive_laplace_logDeriv_of_positive_or_zero
     (hE : AnalyticOnNhd ℂ E {w | a < w.re})
     (heq : EqOn (fun w ↦ -A w * logDeriv Z w + E w)
       (fun w ↦ ∫ y, Complex.exp (-w * (T y : ℂ)) ∂μ) {w | b < w.re})
-    {z : ℂ} (hz : a < z.re) (hzA : A z ≠ 0) : Z z ≠ 0 := by
+    : (∀ u : ℝ, a < u → Integrable (fun y ↦ Real.exp (-u * T y)) μ) ∧
+      (∀ z : ℂ, a < z.re → (fun w ↦ -A w * logDeriv Z w + E w) =ᶠ[𝓝[≠] z]
+        fun w ↦ ∫ y, Complex.exp (-w * (T y : ℂ)) ∂μ) ∧
+      ∀ z : ℂ, a < z.re → A z ≠ 0 → Z z ≠ 0 := by
   let U := {w : ℂ | a < w.re}
   let G (w : ℂ) := -A w * logDeriv Z w + E w
   have hZm : MeromorphicOn Z U := hZ.meromorphicOn
@@ -507,9 +522,13 @@ theorem ne_zero_of_positive_laplace_logDeriv_of_positive_or_zero
       have hAnalytic : AnalyticAt ℂ G qₓ :=
         ((hA qₓ hxU).neg.mul ((hZ qₓ hxU).deriv.div (hZ qₓ hxU) hzx)).add (hE qₓ hxU)
       exact hAnalytic.meromorphicOrderAt_nonneg
+  obtain ⟨hI, hEq⟩ := positive_laplace_moments_and_agreement_of_meromorphic_continuation
+    μ T hT hT₀ hab hM hG hReal heq
+  refine ⟨hI, hEq, ?_⟩
+  intro z hz hzA
   have hGord : 0 ≤ meromorphicOrderAt G z :=
-    meromorphicOrderAt_nonneg_of_positive_laplace_continuation_or_real_negative
-      μ T hT hT₀ hab hM hG hReal heq hz
+    (meromorphicOrderAt_congr (hEq z hz)).symm ▸
+      (analyticOnNhd_laplaceIntegral μ T hT a hI z hz).meromorphicOrderAt_nonneg
   intro hzero
   have hN : meromorphicOrderAt (fun w ↦ -A w * logDeriv Z w) z = -1 := by
     change meromorphicOrderAt ((-A) * logDeriv Z) z = -1
@@ -521,6 +540,320 @@ theorem ne_zero_of_positive_laplace_logDeriv_of_positive_or_zero
   rw [meromorphicOrderAt_add_eq_left_of_lt (hE z hz).meromorphicAt
     (hN ▸ (show (-1 : WithTop ℤ) < 0 by decide).trans_le (hE z hz).meromorphicOrderAt_nonneg), hN] at hGord
   exact (by decide : ¬ (0 : WithTop ℤ) ≤ -1) hGord
+
+/-- A positive Laplace transform excludes zeros detected by the coefficient of a
+negative logarithmic derivative. At a real zero of the coefficient the product
+has a removable singularity, so only nonzero coefficients need strict positivity. -/
+theorem ne_zero_of_positive_laplace_logDeriv_of_positive_or_zero
+    {X : Type*} [MeasurableSpace X] (μ : Measure X) (T : X → ℝ)
+    (hT : Measurable T) (hT₀ : ∀ x, 0 ≤ T x) {a b : ℝ}
+    (hab : a < b) (hM : Integrable (fun y ↦ Real.exp (-b * T y)) μ)
+    {Z A E : ℂ → ℂ} (hZ : AnalyticOnNhd ℂ Z {w | a < w.re})
+    (hZ₀ : ∃ w : ℂ, a < w.re ∧ Z w ≠ 0)
+    (hA : AnalyticOnNhd ℂ A {w | a < w.re})
+    (hApos : ∀ x : ℝ, a < x → A (x : ℂ) = 0 ∨ 0 < (A (x : ℂ)).re)
+    (hE : AnalyticOnNhd ℂ E {w | a < w.re})
+    (heq : EqOn (fun w ↦ -A w * logDeriv Z w + E w)
+      (fun w ↦ ∫ y, Complex.exp (-w * (T y : ℂ)) ∂μ) {w | b < w.re})
+    {z : ℂ} (hz : a < z.re) (hzA : A z ≠ 0) : Z z ≠ 0 := by
+  exact (positive_laplace_logDeriv_open_data μ T hT hT₀ hab hM hZ hZ₀ hA hApos hE heq).2.2 z hz hzA
+
+section
+
+open Complex
+
+/-- A uniform upper bound for increasing exponential moments gives integrability
+at the limiting damping exponent. -/
+private theorem integrable_exp_neg_of_bounded_monotone_moments
+    {X : Type*} [MeasurableSpace X] (μ : Measure X) (T : X → ℝ)
+    (hT : Measurable T) (hT₀ : ∀ y, 0 ≤ T y) {a C : ℝ} {r : ℕ → ℝ}
+    (hr : Antitone r) (ht : Tendsto r atTop (𝓝 a))
+    (hInt : ∀ n, Integrable (fun y ↦ Real.exp (-r n * T y)) μ)
+    (hBound : ∀ᶠ n in atTop, (∫ y, Real.exp (-r n * T y) ∂μ) ≤ C) :
+    Integrable (fun y ↦ Real.exp (-a * T y)) μ := by
+  have hmeas (p : ℝ) : Measurable (fun y ↦ Real.exp (-p * T y)) :=
+    (hT.const_mul (-p)).exp
+  have hlim := lintegral_tendsto_of_tendsto_of_monotone (μ := μ)
+    (f := fun n y ↦ ENNReal.ofReal (Real.exp (-r n * T y)))
+    (F := fun y ↦ ENNReal.ofReal (Real.exp (-a * T y)))
+    (fun n ↦ (hmeas (r n)).ennreal_ofReal.aemeasurable)
+    (ae_of_all _ fun y i j hij ↦ ENNReal.ofReal_le_ofReal (Real.exp_le_exp.mpr
+      (mul_le_mul_of_nonneg_right (neg_le_neg (hr hij)) (hT₀ y))))
+    (ae_of_all _ fun y ↦ (ENNReal.continuous_ofReal.continuousAt.tendsto.comp
+      (Real.continuous_exp.continuousAt.tendsto.comp (ht.neg.mul_const (T y)))))
+  have hbound : (∫⁻ y, ENNReal.ofReal (Real.exp (-a * T y)) ∂μ) ≤ ENNReal.ofReal C := by
+    apply le_of_tendsto hlim
+    filter_upwards [hBound] with n hn
+    rw [← ofReal_integral_eq_lintegral_ofReal (hInt n) (ae_of_all _ fun _ ↦ Real.exp_nonneg _)]
+    exact ENNReal.ofReal_le_ofReal hn
+  exact (lintegral_ofReal_ne_top_iff_integrable (hmeas a).aestronglyMeasurable
+    (ae_of_all _ fun _ ↦ Real.exp_nonneg _)).mp (hbound.trans_lt ENNReal.ofReal_lt_top).ne
+
+/-- If the bounded correction to a positive Laplace representation is removed,
+a meromorphic pole at the real boundary cannot have negative right-hand sign.
+When every possible real pole has that sign, the positive exponential moment is
+finite at the boundary and the meromorphic part is pole-free on the boundary. -/
+private theorem positive_laplace_boundary_moment_and_order
+    {X : Type*} [MeasurableSpace X] (μ : Measure X) (T : X → ℝ)
+    (hT : Measurable T) (hT₀ : ∀ y, 0 ≤ T y) {a δ C : ℝ} (hδ : 0 < δ)
+    (hInt : ∀ u : ℝ, a < u → Integrable (fun y ↦ Real.exp (-u * T y)) μ)
+    {G D : ℂ → ℂ} (hD : ∀ w : ℂ, a < w.re → w.re < a + δ → ‖D w‖ ≤ C)
+    (hEq : ∀ w : ℂ, a < w.re → w.re < a + δ →
+      G w + D w = ∫ y, exp (-w * (T y : ℂ)) ∂μ)
+    (hGa : MeromorphicAt G (a : ℂ))
+    (hNeg : meromorphicOrderAt G (a : ℂ) < 0 →
+      Tendsto (fun u : ℝ ↦ (G (u : ℂ)).re) (𝓝[>] a) atBot) :
+    Integrable (fun y ↦ Real.exp (-a * T y)) μ ∧
+      ∀ z : ℂ, z.re = a → MeromorphicAt G z → 0 ≤ meromorphicOrderAt G z := by
+  let t (n : ℕ) : ℝ := (δ / 2) * (1 / ((n : ℝ) + 1))
+  let r (n : ℕ) : ℝ := a + t n
+  have ht₀ (n : ℕ) : 0 < t n := by dsimp [t]; positivity
+  have htδ (n : ℕ) : t n < δ := by
+    have hi : 1 / ((n : ℝ) + 1) ≤ 1 :=
+      (div_le_iff₀ (by positivity)).mpr (by simp)
+    have hu := mul_le_mul_of_nonneg_left hi (show 0 ≤ δ / 2 by positivity)
+    dsimp [t]
+    linarith
+  have htMono : Antitone t := by
+    intro i j hij
+    have hij' : (i : ℝ) ≤ j := by exact_mod_cast hij
+    exact mul_le_mul_of_nonneg_left (one_div_le_one_div_of_le (by positivity) (by linarith))
+      (by positivity)
+  have ht : Tendsto t atTop (𝓝 0) := by
+    simpa only [t, mul_zero] using
+      ((tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)).const_mul (δ / 2))
+  have hr₀ (n : ℕ) : a < r n := by dsimp [r]; linarith [ht₀ n]
+  have hrδ (n : ℕ) : r n < a + δ := by dsimp [r]; linarith [htδ n]
+  have hr : Tendsto r atTop (𝓝 a) := by simpa only [r, add_zero] using ht.const_add a
+  have hrGT : Tendsto r atTop (𝓝[>] a) :=
+    tendsto_nhdsWithin_iff.mpr ⟨hr, Eventually.of_forall hr₀⟩
+  have hL (n : ℕ) : (∫ y, Real.exp (-r n * T y) ∂μ) = (G (r n : ℂ) + D (r n : ℂ)).re := by
+    rw [hEq _ (by simpa using hr₀ n) (by simpa using hrδ n)]
+    simp_rw [← ofReal_neg, ← ofReal_mul, ← ofReal_exp]
+    rw [integral_complex_ofReal, ofReal_re]
+  have hReD (n : ℕ) : (D (r n : ℂ)).re ≤ C :=
+    (re_le_norm _).trans (hD _ (by simpa using hr₀ n) (by simpa using hrδ n))
+  have hGaOrd : 0 ≤ meromorphicOrderAt G (a : ℂ) := by
+    by_contra! h
+    have he := ((hNeg h).comp hrGT).eventually (eventually_lt_atBot (-C))
+    obtain ⟨n, hn⟩ := he.exists
+    change (G (r n : ℂ)).re < -C at hn
+    have hn₀ : 0 ≤ (G (r n : ℂ) + D (r n : ℂ)).re := by
+      rw [← hL n]
+      exact integral_nonneg fun _ ↦ Real.exp_nonneg _
+    rw [add_re] at hn₀
+    linarith [hReD n]
+  obtain ⟨L, hLlim⟩ := tendsto_nhds_of_meromorphicOrderAt_nonneg hGa hGaOrd
+  have hrC : Tendsto (fun n ↦ (r n : ℂ)) atTop (𝓝[≠] (a : ℂ)) :=
+    tendsto_nhdsWithin_iff.mpr ⟨(continuous_ofReal.continuousAt.tendsto.comp hr),
+      Eventually.of_forall fun n ↦ by simpa using (hr₀ n).ne'⟩
+  have hBound : ∀ᶠ n in atTop, (∫ y, Real.exp (-r n * T y) ∂μ) ≤ ‖L‖ + 1 + C := by
+    filter_upwards [(hLlim.comp hrC).norm.eventually (eventually_lt_nhds (lt_add_one ‖L‖))]
+      with n hn
+    rw [hL n, add_re]
+    exact add_le_add ((re_le_norm _).trans hn.le) (hReD n)
+  have hMo := integrable_exp_neg_of_bounded_monotone_moments μ T hT hT₀
+    (show Antitone r from fun i j hij ↦ add_le_add_right (htMono hij) a) hr
+    (fun n ↦ hInt _ (hr₀ n)) hBound
+  refine ⟨hMo, ?_⟩
+  intro z hz _
+  let w (n : ℕ) := z + (t n : ℂ)
+  have hwne (n : ℕ) : w n ≠ z := by
+    intro h
+    have h' := congrArg Complex.re h
+    simp only [w, add_re, ofReal_re] at h'
+    linarith [ht₀ n]
+  have hw : Tendsto w atTop (𝓝[≠] z) :=
+    tendsto_nhdsWithin_iff.mpr ⟨by simpa only [w, Function.comp_apply, ofReal_zero, add_zero] using
+      ((continuous_ofReal.continuousAt.tendsto.comp ht).const_add z),
+      Eventually.of_forall fun n ↦ by simpa using hwne n⟩
+  have hw₀ (n : ℕ) : a < (w n).re := by simp only [w, add_re, hz, ofReal_re]; linarith [ht₀ n]
+  have hwδ (n : ℕ) : (w n).re < a + δ := by simp only [w, add_re, hz, ofReal_re]; linarith [htδ n]
+  have hW (n : ℕ) : ‖G (w n)‖ ≤ (∫ y, Real.exp (-a * T y) ∂μ) + C := by
+    have hLW : ‖∫ y, exp (-w n * (T y : ℂ)) ∂μ‖ ≤ ∫ y, Real.exp (-a * T y) ∂μ := by
+      apply norm_integral_le_of_norm_le hMo
+      refine ae_of_all _ fun y ↦ ?_
+      rw [Complex.norm_exp, Complex.mul_re, Complex.neg_re, Complex.ofReal_re,
+        Complex.ofReal_im, mul_zero, sub_zero, Real.exp_le_exp]
+      exact mul_le_mul_of_nonneg_right (neg_le_neg (hw₀ n).le) (hT₀ y)
+    rw [show G (w n) = (∫ y, exp (-w n * (T y : ℂ)) ∂μ) - D (w n) from
+      eq_sub_iff_add_eq.mpr (hEq _ (hw₀ n) (hwδ n))]
+    exact (norm_sub_le _ _).trans (add_le_add hLW (hD _ (hw₀ n) (hwδ n)))
+  by_contra! h
+  have hInf : Tendsto (fun n ↦ ‖G (w n)‖) atTop atTop :=
+    (tendsto_norm_atTop_iff_cobounded.mpr (tendsto_cobounded_of_meromorphicOrderAt_neg h)).comp hw
+  obtain ⟨n, hn⟩ := (hInf.eventually (eventually_gt_atTop ((∫ y, Real.exp (-a * T y) ∂μ) + C))).exists
+  exact (not_lt_of_ge (hW n)) hn
+
+private theorem tendsto_re_atBot_of_negative_scaled_boundary {G : ℂ → ℂ} {a : ℝ} {c : ℂ}
+    (hc : c.re < 0) (hG : Tendsto (fun w ↦ (w - (a : ℂ)) * G w) (𝓝[≠] (a : ℂ)) (𝓝 c)) :
+    Tendsto (fun u : ℝ ↦ (G (u : ℂ)).re) (𝓝[>] a) atBot := by
+  have hmap : Tendsto Complex.ofReal (𝓝[>] a) (𝓝[≠] (a : ℂ)) := by
+    refine tendsto_nhdsWithin_iff.mpr
+      ⟨continuous_ofReal.continuousAt.tendsto.mono_left nhdsWithin_le_nhds, ?_⟩
+    filter_upwards [self_mem_nhdsWithin (a := a) (s := Ioi a)] with u hu
+    simpa using (show a < u from hu).ne'
+  have hscaled : Tendsto (fun u : ℝ ↦ (u - a) * (G (u : ℂ)).re) (𝓝[>] a) (𝓝 c.re) := by
+    simpa only [Function.comp_def, Complex.mul_re, Complex.sub_re, Complex.sub_im,
+      Complex.ofReal_re, Complex.ofReal_im, sub_self, zero_mul, sub_zero] using
+      (continuous_re.continuousAt.tendsto.comp (hG.comp hmap))
+  refine tendsto_atBot.2 fun M ↦ ?_
+  have hneg : c.re / 2 < 0 := by linarith
+  have hlarge : c.re < c.re / 2 := by linarith
+  have hSmall : Tendsto (fun u : ℝ ↦ (u - a) * M) (𝓝[>] a) (𝓝 0) := by
+    have h : ContinuousAt (fun u : ℝ ↦ (u - a) * M) a := by fun_prop
+    simpa only [sub_self, zero_mul] using h.tendsto.mono_left nhdsWithin_le_nhds
+  filter_upwards [hscaled.eventually (eventually_lt_nhds hlarge),
+    hSmall.eventually (eventually_gt_nhds hneg),
+    self_mem_nhdsWithin (a := a) (s := Ioi a)] with u hu hu' hua
+  exact (lt_of_mul_lt_mul_left (hu.trans hu') (sub_nonneg.mpr (show a < u from hua).le)).le
+
+private theorem re_neg_logDeriv_model_tendsto_atBot {Z A E : ℂ → ℂ} {a : ℝ}
+    (hZ : AnalyticAt ℂ Z (a : ℂ)) (hZnt : meromorphicOrderAt Z (a : ℂ) ≠ ⊤)
+    (hA : AnalyticAt ℂ A (a : ℂ)) (hE : AnalyticAt ℂ E (a : ℂ)) (hApos : 0 < (A (a : ℂ)).re)
+    (hPole : meromorphicOrderAt (fun w ↦ -A w * logDeriv Z w + E w) (a : ℂ) < 0) :
+    Tendsto (fun u : ℝ ↦ (-A (u : ℂ) * logDeriv Z (u : ℂ) + E (u : ℂ)).re) (𝓝[>] a) atBot := by
+  let q : ℂ := (a : ℂ)
+  have hP : Z q = 0 := by
+    by_contra! h
+    have hReg : AnalyticAt ℂ (fun w ↦ -A w * logDeriv Z w + E w) q :=
+      (hA.neg.mul (hZ.deriv.div hZ h)).add hE
+    exact hPole.not_ge hReg.meromorphicOrderAt_nonneg
+  have hPos : 0 < meromorphicOrderAt Z q := by
+    apply (tendsto_zero_iff_meromorphicOrderAt_pos hZ.meromorphicAt).mp
+    rw [← hP]
+    exact hZ.continuousAt.continuousWithinAt
+  obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.mp hZnt
+  have hn' : meromorphicOrderAt Z q = (n : WithTop ℤ) := hn.symm
+  have hnpos : 0 < n := WithTop.coe_pos.mp (hn' ▸ hPos)
+  have hRes := tendsto_sub_mul_logDeriv_of_meromorphicOrderAt_eq_int hZ.meromorphicAt hn.symm
+  have hAN : Tendsto (fun w : ℂ ↦ -A w) (𝓝[≠] q) (𝓝 (-A q)) :=
+    hA.neg.continuousAt.continuousWithinAt.tendsto
+  have hEN : Tendsto (fun w : ℂ ↦ (w - q) * E w) (𝓝[≠] q) (𝓝 0) := by
+    have h : ContinuousAt (fun w : ℂ ↦ (w - q) * E w) q :=
+      (continuousAt_id.sub continuousAt_const).mul hE.continuousAt
+    simpa only [sub_self, zero_mul] using h.continuousWithinAt.tendsto
+  have hlim : Tendsto (fun w : ℂ ↦ (w - q) * (-A w * logDeriv Z w + E w)) (𝓝[≠] q)
+      (𝓝 (-A q * (n : ℂ))) := by
+    have h := (hAN.mul hRes).add hEN
+    refine (by simpa only [add_zero] using h :
+      Tendsto (fun w : ℂ ↦ -A w * ((w - q) * logDeriv Z w) + (w - q) * E w)
+        (𝓝[≠] q) (𝓝 (-A q * (n : ℂ)))).congr' (Eventually.of_forall fun _ ↦ by ring)
+  have hneg : (-A q * (n : ℂ)).re < 0 := by
+    have hnreal : (0 : ℝ) < (n : ℝ) := by exact_mod_cast hnpos
+    simpa only [neg_mul, Complex.neg_re, Complex.mul_re, Complex.intCast_re,
+      Complex.intCast_im, mul_zero, sub_zero, neg_lt_zero] using mul_pos hApos hnreal
+  exact tendsto_re_atBot_of_negative_scaled_boundary hneg hlim
+
+/-- A positive Laplace transform with a bounded correction rules out boundary
+zeros detected by a negative-logarithmic-derivative coefficient. -/
+private theorem positive_laplace_logDeriv_boundary_moment_and_ne_zero
+    {X : Type*} [MeasurableSpace X] (μ : Measure X) (T : X → ℝ)
+    (hT : Measurable T) (hT₀ : ∀ y, 0 ≤ T y) {a δ C : ℝ} (hδ : 0 < δ)
+    (hInt : ∀ u : ℝ, a < u → Integrable (fun y ↦ Real.exp (-u * T y)) μ)
+    {Z A E D : ℂ → ℂ} (hD : ∀ w : ℂ, a < w.re → w.re < a + δ → ‖D w‖ ≤ C)
+    (hEq : ∀ w : ℂ, a < w.re → w.re < a + δ →
+      -A w * logDeriv Z w + E w + D w = ∫ y, exp (-w * (T y : ℂ)) ∂μ)
+    (hZ : ∀ z : ℂ, z.re = a → AnalyticAt ℂ Z z)
+    (hZnt : ∀ z : ℂ, z.re = a → meromorphicOrderAt Z z ≠ ⊤)
+    (hA : ∀ z : ℂ, z.re = a → AnalyticAt ℂ A z)
+    (hE : ∀ z : ℂ, z.re = a → AnalyticAt ℂ E z) (hApos : 0 < (A (a : ℂ)).re) :
+    Integrable (fun y ↦ Real.exp (-a * T y)) μ ∧
+      ∀ z : ℂ, z.re = a → A z ≠ 0 → Z z ≠ 0 := by
+  let G (w : ℂ) := -A w * logDeriv Z w + E w
+  have hGa (z : ℂ) (hz : z.re = a) : MeromorphicAt G z :=
+    (((hA z hz).neg.meromorphicAt.mul (hZ z hz).meromorphicAt.logDeriv).add (hE z hz).meromorphicAt)
+  have ha : (a : ℂ).re = a := ofReal_re a
+  obtain ⟨hM, hNo⟩ := positive_laplace_boundary_moment_and_order μ T hT hT₀ hδ hInt
+    hD (G := G) hEq (hGa _ ha) (re_neg_logDeriv_model_tendsto_atBot
+      (hZ _ ha) (hZnt _ ha) (hA _ ha) (hE _ ha) hApos)
+  refine ⟨hM, ?_⟩
+  intro z hz hzA hzero
+  have hOrdZ : 0 < meromorphicOrderAt Z z := by
+    apply (tendsto_zero_iff_meromorphicOrderAt_pos (hZ z hz).meromorphicAt).mp
+    rw [← hzero]
+    exact (hZ z hz).continuousAt.continuousWithinAt
+  have hP : meromorphicOrderAt ((-A) * logDeriv Z) z = -1 := by
+    rw [meromorphicOrderAt_mul (hA z hz).neg.meromorphicAt (hZ z hz).meromorphicAt.logDeriv,
+      (hA z hz).neg.meromorphicNFAt.meromorphicOrderAt_eq_zero_iff.mpr
+        (neg_ne_zero.mpr hzA), zero_add,
+      meromorphicOrderAt_logDeriv_eq_neg_one hOrdZ.ne' (hZnt z hz)]
+  have hG := hNo z hz (hGa z hz)
+  change 0 ≤ meromorphicOrderAt (((-A) * logDeriv Z) + E) z at hG
+  rw [meromorphicOrderAt_add_eq_left_of_lt (hE z hz).meromorphicAt
+    (hP ▸ (show (-1 : WithTop ℤ) < 0 by decide).trans_le (hE z hz).meromorphicOrderAt_nonneg), hP] at hG
+  exact (by decide : ¬ (0 : WithTop ℤ) ≤ -1) hG
+
+/-- The Laplace transform of the negative part is uniformly bounded up to the
+line where its weighted mass is finite. -/
+private theorem norm_negative_part_laplace_le (P : ℝ → ℝ) {a : ℝ}
+    (hP : IntegrableOn (fun y ↦ max 0 (-P y) * Real.exp (-a * y)) (Ioi 0))
+    {w : ℂ} (hw : a ≤ w.re) :
+    ‖∫ y : ℝ in Ioi 0, ((max 0 (-P y) : ℝ) : ℂ) * exp (-w * (y : ℂ))‖ ≤
+      ∫ y : ℝ in Ioi 0, max 0 (-P y) * Real.exp (-a * y) := by
+  apply norm_integral_le_of_norm_le hP
+  filter_upwards [ae_restrict_mem measurableSet_Ioi (μ := volume)] with y hy
+  have hy' : 0 < y := hy
+  rw [norm_mul, norm_real, Real.norm_of_nonneg (le_max_left _ _), Complex.norm_exp,
+    Complex.mul_re, Complex.neg_re, Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
+  exact mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_right
+    (neg_le_neg hw) hy'.le)) (le_max_left _ _)
+
+/-- A negative logarithmic derivative with a positive Laplace representation and
+a bounded correction excludes detected zeros on the closed half-plane. -/
+theorem positive_laplace_logDeriv_closed_moment_and_ne_zero
+    {X : Type*} [MeasurableSpace X] (μ : Measure X) (T : X → ℝ)
+    (hT : Measurable T) (hT₀ : ∀ y, 0 ≤ T y) {a₀ a b δ C : ℝ}
+    (ha₀ : a₀ < a) (hab : a < b) (hδ : 0 < δ)
+    (hM : Integrable (fun y ↦ Real.exp (-b * T y)) μ)
+    {Z A E D : ℂ → ℂ} (hZ : AnalyticOnNhd ℂ Z {w | a₀ < w.re})
+    (hZ₀ : ∃ w : ℂ, a < w.re ∧ Z w ≠ 0)
+    (hA : AnalyticOnNhd ℂ A {w | a₀ < w.re})
+    (hE : AnalyticOnNhd ℂ E {w | a₀ < w.re})
+    (hD : AnalyticOnNhd ℂ D {w | a < w.re})
+    (hDbdd : ∀ w : ℂ, a < w.re → w.re < a + δ → ‖D w‖ ≤ C)
+    (hApos : ∀ x : ℝ, a < x → A (x : ℂ) = 0 ∨ 0 < (A (x : ℂ)).re)
+    (hAa : 0 < (A (a : ℂ)).re) (hAne : ∀ w : ℂ, a < w.re → w.re < a + δ → A w ≠ 0)
+    (heq : EqOn (fun w ↦ -A w * logDeriv Z w + E w + D w)
+      (fun w ↦ ∫ y, exp (-w * (T y : ℂ)) ∂μ) {w | b < w.re}) :
+    Integrable (fun y ↦ Real.exp (-a * T y)) μ ∧
+      ∀ z : ℂ, a ≤ z.re → A z ≠ 0 → Z z ≠ 0 := by
+  let G (w : ℂ) := -A w * logDeriv Z w + E w + D w
+  let L (w : ℂ) := ∫ y, exp (-w * (T y : ℂ)) ∂μ
+  let U := {w : ℂ | a < w.re}
+  let V := {w : ℂ | a₀ < w.re}
+  have hUV : U ⊆ V := fun w hw ↦ ha₀.trans hw
+  have hED : AnalyticOnNhd ℂ (fun w ↦ E w + D w) U := (hE.mono hUV).add hD
+  have heq' : EqOn (fun w ↦ -A w * logDeriv Z w + (E w + D w)) L {w | b < w.re} := by
+    intro w hw
+    simpa only [add_assoc, L] using heq hw
+  obtain ⟨hInt, hPunct, hOpen⟩ := positive_laplace_logDeriv_open_data μ T hT hT₀ hab hM
+    (hZ.mono hUV) hZ₀ (hA.mono hUV) hApos hED heq'
+  have hL : AnalyticOnNhd ℂ L U := analyticOnNhd_laplaceIntegral μ T hT a hInt
+  have hEq (w : ℂ) (hw : a < w.re) (hwδ : w.re < a + δ) : G w = L w := by
+    have hn := hOpen w hw (hAne w hw hwδ)
+    have hG : AnalyticAt ℂ G w :=
+      (((hA w (hUV hw)).neg.mul ((hZ w (hUV hw)).deriv.div (hZ w (hUV hw)) hn)).add
+        (hE w (hUV hw))).add (hD w hw)
+    have hP : G =ᶠ[𝓝[≠] w] L := by simpa only [G, add_assoc] using hPunct w hw
+    exact ((hG.continuousAt.eventuallyEq_nhds_iff_eventuallyEq_nhdsNE (hL w hw).continuousAt).mp hP).eq_of_nhds
+  have hMem (w : ℂ) (hw : w.re = a) : w ∈ V := by simpa [V, hw] using ha₀
+  have hZnt (w : ℂ) (hw : w.re = a) : meromorphicOrderAt Z w ≠ ⊤ := by
+    obtain ⟨q, hq, hqZ⟩ := hZ₀
+    have hqv : q ∈ V := ha₀.trans hq
+    have hqOrd : meromorphicOrderAt Z q = 0 :=
+      (hZ q hqv).meromorphicNFAt.meromorphicOrderAt_eq_zero_iff.mpr hqZ
+    exact hZ.meromorphicOn.meromorphicOrderAt_ne_top_of_isPreconnected
+      (convex_halfSpace_re_gt a₀).isPreconnected hqv (hMem w hw) (by simp [hqOrd])
+  obtain ⟨hMa, hBdry⟩ := positive_laplace_logDeriv_boundary_moment_and_ne_zero μ T hT hT₀ hδ hInt
+    hDbdd hEq (fun w hw ↦ hZ w (hMem w hw)) hZnt
+    (fun w hw ↦ hA w (hMem w hw)) (fun w hw ↦ hE w (hMem w hw)) hAa
+  refine ⟨hMa, fun z hz hzA ↦ ?_⟩
+  rcases hz.lt_or_eq with h | h
+  · exact hOpen z h hzA
+  · exact hBdry z h.symm hzA
+
+end
 
 /-- If a negative logarithmic derivative has a positive Laplace representation
 up to an analytic correction, its analytic underlying function has no zeros
@@ -607,15 +940,19 @@ theorem exists_positive_measure_laplace_eq_of_lower_bound
   ring
 
 open Complex in
-/-- If the negative part has a stronger exponential moment, it supplies a holomorphic
-correction to the Laplace transform of the original real profile. -/
-theorem exists_positive_measure_laplace_eq_of_integrable_negative_part
+/-- The negative-part Laplace correction is bounded up to the limiting line.
+A positive-part moment on that line supplies absolute integrability there. -/
+theorem exists_positive_measure_laplace_eq_of_integrable_negative_part_with_boundary
     {P : ℝ → ℝ} (hP : Measurable P) {a b : ℝ} (hab : a < b)
     (hInt : IntegrableOn (fun y ↦ P y * Real.exp (-b * y)) (Ioi 0))
     (hNeg : IntegrableOn (fun y ↦ max 0 (-P y) * Real.exp (-a * y)) (Ioi 0)) :
     ∃ (μ : Measure ℝ) (E : ℂ → ℂ),
       Integrable (fun y : ℝ ↦ Real.exp (-b * max 0 y)) μ ∧
       AnalyticOnNhd ℂ E {w : ℂ | a < w.re} ∧
+      (∀ w : ℂ, a ≤ w.re → ‖E w‖ ≤
+        ∫ y : ℝ in Ioi 0, max 0 (-P y) * Real.exp (-a * y)) ∧
+      (Integrable (fun y : ℝ ↦ Real.exp (-a * max 0 y)) μ →
+        IntegrableOn (fun y : ℝ ↦ |P y| * Real.exp (-a * y)) (Ioi 0)) ∧
       EqOn (fun w ↦ (∫ y : ℝ in Ioi 0, (P y : ℂ) * exp (-w * (y : ℂ))) + E w)
         (fun w ↦ ∫ y : ℝ, exp (-w * (max 0 y : ℝ)) ∂μ) {w : ℂ | b < w.re} := by
   let ν := volume.restrict (Ioi (0 : ℝ))
@@ -671,7 +1008,24 @@ theorem exists_positive_measure_laplace_eq_of_integrable_negative_part
       measurable_id.neg.exp hN isOpen_Ioi h
     change AnalyticOnNhd ℂ E (Complex.re ⁻¹' Ioi a)
     simpa only [E, hpow] using hA
-  refine ⟨μ, E, hM, hE, ?_⟩
+  refine ⟨μ, E, hM, hE, fun w hw ↦ norm_negative_part_laplace_le P hNeg hw, ?_, ?_⟩
+  · intro hμ
+    rw [integrable_withDensity_iff_integrable_coe_smul hd] at hμ
+    have hPlus : IntegrableOn (fun y : ℝ ↦ max 0 (P y) * Real.exp (-a * y)) (Ioi 0) := by
+      refine hμ.congr ?_
+      filter_upwards [ae_restrict_mem measurableSet_Ioi (μ := volume)] with y hy
+      have hy' : 0 < y := hy
+      change (d y : ℝ) • Real.exp (-a * max 0 y) = max 0 (P y) * Real.exp (-a * y)
+      rw [max_eq_right hy'.le]
+      rfl
+    refine (hPlus.add hNeg).congr (ae_of_all _ fun y ↦ ?_)
+    change max 0 (P y) * Real.exp (-a * y) + max 0 (-P y) * Real.exp (-a * y) =
+      |P y| * Real.exp (-a * y)
+    rw [← add_mul]
+    congr 1
+    rcases le_total 0 (P y) with h | h
+    · simp [max_eq_right h, max_eq_left (neg_nonpos.mpr h), abs_of_nonneg h]
+    · simp [max_eq_left h, max_eq_right (neg_nonneg.mpr h), abs_of_nonpos h]
   intro w hw
   have hwb : b < w.re := hw
   change (∫ y : ℝ, (P y : ℂ) * exp (-w * (y : ℂ)) ∂ν) +
@@ -686,5 +1040,21 @@ theorem exists_positive_measure_laplace_eq_of_integrable_negative_part
   change (P y : ℂ) * exp (-w * (y : ℂ)) + (D y : ℂ) * exp (-w * (y : ℂ)) =
     ((d y : ℝ) : ℂ) * exp (-w * (y : ℂ))
   rw [← add_mul, ← ofReal_add, hParts]
+
+open Complex in
+/-- If the negative part has a stronger exponential moment, it supplies a holomorphic
+correction to the Laplace transform of the original real profile. -/
+theorem exists_positive_measure_laplace_eq_of_integrable_negative_part
+    {P : ℝ → ℝ} (hP : Measurable P) {a b : ℝ} (hab : a < b)
+    (hInt : IntegrableOn (fun y ↦ P y * Real.exp (-b * y)) (Ioi 0))
+    (hNeg : IntegrableOn (fun y ↦ max 0 (-P y) * Real.exp (-a * y)) (Ioi 0)) :
+    ∃ (μ : Measure ℝ) (E : ℂ → ℂ),
+      Integrable (fun y : ℝ ↦ Real.exp (-b * max 0 y)) μ ∧
+      AnalyticOnNhd ℂ E {w : ℂ | a < w.re} ∧
+      EqOn (fun w ↦ (∫ y : ℝ in Ioi 0, (P y : ℂ) * exp (-w * (y : ℂ))) + E w)
+        (fun w ↦ ∫ y : ℝ, exp (-w * (max 0 y : ℝ)) ∂μ) {w : ℂ | b < w.re} := by
+  obtain ⟨μ, E, hM, hE, _, _, heq⟩ :=
+    exists_positive_measure_laplace_eq_of_integrable_negative_part_with_boundary hP hab hInt hNeg
+  exact ⟨μ, E, hM, hE, heq⟩
 
 end RiemannMasullo
