@@ -684,7 +684,11 @@ theorem riemannZeta_ne_zero_of_triangularPrimeBand_lower_bound {a C : ℝ}
     hz hz₁ hzA
 
 /-- Lower bounds for the single triangular prime-power band at all positive exponents
-below `1/2` imply the Riemann hypothesis. -/
+below `1/2` imply the Riemann hypothesis.
+Reconstruction: Theorem 12.5.1.1, pp. 519–520, compares the idelic trace with the
+zero sum inside the strip. For the rational trivial character, the pole-canceled
+Mellin transform of the prime-power term gives this sufficient arithmetic
+condition for excluding exterior zeta zeros. -/
 theorem riemannHypothesis_of_triangularPrimeBand_lower_bounds
     (h : ∀ a : ℝ, 0 < a → a < 1 / 2 → ∃ C : ℝ, ∀ y > 0,
       0 ≤ (smoothedVonMangoldtBand (fun t ↦ (triangularPrimeBandSeed t : ℂ)) y).re +
