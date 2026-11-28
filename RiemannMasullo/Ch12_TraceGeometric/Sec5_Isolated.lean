@@ -6,6 +6,7 @@ import Mathlib.NumberTheory.LSeries.SumCoeff
 import RiemannMasullo.Ch10_TraceSpectral.Sec4b_ProjectedKernels
 public import RiemannMasullo.AppB_AnalyticNT.Sec7a
 public import RiemannMasullo.Ch12_TraceGeometric.Sec5
+public import RiemannMasullo.ForMathlib.NumberTheory.LSeries.FourBoxSpline
 public import RiemannMasullo.ForMathlib.NumberTheory.LSeries.RieszMean
 import RiemannMasullo.Ch13_ZerosHecke.Targets
 
@@ -1182,6 +1183,24 @@ theorem traceFormula_exteriorZeros_of_filteredHeckeBandNegativeMass
   exact ne_zero_of_realDirichletBand_integrable_negative_part (realHeckeLogDerivCoefficient χ)
     hKC hK₂s hK₂₀ ha' (fun w hw ↦ (hS w hw).summable) (fun _ ↦ rfl)
     hBpole hBpos (hNeg χ hχ a ha ha') hZ hZ0 (fun w hw ↦ (hS w hw).LSeries_eq) hz hn
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. Weighted negative mass for one
+fixed filtered ideal band suffices for exterior-zero cancellation.
+Reconstruction: The four-box kernel is an explicit compact profile for the
+logarithmic derivative series (B.7.1.1), p. 643.
+Deviation: Finiteness of the weighted negative mass is an arithmetic hypothesis. -/
+theorem traceFormula_exteriorZeros_of_fourBoxHeckeBandNegativeMass
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (hNeg : ∀ (χ : U[F]), (∀ t, χ (τ t) = 1) →
+      ∀ a : ℝ, 0 < a → a < 1 / 2 →
+        IntegrableOn (fun Y : ℝ ↦ max 0 (-(realDirichletBand (realHeckeLogDerivCoefficient χ)
+          (iteratedShiftedDerivKernel (1 / 2) fourBoxSpline) Y)) * Real.exp (-a * Y)) (Ioi 0))
+    (φ : BruhatCompactSupport C[F]) (hφ : ∀ g : normOne, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α) : HasSum (fun z : extZeros(τ, α) ↦ extTerm(φ, z)) 0 :=
+  traceFormula_exteriorZeros_of_filteredHeckeBandNegativeMass τ hτ
+    contDiff_fourBoxSpline hasCompactSupport_fourBoxSpline fourBoxSpline_eq_zero_of_nonpos
+    (fun _ hx ↦ bilateralLaplace_fourBoxSpline_re_pos hx)
+    (fun _ hz _ ↦ bilateralLaplace_fourBoxSpline_ne_zero hz) hNeg φ hφ hα
 
 end HeckeRiesz
 
