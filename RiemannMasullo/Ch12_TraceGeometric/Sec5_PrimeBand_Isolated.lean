@@ -6,8 +6,10 @@ public import Mathlib.NumberTheory.LSeries.Dirichlet
 public import Mathlib.NumberTheory.Harmonic.ZetaAsymp
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Mathlib.MeasureTheory.Group.Integral
+import Mathlib.Analysis.Calculus.DSlope
 import Mathlib.Analysis.Meromorphic.NormalForm
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
+import Mathlib.NumberTheory.LSeries.Nonvanishing
 import RiemannMasullo.ForMathlib.NumberTheory.LSeries.RiemannZetaReal
 
 /-! # The translated prime-power term in the rational trace comparison
@@ -426,5 +428,296 @@ theorem riemannZeta_ne_zero_of_real_compact_smoothedVonMangoldtBand_lower_bound
     hP hBand hZero ha ha' le_rfl
     (fun y hy ↦ by simpa only [hBand, Complex.ofReal_re] using hLower y hy)
     hA (fun w _ ↦ hφ w) hFactor hz hz₁ hzA
+
+/-- The triangular tent of height `d` and center `c`. -/
+private def logTent (d c : ℝ) (x : ℝ) : ℝ := max 0 (d - |x - c|)
+
+private theorem logTent_continuous (d c : ℝ) : Continuous (logTent d c) := by
+  unfold logTent
+  fun_prop
+
+private theorem logTent_support (d c : ℝ) :
+    Function.support (logTent d c) ⊆ Icc (c - d) (c + d) := by
+  intro t ht
+  have hp : 0 < d - |t - c| := by
+    by_contra! h
+    exact (Function.mem_support.mp ht) (by simp [logTent, max_eq_left h])
+  constructor <;> linarith [le_abs_self (t - c), neg_abs_le (t - c)]
+
+private theorem logTent_integrable (d c : ℝ) (z : ℂ) :
+    Integrable (fun x : ℝ ↦ (logTent d c x : ℂ) * exp (z * x)) := by
+  have hc := logTent_continuous d c
+  apply Continuous.integrable_of_hasCompactSupport (by fun_prop)
+  have hs : Function.support (fun x : ℝ ↦ (logTent d c x : ℂ) * exp (z * x)) ⊆
+      Icc (c - d) (c + d) := by
+    intro x hx
+    apply logTent_support d c
+    exact Function.mem_support.mpr fun h ↦ (Function.mem_support.mp hx) (by simp [h])
+  exact isCompact_Icc.of_isClosed_subset isClosed_closure (closure_minimal hs isClosed_Icc)
+
+private theorem integral_affine_mul_cexp (l r : ℝ) (a b z : ℂ) (hz : z ≠ 0) :
+    (∫ x in l..r, (a * (x : ℂ) + b) * exp (z * x)) =
+      (a * (r : ℂ) + b - a / z) * exp (z * r) / z -
+        (a * (l : ℂ) + b - a / z) * exp (z * l) / z := by
+  apply intervalIntegral.integral_eq_sub_of_hasDerivAt _
+    ((show Continuous (fun x : ℝ ↦ (a * (x : ℂ) + b) * exp (z * x)) by fun_prop)
+      |>.intervalIntegrable _ _)
+  intro x _
+  have h₁ : HasDerivAt (fun y : ℝ ↦ a * (y : ℂ) + b - a / z) a x := by
+    simpa only [mul_one, id_eq] using
+      (((hasDerivAt_id (x : ℂ)).comp_ofReal.const_mul a).add_const b).sub_const (a / z)
+  have h₂ : HasDerivAt (fun y : ℝ ↦ exp (z * y)) (exp (z * x) * z) x := by
+    have hz' : HasDerivAt (fun y : ℝ ↦ z * (y : ℂ)) z x := by
+      simpa only [mul_one, id_eq] using ((hasDerivAt_id (x : ℂ)).comp_ofReal).const_mul z
+    exact hz'.cexp
+  convert (h₁.mul h₂).div_const z using 1
+  field_simp
+  ring
+
+/-- Bilateral Laplace transform of one triangular tent. -/
+private theorem bilateralLaplace_logTent (d c : ℝ) (hd : 0 < d) {z : ℂ} (hz : z ≠ 0) :
+    bilateralLaplace (fun x ↦ (logTent d c x : ℂ)) z =
+      exp (z * ((c - d : ℝ) : ℂ)) * ((exp (z * (d : ℂ)) - 1) / z) ^ 2 := by
+  let g (x : ℝ) := ((1 : ℂ) * x + -((c - d : ℝ) : ℂ)) * exp (z * x)
+  let h (x : ℝ) := ((-1 : ℂ) * x + ((c + d : ℝ) : ℂ)) * exp (z * x)
+  have hsplit (x : ℝ) : (logTent d c x : ℂ) * exp (z * x) =
+      (Ioc (c - d) c).indicator g x + (Ioc c (c + d)).indicator h x := by
+    by_cases hx : x ≤ c
+    · have hn : x ∉ Ioc c (c + d) := fun hm ↦ (not_lt_of_ge hx) hm.1
+      rw [indicator_of_notMem hn, add_zero]
+      by_cases hx' : c - d < x
+      · rw [indicator_of_mem (show x ∈ Ioc (c - d) c from ⟨hx', hx⟩)]
+        simp only [logTent, abs_of_nonpos (sub_nonpos.mpr hx), max_eq_right (by linarith :
+          0 ≤ d - -(x - c)), g, one_mul]
+        push_cast
+        ring
+      · rw [indicator_of_notMem (fun hm : x ∈ Ioc (c - d) c ↦ hx' hm.1)]
+        simp [logTent, abs_of_nonpos (sub_nonpos.mpr hx)]
+        linarith
+    · have hcx : c < x := lt_of_not_ge hx
+      have hn : x ∉ Ioc (c - d) c := fun hm ↦ hx hm.2
+      rw [indicator_of_notMem hn, zero_add]
+      by_cases hx' : x ≤ c + d
+      · rw [indicator_of_mem (show x ∈ Ioc c (c + d) from ⟨hcx, hx'⟩)]
+        simp only [logTent, abs_of_nonneg (sub_nonneg.mpr hcx.le), max_eq_right (by linarith :
+          0 ≤ d - (x - c)), h]
+        push_cast
+        ring
+      · rw [indicator_of_notMem (fun hm : x ∈ Ioc c (c + d) ↦ hx' hm.2)]
+        simp [logTent, abs_of_nonneg (sub_nonneg.mpr hcx.le), max_eq_left (by linarith :
+          d - (x - c) ≤ 0)]
+  have hg : IntervalIntegrable g volume (c - d) c :=
+    (show Continuous g by fun_prop).intervalIntegrable _ _
+  have hh : IntervalIntegrable h volume c (c + d) :=
+    (show Continuous h by fun_prop).intervalIntegrable _ _
+  have hl : c - d ≤ c := by linarith
+  have hr : c ≤ c + d := by linarith
+  rw [bilateralLaplace]
+  simp_rw [hsplit]
+  rw [integral_add (hg.1.integrable_indicator measurableSet_Ioc)
+    (hh.1.integrable_indicator measurableSet_Ioc), integral_indicator measurableSet_Ioc,
+    integral_indicator measurableSet_Ioc, ← intervalIntegral.integral_of_le hl,
+    ← intervalIntegral.integral_of_le hr]
+  simp only [g, h, integral_affine_mul_cexp _ _ _ _ _ hz]
+  have hc₀ : z * (c : ℂ) = z * ((c - d : ℝ) : ℂ) + z * (d : ℂ) := by push_cast; ring
+  have hc₁ : z * ((c + d : ℝ) : ℂ) = z * (c : ℂ) + z * (d : ℂ) := by push_cast; ring
+  simp only [hc₁, hc₀, Complex.exp_add]
+  push_cast
+  field_simp
+  ring
+
+/-- A continuous rational prime-band profile with the two prescribed polar moments. -/
+def triangularPrimeBandSeed (x : ℝ) : ℝ :=
+  let d := Real.log 2 / 8
+  let tent (c : ℝ) := max 0 (d - |x - c|)
+  tent (2 * d) - (Real.exp (d / 2) + Real.exp (-(d / 2))) * tent (3 * d) + tent (4 * d)
+
+private theorem triangularPrimeBandSeed_continuous : Continuous triangularPrimeBandSeed := by
+  unfold triangularPrimeBandSeed
+  dsimp only
+  exact ((logTent_continuous _ _).sub ((logTent_continuous _ _).const_mul _)).add
+    (logTent_continuous _ _)
+
+private theorem triangularPrimeBandSeed_support :
+    Function.support triangularPrimeBandSeed ⊆ Ioo 0 (Real.log 2) := by
+  let d := Real.log 2 / 8
+  have hd : 0 < d := div_pos (Real.log_pos (by norm_num)) (by norm_num)
+  intro x hx
+  by_contra h
+  have hz (n : ℝ) (hn : 2 ≤ n) (hn' : n ≤ 4) : logTent d (n * d) x = 0 := by
+    by_contra hne
+    have hm := logTent_support d (n * d) (Function.mem_support.mpr hne)
+    have hmul := mul_le_mul_of_nonneg_right hn hd.le
+    have hmul' := mul_le_mul_of_nonneg_right hn' hd.le
+    have hlog : Real.log 2 = 8 * d := by dsimp [d]; ring
+    exact h ⟨by linarith [hm.1], by linarith [hm.2]⟩
+  exact (Function.mem_support.mp hx) (by
+    change logTent d (2 * d) x - (Real.exp (d / 2) + Real.exp (-(d / 2))) *
+      logTent d (3 * d) x + logTent d (4 * d) x = 0
+    simp [hz 2 (by norm_num) (by norm_num), hz 3 (by norm_num) (by norm_num),
+      hz 4 (by norm_num) (by norm_num)])
+
+/-- The factorization of the seed's bilateral Laplace transform away from zero. -/
+theorem bilateralLaplace_triangularPrimeBandSeed {z : ℂ} (hz : z ≠ 0) :
+    let d := Real.log 2 / 8
+    bilateralLaplace (fun x ↦ (triangularPrimeBandSeed x : ℂ)) z =
+      exp (z * d) * ((exp (z * d) - 1) / z) ^ 2 *
+        (1 - exp ((z - 1 / 2) * d)) * (1 - exp ((z + 1 / 2) * d)) := by
+  let d := Real.log 2 / 8
+  let K : ℂ := (Real.exp (d / 2) + Real.exp (-(d / 2)) : ℝ)
+  let g (j : ℝ) (x : ℝ) := (logTent d (j * d) x : ℂ) * exp (z * x)
+  have hd : 0 < d := div_pos (Real.log_pos (by norm_num)) (by norm_num)
+  have hg (j : ℝ) : Integrable (g j) := logTent_integrable d _ z
+  have hsplit : (fun x : ℝ ↦ (triangularPrimeBandSeed x : ℂ) * exp (z * x)) =
+      fun x ↦ g 2 x - K * g 3 x + g 4 x := by
+    funext x
+    change ((logTent d (2 * d) x - (Real.exp (d / 2) + Real.exp (-(d / 2))) *
+      logTent d (3 * d) x + logTent d (4 * d) x : ℝ) : ℂ) * exp (z * x) = _
+    dsimp only [g, K]
+    push_cast
+    ring
+  have hg₂₃ : Integrable (fun x ↦ g 2 x - K * g 3 x) := (hg 2).sub ((hg 3).const_mul K)
+  dsimp only
+  rw [bilateralLaplace, hsplit, integral_add hg₂₃ (hg 4),
+    integral_sub (hg 2) ((hg 3).const_mul K), integral_const_mul]
+  change bilateralLaplace (fun x ↦ (logTent d (2 * d) x : ℂ)) z -
+    K * bilateralLaplace (fun x ↦ (logTent d (3 * d) x : ℂ)) z +
+    bilateralLaplace (fun x ↦ (logTent d (4 * d) x : ℂ)) z = _
+  rw [bilateralLaplace_logTent d _ hd hz, bilateralLaplace_logTent d _ hd hz,
+    bilateralLaplace_logTent d _ hd hz]
+  have h₂ : z * ((2 * d - d : ℝ) : ℂ) = z * (d : ℂ) := by push_cast; ring
+  have h₃ : z * ((3 * d - d : ℝ) : ℂ) = z * (d : ℂ) + z * (d : ℂ) := by push_cast; ring
+  have h₄ : z * ((4 * d - d : ℝ) : ℂ) = z * (d : ℂ) + (z * (d : ℂ) + z * (d : ℂ)) := by
+    push_cast; ring
+  have hp : (z + 1 / 2) * (d : ℂ) = z * (d : ℂ) + (d : ℂ) / 2 := by ring
+  have hm : (z - 1 / 2) * (d : ℂ) = z * (d : ℂ) + -((d : ℂ) / 2) := by ring
+  change _ = exp (z * (d : ℂ)) * ((exp (z * (d : ℂ)) - 1) / z) ^ 2 *
+    (1 - exp ((z - 1 / 2) * (d : ℂ))) * (1 - exp ((z + 1 / 2) * (d : ℂ)))
+  simp only [h₂, h₃, h₄, hp, hm, K, ofReal_add, ofReal_exp, ofReal_neg, ofReal_div,
+    ofReal_ofNat, Complex.exp_add, Complex.exp_neg]
+  field_simp [Complex.exp_ne_zero]
+  ring
+
+/-- The two polar evaluations of the explicit profile vanish. -/
+theorem bilateralLaplace_triangularPrimeBandSeed_poles :
+    bilateralLaplace (fun t ↦ (triangularPrimeBandSeed t : ℂ)) (1 / 2) = 0 ∧
+      bilateralLaplace (fun t ↦ (triangularPrimeBandSeed t : ℂ)) (-(1 / 2)) = 0 := by
+  constructor
+  · rw [bilateralLaplace_triangularPrimeBandSeed (by norm_num : (1 / 2 : ℂ) ≠ 0)]
+    simp
+  · rw [bilateralLaplace_triangularPrimeBandSeed (by norm_num : (-(1 / 2) : ℂ) ≠ 0)]
+    simp
+
+private theorem cexp_ne_one_of_re_ne_zero {z : ℂ} (h : z.re ≠ 0) : exp z ≠ 1 := by
+  intro he
+  apply h
+  have hn := congrArg norm he
+  simpa only [Complex.norm_exp, norm_one, Real.exp_eq_one_iff] using hn
+
+/-- The explicit triangular seed detects every point in the right half critical strip. -/
+theorem bilateralLaplace_triangularPrimeBandSeed_ne_zero {z : ℂ}
+    (hz : 0 < z.re) (hz' : z.re < 1 / 2) :
+    bilateralLaplace (fun t ↦ (triangularPrimeBandSeed t : ℂ)) z ≠ 0 := by
+  have hzn : z ≠ 0 := fun h ↦ by simp [h] at hz
+  let d := Real.log 2 / 8
+  have hd : 0 < d := div_pos (Real.log_pos (by norm_num)) (by norm_num)
+  have h₀ : (z * (d : ℂ)).re ≠ 0 := by
+    simpa [Complex.mul_re] using (mul_pos hz hd).ne'
+  have hneg : ((z - 1 / 2) * (d : ℂ)).re ≠ 0 := by
+    simpa [Complex.mul_re, Complex.sub_re] using (mul_neg_of_neg_of_pos (sub_neg.mpr hz') hd).ne
+  have hpos : ((z + 1 / 2) * (d : ℂ)).re ≠ 0 := by
+    simpa [Complex.mul_re, Complex.add_re] using (mul_pos (by linarith : 0 < z.re + 1 / 2) hd).ne'
+  rw [bilateralLaplace_triangularPrimeBandSeed hzn]
+  exact mul_ne_zero (mul_ne_zero (mul_ne_zero (Complex.exp_ne_zero _)
+    (pow_ne_zero _ (div_ne_zero (sub_ne_zero.mpr (cexp_ne_one_of_re_ne_zero h₀)) hzn)))
+    (sub_ne_zero.mpr (Ne.symm (cexp_ne_one_of_re_ne_zero hneg))))
+    (sub_ne_zero.mpr (Ne.symm (cexp_ne_one_of_re_ne_zero hpos)))
+
+/-- A lower bound for the single explicit triangular prime-power band excludes all zeta
+zeros to its right inside the right half of the critical strip. -/
+theorem riemannZeta_ne_zero_of_triangularPrimeBand_lower_bound {a C : ℝ}
+    (ha : 0 ≤ a) (ha' : a < 1 / 2)
+    (hLower : ∀ y > 0,
+      0 ≤ (smoothedVonMangoldtBand (fun t ↦ (triangularPrimeBandSeed t : ℂ)) y).re +
+        C * Real.exp (a * y)) {z : ℂ} (hz : a < z.re) (hz' : z.re < 1 / 2) :
+    riemannZeta (1 / 2 + z) ≠ 0 := by
+  let d : ℂ := (Real.log 2 / 8 : ℝ)
+  let B (w : ℂ) := exp (w * d) * ((exp (w * d) - 1) / w) ^ 2
+  let J (w : ℂ) := 1 - exp ((w - 1 / 2) * d)
+  let K (w : ℂ) := 1 - exp ((w + 1 / 2) * d)
+  let A (w : ℂ) := B w * dslope J (1 / 2) w * K w
+  have hJ : AnalyticOnNhd ℂ J (univ : Set ℂ) := by
+    intro w _
+    dsimp only [J]
+    fun_prop
+  have hA : AnalyticOnNhd ℂ A {w | a < w.re} := by
+    intro w hw
+    have hne : w ≠ 0 := fun h ↦ by simpa [h] using ha.trans_lt (show a < w.re from hw)
+    have hB : AnalyticAt ℂ B w := by
+      dsimp only [B]
+      fun_prop
+    have hK : AnalyticAt ℂ K w := by
+      dsimp only [K]
+      fun_prop
+    exact (hB.mul ((hJ.dslope (1 / 2)) w (mem_univ _))).mul hK
+  have hF (w : ℂ) (hw : w ≠ 0) :
+      bilateralLaplace (fun t ↦ (triangularPrimeBandSeed t : ℂ)) w = (w - 1 / 2) * A w := by
+    have hJ₀ : J (1 / 2) = 0 := by simp [J]
+    have hJs : (w - 1 / 2) * dslope J (1 / 2) w = J w := by
+      simpa only [smul_eq_mul, hJ₀, sub_zero] using sub_smul_dslope J (1 / 2) w
+    calc
+      _ = B w * J w * K w := bilateralLaplace_triangularPrimeBandSeed hw
+      _ = _ := by rw [← hJs]; dsimp only [A]; ring
+  have hz₀ : 0 < z.re := ha.trans_lt hz
+  have hzn : z ≠ 0 := fun h ↦ by simp [h] at hz₀
+  have hz₁ : z ≠ 1 / 2 := fun h ↦ by simp [h] at hz'
+  have hzA : A z ≠ 0 := by
+    intro he
+    apply bilateralLaplace_triangularPrimeBandSeed_ne_zero hz₀ hz'
+    rw [hF z hzn, he, mul_zero]
+  exact riemannZeta_ne_zero_of_real_compact_smoothedVonMangoldtBand_lower_bound
+    triangularPrimeBandSeed triangularPrimeBandSeed_continuous triangularPrimeBandSeed_support
+    ha ha' hLower hA (fun w hw ↦ hF w fun h ↦ by
+      have hh : (1 / 2 : ℝ) < w.re := hw
+      rw [h] at hh
+      norm_num at hh)
+    hz hz₁ hzA
+
+/-- Lower bounds for the single triangular prime-power band at all positive exponents
+below `1/2` imply the Riemann hypothesis. -/
+theorem riemannHypothesis_of_triangularPrimeBand_lower_bounds
+    (h : ∀ a : ℝ, 0 < a → a < 1 / 2 → ∃ C : ℝ, ∀ y > 0,
+      0 ≤ (smoothedVonMangoldtBand (fun t ↦ (triangularPrimeBandSeed t : ℂ)) y).re +
+        C * Real.exp (a * y)) : RiemannHypothesis := by
+  have hright (s : ℂ) (hs : 1 / 2 < s.re) : riemannZeta s ≠ 0 := by
+    rcases le_or_gt 1 s.re with hs₁ | hs₁
+    · exact riemannZeta_ne_zero_of_one_le_re hs₁
+    let z := s - (1 / 2 : ℂ)
+    have hz : z.re = s.re - 1 / 2 := by norm_num [z, Complex.sub_re, Complex.div_re]
+    let a := (s.re - 1 / 2) / 2
+    have ha : 0 < a := by dsimp only [a]; linarith
+    have ha' : a < 1 / 2 := by dsimp only [a]; linarith
+    obtain ⟨C, hC⟩ := h a ha ha'
+    have haz : a < z.re := by rw [hz]; dsimp only [a]; linarith
+    have hz' : z.re < 1 / 2 := by rw [hz]; linarith
+    have hne := riemannZeta_ne_zero_of_triangularPrimeBand_lower_bound ha.le ha' hC haz hz'
+    rwa [show (1 / 2 : ℂ) + z = s by dsimp only [z]; ring] at hne
+  intro s hs htrivial hs₁
+  have hspos : 0 < s.re := by
+    by_contra! hle
+    exact htrivial ((riemannZeta_eq_zero_iff_of_re_nonpos hle).mp hs)
+  apply le_antisymm
+  · exact le_of_not_gt fun hlt ↦ hright s hlt hs
+  · by_contra! hlt
+    have href : 1 / 2 < (1 - s).re := by
+      rw [Complex.sub_re, Complex.one_re]
+      linarith
+    apply hright (1 - s) href
+    have hnonpos (n : ℕ) : s ≠ -(n : ℂ) := by
+      intro heq
+      have hre := congrArg Complex.re heq
+      simp only [Complex.neg_re, Complex.natCast_re] at hre
+      linarith [show (0 : ℝ) ≤ n from Nat.cast_nonneg n]
+    rw [riemannZeta_one_sub hnonpos hs₁, hs, mul_zero]
 
 end RiemannMasullo.Isolated
