@@ -293,44 +293,38 @@ theorem integrableOn_realDirichletRieszMean_sub_pole_mul_exp (c : ℕ → ℝ) (
   ring
 
 open Complex in
-/-- A lower bound on a logarithmically weighted Dirichlet sum excludes zeros of
-an analytic function whose negative logarithmic derivative supplies the series.
-The parameter ε supplies the residue at the normalization point one half. -/
-theorem ne_zero_of_realDirichletRieszMean_lower_bound
-    (c : ℕ → ℝ) {a ε C : ℝ} (ha : 0 ≤ a) (ha' : a < 1 / 2)
+private theorem ne_zero_of_realDirichletRieszMean_positive_measure
+    (c : ℕ → ℝ) {a ε : ℝ} (ha : 0 ≤ a) (ha' : a < 1 / 2)
     (hc : ∀ w : ℂ, 1 / 2 < w.re → LSeriesSummable (fun n ↦ (c n : ℂ)) (1 / 2 + w))
-    (hLower : ∀ y > 0, 0 ≤ realDirichletRieszMean c y - 4 * ε * Real.exp (y / 2) +
-      C * Real.exp (a * y))
+    (hPositive : ∃ (μ : Measure ℝ) (D : ℂ → ℂ), AnalyticOnNhd ℂ D {w | a < w.re} ∧
+      Integrable (fun y : ℝ ↦ Real.exp (-(1 : ℝ) * max 0 y)) μ ∧
+      EqOn (fun w ↦ (∫ y : ℝ in Ioi 0,
+        ((realDirichletRieszMean c y - 4 * ε * Real.exp (y / 2) : ℝ) : ℂ) *
+          exp (-w * (y : ℂ))) + D w)
+        (fun w ↦ ∫ y : ℝ, exp (-w * (max 0 y : ℝ)) ∂μ) {w | (1 : ℝ) < w.re})
     {Z : ℂ → ℂ} (hZ : AnalyticOnNhd ℂ Z {w | a < w.re})
     (hZ₀ : ∃ w : ℂ, a < w.re ∧ Z w ≠ 0)
     (hL : ∀ w : ℂ, 1 / 2 < w.re →
       LSeries (fun n ↦ (c n : ℂ)) (1 / 2 + w) = -logDeriv Z w / 2 + (ε : ℂ) / (w - 1 / 2))
     {z : ℂ} (hz : a < z.re) : Z z ≠ 0 := by
   let P (y : ℝ) := realDirichletRieszMean c y - 4 * ε * Real.exp (y / 2)
-  have hP : Measurable P := (measurable_realDirichletRieszMean c).sub (by fun_prop)
   have hab : a < 1 := ha'.trans (by norm_num)
-  have hs₁ : (1 / 2 : ℝ) < (1 : ℂ).re := by norm_num
-  have hInt : IntegrableOn (fun y ↦ P y * Real.exp (-(1 : ℝ) * y)) (Ioi 0) :=
-    integrableOn_realDirichletRieszMean_sub_pole_mul_exp c (4 * ε) (by norm_num)
-      (hc 1 hs₁)
-  obtain ⟨μ, hM, hEq⟩ := exists_positive_measure_laplace_eq_of_lower_bound hP hab hLower hInt
+  obtain ⟨μ, D, hD, hM, hEq⟩ := hPositive
   let A (w : ℂ) := 1 / (2 * w ^ 2)
-  let E (w : ℂ) := -4 * (ε : ℂ) * (w + 1 / 2) / w ^ 2 + (C : ℂ) / (w - a)
+  let E (w : ℂ) := -4 * (ε : ℂ) * (w + 1 / 2) / w ^ 2 + D w
   have hne (w : ℂ) (hw : a < w.re) : w ≠ 0 := fun h ↦ by
     rw [h] at hw
     exact (not_lt_of_ge ha) (by simpa using hw)
   have hA : AnalyticOnNhd ℂ A {w | a < w.re} := by
     intro w hw
+    change AnalyticAt ℂ (fun v : ℂ ↦ 1 / (2 * v ^ 2)) w
     exact analyticAt_const.div (by fun_prop) (mul_ne_zero two_ne_zero (pow_ne_zero _ (hne w hw)))
   have hE : AnalyticOnNhd ℂ E {w | a < w.re} := by
     intro w hw
-    have hwa : w - (a : ℂ) ≠ 0 := sub_ne_zero.mpr fun h ↦
-      (ne_of_gt hw) (by simpa using congrArg Complex.re h)
-    change AnalyticAt ℂ (fun w : ℂ ↦ -4 * (ε : ℂ) * (w + 1 / 2) / w ^ 2 +
-      (C : ℂ) / (w - a)) w
+    change AnalyticAt ℂ (fun w : ℂ ↦ -4 * (ε : ℂ) * (w + 1 / 2) / w ^ 2 + D w) w
     have hden : AnalyticAt ℂ (fun v : ℂ ↦ v ^ (2 : ℕ)) w := by fun_prop
     exact ((by fun_prop : AnalyticAt ℂ (fun v : ℂ ↦ -4 * (ε : ℂ) * (v + 1 / 2)) w).div
-      hden (pow_ne_zero 2 (hne w hw))).add (analyticAt_const.div (by fun_prop) hwa)
+      hden (pow_ne_zero 2 (hne w hw))).add (hD w hw)
   refine ne_zero_of_positive_laplace_logDeriv μ (fun y : ℝ ↦ max 0 y)
     (measurable_const.max measurable_id) (fun _ ↦ le_max_left _ _) hab hM hZ hZ₀ hA ?_ hE ?_
     hz (div_ne_zero one_ne_zero (mul_ne_zero two_ne_zero (pow_ne_zero _ (hne z hz))))
@@ -386,7 +380,7 @@ theorem ne_zero_of_realDirichletRieszMean_lower_bound
   change -A w * logDeriv Z w + E w = _
   rw [← hEq hw]
   change -A w * logDeriv Z w + E w =
-    (∫ y : ℝ in Ioi 0, (P y : ℂ) * exp (-w * (y : ℂ))) + (C : ℂ) / (w - a)
+    (∫ y : ℝ in Ioi 0, (P y : ℂ) * exp (-w * (y : ℂ))) + D w
   rw [hPval, hL w hwσ]
   dsimp only [A, E]
   generalize hp : w - (1 / 2 : ℂ) = p at hwh ⊢
@@ -394,5 +388,58 @@ theorem ne_zero_of_realDirichletRieszMean_lower_bound
   field_simp [hw₀, hwh]
   rw [hmid]
   ring
+
+open Complex in
+/-- A lower bound on a logarithmically weighted Dirichlet sum excludes zeros of
+an analytic function whose negative logarithmic derivative supplies the series.
+The parameter ε supplies the residue at the normalization point one half. -/
+theorem ne_zero_of_realDirichletRieszMean_lower_bound
+    (c : ℕ → ℝ) {a ε C : ℝ} (ha : 0 ≤ a) (ha' : a < 1 / 2)
+    (hc : ∀ w : ℂ, 1 / 2 < w.re → LSeriesSummable (fun n ↦ (c n : ℂ)) (1 / 2 + w))
+    (hLower : ∀ y > 0, 0 ≤ realDirichletRieszMean c y - 4 * ε * Real.exp (y / 2) +
+      C * Real.exp (a * y))
+    {Z : ℂ → ℂ} (hZ : AnalyticOnNhd ℂ Z {w | a < w.re})
+    (hZ₀ : ∃ w : ℂ, a < w.re ∧ Z w ≠ 0)
+    (hL : ∀ w : ℂ, 1 / 2 < w.re →
+      LSeries (fun n ↦ (c n : ℂ)) (1 / 2 + w) = -logDeriv Z w / 2 + (ε : ℂ) / (w - 1 / 2))
+    {z : ℂ} (hz : a < z.re) : Z z ≠ 0 := by
+  let P (y : ℝ) := realDirichletRieszMean c y - 4 * ε * Real.exp (y / 2)
+  have hP : Measurable P := (measurable_realDirichletRieszMean c).sub (by fun_prop)
+  have hab : a < 1 := ha'.trans (by norm_num)
+  have hs₁ : (1 / 2 : ℝ) < (1 : ℂ).re := by norm_num
+  have hInt : IntegrableOn (fun y ↦ P y * Real.exp (-(1 : ℝ) * y)) (Ioi 0) :=
+    integrableOn_realDirichletRieszMean_sub_pole_mul_exp c (4 * ε) (by norm_num) (hc 1 hs₁)
+  obtain ⟨μ, hM, hEq⟩ := exists_positive_measure_laplace_eq_of_lower_bound hP hab hLower hInt
+  refine ne_zero_of_realDirichletRieszMean_positive_measure c ha ha' hc
+    ⟨μ, fun w ↦ (C : ℂ) / (w - a), ?_, hM, hEq⟩ hZ hZ₀ hL hz
+  intro w hw
+  have hwa : w - (a : ℂ) ≠ 0 := sub_ne_zero.mpr fun h ↦
+    (ne_of_gt hw) (by simpa using congrArg Complex.re h)
+  exact analyticAt_const.div (by fun_prop) hwa
+
+open Complex in
+/-- Integrability of the weighted negative part of the pole-subtracted Riesz
+mean excludes zeros beyond the damping exponent. -/
+theorem ne_zero_of_realDirichletRieszMean_integrable_negative_part
+    (c : ℕ → ℝ) {a ε : ℝ} (ha : 0 ≤ a) (ha' : a < 1 / 2)
+    (hc : ∀ w : ℂ, 1 / 2 < w.re → LSeriesSummable (fun n ↦ (c n : ℂ)) (1 / 2 + w))
+    (hNeg : IntegrableOn (fun y : ℝ ↦
+      max 0 (-(realDirichletRieszMean c y - 4 * ε * Real.exp (y / 2))) *
+        Real.exp (-a * y)) (Ioi 0))
+    {Z : ℂ → ℂ} (hZ : AnalyticOnNhd ℂ Z {w | a < w.re})
+    (hZ₀ : ∃ w : ℂ, a < w.re ∧ Z w ≠ 0)
+    (hL : ∀ w : ℂ, 1 / 2 < w.re →
+      LSeries (fun n ↦ (c n : ℂ)) (1 / 2 + w) = -logDeriv Z w / 2 + (ε : ℂ) / (w - 1 / 2))
+    {z : ℂ} (hz : a < z.re) : Z z ≠ 0 := by
+  let P (y : ℝ) := realDirichletRieszMean c y - 4 * ε * Real.exp (y / 2)
+  have hP : Measurable P := (measurable_realDirichletRieszMean c).sub (by fun_prop)
+  have hab : a < 1 := ha'.trans (by norm_num)
+  have hs₁ : (1 / 2 : ℝ) < (1 : ℂ).re := by norm_num
+  have hInt : IntegrableOn (fun y ↦ P y * Real.exp (-(1 : ℝ) * y)) (Ioi 0) :=
+    integrableOn_realDirichletRieszMean_sub_pole_mul_exp c (4 * ε) (by norm_num) (hc 1 hs₁)
+  obtain ⟨μ, D, hM, hD, hEq⟩ :=
+    exists_positive_measure_laplace_eq_of_integrable_negative_part hP hab hInt hNeg
+  exact ne_zero_of_realDirichletRieszMean_positive_measure c ha ha' hc
+    ⟨μ, D, hD, hM, hEq⟩ hZ hZ₀ hL hz
 
 end RiemannMasullo

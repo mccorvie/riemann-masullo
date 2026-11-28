@@ -797,10 +797,12 @@ private theorem heckeCompositeNorm_lSeriesSummable
       rw [mul_assoc]
       exact mul_le_mul_of_nonneg_left (hC m) (Nat.cast_nonneg _)
 
-/-- At a positive error exponent, only the prime-norm terms are needed for
-the one-sided Hecke Riesz estimate. -/
-theorem heckeRieszLowerBound_iff_primeNorm (χ : U[F]) {a : ℝ} (ha : 0 < a) :
-    HeckeRieszLowerBound χ a ↔ HeckePrimeNormRieszLowerBound χ a := by
+private theorem exists_abs_sub_realDirichletRieszMean_primeNorm_le
+    (χ : U[F]) {a : ℝ} (ha : 0 < a) :
+    ∃ D : ℝ, ∀ Y : ℝ,
+      |realDirichletRieszMean (realHeckeLogDerivCoefficient χ) Y -
+        realDirichletRieszMean (fun n ↦ if n.Prime then realHeckeLogDerivCoefficient χ n else 0) Y|
+        ≤ D * Real.exp (a * Y) := by
   classical
   let prime (n : ℕ) := if n.Prime then realHeckeLogDerivCoefficient χ n else 0
   let tail (n : ℕ) := if n.Prime then 0 else realHeckeLogDerivCoefficient χ n
@@ -818,30 +820,111 @@ theorem heckeRieszLowerBound_iff_primeNorm (χ : U[F]) {a : ℝ} (ha : 0 < a) :
   have hSplit : realHeckeLogDerivCoefficient χ = prime + tail := by
     funext n
     by_cases hn : n.Prime <;> simp [prime, tail, hn]
-  change _ ↔ ∃ C : ℝ, ∀ Y > 0, 0 ≤ realDirichletRieszMean prime Y -
-    4 * (if χ = 1 then 1 else 0) * Real.exp (Y / 2) + C * Real.exp (a * Y)
-  unfold HeckeRieszLowerBound
-  simp_rw [hSplit, realDirichletRieszMean_add]
+  refine ⟨D, fun Y ↦ ?_⟩
+  change |realDirichletRieszMean (realHeckeLogDerivCoefficient χ) Y -
+    realDirichletRieszMean prime Y| ≤ _
+  rw [hSplit, realDirichletRieszMean_add, add_sub_cancel_left]
+  exact hEnvelope Y
+
+/-- At a positive error exponent, only the prime-norm terms are needed for
+the one-sided Hecke Riesz estimate. -/
+theorem heckeRieszLowerBound_iff_primeNorm (χ : U[F]) {a : ℝ} (ha : 0 < a) :
+    HeckeRieszLowerBound χ a ↔ HeckePrimeNormRieszLowerBound χ a := by
+  classical
+  obtain ⟨D, hD⟩ := exists_abs_sub_realDirichletRieszMean_primeNorm_le χ ha
+  unfold HeckeRieszLowerBound HeckePrimeNormRieszLowerBound
   constructor
   · rintro ⟨C, hC⟩
-    exact ⟨C + D, fun Y hY ↦ by
-      linarith only [hC Y hY, (abs_le.mp (hEnvelope Y)).2]⟩
+    exact ⟨C + D, fun Y hY ↦ by linarith only [hC Y hY, (abs_le.mp (hD Y)).2]⟩
   · rintro ⟨C, hC⟩
-    exact ⟨C + D, fun Y hY ↦ by
-      linarith only [hC Y hY, (abs_le.mp (hEnvelope Y)).1]⟩
+    exact ⟨C + D, fun Y hY ↦ by linarith only [hC Y hY, (abs_le.mp (hD Y)).1]⟩
 
-private theorem shiftedRegularizedFiniteHeckeL_ne_zero_of_heckeRieszLowerBound
+open Classical in
+/-- The damped negative part of the centered Hecke Riesz mean is integrable.
+Reconstruction: The logarithmic derivative series (B.7.1.1), p. 643, lets the
+negative part supply a holomorphic correction in the proof of exterior-zero
+cancellation in Theorem 12.5.1.1, pp. 519–520. -/
+def HeckeRieszNegativeMass (χ : U[F]) (a : ℝ) : Prop :=
+  IntegrableOn (fun Y : ℝ ↦
+    max 0 (-(realDirichletRieszMean (realHeckeLogDerivCoefficient χ) Y -
+      4 * (if χ = 1 then 1 else 0) * Real.exp (Y / 2))) * Real.exp (-a * Y)) (Ioi 0)
+
+open Classical in
+/-- The damped negative Riesz mass computed from prime absolute norms.
+Reconstruction: The reduction to prime norms retains degree-one terms from
+(B.7.1.1), p. 643. The other terms have integrable exponential damping. -/
+def HeckePrimeNormRieszNegativeMass (χ : U[F]) (a : ℝ) : Prop :=
+  IntegrableOn (fun Y : ℝ ↦ max 0
+    (-(realDirichletRieszMean (fun n ↦ if n.Prime then realHeckeLogDerivCoefficient χ n else 0) Y -
+      4 * (if χ = 1 then 1 else 0) * Real.exp (Y / 2))) * Real.exp (-a * Y)) (Ioi 0)
+
+/-- Removing nonprime norms preserves negative-part integrability at positive damping. -/
+theorem heckeRieszNegativeMass_iff_primeNorm (χ : U[F]) {a : ℝ} (ha : 0 < a) :
+    HeckeRieszNegativeMass χ a ↔ HeckePrimeNormRieszNegativeMass χ a := by
+  classical
+  let pole (Y : ℝ) := 4 * (if χ = 1 then 1 else 0 : ℝ) * Real.exp (Y / 2)
+  let p (Y : ℝ) := realDirichletRieszMean (realHeckeLogDerivCoefficient χ) Y - pole Y
+  let q (Y : ℝ) :=
+    realDirichletRieszMean (fun n ↦ if n.Prime then realHeckeLogDerivCoefficient χ n else 0) Y - pole Y
+  let f (Y : ℝ) := max 0 (-p Y) * Real.exp (-a * Y)
+  let g (Y : ℝ) := max 0 (-q Y) * Real.exp (-a * Y)
+  change IntegrableOn f (Ioi 0) ↔ IntegrableOn g (Ioi 0)
+  obtain ⟨D, hD⟩ := exists_abs_sub_realDirichletRieszMean_primeNorm_le χ
+    (show 0 < a / 2 by linarith)
+  have hMeasPole : Measurable pole := by dsimp [pole]; fun_prop
+  have hMeas (c : ℕ → ℝ) : Measurable
+      (fun Y : ℝ ↦ max 0 (-(realDirichletRieszMean c Y - pole Y)) * Real.exp (-a * Y)) :=
+    (measurable_const.max ((measurable_realDirichletRieszMean c).sub hMeasPole).neg).mul
+      (by fun_prop)
+  have hDiff : IntegrableOn (fun Y ↦ f Y - g Y) (Ioi 0) := by
+    have hExp := (integrableOn_exp_mul_Ioi
+      (show a / 2 - a < 0 by linarith) 0).const_mul D
+    refine hExp.norm.mono' (((hMeas _).sub (hMeas _)).aestronglyMeasurable) ?_
+    refine ae_of_all _ fun Y ↦ ?_
+    change ‖f Y - g Y‖ ≤ ‖D * Real.exp ((a / 2 - a) * Y)‖
+    dsimp only [f, g]
+    rw [← sub_mul, norm_mul, Real.norm_of_nonneg (Real.exp_nonneg _), Real.norm_eq_abs]
+    have hMax : |max 0 (-p Y) - max 0 (-q Y)| ≤ |p Y - q Y| := by
+      calc
+        _ ≤ max |(0 : ℝ) - 0| |(-p Y) - (-q Y)| :=
+          abs_max_sub_max_le_max (0 : ℝ) (-p Y) 0 (-q Y)
+        _ = |p Y - q Y| := by
+          rw [sub_self, abs_zero, max_eq_right (abs_nonneg ((-p Y) - (-q Y))),
+            neg_sub_neg, abs_sub_comm]
+    have hPQ : |p Y - q Y| ≤ D * Real.exp (a / 2 * Y) := by
+      simpa only [p, q, sub_sub_sub_cancel_right] using hD Y
+    calc
+      _ ≤ (D * Real.exp (a / 2 * Y)) * Real.exp (-a * Y) :=
+        mul_le_mul_of_nonneg_right (hMax.trans hPQ) (Real.exp_nonneg _)
+      _ = D * Real.exp ((a / 2 - a) * Y) := by
+        rw [mul_assoc, ← Real.exp_add]
+        congr 2
+        ring
+      _ ≤ _ := le_abs_self _
+  constructor
+  · intro hf
+    convert hf.sub hDiff using 1
+    funext Y
+    change g Y = f Y - (f Y - g Y)
+    ring
+  · intro hg
+    convert hg.add hDiff using 1
+    funext Y
+    change f Y = g Y + (f Y - g Y)
+    ring
+
+private theorem shiftedRegularizedFiniteHeckeL_ne_zero_of_heckeRieszControl
     (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
     (χ : U[F]) (hχ : ∀ t, χ (τ t) = 1)
     (L Ldual : ℂ → ℂ) (hL : MeromorphicNFOn L univ)
     (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
     (hLdual : MeromorphicNFOn Ldual univ)
     (hSeriesDual : ∀ s : halfPlane, Ldual s = finiteHeckeL χ⁻¹ s)
-    {a : ℝ} (ha : 0 ≤ a) (ha' : a < 1 / 2) (hBound : HeckeRieszLowerBound χ a)
+    {a : ℝ} (ha : 0 ≤ a) (ha' : a < 1 / 2)
+    (hBound : HeckeRieszLowerBound χ a ∨ HeckeRieszNegativeMass χ a)
     {z : ℂ} (hz : a < z.re) : shiftedRegularizedFiniteHeckeL χ L z ≠ 0 := by
   classical
   let ε : ℝ := if χ = 1 then 1 else 0
-  obtain ⟨C, hC⟩ := hBound
   let Z₁ := shiftedRegularizedFiniteHeckeL χ L
   let Z₂ := shiftedRegularizedFiniteHeckeL χ⁻¹ Ldual
   have hχinv : ∀ t, χ⁻¹ (τ t) = 1 := fun t ↦ by
@@ -885,9 +968,30 @@ private theorem shiftedRegularizedFiniteHeckeL_ne_zero_of_heckeRieszLowerBound
     · simp only [ε, hχ₀, ite_true, Complex.ofReal_one]
       ring
     · simp [ε, hχ₀]
-  have hne := ne_zero_of_realDirichletRieszMean_lower_bound (realHeckeLogDerivCoefficient χ)
-    (ε := ε) ha ha' (fun w hw ↦ (hS w hw).summable) hC hZ hZ0 hLog hz
+  have hne : (Z₁ * Z₂) z ≠ 0 := by
+    rcases hBound with ⟨C, hC⟩ | hNeg
+    · exact ne_zero_of_realDirichletRieszMean_lower_bound (realHeckeLogDerivCoefficient χ)
+        (ε := ε) ha ha' (fun w hw ↦ (hS w hw).summable) hC hZ hZ0 hLog hz
+    · exact ne_zero_of_realDirichletRieszMean_integrable_negative_part
+        (realHeckeLogDerivCoefficient χ) (ε := ε) ha ha'
+        (fun w hw ↦ (hS w hw).summable) hNeg hZ hZ0 hLog hz
   exact left_ne_zero_of_mul hne
+
+private theorem isEmpty_exteriorZeros_of_heckeRieszControl
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    {a α : ℝ} (ha : 0 ≤ a) (ha' : a < 1 / 2) (haα : a < α)
+    (hBound : ∀ (χ : U[F]), (∀ t, χ (τ t) = 1) →
+      HeckeRieszLowerBound χ a ∨ HeckeRieszNegativeMass χ a) :
+    IsEmpty {p : {χ : U[F] // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL p.1.val) univ p.2 ∧
+        α ≤ |p.2.re - 1 / 2|} := by
+  apply isEmpty_exteriorZeros_of_shiftedRegularizedFiniteHeckeL τ hτ ha haα
+  intro χ hχ
+  obtain ⟨L, hL, hSeries⟩ := finiteHeckeL_exists_continuation χ
+  obtain ⟨Ldual, hLdual, hSeriesDual⟩ := finiteHeckeL_exists_continuation χ⁻¹
+  exact ⟨L, hL, hSeries, fun z hz ↦
+    shiftedRegularizedFiniteHeckeL_ne_zero_of_heckeRieszControl τ hτ χ hχ
+      L Ldual hL hSeries hLdual hSeriesDual ha ha' (hBound χ hχ) hz⟩
 
 /-- Paper: Theorem 12.5.1.1, pp. 519–520. The prime-ideal bound at one exponent
 strictly below the strip width suffices for the exterior cancellation at that width.
@@ -902,14 +1006,9 @@ theorem isEmpty_exteriorZeros_of_heckeRieszLowerBound
     (hBound : ∀ (χ : U[F]), (∀ t, χ (τ t) = 1) → HeckeRieszLowerBound χ a) :
     IsEmpty {p : {χ : U[F] // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
       0 < MeromorphicOn.divisor (continuedCompletedHeckeL p.1.val) univ p.2 ∧
-        α ≤ |p.2.re - 1 / 2|} := by
-  apply isEmpty_exteriorZeros_of_shiftedRegularizedFiniteHeckeL τ hτ ha haα
-  intro χ hχ
-  obtain ⟨L, hL, hSeries⟩ := finiteHeckeL_exists_continuation χ
-  obtain ⟨Ldual, hLdual, hSeriesDual⟩ := finiteHeckeL_exists_continuation χ⁻¹
-  exact ⟨L, hL, hSeries, fun z hz ↦
-    shiftedRegularizedFiniteHeckeL_ne_zero_of_heckeRieszLowerBound τ hτ χ hχ
-      L Ldual hL hSeries hLdual hSeriesDual ha ha' (hBound χ hχ) hz⟩
+        α ≤ |p.2.re - 1 / 2|} :=
+  isEmpty_exteriorZeros_of_heckeRieszControl τ hτ ha ha' haα
+    (fun χ hχ ↦ Or.inl (hBound χ hχ))
 
 local notation "normOne" => (ideleClassNorm F).ker
 local notation "normMod" => (continuousIdeleClassNorm F : C[F] →ₜ* ℝ≥0ˣ)
@@ -956,6 +1055,24 @@ theorem traceFormula_exteriorZeros_of_heckePrimeNormRieszLowerBounds
   traceFormula_exteriorZeros_of_heckeRieszLowerBounds τ hτ
     (fun χ hχ a ha ha' ↦ (heckeRieszLowerBound_iff_primeNorm χ ha).mpr (hBound χ hχ a ha ha'))
     φ hφ hα
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. Exterior zeros cancel if every
+normalized character has finite damped negative Riesz mass.
+Reconstruction: The correction is the transform of the negative part
+of the Riesz mean obtained from (B.7.1.1), p. 643.
+Deviation: Cancellation is conditional on the weighted integrability. -/
+theorem traceFormula_exteriorZeros_of_heckePrimeNormRieszNegativeMass
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (hNeg : ∀ (χ : U[F]), (∀ t, χ (τ t) = 1) →
+      ∀ a : ℝ, 0 < a → a < 1 / 2 → HeckePrimeNormRieszNegativeMass χ a)
+    (φ : BruhatCompactSupport C[F]) (hφ : ∀ g : normOne, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α) : HasSum (fun z : extZeros(τ, α) ↦ extTerm(φ, z)) 0 := by
+  obtain ⟨a, ha, hlt⟩ := exists_between (lt_min hα (by norm_num : (0 : ℝ) < 1 / 2))
+  have ha' : a < 1 / 2 := hlt.trans_le (min_le_right _ _)
+  exact (hasSum_exteriorZeros_iff_isEmpty τ hτ α).mpr
+    (isEmpty_exteriorZeros_of_heckeRieszControl τ hτ ha.le ha' (hlt.trans_le (min_le_left _ _))
+      (fun χ hχ ↦ Or.inr ((heckeRieszNegativeMass_iff_primeNorm χ ha).mpr
+        (hNeg χ hχ a ha ha')))) φ hφ
 
 end HeckeRiesz
 

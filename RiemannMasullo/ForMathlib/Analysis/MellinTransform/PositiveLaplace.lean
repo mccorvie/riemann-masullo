@@ -565,4 +565,86 @@ theorem exists_positive_measure_laplace_eq_of_lower_bound
   congr 3
   push_cast
   ring
+
+open Complex in
+/-- If the negative part has a stronger exponential moment, it supplies a holomorphic
+correction to the Laplace transform of the original real profile. -/
+theorem exists_positive_measure_laplace_eq_of_integrable_negative_part
+    {P : ℝ → ℝ} (hP : Measurable P) {a b : ℝ} (hab : a < b)
+    (hInt : IntegrableOn (fun y ↦ P y * Real.exp (-b * y)) (Ioi 0))
+    (hNeg : IntegrableOn (fun y ↦ max 0 (-P y) * Real.exp (-a * y)) (Ioi 0)) :
+    ∃ (μ : Measure ℝ) (E : ℂ → ℂ),
+      Integrable (fun y : ℝ ↦ Real.exp (-b * max 0 y)) μ ∧
+      AnalyticOnNhd ℂ E {w : ℂ | a < w.re} ∧
+      EqOn (fun w ↦ (∫ y : ℝ in Ioi 0, (P y : ℂ) * exp (-w * (y : ℂ))) + E w)
+        (fun w ↦ ∫ y : ℝ, exp (-w * (max 0 y : ℝ)) ∂μ) {w : ℂ | b < w.re} := by
+  let ν := volume.restrict (Ioi (0 : ℝ))
+  let D (y : ℝ) := max 0 (-P y)
+  let d (y : ℝ) : ℝ≥0 := ⟨max 0 (P y), le_max_left _ _⟩
+  let μ := ν.withDensity (fun y ↦ (d y : ℝ≥0∞))
+  let E (w : ℂ) := ∫ y, (D y : ℂ) * exp (-w * (y : ℂ)) ∂ν
+  have hD : Measurable D := measurable_const.max hP.neg
+  have hd : Measurable d := (measurable_const.max hP).subtype_mk
+  have hParts (y : ℝ) : P y + D y = (d y : ℝ) := by
+    change P y + max 0 (-P y) = max 0 (P y)
+    rcases le_total 0 (P y) with h | h
+    · simp [max_eq_right h, max_eq_left (neg_nonpos.mpr h)]
+    · simp [max_eq_left h, max_eq_right (neg_nonneg.mpr h)]
+  have hM : Integrable (fun y : ℝ ↦ Real.exp (-b * max 0 y)) μ := by
+    rw [integrable_withDensity_iff_integrable_coe_smul hd]
+    have hMeas : Measurable (fun y : ℝ ↦ (d y : ℝ) • Real.exp (-b * max 0 y)) := by
+      change Measurable (fun y : ℝ ↦ max 0 (P y) * Real.exp (-b * max 0 y))
+      exact (measurable_const.max hP).mul (by fun_prop)
+    refine hInt.norm.mono' hMeas.aestronglyMeasurable ?_
+    filter_upwards [ae_restrict_mem measurableSet_Ioi (μ := volume)] with y hy
+    have hy' : 0 < y := hy
+    change ‖max 0 (P y) * Real.exp (-b * max 0 y)‖ ≤ ‖P y * Real.exp (-b * y)‖
+    rw [max_eq_right hy'.le, norm_mul, norm_mul, Real.norm_of_nonneg (le_max_left _ _),
+      Real.norm_of_nonneg (Real.exp_nonneg _), Real.norm_eq_abs]
+    exact mul_le_mul_of_nonneg_right (max_le (abs_nonneg _) (le_abs_self _)) (Real.exp_nonneg _)
+  have hWeighted {Q : ℝ → ℝ} (hQ : Measurable Q) {r : ℝ}
+      (hR : Integrable (fun y ↦ Q y * Real.exp (-r * y)) ν) {w : ℂ} (hw : r ≤ w.re) :
+      Integrable (fun y : ℝ ↦ (Q y : ℂ) * exp (-w * (y : ℂ))) ν := by
+    have hm : Measurable (fun y : ℝ ↦ (Q y : ℂ) * exp (-w * (y : ℂ))) :=
+      hQ.complex_ofReal.mul (Complex.continuous_exp.measurable.comp
+        (Complex.continuous_ofReal.measurable.const_mul (-w)))
+    refine hR.norm.mono' hm.aestronglyMeasurable ?_
+    filter_upwards [ae_restrict_mem measurableSet_Ioi (μ := volume)] with y hy
+    have hy' : 0 < y := hy
+    simp only [norm_mul, norm_real, Real.norm_eq_abs, norm_exp, mul_re, neg_re,
+      ofReal_re, ofReal_im, mul_zero, sub_zero, abs_of_pos (Real.exp_pos _)]
+    exact mul_le_mul_of_nonneg_left
+      (Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_right (neg_le_neg hw) hy'.le)) (abs_nonneg _)
+  have hE : AnalyticOnNhd ℂ E {w : ℂ | a < w.re} := by
+    let N (y : ℝ) := Real.exp (-y)
+    have hN (y : ℝ) : 0 < N y := Real.exp_pos _
+    have hpow (w : ℂ) (y : ℝ) : (N y : ℂ) ^ w = exp (-w * (y : ℂ)) := by
+      rw [cpow_def_of_ne_zero (ofReal_ne_zero.mpr (hN y).ne'), ← ofReal_log (hN y).le,
+        show Real.log (N y) = -y by simp [N], ofReal_neg]
+      congr 1
+      ring
+    have h (w : ℂ) (hw : w.re ∈ Ioi a) :
+        Integrable (fun y ↦ (D y : ℂ) * (N y : ℂ) ^ w) ν := by
+      simp_rw [hpow]
+      exact hWeighted hD hNeg hw.le
+    have hA := analyticOnNhd_integral_mul_cpow_of_integrable ν (fun y ↦ (D y : ℂ)) N
+      measurable_id.neg.exp hN isOpen_Ioi h
+    change AnalyticOnNhd ℂ E (Complex.re ⁻¹' Ioi a)
+    simpa only [E, hpow] using hA
+  refine ⟨μ, E, hM, hE, ?_⟩
+  intro w hw
+  have hwb : b < w.re := hw
+  change (∫ y : ℝ, (P y : ℂ) * exp (-w * (y : ℂ)) ∂ν) +
+    (∫ y : ℝ, (D y : ℂ) * exp (-w * (y : ℂ)) ∂ν) =
+    ∫ y : ℝ, exp (-w * (max 0 y : ℝ)) ∂μ
+  rw [← integral_add (hWeighted hP hInt hwb.le)
+    (hWeighted hD hNeg (hab.trans hwb).le), integral_withDensity_eq_integral_smul hd]
+  apply integral_congr_ae
+  filter_upwards [ae_restrict_mem measurableSet_Ioi (μ := volume)] with y hy
+  have hy' : 0 < y := hy
+  rw [max_eq_right hy'.le]
+  change (P y : ℂ) * exp (-w * (y : ℂ)) + (D y : ℂ) * exp (-w * (y : ℂ)) =
+    ((d y : ℝ) : ℂ) * exp (-w * (y : ℂ))
+  rw [← add_mul, ← ofReal_add, hParts]
+
 end RiemannMasullo
