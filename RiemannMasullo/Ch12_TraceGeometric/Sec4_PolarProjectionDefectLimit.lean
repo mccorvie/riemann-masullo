@@ -1299,6 +1299,455 @@ theorem weightedLift_reflected_mem_sLocalInvariantPWSobolev {s : ℝ} (hs : 0 �
   exact (Submodule.isClosed_topologicalClosure _).mem_of_tendsto
     ((Ls.continuous.tendsto G).comp hTend) (eventually_nhdsWithin_of_forall hMem)
 
+/-- The logarithmic norm on the S-idèle quotient is measurable. -/
+private theorem measurable_logNorm_polar : Measurable (ℓ : Jₛ → ℝ) := by
+  have : OpensMeasurableSpace Jₛ := ⟨le_of_eq rfl⟩
+  exact Real.measurable_log.comp (NNReal.continuous_coe.comp (Units.continuous_val.comp
+    (continuousSIdeleQuotientNorm F S).continuous)).measurable
+
+/-- An almost-everywhere statement for the order-zero quotient Sobolev measure holds for the
+quotient Sobolev measure of every order. -/
+private theorem ae_of_ae_zero_order_polar {s : ℝ} {P : Jₛ → Prop} (h : ∀ᵐ q ∂ν(0), P q) :
+    ∀ᵐ q ∂ν(s), P q := by
+  have h0 : ν(0) = μJ := by
+    simp [intervalSobolevMeasure, intervalSobolevDensity_zero_zero]
+  rw [h0] at h
+  exact (withDensity_absolutelyContinuous _ _).ae_le h
+
+/-- The logarithmic norm is quasi-measure-preserving from the quotient Sobolev measure of any
+order to Lebesgue measure. -/
+private theorem quasiMeasurePreserving_logNorm_polar
+    (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) (s : ℝ) :
+    QuasiMeasurePreserving ℓ ν(s) (volume : Measure ℝ) := by
+  have hμ : QuasiMeasurePreserving ℓ μJ (volume : Measure ℝ) := by
+    refine ⟨measurable_logNorm_polar.aemeasurable, ?_⟩
+    rw [sLocalLogNorm_map_tamagawa τ hτ]
+    exact Measure.smul_absolutelyContinuous
+  exact hμ.mono_left (withDensity_absolutelyContinuous _ _)
+
+private theorem intervalSobolevDensity_pos_polar (s t : ℝ) : 0 < intervalSobolevDensity 0 0 s t := by
+  rw [intervalSobolevDensity_zero_zero]
+  exact Real.rpow_pos_of_pos (by positivity) _
+
+private theorem one_le_intervalSobolevDensity_polar {s : ℝ} (hs : 0 ≤ s) (t : ℝ) :
+    1 ≤ intervalSobolevDensity 0 0 s t := by
+  rw [intervalSobolevDensity_zero_zero]
+  exact Real.one_le_rpow (by nlinarith [sq_nonneg t]) (by positivity)
+
+private theorem continuous_inv_intervalSobolevDensity_polar (s : ℝ) :
+    Continuous fun t : ℝ ↦ (intervalSobolevDensity 0 0 s t)⁻¹ := by
+  simp only [intervalSobolevDensity_zero_zero]
+  exact Continuous.inv₀ (Continuous.rpow_const (by fun_prop) fun _ ↦ Or.inl (by positivity))
+    fun t ↦ (Real.rpow_pos_of_pos (by positivity) _).ne'
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519. The adjoint of the inclusion `J : W(s) → W(0)` does not
+increase the norm of an order-zero lift: `‖J* Lf h‖ ≤ ‖h‖`. -/
+theorem sq_norm_inclusion_adjoint_orderZeroLift_le {s : ℝ} (hs : 0 ≤ s)
+    (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) (χ : PontryaginDual Jₛ)
+    (Lf : FlatL2 →ₗᵢ[ℂ] W(0))
+    (hLf : ∀ v, (Lf v : Jₛ → ℂ) =ᵐ[ν(0)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    (Jinc : W(s) →L[ℂ] W(0)) (hJ : ∀ f, (Jinc f : Jₛ → ℂ) =ᵐ[ν(0)] (f : Jₛ → ℂ)) (h : FlatL2) :
+    ‖Jinc.adjoint (Lf h)‖ ^ 2 ≤ ‖h‖ ^ 2 := by
+  let v : ℝ → ℂ := fun t ↦ (h : ℝ → ℂ) t * (((intervalSobolevDensity 0 0 s t)⁻¹ : ℝ) : ℂ)
+  have hvm : AEStronglyMeasurable v volume :=
+    (Lp.aestronglyMeasurable h).mul (Complex.continuous_ofReal.comp
+      (continuous_inv_intervalSobolevDensity_polar s)).aestronglyMeasurable
+  have hrep : ((Jinc.adjoint (Lf h) : W(s)) : Jₛ → ℂ) =ᵐ[ν(s)]
+      fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q) := by
+    filter_upwards [inclusion_adjoint_ae_eq_div_intervalSobolevDensity hs Jinc hJ (Lf h),
+      ae_of_ae_zero_order_polar (hLf h)] with q h1 h2
+    rw [h1, h2]
+    simp only [v, Complex.ofReal_inv]
+    field_simp
+  obtain ⟨-, hnorm⟩ := integrable_and_sq_norm_eq_integral_of_ae_eq_logLift τ hτ χ _ hvm hrep
+  rw [hnorm]
+  have hh2 : Integrable fun t ↦ ‖(h : ℝ → ℂ) t‖ ^ 2 :=
+    (memLp_two_iff_integrable_sq_norm (Lp.aestronglyMeasurable h)).mp (Lp.memLp h)
+  have hpt (t : ℝ) : (1 + t ^ 2) ^ (s / 2) * ‖v t‖ ^ 2 ≤ ‖(h : ℝ → ℂ) t‖ ^ 2 := by
+    have hw := one_le_intervalSobolevDensity_polar hs t
+    have hw0 := intervalSobolevDensity_pos_polar s t
+    rw [← intervalSobolevDensity_zero_zero]
+    simp only [v, norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_inv,
+      abs_of_pos hw0, mul_pow]
+    rw [show intervalSobolevDensity 0 0 s t * (‖(h : ℝ → ℂ) t‖ ^ 2 *
+        (intervalSobolevDensity 0 0 s t)⁻¹ ^ 2) = ‖(h : ℝ → ℂ) t‖ ^ 2 *
+        (intervalSobolevDensity 0 0 s t)⁻¹ by field_simp]
+    exact mul_le_of_le_one_right (by positivity) (inv_le_one_of_one_le₀ hw)
+  have hmeas : AEStronglyMeasurable (fun t ↦ (1 + t ^ 2) ^ (s / 2) * ‖v t‖ ^ 2) volume :=
+    (Continuous.aestronglyMeasurable (Continuous.rpow_const (by fun_prop)
+      fun _ ↦ Or.inl (by positivity))).mul (hvm.norm.pow 2)
+  have hint : Integrable (fun t ↦ (1 + t ^ 2) ^ (s / 2) * ‖v t‖ ^ 2) :=
+    hh2.mono' hmeas (Eventually.of_forall fun t ↦ by
+      rw [Real.norm_of_nonneg (by positivity)]
+      exact hpt t)
+  rw [sq_norm_Lp_two_eq_integral_polar h]
+  exact integral_mono hint hh2 hpt
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519. The row normalized at a centre `u`, for any profile with
+finite Peetre moment about `u`: there is `C ≥ 0` (depending on `s` only) such that for every `g`
+with `∫ (1 + (t - u)²)^{(s+2)/2} ‖g t‖² < ∞` and `G = g` almost everywhere,
+`‖J* Lf g - w_s(u)⁻¹ Ls G‖² ≤ C (1 + u²)^{-(s+2)/2} ∫ (1 + (t - u)²)^{(s+2)/2} ‖g t‖²`. -/
+theorem exists_sq_norm_inclusion_adjoint_lift_sub_le {s : ℝ} (hs : 0 ≤ s)
+    (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) (χ : PontryaginDual Jₛ)
+    (Lf : FlatL2 →ₗᵢ[ℂ] W(0))
+    (hLf : ∀ v, (Lf v : Jₛ → ℂ) =ᵐ[ν(0)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    (Jinc : W(s) →L[ℂ] W(0)) (hJ : ∀ f, (Jinc f : Jₛ → ℂ) =ᵐ[ν(0)] (f : Jₛ → ℂ))
+    (Ls : FlatW(s) →ₗᵢ[ℂ] W(s))
+    (hLs : ∀ v, (Ls v : Jₛ → ℂ) =ᵐ[ν(s)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q)) :
+    ∃ C, 0 ≤ C ∧ ∀ (u : ℝ) (g : FlatL2) (G : FlatW(s)), (G : ℝ → ℂ) =ᵐ[volume] (g : ℝ → ℂ) →
+      Integrable (fun t ↦ (1 + (t - u) ^ 2) ^ ((s + 2) / 2) * ‖(g : ℝ → ℂ) t‖ ^ 2) →
+      ‖Jinc.adjoint (Lf g) - ((((intervalSobolevDensity 0 0 s u)⁻¹ : ℝ)) : ℂ) • Ls G‖ ^ 2 ≤
+        C * (1 + u ^ 2) ^ (-(s + 2) / 2) *
+          ∫ t, (1 + (t - u) ^ 2) ^ ((s + 2) / 2) * ‖(g : ℝ → ℂ) t‖ ^ 2 := by
+  obtain ⟨C₁, hC₁, hpeetre⟩ := exists_integral_weight_mul_sq_norm_mul_sq_inv_sub_le hs
+  refine ⟨C₁, hC₁, fun u g G hG hmi ↦ ?_⟩
+  set c : ℝ := (intervalSobolevDensity 0 0 s u)⁻¹ with hc_def
+  let v : ℝ → ℂ := fun t ↦ (g : ℝ → ℂ) t * ((((intervalSobolevDensity 0 0 s t)⁻¹ - c : ℝ)) : ℂ)
+  have hvm : AEStronglyMeasurable v volume :=
+    (Lp.aestronglyMeasurable g).mul (Complex.continuous_ofReal.comp
+      ((continuous_inv_intervalSobolevDensity_polar s).sub continuous_const)).aestronglyMeasurable
+  have hGℓ : (fun q ↦ (G : ℝ → ℂ) (ℓ q)) =ᵐ[ν(s)] fun q ↦ (g : ℝ → ℂ) (ℓ q) :=
+    (quasiMeasurePreserving_logNorm_polar τ hτ s).ae_eq_comp hG
+  have hrep : ((Jinc.adjoint (Lf g) - (c : ℂ) • Ls G : W(s)) : Jₛ → ℂ) =ᵐ[ν(s)]
+      fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q) := by
+    filter_upwards [Lp.coeFn_sub (Jinc.adjoint (Lf g)) ((c : ℂ) • Ls G),
+      Lp.coeFn_smul (c : ℂ) (Ls G),
+      inclusion_adjoint_ae_eq_div_intervalSobolevDensity hs Jinc hJ (Lf g),
+      ae_of_ae_zero_order_polar (hLf g), hLs G, hGℓ] with q h1 h2 h3 h4 h5 h6
+    rw [h1, Pi.sub_apply, h3, h4, h2, Pi.smul_apply, h5, h6, smul_eq_mul]
+    have hw0 : (intervalSobolevDensity 0 0 s (ℓ q) : ℂ) ≠ 0 :=
+      Complex.ofReal_ne_zero.mpr (intervalSobolevDensity_pos_polar s _).ne'
+    simp only [v, Complex.ofReal_sub, Complex.ofReal_inv]
+    field_simp
+  obtain ⟨-, hnorm⟩ := integrable_and_sq_norm_eq_integral_of_ae_eq_logLift τ hτ χ _ hvm hrep
+  rw [hnorm]
+  have hcongr : (fun t ↦ (1 + t ^ 2) ^ (s / 2) * ‖v t‖ ^ 2) = fun t ↦
+      (1 + t ^ 2) ^ (s / 2) * ‖(g : ℝ → ℂ) t‖ ^ 2 *
+        ((intervalSobolevDensity 0 0 s t)⁻¹ - (intervalSobolevDensity 0 0 s u)⁻¹) ^ 2 := by
+    funext t
+    simp only [v, norm_mul, Complex.norm_real, Real.norm_eq_abs, mul_pow, sq_abs, hc_def]
+    ring
+  rw [hcongr]
+  exact (hpeetre u g (Lp.aestronglyMeasurable _) hmi).2
+
+/-- Peetre's inequality moves the centre of a weighted moment from `a` to `u`:
+`∫ (1 + (t - u)²)^p ‖g‖² ≤ 2^p (1 + (u - a)²)^p ∫ (1 + (t - a)²)^p ‖g‖²`. -/
+private theorem integrable_and_integral_peetre_shift_le {p : ℝ} (hp : 0 ≤ p) {g : ℝ → ℂ}
+    (hg : AEStronglyMeasurable g volume) (a u : ℝ)
+    (hi : Integrable fun t ↦ (1 + (t - a) ^ 2) ^ p * ‖g t‖ ^ 2) :
+    Integrable (fun t ↦ (1 + (t - u) ^ 2) ^ p * ‖g t‖ ^ 2) ∧
+      ∫ t, (1 + (t - u) ^ 2) ^ p * ‖g t‖ ^ 2 ≤
+        2 ^ p * (1 + (u - a) ^ 2) ^ p * ∫ t, (1 + (t - a) ^ 2) ^ p * ‖g t‖ ^ 2 := by
+  have hpt (t : ℝ) : (1 + (t - u) ^ 2) ^ p * ‖g t‖ ^ 2 ≤
+      2 ^ p * (1 + (u - a) ^ 2) ^ p * ((1 + (t - a) ^ 2) ^ p * ‖g t‖ ^ 2) := by
+    have h := one_add_sq_le_two_mul_one_add_sq_mul_one_add_sq (t - u) (a - u)
+    rw [show t - u - (a - u) = t - a by ring, show (a - u) ^ 2 = (u - a) ^ 2 by ring] at h
+    have h' : (1 + (t - u) ^ 2) ^ p ≤ 2 ^ p * (1 + (u - a) ^ 2) ^ p * (1 + (t - a) ^ 2) ^ p := by
+      rw [← Real.mul_rpow (by norm_num) (by positivity),
+        ← Real.mul_rpow (by positivity) (by positivity)]
+      exact Real.rpow_le_rpow (by positivity) h hp
+    calc (1 + (t - u) ^ 2) ^ p * ‖g t‖ ^ 2
+        ≤ 2 ^ p * (1 + (u - a) ^ 2) ^ p * (1 + (t - a) ^ 2) ^ p * ‖g t‖ ^ 2 :=
+          mul_le_mul_of_nonneg_right h' (by positivity)
+      _ = _ := by ring
+  have hmeas : AEStronglyMeasurable (fun t ↦ (1 + (t - u) ^ 2) ^ p * ‖g t‖ ^ 2) volume :=
+    (Continuous.aestronglyMeasurable (by fun_prop)).mul (hg.norm.pow 2)
+  have hdom : Integrable fun t ↦
+      2 ^ p * (1 + (u - a) ^ 2) ^ p * ((1 + (t - a) ^ 2) ^ p * ‖g t‖ ^ 2) := hi.const_mul _
+  have hint : Integrable fun t ↦ (1 + (t - u) ^ 2) ^ p * ‖g t‖ ^ 2 :=
+    hdom.mono' hmeas (Eventually.of_forall fun t ↦ by
+      rw [Real.norm_of_nonneg (by positivity)]
+      exact hpt t)
+  refine ⟨hint, (integral_mono hint hdom hpt).trans (le_of_eq ?_)⟩
+  rw [integral_const_mul]
+
+/-- `e^{-x} (1 + x²)^p` is bounded on `[-M, ∞)`. -/
+private theorem exists_exp_neg_mul_rpow_le {M p : ℝ} (hM : 0 ≤ M) (hp : 0 ≤ p) :
+    ∃ K, 0 ≤ K ∧ ∀ x, -M ≤ x → Real.exp (-x) * (1 + x ^ 2) ^ p ≤ K := by
+  set k : ℕ := ⌈2 * p⌉₊
+  refine ⟨k.factorial * Real.exp (1 + 2 * M), by positivity, fun x hx ↦ ?_⟩
+  have hb : 1 ≤ 1 + |x| := by linarith [abs_nonneg x]
+  have h1 : (1 + x ^ 2) ^ p ≤ (1 + |x|) ^ k := by
+    calc (1 + x ^ 2) ^ p ≤ ((1 + |x|) ^ 2) ^ p :=
+          Real.rpow_le_rpow (by positivity) (by nlinarith [abs_nonneg x, sq_abs x]) hp
+      _ = (1 + |x|) ^ (2 * p) := by
+          rw [← Real.rpow_natCast, ← Real.rpow_mul (by positivity)]
+          norm_num
+      _ ≤ (1 + |x|) ^ (k : ℝ) := Real.rpow_le_rpow_of_exponent_le hb (Nat.le_ceil _)
+      _ = (1 + |x|) ^ k := Real.rpow_natCast _ _
+  have h2 : (1 + |x|) ^ k ≤ k.factorial * Real.exp (1 + |x|) := by
+    have h := Real.pow_div_factorial_le_exp (1 + |x|) (by positivity) k
+    have hf : (0 : ℝ) < k.factorial := by exact_mod_cast Nat.factorial_pos k
+    rw [div_le_iff₀ hf] at h
+    linarith
+  have h3 : |x| ≤ x + 2 * M := by
+    rcases le_total 0 x with h | h
+    · rw [abs_of_nonneg h]; linarith
+    · rw [abs_of_nonpos h]; linarith
+  calc Real.exp (-x) * (1 + x ^ 2) ^ p ≤ Real.exp (-x) * (k.factorial * Real.exp (1 + |x|)) :=
+        mul_le_mul_of_nonneg_left (h1.trans h2) (Real.exp_pos _).le
+    _ = k.factorial * Real.exp (1 + |x| - x) := by
+        rw [show 1 + |x| - x = -x + (1 + |x|) by ring, Real.exp_add (-x)]; ring
+    _ ≤ k.factorial * Real.exp (1 + 2 * M) :=
+        mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr (by linarith)) (by positivity)
+
+/-- Paper: Theorem 12.4.1.1, Step III, pp. 517–519. The polar coefficient of a profile living
+near `u`: if `‖φ y‖ ≤ C` on `[u - M, u + M]` and `φ = 0` off it, then
+`|⟪e_a, φ⟫| ≤ 2 M C e^{M/2} e^{-(u - a)/2}` for the normalized half-line exponential `e_a`, and
+`⟪e_a, φ⟫ = 0` when `u < a - M`. -/
+theorem norm_inner_normalizedHalflineExponentialL2_le {a u M C : ℝ} (hM : 0 ≤ M) (hC : 0 ≤ C)
+    {φ : ℝ → ℂ} (hφ : MemLp φ 2 volume)
+    (hb : ∀ y, ‖φ y‖ ≤ C * (Icc (u - M) (u + M)).indicator (fun _ ↦ (1 : ℝ)) y) :
+    ‖⟪normalizedHalflineExponentialL2 a, hφ.toLp φ⟫_ℂ‖ ≤
+        2 * M * C * Real.exp (M / 2) * Real.exp (-(u - a) / 2) ∧
+      (u < a - M → ⟪normalizedHalflineExponentialL2 a, hφ.toLp φ⟫_ℂ = 0) := by
+  let e : ℝ → ℝ := (Ici a).indicator fun y ↦ Real.exp ((a - y) / 2)
+  obtain ⟨-, hin⟩ := normalizedHalflineExponentialL2_inner_spec a (hφ.toLp φ)
+  have hcongr : ∫ x, (e x : ℂ) * (hφ.toLp φ : ℝ → ℂ) x = ∫ x, (e x : ℂ) * φ x :=
+    integral_congr_ae (by
+      filter_upwards [hφ.coeFn_toLp] with x hx
+      rw [hx])
+  change ⟪normalizedHalflineExponentialL2 a, hφ.toLp φ⟫_ℂ =
+    ∫ x, (e x : ℂ) * (hφ.toLp φ : ℝ → ℂ) x at hin
+  rw [hcongr] at hin
+  rw [hin]
+  set K : ℝ := C * Real.exp (M / 2) * Real.exp (-(u - a) / 2)
+  have hpt (x : ℝ) : ‖(e x : ℂ) * φ x‖ ≤
+      K * (Icc (u - M) (u + M)).indicator (fun _ ↦ (1 : ℝ)) x := by
+    rw [norm_mul, Complex.norm_real, Real.norm_eq_abs]
+    by_cases hx : x ∈ Icc (u - M) (u + M)
+    · have hφx := hb x
+      rw [indicator_of_mem hx, mul_one] at hφx ⊢
+      have he : |e x| ≤ Real.exp (M / 2) * Real.exp (-(u - a) / 2) := by
+        by_cases hxa : x ∈ Ici a
+        · simp only [e, indicator_of_mem hxa, abs_of_pos (Real.exp_pos _)]
+          rw [← Real.exp_add]
+          exact Real.exp_le_exp.mpr (by linarith [hx.1])
+        · simp only [e, indicator_of_notMem hxa, abs_zero]
+          positivity
+      calc |e x| * ‖φ x‖ ≤ (Real.exp (M / 2) * Real.exp (-(u - a) / 2)) * C :=
+            mul_le_mul he hφx (norm_nonneg _) (by positivity)
+        _ = K := by ring
+    · have hφx := hb x
+      rw [indicator_of_notMem hx, mul_zero] at hφx
+      rw [indicator_of_notMem hx, mul_zero, norm_le_zero_iff.mp hφx, norm_zero, mul_zero]
+  have hint : Integrable fun x ↦ K * (Icc (u - M) (u + M)).indicator (fun _ ↦ (1 : ℝ)) x :=
+    ((integrableOn_const measure_Icc_lt_top.ne).integrable_indicator measurableSet_Icc).const_mul K
+  refine ⟨?_, fun hu ↦ ?_⟩
+  · calc ‖∫ x, (e x : ℂ) * φ x‖ ≤ ∫ x, ‖(e x : ℂ) * φ x‖ := norm_integral_le_integral_norm _
+      _ ≤ ∫ x, K * (Icc (u - M) (u + M)).indicator (fun _ ↦ (1 : ℝ)) x :=
+          integral_mono_of_nonneg (Eventually.of_forall fun _ ↦ norm_nonneg _) hint
+            (Eventually.of_forall hpt)
+      _ = 2 * M * C * Real.exp (M / 2) * Real.exp (-(u - a) / 2) := by
+          rw [integral_const_mul, integral_indicator_const _ measurableSet_Icc,
+            Real.volume_real_Icc_of_le (by linarith), smul_eq_mul]
+          ring
+  · have hzero : ∀ x, (e x : ℂ) * φ x = 0 := by
+      intro x
+      by_cases hx : x ∈ Icc (u - M) (u + M)
+      · have hxa : x ∉ Ici a := fun h ↦ by
+          have : a ≤ x := h
+          linarith [hx.2]
+        simp only [e, indicator_of_notMem hxa, Complex.ofReal_zero, zero_mul]
+      · have hφx := hb x
+        rw [indicator_of_notMem hx, mul_zero] at hφx
+        rw [norm_le_zero_iff.mp hφx, mul_zero]
+    simp only [hzero, integral_zero]
+
+/-- The algebra of the polar row: `T (y₁ - c y₂) - w (z₁ - c z₂)` is
+`(T y₁ - w z₁) - c (T (y₂ - y₃) + (T y₃ - w z₂))`. -/
+private theorem polarRow_split {E F : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E]
+    [NormedAddCommGroup F] [NormedSpace ℂ F] (T : F →L[ℂ] E) (y₁ y₂ y₃ : F) (z₁ z₂ : E)
+    (c w : ℂ) :
+    T (y₁ - c • y₂) - w • (z₁ - c • z₂) = (T y₁ - w • z₁) - c • (T (y₂ - y₃) + (T y₃ - w • z₂)) := by
+  simp only [map_sub, map_smul]
+  module
+
+set_option maxHeartbeats 800000 in
+/-- Paper: Theorem 12.4.1.1, Step III, pp. 517–519. The rows of the polar-free projection defect,
+normalized at the centre. Let `φ_u(y) = b(y) conj(ψ(u - y))` be a row with a mask `b`, `ψ`
+supported in `[-M, M]`, `e_a` the normalized half-line exponential, `c = ⟪e_a, φ_u⟫`, and let `ρ` be
+an approximant of `e_a` with `‖e_a - ρ‖² ≤ (1 + a²)^{-(s+2)/2}` and Peetre moment
+`∫ (1 + (t - a)²)^{(s+2)/2} ‖U* ρ‖² ≤ C_ρ`. Then the row with its `e_a` component removed,
+`J* Lf (U* φ_u - c U* e_a)`, differs from the polar-free band vector
+`w_s(u)⁻¹ Ls (U* φ_u - c U* ρ)` by at most `C (1 + u²)^{-(s+2)/2}` in squared norm, with `C`
+uniform in `a`, `u`, the mask and `ρ`. The coefficient `c` is `O(e^{-(u-a)/2})` and vanishes for
+`u < a - M`, which absorbs the Peetre loss from `a` to `u`. -/
+theorem exists_sq_norm_inclusion_adjoint_polarRow_sub_le {s : ℝ} (hs : 0 ≤ s)
+    (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) (χ : PontryaginDual Jₛ)
+    (U : FlatL2 ≃ₗᵢ[ℂ] FlatL2)
+    (hU : ∀ v, ((𝓕 (U v) : FlatL2) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase(χ) ξ) * ((𝓕 v : FlatL2) : ℝ → ℂ) ξ)
+    (Lf : FlatL2 →ₗᵢ[ℂ] W(0))
+    (hLf : ∀ v, (Lf v : Jₛ → ℂ) =ᵐ[ν(0)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    (Jinc : W(s) →L[ℂ] W(0)) (hJ : ∀ f, (Jinc f : Jₛ → ℂ) =ᵐ[ν(0)] (f : Jₛ → ℂ))
+    (Ls : FlatW(s) →ₗᵢ[ℂ] W(s))
+    (hLs : ∀ v, (Ls v : Jₛ → ℂ) =ᵐ[ν(s)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    {ψ : ℝ → ℂ} (hψ : ContDiff ℝ 1 ψ) (hψc : HasCompactSupport ψ) {M : ℝ} (hM : 0 ≤ M)
+    (hψM : ∀ x, M < |x| → ψ x = 0) (Cρ : ℝ) :
+    ∃ C, 0 ≤ C ∧ ∀ (a u : ℝ) (b : ℝ → ℂ), Differentiable ℝ b → (∀ y, ‖b y‖ ≤ 1) →
+      Integrable (deriv b) → (∫ y, ‖deriv b y‖) ≤ 1 →
+      ∀ (hφ : MemLp (fun y ↦ b y * star (ψ (u - y))) 2 volume) (G : FlatW(s)),
+        (G : ℝ → ℂ) =ᵐ[volume] (U.symm (hφ.toLp _) : ℝ → ℂ) →
+      ∀ (ρ : FlatL2) (Gρ : FlatW(s)), (Gρ : ℝ → ℂ) =ᵐ[volume] (U.symm ρ : ℝ → ℂ) →
+        ‖normalizedHalflineExponentialL2 a - ρ‖ ^ 2 ≤ (1 + a ^ 2) ^ (-(s + 2) / 2) →
+        Integrable (fun t ↦ (1 + (t - a) ^ 2) ^ ((s + 2) / 2) * ‖(U.symm ρ : ℝ → ℂ) t‖ ^ 2) →
+        (∫ t, (1 + (t - a) ^ 2) ^ ((s + 2) / 2) * ‖(U.symm ρ : ℝ → ℂ) t‖ ^ 2) ≤ Cρ →
+        ‖Jinc.adjoint (Lf (U.symm (hφ.toLp _)) -
+            ⟪normalizedHalflineExponentialL2 a, hφ.toLp _⟫_ℂ •
+              Lf (U.symm (normalizedHalflineExponentialL2 a))) -
+          ((((intervalSobolevDensity 0 0 s u)⁻¹ : ℝ)) : ℂ) •
+            Ls (G - ⟪normalizedHalflineExponentialL2 a, hφ.toLp _⟫_ℂ • Gρ)‖ ^ 2 ≤
+          C * (1 + u ^ 2) ^ (-(s + 2) / 2) := by
+  obtain ⟨Crow, hCrow0, hrow⟩ := exists_sq_norm_inclusion_adjoint_reflectedRow_sub_le hs τ hτ χ
+    U hU Lf hLf Jinc hJ Ls hLs hψ hψc
+  obtain ⟨C₁, hC₁, hlift⟩ := exists_sq_norm_inclusion_adjoint_lift_sub_le hs τ hτ χ Lf hLf Jinc
+    hJ Ls hLs
+  obtain ⟨Cψ, hCψ⟩ := hψ.continuous.bounded_above_of_compact_support hψc
+  set p : ℝ := (s + 2) / 2 with hp_def
+  have hp : 0 ≤ p := by positivity
+  obtain ⟨K, hK0, hK⟩ := exists_exp_neg_mul_rpow_le hM hp
+  set Cψ' : ℝ := max Cψ 0
+  set Cc : ℝ := 2 * M * Cψ' * Real.exp (M / 2)
+  set Cρ' : ℝ := max Cρ 0
+  refine ⟨3 * Crow + 3 * Cc ^ 2 * K * 2 ^ p + 3 * Cc ^ 2 * K * C₁ * 2 ^ p * Cρ', by positivity,
+    fun a u b hb hb1 hbi hbV hφ G hG ρ Gρ hGρ hρ hρi hρC ↦ ?_⟩
+  have hneg (x : ℝ) (hx : 0 < x) : x ^ (-(s + 2) / 2) = (x ^ p)⁻¹ := by
+    rw [neg_div, Real.rpow_neg hx.le]
+  -- The three pieces, made opaque.
+  have hsplit : Jinc.adjoint (Lf (U.symm (hφ.toLp _)) -
+        ⟪normalizedHalflineExponentialL2 a, hφ.toLp _⟫_ℂ •
+          Lf (U.symm (normalizedHalflineExponentialL2 a))) -
+      ((((intervalSobolevDensity 0 0 s u)⁻¹ : ℝ)) : ℂ) •
+        Ls (G - ⟪normalizedHalflineExponentialL2 a, hφ.toLp _⟫_ℂ • Gρ) =
+      (Jinc.adjoint (Lf (U.symm (hφ.toLp _))) -
+          ((((intervalSobolevDensity 0 0 s u)⁻¹ : ℝ)) : ℂ) • Ls G) -
+        ⟪normalizedHalflineExponentialL2 a, hφ.toLp _⟫_ℂ •
+          (Jinc.adjoint (Lf (U.symm (normalizedHalflineExponentialL2 a - ρ))) +
+            (Jinc.adjoint (Lf (U.symm ρ)) -
+              ((((intervalSobolevDensity 0 0 s u)⁻¹ : ℝ)) : ℂ) • Ls Gρ)) := by
+    have e1 : Lf (U.symm (normalizedHalflineExponentialL2 a - ρ)) =
+        Lf (U.symm (normalizedHalflineExponentialL2 a)) - Lf (U.symm ρ) := by
+      rw [map_sub, map_sub]
+    have e2 : Ls (G - ⟪normalizedHalflineExponentialL2 a, hφ.toLp _⟫_ℂ • Gρ) =
+        Ls G - ⟪normalizedHalflineExponentialL2 a, hφ.toLp _⟫_ℂ • Ls Gρ := by
+      rw [map_sub, map_smul]
+    rw [e1, e2]
+    exact polarRow_split _ _ _ _ _ _ _ _
+  rw [hsplit]
+  have hE1 := hrow u b hb hb1 hbi hbV hφ G hG
+  have hE2a := (sq_norm_inclusion_adjoint_orderZeroLift_le hs τ hτ χ Lf hLf Jinc hJ
+    (U.symm (normalizedHalflineExponentialL2 a - ρ)))
+  rw [LinearIsometryEquiv.norm_map] at hE2a
+  obtain ⟨hρu, hρuC⟩ := integrable_and_integral_peetre_shift_le hp (Lp.aestronglyMeasurable _) a u
+    hρi
+  have hE2b := hlift u (U.symm ρ) Gρ hGρ hρu
+  generalize Jinc.adjoint (Lf (U.symm (hφ.toLp _))) -
+      ((((intervalSobolevDensity 0 0 s u)⁻¹ : ℝ)) : ℂ) • Ls G = E1 at hE1 ⊢
+  generalize Jinc.adjoint (Lf (U.symm (normalizedHalflineExponentialL2 a - ρ))) = E2a at hE2a ⊢
+  generalize Jinc.adjoint (Lf (U.symm ρ)) -
+      ((((intervalSobolevDensity 0 0 s u)⁻¹ : ℝ)) : ℂ) • Ls Gρ = E2b at hE2b ⊢
+  have hE2b' : ‖E2b‖ ^ 2 ≤ C₁ * (1 + u ^ 2) ^ (-(s + 2) / 2) *
+      (2 ^ p * (1 + (u - a) ^ 2) ^ p * Cρ') := by
+    refine hE2b.trans ?_
+    refine mul_le_mul_of_nonneg_left (hρuC.trans ?_) (by positivity)
+    exact mul_le_mul_of_nonneg_left (hρC.trans (le_max_left _ _)) (by positivity)
+  clear hE2b
+  have hE2a' : ‖E2a‖ ^ 2 ≤ ‖normalizedHalflineExponentialL2 a - ρ‖ ^ 2 := hE2a
+  clear hE2a
+  -- The coefficient.
+  have hφb : ∀ y, ‖b y * star (ψ (u - y))‖ ≤
+      Cψ' * (Icc (u - M) (u + M)).indicator (fun _ ↦ (1 : ℝ)) y := by
+    intro y
+    rw [norm_mul, norm_star]
+    by_cases hy : y ∈ Icc (u - M) (u + M)
+    · rw [indicator_of_mem hy, mul_one]
+      calc ‖b y‖ * ‖ψ (u - y)‖ ≤ 1 * Cψ' :=
+            mul_le_mul (hb1 y) ((hCψ _).trans (le_max_left _ _)) (norm_nonneg _) zero_le_one
+        _ = Cψ' := one_mul _
+    · rw [indicator_of_notMem hy, mul_zero]
+      have hy' : M < |u - y| := by
+        by_contra h
+        push Not at h
+        rw [abs_le] at h
+        exact hy ⟨by linarith [h.2], by linarith [h.1]⟩
+      rw [hψM _ hy', norm_zero, mul_zero]
+  obtain ⟨hcb, hc0⟩ := norm_inner_normalizedHalflineExponentialL2_le (a := a) hM
+    (le_max_right Cψ 0) hφ hφb
+  generalize ⟪normalizedHalflineExponentialL2 a, hφ.toLp _⟫_ℂ = c at *
+  have hnorm : ‖E1 - c • (E2a + E2b)‖ ≤ ‖E1‖ + ‖c‖ * ‖E2a‖ + ‖c‖ * ‖E2b‖ := by
+    calc ‖E1 - c • (E2a + E2b)‖ ≤ ‖E1‖ + ‖c • (E2a + E2b)‖ := norm_sub_le _ _
+      _ ≤ ‖E1‖ + ‖c‖ * (‖E2a‖ + ‖E2b‖) := by
+          rw [norm_smul]
+          gcongr
+          exact norm_add_le _ _
+      _ = _ := by ring
+  have hsq : ‖E1 - c • (E2a + E2b)‖ ^ 2 ≤
+      3 * ‖E1‖ ^ 2 + 3 * (‖c‖ ^ 2 * ‖E2a‖ ^ 2) + 3 * (‖c‖ ^ 2 * ‖E2b‖ ^ 2) := by
+    have h0 := norm_nonneg (E1 - c • (E2a + E2b))
+    have := pow_le_pow_left₀ h0 hnorm 2
+    nlinarith [sq_nonneg (‖E1‖ - ‖c‖ * ‖E2a‖), sq_nonneg (‖E1‖ - ‖c‖ * ‖E2b‖),
+      sq_nonneg (‖c‖ * ‖E2a‖ - ‖c‖ * ‖E2b‖)]
+  refine hsq.trans ?_
+  have hpos : 0 < 1 + u ^ 2 := by positivity
+  have hwpos : 0 ≤ (1 + u ^ 2) ^ (-(s + 2) / 2) := by positivity
+  by_cases hu : u < a - M
+  · have hc : c = 0 := hc0 hu
+    rw [hc, norm_zero]
+    simp only [ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow, zero_mul, mul_zero,
+      add_zero]
+    calc 3 * ‖E1‖ ^ 2 ≤ 3 * (Crow * (1 + u ^ 2) ^ (-(s + 2) / 2)) :=
+          mul_le_mul_of_nonneg_left hE1 (by norm_num)
+      _ ≤ _ := by nlinarith [mul_nonneg (by positivity : 0 ≤ 3 * Cc ^ 2 * K * 2 ^ p +
+            3 * Cc ^ 2 * K * C₁ * 2 ^ p * Cρ') hwpos]
+  · push Not at hu
+    have hx : -M ≤ u - a := by linarith
+    have hKx := hK (u - a) hx
+    have hc2 : ‖c‖ ^ 2 ≤ Cc ^ 2 * Real.exp (-(u - a)) := by
+      have h := pow_le_pow_left₀ (norm_nonneg _) hcb 2
+      calc ‖c‖ ^ 2 ≤ (2 * M * Cψ' * Real.exp (M / 2) * Real.exp (-(u - a) / 2)) ^ 2 := h
+        _ = Cc ^ 2 * (Real.exp (-(u - a) / 2) * Real.exp (-(u - a) / 2)) := by ring
+        _ = Cc ^ 2 * Real.exp (-(u - a)) := by rw [← Real.exp_add]; ring_nf
+    -- Peetre from `a` to `u`.
+    have hpeet : (1 + u ^ 2) ^ p ≤ 2 ^ p * (1 + a ^ 2) ^ p * (1 + (u - a) ^ 2) ^ p := by
+      rw [← Real.mul_rpow (by norm_num) (by positivity),
+        ← Real.mul_rpow (by positivity) (by positivity)]
+      exact Real.rpow_le_rpow (by positivity)
+        (one_add_sq_le_two_mul_one_add_sq_mul_one_add_sq u a) hp
+    have hup : 0 < (1 + u ^ 2) ^ p := Real.rpow_pos_of_pos hpos _
+    have hap : 0 < (1 + a ^ 2) ^ p := Real.rpow_pos_of_pos (by positivity) _
+    have hA : Real.exp (-(u - a)) * (1 + a ^ 2) ^ (-(s + 2) / 2) ≤
+        K * 2 ^ p * (1 + u ^ 2) ^ (-(s + 2) / 2) := by
+      rw [hneg _ (by positivity), hneg _ hpos]
+      rw [show Real.exp (-(u - a)) * ((1 + a ^ 2) ^ p)⁻¹ =
+          Real.exp (-(u - a)) / (1 + a ^ 2) ^ p by ring,
+        show K * 2 ^ p * ((1 + u ^ 2) ^ p)⁻¹ = K * 2 ^ p / (1 + u ^ 2) ^ p by ring,
+        div_le_div_iff₀ hap hup]
+      calc Real.exp (-(u - a)) * (1 + u ^ 2) ^ p ≤
+            Real.exp (-(u - a)) * (2 ^ p * (1 + a ^ 2) ^ p * (1 + (u - a) ^ 2) ^ p) :=
+            mul_le_mul_of_nonneg_left hpeet (Real.exp_pos _).le
+        _ = 2 ^ p * (1 + a ^ 2) ^ p * (Real.exp (-(u - a)) * (1 + (u - a) ^ 2) ^ p) := by ring
+        _ ≤ 2 ^ p * (1 + a ^ 2) ^ p * K := mul_le_mul_of_nonneg_left hKx (by positivity)
+        _ = _ := by ring
+    have hE2a'' : ‖c‖ ^ 2 * ‖E2a‖ ^ 2 ≤ Cc ^ 2 * K * 2 ^ p * (1 + u ^ 2) ^ (-(s + 2) / 2) := by
+      calc ‖c‖ ^ 2 * ‖E2a‖ ^ 2 ≤ (Cc ^ 2 * Real.exp (-(u - a))) * (1 + a ^ 2) ^ (-(s + 2) / 2) :=
+            mul_le_mul hc2 (hE2a'.trans hρ) (by positivity) (by positivity)
+        _ = Cc ^ 2 * (Real.exp (-(u - a)) * (1 + a ^ 2) ^ (-(s + 2) / 2)) := by ring
+        _ ≤ Cc ^ 2 * (K * 2 ^ p * (1 + u ^ 2) ^ (-(s + 2) / 2)) :=
+            mul_le_mul_of_nonneg_left hA (by positivity)
+        _ = _ := by ring
+    have hE2b'' : ‖c‖ ^ 2 * ‖E2b‖ ^ 2 ≤
+        Cc ^ 2 * K * C₁ * 2 ^ p * Cρ' * (1 + u ^ 2) ^ (-(s + 2) / 2) := by
+      calc ‖c‖ ^ 2 * ‖E2b‖ ^ 2 ≤ (Cc ^ 2 * Real.exp (-(u - a))) *
+            (C₁ * (1 + u ^ 2) ^ (-(s + 2) / 2) * (2 ^ p * (1 + (u - a) ^ 2) ^ p * Cρ')) :=
+            mul_le_mul hc2 hE2b' (by positivity) (by positivity)
+        _ = Cc ^ 2 * C₁ * 2 ^ p * Cρ' * (1 + u ^ 2) ^ (-(s + 2) / 2) *
+            (Real.exp (-(u - a)) * (1 + (u - a) ^ 2) ^ p) := by ring
+        _ ≤ Cc ^ 2 * C₁ * 2 ^ p * Cρ' * (1 + u ^ 2) ^ (-(s + 2) / 2) * K :=
+            mul_le_mul_of_nonneg_left hKx (by positivity)
+        _ = _ := by ring
+    nlinarith [hE1, hE2a'', hE2b'']
+
 end PolarQuotient
 
 end RiemannMasullo
