@@ -3,6 +3,9 @@ module
 public import RiemannMasullo.Ch12_TraceGeometric.Sec4_WeightedProjectionDefectLimit
 import RiemannMasullo.ForMathlib.Analysis.SpecialFunctions.MaskedTranslateEnergy
 import RiemannMasullo.Ch12_TraceGeometric.Sec4_DefectRowColumnBounds
+import RiemannMasullo.Ch12_TraceGeometric.Sec4_LevelPolarTransport
+import RiemannMasullo.Ch12_TraceGeometric.Sec4_ReflectedCompactProfiles
+import RiemannMasullo.ForMathlib.Analysis.Distribution.SchwartzSpace.TranslationContinuity
 
 /-!
 # The polar-free projection defect at positive Sobolev order
@@ -1105,5 +1108,197 @@ theorem exists_halflineExponential_smoothApproximants :
   linarith
 
 end HalflineApproximants
+
+section PolarQuotient
+
+attribute [local instance] instSIdeleQuotientMeasurableSpaceSec1
+  instSIdeleQuotientBorelSpaceSec1 instSIdeleQuotientT2Sec1
+  instSIdeleQuotientLocallyCompactSec1 instSIdeleQuotientSecondCountableSec1
+  instSIdeleQuotientHaarMeasureSec1
+
+variable {F : Type*} [Field F] [NumberField F]
+  {S : Finset (HeightOneSpectrum (𝓞 F))}
+
+set_option quotPrecheck false
+
+local notation "Iₛ" => (SAdeleRing F S)ˣ
+local notation "Jₛ" => SIdeleQuotient F S
+local notation "J₁" => MonoidHom.ker (sIdeleQuotientNorm F S)
+local notation "μJ" => sLocalQuotientTamagawaMeasure F S
+local notation "η" => sLocalNormOneQuotientMeasure F S
+local notation "ℓ" => logSIdeleQuotientNorm F S
+local notation "d" => (Real.sqrt (Measure.real η univ) : ℂ)
+local notation "Bₛ" => SchwartzBruhat (Multiplicative (SAdeleRing F S))
+local notation "ν(" s ")" => intervalSobolevMeasure μJ ℓ 0 0 s
+local notation "W(" s ")" => CompactIntervalSobolev μJ ℓ 0 0 s
+local notation "νR(" s ")" => intervalSobolevMeasure (volume : Measure ℝ) id 0 0 s
+local notation "FlatW(" s ")" => Lp ℂ 2 (intervalSobolevMeasure (volume : Measure ℝ) id 0 0 s)
+local notation "FlatL2" => Lp ℂ 2 (volume : Measure ℝ)
+local notation "halfPos" => (show (0 : ℝ) < 1 / 2 by norm_num)
+local notation "tests(" Λ ")" =>
+  sLocalPWTests (F := F) (S := S) (T := S) le_rfl (sLocalPWProductRegion S Λ)
+local notation "Θ(" t ", " w ")" =>
+  Isolated.sLocalFullPWThetaSobolevMap (F := F) (S := S) (s := t) (a := 1 / 2) halfPos w
+local notation "full(" t ", " ht ", " w ", " Λ ")" =>
+  Isolated.sLocalFullPWSobolev (F := F) (S := S) (s := t) ht (a := 1 / 2) halfPos w Λ
+local notation "polar(" t ", " ht ", " w ", " Λ ")" =>
+  sLocalInvariantPWSobolev (F := F) (S := S) (s := t) ht (a := 1 / 2) halfPos w Λ
+local notation "include₁" =>
+  (ContinuousMonoidHom.mk (Subgroup.subtype (MonoidHom.ker (sIdeleQuotientNorm F S)))
+    continuous_subtype_val : J₁ →ₜ* Jₛ)
+local notation "circleToComplex" => (⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ)
+local notation "chartₛ(" χ ")" =>
+  quasiCharacterNormTwist (G := Jₛ) (sIdeleQuotientNorm F S)
+    (isProperMap_sIdeleQuotientNorm F S).continuous ((circleToComplex).comp χ)
+local notation "phase(" χ ")" => fun ξ : ℝ ↦
+  sLocalRhoFactor (chartₛ(χ) ((1 / 2 : ℂ) - ((2 * Real.pi * ξ : ℝ) : ℂ) * Complex.I))
+
+/-- An almost-everywhere statement for the flat Sobolev measure holds for Lebesgue measure. -/
+private theorem ae_volume_of_ae_flatSobolev_polar {s : ℝ} {P : ℝ → Prop}
+    (h : ∀ᵐ x ∂νR(s), P x) : ∀ᵐ x ∂(volume : Measure ℝ), P x := by
+  have hd : Measurable (intervalSobolevDensity 0 0 s) := by
+    unfold intervalSobolevDensity
+    fun_prop
+  exact Isolated.levelPolarTransport_ae_of_withDensity hd.aemeasurable
+    (fun x ↦ mul_pos (lt_max_of_lt_left (Real.exp_pos _))
+      (Real.rpow_pos_of_pos (by positivity) _)) h
+
+/-- Paper: Definition 11.2.1.3(1), p. 488. The inclusion `J : W(s) → W(0)` maps the polar-free
+band of order `s` into the polar-free band of order zero: both are closures of the theta classes of
+the same polar-free tests, which have the same representatives at all orders. -/
+theorem inclusion_mem_sLocalInvariantPWSobolev {s : ℝ} (hs : 0 ≤ s) (ang : PontryaginDual J₁)
+    (Λ : ℝ) (Jinc : W(s) →L[ℂ] W(0)) (hJ : ∀ f, (Jinc f : Jₛ → ℂ) =ᵐ[ν(0)] (f : Jₛ → ℂ))
+    {p : W(s)} (hp : p ∈ polar(s, hs, ang, Λ)) : Jinc p ∈ polar(0, le_rfl, ang, Λ) := by
+  rw [Isolated.sLocalInvariantPWSobolev_eq_closure_map] at hp ⊢
+  set X := tests(Λ) ⊓ LinearMap.ker (Isolated.sAdelePolarValuesMap (F := F) (S := S))
+  have hac : (ν(0) : Measure Jₛ) ≪ μJ := withDensity_absolutelyContinuous _ _
+  have hcomp : (Jinc : W(s) →ₗ[ℂ] W(0)).comp Θ(s, ang) = Θ(0, ang) := by
+    refine LinearMap.ext fun f ↦ Lp.ext ?_
+    change (Jinc (Θ(s, ang) f) : Jₛ → ℂ) =ᵐ[ν(0)] (Θ(0, ang) f : Jₛ → ℂ)
+    refine (hJ _).trans ?_
+    have h1 := Isolated.sLocalFullPWThetaSobolevMap_apply (F := F) (S := S) (s := s) halfPos ang f
+    have h2 := Isolated.sLocalFullPWThetaSobolevMap_apply (F := F) (S := S) (s := 0) halfPos ang f
+    exact hac.ae_le (h1.trans h2.symm)
+  have h1 : Jinc p ∈ ((X.map Θ(s, ang)).map (Jinc : W(s) →ₗ[ℂ] W(0))).topologicalClosure :=
+    Submodule.topologicalClosure_map Jinc _ (Submodule.mem_map_of_mem hp)
+  rwa [← Submodule.map_comp, hcomp] at h1
+
+/-- The exponential moment of a translate: `∫ e^{-y/2} r(y - δ) dy = e^{-δ/2} ∫ e^{-y/2} r(y) dy`. -/
+private theorem integral_exp_mul_translate (r : ℝ → ℂ) (δ : ℝ) :
+    ∫ y, (Real.exp (-y / 2) : ℂ) * r (y - δ) =
+      (Real.exp (-δ / 2) : ℂ) * ∫ y, (Real.exp (-y / 2) : ℂ) * r y := by
+  have h := integral_sub_right_eq_self (μ := (volume : Measure ℝ))
+    (fun y ↦ (Real.exp (-(y + δ) / 2) : ℂ) * r y) δ
+  simp only [sub_add_cancel] at h
+  rw [h, ← integral_const_mul]
+  refine integral_congr_ae (Eventually.of_forall fun y ↦ ?_)
+  simp only
+  rw [show -(y + δ) / 2 = -δ / 2 + -y / 2 by ring, Real.exp_add, Complex.ofReal_mul]
+  ring
+
+/-- Paper: Theorem 12.4.1.1, Step III, pp. 517–519. The polar-free form of L9 on the open
+half-line: with the order-zero reflected coordinates `χ, Q, Lf, U` and the weighted lift `Ls` of
+order `s`, a compactly supported Schwartz profile `r` supported in `(-log B, ∞)` whose exponential
+moment `∫ e^{-y/2} r` vanishes has its weighted lift `Ls (U* r)` in the polar-free band of order
+`s`: it is the order-`s` theta class of a polar-free test of the band
+(`exists_sLocalPolarPW_reflectedSmoothGenerator`). -/
+theorem weightedLift_reflected_mem_sLocalInvariantPWSobolev_of_tsupport_Ioi {s : ℝ}
+    (hs : 0 ≤ s) (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S))
+    (ang : PontryaginDual J₁) (χ : PontryaginDual Jₛ) (hsec : ∀ t, χ (QuotientGroup.mk (τ t)) = 1)
+    (Q : W(0) →L[ℂ] FlatL2)
+    (Lf : FlatL2 →ₗᵢ[ℂ] W(0)) (U : FlatL2 ≃ₗᵢ[ℂ] FlatL2)
+    (hLf : ∀ v, (Lf v : Jₛ → ℂ) =ᵐ[ν(0)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    (hU : ∀ v, ((𝓕 (U v) : FlatL2) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase(χ) ξ) * ((𝓕 v : FlatL2) : ℝ → ℂ) ξ)
+    (hT : sLocalFullReflectedGenAE τ ang χ (U.toLinearIsometry.toContinuousLinearMap.comp Q))
+    {B : ℝ} (hB : 0 < B) (hRec : ∀ u ∈ full(0, le_rfl, ang, B), Lf (Q u) = u)
+    (Ls : FlatW(s) →ₗᵢ[ℂ] W(s))
+    (hLs : ∀ v, (Ls v : Jₛ → ℂ) =ᵐ[ν(s)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    (r : 𝓢(ℝ, ℂ)) (hrc : HasCompactSupport r) (hrs : tsupport r ⊆ Ioi (-Real.log B))
+    (hmom : ∫ y, (Real.exp (-y / 2) : ℂ) * r y = 0)
+    (G : FlatW(s))
+    (hG : (G : ℝ → ℂ) =ᵐ[volume] SchwartzMap.fourierMultiplierCLM ℂ (phase(χ)) r) :
+    Ls G ∈ polar(s, hs, ang, B) := by
+  obtain ⟨f, hfpolar, hf, hprofile⟩ :=
+    exists_sLocalPolarPW_reflectedSmoothGenerator τ hτ χ hsec r (r.smooth ⊤) hrc hB hrs
+      (fun _ ↦ hmom)
+  have hTf : U (Q (Θ(0, ang) f)) = r.toLp 2 := by
+    apply Lp.ext
+    refine (hT f).trans ?_
+    refine EventuallyEq.trans (ae_of_all _ fun x ↦ hprofile x) ?_
+    exact (r.coeFn_toLp 2 volume).symm
+  have hQf : Q (Θ(0, ang) f) =
+      (SchwartzMap.fourierMultiplierCLM ℂ (phase(χ)) r).toLp 2 := by
+    rw [← reflected_symm_toLp_schwartz χ U hU r, ← hTf, U.symm_apply_apply]
+  have hGQ : (G : ℝ → ℂ) =ᵐ[volume] (Q (Θ(0, ang) f) : ℝ → ℂ) := by
+    rw [hQf]
+    exact hG.trans (SchwartzMap.coeFn_toLp _ 2 volume).symm
+  rw [weightedLift_eq_sLocalFullPWThetaSobolevMap τ hτ ang χ Q Lf hLf hRec Ls hLs f hf G hGQ]
+  let z : sAdelePolarSubspace F S := ⟨f, hfpolar⟩
+  rw [show Θ(s, ang) f = sLocalPWThetaSobolevMap (F := F) (S := S) (s := s) halfPos ang z from
+    Isolated.sLocalFullPWThetaSobolevMap_polar (F := F) (S := S) (s := s) halfPos ang z]
+  exact sLocalInvariantPWSobolev_mem (F := F) (S := S) (s := s) hs halfPos ang B z hf
+
+/-- Paper: Theorem 12.4.1.1, Step III, pp. 517–519. The polar-free form of L9: a compactly
+supported Schwartz profile `r` supported in the closed half-line `[-log B, ∞)` with vanishing
+exponential moment `∫ e^{-y/2} r` has its weighted lift `Ls (U* r)` in the polar-free band of order
+`s` and radius `B`. The translates `r (· - δ)`, `δ > 0`, have vanishing moment too, lie in the
+open half-line, and their lifts tend to `Ls (U* r)`. -/
+theorem weightedLift_reflected_mem_sLocalInvariantPWSobolev {s : ℝ} (hs : 0 ≤ s)
+    (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S))
+    (ang : PontryaginDual J₁) (χ : PontryaginDual Jₛ) (hsec : ∀ t, χ (QuotientGroup.mk (τ t)) = 1)
+    (Q : W(0) →L[ℂ] FlatL2)
+    (Lf : FlatL2 →ₗᵢ[ℂ] W(0)) (U : FlatL2 ≃ₗᵢ[ℂ] FlatL2)
+    (hLf : ∀ v, (Lf v : Jₛ → ℂ) =ᵐ[ν(0)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    (hU : ∀ v, ((𝓕 (U v) : FlatL2) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase(χ) ξ) * ((𝓕 v : FlatL2) : ℝ → ℂ) ξ)
+    (hT : sLocalFullReflectedGenAE τ ang χ (U.toLinearIsometry.toContinuousLinearMap.comp Q))
+    {B : ℝ} (hB : 0 < B) (hRec : ∀ u ∈ full(0, le_rfl, ang, B), Lf (Q u) = u)
+    (Ls : FlatW(s) →ₗᵢ[ℂ] W(s))
+    (hLs : ∀ v, (Ls v : Jₛ → ℂ) =ᵐ[ν(s)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    (r : 𝓢(ℝ, ℂ)) (hrc : HasCompactSupport r) (hrs : tsupport r ⊆ Ici (-Real.log B))
+    (hmom : ∫ y, (Real.exp (-y / 2) : ℂ) * r y = 0)
+    (G : FlatW(s))
+    (hG : (G : ℝ → ℂ) =ᵐ[volume] SchwartzMap.fourierMultiplierCLM ℂ (phase(χ)) r) :
+    Ls G ∈ polar(s, hs, ang, B) := by
+  have := hasTemperateGrowth_intervalSobolevMeasure s
+  let M := SchwartzMap.fourierMultiplierCLM ℂ (phase(χ))
+  let rδ (δ : ℝ) : 𝓢(ℝ, ℂ) := SchwartzMap.compSubConstCLM ℂ δ r
+  let Gδ (δ : ℝ) : FlatW(s) := (M (rδ δ)).toLp 2 νR(s)
+  have hMem (δ : ℝ) (hδ : 0 < δ) : Ls (Gδ δ) ∈ polar(s, hs, ang, B) := by
+    have hcomp : (rδ δ : ℝ → ℂ) = r ∘ Homeomorph.subRight δ := rfl
+    have hrcδ : HasCompactSupport (rδ δ) := by
+      rw [hcomp]
+      exact hrc.comp_homeomorph _
+    have hrsδ : tsupport (rδ δ) ⊆ Ioi (-Real.log B) := by
+      rw [hcomp, tsupport_comp_eq_preimage]
+      intro x hx
+      have hx' : x - δ ∈ Ici (-Real.log B) := hrs hx
+      simp only [mem_Ici] at hx'
+      simp only [mem_Ioi]
+      linarith
+    have hmomδ : ∫ y, (Real.exp (-y / 2) : ℂ) * rδ δ y = 0 := by
+      have h := integral_exp_mul_translate (r : ℝ → ℂ) δ
+      simp only [hmom, mul_zero] at h
+      simpa only [rδ, SchwartzMap.compSubConstCLM_apply] using h
+    refine weightedLift_reflected_mem_sLocalInvariantPWSobolev_of_tsupport_Ioi hs τ hτ ang χ hsec
+      Q Lf U hLf hU hT hB hRec Ls hLs (rδ δ) hrcδ hrsδ hmomδ (Gδ δ) ?_
+    exact ae_volume_of_ae_flatSobolev_polar (SchwartzMap.coeFn_toLp _ 2 νR(s))
+  have hGeq : G = (M r).toLp 2 νR(s) := by
+    apply Lp.ext
+    refine EventuallyEq.trans ?_ (SchwartzMap.coeFn_toLp _ 2 νR(s)).symm
+    exact (withDensity_absolutelyContinuous _ _).ae_le hG
+  have hTend : Tendsto Gδ (𝓝[>] 0) (𝓝 G) := by
+    rw [hGeq]
+    have h1 : Tendsto rδ (𝓝 0) (𝓝 r) := SchwartzMap.tendsto_compSubConstCLM_nhds_zero r
+    have h2 : Tendsto (fun δ ↦ M (rδ δ)) (𝓝 0) (𝓝 (M r)) := (M.continuous.tendsto r).comp h1
+    have h3 : Tendsto Gδ (𝓝 0) (𝓝 ((M r).toLp 2 νR(s))) :=
+      ((SchwartzMap.continuous_toLp (p := 2) (μ := νR(s))).tendsto (M r)).comp h2
+    exact h3.mono_left nhdsWithin_le_nhds
+  simp only [Isolated.sLocalInvariantPWSobolev_eq_closure_map] at hMem ⊢
+  exact (Submodule.isClosed_topologicalClosure _).mem_of_tendsto
+    ((Ls.continuous.tendsto G).comp hTend) (eventually_nhdsWithin_of_forall hMem)
+
+end PolarQuotient
 
 end RiemannMasullo
