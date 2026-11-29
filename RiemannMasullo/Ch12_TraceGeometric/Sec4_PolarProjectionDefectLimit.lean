@@ -3,6 +3,7 @@ module
 public import RiemannMasullo.Ch12_TraceGeometric.Sec4_WeightedProjectionDefectLimit
 import RiemannMasullo.ForMathlib.Analysis.SpecialFunctions.MaskedTranslateEnergy
 import RiemannMasullo.Ch12_TraceGeometric.Sec4_DefectRowColumnBounds
+import RiemannMasullo.Ch12_TraceGeometric.Sec4_ReflectedAdjoint
 import RiemannMasullo.Ch12_TraceGeometric.Sec4_LevelPolarTransport
 import RiemannMasullo.Ch12_TraceGeometric.Sec4_ReflectedCompactProfiles
 import RiemannMasullo.ForMathlib.Analysis.Distribution.SchwartzSpace.TranslationContinuity
@@ -2009,5 +2010,735 @@ theorem inner_normalizedHalflineExponentialL2_toLp_sub_smul (a : ℝ) (f g : �
   rw [h, inner_sub_right, inner_smul_right]
 
 end PolarQuotient
+
+section PolarConcrete
+
+variable {F : Type*} [Field F] [NumberField F]
+  {S : Finset (HeightOneSpectrum (𝓞 F))}
+
+set_option maxSynthPendingDepth 8
+set_option quotPrecheck false
+
+local notation "Iₛ" => (SAdeleRing F S)ˣ
+local notation "Jₛ" => SIdeleQuotient F S
+local notation "J₁" => MonoidHom.ker (sIdeleQuotientNorm F S)
+local notation "Q" => continuousSIdeleQuotientNorm F S
+local notation "ℓ" => logSIdeleQuotientNorm F S
+local notation "μJ" => sLocalQuotientTamagawaMeasure F S
+local notation "η" => sLocalNormOneQuotientMeasure F S
+local notation "d" => (Real.sqrt (Measure.real η univ) : ℂ)
+local notation "ν(" s ")" => intervalSobolevMeasure μJ ℓ 0 0 s
+local notation "W(" s ")" => CompactIntervalSobolev μJ ℓ 0 0 s
+local notation "νR(" s ")" => intervalSobolevMeasure (volume : Measure ℝ) id 0 0 s
+local notation "FlatW(" s ")" => Lp ℂ 2 (intervalSobolevMeasure (volume : Measure ℝ) id 0 0 s)
+local notation "FlatL2" => Lp ℂ 2 (volume : Measure ℝ)
+local notation "halfPos" => (show (0 : ℝ) < 1 / 2 by norm_num)
+local notation "full(" t ", " ht ", " w ", " Λ ")" =>
+  Isolated.sLocalFullPWSobolev (F := F) (S := S) (s := t) ht (a := 1 / 2) halfPos w Λ
+local notation "include₁" =>
+  (ContinuousMonoidHom.mk (Subgroup.subtype (MonoidHom.ker (sIdeleQuotientNorm F S)))
+    continuous_subtype_val : J₁ →ₜ* Jₛ)
+local notation "expLog" => fun x : ℝ ↦ positiveRealLogEquiv.symm (Multiplicative.ofAdd x)
+local notation "circleToComplex" => (⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ)
+local notation "chartₛ(" χ ")" =>
+  quasiCharacterNormTwist (G := Jₛ) (sIdeleQuotientNorm F S)
+    (isProperMap_sIdeleQuotientNorm F S).continuous ((circleToComplex).comp χ)
+local notation "phase(" χ ")" => fun ξ : ℝ ↦
+  sLocalRhoFactor (chartₛ(χ) ((1 / 2 : ℂ) - ((2 * Real.pi * ξ : ℝ) : ℂ) * Complex.I))
+local notation "M(" χ ")" => SchwartzMap.fourierMultiplierCLM ℂ (phase(χ))
+local notation "polar(" t ", " ht ", " w ", " Λ ")" =>
+  sLocalInvariantPWSobolev (F := F) (S := S) (s := t) ht (a := 1 / 2) halfPos w Λ
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassT2Sec1
+  instIdeleClassLocallyCompactSec1 instSIdeleQuotientMeasurableSpaceSec1
+  instNormOneSIdeleQuotientMeasurableSpaceSec1 instSAdeleMeasurableSpaceSec1
+  instSIdeleLocallyCompactSec1 instFiniteCompletionUnitsLocallyCompactSec4b
+  instSIdeleQuotientBorelSpaceSec1 instSIdeleQuotientT2Sec1
+  instSIdeleQuotientLocallyCompactSec1 instSIdeleQuotientSecondCountableSec1
+  instSIdeleQuotientHaarMeasureSec1
+
+/-- The Tate-phase multiplier commutes with translations on Schwartz functions:
+`M(χ) (r (· - a)) = (M(χ) r)(· - a)` almost everywhere. -/
+private theorem fourierMultiplier_criticalPhase_compSub_ae_pc (χ : PontryaginDual Jₛ)
+    (U : FlatL2 ≃ₗᵢ[ℂ] FlatL2)
+    (hU : ∀ v, ((𝓕 (U v) : FlatL2) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase(χ) ξ) * ((𝓕 v : FlatL2) : ℝ → ℂ) ξ)
+    (r : 𝓢(ℝ, ℂ)) (a : ℝ) :
+    (M(χ) (SchwartzMap.compSubConstCLM ℂ a r) : ℝ → ℂ) =ᵐ[volume] fun t ↦ M(χ) r (t - a) := by
+  have hmp := measurePreserving_add_right (volume : Measure ℝ) (-a)
+  have h2 : (SchwartzMap.compSubConstCLM ℂ a r).toLp 2 (volume : Measure ℝ) =
+      Lp.compMeasurePreserving (fun x : ℝ ↦ x + -a) hmp (r.toLp 2) := by
+    apply Lp.ext
+    refine (SchwartzMap.coeFn_toLp _ 2 volume).trans ?_
+    refine EventuallyEq.trans ?_ (Lp.coeFn_compMeasurePreserving _ _).symm
+    have h := hmp.quasiMeasurePreserving.ae_eq_comp (SchwartzMap.coeFn_toLp r 2 volume)
+    filter_upwards [h] with x hx
+    simp only [Function.comp_apply] at hx ⊢
+    rw [hx, SchwartzMap.compSubConstCLM_apply, sub_eq_add_neg]
+  have h1 := reflected_symm_toLp_schwartz χ U hU (SchwartzMap.compSubConstCLM ℂ a r)
+  rw [h2, reflected_symm_comp_add_right χ U hU, reflected_symm_toLp_schwartz χ U hU r] at h1
+  have h3 := (SchwartzMap.coeFn_toLp (M(χ) (SchwartzMap.compSubConstCLM ℂ a r)) 2
+    (volume : Measure ℝ)).symm
+  rw [← h1] at h3
+  refine h3.trans ((Lp.coeFn_compMeasurePreserving _ _).trans ?_)
+  have h := hmp.quasiMeasurePreserving.ae_eq_comp
+    (SchwartzMap.coeFn_toLp (M(χ) r) 2 (volume : Measure ℝ))
+  filter_upwards [h] with x hx
+  simp only [Function.comp_apply] at hx ⊢
+  rw [hx, sub_eq_add_neg]
+
+/-- The logarithm of the norm of `τ (exp x)` is `x`. -/
+private theorem logNorm_mk_expLog_defect_pc (τ : ℝ≥0ˣ →ₜ* Iₛ)
+    (hτ : RightInverse τ (sIdeleNorm F S)) (x : ℝ) :
+    ℓ (QuotientGroup.mk (τ (expLog x)) : Jₛ) = x := by
+  have hn := (sIdeleQuotientNorm_mk F S (τ (expLog x))).trans (hτ (expLog x))
+  change Real.log ((sIdeleQuotientNorm F S (QuotientGroup.mk (τ (expLog x)))).val : ℝ) = x
+  rw [hn]
+  have h := congrArg Multiplicative.toAdd
+    (positiveRealLogEquiv.apply_symm_apply (Multiplicative.ofAdd x))
+  exact (positiveRealLogEquiv_apply _).symm.trans h
+
+/-- The norm of `τ (exp x)` is `exp x`. -/
+private theorem norm_mk_expLog_defect_pc (τ : ℝ≥0ˣ →ₜ* Iₛ)
+    (hτ : RightInverse τ (sIdeleNorm F S)) (x : ℝ) :
+    (((Q) (QuotientGroup.mk (τ (expLog x)) : Jₛ)).val : ℝ) = Real.exp x := by
+  have h := logNorm_mk_expLog_defect_pc τ hτ x
+  have hpos : 0 < (((Q) (QuotientGroup.mk (τ (expLog x)) : Jₛ)).val : ℝ) :=
+    NNReal.coe_pos.mpr (Units.zero_lt _)
+  rw [← Real.exp_log hpos]
+  congr 1
+
+/-- An almost-everywhere statement for the flat Sobolev measure holds for Lebesgue measure. -/
+private theorem ae_volume_of_ae_flatSobolev_defect_pc {s : ℝ} {P : ℝ → Prop}
+    (h : ∀ᵐ x ∂νR(s), P x) : ∀ᵐ x ∂(volume : Measure ℝ), P x := by
+  have hd : Measurable (intervalSobolevDensity 0 0 s) := by
+    unfold intervalSobolevDensity
+    fun_prop
+  exact Isolated.levelPolarTransport_ae_of_withDensity hd.aemeasurable
+    (fun x ↦ mul_pos (lt_max_of_lt_left (Real.exp_pos _))
+      (Real.rpow_pos_of_pos (by positivity) _)) h
+
+/-- The inclusion `W(s) → W(0)` is injective. -/
+private theorem injective_inclusion_defect_pc {s : ℝ} (Jinc : W(s) →L[ℂ] W(0))
+    (hJ : ∀ f, (Jinc f : Jₛ → ℂ) =ᵐ[ν(0)] (f : Jₛ → ℂ)) : Function.Injective Jinc := by
+  intro f g hfg
+  have hzero : ν(0) = μJ := by
+    have hden (x : ℝ) : intervalSobolevDensity 0 0 0 x = 1 := by
+      simp [intervalSobolevDensity]
+    change (μJ).withDensity (fun q ↦ ENNReal.ofReal (intervalSobolevDensity 0 0 0 (ℓ q))) = μJ
+    simp only [hden, ENNReal.ofReal_one]
+    exact withDensity_one
+  have hac : (ν(s) : Measure Jₛ) ≪ ν(0) := by
+    rw [hzero]
+    exact withDensity_absolutelyContinuous _ _
+  apply Lp.ext
+  have h1 : (f : Jₛ → ℂ) =ᵐ[ν(0)] g := by
+    have h := hJ f
+    rw [hfg] at h
+    exact h.symm.trans (hJ g)
+  exact hac.ae_eq h1
+
+/-- A compactly supported function vanishes outside a centred interval. -/
+private theorem exists_abs_bound_of_hasCompactSupport_pc {f : ℝ → ℂ} (hf : HasCompactSupport f) :
+    ∃ R, 0 ≤ R ∧ ∀ x, R < |x| → f x = 0 := by
+  obtain ⟨R, hR⟩ := hf.isCompact.isBounded.subset_closedBall 0
+  refine ⟨max R 0, le_max_right _ _, fun x hx ↦ image_eq_zero_of_notMem_tsupport fun hmem ↦ ?_⟩
+  have h := hR hmem
+  rw [Metric.mem_closedBall, dist_zero_right, Real.norm_eq_abs] at h
+  linarith [le_max_left R 0]
+
+
+set_option maxHeartbeats 3200000 in
+/-- Paper: Theorem 12.4.1.1, Step III, pp. 517–519. The polar-free form of L12: in the trivial
+angular character the polar-free projections of orders `s` and `0` give the same compressed
+traces in the limit. Let `s ≥ 0`, `J : W(s) → W(0)` the inclusion, `L : W(0) → W(s)` the
+multiplication by the indicator of the annulus `L⁻¹ ≤ |q| ≤ L` (for all large `L`), `P` and
+`P₀` the orthogonal projections onto the polar-free bands `sLocalInvariantPWSobolev` of orders
+`s` and `0` and radius `√L`, and `A₀ L` actual order-zero operators of the square-root path, as in
+`tendsto_hilbertTrace_weightedProjectionDefect_sqrtPath` with the trivial angular character.
+Then `tr ((J P - P₀ J) L A₀ L) → 0`.
+
+The proof: with `Q₀ = 1 - |u₀⟩⟨u₀|` for the unit vector `u₀` of the order-zero polar line,
+`tr ((J P - P₀ J) L A₀) = tr ((J P - J) L (A₀ Q₀))`
+(`hilbertTrace_polarDefect_eq_comp_complement`). The operator `A₀ Q₀` has the flat factorization
+of `A₀` with the rows `R J* Q₀ T* φ_u`, which differ from polar-free band vectors by
+`O((1 + u²)^{-(s+2)/4})` (`exists_sq_norm_inclusion_adjoint_polarRow_sub_le`), and the columns of
+`A₀`, whose polar-free band approximants carry a moment correction of size
+`O(e^{-(u + N/2)/2} (1 + N²)^{s/4})`. The bound
+`tendsto_hilbertTrace_projectionDefect_of_columnRowBounds_polar` with `N = log L` and
+`T = √N` concludes.
+Deviation: the angular type is trivial, the band is the polar-free band, and the path is the
+square-root cofinal path of the order-zero theorem. -/
+theorem tendsto_hilbertTrace_polarProjectionDefect_sqrtPath {s : ℝ} (hs : 0 ≤ s)
+    (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S))
+    (Φ : BruhatCompactSupport Jₛ)
+    (σ γ : ℝ × ℝ → Measure ℝ)
+    (Jinc : ℝ → W(s) →L[ℂ] W(0)) (hJ : ∀ L f, (Jinc L f : Jₛ → ℂ) =ᵐ[ν(0)] (f : Jₛ → ℂ))
+    (Llift : ℝ → W(0) →L[ℂ] W(s))
+    (hL : ∀ᶠ L : ℝ in atTop, ∀ f, (Llift L f : Jₛ → ℂ) =ᵐ[ν(s)]
+      {q : Jₛ | (((Q) q).val : ℝ) ∈ Icc L⁻¹ L}.indicator (f : Jₛ → ℂ))
+    (A0 : ℝ → nuclearEndomorphisms W(0)) :
+    let ε (p : ℝ × ℝ) := (1 + |p.1|)⁻¹
+    let path (L : ℝ) := (L, Real.sqrt L)
+    let N (q : Jₛ) : ℝ := ((Q) q).val
+    let ρ (p : ℝ × ℝ) (q : Jₛ) := Isolated.avgCutoff (σ p) (N q) -
+      Isolated.avgCutoff ((σ p).map (Inv.inv : ℝ → ℝ)) (N q)
+    let b (p : ℝ × ℝ) (r : ℝ) : ℂ := Isolated.avgCutoff (γ p) r
+    let Actual (L : ℝ) (Cn : nuclearEndomorphisms W(0)) : Prop :=
+      ∃ (hρ : IsModulatedCutoff Q L (ε (path L)) (ρ (path L)))
+        (χ : PontryaginDual Jₛ) (T : W(0) →L[ℂ] FlatL2) (M : FlatL2 →L[ℂ] FlatL2),
+        χ.comp include₁ = 1 ∧ (∀ t, χ (QuotientGroup.mk (τ t)) = 1) ∧
+        sLocalFullReflectedGenAE τ 1 χ T ∧
+        (∀ r, (M r : ℝ → ℂ) =ᵐ[volume] fun x ↦ b (path L) (Real.exp (-x)) * r x) ∧
+        L⁻¹ + ε (path L) < L - ε (path L) ∧
+        sLocalReflectedPolarLineData (F := F) (S := S) 1 (Real.sqrt L) T ∧
+        let R : W(0) →L[ℂ] W(0) :=
+          lpCutoffMultiplier ν(0) (ρ (path L)) hρ.measurable hρ.abs_le_one
+        let CΦ : W(0) →L[ℂ] W(0) := hardySobolevTestAction μJ Q 0 0 0 le_rfl le_rfl Φ
+        Cn.val = (R.comp CΦ).comp (T.adjoint.comp (M.comp T))
+    (∀ p, IsProbabilityMeasure (γ p) ∧ γ p (Icc (p.2 - ε p) p.2)ᶜ = 0) →
+    (∀ p, ContDiff ℝ (∞ : ℕ∞ω) (b p)) →
+    (∀ᶠ L : ℝ in atTop, Actual L (A0 L)) →
+    let defectTrace (L : ℝ) : ℂ :=
+      let K : Submodule ℂ W(s) := polar(s, hs, 1, Real.sqrt L)
+      let K0 : Submodule ℂ W(0) := polar(0, le_rfl, 1, Real.sqrt L)
+      letI : CompleteSpace K :=
+        Isolated.completeSpace_sLocalInvariantPWSobolev (F := F) (S := S) hs halfPos (1 : PontryaginDual J₁) (Real.sqrt L)
+      letI : CompleteSpace K0 :=
+        Isolated.completeSpace_sLocalInvariantPWSobolev (F := F) (S := S) (s := 0) le_rfl halfPos (1 : PontryaginDual J₁) (Real.sqrt L)
+      let E := ((Jinc L).comp K.starProjection - K0.starProjection.comp (Jinc L)).comp (Llift L)
+      hilbertTrace ⟨E * (A0 L).val, mul_mem_nuclearEndomorphisms_left E (A0 L)⟩
+    Tendsto defectTrace atTop (𝓝 0) := by
+  intro ε path N ρ b Actual hγ hbs hAct defectTrace
+  classical
+  -- The flat factorization (L11).
+  have h11 := exists_sLocalFullReflected_flatFactorization_orderZero τ hτ (1 : PontryaginDual J₁) Φ
+  obtain ⟨χ₀, Lf, U₀, k, u₁, v₁, u₂, H, ψ, CH, Cψ, h11⟩ := h11
+  obtain ⟨hχ₀, hsec₀, hLf, -, -, hkc, hu₁c, hv₁c, hu₂c, -, hH0, hH1, hψ0, hψ1, hCH, hCψ,
+    hFac⟩ := h11
+  -- The adjoint of the reflected coordinates (L10).
+  have h10 := exists_sLocalFullReflectedCoordinates_adjoint_eq_lift τ hτ (1 : PontryaginDual J₁)
+  obtain ⟨Qr, Lr, Ur, -, hr1, hr2⟩ := h10
+  obtain ⟨hLr, hUr, -⟩ := hr1 χ₀ hχ₀ hsec₀
+  -- The uniform reflected coordinates and the weighted lift.
+  have hcoord := exists_sLocalFullReflectedCoordinates_uniform_orderZero (F := F) (S := S) τ hτ
+    (1 : PontryaginDual J₁)
+  obtain ⟨χc, Qc, Lfc, Uc, hcoord⟩ := hcoord
+  obtain ⟨hχc, hsecc, -, -, hLfc, hUc, hTc, hBands⟩ := hcoord
+  have hχeq : χc = χ₀ :=
+    pontryaginDual_sIdeleQuotient_eq_of_section τ hτ (hχc.trans hχ₀.symm) hsecc hsec₀
+  rw [hχeq] at hLfc hUc hTc
+  obtain ⟨Ls, hLs⟩ := exists_sLocalWeightedLogCharacterLift τ hτ 0 0 s χ₀
+  -- Supports of the compactly supported factors.
+  let uu : Fin 2 → 𝓢(ℝ, ℂ) := ![u₁, u₂]
+  have hHu : ∀ j : Fin 2, H j = M(χ₀) (uu j) := Fin.forall_fin_two.mpr ⟨hH0, hH1⟩
+  have huuc : ∀ j : Fin 2, HasCompactSupport (uu j) := Fin.forall_fin_two.mpr ⟨hu₁c, hu₂c⟩
+  have hψc : ∀ j : Fin 2, HasCompactSupport (ψ j) :=
+    Fin.forall_fin_two.mpr ⟨hψ0 ▸ hv₁c, hψ1 ▸ hkc⟩
+  obtain ⟨R₁, hR₁, hR₁z⟩ := exists_abs_bound_of_hasCompactSupport_pc (huuc 0)
+  obtain ⟨R₂, hR₂, hR₂z⟩ := exists_abs_bound_of_hasCompactSupport_pc (huuc 1)
+  obtain ⟨R₃, hR₃, hR₃z⟩ := exists_abs_bound_of_hasCompactSupport_pc (hψc 0)
+  obtain ⟨R₄, hR₄, hR₄z⟩ := exists_abs_bound_of_hasCompactSupport_pc (hψc 1)
+  let Msupp : ℝ := max (max R₁ R₂) (max R₃ R₄)
+  have hMsupp : 0 ≤ Msupp := le_max_of_le_left (le_max_of_le_left hR₁)
+  have huuz : ∀ (j : Fin 2) (x : ℝ), Msupp < |x| → uu j x = 0 := Fin.forall_fin_two.mpr
+    ⟨fun x hx ↦ hR₁z x (lt_of_le_of_lt ((le_max_left _ _).trans (le_max_left _ _)) hx),
+     fun x hx ↦ hR₂z x (lt_of_le_of_lt ((le_max_right _ _).trans (le_max_left _ _)) hx)⟩
+  have hψz : ∀ (j : Fin 2) (x : ℝ), Msupp < |x| → ψ j x = 0 := Fin.forall_fin_two.mpr
+    ⟨fun x hx ↦ hR₃z x (lt_of_le_of_lt ((le_max_left _ _).trans (le_max_right _ _)) hx),
+     fun x hx ↦ hR₄z x (lt_of_le_of_lt ((le_max_right _ _).trans (le_max_right _ _)) hx)⟩
+  -- The reflected kernels `ψ⋆ (x) = conj (ψ (-x))`.
+  have hψsc (j : Fin 2) : HasCompactSupport (fun x ↦ star (ψ j (-x))) :=
+    ((hψc j).comp_homeomorph (Homeomorph.neg ℝ)).comp_left (star_zero _)
+  let ψs (j : Fin 2) : 𝓢(ℝ, ℂ) := (hψsc j).toSchwartzMap
+    (Complex.conjCLE.contDiff.comp (((ψ j).smooth ⊤).comp contDiff_neg))
+  -- The inclusions are all equal.
+  have hJeq (L : ℝ) : Jinc L = Jinc 0 := by
+    ext1 f
+    exact Lp.ext ((hJ L f).trans (hJ 0 f).symm)
+  -- Approximants of the half-line exponential.
+  obtain ⟨Cρ, hCρ0, happrox⟩ := exists_halflineExponential_reflectedApproximants χ₀ Ur hUr s
+  -- The row constants.
+  choose Crow hCrow0 hCrow using fun j : Fin 2 ↦
+    exists_sq_norm_inclusion_adjoint_polarRow_sub_le hs τ hτ χ₀ Ur hUr Lr hLr (Jinc 0) (hJ 0)
+      Ls hLs ((ψ j).smooth 1) (hψc j) hMsupp (hψz j) Cρ
+  let Cr : ℝ := ∑ j, Crow j
+  have hCr (j : Fin 2) : Crow j ≤ Cr :=
+    Finset.single_le_sum (fun j _ ↦ hCrow0 j) (Finset.mem_univ j)
+  -- The column constants.
+  choose Cu hCu using fun j : Fin 2 ↦ (uu j).continuous.bounded_above_of_compact_support (huuc j)
+  let Cu' : ℝ := |Cu 0| + |Cu 1|
+  have hCu' (j : Fin 2) (x : ℝ) : ‖uu j x‖ ≤ Cu' := by
+    refine (hCu j x).trans ?_
+    fin_cases j
+    · exact (le_abs_self _).trans (le_add_of_nonneg_right (abs_nonneg _))
+    · exact (le_abs_self _).trans (le_add_of_nonneg_left (abs_nonneg _))
+  let Ce : ℝ := 2 * (2 * Msupp * Cu' * Real.exp (Msupp / 2)) ^ 2 * (2 ^ (s / 2) * Cρ)
+  have hCe : 0 ≤ Ce := by positivity
+  -- The flat masks.
+  let σ' : ℝ → Jₛ := fun t ↦ QuotientGroup.mk (τ (expLog t))
+  have hσ'c : Continuous σ' := QuotientGroup.continuous_mk.comp
+    (τ.continuous.comp (positiveRealLogEquiv.symm.continuous.comp continuous_ofAdd))
+  let ρf (L t : ℝ) : ℝ := ρ (path L) (σ' t)
+  let mask (L t : ℝ) : ℂ := (Icc (-Real.log L) (Real.log L)).indicator (fun t ↦ (ρf L t : ℂ)) t
+  have hρρf (L : ℝ) (q : Jₛ) : ρ (path L) q = ρf L (ℓ q) := by
+    have hNq : N (σ' (ℓ q)) = N q := by
+      change (((Q) (QuotientGroup.mk (τ (expLog (ℓ q))) : Jₛ)).val : ℝ) = N q
+      rw [norm_mk_expLog_defect_pc τ hτ]
+      exact Real.exp_log (NNReal.coe_pos.mpr (Units.zero_lt _))
+    change _ = Isolated.avgCutoff (σ (path L)) (N (σ' (ℓ q))) -
+      Isolated.avgCutoff ((σ (path L)).map (Inv.inv : ℝ → ℝ)) (N (σ' (ℓ q)))
+    rw [hNq]
+  have hmask : ∀ᶠ L : ℝ in atTop, (∀ t, ‖mask L t‖ ≤ 1) ∧
+      (∀ t, |t| ≤ Real.log L - 1 → mask L t = 1) := by
+    filter_upwards [hAct, eventually_ge_atTop (2 : ℝ)] with L hActL hL2
+    obtain ⟨hρ, -⟩ := hActL
+    refine ⟨fun t ↦ ?_, fun t ht ↦ ?_⟩
+    · by_cases ht : t ∈ Icc (-Real.log L) (Real.log L)
+      · simp only [mask, indicator_of_mem ht, Complex.norm_real, Real.norm_eq_abs]
+        exact hρ.abs_le_one _
+      · simp only [mask, indicator_of_notMem ht, norm_zero, zero_le_one]
+    · have hlog : 0 < Real.log L := Real.log_pos (by linarith)
+      have htI : t ∈ Icc (-Real.log L) (Real.log L) :=
+        ⟨by linarith [neg_abs_le t], by linarith [le_abs_self t]⟩
+      simp only [mask, indicator_of_mem htI]
+      have hone := hρ.eq_one (x := σ' t) ?_
+      · change ((ρ (path L) (σ' t) : ℝ) : ℂ) = 1
+        rw [hone, Pi.one_apply, Complex.ofReal_one]
+      · change (((Q) (σ' t)).val : ℝ) ∈ Icc (L⁻¹ + ε (path L)) (L - ε (path L))
+        rw [norm_mk_expLog_defect_pc τ hτ]
+        have hL0 : 0 < L := by linarith
+        have hεle : ε (path L) ≤ L⁻¹ := by
+          change (1 + |L|)⁻¹ ≤ L⁻¹
+          exact inv_anti₀ hL0 (by rw [abs_of_pos hL0]; linarith)
+        have hLinv : L⁻¹ ≤ 1 / 2 := by
+          rw [inv_le_comm₀ hL0 (by norm_num)]
+          linarith
+        have he : 2 < Real.exp 1 := by
+          have := Real.add_one_lt_exp (one_ne_zero (α := ℝ))
+          linarith
+        have ht1 : t ≤ Real.log L - 1 := le_trans (le_abs_self t) ht
+        have ht2 : 1 - Real.log L ≤ t := by linarith [neg_abs_le t]
+        constructor
+        · have h1 : Real.exp (1 - Real.log L) ≤ Real.exp t := Real.exp_le_exp.mpr ht2
+          rw [Real.exp_sub, Real.exp_log hL0] at h1
+          have h2 : 2 / L ≤ Real.exp 1 / L := div_le_div_of_nonneg_right he.le hL0.le
+          have h3 : 2 / L = L⁻¹ + L⁻¹ := by ring
+          linarith
+        · have h1 : Real.exp t ≤ Real.exp (Real.log L - 1) := Real.exp_le_exp.mpr ht1
+          rw [Real.exp_sub, Real.exp_log hL0] at h1
+          have h2 : L / Real.exp 1 ≤ L / 2 :=
+            div_le_div_of_nonneg_left hL0.le (by norm_num) he.le
+          linarith
+  have hmask0 : ∀ᶠ L : ℝ in atTop, ∀ t, Real.log L < |t| → mask L t = 0 :=
+    Eventually.of_forall fun L t ht ↦ indicator_of_notMem
+      (fun (h : t ∈ Icc (-Real.log L) (Real.log L)) ↦ (not_le.mpr ht) (abs_le.mpr ⟨h.1, h.2⟩)) _
+  have hHdecay (j : Fin 2) (K : ℕ) : ∃ C, ∀ t, ‖H j t‖ ≤ C * (1 + |t|) ^ (-(K : ℝ)) :=
+    schwartz_norm_le_one_add_abs_rpow_neg (H j) K
+  -- The polar-free bands and the complement of the polar line.
+  let Kb (L : ℝ) : Submodule ℂ W(s) := polar(s, hs, 1, Real.sqrt L)
+  have hKc (L : ℝ) : CompleteSpace (Kb L) :=
+    Isolated.completeSpace_sLocalInvariantPWSobolev (F := F) (S := S) hs halfPos (1 : PontryaginDual J₁) (Real.sqrt L)
+  let Pb (L : ℝ) : W(s) →L[ℂ] W(s) :=
+    letI := hKc L
+    (Kb L).starProjection
+  let K0 (L : ℝ) : Submodule ℂ W(0) := polar(0, le_rfl, 1, Real.sqrt L)
+  have hK0c (L : ℝ) : CompleteSpace (K0 L) :=
+    Isolated.completeSpace_sLocalInvariantPWSobolev (F := F) (S := S) (s := 0) le_rfl halfPos (1 : PontryaginDual J₁) (Real.sqrt L)
+  let V0 (L : ℝ) : Submodule ℂ W(0) := full(0, le_rfl, 1, Real.sqrt L)
+  have hline (L : ℝ) : (V0 L ⊓ (K0 L)ᗮ).HasOrthogonalProjection :=
+    Isolated.hasOrthogonalProjection_polarComplement (F := F) (S := S) (s := 0) le_rfl halfPos (1 : PontryaginDual J₁) (Real.sqrt L)
+  let Q0 (L : ℝ) : W(0) →L[ℂ] W(0) :=
+    letI := hline L
+    1 - (V0 L ⊓ (K0 L)ᗮ).starProjection
+  let A' (L : ℝ) : nuclearEndomorphisms W(0) :=
+    ⟨(A0 L).val * Q0 L, mul_mem_nuclearEndomorphisms_right (Q0 L) (A0 L)⟩
+  -- Step 1: the trace identity.
+  have hEq : ∀ᶠ L : ℝ in atTop, defectTrace L =
+      hilbertTrace ⟨((Jinc L).comp (Pb L) - Jinc L).comp (Llift L) * (A' L).val,
+        mul_mem_nuclearEndomorphisms_left _ (A' L)⟩ := by
+    filter_upwards [hAct, eventually_ge_atTop (2 : ℝ)] with L hActL hL2
+    obtain ⟨hρ, χ, T, M, hχ, hsec, hGen, hM, -, hLine, hOp⟩ := hActL
+    have hL0 : 0 < L := by linarith
+    have hB : 0 < Real.sqrt L := Real.sqrt_pos.mpr hL0
+    let : IsProbabilityMeasure (γ (path L)) := (hγ (path L)).1
+    have hbB : ∀ r, Real.sqrt L < r → b (path L) r = 0 := fun r hr ↦ by
+      change (Isolated.avgCutoff (γ (path L)) r : ℂ) = 0
+      rw [Isolated.avgCutoff_eq_zero _ (hγ (path L)).2 hr, Complex.ofReal_zero]
+    have hTadj := ((hr2 (Real.sqrt L) hB).2 χ hχ hsec T hGen hLine.1).2
+    have hMadj : M.adjoint = M :=
+      adjoint_eq_self_of_ae_mul (g := fun x ↦ b (path L) (Real.exp (-x)))
+        (fun x ↦ Complex.conj_ofReal _) M hM
+    letI := hKc L
+    letI := hK0c L
+    letI := hline L
+    have hPs : ∀ f, Q0 L (Jinc L (Pb L f)) = Jinc L (Pb L f) := by
+      intro f
+      have hmem : Jinc L (Pb L f) ∈ K0 L :=
+        inclusion_mem_sLocalInvariantPWSobolev (F := F) (S := S) hs (1 : PontryaginDual J₁) _ (Jinc L) (hJ L)
+          ((Kb L).starProjection_apply_mem f)
+      have h0 : (V0 L ⊓ (K0 L)ᗮ).starProjection (Jinc L (Pb L f)) = 0 :=
+        (Submodule.starProjection_apply_eq_zero_iff _).mpr ((Submodule.mem_orthogonal _ _).mpr
+          fun l hl ↦ Submodule.inner_left_of_mem_orthogonal hmem hl.2)
+      change Jinc L (Pb L f) - (V0 L ⊓ (K0 L)ᗮ).starProjection (Jinc L (Pb L f)) = _
+      rw [h0, sub_zero]
+    have hV : V0 L = K0 L ⊔ (V0 L ⊓ (K0 L)ᗮ) :=
+      (Isolated.sLocalPWSobolev_polarComplement (F := F) (S := S) (s := 0) le_rfl halfPos
+        (1 : PontryaginDual J₁) (Real.sqrt L)).2.1
+    have hA : (A0 L).val * ((K0 L).starProjection - Q0 L) = 0 := by
+      ext1 f
+      have hg := starProjection_sub_complementLine_mem_orthogonal (K0 L) (V0 L) hV f
+      have hMT : M (T (((K0 L).starProjection - Q0 L) f)) = 0 := by
+        refine ext_inner_left ℂ fun w ↦ ?_
+        rw [inner_zero_right, ← ContinuousLinearMap.adjoint_inner_left, hMadj,
+          ← ContinuousLinearMap.adjoint_inner_left]
+        have hvan : ∀ᵐ x : ℝ ∂volume, x < -Real.log (Real.sqrt L) →
+            (M w : ℝ → ℂ) x = 0 := by
+          filter_upwards [hM w] with x hx hlt
+          rw [hx]
+          have hb0 : b (path L) (Real.exp (-x)) = 0 := by
+            refine hbB _ ?_
+            have h1 : Real.exp (Real.log (Real.sqrt L)) < Real.exp (-x) :=
+              Real.exp_lt_exp.mpr (by linarith)
+            rwa [Real.exp_log hB] at h1
+          rw [hb0, zero_mul]
+        exact Submodule.inner_right_of_mem_orthogonal (hTadj (M w) hvan).1 hg
+      rw [ContinuousLinearMap.zero_apply]
+      change (A0 L).val (((K0 L).starProjection - Q0 L) f) = 0
+      rw [hOp]
+      simp only [ContinuousLinearMap.comp_apply, hMT, map_zero]
+    exact hilbertTrace_polarDefect_eq_comp_complement (Jinc L) (Llift L) (Pb L)
+      (K0 L).starProjection (Q0 L) (A0 L) hPs hA
+  -- Step 2: the bound.
+  have hTM : ∀ᶠ L : ℝ in atTop, Msupp + 1 ≤ √(Real.log L) :=
+    (Real.tendsto_sqrt_atTop.comp Real.tendsto_log_atTop).eventually_ge_atTop _
+  have key := tendsto_hilbertTrace_projectionDefect_of_columnRowBounds_polar hs
+    (fun j ↦ (H j : ℝ → ℂ)) hHdecay (N := fun L ↦ Real.log L) (T := fun L ↦ √(Real.log L))
+    Real.tendsto_log_atTop (tendsto_sqrt_div_self_atTop.comp Real.tendsto_log_atTop) hMsupp hTM
+    ((tendsto_one_add_sq_rpow_mul_exp_neg_sqrt hs).comp Real.tendsto_log_atTop) mask
+    (hmask.mono fun _ h ↦ h.1) hmask0 (hmask.mono fun _ h ↦ h.2) Cr Ce hCe Jinc Llift Pb A' ?_
+  · exact key.congr' (hEq.mono fun L h ↦ h.symm)
+  have := hasTemperateGrowth_intervalSobolevMeasure s
+  filter_upwards [hAct, eventually_ge_atTop (2 : ℝ), hL, hTM] with L hActL hL2 hLL hTML
+  obtain ⟨hρ, χ, T, M, hχ, hsec, hGen, hM, -, hLine, hOp⟩ := hActL
+  have hL0 : 0 < L := by linarith
+  let B : ℝ := Real.sqrt L
+  have hB : 0 < B := Real.sqrt_pos.mpr hL0
+  have hlogB : Real.log B = Real.log L / 2 := Real.log_sqrt hL0.le
+  let : IsProbabilityMeasure (γ (path L)) := (hγ (path L)).1
+  have hbB : ∀ r, B < r → b (path L) r = 0 := fun r hr ↦ by
+    change (Isolated.avgCutoff (γ (path L)) r : ℂ) = 0
+    rw [Isolated.avgCutoff_eq_zero _ (hγ (path L)).2 hr, Complex.ofReal_zero]
+  -- The spatial mask on the line.
+  have hρfm : Measurable (ρf L) := hρ.measurable.comp hσ'c.measurable
+  have hρfb : ∀ t, |ρf L t| ≤ 1 := fun t ↦ hρ.abs_le_one _
+  have hρfT : ∀ t, Real.log L < t → ρf L t = 0 := by
+    intro t ht
+    by_contra hne
+    have hmem : σ' t ∈ tsupport (ρ (path L)) := subset_closure (mem_support.mpr hne)
+    have hle : (((Q) (σ' t)).val : ℝ) ≤ L := (hρ.support_subset hmem).2
+    rw [norm_mk_expLog_defect_pc τ hτ] at hle
+    have hlt := Real.exp_lt_exp.mpr ht
+    rw [Real.exp_log hL0] at hlt
+    linarith
+  obtain ⟨Mρ, hMρ⟩ := exists_l2Multiplier (volume : Measure ℝ) (fun t ↦ (ρf L t : ℂ))
+    (Complex.measurable_ofReal.comp hρfm).aestronglyMeasurable 1 (fun t ↦ by
+      rw [Complex.norm_real, Real.norm_eq_abs]
+      exact hρfb t)
+  let R0 : W(0) →L[ℂ] W(0) :=
+    lpCutoffMultiplier ν(0) (ρ (path L)) hρ.measurable hρ.abs_le_one
+  have hR0 : ∀ v, (R0 v : Jₛ → ℂ) =ᵐ[ν(0)] fun q ↦ (ρf L (ℓ q) : ℂ) * v q := fun v ↦ by
+    filter_upwards [lpCutoffMultiplier_apply ν(0) (ρ (path L)) hρ.measurable hρ.abs_le_one v]
+      with q hq
+    rw [hq, hρρf]
+  have hFacL := hFac B hB χ hχ hsec T hGen hLine.1 (b (path L)) hbB M hM (ρf L)
+    (Real.log L) hρfm hρfb hρfT R0 hR0 Mρ hMρ
+  -- The polar line.
+  have hTadj := ((hr2 B hB).2 χ hχ hsec T hGen hLine.1).2
+  obtain ⟨u₀', hTu₀, hu₀n, hSpan, hu₀adj⟩ := hLine.2 rfl
+  obtain ⟨u₀, hu₀def⟩ : ∃ u₀ : W(0), u₀ = u₀'.val := ⟨u₀'.val, rfl⟩
+  rw [← hu₀def] at hTu₀ hu₀n hSpan hu₀adj
+  set a : ℝ := -Real.log B with ha_def
+  have ha : a = -(Real.log L / 2) := by rw [ha_def, hlogB]
+  set r := normalizedHalflineExponentialL2 a with hr_def
+  have hr0 : ∀ᵐ x : ℝ ∂volume, x < -Real.log B → r x = 0 :=
+    normalizedHalflineExponentialL2_ae_zero_lt a
+  have hu₀ : u₀ = Lr (Ur.symm r) := hu₀adj.symm.trans (hTadj r hr0).2.1
+  letI := hKc L
+  letI := hK0c L
+  letI := hline L
+  have hQ0 (w : W(0)) : Q0 L w = w - ⟪u₀, w⟫_ℂ • u₀ := by
+    have hproj : (V0 L ⊓ (K0 L)ᗮ).starProjection w = ⟪u₀, w⟫_ℂ • u₀ := by
+      refine Submodule.eq_starProjection_of_mem_of_inner_eq_zero ?_ ?_
+      · change _ ∈ (Isolated.sLocalFullPWSobolev (F := F) (S := S) (s := 0) le_rfl halfPos
+          (1 : PontryaginDual J₁) B ⊓ (sLocalInvariantPWSobolev (F := F) (S := S) (s := 0)
+            le_rfl halfPos (1 : PontryaginDual J₁) B)ᗮ)
+        rw [hSpan]
+        exact Submodule.smul_mem _ _ (Submodule.mem_span_singleton_self _)
+      · intro v hv
+        change v ∈ (Isolated.sLocalFullPWSobolev (F := F) (S := S) (s := 0) le_rfl halfPos
+          (1 : PontryaginDual J₁) B ⊓ (sLocalInvariantPWSobolev (F := F) (S := S) (s := 0)
+            le_rfl halfPos (1 : PontryaginDual J₁) B)ᗮ) at hv
+        rw [hSpan] at hv
+        obtain ⟨c, rfl⟩ := Submodule.mem_span_singleton.mp hv
+        rw [inner_smul_right, inner_sub_left, inner_smul_left, inner_self_eq_norm_sq_to_K, hu₀n,
+          inner_conj_symm]
+        simp
+    change w - (V0 L ⊓ (K0 L)ᗮ).starProjection w = _
+    rw [hproj]
+  -- The approximant of `e_a`.
+  obtain ⟨ρL, hρLc, hρLs, hρLin, hρLn, hρLmi, hρLm⟩ :=
+    happrox a ((1 + a ^ 2) ^ (-(s + 2) / 2)) (by positivity)
+  let Gρ : FlatW(s) := (M(χ₀) ρL).toLp 2 νR(s)
+  have hGρ9 : (Gρ : ℝ → ℂ) =ᵐ[volume] M(χ₀) ρL :=
+    ae_volume_of_ae_flatSobolev_defect_pc (SchwartzMap.coeFn_toLp _ 2 νR(s))
+  have hGρ : (Gρ : ℝ → ℂ) =ᵐ[volume] (Ur.symm (ρL.toLp 2 (volume : Measure ℝ)) : ℝ → ℂ) := by
+    rw [reflected_symm_toLp_schwartz χ₀ Ur hUr ρL]
+    exact hGρ9.trans (SchwartzMap.coeFn_toLp _ 2 volume).symm
+  -- Polar-free band vectors: profiles in `[a, ∞)` corrected by their `e_a` coefficient.
+  have hcomb (f : 𝓢(ℝ, ℂ)) (hfc : HasCompactSupport f) (hfs : tsupport f ⊆ Ici a)
+      (Gf : FlatW(s)) (hGf : (Gf : ℝ → ℂ) =ᵐ[volume] M(χ₀) f) :
+      Ls (Gf - ⟪r, f.toLp 2 (volume : Measure ℝ)⟫_ℂ • Gρ) ∈ Kb L := by
+    obtain ⟨c, hc⟩ : ∃ c : ℂ, c = ⟪r, f.toLp 2 (volume : Measure ℝ)⟫_ℂ := ⟨_, rfl⟩
+    rw [← hc]
+    have hcρ : HasCompactSupport (c • ρL : 𝓢(ℝ, ℂ)) :=
+      hρLc.mono fun y hy h ↦ hy (by simp [h])
+    have hs' : tsupport (f - c • ρL : 𝓢(ℝ, ℂ)) ⊆ Ici a := by
+      refine closure_minimal (fun y hy ↦ ?_) isClosed_Ici
+      by_contra hya
+      apply hy
+      have h1 : f y = 0 := image_eq_zero_of_notMem_tsupport fun h ↦ hya (hfs h)
+      have h2 : ρL y = 0 := image_eq_zero_of_notMem_tsupport fun h ↦ hya (hρLs h)
+      simp [h1, h2]
+    have hin : ⟪r, (f - c • ρL).toLp 2 (volume : Measure ℝ)⟫_ℂ = 0 := by
+      rw [inner_normalizedHalflineExponentialL2_toLp_sub_smul, hρLin, mul_one, hc, sub_self]
+    refine weightedLift_reflected_mem_sLocalInvariantPWSobolev hs τ hτ (1 : PontryaginDual J₁) χ₀ hsec₀ Qc Lfc Uc
+      hLfc hUc hTc hB (hBands B hB).1 Ls hLs (f - c • ρL) (hfc.sub hcρ) hs'
+      (integral_exp_mul_eq_zero_of_inner_eq_zero _ hs' hin) _ ?_
+    filter_upwards [ae_volume_of_ae_flatSobolev_defect_pc (Lp.coeFn_sub Gf (c • Gρ)),
+      ae_volume_of_ae_flatSobolev_defect_pc (Lp.coeFn_smul c Gρ), hGf, hGρ9] with y h1 h2 h3 h4
+    rw [h1, Pi.sub_apply, h2, Pi.smul_apply, h3, h4, map_sub, map_smul]
+    simp only [SchwartzMap.sub_apply, SchwartzMap.smul_apply]
+  -- The operators, columns and rows.
+  let X (j : Fin 2) : FlatL2 →L[ℂ] W(0) := Lf.toContinuousLinearMap.comp (Mρ.comp (CH j))
+  let Y (j : Fin 2) : W(0) →L[ℂ] FlatL2 := (Cψ j).comp (M.comp (T.comp (Q0 L)))
+  let R' : W(s) →L[ℂ] W(s) := 1 - Pb L
+  let Zc : FlatL2 →L[ℂ] W(s) := R'.comp ((Llift L).comp (Lf.toContinuousLinearMap.comp Mρ))
+  let Zr : W(s) →L[ℂ] FlatL2 := M.comp (T.comp ((Q0 L).comp ((Jinc L).comp R')))
+  let τH (j : Fin 2) (u : ℝ) : FlatL2 := (SchwartzMap.compSubConstCLM ℂ u (H j)).toLp 2
+  let ψb (j : Fin 2) (u : ℝ) : FlatL2 := (SchwartzMap.compSubConstCLM ℂ u (ψs j)).toLp 2
+  have hv (j : Fin 2) (u : ℝ) :
+      (Mρ (τH j u) : ℝ → ℂ) =ᵐ[volume] fun t ↦ (ρf L t : ℂ) * H j (t - u) := by
+    filter_upwards [hMρ (τH j u), SchwartzMap.coeFn_toLp
+      (SchwartzMap.compSubConstCLM ℂ u (H j)) 2 (volume : Measure ℝ)] with t h1 h2
+    rw [h1, h2, SchwartzMap.compSubConstCLM_apply]
+  -- The row vectors are `R J* T* φ_u = R J* Lf (U* φ_u)`.
+  let bb : ℝ → ℂ := fun y ↦ b (path L) (Real.exp (-y))
+  have hbbS : ContDiff ℝ (∞ : ℕ∞ω) bb :=
+    (hbs (path L)).comp (Real.contDiff_exp.comp contDiff_neg)
+  have hbbC : Continuous bb := hbbS.continuous
+  have hbbA : ∀ y, y < -(Real.log L / 2) → bb y = 0 := by
+    intro y hy
+    refine hbB _ ?_
+    have h1 : Real.exp (Real.log B) < Real.exp (-y) := Real.exp_lt_exp.mpr (by linarith)
+    rwa [Real.exp_log hB] at h1
+  have hφ (j : Fin 2) (u : ℝ) := memLp_row hbbC (ψ j).continuous (hψc j) u 2
+  have hMadj : M.adjoint = M :=
+    adjoint_eq_self_of_ae_mul (g := fun x ↦ b (path L) (Real.exp (-x)))
+      (fun x ↦ Complex.conj_ofReal _) M hM
+  have hR'adj : R'.adjoint = R' :=
+    ((IsSelfAdjoint.one (R := W(s) →L[ℂ] W(s))).sub (isSelfAdjoint_starProjection (Kb L))).adjoint_eq
+  have hMψ (j : Fin 2) (u : ℝ) : M (ψb j u) = (hφ j u).toLp _ := by
+    apply Lp.ext
+    filter_upwards [hM (ψb j u), SchwartzMap.coeFn_toLp
+      (SchwartzMap.compSubConstCLM ℂ u (ψs j)) 2 (volume : Measure ℝ),
+      (hφ j u).coeFn_toLp] with y h1 h2 h3
+    rw [h1, h2, h3, SchwartzMap.compSubConstCLM_apply]
+    change bb y * star (ψ j (-(y - u))) = bb y * star (ψ j (u - y))
+    rw [neg_sub]
+  have hvan (j : Fin 2) (u : ℝ) : ∀ᵐ x : ℝ ∂volume, x < -Real.log B →
+      ((hφ j u).toLp _ : ℝ → ℂ) x = 0 := by
+    filter_upwards [(hφ j u).coeFn_toLp] with x hx hlt
+    rw [hx, hbbA x (by rw [← hlogB]; exact hlt), zero_mul]
+  have hQ0adj : (Q0 L).adjoint = Q0 L :=
+    ((IsSelfAdjoint.one (R := W(0) →L[ℂ] W(0))).sub
+      (isSelfAdjoint_starProjection (V0 L ⊓ (K0 L)ᗮ))).adjoint_eq
+  have hrowEq (j : Fin 2) (u : ℝ) : Zr.adjoint (ψb j u) =
+      R' ((Jinc L).adjoint (Q0 L (Lr (Ur.symm ((hφ j u).toLp _))))) := by
+    simp only [Zr, ContinuousLinearMap.adjoint_comp, ContinuousLinearMap.comp_apply, hMadj,
+      hR'adj, hQ0adj, hMψ, (hTadj _ (hvan j u)).2.1]
+  have hFacA : (A' L).val = ∑ j, (X j).comp (Y j) := by
+    change (A0 L).val * Q0 L = _
+    rw [hOp.trans hFacL]
+    ext1 f
+    simp only [Fin.sum_univ_two, X, Y, ContinuousLinearMap.mul_apply,
+      ContinuousLinearMap.add_apply, ContinuousLinearMap.comp_apply]
+  refine ⟨X, Y, fun j u ↦ Zc (τH j u), fun j u ↦ Zr.adjoint (ψb j u),
+    injective_inclusion_defect_pc (Jinc L) (hJ L), (Kb L).isIdempotentElem_starProjection.eq,
+    hFacA, fun j f ↦ adjoint_comp_l2Convolution_ae Zc (H j) (CH j) (hCH j) f,
+    fun j f ↦ l2Convolution_comp_apply_ae Zr (ψ j) (ψs j) (fun x ↦ rfl) (Cψ j) (hCψ j) f,
+    fun j ↦ ⟨Zc.continuous.comp (continuous_toLp_compSubConstCLM (H j)),
+      Zr.adjoint.continuous.comp (continuous_toLp_compSubConstCLM (ψs j))⟩, ?_, ?_, ?_, ?_⟩
+  · -- Columns: the masked energy.
+    intro j u
+    exact sq_norm_complement_annularLift_orderZeroLift_maskedTranslate_le_indicator τ hτ χ₀ Lf
+      hLf hL0 (Llift L) hLL (Kb L) (Mρ (τH j u)) (hv j u)
+  · -- Columns on the plateau: the leakage and the moment correction.
+    intro j u hu₁ _
+    let rc : 𝓢(ℝ, ℂ) := SchwartzMap.compSubConstCLM ℂ u (uu j)
+    let Gc : FlatW(s) := (M(χ₀) rc).toLp 2 νR(s)
+    have hGc9 : (Gc : ℝ → ℂ) =ᵐ[volume] M(χ₀) rc :=
+      ae_volume_of_ae_flatSobolev_defect_pc (SchwartzMap.coeFn_toLp _ 2 νR(s))
+    have hGc : (Gc : ℝ → ℂ) =ᵐ[volume] fun t ↦ H j (t - u) := by
+      refine hGc9.trans ?_
+      rw [hHu j]
+      exact fourierMultiplier_criticalPhase_compSub_ae_pc χ₀ Ur hUr (uu j) u
+    have hrcc : HasCompactSupport rc := by
+      have hcomp : (rc : ℝ → ℂ) = uu j ∘ Homeomorph.subRight u := rfl
+      rw [hcomp]
+      exact (huuc j).comp_homeomorph _
+    have hrcs : tsupport rc ⊆ Ici (-Real.log B) := by
+      refine closure_minimal (fun x hx ↦ ?_) isClosed_Ici
+      have hx' : uu j (x - u) ≠ 0 := hx
+      have habs : |x - u| ≤ Msupp := by
+        by_contra hlt
+        exact hx' (huuz j _ (not_le.mp hlt))
+      rw [mem_Ici, hlogB]
+      linarith [neg_abs_le (x - u)]
+    have hk0 := hcomb rc hrcc hrcs Gc hGc9
+    obtain ⟨c, hc_def⟩ : ∃ c : ℂ, c = ⟪r, rc.toLp 2 (volume : Measure ℝ)⟫_ℂ := ⟨_, rfl⟩
+    have hk : Ls (Gc - c • Gρ) ∈ Kb L := by rw [hc_def]; exact hk0
+    have hle := norm_one_sub_starProjection_apply_le (Kb L) (Llift L (Lf (Mρ (τH j u))))
+      (Ls (Gc - c • Gρ)) hk
+    have hEout := sq_norm_annularLift_orderZeroLift_maskedTranslate_sub_eq_indicator τ hτ χ₀ Lf
+      hLf hL0 (Llift L) hLL Ls hLs (Mρ (τH j u)) (hv j u) Gc hGc
+    have hGρn : ‖Ls Gρ‖ ^ 2 ≤ 2 ^ (s / 2) * (1 + a ^ 2) ^ (s / 2) * Cρ := by
+      rw [sq_norm_weightedLift_eq τ hτ χ₀ Ls hLs Gρ]
+      have hcongr : ∫ t, (1 + t ^ 2) ^ (s / 2) * ‖(Gρ : ℝ → ℂ) t‖ ^ 2 =
+          ∫ t, (1 + t ^ 2) ^ (s / 2) *
+            ‖(Ur.symm (ρL.toLp 2 (volume : Measure ℝ)) : ℝ → ℂ) t‖ ^ 2 :=
+        integral_congr_ae (hGρ.mono fun t ht ↦ by simp only [ht])
+      rw [hcongr]
+      exact (integral_weight_le_peetre_moment hs (Lp.aestronglyMeasurable _) a hρLmi).trans
+        (mul_le_mul_of_nonneg_left hρLm (by positivity))
+    have hrcL : (rc.memLp 2 volume).toLp rc = rc.toLp 2 (volume : Measure ℝ) :=
+      Lp.ext ((rc.memLp 2 volume).coeFn_toLp.trans (SchwartzMap.coeFn_toLp rc 2 volume).symm)
+    have hcb := (norm_inner_normalizedHalflineExponentialL2_le (a := a) (u := u) (M := Msupp)
+      (C := Cu') hMsupp (by positivity) (rc.memLp 2 volume) (fun y ↦ ?_)).1
+    · rw [hrcL, ← hc_def] at hcb
+      have hc2 : ‖c‖ ^ 2 ≤ (2 * Msupp * Cu' * Real.exp (Msupp / 2)) ^ 2 * Real.exp (-(u - a)) := by
+        have h := pow_le_pow_left₀ (norm_nonneg _) hcb 2
+        calc ‖c‖ ^ 2 ≤ (2 * Msupp * Cu' * Real.exp (Msupp / 2) * Real.exp (-(u - a) / 2)) ^ 2 := h
+          _ = (2 * Msupp * Cu' * Real.exp (Msupp / 2)) ^ 2 *
+              (Real.exp (-(u - a) / 2) * Real.exp (-(u - a) / 2)) := by ring
+          _ = _ := by rw [← Real.exp_add]; ring_nf
+      have hsplit : Llift L (Lf (Mρ (τH j u))) - Ls (Gc - c • Gρ) =
+          (Llift L (Lf (Mρ (τH j u))) - Ls Gc) + c • Ls Gρ := by
+        rw [map_sub, map_smul]
+        abel
+      have hnorm : ‖Zc (τH j u)‖ ≤ ‖Llift L (Lf (Mρ (τH j u))) - Ls Gc‖ + ‖c‖ * ‖Ls Gρ‖ := by
+        refine hle.trans ?_
+        rw [hsplit]
+        exact (norm_add_le _ _).trans (by rw [norm_smul])
+      have hsq : ‖Zc (τH j u)‖ ^ 2 ≤ 2 * ‖Llift L (Lf (Mρ (τH j u))) - Ls Gc‖ ^ 2 +
+          2 * (‖c‖ ^ 2 * ‖Ls Gρ‖ ^ 2) := by
+        have h0 := norm_nonneg (Zc (τH j u))
+        have := pow_le_pow_left₀ h0 hnorm 2
+        nlinarith [sq_nonneg (‖Llift L (Lf (Mρ (τH j u))) - Ls Gc‖ - ‖c‖ * ‖Ls Gρ‖)]
+      refine hsq.trans ?_
+      rw [hEout]
+      have haN : (1 + a ^ 2) ^ (s / 2) ≤ (1 + Real.log L ^ 2) ^ (s / 2) :=
+        Real.rpow_le_rpow (by positivity) (by rw [ha]; nlinarith) (by positivity)
+      have hua : -(u - a) = -(u + Real.log L / 2) := by rw [ha]; ring
+      have hcorr : 2 * (‖c‖ ^ 2 * ‖Ls Gρ‖ ^ 2) ≤
+          Ce * Real.exp (-(u + Real.log L / 2)) * (1 + Real.log L ^ 2) ^ (s / 2) := by
+        calc 2 * (‖c‖ ^ 2 * ‖Ls Gρ‖ ^ 2)
+            ≤ 2 * (((2 * Msupp * Cu' * Real.exp (Msupp / 2)) ^ 2 * Real.exp (-(u - a))) *
+                (2 ^ (s / 2) * (1 + a ^ 2) ^ (s / 2) * Cρ)) :=
+              mul_le_mul_of_nonneg_left (mul_le_mul hc2 hGρn (by positivity) (by positivity))
+                (by norm_num)
+          _ = Ce * Real.exp (-(u - a)) * (1 + a ^ 2) ^ (s / 2) := by ring
+          _ ≤ Ce * Real.exp (-(u - a)) * (1 + Real.log L ^ 2) ^ (s / 2) :=
+              mul_le_mul_of_nonneg_left haN (by positivity)
+          _ = _ := by rw [hua]
+      linarith
+    · -- the profile `rc` lives on `[u - M, u + M]`
+      have h := hCu' j (y - u)
+      by_cases hy : y ∈ Icc (u - Msupp) (u + Msupp)
+      · rw [indicator_of_mem hy, mul_one]
+        exact h
+      · rw [indicator_of_notMem hy, mul_zero]
+        have hy' : Msupp < |y - u| := by
+          by_contra hle'
+          push Not at hle'
+          rw [abs_le] at hle'
+          exact hy ⟨by linarith [hle'.1], by linarith [hle'.2]⟩
+        change ‖uu j (y - u)‖ ≤ 0
+        rw [huuz j _ hy', norm_zero]
+  · -- Rows: the bound normalized at the centre, after the polar correction.
+    intro j u
+    beta_reduce
+    rw [hrowEq j u]
+    have hcs : HasCompactSupport (fun y ↦ bb y * star (ψ j (u - y))) := by
+      have h₁ : HasCompactSupport (fun y ↦ ψ j (u - y)) := by
+        have hshift : (fun y : ℝ ↦ ψ j (u - y)) =
+            ψ j ∘ ((Homeomorph.neg ℝ).trans (Homeomorph.addLeft u)) := by
+          funext y
+          simp [sub_eq_add_neg]
+        rw [hshift]
+        exact (hψc j).comp_homeomorph _
+      exact (h₁.comp_left (star_zero _)).mul_left
+    have hsm : ContDiff ℝ (∞ : ℕ∞ω) (fun y ↦ bb y * star (ψ j (u - y))) :=
+      hbbS.mul (Complex.conjCLE.contDiff.comp
+        (((ψ j).smooth ⊤).comp (contDiff_const.sub contDiff_id)))
+    let φS : 𝓢(ℝ, ℂ) := hcs.toSchwartzMap hsm
+    let G : FlatW(s) := (M(χ₀) φS).toLp 2 νR(s)
+    have hG9 : (G : ℝ → ℂ) =ᵐ[volume] M(χ₀) φS :=
+      ae_volume_of_ae_flatSobolev_defect_pc (SchwartzMap.coeFn_toLp _ 2 νR(s))
+    have hφS : (hφ j u).toLp _ = φS.toLp 2 :=
+      Lp.ext ((hφ j u).coeFn_toLp.trans (SchwartzMap.coeFn_toLp φS 2 volume).symm)
+    have hG : (G : ℝ → ℂ) =ᵐ[volume] (Ur.symm ((hφ j u).toLp _) : ℝ → ℂ) := by
+      rw [hφS, reflected_symm_toLp_schwartz χ₀ Ur hUr φS]
+      exact hG9.trans (SchwartzMap.coeFn_toLp _ 2 volume).symm
+    have hφSs : tsupport φS ⊆ Ici (-Real.log B) := by
+      refine closure_minimal (fun x hx ↦ ?_) isClosed_Ici
+      by_contra hxn
+      have hlt : x < -Real.log B := not_le.mp hxn
+      apply hx
+      change bb x * _ = 0
+      rw [hbbA x (by rw [← hlogB]; exact hlt), zero_mul]
+    have hg : Lr (Ur.symm ((hφ j u).toLp _)) = T.adjoint ((hφ j u).toLp _) :=
+      (hTadj _ (hvan j u)).2.1.symm
+    have hcoef : ⟪u₀, Lr (Ur.symm ((hφ j u).toLp _))⟫_ℂ = ⟪r, (hφ j u).toLp _⟫_ℂ := by
+      rw [hg, ContinuousLinearMap.adjoint_inner_right, hTu₀]
+    rw [hQ0, hcoef, hu₀]
+    have hk := hcomb φS hcs hφSs G hG9
+    rw [← hφS] at hk
+    obtain ⟨hbbI, hbbV⟩ := integrable_and_integral_norm_deriv_reflectedMask_le_one (γ (path L))
+    have hbb1 : ∀ y, ‖bb y‖ ≤ 1 := fun y ↦ by
+      change ‖(Isolated.avgCutoff (γ (path L)) (Real.exp (-y)) : ℂ)‖ ≤ 1
+      rw [Complex.norm_real, Real.norm_eq_abs,
+        abs_of_nonneg (Isolated.avgCutoff_nonneg _ _)]
+      exact Isolated.avgCutoff_le_one _ _
+    have hbound := hCrow j a u bb (hbbS.differentiable (by simp)) hbb1 hbbI hbbV (hφ j u) G hG
+      (ρL.toLp 2 (volume : Measure ℝ)) Gρ hGρ hρLn hρLmi hρLm
+    rw [← hJeq L] at hbound
+    have hle := norm_one_sub_starProjection_apply_le (Kb L)
+      ((Jinc L).adjoint (Lr (Ur.symm ((hφ j u).toLp _)) -
+        ⟪r, (hφ j u).toLp _⟫_ℂ • Lr (Ur.symm r)))
+      ((((intervalSobolevDensity 0 0 s u)⁻¹ : ℝ) : ℂ) • Ls (G - ⟪r, (hφ j u).toLp _⟫_ℂ • Gρ))
+      ((Kb L).smul_mem _ hk)
+    calc _ ≤ _ := pow_le_pow_left₀ (norm_nonneg _) hle 2
+      _ ≤ Crow j * (1 + u ^ 2) ^ (-(s + 2) / 2) := hbound
+      _ ≤ Cr * (1 + u ^ 2) ^ (-(s + 2) / 2) :=
+          mul_le_mul_of_nonneg_right (hCr j) (by positivity)
+  · -- Rows vanish to the left of the frequency cutoff.
+    intro j u hu
+    beta_reduce
+    rw [hrowEq j u, toLp_reflectedRow_eq_zero_of_lt hbbA
+      (fun x hx ↦ hψz j x (by rw [abs_of_neg (by linarith)]; linarith)) hu (hφ j u),
+      map_zero, map_zero, map_zero, map_zero, map_zero]
+
+end PolarConcrete
 
 end RiemannMasullo
