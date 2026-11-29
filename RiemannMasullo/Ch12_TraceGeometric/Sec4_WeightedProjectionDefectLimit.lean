@@ -685,7 +685,8 @@ set_option maxHeartbeats 400000 in
 /-- Paper: Theorem 12.4.1.1, Steps II–III, pp. 515–519. Lemma L12 of the cofinal projection
 comparison (#7354): the weighted projection defect tends to zero along the square-root path.
 Let `s ≥ 0`, let `J : W(s) → W(0)` be the inclusion, `L : W(0) → W(s)` the multiplication by the
-indicator of the annulus `L⁻¹ ≤ |q| ≤ L`, `P` the orthogonal projection of `W(s)` onto the full
+indicator of the annulus `L⁻¹ ≤ |q| ≤ L` (for all large `L`), `P` the orthogonal projection of
+`W(s)` onto the full
 band `Isolated.sLocalFullPWSobolev` of order `s` and radius `√L`, and let `A₀ L` be actual
 order-zero operators of the square-root path in the sense of
 `exists_sLocalTrace_sqrtPath_compressedTrace_sub_sharpMass_tendsto_zero_orderZero` (`R CΦ T* M T`
