@@ -435,6 +435,105 @@ theorem not_integrable_dSequenceAverage_geometric_diagonal
     rw [dSequenceAverage_geometric_diagonal μ U φ κ x (hφ x) (hκ x), sub_add_cancel]
   exact (integrable_const_iff_isFiniteMeasure hScalar).mp hConst |>.measure_univ_lt_top.ne hμ
 
+private theorem sum_norm_integral_shellWeights_le {X : Type*} [MeasurableSpace X]
+    {ν : Measure X} {f : X → ℂ} (hf : Integrable f ν) (p : ℕ → X → ℝ)
+    (hp : ∀ k, AEStronglyMeasurable (p k) ν) (hp₀ : ∀ k x, 0 ≤ p k x)
+    (hp₁ : ∀ x, p 0 x ≤ 1) (hpmono : ∀ x, Antitone (fun k ↦ p k x)) (n : ℕ) :
+    ∑ k ∈ Finset.range n, ‖∫ x, (p k x - p (k + 1) x) • f x ∂ν‖ ≤ ∫ x, ‖f x‖ ∂ν := by
+  let g (k : ℕ) (x : X) := (p k x - p (k + 1) x) • f x
+  have hnonneg (k : ℕ) (x : X) : 0 ≤ p k x - p (k + 1) x :=
+    sub_nonneg.mpr (hpmono x (Nat.le_succ k))
+  have hgi (k : ℕ) : Integrable (g k) ν := by
+    refine hf.bdd_smul 1 ((hp k).sub (hp (k + 1))) (ae_of_all ν fun x ↦ ?_)
+    change ‖p k x - p (k + 1) x‖ ≤ 1
+    rw [Real.norm_eq_abs, abs_of_nonneg (hnonneg k x)]
+    exact (sub_le_self _ (hp₀ (k + 1) x)).trans ((hpmono x (Nat.zero_le k)).trans (hp₁ x))
+  change ∑ k ∈ Finset.range n, ‖∫ x, g k x ∂ν‖ ≤ _
+  calc
+    _ ≤ ∑ k ∈ Finset.range n, ∫ x, ‖g k x‖ ∂ν :=
+      Finset.sum_le_sum fun k _ ↦ norm_integral_le_integral_norm _
+    _ = ∫ x, ∑ k ∈ Finset.range n, ‖g k x‖ ∂ν := by
+      rw [integral_finsetSum _ fun k _ ↦ (hgi k).norm]
+    _ ≤ ∫ x, ‖f x‖ ∂ν := by
+      apply integral_mono (integrable_finsetSum _ fun k _ ↦ (hgi k).norm) hf.norm
+      intro x
+      simp only [g, norm_smul, Real.norm_eq_abs, abs_of_nonneg (hnonneg _ _)]
+      rw [← Finset.sum_mul, Finset.sum_range_sub']
+      exact mul_le_of_le_one_left (norm_nonneg _) ((sub_le_self _ (hp₀ n x)).trans (hp₁ x))
+
+/-- Paper: (11.3.1.4), p. 494, and (12.5.1.4), p. 520.
+For a decreasing sequence of normalized prefix weights, the integrated finite
+product averages of the successive shell kernels have absolutely summable masses.
+The bound is the product average of the absolute kernel integrated over the
+observation aperture. The domination hypothesis is on the translated kernel
+before either the aperture or the smoothening scale is removed.
+Reconstruction: A normalized relative-idele lift gives prefix weights in
+\([0,1]\). The estimate applies to such weights once their measurability and
+the stated product integrability have been checked. -/
+theorem summable_norm_integral_dSequenceAverage_shellDiagonal
+    (μ : Measure G) [μ.IsHaarMeasure] [SFinite μ]
+    (V W : Set G) (κ : G × G → ℂ) (p : ℕ → G × G → ℝ)
+    (hp : ∀ k, Measurable (p k)) (hp₀ : ∀ k z, 0 ≤ p k z)
+    (hp₁ : ∀ z, p 0 z ≤ 1) (hpmono : ∀ z, Antitone (fun k ↦ p k z))
+    (hκ : Integrable (fun z : G × (G × G) ↦ κ (z.1 * z.2.1, z.1 * z.2.2))
+      ((μ.restrict W).prod ((μ.prod μ).restrict (V ×ˢ V)))) :
+    let shell (k : ℕ) (z : G × G) := (p (k + 1) z - p k z) • κ z
+    let mass (k : ℕ) := ∫ x in W, dSequenceAverage (μ.prod μ) (V ×ˢ V) (shell k) (x, x) ∂μ
+    Summable (fun k ↦ ‖mass k‖) ∧
+      ∑' k, ‖mass k‖ ≤ ((μ.prod μ).real (V ×ˢ V))⁻¹ *
+        ∫ z : G × (G × G), ‖κ (z.1 * z.2.1, z.1 * z.2.2)‖
+          ∂((μ.restrict W).prod ((μ.prod μ).restrict (V ×ˢ V))) := by
+  classical
+  dsimp only
+  let f (z : G × (G × G)) := κ (z.1 * z.2.1, z.1 * z.2.2)
+  let weight (k : ℕ) (z : G × (G × G)) := p k (z.1 * z.2.1, z.1 * z.2.2)
+  let ν := (μ.restrict W).prod ((μ.prod μ).restrict (V ×ˢ V))
+  let c := ((μ.prod μ).real (V ×ˢ V))⁻¹
+  let g (k : ℕ) (z : G × G) := (p (k + 1) z - p k z) • κ z
+  have hweight (k : ℕ) : Measurable (weight k) := (hp k).comp
+    ((measurable_fst.mul measurable_snd.fst).prodMk (measurable_fst.mul measurable_snd.snd))
+  have hnonneg (k : ℕ) (z : G × (G × G)) : 0 ≤ weight k z - weight (k + 1) z :=
+    sub_nonneg.mpr (hpmono (z.1 * z.2.1, z.1 * z.2.2) (Nat.le_succ k))
+  have hneg (k : ℕ) : Integrable (fun z : G × (G × G) ↦ g k (z.1 * z.2.1, z.1 * z.2.2)) ν := by
+    refine hκ.bdd_smul 1 (((hweight (k + 1)).sub (hweight k)).aestronglyMeasurable)
+      (ae_of_all ν fun z ↦ ?_)
+    change ‖weight (k + 1) z - weight k z‖ ≤ 1
+    rw [Real.norm_eq_abs, abs_sub_comm, abs_of_nonneg (hnonneg k z)]
+    exact (sub_le_self _ (hp₀ (k + 1) _)).trans
+      ((hpmono _ (Nat.zero_le k)).trans (hp₁ _))
+  have havg (k : ℕ) (x : G) :
+      dSequenceAverage (μ.prod μ) (V ×ˢ V) (g k) (x, x) =
+        c • ∫ y in V ×ˢ V, g k (x * y.1, x * y.2) ∂(μ.prod μ) := by
+    rw [dSequenceAverage, setAverage_eq,
+      show (μ.prod μ).real ((x, x) • (V ×ˢ V)) = (μ.prod μ).real (V ×ˢ V) by
+        simp only [Measure.real, measure_smul]]
+    congr 1
+    exact (measurePreserving_smul (x, x) (μ.prod μ)).setIntegral_image_emb
+      (measurableEmbedding_const_smul (x, x)) (g k) (V ×ˢ V)
+  have hmass (k : ℕ) :
+      (∫ x in W, dSequenceAverage (μ.prod μ) (V ×ˢ V) (g k) (x, x) ∂μ) =
+        -(c • ∫ z, (weight k z - weight (k + 1) z) • f z ∂ν) := by
+    simp_rw [havg]
+    rw [integral_smul, ← integral_prod _ (hneg k)]
+    have hsign (z : G × (G × G)) :
+        g k (z.1 * z.2.1, z.1 * z.2.2) = -((weight k z - weight (k + 1) z) • f z) := by
+      change (weight (k + 1) z - weight k z) • f z =
+        -((weight k z - weight (k + 1) z) • f z)
+      rw [← neg_smul, neg_sub]
+    simp only [hsign, integral_neg, smul_neg, ν]
+  have hc : 0 ≤ c := inv_nonneg.mpr measureReal_nonneg
+  have hbound (n : ℕ) :
+      ∑ k ∈ Finset.range n,
+          ‖∫ x in W, dSequenceAverage (μ.prod μ) (V ×ˢ V) (g k) (x, x) ∂μ‖ ≤
+        c * ∫ z, ‖f z‖ ∂ν := by
+    simp only [hmass, norm_neg, norm_smul, Real.norm_eq_abs, abs_of_nonneg hc]
+    rw [← Finset.mul_sum]
+    exact mul_le_mul_of_nonneg_left
+      (sum_norm_integral_shellWeights_le hκ weight (fun k ↦ (hweight k).aestronglyMeasurable)
+        (fun k z ↦ hp₀ k _) (fun z ↦ hp₁ _) (fun z ↦ hpmono _) n) hc
+  exact ⟨summable_of_sum_range_le (fun _ ↦ norm_nonneg _) hbound,
+    Real.tsum_le_of_sum_range_le (fun _ ↦ norm_nonneg _) hbound⟩
+
 end FiniteDiagonalSmoothening
 
 end RiemannMasullo.Isolated
