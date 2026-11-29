@@ -4606,10 +4606,23 @@ private theorem sLocalTrace_tail_coefficient (f : BruhatCompactSupport Iₛ) (ξ
   · rw [indicator_of_notMem hh, sLocalTrace_log_cut, max_eq_left (le_of_not_gt hh)]
     simp
 
-private theorem sLocalTrace_tail_bound (f : BruhatCompactSupport Iₛ) :
-    ∃ B ≥ 0, ∀ (R : ℝ), 1 ≤ R → ∀ r : Eₛ,
-      ‖∫ x : Eₛ, sLocalTrace_tail_amplitude f R x * (ψₛ (x * r) : ℂ) ∂νₛ‖ ≤
-        B * (Real.sqrt (max 1 ‖r + 1‖))⁻¹ := by
+private theorem sharpFloor_logCut_scale {R δ : ℝ} (hR : 0 < R) (hδ : 0 < δ) (a : ℝ) :
+    sLocalTrace_log_cut (R / δ) (a / δ) = sLocalTrace_log_cut R a := by
+  have hmax : max (R / δ) (a / δ) = max R a / δ := by
+    rcases le_total R a with h | h
+    · rw [max_eq_right (div_le_div_of_nonneg_right h hδ.le), max_eq_right h]
+    · rw [max_eq_left (div_le_div_of_nonneg_right h hδ.le), max_eq_left h]
+  simp only [sLocalTrace_log_cut, hmax, Real.log_div (hR.trans_le (le_max_left R a)).ne' hδ.ne',
+    Real.log_div hR.ne' hδ.ne']
+  ring
+
+/-- The upper-tail amplitude and its Fourier estimate are uniform on each positive radius ray. -/
+private theorem sLocalTrace_tail_bound_from (f : BruhatCompactSupport Iₛ) {δ : ℝ} (hδ : 0 < δ) :
+    ∃ B ≥ 0, ∀ (R : ℝ), δ ≤ R →
+      Integrable (sLocalTrace_tail_amplitude f R) νₛ ∧
+      ∀ r : Eₛ,
+        ‖∫ x : Eₛ, sLocalTrace_tail_amplitude f R x * (ψₛ (x * r) : ℂ) ∂νₛ‖ ≤
+          B * (Real.sqrt (max 1 ‖r + 1‖))⁻¹ := by
   let : BorelSpace Eₛ := sAdeleRing_borelSpace
   let : (νₛ).IsAddHaarMeasure := sLocalTrace_additiveHaar
   let χ : Multiplicative Eₛ →ₜ* Circle :=
@@ -4632,15 +4645,209 @@ private theorem sLocalTrace_tail_bound (f : BruhatCompactSupport Iₛ) :
   obtain ⟨d, C, hC, hmod⟩ := sLocalTrace_modulus_translation_bound (F := F) (S := S)
   have hW := sLocalTrace_weighted_moment s d
   simp_rw [← hg] at hW
-  have hm : Continuous fun w : Eₛ ↦ modS(w) :=
-    (continuous_finsetProd _ fun w _ ↦ (((continuous_apply w).comp continuous_fst).norm.pow _)).mul
-      (continuous_finsetProd _ fun v _ ↦ ((continuous_apply v).comp continuous_snd).norm)
-  have hm0 (x : Eₛ) : 0 ≤ modS(x) := mul_nonneg
-    (Finset.prod_nonneg fun _ _ ↦ pow_nonneg (norm_nonneg _) _) (Finset.prod_nonneg fun _ _ ↦ norm_nonneg _)
-  obtain ⟨A, hA, hcut⟩ := sLocalTrace_cut_translation (E := Eₛ) νₛ _ hm hm0 d C hC hmod g hgc K hK hLip hW
+  let m (x : Eₛ) : ℝ := modS(x) / δ
+  have hm : Continuous m :=
+    ((continuous_finsetProd _ fun w _ ↦ (((continuous_apply w).comp continuous_fst).norm.pow _)).mul
+      (continuous_finsetProd _ fun v _ ↦ ((continuous_apply v).comp continuous_snd).norm)).div_const _
+  have hm0 (x : Eₛ) : 0 ≤ m x := div_nonneg
+    (mul_nonneg (Finset.prod_nonneg fun _ _ ↦ pow_nonneg (norm_nonneg _) _)
+      (Finset.prod_nonneg fun _ _ ↦ norm_nonneg _)) hδ.le
+  have hmod' (x h : Eₛ) (hh : ‖h‖ ≤ 1) :
+      m x ≤ (C / δ) * (1 + ‖x‖) ^ d ∧
+      |m (x + h) - m x| ≤ (C / δ) * (1 + ‖x‖) ^ d * ‖h‖ := by
+    obtain ⟨hsize, hdiff⟩ := hmod x h hh
+    constructor
+    · unfold m
+      convert div_le_div_of_nonneg_right hsize hδ.le using 1; ring
+    · unfold m
+      rw [← sub_div, abs_div, abs_of_pos hδ]
+      convert div_le_div_of_nonneg_right hdiff hδ.le using 1; ring
+  obtain ⟨A, hA, hcut⟩ := sLocalTrace_cut_translation (E := Eₛ) νₛ m hm hm0 d (C / δ)
+    (div_nonneg hC hδ.le) hmod' g hgc K hK hLip hW
   obtain ⟨D, hD, hs⟩ := sLocalTrace_frequency_step (F := F) (S := S)
-  simp_rw [← hχ] at hs ⊢
-  exact sLocalTrace_frequency_decay (E := Eₛ) νₛ χ D hD hs (sLocalTrace_tail_amplitude f) A hA hcut
+  simp_rw [← hχ] at hs
+  obtain ⟨B, hB, hdec⟩ := sLocalTrace_frequency_decay (E := Eₛ) νₛ χ D hD hs _ A hA hcut
+  refine ⟨B, hB, fun R hR ↦ ?_⟩
+  have hscaled : 1 ≤ R / δ := (le_div_iff₀ hδ).mpr (by simpa using hR)
+  have hscale (x : Eₛ) : g x * (sLocalTrace_log_cut (R / δ) (m x) : ℂ) =
+      sLocalTrace_tail_amplitude f R x := by
+    change g x * (sLocalTrace_log_cut (R / δ) (modS(x) / δ) : ℂ) = _
+    rw [sharpFloor_logCut_scale (hδ.trans_le hR) hδ]
+    rfl
+  refine ⟨?_, fun r ↦ ?_⟩
+  · simpa only [hscale] using (hcut (R / δ) hscaled).1
+  · simpa only [hscale, hχ] using hdec (R / δ) hscaled r
+
+private theorem sLocalTrace_tail_bound (f : BruhatCompactSupport Iₛ) :
+    ∃ B ≥ 0, ∀ (R : ℝ), 1 ≤ R → ∀ r : Eₛ,
+      ‖∫ x : Eₛ, sLocalTrace_tail_amplitude f R x * (ψₛ (x * r) : ℂ) ∂νₛ‖ ≤
+        B * (Real.sqrt (max 1 ‖r + 1‖))⁻¹ := by
+  obtain ⟨B, hB, h⟩ := sLocalTrace_tail_bound_from f zero_lt_one
+  exact ⟨B, hB, fun R hR ↦ (h R hR).2⟩
+
+private theorem sharpFloor_logCut_abs_sub_le {R c : ℝ}
+    (hR : 0 < R) (hc : 0 < c) (a : ℝ) :
+    |sLocalTrace_log_cut R a - sLocalTrace_log_cut c a| ≤ |Real.log R - Real.log c| := by
+  have hform (T : ℝ) (hT : 0 < T) : 0 < a →
+      sLocalTrace_log_cut T a = max (Real.log a - Real.log T) 0 := by
+    intro ha
+    rcases le_total T a with h | h
+    · rw [sLocalTrace_log_cut, max_eq_right h, max_eq_left (sub_nonneg.mpr (Real.log_le_log hT h))]
+    · rw [sLocalTrace_log_cut, max_eq_left h, sub_self,
+        max_eq_right (sub_nonpos.mpr (Real.log_le_log ha h))]
+  by_cases ha : 0 < a
+  · rw [hform R hR ha, hform c hc ha]
+    refine (abs_max_sub_max_le_abs _ _ _).trans_eq ?_
+    rw [show Real.log a - Real.log R - (Real.log a - Real.log c) =
+      -(Real.log R - Real.log c) by ring, abs_neg]
+  · simp only [sLocalTrace_log_cut, max_eq_left ((le_of_not_gt ha).trans hR.le),
+      max_eq_left ((le_of_not_gt ha).trans hc.le), sub_self, abs_zero, abs_nonneg]
+
+private theorem sharpFloor_norm_logCoeff_summable (f : BruhatCompactSupport Iₛ) :
+    Summable fun ξ : Hₛ ↦ ‖f.val ξ.val‖ := by
+  classical
+  let : DiscreteTopology Hₛ := discreteTopology_sProjectedDiagonal
+  have hproper := (isClosed_sProjectedDiagonal (F := F) (S := S)).isClosedEmbedding_subtypeVal.isProperMap
+  have hfin := (hproper.isCompact_preimage f.property.2).finite_of_discrete
+  apply summable_of_ne_finset_zero (s := hfin.toFinset)
+  intro ξ hξ
+  rw [norm_eq_zero]
+  exact image_eq_zero_of_notMem_tsupport (fun hx ↦ hξ (hfin.mem_toFinset.mpr hx))
+
+set_option maxHeartbeats 600000 in
+/-- The absolute sum of sharp orbital mass differences vanishes at every positive radius. -/
+private theorem sharpFloor_norm_differences_from
+    (f : BruhatCompactSupport Iₛ) {δ c : ℝ} (hδ : 0 < δ) (hδc : δ < c) :
+    (∀ R : ℝ, δ ≤ R → Summable (fun ξ : Hₛ ↦ ‖sLocalTraceSharpMass f ξ R -
+      sLocalTraceSharpMass f ξ c‖)) ∧
+    Tendsto (fun R : ℝ ↦ ∑' ξ : Hₛ, ‖sLocalTraceSharpMass f ξ R -
+      sLocalTraceSharpMass f ξ c‖) (𝓝 c) (𝓝 0) := by
+  classical
+  let : BorelSpace Eₛ := sAdeleRing_borelSpace
+  have hc := hδ.trans hδc
+  have hnear : ∀ᶠ R in 𝓝 c, δ ≤ R := Ici_mem_nhds hδc
+  obtain ⟨B, hB, htail⟩ := sLocalTrace_tail_bound_from f hδ
+  let j (ξ : Hₛ) : Eₛ := (show Eₛ from (ξ⁻¹).val.val) - 1
+  let q (R : ℝ) (ξ : Hₛ) : ℂ :=
+    ∫ x : Eₛ, sLocalTrace_tail_amplitude f R x * (ψₛ (x * j ξ) : ℂ) ∂νₛ
+  let vol : ℂ := volume₁
+  let a (ξ : Hₛ) : ℝ := B * (Real.sqrt (max 1 ‖(show Eₛ from (ξ⁻¹).val.val)‖))⁻¹
+  have ha : Summable a := ((sLocalTrace_height_summable (F := F) (S := S)).comp_injective
+    (inv_injective : Injective (Inv.inv : Hₛ → Hₛ))).mul_left B
+  have hq_le (R : ℝ) (hR : δ ≤ R) (ξ : Hₛ) : ‖q R ξ‖ ≤ a ξ := by
+    simpa only [q, j, a, sub_add_cancel] using (htail R hR).2 (j ξ)
+  have hlog : Tendsto (fun R : ℝ ↦ |Real.log R - Real.log c|) (𝓝 c) (𝓝 0) := by
+    simpa only [sub_self, abs_zero] using
+      ((Real.continuousAt_log hc.ne').tendsto.sub (tendsto_const_nhds (x := Real.log c))).abs
+  let I := ∫ w : Eₛ, ‖fourierₛ (sLocalTraceEta f 1) w‖ ∂νₛ
+  have hqdiff_le (R : ℝ) (hR : δ ≤ R) (ξ : Hₛ) :
+      ‖q R ξ - q c ξ‖ ≤ I * |Real.log R - Real.log c| := by
+    let χ : Multiplicative Eₛ →ₜ* Circle :=
+      (sAdditiveTamagawaMeasure_selfDual F S).choose (Multiplicative.ofAdd (1 : Aₛ))
+    have hχ (x : Eₛ) : χ (Multiplicative.ofAdd x) = ψₛ x :=
+      ((sAdditiveTamagawaMeasure_selfDual F S).choose_spec.1 1 x).trans (congrArg ψₛ (one_mul _))
+    have hmeas : AEStronglyMeasurable (fun x : Eₛ ↦ (ψₛ (x * j ξ) : ℂ)) νₛ := by
+      simp_rw [← hχ]
+      exact (continuous_subtype_val.comp (χ.continuous.comp
+        (continuous_ofAdd.comp (continuous_mul_const (j ξ))))).aestronglyMeasurable
+    have hqi (T : ℝ) (hT : δ ≤ T) : Integrable
+        (fun x : Eₛ ↦ sLocalTrace_tail_amplitude f T x * (ψₛ (x * j ξ) : ℂ)) νₛ :=
+      ((htail T hT).1).mul_bdd hmeas (ae_of_all _ fun _ ↦ (Circle.norm_coe _).le)
+    dsimp only [q, I]
+    rw [← integral_sub (hqi R hR) (hqi c hδc.le)]
+    calc
+      _ ≤ ∫ w : Eₛ, ‖fourierₛ (sLocalTraceEta f 1) w‖ * |Real.log R - Real.log c| ∂νₛ := by
+        refine norm_integral_le_of_norm_le
+          ((sLocalTraceEta_fourier_integrable f 1).norm.mul_const _) (ae_of_all _ fun x ↦ ?_)
+        simp only [← sub_mul, norm_mul, Circle.norm_coe, mul_one, sLocalTrace_tail_amplitude,
+          ← mul_sub, ← Complex.ofReal_sub, Complex.norm_real, Real.norm_eq_abs]
+        exact mul_le_mul_of_nonneg_left
+          (sharpFloor_logCut_abs_sub_le (hδ.trans_le hR) hc _) (norm_nonneg _)
+      _ = _ := integral_mul_const _ _
+
+  let m (R : ℝ) (ξ : Hₛ) := sLocalTraceSharpMass f ξ R
+  have hdiff (R : ℝ) (ξ : Hₛ) :
+      m R ξ - m c ξ = vol * (f.val ξ.val * ((Real.log R - Real.log c : ℝ) : ℂ) +
+        (q R ξ - q c ξ)) := by
+    have hremainder (T : ℝ) : m T ξ -
+        vol * (f.val ξ.val * (Real.log T : ℂ) +
+          -∫ w in range (Units.val : Iₛ → Aₛ), fourierₛ (sLocalTraceEta f ξ) w *
+            (Real.log (modS(w)) : ℂ) ∂νₛ) = vol * q T ξ := by
+      dsimp only [m, vol, q]
+      rw [sLocalTrace_remainder_eq, sLocalTrace_tail_coefficient]
+      rfl
+    push_cast
+    linear_combination hremainder R - hremainder c
+  have hnorm_le (R : ℝ) (ξ : Hₛ) : ‖m R ξ - m c ξ‖ ≤
+      ‖vol‖ * (‖f.val ξ.val‖ * |Real.log R - Real.log c| + ‖q R ξ - q c ξ‖) := by
+    rw [hdiff, norm_mul]
+    apply mul_le_mul_of_nonneg_left _ (norm_nonneg _)
+    simpa only [norm_mul, Complex.norm_real, Real.norm_eq_abs] using norm_add_le
+      (f.val ξ.val * ((Real.log R - Real.log c : ℝ) : ℂ)) (q R ξ - q c ξ)
+  let b (ξ : Hₛ) := ‖vol‖ * (‖f.val ξ.val‖ + (a ξ + a ξ))
+  have hb : Summable b := ((sharpFloor_norm_logCoeff_summable f).add (ha.add ha)).mul_left _
+  have hbound : ∀ᶠ R in 𝓝 c, ∀ ξ : Hₛ, ‖m R ξ - m c ξ‖ ≤ b ξ := by
+    filter_upwards [hnear, hlog.eventually (Iic_mem_nhds zero_lt_one)] with R hR hL ξ
+    exact (hnorm_le R ξ).trans (mul_le_mul_of_nonneg_left
+      (add_le_add (mul_le_of_le_one_right (norm_nonneg _) hL)
+        ((norm_sub_le _ _).trans (add_le_add (hq_le R hR ξ) (hq_le c hδc.le ξ)))) (norm_nonneg _))
+  have hpoint (ξ : Hₛ) : Tendsto (fun R : ℝ ↦ ‖m R ξ - m c ξ‖) (𝓝 c) (𝓝 0) := by
+    refine squeeze_zero' (g := fun R : ℝ => ‖vol‖ *
+      (‖f.val ξ.val‖ * |Real.log R - Real.log c| + I * |Real.log R - Real.log c|))
+      (Eventually.of_forall fun _ ↦ norm_nonneg _) ?_ ?_
+    · filter_upwards [hnear] with R hR
+      exact (hnorm_le R ξ).trans (mul_le_mul_of_nonneg_left
+        (add_le_add le_rfl (hqdiff_le R hR ξ)) (norm_nonneg _))
+    · simpa only [mul_zero, add_zero] using
+        ((hlog.const_mul ‖f.val ξ.val‖).add (hlog.const_mul I)).const_mul ‖vol‖
+  constructor
+  · intro R hR
+    have hi := (((sharpFloor_norm_logCoeff_summable f).mul_right
+      |Real.log R - Real.log c|).add (ha.add ha)).mul_left ‖vol‖
+    refine Summable.of_nonneg_of_le (fun _ ↦ norm_nonneg _) (fun ξ ↦ ?_) hi
+    exact (hnorm_le R ξ).trans (mul_le_mul_of_nonneg_left
+      (add_le_add le_rfl ((norm_sub_le _ _).trans
+        (add_le_add (hq_le R hR ξ) (hq_le c hδc.le ξ)))) (norm_nonneg _))
+  · simpa only [Real.norm_eq_abs, abs_of_nonneg (norm_nonneg _), tsum_zero] using
+      tendsto_tsum_of_dominated_convergence hb hpoint (hbound.mono fun R hR ξ ↦ by
+        simpa only [Real.norm_eq_abs, abs_of_nonneg (norm_nonneg _)] using hR ξ)
+
+theorem sLocalTraceSharpMass_norm_differences_summable (f : BruhatCompactSupport Iₛ)
+    {R c : ℝ} (hR : 0 < R) (hc : 0 < c) :
+    Summable (fun ξ : Hₛ ↦ ‖sLocalTraceSharpMass f ξ R - sLocalTraceSharpMass f ξ c‖) := by
+  let δ := min R (c / 2)
+  have hδ : 0 < δ := lt_min hR (by positivity)
+  have hδc : δ < c := (min_le_right _ _).trans_lt (by linarith)
+  exact (sharpFloor_norm_differences_from f hδ hδc).1 R (min_le_left _ _)
+
+theorem sLocalTraceSharpMass_norm_differences_tendsto_zero (f : BruhatCompactSupport Iₛ)
+    {c : ℝ} (hc : 0 < c) :
+    Tendsto (fun R : ℝ ↦ ∑' ξ : Hₛ, ‖sLocalTraceSharpMass f ξ R -
+      sLocalTraceSharpMass f ξ c‖) (𝓝 c) (𝓝 0) :=
+  (sharpFloor_norm_differences_from f (δ := c / 2) (by positivity) (by linarith)).2
+
+/-- Absolute summability at one positive radius propagates to all positive radii.
+The scalar orbit sum is then continuous at every positive radius. -/
+theorem sLocalTraceSharpMass_summable_norm_and_continuousAt_tsum (f : BruhatCompactSupport Iₛ)
+    {R₀ : ℝ} (hR₀ : 0 < R₀) (hbase : Summable (fun ξ : Hₛ ↦ ‖sLocalTraceSharpMass f ξ R₀‖))
+    {c : ℝ} (hc : 0 < c) :
+    Summable (fun ξ : Hₛ ↦ ‖sLocalTraceSharpMass f ξ c‖) ∧
+      ContinuousAt (fun R : ℝ ↦ ∑' ξ : Hₛ, sLocalTraceSharpMass f ξ R) c := by
+  let M (R : ℝ) (ξ : Hₛ) := sLocalTraceSharpMass f ξ R
+  have hs (R : ℝ) (hR : 0 < R) : Summable (fun ξ : Hₛ ↦ ‖M R ξ‖) := by
+    refine Summable.of_nonneg_of_le (fun _ ↦ norm_nonneg _) (fun ξ ↦ ?_)
+      ((sLocalTraceSharpMass_norm_differences_summable f hR hR₀).add hbase)
+    simpa only [Pi.add_apply, sub_add_cancel] using norm_add_le (M R ξ - M R₀ ξ) (M R₀ ξ)
+  refine ⟨hs c hc, ?_⟩
+  apply tendsto_iff_norm_sub_tendsto_zero.mpr
+  refine squeeze_zero' (Eventually.of_forall fun _ ↦ norm_nonneg _) ?_
+    (sLocalTraceSharpMass_norm_differences_tendsto_zero f hc)
+  filter_upwards [Ioi_mem_nhds hc] with R hR
+  have hr := (hs R hR).of_norm
+  have hcs := (hs c hc).of_norm
+  change ‖(∑' ξ, M R ξ) - (∑' ξ, M c ξ)‖ ≤ ∑' ξ, ‖M R ξ - M c ξ‖
+  rw [← hr.tsum_sub hcs]
+  exact norm_tsum_le_tsum_norm (sLocalTraceSharpMass_norm_differences_summable f hR hc)
 
 end SharpMassRemainder
 
@@ -4886,6 +5093,45 @@ theorem sLocalTraceSharpMass_norm_summable_of_one_le
     (R : ℝ) (hR : 1 ≤ R) : Summable (fun ξ : Hₛ ↦ ‖sLocalTraceSharpMass f ξ R‖) := by
   obtain ⟨b, hb, h⟩ := sLocalTraceSharpMass_uniform_majorant φ hPic hRamified hOutside f hLift R
   exact Summable.of_nonneg_of_le (fun _ ↦ norm_nonneg _) (h R ⟨hR, le_rfl⟩) hb
+
+/-- Paper: (12.4.1.23), p. 518, and footnote 2 on p. 514.
+An independent spatial floor with a finite positive product radius subtracts the
+sharp orbital sum at that limiting radius from the renormalized wide limit. -/
+theorem sLocalTraceSharpAnnulus_asymptotic_of_floorProduct_tendsto_nhds_pos
+    (φ : BruhatCompactSupport C𝔽)
+    (hPic : Subsingleton (CommRing.Pic ((S : Set V).integer F)))
+    (hRamified : ∀ v : V, differentIdeal ℤ (𝓞 F) ≤ v.asIdeal → v ∈ S)
+    (hOutside : ∀ (a : outsideIntegralIdeleUnits F S) (c : C𝔽),
+      φ.val (QuotientGroup.mk a.val * c) = φ.val c)
+    (f : BruhatCompactSupport Iₛ)
+    (hLift : ∀ g : Iₛ, HasSum (fun ξ : Hₛ ↦ f.val (ξ.val * g)) (φ.val (classAtS(g))))
+    {ι : Type*} {l : Filter ι} (upper lower : ι → ℝ) {c : ℝ} (hc : 0 < c)
+    (hupper : Tendsto upper l atTop) (hlower : Tendsto lower l (𝓝 c)) :
+    ∃ (a : archTest) (b : finiteTest),
+      (∀ (w : InfinitePlace F) (u : w.Completionˣ),
+        (a w).val u = φ.val (archClass(w) u)) ∧
+      (∀ (v : S) (u : (v.val.adicCompletion F)ˣ),
+        (b v).val u = φ.val (finiteClass(v.val) u)) ∧
+      Tendsto (fun i ↦ (∑' ξ : Hₛ, (sLocalTraceSharpMass f ξ (upper i) -
+        sLocalTraceSharpMass f ξ (lower i))) -
+        (volume₁ : ℂ) * φ.val 1 * (Real.log (upper i) : ℂ)) l
+        (𝓝 ((volume₁ : ℂ) * principalValues(a, b) -
+          ∑' ξ : Hₛ, sLocalTraceSharpMass f ξ c)) := by
+  obtain ⟨a, b, M, ha, hb, hM, hlim⟩ := sLocalTraceSharpMass_asymptotic φ hPic hRamified
+    hOutside f hLift
+  have hbase := sLocalTraceSharpMass_norm_summable_of_one_le φ hPic hRamified
+    hOutside f hLift 1 le_rfl
+  have hfinite (r : ℝ) (hr : 0 < r) :=
+    sLocalTraceSharpMass_summable_norm_and_continuousAt_tsum f zero_lt_one hbase hr
+  refine ⟨a, b, ha, hb, ?_⟩
+  have h := (hlim.comp hupper).sub ((hfinite c hc).2.tendsto.comp hlower)
+  refine h.congr' ?_
+  filter_upwards [hupper.eventually hM, hlower.eventually (Ioi_mem_nhds hc)] with i hi hj
+  have hsum := ((hfinite (lower i) hj).1.of_norm).hasSum
+  change M (upper i) - (volume₁ : ℂ) * φ.val 1 * (Real.log (upper i) : ℂ) -
+      (∑' ξ : Hₛ, sLocalTraceSharpMass f ξ (lower i)) = _
+  rw [(hi.sub hsum).tsum_eq]
+  ring
 
 -- TODO(paper-gap): Theorem 12.4.1.1 needs the actual smoothed PW quotient kernel
 -- and a limit for its difference from the sharp orbital mass. Neither the cutoff
