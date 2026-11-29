@@ -1,5 +1,7 @@
 module
 
+public import RiemannMasullo.ForMathlib.Analysis.Normed.Operator.FredholmAnnulus
+import RiemannMasullo.Ch12_TraceGeometric.Sec5_QuotientJetSpectrum
 public import Mathlib.NumberTheory.LSeries.RiemannZeta
 public import RiemannMasullo.Ch10_TraceSpectral.Sec2
 public import RiemannMasullo.Ch12_TraceGeometric.Sec5_MellinEvaluation
@@ -452,5 +454,23 @@ theorem exists_unbounded_rationalThetaQuotientTranslation_orbit (g : C𝔽)
   obtain ⟨n, hn⟩ := hx C
   refine ⟨n, ?_⟩
   simpa only [mul_comm α (n : ℝ), Real.exp_neg, Real.exp_nat_mul, div_eq_inv_mul] using hn
+
+/-- Every point of the closed annulus is in the Fredholm essential spectrum of the
+rational order-zero quotient translation, including all evaluated jet characters. -/
+theorem rationalThetaQuotientTranslation_fredholmEssentialSpectrum_eq_annulus
+    (g : C𝔽) (hg : logIdeleClassNorm ℚ g = 1) :
+    {z : ℂ | ¬ (algebraMap ℂ (Q →L[ℂ] Q) z - A g).IsFredholm} =
+      {z : ℂ | Real.exp (-half) ≤ ‖z‖ ∧ ‖z‖ ≤ Real.exp half} := by
+  obtain ⟨χ, hχ⟩ := exists_spectralBasepointChoice ℚ
+  let J := SpectralStripJetIndex (F := ℚ) χ half half 0
+  let c (j : J) := ideleClassNormTwist (χ j.val.1)
+    ((j.val.2.1 : ℂ) + (j.val.2.2.1 : ℂ) * Complex.I) g
+  let : Countable J := spectralStripJet_countable χ half half 0
+  apply fredholm_essentialSpectrum_eq_annulus (A g) (Real.exp_pos _)
+    (Real.exp_lt_exp.mpr (by norm_num)) (rationalThetaQuotientTranslation_spectrum_eq_annulus g hg)
+    (Set.countable_range c)
+  intro z hz
+  exact thetaQuotientTranslation_injective_denseRange_off_jet_values χ hχ g (A g)
+    (rationalThetaQuotientTranslation_mkQ g) z (fun j hj ↦ hz ⟨j, hj⟩)
 
 end RiemannMasullo.Isolated
