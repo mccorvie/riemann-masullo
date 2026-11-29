@@ -2,6 +2,7 @@ module
 
 import Mathlib.Geometry.Manifold.PartitionOfUnity
 import RiemannMasullo.Ch10_TraceSpectral.Sec4b_ProjectedKernels
+public import Mathlib.NumberTheory.LSeries.RiemannZeta
 public import RiemannMasullo.Ch12_TraceGeometric.Sec5
 
 /-! # Isolated statements of §12.5
@@ -332,5 +333,100 @@ theorem exists_projectiveKernel_stripTestAction_spectralProjection_iff_support_i
   simp at hx
 
 end KernelLocalization
+
+section SemilocalCutoffTransport
+
+open IsDedekindDomain
+
+/-- The scalar Mellin identity for rational semilocal Fourier followed by the prime-to-`P`
+theta sum. The identity uses no division by zeta, so it holds at zeros as well.
+This is the multiplier in the rational norm-radial presentation of the semilocal Fourier
+transform, as in Connes–Consani, §4.4, (17)–(19), p. 468. -/
+theorem riemannZeta_removedEuler_mul_sLocalFourier (P : Finset ℕ)
+    (hP : ∀ p ∈ P, p.Prime) {s : ℂ} (hs : 0 < s.re) (hs' : s.re < 1) :
+    let a : ℂ → ℂ := fun z ↦ ∏ p ∈ P, (1 - (p : ℂ) ^ (-z))
+    (riemannZeta s * a s) *
+        ((Complex.Gammaℝ s / Complex.Gammaℝ (1 - s)) * (a (1 - s) / a s)) =
+      riemannZeta (1 - s) * a (1 - s) := by
+  dsimp only
+  have hEuler : ∏ p ∈ P, (1 - (p : ℂ) ^ (-s)) ≠ 0 := by
+    apply Finset.prod_ne_zero_iff.mpr
+    intro p hp
+    have hprime := hP p hp
+    have hnorm : ‖(p : ℂ) ^ (-s)‖ < 1 := by
+      rw [Complex.norm_natCast_cpow_of_pos hprime.pos, Complex.neg_re]
+      exact Real.rpow_lt_one_of_one_lt_of_neg (by exact_mod_cast hprime.one_lt) (neg_lt_zero.mpr hs)
+    intro h
+    have heq : (p : ℂ) ^ (-s) = 1 := (sub_eq_zero.mp h).symm
+    rw [heq, norm_one] at hnorm
+    exact (lt_irrefl _ hnorm)
+  have hs0 : s ≠ 0 := by
+    intro h
+    simp [h] at hs
+  have hs₁ : 0 < (1 - s).re := by simpa using sub_pos.mpr hs'
+  have hs₁0 : 1 - s ≠ 0 := by
+    intro h
+    simp [h] at hs₁
+  rw [riemannZeta_def_of_ne_zero hs0, riemannZeta_def_of_ne_zero hs₁0,
+    completedRiemannZeta_one_sub]
+  field_simp [hEuler, Complex.Gammaℝ_ne_zero_of_re_pos hs,
+    Complex.Gammaℝ_ne_zero_of_re_pos hs₁]
+
+/-- For the comparison in §12.3, p. 514, and (12.4.1.8)–(12.4.1.10), pp. 516–517.
+For an intertwining of the Fourier and convolution actions, only the two cutoff
+commutators remain in the transport of the composed semilocal action. -/
+private theorem sLocalCutoff_transport_sub_eq_mask_commutators
+    {L G : Type*} [AddCommGroup L] [Module ℂ L] [AddCommGroup G] [Module ℂ G]
+    (J : L →ₗ[ℂ] G) (fourier testAction spatial frequency : L →ₗ[ℂ] L)
+    (reflect testAction' spatial' frequency' : G →ₗ[ℂ] G)
+    (hFourier : J.comp fourier = reflect.comp J)
+    (hAction : J.comp testAction = testAction'.comp J) :
+    J.comp (spatial.comp (testAction.comp (fourier.comp (frequency.comp fourier)))) -
+        (spatial'.comp (testAction'.comp (reflect.comp (frequency'.comp reflect)))).comp J =
+      (J.comp spatial - spatial'.comp J).comp
+        (testAction.comp (fourier.comp (frequency.comp fourier))) +
+      (spatial'.comp (testAction'.comp reflect)).comp
+        ((J.comp frequency - frequency'.comp J).comp fourier) := by
+  ext x
+  have hF (y : L) : J (fourier y) = reflect (J y) := LinearMap.congr_fun hFourier y
+  have hC (y : L) : J (testAction y) = testAction' (J y) := LinearMap.congr_fun hAction y
+  simp only [LinearMap.sub_apply, LinearMap.add_apply, LinearMap.comp_apply, map_sub]
+  rw [hC, hF, hF x]
+  abel
+
+
+/-- For the comparison in §12.3, p. 514, the two Fourier transforms in the cutoff
+composition can be transported through theta insertion at the good omitted places.
+The spatial and frequency maps are inputs, and their commutators are retained. -/
+theorem sLocalThetaToGlobal_cutoff_defect_eq_mask_commutators
+    {S : Finset (HeightOneSpectrum (𝓞 F))}
+    (hgood : ∀ v : HeightOneSpectrum (𝓞 F),
+      v.asIdeal ∣ differentIdeal ℤ (𝓞 F) → v ∈ S)
+    (localAction localSpatial localFrequency : SLocalAdelicThetaSpace F S →ₗ[ℂ]
+      SLocalAdelicThetaSpace F S)
+    (globalAction globalSpatial globalFrequency : GlobalAdelicThetaSpace F →ₗ[ℂ]
+      GlobalAdelicThetaSpace F)
+    (hAction : (sLocalThetaToGlobal F S).comp localAction =
+      globalAction.comp (sLocalThetaToGlobal F S)) :
+    let J := sLocalThetaToGlobal F S
+    let localFourier := (existsUnique_sLocalThetaFourier (F := F) (S := S)).exists.choose
+      |>.toLinearEquiv.toLinearMap
+    let globalFourier := (existsUnique_globalThetaFourier (F := F)).exists.choose
+      |>.toLinearEquiv.toLinearMap
+    J.comp (localSpatial.comp (localAction.comp (localFourier.comp
+        (localFrequency.comp localFourier)))) -
+        (globalSpatial.comp (globalAction.comp (globalFourier.comp
+          (globalFrequency.comp globalFourier)))).comp J =
+      (J.comp localSpatial - globalSpatial.comp J).comp
+        (localAction.comp (localFourier.comp (localFrequency.comp localFourier))) +
+      (globalSpatial.comp (globalAction.comp globalFourier)).comp
+        ((J.comp localFrequency - globalFrequency.comp J).comp localFourier) := by
+  intro J localFourier globalFourier
+  apply sLocalCutoff_transport_sub_eq_mask_commutators _ _ _ _ _ _ _ _ _ _ hAction
+  apply LinearMap.ext
+  intro x
+  exact (sLocalThetaFourier_toGlobal hgood x).symm
+
+end SemilocalCutoffTransport
 
 end RiemannMasullo.Isolated
