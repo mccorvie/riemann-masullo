@@ -8,7 +8,39 @@ public import RiemannMasullo.Ch12_TraceGeometric.Sec4_ReflectedRowBounds
 /-!
 # Row and column bounds for the projection defect of Theorem 12.4.1.1
 
-Draft.
+Inputs to the cofinal projection comparison of Theorem 12.4.1.1 at positive Sobolev order
+(#7354). The defect trace `tr (E A₀)`, `E = (J P - J) L`, is bounded by
+`norm_hilbertTrace_projectionDefect_le_sum_factors` through a factorization `A₀ = ∑ᵢ Xᵢ Yᵢ`
+whose columns are the lifts of the masked translates `m · H(· - u)` and whose rows are
+`J* T* φ_u`, `φ_u(y) = b(y) conj(ψ(u - y))`; `hilbertSchmidt_analysisOperator` turns each
+Hilbert–Schmidt sum into `∫ ‖e_u‖² du`, and the region limits of `MaskedTranslateEnergy` need the
+bounds proved here. Write `w_s(t) = intervalSobolevDensity 0 0 s t = (1 + t²)^{s/2}`, `ℓ` for the
+logarithmic norm, `W(s) = L²(ν(s))` and `R = 1 - P` for the orthogonal projection `P` onto a
+closed subspace (the band).
+
+* **Column norms** (Lemma 1). A vector of `W(s)` that is the lift `d⁻¹ χ⁻¹ v ∘ ℓ` of a function
+  `v` of the logarithmic norm has `‖f‖² = ∫ (1 + t²)^{s/2} ‖v t‖² dt`
+  (`integrable_and_sq_norm_eq_integral_of_ae_eq_logLift`). The annular lift of an order-zero lift
+  is the weighted lift of the vector cut off to `[-log Λ, log Λ]`
+  (`annularLift_orderZeroLift_ae_eq`), so its norm is the weighted `L²` norm, not the flat one
+  (`sq_norm_annularLift_orderZeroLift_eq`, `sq_norm_annularLift_orderZeroLift_sub_weightedLift_eq`).
+  For masked translates supported in `[-log Λ, log Λ]` these are exactly the energies `E_in`,
+  `E_out` of the region limits (`sq_norm_annularLift_orderZeroLift_maskedTranslate_eq`,
+  `sq_norm_annularLift_orderZeroLift_maskedTranslate_sub_eq`), and the columns `R L Lf v` are
+  bounded by them (`sq_norm_complement_annularLift_orderZeroLift_maskedTranslate_le`, and
+  `…_le_of_mem` when the unmasked translate lifts into the band).
+* **Rows normalized at the centre** (Lemma 2). `J*` divides by `w_s`
+  (`inclusion_adjoint_ae_eq_div_intervalSobolevDensity`). Subtracting the band vector
+  `w_s(u)⁻¹ Ls (U* φ_u)` leaves the weighted lift of `U* φ_u · (w_s⁻¹ - w_s(u)⁻¹)`, whose norm is
+  bounded by Peetre's inequality (`exists_integral_weight_mul_sq_norm_mul_sq_inv_sub_le`) and the
+  uniform centred moments of the rows (`reflected_symm_row_exists_integral_peetre_mul_sq_norm_le`):
+  `‖J* Lf (U* φ_u) - w_s(u)⁻¹ Ls G‖² ≤ C (1 + u²)^{-(s+2)/2}` with `C` uniform in `u` and the
+  mask (`exists_sq_norm_inclusion_adjoint_reflectedRow_sub_le`), hence the same bound for
+  `‖R J* Lf (U* φ_u)‖²` (`exists_sq_norm_complement_inclusion_adjoint_reflectedRow_le` and its
+  forms for monotone masks and for the reflected masks `C_γ(e^{-y})`).
+* **Row support** (Lemma 3). If `b = 0` on `(-∞, a)` and `ψ = 0` on `(-∞, -M)`, the rows vanish
+  for `u < a - M` (`reflectedRow_eq_zero_of_lt`,
+  `complement_inclusion_adjoint_reflectedRow_eq_zero_of_lt`).
 -/
 
 @[expose] public noncomputable section
@@ -414,6 +446,17 @@ private theorem volume_absolutelyContinuous_flatSobolev (s : ℝ) :
       ENNReal.ofReal_eq_zero, not_le]
     exact Real.rpow_pos_of_pos (by positivity) _
 
+/-- Paper: Theorem 12.4.1.1, pp. 515–519. The squared norm of a weighted lift: for the weighted
+lift `Ls` of order `s` of `exists_sLocalWeightedLogCharacterLift`,
+`‖Ls G‖² = ∫ (1 + t²)^{s/2} ‖G t‖² dt`. -/
+theorem sq_norm_weightedLift_eq {s : ℝ}
+    (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) (χ : PontryaginDual Jₛ)
+    (Ls : FlatW(s) →ₗᵢ[ℂ] W(s))
+    (hLs : ∀ v, (Ls v : Jₛ → ℂ) =ᵐ[ν(s)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q)) (G : FlatW(s)) :
+    ‖Ls G‖ ^ 2 = ∫ t, (1 + t ^ 2) ^ (s / 2) * ‖G t‖ ^ 2 :=
+  (integrable_and_sq_norm_eq_integral_of_ae_eq_logLift τ hτ χ _
+    ((Lp.aestronglyMeasurable G).mono_ac (volume_absolutelyContinuous_flatSobolev s)) (hLs G)).2
+
 /-- Paper: Theorem 12.4.1.1, pp. 515–519. The columns of the projection defect on the quotient.
 Let `Lf` be the order-zero lift `v ↦ d⁻¹ χ⁻¹ v ∘ ℓ` and `Llift : W(0) → W(s)` the annular lift of
 `exists_sLocalTrace_fixedAnnulus_weightedCompression_eq_add_projectionDefect`, multiplication by
@@ -573,6 +616,209 @@ theorem sq_norm_complement_annularLift_orderZeroLift_maskedTranslate_le_of_mem {
     hm0 v hv G hG]
   exact pow_le_pow_left₀ (norm_nonneg _)
     (norm_one_sub_starProjection_apply_le K (Llift (Lf v)) (Ls G) hGK) 2
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519. Lemma 2 of the row and column bounds: the row of the
+projection defect normalized at its centre.
+
+The row. The flat factor `Y = C_ψ ∘ M_b ∘ T` of the factorization pairs `g ∈ W(0)` with the row
+`r_u = T* φ_u = Lf (U* φ_u)` (the last equality is the adjoint of the reflected coordinate on the
+band), `φ_u(y) = b(y) conj(ψ(u - y))`. In the defect bound
+`norm_hilbertTrace_projectionDefect_le_sum_factors` the right factor is `Y J R`, whose
+Hilbert–Schmidt norm is `∫ ‖R J* r_u‖² du` (`hilbertSchmidt_analysisOperator`), the norm being that
+of `W(s)`: `J* r_u` lies in `W(s)` and `R = 1 - P` acts there. Since `R` kills the band, any band
+vector `p_u` may be subtracted (`norm_one_sub_starProjection_apply_le`), and
+`‖R J* r_u‖ ≤ ‖J* r_u - p_u‖_{W(s)}`. Normalizing the weight at the centre `u` of the row,
+`p_u = w_s(u)⁻¹ Ls G_u` with `G_u = U* φ_u` in `L²((1 + t²)^{s/2} dt)` (a band vector by
+`weightedLift_reflected_mem_sLocalFullPWSobolev`), the difference is the weighted lift of
+`g_u (w_s⁻¹ - w_s(u)⁻¹)`, `g_u = U* φ_u`, since `J*` divides by `w_s` (here `w_s(t) = (1 + t²)^{s/2}`).
+Its `W(s)` norm squared is `∫ w_s ‖g_u‖² (w_s⁻¹ - w_s(u)⁻¹)²`, which the Peetre bound of
+`exists_sq_inv_intervalSobolevDensity_sub_inv_mul_le` and the uniform centred moments of
+`reflected_symm_row_exists_integral_peetre_mul_sq_norm_le` bound by `C (1 + u²)^{-(s+2)/2}`.
+Normalizing at a fixed point instead of at `u` would only give `O(1)` far from it.
+
+The statement. For `s ≥ 0`, the lifts `Lf` (order zero) and `Ls` (order `s`), the inclusion
+`J : W(s) → W(0)`, `U` as in `reflected_symm_ae_eq_fourierInv` and `ψ` continuously
+differentiable with compact support, there is `C ≥ 0` such that for every centre `u`, every
+differentiable cutoff `b` with `|b| ≤ 1` and `∫ |b'| ≤ 1`, and every `G` equal to `U* φ_u` almost
+everywhere, `‖J* Lf (U* φ_u) - w_s(u)⁻¹ Ls G‖²_{W(s)} ≤ C (1 + u²)^{-(s+2)/2}`. -/
+theorem exists_sq_norm_inclusion_adjoint_reflectedRow_sub_le {s : ℝ} (hs : 0 ≤ s)
+    (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) (χ : PontryaginDual Jₛ)
+    (U : FlatL2 ≃ₗᵢ[ℂ] FlatL2)
+    (hU : ∀ v, ((𝓕 (U v) : FlatL2) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase(χ) ξ) * ((𝓕 v : FlatL2) : ℝ → ℂ) ξ)
+    (Lf : FlatL2 →ₗᵢ[ℂ] W(0))
+    (hLf : ∀ v, (Lf v : Jₛ → ℂ) =ᵐ[ν(0)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    (Jinc : W(s) →L[ℂ] W(0)) (hJ : ∀ f, (Jinc f : Jₛ → ℂ) =ᵐ[ν(0)] (f : Jₛ → ℂ))
+    (Ls : FlatW(s) →ₗᵢ[ℂ] W(s))
+    (hLs : ∀ v, (Ls v : Jₛ → ℂ) =ᵐ[ν(s)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    {ψ : ℝ → ℂ} (hψ : ContDiff ℝ 1 ψ) (hψc : HasCompactSupport ψ) :
+    ∃ C, 0 ≤ C ∧ ∀ (u : ℝ) (b : ℝ → ℂ), Differentiable ℝ b → (∀ y, ‖b y‖ ≤ 1) →
+      Integrable (deriv b) → (∫ y, ‖deriv b y‖) ≤ 1 →
+      ∀ (hφ : MemLp (fun y ↦ b y * star (ψ (u - y))) 2 volume) (G : FlatW(s)),
+        (G : ℝ → ℂ) =ᵐ[volume] (U.symm (hφ.toLp _) : ℝ → ℂ) →
+        ‖Jinc.adjoint (Lf (U.symm (hφ.toLp _))) -
+            ((((intervalSobolevDensity 0 0 s u)⁻¹ : ℝ)) : ℂ) • Ls G‖ ^ 2 ≤
+          C * (1 + u ^ 2) ^ (-(s + 2) / 2) := by
+  obtain ⟨C₁, hC₁, hpeetre⟩ := exists_integral_weight_mul_sq_norm_mul_sq_inv_sub_le hs
+  obtain ⟨C₂, hC₂, hmom⟩ :=
+    reflected_symm_row_exists_integral_peetre_mul_sq_norm_le χ U hU hψ hψc s
+  refine ⟨C₁ * C₂, mul_nonneg hC₁ hC₂, fun u b hb hb1 hbi hbV hφ G hG ↦ ?_⟩
+  obtain ⟨hmi, hmle⟩ := hmom u b hb hb1 hbi hbV hφ
+  set g : FlatL2 := U.symm (hφ.toLp _) with hg_def
+  set c : ℝ := (intervalSobolevDensity 0 0 s u)⁻¹ with hc_def
+  have hwpos (t : ℝ) : 0 < intervalSobolevDensity 0 0 s t := by
+    rw [intervalSobolevDensity_zero_zero]
+    exact Real.rpow_pos_of_pos (by positivity) _
+  have hwc : Continuous fun t : ℝ ↦ (intervalSobolevDensity 0 0 s t)⁻¹ := by
+    simp only [intervalSobolevDensity_zero_zero]
+    exact Continuous.inv₀ (by fun_prop) fun t ↦ (Real.rpow_pos_of_pos (by positivity) _).ne'
+  let v : ℝ → ℂ := fun t ↦ (g : ℝ → ℂ) t * ((((intervalSobolevDensity 0 0 s t)⁻¹ - c : ℝ)) : ℂ)
+  have hvm : AEStronglyMeasurable v volume :=
+    (Lp.aestronglyMeasurable g).mul
+      (Complex.continuous_ofReal.comp (hwc.sub continuous_const)).aestronglyMeasurable
+  have hGℓ : (fun q ↦ (G : ℝ → ℂ) (ℓ q)) =ᵐ[ν(s)] fun q ↦ (g : ℝ → ℂ) (ℓ q) :=
+    (quasiMeasurePreserving_logNorm_defect τ hτ s).ae_eq_comp hG
+  have hrep : ((Jinc.adjoint (Lf g) - (c : ℂ) • Ls G : W(s)) : Jₛ → ℂ) =ᵐ[ν(s)]
+      fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q) := by
+    filter_upwards [Lp.coeFn_sub (Jinc.adjoint (Lf g)) ((c : ℂ) • Ls G),
+      Lp.coeFn_smul (c : ℂ) (Ls G),
+      inclusion_adjoint_ae_eq_div_intervalSobolevDensity hs Jinc hJ (Lf g),
+      ae_of_ae_zero_order (hLf g), hLs G, hGℓ] with q h1 h2 h3 h4 h5 h6
+    rw [h1, Pi.sub_apply, h3, h4, h2, Pi.smul_apply, h5, h6, smul_eq_mul]
+    have hw0 : (intervalSobolevDensity 0 0 s (ℓ q) : ℂ) ≠ 0 :=
+      Complex.ofReal_ne_zero.mpr (hwpos _).ne'
+    simp only [v, Complex.ofReal_sub, Complex.ofReal_inv]
+    field_simp
+  obtain ⟨-, hnorm⟩ := integrable_and_sq_norm_eq_integral_of_ae_eq_logLift τ hτ χ _ hvm hrep
+  rw [hnorm]
+  have hcongr : (fun t ↦ (1 + t ^ 2) ^ (s / 2) * ‖v t‖ ^ 2) = fun t ↦
+      (1 + t ^ 2) ^ (s / 2) * ‖(g : ℝ → ℂ) t‖ ^ 2 *
+        ((intervalSobolevDensity 0 0 s t)⁻¹ - (intervalSobolevDensity 0 0 s u)⁻¹) ^ 2 := by
+    funext t
+    simp only [v, norm_mul, Complex.norm_real, Real.norm_eq_abs, mul_pow, sq_abs, hc_def]
+    ring
+  rw [hcongr]
+  obtain ⟨-, hle⟩ := hpeetre u g (Lp.aestronglyMeasurable _) hmi
+  refine hle.trans ?_
+  calc C₁ * (1 + u ^ 2) ^ (-(s + 2) / 2) *
+        ∫ t, (1 + (t - u) ^ 2) ^ ((s + 2) / 2) * ‖(g : ℝ → ℂ) t‖ ^ 2
+      ≤ C₁ * (1 + u ^ 2) ^ (-(s + 2) / 2) * C₂ :=
+        mul_le_mul_of_nonneg_left hmle (by positivity)
+    _ = C₁ * C₂ * (1 + u ^ 2) ^ (-(s + 2) / 2) := by ring
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519. Lemma 2 of the row and column bounds, the row bound
+after the complement of the band projection. With the data of
+`exists_sq_norm_inclusion_adjoint_reflectedRow_sub_le` and the orthogonal projection `P` onto a
+closed subspace `K` of `W(s)`, `R = 1 - P`, there is `C ≥ 0` such that for every centre `u` and
+cutoff `b` as there, and every `G = U* φ_u` whose weighted lift lies in `K`,
+`‖R J* Lf (U* φ_u)‖²_{W(s)} ≤ C (1 + u²)^{-(s+2)/2}`. This is the row hypothesis of the region
+limits (`tendsto_sqrt_setIntegral_mul_sqrt_setIntegral_lowerRegion` and the others), with
+`row u = ‖R J* r_u‖²`. -/
+theorem exists_sq_norm_complement_inclusion_adjoint_reflectedRow_le {s : ℝ} (hs : 0 ≤ s)
+    (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) (χ : PontryaginDual Jₛ)
+    (U : FlatL2 ≃ₗᵢ[ℂ] FlatL2)
+    (hU : ∀ v, ((𝓕 (U v) : FlatL2) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase(χ) ξ) * ((𝓕 v : FlatL2) : ℝ → ℂ) ξ)
+    (Lf : FlatL2 →ₗᵢ[ℂ] W(0))
+    (hLf : ∀ v, (Lf v : Jₛ → ℂ) =ᵐ[ν(0)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    (Jinc : W(s) →L[ℂ] W(0)) (hJ : ∀ f, (Jinc f : Jₛ → ℂ) =ᵐ[ν(0)] (f : Jₛ → ℂ))
+    (Ls : FlatW(s) →ₗᵢ[ℂ] W(s))
+    (hLs : ∀ v, (Ls v : Jₛ → ℂ) =ᵐ[ν(s)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    (K : Submodule ℂ W(s)) [K.HasOrthogonalProjection]
+    {ψ : ℝ → ℂ} (hψ : ContDiff ℝ 1 ψ) (hψc : HasCompactSupport ψ) :
+    ∃ C, 0 ≤ C ∧ ∀ (u : ℝ) (b : ℝ → ℂ), Differentiable ℝ b → (∀ y, ‖b y‖ ≤ 1) →
+      Integrable (deriv b) → (∫ y, ‖deriv b y‖) ≤ 1 →
+      ∀ (hφ : MemLp (fun y ↦ b y * star (ψ (u - y))) 2 volume) (G : FlatW(s)),
+        (G : ℝ → ℂ) =ᵐ[volume] (U.symm (hφ.toLp _) : ℝ → ℂ) → Ls G ∈ K →
+        ‖((1 : W(s) →L[ℂ] W(s)) - K.starProjection)
+            (Jinc.adjoint (Lf (U.symm (hφ.toLp _))))‖ ^ 2 ≤
+          C * (1 + u ^ 2) ^ (-(s + 2) / 2) := by
+  obtain ⟨C, hC, hrow⟩ := exists_sq_norm_inclusion_adjoint_reflectedRow_sub_le hs τ hτ χ U hU
+    Lf hLf Jinc hJ Ls hLs hψ hψc
+  refine ⟨C, hC, fun u b hb hb1 hbi hbV hφ G hG hGK ↦ ?_⟩
+  have hmem : ((((intervalSobolevDensity 0 0 s u)⁻¹ : ℝ)) : ℂ) • Ls G ∈ K := K.smul_mem _ hGK
+  exact (pow_le_pow_left₀ (norm_nonneg _)
+    (norm_one_sub_starProjection_apply_le K _ _ hmem) 2).trans
+    (hrow u b hb hb1 hbi hbV hφ G hG)
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519. Lemma 2 of the row and column bounds for monotone
+cutoffs: `exists_sq_norm_complement_inclusion_adjoint_reflectedRow_le` with `C` uniform over all
+monotone differentiable `b : ℝ → ℝ` with values in `[0, 1]`, which have `∫ |b'| ≤ 1`. -/
+theorem exists_sq_norm_complement_inclusion_adjoint_monotoneRow_le {s : ℝ} (hs : 0 ≤ s)
+    (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) (χ : PontryaginDual Jₛ)
+    (U : FlatL2 ≃ₗᵢ[ℂ] FlatL2)
+    (hU : ∀ v, ((𝓕 (U v) : FlatL2) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase(χ) ξ) * ((𝓕 v : FlatL2) : ℝ → ℂ) ξ)
+    (Lf : FlatL2 →ₗᵢ[ℂ] W(0))
+    (hLf : ∀ v, (Lf v : Jₛ → ℂ) =ᵐ[ν(0)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    (Jinc : W(s) →L[ℂ] W(0)) (hJ : ∀ f, (Jinc f : Jₛ → ℂ) =ᵐ[ν(0)] (f : Jₛ → ℂ))
+    (Ls : FlatW(s) →ₗᵢ[ℂ] W(s))
+    (hLs : ∀ v, (Ls v : Jₛ → ℂ) =ᵐ[ν(s)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    (K : Submodule ℂ W(s)) [K.HasOrthogonalProjection]
+    {ψ : ℝ → ℂ} (hψ : ContDiff ℝ 1 ψ) (hψc : HasCompactSupport ψ) :
+    ∃ C, 0 ≤ C ∧ ∀ (u : ℝ) (b : ℝ → ℝ), Monotone b → Differentiable ℝ b →
+      (∀ y, b y ∈ Icc (0 : ℝ) 1) →
+      ∀ (hφ : MemLp (fun y ↦ (b y : ℂ) * star (ψ (u - y))) 2 volume) (G : FlatW(s)),
+        (G : ℝ → ℂ) =ᵐ[volume] (U.symm (hφ.toLp _) : ℝ → ℂ) → Ls G ∈ K →
+        ‖((1 : W(s) →L[ℂ] W(s)) - K.starProjection)
+            (Jinc.adjoint (Lf (U.symm (hφ.toLp _))))‖ ^ 2 ≤
+          C * (1 + u ^ 2) ^ (-(s + 2) / 2) := by
+  obtain ⟨C, hC, hrow⟩ := exists_sq_norm_complement_inclusion_adjoint_reflectedRow_le hs τ hτ χ
+    U hU Lf hLf Jinc hJ Ls hLs K hψ hψc
+  refine ⟨C, hC, fun u b hmono hb hb01 hφ G hG hGK ↦ ?_⟩
+  obtain ⟨hbi, hbV⟩ := integrable_and_integral_norm_deriv_ofReal_le_one_of_monotone hmono
+    (fun y ↦ (hb01 y).1) (fun y ↦ (hb01 y).2)
+  refine hrow u (fun y ↦ (b y : ℂ)) (Complex.ofRealCLM.differentiable.comp hb) (fun y ↦ ?_)
+    hbi hbV hφ G hG hGK
+  rw [Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (hb01 y).1]
+  exact (hb01 y).2
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519. Lemma 2 of the row and column bounds for the reflected
+masks of the cofinal family: `exists_sq_norm_complement_inclusion_adjoint_reflectedRow_le` with
+`C` uniform over all probability measures `γ` whose cutoff `r ↦ C_γ(r)` is differentiable, for the
+rows `φ_u(y) = C_γ(e^{-y}) conj(ψ(u - y))`. -/
+theorem exists_sq_norm_complement_inclusion_adjoint_maskRow_le {s : ℝ} (hs : 0 ≤ s)
+    (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) (χ : PontryaginDual Jₛ)
+    (U : FlatL2 ≃ₗᵢ[ℂ] FlatL2)
+    (hU : ∀ v, ((𝓕 (U v) : FlatL2) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase(χ) ξ) * ((𝓕 v : FlatL2) : ℝ → ℂ) ξ)
+    (Lf : FlatL2 →ₗᵢ[ℂ] W(0))
+    (hLf : ∀ v, (Lf v : Jₛ → ℂ) =ᵐ[ν(0)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    (Jinc : W(s) →L[ℂ] W(0)) (hJ : ∀ f, (Jinc f : Jₛ → ℂ) =ᵐ[ν(0)] (f : Jₛ → ℂ))
+    (Ls : FlatW(s) →ₗᵢ[ℂ] W(s))
+    (hLs : ∀ v, (Ls v : Jₛ → ℂ) =ᵐ[ν(s)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    (K : Submodule ℂ W(s)) [K.HasOrthogonalProjection]
+    {ψ : ℝ → ℂ} (hψ : ContDiff ℝ 1 ψ) (hψc : HasCompactSupport ψ) :
+    ∃ C, 0 ≤ C ∧ ∀ (u : ℝ) (γ : Measure ℝ) [IsProbabilityMeasure γ],
+      Differentiable ℝ (fun r : ℝ ↦ (Isolated.avgCutoff γ r : ℂ)) →
+      ∀ (hφ : MemLp (fun y ↦ (Isolated.avgCutoff γ (Real.exp (-y)) : ℂ) * star (ψ (u - y)))
+          2 volume) (G : FlatW(s)),
+        (G : ℝ → ℂ) =ᵐ[volume] (U.symm (hφ.toLp _) : ℝ → ℂ) → Ls G ∈ K →
+        ‖((1 : W(s) →L[ℂ] W(s)) - K.starProjection)
+            (Jinc.adjoint (Lf (U.symm (hφ.toLp _))))‖ ^ 2 ≤
+          C * (1 + u ^ 2) ^ (-(s + 2) / 2) := by
+  obtain ⟨C, hC, hrow⟩ := exists_sq_norm_complement_inclusion_adjoint_reflectedRow_le hs τ hτ χ
+    U hU Lf hLf Jinc hJ Ls hLs K hψ hψc
+  refine ⟨C, hC, fun u γ _ hγd hφ G hG hGK ↦ ?_⟩
+  obtain ⟨hbi, hbV⟩ := integrable_and_integral_norm_deriv_reflectedMask_le_one γ
+  refine hrow u (fun y ↦ (Isolated.avgCutoff γ (Real.exp (-y)) : ℂ))
+    (hγd.comp (Real.differentiable_exp.comp differentiable_neg)) (fun y ↦ ?_) hbi hbV hφ G hG hGK
+  rw [Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (Isolated.avgCutoff_nonneg γ _)]
+  exact Isolated.avgCutoff_le_one γ _
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519. Lemma 3 of the row and column bounds: the rows of the
+projection defect vanish to the left of the frequency cutoff. If `b = 0` on `(-∞, a)` and
+`ψ = 0` on `(-∞, -M)`, then for every `u < a - M` the row `R J* Lf (U* φ_u)` of `W(s)`,
+`φ_u(y) = b(y) conj(ψ(u - y))`, is zero, for any operator `P` and `R = 1 - P`. This is the
+vanishing hypothesis of `tendsto_sqrt_setIntegral_mul_sqrt_setIntegral_lowerRegion`
+(`a = -N/2`). -/
+theorem complement_inclusion_adjoint_reflectedRow_eq_zero_of_lt {s : ℝ}
+    (U : FlatL2 ≃ₗᵢ[ℂ] FlatL2) (Lf : FlatL2 →ₗᵢ[ℂ] W(0)) (Jinc : W(s) →L[ℂ] W(0))
+    (P : W(s) →L[ℂ] W(s)) {b ψ : ℝ → ℂ} {a M : ℝ} (hb : ∀ y, y < a → b y = 0)
+    (hψ : ∀ x, x < -M → ψ x = 0) {u : ℝ} (hu : u < a - M)
+    (hφ : MemLp (fun y ↦ b y * star (ψ (u - y))) 2 volume) :
+    ((1 : W(s) →L[ℂ] W(s)) - P) (Jinc.adjoint (Lf (U.symm (hφ.toLp _)))) = 0 := by
+  rw [toLp_reflectedRow_eq_zero_of_lt hb hψ hu hφ, map_zero, map_zero, map_zero, map_zero]
 
 end Quotient
 
