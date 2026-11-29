@@ -307,6 +307,14 @@ private theorem tendsto_complement_pow_to_kernelProjection (J : X →L[ℂ] Y) (
   change (C ^ n) (x - k) + k = (C ^ n) x
   rw [map_sub, hfix, sub_add_cancel]
 
+private theorem intertwining_complement_pow_apply (J : X →L[ℂ] Y) (n : ℕ) (x : X) :
+    J (((1 - J.adjoint.comp J) ^ n) x) = ((1 - J.comp J.adjoint) ^ n) (J x) := by
+  have hstep (z : X) : J ((1 - J.adjoint.comp J) z) = (1 - J.comp J.adjoint) (J z) := by
+    simp
+  induction n with
+  | zero => simp
+  | succ n ih => simp only [pow_succ', mul_apply_eq_comp, hstep, ih]
+
 /-- A dense-range contraction has approximate inverses whose two products are uniformly bounded.
 The products tend strongly to the identity and the kernel orthogonal complement. -/
 private theorem exists_boundedApproximateInverse_of_denseRange (J : X →L[ℂ] Y) (hJ : ‖J‖ ≤ 1)
@@ -319,11 +327,6 @@ private theorem exists_boundedApproximateInverse_of_denseRange (J : X →L[ℂ] 
   let C := (1 : X →L[ℂ] X) - A
   let D := (1 : Y →L[ℂ] Y) - J.comp J.adjoint
   let B (n : ℕ) := (∑ i ∈ Finset.range n, C ^ i).comp J.adjoint
-  have hJC : ∀ x, J (C x) = D (J x) := by simp [C, D, A]
-  have hJCpow (n : ℕ) (x : X) : J ((C ^ n) x) = (D ^ n) (J x) := by
-    induction n with
-    | zero => simp
-    | succ n ih => simp only [pow_succ', mul_apply_eq_comp, hJC, ih]
   have hBleft (n : ℕ) : (B n).comp J = 1 - C ^ n := by
     change (∑ i ∈ Finset.range n, C ^ i) * A = 1 - C ^ n
     rw [show A = 1 - C by simp [C]]
@@ -332,7 +335,8 @@ private theorem exists_boundedApproximateInverse_of_denseRange (J : X →L[ℂ] 
     have hsum : J.comp (B n) = (∑ i ∈ Finset.range n, D ^ i) * (J.comp J.adjoint) := by
       ext y
       simp only [B, ContinuousLinearMap.comp_apply, sum_apply, map_sum,
-        hJCpow, mul_apply_eq_comp]
+        mul_apply_eq_comp]
+      exact Finset.sum_congr rfl fun i _ ↦ intertwining_complement_pow_apply J i (J.adjoint y)
     rw [hsum, show J.comp J.adjoint = 1 - D by simp [D]]
     exact geom_sum_mul_neg D n
   have hadj : ‖J.adjoint‖ ≤ 1 := by simpa only [ContinuousLinearMap.adjoint.norm_map] using hJ
@@ -379,6 +383,76 @@ theorem hilbertTrace_sub_eq_kernelProjection_of_denseRange
     J T S hIntertwine B (1 - J.ker.starProjection)
     (Filter.Eventually.of_forall hBX) (Filter.Eventually.of_forall hBY) hX hY
   simpa only [sub_sub_cancel] using h
+
+/-- Applying powers of the complementary Gram operators on both sides of a
+dense intertwiner leaves the trace difference equal to the original kernel trace.
+The case `n = 0` compares the two full traces. -/
+theorem hilbertTrace_complement_pow_sub_eq_kernelProjection_of_denseRange
+    (J : X →L[ℂ] Y) (hJ : ‖J‖ ≤ 1) (hdense : DenseRange J)
+    (T : nuclearEndomorphisms X) (S : nuclearEndomorphisms Y)
+    (hIntertwine : J.comp T.val = S.val.comp J) (n : ℕ) :
+    hilbertTrace ⟨(1 - J.adjoint.comp J) ^ n * T.val,
+        mul_mem_nuclearEndomorphisms_left _ T⟩ -
+      hilbertTrace ⟨(1 - J.comp J.adjoint) ^ n * S.val,
+        mul_mem_nuclearEndomorphisms_left _ S⟩ =
+        hilbertTrace ⟨J.ker.starProjection * T.val,
+          mul_mem_nuclearEndomorphisms_left _ T⟩ := by
+  let C := (1 : X →L[ℂ] X) - J.adjoint.comp J
+  let D := (1 : Y →L[ℂ] Y) - J.comp J.adjoint
+  let P := J.ker.starProjection
+  have hJP : J.comp P = 0 := by
+    ext x
+    change J (P x) = 0
+    exact LinearMap.mem_ker.mp (show P x ∈ J.ker from Submodule.starProjection_apply_mem _ x)
+  have hPJ : P.comp J.adjoint = 0 := by
+    have hPadj : P.adjoint = P := (isSelfAdjoint_starProjection J.ker).adjoint_eq
+    have h := congrArg (fun A : X →L[ℂ] Y ↦ A.adjoint) hJP
+    simpa [ContinuousLinearMap.adjoint_comp, hPadj] using h
+  have hPC : P * C = P := by
+    ext x
+    have hz : P (J.adjoint (J x)) = 0 := DFunLike.congr_fun hPJ (J x)
+    simp only [C, mul_apply_eq_comp, sub_apply, one_apply_eq_self,
+      ContinuousLinearMap.comp_apply, map_sub, hz, sub_zero]
+  have hPCpow (k : ℕ) : P * C ^ k = P := by
+    induction k with
+    | zero => simp
+    | succ k ih => rw [pow_succ, ← mul_assoc, ih, hPC]
+  let A := leftMulNuclear (C ^ n) T
+  let B := leftMulNuclear (D ^ n) S
+  have hAB : J.comp A.val = B.val.comp J := by
+    ext x
+    change J ((C ^ n) (T.val x)) = (D ^ n) (S.val (J x))
+    rw [show J ((C ^ n) (T.val x)) = (D ^ n) (J (T.val x)) from
+      intertwining_complement_pow_apply J n (T.val x)]
+    exact congrArg (D ^ n) (DFunLike.congr_fun hIntertwine x)
+  have hPA : leftMulNuclear P A = leftMulNuclear P T := by
+    apply Subtype.ext
+    change P * (C ^ n * T.val) = P * T.val
+    rw [← mul_assoc, hPCpow]
+  change hilbertTrace A - hilbertTrace B = hilbertTrace (leftMulNuclear P T)
+  rw [hilbertTrace_sub_eq_kernelProjection_of_denseRange J hJ hdense A B hAB]
+  change hilbertTrace (leftMulNuclear P A) = hilbertTrace (leftMulNuclear P T)
+  rw [hPA]
+
+/-- The difference between a filtered wide trace and the kernel trace is
+bounded by the unfiltered narrow trace norm, uniformly in the power. -/
+theorem norm_hilbertTrace_complement_pow_sub_kernelProjection_le
+    (J : X →L[ℂ] Y) (hJ : ‖J‖ ≤ 1) (hdense : DenseRange J)
+    (T : nuclearEndomorphisms X) (S : nuclearEndomorphisms Y)
+    (hIntertwine : J.comp T.val = S.val.comp J) (n : ℕ) :
+    ‖hilbertTrace ⟨(1 - J.adjoint.comp J) ^ n * T.val,
+        mul_mem_nuclearEndomorphisms_left _ T⟩ -
+      hilbertTrace ⟨J.ker.starProjection * T.val,
+        mul_mem_nuclearEndomorphisms_left _ T⟩‖ ≤ traceNorm S := by
+  rw [← hilbertTrace_complement_pow_sub_eq_kernelProjection_of_denseRange
+    J hJ hdense T S hIntertwine n, sub_sub_cancel]
+  have hadj : ‖J.adjoint‖ ≤ 1 := by simpa only [ContinuousLinearMap.adjoint.norm_map] using hJ
+  have hD : ‖(1 : Y →L[ℂ] Y) - J.comp J.adjoint‖ ≤ 1 := by
+    simpa only [ContinuousLinearMap.adjoint_adjoint] using
+      (norm_one_sub_adjoint_comp_le_one J.adjoint hadj)
+  refine (norm_hilbertTrace_le _).trans ((traceNorm_mul_left_le _ _).trans ?_)
+  simpa only [one_mul] using mul_le_mul_of_nonneg_right
+    (norm_pow_le_one_of_contraction _ hD n) ((norm_nonneg _).trans (norm_hilbertTrace_le S))
 
 
 /-- Paper: Theorem 12.5.1.1, pp. 519–520. When the kernel action is a product
