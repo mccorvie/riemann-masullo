@@ -24,11 +24,13 @@ closed subspace (the band).
   is the weighted lift of the vector cut off to `[-log Λ, log Λ]`
   (`annularLift_orderZeroLift_ae_eq`), so its norm is the weighted `L²` norm, not the flat one
   (`sq_norm_annularLift_orderZeroLift_eq`, `sq_norm_annularLift_orderZeroLift_sub_weightedLift_eq`).
-  For masked translates supported in `[-log Λ, log Λ]` these are exactly the energies `E_in`,
-  `E_out` of the region limits (`sq_norm_annularLift_orderZeroLift_maskedTranslate_eq`,
-  `sq_norm_annularLift_orderZeroLift_maskedTranslate_sub_eq`), and the columns `R L Lf v` are
+  For masked translates `v = m · H(· - u)` these are exactly the energies `E_in`, `E_out` of the
+  region limits for the effective mask `1_{[-log Λ, log Λ]} m`
+  (`sq_norm_annularLift_orderZeroLift_maskedTranslate_eq_indicator`, `…_sub_eq_indicator`), which
+  is `m` itself when `m` vanishes for `|t| > log Λ`
+  (`sq_norm_annularLift_orderZeroLift_maskedTranslate_eq`, `…_sub_eq`). The columns `R L Lf v` are
   bounded by them (`sq_norm_complement_annularLift_orderZeroLift_maskedTranslate_le`, and
-  `…_le_of_mem` when the unmasked translate lifts into the band).
+  `…_le_of_mem` when the unmasked translate lifts into the band, each with an `_indicator` form).
 * **Rows normalized at the centre** (Lemma 2). `J*` divides by `w_s`
   (`inclusion_adjoint_ae_eq_div_intervalSobolevDensity`). Subtracting the band vector
   `w_s(u)⁻¹ Ls (U* φ_u)` leaves the weighted lift of `U* φ_u · (w_s⁻¹ - w_s(u)⁻¹)`, whose norm is
@@ -520,6 +522,68 @@ theorem sq_norm_annularLift_orderZeroLift_sub_weightedLift_eq {s : ℝ}
     annularLift_orderZeroLift_ae_eq χ Lf hLf hΛ Llift hL v, hLs G] with q h1 h2 h3
   rw [h1, Pi.sub_apply, h2, h3, Pi.sub_apply, mul_sub]
 
+/-- A function vanishing for `|t| > c` is unchanged by the indicator of `[-c, c]`. -/
+theorem indicator_Icc_neg_eq_self_of_forall_lt_abs {m : ℝ → ℂ} {c : ℝ}
+    (hm0 : ∀ t, c < |t| → m t = 0) : (Icc (-c) c).indicator m = m := by
+  funext t
+  by_cases hI : t ∈ Icc (-c) c
+  · rw [indicator_of_mem hI]
+  · rw [indicator_of_notMem hI, hm0 t (lt_of_not_ge fun h ↦ hI (abs_le.mp h))]
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519. Lemma 1 of the row and column bounds for the masked
+translates of the factorization, with the mask cut off to the annulus. If `v = m · H(· - u)`
+almost everywhere, then
+`‖Llift (Lf v)‖² = ∫ (1 + t²)^{s/2} ‖m̃ t‖² ‖H(t - u)‖² dt` with the effective mask
+`m̃ = 1_{[-log Λ, log Λ]} m`, which vanishes for `|t| > log Λ` whatever `m` does: the energy
+`E_in` of the region limits for the masks `m̃`. -/
+theorem sq_norm_annularLift_orderZeroLift_maskedTranslate_eq_indicator {s : ℝ}
+    (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) (χ : PontryaginDual Jₛ)
+    (Lf : FlatL2 →ₗᵢ[ℂ] W(0))
+    (hLf : ∀ v, (Lf v : Jₛ → ℂ) =ᵐ[ν(0)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    {Λ : ℝ} (hΛ : 0 < Λ) (Llift : W(0) →L[ℂ] W(s))
+    (hL : ∀ f, (Llift f : Jₛ → ℂ) =ᵐ[ν(s)] (annulus(Λ)).indicator (f : Jₛ → ℂ))
+    {m H : ℝ → ℂ} {u : ℝ} (v : FlatL2)
+    (hv : (v : ℝ → ℂ) =ᵐ[volume] fun t ↦ m t * H (t - u)) :
+    ‖Llift (Lf v)‖ ^ 2 = ∫ t, (1 + t ^ 2) ^ (s / 2) *
+      ‖(Icc (-Real.log Λ) (Real.log Λ)).indicator m t‖ ^ 2 * ‖H (t - u)‖ ^ 2 := by
+  rw [sq_norm_annularLift_orderZeroLift_eq τ hτ χ Lf hLf hΛ Llift hL v]
+  refine integral_congr_ae ?_
+  filter_upwards [hv] with t ht
+  by_cases hI : t ∈ Icc (-Real.log Λ) (Real.log Λ)
+  · rw [indicator_of_mem hI, indicator_of_mem hI, ht, norm_mul, mul_pow, mul_assoc]
+  · rw [indicator_of_notMem hI, indicator_of_notMem hI]
+    simp
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519. Lemma 1 of the row and column bounds for the masked
+translates, compared with the unmasked translate, with the mask cut off to the annulus. If
+`v = m · H(· - u)` and `G = H(· - u)` almost everywhere, then
+`‖Llift (Lf v) - Ls G‖² = ∫ (1 + t²)^{s/2} ‖1 - m̃ t‖² ‖H(t - u)‖² dt`,
+`m̃ = 1_{[-log Λ, log Λ]} m`: the energy `E_out` of the plateau region for the masks `m̃`. -/
+theorem sq_norm_annularLift_orderZeroLift_maskedTranslate_sub_eq_indicator {s : ℝ}
+    (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) (χ : PontryaginDual Jₛ)
+    (Lf : FlatL2 →ₗᵢ[ℂ] W(0))
+    (hLf : ∀ v, (Lf v : Jₛ → ℂ) =ᵐ[ν(0)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    {Λ : ℝ} (hΛ : 0 < Λ) (Llift : W(0) →L[ℂ] W(s))
+    (hL : ∀ f, (Llift f : Jₛ → ℂ) =ᵐ[ν(s)] (annulus(Λ)).indicator (f : Jₛ → ℂ))
+    (Ls : FlatW(s) →ₗᵢ[ℂ] W(s))
+    (hLs : ∀ v, (Ls v : Jₛ → ℂ) =ᵐ[ν(s)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    {m H : ℝ → ℂ} {u : ℝ} (v : FlatL2)
+    (hv : (v : ℝ → ℂ) =ᵐ[volume] fun t ↦ m t * H (t - u)) (G : FlatW(s))
+    (hG : (G : ℝ → ℂ) =ᵐ[volume] fun t ↦ H (t - u)) :
+    ‖Llift (Lf v) - Ls G‖ ^ 2 = ∫ t, (1 + t ^ 2) ^ (s / 2) *
+      ‖1 - (Icc (-Real.log Λ) (Real.log Λ)).indicator m t‖ ^ 2 * ‖H (t - u)‖ ^ 2 := by
+  rw [sq_norm_annularLift_orderZeroLift_sub_weightedLift_eq τ hτ χ Lf hLf hΛ Llift hL Ls hLs v G]
+  refine integral_congr_ae ?_
+  filter_upwards [hv, hG] with t ht hGt
+  have hval : (Icc (-Real.log Λ) (Real.log Λ)).indicator (v : ℝ → ℂ) t - G t =
+      -((1 - (Icc (-Real.log Λ) (Real.log Λ)).indicator m t) * H (t - u)) := by
+    by_cases hI : t ∈ Icc (-Real.log Λ) (Real.log Λ)
+    · rw [indicator_of_mem hI, indicator_of_mem hI, ht, hGt]
+      ring
+    · rw [indicator_of_notMem hI, indicator_of_notMem hI, hGt]
+      ring
+  rw [hval, norm_neg, norm_mul, mul_pow, mul_assoc]
+
 /-- Paper: Theorem 12.4.1.1, pp. 515–519. Lemma 1 of the row and column bounds for the masked
 translates of the factorization. If `v = m · H(· - u)` almost everywhere and the mask `m`
 vanishes for `|t| > log Λ`, then
@@ -534,14 +598,8 @@ theorem sq_norm_annularLift_orderZeroLift_maskedTranslate_eq {s : ℝ}
     {m H : ℝ → ℂ} (hm0 : ∀ t, Real.log Λ < |t| → m t = 0) {u : ℝ} (v : FlatL2)
     (hv : (v : ℝ → ℂ) =ᵐ[volume] fun t ↦ m t * H (t - u)) :
     ‖Llift (Lf v)‖ ^ 2 = ∫ t, (1 + t ^ 2) ^ (s / 2) * ‖m t‖ ^ 2 * ‖H (t - u)‖ ^ 2 := by
-  rw [sq_norm_annularLift_orderZeroLift_eq τ hτ χ Lf hLf hΛ Llift hL v]
-  refine integral_congr_ae ?_
-  filter_upwards [hv] with t ht
-  by_cases hI : t ∈ Icc (-Real.log Λ) (Real.log Λ)
-  · rw [indicator_of_mem hI, ht, norm_mul, mul_pow, mul_assoc]
-  · have hmt : m t = 0 := hm0 t (lt_of_not_ge fun h ↦ hI (abs_le.mp h))
-    rw [indicator_of_notMem hI, hmt]
-    simp
+  rw [sq_norm_annularLift_orderZeroLift_maskedTranslate_eq_indicator τ hτ χ Lf hLf hΛ Llift hL v
+    hv, indicator_Icc_neg_eq_self_of_forall_lt_abs hm0]
 
 /-- Paper: Theorem 12.4.1.1, pp. 515–519. Lemma 1 of the row and column bounds for the masked
 translates, compared with the unmasked translate. If `v = m · H(· - u)` and `G = H(· - u)` almost
@@ -561,18 +619,58 @@ theorem sq_norm_annularLift_orderZeroLift_maskedTranslate_sub_eq {s : ℝ}
     (hG : (G : ℝ → ℂ) =ᵐ[volume] fun t ↦ H (t - u)) :
     ‖Llift (Lf v) - Ls G‖ ^ 2 =
       ∫ t, (1 + t ^ 2) ^ (s / 2) * ‖1 - m t‖ ^ 2 * ‖H (t - u)‖ ^ 2 := by
-  rw [sq_norm_annularLift_orderZeroLift_sub_weightedLift_eq τ hτ χ Lf hLf hΛ Llift hL Ls hLs v G]
-  refine integral_congr_ae ?_
-  filter_upwards [hv, hG] with t ht hGt
-  have hval : (Icc (-Real.log Λ) (Real.log Λ)).indicator (v : ℝ → ℂ) t - G t =
-      -((1 - m t) * H (t - u)) := by
-    by_cases hI : t ∈ Icc (-Real.log Λ) (Real.log Λ)
-    · rw [indicator_of_mem hI, ht, hGt]
-      ring
-    · have hmt : m t = 0 := hm0 t (lt_of_not_ge fun h ↦ hI (abs_le.mp h))
-      rw [indicator_of_notMem hI, hGt, hmt]
-      ring
-  rw [hval, norm_neg, norm_mul, mul_pow, mul_assoc]
+  rw [sq_norm_annularLift_orderZeroLift_maskedTranslate_sub_eq_indicator τ hτ χ Lf hLf hΛ Llift hL
+    Ls hLs v hv G hG, indicator_Icc_neg_eq_self_of_forall_lt_abs hm0]
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519. The column bound of the projection defect inside the
+band, with the mask cut off to the annulus. With `R = 1 - P` for the orthogonal projection `P`
+onto a closed subspace `K` of `W(s)`, the column `R Llift (Lf v)` of a masked translate
+`v = m · H(· - u)` satisfies `‖R Llift (Lf v)‖² ≤ ∫ (1 + t²)^{s/2} ‖m̃ t‖² ‖H(t - u)‖² dt`,
+`m̃ = 1_{[-log Λ, log Λ]} m` (`E_in`). -/
+theorem sq_norm_complement_annularLift_orderZeroLift_maskedTranslate_le_indicator {s : ℝ}
+    (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) (χ : PontryaginDual Jₛ)
+    (Lf : FlatL2 →ₗᵢ[ℂ] W(0))
+    (hLf : ∀ v, (Lf v : Jₛ → ℂ) =ᵐ[ν(0)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    {Λ : ℝ} (hΛ : 0 < Λ) (Llift : W(0) →L[ℂ] W(s))
+    (hL : ∀ f, (Llift f : Jₛ → ℂ) =ᵐ[ν(s)] (annulus(Λ)).indicator (f : Jₛ → ℂ))
+    (K : Submodule ℂ W(s)) [K.HasOrthogonalProjection]
+    {m H : ℝ → ℂ} {u : ℝ} (v : FlatL2)
+    (hv : (v : ℝ → ℂ) =ᵐ[volume] fun t ↦ m t * H (t - u)) :
+    ‖((1 : W(s) →L[ℂ] W(s)) - K.starProjection) (Llift (Lf v))‖ ^ 2 ≤
+      ∫ t, (1 + t ^ 2) ^ (s / 2) *
+        ‖(Icc (-Real.log Λ) (Real.log Λ)).indicator m t‖ ^ 2 * ‖H (t - u)‖ ^ 2 := by
+  rw [← sq_norm_annularLift_orderZeroLift_maskedTranslate_eq_indicator τ hτ χ Lf hLf hΛ Llift hL
+    v hv]
+  have h := norm_one_sub_starProjection_apply_le K (Llift (Lf v)) 0 K.zero_mem
+  rw [sub_zero] at h
+  exact pow_le_pow_left₀ (norm_nonneg _) h 2
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519. The column bound of the projection defect on the
+plateau, with the mask cut off to the annulus. With `R = 1 - P` for the orthogonal projection `P`
+onto a closed subspace `K` of `W(s)`, if the weighted lift `Ls G` of the unmasked translate
+`G = H(· - u)` lies in `K` (for the full band, `weightedLift_reflected_mem_sLocalFullPWSobolev`),
+then the column of the masked translate `v = m · H(· - u)` satisfies
+`‖R Llift (Lf v)‖² ≤ ∫ (1 + t²)^{s/2} ‖1 - m̃ t‖² ‖H(t - u)‖² dt`, `m̃ = 1_{[-log Λ, log Λ]} m`
+(`E_out`). -/
+theorem sq_norm_complement_annularLift_orderZeroLift_maskedTranslate_le_of_mem_indicator {s : ℝ}
+    (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) (χ : PontryaginDual Jₛ)
+    (Lf : FlatL2 →ₗᵢ[ℂ] W(0))
+    (hLf : ∀ v, (Lf v : Jₛ → ℂ) =ᵐ[ν(0)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    {Λ : ℝ} (hΛ : 0 < Λ) (Llift : W(0) →L[ℂ] W(s))
+    (hL : ∀ f, (Llift f : Jₛ → ℂ) =ᵐ[ν(s)] (annulus(Λ)).indicator (f : Jₛ → ℂ))
+    (Ls : FlatW(s) →ₗᵢ[ℂ] W(s))
+    (hLs : ∀ v, (Ls v : Jₛ → ℂ) =ᵐ[ν(s)] fun q ↦ d⁻¹ * (χ q : ℂ)⁻¹ * v (ℓ q))
+    (K : Submodule ℂ W(s)) [K.HasOrthogonalProjection]
+    {m H : ℝ → ℂ} {u : ℝ} (v : FlatL2)
+    (hv : (v : ℝ → ℂ) =ᵐ[volume] fun t ↦ m t * H (t - u)) (G : FlatW(s))
+    (hG : (G : ℝ → ℂ) =ᵐ[volume] fun t ↦ H (t - u)) (hGK : Ls G ∈ K) :
+    ‖((1 : W(s) →L[ℂ] W(s)) - K.starProjection) (Llift (Lf v))‖ ^ 2 ≤
+      ∫ t, (1 + t ^ 2) ^ (s / 2) *
+        ‖1 - (Icc (-Real.log Λ) (Real.log Λ)).indicator m t‖ ^ 2 * ‖H (t - u)‖ ^ 2 := by
+  rw [← sq_norm_annularLift_orderZeroLift_maskedTranslate_sub_eq_indicator τ hτ χ Lf hLf hΛ Llift
+    hL Ls hLs v hv G hG]
+  exact pow_le_pow_left₀ (norm_nonneg _)
+    (norm_one_sub_starProjection_apply_le K (Llift (Lf v)) (Ls G) hGK) 2
 
 /-- Paper: Theorem 12.4.1.1, pp. 515–519. The column bound of the projection defect inside the
 band. With `R = 1 - P` for the orthogonal projection `P` onto a closed subspace `K` of `W(s)`, the
@@ -589,16 +687,15 @@ theorem sq_norm_complement_annularLift_orderZeroLift_maskedTranslate_le {s : ℝ
     (hv : (v : ℝ → ℂ) =ᵐ[volume] fun t ↦ m t * H (t - u)) :
     ‖((1 : W(s) →L[ℂ] W(s)) - K.starProjection) (Llift (Lf v))‖ ^ 2 ≤
       ∫ t, (1 + t ^ 2) ^ (s / 2) * ‖m t‖ ^ 2 * ‖H (t - u)‖ ^ 2 := by
-  rw [← sq_norm_annularLift_orderZeroLift_maskedTranslate_eq τ hτ χ Lf hLf hΛ Llift hL hm0 v hv]
-  have h := norm_one_sub_starProjection_apply_le K (Llift (Lf v)) 0 K.zero_mem
-  rw [sub_zero] at h
-  exact pow_le_pow_left₀ (norm_nonneg _) h 2
+  have h := sq_norm_complement_annularLift_orderZeroLift_maskedTranslate_le_indicator τ hτ χ Lf
+    hLf hΛ Llift hL K v hv
+  rwa [indicator_Icc_neg_eq_self_of_forall_lt_abs hm0] at h
 
 /-- Paper: Theorem 12.4.1.1, pp. 515–519. The column bound of the projection defect on the
 plateau. With `R = 1 - P` for the orthogonal projection `P` onto a closed subspace `K` of `W(s)`,
 if the weighted lift `Ls G` of the unmasked translate `G = H(· - u)` lies in `K` (for the full band,
 `weightedLift_reflected_mem_sLocalFullPWSobolev`), then the column of the masked translate
-`v = m · H(· - u)` satisfies
+`v = m · H(· - u)`, the mask vanishing for `|t| > log Λ`, satisfies
 `‖R Llift (Lf v)‖² ≤ ∫ (1 + t²)^{s/2} ‖1 - m t‖² ‖H(t - u)‖² dt` (`E_out`). -/
 theorem sq_norm_complement_annularLift_orderZeroLift_maskedTranslate_le_of_mem {s : ℝ}
     (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) (χ : PontryaginDual Jₛ)
@@ -614,10 +711,9 @@ theorem sq_norm_complement_annularLift_orderZeroLift_maskedTranslate_le_of_mem {
     (hG : (G : ℝ → ℂ) =ᵐ[volume] fun t ↦ H (t - u)) (hGK : Ls G ∈ K) :
     ‖((1 : W(s) →L[ℂ] W(s)) - K.starProjection) (Llift (Lf v))‖ ^ 2 ≤
       ∫ t, (1 + t ^ 2) ^ (s / 2) * ‖1 - m t‖ ^ 2 * ‖H (t - u)‖ ^ 2 := by
-  rw [← sq_norm_annularLift_orderZeroLift_maskedTranslate_sub_eq τ hτ χ Lf hLf hΛ Llift hL Ls hLs
-    hm0 v hv G hG]
-  exact pow_le_pow_left₀ (norm_nonneg _)
-    (norm_one_sub_starProjection_apply_le K (Llift (Lf v)) (Ls G) hGK) 2
+  have h := sq_norm_complement_annularLift_orderZeroLift_maskedTranslate_le_of_mem_indicator τ hτ χ
+    Lf hLf hΛ Llift hL Ls hLs K v hv G hG hGK
+  rwa [indicator_Icc_neg_eq_self_of_forall_lt_abs hm0] at h
 
 /-- Paper: Theorem 12.4.1.1, pp. 515–519. Lemma 2 of the row and column bounds: the row of the
 projection defect normalized at its centre.
