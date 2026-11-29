@@ -6,6 +6,7 @@ import Mathlib.Analysis.Calculus.Deriv.Star
 import RiemannMasullo.ForMathlib.Analysis.Fourier.PaleyWiener
 public import RiemannMasullo.ForMathlib.Analysis.SpecialFunctions.Gamma.ComplexRateIntegral
 public import Mathlib.Analysis.Fourier.LpSpace
+public import Mathlib.Analysis.Distribution.FourierMultiplier
 
 /-!
 # Decay of reflected profiles under the Tate phase
@@ -18,14 +19,16 @@ times a smooth function whose derivatives are `O((1 + |ξ|) ^ (-2))` has an inve
 decaying faster than every power. The main case is `ψ_p(ξ) = (1 + 2π i ξ) ^ (-p)` with `p ≥ 2`,
 the Fourier transform of the one-sided profile `h_p(t) = 1_{t > 0} t^(p-1) e^(-t) / (p-1)!`
 (`fourier_toLp_oneSidedGammaProfile`), so that `U* h_p` and `U h_p` are rapidly decreasing
-(`reflected_rapidDecay_oneSidedGammaProfile`). These are the decay
+(`reflected_rapidDecay_oneSidedGammaProfile`). The phase has temperate growth, so on Schwartz
+functions `U*` and `U` are Mathlib's Fourier multipliers by the phase and its conjugate, and map
+Schwartz functions to Schwartz functions (`reflected_symm_toLp_schwartz`). These are the decay
 inputs of the cofinal projection comparison on #7354.
 -/
 
 @[expose] public noncomputable section
 
 open Complex Filter Function MeasureTheory Set
-open scoped FourierTransform ContDiff NNReal Topology
+open scoped FourierTransform ContDiff NNReal Topology SchwartzMap
 
 namespace RiemannMasullo
 
@@ -443,6 +446,97 @@ theorem reflected_rapidDecay_oneSidedGammaProfile (χ : PontryaginDual Jₛ)
         Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) t‖ ≤ C :=
   reflected_rapidDecay_of_fourier_eq_zpow χ U hU _ hp
     (fourier_toLp_oneSidedGammaProfile p (by omega)) n
+
+/-- The critical phase `m(ξ) = ρ_S(χ |·|^(1/2 - 2π i ξ))` has temperate growth: it is smooth and its
+`n`th derivative is `O(1 + |ξ|)`. -/
+theorem hasTemperateGrowth_criticalPhase (χ : PontryaginDual Jₛ) :
+    (phase(χ)).HasTemperateGrowth := by
+  refine ⟨contDiff_criticalPhase χ, fun n ↦ ?_⟩
+  obtain ⟨C, hC0, hC⟩ := exists_norm_iteratedDeriv_criticalPhase_le (S := S) χ n
+  obtain ⟨D, hD0, hD⟩ := exists_one_add_log_pow_le_rpow n
+  refine ⟨1, C * D, fun ξ ↦ ?_⟩
+  rw [norm_iteratedFDeriv_eq_norm_iteratedDeriv, Real.norm_eq_abs, pow_one]
+  have h1 : (1 + |ξ|) ^ (1 / 2 : ℝ) ≤ 1 + |ξ| := by
+    calc (1 + |ξ|) ^ (1 / 2 : ℝ) ≤ (1 + |ξ|) ^ (1 : ℝ) :=
+          Real.rpow_le_rpow_of_exponent_le (by linarith [abs_nonneg ξ]) (by norm_num)
+      _ = 1 + |ξ| := Real.rpow_one _
+  calc ‖iteratedDeriv n (phase(χ)) ξ‖ ≤ C * (1 + Real.log (2 + |ξ|)) ^ n := hC ξ
+    _ ≤ C * (D * (1 + |ξ|) ^ (1 / 2 : ℝ)) := by gcongr; exact hD _ (abs_nonneg ξ)
+    _ ≤ C * (D * (1 + |ξ|)) := by gcongr
+    _ = C * D * (1 + |ξ|) := by ring
+
+/-- The conjugate of the critical phase has temperate growth. -/
+theorem hasTemperateGrowth_star_criticalPhase (χ : PontryaginDual Jₛ) :
+    (fun ξ ↦ star (phase(χ) ξ)).HasTemperateGrowth := by
+  refine ⟨Complex.conjCLE.contDiff.comp (contDiff_criticalPhase χ), fun n ↦ ?_⟩
+  obtain ⟨k, C, hC⟩ := (hasTemperateGrowth_criticalPhase χ).2 n
+  refine ⟨k, C, fun ξ ↦ ?_⟩
+  rw [norm_iteratedFDeriv_eq_norm_iteratedDeriv,
+    iteratedDeriv_star_of_contDiff (contDiff_criticalPhase χ) n, norm_star,
+    ← norm_iteratedFDeriv_eq_norm_iteratedDeriv]
+  exact hC ξ
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519, the reflected coordinates of the local trace.
+For `U` as in `reflected_symm_ae_eq_fourierInv`, `U*` agrees on Schwartz functions with Mathlib's
+Fourier multiplier by the critical phase. In particular `U*` maps Schwartz functions to Schwartz
+functions. -/
+theorem reflected_symm_toLp_schwartz (χ : PontryaginDual Jₛ)
+    (U : Lp ℂ 2 (volume : Measure ℝ) ≃ₗᵢ[ℂ] Lp ℂ 2 (volume : Measure ℝ))
+    (hU : ∀ v, ((𝓕 (U v) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase(χ) ξ) * ((𝓕 v : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) ξ)
+    (f : 𝓢(ℝ, ℂ)) :
+    U.symm (f.toLp 2) = (SchwartzMap.fourierMultiplierCLM ℂ (phase(χ)) f).toLp 2 := by
+  have hw : ((𝓕 (f.toLp 2) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume]
+      ((𝓕 f : 𝓢(ℝ, ℂ)) : ℝ → ℂ) := by
+    rw [SchwartzMap.toLp_fourier_eq]
+    exact SchwartzMap.coeFn_toLp (𝓕 f) 2 volume
+  obtain ⟨C, -, hC⟩ := exists_norm_iteratedDeriv_criticalPhase_le (S := S) χ 0
+  have hint : Integrable fun ξ ↦ phase(χ) ξ * ((𝓕 f : 𝓢(ℝ, ℂ)) : ℝ → ℂ) ξ := by
+    refine Integrable.mono' ((𝓕 f).integrable.norm.const_mul C)
+      ((contDiff_criticalPhase χ).continuous.mul (𝓕 f).continuous).aestronglyMeasurable
+      (ae_of_all _ fun ξ ↦ ?_)
+    rw [norm_mul]
+    gcongr
+    simpa only [iteratedDeriv_zero, pow_zero, mul_one] using hC ξ
+  apply Lp.ext
+  refine (reflected_symm_ae_eq_fourierInv χ U hU _ hw hint).trans ?_
+  refine EventuallyEq.trans (Eventually.of_forall fun t ↦ ?_)
+    (SchwartzMap.coeFn_toLp (SchwartzMap.fourierMultiplierCLM ℂ (phase(χ)) f) 2 volume).symm
+  rw [SchwartzMap.fourierMultiplierCLM_apply, SchwartzMap.fourierInv_coe,
+    SchwartzMap.smulLeftCLM_apply (hasTemperateGrowth_criticalPhase χ)]
+  rfl
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519, the reflected coordinates of the local trace.
+For `U` as in `reflected_symm_ae_eq_fourierInv`, `U` agrees on Schwartz functions with Mathlib's
+Fourier multiplier by the conjugate critical phase. In particular `U` maps Schwartz functions to
+Schwartz functions. -/
+theorem reflected_apply_toLp_schwartz (χ : PontryaginDual Jₛ)
+    (U : Lp ℂ 2 (volume : Measure ℝ) ≃ₗᵢ[ℂ] Lp ℂ 2 (volume : Measure ℝ))
+    (hU : ∀ v, ((𝓕 (U v) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase(χ) ξ) * ((𝓕 v : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) ξ)
+    (f : 𝓢(ℝ, ℂ)) :
+    U (f.toLp 2) =
+      (SchwartzMap.fourierMultiplierCLM ℂ (fun ξ ↦ star (phase(χ) ξ)) f).toLp 2 := by
+  have hw : ((𝓕 (f.toLp 2) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume]
+      ((𝓕 f : 𝓢(ℝ, ℂ)) : ℝ → ℂ) := by
+    rw [SchwartzMap.toLp_fourier_eq]
+    exact SchwartzMap.coeFn_toLp (𝓕 f) 2 volume
+  obtain ⟨C, -, hC⟩ := exists_norm_iteratedDeriv_star_criticalPhase_le (S := S) χ 0
+  have hint : Integrable fun ξ ↦ star (phase(χ) ξ) * ((𝓕 f : 𝓢(ℝ, ℂ)) : ℝ → ℂ) ξ := by
+    refine Integrable.mono' ((𝓕 f).integrable.norm.const_mul C)
+      ((Complex.conjCLE.continuous.comp (contDiff_criticalPhase χ).continuous).mul
+        (𝓕 f).continuous).aestronglyMeasurable (ae_of_all _ fun ξ ↦ ?_)
+    rw [norm_mul]
+    gcongr
+    simpa only [iteratedDeriv_zero, pow_zero, mul_one] using hC ξ
+  apply Lp.ext
+  refine (reflected_apply_ae_eq_fourierInv χ U hU _ hw hint).trans ?_
+  refine EventuallyEq.trans (Eventually.of_forall fun t ↦ ?_)
+    (SchwartzMap.coeFn_toLp (SchwartzMap.fourierMultiplierCLM ℂ (fun ξ ↦ star (phase(χ) ξ)) f) 2
+      volume).symm
+  rw [SchwartzMap.fourierMultiplierCLM_apply, SchwartzMap.fourierInv_coe,
+    SchwartzMap.smulLeftCLM_apply (hasTemperateGrowth_star_criticalPhase χ)]
+  rfl
 
 end TatePhase
 
