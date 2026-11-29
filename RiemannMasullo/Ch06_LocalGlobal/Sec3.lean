@@ -1705,64 +1705,6 @@ private theorem globalConverse_normTwist_continuous_jet (s : ℂ) (n : ℕ) :
   rw [hTeq, globalConverse_normTwist_vertical_deriv b a n, hL,
     inv_mul_cancel_left₀ (pow_ne_zero _ Complex.I_ne_zero)]
 
-/-- The order inequalities remove all singularities of the quotient. -/
-private theorem globalConverse_normTwist_factor {f g : ℂ → ℂ} (hf : Differentiable ℂ f)
-    (hg : Differentiable ℂ g) :
-    (∃ u : ℂ → ℂ, Differentiable ℂ u ∧ ∀ z, f z = g z * u z) ↔
-      ∀ z, analyticOrderAt g z ≤ analyticOrderAt f z := by
-  constructor
-  · rintro ⟨u, hu, he⟩ z
-    rw [show f = g * u from funext he, analyticOrderAt_mul (hg.analyticAt z) (hu.analyticAt z)]
-    exact self_le_add_right _ _
-  · intro hord
-    let q := f / g
-    have hq : MeromorphicOn q univ := fun z _ ↦ (hf.analyticAt z).meromorphicAt.div (hg.analyticAt z).meromorphicAt
-    have hdiff : Differentiable ℂ (toMeromorphicNFOn q univ) := by
-      intro z
-      apply AnalyticAt.differentiableAt
-      have hnf := meromorphicNFOn_toMeromorphicNFOn q univ (mem_univ z)
-      apply hnf.meromorphicOrderAt_nonneg_iff_analyticAt.mp
-      rw [meromorphicOrderAt_toMeromorphicNFOn hq (mem_univ z),
-        meromorphicOrderAt_div (hf.analyticAt z).meromorphicAt (hg.analyticAt z).meromorphicAt,
-        (hf.analyticAt z).meromorphicOrderAt_eq, (hg.analyticAt z).meromorphicOrderAt_eq]
-      have hle := hord z
-      generalize analyticOrderAt f z = m at hle ⊢
-      generalize analyticOrderAt g z = n at hle ⊢
-      cases m using ENat.recTopCoe with
-      | top => simp
-      | coe m =>
-        cases n using ENat.recTopCoe with
-        | top => simp at hle
-        | coe n =>
-          exact WithTop.coe_le_coe.mpr (sub_nonneg.mpr (by exact_mod_cast hle : (n : ℤ) ≤ m))
-    refine ⟨_, hdiff, fun z ↦ ?_⟩
-    by_cases hz : g z = 0
-    · have hpos := lt_of_lt_of_le (pos_iff_ne_zero.mpr ((hg.analyticAt z).analyticOrderAt_ne_zero.mpr hz))
-          (hord z)
-      rw [hz, zero_mul]
-      exact (hf.analyticAt z).analyticOrderAt_ne_zero.mp hpos.ne'
-    · rw [toMeromorphicNFOn_eq_toMeromorphicNFAt hq (mem_univ z),
-        toMeromorphicNFAt_eq_self.mpr ((hf.analyticAt z).div (hg.analyticAt z) hz).meromorphicNFAt]
-      exact (mul_div_cancel₀ _ hz).symm
-
-/-- Each vanishing jet is a closed condition in the Schwartz–Bergman topology. -/
-private theorem globalConverse_normTwist_closed {g : ℂ → ℂ}
-    (hg : Differentiable ℂ g) : IsClosed bergmanIdeal(g) := by
-  have hdiff (f : B) : Differentiable ℂ f.val := fun w ↦
-    (f.property.2.1 w (by simp)).differentiableAt (by simp)
-  have hset : bergmanIdeal(g) = ⋂ (z : ℂ) (n : ℕ) (_ : (n : ℕ∞) ≤ analyticOrderAt g z)
-      (i : ℕ) (_ : i < n), {f : B | iteratedDeriv i f.val z = 0} := by
-    ext f
-    simp only [mem_ofPred_eq, mem_iInter, globalConverse_normTwist_factor (hdiff f) hg]
-    apply forall_congr'
-    intro z
-    rw [← ENat.forall_natCast_le_iff_le]
-    simp_rw [natCast_le_analyticOrderAt_iff_iteratedDeriv_eq_zero ((hdiff f).analyticAt z)]
-  rw [hset]
-  exact isClosed_iInter fun z ↦ isClosed_iInter fun n ↦ isClosed_iInter fun _ ↦
-    isClosed_iInter fun i ↦ isClosed_iInter fun _ ↦
-      isClosed_eq (globalConverse_normTwist_continuous_jet z i) continuous_const
-
 /-- The two zeros of the shifted pole polynomial cancel the simple poles of the completion. -/
 private theorem globalConverse_normTwist_regular (χ : U) (t : ℝ)
     (ht : χ₀(χ) = ideleClassNormTwist (1 : U) (shift(t))) :
@@ -2041,7 +1983,7 @@ private theorem globalConverse_normTwist_divides (χ : U) (t : ℝ)
       hEq ⟨s, hs⟩]
     ring
   obtain ⟨hG, hcancel⟩ := globalConverse_normTwist_regular χ t ht
-  apply (globalConverse_normTwist_factor hZ hG).mpr
+  apply (globalConverse_nontrivial_orders hZ hG).mpr
   intro z
   have hle : meromorphicOrderAt G z ≤ meromorphicOrderAt Zf z := by
     by_cases hz : p z = 0
@@ -2965,7 +2907,7 @@ theorem globalConverse_normTwist (χ : U) (t : ℝ)
       ZB.ker = (K(1)).comap (P).subtype := by
   classical
   obtain ⟨M, hval, hrange⟩ := globalConverse_normTwist_linear χ t _hχ
-  have hclosed : IsClosed (Set.range M) := hrange ▸ globalConverse_normTwist_closed
+  have hclosed : IsClosed (Set.range M) := hrange ▸ globalConverse_nontrivial_closed
     (globalConverse_normTwist_regular χ t _hχ).1
   have hB := schwartzBergman_frechet _ isOpen_univ ordConnected_univ univ_nonempty
   have hR := globalConverse_normTwist_frechet_subspace hB M.range hclosed
@@ -4144,37 +4086,6 @@ private theorem globalPrincipalValueConverse_mellin_stage (S : Finset V) (χ : U
   rw [hprod, div_eq_mul_inv, reciprocalPartialHeckeEulerProduct, ← Finset.prod_inv_distrib]
   ring
 
-/-- A finite limit of the pole-cancelled transform gives its contour residue. -/
-private theorem globalPrincipalValueConverse_normTwist_residues_limit (M : ℂ → ℂ) (r c : ℂ)
-    (hm : MeromorphicAt M r)
-    (hl : Tendsto (fun z ↦ (z - r) * M z) (𝓝[≠] r) (𝓝 c)) : complexResidue M r = c := by
-  let H := fun z ↦ (z - r) * M z
-  have hH : MeromorphicAt H r := (analyticAt_id.sub analyticAt_const).meromorphicAt.mul hm
-  let G := toMeromorphicNFAt H r
-  have ha : AnalyticAt ℂ G r := hH.meromorphicOrderAt_nonneg_iff_analyticAt_toMeromorphicNFAt.mp
-    ((tendsto_nhds_iff_meromorphicOrderAt_nonneg hH).mp ⟨c, hl⟩)
-  have hG : H =ᶠ[𝓝[≠] r] G := hH.eq_nhdsNE_toMeromorphicNFAt
-  have hv : G r = c := tendsto_nhds_unique
-    (ha.continuousAt.tendsto.mono_left nhdsWithin_le_nhds) (hl.congr' hG)
-  have he : M =ᶠ[𝓝[≠] r] fun z ↦ G z / (z - r) := by
-    filter_upwards [hG, self_mem_nhdsWithin] with z hz hzr
-    rw [eq_div_iff (sub_ne_zero.mpr hzr)]
-    exact (mul_comm _ _).trans hz
-  calc complexResidue M r = complexResidue (fun z ↦ G z / (z - r)) r := by
-         obtain ⟨R, hR, hball⟩ := Metric.nhdsWithin_basis_ball.eventually_iff.mp he
-         unfold complexResidue Filter.limUnder
-         apply congrArg Filter.lim
-         apply Filter.map_congr
-         filter_upwards [Ioo_mem_nhdsGT hR] with d hd
-         congr 1
-         apply circleIntegral.integral_congr hd.1.le
-         intro z hz
-         have hdist := Metric.mem_sphere.mp hz
-         refine hball ⟨Metric.mem_ball.mpr (hdist.trans_lt hd.2), ?_⟩
-         rintro rfl
-         exact hd.1.ne (by simpa using hdist)
-       _ = c := (complexResidue_div_sub ha).trans hv
-
 /-- Paper: Theorem 6.3.2.2(2), p. 310, equation (6.3.2.22).
 The residues of a principal-value transform are the signed polar evaluations
 times the reciprocal partial Euler product at the respective poles.
@@ -4212,7 +4123,7 @@ theorem globalPrincipalValueConverse_normTwist_residues (S : Finset V) (χ : U) 
           (hc.continuousAt (x := r - shift(t))).tendsto.mono_left (nhdsWithin_le_nhds (s := {r - shift(t)}ᶜ))
       · filter_upwards [self_mem_nhdsWithin] with z hz
         exact fun h ↦ hz (eq_sub_iff_add_eq.mpr h)
-    apply globalPrincipalValueConverse_normTwist_residues_limit _ _ _
+    apply globalConverse_normTwist_meromorphic_exact_residue _ _ _
       ((globalIdelicZFunction_meromorphic _ _) (mem_univ _)).meromorphicAt
     apply ((he.continuousAt.tendsto.mono_left nhdsWithin_le_nhds).mul (hr.comp hadd)).congr'
     filter_upwards [hM.filter_mono (nhdsNE_le_codiscrete _)] with z hz
@@ -4238,38 +4149,6 @@ theorem globalPrincipalValueConverse_mellin (S : Finset V) (χ : U) (f : ℬ) :
     (fun s ↦ Z(PV(S) f, χ, s)) =ᶠ[codiscrete ℂ] (fun s ↦ removal(χ, S) s * Z(f, χ, s)) := by
   exact globalPrincipalValueConverse_mellin_stage S χ f
 
-/-- The real vertical trace differentiates by one factor of I at each step. -/
-private theorem globalPrincipalValueConverse_nontrivial_vertical_deriv (b : B) (a : (univ : Set ℝ))
-    (n : ℕ) (x : ℝ) :
-    iteratedDeriv n (fun y : ℝ ↦ b.val ((a.val : ℂ) + (y : ℂ) * Complex.I)) x =
-      Complex.I ^ n * iteratedDeriv n b.val ((a.val : ℂ) + (x : ℂ) * Complex.I) := by
-  let L (z : ℂ) := (a.val : ℂ) + z * Complex.I
-  have hL (z : ℂ) : HasDerivAt L Complex.I z := by
-    change HasDerivAt (fun w : ℂ ↦ (a.val : ℂ) + w * Complex.I) Complex.I z
-    simpa only [id_eq, one_mul] using
-      ((hasDerivAt_id z).mul_const Complex.I).const_add (a.val : ℂ)
-  have ha : AnalyticOnNhd ℂ b.val univ :=
-    fun z _ ↦ (show Differentiable ℂ b.val from fun w ↦
-      (b.property.2.1 w (by simp)).differentiableAt (by simp)).analyticAt z
-  have hn (k : ℕ) : AnalyticOnNhd ℂ (iteratedDeriv k b.val) univ := by
-    rw [iteratedDeriv_eq_iterate]
-    exact ha.iterated_deriv k
-  change iteratedDeriv n (fun y : ℝ ↦ b.val (L y)) x = Complex.I ^ n * iteratedDeriv n b.val (L x)
-  induction n generalizing x with
-  | zero => simp [iteratedDeriv_zero]
-  | succ k ih =>
-    have hx : L x ∈ univ := mem_univ _
-    have hh : HasDerivAt (iteratedDeriv k b.val) (iteratedDeriv (k + 1) b.val (L x)) (L x) := by
-      rw [iteratedDeriv_succ]
-      exact (hn k (L x) hx).differentiableAt.hasDerivAt
-    have he : (iteratedDeriv k (fun y : ℝ ↦ b.val (L y))) =
-        fun y : ℝ ↦ Complex.I ^ k * iteratedDeriv k b.val (L y) := funext ih
-    have hdiff : HasDerivAt (fun y : ℝ ↦ Complex.I ^ k * iteratedDeriv k b.val (L y))
-        (Complex.I ^ k * (iteratedDeriv (k + 1) b.val (L x) * Complex.I)) x :=
-      (((hh.comp (x : ℂ) (hL x)).comp_ofReal).const_mul (Complex.I ^ k))
-    rw [iteratedDeriv_succ, he]
-    exact hdiff.deriv.trans (by ring)
-
 private theorem globalPrincipalValueConverse_nontrivial_schwartz_deriv_continuous (n : ℕ) :
     Continuous (fun f : SchwartzMap ℝ ℂ ↦ iteratedDeriv n (f : ℝ → ℂ)) := by
   have h (n : ℕ) : ∀ f : SchwartzMap ℝ ℂ,
@@ -4285,82 +4164,6 @@ private theorem globalPrincipalValueConverse_nontrivial_schwartz_deriv_continuou
     continuous_pi fun x ↦ ((continuous_eval_const (F := BoundedContinuousFunction ℝ ℂ) x).comp
       (SchwartzMap.toBoundedContinuousFunctionCLM ℂ ℝ ℂ).continuous)
   exact hc.comp ((SchwartzMap.derivCLM ℂ ℂ).continuous.iterate n)
-
-/-- The Schwartz-line realization of a Bergman function makes each complex jet continuous. -/
-private theorem globalPrincipalValueConverse_nontrivial_continuous_jet (s : ℂ) (n : ℕ) :
-    Continuous (fun b : B ↦ iteratedDeriv n b.val s) := by
-  obtain ⟨T, hT, hE⟩ := schwartzBergman_schwartzLine_topology (univ : Set ℝ) isOpen_univ
-    ordConnected_univ univ_nonempty
-  let a : (univ : Set ℝ) := ⟨s.re, mem_univ _⟩
-  have hL : (a.val : ℂ) + (s.im : ℂ) * Complex.I = s := Complex.re_add_im s
-  have hTeq (b : B) : ⇑(T b a) = fun y : ℝ ↦ b.val ((a.val : ℂ) + (y : ℂ) * Complex.I) := by
-    funext y
-    simpa only [weightedVerticalTrace, pow_zero, one_mul] using hT b a y
-  have hC : Continuous (fun b : B ↦ iteratedDeriv n ((T b a : SchwartzMap ℝ ℂ) : ℝ → ℂ) s.im) :=
-    (continuous_apply s.im).comp ((globalPrincipalValueConverse_nontrivial_schwartz_deriv_continuous n).comp
-      ((continuous_apply a).comp hE.continuous))
-  apply (hC.const_mul ((Complex.I ^ n)⁻¹)).congr
-  intro b
-  rw [hTeq, globalPrincipalValueConverse_nontrivial_vertical_deriv b a n, hL,
-    inv_mul_cancel_left₀ (pow_ne_zero _ Complex.I_ne_zero)]
-
-/-- The order inequalities remove all singularities of the quotient. -/
-private theorem globalPrincipalValueConverse_nontrivial_factor {f g : ℂ → ℂ} (hf : Differentiable ℂ f)
-    (hg : Differentiable ℂ g) :
-    (∃ u : ℂ → ℂ, Differentiable ℂ u ∧ ∀ z, f z = g z * u z) ↔
-      ∀ z, analyticOrderAt g z ≤ analyticOrderAt f z := by
-  constructor
-  · rintro ⟨u, hu, he⟩ z
-    rw [show f = g * u from funext he, analyticOrderAt_mul (hg.analyticAt z) (hu.analyticAt z)]
-    exact self_le_add_right _ _
-  · intro hord
-    let q := f / g
-    have hq : MeromorphicOn q univ := fun z _ ↦ (hf.analyticAt z).meromorphicAt.div (hg.analyticAt z).meromorphicAt
-    have hdiff : Differentiable ℂ (toMeromorphicNFOn q univ) := by
-      intro z
-      apply AnalyticAt.differentiableAt
-      have hnf := meromorphicNFOn_toMeromorphicNFOn q univ (mem_univ z)
-      apply hnf.meromorphicOrderAt_nonneg_iff_analyticAt.mp
-      rw [meromorphicOrderAt_toMeromorphicNFOn hq (mem_univ z),
-        meromorphicOrderAt_div (hf.analyticAt z).meromorphicAt (hg.analyticAt z).meromorphicAt,
-        (hf.analyticAt z).meromorphicOrderAt_eq, (hg.analyticAt z).meromorphicOrderAt_eq]
-      have hle := hord z
-      generalize analyticOrderAt f z = m at hle ⊢
-      generalize analyticOrderAt g z = n at hle ⊢
-      cases m using ENat.recTopCoe with
-      | top => simp
-      | coe m =>
-        cases n using ENat.recTopCoe with
-        | top => simp at hle
-        | coe n =>
-          exact WithTop.coe_le_coe.mpr (sub_nonneg.mpr (by exact_mod_cast hle : (n : ℤ) ≤ m))
-    refine ⟨_, hdiff, fun z ↦ ?_⟩
-    by_cases hz : g z = 0
-    · have hpos := lt_of_lt_of_le (pos_iff_ne_zero.mpr ((hg.analyticAt z).analyticOrderAt_ne_zero.mpr hz))
-          (hord z)
-      rw [hz, zero_mul]
-      exact (hf.analyticAt z).analyticOrderAt_ne_zero.mp hpos.ne'
-    · rw [toMeromorphicNFOn_eq_toMeromorphicNFAt hq (mem_univ z),
-        toMeromorphicNFAt_eq_self.mpr ((hf.analyticAt z).div (hg.analyticAt z) hz).meromorphicNFAt]
-      exact (mul_div_cancel₀ _ hz).symm
-
-/-- Each vanishing jet is a closed condition in the Schwartz–Bergman topology. -/
-private theorem globalPrincipalValueConverse_nontrivial_closed {g : ℂ → ℂ}
-    (hg : Differentiable ℂ g) : IsClosed bergmanIdeal(g) := by
-  have hdiff (f : B) : Differentiable ℂ f.val := fun w ↦
-    (f.property.2.1 w (by simp)).differentiableAt (by simp)
-  have hset : bergmanIdeal(g) = ⋂ (z : ℂ) (n : ℕ) (_ : (n : ℕ∞) ≤ analyticOrderAt g z)
-      (i : ℕ) (_ : i < n), {f : B | iteratedDeriv i f.val z = 0} := by
-    ext f
-    simp only [mem_ofPred_eq, mem_iInter, globalPrincipalValueConverse_nontrivial_factor (hdiff f) hg]
-    apply forall_congr'
-    intro z
-    rw [← ENat.forall_natCast_le_iff_le]
-    simp_rw [natCast_le_analyticOrderAt_iff_iteratedDeriv_eq_zero ((hdiff f).analyticAt z)]
-  rw [hset]
-  exact isClosed_iInter fun z ↦ isClosed_iInter fun n ↦ isClosed_iInter fun _ ↦
-    isClosed_iInter fun i ↦ isClosed_iInter fun _ ↦
-      isClosed_eq (globalPrincipalValueConverse_nontrivial_continuous_jet z i) continuous_const
 
 private theorem globalPrincipalValueConverse_nontrivial_euler_form (χ : PontryaginDual C𝔽) (v : V) :
     (fun z ↦ (finiteHeckeEulerFactor χ v z)⁻¹) = (1 : ℂ → ℂ) ∨
@@ -4563,7 +4366,7 @@ theorem globalPrincipalValueConverse_nontrivial (S : Finset V) (χ : U) (_hχ : 
       rw [hcomp, hmul, ← hval, hx]
       exact (hfact z).symm
   exact ⟨ZB, ⟨hM.isEmbedding.comp IsEmbedding.subtypeVal,
-    hrange.symm ▸ globalPrincipalValueConverse_nontrivial_closed (hE.mul hL)⟩, hcomp, hrange⟩
+    hrange.symm ▸ globalConverse_nontrivial_closed (hE.mul hL)⟩, hcomp, hrange⟩
 
 /-- On a homogeneous component the principal-value map is conjugate to the
 restriction of the ordinary theta operator to its closed isotype. -/
@@ -4930,7 +4733,7 @@ theorem globalPrincipalValueConverse_normTwist_openMap (S : Finset V) (χ : U) (
     globalPrincipalValueConverse_nontrivial_removal_differentiable χ S
   have hR : IsClosed (Set.range ZB) := by
     rw [globalPrincipalValueConverse_normTwist_range S χ t _hχ ZB hZB]
-    exact globalPrincipalValueConverse_nontrivial_closed
+    exact globalConverse_nontrivial_closed
       (hE.mul (globalPrincipalValueConverse_normTwist_range_regular χ t _hχ))
   let vals : ℬ →L[ℂ] ℂ × ℂ := ⟨adelePolarValues, adelePolarValues_continuous⟩
   have hP : IsClosed (pvPolar(S) : Set ℬ) :=

@@ -1746,30 +1746,6 @@ local notation "infiniteModule(" w ")" =>
 -- TODO(paper-gap): The proof of Proposition 5.5.3.1 identifies the weak and
 -- strong dual topologies. The needed claim is equality of closures of linear subspaces.
 
-/-- Point-separating functionals on a Montel space span its strong dual densely,
-since every separating strong-bidual functional is evaluation at a vector. -/
-private theorem finiteEigendistributions_dense_span_of_separating
-    {E I : Type*} [AddCommGroup E] [Module ℂ E] [UniformSpace E]
-    [IsUniformAddGroup E] [ContinuousSMul ℂ E] [PolynormableSpace ℂ E] [T2Space E]
-    [MontelSpace ℂ E] [PolynormableSpace ℂ (StrongDual ℂ E)] (T : I → StrongDual ℂ E)
-    (hsep : ∀ x : E, (∀ i, T i x = 0) → x = 0) :
-    Dense (Submodule.span ℂ (Set.range T) : Set (StrongDual ℂ E)) := by
-  let D := StrongDual ℂ E
-  let : Module ℝ D := Module.restrictScalars ℝ ℂ D
-  let : IsScalarTower ℝ ℂ D := IsScalarTower.restrictScalars ℝ ℂ D
-  let : LocallyConvexSpace ℝ D := (PolynormableSpace.withSeminorms ℂ D).toLocallyConvexSpace
-  let V := (Submodule.span ℂ (Set.range T)).topologicalClosure
-  rw [dense_iff_closure_eq]
-  apply Set.eq_univ_of_forall
-  intro l
-  by_contra hl
-  obtain ⟨φ, hφ, hv⟩ := exists_dual_eq_zero_on_submodule_of_notMem V
-    (Submodule.span ℂ (Set.range T)).isClosed_topologicalClosure hl
-  obtain ⟨x, rfl⟩ := surjective_strongBidual_eval φ
-  have hx : x = 0 := hsep x (fun i ↦ hv (T i)
-    ((Submodule.span ℂ (Set.range T)).le_topologicalClosure (Submodule.subset_span (Set.mem_range_self i))))
-  exact hφ (by change l x = 0; rw [hx, map_zero])
-
 /-- Convergent multiplicative integrals separate finite-place tests: character
 uniqueness recovers the test off zero, and continuity recovers its value at zero. -/
 private theorem finiteEigendistributions_dense_span_separating
@@ -1826,33 +1802,9 @@ theorem finiteEigendistributions_dense_span (v : HeightOneSpectrum (𝓞 F)) :
       {T : StrongDual ℂ E | ∃ c : QuasiCharacter Kˣ,
         T ∈ schwartzBruhatEigendistributions c} := Subtype.range_coe_subtype
   rw [← hi]
-  exact finiteEigendistributions_dense_span_of_separating (fun T : I ↦ T.val)
+  exact dense_span_of_separating_strongDual (fun T : I ↦ T.val)
     (fun f hf ↦ finiteEigendistributions_dense_span_separating v f
       (fun T hT ↦ hf ⟨T, hT⟩))
-
-/-- Point-separating functionals on a Montel space span its strong dual densely,
-since every separating strong-bidual functional is evaluation at a vector. -/
-private theorem infiniteEigendistributions_dense_span_of_separating
-    {E I : Type*} [AddCommGroup E] [Module ℂ E] [UniformSpace E]
-    [IsUniformAddGroup E] [ContinuousSMul ℂ E] [PolynormableSpace ℂ E] [T2Space E]
-    [MontelSpace ℂ E] [PolynormableSpace ℂ (StrongDual ℂ E)] (T : I → StrongDual ℂ E)
-    (hsep : ∀ x : E, (∀ i, T i x = 0) → x = 0) :
-    Dense (Submodule.span ℂ (Set.range T) : Set (StrongDual ℂ E)) := by
-  let D := StrongDual ℂ E
-  let : Module ℝ D := Module.restrictScalars ℝ ℂ D
-  let : IsScalarTower ℝ ℂ D := IsScalarTower.restrictScalars ℝ ℂ D
-  let : LocallyConvexSpace ℝ D := (PolynormableSpace.withSeminorms ℂ D).toLocallyConvexSpace
-  let V := (Submodule.span ℂ (Set.range T)).topologicalClosure
-  rw [dense_iff_closure_eq]
-  apply Set.eq_univ_of_forall
-  intro l
-  by_contra hl
-  obtain ⟨φ, hφ, hv⟩ := exists_dual_eq_zero_on_submodule_of_notMem V
-    (Submodule.span ℂ (Set.range T)).isClosed_topologicalClosure hl
-  obtain ⟨x, rfl⟩ := surjective_strongBidual_eval φ
-  have hx : x = 0 := hsep x (fun i ↦ hv (T i)
-    ((Submodule.span ℂ (Set.range T)).le_topologicalClosure (Submodule.subset_span (Set.mem_range_self i))))
-  exact hφ (by change l x = 0; rw [hx, map_zero])
 
 /-- Vanishing on every infinite-place eigendistribution forces all convergent
 Mellin integrals on the line of real part one to vanish. -/
@@ -1942,7 +1894,7 @@ theorem infiniteEigendistributions_dense_span (w : InfinitePlace F) :
       {T : StrongDual ℂ E | ∃ c : QuasiCharacter Kˣ,
         T ∈ schwartzBruhatEigendistributions c} := Subtype.range_coe_subtype
   rw [← hi]
-  exact infiniteEigendistributions_dense_span_of_separating (fun T : I ↦ T.val)
+  exact dense_span_of_separating_strongDual (fun T : I ↦ T.val)
     (fun f hf ↦ infiniteEigendistributions_dense_span_separating w f
       (fun T hT ↦ hf ⟨T, hT⟩))
 
@@ -2192,141 +2144,6 @@ private theorem infiniteEigendistributions_component_closedSpan_orbits
       (InfinitePlace.Completion.isometryEquivComplexOfIsComplex hc).continuous Φ hΦ hval
       id continuous_id f
 
-/-- Normalized compact averaging on tests induces a projection on functionals with
-prescribed weight. Both action conventions are recorded explicitly. -/
-private theorem infiniteEigendistributions_component_closedSpan_projection
-    {G E : Type*} [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G]
-    [CompactSpace G] [T2Space G] [MeasurableSpace G] [BorelSpace G]
-    [AddCommGroup E] [Module ℂ E] [UniformSpace E] [IsUniformAddGroup E] [T2Space E]
-    [ContinuousSMul ℂ E] [LocallyConvexSpace ℝ E] [QuasiCompleteSpace ℂ E]
-    [SeparatingDual ℂ E]
-    (μ : MeasureTheory.Measure G) [μ.IsHaarMeasure]
-    (ρ : G →* (E →L[ℂ] E)) (hρ : Continuous fun p : G × E ↦ ρ p.1 p.2)
-    (ω : PontryaginDual G) :
-    ∃ P : E →L[ℂ] E,
-      (∀ g x, P (ρ g x) = (ω g : ℂ) • P x) ∧
-      (∀ g x, ρ g (P x) = (ω g : ℂ) • P x) ∧
-      ∀ T : StrongDual ℂ E, (∀ g x, T (ρ g x) = (ω g : ℂ) * T x) → T.comp P = T := by
-  let A (g : G) := star (ω g : ℂ) • ρ g
-  have hA : Continuous (fun p : G × E ↦ A p.1 p.2) :=
-    (show Continuous (fun p : G × E ↦ star (ω p.1 : ℂ)) from by fun_prop).smul hρ
-  obtain ⟨P, hP, -⟩ := existsUnique_pettisIntegral_continuousFamily μ isCompact_univ
-    (MeasureTheory.ae_of_all _ fun _ ↦ Set.mem_univ _) A hA
-  have hp : IsPettisIsotypicAverageOn μ univ ρ ω P := by
-    simpa only [IsPettisIsotypicAverageOn, MeasureTheory.Measure.restrict_univ, A, smul_apply] using hP
-  have hleft (g : G) (x : E) : ρ g (P x) = (ω g : ℂ) • P x :=
-    (mem_actionIsotype ρ ω _).mp (compactActionAverage_mem_isotype μ ρ ω P hp x) g
-  have hcomm (g : G) (x : E) : P (ρ g x) = ρ g (P x) := by
-    apply (SeparatingDual.eq_iff_forall_dual_eq (R := ℂ)).mpr
-    intro T
-    rw [compactActionAverage_dual_apply μ ρ ω P hp]
-    have h := compactActionAverage_dual_apply μ ρ ω P hp x (T.comp (ρ g))
-    refine Eq.trans ?_ h.symm
-    apply MeasureTheory.integral_congr_ae
-    filter_upwards [] with k
-    change star (ω k : ℂ) * T (ρ k (ρ g x)) = star (ω k : ℂ) * T (ρ g (ρ k x))
-    rw [← mul_apply_eq_comp, ← map_mul, mul_comm k g, map_mul, mul_apply_eq_comp]
-  let m : ℂ := μ.real univ
-  have hm : m ≠ 0 := by
-    change (μ.real univ : ℂ) ≠ 0
-    exact_mod_cast (MeasureTheory.measureReal_univ_pos (μ := μ)).ne'
-  refine ⟨m⁻¹ • P, ?_, ?_, ?_⟩
-  · intro g x
-    change m⁻¹ • P (ρ g x) = (ω g : ℂ) • (m⁻¹ • P x)
-    rw [hcomm, hleft, smul_comm]
-  · intro g x
-    change ρ g (m⁻¹ • P x) = (ω g : ℂ) • (m⁻¹ • P x)
-    rw [map_smul, hleft, smul_comm]
-  · intro T hT
-    ext x
-    have hfix : T (P x) = m * T x := by
-      rw [compactActionAverage_dual_apply μ ρ ω P hp]
-      simp [hT, ← Circle.coe_inv_eq_conj, m, Complex.real_smul]
-    change T (m⁻¹ • P x) = T x
-    rw [map_smul, hfix, smul_eq_mul, ← mul_assoc, inv_mul_cancel₀ hm, one_mul]
-
-/-- A continuous projection carries a dense generating family to a dense family
-in its closed fixed subspace. -/
-private theorem infiniteEigendistributions_component_closedSpan_image
-    {D : Type*} [AddCommGroup D] [Module ℂ D] [TopologicalSpace D]
-    (A B : Set D) (R : Submodule ℂ D) (Q : D →L[ℂ] D)
-    (hd : Dense (Submodule.span ℂ A : Set D)) (hR : IsClosed (R : Set D))
-    (hB : B ⊆ R) (hQ : ∀ T ∈ A, Q T ∈ Submodule.span ℂ B)
-    (hfix : ∀ T ∈ R, Q T = T) :
-    closure (Submodule.span ℂ B : Set D) = R := by
-  have hm : Submodule.span ℂ A ≤ (Submodule.span ℂ B).comap Q.toLinearMap :=
-    Submodule.span_le.mpr hQ
-  have hrange : Set.range Q ⊆ closure (Submodule.span ℂ B : Set D) :=
-    (Q.continuous.range_subset_closure_image_dense hd).trans
-      (closure_mono (by rintro _ ⟨T, hT, rfl⟩; exact hm hT))
-  refine subset_antisymm (closure_minimal (Submodule.span_le.mpr hB) hR) ?_
-  intro T hT
-  exact (hfix T hT) ▸ hrange (Set.mem_range_self T)
-
-/-- Applying the test projection to a dense eigenfamily selects exactly the
-weights with the prescribed restriction to the subgroup. -/
-private theorem infiniteEigendistributions_component_closedSpan_eigenprojection
-    {H E : Type*} [CommGroup H] [TopologicalSpace H]
-    [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
-    [IsTopologicalAddGroup E] [ContinuousSMul ℂ E]
-    (ρ : H →* (E →L[ℂ] E)) (N : Subgroup H) (η : PontryaginDual N)
-    (P : E →L[ℂ] E)
-    (hleft : ∀ (g : N) (x : E), ρ g.val (P x) = (η g : ℂ) • P x)
-    (hfix : ∀ T : StrongDual ℂ E,
-      (∀ (g : N) (x : E), T (ρ g.val x) = (η g : ℂ) * T x) → T.comp P = T)
-    (hd : Dense (Submodule.span ℂ {T : StrongDual ℂ E | ∃ c : QuasiCharacter H,
-      ∀ (g : H) (x : E), T (ρ g x) = c g * T x} : Set (StrongDual ℂ E))) :
-    closure (Submodule.span ℂ {T : StrongDual ℂ E | ∃ c : QuasiCharacter H,
-      (∀ g : N, c g.val = (η g : ℂ)) ∧
-      (∀ (g : H) (x : E), T (ρ g x) = c g * T x)} : Set (StrongDual ℂ E)) =
-      {T | ∀ (g : N) (x : E), T (ρ g.val x) = (η g : ℂ) * T x} := by
-  classical
-  let D := StrongDual ℂ E
-  let Q : D →L[ℂ] D := ContinuousLinearMap.precomp ℂ P
-  let R : Submodule ℂ D :=
-    { carrier := {T | ∀ g : N, ∀ f : E, T (ρ g.val f) = (η g : ℂ) * T f}
-      zero_mem' := by simp
-      add_mem' := by
-        intro T U hT hU g f
-        change T (ρ g.val f) + U (ρ g.val f) = (η g : ℂ) * (T f + U f)
-        rw [hT, hU, mul_add]
-      smul_mem' := by
-        intro a T hT g f
-        change a * T (ρ g.val f) = (η g : ℂ) * (a * T f)
-        rw [hT, mul_left_comm] }
-  have hR : IsClosed (R : Set D) := by
-    change IsClosed {T : D | ∀ g : N, ∀ f : E, T (ρ g.val f) = (η g : ℂ) * T f}
-    simp only [ofPred_forall]
-    exact isClosed_iInter fun g ↦ isClosed_iInter fun f ↦ isClosed_eq
-      (continuous_eval_const (ρ g.val f)) (continuous_const.mul (continuous_eval_const f))
-  let A := {T : D | ∃ c : QuasiCharacter H, ∀ g : H, ∀ x : E, T (ρ g x) = c g * T x}
-  let B := {T : D | ∃ c : QuasiCharacter H,
-    (∀ g : N, c g.val = (η g : ℂ)) ∧ (∀ g : H, ∀ x : E, T (ρ g x) = c g * T x)}
-  have hB : B ⊆ R := by
-    rintro T ⟨c, hc, hT⟩ g f
-    exact (hT g.val f).trans (congrArg (· * T f) (hc g))
-  have hQ : ∀ T ∈ A, Q T ∈ Submodule.span ℂ B := by
-    rintro T ⟨c, hT⟩
-    by_cases hc : ∀ g : N, c g.val = (η g : ℂ)
-    · have he : Q T = T := hfix T (hB ⟨c, hc, hT⟩)
-      rw [he]
-      exact Submodule.subset_span ⟨c, hc, hT⟩
-    · push Not at hc
-      obtain ⟨g, hg⟩ := hc
-      have he : Q T = 0 := by
-        ext f
-        have hv := hT g.val (P f)
-        change T (ρ g.val (P f)) = c g.val * T (P f) at hv
-        rw [hleft, map_smul, smul_eq_mul] at hv
-        have hz : (c g.val - (η g : ℂ)) * T (P f) = 0 := by
-          rw [sub_mul, ← hv, sub_self]
-        exact (mul_eq_zero.mp hz).resolve_left (sub_ne_zero.mpr hg)
-      rw [he]
-      exact Submodule.zero_mem _
-  change closure (Submodule.span ℂ B : Set D) = (R : Set D)
-  exact infiniteEigendistributions_component_closedSpan_image A B R Q
-    hd hR hB hQ (fun T hT ↦ hfix T hT)
-
 
 /-- Paper: Proposition 5.5.3.1, p. 281.
 At an infinite place the closed span of eigendistributions with prescribed norm-one
@@ -2393,9 +2210,9 @@ theorem infiniteEigendistributions_component_closedSpan (w : InfinitePlace F)
     let η : PontryaginDual N := PontryaginDual.map ⟨N.subtype, continuous_subtype_val⟩ ω
     let μ := MeasureTheory.Measure.haar (G := N)
     obtain ⟨P, -, hleft, hfix⟩ :=
-      infiniteEigendistributions_component_closedSpan_projection μ ρN hρN η
+      finiteEigendistributions_component_closedSpan_projection μ ρN hρN η
     with_unfolding_all
-      exact infiniteEigendistributions_component_closedSpan_eigenprojection ρ N η P hleft hfix
+      exact finiteEigendistributions_component_closedSpan_eigenprojection ρ N η P hleft hfix
         (infiniteEigendistributions_dense_span w)
 
 

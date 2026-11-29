@@ -963,8 +963,7 @@ theorem mem_strongCoprimalityDifferenceRange (ω : PontryaginDual C₁) (S : Fin
     (strongCoprimalityDifference_zero S π) h
 
 /-- The comparison denominator is an expanding difference-product range, whose quotient
-is separable, nuclear, and Fréchet. It repeats `strongCoprimalityPrimaryQuotient_decay`, which is
-declared after `strongCoprimality` and so is out of its reach. -/
+is separable, nuclear, and Fréchet. -/
 private theorem strongCoprimality_decayQuotient (ω : PontryaginDual C₁) (S : Finset V)
     (π : (v : V) → (v.adicCompletion F)ˣ)
     (hπ : ∀ v ∈ S, Valuation.IsUniformizer
@@ -1104,8 +1103,7 @@ private theorem strongCoprimality_quotientEquiv {X Y : Type*}
 
 open MeasureTheory in
 /-- Translation of an isotypic function along a right inverse of the norm multiplies its
-Mellin integral by the value of the Mellin character at the translating element. It repeats
-`strongCoprimality_bezout_translate`, which is declared after `strongCoprimality`. -/
+Mellin integral by the value of the Mellin character at the translating element. -/
 private theorem strongCoprimality_mem_differenceRange_iff_translate {G : Type*} [CommGroup G]
     (m : G →* ℝ≥0ˣ) (σ : ℝ≥0ˣ →* G) (hσ : RightInverse σ m)
     (c : G →* ℂ) (u : G → ℂ)
@@ -1124,8 +1122,7 @@ private theorem strongCoprimality_mem_differenceRange_iff_translate {G : Type*} 
   have hn : c (σ (m g)) ≠ 0 := ((Group.isUnit _).map c).ne_zero
   field_simp
 
-/-- The Mellin character of a uniformizer gives the single-place Euler polynomial. It repeats
-`strongCoprimality_bezout_factor`, which is declared after `strongCoprimality`. -/
+/-- The Mellin character of a uniformizer gives the single-place Euler polynomial. -/
 private theorem strongCoprimality_mem_differenceRange_iff_factor (χ : U) (v : V)
     (u : (v.adicCompletion F)ˣ) (hu : Valued.v.IsUniformizer (u : v.adicCompletion F))
     (hv : (ideleClassNormTwist χ 0).IsUnramifiedAt v) (s : ℂ) :
@@ -1145,8 +1142,7 @@ private theorem strongCoprimality_mem_differenceRange_iff_factor (χ : U) (v : V
 
 open MeasureTheory in
 /-- The Mellin model of the decay isotype takes an unramified difference product to
-multiplication by its reciprocal Euler polynomial. It repeats
-`strongCoprimality_bezout_difference`, which is declared after `strongCoprimality`. -/
+multiplication by its reciprocal Euler polynomial. -/
 private theorem strongCoprimality_mem_differenceRange_iff_mellin (χ : U)
     (τ : ℝ≥0ˣ →ₜ* I𝔽) (hτ : RightInverse τ (ideleNorm F))
     (S : Finset V) (π : (v : V) → (v.adicCompletion F)ˣ)
@@ -2595,40 +2591,6 @@ private theorem strongCoprimalityPrimaryQuotient_lift (ω : PontryaginDual C₁)
   change u.val / σ ((ideleClassNorm F) u.val) = u.val
   rw [u.property, map_one, div_one]
 
-/-- The comparison denominator is an expanding difference-product range, whose quotient
-is separable, nuclear, and Fréchet. -/
-private theorem strongCoprimalityPrimaryQuotient_decay (ω : PontryaginDual C₁) (S : Finset V)
-    (π : (v : V) → (v.adicCompletion F)ˣ)
-    (hπ : ∀ v ∈ S, Valuation.IsUniformizer
-      (Valued.v : Valuation (v.adicCompletion F) (WithZero (Multiplicative ℤ))) (π v).val) :
-    let X := StrongCoprimalityDecaySpace ω ⧸ strongCoprimalityDifferenceRange ω S π
-    TopologicalSpace.SeparableSpace X ∧ IsNuclearTVS X ∧ IsFrechetTVS X := by
-  classical
-  have hmod := strongCoprimalityNorm_isModulation_surjective (F := F)
-  let a := fun v : V ↦ (IdeleClassGroup.ofAdicCompletion (𝓞 F) F v (π v))⁻¹
-  let gs := S.toList.map a
-  have hgs : ∀ g ∈ gs, 1 < (m𝔽 g).val := by
-    rintro g hg
-    obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hg
-    have hu := hπ v (Finset.mem_toList.mp hv)
-    change (1 : ℝ≥0) < ((ideleClassNorm F ((IdeleClassGroup.ofAdicCompletion (𝓞 F) F v (π v))⁻¹)).val)
-    rw [map_inv, ideleClassNorm_ofAdicCompletion]
-    rw [Units.coe_map_inv]
-    change (1 : ℝ≥0) < ‖((π v)⁻¹).val‖₊
-    apply NNReal.coe_lt_coe.mp
-    simp only [NNReal.coe_one, coe_nnNorm, Units.val_inv_eq_inv_val, norm_inv]
-    rw [norm_uniformizer_adicCompletion v _ hu, inv_inv]
-    exact_mod_cast HeightOneSpectrum.one_lt_absNorm v
-  have heq : strongCoprimalityDifferenceRange ω S π =
-      fullDecayDifferenceRange m𝔽 hmod.1 hmod.2 ω gs := by
-    rw [fullDecayDifferenceRange_eq_span]
-    unfold strongCoprimalityDifferenceRange
-    congr 1
-    ext h
-    simp only [gs, List.foldr_map, a, strongCoprimalityDifference]
-  rw [heq]
-  exact modulatedIsotypicDifferenceProduct_quotient m𝔽 hmod.1 hmod.2 ω gs hgs
-
 /-- The strong-coprimality equivalence transfers the nuclear Fréchet structure from its
 difference quotient. -/
 private theorem strongCoprimalityPrimaryQuotient_character (χ : U) (S : Finset V) :
@@ -2642,7 +2604,7 @@ private theorem strongCoprimalityPrimaryQuotient_character (χ : U) (S : Finset 
       (Valued.v : Valuation (v.adicCompletion F) (WithZero (Multiplicative ℤ))) (π v).val :=
     (h v).choose_spec
   let T := S.filter (fun v ↦ (ideleClassNormTwist χ 0).IsUnramifiedAt v)
-  have hp := strongCoprimalityPrimaryQuotient_decay ω(χ) T π (fun v _ ↦ hπ v)
+  have hp := strongCoprimality_decayQuotient ω(χ) T π (fun v _ ↦ hπ v)
   let e := (strongCoprimality χ S π (fun v _ ↦ hπ v)).choose
   have ht := separable_nuclear_frechet_of_equiv e.symm hp
   exact ⟨ht.2.2, ht.2.1⟩
@@ -4519,115 +4481,7 @@ theorem strongCoprimalityPrimaryQuotient_strongDual_subquotient (ω : Pontryagin
 -- announced on p. 374 and at the start of Chapter 8 on p. 381.
 
 open MeasureTheory in
-/-- Translation of an isotypic function on a norm section multiplies its Mellin integral
-by the value of the Mellin character at the translating element. -/
-private theorem strongCoprimality_bezout_translate {G : Type*} [CommGroup G]
-    (m : G →* ℝ≥0ˣ) (σ : ℝ≥0ˣ →* G) (hσ : RightInverse σ m)
-    (c : G →* ℂ) (u : G → ℂ)
-    (hu : ∀ (k : m.ker) x, u (k.val⁻¹ * x) = c k.val * u x) (g : G) :
-    (∫ t, u (g⁻¹ * σ t) * c (σ t) ∂positiveRealHaar) =
-      c g * ∫ t, u (σ t) * c (σ t) ∂positiveRealHaar := by
-  let : BorelSpace ℝ≥0ˣ := borelSpace_units_of_continuousInv₀ ℝ≥0
-  let : positiveRealHaar.IsHaarMeasure := RiemannMasullo.positiveRealHaar_isHaarMeasure
-  let k : m.ker := ⟨g / σ (m g), by rw [MonoidHom.mem_ker, map_div, hσ, div_self']⟩
-  rw [← integral_mul_left_eq_self (μ := positiveRealHaar)
-    (fun t ↦ u (g⁻¹ * σ t) * c (σ t)) (m g), ← integral_const_mul]
-  apply integral_congr_ae (.of_forall fun t ↦ ?_)
-  have he : g⁻¹ * σ (m g * t) = k.val⁻¹ * σ t := by
-    simp [k, map_mul, div_eq_mul_inv, mul_comm, mul_left_comm]
-  rw [he, hu, map_mul, map_mul, show c k.val = c (g / σ (m g)) from rfl, map_div]
-  have hn : c (σ (m g)) ≠ 0 := ((Group.isUnit _).map c).ne_zero
-  field_simp
-
-/-- The Mellin character of a uniformizer gives the single-place Euler polynomial. -/
-private theorem strongCoprimality_bezout_factor (χ : U) (v : V) (u : (v.adicCompletion F)ˣ)
-    (hu : Valued.v.IsUniformizer (u : v.adicCompletion F))
-    (hv : (ideleClassNormTwist χ 0).IsUnramifiedAt v) (s : ℂ) :
-    1 - ideleClassNormTwist χ s (IdeleClassGroup.ofAdicCompletion (𝓞 F) F v u) =
-      (finiteHeckeEulerFactor χ v s)⁻¹ := by
-  rw [finiteHeckeEulerFactor, ite_eq_left hv, inv_inv, hv.localValue_eq u hu,
-    HeckeCharacter.restrict, MulChar.ofUnitHom_coe]
-  let g := IdeleClassGroup.ofAdicCompletion (𝓞 F) F v u
-  change 1 - (χ g : ℂ) * ((((ideleClassNorm F g).val : ℝ) : ℂ) ^ s) =
-    1 - ((χ g : ℂ) * ((((ideleClassNorm F g).val : ℝ) : ℂ) ^ (0 : ℂ))) *
-      (v.asIdeal.absNorm : ℂ) ^ (-s)
-  have hn : (((ideleClassNorm F g).val : ℝ)) = (v.asIdeal.absNorm : ℝ)⁻¹ :=
-    (congrArg (fun t : ℝ≥0ˣ ↦ (t.val : ℝ)) (ideleClassNorm_ofAdicCompletion F v u)).trans
-      (norm_uniformizer_adicCompletion v _ hu)
-  rw [hn, Complex.cpow_zero, mul_one, Complex.ofReal_inv,
-    Complex.inv_cpow_ofReal_nonneg (Nat.cast_nonneg _), Complex.cpow_neg, Complex.ofReal_natCast]
-
 open MeasureTheory in
-/-- The section Mellin transform takes an unramified difference product to multiplication
-by its reciprocal Euler polynomial. -/
-private theorem strongCoprimality_bezout_difference (χ : U)
-    (τ : ℝ≥0ˣ →ₜ* I𝔽) (hτ : RightInverse τ (ideleNorm F))
-    (S : Finset V) (π : (v : V) → (v.adicCompletion F)ˣ)
-    (hπ : ∀ v ∈ S, Valued.v.IsUniformizer (π v : v.adicCompletion F))
-    (hS : ∀ v ∈ S, (ideleClassNormTwist χ 0).IsUnramifiedAt v)
-    (M : StrongCoprimalityDecaySpace ω(χ) ≃L[ℂ] B)
-    (hM : ∀ (f : StrongCoprimalityDecaySpace ω(χ)) s, (M f).val s =
-      ∫ t : ℝ≥0ˣ, f.val.val (QuotientGroup.mk (τ t)) *
-        ideleClassNormTwist χ s (QuotientGroup.mk (τ t)) ∂positiveRealHaar)
-    (f g : StrongCoprimalityDecaySpace ω(χ))
-    (hg : g.val.val = strongCoprimalityDifference S π f.val.val) (s : ℂ) :
-    (M g).val s = reciprocalPartialHeckeEulerProduct χ S s * (M f).val s := by
-  let σ : ℝ≥0ˣ →* C𝔽 := (QuotientGroup.mk' _).comp τ.toMonoidHom
-  have hσ : RightInverse σ (ideleClassNorm F) := fun t ↦ hτ t
-  let c := ideleClassNormTwist χ s
-  let a (v : V) := IdeleClassGroup.ofAdicCompletion (𝓞 F) F v (π v)
-  let hm := strongCoprimalityNorm_isModulation_surjective (F := F)
-  let D (l : List V) := modulatedIsotypicDifferenceProduct m𝔽 hm.1 hm.2 ω(χ) univ
-    ordConnected_univ (mem_univ (0 : ℝ)) (l.map fun v ↦ (a v)⁻¹)
-  have hsub (v : V) (l : List V) (x : C𝔽) :
-      ((D (v :: l)) f).val.val x = ((D l) f).val.val x - ((D l) f).val.val ((a v)⁻¹ * x) :=
-    modulatedCyclicDifference_apply m𝔽 (a v)⁻¹ hm.1 hm.2 univ ordConnected_univ univ_nonempty
-      ((D l) f).val x
-  have htrans (v : V) (l : List V) : (M ((D (v :: l)) f)).val s =
-      (1 - c (a v)) * (M ((D l) f)).val s := by
-    let z := (D l) f
-    let y := z - (D (v :: l)) f
-    have hy (x : C𝔽) : y.val.val x = z.val.val ((a v)⁻¹ * x) := by
-      change z.val.val x - ((D (v :: l)) f).val.val x = _
-      rw [hsub]
-      ring
-    have hk (k : (ideleClassNorm F).ker) (x : C𝔽) :
-        z.val.val (k.val⁻¹ * x) = c k.val * z.val.val x := by
-      have hh := (mem_modulatedDecayIsotype_iff m𝔽 ω(χ) univ (mem_univ _) z.val).mp z.property k x
-      have hck : c k.val = (χ k.val : ℂ) := by
-        change (χ k.val : ℂ) * ((((ideleClassNorm F k.val).val : ℝ) : ℂ) ^ s) = _
-        rw [k.property]
-        simp
-      rw [hck]
-      exact hh
-    have he : (M y).val s = c (a v) * (M z).val s := by
-      rw [hM, hM]
-      simp only [hy]
-      exact strongCoprimality_bezout_translate (ideleClassNorm F) σ hσ c.toMonoidHom
-        z.val.val hk (a v)
-    rw [show (D (v :: l)) f = z - y from (sub_sub_cancel z ((D (v :: l)) f)).symm, map_sub]
-    change (M z).val s - (M y).val s = _
-    rw [he]
-    ring
-  have hprod (l : List V) (hl : ∀ v ∈ l, v ∈ S) : (M ((D l) f)).val s =
-      ((l.map fun v ↦ (finiteHeckeEulerFactor χ v s)⁻¹).prod) * (M f).val s := by
-    induction l with
-    | nil => rw [List.map_nil, List.prod_nil, one_mul]; rfl
-    | cons v l ih =>
-      have hv := hl v (List.mem_cons_self ..)
-      rw [htrans, strongCoprimality_bezout_factor χ v (π v) (hπ v hv) (hS v hv),
-        ih (fun w hw ↦ hl w (List.mem_cons_of_mem _ hw))]
-      simp [mul_assoc]
-  have hfold (l : List V) (x : C𝔽) : ((D l) f).val.val x =
-      l.foldr (fun v (w : C𝔽 → ℂ) y ↦ w y - w ((a v)⁻¹ * y)) f.val.val x := by
-    induction l generalizing x with
-    | nil => rfl
-    | cons v l ih => exact (hsub v l x).trans (congrArg₂ (· - ·) (ih x) (ih ((a v)⁻¹ * x)))
-  have he : g = (D S.toList) f :=
-    Subtype.ext (Subtype.ext (funext fun x ↦ (congrFun hg x).trans (hfold S.toList x).symm))
-  rw [he, hprod S.toList (fun v hv ↦ Finset.mem_toList.mp hv)]
-  simp [reciprocalPartialHeckeEulerProduct]
-
 /-- Surjectivity of the induced quotient map decomposes each target vector as an image
 vector plus an element of the target denominator. -/
 private theorem strongCoprimality_bezout_decompose {X Y : Type*} [AddCommGroup X] [Module ℂ X]
@@ -4667,7 +4521,7 @@ theorem strongCoprimality_bezout (S : Finset V)
   have ⟨x, hx⟩ := strongCoprimality_bezout_decompose (strongCoprimalityDenominator ω(χ) S)
     (strongCoprimalityDifferenceRange ω(χ) S π) j.toLinearMap e.toLinearEquiv he y
   obtain ⟨z, hz⟩ := (mem_strongCoprimalityDifferenceRange ω(χ) S π (y - j x)).mp hx
-  have hdiff := strongCoprimality_bezout_difference χ τ hτ S π (fun v _ ↦ hπ v) _hS M hM
+  have hdiff := strongCoprimality_mem_differenceRange_iff_mellin χ τ hτ S π (fun v _ ↦ hπ v) _hS M hM
     z (y - j x) hz
   let w := M (j x)
   have hw : w ∈ spectralNuclearityDenominator χ τ hτ 0 := by
