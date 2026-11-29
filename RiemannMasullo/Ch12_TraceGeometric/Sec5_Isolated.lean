@@ -1,8 +1,10 @@
 module
 
 import Mathlib.Analysis.Normed.Group.Tannery
+import Mathlib.Data.Finset.NatDivisors
 import Mathlib.Geometry.Manifold.PartitionOfUnity
 import Mathlib.MeasureTheory.Function.ContinuousMapDense
+import Mathlib.NumberTheory.ArithmeticFunction.VonMangoldt
 import RiemannMasullo.AppC_LCTVS.Sec3a_DenseIntertwinerTrace
 import RiemannMasullo.Ch12_TraceGeometric.Sec5_SharpOrbitalDiagonal
 public import RiemannMasullo.Ch10_TraceSpectral.Sec3_TraceClass
@@ -1439,5 +1441,72 @@ theorem spectralSobolevQuotient_widthTransport_ker_translation (a : ℝ) {α β 
   rw [hintertwine, hx, map_zero]
 
 end GlobalStripTransport
+
+section CenteredPrimeCoefficients
+
+open ArithmeticFunction Finset
+open scoped ArithmeticFunction.Moebius ArithmeticFunction.zeta
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. The rational Möbius expansion of
+a centered prime coefficient. The subtraction contributes only at the unit.
+Deviation: This is the finite coefficient identity for the translated
+radial probe, before using any analytic estimate on the prime terms. -/
+theorem sum_centered_moebius_divisors (n : ℕ) (w w₀ : ℝ) :
+    (∑ a ∈ n.divisors, (μ a : ℝ) * (Real.log (n / a : ℕ) * w - w₀)) =
+      ArithmeticFunction.vonMangoldt n * w - if n = 1 then w₀ else 0 := by
+  have hΛ : (∑ a ∈ n.divisors, (μ a : ℝ) * Real.log (n / a : ℕ)) = ArithmeticFunction.vonMangoldt n := by
+    rw [← Nat.sum_divisorsAntidiagonal (fun a b ↦ (μ a : ℝ) * Real.log (b : ℕ))]
+    change ((μ : ArithmeticFunction ℝ) * ArithmeticFunction.log) n = ArithmeticFunction.vonMangoldt n
+    rw [moebius_mul_log_eq_vonMangoldt]
+  have hμ : (∑ a ∈ n.divisors, (μ a : ℝ)) = if n = 1 then 1 else 0 := by
+    have h : (∑ a ∈ n.divisors, μ a) = if n = 1 then (1 : ℤ) else 0 := by
+      rw [← coe_mul_zeta_apply, moebius_mul_coe_zeta, ArithmeticFunction.one_apply]
+    exact_mod_cast h
+  simp_rw [mul_sub, ← mul_assoc]
+  rw [sum_sub_distrib, ← sum_mul, ← sum_mul, hΛ, hμ]
+  split <;> simp_all
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. When the cofactor is at most the
+inverse cutoff and the prime is above it, only divisors containing that
+prime remain in the rational centered sum.
+Deviation: This is the finite arithmetic sector of the translated probe. -/
+theorem sum_centered_moebius_large_prime_sector {p k Y : ℕ}
+    (hp : p.Prime) (hk : 0 < k) (hkY : k ≤ Y) (hYp : Y < p) (w w₀ : ℝ) :
+    (∑ a ∈ ((p * k).divisors.filter (Y < ·)),
+      (μ a : ℝ) * (Real.log (p * k / a : ℕ) * w - w₀)) =
+      (if k = 1 then w₀ else 0) - ArithmeticFunction.vonMangoldt k * w := by
+  have hcop : p.Coprime k := hp.coprime_iff_not_dvd.mpr
+    fun h ↦ (not_lt_of_ge (Nat.le_of_dvd hk h)) (hkY.trans_lt hYp)
+  classical
+  let f : ℕ → ℝ := fun a ↦
+    if Y < a then (μ a : ℝ) * (Real.log (p * k / a : ℕ) * w - w₀) else 0
+  rw [sum_filter]
+  change (∑ a ∈ (p * k).divisors, f a) = _
+  rw [hcop.divisors_mul, sum_map]
+  change (∑ x ∈ (p.divisors ×ˢ k.divisors).attach, f (x.val.1 * x.val.2)) = _
+  rw [sum_attach (f := fun x : ℕ × ℕ ↦ f (x.1 * x.2)), sum_product, hp.divisors,
+    sum_insert (by simpa using hp.ne_one.symm), sum_singleton]
+  simp only [f]
+  simp only [one_mul]
+  have hsmall : (∑ d ∈ k.divisors,
+      if Y < d then (μ d : ℝ) * (Real.log (p * k / d : ℕ) * w - w₀) else 0) = 0 := by
+    apply sum_eq_zero
+    intro d hd
+    rw [ite_eq_right (not_lt_of_ge ((Nat.le_of_dvd hk (Nat.dvd_of_mem_divisors hd)).trans hkY))]
+  rw [hsmall, zero_add]
+  calc
+    _ = ∑ d ∈ k.divisors, -((μ d : ℝ) * (Real.log (k / d : ℕ) * w - w₀)) := by
+      refine sum_congr rfl fun d hd ↦ ?_
+      have hdpos : 0 < d := Nat.pos_of_mem_divisors hd
+      have hpd : Y < p * d := hYp.trans_le (Nat.le_mul_of_pos_right p hdpos)
+      rw [ite_eq_left hpd, Nat.mul_div_mul_left _ _ hp.pos,
+        isMultiplicative_moebius.map_mul_of_coprime (hcop.of_dvd_right
+          (Nat.dvd_of_mem_divisors hd)), moebius_apply_prime hp]
+      push_cast
+      ring
+    _ = _ := by
+      rw [sum_neg_distrib, sum_centered_moebius_divisors, neg_sub]
+
+end CenteredPrimeCoefficients
 
 end RiemannMasullo.Isolated
