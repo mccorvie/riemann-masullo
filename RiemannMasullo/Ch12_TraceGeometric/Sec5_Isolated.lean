@@ -2,6 +2,7 @@ module
 
 import Mathlib.Geometry.Manifold.PartitionOfUnity
 import RiemannMasullo.Ch10_TraceSpectral.Sec4b_ProjectedKernels
+public import Mathlib.NumberTheory.LSeries.RiemannZeta
 public import RiemannMasullo.Ch12_TraceGeometric.Sec5
 
 /-! # Isolated statements of §12.5
@@ -332,5 +333,94 @@ theorem exists_projectiveKernel_stripTestAction_spectralProjection_iff_support_i
   simp at hx
 
 end KernelLocalization
+
+section PositiveCoefficientModel
+
+/-- The polynomial multiplying the local factor at five in the positive-coefficient model. -/
+def positiveFiveEulerPolynomial (s : ℂ) : ℂ :=
+  1 + 5 * (5 : ℂ) ^ (-s) + 5 * ((5 : ℂ) ^ (-s)) ^ (2 : ℕ)
+
+private theorem positiveFiveEulerPolynomial_mul_cpow_eq (s : ℂ) :
+    (5 : ℂ) ^ s * positiveFiveEulerPolynomial s =
+      (5 : ℂ) ^ s + 5 + (5 : ℂ) ^ (1 - s) := by
+  have h5 : (5 : ℂ) ≠ 0 := by norm_num
+  have hcancel : (5 : ℂ) ^ s * (5 : ℂ) ^ (-s) = 1 := by
+    rw [← Complex.cpow_add _ _ h5, add_neg_cancel, Complex.cpow_zero]
+  have hsub : (5 : ℂ) ^ (1 - s) = 5 * (5 : ℂ) ^ (-s) := by
+    rw [sub_eq_add_neg, Complex.cpow_add _ _ h5, Complex.cpow_one]
+  unfold positiveFiveEulerPolynomial
+  linear_combination (5 + 5 * (5 : ℂ) ^ (-s)) * hcancel - hsub
+
+private theorem positiveFiveEulerPolynomial_has_exterior_zero :
+    ∃ s : ℂ, 1 / 2 < s.re ∧ s.re < 1 ∧ positiveFiveEulerPolynomial s = 0 := by
+  let q : ℝ := Real.sqrt 5
+  let r : ℝ := (5 - q) / 10
+  have hq : q ^ 2 = 5 := Real.sq_sqrt (by norm_num)
+  have hq0 : 0 ≤ q := Real.sqrt_nonneg _
+  have hq2 : 2 < q := by nlinarith
+  have hq3 : q < 3 := by nlinarith
+  have hr : 1 / 5 < r := by dsimp [r]; linarith
+  have hr0 : 0 < r := by linarith
+  have hrq : r < q / 5 := by dsimp [r]; linarith
+  have hl5 : 0 < Real.log 5 := Real.log_pos (by norm_num)
+  have hlogrlo : -Real.log 5 < Real.log r := by
+    have h := Real.log_lt_log (show (0 : ℝ) < 1 / 5 by norm_num) hr
+    rwa [Real.log_div one_ne_zero (by norm_num : (5 : ℝ) ≠ 0), Real.log_one, zero_sub] at h
+  have hlogrhi : Real.log r < -(Real.log 5 / 2) := by
+    have h := Real.log_lt_log hr0 hrq
+    rw [Real.log_div (by positivity) (by norm_num : (5 : ℝ) ≠ 0)] at h
+    change Real.log r < Real.log (Real.sqrt 5) - Real.log 5 at h
+    rw [Real.log_sqrt (by norm_num)] at h
+    linarith
+  let s : ℂ := ((-Real.log r / Real.log 5 : ℝ) : ℂ) +
+    ((Real.pi / Real.log 5 : ℝ) : ℂ) * Complex.I
+  have hsre : s.re = -Real.log r / Real.log 5 := by
+    simp only [s, Complex.add_re, Complex.ofReal_re, Complex.mul_re, Complex.ofReal_im,
+      Complex.I_re, Complex.I_im, mul_zero, zero_mul, sub_zero, add_zero]
+  have hPow : (5 : ℂ) ^ (-s) = -(r : ℂ) := by
+    rw [Complex.cpow_def_of_ne_zero (by norm_num : (5 : ℂ) ≠ 0)]
+    have hlog : Complex.log (5 : ℂ) = (Real.log 5 : ℂ) := by
+      simpa only [Complex.ofReal_ofNat] using (Complex.ofReal_log (x := 5) (by norm_num)).symm
+    rw [hlog]
+    have harg : (Real.log 5 : ℂ) * (-s) = (Real.log r : ℂ) + (Real.pi : ℂ) * Complex.I * (-1) := by
+      simp only [s, Complex.ofReal_div, Complex.ofReal_neg]
+      have h : (Real.log 5 : ℂ) ≠ 0 := by exact_mod_cast hl5.ne'
+      field_simp [h]
+      ring
+    rw [harg, Complex.exp_add, ← Complex.ofReal_exp, Real.exp_log hr0]
+    rw [show (Real.pi : ℂ) * Complex.I * (-1) = -((Real.pi : ℂ) * Complex.I) by ring,
+      Complex.exp_neg, Complex.exp_pi_mul_I]
+    ring
+  refine ⟨s, ?_, ?_, ?_⟩
+  · rw [hsre, lt_div_iff₀ hl5]; linarith
+  · rw [hsre, div_lt_iff₀ hl5]; linarith
+  · rw [positiveFiveEulerPolynomial, hPow]
+    have hreal : (1 : ℝ) + 5 * (-r) + 5 * (-r) ^ 2 = 0 := by
+      dsimp [r]
+      nlinarith
+    exact_mod_cast hreal
+
+/-- The completed model obtained by multiplying zeta's factor at five by
+`1 + 5 * 5^(-s) + 5 * (5^(-s))^2` and inserting the corresponding power of five.
+The uncompleted model has nonnegative Dirichlet coefficients. This model isolates
+which hypotheses can account for the sign of the finite head in §12.5. -/
+def completedPositiveDirichletModel (s : ℂ) : ℂ :=
+  (5 : ℂ) ^ s * positiveFiveEulerPolynomial s * completedRiemannZeta s
+
+/-- The positive-coefficient model satisfies the completed reflection identity. -/
+theorem completedPositiveDirichletModel_one_sub (s : ℂ) :
+    completedPositiveDirichletModel (1 - s) = completedPositiveDirichletModel s := by
+  unfold completedPositiveDirichletModel
+  rw [positiveFiveEulerPolynomial_mul_cpow_eq, positiveFiveEulerPolynomial_mul_cpow_eq,
+    sub_sub_cancel, completedRiemannZeta_one_sub]
+  ring
+
+/-- The modified factor forces an exterior zero of the reflected completed model. -/
+theorem completedPositiveDirichletModel_has_exterior_zero :
+    ∃ s : ℂ, 1 / 2 < s.re ∧ s.re < 1 ∧ completedPositiveDirichletModel s = 0 := by
+  obtain ⟨s, hlo, hhi, hz⟩ := positiveFiveEulerPolynomial_has_exterior_zero
+  exact ⟨s, hlo, hhi, by simp [completedPositiveDirichletModel, hz]⟩
+
+end PositiveCoefficientModel
 
 end RiemannMasullo.Isolated
