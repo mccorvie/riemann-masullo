@@ -2,6 +2,7 @@ module
 
 public import RiemannMasullo.Ch12_TraceGeometric.Sec4_WeightedProjectionDefectLimit
 import RiemannMasullo.ForMathlib.Analysis.SpecialFunctions.MaskedTranslateEnergy
+import RiemannMasullo.Ch12_TraceGeometric.Sec4_DefectRowColumnBounds
 
 /-!
 # The polar-free projection defect at positive Sobolev order
@@ -26,7 +27,7 @@ exponential moment; the moment correction is exponentially small away from the b
 public noncomputable section
 
 open Filter Function IsDedekindDomain MeasureTheory NumberField Set
-open scoped BigOperators ContDiff ENNReal InnerProductSpace NNReal NumberField.AdeleRing
+open scoped BigOperators ContDiff ENNReal FourierTransform InnerProductSpace NNReal NumberField.AdeleRing
   SchwartzMap Topology
 
 namespace RiemannMasullo
@@ -541,5 +542,568 @@ theorem tendsto_hilbertTrace_projectionDefect_of_columnRowBounds_polar
       exact ⟨by positivity, (hfacts i hi).2.2.2.2.2.2.2.2.1 j u⟩
 
 end PolarGeneral
+
+section PolarTatePhase
+
+set_option quotPrecheck false
+
+variable {F : Type*} [Field F] [NumberField F]
+variable {S : Finset (IsDedekindDomain.HeightOneSpectrum (NumberField.RingOfIntegers F))}
+
+local notation "Jₛ" => SIdeleQuotient F S
+local notation "circleToComplex" => (⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ)
+local notation "chartₛ(" χ ")" =>
+  quasiCharacterNormTwist (G := Jₛ) (sIdeleQuotientNorm F S)
+    (isProperMap_sIdeleQuotientNorm F S).continuous ((circleToComplex).comp χ)
+local notation "phase(" χ ")" => fun ξ : ℝ ↦
+  sLocalRhoFactor (chartₛ(χ) ((1 / 2 : ℂ) - ((2 * Real.pi * ξ : ℝ) : ℂ) * Complex.I))
+
+/-- The squared norm of an element of `L²(μ)` is the integral of its squared pointwise norm. -/
+private theorem sq_norm_Lp_two_eq_integral_polar {X : Type*} [MeasurableSpace X]
+    {μ : Measure X} (f : Lp ℂ 2 μ) : ‖f‖ ^ 2 = ∫ u, ‖f u‖ ^ 2 ∂μ := by
+  rw [@norm_sq_eq_re_inner ℂ, MeasureTheory.L2.inner_def, ← integral_re (L2.integrable_inner f f)]
+  exact integral_congr_ae (Eventually.of_forall fun u ↦ inner_self_eq_norm_sq (𝕜 := ℂ) (f u))
+
+/-- A function with an `L²` norm bound `C ≠ ⊤` has square integrable norm, and the integral of
+the square is at most `C.toReal ^ 2`. -/
+private theorem integrable_sq_norm_and_integral_le_of_eLpNorm_le_polar {X : Type*}
+    [MeasurableSpace X] {μ : Measure X} {f : X → ℂ} (hf : AEStronglyMeasurable f μ) {C : ℝ≥0∞}
+    (hC : C ≠ ⊤) (hle : eLpNorm f 2 μ ≤ C) :
+    Integrable (fun x ↦ ‖f x‖ ^ 2) μ ∧ ∫ x, ‖f x‖ ^ 2 ∂μ ≤ C.toReal ^ 2 := by
+  have hmem : MemLp f 2 μ := hle.trans_lt hC.lt_top
+  refine ⟨(memLp_two_iff_integrable_sq_norm hf).mp hmem, ?_⟩
+  have h1 : ‖hmem.toLp f‖ ^ 2 = ∫ x, ‖f x‖ ^ 2 ∂μ := by
+    rw [sq_norm_Lp_two_eq_integral_polar]
+    refine integral_congr_ae ?_
+    filter_upwards [hmem.coeFn_toLp] with x hx
+    rw [hx]
+  rw [← h1, Lp.norm_toLp]
+  have h2 : (eLpNorm f 2 μ).toReal ≤ C.toReal := ENNReal.toReal_mono hC hle
+  exact pow_le_pow_left₀ ENNReal.toReal_nonneg h2 2
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519. The reflected coordinates of the local trace.
+Peetre moments of `U* φ` from `L¹` bounds. Fix `U` as in `reflected_symm_ae_eq_fourierInv` and
+`s : ℝ`, and let `K = ⌈(s+2)/2⌉`. There is `C ≥ 0` such that for every centre `u`, every `D`
+and every square-integrable `φ` whose recentred moments `y ^ i φ(y + u)`, `i ≤ K`, are integrable
+and differentiable with integrable derivatives and
+`∫ ‖y ^ i φ(y + u)‖ + ∫ ‖(y ^ i φ(· + u))'‖ ≤ D`,
+`∫ (1 + (t - u)²)^{(s+2)/2} ‖U* φ (t)‖² dt ≤ C D²`, the integrand being integrable. This is
+`reflected_symm_row_exists_integral_peetre_mul_sq_norm_le` with the row replaced by any profile
+with explicit `L¹` bounds. -/
+theorem reflected_symm_exists_integral_peetre_mul_sq_norm_le_of_bounds (χ : PontryaginDual Jₛ)
+    (U : Lp ℂ 2 (volume : Measure ℝ) ≃ₗᵢ[ℂ] Lp ℂ 2 (volume : Measure ℝ))
+    (hU : ∀ v, ((𝓕 (U v) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase(χ) ξ) * ((𝓕 v : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) ξ)
+    (s : ℝ) :
+    ∃ C, 0 ≤ C ∧ ∀ (u D : ℝ) (φ : ℝ → ℂ) (hφ : MemLp φ 2 volume),
+      (∀ i ≤ ⌈(s + 2) / 2⌉₊, Integrable (fun y : ℝ ↦ y ^ i • φ (y + u))) →
+      (∀ i ≤ ⌈(s + 2) / 2⌉₊, Differentiable ℝ (fun y : ℝ ↦ y ^ i • φ (y + u))) →
+      (∀ i ≤ ⌈(s + 2) / 2⌉₊, Integrable (deriv (fun y : ℝ ↦ y ^ i • φ (y + u)))) →
+      (∀ i ≤ ⌈(s + 2) / 2⌉₊, (∫ y, ‖y ^ i • φ (y + u)‖) +
+        ∫ y, ‖deriv (fun y : ℝ ↦ y ^ i • φ (y + u)) y‖ ≤ D) →
+      Integrable (fun t ↦ (1 + (t - u) ^ 2) ^ ((s + 2) / 2) *
+          ‖((U.symm (hφ.toLp φ) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) t‖ ^ 2) ∧
+        ∫ t, (1 + (t - u) ^ 2) ^ ((s + 2) / 2) *
+          ‖((U.symm (hφ.toLp φ) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) t‖ ^ 2 ≤ C * D ^ 2 := by
+  set K : ℕ := ⌈(s + 2) / 2⌉₊
+  obtain ⟨B₀, hB₀, h₀⟩ := reflected_symm_exists_eLpNorm_centred_pow_mul_le χ U hU 0
+  obtain ⟨B₁, hB₁, h₁⟩ := reflected_symm_exists_eLpNorm_centred_pow_mul_le χ U hU K
+  refine ⟨2 ^ (K - 1) * (B₀.toReal ^ 2 + (B₁.toReal * (K + 1)) ^ 2), by positivity,
+    fun u D φ hφ hi hd hd' hbd ↦ ?_⟩
+  have hD : 0 ≤ D := (by positivity : (0 : ℝ) ≤ (∫ y, ‖y ^ 0 • φ (y + u)‖) +
+    ∫ y, ‖deriv (fun y : ℝ ↦ y ^ 0 • φ (y + u)) y‖).trans (hbd 0 (Nat.zero_le _))
+  -- The sums of the `L¹` bounds.
+  have hsum (j : ℕ) (hj : j ≤ K) :
+      ∑ i ∈ Finset.range (j + 1), ENNReal.ofReal
+        ((∫ y, ‖y ^ i • φ (y + u)‖) + ∫ y, ‖deriv (fun y : ℝ ↦ y ^ i • φ (y + u)) y‖) ≤
+      ENNReal.ofReal ((j + 1) * D) := by
+    rw [← ENNReal.ofReal_sum_of_nonneg (fun i _ ↦ by positivity)]
+    refine ENNReal.ofReal_le_ofReal ?_
+    calc ∑ i ∈ Finset.range (j + 1),
+          ((∫ y, ‖y ^ i • φ (y + u)‖) + ∫ y, ‖deriv (fun y : ℝ ↦ y ^ i • φ (y + u)) y‖)
+        ≤ ∑ _i ∈ Finset.range (j + 1), D :=
+          Finset.sum_le_sum fun i hi' ↦ hbd i ((Nat.lt_succ_iff.mp (Finset.mem_range.mp hi')).trans hj)
+      _ = (j + 1) * D := by rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]; push_cast; ring
+  have hE (j : ℕ) (hj : j ≤ K) (B : ℝ≥0∞) (hB : B ≠ ⊤)
+      (hmomj : eLpNorm (fun t : ℝ ↦ ((2 * Real.pi * (t - u) : ℝ) : ℂ) ^ j *
+          ((U.symm (hφ.toLp φ) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) t) 2 volume ≤
+        B * ∑ i ∈ Finset.range (j + 1), ENNReal.ofReal
+          ((∫ y, ‖y ^ i • φ (y + u)‖) + ∫ y, ‖deriv (fun y : ℝ ↦ y ^ i • φ (y + u)) y‖)) :
+      eLpNorm (fun t : ℝ ↦ ((2 * Real.pi * (t - u) : ℝ) : ℂ) ^ j *
+          ((U.symm (hφ.toLp φ) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) t) 2 volume ≤
+        ENNReal.ofReal (B.toReal * ((j + 1) * D)) := by
+    refine hmomj.trans ?_
+    rw [ENNReal.ofReal_mul ENNReal.toReal_nonneg, ENNReal.ofReal_toReal hB]
+    exact mul_le_mul_of_nonneg_left (hsum j hj) (zero_le (a := B))
+  set g : ℝ → ℂ := ((U.symm (hφ.toLp φ) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) with hg_def
+  have hg : AEStronglyMeasurable g volume := Lp.aestronglyMeasurable _
+  let x (t : ℝ) : ℝ := 2 * Real.pi * (t - u)
+  have hm (j : ℕ) : AEStronglyMeasurable (fun t : ℝ ↦ ((x t : ℝ) : ℂ) ^ j * g t) volume :=
+    (Continuous.aestronglyMeasurable (by fun_prop)).mul hg
+  have hE₀ := hE 0 (Nat.zero_le _) B₀ hB₀ (h₀ u φ hφ (fun i hi' ↦ hi i (by omega))
+    (fun i hi' ↦ hd i (by omega)) (fun i hi' ↦ hd' i (by omega)))
+  have hE₁ := hE K le_rfl B₁ hB₁ (h₁ u φ hφ (fun i hi' ↦ hi i hi')
+    (fun i hi' ↦ hd i hi') (fun i hi' ↦ hd' i hi'))
+  obtain ⟨hi₀, hI₀⟩ := integrable_sq_norm_and_integral_le_of_eLpNorm_le_polar (hm 0)
+    ENNReal.ofReal_ne_top hE₀
+  obtain ⟨hi₁, hI₁⟩ := integrable_sq_norm_and_integral_le_of_eLpNorm_le_polar (hm K)
+    ENNReal.ofReal_ne_top hE₁
+  rw [ENNReal.toReal_ofReal (by positivity)] at hI₀ hI₁
+  have hpt (t : ℝ) : (1 + (t - u) ^ 2) ^ ((s + 2) / 2) * ‖g t‖ ^ 2 ≤
+      2 ^ (K - 1) * (‖((x t : ℝ) : ℂ) ^ 0 * g t‖ ^ 2 + ‖((x t : ℝ) : ℂ) ^ K * g t‖ ^ 2) := by
+    have hpi : (1 : ℝ) ≤ 2 * Real.pi := by linarith [Real.pi_gt_three]
+    have hx2 : (t - u) ^ 2 ≤ x t ^ 2 := by
+      have : x t ^ 2 = (2 * Real.pi) ^ 2 * (t - u) ^ 2 := by simp only [x]; ring
+      rw [this]
+      exact le_mul_of_one_le_left (sq_nonneg _) (one_le_pow₀ hpi)
+    have hbase : (1 : ℝ) ≤ 1 + (t - u) ^ 2 := by nlinarith [sq_nonneg (t - u)]
+    have h1 : (1 + (t - u) ^ 2) ^ ((s + 2) / 2) ≤ (1 + x t ^ 2) ^ K := by
+      calc (1 + (t - u) ^ 2) ^ ((s + 2) / 2) ≤ (1 + (t - u) ^ 2) ^ (K : ℝ) :=
+            Real.rpow_le_rpow_of_exponent_le hbase (Nat.le_ceil _)
+        _ = (1 + (t - u) ^ 2) ^ K := Real.rpow_natCast _ _
+        _ ≤ (1 + x t ^ 2) ^ K := pow_le_pow_left₀ (by positivity) (by linarith) K
+    have h2 : (1 + x t ^ 2) ^ K ≤ 2 ^ (K - 1) * (1 ^ K + (x t ^ 2) ^ K) :=
+      add_pow_le zero_le_one (sq_nonneg _) K
+    have h3 : ‖((x t : ℝ) : ℂ) ^ K * g t‖ ^ 2 = (x t ^ 2) ^ K * ‖g t‖ ^ 2 := by
+      rw [norm_mul, norm_pow, Complex.norm_real, Real.norm_eq_abs, mul_pow, ← pow_mul,
+        ← pow_mul, mul_comm K 2, pow_mul, sq_abs, ← pow_mul]
+    rw [h3, pow_zero, one_mul]
+    calc (1 + (t - u) ^ 2) ^ ((s + 2) / 2) * ‖g t‖ ^ 2
+        ≤ (2 ^ (K - 1) * (1 ^ K + (x t ^ 2) ^ K)) * ‖g t‖ ^ 2 :=
+          mul_le_mul_of_nonneg_right (h1.trans h2) (by positivity)
+      _ = _ := by rw [one_pow]; ring
+  have hdom : Integrable fun t ↦
+      2 ^ (K - 1) * (‖((x t : ℝ) : ℂ) ^ 0 * g t‖ ^ 2 + ‖((x t : ℝ) : ℂ) ^ K * g t‖ ^ 2) :=
+    (hi₀.add hi₁).const_mul _
+  have hmeas : AEStronglyMeasurable (fun t ↦ (1 + (t - u) ^ 2) ^ ((s + 2) / 2) * ‖g t‖ ^ 2)
+      volume :=
+    (Measurable.aestronglyMeasurable (by fun_prop)).mul (hg.norm.pow 2)
+  have hint : Integrable (fun t ↦ (1 + (t - u) ^ 2) ^ ((s + 2) / 2) * ‖g t‖ ^ 2) :=
+    hdom.mono' hmeas (Eventually.of_forall fun t ↦ by
+      rw [Real.norm_of_nonneg (by positivity)]
+      exact hpt t)
+  refine ⟨hint, (integral_mono hint hdom hpt).trans ?_⟩
+  rw [integral_const_mul, integral_add hi₀ hi₁]
+  calc 2 ^ (K - 1) * ((∫ t, ‖((x t : ℝ) : ℂ) ^ 0 * g t‖ ^ 2) +
+        ∫ t, ‖((x t : ℝ) : ℂ) ^ K * g t‖ ^ 2)
+      ≤ 2 ^ (K - 1) * ((B₀.toReal * (((0 : ℕ) + 1 : ℝ) * D)) ^ 2 +
+          (B₁.toReal * (((K : ℕ) + 1 : ℝ) * D)) ^ 2) :=
+        mul_le_mul_of_nonneg_left (add_le_add hI₀ hI₁) (by positivity)
+    _ = 2 ^ (K - 1) * (B₀.toReal ^ 2 + (B₁.toReal * (K + 1)) ^ 2) * D ^ 2 := by push_cast; ring
+
+end PolarTatePhase
+
+section HalflineApproximants
+
+/-- The smooth cutoff `β(n z) (1 - β(z - n))`, `β = Real.smoothTransition`: zero for `z ≤ 0` and
+for `z ≥ n + 1`, one on `[1/n, n]`. -/
+private def halflineCut (n z : ℝ) : ℝ :=
+  Real.smoothTransition (n * z) * (1 - Real.smoothTransition (z - n))
+
+private theorem halflineCut_nonneg (n z : ℝ) : 0 ≤ halflineCut n z :=
+  mul_nonneg (Real.smoothTransition.nonneg _) (sub_nonneg.mpr (Real.smoothTransition.le_one _))
+
+private theorem halflineCut_le_one (n z : ℝ) : halflineCut n z ≤ 1 := by
+  unfold halflineCut
+  have h1 := Real.smoothTransition.le_one (n * z)
+  have h2 := Real.smoothTransition.nonneg (z - n)
+  have h3 := Real.smoothTransition.nonneg (n * z)
+  have h4 := Real.smoothTransition.le_one (z - n)
+  nlinarith
+
+private theorem halflineCut_of_nonpos {n z : ℝ} (hn : 0 ≤ n) (hz : z ≤ 0) :
+    halflineCut n z = 0 := by
+  unfold halflineCut
+  rw [Real.smoothTransition.zero_of_nonpos (mul_nonpos_of_nonneg_of_nonpos hn hz), zero_mul]
+
+private theorem halflineCut_of_le {n z : ℝ} (hz : n + 1 ≤ z) : halflineCut n z = 0 := by
+  unfold halflineCut
+  rw [Real.smoothTransition.one_of_one_le (show (1 : ℝ) ≤ z - n by linarith), sub_self, mul_zero]
+
+private theorem halflineCut_eq_one {n z : ℝ} (h1 : 1 ≤ n * z) (h2 : z ≤ n) :
+    halflineCut n z = 1 := by
+  unfold halflineCut
+  rw [Real.smoothTransition.one_of_one_le h1, Real.smoothTransition.zero_of_nonpos (by linarith),
+    sub_zero, one_mul]
+
+private theorem contDiff_smoothTransition_comp_mul (n : ℝ) :
+    ContDiff ℝ (∞ : ℕ∞ω) (fun z : ℝ ↦ Real.smoothTransition (n * z)) :=
+  (Real.smoothTransition.contDiff (n := ⊤)).comp (contDiff_const.mul contDiff_id)
+
+private theorem contDiff_smoothTransition_comp_sub (n : ℝ) :
+    ContDiff ℝ (∞ : ℕ∞ω) (fun z : ℝ ↦ Real.smoothTransition (z - n)) :=
+  (Real.smoothTransition.contDiff (n := ⊤)).comp (contDiff_id.sub contDiff_const)
+
+private theorem contDiff_halflineCut (n : ℝ) : ContDiff ℝ (∞ : ℕ∞ω) (halflineCut n) :=
+  (contDiff_smoothTransition_comp_mul n).mul
+    (contDiff_const.sub (contDiff_smoothTransition_comp_sub n))
+
+/-- For every `z > 0` the cutoff is eventually one. -/
+private theorem eventually_halflineCut_eq_one {z : ℝ} (hz : 0 < z) :
+    ∀ᶠ n : ℕ in atTop, halflineCut n z = 1 := by
+  filter_upwards [eventually_ge_atTop ⌈max z⁻¹ z⌉₊] with n hn
+  have hn' : max z⁻¹ z ≤ n := (Nat.le_ceil _).trans (by exact_mod_cast hn)
+  refine halflineCut_eq_one ?_ ((le_max_right _ _).trans hn')
+  have h := (le_max_left z⁻¹ z).trans hn'
+  rw [inv_le_iff_one_le_mul₀' hz] at h
+  linarith [mul_comm (n : ℝ) z]
+
+/-- The mass `∫ e^{-z} β(n z) (1 - β(z - n)) dz` of the cutoff profile. -/
+private def halflineMass (n : ℝ) : ℝ := ∫ z, Real.exp (-z) * halflineCut n z
+
+private theorem integrable_exp_neg_indicator_Ioi :
+    Integrable ((Ioi (0 : ℝ)).indicator fun z ↦ Real.exp (-z)) :=
+  (integrableOn_exp_neg_Ioi 0).integrable_indicator measurableSet_Ioi
+
+private theorem integral_exp_neg_indicator_Ioi :
+    ∫ z, (Ioi (0 : ℝ)).indicator (fun z ↦ Real.exp (-z)) z = 1 := by
+  rw [integral_indicator measurableSet_Ioi, integral_exp_neg_Ioi_zero]
+
+private theorem exp_neg_mul_halflineCut_le {n : ℝ} (hn : 0 ≤ n) (z : ℝ) :
+    Real.exp (-z) * halflineCut n z ≤ (Ioi (0 : ℝ)).indicator (fun z ↦ Real.exp (-z)) z := by
+  by_cases hz : 0 < z
+  · rw [indicator_of_mem (show z ∈ Ioi (0 : ℝ) from hz)]
+    exact mul_le_of_le_one_right (Real.exp_pos _).le (halflineCut_le_one n z)
+  · rw [halflineCut_of_nonpos hn (not_lt.mp hz), mul_zero]
+    exact indicator_nonneg (fun _ _ ↦ (Real.exp_pos _).le) z
+
+private theorem tendsto_halflineMass :
+    Tendsto (fun n : ℕ ↦ halflineMass n) atTop (𝓝 1) := by
+  rw [← integral_exp_neg_indicator_Ioi]
+  refine tendsto_integral_of_dominated_convergence _
+    (fun n ↦ (Real.continuous_exp.comp continuous_neg).mul
+      (contDiff_halflineCut n).continuous |>.aestronglyMeasurable)
+    integrable_exp_neg_indicator_Ioi (fun n ↦ Eventually.of_forall fun z ↦ ?_)
+    (Eventually.of_forall fun z ↦ ?_)
+  · rw [Real.norm_of_nonneg (mul_nonneg (Real.exp_pos _).le (halflineCut_nonneg _ _))]
+    exact exp_neg_mul_halflineCut_le (Nat.cast_nonneg n) z
+  · by_cases hz : 0 < z
+    · rw [indicator_of_mem (show z ∈ Ioi (0 : ℝ) from hz)]
+      refine tendsto_const_nhds.congr' ?_
+      filter_upwards [eventually_halflineCut_eq_one hz] with n hn
+      rw [hn, mul_one]
+    · rw [indicator_of_notMem (show z ∉ Ioi (0 : ℝ) from hz)]
+      refine tendsto_const_nhds.congr' (Eventually.of_forall fun n ↦ ?_)
+      change 0 = Real.exp (-z) * halflineCut n z
+      rw [halflineCut_of_nonpos (Nat.cast_nonneg n) (not_lt.mp hz), mul_zero]
+
+/-- The half-line exponential `1_{[0, ∞)}(z) e^{-z/2}`. -/
+private def halflineExp (z : ℝ) : ℝ := (Ici (0 : ℝ)).indicator (fun z ↦ Real.exp (-z / 2)) z
+
+private theorem tendsto_integral_sq_halflineExp_sub :
+    Tendsto (fun n : ℕ ↦ ∫ z, (halflineExp z -
+      halflineCut n z * Real.exp (-z / 2) / halflineMass n) ^ 2) atTop (𝓝 0) := by
+  have hm : ∀ᶠ n : ℕ in atTop, 1 / 2 ≤ halflineMass n :=
+    tendsto_halflineMass.eventually (le_mem_nhds (by norm_num))
+  let bound : ℝ → ℝ := fun z ↦ 9 * (Ioi (0 : ℝ)).indicator (fun z ↦ Real.exp (-z)) z
+  have hbound : Integrable bound := integrable_exp_neg_indicator_Ioi.const_mul 9
+  have hmeasE : Measurable halflineExp :=
+    (Real.continuous_exp.comp (continuous_neg.div_const 2)).measurable.indicator measurableSet_Ici
+  have h0 : ∀ᵐ z : ℝ ∂volume, z ∉ ({0} : Set ℝ) :=
+    measure_eq_zero_iff_ae_notMem.1 (measure_singleton 0)
+  rw [show (0 : ℝ) = ∫ _z : ℝ, (0 : ℝ) by simp]
+  refine tendsto_integral_filter_of_dominated_convergence bound
+    (Eventually.of_forall fun n ↦ ?_) ?_ hbound ?_
+  · exact ((hmeasE.sub (((contDiff_halflineCut n).continuous.mul
+      (Real.continuous_exp.comp (continuous_neg.div_const 2))).div_const _).measurable).pow_const
+      2).aestronglyMeasurable
+  · filter_upwards [hm] with n hn
+    filter_upwards [h0] with z hz0
+    have hc0 := halflineCut_nonneg n z
+    have hc1 := halflineCut_le_one n z
+    have hmpos : 0 < halflineMass n := by linarith
+    by_cases hz : 0 < z
+    · simp only [bound, halflineExp, indicator_of_mem (show z ∈ Ioi (0 : ℝ) from hz),
+        indicator_of_mem (show z ∈ Ici (0 : ℝ) from hz.le)]
+      have he : Real.exp (-z) = Real.exp (-z / 2) * Real.exp (-z / 2) := by
+        rw [← Real.exp_add]; ring_nf
+      have hq : halflineCut n z / halflineMass n ≤ 2 := by
+        rw [div_le_iff₀ hmpos]; linarith
+      have hq0 : 0 ≤ halflineCut n z / halflineMass n := div_nonneg hc0 hmpos.le
+      have hE := (Real.exp_pos (-z / 2)).le
+      rw [Real.norm_eq_abs, abs_pow, he, show halflineCut n z * Real.exp (-z / 2) / halflineMass n =
+        (halflineCut n z / halflineMass n) * Real.exp (-z / 2) by ring]
+      have habs : |Real.exp (-z / 2) - halflineCut n z / halflineMass n * Real.exp (-z / 2)| ≤
+          3 * Real.exp (-z / 2) := by
+        rw [abs_le]; constructor <;> nlinarith
+      calc |Real.exp (-z / 2) - halflineCut n z / halflineMass n * Real.exp (-z / 2)| ^ 2
+          ≤ (3 * Real.exp (-z / 2)) ^ 2 := pow_le_pow_left₀ (abs_nonneg _) habs 2
+        _ = 9 * (Real.exp (-z / 2) * Real.exp (-z / 2)) := by ring
+    · have hzn : z < 0 := lt_of_le_of_ne (not_lt.mp hz) (fun h ↦ hz0 (by simp [h]))
+      simp only [halflineExp, indicator_of_notMem (show z ∉ Ici (0 : ℝ) from not_le.mpr hzn),
+        halflineCut_of_nonpos (Nat.cast_nonneg n) hzn.le, zero_mul, zero_div, sub_zero]
+      have hb0 : 0 ≤ bound z :=
+        mul_nonneg (by norm_num) (indicator_nonneg (fun _ _ ↦ (Real.exp_pos _).le) z)
+      simpa using hb0
+  · filter_upwards [h0] with z hz0
+    by_cases hz : 0 < z
+    · simp only [halflineExp, indicator_of_mem (show z ∈ Ici (0 : ℝ) from hz.le)]
+      have hcont : Tendsto (fun m : ℝ ↦ (Real.exp (-z / 2) - 1 * Real.exp (-z / 2) / m) ^ 2)
+          (𝓝 1) (𝓝 0) := by
+        have h := ((tendsto_const_nhds (x := Real.exp (-z / 2))).sub
+          ((tendsto_const_nhds (x := 1 * Real.exp (-z / 2))).div (tendsto_id (x := 𝓝 (1 : ℝ)))
+            one_ne_zero)).pow 2
+        simpa using h
+      refine (hcont.comp tendsto_halflineMass).congr' ?_
+      filter_upwards [eventually_halflineCut_eq_one hz] with n hn
+      simp only [Function.comp_apply, hn]
+    · have hzn : z < 0 := lt_of_le_of_ne (not_lt.mp hz) (fun h ↦ hz0 (by simp [h]))
+      refine tendsto_const_nhds.congr' (Eventually.of_forall fun n ↦ ?_)
+      simp only [halflineExp, indicator_of_notMem (show z ∉ Ici (0 : ℝ) from not_le.mpr hzn),
+        halflineCut_of_nonpos (Nat.cast_nonneg n) hzn.le, zero_mul, zero_div, sub_zero]
+      norm_num
+
+/-- `y^i e^{-y/2} ≤ 2^i i!` for `y ≥ 0`. -/
+private theorem pow_mul_exp_neg_half_le {i : ℕ} {y : ℝ} (hy : 0 ≤ y) :
+    y ^ i * Real.exp (-y / 2) ≤ 2 ^ i * i.factorial := by
+  have h := Real.pow_div_factorial_le_exp (y / 2) (by linarith) i
+  have hf : (0 : ℝ) < i.factorial := by exact_mod_cast Nat.factorial_pos i
+  rw [div_le_iff₀ hf, div_pow] at h
+  have h2 : y ^ i ≤ 2 ^ i * i.factorial * Real.exp (y / 2) := by
+    have := mul_le_mul_of_nonneg_left h (show (0 : ℝ) ≤ 2 ^ i by positivity)
+    rw [mul_div_cancel₀ _ (by positivity : (2 : ℝ) ^ i ≠ 0)] at this
+    linarith
+  calc y ^ i * Real.exp (-y / 2) ≤ 2 ^ i * i.factorial * Real.exp (y / 2) * Real.exp (-y / 2) :=
+        mul_le_mul_of_nonneg_right h2 (Real.exp_pos _).le
+    _ = 2 ^ i * i.factorial := by
+        rw [mul_assoc, ← Real.exp_add, show y / 2 + -y / 2 = 0 by ring, Real.exp_zero, mul_one]
+
+private theorem integrableOn_pow_mul_exp_neg_half (i : ℕ) :
+    IntegrableOn (fun y : ℝ ↦ y ^ i * Real.exp (-y / 2)) (Ioi 0) := by
+  have h := integrableOn_rpow_mul_exp_neg_mul_rpow (s := (i : ℝ)) (p := 1) (b := 1 / 2)
+    (by linarith [(Nat.cast_nonneg i : (0 : ℝ) ≤ i)]) one_pos (by norm_num)
+  refine h.congr_fun (fun y hy ↦ ?_) measurableSet_Ioi
+  simp only [Real.rpow_natCast, Real.rpow_one]
+  ring_nf
+
+/-- The derivative of `β (n ·)` vanishes on `(-∞, 0]`, where `β (n ·)` attains its minimum. -/
+private theorem deriv_smoothTransition_comp_mul_of_nonpos {n y : ℝ} (hn : 0 ≤ n) (hy : y ≤ 0) :
+    deriv (fun z : ℝ ↦ Real.smoothTransition (n * z)) y = 0 := by
+  have hmin : IsLocalMin (fun z : ℝ ↦ Real.smoothTransition (n * z)) y :=
+    Eventually.of_forall fun z ↦ by
+      simp only [Real.smoothTransition.zero_of_nonpos (mul_nonpos_of_nonneg_of_nonpos hn hy)]
+      exact Real.smoothTransition.nonneg _
+  exact hmin.deriv_eq_zero
+
+/-- Smooth compactly supported approximants of the half-line exponential `1_{[0,∞)} e^{-y/2}`
+in `L²` with exponential moment one and uniform `L¹` bounds on their polynomial moments and their
+derivatives. -/
+theorem exists_halflineExponential_smoothApproximants :
+    ∃ D : ℕ → ℝ, ∀ ε : ℝ, 0 < ε → ∃ ρ : ℝ → ℝ,
+      ContDiff ℝ (∞ : ℕ∞ω) ρ ∧ HasCompactSupport ρ ∧ (∀ y, y ≤ 0 → ρ y = 0) ∧
+      (∫ y, Real.exp (-y / 2) * ρ y) = 1 ∧
+      (∫ y, ((Ici (0 : ℝ)).indicator (fun y ↦ Real.exp (-y / 2)) y - ρ y) ^ 2) ≤ ε ∧
+      ∀ i : ℕ, Integrable (fun y ↦ y ^ i * ρ y) ∧ Integrable (deriv fun y ↦ y ^ i * ρ y) ∧
+        (∫ y, |y ^ i * ρ y|) + (∫ y, |deriv (fun y ↦ y ^ i * ρ y) y|) ≤ D i := by
+  let P (i : ℕ) : ℝ := ∫ y in Ioi 0, y ^ i * Real.exp (-y / 2)
+  let q (i : ℕ) (y : ℝ) : ℝ := i * y ^ (i - 1) * Real.exp (-y / 2) + y ^ i * Real.exp (-y / 2) / 2
+  let Q (i : ℕ) : ℝ := ∫ y in Ioi 0, q i y
+  refine ⟨fun i ↦ 2 * P i + 2 * (2 * (2 ^ i * i.factorial) + Q i), fun ε hε ↦ ?_⟩
+  have hev : ∀ᶠ n : ℕ in atTop, 1 ≤ n ∧ 1 / 2 ≤ halflineMass n ∧
+      ∫ z, (halflineExp z - halflineCut n z * Real.exp (-z / 2) / halflineMass n) ^ 2 ≤ ε :=
+    (eventually_ge_atTop 1).and ((tendsto_halflineMass.eventually (le_mem_nhds (by norm_num))).and
+      (tendsto_integral_sq_halflineExp_sub.eventually (ge_mem_nhds hε)))
+  obtain ⟨n, hn1, hm, hL2⟩ := hev.exists
+  set m := halflineMass n with hm_def
+  have hmpos : 0 < m := by linarith
+  have hn0 : (0 : ℝ) ≤ n := Nat.cast_nonneg n
+  let ρ : ℝ → ℝ := fun y ↦ halflineCut n y * Real.exp (-y / 2) / m
+  have hexpc : ContDiff ℝ (∞ : ℕ∞ω) (fun y : ℝ ↦ Real.exp (-y / 2)) :=
+    Real.contDiff_exp.comp (contDiff_neg.div_const 2)
+  have hρc : ContDiff ℝ (∞ : ℕ∞ω) ρ := ((contDiff_halflineCut n).mul hexpc).div_const m
+  have hρ0 : ∀ y, y ≤ 0 → ρ y = 0 := fun y hy ↦ by
+    simp only [ρ, halflineCut_of_nonpos hn0 hy, zero_mul, zero_div]
+  have hρs : HasCompactSupport ρ := by
+    refine HasCompactSupport.intro (isCompact_Icc (a := 0) (b := (n : ℝ) + 1)) fun y hy ↦ ?_
+    simp only [mem_Icc, not_and_or, not_le] at hy
+    rcases hy with hy | hy
+    · exact hρ0 y hy.le
+    · simp only [ρ, halflineCut_of_le hy.le, zero_mul, zero_div]
+  refine ⟨ρ, hρc, hρs, hρ0, ?_, ?_, fun i ↦ ?_⟩
+  · have h : (fun y ↦ Real.exp (-y / 2) * ρ y) = fun y ↦ Real.exp (-y) * halflineCut n y / m := by
+      funext y
+      simp only [ρ]
+      rw [show Real.exp (-y) = Real.exp (-y / 2) * Real.exp (-y / 2) by
+        rw [← Real.exp_add]; ring_nf]
+      ring
+    rw [h, integral_div]
+    change halflineMass n / m = 1
+    rw [← hm_def, div_self hmpos.ne']
+  · simpa [halflineExp, ρ] using hL2
+  -- The moments.
+  let f : ℝ → ℝ := fun y ↦ y ^ i * ρ y
+  have hfc : ContDiff ℝ (∞ : ℕ∞ω) f := (contDiff_id.pow i).mul hρc
+  have hfs : HasCompactSupport f := hρs.mul_left
+  have hfi : Integrable f := hfc.continuous.integrable_of_hasCompactSupport hfs
+  have hfd : Continuous (deriv f) := hfc.continuous_deriv (by simp)
+  have hfdi : Integrable (deriv f) := hfd.integrable_of_hasCompactSupport hfs.deriv
+  refine ⟨hfi, hfdi, ?_⟩
+  -- The integral of `|f|`.
+  have hP : IntegrableOn (fun y : ℝ ↦ y ^ i * Real.exp (-y / 2)) (Ioi 0) :=
+    integrableOn_pow_mul_exp_neg_half i
+  have hPi : Integrable ((Ioi (0 : ℝ)).indicator fun y ↦ y ^ i * Real.exp (-y / 2)) :=
+    hP.integrable_indicator measurableSet_Ioi
+  have hf1 : ∫ y, |f y| ≤ 2 * P i := by
+    have hle : ∀ y, |f y| ≤ 2 * (Ioi (0 : ℝ)).indicator (fun y ↦ y ^ i * Real.exp (-y / 2)) y := by
+      intro y
+      by_cases hy : 0 < y
+      · rw [indicator_of_mem (show y ∈ Ioi (0 : ℝ) from hy)]
+        simp only [f, ρ]
+        have hc0 := halflineCut_nonneg n y
+        have hc1 := halflineCut_le_one n y
+        have hp0 : 0 ≤ y ^ i * Real.exp (-y / 2) := by positivity
+        rw [abs_of_nonneg (by positivity)]
+        rw [show y ^ i * (halflineCut n y * Real.exp (-y / 2) / m) =
+          (halflineCut n y / m) * (y ^ i * Real.exp (-y / 2)) by ring]
+        refine mul_le_mul_of_nonneg_right ?_ hp0
+        rw [div_le_iff₀ hmpos]
+        nlinarith
+      · simp only [f, hρ0 y (not_lt.mp hy), mul_zero, abs_zero]
+        exact mul_nonneg (by norm_num) (indicator_nonneg (fun y hy ↦ by
+          have : 0 < y := hy
+          positivity) y)
+    calc ∫ y, |f y| ≤ ∫ y, 2 * (Ioi (0 : ℝ)).indicator
+          (fun y ↦ y ^ i * Real.exp (-y / 2)) y :=
+          integral_mono hfi.abs (hPi.const_mul 2) hle
+      _ = 2 * P i := by rw [integral_const_mul, integral_indicator measurableSet_Ioi]
+  -- The derivative.
+  have hd1m : Monotone fun z : ℝ ↦ Real.smoothTransition (n * z) :=
+    Real.smoothTransition.monotone.comp (monotone_id.const_mul hn0)
+  have hd2m : Monotone fun z : ℝ ↦ Real.smoothTransition (z - n) :=
+    Real.smoothTransition.monotone.comp fun a b hab ↦ sub_le_sub_right hab _
+  have hd1i := integrable_deriv_of_monotone hd1m (m := 0) (M := 1)
+    (fun _ ↦ Real.smoothTransition.nonneg _) (fun _ ↦ Real.smoothTransition.le_one _)
+  have hd2i := integrable_deriv_of_monotone hd2m (m := 0) (M := 1)
+    (fun _ ↦ Real.smoothTransition.nonneg _) (fun _ ↦ Real.smoothTransition.le_one _)
+  have hd1b := integral_abs_deriv_le_of_monotone hd1m (m := 0) (M := 1)
+    (fun _ ↦ Real.smoothTransition.nonneg _) (fun _ ↦ Real.smoothTransition.le_one _)
+  have hd2b := integral_abs_deriv_le_of_monotone hd2m (m := 0) (M := 1)
+    (fun _ ↦ Real.smoothTransition.nonneg _) (fun _ ↦ Real.smoothTransition.le_one _)
+  have hqi : IntegrableOn (q i) (Ioi 0) := by
+    have h1 : IntegrableOn (fun y : ℝ ↦ y ^ (i - 1) * Real.exp (-y / 2)) (Ioi 0) :=
+      integrableOn_pow_mul_exp_neg_half (i - 1)
+    refine IntegrableOn.congr_fun ((h1.const_mul (i : ℝ)).add (hP.div_const 2)) (fun y _ ↦ ?_)
+      measurableSet_Ioi
+    simp only [Pi.add_apply, q]
+    ring
+  have hQi : Integrable ((Ioi (0 : ℝ)).indicator (q i)) :=
+    hqi.integrable_indicator measurableSet_Ioi
+  set Si : ℝ := 2 ^ i * i.factorial
+  have hderiv (y : ℝ) : |deriv f y| ≤ 2 * (Si * |deriv (fun z : ℝ ↦ Real.smoothTransition (n * z)) y| +
+      Si * |deriv (fun z : ℝ ↦ Real.smoothTransition (z - n)) y| +
+      (Ioi (0 : ℝ)).indicator (q i) y) := by
+    have hβ1 : HasDerivAt (fun z : ℝ ↦ Real.smoothTransition (n * z))
+        (deriv (fun z : ℝ ↦ Real.smoothTransition (n * z)) y) y :=
+      ((contDiff_smoothTransition_comp_mul n).differentiable (by simp)).differentiableAt.hasDerivAt
+    have hβ2 : HasDerivAt (fun z : ℝ ↦ Real.smoothTransition (z - n))
+        (deriv (fun z : ℝ ↦ Real.smoothTransition (z - n)) y) y :=
+      ((contDiff_smoothTransition_comp_sub n).differentiable (by simp)).differentiableAt.hasDerivAt
+    have hcut : HasDerivAt (halflineCut n)
+        (deriv (fun z : ℝ ↦ Real.smoothTransition (n * z)) y * (1 - Real.smoothTransition (y - n)) +
+          Real.smoothTransition (n * y) * -deriv (fun z : ℝ ↦ Real.smoothTransition (z - n)) y) y :=
+      hβ1.mul (hβ2.const_sub 1)
+    have hexp : HasDerivAt (fun z : ℝ ↦ Real.exp (-z / 2)) (Real.exp (-y / 2) * (-1 / 2)) y :=
+      ((hasDerivAt_neg y).div_const 2).exp
+    have hf' := (hasDerivAt_pow i y).mul ((hcut.mul hexp).div_const m)
+    rw [show deriv f y = _ from hf'.deriv]
+    simp only [Pi.mul_apply]
+    set d1 := deriv (fun z : ℝ ↦ Real.smoothTransition (n * z)) y
+    set d2 := deriv (fun z : ℝ ↦ Real.smoothTransition (z - n)) y
+    have hb1 := Real.smoothTransition.nonneg (n * y)
+    have hb1' := Real.smoothTransition.le_one (n * y)
+    have hb2 := Real.smoothTransition.nonneg (y - n)
+    have hb2' := Real.smoothTransition.le_one (y - n)
+    have hc0 := halflineCut_nonneg n y
+    have hc1 := halflineCut_le_one n y
+    have hE := (Real.exp_pos (-y / 2)).le
+    have hm2 : 1 / m ≤ 2 := by rw [div_le_iff₀ hmpos]; linarith
+    by_cases hy : 0 < y
+    · rw [indicator_of_mem (show y ∈ Ioi (0 : ℝ) from hy)]
+      have hS := pow_mul_exp_neg_half_le (i := i) hy.le
+      have hp0 : 0 ≤ y ^ i * Real.exp (-y / 2) := by positivity
+      have hyi : 0 ≤ (i : ℝ) * y ^ (i - 1) * Real.exp (-y / 2) := by positivity
+      have hform : (i : ℝ) * y ^ (i - 1) * (halflineCut n y * Real.exp (-y / 2) / m) +
+          y ^ i * (((d1 * (1 - Real.smoothTransition (y - n)) +
+            Real.smoothTransition (n * y) * -d2) * Real.exp (-y / 2) +
+            halflineCut n y * (Real.exp (-y / 2) * (-1 / 2))) / m) =
+          (1 / m) * ((d1 * (1 - Real.smoothTransition (y - n)) -
+            Real.smoothTransition (n * y) * d2) * (y ^ i * Real.exp (-y / 2)) +
+            halflineCut n y * ((i : ℝ) * y ^ (i - 1) * Real.exp (-y / 2) -
+              y ^ i * Real.exp (-y / 2) / 2)) := by
+        ring
+      rw [hform, abs_mul, abs_of_pos (by positivity : 0 < 1 / m)]
+      refine mul_le_mul hm2 ?_ (abs_nonneg _) (by norm_num)
+      have ht1 : |d1 * (1 - Real.smoothTransition (y - n)) * (y ^ i * Real.exp (-y / 2))| ≤
+          Si * |d1| := by
+        rw [abs_mul, abs_mul, abs_of_nonneg (by linarith : 0 ≤ 1 - Real.smoothTransition (y - n)),
+          abs_of_nonneg hp0]
+        calc |d1| * (1 - Real.smoothTransition (y - n)) * (y ^ i * Real.exp (-y / 2))
+            ≤ |d1| * 1 * Si :=
+              mul_le_mul (mul_le_mul_of_nonneg_left (by linarith) (abs_nonneg _)) hS hp0
+                (by positivity)
+          _ = Si * |d1| := by ring
+      have ht2 : |Real.smoothTransition (n * y) * d2 * (y ^ i * Real.exp (-y / 2))| ≤ Si * |d2| := by
+        rw [abs_mul, abs_mul, abs_of_nonneg hb1, abs_of_nonneg hp0]
+        calc Real.smoothTransition (n * y) * |d2| * (y ^ i * Real.exp (-y / 2))
+            ≤ 1 * |d2| * Si :=
+              mul_le_mul (mul_le_mul_of_nonneg_right hb1' (abs_nonneg _)) hS hp0 (by positivity)
+          _ = Si * |d2| := by ring
+      have ht3 : |halflineCut n y * ((i : ℝ) * y ^ (i - 1) * Real.exp (-y / 2) -
+          y ^ i * Real.exp (-y / 2) / 2)| ≤ q i y := by
+        rw [abs_mul, abs_of_nonneg hc0]
+        have : |(i : ℝ) * y ^ (i - 1) * Real.exp (-y / 2) - y ^ i * Real.exp (-y / 2) / 2| ≤ q i y := by
+          simp only [q]
+          rw [abs_le]
+          constructor <;> nlinarith
+        nlinarith [abs_nonneg ((i : ℝ) * y ^ (i - 1) * Real.exp (-y / 2) -
+          y ^ i * Real.exp (-y / 2) / 2)]
+      calc |(d1 * (1 - Real.smoothTransition (y - n)) - Real.smoothTransition (n * y) * d2) *
+            (y ^ i * Real.exp (-y / 2)) + halflineCut n y * ((i : ℝ) * y ^ (i - 1) *
+              Real.exp (-y / 2) - y ^ i * Real.exp (-y / 2) / 2)|
+          ≤ |d1 * (1 - Real.smoothTransition (y - n)) * (y ^ i * Real.exp (-y / 2))| +
+            |Real.smoothTransition (n * y) * d2 * (y ^ i * Real.exp (-y / 2))| +
+            |halflineCut n y * ((i : ℝ) * y ^ (i - 1) * Real.exp (-y / 2) -
+              y ^ i * Real.exp (-y / 2) / 2)| := by
+            rw [sub_mul]
+            exact (abs_add_le _ _).trans (add_le_add (abs_sub _ _) le_rfl)
+        _ ≤ _ := by linarith
+    · have hy' : y ≤ 0 := not_lt.mp hy
+      rw [indicator_of_notMem (show y ∉ Ioi (0 : ℝ) from hy)]
+      have hβy : Real.smoothTransition (n * y) = 0 :=
+        Real.smoothTransition.zero_of_nonpos (mul_nonpos_of_nonneg_of_nonpos hn0 hy')
+      rw [halflineCut_of_nonpos hn0 hy', hβy,
+        show d1 = 0 from deriv_smoothTransition_comp_mul_of_nonpos hn0 hy']
+      simp only [zero_mul, mul_zero, zero_add, neg_zero, mul_neg, add_zero, zero_div, abs_zero]
+      positivity
+  have hbi : Integrable fun y ↦ 2 * (Si * |deriv (fun z : ℝ ↦ Real.smoothTransition (n * z)) y| +
+      Si * |deriv (fun z : ℝ ↦ Real.smoothTransition (z - n)) y| +
+      (Ioi (0 : ℝ)).indicator (q i) y) :=
+    (((hd1i.abs.const_mul Si).add (hd2i.abs.const_mul Si)).add hQi).const_mul 2
+  have h2 : ∫ y, |deriv f y| ≤ 2 * (2 * Si + Q i) := by
+    calc ∫ y, |deriv f y| ≤ ∫ y, 2 * (Si * |deriv (fun z : ℝ ↦ Real.smoothTransition (n * z)) y| +
+          Si * |deriv (fun z : ℝ ↦ Real.smoothTransition (z - n)) y| +
+          (Ioi (0 : ℝ)).indicator (q i) y) := integral_mono hfdi.abs hbi hderiv
+      _ = 2 * (Si * (∫ y, |deriv (fun z : ℝ ↦ Real.smoothTransition (n * z)) y|) +
+          Si * (∫ y, |deriv (fun z : ℝ ↦ Real.smoothTransition (z - n)) y|) + Q i) := by
+          rw [integral_const_mul]
+          congr 1
+          rw [integral_add (f := fun y ↦ Si * |deriv (fun z : ℝ ↦ Real.smoothTransition (n * z)) y| +
+              Si * |deriv (fun z : ℝ ↦ Real.smoothTransition (z - n)) y|)
+              (g := (Ioi (0 : ℝ)).indicator (q i))
+              ((hd1i.abs.const_mul Si).add (hd2i.abs.const_mul Si)) hQi,
+            integral_add (f := fun y ↦ Si * |deriv (fun z : ℝ ↦ Real.smoothTransition (n * z)) y|)
+              (g := fun y ↦ Si * |deriv (fun z : ℝ ↦ Real.smoothTransition (z - n)) y|)
+              (hd1i.abs.const_mul Si) (hd2i.abs.const_mul Si),
+            integral_const_mul, integral_const_mul, integral_indicator measurableSet_Ioi]
+      _ ≤ 2 * (Si * 1 + Si * 1 + Q i) := by
+          have hSi : 0 ≤ Si := by positivity
+          have h1 := mul_le_mul_of_nonneg_left hd1b hSi
+          have h2 := mul_le_mul_of_nonneg_left hd2b hSi
+          linarith
+      _ = 2 * (2 * Si + Q i) := by ring
+  change (∫ y, |f y|) + (∫ y, |deriv f y|) ≤ 2 * P i + 2 * (2 * Si + Q i)
+  linarith
+
+end HalflineApproximants
 
 end RiemannMasullo
