@@ -72,6 +72,29 @@ theorem weilQuotientMeasure_image_eq_of_injOn {A : Set G} (hA : MeasurableSet A)
     rw [hpre, measure_empty, indicator_of_notMem hy]
 
 include secondCountable discrete hH haar sigmaFinite hregular hν in
+/-- On a measurable injective chart of the counting-normalized quotient, the
+ambient restricted Haar measure pushes to the restricted quotient Haar measure. -/
+theorem weilQuotientMeasure_map_restrict_eq_of_injOn {A : Set G} (hA : MeasurableSet A)
+    (hqA : MeasurableSet (q '' A)) (hinj : InjOn q A) :
+    (μ.restrict A).map q = ν.restrict (q '' A) := by
+  let : BorelSpace (G ⧸ H) := ⟨rfl⟩
+  have hq : Measurable q := QuotientGroup.continuous_mk.measurable
+  ext B hB
+  rw [Measure.map_apply hq hB, Measure.restrict_apply (hq hB), Measure.restrict_apply hB]
+  have himage : q '' (q ⁻¹' B ∩ A) = B ∩ q '' A := by
+    ext y
+    constructor
+    · rintro ⟨x, ⟨hx, ha⟩, rfl⟩
+      exact ⟨hx, ⟨x, ha, rfl⟩⟩
+    · rintro ⟨hy, x, hx, rfl⟩
+      exact ⟨x, ⟨hy, hx⟩, rfl⟩
+  have hpre : MeasurableSet (q ⁻¹' B ∩ A) := (hq hB).inter hA
+  have himageMeas : MeasurableSet (q '' (q ⁻¹' B ∩ A)) := by rw [himage]; exact hB.inter hqA
+  simpa only [himage] using
+    (weilQuotientMeasure_image_eq_of_injOn H hH hregular hν hpre himageMeas
+      (hinj.mono inter_subset_right)).symm
+
+include secondCountable discrete hH haar sigmaFinite hregular hν in
 /-- An open D′-sequence and its difference sets descend through a single
 injective quotient chart with the same doubling constant. -/
 theorem IsDPrimeSequence.quotient_image_of_injOn {U : ℕ → Set G} (hU : IsDPrimeSequence μ U)
@@ -104,13 +127,9 @@ theorem IsDPrimeSequence.quotient_image_of_injOn {U : ℕ → Set G} (hU : IsDPr
     obtain ⟨n, hn⟩ := hcofinal _ hp
     exact ⟨n, Set.image_subset_iff.mpr hn⟩
 
-include secondCountable discrete hH haar sigmaFinite hregular hν in
-/-- A counting-normalized quotient by a closed discrete subgroup inherits an
-open D′-sequence from the ambient group. A tail of the sequence stays in one
-injective chart, including its difference sets. -/
-theorem IsDPrimeSequence.exists_open_quotient_sequence {U : ℕ → Set G}
-    (hU : IsDPrimeSequence μ U) (hOpen : ∀ n, IsOpen (U n)) :
-    ∃ V : ℕ → Set (G ⧸ H), IsDPrimeSequence ν V ∧ ∀ n, IsOpen (V n) := by
+private theorem dPrime_quotient_injective_tail
+    {U : ℕ → Set G} (hU : IsDPrimeSequence μ U) :
+    ∃ V : Set G, InjOn q V ∧ ∃ n₀ : ℕ, ∀ n, n₀ ≤ n → U n * (U n)⁻¹ ⊆ V := by
   have hsing : IsOpen ({1} : Set H) := isOpen_discrete _
   obtain ⟨O, hO, hpre⟩ := isOpen_induced_iff.mp hsing
   have hone : (1 : G) ∈ O := by
@@ -128,24 +147,216 @@ theorem IsDPrimeSequence.exists_open_quotient_sequence {U : ℕ → Set G}
     exact inv_mul_eq_one.mp (congrArg Subtype.val (mem_singleton_iff.mp hOne))
   obtain ⟨W, hW, _, hWinv, hWW⟩ := exists_closed_nhds_one_inv_eq_mul_subset hV
   obtain ⟨n₀, h₀⟩ := hU.2 _ hW
-  let U' (n : ℕ) := U (n + n₀)
-  have hU' : IsDPrimeSequence μ U' := by
-    obtain ⟨⟨hb, hanti, C, hC, hdouble⟩, hcofinal⟩ := hU
-    refine ⟨⟨fun n ↦ hb (n + n₀), fun _ _ h ↦ hanti (Nat.add_le_add_right h n₀),
-      C, hC, fun n ↦ hdouble (n + n₀)⟩, ?_⟩
-    intro Z hZ
-    obtain ⟨n, hn⟩ := hcofinal _ hZ
-    exact ⟨n, (hanti (Nat.le_add_right n n₀)).trans hn⟩
-  have hsub (n : ℕ) : U' n * (U' n)⁻¹ ⊆ V := by
-    have hB : U' n ⊆ W := (hU.1.2.1 (Nat.le_add_left n₀ n)).trans h₀
-    have hBinv : (U' n)⁻¹ ⊆ W := by
-      rw [← hWinv]
-      exact Set.inv_subset_inv.mpr hB
-    exact (Set.mul_subset_mul hB hBinv).trans hWW
-  exact ⟨fun n ↦ q '' U' n,
-    hU'.quotient_image_of_injOn H hH hregular hν (fun n ↦ hOpen (n + n₀)) hinj hsub⟩
+  refine ⟨V, hinj, n₀, fun n hn ↦ ?_⟩
+  have hB : U n ⊆ W := (hU.1.2.1 hn).trans h₀
+  have hBinv : (U n)⁻¹ ⊆ W := by
+    rw [← hWinv]
+    exact Set.inv_subset_inv.mpr hB
+  exact (Set.mul_subset_mul hB hBinv).trans hWW
+
+private theorem dPrimeSequence_tail {U : ℕ → Set G} (hU : IsDPrimeSequence μ U)
+    (n₀ : ℕ) : IsDPrimeSequence μ (fun n ↦ U (n + n₀)) := by
+  obtain ⟨⟨hb, hanti, C, hC, hdouble⟩, hcofinal⟩ := hU
+  refine ⟨⟨fun n ↦ hb (n + n₀), fun _ _ h ↦ hanti (Nat.add_le_add_right h n₀),
+    C, hC, fun n ↦ hdouble (n + n₀)⟩, ?_⟩
+  intro Z hZ
+  obtain ⟨n, hn⟩ := hcofinal _ hZ
+  exact ⟨n, (hanti (Nat.le_add_right n n₀)).trans hn⟩
+
+include secondCountable discrete hH haar sigmaFinite hregular hν in
+/-- A counting-normalized quotient by a closed discrete subgroup inherits an
+open D′-sequence from the ambient group. A tail of the sequence stays in one
+injective chart, including its difference sets. -/
+theorem IsDPrimeSequence.exists_open_quotient_sequence {U : ℕ → Set G}
+    (hU : IsDPrimeSequence μ U) (hOpen : ∀ n, IsOpen (U n)) :
+    ∃ V : ℕ → Set (G ⧸ H), IsDPrimeSequence ν V ∧ ∀ n, IsOpen (V n) := by
+  obtain ⟨V, hV, n₀, hn₀⟩ := dPrime_quotient_injective_tail H hU
+  exact ⟨fun n ↦ q '' U (n + n₀),
+    (dPrimeSequence_tail hU n₀).quotient_image_of_injOn H hH hregular hν
+      (fun n ↦ hOpen (n + n₀)) hV (fun n ↦ hn₀ _ (Nat.le_add_left n₀ n))⟩
 
 end Quotient
+
+section NormalizedProductChart
+
+private theorem map_normalized_measure_of_eq_smul {X Y : Type*}
+    [MeasurableSpace X] [MeasurableSpace Y] {μ : Measure X} {ν : Measure Y}
+    {q : X → Y} (hq : Measurable q) {c : ℝ≥0∞}
+    (hc : c ≠ 0) (hc' : c ≠ ⊤) (hmap : μ.map q = c • ν) :
+    ((μ univ)⁻¹ • μ).map q = (ν univ)⁻¹ • ν := by
+  have hm : μ univ = c * ν univ := by
+    simpa only [Measure.map_apply hq MeasurableSet.univ, preimage_univ,
+      smul_apply, smul_eq_mul] using congrArg (fun η : Measure Y ↦ η univ) hmap
+  rw [Measure.map_smul _ hq.aemeasurable, hmap, smul_smul, hm,
+    ENNReal.mul_inv (Or.inl hc) (Or.inl hc'), mul_right_comm, ENNReal.inv_mul_cancel hc hc', one_mul]
+
+/-- An observed product chart projects to its first-coordinate chart with exactly the
+same normalized Haar averaging measure. The chart measures may use different Haar
+constants. Use this with injective quotient charts of the global and S-local windows. -/
+theorem map_normalized_restriction_of_product_chart {X Y G J : Type*}
+    [MeasurableSpace X] [MeasurableSpace Y] [MeasurableSpace G] [MeasurableSpace J]
+    (μ : Measure X) (ν : Measure Y) [SFinite μ] [SFinite ν] {μG : Measure G} {κ : Measure J}
+    {A : Set X} {B : Set Y} {U : Set G} {V : Set J}
+    (f : X × Y → G) (g : X → J) (q : G → J)
+    (hf : Measurable f) (hg : Measurable g) (hq : Measurable q)
+    (hchart : q ∘ f = g ∘ Prod.fst)
+    {c d : ℝ≥0∞} (hc : c ≠ 0) (hc' : c ≠ ⊤) (hd : d ≠ 0) (hd' : d ≠ ⊤)
+    (hB : ν B ≠ 0) (hB' : ν B ≠ ⊤)
+    (hU : μG.restrict U = c • ((μ.prod ν).restrict (A ×ˢ B)).map f)
+    (hV : κ.restrict V = d • (μ.restrict A).map g) :
+    ((μG U)⁻¹ • μG.restrict U).map q = (κ V)⁻¹ • κ.restrict V := by
+  have hcB : c * ν B ≠ 0 := mul_ne_zero hc hB
+  have hcB' : c * ν B ≠ ⊤ := ENNReal.mul_ne_top hc' hB'
+  let k := (c * ν B) * d⁻¹
+  have hk : k ≠ 0 := mul_ne_zero hcB (ENNReal.inv_ne_zero.mpr hd')
+  have hk' : k ≠ ⊤ := ENNReal.mul_ne_top hcB' (ENNReal.inv_ne_top.mpr hd)
+  have hkd : k * d = c * ν B := by
+    dsimp only [k]
+    rw [mul_assoc, ENNReal.inv_mul_cancel hd hd', mul_one]
+  have hmap : (μG.restrict U).map q = k • κ.restrict V := by
+    rw [hU, hV, Measure.map_smul _ hq.aemeasurable, Measure.map_map hq hf, hchart,
+      ← Measure.map_map hg measurable_fst, ← Measure.prod_restrict,
+      Measure.map_fst_prod, Measure.restrict_apply_univ,
+      Measure.map_smul _ hg.aemeasurable, smul_smul, smul_smul, hkd]
+  simpa only [Measure.restrict_apply_univ] using
+    map_normalized_measure_of_eq_smul hq hk hk' hmap
+
+private theorem normalized_restriction_smul {X : Type*} [MeasurableSpace X]
+    (μ : Measure X) (A : Set X) {c : ℝ≥0∞} (hc : c ≠ 0) (hc' : c ≠ ⊤) :
+    ((c • μ) A)⁻¹ • (c • μ).restrict A = (μ A)⁻¹ • μ.restrict A := by
+  have hmap : ((c • μ).restrict A).map id = c • μ.restrict A := by
+    rw [Measure.map_id, Measure.restrict_smul]
+  simpa only [Measure.map_id, Measure.restrict_apply_univ] using
+    map_normalized_measure_of_eq_smul measurable_id hc hc' hmap
+
+private theorem dPrimeSequence_smul_measure {X : Type*} [CommGroup X]
+    [MeasurableSpace X] [TopologicalSpace X] {μ : Measure X} {U : ℕ → Set X}
+    (hU : IsDPrimeSequence μ U) {c : ℝ≥0∞} (hc : c ≠ 0) (hc' : c ≠ ⊤) :
+    IsDPrimeSequence (c • μ) U := by
+  obtain ⟨⟨hset, hanti, C, hC, hbound⟩, hcofinal⟩ := hU
+  refine ⟨⟨?_, hanti, C, hC, ?_⟩, hcofinal⟩
+  · intro n
+    obtain ⟨h1, hm, hp, ht⟩ := hset n
+    exact ⟨h1, hm.smul_measure c, ENNReal.mul_pos hc hp.ne',
+      ENNReal.mul_lt_top hc'.lt_top ht⟩
+  · intro n
+    obtain ⟨hp, ht⟩ := hbound n
+    refine ⟨ENNReal.mul_pos hc hp.ne', ?_⟩
+    simp only [smul_apply, smul_eq_mul]
+    rw [mul_left_comm (ENNReal.ofReal C) c]
+    simpa only [mul_comm c] using ENNReal.mul_lt_mul_left hc hc' ht
+
+end NormalizedProductChart
+
+section ProductQuotients
+
+variable {X Y : Type*}
+  [CommGroup X] [TopologicalSpace X] [IsTopologicalGroup X]
+  [T2Space X] [LocallyCompactSpace X] [SecondCountableTopology X] [MeasurableSpace X] [BorelSpace X]
+  [CommGroup Y] [TopologicalSpace Y] [IsTopologicalGroup Y]
+  [T2Space Y] [LocallyCompactSpace Y] [SecondCountableTopology Y] [MeasurableSpace Y] [BorelSpace Y]
+  (H : Subgroup (X × Y)) (L : Subgroup X) [DiscreteTopology H] [DiscreteTopology L]
+
+local instance instMeasurableSpaceProductQuotient : MeasurableSpace ((X × Y) ⧸ H) := borel _
+local instance instMeasurableSpaceFirstQuotient : MeasurableSpace (X ⧸ L) := borel _
+
+local notation "πG" => QuotientGroup.mk' H
+local notation "πJ" => QuotientGroup.mk' L
+
+/-- Counted quotient charts of a product and its first factor synchronize their
+normalized Haar averages on rectangular neighborhoods. The two chart injections
+exclude lattice overlaps, and the quotient maps commute with first projection. -/
+theorem map_normalized_restriction_of_quotient_product
+    (hH : IsClosed (H : Set (X × Y))) (hL : IsClosed (L : Set X))
+    (μ : Measure X) (ν : Measure Y) [SigmaFinite μ] [SFinite ν]
+    [μ.IsHaarMeasure] [(μ.prod ν).IsHaarMeasure] [SigmaFinite (μ.prod ν)]
+    (hμ : μ.Regular) (hprod : (μ.prod ν).Regular)
+    {μG : Measure ((X × Y) ⧸ H)} {μJ : Measure (X ⧸ L)}
+    (hG : IsWeilQuotientMeasure H (μ.prod ν) Measure.count μG)
+    (hJ : IsWeilQuotientMeasure L μ Measure.count μJ)
+    (q : ((X × Y) ⧸ H) → X ⧸ L) (hq : Measurable q)
+    (hcomm : q ∘ πG = πJ ∘ Prod.fst)
+    {A : Set X} {B : Set Y} (hA : IsOpen A) (hB : IsOpen B)
+    (hB0 : ν B ≠ 0) (hBfin : ν B ≠ ⊤)
+    (hinjG : InjOn πG (A ×ˢ B)) (hinjJ : InjOn πJ A) :
+    let U := πG '' (A ×ˢ B)
+    let V := πJ '' A
+    ((μG U)⁻¹ • μG.restrict U).map q = (μJ V)⁻¹ • μJ.restrict V := by
+  intro U V
+  let : BorelSpace ((X × Y) ⧸ H) := ⟨rfl⟩
+  let : BorelSpace (X ⧸ L) := ⟨rfl⟩
+  have hU : IsOpen U := QuotientGroup.isOpenMap_coe _ (hA.prod hB)
+  have hV : IsOpen V := QuotientGroup.isOpenMap_coe _ hA
+  have hmapG : ((μ.prod ν).restrict (A ×ˢ B)).map πG = μG.restrict U :=
+    weilQuotientMeasure_map_restrict_eq_of_injOn H hH hprod hG
+      (hA.prod hB).measurableSet hU.measurableSet hinjG
+  have hmapJ : (μ.restrict A).map πJ = μJ.restrict V :=
+    weilQuotientMeasure_map_restrict_eq_of_injOn L hL hμ hJ
+      hA.measurableSet hV.measurableSet hinjJ
+  exact map_normalized_restriction_of_product_chart μ ν πG πJ q
+    QuotientGroup.continuous_mk.measurable QuotientGroup.continuous_mk.measurable hq hcomm
+    (c := 1) (d := 1) one_ne_zero ENNReal.one_ne_top one_ne_zero ENNReal.one_ne_top hB0 hBfin
+    (by rw [one_smul, hmapG]) (by rw [one_smul, hmapJ])
+
+
+/-- A product D′-sequence and its first component have synchronized tails on
+compatible counted quotients. Each global averaging measure pushes to the corresponding
+local averaging measure before any differentiation limit. -/
+theorem exists_synchronized_open_DPrimeSequence_of_quotient_product
+    (hH : IsClosed (H : Set (X × Y))) (hL : IsClosed (L : Set X))
+    (μ : Measure X) (ν : Measure Y) [SigmaFinite μ] [SFinite ν]
+    [μ.IsHaarMeasure] [ν.IsHaarMeasure] [(μ.prod ν).IsHaarMeasure] [SigmaFinite (μ.prod ν)]
+    (hμ : μ.Regular) (hprod : (μ.prod ν).Regular)
+    {μG : Measure ((X × Y) ⧸ H)} {μJ : Measure (X ⧸ L)}
+    (hG : IsWeilQuotientMeasure H (μ.prod ν) Measure.count μG)
+    (hJ : IsWeilQuotientMeasure L μ Measure.count μJ)
+    {c d : ℝ≥0∞} (hc : c ≠ 0) (hc' : c ≠ ⊤) (hd : d ≠ 0) (hd' : d ≠ ⊤)
+    (q : ((X × Y) ⧸ H) → X ⧸ L) (hq : Measurable q)
+    (hcomm : q ∘ πG = πJ ∘ Prod.fst)
+    {A : ℕ → Set X} {B : ℕ → Set Y} (hA : IsDPrimeSequence μ A)
+    (hB : IsDPrimeSequence ν B) (hAo : ∀ n, IsOpen (A n)) (hBo : ∀ n, IsOpen (B n)) :
+    ∃ n₀ : ℕ,
+      let U (n : ℕ) := πG '' (A (n + n₀) ×ˢ B (n + n₀))
+      let V (n : ℕ) := πJ '' A (n + n₀)
+      IsDPrimeSequence (c • μG) U ∧ IsDPrimeSequence (d • μJ) V ∧
+        (∀ n, IsOpen (U n) ∧ IsOpen (V n)) ∧
+        ∀ n, (((c • μG) (U n))⁻¹ • (c • μG).restrict (U n)).map q =
+          ((d • μJ) (V n))⁻¹ • (d • μJ).restrict (V n) := by
+  let W (n : ℕ) := A n ×ˢ B n
+  have hW : IsDPrimeSequence (μ.prod ν) W := by
+    have prodSequence [m : MeasurableSpace (X × Y)] (hm : m = borel _)
+        (η : Measure (X × Y)) [η.IsHaarMeasure]
+        (hrect : ∀ s t, MeasurableSet s → MeasurableSet t → η (s ×ˢ t) = μ s * ν t) :
+        IsDPrimeSequence η W := by
+      subst m
+      exact IsDPrimeSequence.prod hrect hA hB
+    exact prodSequence BorelSpace.measurable_eq _ (fun s t _ _ ↦ Measure.prod_prod s t)
+  obtain ⟨EG, hEG, nG, hnG⟩ := dPrime_quotient_injective_tail H hW
+  obtain ⟨EJ, hEJ, nJ, hnJ⟩ := dPrime_quotient_injective_tail L hA
+  let n₀ := max nG nJ
+  have hg (n : ℕ) : W (n + n₀) * (W (n + n₀))⁻¹ ⊆ EG :=
+    hnG _ ((le_max_left nG nJ).trans (Nat.le_add_left n₀ n))
+  have hj (n : ℕ) : A (n + n₀) * (A (n + n₀))⁻¹ ⊆ EJ :=
+    hnJ _ ((le_max_right nG nJ).trans (Nat.le_add_left n₀ n))
+  have hWo (n : ℕ) : IsOpen (W n) := (hAo n).prod (hBo n)
+  obtain ⟨hUG, hUo⟩ :=
+    (dPrimeSequence_tail hW n₀).quotient_image_of_injOn H hH hprod hG
+      (fun n ↦ hWo (n + n₀)) hEG hg
+  obtain ⟨hVJ, hVo⟩ :=
+    (dPrimeSequence_tail hA n₀).quotient_image_of_injOn L hL hμ hJ
+      (fun n ↦ hAo (n + n₀)) hEJ hj
+  refine ⟨n₀, dPrimeSequence_smul_measure hUG hc hc', dPrimeSequence_smul_measure hVJ hd hd',
+    fun n ↦ ⟨hUo n, hVo n⟩, fun n ↦ ?_⟩
+  rw [normalized_restriction_smul _ _ hc hc', normalized_restriction_smul _ _ hd hd']
+  have hWG : W (n + n₀) ⊆ EG := fun x hx ↦ hg n (Set.mem_mul.mpr
+    ⟨x, hx, 1, by simpa using (hW.1.1 (n + n₀)).1, mul_one x⟩)
+  have hAJ : A (n + n₀) ⊆ EJ := fun x hx ↦ hj n (Set.mem_mul.mpr
+    ⟨x, hx, 1, by simpa using (hA.1.1 (n + n₀)).1, mul_one x⟩)
+  exact map_normalized_restriction_of_quotient_product H L hH hL μ ν hμ hprod hG hJ q hq hcomm
+    (hAo (n + n₀)) (hBo (n + n₀)) (hB.1.1 (n + n₀)).2.2.1.ne'
+    (hB.1.1 (n + n₀)).2.2.2.ne (hEG.mono hWG) (hEJ.mono hAJ)
+
+end ProductQuotients
 
 section Ideles
 
