@@ -4,6 +4,7 @@ public import RiemannMasullo.AppC_LCTVS.Sec3a
 import Mathlib.Algebra.Ring.GeomSum
 import Mathlib.Analysis.InnerProductSpace.Adjoint
 import Mathlib.Analysis.Normed.Group.Tannery
+import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 import Mathlib.Topology.Algebra.InfiniteSum.Real
 import Mathlib.Tactic.Linarith
 
@@ -421,6 +422,77 @@ theorem norm_hilbertTrace_sub_sub_le_of_kernel_product
     exact (norm_add_le _ _).trans (add_le_add (norm_mul_le _ _) (norm_mul_le _ _))
   refine (norm_hilbertTrace_le _).trans ((traceNorm_mul_left_le _ _).trans ?_)
   exact mul_le_mul_of_nonneg_right hnorm ((norm_nonneg _).trans (norm_hilbertTrace_le V))
+
+/-- Pair a bounded endomorphism with a fixed nuclear factor using the Hilbert trace. -/
+private def traceLeftMulNuclear (T : nuclearEndomorphisms X) :
+    (X →L[ℂ] X) →L[ℂ] ℂ := by
+  let h := hilbertTrace_linear (H := X)
+  let L : (X →L[ℂ] X) →ₗ[ℂ] nuclearEndomorphisms X :=
+    { toFun := fun A ↦ leftMulNuclear A T
+      map_add' := fun A B ↦ Subtype.ext (add_mul A B T.val)
+      map_smul' := fun c A ↦ Subtype.ext (smul_mul_assoc c A T.val) }
+  refine (h.choose.comp L).mkContinuous (traceNorm T) fun A ↦ ?_
+  change ‖h.choose (leftMulNuclear A T)‖ ≤ traceNorm T * ‖A‖
+  rw [h.choose_spec, mul_comm (traceNorm T)]
+  exact (norm_hilbertTrace_le _).trans (traceNorm_mul_left_le A T)
+
+private theorem traceLeftMulNuclear_apply (T : nuclearEndomorphisms X) (A : X →L[ℂ] X) :
+    traceLeftMulNuclear T A = hilbertTrace (leftMulNuclear A T) :=
+  (hilbertTrace_linear (H := X)).choose_spec _
+
+open MeasureTheory in
+/-- A fixed nuclear factor allows the Hilbert trace of the product of two
+operator-valued Bochner integrals to be taken inside both integrals. The
+integrals of the bounded factors use the operator norm. -/
+theorem hilbertTrace_integral_mul_integral_nuclear
+    {ι κ : Type*} [MeasurableSpace ι] [MeasurableSpace κ]
+    {μ : Measure ι} {ν : Measure κ}
+    (A : ι → X →L[ℂ] X) (B : κ → X →L[ℂ] X)
+    (hA : Integrable A μ) (hB : Integrable B ν) (T : nuclearEndomorphisms X) :
+    hilbertTrace ⟨(∫ i, A i ∂μ) * (∫ j, B j ∂ν) * T.val,
+        mul_mem_nuclearEndomorphisms_left _ T⟩ =
+      ∫ i, ∫ j, hilbertTrace ⟨A i * B j * T.val,
+        mul_mem_nuclearEndomorphisms_left _ T⟩ ∂ν ∂μ := by
+  simp only [← traceLeftMulNuclear_apply]
+  let τ := traceLeftMulNuclear T
+  let m := ContinuousLinearMap.mul ℂ (X →L[ℂ] X)
+  calc
+    _ = ∫ i, τ (A i * (∫ j, B j ∂ν)) ∂μ :=
+      ((τ.comp (m.flip (∫ j, B j ∂ν))).integral_comp_comm hA).symm
+    _ = _ := by
+      refine integral_congr_ae (ae_of_all _ fun i ↦ ?_)
+      exact ((τ.comp (m (A i))).integral_comp_comm hB).symm
+
+open MeasureTheory in
+/-- For a multiplicative action and two integrable weighted families, the
+trace of their product against a nuclear factor depends on the product of
+the two action parameters. For translations this adds the two delays. -/
+theorem hilbertTrace_integral_action_product_nuclear
+    {G : Type*} [Monoid G] [MeasurableSpace G] {μ ν : Measure G}
+    (ρ : G →* (X →L[ℂ] X)) (C D : X →L[ℂ] X)
+    (hC : ∀ y, Commute C (ρ y)) (a b : G → ℂ)
+    (hA : Integrable (fun x ↦ a x • (ρ x * C)) μ)
+    (hB : Integrable (fun y ↦ b y • (ρ y * D)) ν) (T : nuclearEndomorphisms X) :
+    hilbertTrace ⟨(∫ x, a x • (ρ x * C) ∂μ) * (∫ y, b y • (ρ y * D) ∂ν) * T.val,
+        mul_mem_nuclearEndomorphisms_left _ T⟩ =
+      ∫ x, ∫ y, (a x * b y) * hilbertTrace ⟨ρ (x * y) * C * D * T.val,
+        mul_mem_nuclearEndomorphisms_left _ T⟩ ∂ν ∂μ := by
+  rw [hilbertTrace_integral_mul_integral_nuclear _ _ hA hB T]
+  refine integral_congr_ae (ae_of_all _ fun x ↦
+    integral_congr_ae (ae_of_all _ fun y ↦ ?_))
+  have hprod : (ρ x * C) * (ρ y * D) = ρ (x * y) * C * D := by
+    rw [← mul_assoc (ρ x * C) (ρ y) D, mul_assoc (ρ x) C (ρ y), (hC y).eq,
+      ← mul_assoc (ρ x) (ρ y) C, ← map_mul]
+  have hsmul : leftMulNuclear ((a x • (ρ x * C)) * (b y • (ρ y * D))) T =
+      (a x * b y) • leftMulNuclear (ρ (x * y) * C * D) T := by
+    apply Subtype.ext
+    change (a x • (ρ x * C)) * (b y • (ρ y * D)) * T.val =
+      (a x * b y) • (ρ (x * y) * C * D * T.val)
+    rw [smul_mul_assoc, mul_smul_comm, smul_smul, smul_mul_assoc, hprod]
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := X)
+  change hilbertTrace (leftMulNuclear ((a x • (ρ x * C)) * (b y • (ρ y * D))) T) =
+    (a x * b y) * hilbertTrace (leftMulNuclear (ρ (x * y) * C * D) T)
+  simp only [← htr, hsmul, map_smul, smul_eq_mul]
 
 end DenseTraceJump
 end RiemannMasullo
