@@ -120,6 +120,7 @@ local notation "B" => closedStageSubmodule X (insert q T) hTq
 local notation "D" => closedStageSubmodule X (insert q (insert p T)) hTpq
 local notation "N" => ClosedSubmodule.toSubmodule (fixedBoxDenominator X T hT1 p hTp)
 local notation "Q" => FixedBoxQuotient[X,T,hT1,p,hTp]
+local notation "π" => (Submodule.mkQL N : E →L[ℂ] Q)
 local notation "A" => stagePeriodDifference (q : ℝ)
 local notation "L" => Real.toNNReal (Real.log (q : ℝ))
 local notation "S" => fixedBoxForwardShift T hT1 p hTp hX L
@@ -149,14 +150,14 @@ private theorem twoPrimeDifference_mem_deep_iff (u : LogL2) : A u ∈ D ↔ u �
 
 include hq in
 private theorem twoPrimeDifference_mem_p_iff (e : E) :
-    A (e : LogL2) ∈ P ↔ S ((N).mkQL e) = (N).mkQL e := by
+    A (e : LogL2) ∈ P ↔ S (π e) = π e := by
   rw [fixedBoxForwardShift_mk]
   have hlog : 0 ≤ Real.log (q : ℝ) := Real.log_nonneg (by exact_mod_cast hq.one_le)
   change _ ↔ (Submodule.Quotient.mk (closedStageForwardShift T hT1 hX L e) : Q) =
     Submodule.Quotient.mk e
   rw [Submodule.Quotient.eq N]
   change _ ↔ closedStageForwardShift T hT1 hX L e - e ∈
-    fixedBoxDenominator X T hT1 p hTp
+    (fixedBoxDenominator X T hT1 p hTp : Set E)
   rw [mem_fixedBoxDenominator_iff X T hT1 p hTp]
   have hcoe : ((closedStageForwardShift T hT1 hX L e - e : E) : LogL2) =
       (closedStageForwardShift T hT1 hX L e : LogL2) - (e : LogL2) := rfl
@@ -169,9 +170,9 @@ include hqTp
 /-- A normalized fixed packet class has an actual lift whose q-difference is in
 both one-prime ranges, but not in the two-prime range. -/
 private theorem exists_twoPrime_normalized_lift (v : Q) (hv : S v = v) (hv0 : R₀ v = 1) :
-    ∃ e : E, (N).mkQL e = v ∧ A (e : LogL2) ∈ P ∧ A (e : LogL2) ∈ B ∧ A (e : LogL2) ∉ D := by
+    ∃ e : E, π e = v ∧ A (e : LogL2) ∈ P ∧ A (e : LogL2) ∈ B ∧ A (e : LogL2) ∉ D := by
   obtain ⟨e, he⟩ := (N).mkQ_surjective v
-  change (N).mkQL e = v at he
+  change π e = v at he
   refine ⟨e, he, (twoPrimeDifference_mem_p_iff hX T hT1 p q hTp hq e).mpr (by rwa [he]), ?_, ?_⟩
   · change A (e : LogL2) ∈ (B : Set LogL2)
     rw [← range_stagePeriodDifference_closedStage hX T hT1 hq.one_lt
@@ -179,32 +180,36 @@ private theorem exists_twoPrime_normalized_lift (v : Q) (hv : S v = v) (hv0 : R�
     exact ⟨e, rfl⟩
   · intro hd
     have hep := (twoPrimeDifference_mem_deep_iff hX T p q hTp hTpq hq hqTp _).mp hd
-    have he0 : (N).mkQL e = 0 := (Submodule.Quotient.mk_eq_zero N).mpr
+    have he0 : π e = 0 := (Submodule.Quotient.mk_eq_zero N).mpr
       ((mem_fixedBoxDenominator_iff X T hT1 p hTp e).mpr hep)
-    rw [← he, he0, map_zero] at hv0
+    have hvz : v = (0 : Q) := he.symm.trans he0
+    rw [hvz, map_zero] at hv0
     exact zero_ne_one hv0
 
 /-- Against any actual lift of the normalized fixed class, each element of the
 intersection has exactly one scalar remainder modulo the genuine deeper stage. -/
 private theorem existsUnique_twoPrime_intersection_scalar (v : Q) (hv0 : R₀ v = 1)
-    (hfixed : ∀ x : Q, S x = x ↔ x = R₀ x • v) (e : E) (he : (N).mkQL e = v)
+    (hfixed : ∀ x : Q, S x = x ↔ x = R₀ x • v) (e : E) (he : π e = v)
     (z : LogL2) (hzp : z ∈ P) (hzq : z ∈ B) :
     ∃! c : ℂ, z - c • A (e : LogL2) ∈ D := by
   obtain ⟨u, ⟨hu, huz, -⟩, -⟩ := existsUnique_stagePeriodDifference_preimage hX T hT1 hq.one_lt
     (fun h ↦ hqTp (Finset.mem_insert_of_mem h)) hTq hzq
   let f : E := ⟨u, hu⟩
   have hf : A (f : LogL2) = z := huz
-  have hclass : (N).mkQL f = R₀ ((N).mkQL f) • v := (hfixed _).mp
+  have hclass : π f = R₀ (π f) • v := (hfixed _).mp
     ((twoPrimeDifference_mem_p_iff hX T hT1 p q hTp hq f).mp (hf.symm ▸ hzp))
-  have hrem (c : ℂ) : z - c • A (e : LogL2) ∈ D ↔ (N).mkQL f = c • v := by
+  have hrem (c : ℂ) : z - c • A (e : LogL2) ∈ D ↔ π f = c • v := by
     rw [← hf, ← map_smul A, ← map_sub A, twoPrimeDifference_mem_deep_iff hX T p q hTp hTpq hq hqTp]
     have hcoe : ((f - c • e : E) : LogL2) = (f : LogL2) - c • (e : LogL2) := rfl
-    rw [← hcoe, ← mem_fixedBoxDenominator_iff X T hT1 p hTp]
+    rw [← hcoe]
+    change ((f - c • e : E) : LogL2) ∈ (P : Set LogL2) ↔ _
+    rw [← mem_fixedBoxDenominator_iff X T hT1 p hTp]
     change (f - c • e : E) ∈ N ↔ _
-    have hzero : (f - c • e : E) ∈ N ↔ (N).mkQL (f - c • e) = 0 :=
+    have hzero : (f - c • e : E) ∈ N ↔ π (f - c • e) = 0 :=
       (Submodule.Quotient.mk_eq_zero N).symm
     rw [hzero, map_sub, map_smul, he, sub_eq_zero]
-  refine ⟨R₀ ((N).mkQL f), (hrem _).mpr hclass, ?_⟩
+    rfl
+  refine ⟨R₀ (π f), (hrem _).mpr hclass, ?_⟩
   intro c hc
   have h := congrArg (fun x : Q ↦ R₀ x) ((hrem c).mp hc)
   simpa only [map_smul, hv0, smul_eq_mul, mul_one] using h.symm

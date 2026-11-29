@@ -81,7 +81,7 @@ theorem exists_fixedBox_eigen_cardinals {X : ℝ} (hX : 0 < X)
     obtain ⟨f, hf, h0, _, hb, hF⟩ := hV n
     exact (mem_stageGenerators_iff X T (V n)).mpr ⟨f, hf, h0, hb, hF⟩
   let w (n : ℤ) : E := ⟨V n, (mem_closedStageSubmodule_iff X T hT1 (V n)).mpr (subset_closure (hgen n))⟩
-  let v (n : ℤ) := D.mkQL (w n)
+  let v (n : ℤ) : FixedBoxQuotient[X,T,hT1,p,hTp1] := D.mkQL (w n)
   have hpair (j n : ℤ) : fixedBoxPacketRow hX T hT1 p hTp1 hT hp hpT j (v n) =
       if j = n then 1 else 0 := by
     rw [show v n = D.mkQL (w n) from rfl, fixedBoxPacketRow_mk]
@@ -92,7 +92,10 @@ theorem exists_fixedBox_eigen_cardinals {X : ℝ} (hX : 0 < X)
     obtain ⟨t, ht, rfl⟩ := AddCircle.eq_coe_Ico s
     rw [fixedBoxCircleAction_coe_of_mem T hT1 p hTp1 hX hp.one_lt ht]
     change fixedBoxForwardShift T hT1 p hTp1 hX t.toNNReal (D.mkQL (w n)) = _
-    rw [fixedBoxForwardShift_mk, ← map_smul]
+    rw [fixedBoxForwardShift_mk]
+    change D.mkQL (closedStageForwardShift T hT1 hX t.toNNReal (w n)) =
+      _root_.fourier (-n) (t : AddCircle (Real.log p)) • D.mkQL (w n)
+    rw [← map_smul]
     apply (Submodule.Quotient.eq D).mpr
     apply (mem_fixedBoxDenominator_iff X T hT1 p hTp1 _).mpr
     apply (mem_closedStageSubmodule_iff X (insert p T) hTp1 _).mpr
