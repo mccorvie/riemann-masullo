@@ -2470,7 +2470,7 @@ local notation "jet(" z ", " m ")" => ⟨((z).val.1, (z).val.2.1, (z).val.2.2, (
 local notation "J(" χ ")" => SpectralStripJetIndex (F := F) χ a α s
 
 /-- A quotient jet functional evaluates on a representative by its explicit Haar moment. -/
-private theorem spectralStripConvolution_jet_eval
+theorem spectralStripConvolution_jet_eval
     (χ : PontryaginDual C₁ → PontryaginDual C𝔽)
     (j : SpectralStripJetIndex χ a α s) (f : StrongDual ℂ Q(a, hStrip(hα), hs₀(hs)))
     (hf : D f = (spectralStripJet_memLp χ hα hs₀(hs) j).toLp (raw(χ, j))) (v : W(-α, α, s)) :
@@ -4079,6 +4079,47 @@ theorem spectralStripConvolution_traceCauchy_of_summable_jetNorms
     (spectralStripConvolution_jet_norm_le_mellin_circle a hα hs χ f hj φ z m _ (hM z) (hMellin z))
     (norm_nonneg _)
 
+/-- For a specified quotient translation, the jets at one zero transform by the
+binomial formula for the translated log norm. The law on representatives fixes the
+action used in the formula. -/
+theorem spectralStripJet_eval_quotientTranslation
+    (χ : PontryaginDual C₁ → PontryaginDual C𝔽)
+    (L : J(χ) → StrongDual ℂ Q(a, hStrip(hα), hs₀(hs)))
+    (hj : ∀ j, D (L j) = (spectralStripJet_memLp χ hα hs₀(hs) j).toLp (raw(χ, j)))
+    (ρ : C𝔽 → Q(a, hStrip(hα), hs₀(hs)) →L[ℂ] Q(a, hStrip(hα), hs₀(hs)))
+    (hρ : ∀ (g : C𝔽) (v : W(-α, α, s)),
+      ρ g ((Θ(a, hStrip(hα), hs₀(hs))).mkQ v) =
+        (Θ(a, hStrip(hα), hs₀(hs))).mkQ
+          (hardySobolevTranslation μ𝔽 m𝔽 (-α) α s (hStrip(hα)) hs₀(hs) g v))
+    (z : Z(χ, α)) (m : Fin (N(χ, α, s, z))) (g : C𝔽) (u : Q(a, hStrip(hα), hs₀(hs))) :
+    L (jet(z, m)) (ρ g u) = ∑ i : Fin (m.val + 1),
+      (ideleClassNormTwist (χ z.val.1) (shift(z.val.2.1, z.val.2.2)) g *
+        (logIdeleClassNorm F g : ℂ) ^ (m.val - i.val) * (m.val.choose i.val : ℂ)) *
+      L (jet(z, (⟨i.val, (Nat.le_of_lt_succ i.isLt).trans_lt m.isLt⟩ :
+        Fin (N(χ, α, s, z))))) u := by
+  let hS := le_of_lt (zero_lt_one.trans hs)
+  let hI := neg_le_self hα
+  let θ := globalThetaSobolev F (α := -α) (β := α) (s := s) a hI hS
+  obtain ⟨v, hv⟩ := θ.mkQ_surjective u
+  let J (i : ℕ) := spectralZeroJet (χ z.val.1) z.val.2.1 z.val.2.2 i
+  let j : J(χ) := jet(z, m)
+  have hnorm : Continuous (ideleClassNorm F) := (isProperMap_ideleClassNorm F).continuous
+  let τ := stripJetTranslation (G := C𝔽) μ𝔽 (ideleClassNorm F) hnorm (-α) α s hI hS
+  have heval (k : J(χ)) := spectralStripConvolution_jet_eval (a := a) hα hs χ k (L k) (hj k)
+  have hint (i : ℕ) (hi : i ≤ m.val) : Integrable (fun y ↦ v y * J i y) μ𝔽 := by
+    let k : Fin (N(χ, α, s, z)) := ⟨i, hi.trans_lt m.isLt⟩
+    exact (heval (jet(z, k)) v).1
+  have hae := stripJetTranslation_apply (G := C𝔽) μ𝔽 (ideleClassNorm F) hnorm (-α) α s hI hS g v
+  have ht := stripJet_all_translated_moments (F := F) (α := α) (s := s)
+    (χ z.val.1) z.val.2.1 z.val.2.2 m.val v hint g
+  rw [← hv, hρ]
+  refine (heval j (τ g v)).2.trans
+    ((stripJet_integrated_product_congr μ𝔽 (J m.val) hae).trans (ht.trans ?_))
+  apply Finset.sum_congr rfl
+  intro i _
+  let k : Fin (N(χ, α, s, z)) := ⟨i.val, (Nat.le_of_lt_succ i.isLt).trans_lt m.isLt⟩
+  exact congrArg (_ * ·) (heval (jet(z, k)) v).2.symm
+
 /-- Quotient translations act on every jet at one zero by the finite binomial matrix. -/
 private theorem strip_translation_finite_block
     (χ : PontryaginDual C₁ → PontryaginDual C𝔽)
@@ -4089,29 +4130,9 @@ private theorem strip_translation_finite_block
           (ideleClassNormTwist (χ z.val.1) (shift(z.val.2.1,z.val.2.2)) g *
           (logIdeleClassNorm F g : ℂ)^(m.val-i.val) * (m.val.choose i.val : ℂ)) *
           L (jet(z,(⟨i.val,(Nat.le_of_lt_succ i.isLt).trans_lt m.isLt⟩ : Fin (N(χ, α, s, z))))) u := by
-  let hS := le_of_lt (zero_lt_one.trans hs)
-  let hI := neg_le_self hα
-  let θ := globalThetaSobolev F (α := -α) (β := α) (s := s) a hI hS
-  obtain ⟨ρ,hρ,_⟩ := spectralSobolevIsotypeQuotient_isometry (F:=F) a hI hS (1 : PontryaginDual C₁)
-  refine ⟨ρ,?_⟩
-  intro z m g u
-  obtain ⟨v,hv⟩ := θ.mkQ_surjective u
-  let J (i : ℕ) := spectralZeroJet (χ z.val.1) z.val.2.1 z.val.2.2 i
-  let j : J(χ) := jet(z,m)
-  have hnorm : Continuous (ideleClassNorm F) := (isProperMap_ideleClassNorm F).continuous
-  let τ := stripJetTranslation (G := C𝔽) μ𝔽 (ideleClassNorm F) hnorm (-α) α s hI hS
-  have heval (k : J(χ)) := spectralStripConvolution_jet_eval (a:=a) hα hs χ k (L k) (hj k)
-  have hint (i : ℕ) (hi : i ≤ m.val) : Integrable (fun y ↦ v y * J i y) μ𝔽 := by
-    let k : Fin (N(χ, α, s, z)) := ⟨i, hi.trans_lt m.isLt⟩
-    exact (heval (jet(z,k)) v).1
-  have hae := stripJetTranslation_apply (G := C𝔽) μ𝔽 (ideleClassNorm F) hnorm (-α) α s hI hS g v
-  have ht := stripJet_all_translated_moments (F:=F) (α:=α) (s:=s) (χ z.val.1) z.val.2.1 z.val.2.2 m.val v hint g
-  rw [← hv, hρ]
-  refine (heval j (τ g v)).2.trans ((stripJet_integrated_product_congr μ𝔽 (J m.val) hae).trans (ht.trans ?_))
-  apply Finset.sum_congr rfl
-  intro i _
-  let k : Fin (N(χ, α, s, z)) := ⟨i.val,(Nat.le_of_lt_succ i.isLt).trans_lt m.isLt⟩
-  exact congrArg (_ * ·) (heval (jet(z,k)) v).2.symm
+  obtain ⟨ρ, hρ, -⟩ := spectralSobolevIsotypeQuotient_isometry (F := F) a
+    (hStrip(hα)) hs₀(hs) (1 : PontryaginDual C₁)
+  exact ⟨ρ, spectralStripJet_eval_quotientTranslation a hα hs χ L hj ρ hρ⟩
 
 open Matrix in
 /-- At a uniformly bounded jet length the moment interpolation matrix is fixed once and for all. -/

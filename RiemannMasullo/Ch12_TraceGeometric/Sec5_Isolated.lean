@@ -3,6 +3,7 @@ module
 import Mathlib.Analysis.Calculus.Deriv.Slope
 import Mathlib.Analysis.InnerProductSpace.NormDet
 import Mathlib.Analysis.Normed.Group.Tannery
+import Mathlib.Analysis.Normed.Module.HahnBanach
 import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 import Mathlib.Data.Finset.NatDivisors
@@ -2516,9 +2517,169 @@ theorem mul_inverse_shift_eq_of_resolvent_identity
     _ = (V * (R * N)) * W := by simp only [mul_assoc]
     _ = S * W := by rw [hcross, ← mul_assoc V M S, hV₁, one_mul]
 
+/-- A monomial times a decaying complex exponential is integrable on the positive ray. -/
+private theorem integrableOn_cexp_neg_mul_pow_Ioi {a : ℂ} (ha : 0 < a.re) (n : ℕ) :
+    IntegrableOn (fun t : ℝ => Complex.exp (-(a * (t : ℂ))) * (t : ℂ) ^ n)
+      (Ioi (0 : ℝ)) := by
+  let r : ℝ := a.re / 2
+  have hr : 0 < r := half_pos ha
+  let C : ℝ := (n.factorial : ℝ) / r ^ n
+  refine ((integrableOn_exp_mul_Ioi (neg_neg_of_pos hr) 0).mul_const C).mono' ?_ ?_
+  · exact ((Complex.continuous_exp.comp
+      (continuous_const.mul Complex.continuous_ofReal).neg).mul
+      (Complex.continuous_ofReal.pow n)).aestronglyMeasurable
+  · filter_upwards [ae_restrict_mem measurableSet_Ioi] with t ht
+    have ht₀ : 0 ≤ t := (mem_Ioi.mp ht).le
+    have hpow : t ^ n ≤ Real.exp (r * t) * C := by
+      have h := (div_le_iff₀ (by positivity : 0 < (n.factorial : ℝ))).mp
+        (Real.pow_div_factorial_le_exp (r * t) (mul_nonneg hr.le ht₀) n)
+      calc
+        t ^ n = (r * t) ^ n / r ^ n := by
+          rw [mul_pow, mul_comm, mul_div_cancel_right₀ _ (pow_ne_zero n hr.ne')]
+        _ ≤ (Real.exp (r * t) * n.factorial) / r ^ n :=
+          div_le_div_of_nonneg_right h (by positivity)
+        _ = Real.exp (r * t) * C := mul_div_assoc _ _ _
+    change ‖Complex.exp (-(a * (t : ℂ))) * (t : ℂ) ^ n‖ ≤ Real.exp (-r * t) * C
+    rw [norm_mul, Complex.norm_exp, Complex.neg_re, Complex.mul_re, Complex.ofReal_re,
+      Complex.ofReal_im, mul_zero, sub_zero, norm_pow, Complex.norm_real, Real.norm_eq_abs,
+      abs_of_nonneg ht₀]
+    calc
+      _ ≤ Real.exp (-(a.re * t)) * (Real.exp (r * t) * C) :=
+        mul_le_mul_of_nonneg_left hpow (Real.exp_nonneg _)
+      _ = _ := by
+        rw [← mul_assoc, ← Real.exp_add]
+        congr 2
+        dsimp [r]
+        ring
+
+/-- The Laplace integral of a monomial on the positive ray. -/
+private theorem integral_cexp_neg_mul_pow_Ioi {a : ℂ} (ha : 0 < a.re) (n : ℕ) :
+    (∫ t : ℝ in Ioi (0 : ℝ), Complex.exp (-(a * (t : ℂ))) * (t : ℂ) ^ n) =
+      (n.factorial : ℂ) / a ^ (n + 1) := by
+  have ha₀ : a ≠ 0 := by
+    rintro rfl
+    exact (lt_irrefl 0) ha
+  induction n with
+  | zero =>
+    simpa [neg_mul] using integral_exp_mul_complex_Ioi (a := -a) (by simpa using ha) 0
+  | succ n ih =>
+    let F (t : ℝ) := Complex.exp (-(a * (t : ℂ))) * (t : ℂ) ^ (n + 1)
+    let G (t : ℝ) := Complex.exp (-(a * (t : ℂ))) * (t : ℂ) ^ n
+    have hdiff (t : ℝ) (_ht : t ∈ Ici (0 : ℝ)) :
+        HasDerivAt F (-a * F t + (n + 1 : ℂ) * G t) t := by
+      have ht : HasDerivAt (fun u : ℝ => (u : ℂ)) 1 t := by
+        change HasDerivAt (⇑Complex.ofRealCLM) 1 t
+        simpa only [Complex.ofRealCLM_apply, Complex.ofReal_one] using
+          Complex.ofRealCLM.hasDerivAt (x := t)
+      convert ((ht.const_mul (-a)).cexp.mul (ht.pow (n + 1))) using 1
+      · funext x
+        simp only [F, neg_mul, Pi.mul_apply, Pi.pow_apply]
+      · simp only [F, G, neg_mul, mul_one, Nat.cast_succ, Nat.add_sub_cancel, Pi.pow_apply]
+        ring
+    have hF : IntegrableOn F (Ioi 0) := integrableOn_cexp_neg_mul_pow_Ioi ha (n + 1)
+    have hG : IntegrableOn G (Ioi 0) := integrableOn_cexp_neg_mul_pow_Ioi ha n
+    have hFin := hF.const_mul (-a)
+    have hGin := hG.const_mul (n + 1 : ℂ)
+    have hint : IntegrableOn (fun t => -a * F t + (n + 1 : ℂ) * G t) (Ioi 0) :=
+      hFin.add hGin
+    have hlim := tendsto_zero_of_hasDerivAt_of_integrableOn_Ioi
+      (fun t ht => hdiff t ((Ioi_subset_Ici_self : Ioi (0 : ℝ) ⊆ Ici 0) ht)) hint hF
+    have hFTC := integral_Ioi_of_hasDerivAt_of_tendsto' hdiff hint hlim
+    have hF₀ : F 0 = 0 := by simp [F]
+    rw [integral_add hFin hGin, integral_const_mul, integral_const_mul,
+      hF₀, sub_zero, neg_mul, neg_add_eq_sub, sub_eq_zero] at hFTC
+    have hGeval : (∫ t in Ioi (0 : ℝ), G t) = (n.factorial : ℂ) / a ^ (n + 1) := ih
+    change (∫ t in Ioi (0 : ℝ), F t) = (n.succ.factorial : ℂ) / a ^ (n.succ + 1)
+    calc
+      _ = a⁻¹ * ((n + 1 : ℂ) * ((n.factorial : ℂ) / a ^ (n + 1))) := by
+        rw [← hGeval, hFTC, ← mul_assoc, inv_mul_cancel₀ ha₀, one_mul]
+      _ = _ := by
+        rw [Nat.factorial_succ, Nat.cast_mul, Nat.cast_succ, pow_succ a n.succ]
+        field_simp
+
+/-- Integrate the binomial action on a finite jet block with an explicit coefficient
+for each lower jet. -/
+private theorem apply_strongLaplace_binomial_block
+    {H : Type*} [NormedAddCommGroup H] [NormedSpace ℂ H] [CompleteSpace H]
+    (U : ℝ → H →L[ℂ] H) (hcont : ∀ x, Continuous (fun t => U t x))
+    (B : ℝ) (hbound : ∀ t ≥ 0, ‖U t‖ ≤ Real.exp (B * t))
+    (c z : ℂ) (hc : B < c.re) (hz : z.re < c.re) (n : ℕ)
+    (L : Fin (n + 1) → H →L[ℂ] ℂ)
+    (hjet : ∀ (t : ℝ), 0 < t → ∀ x : H,
+      L (Fin.last n) (U t x) = ∑ i : Fin (n + 1),
+        (Complex.exp (z * (t : ℂ)) * (t : ℂ) ^ (n - i.val) * (n.choose i.val : ℂ)) * L i x)
+    (x : H) :
+    L (Fin.last n) (strongLaplace U hcont B hbound c hc x) = ∑ i : Fin (n + 1),
+      ((n.choose i.val : ℂ) * ((n - i.val).factorial : ℂ) /
+        (c - z) ^ (n - i.val + 1)) * L i x := by
+  let f (i : Fin (n + 1)) (t : ℝ) :=
+    Complex.exp (-((c - z) * (t : ℂ))) * (t : ℂ) ^ (n - i.val) * (n.choose i.val : ℂ) * L i x
+  have hcz : 0 < (c - z).re := by rwa [Complex.sub_re, sub_pos]
+  have hf : ∀ i ∈ (Finset.univ : Finset (Fin (n + 1))), IntegrableOn (f i) (Ioi (0 : ℝ)) :=
+    fun i _ ↦ ((integrableOn_cexp_neg_mul_pow_Ioi hcz (n - i.val)).mul_const _).mul_const _
+  rw [strongLaplace_apply, ← (L (Fin.last n)).integral_comp_comm
+    (integrableOn_orbitLaplaceIntegrand U hcont B hbound hc x)]
+  calc
+    _ = ∫ t : ℝ in Ioi (0 : ℝ), ∑ i : Fin (n + 1), f i t := by
+      apply setIntegral_congr_fun measurableSet_Ioi
+      intro t ht
+      dsimp only [orbitLaplaceIntegrand]
+      rw [map_smul, smul_eq_mul, hjet t ht x, Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro i _
+      have he : Complex.exp (-(c * (t : ℂ))) * Complex.exp (z * (t : ℂ)) =
+          Complex.exp (-((c - z) * (t : ℂ))) := by
+        rw [← Complex.exp_add]
+        congr 1
+        ring
+      dsimp only [f]
+      rw [← mul_assoc, ← mul_assoc, ← mul_assoc, he]
+    _ = _ := by
+      rw [integral_finsetSum _ hf]
+      apply Finset.sum_congr rfl
+      intro i _
+      dsimp only [f]
+      rw [integral_mul_const, integral_mul_const, integral_cexp_neg_mul_pow_Ioi hcz]
+      simp only [div_eq_mul_inv]
+      ring
+
+
+/-- Hahn–Banach transfers density of dual rows to their restrictions to a
+subspace. Rows whose restrictions vanish can be omitted. -/
+private theorem dense_span_restrictedDual_of_zero_outside
+    {𝕜 E ι : Type*} [RCLike 𝕜] [NormedAddCommGroup E] [NormedSpace 𝕜 E]
+    (K : Submodule 𝕜 E) (Λ : ι → StrongDual 𝕜 E) (p : ι → Prop)
+    (hΛ : Dense (Submodule.span 𝕜 (Set.range Λ) : Set (StrongDual 𝕜 E)))
+    (hzero : ∀ i, ¬p i → (Λ i).comp K.subtypeL = 0) :
+    Dense (Submodule.span 𝕜 (Set.range fun i : {i // p i} ↦ (Λ i).comp K.subtypeL) :
+      Set (StrongDual 𝕜 K)) := by
+  let r : StrongDual 𝕜 E →L[𝕜] StrongDual 𝕜 K := K.subtypeL.precomp 𝕜
+  have hr : Function.Surjective r := by
+    intro f
+    obtain ⟨g, hg, -⟩ := exists_extension_norm_eq K f
+    exact ⟨g, ContinuousLinearMap.ext hg⟩
+  have hmap : (Submodule.span 𝕜 (Set.range Λ)).map r.toLinearMap =
+      Submodule.span 𝕜 (Set.range fun i ↦ (Λ i).comp K.subtypeL) := by
+    rw [Submodule.map_span]
+    change Submodule.span 𝕜 (r '' Set.range Λ) = _
+    exact congrArg (Submodule.span 𝕜) (Set.range_comp r Λ).symm
+  have hd : Dense (Submodule.span 𝕜 (Set.range fun i ↦ (Λ i).comp K.subtypeL) :
+      Set (StrongDual 𝕜 K)) := by
+    rw [← hmap]
+    exact hr.denseRange.dense_image r.continuous hΛ
+  refine hd.mono (Submodule.span_le.mpr ?_)
+  rintro _ ⟨i, rfl⟩
+  by_cases hi : p i
+  · exact Submodule.subset_span ⟨⟨i, hi⟩, rfl⟩
+  · change (Λ i).comp K.subtypeL ∈ _
+    rw [hzero i hi]
+    exact (Submodule.span 𝕜 _).zero_mem
+
 end BoundedLaplace
 
 section WidthKernelLaplace
+
+set_option quotPrecheck false
 
 open Function MeasureTheory NumberField Set
 open scoped NNReal
@@ -2559,6 +2720,123 @@ private theorem log_module_widthRadialClass (τ : ℝ≥0ˣ →ₜ* C[F])
   rw [widthRadialClass, hτ, ← positiveRealLogEquiv_apply,
     ContinuousMulEquiv.apply_symm_apply]
   rfl
+
+private theorem ideleClassNormTwist_widthRadialClass_of_trivial (τ : ℝ≥0ˣ →ₜ* C[F])
+    (hτ : RightInverse τ (ideleClassNorm F)) (χ : PontryaginDual C[F])
+    (hχ : ∀ u, χ (τ u) = 1) (z : ℂ) (t : ℝ) :
+    ideleClassNormTwist χ z (widthRadialClass τ t) = Complex.exp (z * (t : ℂ)) := by
+  let n : ℝ := ((ideleClassNorm F (widthRadialClass τ t)).val : ℝ≥0)
+  have hn : 0 < n := NNReal.coe_pos.mpr (Units.zero_lt _)
+  have hlog : Real.log n = t := log_module_widthRadialClass τ hτ t
+  have hunit : χ (widthRadialClass τ t) = 1 := hχ _
+  change (χ (widthRadialClass τ t) : ℂ) * (n : ℂ) ^ z = _
+  rw [hunit, Circle.coe_one, one_mul, Complex.cpow_def_of_ne_zero (Complex.ofReal_ne_zero.mpr hn.ne'),
+    ← Complex.ofReal_log hn.le, hlog, mul_comm]
+
+/-- An order-three jet on either narrow edge survives exactly when it has order zero
+and the zero has positive multiplicity. -/
+theorem lt_spectralStripMultiplicity_orderThree_boundary {β b : ℝ} (hβ : 0 ≤ β)
+    (hb : b = -β ∨ b = β) (N k : ℕ) :
+    k < spectralStripMultiplicity β 3 b N ↔ k = 0 ∧ 0 < N := by
+  rw [spectralStripMultiplicity_boundary hβ hb, lt_spectralBoundaryMultiplicity]
+  have horder : (k : ℝ) < (3 - 1) / 2 ↔ k = 0 := by
+    constructor
+    · intro hk
+      have hk' : (k : ℝ) < 1 := by linarith
+      have hk'' : k < 1 := by exact_mod_cast hk'
+      omega
+    · rintro rfl
+      norm_num
+  rw [horder]
+  omega
+
+/-- Every jet admitted by a narrower closed strip is admitted by the wider strip
+at the same Sobolev order. Its zero and derivative order are preserved. -/
+@[no_expose] def spectralStripJetIndex_widthEmbedding
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    {a α β s : ℝ} (hα : 0 ≤ α) (hαβ : α < β) :
+    SpectralStripJetIndex χ a α s ↪ SpectralStripJetIndex χ a β s where
+  toFun j := ⟨j.val, by
+    have hmem := (j.mem_strip_order_pos hα).1
+    have hwide : j.val.2.1 ∈ Ioo (-β) β :=
+      ⟨by linarith [hmem.1], hmem.2.trans_lt hαβ⟩
+    rw [spectralStripMultiplicity_interior hwide]
+    have h := j.property
+    unfold spectralStripMultiplicity at h
+    split_ifs at h
+    · exact h
+    · exact (lt_spectralBoundaryMultiplicity _ _ _).mp h |>.1
+    · omega⟩
+  inj' := by
+    intro j k h
+    exact Subtype.ext (congrArg (fun w : SpectralStripJetIndex χ a β s ↦ w.val) h)
+
+section WidthJetTransport
+
+local notation "rawJet[" χ "; " j "]" =>
+  spectralZeroJet (χ (j).val.1) (j).val.2.1 (j).val.2.2.1 (j).val.2.2.2
+
+variable (a : ℝ) {α β s : ℝ} (hα : 0 ≤ α) (hαβ : α < β) (hs : 1 < s)
+
+local notation "wideNonneg(" hα ", " hαβ ")" => (LE.le.trans hα (LT.lt.le hαβ))
+local notation "orderNonneg(" hs ")" => (zero_lt_one.trans hs).le
+
+variable (I : W[F; β, s] →L[ℂ] W[F; α, s])
+    (J : Q[F; a, wideNonneg(hα, hαβ), orderNonneg(hs)] →L[ℂ] Q[F; a, hα, orderNonneg(hs)])
+    (hI : ∀ x, (I x : C[F] → ℂ) =ᵐ[ν[F; α, s]] (x : C[F] → ℂ))
+    (hJ : ∀ x, J (Θ[F; a, wideNonneg(hα, hαβ), orderNonneg(hs)].mkQ x) = Θ[F; a, hα, orderNonneg(hs)].mkQ (I x))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (Ln : SpectralStripJetIndex χ a α s → StrongDual ℂ Q[F; a, hα, orderNonneg(hs)])
+    (Lw : SpectralStripJetIndex χ a β s → StrongDual ℂ Q[F; a, wideNonneg(hα, hαβ), orderNonneg(hs)])
+    (hn : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hα) (orderNonneg(hs)) (Ln j) =
+      (spectralStripJet_memLp χ hα orderNonneg(hs) j).toLp (rawJet[χ; j]))
+    (hw : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self (wideNonneg(hα, hαβ)))
+      (orderNonneg(hs)) (Lw j) =
+      (spectralStripJet_memLp χ wideNonneg(hα, hαβ) orderNonneg(hs) j).toLp (rawJet[χ; j]))
+
+include hI hJ hn hw in
+/-- The pullback of a narrow Mellin row by same-representative transport is the
+wide Mellin row at the same zero and derivative order. -/
+theorem spectralStripJet_eval_widthTransport (j : SpectralStripJetIndex χ a α s) :
+    (Ln j).comp J = Lw (spectralStripJetIndex_widthEmbedding χ hα hαβ j) := by
+  let k := spectralStripJetIndex_widthEmbedding χ hα hαβ j
+  ext u
+  obtain ⟨v, rfl⟩ := (Θ[F; a, wideNonneg(hα, hαβ), orderNonneg(hs)]).mkQ_surjective u
+  change Ln j (J ((Θ[F; a, wideNonneg(hα, hαβ), orderNonneg(hs)]).mkQ v)) = Lw k ((Θ[F; a, wideNonneg(hα, hαβ), orderNonneg(hs)]).mkQ v)
+  rw [hJ]
+  have h_narrow := (spectralStripConvolution_jet_eval (a := a) hα hs χ j (Ln j) (hn j) (I v)).2
+  have h_wide := (spectralStripConvolution_jet_eval (a := a) wideNonneg(hα, hαβ) hs χ k (Lw k) (hw k) v).2
+  change Ln j ((Θ[F; a, hα, orderNonneg(hs)]).mkQL (I v)) =
+    Lw k ((Θ[F; a, wideNonneg(hα, hαβ), orderNonneg(hs)]).mkQL v)
+  rw [h_narrow, h_wide]
+  apply integral_congr_ae
+  filter_upwards [(widthMeasure_haar_ac (F := F) α s).2.ae_eq (hI v)] with g hg
+  change I v g * rawJet[χ; j] g = v g * rawJet[χ; j] g
+  rw [hg]
+
+include hI hJ hn hw in
+/-- On the narrowing kernel, the omitted Mellin rows separate vectors. The admitted
+rows vanish there by same-representative transport, including the surviving edge rows. -/
+theorem eq_zero_of_spectralStripJet_omitted_rows (u : Q[F; a, wideNonneg(hα, hαβ), orderNonneg(hs)]) (hu : J u = 0)
+    (hbasis : Dense (Submodule.span ℂ (Set.range Lw) : Set (StrongDual ℂ Q[F; a, wideNonneg(hα, hαβ), orderNonneg(hs)])))
+    (hvanish : ∀ j ∉ Set.range (spectralStripJetIndex_widthEmbedding χ hα hαβ), Lw j u = 0) :
+    u = 0 := by
+  have hzero (j : SpectralStripJetIndex χ a β s) : Lw j u = 0 := by
+    by_cases hj : j ∈ Set.range (spectralStripJetIndex_widthEmbedding χ hα hαβ)
+    · obtain ⟨k, rfl⟩ := hj
+      rw [← spectralStripJet_eval_widthTransport a hα hαβ hs I J hI hJ χ Ln Lw hn hw k,
+        ContinuousLinearMap.comp_apply, hu, map_zero]
+    · exact hvanish j hj
+  have happly : ContinuousLinearMap.apply ℂ ℂ u = 0 := by
+    apply ContinuousLinearMap.ext_on hbasis
+    rintro _ ⟨j, rfl⟩
+    exact hzero j
+  apply (SeparatingDual.eq_iff_forall_dual_eq (R := ℂ)).mpr
+  intro f
+  simpa only [map_zero, ContinuousLinearMap.apply_apply, zero_apply] using
+    DFunLike.congr_fun happly f
+
+end WidthJetTransport
 
 /-- Quotient translations have no larger operator norm than the original translations. -/
 theorem norm_spectralWidthQuotientTranslation_le (a : ℝ) {b s : ℝ}
@@ -2769,6 +3047,173 @@ theorem norm_spectralWidthKernelLaplace_apply_le (a : ℝ) {α : ℝ}
   refine (R.le_opNorm (x : Q[F; a, hb, hs])).trans (mul_le_mul_of_nonneg_right ?_ (norm_nonneg _))
   exact norm_strongLaplace_le _ (continuous_spectralWidthRadialTranslation a hb hs τ) 2
     (norm_spectralWidthRadialTranslation_orderThree_le a hb hs τ hτ) c hc
+
+section LaplaceJetBlock
+
+local notation "zshift[" b ", " t "]" => ((b : ℝ) : ℂ) + (t : ℂ) * Complex.I
+local notation "zeroOrder[" χ "; " b ", " t "]" =>
+  meromorphicOrderAt (continuedCompletedHeckeL χ) (zshift[b, t])
+local notation "sites[" χ "; " a "]" => {z : PontryaginDual (ideleClassNorm F).ker × ℝ × ℝ //
+  z.2.1 ∈ Icc (-(1 / 2 : ℝ)) (1 / 2) ∧ 0 < zeroOrder[χ z.1; a + z.2.1, z.2.2]}
+local notation "len[" χ "; " a ", " z "]" =>
+  spectralStripMultiplicity (1 / 2) 3 (z).val.2.1
+    (zeroOrder[χ (z).val.1; a + (z).val.2.1, (z).val.2.2]).untop₀.toNat
+local notation "jetAt[" z "; " k "]" => ⟨((z).val.1, (z).val.2.1, (z).val.2.2, (k).val), (k).isLt⟩
+
+/-- Exact Laplace action on the order-three narrowing kernel in one zero block.
+At the top index the binomial coefficient and factorial are one, giving diagonal
+`(c - z)⁻¹`. The chosen unitary lift is trivial along the same norm section. -/
+theorem spectralWidthKernelLaplace_jet (a : ℝ) {α : ℝ}
+    (hα : 0 ≤ α) (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ))
+    (I : W[F; (1 / 2 : ℝ), 3] →L[ℂ] W[F; α, 3])
+    (J : Q[F; a, hb, hs] →L[ℂ] Q[F; a, hα, hs])
+    (hI : ∀ x, (I x : C[F] → ℂ) =ᵐ[ν[F; α, 3]] (x : C[F] → ℂ))
+    (hJ : ∀ x, J (Θ[F; a, hb, hs].mkQ x) = Θ[F; a, hα, hs].mkQ (I x))
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (Λ : SpectralStripJetIndex χ a (1 / 2) 3 → StrongDual ℂ Q[F; a, hb, hs])
+    (hΛ : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hb) hs (Λ j) =
+      (spectralStripJet_memLp χ hb hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (z : sites[χ; a]) (hχ : ∀ u, χ z.val.1 (τ u) = 1) (m : Fin (len[χ; a, z]))
+    (c : ℂ) (hc : 2 < c.re) (x : J.ker) :
+    let w := zshift[z.val.2.1, z.val.2.2]
+    Λ jetAt[z; m] (spectralWidthKernelLaplace a hα hb hs I J hI hJ τ hτ c hc x) =
+      ∑ i : Fin (m.val + 1),
+        ((m.val.choose i.val : ℂ) * ((m.val - i.val).factorial : ℂ) /
+          (c - w) ^ (m.val - i.val + 1)) *
+        Λ jetAt[z; (⟨i.val, (Nat.le_of_lt_succ i.isLt).trans_lt m.isLt⟩ : Fin (len[χ; a, z]))] x := by
+  let w := zshift[z.val.2.1, z.val.2.2]
+  let U (t : ℝ) := ρ[F; a, hb, hs] (widthRadialClass τ t)
+  let L (i : Fin (m.val + 1)) : Q[F; a, hb, hs] →L[ℂ] ℂ :=
+    Λ jetAt[z; (⟨i.val, (Nat.le_of_lt_succ i.isLt).trans_lt m.isLt⟩ : Fin (len[χ; a, z]))]
+  have hz : w.re < c.re := by
+    have hbound : z.val.2.1 ≤ (1 / 2 : ℝ) := z.property.1.2
+    have hw : w.re = z.val.2.1 := by simp [w, Complex.add_re, Complex.mul_re]
+    rw [hw]
+    linarith
+  have hjet (t : ℝ) (_ht : 0 < t) (y : Q[F; a, hb, hs]) :
+      L (Fin.last m.val) (U t y) = ∑ i : Fin (m.val + 1),
+        (Complex.exp (w * (t : ℂ)) * (t : ℂ) ^ (m.val - i.val) * (m.val.choose i.val : ℂ)) * L i y := by
+    have h := spectralStripJet_eval_quotientTranslation a hb (by norm_num : (1 : ℝ) < 3) χ Λ hΛ
+      (ρ[F; a, hb, hs]) (spectralWidthTranslation_mkQ (F := F) a hb hs) z m (widthRadialClass τ t) y
+    have hlog : logIdeleClassNorm F (widthRadialClass τ t) = t :=
+      log_module_widthRadialClass τ hτ t
+    rw [ideleClassNormTwist_widthRadialClass_of_trivial τ hτ (χ z.val.1) hχ, hlog] at h
+    exact h
+  exact apply_strongLaplace_binomial_block U (continuous_spectralWidthRadialTranslation a hb hs τ)
+    2 (norm_spectralWidthRadialTranslation_orderThree_le a hb hs τ hτ) c w hc hz m.val L hjet x
+
+/-- On the norm-one subgroup a Mellin row evaluates a translated vector by
+multiplication with the character indexing that row. -/
+theorem spectralWidthQuotientTranslation_jet_normOne (a : ℝ)
+    (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ)
+    (Λ : SpectralStripJetIndex χ a (1 / 2) 3 → StrongDual ℂ Q[F; a, hb, hs])
+    (hΛ : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hb) hs (Λ j) =
+      (spectralStripJet_memLp χ hb hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (j : SpectralStripJetIndex χ a (1 / 2) 3)
+    (g : (ideleClassNorm F).ker) (u : Q[F; a, hb, hs]) :
+    Λ j (ρ[F; a, hb, hs] (g : C[F]) u) = (j.val.1 g : ℂ) * Λ j u := by
+  let z : sites[χ; a] :=
+    ⟨(j.val.1, j.val.2.1, j.val.2.2.1), j.mem_strip_order_pos hb⟩
+  let m : Fin (len[χ; a, z]) := ⟨j.val.2.2.2, j.property⟩
+  have hn : ideleClassNorm F (g : C[F]) = 1 := g.property
+  have hlog : logIdeleClassNorm F (g : C[F]) = 0 := by
+    change Real.log ((ideleClassNorm F (g : C[F])).val : ℝ) = 0
+    rw [hn]
+    simp
+  have htwist : ideleClassNormTwist (χ z.val.1) zshift[z.val.2.1, z.val.2.2] (g : C[F]) =
+      (j.val.1 g : ℂ) := by
+    have hres : χ z.val.1 (g : C[F]) = j.val.1 g :=
+      DFunLike.congr_fun (hχ j.val.1) g
+    change (χ z.val.1 (g : C[F]) : ℂ) *
+      ((((ideleClassNorm F (g : C[F])).val : ℝ) : ℂ) ^ zshift[z.val.2.1, z.val.2.2]) = _
+    rw [hres, hn]
+    simp
+  have h := spectralStripJet_eval_quotientTranslation a hb (by norm_num : (1 : ℝ) < 3)
+    χ Λ hΛ (ρ[F; a, hb, hs]) (spectralWidthTranslation_mkQ (F := F) a hb hs) z m g u
+  rw [htwist, hlog, Complex.ofReal_zero, Finset.sum_eq_single (Fin.last m.val)] at h
+  · simpa only [Fin.val_last, Nat.sub_self, pow_zero, Nat.choose_self, Nat.cast_one, mul_one]
+      using h
+  · intro i _ hi
+    have him : i.val < m.val :=
+      lt_of_le_of_ne (Nat.le_of_lt_succ i.isLt) (fun heq ↦ hi (Fin.ext heq))
+    simp only [zero_pow (Nat.ne_of_gt (Nat.sub_pos_of_lt him)), mul_zero, zero_mul]
+  · simp
+
+/-- The norm-one isotype of a quotient vector determines which Mellin rows can
+evaluate it nontrivially. -/
+theorem spectralWidthQuotientJet_eval_eq_zero_of_ne_isotype (a : ℝ)
+    (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ)
+    (Λ : SpectralStripJetIndex χ a (1 / 2) 3 → StrongDual ℂ Q[F; a, hb, hs])
+    (hΛ : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hb) hs (Λ j) =
+      (spectralStripJet_memLp χ hb hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (ω : PontryaginDual (ideleClassNorm F).ker)
+    (j : SpectralStripJetIndex χ a (1 / 2) 3) (hne : j.val.1 ≠ ω)
+    (u : Q[F; a, hb, hs])
+    (hu : u ∈ actionIsotype ((ρ[F; a, hb, hs]).comp (ideleClassNorm F).ker.subtype) ω) :
+    Λ j u = 0 := by
+  by_contra hΛu
+  apply hne
+  apply DFunLike.ext
+  intro g
+  apply Subtype.ext
+  have hvec := (mem_actionIsotype _ _ _).mp hu g
+  change ρ[F; a, hb, hs] (g : C[F]) u = (ω g : ℂ) • u at hvec
+  have heval := spectralWidthQuotientTranslation_jet_normOne a hb hs χ hχ Λ hΛ j g u
+  rw [hvec, map_smul, smul_eq_mul] at heval
+  exact mul_right_cancel₀ hΛu heval.symm
+
+/-- The omitted wide rows of one Hecke type span a dense subspace of the dual of
+that type's narrowing kernel. Narrow admitted rows and rows of other types vanish
+on this kernel. -/
+theorem dense_span_omittedMellinRows_fixed_type (a : ℝ) {α : ℝ}
+    (hα : 0 ≤ α) (hαβ : α < (1 / 2 : ℝ)) (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ))
+    (I : W[F; (1 / 2 : ℝ), 3] →L[ℂ] W[F; α, 3])
+    (J : Q[F; a, hb, hs] →L[ℂ] Q[F; a, hα, hs])
+    (hI : ∀ x, (I x : C[F] → ℂ) =ᵐ[ν[F; α, 3]] (x : C[F] → ℂ))
+    (hJ : ∀ x, J (Θ[F; a, hb, hs].mkQ x) = Θ[F; a, hα, hs].mkQ (I x))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (ω : PontryaginDual (ideleClassNorm F).ker)
+    (Ln : SpectralStripJetIndex χ a α 3 → StrongDual ℂ Q[F; a, hα, hs])
+    (Lw : SpectralStripJetIndex χ a (1 / 2) 3 → StrongDual ℂ Q[F; a, hb, hs])
+    (hn : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hα) hs (Ln j) =
+      (spectralStripJet_memLp χ hα hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (hw : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hb) hs (Lw j) =
+      (spectralStripJet_memLp χ hb hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (hbasis : Dense (Submodule.span ℂ (Set.range Lw) : Set (StrongDual ℂ Q[F; a, hb, hs]))) :
+    let K := J.ker ⊓ actionIsotype ((ρ[F; a, hb, hs]).comp (ideleClassNorm F).ker.subtype) ω
+    let p := fun j : SpectralStripJetIndex χ a (1 / 2) 3 ↦
+      j.val.1 = ω ∧ j ∉ Set.range (spectralStripJetIndex_widthEmbedding χ hα hαβ)
+    Dense (Submodule.span ℂ (Set.range fun i : {i // p i} ↦ (Lw i.val).comp K.subtypeL) :
+      Set (StrongDual ℂ K)) := by
+  intro K p
+  apply dense_span_restrictedDual_of_zero_outside K Lw p hbasis
+  intro j hj
+  apply ContinuousLinearMap.ext
+  intro x
+  change Lw j (x : Q[F; a, hb, hs]) = 0
+  by_cases htype : j.val.1 = ω
+  · have hadmit : j ∈ Set.range (spectralStripJetIndex_widthEmbedding χ hα hαβ) := by
+      by_contra h
+      exact hj ⟨htype, h⟩
+    obtain ⟨k, rfl⟩ := hadmit
+    rw [← spectralStripJet_eval_widthTransport a hα hαβ (by norm_num : (1 : ℝ) < 3)
+      I J hI hJ χ Ln Lw hn hw k, ContinuousLinearMap.comp_apply]
+    have hx : J (x : Q[F; a, hb, hs]) = 0 := x.property.1
+    rw [hx, map_zero]
+  · exact spectralWidthQuotientJet_eval_eq_zero_of_ne_isotype a hb hs χ hχ Lw hw ω
+      j htype (x : Q[F; a, hb, hs]) x.property.2
+
+end LaplaceJetBlock
 
 end WidthKernelLaplace
 
