@@ -3,6 +3,7 @@ module
 public import RiemannMasullo.Ch10_TraceSpectral.Sec4b
 import RiemannMasullo.Ch10_TraceSpectral.Sec1
 import RiemannMasullo.Ch10_TraceSpectral.Sec4b_LineTwo
+import RiemannMasullo.Ch10_TraceSpectral.Sec4b_LineFour
 
 /-! # The geometric part of the projective kernel in Theorem 10.4.3.5 -/
 
@@ -1122,5 +1123,95 @@ theorem spectralStripAmbientKernel_exists :
       sobolevProjectiveKernelOperator (F := F) hα hs₀ K = (Aφ).comp Pₐ :=
   (spectralStripAmbientKernel_exists_iff_geometric_cauchy a hα hs φ ha χ eχ e x f hχ he horder hb).mpr
     (spectralStripGeometricKernel_cauchy a hα hs φ ha χ eχ e x f hχ he horder hb)
+
+/-- Paper: Theorem 10.4.3.5(2), p. 472. At width zero and Sobolev order four, the open statement
+`spectralStripGeometricKernel_blocks_bddAbove` implies a bound on how close two simple zeros can
+be, relative to the derivative of the Mellin transform of the test. For every `D > 0` there is `C`
+with the following property. Let `z` and `z'` be simple zeros of the same angular type, with
+ordinates `γ < γ'`, such that every other zero of that type is at distance at least `D` from `γ`.
+Then the derivative at `γ` of `M(u) = ∫ φ · twist(χ ω)(u i)`, the Mellin transform of the test on
+the line, satisfies `|M'(γ)| ≤ C (γ' - γ)^{1/3}`. No such bound is known, so the open statement
+cannot be proved at `s = 4` without new information on the spacing of zeros.
+Deviation: This is a consequence of the case `α = 0`, `s = 4` of the open statement, which keeps
+its `sorry`; the hypothesis `hbdd` is that statement's conclusion.
+Reconstruction: The paper gives no estimate for the geometric component (p. 472) and does not
+state this bound. It is derived from the block of the single zero `z` by
+`lineFour_spacing_core`: the block is rank one, `‖f_z ∘ q‖ · ‖A(φ) S_a x_z - M(γ) S_a x_z‖ ≤ B`;
+the lift `S_a x_z` has norm `O(1 / (γ' - γ))`; and its Mellin transform on the line falls from `1`
+at `γ` to `0` at `γ'`. -/
+theorem spectralStripGeometricKernel_blocks_bddAbove_line_four_spacing (hline : α = 0)
+    (hfour : s = 4)
+    (hbdd : BddAbove (range fun K : Finset zeros(F, χ, a, α) ↦
+      traceNorm (∑ z ∈ K, geometricBlock(z))))
+    {D : ℝ} (hD : 0 < D) :
+    ∃ C : ℝ, ∀ z z' : zeros(F, χ, a, α), z'.val.1 = z.val.1 → z.val.2.2 < z'.val.2.2 →
+      order(χ, a, z.val) = 1 → order(χ, a, z'.val) = 1 →
+      (∀ w : zeros(F, χ, a, α), w.val.1 = z.val.1 → w ≠ z → w ≠ z' →
+        D ≤ |w.val.2.2 - z.val.2.2|) →
+      ‖deriv (fun u : ℝ ↦ ∫ g : IdeleClassGroup (𝓞 F) F, φ.val g *
+          ideleClassNormTwist (χ z.val.1) ((u : ℂ) * Complex.I) g ∂ideleClassTamagawaMeasure F)
+          z.val.2.2‖ ≤ C * (z'.val.2.2 - z.val.2.2) ^ ((1 : ℝ) / 3) := by
+  obtain ⟨B, hB⟩ := hbdd
+  obtain ⟨C, hC⟩ := lineFour_spacing_core a hα hI hs₀ φ χ hχ x f hb hline hfour B hD
+  refine ⟨C, fun z z' hsame hlt hz1 hz'1 hiso ↦ ?_⟩
+  have hline0 (w : zeros(F, χ, a, α)) : w.val.2.1 = 0 := by
+    linarith only [w.property.1.1, w.property.1.2, hline]
+  have hcount (w : zeros(F, χ, a, α)) (hw : order(χ, a, w.val) = 1) : jetCount(w) = 1 := by
+    have hw0 : w.val.2.1 = -α := by linarith only [w.property.1.1, w.property.1.2, hline]
+    have hN : (order(χ, a, w.val)).untop₀.toNat = 1 := by rw [hw]; rfl
+    rw [spectralStripMultiplicity_boundary hα (Or.inl hw0), spectralBoundaryMultiplicity, hN]
+    exact min_eq_left (Nat.lt_ceil.mpr (by rw [hfour]; norm_num))
+  have hmult (w : zeros(F, χ, a, α)) (hw : order(χ, a, w.val) = 1) :
+      (meromorphicOrderAt (continuedCompletedHeckeL (χ w.val.1))
+        (((a : ℝ) : ℂ) + ((w.val.2.2 : ℝ) : ℂ) * Complex.I)).untop₀.toNat = 1 := by
+    have h1 : (((a + w.val.2.1 : ℝ) : ℂ) + (w.val.2.2 : ℂ) * Complex.I) =
+        ((a : ℝ) : ℂ) + ((w.val.2.2 : ℝ) : ℂ) * Complex.I := by
+      rw [hline0 w, add_zero]
+    have h2 : meromorphicOrderAt (continuedCompletedHeckeL (χ w.val.1))
+        (((a : ℝ) : ℂ) + ((w.val.2.2 : ℝ) : ℂ) * Complex.I) = 1 := by
+      rw [← h1]; exact hw
+    rw [h2]; rfl
+  let m₀ : Fin (jetCount(z)) := ⟨0, by rw [hcount z hz1]; norm_num⟩
+  let m₀' : Fin (jetCount(z')) := ⟨0, by rw [hcount z' hz'1]; norm_num⟩
+  -- The row bound at `z`: the block of a one-jet zero is rank one.
+  have hrow : ‖(f jet(z, m₀)).comp (Θ₀).mkQL‖ *
+      ‖Aφ (Sₐ(x jet(z, m₀))) - mellinAt(z) • Sₐ(x jet(z, m₀))‖ ≤ B := by
+    have h1 : traceNorm (∑ w ∈ ({z} : Finset zeros(F, χ, a, α)), geometricBlock(w)) ≤ B :=
+      hB ⟨{z}, rfl⟩
+    rw [Finset.sum_singleton] at h1
+    have hsum : geometricBlock(z) =
+        (⟨((f jet(z, m₀)).comp (Θ₀).mkQL).smulRight (Gₐ (Aφ (Sₐ(x jet(z, m₀))))),
+          smulRight_mem_nuclearEndomorphisms _ _⟩ : nuclearEndomorphisms _) := by
+      refine Finset.sum_eq_single m₀ (fun m _ hm ↦ absurd (Fin.ext ?_) hm) (by simp)
+      have := lt_of_lt_of_eq m.isLt (hcount z hz1)
+      change m.val = 0
+      omega
+    rw [hsum, traceNorm_smulRight, spectralStripGeometricKernel_output_eq_sub_of_one_jet a hα hs
+      φ ha χ eχ e x f hχ he horder hb z m₀ (hcount z hz1).le] at h1
+    exact h1
+  have hMz : mellinAt(z) = lineMellin (χ z.val.1) φ z.val.2.2 := by
+    simp only [lineMellin, hline0 z, Complex.ofReal_zero, zero_add]
+  rw [hMz] at hrow
+  have hiso' : ∀ t : ℝ, 0 < (meromorphicOrderAt (continuedCompletedHeckeL (χ z.val.1))
+      (((a : ℝ) : ℂ) + ((t : ℝ) : ℂ) * Complex.I)).untop₀.toNat →
+      t ≠ z.val.2.2 → t ≠ z'.val.2.2 → D ≤ |t - z.val.2.2| := by
+    intro t ht ht1 ht2
+    have hpos : 0 < meromorphicOrderAt (continuedCompletedHeckeL (χ z.val.1))
+        (((a + (0 : ℝ) : ℝ) : ℂ) + ((t : ℝ) : ℂ) * Complex.I) := by
+      rw [add_zero]
+      revert ht
+      cases meromorphicOrderAt (continuedCompletedHeckeL (χ z.val.1))
+        (((a : ℝ) : ℂ) + ((t : ℝ) : ℂ) * Complex.I) with
+      | top => intro h; simp at h
+      | coe n =>
+        intro h
+        rw [WithTop.untop₀_coe] at h
+        exact_mod_cast (by omega : 0 < n)
+    let w : zeros(F, χ, a, α) := ⟨(z.val.1, 0, t), ⟨by simp [hline], hpos⟩⟩
+    exact hiso w rfl (fun h ↦ ht1 (congrArg (fun v : zeros(F, χ, a, α) ↦ v.val.2.2) h))
+      (fun h ↦ ht2 (congrArg (fun v : zeros(F, χ, a, α) ↦ v.val.2.2) h))
+  have hz'1' := hmult z' hz'1
+  rw [hsame] at hz'1'
+  exact hC jet(z, m₀) jet(z', m₀') hsame hlt (hmult z hz1) hz'1' hiso' hrow
 
 end RiemannMasullo.Isolated
