@@ -710,7 +710,7 @@ theorem tendsto_hilbertTrace_weightedProjectionDefect_sqrtPath {s : ℝ} (hs : 0
     (σ γ : ℝ × ℝ → Measure ℝ)
     (Jinc : ℝ → W(s) →L[ℂ] W(0)) (hJ : ∀ L f, (Jinc L f : Jₛ → ℂ) =ᵐ[ν(0)] (f : Jₛ → ℂ))
     (Llift : ℝ → W(0) →L[ℂ] W(s))
-    (hL : ∀ L f, (Llift L f : Jₛ → ℂ) =ᵐ[ν(s)]
+    (hL : ∀ᶠ L : ℝ in atTop, ∀ f, (Llift L f : Jₛ → ℂ) =ᵐ[ν(s)]
       {q : Jₛ | (((Q) q).val : ℝ) ∈ Icc L⁻¹ L}.indicator (f : Jₛ → ℂ))
     (A0 : ℝ → nuclearEndomorphisms W(0)) :
     let ε (p : ℝ × ℝ) := (1 + |p.1|)⁻¹
@@ -866,7 +866,7 @@ theorem tendsto_hilbertTrace_weightedProjectionDefect_sqrtPath {s : ℝ} (hs : 0
     (hmask.mono fun _ h ↦ h.2) hMsupp Cr Jinc Llift Pb A0 ?_
   · exact key
   have := hasTemperateGrowth_intervalSobolevMeasure s
-  filter_upwards [hAct, eventually_ge_atTop (2 : ℝ)] with L hActL hL2
+  filter_upwards [hAct, eventually_ge_atTop (2 : ℝ), hL] with L hActL hL2 hLL
   obtain ⟨hρ, χ, T, M, hχ, hsec, hGen, hM, -, hLine, hOp⟩ := hActL
   have hL0 : 0 < L := by linarith
   let B : ℝ := Real.sqrt L
@@ -956,7 +956,7 @@ theorem tendsto_hilbertTrace_weightedProjectionDefect_sqrtPath {s : ℝ} (hs : 0
   · -- Columns: the masked energy.
     intro j u
     exact sq_norm_complement_annularLift_orderZeroLift_maskedTranslate_le_indicator τ hτ χ₀ Lf
-      hLf hL0 (Llift L) (hL L) (Kb L) (Mρ (τH j u)) (hv j u)
+      hLf hL0 (Llift L) hLL (Kb L) (Mρ (τH j u)) (hv j u)
   · -- Columns on the plateau: the leakage.
     intro j u hu₁ _
     let rc : 𝓢(ℝ, ℂ) := SchwartzMap.compSubConstCLM ℂ u (uu j)
@@ -981,7 +981,7 @@ theorem tendsto_hilbertTrace_weightedProjectionDefect_sqrtPath {s : ℝ} (hs : 0
       linarith [neg_abs_le (x - u)]
     have hGcK : Ls Gc ∈ Kb L := (hBand B hB).2 rc hrcc hrcs Gc hGc9
     exact sq_norm_complement_annularLift_orderZeroLift_maskedTranslate_le_of_mem_indicator τ hτ
-      χ₀ Lf hLf hL0 (Llift L) (hL L) Ls hLs (Kb L) (Mρ (τH j u)) (hv j u) Gc hGc hGcK
+      χ₀ Lf hLf hL0 (Llift L) hLL Ls hLs (Kb L) (Mρ (τH j u)) (hv j u) Gc hGc hGcK
   · -- Rows: the bound normalized at the centre.
     intro j u
     beta_reduce
