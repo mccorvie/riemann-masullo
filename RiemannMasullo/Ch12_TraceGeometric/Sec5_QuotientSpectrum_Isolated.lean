@@ -438,22 +438,19 @@ theorem rationalThetaQuotientTranslation_norm_inv_pow (g : C𝔽) (hg : logIdele
   change Real.log ((m𝔽 g).val : ℝ) = 1 at hg
   rw [map_inv, Units.val_inv_eq_inv_val, NNReal.coe_inv, Real.log_inv, hg, abs_neg, abs_one]
 
-/-- Every rate strictly below `1/2` leaves some rescaled positive orbit unbounded. -/
-theorem exists_unbounded_rationalThetaQuotientTranslation_orbit (g : C𝔽)
-    (hg : logIdeleClassNorm ℚ g = 1)
-    {α : ℝ} (hα : α < half) : ∃ x : Q, ∀ C : ℝ, ∃ n : ℕ,
-      C < Real.exp (-(α * n)) * ‖(A g ^ n) x‖ := by
-  have hz : (Real.exp half : ℂ) ∈ spectrum ℂ (A g) := by
-    rw [rationalThetaQuotientTranslation_spectrum_eq_annulus g hg]
-    simp only [mem_ofPred_eq, Complex.norm_real, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)]
-    exact ⟨Real.exp_le_exp.mpr (by norm_num), le_rfl⟩
-  obtain ⟨x, hx⟩ := exists_unbounded_rescaled_orbit_of_mem_spectrum (A g) hz (Real.exp_pos α)
-    (by simpa only [Complex.norm_real, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)] using
-      Real.exp_lt_exp.mpr hα)
-  refine ⟨x, fun C ↦ ?_⟩
-  obtain ⟨n, hn⟩ := hx C
-  refine ⟨n, ?_⟩
-  simpa only [mul_comm α (n : ℝ), Real.exp_neg, Real.exp_nat_mul, div_eq_inv_mul] using hn
+private theorem quotientTranslation_regular_off_countable (g : C𝔽) :
+    ∃ D : Set ℂ, D.Countable ∧ ∀ z ∉ D,
+      Injective (fun x : Q ↦ (algebraMap ℂ (Q →L[ℂ] Q) z - A g) x) ∧
+      DenseRange (fun x : Q ↦ (algebraMap ℂ (Q →L[ℂ] Q) z - A g) x) := by
+  obtain ⟨χ, hχ⟩ := exists_spectralBasepointChoice ℚ
+  let J := SpectralStripJetIndex (F := ℚ) χ half half 0
+  let c (j : J) := ideleClassNormTwist (χ j.val.1)
+    ((j.val.2.1 : ℂ) + (j.val.2.2.1 : ℂ) * Complex.I) g
+  let : Countable J := spectralStripJet_countable χ half half 0
+  refine ⟨Set.range c, Set.countable_range c, ?_⟩
+  intro z hz
+  exact thetaQuotientTranslation_injective_denseRange_off_jet_values χ hχ g (A g)
+    (rationalThetaQuotientTranslation_mkQ g) z (fun j hj ↦ hz ⟨j, hj⟩)
 
 /-- Every point of the closed annulus is in the Fredholm essential spectrum of the
 rational order-zero quotient translation, including all evaluated jet characters. -/
@@ -461,16 +458,142 @@ theorem rationalThetaQuotientTranslation_fredholmEssentialSpectrum_eq_annulus
     (g : C𝔽) (hg : logIdeleClassNorm ℚ g = 1) :
     {z : ℂ | ¬ (algebraMap ℂ (Q →L[ℂ] Q) z - A g).IsFredholm} =
       {z : ℂ | Real.exp (-half) ≤ ‖z‖ ∧ ‖z‖ ≤ Real.exp half} := by
-  obtain ⟨χ, hχ⟩ := exists_spectralBasepointChoice ℚ
-  let J := SpectralStripJetIndex (F := ℚ) χ half half 0
-  let c (j : J) := ideleClassNormTwist (χ j.val.1)
-    ((j.val.2.1 : ℂ) + (j.val.2.2.1 : ℂ) * Complex.I) g
-  let : Countable J := spectralStripJet_countable χ half half 0
-  apply fredholm_essentialSpectrum_eq_annulus (A g) (Real.exp_pos _)
+  obtain ⟨D, hD, hreg⟩ := quotientTranslation_regular_off_countable g
+  exact fredholm_essentialSpectrum_eq_annulus (A g) (Real.exp_pos _)
     (Real.exp_lt_exp.mpr (by norm_num)) (rationalThetaQuotientTranslation_spectrum_eq_annulus g hg)
-    (Set.countable_range c)
+    hD hreg
+
+private theorem quotientTranslation_pow (g : C𝔽) (n : ℕ) : A g ^ n = A (g ^ n) := by
+  induction n with
+  | zero => simp only [pow_zero, quotientTranslation_one]
+  | succ n ih => rw [pow_succ, pow_succ, ih, quotientTranslation_mul]
+
+private theorem annulus_powers_subset_compact_quotient_spectrum (g : C𝔽)
+    (hA : {z : ℂ | Real.exp (-half) ≤ ‖z‖ ∧ ‖z‖ ≤ Real.exp half} ⊆ spectrum ℂ (A g))
+    {n : ℕ} (hn : n ≠ 0) (K : Q →L[ℂ] Q) (hK : IsCompactOperator K) :
+    {z : ℂ | Real.exp (-half) ^ n ≤ ‖z‖ ∧ ‖z‖ ≤ Real.exp half ^ n} ⊆
+      spectrum ℂ (A g ^ n + K) := by
+  obtain ⟨D, hD, hreg⟩ := quotientTranslation_regular_off_countable (g ^ n)
+  refine annulus_subset_spectrum_add_compact _ _ hK (pow_pos (Real.exp_pos _) n)
+    (pow_lt_pow_left₀ (Real.exp_lt_exp.mpr (by norm_num : -half < half)) (Real.exp_pos _).le hn)
+    ?_ hD ?_
+  · intro z hz
+    obtain ⟨w, rfl⟩ := IsAlgClosed.exists_pow_nat_eq z (Nat.pos_of_ne_zero hn)
+    change Real.exp (-half) ^ n ≤ ‖w ^ n‖ ∧ ‖w ^ n‖ ≤ Real.exp half ^ n at hz
+    rw [norm_pow] at hz
+    exact spectrum.pow_mem_pow (A g) n (hA
+      ⟨le_of_pow_le_pow_left₀ hn (norm_nonneg _) hz.1,
+        le_of_pow_le_pow_left₀ hn (Real.exp_pos _).le hz.2⟩)
+  · intro z hz
+    rw [quotientTranslation_pow]
+    exact (hreg z hz).1
+
+/-- The entire power annulus survives an arbitrary additive compact error at that power.
+In particular no compact correction can improve the exponential norm bound. -/
+theorem rationalThetaQuotientTranslation_annulus_subset_spectrum_pow_add_compact
+    (g : C𝔽) (hg : logIdeleClassNorm ℚ g = 1) {n : ℕ} (hn : n ≠ 0)
+    (K : Q →L[ℂ] Q) (hK : IsCompactOperator K) :
+    {z : ℂ | Real.exp (-half) ^ n ≤ ‖z‖ ∧ ‖z‖ ≤ Real.exp half ^ n} ⊆
+      spectrum ℂ (A g ^ n + K) :=
+  annulus_powers_subset_compact_quotient_spectrum g
+    (rationalThetaQuotientTranslation_spectrum_eq_annulus g hg).ge hn K hK
+
+private theorem quotient_power_norm_minimal (g : C𝔽)
+    (hA : {z : ℂ | Real.exp (-half) ≤ ‖z‖ ∧ ‖z‖ ≤ Real.exp half} ⊆ spectrum ℂ (A g))
+    (hpow : ∀ n : ℕ, ‖A g ^ n‖ = Real.exp (n * half)) (n : ℕ) :
+    IsLeast {r : ℝ | ∃ K : Q →L[ℂ] Q, IsCompactOperator K ∧ ‖A g ^ n + K‖ = r}
+      (Real.exp (n * half)) := by
+  refine ⟨⟨0, isCompactOperator_zero, by simpa using hpow n⟩, ?_⟩
+  have hbound (m : ℕ) (hm : m ≠ 0) (K : Q →L[ℂ] Q) (hK : IsCompactOperator K) :
+      Real.exp half ^ m ≤ ‖A g ^ m + K‖ := by
+    let r := Real.exp half ^ m
+    have hr : ‖(r : ℂ)‖ = r := by
+      rw [Complex.norm_real, Real.norm_eq_abs, abs_of_pos (pow_pos (Real.exp_pos _) _)]
+    have hz := annulus_powers_subset_compact_quotient_spectrum g hA hm K hK
+      (show (r : ℂ) ∈ {z : ℂ | Real.exp (-half) ^ m ≤ ‖z‖ ∧ ‖z‖ ≤ Real.exp half ^ m} from by
+        rw [Set.mem_ofPred_eq, hr]
+        exact ⟨pow_le_pow_left₀ (Real.exp_pos _).le (Real.exp_le_exp.mpr (by norm_num)) m, le_rfl⟩)
+    simpa only [hr] using norm_le_of_mem_op_spectrum _ hz
+  rintro _ ⟨K, hK, rfl⟩
+  rw [Real.exp_nat_mul]
+  by_cases hn : n = 0
+  · subst n
+    simp only [pow_zero]
+    let B := A g
+    have hb : ‖B‖ = Real.exp half := by simpa [B] using hpow 1
+    have hk : IsCompactOperator (B * K) := hK.clm_comp B
+    have h := hbound 1 one_ne_zero (B * K) hk
+    simp only [pow_one] at h
+    have h' : Real.exp half ≤ ‖B‖ * ‖1 + K‖ := by
+      exact h.trans (by simpa [mul_add] using norm_mul_le B (1 + K))
+    rwa [hb, le_mul_iff_one_le_right (Real.exp_pos _)] at h'
+  · exact hbound n hn K hK
+
+/-- The exact essential norm of every power: the zero compact correction attains the
+smallest operator norm among all compact corrections, separately at each power. -/
+theorem rationalThetaQuotientTranslation_essentialNorm_pow (g : C𝔽)
+    (hg : logIdeleClassNorm ℚ g = 1) (n : ℕ) :
+    IsLeast {r : ℝ | ∃ K : Q →L[ℂ] Q, IsCompactOperator K ∧ ‖A g ^ n + K‖ = r}
+      (Real.exp (n * half)) :=
+  quotient_power_norm_minimal g (rationalThetaQuotientTranslation_spectrum_eq_annulus g hg).ge
+    (rationalThetaQuotientTranslation_norm_pow g hg) n
+
+/-- Inverse powers have the same exact essential norms. -/
+theorem rationalThetaQuotientTranslation_essentialNorm_inv_pow (g : C𝔽)
+    (hg : logIdeleClassNorm ℚ g = 1) (n : ℕ) :
+    IsLeast {r : ℝ | ∃ K : Q →L[ℂ] Q, IsCompactOperator K ∧ ‖A g⁻¹ ^ n + K‖ = r}
+      (Real.exp (n * half)) := by
+  apply quotient_power_norm_minimal g⁻¹ _ (rationalThetaQuotientTranslation_norm_inv_pow g hg)
   intro z hz
-  exact thetaQuotientTranslation_injective_denseRange_off_jet_values χ hχ g (A g)
-    (rationalThetaQuotientTranslation_mkQ g) z (fun j hj ↦ hz ⟨j, hj⟩)
+  have hz0 : z ≠ 0 := norm_pos_iff.mp ((Real.exp_pos _).trans_le hz.1)
+  have hz' : z⁻¹ ∈ spectrum ℂ (A g) := by
+    rw [rationalThetaQuotientTranslation_spectrum_eq_annulus g hg, Set.mem_ofPred_eq, norm_inv]
+    constructor
+    · simpa only [Real.exp_neg] using (inv_anti₀ (norm_pos_iff.mpr hz0) hz.2)
+    · have h := inv_anti₀ (Real.exp_pos _) hz.1
+      simpa only [Real.exp_neg, inv_inv] using h
+  let u := Units.mk0 z hz0
+  have h := (spectrum.inv_mem_iff (r := u⁻¹) (a := quotientTranslationUnit g)).mp hz'
+  change (↑(u⁻¹)⁻¹ : ℂ) ∈ spectrum ℂ (A g⁻¹) at h
+  rw [inv_inv] at h
+  exact h
+
+/-- Even a different compact correction at every power leaves a quotient vector
+whose rescaled errors are unbounded at each rate strictly below one half. -/
+theorem exists_unbounded_rationalThetaQuotientTranslation_orbit_add_compacts (g : C𝔽)
+    (hg : logIdeleClassNorm ℚ g = 1) (K : ℕ → Q →L[ℂ] Q) (hK : ∀ n, IsCompactOperator (K n))
+    {α : ℝ} (hα : α < half) : ∃ x : Q, ∀ C : ℝ, ∃ n : ℕ,
+      C < Real.exp (-(α * n)) * ‖((A g ^ n + K n) x)‖ := by
+  by_contra! h
+  let B (n : ℕ) : Q →L[ℂ] Q := (Real.exp (-(α * n)) : ℂ) • (A g ^ n + K n)
+  obtain ⟨C, hC⟩ := banach_steinhaus (g := B) (fun x ↦ by
+    obtain ⟨c, hc⟩ := h x
+    refine ⟨c, fun n ↦ ?_⟩
+    change ‖(Real.exp (-(α * n)) : ℂ) • ((A g ^ n + K n) x)‖ ≤ c
+    rw [norm_smul, Complex.norm_real, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)]
+    exact hc n)
+  obtain ⟨n, hn⟩ := pow_unbounded_of_one_lt C
+    (Real.one_lt_exp_iff.mpr (sub_pos.mpr hα))
+  have hnrm := (rationalThetaQuotientTranslation_essentialNorm_pow g hg n).2
+    (show ‖A g ^ n + K n‖ ∈ {r : ℝ | ∃ L : Q →L[ℂ] Q, IsCompactOperator L ∧
+      ‖A g ^ n + L‖ = r} from ⟨K n, hK n, rfl⟩)
+  apply hn.not_ge
+  calc
+    Real.exp (half - α) ^ n = Real.exp (-(α * n)) * Real.exp (n * half) := by
+      rw [← Real.exp_nat_mul, ← Real.exp_add]; congr 1; ring
+    _ ≤ Real.exp (-(α * n)) * ‖A g ^ n + K n‖ :=
+      mul_le_mul_of_nonneg_left hnrm (Real.exp_pos _).le
+    _ = ‖B n‖ := by
+      rw [show B n = (Real.exp (-(α * n)) : ℂ) • (A g ^ n + K n) from rfl, norm_smul,
+        Complex.norm_real, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)]
+    _ ≤ C := hC n
+
+/-- Every rate strictly below `1/2` leaves some rescaled positive orbit unbounded. -/
+theorem exists_unbounded_rationalThetaQuotientTranslation_orbit (g : C𝔽)
+    (hg : logIdeleClassNorm ℚ g = 1)
+    {α : ℝ} (hα : α < half) : ∃ x : Q, ∀ C : ℝ, ∃ n : ℕ,
+      C < Real.exp (-(α * n)) * ‖(A g ^ n) x‖ := by
+  simpa using exists_unbounded_rationalThetaQuotientTranslation_orbit_add_compacts
+    g hg (fun _ ↦ 0) (fun _ ↦ isCompactOperator_zero) hα
 
 end RiemannMasullo.Isolated
