@@ -1,11 +1,17 @@
 module
 
+import Mathlib.Analysis.Calculus.Deriv.Slope
 import Mathlib.Analysis.InnerProductSpace.NormDet
 import Mathlib.Analysis.Normed.Group.Tannery
+import Mathlib.Analysis.SpecialFunctions.ExpDeriv
+import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 import Mathlib.Data.Finset.NatDivisors
 import Mathlib.Geometry.Manifold.PartitionOfUnity
 import Mathlib.MeasureTheory.Function.ContinuousMapDense
+import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
+import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import Mathlib.NumberTheory.ArithmeticFunction.VonMangoldt
+import Mathlib.Tactic.Abel
 import RiemannMasullo.AppC_LCTVS.Sec3a_DenseIntertwinerTrace
 import RiemannMasullo.AppC_LCTVS.Sec3a_part2
 import RiemannMasullo.Ch10_TraceSpectral.Sec4a
@@ -2119,5 +2125,651 @@ theorem exists_inverse_id_sub_smul_of_dense_adjoint_flags
     (norm_id_sub_smul_le_one_of_re_inner R a κ hκ hκa hR) E hfinite hdense hinv C hdet
 
 end ResolventProduct
+
+/-! Bounded Laplace operators for the translation and Mellin jet argument for
+Theorem 12.5.1.1, pp. 519–520. -/
+section BoundedLaplace
+
+open Filter
+open scoped InnerProductSpace Topology
+
+section OrbitLaplace
+
+variable {H : Type*} [NormedAddCommGroup H] [NormedSpace ℂ H] [CompleteSpace H]
+
+/-- The weighted vector orbit for the right-half-plane Laplace transform. -/
+def orbitLaplaceIntegrand (U : ℝ → H →L[ℂ] H) (c : ℂ) (x : H) (t : ℝ) : H :=
+  Complex.exp (-(c * (t : ℂ))) • U t x
+
+omit [CompleteSpace H] in
+private theorem continuous_orbitLaplaceIntegrand (U : ℝ → H →L[ℂ] H)
+    (hcont : ∀ x, Continuous (fun t => U t x)) (c : ℂ) (x : H) :
+    Continuous (orbitLaplaceIntegrand U c x) :=
+  (Complex.continuous_exp.comp ((continuous_const.mul Complex.continuous_ofReal).neg)).smul
+    (hcont x)
+
+omit [CompleteSpace H] in
+private theorem norm_orbitLaplaceIntegrand_le (U : ℝ → H →L[ℂ] H)
+    (B : ℝ) (hbound : ∀ t ≥ 0, ‖U t‖ ≤ Real.exp (B * t))
+    (c : ℂ) (x : H) {t : ℝ} (ht : 0 ≤ t) :
+    ‖orbitLaplaceIntegrand U c x t‖ ≤ Real.exp ((B - c.re) * t) * ‖x‖ := by
+  have hUx : ‖U t x‖ ≤ Real.exp (B * t) * ‖x‖ :=
+    ((U t).le_opNorm x).trans (mul_le_mul_of_nonneg_right (hbound t ht) (norm_nonneg x))
+  rw [orbitLaplaceIntegrand, norm_smul, Complex.norm_exp, Complex.neg_re, Complex.mul_re,
+    Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
+  calc
+    _ ≤ Real.exp (-(c.re * t)) * (Real.exp (B * t) * ‖x‖) :=
+      mul_le_mul_of_nonneg_left hUx (Real.exp_nonneg _)
+    _ = _ := by
+      rw [← mul_assoc, ← Real.exp_add]
+      congr 2
+      ring
+
+private theorem ae_norm_orbitLaplaceIntegrand_le (U : ℝ → H →L[ℂ] H)
+    (B : ℝ) (hbound : ∀ t ≥ 0, ‖U t‖ ≤ Real.exp (B * t))
+    (c : ℂ) (x : H) :
+    ∀ᵐ t ∂(volume.restrict (Ioi (0 : ℝ))),
+      ‖orbitLaplaceIntegrand U c x t‖ ≤ Real.exp ((B - c.re) * t) * ‖x‖ :=
+  (ae_restrict_iff' measurableSet_Ioi).2 <| Filter.Eventually.of_forall fun t ht =>
+    norm_orbitLaplaceIntegrand_le U B hbound c x (t := t) (mem_Ioi.mp ht).le
+
+theorem integrableOn_orbitLaplaceIntegrand (U : ℝ → H →L[ℂ] H)
+    (hcont : ∀ x, Continuous (fun t => U t x))
+    (B : ℝ) (hbound : ∀ t ≥ 0, ‖U t‖ ≤ Real.exp (B * t))
+    {c : ℂ} (hc : B < c.re) (x : H) :
+    IntegrableOn (orbitLaplaceIntegrand U c x) (Ioi 0) := by
+  have hExp : Integrable (fun t : ℝ => Real.exp ((B - c.re) * t))
+      (volume.restrict (Ioi (0 : ℝ))) := integrableOn_exp_mul_Ioi (sub_neg.mpr hc) 0
+  exact (hExp.mul_const ‖x‖).mono'
+    (continuous_orbitLaplaceIntegrand U hcont c x).aestronglyMeasurable
+    (ae_norm_orbitLaplaceIntegrand_le U B hbound c x)
+
+/-- The norm bound for the integral of one weighted orbit. -/
+theorem norm_integral_orbitLaplaceIntegrand_le
+    (U : ℝ → H →L[ℂ] H)
+    (B : ℝ) (hbound : ∀ t ≥ 0, ‖U t‖ ≤ Real.exp (B * t))
+    {c : ℂ} (hc : B < c.re) (x : H) :
+    ‖∫ t in Ioi (0 : ℝ), orbitLaplaceIntegrand U c x t‖ ≤ (c.re - B)⁻¹ * ‖x‖ := by
+  have hExp : Integrable (fun t : ℝ => Real.exp ((B - c.re) * t))
+      (volume.restrict (Ioi (0 : ℝ))) := integrableOn_exp_mul_Ioi (sub_neg.mpr hc) 0
+  calc
+    _ ≤ ∫ t in Ioi (0 : ℝ), Real.exp ((B - c.re) * t) * ‖x‖ :=
+      norm_integral_le_of_norm_le (hExp.mul_const ‖x‖)
+        (ae_norm_orbitLaplaceIntegrand_le U B hbound c x)
+    _ = _ := by
+      rw [integral_mul_const, integral_exp_mul_Ioi (sub_neg.mpr hc), mul_zero, Real.exp_zero,
+        neg_div, ← div_neg, neg_sub, one_div]
+
+/-- The right-half-plane Laplace transform of a strongly continuous, exponentially bounded
+operator family, constructed by Bochner integration on each vector. -/
+def strongLaplace (U : ℝ → H →L[ℂ] H)
+    (hcont : ∀ x, Continuous (fun t => U t x))
+    (B : ℝ) (hbound : ∀ t ≥ 0, ‖U t‖ ≤ Real.exp (B * t))
+    (c : ℂ) (hc : B < c.re) : H →L[ℂ] H := by
+  let R : H →ₗ[ℂ] H :=
+    { toFun := fun x => ∫ t in Ioi (0 : ℝ), orbitLaplaceIntegrand U c x t
+      map_add' := fun x y => by
+        have h : orbitLaplaceIntegrand U c (x + y) =
+            orbitLaplaceIntegrand U c x + orbitLaplaceIntegrand U c y := by
+          ext t
+          simp [orbitLaplaceIntegrand, smul_add]
+        rw [h]
+        exact integral_add (integrableOn_orbitLaplaceIntegrand U hcont B hbound hc x)
+          (integrableOn_orbitLaplaceIntegrand U hcont B hbound hc y)
+      map_smul' := fun z x => by
+        have h : orbitLaplaceIntegrand U c (z • x) = z • orbitLaplaceIntegrand U c x := by
+          ext t
+          simp only [orbitLaplaceIntegrand, Pi.smul_apply, map_smul]
+          exact smul_comm _ _ _
+        rw [h]
+        exact integral_smul z (orbitLaplaceIntegrand U c x) }
+  exact R.mkContinuous (c.re - B)⁻¹
+    (norm_integral_orbitLaplaceIntegrand_le U B hbound hc)
+
+theorem strongLaplace_apply (U : ℝ → H →L[ℂ] H)
+    (hcont : ∀ x, Continuous (fun t => U t x))
+    (B : ℝ) (hbound : ∀ t ≥ 0, ‖U t‖ ≤ Real.exp (B * t))
+    (c : ℂ) (hc : B < c.re) (x : H) :
+    strongLaplace U hcont B hbound c hc x = ∫ t in Ioi (0 : ℝ), orbitLaplaceIntegrand U c x t :=
+  rfl
+
+theorem norm_strongLaplace_le (U : ℝ → H →L[ℂ] H)
+    (hcont : ∀ x, Continuous (fun t => U t x))
+    (B : ℝ) (hbound : ∀ t ≥ 0, ‖U t‖ ≤ Real.exp (B * t))
+    (c : ℂ) (hc : B < c.re) :
+    ‖strongLaplace U hcont B hbound c hc‖ ≤ (c.re - B)⁻¹ :=
+  ContinuousLinearMap.opNorm_le_bound _ (inv_nonneg.mpr (sub_nonneg.mpr hc.le))
+    (norm_integral_orbitLaplaceIntegrand_le U B hbound hc)
+
+/-- A time shift of the Laplace transform of a semigroup removes its initial interval. -/
+theorem strongLaplace_sub_timeShift (U : ℝ → H →L[ℂ] H)
+    (hcont : ∀ x, Continuous (fun t => U t x))
+    (B : ℝ) (hbound : ∀ t ≥ 0, ‖U t‖ ≤ Real.exp (B * t))
+    (hsemigroup : ∀ s ≥ 0, ∀ t ≥ 0, U (s + t) = (U s).comp (U t))
+    (c : ℂ) (hc : B < c.re) (x : H) {h : ℝ} (hh : 0 ≤ h) :
+    strongLaplace U hcont B hbound c hc x -
+      Complex.exp (-(c * (h : ℂ))) • U h (strongLaplace U hcont B hbound c hc x) =
+      ∫ t in (0 : ℝ)..h, orbitLaplaceIntegrand U c x t := by
+  have hF := integrableOn_orbitLaplaceIntegrand U hcont B hbound hc x
+  have hEmbedding : MeasurableEmbedding (fun t : ℝ => t + h) :=
+    (Homeomorph.addRight h).isClosedEmbedding.measurableEmbedding
+  have hPreimage : (fun t : ℝ => t + h) ⁻¹' Ioi h = Ioi (0 : ℝ) := by
+    ext t
+    simp [Set.mem_Ioi]
+  have hTail := hEmbedding.setIntegral_map (μ := volume) (orbitLaplaceIntegrand U c x) (Ioi h)
+  rw [map_add_right_eq_self, hPreimage] at hTail
+  rw [strongLaplace_apply, ← (U h).integral_comp_comm hF, ← integral_smul,
+    ← intervalIntegral.integral_Ioi_sub_Ioi hF hh, hTail]
+  congr 1
+  apply setIntegral_congr_fun measurableSet_Ioi
+  intro t ht
+  change Complex.exp (-(c * (h : ℂ))) • U h (orbitLaplaceIntegrand U c x t) =
+    orbitLaplaceIntegrand U c x (t + h)
+  rw [orbitLaplaceIntegrand, map_smul, smul_smul, add_comm t h, orbitLaplaceIntegrand,
+    hsemigroup h hh t (mem_Ioi.mp ht).le, ContinuousLinearMap.comp_apply, ← Complex.exp_add]
+  congr 2
+  rw [Complex.ofReal_add]
+  ring
+
+/-- The Laplace transforms of a strongly continuous, exponentially bounded semigroup satisfy
+the resolvent identity in the half-plane where the transforms converge. -/
+theorem strongLaplace_resolvent_identity
+    (U : ℝ → H →L[ℂ] H) (hU₀ : U 0 = ContinuousLinearMap.id ℂ H)
+    (hcont : ∀ x, Continuous (fun t => U t x))
+    (B : ℝ) (hbound : ∀ t ≥ 0, ‖U t‖ ≤ Real.exp (B * t))
+    (hsemigroup : ∀ s ≥ 0, ∀ t ≥ 0, U (s + t) = (U s).comp (U t))
+    (c d : ℂ) (hc : B < c.re) (hd : B < d.re) :
+    (d - c) • (strongLaplace U hcont B hbound c hc).comp
+        (strongLaplace U hcont B hbound d hd) =
+      strongLaplace U hcont B hbound c hc - strongLaplace U hcont B hbound d hd := by
+  ext x
+  let y := strongLaplace U hcont B hbound d hd x
+  let F := orbitLaplaceIntegrand U d x
+  let G := orbitLaplaceIntegrand U c y
+  let g (t : ℝ) := Complex.exp ((d - c) * (t : ℂ)) • (y - ∫ s in 0..t, F s)
+  have hscale (t : ℝ) (v : H) :
+      Complex.exp ((d - c) * (t : ℂ)) • orbitLaplaceIntegrand U d v t =
+        orbitLaplaceIntegrand U c v t := by
+    simp only [orbitLaplaceIntegrand, smul_smul, ← Complex.exp_add]
+    congr 2
+    ring
+  have hg (t : ℝ) (ht : 0 ≤ t) : G t = g t := by
+    change G t = Complex.exp ((d - c) * (t : ℂ)) • (y - ∫ s in 0..t, F s)
+    rw [show (∫ s in 0..t, F s) = y - orbitLaplaceIntegrand U d y t from
+      (strongLaplace_sub_timeShift U hcont B hbound hsemigroup d hd x ht).symm,
+      sub_sub_cancel]
+    exact (hscale t y).symm
+  have hF : Continuous F := continuous_orbitLaplaceIntegrand U hcont d x
+  have hdiff (t : ℝ) (ht : t ∈ Ioi (0 : ℝ)) :
+      HasDerivAt G ((d - c) • G t - orbitLaplaceIntegrand U c x t) t := by
+    have hcoef : HasDerivAt (fun s : ℝ => Complex.exp ((d - c) * (s : ℂ)))
+        (Complex.exp ((d - c) * (t : ℂ)) * (d - c)) t := by
+      simpa only [Complex.ofRealCLM_apply, Complex.ofReal_one, mul_one] using
+        (Complex.ofRealCLM.hasDerivAt (x := t).const_mul (d - c)).cexp
+    have hprim : HasDerivAt (fun r => ∫ s in 0..r, F s) (F t) t :=
+      intervalIntegral.integral_hasDerivAt_right (hF.intervalIntegrable _ _)
+        hF.aestronglyMeasurable.stronglyMeasurableAtFilter hF.continuousAt
+    have hlocal : HasDerivAt g
+        ((d - c) • g t - Complex.exp ((d - c) * (t : ℂ)) • F t) t := by
+      convert hcoef.smul ((hasDerivAt_const t y).sub hprim) using 1
+      change (d - c) • (Complex.exp ((d - c) * (t : ℂ)) • (y - ∫ s in 0..t, F s)) -
+          Complex.exp ((d - c) * (t : ℂ)) • F t =
+        Complex.exp ((d - c) * (t : ℂ)) • (0 - F t) +
+          (Complex.exp ((d - c) * (t : ℂ)) * (d - c)) • (y - ∫ s in 0..t, F s)
+      rw [zero_sub, smul_neg, smul_smul, mul_comm (d - c)]
+      exact sub_eq_neg_add _ _
+    have hEq : G =ᶠ[𝓝 t] g := by
+      filter_upwards [Ioi_mem_nhds ht] with r hr
+      exact hg r (mem_Ioi.mp hr).le
+    rw [← hg t (mem_Ioi.mp ht).le, show
+      Complex.exp ((d - c) * (t : ℂ)) • F t = orbitLaplaceIntegrand U c x t from hscale t x] at hlocal
+    exact hlocal.congr_of_eventuallyEq hEq
+  have hGint : IntegrableOn G (Ioi 0) :=
+    integrableOn_orbitLaplaceIntegrand U hcont B hbound hc y
+  have hFcint := integrableOn_orbitLaplaceIntegrand U hcont B hbound hc x
+  have hGsmul : IntegrableOn (fun t => (d - c) • G t) (Ioi 0) := hGint.smul (d - c)
+  have hdiffInt : IntegrableOn (fun t => (d - c) • G t - orbitLaplaceIntegrand U c x t) (Ioi 0) :=
+    hGsmul.sub hFcint
+  have hGcont : Continuous G := continuous_orbitLaplaceIntegrand U hcont c y
+  have hFTC := integral_Ioi_of_hasDerivAt_of_tendsto hGcont.continuousWithinAt hdiff hdiffInt
+    (tendsto_zero_of_hasDerivAt_of_integrableOn_Ioi hdiff hdiffInt hGint)
+  rw [integral_sub hGsmul hFcint, integral_smul] at hFTC
+  change (d - c) • strongLaplace U hcont B hbound c hc y -
+    strongLaplace U hcont B hbound c hc x = 0 - G 0 at hFTC
+  have hG₀ : G 0 = y := by simp [G, orbitLaplaceIntegrand, hU₀]
+  rw [hG₀, zero_sub] at hFTC
+  change (d - c) • strongLaplace U hcont B hbound c hc y =
+    strongLaplace U hcont B hbound c hc x - y
+  calc
+    _ = -y + strongLaplace U hcont B hbound c hc x := sub_eq_iff_eq_add.mp hFTC
+    _ = strongLaplace U hcont B hbound c hc x - y := (sub_eq_neg_add _ _).symm
+
+end OrbitLaplace
+
+/-- The short-time contraction bound for a first-order displacement gives the
+corresponding real-part inner product estimate. -/
+private theorem re_inner_ge_mul_norm_sq_of_short_time_bound
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (a : ℝ) (x y : H) (xₕ : ℝ → H)
+    (havg : Tendsto xₕ (𝓝[>] (0 : ℝ)) (𝓝 x))
+    (hbound : ∀ (h : ℝ), 0 < h → ‖y - (h : ℂ) • xₕ h‖ ^ 2 ≤
+      Real.exp (-2 * a * h) * ‖y‖ ^ 2) :
+    a * ‖y‖ ^ 2 ≤ (⟪x, y⟫_ℂ).re := by
+  have hExp : HasDerivAt (fun h : ℝ => Real.exp (-2 * a * h)) (-2 * a) 0 := by
+    simpa using ((hasDerivAt_id (0 : ℝ)).const_mul (-2 * a)).exp
+  have hslope : Tendsto (fun h : ℝ => (Real.exp (-2 * a * h) - 1) / h)
+      (𝓝[>] 0) (𝓝 (-2 * a)) := by
+    simpa [smul_eq_mul, div_eq_mul_inv, mul_comm] using hExp.tendsto_slope_zero_right
+  have hright : Tendsto (fun h : ℝ => (Real.exp (-2 * a * h) - 1) / h * ‖y‖ ^ 2)
+      (𝓝[>] 0) (𝓝 ((-2 * a) * ‖y‖ ^ 2)) :=
+    hslope.mul_const _
+  have hi : Tendsto (fun h => (⟪y, xₕ h⟫_ℂ).re) (𝓝[>] 0) (𝓝 (⟪y, x⟫_ℂ).re) :=
+    Complex.continuous_re.continuousAt.tendsto.comp
+      (continuous_inner.continuousAt.tendsto.comp (tendsto_const_nhds.prodMk_nhds havg))
+  have hh0 : Tendsto (fun h : ℝ => h) (𝓝[>] 0) (𝓝 0) :=
+    tendsto_id.mono_left nhdsWithin_le_nhds
+  have hleft : Tendsto (fun h : ℝ => -2 * (⟪y, xₕ h⟫_ℂ).re + h * ‖xₕ h‖ ^ 2)
+      (𝓝[>] 0) (𝓝 (-2 * (⟪y, x⟫_ℂ).re)) := by
+    simpa using (hi.const_mul (-2)).add (hh0.mul (havg.norm.pow 2))
+  have hle := le_of_tendsto_of_tendsto hleft hright (by
+    filter_upwards [self_mem_nhdsWithin] with h hh
+    have hh' : 0 < h := hh
+    have hb := hbound h hh'
+    rw [norm_sub_sq (𝕜 := ℂ), inner_smul_right] at hb
+    change ‖y‖ ^ 2 - 2 * (((h : ℂ) * ⟪y, xₕ h⟫_ℂ).re) +
+      ‖(h : ℂ) • xₕ h‖ ^ 2 ≤ Real.exp (-2 * a * h) * ‖y‖ ^ 2 at hb
+    simp only [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero,
+      norm_smul, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg hh'.le, mul_pow] at hb
+    rw [div_mul_eq_mul_div]
+    apply (le_div_iff₀ hh').2
+    nlinarith only [hb])
+  have hsym : (⟪y, x⟫_ℂ).re = (⟪x, y⟫_ℂ).re := inner_re_symm (𝕜 := ℂ) y x
+  rw [hsym] at hle
+  linarith
+
+/-- The short-time integral of a continuous vector-valued function gives the
+displacement estimate with first-order term equal to the value at zero. -/
+private theorem re_inner_ge_mul_norm_sq_of_intervalIntegral
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (a : ℝ) (F : ℝ → H) (hF : Continuous F) (y : H)
+    (hbound : ∀ h > 0, ‖y - (∫ t in 0..h, F t)‖ ^ 2 ≤
+      Real.exp (-2 * a * h) * ‖y‖ ^ 2) :
+    a * ‖y‖ ^ 2 ≤ (⟪F 0, y⟫_ℂ).re := by
+  let xₕ (h : ℝ) : H := h⁻¹ • (∫ t in 0..h, F t)
+  have hderiv : HasDerivAt (fun h => ∫ t in 0..h, F t) (F 0) 0 :=
+    intervalIntegral.integral_hasDerivAt_right (hF.intervalIntegrable _ _)
+      hF.aestronglyMeasurable.stronglyMeasurableAtFilter hF.continuousAt
+  have havg : Tendsto xₕ (𝓝[>] (0 : ℝ)) (𝓝 (F 0)) := by
+    simpa [xₕ] using hderiv.tendsto_slope_zero_right
+  apply re_inner_ge_mul_norm_sq_of_short_time_bound a (F 0) y xₕ havg
+  intro h hh
+  have hsmul : (h : ℂ) • xₕ h = ∫ t in 0..h, F t := by
+    change h • (h⁻¹ • (∫ t in 0..h, F t)) = _
+    rw [smul_smul, mul_inv_cancel₀ hh.ne', one_smul]
+  simpa only [hsmul] using hbound h hh
+
+/-- The Laplace transform of a strongly continuous, exponentially bounded semigroup
+satisfies the real-part inner product estimate used for a positive resolvent shift. -/
+theorem strongLaplace_re_inner_ge
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (U : ℝ → H →L[ℂ] H) (hU₀ : U 0 = ContinuousLinearMap.id ℂ H)
+    (hcont : ∀ x, Continuous (fun t => U t x))
+    (B : ℝ) (hbound : ∀ t ≥ 0, ‖U t‖ ≤ Real.exp (B * t))
+    (hsemigroup : ∀ s ≥ 0, ∀ t ≥ 0, U (s + t) = (U s).comp (U t))
+    (c : ℂ) (hc : B < c.re) (x : H) :
+    (c.re - B) * ‖strongLaplace U hcont B hbound c hc x‖ ^ 2 ≤
+      (⟪x, strongLaplace U hcont B hbound c hc x⟫_ℂ).re := by
+  let y := strongLaplace U hcont B hbound c hc x
+  have hx : orbitLaplaceIntegrand U c x 0 = x := by
+    simp [orbitLaplaceIntegrand, hU₀]
+  change (c.re - B) * ‖y‖ ^ 2 ≤ (⟪x, y⟫_ℂ).re
+  nth_rw 1 [← hx]
+  apply re_inner_ge_mul_norm_sq_of_intervalIntegral (c.re - B)
+    (orbitLaplaceIntegrand U c x) (continuous_orbitLaplaceIntegrand U hcont c x) y
+  intro h hh
+  rw [← strongLaplace_sub_timeShift U hcont B hbound hsemigroup c hc x hh.le]
+  change ‖y - (y - orbitLaplaceIntegrand U c y h)‖ ^ 2 ≤ _
+  rw [sub_sub_cancel]
+  calc
+    ‖orbitLaplaceIntegrand U c y h‖ ^ 2 ≤ (Real.exp ((B - c.re) * h) * ‖y‖) ^ 2 :=
+      pow_le_pow_left₀ (norm_nonneg _) (norm_orbitLaplaceIntegrand_le U B hbound c y hh.le) 2
+    _ = Real.exp (-2 * (c.re - B) * h) * ‖y‖ ^ 2 := by
+      rw [mul_pow, ← Real.exp_nat_mul]
+      congr 2
+      simp only [Nat.cast_ofNat]
+      ring
+
+/-- If a Mellin jet has a triangular action under translations with diagonal
+`e^(z*t)`, the diagonal of its vector Laplace integral is `(c-z)⁻¹`.
+The lower coefficients are the Laplace integrals of the original coefficients. -/
+theorem apply_strongLaplace_jet
+    {H : Type*} [NormedAddCommGroup H] [NormedSpace ℂ H] [CompleteSpace H]
+    (U : ℝ → H →L[ℂ] H) (hcont : ∀ x, Continuous (fun t => U t x))
+    (B : ℝ) (hbound : ∀ t ≥ 0, ‖U t‖ ≤ Real.exp (B * t))
+    (ℓ : ℕ → H →L[ℂ] ℂ) (a : ℕ → ℝ → ℂ)
+    (c z : ℂ) (hc : B < c.re) (hcz : z.re < c.re) (j : ℕ)
+    (hjet : ∀ (t : ℝ), 0 < t → ∀ x : H,
+      ℓ j (U t x) = Complex.exp (z * (t : ℂ)) * ℓ j x +
+        ∑ k ∈ Finset.range j, a k t * ℓ k x)
+    (ha : ∀ k ∈ Finset.range j, IntegrableOn
+      (fun t : ℝ ↦ Complex.exp (-(c * (t : ℂ))) * a k t) (Ioi (0 : ℝ)))
+    (x : H) :
+    ℓ j (strongLaplace U hcont B hbound c hc x) =
+      (c - z)⁻¹ * ℓ j x +
+        ∑ k ∈ Finset.range j,
+          (∫ t : ℝ in Ioi (0 : ℝ), Complex.exp (-(c * (t : ℂ))) * a k t) * ℓ k x := by
+  rw [strongLaplace_apply]
+  have hx := integrableOn_orbitLaplaceIntegrand U hcont B hbound hc x
+  have hre : (z - c).re < 0 := by simpa only [Complex.sub_re] using sub_neg.mpr hcz
+  have hd : IntegrableOn
+      (fun t : ℝ ↦ Complex.exp ((z - c) * (t : ℂ)) * ℓ j x) (Ioi (0 : ℝ)) :=
+    (integrableOn_exp_mul_complex_Ioi hre 0).mul_const _
+  have hl : ∀ k ∈ Finset.range j, IntegrableOn
+      (fun t : ℝ ↦ (Complex.exp (-(c * (t : ℂ))) * a k t) * ℓ k x) (Ioi (0 : ℝ)) :=
+    fun k hk ↦ (ha k hk).mul_const _
+  calc
+    _ = ∫ t : ℝ in Ioi (0 : ℝ),
+        Complex.exp ((z - c) * (t : ℂ)) * ℓ j x +
+          ∑ k ∈ Finset.range j, (Complex.exp (-(c * (t : ℂ))) * a k t) * ℓ k x := by
+      rw [← (ℓ j).integral_comp_comm hx]
+      apply setIntegral_congr_fun measurableSet_Ioi
+      intro t ht
+      dsimp only [orbitLaplaceIntegrand]
+      rw [map_smul, smul_eq_mul, hjet t ht x, mul_add, ← mul_assoc, ← Complex.exp_add]
+      rw [show -(c * (t : ℂ)) + z * (t : ℂ) = (z - c) * (t : ℂ) by ring]
+      rw [Finset.mul_sum]
+      simp only [mul_assoc]
+    _ = _ := by
+      rw [integral_add hd (integrable_finsetSum _ hl), integral_mul_const,
+        integral_finsetSum _ hl]
+      rw [integral_exp_mul_complex_Ioi hre]
+      simp only [Complex.ofReal_zero, mul_zero, Complex.exp_zero, neg_div, one_div,
+        integral_mul_const]
+      rw [← inv_neg, neg_sub]
+
+/-- Continuations made from two points of a resolvent family agree at a common
+shift whenever the two shifted operators are invertible. -/
+theorem mul_inverse_shift_eq_of_resolvent_identity
+    {A : Type*} [Ring A] [Algebra ℂ A] (R S V W : A) (c d z : ℂ)
+    (hRS : (d - c) • (R * S) = R - S)
+    (hV₁ : V * (1 + (z - c) • R) = 1)
+    (hV₂ : (1 + (z - c) • R) * V = 1)
+    (hW : (1 + (z - d) • S) * W = 1) : R * V = S * W := by
+  let M := (1 : A) + (z - c) • R
+  let N := (1 : A) + (z - d) • S
+  have hcross : R * N = M * S := by
+    simp only [N, M, mul_add, add_mul, mul_one, one_mul, mul_smul_comm, smul_mul_assoc]
+    calc
+      _ = (R - S) + (S + (z - d) • (R * S)) := by abel
+      _ = S + (z - c) • (R * S) := by
+        rw [← hRS]
+        calc
+          _ = S + ((d - c) • (R * S) + (z - d) • (R * S)) := by abel
+          _ = _ := by rw [← add_smul, show d - c + (z - d) = z - c by abel]
+  have hcomm : M * R = R * M := by
+    simp [M, add_mul, mul_add]
+  calc
+    R * V = (V * M) * (R * V) := by rw [hV₁, one_mul]
+    _ = V * (M * R) * V := by simp only [mul_assoc]
+    _ = V * R := by rw [hcomm, mul_assoc, mul_assoc, hV₂, mul_one]
+    _ = V * R * (N * W) := by rw [hW, mul_one]
+    _ = (V * (R * N)) * W := by simp only [mul_assoc]
+    _ = S * W := by rw [hcross, ← mul_assoc V M S, hV₁, one_mul]
+
+end BoundedLaplace
+
+section WidthKernelLaplace
+
+open Function MeasureTheory NumberField Set
+open scoped NNReal
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "C[" K "]" => IdeleClassGroup (𝓞 K) K
+local notation "μ[" K "]" => ideleClassTamagawaMeasure K
+local notation "W[" K "; " c ", " s "]" => CompactIntervalSobolev μ[K] (logIdeleClassNorm K) (-c) c s
+local notation "ν[" K "; " c ", " s "]" => intervalSobolevMeasure μ[K] (logIdeleClassNorm K) (-c) c s
+local notation "m[" K "]" => (continuousIdeleClassNorm K : C[K] →ₜ* ℝ≥0ˣ)
+local notation "Θ[" K "; " a ", " hc ", " hs "]" => globalThetaSobolev K a (neg_le_self hc) hs
+local notation "Q[" K "; " a ", " hc ", " hs "]" => spectralSobolevQuotient K a (neg_le_self hc) hs
+local notation "ρ[" K "; " a ", " hc ", " hs "]" => spectralWidthQuotientTranslation (F := K) a hc hs
+local notation "T[" K "; " hc ", " hs ", " g "]" =>
+  hardySobolevTranslation μ[K] m[K] _ _ _ (neg_le_self hc) hs g
+
+private def widthRadialClass (τ : ℝ≥0ˣ →ₜ* C[F]) : ℝ → C[F] :=
+  fun t ↦ τ (positiveRealLogEquiv.symm (Multiplicative.ofAdd t))
+
+private theorem continuous_widthRadialClass (τ : ℝ≥0ˣ →ₜ* C[F]) :
+    Continuous (widthRadialClass τ) :=
+  τ.continuous.comp (positiveRealLogEquiv.symm.continuous.comp continuous_ofAdd)
+
+private theorem widthRadialClass_add (τ : ℝ≥0ˣ →ₜ* C[F]) (u v : ℝ) :
+    widthRadialClass τ (u + v) = widthRadialClass τ u * widthRadialClass τ v := by
+  change τ (positiveRealLogEquiv.symm (Multiplicative.ofAdd u * Multiplicative.ofAdd v)) = _
+  simp only [map_mul, widthRadialClass]
+
+private theorem log_module_widthRadialClass (τ : ℝ≥0ˣ →ₜ* C[F])
+    (hτ : RightInverse τ (ideleClassNorm F)) (t : ℝ) :
+    Real.log (((m[F] (widthRadialClass τ t)).val : ℝ≥0) : ℝ) = t := by
+  change Real.log (((ideleClassNorm F (widthRadialClass τ t)).val : ℝ≥0) : ℝ) = t
+  rw [widthRadialClass, hτ, ← positiveRealLogEquiv_apply,
+    ContinuousMulEquiv.apply_symm_apply]
+  rfl
+
+/-- Quotient translations have no larger operator norm than the original translations. -/
+theorem norm_spectralWidthQuotientTranslation_le (a : ℝ) {b s : ℝ}
+    (hb : 0 ≤ b) (hs : 0 ≤ s) (g : C[F]) :
+    ‖ρ[F; a, hb, hs] g‖ ≤ ‖T[F; hb, hs, g]‖ := by
+  let : CompleteSpace Θ[F; a, hb, hs] :=
+    (globalThetaSobolev_closed_complete_separable (F := F) a (neg_le_self hb) hs).2.1
+  let e := Θ[F; a, hb, hs].quotientEquivOrthogonal
+  refine ContinuousLinearMap.opNorm_le_bound _ (norm_nonneg _) fun y ↦ ?_
+  let x : W[F; b, s] := e y
+  have hy : Θ[F; a, hb, hs].mkQ x = y := e.symm_apply_apply y
+  have hquot : ρ[F; a, hb, hs] g (Θ[F; a, hb, hs].mkQ x) =
+      Θ[F; a, hb, hs].mkQ (T[F; hb, hs, g] x) :=
+    (spectralSobolevIsotypeQuotient_isometry (F := F) a (neg_le_self hb) hs
+      (1 : PontryaginDual (ideleClassNorm F).ker)).choose_spec.1 g x
+  calc
+    ‖ρ[F; a, hb, hs] g y‖ = ‖Θ[F; a, hb, hs].mkQ (T[F; hb, hs, g] x)‖ := by rw [← hy, hquot]
+    _ ≤ ‖T[F; hb, hs, g] x‖ := Submodule.Quotient.norm_mk_le _ _
+    _ ≤ ‖T[F; hb, hs, g]‖ * ‖x‖ := (T[F; hb, hs, g]).le_opNorm x
+    _ = ‖T[F; hb, hs, g]‖ * ‖y‖ := by rw [show ‖x‖ = ‖y‖ from e.norm_map y]
+
+private theorem norm_spectralWidthRadialTranslation_orderThree_le (a : ℝ)
+    (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ)) (τ : ℝ≥0ˣ →ₜ* C[F])
+    (hτ : RightInverse τ (ideleClassNorm F)) (t : ℝ) (ht : 0 ≤ t) :
+    ‖ρ[F; a, hb, hs] (widthRadialClass τ t)‖ ≤ Real.exp (2 * t) := by
+  have hnorm := norm_hardySobolevTranslation_le μ[F] m[F] (-(1 / 2 : ℝ)) (1 / 2) 3
+    (neg_le_self hb) hs (widthRadialClass τ t)
+  change ‖T[F; hb, hs, widthRadialClass τ t]‖ ≤
+    max (Real.exp (-(1 / 2 : ℝ) * Real.log (((m[F] (widthRadialClass τ t)).val : ℝ≥0) : ℝ)))
+      (Real.exp ((1 / 2 : ℝ) * Real.log (((m[F] (widthRadialClass τ t)).val : ℝ≥0) : ℝ))) *
+      (1 + |Real.log (((m[F] (widthRadialClass τ t)).val : ℝ≥0) : ℝ)|) ^ ((3 : ℝ) / 2) at hnorm
+  have hneg : Real.exp (-(1 / 2 : ℝ) * t) ≤ Real.exp ((1 / 2 : ℝ) * t) :=
+    Real.exp_le_exp.mpr (by linarith)
+  rw [log_module_widthRadialClass τ hτ, abs_of_nonneg ht, max_eq_right hneg] at hnorm
+  have hpow : (1 + t) ^ ((3 : ℝ) / 2) ≤ Real.exp ((3 / 2 : ℝ) * t) := by
+    calc
+      _ ≤ (Real.exp t) ^ ((3 : ℝ) / 2) :=
+        Real.rpow_le_rpow (by positivity) (by linarith [Real.add_one_le_exp t]) (by norm_num)
+      _ = _ := by rw [← Real.exp_mul, mul_comm t]
+  calc
+    _ ≤ ‖T[F; hb, hs, widthRadialClass τ t]‖ :=
+      norm_spectralWidthQuotientTranslation_le a hb hs _
+    _ ≤ Real.exp ((1 / 2 : ℝ) * t) * (1 + t) ^ ((3 : ℝ) / 2) := hnorm
+    _ ≤ Real.exp ((1 / 2 : ℝ) * t) * Real.exp ((3 / 2 : ℝ) * t) :=
+      mul_le_mul_of_nonneg_left hpow (Real.exp_nonneg _)
+    _ = _ := by
+      rw [← Real.exp_add]
+      congr 1
+      ring
+
+/-- Radial translations of the wide spectral quotient restrict to the width transport kernel. -/
+@[no_expose] def spectralWidthKernelTranslation (a : ℝ) {α β s : ℝ}
+    (hα : 0 ≤ α) (hβ : 0 ≤ β) (hs : 0 ≤ s)
+    (I : W[F; β, s] →L[ℂ] W[F; α, s]) (J : Q[F; a, hβ, hs] →L[ℂ] Q[F; a, hα, hs])
+    (hI : ∀ x, (I x : C[F] → ℂ) =ᵐ[ν[F; α, s]] (x : C[F] → ℂ))
+    (hJ : ∀ x, J (Θ[F; a, hβ, hs].mkQ x) = Θ[F; a, hα, hs].mkQ (I x))
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (t : ℝ) : J.ker →L[ℂ] J.ker :=
+  (ρ[F; a, hβ, hs] (widthRadialClass τ t)).restrict fun _ hx ↦
+    spectralSobolevQuotient_widthTransport_ker_translation a hα hβ hs I J hI hJ _ hx
+
+section Kernel
+
+variable (a : ℝ) {α β s : ℝ}
+    (hα : 0 ≤ α) (hβ : 0 ≤ β) (hs : 0 ≤ s)
+    (I : W[F; β, s] →L[ℂ] W[F; α, s]) (J : Q[F; a, hβ, hs] →L[ℂ] Q[F; a, hα, hs])
+    (hI : ∀ x, (I x : C[F] → ℂ) =ᵐ[ν[F; α, s]] (x : C[F] → ℂ))
+    (hJ : ∀ x, J (Θ[F; a, hβ, hs].mkQ x) = Θ[F; a, hα, hs].mkQ (I x))
+    (τ : ℝ≥0ˣ →ₜ* C[F])
+
+theorem spectralWidthKernelTranslation_zero :
+    spectralWidthKernelTranslation a hα hβ hs I J hI hJ τ 0 = ContinuousLinearMap.id ℂ J.ker := by
+  apply ContinuousLinearMap.ext
+  intro x
+  apply Subtype.ext
+  change ρ[F; a, hβ, hs] (widthRadialClass τ 0) x = x.val
+  have hzero : widthRadialClass τ 0 = 1 := by
+    change τ (positiveRealLogEquiv.symm 1) = 1
+    simp
+  rw [hzero, map_one, one_apply_eq_self]
+
+theorem spectralWidthKernelTranslation_add (u v : ℝ) :
+    spectralWidthKernelTranslation a hα hβ hs I J hI hJ τ (u + v) =
+      (spectralWidthKernelTranslation a hα hβ hs I J hI hJ τ u).comp
+        (spectralWidthKernelTranslation a hα hβ hs I J hI hJ τ v) := by
+  apply ContinuousLinearMap.ext
+  intro x
+  apply Subtype.ext
+  change ρ[F; a, hβ, hs] (widthRadialClass τ (u + v)) x =
+    ρ[F; a, hβ, hs] (widthRadialClass τ u) (ρ[F; a, hβ, hs] (widthRadialClass τ v) x)
+  rw [widthRadialClass_add, map_mul, mul_apply_eq_comp]
+
+theorem continuous_spectralWidthKernelTranslation (x : J.ker) :
+    Continuous (fun t ↦ spectralWidthKernelTranslation a hα hβ hs I J hI hJ τ t x) := by
+  have hρ : Continuous (fun p : C[F] × Q[F; a, hβ, hs] ↦ ρ[F; a, hβ, hs] p.1 p.2) :=
+    (spectralSobolevIsotypeQuotient_isometry (F := F) a (neg_le_self hβ) hs
+      (1 : PontryaginDual (ideleClassNorm F).ker)).choose_spec.2.1
+  have hp : Continuous (fun t : ℝ ↦ (widthRadialClass τ t, (x : Q[F; a, hβ, hs]))) :=
+    (continuous_widthRadialClass τ).prodMk continuous_const
+  exact (hρ.comp hp).subtype_mk fun t ↦
+    (spectralWidthKernelTranslation a hα hβ hs I J hI hJ τ t x).property
+
+end Kernel
+
+/-- At width one half and order three, radial translation on the narrowing kernel
+has positive-time growth at most `exp (2 * t)` in the inherited norm. -/
+theorem norm_spectralWidthKernelTranslation_apply_orderThree_le (a : ℝ) {α : ℝ}
+    (hα : 0 ≤ α) (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ))
+    (I : W[F; (1 / 2 : ℝ), 3] →L[ℂ] W[F; α, 3])
+    (J : Q[F; a, hb, hs] →L[ℂ] Q[F; a, hα, hs])
+    (hI : ∀ x, (I x : C[F] → ℂ) =ᵐ[ν[F; α, 3]] (x : C[F] → ℂ))
+    (hJ : ∀ x, J (Θ[F; a, hb, hs].mkQ x) = Θ[F; a, hα, hs].mkQ (I x))
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (t : ℝ) (ht : 0 ≤ t) (x : J.ker) :
+    ‖(spectralWidthKernelTranslation a hα hb hs I J hI hJ τ t x : Q[F; a, hb, hs])‖ ≤
+      Real.exp (2 * t) * ‖(x : Q[F; a, hb, hs])‖ := by
+  change ‖ρ[F; a, hb, hs] (widthRadialClass τ t) x‖ ≤ Real.exp (2 * t) * ‖(x : Q[F; a, hb, hs])‖
+  exact ((ρ[F; a, hb, hs] (widthRadialClass τ t)).le_opNorm _).trans
+    (mul_le_mul_of_nonneg_right (norm_spectralWidthRadialTranslation_orderThree_le a hb hs τ hτ t ht)
+      (norm_nonneg _))
+
+section KernelLaplace
+
+variable (a : ℝ) (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ))
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+
+private theorem continuous_spectralWidthRadialTranslation (x : Q[F; a, hb, hs]) :
+    Continuous (fun t ↦ ρ[F; a, hb, hs] (widthRadialClass τ t) x) :=
+  ((spectralSobolevIsotypeQuotient_isometry (F := F) a (neg_le_self hb) hs
+       (1 : PontryaginDual (ideleClassNorm F).ker)).choose_spec.2.1).comp
+    ((continuous_widthRadialClass τ).prodMk continuous_const)
+
+/-- The vector Laplace transform on the wide spectral quotient at order three. -/
+private def spectralWidthRadialLaplace (c : ℂ) (hc : 2 < c.re) :
+    Q[F; a, hb, hs] →L[ℂ] Q[F; a, hb, hs] :=
+  strongLaplace (fun t ↦ ρ[F; a, hb, hs] (widthRadialClass τ t))
+    (continuous_spectralWidthRadialTranslation a hb hs τ) 2
+    (norm_spectralWidthRadialTranslation_orderThree_le a hb hs τ hτ) c hc
+
+end KernelLaplace
+
+/-- The vector Laplace transform on the actual order-three narrowing kernel. -/
+@[no_expose] def spectralWidthKernelLaplace (a : ℝ) {α : ℝ}
+    (hα : 0 ≤ α) (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ))
+    (I : W[F; (1 / 2 : ℝ), 3] →L[ℂ] W[F; α, 3])
+    (J : Q[F; a, hb, hs] →L[ℂ] Q[F; a, hα, hs])
+    (hI : ∀ x, (I x : C[F] → ℂ) =ᵐ[ν[F; α, 3]] (x : C[F] → ℂ))
+    (hJ : ∀ x, J (Θ[F; a, hb, hs].mkQ x) = Θ[F; a, hα, hs].mkQ (I x))
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F)) (c : ℂ) (hc : 2 < c.re) :
+    J.ker →L[ℂ] J.ker :=
+  (spectralWidthRadialLaplace a hb hs τ hτ c hc).restrict fun x hx ↦ by
+    let U (t : ℝ) := ρ[F; a, hb, hs] (widthRadialClass τ t)
+    have hF := integrableOn_orbitLaplaceIntegrand U
+      (continuous_spectralWidthRadialTranslation a hb hs τ) 2
+      (norm_spectralWidthRadialTranslation_orderThree_le a hb hs τ hτ) hc x
+    change J (spectralWidthRadialLaplace a hb hs τ hτ c hc x) = 0
+    rw [spectralWidthRadialLaplace, strongLaplace_apply]
+    change J (∫ t in Ioi (0 : ℝ), orbitLaplaceIntegrand U c x t) = 0
+    rw [← J.integral_comp_comm hF]
+    have hzero (t : ℝ) : J (orbitLaplaceIntegrand U c x t) = 0 := by
+      have hmem := spectralSobolevQuotient_widthTransport_ker_translation a hα hb hs I J hI hJ
+        (widthRadialClass τ t) hx
+      change J (U t x) = 0 at hmem
+      rw [orbitLaplaceIntegrand, map_smul, hmem, smul_zero]
+    simp_rw [hzero, integral_zero]
+
+open scoped InnerProductSpace in
+/-- The Laplace operator on the narrowing kernel satisfies the resolvent inequality
+in the inherited inner product. -/
+theorem spectralWidthKernelLaplace_re_inner_ge (a : ℝ) {α : ℝ}
+    (hα : 0 ≤ α) (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ))
+    (I : W[F; (1 / 2 : ℝ), 3] →L[ℂ] W[F; α, 3])
+    (J : Q[F; a, hb, hs] →L[ℂ] Q[F; a, hα, hs])
+    (hI : ∀ x, (I x : C[F] → ℂ) =ᵐ[ν[F; α, 3]] (x : C[F] → ℂ))
+    (hJ : ∀ x, J (Θ[F; a, hb, hs].mkQ x) = Θ[F; a, hα, hs].mkQ (I x))
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (c : ℂ) (hc : 2 < c.re) (x : J.ker) :
+    let y : Q[F; a, hb, hs] := spectralWidthKernelLaplace a hα hb hs I J hI hJ τ hτ c hc x
+    (c.re - 2) * ‖y‖ ^ 2 ≤ (⟪(x : Q[F; a, hb, hs]), y⟫_ℂ).re := by
+  let U (t : ℝ) := ρ[F; a, hb, hs] (widthRadialClass τ t)
+  have h₀ : U 0 = ContinuousLinearMap.id ℂ Q[F; a, hb, hs] := by
+    have hzero : widthRadialClass τ 0 = 1 := by
+      change τ (positiveRealLogEquiv.symm 1) = 1
+      simp
+    change ρ[F; a, hb, hs] (widthRadialClass τ 0) = _
+    rw [hzero, map_one]
+    rfl
+  have hadd (u v : ℝ) : U (u + v) = (U u).comp (U v) := by
+    change ρ[F; a, hb, hs] (widthRadialClass τ (u + v)) = _
+    rw [widthRadialClass_add, map_mul]
+    rfl
+  exact strongLaplace_re_inner_ge U h₀ (continuous_spectralWidthRadialTranslation a hb hs τ)
+    2 (norm_spectralWidthRadialTranslation_orderThree_le a hb hs τ hτ)
+    (fun u _ v _ ↦ hadd u v) c hc x
+
+/-- The Laplace operator on the narrowing kernel inherits the wide operator norm bound. -/
+theorem norm_spectralWidthKernelLaplace_apply_le (a : ℝ) {α : ℝ}
+    (hα : 0 ≤ α) (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ))
+    (I : W[F; (1 / 2 : ℝ), 3] →L[ℂ] W[F; α, 3])
+    (J : Q[F; a, hb, hs] →L[ℂ] Q[F; a, hα, hs])
+    (hI : ∀ x, (I x : C[F] → ℂ) =ᵐ[ν[F; α, 3]] (x : C[F] → ℂ))
+    (hJ : ∀ x, J (Θ[F; a, hb, hs].mkQ x) = Θ[F; a, hα, hs].mkQ (I x))
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (c : ℂ) (hc : 2 < c.re) (x : J.ker) :
+    ‖(spectralWidthKernelLaplace a hα hb hs I J hI hJ τ hτ c hc x : Q[F; a, hb, hs])‖ ≤
+      (c.re - 2)⁻¹ * ‖(x : Q[F; a, hb, hs])‖ := by
+  let R := spectralWidthRadialLaplace a hb hs τ hτ c hc
+  change ‖R (x : Q[F; a, hb, hs])‖ ≤ _
+  refine (R.le_opNorm (x : Q[F; a, hb, hs])).trans (mul_le_mul_of_nonneg_right ?_ (norm_nonneg _))
+  exact norm_strongLaplace_le _ (continuous_spectralWidthRadialTranslation a hb hs τ) 2
+    (norm_spectralWidthRadialTranslation_orderThree_le a hb hs τ hτ) c hc
+
+end WidthKernelLaplace
 
 end RiemannMasullo.Isolated
