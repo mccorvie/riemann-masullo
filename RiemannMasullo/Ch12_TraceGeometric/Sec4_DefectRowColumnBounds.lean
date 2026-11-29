@@ -235,8 +235,7 @@ theorem reflected_symm_row_exists_integral_peetre_mul_sq_norm_le (χ : Pontryagi
       add_pow_le zero_le_one (sq_nonneg _) K
     have h3 : ‖((x t : ℝ) : ℂ) ^ K * g t‖ ^ 2 = (x t ^ 2) ^ K * ‖g t‖ ^ 2 := by
       rw [norm_mul, norm_pow, Complex.norm_real, Real.norm_eq_abs, mul_pow, ← pow_mul,
-        ← pow_mul, mul_comm K 2, pow_mul, sq_abs]
-      ring
+        ← pow_mul, mul_comm K 2, pow_mul, sq_abs, ← pow_mul]
     rw [h3, pow_zero, one_mul]
     calc (1 + (t - u) ^ 2) ^ ((s + 2) / 2) * ‖g t‖ ^ 2
         ≤ (2 ^ (K - 1) * (1 ^ K + (x t ^ 2) ^ K)) * ‖g t‖ ^ 2 :=
