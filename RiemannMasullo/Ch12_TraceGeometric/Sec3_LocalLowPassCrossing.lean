@@ -33,7 +33,8 @@ def lowPassWidthProduct (d : ℝ) : ℕ → ℝ
   | 0 => 1
   | n + 1 => lowPassWidthProduct d n * ((n + 1 : ℝ) / (n + 1 + d))
 
-private lemma widthProduct_bounds {d : ℝ} (hd : 0 ≤ d) (n : ℕ) :
+/-- The attenuation product stays in the unit interval and loses at most `n*d` at width `d`. -/
+theorem lowPassWidthProduct_bounds {d : ℝ} (hd : 0 ≤ d) (n : ℕ) :
     0 ≤ lowPassWidthProduct d n ∧ lowPassWidthProduct d n ≤ 1 ∧
     1 - lowPassWidthProduct d n ≤ n * d := by
   induction n with
@@ -153,8 +154,8 @@ private theorem widthRatio_bounds {d : ℝ} (hd : 0 ≤ d) (p : ℕ × ℕ) :
   let a := lowPassWidthProduct d (p.1+1)
   let b := lowPassWidthProduct d (p.2+1)
   let c := N/(N+d)
-  have ha := widthProduct_bounds hd (p.1+1)
-  have hb := widthProduct_bounds hd (p.2+1)
+  have ha := lowPassWidthProduct_bounds hd (p.1+1)
+  have hb := lowPassWidthProduct_bounds hd (p.2+1)
   have hN : 1 ≤ N := by dsimp [N]; linarith [Nat.cast_nonneg (α := ℝ) p.1, Nat.cast_nonneg (α := ℝ) p.2]
   have hpos : 0 < N+d := by linarith
   have hc : 0 ≤ c := div_nonneg (by linarith) hpos.le
@@ -177,9 +178,9 @@ private theorem widthRatio_bounds {d : ℝ} (hd : 0 ≤ d) (p : ℕ × ℕ) :
 private def widthMajorant (p : ℕ × ℕ) : ℝ :=
   |lowPassWidthBesselCoeff 0 p.1| * |lowPassWidthBesselCoeff 0 p.2|
 
-private theorem summable_endpointCoeff : Summable (fun n ↦ |lowPassWidthBesselCoeff 0 n|) := by
-  apply Summable.of_nonneg_of_le (fun _ ↦ abs_nonneg _) _ ((Real.summable_pow_div_factorial (π^2)).mul_left (2*π^2))
-  intro n
+/-- The absolute endpoint coefficients admit a factorial majorant. -/
+theorem lowPassWidthBesselCoeff_zero_abs_le (n : ℕ) :
+    |lowPassWidthBesselCoeff 0 n| ≤ 2*π^2*((π^2)^n / n.factorial) := by
   have hfac : (1:ℝ) ≤ (n+1).factorial := by exact_mod_cast Nat.factorial_pos (n+1)
   unfold lowPassWidthBesselCoeff
   simp only [rpow_zero, mul_one, add_zero, Real.Gamma_nat_eq_factorial, abs_div, abs_mul,
@@ -190,8 +191,14 @@ private theorem summable_endpointCoeff : Summable (fun n ↦ |lowPassWidthBessel
          le_mul_of_one_le_right (by positivity) hfac
        _ = _ := by ring
 
+/-- Absolute convergence of the endpoint Bessel coefficients. -/
+theorem summable_lowPassWidthBesselCoeff_zero :
+    Summable (fun n ↦ |lowPassWidthBesselCoeff 0 n|) :=
+  Summable.of_nonneg_of_le (fun _ ↦ abs_nonneg _) lowPassWidthBesselCoeff_zero_abs_le
+    ((Real.summable_pow_div_factorial (π^2)).mul_left (2*π^2))
+
 private theorem summable_widthMajorant : Summable widthMajorant := by
-  have h := summable_endpointCoeff
+  have h := summable_lowPassWidthBesselCoeff_zero
   exact Summable.mul_of_nonneg h h (fun _ ↦ abs_nonneg _) (fun _ ↦ abs_nonneg _)
 
 private theorem widthTerm_bound {r : ℝ} (hr : r ≤ 0) (p : ℕ × ℕ) :
@@ -265,7 +272,9 @@ private def widthScale (d : ℝ) : ℝ := (π ^ d / Real.Gamma (1+d))^2
 
 private theorem widthScale_zero : widthScale 0 = 1 := by simp [widthScale]
 
-private theorem widthScale_differentiableAt : DifferentiableAt ℝ widthScale 0 := by
+/-- The scalar gamma normalization of a single Bessel coefficient is differentiable at the wall. -/
+theorem differentiableAt_lowPassWidthBesselCoeff_scale :
+    DifferentiableAt ℝ (fun d : ℝ ↦ π ^ d / Real.Gamma (1+d)) 0 := by
   have hg : DifferentiableAt ℝ Real.Gamma 1 := Real.differentiableAt_Gamma fun n ↦ by
     have := Nat.cast_nonneg (α := ℝ) n
     linarith
@@ -273,10 +282,11 @@ private theorem widthScale_differentiableAt : DifferentiableAt ℝ widthScale 0 
     apply DifferentiableAt.comp (g := Real.Gamma) (f := (1 + ·))
     · simpa using hg
     · fun_prop
-  unfold widthScale
-  apply DifferentiableAt.pow
   exact (by fun_prop (disch := positivity) : DifferentiableAt ℝ (fun d : ℝ ↦ Real.pi ^ d) 0).div
     hg' (by simp)
+
+private theorem widthScale_differentiableAt : DifferentiableAt ℝ widthScale 0 :=
+  differentiableAt_lowPassWidthBesselCoeff_scale.pow 2
 
 /-- The low-pass width error is linear in the distance to the endpoint, uniformly
 over the whole causal half-line. -/
@@ -405,7 +415,7 @@ theorem lowPassWidthEndpointVector_tail :
     calc _ ≤ |a n| * 1 := mul_le_mul_of_nonneg_left (Real.exp_le_one_iff.mpr
            (mul_nonpos_of_nonpos_of_nonneg (mul_nonpos_of_nonpos_of_nonneg (by norm_num) (Nat.cast_nonneg _)) hx)) (abs_nonneg _)
          _ ≤ _ := by simpa using ha n
-  have ht := tendsto_tsum_of_dominated_convergence (g := g) summable_endpointCoeff hpt hbd
+  have ht := tendsto_tsum_of_dominated_convergence (g := g) summable_lowPassWidthBesselCoeff_zero hpt hbd
   have hg : ∑' n, g n = -(π^2) := by
     simp [g, a, lowPassWidthBesselCoeff]
     ring
