@@ -350,10 +350,13 @@ local notation "sample(" φ ", " χ ", " z ")" =>
       ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ μ𝔽
       (φ : BruhatCompactSupport C𝔽).val (ideleClassNormTwist (F := F) χ (z - 1 / 2))
 
-/-- Paper: Theorem 12.5.1.1, pp. 519–520. A test for each Hecke character suffices at
-one strip width if each exterior sample has positive real part and the real part of the
-exterior sum on that test is nonpositive. The edge sites are included. This reduces the
-comparison to one signed scalar per character once the positive probes are supplied. -/
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. The printed trace formula uses the interior
+zero sum.
+Reconstruction: Comparing the printed identity with the all-zero explicit formula
+gives the exterior cancellation in §12.5. This reduction tests that cancellation
+on one norm-one-free probe per Hecke character at a fixed width, including the edge
+zeros. It assumes both the probes with strictly positive real exterior samples and
+the nonpositive real sign of their exterior sums. -/
 theorem traceFormula_exteriorZeros_of_isotype_probe_sign
     (τ : ℝ≥0ˣ →ₜ* C𝔽) (α : ℝ) (probe : normalizedHecke(τ) → BruhatCompactSupport C𝔽)
     (_hprobe : ∀ χ, ∀ g : C₁, (probe χ).val g = 0)
