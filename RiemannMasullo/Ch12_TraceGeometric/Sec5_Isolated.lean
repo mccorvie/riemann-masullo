@@ -435,6 +435,26 @@ theorem not_integrable_dSequenceAverage_geometric_diagonal
     rw [dSequenceAverage_geometric_diagonal μ U φ κ x (hφ x) (hκ x), sub_add_cancel]
   exact (integrable_const_iff_isFiniteMeasure hScalar).mp hConst |>.measure_univ_lt_top.ne hμ
 
+private theorem integral_dSequenceAverage_diagonal_eq_prod
+    (μ : Measure G) [μ.IsHaarMeasure] [SFinite μ]
+    (V W : Set G) (g : G × G → ℂ)
+    (hg : Integrable (fun z : G × (G × G) ↦ g (z.1 * z.2.1, z.1 * z.2.2))
+      ((μ.restrict W).prod ((μ.prod μ).restrict (V ×ˢ V)))) :
+    (∫ x in W, dSequenceAverage (μ.prod μ) (V ×ˢ V) g (x, x) ∂μ) =
+      ((μ.prod μ).real (V ×ˢ V))⁻¹ •
+        ∫ z : G × (G × G), g (z.1 * z.2.1, z.1 * z.2.2)
+          ∂((μ.restrict W).prod ((μ.prod μ).restrict (V ×ˢ V))) := by
+  have havg (x : G) : dSequenceAverage (μ.prod μ) (V ×ˢ V) g (x, x) =
+      ((μ.prod μ).real (V ×ˢ V))⁻¹ • ∫ y in V ×ˢ V, g (x * y.1, x * y.2) ∂(μ.prod μ) := by
+    rw [dSequenceAverage, setAverage_eq,
+      show (μ.prod μ).real ((x, x) • (V ×ˢ V)) = (μ.prod μ).real (V ×ˢ V) by
+        simp only [Measure.real, measure_smul]]
+    congr 1
+    exact (measurePreserving_smul (x, x) (μ.prod μ)).setIntegral_image_emb
+      (measurableEmbedding_const_smul (x, x)) g (V ×ˢ V)
+  simp_rw [havg]
+  rw [integral_smul, ← integral_prod _ hg]
+
 private theorem sum_norm_integral_shellWeights_le {X : Type*} [MeasurableSpace X]
     {ν : Measure X} {f : X → ℂ} (hf : Integrable f ν) (p : ℕ → X → ℝ)
     (hp : ∀ k, AEStronglyMeasurable (p k) ν) (hp₀ : ∀ k x, 0 ≤ p k x)
@@ -501,26 +521,16 @@ theorem summable_norm_integral_dSequenceAverage_shellDiagonal
     rw [Real.norm_eq_abs, abs_sub_comm, abs_of_nonneg (hnonneg k z)]
     exact (sub_le_self _ (hp₀ (k + 1) _)).trans
       ((hpmono _ (Nat.zero_le k)).trans (hp₁ _))
-  have havg (k : ℕ) (x : G) :
-      dSequenceAverage (μ.prod μ) (V ×ˢ V) (g k) (x, x) =
-        c • ∫ y in V ×ˢ V, g k (x * y.1, x * y.2) ∂(μ.prod μ) := by
-    rw [dSequenceAverage, setAverage_eq,
-      show (μ.prod μ).real ((x, x) • (V ×ˢ V)) = (μ.prod μ).real (V ×ˢ V) by
-        simp only [Measure.real, measure_smul]]
-    congr 1
-    exact (measurePreserving_smul (x, x) (μ.prod μ)).setIntegral_image_emb
-      (measurableEmbedding_const_smul (x, x)) (g k) (V ×ˢ V)
   have hmass (k : ℕ) :
       (∫ x in W, dSequenceAverage (μ.prod μ) (V ×ˢ V) (g k) (x, x) ∂μ) =
         -(c • ∫ z, (weight k z - weight (k + 1) z) • f z ∂ν) := by
-    simp_rw [havg]
-    rw [integral_smul, ← integral_prod _ (hneg k)]
+    rw [integral_dSequenceAverage_diagonal_eq_prod μ V W (g k) (hneg k)]
     have hsign (z : G × (G × G)) :
         g k (z.1 * z.2.1, z.1 * z.2.2) = -((weight k z - weight (k + 1) z) • f z) := by
       change (weight (k + 1) z - weight k z) • f z =
         -((weight k z - weight (k + 1) z) • f z)
       rw [← neg_smul, neg_sub]
-    simp only [hsign, integral_neg, smul_neg, ν]
+    simp only [hsign, integral_neg, smul_neg, ν, c]
   have hc : 0 ≤ c := inv_nonneg.mpr measureReal_nonneg
   have hbound (n : ℕ) :
       ∑ k ∈ Finset.range n,
@@ -533,6 +543,85 @@ theorem summable_norm_integral_dSequenceAverage_shellDiagonal
         (fun k z ↦ hp₀ k _) (fun z ↦ hp₁ _) (fun z ↦ hpmono _) n) hc
   exact ⟨summable_of_sum_range_le (fun _ ↦ norm_nonneg _) hbound,
     Real.tsum_le_of_sum_range_le (fun _ ↦ norm_nonneg _) hbound⟩
+
+/-- Paper: (11.3.1.4), p. 494, and (12.5.1.4), p. 520.
+At fixed observation and smoothening scales, the signed sum of the averaged
+shell integrals is the averaged integral of the limiting prefix minus the
+initial prefix. Reindexing the prefixes gives the same identity for any tail.
+Reconstruction: This keeps the residual prefix when the limiting weight is
+nonzero, as can happen when two lifts have identical divisorial labels. -/
+theorem hasSum_integral_dSequenceAverage_shellDiagonal
+    (μ : Measure G) [μ.IsHaarMeasure] [SFinite μ]
+    (V W : Set G) (κ : G × G → ℂ) (p : ℕ → G × G → ℝ) (pLimit : G × G → ℝ)
+    (hp : ∀ k, Measurable (p k)) (hp₀ : ∀ k z, 0 ≤ p k z)
+    (hp₁ : ∀ z, p 0 z ≤ 1) (hpmono : ∀ z, Antitone (fun k ↦ p k z))
+    (hlim : ∀ z, Tendsto (fun k ↦ p k z) atTop (𝓝 (pLimit z)))
+    (hκ : Integrable (fun z : G × (G × G) ↦ κ (z.1 * z.2.1, z.1 * z.2.2))
+      ((μ.restrict W).prod ((μ.prod μ).restrict (V ×ˢ V)))) :
+    let shell (k : ℕ) (z : G × G) := (p (k + 1) z - p k z) • κ z
+    let residual (z : G × G) := (pLimit z - p 0 z) • κ z
+    HasSum (fun k ↦ ∫ x in W, dSequenceAverage (μ.prod μ) (V ×ˢ V) (shell k) (x, x) ∂μ)
+      (∫ x in W, dSequenceAverage (μ.prod μ) (V ×ˢ V) residual (x, x) ∂μ) := by
+  classical
+  let m (z : G × (G × G)) := (z.1 * z.2.1, z.1 * z.2.2)
+  let ν := (μ.restrict W).prod ((μ.prod μ).restrict (V ×ˢ V))
+  let c := ((μ.prod μ).real (V ×ˢ V))⁻¹
+  let f (k : ℕ) (z : G × G) := (p k z - p 0 z) • κ z
+  let g (k : ℕ) (z : G × G) := (p (k + 1) z - p k z) • κ z
+  let r (z : G × G) := (pLimit z - p 0 z) • κ z
+  have hm : Measurable m :=
+    (measurable_fst.mul measurable_snd.fst).prodMk (measurable_fst.mul measurable_snd.snd)
+  have hp_le (k : ℕ) (z : G × G) : p k z ≤ 1 :=
+    (hpmono z (Nat.zero_le k)).trans (hp₁ z)
+  have hpLimit₀ (z : G × G) : 0 ≤ pLimit z := ge_of_tendsto' (hlim z) fun k ↦ hp₀ k z
+  have hpLimit₁ (z : G × G) : pLimit z ≤ 1 := le_of_tendsto' (hlim z) fun k ↦ hp_le k z
+  have hpLimit : Measurable pLimit := measurable_of_tendsto_metrizable hp (tendsto_pi_nhds.mpr hlim)
+  have hbound {a b : ℝ} (ha₀ : 0 ≤ a) (ha₁ : a ≤ 1) (hb₀ : 0 ≤ b) (hb₁ : b ≤ 1) :
+      ‖a - b‖ ≤ 1 := by
+    rw [Real.norm_eq_abs, abs_le]
+    constructor <;> linarith
+  have hi (a b : G × G → ℝ) (ha : Measurable a) (hb : Measurable b)
+      (ha₀ : ∀ z, 0 ≤ a z) (ha₁ : ∀ z, a z ≤ 1)
+      (hb₀ : ∀ z, 0 ≤ b z) (hb₁ : ∀ z, b z ≤ 1) :
+      Integrable (fun z ↦ (a (m z) - b (m z)) • κ (m z)) ν :=
+    hκ.bdd_smul 1 (((ha.sub hb).comp hm).aestronglyMeasurable)
+      (ae_of_all ν fun z ↦ hbound (ha₀ (m z)) (ha₁ (m z)) (hb₀ (m z)) (hb₁ (m z)))
+  have hf (k : ℕ) : Integrable (f k ∘ m) ν :=
+    hi (p k) (p 0) (hp k) (hp 0) (hp₀ k) (hp_le k) (hp₀ 0) hp₁
+  have hg (k : ℕ) : Integrable (g k ∘ m) ν :=
+    hi (p (k + 1)) (p k) (hp (k + 1)) (hp k) (hp₀ (k + 1)) (hp_le (k + 1)) (hp₀ k) (hp_le k)
+  have hr : Integrable (r ∘ m) ν := hi pLimit (p 0) hpLimit (hp 0) hpLimit₀ hpLimit₁ (hp₀ 0) hp₁
+  have hconv : Tendsto (fun k ↦ ∫ z, f k (m z) ∂ν) atTop (𝓝 (∫ z, r (m z) ∂ν)) := by
+    refine tendsto_integral_of_dominated_convergence (fun z ↦ ‖κ (m z)‖)
+      (fun k ↦ (hf k).aestronglyMeasurable) hκ.norm (fun k ↦ ae_of_all ν fun z ↦ ?_)
+      (ae_of_all ν fun z ↦ ?_)
+    · simpa only [f, norm_smul] using
+        mul_le_of_le_one_left (norm_nonneg (κ (m z)))
+          (hbound (hp₀ k (m z)) (hp_le k (m z)) (hp₀ 0 (m z)) (hp₁ (m z)))
+    · exact ((hlim (m z)).sub tendsto_const_nhds).smul tendsto_const_nhds
+  have hmass (k : ℕ) : (∫ x in W, dSequenceAverage (μ.prod μ) (V ×ˢ V) (g k) (x, x) ∂μ) =
+      c • ∫ z, g k (m z) ∂ν := integral_dSequenceAverage_diagonal_eq_prod μ V W (g k) (hg k)
+  have hpartial (n : ℕ) : (∑ k ∈ Finset.range n,
+      ∫ x in W, dSequenceAverage (μ.prod μ) (V ×ˢ V) (g k) (x, x) ∂μ) =
+      c • ∫ z, f n (m z) ∂ν := by
+    simp only [hmass, ← Finset.smul_sum]
+    congr 1
+    rw [← integral_finsetSum (μ := ν) (f := fun k z ↦ g k (m z)) _ (fun k _ ↦ hg k)]
+    apply integral_congr_ae
+    refine ae_of_all ν fun z ↦ ?_
+    change (∑ k ∈ Finset.range n, (p (k + 1) (m z) - p k (m z)) • κ (m z)) =
+      (p n (m z) - p 0 (m z)) • κ (m z)
+    rw [← Finset.sum_smul]
+    exact congrArg (fun x : ℝ ↦ x • κ (m z)) (Finset.sum_range_sub (fun k ↦ p k (m z)) n)
+  let mass (k : ℕ) := ∫ x in W, dSequenceAverage (μ.prod μ) (V ×ˢ V) (g k) (x, x) ∂μ
+  change HasSum mass (∫ x in W, dSequenceAverage (μ.prod μ) (V ×ˢ V) r (x, x) ∂μ)
+  have hs := (summable_norm_integral_dSequenceAverage_shellDiagonal μ V W κ p
+    hp hp₀ hp₁ hpmono hκ).1
+  refine hasSum_of_subseq_of_summable (f := mass) hs tendsto_finset_range ?_
+  change Tendsto (fun n ↦ ∑ k ∈ Finset.range n,
+    ∫ x in W, dSequenceAverage (μ.prod μ) (V ×ˢ V) (g k) (x, x) ∂μ) atTop _
+  rw [funext hpartial, integral_dSequenceAverage_diagonal_eq_prod μ V W r hr]
+  exact tendsto_const_nhds.smul hconv
 
 end FiniteDiagonalSmoothening
 
