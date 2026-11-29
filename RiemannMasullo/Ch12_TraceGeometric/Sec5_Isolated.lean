@@ -520,4 +520,133 @@ theorem separatedCutoff_stripTestAction_trace_tendsto (a : ℝ) {α s : ℝ}
 
 end SeparatedCutoffConvergence
 
+section ObservedSourceTransport
+
+/-- Keep the same spatial aperture in the transported and spectral traces in the comparison
+of §12.3, p. 514, and (12.5.1.4), p. 520. Here T(1 − P) is the source-gated transport
+on the theta space, V its bare source-plateau part, and G the convolution restored
+away from the source wall. The omitted transport reduces to its separated error and
+the spatial commutator with the outside filter D. -/
+theorem observedSourceCutoff_trace_defect {H : Type*}
+    [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (P T V G M D : H →L[ℂ] H)
+    (hPD : P * D = P * D * P) (hPT : P * T * (1 - P) = 0) (hDG : D * G = G * D)
+    (obs bare dp gp : nuclearEndomorphisms H)
+    (hobs : obs.val = M * T * (1 - P)) (hbare : bare.val = M * V * D)
+    (hdp : dp.val = D * P) (hgp : gp.val = G * P) :
+    ∃ wall : nuclearEndomorphisms H,
+      wall.val = M * (T - V) * D * (1 - P) ∧
+      hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left D obs⟩ +
+          hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left (M * G) dp⟩ =
+        hilbertTrace bare + hilbertTrace wall +
+          hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left (M * (G - V)) dp⟩ -
+          hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left
+            ((1 - M) * (T - G) * (1 - P)) dp⟩ -
+          hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left ((1 - M) * D - D * (1 - M)) gp⟩ := by
+  let left (A : H →L[ℂ] H) (X : nuclearEndomorphisms H) : nuclearEndomorphisms H :=
+    ⟨A * X.val, mul_mem_nuclearEndomorphisms_left A X⟩
+  let right (X : nuclearEndomorphisms H) (A : H →L[ℂ] H) : nuclearEndomorphisms H :=
+    ⟨X.val * A, mul_mem_nuclearEndomorphisms_right A X⟩
+  have hcycle (A : H →L[ℂ] H) (X : nuclearEndomorphisms H) :
+      hilbertTrace (left A X) = hilbertTrace (right X A) :=
+    spectralRestriction_cyclic A X
+  let Q : H →L[ℂ] H := 1 - P
+  let L : H →L[ℂ] H := 1 - M
+  have hsplit (X : nuclearEndomorphisms H) : X = right X Q + right X P := Subtype.ext (by
+    change X.val = X.val * (1 - P) + X.val * P
+    noncomm_ring)
+  have hPDQ : P * D * Q = 0 := by
+    change P * D * (1 - P) = 0
+    rw [mul_sub, mul_one, ← hPD, sub_self]
+  have hQDQ : Q * D * Q = D * Q := by
+    change (1 - P) * D * Q = D * Q
+    rw [sub_mul, one_mul, sub_mul, hPDQ, sub_zero]
+  let wall := right (right obs D) Q - right bare Q
+  have hwall : wall.val = M * (T - V) * D * Q := by
+    change obs.val * D * Q - bare.val * Q = _
+    rw [hobs, hbare]
+    change M * T * Q * D * Q - M * V * D * Q = _
+    calc
+      _ = M * T * (Q * D * Q) - M * V * D * Q := by noncomm_ring
+      _ = _ := by rw [hQDQ]; noncomm_ring
+  refine ⟨wall, hwall, ?_⟩
+  change hilbertTrace (left D obs) + hilbertTrace (left (M * G) dp) =
+    hilbertTrace bare + hilbertTrace wall + hilbertTrace (left (M * (G - V)) dp) -
+      hilbertTrace (left (L * (T - G) * Q) dp) -
+      hilbertTrace (left (L * D - D * L) gp)
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := H)
+  have hObsP : right (right obs D) P = left (M * T * Q) dp := Subtype.ext (by
+    change obs.val * D * P = (M * T * Q) * dp.val
+    rw [hobs, hdp]
+    change M * T * Q * D * P = M * T * Q * (D * P)
+    noncomm_ring)
+  have hBareP : right bare P = left (M * V) dp := Subtype.ext (by
+    change bare.val * P = (M * V) * dp.val
+    rw [hbare, hdp]
+    noncomm_ring)
+  have hBareQ : hilbertTrace (right bare Q) =
+      hilbertTrace bare - hilbertTrace (left (M * V) dp) := by
+    have hsum : hilbertTrace bare =
+        hilbertTrace (right bare Q) + hilbertTrace (right bare P) := by
+      rw [← htr _, ← htr _, ← htr _, ← map_add, ← hsplit bare]
+    rw [hBareP] at hsum
+    linear_combination - hsum
+  have hObsSplit : hilbertTrace (left D obs) =
+      hilbertTrace wall + hilbertTrace (right bare Q) +
+        hilbertTrace (left (M * T * Q) dp) := by
+    have hc : hilbertTrace (left D obs) = hilbertTrace (right obs D) :=
+      hcycle D obs
+    rw [hc, hsplit (right obs D), hObsP]
+    simp only [← htr, wall, map_add, map_sub]
+    ring
+  let all := left (T * Q) dp
+  have hright : right dp (T * Q) = 0 := Subtype.ext (by
+    change dp.val * (T * Q) = 0
+    rw [hdp, mul_assoc, ← mul_assoc P]
+    change D * (P * T * (1 - P)) = 0
+    rw [hPT, mul_zero])
+  have hall : hilbertTrace all = 0 := by
+    change hilbertTrace (left (T * Q) dp) = 0
+    rw [hcycle (T * Q) dp, hright, ← htr 0, map_zero]
+  have hOmitted : left (M * T * Q) dp =
+      all - left (L * (T - G) * Q) dp - left (L * G * Q) dp := Subtype.ext (by
+    change M * T * Q * dp.val =
+      T * Q * dp.val - (L * (T - G) * Q) * dp.val - (L * G * Q) * dp.val
+    dsimp only [L]
+    noncomm_ring)
+  have hMDiff : left (M * G) dp - left (M * V) dp = left (M * (G - V)) dp := Subtype.ext (by
+    change (M * G) * dp.val - (M * V) * dp.val = M * (G - V) * dp.val
+    noncomm_ring)
+  have hComm : left (L * G * Q) dp =
+      left (L * D) gp - right (left L gp) D := Subtype.ext (by
+    change (L * G * Q) * dp.val = (L * D) * gp.val - (L * gp.val) * D
+    rw [hdp, hgp]
+    calc
+      _ = L * (G * D) * P - L * G * (P * D * P) := by
+        dsimp only [Q]
+        noncomm_ring
+      _ = _ := by rw [← hPD, ← hDG]; noncomm_ring)
+  have hCommDiff : left (L * D) gp - left D (left L gp) =
+      left (L * D - D * L) gp := Subtype.ext (by
+    change (L * D) * gp.val - D * (L * gp.val) = (L * D - D * L) * gp.val
+    noncomm_ring)
+  have hCommTr : hilbertTrace (left (L * G * Q) dp) =
+      hilbertTrace (left (L * D - D * L) gp) := by
+    calc
+      _ = hilbertTrace (left (L * D) gp) - hilbertTrace (right (left L gp) D) := by
+        rw [hComm]
+        simp only [← htr, map_sub]
+      _ = hilbertTrace (left (L * D) gp - left D (left L gp)) := by
+        rw [← hcycle D (left L gp)]
+        simp only [← htr, map_sub]
+      _ = _ := congrArg hilbertTrace hCommDiff
+  have hm : hilbertTrace (left (M * G) dp) - hilbertTrace (left (M * V) dp) =
+      hilbertTrace (left (M * (G - V)) dp) := by
+    rw [← htr _, ← htr _, ← map_sub, htr, hMDiff]
+  rw [hObsSplit, hBareQ, hOmitted]
+  simp only [← htr, map_sub] at hm hall hCommTr ⊢
+  linear_combination hm + hall - hCommTr
+
+end ObservedSourceTransport
+
 end RiemannMasullo.Isolated
