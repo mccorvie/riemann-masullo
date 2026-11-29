@@ -1,5 +1,6 @@
 module
 
+import Mathlib.Analysis.InnerProductSpace.NormDet
 import Mathlib.Analysis.Normed.Group.Tannery
 import Mathlib.Data.Finset.NatDivisors
 import Mathlib.Geometry.Manifold.PartitionOfUnity
@@ -1920,5 +1921,203 @@ theorem sum_centered_moebius_large_prime_sector {p k Y : ℕ}
       rw [sum_neg_distrib, sum_centered_moebius_divisors, neg_sub]
 
 end CenteredPrimeCoefficients
+
+section ResolventProduct
+
+open scoped InnerProductSpace
+
+/-- For a finite-dimensional Hilbert space, the modulus of the determinant of a
+contraction is a lower bound for its least singular value. -/
+theorem norm_det_mul_norm_le_norm_apply_of_contraction
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    [FiniteDimensional ℂ H] (A : H →L[ℂ] H) (hA : ‖A‖ ≤ 1) (x : H) :
+    ‖A.det‖ * ‖x‖ ≤ ‖A x‖ := by
+  classical
+  let S : H →L[ℂ] H := A.adjoint.comp A
+  have hS : S.toLinearMap.IsSymmetric := by
+    simpa only [S, ← ContinuousLinearMap.mul_def, ← ContinuousLinearMap.star_eq_adjoint] using
+      (IsSelfAdjoint.star_mul_self A).isSymmetric
+  let b := hS.eigenvectorBasis rfl
+  let μ := hS.eigenvalues rfl
+  have hμ (i : Fin (Module.finrank ℂ H)) : μ i = ‖A (b i)‖ ^ 2 := by
+    have h := A.apply_norm_sq_eq_inner_adjoint_right (b i)
+    change ‖A (b i)‖ ^ 2 = RCLike.re ⟪b i, S (b i)⟫_ℂ at h
+    have he : S (b i) = (μ i : ℂ) • b i := hS.apply_eigenvectorBasis rfl i
+    rw [he, inner_smul_right] at h
+    change ‖A (b i)‖ ^ 2 = ((μ i : ℂ) * ⟪b i, b i⟫_ℂ).re at h
+    simp only [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero] at h
+    change ‖A (b i)‖ ^ 2 = μ i * RCLike.re ⟪b i, b i⟫_ℂ at h
+    rw [inner_self_eq_norm_sq, b.orthonormal.norm_eq_one i, one_pow, mul_one] at h
+    exact h.symm
+  have hμ_nonneg i : 0 ≤ μ i := by rw [hμ]; positivity
+  have hμ_le i : μ i ≤ 1 := by
+    rw [hμ]
+    have h := (A.le_opNorm (b i)).trans (mul_le_of_le_one_left (norm_nonneg _) hA)
+    rw [b.orthonormal.norm_eq_one i] at h
+    nlinarith [norm_nonneg (A (b i))]
+  have hdet : ‖A.det‖ ^ 2 = ∏ i, μ i := by
+    have h := A.normDet_sq
+    change ((A.toLinearMap.normDet ^ 2 : ℝ) : ℂ) = S.toLinearMap.det at h
+    rw [A.toLinearMap.normDet_eq_norm_det, hS.det_eq_prod_eigenvalues rfl] at h
+    change ((‖A.det‖ ^ 2 : ℝ) : ℂ) = ∏ i, (μ i : ℂ) at h
+    have hcast : ((∏ i, μ i : ℝ) : ℂ) = ∏ i, (μ i : ℂ) :=
+      map_prod Complex.ofRealHom μ Finset.univ
+    rw [← hcast] at h
+    exact Complex.ofReal_injective h
+  have hprod i : (∏ j, μ j) ≤ μ i := by
+    calc
+      (∏ j, μ j) = (∏ j ∈ Finset.univ.erase i, μ j) * μ i :=
+        (Finset.prod_erase_mul Finset.univ μ (Finset.mem_univ i)).symm
+      _ ≤ 1 * μ i := mul_le_mul_of_nonneg_right
+        (Finset.prod_le_one₀ (fun j _ ↦ hμ_nonneg j) (fun j _ ↦ hμ_le j)) (hμ_nonneg i)
+      _ = μ i := one_mul _
+  have hnorm : ‖A x‖ ^ 2 = ∑ i, μ i * ‖⟪b i, x⟫_ℂ‖ ^ 2 := by
+    rw [A.apply_norm_sq_eq_inner_adjoint_right]
+    change RCLike.re ⟪x, S x⟫_ℂ = _
+    rw [← b.sum_inner_mul_inner, map_sum]
+    apply Finset.sum_congr rfl
+    intro i hi
+    have he : ⟪b i, S x⟫_ℂ = (μ i : ℂ) * ⟪b i, x⟫_ℂ := by
+      rw [← b.repr_apply_apply, ← b.repr_apply_apply]
+      exact hS.eigenvectorBasis_apply_self_apply rfl x i
+    rw [he, ← mul_left_comm]
+    change ((μ i : ℂ) * (⟪x, b i⟫_ℂ * ⟪b i, x⟫_ℂ)).re = _
+    rw [Complex.mul_re]
+    simp only [Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
+    change μ i * RCLike.re (⟪x, b i⟫_ℂ * ⟪b i, x⟫_ℂ) = _
+    rw [inner_mul_symm_re_eq_norm, norm_mul, norm_inner_symm (𝕜 := ℂ) x (b i), pow_two]
+  apply le_of_sq_le_sq _ (norm_nonneg _)
+  rw [mul_pow, hnorm, hdet, ← b.sum_sq_norm_inner_right, Finset.mul_sum]
+  exact Finset.sum_le_sum fun i _ ↦ mul_le_mul_of_nonneg_right (hprod i) (sq_nonneg _)
+
+/-- A real shift of an accretive resolvent is contractive when the shift is at most
+twice the coefficient in its quadratic-form bound. -/
+theorem norm_id_sub_smul_le_one_of_re_inner
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (R : H →L[ℂ] H) (a κ : ℝ) (hκ : 0 ≤ κ) (hκa : κ ≤ 2 * a)
+    (hR : ∀ y, a * ‖R y‖ ^ 2 ≤ (⟪y, R y⟫_ℂ).re) :
+    ‖ContinuousLinearMap.id ℂ H - (κ : ℂ) • R‖ ≤ 1 := by
+  apply ContinuousLinearMap.opNorm_le_bound _ zero_le_one
+  intro y
+  rw [one_mul]
+  change ‖y - (κ : ℂ) • R y‖ ≤ ‖y‖
+  apply le_of_sq_le_sq _ (norm_nonneg _)
+  rw [norm_sub_sq (𝕜 := ℂ), inner_smul_right]
+  change ‖y‖ ^ 2 - 2 * ((κ : ℂ) * ⟪y, R y⟫_ℂ).re + ‖(κ : ℂ) • R y‖ ^ 2 ≤ ‖y‖ ^ 2
+  simp only [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
+  rw [norm_smul, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg hκ, mul_pow]
+  have h₁ := mul_le_mul_of_nonneg_left (hR y) hκ
+  have h₂ := mul_le_mul_of_nonneg_right hκa (sq_nonneg ‖R y‖)
+  have h₃ := mul_le_mul_of_nonneg_left h₂ hκ
+  nlinarith only [h₁, h₃]
+
+/-- A contraction whose adjoint preserves a dense family of finite spaces is
+invertible if the determinants of the finite restrictions are bounded below.
+The reciprocal lower bound controls the global inverse norm. -/
+theorem exists_inverse_of_dense_adjoint_flags
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (M : H →L[ℂ] H) (hM : ‖M‖ ≤ 1) (E : ℕ → Submodule ℂ H)
+    (hfinite : ∀ n, FiniteDimensional ℂ (E n))
+    (hdense : Dense (⋃ n, (E n : Set H)))
+    (hinv : ∀ n x, x ∈ E n → M.adjoint x ∈ E n)
+    (C : ℝ≥0) (hdet : ∀ n, 1 ≤ (C : ℝ) * ‖(M.adjoint.restrict (hinv n)).det‖) :
+    ∃ V : H →L[ℂ] H, V.comp M = ContinuousLinearMap.id ℂ H ∧
+      M.comp V = ContinuousLinearMap.id ℂ H ∧ ‖V‖ ≤ C := by
+  have hbound (n : ℕ) (x : E n) : ‖(x : H)‖ ≤ (C : ℝ) * ‖M.adjoint x‖ := by
+    let : FiniteDimensional ℂ (E n) := hfinite n
+    let : CompleteSpace (E n) := FiniteDimensional.completeSpace ℂ (E n)
+    let A : E n →L[ℂ] E n := M.adjoint.restrict (hinv n)
+    have hAc : ‖A‖ ≤ 1 := by
+      apply ContinuousLinearMap.opNorm_le_bound _ zero_le_one
+      intro y
+      change ‖M.adjoint (y : H)‖ ≤ 1 * ‖(y : H)‖
+      have hMA : ‖M.adjoint‖ ≤ 1 := (ContinuousLinearMap.adjoint.norm_map M).trans_le hM
+      exact (M.adjoint.le_opNorm (y : H)).trans
+        (mul_le_mul_of_nonneg_right hMA (norm_nonneg _))
+    have hAx : ‖A.det‖ * ‖x‖ ≤ ‖A x‖ :=
+      norm_det_mul_norm_le_norm_apply_of_contraction A hAc x
+    change ‖x‖ ≤ (C : ℝ) * ‖A x‖
+    calc
+      ‖x‖ = 1 * ‖x‖ := (one_mul _).symm
+      _ ≤ ((C : ℝ) * ‖A.det‖) * ‖x‖ :=
+        mul_le_mul_of_nonneg_right (hdet n) (norm_nonneg x)
+      _ = (C : ℝ) * (‖A.det‖ * ‖x‖) := mul_assoc _ _ _
+      _ ≤ _ := mul_le_mul_of_nonneg_left hAx C.coe_nonneg
+  have hglobal (x : H) : ‖x‖ ≤ (C : ℝ) * ‖M.adjoint x‖ := by
+    have hclosed : IsClosed {x : H | ‖x‖ ≤ (C : ℝ) * ‖M.adjoint x‖} :=
+      isClosed_le continuous_norm (continuous_const.mul (M.adjoint.continuous.norm))
+    have hsubset :
+        (⋃ n, (E n : Set H)) ⊆ {x : H | ‖x‖ ≤ (C : ℝ) * ‖M.adjoint x‖} := by
+      intro y hy
+      obtain ⟨n, hn⟩ := Set.mem_iUnion.mp hy
+      exact hbound n ⟨y, hn⟩
+    exact closure_minimal hsubset hclosed (hdense x)
+  have hanti : AntilipschitzWith C M.adjoint := by
+    rw [antilipschitzWith_iff_le_mul_dist]
+    intro x y
+    simpa only [dist_eq_norm, map_sub] using hglobal (x - y)
+  have hDenseRange : DenseRange M.adjoint := by
+    apply hdense.mono
+    intro x hx
+    obtain ⟨n, hn⟩ := Set.mem_iUnion.mp hx
+    let : FiniteDimensional ℂ (E n) := hfinite n
+    let A : E n →L[ℂ] E n := M.adjoint.restrict (hinv n)
+    have hAi : Function.Injective A := by
+      intro y z h
+      apply Subtype.ext
+      apply hanti.injective
+      exact congrArg Subtype.val h
+    have hAs : Function.Surjective A := LinearMap.injective_iff_surjective.mp hAi
+    obtain ⟨y, hy⟩ := hAs ⟨x, hn⟩
+    exact ⟨y, congrArg Subtype.val hy⟩
+  have hsurj : Function.Surjective M.adjoint := by
+    intro x
+    change x ∈ Set.range M.adjoint
+    rw [← (hanti.isClosed_range M.adjoint.uniformContinuous).closure_eq]
+    exact hDenseRange x
+  let e : H ≃L[ℂ] H := ContinuousLinearEquiv.ofBijective M.adjoint
+    (LinearMap.ker_eq_bot.mpr hanti.injective) (LinearMap.range_eq_top.mpr hsurj)
+  let A : H →L[ℂ] H := e.symm
+  have he : ∀ x, e x = M.adjoint x := fun x =>
+    congrFun (ContinuousLinearEquiv.coeFn_ofBijective _ _ _) x
+  have hA₁ : A.comp M.adjoint = ContinuousLinearMap.id ℂ H := by
+    ext x
+    change e.symm (M.adjoint x) = x
+    rw [← he, e.symm_apply_apply]
+  have hA₂ : M.adjoint.comp A = ContinuousLinearMap.id ℂ H := by
+    ext x
+    change M.adjoint (e.symm x) = x
+    rw [← he, e.apply_symm_apply]
+  refine ⟨A.adjoint, ?_, ?_, ?_⟩
+  · simpa only [ContinuousLinearMap.adjoint_comp, ContinuousLinearMap.adjoint_adjoint,
+      ContinuousLinearMap.adjoint_id] using congrArg ContinuousLinearMap.adjoint hA₂
+  · simpa only [ContinuousLinearMap.adjoint_comp, ContinuousLinearMap.adjoint_adjoint,
+      ContinuousLinearMap.adjoint_id] using congrArg ContinuousLinearMap.adjoint hA₁
+  · rw [ContinuousLinearMap.adjoint.norm_map]
+    apply ContinuousLinearMap.opNorm_le_bound _ C.coe_nonneg
+    intro x
+    have h := hglobal (A x)
+    change ‖A x‖ ≤ (C : ℝ) * ‖M.adjoint (A x)‖ at h
+    have hx : M.adjoint (A x) = x := congrFun (congrArg DFunLike.coe hA₂) x
+    rwa [hx] at h
+
+/-- The accretive resolvent shift is invertible with the common bound from its
+finite adjoint restrictions. -/
+theorem exists_inverse_id_sub_smul_of_dense_adjoint_flags
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (R : H →L[ℂ] H) (a κ : ℝ) (hκ : 0 ≤ κ) (hκa : κ ≤ 2 * a)
+    (hR : ∀ y, a * ‖R y‖ ^ 2 ≤ (⟪y, R y⟫_ℂ).re)
+    (E : ℕ → Submodule ℂ H) (hfinite : ∀ n, FiniteDimensional ℂ (E n))
+    (hdense : Dense (⋃ n, (E n : Set H))) (C : ℝ≥0) :
+    let M := ContinuousLinearMap.id ℂ H - (κ : ℂ) • R
+    ∀ (hinv : ∀ n x, x ∈ E n → M.adjoint x ∈ E n),
+      (∀ n, 1 ≤ (C : ℝ) * ‖(M.adjoint.restrict (hinv n)).det‖) →
+      ∃ V : H →L[ℂ] H, V.comp M = ContinuousLinearMap.id ℂ H ∧
+        M.comp V = ContinuousLinearMap.id ℂ H ∧ ‖V‖ ≤ C := by
+  intro M hinv hdet
+  exact exists_inverse_of_dense_adjoint_flags M
+    (norm_id_sub_smul_le_one_of_re_inner R a κ hκ hκa hR) E hfinite hdense hinv C hdet
+
+end ResolventProduct
 
 end RiemannMasullo.Isolated
