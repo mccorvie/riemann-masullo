@@ -623,6 +623,129 @@ theorem hasSum_integral_dSequenceAverage_shellDiagonal
   rw [funext hpartial, integral_dSequenceAverage_diagonal_eq_prod μ V W r hr]
   exact tendsto_const_nhds.smul hconv
 
+/-- Paper: (11.3.1.4), p. 494, and (12.5.1.4), p. 520.
+The mass of the averaged shells beyond a given prefix is bounded by the
+remaining loss of prefix weight times the absolute kernel. The lower profile
+can be the limiting weight of the prefixes, including a nonzero collision term.
+Reconstruction: This localizes the absolute shell budget to the part of the
+translated kernel on which the remaining prefix weights can still change. -/
+theorem tsum_norm_integral_dSequenceAverage_shellDiagonal_tail_le
+    (μ : Measure G) [μ.IsHaarMeasure] [SFinite μ]
+    (V W : Set G) (κ : G × G → ℂ) (p : ℕ → G × G → ℝ) (lower : G × G → ℝ)
+    (hp : ∀ k, Measurable (p k)) (hLower : Measurable lower) (hLower₀ : ∀ z, 0 ≤ lower z)
+    (hLower_le : ∀ k z, lower z ≤ p k z)
+    (hp₁ : ∀ z, p 0 z ≤ 1) (hpmono : ∀ z, Antitone (fun k ↦ p k z))
+    (hκ : Integrable (fun z : G × (G × G) ↦ κ (z.1 * z.2.1, z.1 * z.2.2))
+      ((μ.restrict W).prod ((μ.prod μ).restrict (V ×ˢ V)))) (n : ℕ) :
+    let shell (k : ℕ) (z : G × G) := (p (n + k + 1) z - p (n + k) z) • κ z
+    let sample (z : G × (G × G)) := (z.1 * z.2.1, z.1 * z.2.2)
+    ∑' k, ‖∫ x in W, dSequenceAverage (μ.prod μ) (V ×ˢ V) (shell k) (x, x) ∂μ‖ ≤
+      ((μ.prod μ).real (V ×ˢ V))⁻¹ * ∫ z : G × (G × G),
+        (p n (sample z) - lower (sample z)) * ‖κ (sample z)‖
+          ∂((μ.restrict W).prod ((μ.prod μ).restrict (V ×ˢ V))) := by
+  let sample (z : G × (G × G)) := (z.1 * z.2.1, z.1 * z.2.2)
+  let ν := (μ.restrict W).prod ((μ.prod μ).restrict (V ×ˢ V))
+  let loss (z : G × G) := p n z - lower z
+  let r (k : ℕ) (z : G × G) := (p (n + k) z - lower z) / loss z
+  let K (z : G × G) := loss z • κ z
+  have hsample : Measurable sample :=
+    (measurable_fst.mul measurable_snd.fst).prodMk (measurable_fst.mul measurable_snd.snd)
+  have hloss : Measurable loss := (hp n).sub hLower
+  have hloss₀ (z : G × G) : 0 ≤ loss z := sub_nonneg.mpr (hLower_le n z)
+  have hloss₁ (z : G × G) : loss z ≤ 1 :=
+    (sub_le_self _ (hLower₀ z)).trans ((hpmono z (Nat.zero_le n)).trans (hp₁ z))
+  have hK : Integrable (K ∘ sample) ν :=
+    hκ.bdd_smul 1 (hloss.comp hsample).aestronglyMeasurable
+      (ae_of_all ν fun z ↦ by
+        change ‖loss (sample z)‖ ≤ 1
+        rw [Real.norm_eq_abs, abs_of_nonneg (hloss₀ (sample z))]
+        exact hloss₁ (sample z))
+  have hr (k : ℕ) : Measurable (r k) := ((hp (n + k)).sub hLower).div hloss
+  have hr₀ (k : ℕ) (z : G × G) : 0 ≤ r k z :=
+    div_nonneg (sub_nonneg.mpr (hLower_le _ z)) (hloss₀ z)
+  have hr₁ (z : G × G) : r 0 z ≤ 1 := by
+    change loss z / loss z ≤ 1
+    by_cases hz : loss z = 0
+    · simp [hz]
+    · rw [div_self hz]
+  have hrmono (z : G × G) : Antitone (fun k ↦ r k z) := by
+    intro i j hij
+    exact div_le_div_of_nonneg_right
+      (sub_le_sub_right (hpmono z (Nat.add_le_add_left hij n)) _) (hloss₀ z)
+  have hshell (k : ℕ) : (fun z ↦ (r (k + 1) z - r k z) • K z) =
+      (fun z ↦ (p (n + k + 1) z - p (n + k) z) • κ z) := by
+    funext z
+    change (r (k + 1) z - r k z) • (loss z • κ z) = _
+    rw [smul_smul]
+    by_cases hz : loss z = 0
+    · have hEq (j : ℕ) : p (n + j) z = lower z := le_antisymm
+        ((hpmono z (Nat.le_add_right n j)).trans (sub_eq_zero.mp hz).le) (hLower_le _ z)
+      have hEq' : p (n + k + 1) z = lower z := hEq (k + 1)
+      rw [hz, mul_zero, zero_smul, hEq', hEq k, sub_self, zero_smul]
+    · change (((p (n + k + 1) z - lower z) / loss z -
+          (p (n + k) z - lower z) / loss z) * loss z) • κ z = _
+      rw [← sub_div, div_mul_cancel₀ _ hz, sub_sub_sub_cancel_right]
+  have hnorm (z : G × (G × G)) : ‖K (sample z)‖ =
+      loss (sample z) * ‖κ (sample z)‖ := by
+    change ‖loss (sample z) • κ (sample z)‖ = _
+    rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg (hloss₀ (sample z))]
+  have hbound := (summable_norm_integral_dSequenceAverage_shellDiagonal μ V W K r
+    hr hr₀ hr₁ hrmono hK).2
+  simpa only [hshell, hnorm, loss, sample, ν] using hbound
+
 end FiniteDiagonalSmoothening
+
+section BasisTraceClass
+
+open scoped InnerProductSpace
+
+/-- An endomorphism with summable norms on the columns of a Hilbert basis
+is nuclear, with trace norm at most the sum of those norms. -/
+private theorem traceNorm_le_tsum_norm_apply_hilbertBasis
+    {H J : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (e : HilbertBasis J ℂ H) (A : H →L[ℂ] H)
+    (hA : Summable (fun j ↦ ‖A (e j)‖)) :
+    ∃ h : IsNuclearOperator A, traceNorm ⟨A, h⟩ ≤ ∑' j, ‖A (e j)‖ := by
+  let R (j : J) : nuclearEndomorphisms H :=
+    ⟨(innerSL ℂ (e j)).smulRight (A (e j)), smulRight_mem_nuclearEndomorphisms _ _⟩
+  have hnorm (j : J) : ‖(R j).val‖ = ‖A (e j)‖ := by
+    change ‖(innerSL ℂ (e j)).smulRight (A (e j))‖ = _
+    rw [ContinuousLinearMap.norm_smulRight_apply, innerSL_apply_norm,
+      e.orthonormal.norm_eq_one, one_mul]
+  have hsum : Summable (fun j ↦ (R j).val) := hA.of_norm_bounded (fun j ↦ (hnorm j).le)
+  have hpoint (x : H) : HasSum (fun j ↦ (R j).val x) (A x) := by
+    simpa only [R, ContinuousLinearMap.smulRight_apply, innerSL_apply_apply,
+      e.repr_apply_apply, map_smul] using A.hasSum (e.hasSum_repr x)
+  have htotal : HasSum (fun j ↦ (R j).val) A := by
+    suffices (∑' j, (R j).val) = A from this ▸ hsum.hasSum
+    ext x
+    exact ((ContinuousLinearMap.apply ℂ H x).hasSum hsum.hasSum).unique (hpoint x)
+  refine traceNorm_le_of_hasSum R A htotal _ hA (fun j ↦ ?_)
+  change traceNorm ⟨(innerSL ℂ (e j)).smulRight (A (e j)),
+    smulRight_mem_nuclearEndomorphisms _ _⟩ ≤ ‖A (e j)‖
+  rw [traceNorm_smulRight, innerSL_apply_norm, e.orthonormal.norm_eq_one, one_mul]
+
+/-- Paper: (12.5.1.4), p. 520.
+A summable square-root bound on the column energies yields a nuclear operator
+and an explicit trace norm bound.
+Reconstruction: For an accretive resolvent on a boundary-jet basis, the
+real resolvent diagonal bounds the squared column norms. -/
+theorem traceNorm_le_of_apply_hilbertBasis_sq_le
+    {H J : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (e : HilbertBasis J ℂ H) (A : H →L[ℂ] H)
+    {C : ℝ} (hC : 0 ≤ C) (d : J → ℝ)
+    (h : ∀ j, ‖A (e j)‖ ^ 2 ≤ C * d j)
+    (hd : Summable (fun j ↦ Real.sqrt (d j))) :
+    ∃ hA : IsNuclearOperator A, traceNorm ⟨A, hA⟩ ≤ Real.sqrt C * ∑' j, Real.sqrt (d j) := by
+  have hb (j : J) : ‖A (e j)‖ ≤ Real.sqrt C * Real.sqrt (d j) := by
+    calc
+      _ = Real.sqrt (‖A (e j)‖ ^ 2) := (Real.sqrt_sq (norm_nonneg _)).symm
+      _ ≤ Real.sqrt (C * d j) := Real.sqrt_le_sqrt (h j)
+      _ = _ := Real.sqrt_mul hC (d j)
+  have hA := (hd.mul_left (Real.sqrt C)).of_nonneg_of_le (fun j ↦ norm_nonneg (A (e j))) hb
+  obtain ⟨hN, hNle⟩ := traceNorm_le_tsum_norm_apply_hilbertBasis e A hA
+  exact ⟨hN, hNle.trans ((hA.tsum_le_tsum hb (hd.mul_left (Real.sqrt C))).trans_eq tsum_mul_left)⟩
+
+end BasisTraceClass
 
 end RiemannMasullo.Isolated
