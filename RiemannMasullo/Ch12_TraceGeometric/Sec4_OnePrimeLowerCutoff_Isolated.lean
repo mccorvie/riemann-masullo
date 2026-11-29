@@ -1,7 +1,9 @@
 module
 
 public import RiemannMasullo.Ch11_ShellStructure.Sec2b
-public import RiemannMasullo.Ch12_TraceGeometric.Sec4_OnePrimeTraceLimit
+public import RiemannMasullo.Ch12_TraceGeometric.Sec4_OnePrimeFrequencySupport
+public import RiemannMasullo.Ch12_TraceGeometric.Sec4_OnePrimeSmoothedRows
+public import RiemannMasullo.Ch12_TraceGeometric.Sec4_OnePrimeRadialTest
 import RiemannMasullo.Ch10_TraceSpectral.Sec1
 import Mathlib.Analysis.Distribution.SchwartzSpace.Fourier
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
@@ -11,8 +13,8 @@ import Mathlib.NumberTheory.Padics.HeightOneSpectrum
 
 @[expose] public noncomputable section
 
-open IsDedekindDomain MeasureTheory NumberField Set
-open scoped FourierTransform Interval NNReal NumberField.AdeleRing SchwartzMap
+open Filter IsDedekindDomain MeasureTheory NumberField Set
+open scoped ComplexConjugate FourierTransform InnerProductSpace Interval NNReal NumberField.AdeleRing SchwartzMap Topology
 
 namespace RiemannMasullo.Isolated
 
@@ -165,6 +167,248 @@ def onePrimeLowerCutoffCoordinateComparison (p : ℕ) (hp : p.Prime)
         let C := i.adjoint.comp (T.comp i)
         T = i.comp (C.comp i.adjoint) ∧
           onePrimeLowerCutoffCompression p hp B h φ = j.comp (C.comp j.adjoint)
+
+private theorem commonFrequencyCompression_of_form {E F : Type*}
+    [NormedAddCommGroup E] [InnerProductSpace ℂ E] [CompleteSpace E]
+    [NormedAddCommGroup F] [InnerProductSpace ℂ F] [CompleteSpace F]
+    (W : Submodule ℂ E) [CompleteSpace W] (J : W →ₗᵢ[ℂ] F)
+    (T : E →L[ℂ] E) (Q : F →L[ℂ] F)
+    (hQ : Q = (J.toContinuousLinearMap.comp J.toContinuousLinearMap.adjoint).comp
+      (Q.comp (J.toContinuousLinearMap.comp J.toContinuousLinearMap.adjoint)))
+    (hform : ∀ u v : W, ⟪J u, Q (J v)⟫_ℂ = ⟪(u : E), T (v : E)⟫_ℂ) :
+    let i := W.subtypeL
+    let j := J.toContinuousLinearMap
+    Q = j.comp ((i.adjoint.comp (T.comp i)).comp j.adjoint) := by
+  intro i j
+  have h : j.adjoint.comp (Q.comp j) = i.adjoint.comp (T.comp i) := by
+    ext v : 1
+    apply ext_inner_left ℂ
+    intro u
+    change ⟪u, j.adjoint (Q (J v))⟫_ℂ = ⟪u, i.adjoint (T (v : E))⟫_ℂ
+    rw [j.adjoint_inner_right, i.adjoint_inner_right]
+    exact hform u v
+  rw [← h]
+  simpa only [ContinuousLinearMap.comp_assoc] using hQ
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–517. Comparison of matrix coefficients
+on the low-band plus mean-zero boundary source is enough for the arithmetic
+operator comparison. The real synthesis is already supported on this source. -/
+theorem onePrimeLowerCutoffCoordinateComparison_of_frequencyForm (p : ℕ) (hp : p.Prime)
+    (φ : BruhatCompactSupport (Jₚ(p, hp))) (ψ : 𝓢(ℝ, ℂ))
+    (hChart : tsupport (ψ : ℝ → ℂ) ⊆ Ioo (0 : ℝ) 1 →
+      onePrimeLowerCutoffTestMatches p hp φ ψ →
+      ∀ B h : ℝ, 0 < B → 0 < h → B * h ≤ 1 →
+      ∀ (hp' : (1 : ℝ) < (p : ℝ)) (A₀ : ℋ →L[ℂ] ℋ),
+        let g := onePrimeLowerCutoffProfile ψ
+        let X := B * h
+        (∀ f : ℋ, ∀ᵐ x ∂(volume : Measure ℝ),
+          A₀ f x = ∫ t in (p : ℝ)⁻¹..1, onePrimeDilationRow p g x t * f t) →
+        let T := ((lowRawSynthesis p X).val +
+          ∑' j, (normalizedShellDilation p hp' X j).comp (centeredCosineBase (p : ℝ)⁻¹)).adjoint *
+          ((lowSmoothedSynthesis p X g).val + ∑' j, (normalizedShellDilation p hp' X j).comp A₀)
+        let W := activeFrequencySpace (p : ℝ)⁻¹
+        let Q := onePrimeLowerCutoffCompression p hp B h φ
+        letI : CompleteSpace W := (isClosed_activeFrequencySpace _).completeSpace_coe
+        ∃ J : W →ₗᵢ[ℂ] Hₚ(p, hp),
+          let P := J.toContinuousLinearMap.comp J.toContinuousLinearMap.adjoint
+          Q = P.comp (Q.comp P) ∧ ∀ u v : W, ⟪J u, Q (J v)⟫_ℂ = ⟪(u : ℋ), T (v : ℋ)⟫_ℂ) :
+    onePrimeLowerCutoffCoordinateComparison p hp φ ψ := by
+  intro hψ htest B h hB hh hX hp' A₀ g X hA₀ T
+  let W := activeFrequencySpace (p : ℝ)⁻¹
+  have hW : IsClosed (W : Set ℋ) := isClosed_activeFrequencySpace _
+  let : CompleteSpace W := hW.completeSpace_coe
+  obtain ⟨J, hQ, hform⟩ := hChart hψ htest B h hB hh hX hp' A₀ hA₀
+  refine ⟨W, hW, J, ?_, ?_⟩
+  · exact onePrimeRealProduct_eq_frequencyCompression hp' X g A₀ hA₀
+  · exact commonFrequencyCompression_of_form W J T _ hQ hform
+
+/-- The actual closed radial Paley–Wiener level at the specified bandwidth. -/
+def onePrimeLowerCutoffInvariantLevel (p : ℕ) (hp : p.Prime) (B : ℝ) : Submodule ℂ (Hₚ(p, hp)) :=
+  sLocalInvariantPWSobolev (F := ℚ) (S := Sₚ(p, hp)) (s := 0) le_rfl
+    (a := 1 / 2) (by norm_num) 1 B
+
+local notation "cₚ(" p ", " hp ")" => ((sLocalNormOneQuotientMeasure ℚ (Sₚ(p, hp))).real univ)
+
+/-- The raw frequency isometry and its radial finite-shell approximants at
+one bandwidth. -/
+structure OnePrimeLowerCutoffRawChartAt (p : ℕ) (hp : p.Prime) (B : ℝ) where
+  isometry : activeFrequencySpace (p : ℝ)⁻¹ →ₗᵢ[ℂ] Hₚ(p, hp)
+  truncation : ℕ → activeFrequencySpace (p : ℝ)⁻¹ → Hₚ(p, hp)
+  projection :
+    let V := onePrimeLowerCutoffInvariantLevel p hp B
+    letI : CompleteSpace (activeFrequencySpace (p : ℝ)⁻¹) := (isClosed_activeFrequencySpace _).completeSpace_coe
+    letI : CompleteSpace V := (Submodule.isClosed_topologicalClosure _).completeSpace_coe
+    isometry.toContinuousLinearMap.comp isometry.toContinuousLinearMap.adjoint = V.starProjection
+  tendsto_truncation : ∀ u, Tendsto (fun n ↦ truncation n u) atTop (𝓝 (isometry u))
+  truncation_apply_ae : ∀ n u, (truncation n u : Jₚ(p, hp) → ℂ) =ᵐ[μₚ(p, hp)] fun x ↦
+    (Real.sqrt (Nₚ(p, hp) x) : ℂ) * ((Real.sqrt (B / cₚ(p, hp)) : ℝ) : ℂ) *
+      finiteRealSynthesis p n (u : ℋ) (B * Nₚ(p, hp) x)
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–517. The remaining one-prime theta
+frequency chart can be stated using only the raw synthesis. The isometry maps
+onto the actual invariant level. Its representatives are limits of the
+explicit radial finite-shell syntheses, with bandwidth and half-density
+normalization. The assertion is independent of the test and cutoff radius. -/
+def onePrimeLowerCutoffRawChart (p : ℕ) (hp : p.Prime) : Prop :=
+  ∀ B : ℝ, 0 < B → Nonempty (OnePrimeLowerCutoffRawChartAt p hp B)
+
+private theorem cutoff_scaled_setIntegral {B h c : ℝ} (hB : 0 < B) (hh : 0 < h) (hc : 0 < c)
+    (q r : ℝ → ℂ) :
+    (c : ℂ) * (∫ t in Ioc (0 : ℝ) h,
+      conj ((Real.sqrt (B / c) : ℂ) * q (B * t)) * ((Real.sqrt (B / c) : ℂ) * r (B * t))) =
+      ∫ x in Ioc (0 : ℝ) (B * h), conj (q x) * r x := by
+  let F (x : ℝ) := conj (q x) * r x
+  have hk : ((Real.sqrt (B / c) : ℝ) : ℂ) ^ 2 = ((B / c : ℝ) : ℂ) := by
+    rw [← Complex.ofReal_pow, Real.sq_sqrt (div_nonneg hB.le hc.le)]
+  have hpoint (t : ℝ) :
+      conj ((Real.sqrt (B / c) : ℂ) * q (B * t)) * ((Real.sqrt (B / c) : ℂ) * r (B * t)) =
+        ((B / c : ℝ) : ℂ) * F (B * t) := by
+    rw [map_mul, Complex.conj_ofReal, ← hk]
+    unfold F
+    ring
+  simp_rw [hpoint, integral_const_mul]
+  rw [← mul_assoc, ← Complex.ofReal_mul, mul_div_cancel₀ _ hc.ne',
+    ← intervalIntegral.integral_of_le hh.le, ← intervalIntegral.integral_of_le (mul_nonneg hB.le hh.le),
+    ← Complex.real_smul]
+  simpa only [mul_zero] using intervalIntegral.smul_integral_comp_mul_left (f := F) (a := 0) (b := h) B
+
+private theorem onePrimeCutoffTest_inner_finite (p : ℕ) (hp : p.Prime)
+    (hp' : (1 : ℝ) < (p : ℝ)) (B h : ℝ) (hB : 0 < B) (hh : 0 < h)
+    (φ : BruhatCompactSupport (Jₚ(p, hp))) (ψ : 𝓢(ℝ, ℂ))
+    (hψ : tsupport (ψ : ℝ → ℂ) ⊆ Ioo (0 : ℝ) 1) (htest : onePrimeLowerCutoffTestMatches p hp φ ψ)
+    (hm : Measurable ({x : Jₚ(p, hp) | Nₚ(p, hp) x ≤ h}.indicator (fun _ ↦ (1 : ℝ))))
+    (hb : ∀ x : Jₚ(p, hp), |{y : Jₚ(p, hp) | Nₚ(p, hp) y ≤ h}.indicator (fun _ ↦ (1 : ℝ)) x| ≤ 1)
+    (n : ℕ) (f k : ℋ) (u v : Hₚ(p, hp))
+    (hu : (u : Jₚ(p, hp) → ℂ) =ᵐ[μₚ(p, hp)] fun x ↦
+      (Real.sqrt (Nₚ(p, hp) x) : ℂ) * ((Real.sqrt (B / cₚ(p, hp)) : ℝ) : ℂ) *
+        finiteRealSynthesis p n f (B * Nₚ(p, hp) x))
+    (hv : (v : Jₚ(p, hp) → ℂ) =ᵐ[μₚ(p, hp)] fun x ↦
+      (Real.sqrt (Nₚ(p, hp) x) : ℂ) * ((Real.sqrt (B / cₚ(p, hp)) : ℝ) : ℂ) *
+        finiteRealSynthesis p n k (B * Nₚ(p, hp) x)) :
+    ⟪u, lpCutoffMultiplier (νₚ(p, hp)) _ hm hb
+      (hardySobolevTestAction (μₚ(p, hp)) (mₚ(p, hp)) 0 0 0 le_rfl le_rfl φ v)⟫_ℂ =
+      ⟪f, (finiteFullOnePrimeProduct (p : ℝ) (B * h) (onePrimeLowerCutoffProfile ψ) n).val k⟫_ℂ := by
+  let d : ℂ := ↑(Real.sqrt (B / cₚ(p, hp)))
+  let q (w : ℋ) (t : ℝ) := d * finiteRealSynthesis p n w (B * t)
+  have hq (w : ℋ) : Measurable (q w) := measurable_const.mul
+    ((measurable_finiteRealSynthesis p n w).comp (measurable_const.mul measurable_id))
+  have hqu : (u : Jₚ(p, hp) → ℂ) =ᵐ[μₚ(p, hp)] fun x ↦ (Real.sqrt (Nₚ(p, hp) x) : ℂ) * q f (Nₚ(p, hp) x) := by
+    simpa only [q, d, mul_assoc] using hu
+  have hqv : (v : Jₚ(p, hp) → ℂ) =ᵐ[μₚ(p, hp)] fun x ↦ (Real.sqrt (Nₚ(p, hp) x) : ℂ) * q k (Nₚ(p, hp) x) := by
+    simpa only [q, d, mul_assoc] using hv
+  rw [sLocal_halfDensity_cutoffTest_inner_eq (F := ℚ) (S := Sₚ(p, hp)) φ ψ (q f) (q k)
+    ψ.continuous.measurable (hq f) (hq k) u v hqu hqv htest h hm hb, inner_finiteFullOnePrimeProduct hp']
+  have hrun (t : ℝ) : (∫ δ in Ioi (0 : ℝ), ψ δ * q k (t * δ)) =
+      d * finiteSmoothedSynthesis p (onePrimeLowerCutoffProfile ψ) n k (B * t) := by
+    rw [integral_reciprocalTest_eq_window ψ hψ, ← integral_finiteRealSynthesis_eq_smoothed hp' ψ hψ,
+      ← integral_const_mul]
+    apply integral_congr_ae (.of_forall fun δ ↦ ?_)
+    simp only [q, ← mul_assoc B t δ, mul_left_comm (ψ δ) d]
+  simp_rw [hrun]
+  exact cutoff_scaled_setIntegral hB hh (sLocal_normOneMass_pos (F := ℚ) (S := Sₚ(p, hp))) _ _
+
+/-- Compressed matrix coefficients can be compared on strongly convergent
+radial approximants when the real finite operators converge in operator norm. -/
+private theorem inner_eq_of_finite_approximants {E F : Type*}
+    [NormedAddCommGroup E] [InnerProductSpace ℂ E] [NormedAddCommGroup F] [InnerProductSpace ℂ F]
+    (L : F →L[ℂ] F) (T : E →L[ℂ] E) (Tn : ℕ → E →L[ℂ] E)
+    {u v : F} {un vn : ℕ → F} (hu : Tendsto un atTop (𝓝 u)) (hv : Tendsto vn atTop (𝓝 v))
+    (ht : Tendsto Tn atTop (𝓝 T)) (f k : E)
+    (h : ∀ n, ⟪un n, L (vn n)⟫_ℂ = ⟪f, Tn n k⟫_ℂ) : ⟪u, L v⟫_ℂ = ⟪f, T k⟫_ℂ := by
+  have hreal : Tendsto (fun n ↦ ⟪f, Tn n k⟫_ℂ) atTop (𝓝 ⟪f, T k⟫_ℂ) :=
+    tendsto_const_nhds.inner (((ContinuousLinearMap.apply ℂ E k).continuous.tendsto T).comp ht)
+  have hquot : Tendsto (fun n ↦ ⟪un n, L (vn n)⟫_ℂ) atTop (𝓝 ⟪u, L v⟫_ℂ) :=
+    hu.inner ((L.continuous.tendsto v).comp hv)
+  exact tendsto_nhds_unique hquot (hreal.congr fun n ↦ (h n).symm)
+
+private theorem isometricCompression_invariance {E F : Type*}
+    [NormedAddCommGroup E] [InnerProductSpace ℂ E] [CompleteSpace E]
+    [NormedAddCommGroup F] [InnerProductSpace ℂ F] [CompleteSpace F]
+    (J : E →ₗᵢ[ℂ] F) (L : F →L[ℂ] F) :
+    let j := J.toContinuousLinearMap
+    let P := j.comp j.adjoint
+    let Q := P.comp (L.comp P)
+    Q = P.comp (Q.comp P) ∧ ∀ u v : E, ⟪J u, Q (J v)⟫_ℂ = ⟪J u, L (J v)⟫_ℂ := by
+  intro j P Q
+  have hPj (u : E) : P (J u) = J u := by
+    change j (j.adjoint (j u)) = j u
+    have h : j.adjoint (j u) = u := congrArg (fun K : E →L[ℂ] E ↦ K u) J.adjoint_comp_self
+    exact congrArg j h
+  have hPP (w : F) : P (P w) = P w := hPj (j.adjoint w)
+  have hPadj : P.adjoint = P := by simp [P, ContinuousLinearMap.adjoint_comp]
+  constructor
+  · ext w : 1
+    change P (L (P w)) = P (P (L (P (P w))))
+    rw [hPP, hPP]
+  · intro u v
+    change ⟪J u, P (L (P (J v)))⟫_ℂ = _
+    rw [hPj v, ← P.adjoint_inner_left, hPadj, hPj u]
+
+private theorem tendsto_finiteFullOnePrimeProduct_val {p X : ℝ} (hp : 1 < p) (hX : 0 ≤ X)
+    (g : 𝓢(ℝ, ℂ)) (hg : Function.Even g) (A : ℋ →L[ℂ] ℋ)
+    (hA : ∀ f : ℋ, ∀ᵐ x ∂(volume : Measure ℝ), A f x = ∫ t in p⁻¹..1, onePrimeDilationRow p g x t * f t) :
+    let T := ((lowRawSynthesis p X).val +
+      ∑' j, (normalizedShellDilation p hp X j).comp (centeredCosineBase p⁻¹)).adjoint *
+      ((lowSmoothedSynthesis p X g).val + ∑' j, (normalizedShellDilation p hp X j).comp A)
+    Tendsto (fun n ↦ (finiteFullOnePrimeProduct p X g n).val) atTop (𝓝 T) := by
+  intro T
+  obtain ⟨A₁, T₁, hA₁, hT₁, hlim, _⟩ := exists_finiteFullOnePrime_traceNorm_limit hp hX g hg
+  have hAeq : A₁.val = A := by
+    ext f : 1
+    apply Lp.ext
+    filter_upwards [hA₁ f, hA f] with x hx hy
+    exact hx.trans hy.symm
+  have hT : T₁.val = T := by simpa only [T, hAeq] using hT₁
+  rw [← hT]
+  exact tendsto_nuclear_val_of_traceNorm_sub _ _ hlim
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–517. A raw one-prime theta chart
+implies the complete operator comparison. The normalized quotient action is
+computed on finite syntheses, then transported to the closed invariant level. -/
+theorem onePrimeLowerCutoffCoordinateComparison_of_rawChart (p : ℕ) (hp : p.Prime)
+    (φ : BruhatCompactSupport (Jₚ(p, hp))) (ψ : 𝓢(ℝ, ℂ))
+    (hRaw : onePrimeLowerCutoffRawChart p hp) : onePrimeLowerCutoffCoordinateComparison p hp φ ψ := by
+  refine onePrimeLowerCutoffCoordinateComparison_of_frequencyForm p hp φ ψ ?_
+  intro hψ htest B h hB hh _ hp' A₀ g X hA₀ T W Q
+  let chart : OnePrimeLowerCutoffRawChartAt p hp B := Classical.choice (hRaw B hB)
+  let J := chart.isometry
+  let U := chart.truncation
+  have hJ := chart.projection
+  have hU := chart.tendsto_truncation
+  have hUae := chart.truncation_apply_ae
+  let : CompleteSpace W := (isClosed_activeFrequencySpace _).completeSpace_coe
+  let j := J.toContinuousLinearMap
+  let P := j.comp j.adjoint
+  let ρ : Jₚ(p, hp) → ℝ := {x | Nₚ(p, hp) x ≤ h}.indicator (fun _ ↦ 1)
+  have hN : Continuous (Nₚ(p, hp)) :=
+    NNReal.continuous_coe.comp (Units.continuous_val.comp (mₚ(p, hp)).continuous)
+  have hm : Measurable ρ := measurable_const.indicator (measurableSet_le hN.measurable measurable_const)
+  have hb (x : Jₚ(p, hp)) : |ρ x| ≤ 1 := by
+    by_cases hx : Nₚ(p, hp) x ≤ h <;> simp [ρ, hx]
+  let L := (lpCutoffMultiplier (νₚ(p, hp)) ρ hm hb).comp
+    (hardySobolevTestAction (μₚ(p, hp)) (mₚ(p, hp)) 0 0 0 le_rfl le_rfl φ)
+  have hQ : Q = P.comp (L.comp P) := by
+    change onePrimeLowerCutoffCompression p hp B h φ = _
+    change _ = (J.toContinuousLinearMap.comp J.toContinuousLinearMap.adjoint).comp
+      (L.comp (J.toContinuousLinearMap.comp J.toContinuousLinearMap.adjoint))
+    rw [hJ]
+    rfl
+  have hproj := isometricCompression_invariance J L
+  refine ⟨J, ?_, ?_⟩
+  · change Q = P.comp (Q.comp P)
+    rw [hQ]
+    exact hproj.1
+  · intro u v
+    have hQform : ⟪J u, Q (J v)⟫_ℂ = ⟪J u, L (J v)⟫_ℂ := by
+      rw [hQ]
+      exact hproj.2 u v
+    rw [hQform]
+    have ht : Tendsto (fun n ↦ (finiteFullOnePrimeProduct (p : ℝ) X g n).val) atTop (𝓝 T) :=
+      tendsto_finiteFullOnePrimeProduct_val hp' (mul_nonneg hB.le hh.le) g
+        (onePrimeLowerCutoffProfile_even ψ) A₀ hA₀
+    exact inner_eq_of_finite_approximants L T _ (hU u) (hU v) ht (u : ℋ) (v : ℋ) (fun n ↦
+      onePrimeCutoffTest_inner_finite p hp hp' B h hB hh φ ψ hψ htest hm hb n
+        (u : ℋ) (v : ℋ) (U n u) (U n v) (hUae n u) (hUae n v))
 
 /-- The coordinate comparison suffices for the lower-cutoff bridge. The finite
 shell trace identity and the trace-norm limit are supplied by the real model. -/

@@ -42,6 +42,15 @@ private theorem nuclear_opNorm_le_traceNorm (A : nuclearEndomorphisms H) :
   rw [traceNorm_eq_tsum_approximationNumber, ← approximationNumber_zero_eq_opNorm A.val hT.1]
   exact hs.le_tsum 0 fun n _ ↦ nuclear_approximationNumber_nonneg A.val n
 
+/-- Trace-norm convergence also gives operator-norm convergence of the
+underlying bounded endomorphisms. -/
+theorem tendsto_nuclear_val_of_traceNorm_sub {ι : Type*} {l : Filter ι}
+    (T : ι → nuclearEndomorphisms H) (S : nuclearEndomorphisms H)
+    (h : Tendsto (fun i ↦ traceNorm (T i - S)) l (𝓝 0)) :
+    Tendsto (fun i ↦ (T i).val) l (𝓝 S.val) := by
+  apply tendsto_iff_norm_sub_tendsto_zero.mpr
+  exact squeeze_zero (fun _ ↦ norm_nonneg _) (fun i ↦ nuclear_opNorm_le_traceNorm (T i - S)) h
+
 /-- Left multiplication by a bounded operator, acting on nuclear endomorphisms. -/
 def leftMulNuclearEndomorphism (R : H →L[ℂ] H) (A : nuclearEndomorphisms H) :
     nuclearEndomorphisms H :=
