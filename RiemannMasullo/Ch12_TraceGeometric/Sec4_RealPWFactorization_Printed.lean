@@ -1,9 +1,11 @@
 module
 
 public import RiemannMasullo.Ch12_TraceGeometric.Sec4
+import Mathlib.Analysis.Calculus.Deriv.ZPow
 import Mathlib.Analysis.Calculus.Taylor
 import Mathlib.Analysis.Distribution.SchwartzSpace.CompactSupport
 import Mathlib.Analysis.Distribution.SchwartzSpace.Fourier
+import Mathlib.MeasureTheory.Integral.IntervalIntegral.IntegrationByParts
 
 /-! # The factor through the flat Schwartz space in §12.4, for the cutoff of Step II
 
@@ -196,6 +198,42 @@ private theorem realPW_dilationTest (q : 𝓢(ℝ, ℂ)) (hq : q 0 ≠ 0) :
           norm_num)
     exact mul_ne_zero (Complex.ofReal_ne_zero.mpr hpos.ne') hq
 
+private theorem realPW_cutoff_dilation_hasNoFlatRepresentative
+    (ρ m : ContDiffBump (0 : ℝ)) (φ : 𝓢(ℝ, ℝ)) (f q : 𝓢(ℝ, ℂ))
+    (hband : tsupport ((𝓕 f : 𝓢(ℝ, ℂ)) : ℝ → ℂ) ⊆ Icc (-m.rIn) m.rIn)
+    (hf : ∀ x : ℝ, f x = (x : ℂ) ^ 2 * q x)
+    (hC : Continuous (fun x : ℝ ↦ ∫ g in Icc (1 : ℝ) 2,
+      ((φ g : ℂ) / (g : ℂ) ^ 2) * q (x / g)))
+    (hC₀ : (∫ g in Icc (1 : ℝ) 2, ((φ g : ℂ) / (g : ℂ) ^ 2) * q (0 / g)) ≠ 0) :
+    ¬ ∃ h : 𝓢(ℝ, ℂ), h ∈ realSchwartzFlatAtOrigin ∧
+      ∀ᵐ x ∂(volume.restrict (Ioi (0 : ℝ))),
+      h x = ρ x • ∫ g in Icc (1 : ℝ) 2,
+        φ g • (𝓕⁻ (fun ξ : ℝ ↦ m ξ • (𝓕 f) ξ)) (x / g) := by
+  rintro ⟨h, hflat, he⟩
+  let C (x : ℝ) : ℂ := ∫ g in Icc (1 : ℝ) 2, ((φ g : ℂ) / (g : ℂ) ^ 2) * q (x / g)
+  have hd (x : ℝ) : (∫ g in Icc (1 : ℝ) 2, φ g • f (x / g)) = (x ^ 2) • C x := by
+    dsimp only [C]
+    rw [← integral_smul]
+    apply setIntegral_congr_fun measurableSet_Icc
+    intro g hg
+    have hg₀ : (g : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (by linarith [hg.1])
+    simp only [hf, Complex.real_smul, Complex.ofReal_pow, Complex.ofReal_div]
+    field_simp
+  have hae : (h : ℝ → ℂ) =ᵐ[volume.restrict (Ioi (0 : ℝ))]
+      (fun x : ℝ ↦ ρ x • ((x ^ 2) • C x)) := by
+    change ∀ᵐ x ∂(volume.restrict (Ioi (0 : ℝ))), h x = ρ x • ((x ^ 2) • C x)
+    simpa only [realPW_fourierCutoff_eq m f hband, hd] using he
+  have hout : Continuous (fun x : ℝ ↦ ρ x • ((x ^ 2) • C x)) :=
+    ρ.continuous.smul ((continuous_id.pow 2).smul hC)
+  have heq := Measure.eqOn_open_of_ae_eq hae isOpen_Ioi h.continuous.continuousOn
+    hout.continuousOn
+  apply realPW_not_flat_of_quadratic_germ h hflat C hC.continuousAt hC₀
+  filter_upwards [ρ.eventuallyEq_one.filter_mono nhdsWithin_le_nhds, eventually_mem_nhdsWithin]
+    with x hx hxpos
+  rw [heq hxpos]
+  change ρ x • ((x ^ 2) • C x) = (x ^ 2) • C x
+  rw [show ρ x = 1 from hx, one_smul]
+
 /-- Paper: Theorem 12.4.1.1, proof, pp. 515–517. A polar-free test supported in the Fourier
 plateau has a nonzero quadratic term after convolution. The spatial upper cutoff is one near
 zero, so its output has no flat representative, even up to almost-everywhere equality. This
@@ -209,29 +247,168 @@ theorem sLocalTrace_realUpperBallPWFlatRange_false :
   let B : ContDiffBump (0 : ℝ) := ⟨7 / 4, 2, by norm_num, by norm_num⟩
   have hband' : tsupport ((𝓕 f : 𝓢(ℝ, ℂ)) : ℝ → ℂ) ⊆ Icc (-B.rIn) B.rIn :=
     hband.trans (Icc_subset_Icc (by norm_num [B]) (by norm_num [B]))
-  obtain ⟨h, hflat, he⟩ := hfactor B B φ hφ hφnonneg f hfe (by simp [hf]) hfreq hband'
-  let C (x : ℝ) : ℂ := ∫ g in Icc (1 : ℝ) 2, ((φ g : ℂ) / (g : ℂ) ^ 2) * q (x / g)
-  have hd (x : ℝ) : (∫ g in Icc (1 : ℝ) 2, φ g • f (x / g)) = (x ^ 2) • C x := by
-    dsimp only [C]
-    rw [← integral_smul]
-    apply setIntegral_congr_fun measurableSet_Icc
-    intro g hg
-    have hg₀ : (g : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (by linarith [hg.1])
-    simp only [hf, Complex.real_smul, Complex.ofReal_pow, Complex.ofReal_div]
-    field_simp
-  have hae : (h : ℝ → ℂ) =ᵐ[volume.restrict (Ioi (0 : ℝ))]
-      (fun x : ℝ ↦ B x • ((x ^ 2) • C x)) := by
-    change ∀ᵐ x ∂(volume.restrict (Ioi (0 : ℝ))), h x = B x • ((x ^ 2) • C x)
-    simpa only [realPW_fourierCutoff_eq B f hband', hd] using he
-  have hout : Continuous (fun x : ℝ ↦ B x • ((x ^ 2) • C x)) :=
-    B.continuous.smul ((continuous_id.pow 2).smul hC)
-  have heq := Measure.eqOn_open_of_ae_eq hae isOpen_Ioi h.continuous.continuousOn
-    hout.continuousOn
-  apply realPW_not_flat_of_quadratic_germ h hflat C hC.continuousAt hC₀
-  filter_upwards [B.eventuallyEq_one.filter_mono nhdsWithin_le_nhds, eventually_mem_nhdsWithin]
-    with x hx hxpos
-  rw [heq hxpos]
-  change B x • ((x ^ 2) • C x) = (x ^ 2) • C x
-  rw [show B x = 1 from hx, one_smul]
+  exact realPW_cutoff_dilation_hasNoFlatRepresentative B B φ f q hband' hf hC hC₀
+    (hfactor B B φ hφ hφnonneg f hfe (by simp [hf]) hfreq hband')
+
+/-- Paper: Theorem 12.4.1.1, proof, pp. 515–517.
+The quadratic dilation moment obstructs the flat range of the upper-ball composite.
+Reconstruction: The criterion applies to signed probes and requires only the moment
+that multiplies the first nonzero Taylor coefficient of the band-limited input. -/
+private theorem exists_realUpperBallPW_nonflat_of_quadraticMoment
+    (ρ m : ContDiffBump (0 : ℝ)) (hm : 1 ≤ m.rIn) (φ : 𝓢(ℝ, ℝ))
+    (hφ : (∫ g in Icc (1 : ℝ) 2, φ g / g ^ 2) ≠ 0) :
+    ∃ f : 𝓢(ℝ, ℂ), Function.Even f ∧ f 0 = 0 ∧ (𝓕 f) 0 = 0 ∧
+      tsupport ((𝓕 f : 𝓢(ℝ, ℂ)) : ℝ → ℂ) ⊆ Icc (-m.rIn) m.rIn ∧
+      ¬ ∃ h : 𝓢(ℝ, ℂ), h ∈ realSchwartzFlatAtOrigin ∧
+        ∀ᵐ x ∂(volume.restrict (Ioi (0 : ℝ))),
+        h x = ρ x • ∫ g in Icc (1 : ℝ) 2,
+          φ g • (𝓕⁻ (fun ξ : ℝ ↦ m ξ • (𝓕 f) ξ)) (x / g) := by
+  obtain ⟨f, q, hband, hfreq, hq, hf, hfe⟩ := realPW_bandlimited_quadratic_witness
+  have hband' := hband.trans (Icc_subset_Icc (neg_le_neg hm) hm)
+  refine ⟨f, hfe, by simp [hf], hfreq, hband', ?_⟩
+  apply realPW_cutoff_dilation_hasNoFlatRepresentative ρ m φ f q hband' hf
+  · let clamp (g : ℝ) := max 1 g
+    have hclamp : Continuous clamp := continuous_const.max continuous_id
+    have harg : Continuous (fun p : ℝ × ℝ ↦ p.1 / clamp p.2) :=
+      continuous_fst.div (hclamp.comp continuous_snd)
+        (fun p ↦ ne_of_gt (zero_lt_one.trans_le (le_max_left (1 : ℝ) p.2)))
+    have hcoeff : Continuous (fun g : ℝ ↦ (φ g : ℂ) / (clamp g : ℂ) ^ 2) :=
+      (Complex.continuous_ofReal.comp φ.continuous).div
+        ((Complex.continuous_ofReal.comp hclamp).pow 2)
+        (fun g ↦ pow_ne_zero _ (Complex.ofReal_ne_zero.mpr
+          (ne_of_gt (zero_lt_one.trans_le (le_max_left (1 : ℝ) g)))))
+    have heq : (fun x : ℝ ↦ ∫ g in Icc (1 : ℝ) 2,
+        ((φ g : ℂ) / (g : ℂ) ^ 2) * q (x / g)) =
+        (fun x : ℝ ↦ ∫ g in Icc (1 : ℝ) 2,
+          ((φ g : ℂ) / (clamp g : ℂ) ^ 2) * q (x / clamp g)) := by
+      funext x
+      apply setIntegral_congr_fun measurableSet_Icc
+      intro g hg
+      change ((φ g : ℂ) / (g : ℂ) ^ 2) * q (x / g) =
+        ((φ g : ℂ) / (clamp g : ℂ) ^ 2) * q (x / clamp g)
+      rw [show clamp g = g from max_eq_right hg.1]
+    rw [heq]
+    exact continuous_parametric_integral_of_continuous
+      ((hcoeff.comp continuous_snd).mul (q.continuous.comp harg)) isCompact_Icc
+  · have hc : (∫ g in Icc (1 : ℝ) 2, (φ g : ℂ) / (g : ℂ) ^ 2) ≠ 0 := by
+      simp only [← Complex.ofReal_pow, ← Complex.ofReal_div, integral_complex_ofReal,
+        Complex.ofReal_ne_zero]
+      exact hφ
+    simpa only [zero_div, integral_mul_const] using mul_ne_zero hc hq
+
+set_option maxHeartbeats 400000 in
+/-- There is a real Schwartz dilation probe supported in `(1, 2)` which annihilates
+the constant and linear moments but pairs strictly positively with the reciprocal square. -/
+private theorem exists_realSchwartz_polarNull_dilation_test :
+    ∃ φ : 𝓢(ℝ, ℝ), tsupport φ ⊆ Ioo 1 2 ∧
+      (∫ g in Icc (1 : ℝ) 2, φ g) = 0 ∧
+      (∫ g in Icc (1 : ℝ) 2, g * φ g) = 0 ∧
+      0 < ∫ g in Icc (1 : ℝ) 2, φ g / g ^ 2 := by
+  let B : ContDiffBump (3 / 2 : ℝ) := ⟨1 / 8, 1 / 4, by norm_num, by norm_num⟩
+  let b : 𝓢(ℝ, ℝ) := B.hasCompactSupport.toSchwartzMap B.contDiff
+  let db : 𝓢(ℝ, ℝ) := ∂_{(1 : ℝ)} b
+  let φ : 𝓢(ℝ, ℝ) := ∂_{(1 : ℝ)} db
+  have bSupport : tsupport b ⊆ Ioo (1 : ℝ) 2 := by
+    change tsupport (B : ℝ → ℝ) ⊆ Ioo 1 2
+    rw [B.tsupport_eq, Real.closedBall_eq_Icc]
+    intro x hx
+    change (3 / 2 : ℝ) - 1 / 4 ≤ x ∧ x ≤ 3 / 2 + 1 / 4 at hx
+    exact ⟨by linarith [hx.1], by linarith [hx.2]⟩
+  have dbSupport : tsupport db ⊆ Ioo (1 : ℝ) 2 :=
+    (SchwartzMap.tsupport_lineDerivOp_subset _ _).trans bSupport
+  have φSupport : tsupport φ ⊆ Ioo (1 : ℝ) 2 :=
+    (SchwartzMap.tsupport_lineDerivOp_subset _ _).trans dbSupport
+  have endpoints {u : 𝓢(ℝ, ℝ)} (h : tsupport u ⊆ Ioo (1 : ℝ) 2) :
+      u 1 = 0 ∧ u 2 = 0 := by
+    constructor
+    · exact image_eq_zero_of_notMem_tsupport (fun hx => (h hx).1.false)
+    · exact image_eq_zero_of_notMem_tsupport (fun hx => (h hx).2.false)
+  have hd (u : 𝓢(ℝ, ℝ)) (x : ℝ) : HasDerivAt u ((∂_{(1 : ℝ)} u) x) x := by
+    rw [SchwartzMap.lineDerivOp_apply_eq_fderiv, fderiv_apply_one_eq_deriv]
+    exact (u.differentiable x).hasDerivAt
+  have h12 : (1 : ℝ) ≤ 2 := by norm_num
+  have int_eq (f : ℝ → ℝ) : (∫ g in Icc (1 : ℝ) 2, f g) = ∫ g in (1 : ℝ)..2, f g := by
+    rw [intervalIntegral.integral_of_le h12, integral_Icc_eq_integral_Ioc]
+  have ftc (u : 𝓢(ℝ, ℝ)) (hu : tsupport u ⊆ Ioo (1 : ℝ) 2) :
+      (∫ x in (1 : ℝ)..2, (∂_{(1 : ℝ)} u) x) = 0 := by
+    rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (fun x _ => hd u x)
+      ((∂_{(1 : ℝ)} u).continuous.intervalIntegrable 1 2), (endpoints hu).1, (endpoints hu).2, sub_zero]
+  have parts (u : 𝓢(ℝ, ℝ)) (hu : tsupport u ⊆ Ioo (1 : ℝ) 2)
+      (w dw : ℝ → ℝ) (hw : ∀ x ∈ Icc (1 : ℝ) 2, HasDerivAt w (dw x) x)
+      (hdw : ContinuousOn dw (Icc (1 : ℝ) 2)) :
+      (∫ x in (1 : ℝ)..2, w x * (∂_{(1 : ℝ)} u) x) =
+        -(∫ x in (1 : ℝ)..2, dw x * u x) := by
+    rw [intervalIntegral.integral_mul_deriv_eq_deriv_mul
+      (by simpa only [uIcc_of_le h12] using hw) (fun x _ => hd u x)
+      (hdw.intervalIntegrable_of_Icc h12) ((∂_{(1 : ℝ)} u).continuous.intervalIntegrable 1 2),
+      (endpoints hu).1, (endpoints hu).2]
+    simp
+  have moment0 : (∫ x in (1 : ℝ)..2, φ x) = 0 := ftc db dbSupport
+  have moment1 : (∫ x in (1 : ℝ)..2, x * φ x) = 0 := by
+    have h := parts db dbSupport id (fun _ => 1) (fun x _ => hasDerivAt_id x) continuousOn_const
+    simp only [id_eq, one_mul] at h
+    change (∫ x in (1 : ℝ)..2, x * (∂_{(1 : ℝ)} db) x) = 0
+    rw [h, show (∫ x in (1 : ℝ)..2, db x) = 0 from ftc b bSupport, neg_zero]
+  let w₀ : ℝ → ℝ := fun x => x ^ (-2 : ℤ)
+  let w₁ : ℝ → ℝ := fun x => -2 * x ^ (-3 : ℤ)
+  let w₂ : ℝ → ℝ := fun x => 6 * x ^ (-4 : ℤ)
+  have nonzero {x : ℝ} (hx : x ∈ Icc (1 : ℝ) 2) : x ≠ 0 := by
+    linarith [hx.1]
+  have contZPow (n : ℤ) : ContinuousOn (fun x : ℝ => x ^ n) (Icc (1 : ℝ) 2) :=
+    (continuousOn_zpow₀ n).mono (fun _ hx => nonzero hx)
+  have hw₀ (x : ℝ) (hx : x ∈ Icc (1 : ℝ) 2) : HasDerivAt w₀ (w₁ x) x := by
+    simpa [w₀, w₁] using hasDerivAt_zpow (-2 : ℤ) x (Or.inl (nonzero hx))
+  have hw₁ (x : ℝ) (hx : x ∈ Icc (1 : ℝ) 2) : HasDerivAt w₁ (w₂ x) x := by
+    have h := (hasDerivAt_zpow (-3 : ℤ) x (Or.inl (nonzero hx))).const_mul (-2 : ℝ)
+    norm_num [w₁, w₂, ← mul_assoc] at h ⊢
+    exact h
+  have contW₁ : ContinuousOn w₁ (Icc (1 : ℝ) 2) := by
+    exact (continuousOn_const (c := (-2 : ℝ))).mul (contZPow (-3))
+  have contW₂ : ContinuousOn w₂ (Icc (1 : ℝ) 2) := by
+    exact (continuousOn_const (c := (6 : ℝ))).mul (contZPow (-4))
+  have hpos : 0 < ∫ x in (1 : ℝ)..2, w₂ x * b x := by
+    apply intervalIntegral.integral_pos (by norm_num) (contW₂.mul b.continuous.continuousOn)
+    · intro x hx
+      exact mul_nonneg (mul_nonneg (by norm_num) (zpow_nonneg (by linarith [hx.1]) _)) B.nonneg
+    · refine ⟨3 / 2, by norm_num, ?_⟩
+      change 0 < w₂ (3 / 2) * B (3 / 2)
+      have hcenter : B (3 / 2) = 1 :=
+        B.one_of_mem_closedBall (Metric.mem_closedBall_self B.rIn_pos.le)
+      rw [hcenter]
+      norm_num [w₂]
+  have momentNeg2 : 0 < ∫ x in (1 : ℝ)..2, φ x / x ^ 2 := by
+    calc
+      0 < ∫ x in (1 : ℝ)..2, w₂ x * b x := hpos
+      _ = ∫ x in (1 : ℝ)..2, w₀ x * φ x := by
+        rw [parts db dbSupport w₀ w₁ hw₀ contW₁, parts b bSupport w₁ w₂ hw₁ contW₂, neg_neg]
+      _ = ∫ x in (1 : ℝ)..2, φ x / x ^ 2 := by
+        apply intervalIntegral.integral_congr
+        intro x _
+        change x ^ (-(2 : ℤ)) * φ x = φ x / x ^ 2
+        rw [zpow_neg, show (2 : ℤ) = ((2 : ℕ) : ℤ) from rfl, zpow_natCast, div_eq_mul_inv,
+          mul_comm]
+  refine ⟨φ, φSupport, (int_eq _).trans moment0, (int_eq _).trans moment1, ?_⟩
+  rw [int_eq]
+  exact momentNeg2
+
+/-- Paper: Theorem 12.4.1.1, proof, pp. 515–517.
+Reconstruction: Even for a compactly supported absorbed dilation probe whose two principal
+Mellin moments vanish, the upper-ball composite need not take values in the flat Schwartz
+space. The input can be chosen even, with both of its polar values zero, and with its
+Fourier support in the plateau of any frequency bump of inner radius at least one. -/
+theorem exists_realUpperBallPW_polarNull_nonflat :
+    ∃ φ : 𝓢(ℝ, ℝ), tsupport φ ⊆ Ioo 1 2 ∧
+      (∫ g in Icc (1 : ℝ) 2, φ g) = 0 ∧
+      (∫ g in Icc (1 : ℝ) 2, g * φ g) = 0 ∧
+      ∀ (ρ m : ContDiffBump (0 : ℝ)), 1 ≤ m.rIn →
+        ∃ f : 𝓢(ℝ, ℂ), Function.Even f ∧ f 0 = 0 ∧ (𝓕 f) 0 = 0 ∧
+          tsupport ((𝓕 f : 𝓢(ℝ, ℂ)) : ℝ → ℂ) ⊆ Icc (-m.rIn) m.rIn ∧
+          ¬ ∃ h : 𝓢(ℝ, ℂ), h ∈ realSchwartzFlatAtOrigin ∧
+            ∀ᵐ x ∂(volume.restrict (Ioi (0 : ℝ))),
+            h x = ρ x • ∫ g in Icc (1 : ℝ) 2,
+              φ g • (𝓕⁻ (fun ξ : ℝ ↦ m ξ • (𝓕 f) ξ)) (x / g) := by
+  obtain ⟨φ, hsupport, h0, h1, h2⟩ := exists_realSchwartz_polarNull_dilation_test
+  exact ⟨φ, hsupport, h0, h1, fun ρ m hm ↦
+    exists_realUpperBallPW_nonflat_of_quadraticMoment ρ m hm φ h2.ne'⟩
 
 end RiemannMasullo
