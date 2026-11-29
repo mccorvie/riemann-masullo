@@ -333,4 +333,46 @@ theorem exists_projectiveKernel_stripTestAction_spectralProjection_iff_support_i
 
 end KernelLocalization
 
+section ExteriorProbe
+
+local notation "normalizedHecke(" τ ")" =>
+  {χ : PontryaginDual C𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1}
+local notation "divisorOrder(" χ ", " z ")" =>
+  MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) χ) univ z
+local notation "exteriorType(" χ ", " α ")" =>
+  {z : ℂ // 0 < divisorOrder(χ, z) ∧ α ≤ |z.re - 1 / 2|}
+local notation "exteriorAll(" τ ", " α ")" =>
+  {z : normalizedHecke(τ) × ℂ //
+    0 < divisorOrder(z.1.val, z.2) ∧ α ≤ |z.2.re - 1 / 2|}
+local notation "sample(" φ ", " χ ", " z ")" =>
+  ((divisorOrder(χ, z) : ℤ) : ℂ) *
+    modulatedFourierMellin m𝔽 univ
+      ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ μ𝔽
+      (φ : BruhatCompactSupport C𝔽).val (ideleClassNormTwist (F := F) χ (z - 1 / 2))
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. A test for each Hecke character suffices at
+one strip width if each exterior sample has positive real part and the real part of the
+exterior sum on that test is nonpositive. The edge sites are included. This reduces the
+comparison to one signed scalar per character once the positive probes are supplied. -/
+theorem traceFormula_exteriorZeros_of_isotype_probe_sign
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (α : ℝ) (probe : normalizedHecke(τ) → BruhatCompactSupport C𝔽)
+    (_hprobe : ∀ χ, ∀ g : C₁, (probe χ).val g = 0)
+    (hpositive : ∀ χ, ∀ z : exteriorType(χ.val, α),
+      0 < (sample(probe χ, χ.val, z.val)).re)
+    (htrace : ∀ χ, ∃ c : ℂ,
+      HasSum (fun z : exteriorType(χ.val, α) ↦ sample(probe χ, χ.val, z.val)) c ∧ c.re ≤ 0)
+    (φ : BruhatCompactSupport C𝔽) :
+    HasSum (fun z : exteriorAll(τ, α) ↦ sample(φ, z.val.1.val, z.val.2)) 0 := by
+  have hempty : IsEmpty exteriorAll(τ, α) := ⟨fun z ↦ by
+    let χ := z.val.1
+    let w : exteriorType(χ.val, α) := ⟨z.val.2, z.property⟩
+    obtain ⟨c, hc, hc0⟩ := htrace χ
+    have hre := Complex.hasSum_re hc
+    have hle := hre.summable.le_tsum w (fun y _ ↦ (hpositive χ y).le)
+    rw [hre.tsum_eq] at hle
+    exact ((hpositive χ w).trans_le (hle.trans hc0)).false⟩
+  exact hasSum_empty
+
+end ExteriorProbe
+
 end RiemannMasullo.Isolated
