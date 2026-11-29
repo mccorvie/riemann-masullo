@@ -1,6 +1,7 @@
 module
 
 public import RiemannMasullo.Ch12_TraceGeometric.Sec5
+import RiemannMasullo.Ch12_TraceGeometric.Sec5_QuotientJetBlocks
 import RiemannMasullo.Ch10_TraceSpectral.Sec3
 import RiemannMasullo.Ch10_TraceSpectral.Sec2_Basepoint
 import RiemannMasullo.Ch03_IdelicZeta.Sec2
@@ -9,9 +10,9 @@ import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 
 /-! # One-sided translation in the order-zero theta quotient
 
-Finite jet support in the critical strip gives dense families of representatives with
-decaying rescaled translates precisely when every admitted real offset is below the target.
-At half-width one half all representatives have this decay.
+At each rate, the decaying classes, the returning classes and the linear span of the
+returning classes have closure equal to the common kernel of all admitted jets at or
+above that rate. At half-width one half all representatives have full-sequence decay.
 -/
 
 @[expose] public noncomputable section
@@ -20,6 +21,8 @@ open Filter Function MeasureTheory NumberField Set
 open scoped BigOperators NNReal Topology
 
 namespace RiemannMasullo.Isolated
+
+open QuotientJet
 
 set_option quotPrecheck false
 
@@ -47,61 +50,6 @@ local notation "raw(" χ ", " j ")" =>
   spectralZeroJet (F := F) (χ (j).val.1) (j).val.2.1 (j).val.2.2.1 (j).val.2.2.2
 local notation "jetLp(" χ ", " j ")" =>
   (spectralStripJet_memLp (F := F) (a := half) (α := half) (s := 0) χ hH (le_refl 0) j).toLp (raw(χ, j))
-local notation "dualIso" => (modulatedIntervalSobolev_dual m𝔽
-    ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ μ𝔽 (-half) half 0 hI (le_refl 0)).exists.choose
-
-private def jetMoment (χ : Basepoints) (j : J(χ)) : W →L[ℂ] ℂ := (dualIso).symm (jetLp(χ, j))
-
-private theorem jetMoment_pairing (χ : Basepoints) (j : J(χ)) (x : W) :
-    jetMoment χ j x = spectralSobolevPairing (F := F) x (jetLp(χ, j)) :=
-  (spectralSobolevPairing_dual (F := F) hI (le_refl 0) (jetMoment χ j) x).2.trans
-    (congrArg (spectralSobolevPairing (F := F) x) ((dualIso).apply_symm_apply _))
-
-private theorem jetMoment_integral (χ : Basepoints) (j : J(χ)) (x : W) :
-    Integrable (fun y ↦ x y * raw(χ, j) y) μ𝔽 ∧ jetMoment χ j x = ∫ y, x y * raw(χ, j) y ∂μ𝔽 := by
-  let w (g : C𝔽) := intervalSobolevDensity (-half) half 0 (logIdeleClassNorm F g)
-  have hw : Measurable w := by
-    have hD : Continuous (intervalSobolevDensity (-half) half 0) := by unfold intervalSobolevDensity; fun_prop
-    exact hD.measurable.comp ((NNReal.continuous_coe.comp
-      (Units.continuous_val.comp (isProperMap_ideleClassNorm F).continuous)).measurable.log)
-  have hac : μ𝔽 ≪ (μ𝔽).withDensity (fun g ↦ ENNReal.ofReal (w g)⁻¹) := by
-    refine withDensity_absolutelyContinuous' hw.inv.ennreal_ofReal.aemeasurable (.of_forall fun g ↦ ?_)
-    exact ENNReal.ofReal_ne_zero_iff.mpr (inv_pos.mpr
-      (mul_pos (lt_max_of_lt_left (Real.exp_pos _)) (Real.rpow_pos_of_pos (by positivity) _)))
-  have hae : (jetLp(χ, j) : C𝔽 → ℂ) =ᵐ[μ𝔽] raw(χ, j) := hac.ae_le (MemLp.coeFn_toLp _)
-  have he := spectralSobolevPairing_dual (F := F) hI (le_refl 0) (jetMoment χ j) x
-  change Integrable (fun y ↦ x y * (dualIso ((dualIso).symm (jetLp(χ, j)))) y) μ𝔽 ∧
-    jetMoment χ j x = spectralSobolevPairing (F := F) x (dualIso ((dualIso).symm (jetLp(χ, j)))) at he
-  rw [(dualIso).apply_symm_apply] at he
-  have hh := hae.mono fun y hy ↦ congrArg (x y * ·) hy
-  exact ⟨he.1.congr hh, he.2.trans (integral_congr_ae hh)⟩
-
-private abbrev blockLength (χ : Basepoints) (j : J(χ)) : ℕ :=
-  spectralStripMultiplicity half 0 j.val.2.1
-    (meromorphicOrderAt (continuedCompletedHeckeL (F := F) (χ j.val.1))
-      (((half + j.val.2.1 : ℝ) : ℂ) + (j.val.2.2.1 : ℂ) * Complex.I)).untop₀.toNat
-
-private def atOrder (χ : Basepoints) (j : J(χ)) (i : Fin (blockLength χ j)) : J(χ) :=
-  ⟨(j.val.1, j.val.2.1, j.val.2.2.1, i.val), i.isLt⟩
-
-private abbrev lowerJet (χ : Basepoints) (j : J(χ)) (i : Fin (j.val.2.2.2 + 1)) : J(χ) :=
-  atOrder χ j ⟨i.val, (Nat.le_of_lt_succ i.isLt).trans_lt j.property⟩
-
-private theorem jetMoment_translate (χ : Basepoints) (j : J(χ)) (g : C𝔽) (x : W) :
-    jetMoment χ j (T g x) = ∑ i : Fin (j.val.2.2.2 + 1),
-      (ideleClassNormTwist (χ j.val.1) ((j.val.2.1 : ℂ) + (j.val.2.2.1 : ℂ) * Complex.I) g *
-        (logIdeleClassNorm F g : ℂ) ^ (j.val.2.2.2 - i.val) * (j.val.2.2.2.choose i.val : ℂ)) *
-          jetMoment χ (lowerJet χ j i) x := by
-  have hint (i : ℕ) (hi : i ≤ j.val.2.2.2) : Integrable
-      (fun y ↦ x y * spectralZeroJet (F := F) (χ j.val.1) j.val.2.1 j.val.2.2.1 i y) μ𝔽 :=
-    (jetMoment_integral χ (atOrder χ j ⟨i, hi.trans_lt j.property⟩) x).1
-  have h := stripJet_all_translated_moments (F := F) (α := half) (s := 0) (χ j.val.1)
-    j.val.2.1 j.val.2.2.1 j.val.2.2.2 x hint g
-  refine (jetMoment_integral χ j (T g x)).2.trans ((integral_congr_ae
-    ((hardySobolevTranslation_apply μ𝔽 m𝔽 (-half) half 0 hI (le_refl 0) g x).mono
-      fun y hy ↦ congrArg (· * raw(χ, j) y) hy)).trans (h.trans ?_))
-  exact Finset.sum_congr rfl fun i _ ↦ congrArg (_ * ·) (jetMoment_integral χ (lowerJet χ j i) x).2.symm
-
 private theorem norm_stripJet_twist (ψ : PontryaginDual C𝔽) (b t : ℝ) (x : C𝔽) :
     ‖ideleClassNormTwist ψ ((b : ℂ) + (t : ℂ) * Complex.I) x‖ = Real.exp (b * logIdeleClassNorm F x) := by
   have hx : 0 < ((ideleClassNorm F x).val : ℝ) := NNReal.coe_pos.mpr (Units.zero_lt _)
@@ -158,41 +106,6 @@ theorem spectralZeroJet_integral_eq_zero_of_thetaQuotientReturns (χ : Basepoint
         mul_lt_mul_of_pos_left hn hK
       _ = _ := by rw [← mul_assoc, mul_div_cancel₀ _ hK.ne', mul_comm]
 
-private theorem exists_finite_translate_support (χ : Basepoints) (x : W)
-    (hx : (support (fun j : J(χ) ↦ jetMoment χ j x)).Finite) :
-    ∃ S : Finset J(χ), ∀ g j, j ∉ S → jetMoment χ j (T g x) = 0 := by
-  classical
-  let S := hx.toFinset.biUnion fun k ↦ Finset.univ.image (atOrder χ k)
-  refine ⟨S, fun g j hj ↦ ?_⟩
-  rw [jetMoment_translate]
-  refine Finset.sum_eq_zero fun i _ ↦ mul_eq_zero_of_right _ ?_
-  by_contra hn
-  let k := lowerJet χ j i
-  have hk : k ∈ hx.toFinset := hx.mem_toFinset.mpr hn
-  apply hj
-  apply Finset.mem_biUnion.mpr ⟨k, hk, ?_⟩
-  exact Finset.mem_image.mpr ⟨⟨j.val.2.2.2, j.property⟩, Finset.mem_univ _, Subtype.ext rfl⟩
-
-private theorem quotient_eq_sum_of_jet_support (χ : Basepoints) (hχ : IsSpectralBasepointChoice χ)
-    (z : W) (S : Finset J(χ)) (hz : ∀ j, j ∉ S → jetMoment χ j z = 0) :
-    let v (j : J(χ)) := (spectralStripJet_singleInterpolant (F := F) χ hχ hH (le_refl 0) j).choose
-    (Θ).mkQ z = ∑ i ∈ S, jetMoment χ i z • (Θ).mkQ (v i) := by
-  classical
-  intro v
-  let y : W := ∑ i ∈ S, jetMoment χ i z • v i
-  suffices hh : (Θ).mkQ (z - y) = 0 by
-    rw [map_sub, sub_eq_zero] at hh
-    simpa [y] using hh
-  apply (spectralSobolevQuotient_eq_zero (F := F) half hI (le_refl 0) _).mpr
-  apply (spectralStripJet_commonKernel (F := F) χ hχ hH (le_refl 0) _).mpr
-  intro j
-  rw [← jetMoment_pairing, map_sub, sub_eq_zero]
-  have hδ (i : J(χ)) : jetMoment χ j (v i) = if j = i then 1 else 0 :=
-    (jetMoment_pairing χ j (v i)).trans
-      ((spectralStripJet_singleInterpolant (F := F) χ hχ hH (le_refl 0) i).choose_spec j)
-  simp only [y, map_sum, map_smul, hδ, smul_eq_mul, mul_ite, mul_one, mul_zero]
-  by_cases hj : j ∈ S <;> simp [hj, hz]
-
 private theorem orbitCoefficient_tendsto_zero (ψ : PontryaginDual C𝔽) (b t α : ℝ) (hb : b < α)
     (g : C𝔽) (hg : logIdeleClassNorm F g = 1) (k : ℕ) (c : ℂ) :
     Tendsto (fun n : ℕ ↦ (Real.exp (-(α * n)) : ℂ) *
@@ -214,20 +127,29 @@ private theorem orbitCoefficient_tendsto_zero (ψ : PontryaginDual C𝔽) (b t �
   rw [show -(α - b) * (n : ℝ) = -(α * n) + b * n by ring, Real.exp_add]
   ring
 
-private theorem dense_orbitDecay_of_moment_decay (χ : Basepoints) (hχ : IsSpectralBasepointChoice χ)
-    (g : C𝔽) (α : ℝ) (hdecay : ∀ (j : J(χ)) (x : W),
-      Tendsto (fun n : ℕ ↦ (Real.exp (-(α * n)) : ℂ) * jetMoment χ j (T (g ^ n) x)) atTop (𝓝 0)) :
-    Dense {x : W | Tendsto (fun n : ℕ ↦ Real.exp (-(α * n)) * ‖(Θ).mkQ (T (g ^ n) x)‖)
-      atTop (𝓝 0)} := by
+private theorem orbitDecay_of_finite_good_support (χ : Basepoints) (hχ : IsSpectralBasepointChoice χ)
+    (g : C𝔽) (hg : logIdeleClassNorm F g = 1) (α : ℝ) (x : W)
+    (hx : (support (fun j : J(χ) ↦ jetMoment χ j x)).Finite)
+    (hbad : ∀ j : J(χ), α ≤ j.val.2.1 → jetMoment χ j x = 0) :
+    Tendsto (fun n : ℕ ↦ Real.exp (-(α * n)) * ‖(Θ).mkQ (T (g ^ n) x)‖) atTop (𝓝 0) := by
   classical
-  apply (spectralStripJet_dense_finite_moment_support (F := F) χ hχ half half 0 hH (le_refl 0)).mono
-  intro x hx
-  change (support (fun j : J(χ) ↦ spectralSobolevPairing (F := F) x (jetLp(χ, j)))).Finite at hx
-  obtain ⟨S, hS⟩ := exists_finite_translate_support χ x (by simpa only [jetMoment_pairing] using hx)
+  have hdecay (j : J(χ)) : Tendsto (fun n : ℕ ↦ (Real.exp (-(α * n)) : ℂ) *
+      jetMoment χ j (T (g ^ n) x)) atTop (𝓝 0) := by
+    by_cases hj : j.val.2.1 < α
+    · let c (i : Fin (j.val.2.2.2 + 1)) := (j.val.2.2.2.choose i.val : ℂ) * jetMoment χ (lowerJet χ j i) x
+      have hh := tendsto_finsetSum Finset.univ fun (i : Fin (j.val.2.2.2 + 1)) _ ↦
+        orbitCoefficient_tendsto_zero (χ j.val.1) j.val.2.1 j.val.2.2.1 α hj
+          g hg (j.val.2.2.2 - i.val) (c i)
+      simpa only [jetMoment_translate, Finset.mul_sum, c, mul_assoc, Finset.sum_const_zero] using hh
+    · have hzero (n : ℕ) : jetMoment χ j (T (g ^ n) x) = 0 := by
+        rw [jetMoment_translate]
+        exact Finset.sum_eq_zero fun i _ ↦ by rw [hbad (lowerJet χ j i) (le_of_not_gt hj), mul_zero]
+      simpa only [hzero, mul_zero] using (tendsto_const_nhds (x := (0 : ℂ)) (f := atTop (α := ℕ)))
+  obtain ⟨S, hS⟩ := exists_finite_translate_support χ x hx
   let v (j : J(χ)) := (spectralStripJet_singleInterpolant (F := F) χ hχ hH (le_refl 0) j).choose
   have hrep (n : ℕ) : (Θ).mkQ (T (g ^ n) x) = ∑ i ∈ S, jetMoment χ i (T (g ^ n) x) • (Θ).mkQ (v i) :=
     quotient_eq_sum_of_jet_support χ hχ _ S (hS _)
-  have hsum := tendsto_finsetSum S (fun i _ ↦ (hdecay i x).smul
+  have hsum := tendsto_finsetSum S (fun i _ ↦ (hdecay i).smul
     (tendsto_const_nhds (x := (Θ).mkQ (v i))))
   have hvec : Tendsto (fun n : ℕ ↦ (Real.exp (-(α * n)) : ℂ) • (Θ).mkQ (T (g ^ n) x)) atTop (𝓝 (0 : W ⧸ Θ)) := by
     simpa only [hrep, Finset.smul_sum, smul_smul, zero_smul, Finset.sum_const_zero] using hsum
@@ -244,13 +166,13 @@ theorem dense_thetaQuotientOrbitDecay_of_jet_offsets_lt (χ : Basepoints) (hχ :
     (hgap : ∀ j : J(χ), j.val.2.1 < α) :
     Dense {x : W | Tendsto (fun n : ℕ ↦ Real.exp (-(α * n)) * ‖(Θ).mkQ (T (g ^ n) x)‖)
       atTop (𝓝 0)} := by
-  apply dense_orbitDecay_of_moment_decay χ hχ g α
-  intro j x
-  let c (i : Fin (j.val.2.2.2 + 1)) := (j.val.2.2.2.choose i.val : ℂ) * jetMoment χ (lowerJet χ j i) x
-  have hh := tendsto_finsetSum Finset.univ fun (i : Fin (j.val.2.2.2 + 1)) _ ↦
-    orbitCoefficient_tendsto_zero (χ j.val.1) j.val.2.1 j.val.2.2.1 α (hgap j)
-      g hg (j.val.2.2.2 - i.val) (c i)
-  simpa only [jetMoment_translate, Finset.mul_sum, c, mul_assoc, Finset.sum_const_zero] using hh
+  apply (spectralStripJet_dense_finite_moment_support (F := F) χ hχ half half 0 hH (le_refl 0)).mono
+  intro x hx
+  apply orbitDecay_of_finite_good_support χ hχ g hg α x
+  · change (support (fun j : J(χ) ↦ spectralSobolevPairing (F := F) x (jetLp(χ, j)))).Finite at hx
+    simpa only [jetMoment_pairing] using hx
+  · intro j hj
+    exact (not_lt_of_ge hj (hgap j)).elim
 
 /-- Full-sequence decay on a dense set at a fixed width is equivalent to the strict
 right-hand offset bound. A jet at the boundary also excludes density, by interpolation. -/
@@ -273,6 +195,64 @@ theorem dense_thetaQuotientOrbitDecay_iff_jet_offsets_lt (χ : Basepoints) (hχ 
   obtain ⟨v, hv⟩ := spectralStripJet_singleInterpolant (F := F) χ hχ hH (le_refl 0) j
   have hv₀ : jetMoment χ j v = 0 := closure_minimal hsub (jetMoment χ j).isClosed_ker (hd v)
   exact zero_ne_one (hv₀.symm.trans ((jetMoment_pairing χ j v).trans (by simpa using hv j)))
+
+local notation "Dq(" g ", " α ")" => (Θ).mkQ '' {x : W |
+  Tendsto (fun n : ℕ ↦ Real.exp (-((α : ℝ) * n)) * ‖(Θ).mkQ (T ((g : C𝔽) ^ n) x)‖) atTop (𝓝 0)}
+local notation "Rq(" g ", " α ")" => (Θ).mkQ '' {x : W |
+  ∀ ε : ℝ, 0 < ε → ∃ n : ℕ, ‖(Θ).mkQ (T ((g : C𝔽) ^ n) x)‖ < ε * Real.exp ((α : ℝ) * n)}
+
+private theorem bad_moment_zero_of_mem_closed_span_returns (χ : Basepoints)
+    (g : C𝔽) (hg : logIdeleClassNorm F g = 1) (α : ℝ) (x : W)
+    (hx : (Θ).mkQ x ∈ (Submodule.span ℂ Rq(g, α)).topologicalClosure)
+    (j : J(χ)) (hj : α ≤ j.val.2.1) : jetMoment χ j x = 0 := by
+  have hk : Θ ≤ (jetMoment χ j).ker := fun y hy ↦ (jetMoment_pairing χ j y).trans
+    (spectralStripJet_commonKernel_forward χ hH (le_refl 0) y hy j)
+  let l := (Θ).liftQL (jetMoment χ j) hk
+  have hspan : Submodule.span ℂ Rq(g, α) ≤ l.ker := by
+    apply Submodule.span_le.mpr
+    rintro _ ⟨y, hy, rfl⟩
+    exact (jetMoment_integral χ j y).2.trans
+      (spectralZeroJet_integral_eq_zero_of_thetaQuotientReturns χ g hg α y hy j hj)
+  exact (Submodule.topologicalClosure_minimal _ hspan l.isClosed_ker) hx
+
+/-- The full-sequence decaying classes, the returning classes and the linear span of the
+returning classes have closure equal to the common kernel of all admitted jets at or above
+the rate. This includes every admitted derivative at a zero whose offset equals the rate. -/
+theorem thetaQuotient_return_closures_iff_vanishing_jets
+    (χ : Basepoints) (hχ : IsSpectralBasepointChoice χ)
+    (g : C𝔽) (hg : logIdeleClassNorm F g = 1) (α : ℝ)
+    (x : W) :
+    let vanishes := ∀ j : J(χ), α ≤ j.val.2.1 → (∫ y, x y * raw(χ, j) y ∂μ𝔽) = 0
+    ((Θ).mkQ x ∈ closure Dq(g, α) ↔ vanishes) ∧
+      ((Θ).mkQ x ∈ closure Rq(g, α) ↔ vanishes) ∧
+      ((Θ).mkQ x ∈ (Submodule.span ℂ Rq(g, α)).topologicalClosure ↔ vanishes) := by
+  classical
+  intro vanishes
+  have hDR : closure Dq(g, α) ⊆ closure Rq(g, α) := by
+    apply closure_mono
+    rintro _ ⟨z, hz, rfl⟩
+    refine ⟨z, ?_, rfl⟩
+    intro ε hε
+    obtain ⟨n, hn⟩ := (hz.eventually_lt_const hε).exists
+    exact ⟨n, (div_lt_iff₀ (Real.exp_pos _)).mp (by simpa only [Real.exp_neg, div_eq_inv_mul] using hn)⟩
+  have hRS : closure Rq(g, α) ⊆ (Submodule.span ℂ Rq(g, α)).topologicalClosure :=
+    closure_minimal (fun z hz ↦ (Submodule.span ℂ Rq(g, α)).le_topologicalClosure (Submodule.subset_span hz))
+      (Submodule.isClosed_topologicalClosure _)
+  have h₂ (hx : (Θ).mkQ x ∈ (Submodule.span ℂ Rq(g, α)).topologicalClosure) : vanishes := by
+    intro j hj
+    exact (jetMoment_integral χ j x).2.symm.trans (bad_moment_zero_of_mem_closed_span_returns χ g hg α x hx j hj)
+  have h₃ (hx : vanishes) : (Θ).mkQ x ∈ closure Dq(g, α) := by
+    have hxc : x ∈ closure {z : W | (support (fun j : J(χ) ↦ jetMoment χ j z)).Finite ∧
+        ∀ j : J(χ), α ≤ j.val.2.1 → jetMoment χ j z = 0} := by
+      simp_rw [jetMoment_pairing]
+      exact spectralStripJet_mem_closure_finite_good_support χ hχ α x fun j hj ↦
+        (jetMoment_pairing χ j x).symm.trans ((jetMoment_integral χ j x).2.trans (hx j hj))
+    have hxa := image_closure_subset_closure_image (Θ).mkQL.continuous ⟨x, hxc, rfl⟩
+    refine closure_mono ?_ hxa
+    rintro _ ⟨z, ⟨hz, hkill⟩, rfl⟩
+    exact ⟨z, orbitDecay_of_finite_good_support χ hχ g hg α z hz hkill, rfl⟩
+  exact ⟨⟨fun hx ↦ h₂ (hRS (hDR hx)), h₃⟩, ⟨fun hx ↦ h₂ (hRS hx), fun hx ↦ hDR (h₃ hx)⟩,
+    ⟨h₂, fun hx ↦ hRS (hDR (h₃ hx))⟩⟩
 
 local notation "extZeros(" τ ", " α ")" =>
   {z : {ψ : PontryaginDual C𝔽 // ∀ t : ℝ≥0ˣ, ψ (τ t) = 1} × ℂ //
