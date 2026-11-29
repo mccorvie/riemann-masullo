@@ -2,6 +2,7 @@ module
 
 import Mathlib.Geometry.Manifold.PartitionOfUnity
 import RiemannMasullo.Ch10_TraceSpectral.Sec4b_ProjectedKernels
+import RiemannMasullo.Ch12_TraceGeometric.Sec5_SharpOrbitalDiagonal
 public import RiemannMasullo.Ch12_TraceGeometric.Sec5
 
 /-! # Isolated statements of §12.5
@@ -332,5 +333,116 @@ theorem exists_projectiveKernel_stripTestAction_spectralProjection_iff_support_i
   simp at hx
 
 end KernelLocalization
+
+section SharpOrbitalJetDeficit
+
+open Filter IsDedekindDomain
+open scoped NumberField.AdeleRing Topology
+
+attribute [local instance] instFiniteCompletionUnitsLocallyCompactSec4b
+  instSIdeleLocallyCompactSec1 instSIdeleT2Sec4
+
+variable {S : Finset (HeightOneSpectrum (𝓞 F))}
+
+local notation "V" => HeightOneSpectrum (𝓞 F)
+local notation "Iₛ" => (SAdeleRing F S)ˣ
+local notation "Hₛ" => sProjectedDiagonal F S
+local notation "μₛ" => sMultiplicativeTamagawaMeasure F S
+local notation "volS" => (((sLocalNormOneQuotientMeasure F S) univ).toReal : ℂ)
+local notation "volF" => (((normOneIdeleClassTamagawaMeasure F) univ).toReal : ℂ)
+local notation "normR(" g ")" => (((ideleClassNorm F g).val : ℝ))
+local notation "rootS(" g ")" => (Real.sqrt (((sIdeleNorm F S g).val : ℝ)) : ℂ)
+local notation "classAtS(" g ")" => (QuotientGroup.mk (sIdeleInsertion F S g) : C𝔽)
+local notation "stripK(" hα ", " hs ", " φ ")" =>
+  (∃ K, sobolevProjectiveKernelOperator (F := F) hα hs₀(hs) K =
+    (hardySobolevTestAction μ𝔽 m𝔽 _ _ _ ((neg_nonpos.mpr hα).trans hα) hs₀(hs) φ).comp
+      (spectralProjection (F := F) (1 / 2) hα hs₀(hs)))
+local notation "diag(" hα ", " hs ", " φ ", " hK ", " U ")" =>
+  (fun x : C𝔽 ↦ dSequenceKernelSmoothening μ𝔽 U
+    (globalStripGeometricKernel (F := F) (1 / 2) hα hs₁(hs) φ hK) (x, x))
+
+open Classical in
+/-- Paper: Theorem 12.5.1.1, p. 520, with (12.4.1.25)–(12.4.1.28), p. 519.
+Reconstruction: The corrected sharp local limit uses the global-to-local norm-one volume
+ratio and the two local dilation moments. The full-width sharp limit equals the integral
+of the narrower smoothened diagonal minus the omitted jet sum. The reference half-width
+one half contains every completed zero in its interior. The deficit therefore comprises
+the exterior zeros and the jets lost to the closed-strip multiplicity cap at either edge. -/
+theorem sLocalTraceSharpMass_tendsto_globalDiagonal_sub_omittedJets
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : C₁, φ.val g = 0)
+    (hPic : Subsingleton (CommRing.Pic ((S : Set V).integer F)))
+    (hRam : ∀ v : V, differentIdeal ℤ (𝓞 F) ≤ v.asIdeal → v ∈ S)
+    (hOutside : ∀ (a : outsideIntegralIdeleUnits F S) (c : C𝔽),
+      φ.val (QuotientGroup.mk a.val * c) = φ.val c)
+    {B : ℝ} (hB : ∀ g ∈ tsupport φ.val, normR(g) < B ∧ (normR(g))⁻¹ < B)
+    (hS : ∀ v : V, v ∉ S → B ≤ (v.asIdeal.absNorm : ℝ))
+    (f : BruhatCompactSupport Iₛ)
+    (hLift : ∀ g : Iₛ, HasSum (fun ξ : Hₛ ↦ f.val (ξ.val * g)) (φ.val (classAtS(g))))
+    (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (hχ : IsSpectralBasepointChoice χ)
+    {α s : ℝ} (hα : 0 < α) (hαhalf : α ≤ 1 / 2) (hs : 3 ≤ s)
+    (U : ℕ → Set C𝔽) (hU : IsDPrimeSequence μ𝔽 U) (hBorel : ∀ n, MeasurableSet (U n)) :
+    let shift (b t : ℝ) := (b : ℂ) + (t : ℂ) * Complex.I
+    let order (z : PontryaginDual C₁ × ℝ × ℝ) :=
+      meromorphicOrderAt (continuedCompletedHeckeL (χ z.1)) (shift (1 / 2 + z.2.1) z.2.2)
+    let Z (β : ℝ) := {z : PontryaginDual C₁ × ℝ × ℝ // z.2.1 ∈ Icc (-β) β ∧ 0 < order z}
+    let term (β : ℝ) (z : Z β) :=
+      ((spectralStripMultiplicity β s z.val.2.1 (order z.val).untop₀.toNat : ℕ) : ℂ) *
+        modulatedFourierMellin m𝔽 univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ μ𝔽 φ.val
+          (ideleClassNormTwist (χ z.val.1) (shift z.val.2.1 z.val.2.2))
+    let retained (z : Z (1 / 2)) :=
+      if h : z.val.2.1 ∈ Icc (-α) α then term α ⟨z.val, h, z.property.2⟩ else 0
+    let omitted (z : Z (1 / 2)) := term (1 / 2) z - retained z
+    let polar := (∫ g : Iₛ, f.val g * rootS(g) ∂μₛ) + ∫ g : Iₛ, f.val g / rootS(g) ∂μₛ
+    let hK := exists_projectiveKernel_stripTestAction_spectralProjection φ hφ hα hs
+    let diagonal := diag(hα.le, hs, φ, hK, U)
+    Integrable diagonal μ𝔽 ∧ ∃ δ : ℂ, HasSum omitted δ ∧
+      Tendsto (fun R : ℝ ↦ volF / volS * ((∑' ξ : Hₛ, sLocalTraceSharpMass f ξ R) - polar))
+        atTop (𝓝 ((∫ x, diagonal x ∂μ𝔽) - δ)) := by
+  intro shift order Z term retained omitted polar hK diagonal
+  have hhalf : (0 : ℝ) < 1 / 2 := by positivity
+  have hKhalf : stripK(hhalf.le, hs, φ) :=
+    exists_projectiveKernel_stripTestAction_spectralProjection φ hφ hhalf hs
+  obtain ⟨hInt, _, hNarrow⟩ :=
+    hasSum_stripZeros_neg_integral_smoothenedDiagonal φ hφ χ hχ hα hs hK U hU hBorel
+  obtain ⟨_, _, hWide⟩ :=
+    hasSum_stripZeros_neg_integral_smoothenedDiagonal φ hφ χ hχ hhalf hs hKhalf U hU hBorel
+  let incl (z : Z α) : Z (1 / 2) :=
+    ⟨z.val, Icc_subset_Icc (neg_le_neg hαhalf) hαhalf z.property.1, z.property.2⟩
+  have hInc : Function.Injective incl := fun _ _ h ↦
+    Subtype.ext (congrArg (fun z : Z (1 / 2) ↦ z.val) h)
+  have hExt : Function.extend incl (term α) 0 = retained := by
+    funext z
+    by_cases hz : z.val.2.1 ∈ Icc (-α) α
+    · let j : Z α := ⟨z.val, hz, z.property.2⟩
+      have hj : incl j = z := Subtype.ext rfl
+      calc
+        Function.extend incl (term α) 0 z = Function.extend incl (term α) 0 (incl j) :=
+          congrArg (Function.extend incl (term α) 0) hj.symm
+        _ = term α j := hInc.extend_apply (term α) 0 j
+        _ = retained z := by
+          change term α j = if h : z.val.2.1 ∈ Icc (-α) α then
+            term α ⟨z.val, h, z.property.2⟩ else 0
+          rw [dite_eq_left hz]
+    · have hnone : ¬ ∃ j, incl j = z := by
+        rintro ⟨j, rfl⟩
+        exact hz j.property.1
+      rw [Function.extend_apply' (f := incl) (term α) 0 z hnone]
+      change (0 : ℂ) = if h : z.val.2.1 ∈ Icc (-α) α then
+        term α ⟨z.val, h, z.property.2⟩ else 0
+      rw [dite_eq_right hz]
+  have hNarrow' : HasSum retained (-(∫ x, diagonal x ∂μ𝔽)) :=
+    hExt ▸ (hasSum_extend_zero hInc).mpr hNarrow
+  let wideIntegral := ∫ x, diag(hhalf.le, hs, φ, hKhalf, U) x ∂μ𝔽
+  let narrowIntegral := ∫ x, diagonal x ∂μ𝔽
+  refine ⟨hInt, narrowIntegral - wideIntegral, ?_, ?_⟩
+  · have hSum : HasSum omitted (-wideIntegral - -narrowIntegral) := hWide.sub hNarrow'
+    have hsub (a b : ℂ) : -b - -a = a - b := by ring
+    exact (hsub narrowIntegral wideIntegral) ▸ hSum
+  · rw [sub_sub_cancel]
+    exact (sLocalTraceSharpMass_tendsto_globalDiagonal_of_half_le φ hφ hPic hRam
+      hOutside hB hS f hLift le_rfl hs hKhalf U hU hBorel).2
+
+end SharpOrbitalJetDeficit
 
 end RiemannMasullo.Isolated
