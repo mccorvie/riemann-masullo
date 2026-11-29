@@ -466,6 +466,18 @@ private theorem stripDiagonal_convolution_sub (U : ℕ → Set C𝔽) (hU : IsDP
       simpa only [add_sub_cancel_left, zero_sub] using hsum.sub hv
     simp only [dSequenceSmootheningOrZero, dite_eq_right hreg, dite_eq_right hg, neg_zero]
 
+/-- A compact Bruhat convolution test that vanishes at the identity contributes
+zero on the smoothened diagonal. Subtracting a kernel therefore negates its
+smoothened diagonal, including at centers where the averages fail to converge. -/
+theorem dSequenceKernelSmoothening_convolution_sub_eq_neg
+    (U : ℕ → Set C𝔽) (hU : IsDPrimeSequence μ𝔽 U)
+    (hBorel : ∀ n, MeasurableSet (U n))
+    (φ : BruhatCompactSupport C𝔽) (hφ : φ.val 1 = 0)
+    (g : C𝔽 × C𝔽 → ℂ) (x : C𝔽) :
+    dSequenceKernelSmoothening μ𝔽 U (fun y ↦ φ.val (y.1 * y.2⁻¹) - g y) (x, x) =
+      -dSequenceKernelSmoothening μ𝔽 U g (x, x) :=
+  stripDiagonal_convolution_sub U hU hBorel φ hφ g x
+
 variable {hone_lt_three : (1 : ℝ) < 3}
 local notation "hs₁(" hs ")" => (lt_of_lt_of_le hone_lt_three hs)
 local notation "hs₀(" hs ")" => (le_of_lt (zero_lt_one.trans hs₁(hs)))
