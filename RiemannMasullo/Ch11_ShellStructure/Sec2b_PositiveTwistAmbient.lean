@@ -23,7 +23,7 @@ local notation "mₛ" => continuousSIdeleQuotientNorm F S
 local notation "μₛ" => sLocalQuotientTamagawaMeasure F S
 local notation "ν(" s ")" => intervalSobolevMeasure μₛ (logSIdeleQuotientNorm F S) 0 0 s
 
-local instance : MeasurableSpace Jₛ := borel _
+local instance instSIdeleQuotientMeasurableSpacePositiveTwistAmbient : MeasurableSpace Jₛ := borel _
 
 /-- Paper: (11.2.1.6), p. 488. At positive twist, a homogeneous S-local theta
 function belongs to the ambient logarithmically weighted L² space.
