@@ -681,7 +681,7 @@ private theorem exists_abs_bound_of_hasCompactSupport {f : ℝ → ℂ} (hf : Ha
   rw [Metric.mem_closedBall, dist_zero_right, Real.norm_eq_abs] at h
   linarith [le_max_left R 0]
 
-set_option maxHeartbeats 1600000 in
+set_option maxHeartbeats 400000 in
 /-- Paper: Theorem 12.4.1.1, Steps II–III, pp. 515–519. Lemma L12 of the cofinal projection
 comparison (#7354): the weighted projection defect tends to zero along the square-root path.
 Let `s ≥ 0`, let `J : W(s) → W(0)` be the inclusion, `L : W(0) → W(s)` the multiplication by the
