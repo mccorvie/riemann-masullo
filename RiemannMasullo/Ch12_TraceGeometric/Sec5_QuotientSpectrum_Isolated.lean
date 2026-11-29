@@ -9,6 +9,7 @@ import RiemannMasullo.Ch13_ZerosHecke.Targets
 import RiemannMasullo.Ch03_IdelicZeta.Sec2
 import RiemannMasullo.ForMathlib.Analysis.Complex.Blaschke
 import RiemannMasullo.ForMathlib.Analysis.Complex.ClusteredZeros
+import RiemannMasullo.ForMathlib.NumberTheory.LSeries.Selberg.DistinctCount
 import Mathlib.Combinatorics.Pigeonhole
 import Mathlib.Analysis.Real.Pi.Bounds
 
@@ -30,21 +31,14 @@ namespace RiemannMasullo.Isolated
 
 set_option quotPrecheck false
 
--- The classical counting statement in §10.3 (Sec3_Printed).
-local notation "CriticalZeroCount" => ∀ k : ℕ, ∃ H : ℕ, ∃ S : Finset ℝ,
-  (k + 1) * (H + 1) < S.card ∧ ∀ t ∈ S, t ∈ Ioc (0 : ℝ) H ∧
-    riemannZeta (1 / 2 + (t : ℂ) * Complex.I) = 0
-
-/-- The classical counting input in §10.3 gives arbitrarily many distinct critical-line
+/-- Selberg’s critical-line zero count gives arbitrarily many distinct critical-line
 zeros in a single interval of length $2\pi$ whose left endpoint is a multiple of $2\pi$. -/
-theorem rational_critical_zeros_in_periodic_windows
-    (hcount : CriticalZeroCount)
-    (k : ℕ) :
+theorem rational_critical_zeros_in_periodic_windows (k : ℕ) :
     ∃ m : ℕ, ∃ Z : Finset ℝ, k < Z.card ∧ ∀ t ∈ Z,
       t - 2 * Real.pi * m ∈ Ico (0 : ℝ) (2 * Real.pi) ∧
         riemannZeta (1 / 2 + (t : ℂ) * Complex.I) = 0 := by
   classical
-  obtain ⟨T, S, hcard, hS⟩ := hcount k
+  obtain ⟨T, S, hcard, hS⟩ := spectralLineJet_rational_critical_zero_count k
   let P := 2 * Real.pi
   have hP : 1 ≤ P := by dsimp [P]; linarith [Real.pi_gt_three]
   have hpos : 0 < P := zero_lt_one.trans_le hP
@@ -95,9 +89,8 @@ def rationalThetaQuotientTranslation (g : C𝔽) : Q →L[ℂ] Q :=
 
 /-- For the rational order-zero quotient in Theorem 12.5.1.1, pp. 519–520, pack the
 critical-line zeros into periodic windows and apply the disk estimate to normalized Mellin
-evaluations. The hypotheses state the zero count and the properties of the disk-coordinate
-evaluations: their norms at the target, translation law, uniform analytic bound on theta,
-and vanishing at the recentered zeta zeros. -/
+evaluations. The hypotheses give the target norm and translation law, a uniform analytic
+bound on theta, and vanishing at the recentered zeta zeros. -/
 private theorem spectrum_of_disk_evaluations
     (g : C𝔽)
     (z w : ℂ) (hw : w ∈ ball (0 : ℂ) 1) (K : Set ℂ) (hcompact : IsCompact K)
@@ -110,8 +103,7 @@ private theorem spectrum_of_disk_evaluations
     (hb : ∀ m (x : Θ), ∀ u ∈ ball (0 : ℂ) 1, ‖L m u x.val‖ ≤ C * ‖x‖)
     (hzero : ∀ (m : ℕ) (t : ℝ), t - 2 * Real.pi * m ∈ Ico 0 (2 * Real.pi) →
       riemannZeta (1 / 2 + (t : ℂ) * Complex.I) = 0 →
-      ∀ x : Θ, L m (φ (t - 2 * Real.pi * m)) x.val = 0)
-    (hcount : CriticalZeroCount) :
+      ∀ x : Θ, L m (φ (t - 2 * Real.pi * m)) x.val = 0) :
     z ∈ spectrum ℂ (rationalThetaQuotientTranslation g) := by
   classical
   obtain ⟨q, hq₀, hq₁, hdecay⟩ :=
@@ -122,7 +114,7 @@ private theorem spectrum_of_disk_evaluations
   have hlim : Tendsto (fun n : ℕ ↦ C * q ^ n) atTop (𝓝 0) := by
     simpa using (tendsto_pow_atTop_nhds_zero_of_lt_one hq₀ hq₁).const_mul C
   obtain ⟨n, hn⟩ := (hlim.eventually_lt_const hε).exists
-  obtain ⟨m, Z, hZ, hwin⟩ := rational_critical_zeros_in_periodic_windows hcount n
+  obtain ⟨m, Z, hZ, hwin⟩ := rational_critical_zeros_in_periodic_windows n
   let P (t : ℝ) := φ (t - 2 * Real.pi * m)
   let S := Z.image P
   have hin : InjOn P (↑Z) := by
@@ -150,15 +142,14 @@ private theorem spectrum_of_disk_evaluations
 /-- For the translation of §12.5, pp. 519–520, a normalized Mellin evaluation family on
 an open substrip puts `exp s` in the spectrum of the rational order-zero quotient. The
 arithmetic input is the distinct critical-line zero count used in §10.3. -/
-theorem exp_mem_rationalThetaQuotientTranslation_spectrum (g : C𝔽) (s : ℂ)
+theorem exp_mem_rationalThetaQuotientTranslation_spectrum_of_evaluations (g : C𝔽) (s : ℂ)
     {a : ℝ} (hs : |s.re| < a) (L : ℂ → W →L[ℂ] ℂ)
     (hnorm : ∀ t : ℝ, ‖L (s + t * Complex.I)‖ = 1)
     (heigen : ∀ v : ℂ, |v.re| < a → ∀ x : W, L v (trans g x) = Complex.exp v * L v x)
     (han : ∀ x : Θ, AnalyticOnNhd ℂ (fun v ↦ L v x.val) {v : ℂ | |v.re| < a})
     {C : ℝ} (hC : 0 ≤ C) (hb : ∀ (x : Θ) (v : ℂ), |v.re| < a → ‖L v x.val‖ ≤ C * ‖x‖)
     (hzero : ∀ t : ℝ, riemannZeta (1 / 2 + (t : ℂ) * Complex.I) = 0 →
-      ∀ x : Θ, L (t * Complex.I) x.val = 0)
-    (hcount : CriticalZeroCount) :
+      ∀ x : Θ, L (t * Complex.I) x.val = 0) :
     Complex.exp s ∈ spectrum ℂ (rationalThetaQuotientTranslation g) := by
   let k := (Real.pi / 2) / a
   have ha : 0 < a := (abs_nonneg _).trans_lt hs
@@ -187,7 +178,6 @@ theorem exp_mem_rationalThetaQuotientTranslation_spectrum (g : C𝔽) (s : ℂ)
   have hshift (m : ℕ) (v : ℂ) : (v + axis (p m)).re = v.re := by simp [axis]
   refine spectrum_of_disk_evaluations g (Complex.exp s) (B s) (hB hs) K hcompact hK φ
     (fun t ht ↦ ⟨t, ⟨ht.1, ht.2.le⟩, rfl⟩) ?_ (fun m u ↦ L (D u + axis (p m))) ?_ ?_ ?_ hC ?_ ?_
-    hcount
   · intro t _ u _ he
     have he' : axis t = axis u := (hDB (haxis t)).symm.trans ((congrArg D he).trans (hDB (haxis u)))
     simpa [axis] using congrArg Complex.im he'
@@ -262,9 +252,8 @@ theorem rationalTheta_mellin_eq_zero_of_riemannZeta_zero (t : ℝ)
 
 /-- For the actual Tamagawa Mellin integral, the distinct critical-line zero count of
 §10.3 places every exponential from the open strip in the rational quotient spectrum. -/
-theorem exp_mem_rationalThetaQuotientTranslation_spectrum_of_zero_count (g : C𝔽)
-    (hg : logIdeleClassNorm ℚ g = 1) (s : ℂ) (hstrip : |s.re| < half)
-    (hcount : CriticalZeroCount) :
+theorem exp_mem_rationalThetaQuotientTranslation_spectrum (g : C𝔽)
+    (hg : logIdeleClassNorm ℚ g = 1) (s : ℂ) (hstrip : |s.re| < half) :
     Complex.exp s ∈ spectrum ℂ (rationalThetaQuotientTranslation g) := by
   obtain ⟨a, hs, ha⟩ := exists_between hstrip
   let d := ‖orderZeroMellinEvaluation (F := ℚ) s (hs.trans ha)‖
@@ -278,8 +267,8 @@ theorem exp_mem_rationalThetaQuotientTranslation_spectrum_of_zero_count (g : C�
     rw [hL hv, smul_apply, smul_eq_mul, (orderZeroMellinEvaluation_apply v hv x).2]
   have ha₀ := (abs_nonneg _).trans_lt hs
   have ha' : |(a : ℂ).re| < half := by simpa [abs_of_pos ha₀] using ha
-  refine exp_mem_rationalThetaQuotientTranslation_spectrum g s hs L ?_ ?_ ?_
-    (C := ‖c‖ * ‖orderZeroMellinEvaluation (F := ℚ) (a : ℂ) ha'‖) (by positivity) ?_ ?_ hcount
+  refine exp_mem_rationalThetaQuotientTranslation_spectrum_of_evaluations g s hs L ?_ ?_ ?_
+    (C := ‖c‖ * ‖orderZeroMellinEvaluation (F := ℚ) (a : ℂ) ha'‖) (by positivity) ?_ ?_
   · intro t
     let v := s + (t : ℂ) * Complex.I
     have hvs : |v.re| = |s.re| := by simp [v]
@@ -372,12 +361,11 @@ private theorem quotientSpectrum_contains_closed_strip (g : C𝔽)
   simpa only [mem_preimage, f, Complex.re_add_im] using hout
 
 /-- The spectrum of the rational order-zero quotient translation at log norm one is the
-closed annulus of radii `exp (-1/2)` and `exp (1/2)`, given the classical zero count. -/
+closed annulus of radii `exp (-1/2)` and `exp (1/2)`. -/
 theorem rationalThetaQuotientTranslation_spectrum_eq_annulus (g : C𝔽)
-    (hg : logIdeleClassNorm ℚ g = 1)
-    (hcount : CriticalZeroCount) :
+    (hg : logIdeleClassNorm ℚ g = 1) :
     spectrum ℂ (A g) = {z : ℂ | Real.exp (-half) ≤ ‖z‖ ∧ ‖z‖ ≤ Real.exp half} := by
-  have h := fun s hs ↦ exp_mem_rationalThetaQuotientTranslation_spectrum_of_zero_count g hg s hs hcount
+  have h := exp_mem_rationalThetaQuotientTranslation_spectrum g hg
   ext z
   constructor
   · intro hz
@@ -419,9 +407,9 @@ private theorem quotientTranslation_norm_pow_le (g : C𝔽) (hg : |logIdeleClass
 
 /-- The norm of every nonnegative power attains the ambient upper bound. -/
 theorem rationalThetaQuotientTranslation_norm_pow (g : C𝔽) (hg : logIdeleClassNorm ℚ g = 1)
-    (hcount : CriticalZeroCount) (n : ℕ) :
+    (n : ℕ) :
     ‖A g ^ n‖ = Real.exp (n * half) := by
-  have h := fun s hs ↦ exp_mem_rationalThetaQuotientTranslation_spectrum_of_zero_count g hg s hs hcount
+  have h := exp_mem_rationalThetaQuotientTranslation_spectrum g hg
   have hb := quotientSpectrum_contains_closed_strip g h (half : ℂ) (by norm_num)
   have hp := norm_le_of_mem_op_spectrum _ (spectrum.pow_mem_pow (A g) n hb)
   rw [norm_pow, Complex.norm_exp, Complex.ofReal_re, ← Real.exp_nat_mul] at hp
@@ -431,9 +419,9 @@ theorem rationalThetaQuotientTranslation_norm_pow (g : C𝔽) (hg : logIdeleClas
 /-- The inverse translator has the same sharp power norms, using the inner
 boundary of the original spectrum. -/
 theorem rationalThetaQuotientTranslation_norm_inv_pow (g : C𝔽) (hg : logIdeleClassNorm ℚ g = 1)
-    (hcount : CriticalZeroCount) (n : ℕ) :
+    (n : ℕ) :
     ‖A g⁻¹ ^ n‖ = Real.exp (n * half) := by
-  have h := fun s hs ↦ exp_mem_rationalThetaQuotientTranslation_spectrum_of_zero_count g hg s hs hcount
+  have h := exp_mem_rationalThetaQuotientTranslation_spectrum g hg
   let U := quotientTranslationUnit g
   let z := Complex.exp (-(half : ℂ))
   have hz : z ∈ spectrum ℂ (A g) := quotientSpectrum_contains_closed_strip g h _ (by norm_num)
@@ -450,11 +438,11 @@ theorem rationalThetaQuotientTranslation_norm_inv_pow (g : C𝔽) (hg : logIdele
 
 /-- Every rate strictly below `1/2` leaves some rescaled positive orbit unbounded. -/
 theorem exists_unbounded_rationalThetaQuotientTranslation_orbit (g : C𝔽)
-    (hg : logIdeleClassNorm ℚ g = 1) (hcount : CriticalZeroCount)
+    (hg : logIdeleClassNorm ℚ g = 1)
     {α : ℝ} (hα : α < half) : ∃ x : Q, ∀ C : ℝ, ∃ n : ℕ,
       C < Real.exp (-(α * n)) * ‖(A g ^ n) x‖ := by
   have hz : (Real.exp half : ℂ) ∈ spectrum ℂ (A g) := by
-    rw [rationalThetaQuotientTranslation_spectrum_eq_annulus g hg hcount]
+    rw [rationalThetaQuotientTranslation_spectrum_eq_annulus g hg]
     simp only [mem_ofPred_eq, Complex.norm_real, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)]
     exact ⟨Real.exp_le_exp.mpr (by norm_num), le_rfl⟩
   obtain ⟨x, hx⟩ := exists_unbounded_rescaled_orbit_of_mem_spectrum (A g) hz (Real.exp_pos α)
