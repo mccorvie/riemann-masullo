@@ -115,6 +115,28 @@ private theorem shellSeries_bounds (p : ℝ) (hp : 1 < p) :
   simp only [he] at hs hu
   exact ⟨e.summable_iff.mp hs, (e.tsum_eq _).symm.trans_le hu, hnb x hx⟩
 
+/-- All positive shell truncations admit one summable envelope, with total
+mass bounded uniformly in the positive spatial coordinate. -/
+theorem exists_shellEnvelope_nat_sum_bound {p : ℝ} (hp : 1 < p) :
+    ∃ U : ℝ, 0 ≤ U ∧ ∀ x : ℝ, 0 < x →
+      Summable (fun j : ℕ ↦ shellEnvelope (p ^ j * x)) ∧
+      (∑' j : ℕ, shellEnvelope (p ^ j * x)) ≤ U := by
+  obtain ⟨U, _, hU, _, h⟩ := shellSeries_bounds p hp
+  refine ⟨U, hU, fun x hx ↦ ?_⟩
+  obtain ⟨hs, hsum, _⟩ := h x hx
+  let w : ℤ → ℝ := fun j ↦ shellEnvelope (p ^ j * x)
+  have hn : Summable (fun n : ℕ ↦ w (n : ℤ)) := hs.comp_injective Nat.cast_injective
+  have hneg : Summable (fun n : ℕ ↦ w (-((n : ℤ) + 1))) := hs.comp_injective (by
+    intro m n hmn
+    change -((m : ℤ) + 1) = -((n : ℤ) + 1) at hmn
+    exact_mod_cast (show (m : ℤ) = n by omega))
+  have hle : (∑' n : ℕ, w (n : ℤ)) ≤ U := by
+    refine le_trans ?_ hsum
+    change _ ≤ ∑' j : ℤ, w j
+    rw [tsum_of_nat_of_neg_add_one hn hneg]
+    exact le_add_of_nonneg_right (tsum_nonneg fun _ ↦ shellEnvelope_nonneg (by positivity))
+  simpa only [w, zpow_natCast] using And.intro hn hle
+
 private theorem shellRow_bounds {ι : Type*} (q : ι → ℂ) (w : ι → ℝ) (hw : Summable w)
     {A : ℝ} (h : ∀ i, ‖q i‖ ≤ A * w i) :
     Summable (fun i ↦ ‖q i‖) ∧ ‖∑' i, q i‖ ≤ A * ∑' i, w i := by
