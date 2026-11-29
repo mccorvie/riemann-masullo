@@ -5,6 +5,9 @@ public import RiemannMasullo.Ch10_TraceSpectral.Sec3_LineGaps
 public import RiemannMasullo.ForMathlib.Analysis.InnerProductSpace.GramMatrix
 import RiemannMasullo.Ch10_TraceSpectral.Sec1
 import RiemannMasullo.ForMathlib.Analysis.MellinTransform.Holomorphic
+import RiemannMasullo.Ch10_TraceSpectral.Sec4b_LineTwo
+import RiemannMasullo.ForMathlib.Analysis.InnerProductSpace.RankOneSums
+import RiemannMasullo.ForMathlib.Order.SuccPred.LinearLocallyFinite
 
 /-! # The block series of Theorem 10.3.2.1(1): a sufficient majorant and a necessary separation
 
@@ -19,7 +22,11 @@ the Hecke `L`-functions enters. The majorant is equivalent to a uniform bound fo
 principal Gram matrices of the explicit jets. That bound is kept as a proposition,
 `spectralStripConvolution_finiteGram_bound`, which asserts nothing; the theorems that need it
 take it as a hypothesis. It is not known whether it holds, and it asks for more than the gap
-does. Nothing in this file is left unproved. -/
+does. At width zero and Sobolev order two,
+`spectralStripConvolution_compact_block_series_forces_trueGaps` shows that the gap forces the
+series of that equivalence, with the Mellin value at each zero in place of the maximum on its
+circle, over every family of zeros of one angular type whose heights are at least one apart.
+Nothing in this file is left unproved. -/
 
 @[expose] public noncomputable section
 
@@ -885,5 +892,592 @@ theorem spectralStripConvolution_compact_block_series_of_traceNorm_bddAbove
           (U (x ⟨(z.val.1, z.val.2.1, z.val.2.2, m.val), m.isLt⟩)))) :=
   spectralStripConvolution_compact_block_series_of_traceNorm_bddAbove_abstract _ x Λ _ _ R hR
     hbound U
+
+section LineTwoHats
+
+/-! ## Hats on the line at width zero and order two
+
+The hat candidates of `Sec4b_LineTwo` are combinations of three Riesz vectors, so their inner
+products are read off the hat at the nodes of the second. -/
+
+open scoped InnerProductSpace
+
+local notation "c𝔽" => (lineTwoScalar F : ℝ)
+
+/-- Pairing the Riesz vector at `δ` with the hat candidate evaluates the hat at `δ`. -/
+private theorem lineTwoRiesz_inner_candidate (η : PontryaginDual C𝔽) (δ γ tm tp : ℝ) :
+    ⟪lineTwoRiesz η δ, lineTwoCandidate η c𝔽 γ tm tp⟫_ℂ = (hatFn γ tm tp δ : ℂ) := by
+  have hc : c𝔽 ≠ 0 := lineTwoScalar_pos.ne'
+  rw [lineTwoRiesz_inner, lineTwo_jet_pairing η δ _ _ (hatProfile_continuous _ _ _ _).measurable
+    (lineTwoCandidate_ae η _ γ tm tp), fourier_hatProfile hc]
+  have hc' : ((c𝔽 : ℝ) : ℂ) ≠ 0 := by exact_mod_cast hc
+  push_cast
+  field_simp
+
+/-- The inner product of two hat candidates, read off the Riesz vectors of the second. -/
+private theorem lineTwoCandidate_inner (η : PontryaginDual C𝔽) (γ tm tp γ' tm' tp' : ℝ) :
+    ⟪lineTwoCandidate η c𝔽 γ tm tp, lineTwoCandidate η c𝔽 γ' tm' tp'⟫_ℂ =
+      ((((c𝔽 * Real.pi)⁻¹ : ℝ) *
+        ((1 + gapWeight (γ' - tm') + gapWeight (tp' - γ')) * hatFn γ tm tp γ' -
+          gapWeight (γ' - tm') * Real.exp (γ' - tm') * hatFn γ tm tp tm' -
+          gapWeight (tp' - γ') * Real.exp (tp' - γ') * hatFn γ tm tp tp') : ℝ) : ℂ) := by
+  have h (δ : ℝ) : ⟪lineTwoCandidate η c𝔽 γ tm tp, lineTwoRiesz η δ⟫_ℂ = (hatFn γ tm tp δ : ℂ) := by
+    rw [← inner_conj_symm, lineTwoRiesz_inner_candidate, Complex.conj_ofReal]
+  have hdef : lineTwoCandidate η c𝔽 γ' tm' tp' =
+      ((((c𝔽 * Real.pi)⁻¹ : ℝ) : ℂ) *
+          (((1 + gapWeight (γ' - tm') + gapWeight (tp' - γ')) : ℝ) : ℂ)) •
+          lineTwoRiesz η γ' -
+        ((((c𝔽 * Real.pi)⁻¹ : ℝ) : ℂ) * ((gapWeight (γ' - tm') * Real.exp (γ' - tm') : ℝ) : ℂ)) •
+          lineTwoRiesz η tm' -
+        ((((c𝔽 * Real.pi)⁻¹ : ℝ) : ℂ) * ((gapWeight (tp' - γ') * Real.exp (tp' - γ') : ℝ) : ℂ)) •
+          lineTwoRiesz η tp' := rfl
+  rw [hdef, inner_sub_right, inner_sub_right, inner_smul_right, inner_smul_right, inner_smul_right,
+    h, h, h]
+  push_cast
+  ring
+
+/-- The squared norm of a hat candidate is `(c π)⁻¹` times its inverse Gram diagonal. -/
+private theorem lineTwoCandidate_norm_sq (η : PontryaginDual C𝔽) {γ tm tp : ℝ} (hm : tm ≤ γ)
+    (hp : γ ≤ tp) :
+    ‖lineTwoCandidate η c𝔽 γ tm tp‖ ^ 2 =
+      (c𝔽 * Real.pi)⁻¹ * (1 + gapWeight (γ - tm) + gapWeight (tp - γ)) := by
+  have hB : gapWeight (γ - tm) * Real.exp (γ - tm) * hatFn γ tm tp tm = 0 := by
+    rcases hm.lt_or_eq with hlt | heq
+    · rw [hatFn_eq_zero_of_le hlt hp le_rfl, mul_zero]
+    · simp [heq, gapWeight]
+  have hC : gapWeight (tp - γ) * Real.exp (tp - γ) * hatFn γ tm tp tp = 0 := by
+    rcases hp.lt_or_eq with hlt | heq
+    · rw [hatFn_eq_zero_of_ge hm hlt le_rfl, mul_zero]
+    · simp [heq, gapWeight]
+  have h := lineTwoCandidate_inner η γ tm tp γ tm tp
+  rw [hB, hC, hatFn_self hm hp, sub_zero, sub_zero, mul_one] at h
+  rw [← inner_self_eq_norm_sq (𝕜 := ℂ), h]
+  exact Complex.ofReal_re _
+
+/-- Two hat candidates whose nodes are separated, `tm ≤ γ < tp ≤ tm' ≤ γ' ≤ tp'`, are orthogonal. -/
+private theorem lineTwoCandidate_inner_eq_zero (η : PontryaginDual C𝔽) {γ tm tp γ' tm' tp' : ℝ}
+    (hm : tm ≤ γ) (hp : γ < tp) (h1 : tp ≤ tm') (h2 : tm' ≤ γ') (h3 : γ' ≤ tp') :
+    ⟪lineTwoCandidate η c𝔽 γ tm tp, lineTwoCandidate η c𝔽 γ' tm' tp'⟫_ℂ = 0 := by
+  rw [lineTwoCandidate_inner, hatFn_eq_zero_of_ge hm hp (h1.trans h2),
+    hatFn_eq_zero_of_ge hm hp h1, hatFn_eq_zero_of_ge hm hp (h1.trans (h2.trans h3))]
+  simp
+
+end LineTwoHats
+
+section LineTwoLift
+
+open scoped InnerProductSpace
+
+local notation "L" => logIdeleClassNorm F
+local notation "c𝔽" => (lineTwoScalar F : ℝ)
+
+/-- Orthogonality of the angular components (a copy of the private `lineTwo_integral_orthogonal`
+of `Sec4b_LineTwo`). -/
+private theorem lineTwoHat_integral_orthogonal {η θ : PontryaginDual C𝔽}
+    (k : (ideleClassNorm F).ker)
+    (hk : (η k.val : ℂ) ≠ (θ k.val : ℂ)) (H : ℝ → ℂ) :
+    ∫ y, star (η y : ℂ) * H (L y) * (θ y : ℂ) ∂μ𝔽 = 0 := by
+  let Fn (y : C𝔽) : ℂ := star (η y : ℂ) * H (L y) * (θ y : ℂ)
+  let w : ℂ := star (η k.val : ℂ) * (θ k.val : ℂ)
+  have hw : w ≠ 1 := by
+    intro h
+    apply hk
+    have h1 : star (η k.val : ℂ) * (η k.val : ℂ) = 1 := by
+      rw [Complex.star_def, ← Circle.coe_inv_eq_conj, ← Circle.coe_mul, inv_mul_cancel,
+        Circle.coe_one]
+    have hne : star (η k.val : ℂ) ≠ 0 := by
+      rw [star_ne_zero]; exact Circle.coe_ne_zero _
+    exact (mul_left_cancel₀ hne (h1.trans h.symm))
+  have he (y : C𝔽) : Fn (k.val * y) = w * Fn y := by
+    simp only [Fn, w, lineTwo_logNorm_mul_ker, map_mul, Circle.coe_mul, star_mul']
+    ring
+  have hI := integral_mul_left_eq_self (μ := μ𝔽) Fn k.val
+  rw [funext he, integral_const_mul] at hI
+  change ∫ y, Fn y ∂μ𝔽 = 0
+  have h0 : (1 - w) * ∫ y, Fn y ∂μ𝔽 = 0 := by rw [sub_mul, one_mul, hI, sub_self]
+  exact (mul_eq_zero.mp h0).resolve_left (sub_ne_zero.mpr hw.symm)
+
+/-- The order-zero jet index at an ordinate of one component (a copy of the private
+`lineTwoJetOfSite` of `Sec4b_LineTwo`). -/
+private def lineTwoHatJet (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C𝔽)
+    (ω : PontryaginDual (ideleClassNorm F).ker) (p : spectralLineZeroOrdinates (χ ω) a) :
+    SpectralStripJetIndex χ a 0 2 :=
+  ⟨(ω, 0, p.val, 0), by
+    change 0 < spectralStripMultiplicity 0 2 0 ((meromorphicOrderAt (continuedCompletedHeckeL (χ ω))
+      (((a + 0 : ℝ) : ℂ) + ((p.val : ℝ) : ℂ) * Complex.I)).untop₀.toNat)
+    rw [add_zero, spectralStripMultiplicity_boundary le_rfl (Or.inr rfl)]
+    exact (lt_spectralBoundaryMultiplicity _ _ _).mpr ⟨p.property, by norm_num⟩⟩
+
+/-- A Markushevich basis separates points (a copy of the private `lineTwo_eq_of_coords` of
+`Sec4b_LineTwo`). -/
+private theorem lineTwoHat_eq_of_coords {J Q : Type*} [NormedAddCommGroup Q] [NormedSpace ℂ Q]
+    (basis : J → Q) (coords : J → StrongDual ℂ Q) (h : IsSpectralMarkushevichBasis basis coords)
+    {v w : Q} (heq : ∀ j, coords j v = coords j w) : v = w := by
+  apply (SeparatingDual.eq_iff_forall_dual_eq (R := ℂ)).mpr
+  have hall : ContinuousLinearMap.apply ℂ ℂ v = ContinuousLinearMap.apply ℂ ℂ w := by
+    apply ContinuousLinearMap.ext_on h.2.2.2
+    rintro _ ⟨j, rfl⟩
+    exact heq j
+  exact fun ℓ ↦ DFunLike.congr_fun hall ℓ
+
+/-- The coordinate functional of a jet on the class of a hat candidate of the same component is
+the hat at the ordinate of the jet. -/
+private theorem lineTwo_functional_candidate (hα : (0 : ℝ) ≤ 0) (hI : (-0 : ℝ) ≤ 0)
+    (hs : (0 : ℝ) ≤ 2) (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C𝔽)
+    (l : SpectralStripJetIndex χ a 0 2) (Λ : StrongDual ℂ (spectralSobolevQuotient F a hI hs))
+    (hΛ : spectralSobolevDualEmbedding F a hI hs Λ =
+      (spectralStripJet_memLp χ hα hs l).toLp
+        (spectralZeroJet (χ l.val.1) l.val.2.1 l.val.2.2.1 l.val.2.2.2))
+    {ω : PontryaginDual (ideleClassNorm F).ker} (hl : l.val.1 = ω) (γ tm tp : ℝ) :
+    Λ ((globalThetaSobolev F a hI hs).mkQ (lineTwoCandidate (χ ω) c𝔽 γ tm tp)) =
+      (hatFn γ tm tp l.val.2.2.1 : ℂ) := by
+  rw [← hl, lineTwo_functional_apply a hα hI hs χ l Λ hΛ, ← lineTwoRiesz_inner,
+    lineTwoRiesz_inner_candidate]
+
+/-- At width zero and order two the isometric lift of the basis vector of a jet is the hat
+candidate whose nodes are the jet's ordinate and its two true neighbours on the same component.
+This sharpens `lineTwo_section_profile_core` of `Sec4b_LineTwo`, whose proof it follows. -/
+private theorem lineTwo_section_candidate (hα : (0 : ℝ) ≤ 0) (hI : (-0 : ℝ) ≤ 0)
+    (hs : (0 : ℝ) ≤ 2) (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C𝔽)
+    (hχ : IsSpectralBasepointChoice χ)
+    (x : SpectralStripJetIndex χ a 0 2 → spectralSobolevQuotient F a hI hs)
+    (f : SpectralStripJetIndex χ a 0 2 → StrongDual ℂ (spectralSobolevQuotient F a hI hs))
+    (hb : IsSpectralMarkushevichBasis x f)
+    (hj : ∀ j, spectralSobolevDualEmbedding F a hI hs (f j) =
+      (spectralStripJet_memLp χ hα hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (j : SpectralStripJetIndex χ a 0 2) {ω : PontryaginDual (ideleClassNorm F).ker}
+    (hjω : j.val.1 = ω) (p : spectralLineZeroOrdinates (χ ω) a) (hp : p.val = j.val.2.2.1) :
+    ((globalThetaSobolev F a hI hs).quotientEquivOrthogonal (x j)).val =
+      lineTwoCandidate (χ ω) c𝔽 p.val (Order.pred p).val (Order.succ p).val := by
+  classical
+  obtain ⟨hj0, hj0', -⟩ := spectralStripJet_data_line_two χ j
+  let N := globalThetaSobolev F a hI hs
+  have hv := lineTwoCandidate_ae (χ ω) c𝔽 p.val (Order.pred p).val (Order.succ p).val
+  set v := lineTwoCandidate (χ ω) c𝔽 p.val (Order.pred p).val (Order.succ p).val with hvdef
+  have hR (q : spectralLineZeroOrdinates (χ ω) a) : lineTwoRiesz (χ ω) q.val ∈ Nᗮ := by
+    rw [Submodule.mem_orthogonal']
+    intro θ hθ
+    have h1 := lineTwo_functional_apply a hα hI hs χ (lineTwoHatJet a χ ω q) _
+      (hj (lineTwoHatJet a χ ω q)) θ
+    have hθ0 : (globalThetaSobolev F a hI hs).mkQ θ = 0 := (Submodule.Quotient.mk_eq_zero _).mpr hθ
+    rw [hθ0, map_zero] at h1
+    rw [lineTwoRiesz_inner]
+    exact h1.symm
+  have hvN : v ∈ Nᗮ :=
+    Submodule.sub_mem _ (Submodule.sub_mem _ (Submodule.smul_mem _ _ (hR p))
+      (Submodule.smul_mem _ _ (hR (Order.pred p)))) (Submodule.smul_mem _ _ (hR (Order.succ p)))
+  have hcoord : ∀ l, f l (N.mkQ v) = f l (x j) := by
+    intro l
+    obtain ⟨hl0, hl0', hlz⟩ := spectralStripJet_data_line_two χ l
+    by_cases hω : l.val.1 = ω
+    · rw [lineTwo_functional_candidate a hα hI hs χ l (f l) (hj l) hω]
+      let q : spectralLineZeroOrdinates (χ ω) a := ⟨l.val.2.2.1, hω ▸ hlz⟩
+      rcases lt_trichotomy l.val.2.2.1 p.val with hlt | heq | hgt
+      · have hqp : q < p := hlt
+        have h2 : Order.pred p < p := Order.pred_lt_of_not_isMin hqp.not_isMin
+        rw [hatFn_eq_zero_of_le h2 (Order.le_succ p) (Order.le_pred_of_lt hqp)]
+        have hne : j ≠ l := fun h ↦ hlt.ne (by rw [hp, h])
+        rw [hb.2.1 j l hne]
+        simp
+      · have hlj : l = j := Subtype.ext (Prod.ext (hω.trans hjω.symm) (Prod.ext (hl0.trans hj0.symm)
+          (Prod.ext (heq.trans hp) (hl0'.trans hj0'.symm))))
+        rw [heq, hatFn_self (Order.pred_le p) (Order.le_succ p), hlj, hb.1]
+        simp
+      · have hpq : p < q := hgt
+        have h2 : p < Order.succ p := Order.lt_succ_of_not_isMax hpq.not_isMax
+        rw [hatFn_eq_zero_of_ge (Order.pred_le p) h2 (Order.succ_le_of_lt hpq)]
+        have hne : j ≠ l := fun h ↦ hgt.ne' (by rw [hp, h])
+        rw [hb.2.1 j l hne]
+        simp
+    · rw [lineTwo_functional_apply a hα hI hs χ l (f l) (hj l) v]
+      have hne : j ≠ l := fun h ↦ hω (h ▸ hjω)
+      rw [hb.2.1 j l hne]
+      obtain ⟨k, hk⟩ : ∃ k : (ideleClassNorm F).ker, ω k ≠ l.val.1 k := by
+        by_contra! h
+        exact hω (ContinuousMonoidHom.ext fun k ↦ (h k).symm)
+      have hk' : ((χ ω) k.val : ℂ) ≠ ((χ l.val.1) k.val : ℂ) := by
+        rw [show (χ ω) k.val = ω k from DFunLike.congr_fun (hχ ω) k,
+          show (χ l.val.1) k.val = l.val.1 k from DFunLike.congr_fun (hχ l.val.1) k]
+        exact fun h ↦ hk (Circle.ext h)
+      calc ∫ g, v g * spectralZeroJet (χ l.val.1) 0 l.val.2.2.1 0 g ∂μ𝔽 =
+            ∫ g, star ((χ ω) g : ℂ) * (fun τ ↦ hatProfile c𝔽 p.val
+              (Order.pred p).val (Order.succ p).val τ *
+                Complex.exp (↑(l.val.2.2.1 * τ) * Complex.I))
+              (L g) * ((χ l.val.1) g : ℂ) ∂μ𝔽 := by
+            refine integral_congr_ae (hv.mono fun g hg ↦ ?_)
+            dsimp only
+            rw [hg, lineTwo_jet_eq]
+            ring
+        _ = 0 := lineTwoHat_integral_orthogonal k hk' (fun τ ↦ hatProfile c𝔽
+              p.val (Order.pred p).val (Order.succ p).val τ *
+                Complex.exp (↑(l.val.2.2.1 * τ) * Complex.I))
+  have hq : N.mkQ v = x j := lineTwoHat_eq_of_coords x f hb hcoord
+  rw [← hq]
+  change (N.quotientEquivOrthogonal (Submodule.Quotient.mk v)).val = v
+  rw [← N.quotientEquivOrthogonal_symm_eq_mk v hvN, LinearIsometryEquiv.apply_symm_apply]
+
+end LineTwoLift
+
+section GapForcesTrueGaps
+
+/-! ## What the gap forces at width zero and order two -/
+
+open scoped InnerProductSpace
+
+local notation "c𝔽" => (lineTwoScalar F : ℝ)
+local notation "jet(" z ", " m ")" => ⟨((z).val.1, (z).val.2.1, (z).val.2.2, (m).val), (m).isLt⟩
+local notation "raw(" χ ", " j ")" =>
+  spectralZeroJet (F := F) (χ (j).val.1) (j).val.2.1 (j).val.2.2.1 (j).val.2.2.2
+local notation "hα₀" => (le_refl (0 : ℝ))
+local notation "hs₂" => (one_lt_two : (1 : ℝ) < 2)
+local notation "H₀" => Q(a, hStrip(hα₀), hs₀(hs₂))
+local notation "Θ₀" => globalThetaSobolev F a hStrip(hα₀) hs₀(hs₂)
+local notation "J₀(" χ ")" => SpectralStripJetIndex (F := F) χ a 0 2
+local notation "mellin(" φ ", " χ ", " z ")" =>
+  (∫ g : C𝔽, (φ : BruhatCompactSupport C𝔽).val g *
+    ideleClassNormTwist (χ (z).val.1) (shift((z).val.2.1, (z).val.2.2)) g ∂μ𝔽)
+
+/-- At width zero and order two every zero keeps exactly one jet. -/
+private theorem lineTwo_count (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (z : Z(χ, 0)) :
+    N(χ, 0, 2, z) = 1 := by
+  have h := spectralLine_sum_retainedJets_two χ z (fun _ ↦ (1 : ℝ))
+  simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, mul_one] at h
+  exact_mod_cast h
+
+/-- At width zero and order two the coordinate functional of the jet at a zero turns the
+spectral convolution into multiplication by the Mellin transform of the test at that zero. -/
+private theorem lineTwo_functional_convolution (χ : PontryaginDual C₁ → PontryaginDual C𝔽)
+    (x : J₀(χ) → H₀) (f : J₀(χ) → StrongDual ℂ H₀) (hb : IsSpectralMarkushevichBasis x f)
+    (hj : ∀ j, spectralSobolevDualEmbedding F a hStrip(hα₀) hs₀(hs₂) (f j) =
+      (spectralStripJet_memLp χ hα₀ hs₀(hs₂) j).toLp (raw(χ, j)))
+    (φ : BruhatCompactSupport C𝔽) (z : Z(χ, 0)) (h : H₀) :
+    f (spectralLineZeroJet χ z) (spectralConvolution (F := F) a hStrip(hα₀) hs₀(hs₂) φ h) =
+      mellin(φ, χ, z) * f (spectralLineZeroJet χ z) h := by
+  have hcoeff := spectralStripConvolution_jetCoefficients a hα₀ hs₂ χ x f hb hj φ
+  have hN := lineTwo_count a χ z
+  let m₀ : Fin (N(χ, 0, 2, z)) := ⟨0, by rw [hN]; exact one_pos⟩
+  have hext : (f (spectralLineZeroJet χ z)).comp
+      (spectralConvolution (F := F) a hStrip(hα₀) hs₀(hs₂) φ) =
+      mellin(φ, χ, z) • f (spectralLineZeroJet χ z) := by
+    apply ContinuousLinearMap.ext_on hb.2.2.1
+    rintro _ ⟨j, rfl⟩
+    let w : Z(χ, 0) :=
+      ⟨(j.val.1, j.val.2.1, j.val.2.2.1), SpectralStripJetIndex.mem_strip_order_pos hα₀ j⟩
+    let n : Fin (N(χ, 0, 2, w)) := ⟨j.val.2.2.2, j.property⟩
+    change f jet(z, m₀) (spectralConvolution (F := F) a hStrip(hα₀) hs₀(hs₂) φ (x jet(w, n))) =
+      mellin(φ, χ, z) * f jet(z, m₀) (x jet(w, n))
+    by_cases hw : w = z
+    · subst hw
+      have hnm : n = m₀ := Fin.ext (by
+        have h1 : n.val < 1 := lt_of_lt_of_eq n.isLt hN
+        change n.val = 0
+        omega)
+      rw [hnm, hb.1, mul_one]
+      exact (hcoeff.2 w m₀).trans (spectralConvolution_mellin_integrable φ (χ w.val.1) _).2
+    · have hne : (jet(w, n) : J₀(χ)) ≠ jet(z, m₀) := by
+        intro heq
+        exact hw (Subtype.ext (congrArg (fun i : J₀(χ) ↦ (i.val.1, i.val.2.1, i.val.2.2.1)) heq))
+      rw [hb.2.1 _ _ hne, mul_zero]
+      exact hcoeff.1 z w (Ne.symm hw) m₀ n
+  exact DFunLike.congr_fun hext h
+
+/-- At width zero and order two the squared norm of the basis vector of a jet is `(c π)⁻¹` times
+the true inverse Gram diagonal at it. -/
+private theorem lineTwo_basis_norm_sq (χ : PontryaginDual C₁ → PontryaginDual C𝔽)
+    (hχ : IsSpectralBasepointChoice χ) (x : J₀(χ) → H₀) (f : J₀(χ) → StrongDual ℂ H₀)
+    (hb : IsSpectralMarkushevichBasis x f)
+    (hj : ∀ j, spectralSobolevDualEmbedding F a hStrip(hα₀) hs₀(hs₂) (f j) =
+      (spectralStripJet_memLp χ hα₀ hs₀(hs₂) j).toLp (raw(χ, j))) (j : J₀(χ)) :
+    ‖x j‖ ^ 2 = (c𝔽 * Real.pi)⁻¹ * spectralLineTrueGramDiagonal χ j := by
+  let p : spectralLineZeroOrdinates (χ j.val.1) a :=
+    ⟨j.val.2.2.1, (spectralStripJet_data_line_two χ j).2.2⟩
+  have hlift := lineTwo_section_candidate a hα₀ hStrip(hα₀) hs₀(hs₂) χ hχ x f hb hj j rfl p rfl
+  have hn : ‖x j‖ = ‖((Θ₀).quotientEquivOrthogonal (x j)).val‖ :=
+    ((Θ₀).quotientEquivOrthogonal.norm_map (x j)).symm
+  rw [hn, hlift, lineTwoCandidate_norm_sq _ (Order.pred_le p) (Order.le_succ p)]
+  congr 1
+  have hgw0 : gapWeight 0 = 0 := by simp [gapWeight]
+  change _ = exponentialGramDiagonal (fun q : spectralLineZeroOrdinates (χ j.val.1) a ↦ q.val) p
+  unfold exponentialGramDiagonal
+  split_ifs with h1 h2 h2
+  · rw [h1, h2, sub_self, hgw0]
+  · rw [h1, sub_self, hgw0]; simp [gapWeight]
+  · rw [h2, sub_self, hgw0]; simp [gapWeight]
+  · simp [gapWeight]
+
+local notation "τ₀" => Real.sqrt ((c𝔽 * Real.pi)⁻¹ * (1 + gapWeight (1 / 2) + gapWeight (1 / 2)))
+
+/-- The norm of a test hat of half-width one half is positive. -/
+private theorem lineTwo_testHat_norm_pos : (0 : ℝ) < τ₀ := by
+  have hgw : 0 < gapWeight (1 / 2) := by
+    unfold gapWeight
+    have : 1 < Real.exp (2 * (1 / 2)) := Real.one_lt_exp_iff.mpr (by norm_num)
+    exact one_div_pos.mpr (by linarith)
+  exact Real.sqrt_pos.mpr (mul_pos (inv_pos.mpr (mul_pos lineTwoScalar_pos Real.pi_pos))
+    (by linarith))
+
+/-- A test hat of half-width one half has norm `τ₀`, whatever its centre. -/
+private theorem lineTwo_testHat_norm (η : PontryaginDual C𝔽) (γ : ℝ) :
+    ‖lineTwoCandidate η c𝔽 γ (γ - 1 / 2) (γ + 1 / 2)‖ = τ₀ := by
+  have h := lineTwoCandidate_norm_sq η (show γ - 1 / 2 ≤ γ by linarith)
+    (show γ ≤ γ + 1 / 2 by linarith)
+  rw [show γ - (γ - 1 / 2) = 1 / 2 by ring, show γ + 1 / 2 - γ = 1 / 2 by ring] at h
+  rw [← h, Real.sqrt_sq (norm_nonneg _)]
+
+/-- Normalised test hats of half-width one half around ordinates at least one apart are
+orthonormal. -/
+private theorem lineTwo_testHats_orthonormal (η : PontryaginDual C𝔽) {ι : Type*} (γ : ι → ℝ)
+    (hsep : ∀ i k, i ≠ k → 1 ≤ |γ i - γ k|) :
+    Orthonormal ℂ fun i ↦
+      ((τ₀⁻¹ : ℝ) : ℂ) • lineTwoCandidate η c𝔽 (γ i) (γ i - 1 / 2) (γ i + 1 / 2) := by
+  have hτ₀ := lineTwo_testHat_norm_pos (F := F)
+  refine ⟨fun i ↦ ?_, fun i k hik ↦ ?_⟩
+  · rw [norm_smul, Complex.norm_real, Real.norm_of_nonneg (inv_nonneg.mpr hτ₀.le),
+      lineTwo_testHat_norm, inv_mul_cancel₀ hτ₀.ne']
+  · dsimp only
+    rw [inner_smul_left, inner_smul_right]
+    have hs := hsep i k hik
+    rcases le_or_gt (γ i) (γ k) with hle | hlt
+    · rw [abs_of_nonpos (by linarith)] at hs
+      rw [lineTwoCandidate_inner_eq_zero η (by linarith) (by linarith) (by linarith)
+        (by linarith) (by linarith), mul_zero, mul_zero]
+    · rw [abs_of_pos (by linarith)] at hs
+      rw [← inner_conj_symm, lineTwoCandidate_inner_eq_zero η (by linarith) (by linarith)
+        (by linarith) (by linarith) (by linarith), map_zero, mul_zero, mul_zero]
+
+/-- One orthogonal subfamily: if the basis vectors at a family of zeros of one component, with
+heights at least one apart, are pairwise orthogonal, the gap forces the series. -/
+private theorem lineTwo_gap_forces_of_orthogonal (χ : PontryaginDual C₁ → PontryaginDual C𝔽)
+    (φ : BruhatCompactSupport C𝔽) (x : J₀(χ) → H₀) (Λ : J₀(χ) → StrongDual ℂ H₀)
+    (hb : IsSpectralMarkushevichBasis x Λ)
+    (hj : ∀ j, spectralSobolevDualEmbedding F a hStrip(hα₀) hs₀(hs₂) (Λ j) =
+      (spectralStripJet_memLp χ hα₀ hs₀(hs₂) j).toLp (raw(χ, j)))
+    (hgap : ∀ U : compactOperator (RingHom.id ℂ) H₀ H₀,
+      Summable (fun z : Z(χ, 0) ↦ ∑ m : Fin (N(χ, 0, 2, z)), Λ (jet(z, m))
+        (spectralConvolution (F := F) a hStrip(hα₀) hs₀(hs₂) φ (U.val (x (jet(z, m)))))))
+    {ι : Type*} (z : ι → Z(χ, 0)) (ω : PontryaginDual C₁) (hω : ∀ i, (z i).val.1 = ω)
+    (hsep : Pairwise fun i k ↦ 1 ≤ |(z i).val.2.2 - (z k).val.2.2|)
+    (horth : Pairwise fun i k ↦
+      ⟪x (spectralLineZeroJet χ (z i)), x (spectralLineZeroJet χ (z k))⟫_ℂ = 0) :
+    Summable (fun i ↦ ‖mellin(φ, χ, z i)‖ * ‖x (spectralLineZeroJet χ (z i))‖) := by
+  classical
+  let A := spectralConvolution (F := F) a hStrip(hα₀) hs₀(hs₂) φ
+  let C := compactOperator (RingHom.id ℂ) H₀ H₀
+  have : CompleteSpace C := (show IsClosed (C : Set (H₀ →L[ℂ] H₀)) from
+    isClosed_setOfPred_isCompactOperator).completeSpace_coe
+  -- The block traces as functionals on the compact operators, bounded uniformly.
+  let T (w : Z(χ, 0)) : StrongDual ℂ C := ∑ m : Fin (N(χ, 0, 2, w)),
+    (Λ (jet(w, m))).comp (A.comp ((ContinuousLinearMap.apply ℂ H₀ (x (jet(w, m)))).comp C.subtypeL))
+  have hT (w : Z(χ, 0)) (U : C) :
+      T w U = ∑ m : Fin (N(χ, 0, 2, w)), Λ (jet(w, m)) (A (U.val (x (jet(w, m))))) := by
+    simp only [T, sum_apply]
+    rfl
+  obtain ⟨B, hB⟩ := exists_norm_finset_sum_apply_le_of_summable T fun U ↦ by
+    simpa only [hT] using hgap U
+  have hT1 (w : Z(χ, 0)) (U : C) :
+      T w U = Λ (spectralLineZeroJet χ w) (A (U.val (x (spectralLineZeroJet χ w)))) := by
+    rw [hT]
+    have hN := lineTwo_count a χ w
+    let : Unique (Fin (N(χ, 0, 2, w))) := {
+      default := ⟨0, by rw [hN]; exact one_pos⟩
+      uniq := fun m ↦ Fin.ext (by
+        have hm : m.val < 1 := lt_of_lt_of_eq m.isLt hN
+        change m.val = 0
+        omega) }
+    rw [Fintype.sum_unique]
+    rfl
+  -- The data at the family.
+  let M (i : ι) : ℂ := mellin(φ, χ, z i)
+  let ξ (i : ι) : H₀ := x (spectralLineZeroJet χ (z i))
+  let γ (i : ι) : ℝ := (z i).val.2.2
+  have hsep' (i k : ι) (hik : i ≠ k) : 1 ≤ |γ i - γ k| := hsep hik
+  have horth' (i k : ι) (hik : i ≠ k) : ⟪ξ i, ξ k⟫_ℂ = 0 := horth hik
+  have hinj : Injective z := fun i k hik ↦ by
+    by_contra hne
+    have h := hsep' i k hne
+    simp only [γ, hik, sub_self, abs_zero] at h
+    norm_num at h
+  have hξpos (i : ι) : 0 < ‖ξ i‖ := norm_pos_iff.mpr fun h ↦ by
+    have h1 := hb.1 (spectralLineZeroJet χ (z i))
+    change Λ _ (ξ i) = 1 at h1
+    rw [h, map_zero] at h1
+    exact zero_ne_one h1
+  let y (i : ι) : H₀ := ((‖ξ i‖⁻¹ : ℝ) : ℂ) • ξ i
+  have hy : Orthonormal ℂ y := by
+    refine ⟨fun i ↦ ?_, fun i k hik ↦ ?_⟩
+    · rw [norm_smul, Complex.norm_real, Real.norm_of_nonneg (inv_nonneg.mpr (norm_nonneg _)),
+        inv_mul_cancel₀ (hξpos i).ne']
+    · change ⟪y i, y k⟫_ℂ = 0
+      rw [inner_smul_left, inner_smul_right, horth' i k hik, mul_zero, mul_zero]
+  have hyξ (i : ι) : ⟪y i, ξ i⟫_ℂ = (‖ξ i‖ : ℂ) := by
+    change ⟪((‖ξ i‖⁻¹ : ℝ) : ℂ) • ξ i, ξ i⟫_ℂ = _
+    rw [inner_smul_left, Complex.conj_ofReal, inner_self_eq_norm_sq_to_K]
+    simp only [RCLike.ofReal_eq_complex_ofReal]
+    rw [← Complex.ofReal_pow, ← Complex.ofReal_mul]
+    congr 1
+    field_simp [(hξpos i).ne']
+  have hyξ' (i k : ι) (hki : k ≠ i) : ⟪y k, ξ i⟫_ℂ = 0 := by
+    change ⟪((‖ξ k‖⁻¹ : ℝ) : ℂ) • ξ k, ξ i⟫_ℂ = 0
+    rw [inner_smul_left, horth' k i hki, mul_zero]
+  -- The test vectors: hats of half-width one half around the ordinates.
+  have hτ₀ := lineTwo_testHat_norm_pos (F := F)
+  let t (i : ι) : CompactIntervalSobolev μ𝔽 (logIdeleClassNorm F) (-0) 0 2 :=
+    lineTwoCandidate (χ ω) c𝔽 (γ i) (γ i - 1 / 2) (γ i + 1 / 2)
+  let e (i : ι) := ((τ₀⁻¹ : ℝ) : ℂ) • t i
+  have he : Orthonormal ℂ e := lineTwo_testHats_orthonormal (χ ω) γ hsep'
+  let q := ((τ₀ : ℝ) : ℂ) • (Θ₀).mkQL
+  have hmk : ‖(Θ₀).mkQL‖ ≤ 1 := ContinuousLinearMap.opNorm_le_bound _ zero_le_one fun w ↦ by
+    rw [one_mul]
+    exact Submodule.Quotient.norm_mk_le _ w
+  have hq : ‖q‖ ≤ τ₀ := (norm_smul_le _ _).trans (by
+    rw [Complex.norm_real, Real.norm_of_nonneg hτ₀.le]
+    exact mul_le_of_le_one_right hτ₀.le hmk)
+  have hqe (i : ι) : q (e i) = (Θ₀).mkQ (t i) := by
+    change ((τ₀ : ℝ) : ℂ) • (Θ₀).mkQ (((τ₀⁻¹ : ℝ) : ℂ) • t i) = _
+    rw [← map_smul, smul_smul, ← Complex.ofReal_mul, mul_inv_cancel₀ hτ₀.ne', Complex.ofReal_one,
+      one_smul]
+  have hval (i : ι) : Λ (spectralLineZeroJet χ (z i)) ((Θ₀).mkQ (t i)) = 1 := by
+    rw [lineTwo_functional_candidate a hα₀ hStrip(hα₀) hs₀(hs₂) χ _ _ (hj _) (hω i)]
+    change ((hatFn (γ i) (γ i - 1 / 2) (γ i + 1 / 2) (γ i) : ℝ) : ℂ) = 1
+    rw [hatFn_self (by linarith) (by linarith), Complex.ofReal_one]
+  -- The phases.
+  let β (i : ι) : ℂ := starRingEnd ℂ (M i) / (‖M i‖ : ℂ)
+  have hβ (i : ι) : ‖β i‖ ≤ 1 := by
+    rcases eq_or_ne (M i) 0 with h0 | h0
+    · simp [β, h0]
+    · rw [norm_div, Complex.norm_conj, Complex.norm_real, Real.norm_of_nonneg (norm_nonneg _),
+        div_self (norm_ne_zero_iff.mpr h0)]
+  have hMβ (i : ι) : M i * β i = (‖M i‖ : ℂ) := by
+    rcases eq_or_ne (M i) 0 with h0 | h0
+    · simp [β, h0]
+    · have hn : (‖M i‖ : ℂ) ≠ 0 := by exact_mod_cast norm_ne_zero_iff.mpr h0
+      simp only [β]
+      rw [mul_div_assoc', Complex.mul_conj', div_eq_iff hn]
+      ring
+  -- The compact operators `h ↦ ∑ βᵢ ⟪yᵢ, h⟫ q eᵢ`.
+  let V (s : Finset ι) : H₀ →L[ℂ] H₀ := ∑ i ∈ s, (innerSL ℂ (y i)).smulRight (β i • q (e i))
+  let U (s : Finset ι) : C := ⟨V s, sum_smulRight_mem_compactOperator _ _ s⟩
+  have hUnorm (s : Finset ι) : ‖U s‖ ≤ τ₀ := (norm_sum_smulRight_innerSL_le hy he hβ q s).trans hq
+  have hTi (s : Finset ι) (i : ι) (hi : i ∈ s) :
+      T (z i) (U s) = ((‖M i‖ * ‖ξ i‖ : ℝ) : ℂ) := by
+    rw [hT1]
+    change Λ (spectralLineZeroJet χ (z i)) (A (V s (ξ i))) = _
+    rw [lineTwo_functional_convolution a χ x Λ hb hj φ (z i)]
+    have hV : V s (ξ i) = (β i * (‖ξ i‖ : ℂ)) • (Θ₀).mkQ (t i) := by
+      simp only [V, sum_apply, ContinuousLinearMap.smulRight_apply, innerSL_apply_apply]
+      rw [Finset.sum_eq_single_of_mem i hi, hyξ, hqe, smul_smul, mul_comm]
+      intro k _ hki
+      rw [hyξ' i k hki, zero_smul]
+    rw [hV, map_smul, hval, smul_eq_mul, mul_one, ← mul_assoc, hMβ]
+    push_cast
+    ring
+  -- Bounded partial sums.
+  have hbound (s : Finset ι) : ∑ i ∈ s, ‖M i‖ * ‖ξ i‖ ≤ |B| * τ₀ := by
+    have hsum : ∑ w ∈ s.map ⟨z, hinj⟩, T w (U s) = ((∑ i ∈ s, ‖M i‖ * ‖ξ i‖ : ℝ) : ℂ) := by
+      rw [Finset.sum_map, Complex.ofReal_sum]
+      simp only [Function.Embedding.coeFn_mk]
+      exact Finset.sum_congr rfl fun i hi ↦ hTi s i hi
+    have hnn : 0 ≤ ∑ i ∈ s, ‖M i‖ * ‖ξ i‖ :=
+      Finset.sum_nonneg fun i _ ↦ mul_nonneg (norm_nonneg _) (norm_nonneg _)
+    have h2 : ‖((∑ i ∈ s, ‖M i‖ * ‖ξ i‖ : ℝ) : ℂ)‖ = ∑ i ∈ s, ‖M i‖ * ‖ξ i‖ := by
+      rw [Complex.norm_real, Real.norm_of_nonneg hnn]
+    have h1 := hB (s.map ⟨z, hinj⟩) (U s)
+    rw [hsum, h2] at h1
+    exact h1.trans ((mul_le_mul_of_nonneg_right (le_abs_self B) (norm_nonneg _)).trans
+      (mul_le_mul_of_nonneg_left (hUnorm s) (abs_nonneg B)))
+  exact summable_of_sum_le (fun i ↦ mul_nonneg (norm_nonneg _) (norm_nonneg _)) hbound
+
+/-- Paper: Theorem 10.3.2.1(1), pp. 453–455. What the recorded gap
+`spectralStripConvolution_traceCauchy_compact_block_series` of `Sec3` (#7241) forces at width
+zero and Sobolev order two. Take zeros `z i` of one angular type `ω` whose heights are pairwise
+at least one apart. If the block traces are summable after every compact insertion, then the
+Mellin transform of the test at each of these zeros, times the square root of the true inverse
+Gram diagonal at it (from its two neighbouring zeros on the same component), is summable over
+the family. This is almost the converse of the sufficient condition
+`spectralStripConvolution_finiteGram_bound_iff_trueGaps`, whose series takes the maximum of the
+Mellin transform on a circle around each zero and runs over all zeros.
+The proof inserts compact operators `h ↦ ∑ βᵢ ⟪yᵢ, h⟫ vᵢ`: `yᵢ` is the normalised basis vector at
+`z i`, and `vᵢ` the class of a hat of half-width one half around its height. The family is first
+split by the parity of the position of each zero among the zeros of the component, so that no two
+zeros in one part are neighbours and their basis vectors are orthogonal; Banach–Steinhaus then
+bounds the partial sums.
+Reconstruction: The paper does not state this. It is a consequence of the project's formulation
+of the gap, not a proof of the gap, and it is not known whether the gap holds. -/
+theorem spectralStripConvolution_compact_block_series_forces_trueGaps
+    (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (hχ : IsSpectralBasepointChoice χ)
+    (φ : BruhatCompactSupport C𝔽) (x : J₀(χ) → H₀) (Λ : J₀(χ) → StrongDual ℂ H₀)
+    (hb : IsSpectralMarkushevichBasis x Λ)
+    (hj : ∀ j, spectralSobolevDualEmbedding F a hStrip(hα₀) hs₀(hs₂) (Λ j) =
+      (spectralStripJet_memLp χ hα₀ hs₀(hs₂) j).toLp (raw(χ, j)))
+    (hgap : ∀ U : compactOperator (RingHom.id ℂ) H₀ H₀,
+      Summable (fun z : Z(χ, 0) ↦ ∑ m : Fin (N(χ, 0, 2, z)), Λ (jet(z, m))
+        (spectralConvolution (F := F) a hStrip(hα₀) hs₀(hs₂) φ (U.val (x (jet(z, m)))))))
+    {ι : Type*} (z : ι → Z(χ, 0)) (ω : PontryaginDual C₁) (hω : ∀ i, (z i).val.1 = ω)
+    (hsep : Pairwise fun i k ↦ 1 ≤ |(z i).val.2.2 - (z k).val.2.2|) :
+    Summable (fun i ↦ ‖mellin(φ, χ, z i)‖ *
+      Real.sqrt (spectralLineTrueGramDiagonal χ (spectralLineZeroJet χ (z i)))) := by
+  classical
+  -- The heights as points of the zero set of the component.
+  have hmem (i : ι) : (z i).val.2.2 ∈ spectralLineZeroOrdinates (χ ω) a := by
+    have h := (spectralStripJet_data_line_two χ (spectralLineZeroJet χ (z i))).2.2
+    rw [← hω i]
+    exact h
+  let p (i : ι) : spectralLineZeroOrdinates (χ ω) a := ⟨(z i).val.2.2, hmem i⟩
+  let ξ (i : ι) : H₀ := x (spectralLineZeroJet χ (z i))
+  have hlift (i : ι) : ((Θ₀).quotientEquivOrthogonal (ξ i)).val =
+      lineTwoCandidate (χ ω) c𝔽 (p i).val (Order.pred (p i)).val (Order.succ (p i)).val :=
+    lineTwo_section_candidate a hα₀ hStrip(hα₀) hs₀(hs₂) χ hχ x Λ hb hj _ (hω i) (p i) rfl
+  -- Basis vectors at zeros that are not neighbours are orthogonal.
+  have hfar (i k : ι) (hik : p i < p k) (hadj : Order.succ (p i) ≠ p k) :
+      ⟪ξ i, ξ k⟫_ℂ = 0 := by
+    have hnmax : ¬IsMax (p i) := hik.not_isMax
+    have h1 : Order.succ (p i) < p k := lt_of_le_of_ne (Order.succ_le_of_lt hik) hadj
+    change ⟪(Θ₀).quotientEquivOrthogonal (ξ i), (Θ₀).quotientEquivOrthogonal (ξ k)⟫_ℂ = 0
+    rw [Submodule.coe_inner, hlift, hlift]
+    exact lineTwoCandidate_inner_eq_zero (χ ω) (Subtype.coe_le_coe.mpr (Order.pred_le (p i)))
+      (Subtype.coe_lt_coe.mpr (Order.lt_succ_of_not_isMax hnmax))
+      (Subtype.coe_le_coe.mpr (Order.le_pred_of_lt h1))
+      (Subtype.coe_le_coe.mpr (Order.pred_le (p k))) (Subtype.coe_le_coe.mpr (Order.le_succ (p k)))
+  -- Thin by the parity of the position among the zeros of the component.
+  rcases isEmpty_or_nonempty ι with hι | ⟨⟨i₀⟩⟩
+  · exact summable_empty
+  let P (i : ι) : Prop := Even (toZ (p i₀) (p i))
+  have hadj (u v : ι) (huv : p u < p v) (hP : P u ↔ P v) : Order.succ (p u) ≠ p v := fun h ↦ by
+    have h1 := toZ_succ_of_not_isMax (i0 := p i₀) huv.not_isMax
+    rw [h] at h1
+    have h2 : P v ↔ ¬P u := by
+      simp only [P]
+      rw [h1, Int.even_add_one]
+    tauto
+  have horth (i k : ι) (hik : i ≠ k) (hP : P i ↔ P k) : ⟪ξ i, ξ k⟫_ℂ = 0 := by
+    have hne : p i ≠ p k := fun h ↦ by
+      have hs : 1 ≤ |(z i).val.2.2 - (z k).val.2.2| := hsep hik
+      have h' : (z i).val.2.2 = (z k).val.2.2 := congrArg Subtype.val h
+      rw [h', sub_self, abs_zero] at hs
+      norm_num at hs
+    rcases lt_or_gt_of_ne hne with h | h
+    · exact hfar i k h (hadj i k h hP)
+    · rw [← inner_conj_symm, hfar k i h (hadj k i h hP.symm), map_zero]
+  have hclass (S : Set ι) (hS : ∀ i ∈ S, ∀ k ∈ S, P i ↔ P k) :
+      Summable (fun i : S ↦ ‖mellin(φ, χ, z i)‖ * ‖ξ i‖) :=
+    lineTwo_gap_forces_of_orthogonal a χ φ x Λ hb hj hgap (fun i : S ↦ z i) ω (fun i ↦ hω i)
+      (fun i k hik ↦ hsep fun h ↦ hik (Subtype.ext h))
+      (fun i k hik ↦ horth i k (fun h ↦ hik (Subtype.ext h)) (hS i i.2 k k.2))
+  have hsum : Summable (fun i ↦ ‖mellin(φ, χ, z i)‖ * ‖ξ i‖) :=
+    summable_subtype_and_compl.mp ⟨hclass {i | P i} fun i hi k hk ↦ iff_of_true hi hk,
+      hclass {i | P i}ᶜ fun i hi k hk ↦ iff_of_false hi hk⟩
+  -- The norm of a basis vector is `(c π)^{-1/2}` times the square root of the Gram diagonal.
+  have hκ : 0 < Real.sqrt ((c𝔽 * Real.pi)⁻¹) :=
+    Real.sqrt_pos.mpr (inv_pos.mpr (mul_pos lineTwoScalar_pos Real.pi_pos))
+  have hnorm (i : ι) : ‖ξ i‖ = Real.sqrt ((c𝔽 * Real.pi)⁻¹) *
+      Real.sqrt (spectralLineTrueGramDiagonal χ (spectralLineZeroJet χ (z i))) := by
+    rw [← Real.sqrt_mul (inv_nonneg.mpr (mul_pos lineTwoScalar_pos Real.pi_pos).le),
+      ← lineTwo_basis_norm_sq a χ hχ x Λ hb hj,
+      Real.sqrt_sq (norm_nonneg _)]
+  refine (hsum.mul_left (Real.sqrt ((c𝔽 * Real.pi)⁻¹))⁻¹).congr fun i ↦ ?_
+  rw [hnorm, mul_left_comm, inv_mul_cancel_left₀ hκ.ne']
+
+end GapForcesTrueGaps
 
 end RiemannMasullo.Isolated
