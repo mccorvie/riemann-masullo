@@ -1,6 +1,8 @@
 module
 
 import Mathlib.Geometry.Manifold.PartitionOfUnity
+import RiemannMasullo.AppC_LCTVS.Sec3a_part2
+import RiemannMasullo.Ch10_TraceSpectral.Sec4a
 import RiemannMasullo.Ch10_TraceSpectral.Sec4b_ProjectedKernels
 public import RiemannMasullo.Ch12_TraceGeometric.Sec5
 
@@ -332,5 +334,190 @@ theorem exists_projectiveKernel_stripTestAction_spectralProjection_iff_support_i
   simp at hx
 
 end KernelLocalization
+
+/-- Paper: (12.4.1.8)–(12.4.1.10), pp. 516–517, and (12.5.1.4), p. 520.
+For two separated masks around the convolution, the projected trace differs from the
+outer-mask trace by a pairing of the missing inner mask with the fixed projected convolution.
+Reconstruction: The hypotheses express preservation of theta by convolution and separation
+of the outer commutator from the inner transition. This is the trace identity on one width. -/
+theorem separatedCutoff_trace_projectedConvolution {H : Type*}
+    [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (P C M B : H →L[ℂ] H) (hP : P * P = P) (hPCP : P * (C * P) = P * C)
+    (hCP : IsNuclearOperator (C * P)) (hMC : IsNuclearOperator (M * C - C * M))
+    (hBC : IsNuclearOperator (B * C - C * B))
+    (hseparated : (M * C - C * M) * B = M * C - C * M) :
+    ∃ (hPC : IsNuclearOperator (P * C)) (hT : IsNuclearOperator (M * C * B * P)),
+      hilbertTrace ⟨_, hT⟩ =
+        hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left M ⟨_, hCP⟩⟩ -
+        hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left (M * (1 - B)) ⟨_, hPC⟩⟩ := by
+  let left (A : H →L[ℂ] H) (T : nuclearEndomorphisms H) : nuclearEndomorphisms H :=
+    ⟨A * T.val, mul_mem_nuclearEndomorphisms_left A T⟩
+  let right (T : nuclearEndomorphisms H) (A : H →L[ℂ] H) : nuclearEndomorphisms H :=
+    ⟨T.val * A, mul_mem_nuclearEndomorphisms_right A T⟩
+  let CP : nuclearEndomorphisms H := ⟨C * P, hCP⟩
+  let PC := left P CP
+  have hPC : PC.val = P * C := hPCP
+  have h_single (A : H →L[ℂ] H) (T : nuclearEndomorphisms H)
+      (hT : T.val = C * A * P) : hilbertTrace T = hilbertTrace (left A PC) := by
+    have hTP : right T P = T := Subtype.ext (by
+      change T.val * P = T.val
+      rw [hT, mul_assoc (C * A), hP])
+    have hPT : left P T = right (right PC A) P := Subtype.ext (by
+      change P * T.val = PC.val * A * P
+      rw [hT, hPC]
+      simp only [mul_assoc])
+    have hPPC : left P (right PC A) = right PC A := Subtype.ext (by
+      change P * (PC.val * A) = PC.val * A
+      rw [hPC, ← mul_assoc, ← mul_assoc, hP])
+    calc
+      hilbertTrace T = hilbertTrace (right T P) := congrArg hilbertTrace hTP.symm
+      _ = hilbertTrace (left P T) := (spectralRestriction_cyclic P T).symm
+      _ = hilbertTrace (right (right PC A) P) := congrArg hilbertTrace hPT
+      _ = hilbertTrace (left P (right PC A)) := (spectralRestriction_cyclic P _).symm
+      _ = hilbertTrace (right PC A) := congrArg hilbertTrace hPPC
+      _ = hilbertTrace (left A PC) := (spectralRestriction_cyclic A PC).symm
+  let MC : nuclearEndomorphisms H := ⟨M * C - C * M, hMC⟩
+  let BC : nuclearEndomorphisms H := ⟨B * C - C * B, hBC⟩
+  let T_M := left M CP - right MC P
+  let T_MB := left (M * B) CP - right (left M BC + right MC B) P
+  have hM : T_M.val = C * M * P := by
+    change M * (C * P) - (M * C - C * M) * P = C * M * P
+    noncomm_ring
+  have hMB : T_MB.val = C * (M * B) * P := by
+    change (M * B) * (C * P) - (M * (B * C - C * B) + (M * C - C * M) * B) * P =
+      C * (M * B) * P
+    noncomm_ring
+  let T := T_MB + (left M CP - T_M)
+  have hT : T.val = M * C * B * P := by
+    change T_MB.val + (M * (C * P) - T_M.val) = M * C * B * P
+    rw [hMB, hM]
+    calc
+      _ = C * (M * B) * P + ((M * C - C * M) * B) * P := by
+        rw [hseparated]
+        noncomm_ring
+      _ = _ := by noncomm_ring
+  have hsub : left (M * B) PC - left M PC = -left (M * (1 - B)) PC := Subtype.ext (by
+    change (M * B) * PC.val - M * PC.val = -(M * (1 - B) * PC.val)
+    noncomm_ring)
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := H)
+  have hcalc : hilbertTrace T =
+      hilbertTrace (left M CP) - hilbertTrace (left (M * (1 - B)) PC) := by
+    have ht : hilbertTrace T =
+        hilbertTrace T_MB + (hilbertTrace (left M CP) - hilbertTrace T_M) := by
+      simp only [← htr, T, map_add, map_sub]
+    have hdiff : hilbertTrace (left (M * B) PC) - hilbertTrace (left M PC) =
+        -hilbertTrace (left (M * (1 - B)) PC) := by
+      simp only [← htr, ← map_sub, ← map_neg, hsub]
+    rw [ht, h_single _ _ hMB, h_single _ _ hM]
+    linear_combination hdiff
+  refine ⟨hPC ▸ PC.property, hT ▸ T.property, ?_⟩
+  exact (congrArg hilbertTrace (Subtype.ext hT.symm)).trans
+    (hcalc.trans (congrArg (fun N ↦ hilbertTrace (left M CP) - hilbertTrace N)
+      (Subtype.ext (by change _ * PC.val = _ * (P * C); rw [hPC]))))
+
+section SeparatedCutoffConvergence
+
+open Filter
+open scoped Topology
+
+private theorem separatedCutoff_trace_left_tendsto {H : Type*}
+    [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (A : ℕ → H →L[ℂ] H) (B : H →L[ℂ] H) (T : nuclearEndomorphisms H)
+    (hA : ∀ x, Tendsto (fun n ↦ A n x) atTop (𝓝 (B x))) :
+    Tendsto (fun n ↦ hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left (A n) T⟩) atTop
+      (𝓝 (hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left B T⟩)) := by
+  let L (S : H →L[ℂ] H) : nuclearEndomorphisms H :=
+    ⟨S * T.val, mul_mem_nuclearEndomorphisms_left S T⟩
+  let S : schattenClass H H 1 le_rfl :=
+    ⟨T.val, (mem_traceClassOperators_iff_isNuclearOperator T.val).mpr T.property⟩
+  obtain ⟨hseq, hlim, hnorm⟩ := tendsto_schattenNorm_comp_left S A B hA
+  have htraceNorm : Tendsto (fun n ↦ traceNorm (L (A n) - L B)) atTop (𝓝 0) := by
+    apply hnorm.congr
+    intro n
+    exact schattenNorm_one_eq_traceNorm (L (A n) - L B)
+  apply tendsto_iff_norm_sub_tendsto_zero.mpr
+  refine squeeze_zero (fun _ ↦ norm_nonneg _) (fun n ↦ ?_) htraceNorm
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := H)
+  change ‖hilbertTrace (L (A n)) - hilbertTrace (L B)‖ ≤ _
+  rw [← htr _, ← htr _, ← map_sub, htr]
+  exact norm_hilbertTrace_le _
+
+/-- Paper: (12.4.1.8)–(12.4.1.10), pp. 516–517, and (12.5.1.4), p. 520.
+The single-width projected trace converges along any simultaneous exhaustion
+by separated cutoffs. The strong limits only concern the two multipliers. -/
+theorem separatedCutoff_trace_projectedConvolution_tendsto {H : Type*}
+    [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (P C : H →L[ℂ] H) (M B : ℕ → H →L[ℂ] H)
+    (hP : P * P = P) (hPCP : P * (C * P) = P * C) (hCP : IsNuclearOperator (C * P))
+    (hMC : ∀ n, IsNuclearOperator (M n * C - C * M n))
+    (hBC : ∀ n, IsNuclearOperator (B n * C - C * B n))
+    (hseparated : ∀ n, (M n * C - C * M n) * B n = M n * C - C * M n)
+    (hM : ∀ x, Tendsto (fun n ↦ M n x) atTop (𝓝 x))
+    (hB : ∀ x, Tendsto (fun n ↦ B n x) atTop (𝓝 x))
+    (hMnorm : ∀ n, ‖M n‖ ≤ 1) :
+    ∃ hT : ∀ n, IsNuclearOperator (M n * C * B n * P),
+      Tendsto (fun n ↦ hilbertTrace ⟨_, hT n⟩) atTop (𝓝 (hilbertTrace ⟨_, hCP⟩)) := by
+  let CP : nuclearEndomorphisms H := ⟨C * P, hCP⟩
+  have hPC : IsNuclearOperator (P * C) :=
+    hPCP ▸ mul_mem_nuclearEndomorphisms_left P CP
+  let PC : nuclearEndomorphisms H := ⟨P * C, hPC⟩
+  choose hPC' hT heq using fun n ↦
+    separatedCutoff_trace_projectedConvolution P C (M n) (B n) hP hPCP hCP
+      (hMC n) (hBC n) (hseparated n)
+  refine ⟨hT, ?_⟩
+  have hOut := separatedCutoff_trace_left_tendsto M 1 CP hM
+  have hIn : ∀ x, Tendsto (fun n ↦ (M n * (1 - B n)) x) atTop (𝓝 ((0 : H →L[ℂ] H) x)) := by
+    intro x
+    simp only [zero_apply]
+    have hg : Tendsto (fun n ↦ (1 - B n) x) atTop (𝓝 0) := by
+      simpa using (tendsto_const_nhds (x := x)).sub (hB x)
+    apply tendsto_zero_iff_norm_tendsto_zero.mpr
+    refine squeeze_zero (fun _ ↦ norm_nonneg _) (fun n ↦ ?_)
+      (tendsto_zero_iff_norm_tendsto_zero.mp hg)
+    change ‖M n ((1 - B n) x)‖ ≤ ‖(1 - B n) x‖
+    exact ((M n).le_opNorm _).trans (mul_le_of_le_one_left (norm_nonneg _) (hMnorm n))
+  have hErr := separatedCutoff_trace_left_tendsto (fun n ↦ M n * (1 - B n)) 0 PC hIn
+  have hone : (⟨_, mul_mem_nuclearEndomorphisms_left (1 : H →L[ℂ] H) CP⟩ :
+      nuclearEndomorphisms H) = CP := Subtype.ext (one_mul _)
+  rw [hone] at hOut
+  have hzero : (⟨_, mul_mem_nuclearEndomorphisms_left (0 : H →L[ℂ] H) PC⟩ :
+      nuclearEndomorphisms H) = 0 := Subtype.ext (zero_mul _)
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := H)
+  rw [hzero, ← htr 0, map_zero] at hErr
+  simpa only [heq, sub_zero] using hOut.sub hErr
+
+local notation "StripSpace(" α ", " s ")" =>
+  CompactIntervalSobolev μ𝔽 (logIdeleClassNorm F) (-α) α s
+
+/-- Paper: (12.5.1.4), p. 520. On the actual weighted strip space, the separated
+two-cutoff traces of convolution after spectral projection tend to its uncut trace.
+The commutator and separation assumptions concern the cutoff operators. -/
+theorem separatedCutoff_stripTestAction_trace_tendsto (a : ℝ) {α s : ℝ}
+    (hα : 0 ≤ α) (hs : 0 ≤ s) (φ : BruhatCompactSupport C𝔽)
+    (M B : ℕ → StripSpace(α, s) →L[ℂ] StripSpace(α, s)) :
+    let C : StripSpace(α, s) →L[ℂ] StripSpace(α, s) :=
+      hardySobolevTestAction μ𝔽 m𝔽 (-α) α s ((neg_nonpos.mpr hα).trans hα) hs φ
+    let P := spectralProjection (F := F) a hα hs
+    (∀ n, IsNuclearOperator (M n * C - C * M n)) →
+    (∀ n, IsNuclearOperator (B n * C - C * B n)) →
+    (∀ n, (M n * C - C * M n) * B n = M n * C - C * M n) →
+    (∀ x, Tendsto (fun n ↦ M n x) atTop (𝓝 x)) →
+    (∀ x, Tendsto (fun n ↦ B n x) atTop (𝓝 x)) →
+    (∀ n, ‖M n‖ ≤ 1) →
+    ∃ (hCP : IsNuclearOperator (C * P)) (hT : ∀ n, IsNuclearOperator (M n * C * B n * P)),
+      Tendsto (fun n ↦ hilbertTrace ⟨_, hT n⟩) atTop (𝓝 (hilbertTrace ⟨_, hCP⟩)) := by
+  intro C P hMC hBC hseparated hM hB hMnorm
+  have hP : P * P = P := by
+    dsimp only [P, spectralProjection]
+    exact Submodule.isIdempotentElem_starProjection _
+  have hPCP : P * (C * P) = P * C :=
+    spectralProjection_convolution_spectralProjection (F := F) a hα hs φ
+  have hCP : IsNuclearOperator (C * P) :=
+    (kernelLocalization_nuclear_iff hα hs _).mp
+      (stripTestAction_spectralProjection_has_projectiveKernel a hα hs φ)
+  exact ⟨hCP, separatedCutoff_trace_projectedConvolution_tendsto P C M B hP hPCP hCP
+    hMC hBC hseparated hM hB hMnorm⟩
+
+end SeparatedCutoffConvergence
 
 end RiemannMasullo.Isolated
