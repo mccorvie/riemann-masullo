@@ -114,11 +114,12 @@ theorem toLp_reflectedRow_eq_zero_of_lt {b ψ : ℝ → ℂ} {a M : ℝ} (hb : �
   rw [reflectedRow_eq_zero_of_lt hb hψ hu]
   exact (Lp.coeFn_zero ℂ 2 volume).symm
 
-/-- Paper: Theorem 12.4.1.1, pp. 515–519. A pointwise Peetre comparison of the reflected-weight
-row energy. Let `s ≥ 0` and `w_s(t) = intervalSobolevDensity 0 0 s t = (1 + t²)^{s/2}`. There is
+/-- Paper: Theorem 12.4.1.1, pp. 515–519. The Peetre comparison of the row energy, integrated.
+Let `s ≥ 0` and `w_s(t) = intervalSobolevDensity 0 0 s t = (1 + t²)^{s/2}`. There is
 `C ≥ 0` such that for every centre `u` and every `g` with
 `t ↦ (1 + (t - u)²)^{(s+2)/2} ‖g t‖²` integrable,
-`∫ w_s(t) ‖g t‖² (w_s(t)⁻¹ - w_s(u)⁻¹)² dt ≤ C (1 + u²)^{-(s+2)/2} ∫ (1 + (t - u)²)^{(s+2)/2} ‖g t‖² dt`,
+`∫ w_s(t) ‖g t‖² (w_s(t)⁻¹ - w_s(u)⁻¹)² dt ≤
+C (1 + u²)^{-(s+2)/2} ∫ (1 + (t - u)²)^{(s+2)/2} ‖g t‖² dt`,
 the left integrand being integrable. This is the weighted norm of `g / w_s - g / w_s(u)`, the row
 of the projection defect after the band vector `g / w_s(u)` is subtracted. -/
 theorem exists_integral_weight_mul_sq_norm_mul_sq_inv_sub_le {s : ℝ} (hs : 0 ≤ s) :
@@ -177,7 +178,8 @@ local notation "Jₛ" => SIdeleQuotient F S
 local notation "circleToComplex" => (⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ)
 local notation "mₛ" => sIdeleQuotientNorm F S
 local notation "hmₛ" => (isProperMap_sIdeleQuotientNorm F S).continuous
-local notation "chartₛ(" χ ")" => quasiCharacterNormTwist (G := Jₛ) mₛ hmₛ ((circleToComplex).comp χ)
+local notation "chartₛ(" χ ")" =>
+  quasiCharacterNormTwist (G := Jₛ) mₛ hmₛ ((circleToComplex).comp χ)
 local notation "phase(" χ ")" => fun ξ : ℝ ↦
   sLocalRhoFactor (chartₛ(χ) ((1 / 2 : ℂ) - ((2 * Real.pi * ξ : ℝ) : ℂ) * Complex.I))
 
@@ -366,7 +368,8 @@ theorem integrable_and_sq_norm_eq_integral_of_ae_eq_logLift {s : ℝ}
     rw [hc_def, Measure.real, h, ENNReal.toReal_top] at hc
     exact lt_irrefl _ hc
   let w : ℝ → ℝ≥0 := fun t ↦ ((1 + t ^ 2) ^ (s / 2) : ℝ).toNNReal
-  have hw : Measurable w := (by fun_prop : Measurable fun t : ℝ ↦ (1 + t ^ 2) ^ (s / 2)).real_toNNReal
+  have hw : Measurable w :=
+    (by fun_prop : Measurable fun t : ℝ ↦ (1 + t ^ 2) ^ (s / 2)).real_toNNReal
   have hwR (t : ℝ) : (w t : ℝ) = (1 + t ^ 2) ^ (s / 2) := Real.coe_toNNReal _ (by positivity)
   have hνR : νR(s) = (volume : Measure ℝ).withDensity (fun t ↦ (w t : ℝ≥0∞)) := by
     simp only [intervalSobolevMeasure, intervalSobolevDensity_zero_zero, Bool.false_eq_true,
@@ -630,7 +633,8 @@ vector `p_u` may be subtracted (`norm_one_sub_starProjection_apply_le`), and
 `‖R J* r_u‖ ≤ ‖J* r_u - p_u‖_{W(s)}`. Normalizing the weight at the centre `u` of the row,
 `p_u = w_s(u)⁻¹ Ls G_u` with `G_u = U* φ_u` in `L²((1 + t²)^{s/2} dt)` (a band vector by
 `weightedLift_reflected_mem_sLocalFullPWSobolev`), the difference is the weighted lift of
-`g_u (w_s⁻¹ - w_s(u)⁻¹)`, `g_u = U* φ_u`, since `J*` divides by `w_s` (here `w_s(t) = (1 + t²)^{s/2}`).
+`g_u (w_s⁻¹ - w_s(u)⁻¹)`, `g_u = U* φ_u`, since `J*` divides by `w_s`
+(here `w_s(t) = (1 + t²)^{s/2}`).
 Its `W(s)` norm squared is `∫ w_s ‖g_u‖² (w_s⁻¹ - w_s(u)⁻¹)²`, which the Peetre bound of
 `exists_sq_inv_intervalSobolevDensity_sub_inv_mul_le` and the uniform centred moments of
 `reflected_symm_row_exists_integral_peetre_mul_sq_norm_le` bound by `C (1 + u²)^{-(s+2)/2}`.
