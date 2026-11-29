@@ -516,6 +516,15 @@ private theorem integralKernelOperator_adjoint (a : Lp ℂ 2 (μ.prod μ)) :
       filter_upwards [integralKernelOperator_apply μ a f] with x hx
       rw [hx.2, mul_comm, ← integral_const_mul]
 
+/-- A kernel that is almost everywhere the conjugate transpose of another
+kernel defines the adjoint integral operator. -/
+theorem integralKernelOperator_eq_adjoint_of_ae {a c : Lp ℂ 2 (μ.prod μ)}
+    (hc : (c : X × X → ℂ) =ᵐ[μ.prod μ] fun p ↦ conj (a p.swap)) :
+    (integralKernelOperator μ c).val = (integralKernelOperator μ a).val.adjoint := by
+  obtain ⟨b, hb, hadj⟩ := integralKernelOperator_adjoint μ a
+  rw [show c = b from Lp.ext (hc.trans hb.symm)]
+  exact hadj
+
 omit [T2Space X] [BorelSpace X] [Measure.InnerRegular μ] in
 /-- The conjugate of almost every row gives an L² vector whose inner product with
 an input vector computes the kernel integral. -/
