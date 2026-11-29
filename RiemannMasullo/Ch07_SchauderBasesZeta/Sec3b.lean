@@ -10360,4 +10360,2444 @@ theorem sLocalGammaOrbitalQuotient_dual_basis (ω : PontryaginDual J₁(S))
 
 end ArchimedeanPoles
 
+section NormCharacterZeta
+
+/-! ### The zeta function at the norm character
+
+The measure comparison behind `Z_S(g, |·|) = c_S ∫ g dν_S`
+(`sLocalIdelicZFunction_norm_eq_integral`), and the vanishing of principal values at zero
+(`sAdelePrincipalValue_apply_eq_zero`). Both were private lemmas of `Sec3b_Printed.lean`,
+which uses them still, and the trivial character of Theorem 7.3.3.4 needs them here. The
+measure comparison is copied from `Ch12_TraceGeometric/Sec4.lean` (`sLocalTrace_measure_density`,
+`sLocalTrace_integral_units`, `sLocalTrace_nonunits_null`), and the archimedean Haar lemma from
+`AppA_AlgebraicNT/Sec3.lean`. -/
+
+open Classical MeasureTheory
+open scoped ENNReal TensorProduct
+
+local notation "Aₛ" => SAdeleRing F S
+local notation "Iₛ" => (SAdeleRing F S)ˣ
+local notation "modS(" x ")" => ((∏ w : InfinitePlace F, ‖(x : Aₛ).1 w‖ ^ w.mult) *
+  ∏ v : S, ‖(x : Aₛ).2 v‖)
+local notation "normS(" x ")" => (((sIdeleNorm F S x).val : ℝ))
+local notation "νₛ" => sAdditiveTamagawaMeasure F S
+local notation "μₛ" => sMultiplicativeTamagawaMeasure F S
+local notation "cS" => (∏ v ∈ S, (v.asIdeal.absNorm : ℝ) / ((v.asIdeal.absNorm : ℝ) - 1))
+
+attribute [local instance] instMeasurableSpaceSAdeleRing
+
+-- These two instances keep the names they had in `Sec3b_Printed.lean`, from which they were
+-- moved, so that the move changes no signature.
+local instance sec3bP_msCompletion (w : InfinitePlace F) : MeasurableSpace w.Completion := borel _
+local instance sec3bP_msAdic (v : HeightOneSpectrum (𝓞 F)) : MeasurableSpace (v.adicCompletion F) :=
+  borel _
+
+/-- The archimedean additive Tamagawa factors are additive Haar measures. -/
+private theorem normZeta_infAddHaar (v : InfinitePlace F) :
+    (infiniteLocalAdditiveTamagawaMeasure F v).IsAddHaarMeasure := by
+  let : BorelSpace v.Completion := ⟨rfl⟩
+  by_cases h : v.IsReal
+  · rw [infiniteLocalAdditiveTamagawaMeasure, dite_eq_left h]
+    exact (InfinitePlace.Completion.ringEquivRealOfIsReal h).symm.toAddEquiv.isAddHaarMeasure_map
+      volume (InfinitePlace.Completion.isometryEquivRealOfIsReal h).symm.continuous
+      (InfinitePlace.Completion.isometryEquivRealOfIsReal h).continuous
+  · let hc := InfinitePlace.not_isReal_iff_isComplex.mp h
+    rw [infiniteLocalAdditiveTamagawaMeasure, dite_eq_right h]
+    have : (2 • (volume : Measure ℂ)).IsAddHaarMeasure := by
+      rw [show 2 • (volume : Measure ℂ) = (2 : ℝ≥0∞) • volume by simp [two_smul]]
+      exact Measure.IsAddHaarMeasure.smul (μ := (volume : Measure ℂ)) (by norm_num) (by simp)
+    exact (InfinitePlace.Completion.ringEquivComplexOfIsComplex hc).symm.toAddEquiv.isAddHaarMeasure_map _
+      (InfinitePlace.Completion.isometryEquivComplexOfIsComplex hc).symm.continuous
+      (InfinitePlace.Completion.isometryEquivComplexOfIsComplex hc).continuous
+
+/-- The lower integral of a product of coordinate functions over a product measure on
+`n` coordinates is the product of the lower integrals. -/
+private theorem normZeta_lintegral_fin {n : ℕ} {E : Fin n → Type*}
+    {mE : ∀ i, MeasurableSpace (E i)} {μ : (i : Fin n) → Measure (E i)} [∀ i, SigmaFinite (μ i)]
+    (f : (i : Fin n) → E i → ℝ≥0∞) (hf : ∀ i, Measurable (f i)) :
+    ∫⁻ x, ∏ i, f i (x i) ∂(Measure.pi μ) = ∏ i, ∫⁻ x, f i x ∂(μ i) := by
+  induction n with
+  | zero => simp
+  | succ n n_ih =>
+      rw [← ((measurePreserving_piFinSuccAbove μ 0).symm).lintegral_comp_emb
+        (MeasurableEquiv.measurableEmbedding _), Fin.prod_univ_succAbove _ 0]
+      have hfun : (fun p ↦ ∏ i, f i ((MeasurableEquiv.piFinSuccAbove E 0).symm p i)) =
+          fun p ↦ f 0 p.1 * ∏ j : Fin n, f (Fin.succAbove 0 j) (p.2 j) := by
+        funext p
+        rw [Fin.prod_univ_succAbove _ 0]
+        exact congrArg₂ (· * ·) (congrArg (f 0) (Fin.insertNth_apply_same 0 p.1 p.2))
+          (Finset.prod_congr rfl fun j _ ↦ congrArg _ (Fin.insertNth_apply_succAbove 0 p.1 p.2 j))
+      rw [hfun, lintegral_prod_mul (f := f 0) (g := fun x : (j : Fin n) → E (Fin.succAbove 0 j) ↦
+          ∏ j : Fin n, f (Fin.succAbove 0 j) (x j))
+        (hf 0).aemeasurable (Finset.measurable_prod _ fun j _ ↦
+          (hf (Fin.succAbove 0 j)).comp (measurable_pi_apply j)).aemeasurable,
+        n_ih (fun j ↦ f (Fin.succAbove 0 j)) (fun j ↦ hf _)]
+
+/-- The lower integral of a product of coordinate functions over a finite product measure
+is the product of the lower integrals. -/
+private theorem normZeta_lintegral_pi {ι : Type*} [Fintype ι]
+    {E : ι → Type*} {mE : ∀ i, MeasurableSpace (E i)} {μ : (i : ι) → Measure (E i)}
+    [∀ i, SigmaFinite (μ i)] (f : (i : ι) → E i → ℝ≥0∞) (hf : ∀ i, Measurable (f i)) :
+    ∫⁻ x, ∏ i, f i (x i) ∂(Measure.pi μ) = ∏ i, ∫⁻ x, f i x ∂(μ i) := by
+  let e := (Fintype.equivFin ι).symm
+  rw [← (measurePreserving_piCongrLeft _ e).lintegral_comp_emb
+    (MeasurableEquiv.measurableEmbedding _)]
+  simp_rw [← e.prod_comp, MeasurableEquiv.coe_piCongrLeft, Equiv.piCongrLeft_apply_apply]
+  exact normZeta_lintegral_fin (fun i ↦ f (e i)) (fun i ↦ hf (e i))
+
+/-- A finite product of measures with densities is the product measure with the
+product density. -/
+private theorem normZeta_pi_withDensity {ι : Type*} [Fintype ι]
+    {E : ι → Type*} {mE : ∀ i, MeasurableSpace (E i)} (μ : (i : ι) → Measure (E i))
+    [∀ i, SigmaFinite (μ i)] (f : (i : ι) → E i → ℝ≥0∞) (hf : ∀ i, Measurable (f i))
+    [∀ i, SigmaFinite ((μ i).withDensity (f i))] :
+    Measure.pi (fun i ↦ (μ i).withDensity (f i)) =
+      (Measure.pi μ).withDensity (fun x ↦ ∏ i, f i (x i)) := by
+  refine Measure.pi_eq fun s hs ↦ ?_
+  rw [withDensity_apply _ (MeasurableSet.univ_pi hs), Measure.restrict_pi_pi,
+    normZeta_lintegral_pi f hf]
+  exact Finset.prod_congr rfl fun i _ ↦ (withDensity_apply _ (hs i)).symm
+
+/-- The pushforward of multiplicative Tamagawa measure to the invertible locus has density
+c_S divided by the product norm against additive measure restricted to that locus. -/
+private theorem normZeta_measure_density :
+    (μₛ).map (Units.val : Iₛ → Aₛ) =
+      ((νₛ).restrict (range (Units.val : Iₛ → Aₛ))).withDensity
+        (fun z ↦ ENNReal.ofReal (cS / modS(z))) := by
+  let (v : S) : ProperSpace (v.val.adicCompletion F) := properSpace_adicCompletion v.val
+  let (w : InfinitePlace F) : SecondCountableTopology w.Completion :=
+    (InfinitePlace.Completion.isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
+  let (w : InfinitePlace F) : MeasurableSpace w.Completion := borel _
+  let (v : S) : MeasurableSpace (v.val.adicCompletion F) := borel _
+  let (v : S) : MeasurableSpace (v.val.adicCompletion F)ˣ := borel _
+  let (w : InfinitePlace F) : BorelSpace w.Completion := ⟨rfl⟩
+  let (v : S) : BorelSpace (v.val.adicCompletion F) := ⟨rfl⟩
+  let (w : InfinitePlace F) : BorelSpace w.Completionˣ := borelSpace_units_of_continuousInv₀ _
+  let (v : S) : BorelSpace (v.val.adicCompletion F)ˣ := ⟨rfl⟩
+  let (w : InfinitePlace F) : SecondCountableTopology w.Completionˣ :=
+    Units.isEmbedding_val₀.secondCountableTopology
+  let (v : S) : SecondCountableTopology (v.val.adicCompletion F)ˣ :=
+    Units.isEmbedding_val₀.secondCountableTopology
+  let (w : InfinitePlace F) : LocallyCompactSpace w.Completionˣ :=
+    (IsOpenUnits.isOpenEmbedding_unitsVal (M := w.Completion)).locallyCompactSpace
+  let (w : InfinitePlace F) : (infiniteLocalMultiplicativeTamagawaMeasure F w).IsHaarMeasure :=
+    infiniteLocalMultiplicativeTamagawaMeasure_haar F w
+  let (v : S) : (finiteLocalMultiplicativeTamagawaMeasure F v.val).IsHaarMeasure :=
+    finiteLocalMultiplicativeTamagawaMeasure_isHaarMeasure v.val
+  let (w : InfinitePlace F) : (infiniteLocalAdditiveTamagawaMeasure F w).IsAddHaarMeasure :=
+    normZeta_infAddHaar w
+  let (v : S) : (finiteLocalAdditiveTamagawaMeasure F v.val).IsAddHaarMeasure :=
+    finiteLocalAdditiveTamagawaMeasure_isAddHaar F v.val
+  let ρI (w : InfinitePlace F) (x : w.Completion) : ℝ≥0∞ := (↑(‖x‖₊ ^ w.mult) : ℝ≥0∞)⁻¹
+  let c (v : S) : ℝ≥0∞ := ↑v.val.asIdeal.absNorm / (↑v.val.asIdeal.absNorm - 1)
+  let ρS (v : S) (x : v.val.adicCompletion F) : ℝ≥0∞ := c v * (↑‖x‖₊ : ℝ≥0∞)⁻¹
+  have hq (v : S) : 1 < v.val.asIdeal.absNorm := HeightOneSpectrum.one_lt_absNorm v.val
+  have hc (v : S) : c v ≠ ⊤ := ENNReal.div_ne_top (ENNReal.natCast_ne_top _)
+    (tsub_pos_of_lt (by exact_mod_cast hq v)).ne'
+  have hρI (w : InfinitePlace F) : Measurable (ρI w) :=
+    ((measurable_nnNorm.pow_const _).coe_nnreal_ennreal).inv
+  have hρS (v : S) : Measurable (ρS v) :=
+    measurable_const.mul measurable_nnNorm.coe_nnreal_ennreal.inv
+  have hRI (w : InfinitePlace F) : MeasurableSet (range (Units.val : w.Completionˣ → _)) :=
+    (IsOpenUnits.isOpenEmbedding_unitsVal (M := w.Completion)).isOpen_range.measurableSet
+  have hRS (v : S) : MeasurableSet (range (Units.val : (v.val.adicCompletion F)ˣ → _)) :=
+    (IsOpenUnits.isOpenEmbedding_unitsVal (M := v.val.adicCompletion F)).isOpen_range.measurableSet
+  have hlocI (w : InfinitePlace F) : (infiniteLocalMultiplicativeTamagawaMeasure F w).map Units.val =
+      ((infiniteLocalAdditiveTamagawaMeasure F w).restrict (range Units.val)).withDensity (ρI w) := by
+    rw [infiniteLocalMultiplicativeTamagawaMeasure,
+      (IsOpenUnits.isOpenEmbedding_unitsVal (M := w.Completion)).measurableEmbedding.map_comap,
+      restrict_withDensity (hRI w)]
+  have hlocS (v : S) : (finiteLocalMultiplicativeTamagawaMeasure F v.val).map Units.val =
+      ((finiteLocalAdditiveTamagawaMeasure F v.val).restrict (range Units.val)).withDensity
+        (ρS v) := by
+    rw [finiteLocalMultiplicativeTamagawaMeasure_eq_withDensity, Measure.map_smul,
+      (IsOpenUnits.isOpenEmbedding_unitsVal (M := v.val.adicCompletion F)).measurableEmbedding.map_comap,
+      restrict_withDensity (hRS v), ← withDensity_smul' _ _ (hc v)]
+    · rfl
+    · exact Units.continuous_val.measurable.aemeasurable
+  have hsfI (w : InfinitePlace F) : SigmaFinite
+      (((infiniteLocalAdditiveTamagawaMeasure F w).restrict (range Units.val)).withDensity
+        (ρI w)) :=
+    SigmaFinite.withDensity_of_ne_top ((ae_restrict_iff' (hRI w)).2 (ae_of_all _ fun x hx ↦ by
+      obtain ⟨u, rfl⟩ := hx
+      exact ENNReal.inv_ne_top.2 (ENNReal.coe_ne_zero.2 (pow_ne_zero _
+        (nnNorm_ne_zero_iff.2 u.ne_zero)))))
+  have hsfS (v : S) : SigmaFinite
+      (((finiteLocalAdditiveTamagawaMeasure F v.val).restrict (range Units.val)).withDensity
+        (ρS v)) :=
+    SigmaFinite.withDensity_of_ne_top ((ae_restrict_iff' (hRS v)).2 (ae_of_all _ fun x hx ↦ by
+      obtain ⟨u, rfl⟩ := hx
+      exact ENNReal.mul_ne_top (hc v) (ENNReal.inv_ne_top.2 (ENNReal.coe_ne_zero.2
+        (nnNorm_ne_zero_iff.2 u.ne_zero)))))
+  have (w : InfinitePlace F) :
+      SigmaFinite ((infiniteLocalMultiplicativeTamagawaMeasure F w).map Units.val) := by
+    rw [hlocI w]; exact hsfI w
+  have (v : S) :
+      SigmaFinite ((finiteLocalMultiplicativeTamagawaMeasure F v.val).map Units.val) := by
+    rw [hlocS v]; exact hsfS v
+  have hAI : Measurable (fun (f : (w : InfinitePlace F) → w.Completionˣ) (w : InfinitePlace F) ↦
+      (f w).val) :=
+    measurable_pi_iff.2 fun w ↦ Units.continuous_val.measurable.comp (measurable_pi_apply w)
+  have hAS : Measurable (fun (f : (v : S) → (v.val.adicCompletion F)ˣ) (v : S) ↦ (f v).val) :=
+    measurable_pi_iff.2 fun v ↦ Units.continuous_val.measurable.comp (measurable_pi_apply v)
+  have hmapL : (μₛ).map (Units.val : Iₛ → Aₛ) =
+      ((Measure.pi (infiniteLocalMultiplicativeTamagawaMeasure F)).map
+        (fun (f : (w : InfinitePlace F) → w.Completionˣ) (w : InfinitePlace F) ↦ (f w).val)).prod
+      ((Measure.pi fun v : S ↦ finiteLocalMultiplicativeTamagawaMeasure F v.val).map
+        (fun (f : (v : S) → (v.val.adicCompletion F)ˣ) (v : S) ↦ (f v).val)) := by
+    rw [Measure.map_prod_map _ _ hAI hAS]
+    unfold sMultiplicativeTamagawaMeasure
+    rw [Measure.map_map]
+    · rfl
+    · exact fun s hs ↦ ⟨s, hs, rfl⟩
+    · rintro _ ⟨t, ht, rfl⟩
+      exact (hAI.prodMap hAS) ht
+  have hrange : range (Units.val : Iₛ → Aₛ) =
+      (univ.pi fun w : InfinitePlace F ↦ range (Units.val : w.Completionˣ → w.Completion)) ×ˢ
+        (univ.pi fun v : S ↦
+          range (Units.val : (v.val.adicCompletion F)ˣ → v.val.adicCompletion F)) := by
+    ext z
+    simp only [Set.mem_prod, Set.mem_univ_pi]
+    change IsUnit z ↔ (∀ w, IsUnit (z.1 w)) ∧ ∀ v, IsUnit (z.2 v)
+    rw [Prod.isUnit_iff, Pi.isUnit_iff, Pi.isUnit_iff]
+  have hbox : MeasurableSet ((univ.pi fun w : InfinitePlace F ↦
+      range (Units.val : w.Completionˣ → w.Completion)) ×ˢ (univ.pi fun v : S ↦
+          range (Units.val : (v.val.adicCompletion F)ˣ → v.val.adicCompletion F))) :=
+    (MeasurableSet.univ_pi hRI).prod (MeasurableSet.univ_pi hRS)
+  have hpiI : (Measure.pi (infiniteLocalMultiplicativeTamagawaMeasure F)).map
+      (fun (f : (w : InfinitePlace F) → w.Completionˣ) (w : InfinitePlace F) ↦ (f w).val) =
+      Measure.pi fun w ↦ (infiniteLocalMultiplicativeTamagawaMeasure F w).map Units.val :=
+    Measure.pi_map_pi fun w ↦ Units.continuous_val.measurable.aemeasurable
+  have hpiS : (Measure.pi fun v : S ↦ finiteLocalMultiplicativeTamagawaMeasure F v.val).map
+      (fun (f : (v : S) → (v.val.adicCompletion F)ˣ) (v : S) ↦ (f v).val) =
+      Measure.pi fun v : S ↦ (finiteLocalMultiplicativeTamagawaMeasure F v.val).map Units.val :=
+    Measure.pi_map_pi fun v ↦ Units.continuous_val.measurable.aemeasurable
+  rw [hmapL, hpiI, hpiS]
+  simp_rw [hlocI, hlocS]
+  rw [normZeta_pi_withDensity _ ρI hρI,
+    normZeta_pi_withDensity _ ρS hρS,
+    prod_withDensity (f := fun x : (w : InfinitePlace F) → w.Completion ↦ ∏ w, ρI w (x w))
+      (g := fun x : (v : S) → v.val.adicCompletion F ↦ ∏ v, ρS v (x v))
+      (Finset.measurable_prod _ fun w _ ↦ (hρI w).comp (measurable_pi_apply w))
+      (Finset.measurable_prod _ fun v _ ↦ (hρS v).comp (measurable_pi_apply v)),
+    ← Measure.restrict_pi_pi, ← Measure.restrict_pi_pi, Measure.prod_restrict, hrange]
+  refine withDensity_congr_ae ((ae_restrict_iff' hbox).2 (ae_of_all _ fun z hz ↦ ?_))
+  have hz1 (w : InfinitePlace F) : 0 < ‖z.1 w‖ := by
+    obtain ⟨u, hu⟩ := (Set.mem_univ_pi.1 hz.1) w
+    exact norm_pos_iff.2 (hu ▸ u.ne_zero)
+  have hz2 (v : S) : 0 < ‖z.2 v‖ := by
+    obtain ⟨u, hu⟩ := (Set.mem_univ_pi.1 hz.2) v
+    exact norm_pos_iff.2 (hu ▸ u.ne_zero)
+  have hq' (v : S) : (1 : ℝ) < v.val.asIdeal.absNorm := by exact_mod_cast hq v
+  have e1 (w : InfinitePlace F) :
+      ρI w (z.1 w) = ENNReal.ofReal ((‖z.1 w‖ ^ w.mult)⁻¹) := by
+    rw [ENNReal.ofReal_inv_of_pos (pow_pos (hz1 w) _),
+      show ‖z.1 w‖ ^ w.mult = ((‖z.1 w‖₊ ^ w.mult : ℝ≥0) : ℝ) by simp,
+      ENNReal.ofReal_coe_nnreal]
+  have e2 (v : S) : ρS v (z.2 v) =
+      ENNReal.ofReal ((v.val.asIdeal.absNorm : ℝ) / ((v.val.asIdeal.absNorm : ℝ) - 1)) *
+        ENNReal.ofReal ‖z.2 v‖⁻¹ := by
+    rw [ENNReal.ofReal_inv_of_pos (hz2 v), ENNReal.ofReal_div_of_pos (sub_pos.2 (hq' v)),
+      ENNReal.ofReal_sub _ zero_le_one, ENNReal.ofReal_natCast, ENNReal.ofReal_one,
+      ← coe_nnNorm, ENNReal.ofReal_coe_nnreal]
+  simp only [e1, e2]
+  rw [← ENNReal.ofReal_prod_of_nonneg (fun w _ ↦ inv_nonneg.2 (pow_nonneg (hz1 w).le _))]
+  simp_rw [← ENNReal.ofReal_mul (div_nonneg (Nat.cast_nonneg _) (sub_pos.2 (hq' _)).le)]
+  rw [← ENNReal.ofReal_prod_of_nonneg (fun v _ ↦ mul_nonneg
+      (div_nonneg (Nat.cast_nonneg _) (sub_pos.2 (hq' v)).le) (inv_nonneg.2 (hz2 v).le)),
+    ← ENNReal.ofReal_mul (Finset.prod_nonneg fun w _ ↦ inv_nonneg.2 (pow_nonneg (hz1 w).le _))]
+  congr 1
+  rw [← Finset.prod_coe_sort S, Finset.prod_mul_distrib,
+    Finset.prod_inv_distrib, Finset.prod_inv_distrib]
+  ring
+
+/-- A normed field with a nonzero element of norm less than one has no isolated zero. -/
+private theorem normZeta_neBot_of_norm_lt_one {K : Type*} [NormedField K] (a : K)
+    (ha0 : a ≠ 0) (ha : ‖a‖ < 1) : (𝓝[≠] (0 : K)).NeBot :=
+  mem_closure_iff_nhdsWithin_neBot.mp (mem_closure_of_tendsto
+    (tendsto_pow_atTop_nhds_zero_of_norm_lt_one ha) (Eventually.of_forall fun n ↦ pow_ne_zero n ha0))
+
+/-- Zero is not isolated in a finite completion: the powers of a uniformizer tend to it. -/
+private theorem normZeta_finite_neBot (v : HeightOneSpectrum (𝓞 F)) : (𝓝[≠] (0 : v.adicCompletion F)).NeBot := by
+  let val : Valuation (v.adicCompletion F) (WithZero (Multiplicative ℤ)) := Valued.v
+  obtain ⟨π, hπ⟩ := val.exists_isUniformizer_of_isCyclic_of_nontrivial
+  exact normZeta_neBot_of_norm_lt_one (π : v.adicCompletion F) hπ.ne_zero
+    (Valued.toNormedField.norm_lt_one_iff.mpr hπ.val_lt_one)
+
+/-- Zero is not isolated in an infinite completion: the powers of one half tend to it. -/
+private theorem normZeta_infinite_neBot (w : InfinitePlace F) :
+    (𝓝[≠] (0 : w.Completion)).NeBot := by
+  let a : w.Completion := ((WithAbs.equiv w.1).symm (2⁻¹ : F) : WithAbs w.1)
+  have h2 : w (2 : F) = 2 := by simpa using w.map_natCast 2
+  have hval : ‖a‖ = 2⁻¹ := by
+    rw [InfinitePlace.Completion.norm_coe, RingEquiv.apply_symm_apply, map_inv₀, h2]
+  refine normZeta_neBot_of_norm_lt_one a (fun h ↦ ?_) (by rw [hval]; norm_num)
+  rw [h, norm_zero] at hval
+  norm_num at hval
+
+/-- The S-adeles with a zero coordinate form a null set for additive Tamagawa measure. -/
+private theorem normZeta_nonunits_null :
+    νₛ (range (Units.val : Iₛ → Aₛ))ᶜ = 0 := by
+  let (v : S) : ProperSpace (v.val.adicCompletion F) := properSpace_adicCompletion v.val
+  let (w : InfinitePlace F) : SecondCountableTopology w.Completion :=
+    (InfinitePlace.Completion.isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
+  let (w : InfinitePlace F) : MeasurableSpace w.Completion := borel _
+  let (v : S) : MeasurableSpace (v.val.adicCompletion F) := borel _
+  let (w : InfinitePlace F) : BorelSpace w.Completion := ⟨rfl⟩
+  let (v : S) : BorelSpace (v.val.adicCompletion F) := ⟨rfl⟩
+  let (w : InfinitePlace F) : (infiniteLocalAdditiveTamagawaMeasure F w).IsAddHaarMeasure :=
+    normZeta_infAddHaar w
+  let (v : S) : (finiteLocalAdditiveTamagawaMeasure F v.val).IsAddHaarMeasure :=
+    finiteLocalAdditiveTamagawaMeasure_isAddHaar F v.val
+  let (w : InfinitePlace F) : (𝓝[≠] (0 : w.Completion)).NeBot := normZeta_infinite_neBot w
+  let (v : S) : (𝓝[≠] (0 : v.val.adicCompletion F)).NeBot := normZeta_finite_neBot v.val
+  have hw (w : InfinitePlace F) : infiniteLocalAdditiveTamagawaMeasure F w {0} = 0 :=
+    measure_singleton 0
+  have hv (v : S) : finiteLocalAdditiveTamagawaMeasure F v.val {0} = 0 :=
+    measure_singleton 0
+  have hsub : (range (Units.val : Iₛ → Aₛ))ᶜ ⊆
+      (⋃ w : InfinitePlace F, Prod.fst ⁻¹' (Function.eval w ⁻¹' {0})) ∪
+        ⋃ v : S, Prod.snd ⁻¹' (Function.eval v ⁻¹' {0}) := by
+    intro a ha
+    by_contra h
+    simp only [mem_union, mem_iUnion, not_or, not_exists, mem_preimage, Function.eval,
+      mem_singleton_iff] at h
+    have hu : IsUnit a := Prod.isUnit_iff.mpr
+      ⟨Pi.isUnit_iff.mpr fun w ↦ isUnit_iff_ne_zero.mpr (h.1 w),
+        Pi.isUnit_iff.mpr fun v ↦ isUnit_iff_ne_zero.mpr (h.2 v)⟩
+    exact ha ⟨hu.unit, rfl⟩
+  refine measure_mono_null hsub (measure_union_null (measure_iUnion_null fun w ↦ ?_)
+    (measure_iUnion_null fun v ↦ ?_))
+  · rw [← prod_univ]
+    change ((Measure.pi (infiniteLocalAdditiveTamagawaMeasure F)).prod
+      (Measure.pi (fun v : S ↦ finiteLocalAdditiveTamagawaMeasure F v.val))) (_ ×ˢ _) = 0
+    rw [Measure.prod_prod, Measure.pi_eval_preimage_null _ (hw w), zero_mul]
+  · rw [← univ_prod]
+    change ((Measure.pi (infiniteLocalAdditiveTamagawaMeasure F)).prod
+      (Measure.pi (fun v : S ↦ finiteLocalAdditiveTamagawaMeasure F v.val))) (_ ×ˢ _) = 0
+    rw [Measure.prod_prod, Measure.pi_eval_preimage_null
+      (fun v : S ↦ finiteLocalAdditiveTamagawaMeasure F v.val) (i := v) (hv v), mul_zero]
+
+/-- The multiplicative integral of the norm times a function is c_S times its additive integral. -/
+private theorem normZeta_integral_units (a : Aₛ → ℂ) :
+    (∫ t : Iₛ, (normS(t) : ℂ) * a t.val ∂μₛ) = (cS : ℂ) * ∫ t, a t ∂νₛ := by
+  have : BorelSpace Aₛ := sAdeleRing_borelSpace
+  have : BorelSpace Iₛ := sIdeleGroup_borelSpace
+  have ho : Topology.IsOpenEmbedding (Units.val : Iₛ → Aₛ) := IsOpenUnits.isOpenEmbedding_unitsVal
+    (M := ((w : InfinitePlace F) → w.Completion) × ((v : S) → v.val.adicCompletion F))
+  have hfull : ∀ᵐ u ∂νₛ, u ∈ range (Units.val : Iₛ → Aₛ) :=
+    measure_eq_zero_iff_ae_notMem.mp normZeta_nonunits_null |>.mono fun _ h ↦ not_not.mp h
+  have hres : (νₛ).restrict (range (Units.val : Iₛ → Aₛ)) = νₛ :=
+    Measure.restrict_eq_self_of_ae_mem hfull
+  let n (t : Aₛ) := modS(t)
+  have hn (t : Iₛ) : normS(t) = n t.val := by simp [n, sIdeleNorm, Units.coe_prod]
+  have hm : Continuous n := by
+    unfold n
+    exact (continuous_finsetProd _ fun w _ ↦
+      (((continuous_apply w).comp continuous_fst).norm.pow _)).mul
+      (continuous_finsetProd _ fun v _ ↦ ((continuous_apply v).comp continuous_snd).norm)
+  let c := cS
+  have hc : 0 ≤ c := by
+    apply Finset.prod_nonneg
+    intro v _
+    have hv : (1 : ℝ) < v.asIdeal.absNorm := by exact_mod_cast HeightOneSpectrum.one_lt_absNorm v
+    exact div_nonneg (Nat.cast_nonneg _) (sub_nonneg.mpr hv.le)
+  let d (t : Aₛ) := ENNReal.ofReal (c / n t)
+  have hd : Measurable d := (measurable_const.div hm.measurable).ennreal_ofReal
+  simp_rw [hn]
+  rw [← ho.measurableEmbedding.integral_map (μ := μₛ) (fun t ↦ (n t : ℂ) * a t),
+    normZeta_measure_density]
+  change (∫ t, (n t : ℂ) * a t ∂((νₛ).restrict _).withDensity d) = _
+  rw [integral_withDensity_eq_integral_toReal_smul hd (ae_of_all _ fun _ ↦ ENNReal.ofReal_lt_top)]
+  conv_rhs => rw [← hres]
+  rw [← integral_const_mul]
+  apply integral_congr_ae
+  apply (ae_restrict_iff' ho.isOpen_range.measurableSet).2
+  apply ae_of_all
+  rintro _ ⟨t, rfl⟩
+  have hpos : 0 < n t.val := (hn t) ▸ NNReal.coe_pos.mpr (Units.zero_lt (sIdeleNorm F S t))
+  simp only [d, ENNReal.toReal_ofReal (div_nonneg hc hpos.le), Complex.real_smul,
+    Complex.ofReal_div]
+  have hn0 : ((n t.val : ℝ) : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hpos.ne'
+  push_cast [c]
+  field_simp
+
+local notation "Jₛ" => SIdeleQuotient F S
+local notation "mₛ" => sIdeleQuotientNorm F S
+local notation "twistₛ" => quasiCharacterNormTwist (G := Jₛ) mₛ
+  (isProperMap_sIdeleQuotientNorm F S).continuous
+local notation "dualₛ" => dualQuasiCharacter (G := Jₛ) mₛ
+  (isProperMap_sIdeleQuotientNorm F S).continuous
+local notation "circleToComplex" => (⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ)
+
+/-- The continued zeta function at the norm character is `c_S` times the additive integral:
+`Z_S(g, |·|) = c_S ∫ g dν_S` with `c_S = ∏_{v ∈ S} q_v / (q_v - 1)`. By Fourier inversion the
+integral is `ĝ(0)`. `Printed.sLocalPWOrbital_bases_false` and the trivial character
+(`section TrivialCharacter`) use it. -/
+theorem sLocalIdelicZFunction_norm_eq_integral (g : SchwartzBruhat (Multiplicative Aₛ)) :
+    sLocalIdelicZFunction g (dualₛ (twistₛ 1 0)) =
+      (cS : ℂ) * ∫ x, g (Multiplicative.ofAdd x) ∂νₛ := by
+  have hval (x : Jₛ) : dualₛ (twistₛ 1 0) x = (((mₛ x : ℝ≥0) : ℝ) : ℂ) := by
+    simp [dualQuasiCharacter, quasiCharacterNormTwist]
+    change _ * (1 : ℂ)⁻¹ = _
+    rw [inv_one, mul_one]
+    rfl
+  have hc : dualₛ (twistₛ 1 0) = twistₛ ((circleToComplex).comp 1) 1 := by
+    ext x
+    rw [hval]
+    simp [quasiCharacterNormTwist]
+    rfl
+  rw [sLocalIdelicZFunction_eq_integral g ⟨1, 1, by simp, hc⟩, sLocalIdelicZetaIntegral,
+    ← normZeta_integral_units]
+  refine integral_congr_ae (ae_of_all _ fun t ↦ ?_)
+  change g _ * dualₛ (twistₛ 1 0) (QuotientGroup.mk t) = _
+  rw [hval, sIdeleQuotientNorm_mk, mul_comm]
+
+/-- The local principal value of a test at a finite place vanishes at zero. -/
+private theorem finitePlacePrincipalValue_apply_zero (v : HeightOneSpectrum (𝓞 F))
+    (g : SchwartzBruhat (Multiplicative (v.adicCompletion F))) :
+    finitePlacePrincipalValue v g (Multiplicative.ofAdd 0) = 0 := by
+  let val : Valuation (v.adicCompletion F) (WithZero (Multiplicative ℤ)) := Valued.v
+  obtain ⟨π, hπ⟩ := val.exists_isUniformizer_of_isCyclic_of_nontrivial
+  let π' := Units.mk0 (π : v.adicCompletion F) hπ.ne_zero
+  rw [finitePlacePrincipalValue_spec v π' hπ g]
+  have hm := (finitePlacePrincipalValue_integrable v π' g (Multiplicative.ofAdd 0)).1
+  unfold finitePlacePrincipalValueFun
+  simp only [toAdd_ofAdd, mul_zero]
+  rw [setIntegral_const, Complex.real_smul, ← mul_assoc,
+    inv_mul_cancel₀ (Complex.ofReal_ne_zero.mpr hm.ne'), one_mul, sub_self]
+
+/-- The S-local principal value at a set `S₀` of places vanishes at every point whose
+coordinate at a place of `S₀` is zero. In particular a principal value vanishes at zero, which
+`Sec3b_Printed.lean` and the trivial character (`section TrivialCharacter`) use. -/
+theorem sAdelePrincipalValue_apply_eq_zero {S₀ : Finset (HeightOneSpectrum (𝓞 F))} (h₀ : S₀ ⊆ S)
+    {p : HeightOneSpectrum (𝓞 F)} (hp : p ∈ S₀) (x : SAdeleRing F S) (hx : x.2 ⟨p, h₀ hp⟩ = 0)
+    (h : SchwartzBruhat (Multiplicative (SAdeleRing F S))) :
+    sAdelePrincipalValue F h₀ h (Multiplicative.ofAdd x) = 0 := by
+  let e := (sAdeleSchwartz_inductiveTensor_equiv F S).choose
+  have he := (sAdeleSchwartz_inductiveTensor_equiv F S).choose_spec
+  let A := SchwartzBruhat (Multiplicative (InfiniteAdeleRing F))
+  let P := ⨂[ℂ] w : S, SchwartzBruhat (Multiplicative (w.val.adicCompletion F))
+  let evL : SchwartzBruhat (Multiplicative (SAdeleRing F S)) →ₗ[ℂ] ℂ :=
+    { toFun := fun k ↦ k (Multiplicative.ofAdd x)
+      map_add' := fun _ _ ↦ rfl
+      map_smul' := fun _ _ ↦ rfl }
+  let Φ : A ⊗[ℂ] FinestLocallyConvex P →ₗ[ℂ] ℂ :=
+    (evL.comp (sAdelePrincipalValue F h₀)).comp e.toLinearMap
+  have hpure (a : A) (g : ∀ w : S, SchwartzBruhat (Multiplicative (w.val.adicCompletion F))) :
+      Φ (a ⊗ₜ[ℂ] (⨂ₜ[ℂ] w, g w)) = 0 := by
+    change sAdelePrincipalValue F h₀ (e (a ⊗ₜ[ℂ] (⨂ₜ[ℂ] w, g w))) (Multiplicative.ofAdd x) = 0
+    rw [sAdelePrincipalValue_tmul h₀ a g, he]
+    refine mul_eq_zero_of_right _ (Finset.prod_eq_zero (Finset.mem_univ ⟨p, h₀ hp⟩) ?_)
+    simp only [hp, if_true, hx]
+    exact finitePlacePrincipalValue_apply_zero p (g ⟨p, h₀ hp⟩)
+  have hΦ (t : A ⊗[ℂ] FinestLocallyConvex P) : Φ t = 0 := by
+    induction t using TensorProduct.induction_on with
+    | zero => exact map_zero Φ
+    | add x y hx hy => rw [map_add, hx, hy, add_zero]
+    | tmul a w =>
+      let Ψ : P →ₗ[ℂ] ℂ := Φ.comp (TensorProduct.mk ℂ A (FinestLocallyConvex P) a)
+      change Ψ w = 0
+      induction w using PiTensorProduct.induction_on with
+      | smul_tprod r g =>
+        rw [map_smul, smul_eq_mul]
+        exact mul_eq_zero_of_right _ (hpure a g)
+      | add x y hx hy => rw [map_add, hx, hy, add_zero]
+  have := hΦ (e.symm h)
+  change sAdelePrincipalValue F h₀ (e (e.symm h)) (Multiplicative.ofAdd x) = 0 at this
+  rwa [e.apply_symm_apply] at this
+
+end NormCharacterZeta
+
+section TrivialCharacter
+
+/-! ### Theorem 7.3.3.4 for the Fourier family at the trivial character (F127)
+
+At `χ = 1` the printed Theorem 7.3.3.4 is false (`Printed.sLocalPWOrbital_bases_false`, ERRATA
+F127). The order-zero Fourier jet at the trivial center `c = 1` is a nonzero multiple of
+`f ↦ f(0)`, so it vanishes on every zero-moment level. The repair keeps the paper's quotient
+`W / (W ∩ PV(H₀(S₀)))`, which is `SLocalPWOrbitalQuotient`, and changes the coordinates at the
+trivial center only.
+
+* The zero-moment classes `Zθ = q(S₀)` are the joint kernel of the two moments `f(0)` and
+  `f̂(0)`, which descend to `Θ(T, 1)` (`exists_trivialMoments`).
+* The coordinates are indexed by `I' = (Iₚ ∖ {(1,0)}) ⊕ Unit` (`TrivialOrbitalIndex`). These are
+  every primary Fourier jet except the order-zero jet at `c = 1`, and the jet of order
+  `N = N_p(1)` there (`trivialFourierJet`).
+* The ambient space is `Q⁰ = Zθ / PV(Zθ)`. Its map to the primary orbital quotient `Qₚ` has a
+  one-dimensional kernel and the hyperplane `ker E_(1,0)` as range
+  (`trivialOrbital_zeroMoment_structure`).
+* Parts (1)–(3) then hold for `I'`, `Q⁰` and the PW levels
+  (`sLocalPWOrbital_fourierBases_trivial`, `sLocalPWOrbital_biorthogonal_growth_trivial`).
+
+Every coordinate is a Fourier jet on `Re = 1`, so no bound across two rational primes enters.
+The section opens `Classical` and declares again the local notations of the PW sections. -/
+
+open Classical
+
+local notation "Vℚ" => HeightOneSpectrum (𝓞 ℚ)
+local notation "Rₚ(" p ", " ω ")" => sLocalPrimaryOrbitalSubmodule (F := F) (S := T) p ω
+local notation "Qₚ(" p ", " ω ")" => SLocalPrimaryOrbitalQuotient (F := F) (S := T) p ω
+local notation "Iₚ(" p ", " ω ")" => SLocalOrbitalIndex (F := F) (S := T)
+  (sLocalPrimaryPlaces (F := F) T p) ω
+local notation "PVₚ(" p ", " ω ")" =>
+  PV((sLocalPrimaryPlaces_subset (F := F) T p), ω)
+local notation "Rₚ₀(" p ", " ω ")" =>
+  (((Z₀(T)).map (q(T, ω))).map (PVₚ(p, ω)))
+local notation "absPW(" h ", " b ", " ω ")" => sLocalAbsolutePW h b (Z₀(_)) ω
+local notation "invPW(" h ", " b ", " ω ")" => sLocalInvariantPW h b (Z₀(_)) ω
+/-- The zero-moment theta classes. -/
+local notation "Zθ(" ω ")" => ((Z₀(T)).map (q(T, ω)))
+/-- The zero-moment primary quotient `Zθ / PV(Zθ)`, the ambient space at `χ = 1`. -/
+local notation "Q⁰(" p ", " ω ")" => SLocalPWOrbitalQuotient ω p Zθ(ω)
+local notation "mk⁰(" p ", " ω ")" => ((Rₚ₀(p, ω)).comap (Zθ(ω)).subtype).mkQ
+local notation "twistT" => quasiCharacterNormTwist (m(T)) (isProperMap_sIdeleQuotientNorm F T).continuous
+local notation "dualT" => dualQuasiCharacter (m(T)) (isProperMap_sIdeleQuotientNorm F T).continuous
+local notation "cT" => (∏ v ∈ T, (v.asIdeal.absNorm : ℝ) / ((v.asIdeal.absNorm : ℝ) - 1))
+local notation "circℂ" => (⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ)
+/-- The norm of a finite place, as a complex number. -/
+local notation "qℂ(" v ")" => ((Ideal.absNorm (HeightOneSpectrum.asIdeal v) : ℕ) : ℂ)
+
+/-! #### The two moments descend at the trivial character -/
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363.
+Evaluation at zero before and after the Fourier transform, `f ↦ (f(0), f̂(0))`, is one
+continuous linear map on S-adelic tests.
+Reconstruction: the paper does not state this. It is the continuity behind the two moments of
+(7.3.3.25), p. 363, used at the trivial character. -/
+theorem exists_polarValuesCLM :
+    ∃ P : B(T) →L[ℂ] ℂ × ℂ, ∀ f : B(T),
+      P f = (f (Multiplicative.ofAdd 0), sAdeleSchwartzFourier f (Multiplicative.ofAdd 0)) := by
+  obtain ⟨Φ, hΦ⟩ := sLocal_fourier_continuousLinear (F := F) (S := T)
+  refine ⟨⟨(sAdelePolarValues_isLinear (F := F) (S := T)).mk' _, ?_⟩, fun f ↦ rfl⟩
+  refine (continuous_schwartzBruhat_eval _).prodMk ?_
+  have h : Continuous (fun f : B(T) ↦ Φ f (Multiplicative.ofAdd 0)) :=
+    (continuous_schwartzBruhat_eval _).comp Φ.continuous
+  simpa only [hΦ] using h
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, equation (7.3.3.25) on p. 363.
+At the trivial character both moments `f(0)` and `f̂(0)` descend to continuous functionals on
+`Θ(T, 1)` (the theta kernel is polar there, `sLocalAbsolutePW_trivial_kernel_polar`), and the
+zero-moment classes are exactly their joint kernel, a closed subspace of codimension two.
+Reconstruction: the printed argument for (7.3.3.25) does not apply at the trivial character.
+This is the project's description of the zero-moment classes there (ERRATA F127). -/
+theorem exists_trivialMoments (χ : PontryaginDual J₁(T)) (hχ : χ = 1) :
+    ∃ ev₀ ev₀' : StrongDual ℂ (Θ(T, χ)),
+      (∀ f : B(T), ev₀ (q(T, χ) f) = f (Multiplicative.ofAdd 0)) ∧
+      (∀ f : B(T), ev₀' (q(T, χ) f) = sAdeleSchwartzFourier f (Multiplicative.ofAdd 0)) ∧
+      Zθ(χ) = ev₀.ker ⊓ ev₀'.ker := by
+  subst hχ
+  obtain ⟨P, hP⟩ := exists_polarValuesCLM (F := F) (T := T)
+  let K := LinearMap.ker (sLocalHomogeneousAdelicThetaLinearMap F T 1)
+  have hpol (f : B(T)) (hf : f ∈ K) : f ∈ Z₀(T) := sLocalAbsolutePW_trivial_kernel_polar f hf
+  let P₁ : B(T) →L[ℂ] ℂ := (ContinuousLinearMap.fst ℂ ℂ ℂ).comp P
+  let P₂ : B(T) →L[ℂ] ℂ := (ContinuousLinearMap.snd ℂ ℂ ℂ).comp P
+  have hP₁ (f : B(T)) : P₁ f = f (Multiplicative.ofAdd 0) := by simp [P₁, hP]
+  have hP₂ (f : B(T)) : P₂ f = sAdeleSchwartzFourier f (Multiplicative.ofAdd 0) := by
+    simp [P₂, hP]
+  have hK₁ : K ≤ P₁.ker := fun f hf ↦ by
+    change P₁ f = 0
+    rw [hP₁]
+    exact ((mem_sAdelePolarSubspace f).mp (hpol f hf)).1
+  have hK₂ : K ≤ P₂.ker := fun f hf ↦ by
+    change P₂ f = 0
+    rw [hP₂]
+    exact ((mem_sAdelePolarSubspace f).mp (hpol f hf)).2
+  refine ⟨K.liftQL P₁ hK₁, K.liftQL P₂ hK₂, fun f ↦ hP₁ f, fun f ↦ hP₂ f, ?_⟩
+  ext x
+  obtain ⟨f, rfl⟩ := K.mkQ_surjective x
+  simp only [Submodule.mem_inf, LinearMap.mem_ker]
+  constructor
+  · rintro ⟨g, hg, hgf⟩
+    have hgf' : K.mkQ f = K.mkQ g := hgf.symm
+    have hdiff : f - g ∈ K := (Submodule.Quotient.eq K).mp hgf'
+    have hd := (mem_sAdelePolarSubspace _).mp (hpol _ hdiff)
+    have hg' := (mem_sAdelePolarSubspace g).mp hg
+    refine ⟨?_, ?_⟩
+    · change P₁ f = 0
+      rw [hP₁]
+      have : f (Multiplicative.ofAdd 0) - g (Multiplicative.ofAdd 0) = 0 := hd.1
+      rw [hg'.1, sub_zero] at this
+      exact this
+    · change P₂ f = 0
+      rw [hP₂]
+      have : sAdeleSchwartzFourier (f - g) (Multiplicative.ofAdd 0) = 0 := hd.2
+      obtain ⟨Φ, hΦ⟩ := sLocal_fourier_continuousLinear (F := F) (S := T)
+      rw [← hΦ, map_sub] at this
+      change Φ f (Multiplicative.ofAdd 0) - Φ g (Multiplicative.ofAdd 0) = 0 at this
+      rw [hΦ, hΦ, hg'.2, sub_zero] at this
+      exact this
+  · rintro ⟨h₁, h₂⟩
+    refine ⟨f, (mem_sAdelePolarSubspace f).mpr ⟨?_, ?_⟩, rfl⟩
+    · have := h₁
+      change P₁ f = 0 at this
+      rwa [hP₁] at this
+    · have := h₂
+      change P₂ f = 0 at this
+      rwa [hP₂] at this
+
+/-! #### The Fourier jets at the trivial center, of every order -/
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, the Fourier zeta transform of (7.3.3.9), p. 360.
+The reflected Fourier zeta transform at the trivial center `c = 1`. -/
+def trivialFourierZeta (f : B(T)) (z : ℂ) : ℂ :=
+  sLocalIdelicZFunction (sAdeleSchwartzFourier f) (dualT (twistT 1 z))
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, the jets (7.3.3.9), p. 360, at `c = 1` and any
+order `r`. The `r`-th jet of the reflected Fourier zeta transform at the trivial center is a
+continuous functional on `Θ(T, 1)`. For `r < N_p(1)` it is `sLocalOrbitalFourierJet`. The case
+needed below is `r = N_p(1)`, which no `SLocalOrbitalIndex` contains when every finite place of
+`T` lies above `p`.
+Reconstruction: the paper uses jets of order below `N_p(c)` only. The jet of order `N_p(1)` is
+the project's replacement for the order-zero jet at `c = 1` (ERRATA F127). -/
+theorem exists_trivialFourierJet (p : Vℚ) (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (χ : PontryaginDual J₁(T)) (hχ : χ = 1) (r : ℕ) :
+    ∃ ℓ : StrongDual ℂ (Θ(T, χ)), ∀ f : B(T),
+      ℓ (q(T, χ) f) = iteratedDeriv r (trivialFourierZeta f) 0 := by
+  subst hχ
+  obtain ⟨j₀, hj₀⟩ := (sLocalOrbitalIndex_one_iff (F := F) (S := T)
+    (sLocalPrimaryPlaces_subset (F := F) T p) 0).mpr (Finset.card_pos.mpr hp)
+  obtain ⟨η, a, ha, hle⟩ := sLocalOrbitalFourierZeta_chart j₀
+  have h1 : (1 : QuasiCharacter J(T)) =
+      twistT ((⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ).comp η) a := by
+    rw [← ha, hj₀]
+  let U := {z : ℂ | 0 < (1 - (z + a)).re}
+  let Φ := fun (f : B(T)) (z : ℂ) ↦ sLocalIdelicZFunction (sAdeleSchwartzFourier f)
+    (twistT ((⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ).comp η⁻¹) (1 - (z + a)))
+  have hΦ (f : B(T)) : trivialFourierZeta f = Φ f := by
+    funext z
+    simp only [trivialFourierZeta, Φ, h1, normTwist_normTwist, sLocal_dual_normTwist]
+  have hU : IsOpen U := isOpen_lt continuous_const (by fun_prop)
+  have hzero : (0 : ℂ) ∈ U := by change 0 < (1 - (0 + a)).re; simp; linarith
+  have hbase : ∀ z ∈ U, ∃ L : B(T) →L[ℂ] ℂ, ∀ f, L f = Φ f z := by
+    intro z hz
+    obtain ⟨Tf, hT⟩ := sLocal_fourier_continuousLinear (F := F) (S := T)
+    obtain ⟨Z, hZ⟩ := sLocalIdelicZetaIntegral_tempered
+      (twistT ((⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ).comp η⁻¹) (1 - (z + a)))
+      ⟨η⁻¹, _, hz, rfl⟩
+    refine ⟨Z.comp Tf, fun f ↦ ?_⟩
+    change Z (Tf f) = _
+    rw [hT, hZ]
+    exact (sLocalIdelicZFunction_eq_integral _ ⟨η⁻¹, _, hz, rfl⟩).symm
+  let : BarrelledSpace ℂ (B(T)) := (sAdeleSchwartz_montel (F := F) T).1
+  obtain ⟨L, hL⟩ := orbitalFourierJet_exists_continuousLinear Φ hU
+    (sLocalOrbitalFourierZeta_analyticOn η a) hbase r hzero
+  let K := LinearMap.ker (sLocalHomogeneousAdelicThetaLinearMap F T 1)
+  have hker : K ≤ L.ker := by
+    intro f hf
+    have hz₀ := orbitalFourierJet_kernel_zeta_zero (F := F) (S := T) (1 : PontryaginDual J₁(T))
+      j₀.val.1 j₀.property.1 f hf η a ha.symm
+    have hcod := orbitalFourierJet_kernel_reflected_zero η f hz₀
+    have hshift : Tendsto (fun z : ℂ ↦ z + a) (𝓝[≠] 0) (𝓝[≠] a) := by
+      refine tendsto_nhdsWithin_of_tendsto_nhds_of_eventually_within _ ?_ ?_
+      · exact ((continuous_id.add continuous_const : Continuous fun z : ℂ ↦ z + a).tendsto'
+          0 a (zero_add a)).mono_left nhdsWithin_le_nhds
+      · filter_upwards [self_mem_nhdsWithin] with z hz
+        exact fun h ↦ hz (add_eq_right.mp h)
+    have hev : Φ f =ᶠ[𝓝[≠] 0] 0 := by
+      filter_upwards [hshift.eventually (hcod.filter_mono (nhdsNE_le_codiscrete a))] with z hz
+      simpa using hz
+    have hAn : AnalyticAt ℂ (Φ f) 0 := sLocalOrbitalFourierZeta_analyticOn η a f 0 hzero
+    have hnhds := (ContinuousAt.eventuallyEq_nhds_iff_eventuallyEq_nhdsNE
+      hAn.continuousAt continuousAt_const).mp hev
+    change L f = 0
+    rw [hL]
+    exact (hnhds.iteratedDeriv_eq r).trans iteratedDeriv_const_zero
+  refine ⟨K.liftQL L hker, fun f ↦ ?_⟩
+  change L f = _
+  rw [hL, hΦ]
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, the jets (7.3.3.9), p. 360, at `c = 1`.
+The Fourier jet of order `r` at the trivial center, as a continuous functional on `Θ(T, 1)`.
+Reconstruction: see `exists_trivialFourierJet`. -/
+def trivialFourierJet (p : Vℚ) (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (χ : PontryaginDual J₁(T)) (hχ : χ = 1) (r : ℕ) : StrongDual ℂ (Θ(T, χ)) :=
+  (exists_trivialFourierJet p hp χ hχ r).choose
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, the jets (7.3.3.9), p. 360, at `c = 1`.
+On a test representative the trivial-center jet of order `r` is the `r`-th derivative of the
+reflected Fourier zeta transform at `0`. -/
+theorem trivialFourierJet_mk (p : Vℚ) (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (χ : PontryaginDual J₁(T)) (hχ : χ = 1) (r : ℕ) (f : B(T)) :
+    trivialFourierJet p hp χ hχ r (q(T, χ) f) = iteratedDeriv r (trivialFourierZeta f) 0 :=
+  (exists_trivialFourierJet p hp χ hχ r).choose_spec f
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, the jet `E_(1,0)` of (7.3.3.9) at the trivial
+character. The order-zero jet at the trivial center is `c_T · f(0)`, with
+`c_T = ∏_{v ∈ T} q_v / (q_v - 1) ≠ 0` (Fourier inversion and the measure comparison
+`sLocalIdelicZFunction_norm_eq_integral`). Hence it vanishes on `Zθ`, while it is nonzero on
+`Θ(T, 1)`.
+Reconstruction: the paper does not state this. It is the computation behind ERRATA F127. -/
+theorem trivialJet_zero_eq_moment (p : Vℚ) (χ : PontryaginDual J₁(T)) (hχ : χ = 1)
+    (j : Iₚ(p, χ)) (hj : j.val = ((1 : QuasiCharacter J(T)), 0)) (f : B(T)) :
+    sLocalOrbitalFourierJet j (q(T, χ) f) = (cT : ℂ) * f (Multiplicative.ofAdd 0) := by
+  subst hχ
+  erw [sLocalOrbitalFourierJet_mk]
+  rw [hj]
+  simp only [iteratedDeriv_zero]
+  rw [sLocalIdelicZFunction_norm_eq_integral, ← sAdeleSchwartzFourier_apply_zero,
+    sLocal_fourier_inversion, neg_zero]
+
+/-! #### The surviving index and its jets -/
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, the index of the Fourier family (7.3.3.8) at the
+trivial character. Every primary Fourier index except the order-zero jet at the trivial center,
+and one new index (`Sum.inr ()`) for the jet of order `N_p(1)` there. At each center it has as
+many elements as `Iₚ`, so the orbital trace (7.4.2.1), (11.3.2.5) keeps its count.
+Deviation: at the trivial character (ERRATA F127) the order-zero jet at the trivial center,
+which vanishes on every level, is replaced by the jet of order `N_p(1)`. -/
+abbrev TrivialOrbitalIndex (p : Vℚ) (χ : PontryaginDual J₁(T)) :=
+  {j : Iₚ(p, χ) // j.val ≠ ((1 : QuasiCharacter J(T)), 0)} ⊕ Unit
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, the Fourier coordinates (7.3.3.8) at the trivial
+character. The coordinates on `Q⁰`: the surviving primary Fourier jets and the jet of order
+`N_p(1)` at the trivial center.
+Deviation: at the trivial character (ERRATA F127) the order-zero jet at the trivial center is
+replaced by the jet of order `N_p(1)`, and the coordinates live on the ambient quotient
+`Q⁰ = Zθ / PV(Zθ)`. -/
+def trivialOrbitalJet (p : Vℚ) (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (χ : PontryaginDual J₁(T)) (hχ : χ = 1) :
+    TrivialOrbitalIndex p χ → StrongDual ℂ (Θ(T, χ))
+  | Sum.inl j => sLocalOrbitalFourierJet j.val
+  | Sum.inr _ => trivialFourierJet p hp χ hχ (sLocalPrimaryPlaces (F := F) T p).card
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363.
+The jet order of an index of `I'`, for the factorial normalization. -/
+def TrivialOrbitalIndex.rank {p : Vℚ} {χ : PontryaginDual J₁(T)} : TrivialOrbitalIndex p χ → ℕ
+  | Sum.inl j => j.val.val.2
+  | Sum.inr _ => (sLocalPrimaryPlaces (F := F) T p).card
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363.
+The height weight of an index of `I'`, measured through the section `τ` of the norm. The
+trivial center has height zero. -/
+def TrivialOrbitalIndex.weight {p : Vℚ} {χ : PontryaginDual J₁(T)} (τ : ℝ≥0ˣ →ₜ* J(T)) :
+    TrivialOrbitalIndex p χ → ℝ
+  | Sum.inl j => 1 + ‖(existsUnique_complexPower (j.val.val.1.comp τ)).exists.choose‖
+  | Sum.inr _ => 1
+
+/-! #### The zero-moment primary quotient -/
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, the levels of Definition 7.3.3.3, p. 359.
+At the trivial character the PW levels consist of zero-moment classes.
+Reconstruction: the paper does not state this. The zero-moment classes form a closed subspace
+(`exists_trivialMoments`) that contains the generators of both levels. -/
+theorem trivialLevel_le_zeroMoment (hST : S ⊆ T) (χ : PontryaginDual J₁(T)) (hχ : χ = 1)
+    (W : Submodule ℂ (Θ(T, χ))) (X Y : ℝ) (hW : W = absPW(hST, X, χ) ∨ W = invPW(hST, Y, χ)) :
+    W ≤ Zθ(χ) := by
+  obtain ⟨ev₀, ev₀', -, -, hZ⟩ := exists_trivialMoments χ hχ
+  have hclosed : IsClosed ((Zθ(χ) : Submodule ℂ (Θ(T, χ))) : Set (Θ(T, χ))) := by
+    rw [hZ]
+    exact (ev₀.isClosed_ker).inter ev₀'.isClosed_ker
+  rcases hW with rfl | rfl
+  · refine Submodule.topologicalClosure_minimal _ ?_ hclosed
+    exact Submodule.map_mono inf_le_right
+  · refine Submodule.topologicalClosure_minimal _ ?_ hclosed
+    exact Submodule.map_mono inf_le_right
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, at the trivial character (ERRATA F127).
+The order-zero jet at the trivial center vanishes on every PW level, so no class of a level
+pairs to one with it. In particular the ambient Fourier-biorthogonal vector of `(1,0)` has no
+lift into a level.
+Reconstruction: the paper does not state this. It is F127 in the Lean quotient. -/
+theorem trivialOrbital_noLift (hST : S ⊆ T) (p : Vℚ) (χ : PontryaginDual J₁(T)) (hχ : χ = 1)
+    (j₁ : Iₚ(p, χ)) (hj₁ : j₁.val = ((1 : QuasiCharacter J(T)), 0))
+    (W : Submodule ℂ (Θ(T, χ))) (X Y : ℝ) (hW : W = absPW(hST, X, χ) ∨ W = invPW(hST, Y, χ))
+    (x : Θ(T, χ)) (hx : sLocalOrbitalFourierJet j₁ x = 1) : x ∉ W := by
+  intro hxW
+  obtain ⟨g, hg, rfl⟩ := Submodule.mem_map.mp (trivialLevel_le_zeroMoment hST χ hχ W X Y hW hxW)
+  rw [trivialJet_zero_eq_moment p χ hχ j₁ hj₁ g, ((mem_sAdelePolarSubspace g).mp hg).1,
+    mul_zero] at hx
+  exact zero_ne_one hx
+
+/-! #### Principal values at the trivial center
+
+The PV moment scaling (`trivialPV_fourier_zero`, `exists_trivialMoments_principalValue`), the PV
+jet shift (`trivialFourierJet_principalValue`) and the structure theorem
+(`trivialOrbital_zeroMoment_structure`). -/
+
+/-- The measure constant `c_T = ∏_{v ∈ T} q_v / (q_v - 1)` is nonzero. -/
+private theorem cT_ne_zero : (cT : ℂ) ≠ 0 := by
+  refine Finset.prod_ne_zero_iff.mpr fun v _ ↦ ?_
+  have hq : (1 : ℝ) < (v.asIdeal.absNorm : ℝ) := by
+    exact_mod_cast NumberField.HeightOneSpectrum.one_lt_absNorm v
+  refine div_ne_zero (Complex.ofReal_ne_zero.mpr (by linarith)) ?_
+  rw [← Complex.ofReal_one, ← Complex.ofReal_sub]
+  exact Complex.ofReal_ne_zero.mpr (by linarith)
+
+/-- The constant `λ = ∏_{v ∈ P} (1 - q_v⁻¹)` by which `PV` scales the Fourier moment is
+nonzero. -/
+private theorem primaryEuler_one_ne_zero (P : Finset V) :
+    (∏ v ∈ P, (1 - (qℂ(v))⁻¹)) ≠ 0 := by
+  refine Finset.prod_ne_zero_iff.mpr fun v _ ↦ sub_ne_zero.mpr fun h ↦ ?_
+  have h1 : qℂ(v) = 1 := inv_eq_one.mp h.symm
+  have := NumberField.HeightOneSpectrum.one_lt_absNorm v
+  exact absurd (by exact_mod_cast h1 : Ideal.absNorm v.asIdeal = 1) (by omega)
+
+/-- A product over the places of `T`, with the primary ones selected, is a product over
+`S_p`. -/
+private theorem prod_primary_ite (p : Vℚ) (X : V → ℂ) :
+    (∏ v : T, if v.val ∈ sLocalPrimaryPlaces (F := F) T p then X v.val else 1) =
+      ∏ v ∈ sLocalPrimaryPlaces (F := F) T p, X v := by
+  rw [Finset.prod_coe_sort T (fun v ↦ if v ∈ sLocalPrimaryPlaces (F := F) T p then X v else 1),
+    Finset.prod_ite_mem, Finset.inter_eq_right.mpr (sLocalPrimaryPlaces_subset (F := F) T p)]
+
+/-- The unitary chart of the trivial character is the trivial quasi-character. -/
+private theorem circ_comp_one :
+    (circℂ).comp (1 : PontryaginDual J(T)) = (1 : QuasiCharacter J(T)) := by
+  ext g
+  change (((1 : PontryaginDual J(T)) g : Circle) : ℂ) = 1
+  rw [PontryaginDual.one_apply, Circle.coe_one]
+
+/-- The trivial-center Euler product `∏_{v ∈ P} (1 - q_v^{-z})` vanishes to order exactly
+`|P|` at `0`: it is `z^{|P|} H(z)` with `H` analytic and `H(0) = ∏ log q_v ≠ 0`. -/
+private theorem primaryEuler_factor (P : Finset V) :
+    ∃ H : ℂ → ℂ, AnalyticAt ℂ H 0 ∧ H 0 ≠ 0 ∧
+      ∀ z : ℂ, ∏ v ∈ P, (1 - qℂ(v) ^ (-z)) = z ^ P.card * H z := by
+  let e (v : V) (z : ℂ) : ℂ := 1 - qℂ(v) ^ (-z)
+  have hq0 (v : V) : qℂ(v) ≠ 0 := by
+    have := NumberField.HeightOneSpectrum.one_lt_absNorm v
+    exact_mod_cast (by omega : Ideal.absNorm v.asIdeal ≠ 0)
+  have hder (v : V) (z : ℂ) : HasDerivAt (e v) (qℂ(v) ^ (-z) * Complex.log qℂ(v)) z := by
+    have h := ((hasDerivAt_neg' (x := z)).const_cpow (c := qℂ(v)) (Or.inl (hq0 v))).const_sub 1
+    convert h using 1
+    ring
+  have hdiff (v : V) : Differentiable ℂ (e v) := fun z ↦ (hder v z).differentiableAt
+  have he0 (v : V) : e v 0 = 0 := by simp [e]
+  refine ⟨fun z ↦ ∏ v ∈ P, dslope (e v) 0 z, ?_, ?_, fun z ↦ ?_⟩
+  · refine Finset.analyticAt_fun_prod P fun v _ ↦ ?_
+    exact (((Complex.differentiableOn_dslope Filter.univ_mem).mpr
+      (hdiff v).differentiableOn)).analyticAt Filter.univ_mem
+  · refine Finset.prod_ne_zero_iff.mpr fun v _ ↦ ?_
+    rw [dslope_same, (hder v 0).deriv, neg_zero, Complex.cpow_zero, one_mul]
+    have hq : (1 : ℝ) < (Ideal.absNorm v.asIdeal : ℝ) := by
+      exact_mod_cast NumberField.HeightOneSpectrum.one_lt_absNorm v
+    rw [← Complex.ofReal_natCast, ← Complex.ofReal_log (by positivity)]
+    exact Complex.ofReal_ne_zero.mpr (Real.log_pos hq).ne'
+  · have hfac (v : V) : e v z = z * dslope (e v) 0 z := by
+      have h := sub_smul_dslope (e v) 0 z
+      rw [sub_zero, smul_eq_mul, he0, sub_zero] at h
+      exact h.symm
+    calc ∏ v ∈ P, (1 - qℂ(v) ^ (-z)) = ∏ v ∈ P, (z * dslope (e v) 0 z) :=
+          Finset.prod_congr rfl fun v _ ↦ hfac v
+      _ = z ^ P.card * ∏ v ∈ P, dslope (e v) 0 z := by
+          rw [Finset.prod_mul_distrib, Finset.prod_const]
+
+/-- Leibniz at order `N` against `z^N`: the `N`-th derivative at `0` of `z^N K(z)` is
+`N! K(0)`. -/
+private theorem iteratedDeriv_pow_mul_zero {K : ℂ → ℂ} (hK : AnalyticAt ℂ K 0) (N : ℕ) :
+    iteratedDeriv N (fun z ↦ z ^ N * K z) 0 = N.factorial * K 0 := by
+  rw [iteratedDeriv_fun_mul (by fun_prop) hK.contDiffAt, Finset.sum_eq_single N]
+  · rw [iteratedDeriv_fun_pow_zero]
+    simp
+  · intro i _ hi
+    rw [iteratedDeriv_fun_pow_zero]
+    simp [hi]
+  · intro h
+    exact absurd (Finset.self_mem_range_succ N) h
+
+/-- A principal value of a test vanishes at zero. -/
+private theorem primaryPV_eval_zero (p : Vℚ) (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (f : B(T)) :
+    sAdelePrincipalValue F (sLocalPrimaryPlaces_subset (F := F) T p) f
+      (Multiplicative.ofAdd 0) = 0 := by
+  obtain ⟨v, hv⟩ := hp
+  exact sAdelePrincipalValue_apply_eq_zero (sLocalPrimaryPlaces_subset (F := F) T p) hv 0 rfl f
+
+open scoped TensorProduct in
+/-- An S-adelic test with value one at the origin: a bump at the archimedean places times the
+standard Gaussians at the finite ones. A copy of the private
+`sLocalOrbitalSupportComparison_rat_two_fails_valueOne` of `Ch08_PeriodicOrbits/Sec1_Printed`,
+which is above `Sec3b`. -/
+private theorem exists_test_eval_zero_eq_one :
+    ∃ f : B(T), f (Multiplicative.ofAdd 0) = 1 := by
+  obtain ⟨b, -, hbc, hbd, -, hb⟩ := exists_contDiff_tsupport_subset (n := ⊤)
+    (show (Set.univ : Set (mixedEmbedding.mixedSpace F)) ∈ 𝓝 0 from univ_mem)
+  let b₀ : SchwartzMap (mixedEmbedding.mixedSpace F) ℂ :=
+    (hbc.comp_left Complex.ofReal_zero).toSchwartzMap (Complex.ofRealCLM.contDiff.comp hbd)
+  obtain ⟨J, hJ⟩ := archimedeanSchwartzBruhat_equiv (F := F)
+  have hG (v : V) : finiteStandardGaussian v 1 (Multiplicative.ofAdd 0) = 1 := by
+    change finiteStandardGaussianValue v 1 0 = 1
+    unfold finiteStandardGaussianValue
+    split_ifs with h
+    · exact Set.indicator_of_mem (zero_mem (v.adicCompletionIntegers F)) _
+    · exact absurd (fun u _ ↦ rfl) h
+  have hprod : (∏ w : T, finiteStandardGaussian w.val 1
+      (Multiplicative.ofAdd ((0 : SAdeleRing F T).2 w))) = 1 :=
+    Finset.prod_eq_one fun w _ ↦ hG w.val
+  have hJ0 : J b₀ (Multiplicative.ofAdd (0 : SAdeleRing F T).1) = 1 := by
+    refine (hJ b₀ 0).trans ?_
+    rw [map_zero]
+    change (b 0 : ℂ) = 1
+    exact_mod_cast hb
+  refine ⟨(sAdeleSchwartz_inductiveTensor_equiv F T).choose
+    (J b₀ ⊗ₜ[ℂ] (⨂ₜ[ℂ] w, finiteStandardGaussian w.val 1)), ?_⟩
+  rw [(sAdeleSchwartz_inductiveTensor_equiv F T).choose_spec, hprod, hJ0, mul_one]
+
+/-! ##### The PV moment scaling -/
+
+/-- The zeta value at the norm character computes the Fourier moment: `Z_T(g, |·|) = c_T ĝ(0)`
+(the measure comparison `sLocalIdelicZFunction_norm_eq_integral` and
+`sAdeleSchwartzFourier_apply_zero`). -/
+private theorem trivialZeta_one_eq (g : B(T)) :
+    sLocalIdelicZFunction g (twistT 1 1) =
+      (cT : ℂ) * sAdeleSchwartzFourier g (Multiplicative.ofAdd 0) := by
+  have hval (x : J(T)) : dualT (twistT 1 0) x = (((m(T) x : ℝ≥0) : ℝ) : ℂ) := by
+    simp [dualQuasiCharacter, quasiCharacterNormTwist]
+    change _ * (1 : ℂ)⁻¹ = _
+    rw [inv_one, mul_one]
+    rfl
+  have hc : dualT (twistT 1 0) = twistT 1 1 := by
+    ext x
+    rw [hval, quasiCharacterNormTwist_one, ContinuousMonoidHom.coe_one, Pi.one_apply, one_mul]
+  have h := sLocalIdelicZFunction_norm_eq_integral g
+  rw [hc] at h
+  exact h.trans (congrArg (_ * ·) (sAdeleSchwartzFourier_apply_zero g).symm)
+
+/-- The zeta function in the trivial chart is analytic on the right half-plane. -/
+private theorem trivialZeta_analyticAt (g : B(T)) {s : ℂ} (hs : 0 < s.re) :
+    AnalyticAt ℂ (fun s ↦ sLocalIdelicZFunction g (twistT 1 s)) s := by
+  have hZ : AnalyticOnNhd ℂ (fun s ↦ sLocalIdelicZFunction g
+      (twistT ((circℂ).comp (1 : PontryaginDual J(T))) s)) (Complex.re ⁻¹' Ioi (0 : ℝ)) :=
+    (sLocalIdelicZetaIntegral_analyticOn g 1).congr
+      (isOpen_Ioi.preimage Complex.continuous_re)
+      (fun z hz ↦ (sLocalIdelicZFunction_eq_integral _ ⟨1, z, hz, rfl⟩).symm)
+  rw [circ_comp_one] at hZ
+  exact hZ s hs
+
+/-- Proposition 5.3.4.5(1) at `s = 1` in the trivial chart: the primary principal value
+multiplies `Z_T(·, |·|)` by `∏_{v ∈ S_p} (1 - q_v⁻¹)`. -/
+private theorem trivialZeta_principalValue_one (p : Vℚ) (f : B(T)) :
+    sLocalIdelicZFunction (sAdelePrincipalValue F (sLocalPrimaryPlaces_subset (F := F) T p) f)
+        (twistT 1 1) =
+      sLocalIdelicZFunction f (twistT 1 1) *
+        ∏ v ∈ sLocalPrimaryPlaces (F := F) T p, (1 - (qℂ(v))⁻¹) := by
+  have hP := sLocalPrimaryPlaces_subset (F := F) T p
+  have hpv := sLocalIdelicZFunction_principalValue (sLocalPrimaryPlaces (F := F) T p) hP f 1
+  rw [circ_comp_one] at hpv
+  have hev : ∀ᶠ s in codiscrete ℂ,
+      sLocalIdelicZFunction (sAdelePrincipalValue F hP f) (twistT 1 s) =
+        sLocalIdelicZFunction f (twistT 1 s) *
+          ∏ v ∈ sLocalPrimaryPlaces (F := F) T p, (1 - qℂ(v) ^ (-s)) := by
+    filter_upwards [hpv] with s hs
+    rw [hs, div_eq_mul_inv, ← Finset.prod_inv_distrib,
+      ← prod_primary_ite p (fun v ↦ 1 - qℂ(v) ^ (-s))]
+    congr 1
+    refine Finset.prod_congr rfl fun v _ ↦ ?_
+    rw [sLocalPolePlaces_one_fin]
+    split_ifs <;> simp
+  have hE : ContinuousAt (fun s : ℂ ↦
+      ∏ v ∈ sLocalPrimaryPlaces (F := F) T p, (1 - qℂ(v) ^ (-s))) 1 := by
+    refine (continuous_finsetProd _ fun v _ ↦ ?_).continuousAt
+    have hq0 : qℂ(v) ≠ 0 := by
+      have := NumberField.HeightOneSpectrum.one_lt_absNorm v
+      exact_mod_cast (by omega : Ideal.absNorm v.asIdeal ≠ 0)
+    exact continuous_const.sub (continuous_neg.const_cpow (Or.inl hq0))
+  have hre : (0 : ℝ) < (1 : ℂ).re := by simp
+  have hnhds := ((trivialZeta_analyticAt (sAdelePrincipalValue F hP f) hre).continuousAt
+    |>.eventuallyEq_nhds_iff_eventuallyEq_nhdsNE
+      ((trivialZeta_analyticAt f hre).continuousAt.mul hE)).mp (nhdsNE_le_codiscrete 1 hev)
+  refine hnhds.eq_of_nhds.trans (congrArg (sLocalIdelicZFunction f (twistT 1 1) * ·)
+    (Finset.prod_congr rfl fun v _ ↦ ?_))
+  rw [Complex.cpow_neg_one]
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, the Fourier moment of (7.3.3.25), p. 363, at
+`χ = 1`. The primary principal value multiplies the Fourier moment by
+`λ = ∏_{v ∈ S_p} (1 - q_v⁻¹)`: `(PV f)^(0) = λ f̂(0)`.
+Reconstruction: the paper uses this scaling implicitly on p. 363. Here it is Proposition
+5.3.4.5(1) at `s = 1`, where `f ↦ Z_T(f, |·|) = c_T f̂(0)`. -/
+private theorem trivialPV_fourier_zero (p : Vℚ) (f : B(T)) :
+    sAdeleSchwartzFourier (sAdelePrincipalValue F (sLocalPrimaryPlaces_subset (F := F) T p) f)
+        (Multiplicative.ofAdd 0) =
+      (∏ v ∈ sLocalPrimaryPlaces (F := F) T p, (1 - (qℂ(v))⁻¹)) *
+        sAdeleSchwartzFourier f (Multiplicative.ofAdd 0) := by
+  have h1 := trivialZeta_one_eq
+    (sAdelePrincipalValue F (sLocalPrimaryPlaces_subset (F := F) T p) f)
+  have h2 := trivialZeta_one_eq f
+  have h3 := trivialZeta_principalValue_one p f
+  apply mul_left_cancel₀ (cT_ne_zero (F := F) (T := T))
+  linear_combination h3 - h1 + (∏ v ∈ sLocalPrimaryPlaces (F := F) T p, (1 - (qℂ(v))⁻¹)) * h2
+
+/-! ##### The PV jet shift -/
+
+/-- The `hprod` step of `sLocalOrbitalFourierJet_range_le_ker`: near the center of a primary
+index, the reflected Fourier zeta transform of a principal value is that of the test times the
+inverse Euler factors at `S_p` (Proposition 5.3.4.5(1) and the functional equation). -/
+private theorem sLocalOrbitalFourierZeta_principalValue (p : Vℚ) {ω : PontryaginDual J₁(T)}
+    (j : Iₚ(p, ω)) (f : B(T)) :
+    (fun z ↦ sLocalIdelicZFunction (sAdeleSchwartzFourier
+        (sAdelePrincipalValue F (sLocalPrimaryPlaces_subset (F := F) T p) f))
+        (dualT (twistT j.val.1 z))) =ᶠ[𝓝[≠] 0]
+      fun z ↦ sLocalIdelicZFunction (sAdeleSchwartzFourier f) (dualT (twistT j.val.1 z)) *
+        ∏ v : T, if v.val ∈ sLocalPrimaryPlaces (F := F) T p then
+          (finiteLocalEulerFactor v.val (sLocalFiniteRestriction v (twistT j.val.1 z)))⁻¹
+        else 1 := by
+  classical
+  have hP := sLocalPrimaryPlaces_subset (F := F) T p
+  let g := sAdelePrincipalValue F hP f
+  obtain ⟨χ, a, hx, -⟩ := sLocalOrbitalFourierZeta_chart j
+  let Z (v : B(T)) (η : PontryaginDual J(T)) (z : ℂ) :=
+    sLocalIdelicZFunction v (twistT ((circℂ).comp η) z)
+  let R (z : ℂ) := sLocalRhoFactor (twistT ((circℂ).comp χ) z)
+  let D (v : B(T)) (z : ℂ) := Z (sAdeleSchwartzFourier v) χ⁻¹ (1 - z)
+  have heq (v : B(T)) : Z v χ =ᶠ[codiscrete ℂ] R * D v :=
+    sLocalOrbitalFourierJet_functionalEquation χ v
+  have hc : ∀ᶠ z : ℂ in codiscrete ℂ, D g z = D f z *
+      ∏ v : T, if v.val ∈ sLocalPrimaryPlaces (F := F) T p then
+        (finiteLocalEulerFactor v.val
+          (sLocalFiniteRestriction v (twistT ((circℂ).comp χ) z)))⁻¹ else 1 := by
+    filter_upwards [heq g, heq f, sLocalRhoFactor_mul_dual χ,
+      sLocalIdelicZFunction_principalValue (sLocalPrimaryPlaces (F := F) T p) hP f χ]
+      with z hg hf hr hpv
+    have hn : R z ≠ 0 := left_ne_zero_of_mul
+      (hr.trans_ne ((Group.isUnit (QuotientGroup.mk (-1 : (SAdeleRing F T)ˣ) : J(T))).map
+        (twistT ((circℂ).comp χ) z)).ne_zero)
+    apply mul_left_cancel₀ hn
+    rw [← mul_assoc, ← show Z f χ z = R z * D f z from hf,
+      ← show Z g χ z = R z * D g z from hg]
+    change sLocalIdelicZFunction (sAdelePrincipalValue F hP f) _ =
+      sLocalIdelicZFunction f _ * _
+    rw [hpv, div_eq_mul_inv, ← Finset.prod_inv_distrib]
+    congr 1
+    refine Finset.prod_congr rfl fun v _ ↦ ?_
+    split_ifs <;> simp
+  have ht : Tendsto (fun z : ℂ ↦ z + a) (𝓝[≠] 0) (𝓝[≠] a) := by
+    have h : Tendsto (fun z : ℂ ↦ z + a) (𝓝[≠] 0) (𝓝[≠] (0 + a)) :=
+      ((Homeomorph.addRight a).map_punctured_nhds_eq 0).le
+    simpa only [zero_add] using h
+  filter_upwards [ht.eventually (nhdsNE_le_codiscrete a hc)] with z hz
+  simp only [hx, normTwist_normTwist, sLocal_dual_normTwist]
+  refine hz.trans (congrArg (D f (z + a) * ·) ?_)
+  refine Finset.prod_congr rfl fun v _ ↦ ?_
+  split_ifs <;> rfl
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, the jets (7.3.3.9) at the trivial character.
+The jet of order `N_p(1)` of a principal value is a fixed nonzero multiple of the order-zero
+jet. On the Fourier side `G_{PV y}(z) = ∏_{v ∈ S_p} (1 - q_v^{-z}) G_y(z)` (Proposition
+5.3.4.5(1) and the functional equation), and the product vanishes to order exactly `N_p(1)` at
+`z = 0` with leading coefficient `∏ log q_v`. The constant is `κ = N_p(1)! · ∏_{v ∈ S_p} log q_v`.
+Reconstruction: the paper does not state this. It is what lets the jet of order `N_p(1)` replace
+the order-zero jet at `c = 1` (ERRATA F127). -/
+theorem trivialFourierJet_principalValue (p : Vℚ) (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (χ : PontryaginDual J₁(T)) (hχ : χ = 1)
+    (j₁ : Iₚ(p, χ)) (hj₁ : j₁.val = ((1 : QuasiCharacter J(T)), 0)) :
+    ∃ κ : ℂ, κ ≠ 0 ∧ ∀ y : Θ(T, χ),
+      trivialFourierJet p hp χ hχ (sLocalPrimaryPlaces (F := F) T p).card (PVₚ(p, χ) y) =
+        κ * sLocalOrbitalFourierJet j₁ y := by
+  subst hχ
+  -- Against this goal, `obtain … := <term>` and a single `rw [...]` chain exceed the heartbeat
+  -- limit. Naming the terms first with `have` and rewriting one step at a time avoids that.
+  have hfac := primaryEuler_factor (F := F) (sLocalPrimaryPlaces (F := F) T p)
+  obtain ⟨H, hHa, hH0, hQ⟩ := hfac
+  refine ⟨((sLocalPrimaryPlaces (F := F) T p).card.factorial : ℂ) * H 0,
+    mul_ne_zero (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero _)) hH0, fun y ↦ ?_⟩
+  have hy := (LinearMap.ker (sLocalHomogeneousAdelicThetaLinearMap F T 1)).mkQ_surjective y
+  obtain ⟨f, rfl⟩ := hy
+  have hPV : PVₚ(p, (1 : PontryaginDual J₁(T))) (q(T, 1) f) =
+      q(T, 1) (sAdelePrincipalValue F (sLocalPrimaryPlaces_subset (F := F) T p) f) :=
+    sLocalHomogeneousThetaPrincipalValue_mk _ _ f
+  have hE₀ : sLocalOrbitalFourierJet j₁ (q(T, 1) f) = trivialFourierZeta f 0 := by
+    erw [sLocalOrbitalFourierJet_mk]
+    rw [hj₁]
+    simp only [iteratedDeriv_zero]
+    rfl
+  have hAf : AnalyticAt ℂ (trivialFourierZeta f) 0 := by
+    have h := sLocalOrbitalFourierZeta_analyticAt j₁ f
+    rw [hj₁] at h
+    exact h
+  have hAg : AnalyticAt ℂ (trivialFourierZeta
+      (sAdelePrincipalValue F (sLocalPrimaryPlaces_subset (F := F) T p) f)) 0 := by
+    have h := sLocalOrbitalFourierZeta_analyticAt j₁
+      (sAdelePrincipalValue F (sLocalPrimaryPlaces_subset (F := F) T p) f)
+    rw [hj₁] at h
+    exact h
+  have hprod := sLocalOrbitalFourierZeta_principalValue p j₁ f
+  rw [hj₁] at hprod
+  have hev : trivialFourierZeta
+      (sAdelePrincipalValue F (sLocalPrimaryPlaces_subset (F := F) T p) f) =ᶠ[𝓝[≠] 0]
+      fun z ↦ z ^ (sLocalPrimaryPlaces (F := F) T p).card * (trivialFourierZeta f z * H z) := by
+    filter_upwards [hprod] with z hz
+    have hz' : trivialFourierZeta
+        (sAdelePrincipalValue F (sLocalPrimaryPlaces_subset (F := F) T p) f) z =
+        trivialFourierZeta f z * ∏ v : T, if v.val ∈ sLocalPrimaryPlaces (F := F) T p then
+          (finiteLocalEulerFactor v.val (sLocalFiniteRestriction v (twistT 1 z)))⁻¹ else 1 := hz
+    rw [hz']
+    simp only [sLocalPolePlaces_one_fin, inv_inv]
+    rw [prod_primary_ite p (fun v ↦ 1 - qℂ(v) ^ (-z)), hQ z]
+    ring
+  have hAK : AnalyticAt ℂ (fun z ↦ trivialFourierZeta f z * H z) 0 := hAf.mul hHa
+  have hAr : AnalyticAt ℂ (fun z ↦ z ^ (sLocalPrimaryPlaces (F := F) T p).card *
+      (trivialFourierZeta f z * H z)) 0 :=
+    (analyticAt_id.pow _).mul hAK
+  have hnhds := (hAg.continuousAt.eventuallyEq_nhds_iff_eventuallyEq_nhdsNE
+    hAr.continuousAt).mp hev
+  rw [hPV]
+  rw [trivialFourierJet_mk]
+  rw [hE₀]
+  rw [hnhds.iteratedDeriv_eq]
+  rw [iteratedDeriv_pow_mul_zero hAK]
+  ring
+
+/-! ##### The zero-moment structure -/
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, the moments of (7.3.3.25), p. 363, at `χ = 1`.
+The two moments `ev₀ = f(0)` and `ev₀' = f̂(0)` of `exists_trivialMoments` under the primary
+principal value: `ev₀ ∘ PV = 0`, and `ev₀' ∘ PV = λ ev₀'` with `λ = ∏_{v ∈ S_p} (1 - q_v⁻¹) ≠ 0`.
+Moreover the order-zero jet at the trivial center is `c_T ev₀`, and some class has `ev₀ = 1`.
+Reconstruction: the paper uses these facts implicitly on pp. 362–363. They are assembled from
+`exists_trivialMoments`, `trivialJet_zero_eq_moment`, `trivialPV_fourier_zero` and the vanishing
+of a principal value at zero. -/
+private theorem exists_trivialMoments_principalValue (p : Vℚ)
+    (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty) (χ : PontryaginDual J₁(T)) (hχ : χ = 1)
+    (j₁ : Iₚ(p, χ)) (hj₁ : j₁.val = ((1 : QuasiCharacter J(T)), 0)) :
+    ∃ (ev₀ ev₀' : StrongDual ℂ (Θ(T, χ))) (lam : ℂ),
+      (∀ f : B(T), ev₀ (q(T, χ) f) = f (Multiplicative.ofAdd 0)) ∧
+      (∀ f : B(T), ev₀' (q(T, χ) f) = sAdeleSchwartzFourier f (Multiplicative.ofAdd 0)) ∧
+      (∀ x, x ∈ Zθ(χ) ↔ ev₀ x = 0 ∧ ev₀' x = 0) ∧
+      lam = (∏ v ∈ sLocalPrimaryPlaces (F := F) T p, (1 - (qℂ(v))⁻¹)) ∧ lam ≠ 0 ∧
+      (∀ y, ev₀ (PVₚ(p, χ) y) = 0) ∧ (∀ y, ev₀' (PVₚ(p, χ) y) = lam * ev₀' y) ∧
+      (∀ y, sLocalOrbitalFourierJet j₁ y = (cT : ℂ) * ev₀ y) ∧ ∃ y₀, ev₀ y₀ = 1 := by
+  obtain ⟨ev₀, ev₀', h₀, h₀', hZ⟩ := exists_trivialMoments χ hχ
+  have hPV (f : B(T)) : PVₚ(p, χ) (q(T, χ) f) =
+      q(T, χ) (sAdelePrincipalValue F (sLocalPrimaryPlaces_subset (F := F) T p) f) :=
+    sLocalHomogeneousThetaPrincipalValue_mk _ _ f
+  refine ⟨ev₀, ev₀', _, h₀, h₀', fun x ↦ ?_, rfl,
+    primaryEuler_one_ne_zero (F := F) (sLocalPrimaryPlaces (F := F) T p),
+    fun y ↦ ?_, fun y ↦ ?_, fun y ↦ ?_, ?_⟩
+  · rw [hZ]
+    exact Iff.rfl
+  · obtain ⟨f, rfl⟩ := Submodule.mkQ_surjective _ y
+    rw [hPV, h₀]
+    exact primaryPV_eval_zero p hp f
+  · obtain ⟨f, rfl⟩ := Submodule.mkQ_surjective _ y
+    rw [hPV, h₀', h₀', trivialPV_fourier_zero]
+  · obtain ⟨f, rfl⟩ := Submodule.mkQ_surjective _ y
+    rw [trivialJet_zero_eq_moment p χ hχ j₁ hj₁ f, h₀]
+  · obtain ⟨f, hf⟩ := exists_test_eval_zero_eq_one (F := F) (T := T)
+    exact ⟨q(T, χ) f, (h₀ f).trans hf⟩
+
+-- `hST` and `hPic` are hypotheses of the statement that this proof does not use.
+set_option linter.unusedVariables false in
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, at the trivial character (ERRATA F127).
+The structure behind F127 and behind the first `TODO(paper-gap)` of `section PWOrbitalQuotients`.
+Inside `Θ(T, 1)`:
+* `Zθ + Rₚ` is the hyperplane `ker E_(1,0)`. The image of `Q⁰` in `Qₚ` loses exactly the
+  order-zero jet at the trivial center.
+* `Zθ ∩ Rₚ` is `PV(Zθ)` plus one line `ℂ x₀`, with `x₀ = PV(y₁)` for any class `y₁` with
+  `y₁(0) ≠ 0 = ŷ₁(0)`. The map `Q⁰ → Qₚ` has a one-dimensional kernel, detected by the jet of
+  order `N_p(1)`. So `Q⁰` has exactly one coordinate fewer and one more than `Qₚ`.
+Reconstruction: the paper imposes `E_(1,0) = 0` on p. 362 and does not describe the quotient.
+This is the exact description, from the PV moment scaling and the PV jet shift. -/
+theorem trivialOrbital_zeroMoment_structure (hST : S ⊆ T) (hPic : PicTrivial) (p : Vℚ)
+    (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty) (χ : PontryaginDual J₁(T)) (hχ : χ = 1)
+    (j₁ : Iₚ(p, χ)) (hj₁ : j₁.val = ((1 : QuasiCharacter J(T)), 0)) :
+    Zθ(χ) ⊔ Rₚ(p, χ) = (sLocalOrbitalFourierJet j₁).ker ∧
+    ∃ x₀ : Θ(T, χ), x₀ ∈ Zθ(χ) ⊓ Rₚ(p, χ) ∧ x₀ ∉ Rₚ₀(p, χ) ∧
+      Zθ(χ) ⊓ Rₚ(p, χ) = Rₚ₀(p, χ) ⊔ Submodule.span ℂ {x₀} ∧
+      trivialFourierJet p hp χ hχ (sLocalPrimaryPlaces (F := F) T p).card x₀ ≠ 0 := by
+  obtain ⟨ev₀, ev₀', lam, -, -, hZ, -, hlam, hPV₀, hPV₀', hE₀, y₀, hy₀⟩ :=
+    exists_trivialMoments_principalValue p hp χ hχ j₁ hj₁
+  obtain ⟨κ, hκ, hκE⟩ := trivialFourierJet_principalValue p hp χ hχ j₁ hj₁
+  have hcT : (cT : ℂ) ≠ 0 := cT_ne_zero
+  have hR (x : Θ(T, χ)) : x ∈ Rₚ(p, χ) ↔ ∃ y, PVₚ(p, χ) y = x := LinearMap.mem_range
+  have hPVZ (y : Θ(T, χ)) (hy : y ∈ Zθ(χ)) : PVₚ(p, χ) y ∈ Zθ(χ) :=
+    (hZ _).mpr ⟨hPV₀ y, by rw [hPV₀', ((hZ y).mp hy).2, mul_zero]⟩
+  refine ⟨le_antisymm ?_ ?_, ?_⟩
+  · refine sup_le (fun x hx ↦ ?_) (sLocalOrbitalFourierJet_range_le_ker p χ j₁)
+    change sLocalOrbitalFourierJet j₁ x = 0
+    rw [hE₀, ((hZ x).mp hx).1, mul_zero]
+  · intro x hx
+    have hx0 : ev₀ x = 0 := by
+      have h : sLocalOrbitalFourierJet j₁ x = 0 := hx
+      rw [hE₀] at h
+      exact (mul_eq_zero.mp h).resolve_left hcT
+    refine Submodule.mem_sup.mpr ⟨x - lam⁻¹ • PVₚ(p, χ) x, (hZ _).mpr ⟨?_, ?_⟩,
+      lam⁻¹ • PVₚ(p, χ) x, Submodule.smul_mem _ _ ((hR _).mpr ⟨x, rfl⟩), sub_add_cancel _ _⟩
+    · rw [map_sub, map_smul, hPV₀, hx0, smul_zero, sub_zero]
+    · rw [map_sub, map_smul, hPV₀', smul_eq_mul, ← mul_assoc, inv_mul_cancel₀ hlam, one_mul,
+        sub_self]
+  · obtain ⟨y₁, hy₁, hy₁'⟩ : ∃ y₁ : Θ(T, χ), ev₀ y₁ = 1 ∧ ev₀' y₁ = 0 := by
+      refine ⟨y₀ - lam⁻¹ • PVₚ(p, χ) y₀, ?_, ?_⟩
+      · rw [map_sub, map_smul, hPV₀, smul_zero, sub_zero, hy₀]
+      · rw [map_sub, map_smul, hPV₀', smul_eq_mul, ← mul_assoc, inv_mul_cancel₀ hlam,
+          one_mul, sub_self]
+    have hx₀Z : PVₚ(p, χ) y₁ ∈ Zθ(χ) := (hZ _).mpr ⟨hPV₀ y₁, by rw [hPV₀', hy₁', mul_zero]⟩
+    have hx₀R : PVₚ(p, χ) y₁ ∈ Rₚ(p, χ) := (hR _).mpr ⟨y₁, rfl⟩
+    have hENx₀ : trivialFourierJet p hp χ hχ (sLocalPrimaryPlaces (F := F) T p).card
+        (PVₚ(p, χ) y₁) = κ * (cT : ℂ) := by
+      rw [hκE, hE₀, hy₁, mul_one]
+    have hEN₀ (x : Θ(T, χ)) (hx : x ∈ Rₚ₀(p, χ)) :
+        trivialFourierJet p hp χ hχ (sLocalPrimaryPlaces (F := F) T p).card x = 0 := by
+      obtain ⟨y, hy, rfl⟩ := Submodule.mem_map.mp hx
+      rw [hκE, hE₀, ((hZ y).mp hy).1, mul_zero, mul_zero]
+    refine ⟨PVₚ(p, χ) y₁, ⟨hx₀Z, hx₀R⟩, fun h ↦ ?_, le_antisymm ?_ ?_, ?_⟩
+    · have h' := hEN₀ _ h
+      rw [hENx₀] at h'
+      exact mul_ne_zero hκ hcT h'
+    · rintro x ⟨hxZ, hxR⟩
+      obtain ⟨y, rfl⟩ := (hR x).mp hxR
+      have hy' : ev₀' y = 0 := by
+        have h := ((hZ _).mp hxZ).2
+        rw [hPV₀'] at h
+        exact (mul_eq_zero.mp h).resolve_left hlam
+      refine Submodule.mem_sup.mpr ⟨PVₚ(p, χ) (y - ev₀ y • y₁),
+        Submodule.mem_map_of_mem ((hZ _).mpr ⟨?_, ?_⟩), ev₀ y • PVₚ(p, χ) y₁,
+        Submodule.smul_mem _ _ (Submodule.mem_span_singleton_self _), ?_⟩
+      · rw [map_sub, map_smul, hy₁, smul_eq_mul, mul_one, sub_self]
+      · rw [map_sub, map_smul, hy', hy₁', smul_zero, sub_self]
+      · rw [map_sub, map_smul, sub_add_cancel]
+    · refine sup_le (fun x hx ↦ ?_) ?_
+      · obtain ⟨y, hy, rfl⟩ := Submodule.mem_map.mp hx
+        exact ⟨hPVZ y hy, (hR _).mpr ⟨y, rfl⟩⟩
+      · rw [Submodule.span_le, Set.singleton_subset_iff]
+        exact ⟨hx₀Z, hx₀R⟩
+    · rw [hENx₀]
+      exact mul_ne_zero hκ hcT
+
+/-! #### Separation, synthesis and the ambient basis of `Q⁰` -/
+
+/-- The coordinate of a surviving primary index is its Fourier jet. -/
+private theorem trivialOrbitalJet_inl (p : Vℚ) (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (χ : PontryaginDual J₁(T)) (hχ : χ = 1)
+    (j : {j : Iₚ(p, χ) // j.val ≠ ((1 : QuasiCharacter J(T)), 0)}) :
+    trivialOrbitalJet p hp χ hχ (Sum.inl j) = sLocalOrbitalFourierJet j.val := rfl
+
+/-- The extra coordinate is the trivial-center jet of order `N_p(1)`. -/
+private theorem trivialOrbitalJet_inr (p : Vℚ) (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (χ : PontryaginDual J₁(T)) (hχ : χ = 1) (u : Unit) :
+    trivialOrbitalJet p hp χ hχ (Sum.inr u) =
+      trivialFourierJet p hp χ hχ (sLocalPrimaryPlaces (F := F) T p).card := rfl
+
+/-- The order-zero index at the trivial center exists as soon as the fibre over `p` is nonempty. -/
+private theorem exists_trivialCenter (p : Vℚ) (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (χ : PontryaginDual J₁(T)) (hχ : χ = 1) :
+    ∃ j₁ : Iₚ(p, χ), j₁.val = ((1 : QuasiCharacter J(T)), 0) := by
+  subst hχ
+  exact (sLocalOrbitalIndex_one_iff (F := F) (S := T)
+    (sLocalPrimaryPlaces_subset (F := F) T p) 0).mpr (Finset.card_pos.mpr hp)
+
+/-- The order-zero jet at the trivial center vanishes on the zero-moment classes. -/
+private theorem trivialCenterJet_zeroMoment (p : Vℚ) (χ : PontryaginDual J₁(T)) (hχ : χ = 1)
+    (j₁ : Iₚ(p, χ)) (hj₁ : j₁.val = ((1 : QuasiCharacter J(T)), 0))
+    (z : Θ(T, χ)) (hz : z ∈ Zθ(χ)) : sLocalOrbitalFourierJet j₁ z = 0 := by
+  obtain ⟨g, hg, rfl⟩ := Submodule.mem_map.mp hz
+  rw [trivialJet_zero_eq_moment p χ hχ j₁ hj₁ g, ((mem_sAdelePolarSubspace g).mp hg).1, mul_zero]
+
+/-- Every primary Fourier jet vanishes on principal values. -/
+private theorem primaryJet_principalValue (p : Vℚ) (χ : PontryaginDual J₁(T)) (j : Iₚ(p, χ))
+    (y : Θ(T, χ)) : sLocalOrbitalFourierJet j (PVₚ(p, χ) y) = 0 :=
+  sLocalOrbitalFourierJet_range_le_ker p χ j (LinearMap.mem_range_self _ y)
+
+/-- The jet of order `N_p(1)` vanishes on principal values of zero-moment classes. -/
+private theorem trivialTopJet_zeroMomentPV (p : Vℚ)
+    (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty) (χ : PontryaginDual J₁(T)) (hχ : χ = 1)
+    (y : Θ(T, χ)) (hy : y ∈ Rₚ₀(p, χ)) :
+    trivialFourierJet p hp χ hχ (sLocalPrimaryPlaces (F := F) T p).card y = 0 := by
+  obtain ⟨j₁, hj₁⟩ := exists_trivialCenter p hp χ hχ
+  obtain ⟨κ, -, hκ⟩ := trivialFourierJet_principalValue p hp χ hχ j₁ hj₁
+  obtain ⟨z, hz, rfl⟩ := Submodule.mem_map.mp hy
+  rw [hκ, trivialCenterJet_zeroMoment p χ hχ j₁ hj₁ z hz, mul_zero]
+
+/-- Every coordinate of `I'` vanishes on the denominator `PV(Zθ)` of `Q⁰`. -/
+private theorem trivialOrbitalJet_zeroMomentPV (p : Vℚ)
+    (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty) (χ : PontryaginDual J₁(T)) (hχ : χ = 1)
+    (j : TrivialOrbitalIndex p χ) (y : Θ(T, χ)) (hy : y ∈ Rₚ₀(p, χ)) :
+    trivialOrbitalJet p hp χ hχ j y = 0 := by
+  rcases j with j | u
+  · obtain ⟨z, -, rfl⟩ := Submodule.mem_map.mp hy
+    exact primaryJet_principalValue p χ j.val z
+  · exact trivialTopJet_zeroMomentPV p hp χ hχ y hy
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, at the trivial character (ERRATA F127).
+Separation: a zero-moment class with all coordinates of `I'` zero is the principal value of
+a zero-moment class. From `sLocalPWOrbital_bases_kernel` (all of `Iₚ` vanish, the (1,0) jet
+because `x ∈ Zθ`), so `x ∈ Zθ ∩ Rₚ = PV(Zθ) + ℂ x₀` (`trivialOrbital_zeroMoment_structure`).
+The jet of order `N_p(1)` vanishes on `x` and on `PV(Zθ)` (`trivialFourierJet_principalValue`)
+but not on `x₀`, so the `x₀`-component is zero.
+Reconstruction: the paper does not state this at `χ = 1`. It is the separation step of the
+repaired statement (see `sLocalPWOrbital_fourierBases_trivial`). -/
+theorem trivialOrbital_kernel (hST : S ⊆ T) (hPic : PicTrivial) (p : Vℚ)
+    (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty) (χ : PontryaginDual J₁(T)) (hχ : χ = 1)
+    (x : Θ(T, χ)) (hx : x ∈ Zθ(χ)) (hz : ∀ j, trivialOrbitalJet p hp χ hχ j x = 0) :
+    x ∈ Rₚ₀(p, χ) := by
+  obtain ⟨j₁, hj₁⟩ := exists_trivialCenter p hp χ hχ
+  have hPicT : Subsingleton (CommRing.Pic ((T : Set V).integer F)) := by
+    obtain ⟨_, _, _, hsurj, _⟩ := picard_localization_exact F S T hST
+    exact hsurj.subsingleton
+  have hall : ∀ j : Iₚ(p, χ), sLocalOrbitalFourierJet j x = 0 := by
+    intro j
+    by_cases h : j.val = ((1 : QuasiCharacter J(T)), 0)
+    · exact trivialCenterJet_zeroMoment p χ hχ j h x hx
+    · exact hz (Sum.inl ⟨j, h⟩)
+  have hR : x ∈ Rₚ(p, χ) :=
+    sLocalPWOrbital_bases_kernel p hp hPicT χ sLocalOrbitalFourierJet (Or.inr rfl) x hall
+  obtain ⟨-, x₀, -, -, hspan, hx₀⟩ :=
+    trivialOrbital_zeroMoment_structure hST hPic p hp χ hχ j₁ hj₁
+  have hmem : x ∈ Rₚ₀(p, χ) ⊔ Submodule.span ℂ {x₀} := by
+    rw [← hspan]
+    exact Submodule.mem_inf.mpr ⟨hx, hR⟩
+  obtain ⟨r, hr, s, hs, rfl⟩ := Submodule.mem_sup.mp hmem
+  obtain ⟨c, rfl⟩ := Submodule.mem_span_singleton.mp hs
+  have hN := hz (Sum.inr ())
+  rw [trivialOrbitalJet_inr, map_add, map_smul, trivialTopJet_zeroMomentPV p hp χ hχ r hr,
+    zero_add, smul_eq_mul] at hN
+  rw [(mul_eq_zero.mp hN).resolve_right hx₀, zero_smul, add_zero]
+  exact hr
+
+/-! ##### Synthesis on the zero-moment classes -/
+
+/-- The rank-two correction: from a class with the prescribed primary jets and vanishing
+order-zero jet at the trivial center, subtract the principal-value part of its Fourier moment
+and add a principal value that only the jet of order `N_p(1)` sees. -/
+private theorem trivialOrbital_synthesis_correct (p : Vℚ)
+    (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty) (χ : PontryaginDual J₁(T)) (hχ : χ = 1)
+    (j₁ : Iₚ(p, χ)) (hj₁ : j₁.val = ((1 : QuasiCharacter J(T)), 0))
+    (x₁ : Θ(T, χ)) (hx₁ : sLocalOrbitalFourierJet j₁ x₁ = 0) (t : ℂ) :
+    ∃ x : Θ(T, χ), x ∈ Zθ(χ) ∧
+      (∀ j : Iₚ(p, χ), sLocalOrbitalFourierJet j x = sLocalOrbitalFourierJet j x₁) ∧
+      trivialFourierJet p hp χ hχ (sLocalPrimaryPlaces (F := F) T p).card x = t := by
+  obtain ⟨ev₀, ev₀', c', -, -, hZ, -, hc', -, hPV', hE₁, y₀', hy₀'⟩ :=
+    exists_trivialMoments_principalValue p hp χ hχ j₁ hj₁
+  obtain ⟨κ, hκ, hPVN⟩ := trivialFourierJet_principalValue p hp χ hχ j₁ hj₁
+  obtain ⟨y₀, hy₀⟩ : ∃ y₀ : Θ(T, χ), sLocalOrbitalFourierJet j₁ y₀ = 1 :=
+    ⟨(cT : ℂ)⁻¹ • y₀', by rw [map_smul, hE₁, hy₀', mul_one, smul_eq_mul,
+      inv_mul_cancel₀ cT_ne_zero]⟩
+  refine ⟨(x₁ - c'⁻¹ • PVₚ(p, χ) x₁) +
+    ((t - trivialFourierJet p hp χ hχ (sLocalPrimaryPlaces (F := F) T p).card x₁) / κ) •
+      PVₚ(p, χ) (y₀ - c'⁻¹ • PVₚ(p, χ) y₀), ?_, fun j ↦ ?_, ?_⟩
+  · refine (hZ _).mpr ⟨?_, ?_⟩
+    · have h : (cT : ℂ) * ev₀ ((x₁ - c'⁻¹ • PVₚ(p, χ) x₁) +
+          ((t - trivialFourierJet p hp χ hχ (sLocalPrimaryPlaces (F := F) T p).card x₁) / κ) •
+            PVₚ(p, χ) (y₀ - c'⁻¹ • PVₚ(p, χ) y₀)) = 0 := by
+        rw [← hE₁]
+        simp only [map_add, map_sub, map_smul, primaryJet_principalValue, hx₁, smul_zero,
+          sub_zero, add_zero]
+      exact (mul_eq_zero.mp h).resolve_left cT_ne_zero
+    · simp only [map_add, map_sub, map_smul, hPV', smul_eq_mul]
+      field_simp
+      ring
+  · simp only [map_add, map_sub, map_smul, primaryJet_principalValue, smul_zero, sub_zero,
+      add_zero]
+  · simp only [map_add, map_sub, map_smul, hPVN, smul_eq_mul, primaryJet_principalValue, hy₀,
+      hx₁]
+    field_simp
+    ring
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, at the trivial character (ERRATA F127).
+Synthesis on the zero-moment classes: every rapidly decreasing array on `I'` is the
+factorial-normalized coordinate vector of a zero-moment class. From `…_fourier_synthesis`
+(#7310) applied to the array extended by `0` at `(1,0)`, followed by a rank-two correction by
+principal values (`trivialOrbital_synthesis_correct`). `PV(x₁)` removes the Fourier moment
+`x̂₁(0)`, which scales by `∏_{v ∈ S_p} (1 - q_v⁻¹) ≠ 0` under `PV`
+(`exists_trivialMoments_principalValue`). `PV(y₁)`, with `y₁(0) ≠ 0 = ŷ₁(0)`, fixes the jet of
+order `N_p(1)`. Both leave the `Iₚ`-jets alone.
+Reconstruction: the paper does not state this at `χ = 1`. It is the synthesis step of the
+repaired statement (see `sLocalPWOrbital_fourierBases_trivial`). -/
+theorem trivialOrbital_synthesis (p : Vℚ) (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (χ : PontryaginDual J₁(T)) (hχ : χ = 1) (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T)))
+    (a : TrivialOrbitalIndex p χ → ℂ)
+    (ha : ∀ N : ℕ, ∃ B : ℝ, ∀ j, ‖a j‖ * (TrivialOrbitalIndex.weight τ j) ^ N ≤ B) :
+    ∃ x : Θ(T, χ), x ∈ Zθ(χ) ∧ ∀ j,
+      trivialOrbitalJet p hp χ hχ j x / ((TrivialOrbitalIndex.rank j).factorial : ℂ) = a j := by
+  classical
+  obtain ⟨j₁, hj₁⟩ := exists_trivialCenter p hp χ hχ
+  let a' : Iₚ(p, χ) → ℂ := fun j ↦
+    if h : j.val = ((1 : QuasiCharacter J(T)), 0) then 0 else a (Sum.inl ⟨j, h⟩)
+  have ha' : ∀ N : ℕ, ∃ B : ℝ, ∀ j : Iₚ(p, χ), ‖a' j‖ *
+      (1 + ‖(existsUnique_complexPower (j.val.1.comp τ)).exists.choose‖) ^ N ≤ B := by
+    intro N
+    obtain ⟨B, hB⟩ := ha N
+    refine ⟨max B 0, fun j ↦ ?_⟩
+    by_cases h : j.val = ((1 : QuasiCharacter J(T)), 0)
+    · simp [a', h]
+    · simp only [a', h, dite_false]
+      exact (hB (Sum.inl ⟨j, h⟩)).trans (le_max_left _ _)
+  obtain ⟨x₁, hx₁⟩ :=
+    sLocalPWOrbital_bases_bounded_interpolation_fourier_synthesis p χ τ hτ a' ha'
+  have hx₁₀ : sLocalOrbitalFourierJet j₁ x₁ = 0 := by
+    have h := hx₁ j₁
+    rw [show a' j₁ = 0 from dite_eq_left hj₁, div_eq_zero_iff] at h
+    exact h.resolve_right (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero _))
+  obtain ⟨x, hxZ, hjets, hN⟩ := trivialOrbital_synthesis_correct p hp χ hχ j₁ hj₁ x₁ hx₁₀
+    (((sLocalPrimaryPlaces (F := F) T p).card.factorial : ℂ) * a (Sum.inr ()))
+  refine ⟨x, hxZ, ?_⟩
+  rintro (j | ⟨⟩)
+  · change sLocalOrbitalFourierJet j.val x / (j.val.val.2.factorial : ℂ) = a (Sum.inl j)
+    rw [hjets, hx₁]
+    exact dite_eq_right j.property
+  · change trivialFourierJet p hp χ hχ (sLocalPrimaryPlaces (F := F) T p).card x /
+      ((sLocalPrimaryPlaces (F := F) T p).card.factorial : ℂ) = a (Sum.inr ())
+    rw [hN, mul_div_cancel_left₀ _ (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero _))]
+
+/-! ##### The ambient basis of `Q⁰` -/
+
+/-- The height weights of `I'` are nonnegative. -/
+private theorem trivialOrbitalIndex_weight_nonneg (p : Vℚ) (χ : PontryaginDual J₁(T))
+    (τ : ℝ≥0ˣ →ₜ* J(T)) (j : TrivialOrbitalIndex p χ) : 0 ≤ TrivialOrbitalIndex.weight τ j := by
+  rcases j with j | u
+  · exact add_nonneg zero_le_one (norm_nonneg _)
+  · exact zero_le_one
+
+/-- The factorial-normalized coordinates of `I'` decrease rapidly on every class. -/
+private theorem trivialOrbitalJet_decay (p : Vℚ)
+    (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty) (χ : PontryaginDual J₁(T)) (hχ : χ = 1)
+    (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T))) (x : Θ(T, χ)) (N : ℕ) :
+    ∃ B : ℝ, ∀ j : TrivialOrbitalIndex p χ,
+      ‖trivialOrbitalJet p hp χ hχ j x / ((TrivialOrbitalIndex.rank j).factorial : ℂ)‖ *
+        TrivialOrbitalIndex.weight τ j ^ N ≤ B := by
+  obtain ⟨B, hB⟩ := sLocalPWOrbital_bases_bounded_interpolation_decay p χ τ hτ x N
+  refine ⟨max B ‖trivialFourierJet p hp χ hχ (sLocalPrimaryPlaces (F := F) T p).card x /
+    ((sLocalPrimaryPlaces (F := F) T p).card.factorial : ℂ)‖, ?_⟩
+  rintro (j | ⟨⟩)
+  · exact (hB j.val).trans (le_max_left _ _)
+  · refine le_trans (le_of_eq ?_) (le_max_right _ _)
+    change _ * (1 : ℝ) ^ N = _
+    rw [one_pow, mul_one]
+    rfl
+
+/-- Paper: Theorem 7.3.3.4, p. 361, at the trivial character.
+The zero-moment classes form a Fréchet space.
+Reconstruction: `Zθ` is closed in `Θ(T, χ)` (`sLocalPW_principalValue_diagram_polar`). -/
+private theorem trivial_zeroMoment_frechet (χ : PontryaginDual J₁(T)) :
+    IsFrechetTVS (Zθ(χ)) :=
+  isFrechetTVS_of_closedEmbedding (Zθ(χ)).subtypeL
+    ((Zθ(χ)).isClosedEmbedding_subtypeL (sLocalPW_principalValue_diagram_polar χ))
+    (sLocalHomogeneousThetaSpace_frechet (F := F) (S := T) χ)
+
+/-- Paper: Theorem 7.3.3.4, p. 361, at the trivial character.
+The principal values of the zero-moment classes form a closed subspace.
+Reconstruction: the principal value is a closed embedding and `Zθ` is closed. -/
+private theorem trivial_pv_isClosed (p : Vℚ) (χ : PontryaginDual J₁(T)) :
+    IsClosed ((Rₚ₀(p, χ) : Submodule ℂ (Θ(T, χ))) : Set (Θ(T, χ))) := by
+  rw [Submodule.map_coe]
+  exact (sLocalHomogeneousThetaPrincipalValue_isClosedEmbedding
+    (sLocalPrimaryPlaces_subset (F := F) T p) χ).isClosedMap _
+    (sLocalPW_principalValue_diagram_polar χ)
+
+/-- `Q⁰ = Zθ / PV(Zθ)` is a nuclear Fréchet space: `Zθ` and `PV(Zθ)` are closed
+(`trivial_zeroMoment_frechet`, `trivial_pv_isClosed`). -/
+private theorem zeroMomentQuotient_nuclearFrechet (p : Vℚ) (χ : PontryaginDual J₁(T)) :
+    IsFrechetTVS (Q⁰(p, χ)) ∧ IsNuclearTVS.{0} (Q⁰(p, χ)) := by
+  have hKc : IsClosed (((Rₚ₀(p, χ)).comap (Zθ(χ)).subtype : Submodule ℂ (Zθ(χ))) :
+      Set (Zθ(χ))) := (trivial_pv_isClosed p χ).preimage continuous_subtype_val
+  have hFQ : IsFrechetTVS (Q⁰(p, χ)) := isFrechetTVS_quotient (trivial_zeroMoment_frechet χ) _ hKc
+  let : TopologicalSpace.MetrizableSpace (Q⁰(p, χ)) := hFQ.choose_spec.2.1
+  have : T2Space (Zθ(χ) ⧸ (Rₚ₀(p, χ)).comap (Zθ(χ)).subtype) :=
+    (inferInstance : T2Space (Q⁰(p, χ)))
+  exact ⟨hFQ, isNuclearTVS_quotient (isNuclearTVS_submodule
+    (sLocalHomogeneousThetaSpace_nuclear (F := F) (S := T) χ) _) _⟩
+
+/-- The coordinate sequence of a class of `Q⁰`, and every unit sequence, become rapidly
+decreasing arrays on `I'` after reindexing by the enumeration and factorial normalization. -/
+private theorem trivialOrbital_ambientBases_rapid (p : Vℚ)
+    (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty) (χ : PontryaginDual J₁(T)) (hχ : χ = 1)
+    (σ : ℕ ≃ TrivialOrbitalIndex p χ) (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T)))
+    (d : ℕ → StrongDual ℂ (Q⁰(p, χ)))
+    (hd : ∀ n (x : Zθ(χ)), d n (mk⁰(p, χ) x) = trivialOrbitalJet p hp χ hχ (σ n) x.val)
+    (b : ℕ → ℂ) (hb : b ∈ range (fun x : Q⁰(p, χ) ↦ fun i ↦ d i x) ∨ ∃ n, b = Pi.single n 1) :
+    ∀ N : ℕ, ∃ B : ℝ, ∀ j, ‖b (σ.symm j) / ((TrivialOrbitalIndex.rank j).factorial : ℂ)‖ *
+      TrivialOrbitalIndex.weight τ j ^ N ≤ B := by
+  rcases hb with ⟨x, rfl⟩ | ⟨n, rfl⟩
+  · obtain ⟨z, rfl⟩ := ((Rₚ₀(p, χ)).comap (Zθ(χ)).subtype).mkQ_surjective x
+    intro N
+    obtain ⟨B, hB⟩ := trivialOrbitalJet_decay p hp χ hχ τ hτ z.val N
+    refine ⟨B, fun j ↦ ?_⟩
+    show ‖d (σ.symm j) (mk⁰(p, χ) z) / ((TrivialOrbitalIndex.rank j).factorial : ℂ)‖ *
+      TrivialOrbitalIndex.weight τ j ^ N ≤ B
+    rw [hd, σ.apply_symm_apply]
+    exact hB j
+  · intro N
+    refine ⟨‖(1 : ℂ) / ((TrivialOrbitalIndex.rank (σ n)).factorial : ℂ)‖ *
+      TrivialOrbitalIndex.weight τ (σ n) ^ N, fun j ↦ ?_⟩
+    by_cases hj : j = σ n
+    · subst hj
+      simp
+    · have hne : σ.symm j ≠ n := fun he ↦ hj (σ.symm_apply_eq.mp he)
+      rw [Pi.single_eq_of_ne hne, zero_div, norm_zero, zero_mul]
+      exact mul_nonneg (norm_nonneg _) (pow_nonneg (trivialOrbitalIndex_weight_nonneg p χ τ _) _)
+
+/-- The compact interpolation hypothesis of `sLocalPWOrbital_bases_reconstruct` on `Q⁰`: the
+masks argument with `trivialOrbital_synthesis` gives a bounded set whose coordinate image has
+every truncation in its closure, and bounded sets of the nuclear Fréchet space `Q⁰` have
+compact closure. -/
+private theorem trivialOrbital_ambientBases_compact (p : Vℚ)
+    (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty) (χ : PontryaginDual J₁(T)) (hχ : χ = 1)
+    (σ : ℕ ≃ TrivialOrbitalIndex p χ) (d : ℕ → StrongDual ℂ (Q⁰(p, χ)))
+    (hd : ∀ n (x : Zθ(χ)), d n (mk⁰(p, χ) x) = trivialOrbitalJet p hp χ hχ (σ n) x.val)
+    (hsep : Injective (fun x : Q⁰(p, χ) ↦ fun n ↦ d n x)) (b : ℕ → ℂ)
+    (hb : b ∈ range (fun x : Q⁰(p, χ) ↦ fun i ↦ d i x) ∨ ∃ n, b = Pi.single n 1) :
+    ∃ K : Set (Q⁰(p, χ)), IsCompact K ∧ ∀ k : ℕ,
+      (fun i ↦ if i < k then b i else 0) ∈ (fun y : Q⁰(p, χ) ↦ fun i ↦ d i y) '' K := by
+  obtain ⟨τ, hτ⟩ := sIdeleQuotientNorm_exists_section F T
+  obtain ⟨hFQ, hN⟩ := zeroMomentQuotient_nuclearFrechet p χ
+  let : PolynormableSpace ℂ (Q⁰(p, χ)) := hFQ.choose_spec.1
+  let : TopologicalSpace.MetrizableSpace (Q⁰(p, χ)) := hFQ.choose_spec.2.1
+  let : UniformSpace (Q⁰(p, χ)) := IsTopologicalAddGroup.rightUniformSpace _
+  let : IsUniformAddGroup (Q⁰(p, χ)) := isUniformAddGroup_of_addCommGroup
+  let : CompleteSpace (Q⁰(p, χ)) := hFQ.choose_spec.2.2
+  have hv := trivialOrbital_ambientBases_rapid p hp χ hχ σ τ hτ d hd b hb
+  obtain ⟨K, hK, hfit⟩ := sLocalPWOrbital_bases_bounded_interpolation_masks hFQ id
+    surjective_id d hsep b (fun a ↦ by
+      obtain ⟨x, hxZ, hx⟩ := trivialOrbital_synthesis p hp χ hχ τ hτ
+        (fun j ↦ b (σ.symm j) / ((TrivialOrbitalIndex.rank j).factorial : ℂ) * a (σ.symm j))
+        (by
+          intro N
+          obtain ⟨B, hB⟩ := hv N
+          refine ⟨B * ‖a‖, fun j ↦ ?_⟩
+          rw [norm_mul, mul_right_comm]
+          exact mul_le_mul (hB j) (a.norm_coe_le_norm _) (norm_nonneg _)
+            ((mul_nonneg (norm_nonneg _)
+              (pow_nonneg (trivialOrbitalIndex_weight_nonneg p χ τ j) _)).trans (hB j)))
+      refine ⟨mk⁰(p, χ) ⟨x, hxZ⟩, fun n ↦ ?_⟩
+      have h := hx (σ n)
+      rw [σ.symm_apply_apply, div_mul_eq_mul_div,
+        div_left_inj₀ (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero _))] at h
+      exact (hd n ⟨x, hxZ⟩).trans h)
+  have hc := isCompact_closure_of_isNuclearTVS _ hN hK
+  have hcont : Continuous (fun x : Q⁰(p, χ) ↦ fun n ↦ d n x) :=
+    continuous_pi fun n ↦ (d n).continuous
+  refine ⟨_, hc, fun k ↦ closure_minimal ?_ (hc.image hcont).isClosed (hfit k)⟩
+  rintro _ ⟨y, hy, rfl⟩
+  exact ⟨_, subset_closure ⟨y, hy, rfl⟩, rfl⟩
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, at the trivial character, the ambient part
+(Theorem 7.3.1.6(1)–(2), p. 345, on the zero-moment quotient).
+Every enumeration of `I'` is a Schauder basis of `Q⁰ = Zθ / PV(Zθ)` with the coordinates
+`trivialOrbitalJet`. The proof is `sLocalPWOrbital_bases_reconstruct` with
+`trivialOrbital_kernel`, and the masks argument with `trivialOrbital_synthesis`, as in the
+Fourier branch of `sLocalPWOrbital_bases_bounded_interpolation`. `Q⁰` is nuclear Fréchet
+(`isNuclearTVS_submodule`, `isNuclearTVS_quotient`).
+Deviation: at the trivial character (ERRATA F127) the order-zero jet at the trivial center is
+replaced by the jet of order `N_p(1)`, and the ambient quotient `Qₚ` by `Q⁰ = Zθ / PV(Zθ)`. -/
+theorem trivialOrbital_ambientBases (hST : S ⊆ T) (hPic : PicTrivial) (p : Vℚ)
+    (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty) (χ : PontryaginDual J₁(T)) (hχ : χ = 1)
+    (σ : ℕ ≃ TrivialOrbitalIndex p χ) :
+    ∃ (d : ℕ → StrongDual ℂ (Q⁰(p, χ))) (e : ℕ → Q⁰(p, χ)),
+      (∀ n (x : Zθ(χ)), d n (mk⁰(p, χ) x) = trivialOrbitalJet p hp χ hχ (σ n) x.val) ∧
+      IsSchauderBasis e d := by
+  have hK (j : TrivialOrbitalIndex p χ) : (Rₚ₀(p, χ)).comap (Zθ(χ)).subtype ≤
+      ((trivialOrbitalJet p hp χ hχ j).comp (Zθ(χ)).subtypeL).ker :=
+    fun y hy ↦ trivialOrbitalJet_zeroMomentPV p hp χ hχ j y.val hy
+  let d (n : ℕ) : StrongDual ℂ (Q⁰(p, χ)) :=
+    ((Rₚ₀(p, χ)).comap (Zθ(χ)).subtype).liftQL _ (hK (σ n))
+  have hd (n : ℕ) (x : Zθ(χ)) : d n (mk⁰(p, χ) x) = trivialOrbitalJet p hp χ hχ (σ n) x.val :=
+    rfl
+  have hsep : Injective (fun x : Q⁰(p, χ) ↦ fun n ↦ d n x) := by
+    intro x y hxy
+    obtain ⟨z, hz⟩ := ((Rₚ₀(p, χ)).comap (Zθ(χ)).subtype).mkQ_surjective (x - y)
+    apply sub_eq_zero.mp
+    rw [← hz]
+    apply (Submodule.Quotient.mk_eq_zero _).mpr
+    refine trivialOrbital_kernel hST hPic p hp χ hχ z.val z.property fun j ↦ ?_
+    obtain ⟨n, rfl⟩ := σ.surjective j
+    rw [← hd, hz, map_sub]
+    exact sub_eq_zero.mpr (congrFun hxy n)
+  obtain ⟨e, he⟩ := sLocalPWOrbital_bases_reconstruct d hsep
+    (trivialOrbital_ambientBases_compact p hp χ hχ σ d hd hsep)
+  exact ⟨d, e, hd, he⟩
+
+/-! #### The level equivalence at the trivial character
+
+The `sup` half of `sLocalPWOrbital_eventually_equiv`, run inside the zero-moment classes `Zθ`:
+the singleton lift, the product over the primary places, Baire's theorem on the Fréchet space
+`Zθ`, and the open-mapping isomorphism of the quotients. -/
+
+/-! ##### Zero-moment representatives and the singleton lift -/
+
+/-- Paper: Theorem 5.2.3.1, p. 233, and Remark 5.2.3.3, p. 236, for the trivial character.
+The trivial norm-one character is unramified outside every `S`, and it descends to the
+trivial character at every larger stage.
+Reconstruction: the first step of `sLocalAbsolutePW_trivial_kernel_polar`, at the stage `S`. -/
+private theorem trivial_descend (hST : S ⊆ T) :
+    ∃ hu : NormOneCharacterUnramifiedOutside (F := F) 1 S,
+      sLocalNormOneCharacter (F := F) T 1
+        (NormOneCharacterUnramifiedOutside.mono (F := F) hu hST) = 1 := by
+  let c : unramifiedOutside F S :=
+    ⟨1, (mem_unramifiedOutside_iff F S 1).mpr (fun _ _ _ ↦ rfl)⟩
+  have hc : ∀ x : C₁, c.val x.val = ((1 : PontryaginDual C₁) x : ℂ) := fun _ ↦ rfl
+  refine ⟨⟨c, hc⟩, ?_⟩
+  let c₁ : unramifiedOutside F T :=
+    ⟨1, (mem_unramifiedOutside_iff F T 1).mpr (fun _ _ _ ↦ rfl)⟩
+  have hc₁ : ∀ x : C₁, c₁.val x.val = ((1 : PontryaginDual C₁) x : ℂ) := fun _ ↦ rfl
+  change sLocalNormOneCharacter (F := F) T 1 ⟨c₁, hc₁⟩ = 1
+  apply PontryaginDual.ext
+  intro y
+  apply Subtype.ext
+  have h := sLocalNormOneCharacter_eq_sIdeleRestriction 1 c₁ hc₁ y
+  obtain ⟨g, hg⟩ := QuotientGroup.mk_surjective y.val
+  rw [← hg, sIdeleRestriction_mk] at h
+  exact h
+
+/-- Paper: Theorem 7.3.3.4, p. 362, at the trivial character.
+Every zero-moment class is the class of an inserted zero-moment test of the base stage.
+Reconstruction: the case `χ = 1` of `sLocalAbsolutePW_exists_insert_rep`, which there rests on
+`sLocalAbsolutePW_trivial_kernel_polar`. -/
+private theorem trivial_zeroMoment_rep (hST : S ⊆ T) (hPic : PicTrivial)
+    (χ : PontryaginDual J₁(T)) (hχ : χ = 1) (x : Θ(T, χ)) (hx : x ∈ Zθ(χ)) :
+    ∃ g : B(S), g ∈ Z₀(S) ∧ q(T, χ) (Π(hST) g) = x := by
+  obtain ⟨hu, h1⟩ := trivial_descend (F := F) hST
+  obtain ⟨z, hz, rfl⟩ := Submodule.mem_map.mp hx
+  obtain ⟨g, hg, hpol⟩ :=
+    sLocalAbsolutePW_exists_insert_rep hST hPic 1 hu χ (hχ.trans h1.symm) z
+  exact ⟨g, hpol hz, hg⟩
+
+/-- Paper: Theorem 7.3.3.4, p. 361, at the trivial character (the denominator
+`PV(H₀(S₀))` of (7.3.3.18)). The principal value at one added place maps zero-moment classes
+to zero-moment classes: on an inserted test it is `f - τ_π f`, and both terms are polar.
+Reconstruction: what makes `PV(Zθ) ≤ Zθ`, so that `Q⁰ = Zθ / PV(Zθ)` is the ambient space. -/
+private theorem trivial_pv_singleton_le (hST : S ⊆ T) (hPic : PicTrivial)
+    (χ : PontryaginDual J₁(T)) (hχ : χ = 1) (v : V) (hvS : v ∉ S) (hvT : v ∈ T) :
+    (Zθ(χ)).map (PV(Finset.singleton_subset_iff.mpr hvT, χ)) ≤ Zθ(χ) := by
+  rintro _ ⟨x, hx, rfl⟩
+  obtain ⟨g, hg, rfl⟩ := trivial_zeroMoment_rep hST hPic χ hχ x hx
+  let w : T := ⟨v, hvT⟩
+  obtain ⟨p, hp⟩ := (Valued.v : Valuation (w.val.adicCompletion F)
+    (WithZero (Multiplicative ℤ))).exists_isUniformizer_of_isCyclic_of_nontrivial
+  change PV(Finset.singleton_subset_iff.mpr hvT, χ) (Submodule.Quotient.mk (Π(hST) g)) ∈ _
+  rw [sLocalHomogeneousThetaPrincipalValue_mk]
+  change q(T, χ) (sAdelePrincipalValue F (Finset.singleton_subset_iff.mpr hvT) (Π(hST) g)) ∈ _
+  rw [sLocalPW_principalValue_singleton_test hST w hvS _ p hp g]
+  have h1 := (sLocalAbsolutePW_insert_polar hST g).mpr hg
+  exact Submodule.mem_map_of_mem
+    ((Z₀(T)).sub_mem h1 (sLocalAbsolutePW_unitTranslate_polar _ _ h1))
+
+/-- Paper: Theorem 7.3.3.4, pp. 361–363.
+`sLocalPWOrbital_eventually_equiv_sup_singleton_lift_polar` with the polar solution `h`
+exposed: a polar test is a polar test with compact Fourier support plus a dilation
+difference `h - c τ_u h` of a polar test `h`.
+Reconstruction: the proof of that lemma, which already makes `h` polar. -/
+private theorem trivial_singleton_polar
+    (u : (SAdeleRing F S)ˣ) (r : ℝ) (hr : 1 < r)
+    (hm : InfiniteAdeleRing.ringEquiv_mixedSpace F u.val.1 =
+      algebraMap ℝ (mixedEmbedding.mixedSpace F) r) (hf : u.val.2 = 1)
+    (c : ℂ) (f : B(S)) (hpol : f ∈ Z₀(S)) :
+    ∃ k h : B(S), k ∈ Z₀(S) ∧ h ∈ Z₀(S) ∧ HasCompactSupport (sAdeleSchwartzFourier k).val ∧
+      f = k + (h - c • schwartzBruhatUnitTranslate u h) := by
+  obtain ⟨L, hL⟩ := sLocal_fourier_continuousLinear (F := F) (S := S)
+  obtain ⟨m, hmul⟩ := sLocalAbsolutePW_translate_fourier u
+  let d := c * ((m : ℝ) : ℂ)
+  obtain ⟨g, hg⟩ := sLocalPWOrbital_eventually_equiv_sup_singleton_lift_compact u r hr hm hf d
+    (sAdeleSchwartzFourier f)
+  let h := sAdeleSchwartzFourier (sAdeleSchwartzFourier (sAdeleSchwartzFourier g))
+  have hF : sAdeleSchwartzFourier h = g := sLocalAbsolutePW_fourier_inv g
+  obtain ⟨a, ha, ha0, ha1⟩ := sLocalPWTests_moments_surjective (le_rfl (a := S)) univ univ_mem
+    (h (Multiplicative.ofAdd 0)) (g (Multiplicative.ofAdd 0))
+  obtain ⟨a', haa, hac, -⟩ := (mem_sLocalPWTests le_rfl univ a).mp ha
+  rw [sLocalAbsolutePW_transition_self] at haa
+  subst a'
+  have hpolar : h - a ∈ Z₀(S) := by
+    apply (mem_sAdelePolarSubspace _).mpr
+    refine ⟨sub_eq_zero.mpr ha0.symm, ?_⟩
+    rw [← hL, map_sub]
+    change L h (Multiplicative.ofAdd 0) - L a (Multiplicative.ofAdd 0) = 0
+    rw [hL, hL, hF, ha1, sub_self]
+  let D := LinearMap.id - c • unitTranslateEnd (R := SAdeleRing F S) u
+  have hp (b : B(S)) (y : Multiplicative (SAdeleRing F S)) :
+      L (D b) y = L b y - d * L b (Multiplicative.ofAdd (u.val * y.toAdd)) := by
+    change L (b - c • schwartzBruhatUnitTranslate u b) y = _
+    rw [map_sub, map_smul]
+    change L b y - c * L (schwartzBruhatUnitTranslate u b) (Multiplicative.ofAdd y.toAdd) = _
+    rw [hL (schwartzBruhatUnitTranslate _ _), hmul, ← hL b, ← mul_assoc]
+  have he : HasCompactSupport (L (f - D h)).val := by
+    convert hg using 1
+    funext y
+    rw [map_sub]
+    change L f y - L (D h) y = _
+    rw [hp, hL f, hL h, hF]
+  have haL : HasCompactSupport (L a).val := hL a ▸ hac
+  have haD : HasCompactSupport (L (D a)).val := by
+    let e : SAdeleRing F S ≃ₜ SAdeleRing F S := Homeomorph.smul u
+    have hc : HasCompactSupport (fun x : SAdeleRing F S ↦
+        L a (Multiplicative.ofAdd (u.val * x))) :=
+      (show HasCompactSupport (fun x : SAdeleRing F S ↦ L a (Multiplicative.ofAdd x)) from
+        haL).comp_homeomorph e
+    have hh := haL.sub (hc.smul_left (f := fun _ ↦ d))
+    convert hh using 1
+    exact funext (hp a)
+  let k := f - D (h - a)
+  refine ⟨k, h - a, (Z₀(S)).sub_mem hpol ((Z₀(S)).sub_mem hpolar
+    ((Z₀(S)).smul_mem _ (sLocalAbsolutePW_unitTranslate_polar u _ hpolar))), hpolar, ?_, ?_⟩
+  · have hk : k = (f - D h) + D a := by dsimp only [k]; rw [map_sub]; abel
+    rw [← hL, hk, map_add]
+    exact he.add haD
+  · exact (sub_add_cancel f (D (h - a))).symm
+
+/-- Paper: Theorem 7.3.3.4, pp. 361–363.
+The units behind the singleton lift: the canonical archimedean section `g` of norm `q_v`, read
+at the stages `S` (as `u`, a pure archimedean dilation by `r > 1`) and `T` (as `w`, which
+commutes with insertion), and a uniformizer unit `π` at `v`, with `π w` of norm one.
+Reconstruction: the first half of the proof of
+`sLocalPWOrbital_eventually_equiv_sup_singleton_lift_translate`. -/
+private theorem trivial_singleton_units (hST : S ⊆ T) (v : T) :
+    ∃ (p : v.val.adicCompletion F)
+      (hp : (Valued.v : Valuation (v.val.adicCompletion F)
+        (WithZero (Multiplicative ℤ))).IsUniformizer p)
+      (u : (SAdeleRing F S)ˣ) (w : (SAdeleRing F T)ˣ) (r : ℝ), 1 < r ∧
+      InfiniteAdeleRing.ringEquiv_mixedSpace F u.val.1 =
+        algebraMap ℝ (mixedEmbedding.mixedSpace F) r ∧ u.val.2 = 1 ∧
+      (∀ f : B(S), Π(hST) (schwartzBruhatUnitTranslate u f) =
+        schwartzBruhatUnitTranslate w (Π(hST) f)) ∧
+      (QuotientGroup.mk (sLocalPW_singlePlaceUnit v (Units.mk0 p hp.ne_zero) * w) : J(T)) ∈
+        J₁(T) := by
+  classical
+  obtain ⟨p, hp⟩ := (Valued.v : Valuation (v.val.adicCompletion F)
+    (WithZero (Multiplicative ℤ))).exists_isUniformizer_of_isCyclic_of_nontrivial
+  let π := sLocalPW_singlePlaceUnit v (Units.mk0 p.val hp.ne_zero)
+  have hq : 1 < v.val.asIdeal.absNorm := NumberField.HeightOneSpectrum.one_lt_absNorm v.val
+  let t : ℝ≥0ˣ := Units.mk0 (v.val.asIdeal.absNorm : ℝ≥0)
+    (by exact_mod_cast (zero_lt_one.trans hq).ne')
+  let g := canonicalIdeleNormSection F t
+  let u := Units.map (adeleProjection F S).toMonoidHom g
+  let w := Units.map (adeleProjection F T).toMonoidHom g
+  have hfin : g.val.2 = 1 := canonicalIdeleNormSection_finite F t
+  have hmem (R : Finset V) : g ∈ Set.range (integralIdeleInsertion F R) := by
+    apply (mem_range_integralIdeleInsertion F R g).mpr
+    intro z _
+    have h1 : g.val.2 z = 1 := congrArg (fun a : FiniteAdeleRing (𝓞 F) F ↦ a z) hfin
+    have h2 : g.val.2 z * g.inv.2 z = 1 :=
+      congrArg (fun a : AdeleRing (𝓞 F) F ↦ a.2 z) g.val_inv
+    rw [h1, one_mul] at h2
+    rw [h1, h2]
+    exact ⟨(z.adicCompletionIntegers F).one_mem, (z.adicCompletionIntegers F).one_mem⟩
+  obtain ⟨gS, hgS⟩ := hmem S
+  obtain ⟨gT, hgT⟩ := hmem T
+  have htr (f : B(S)) : Π(hST) (schwartzBruhatUnitTranslate u f) =
+      schwartzBruhatUnitTranslate w (Π(hST) f) := by
+    simpa only [u, w, ← hgS] using testTransition_translate_eq hST gS f
+  have hn : sIdeleNorm F T w = t := by
+    have H := (sIdeleNorm_spec F T).1 gT
+    change ideleNorm F (integralIdeleInsertion F T gT) =
+      sIdeleNorm F T (Units.map (adeleProjection F T).toMonoidHom
+        (integralIdeleInsertion F T gT)) at H
+    rw [hgT] at H
+    exact H.symm.trans (canonicalIdeleNormSection_rightInverse F t)
+  have hnorm : (QuotientGroup.mk (π * w) : J(T)) ∈ J₁(T) := by
+    change sIdeleNorm F T (π * w) = 1
+    rw [map_mul, hn]
+    apply Units.ext
+    apply NNReal.eq
+    change ((sIdeleNorm F T π).val : ℝ) * (v.val.asIdeal.absNorm : ℝ) = 1
+    rw [sLocalPW_singlePlaceUnit_norm v p hp,
+      inv_mul_cancel₀ (by exact_mod_cast (zero_lt_one.trans hq).ne')]
+  refine ⟨p, hp, u, w, (t.val : ℝ) ^ (Module.finrank ℚ F : ℝ)⁻¹, Real.one_lt_rpow (by
+    change (1 : ℝ) < (v.val.asIdeal.absNorm : ℝ); exact_mod_cast hq) (inv_pos.mpr (by
+    exact_mod_cast Module.finrank_pos (R := ℚ) (M := F))), ?_, ?_, htr, hnorm⟩
+  · let mix := InfiniteAdeleRing.ringEquiv_mixedSpace F
+    apply mix.symm.injective
+    rw [mix.symm_apply_apply]
+    funext z
+    apply (InfinitePlace.Completion.extensionEmbedding z).injective
+    exact (canonicalIdeleNormSection_infinite F t z).trans
+      (infinitePlaceRealPower_apply F z (Module.finrank ℚ F : ℝ)⁻¹ t).symm
+  · funext z
+    exact congrArg (fun a : FiniteAdeleRing (𝓞 F) F ↦ a z.val) hfin
+
+/-- Paper: Theorem 7.3.3.4, pp. 361–363.
+The identity behind `sLocalPWOrbital_eventually_equiv_sup_singleton_lift_translate`, kept
+exact: for the archimedean section `u` of norm `q_v` and `c = χ(π_v u)⁻¹`, the inserted
+dilation difference `f - c τ_u f` is the singleton principal value of `-c τ_u f`.
+Reconstruction: the second half of the proof of that lemma, with its last step not passed to
+the quotient by the range of the principal value; for a polar `f` the argument `-c τ_u f` is a
+zero-moment class. -/
+private theorem trivial_singleton_translate
+    (hST : S ⊆ T) (v : T) (hv : v.val ∉ S) (h : ({v.val} : Finset V) ⊆ T)
+    (χ : PontryaginDual J₁(T)) :
+    ∃ (u : (SAdeleRing F S)ˣ) (r : ℝ) (c : ℂ), 1 < r ∧
+      InfiniteAdeleRing.ringEquiv_mixedSpace F u.val.1 =
+        algebraMap ℝ (mixedEmbedding.mixedSpace F) r ∧ u.val.2 = 1 ∧
+      ∀ f : B(S), q(T, χ) (Π(hST) (f - c • schwartzBruhatUnitTranslate u f)) =
+        PV(h, χ) (-(c • q(T, χ) (Π(hST) (schwartzBruhatUnitTranslate u f)))) := by
+  obtain ⟨p, hp, u, w, r, hr, hm, hu₁, htr, hnorm⟩ := trivial_singleton_units (F := F) hST v
+  let π := sLocalPW_singlePlaceUnit v (Units.mk0 p hp.ne_zero)
+  let α : Circle := χ ⟨QuotientGroup.mk (π * w), hnorm⟩
+  refine ⟨u, r, (α : ℂ)⁻¹, hr, hm, hu₁, fun f ↦ ?_⟩
+  let z := Π(hST) (schwartzBruhatUnitTranslate u f)
+  have H : schwartzBruhatUnitTranslate π z =
+      schwartzBruhatUnitTranslate (π * w) (Π(hST) f) := by
+    dsimp only [z]
+    rw [htr]
+    exact (LinearMap.congr_fun (map_mul (unitTranslateEnd (R := SAdeleRing F T)) π w) _).symm
+  -- the singleton principal value of an inserted test is `z - τ_π z`
+  have HP : PV(h, χ) (q(T, χ) z) = q(T, χ) z - (α : ℂ) • q(T, χ) (Π(hST) f) := by
+    change PV(h, χ) (Submodule.Quotient.mk z) = _
+    rw [sLocalHomogeneousThetaPrincipalValue_mk]
+    change q(T, χ) (sAdelePrincipalValue F h
+      (Π(hST) (schwartzBruhatUnitTranslate u f))) = _
+    rw [sLocalPW_principalValue_singleton_test hST v hv h p hp, map_sub]
+    change q(T, χ) z - q(T, χ) (schwartzBruhatUnitTranslate π z) = _
+    rw [H, sLocalAbsolutePW_quotient_unitTranslate χ (π * w) hnorm]
+  change q(T, χ) (Π(hST) (f - (α : ℂ)⁻¹ • schwartzBruhatUnitTranslate u f)) =
+    PV(h, χ) (-((α : ℂ)⁻¹ • q(T, χ) z))
+  rw [map_neg, map_smul, HP, map_sub, map_sub, map_smul, map_smul, smul_sub, smul_smul,
+    inv_mul_cancel₀ (Circle.coe_ne_zero α), one_smul, neg_sub]
+
+/-- Paper: Theorem 7.3.3.4, pp. 361–363, at the trivial character.
+For one added place `v` outside `S`, every zero-moment class is a class of an absolute level
+plus the principal value at `v` of a zero-moment class.
+Reconstruction: `sLocalPWOrbital_eventually_equiv_sup_singleton_lift` run inside `Zθ`, with the
+polar split `trivial_singleton_polar` and the exact identity `trivial_singleton_translate`. -/
+private theorem trivial_singleton_lift (hST : S ⊆ T) (hPic : PicTrivial)
+    (χ : PontryaginDual J₁(T)) (hχ : χ = 1) (v : V) (hvS : v ∉ S) (hvT : v ∈ T) :
+    Zθ(χ) ≤ (⨆ X : ℝ, absPW(hST, X, χ)) ⊔
+      (Zθ(χ)).map (PV(Finset.singleton_subset_iff.mpr hvT, χ)) := by
+  intro x hx
+  obtain ⟨g, hg, rfl⟩ := trivial_zeroMoment_rep hST hPic χ hχ x hx
+  obtain ⟨u, r, c, hr, hm, hu₁, hdiff⟩ := trivial_singleton_translate hST ⟨v, hvT⟩ hvS
+    (Finset.singleton_subset_iff.mpr hvT) χ
+  obtain ⟨k, b, hk, hb, hkc, hgb⟩ := trivial_singleton_polar u r hr hm hu₁ c g hg
+  obtain ⟨X, -, hX⟩ := sLocalAbsolutePW_compact_box hkc
+  have Hk : q(T, χ) (Π(hST) k) ∈ absPW(hST, X, χ) := sLocalAbsolutePW_mk_mem hST X _ χ k
+    ⟨hkc, hX⟩ ((sLocalAbsolutePW_insert_polar hST k).mpr hk)
+  have Hb : q(T, χ) (Π(hST) (b - c • schwartzBruhatUnitTranslate u b)) ∈
+      (Zθ(χ)).map (PV(Finset.singleton_subset_iff.mpr hvT, χ)) := by
+    rw [hdiff]
+    refine Submodule.mem_map_of_mem (Submodule.neg_mem _ (Submodule.smul_mem _ _ ?_))
+    exact Submodule.mem_map_of_mem ((sLocalAbsolutePW_insert_polar hST _).mpr
+      (sLocalAbsolutePW_unitTranslate_polar u b hb))
+  rw [hgb, map_add, map_add]
+  exact Submodule.add_mem_sup (le_iSup (fun X : ℝ ↦ absPW(hST, X, χ)) X Hk) Hb
+
+/-! ##### The product over the primary places -/
+
+/-- Paper: Theorem 7.3.3.4, pp. 361–362, at the trivial character.
+For a set `R` of added places, the principal value of `R` maps `Zθ` into itself, and every
+zero-moment class is a class of an absolute level plus the principal value of a zero-moment
+class.
+Reconstruction: `sLocalPWOrbital_eventually_equiv_sup_product` run inside `Zθ`, by induction
+on `R` with `sLocalAbsolutePW_pv_insert`. -/
+private theorem trivial_sup_product (hST : S ⊆ T) (hPic : PicTrivial)
+    (χ : PontryaginDual J₁(T)) (hχ : χ = 1) (R : Finset V) (hRT : R ⊆ T) (hd : Disjoint S R) :
+    (Zθ(χ)).map (PV(hRT, χ)) ≤ Zθ(χ) ∧
+      Zθ(χ) ≤ (⨆ X : ℝ, absPW(hST, X, χ)) ⊔ (Zθ(χ)).map (PV(hRT, χ)) := by
+  let U := ⨆ X : ℝ, absPW(hST, X, χ)
+  induction R using Finset.induction_on with
+  | empty =>
+    rw [sLocalAbsolutePW_pv_empty hRT χ, Submodule.map_id]
+    exact ⟨le_rfl, le_sup_right⟩
+  | @insert v R hv ih =>
+    let hvT := hRT (Finset.mem_insert_self v R)
+    let h₂ := (Finset.subset_insert v R).trans hRT
+    let P := PV(Finset.singleton_subset_iff.mpr hvT, χ)
+    have hvS : v ∉ S := Finset.disjoint_right.mp hd (Finset.mem_insert_self _ _)
+    obtain ⟨ih₁, ih₂⟩ := ih h₂ (hd.mono_right (Finset.subset_insert _ _))
+    have hmap : U.map P ≤ U := by
+      rw [Submodule.map_le_iff_le_comap]
+      refine iSup_le fun X ↦ ?_
+      let Y := max X 1
+      have hXY := sLocalAbsolutePW_mono hST (le_max_left X 1) (Z₀(T)) χ
+      have hY : 0 < Y := zero_lt_one.trans_le (le_max_right _ _)
+      refine hXY.trans (Submodule.map_le_iff_le_comap.mp ?_)
+      exact (sLocalAbsolutePW_principalValue_singleton hST hPic v hvS hvT χ Y hY).trans
+        (le_iSup (fun X : ℝ ↦ absPW(hST, X, χ)) _)
+    rw [sLocalAbsolutePW_pv_insert R v hv hRT χ, Submodule.map_comp]
+    refine ⟨(Submodule.map_mono ih₁).trans (trivial_pv_singleton_le hST hPic χ hχ v hvS hvT), ?_⟩
+    refine (trivial_singleton_lift hST hPic χ hχ v hvS hvT).trans (sup_le le_sup_left ?_)
+    refine (Submodule.map_mono ih₂).trans ?_
+    rw [Submodule.map_sup]
+    exact sup_le (hmap.trans le_sup_left) le_sup_right
+
+/-! ##### Baire's theorem on the zero-moment classes -/
+
+/-- Paper: Theorem 7.3.3.4, pp. 361–362 (the passage to a common level).
+Baire's theorem in a Fréchet space: if countably many closed subspaces, each enlarged by
+one closed subspace, cover the space, then one of them already fills it. The addition map from
+`W n × R` has nonmeagre range for some `n`, hence is open.
+Reconstruction: the argument of `sLocalPWOrbital_eventually_equiv_sup_uniform`, for an
+arbitrary Fréchet space. -/
+private theorem trivial_baire_sup {E : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
+    [IsTopologicalAddGroup E] [ContinuousSMul ℂ E] (hE : IsFrechetTVS E)
+    (W : ℕ → Submodule ℂ E) (hW : ∀ n, IsClosed (W n : Set E))
+    (R : Submodule ℂ E) (hR : IsClosed (R : Set E)) (hcover : ∀ x : E, ∃ n, x ∈ W n ⊔ R) :
+    ∃ n, W n ⊔ R = ⊤ := by
+  obtain ⟨hG, hP, hM, hC⟩ := hE
+  let : UniformSpace E := IsTopologicalAddGroup.rightUniformSpace E
+  have : IsUniformAddGroup E := isUniformAddGroup_of_addCommGroup
+  have : CompleteSpace E := hC
+  have : (uniformity E).IsCountablyGenerated := by
+    rw [uniformity_eq_comap_nhds_zero E]
+    infer_instance
+  have : BaireSpace E := by
+    let := UniformSpace.metricSpace E
+    infer_instance
+  let A (n : ℕ) : W n × R →L[ℂ] E :=
+    (W n).subtypeL.comp (ContinuousLinearMap.fst ℂ _ _) +
+      R.subtypeL.comp (ContinuousLinearMap.snd ℂ _ _)
+  have hr (n : ℕ) : Set.range (A n) = ↑(W n ⊔ R) := by
+    ext x
+    constructor
+    · rintro ⟨⟨w, r⟩, rfl⟩
+      exact Submodule.add_mem_sup w.property r.property
+    · intro hx
+      obtain ⟨w, hw, r, hr, e⟩ := Submodule.mem_sup.mp hx
+      exact ⟨(⟨w, hw⟩, ⟨r, hr⟩), e⟩
+  have hcov : ⋃ n, Set.range (A n) = univ := by
+    apply eq_univ_of_forall
+    intro x
+    obtain ⟨n, hn⟩ := hcover x
+    exact mem_iUnion.mpr ⟨n, (hr n).symm ▸ hn⟩
+  obtain ⟨n, hn⟩ : ∃ n, ¬ IsMeagre (Set.range (A n)) := by
+    by_contra! hall
+    exact not_isMeagre_of_isOpen isOpen_univ univ_nonempty (hcov ▸ isMeagre_iUnion hall)
+  have : CompleteSpace (W n) := (hW n).completeSpace_coe
+  have : CompleteSpace R := hR.completeSpace_coe
+  have : IsUniformAddGroup (W n) := (W n).toAddSubgroup.isUniformAddGroup
+  have : IsUniformAddGroup R := R.toAddSubgroup.isUniformAddGroup
+  have : FirstCountableTopology (W n) := inferInstanceAs (FirstCountableTopology (W n : Set E))
+  have : FirstCountableTopology R := inferInstanceAs (FirstCountableTopology (R : Set E))
+  have hopen : IsOpen (Set.range (A n)) := (isOpenMap_of_not_isMeagre_range (A n) hn).isOpen_range
+  refine ⟨n, Submodule.eq_top_of_nonempty_interior' (W n ⊔ R) ?_⟩
+  rw [← hr n, hopen.interior_eq]
+  exact range_nonempty _
+
+/-- Paper: Theorem 7.3.3.4, pp. 361–362, at the trivial character.
+Baire's theorem upgrades pointwise finite levels to a common level inside the zero-moment
+classes.
+Reconstruction: `sLocalPWOrbital_eventually_equiv_sup_uniform` on the Fréchet space `Zθ`
+in place of `Θ(T, χ)`. -/
+private theorem trivial_sup_uniform (hST : S ⊆ T) (p : Vℚ) (χ : PontryaginDual J₁(T))
+    (hWZ : ∀ X : ℝ, absPW(hST, X, χ) ≤ Zθ(χ)) (hRZ : Rₚ₀(p, χ) ≤ Zθ(χ))
+    (h : Zθ(χ) ≤ (⨆ X : ℝ, absPW(hST, X, χ)) ⊔ Rₚ₀(p, χ)) :
+    ∃ B : ℝ, 0 < B ∧ Zθ(χ) ≤ absPW(hST, B, χ) ⊔ Rₚ₀(p, χ) := by
+  let Z := Zθ(χ)
+  let W (n : ℕ) : Submodule ℂ Z := (absPW(hST, (n : ℝ) + 1, χ)).comap Z.subtype
+  let R : Submodule ℂ Z := (Rₚ₀(p, χ)).comap Z.subtype
+  have hW (n : ℕ) : IsClosed (W n : Set Z) :=
+    (Submodule.isClosed_topologicalClosure _).preimage continuous_subtype_val
+  have hR : IsClosed (R : Set Z) := (trivial_pv_isClosed p χ).preimage continuous_subtype_val
+  have hm : Monotone (fun X : ℝ ↦ absPW(hST, X, χ)) := fun _ _ hXY ↦
+    sLocalAbsolutePW_mono hST hXY _ χ
+  have hcover (x : Z) : ∃ n, x ∈ W n ⊔ R := by
+    obtain ⟨w, hw, r, hr, e⟩ := Submodule.mem_sup.mp (h x.property)
+    obtain ⟨X, hX⟩ := (Submodule.mem_iSup_of_directed _ hm.directed_le).mp hw
+    obtain ⟨n, hn⟩ := exists_nat_gt X
+    have hw' : w ∈ absPW(hST, (n : ℝ) + 1, χ) := hm (by linarith : X ≤ (n : ℝ) + 1) hX
+    refine ⟨n, Submodule.mem_sup.mpr ⟨⟨w, hWZ _ hw'⟩, hw', ⟨r, hRZ hr⟩, hr, ?_⟩⟩
+    exact Subtype.ext e
+  obtain ⟨n, hn⟩ := trivial_baire_sup (trivial_zeroMoment_frechet χ) W hW R hR hcover
+  refine ⟨(n : ℝ) + 1, by positivity, fun x hx ↦ ?_⟩
+  have hx' : (⟨x, hx⟩ : Z) ∈ W n ⊔ R := hn ▸ Submodule.mem_top
+  obtain ⟨w, hw, r, hr, e⟩ := Submodule.mem_sup.mp hx'
+  exact Submodule.mem_sup.mpr ⟨w.val, hw, r.val, hr, congrArg Subtype.val e⟩
+
+/-- Paper: Theorem 7.3.3.4, arrow (4) of diagram (7.3.3.15), pp. 361–362, at the trivial
+character. For large absolute or invariant levels, the level and the principal values of the
+zero-moment classes fill the zero-moment classes.
+Reconstruction: `sLocalPWOrbital_eventually_equiv_sup` with `⊤` replaced by `Zθ`. -/
+private theorem trivial_sup {S₀ : Finset V} (hST : S ⊆ T) (hdis : Disjoint S S₀)
+    (hPic : PicTrivial) (p : Vℚ) (hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
+    (χ : PontryaginDual J₁(T)) (hχ : χ = 1) :
+    Rₚ₀(p, χ) ≤ Zθ(χ) ∧
+    ∃ B : ℝ, 0 < B ∧ ∀ X Y : ℝ, B ≤ X → B ≤ Y → X ^ count(S) ≤ Y →
+      ∀ (W : Submodule ℂ (Θ(T, χ))), (W = absPW(hST, X, χ) ∨ W = invPW(hST, Y, χ)) →
+        W ⊔ Rₚ₀(p, χ) = Zθ(χ) := by
+  obtain ⟨hRZ, hcov⟩ := trivial_sup_product hST hPic χ hχ (sLocalPrimaryPlaces (F := F) T p)
+    (sLocalPrimaryPlaces_subset (F := F) T p) (hdis.mono_right hp₀)
+  have hWZ (X : ℝ) : absPW(hST, X, χ) ≤ Zθ(χ) :=
+    trivialLevel_le_zeroMoment hST χ hχ _ X X (Or.inl rfl)
+  obtain ⟨B, hB, hle⟩ := trivial_sup_uniform hST p χ hWZ hRZ hcov
+  refine ⟨hRZ, B, hB, fun X Y hBX _ hXY W hW ↦ le_antisymm
+    (sup_le (trivialLevel_le_zeroMoment hST χ hχ W X Y hW) hRZ)
+    (hle.trans (sup_le_sup_right ?_ _))⟩
+  have hle' := sLocalAbsolutePW_mono hST hBX (Z₀(T)) χ
+  rcases hW with rfl | rfl
+  · exact hle'
+  · exact hle'.trans ((sLocalAbsolutePW_le_invariant hST X (hB.trans_le hBX) _ χ).trans
+      (sLocalInvariantPW_mono hST hXY _ χ))
+
+/-! ##### The quotient isomorphism -/
+
+/-- Paper: Theorem 7.3.3.4, p. 360, and diagram (7.3.3.15), p. 361, at the trivial character.
+The open mapping theorem for a continuous linear surjection from a closed subspace of the
+theta space onto `Q⁰`: both are Fréchet, and `Q⁰` is a Baire space.
+Reconstruction: the open-mapping step of `sLocalPWOrbital_eventually_equiv_quotient`. -/
+private theorem trivial_quotient_isOpenMap (p : Vℚ) (χ : PontryaginDual J₁(T))
+    (W : Submodule ℂ (Θ(T, χ))) (hW : IsClosed (W : Set (Θ(T, χ))))
+    (A : W →L[ℂ] Q⁰(p, χ)) (hsurj : Function.Surjective A) : IsOpenMap A := by
+  have hR : IsClosed (((Rₚ₀(p, χ)).comap (Zθ(χ)).subtype : Submodule ℂ (Zθ(χ))) :
+      Set (Zθ(χ))) := (trivial_pv_isClosed p χ).preimage continuous_subtype_val
+  have hFΘ : IsFrechetTVS (Θ(T, χ)) :=
+    sLocalHomogeneousThetaSpace_frechet (F := F) (S := T) χ
+  have hFW : IsFrechetTVS W :=
+    isFrechetTVS_of_closedEmbedding W.subtypeL (W.isClosedEmbedding_subtypeL hW) hFΘ
+  have hFQ : IsFrechetTVS (Q⁰(p, χ)) :=
+    isFrechetTVS_quotient (trivial_zeroMoment_frechet χ) _ hR
+  obtain ⟨hTΘ, hPΘ, hMΘ, hCΘ⟩ := hFΘ
+  obtain ⟨hTW, hP0W, hMW, hCW⟩ := hFW
+  obtain ⟨hTQ, hPQ, hMQ, hCQ⟩ := hFQ
+  let : UniformSpace (Θ(T, χ)) := IsTopologicalAddGroup.rightUniformSpace (Θ(T, χ))
+  let : UniformSpace (Q⁰(p, χ)) := IsTopologicalAddGroup.rightUniformSpace (Q⁰(p, χ))
+  have : IsUniformAddGroup (Θ(T, χ)) := isUniformAddGroup_of_addCommGroup
+  have : IsUniformAddGroup W := W.toAddSubgroup.isUniformAddGroup
+  have : IsUniformAddGroup (Q⁰(p, χ)) := isUniformAddGroup_of_addCommGroup
+  have : TopologicalSpace.MetrizableSpace W := hMW
+  have : TopologicalSpace.MetrizableSpace (Q⁰(p, χ)) := hMQ
+  have : CompleteSpace (Θ(T, χ)) := hCΘ
+  have : CompleteSpace W := completeSpace_coe_iff_isComplete.mpr hW.isComplete
+  have : CompleteSpace (Q⁰(p, χ)) := hCQ
+  let : ContinuousSMul ℂ W := PolynormableSpace.continuousSMul ℂ W
+  have : (uniformity (Q⁰(p, χ))).IsCountablyGenerated := by
+    rw [uniformity_eq_comap_nhds_zero (Q⁰(p, χ))]
+    infer_instance
+  have : BaireSpace (Q⁰(p, χ)) := by
+    let := UniformSpace.metricSpace (Q⁰(p, χ))
+    infer_instance
+  refine isOpenMap_of_not_isMeagre_range A ?_
+  rw [hsurj.range_eq]
+  exact not_isMeagre_of_isOpen isOpen_univ univ_nonempty
+
+/-- Paper: Theorem 7.3.3.4, p. 360, and diagram (7.3.3.15), p. 361, at the trivial character.
+If a closed subspace `W` of the zero-moment classes fills them together with `PV(Zθ)`, the
+inclusion induces a topological isomorphism `W / (W ∩ PV(Zθ)) ≃ Zθ / PV(Zθ)`.
+Reconstruction: `sLocalPWOrbital_eventually_equiv_quotient` with the ambient space `Q⁰`; its
+`inf` hypothesis holds by definition here. -/
+private theorem trivial_quotient (p : Vℚ) (χ : PontryaginDual J₁(T))
+    (W : Submodule ℂ (Θ(T, χ))) (hW : IsClosed (W : Set (Θ(T, χ)))) (hWZ : W ≤ Zθ(χ))
+    (hsup : W ⊔ Rₚ₀(p, χ) = Zθ(χ)) :
+    ∃ e : SLocalPWOrbitalQuotient χ p W ≃L[ℂ] Q⁰(p, χ),
+      ∀ (x : W) (y : Zθ(χ)), y.val = x.val →
+        e (((Rₚ₀(p, χ)).comap W.subtype).mkQ x) = mk⁰(p, χ) y := by
+  classical
+  let Z := Zθ(χ)
+  let R : Submodule ℂ Z := (Rₚ₀(p, χ)).comap Z.subtype
+  -- the inclusion of the level into `Zθ`, followed by the quotient map
+  let ι : W →L[ℂ] Z := (W.subtypeL).codRestrict Z (fun x ↦ hWZ x.property)
+  let A : W →L[ℂ] Q⁰(p, χ) := R.mkQL.comp ι
+  have hA (x : W) : A x = R.mkQ (ι x) := rfl
+  have hker : A.ker = (Rₚ₀(p, χ)).comap W.subtype := by
+    ext x
+    change A x = 0 ↔ (x : Θ(T, χ)) ∈ Rₚ₀(p, χ)
+    rw [hA]
+    exact Submodule.Quotient.mk_eq_zero _
+  have hsurj : Function.Surjective A := by
+    intro y
+    obtain ⟨z, rfl⟩ := R.mkQ_surjective y
+    have hz : z.val ∈ W ⊔ Rₚ₀(p, χ) := by rw [hsup]; exact z.property
+    obtain ⟨w, hw, r, hr, hwr⟩ := Submodule.mem_sup.mp hz
+    refine ⟨⟨w, hw⟩, ?_⟩
+    rw [hA]
+    apply (Submodule.Quotient.eq R).mpr
+    change (ι ⟨w, hw⟩ - z).val ∈ Rₚ₀(p, χ)
+    have : (ι ⟨w, hw⟩ - z).val = -r := by
+      change w - z.val = -r
+      rw [← hwr]
+      abel
+    rw [this]
+    exact Submodule.neg_mem _ hr
+  have hopen : IsOpenMap A := trivial_quotient_isOpenMap p χ W hW A hsurj
+  have key (x : W) (y : Z) (hxy : y.val = x.val) : A x = R.mkQ y := by
+    rw [hA]
+    exact congrArg R.mkQ (Subtype.ext hxy.symm)
+  obtain ⟨e, he⟩ :=
+    exists_quotient_equiv_of_kernel A (hopen.isQuotientMap A.continuous hsurj) _ hker
+  exact ⟨e, fun x y hxy ↦ (he x).trans (key x y hxy)⟩
+
+-- `hT`, `hsat` and `hp` are hypotheses of the statement that this proof does not use.
+set_option linter.unusedVariables false in
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, diagram (7.3.3.15), p. 361, at the trivial character.
+For large absolute or invariant levels `W`, the level and the principal values of the
+zero-moment classes fill the zero-moment classes, `W ⊔ PV(Zθ) = Zθ`. The inclusion induces a
+topological isomorphism `W / (W ∩ PV(Zθ)) ≃ Q⁰` that sends the class of a vector of `W` to the
+class of the same vector. This is the analogue of `sLocalPWOrbital_eventually_equiv`. Its `inf`
+half holds by definition, since `PV(Zθ) ⊆ Zθ`. Its `sup` half is the singleton lift
+`sLocalPWOrbital_eventually_equiv_sup_singleton_lift` run inside `Zθ`, whose tail decomposition
+already produces a polar test, followed by the product over the places above `p` and by
+Baire's theorem on the Fréchet space `Zθ`.
+Deviation: at the trivial character (ERRATA F127) the ambient quotient is `Q⁰ = Zθ / PV(Zθ)`
+in place of the primary orbital quotient `Qₚ`, whose order-zero jet at the trivial center
+vanishes on every level. -/
+theorem sLocalPWOrbital_eventually_equiv_trivial {S₀ : Finset V} (hST : S ⊆ T)
+    (hT : T = S ∪ S₀) (hdis : Disjoint S S₀) (hsat : IsSaturatedPlaceSet (F := F) S₀)
+    (hPic : PicTrivial) (p : Vℚ) (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀) (χ : PontryaginDual J₁(T)) (hχ : χ = 1) :
+    ∃ B : ℝ, 0 < B ∧ ∀ X Y : ℝ, B ≤ X → B ≤ Y → X ^ count(S) ≤ Y →
+      ∀ (W : Submodule ℂ (Θ(T, χ))), (W = absPW(hST, X, χ) ∨ W = invPW(hST, Y, χ)) →
+        W ⊔ Rₚ₀(p, χ) = Zθ(χ) ∧
+        ∃ e : SLocalPWOrbitalQuotient χ p W ≃L[ℂ] Q⁰(p, χ),
+          ∀ (x : W) (y : Zθ(χ)), y.val = x.val →
+            e (((Rₚ₀(p, χ)).comap W.subtype).mkQ x) = mk⁰(p, χ) y := by
+  obtain ⟨hRZ, B, hB, hlev⟩ := trivial_sup hST hdis hPic p hp₀ χ hχ
+  refine ⟨B, hB, fun X Y hX hY hXY W hW ↦ ⟨hlev X Y hX hY hXY W hW, ?_⟩⟩
+  have hclosed : IsClosed (W : Set (Θ(T, χ))) := by
+    rcases hW with rfl | rfl
+    · change IsClosed ((Submodule.topologicalClosure _ : Submodule ℂ (Θ(T, χ))) : Set (Θ(T, χ)))
+      exact Submodule.isClosed_topologicalClosure _
+    · change IsClosed ((Submodule.topologicalClosure _ : Submodule ℂ (Θ(T, χ))) : Set (Θ(T, χ)))
+      exact Submodule.isClosed_topologicalClosure _
+  exact trivial_quotient p χ W hclosed (trivialLevel_le_zeroMoment hST χ hχ W X Y hW)
+    (hlev X Y hX hY hXY W hW)
+
+/-! #### Theorem 7.3.3.4 at the trivial character -/
+
+/-- Paper: Theorem 7.3.1.6, p. 345, as used for Theorem 7.3.3.4(3), p. 361. Ambient
+Fourier-cardinal classes: for every primary index `j` there is a theta class whose `j`-th Fourier
+jet is one and whose other primary Fourier jets vanish. This is
+`sLocalPWOrbital_bases_bounded_interpolation_fourier_synthesis` for a finitely supported array,
+which holds at every character, `χ = 1` included.
+Reconstruction: the paper takes the ambient biorthogonal system for granted. -/
+private theorem exists_fourierCardinal (p : Vℚ) (χ : PontryaginDual J₁(T)) (j : Iₚ(p, χ)) :
+    ∃ x : Θ(T, χ), ∀ i : Iₚ(p, χ), sLocalOrbitalFourierJet i x = if i = j then 1 else 0 := by
+  obtain ⟨τ, hτ⟩ := sIdeleQuotientNorm_exists_section F T
+  let w (i : Iₚ(p, χ)) := 1 + ‖(existsUnique_complexPower (i.val.1.comp τ)).exists.choose‖
+  have hw (i : Iₚ(p, χ)) : 0 ≤ w i := by dsimp only [w]; positivity
+  let a (i : Iₚ(p, χ)) : ℂ := if i = j then ((j.val.2.factorial : ℂ))⁻¹ else 0
+  obtain ⟨x, hx⟩ := sLocalPWOrbital_bases_bounded_interpolation_fourier_synthesis p χ τ hτ a
+    (fun N ↦ ⟨‖a j‖ * w j ^ N, fun i ↦ by
+      by_cases hij : i = j
+      · subst hij
+        exact le_rfl
+      · rw [show a i = 0 from ite_eq_right hij, norm_zero, zero_mul]
+        exact mul_nonneg (norm_nonneg _) (pow_nonneg (hw j) _)⟩)
+  refine ⟨x, fun i ↦ ?_⟩
+  have hfac : ((i.val.2.factorial : ℕ) : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr i.val.2.factorial_ne_zero
+  have hi := hx i
+  rw [div_eq_iff hfac] at hi
+  rw [hi]
+  by_cases hij : i = j
+  · subst hij
+    rw [show a i = ((i.val.2.factorial : ℂ))⁻¹ from ite_eq_left rfl, ite_eq_left rfl]
+    exact inv_mul_cancel₀ hfac
+  · rw [show a i = 0 from ite_eq_right hij, ite_eq_right hij, zero_mul]
+
+/-- Paper: Theorem 7.3.3.4(3), p. 361, proof at the trivial character (a linear-algebra step).
+A functional `ℓ` that vanishes on `Z` can be removed on `Z ⊔ R` along one vector of `R`. The
+vector is zero when `ℓ` already vanishes on `R`.
+Reconstruction: the paper does not state this. It is used for the Fourier moment `ev̂₀` in
+`exists_retraction_of_structure`. -/
+private theorem exists_corrector_mem {E : Type*} [AddCommGroup E] [Module ℂ E]
+    (Z R : Submodule ℂ E) (ℓ : E →ₗ[ℂ] ℂ) (hZ : Z ≤ LinearMap.ker ℓ) :
+    ∃ w ∈ R, ∀ x ∈ Z ⊔ R, ℓ x = ℓ x * ℓ w := by
+  by_cases h : ∃ w ∈ R, ℓ w ≠ 0
+  · obtain ⟨w, hw, hw0⟩ := h
+    exact ⟨(ℓ w)⁻¹ • w, R.smul_mem _ hw, fun x _ ↦ by
+      rw [map_smul, smul_eq_mul, inv_mul_cancel₀ hw0, mul_one]⟩
+  · have h' (r : E) (hr : r ∈ R) : ℓ r = 0 := by
+      by_contra h0
+      exact h ⟨r, hr, h0⟩
+    refine ⟨0, R.zero_mem, fun x hx ↦ ?_⟩
+    obtain ⟨z, hz, r, hr, rfl⟩ := Submodule.mem_sup.mp hx
+    rw [map_add, LinearMap.mem_ker.mp (hZ hz), h' r hr, map_zero]
+    simp
+
+/-- Paper: Theorem 7.3.3.4(3), p. 361, proof at the trivial character: the linear algebra of
+the map `Λ`. Let `Z = ker ev₀ ∩ ker ev₀'`, `ker E₁₀ ⊆ ker ev₀`, `Z ⊔ R = ker E₁₀`,
+`E₁₀ y₃ = 1`, and `Z ∩ R = R₀ + ℂ x₀` with `E_N x₀ ≠ 0` and `E_N = 0` on `R₀`. Then
+`Λ = P₃ P₂ P₁`, with `P₁ = 1 - E₁₀ ⊗ y₃`, `P₂ = 1 - ev₀' ⊗ w₂` (`w₂ ∈ R` from
+`exists_corrector_mem`) and `P₃ = 1 - E_N(x₀)⁻¹ E_N ⊗ x₀`, maps into `Z`, maps `R` into `R₀`,
+kills `E_N`, and changes a functional that vanishes on `R` only by its value at `y₃`.
+Reconstruction: the paper has no counterpart of the map `Λ`. -/
+private theorem exists_retraction_of_structure {E : Type*} [AddCommGroup E] [Module ℂ E]
+    [TopologicalSpace E] [IsTopologicalAddGroup E] [ContinuousSMul ℂ E]
+    (Z R R₀ : Submodule ℂ E) (E₁₀ ev₀ ev₀' EN : StrongDual ℂ E) (y₃ x₀ : E)
+    (hZ : Z = ev₀.ker ⊓ ev₀'.ker) (hE : ∀ x, E₁₀ x = 0 → ev₀ x = 0) (hsup : Z ⊔ R = E₁₀.ker)
+    (hy₃ : E₁₀ y₃ = 1) (hx₀ : x₀ ∈ Z ⊓ R) (hinf : Z ⊓ R = R₀ ⊔ Submodule.span ℂ {x₀})
+    (hN : EN x₀ ≠ 0) (hR₀ : R₀ ≤ EN.ker) :
+    ∃ Λ : E →L[ℂ] E, (∀ x, Λ x ∈ Z) ∧ (∀ x ∈ R, Λ x ∈ R₀) ∧ (∀ x, EN (Λ x) = 0) ∧
+      ∀ ℓ : StrongDual ℂ E, R ≤ ℓ.ker → ∀ x, ℓ (Λ x) = ℓ x - E₁₀ x * ℓ y₃ := by
+  have hR₁₀ {r : E} (hr : r ∈ R) : E₁₀ r = 0 := by
+    have h : r ∈ Z ⊔ R := Submodule.mem_sup_right hr
+    rw [hsup] at h
+    exact h
+  obtain ⟨w₂, hw₂R, hw₂⟩ := exists_corrector_mem Z R ev₀'.toLinearMap (fun z hz ↦ by
+    rw [hZ] at hz
+    exact hz.2)
+  let P₁ : E →L[ℂ] E := ContinuousLinearMap.id ℂ E - E₁₀.smulRight y₃
+  let P₂ : E →L[ℂ] E := ContinuousLinearMap.id ℂ E - ev₀'.smulRight w₂
+  let P₃ : E →L[ℂ] E := ContinuousLinearMap.id ℂ E - ((EN x₀)⁻¹ • EN).smulRight x₀
+  have h₁ (x : E) : P₁ x = x - E₁₀ x • y₃ := rfl
+  have h₂ (x : E) : P₂ x = x - ev₀' x • w₂ := rfl
+  have h₃ (x : E) : P₃ x = x - ((EN x₀)⁻¹ * EN x) • x₀ := rfl
+  have hstep (x : E) : P₂ (P₁ x) ∈ Z := by
+    have hk : E₁₀ (P₁ x) = 0 := by
+      rw [h₁, map_sub, map_smul, hy₃, smul_eq_mul, mul_one, sub_self]
+    have hk' : E₁₀ (P₂ (P₁ x)) = 0 := by
+      rw [h₂, map_sub, map_smul, hR₁₀ hw₂R, smul_zero, sub_zero, hk]
+    have hmem : P₁ x ∈ Z ⊔ R := by
+      rw [hsup]
+      exact hk
+    have h' : ev₀' (P₁ x) = ev₀' (P₁ x) * ev₀' w₂ := hw₂ _ hmem
+    rw [hZ]
+    refine ⟨hE _ hk', ?_⟩
+    change ev₀' (P₂ (P₁ x)) = 0
+    rw [h₂, map_sub, map_smul, smul_eq_mul]
+    exact sub_eq_zero.mpr h'
+  have hP₃Z {z : E} (hz : z ∈ Z) : P₃ z ∈ Z := by
+    rw [h₃]
+    exact Z.sub_mem hz (Z.smul_mem _ hx₀.1)
+  have hN₃ (z : E) : EN (P₃ z) = 0 := by
+    rw [h₃, map_sub, map_smul, smul_eq_mul, mul_assoc, mul_comm (EN z), ← mul_assoc,
+      inv_mul_cancel₀ hN, one_mul, sub_self]
+  refine ⟨P₃.comp (P₂.comp P₁), fun x ↦ hP₃Z (hstep x), fun x hx ↦ ?_, fun x ↦ hN₃ _,
+    fun ℓ hℓ x ↦ ?_⟩
+  · have hRx : P₃ (P₂ (P₁ x)) ∈ R := by
+      rw [h₃, h₂, h₁, hR₁₀ hx, zero_smul, sub_zero]
+      exact R.sub_mem (R.sub_mem hx (R.smul_mem _ hw₂R)) (R.smul_mem _ hx₀.2)
+    have hmem : P₃ (P₂ (P₁ x)) ∈ R₀ ⊔ Submodule.span ℂ {x₀} := by
+      rw [← hinf]
+      exact ⟨hP₃Z (hstep x), hRx⟩
+    obtain ⟨r, hr, s, hs, hrs⟩ := Submodule.mem_sup.mp hmem
+    obtain ⟨t, rfl⟩ := Submodule.mem_span_singleton.mp hs
+    have h0 := hN₃ (P₂ (P₁ x))
+    rw [← hrs, map_add, map_smul, show EN r = 0 from hR₀ hr, zero_add, smul_eq_mul] at h0
+    have ht : t = 0 := (mul_eq_zero.mp h0).resolve_right hN
+    change P₃ (P₂ (P₁ x)) ∈ R₀
+    rw [← hrs, ht, zero_smul, add_zero]
+    exact hr
+  · have hℓR {r : E} (hr : r ∈ R) : ℓ r = 0 := hℓ hr
+    change ℓ (P₃ (P₂ (P₁ x))) = _
+    rw [h₃, h₂, h₁, map_sub, map_smul, hℓR hx₀.2, smul_zero, sub_zero, map_sub, map_smul,
+      hℓR hw₂R, smul_zero, sub_zero, map_sub, map_smul, smul_eq_mul]
+
+/-- Paper: Theorem 7.3.3.4(3), p. 361, proof at the trivial character. The retraction `Λ̃` of
+`Θ(T, 1)` behind part (3). It is continuous linear, takes values in `Zθ`, maps `Rₚ` into
+`Rₚ₀ = PV(Zθ)`, kills the jet of order `N_p(1)` and keeps every primary Fourier jet other than
+the order-zero jet at the trivial center. From `trivialOrbital_zeroMoment_structure`,
+`trivialFourierJet_principalValue`, `trivialJet_zero_eq_moment` and an ambient Fourier-cardinal
+class at `(1,0)`.
+Reconstruction: the paper has no counterpart of the map `Λ`. -/
+private theorem exists_trivialOrbital_retraction (hST : S ⊆ T) (hPic : PicTrivial) (p : Vℚ)
+    (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty) (χ : PontryaginDual J₁(T)) (hχ : χ = 1)
+    (j₁ : Iₚ(p, χ)) (hj₁ : j₁.val = ((1 : QuasiCharacter J(T)), 0)) :
+    ∃ Λ : Θ(T, χ) →L[ℂ] Θ(T, χ), (∀ x, Λ x ∈ Zθ(χ)) ∧ (∀ x ∈ Rₚ(p, χ), Λ x ∈ Rₚ₀(p, χ)) ∧
+      (∀ x, trivialFourierJet p hp χ hχ (sLocalPrimaryPlaces (F := F) T p).card (Λ x) = 0) ∧
+      ∀ x (j : Iₚ(p, χ)), j ≠ j₁ →
+        sLocalOrbitalFourierJet j (Λ x) = sLocalOrbitalFourierJet j x := by
+  obtain ⟨ev₀, ev₀', hev₀, -, hZ⟩ := exists_trivialMoments χ hχ
+  obtain ⟨hsup, x₀, hx₀, -, hinf, hN⟩ :=
+    trivialOrbital_zeroMoment_structure hST hPic p hp χ hχ j₁ hj₁
+  obtain ⟨κ, -, hκ⟩ := trivialFourierJet_principalValue p hp χ hχ j₁ hj₁
+  obtain ⟨y₃, hy₃⟩ := exists_fourierCardinal p χ j₁
+  have hE (x : Θ(T, χ)) (hx : sLocalOrbitalFourierJet j₁ x = 0) : ev₀ x = 0 := by
+    obtain ⟨f, rfl⟩ :=
+      (LinearMap.ker (sLocalHomogeneousAdelicThetaLinearMap F T χ)).mkQ_surjective x
+    rw [trivialJet_zero_eq_moment p χ hχ j₁ hj₁ f] at hx
+    rw [hev₀]
+    exact (mul_eq_zero.mp hx).resolve_left cT_ne_zero
+  have hR₀ : Rₚ₀(p, χ) ≤
+      (trivialFourierJet p hp χ hχ (sLocalPrimaryPlaces (F := F) T p).card).ker := by
+    intro r hr
+    obtain ⟨y, hy, rfl⟩ := Submodule.mem_map.mp hr
+    change trivialFourierJet p hp χ hχ _ (PVₚ(p, χ) y) = 0
+    have hy' : y ∈ Zθ(χ) ⊔ Rₚ(p, χ) := Submodule.mem_sup_left hy
+    rw [hsup] at hy'
+    rw [hκ, show sLocalOrbitalFourierJet j₁ y = 0 from hy', mul_zero]
+  obtain ⟨Λ, hΛZ, hΛR, hΛN, hΛ⟩ := exists_retraction_of_structure _ _ _ _ ev₀ ev₀' _ y₃ x₀
+    hZ hE hsup (by simpa using hy₃ j₁) hx₀ hinf hN hR₀
+  refine ⟨Λ, hΛZ, hΛR, hΛN, fun x j hj ↦ ?_⟩
+  rw [hΛ _ (sLocalOrbitalFourierJet_range_le_ker p χ j) x, hy₃ j, ite_eq_right hj, mul_zero,
+    sub_zero]
+
+/-- Paper: Theorem 7.3.3.4(3), p. 361, proof at the trivial character. The map `Λ : Qₚ → Q⁰`
+is continuous linear, and it sends the class of `x` to the class of a zero-moment `y` with the
+same primary Fourier jets off `(1,0)` and zero jet of order `N_p(1)`.
+Reconstruction: the paper has no counterpart of the map `Λ`. -/
+private theorem exists_trivialOrbital_lambda (hST : S ⊆ T) (hPic : PicTrivial) (p : Vℚ)
+    (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty) (χ : PontryaginDual J₁(T)) (hχ : χ = 1)
+    (j₁ : Iₚ(p, χ)) (hj₁ : j₁.val = ((1 : QuasiCharacter J(T)), 0)) :
+    ∃ Λ : Qₚ(p, χ) →L[ℂ] Q⁰(p, χ), ∀ x : Θ(T, χ), ∃ y : Zθ(χ),
+      Λ ((Rₚ(p, χ)).mkQ x) = mk⁰(p, χ) y ∧
+      trivialFourierJet p hp χ hχ (sLocalPrimaryPlaces (F := F) T p).card y.val = 0 ∧
+      ∀ j : Iₚ(p, χ), j ≠ j₁ → sLocalOrbitalFourierJet j y.val = sLocalOrbitalFourierJet j x := by
+  obtain ⟨Λ, hΛZ, hΛR, hΛN, hΛ⟩ := exists_trivialOrbital_retraction hST hPic p hp χ hχ j₁ hj₁
+  let K := (Rₚ₀(p, χ)).comap (Zθ(χ)).subtype
+  let g : Θ(T, χ) →L[ℂ] Zθ(χ) ⧸ K := K.mkQL.comp (Λ.codRestrict (Zθ(χ)) hΛZ)
+  have hg : Rₚ(p, χ) ≤ g.ker := fun x hx ↦ by
+    change K.mkQ ⟨Λ x, hΛZ x⟩ = 0
+    exact (Submodule.Quotient.mk_eq_zero K).mpr (hΛR x hx)
+  exact ⟨(Rₚ(p, χ)).liftQL g hg, fun x ↦ ⟨⟨Λ x, hΛZ x⟩, rfl, hΛN x, fun j hj ↦ hΛ x j hj⟩⟩
+
+/-- Paper: Theorem 7.3.3.4(1), p. 360, at the trivial character. The coordinates `I'` separate
+`Q⁰`: two zero-moment classes with the same `I'`-jets have the same class
+(`trivialOrbital_kernel`).
+Deviation: `I'` in place of `Iₚ`, as in `sLocalPWOrbital_fourierBases_trivial`. -/
+private theorem trivialOrbital_mk_eq (hST : S ⊆ T) (hPic : PicTrivial) (p : Vℚ)
+    (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty) (χ : PontryaginDual J₁(T)) (hχ : χ = 1)
+    (y z : Zθ(χ))
+    (h : ∀ i, trivialOrbitalJet p hp χ hχ i y.val = trivialOrbitalJet p hp χ hχ i z.val) :
+    mk⁰(p, χ) y = mk⁰(p, χ) z := by
+  refine (Submodule.Quotient.eq _).mpr ?_
+  change ((y - z : Zθ(χ)) : Θ(T, χ)) ∈ Rₚ₀(p, χ)
+  exact trivialOrbital_kernel hST hPic p hp χ hχ _ (y - z).property
+    (fun i ↦ by rw [Submodule.coe_sub, map_sub, h i, sub_self])
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, at the trivial character (ERRATA F127).
+What survives, in the ambient coordinates. For large levels at `χ = 1`, every class of `Qₚ`
+with zero `(1,0)`-coordinate lifts into the level. This includes the ambient biorthogonal vector
+of every `j ≠ (1,0)`. The PW orbital quotient does not embed in `Qₚ`, though. It contains the
+class of `PV(y₁)`, which every `Iₚ`-jet kills. A basis of the surviving jets alone therefore
+describes `W / (W ∩ Rₚ)`, while the paper's quotient `W / (W ∩ PV(Zθ))` needs the extra jet of
+order `N_p(1)`. The proof combines `sLocalPWOrbital_eventually_equiv_trivial` with
+`trivialOrbital_zeroMoment_structure`: `W ⊔ Rₚ = (W ⊔ PV(Zθ)) ⊔ Rₚ = Zθ ⊔ Rₚ`, and `x₀ ∈ Zθ ∩ Rₚ`
+outside `PV(Zθ)` splits as a vector of `W ∩ Rₚ` outside `PV(Zθ)` plus one of `PV(Zθ)`.
+Deviation: at the trivial character the order-zero jet at the trivial center is replaced by the
+jet of order `N_p(1)`, and the ambient quotient is `Q⁰ = Zθ / PV(Zθ)`. This theorem shows why
+both changes are needed.
+Reconstruction: the paper states no such result. It makes F127 and the first
+`TODO(paper-gap)` of `section PWOrbitalQuotients` exact. -/
+theorem sLocalPWOrbital_survivingLifts_trivial {S₀ : Finset V} (hST : S ⊆ T) (hT : T = S ∪ S₀)
+    (hdis : Disjoint S S₀) (hsat : IsSaturatedPlaceSet (F := F) S₀) (hPic : PicTrivial)
+    (p : Vℚ) (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀) (χ : PontryaginDual J₁(T)) (hχ : χ = 1) :
+    ∃ B : ℝ, 0 < B ∧ ∀ X Y : ℝ, B ≤ X → B ≤ Y → X ^ count(S) ≤ Y →
+      ∀ (W : Submodule ℂ (Θ(T, χ))), (W = absPW(hST, X, χ) ∨ W = invPW(hST, Y, χ)) →
+        ∀ (j₁ : Iₚ(p, χ)), j₁.val = ((1 : QuasiCharacter J(T)), 0) →
+          W ⊔ Rₚ(p, χ) = (sLocalOrbitalFourierJet j₁).ker ∧
+          W ⊓ Rₚ(p, χ) ≠ W ⊓ Rₚ₀(p, χ) := by
+  obtain ⟨B, hB, hlevel⟩ :=
+    sLocalPWOrbital_eventually_equiv_trivial hST hT hdis hsat hPic p hp hp₀ χ hχ
+  refine ⟨B, hB, fun X Y hX hY hXY W hW j₁ hj₁ ↦ ?_⟩
+  obtain ⟨hWZ, -⟩ := hlevel X Y hX hY hXY W hW
+  obtain ⟨hsup, x₀, hx₀, hx₀', -, -⟩ :=
+    trivialOrbital_zeroMoment_structure hST hPic p hp χ hχ j₁ hj₁
+  have hR₀R : Rₚ₀(p, χ) ≤ Rₚ(p, χ) := by
+    intro r hr
+    obtain ⟨y, -, rfl⟩ := Submodule.mem_map.mp hr
+    exact LinearMap.mem_range_self _ y
+  refine ⟨?_, fun h ↦ ?_⟩
+  · rw [← hsup, ← hWZ, sup_assoc, sup_eq_right.mpr hR₀R]
+  · have hx : x₀ ∈ W ⊔ Rₚ₀(p, χ) := by
+      rw [hWZ]
+      exact hx₀.1
+    obtain ⟨w, hw, r, hr, rfl⟩ := Submodule.mem_sup.mp hx
+    have hwR : w ∈ W ⊓ Rₚ(p, χ) :=
+      ⟨hw, by simpa using (Rₚ(p, χ)).sub_mem hx₀.2 (hR₀R hr)⟩
+    rw [h] at hwR
+    exact hx₀' ((Rₚ₀(p, χ)).add_mem hwR.2 hr)
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, parts (1)–(2), Fourier family, at the trivial
+character. For sufficiently large absolute or invariant levels and every enumeration of `I'`,
+the coordinates `trivialOrbitalJet` give an ambient Schauder basis of `Q⁰`. Restricted to the
+level, the same functionals are an unconditional basis of the strong dual of the PW orbital
+quotient `W / (W ∩ PV(Zθ))`, and the lifts of the ambient biorthogonal vectors are an absolute
+basis of that quotient. The proof combines `trivialOrbital_ambientBases`,
+`sLocalPWOrbital_eventually_equiv_trivial` and `sLocalPWOrbital_bases_transfer`, as in
+`sLocalPWOrbital_bases`. The Fourier family at nontrivial characters is
+`sLocalPWOrbital_bases_fourierJet` of #7907.
+Deviation: the printed statement is false at the trivial character (ERRATA F127,
+`Printed.sLocalPWOrbital_bases_false`). The order-zero jet at the trivial center vanishes on
+every level and is replaced by the jet of order `N_p(1)`. The ambient quotient is
+`Q⁰ = Zθ / PV(Zθ)` in place of `Qₚ`. It maps onto the hyperplane `ker E_(1,0)` of `Qₚ` with a
+one-dimensional kernel (`trivialOrbital_zeroMoment_structure`). As in `sLocalPWOrbital_bases`,
+the denominator is the intersection of (7.3.3.18)–(7.3.3.19). -/
+theorem sLocalPWOrbital_fourierBases_trivial {S₀ : Finset V} (hST : S ⊆ T) (hT : T = S ∪ S₀)
+    (hdis : Disjoint S S₀) (hsat : IsSaturatedPlaceSet (F := F) S₀) (hPic : PicTrivial)
+    (p : Vℚ) (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀) (χ : PontryaginDual J₁(T)) (hχ : χ = 1) :
+    ∃ B : ℝ, 0 < B ∧ ∀ X Y : ℝ, B ≤ X → B ≤ Y → X ^ count(S) ≤ Y →
+      ∀ (W : Submodule ℂ (Θ(T, χ))), (W = absPW(hST, X, χ) ∨ W = invPW(hST, Y, χ)) →
+        ∀ (σ : ℕ ≃ TrivialOrbitalIndex p χ),
+          ∃ (d : ℕ → StrongDual ℂ (Q⁰(p, χ))) (e : ℕ → Q⁰(p, χ))
+            (dW : ℕ → StrongDual ℂ (SLocalPWOrbitalQuotient χ p W))
+            (eW : ℕ → SLocalPWOrbitalQuotient χ p W)
+            (ev : ℕ → StrongDual ℂ (StrongDual ℂ (SLocalPWOrbitalQuotient χ p W))),
+            (∀ n (x : Zθ(χ)), d n (mk⁰(p, χ) x) = trivialOrbitalJet p hp χ hχ (σ n) x.val) ∧
+            IsSchauderBasis e d ∧
+            (∀ n (x : W), dW n (((Rₚ₀(p, χ)).comap W.subtype).mkQ x) =
+              trivialOrbitalJet p hp χ hχ (σ n) x.val) ∧
+            (∀ n, ∃ (x : W) (y : Zθ(χ)), y.val = x.val ∧
+              ((Rₚ₀(p, χ)).comap W.subtype).mkQ x = eW n ∧ mk⁰(p, χ) y = e n) ∧
+            (∀ n ℓ, ev n ℓ = ℓ (eW n)) ∧
+            IsSchauderBasis dW ev ∧ SchauderBasis.IsUnconditional dW ev ∧
+            IsSchauderBasis eW dW ∧ SchauderBasis.IsAbsolute eW dW := by
+  obtain ⟨B, hB, hlevel⟩ :=
+    sLocalPWOrbital_eventually_equiv_trivial hST hT hdis hsat hPic p hp hp₀ χ hχ
+  refine ⟨B, hB, ?_⟩
+  intro X Y hX hY hXY W hW σ
+  -- Against this goal, `obtain … := <term>` runs into a `whnf` timeout; naming the term first
+  -- with `have` avoids it.
+  have hAW := (hlevel X Y hX hY hXY W hW).2
+  obtain ⟨A, hA⟩ := hAW
+  have hamb := trivialOrbital_ambientBases hST hPic p hp χ hχ σ
+  obtain ⟨d, e, hd, he⟩ := hamb
+  have hQ := zeroMomentQuotient_nuclearFrechet (T := T) p χ
+  obtain ⟨hF, hN⟩ := hQ
+  have hWle := trivialLevel_le_zeroMoment hST χ hχ W X Y hW
+  refine ⟨d, e, fun n ↦ (d n).comp A.toContinuousLinearMap, fun n ↦ A.symm (e n),
+    fun n ↦ ContinuousLinearMap.applyₗ ℂ (RingHom.id ℂ) (A.symm (e n)), hd, he, ?_, ?_,
+    fun _ _ ↦ rfl, sLocalPWOrbital_bases_transfer A hF hN e d he⟩
+  · intro n x
+    exact (congrArg (d n) (hA x ⟨x.val, hWle x.property⟩ rfl)).trans (hd n _)
+  · intro n
+    obtain ⟨x, hx⟩ := ((Rₚ₀(p, χ)).comap W.subtype).mkQ_surjective (A.symm (e n))
+    refine ⟨x, ⟨x.val, hWle x.property⟩, rfl, hx, ?_⟩
+    exact (hA x _ rfl).symm.trans ((congrArg A hx).trans (A.apply_symm_apply _))
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, part (3), p. 361, Fourier family, at the trivial
+character. The vectors of the PW orbital quotient biorthogonal to the coordinates `I'` grow
+polynomially along each pole lattice, for every continuous seminorm. The single extra vector at
+`Sum.inr ()` needs no estimate. The proof uses a continuous linear map `Λ : Qₚ → Q⁰`,
+`Λ[x] = [x - E_(1,0)(x)/E_(1,0)(y₃) · y₃ + α(x) PV(y₁) + β(x) PV(y₂)]` with `y₃` any class whose
+only nonzero primary jet is the `(1,0)` jet (`exists_trivialOrbital_lambda`). It maps the ambient
+biorthogonal vector of `j ≠ (1,0)` to the one of `Sum.inl j`. The bound is then the ambient
+`sLocalPWOrbital_biorthogonal_growth_primary`, which has no hypothesis `ω ≠ 1`, for the
+seminorm `q ∘ e ∘ Λ`, with `e` from `sLocalPWOrbital_eventually_equiv_trivial`.
+Deviation: at the trivial character (ERRATA F127) the coordinates are `I'`, in which the jet of
+order `N_p(1)` replaces the order-zero jet at the trivial center, and the ambient quotient is
+`Q⁰ = Zθ / PV(Zθ)`. The bound is stated for the vectors `ψ (Sum.inl j)`. -/
+theorem sLocalPWOrbital_biorthogonal_growth_trivial {S₀ : Finset V} (hST : S ⊆ T)
+    (hT : T = S ∪ S₀) (hdis : Disjoint S S₀) (hsat : IsSaturatedPlaceSet (F := F) S₀)
+    (hPic : PicTrivial) (p : Vℚ) (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀) (χ : PontryaginDual J₁(T)) (hχ : χ = 1) :
+    ∃ B : ℝ, 0 < B ∧ ∀ X Y : ℝ, B ≤ X → B ≤ Y → X ^ count(S) ≤ Y →
+      ∀ (W : Submodule ℂ (Θ(T, χ))), (W = absPW(hST, X, χ) ∨ W = invPW(hST, Y, χ)) →
+        ∀ (ψ : TrivialOrbitalIndex p χ → SLocalPWOrbitalQuotient χ p W),
+          (∀ (i j : TrivialOrbitalIndex p χ) (x : W),
+            ((Rₚ₀(p, χ)).comap W.subtype).mkQ x = ψ j →
+              trivialOrbitalJet p hp χ hχ i x.val = if i = j then 1 else 0) →
+          ∀ (v : T), v.val ∈ sLocalPrimaryPlaces (F := F) T p →
+          ∀ (c₀ : QuasiCharacter J(T)),
+            (∃ j : Iₚ(p, χ), j.val.1 = c₀ ∧ v ∈ sLocalFinitePolePlaces (F := F) (S := T) c₀) →
+          ∀ q : Seminorm ℂ (SLocalPWOrbitalQuotient χ p W), Continuous q →
+            ∃ d : ℕ, ∃ C > (0 : ℝ), ∀ (n : ℤ)
+              (j : {j : Iₚ(p, χ) // j.val ≠ ((1 : QuasiCharacter J(T)), 0)}),
+              j.val.val.1 = twistT c₀
+                (((n : ℝ) * (2 * Real.pi / Real.log (v.val.asIdeal.absNorm : ℝ)) : ℝ) * Complex.I) →
+              q (ψ (Sum.inl j)) ≤ C * (1 + |(n : ℝ)|) ^ d := by
+  obtain ⟨B, hB, hlevel⟩ :=
+    sLocalPWOrbital_eventually_equiv_trivial hST hT hdis hsat hPic p hp hp₀ χ hχ
+  refine ⟨B, hB, ?_⟩
+  intro X Y hX hY hXY W hW ψ hψ v hv c₀ hc₀ q hq
+  obtain ⟨-, e, he⟩ := hlevel X Y hX hY hXY W hW
+  have hfull (w : V) (hw : w.under (𝓞 ℚ) = p) : w ∈ T := by
+    have hvp := ((mem_sLocalPrimaryPlaces (F := F) (S := T) p v.val).mp hv).2
+    have hw₀ := hsat (hp₀ hv) (hw.trans hvp.symm)
+    rw [hT]
+    exact Finset.mem_union_right _ hw₀
+  obtain ⟨j₁, hj₁⟩ := exists_trivialCenter p hp χ hχ
+  obtain ⟨Λ, hΛ⟩ := exists_trivialOrbital_lambda hST hPic p hp χ hχ j₁ hj₁
+  choose x hx using fun j ↦ exists_fourierCardinal (F := F) (T := T) p χ j
+  let ψ₀ (j : Iₚ(p, χ)) : Qₚ(p, χ) := (Rₚ(p, χ)).mkQ (x j)
+  have hamb (i j : Iₚ(p, χ)) (y : Θ(T, χ)) (hy : (Rₚ(p, χ)).mkQ y = ψ₀ j) :
+      sLocalOrbitalFourierJet i y = if i = j then 1 else 0 := by
+    have h0 : sLocalOrbitalFourierJet i (y - x j) = 0 :=
+      sLocalOrbitalFourierJet_range_le_ker p χ i ((Submodule.Quotient.eq _).mp hy)
+    rw [map_sub, sub_eq_zero] at h0
+    rw [h0, hx]
+  have hWle := trivialLevel_le_zeroMoment hST χ hχ W X Y hW
+  have hmatch (j : {j : Iₚ(p, χ) // j.val ≠ ((1 : QuasiCharacter J(T)), 0)}) :
+      e.symm (Λ (ψ₀ j.val)) = ψ (Sum.inl j) := by
+    obtain ⟨u, hu⟩ := ((Rₚ₀(p, χ)).comap W.subtype).mkQ_surjective (ψ (Sum.inl j))
+    obtain ⟨y, hyΛ, hyN, hyj⟩ := hΛ (x j.val)
+    have heq : Λ (ψ₀ j.val) = e (((Rₚ₀(p, χ)).comap W.subtype).mkQ u) := by
+      refine hyΛ.trans ((trivialOrbital_mk_eq hST hPic p hp χ hχ y ⟨u.val, hWle u.property⟩
+        fun i ↦ ?_).trans (he u ⟨u.val, hWle u.property⟩ rfl).symm)
+      refine Eq.trans ?_ (hψ i (Sum.inl j) u hu).symm
+      rcases i with i | i
+      · have hne : i.val ≠ j₁ := fun h ↦ i.property (h ▸ hj₁)
+        change sLocalOrbitalFourierJet i.val y.val = _
+        rw [hyj i.val hne, hx]
+        by_cases hij : i = j
+        · rw [ite_eq_left (congrArg Subtype.val hij), ite_eq_left (congrArg Sum.inl hij)]
+        · rw [ite_eq_right (fun h ↦ hij (Subtype.ext h)),
+            ite_eq_right (fun h ↦ hij (Sum.inl_injective h))]
+      · rw [ite_eq_right Sum.inr_ne_inl]
+        exact hyN
+    exact (congrArg e.symm heq).trans ((e.symm_apply_apply _).trans hu)
+  obtain ⟨d, C, hC, hbound⟩ := sLocalPWOrbital_biorthogonal_growth_primary hST hPic p hfull χ ψ₀
+    hamb v hv c₀ hc₀ (q.comp (e.symm.toContinuousLinearMap.comp Λ).toLinearMap)
+    (hq.comp (e.symm.toContinuousLinearMap.comp Λ).continuous)
+  refine ⟨d, C, hC, fun n j hj ↦ ?_⟩
+  rw [← hmatch j]
+  exact hbound n j.val hj
+
+end TrivialCharacter
+
 end RiemannMasullo
