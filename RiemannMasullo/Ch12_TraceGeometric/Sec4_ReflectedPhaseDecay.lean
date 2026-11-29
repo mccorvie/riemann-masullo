@@ -538,6 +538,97 @@ theorem reflected_apply_toLp_schwartz (χ : PontryaginDual Jₛ)
     SchwartzMap.smulLeftCLM_apply (hasTemperateGrowth_star_criticalPhase χ)]
   rfl
 
+/-- `2π i ξ (1 + 2π i ξ) ^ (-p) = (1 + 2π i ξ) ^ (1 - p) - (1 + 2π i ξ) ^ (-p)` for `p ≥ 1`. -/
+private theorem two_pi_I_mul_one_add_zpow {p : ℕ} (hp : 1 ≤ p) (ξ : ℝ) :
+    (2 * Real.pi * I * ξ) * (1 + 2 * Real.pi * I * ξ) ^ (-(p : ℤ)) =
+      (1 + 2 * Real.pi * I * ξ) ^ (-((p - 1 : ℕ) : ℤ)) -
+        (1 + 2 * Real.pi * I * ξ) ^ (-(p : ℤ)) := by
+  have hw : (1 + 2 * Real.pi * I * ξ) ≠ 0 := by
+    intro h
+    have := congrArg Complex.re h
+    simp at this
+  have hexp : (-((p - 1 : ℕ) : ℤ)) = 1 + (-(p : ℤ)) := by
+    push_cast [Nat.cast_sub hp]
+    ring
+  rw [hexp, zpow_add₀ hw, zpow_one]
+  ring
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519, the reflected coordinates of the local trace.
+For `p ≥ 3` the inverse Fourier transform `H_p` of the phase times `(1 + 2π i ξ) ^ (-p)` is
+differentiable, and `H_p' = H_(p-1) - H_p`. With
+`exists_one_add_pow_mul_norm_fourierInv_criticalPhase_mul_zpow_le` at `p - 1` and at `p`, the
+derivative decays faster than every power. -/
+theorem hasDerivAt_fourierInv_criticalPhase_mul_zpow (χ : PontryaginDual Jₛ) {p : ℕ} (hp : 3 ≤ p)
+    (t : ℝ) :
+    HasDerivAt (𝓕⁻ (fun ξ ↦ phase(χ) ξ * (1 + 2 * Real.pi * I * ξ) ^ (-(p : ℤ))))
+      (𝓕⁻ (fun ξ ↦ phase(χ) ξ * (1 + 2 * Real.pi * I * ξ) ^ (-((p - 1 : ℕ) : ℤ))) t -
+        𝓕⁻ (fun ξ ↦ phase(χ) ξ * (1 + 2 * Real.pi * I * ξ) ^ (-(p : ℤ))) t) t := by
+  set G : ℝ → ℂ := fun ξ ↦ phase(χ) ξ * (1 + 2 * Real.pi * I * ξ) ^ (-(p : ℤ)) with hGdef
+  set G₁ : ℝ → ℂ := fun ξ ↦ phase(χ) ξ * (1 + 2 * Real.pi * I * ξ) ^ (-((p - 1 : ℕ) : ℤ))
+    with hG₁def
+  have hG : Integrable G := (integrable_criticalPhase_mul_zpow (S := S) χ (by omega : 2 ≤ p)).1
+  have hG₁ : Integrable G₁ :=
+    (integrable_criticalPhase_mul_zpow (S := S) χ (by omega : 2 ≤ p - 1)).1
+  have hrel (x : ℝ) : G₁ x - G x = (2 * Real.pi * I * x) * G x := by
+    simp only [G, G₁]
+    rw [← mul_sub, ← two_pi_I_mul_one_add_zpow (by omega : 1 ≤ p) x]
+    ring
+  have h2pi : (2 * Real.pi * I : ℂ) ≠ 0 := by simp [Real.pi_ne_zero]
+  have hint : Integrable (fun x : ℝ ↦ x • G x) := by
+    refine ((hG₁.sub hG).const_mul (2 * Real.pi * I)⁻¹).congr (ae_of_all _ fun x ↦ ?_)
+    simp only [Pi.sub_apply]
+    rw [hrel x, Complex.real_smul]
+    field_simp
+  have hd := (Real.hasDerivAt_fourier hG hint (-t)).scomp t (hasDerivAt_neg t)
+  refine (hd.congr_of_eventuallyEq (Eventually.of_forall fun s ↦ ?_)).congr_deriv ?_
+  · exact Real.fourierInv_eq_fourier_neg G s
+  · rw [Real.fourierInv_eq_fourier_neg G₁, Real.fourierInv_eq_fourier_neg G, Real.fourier_eq,
+      Real.fourier_eq, Real.fourier_eq,
+      ← integral_sub ((Real.fourierIntegral_convergent_iff (-t)).2 hG₁)
+        ((Real.fourierIntegral_convergent_iff (-t)).2 hG), ← integral_smul]
+    congr 1
+    funext v
+    rw [← smul_sub, hrel v]
+    simp only [Circle.smul_def, smul_eq_mul, Complex.real_smul]
+    push_cast
+    ring
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519, the reflected coordinates of the local trace.
+For `U` as in `reflected_symm_ae_eq_fourierInv` and `p ≥ 3`, the vector `H = U* h_p`, for the
+one-sided profile `h_p(t) = 1_{t > 0} t^(p-1) e^(-t) / (p-1)!`, has a differentiable representative
+which, together with its derivative, decays faster than every power. -/
+theorem reflected_symm_oneSidedGammaProfile_differentiable_rapidDecay (χ : PontryaginDual Jₛ)
+    (U : Lp ℂ 2 (volume : Measure ℝ) ≃ₗᵢ[ℂ] Lp ℂ 2 (volume : Measure ℝ))
+    (hU : ∀ v, ((𝓕 (U v) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase(χ) ξ) * ((𝓕 v : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) ξ)
+    {p : ℕ} (hp : 3 ≤ p) (n : ℕ) :
+    ∃ H : ℝ → ℂ, ((U.symm ((memLp_two_oneSidedGammaProfile p).toLp _) :
+        Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume] H ∧ Differentiable ℝ H ∧
+      (∃ C : ℝ, ∀ t : ℝ, (1 + |t| ^ n) * ‖H t‖ ≤ C) ∧
+      ∃ C : ℝ, ∀ t : ℝ, (1 + |t| ^ n) * ‖deriv H t‖ ≤ C := by
+  refine ⟨𝓕⁻ (fun ξ ↦ phase(χ) ξ * (1 + 2 * Real.pi * I * ξ) ^ (-(p : ℤ))), ?_, ?_, ?_, ?_⟩
+  · exact reflected_symm_ae_eq_fourierInv χ U hU _
+      (fourier_toLp_oneSidedGammaProfile p (by omega))
+      (integrable_criticalPhase_mul_zpow (S := S) χ (by omega : 2 ≤ p)).1
+  · exact fun t ↦ (hasDerivAt_fourierInv_criticalPhase_mul_zpow χ hp t).differentiableAt
+  · exact (exists_one_add_pow_mul_norm_fourierInv_criticalPhase_mul_zpow_le (S := S) χ
+      (by omega : 2 ≤ p) n).1
+  · obtain ⟨C, hC⟩ := (exists_one_add_pow_mul_norm_fourierInv_criticalPhase_mul_zpow_le (S := S) χ
+      (by omega : 2 ≤ p) n).1
+    obtain ⟨C₁, hC₁⟩ := (exists_one_add_pow_mul_norm_fourierInv_criticalPhase_mul_zpow_le
+      (S := S) χ (by omega : 2 ≤ p - 1) n).1
+    refine ⟨C₁ + C, fun t ↦ ?_⟩
+    rw [(hasDerivAt_fourierInv_criticalPhase_mul_zpow χ hp t).deriv]
+    calc (1 + |t| ^ n) * ‖_ - _‖
+        ≤ (1 + |t| ^ n) * (‖𝓕⁻ (fun ξ ↦ phase(χ) ξ *
+              (1 + 2 * Real.pi * I * ξ) ^ (-((p - 1 : ℕ) : ℤ))) t‖ +
+            ‖𝓕⁻ (fun ξ ↦ phase(χ) ξ * (1 + 2 * Real.pi * I * ξ) ^ (-(p : ℤ))) t‖) := by
+          gcongr
+          exact norm_sub_le _ _
+      _ ≤ C₁ + C := by
+          rw [mul_add]
+          exact add_le_add (hC₁ t) (hC t)
+
 end TatePhase
 
 end RiemannMasullo
