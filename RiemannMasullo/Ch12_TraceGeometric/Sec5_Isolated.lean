@@ -1,8 +1,7 @@
 module
 
 import Mathlib.Geometry.Manifold.PartitionOfUnity
-import RiemannMasullo.Ch10_TraceSpectral.Sec4b_ProjectedKernels
-public import RiemannMasullo.Ch12_TraceGeometric.Sec5
+public import RiemannMasullo.Ch12_TraceGeometric.Sec5_ArithmeticDiagonal
 
 /-! # Isolated statements of §12.5
 
@@ -332,5 +331,186 @@ theorem exists_projectiveKernel_stripTestAction_spectralProjection_iff_support_i
   simp at hx
 
 end KernelLocalization
+
+/-! ## Comparing inherited local geometric diagonals -/
+
+section InheritedWidth
+
+open Function IsDedekindDomain
+
+variable {S : Finset (HeightOneSpectrum (𝓞 F))}
+
+attribute [local instance] instSIdeleQuotientMeasurableSpaceSec1 instSIdeleQuotientBorelSpaceSec1
+  instSIdeleQuotientT2Sec1 instSIdeleQuotientLocallyCompactSec1 instSIdeleQuotientSecondCountableSec1
+  instSIdeleQuotientHaarMeasureSec1 instFiniteCompletionUnitsLocallyCompactSec4b
+  instSpectralQuotientPolynormableSec3
+
+local notation "Jₛ" => SIdeleQuotient F S
+local notation "μJ" => sLocalQuotientTamagawaMeasure F S
+local notation "volumeG" => ((normOneIdeleClassTamagawaMeasure F univ).toReal : ℂ)
+local notation "volumeJ" => ((sLocalNormOneQuotientMeasure F S univ).toReal : ℂ)
+local notation "hThree" => (le_rfl : (3 : ℝ) ≤ 3)
+local notation "r₁" => (show (0 : ℝ) < 1 / 2 from by norm_num)
+local notation "hStrip(" hβ ")" => (neg_nonpos.mpr hβ |>.trans hβ)
+local notation "Q(" hβ ")" => spectralSobolevQuotient F (1 / 2) (hStrip(hβ)) hs₀(hThree)
+local notation "tensorFor(" hβ "," φ ")" =>
+  stripTestAction_spectralProjection_has_projectiveKernel (F := F) (1 / 2) hβ hs₀(hThree) φ
+local notation "T(" φ "," hβ ")" =>
+  (⟨spectralConvolution (F := F) (1 / 2) (hStrip(hβ)) hs₀(hThree) φ,
+    spectralStripConvolution_nuclear_of_projectiveKernel hβ hs₁(hThree) φ (tensorFor(hβ,φ))⟩ :
+    nuclearEndomorphisms (Q(hβ)))
+local notation "globalGeomDiagonal(" U "," hβ "," φ ")" =>
+  (fun x : C𝔽 ↦ dSequenceKernelSmoothening μ𝔽 U
+    (globalStripGeometricKernel (F := F) (1 / 2) hβ hs₁(hThree) φ (tensorFor(hβ,φ))) (x, x))
+
+/-- The norm-one-volume-normalized actual inherited local geometric diagonal of a fixed
+arithmetic stage. The local kernel is the one produced by exact Haar descent. -/
+def inheritedLocalStripGeometricScalar
+    (D : ArithmeticSynchronizedStage F S) {β : ℝ} (hβ : 0 < β)
+    (φ : BruhatCompactSupport C𝔽) (hφ : φ.val 1 = 0)
+    (φJ : Jₛ → ℂ) (hcont : Continuous φJ) (hcompact : HasCompactSupport φJ)
+    (hdesc : φ.val = φJ ∘ D.quotient) : ℂ :=
+  let h := D.globalStripKernel_diagonal_descent r₁ hβ.le hs₁(hThree) φ hφ φJ hcont hcompact hdesc
+    (tensorFor(hβ.le,φ))
+  let k := h.choose
+  volumeJ⁻¹ * ∫ y, dSequenceKernelSmoothening μJ D.localWindow
+    (fun p ↦ φJ (p.1 * p.2⁻¹) -
+      ((intervalSobolevDensity (-β) β 3 (logSIdeleQuotientNorm F S p.2) : ℝ) : ℂ) * k p)
+    (y, y) ∂μJ
+
+/-- The actual inherited local diagonal has the same normalized scalar as the global one. -/
+private theorem inheritedLocalStripGeometricScalar_eq_normalized_global
+    (D : ArithmeticSynchronizedStage F S) {β : ℝ} (hβ : 0 < β)
+    (φ : BruhatCompactSupport C𝔽) (hφ : φ.val 1 = 0)
+    (φJ : Jₛ → ℂ) (hcont : Continuous φJ) (hcompact : HasCompactSupport φJ)
+    (hdesc : φ.val = φJ ∘ D.quotient) :
+    inheritedLocalStripGeometricScalar D hβ φ hφ φJ hcont hcompact hdesc =
+      volumeG⁻¹ * (∫ x, globalGeomDiagonal(D.globalWindow,hβ.le,φ) x ∂μ𝔽) := by
+  let hK := tensorFor(hβ.le,φ)
+  have h := (D.globalStripKernel_diagonal_descent r₁ hβ.le hs₁(hThree) φ hφ φJ hcont hcompact hdesc hK).choose_spec
+  dsimp only at h
+  obtain ⟨_, _, _, _, _, _, _, _, hNorm⟩ := h
+  unfold inheritedLocalStripGeometricScalar
+  exact hNorm.symm
+
+/-- The projective global diagonal has the negative strip trace, using the common
+zero sum and a nuclear witness supplied by the projective kernel. -/
+private theorem projectiveStripDiagonal_eq_neg_trace
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : C₁, φ.val g = 0)
+    {β : ℝ} (hβ : 0 < β) (U : ℕ → Set C𝔽) (hU : IsDPrimeSequence μ𝔽 U)
+    (hBorel : ∀ n, MeasurableSet (U n)) :
+    (∫ x, globalGeomDiagonal(U,hβ.le,φ) x ∂μ𝔽) = -hilbertTrace (T(φ,hβ.le)) := by
+  obtain ⟨χ, hχ⟩ := exists_spectralBasepointChoice F
+  have hDiag := (hasSum_stripZeros_neg_integral_smoothenedDiagonal φ hφ χ hχ hβ
+    (le_rfl : (3 : ℝ) ≤ 3) (tensorFor(hβ.le,φ)) U hU hBorel).2.2
+  have hTrace := (spectralStripConvolution_trace (F := F) (1 / 2) χ hχ hβ.le hs₁(hThree) φ
+    (T(φ,hβ.le)) rfl).2
+  exact neg_eq_iff_eq_neg.mp (hDiag.unique hTrace)
+
+/-- The inherited local scalar is the normalized negative order-three strip trace. -/
+theorem inheritedLocalStripGeometricScalar_eq_neg_trace
+    (D : ArithmeticSynchronizedStage F S) {β : ℝ} (hβ : 0 < β)
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : C₁, φ.val g = 0)
+    (φJ : Jₛ → ℂ) (hcont : Continuous φJ) (hcompact : HasCompactSupport φJ)
+    (hdesc : φ.val = φJ ∘ D.quotient) :
+    inheritedLocalStripGeometricScalar D hβ φ (hφ 1) φJ hcont hcompact hdesc =
+      volumeG⁻¹ * (-hilbertTrace (T(φ,hβ.le))) := by
+  rw [inheritedLocalStripGeometricScalar_eq_normalized_global]
+  exact congrArg (fun z : ℂ ↦ volumeG⁻¹ * z)
+    (projectiveStripDiagonal_eq_neg_trace φ hφ hβ D.globalWindow D.global_dPrime
+      (fun n ↦ (D.isOpen_window n).1.measurableSet))
+
+/-- Paper: Theorem 12.5.1.1, p. 520. Compare the inherited local geometric diagonals
+at a narrow strip and at half-width one half, using the same arithmetic stage at both widths.
+Reconstruction: The common-stage equality supplies the signed comparison in §12.3.
+The inherited local geometric diagonals use Sobolev order three. -/
+def InheritedLocalWidthComparison (F : Type*) [Field F] [NumberField F] : Prop :=
+  ∀ (φ : BruhatCompactSupport (IdeleClassGroup (𝓞 F) F))
+    (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0) {β : ℝ} (hβ : 0 < β),
+    β < 1 / 2 →
+    ∃ (S : Finset (HeightOneSpectrum (𝓞 F))) (D : ArithmeticSynchronizedStage F S)
+      (φJ : SIdeleQuotient F S → ℂ) (hcont : Continuous φJ) (hcompact : HasCompactSupport φJ)
+      (hdesc : φ.val = φJ ∘ D.quotient),
+      inheritedLocalStripGeometricScalar D hβ φ (hφ 1) φJ hcont hcompact hdesc =
+        inheritedLocalStripGeometricScalar D r₁ φ (hφ 1) φJ hcont hcompact hdesc
+
+private theorem globalNormOneVolume_ne_zero : (volumeG : ℂ) ≠ 0 := by
+  have hvol := normOneIdeleClassTamagawaMeasure_volume (F := F)
+  have hpos : normOneIdeleClassTamagawaMeasure F univ ≠ 0 := by
+    rw [hvol, ne_eq, ENNReal.ofReal_eq_zero, not_le]
+    have := NumberField.Units.regulator_pos F
+    have := NumberField.classNumber_pos F
+    have := NumberField.Units.torsionOrder_pos F
+    have : 0 < Real.sqrt (Int.natAbs (NumberField.discr F) : ℝ) :=
+      Real.sqrt_pos.mpr (by exact_mod_cast Int.natAbs_pos.mpr (NumberField.discr_ne_zero F))
+    positivity
+  have hfin : normOneIdeleClassTamagawaMeasure F univ ≠ ⊤ := by
+    rw [hvol]
+    exact ENNReal.ofReal_ne_top
+  exact Complex.ofReal_ne_zero.mpr (ENNReal.toReal_ne_zero.mpr ⟨hpos, hfin⟩)
+
+local notation "ord(" χ "," z ")" =>
+  MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) χ) univ z
+local notation "extZeros(" τ "," α ")" =>
+  {z : {χ : PontryaginDual C𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+    0 < ord(z.1.val,z.2) ∧ α ≤ |z.2.re - 1 / 2|}
+local notation "hm𝔽" =>
+  (show IsModulation (G := C𝔽) m𝔽 from ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩)
+local notation "zeroContribution(" φ "," z ")" =>
+  (((ord((z).val.1.val,(z).val.2) : ℤ) : ℂ) * modulatedFourierMellin m𝔽 univ hm𝔽 μ𝔽
+    (φ : BruhatCompactSupport C𝔽).val (ideleClassNormTwist (z).val.1.val ((z).val.2 - 1 / 2)))
+
+/-- Paper: Theorem 12.5.1.1, p. 520. The common-stage width comparison implies the
+exterior-zero cancellation.
+Reconstruction: Transport the inherited local diagonals to the global traces, use the
+wide trace identity at half-width one half, and choose a narrower strip with zero-free edges. -/
+theorem traceFormula_exteriorZeros_of_inheritedLocalWidthComparison
+    (hWidth : InheritedLocalWidthComparison F)
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport C𝔽) (_hφ : ∀ g : C₁, φ.val g = 0) {α : ℝ} (hα : 0 < α) :
+    HasSum (fun z : extZeros(τ,α) ↦ zeroContribution(φ,z)) 0 := by
+  refine traceFormula_exteriorZeros_of_stripTrace τ hτ ?_ ?_ φ hα
+  · intro β hβ ψ _
+    exact tensorFor(hβ.le,ψ)
+  · intro ψ hψ β hβ a b ha hb t ht
+    by_cases hWide : 1 / 2 ≤ β
+    · exact spectralStripTrace_eq_localTerms_of_half_le ψ hWide hs₁(hThree) a b ha hb t ht
+    obtain ⟨S, D, ψJ, hc, hs, hd, hEq⟩ := hWidth ψ hψ hβ (lt_of_not_ge hWide)
+    have hn := inheritedLocalStripGeometricScalar_eq_neg_trace D hβ ψ hψ ψJ hc hs hd
+    have hw := inheritedLocalStripGeometricScalar_eq_neg_trace D r₁ ψ hψ ψJ hc hs hd
+    have htEq : hilbertTrace (T(ψ,hβ.le)) = hilbertTrace (T(ψ,(r₁).le)) :=
+      neg_injective (mul_left_cancel₀ (inv_ne_zero (globalNormOneVolume_ne_zero (F := F)))
+        (hn.symm.trans (hEq.trans hw)))
+    have htSelf : t = T(ψ,hβ.le) := Subtype.ext ht
+    rw [htSelf, htEq]
+    exact spectralStripTrace_eq_localTerms_of_half_le ψ (le_rfl : (1 / 2 : ℝ) ≤ 1 / 2) hs₁(hThree)
+      a b ha hb (T(ψ,(r₁).le)) rfl
+
+/-- Paper: Theorem 12.5.1.1, p. 520. The inherited local width comparison is equivalent
+to the exterior-zero cancellation for all admissible tests and positive widths.
+Reconstruction: The cancellation gives the narrow trace identity. A common arithmetic
+stage then identifies the two inherited local scalars. -/
+theorem inheritedLocalWidthComparison_iff_exteriorZeros
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F)) :
+    InheritedLocalWidthComparison F ↔
+      ∀ (φ : BruhatCompactSupport C𝔽), (∀ g : C₁, φ.val g = 0) →
+        ∀ {α : ℝ}, 0 < α → HasSum (fun z : extZeros(τ,α) ↦ zeroContribution(φ,z)) 0 := by
+  constructor
+  · intro hWidth φ hφ α hα
+    exact traceFormula_exteriorZeros_of_inheritedLocalWidthComparison hWidth τ hτ φ hφ hα
+  · intro hCancel φ hφ β hβ _
+    have hRef : (1 / 2 : ℝ) ≤ 1 / 2 := le_rfl
+    obtain ⟨a, b, ha, hb, _, _⟩ := traceFormula_of_half_le τ hτ φ hRef
+    have hNarrow := spectralStripTrace_eq_localTerms_of_exteriorZeros τ hτ hβ hs₁(hThree)
+      (fun ψ hψ ↦ hCancel ψ hψ hβ) φ a b ha hb (T(φ,hβ.le)) rfl
+    have hWide := spectralStripTrace_eq_localTerms_of_half_le φ hRef hs₁(hThree)
+      a b ha hb (T(φ,(r₁).le)) rfl
+    obtain ⟨S, D, φJ, hc, hs, hd⟩ := (eventually_arithmeticSynchronizedStage_testDescent φ).exists
+    have hNarrowScalar := inheritedLocalStripGeometricScalar_eq_neg_trace D hβ φ hφ φJ hc hs hd
+    have hWideScalar := inheritedLocalStripGeometricScalar_eq_neg_trace D r₁ φ hφ φJ hc hs hd
+    have hTrace := congrArg (fun z : ℂ ↦ volumeG⁻¹ * (-z)) (hNarrow.trans hWide.symm)
+    exact ⟨S, D, φJ, hc, hs, hd, hNarrowScalar.trans (hTrace.trans hWideScalar.symm)⟩
+
+end InheritedWidth
 
 end RiemannMasullo.Isolated
