@@ -333,4 +333,108 @@ theorem exists_projectiveKernel_stripTestAction_spectralProjection_iff_support_i
 
 end KernelLocalization
 
+/-! ## The bare convolution at finite smoothening scale -/
+
+section FiniteDiagonalSmoothening
+
+open Filter Topology
+open scoped Pointwise
+
+variable {G : Type*} [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G]
+    [MeasurableSpace G] [BorelSpace G] [T2Space G] [LocallyCompactSpace G]
+    [SecondCountableTopology G] (μ : Measure G) [μ.IsHaarMeasure]
+
+/-- Paper: Definition 12.1.1.1, pp. 498–499, and (12.5.1.4), p. 520.
+Reconstruction: At each finite product smoothening scale the bare convolution contributes
+one scalar on the entire diagonal. The moving cutoff integrates this scalar over its
+observation region before the smoothening limit. -/
+theorem dSequenceAverage_convolution_diagonal
+    (U : Set G) (φ : G → ℂ) (x : G) :
+    dSequenceAverage (μ.prod μ) (U ×ˢ U) (fun p : G × G ↦ φ (p.1 * p.2⁻¹)) (x, x) =
+      dSequenceAverage (μ.prod μ) (U ×ˢ U) (fun p : G × G ↦ φ (p.1 * p.2⁻¹)) (1, 1) := by
+  change (⨍ y in (x, x) • (U ×ˢ U), φ (y.1 * y.2⁻¹) ∂(μ.prod μ)) =
+    (⨍ y in (1 : G × G) • (U ×ˢ U), φ (y.1 * y.2⁻¹) ∂(μ.prod μ))
+  rw [one_smul, setAverage_eq, setAverage_eq, measureReal_def, measureReal_def, measure_smul]
+  let e := MeasurableEquiv.mulLeft (x, x)
+  have he : MeasurePreserving e (μ.prod μ) (μ.prod μ) :=
+    measurePreserving_mul_left (μ.prod μ) (x, x)
+  change _ • (∫ y in e '' (U ×ˢ U), φ (y.1 * y.2⁻¹) ∂(μ.prod μ)) = _
+  rw [he.setIntegral_image_emb e.measurableEmbedding]
+  congr 2
+  ext y
+  change φ ((x * y.1) * (x * y.2)⁻¹) = φ (y.1 * y.2⁻¹)
+  congr 1
+  rw [mul_inv_rev]
+  calc
+    _ = (x * x⁻¹) * (y.1 * y.2⁻¹) := by ac_rfl
+    _ = _ := by rw [mul_inv_cancel, one_mul]
+
+/-- Paper: (12.5.1.4), p. 520.
+Reconstruction: For a test vanishing in a neighborhood of the identity, the finite
+bare convolution scalar eventually vanishes on the entire diagonal. -/
+theorem eventually_dSequenceAverage_convolution_diagonal_eq_zero
+    {U : ℕ → Set G} (hU : IsDPrimeSequence μ U) (hBorel : ∀ n, MeasurableSet (U n))
+    {φ : G → ℂ} (hφ : ∀ᶠ u in 𝓝 (1 : G), φ u = 0) :
+    ∀ᶠ n in atTop, ∀ x : G,
+      dSequenceAverage (μ.prod μ) (U n ×ˢ U n) (fun p : G × G ↦ φ (p.1 * p.2⁻¹)) (x, x) = 0 := by
+  have hV : {p : G × G | φ (p.1 * p.2⁻¹) = 0} ∈ 𝓝 ((1, 1) : G × G) := by
+    exact ((continuous_fst.mul continuous_snd.inv).continuousAt.tendsto :
+      Tendsto (fun p : G × G ↦ p.1 * p.2⁻¹) (𝓝 (1, 1)) (𝓝 ((1 : G) * 1⁻¹))).eventually
+        (by simpa using hφ)
+  obtain ⟨V₁, hV₁, V₂, hV₂, hV⟩ := mem_nhds_prod_iff.mp hV
+  obtain ⟨N, hN⟩ := hU.2 (V₁ ∩ V₂) (inter_mem hV₁ hV₂)
+  filter_upwards [eventually_ge_atTop N] with n hn x
+  rw [dSequenceAverage_convolution_diagonal μ]
+  change (⨍ y in (1 : G × G) • (U n ×ˢ U n), φ (y.1 * y.2⁻¹) ∂(μ.prod μ)) = 0
+  rw [one_smul, setAverage_eq]
+  have hInt : (∫ y in U n ×ˢ U n, φ (y.1 * y.2⁻¹) ∂(μ.prod μ)) = 0 := by
+    calc
+      _ = ∫ y in U n ×ˢ U n, (0 : ℂ) ∂(μ.prod μ) := by
+        apply setIntegral_congr_fun ((hBorel n).prod (hBorel n))
+        intro p hp
+        have hsub := hU.1.2.1 hn
+        exact hV ⟨(hN (hsub hp.1)).1, (hN (hsub hp.2)).2⟩
+      _ = 0 := by simp
+  rw [hInt, smul_zero]
+
+/-- Paper: Definition 10.4.3.7(2), pp. 473–474, and (12.5.1.4), p. 520.
+Reconstruction: At finite smoothening scale the averaged geometric diagonal is the
+fixed bare scalar minus the averaged spectral diagonal. Subtracting the scalar
+makes the formula exact before spatial exhaustion. -/
+theorem dSequenceAverage_geometric_diagonal
+    (U : Set G) (φ : G → ℂ) (κ : G × G → ℂ) (x : G)
+    (hφ : IntegrableOn (fun p : G × G ↦ φ (p.1 * p.2⁻¹))
+      ((x, x) • (U ×ˢ U)) (μ.prod μ))
+    (hκ : IntegrableOn κ ((x, x) • (U ×ˢ U)) (μ.prod μ)) :
+    dSequenceAverage (μ.prod μ) (U ×ˢ U) (fun p ↦ φ (p.1 * p.2⁻¹) - κ p) (x, x) =
+      dSequenceAverage (μ.prod μ) (U ×ˢ U) (fun p ↦ φ (p.1 * p.2⁻¹)) (1, 1) -
+        dSequenceAverage (μ.prod μ) (U ×ˢ U) κ (x, x) := by
+  rw [← dSequenceAverage_convolution_diagonal μ U φ x]
+  exact setAverage_sub hφ hκ
+
+/-- Paper: (12.5.1.4), p. 520.
+Reconstruction: If the averaged spectral diagonal is integrable, a nonzero
+bare scalar makes the uncentered finite average nonintegrable over infinite
+Haar volume. -/
+theorem not_integrable_dSequenceAverage_geometric_diagonal
+    (U : Set G) (φ : G → ℂ) (κ : G × G → ℂ) (hμ : μ univ = ⊤)
+    (hφ : ∀ x : G, IntegrableOn (fun p : G × G ↦ φ (p.1 * p.2⁻¹))
+      ((x, x) • (U ×ˢ U)) (μ.prod μ))
+    (hκ : ∀ x : G, IntegrableOn κ ((x, x) • (U ×ˢ U)) (μ.prod μ))
+    (hInt : Integrable (fun x : G ↦ dSequenceAverage (μ.prod μ) (U ×ˢ U) κ (x, x)) μ)
+    (hScalar : dSequenceAverage (μ.prod μ) (U ×ˢ U)
+      (fun p ↦ φ (p.1 * p.2⁻¹)) (1, 1) ≠ 0) :
+    ¬ Integrable (fun x : G ↦ dSequenceAverage (μ.prod μ) (U ×ˢ U)
+      (fun p ↦ φ (p.1 * p.2⁻¹) - κ p) (x, x)) μ := by
+  intro hGeom
+  have hConst : Integrable (fun _ : G ↦ dSequenceAverage (μ.prod μ) (U ×ˢ U)
+      (fun p ↦ φ (p.1 * p.2⁻¹)) (1, 1)) μ := by
+    refine (hGeom.add hInt).congr (Filter.Eventually.of_forall fun x ↦ ?_)
+    change dSequenceAverage (μ.prod μ) (U ×ˢ U)
+      (fun p ↦ φ (p.1 * p.2⁻¹) - κ p) (x, x) + _ = _
+    rw [dSequenceAverage_geometric_diagonal μ U φ κ x (hφ x) (hκ x), sub_add_cancel]
+  exact (integrable_const_iff_isFiniteMeasure hScalar).mp hConst |>.measure_univ_lt_top.ne hμ
+
+end FiniteDiagonalSmoothening
+
 end RiemannMasullo.Isolated
