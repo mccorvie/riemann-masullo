@@ -1342,6 +1342,102 @@ theorem exists_spectralSobolevQuotient_widthTraceDifference (a : ℝ) {α β s :
     exact h.2.2 φ
   exact hilbertTrace_sub_eq_kernelProjection_of_denseRange J h.1 h.2.1 T S hIntertwine
 
+local notation "T(" hc ", " hs ", " g ")" =>
+  hardySobolevTranslation μ𝔽 m𝔽 _ _ _ (neg_le_self hc) hs g
+
+/-- The full idèle class action on the spectral Sobolev quotient from §10.2. -/
+def spectralWidthQuotientTranslation (a : ℝ) {c s : ℝ} (hc : 0 ≤ c) (hs : 0 ≤ s) :
+    C𝔽 →* (Q(a, hc, hs) →L[ℂ] Q(a, hc, hs)) :=
+  (spectralSobolevIsotypeQuotient_isometry (F := F) a (neg_le_self hc) hs
+    (1 : PontryaginDual (ideleClassNorm F).ker)).choose
+
+local notation "ρ(" a ", " hc ", " hs ")" => spectralWidthQuotientTranslation (F := F) a hc hs
+
+private theorem widthTransport_translation {α β s : ℝ} (hα : 0 ≤ α) (hβ : 0 ≤ β) (hs : 0 ≤ s)
+    (I : W(β, s) →L[ℂ] W(α, s))
+    (hI : ∀ x, (I x : C𝔽 → ℂ) =ᵐ[ν(α, s)] (x : C𝔽 → ℂ))
+    (g : C𝔽) (x : W(β, s)) :
+    I (T(hβ, hs, g) x) = T(hα, hs, g) (I x) := by
+  obtain ⟨hνμ, hμν⟩ := widthMeasure_haar_ac (F := F) α s
+  have hx : (x : C𝔽 → ℂ) =ᵐ[μ𝔽] (I x : C𝔽 → ℂ) := hμν.ae_eq (hI x).symm
+  have hcomp := (measurePreserving_mul_left μ𝔽 g⁻¹).quasiMeasurePreserving.ae_eq_comp hx
+  have hwide := hardySobolevTranslation_apply μ𝔽 m𝔽 _ _ _ (neg_le_self hβ) hs g
+  have hnarrow := hardySobolevTranslation_apply μ𝔽 m𝔽 _ _ _ (neg_le_self hα) hs g
+  have hw := hwide x
+  have hn := hnarrow (I x)
+  apply Lp.ext
+  filter_upwards [hI (T(hβ, hs, g) x), hνμ.ae_eq hw, hνμ.ae_eq hcomp, hνμ.ae_eq hn]
+    with y h₁ h₂ h₃ h₄
+  exact h₁.trans (h₂.trans (h₃.trans h₄.symm))
+
+private theorem spectralWidthTranslation_mkQ (a : ℝ) {α s : ℝ}
+    (hα : 0 ≤ α) (hs : 0 ≤ s) (g : C𝔽) (x : W(α, s)) :
+    ρ(a, hα, hs) g (Θ(a, hα, hs).mkQ x) = Θ(a, hα, hs).mkQ (T(hα, hs, g) x) :=
+  (spectralSobolevIsotypeQuotient_isometry (F := F) a (neg_le_self hα) hs
+    (1 : PontryaginDual (ideleClassNorm F).ker)).choose_spec.1 g x
+
+/-- The same-representative narrowing map intertwines the quotient translations by idèle classes. -/
+theorem spectralSobolevQuotient_widthTransport_translation (a : ℝ) {α β s : ℝ}
+    (hα : 0 ≤ α) (hβ : 0 ≤ β) (hs : 0 ≤ s)
+    (I : W(β, s) →L[ℂ] W(α, s)) (J : Q(a, hβ, hs) →L[ℂ] Q(a, hα, hs))
+    (hI : ∀ x, (I x : C𝔽 → ℂ) =ᵐ[ν(α, s)] (x : C𝔽 → ℂ))
+    (hJ : ∀ x, J (Θ(a, hβ, hs).mkQ x) = Θ(a, hα, hs).mkQ (I x))
+    (g : C𝔽) :
+    J.comp (ρ(a, hβ, hs) g) = (ρ(a, hα, hs) g).comp J := by
+  apply ContinuousLinearMap.ext
+  intro y
+  obtain ⟨x, rfl⟩ := Θ(a, hβ, hs).mkQ_surjective y
+  change J (ρ(a, hβ, hs) g (Θ(a, hβ, hs).mkQ x)) =
+    ρ(a, hα, hs) g (J (Θ(a, hβ, hs).mkQ x))
+  have hwide := spectralWidthTranslation_mkQ (F := F) a hβ hs g x
+  have hnarrow := spectralWidthTranslation_mkQ (F := F) a hα hs g (I x)
+  have htrans := widthTransport_translation hα hβ hs I hI g x
+  calc
+    _ = J (Θ(a, hβ, hs).mkQ (T(hβ, hs, g) x)) := congrArg J hwide
+    _ = Θ(a, hα, hs).mkQ (I (T(hβ, hs, g) x)) := hJ _
+    _ = Θ(a, hα, hs).mkQ (T(hα, hs, g) (I x)) := congrArg (Θ(a, hα, hs).mkQ) htrans
+    _ = ρ(a, hα, hs) g (Θ(a, hα, hs).mkQ (I x)) := hnarrow.symm
+    _ = _ := congrArg (ρ(a, hα, hs) g) (hJ x).symm
+
+/-- Translating the compact Bruhat test postcomposes its spectral convolution with the
+quotient translation. -/
+theorem spectralSobolevQuotient_convolution_translate (a : ℝ) {α s : ℝ}
+    (hα : 0 ≤ α) (hs : 0 ≤ s) (g : C𝔽)
+    (φ ψ : BruhatCompactSupport C𝔽) (hψ : ∀ x, ψ.val x = φ.val (g⁻¹ * x)) :
+    B(a, hα, hs, ψ) = (ρ(a, hα, hs) g).comp B(a, hα, hs, φ) := by
+  apply ContinuousLinearMap.ext
+  intro y
+  obtain ⟨x, rfl⟩ := Θ(a, hα, hs).mkQ_surjective y
+  change B(a, hα, hs, ψ) (Θ(a, hα, hs).mkQ x) =
+    ρ(a, hα, hs) g (B(a, hα, hs, φ) (Θ(a, hα, hs).mkQ x))
+  let Aφ := hardySobolevTestAction μ𝔽 m𝔽 _ _ _ (neg_le_self hα) hs φ
+  let Aψ := hardySobolevTestAction μ𝔽 m𝔽 _ _ _ (neg_le_self hα) hs ψ
+  have htranslate := stripTestAction_translate hα hs g φ ψ hψ
+  have hφ := spectralConvolution_mkQ (F := F) a (neg_le_self hα) hs φ x
+  have hψ' := spectralConvolution_mkQ (F := F) a (neg_le_self hα) hs ψ x
+  have htr := spectralWidthTranslation_mkQ (F := F) a hα hs g
+  calc
+    _ = Θ(a, hα, hs).mkQ (Aψ x) := hψ'
+    _ = Θ(a, hα, hs).mkQ (T(hα, hs, g) (Aφ x)) :=
+      congrArg (fun S : W(α, s) →L[ℂ] W(α, s) ↦ Θ(a, hα, hs).mkQ (S x)) htranslate
+    _ = ρ(a, hα, hs) g (Θ(a, hα, hs).mkQ (Aφ x)) := (htr (Aφ x)).symm
+    _ = _ := congrArg (ρ(a, hα, hs) g) hφ.symm
+
+/-- The kernel of the same-representative narrowing map is invariant under the
+arithmetic idèle class translations used for the signed comparison. -/
+theorem spectralSobolevQuotient_widthTransport_ker_translation (a : ℝ) {α β s : ℝ}
+    (hα : 0 ≤ α) (hβ : 0 ≤ β) (hs : 0 ≤ s)
+    (I : W(β, s) →L[ℂ] W(α, s)) (J : Q(a, hβ, hs) →L[ℂ] Q(a, hα, hs))
+    (hI : ∀ x, (I x : C𝔽 → ℂ) =ᵐ[ν(α, s)] (x : C𝔽 → ℂ))
+    (hJ : ∀ x, J (Θ(a, hβ, hs).mkQ x) = Θ(a, hα, hs).mkQ (I x))
+    (g : C𝔽) {x : Q(a, hβ, hs)} (hx : x ∈ J.ker) : ρ(a, hβ, hs) g x ∈ J.ker := by
+  have hintertwine := DFunLike.congr_fun
+    (spectralSobolevQuotient_widthTransport_translation a hα hβ hs I J hI hJ g) x
+  change J (ρ(a, hβ, hs) g x) = ρ(a, hα, hs) g (J x) at hintertwine
+  change J x = 0 at hx
+  change J (ρ(a, hβ, hs) g x) = 0
+  rw [hintertwine, hx, map_zero]
+
 end GlobalStripTransport
 
 end RiemannMasullo.Isolated

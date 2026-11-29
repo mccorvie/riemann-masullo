@@ -379,5 +379,48 @@ theorem hilbertTrace_sub_eq_kernelProjection_of_denseRange
     (Filter.Eventually.of_forall hBX) (Filter.Eventually.of_forall hBY) hX hY
   simpa only [sub_sub_cancel] using h
 
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. When the kernel action is a product
+of two bounded factors followed by a fixed nuclear convolution, replacing both
+factors changes the signed trace by at most their operator-norm errors times
+that convolution's trace norm. The product approximation may retain cancellation
+between the two factors. -/
+theorem norm_hilbertTrace_sub_sub_le_of_kernel_product
+    (J : X →L[ℂ] Y) (hJ : ‖J‖ ≤ 1) (hdense : DenseRange J)
+    (T : nuclearEndomorphisms X) (S : nuclearEndomorphisms Y)
+    (hIntertwine : J.comp T.val = S.val.comp J)
+    (A B A' B' : X →L[ℂ] X) (V : nuclearEndomorphisms X)
+    (hprod : J.ker.starProjection * T.val * J.ker.starProjection = A * B * V.val) :
+    ‖hilbertTrace T - hilbertTrace S -
+      hilbertTrace ⟨A' * B' * V.val, mul_mem_nuclearEndomorphisms_left (A' * B') V⟩‖ ≤
+      (‖A - A'‖ * ‖B‖ + ‖A'‖ * ‖B - B'‖) * traceNorm V := by
+  let P := J.ker.starProjection
+  let N := leftMulNuclear P T
+  rw [hilbertTrace_sub_eq_kernelProjection_of_denseRange J hJ hdense T S hIntertwine]
+  have hcyclic := hilbertTrace_intertwining_products (ContinuousLinearMap.id ℂ X) N N
+    (by simp) P
+  simp only [ContinuousLinearMap.comp_id, ContinuousLinearMap.id_comp] at hcyclic
+  have hPN : leftMulNuclear P N = N := by
+    apply Subtype.ext
+    change P * (P * T.val) = P * T.val
+    rw [← mul_assoc, show P * P = P from J.ker.isIdempotentElem_starProjection]
+  have hNP : rightMulNuclear N P = leftMulNuclear (A * B) V := Subtype.ext hprod
+  rw [hPN, hNP] at hcyclic
+  change ‖hilbertTrace N - hilbertTrace (leftMulNuclear (A' * B') V)‖ ≤ _
+  rw [hcyclic]
+  have hsub : leftMulNuclear (A * B) V - leftMulNuclear (A' * B') V =
+      leftMulNuclear (A * B - A' * B') V := by
+    apply Subtype.ext
+    change A * B * V.val - A' * B' * V.val = (A * B - A' * B') * V.val
+    rw [sub_mul]
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := X)
+  rw [← htr, ← htr, ← map_sub, hsub, htr]
+  have hnorm : ‖A * B - A' * B'‖ ≤ ‖A - A'‖ * ‖B‖ + ‖A'‖ * ‖B - B'‖ := by
+    rw [show A * B - A' * B' = (A - A') * B + A' * (B - B') by
+      rw [sub_mul, mul_sub, sub_add_sub_cancel]]
+    exact (norm_add_le _ _).trans (add_le_add (norm_mul_le _ _) (norm_mul_le _ _))
+  refine (norm_hilbertTrace_le _).trans ((traceNorm_mul_left_le _ _).trans ?_)
+  exact mul_le_mul_of_nonneg_right hnorm ((norm_nonneg _).trans (norm_hilbertTrace_le V))
+
 end DenseTraceJump
 end RiemannMasullo
