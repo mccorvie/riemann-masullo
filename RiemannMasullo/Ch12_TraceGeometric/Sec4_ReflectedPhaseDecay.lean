@@ -3,6 +3,9 @@ module
 public import RiemannMasullo.Ch03_IdelicZeta.Sec3_RhoGrowth
 public import RiemannMasullo.ForMathlib.Analysis.Fourier.LogSymbolDecay
 import Mathlib.Analysis.Calculus.Deriv.Star
+import RiemannMasullo.ForMathlib.Analysis.Fourier.PaleyWiener
+public import RiemannMasullo.ForMathlib.Analysis.SpecialFunctions.Gamma.ComplexRateIntegral
+public import Mathlib.Analysis.Fourier.LpSpace
 
 /-!
 # Decay of reflected profiles under the Tate phase
@@ -13,8 +16,9 @@ the `k`th derivative of the phase is `O((1 + log (2 + |ξ|)) ^ k)`. With
 `exists_one_add_pow_mul_norm_fourierInv_mul_le` this file shows that the phase, or its conjugate,
 times a smooth function whose derivatives are `O((1 + |ξ|) ^ (-2))` has an inverse Fourier transform
 decaying faster than every power. The main case is `ψ_p(ξ) = (1 + 2π i ξ) ^ (-p)` with `p ≥ 2`,
-the Fourier transform of the one-sided profile `1_{t ≥ 0} t^(p-1) e^(-t) / (p-1)!`, so that
-`U* h_p` and, through `ψ_(p-1) - ψ_p`, its derivative are rapidly decreasing. These are the decay
+the Fourier transform of the one-sided profile `h_p(t) = 1_{t > 0} t^(p-1) e^(-t) / (p-1)!`
+(`fourier_toLp_oneSidedGammaProfile`), so that `U* h_p` and `U h_p` are rapidly decreasing
+(`reflected_rapidDecay_oneSidedGammaProfile`). These are the decay
 inputs of the cofinal projection comparison on #7354.
 -/
 
@@ -160,6 +164,85 @@ theorem contDiff_and_iteratedDeriv_le_one_add_two_pi_I_zpow {p : ℕ} (hp : 2 �
 
 end OneSidedProfiles
 
+section L2Bridge
+
+open scoped ComplexInnerProductSpace SchwartzMap
+
+/-! Copies of the private `ae_eq_of_schwartz_pairing` and `fourier_L2_ae` of
+`ForMathlib/Analysis/Fourier/PaleyWiener.lean`, under new names. -/
+
+private theorem reflected_ae_eq_of_schwartz_pairing {f : ℝ → ℂ} (hf : Continuous f)
+    {u : Lp ℂ 2 (volume : Measure ℝ)}
+    (h : ∀ φ : 𝓢(ℝ, ℂ), (∫ t, φ t * f t) = ∫ t, φ t * u t) :
+    f =ᵐ[volume] (u : ℝ → ℂ) := by
+  apply ae_eq_of_integral_contDiff_smul_eq hf.locallyIntegrable ((Lp.memLp u).locallyIntegrable one_le_two)
+  intro g hg hc
+  let gC : ℝ → ℂ := ofRealCLM ∘ g
+  have hcC : HasCompactSupport gC := hc.comp_left rfl
+  let φ := hcC.toSchwartzMap (ofRealCLM.contDiff.comp hg)
+  exact h φ
+
+private theorem reflected_fourier_L2_ae {g : ℝ → ℂ} (h₁ : Integrable g) (h₂ : MemLp g 2) :
+    𝓕 g =ᵐ[volume] (𝓕 (h₂.toLp g) : Lp ℂ 2 (volume : Measure ℝ)) ∧
+    𝓕⁻ g =ᵐ[volume] (𝓕⁻ (h₂.toLp g) : Lp ℂ 2 (volume : Measure ℝ)) := by
+  have hflip : (-innerₗ ℝ).flip = -innerₗ ℝ := by ext; simp
+  have hcont (L : ℝ →ₗ[ℝ] ℝ →ₗ[ℝ] ℝ) (hL : Continuous fun p : ℝ × ℝ ↦ L p.1 p.2) :=
+    VectorFourier.fourierIntegral_continuous Real.continuous_fourierChar hL h₁
+  constructor
+  · apply reflected_ae_eq_of_schwartz_pairing (hcont _ continuous_inner)
+    intro φ
+    have hd := congrArg (fun D : 𝓢'(ℝ, ℂ) ↦ D φ) (Lp.fourier_toTemperedDistribution_eq (h₂.toLp g))
+    simp only [TemperedDistribution.fourier_apply, Lp.toTemperedDistribution_apply, smul_eq_mul] at hd
+    rw [← hd]
+    have h := VectorFourier.integral_fourierIntegral_smul_eq_flip (μ := volume) (ν := volume) (L := innerₗ ℝ)
+      Real.continuous_fourierChar continuous_inner h₁ φ.integrable
+    rw [flip_innerₗ] at h
+    simp only [smul_eq_mul] at h
+    calc
+      _ = ∫ t, (𝓕 g) t * φ t := by simp_rw [mul_comm (φ _)]; rfl
+      _ = ∫ t, g t * 𝓕 (φ : ℝ → ℂ) t := h
+      _ = _ := by
+        apply integral_congr_ae
+        filter_upwards [h₂.coeFn_toLp] with t ht
+        rw [ht, mul_comm, SchwartzMap.fourier_coe]
+  · apply reflected_ae_eq_of_schwartz_pairing (hcont (-innerₗ ℝ) continuous_inner.neg)
+    intro φ
+    have hd := congrArg (fun D : 𝓢'(ℝ, ℂ) ↦ D φ) (Lp.fourierInv_toTemperedDistribution_eq (h₂.toLp g))
+    simp only [TemperedDistribution.fourierInv_apply, Lp.toTemperedDistribution_apply, smul_eq_mul] at hd
+    rw [← hd]
+    have h := VectorFourier.integral_fourierIntegral_smul_eq_flip (μ := volume) (ν := volume) (L := -innerₗ ℝ)
+      Real.continuous_fourierChar continuous_inner.neg h₁ φ.integrable
+    rw [hflip] at h
+    simp only [smul_eq_mul] at h
+    calc
+      _ = ∫ t, (𝓕⁻ g) t * φ t := by simp_rw [mul_comm (φ _)]; rfl
+      _ = ∫ t, g t * 𝓕⁻ (φ : ℝ → ℂ) t := h
+      _ = _ := by
+        apply integral_congr_ae
+        filter_upwards [h₂.coeFn_toLp] with t ht
+        rw [ht, mul_comm, SchwartzMap.fourierInv_coe]
+
+private def dampingRate (n : ℕ) : ℝ := 1 / ((n : ℝ) + 1)
+
+/-- For an `L²` class whose representative is integrable, the inverse Fourier integral of the
+representative represents the `L²` inverse Fourier transform. -/
+private theorem reflected_fourierInv_ae_L2 (F : Lp ℂ 2 (volume : Measure ℝ))
+    (hF : Integrable (F : ℝ → ℂ)) :
+    𝓕⁻ (F : ℝ → ℂ) =ᵐ[volume] ((𝓕⁻ F : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) := by
+  have h := (reflected_fourier_L2_ae hF (Lp.memLp F)).2
+  rwa [show (Lp.memLp F).toLp (F : ℝ → ℂ) = F from Lp.ext (Lp.memLp F).coeFn_toLp] at h
+
+/-- The `L²` Fourier transform of the one-sided profile `h_p(t) = 1_{t > 0} t^(p-1) e^(-t) / (p-1)!`
+is `(1 + 2π i ξ) ^ (-p)` almost everywhere, for `p ≥ 1`. -/
+theorem fourier_toLp_oneSidedGammaProfile (p : ℕ) (hp : 1 ≤ p) :
+    ((𝓕 ((memLp_two_oneSidedGammaProfile p).toLp _) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ)
+      =ᵐ[volume] fun ξ ↦ (1 + 2 * Real.pi * I * ξ) ^ (-(p : ℤ)) :=
+  (reflected_fourier_L2_ae (integrable_oneSidedGammaProfile p)
+    (memLp_two_oneSidedGammaProfile p)).1.symm.trans
+      (ae_of_all _ fun ξ ↦ fourier_oneSidedGammaProfile p hp ξ)
+
+end L2Bridge
+
 section TatePhase
 
 set_option quotPrecheck false
@@ -228,6 +311,138 @@ theorem exists_one_add_pow_mul_norm_fourierInv_criticalPhase_mul_zpow_le (χ : P
         ‖𝓕⁻ (fun ξ ↦ star (phase(χ) ξ) * (1 + 2 * Real.pi * I * ξ) ^ (-(p : ℤ))) t‖ ≤ C := by
   obtain ⟨hψ, hψb⟩ := contDiff_and_iteratedDeriv_le_one_add_two_pi_I_zpow hp
   exact exists_one_add_pow_mul_norm_fourierInv_criticalPhase_mul_le χ hψ hψb n
+
+/-- On the critical line the Tate phase has modulus one, so its product with its conjugate is one. -/
+theorem criticalPhase_mul_star (χ : PontryaginDual Jₛ) (ξ : ℝ) :
+    phase(χ) ξ * star (phase(χ) ξ) = 1 := by
+  have h := sLocalRhoFactor_norm_criticalLine χ ((1 / 2 : ℂ) - ((2 * Real.pi * ξ : ℝ) : ℂ) * I)
+    (by simp)
+  change phase(χ) ξ * (starRingEnd ℂ) (phase(χ) ξ) = 1
+  rw [Complex.mul_conj', h]
+  norm_num
+
+/-- The inverse Fourier integral depends only on the almost-everywhere class of the function. -/
+private theorem fourierInv_congr_ae {f g : ℝ → ℂ} (h : f =ᵐ[volume] g) : 𝓕⁻ f = 𝓕⁻ g := by
+  funext t
+  rw [Real.fourierInv_eq, Real.fourierInv_eq]
+  exact integral_congr_ae (h.mono fun ξ hξ ↦ by simp only [hξ])
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519, the reflected coordinates of the local trace.
+Let `U` be a unitary operator on `L²(ℝ)` that multiplies Fourier transforms by the conjugate Tate
+phase, as the reflected coordinate of #7854 does. If the Fourier transform of `w` is `ψ` and the
+phase times `ψ` is integrable, then `U* w` is represented by the inverse Fourier integral of the
+phase times `ψ`. -/
+theorem reflected_symm_ae_eq_fourierInv (χ : PontryaginDual Jₛ)
+    (U : Lp ℂ 2 (volume : Measure ℝ) ≃ₗᵢ[ℂ] Lp ℂ 2 (volume : Measure ℝ))
+    (hU : ∀ v, ((𝓕 (U v) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase(χ) ξ) * ((𝓕 v : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) ξ)
+    (w : Lp ℂ 2 (volume : Measure ℝ)) {ψ : ℝ → ℂ}
+    (hw : ((𝓕 w : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume] ψ)
+    (hint : Integrable fun ξ ↦ phase(χ) ξ * ψ ξ) :
+    ((U.symm w : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume]
+      𝓕⁻ (fun ξ ↦ phase(χ) ξ * ψ ξ) := by
+  set v := U.symm w
+  have h1 := hU v
+  rw [show U v = w from U.apply_symm_apply w] at h1
+  have h2 : ((𝓕 v : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ phase(χ) ξ * ψ ξ := by
+    filter_upwards [h1, hw] with ξ h1ξ hwξ
+    rw [← hwξ, h1ξ, ← mul_assoc, criticalPhase_mul_star, one_mul]
+  have hint' : Integrable ((𝓕 v : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) := hint.congr h2.symm
+  have h3 := reflected_fourierInv_ae_L2 (𝓕 v) hint'
+  rw [FourierPair.fourierInv_fourier_eq, fourierInv_congr_ae h2] at h3
+  exact h3.symm
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519, the reflected coordinates of the local trace.
+For `U` as in `reflected_symm_ae_eq_fourierInv`, if the Fourier transform of `v` is `ψ` and the
+conjugate phase times `ψ` is integrable, then `U v` is represented by the inverse Fourier integral
+of the conjugate phase times `ψ`. -/
+theorem reflected_apply_ae_eq_fourierInv (χ : PontryaginDual Jₛ)
+    (U : Lp ℂ 2 (volume : Measure ℝ) ≃ₗᵢ[ℂ] Lp ℂ 2 (volume : Measure ℝ))
+    (hU : ∀ v, ((𝓕 (U v) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase(χ) ξ) * ((𝓕 v : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) ξ)
+    (v : Lp ℂ 2 (volume : Measure ℝ)) {ψ : ℝ → ℂ}
+    (hv : ((𝓕 v : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume] ψ)
+    (hint : Integrable fun ξ ↦ star (phase(χ) ξ) * ψ ξ) :
+    ((U v : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume]
+      𝓕⁻ (fun ξ ↦ star (phase(χ) ξ) * ψ ξ) := by
+  have h2 : ((𝓕 (U v) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase(χ) ξ) * ψ ξ := by
+    filter_upwards [hU v, hv] with ξ h1ξ hvξ
+    rw [h1ξ, hvξ]
+  have hint' : Integrable ((𝓕 (U v) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) :=
+    hint.congr h2.symm
+  have h3 := reflected_fourierInv_ae_L2 (𝓕 (U v)) hint'
+  rw [FourierPair.fourierInv_fourier_eq, fourierInv_congr_ae h2] at h3
+  exact h3.symm
+
+/-- The Tate phase, or its conjugate, times `(1 + 2π i ξ) ^ (-p)` with `p ≥ 2` is integrable. -/
+private theorem integrable_criticalPhase_mul_zpow (χ : PontryaginDual Jₛ) {p : ℕ} (hp : 2 ≤ p) :
+    Integrable (fun ξ ↦ phase(χ) ξ * (1 + 2 * Real.pi * I * ξ) ^ (-(p : ℤ))) ∧
+      Integrable (fun ξ ↦ star (phase(χ) ξ) * (1 + 2 * Real.pi * I * ξ) ^ (-(p : ℤ))) := by
+  obtain ⟨hψ, hψb⟩ := contDiff_and_iteratedDeriv_le_one_add_two_pi_I_zpow hp
+  have hstar : ContDiff ℝ ∞ (fun ξ ↦ star (phase(χ) ξ)) :=
+    Complex.conjCLE.contDiff.comp (contDiff_criticalPhase χ)
+  have hm (j : ℕ) : ∃ C : ℝ, ∀ ξ, ‖iteratedDeriv j (phase(χ)) ξ‖ ≤
+      C * (1 + Real.log (2 + |ξ|)) ^ j := by
+    obtain ⟨C, -, hb⟩ := exists_norm_iteratedDeriv_criticalPhase_le (S := S) χ j
+    exact ⟨C, hb⟩
+  have hms (j : ℕ) : ∃ C : ℝ, ∀ ξ, ‖iteratedDeriv j (fun ξ ↦ star (phase(χ) ξ)) ξ‖ ≤
+      C * (1 + Real.log (2 + |ξ|)) ^ j := by
+    obtain ⟨C, -, hb⟩ := exists_norm_iteratedDeriv_star_criticalPhase_le (S := S) χ j
+    exact ⟨C, hb⟩
+  have hdom := integrable_one_add_norm (μ := (volume : Measure ℝ)) (r := 3 / 2) (by norm_num)
+  constructor
+  · obtain ⟨B, hB⟩ := exists_norm_iteratedDeriv_mul_le_of_logSymbol (contDiff_criticalPhase χ) hψ
+      hm hψb 0
+    refine Integrable.mono' (hdom.const_mul B)
+      ((contDiff_criticalPhase χ).continuous.mul hψ.continuous).aestronglyMeasurable
+      (ae_of_all _ fun ξ ↦ ?_)
+    simpa only [iteratedDeriv_zero] using hB ξ
+  · obtain ⟨B, hB⟩ := exists_norm_iteratedDeriv_mul_le_of_logSymbol hstar hψ hms hψb 0
+    refine Integrable.mono' (hdom.const_mul B)
+      (hstar.continuous.mul hψ.continuous).aestronglyMeasurable (ae_of_all _ fun ξ ↦ ?_)
+    simpa only [iteratedDeriv_zero] using hB ξ
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519, the reflected coordinates of the local trace.
+For `U` as in `reflected_symm_ae_eq_fourierInv` and an `L²` vector `w` whose Fourier transform is
+`(1 + 2π i ξ) ^ (-p)` with `p ≥ 2`, both `U* w` and `U w` decay faster than every power: for every
+`n`, `(1 + |t| ^ n)` times their values is bounded almost everywhere. -/
+theorem reflected_rapidDecay_of_fourier_eq_zpow (χ : PontryaginDual Jₛ)
+    (U : Lp ℂ 2 (volume : Measure ℝ) ≃ₗᵢ[ℂ] Lp ℂ 2 (volume : Measure ℝ))
+    (hU : ∀ v, ((𝓕 (U v) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase(χ) ξ) * ((𝓕 v : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) ξ)
+    (w : Lp ℂ 2 (volume : Measure ℝ)) {p : ℕ} (hp : 2 ≤ p)
+    (hw : ((𝓕 w : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ (1 + 2 * Real.pi * I * ξ) ^ (-(p : ℤ)))
+    (n : ℕ) :
+    (∃ C : ℝ, ∀ᵐ t ∂volume, (1 + |t| ^ n) *
+        ‖((U.symm w : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) t‖ ≤ C) ∧
+      ∃ C : ℝ, ∀ᵐ t ∂volume, (1 + |t| ^ n) * ‖((U w : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) t‖ ≤ C := by
+  obtain ⟨hi₁, hi₂⟩ := integrable_criticalPhase_mul_zpow (S := S) χ hp
+  obtain ⟨⟨C₁, hC₁⟩, ⟨C₂, hC₂⟩⟩ := exists_one_add_pow_mul_norm_fourierInv_criticalPhase_mul_zpow_le
+    (S := S) χ hp n
+  refine ⟨⟨C₁, ?_⟩, ⟨C₂, ?_⟩⟩
+  · filter_upwards [reflected_symm_ae_eq_fourierInv χ U hU w hw hi₁] with t ht
+    rw [ht]; exact hC₁ t
+  · filter_upwards [reflected_apply_ae_eq_fourierInv χ U hU w hw hi₂] with t ht
+    rw [ht]; exact hC₂ t
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519, the reflected coordinates of the local trace.
+For `U` as in `reflected_symm_ae_eq_fourierInv` and `p ≥ 2`, the images under `U*` and `U` of the
+one-sided profile `h_p(t) = 1_{t > 0} t^(p-1) e^(-t) / (p-1)!` decay faster than every power: for
+every `n`, `(1 + |t| ^ n)` times their values is bounded almost everywhere. -/
+theorem reflected_rapidDecay_oneSidedGammaProfile (χ : PontryaginDual Jₛ)
+    (U : Lp ℂ 2 (volume : Measure ℝ) ≃ₗᵢ[ℂ] Lp ℂ 2 (volume : Measure ℝ))
+    (hU : ∀ v, ((𝓕 (U v) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase(χ) ξ) * ((𝓕 v : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) ξ)
+    {p : ℕ} (hp : 2 ≤ p) (n : ℕ) :
+    (∃ C : ℝ, ∀ᵐ t ∂volume, (1 + |t| ^ n) * ‖((U.symm ((memLp_two_oneSidedGammaProfile p).toLp _) :
+        Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) t‖ ≤ C) ∧
+      ∃ C : ℝ, ∀ᵐ t ∂volume, (1 + |t| ^ n) * ‖((U ((memLp_two_oneSidedGammaProfile p).toLp _) :
+        Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) t‖ ≤ C :=
+  reflected_rapidDecay_of_fourier_eq_zpow χ U hU _ hp
+    (fourier_toLp_oneSidedGammaProfile p (by omega)) n
 
 end TatePhase
 
