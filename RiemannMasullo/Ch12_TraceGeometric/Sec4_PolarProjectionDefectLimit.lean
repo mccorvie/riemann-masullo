@@ -576,6 +576,80 @@ theorem tendsto_hilbertTrace_projectionDefect_of_columnRowBounds_polar
 
 end PolarGeneral
 
+section WindowScale
+
+/-- `√x / x → 0`. -/
+theorem tendsto_sqrt_div_self_atTop : Tendsto (fun x : ℝ ↦ √x / x) atTop (𝓝 0) := by
+  have h : Tendsto (fun x : ℝ ↦ (√x)⁻¹) atTop (𝓝 0) :=
+    tendsto_inv_atTop_zero.comp (Real.tendsto_sqrt_atTop)
+  refine h.congr' ?_
+  filter_upwards [eventually_gt_atTop (0 : ℝ)] with x hx
+  have hs : 0 < √x := Real.sqrt_pos.mpr hx
+  rw [eq_div_iff hx.ne']
+  field_simp
+  nlinarith [Real.sq_sqrt hx.le, Real.mul_self_sqrt hx.le]
+
+/-- `(1 + x²)^{s/2} e^{-√x} → 0`: the exponential in `√x` beats every power of `x`. -/
+theorem tendsto_one_add_sq_rpow_mul_exp_neg_sqrt {s : ℝ} (hs : 0 ≤ s) :
+    Tendsto (fun x : ℝ ↦ (1 + x ^ 2) ^ (s / 2) * Real.exp (-√x)) atTop (𝓝 0) := by
+  set n : ℕ := ⌈2 * s⌉₊
+  have h := ((Real.tendsto_pow_mul_exp_neg_atTop_nhds_zero n).comp Real.tendsto_sqrt_atTop).const_mul
+    (2 ^ (s / 2))
+  rw [mul_zero] at h
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds h
+    (Eventually.of_forall fun x ↦ by positivity) ?_
+  filter_upwards [eventually_ge_atTop (1 : ℝ)] with x hx
+  have hy : 1 ≤ √x := Real.one_le_sqrt.mpr hx
+  have hx0 : 0 ≤ x := by linarith
+  have hsq : √x ^ 2 = x := Real.sq_sqrt hx0
+  simp only [Function.comp_apply]
+  have h1 : (1 + x ^ 2) ^ (s / 2) ≤ (2 * x ^ 2) ^ (s / 2) :=
+    Real.rpow_le_rpow (by positivity) (by nlinarith) (by positivity)
+  have h2 : (2 * x ^ 2) ^ (s / 2) = 2 ^ (s / 2) * √x ^ (2 * s) := by
+    have hx4 : x ^ 2 = √x ^ (4 : ℕ) := by
+      rw [show (4 : ℕ) = 2 * 2 by norm_num, pow_mul, hsq]
+    rw [Real.mul_rpow (by norm_num) (by positivity), hx4, ← Real.rpow_natCast,
+      ← Real.rpow_mul (Real.sqrt_nonneg x)]
+    congr 2
+    push_cast
+    ring
+  have h3 : √x ^ (2 * s) ≤ √x ^ n := by
+    rw [← Real.rpow_natCast]
+    exact Real.rpow_le_rpow_of_exponent_le hy (Nat.le_ceil _)
+  calc (1 + x ^ 2) ^ (s / 2) * Real.exp (-√x) ≤ 2 ^ (s / 2) * √x ^ n * Real.exp (-√x) := by
+        refine mul_le_mul_of_nonneg_right ?_ (Real.exp_pos _).le
+        calc (1 + x ^ 2) ^ (s / 2) ≤ (2 * x ^ 2) ^ (s / 2) := h1
+          _ = 2 ^ (s / 2) * √x ^ (2 * s) := h2
+          _ ≤ 2 ^ (s / 2) * √x ^ n := mul_le_mul_of_nonneg_left h3 (by positivity)
+    _ = 2 ^ (s / 2) * (√x ^ n * Real.exp (-√x)) := by ring
+
+/-- Peetre's inequality for the weighted norm of a profile concentrated near `a`:
+`∫ (1 + t²)^{s/2} ‖g‖² ≤ 2^{s/2} (1 + a²)^{s/2} ∫ (1 + (t - a)²)^{(s+2)/2} ‖g‖²`. -/
+theorem integral_weight_le_peetre_moment {s : ℝ} (hs : 0 ≤ s) {g : ℝ → ℂ}
+    (hg : AEStronglyMeasurable g volume) (a : ℝ)
+    (hi : Integrable fun t ↦ (1 + (t - a) ^ 2) ^ ((s + 2) / 2) * ‖g t‖ ^ 2) :
+    ∫ t, (1 + t ^ 2) ^ (s / 2) * ‖g t‖ ^ 2 ≤
+      2 ^ (s / 2) * (1 + a ^ 2) ^ (s / 2) *
+        ∫ t, (1 + (t - a) ^ 2) ^ ((s + 2) / 2) * ‖g t‖ ^ 2 := by
+  have hpt (t : ℝ) : (1 + t ^ 2) ^ (s / 2) * ‖g t‖ ^ 2 ≤
+      2 ^ (s / 2) * (1 + a ^ 2) ^ (s / 2) * ((1 + (t - a) ^ 2) ^ ((s + 2) / 2) * ‖g t‖ ^ 2) := by
+    have h1 := rpow_one_add_sq_le_peetre hs t a
+    have h2 : (1 + (t - a) ^ 2) ^ (s / 2) ≤ (1 + (t - a) ^ 2) ^ ((s + 2) / 2) :=
+      Real.rpow_le_rpow_of_exponent_le (by nlinarith [sq_nonneg (t - a)]) (by linarith)
+    calc (1 + t ^ 2) ^ (s / 2) * ‖g t‖ ^ 2
+        ≤ 2 ^ (s / 2) * (1 + a ^ 2) ^ (s / 2) * (1 + (t - a) ^ 2) ^ ((s + 2) / 2) * ‖g t‖ ^ 2 := by
+          refine mul_le_mul_of_nonneg_right (h1.trans ?_) (by positivity)
+          exact mul_le_mul_of_nonneg_left h2 (by positivity)
+      _ = _ := by ring
+  have hdom : Integrable fun t ↦
+      2 ^ (s / 2) * (1 + a ^ 2) ^ (s / 2) * ((1 + (t - a) ^ 2) ^ ((s + 2) / 2) * ‖g t‖ ^ 2) :=
+    hi.const_mul _
+  rw [← integral_const_mul]
+  exact integral_mono_of_nonneg (Eventually.of_forall fun t ↦ by positivity) hdom
+    (Eventually.of_forall hpt)
+
+end WindowScale
+
 section PolarTatePhase
 
 set_option quotPrecheck false
@@ -1904,6 +1978,35 @@ theorem exists_sq_norm_inclusion_adjoint_polarRow_sub_le {s : ℝ} (hs : 0 ≤ s
             mul_le_mul_of_nonneg_left hKx (by positivity)
         _ = _ := by ring
     nlinarith [hE1, hE2a'', hE2b'']
+
+/-- A Schwartz profile supported in `[a, ∞)` and orthogonal to the normalized half-line exponential
+`e_a` has vanishing exponential moment `∫ e^{-y/2} r`. -/
+theorem integral_exp_mul_eq_zero_of_inner_eq_zero {a : ℝ} (r : 𝓢(ℝ, ℂ)) (hr : tsupport r ⊆ Ici a)
+    (h : ⟪normalizedHalflineExponentialL2 a, r.toLp 2 (volume : Measure ℝ)⟫_ℂ = 0) :
+    ∫ y, (Real.exp (-y / 2) : ℂ) * r y = 0 := by
+  have hv : ∀ᵐ x : ℝ ∂volume, x < a → (r.toLp 2 (volume : Measure ℝ) : ℝ → ℂ) x = 0 := by
+    filter_upwards [SchwartzMap.coeFn_toLp r 2 volume] with x hx hxa
+    rw [hx]
+    exact image_eq_zero_of_notMem_tsupport fun hm ↦ (not_le.mpr hxa) (hr hm)
+  obtain ⟨-, hin⟩ := normalizedHalflineExponentialL2_inner_supported a _ hv
+  rw [h] at hin
+  have he : (Real.exp (a / 2) : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (Real.exp_pos _).ne'
+  have h0 := (mul_eq_zero.mp hin.symm).resolve_left he
+  rw [← h0]
+  refine integral_congr_ae ?_
+  filter_upwards [SchwartzMap.coeFn_toLp r 2 volume] with x hx
+  rw [hx]
+
+/-- The pairing with `e_a` of a combination of Schwartz profiles. -/
+theorem inner_normalizedHalflineExponentialL2_toLp_sub_smul (a : ℝ) (f g : 𝓢(ℝ, ℂ)) (c : ℂ) :
+    ⟪normalizedHalflineExponentialL2 a, (f - c • g).toLp 2 (volume : Measure ℝ)⟫_ℂ =
+      ⟪normalizedHalflineExponentialL2 a, f.toLp 2 (volume : Measure ℝ)⟫_ℂ -
+        c * ⟪normalizedHalflineExponentialL2 a, g.toLp 2 (volume : Measure ℝ)⟫_ℂ := by
+  have h : (f - c • g).toLp 2 (volume : Measure ℝ) =
+      f.toLp 2 (volume : Measure ℝ) - c • g.toLp 2 (volume : Measure ℝ) := by
+    rw [← SchwartzMap.toLpCLM_apply (𝕜 := ℂ), map_sub, map_smul, SchwartzMap.toLpCLM_apply,
+      SchwartzMap.toLpCLM_apply]
+  rw [h, inner_sub_right, inner_smul_right]
 
 end PolarQuotient
 
