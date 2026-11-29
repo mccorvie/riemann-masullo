@@ -6,7 +6,10 @@ import Mathlib.Geometry.Manifold.PartitionOfUnity
 import Mathlib.MeasureTheory.Function.ContinuousMapDense
 import Mathlib.NumberTheory.ArithmeticFunction.VonMangoldt
 import RiemannMasullo.AppC_LCTVS.Sec3a_DenseIntertwinerTrace
+import RiemannMasullo.AppC_LCTVS.Sec3a_part2
+import RiemannMasullo.Ch10_TraceSpectral.Sec4a
 import RiemannMasullo.Ch12_TraceGeometric.Sec5_SharpOrbitalDiagonal
+public import Mathlib.NumberTheory.LSeries.RiemannZeta
 public import RiemannMasullo.Ch10_TraceSpectral.Sec3_TraceClass
 public import RiemannMasullo.Ch10_TraceSpectral.Sec4b_ProjectedKernels
 public import RiemannMasullo.Ch12_TraceGeometric.Sec5
@@ -1001,6 +1004,415 @@ theorem sLocalTraceSharpMass_tendsto_orderZeroProjectiveGeometricTrace_of_half_l
   exact hDiag₃ ▸ hMass
 
 end WideSharpOrbitalTrace
+
+/-- Paper: (12.4.1.8)–(12.4.1.10), pp. 516–517, and (12.5.1.4), p. 520.
+For two separated masks around the convolution, the projected trace differs from the
+outer-mask trace by a pairing of the missing inner mask with the fixed projected convolution.
+Reconstruction: The hypotheses express preservation of theta by convolution and separation
+of the outer commutator from the inner transition. This is the trace identity on one width. -/
+theorem separatedCutoff_trace_projectedConvolution {H : Type*}
+    [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (P C M B : H →L[ℂ] H) (hP : P * P = P) (hPCP : P * (C * P) = P * C)
+    (hCP : IsNuclearOperator (C * P)) (hMC : IsNuclearOperator (M * C - C * M))
+    (hBC : IsNuclearOperator (B * C - C * B))
+    (hseparated : (M * C - C * M) * B = M * C - C * M) :
+    ∃ (hPC : IsNuclearOperator (P * C)) (hT : IsNuclearOperator (M * C * B * P)),
+      hilbertTrace ⟨_, hT⟩ =
+        hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left M ⟨_, hCP⟩⟩ -
+        hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left (M * (1 - B)) ⟨_, hPC⟩⟩ := by
+  let left (A : H →L[ℂ] H) (T : nuclearEndomorphisms H) : nuclearEndomorphisms H :=
+    ⟨A * T.val, mul_mem_nuclearEndomorphisms_left A T⟩
+  let right (T : nuclearEndomorphisms H) (A : H →L[ℂ] H) : nuclearEndomorphisms H :=
+    ⟨T.val * A, mul_mem_nuclearEndomorphisms_right A T⟩
+  let CP : nuclearEndomorphisms H := ⟨C * P, hCP⟩
+  let PC := left P CP
+  have hPC : PC.val = P * C := hPCP
+  have h_single (A : H →L[ℂ] H) (T : nuclearEndomorphisms H)
+      (hT : T.val = C * A * P) : hilbertTrace T = hilbertTrace (left A PC) := by
+    have hTP : right T P = T := Subtype.ext (by
+      change T.val * P = T.val
+      rw [hT, mul_assoc (C * A), hP])
+    have hPT : left P T = right (right PC A) P := Subtype.ext (by
+      change P * T.val = PC.val * A * P
+      rw [hT, hPC]
+      simp only [mul_assoc])
+    have hPPC : left P (right PC A) = right PC A := Subtype.ext (by
+      change P * (PC.val * A) = PC.val * A
+      rw [hPC, ← mul_assoc, ← mul_assoc, hP])
+    calc
+      hilbertTrace T = hilbertTrace (right T P) := congrArg hilbertTrace hTP.symm
+      _ = hilbertTrace (left P T) := (spectralRestriction_cyclic P T).symm
+      _ = hilbertTrace (right (right PC A) P) := congrArg hilbertTrace hPT
+      _ = hilbertTrace (left P (right PC A)) := (spectralRestriction_cyclic P _).symm
+      _ = hilbertTrace (right PC A) := congrArg hilbertTrace hPPC
+      _ = hilbertTrace (left A PC) := (spectralRestriction_cyclic A PC).symm
+  let MC : nuclearEndomorphisms H := ⟨M * C - C * M, hMC⟩
+  let BC : nuclearEndomorphisms H := ⟨B * C - C * B, hBC⟩
+  let T_M := left M CP - right MC P
+  let T_MB := left (M * B) CP - right (left M BC + right MC B) P
+  have hM : T_M.val = C * M * P := by
+    change M * (C * P) - (M * C - C * M) * P = C * M * P
+    noncomm_ring
+  have hMB : T_MB.val = C * (M * B) * P := by
+    change (M * B) * (C * P) - (M * (B * C - C * B) + (M * C - C * M) * B) * P =
+      C * (M * B) * P
+    noncomm_ring
+  let T := T_MB + (left M CP - T_M)
+  have hT : T.val = M * C * B * P := by
+    change T_MB.val + (M * (C * P) - T_M.val) = M * C * B * P
+    rw [hMB, hM]
+    calc
+      _ = C * (M * B) * P + ((M * C - C * M) * B) * P := by
+        rw [hseparated]
+        noncomm_ring
+      _ = _ := by noncomm_ring
+  have hsub : left (M * B) PC - left M PC = -left (M * (1 - B)) PC := Subtype.ext (by
+    change (M * B) * PC.val - M * PC.val = -(M * (1 - B) * PC.val)
+    noncomm_ring)
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := H)
+  have hcalc : hilbertTrace T =
+      hilbertTrace (left M CP) - hilbertTrace (left (M * (1 - B)) PC) := by
+    have ht : hilbertTrace T =
+        hilbertTrace T_MB + (hilbertTrace (left M CP) - hilbertTrace T_M) := by
+      simp only [← htr, T, map_add, map_sub]
+    have hdiff : hilbertTrace (left (M * B) PC) - hilbertTrace (left M PC) =
+        -hilbertTrace (left (M * (1 - B)) PC) := by
+      simp only [← htr, ← map_sub, ← map_neg, hsub]
+    rw [ht, h_single _ _ hMB, h_single _ _ hM]
+    linear_combination hdiff
+  refine ⟨hPC ▸ PC.property, hT ▸ T.property, ?_⟩
+  exact (congrArg hilbertTrace (Subtype.ext hT.symm)).trans
+    (hcalc.trans (congrArg (fun N ↦ hilbertTrace (left M CP) - hilbertTrace N)
+      (Subtype.ext (by change _ * PC.val = _ * (P * C); rw [hPC]))))
+
+section SemilocalCutoffTransport
+
+open IsDedekindDomain
+
+/-- The scalar Mellin identity for rational semilocal Fourier followed by the prime-to-`P`
+theta sum. The identity uses no division by zeta, so it holds at zeros as well.
+This is the multiplier in the rational norm-radial presentation of the semilocal Fourier
+transform, as in Connes–Consani, §4.4, (17)–(19), p. 468. -/
+theorem riemannZeta_removedEuler_mul_sLocalFourier (P : Finset ℕ)
+    (hP : ∀ p ∈ P, p.Prime) {s : ℂ} (hs : 0 < s.re) (hs' : s.re < 1) :
+    let a : ℂ → ℂ := fun z ↦ ∏ p ∈ P, (1 - (p : ℂ) ^ (-z))
+    (riemannZeta s * a s) *
+        ((Complex.Gammaℝ s / Complex.Gammaℝ (1 - s)) * (a (1 - s) / a s)) =
+      riemannZeta (1 - s) * a (1 - s) := by
+  dsimp only
+  have hEuler : ∏ p ∈ P, (1 - (p : ℂ) ^ (-s)) ≠ 0 := by
+    apply Finset.prod_ne_zero_iff.mpr
+    intro p hp
+    have hprime := hP p hp
+    have hnorm : ‖(p : ℂ) ^ (-s)‖ < 1 := by
+      rw [Complex.norm_natCast_cpow_of_pos hprime.pos, Complex.neg_re]
+      exact Real.rpow_lt_one_of_one_lt_of_neg (by exact_mod_cast hprime.one_lt) (neg_lt_zero.mpr hs)
+    intro h
+    have heq : (p : ℂ) ^ (-s) = 1 := (sub_eq_zero.mp h).symm
+    rw [heq, norm_one] at hnorm
+    exact (lt_irrefl _ hnorm)
+  have hs0 : s ≠ 0 := by
+    intro h
+    simp [h] at hs
+  have hs₁ : 0 < (1 - s).re := by simpa using sub_pos.mpr hs'
+  have hs₁0 : 1 - s ≠ 0 := by
+    intro h
+    simp [h] at hs₁
+  rw [riemannZeta_def_of_ne_zero hs0, riemannZeta_def_of_ne_zero hs₁0,
+    completedRiemannZeta_one_sub]
+  field_simp [hEuler, Complex.Gammaℝ_ne_zero_of_re_pos hs,
+    Complex.Gammaℝ_ne_zero_of_re_pos hs₁]
+
+/-- For the comparison in §12.3, p. 514, and (12.4.1.8)–(12.4.1.10), pp. 516–517.
+For an intertwining of the Fourier and convolution actions, only the two cutoff
+commutators remain in the transport of the composed semilocal action. -/
+private theorem sLocalCutoff_transport_sub_eq_mask_commutators
+    {L G : Type*} [AddCommGroup L] [Module ℂ L] [AddCommGroup G] [Module ℂ G]
+    (J : L →ₗ[ℂ] G) (fourier testAction spatial frequency : L →ₗ[ℂ] L)
+    (reflect testAction' spatial' frequency' : G →ₗ[ℂ] G)
+    (hFourier : J.comp fourier = reflect.comp J)
+    (hAction : J.comp testAction = testAction'.comp J) :
+    J.comp (spatial.comp (testAction.comp (fourier.comp (frequency.comp fourier)))) -
+        (spatial'.comp (testAction'.comp (reflect.comp (frequency'.comp reflect)))).comp J =
+      (J.comp spatial - spatial'.comp J).comp
+        (testAction.comp (fourier.comp (frequency.comp fourier))) +
+      (spatial'.comp (testAction'.comp reflect)).comp
+        ((J.comp frequency - frequency'.comp J).comp fourier) := by
+  ext x
+  have hF (y : L) : J (fourier y) = reflect (J y) := LinearMap.congr_fun hFourier y
+  have hC (y : L) : J (testAction y) = testAction' (J y) := LinearMap.congr_fun hAction y
+  simp only [LinearMap.sub_apply, LinearMap.add_apply, LinearMap.comp_apply, map_sub]
+  rw [hC, hF, hF x]
+  abel
+
+
+/-- For the comparison in §12.3, p. 514, the two Fourier transforms in the cutoff
+composition can be transported through theta insertion at the good omitted places.
+The spatial and frequency maps are inputs, and their commutators are retained. -/
+theorem sLocalThetaToGlobal_cutoff_defect_eq_mask_commutators
+    {S : Finset (HeightOneSpectrum (𝓞 F))}
+    (hgood : ∀ v : HeightOneSpectrum (𝓞 F),
+      v.asIdeal ∣ differentIdeal ℤ (𝓞 F) → v ∈ S)
+    (localAction localSpatial localFrequency : SLocalAdelicThetaSpace F S →ₗ[ℂ]
+      SLocalAdelicThetaSpace F S)
+    (globalAction globalSpatial globalFrequency : GlobalAdelicThetaSpace F →ₗ[ℂ]
+      GlobalAdelicThetaSpace F)
+    (hAction : (sLocalThetaToGlobal F S).comp localAction =
+      globalAction.comp (sLocalThetaToGlobal F S)) :
+    let J := sLocalThetaToGlobal F S
+    let localFourier := (existsUnique_sLocalThetaFourier (F := F) (S := S)).exists.choose
+      |>.toLinearEquiv.toLinearMap
+    let globalFourier := (existsUnique_globalThetaFourier (F := F)).exists.choose
+      |>.toLinearEquiv.toLinearMap
+    J.comp (localSpatial.comp (localAction.comp (localFourier.comp
+        (localFrequency.comp localFourier)))) -
+        (globalSpatial.comp (globalAction.comp (globalFourier.comp
+          (globalFrequency.comp globalFourier)))).comp J =
+      (J.comp localSpatial - globalSpatial.comp J).comp
+        (localAction.comp (localFourier.comp (localFrequency.comp localFourier))) +
+      (globalSpatial.comp (globalAction.comp globalFourier)).comp
+        ((J.comp localFrequency - globalFrequency.comp J).comp localFourier) := by
+  intro J localFourier globalFourier
+  apply sLocalCutoff_transport_sub_eq_mask_commutators _ _ _ _ _ _ _ _ _ _ hAction
+  apply LinearMap.ext
+  intro x
+  exact (sLocalThetaFourier_toGlobal hgood x).symm
+
+end SemilocalCutoffTransport
+
+section SeparatedCutoffConvergence
+
+open Filter
+open scoped Topology
+
+private theorem separatedCutoff_trace_left_tendsto {H : Type*}
+    [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (A : ℕ → H →L[ℂ] H) (B : H →L[ℂ] H) (T : nuclearEndomorphisms H)
+    (hA : ∀ x, Tendsto (fun n ↦ A n x) atTop (𝓝 (B x))) :
+    Tendsto (fun n ↦ hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left (A n) T⟩) atTop
+      (𝓝 (hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left B T⟩)) := by
+  let L (S : H →L[ℂ] H) : nuclearEndomorphisms H :=
+    ⟨S * T.val, mul_mem_nuclearEndomorphisms_left S T⟩
+  let S : schattenClass H H 1 le_rfl :=
+    ⟨T.val, (mem_traceClassOperators_iff_isNuclearOperator T.val).mpr T.property⟩
+  obtain ⟨hseq, hlim, hnorm⟩ := tendsto_schattenNorm_comp_left S A B hA
+  have htraceNorm : Tendsto (fun n ↦ traceNorm (L (A n) - L B)) atTop (𝓝 0) := by
+    apply hnorm.congr
+    intro n
+    exact schattenNorm_one_eq_traceNorm (L (A n) - L B)
+  apply tendsto_iff_norm_sub_tendsto_zero.mpr
+  refine squeeze_zero (fun _ ↦ norm_nonneg _) (fun n ↦ ?_) htraceNorm
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := H)
+  change ‖hilbertTrace (L (A n)) - hilbertTrace (L B)‖ ≤ _
+  rw [← htr _, ← htr _, ← map_sub, htr]
+  exact norm_hilbertTrace_le _
+
+/-- Paper: (12.4.1.8)–(12.4.1.10), pp. 516–517, and (12.5.1.4), p. 520.
+The single-width projected trace converges along any simultaneous exhaustion
+by separated cutoffs. The strong limits only concern the two multipliers. -/
+theorem separatedCutoff_trace_projectedConvolution_tendsto {H : Type*}
+    [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (P C : H →L[ℂ] H) (M B : ℕ → H →L[ℂ] H)
+    (hP : P * P = P) (hPCP : P * (C * P) = P * C) (hCP : IsNuclearOperator (C * P))
+    (hMC : ∀ n, IsNuclearOperator (M n * C - C * M n))
+    (hBC : ∀ n, IsNuclearOperator (B n * C - C * B n))
+    (hseparated : ∀ n, (M n * C - C * M n) * B n = M n * C - C * M n)
+    (hM : ∀ x, Tendsto (fun n ↦ M n x) atTop (𝓝 x))
+    (hB : ∀ x, Tendsto (fun n ↦ B n x) atTop (𝓝 x))
+    (hMnorm : ∀ n, ‖M n‖ ≤ 1) :
+    ∃ hT : ∀ n, IsNuclearOperator (M n * C * B n * P),
+      Tendsto (fun n ↦ hilbertTrace ⟨_, hT n⟩) atTop (𝓝 (hilbertTrace ⟨_, hCP⟩)) := by
+  let CP : nuclearEndomorphisms H := ⟨C * P, hCP⟩
+  have hPC : IsNuclearOperator (P * C) :=
+    hPCP ▸ mul_mem_nuclearEndomorphisms_left P CP
+  let PC : nuclearEndomorphisms H := ⟨P * C, hPC⟩
+  choose hPC' hT heq using fun n ↦
+    separatedCutoff_trace_projectedConvolution P C (M n) (B n) hP hPCP hCP
+      (hMC n) (hBC n) (hseparated n)
+  refine ⟨hT, ?_⟩
+  have hOut := separatedCutoff_trace_left_tendsto M 1 CP hM
+  have hIn : ∀ x, Tendsto (fun n ↦ (M n * (1 - B n)) x) atTop (𝓝 ((0 : H →L[ℂ] H) x)) := by
+    intro x
+    simp only [zero_apply]
+    have hg : Tendsto (fun n ↦ (1 - B n) x) atTop (𝓝 0) := by
+      simpa using (tendsto_const_nhds (x := x)).sub (hB x)
+    apply tendsto_zero_iff_norm_tendsto_zero.mpr
+    refine squeeze_zero (fun _ ↦ norm_nonneg _) (fun n ↦ ?_)
+      (tendsto_zero_iff_norm_tendsto_zero.mp hg)
+    change ‖M n ((1 - B n) x)‖ ≤ ‖(1 - B n) x‖
+    exact ((M n).le_opNorm _).trans (mul_le_of_le_one_left (norm_nonneg _) (hMnorm n))
+  have hErr := separatedCutoff_trace_left_tendsto (fun n ↦ M n * (1 - B n)) 0 PC hIn
+  have hone : (⟨_, mul_mem_nuclearEndomorphisms_left (1 : H →L[ℂ] H) CP⟩ :
+      nuclearEndomorphisms H) = CP := Subtype.ext (one_mul _)
+  rw [hone] at hOut
+  have hzero : (⟨_, mul_mem_nuclearEndomorphisms_left (0 : H →L[ℂ] H) PC⟩ :
+      nuclearEndomorphisms H) = 0 := Subtype.ext (zero_mul _)
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := H)
+  rw [hzero, ← htr 0, map_zero] at hErr
+  simpa only [heq, sub_zero] using hOut.sub hErr
+
+local notation "StripSpace(" α ", " s ")" =>
+  CompactIntervalSobolev μ𝔽 (logIdeleClassNorm F) (-α) α s
+
+/-- Paper: (12.5.1.4), p. 520. On the actual weighted strip space, the separated
+two-cutoff traces of convolution after spectral projection tend to its uncut trace.
+The commutator and separation assumptions concern the cutoff operators. -/
+theorem separatedCutoff_stripTestAction_trace_tendsto (a : ℝ) {α s : ℝ}
+    (hα : 0 ≤ α) (hs : 0 ≤ s) (φ : BruhatCompactSupport C𝔽)
+    (M B : ℕ → StripSpace(α, s) →L[ℂ] StripSpace(α, s)) :
+    let C : StripSpace(α, s) →L[ℂ] StripSpace(α, s) :=
+      hardySobolevTestAction μ𝔽 m𝔽 (-α) α s ((neg_nonpos.mpr hα).trans hα) hs φ
+    let P := spectralProjection (F := F) a hα hs
+    (∀ n, IsNuclearOperator (M n * C - C * M n)) →
+    (∀ n, IsNuclearOperator (B n * C - C * B n)) →
+    (∀ n, (M n * C - C * M n) * B n = M n * C - C * M n) →
+    (∀ x, Tendsto (fun n ↦ M n x) atTop (𝓝 x)) →
+    (∀ x, Tendsto (fun n ↦ B n x) atTop (𝓝 x)) →
+    (∀ n, ‖M n‖ ≤ 1) →
+    ∃ (hCP : IsNuclearOperator (C * P)) (hT : ∀ n, IsNuclearOperator (M n * C * B n * P)),
+      Tendsto (fun n ↦ hilbertTrace ⟨_, hT n⟩) atTop (𝓝 (hilbertTrace ⟨_, hCP⟩)) := by
+  intro C P hMC hBC hseparated hM hB hMnorm
+  have hP : P * P = P := by
+    dsimp only [P, spectralProjection]
+    exact Submodule.isIdempotentElem_starProjection _
+  have hPCP : P * (C * P) = P * C :=
+    spectralProjection_convolution_spectralProjection (F := F) a hα hs φ
+  have hCP : IsNuclearOperator (C * P) :=
+    (kernelLocalization_nuclear_iff hα hs _).mp
+      (stripTestAction_spectralProjection_has_projectiveKernel a hα hs φ)
+  exact ⟨hCP, separatedCutoff_trace_projectedConvolution_tendsto P C M B hP hPCP hCP
+    hMC hBC hseparated hM hB hMnorm⟩
+
+end SeparatedCutoffConvergence
+
+section ObservedSourceTransport
+
+/-- Keep the same spatial aperture in the transported and spectral traces in the comparison
+of §12.3, p. 514, and (12.5.1.4), p. 520. Here T(1 − P) is the source-gated transport
+on the theta space, V its bare source-plateau part, and G the convolution restored
+away from the source wall. The omitted transport reduces to its separated error and
+the spatial commutator with the outside filter D. -/
+theorem observedSourceCutoff_trace_defect {H : Type*}
+    [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (P T V G M D : H →L[ℂ] H)
+    (hPD : P * D = P * D * P) (hPT : P * T * (1 - P) = 0) (hDG : D * G = G * D)
+    (obs bare dp gp : nuclearEndomorphisms H)
+    (hobs : obs.val = M * T * (1 - P)) (hbare : bare.val = M * V * D)
+    (hdp : dp.val = D * P) (hgp : gp.val = G * P) :
+    ∃ wall : nuclearEndomorphisms H,
+      wall.val = M * (T - V) * D * (1 - P) ∧
+      hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left D obs⟩ +
+          hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left (M * G) dp⟩ =
+        hilbertTrace bare + hilbertTrace wall +
+          hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left (M * (G - V)) dp⟩ -
+          hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left
+            ((1 - M) * (T - G) * (1 - P)) dp⟩ -
+          hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left ((1 - M) * D - D * (1 - M)) gp⟩ := by
+  let left (A : H →L[ℂ] H) (X : nuclearEndomorphisms H) : nuclearEndomorphisms H :=
+    ⟨A * X.val, mul_mem_nuclearEndomorphisms_left A X⟩
+  let right (X : nuclearEndomorphisms H) (A : H →L[ℂ] H) : nuclearEndomorphisms H :=
+    ⟨X.val * A, mul_mem_nuclearEndomorphisms_right A X⟩
+  have hcycle (A : H →L[ℂ] H) (X : nuclearEndomorphisms H) :
+      hilbertTrace (left A X) = hilbertTrace (right X A) :=
+    spectralRestriction_cyclic A X
+  let Q : H →L[ℂ] H := 1 - P
+  let L : H →L[ℂ] H := 1 - M
+  have hsplit (X : nuclearEndomorphisms H) : X = right X Q + right X P := Subtype.ext (by
+    change X.val = X.val * (1 - P) + X.val * P
+    noncomm_ring)
+  have hPDQ : P * D * Q = 0 := by
+    change P * D * (1 - P) = 0
+    rw [mul_sub, mul_one, ← hPD, sub_self]
+  have hQDQ : Q * D * Q = D * Q := by
+    change (1 - P) * D * Q = D * Q
+    rw [sub_mul, one_mul, sub_mul, hPDQ, sub_zero]
+  let wall := right (right obs D) Q - right bare Q
+  have hwall : wall.val = M * (T - V) * D * Q := by
+    change obs.val * D * Q - bare.val * Q = _
+    rw [hobs, hbare]
+    change M * T * Q * D * Q - M * V * D * Q = _
+    calc
+      _ = M * T * (Q * D * Q) - M * V * D * Q := by noncomm_ring
+      _ = _ := by rw [hQDQ]; noncomm_ring
+  refine ⟨wall, hwall, ?_⟩
+  change hilbertTrace (left D obs) + hilbertTrace (left (M * G) dp) =
+    hilbertTrace bare + hilbertTrace wall + hilbertTrace (left (M * (G - V)) dp) -
+      hilbertTrace (left (L * (T - G) * Q) dp) -
+      hilbertTrace (left (L * D - D * L) gp)
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := H)
+  have hObsP : right (right obs D) P = left (M * T * Q) dp := Subtype.ext (by
+    change obs.val * D * P = (M * T * Q) * dp.val
+    rw [hobs, hdp]
+    change M * T * Q * D * P = M * T * Q * (D * P)
+    noncomm_ring)
+  have hBareP : right bare P = left (M * V) dp := Subtype.ext (by
+    change bare.val * P = (M * V) * dp.val
+    rw [hbare, hdp]
+    noncomm_ring)
+  have hBareQ : hilbertTrace (right bare Q) =
+      hilbertTrace bare - hilbertTrace (left (M * V) dp) := by
+    have hsum : hilbertTrace bare =
+        hilbertTrace (right bare Q) + hilbertTrace (right bare P) := by
+      rw [← htr _, ← htr _, ← htr _, ← map_add, ← hsplit bare]
+    rw [hBareP] at hsum
+    linear_combination - hsum
+  have hObsSplit : hilbertTrace (left D obs) =
+      hilbertTrace wall + hilbertTrace (right bare Q) +
+        hilbertTrace (left (M * T * Q) dp) := by
+    have hc : hilbertTrace (left D obs) = hilbertTrace (right obs D) :=
+      hcycle D obs
+    rw [hc, hsplit (right obs D), hObsP]
+    simp only [← htr, wall, map_add, map_sub]
+    ring
+  let all := left (T * Q) dp
+  have hright : right dp (T * Q) = 0 := Subtype.ext (by
+    change dp.val * (T * Q) = 0
+    rw [hdp, mul_assoc, ← mul_assoc P]
+    change D * (P * T * (1 - P)) = 0
+    rw [hPT, mul_zero])
+  have hall : hilbertTrace all = 0 := by
+    change hilbertTrace (left (T * Q) dp) = 0
+    rw [hcycle (T * Q) dp, hright, ← htr 0, map_zero]
+  have hOmitted : left (M * T * Q) dp =
+      all - left (L * (T - G) * Q) dp - left (L * G * Q) dp := Subtype.ext (by
+    change M * T * Q * dp.val =
+      T * Q * dp.val - (L * (T - G) * Q) * dp.val - (L * G * Q) * dp.val
+    dsimp only [L]
+    noncomm_ring)
+  have hMDiff : left (M * G) dp - left (M * V) dp = left (M * (G - V)) dp := Subtype.ext (by
+    change (M * G) * dp.val - (M * V) * dp.val = M * (G - V) * dp.val
+    noncomm_ring)
+  have hComm : left (L * G * Q) dp =
+      left (L * D) gp - right (left L gp) D := Subtype.ext (by
+    change (L * G * Q) * dp.val = (L * D) * gp.val - (L * gp.val) * D
+    rw [hdp, hgp]
+    calc
+      _ = L * (G * D) * P - L * G * (P * D * P) := by
+        dsimp only [Q]
+        noncomm_ring
+      _ = _ := by rw [← hPD, ← hDG]; noncomm_ring)
+  have hCommDiff : left (L * D) gp - left D (left L gp) =
+      left (L * D - D * L) gp := Subtype.ext (by
+    change (L * D) * gp.val - D * (L * gp.val) = (L * D - D * L) * gp.val
+    noncomm_ring)
+  have hCommTr : hilbertTrace (left (L * G * Q) dp) =
+      hilbertTrace (left (L * D - D * L) gp) := by
+    calc
+      _ = hilbertTrace (left (L * D) gp) - hilbertTrace (right (left L gp) D) := by
+        rw [hComm]
+        simp only [← htr, map_sub]
+      _ = hilbertTrace (left (L * D) gp - left D (left L gp)) := by
+        rw [← hcycle D (left L gp)]
+        simp only [← htr, map_sub]
+      _ = _ := congrArg hilbertTrace hCommDiff
+  have hm : hilbertTrace (left (M * G) dp) - hilbertTrace (left (M * V) dp) =
+      hilbertTrace (left (M * (G - V)) dp) := by
+    rw [← htr _, ← htr _, ← map_sub, htr, hMDiff]
+  rw [hObsSplit, hBareQ, hOmitted]
+  simp only [← htr, map_sub] at hm hall hCommTr ⊢
+  linear_combination hm + hall - hCommTr
+
+end ObservedSourceTransport
 
 end RiemannMasullo.Isolated
 
