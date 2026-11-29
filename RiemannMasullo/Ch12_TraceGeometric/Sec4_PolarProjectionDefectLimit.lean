@@ -38,25 +38,24 @@ namespace RiemannMasullo
 section PolarGeneral
 
 /-- Paper: Theorem 12.4.1.1, Step III, pp. 517–519. The polar-free projection defect as a full
-projection defect. Let `J : E → F`, `L : F → E`, `Pₛ` on `E` and `P₀` on `F`, a nuclear `A` on
-`F`, and `u₀ ∈ F` with `⟪u₀, J Pₛ f⟫ = 0` for all `f` and `A (P₀ - Q₀) = 0`, where
-`Q₀ = 1 - |u₀⟩⟨u₀|`. Then `tr ((J Pₛ - P₀ J) L A) = tr ((J Pₛ - J) L (A Q₀))`.
-The proof: `Q₀ (J Pₛ - J) = (J Pₛ - P₀ J) + (P₀ - Q₀) J`, and the trace of
-`(P₀ - Q₀) J L A` is the trace of `J L A (P₀ - Q₀) = 0` (`spectralRestriction_cyclic`). -/
-theorem hilbertTrace_polarDefect_eq_rankOneComplement
+projection defect. Let `J : E → F`, `L : F → E`, `Pₛ` on `E` and `P₀`, `Q₀` on `F`, and a nuclear
+`A` on `F`, with `Q₀ J Pₛ = J Pₛ` and `A (P₀ - Q₀) = 0`. Then
+`tr ((J Pₛ - P₀ J) L A) = tr ((J Pₛ - J) L (A Q₀))`. The proof:
+`Q₀ (J Pₛ - J) = (J Pₛ - P₀ J) + (P₀ - Q₀) J`, and the trace of `(P₀ - Q₀) J L A` is the trace of
+`J L A (P₀ - Q₀) = 0` (`spectralRestriction_cyclic`). It is used with `Q₀ = 1 - |u₀⟩⟨u₀|` for the
+unit vector `u₀` of the order-zero polar line. -/
+theorem hilbertTrace_polarDefect_eq_comp_complement
     {E F : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E] [CompleteSpace E]
     [NormedAddCommGroup F] [InnerProductSpace ℂ F] [CompleteSpace F]
-    (J : E →L[ℂ] F) (Lm : F →L[ℂ] E) (Ps : E →L[ℂ] E) (P0 : F →L[ℂ] F)
-    (A : nuclearEndomorphisms F) (u0 : F)
-    (hPs : ∀ f, ⟪u0, J (Ps f)⟫_ℂ = 0)
-    (hA : A.val * (P0 - ((1 : F →L[ℂ] F) - (innerSL ℂ u0).smulRight u0)) = 0) :
-    let Q0 : F →L[ℂ] F := 1 - (innerSL ℂ u0).smulRight u0
+    (J : E →L[ℂ] F) (Lm : F →L[ℂ] E) (Ps : E →L[ℂ] E) (P0 Q0 : F →L[ℂ] F)
+    (A : nuclearEndomorphisms F) (hQ : ∀ f, Q0 (J (Ps f)) = J (Ps f))
+    (hA : A.val * (P0 - Q0) = 0) :
     let D := (J.comp Ps - P0.comp J).comp Lm
     let D' := (J.comp Ps - J).comp Lm
     let A' : nuclearEndomorphisms F := ⟨A.val * Q0, mul_mem_nuclearEndomorphisms_right Q0 A⟩
     hilbertTrace ⟨D * A.val, mul_mem_nuclearEndomorphisms_left D A⟩ =
       hilbertTrace ⟨D' * A'.val, mul_mem_nuclearEndomorphisms_left D' A'⟩ := by
-  intro Q0 D D' A'
+  intro D D' A'
   obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := F)
   let X : nuclearEndomorphisms F := ⟨D' * A.val, mul_mem_nuclearEndomorphisms_left D' A⟩
   have h1 : (⟨D' * A'.val, mul_mem_nuclearEndomorphisms_left D' A'⟩ : nuclearEndomorphisms F) =
@@ -66,12 +65,9 @@ theorem hilbertTrace_polarDefect_eq_rankOneComplement
     rw [mul_assoc]
   have hQD : Q0 * D' = D + (P0 - Q0) * (J.comp Lm) := by
     ext x
-    have hx := hPs (Lm x)
-    simp only [Q0, D, D', ContinuousLinearMap.mul_apply, ContinuousLinearMap.sub_apply,
-      ContinuousLinearMap.add_apply, ContinuousLinearMap.comp_apply,
-      ContinuousLinearMap.one_apply, ContinuousLinearMap.smulRight_apply, innerSL_apply_apply,
-      map_sub]
-    rw [hx, zero_smul, sub_zero]
+    have hx := hQ (Lm x)
+    simp only [D, D', ContinuousLinearMap.mul_apply, ContinuousLinearMap.sub_apply,
+      ContinuousLinearMap.add_apply, ContinuousLinearMap.comp_apply, map_sub, hx]
     abel
   let Y : nuclearEndomorphisms F :=
     ⟨(J.comp Lm) * A.val, mul_mem_nuclearEndomorphisms_left (J.comp Lm) A⟩
@@ -93,6 +89,40 @@ theorem hilbertTrace_polarDefect_eq_rankOneComplement
     rw [h0, ← htr, map_zero]
   rw [h1, ← spectralRestriction_cyclic Q0 X, hsplit, ← htr (_ + _), map_add, htr, htr, hzero,
     add_zero]
+
+/-- Paper: Theorem 12.4.1.1, Step III, p. 517. The complement of the polar line kills the full band
+modulo its polar part: let `K ≤ V` be closed subspaces with `V = K ⊔ (V ⊓ Kᗮ)`, `P_K` the projection
+onto `K` and `Q = 1 - P_{V ⊓ Kᗮ}`. Then `(P_K - Q) f ∈ Vᗮ` for every `f`, and `Q k = k` for
+`k ∈ K`. -/
+theorem starProjection_sub_complementLine_mem_orthogonal
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (K V : Submodule ℂ H) [K.HasOrthogonalProjection] [(V ⊓ Kᗮ).HasOrthogonalProjection]
+    (hV : V = K ⊔ (V ⊓ Kᗮ)) (f : H) :
+    (K.starProjection - ((1 : H →L[ℂ] H) - (V ⊓ Kᗮ).starProjection)) f ∈ Vᗮ := by
+  set Ln : Submodule ℂ H := V ⊓ Kᗮ
+  have hLK : Ln ≤ Kᗮ := inf_le_right
+  have hKL : K ≤ Lnᗮ := by
+    intro k hk
+    exact (Submodule.mem_orthogonal' _ _).mpr fun l hl ↦
+      Submodule.inner_right_of_mem_orthogonal hk (hLK hl)
+  have heq : (K.starProjection - ((1 : H →L[ℂ] H) - Ln.starProjection)) f =
+      (K.starProjection f - f) + Ln.starProjection f := by
+    simp only [ContinuousLinearMap.sub_apply, ContinuousLinearMap.one_apply]
+    abel
+  suffices hmem : (K.starProjection - ((1 : H →L[ℂ] H) - Ln.starProjection)) f ∈ (K ⊔ Ln)ᗮ by
+    rwa [← hV] at hmem
+  rw [← Submodule.inf_orthogonal, heq]
+  refine ⟨Kᗮ.add_mem (by
+      rw [← neg_sub]
+      exact Kᗮ.neg_mem (K.sub_starProjection_mem_orthogonal f))
+    (hLK (Ln.starProjection_apply_mem f)), ?_⟩
+  have h1 : K.starProjection f ∈ Lnᗮ := hKL (K.starProjection_apply_mem f)
+  have h2 : Ln.starProjection f - f ∈ Lnᗮ := by
+    rw [← neg_sub]
+    exact Lnᗮ.neg_mem (Ln.sub_starProjection_mem_orthogonal f)
+  have h3 := Lnᗮ.add_mem h1 h2
+  rwa [show K.starProjection f + (Ln.starProjection f - f) =
+    K.starProjection f - f + Ln.starProjection f by abel] at h3
 
 /-- `√(x + y) ≤ √x + √y`. -/
 private theorem sqrt_add_le_sqrt_add_sqrt {x y : ℝ} (hx : 0 ≤ x) (hy : 0 ≤ y) :
@@ -1108,6 +1138,133 @@ theorem exists_halflineExponential_smoothApproximants :
   linarith
 
 end HalflineApproximants
+
+section ReflectedApproximants
+
+set_option quotPrecheck false
+
+variable {F : Type*} [Field F] [NumberField F]
+variable {S : Finset (IsDedekindDomain.HeightOneSpectrum (NumberField.RingOfIntegers F))}
+
+local notation "Jₛ" => SIdeleQuotient F S
+local notation "circleToComplex" => (⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ)
+local notation "chartₛ(" χ ")" =>
+  quasiCharacterNormTwist (G := Jₛ) (sIdeleQuotientNorm F S)
+    (isProperMap_sIdeleQuotientNorm F S).continuous ((circleToComplex).comp χ)
+local notation "phase(" χ ")" => fun ξ : ℝ ↦
+  sLocalRhoFactor (chartₛ(χ) ((1 / 2 : ℂ) - ((2 * Real.pi * ξ : ℝ) : ℂ) * Complex.I))
+
+/-- Paper: Theorem 12.4.1.1, Step III, pp. 517–519. Smooth compactly supported approximants of the
+normalized half-line exponential `e_a` with uniformly bounded reflected Peetre moments. For `U` as
+in `reflected_symm_ae_eq_fourierInv` and `s : ℝ` there is `C_ρ ≥ 0` such that for every `a` and
+`ε > 0` there is a compactly supported Schwartz `ρ` supported in `[a, ∞)` with `⟪e_a, ρ⟫ = 1`,
+`‖e_a - ρ‖² ≤ ε` and `∫ (1 + (t - a)²)^{(s+2)/2} ‖U* ρ (t)‖² dt ≤ C_ρ`. The approximant is the
+translate by `a` of `exists_halflineExponential_smoothApproximants`, and the moment bound is
+`reflected_symm_exists_integral_peetre_mul_sq_norm_le_of_bounds`. -/
+theorem exists_halflineExponential_reflectedApproximants (χ : PontryaginDual Jₛ)
+    (U : Lp ℂ 2 (volume : Measure ℝ) ≃ₗᵢ[ℂ] Lp ℂ 2 (volume : Measure ℝ))
+    (hU : ∀ v, ((𝓕 (U v) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase(χ) ξ) * ((𝓕 v : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) ξ)
+    (s : ℝ) :
+    ∃ Cρ, 0 ≤ Cρ ∧ ∀ (a ε : ℝ), 0 < ε → ∃ ρ : 𝓢(ℝ, ℂ), HasCompactSupport ρ ∧
+      tsupport ρ ⊆ Ici a ∧ ⟪normalizedHalflineExponentialL2 a, ρ.toLp 2 (volume : Measure ℝ)⟫_ℂ = 1 ∧
+      ‖normalizedHalflineExponentialL2 a - ρ.toLp 2 (volume : Measure ℝ)‖ ^ 2 ≤ ε ∧
+      Integrable (fun t ↦ (1 + (t - a) ^ 2) ^ ((s + 2) / 2) *
+        ‖(U.symm (ρ.toLp 2 (volume : Measure ℝ)) : ℝ → ℂ) t‖ ^ 2) ∧
+      (∫ t, (1 + (t - a) ^ 2) ^ ((s + 2) / 2) * ‖(U.symm (ρ.toLp 2 (volume : Measure ℝ)) : ℝ → ℂ) t‖ ^ 2) ≤ Cρ := by
+  obtain ⟨D, hD⟩ := exists_halflineExponential_smoothApproximants
+  obtain ⟨Cm, hCm0, hmom⟩ := reflected_symm_exists_integral_peetre_mul_sq_norm_le_of_bounds χ U hU s
+  set K : ℕ := ⌈(s + 2) / 2⌉₊
+  set Dmax : ℝ := ∑ i ∈ Finset.range (K + 1), |D i|
+  have hDmax (i : ℕ) (hi : i ≤ K) : D i ≤ Dmax :=
+    (le_abs_self _).trans (Finset.single_le_sum (f := fun i ↦ |D i|)
+      (fun _ _ ↦ abs_nonneg _) (Finset.mem_range.mpr (Nat.lt_succ_of_le hi)))
+  refine ⟨Cm * Dmax ^ 2, by positivity, fun a ε hε ↦ ?_⟩
+  obtain ⟨ρ₀, hc, hcs, h0, h1, h2, hi⟩ := hD ε hε
+  let ρf : ℝ → ℂ := fun y ↦ (ρ₀ (y - a) : ℂ)
+  have hρfc : ContDiff ℝ (∞ : ℕ∞ω) ρf :=
+    Complex.ofRealCLM.contDiff.comp (hc.comp (contDiff_id.sub contDiff_const))
+  have hρfs : HasCompactSupport ρf := by
+    have h : HasCompactSupport (fun y ↦ ρ₀ (y - a)) := by
+      have hcomp : (fun y ↦ ρ₀ (y - a)) = ρ₀ ∘ Homeomorph.subRight a := rfl
+      rw [hcomp]
+      exact hcs.comp_homeomorph _
+    exact h.comp_left Complex.ofReal_zero
+  let ρ : 𝓢(ℝ, ℂ) := hρfs.toSchwartzMap hρfc
+  have hρapp (y : ℝ) : ρ y = ρf y := rfl
+  have hρL : ((ρ.toLp 2 (volume : Measure ℝ) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume] ρf :=
+    SchwartzMap.coeFn_toLp ρ 2 volume
+  -- The translated half-line exponential.
+  have he (z : ℝ) : (Ici a).indicator (fun y : ℝ ↦ Real.exp ((a - y) / 2)) (z + a) =
+      (Ici (0 : ℝ)).indicator (fun y ↦ Real.exp (-y / 2)) z := by
+    by_cases hz : 0 ≤ z
+    · rw [indicator_of_mem (show z + a ∈ Ici a by simp [hz]),
+        indicator_of_mem (show z ∈ Ici (0 : ℝ) from hz)]
+      congr 1
+      ring
+    · rw [indicator_of_notMem (show z + a ∉ Ici a by simp; linarith),
+        indicator_of_notMem (show z ∉ Ici (0 : ℝ) from hz)]
+  have hshift (Fn : ℝ → ℂ) : ∫ y, Fn y = ∫ z, Fn (z + a) :=
+    (integral_add_right_eq_self Fn a).symm
+  refine ⟨ρ, hρfs, ?_, ?_, ?_, ?_⟩
+  · refine closure_minimal (fun y hy ↦ ?_) isClosed_Ici
+    by_contra hya
+    have hy' : y - a ≤ 0 := by simp only [mem_Ici, not_le] at hya; linarith
+    exact hy (by rw [hρapp]; simp only [ρf, h0 _ hy', Complex.ofReal_zero])
+  · obtain ⟨-, hin⟩ := normalizedHalflineExponentialL2_inner_spec a (ρ.toLp 2 (volume : Measure ℝ))
+    rw [hin, integral_congr_ae (hρL.mono fun y hy ↦ by rw [hy]), hshift]
+    simp only [ρf, add_sub_cancel_right, he]
+    rw [show (1 : ℂ) = ((1 : ℝ) : ℂ) by simp, ← h1, ← integral_complex_ofReal]
+    refine integral_congr_ae (Eventually.of_forall fun z ↦ ?_)
+    by_cases hz : 0 ≤ z
+    · simp only [indicator_of_mem (show z ∈ Ici (0 : ℝ) from hz), Complex.ofReal_mul]
+    · simp only [indicator_of_notMem (show z ∉ Ici (0 : ℝ) from hz),
+        h0 z (not_le.mp hz).le, Complex.ofReal_zero, mul_zero]
+  · rw [@norm_sq_eq_re_inner ℂ, MeasureTheory.L2.inner_def,
+      ← integral_re (L2.integrable_inner _ _)]
+    have hpt : (fun y ↦ RCLike.re (⟪(normalizedHalflineExponentialL2 a - ρ.toLp 2 (volume : Measure ℝ) :
+        Lp ℂ 2 (volume : Measure ℝ)) y, (normalizedHalflineExponentialL2 a - ρ.toLp 2 (volume : Measure ℝ) :
+          Lp ℂ 2 (volume : Measure ℝ)) y⟫_ℂ)) =ᵐ[volume]
+        fun y ↦ ((Ici a).indicator (fun y : ℝ ↦ Real.exp ((a - y) / 2)) y - ρ₀ (y - a)) ^ 2 := by
+      filter_upwards [Lp.coeFn_sub (normalizedHalflineExponentialL2 a) (ρ.toLp 2 (volume : Measure ℝ)),
+        normalizedHalflineExponentialL2_ae_eq a, hρL] with y h1' h2' h3'
+      rw [h1', Pi.sub_apply, h2', h3', inner_self_eq_norm_sq (𝕜 := ℂ)]
+      simp only [ρf, ← Complex.ofReal_sub, Complex.norm_real, Real.norm_eq_abs, sq_abs]
+    rw [integral_congr_ae hpt]
+    have h := hshift (fun y ↦ ((((Ici a).indicator (fun y : ℝ ↦ Real.exp ((a - y) / 2)) y -
+      ρ₀ (y - a)) ^ 2 : ℝ) : ℂ))
+    rw [integral_complex_ofReal, integral_complex_ofReal] at h
+    have h' := Complex.ofReal_injective h
+    rw [h']
+    simp only [add_sub_cancel_right, he]
+    exact h2
+  -- The moments.
+  have hφ : MemLp ρf 2 volume := ρ.memLp 2 volume
+  have hform (i : ℕ) : (fun y : ℝ ↦ y ^ i • ρf (y + a)) = fun y ↦ ((y ^ i * ρ₀ y : ℝ) : ℂ) := by
+    funext y
+    simp only [ρf, add_sub_cancel_right, Complex.real_smul, Complex.ofReal_mul,
+      Complex.ofReal_pow]
+  have hderiv (i : ℕ) : deriv (fun y : ℝ ↦ y ^ i • ρf (y + a)) =
+      fun y ↦ ((deriv (fun y ↦ y ^ i * ρ₀ y) y : ℝ) : ℂ) := by
+    rw [hform i]
+    funext y
+    exact deriv_ofReal_comp _ y
+  have hL : hφ.toLp ρf = ρ.toLp 2 (volume : Measure ℝ) := Lp.ext (hφ.coeFn_toLp.trans hρL.symm)
+  have key := hmom a Dmax ρf hφ (fun i _ ↦ by rw [hform i]; exact (hi i).1.ofReal)
+    (fun i _ ↦ by
+      rw [hform i]
+      exact Complex.ofRealCLM.differentiable.comp
+        (((contDiff_id.pow i).mul hc).differentiable (by simp)))
+    (fun i _ ↦ by rw [hderiv i]; exact (hi i).2.1.ofReal)
+    (fun i hiK ↦ by
+      have hpt (y : ℝ) : y ^ i • ρf (y + a) = ((y ^ i * ρ₀ y : ℝ) : ℂ) := congrFun (hform i) y
+      rw [hderiv i]
+      simp only [hpt, Complex.norm_real, Real.norm_eq_abs]
+      exact (hi i).2.2.trans (hDmax i hiK))
+  rw [hL] at key
+  exact key
+
+end ReflectedApproximants
 
 section PolarQuotient
 
