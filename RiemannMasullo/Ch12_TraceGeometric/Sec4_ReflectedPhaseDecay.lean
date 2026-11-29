@@ -2,6 +2,7 @@ module
 
 public import RiemannMasullo.Ch03_IdelicZeta.Sec3_RhoGrowth
 public import RiemannMasullo.ForMathlib.Analysis.Fourier.LogSymbolDecay
+public import RiemannMasullo.ForMathlib.Analysis.Fourier.LogSymbolMoments
 import Mathlib.Analysis.Calculus.Deriv.Star
 import RiemannMasullo.ForMathlib.Analysis.Fourier.PaleyWiener
 public import RiemannMasullo.ForMathlib.Analysis.SpecialFunctions.Gamma.ComplexRateIntegral
@@ -28,7 +29,7 @@ inputs of the cofinal projection comparison on #7354.
 @[expose] public noncomputable section
 
 open Complex Filter Function MeasureTheory Set
-open scoped FourierTransform ContDiff NNReal Topology SchwartzMap
+open scoped FourierTransform ContDiff NNReal ENNReal Topology SchwartzMap
 
 namespace RiemannMasullo
 
@@ -628,6 +629,39 @@ theorem reflected_symm_oneSidedGammaProfile_differentiable_rapidDecay (χ : Pont
       _ ≤ C₁ + C := by
           rw [mul_add]
           exact add_le_add (hC₁ t) (hC t)
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519, the reflected coordinates of the local trace.
+Weighted `L²` moments of `U* φ`. For `U` as in `reflected_symm_ae_eq_fourierInv` and each `j`
+there is a constant `B` such that, for every square-integrable `φ` whose moments `y ^ i φ(y)`,
+`i ≤ j`, are integrable and differentiable with integrable derivatives,
+`‖(2π t) ^ j (U* φ)(t)‖₂ ≤ B ∑_{i ≤ j} (‖y ^ i φ‖₁ + ‖(y ^ i φ)'‖₁)`.
+Only one derivative of `φ` enters, so the bound is uniform over inputs with steep monotone
+cutoffs, as for the rows `U*[b_N(y) h₂(u - y)]` of the cofinal projection comparison on #7354. -/
+theorem reflected_symm_exists_eLpNorm_pow_mul_le (χ : PontryaginDual Jₛ)
+    (U : Lp ℂ 2 (volume : Measure ℝ) ≃ₗᵢ[ℂ] Lp ℂ 2 (volume : Measure ℝ))
+    (hU : ∀ v, ((𝓕 (U v) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase(χ) ξ) * ((𝓕 v : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) ξ)
+    (j : ℕ) :
+    ∃ B : ℝ≥0∞, B ≠ ⊤ ∧ ∀ (φ : ℝ → ℂ) (hφ : MemLp φ 2 volume),
+      (∀ i ≤ j, Integrable (fun y : ℝ ↦ y ^ i • φ y)) →
+      (∀ i ≤ j, Differentiable ℝ (fun y : ℝ ↦ y ^ i • φ y)) →
+      (∀ i ≤ j, Integrable (deriv (fun y : ℝ ↦ y ^ i • φ y))) →
+      eLpNorm (fun t : ℝ ↦ ((2 * Real.pi * t : ℝ) : ℂ) ^ j *
+          ((U.symm (hφ.toLp φ) : Lp ℂ 2 (volume : Measure ℝ)) : ℝ → ℂ) t) 2 volume ≤
+        B * ∑ i ∈ Finset.range (j + 1), ENNReal.ofReal
+          ((∫ y, ‖y ^ i • φ y‖) + ∫ y, ‖deriv (fun y : ℝ ↦ y ^ i • φ y) y‖) := by
+  have hmb (k : ℕ) : ∃ C : ℝ, ∀ ξ, ‖iteratedDeriv k (phase(χ)) ξ‖ ≤
+      C * (1 + Real.log (2 + |ξ|)) ^ k := by
+    obtain ⟨C, -, hC⟩ := exists_norm_iteratedDeriv_criticalPhase_le (S := S) χ k
+    exact ⟨C, hC⟩
+  obtain ⟨B, hB, hmom⟩ := exists_eLpNorm_pow_mul_le_of_logSymbol (contDiff_criticalPhase χ) hmb j
+  refine ⟨B, hB, fun φ hφ hφi hφd hφd' ↦ hmom _ φ hφi hφd hφd' ?_⟩
+  have hφ1 : Integrable φ := by simpa using hφi 0 (Nat.zero_le _)
+  have h1 := hU (U.symm (hφ.toLp φ))
+  rw [U.apply_symm_apply] at h1
+  have h2 := (reflected_fourier_L2_ae hφ1 hφ).1
+  filter_upwards [h1, h2] with ξ h1 h2
+  rw [h2, h1, ← mul_assoc, criticalPhase_mul_star, one_mul]
 
 end TatePhase
 
