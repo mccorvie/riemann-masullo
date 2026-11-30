@@ -2,6 +2,7 @@ module
 
 public import Mathlib.Analysis.Fourier.LpSpace
 public import RiemannMasullo.Ch12_TraceGeometric.Sec4_IntrinsicPhaseCrossing
+public import RiemannMasullo.Ch12_TraceGeometric.Sec4_ReflectedPolarVector
 import Mathlib.MeasureTheory.Group.Integral
 import Mathlib.MeasureTheory.Group.Prod
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
@@ -940,6 +941,93 @@ theorem exists_sLocal_unregularizedPhaseTrace_orderZero
   obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := FlatL2)
   change hilbertTrace (A - H) = _
   rw [← htr, map_sub, htr, htr, hTraceH, sub_zero, hTraceA]
+
+/-- Paper: Theorem 12.4.1.1, Steps II–III, pp. 515–519.
+Reconstruction: In the principal flat phase model, remove the normalized
+half-line exponential from the conjugated projection. The centered relative
+operator remains nuclear and its trace loses the exponential autocorrelation
+pairing with the convolution test. -/
+theorem exists_sLocal_unregularizedPrincipalPolarCorrectedPhaseTrace_orderZero
+    (h : 𝓢(ℝ, ℂ)) :
+    let χ : PontryaginDual Jₛ := 1
+    let phase := Phase(χ)
+    let hFourier : 𝓢(ℝ, ℂ) := 𝓕 h
+    let e (x : ℝ) : ℝ := if 0 ≤ x then 1 else 0
+    let r := normalizedHalflineExponentialL2 0
+    let Q : FlatOp := (innerSL ℂ r).smulRight r
+    ∃ (Ch E U V : FlatOp) (D : nuclearEndomorphisms FlatL2),
+      (∀ v : FlatL2, (Ch v : ℝ → ℂ) =ᵐ[volume] fun x ↦ ∫ y, h (x - y) * v y) ∧
+      (∀ v : FlatL2, (E v : ℝ → ℂ) =ᵐ[volume] fun x ↦ (e x : ℂ) * v x) ∧
+      U.adjoint = V ∧ U * V = 1 ∧ V * U = 1 ∧
+      (∀ v : FlatL2, (F₂ (U v) : ℝ → ℂ) =ᵐ[volume]
+        fun ξ ↦ star (phase ξ) * F₂ v ξ) ∧
+      E r = r ∧ D.val = Ch * (V * (E - Q) * U - E) ∧
+      hilbertTrace D = (2 * (Real.pi : ℂ) * Complex.I)⁻¹ *
+        (∫ ξ : ℝ, hFourier ξ * (deriv phase ξ * star (phase ξ))) -
+        ∫ t : ℝ, h t * (Real.exp (-|t| / 2) : ℂ) := by
+  intro χ phase hFourier e r Q
+  obtain ⟨Ch, E, U, V, D, hCh, hE, hAdj, hUV, hVU, hU, hD, hTrace⟩ :=
+    exists_sLocal_unregularizedPhaseTrace_orderZero χ h
+  have hEr : E r = r := by
+    apply Lp.ext
+    filter_upwards [hE r, normalizedHalflineExponentialL2_ae_zero_lt 0] with x hx hzero
+    rw [hx]
+    by_cases hx₀ : 0 ≤ x
+    · simp [hx₀]
+    · change x < 0 → r x = 0 at hzero
+      simp [hx₀, hzero (lt_of_not_ge hx₀)]
+  obtain ⟨C, hCF, hC⟩ := exists_flatSchwartzConvolution_ae h
+  have hEq : Ch = C := by
+    apply ContinuousLinearMap.ext
+    intro v
+    exact Lp.ext ((hCh v).trans (hC v).symm)
+  have hChF : FlatL2FourierMultiplierRep Ch (𝓕 h : 𝓢(ℝ, ℂ)) := hEq.symm ▸ hCF
+  have hUF : FlatL2FourierMultiplierRep U (fun ξ ↦ star (phase ξ)) := hU
+  have hComm : U * Ch = Ch * U :=
+    (hUF.mul hChF).eq_operator
+      ((hChF.mul hUF).congr_symbol (ae_of_all _ fun ξ ↦ mul_comm _ _))
+  have hConjugate : U * Ch * V = Ch := by rw [hComm, mul_assoc, hUV, mul_one]
+  let φ := (innerSL ℂ r).comp U
+  let R : nuclearEndomorphisms FlatL2 :=
+    ⟨φ.smulRight (Ch (V r)), smulRight_mem_nuclearEndomorphisms φ (Ch (V r))⟩
+  have hR : R.val = Ch * (V * Q * U) := by
+    apply ContinuousLinearMap.ext
+    intro v
+    change inner ℂ r (U v) • Ch (V r) = Ch (V (inner ℂ r (U v) • r))
+    rw [map_smul, map_smul]
+  let rFun (x : ℝ) : ℂ :=
+    Complex.ofReal ((Ici (0 : ℝ)).indicator (fun z : ℝ ↦ Real.exp ((0 - z) / 2)) x)
+  have hPair : inner ℂ r (Ch r) = ∫ t : ℝ, h t * (Real.exp (-|t| / 2) : ℂ) := by
+    calc
+      _ = ∫ x, rFun x * Ch r x := (normalizedHalflineExponentialL2_inner_spec 0 (Ch r)).2
+      _ = ∫ x, rFun x * (∫ t, h t * rFun (x - t)) := by
+        apply integral_congr_ae
+        filter_upwards [hCh r] with x hx
+        rw [hx]
+        congr 1
+        calc
+          (∫ y, h (x - y) * r y) = ∫ y, h (x - y) * rFun y := by
+            apply integral_congr_ae
+            filter_upwards [normalizedHalflineExponentialL2_ae_eq 0] with y hy
+            change r y = rFun y at hy
+            rw [hy]
+          _ = _ := by
+            simpa only [sub_sub_self] using
+              integral_sub_left_eq_self (fun t ↦ h t * rFun (x - t)) volume x
+      _ = _ := integral_normalizedHalflineExponential_convolution_pairing 0 h h.integrable
+  have hTraceR : hilbertTrace R = ∫ t : ℝ, h t * (Real.exp (-|t| / 2) : ℂ) := by
+    calc
+      _ = φ (Ch (V r)) := hilbertTrace_smulRight _ _
+      _ = inner ℂ r (Ch r) := by
+        change inner ℂ r ((U * Ch * V) r) = _
+        rw [hConjugate]
+      _ = _ := hPair
+  refine ⟨Ch, E, U, V, D - R, hCh, hE, hAdj, hUV, hVU, hU, hEr, ?_, ?_⟩
+  · change D.val - R.val = _
+    rw [hD, hR]
+    noncomm_ring
+  · obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := FlatL2)
+    rw [← htr, map_sub, htr, htr, hTrace, hTraceR]
 
 end IntrinsicPhaseOperatorTrace
 
