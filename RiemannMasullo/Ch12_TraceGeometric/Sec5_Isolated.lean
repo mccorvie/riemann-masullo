@@ -19,14 +19,21 @@ import Mathlib.MeasureTheory.Function.ContinuousMapDense
 import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import Mathlib.NumberTheory.ArithmeticFunction.VonMangoldt
+import Mathlib.Topology.Algebra.IsOpenUnits
 import Mathlib.Tactic.Abel
 import RiemannMasullo.AppA_AlgebraicNT.Sec2b
+import RiemannMasullo.AppA_AlgebraicNT.Sec3
+import RiemannMasullo.AppB_AnalyticNT.Sec4b
 import RiemannMasullo.AppC_LCTVS.Sec3a_DenseIntertwinerTrace
 import RiemannMasullo.AppC_LCTVS.Sec3a_part2
 import RiemannMasullo.AppC_LCTVS.Sec3b_HilbertSchmidtProduct
+import RiemannMasullo.AppD_SchwartzBruhat.Sec1c
 import RiemannMasullo.AppD_SchwartzBruhat.Sec1d
+import RiemannMasullo.Ch03_IdelicZeta.Sec3
+import RiemannMasullo.Ch10_TraceSpectral.Sec1
 import RiemannMasullo.Ch10_TraceSpectral.Sec4a
 import RiemannMasullo.Ch11_ShellStructure.Sec3_Indentation
+import RiemannMasullo.Ch12_TraceGeometric.Sec4
 import RiemannMasullo.Ch12_TraceGeometric.Sec5_SharpOrbitalDiagonal
 import RiemannMasullo.ForMathlib.Analysis.Complex.ExpSumUniqueness
 import RiemannMasullo.ForMathlib.Analysis.Meromorphic.VerticalStripZeros
@@ -1201,6 +1208,318 @@ theorem sLocalThetaToGlobal_cutoff_defect_eq_mask_commutators
   exact (sLocalThetaFourier_toGlobal hgood x).symm
 
 end SemilocalCutoffTransport
+
+section SemilocalCutoffTestAction
+
+open Classical Function IsDedekindDomain MeasureTheory NumberField Set
+open scoped ENNReal NNReal NumberField.AdeleRing
+
+set_option maxSynthPendingDepth 8
+
+variable {F : Type*} [Field F] [NumberField F]
+  {S : Finset (HeightOneSpectrum (𝓞 F))}
+
+attribute [local instance] instSAdeleMeasurableSpaceSec1
+  instSIdeleLocallyCompactSec1 instFiniteCompletionUnitsLocallyCompactSec4b instSIdeleT2Sec4
+
+local notation "Aₛ" => SAdeleRing F S
+local notation "Iₛ" => (SAdeleRing F S)ˣ
+local notation "Hₛ" => sProjectedDiagonal F S
+local notation "νₛ" => sAdditiveTamagawaMeasure F S
+local notation "μₛ" => sMultiplicativeTamagawaMeasure F S
+local notation "ψₛ" => sAdeleStandardCharacter F S
+local notation "fourierₛ" => tamagawaFourier νₛ ψₛ
+local notation "testₛ" => SchwartzBruhat (Multiplicative Aₛ)
+local notation "testAt(" f "," x ")" => (f : testₛ) (Multiplicative.ofAdd x)
+local notation "modS(" x ")" => ((∏ w : InfinitePlace F, ‖(x : Aₛ).1 w‖ ^ w.mult) *
+  ∏ v : S, ‖(x : Aₛ).2 v‖)
+local notation "normS(" x ")" => (((sIdeleNorm F S x).val : ℝ))
+
+private theorem boundedCutoff_additiveHaar : (νₛ).IsAddHaarMeasure := by
+  let (v : S) : ProperSpace (v.val.adicCompletion F) := properSpace_adicCompletion v.val
+  let (w : InfinitePlace F) : SecondCountableTopology w.Completion :=
+    (InfinitePlace.Completion.isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
+  let (w : InfinitePlace F) : MeasurableSpace w.Completion := borel _
+  let (v : S) : MeasurableSpace (v.val.adicCompletion F) := borel _
+  let (w : InfinitePlace F) : BorelSpace w.Completion := ⟨rfl⟩
+  let (v : S) : BorelSpace (v.val.adicCompletion F) := ⟨rfl⟩
+  let (w : InfinitePlace F) : (infiniteLocalAdditiveTamagawaMeasure F w).IsAddHaarMeasure :=
+    infiniteLocalAdditiveTamagawaMeasure_haar F w
+  let (v : S) : (finiteLocalAdditiveTamagawaMeasure F v.val).IsAddHaarMeasure :=
+    finiteLocalAdditiveTamagawaMeasure_isAddHaar F v.val
+  let : (Measure.pi (infiniteLocalAdditiveTamagawaMeasure F)).IsAddHaarMeasure :=
+    Measure.pi.isAddHaarMeasure _
+  let : (Measure.pi (fun v : S ↦ finiteLocalAdditiveTamagawaMeasure F v.val)).IsAddHaarMeasure :=
+    Measure.pi.isAddHaarMeasure _
+  exact Measure.prod.instIsAddHaarMeasure _ _
+
+private theorem boundedCutoff_integral_units (a : Aₛ → ℂ)
+    (ha : ∀ t, t ∉ range (Units.val : Iₛ → Aₛ) → a t = 0) :
+    (∫ t : Iₛ, (normS(t) : ℂ) * a t.val ∂μₛ) =
+      (sLocalTraceMeasureFactor S : ℂ) * ∫ t, a t ∂νₛ := by
+  have : BorelSpace Aₛ := sAdeleRing_borelSpace
+  have : BorelSpace Iₛ := sIdeleGroup_borelSpace
+  have ho : Topology.IsOpenEmbedding (Units.val : Iₛ → Aₛ) := IsOpenUnits.isOpenEmbedding_unitsVal
+    (M := ((w : InfinitePlace F) → w.Completion) × ((v : S) → v.val.adicCompletion F))
+  let n (t : Aₛ) := modS(t)
+  have hn (t : Iₛ) : normS(t) = n t.val := by simp [n, sIdeleNorm, Units.coe_prod]
+  have hm : Continuous n := by
+    unfold n
+    exact (continuous_finsetProd _ fun w _ ↦
+      (((continuous_apply w).comp continuous_fst).norm.pow _)).mul
+      (continuous_finsetProd _ fun v _ ↦ ((continuous_apply v).comp continuous_snd).norm)
+  let c := sLocalTraceMeasureFactor (F := F) S
+  have hc : 0 ≤ c := by
+    apply Finset.prod_nonneg
+    intro v _
+    have hv : (1 : ℝ) < v.asIdeal.absNorm := by exact_mod_cast HeightOneSpectrum.one_lt_absNorm v
+    exact div_nonneg (Nat.cast_nonneg _) (sub_nonneg.mpr hv.le)
+  let d (t : Aₛ) := ENNReal.ofReal (c / n t)
+  have hd : Measurable d := (measurable_const.div hm.measurable).ennreal_ofReal
+  simp_rw [hn]
+  rw [← ho.measurableEmbedding.integral_map (μ := μₛ) (fun t ↦ (n t : ℂ) * a t),
+    sLocalTrace_measure_density]
+  change (∫ t, (n t : ℂ) * a t ∂((νₛ).restrict _).withDensity d) = _
+  rw [integral_withDensity_eq_integral_toReal_smul hd (ae_of_all _ fun _ ↦ ENNReal.ofReal_lt_top)]
+  rw [← setIntegral_eq_integral_of_forall_compl_eq_zero ha, ← integral_const_mul]
+  apply integral_congr_ae
+  apply (ae_restrict_iff' ho.isOpen_range.measurableSet).2
+  apply ae_of_all
+  rintro _ ⟨t, rfl⟩
+  have hpos : 0 < n t.val := (hn t) ▸ NNReal.coe_pos.mpr (Units.zero_lt (sIdeleNorm F S t))
+  simp only [d, ENNReal.toReal_ofReal (div_nonneg hc hpos.le), Complex.real_smul,
+    Complex.ofReal_div]
+  change (c : ℂ) / _ * (_ * _) = (c : ℂ) * _
+  field_simp [Complex.ofReal_ne_zero.mpr hpos.ne']
+
+private theorem boundedCutoff_diagonal_frequency (f : BruhatCompactSupport Iₛ) (x : Iₛ) (u : Aₛ) :
+    sLocalTraceDilationKernel f (fun z ↦ (ψₛ ((z - x.val) * u) : ℂ)) x.val =
+      (sLocalTraceMeasureFactor S : ℂ) * fourierₛ (sLocalTraceEta f (1 : Hₛ)) (-(x.val * u)) := by
+  have : BorelSpace Aₛ := sAdeleRing_borelSpace
+  have : BorelSpace Iₛ := sIdeleGroup_borelSpace
+  let : (νₛ).IsAddHaarMeasure := boundedCutoff_additiveHaar
+  let : (μₛ).Regular := sMultiplicativeTamagawaMeasure_regular
+  let : (μₛ).IsHaarMeasure := sMultiplicativeTamagawaMeasure_isHaarMeasure
+  let (v : S) : ProperSpace (v.val.adicCompletion F) := properSpace_adicCompletion v.val
+  let (w : InfinitePlace F) : SecondCountableTopology w.Completion :=
+    (InfinitePlace.Completion.isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
+  let : SecondCountableTopology Aₛ := inferInstanceAs (SecondCountableTopology
+    (((w : InfinitePlace F) → w.Completion) × ((v : S) → v.val.adicCompletion F)))
+  let : SecondCountableTopology Iₛ := (sIdeleGroup_description F S).1.secondCountableTopology
+  let : T2Space Aₛ := inferInstanceAs (T2Space
+    (((w : InfinitePlace F) → w.Completion) × ((v : S) → v.val.adicCompletion F)))
+  let : LocallyCompactSpace Aₛ := inferInstanceAs (LocallyCompactSpace
+    (((w : InfinitePlace F) → w.Completion) × ((v : S) → v.val.adicCompletion F)))
+  obtain ⟨e, he, -⟩ := sAdditiveTamagawaMeasure_selfDual F S
+  let char := e (Multiplicative.ofAdd (1 : Aₛ))
+  have hchar (z : Aₛ) : char (Multiplicative.ofAdd z) = ψₛ z := by
+    simpa only [one_mul] using he 1 z
+  have hneg (z : Aₛ) : star (ψₛ (-z) : ℂ) = (ψₛ z : ℂ) := by
+    rw [← hchar, ofAdd_neg, map_inv, Circle.coe_inv_eq_conj,
+      ← Complex.star_def, star_star, hchar]
+  let k (z : Aₛ) := sLocalTraceEta f (1 : Hₛ) z * (ψₛ (z * (x.val * u)) : ℂ)
+  let j (t : Iₛ) := (normS(t) : ℂ) * k (t.val - 1)
+  have hj (g : Iₛ) : j g⁻¹ = f.val g / (Real.sqrt (normS(g)) : ℂ) *
+      (ψₛ (((g⁻¹).val * x.val - x.val) * u) : ℂ) := by
+    have ht (t : Iₛ) : (1 : Aₛ) + (t.val - 1) = t.val := by abel
+    simp only [j, k, sLocalTraceEta, ht, Units.val_injective.extend_apply,
+      Subgroup.coe_one, inv_one, one_mul, inv_inv, map_inv, Units.val_inv_eq_inv_val,
+      NNReal.coe_inv, Real.sqrt_inv, Complex.ofReal_inv, div_inv_eq_mul]
+    rw [show ((g⁻¹).val - 1) * (x.val * u) = ((g⁻¹).val * x.val - x.val) * u by ring]
+    have hs : (Real.sqrt (normS(g)) : ℂ) ^ 2 = (normS(g) : ℂ) := by
+      exact_mod_cast Real.sq_sqrt (NNReal.coe_nonneg _)
+    rw [← hs]
+    have hne : (Real.sqrt (normS(g)) : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr
+      (Real.sqrt_pos.mpr (NNReal.coe_pos.mpr (Units.zero_lt _))).ne'
+    field_simp [hne]
+  unfold sLocalTraceDilationKernel
+  simp_rw [← hj]
+  rw [integral_inv_eq_self j μₛ]
+  change (∫ t : Iₛ, (normS(t) : ℂ) * k (t.val - 1) ∂μₛ) = _
+  rw [boundedCutoff_integral_units (fun t ↦ k (t - 1)) (by
+    intro t ht
+    simp [k, sLocalTraceEta, show (1 : Aₛ) + (t - 1) = t by abel, Function.extend_apply' _ _ _ ht]),
+    integral_sub_right_eq_self]
+  unfold tamagawaFourier
+  simp only [mul_neg, hneg, k]
+
+/-- Paper: Step II, p. 517. Pairing the semilocal cutoff kernel with an additive
+Schwartz–Bruhat test gives the Fourier gate followed by dilation and spatial
+multiplication. The frequency symbol can be bounded and measurable. -/
+theorem integrable_sLocalTraceCutoffKernel_test_and_eq_bounded
+    (f : BruhatCompactSupport Iₛ) (ρ : Iₛ → ℂ) (b : Aₛ → ℂ)
+    (hb : Measurable b) {C : ℝ} (hC : ∀ u, ‖b u‖ ≤ C)
+    (x : Iₛ) (φ : testₛ) :
+    let k (y : Aₛ) := sLocalTraceCutoffKernel f ρ b x y * testAt(φ, y)
+    Integrable k νₛ ∧ (∫ y, k y ∂νₛ) =
+      ρ x * sLocalTraceDilationKernel f (sLocalTraceFourierCutoff b φ) x.val := by
+  classical
+  have : BorelSpace Aₛ := sAdeleRing_borelSpace
+  have : BorelSpace Iₛ := sIdeleGroup_borelSpace
+  let : (νₛ).IsAddHaarMeasure := boundedCutoff_additiveHaar
+  let : (μₛ).IsHaarMeasure := sMultiplicativeTamagawaMeasure_isHaarMeasure
+  let (v : S) : ProperSpace (v.val.adicCompletion F) := properSpace_adicCompletion v.val
+  let (v : S) : LocallyCompactSpace (v.val.adicCompletion F) := locallyCompactSpace_adicCompletion _
+  let (w : InfinitePlace F) : SecondCountableTopology w.Completion :=
+    (InfinitePlace.Completion.isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
+  let : SecondCountableTopology Aₛ := inferInstanceAs (SecondCountableTopology
+    (((w : InfinitePlace F) → w.Completion) × ((v : S) → v.val.adicCompletion F)))
+  let : SecondCountableTopology Iₛ := (sIdeleGroup_description F S).1.secondCountableTopology
+  let : T2Space Aₛ := inferInstanceAs (T2Space
+    (((w : InfinitePlace F) → w.Completion) × ((v : S) → v.val.adicCompletion F)))
+  let : LocallyCompactSpace Aₛ := inferInstanceAs (LocallyCompactSpace
+    (((w : InfinitePlace F) → w.Completion) × ((v : S) → v.val.adicCompletion F)))
+  let : LocallyCompactSpace Iₛ := (sIdeleGroup_description F S).2.2.1
+  let G := Multiplicative Aₛ
+  let ν : Measure G := νₛ
+  have hν : (νₛ).IsAddHaarMeasure := boundedCutoff_additiveHaar
+  let : ν.IsHaarMeasure :=
+    { toIsFiniteMeasureOnCompacts := hν.toIsFiniteMeasureOnCompacts
+      toIsOpenPosMeasure := hν.toIsOpenPosMeasure
+      map_mul_left_eq_self := fun y ↦ hν.map_add_left_eq_self y.toAdd }
+  let : T2Space G := inferInstanceAs (T2Space Aₛ)
+  let : LocallyCompactSpace G := inferInstanceAs (LocallyCompactSpace Aₛ)
+  let : BorelSpace G := sAdeleRing_borelSpace
+  obtain ⟨e, he, -⟩ := sAdditiveTamagawaMeasure_selfDual F S
+  let char := e (Multiplicative.ofAdd (1 : Aₛ))
+  let p (z : Aₛ) : ℂ := ψₛ z
+  have hp (z : Aₛ) : char (Multiplicative.ofAdd z) = ψₛ z := by
+    simpa only [one_mul] using he 1 z
+  have hpadd (v w : Aₛ) : p (v + w) = p v * p w := by
+    simp only [p, ← hp, ofAdd_add, map_mul, Circle.coe_mul]
+  have hpstar (v : Aₛ) : star (p (-v)) = p v := by
+    rw [show p (-v) = (ψₛ (-v) : ℂ) from rfl, ← hp, ofAdd_neg, map_inv,
+      Circle.coe_inv_eq_conj, ← Complex.star_def, star_star, hp]
+  have hpnorm (v : Aₛ) : ‖p v‖ = 1 := Circle.norm_coe _
+  have hpcont : Continuous p := by
+    dsimp [p]
+    simp_rw [← hp]
+    exact continuous_subtype_val.comp ((map_continuous char).comp continuous_ofAdd)
+  let φ0 (y : Aₛ) := testAt(φ, y)
+  let φhat (u : Aₛ) := testAt(sAdeleSchwartzFourier φ, u)
+  have hφ0 : Integrable φ0 νₛ := SchwartzBruhat.integrable ν φ
+  have hφhat : Integrable φhat νₛ := SchwartzBruhat.integrable ν (sAdeleSchwartzFourier φ)
+  have hFourier (u : Aₛ) : φhat u = ∫ y, φ0 y * star (p (y * u)) ∂νₛ := rfl
+  let ω (g : Iₛ) := f.val g / (Real.sqrt (normS(g)) : ℂ)
+  have hω : Integrable ω μₛ := (sLocalTraceDilationKernel_apply_zero f 0).1
+  let Φ (u : Aₛ) :=
+    sLocalTraceDilationKernel f (fun z ↦ p ((z - x.val) * u)) x.val
+  have hΦ : Integrable Φ νₛ := by
+    have h := (sLocalTraceCutoffKernel_skew f (fun _ ↦ 1) (fun _ ↦ 1)
+      measurable_const ⟨1, fun _ ↦ norm_one.le⟩ (fun _ ↦ rfl) (1 : Hₛ) (-x)).1
+    have hm : Integrable (fun u ↦ fourierₛ (sLocalTraceEta f (1 : Hₛ)) (-(x.val * u))) νₛ := by
+      simpa only [one_mul, Units.val_neg, neg_mul] using h
+    simpa only [Φ, p, boundedCutoff_diagonal_frequency] using hm.const_mul (sLocalTraceMeasureFactor S : ℂ)
+  have hPhase (z y u : Aₛ) :
+      p ((z - y) * u) = p ((z - x.val) * u) * p ((x.val - y) * u) := by
+    rw [← hpadd]
+    congr 1
+    ring
+  have hK (y : Aₛ) : sLocalTraceCutoffKernel f ρ b x y =
+      ρ x * ∫ u, (b u * Φ u) * p ((x.val - y) * u) ∂νₛ := by
+    unfold sLocalTraceCutoffKernel
+    congr 1
+    apply integral_congr_ae
+    apply ae_of_all
+    intro u
+    change b u * sLocalTraceDilationKernel f (fun z ↦ p ((z - y) * u)) x.val =
+      (b u * Φ u) * p ((x.val - y) * u)
+    rw [mul_assoc]
+    congr 1
+    simp only [Φ, sLocalTraceDilationKernel]
+    rw [← integral_mul_const]
+    apply integral_congr_ae
+    apply ae_of_all
+    intro g
+    change ω g * p (((g⁻¹).val * x.val - y) * u) =
+      (ω g * p (((g⁻¹).val * x.val - x.val) * u)) * p ((x.val - y) * u)
+    rw [hPhase, mul_assoc]
+  let U (u y : Aₛ) := (b u * Φ u) * φ0 y * p ((x.val - y) * u)
+  have hbΦ : Integrable (fun u ↦ b u * Φ u) νₛ :=
+    hΦ.bdd_mul hb.aestronglyMeasurable (ae_of_all _ hC)
+  have hU : Integrable (uncurry U) ((νₛ).prod νₛ) := by
+    have hp' : Continuous fun q : Aₛ × Aₛ ↦ p ((x.val - q.2) * q.1) :=
+      hpcont.comp ((continuous_const.sub continuous_snd).mul continuous_fst)
+    exact (hbΦ.mul_prod hφ0).mul_bdd hp'.aestronglyMeasurable
+      (ae_of_all _ fun q ↦ (hpnorm _).le)
+  have hApply (y : Aₛ) : sLocalTraceCutoffKernel f ρ b x y * φ0 y =
+      ρ x * ∫ u, U u y ∂νₛ := by
+    rw [hK, mul_assoc, ← integral_mul_const]
+    congr 1
+    apply integral_congr_ae
+    exact ae_of_all _ fun u ↦ by dsimp [U]; ring
+  have hApplyInt : Integrable (fun y ↦ sLocalTraceCutoffKernel f ρ b x y * φ0 y) νₛ :=
+    ((hU.integral_prod_right).const_mul (ρ x)).congr (ae_of_all _ fun y ↦ (hApply y).symm)
+  have hInner (u : Aₛ) : (∫ y, U u y ∂νₛ) = (b u * Φ u * p (x.val * u)) * φhat u := by
+    rw [hFourier, ← integral_const_mul]
+    apply integral_congr_ae
+    apply ae_of_all
+    intro y
+    have hxy : p ((x.val - y) * u) = p (x.val * u) * star (p (y * u)) := by
+      rw [sub_mul, sub_eq_add_neg, hpadd, ← hpstar (-(y * u)), neg_neg]
+    dsimp [U]
+    rw [hxy]
+    ac_rfl
+  let L (u : Aₛ) (g : Iₛ) :=
+    (b u * φhat u) * ω g * p (((g⁻¹).val * x.val) * u)
+  have hbφhat : Integrable (fun u ↦ b u * φhat u) νₛ :=
+    hφhat.bdd_mul hb.aestronglyMeasurable (ae_of_all _ hC)
+  have hL : Integrable (uncurry L) ((νₛ).prod μₛ) := by
+    have hp' : Continuous fun q : Aₛ × Iₛ ↦ p (((q.2⁻¹).val * x.val) * q.1) :=
+      hpcont.comp (((Units.continuous_val.comp continuous_snd.inv).mul continuous_const).mul
+        continuous_fst)
+    exact (hbφhat.mul_prod hω).mul_bdd hp'.aestronglyMeasurable
+      (ae_of_all _ fun q ↦ (hpnorm _).le)
+  have hΦ' (u : Aₛ) : Φ u * p (x.val * u) =
+      ∫ g : Iₛ, ω g * p (((g⁻¹).val * x.val) * u) ∂μₛ := by
+    change (∫ g : Iₛ, ω g * p (((g⁻¹).val * x.val - x.val) * u) ∂μₛ) *
+      p (x.val * u) = _
+    rw [← integral_mul_const]
+    apply integral_congr_ae
+    apply ae_of_all
+    intro g
+    change (ω g * p (((g⁻¹).val * x.val - x.val) * u)) * p (x.val * u) =
+      ω g * p (((g⁻¹).val * x.val) * u)
+    rw [mul_assoc, ← hpadd]
+    congr 2
+    ring
+  have hMiddle (u : Aₛ) : (b u * Φ u * p (x.val * u)) * φhat u = ∫ g, L u g ∂μₛ := by
+    calc
+      _ = (b u * φhat u) * (Φ u * p (x.val * u)) := by ring
+      _ = _ := by
+        rw [hΦ', ← integral_const_mul]
+        apply integral_congr_ae
+        exact ae_of_all _ fun g ↦ by dsimp [L]; ring
+  have hLast (g : Iₛ) : (∫ u, L u g ∂νₛ) =
+      ω g * sLocalTraceFourierCutoff b φ ((g⁻¹).val * x.val) := by
+    unfold sLocalTraceFourierCutoff tamagawaFourier
+    rw [← integral_const_mul]
+    apply integral_congr_ae
+    apply ae_of_all
+    intro u
+    change (b u * φhat u) * ω g * p (((g⁻¹).val * x.val) * u) =
+      ω g * ((b u * φhat u) * star (p (u * -((g⁻¹).val * x.val))))
+    rw [mul_neg, hpstar, mul_comm u ((g⁻¹).val * x.val)]
+    ring
+  refine ⟨hApplyInt, ?_⟩
+  change (∫ y, sLocalTraceCutoffKernel f ρ b x y * φ0 y ∂νₛ) =
+    ρ x * sLocalTraceDilationKernel f (sLocalTraceFourierCutoff b φ) x.val
+  have hIntegrate :
+      (∫ y, sLocalTraceCutoffKernel f ρ b x y * φ0 y ∂νₛ) =
+        ρ x * ∫ y, ∫ u, U u y ∂νₛ ∂νₛ := by
+    rw [← integral_const_mul]
+    exact integral_congr_ae (ae_of_all _ hApply)
+  rw [hIntegrate]
+  congr 1
+  calc
+    (∫ y, ∫ u, U u y ∂νₛ ∂νₛ) = ∫ u, ∫ y, U u y ∂νₛ ∂νₛ :=
+      (integral_integral_swap hU).symm
+    _ = ∫ u, ∫ g, L u g ∂μₛ ∂νₛ := by simp only [hInner, hMiddle]
+    _ = ∫ g, ∫ u, L u g ∂νₛ ∂μₛ := integral_integral_swap hL
+    _ = sLocalTraceDilationKernel f (sLocalTraceFourierCutoff b φ) x.val := by
+      simp only [hLast, ω, sLocalTraceDilationKernel]
+
+end SemilocalCutoffTestAction
 
 section SeparatedCutoffConvergence
 
