@@ -2626,20 +2626,6 @@ end Converse
 
 /-! ## Assembly and the final theorems -/
 
-/-- The radii `|g|` of a compact set of S-idele classes lie in a compact interval of positive
-reals. -/
-private theorem exists_radius_bounds_of_isCompact {K : Set Jₛ} (hK : IsCompact K) :
-    ∃ r₁ r₂ : ℝ, 0 < r₁ ∧ ∀ g ∈ K, ((normₛ g).val : ℝ) ∈ Icc r₁ r₂ := by
-  have hc : Continuous fun g : Jₛ ↦ ((normₛ g).val : ℝ) :=
-    NNReal.continuous_coe.comp
-      (Units.continuous_val.comp (isProperMap_sIdeleQuotientNorm F S).continuous)
-  rcases K.eq_empty_or_nonempty with rfl | hne
-  · exact ⟨1, 1, one_pos, fun g hg ↦ hg.elim⟩
-  obtain ⟨g₁, -, hmin⟩ := hK.exists_isMinOn hne hc.continuousOn
-  obtain ⟨g₂, -, hmax⟩ := hK.exists_isMaxOn hne hc.continuousOn
-  exact ⟨((normₛ g₁).val : ℝ), ((normₛ g₂).val : ℝ), NNReal.coe_pos.mpr (Units.zero_lt _),
-    fun g hg ↦ ⟨hmin hg, hmax hg⟩⟩
-
 /-- The residue term has the norm of the residue: the character is unitary. -/
 private theorem norm_sLocalResidueTerm (χ : PontryaginDual Jₛ) (f : Tests) (g : Jₛ) (a : ℂ) :
     ‖sLocalResidueTerm χ f g a‖ = ‖complexResidue (fun z ↦ (((normₛ g).val : ℝ) : ℂ) ^ (-z) *
@@ -2707,7 +2693,7 @@ theorem sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_of_separa
       TendstoUniformlyOn (fun h g ↦ ∑ a ∈ (sLocalStripPoles χ A hA h).filter (assign · = v),
         sLocalResidueTerm χ f g a) (L v f) (atBot ×ˢ atTop) K := by
     intro v f K hK
-    obtain ⟨r₁, r₂, hr₁, hr⟩ := exists_radius_bounds_of_isCompact hK
+    obtain ⟨r₁, r₂, hr₁, hr⟩ := exists_sIdeleQuotientNorm_mem_Icc_of_isCompact hK
     obtain ⟨M, hM0, hM, hMb⟩ := sLocalResidue_summableMajorant χ A hA hsep {f}
       (sLocalClearedDecay_singleton χ (-A - 1) 2 f) r₁ r₂ hr₁
     refine tendstoUniformlyOn_stripPlaceSum_of_majorant χ A hA assign

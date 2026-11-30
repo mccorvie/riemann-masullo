@@ -23,7 +23,11 @@ and Lemma 7.1.1.1, p. 313) that do not use the declarations of `Sec1a_Isolated.l
   (`sLocalHomogeneousAdelicTheta_tendsto_jointResidueSum`), the remainder bounds on the edge
   (`sLocalIdelicZFunction_edgeIntegral_bounds`), and the jointly summed forms of Theorem 7.1.2.3:
   the expansion of a test with finitely many poles in the strip
-  (`sLocalHomogeneousAdelicTheta_expansion_of_finite_poles`, p. 389).
+  (`sLocalHomogeneousAdelicTheta_expansion_of_finite_poles`, p. 389), and the repaired theorem
+  itself, with heights independent of the test and the point, uniform on compact sets and on
+  bounded sets of tests (`sLocalHomogeneousAdelicTheta_jointExpansion`). Its uniformity comes from
+  a quantitative contour shift on one rectangle (`contour_residueSum_sub_le`) and one clearing
+  polynomial for all tests.
 -/
 
 @[expose] public noncomputable section
@@ -508,6 +512,297 @@ theorem tendsto_residueSum_of_clearedDecay {Zf R Q : ℂ → ℂ} {a' b' σ₁ �
     (fun z hz ↦ contour_cleared_apply hQ hZm hz)
     (contour_uniformlySchwartz hQ hZm (by linarith) hr hdecay) ha' hσ hb' hσ₃ hr hsideQ hsideQ'
     hsideZ hright hK hT hQT poles hpoles
+
+/-! ### A quantitative contour shift on one rectangle -/
+
+/-- The part of a vertical integral outside `(lo, hi]`: for `φ` bounded by `K (1 + y²)⁻¹` it is
+at most `K (π - ∫_{lo}^{hi} (1 + y²)⁻¹)`. -/
+private theorem contour_norm_integral_sub_intervalIntegral_le {φ : ℝ → ℂ} {K lo hi : ℝ}
+    (hlohi : lo ≤ hi) (hφ : Integrable φ) (hb : ∀ y, ‖φ y‖ ≤ K * (1 + y ^ 2)⁻¹) :
+    ‖(∫ y, φ y) - ∫ y in lo..hi, φ y‖ ≤ K * (Real.pi - ∫ y in lo..hi, (1 + y ^ 2)⁻¹) := by
+  have hg : Integrable fun y : ℝ ↦ K * (1 + y ^ 2)⁻¹ := integrable_inv_one_add_sq.const_mul K
+  rw [intervalIntegral.integral_of_le hlohi, intervalIntegral.integral_of_le hlohi,
+    ← integral_add_compl measurableSet_Ioc hφ, add_sub_cancel_left,
+    ← integral_univ_inv_one_add_sq,
+    ← integral_add_compl measurableSet_Ioc integrable_inv_one_add_sq, add_sub_cancel_left,
+    ← integral_const_mul]
+  exact norm_integral_le_of_norm_le hg.integrableOn (Eventually.of_forall hb)
+
+/-- `∫_{lo}^{hi} (1 + y²)⁻¹ ≤ π`. -/
+private theorem contour_intervalIntegral_inv_one_add_sq_le {lo hi : ℝ} (hlohi : lo ≤ hi) :
+    ∫ y in lo..hi, (1 + y ^ 2)⁻¹ ≤ Real.pi := by
+  rw [intervalIntegral.integral_of_le hlohi, ← integral_univ_inv_one_add_sq]
+  exact setIntegral_le_integral integrable_inv_one_add_sq
+    (Eventually.of_forall fun y ↦ by positivity)
+
+/-- The algebra of the rectangle identity: from `Hlo - Hhi + i I₂ - i I₁ = 2πi s`, the residue
+sum `s` differs from `(i J₂ - i J₁) / 2πi` by at most the four error terms over `2π`. -/
+private theorem contour_norm_residueSum_sub_le {s Hlo Hhi I₁ I₂ J₁ J₂ : ℂ} {a b c d : ℝ}
+    (hrect : Hlo - Hhi + Complex.I * I₂ - Complex.I * I₁ = 2 * (Real.pi : ℂ) * Complex.I * s)
+    (ha : ‖Hlo‖ ≤ a) (hb : ‖Hhi‖ ≤ b) (hc : ‖J₂ - I₂‖ ≤ c) (hd : ‖J₁ - I₁‖ ≤ d) :
+    ‖s - (Complex.I * J₂ - Complex.I * J₁) / (2 * (Real.pi : ℂ) * Complex.I)‖ ≤
+      (a + b + c + d) / (2 * Real.pi) := by
+  have h2pi : (2 * (Real.pi : ℂ) * Complex.I) ≠ 0 := by
+    simp [Real.pi_ne_zero, Complex.I_ne_zero]
+  have hnorm2pi : ‖(2 * (Real.pi : ℂ) * Complex.I)‖ = 2 * Real.pi := by
+    rw [norm_mul, Complex.norm_I, mul_one, norm_mul, Complex.norm_real, Real.norm_eq_abs,
+      abs_of_pos Real.pi_pos]
+    norm_num
+  have hs : s = (Hlo - Hhi + Complex.I * I₂ - Complex.I * I₁) /
+      (2 * (Real.pi : ℂ) * Complex.I) := by
+    rw [eq_div_iff h2pi, hrect]
+    ring
+  have hkey : s - (Complex.I * J₂ - Complex.I * J₁) / (2 * (Real.pi : ℂ) * Complex.I) =
+      (Hlo - Hhi - Complex.I * (J₂ - I₂) + Complex.I * (J₁ - I₁)) /
+        (2 * (Real.pi : ℂ) * Complex.I) := by
+    rw [hs]
+    ring
+  rw [hkey, norm_div, hnorm2pi]
+  gcongr
+  calc ‖Hlo - Hhi - Complex.I * (J₂ - I₂) + Complex.I * (J₁ - I₁)‖
+      ≤ ‖Hlo - Hhi - Complex.I * (J₂ - I₂)‖ + ‖Complex.I * (J₁ - I₁)‖ := norm_add_le _ _
+    _ ≤ ‖Hlo - Hhi‖ + ‖Complex.I * (J₂ - I₂)‖ + ‖Complex.I * (J₁ - I₁)‖ := by
+        gcongr
+        exact norm_sub_le _ _
+    _ ≤ ‖Hlo‖ + ‖Hhi‖ + ‖J₂ - I₂‖ + ‖J₁ - I₁‖ := by
+        rw [norm_mul, norm_mul, Complex.norm_I, one_mul, one_mul]
+        gcongr
+        exact norm_sub_le _ _
+    _ ≤ a + b + c + d := by gcongr
+
+/-- Paper: Theorem B.3.2.1, p. 606, on one rectangle, with an explicit error. Let `Zf` be
+meromorphic in normal form with poles only at poles of `R`, `Q` entire, and
+`(1 + ‖z‖²) ‖Q z Zf z‖ ≤ D` at the regular points of `a' ≤ Re ≤ b'`. If `‖Q‖ ≥ q > 0` on the
+sides `Re = σ₁, σ₂` and on the height segments `Im = lo, hi`, the residue sum of `r^{-z} Zf` over
+the poles of `R` in the rectangle differs from the normalized difference of the two line integrals,
+which exist, by at most `max (r^{-σ₁}) (r^{-σ₂}) (2D/q) ε / (2π)`, where
+`ε = (σ₂ - σ₁) ((1 + lo²)⁻¹ + (1 + hi²)⁻¹) + (π - ∫_{lo}^{hi} (1 + y²)⁻¹)` depends only on the
+rectangle. -/
+private theorem contour_residueSum_sub_le {Zf R Q : ℂ → ℂ} {a' b' σ₁ σ₂ σ₃ r lo hi q D : ℝ}
+    (hZ : ∀ z, MeromorphicNFAt Zf z)
+    (hZR : ∀ z, 0 ≤ meromorphicOrderAt R z → 0 ≤ meromorphicOrderAt Zf z)
+    (hQ : Differentiable ℂ Q)
+    (hD : ∀ z : ℂ, z.re ∈ Icc a' b' → 0 ≤ meromorphicOrderAt Zf z →
+      (1 + ‖z‖ ^ 2) * ‖Q z * Zf z‖ ≤ D)
+    (ha' : a' < σ₁) (hσ : σ₁ < σ₂) (hb' : σ₂ < b') (hσ₃ : σ₂ ≤ σ₃) (hr : 0 < r) (hq : 0 < q)
+    (hside : ∀ σ ∈ ({σ₁, σ₂} : Set ℝ), ∀ y : ℝ, q ≤ ‖Q ((σ : ℂ) + (y : ℂ) * Complex.I)‖)
+    (hlohi : lo < hi)
+    (hheight : ∀ t ∈ ({lo, hi} : Set ℝ), ∀ x ∈ Icc σ₁ σ₂,
+      q ≤ ‖Q ((x : ℂ) + (t : ℂ) * Complex.I)‖)
+    (hsideZ : ∀ y : ℝ, 0 ≤ meromorphicOrderAt Zf ((σ₁ : ℂ) + (y : ℂ) * Complex.I))
+    (hright : ∀ z : ℂ, σ₂ ≤ z.re → 0 ≤ meromorphicOrderAt Zf z)
+    (poles : Finset ℂ)
+    (hpoles : ∀ ρ, ρ ∈ poles ↔
+      ρ.re ∈ Ioo σ₁ σ₃ ∧ ρ.im ∈ Ioo lo hi ∧ meromorphicOrderAt R ρ < 0) :
+    (∀ σ ∈ ({σ₁, σ₂} : Set ℝ),
+      Complex.VerticalIntegrable (fun z ↦ (r : ℂ) ^ (-z) * Zf z) σ) ∧
+    ‖∑ ρ ∈ poles, complexResidue (fun z ↦ (r : ℂ) ^ (-z) * Zf z) ρ -
+        (verticalLineIntegral (fun z ↦ (r : ℂ) ^ (-z) * Zf z) σ₂ -
+          verticalLineIntegral (fun z ↦ (r : ℂ) ^ (-z) * Zf z) σ₁) /
+            (2 * (Real.pi : ℂ) * Complex.I)‖ ≤
+      max (r ^ (-σ₁)) (r ^ (-σ₂)) * (2 * D / q) *
+        ((σ₂ - σ₁) * ((1 + lo ^ 2)⁻¹ + (1 + hi ^ 2)⁻¹) +
+          (Real.pi - ∫ y in lo..hi, (1 + y ^ 2)⁻¹)) / (2 * Real.pi) := by
+  classical
+  set M := max (r ^ (-σ₁)) (r ^ (-σ₂)) with hMdef
+  have hM : 0 < M := lt_max_of_lt_left (Real.rpow_pos_of_pos hr _)
+  have hZm : ∀ z, MeromorphicAt Zf z := fun z ↦ (hZ z).meromorphicAt
+  have hC0 : ∀ z : ℂ, z.re ∈ Icc a' b' → 0 ≤ meromorphicOrderAt Zf z → ‖Q z * Zf z‖ ≤ D :=
+    fun z h1 h2 ↦ (le_mul_of_one_le_left (norm_nonneg _)
+      (le_add_of_nonneg_right (by positivity))).trans (hD z h1 h2)
+  have hC2 : ∀ z : ℂ, z.re ∈ Icc a' b' → 0 ≤ meromorphicOrderAt Zf z →
+      ‖z‖ ^ 2 * ‖Q z * Zf z‖ ≤ D :=
+    fun z h1 h2 ↦ (mul_le_mul_of_nonneg_right (le_add_of_nonneg_left zero_le_one)
+      (norm_nonneg _)).trans (hD z h1 h2)
+  set G := toMeromorphicNFOn (fun z ↦ Q z * Zf z) univ with hGdef
+  -- `G` is analytic on the open strip, with `(1 + ‖z‖²) ‖G z‖ ≤ 2D`
+  have hG (z : ℂ) (hz : z.re ∈ Ioo a' b') :
+      AnalyticAt ℂ G z ∧ (1 + ‖z‖ ^ 2) * ‖G z‖ ≤ 2 * D := by
+    refine ⟨contour_cleared_analyticAt hQ hZm hC0 hz, ?_⟩
+    have h0 := contour_cleared_bound (N := 0) hQ hZm hC0
+      (fun z h1 h2 ↦ by rw [pow_zero, one_mul]; exact hC0 z h1 h2) hz
+    have h2 := contour_cleared_bound (N := 2) hQ hZm hC0 hC2 hz
+    rw [pow_zero, one_mul] at h0
+    rw [add_mul, one_mul]
+    linarith
+  have hD0 : 0 ≤ D := by
+    have h := (hG (σ₁ : ℂ) (by simpa using (⟨ha', hσ.trans hb'⟩ : σ₁ ∈ Ioo a' b'))).2
+    have : 0 ≤ (1 + ‖(σ₁ : ℂ)‖ ^ 2) * ‖G σ₁‖ := by positivity
+    linarith
+  have hr0 (z : ℂ) : AnalyticAt ℂ (fun z : ℂ ↦ (r : ℂ) ^ (-z)) z :=
+    ((differentiable_id.neg).const_cpow
+      (Or.inl (Complex.ofReal_ne_zero.mpr hr.ne'))).analyticAt z
+  have hrM (z : ℂ) (hz : z.re ∈ Icc σ₁ σ₂) : ‖(r : ℂ) ^ (-z)‖ ≤ M := by
+    rw [Complex.norm_cpow_eq_rpow_re_of_pos hr, Complex.neg_re]
+    exact contour_rpow_neg_le hr hz
+  have hσab (σ : ℝ) (hσ' : σ ∈ Icc σ₁ σ₂) : σ ∈ Ioo a' b' :=
+    ⟨by linarith [hσ'.1], by linarith [hσ'.2]⟩
+  have hσmem (σ : ℝ) (hσ' : σ ∈ ({σ₁, σ₂} : Set ℝ)) : σ ∈ Icc σ₁ σ₂ := by
+    rcases hσ' with rfl | rfl
+    · exact ⟨le_rfl, hσ.le⟩
+    · exact ⟨hσ.le, le_rfl⟩
+  have hz₀ : Q ((σ₁ : ℂ) + ((0 : ℝ) : ℂ) * Complex.I) ≠ 0 :=
+    norm_ne_zero_iff.mp (hq.trans_le (hside σ₁ (by simp) 0)).ne'
+  -- near every point, `r^{-z} G / Q` is `r^{-z} Zf`
+  have heq (ρ : ℂ) : (fun z ↦ (r : ℂ) ^ (-z) * G z * (Q z)⁻¹) =ᶠ[𝓝[≠] ρ]
+      fun z ↦ (r : ℂ) ^ (-z) * Zf z := by
+    filter_upwards [contour_cleared_eq_nhdsNE hQ hZm ρ, contour_eventually_ne_zero hQ hz₀ ρ]
+      with z hz hQz
+    rw [hGdef, hz]
+    field_simp
+  -- on the two sides `Zf` is analytic, and `r^{-z} G / Q = r^{-z} Zf`
+  have hZa (σ : ℝ) (hσ' : σ ∈ ({σ₁, σ₂} : Set ℝ)) (y : ℝ) :
+      AnalyticAt ℂ Zf ((σ : ℂ) + (y : ℂ) * Complex.I) := by
+    refine (hZ _).meromorphicOrderAt_nonneg_iff_analyticAt.mp ?_
+    rcases hσ' with rfl | rfl
+    · exact hsideZ y
+    · exact hright _ (by simp)
+  have hsideEq (σ : ℝ) (hσ' : σ ∈ ({σ₁, σ₂} : Set ℝ)) (y : ℝ) :
+      (r : ℂ) ^ (-((σ : ℂ) + (y : ℂ) * Complex.I)) * G ((σ : ℂ) + (y : ℂ) * Complex.I) *
+          (Q ((σ : ℂ) + (y : ℂ) * Complex.I))⁻¹ =
+        (r : ℂ) ^ (-((σ : ℂ) + (y : ℂ) * Complex.I)) * Zf ((σ : ℂ) + (y : ℂ) * Complex.I) := by
+    have hQy : Q ((σ : ℂ) + (y : ℂ) * Complex.I) ≠ 0 :=
+      norm_ne_zero_iff.mp (hq.trans_le (hside σ hσ' y)).ne'
+    rw [hGdef, contour_cleared_apply hQ hZm (hZa σ hσ' y)]
+    field_simp
+  -- the traces on the sides are bounded by `M (D/q) (1 + y²)⁻¹` and integrable
+  have hφbd (σ : ℝ) (hσ' : σ ∈ ({σ₁, σ₂} : Set ℝ)) (y : ℝ) :
+      ‖(r : ℂ) ^ (-((σ : ℂ) + (y : ℂ) * Complex.I)) * Zf ((σ : ℂ) + (y : ℂ) * Complex.I)‖ ≤
+        M * (D / q) * (1 + y ^ 2)⁻¹ := by
+    set z : ℂ := (σ : ℂ) + (y : ℂ) * Complex.I with hz
+    have hzre : z.re = σ := by simp [z]
+    have hzim : z.im = y := by simp [z]
+    have hreg : 0 ≤ meromorphicOrderAt Zf z := (hZa σ hσ' y).meromorphicOrderAt_nonneg
+    have hb := hD z (by rw [hzre]; exact Ioo_subset_Icc_self (hσab σ (hσmem σ hσ'))) hreg
+    have hQz := hside σ hσ' y
+    have hy2 : y ^ 2 ≤ ‖z‖ ^ 2 := by
+      have h := Complex.abs_im_le_norm z
+      rw [hzim] at h
+      nlinarith [abs_nonneg y, sq_abs y]
+    have hZz : ‖Zf z‖ ≤ D / q * (1 + y ^ 2)⁻¹ := by
+      have h1 : (1 + y ^ 2) * q * ‖Zf z‖ ≤ D := by
+        calc (1 + y ^ 2) * q * ‖Zf z‖ ≤ (1 + ‖z‖ ^ 2) * (‖Q z‖ * ‖Zf z‖) := by
+              rw [← mul_assoc]
+              gcongr
+          _ = (1 + ‖z‖ ^ 2) * ‖Q z * Zf z‖ := by rw [norm_mul]
+          _ ≤ D := hb
+      rw [show D / q * (1 + y ^ 2)⁻¹ = D / ((1 + y ^ 2) * q) by field_simp,
+        le_div_iff₀ (by positivity)]
+      linarith
+    rw [norm_mul]
+    calc ‖(r : ℂ) ^ (-z)‖ * ‖Zf z‖ ≤ M * (D / q * (1 + y ^ 2)⁻¹) :=
+          mul_le_mul (hrM z (by rw [hzre]; exact hσmem σ hσ')) hZz (norm_nonneg _) hM.le
+      _ = M * (D / q) * (1 + y ^ 2)⁻¹ := by ring
+  have hφint (σ : ℝ) (hσ' : σ ∈ ({σ₁, σ₂} : Set ℝ)) :
+      Integrable (fun y : ℝ ↦ (r : ℂ) ^ (-((σ : ℂ) + (y : ℂ) * Complex.I)) *
+        Zf ((σ : ℂ) + (y : ℂ) * Complex.I)) := by
+    have hl : Continuous fun y : ℝ ↦ (σ : ℂ) + (y : ℂ) * Complex.I := by fun_prop
+    have hcont : Continuous (fun y : ℝ ↦ (r : ℂ) ^ (-((σ : ℂ) + (y : ℂ) * Complex.I)) *
+        Zf ((σ : ℂ) + (y : ℂ) * Complex.I)) :=
+      continuous_iff_continuousAt.mpr fun y ↦ ContinuousAt.comp
+        (g := fun z ↦ (r : ℂ) ^ (-z) * Zf z)
+        ((hr0 _).continuousAt.mul (hZa σ hσ' y).continuousAt) hl.continuousAt
+    exact (integrable_inv_one_add_sq.const_mul (M * (D / q))).mono' hcont.aestronglyMeasurable
+      (Eventually.of_forall (hφbd σ hσ'))
+  refine ⟨fun σ hσ' ↦ hφint σ hσ', ?_⟩
+  -- the horizontal segments
+  have hhor (t : ℝ) (ht : t ∈ ({lo, hi} : Set ℝ)) :
+      ‖∫ x in σ₁..σ₂, (r : ℂ) ^ (-((x : ℂ) + (t : ℂ) * Complex.I)) *
+          G ((x : ℂ) + (t : ℂ) * Complex.I) * (Q ((x : ℂ) + (t : ℂ) * Complex.I))⁻¹‖ ≤
+        M * (2 * D / q) * (1 + t ^ 2)⁻¹ * (σ₂ - σ₁) := by
+    have h := intervalIntegral.norm_integral_le_of_norm_le_const (a := σ₁) (b := σ₂)
+      (C := M * (2 * D / q) * (1 + t ^ 2)⁻¹)
+      (f := fun x : ℝ ↦ (r : ℂ) ^ (-((x : ℂ) + (t : ℂ) * Complex.I)) *
+          G ((x : ℂ) + (t : ℂ) * Complex.I) * (Q ((x : ℂ) + (t : ℂ) * Complex.I))⁻¹)
+      (fun x hx ↦ ?_)
+    · rwa [abs_of_pos (sub_pos.mpr hσ)] at h
+    rw [Set.uIoc_of_le hσ.le] at hx
+    set z : ℂ := (x : ℂ) + (t : ℂ) * Complex.I with hz
+    have hzre : z.re = x := by simp [z]
+    have hzim : z.im = t := by simp [z]
+    have hxI : x ∈ Icc σ₁ σ₂ := ⟨hx.1.le, hx.2⟩
+    have hGz := (hG z (by rw [hzre]; exact hσab x hxI)).2
+    have hQz : q ≤ ‖Q z‖ := hheight t ht x hxI
+    have ht2 : t ^ 2 ≤ ‖z‖ ^ 2 := by
+      have h := Complex.abs_im_le_norm z
+      rw [hzim] at h
+      nlinarith [abs_nonneg t, sq_abs t]
+    have hG' : ‖G z‖ ≤ 2 * D * (1 + t ^ 2)⁻¹ := by
+      rw [← div_eq_mul_inv, le_div_iff₀ (by positivity)]
+      nlinarith [norm_nonneg (G z)]
+    change ‖(r : ℂ) ^ (-z) * G z * (Q z)⁻¹‖ ≤ _
+    rw [norm_mul, norm_mul, norm_inv]
+    calc ‖(r : ℂ) ^ (-z)‖ * ‖G z‖ * ‖Q z‖⁻¹ ≤ M * (2 * D * (1 + t ^ 2)⁻¹) * q⁻¹ :=
+          mul_le_mul (mul_le_mul (hrM z (by rw [hzre]; exact hxI)) hG' (norm_nonneg _) hM.le)
+            (inv_anti₀ hq hQz) (inv_nonneg.mpr (norm_nonneg _))
+            (mul_nonneg hM.le (mul_nonneg (mul_nonneg zero_le_two hD0) (by positivity)))
+      _ = M * (2 * D / q) * (1 + t ^ 2)⁻¹ := by ring
+  -- the rectangle
+  set S := poles.filter (fun ρ ↦ ρ.re < σ₂) with hSdef
+  have hrect := rectangleIntegral_eq_sum_complexResidue
+    (g := fun z ↦ (r : ℂ) ^ (-z) * G z * (Q z)⁻¹) hσ hlohi S
+    (fun z hz ↦ (((hr0 z).fun_mul (hG z (hσab _ hz.1)).1).meromorphicAt).fun_mul
+      (hQ.analyticAt z).meromorphicAt.inv)
+    (fun ρ hρ ↦ by
+      obtain ⟨hρp, hρS⟩ := Finset.mem_filter.mp hρ
+      obtain ⟨hre, him, -⟩ := (hpoles ρ).mp hρp
+      exact ⟨⟨hre.1, hρS⟩, him⟩)
+    (fun ρ hρ hρS ↦ by
+      obtain ⟨⟨h₁, h₂⟩, ⟨h₃, h₄⟩⟩ := hρ
+      have hGa := (hG ρ (hσab _ ⟨h₁, h₂⟩)).1
+      by_cases hQρ : Q ρ = 0
+      · have hne (w : ℂ) (hw : q ≤ ‖Q w‖) : w ≠ ρ := fun h ↦ by
+          rw [h, hQρ, norm_zero] at hw
+          linarith
+        have hre1 : σ₁ < ρ.re := lt_of_le_of_ne h₁ fun he ↦ hne _ (hside σ₁ (by simp) ρ.im)
+          (Complex.ext (by simp [he]) (by simp))
+        have hre2 : ρ.re < σ₂ := lt_of_le_of_ne h₂ fun he ↦ hne _ (hside σ₂ (by simp) ρ.im)
+          (Complex.ext (by simp [he]) (by simp))
+        have him1 : lo < ρ.im := lt_of_le_of_ne h₃ fun he ↦ hne _ (hheight lo (by simp) ρ.re
+          ⟨h₁, h₂⟩) (Complex.ext (by simp) (by simp [he]))
+        have him2 : ρ.im < hi := lt_of_le_of_ne h₄ fun he ↦ hne _ (hheight hi (by simp) ρ.re
+          ⟨h₁, h₂⟩) (Complex.ext (by simp) (by simp [he]))
+        have hRρ : 0 ≤ meromorphicOrderAt R ρ := not_lt.mp fun hneg ↦ hρS
+          (Finset.mem_filter.mpr ⟨(hpoles ρ).mpr ⟨⟨hre1, hre2.trans_le hσ₃⟩, ⟨him1, him2⟩, hneg⟩,
+            hre2⟩)
+        rw [meromorphicOrderAt_congr (heq ρ)]
+        exact ((hr0 ρ).fun_mul ((hZ ρ).meromorphicOrderAt_nonneg_iff_analyticAt.mp
+          (hZR ρ hRρ))).meromorphicOrderAt_nonneg
+      · exact (((hr0 ρ).fun_mul hGa).fun_mul
+          ((hQ.analyticAt ρ).inv hQρ)).meromorphicOrderAt_nonneg)
+  -- the residue sum over `poles` is the one over `S`, with the residues of `r^{-z} G / Q`
+  have hsumS : ∑ ρ ∈ poles, complexResidue (fun z ↦ (r : ℂ) ^ (-z) * Zf z) ρ =
+      ∑ ρ ∈ S, complexResidue (fun z ↦ (r : ℂ) ^ (-z) * G z * (Q z)⁻¹) ρ := by
+    have hsub : ∑ ρ ∈ S, complexResidue (fun z ↦ (r : ℂ) ^ (-z) * Zf z) ρ =
+        ∑ ρ ∈ poles, complexResidue (fun z ↦ (r : ℂ) ^ (-z) * Zf z) ρ :=
+      Finset.sum_subset (Finset.filter_subset _ poles) fun ρ hρ hρS ↦ by
+        have hge : σ₂ ≤ ρ.re := not_lt.mp fun h ↦ hρS (Finset.mem_filter.mpr ⟨hρ, h⟩)
+        have hA := (hr0 ρ).fun_mul ((hZ ρ).meromorphicOrderAt_nonneg_iff_analyticAt.mp
+          (hright ρ hge))
+        exact contour_complexResidue_eq_zero hA.meromorphicAt hA.meromorphicOrderAt_nonneg
+    rw [← hsub]
+    exact Finset.sum_congr rfl fun ρ _ ↦ (complexResidue_congr_of_eventuallyEq (heq ρ)).symm
+  -- the sides of the rectangle are the truncated line integrals
+  have hvert (σ : ℝ) (hσ' : σ ∈ ({σ₁, σ₂} : Set ℝ)) :
+      ∫ y in lo..hi, (r : ℂ) ^ (-((σ : ℂ) + (y : ℂ) * Complex.I)) *
+          G ((σ : ℂ) + (y : ℂ) * Complex.I) * (Q ((σ : ℂ) + (y : ℂ) * Complex.I))⁻¹ =
+        ∫ y in lo..hi, (r : ℂ) ^ (-((σ : ℂ) + (y : ℂ) * Complex.I)) *
+          Zf ((σ : ℂ) + (y : ℂ) * Complex.I) :=
+    intervalIntegral.integral_congr fun y _ ↦ hsideEq σ hσ' y
+  beta_reduce at hrect
+  rw [hvert σ₂ (by simp), hvert σ₁ (by simp), ← hsumS] at hrect
+  have htail (σ : ℝ) (hσ' : σ ∈ ({σ₁, σ₂} : Set ℝ)) :
+      ‖(∫ y : ℝ, (r : ℂ) ^ (-((σ : ℂ) + (y : ℂ) * Complex.I)) *
+            Zf ((σ : ℂ) + (y : ℂ) * Complex.I)) -
+          ∫ y in lo..hi, (r : ℂ) ^ (-((σ : ℂ) + (y : ℂ) * Complex.I)) *
+            Zf ((σ : ℂ) + (y : ℂ) * Complex.I)‖ ≤
+        M * (D / q) * (Real.pi - ∫ y in lo..hi, (1 + y ^ 2)⁻¹) :=
+    contour_norm_integral_sub_intervalIntegral_le hlohi.le (hφint σ hσ') (hφbd σ hσ')
+  have hfinal := contour_norm_residueSum_sub_le hrect (hhor lo (by simp)) (hhor hi (by simp))
+    (htail σ₂ (by simp)) (htail σ₁ (by simp))
+  simp only [verticalLineIntegral]
+  refine hfinal.trans (le_of_eq ?_)
+  ring
 
 /-! ### Finite Euler products and polynomials -/
 
@@ -1012,140 +1307,11 @@ theorem sLocalTheta_eq_mellinInv (χ : PontryaginDual Jₛ) (f : Tests) {σ : �
 The contour shift at a nonpolar edge, along heights at which the finite Euler product is bounded
 below (`sLocalHomogeneousAdelicTheta_tendsto_jointResidueSum`), the two remainder bounds on the
 edge (`sLocalIdelicZFunction_edgeIntegral_bounds`), and the expansion of a test with finitely many
-poles in the strip (`sLocalHomogeneousAdelicTheta_expansion_of_finite_poles`). These are the joint
-forms of Theorem 7.1.2.3 that the contour argument of p. 322 gives (ERRATA I210); the separately
-summed expansion is in `Sec1a_Isolated.lean`. -/
+poles in the strip (`sLocalHomogeneousAdelicTheta_expansion_of_finite_poles`), and the jointly
+summed expansion with all four clauses (`sLocalHomogeneousAdelicTheta_jointExpansion`). These are
+the joint forms of Theorem 7.1.2.3 that the contour argument of p. 322 gives (ERRATA I210); the
+separately summed expansion is in `Sec1a_Isolated.lean`. -/
 
-
-/-- The cleared contour data for one test at a nonpolar edge: an entire clearing function
-`Q = P E` (the clearing polynomial times the finite clearing factor), an abscissa
-`σ₂ ∈ (0, 1)` free of roots of `P`, and heights `T` (Lemma 7.1.1.1), with the hypotheses of
-`tendsto_residueSum_of_clearedDecay`. -/
-private theorem contour_setup (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A)
-    (hedge : SLocalNonpolarEdge χ A) (f : Tests) :
-    ∃ (Q : ℂ → ℂ) (σ₂ K : ℝ) (T : ℤ → ℝ), σ₂ ∈ Ioo (0 : ℝ) 1 ∧ Differentiable ℂ Q ∧
-      (∀ N : ℕ, ∃ C : ℝ, ∀ z : ℂ, z.re ∈ Icc (-A - 1) 2 →
-        0 ≤ meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z →
-        ‖z‖ ^ N * ‖Q z * sLocalIdelicZFunction f (chart(χ) z)‖ ≤ C) ∧
-      (∀ σ ∈ ({-A, σ₂} : Set ℝ), ∀ y : ℝ, Q ((σ : ℂ) + (y : ℂ) * Complex.I) ≠ 0) ∧
-      (∃ c > (0 : ℝ), ∀ᶠ y : ℝ in comap abs atTop, ∀ σ ∈ ({-A, σ₂} : Set ℝ),
-        c ≤ ‖Q ((σ : ℂ) + (y : ℂ) * Complex.I)‖) ∧
-      0 ≤ K ∧
-      (∀ k : ℤ, (0 ≤ k → T k ∈ Ioo ((k : ℝ) + K) (k + K + 1)) ∧
-        (k < 0 → T k ∈ Ioo ((k : ℝ) - K - 1) (k - K))) ∧
-      (∃ c > (0 : ℝ), ∀ k : ℤ, ∀ σ ∈ Icc (-A - 1) 2,
-        c ≤ ‖Q ((σ : ℂ) + (T k : ℂ) * Complex.I)‖) := by
-  classical
-  obtain ⟨P, hP0, hProot, hPdecay⟩ := sLocalClearedDecay_singleton χ (-A - 1) 2 f
-  obtain ⟨σ₂, hσ₂, hσ₂P⟩ := (Set.Ioo_infinite (zero_lt_one' ℝ)).exists_notMem_finset
-    (P.roots.toFinset.image Complex.re)
-  have hPσ₂ (y : ℝ) : P.eval ((σ₂ : ℂ) + (y : ℂ) * Complex.I) ≠ 0 := by
-    intro h0
-    exact hσ₂P (Finset.mem_image.mpr ⟨_, Multiset.mem_toFinset.mpr
-      ((Polynomial.mem_roots hP0).mpr h0), by simp⟩)
-  have hPA (y : ℝ) : P.eval (((-A : ℝ) : ℂ) + (y : ℂ) * Complex.I) ≠ 0 := by
-    intro h0
-    exact (not_lt.mpr (hedge _ (by simp))) (hProot _ h0)
-  let N : S → ℕ := fun v ↦ v.val.asIdeal.absNorm
-  have hN (v : S) : 1 < N v := HeightOneSpectrum.one_lt_absNorm v.val
-  let a : S → ℂ := fun v ↦ if SLocalUnramifiedAt χ v then sLocalUniformizerPhase χ v else 0
-  have ha (v : S) : a v = 0 ∨ ‖a v‖ = 1 := by
-    by_cases hv : SLocalUnramifiedAt χ v
-    · exact Or.inr (by simp only [a, ite_eq_left hv]; exact norm_sLocalUniformizerPhase χ v)
-    · exact Or.inl (ite_eq_right hv)
-  have hE (z : ℂ) : sLocalFiniteEulerClearing χ z = ∏ v, (1 - a v * ((N v : ℕ) : ℂ) ^ (-z)) :=
-    sLocalFiniteEulerClearing_eq_prod χ z
-  obtain ⟨R₀, cP, hcP, hPlow⟩ := polynomial_exists_norm_ge _ hP0
-  obtain ⟨cE, hcE, hEh⟩ := exists_eulerProduct_heights a N hN (-A - 1) 2
-  obtain ⟨c₁, hc₁, hE₁⟩ := exists_eulerProduct_lowerBound a N hN ha (σ := -A) (by linarith)
-  obtain ⟨c₂, hc₂, hE₂⟩ := exists_eulerProduct_lowerBound a N hN ha (σ := σ₂) hσ₂.1.ne'
-  simp_rw [← hE] at hEh hE₁ hE₂
-  obtain ⟨T, K, hK, hT, hQT⟩ := exists_heights_lowerBound_mul
-    (Q := fun z ↦ P.eval z * sLocalFiniteEulerClearing χ z) (P := fun z ↦ P.eval z)
-    (E := sLocalFiniteEulerClearing χ) (fun z ↦ rfl) hcP hPlow hcE hEh
-  have hside := exists_lowerBound_mul_verticalLines (P := fun z ↦ P.eval z)
-    (E := sLocalFiniteEulerClearing χ) (σ₁ := -A) (σ₂ := σ₂) hcP hPlow hc₁ hE₁ hc₂ hE₂
-  refine ⟨fun z ↦ P.eval z * sLocalFiniteEulerClearing χ z, σ₂, K, T, hσ₂, ?_, ?_, ?_,
-    hside, hK, hT, hQT⟩
-  · have hEd : Differentiable ℂ (sLocalFiniteEulerClearing χ) := by
-      rw [show sLocalFiniteEulerClearing χ = _ from funext hE]
-      exact differentiable_eulerProduct a N hN
-    exact P.differentiable.mul hEd
-  · intro n
-    obtain ⟨C, hC⟩ := hPdecay n
-    exact ⟨C, fun z hz hz' ↦ hC f (Set.mem_singleton f) z hz hz'⟩
-  · intro σ hσ y
-    refine mul_ne_zero ?_ ?_
-    · rcases hσ with rfl | rfl
-      · exact hPA y
-      · exact hPσ₂ y
-    · rcases hσ with rfl | rfl
-      · exact norm_ne_zero_iff.mp (hc₁.trans_le (hE₁ y)).ne'
-      · exact norm_ne_zero_iff.mp (hc₂.trans_le (hE₂ y)).ne'
-
-/-- Paper: Theorem 7.1.2.3, proof, pp. 321–322, and Theorem B.3.2.1, p. 606.
-At a nonpolar edge, along suitable escaping heights, the joint residue sums over the strip
-`-A < Re < 1` converge to θ minus the conjugate character times the normalized integral on
-`Re = -A`. The heights come from the finite Euler product (Lemma 7.1.1.1). -/
-theorem sLocalHomogeneousAdelicTheta_tendsto_jointResidueSum (χ : PontryaginDual Jₛ) (A : ℝ)
-    (hA : 0 < A) (hedge : SLocalNonpolarEdge χ A) (f : Tests) :
-    ∃ lo hi : ℕ → ℝ, Tendsto lo atTop atBot ∧ Tendsto hi atTop atTop ∧ ∀ g : Jₛ,
-      Tendsto (fun n ↦ ∑ a ∈ sLocalStripPoles χ A hA (lo n, hi n), sLocalResidueTerm χ f g a)
-        atTop (𝓝 (θ(χ) f g - star (χ g : ℂ) *
-          (verticalLineIntegral (fun z ↦ (((normₛ g).val : ℝ) : ℂ) ^ (-z) *
-            sLocalIdelicZFunction f (chart(χ) z)) (-A) / (2 * (Real.pi : ℂ) * Complex.I)))) := by
-  obtain ⟨Q, σ₂, K, T, hσ₂, hQ, hdecay, hsideQ, hsideQ', hK, hT, hQT⟩ :=
-    contour_setup χ A hA hedge f
-  have hZ (z : ℂ) : MeromorphicNFAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z :=
-    sLocalIdelicZFunction_meromorphic f χ (mem_univ z)
-  have hZR (z : ℂ) (hz : 0 ≤ meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) z) :
-      0 ≤ meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z := by
-    have h := sLocalIdelicZFunction_poles f χ z
-    rwa [min_eq_left hz] at h
-  have hsideZ (y : ℝ) : 0 ≤ meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z))
-      (((-A : ℝ) : ℂ) + (y : ℂ) * Complex.I) := hZR _ (hedge _ (by simp))
-  have hright (z : ℂ) (hz : σ₂ ≤ z.re) :
-      0 ≤ meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z :=
-    (sLocalIdelicZFunction_analyticAt_of_re_pos χ f (hσ₂.1.trans_le hz)).meromorphicOrderAt_nonneg
-  have hpoles (h : ℝ × ℝ) (ρ : ℂ) : ρ ∈ sLocalStripPoles χ A hA h ↔ ρ.re ∈ Ioo (-A) 1 ∧
-      ρ.im ∈ Ioo h.1 h.2 ∧ meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) ρ < 0 :=
-    Set.Finite.mem_toFinset _
-  have hshift (r : ℝ) (hr : 0 < r) := tendsto_residueSum_of_clearedDecay
-    (R := fun z ↦ sLocalRhoFactor (chart(χ) z)) (σ₃ := 1) (r := r) hZ hZR hQ hdecay
-    (by linarith) (by linarith [hσ₂.1]) (by linarith [hσ₂.2]) hσ₂.2.le hr hsideQ hsideQ'
-    hsideZ hright hK hT hQT (sLocalStripPoles χ A hA) hpoles
-  refine ⟨fun n ↦ T (-(n : ℤ)), fun n ↦ T n, ?_, ?_, fun g ↦ ?_⟩
-  · have hbound (n : ℕ) : T (-(n : ℤ)) ≤ -(n : ℝ) + (K + 1) := by
-      rcases Nat.eq_zero_or_pos n with h0 | hn
-      · subst h0
-        have := ((hT 0).1 le_rfl).2
-        simp only [Int.cast_zero, zero_add] at this
-        simp only [Nat.cast_zero, neg_zero, zero_add]
-        linarith
-      · have := ((hT (-(n : ℤ))).2 (by omega)).2
-        push_cast at this
-        linarith
-    exact tendsto_atBot_mono hbound (tendsto_atBot_add_const_right _ _
-      (tendsto_neg_atTop_atBot.comp tendsto_natCast_atTop_atTop))
-  · refine tendsto_atTop_mono (fun n ↦ ?_) tendsto_natCast_atTop_atTop
-    have := ((hT (n : ℤ)).1 (by positivity)).1
-    push_cast at this
-    linarith
-  · have hr : (0 : ℝ) < ((normₛ g).val : ℝ) := NNReal.coe_pos.mpr (Units.zero_lt _)
-    obtain ⟨-, hlim⟩ := hshift _ hr
-    obtain ⟨hVI1, -⟩ := hshift 1 one_pos
-    have hZint : Complex.VerticalIntegrable
-        (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) σ₂ := by
-      have := hVI1 σ₂ (by simp)
-      simpa using this
-    have hθ := sLocalTheta_eq_mellinInv χ f hσ₂.1 hZint g
-    rw [mellinInv_eq_verticalLineIntegral] at hθ
-    convert hlim.const_mul (star (χ g : ℂ)) using 1
-    · funext n
-      rw [Finset.mul_sum]
-      rfl
-    · rw [hθ]
-      ring_nf
 
 /-! ### The edge `Re z = -A` -/
 
@@ -1361,6 +1527,140 @@ theorem sLocalIdelicZFunction_edgeIntegral_bounds (χ : PontryaginDual Jₛ) (A 
     gcongr
     exact (verticalIntegrable_of_edge_bound χ A hedge f (hKb f hf)).2
 
+/-- The cleared contour data at a nonpolar edge, with one clearing polynomial `P` for all tests, so
+that `Q = P E` and the heights do not depend on the test: pointwise cleared decay on
+`-A - 2 ≤ Re ≤ 3`, an abscissa `σ₂ ∈ (0, 1)`, heights `T` (Lemma 7.1.1.1), and one lower bound
+`q > 0` for `Q` on the lines `Re = -A` and `Re = σ₂` and on the height segments. -/
+private theorem contour_setup (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A)
+    (hedge : SLocalNonpolarEdge χ A) :
+    ∃ (P : Polynomial ℂ) (σ₂ K q : ℝ) (T : ℤ → ℝ), σ₂ ∈ Ioo (0 : ℝ) 1 ∧ 0 < q ∧ 0 ≤ K ∧
+      (∀ (f : Tests) (N : ℕ), ∃ C : ℝ, ∀ z : ℂ, z.re ∈ Icc (-A - 1 - 1) (2 + 1) →
+        0 ≤ meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z →
+        ‖z‖ ^ N * ‖P.eval z * sLocalFiniteEulerClearing χ z *
+          sLocalIdelicZFunction f (chart(χ) z)‖ ≤ C) ∧
+      (∀ σ ∈ ({-A, σ₂} : Set ℝ), ∀ y : ℝ, q ≤ ‖P.eval ((σ : ℂ) + (y : ℂ) * Complex.I) *
+        sLocalFiniteEulerClearing χ ((σ : ℂ) + (y : ℂ) * Complex.I)‖) ∧
+      (∀ k : ℤ, (0 ≤ k → T k ∈ Ioo ((k : ℝ) + K) (k + K + 1)) ∧
+        (k < 0 → T k ∈ Ioo ((k : ℝ) - K - 1) (k - K))) ∧
+      (∀ k : ℤ, ∀ σ ∈ Icc (-A - 1) 2, q ≤ ‖P.eval ((σ : ℂ) + (T k : ℂ) * Complex.I) *
+        sLocalFiniteEulerClearing χ ((σ : ℂ) + (T k : ℂ) * Complex.I)‖) := by
+  classical
+  obtain ⟨P, hP0, hProot, hpw⟩ := sLocalClearedDecay_pointwise χ (-A - 1 - 1) (2 + 1)
+  obtain ⟨σ₂, hσ₂, hσ₂P⟩ := (Set.Ioo_infinite (zero_lt_one' ℝ)).exists_notMem_finset
+    (P.roots.toFinset.image Complex.re)
+  have hPσ₂ (y : ℝ) : P.eval ((σ₂ : ℂ) + (y : ℂ) * Complex.I) ≠ 0 := by
+    intro h0
+    exact hσ₂P (Finset.mem_image.mpr ⟨_, Multiset.mem_toFinset.mpr
+      ((Polynomial.mem_roots hP0).mpr h0), by simp⟩)
+  have hPA (y : ℝ) : P.eval (((-A : ℝ) : ℂ) + (y : ℂ) * Complex.I) ≠ 0 := by
+    intro h0
+    exact (not_lt.mpr (hedge _ (by simp))) (hProot _ h0)
+  let N : S → ℕ := fun v ↦ v.val.asIdeal.absNorm
+  have hN (v : S) : 1 < N v := HeightOneSpectrum.one_lt_absNorm v.val
+  let a : S → ℂ := fun v ↦ if SLocalUnramifiedAt χ v then sLocalUniformizerPhase χ v else 0
+  have ha (v : S) : a v = 0 ∨ ‖a v‖ = 1 := by
+    by_cases hv : SLocalUnramifiedAt χ v
+    · exact Or.inr (by simp only [a, ite_eq_left hv]; exact norm_sLocalUniformizerPhase χ v)
+    · exact Or.inl (ite_eq_right hv)
+  have hE (z : ℂ) : sLocalFiniteEulerClearing χ z = ∏ v, (1 - a v * ((N v : ℕ) : ℂ) ^ (-z)) :=
+    sLocalFiniteEulerClearing_eq_prod χ z
+  obtain ⟨R₀, cP, hcP, hPlow⟩ := polynomial_exists_norm_ge _ hP0
+  obtain ⟨cE, hcE, hEh⟩ := exists_eulerProduct_heights a N hN (-A - 1) 2
+  obtain ⟨c₁, hc₁, hE₁⟩ := exists_eulerProduct_lowerBound a N hN ha (σ := -A) (by linarith)
+  obtain ⟨c₂, hc₂, hE₂⟩ := exists_eulerProduct_lowerBound a N hN ha (σ := σ₂) hσ₂.1.ne'
+  simp_rw [← hE] at hEh hE₁ hE₂
+  obtain ⟨T, K, hK, hT, c, hc, hQT⟩ := exists_heights_lowerBound_mul
+    (Q := fun z ↦ P.eval z * sLocalFiniteEulerClearing χ z) (P := fun z ↦ P.eval z)
+    (E := sLocalFiniteEulerClearing χ) (fun z ↦ rfl) hcP hPlow hcE hEh
+  obtain ⟨p₁, hp₁, hp₁b⟩ := exists_lower_bound_polynomial_vertical P (-A) hPA
+  obtain ⟨p₂, hp₂, hp₂b⟩ := exists_lower_bound_polynomial_vertical P σ₂ hPσ₂
+  refine ⟨P, σ₂, K, min (min (p₁ * c₁) (p₂ * c₂)) c, T, hσ₂,
+    lt_min (lt_min (mul_pos hp₁ hc₁) (mul_pos hp₂ hc₂)) hc, hK, hpw, fun σ hσ y ↦ ?_, hT,
+    fun k σ hσ ↦ (min_le_right _ _).trans (hQT k σ hσ)⟩
+  rw [norm_mul]
+  rcases hσ with rfl | rfl
+  · exact (min_le_left _ _).trans ((min_le_left _ _).trans
+      (mul_le_mul (hp₁b y) (hE₁ y) hc₁.le (norm_nonneg _)))
+  · exact (min_le_left _ _).trans ((min_le_right _ _).trans
+      (mul_le_mul (hp₂b y) (hE₂ y) hc₂.le (norm_nonneg _)))
+
+/-- Paper: Theorem 7.1.2.3, proof, pp. 321–322, and Theorem B.3.2.1, p. 606.
+At a nonpolar edge, along suitable escaping heights, the joint residue sums over the strip
+`-A < Re < 1` converge to θ minus the conjugate character times the normalized integral on
+`Re = -A`. The heights come from the finite Euler product (Lemma 7.1.1.1). -/
+theorem sLocalHomogeneousAdelicTheta_tendsto_jointResidueSum (χ : PontryaginDual Jₛ) (A : ℝ)
+    (hA : 0 < A) (hedge : SLocalNonpolarEdge χ A) (f : Tests) :
+    ∃ lo hi : ℕ → ℝ, Tendsto lo atTop atBot ∧ Tendsto hi atTop atTop ∧ ∀ g : Jₛ,
+      Tendsto (fun n ↦ ∑ a ∈ sLocalStripPoles χ A hA (lo n, hi n), sLocalResidueTerm χ f g a)
+        atTop (𝓝 (θ(χ) f g - star (χ g : ℂ) *
+          (verticalLineIntegral (fun z ↦ (((normₛ g).val : ℝ) : ℂ) ^ (-z) *
+            sLocalIdelicZFunction f (chart(χ) z)) (-A) / (2 * (Real.pi : ℂ) * Complex.I)))) := by
+  obtain ⟨P, σ₂, K, q, T, hσ₂, hq, hK, hpw, hside, hT, hheight⟩ := contour_setup χ A hA hedge
+  let Q : ℂ → ℂ := fun z ↦ P.eval z * sLocalFiniteEulerClearing χ z
+  have hQ : Differentiable ℂ Q := P.differentiable.mul (sLocalFiniteEulerClearing_differentiable χ)
+  have hdecay (N : ℕ) : ∃ C : ℝ, ∀ z : ℂ, z.re ∈ Icc (-A - 1) 2 →
+      0 ≤ meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z →
+      ‖z‖ ^ N * ‖Q z * sLocalIdelicZFunction f (chart(χ) z)‖ ≤ C := by
+    obtain ⟨C, hC⟩ := hpw f N
+    exact ⟨C, fun z hz hreg ↦ hC z ⟨by linarith [hz.1], by linarith [hz.2]⟩ hreg⟩
+  have hsideQ : ∀ σ ∈ ({-A, σ₂} : Set ℝ), ∀ y : ℝ, Q ((σ : ℂ) + (y : ℂ) * Complex.I) ≠ 0 :=
+    fun σ hσ y ↦ norm_ne_zero_iff.mp (hq.trans_le (hside σ hσ y)).ne'
+  have hsideQ' : ∃ c > (0 : ℝ), ∀ᶠ y : ℝ in comap abs atTop, ∀ σ ∈ ({-A, σ₂} : Set ℝ),
+      c ≤ ‖Q ((σ : ℂ) + (y : ℂ) * Complex.I)‖ :=
+    ⟨q, hq, Eventually.of_forall fun y σ hσ ↦ hside σ hσ y⟩
+  have hQT : ∃ c > (0 : ℝ), ∀ k : ℤ, ∀ σ ∈ Icc (-A - 1) 2,
+      c ≤ ‖Q ((σ : ℂ) + (T k : ℂ) * Complex.I)‖ := ⟨q, hq, hheight⟩
+  have hZ (z : ℂ) : MeromorphicNFAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z :=
+    sLocalIdelicZFunction_meromorphic f χ (mem_univ z)
+  have hZR (z : ℂ) (hz : 0 ≤ meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) z) :
+      0 ≤ meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z := by
+    have h := sLocalIdelicZFunction_poles f χ z
+    rwa [min_eq_left hz] at h
+  have hsideZ (y : ℝ) : 0 ≤ meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z))
+      (((-A : ℝ) : ℂ) + (y : ℂ) * Complex.I) := hZR _ (hedge _ (by simp))
+  have hright (z : ℂ) (hz : σ₂ ≤ z.re) :
+      0 ≤ meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z :=
+    (sLocalIdelicZFunction_analyticAt_of_re_pos χ f (hσ₂.1.trans_le hz)).meromorphicOrderAt_nonneg
+  have hpoles (h : ℝ × ℝ) (ρ : ℂ) : ρ ∈ sLocalStripPoles χ A hA h ↔ ρ.re ∈ Ioo (-A) 1 ∧
+      ρ.im ∈ Ioo h.1 h.2 ∧ meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) ρ < 0 :=
+    Set.Finite.mem_toFinset _
+  have hshift (r : ℝ) (hr : 0 < r) := tendsto_residueSum_of_clearedDecay
+    (R := fun z ↦ sLocalRhoFactor (chart(χ) z)) (σ₃ := 1) (r := r) hZ hZR hQ hdecay
+    (by linarith) (by linarith [hσ₂.1]) (by linarith [hσ₂.2]) hσ₂.2.le hr hsideQ hsideQ'
+    hsideZ hright hK hT hQT (sLocalStripPoles χ A hA) hpoles
+  refine ⟨fun n ↦ T (-(n : ℤ)), fun n ↦ T n, ?_, ?_, fun g ↦ ?_⟩
+  · have hbound (n : ℕ) : T (-(n : ℤ)) ≤ -(n : ℝ) + (K + 1) := by
+      rcases Nat.eq_zero_or_pos n with h0 | hn
+      · subst h0
+        have := ((hT 0).1 le_rfl).2
+        simp only [Int.cast_zero, zero_add] at this
+        simp only [Nat.cast_zero, neg_zero, zero_add]
+        linarith
+      · have := ((hT (-(n : ℤ))).2 (by omega)).2
+        push_cast at this
+        linarith
+    exact tendsto_atBot_mono hbound (tendsto_atBot_add_const_right _ _
+      (tendsto_neg_atTop_atBot.comp tendsto_natCast_atTop_atTop))
+  · refine tendsto_atTop_mono (fun n ↦ ?_) tendsto_natCast_atTop_atTop
+    have := ((hT (n : ℤ)).1 (by positivity)).1
+    push_cast at this
+    linarith
+  · have hr : (0 : ℝ) < ((normₛ g).val : ℝ) := NNReal.coe_pos.mpr (Units.zero_lt _)
+    obtain ⟨-, hlim⟩ := hshift _ hr
+    obtain ⟨hVI1, -⟩ := hshift 1 one_pos
+    have hZint : Complex.VerticalIntegrable
+        (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) σ₂ := by
+      have := hVI1 σ₂ (by simp)
+      simpa using this
+    have hθ := sLocalTheta_eq_mellinInv χ f hσ₂.1 hZint g
+    rw [mellinInv_eq_verticalLineIntegral] at hθ
+    convert hlim.const_mul (star (χ g : ℂ)) using 1
+    · funext n
+      rw [Finset.mul_sum]
+      rfl
+    · rw [hθ]
+      ring_nf
+
 /-- Paper: p. 389, (8.4.0.4)–(8.4.0.5), with Theorem 7.1.2.3, pp. 318, 322. A test whose
 Z-function has finitely many poles in the strip `-A < Re z < 1` has the finite expansion: θ is the
 sum of the residue terms at those poles, up to the remainder bound of Theorem 7.1.2.3. No
@@ -1424,6 +1724,227 @@ theorem sLocalHomogeneousAdelicTheta_expansion_of_finite_poles (χ : PontryaginD
   have hlim := tendsto_nhds_unique (tendsto_const_nhds.congr' hev) (hjoint g)
   rw [hlim, sub_sub_cancel]
   exact (hE f).2 g
+
+/-- Paper: Theorem 7.1.2.3, p. 318, "uniformly on compact sets". The radii `|g|` of a compact set
+of S-idele classes lie in a compact interval of positive reals. -/
+theorem exists_sIdeleQuotientNorm_mem_Icc_of_isCompact {K : Set Jₛ} (hK : IsCompact K) :
+    ∃ r₁ r₂ : ℝ, 0 < r₁ ∧ ∀ g ∈ K, ((normₛ g).val : ℝ) ∈ Icc r₁ r₂ := by
+  have hc : Continuous fun g : Jₛ ↦ ((normₛ g).val : ℝ) :=
+    NNReal.continuous_coe.comp
+      (Units.continuous_val.comp (isProperMap_sIdeleQuotientNorm F S).continuous)
+  rcases K.eq_empty_or_nonempty with rfl | hne
+  · exact ⟨1, 1, one_pos, fun g hg ↦ hg.elim⟩
+  obtain ⟨g₁, -, hmin⟩ := hK.exists_isMinOn hne hc.continuousOn
+  obtain ⟨g₂, -, hmax⟩ := hK.exists_isMaxOn hne hc.continuousOn
+  exact ⟨((normₛ g₁).val : ℝ), ((normₛ g₂).val : ℝ), NNReal.coe_pos.mpr (Units.zero_lt _),
+    fun g hg ↦ ⟨hmin hg, hmax hg⟩⟩
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323, in the form that the contour argument of p. 322 gives
+(ERRATA I210): one sum over all strip poles between common heights.
+The repaired Theorem 7.1.2.3. At a nonpolar edge, for every unitary character, there are heights
+`lo n → -∞` and `hi n → +∞`, independent of the test and of the point, such that the joint partial
+sums over the strip poles between them converge uniformly on compact sets of points and, where
+`|g| < 1`, uniformly on bounded sets of tests. The limit differs from θ by the two remainder
+bounds of the separately summed form. No separation condition is needed.
+Deviation: One joint sum over all poles (ERRATA I210) in place of one series per place and lattice
+index. The terms are the residues of `|g|^{-z} Z(f, z)` times the conjugate character at the
+poles actually crossed (F87, F89, F94); a pole shared by several places is counted once (F88); the
+left edge carries no pole (F90). The heights are those of Lemma 7.1.1.1, at which the finite Euler
+product is bounded below. -/
+theorem sLocalHomogeneousAdelicTheta_jointExpansion (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A)
+    (_hedge : SLocalNonpolarEdge χ A) :
+    let Z (f : Tests) (z : ℂ) := sLocalIdelicZFunction f (chart(χ) z)
+    let r (g : Jₛ) : ℝ := (normₛ g).val
+    let ω := χ.comp (⟨(normₛ).ker.subtype, continuous_subtype_val⟩ : (normₛ).ker →ₜ* Jₛ)
+    let θ := sLocalHomogeneousAdelicTheta F S (sLocalNormOneQuotientMeasure F S) ω
+    let jointSum (lo hi : ℕ → ℝ) (n : ℕ) (f : Tests) (g : Jₛ) :=
+      ∑ a ∈ sLocalStripPoles χ A hA (lo n, hi n), sLocalResidueTerm χ f g a
+    ∃ (lo hi : ℕ → ℝ) (L : Tests → Jₛ → ℂ),
+      Tendsto lo atTop atBot ∧ Tendsto hi atTop atTop ∧
+      (∀ f (K : Set Jₛ), IsCompact K →
+        TendstoUniformlyOn (fun n g ↦ jointSum lo hi n f g) (L f) atTop K) ∧
+      (∀ g : Jₛ, r g < 1 → ∀ B : Set Tests, Bornology.IsVonNBounded ℂ B →
+        TendstoUniformlyOn (fun n f ↦ jointSum lo hi n f g) (fun f ↦ L f g) atTop B) ∧
+      (∀ f, Complex.VerticalIntegrable (Z f) (-A) ∧ ∀ g, r g < 1 →
+        ‖θ f g - L f g‖ ≤
+          ((∫ y : ℝ, ‖Z f ((-A : ℝ) + (y : ℂ) * Complex.I)‖) / (2 * Real.pi)) * r g ^ A) ∧
+      (∀ B : Set Tests, Bornology.IsVonNBounded ℂ B → ∃ C : ℝ, 0 ≤ C ∧
+        ∀ f ∈ B, ∀ g, r g < 1 → ‖θ f g - L f g‖ ≤ C * r g ^ A) := by
+  dsimp only
+  obtain ⟨P, σ₂, K, q, T, hσ₂, hq, hK, hpw, hside, hT, hheight⟩ := contour_setup χ A hA _hedge
+  have hQ : Differentiable ℂ (fun z ↦ P.eval z * sLocalFiniteEulerClearing χ z) :=
+    P.differentiable.mul (sLocalFiniteEulerClearing_differentiable χ)
+  obtain ⟨hE₁, hE₂⟩ := sLocalIdelicZFunction_edgeIntegral_bounds χ A hA _hedge
+  have hZ (f : Tests) (z : ℂ) :
+      MeromorphicNFAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z :=
+    sLocalIdelicZFunction_meromorphic f χ (mem_univ z)
+  have hZR (f : Tests) (z : ℂ)
+      (hz : 0 ≤ meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) z) :
+      0 ≤ meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z := by
+    have h := sLocalIdelicZFunction_poles f χ z
+    rwa [min_eq_left hz] at h
+  have hsideZ (f : Tests) (y : ℝ) : 0 ≤ meromorphicOrderAt
+      (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) (((-A : ℝ) : ℂ) + (y : ℂ) * Complex.I) :=
+    hZR f _ (_hedge _ (by simp))
+  have hright (f : Tests) (z : ℂ) (hz : σ₂ ≤ z.re) :
+      0 ≤ meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z :=
+    (sLocalIdelicZFunction_analyticAt_of_re_pos χ f (hσ₂.1.trans_le hz)).meromorphicOrderAt_nonneg
+  have hpoles (h : ℝ × ℝ) (ρ : ℂ) : ρ ∈ sLocalStripPoles χ A hA h ↔ ρ.re ∈ Ioo (-A) 1 ∧
+      ρ.im ∈ Ioo h.1 h.2 ∧ meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) ρ < 0 :=
+    Set.Finite.mem_toFinset _
+  -- the heights
+  have hTpos (n : ℕ) (hn : 0 < n) : T (-(n : ℤ)) < 0 ∧ 0 < T n :=
+    (contour_heights hK hT).2.2.2.2.2 n hn
+  have hlo : Tendsto (fun n : ℕ ↦ T (-(n : ℤ))) atTop atBot := by
+    have hbound (n : ℕ) : T (-(n : ℤ)) ≤ -(n : ℝ) + (K + 1) := by
+      rcases Nat.eq_zero_or_pos n with h0 | hn
+      · subst h0
+        have := ((hT 0).1 le_rfl).2
+        simp only [Int.cast_zero, zero_add] at this
+        simp only [Nat.cast_zero, neg_zero, zero_add]
+        linarith
+      · have := ((hT (-(n : ℤ))).2 (by omega)).2
+        push_cast at this
+        linarith
+    exact tendsto_atBot_mono hbound (tendsto_atBot_add_const_right _ _
+      (tendsto_neg_atTop_atBot.comp tendsto_natCast_atTop_atTop))
+  have hhi : Tendsto (fun n : ℕ ↦ T n) atTop atTop := by
+    refine tendsto_atTop_mono (fun n ↦ ?_) tendsto_natCast_atTop_atTop
+    have := ((hT (n : ℤ)).1 (by positivity)).1
+    push_cast at this
+    linarith
+  -- the error of the rectangle at height `n`, which does not depend on the test or the point
+  set ε : ℕ → ℝ := fun n ↦ (σ₂ - -A) * ((1 + T (-(n : ℤ)) ^ 2)⁻¹ + (1 + T n ^ 2)⁻¹) +
+    (Real.pi - ∫ y in T (-(n : ℤ))..T n, (1 + y ^ 2)⁻¹) with hεdef
+  have hε : Tendsto ε atTop (𝓝 0) := by
+    have h1 : Tendsto (fun n : ℕ ↦ (1 + T (-(n : ℤ)) ^ 2)⁻¹) atTop (𝓝 0) := by
+      refine (tendsto_const_nhds.add_atTop ?_).inv_tendsto_atTop
+      simpa only [sq] using hlo.atBot_mul_atBot₀ hlo
+    have h2 : Tendsto (fun n : ℕ ↦ (1 + T n ^ 2)⁻¹) atTop (𝓝 0) := by
+      refine (tendsto_const_nhds.add_atTop ?_).inv_tendsto_atTop
+      simpa only [sq] using hhi.atTop_mul_atTop₀ hhi
+    have h3 : Tendsto (fun n : ℕ ↦ ∫ y in T (-(n : ℤ))..T n, (1 + y ^ 2)⁻¹) atTop
+        (𝓝 Real.pi) := by
+      rw [← integral_univ_inv_one_add_sq]
+      exact intervalIntegral_tendsto_integral integrable_inv_one_add_sq hlo hhi
+    have h := ((h1.add h2).const_mul (σ₂ - -A)).add
+      ((tendsto_const_nhds : Tendsto (fun _ : ℕ ↦ Real.pi) atTop (𝓝 Real.pi)).sub h3)
+    rw [show (0 : ℝ) = (σ₂ - -A) * (0 + 0) + (Real.pi - Real.pi) by ring]
+    exact h
+  have hε0 (n : ℕ) (hn : 0 < n) : 0 ≤ ε n :=
+    add_nonneg (mul_nonneg (by linarith [hσ₂.1]) (by positivity))
+      (sub_nonneg.mpr (contour_intervalIntegral_inv_one_add_sq_le
+        ((hTpos n hn).1.trans (hTpos n hn).2).le))
+  -- the limit
+  obtain ⟨L, hL⟩ : ∃ L : Tests → Jₛ → ℂ, ∀ f g, L f g = θ(χ) f g - star (χ g : ℂ) *
+      (verticalLineIntegral (fun z ↦ (((normₛ g).val : ℝ) : ℂ) ^ (-z) *
+        sLocalIdelicZFunction f (chart(χ) z)) (-A) / (2 * (Real.pi : ℂ) * Complex.I)) :=
+    ⟨_, fun _ _ ↦ rfl⟩
+  -- the estimate on the rectangle of height `n`, for a test with cleared bound `D`
+  have hkey (f : Tests) (D : ℝ)
+      (hD : ∀ z : ℂ, z.re ∈ Icc (-A - 1) 2 →
+        0 ≤ meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z →
+        (1 + ‖z‖ ^ 2) * ‖P.eval z * sLocalFiniteEulerClearing χ z *
+          sLocalIdelicZFunction f (chart(χ) z)‖ ≤ D)
+      (g : Jₛ) (n : ℕ) (hn : 0 < n) :
+      ‖∑ a ∈ sLocalStripPoles χ A hA (T (-(n : ℤ)), T n), sLocalResidueTerm χ f g a - L f g‖ ≤
+        max (((normₛ g).val : ℝ) ^ (-(-A))) (((normₛ g).val : ℝ) ^ (-σ₂)) * (2 * D / q) *
+          ε n / (2 * Real.pi) := by
+    have hlohi := (hTpos n hn).1.trans (hTpos n hn).2
+    have hheight' : ∀ t ∈ ({T (-(n : ℤ)), T n} : Set ℝ), ∀ x ∈ Icc (-A) σ₂,
+        q ≤ ‖P.eval ((x : ℂ) + (t : ℂ) * Complex.I) *
+          sLocalFiniteEulerClearing χ ((x : ℂ) + (t : ℂ) * Complex.I)‖ := by
+      rintro t (rfl | rfl) x hx <;>
+        exact hheight _ x ⟨by linarith [hx.1], by linarith [hx.2, hσ₂.2]⟩
+    have hrect (r : ℝ) (hr : 0 < r) := contour_residueSum_sub_le
+      (Q := fun z ↦ P.eval z * sLocalFiniteEulerClearing χ z) (σ₃ := 1) (r := r) (hZ f) (hZR f)
+      hQ hD (by linarith) (by linarith [hσ₂.1]) (by linarith [hσ₂.2]) hσ₂.2.le hr hq hside hlohi
+      hheight' (hsideZ f) (hright f) (sLocalStripPoles χ A hA (T (-(n : ℤ)), T n)) (hpoles _)
+    have hr : (0 : ℝ) < ((normₛ g).val : ℝ) := NNReal.coe_pos.mpr (Units.zero_lt _)
+    obtain ⟨-, hbound⟩ := hrect _ hr
+    obtain ⟨hVI1, -⟩ := hrect 1 one_pos
+    have hZint : Complex.VerticalIntegrable
+        (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) σ₂ := by
+      have := hVI1 σ₂ (by simp)
+      simpa using this
+    have hθ := sLocalTheta_eq_mellinInv χ f hσ₂.1 hZint g
+    rw [mellinInv_eq_verticalLineIntegral] at hθ
+    have hsum : ∑ a ∈ sLocalStripPoles χ A hA (T (-(n : ℤ)), T n), sLocalResidueTerm χ f g a =
+        star (χ g : ℂ) * ∑ a ∈ sLocalStripPoles χ A hA (T (-(n : ℤ)), T n), complexResidue
+          (fun z ↦ (((normₛ g).val : ℝ) : ℂ) ^ (-z) * sLocalIdelicZFunction f (chart(χ) z)) a := by
+      rw [Finset.mul_sum]
+      rfl
+    have halg : ∀ c s u v w : ℂ, c * s - (c * (u / w) - c * (v / w)) = c * (s - (u - v) / w) :=
+      fun c s u v w ↦ by ring
+    rw [hsum, hL, hθ, halg, norm_mul, norm_star, Circle.norm_coe, one_mul]
+    exact hbound
+  refine ⟨fun n ↦ T (-(n : ℤ)), fun n ↦ T n, L, hlo, hhi, fun f Kc hKc ↦ ?_,
+    fun g _ B hB ↦ ?_, fun f ↦ ⟨(hE₁ f).1, fun g _ ↦ ?_⟩, fun B hB ↦ ?_⟩
+  · -- one test, uniformly on a compact set of points
+    obtain ⟨r₁, r₂, hr₁, hrK⟩ := exists_sIdeleQuotientNorm_mem_Icc_of_isCompact hKc
+    obtain ⟨C₀, hC₀⟩ := hpw f 0
+    obtain ⟨C₂, hC₂⟩ := hpw f 2
+    have hD : ∀ z : ℂ, z.re ∈ Icc (-A - 1) 2 →
+        0 ≤ meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z →
+        (1 + ‖z‖ ^ 2) * ‖P.eval z * sLocalFiniteEulerClearing χ z *
+          sLocalIdelicZFunction f (chart(χ) z)‖ ≤ |C₀| + |C₂| := by
+      intro z hz hreg
+      have hz' : z.re ∈ Icc (-A - 1 - 1) (2 + 1) := ⟨by linarith [hz.1], by linarith [hz.2]⟩
+      have h0 := hC₀ z hz' hreg
+      have h2 := hC₂ z hz' hreg
+      rw [pow_zero, one_mul] at h0
+      rw [add_mul, one_mul]
+      linarith [le_abs_self C₀, le_abs_self C₂]
+    have hMK (g : Jₛ) (hg : g ∈ Kc) :
+        max (((normₛ g).val : ℝ) ^ (-(-A))) (((normₛ g).val : ℝ) ^ (-σ₂)) ≤
+          max (r₂ ^ A) (r₁ ^ (-σ₂)) := by
+      obtain ⟨h1, h2⟩ := hrK g hg
+      refine max_le_max ?_ ?_
+      · rw [neg_neg]
+        exact Real.rpow_le_rpow (hr₁.trans_le h1).le h2 hA.le
+      · exact Real.rpow_le_rpow_of_nonpos hr₁ h1 (by linarith [hσ₂.1])
+    have hDq : 0 ≤ 2 * (|C₀| + |C₂|) / q := by positivity
+    have hlim : Tendsto (fun n ↦ max (r₂ ^ A) (r₁ ^ (-σ₂)) * (2 * (|C₀| + |C₂|) / q) * ε n /
+        (2 * Real.pi)) atTop (𝓝 0) := by
+      have h := (hε.const_mul (max (r₂ ^ A) (r₁ ^ (-σ₂)) * (2 * (|C₀| + |C₂|) / q))).div_const
+        (2 * Real.pi)
+      rwa [mul_zero, zero_div] at h
+    rw [Metric.tendstoUniformlyOn_iff]
+    intro δ hδ
+    filter_upwards [hlim.eventually (gt_mem_nhds hδ), eventually_gt_atTop 0] with n hn hn0 g hg
+    rw [dist_comm, dist_eq_norm]
+    refine ((hkey f _ hD g n hn0).trans ?_).trans_lt hn
+    exact div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_right
+      (mul_le_mul_of_nonneg_right (hMK g hg) hDq) (hε0 n hn0)) (by positivity)
+  · -- one point, uniformly on a bounded set of tests
+    obtain ⟨C₀, hC₀⟩ := sLocalClearedDecay_of_isVonNBounded_of_pointwise χ (-A - 1) 2 P hpw B hB 0
+    obtain ⟨C₂, hC₂⟩ := sLocalClearedDecay_of_isVonNBounded_of_pointwise χ (-A - 1) 2 P hpw B hB 2
+    have hD (f : Tests) (hf : f ∈ B) : ∀ z : ℂ, z.re ∈ Icc (-A - 1) 2 →
+        0 ≤ meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z →
+        (1 + ‖z‖ ^ 2) * ‖P.eval z * sLocalFiniteEulerClearing χ z *
+          sLocalIdelicZFunction f (chart(χ) z)‖ ≤ |C₀| + |C₂| := by
+      intro z hz hreg
+      have h0 := hC₀ f hf z hz hreg
+      have h2 := hC₂ f hf z hz hreg
+      rw [pow_zero, one_mul] at h0
+      rw [add_mul, one_mul]
+      linarith [le_abs_self C₀, le_abs_self C₂]
+    have hlim : Tendsto (fun n ↦ max (((normₛ g).val : ℝ) ^ (-(-A))) (((normₛ g).val : ℝ) ^ (-σ₂)) *
+        (2 * (|C₀| + |C₂|) / q) * ε n / (2 * Real.pi)) atTop (𝓝 0) := by
+      have h := (hε.const_mul (max (((normₛ g).val : ℝ) ^ (-(-A))) (((normₛ g).val : ℝ) ^ (-σ₂)) *
+        (2 * (|C₀| + |C₂|) / q))).div_const (2 * Real.pi)
+      rwa [mul_zero, zero_div] at h
+    rw [Metric.tendstoUniformlyOn_iff]
+    intro δ hδ
+    filter_upwards [hlim.eventually (gt_mem_nhds hδ), eventually_gt_atTop 0] with n hn hn0 f hf
+    rw [dist_comm, dist_eq_norm]
+    exact (hkey f _ (hD f hf) g n hn0).trans_lt hn
+  · -- the remainder for one test
+    rw [hL, sub_sub_cancel]
+    exact (hE₁ f).2 g
+  · -- the remainder uniformly on a bounded set of tests
+    obtain ⟨C, hC0, hC⟩ := hE₂ B hB
+    exact ⟨C, hC0, fun f hf g _ ↦ by rw [hL, sub_sub_cancel]; exact hC f hf g⟩
 
 end Sep
 

@@ -792,15 +792,20 @@ theorem sLocalIdelicZFunction_evalCLM (χ : PontryaginDual Jₛ) {s : ℂ}
     (b := 1) (sLocalRhoFactor_analyticAt_of_re_pos χ (by norm_num)).meromorphicOrderAt_nonneg
     (hpos.mono fun _ ↦ hright _) hs
 
-/-- The cleared decay is uniform on every von Neumann bounded
-set of tests (Theorem 7.1.2.3, pp. 322–323, "uniformly on bounded sets"). -/
-theorem sLocalClearedDecay_of_isVonNBounded (χ : PontryaginDual Jₛ) (a b : ℝ) (B : Set Tests)
-    (hB : Bornology.IsVonNBounded ℂ B) :
-    SLocalClearedDecay χ a b B := by
+/-- Paper: Theorem 7.1.2.3, pp. 322–323, "uniformly on bounded sets". A clearing polynomial `P`
+with pointwise cleared decay on `a - 1 ≤ Re ≤ b + 1` gives cleared decay on `a ≤ Re ≤ b` that is
+uniform on every von Neumann bounded set of tests, with the same `P`. -/
+theorem sLocalClearedDecay_of_isVonNBounded_of_pointwise (χ : PontryaginDual Jₛ) (a b : ℝ)
+    (P : Polynomial ℂ)
+    (hbound : ∀ (f : Tests) (N : ℕ), ∃ C : ℝ, ∀ z : ℂ, z.re ∈ Icc (a-1) (b+1) →
+      0 ≤ meromorphicOrderAt (fun z ↦ Zc(f,χ,z)) z →
+      ‖z‖ ^ N * ‖P.eval z * sLocalFiniteEulerClearing χ z * Zc(f,χ,z)‖ ≤ C)
+    (B : Set Tests) (hB : Bornology.IsVonNBounded ℂ B) (N : ℕ) :
+    ∃ C : ℝ, ∀ f ∈ B, ∀ z : ℂ, z.re ∈ Icc a b →
+      0 ≤ meromorphicOrderAt (fun z ↦ Zc(f,χ,z)) z →
+      ‖z‖ ^ N * ‖P.eval z * sLocalFiniteEulerClearing χ z * Zc(f,χ,z)‖ ≤ C := by
   classical
   let : BarrelledSpace ℂ Tests := (sAdeleSchwartz_montel F S).1
-  obtain ⟨P, hP0, hProot, hbound⟩ := sLocalClearedDecay_pointwise χ (a-1) (b+1)
-  refine ⟨P, hP0, hProot, fun N ↦ ?_⟩
   let ρ := fun z ↦ sLocalRhoFactor (chart(χ) z)
   let I := {z : ℂ // z.re ∈ Icc (a-1) (b+1) ∧ 0 ≤ meromorphicOrderAt ρ z}
   have hL : ∀ z : I, ∃ L : Tests →L[ℂ] ℂ, ∀ f, L f = Zc(f,χ,z.1) :=
@@ -853,6 +858,14 @@ theorem sLocalClearedDecay_of_isVonNBounded (χ : PontryaginDual Jₛ) (a b : �
     have h := hle ⟨w, hwr, hw.meromorphicOrderAt_nonneg⟩
     rwa [hp_apply] at h
   exact le_of_tendsto (hcont.tendsto.mono_left nhdsWithin_le_nhds) hev
+
+/-- The cleared decay is uniform on every von Neumann bounded
+set of tests (Theorem 7.1.2.3, pp. 322–323, "uniformly on bounded sets"). -/
+theorem sLocalClearedDecay_of_isVonNBounded (χ : PontryaginDual Jₛ) (a b : ℝ) (B : Set Tests)
+    (hB : Bornology.IsVonNBounded ℂ B) :
+    SLocalClearedDecay χ a b B := by
+  obtain ⟨P, hP0, hProot, hbound⟩ := sLocalClearedDecay_pointwise χ (a-1) (b+1)
+  exact ⟨P, hP0, hProot, sLocalClearedDecay_of_isVonNBounded_of_pointwise χ a b P hbound B hB⟩
 
 end ClearedDecay
 
