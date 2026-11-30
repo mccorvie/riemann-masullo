@@ -1036,6 +1036,66 @@ theorem sLocalTraceSharpMass_tendsto_orderZeroProjectiveGeometricTrace_of_half_l
 
 end WideSharpOrbitalTrace
 
+private theorem hilbertTrace_factor_rightProjection {H : Type*}
+    [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (P C A : H →L[ℂ] H) (hP : P * P = P)
+    (PC : nuclearEndomorphisms H) (hPC : PC.val = P * C)
+    (T : nuclearEndomorphisms H) (hT : T.val = C * A * P) :
+    hilbertTrace T = hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left A PC⟩ := by
+  let left (S : H →L[ℂ] H) (N : nuclearEndomorphisms H) : nuclearEndomorphisms H :=
+    ⟨S * N.val, mul_mem_nuclearEndomorphisms_left S N⟩
+  let right (N : nuclearEndomorphisms H) (S : H →L[ℂ] H) : nuclearEndomorphisms H :=
+    ⟨N.val * S, mul_mem_nuclearEndomorphisms_right S N⟩
+  have hTP : right T P = T := Subtype.ext (by
+    change T.val * P = T.val
+    rw [hT, mul_assoc (C * A), hP])
+  have hPT : left P T = right (right PC A) P := Subtype.ext (by
+    change P * T.val = PC.val * A * P
+    rw [hT, hPC]
+    simp only [mul_assoc])
+  have hPPC : left P (right PC A) = right PC A := Subtype.ext (by
+    change P * (PC.val * A) = PC.val * A
+    rw [hPC, ← mul_assoc, ← mul_assoc, hP])
+  calc
+    hilbertTrace T = hilbertTrace (right T P) := congrArg hilbertTrace hTP.symm
+    _ = hilbertTrace (left P T) := (spectralRestriction_cyclic P T).symm
+    _ = hilbertTrace (right (right PC A) P) := congrArg hilbertTrace hPT
+    _ = hilbertTrace (left P (right PC A)) := (spectralRestriction_cyclic P _).symm
+    _ = hilbertTrace (right PC A) := congrArg hilbertTrace hPPC
+    _ = _ := (spectralRestriction_cyclic A PC).symm
+
+/-- Paper: (12.4.1.8)–(12.4.1.10), pp. 516–517, and (12.5.1.4), p. 520.
+The full spatial cutoff can be replaced by its upper cutoff on the
+source-gated convolution. The discarded source term has the bare projected
+convolution trace paired against the complementary source mask.
+Reconstruction: The two support identities express the separation required
+for the literal cutoffs. Nuclearity of the observed action is an input. -/
+theorem fullMaskCutoff_trace_projectedConvolution {H : Type*}
+    [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (P C M Mupper B : H →L[ℂ] H) (hP : P * P = P) (hPCP : P * (C * P) = P * C)
+    (hCP : IsNuclearOperator (C * P))
+    (hSupport : M * C * B = Mupper * C * B)
+    (hPlateau : Mupper * C * (1 - B) = C * (1 - B))
+    (A : nuclearEndomorphisms H) (hA : A.val = M * C * B * P) :
+    ∃ hPC : IsNuclearOperator (P * C),
+      hilbertTrace A = hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left Mupper ⟨_, hCP⟩⟩ -
+        hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left (1 - B) ⟨_, hPC⟩⟩ := by
+  let CP : nuclearEndomorphisms H := ⟨C * P, hCP⟩
+  have hPC : IsNuclearOperator (P * C) := hPCP ▸ mul_mem_nuclearEndomorphisms_left P CP
+  let PC : nuclearEndomorphisms H := ⟨P * C, hPC⟩
+  let U : nuclearEndomorphisms H := ⟨Mupper * CP.val, mul_mem_nuclearEndomorphisms_left Mupper CP⟩
+  have hT : (U - A).val = C * (1 - B) * P := by
+    change Mupper * (C * P) - A.val = C * (1 - B) * P
+    rw [hA, hSupport, ← hPlateau]
+    noncomm_ring
+  have hTrace := hilbertTrace_factor_rightProjection P C (1 - B) hP PC rfl (U - A) hT
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := H)
+  rw [← htr, map_sub, htr, htr] at hTrace
+  refine ⟨hPC, ?_⟩
+  change hilbertTrace A = hilbertTrace U -
+    hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left (1 - B) PC⟩
+  linear_combination - hTrace
+
 /-- Paper: (12.4.1.8)–(12.4.1.10), pp. 516–517, and (12.5.1.4), p. 520.
 For two separated masks around the convolution, the projected trace differs from the
 outer-mask trace by a pairing of the missing inner mask with the fixed projected convolution.
@@ -1058,25 +1118,6 @@ theorem separatedCutoff_trace_projectedConvolution {H : Type*}
   let CP : nuclearEndomorphisms H := ⟨C * P, hCP⟩
   let PC := left P CP
   have hPC : PC.val = P * C := hPCP
-  have h_single (A : H →L[ℂ] H) (T : nuclearEndomorphisms H)
-      (hT : T.val = C * A * P) : hilbertTrace T = hilbertTrace (left A PC) := by
-    have hTP : right T P = T := Subtype.ext (by
-      change T.val * P = T.val
-      rw [hT, mul_assoc (C * A), hP])
-    have hPT : left P T = right (right PC A) P := Subtype.ext (by
-      change P * T.val = PC.val * A * P
-      rw [hT, hPC]
-      simp only [mul_assoc])
-    have hPPC : left P (right PC A) = right PC A := Subtype.ext (by
-      change P * (PC.val * A) = PC.val * A
-      rw [hPC, ← mul_assoc, ← mul_assoc, hP])
-    calc
-      hilbertTrace T = hilbertTrace (right T P) := congrArg hilbertTrace hTP.symm
-      _ = hilbertTrace (left P T) := (spectralRestriction_cyclic P T).symm
-      _ = hilbertTrace (right (right PC A) P) := congrArg hilbertTrace hPT
-      _ = hilbertTrace (left P (right PC A)) := (spectralRestriction_cyclic P _).symm
-      _ = hilbertTrace (right PC A) := congrArg hilbertTrace hPPC
-      _ = hilbertTrace (left A PC) := (spectralRestriction_cyclic A PC).symm
   let MC : nuclearEndomorphisms H := ⟨M * C - C * M, hMC⟩
   let BC : nuclearEndomorphisms H := ⟨B * C - C * B, hBC⟩
   let T_M := left M CP - right MC P
@@ -1109,7 +1150,8 @@ theorem separatedCutoff_trace_projectedConvolution {H : Type*}
     have hdiff : hilbertTrace (left (M * B) PC) - hilbertTrace (left M PC) =
         -hilbertTrace (left (M * (1 - B)) PC) := by
       simp only [← htr, ← map_sub, ← map_neg, hsub]
-    rw [ht, h_single _ _ hMB, h_single _ _ hM]
+    rw [ht, hilbertTrace_factor_rightProjection P C (M * B) hP PC hPC T_MB hMB,
+      hilbertTrace_factor_rightProjection P C M hP PC hPC T_M hM]
     linear_combination hdiff
   refine ⟨hPC ▸ PC.property, hT ▸ T.property, ?_⟩
   exact (congrArg hilbertTrace (Subtype.ext hT.symm)).trans
@@ -2062,6 +2104,51 @@ theorem exists_mixedWidthProjection_narrowTheta
     rw [Θβ.starProjection_orthogonal_val, sub_sub_cancel]
     exact (Θβ.orthogonalProjectionOnto (I (Pγ u))).property
   exact ⟨I, D.codRestrict Θβ hΘ, hI, ContinuousLinearMap.subtypeL_comp_codRestrict ..⟩
+
+/-- A nuclear return of the mixed-width map has zero trace when its range lies
+in the wide theta space. The narrowing map preserves theta spaces, so the return
+vanishes on the wide theta space. -/
+theorem hilbertTrace_mixedWidthReturn_eq_zero
+    (twist : ℝ) {β γ s : ℝ} (hβ : 0 ≤ β) (hβγ : β ≤ γ) (hs : 0 ≤ s)
+    (I : W(γ, s) →L[ℂ] W(β, s))
+    (hI : ∀ x, (I x : C𝔽 → ℂ) =ᵐ[ν(β, s)] (x : C𝔽 → ℂ))
+    (L : W(β, s) →L[ℂ] W(γ, s)) (D : nuclearEndomorphisms W(γ, s))
+    (hD : D.val = L.comp (I.comp (spectralProjection (F := F) twist (hβ.trans hβγ) hs) -
+      (spectralProjection (F := F) twist hβ hs).comp I))
+    (hRange : ∀ x, D.val x ∈ Θ(twist, hβ.trans hβγ, hs)) : hilbertTrace D = 0 := by
+  let Θβ := Θ(twist, hβ, hs)
+  let Θγ := Θ(twist, hβ.trans hβγ, hs)
+  let : CompleteSpace Θβ := (globalThetaSobolev_closed_complete_separable (F := F)
+    twist (neg_le_self hβ) hs).2.1
+  let : CompleteSpace Θγ := (globalThetaSobolev_closed_complete_separable (F := F)
+    twist (neg_le_self (hβ.trans hβγ)) hs).2.1
+  obtain ⟨J, _, hJ, hJΘ⟩ := exists_globalThetaSobolev_widthTransport (F := F) twist hβ hβγ hs
+  have hIΘ (x : W(γ, s)) (hx : x ∈ Θγ) : I x ∈ Θβ := by
+    have hEq : I x = J x := Lp.ext ((hI x).trans (hJ x).symm)
+    rw [hEq]
+    exact hJΘ x hx
+  let P := Θγ.starProjection
+  have hPD : P * D.val = D.val := by
+    apply ContinuousLinearMap.ext
+    intro x
+    exact Θγ.starProjection_eq_self_iff.mpr (hRange x)
+  have hDP : D.val * P = 0 := by
+    apply ContinuousLinearMap.ext
+    intro x
+    have hx : P x ∈ Θγ := Θγ.starProjection_apply_mem x
+    change D.val (P x) = 0
+    rw [hD]
+    change L (I (Θγᗮ.starProjection (P x)) - Θβᗮ.starProjection (I (P x))) = 0
+    rw [Θγ.starProjection_orthogonal_apply_eq_zero hx,
+      Θβ.starProjection_orthogonal_apply_eq_zero (hIΘ _ hx), map_zero, sub_self, map_zero]
+  have hLeft : (⟨P * D.val, mul_mem_nuclearEndomorphisms_left P D⟩ :
+      nuclearEndomorphisms W(γ, s)) = D := Subtype.ext hPD
+  have hRight : (⟨D.val * P, mul_mem_nuclearEndomorphisms_right P D⟩ :
+      nuclearEndomorphisms W(γ, s)) = 0 := Subtype.ext hDP
+  have hTrace := spectralRestriction_cyclic P D
+  rw [hLeft, hRight] at hTrace
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := W(γ, s))
+  exact hTrace.trans ((htr 0).symm.trans tr.map_zero)
 
 private theorem mixedWidth_nuclear_postcomp {X Y Z : Type*}
     [NormedAddCommGroup X] [NormedSpace ℂ X] [CompleteSpace X]
