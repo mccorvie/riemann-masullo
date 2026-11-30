@@ -33,7 +33,8 @@ isolated statements they serve.
   `sLocalCrossPrimeSeparation_iff_twoExponential`, and the cases in which separation holds:
   phases that are roots of unity after one shift (`SLocalRootOfUnityPhases`, by Baker), with the
   finite-order and rational cases and the places alone above their rational prime as instances,
-  one rational prime, and the open input for algebraic phases.
+  one rational prime, and the open input for algebraic phases, which every character has when
+  `F` has one archimedean place.
 -/
 
 @[expose] public noncomputable section
@@ -320,7 +321,9 @@ def sLocalFiniteEulerClearing (χ : PontryaginDual Jₛ) (z : ℂ) : ℂ :=
   ∏ v : S, (finiteLocalEulerFactor v.val (sLocalFiniteRestriction v (chart(χ) z)))⁻¹
 
 /-- Reconstruction: The phases of `χ` are algebraic after a common imaginary shift `q_v^{iτ}`.
-This holds in the `ℚ(i)` example of ERRATA I210, and makes `SLocalCrossPrimeOpenInput` apply. -/
+This holds in the `ℚ(i)` example of ERRATA I210, and for every character when `F` has one
+archimedean place (`sLocalAlgebraicPhases_of_card_infinitePlace_eq_one`), and makes
+`SLocalCrossPrimeOpenInput` apply. -/
 def SLocalAlgebraicPhases (χ : PontryaginDual Jₛ) : Prop :=
   ∃ τ : ℝ, ∀ v : S, SLocalUnramifiedAt χ v →
     IsAlgebraic ℚ (sLocalUniformizerPhase χ v *
@@ -1217,6 +1220,213 @@ theorem exists_phase_shift_pow_eq_one_of_unique_above (χ : PontryaginDual Jₛ)
 
 end UniqueAbove
 
+/-! ## One archimedean place
+
+When `F` has one infinite place, the same S-unit relation at a generator `α` of a power of the
+prime of `v` shows that the phases are algebraic after one shift: the archimedean factor at `α`
+is `(q_v^k)^{iτ}` times an algebraic number. This is a reduction to the open input only. -/
+
+section OneInfinitePlace
+
+variable {F : Type*} [Field F] [NumberField F] {S : Finset (HeightOneSpectrum (𝓞 F))}
+
+local notation "Jₛ" => SIdeleQuotient F S
+local notation "normₛ" => sIdeleQuotientNorm F S
+local notation "chart(" χ ")" => quasiCharacterNormTwist (G := Jₛ) normₛ
+  (isProperMap_sIdeleQuotientNorm F S).continuous
+  ((⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ).comp χ)
+
+/-- A nonzero integer of `F` lies in the prime of `v` and in no other prime: a generator of
+`𝔭_v^h`, with `h` the class number. -/
+private theorem exists_integer_mem_only (v : HeightOneSpectrum (𝓞 F)) :
+    ∃ r : 𝓞 F, r ≠ 0 ∧ r ∈ v.asIdeal ∧
+      ∀ ℓ : HeightOneSpectrum (𝓞 F), ℓ ≠ v → r ∉ ℓ.asIdeal := by
+  classical
+  set h := Fintype.card (ClassGroup (𝓞 F))
+  have hh : 0 < h := Fintype.card_pos
+  have hv0 : v.asIdeal ∈ nonZeroDivisors (Ideal (𝓞 F)) := mem_nonZeroDivisors_of_ne_zero v.ne_bot
+  have hp : (v.asIdeal ^ h).IsPrincipal := by
+    rw [← ClassGroup.mk0_eq_one_iff (pow_mem hv0 h)]
+    have := pow_card_eq_one (x := ClassGroup.mk0 ⟨v.asIdeal, hv0⟩)
+    rwa [← map_pow, SubmonoidClass.mk_pow] at this
+  obtain ⟨r, hr⟩ := hp
+  have hspan : v.asIdeal ^ h = Ideal.span {r} := hr
+  have hne : v.asIdeal ^ h ≠ ⊥ := pow_ne_zero h v.ne_bot
+  refine ⟨r, fun hr0 ↦ hne (by rw [hspan, hr0, Ideal.span_singleton_eq_bot]), ?_, fun ℓ hℓ hmem ↦ ?_⟩
+  · exact Ideal.pow_le_self hh.ne' (hspan ▸ Ideal.mem_span_singleton_self r)
+  · have hle : v.asIdeal ^ h ≤ ℓ.asIdeal := by
+      rw [hspan, Ideal.span_le, Set.singleton_subset_iff]
+      exact hmem
+    have hvℓ : v.asIdeal ≤ ℓ.asIdeal := ℓ.isPrime.le_of_pow_le hle
+    have hmax : v.asIdeal.IsMaximal := v.isPrime.isMaximal v.ne_bot
+    exact hℓ (HeightOneSpectrum.ext (hmax.eq_of_le ℓ.isPrime.ne_top hvℓ).symm)
+
+/-- A unitary exponent: `‖t ^ z‖ = 1` for one real `t > 1` forces `Re z = 0`. -/
+private theorem re_eq_zero_of_norm_ofReal_cpow {t : ℝ} (ht : 1 < t) {z : ℂ}
+    (h : ‖(t : ℂ) ^ z‖ = 1) : z.re = 0 := by
+  rw [Complex.norm_cpow_eq_rpow_re_of_pos (by linarith), Real.rpow_def_of_pos (by linarith),
+    Real.exp_eq_one_iff] at h
+  exact (mul_eq_zero.mp h).resolve_left (Real.log_pos ht).ne'
+
+/-- `(q^k)^z = (q^z)^k` for a positive integer `q`. -/
+private theorem natCast_pow_cpow {q : ℕ} (hq : q ≠ 0) (k : ℕ) (z : ℂ) :
+    ((q ^ k : ℕ) : ℂ) ^ z = ((q : ℂ) ^ z) ^ k := by
+  have hq' : (q : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr hq
+  rw [← Complex.cpow_nat_mul, Complex.cpow_def_of_ne_zero (Nat.cast_ne_zero.mpr (pow_ne_zero k hq)),
+    Complex.cpow_def_of_ne_zero hq', ← Complex.natCast_log, ← Complex.natCast_log, Nat.cast_pow,
+    Real.log_pow]
+  push_cast
+  ring_nf
+
+/-- An integer power of an algebraic number is algebraic. -/
+private theorem isAlgebraic_zpow {x : ℂ} (hx : IsAlgebraic ℚ x) (n : ℤ) :
+    IsAlgebraic ℚ (x ^ n) := by
+  obtain ⟨m, rfl | rfl⟩ := Int.eq_nat_or_neg n
+  · rw [zpow_natCast]
+    exact hx.pow m
+  · rw [zpow_neg, zpow_natCast]
+    exact (hx.pow m).inv
+
+/-- The archimedean factor at an element of `F`. A unitary character `c` of the completion at an
+infinite place `w` takes, at an element `y` of `F^×` with `‖y‖_w^{mult w} = Q`, the value
+`Q^{iτ}` times an algebraic number, for one `τ` depending only on `c`: the angular part of `c` is
+`±1` (real place) or `(y/|y|)^r` (complex place, `complexLocalEulerParameters`), and `|y|` is
+algebraic since `|y|^{mult w}` is the integer `Q`. -/
+private theorem exists_archimedean_algebraic (w : InfinitePlace F)
+    (c : QuasiCharacter w.Completionˣ) (hc : ∀ u, ‖c u‖ = 1) :
+    ∃ τ : ℝ, ∀ (y : w.Completionˣ) (x : F), (y : w.Completion) = algebraMap F w.Completion x →
+      ∀ Q : ℕ, ‖(y : w.Completion)‖ ^ w.mult = Q →
+      IsAlgebraic ℚ (c y * (Q : ℂ) ^ (-((τ : ℂ) * Complex.I))) := by
+  by_cases hw : w.IsReal
+  · obtain ⟨⟨z, ε⟩, hshape, -⟩ := realLocalEulerParameters w hw c
+    let e := InfinitePlace.Completion.ringEquivRealOfIsReal hw
+    have hz : z.re = 0 := by
+      have h2 := hshape (Units.mk0 (2 : ℝ) two_ne_zero)
+      have hn := hc (Units.map e.symm.toMonoidHom (Units.mk0 (2 : ℝ) two_ne_zero))
+      rw [h2] at hn
+      simp only [Units.val_mk0, Real.norm_ofNat, zero_lt_two, ↓reduceIte, one_pow, mul_one] at hn
+      exact re_eq_zero_of_norm_ofReal_cpow one_lt_two (by exact_mod_cast hn)
+    refine ⟨z.im, fun y x _ Q hQ ↦ ?_⟩
+    have hy0 : e y ≠ 0 := by
+      rw [map_ne_zero_iff _ e.injective]
+      exact y.ne_zero
+    have hye : Units.map e.symm.toMonoidHom (Units.mk0 (e y) hy0) = y :=
+      Units.ext (e.symm_apply_apply _)
+    have hnorm : ‖e y‖ = ‖(y : w.Completion)‖ :=
+      (InfinitePlace.Completion.isometry_extensionEmbeddingOfIsReal hw).norm_map_of_map_zero
+        (map_zero _) _
+    have hmult : w.mult = 1 := InfinitePlace.mult_isReal ⟨w, hw⟩
+    rw [hmult, pow_one] at hQ
+    have hQ0 : ((Q : ℝ) : ℂ) ≠ 0 := by
+      rw [← hQ, Complex.ofReal_ne_zero, norm_ne_zero_iff]
+      exact y.ne_zero
+    have h := hshape (Units.mk0 (e y) hy0)
+    rw [hye, Units.val_mk0, hnorm, hQ] at h
+    have hzI : z = (z.im : ℂ) * Complex.I := by
+      apply Complex.ext <;> simp [hz]
+    rw [h, ← Complex.ofReal_natCast, mul_right_comm, ← hzI, ← Complex.cpow_add _ _ hQ0,
+      add_neg_cancel, Complex.cpow_zero, one_mul]
+    refine IsAlgebraic.pow ?_ _
+    split_ifs
+    · exact isAlgebraic_one
+    · exact isAlgebraic_one.neg
+  · have hwc : w.IsComplex := InfinitePlace.not_isReal_iff_isComplex.mp hw
+    obtain ⟨⟨z, r⟩, hshape, -⟩ := complexLocalEulerParameters w hwc c
+    let e := InfinitePlace.Completion.ringEquivComplexOfIsComplex hwc
+    have hz : z.re = 0 := by
+      have h2 := hshape (Units.mk0 (2 : ℂ) two_ne_zero)
+      have hn := hc (Units.map e.symm.toMonoidHom (Units.mk0 (2 : ℂ) two_ne_zero))
+      rw [h2] at hn
+      have h22 : (2 : ℂ) / ((‖(2 : ℂ)‖ : ℝ) : ℂ) = 1 := by
+        rw [Complex.norm_two]; norm_num
+      rw [Units.val_mk0, h22, one_zpow, mul_one, Complex.norm_two] at hn
+      exact re_eq_zero_of_norm_ofReal_cpow (by norm_num) hn
+    refine ⟨z.im, fun y x hyx Q hQ ↦ ?_⟩
+    have hy0 : e y ≠ 0 := by
+      rw [map_ne_zero_iff _ e.injective]
+      exact y.ne_zero
+    have hye : Units.map e.symm.toMonoidHom (Units.mk0 (e y) hy0) = y :=
+      Units.ext (e.symm_apply_apply _)
+    have hnorm : ‖e y‖ = ‖(y : w.Completion)‖ :=
+      (InfinitePlace.Completion.isometry_extensionEmbedding w).norm_map_of_map_zero
+        (map_zero _) _
+    have hmult : w.mult = 2 := InfinitePlace.mult_isComplex ⟨w, hwc⟩
+    rw [hmult] at hQ
+    have hQ0 : ((Q : ℝ) : ℂ) ≠ 0 := by
+      rw [← hQ, Complex.ofReal_ne_zero]
+      exact pow_ne_zero 2 (norm_ne_zero_iff.mpr y.ne_zero)
+    have h := hshape (Units.mk0 (e y) hy0)
+    rw [hye, Units.val_mk0, hnorm, hQ] at h
+    have hzI : z = (z.im : ℂ) * Complex.I := by
+      apply Complex.ext <;> simp [hz]
+    rw [h, ← Complex.ofReal_natCast, mul_right_comm, ← hzI, ← Complex.cpow_add _ _ hQ0,
+      add_neg_cancel, Complex.cpow_zero, one_mul, div_eq_mul_inv]
+    refine isAlgebraic_zpow (IsAlgebraic.mul ?_ (IsAlgebraic.inv ?_)) r
+    · have hx := (Algebra.IsAlgebraic.isAlgebraic (R := ℚ) x).algHom
+        ((InfinitePlace.Completion.extensionEmbedding w).comp (algebraMap F w.Completion)).toRatAlgHom
+      rw [RingHom.toRatAlgHom_apply, RingHom.comp_apply, ← hyx] at hx
+      exact hx
+    · refine IsAlgebraic.of_pow two_pos ?_
+      rw [← Complex.ofReal_pow, hQ, Complex.ofReal_natCast]
+      simpa using isAlgebraic_algebraMap (R := ℚ) (A := ℂ) (Q : ℚ)
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323, and ERRATA I210 (#7279). When `F` has one archimedean
+place (`F = ℚ` or an imaginary quadratic field), the phases of every character are algebraic
+after one common shift, so the open input `SLocalCrossPrimeOpenInput` gives separation for every
+character of `F` (`sLocalCrossPrimeSeparation_of_openInput_of_card_infinitePlace_eq_one`). It
+proves no new case unconditionally.
+Reconstruction: The statement of the #7902 pull request text. The S-unit relation at a generator
+`α` of `𝔭_v^h` (`h` the class number): the factor at `v` is `χ_v(π_v)^k`, the factors at the
+other places of `S` are roots of unity, and by the S-unit product formula `|α|^{mult} = q_v^k`
+at the archimedean place; there the factor is `(q_v^k)^{iτ}` times `±1` or `(α/|α|)^r`
+(`realLocalEulerParameters`, `complexLocalEulerParameters`), which is algebraic, with `τ`
+independent of `v`. Reconstructed from the scope of #7279, case (c). -/
+theorem sLocalAlgebraicPhases_of_card_infinitePlace_eq_one
+    (hF : Fintype.card (InfinitePlace F) = 1) (χ : PontryaginDual Jₛ) :
+    SLocalAlgebraicPhases χ := by
+  classical
+  obtain ⟨a, b, ha, hb, hprod⟩ :=
+    sIdeleQuotientCharacter_eq_prod_restrictions F S (chart(χ) 0)
+  have hunit (w : InfinitePlace F) (u : w.Completionˣ) : ‖a w u‖ = 1 := by
+    rw [ha w u]
+    change ‖((χ _ : Circle) : ℂ) * _ ^ (0 : ℂ)‖ = 1
+    rw [Complex.cpow_zero, mul_one, Circle.norm_coe]
+  have hb' (ℓ : S) (x : (ℓ.val.adicCompletion F)ˣ) :
+      b ℓ x = sLocalFiniteRestriction ℓ (chart(χ) 0) x := by
+    rw [hb ℓ]
+    change _ = (chart(χ) 0) _
+    congr
+    exact Subsingleton.elim _ _
+  obtain ⟨w₀, hw₀⟩ := Fintype.card_eq_one_iff.mp hF
+  obtain ⟨τ, harch⟩ := exists_archimedean_algebraic w₀ (a w₀) (hunit w₀)
+  refine ⟨τ, fun v hU ↦ ?_⟩
+  set q := v.val.asIdeal.absNorm
+  have hq0 : q ≠ 0 := by
+    have := HeightOneSpectrum.one_lt_absNorm v.val
+    omega
+  obtain ⟨r, hr0, hrv, hr⟩ := exists_integer_mem_only v.val
+  obtain ⟨k, R, x, hk0, hR, hx, hnorm, h1⟩ :=
+    exists_sUnit_relation χ a b hb' hprod v hU r hr0 hrv hr
+  rw [Fintype.prod_eq_single w₀ fun w hw ↦ absurd (hw₀ w) hw] at hnorm h1
+  have hA := harch (x w₀) (r : F) (hx w₀) (q ^ k) (by rw [hnorm, Nat.cast_pow])
+  obtain ⟨N, hN0, hRN⟩ := isOfFinOrder_iff_pow_eq_one.mp hR
+  have hRalg : IsAlgebraic ℚ R :=
+    IsAlgebraic.of_pow hN0 (by rw [hRN]; exact isAlgebraic_one)
+  have hQ : ((q ^ k : ℕ) : ℂ) ^ ((τ : ℂ) * Complex.I) *
+      ((q ^ k : ℕ) : ℂ) ^ (-((τ : ℂ) * Complex.I)) = 1 := by
+    rw [← Complex.cpow_add _ _ (Nat.cast_ne_zero.mpr (pow_ne_zero k hq0)), add_neg_cancel,
+      Complex.cpow_zero]
+  have hkey : (sLocalUniformizerPhase χ v * (q : ℂ) ^ ((τ : ℂ) * Complex.I)) ^ k *
+      (a w₀ (x w₀) * ((q ^ k : ℕ) : ℂ) ^ (-((τ : ℂ) * Complex.I)) * R) = 1 := by
+    rw [mul_pow, ← natCast_pow_cpow hq0]
+    linear_combination (((q ^ k : ℕ) : ℂ) ^ ((τ : ℂ) * Complex.I) *
+      ((q ^ k : ℕ) : ℂ) ^ (-((τ : ℂ) * Complex.I))) * h1 + hQ
+  refine IsAlgebraic.of_pow hk0 ?_
+  rw [eq_inv_of_mul_eq_one_left hkey]
+  exact (hA.mul hRalg).inv
+
+end OneInfinitePlace
+
 /-! # Contributing places and cross-prime separation (#7279)
 
 The contributing places of Lemma 7.1.2.2, the cross-prime separation of the pole lattices
@@ -1879,6 +2089,18 @@ theorem sLocalCrossPrimeSeparation_of_openInput (h : SLocalCrossPrimeOpenInput)
     (h _ _ hp hq _ _ ?_ ?_ (halg v hUv) (halg w hUw))
   · rw [norm_mul, norm_sLocalUniformizerPhase, norm_natCast_cpow_mul_I (by omega), one_mul]
   · rw [norm_mul, norm_sLocalUniformizerPhase, norm_natCast_cpow_mul_I (by omega), one_mul]
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323, and ERRATA I210 (#7279). When `F` has one archimedean
+place, the open input gives separation for every character.
+Reconstruction: The phases are algebraic after one shift
+(`sLocalAlgebraicPhases_of_card_infinitePlace_eq_one`), and
+`sLocalCrossPrimeSeparation_of_openInput` applies. The conditional case of #7279 for `ℚ` and the
+imaginary quadratic fields. -/
+theorem sLocalCrossPrimeSeparation_of_openInput_of_card_infinitePlace_eq_one
+    (h : SLocalCrossPrimeOpenInput) (hF : Fintype.card (InfinitePlace F) = 1)
+    (χ : PontryaginDual Jₛ) : SLocalCrossPrimeSeparation χ :=
+  sLocalCrossPrimeSeparation_of_openInput h χ
+    (sLocalAlgebraicPhases_of_card_infinitePlace_eq_one hF χ)
 
 end CrossPrime
 

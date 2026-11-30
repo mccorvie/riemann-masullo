@@ -42,7 +42,7 @@ equivalent to a two-exponential lower bound for the local phases
 character has finite order, when every finite place of `S` lies over one rational prime, over
 `ℚ`, and when every unramified finite place of `S` is the only place of `F` above its rational
 prime. It follows from the open input `SLocalCrossPrimeOpenInput` for characters with algebraic
-phases. Separation, its Diophantine form and these cases state nothing about the expansion; they
+phases, which every character has when `F` has one archimedean place. Separation, its Diophantine form and these cases state nothing about the expansion; they
 are in `Sec1a_Separation.lean`, with the contributing places `sLocalPoleContributes`. The other
 helpers that use no declaration of this file are in `Sec1a_ClearedDecay.lean`,
 `Sec1a_Contour.lean`, `Sec1a_Converse.lean` and in `ForMathlib`.
