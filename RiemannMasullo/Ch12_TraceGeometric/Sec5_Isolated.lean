@@ -11302,4 +11302,496 @@ theorem re_lt_of_observedNegativeAbelAt {ι : Type*} [Countable ι] (w a : ι �
 
 end UpperGaussianAbel
 
+section StripClearance
+
+private theorem exists_interval_point_of_summable_radii {ι : Type*} [Countable ι]
+    (center radius : ι → ℝ) {a b δ : ℝ} (hδ : 0 < δ)
+    (hnonneg : ∀ i, 0 ≤ radius i) (hsum : Summable radius)
+    (hsize : (2 * δ) * (∑' i, radius i) < b - a) :
+    ∃ x ∈ Ioo a b, ∀ i, δ * radius i ≤ |x - center i| := by
+  let bad (i : ι) := Ioo (center i - δ * radius i) (center i + δ * radius i)
+  have hbad : volume (⋃ i, bad i) < volume (Ioo a b) := by
+    calc
+      volume (⋃ i, bad i) ≤ ∑' i, volume (bad i) := measure_iUnion_le _
+      _ = ∑' i, ENNReal.ofReal ((2 * δ) * radius i) := by
+        apply tsum_congr
+        intro i
+        change volume (Ioo (center i - δ * radius i) (center i + δ * radius i)) = _
+        rw [Real.volume_Ioo]
+        congr 1
+        ring
+      _ = ENNReal.ofReal ((2 * δ) * ∑' i, radius i) := by
+        rw [← ENNReal.ofReal_tsum_of_nonneg
+          (fun i ↦ mul_nonneg (mul_nonneg (by norm_num) hδ.le) (hnonneg i))
+          (hsum.mul_left (2 * δ)), tsum_mul_left]
+      _ < volume (Ioo a b) := by
+        rw [Real.volume_Ioo]
+        exact (ENNReal.ofReal_lt_ofReal_iff_of_nonneg
+          (mul_nonneg (mul_nonneg (by norm_num) hδ.le) (tsum_nonneg hnonneg))).mpr hsize
+  have hpoint : ¬ Ioo a b ⊆ ⋃ i, bad i := fun h ↦ hbad.not_ge (measure_mono h)
+  obtain ⟨x, hx, hxout⟩ := Set.not_subset.mp hpoint
+  refine ⟨x, hx, fun i ↦ le_of_not_gt ?_⟩
+  intro hi
+  obtain ⟨hlo, hhi⟩ := abs_lt.mp hi
+  exact hxout (mem_iUnion.mpr ⟨i, by
+    change center i - δ * radius i < x ∧ x < center i + δ * radius i
+    constructor <;> linarith⟩)
+
+/-- Choose two nearby strip widths surrounding a prescribed positive real offset.
+A summable inverse-square height weight gives simultaneous polynomial clearance from
+both signs of the two widths, independent of the actual heights of the sites. -/
+theorem exists_close_clear_strip_widths {ι : Type*} [Countable ι]
+    (w : ι → ℂ) (hsum : Summable (fun i ↦ 1 / (1 + |(w i).im|) ^ 2))
+    {r : ℝ} (hr : 0 < r) (hr' : r < 1 / 2) :
+    ∃ β γ δ : ℝ, 0 < β ∧ β < r ∧ r < γ ∧ γ < 1 / 2 ∧ γ < 2 * β ∧ 0 < δ ∧
+      ∀ i, δ / (1 + |(w i).im|) ^ 2 ≤ |β - (|(w i).re|)| ∧
+        δ / (1 + |(w i).im|) ^ 2 ≤ |γ - (|(w i).re|)| := by
+  let radius (i : ι) : ℝ := 1 / (1 + |(w i).im|) ^ 2
+  let center (i : ι) : ℝ := |(w i).re|
+  let a : ℝ := 3 * r / 4
+  let b : ℝ := min (1 / 2) (3 * r / 2)
+  have ha : a < r := by dsimp [a]; linarith
+  have hb : r < b := lt_min hr' (by linarith)
+  have hnonneg (i : ι) : 0 ≤ radius i := by dsimp [radius]; positivity
+  have hsum' : 0 ≤ ∑' i, radius i := tsum_nonneg hnonneg
+  let d : ℝ := min (r - a) (b - r)
+  have hd : 0 < d := lt_min (sub_pos.mpr ha) (sub_pos.mpr hb)
+  let δ : ℝ := d / (4 * (1 + ∑' i, radius i))
+  have hδ : 0 < δ := by dsimp [δ]; positivity
+  have hsize : (2 * δ) * (∑' i, radius i) < d := by
+    have hden : 0 < 4 * (1 + ∑' i, radius i) := by positivity
+    calc
+      (2 * δ) * (∑' i, radius i) =
+          (2 * d * (∑' i, radius i)) / (4 * (1 + ∑' i, radius i)) := by
+        dsimp [δ]
+        ring
+      _ < d := (div_lt_iff₀ hden).mpr (by nlinarith)
+  obtain ⟨β, hβ, hclearβ⟩ := exists_interval_point_of_summable_radii center radius hδ
+    hnonneg hsum (hsize.trans_le (min_le_left _ _))
+  obtain ⟨γ, hγ, hclearγ⟩ := exists_interval_point_of_summable_radii center radius hδ
+    hnonneg hsum (hsize.trans_le (min_le_right _ _))
+  refine ⟨β, γ, δ, ?_, hβ.2, hγ.1, hγ.2.trans_le (min_le_left _ _), ?_, hδ,
+    fun i ↦ ⟨?_, ?_⟩⟩
+  · have hβ₀ := hβ.1
+    dsimp [a] at hβ₀
+    linarith
+  · have hβ₀ := hβ.1
+    dsimp [a] at hβ₀
+    have hγ₀ := hγ.2.trans_le (min_le_right (1 / 2 : ℝ) (3 * r / 2))
+    linarith
+  · simpa [center, radius, div_eq_mul_inv] using hclearβ i
+  · simpa [center, radius, div_eq_mul_inv] using hclearγ i
+
+/-- The adjacent-width choice applies simultaneously to every positive divisor site of
+a completed Hecke function, with no hypothesis on the real parts of the sites. -/
+theorem exists_close_clear_completedHecke_widths {F : Type*} [Field F] [NumberField F]
+    (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F))
+    {r : ℝ} (hr : 0 < r) (hr' : r < 1 / 2) :
+    ∃ β γ δ : ℝ, 0 < β ∧ β < r ∧ r < γ ∧ γ < 1 / 2 ∧ γ < 2 * β ∧ 0 < δ ∧
+      ∀ s : ℂ, 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s →
+        δ / (1 + |s.im|) ^ 2 ≤ |β - (|s.re - 1 / 2|)| ∧
+        δ / (1 + |s.im|) ^ 2 ≤ |γ - (|s.re - 1 / 2|)| := by
+  let D := MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ
+  let Z := {s : ℂ // 0 < D s}
+  let w (z : Z) := z.val - ((1 / 2 : ℝ) : ℂ)
+  have hweighted : Summable (fun z : Z ↦ (D z.val : ℝ) / (1 + |z.val.im|) ^ 2) :=
+    explicitFormulaCompletedHeckeL_summable_divisor_div_sq χ
+  have hsum : Summable (fun z : Z ↦ (1 : ℝ) / (1 + |z.val.im|) ^ 2) := by
+    refine Summable.of_nonneg_of_le (fun _ ↦ by positivity) (fun z ↦ ?_) hweighted
+    apply div_le_div_of_nonneg_right _ (by positivity)
+    have hpos : (1 : ℤ) ≤ D z.val := z.property
+    exact_mod_cast hpos
+  let : Countable Z := Set.countable_univ_iff.mp (hsum.countable_support.mono fun z _ ↦
+    show (1 : ℝ) / (1 + |z.val.im|) ^ 2 ≠ 0 from by positivity)
+  have hsum' : Summable (fun z : Z ↦ 1 / (1 + |(w z).im|) ^ 2) := by
+    simpa only [w, Complex.sub_im, Complex.ofReal_im, sub_zero] using hsum
+  obtain ⟨β, γ, δ, hβ, hβr, hrγ, hγ, hγβ, hδ, hclear⟩ :=
+    exists_close_clear_strip_widths w hsum' hr hr'
+  refine ⟨β, γ, δ, hβ, hβr, hrγ, hγ, hγβ, hδ, fun s hs ↦ ?_⟩
+  simpa only [w, Complex.sub_re, Complex.sub_im, Complex.ofReal_re,
+    Complex.ofReal_im, sub_zero] using hclear ⟨s, hs⟩
+
+end StripClearance
+
+namespace UpperGaussianAbel
+
+open Filter Function
+open scoped Topology
+
+private def reflectedCoefficient (a : ℂ → ℂ) (z : ℂ) : ℂ :=
+  (a z + star (a (star z))) / 2
+
+private theorem summable_reflectedCoefficient {a : ℂ → ℂ}
+    (ha : Summable (fun z ↦ ‖a z‖)) :
+    Summable (fun z ↦ ‖reflectedCoefficient a z‖) := by
+  have hbar := ha.comp_injective (star_injective : Function.Injective (star : ℂ → ℂ))
+  refine ((ha.add hbar).div_const (2 : ℝ)).of_nonneg_of_le (fun _ ↦ norm_nonneg _) ?_
+  intro z
+  rw [reflectedCoefficient, norm_div, show ‖(2 : ℂ)‖ = (2 : ℝ) by norm_num]
+  have h := norm_add_le (a z) (star (a (star z)))
+  simpa only [norm_star, Function.comp_def] using div_le_div_of_nonneg_right h (by norm_num : (0 : ℝ) ≤ 2)
+
+private theorem summable_norm_exp_of_support_re_le {a : ℂ → ℂ} {σ t : ℝ}
+    (ha : Summable (fun z ↦ ‖a z‖)) (hσ : ∀ z, a z ≠ 0 → z.re ≤ σ)
+    (ht : 0 ≤ t) :
+    Summable (fun z : ℂ ↦ ‖a z * Complex.exp (z * (t : ℂ))‖) := by
+  refine (ha.mul_right (Real.exp (σ * t))).of_nonneg_of_le (fun _ ↦ norm_nonneg _) ?_
+  intro z
+  by_cases hz : a z = 0
+  · simp [hz]
+  · rw [norm_mul, Complex.norm_exp, Complex.mul_re]
+    simp only [Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
+    exact mul_le_mul_of_nonneg_left
+      (Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_right (hσ z hz) ht)) (norm_nonneg _)
+
+private theorem star_exp_mul_real (z : ℂ) (t : ℝ) :
+    star (Complex.exp (z * (t : ℂ))) = Complex.exp (star z * (t : ℂ)) := by
+  simp only [Complex.exp_eq_exp_ℂ, NormedSpace.star_exp, star_mul]
+  rw [show star (t : ℂ) = (t : ℂ) by simp, mul_comm]
+
+private theorem reflectedCoefficient_tsum (a : ℂ → ℂ) {σ t : ℝ}
+    (ha : Summable (fun z ↦ ‖a z‖)) (hσ : ∀ z, a z ≠ 0 → z.re ≤ σ)
+    (ht : 0 ≤ t) :
+    ∑' z : ℂ, reflectedCoefficient a z * Complex.exp (z * (t : ℂ)) =
+      Complex.ofReal (∑' z : ℂ, a z * Complex.exp (z * (t : ℂ))).re := by
+  let f : ℂ → ℂ := fun z ↦ a z * Complex.exp (z * (t : ℂ))
+  let e : ℂ ≃ ℂ := ⟨star, star, star_star, star_star⟩
+  have hf : Summable f := (summable_norm_exp_of_support_re_le ha hσ ht).of_norm
+  have hbar : Summable (fun z ↦ star (f (e z))) := (hf.comp_injective e.injective).star
+  have hfun (z : ℂ) : reflectedCoefficient a z * Complex.exp (z * (t : ℂ)) =
+      (f z + star (f (e z))) / 2 := by
+    change (a z + star (a (star z))) / 2 * Complex.exp (z * (t : ℂ)) =
+      (a z * Complex.exp (z * (t : ℂ)) +
+        star (a (star z) * Complex.exp (star z * (t : ℂ)))) / 2
+    rw [star_mul, star_exp_mul_real, star_star]
+    ring
+  simp_rw [hfun]
+  rw [tsum_div_const, hf.tsum_add hbar, ← tsum_star, e.tsum_eq f]
+  change ((∑' z, f z) + star (∑' z, f z)) / 2 = Complex.ofReal (∑' z, f z).re
+  apply Complex.ext <;> simp
+
+private theorem reflectedCoefficient_no_accumulation {a : ℂ → ℂ}
+    (hd : ∀ z : ℂ, ∀ᶠ u in 𝓝[≠] z, a u = 0) :
+    ∀ z : ℂ, ∀ᶠ u in 𝓝[≠] z, reflectedCoefficient a u = 0 := by
+  intro z
+  have ht : Tendsto (star : ℂ → ℂ) (𝓝[≠] z) (𝓝[≠] (star z)) := by
+    refine tendsto_nhdsWithin_iff.mpr ⟨?_, ?_⟩
+    · exact (continuous_star.continuousAt.tendsto).mono_left nhdsWithin_le_nhds
+    · filter_upwards [self_mem_nhdsWithin] with u hu
+      exact fun he ↦ hu (star_injective he)
+  filter_upwards [hd z, ht.eventually (hd (star z))] with u hu huv
+  rw [reflectedCoefficient, hu, huv]
+  simp
+
+/-- Restrict the conjugate-averaged coefficients to their support before applying
+the one-sided exterior criterion to the real part of the original series. -/
+private theorem re_lt_of_observed_reflected_series (a : ℂ → ℂ)
+    (α σ : ℝ)
+    (ha : Summable (fun z ↦ ‖a z‖)) (hσ : ∀ z, a z ≠ 0 → z.re ≤ σ)
+    (hd : ∀ z : ℂ, ∀ᶠ u in 𝓝[≠] z, a u = 0)
+    (hrealneg : ∀ z, z.im = 0 → reflectedCoefficient a z ≠ 0 →
+      (reflectedCoefficient a z).re < 0)
+    (g : ℝ → ℝ) (hg : Measurable g) {β C : ℝ} (hβ : β < α)
+    (hclose : ∀ t ∈ Ioi (0 : ℝ), |(∑' z : ℂ, a z * Complex.exp (z * (t : ℂ))).re - g t| ≤
+      C * Real.exp (β * t))
+    (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (he0 : Tendsto e atTop (𝓝 0))
+    (hint : ∀ n, IntegrableOn (fun t ↦ Real.exp (-(α + e n) * t) * max (-g t) 0) (Ioi 0))
+    (hneg : Tendsto (fun n ↦ e n * ∫ t in Ioi (0 : ℝ),
+      Real.exp (-(α + e n) * t) * max (-g t) 0) atTop (𝓝 0))
+    (z : ℂ) (hz : reflectedCoefficient a z ≠ 0) : z.re < α := by
+  let q := reflectedCoefficient a
+  let S := Function.support q
+  have hq := summable_reflectedCoefficient ha
+  have hsc : S.Countable :=
+    hq.countable_support.mono fun z hz ↦ norm_ne_zero_iff.mpr hz
+  let : Countable S := hsc.to_subtype
+  let w : S → ℂ := Subtype.val
+  let b : S → ℂ := fun s ↦ q s.val
+  have hb : Summable (fun s : S ↦ ‖b s‖) := hq.comp_injective Subtype.val_injective
+  have hw (s : S) : (w s).re ≤ σ := by
+    by_contra! h
+    have h₁ : a (w s) = 0 := by
+      by_contra h'
+      exact (not_le_of_gt h) (hσ _ h')
+    have h₂ : a (star (w s)) = 0 := by
+      by_contra h'
+      exact (not_le_of_gt h) (by simpa using hσ _ h')
+    have hne : reflectedCoefficient a (w s) ≠ 0 := s.property
+    exact hne (by rw [reflectedCoefficient, h₁, h₂]; simp)
+  have hbd (v : ℂ) : ∀ᶠ u in 𝓝[≠] v, u ∉ range w := by
+    filter_upwards [reflectedCoefficient_no_accumulation hd v] with u hu
+    rintro ⟨s, rfl⟩
+    exact s.property hu
+  have hsum (t : ℝ) (ht : 0 < t) : series w b t =
+      Complex.ofReal (∑' z : ℂ, a z * Complex.exp (z * (t : ℂ))).re := by
+    calc
+      series w b t = ∑' z : ℂ, q z * Complex.exp (z * (t : ℂ)) := by
+        change (∑' s : S, q s.val * Complex.exp (s.val * (t : ℂ))) = _
+        rw [tsum_subtype S (fun z : ℂ ↦ q z * Complex.exp (z * (t : ℂ)))]
+        apply tsum_congr
+        intro u
+        by_cases hu : u ∈ S
+        · exact indicator_of_mem hu _
+        · have h₀ : q u = 0 := notMem_support.mp hu
+          rw [indicator_of_notMem hu, h₀, zero_mul]
+      _ = _ := reflectedCoefficient_tsum a ha hσ ht.le
+  have him (t : ℝ) (ht : 0 < t) : (series w b t).im = 0 := by
+    rw [hsum t ht, Complex.ofReal_im]
+  have hclose' (t : ℝ) (ht : t ∈ Ioi (0 : ℝ)) :
+      |(series w b t).re - g t| ≤ C * Real.exp (β * t) := by
+    rw [hsum t ht, Complex.ofReal_re]
+    exact hclose t ht
+  exact re_lt_of_observedNegativeAbelAt w b α σ Subtype.val_injective hbd hb
+    (fun s ↦ s.property) hw him (fun s hs ↦ hrealneg s.val hs s.property)
+    g hg hβ hclose' e he he0 hint hneg ⟨z, hz⟩
+
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+
+
+private def rightAnnularMultiplicity
+    (χ : PontryaginDual C𝔽) (β γ : ℝ) (z : ℂ) : ℝ :=
+  if β < z.re ∧ z.re < γ then
+    max (MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)) : ℝ) 0
+  else 0
+
+private theorem rightAnnularMultiplicity_nonneg
+    (χ : PontryaginDual C𝔽) (β γ : ℝ) (z : ℂ) :
+    0 ≤ rightAnnularMultiplicity χ β γ z := by
+  unfold rightAnnularMultiplicity
+  split_ifs
+  · exact le_max_right _ _
+  · exact le_rfl
+
+private theorem rightAnnularMultiplicity_pos_iff
+    (χ : PontryaginDual C𝔽) (β γ : ℝ) (z : ℂ) :
+    0 < rightAnnularMultiplicity χ β γ z ↔
+      (β < z.re ∧ z.re < γ) ∧
+        0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)) := by
+  unfold rightAnnularMultiplicity
+  split_ifs with h
+  · simp only [lt_max_iff, lt_irrefl, or_false, h, true_and, Int.cast_pos]
+  · simp [h]
+
+private theorem rightAnnularMultiplicity_discrete
+    (χ : PontryaginDual C𝔽) (β γ : ℝ) (z : ℂ) :
+    ∀ᶠ u in 𝓝[≠] z, rightAnnularMultiplicity χ β γ u = 0 := by
+  let D := MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ
+  have h := (mem_codiscreteWithin_iff_forall_mem_nhdsNE.mp D.eq_zero_codiscreteWithin)
+    (z + (1 / 2 : ℂ)) (mem_univ _)
+  rw [compl_univ, union_empty] at h
+  have ht : Tendsto (fun u : ℂ ↦ u + (1 / 2 : ℂ)) (𝓝[≠] z) (𝓝[≠] (z + (1 / 2 : ℂ))) := by
+    refine tendsto_nhdsWithin_iff.mpr ⟨?_, ?_⟩
+    · exact ((continuous_id.add continuous_const).tendsto z).mono_left nhdsWithin_le_nhds
+    · filter_upwards [self_mem_nhdsWithin] with u hu
+      exact fun h' ↦ hu (add_right_cancel h')
+  filter_upwards [ht.eventually h] with u hu
+  change D (u + (1 / 2 : ℂ)) = 0 at hu
+  have hno : ¬ 0 < rightAnnularMultiplicity χ β γ u := by
+    rw [rightAnnularMultiplicity_pos_iff]
+    change ¬ ((β < u.re ∧ u.re < γ) ∧ 0 < D (u + (1 / 2 : ℂ)))
+    rw [hu]
+    simp
+  exact le_antisymm (not_lt.mp hno) (rightAnnularMultiplicity_nonneg χ β γ u)
+
+private theorem summable_rightAnnularMultiplicity_div_sq
+    (χ : PontryaginDual C𝔽) (β γ : ℝ) :
+    Summable (fun z : ℂ ↦ rightAnnularMultiplicity χ β γ z / (1 + |z.im|) ^ 2) := by
+  let m := rightAnnularMultiplicity χ β γ
+  let D := MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ
+  let S := {z : ℂ | 0 < m z}
+  let e (z : S) : {s : ℂ // 0 < D s} :=
+    ⟨z.val + (1 / 2 : ℂ), (rightAnnularMultiplicity_pos_iff χ β γ z.val).mp z.property |>.2⟩
+  have he : Function.Injective e := fun i j hij ↦
+    Subtype.ext (add_right_cancel (congrArg Subtype.val hij))
+  have hD : Summable (fun s : {s : ℂ // 0 < D s} ↦
+      (D s.val : ℝ) / (1 + |s.val.im|) ^ 2) :=
+    explicitFormulaCompletedHeckeL_summable_divisor_div_sq χ
+  have hS : Summable (fun z : S ↦ m z.val / (1 + |z.val.im|) ^ 2) := by
+    refine (hD.comp_injective he).congr fun z ↦ ?_
+    have hc := (rightAnnularMultiplicity_pos_iff χ β γ z.val).mp z.property
+    have hM : m z.val = (D (z.val + (1 / 2 : ℂ)) : ℝ) := by
+      change (if β < z.val.re ∧ z.val.re < γ then max _ 0 else 0) = _
+      rw [ite_eq_left hc.1, max_eq_left (by exact_mod_cast hc.2.le)]
+    simp only [Function.comp_def, e, hM, Complex.add_im]
+    norm_num
+  have hI := (summable_subtype_iff_indicator (s := S)
+    (f := fun z : ℂ ↦ m z / (1 + |z.im|) ^ 2)).mp hS
+  refine hI.congr fun z ↦ ?_
+  by_cases hz : z ∈ S
+  · exact indicator_of_mem hz _
+  · have hm : m z = 0 :=
+      le_antisymm (le_of_not_gt hz) (rightAnnularMultiplicity_nonneg χ β γ z)
+    change S.indicator (fun u : ℂ ↦ m u / (1 + |u.im|) ^ 2) z =
+      m z / (1 + |z.im|) ^ 2
+    rw [indicator_of_notMem hz, hm, zero_div]
+
+private def rightAnnularHeckeCoefficient
+    (χ : PontryaginDual C𝔽) (β γ : ℝ) (H : ℂ → ℂ) (z : ℂ) : ℂ :=
+  -(rightAnnularMultiplicity χ β γ z : ℂ) * H z
+
+/-- The signed upper annular sum for a completed Hecke type, with log-norm
+Mellin samples and frequencies centered at one half. -/
+def rightAnnularHeckeSeries
+    (χ : PontryaginDual C𝔽) (β γ : ℝ) (H : ℂ → ℂ) (t : ℝ) : ℂ :=
+  ∑' z : ℂ, -((if β < z.re ∧ z.re < γ then
+    max (MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)) : ℝ) 0
+    else 0 : ℝ) : ℂ) * H z * Complex.exp (z * (t : ℂ))
+
+/-- For a real probe with positive Mellin values on the real annulus and
+inverse-square height decay, the observed Abel bound excludes every visible
+Hecke zero in that annulus at or to the right of the threshold. -/
+theorem re_lt_of_observedNegativeAbelAt_rightAnnularHecke
+    (χ : PontryaginDual C𝔽) (β α γ : ℝ)
+    (H : ℂ → ℂ) (hHc : ∀ z, H (star z) = star (H z))
+    (hHp : ∀ x : ℝ, β < x → x < γ → 0 < (H x).re)
+    (K : ℝ) (hHd : ∀ z : ℂ, β < z.re → z.re < γ → ‖H z‖ ≤ K / (1 + |z.im|) ^ 2)
+    (g : ℝ → ℝ) (hg : Measurable g) (C : ℝ) (hβ : β < α)
+    (hclose : ∀ t ∈ Ioi (0 : ℝ), |(rightAnnularHeckeSeries χ β γ H t).re - g t| ≤
+      C * Real.exp (β * t))
+    (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (he0 : Tendsto e atTop (𝓝 0))
+    (hint : ∀ n, IntegrableOn (fun t ↦ Real.exp (-(α + e n) * t) * max (-g t) 0) (Ioi 0))
+    (hneg : Tendsto (fun n ↦ e n * ∫ t in Ioi (0 : ℝ),
+      Real.exp (-(α + e n) * t) * max (-g t) 0) atTop (𝓝 0))
+    (z : ℂ) (hzβ : β < z.re) (hzγ : z.re < γ)
+    (hzero : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)))
+    (hvis : H z ≠ 0) : z.re < α := by
+  let m := rightAnnularMultiplicity χ β γ
+  let a := rightAnnularHeckeCoefficient χ β γ H
+  have hm := rightAnnularMultiplicity_nonneg χ β γ
+  have hn (w : ℂ) : ‖a w‖ = m w * ‖H w‖ := by
+    change ‖-(m w : ℂ) * H w‖ = _
+    rw [norm_mul, norm_neg, Complex.norm_real, Real.norm_of_nonneg (hm w)]
+  have ha : Summable (fun w : ℂ ↦ ‖a w‖) := by
+    refine ((summable_rightAnnularMultiplicity_div_sq χ β γ).mul_left K).of_nonneg_of_le
+      (fun _ ↦ norm_nonneg _) fun w ↦ ?_
+    rw [hn]
+    rcases eq_or_lt_of_le (hm w) with hw | hw
+    · change 0 = m w at hw
+      change m w * ‖H w‖ ≤ K * (m w / (1 + |w.im|) ^ 2)
+      simp only [← hw, zero_mul, zero_div, mul_zero, le_refl]
+    · have hmem := (rightAnnularMultiplicity_pos_iff χ β γ w).mp hw
+      calc
+        m w * ‖H w‖ ≤ m w * (K / (1 + |w.im|) ^ 2) :=
+          mul_le_mul_of_nonneg_left (hHd w hmem.1.1 hmem.1.2) hw.le
+        _ = K * (m w / (1 + |w.im|) ^ 2) := by ring
+  have hσ (w : ℂ) (hw : a w ≠ 0) : w.re ≤ γ := by
+    have hm' : m w ≠ 0 := by
+      intro h
+      exact hw (by change -(m w : ℂ) * H w = _; simp [h])
+    exact le_of_lt ((rightAnnularMultiplicity_pos_iff χ β γ w).mp
+      (lt_of_le_of_ne (hm w) hm'.symm)).1.2
+  have hd (w : ℂ) : ∀ᶠ u in 𝓝[≠] w, a u = 0 := by
+    filter_upwards [rightAnnularMultiplicity_discrete χ β γ w] with u hu
+    change -(m u : ℂ) * H u = 0
+    change m u = 0 at hu
+    simp [hu]
+  have hsym (w : ℂ) :
+      reflectedCoefficient a w = -((m w + m (star w) : ℝ) : ℂ) * H w / 2 := by
+    change (-(m w : ℂ) * H w + star (-(m (star w) : ℂ) * H (star w))) / 2 = _
+    rw [star_mul, star_neg, show star (m (star w) : ℂ) = (m (star w) : ℂ) by simp,
+      hHc, star_star]
+    push_cast
+    ring
+  have hreal (w : ℂ) (hwi : w.im = 0) (hwn : reflectedCoefficient a w ≠ 0) :
+      (reflectedCoefficient a w).re < 0 := by
+    have hstar : star w = w := Complex.ext (by simp) (by simp [hwi])
+    have hmw : 0 < m w := by
+      refine lt_of_le_of_ne (hm w) (fun h ↦ ?_)
+      exact hwn (by rw [hsym, hstar, ← h]; simp)
+    have hmem := (rightAnnularMultiplicity_pos_iff χ β γ w).mp hmw
+    have hwr : (w.re : ℂ) = w := Complex.ext (by simp) (by simp [hwi])
+    have hpos : 0 < (H w).re := by
+      rw [← hwr]
+      exact hHp w.re hmem.1.1 hmem.1.2
+    rw [hsym, hstar]
+    have hh : -((m w + m w : ℝ) : ℂ) * H w / 2 = -(m w : ℂ) * H w := by
+      push_cast
+      ring
+    rw [hh, Complex.mul_re, Complex.neg_re, Complex.neg_im,
+      Complex.ofReal_re, Complex.ofReal_im, neg_zero, zero_mul, sub_zero]
+    exact mul_neg_of_neg_of_pos (neg_neg_of_pos hmw) hpos
+  have hmz := (rightAnnularMultiplicity_pos_iff χ β γ z).mpr ⟨⟨hzβ, hzγ⟩, hzero⟩
+  have hsymz : reflectedCoefficient a z ≠ 0 := by
+    rw [hsym]
+    exact div_ne_zero (mul_ne_zero
+      (neg_ne_zero.mpr (Complex.ofReal_ne_zero.mpr (add_pos_of_pos_of_nonneg hmz (hm _)).ne'))
+      hvis) (by norm_num)
+  have hclose' (t : ℝ) (ht : t ∈ Ioi (0 : ℝ)) :
+      |(∑' w : ℂ, a w * Complex.exp (w * (t : ℂ))).re - g t| ≤ C * Real.exp (β * t) := by
+    have hs : rightAnnularHeckeSeries χ β γ H t =
+        ∑' w : ℂ, a w * Complex.exp (w * (t : ℂ)) := rfl
+    rw [← hs]
+    exact hclose t ht
+  exact re_lt_of_observed_reflected_series a α γ ha hσ hd hreal g hg hβ hclose' e he he0
+    hint hneg z hsymz
+
+end UpperGaussianAbel
+
+section NormalizedRightExterior
+
+open Function
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+local notation "m𝔽" => (continuousIdeleClassNorm F : C𝔽 →ₜ* ℝ≥0ˣ)
+local notation "μ𝔽" => ideleClassTamagawaMeasure F
+
+/-- A strict bound on the right offsets of the zeros of each normalized character gives
+the exterior cancellation in Theorem 12.5.1.1, pp. 519–520. The functional equation
+reflects a left offset to a right offset for the inverse normalized character. -/
+theorem traceFormula_exteriorZeros_of_normalized_right_bound
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0)
+    {α : ℝ}
+    (hr : ∀ χ : PontryaginDual C𝔽, (∀ t, χ (τ t) = 1) → ∀ z : ℂ,
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ z →
+        z.re - 1 / 2 < α) :
+    let Z := {z : {χ : PontryaginDual C𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.1.val) univ z.2 ∧
+        α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.val.1.val) univ z.val.2 : ℂ) *
+        modulatedFourierMellin m𝔽 univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ μ𝔽 φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply (hasSum_exteriorZeros_iff_isEmpty τ hτ α).mpr _ φ hφ
+  constructor
+  rintro ⟨⟨⟨χ, hχ⟩, z⟩, hz, hbound⟩
+  obtain ⟨hL, hLh⟩ := continuedCompletedHeckeL_spec χ
+  obtain ⟨hD, hDh⟩ := continuedCompletedHeckeL_spec χ⁻¹
+  obtain ⟨ε, hε, hne, hfe⟩ :=
+    completedHeckeL_continuation_functionalEquation χ _ _ hL hLh hD hDh
+  have horder : meromorphicOrderAt (continuedCompletedHeckeL χ) z =
+      meromorphicOrderAt (continuedCompletedHeckeL χ⁻¹) (1 - z) := by
+    have hcomp : meromorphicOrderAt (fun s ↦ continuedCompletedHeckeL χ⁻¹ (1 - s)) z =
+        meromorphicOrderAt (continuedCompletedHeckeL χ⁻¹) (1 - z) := by
+      simpa [Function.comp_def] using
+        meromorphicOrderAt_comp_of_deriv_ne_zero (f := continuedCompletedHeckeL χ⁻¹)
+          (show AnalyticAt ℂ (fun s : ℂ ↦ 1 - s) z by fun_prop)
+          (show deriv (fun s : ℂ ↦ 1 - s) z ≠ 0 by simp)
+    rw [show (fun s ↦ continuedCompletedHeckeL χ⁻¹ (1 - s)) =
+        ε * continuedCompletedHeckeL χ from funext hfe,
+      meromorphicOrderAt_mul_of_ne_zero (hε.analyticAt z) (hne z)] at hcomp
+    exact hcomp
+  have hz' : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ⁻¹) univ (1 - z) := by
+    rw [MeromorphicOn.divisor_apply hD.meromorphicOn (mem_univ _), ← horder,
+      ← MeromorphicOn.divisor_apply hL.meromorphicOn (mem_univ _)]
+    exact hz
+  have hχ' (t : ℝ≥0ˣ) : χ⁻¹ (τ t) = 1 := by
+    change (χ (τ t))⁻¹ = 1
+    rw [hχ t, inv_one]
+  have hl := hr χ⁻¹ hχ' (1 - z) hz'
+  rw [Complex.sub_re, Complex.one_re] at hl
+  exact (not_lt_of_ge hbound) (abs_lt.mpr ⟨by linarith, hr χ hχ z hz⟩)
+
+end NormalizedRightExterior
+
 end RiemannMasullo.Isolated
