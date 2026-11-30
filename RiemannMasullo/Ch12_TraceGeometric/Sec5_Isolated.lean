@@ -6295,6 +6295,85 @@ theorem exists_maskedCutoff_bare_mixedWidthTrace
     Cγ Pγ (A γ) Cβ Pβ (A β) B hnγ hnβ hIC hIL hLI hFloor
   exact ⟨L, ⟨_, hT⟩, ⟨_, hTγ⟩, ⟨_, hTβ⟩, hL, rfl, rfl, rfl, hTr⟩
 
+open scoped TensorProduct in
+/-- Paper: (12.5.1.4), p. 520.
+Reconstruction: The bare mixed-width trace is the narrow smoothened geometric
+diagonal integral minus the wide one, with the same physical observation
+at both widths. Both observed diagonals are Haar integrable. -/
+theorem exists_maskedCutoff_bare_mixedWidthTrace_eq_geometricDiagonal_sub
+    (twist : ℝ) {β γ s R ε : ℝ} (hβ : 0 ≤ β) (hβγ : β ≤ γ) (hs : 0 ≤ s)
+    (φ : BruhatCompactSupport C[F]) (hφ : φ.val 1 = 0)
+    (I : W[F; γ, s] →L[ℂ] W[F; β, s])
+    (hI : ∀ v, (I v : C[F] → ℂ) =ᵐ[ν[F; β, s]] (v : C[F] → ℂ))
+    {ρ u b : C[F] → ℝ} (hρ : IsModulatedCutoff m[F] R ε ρ)
+    (hu : Measurable u) (hub : ∀ x, |u x| ≤ 1)
+    (hb : Measurable b) (hbb : ∀ x, |b x| ≤ 1)
+    (hsep : ∀ x y, φ.val y ≠ 0 → u x * ρ x ≠ 0 → b (y⁻¹ * x) = 1)
+    (Kβ : UniformSpace.Completion (ProjectiveTensor
+      (CompactIntervalSobolev μ[F] (logIdeleClassNorm F) (-β) β s true) W[F; β, s]))
+    (Kγ : UniformSpace.Completion (ProjectiveTensor
+      (CompactIntervalSobolev μ[F] (logIdeleClassNorm F) (-γ) γ s true) W[F; γ, s]))
+    (hKβ : sobolevProjectiveKernelOperator (F := F) hβ hs Kβ =
+      (hardySobolevTestAction μ[F] m[F] (-β) β s (neg_le_self hβ) hs φ).comp
+        (spectralProjection (F := F) twist hβ hs))
+    (hKγ : sobolevProjectiveKernelOperator (F := F) (hβ.trans hβγ) hs Kγ =
+      (hardySobolevTestAction μ[F] m[F] (-γ) γ s (neg_le_self (hβ.trans hβγ)) hs φ).comp
+        (spectralProjection (F := F) twist (hβ.trans hβγ) hs))
+    (U : ℕ → Set C[F]) (hU : IsDPrimeSequence μ[F] U) (hBorel : ∀ n, MeasurableSet (U n)) :
+    let hγ := hβ.trans hβγ
+    let Pβ := spectralProjection (F := F) twist hβ hs
+    let Pγ := spectralProjection (F := F) twist hγ hs
+    let Cβ := hardySobolevTestAction μ[F] m[F] (-β) β s (neg_le_self hβ) hs φ
+    let B := lpCutoffMultiplier ν[F; β, s] b hb hbb
+    let kβ := sobolevProjectiveKernelClass (F := F) hβ hs Kβ
+    let kγ := sobolevProjectiveKernelClass (F := F) hγ hs Kγ
+    let dβ (x : C[F]) := ((u x * ρ x : ℝ) : ℂ) * dSequenceKernelSmoothening μ[F] U
+      (fun p ↦ φ.val (p.1 * p.2⁻¹) - kβ p) (x, x)
+    let dγ (x : C[F]) := ((u x * ρ x : ℝ) : ℂ) * dSequenceKernelSmoothening μ[F] U
+      (fun p ↦ φ.val (p.1 * p.2⁻¹) - kγ p) (x, x)
+    ∃ (L : W[F; β, s] →L[ℂ] W[F; γ, s]) (T : nuclearEndomorphisms (W[F; γ, s])),
+      (∀ v, (L v : C[F] → ℂ) =ᵐ[ν[F; γ, s]] fun x ↦ ((u x * ρ x : ℝ) : ℂ) * v x) ∧
+      T.val = (L.comp (Cβ.comp B)).comp (I.comp Pγ - Pβ.comp I) ∧
+      Integrable dβ μ[F] ∧ Integrable dγ μ[F] ∧
+      hilbertTrace T = (∫ x, dβ x ∂μ[F]) - (∫ x, dγ x ∂μ[F]) := by
+  intro hγ Pβ Pγ Cβ B kβ kγ dβ dγ
+  let Cγ := hardySobolevTestAction μ[F] m[F] (-γ) γ s (neg_le_self hγ) hs φ
+  let a : C[F] → ℝ := fun x ↦ u x * ρ x
+  have ha : Measurable a := hu.mul hρ.measurable
+  have hab (x : C[F]) : |a x| ≤ 1 := by
+    rw [show a x = u x * ρ x from rfl, abs_mul]
+    exact (mul_le_of_le_one_left (abs_nonneg _) (hub x)).trans (hρ.abs_le_one x)
+  have hA (w : ℝ) :
+      (lpCutoffMultiplier ν[F; w, s] u hu hub).comp (modulatedCutoffOperator m[F] ν[F; w, s] hρ) =
+        lpCutoffMultiplier ν[F; w, s] a ha hab := by
+    apply ContinuousLinearMap.ext
+    intro v
+    apply Lp.ext
+    filter_upwards [lpCutoffMultiplier_apply ν[F; w, s] u hu hub
+      (modulatedCutoffOperator m[F] ν[F; w, s] hρ v),
+      modulatedCutoffOperator_apply m[F] ν[F; w, s] hρ v,
+      lpCutoffMultiplier_apply ν[F; w, s] a ha hab v] with x h₁ h₂ h₃
+    change (lpCutoffMultiplier ν[F; w, s] u hu hub
+      (modulatedCutoffOperator m[F] ν[F; w, s] hρ v) : C[F] → ℂ) x = _
+    rw [h₁, h₂, h₃, show a x = u x * ρ x from rfl, Complex.ofReal_mul, mul_assoc]
+  obtain ⟨L, T, Tγ, Tβ, hL, hT, hTγ, hTβ, hTr⟩ :=
+    exists_maskedCutoff_bare_mixedWidthTrace twist hβ hβγ hs φ I hI hρ hu hub hb hbb hsep
+  obtain ⟨Nβ, hNβ, hiβ, hdβ⟩ :=
+    integral_mul_smoothenedProjectiveGeometricKernel_diagonal twist hβ hs φ hφ Kβ hKβ U hU
+      hBorel a ha hab
+  obtain ⟨Nγ, hNγ, hiγ, hdγ⟩ :=
+    integral_mul_smoothenedProjectiveGeometricKernel_diagonal twist hγ hs φ hφ Kγ hKγ U hU
+      hBorel a ha hab
+  have hβN : Tβ = Nβ := Subtype.ext
+    (hTβ.trans ((congrArg (fun M ↦ M.comp (Cβ.comp Pβ)) (hA β)).trans hNβ.symm))
+  have hγN : Tγ = Nγ := Subtype.ext
+    (hTγ.trans ((congrArg (fun M ↦ M.comp (Cγ.comp Pγ)) (hA γ)).trans hNγ.symm))
+  refine ⟨L, T, hL, hT, hiβ, hiγ, ?_⟩
+  change (∫ x, dβ x ∂μ[F]) = -hilbertTrace Nβ at hdβ
+  change (∫ x, dγ x ∂μ[F]) = -hilbertTrace Nγ at hdγ
+  rw [hTr, hβN, hγN, hdβ, hdγ]
+  abel
+
 /-- A bounded return map makes the compressed dense-intertwiner trace products equal. -/
 theorem hilbertTrace_leftMul_transfer_of_denseRange
     {X Y : Type*} [NormedAddCommGroup X] [InnerProductSpace ℂ X] [CompleteSpace X]
