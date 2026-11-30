@@ -15,6 +15,8 @@ import Mathlib.Analysis.Real.Pi.Bounds
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 import Mathlib.LinearAlgebra.Matrix.Charpoly.Minpoly
 import Mathlib.NumberTheory.Cyclotomic.Gal
+import Mathlib.NumberTheory.NumberField.Cyclotomic.Galois
+import RiemannMasullo.ForMathlib.NumberTheory.LinearFormsInLogarithms
 import Mathlib.NumberTheory.DiophantineApproximation.Basic
 import Mathlib.NumberTheory.NumberField.ClassNumber
 import Mathlib.NumberTheory.NumberField.Cyclotomic.Embeddings
@@ -1100,30 +1102,33 @@ section GlobalCharacter
 local instance quarticBenchmark_isCyclotomicExtension : IsCyclotomicExtension {8} ℚ F₈ :=
   CyclotomicField.isCyclotomicExtension 8 ℚ
 
-private theorem quarticBenchmark_complex_conjugation :
-    ∃ c : F₈ →+* F₈, ∀ (e : F₈ →+* ℂ) x, e (c x) = star (e x) := by
+/-- Complex conjugation in the eighth cyclotomic field. -/
+@[no_expose] def quarticBenchmarkConjugation : Gal(F₈/ℚ) :=
+  (IsCyclotomicExtension.Rat.galEquivZMod 8 F₈).symm (ZMod.unitOfCoprime 7 (by decide))
+
+private theorem quarticBenchmarkConjugation_embedding (e : F₈ →+* ℂ) (x : F₈) :
+    e (quarticBenchmarkConjugation x) = star (e x) := by
   let ζ := IsCyclotomicExtension.zeta 8 ℚ F₈
   have hζ : IsPrimitiveRoot ζ 8 := IsCyclotomicExtension.zeta_spec 8 ℚ F₈
-  let t : (ZMod 8)ˣ := ZMod.unitOfCoprime 7 (by decide)
-  let c := (IsCyclotomicExtension.autEquivPow F₈ (Polynomial.cyclotomic.irreducible_rat
-    (by decide : 0 < 8))).symm t
-  have hc : c ζ = ζ ^ 7 :=
-    IsCyclotomicExtension.autEquivPow_symm_apply_zeta F₈ _ t
-  refine ⟨c.toRingHom, fun e x ↦ ?_⟩
+  have hc : quarticBenchmarkConjugation ζ = ζ ^ 7 := IsCyclotomicExtension.autEquivPow_symm_apply_zeta F₈ _ _
   have he := hζ.map_of_injective e.injective
-  have hh : e (c ζ) = star (e ζ) := by
+  have hh : e (quarticBenchmarkConjugation ζ) = star (e ζ) := by
     rw [hc, map_pow]
     apply mul_left_cancel₀ (he.ne_zero (by decide))
     rw [← pow_succ', he.pow_eq_one]
     change (1 : ℂ) = e ζ * (starRingEnd ℂ) (e ζ)
     rw [RCLike.mul_conj, he.norm'_eq_one (by decide)]
     simp
-  have hconj : e.toRatAlgHom.comp c.toAlgHom =
+  have hconj : e.toRatAlgHom.comp quarticBenchmarkConjugation.toAlgHom =
       (starRingEnd ℂ).toRatAlgHom.comp e.toRatAlgHom := by
     apply (hζ.powerBasis ℚ).algHom_ext
     rw [IsPrimitiveRoot.powerBasis_gen]
     exact hh
   exact DFunLike.congr_fun hconj x
+
+private theorem quarticBenchmark_complex_conjugation :
+    ∃ c : F₈ →+* F₈, ∀ (e : F₈ →+* ℂ) x, e (c x) = star (e x) :=
+  ⟨quarticBenchmarkConjugation.toRingHom, quarticBenchmarkConjugation_embedding⟩
 
 /-- The two angular weights in the quartic benchmark cancel on every integral unit. -/
 theorem quarticBenchmark_unit_angular_weights (e₁ e₂ : F₈ →+* ℂ)
@@ -4217,5 +4222,318 @@ theorem quarticBenchmark_orbitalExample :
     horder, hτ, hinf, hunb, hclear⟩
 
 end QuarticRealization
+
+/-! ## Prime fibres of the quartic angular character
+
+For a principal generator x, put u = x/c(x), with c complex conjugation. The
+principal phase is the image of u³/σ₃(u). Multiplying its cube by its σ₃-conjugate
+gives u⁸. This detects exactly when the divisor is stable under conjugation.
+-/
+section QuarticPrimeFibres
+
+open scoped Pointwise
+local instance : IsCyclotomicExtension {8} ℚ F₈ := CyclotomicField.isCyclotomicExtension 8 ℚ
+local notation "K" => F₈
+local notation "ζ" => IsCyclotomicExtension.zeta 8 ℚ F₈
+local notation "ι" => quarticEmbeddingOne
+local notation "κ" => quarticEmbeddingThree
+
+private def quarticThree : K ≃ₐ[ℚ] K :=
+  (IsCyclotomicExtension.autEquivPow K (Polynomial.cyclotomic.irreducible_rat (by decide : 0 < 8))).symm
+    (ZMod.unitOfCoprime 3 (by decide))
+private theorem quarticThree_zeta : quarticThree ζ = ζ ^ 3 :=
+  IsCyclotomicExtension.autEquivPow_symm_apply_zeta K _ _
+private theorem quarticThree_involution (x : K) : quarticThree (quarticThree x) = x := by
+  have h : quarticThree.toAlgHom.comp quarticThree.toAlgHom = AlgHom.id ℚ K := by
+    apply ((IsCyclotomicExtension.zeta_spec 8 ℚ K).powerBasis ℚ).algHom_ext
+    rw [IsPrimitiveRoot.powerBasis_gen]
+    change quarticThree (quarticThree ζ) = ζ
+    rw [quarticThree_zeta, map_pow, quarticThree_zeta, ← pow_mul]
+    change ζ ^ (8+1) = ζ
+    rw [pow_succ, (IsCyclotomicExtension.zeta_spec 8 ℚ K).pow_eq_one, one_mul]
+  exact DFunLike.congr_fun h x
+private theorem quarticThree_embedding (x : K) : ι (quarticThree x) = κ x := by
+  have h : quarticEmbeddingOne.comp quarticThree.toAlgHom = κ := by
+    apply ((IsCyclotomicExtension.zeta_spec 8 ℚ K).powerBasis ℚ).algHom_ext
+    rw [IsPrimitiveRoot.powerBasis_gen]
+    change ι (quarticThree ζ) = κ ζ
+    rw [quarticThree_zeta, map_pow, quarticEmbeddingOne_zeta, quarticEmbeddingThree_zeta]
+  exact DFunLike.congr_fun h x
+
+private theorem quartic_torsion_eighth {u : K} (hu : IsOfFinOrder u) : u ^ 8 = 1 := by
+  obtain ⟨n, hn, h⟩ := isOfFinOrder_iff_pow_eq_one.mp hu
+  let a : 𝓞 K := ⟨u, IsIntegral.of_pow hn (h ▸ isIntegral_one)⟩
+  have ha : IsOfFinOrder a := isOfFinOrder_iff_pow_eq_one.mpr ⟨n, hn, Subtype.ext h⟩
+  let v := ha.unit
+  have hv : v ∈ NumberField.Units.torsion K :=
+    Units.isOfFinOrder_val.mp ha
+  have hv8 := NumberField.Units.pow_torsionOrder_eq_one K hv
+  have ht : NumberField.Units.torsionOrder K = 8 := by
+    rw [IsCyclotomicExtension.Rat.torsionOrder_eq (n := 8)]
+    decide
+  rw [ht] at hv8
+  exact congrArg (fun a : (𝓞 K)ˣ ↦ (a : K)) hv8
+
+private theorem quarticThree_torsion {u : K} (hu : IsOfFinOrder u) : quarticThree u = u ^ 3 := by
+  obtain ⟨k, _, hk⟩ := (IsCyclotomicExtension.zeta_spec 8 ℚ K).eq_pow_of_pow_eq_one (quartic_torsion_eighth hu)
+  rw [← hk, map_pow, quarticThree_zeta, pow_right_comm]
+
+private theorem quartic_phase_torsion {u : K} (hu : u ≠ 0) :
+    IsOfFinOrder (u ^ 3 / quarticThree u) ↔ IsOfFinOrder u := by
+  let A := u ^ 3 / quarticThree u
+  have h8 : A ^ 3 * quarticThree A = u ^ 8 := by
+    dsimp [A]
+    rw [map_div₀, map_pow, quarticThree_involution]
+    field_simp [hu, show quarticThree u ≠ 0 from (map_ne_zero _).mpr hu]
+  constructor
+  · intro h
+    obtain ⟨n, hn, hfin⟩ := isOfFinOrder_iff_pow_eq_one.mp h
+    have hσ : (quarticThree A) ^ n = 1 := by simpa [← map_pow] using congrArg quarticThree hfin
+    refine IsOfFinOrder.of_pow (n := 8) ?_ (by decide)
+    refine isOfFinOrder_iff_pow_eq_one.mpr ⟨n, hn, ?_⟩
+    rw [← h8, mul_pow, pow_right_comm, show A ^ n = 1 from hfin, hσ, one_pow, one_mul]
+  · intro h
+    rw [quarticThree_torsion h, div_self (pow_ne_zero _ hu)]
+    exact isOfFinOrder_iff_pow_eq_one.mpr ⟨1, by decide, one_pow _⟩
+
+private theorem minus_one_mem_zpowers_eight (u : (ZMod 8)ˣ) :
+    ZMod.unitOfCoprime 7 (by decide) ∈ Subgroup.zpowers u ↔ u = ZMod.unitOfCoprime 7 (by decide) := by
+  constructor
+  · rintro ⟨n, hn⟩
+    have h2 : u ^ (2 : ℤ) = 1 := by exact_mod_cast (show ∀ v : (ZMod 8)ˣ, v ^ 2 = 1 by decide) u
+    have h : u ^ n = u ^ (n % 2) := by
+      conv_lhs => rw [show n = 2 * (n / 2) + n % 2 by omega, zpow_add, zpow_mul, h2, one_zpow, one_mul]
+    change u ^ n = ZMod.unitOfCoprime 7 (by decide) at hn
+    rw [h] at hn
+    have he : n % 2 = 0 ∨ n % 2 = 1 := by omega
+    rcases he with he | he
+    · rw [he, zpow_zero] at hn
+      exact False.elim ((by decide : (1 : (ZMod 8)ˣ) ≠ ZMod.unitOfCoprime 7 (by decide)) hn)
+    · simpa [he] using hn
+  · rintro rfl
+    exact Subgroup.mem_zpowers _
+
+/-- Complex conjugation fixes a prime ideal over an odd rational prime exactly in the
+residue class seven modulo eight. -/
+theorem quarticBenchmark_conjugation_fixes_prime_iff (p : ℕ) [Fact p.Prime] (hp : p.Coprime 8)
+    (P : Ideal (𝓞 K)) [P.IsMaximal] [P.LiesOver (Ideal.span {(p : ℤ)})] :
+    quarticBenchmarkConjugation • P = P ↔ p % 8 = 7 := by
+  let e := IsCyclotomicExtension.Rat.galEquivZMod 8 K
+  let H := MulAction.stabilizer Gal(K/ℚ) P
+  have h : quarticBenchmarkConjugation ∈ H ↔ ZMod.unitOfCoprime 7 (by decide) ∈ e.mapSubgroup H := by
+    change e.symm _ ∈ H ↔ _ ∈ H.map e.toMonoidHom
+    constructor
+    · intro h
+      exact ⟨_, h, e.apply_symm_apply _⟩
+    · rintro ⟨x, hx, he⟩
+      change e x = _ at he
+      rwa [← he, e.symm_apply_apply]
+  rw [← MulAction.mem_stabilizer_iff, h, IsCyclotomicExtension.Rat.galEquivZMod_stabilizer 8 K p P hp,
+    minus_one_mem_zpowers_eight, Units.ext_iff]
+  change (p : ZMod 8) = 7 ↔ p % 8 = 7
+  rw [← (ZMod.val_injective 8).eq_iff, ZMod.val_natCast, show (7 : ZMod 8).val = 7 by decide]
+
+private theorem quarticBenchmark_phase_iff_ratio (x : K) (hx : x ≠ 0) :
+    IsOfFinOrder (quarticAngularRatio (ι x) ^ 3 / quarticAngularRatio (κ x)) ↔
+      IsOfFinOrder (x / quarticBenchmarkConjugation x) := by
+  let u := x / quarticBenchmarkConjugation x
+  have hphi (e : K →ₐ[ℚ] ℂ) : e u = quarticAngularRatio (e x) := by
+    dsimp only [u, quarticAngularRatio]
+    rw [map_div₀]
+    exact congrArg (_ / ·) (quarticBenchmarkConjugation_embedding e.toRingHom x)
+  rw [← hphi, ← hphi, ← quarticThree_embedding, ← map_pow, ← map_div₀]
+  exact (show Function.Injective quarticEmbeddingOne.toMonoidHom from quarticEmbeddingOne.injective).isOfFinOrder_iff.trans
+    (quartic_phase_torsion (div_ne_zero hx ((map_ne_zero _).mpr hx)))
+
+private theorem quartic_principal_invariant_iff (x : 𝓞 K) (hx : (x : K) ≠ 0) :
+    IsOfFinOrder ((x : K) / quarticBenchmarkConjugation x) ↔ quarticBenchmarkConjugation • Ideal.span ({x} : Set (𝓞 K)) = Ideal.span {x} := by
+  have hc : quarticBenchmarkConjugation (x : K) ≠ 0 := (map_ne_zero _).mpr hx
+  have hspan : quarticBenchmarkConjugation • Ideal.span ({x} : Set (𝓞 K)) = Ideal.span {quarticBenchmarkConjugation • x} := by
+    rw [Ideal.pointwise_smul_def, Ideal.map_span, Set.image_singleton]
+    rfl
+  rw [hspan, Ideal.span_singleton_eq_span_singleton]
+  constructor
+  · intro h
+    obtain ⟨n, hn, hh⟩ := isOfFinOrder_iff_pow_eq_one.mp h
+    let a : 𝓞 K := ⟨(x : K) / quarticBenchmarkConjugation x, IsIntegral.of_pow hn (hh ▸ isIntegral_one)⟩
+    have ha : IsOfFinOrder a := isOfFinOrder_iff_pow_eq_one.mpr ⟨n, hn, Subtype.ext hh⟩
+    refine ⟨ha.unit, Subtype.ext ?_⟩
+    change quarticBenchmarkConjugation (x : K) * ((x : K) / quarticBenchmarkConjugation x) = x
+    field_simp
+  · rintro ⟨v, hv⟩
+    have h : (v : K) = (x : K) / quarticBenchmarkConjugation x := by
+      apply (eq_div_iff hc).mpr
+      rw [mul_comm]
+      exact congrArg (fun t : 𝓞 K ↦ (t : K)) hv
+    have ht : v ∈ NumberField.Units.torsion K := (NumberField.Units.mem_torsion K).2 fun w ↦ by
+      rw [← NumberField.InfinitePlace.norm_embedding_eq, h, map_div₀, quarticBenchmarkConjugation_embedding,
+        norm_div, norm_star, div_self (norm_ne_zero_iff.mpr ((map_ne_zero _).mpr hx))]
+    rw [← h]
+    exact (((algebraMap (𝓞 K) K).toMonoidHom.comp (Units.coeHom _)).isOfFinOrder ht)
+
+
+private theorem quarticPhase_eq_one_of_torsion (x : K) (hx : x ≠ 0)
+    (ht : IsOfFinOrder (quarticAngularRatio (ι x) ^ 3 / quarticAngularRatio (κ x))) :
+    quarticAngularRatio (ι x) ^ 3 / quarticAngularRatio (κ x) = 1 := by
+  let u := x / quarticBenchmarkConjugation x
+  have hu : IsOfFinOrder u := (quarticBenchmark_phase_iff_ratio _ hx).mp ht
+  have hA (e : K →ₐ[ℚ] ℂ) : e u = quarticAngularRatio (e x) := by
+    dsimp only [u, quarticAngularRatio]
+    rw [map_div₀]
+    exact congrArg (_ / ·) (quarticBenchmarkConjugation_embedding e.toRingHom x)
+  rw [← hA, ← hA, ← quarticThree_embedding u, quarticThree_torsion hu, map_pow,
+    div_self (pow_ne_zero _ ((map_ne_zero _).mpr (div_ne_zero hx ((map_ne_zero _).mpr hx))))]
+
+/-- The actual principal phase of the benchmark is torsion exactly over primes 7 modulo 8. -/
+theorem quarticBenchmark_primeGenerator_phase_torsion_iff (p : ℕ) [Fact p.Prime] (hp : p.Coprime 8)
+    (P : Ideal (𝓞 K)) [P.IsMaximal] [P.LiesOver (Ideal.span {(p : ℤ)})]
+    (x : 𝓞 K) (hx : (x : K) ≠ 0) (hP : P = Ideal.span {x}) :
+    IsOfFinOrder (quarticAngularRatio (ι (x : K)) ^ 3 / quarticAngularRatio (κ (x : K))) ↔ p % 8 = 7 := by
+  rw [quarticBenchmark_phase_iff_ratio _ hx, quartic_principal_invariant_iff _ hx, ← hP,
+    quarticBenchmark_conjugation_fixes_prime_iff p hp P]
+
+private abbrev quarticIdealPhase (x : K) := quarticAngularRatio (ι x) ^ 3 / quarticAngularRatio (κ x)
+private theorem quarticIdealPhase_ne_zero {x : K} (hx : x ≠ 0) : quarticIdealPhase x ≠ 0 := by
+  simp [quarticIdealPhase, quarticAngularRatio, hx]
+
+private theorem quarticIdealPhase_conjProd (x y : K) : quarticIdealPhase (x * quarticBenchmarkConjugation y) = quarticIdealPhase x / quarticIdealPhase y := by
+  have ha (e : K →ₐ[ℚ] ℂ) : quarticAngularRatio (e (x * quarticBenchmarkConjugation y)) =
+      quarticAngularRatio (e x) / quarticAngularRatio (e y) := by
+    have h := quarticBenchmarkConjugation_embedding e.toRingHom y
+    change e (quarticBenchmarkConjugation y) = star (e y) at h
+    simp [quarticAngularRatio, h, div_eq_mul_inv, mul_comm, mul_left_comm, mul_assoc]
+  simp only [quarticIdealPhase, ha, div_pow, div_div_div_comm]
+
+private theorem quarticBenchmarkConjugation_mul_self : quarticBenchmarkConjugation * quarticBenchmarkConjugation = 1 := by
+  apply (IsCyclotomicExtension.Rat.galEquivZMod 8 K).injective
+  rw [map_mul, map_one, quarticBenchmarkConjugation, MulEquiv.apply_symm_apply]
+  decide
+
+private theorem quarticBenchmarkConjugation_span (x : 𝓞 K) :
+    quarticBenchmarkConjugation • Ideal.span ({x} : Set (𝓞 K)) = Ideal.span {quarticBenchmarkConjugation • x} := by
+  rw [Ideal.pointwise_smul_def, Ideal.map_span, Set.image_singleton]
+  rfl
+
+/-- Distinct primes over the same odd prime have coincident principal phases precisely
+above the class seven modulo eight. -/
+theorem quarticBenchmark_distinct_prime_phases_eq_iff (p : ℕ) [Fact p.Prime] (hp : p.Coprime 8)
+    (P Q : Ideal (𝓞 K)) [P.IsMaximal] [Q.IsMaximal] [P.LiesOver (Ideal.span {(p : ℤ)})]
+    [Q.LiesOver (Ideal.span {(p : ℤ)})] (hne : P ≠ Q)
+    (x y : 𝓞 K) (hx : (x : K) ≠ 0) (hy : (y : K) ≠ 0)
+    (hP : P = Ideal.span {x}) (hQ : Q = Ideal.span {y}) :
+    quarticAngularRatio (ι (x : K)) ^ 3 / quarticAngularRatio (κ (x : K)) =
+      quarticAngularRatio (ι (y : K)) ^ 3 / quarticAngularRatio (κ (y : K)) ↔ p % 8 = 7 := by
+  change quarticIdealPhase (x : K) = quarticIdealPhase (y : K) ↔ _
+  have pclass := quarticBenchmark_conjugation_fixes_prime_iff p hp P
+  constructor
+  · intro he
+    let z : 𝓞 K := x * (quarticBenchmarkConjugation • y)
+    have hz : (z : K) ≠ 0 := mul_ne_zero hx ((map_ne_zero _).mpr hy)
+    have hzone : quarticIdealPhase (z : K) = 1 := by
+      change quarticIdealPhase ((x : K) * quarticBenchmarkConjugation (y : K)) = 1
+      rw [quarticIdealPhase_conjProd, he, div_self (quarticIdealPhase_ne_zero hy)]
+    have hroot : IsOfFinOrder (quarticIdealPhase (z : K)) := isOfFinOrder_iff_pow_eq_one.mpr ⟨1, by decide, by rw [hzone, one_pow]⟩
+    have hfix := (quartic_principal_invariant_iff z hz).mp ((quarticBenchmark_phase_iff_ratio z hz).mp hroot)
+    have hzin : z ∈ P := Ideal.mul_mem_right _ P (hP ▸ Ideal.mem_span_singleton_self x)
+    have hzin' : quarticBenchmarkConjugation • z ∈ P := ((Ideal.span_singleton_le_iff_mem _).mp
+      (show Ideal.span {quarticBenchmarkConjugation • z} ≤ P by
+        rw [← quarticBenchmarkConjugation_span, hfix]; exact (Ideal.span_singleton_le_iff_mem _).mpr hzin))
+    have heqy : quarticBenchmarkConjugation • (quarticBenchmarkConjugation • y) = y := by rw [← mul_smul, quarticBenchmarkConjugation_mul_self, one_smul]
+    change quarticBenchmarkConjugation • (x * (quarticBenchmarkConjugation • y)) ∈ P at hzin'
+    rw [smul_mul', heqy] at hzin'
+    have hyn : y ∉ P := fun h ↦ hne ((Ideal.IsMaximal.eq_of_le (inferInstance : Q.IsMaximal)
+      (inferInstance : P.IsMaximal).ne_top (hQ ▸ (Ideal.span_singleton_le_iff_mem _).mpr h)).symm)
+    have hcx : quarticBenchmarkConjugation • x ∈ P := ((inferInstance : P.IsPrime).mem_or_mem hzin').resolve_right hyn
+    have hle : quarticBenchmarkConjugation • P ≤ P := by
+      rw [hP, quarticBenchmarkConjugation_span]
+      exact (Ideal.span_singleton_le_iff_mem _).mpr (hP ▸ hcx)
+    apply pclass.mp (le_antisymm hle ?_)
+    have hh := (Ideal.pointwise_smul_le_pointwise_smul_iff (a := quarticBenchmarkConjugation)).mpr hle
+    rwa [← mul_smul, quarticBenchmarkConjugation_mul_self, one_smul] at hh
+  · intro h
+    exact (quarticPhase_eq_one_of_torsion x hx ((quarticBenchmark_primeGenerator_phase_torsion_iff p hp P x hx hP).mpr h)).trans
+      (quarticPhase_eq_one_of_torsion y hy ((quarticBenchmark_primeGenerator_phase_torsion_iff p hp Q y hy hQ).mpr h)).symm
+
+/-- Every primary fibre admitted by the congruence criterion contains exactly two
+places, each of residue norm p². -/
+theorem quarticBenchmark_seven_fibre_card_norm (p : ℕ) [hp : Fact p.Prime] (hc : p.Coprime 8) (h7 : p % 8 = 7) :
+    let P := (Ideal.span {(p : ℤ)}).primesOver (𝓞 K)
+    P.ncard = 2 ∧ ∀ Q ∈ P, Q.absNorm = p ^ 2 := by
+  have hmod : (p : ZMod 8) = 7 := (ZMod.val_injective 8) (by simpa only [ZMod.val_natCast, show (7 : ZMod 8).val = 7 by decide] using h7)
+  have ho : orderOf (p : ZMod 8) = 2 := by
+    rw [hmod]
+    exact orderOf_eq_prime (by decide) (by decide)
+  obtain ⟨hcard,hNorm⟩ := quarticBenchmark_primeSplitting p 2 ((Nat.Prime.coprime_iff_not_dvd hp.out).mp hc) ho
+  exact ⟨by omega, hNorm⟩
+
+set_option quotPrecheck false
+local notation "V₈" => IsDedekindDomain.HeightOneSpectrum (𝓞 K)
+local notation "Ovr(" v ", " p ")" => (v : V₈).asIdeal ∈ (Ideal.span {((p : ℕ) : ℤ)}).primesOver (𝓞 K)
+local notation "Nm(" v ")" => (v : V₈).asIdeal.absNorm
+local notation "loc(" c ", " v ", " s ")" => finiteLocalEulerFactor (v).val (sLocalFiniteRestriction v
+  (quasiCharacterNormTwist (sIdeleQuotientNorm K _) (isProperMap_sIdeleQuotientNorm K _).continuous c s))
+local notation "expAt(" v ", " s ")" => Complex.exp (-(Real.log (Nm(v) : ℝ) : ℂ) * (s : ℂ))
+
+/-- For the quartic benchmark character only primes congruent to seven modulo eight
+support repeated poles. At any two such fibres homogeneous logarithmic separation
+bounds the individual outside factor at every primary pole. -/
+theorem quarticBenchmark_localEulerFactors_by_prime_class (T : Finset V₈) :
+    ∃ (ω : PontryaginDual (ideleClassNorm K).ker) (hω : NormOneCharacterUnramifiedOutside ω ∅)
+      (c : QuasiCharacter (SIdeleQuotient K T)) (τ : ℝ≥0ˣ →ₜ* SIdeleQuotient K T),
+      let χ := sLocalNormOneCharacter T ω (hω.mono (Finset.empty_subset T))
+      normOneRestriction (sIdeleQuotientNorm K T) c =
+        (⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ).comp χ ∧
+      Function.RightInverse τ (sIdeleQuotientNorm K T) ∧ (∀ t, c (τ t) = 1) ∧ ¬ IsOfFinOrder ω ∧
+      (∀ (p : ℕ) (_ : Fact p.Prime), p.Coprime 8 → p % 8 = 7 →
+        ∀ (v : T), Ovr(v.val, p) → ∀ s : ℂ, loc(c, v, s) = (1 - expAt(v.val, s))⁻¹) ∧
+      (∀ (p : ℕ) (_ : Fact p.Prime), p.Coprime 8 → p % 8 ≠ 7 →
+        ∀ w v : T, w ≠ v → Ovr(w.val, p) → Ovr(v.val, p) → ∀ s : ℂ, loc(c, w, s) = 0 → loc(c, v, s) ≠ 0) ∧
+      (∀ (p q : ℕ) (_ : Fact p.Prime) (_ : Fact q.Prime), p.Coprime 8 → q.Coprime 8 → p % 8 = 7 → q % 8 = 7 →
+        ∀ (w v : T), Ovr(w.val, p) → Ovr(v.val, q) →
+          ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ s : ℂ, loc(c, w, s) = 0 → ‖loc(c, v, s)‖ ≤ C * (1 + ‖s‖) ^ d) := by
+  classical
+  obtain ⟨ω, hω, c, τ, hχ, hτ, hcτ, horder, hprof⟩ := quarticBenchmark_stageCharacter T
+  let : IsPrincipalIdealRing (𝓞 K) := NumberField.classNumber_eq_one_iff.mp quarticBenchmark_classNumber
+  let x (v : T) := Submodule.IsPrincipal.generator v.val.asIdeal
+  have hP (v : T) : v.val.asIdeal = Ideal.span {x v} := v.val.asIdeal.span_singleton_generator.symm
+  have h0 (v : T) : ((x v : 𝓞 K) : K) ≠ 0 := by
+    intro hx
+    have hz : x v = 0 := Subtype.ext hx
+    exact v.val.ne_bot (by simpa [hz] using hP v)
+  have hp (v : T) (s : ℂ) : loc(c, v, s) = (1 - quarticIdealPhase (x v : K) * expAt(v.val, s))⁻¹ := hprof _ _ (hP v) s
+  have hseven (p : ℕ) [Fact p.Prime] (hc : p.Coprime 8) (h7 : p % 8 = 7) (v : T) (hv : Ovr(v.val, p)) (s : ℂ) :
+      loc(c, v, s) = (1 - expAt(v.val, s))⁻¹ := by
+    let : (v.val.asIdeal).IsMaximal := v.val.isMaximal
+    let : (v.val.asIdeal).LiesOver (Ideal.span {(p : ℤ)}) := hv.2
+    have hr := (quarticBenchmark_primeGenerator_phase_torsion_iff p hc _ _ (h0 v) (hP v)).mpr h7
+    rw [hp, show quarticIdealPhase (x v : K) = 1 from quarticPhase_eq_one_of_torsion _ (h0 v) hr, one_mul]
+  refine ⟨ω, hω, c, τ, hχ, hτ, hcτ, horder, fun p _ ↦ hseven p, ?_, ?_⟩
+  · intro p hp' hc h7 w v hne hw hv s hwz hvz
+    let : Fact p.Prime := hp'
+    let : (v.val.asIdeal).IsMaximal := v.val.isMaximal
+    let : (w.val.asIdeal).IsMaximal := w.val.isMaximal
+    let : (v.val.asIdeal).LiesOver (Ideal.span {(p : ℤ)}) := hv.2
+    let : (w.val.asIdeal).LiesOver (Ideal.span {(p : ℤ)}) := hw.2
+    have hn := (quarticBenchmark_primeSplitting p (orderOf (p : ZMod 8)) ((Nat.Prime.coprime_iff_not_dvd hp'.out).mp hc) rfl).2
+    have he : Nm(w.val) = Nm(v.val) := (hn _ hw).trans (hn _ hv).symm
+    rw [hp, he, inv_eq_zero, sub_eq_zero] at hwz
+    rw [hp, inv_eq_zero, sub_eq_zero] at hvz
+    have hph := mul_right_cancel₀ (Complex.exp_ne_zero _) (hwz.symm.trans hvz)
+    exact h7 ((quarticBenchmark_distinct_prime_phases_eq_iff p hc _ _ (fun eq ↦ hne (Subtype.ext (IsDedekindDomain.HeightOneSpectrum.ext eq)))
+      _ _ (h0 w) (h0 v) (hP w) (hP v)).mp hph)
+  · intro p q hp' hq' hcp hcq hp7 hq7 w v hw hv
+    let : Fact p.Prime := hp'
+    let : Fact q.Prime := hq'
+    obtain ⟨d,C,hC,hB⟩ := polynomial_bound_inv_one_sub_of_exp_eq_one (Nm(w.val)) (Nm(v.val)) 1
+      (NumberField.HeightOneSpectrum.one_lt_absNorm w.val) (NumberField.HeightOneSpectrum.one_lt_absNorm v.val) (by decide)
+    refine ⟨d,C,hC,fun s hs ↦ ?_⟩
+    rw [hseven p hcp hp7 w hw, inv_eq_zero, sub_eq_zero] at hs
+    rw [hseven q hcq hq7 v hv]
+    apply hB s _
+    · simpa only [Nat.cast_one, one_mul] using hs.symm
+    · simp
+
+
+end QuarticPrimeFibres
 
 end RiemannMasullo.Isolated
