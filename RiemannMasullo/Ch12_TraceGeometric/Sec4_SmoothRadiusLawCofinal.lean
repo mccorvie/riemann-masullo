@@ -14,6 +14,53 @@ open scoped ContDiff ENNReal Topology
 
 namespace RiemannMasullo
 
+/-- A continuous antitone survival function with plateaus at one and zero
+is realized by an atomless probability measure on the transition interval. -/
+theorem exists_radiusLaw_of_survival {a L : ℝ} (S : ℝ → ℝ) (hS : Continuous S)
+    (hAntitone : Antitone S) (hLow : ∀ x ≤ a, S x = 1) (hHigh : ∀ x ≥ L, S x = 0) :
+    ∃ σ : Measure ℝ, IsProbabilityMeasure σ ∧ NullSingletonClass σ ∧
+      σ (Icc a L)ᶜ = 0 ∧ Isolated.avgCutoff σ = S := by
+  let F (x : ℝ) := 1 - S x
+  have hF : Continuous F := continuous_const.sub hS
+  have hMono : Monotone F := fun _ _ hxy ↦ sub_le_sub_left (hAntitone hxy) 1
+  have hFLow (x : ℝ) (hx : x ≤ a) : F x = 0 := by
+    simp [F, hLow x hx]
+  have hFHigh (x : ℝ) (hx : L ≤ x) : F x = 1 := by
+    simp [F, hHigh x hx]
+  let G : StieltjesFunction ℝ :=
+    ⟨F, hMono, fun _ ↦ hF.continuousAt.continuousWithinAt⟩
+  have hBot : Tendsto G atBot (𝓝 0) := by
+    refine tendsto_const_nhds.congr' ?_
+    filter_upwards [eventually_le_atBot a] with x hx
+    exact (hFLow x hx).symm
+  have hTop : Tendsto G atTop (𝓝 1) := by
+    refine tendsto_const_nhds.congr' ?_
+    filter_upwards [eventually_ge_atTop L] with x hx
+    exact (hFHigh x hx).symm
+  have hLeft (x : ℝ) : leftLim G x = G x :=
+    (show ContinuousWithinAt (G : ℝ → ℝ) (Iic x) x from
+      hF.continuousAt.continuousWithinAt).leftLim_eq
+  have hAtom : NullSingletonClass G.measure := ⟨fun x ↦ by
+    rw [G.measure_singleton, hLeft, sub_self, ENNReal.ofReal_zero]⟩
+  have hTailLow : G.measure (Iio a) = 0 := by
+    rw [G.measure_Iio hBot, hLeft, show G a = 0 from hFLow a le_rfl, sub_self,
+      ENNReal.ofReal_zero]
+  have hTailHigh : G.measure (Ioi L) = 0 := by
+    rw [G.measure_Ioi hTop, show G L = 1 from hFHigh L le_rfl, sub_self, ENNReal.ofReal_zero]
+  have hSupp : G.measure (Icc a L)ᶜ = 0 := by
+    rw [show (Icc a L : Set ℝ)ᶜ = Iio a ∪ Ioi L by
+      ext x
+      simp only [mem_compl_iff, mem_Icc, mem_union, mem_Iio, mem_Ioi, not_and_or, not_le]]
+    exact measure_union_null hTailLow hTailHigh
+  refine ⟨G.measure, G.isProbabilityMeasure hBot hTop, hAtom, hSupp, ?_⟩
+  funext x
+  unfold Isolated.avgCutoff Measure.real
+  rw [G.measure_Ici hTop, hLeft]
+  change (ENNReal.ofReal (1 - (1 - S x))).toReal = S x
+  rw [sub_sub_cancel]
+  exact ENNReal.toReal_ofReal (by
+    simpa only [hHigh (max x L) (le_max_right _ _)] using hAntitone (le_max_left x L))
+
 /-- A nondegenerate interval supports an atomless probability measure with
 a smooth survival function. -/
 theorem exists_smoothRadiusLaw {a L : ℝ} (haL : a < L) :
@@ -32,37 +79,10 @@ theorem exists_smoothRadiusLaw {a L : ℝ} (haL : a < L) :
       (div_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr hx) hw.le)
   have hHigh (x : ℝ) (hx : L ≤ x) : F x = 1 :=
     Real.smoothTransition.one_of_one_le ((le_div_iff₀ hw).mpr (by linarith))
-  let G : StieltjesFunction ℝ :=
-    ⟨F, hMono, fun _ ↦ hF.continuous.continuousAt.continuousWithinAt⟩
-  have hBot : Tendsto G atBot (𝓝 0) := by
-    refine tendsto_const_nhds.congr' ?_
-    filter_upwards [eventually_le_atBot a] with x hx
-    exact (hLow x hx).symm
-  have hTop : Tendsto G atTop (𝓝 1) := by
-    refine tendsto_const_nhds.congr' ?_
-    filter_upwards [eventually_ge_atTop L] with x hx
-    exact (hHigh x hx).symm
-  have hLeft (x : ℝ) : leftLim G x = G x :=
-    (show ContinuousWithinAt (G : ℝ → ℝ) (Iic x) x from
-      hF.continuous.continuousAt.continuousWithinAt).leftLim_eq
-  have hAtom : NullSingletonClass G.measure := ⟨fun x ↦ by
-    rw [G.measure_singleton, hLeft, sub_self, ENNReal.ofReal_zero]⟩
-  have hTailLow : G.measure (Iio a) = 0 := by
-    rw [G.measure_Iio hBot, hLeft, show G a = 0 from hLow a le_rfl, sub_self,
-      ENNReal.ofReal_zero]
-  have hTailHigh : G.measure (Ioi L) = 0 := by
-    rw [G.measure_Ioi hTop, show G L = 1 from hHigh L le_rfl, sub_self, ENNReal.ofReal_zero]
-  have hSupp : G.measure (Icc a L)ᶜ = 0 := by
-    rw [show (Icc a L : Set ℝ)ᶜ = Iio a ∪ Ioi L by
-      ext x
-      simp only [mem_compl_iff, mem_Icc, mem_union, mem_Iio, mem_Ioi, not_and_or, not_le]]
-    exact measure_union_null hTailLow hTailHigh
-  have hEq : Isolated.avgCutoff G.measure = fun x ↦ 1 - F x := by
-    funext x
-    unfold Isolated.avgCutoff Measure.real
-    rw [G.measure_Ici hTop, hLeft]
-    exact ENNReal.toReal_ofReal (sub_nonneg.mpr (Real.smoothTransition.le_one _))
-  refine ⟨G.measure, G.isProbabilityMeasure hBot hTop, hAtom, hSupp, ?_⟩
+  obtain ⟨σ, hProb, hAtom, hSupp, hEq⟩ := exists_radiusLaw_of_survival (fun x ↦ 1 - F x)
+    (continuous_const.sub hF.continuous) (fun _ _ hxy ↦ sub_le_sub_left (hMono hxy) 1)
+    (fun x hx ↦ by simp [hLow x hx]) (fun x hx ↦ by simp [hHigh x hx])
+  refine ⟨σ, hProb, hAtom, hSupp, ?_⟩
   rw [hEq]
   exact contDiff_const.sub hF
 
