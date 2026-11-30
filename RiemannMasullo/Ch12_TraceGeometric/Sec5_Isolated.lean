@@ -5413,6 +5413,36 @@ private theorem ideleClassNormTwist_widthRadialClass_of_trivial (τ : ℝ≥0ˣ 
   rw [hunit, Circle.coe_one, one_mul, Complex.cpow_def_of_ne_zero (Complex.ofReal_ne_zero.mpr hn.ne'),
     ← Complex.ofReal_log hn.le, hlog, mul_comm]
 
+/-- A radial translate of a Bruhat test multiplies its Mellin sample by the
+exponential of the spectral parameter times the translation distance. The
+character is normalized on the same norm section as the translation. -/
+theorem modulatedFourierMellin_radial_translate
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual C[F]) (hχ : ∀ u, χ (τ u) = 1)
+    (φ ψ : BruhatCompactSupport C[F]) (L : ℝ)
+    (hψ : ∀ x, ψ.val x =
+      φ.val ((τ (positiveRealLogEquiv.symm (Multiplicative.ofAdd L)))⁻¹ * x))
+    (z : ℂ) :
+    modulatedFourierMellin (m[F]) univ
+      ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) ψ.val
+      (ideleClassNormTwist χ z) =
+    Complex.exp (z * (L : ℂ)) * modulatedFourierMellin (m[F]) univ
+      ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+      (ideleClassNormTwist χ z) := by
+  rw [(spectralConvolution_mellin_integrable ψ χ z).2,
+    (spectralConvolution_mellin_integrable φ χ z).2]
+  let g := widthRadialClass τ L
+  let c := ideleClassNormTwist χ z
+  change (∫ x, ψ.val x * c x ∂μ[F]) =
+    Complex.exp (z * (L : ℂ)) * ∫ x, φ.val x * c x ∂μ[F]
+  rw [← integral_mul_left_eq_self (μ := μ[F]) (fun x ↦ ψ.val x * c x) g,
+    ← integral_const_mul]
+  refine integral_congr_ae (Filter.Eventually.of_forall fun x ↦ ?_)
+  have heval : c g = Complex.exp (z * (L : ℂ)) :=
+    ideleClassNormTwist_widthRadialClass_of_trivial τ hτ χ hχ z L
+  have hψ' (x : C[F]) : ψ.val x = φ.val (g⁻¹ * x) := hψ x
+  simp only [hψ', mul_inv_cancel_left, map_mul, heval, mul_left_comm]
+
 /-- The exponential section carries Lebesgue measure to `dt/t`, also for vector integrals. -/
 private theorem integral_positiveRealHaar_eq_integral_log
     {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
@@ -5702,6 +5732,96 @@ theorem hasSum_fixedWideOmittedRows_of_cofinalBelow
   refine ⟨S, hS, hconv.congr' (Eventually.of_forall fun i ↦ ?_)⟩
   exact ((hasSum_subtype_iff_indicator (f := q) (s := omitted i)).mp
     (hs.subtype (fun j : W ↦ j ∈ omitted i)).hasSum).tsum_eq
+
+open Filter in
+open scoped Topology in
+/-- After the normalization by `exp (-α * L)`, for any nonnegative translation
+time the width error is bounded by the original absolute mass of the omitted
+interior rows. The omitted set uses the native narrow jet index, so it includes
+only the rows missing at a narrow boundary. Both target edges cancel in the
+difference. The bound tends to zero independently of the translation time. -/
+theorem tendsto_normalized_fixedWideOmittedRows_width_error
+    {ι : Type*} [Preorder ι] {a α γ s : ℝ} (hαγ : α < γ)
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (ω : PontryaginDual (ideleClassNorm F).ker)
+    (width : ι → ℝ) (hpos : ∀ i, 0 ≤ width i) (hlt : ∀ i, width i < α)
+    (hmono : Monotone width) (hcofinal : ∀ b < α, ∃ i, b < width i)
+    (q : {j : SpectralStripJetIndex χ a γ s // j.val.1 = ω} → ℂ)
+    (hq : Summable fun j ↦ ‖q j‖) :
+    let W := {j : SpectralStripJetIndex χ a γ s // j.val.1 = ω}
+    let omitted (i : ι) : Set W := {j | j.val ∉ Set.range
+      (spectralStripJetIndex_widthEmbedding χ (hpos i) ((hlt i).trans hαγ))}
+    let exterior : Set W := {j | α ≤ |j.val.val.2.1|}
+    let shell (i : ι) := omitted i \ exterior
+    let mass (i : ι) := ∑' j : shell i, ‖q j.val‖
+    let sample (L : ℝ) (j : W) :=
+      Complex.exp (((j.val.val.2.1 : ℂ) + (j.val.val.2.2.1 : ℂ) * Complex.I - (α : ℂ)) *
+        (L : ℂ)) * q j
+    Tendsto mass atTop (𝓝 0) ∧
+      ∀ i (L : ℝ), 0 ≤ L →
+        ‖(∑' j : omitted i, sample L j.val) - (∑' j : exterior, sample L j.val)‖ ≤ mass i := by
+  classical
+  intro W omitted exterior shell mass sample
+  have hloc (i : ι) {j : W} (hj : j ∈ omitted i) : width i ≤ |j.val.val.2.1| :=
+    le_abs_realOffset_of_not_mem_spectralStripJetIndex_widthEmbedding χ (hpos i)
+      ((hlt i).trans hαγ) j.val hj
+  have hstay (i : ι) : exterior ⊆ omitted i := by
+    intro j hj
+    change j.val ∉ Set.range (spectralStripJetIndex_widthEmbedding χ (hpos i) ((hlt i).trans hαγ))
+    rintro ⟨k, hk⟩
+    have hb : |j.val.val.2.1| ≤ width i := by
+      rw [← hk]
+      exact abs_le.mpr (k.mem_strip_order_pos (hpos i)).1
+    exact (not_le_of_gt ((hlt i).trans_le hj)) hb
+  let cost (j : W) := ‖q j‖
+  have hpoint (j : W) : Tendsto (fun i ↦ (shell i).indicator cost j) atTop (𝓝 0) := by
+    apply tendsto_const_nhds.congr'
+    by_cases hj : j ∈ exterior
+    · exact Eventually.of_forall fun i ↦ (Set.indicator_of_notMem
+        (show j ∉ shell i from fun hk ↦ hk.2 hj) cost).symm
+    · have hjα : |j.val.val.2.1| < α := lt_of_not_ge hj
+      obtain ⟨i₀, hi₀⟩ := hcofinal _ hjα
+      filter_upwards [eventually_ge_atTop i₀] with i hi
+      exact (Set.indicator_of_notMem (show j ∉ shell i from fun hk ↦
+        (not_le_of_gt (hi₀.trans_le (hmono hi))) (hloc i hk.1)) cost).symm
+  constructor
+  · have hmass : Tendsto (fun i ↦ ∑' j, (shell i).indicator cost j) atTop (𝓝 0) := by
+      simpa only [tsum_zero] using tendsto_tsum_of_dominated_convergence
+        (g := fun _ ↦ (0 : ℝ)) hq hpoint (Eventually.of_forall fun i j ↦ by
+          by_cases hj : j ∈ shell i <;> simp [Set.indicator, hj, cost])
+    exact hmass.congr fun i ↦ (tsum_subtype (shell i) cost).symm
+  · intro i L hL
+    have hnorm (j : W) : ‖sample L j‖ =
+        Real.exp ((j.val.val.2.1 - α) * L) * cost j := by
+      simp [sample, cost, Complex.norm_exp, Complex.mul_re, Complex.add_re, Complex.sub_re]
+    have hγ : 0 ≤ γ := (hpos i).trans ((hlt i).trans hαγ).le
+    have hs : Summable (sample L) := by
+      refine ((hq.mul_left (Real.exp ((γ - α) * L))).of_norm_bounded fun j ↦ ?_)
+      rw [hnorm]
+      exact mul_le_mul_of_nonneg_right (Real.exp_le_exp.mpr
+        (mul_le_mul_of_nonneg_right (sub_le_sub_right (j.val.mem_strip_order_pos hγ).1.2 α) hL))
+        (norm_nonneg _)
+    rw [tsum_subtype (omitted i) (sample L), tsum_subtype exterior (sample L)]
+    rw [← Summable.tsum_sub (hs.indicator (omitted i)) (hs.indicator exterior)]
+    change ‖∑' j, ((omitted i).indicator (sample L) j - exterior.indicator (sample L) j)‖ ≤
+      ∑' j : shell i, cost j.val
+    rw [tsum_subtype (shell i) cost]
+    refine tsum_of_norm_bounded (hq.indicator (shell i)).hasSum fun j ↦ ?_
+    by_cases he : j ∈ exterior
+    · have hj : j ∉ shell i := fun h ↦ h.2 he
+      simp only [Set.indicator_of_mem (hstay i he), Set.indicator_of_mem he,
+        Set.indicator_of_notMem hj, sub_self, norm_zero, le_refl]
+    by_cases ho : j ∈ omitted i
+    · have hj : j ∈ shell i := ⟨ho, he⟩
+      rw [Set.indicator_of_mem ho, Set.indicator_of_notMem he, Set.indicator_of_mem hj,
+        sub_zero, hnorm]
+      apply mul_le_of_le_one_left (norm_nonneg _)
+      rw [Real.exp_le_one_iff]
+      exact mul_nonpos_of_nonpos_of_nonneg
+        (sub_nonpos.mpr ((le_abs_self _).trans (lt_of_not_ge he).le)) hL
+    · have hj : j ∉ shell i := fun h ↦ ho h.1
+      simp only [Set.indicator_of_notMem ho, Set.indicator_of_notMem he,
+        Set.indicator_of_notMem hj, sub_zero, norm_zero, le_refl]
 
 set_option maxHeartbeats 2500000 in
 open Filter in
@@ -8163,6 +8283,117 @@ theorem hasSum_omittedMellinRows_fixed_type_spectralConvolution
       _ = _ := setIntegral_eq_integral_of_forall_compl_eq_zero fun t ht ↦ by
         rw [hzero t (not_lt.mp ht), zero_mul]
   exact (funext heq) ▸ hsum
+
+set_option maxHeartbeats 2500000 in
+open Filter in
+open scoped Topology in
+/-- For the actual fixed-type quotient traces, the error of width approximation
+after radial translation and exponential normalization tends to zero uniformly
+for all nonnegative translation times. The exterior Mellin sum counts the
+orders admitted at the fixed wide width, including both target edges. -/
+theorem tendsto_normalized_fixedWideKernel_translated_trace_error
+    {ι : Type*} [Preorder ι] (a : ℝ) {α : ℝ} (hα : α < (1 / 2 : ℝ))
+    (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ))
+    (width : ι → ℝ) (hpos : ∀ i, 0 ≤ width i) (hlt : ∀ i, width i < α)
+    (hmono : Monotone width) (hcofinal : ∀ b < α, ∃ i, b < width i)
+    (I : ∀ i, W[F; (1 / 2 : ℝ), 3] →L[ℂ] W[F; width i, 3])
+    (J : ∀ i, Q[F; a, hb, hs] →L[ℂ] Q[F; a, hpos i, hs])
+    (hI : ∀ i x, (I i x : C[F] → ℂ) =ᵐ[ν[F; width i, 3]] (x : C[F] → ℂ))
+    (hJ : ∀ i x, J i (Θ[F; a, hb, hs].mkQ x) = Θ[F; a, hpos i, hs].mkQ (I i x))
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (ω : PontryaginDual (ideleClassNorm F).ker)
+    (hτχ : ∀ t, χ ω (τ t) = 1)
+    (φ : BruhatCompactSupport C[F])
+    (hφ : ∀ x : C[F], Real.log (((ideleClassNorm F x).val : ℝ≥0) : ℝ) ≤ 0 → φ.val x = 0) :
+    let W := {j : SpectralStripJetIndex χ a (1 / 2) 3 // j.val.1 = ω}
+    let w (j : W) := zshift[j.val.val.2.1, j.val.val.2.2.1]
+    let q (j : W) := modulatedFourierMellin (m[F]) univ
+      ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+      (ideleClassNormTwist (χ ω) (w j))
+    let omitted (i : ι) : Set W := {j | j.val ∉ Set.range
+      (spectralStripJetIndex_widthEmbedding χ (hpos i) ((hlt i).trans hα))}
+    let exterior : Set W := {j | α ≤ |j.val.val.2.1|}
+    let shell (i : ι) := omitted i \ exterior
+    let mass (i : ι) := ∑' j : shell i, ‖q j.val‖
+    let K (i : ι) := spectralWidthFixedTypeKernel a (hpos i) hb hs (J i) ω
+    let C : nuclearEndomorphisms (Q[F; a, hb, hs]) :=
+      ⟨spectralConvolution (F := F) a (neg_le_self hb) hs φ,
+        spectralStripConvolution_nuclear_of_summable_clusterTraceNorms (F := F) a hb hs φ⟩
+    let U (L : ℝ) := spectralWidthQuotientTranslation (F := F) a hb hs
+      (τ (positiveRealLogEquiv.symm (Multiplicative.ofAdd L)))
+    let trace (i : ι) (L : ℝ) :=
+      traceRightMulNuclear
+        ⟨C.val * (K i).starProjection, mul_mem_nuclearEndomorphisms_right _ C⟩ (U L)
+    let sample (L : ℝ) (j : W) := Complex.exp ((w j - (α : ℂ)) * (L : ℂ)) * q j
+    Tendsto mass atTop (𝓝 0) ∧ ∀ i (L : ℝ), 0 ≤ L →
+      ‖(Real.exp (-α * L) : ℂ) * trace i L - (∑' j : exterior, sample L j.val)‖ ≤ mass i := by
+  classical
+  intro W w q omitted exterior shell mass K C U trace sample
+  have hq : Summable (fun j : W ↦ ‖q j‖) :=
+    summable_norm_wideMellinRows_fixed_type_samples a χ ω φ
+  obtain ⟨hmass, hbound⟩ :=
+    tendsto_normalized_fixedWideOmittedRows_width_error hα χ ω width hpos hlt hmono hcofinal q hq
+  refine ⟨hmass, fun i L hL ↦ ?_⟩
+  let r := widthRadialClass τ L
+  obtain ⟨ψ, hψ⟩ := kernelLocalization_exists_translate r φ
+  have hψ₀ (x : C[F]) (hx : Real.log (((ideleClassNorm F x).val : ℝ≥0) : ℝ) ≤ 0) :
+      ψ.val x = 0 := by
+    rw [hψ]
+    apply hφ
+    have hh := kernelLocalization_log_mul r (r⁻¹ * x)
+    change Real.log (((ideleClassNorm F (r * (r⁻¹ * x))).val : ℝ≥0) : ℝ) =
+      Real.log (((ideleClassNorm F r).val : ℝ≥0) : ℝ) +
+      Real.log (((ideleClassNorm F (r⁻¹ * x)).val : ℝ≥0) : ℝ) at hh
+    rw [mul_inv_cancel_left, show Real.log (((ideleClassNorm F r).val : ℝ≥0) : ℝ) = L from
+      log_module_widthRadialClass τ hτ L] at hh
+    linarith only [hh, hx, hL]
+  obtain ⟨xw, Lw, hBw, hw⟩ := (spectralStripMarkushevichBasis (a := a) χ hχ hb hs).2
+  obtain ⟨_, Ln, _, hn⟩ := (spectralStripMarkushevichBasis (a := a) χ hχ (hpos i) hs).2
+  obtain ⟨D, _, hD, hCψ, htraceψ⟩ := hasSum_omittedMellinRows_fixed_type_spectralConvolution
+    a (hpos i) ((hlt i).trans hα) hb hs (I i) (J i) (hI i) (hJ i) τ hτ χ hχ ω hτχ
+    Ln Lw hn hw xw hBw ψ hψ₀
+  let N : nuclearEndomorphisms (Q[F; a, hb, hs]) :=
+    ⟨C.val * (K i).starProjection, mul_mem_nuclearEndomorphisms_right _ C⟩
+  have haction : spectralConvolution (F := F) a (neg_le_self hb) hs ψ = U L * C.val :=
+    spectralSobolevQuotient_convolution_translate a hb hs r φ ψ hψ
+  have htrace : trace i L = hilbertTrace D := by
+    rw [← htraceψ]
+    change traceRightMulNuclear N (U L) = _
+    calc
+      _ = hilbertTrace ⟨U L * N.val, mul_mem_nuclearEndomorphisms_left (U L) N⟩ :=
+        (traceRightMulNuclear_apply N (U L)).trans (spectralRestriction_cyclic (U L) N).symm
+      _ = _ := congrArg hilbertTrace (Subtype.ext (by
+        change U L * (C.val * (K i).starProjection) =
+          spectralConvolution (F := F) a (neg_le_self hb) hs ψ * (K i).starProjection
+        rw [haction, mul_assoc]))
+  let O := {j : SpectralStripJetIndex χ a (1 / 2) 3 //
+    j.val.1 = ω ∧ j ∉ Set.range (spectralStripJetIndex_widthEmbedding χ (hpos i) ((hlt i).trans hα))}
+  let e : omitted i ≃ O :=
+    ⟨fun j ↦ ⟨j.val.val, j.val.property, j.property⟩,
+      fun j ↦ ⟨⟨j.val, j.property.1⟩, j.property.2⟩, fun _ ↦ rfl, fun _ ↦ rfl⟩
+  have hscale (z : ℂ) : (Real.exp (-α * L) : ℂ) * Complex.exp (z * (L : ℂ)) =
+      Complex.exp ((z - (α : ℂ)) * (L : ℂ)) := by
+    rw [Complex.ofReal_exp, ← Complex.exp_add]
+    congr 1
+    push_cast
+    ring
+  have hrowsO : HasSum (fun j : O ↦ sample L ⟨j.val, j.property.1⟩)
+      ((Real.exp (-α * L) : ℂ) * hilbertTrace D) := by
+    refine (hD.mul_left (Real.exp (-α * L) : ℂ)).congr_fun fun j ↦ ?_
+    let k : W := ⟨j.val, j.property.1⟩
+    change sample L k = (Real.exp (-α * L) : ℂ) * modulatedFourierMellin (m[F]) univ
+      ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) ψ.val
+      (ideleClassNormTwist (χ ω) (w k))
+    rw [modulatedFourierMellin_radial_translate τ hτ (χ ω) hτχ φ ψ L hψ (w k),
+      ← mul_assoc, hscale]
+  have hrows : HasSum (fun j : omitted i ↦ sample L j.val)
+      ((Real.exp (-α * L) : ℂ) * trace i L) := by
+    rw [htrace]
+    exact e.hasSum_iff.mpr hrowsO
+  have herr : ‖(∑' j : omitted i, sample L j.val) -
+      (∑' j : exterior, sample L j.val)‖ ≤ mass i := hbound i L hL
+  rwa [hrows.tsum_eq] at herr
 
 set_option maxHeartbeats 7500000 in
 open Filter in
