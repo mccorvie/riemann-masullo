@@ -5310,6 +5310,77 @@ theorem exists_modulatedAperture_spectralWidthKernel_trace_tendsto
   rw [← htr (observed p), ← htr (right Qlim), ← map_sub, htr]
   exact norm_hilbertTrace_le _
 
+private theorem norm_traceRightMulNuclear_aperture_sub_le
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (A : nuclearEndomorphisms H) (M U P Q : H →L[ℂ] H) (hM : ‖M‖ ≤ 1) :
+    let right (N : nuclearEndomorphisms H) (B : H →L[ℂ] H) :
+        nuclearEndomorphisms H := ⟨N.val * B, mul_mem_nuclearEndomorphisms_right B N⟩
+    ‖traceRightMulNuclear (right A P) (M * U) - traceRightMulNuclear (right A Q) U‖ ≤
+      ‖U‖ * (traceNorm (right A (P - Q)) + traceNorm (right (right A Q) (M - 1))) := by
+  intro right
+  let D := right A (P * M - Q)
+  have hsub : traceRightMulNuclear (right A P) (M * U) -
+      traceRightMulNuclear (right A Q) U = traceRightMulNuclear D U := by
+    obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := H)
+    simp only [traceRightMulNuclear_apply, ← htr, ← map_sub]
+    apply congrArg tr
+    apply Subtype.ext
+    change A.val * P * (M * U) - A.val * Q * U = A.val * (P * M - Q) * U
+    noncomm_ring
+  have hsplit : D = right (right A (P - Q)) M + right (right A Q) (M - 1) := by
+    apply Subtype.ext
+    change A.val * (P * M - Q) = A.val * (P - Q) * M + A.val * Q * (M - 1)
+    noncomm_ring
+  have hD : traceNorm D ≤
+      traceNorm (right A (P - Q)) + traceNorm (right (right A Q) (M - 1)) := by
+    rw [hsplit]
+    let : Norm (nuclearEndomorphisms H) := ⟨traceNorm⟩
+    have hcore := (traceNorm_normedSpaceCore (H := H)).toCore
+    exact (hcore.norm_triangle _ _).trans (add_le_add
+      ((traceNorm_mul_right_le M (right A (P - Q))).trans
+        (mul_le_of_le_one_left (hcore.norm_nonneg _) hM)) le_rfl)
+  rw [hsub, traceRightMulNuclear_apply]
+  exact (norm_hilbertTrace_le _).trans ((traceNorm_mul_right_le U D).trans
+    (mul_le_mul_of_nonneg_left hD (norm_nonneg U)))
+
+/-- For an actual spatial aperture, moving the quotient translation through
+the trace bounds the scalar error by the translation norm times separate
+width and aperture errors in one fixed wide metric. -/
+theorem norm_modulatedAperture_spectralWidthKernel_translated_trace_sub_le
+    {ι : Type*} (a : ℝ) {γ s : ℝ} (hγ : 0 ≤ γ) (hs : 0 ≤ s)
+    (width : ι → ℝ) (hpos : ∀ i, 0 ≤ width i)
+    (J : ∀ i, Q[F; a, hγ, hs] →L[ℂ] Q[F; a, hpos i, hs])
+    (ω : PontryaginDual (ideleClassNorm F).ker)
+    (A : nuclearEndomorphisms (Q[F; a, hγ, hs])) (i : ι) (g : C[F])
+    {R ε : ℝ} {ρ : C[F] → ℝ} (hcut : IsModulatedCutoff m[F] R ε ρ) :
+    let lift := spectralWidthQuotientOrthogonalLift (F := F) a hγ hs
+    let cutoff := modulatedCutoffOperator m[F] ν[F; γ, s] hcut
+    let M := lift.adjoint.comp (cutoff.comp lift)
+    let K (j : ι) : ClosedSubmodule ℂ (Q[F; a, hγ, hs]) :=
+      ⟨spectralWidthFixedTypeKernel a (hpos j) hγ hs (J j) ω,
+        isClosed_spectralWidthFixedTypeKernel a (hpos j) hγ hs (J j) ω⟩
+    let P := (K i).toSubmodule.starProjection
+    let Plim := (⨅ j, K j).toSubmodule.starProjection
+    let U := spectralWidthQuotientTranslation (F := F) a hγ hs g
+    let right (N : nuclearEndomorphisms (Q[F; a, hγ, hs]))
+        (B : Q[F; a, hγ, hs] →L[ℂ] Q[F; a, hγ, hs]) :
+        nuclearEndomorphisms (Q[F; a, hγ, hs]) :=
+      ⟨N.val * B, mul_mem_nuclearEndomorphisms_right B N⟩
+    ‖traceRightMulNuclear (right A P) (M * U) - traceRightMulNuclear (right A Plim) U‖ ≤
+      ‖U‖ * (traceNorm (right A (P - Plim)) + traceNorm (right (right A Plim) (M - 1))) := by
+  intro lift cutoff M K P Plim U right
+  have hlift : ‖lift‖ ≤ 1 := lift.opNorm_le_bound zero_le_one fun x ↦ by
+    rw [(spectralWidthQuotientOrthogonalLift_spec (F := F) a hγ hs).1 x, one_mul]
+  have hadj : ‖lift.adjoint‖ ≤ 1 := (ContinuousLinearMap.adjoint.norm_map lift).le.trans hlift
+  have hcutoff : ‖cutoff‖ ≤ 1 := by
+    change ‖lpCutoffMultiplier ν[F; γ, s] ρ hcut.measurable hcut.abs_le_one‖ ≤ 1
+    exact (exists_lpCutoffMultiplier ν[F; γ, s] ρ hcut.measurable hcut.abs_le_one).choose_spec.1
+  have hcomp : ‖cutoff.comp lift‖ ≤ 1 := (cutoff.opNorm_comp_le lift).trans
+    (by simpa only [one_mul] using mul_le_mul hcutoff hlift (norm_nonneg lift) zero_le_one)
+  have hM : ‖M‖ ≤ 1 := (lift.adjoint.opNorm_comp_le _).trans
+    (by simpa only [one_mul] using mul_le_mul hadj hcomp (norm_nonneg _) zero_le_one)
+  exact norm_traceRightMulNuclear_aperture_sub_le A M U P Plim hM
+
 private def widthRadialClass (τ : ℝ≥0ˣ →ₜ* C[F]) : ℝ → C[F] :=
   fun t ↦ τ (positiveRealLogEquiv.symm (Multiplicative.ofAdd t))
 
@@ -6065,6 +6136,73 @@ private theorem norm_spectralWidthRadialTranslation_orderThree_le (a : ℝ)
     _ = _ := by
       rw [← Real.exp_add]
       congr 1
+      ring
+
+open Filter in
+open scoped Topology in
+/-- For a fixed narrower quotient, the translated nuclear trace is negligible
+at the target exponential scale, even under a varying contractive aperture.
+For a convolution seed the trace is that of the physically observed compact
+translate, by translation covariance and cyclicity. -/
+theorem tendsto_normalized_narrowTranslatedTrace_zero
+    (a : ℝ) {β α s : ℝ} (hβ : 0 ≤ β) (hβα : β < α) (hs : 0 ≤ s)
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (A : nuclearEndomorphisms (Q[F; a, hβ, hs]))
+    (M : ℝ → Q[F; a, hβ, hs] →L[ℂ] Q[F; a, hβ, hs])
+    (hM : ∀ᶠ t in atTop, ‖M t‖ ≤ 1) :
+    Tendsto (fun t : ℝ ↦ (Real.exp (-α * t) : ℂ) *
+      traceRightMulNuclear A (M t * ρ[F; a, hβ, hs]
+        (τ (positiveRealLogEquiv.symm (Multiplicative.ofAdd t)))))
+      atTop (𝓝 0) := by
+  let δ : ℝ := α - β
+  have hδ : 0 < δ := sub_pos.mpr hβα
+  have hshift : Tendsto (fun t : ℝ ↦ 1 + t) atTop atTop :=
+    tendsto_atTop_add_const_left _ 1 tendsto_id
+  have hsqueeze : Tendsto (fun t : ℝ ↦ (Real.exp δ * traceNorm A) *
+      ((1 + t) ^ (s / 2) * Real.exp (-δ * (1 + t)))) atTop (𝓝 0) := by
+    have hdec := (tendsto_rpow_mul_exp_neg_mul_atTop_nhds_zero (s / 2) δ hδ).comp hshift
+    simpa only [Function.comp_apply, mul_zero] using hdec.const_mul (Real.exp δ * traceNorm A)
+  apply tendsto_iff_norm_sub_tendsto_zero.mpr
+  simp only [sub_zero]
+  apply squeeze_zero' (Filter.Eventually.of_forall fun _ ↦ norm_nonneg _) ?_ hsqueeze
+  filter_upwards [eventually_ge_atTop (0 : ℝ), hM] with t ht hm
+  let U := ρ[F; a, hβ, hs] (widthRadialClass τ t)
+  have hnorm := norm_hardySobolevTranslation_le μ[F] m[F] (-β) β s
+    (neg_le_self hβ) hs (widthRadialClass τ t)
+  change ‖T[F; hβ, hs, widthRadialClass τ t]‖ ≤
+    max (Real.exp (-β * Real.log (((m[F] (widthRadialClass τ t)).val : ℝ≥0) : ℝ)))
+      (Real.exp (β * Real.log (((m[F] (widthRadialClass τ t)).val : ℝ≥0) : ℝ))) *
+      (1 + |Real.log (((m[F] (widthRadialClass τ t)).val : ℝ≥0) : ℝ)|) ^ (s / 2) at hnorm
+  have he : Real.exp (-β * t) ≤ Real.exp (β * t) :=
+    Real.exp_le_exp.mpr (by nlinarith [mul_nonneg hβ ht])
+  rw [log_module_widthRadialClass τ hτ, abs_of_nonneg ht, max_eq_right he] at hnorm
+  have hU : ‖U‖ ≤ Real.exp (β * t) * (1 + t) ^ (s / 2) :=
+    (norm_spectralWidthQuotientTranslation_le a hβ hs _).trans hnorm
+  let : Norm (nuclearEndomorphisms (Q[F; a, hβ, hs])) := ⟨traceNorm⟩
+  have hnA : 0 ≤ traceNorm A :=
+    (traceNorm_normedSpaceCore (H := Q[F; a, hβ, hs])).toCore.norm_nonneg A
+  have htrace : ‖traceRightMulNuclear A (M t * U)‖ ≤ ‖U‖ * traceNorm A := by
+    rw [traceRightMulNuclear_apply]
+    exact (norm_hilbertTrace_le _).trans ((traceNorm_mul_right_le (M t * U) A).trans
+      (mul_le_mul_of_nonneg_right ((norm_mul_le _ _).trans
+        (mul_le_of_le_one_left (norm_nonneg U) hm)) hnA))
+  change ‖(Real.exp (-α * t) : ℂ) * traceRightMulNuclear A (M t * U)‖ ≤ _
+  rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_nonneg _)]
+  calc
+    _ ≤ Real.exp (-α * t) * (‖U‖ * traceNorm A) :=
+      mul_le_mul_of_nonneg_left htrace (Real.exp_nonneg _)
+    _ ≤ Real.exp (-α * t) * (Real.exp (β * t) * (1 + t) ^ (s / 2) * traceNorm A) :=
+      mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right hU hnA)
+        (Real.exp_nonneg _)
+    _ = (Real.exp (-α * t) * Real.exp (β * t)) * ((1 + t) ^ (s / 2) * traceNorm A) := by
+      ring
+    _ = _ := by
+      have hExp : Real.exp (-α * t) * Real.exp (β * t) = Real.exp δ * Real.exp (-δ * (1 + t)) := by
+        rw [← Real.exp_add, ← Real.exp_add]
+        congr 1
+        dsimp [δ]
+        ring
+      rw [hExp]
       ring
 
 /-- Radial translations of the wide spectral quotient restrict to the width transport kernel. -/
