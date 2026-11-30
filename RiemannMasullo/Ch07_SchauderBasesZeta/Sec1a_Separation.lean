@@ -24,14 +24,16 @@ isolated statements they serve.
 * The local phase `χ_v(π_v)` of a finite place (`sLocalUniformizerPhase`), the reciprocal finite
   Euler product `sLocalFiniteEulerClearing` and its form in the phases, the strip poles and
   residue terms of the expansion.
-* Roots of unity after one common shift: when the norm-one part of `χ` has finite order, and over
-  `ℚ` for every unitary character (from the S-unit relation at the residue cardinalities).
+* Roots of unity after one common shift: when the norm-one part of `χ` has finite order, over
+  `ℚ` for every unitary character (from the S-unit relation at the residue cardinalities), and
+  over any `F` at the places that are alone above their rational prime (from the S-unit relation
+  at that prime).
 * The contributing places of Lemma 7.1.2.2 (`sLocalPoleContributes`), cross-prime separation
   `SLocalCrossPrimeSeparation`, its Diophantine form
   `sLocalCrossPrimeSeparation_iff_twoExponential`, and the cases in which separation holds:
   phases that are roots of unity after one shift (`SLocalRootOfUnityPhases`, by Baker), with the
-  finite-order and rational cases as instances, one rational prime, and the open input for
-  algebraic phases.
+  finite-order and rational cases and the places alone above their rational prime as instances,
+  one rational prime, and the open input for algebraic phases.
 -/
 
 @[expose] public noncomputable section
@@ -669,10 +671,10 @@ private theorem rat_norm_algebraMap_absNorm (ℓ v : HeightOneSpectrum (𝓞 ℚ
     rw [WithZero.log_exp, zpow_neg_one]
   · rw [WithZero.log_one, zpow_zero]
 
-/-- The S-unit given by a rational number which is a unit at every place outside `S`. -/
-private def ratSUnit (S : Finset (HeightOneSpectrum (𝓞 ℚ))) (x : ℚ) (hx : x ≠ 0)
-    (h : ∀ ℓ ∉ (S : Set (HeightOneSpectrum (𝓞 ℚ))), ℓ.valuation ℚ x = 1) :
-    ((S : Set (HeightOneSpectrum (𝓞 ℚ))).integer ℚ)ˣ :=
+/-- The S-unit given by an element of `F` which is a unit at every place outside `S`. -/
+private def sUnitOf {F : Type*} [Field F] [NumberField F] (S : Finset (HeightOneSpectrum (𝓞 F)))
+    (x : F) (hx : x ≠ 0) (h : ∀ ℓ ∉ (S : Set (HeightOneSpectrum (𝓞 F))), ℓ.valuation F x = 1) :
+    ((S : Set (HeightOneSpectrum (𝓞 F))).integer F)ˣ :=
   ⟨⟨x, fun ℓ hℓ ↦ (h ℓ hℓ).le⟩, ⟨x⁻¹, fun ℓ hℓ ↦ by rw [map_inv₀, h ℓ hℓ, inv_one]⟩,
     Subtype.ext (mul_inv_cancel₀ hx), Subtype.ext (inv_mul_cancel₀ hx)⟩
 
@@ -684,24 +686,26 @@ private theorem rat_valuation_absNorm_of_notMem {S : Finset (HeightOneSpectrum (
   rintro rfl
   exact hℓ v.property
 
-/-- The positive reals at an infinite place of `ℚ`, as a continuous homomorphism. -/
-private def infinitePlacePositive (w : InfinitePlace ℚ) : ℝ≥0ˣ →ₜ* w.Completionˣ :=
-  ⟨infinitePlaceRealPower ℚ w 1, by
+/-- The positive reals at an infinite place, as a continuous homomorphism. -/
+private def infinitePlacePositive {F : Type*} [Field F] [NumberField F] (w : InfinitePlace F) :
+    ℝ≥0ˣ →ₜ* w.Completionˣ :=
+  ⟨infinitePlaceRealPower F w 1, by
     apply Continuous.of_coeHom_comp
     apply (InfinitePlace.Completion.isometry_extensionEmbedding w).isEmbedding.continuous_iff.mpr
     change Continuous (fun t : ℝ≥0ˣ ↦
-      InfinitePlace.Completion.extensionEmbedding w (infinitePlaceRealPower ℚ w 1 t).val)
+      InfinitePlace.Completion.extensionEmbedding w (infinitePlaceRealPower F w 1 t).val)
     simp only [infinitePlaceRealPower_apply]
     exact Complex.continuous_ofReal.comp
       ((Real.continuous_rpow_const zero_le_one).comp
         (NNReal.continuous_coe.comp Units.continuous_val))⟩
 
 /-- At a positive integer, `infinitePlacePositive` is the diagonal image of that integer. -/
-private theorem infinitePlacePositive_natCast (w : InfinitePlace ℚ) {n : ℕ} (hn : n ≠ 0) :
+private theorem infinitePlacePositive_natCast {F : Type*} [Field F] [NumberField F]
+    (w : InfinitePlace F) {n : ℕ} (hn : n ≠ 0) :
     ((infinitePlacePositive w (Units.mk0 (n : ℝ≥0) (by exact_mod_cast hn)) : w.Completionˣ) :
-      w.Completion) = algebraMap ℚ w.Completion (n : ℚ) := by
+      w.Completion) = algebraMap F w.Completion (n : F) := by
   apply (InfinitePlace.Completion.isometry_extensionEmbedding w).injective
-  change InfinitePlace.Completion.extensionEmbedding w (infinitePlaceRealPower ℚ w 1 _).val = _
+  change InfinitePlace.Completion.extensionEmbedding w (infinitePlaceRealPower F w 1 _).val = _
   rw [infinitePlaceRealPower_apply, map_natCast, map_natCast]
   simp
 
@@ -760,13 +764,13 @@ private theorem chartℚ_zero_apply (χ : PontryaginDual Jℚ) (x : Jℚ) :
 /-- The archimedean exponent. Unitary characters of the completions at the infinite places,
 evaluated at a positive integer `n`, multiply to `n ^ {iτ}` for one `τ` independent of `n`
 (`existsUnique_unitaryComplexPower`). -/
-private theorem exists_archimedean_exponent_rat
-    (a : (w : InfinitePlace ℚ) → QuasiCharacter w.Completionˣ)
+private theorem exists_archimedean_exponent {F : Type*} [Field F] [NumberField F]
+    (a : (w : InfinitePlace F) → QuasiCharacter w.Completionˣ)
     (ha : ∀ w u, ‖a w u‖ = 1) :
-    ∃ τ : ℝ, ∀ (n : ℕ), n ≠ 0 → ∀ x : (w : InfinitePlace ℚ) → w.Completionˣ,
-      (∀ w, (x w : w.Completion) = algebraMap ℚ w.Completion (n : ℚ)) →
+    ∃ τ : ℝ, ∀ (n : ℕ), n ≠ 0 → ∀ x : (w : InfinitePlace F) → w.Completionˣ,
+      (∀ w, (x w : w.Completion) = algebraMap F w.Completion (n : F)) →
       ∏ w, a w (x w) = (n : ℂ) ^ ((τ : ℂ) * Complex.I) := by
-  have hz (w : InfinitePlace ℚ) : ∃ z : ℂ, z.re = 0 ∧ ∀ t : ℝ≥0ˣ,
+  have hz (w : InfinitePlace F) : ∃ z : ℂ, z.re = 0 ∧ ∀ t : ℝ≥0ˣ,
       ((a w).comp (infinitePlacePositive w)) t = (((t : ℝ≥0) : ℝ) : ℂ) ^ z :=
     (existsUnique_unitaryComplexPower _ fun t ↦ ha w _).exists
   choose z hz0 hz using hz
@@ -810,7 +814,7 @@ private theorem rat_sUnit_relation (χ : PontryaginDual Jℚ) (τ : ℝ)
   have hq := HeightOneSpectrum.one_lt_absNorm v.val
   have hq0 : q ≠ 0 := by omega
   have hqQ : (q : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr hq0
-  let u := ratSUnit S (q : ℚ) hqQ (fun ℓ hℓ ↦ rat_valuation_absNorm_of_notMem v ℓ hℓ)
+  let u := sUnitOf S (q : ℚ) hqQ (fun ℓ hℓ ↦ rat_valuation_absNorm_of_notMem v ℓ hℓ)
   have hg : (QuotientGroup.mk (ratDiagonal u) : Jℚ) = 1 :=
     (sIdeleQuotient_mk_eq_one ℚ S _).mpr ⟨u, rfl⟩
   have h1 := hprod (ratDiagonal u)
@@ -845,7 +849,7 @@ theorem exists_rat_phase_shift_pow_eq_one (χ : PontryaginDual Jℚ) :
     change _ = (chartℚ(χ) 0) _
     congr
     exact Subsingleton.elim _ _
-  obtain ⟨τ, harch⟩ := exists_archimedean_exponent_rat a hunit
+  obtain ⟨τ, harch⟩ := exists_archimedean_exponent a hunit
   refine ⟨τ, fun v hU ↦ ?_⟩
   obtain ⟨y, hy, h2⟩ := rat_sUnit_relation χ τ a b hb' hprod harch v
   set q := v.val.asIdeal.absNorm
@@ -892,7 +896,7 @@ private theorem exists_rat_clearing (g : (SAdeleRing ℚ S)ˣ) :
       ℓ'.valuation ℚ d = 1 := by
     simp only [d, map_prod, map_zpow₀, rat_valuation_absNorm_of_notMem _ ℓ' hℓ', one_zpow,
       Finset.prod_const_one]
-  let u := ratSUnit S d hd0 hdval
+  let u := sUnitOf S d hd0 hdval
   refine ⟨ratDiagonal u, (sIdeleQuotient_mk_eq_one ℚ S _).mpr ⟨u, rfl⟩, fun ℓ ↦ ?_⟩
   have hdnorm : ‖algebraMap ℚ (ℓ.val.adicCompletion ℚ) d‖ =
       ((ℓ.val.asIdeal.absNorm : ℝ)⁻¹) ^ n ℓ := by
@@ -978,6 +982,240 @@ theorem isOfFinOrder_normOne_rat {S : Finset (HeightOneSpectrum (𝓞 ℚ))}
   change ((χ k.val : Circle) : ℂ) ^ N = ((1 : Circle) : ℂ)
   rw [Circle.coe_one]
   exact hkey k.val k.property
+
+/-! ## Places alone above their rational prime
+
+The argument of the rational case at the rational prime `p` below a place `v ∈ S` that is the
+only place of `F` above `p`. Then `p` lies in the prime of `v` and in no other prime of `𝓞 F`,
+so it is an S-unit and its diagonal class is trivial. The product of the local restrictions of
+`χ` at `p` is one:
+
+* the archimedean factor is `p ^ {iτ₀}` for one `τ₀` independent of `v`
+  (`exists_archimedean_exponent`);
+* the factor at `v` is `χ_v(π_v)^k`, where `‖p‖_v = q_v^{-k}` and `v` is unramified;
+* the factors at the other places of `S` are values at units, of finite order.
+
+The S-unit product formula gives `p^n = q_v^k` with `n = ∑_w mult w`, so after the shift
+`q_v^{iτ₀/n}` the phase at `v` is a root of unity. The shift does not depend on `v`. -/
+
+section UniqueAbove
+
+/-- A positive integer has norm itself at every infinite place. -/
+private theorem norm_algebraMap_natCast_infinitePlace {F : Type*} [Field F]
+    (w : InfinitePlace F) (n : ℕ) : ‖algebraMap F w.Completion (n : F)‖ = n := by
+  rw [← (InfinitePlace.Completion.isometry_extensionEmbedding w).norm_map_of_map_zero (map_zero _),
+    map_natCast, map_natCast, Complex.norm_natCast]
+
+variable {F : Type*} [Field F] [NumberField F] {S : Finset (HeightOneSpectrum (𝓞 F))}
+
+local notation "Jₛ" => SIdeleQuotient F S
+local notation "normₛ" => sIdeleQuotientNorm F S
+local notation "chart(" χ ")" => quasiCharacterNormTwist (G := Jₛ) normₛ
+  (isProperMap_sIdeleQuotientNorm F S).continuous
+  ((⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ).comp χ)
+
+open Rat.HeightOneSpectrum in
+/-- A natural number lies in a height-one prime `ℓ` of `𝓞 F` exactly when the rational prime
+below `ℓ` divides it. -/
+private theorem natCast_mem_asIdeal_iff_under (ℓ : HeightOneSpectrum (𝓞 F)) (n : ℕ) :
+    (n : 𝓞 F) ∈ ℓ.asIdeal ↔ natGenerator (ℓ.under (𝓞 ℚ)) ∣ n := by
+  rw [← rat_natCast_mem_asIdeal_iff, HeightOneSpectrum.under_asIdeal, Ideal.under_def,
+    Ideal.mem_comap, map_natCast]
+
+open Rat.HeightOneSpectrum in
+/-- The rational prime below `v` lies in `ℓ` exactly when `ℓ` lies over the same rational
+prime. -/
+private theorem natGenerator_under_mem_asIdeal_iff (ℓ v : HeightOneSpectrum (𝓞 F)) :
+    ((natGenerator (v.under (𝓞 ℚ)) : ℕ) : 𝓞 F) ∈ ℓ.asIdeal ↔
+      ℓ.under (𝓞 ℚ) = v.under (𝓞 ℚ) := by
+  rw [natCast_mem_asIdeal_iff_under]
+  refine ⟨fun hd ↦ ?_, fun h ↦ by rw [h]⟩
+  have he := (Nat.prime_dvd_prime_iff_eq (prime_natGenerator _) (prime_natGenerator _)).mp hd
+  exact (primesEquiv (R := 𝓞 ℚ)).injective (Subtype.ext he)
+
+/-- An unramified restricted character takes the `k`-th power of the phase at every element of
+norm `q_v^{-k}`. -/
+private theorem sLocalFiniteRestriction_eq_phase_pow (χ : PontryaginDual Jₛ) (v : S)
+    (hU : SLocalUnramifiedAt χ v) (x : (v.val.adicCompletion F)ˣ) (k : ℕ)
+    (hx : ‖(x : v.val.adicCompletion F)‖ = ((v.val.asIdeal.absNorm : ℝ)⁻¹) ^ k) :
+    sLocalFiniteRestriction v (chart(χ) 0) x = sLocalUniformizerPhase χ v ^ k := by
+  have hq : (0 : ℝ) < (v.val.asIdeal.absNorm : ℝ)⁻¹ := by
+    have := HeightOneSpectrum.one_lt_absNorm v.val
+    positivity
+  have hu : ‖((x * (sLocalUniformizer v ^ k)⁻¹ : (v.val.adicCompletion F)ˣ) :
+      v.val.adicCompletion F)‖ = 1 := by
+    rw [Units.val_mul, norm_mul, Units.val_inv_eq_inv_val, norm_inv, Units.val_pow_eq_pow_val,
+      norm_pow, hx, norm_sLocalUniformizer, mul_inv_cancel₀ (pow_pos hq k).ne']
+  obtain ⟨u', hu'⟩ := exists_integerUnit_of_norm_eq_one v _ hu
+  have h1 := hU u'
+  rw [hu', map_mul, map_inv, map_pow] at h1
+  have hne : sLocalUniformizerPhase χ v ≠ 0 := by
+    intro h
+    have := norm_sLocalUniformizerPhase χ v
+    rw [h, norm_zero] at this
+    exact zero_ne_one this
+  exact (mul_inv_eq_one₀ (pow_ne_zero k hne)).mp h1
+
+/-- The S-unit relation at a nonzero integer `r` of `F` that lies in the prime of an unramified
+place `v ∈ S` and in no other prime, for the local restrictions `a`, `b` of `χ`. With
+`‖r‖_v = q_v^{-k}`, `k > 0`: the archimedean norms of `r` multiply to `q_v^k` (the S-unit product
+formula), and the archimedean factors at `r`, the `k`-th power of the phase at `v` and a factor
+of finite order multiply to one. -/
+private theorem exists_sUnit_relation (χ : PontryaginDual Jₛ)
+    (a : (w : InfinitePlace F) → QuasiCharacter w.Completionˣ)
+    (b : (v : S) → QuasiCharacter (v.val.adicCompletion F)ˣ)
+    (hb : ∀ ℓ u, b ℓ u = sLocalFiniteRestriction ℓ (chart(χ) 0) u)
+    (hprod : ∀ g : (SAdeleRing F S)ˣ, (chart(χ) 0) (QuotientGroup.mk g) =
+      (∏ w, a w (ContinuousMulEquiv.piUnits
+        ((ContinuousMulEquiv.prodUnits (InfiniteAdeleRing F)
+          ((v : S) → v.val.adicCompletion F)) g).1 w)) *
+      ∏ v, b v (ContinuousMulEquiv.piUnits
+        ((ContinuousMulEquiv.prodUnits (InfiniteAdeleRing F)
+          ((v : S) → v.val.adicCompletion F)) g).2 v))
+    (v : S) (hU : SLocalUnramifiedAt χ v) (r : 𝓞 F) (hr0 : r ≠ 0) (hrv : r ∈ v.val.asIdeal)
+    (hr : ∀ ℓ : HeightOneSpectrum (𝓞 F), ℓ ≠ v.val → r ∉ ℓ.asIdeal) :
+    ∃ (k : ℕ) (R : ℂ) (x : (w : InfinitePlace F) → w.Completionˣ), 0 < k ∧ IsOfFinOrder R ∧
+      (∀ w, (x w : w.Completion) = algebraMap F w.Completion (r : F)) ∧
+      ∏ w, ‖(x w : w.Completion)‖ ^ w.mult = (v.val.asIdeal.absNorm : ℝ) ^ k ∧
+      (∏ w, a w (x w)) * (sLocalUniformizerPhase χ v ^ k * R) = 1 := by
+  classical
+  set q := v.val.asIdeal.absNorm
+  have hq1 : 1 < q := HeightOneSpectrum.one_lt_absNorm v.val
+  have hrF : (r : F) ≠ 0 := (map_ne_zero_iff _ (FaithfulSMul.algebraMap_injective (𝓞 F) F)).mpr hr0
+  have hval (ℓ : HeightOneSpectrum (𝓞 F)) (hℓ : ℓ ≠ v.val) : ℓ.valuation F (r : F) = 1 := by
+    rw [HeightOneSpectrum.valuation_of_algebraMap, HeightOneSpectrum.intValuation_eq_one_iff]
+    exact hr ℓ hℓ
+  let u := sUnitOf S (r : F) hrF fun ℓ hℓ ↦ hval ℓ fun h ↦ hℓ (h ▸ v.property)
+  let g : (SAdeleRing F S)ˣ :=
+    Units.map ((adeleProjection F S).comp (integralAdelesOutside F S).subtype).toMonoidHom
+      (Units.map (integralAdeleDiagonal F S).toMonoidHom u)
+  have hg : (QuotientGroup.mk g : Jₛ) = 1 := (sIdeleQuotient_mk_eq_one F S _).mpr ⟨u, rfl⟩
+  have hgv (ℓ : S) : (g : SAdeleRing F S).2 ℓ = algebraMap F (ℓ.val.adicCompletion F) (r : F) :=
+    rfl
+  have hnorm1 (ℓ : S) (hℓ : ℓ ≠ v) : ‖(g : SAdeleRing F S).2 ℓ‖ = 1 := by
+    rw [hgv]
+    exact Valued.toNormedField.norm_eq_one_iff.mpr
+      ((HeightOneSpectrum.valuedAdicCompletion_eq_valuation' (K := F) ℓ.val _).trans
+        (hval ℓ.val fun h ↦ hℓ (Subtype.ext h)))
+  -- the norm at `v` is `q_v^{-k}` with `k > 0`
+  have hg0 : (g : SAdeleRing F S).2 v ≠ 0 := by
+    rw [hgv]
+    exact (map_ne_zero _).mpr hrF
+  have hlt : ‖(g : SAdeleRing F S).2 v‖ < 1 := by
+    refine Valued.toNormedField.norm_lt_one_iff.mpr ?_
+    rw [hgv]
+    exact (HeightOneSpectrum.valuedAdicCompletion_eq_valuation' (K := F) v.val _).trans_lt
+      ((HeightOneSpectrum.valuation_lt_one_iff_mem _ _).mpr hrv)
+  rw [norm_adicCompletion_eq_zpow (F := F) v.val hg0] at hlt
+  set m := WithZero.log (Valued.v ((g : SAdeleRing F S).2 v)) with hmdef
+  have hm : m < 0 := by
+    by_contra hm
+    exact (one_le_zpow₀ (by exact_mod_cast hq1.le) (not_lt.mp hm)).not_gt hlt
+  obtain ⟨k, hk⟩ : ∃ k : ℕ, m = -(k : ℤ) := ⟨m.natAbs, by omega⟩
+  have hnv : ‖(g : SAdeleRing F S).2 v‖ = ((q : ℝ)⁻¹) ^ k := by
+    rw [norm_adicCompletion_eq_zpow (F := F) v.val hg0, ← hmdef, hk, zpow_neg, zpow_natCast,
+      inv_pow]
+  -- the product formula
+  have hN : sIdeleNorm F S g = 1 := by
+    rw [← sIdeleQuotientNorm_mk, hg, map_one]
+  have hprodN := sIdeleNorm_coe g
+  rw [hN, Finset.prod_eq_single v (fun ℓ _ hℓ ↦ hnorm1 ℓ hℓ)
+    (fun h ↦ absurd (Finset.mem_univ v) h), hnv, Units.val_one, NNReal.coe_one] at hprodN
+  have hq0 : (0 : ℝ) < (q : ℝ) ^ k := pow_pos (by exact_mod_cast (by omega : 0 < q)) k
+  -- the character relation
+  set y := ContinuousMulEquiv.piUnits ((ContinuousMulEquiv.prodUnits (InfiniteAdeleRing F)
+    ((v : S) → v.val.adicCompletion F)) g).2 with hydef
+  have hyv : ((y v : (v.val.adicCompletion F)ˣ) : v.val.adicCompletion F) =
+      (g : SAdeleRing F S).2 v := rfl
+  have h1 := hprod g
+  rw [hg, map_one, ← Finset.mul_prod_erase Finset.univ _ (Finset.mem_univ v), hb v,
+    sLocalFiniteRestriction_eq_phase_pow χ v hU (y v) k (hyv ▸ hnv)] at h1
+  set R := ∏ ℓ ∈ Finset.univ.erase v, b ℓ (y ℓ)
+  have hR : IsOfFinOrder R := by
+    refine Finset.prod_induction _ IsOfFinOrder (fun _ _ ↦ IsOfFinOrder.mul) IsOfFinOrder.one
+      fun ℓ hℓ ↦ ?_
+    have := properSpace_adicCompletion (K := F) ℓ.val
+    have hyℓ : ((y ℓ : (ℓ.val.adicCompletion F)ˣ) : ℓ.val.adicCompletion F) =
+        (g : SAdeleRing F S).2 ℓ := rfl
+    exact isOfFinOrder_apply_of_norm_eq_one _ (hyℓ ▸ hnorm1 ℓ (Finset.ne_of_mem_erase hℓ))
+  refine ⟨k, R, fun w ↦ ContinuousMulEquiv.piUnits ((ContinuousMulEquiv.prodUnits
+    (InfiniteAdeleRing F) ((v : S) → v.val.adicCompletion F)) g).1 w, by omega, hR,
+    fun w ↦ rfl, ?_, h1.symm⟩
+  rw [inv_pow] at hprodN
+  exact (mul_inv_eq_one₀ hq0.ne').mp hprodN.symm
+
+open Rat.HeightOneSpectrum in
+/-- Paper: Theorem 7.1.2.3, pp. 317–323, and ERRATA I210 (#7279). There is one imaginary shift
+`q_v^{iτ}` after which the phase `χ_v(π_v)` of every unramified place `v ∈ S` that is the only
+place of `F` above its rational prime is a root of unity. Any `F`, any character; the other
+places of `S` are not constrained.
+Reconstruction: The S-unit relation at the rational prime `p` below `v` (the argument of
+`exists_rat_phase_shift_pow_eq_one`): `p` is an S-unit with trivial class, its archimedean
+factor is `p^{iτ₀}` with `τ₀` independent of `v`, its factors at the other places of `S` have
+finite order, and its factor at `v` is `χ_v(π_v)^k` with `q_v^k = p^n`, `n = [F : ℚ]`; the shift
+is `τ = τ₀ / n`. Reconstructed from the scope of #7279, case (b). -/
+theorem exists_phase_shift_pow_eq_one_of_unique_above (χ : PontryaginDual Jₛ) :
+    ∃ τ : ℝ, ∀ v : S, SLocalUnramifiedAt χ v →
+      (∀ w : HeightOneSpectrum (𝓞 F), w.under (𝓞 ℚ) = v.val.under (𝓞 ℚ) → w = v.val) →
+      ∃ N : ℕ, 0 < N ∧ (sLocalUniformizerPhase χ v *
+        ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((τ : ℂ) * Complex.I)) ^ N = 1 := by
+  classical
+  obtain ⟨a, b, ha, hb, hprod⟩ :=
+    sIdeleQuotientCharacter_eq_prod_restrictions F S (chart(χ) 0)
+  have hunit (w : InfinitePlace F) (u : w.Completionˣ) : ‖a w u‖ = 1 := by
+    rw [ha w u]
+    change ‖((χ _ : Circle) : ℂ) * _ ^ (0 : ℂ)‖ = 1
+    rw [Complex.cpow_zero, mul_one, Circle.norm_coe]
+  have hb' (ℓ : S) (x : (ℓ.val.adicCompletion F)ˣ) :
+      b ℓ x = sLocalFiniteRestriction ℓ (chart(χ) 0) x := by
+    rw [hb ℓ]
+    change _ = (chart(χ) 0) _
+    congr
+    exact Subsingleton.elim _ _
+  obtain ⟨τ₀, harch⟩ := exists_archimedean_exponent a hunit
+  set n : ℕ := ∑ w : InfinitePlace F, w.mult with hndef
+  have hn : 0 < n := by
+    obtain ⟨w⟩ := (inferInstance : Nonempty (InfinitePlace F))
+    exact Finset.sum_pos (fun w _ ↦ InfinitePlace.mult_pos) ⟨w, Finset.mem_univ w⟩
+  refine ⟨τ₀ / n, fun v hU hv ↦ ?_⟩
+  set p := natGenerator (v.val.under (𝓞 ℚ))
+  set q := v.val.asIdeal.absNorm
+  have hp1 : 1 < p := (prime_natGenerator _).one_lt
+  have hp0 : p ≠ 0 := by omega
+  obtain ⟨k, R, x, hk0, hR, hx, hnorm, h1⟩ := exists_sUnit_relation χ a b hb' hprod v hU (p : 𝓞 F)
+    (Nat.cast_ne_zero.mpr hp0) ((natGenerator_under_mem_asIdeal_iff _ _).mpr rfl)
+    fun ℓ hℓ hmem ↦ hℓ (hv ℓ ((natGenerator_under_mem_asIdeal_iff _ _).mp hmem))
+  have hx' (w : InfinitePlace F) : (x w : w.Completion) = algebraMap F w.Completion (p : F) := by
+    rw [hx w, RingOfIntegers.coe_eq_algebraMap, map_natCast]
+  rw [harch p hp0 x hx'] at h1
+  simp only [hx', norm_algebraMap_natCast_infinitePlace, Finset.prod_pow_eq_pow_sum, ← hndef]
+    at hnorm
+  have hlog : (k : ℝ) * Real.log q = n * Real.log p := by
+    rw [← Real.log_pow, ← Real.log_pow, hnorm]
+  obtain ⟨N, hN0, hRN⟩ := isOfFinOrder_iff_pow_eq_one.mp hR
+  have hshift : ((q : ℂ) ^ (((τ₀ / n : ℝ) : ℂ) * Complex.I)) ^ k =
+      (p : ℂ) ^ ((τ₀ : ℂ) * Complex.I) := by
+    have hq0 : (q : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (by have := HeightOneSpectrum.one_lt_absNorm v.val; omega)
+    have hn0 : (n : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr hn.ne'
+    have hlog' : (k : ℂ) * (Real.log q : ℂ) = (n : ℂ) * (Real.log p : ℂ) := by
+      exact_mod_cast hlog
+    rw [← Complex.cpow_nat_mul, Complex.cpow_def_of_ne_zero hq0,
+      Complex.cpow_def_of_ne_zero (Nat.cast_ne_zero.mpr hp0), ← Complex.natCast_log,
+      ← Complex.natCast_log, Complex.ofReal_div, Complex.ofReal_natCast]
+    congr 1
+    calc (Real.log q : ℂ) * ((k : ℂ) * ((τ₀ : ℂ) / n * Complex.I))
+        = (k * (Real.log q : ℂ)) * τ₀ / n * Complex.I := by ring
+      _ = (n * (Real.log p : ℂ)) * τ₀ / n * Complex.I := by rw [hlog']
+      _ = (Real.log p : ℂ) * ((τ₀ : ℂ) * Complex.I) := by field_simp
+  have hkey : (sLocalUniformizerPhase χ v *
+      (q : ℂ) ^ (((τ₀ / n : ℝ) : ℂ) * Complex.I)) ^ k * R = 1 := by
+    rw [mul_pow, hshift]
+    linear_combination h1
+  refine ⟨k * N, Nat.mul_pos hk0 hN0, ?_⟩
+  have hpow := congrArg (· ^ N) hkey
+  rwa [mul_pow _ R N, hRN, mul_one, one_pow, ← pow_mul] at hpow
+
+end UniqueAbove
 
 /-! # Contributing places and cross-prime separation (#7279)
 
@@ -1490,8 +1728,10 @@ theorem sLocalCrossPrimeSeparation_iff_twoExponential (χ : PontryaginDual Jₛ)
 /-- Paper: Theorem 7.1.2.3, pp. 317–323, and ERRATA I210 (#7279). After one common imaginary
 shift `q_v^{iτ}`, the phase `χ_v(π_v)` of every unramified finite place of `S` is a root of unity.
 It holds when the norm-one part of `χ` has finite order
-(`sLocalRootOfUnityPhases_of_isOfFinOrder`) and over `ℚ` for every unitary character
-(`sLocalRootOfUnityPhases_rat`), and it gives separation by Baker's theorem
+(`sLocalRootOfUnityPhases_of_isOfFinOrder`), over `ℚ` for every unitary character
+(`sLocalRootOfUnityPhases_rat`) and when every unramified finite place of `S` is the only place of
+`F` above its rational prime (`sLocalRootOfUnityPhases_of_unique_above`), and it gives separation
+by Baker's theorem
 (`sLocalCrossPrimeSeparation_of_rootOfUnityPhases`).
 Reconstruction: The class of characters that Baker's theorem for two logarithms reaches: the
 condition is invariant under a common shift, and the two-exponential determinant of
@@ -1558,6 +1798,72 @@ theorem sLocalCrossPrimeSeparation_rat {S : Finset (HeightOneSpectrum (𝓞 ℚ)
     (χ : PontryaginDual (SIdeleQuotient ℚ S)) :
     SLocalCrossPrimeSeparation χ :=
   sLocalCrossPrimeSeparation_of_rootOfUnityPhases χ (sLocalRootOfUnityPhases_rat χ)
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323, and ERRATA I210 (#7279). When every unramified finite
+place of `S` is the only place of `F` above its rational prime, the phases are roots of unity
+after one common shift. In a quadratic field this asks that each such place be inert or
+ramified. Any `F` and any character.
+Reconstruction: `exists_phase_shift_pow_eq_one_of_unique_above`, the S-unit relation at the
+rational prime below each place. Reconstructed from the scope of #7279, case (b). -/
+theorem sLocalRootOfUnityPhases_of_unique_above (χ : PontryaginDual Jₛ)
+    (h : ∀ v : S, SLocalUnramifiedAt χ v → ∀ w : HeightOneSpectrum (𝓞 F),
+      w.under (𝓞 ℚ) = v.val.under (𝓞 ℚ) → w = v.val) :
+    SLocalRootOfUnityPhases χ := by
+  obtain ⟨τ, hτ⟩ := exists_phase_shift_pow_eq_one_of_unique_above χ
+  exact ⟨τ, fun v hU ↦ hτ v hU (h v hU)⟩
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323, and ERRATA I210 (#7279). The pairwise form: the phases
+of two unramified places of `S`, each the only place of `F` above its rational prime, satisfy
+the two-exponential bound of `sLocalCrossPrimeSeparation_iff_twoExponential`. The other places
+of `S` are not constrained.
+Reconstruction: Both phases are roots of unity after the one shift of
+`exists_phase_shift_pow_eq_one_of_unique_above`, and Baker's theorem applies
+(`twoExponentialSeparation_of_pow_eq_one`). Reconstructed from the scope of #7279, case (b). -/
+theorem twoExponentialSeparation_of_unique_above (χ : PontryaginDual Jₛ) (v w : S)
+    (hUv : SLocalUnramifiedAt χ v) (hUw : SLocalUnramifiedAt χ w)
+    (hv : ∀ w' : HeightOneSpectrum (𝓞 F), w'.under (𝓞 ℚ) = v.val.under (𝓞 ℚ) → w' = v.val)
+    (hw : ∀ w' : HeightOneSpectrum (𝓞 F), w'.under (𝓞 ℚ) = w.val.under (𝓞 ℚ) → w' = w.val) :
+    TwoExponentialSeparation v.val.asIdeal.absNorm w.val.asIdeal.absNorm
+      (sLocalUniformizerPhase χ v) (sLocalUniformizerPhase χ w) := by
+  obtain ⟨τ, hτ⟩ := exists_phase_shift_pow_eq_one_of_unique_above χ
+  obtain ⟨M, hM, hvM⟩ := hτ v hUv hv
+  obtain ⟨N, hN, hwN⟩ := hτ w hUw hw
+  have hp := HeightOneSpectrum.one_lt_absNorm v.val
+  have hq := HeightOneSpectrum.one_lt_absNorm w.val
+  exact twoExponentialSeparation_of_shifted hp hq τ
+    (twoExponentialSeparation_of_pow_eq_one _ _ hp hq (Nat.mul_pos hM hN)
+      (by rw [pow_mul, hvM, one_pow]) (by rw [mul_comm M N, pow_mul, hwN, one_pow]))
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323, and ERRATA I210 (#7279). Separation holds when every
+unramified place of `S` that has an unramified partner in `S` over another rational prime is the
+only place of `F` above its own rational prime. This contains the case where every unramified
+finite place of `S` is alone above its prime (`sLocalCrossPrimeSeparation_of_unique_above`) and
+the case where all unramified places of `S` lie over one rational prime (no cross pair).
+Reconstruction: `twoExponentialSeparation_of_unique_above` for each cross pair, in the form
+`sLocalCrossPrimeSeparation_iff_twoExponential`. Reconstructed from the scope of #7279,
+case (b). -/
+theorem sLocalCrossPrimeSeparation_of_crossPair_unique_above (χ : PontryaginDual Jₛ)
+    (h : ∀ v w : S, v.val.under (𝓞 ℚ) ≠ w.val.under (𝓞 ℚ) → SLocalUnramifiedAt χ v →
+      SLocalUnramifiedAt χ w → ∀ w' : HeightOneSpectrum (𝓞 F),
+        w'.under (𝓞 ℚ) = v.val.under (𝓞 ℚ) → w' = v.val) :
+    SLocalCrossPrimeSeparation χ :=
+  (sLocalCrossPrimeSeparation_iff_twoExponential χ).mpr fun v w hvw hUv hUw ↦
+    twoExponentialSeparation_of_unique_above χ v w hUv hUw (h v w hvw hUv hUw)
+      (h w v (Ne.symm hvw) hUw hUv)
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323, and ERRATA I210 (#7279). Separation, hence the
+separately summed expansion, holds when every unramified finite place of `S` is the only place
+of `F` above its rational prime: in a quadratic field, when each such place is inert or
+ramified. Any `F` and any character.
+Reconstruction: The phases are roots of unity after one common shift
+(`sLocalRootOfUnityPhases_of_unique_above`), and Baker's theorem applies
+(`sLocalCrossPrimeSeparation_of_rootOfUnityPhases`). Reconstructed from the scope of #7279,
+case (b). -/
+theorem sLocalCrossPrimeSeparation_of_unique_above (χ : PontryaginDual Jₛ)
+    (h : ∀ v : S, SLocalUnramifiedAt χ v → ∀ w : HeightOneSpectrum (𝓞 F),
+      w.under (𝓞 ℚ) = v.val.under (𝓞 ℚ) → w = v.val) :
+    SLocalCrossPrimeSeparation χ :=
+  sLocalCrossPrimeSeparation_of_rootOfUnityPhases χ (sLocalRootOfUnityPhases_of_unique_above χ h)
 
 /-- Paper: Theorem 7.1.2.3, pp. 317–323. Separation from the open input, for characters with
 algebraic phases.

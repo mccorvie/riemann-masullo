@@ -39,8 +39,9 @@ for all of them, if and only if the pole lattices are cross-prime separated
 (`sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff_separation`). Separation is
 equivalent to a two-exponential lower bound for the local phases
 (`sLocalCrossPrimeSeparation_iff_twoExponential`). It is proved when the norm-one part of the
-character has finite order, when every finite place of `S` lies over one rational prime, and over
-`ℚ`. It follows from the open input `SLocalCrossPrimeOpenInput` for characters with algebraic
+character has finite order, when every finite place of `S` lies over one rational prime, over
+`ℚ`, and when every unramified finite place of `S` is the only place of `F` above its rational
+prime. It follows from the open input `SLocalCrossPrimeOpenInput` for characters with algebraic
 phases. Separation, its Diophantine form and these cases state nothing about the expansion; they
 are in `Sec1a_Separation.lean`, with the contributing places `sLocalPoleContributes`. The other
 helpers that use no declaration of this file are in `Sec1a_ClearedDecay.lean`,
@@ -2815,6 +2816,22 @@ theorem sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_rat
     sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor χ A hA hedge assign :=
   sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_of_separation χ A hA hedge
     (sLocalCrossPrimeSeparation_rat χ) assign hassign
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323. The separately summed expansion holds unconditionally at
+a nonpolar edge, for every valid assignment, when every unramified finite place of `S` is the
+only place of `F` above its rational prime: in a quadratic field, when each such place is inert
+or ramified. Any `F` and any character.
+Reconstruction: Separation in that case (`sLocalCrossPrimeSeparation_of_unique_above`, the
+S-unit relation at the rational primes and Baker's theorem) and the criterion
+`sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_of_separation` (#7279). -/
+theorem sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_of_unique_above
+    (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A) (hedge : SLocalNonpolarEdge χ A)
+    (h : ∀ v : S, SLocalUnramifiedAt χ v → ∀ w : HeightOneSpectrum (𝓞 F),
+      w.under (𝓞 ℚ) = v.val.under (𝓞 ℚ) → w = v.val)
+    (assign : ℂ → Places) (hassign : IsValidPoleAssignment χ assign) :
+    sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor χ A hA hedge assign :=
+  sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_of_separation χ A hA hedge
+    (sLocalCrossPrimeSeparation_of_unique_above χ h) assign hassign
 
 end SeparatePlace
 
