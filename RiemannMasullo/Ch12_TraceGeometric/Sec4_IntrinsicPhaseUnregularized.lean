@@ -21,9 +21,11 @@ import Mathlib.Analysis.Fourier.Convolution
 import Mathlib.MeasureTheory.Function.LpSpace.CompleteOfCompleteLp
 import RiemannMasullo.ForMathlib.Analysis.Fourier.L2Phase
 import Mathlib.Analysis.InnerProductSpace.Adjoint
+import Mathlib.Analysis.Normed.Operator.BanachSteinhaus
 import Mathlib.MeasureTheory.Function.Holder
 import RiemannMasullo.ForMathlib.Analysis.SpecialFunctions.Gaussian.Schwartz
 import Mathlib.Topology.Algebra.Order.Field
+import RiemannMasullo.ForMathlib.MeasureTheory.Function.L2Space.SupportProjection
 
 /-! # The unregularized intrinsic Tate phase trace at order zero -/
 
@@ -165,8 +167,8 @@ private theorem flatOrderZeroMeasure :
   change volume.withDensity (1 : ℝ → ℝ≥0∞) = volume
   exact withDensity_one
 
-private theorem exists_flat_restrictIci :
-    let μ := (volume : Measure ℝ).restrict (Ici 0)
+private theorem exists_flat_restrictIci (a : ℝ) :
+    let μ := (volume : Measure ℝ).restrict (Ici a)
     ∃ R : FlatL2 →L[ℂ] Lp ℂ 2 μ, ∀ v, (R v : ℝ → ℂ) =ᵐ[μ] (v : ℝ → ℂ) := by
   intro μ
   have hle : μ ≤ (volume : Measure ℝ) := Measure.restrict_le_self
@@ -183,14 +185,14 @@ private theorem exists_flat_restrictIci :
 /-- The existing weighted factorization at order zero, on the ordinary flat
 Lebesgue space. This form includes bounded postcomposition. -/
 private theorem exists_flatLowerOutput_schwartz
-    (g : 𝓢(ℝ, ℂ)) (ρ : ℝ → ℝ) (hρm : Measurable ρ)
+    {a : ℝ} (g : 𝓢(ℝ, ℂ)) (ρ : ℝ → ℝ) (hρm : Measurable ρ)
     (hρ : ∀ x, |ρ x| ≤ 1) (hρT : ∀ x, 0 < x → ρ x = 0)
-    (J : Op) (hJ : ∀ v : FlatL2, ∀ᵐ y ∂volume, y < 0 → J v y = 0) :
+    (J : Op) (hJ : ∀ v : FlatL2, ∀ᵐ y ∂volume, y < a → J v y = 0) :
     ∃ K : Op, (∀ L : Op, IsNuclearOperator (L.comp K)) ∧
       ∀ v : FlatL2, ∀ᵐ x ∂volume,
         K v x = (ρ x : ℂ) * ∫ y, g (x - y) * J v y := by
-  let μ := (volume : Measure ℝ).restrict (Ici 0)
-  obtain ⟨R, hR⟩ := exists_flat_restrictIci
+  let μ := (volume : Measure ℝ).restrict (Ici a)
+  obtain ⟨R, hR⟩ := exists_flat_restrictIci a
   let Factor (ν : Measure ℝ) :=
     ∃ (A : hilbertSchmidtOperators FlatL2 (Lp ℂ 2 ν))
       (B : hilbertSchmidtOperators (Lp ℂ 2 μ) FlatL2),
@@ -199,7 +201,7 @@ private theorem exists_flatLowerOutput_schwartz
         Integrable (fun y ↦ ((ρ x : ℂ) * g (x - y)) * f y) μ ∧
         A.val (B.val f) x = (ρ x : ℂ) * ∫ y, g (x - y) * f y ∂μ
   have hK : Factor (intervalSobolevMeasure (volume : Measure ℝ) id 0 0 0) :=
-    exists_upperHalflineWeightedConvolutionFactors 0 le_rfl 0 0 ρ hρm hρ hρT g
+    exists_upperHalflineWeightedConvolutionFactors 0 le_rfl a 0 ρ hρm hρ hρT g
   rw [flatOrderZeroMeasure] at hK
   obtain ⟨A, B, hAB, hRows⟩ := hK
   let K : Op := (A.val.comp B.val).comp (R.comp J)
@@ -215,12 +217,12 @@ private theorem exists_flatLowerOutput_schwartz
   calc
     _ = ∫ y, g (x - y) * J v y ∂μ :=
       integral_congr_ae ((hR (J v)).mono fun y hy ↦ congrArg (g (x - y) * ·) hy)
-    _ = ∫ y, (Ici (0 : ℝ)).indicator (fun y ↦ g (x - y) * J v y) y :=
+    _ = ∫ y, (Ici a).indicator (fun y ↦ g (x - y) * J v y) y :=
       (integral_indicator measurableSet_Ici).symm
     _ = _ := by
       apply integral_congr_ae
       filter_upwards [hJ v] with y hy
-      by_cases hnonneg : y ∈ Ici (0 : ℝ)
+      by_cases hnonneg : y ∈ Ici a
       · rw [indicator_of_mem hnonneg]
       · rw [indicator_of_notMem hnonneg, hy (lt_of_not_ge hnonneg), mul_zero]
 
@@ -334,6 +336,76 @@ private theorem isNuclear_flat_schwartz_halfline_commutator
     simp only [sub_mul, one_mul, mul_sub, mul_one, mul_assoc]
     abel]
   exact (nuclearEndomorphisms FlatL2).sub_mem hlo hup
+
+/-- A Schwartz convolution with input restricted to a compact interval is
+nuclear on the full real line. -/
+private theorem isNuclear_flat_schwartz_mul_Icc
+    (h : 𝓢(ℝ, ℂ)) (C : Op)
+    (hC : ∀ v : FlatL2, (C v : ℝ → ℂ) =ᵐ[volume] fun x ↦ ∫ y, h (x - y) * v y)
+    (a b : ℝ) :
+    IsNuclearOperator (C * l2IndicatorMultiplier volume (Icc a b) measurableSet_Icc) := by
+  let P := l2IndicatorMultiplier volume (Icc a b) measurableSet_Icc
+  have hP (v : FlatL2) := l2IndicatorMultiplier_ae volume (Icc a b) measurableSet_Icc v
+  have hLower (v : FlatL2) : ∀ᵐ y ∂volume, y < a → P v y = 0 := by
+    filter_upwards [hP v] with y hy
+    intro hya
+    rw [hy, indicator_of_notMem (fun (hm : y ∈ Icc a b) ↦ hya.not_ge hm.1)]
+  let ρ := (Iio (0 : ℝ)).indicator (fun _ ↦ (1 : ℝ))
+  obtain ⟨K₁, hN₁, hRow₁⟩ := exists_flatLowerOutput_schwartz (a := a) h ρ
+    (measurable_const.indicator measurableSet_Iio)
+    (fun x ↦ by by_cases hx : x < 0 <;> simp [ρ, hx])
+    (fun x hx ↦ indicator_of_notMem (not_lt_of_ge hx.le) _) P hLower
+  let hNeg := Measure.measurePreserving_neg (volume : Measure ℝ)
+  let S : Op := (Lp.compMeasurePreservingₗᵢ (E := ℂ) (p := 2) ℂ
+    (fun x : ℝ ↦ -x) hNeg).toContinuousLinearMap
+  have hS (v : FlatL2) : (S v : ℝ → ℂ) =ᵐ[volume] fun y ↦ v (-y) :=
+    Lp.coeFn_compMeasurePreserving v hNeg
+  let J := S.comp P
+  have hJ (v : FlatL2) : (J v : ℝ → ℂ) =ᵐ[volume] fun y ↦ P v (-y) := hS (P v)
+  have hUpper (v : FlatL2) : ∀ᵐ y ∂volume, y < -b → J v y = 0 := by
+    filter_upwards [hJ v, hNeg.quasiMeasurePreserving.ae_eq_comp (hP v)] with y hy hPy
+    intro hya
+    change P v (-y) = (Icc a b).indicator (v : ℝ → ℂ) (-y) at hPy
+    rw [hy, hPy, indicator_of_notMem (fun hm ↦ (neg_lt_neg hya).not_ge (by simpa using hm.2))]
+  let hR := SchwartzMap.compCLMOfContinuousLinearEquiv ℂ
+    (LinearIsometryEquiv.neg ℝ : ℝ ≃ₗᵢ[ℝ] ℝ).toContinuousLinearEquiv h
+  let σ := (Iic (0 : ℝ)).indicator (fun _ ↦ (1 : ℝ))
+  obtain ⟨K₂, hN₂, hRow₂⟩ := exists_flatLowerOutput_schwartz (a := -b) hR σ
+    (measurable_const.indicator measurableSet_Iic)
+    (fun x ↦ by by_cases hx : x ≤ 0 <;> simp [σ, hx])
+    (fun x hx ↦ indicator_of_notMem (not_le_of_gt hx) _) J hUpper
+  have hInt (v : FlatL2) (x : ℝ) :
+      (∫ y, hR (-x - y) * J v y) = ∫ y, h (x - y) * P v y := by
+    calc
+      _ = ∫ y, h (x - (-y)) * P v (-y) := by
+        apply integral_congr_ae
+        filter_upwards [hJ v] with y hy
+        rw [hy]
+        change h (-(-x - y)) * P v (-y) = _
+        rw [show -(-x - y) = x - (-y) by ring]
+      _ = _ := integral_neg_eq_self (fun y ↦ h (x - y) * P v y) volume
+  have hSplit : C * P = K₁ + S.comp K₂ := by
+    apply ContinuousLinearMap.ext
+    intro v
+    apply Lp.ext
+    filter_upwards [hC (P v), hRow₁ v, hS (K₂ v), hNeg.quasiMeasurePreserving.ae (hRow₂ v),
+      Lp.coeFn_add (K₁ v) (S (K₂ v))] with x hCv hOne hReflect hTwo hAdd
+    change K₂ v (-x) = (σ (-x) : ℂ) * ∫ y, hR (-x - y) * J v y at hTwo
+    change C (P v) x = (K₁ v + S (K₂ v)) x
+    change (K₁ v + S (K₂ v)) x = K₁ v x + S (K₂ v) x at hAdd
+    rw [hCv, hAdd, hOne, hReflect, hTwo, hInt]
+    by_cases hx : x < 0
+    · have hp : ¬ -x ≤ 0 := not_le.mpr (neg_pos.mpr hx)
+      simp [ρ, σ, hx, hp]
+    · have hp : -x ≤ 0 := neg_nonpos.mpr (le_of_not_gt hx)
+      simp [ρ, σ, hx, hp]
+  change C * P ∈ nuclearEndomorphisms FlatL2
+  rw [hSplit]
+  exact (nuclearEndomorphisms FlatL2).add_mem
+    (by
+      change IsNuclearOperator K₁
+      simpa only [ContinuousLinearMap.id_comp] using hN₁ (ContinuousLinearMap.id ℂ FlatL2))
+    (hN₂ S)
 
 end HalflineNuclear
 
@@ -1028,6 +1100,131 @@ theorem exists_sLocal_unregularizedPrincipalPolarCorrectedPhaseTrace_orderZero
     noncomm_ring
   · obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := FlatL2)
     rw [← htr, map_sub, htr, htr, hTrace, hTraceR]
+
+private theorem tendsto_hilbertTrace_rightNuclear_of_strong_zero
+    (A : nuclearEndomorphisms FlatL2) (T : ℕ → FlatOp)
+    (hT : ∀ v, Tendsto (fun n ↦ T n v) atTop (𝓝 0)) :
+    Tendsto (fun n ↦ hilbertTrace (rightNuclear A (T n))) atTop (𝓝 0) := by
+  have hPlus (v : FlatL2) : Tendsto (fun n ↦ (1 + T n) v) atTop (𝓝 v) := by
+    change Tendsto (fun n ↦ v + T n v) atTop (𝓝 v)
+    simpa only [add_zero] using (tendsto_const_nhds (x := v)).add (hT v)
+  have hlim := tendsto_hilbertTrace_mul_nuclear_of_strong_id A (fun n ↦ 1 + T n) hPlus
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := FlatL2)
+  have hSplit (n : ℕ) : leftNuclear (1 + T n) A = A + leftNuclear (T n) A := by
+    apply Subtype.ext
+    change (1 + T n) * A.val = A.val + T n * A.val
+    rw [add_mul, one_mul]
+  have hTrace (n : ℕ) : hilbertTrace (leftNuclear (1 + T n) A) - hilbertTrace A =
+      hilbertTrace (rightNuclear A (T n)) := by
+    rw [hSplit, ← htr, map_add, htr, htr, add_sub_cancel_left]
+    exact spectralRestriction_cyclic (T n) A
+  rw [← sub_self (hilbertTrace A)]
+  exact (hlim.sub tendsto_const_nhds).congr hTrace
+
+/-- Paper: Theorem 12.4.1.1, Steps II–III, pp. 515–519.
+Reconstruction: A source multiplier approaching the hard floor strongly, with
+all differences supported in one compact collar, gives the same centered
+phase trace after spatial compression by multipliers approaching the identity
+strongly. The uncompensated hard-floor relative trace is the limiting scalar. -/
+theorem tendsto_flat_phaseTrace_orderZero_of_fixed_collar
+    (h : 𝓢(ℝ, ℂ)) (C E U V : FlatOp) (phase : ℝ → ℂ)
+    (hC : ∀ v : FlatL2, (C v : ℝ → ℂ) =ᵐ[volume] fun x ↦ ∫ y, h (x - y) * v y)
+    (hU : ∀ v : FlatL2, (F₂ (U v) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase ξ) * F₂ v ξ)
+    (hUV : U * V = 1) (hVU : V * U = 1)
+    (D : nuclearEndomorphisms FlatL2) (hD : D.val = C * (V * E * U - E))
+    (a b : ℝ) (R M : ℕ → FlatOp)
+    (hCollar : ∀ n v, ∀ᵐ x ∂volume, x ∉ Icc a b → (M n - E) v x = 0)
+    (hM : ∀ v, Tendsto (fun n ↦ (M n - E) v) atTop (𝓝 0))
+    (hR : ∀ v, Tendsto (fun n ↦ R n v) atTop (𝓝 v)) :
+    ∃ D' : ℕ → nuclearEndomorphisms FlatL2,
+      (∀ n, (D' n).val = R n * C * (V * M n * U - M n)) ∧
+      Tendsto (fun n ↦ hilbertTrace (D' n)) atTop (𝓝 (hilbertTrace D)) := by
+  let Δ n := M n - E
+  let P := l2IndicatorMultiplier volume (Icc a b) measurableSet_Icc
+  let A : nuclearEndomorphisms FlatL2 := ⟨C * P, isNuclear_flat_schwartz_mul_Icc h C hC a b⟩
+  have hP (n : ℕ) : P * Δ n = Δ n := by
+    apply ContinuousLinearMap.ext
+    intro v
+    apply Lp.ext
+    filter_upwards [l2IndicatorMultiplier_ae volume (Icc a b) measurableSet_Icc (Δ n v),
+      hCollar n v] with x hx hzero
+    change P (Δ n v) x = Δ n v x
+    rw [hx]
+    by_cases hs : x ∈ Icc a b
+    · rw [indicator_of_mem hs]
+    · rw [indicator_of_notMem hs, hzero hs]
+  have hA (n : ℕ) : A.val * Δ n = C * Δ n := by
+    change C * P * Δ n = _
+    rw [mul_assoc, hP n]
+  obtain ⟨C₀, hC₀F, hC₀⟩ := exists_flatSchwartzConvolution_ae h
+  have hEq : C = C₀ :=
+    ContinuousLinearMap.ext fun v ↦ Lp.ext ((hC v).trans (hC₀ v).symm)
+  have hCF : FlatL2FourierMultiplierRep C (𝓕 h : 𝓢(ℝ, ℂ)) := hEq.symm ▸ hC₀F
+  have hUF : FlatL2FourierMultiplierRep U (fun ξ ↦ star (phase ξ)) := hU
+  have hUC : U * C = C * U :=
+    (hUF.mul hCF).eq_operator ((hCF.mul hUF).congr_symbol (ae_of_all _ fun ξ ↦ mul_comm _ _))
+  have hVC : V * C = C * V := by
+    calc
+      _ = V * C * (U * V) := by rw [hUV, mul_one]
+      _ = V * (C * U) * V := by simp only [mul_assoc]
+      _ = V * (U * C) * V := by rw [hUC]
+      _ = _ := by rw [← mul_assoc V U C, hVU, one_mul]
+  obtain ⟨K, hBound⟩ := banach_steinhaus (g := Δ) fun v ↦ by
+    obtain ⟨K, hK⟩ := (Metric.isBounded_range_of_tendsto _ (hM v)).exists_norm_le
+    exact ⟨K, fun n ↦ hK _ (mem_range_self n)⟩
+  have hAlong (f : ℕ → FlatL2) (v : FlatL2) (hf : Tendsto f atTop (𝓝 v)) :
+      Tendsto (fun n ↦ Δ n (f n)) atTop (𝓝 0) := by
+    have hError : Tendsto (fun n ↦ Δ n (f n - v)) atTop (𝓝 0) := by
+      apply tendsto_iff_norm_sub_tendsto_zero.mpr
+      simp only [sub_zero]
+      refine squeeze_zero (g := fun n ↦ K * ‖f n - v‖)
+        (fun _ ↦ norm_nonneg _) (fun n ↦ ?_) ?_
+      · exact ((Δ n).le_opNorm _).trans
+          (mul_le_mul_of_nonneg_right (hBound n) (norm_nonneg _))
+      · simpa only [mul_zero] using (tendsto_iff_norm_sub_tendsto_zero.mp hf).const_mul K
+    have hsum : Tendsto (fun n ↦ Δ n (f n - v) + Δ n v) atTop (𝓝 0) := by
+      simpa only [zero_add] using hError.add (hM v)
+    refine hsum.congr fun n ↦ ?_
+    rw [← map_add, sub_add_cancel]
+  let plus n := leftNuclear (R n * V) (rightNuclear A (Δ n * U))
+  let minus n := leftNuclear (R n) (rightNuclear A (Δ n))
+  have hPlus (n : ℕ) : (plus n).val = R n * C * V * Δ n * U := by
+    change (R n * V) * (A.val * (Δ n * U)) = _
+    calc
+      _ = R n * V * (A.val * Δ n) * U := by simp only [mul_assoc]
+      _ = R n * (V * C) * Δ n * U := by rw [hA n]; simp only [mul_assoc]
+      _ = _ := by rw [hVC]; simp only [mul_assoc]
+  have hMinus (n : ℕ) : (minus n).val = R n * C * Δ n := by
+    change R n * (A.val * Δ n) = _
+    rw [hA n, mul_assoc]
+  have hLimPlus : Tendsto (fun n ↦ hilbertTrace (plus n)) atTop (𝓝 0) := by
+    refine (tendsto_hilbertTrace_rightNuclear_of_strong_zero A
+      (fun n ↦ Δ n * U * R n * V) (fun v ↦ ?_)).congr (fun n ↦ ?_)
+    · change Tendsto (fun n ↦ Δ n (U (R n (V v)))) atTop (𝓝 0)
+      exact hAlong _ _ ((U.continuous.tendsto (V v)).comp (hR (V v)))
+    · calc
+        _ = hilbertTrace (rightNuclear (rightNuclear A (Δ n * U)) (R n * V)) := by
+          rfl
+        _ = _ := (spectralRestriction_cyclic (R n * V) (rightNuclear A (Δ n * U))).symm
+  have hLimMinus : Tendsto (fun n ↦ hilbertTrace (minus n)) atTop (𝓝 0) := by
+    refine (tendsto_hilbertTrace_rightNuclear_of_strong_zero A
+      (fun n ↦ Δ n * R n) (fun v ↦ hAlong _ _ (hR v))).congr (fun n ↦ ?_)
+    calc
+      _ = hilbertTrace (rightNuclear (rightNuclear A (Δ n)) (R n)) :=
+        congrArg hilbertTrace (Subtype.ext (mul_assoc A.val (Δ n) (R n)).symm)
+      _ = _ := (spectralRestriction_cyclic (R n) (rightNuclear A (Δ n))).symm
+  let D' n := leftNuclear (R n) D + plus n - minus n
+  refine ⟨D', fun n ↦ ?_, ?_⟩
+  · change R n * D.val + (plus n).val - (minus n).val = _
+    rw [hD, hPlus n, hMinus n]
+    dsimp only [Δ]
+    noncomm_ring
+  · have hlim : Tendsto (fun n ↦ hilbertTrace (leftNuclear (R n) D))
+        atTop (𝓝 (hilbertTrace D)) := tendsto_hilbertTrace_mul_nuclear_of_strong_id D R hR
+    obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := FlatL2)
+    simpa only [D', ← htr, map_add, map_sub, add_zero, sub_zero] using
+      (hlim.add hLimPlus).sub hLimMinus
 
 end IntrinsicPhaseOperatorTrace
 

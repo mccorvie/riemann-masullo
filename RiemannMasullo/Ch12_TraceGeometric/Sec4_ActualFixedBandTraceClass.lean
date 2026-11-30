@@ -707,6 +707,96 @@ theorem exists_upperHalflineWeightedConvolutionOfSupportedInput
       (integral_indicator measurableSet_Ici).symm
     _ = _ := integral_congr_ae (hSupport (fun y ↦ q (x - y)))
 
+
+section FlatAnnularMaskTrace
+
+local notation "FlatL2" => Lp ℂ 2 (volume : Measure ℝ)
+local notation "FlatOp" => FlatL2 →L[ℂ] FlatL2
+
+/-- Paper: Theorem 12.4.1.1, Steps II–III, pp. 515–519.
+Reconstruction: With the phase removed, the two real masks in the flat
+annular convolution contribute the product of their profiles on the diagonal.
+The spatial mask is supported in a finite interval and the input mask
+vanishes below a floor. The masks may have jumps on a null set. -/
+public theorem exists_flat_annularMaskConvolution_nuclearTrace
+    (a l T : ℝ) (ρ b : ℝ → ℝ) (hρm : Measurable ρ) (hbm : Measurable b)
+    (hρ : ∀ x, |ρ x| ≤ 1) (hb : ∀ x, |b x| ≤ 1)
+    (hρsupp : ∀ x ∉ Icc l T, ρ x = 0) (hbsupp : ∀ x < a, b x = 0)
+    (hρc : ∀ᵐ x ∂volume, ContinuousAt ρ x) (hbc : ∀ᵐ x ∂volume, ContinuousAt b x)
+    (h : 𝓢(ℝ, ℂ)) (R C B : FlatOp)
+    (hRv : ∀ v : FlatL2, (R v : ℝ → ℂ) =ᵐ[volume] fun x ↦ (ρ x : ℂ) * v x)
+    (hBv : ∀ v : FlatL2, (B v : ℝ → ℂ) =ᵐ[volume] fun x ↦ (b x : ℂ) * v x)
+    (hC : ∀ v : FlatL2, (C v : ℝ → ℂ) =ᵐ[volume] fun x ↦ ∫ y, h (x - y) * v y) :
+    ∃ D : nuclearEndomorphisms FlatL2,
+      D.val = R * C * B ∧
+      hilbertTrace D = h 0 * ∫ x : ℝ, (ρ x : ℂ) * b x := by
+  have hρT (x : ℝ) (hx : T < x) : ρ x = 0 := hρsupp x fun hmem ↦ hx.not_ge hmem.2
+  have hBfloor (v : FlatL2) : ∀ᵐ y ∂volume, y < a → B v y = 0 := by
+    filter_upwards [hBv v] with y hy
+    intro hya
+    rw [hy, hbsupp y hya, Complex.ofReal_zero, zero_mul]
+  have hν : intervalSobolevMeasure (volume : Measure ℝ) id 0 0 0 = volume := by
+    change (volume : Measure ℝ).withDensity
+      (fun x ↦ ENNReal.ofReal (intervalSobolevDensity 0 0 0 x)) = _
+    simp [intervalSobolevDensity]
+  have hExist := exists_upperHalflineWeightedConvolutionOfSupportedInput
+    0 le_rfl a T ρ hρm hρ hρT h B hBfloor
+  rw [hν] at hExist
+  obtain ⟨A, hAT, _, hA⟩ := hExist
+  have hEq : A = R * C * B := by
+    apply ContinuousLinearMap.ext
+    intro v
+    apply Lp.ext
+    filter_upwards [hA v, hRv (C (B v)), hC (B v)] with x hx hRx hCx
+    change A v x = R (C (B v)) x
+    rw [hx.2, hRx, hCx]
+  have hN : IsNuclearOperator A := (mem_traceClassOperators_iff_isNuclearOperator A).mp hAT
+  let K (p : ℝ × ℝ) : ℂ := (ρ p.1 : ℂ) * h (p.1 - p.2) * (b p.2 : ℂ)
+  have hK : MemLp K 2 ((volume : Measure ℝ).prod volume) := by
+    have hdom := memLp_cutConvKernel (C := Icc l T) measurableSet_Icc
+      (by rw [Real.volume_Icc]; exact ENNReal.ofReal_ne_top) (h.memLp 2)
+    refine hdom.of_le ?_ (ae_of_all _ fun p ↦ ?_)
+    · exact (((Complex.measurable_ofReal.comp hρm).comp measurable_fst).mul
+        (h.continuous.measurable.comp (measurable_fst.sub measurable_snd))).mul
+        ((Complex.measurable_ofReal.comp hbm).comp measurable_snd) |>.aestronglyMeasurable
+    · by_cases hp : p.1 ∈ Icc l T
+      · simp only [K, cutConvKernel, indicator_of_mem hp, one_mul, norm_mul,
+          Complex.norm_real, Real.norm_eq_abs]
+        calc
+          _ ≤ (1 * ‖h (p.1 - p.2)‖) * 1 :=
+            mul_le_mul (mul_le_mul_of_nonneg_right (hρ p.1) (norm_nonneg _))
+              (hb p.2) (abs_nonneg _) (mul_nonneg zero_le_one (norm_nonneg _))
+          _ = _ := by rw [one_mul, mul_one]
+      · simp [K, cutConvKernel, hp, hρsupp p.1 hp]
+  have hKA : (integralKernelOperator volume (hK.toLp K)).val = A := by
+    apply ContinuousLinearMap.ext
+    intro v
+    apply Lp.ext
+    filter_upwards [integralKernelOperator_apply volume (hK.toLp K) v,
+      Measure.ae_ae_of_ae_prod hK.coeFn_toLp, hA v] with x hx hKx hAx
+    rw [hx.2, hAx.2, ← integral_const_mul]
+    apply integral_congr_ae
+    filter_upwards [hKx, hBv v] with y hy hBy
+    rw [hy, hBy]
+    simp only [K, mul_assoc]
+  have hKc : ∀ᵐ x ∂volume, ContinuousAt K (x, x) := by
+    filter_upwards [hρc, hbc] with x hρx hbx
+    exact ((Complex.continuous_ofReal.continuousAt.comp (hρx.comp continuous_fst.continuousAt)).mul
+      (h.continuous.continuousAt.comp (continuous_fst.sub continuous_snd).continuousAt)).mul
+      (Complex.continuous_ofReal.continuousAt.comp (hbx.comp continuous_snd.continuousAt))
+  refine ⟨⟨A, hN⟩, hEq, ?_⟩
+  have hTrace := (hilbertTrace_integralKernelOperator_of_ae_continuous volume hK
+    (hKA.symm ▸ hN) hKc).2
+  have hSame : (⟨(integralKernelOperator volume (hK.toLp K)).val, hKA.symm ▸ hN⟩ :
+      nuclearEndomorphisms FlatL2) = ⟨A, hN⟩ := Subtype.ext hKA
+  rw [hSame] at hTrace
+  rw [hTrace, ← integral_const_mul]
+  refine integral_congr_ae (ae_of_all _ fun x ↦ ?_)
+  simp only [K, sub_self]
+  ring
+
+end FlatAnnularMaskTrace
+
 end RiemannMasullo
 
 end
