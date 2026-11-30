@@ -33,6 +33,14 @@ import all RiemannMasullo.Ch09_HardySobolev.Sec3
 
 Masullo, §10.2, pp. 438–447. The basis vectors in the negative spaces are
 represented by functions modulo almost-everywhere equality.
+
+Proposition 10.2.2.2, the uniform upper bound for the strip jets, and Corollary 10.2.2.3 are
+stated in `Sec2_Isolated`, together with the three open statements on the multiple zeros of the
+completed Hecke L-functions from which they are proved (#7220, #7453, #7485). Nothing else in the
+library uses them. This file proves the lower bound (`spectralStripJet_lowerBound`), the upper
+bound from a bound on the orders with a margin from the edges
+(`spectralStripJet_upperBound_of_margin`) and its converse
+(`spectralStripJet_order_and_margin_of_upperBound`).
 -/
 
 @[expose] public noncomputable section
@@ -8569,50 +8577,12 @@ theorem spectralStripJet_lowerBound (χ : PontryaginDual C₁ → PontryaginDual
     _ = ‖(spectralStripJet_memLp χ hα hs₀ j).toLp (stripJet(χ, j))‖ :=
       Real.sqrt_sq (norm_nonneg _)
 
-/-- Paper: Proposition 10.2.2.2, pp. 446–447.
-One integer bounds the multiplicity of every zero of every chosen completed Hecke
-L-function: all components of the norm-one dual, all real parts and all ordinates at once.
-This is the half of `spectralStripJet_order_and_margin_locally_finite_multiple_zeros` that
-bounds the orders of the strip jets.
-Reconstruction: The paper does not state this. It is the project's formulation of the bound on
-the orders that the norm integral of Proposition 10.2.2.2, p. 447, needs, and it is not known
-whether it is what the author intends.
-Gap: The known bounds for the multiplicity of a zero grow with its height and with the
-conductor. Over `ℚ` this statement contains a height-independent bound for the multiplicities
-of the zeros of the Riemann zeta function, which is open, also on the Riemann hypothesis
-(report on #7220). The statement that all zeros lie on the critical line does not supply it. -/
-private theorem spectralStripJet_order_and_margin_multiplicity_bounded
-    (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (_hχ : IsSpectralBasepointChoice χ) :
-    ∃ M : ℕ, ∀ (ω : PontryaginDual C₁) (σ t : ℝ), multiplicity(χ ω, shift(σ, t)) ≤ M := by
-  sorry
-
-/-- Paper: Proposition 10.2.2.2, pp. 446–447. For one chosen Hecke character, each
-multiple-zero line strictly to the right of the centre has a representative at bounded
-height. The height bound may depend on the character.
-Reconstruction: This isolates the single-character part of the strip margin.
-Gap: Discreteness on compact rectangles does not control new abscissae at increasing heights. -/
-private theorem spectralStripJet_multiple_zero_bounded_height_representatives
-    (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (_hχ : IsSpectralBasepointChoice χ)
-    (ω : PontryaginDual C₁) :
-    ∃ T : ℝ, ∀ (σ t : ℝ), σ ∈ Ioo (1 / 2 : ℝ) 1 → 1 < multiplicity(χ ω, shift(σ, t)) →
-      ∃ u : ℝ, |u| ≤ T ∧ 1 < multiplicity(χ ω, shift(σ, u)) := by
-  sorry
-
-/-- Paper: Proposition 10.2.2.2, pp. 446–447. For each choice of basepoints the real
-interval (1/2, 1) contains only finitely many distinct multiple zeros of the family.
-Reconstruction: This tests only ordinate zero. A different choice of basepoint may move
-one prescribed ordinate to zero independently in each norm-one component.
-Gap: Compactness gives finiteness for each character on this segment. Finiteness across
-components for every choice of basepoints is open. -/
-private theorem spectralStripJet_multiple_real_zeros_finite
-    (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (_hχ : IsSpectralBasepointChoice χ) :
-    {σ : ℝ | σ ∈ Ioo (1 / 2 : ℝ) 1 ∧ ∃ ω : PontryaginDual C₁,
-      1 < multiplicity(χ ω, (σ : ℂ))}.Finite := by
-  sorry
-
-/-- For one character, a bounded height interval contributes only finitely many multiple-zero
-abscissae in the closed right half of the critical strip. -/
-private theorem spectralStripJet_multiple_zero_lines_finite_on_compact
+/-- For one unitary Hecke character `ψ` and one height `T`, only finitely many real parts `σ`
+between one half and one carry a multiple zero `σ + i t` of the completed Hecke L-function of
+`ψ` with `|t| ≤ T`. The zeros of a meromorphic function on a compact rectangle are finite.
+Used by `spectralStripJet_multiple_real_zeros_finite_iff_finite_cover` below and by
+`Isolated.spectralStripJet_multiple_zero_lines_iff` in `Sec2_Isolated`. -/
+theorem spectralStripJet_multiple_zero_lines_finite_on_compact
     (ψ : PontryaginDual C𝔽) (T : ℝ) :
     {σ : ℝ | σ ∈ Icc (1 / 2 : ℝ) 1 ∧ ∃ t : ℝ, |t| ≤ T ∧
       1 < multiplicity(ψ, shift(σ, t))}.Finite := by
@@ -8713,9 +8683,13 @@ theorem spectralZeroMultiplicity_existsUnique_shift_of_restriction_eq
       exact hχ₀ ω
   simpa only [hη] using hχ.existsUnique_ordinate_shift ψ
 
-/-- Translating a unitary norm chart to ordinate zero preserves its norm-one component and
-all completed Hecke zero multiplicities. -/
-private theorem spectralStripJet_recenter (ψ : PontryaginDual C𝔽) (t : ℝ) :
+/-- For a unitary Hecke character `ψ` and an ordinate `t`, there is a unitary Hecke character
+`θ` with the same restriction to the norm-one idele classes such that, for every real `σ`, the
+multiplicity of the zero of the completed Hecke L-function of `θ` at `σ` equals that of `ψ` at
+`σ + i t`. It is `ψ` times the idele class norm to the power `i t`, which moves ordinate `t` to
+ordinate zero. Used by `spectralStripJet_multiple_real_zeros_finite_iff_finite_cover` below and
+by `Isolated.spectralStripJet_multiple_zero_lines_iff` in `Sec2_Isolated`. -/
+theorem spectralStripJet_recenter (ψ : PontryaginDual C𝔽) (t : ℝ) :
     ∃ θ : PontryaginDual C𝔽, θ.comp restriction = ψ.comp restriction ∧ ∀ σ : ℝ,
       multiplicity(θ, (σ : ℂ)) = multiplicity(ψ, shift(σ, t)) := by
   let a := (t : ℂ) * Complex.I
@@ -8806,236 +8780,6 @@ theorem spectralStripJet_multiple_real_zeros_finite_iff_finite_cover :
     · rw [hχ ω] at hω
       exact Or.inr (mem_iUnion₂.mpr ⟨ω, hω, hσ, hm⟩)
     · exact Or.inl hs
-
-/-- Reflect a multiple zero into the opposite half of the strip by the completed functional
-equation. Reflection negates the ordinate and replaces the character by its inverse. -/
-private theorem spectralStripJet_multiple_zero_reflect (ψ : PontryaginDual C𝔽) (σ t : ℝ) :
-    multiplicity(ψ, shift(σ, t)) = multiplicity(ψ⁻¹, shift(1 - σ, (-t : ℝ))) := by
-  obtain ⟨ε, hε, hne, he⟩ := completedHeckeL_continuation_functionalEquation ψ _ _
-    (continuedCompletedHeckeL_spec ψ).1 (continuedCompletedHeckeL_spec ψ).2
-    (continuedCompletedHeckeL_spec ψ⁻¹).1 (continuedCompletedHeckeL_spec ψ⁻¹).2
-  let r (z : ℂ) := 1 - z
-  have heq : continuedCompletedHeckeL ψ⁻¹ ∘ r = ε * continuedCompletedHeckeL ψ := funext he
-  have hr : HasDerivAt r (-1) (shift(σ, t)) := (hasDerivAt_id _).const_sub 1
-  have ho := meromorphicOrderAt_comp_of_deriv_ne_zero (f := continuedCompletedHeckeL ψ⁻¹)
-    (show AnalyticAt ℂ r (shift(σ, t)) by dsimp [r]; fun_prop) (hr.deriv.trans_ne (by norm_num))
-  rw [heq, meromorphicOrderAt_mul_of_ne_zero (hε.analyticAt _) (hne _)] at ho
-  have hz : r (shift(σ, t)) = shift(1 - σ, (-t : ℝ)) := by
-    dsimp [r]
-    push_cast
-    ring
-  rw [hz] at ho
-  rw [ho]
-
-/-- A multiple zero with real part greater than one half lies in the open critical strip. -/
-private theorem spectralStripJet_multiple_zero_re_lt_one (ψ : PontryaginDual C𝔽)
-    {σ t : ℝ} (hσ : 1 / 2 < σ) (h : 1 < multiplicity(ψ, shift(σ, t))) : σ < 1 := by
-  have hp : 0 < vanishingOrder(ψ, shift(σ, t)) := by
-    generalize vanishingOrder(ψ, shift(σ, t)) = o at *
-    cases o with
-    | top => simp at h
-    | coe k =>
-      rw [WithTop.untop₀_coe] at h
-      exact_mod_cast (by omega : 0 < k)
-  simpa using completedHeckeL_continuation_zeros ψ _ (continuedCompletedHeckeL_spec ψ).1
-    (continuedCompletedHeckeL_spec ψ).2 (by simpa using (show 0 < σ by linarith)) hp
-
-/-- Choose a witness component for each abscissa, then one abscissa representing each
-component so chosen. A single choice of ordinates sees all the representatives. -/
-private theorem spectralStripJet_multiple_zero_finite_of_slices
-    (R : PontryaginDual C₁ → ℝ → ℝ → Prop)
-    (hfixed : ∀ ω, {σ | ∃ t, R ω σ t}.Finite)
-    (hslice : ∀ τ : PontryaginDual C₁ → ℝ, {σ | ∃ ω, R ω σ (τ ω)}.Finite) :
-    {σ | ∃ ω t, R ω σ t}.Finite := by
-  classical
-  let S := {σ | ∃ ω t, R ω σ t}
-  choose component ordinate hw using fun σ : S ↦ σ.property
-  choose rep hrep using fun ω : range component ↦ ω.property
-  let τ (ω : PontryaginDual C₁) := if h : ω ∈ range component then ordinate (rep ⟨ω, h⟩) else 0
-  have hselected : (range (fun ω ↦ (rep ω : ℝ))).Finite := (hslice τ).subset <| by
-    rintro _ ⟨ω, rfl⟩
-    exact ⟨ω, by simpa only [τ, dite_eq_left ω.property, hrep] using hw (rep ω)⟩
-  have hinj : Injective (fun ω ↦ (rep ω : ℝ)) := fun i j h ↦
-    Subtype.ext <| (hrep i).symm.trans ((congrArg component (Subtype.ext h)).trans (hrep j))
-  have hfin : (range component).Finite := finite_coe_iff.mp ((finite_range_iff hinj).mp hselected)
-  apply (hfin.biUnion fun ω _ ↦ hfixed ω).subset
-  intro σ hσ
-  let p : S := ⟨σ, hσ⟩
-  exact mem_iUnion₂.mpr ⟨component p, mem_range_self p, ordinate p, hw p⟩
-
-/-- The finite-line assertion for every section is equivalent to two tests in the open
-right half of the strip. One tests each component separately over unbounded heights.
-The other uses a single real segment for all components, allowing every choice of section. -/
-private theorem spectralStripJet_multiple_zero_lines_iff :
-    (∀ (χ : PontryaginDual C₁ → PontryaginDual C𝔽), IsSpectralBasepointChoice χ →
-      {σ : ℝ | ∃ (ω : PontryaginDual C₁) (t : ℝ), 1 < multiplicity(χ ω, shift(σ, t))}.Finite) ↔
-    (∀ (χ : PontryaginDual C₁ → PontryaginDual C𝔽), IsSpectralBasepointChoice χ →
-      ∀ ω : PontryaginDual C₁, ∃ T : ℝ, ∀ (σ t : ℝ), σ ∈ Ioo (1 / 2 : ℝ) 1 →
-      1 < multiplicity(χ ω, shift(σ, t)) → ∃ u : ℝ, |u| ≤ T ∧
-        1 < multiplicity(χ ω, shift(σ, u))) ∧
-    (∀ (χ : PontryaginDual C₁ → PontryaginDual C𝔽), IsSpectralBasepointChoice χ →
-      {σ : ℝ | σ ∈ Ioo (1 / 2 : ℝ) 1 ∧ ∃ ω : PontryaginDual C₁,
-        1 < multiplicity(χ ω, (σ : ℂ))}.Finite) := by
-  constructor
-  · intro h
-    constructor
-    · intro χ hχ ω
-      let S := {σ : ℝ | σ ∈ Ioo (1 / 2 : ℝ) 1 ∧ ∃ t : ℝ, 1 < multiplicity(χ ω, shift(σ, t))}
-      have hS : S.Finite := (h χ hχ).subset fun σ hσ ↦ by
-        obtain ⟨t, ht⟩ := hσ.2
-        exact ⟨ω, t, ht⟩
-      choose u hu using fun σ : S ↦ σ.property.2
-      let := hS.fintype
-      obtain ⟨T, hT⟩ := (finite_range (fun σ : S ↦ |u σ|)).bddAbove
-      refine ⟨T, fun σ t hs hm ↦ ?_⟩
-      let p : S := ⟨σ, hs, t, hm⟩
-      exact ⟨u p, hT (mem_range_self p), hu p⟩
-    · intro χ hχ
-      apply (h χ hχ).subset
-      rintro σ ⟨_, ω, hm⟩
-      exact ⟨ω, 0, by simpa using hm⟩
-  · rintro ⟨hfixed, hreal⟩ χ hχ
-    let right (η : PontryaginDual C₁ → PontryaginDual C𝔽) :=
-      {σ : ℝ | σ ∈ Ioo (1 / 2 : ℝ) 1 ∧ ∃ (ω : PontryaginDual C₁) (t : ℝ),
-        1 < multiplicity(η ω, shift(σ, t))}
-    have hright (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (hχ : IsSpectralBasepointChoice χ) :
-        (right χ).Finite := by
-      let R (ω : PontryaginDual C₁) (σ t : ℝ) :=
-        σ ∈ Ioo (1 / 2 : ℝ) 1 ∧ 1 < multiplicity(χ ω, shift(σ, t))
-      have hsingle (ω : PontryaginDual C₁) : {σ | ∃ t, R ω σ t}.Finite := by
-        obtain ⟨T, hT⟩ := hfixed χ hχ ω
-        apply (spectralStripJet_multiple_zero_lines_finite_on_compact (χ ω) T).subset
-        rintro σ ⟨t, hs, hm⟩
-        exact ⟨⟨hs.1.le, hs.2.le⟩, hT σ t hs hm⟩
-      have hslice (τ : PontryaginDual C₁ → ℝ) : {σ | ∃ ω, R ω σ (τ ω)}.Finite := by
-        choose η hres hmove using fun ω ↦ spectralStripJet_recenter (χ ω) (τ ω)
-        have hη : IsSpectralBasepointChoice η := fun ω ↦ (hres ω).trans (hχ ω)
-        apply (hreal η hη).subset
-        rintro σ ⟨ω, hs, hm⟩
-        refine ⟨hs, ω, ?_⟩
-        rw [hmove ω σ]
-        exact hm
-      apply (spectralStripJet_multiple_zero_finite_of_slices R hsingle hslice).subset
-      rintro σ ⟨hs, ω, t, hm⟩
-      exact ⟨ω, t, hs, hm⟩
-    let dual (ω : PontryaginDual C₁) := (χ ω⁻¹)⁻¹
-    have hdual : IsSpectralBasepointChoice dual := by
-      intro ω
-      ext g : 1
-      have hg := DFunLike.congr_fun (hχ (ω⁻¹)) g
-      change ((χ ω⁻¹) g.val)⁻¹ = ω g
-      change (χ ω⁻¹) g.val = (ω g)⁻¹ at hg
-      simp [hg]
-    have hr : (right χ).Finite := hright χ hχ
-    have hd : (right dual).Finite := hright dual hdual
-    apply ((hr.union (hd.image (fun σ : ℝ ↦ 1 - σ))).insert (1 / 2)).subset
-    rintro σ ⟨ω, t, h⟩
-    rcases lt_trichotomy σ (1 / 2) with hl | hc | hr
-    · apply Or.inr
-      apply Or.inr
-      have hz : 1 < multiplicity((χ ω)⁻¹, shift(1 - σ, (-t : ℝ))) := by
-        rwa [← spectralStripJet_multiple_zero_reflect]
-      have half : 1 / 2 < 1 - σ := by linarith
-      refine ⟨1 - σ, ⟨⟨half, spectralStripJet_multiple_zero_re_lt_one (χ ω)⁻¹ (t := -t) half hz⟩, ω⁻¹, -t, ?_⟩,
-        by ring⟩
-      simpa [dual] using hz
-    · exact Or.inl hc
-    · exact Or.inr (Or.inl ⟨⟨hr, spectralStripJet_multiple_zero_re_lt_one (χ ω) (t := t) hr h⟩, ω, t, h⟩)
-
-/-- Paper: Proposition 10.2.2.2, pp. 446–447.
-The multiple zeros of the chosen completed Hecke L-functions lie on finitely many vertical
-lines, over all components of the norm-one dual and all ordinates.
-This is the half of `spectralStripJet_order_and_margin_locally_finite_multiple_zeros` that
-keeps the jets of high order away from the edges of a strip.
-Reconstruction: The paper does not state this. It is the project's formulation of the margin
-that the norm integral of Proposition 10.2.2.2, p. 447, needs, and it is not known whether it
-is what the author intends.
-It is reduced below to bounded-height representatives for each character and finiteness on
-the real segment for every choice of basepoints. Both inputs remain open.
-The statement follows from the paper's main claim, that all zeros in
-the critical strip have real part `1/2`, but Proposition 10.2.2.2 stands on the way to that
-claim. For the splitting field of `X³ - 2` it already gives a zero-free strip to the left of
-the line of real part `1` for an Artin L-function (report on #7220). -/
-private theorem spectralStripJet_order_and_margin_multiple_zero_lines_finite
-    (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (_hχ : IsSpectralBasepointChoice χ) :
-    {σ : ℝ | ∃ (ω : PontryaginDual C₁) (t : ℝ),
-      1 < multiplicity(χ ω, shift(σ, t))}.Finite := by
-  exact (spectralStripJet_multiple_zero_lines_iff (F := F)).2
-    ⟨spectralStripJet_multiple_zero_bounded_height_representatives,
-      spectralStripJet_multiple_real_zeros_finite⟩ χ _hχ
-
-/-- Near any real number there are only finitely many distinct pairs of real part and
-multiplicity among multiple completed Hecke zeros, over all ordinates and chosen characters.
-The norm integral on p. 447 gives no such restriction. It would suffice to bound the
-multiplicities on the line with that real part and exclude multiple zeros on all other
-sufficiently nearby vertical lines.
-Reconstruction: The paper does not state this. It is the project's formulation of what the
-estimates of Remark 10.2.1.5 and Proposition 10.2.2.2 need, and it is not known whether it is
-what the author intends.
-Proved here (#7425) from two open statements, which are its two halves in their global form:
-`spectralStripJet_order_and_margin_multiplicity_bounded` and
-`spectralStripJet_order_and_margin_multiple_zero_lines_finite`. Neither a bound for the
-multiplicities of the zeros on a vertical line nor the absence of multiple zeros on the nearby
-lines is known, and Remark 10.2.1.5 and Proposition 10.2.2.2 supply no argument for either. -/
-private theorem spectralStripJet_order_and_margin_locally_finite_multiple_zeros
-    (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (_hχ : IsSpectralBasepointChoice χ) (x : ℝ) :
-    ∃ U ∈ 𝓝 x, {p : ℝ × ℕ | p.1 ∈ U ∧ 1 < p.2 ∧ ∃ (ω : PontryaginDual C₁) (t : ℝ),
-      multiplicity(χ ω, shift(p.1, t)) = p.2}.Finite := by
-  obtain ⟨M, hM⟩ := spectralStripJet_order_and_margin_multiplicity_bounded χ _hχ
-  refine ⟨univ, univ_mem, ?_⟩
-  refine ((spectralStripJet_order_and_margin_multiple_zero_lines_finite χ _hχ).prod
-    (finite_Iic M)).subset ?_
-  rintro ⟨σ, n⟩ ⟨-, hn, ω, t, h⟩
-  exact ⟨⟨ω, t, h.symm ▸ hn⟩, h ▸ hM ω σ t⟩
-
-/-- Paper: Proposition 10.2.2.2, pp. 446–447. A uniform strip estimate requires a
-bound on admitted jet orders and a boundary margin for the nonintegrable powers.
-Gap: The paper supplies neither estimate for the actual completed Hecke divisor. -/
-theorem spectralStripJet_order_and_margin (χ : PontryaginDual C₁ → PontryaginDual C𝔽)
-    (_hχ : IsSpectralBasepointChoice χ) {a α s : ℝ} (_hα : 0 ≤ α) (_hs : 1 < s) :
-    ∃ (K : ℕ) (δ : ℝ), 0 < δ ∧ ∀ j : SpectralStripJetIndex χ a α s,
-      j.val.2.2.2 ≤ K ∧ ((s - 1) / 2 ≤ (j.val.2.2.2 : ℝ) → |j.val.2.1| ≤ α - δ) := by
-  let S := {p : ℝ × ℕ | |p.1 - a| < α ∧ 1 < p.2 ∧ ∃ (ω : PontryaginDual C₁) (t : ℝ),
-    multiplicity(χ ω, shift(p.1, t)) = p.2}
-  -- Compactness turns the local arithmetic input into a finite set for this strip.
-  have hfin : S.Finite := by
-    choose U hU hloc using spectralStripJet_order_and_margin_locally_finite_multiple_zeros χ _hχ
-    obtain ⟨T, _, hcover⟩ := (isCompact_Icc (a := a - α) (b := a + α)).elim_nhds_subcover
-      U (fun x _ ↦ hU x)
-    apply (T.finite_toSet.biUnion fun x _ ↦ hloc x).subset
-    intro p hp
-    obtain ⟨hl, hr⟩ := abs_lt.mp hp.1
-    have hx : p.1 ∈ Icc (a - α) (a + α) := ⟨by linarith, by linarith⟩
-    obtain ⟨x, hxT, hxU⟩ := mem_iUnion₂.mp (hcover hx)
-    exact mem_iUnion₂.mpr ⟨x, hxT, hxU, hp.2⟩
-  obtain ⟨K, hK⟩ := (hfin.image Prod.snd).bddAbove
-  -- Adjoining 1 supplies a positive margin also when the open strip has no multiple zeros.
-  let d (p : ℝ × ℕ) := α - |p.1 - a|
-  obtain ⟨δ, hmem, hmin⟩ := Set.exists_min_image _ id ((hfin.image d).insert 1)
-    (insert_nonempty _ _)
-  have hδ : 0 < δ := by
-    rcases hmem with rfl | ⟨p, hp, rfl⟩
-    · exact one_pos
-    · exact sub_pos.mpr hp.1
-  refine ⟨max K ⌈(s - 1) / 2⌉₊, δ, hδ, fun j ↦ ?_⟩
-  by_cases hlow : (j.val.2.2.2 : ℝ) < (s - 1) / 2
-  · exact ⟨(Nat.lt_ceil.mpr hlow).le.trans (le_max_right _ _), fun h ↦ (hlow.not_ge h).elim⟩
-  have hk : 0 < j.val.2.2.2 := by exact_mod_cast (by linarith : (0 : ℝ) < j.val.2.2.2)
-  have hj := j.property
-  unfold spectralStripMultiplicity at hj
-  split_ifs at hj with hb he
-  · let N := multiplicity(χ j.val.1, shift(a + j.val.2.1, j.val.2.2.1))
-    have hN : j.val.2.2.2 < N := hj
-    let p : ℝ × ℕ := (a + j.val.2.1, N)
-    have hp : p ∈ S :=
-      ⟨by simpa [p] using abs_lt.mpr hb, show 1 < N by omega,
-        j.val.1, j.val.2.2.1, rfl⟩
-    have horder : N ≤ K := hK (mem_image_of_mem Prod.snd hp)
-    have hdist : δ ≤ α - |j.val.2.1| := by
-      simpa [d, p] using hmin (d p) (Or.inr (mem_image_of_mem d hp))
-    exact ⟨hN.le.trans (horder.trans (le_max_left _ _)), fun _ ↦ by linarith⟩
-  · exact (hlow ((lt_spectralBoundaryMultiplicity _ _ _).mp hj).2).elim
-  · omega
 
 /-- Paper: Proposition 10.2.2.2, pp. 446–447. Finitely many integrable
 boundary powers and a positive exponential margin on all other powers give
@@ -9182,42 +8926,6 @@ theorem spectralStripJet_upperBound_of_margin (χ : PontryaginDual C₁ → Pont
         (Real.sqrt_sq (norm_nonneg _)).symm
     _ ≤ Real.sqrt B := Real.sqrt_le_sqrt hsq
 
-/-- Paper: Proposition 10.2.2.2 and (10.2.2.8), pp. 446–447. A single upper
-bound applies to the norms of all the strip jet classes.
-Deviation: Use the strip zeros and both cutoff equations of Theorem 10.2.2.1,
-with the reciprocal strip norm throughout. -/
-theorem spectralStripJet_upperBound (χ : PontryaginDual C₁ → PontryaginDual C𝔽)
-    (_hχ : IsSpectralBasepointChoice χ) {a α s : ℝ} (hα : 0 ≤ α) (hs : 1 < s) :
-    ∃ C : ℝ, 0 < C ∧ ∀ j : SpectralStripJetIndex χ a α s,
-      let u := (spectralStripJet_memLp χ hα (le_of_lt (zero_lt_one.trans hs)) j).toLp (stripJet(χ, j))
-      ‖u‖ ≤ C := by
-  obtain ⟨K, δ, hδ, h⟩ := spectralStripJet_order_and_margin (a := a) χ _hχ hα hs
-  exact spectralStripJet_upperBound_of_margin χ hα hs K δ hδ h
-
-/-- Paper: Corollary 10.2.2.3, p. 447. The strip basis in the quotient dual
-is normalized in the norm of its realization in the reciprocal strip space.
-Deviation: Use the strip zeros and cutoff of Theorem 10.2.2.1. The ambient
-negative space is the reciprocal strip space as specified by the pairing. -/
-theorem spectralStripMarkushevichBasis_normalized
-    (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (_hχ : IsSpectralBasepointChoice χ)
-    {a α s : ℝ} (hα : 0 ≤ α) (hs : 1 < s) :
-    let hs₀ := le_of_lt (zero_lt_one.trans hs)
-    let J := SpectralStripJetIndex χ a α s
-    let Q := spectralSobolevQuotient F a (neg_nonpos.mpr hα |>.trans hα) hs₀
-    let D := spectralSobolevDualEmbedding F a (neg_nonpos.mpr hα |>.trans hα) hs₀
-    ∃ (x : J → Q) (Λ : J → StrongDual ℂ Q), IsSpectralMarkushevichBasis x Λ ∧
-      (∀ j, D (Λ j) = (spectralStripJet_memLp χ hα hs₀ j).toLp (stripJet(χ, j))) ∧
-      IsNormalizedSpectralFamily (fun j ↦ D (Λ j)) := by
-  obtain ⟨x, Λ, hB, hD⟩ := (spectralStripMarkushevichBasis (a := a) χ _hχ hα
-    (lineHs(hs))).2
-  obtain ⟨C, _, hupper⟩ := spectralStripJet_upperBound (a := a) χ _hχ hα hs
-  obtain ⟨c, hc, hlower⟩ := spectralStripJet_lowerBound (a := a) χ _hχ hα hs
-  refine ⟨x, Λ, hB, hD, ⟨C, ?_⟩, ⟨c, hc, ?_⟩⟩
-  · intro j
-    simpa only [hD j] using hupper j
-  · intro j
-    simpa only [hD j] using hlower j
-
 /-- The norm integral of a strip jet does not change when the real offset changes sign. -/
 private theorem spectralStripJet_order_and_margin_of_upperBound_neg (α s b : ℝ) (k : ℕ) :
     ∫ x : ℝ, Real.exp (2 * (-b) * x - 2 * α * |x|) * x ^ (2 * k) *
@@ -9305,7 +9013,8 @@ private theorem spectralStripJet_order_and_margin_of_upperBound_log {α s b : �
 `spectralStripJet_upperBound_of_margin`: on one strip, a common upper bound for the norms of
 the strip jets bounds their orders, and keeps the jets of order at least `(s - 1) / 2` at a
 fixed distance from the two edges. So on every strip the upper bound of Proposition 10.2.2.2
-is equivalent to the conclusion of `spectralStripJet_order_and_margin`.
+is equivalent to the conclusion of `Isolated.spectralStripJet_order_and_margin` of
+`Sec2_Isolated`.
 Deviation: The paper does not state this. The squared norm of a jet of order `m` is at least
 a constant times `4 ^ m`, and for `m ≥ (s - 1) / 2` at least a constant times the logarithm of
 the inverse distance of its real offset from the edge. -/
