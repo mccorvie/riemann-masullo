@@ -2134,6 +2134,36 @@ private theorem integrable_phase_observation_scalar
           (‖h z.1‖ / ‖α‖) := mul_le_mul_of_nonneg_right hb (by positivity)
       _ = _ := by ring
 
+private theorem integrable_sLocal_phase_interval_fourier_pair
+    (χ : PontryaginDual Jₛ) (h : 𝓢(ℝ, ℂ)) (a b : ℝ) (hab : a ≤ b) :
+    let q (w : ℝ) := ∫ x in Icc a b, Complex.exp ((↑(-2 * Real.pi * x * w) : ℂ) * Complex.I)
+    let R (p : ℝ × ℝ) : ℂ := (𝓕 h : 𝓢(ℝ, ℂ)) p.1 *
+      (Phase(χ) p.1 * star (Phase(χ) p.2) - 1) /
+        (2 * (Real.pi : ℂ) * Complex.I * (p.1 - p.2 : ℝ))
+    Integrable (fun p : ℝ × ℝ ↦ q (p.1 - p.2) * R p.swap) ν₂ := by
+  intro q R
+  let phase := Phase(χ)
+  have ht : phase.HasTemperateGrowth := sLocal_unregularizedPhase_hasTemperateGrowth χ
+  have hp (ξ : ℝ) : ‖phase ξ‖ = 1 :=
+    sLocalRhoFactor_norm_criticalLine χ _ (by
+      norm_num [sLocalRadialThetaCriticalParameter, Complex.sub_re, Complex.mul_re])
+  obtain ⟨hCont, hUniform, hDecay⟩ := intervalFourierObservation_bounds a b hab
+  let C := max (b - a) 2
+  have hC : 0 ≤ C := (by norm_num : (0 : ℝ) ≤ 2).trans (le_max_right _ _)
+  have hBound (t : ℝ) : ‖q t‖ ≤ C := (hUniform t).trans (le_max_left _ _)
+  have hTail (t : ℝ) (ht : 1 ≤ ‖t‖) : ‖q t‖ ≤ C / ‖t‖ := by
+    rw [Real.norm_eq_abs] at ht ⊢
+    have hne : t ≠ 0 := abs_pos.mp ((by norm_num : (0 : ℝ) < 1).trans_le ht)
+    exact (hDecay t hne).trans (div_le_div_of_nonneg_right (le_max_right _ _) (abs_nonneg t))
+  have hInt : Integrable (fun p : ℝ × ℝ ↦ R p * q (p.2 - p.1)) ν₂ :=
+    integrable_phase_observation_scalar (𝓕 h : 𝓢(ℝ, ℂ)) ht hp hCont hC hBound hTail
+      (2 * (Real.pi : ℂ) * Complex.I)
+  have hSwap := Measure.measurePreserving_swap (μ := (volume : Measure ℝ))
+    (ν := (volume : Measure ℝ))
+  have hAbs : Integrable (fun p : ℝ × ℝ ↦ q (p.1 - p.2) * R p.swap) ν₂ :=
+    (hSwap.integrable_comp_of_integrable hInt).congr (ae_of_all _ fun p ↦ mul_comm _ _)
+  exact hAbs
+
 set_option maxHeartbeats 900000 in
 /-- The centered relative phase observed on a bounded physical interval has
 trace equal to the absolutely integrable Fourier pairing of its divided
@@ -2155,27 +2185,328 @@ theorem hilbertTrace_sLocal_unregularizedPhase_interval
     hilbertTrace ⟨P * D.val, mul_mem_nuclearEndomorphisms_left P D⟩ =
       ∫ p, q (p.1 - p.2) * R p.swap ∂ν₂ := by
   intro q R P
+  have hAbs := integrable_sLocal_phase_interval_fourier_pair χ h a b hab
+  exact hilbertTrace_sLocal_unregularizedPhase_interval_of_integrable χ h Ch E U V
+    hCh hE hU hUV D hD a b hAbs
+
+local notation "observeInterval(" a "," b "," t ")" =>
+  (∫ x in Icc a b, Complex.exp ((↑(-2 * Real.pi * x * t) : ℂ) * Complex.I))
+
+local notation "phaseCorrelation(" χ "," h "," t ")" =>
+  (∫ x : ℝ, (𝓕 h : 𝓢(ℝ, ℂ)) x * (Phase(χ) x * star (Phase(χ) (x + t))))
+
+open scoped NumberField.AdeleRing
+
+local notation "Iₛ" => (SAdeleRing F S)ˣ
+local notation "Rho(" χ "," z ")" => sLocalRhoFactor (chart(χ) z)
+
+/-- The conjugation identity for the Tate factor holds pointwise on the critical
+line. The unitary character is inverted when the exponent is conjugated. -/
+theorem sLocalRhoFactor_chart_conj_criticalLine
+    (χ : PontryaginDual Jₛ) (z : ℂ) (hz : z.re = 1 / 2) :
+    star (Rho(χ,z)) = Rho(χ⁻¹,star z) := by
+  let R (w : ℂ) := Rho(χ,w)
+  let D (w : ℂ) := Rho(χ⁻¹,w)
+  have hR : ContinuousAt R z := (sLocalRhoFactor_analyticAt_criticalLine χ z hz).continuousAt
+  have hD : ContinuousAt D (star z) :=
+    (sLocalRhoFactor_analyticAt_criticalLine χ⁻¹ (star z) (by simpa using hz)).continuousAt
+  have hneg : (QuotientGroup.mk (-1 : Iₛ) : Jₛ) = 1 := by
+    refine (sIdeleQuotient_mk_eq_one F S _).2 ⟨-1, ?_⟩
+    apply Units.ext
+    simp
+  have hEq : (fun w ↦ D (star w)) =ᶠ[𝓝[≠] z] fun w ↦ star (R w) := by
+    filter_upwards [nhdsNE_le_codiscrete z (sLocalRhoFactor_conj χ)] with w hw
+    change D (star w) = chart(χ) w (QuotientGroup.mk (-1 : Iₛ)) * star (R w) at hw
+    rwa [hneg, map_one, one_mul] at hw
+  change star (R z) = D (star z)
+  exact (tendsto_nhds_unique_of_eventuallyEq
+    ((hD.comp continuousAt_star).continuousWithinAt (s := {z}ᶜ))
+    ((continuousAt_star.comp hR).continuousWithinAt (s := {z}ᶜ)) hEq).symm
+
+set_option maxHeartbeats 600000 in
+/-- The intrinsic phase correlation in real Fourier coordinates equals the
+two-Tate-factor pairing in angular Mellin coordinates. The displacement and
+the measure both rescale by 2π. -/
+theorem sLocal_phaseCorrelation_eq_angularMellin
+    (χ : PontryaginDual Jₛ) (h : 𝓢(ℝ, ℂ)) (t : ℝ) :
+    (∫ x : ℝ, (𝓕 h : 𝓢(ℝ, ℂ)) x *
+      (Phase(χ) x * star (Phase(χ) (x + t / (2 * Real.pi))))) =
+      (↑(2 * Real.pi : ℝ) : ℂ)⁻¹ *
+        ∫ ν : ℝ, (∫ s : ℝ, h s * Complex.exp (-(ν : ℂ) * Complex.I * s)) *
+          (Rho(χ,(1 / 2 : ℂ) - (ν : ℂ) * Complex.I) *
+            Rho(χ⁻¹,(1 / 2 : ℂ) + ((ν + t : ℝ) : ℂ) * Complex.I)) := by
+  let c : ℝ := 2 * Real.pi
+  have hc : 0 < c := by dsimp [c]; positivity
+  let G (ν : ℝ) : ℂ := (∫ s : ℝ, h s * Complex.exp (-(ν : ℂ) * Complex.I * s)) *
+    (Rho(χ,(1 / 2 : ℂ) - (ν : ℂ) * Complex.I) *
+      Rho(χ⁻¹,(1 / 2 : ℂ) + ((ν + t : ℝ) : ℂ) * Complex.I))
+  have hF (x : ℝ) :
+      (𝓕 h : 𝓢(ℝ, ℂ)) x =
+        ∫ s : ℝ, h s * Complex.exp (-((c * x : ℝ) : ℂ) * Complex.I * s) := by
+    rw [SchwartzMap.fourier_coe, Real.fourier_real_eq_integral_exp_smul]
+    apply integral_congr_ae (ae_of_all _ fun s ↦ ?_)
+    rw [smul_eq_mul, mul_comm (h s)]
+    congr 2
+    dsimp [c]
+    push_cast
+    ring
+  have hScale (x : ℝ) : c * (x + t / c) = c * x + t := by
+    field_simp [hc.ne']
+  have hDual (x : ℝ) : star (Phase(χ) (x + t / c)) =
+      Rho(χ⁻¹,(1 / 2 : ℂ) + ((c * x + t : ℝ) : ℂ) * Complex.I) := by
+    have hz : (sLocalRadialThetaCriticalParameter (x + t / c)).re = 1 / 2 := by
+      norm_num [sLocalRadialThetaCriticalParameter, Complex.sub_re, Complex.mul_re]
+    rw [sLocalRhoFactor_chart_conj_criticalLine χ _ hz]
+    have hArg : star (sLocalRadialThetaCriticalParameter (x + t / c)) =
+        (1 / 2 : ℂ) + ((c * x + t : ℝ) : ℂ) * Complex.I := by
+      change star ((1 / 2 : ℂ) - ((c * (x + t / c) : ℝ) : ℂ) * Complex.I) = _
+      rw [hScale]
+      apply Complex.ext <;> norm_num [Complex.add_re, Complex.add_im, Complex.sub_re,
+        Complex.sub_im, Complex.mul_re, Complex.mul_im]
+    rw [hArg]
+  calc
+    _ = ∫ x : ℝ, G (c * x) := by
+      apply integral_congr_ae (ae_of_all _ fun x ↦ ?_)
+      change (𝓕 h : 𝓢(ℝ, ℂ)) x * (Phase(χ) x * star (Phase(χ) (x + t / c))) = _
+      rw [hF, hDual]
+      rfl
+    _ = _ := by
+      rw [Measure.integral_comp_mul_left, abs_of_nonneg (inv_nonneg.mpr hc.le),
+        Complex.real_smul, Complex.ofReal_inv]
+
+local notation "displacementPairing(" χ "," h "," a "," b ")" =>
+  (∫ t : ℝ, observeInterval(a,b,t) / (-(2 * (Real.pi : ℂ) * Complex.I) * (t : ℂ)) *
+    (phaseCorrelation(χ,h,t) - h 0))
+
+set_option maxHeartbeats 600000 in
+/-- The observed centered relative phase trace is a displacement integral.
+The inner correlation uses the original frequency and its translate. Its
+constant term is the convolution test at zero. -/
+theorem hilbertTrace_sLocal_unregularizedPhase_interval_displacement
+    (χ : PontryaginDual Jₛ) (h : 𝓢(ℝ, ℂ)) (Ch E U V : FlatOp)
+    (hCh : ∀ v : FlatL2, (Ch v : ℝ → ℂ) =ᵐ[volume] fun x ↦ ∫ y, h (x - y) * v y)
+    (hE : ∀ v : FlatL2, (E v : ℝ → ℂ) =ᵐ[volume]
+      fun x ↦ (((if 0 ≤ x then 1 else 0) : ℝ) : ℂ) * v x)
+    (hU : ∀ v : FlatL2, (F₂ (U v) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (Phase(χ) ξ) * F₂ v ξ)
+    (hUV : U * V = 1) (D : nuclearEndomorphisms FlatL2)
+    (hD : D.val = Ch * (V * E * U - E)) (a b : ℝ) (hab : a ≤ b) :
+    let P := l2IndicatorMultiplier volume (Icc a b) measurableSet_Icc
+    hilbertTrace ⟨P * D.val, mul_mem_nuclearEndomorphisms_left P D⟩ =
+      displacementPairing(χ,h,a,b) := by
+  intro P
   let phase := Phase(χ)
-  have ht : phase.HasTemperateGrowth := sLocal_unregularizedPhase_hasTemperateGrowth χ
+  let H : 𝓢(ℝ, ℂ) := 𝓕 h
+  let α : ℂ := 2 * (Real.pi : ℂ) * Complex.I
+  let q (t : ℝ) := observeInterval(a,b,t)
+  let W (p : ℝ × ℝ) : ℂ := q (p.1 - p.2) * (H p.2 *
+    (phase p.2 * star (phase p.1) - 1) / (α * (p.2 - p.1 : ℝ)))
+  have hW : Integrable W ν₂ := integrable_sLocal_phase_interval_fourier_pair χ h a b hab
+  rw [hilbertTrace_sLocal_unregularizedPhase_interval χ h Ch E U V hCh hE hU hUV D hD a b hab]
+  change (∫ p, W p ∂ν₂) = _
+  let G (p : ℝ × ℝ) := W (p.1 + p.2, p.2)
+  have hAdd := measurePreserving_add_prod (volume : Measure ℝ) volume
+  have hG : Integrable G ν₂ := hAdd.integrable_comp_of_integrable hW
+  have hMap : (∫ p, W p ∂ν₂) = ∫ p, G p ∂ν₂ := by
+    have hm : AEStronglyMeasurable W
+        ((ν₂).map (fun p : ℝ × ℝ ↦ (p.1 + p.2, p.2))) := by
+      rw [hAdd.map_eq]
+      exact hW.aestronglyMeasurable
+    have he := integral_map (μ := ν₂) hAdd.measurable.aemeasurable (f := W) hm
+    rw [hAdd.map_eq] at he
+    exact he
+  have hRow (t x : ℝ) :
+      G (t, x) = q t / (-α * (t : ℂ)) * (H x * (phase x * star (phase (x + t)) - 1)) := by
+    dsimp only [G, W]
+    rw [add_sub_cancel_right, show x - (t + x) = -t by ring, add_comm t x, Complex.ofReal_neg, mul_neg,
+      neg_mul]
+    ring
+  have hH : (∫ x : ℝ, H x) = h 0 := by
+    have hInv : (𝓕⁻ H : 𝓢(ℝ, ℂ)) 0 = h 0 :=
+      congrArg (fun f : 𝓢(ℝ, ℂ) ↦ f 0) (FourierTransform.fourierInv_fourier_eq h)
+    rw [SchwartzMap.fourierInv_coe, Real.fourierInv_eq_fourier_neg,
+      Real.fourier_real_eq_integral_exp_smul] at hInv
+    simpa using hInv
   have hp (ξ : ℝ) : ‖phase ξ‖ = 1 :=
     sLocalRhoFactor_norm_criticalLine χ _ (by
       norm_num [sLocalRadialThetaCriticalParameter, Complex.sub_re, Complex.mul_re])
-  obtain ⟨hCont, hUniform, hDecay⟩ := intervalFourierObservation_bounds a b hab
-  let C := max (b - a) 2
-  have hC : 0 ≤ C := (by norm_num : (0 : ℝ) ≤ 2).trans (le_max_right _ _)
-  have hBound (t : ℝ) : ‖q t‖ ≤ C := (hUniform t).trans (le_max_left _ _)
-  have hTail (t : ℝ) (ht : 1 ≤ ‖t‖) : ‖q t‖ ≤ C / ‖t‖ := by
-    rw [Real.norm_eq_abs] at ht ⊢
-    have hne : t ≠ 0 := abs_pos.mp ((by norm_num : (0 : ℝ) < 1).trans_le ht)
-    exact (hDecay t hne).trans (div_le_div_of_nonneg_right (le_max_right _ _) (abs_nonneg t))
-  have hInt : Integrable (fun p : ℝ × ℝ ↦ R p * q (p.2 - p.1)) ν₂ :=
-    integrable_phase_observation_scalar (𝓕 h : 𝓢(ℝ, ℂ)) ht hp hCont hC hBound hTail
-      (2 * (Real.pi : ℂ) * Complex.I)
-  have hSwap := Measure.measurePreserving_swap (μ := (volume : Measure ℝ))
-    (ν := (volume : Measure ℝ))
-  have hAbs : Integrable (fun p : ℝ × ℝ ↦ q (p.1 - p.2) * R p.swap) ν₂ :=
-    (hSwap.integrable_comp_of_integrable hInt).congr (ae_of_all _ fun p ↦ mul_comm _ _)
-  exact hilbertTrace_sLocal_unregularizedPhase_interval_of_integrable χ h Ch E U V hCh hE hU hUV D hD a b hAbs
+  have hCont : Continuous phase := (sLocal_unregularizedPhase_hasTemperateGrowth χ).1.continuous
+  rw [hMap, integral_prod G hG]
+  apply integral_congr_ae (ae_of_all _ fun t ↦ ?_)
+  simp_rw [hRow, integral_const_mul]
+  have hCorr : Integrable (fun x : ℝ ↦ H x * (phase x * star (phase (x + t)))) := by
+    refine H.integrable.mul_bdd (c := 1) ?_ (ae_of_all _ fun x ↦ ?_)
+    · exact (hCont.mul (Complex.continuous_conj.comp (hCont.comp (continuous_id.add
+        continuous_const)))).aestronglyMeasurable
+    · simp [hp]
+  have hNum : (∫ x : ℝ, H x * (phase x * star (phase (x + t)) - 1)) =
+      (∫ x : ℝ, H x * (phase x * star (phase (x + t)))) - h 0 := by
+    simp_rw [mul_sub, mul_one]
+    rw [integral_sub hCorr (H.integrable (μ := volume)), hH]
+  rw [hNum]
+
+private theorem flatIntervalObservation_translate
+    (T : ℝ → FlatOp)
+    (hT : ∀ s v, (T s v : ℝ → ℂ) =ᵐ[volume] fun x ↦ v (x - s))
+    (a b s : ℝ) :
+    T (-s) * l2IndicatorMultiplier volume (Icc a b) measurableSet_Icc * T s =
+      l2IndicatorMultiplier volume (Icc (a - s) (b - s)) measurableSet_Icc := by
+  let I := Icc a b
+  let J := Icc (a - s) (b - s)
+  let P := l2IndicatorMultiplier volume I measurableSet_Icc
+  let Q := l2IndicatorMultiplier volume J measurableSet_Icc
+  apply ContinuousLinearMap.ext
+  intro v
+  apply Lp.ext
+  have hShift := (flatPhaseTranslation_measurePreserving (-s)).quasiMeasurePreserving
+  filter_upwards [hT (-s) (P (T s v)),
+    hShift.ae_eq_comp (l2IndicatorMultiplier_ae volume I measurableSet_Icc (T s v)),
+    hShift.ae_eq_comp (hT s v),
+    l2IndicatorMultiplier_ae volume J measurableSet_Icc v] with x hx hP hv hQ
+  change T (-s) (P (T s v)) x = Q v x
+  change P (T s v) (x - -s) = I.indicator (T s v : ℝ → ℂ) (x - -s) at hP
+  change T s v (x - -s) = v (x - -s - s) at hv
+  rw [hx, hP, hQ]
+  have hmem : x - -s ∈ I ↔ x ∈ J := by
+    change a ≤ x - -s ∧ x - -s ≤ b ↔ a - s ≤ x ∧ x ≤ b - s
+    simp only [sub_neg_eq_add, sub_le_iff_le_add, le_sub_iff_add_le]
+  by_cases hx' : x ∈ J
+  · rw [indicator_of_mem (hmem.mpr hx'), indicator_of_mem hx', hv, sub_neg_eq_add,
+      add_sub_cancel_right]
+  · rw [indicator_of_notMem (fun hx'' ↦ hx' (hmem.mp hx'')), indicator_of_notMem hx']
+
+set_option maxHeartbeats 600000 in
+/-- The interval-observed sharp band has two signed displacement integrals.
+Each integral uses the physical observation translated by its own edge. -/
+theorem exists_sLocal_sharpBandPhaseTrace_interval_displacement
+    (χ : PontryaginDual Jₛ) (h : 𝓢(ℝ, ℂ)) :
+    let E₀ := l2IndicatorMultiplier volume (Ici (0 : ℝ)) measurableSet_Ici
+    ∃ (C U V : FlatOp) (D : nuclearEndomorphisms FlatL2),
+      (∀ v : FlatL2, (C v : ℝ → ℂ) =ᵐ[volume] fun x ↦ ∫ y, h (x - y) * v y) ∧
+      U.adjoint = V ∧ U * V = 1 ∧ V * U = 1 ∧
+      (∀ v : FlatL2, (F₂ (U v) : ℝ → ℂ) =ᵐ[volume]
+        fun ξ ↦ star (Phase(χ) ξ) * F₂ v ξ) ∧
+      D.val = C * (V * E₀ * U - E₀) ∧
+      ∀ a b : ℝ, a ≤ b → ∀ c d : ℝ, c ≤ d →
+        let B := l2IndicatorMultiplier volume (Ico a b) measurableSet_Ico
+        let P := l2IndicatorMultiplier volume (Icc c d) measurableSet_Icc
+        ∃ N : nuclearEndomorphisms FlatL2,
+          N.val = P * C * (V * B * U - B) ∧
+          hilbertTrace N = displacementPairing(χ,h,c - a,d - a) -
+            displacementPairing(χ,h,c - b,d - b) := by
+  intro E₀
+  obtain ⟨C, U, V, D, T, hC, hAdj, hUV, hVU, hU, hT, _, hD, _, hBand⟩ :=
+    exists_sLocal_sharpBandPhaseTrace_orderZero χ h
+  have hE (v : FlatL2) : (E₀ v : ℝ → ℂ) =ᵐ[volume]
+      fun x ↦ (((if 0 ≤ x then 1 else 0) : ℝ) : ℂ) * v x := by
+    filter_upwards [l2IndicatorMultiplier_ae volume (Ici (0 : ℝ)) measurableSet_Ici v] with x hx
+    change E₀ v x = (Ici (0 : ℝ)).indicator (v : ℝ → ℂ) x at hx
+    rw [hx]
+    by_cases h : 0 ≤ x <;> simp [h]
+  refine ⟨C, U, V, D, hC, hAdj, hUV, hVU, hU, hD, ?_⟩
+  intro a b hab c d hcd B P
+  obtain ⟨N, L, R, hN, hL, hR, hTrace⟩ := hBand a b hab P
+  have hEdge (s : ℝ) (A : nuclearEndomorphisms FlatL2)
+      (hA : A.val = T (-s) * P * T s * D.val) :
+      hilbertTrace A = displacementPairing(χ,h,c - s,d - s) := by
+    let Q := l2IndicatorMultiplier volume (Icc (c - s) (d - s)) measurableSet_Icc
+    have hEq : A = leftNuclear Q D := by
+      apply Subtype.ext
+      change A.val = Q * D.val
+      rw [hA, flatIntervalObservation_translate T hT c d s]
+    rw [hEq]
+    exact hilbertTrace_sLocal_unregularizedPhase_interval_displacement χ h C E₀ U V
+      hC hE hU hUV D hD (c - s) (d - s) (sub_le_sub_right hcd s)
+  refine ⟨N, hN, ?_⟩
+  rw [hTrace, hEdge a L hL, hEdge b R hR]
+
+private theorem ae_continuousAt_indicator_between_intervals (a b : ℝ) {I : Set ℝ}
+    (hLo : Ioo a b ⊆ I) (hHi : I ⊆ Icc a b) :
+    ∀ᵐ x ∂(volume : Measure ℝ), ContinuousAt (I.indicator (fun _ ↦ (1 : ℝ))) x := by
+  filter_upwards [(volume : Measure ℝ).ae_ne a, (volume : Measure ℝ).ae_ne b] with x hxa hxb
+  by_cases hx : x ∈ Icc a b
+  · have hInt : ∀ᶠ y in 𝓝 x, y ∈ Ioo a b :=
+      Ioo_mem_nhds (lt_of_le_of_ne hx.1 hxa.symm) (lt_of_le_of_ne hx.2 hxb)
+    exact continuousAt_const.congr_of_eventuallyEq
+      (hInt.mono fun y hy ↦ indicator_of_mem (hLo hy) _)
+  · have hOut : ∀ᶠ y in 𝓝 x, y ∉ Icc a b := isClosed_Icc.isOpen_compl.mem_nhds hx
+    exact continuousAt_const.congr_of_eventuallyEq
+      (hOut.mono fun y hy ↦ indicator_of_notMem (fun hy' ↦ hy (hHi hy')) _)
+
+set_option maxHeartbeats 600000 in
+/-- Adding the pure masked convolution to the observed relative phase restores
+the full flat sharp band, with its explicit Weyl contact term. -/
+theorem exists_flat_sharpBandPhaseTrace_addWeyl
+    (h : 𝓢(ℝ, ℂ)) (C U V : FlatOp)
+    (hC : ∀ v : FlatL2, (C v : ℝ → ℂ) =ᵐ[volume] fun x ↦ ∫ y, h (x - y) * v y)
+    (a b c d : ℝ) (N : nuclearEndomorphisms FlatL2) :
+    let B := l2IndicatorMultiplier volume (Ico a b) measurableSet_Ico
+    let P := l2IndicatorMultiplier volume (Icc c d) measurableSet_Icc
+    N.val = P * C * (V * B * U - B) →
+    ∃ Z : nuclearEndomorphisms FlatL2, Z.val = P * C * V * B * U ∧
+      hilbertTrace Z =
+        h 0 * ((volume : Measure ℝ) (Icc c d ∩ Ico a b)).toReal + hilbertTrace N := by
+  intro B P hN
+  let I := Icc c d
+  let J := Ico a b
+  let ρ := I.indicator (fun _ ↦ (1 : ℝ))
+  let β := J.indicator (fun _ ↦ (1 : ℝ))
+  have hρm : Measurable ρ := measurable_const.indicator measurableSet_Icc
+  have hβm : Measurable β := measurable_const.indicator measurableSet_Ico
+  have hρ (x : ℝ) : |ρ x| ≤ 1 := by by_cases hx : x ∈ I <;> simp [ρ, hx]
+  have hβ (x : ℝ) : |β x| ≤ 1 := by by_cases hx : x ∈ J <;> simp [β, hx]
+  have hρsupp (x : ℝ) (hx : x ∉ I) : ρ x = 0 := indicator_of_notMem hx _
+  have hβsupp (x : ℝ) (hx : x < a) : β x = 0 :=
+    indicator_of_notMem (fun hx' : x ∈ J ↦ hx.not_ge hx'.1) _
+  have hρcont : ∀ᵐ x ∂volume, ContinuousAt ρ x :=
+    ae_continuousAt_indicator_between_intervals c d (fun _ h ↦ ⟨h.1.le, h.2.le⟩) (fun _ h ↦ h)
+  have hβcont : ∀ᵐ x ∂volume, ContinuousAt β x :=
+    ae_continuousAt_indicator_between_intervals a b Ioo_subset_Ico_self Ico_subset_Icc_self
+  have hP (v : FlatL2) : (P v : ℝ → ℂ) =ᵐ[volume] fun x ↦ (ρ x : ℂ) * v x := by
+    refine (l2IndicatorMultiplier_ae volume I measurableSet_Icc v).trans (ae_of_all _ fun x ↦ ?_)
+    by_cases hx : x ∈ I <;> simp [ρ, hx]
+  have hB (v : FlatL2) : (B v : ℝ → ℂ) =ᵐ[volume] fun x ↦ (β x : ℂ) * v x := by
+    refine (l2IndicatorMultiplier_ae volume J measurableSet_Ico v).trans (ae_of_all _ fun x ↦ ?_)
+    by_cases hx : x ∈ J <;> simp [β, hx]
+  obtain ⟨W, hW, hTraceW⟩ := exists_flat_annularMaskConvolution_nuclearTrace
+    a c d ρ β hρm hβm hρ hβ hρsupp hβsupp hρcont hβcont h P C B hP hB hC
+  have hDiag : (fun x ↦ (ρ x : ℂ) * (β x : ℂ)) = (I ∩ J).indicator (fun _ ↦ (1 : ℂ)) := by
+    funext x
+    by_cases hx : x ∈ I <;> by_cases hy : x ∈ J <;> simp [ρ, β, hx, hy]
+  rw [hDiag, integral_indicator_const _ (measurableSet_Icc.inter measurableSet_Ico),
+    measureReal_def, Complex.real_smul, mul_one] at hTraceW
+  refine ⟨W + N, ?_, ?_⟩
+  · change W.val + N.val = P * C * V * B * U
+    rw [hW, hN]
+    noncomm_ring
+  · obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := FlatL2)
+    rw [← htr, map_add, htr, htr, hTraceW]
+
+/-- The full observed sharp band is its Weyl contact term plus the difference
+of the two edge-centered displacement integrals. -/
+theorem exists_sLocal_sharpBandPhaseTrace_full_displacement
+    (χ : PontryaginDual Jₛ) (h : 𝓢(ℝ, ℂ)) :
+    ∃ (C U V : FlatOp),
+      (∀ v : FlatL2, (C v : ℝ → ℂ) =ᵐ[volume] fun x ↦ ∫ y, h (x - y) * v y) ∧
+      U.adjoint = V ∧ U * V = 1 ∧ V * U = 1 ∧
+      (∀ v : FlatL2, (F₂ (U v) : ℝ → ℂ) =ᵐ[volume]
+        fun ξ ↦ star (Phase(χ) ξ) * F₂ v ξ) ∧
+      ∀ a b : ℝ, a ≤ b → ∀ c d : ℝ, c ≤ d →
+        let B := l2IndicatorMultiplier volume (Ico a b) measurableSet_Ico
+        let P := l2IndicatorMultiplier volume (Icc c d) measurableSet_Icc
+        ∃ Z : nuclearEndomorphisms FlatL2,
+          Z.val = P * C * V * B * U ∧
+          hilbertTrace Z =
+            h 0 * ((volume : Measure ℝ) (Icc c d ∩ Ico a b)).toReal +
+              (displacementPairing(χ,h,c - a,d - a) -
+                displacementPairing(χ,h,c - b,d - b)) := by
+  obtain ⟨C, U, V, _, hC, hAdj, hUV, hVU, hU, _, hBand⟩ :=
+    exists_sLocal_sharpBandPhaseTrace_interval_displacement χ h
+  refine ⟨C, U, V, hC, hAdj, hUV, hVU, hU, ?_⟩
+  intro a b hab c d hcd B P
+  obtain ⟨N, hN, hTraceN⟩ := hBand a b hab c d hcd
+  obtain ⟨Z, hZ, hTraceZ⟩ := exists_flat_sharpBandPhaseTrace_addWeyl h C U V hC a b c d N hN
+  exact ⟨Z, hZ, hTraceZ.trans (congrArg (_ + ·) hTraceN)⟩
 
 end ExhaustFourierObservation
 
