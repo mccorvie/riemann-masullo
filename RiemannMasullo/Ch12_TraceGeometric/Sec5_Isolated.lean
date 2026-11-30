@@ -9,6 +9,7 @@ import Mathlib.Analysis.Distribution.SchwartzSpace.Fourier
 import Mathlib.Analysis.InnerProductSpace.NormDet
 import Mathlib.Analysis.InnerProductSpace.Trace
 import Mathlib.Analysis.Normed.Group.Tannery
+import Mathlib.Analysis.Normed.Operator.Extend
 import Mathlib.Analysis.Normed.Module.Connected
 import Mathlib.Analysis.Normed.Module.HahnBanach
 import Mathlib.Analysis.SpecialFunctions.ExpDeriv
@@ -2121,6 +2122,123 @@ theorem isNuclearOperator_comp_mixedWidthProjection (twist : ℝ) {β γ s : ℝ
   exact mixedWidth_nuclear_sub
     (mixedWidth_nuclear_postcomp (hn γ hγ) I)
     (mixedWidth_nuclear_precomp (hn β hβ) I)
+
+private theorem exists_factor_of_core_norm_bound {V Y Z : Type*}
+    [NormedAddCommGroup V] [NormedSpace ℂ V]
+    [NormedAddCommGroup Y] [InnerProductSpace ℂ Y] [CompleteSpace Y]
+    [NormedAddCommGroup Z] [NormedSpace ℂ Z] [CompleteSpace Z]
+    (D : Submodule ℂ V) (C : V →L[ℂ] Y) (R₀ : D →ₗ[ℂ] Z)
+    {M : ℝ} (hM : 0 ≤ M) (hbound : ∀ d : D, ‖R₀ d‖ ≤ M * ‖C d‖) :
+    ∃ A : Y →L[ℂ] Z, ‖A‖ ≤ M ∧ ∀ d : D, A (C d) = R₀ d := by
+  let c : D →ₗ[ℂ] Y := C.toLinearMap.comp D.subtype
+  let K := (LinearMap.range c).topologicalClosure
+  let e : D →ₗ[ℂ] K := c.codRestrict K (fun d ↦ subset_closure (LinearMap.mem_range_self c d))
+  let : CompleteSpace K := (Submodule.isClosed_topologicalClosure _).completeSpace_coe
+  have hd : DenseRange e := by
+    intro x
+    rw [closure_subtype]
+    rw [← Set.range_comp]
+    change (x : Y) ∈ closure (range c)
+    exact x.property
+  have hb (d : D) : ‖R₀ d‖ ≤ M * ‖e d‖ := hbound d
+  let R := R₀.extendOfNorm e
+  let A := R.comp K.orthogonalProjectionOnto
+  refine ⟨A, ?_, fun d ↦ ?_⟩
+  · exact (ContinuousLinearMap.opNorm_comp_le _ _).trans
+      ((mul_le_of_le_one_right (norm_nonneg _) K.orthogonalProjectionOnto_norm_le).trans
+        (LinearMap.opNorm_extendOfNorm_le hd hM hb))
+  · change R (K.orthogonalProjectionOnto (C d)) = R₀ d
+    rw [show C d = ((e d : K) : Y) from rfl, K.orthogonalProjectionOnto_mem_subspace_eq_self]
+    exact LinearMap.extendOfNorm_eq hd ⟨M, hb⟩ d
+
+private theorem exists_traceNorm_comp_nuclear_bound {X Y : Type*}
+    [NormedAddCommGroup X] [InnerProductSpace ℂ X] [CompleteSpace X]
+    [NormedAddCommGroup Y] [NormedSpace ℂ Y] [CompleteSpace Y]
+    (B : X →L[ℂ] Y) (hB : IsNuclearOperator B) :
+    ∃ K : ℝ, 0 ≤ K ∧ ∀ R : Y →L[ℂ] X,
+      ∃ hR : IsNuclearOperator (R.comp B),
+        traceNorm ⟨R.comp B, hR⟩ ≤ ‖R‖ * K := by
+  obtain ⟨c, φ, y, hc, hφ, hy, hsum⟩ := (isNuclearOperator_iff_isBanachNuclear B).mp hB
+  obtain ⟨C, hC, hφC⟩ := (Metric.isBounded_range_of_tendsto φ hφ).exists_pos_norm_le
+  obtain ⟨D, hD, hyD⟩ := (Metric.isBounded_range_of_tendsto y hy).exists_pos_norm_le
+  let cost (n : ℕ) := ‖c n‖ * (‖φ n‖ * ‖y n‖)
+  have hnonneg (n : ℕ) : 0 ≤ cost n := by dsimp [cost]; positivity
+  have hcost : Summable cost :=
+    (hc.mul_right (C * D)).of_nonneg_of_le hnonneg fun n ↦
+      mul_le_mul_of_nonneg_left
+        (mul_le_mul (hφC _ (mem_range_self n)) (hyD _ (mem_range_self n))
+          (norm_nonneg _) hC.le) (norm_nonneg _)
+  refine ⟨∑' n, cost n, tsum_nonneg hnonneg, fun R ↦ ?_⟩
+  let U (n : ℕ) : X →L[ℂ] X := (c n • φ n).smulRight (R (y n))
+  let V (n : ℕ) : nuclearEndomorphisms X :=
+    ⟨U n, smulRight_mem_nuclearEndomorphisms _ _⟩
+  have hterm (n : ℕ) : traceNorm (V n) ≤ ‖R‖ * cost n := by
+    change traceNorm ⟨(c n • φ n).smulRight (R (y n)), _⟩ ≤ _
+    rw [traceNorm_smulRight, norm_smul]
+    exact (mul_le_mul_of_nonneg_left (R.le_opNorm (y n))
+      (mul_nonneg (norm_nonneg _) (norm_nonneg _))).trans
+        (le_of_eq (by dsimp [cost]; ring))
+  have hNorm (n : ℕ) : ‖U n‖ = traceNorm (V n) := by
+    change ‖(c n • φ n).smulRight (R (y n))‖ =
+      traceNorm ⟨(c n • φ n).smulRight (R (y n)), _⟩
+    rw [ContinuousLinearMap.norm_smulRight_apply, traceNorm_smulRight]
+  have hscaled : Summable (fun n ↦ ‖R‖ * cost n) := hcost.mul_left _
+  have hU : Summable U := hscaled.of_norm_bounded fun n ↦ (hNorm n).trans_le (hterm n)
+  have heq : (∑' n, U n) = R.comp B := by
+    apply ContinuousLinearMap.ext
+    intro x
+    have h := (ContinuousLinearMap.apply ℂ X x).hasSum hU.hasSum
+    have hn := R.hasSum (hsum x)
+    exact h.unique (by
+      simpa only [U, ContinuousLinearMap.apply_apply, ContinuousLinearMap.smulRight_apply,
+        ContinuousLinearMap.comp_apply, smul_apply, smul_eq_mul, map_smul] using hn)
+  obtain ⟨hR, hle⟩ := traceNorm_le_of_hasSum V (R.comp B) (heq ▸ hU.hasSum) _ hscaled hterm
+  exact ⟨hR, by simpa only [tsum_mul_left] using hle⟩
+
+/-- A bound on the observed action on a dense narrow theta core, measured
+after one compact convolution, gives a nuclear action of the mixed-width
+projection. Agreement on the core determines the completed action, and the
+trace-norm bound has a constant fixed by the smoothed projection. -/
+theorem exists_nuclear_mixedWidthCoreAction
+    (twist : ℝ) {β γ s : ℝ} (hβ : 0 ≤ β) (hβγ : β ≤ γ) (hs : 0 ≤ s)
+    (φ : BruhatCompactSupport C𝔽) :
+    let hγ := hβ.trans hβγ
+    let Pβ : W(β, s) →L[ℂ] W(β, s) := spectralProjection (F := F) twist hβ hs
+    let Pγ : W(γ, s) →L[ℂ] W(γ, s) := spectralProjection (F := F) twist hγ hs
+    let C : W(β, s) →L[ℂ] W(β, s) := A(hβ, hs, φ)
+    ∃ (I : W(γ, s) →L[ℂ] W(β, s)) (K : ℝ),
+      (∀ v, (I v : C𝔽 → ℂ) =ᵐ[ν(β, s)] (v : C𝔽 → ℂ)) ∧ 0 ≤ K ∧
+      ∀ (D : Submodule ℂ Θ(twist, hβ, hs)) (_hcore : Dense (D : Set Θ(twist, hβ, hs)))
+          (R₀ : D →ₗ[ℂ] W(γ, s)) {M : ℝ}, 0 ≤ M →
+        (∀ d : D, ‖R₀ d‖ ≤ M * ‖C (d.val : W(β, s))‖) →
+        ∃ (R : W(β, s) →L[ℂ] W(γ, s)) (T : nuclearEndomorphisms W(γ, s)),
+          ‖R‖ ≤ M ∧ traceNorm T ≤ M * K ∧
+          (∀ d : D, R (C (d.val : W(β, s))) = R₀ d) ∧
+          T.val = R.comp (C.comp (I.comp Pγ - Pβ.comp I)) ∧
+          ∀ R' : W(β, s) →L[ℂ] W(γ, s),
+            (∀ d : D, R' (C (d.val : W(β, s))) = R₀ d) →
+            R'.comp (C.comp (I.comp Pγ - Pβ.comp I)) = T.val := by
+  intro hγ Pβ Pγ C
+  obtain ⟨I, J, hI, hJ⟩ := exists_mixedWidthProjection_narrowTheta (F := F) twist hβ hβγ hs
+  have hN : IsNuclearOperator (C.comp (I.comp Pγ - Pβ.comp I)) :=
+    isNuclearOperator_comp_mixedWidthProjection twist hβ hγ hs I hI φ
+  obtain ⟨K, hK, htrace⟩ := exists_traceNorm_comp_nuclear_bound _ hN
+  refine ⟨I, K, hI, hK, ?_⟩
+  intro D hcore R₀ M hM hbound
+  let c : Θ(twist, hβ, hs) →L[ℂ] W(β, s) := C.comp Θ(twist, hβ, hs).subtypeL
+  obtain ⟨R, hR, hR₀⟩ := exists_factor_of_core_norm_bound D c R₀ hM hbound
+  obtain ⟨hNR, htraceR⟩ := htrace R
+  refine ⟨R, ⟨_, hNR⟩, hR, htraceR.trans (mul_le_mul_of_nonneg_right hR hK), hR₀, rfl, ?_⟩
+  intro R' hR'
+  have hEq (v : Θ(twist, hβ, hs)) : R' (c v) = R (c v) :=
+    hcore.induction (fun d hd ↦ (hR' ⟨d, hd⟩).trans (hR₀ ⟨d, hd⟩).symm)
+      (isClosed_eq (R'.continuous.comp c.continuous) (R.continuous.comp c.continuous)) v
+  apply ContinuousLinearMap.ext
+  intro v
+  have hv : (J v : W(β, s)) = (I.comp Pγ - Pβ.comp I) v := DFunLike.congr_fun hJ v
+  change R' (C ((I.comp Pγ - Pβ.comp I) v)) = R (C ((I.comp Pγ - Pβ.comp I) v))
+  rw [← hv]
+  exact hEq (J v)
 
 /-- The weighted strip of half-width `β` maps contractively to the order-zero
 line of exponent `β` by keeping the same representatives. -/
@@ -5852,6 +5970,155 @@ theorem exists_modulatedCutoff_widthLift {β γ s R ε : ℝ}
     simpa only [ENNReal.toReal_mul, ENNReal.toReal_ofReal (Real.exp_pos _).le] using
       ENNReal.toReal_mono hfin hr'
   exact ⟨A.mkContinuous _ hbound, A.mkContinuous_norm_le (Real.exp_pos _).le hbound, hL₀⟩
+
+private theorem mixedWidth_bareTrace_assemble {X Y : Type*}
+    [NormedAddCommGroup X] [InnerProductSpace ℂ X] [CompleteSpace X]
+    [NormedAddCommGroup Y] [InnerProductSpace ℂ Y] [CompleteSpace Y]
+    (I : X →L[ℂ] Y) (L : Y →L[ℂ] X) (hI : Injective I)
+    (Cγ Pγ Aγ : X →L[ℂ] X) (Cβ Pβ Aβ B : Y →L[ℂ] Y)
+    (hγ : IsNuclearOperator (Cγ * Pγ)) (hβ : IsNuclearOperator (Cβ * Pβ))
+    (hIC : I.comp Cγ = Cβ.comp I)
+    (hIL : I.comp L = Aβ) (hLI : L.comp I = Aγ)
+    (hFloor : L.comp (Cβ.comp B) = L.comp Cβ) :
+    ∃ (hT : IsNuclearOperator ((L.comp (Cβ.comp B)).comp (I.comp Pγ - Pβ.comp I)))
+      (hTγ : IsNuclearOperator (Aγ * (Cγ * Pγ))) (hTβ : IsNuclearOperator (Aβ * (Cβ * Pβ))),
+      hilbertTrace ⟨_, hT⟩ = hilbertTrace ⟨_, hTγ⟩ - hilbertTrace ⟨_, hTβ⟩ := by
+  let Tγ : nuclearEndomorphisms X := ⟨Cγ * Pγ, hγ⟩
+  let Tβ : nuclearEndomorphisms Y := ⟨Cβ * Pβ, hβ⟩
+  let Sγ : nuclearEndomorphisms X := ⟨Aγ * Tγ.val, mul_mem_nuclearEndomorphisms_left Aγ Tγ⟩
+  let Sβ : nuclearEndomorphisms Y := ⟨Aβ * Tβ.val, mul_mem_nuclearEndomorphisms_left Aβ Tβ⟩
+  let K := L.comp Tβ.val
+  have hK : IsNuclearOperator K := mixedWidth_nuclear_postcomp Tβ.property L
+  let Bγ : nuclearEndomorphisms X := ⟨K.comp I, (isNuclearOperator_factor_comps I hI K hK).1⟩
+  have hSβ : Sβ.val = I.comp K := by
+    change Aβ.comp Tβ.val = I.comp (L.comp Tβ.val)
+    rw [← ContinuousLinearMap.comp_assoc, hIL]
+  have hTraceβ : hilbertTrace Bγ = hilbertTrace Sβ := by
+    let Sβ' : nuclearEndomorphisms Y := ⟨I.comp K, (isNuclearOperator_factor_comps I hI K hK).2⟩
+    have h : Sβ' = Sβ := Subtype.ext hSβ.symm
+    rw [← h, hilbertTrace_eq_nuclearTrace, hilbertTrace_eq_nuclearTrace]
+    exact nuclearTrace_factor_comps hilbert_approximationProperty
+      hilbert_approximationProperty I hI K hK
+  have hT : (Sγ - Bγ).val = (L.comp (Cβ.comp B)).comp (I.comp Pγ - Pβ.comp I) := by
+    rw [hFloor]
+    change Aγ.comp (Cγ.comp Pγ) - (L.comp (Cβ.comp Pβ)).comp I =
+      (L.comp Cβ).comp (I.comp Pγ - Pβ.comp I)
+    ext x
+    simp only [ContinuousLinearMap.comp_apply, sub_apply, map_sub]
+    have hICx := DFunLike.congr_fun hIC (Pγ x)
+    change I (Cγ (Pγ x)) = Cβ (I (Pγ x)) at hICx
+    have hA : Aγ (Cγ (Pγ x)) = L (Cβ (I (Pγ x))) :=
+      (DFunLike.congr_fun hLI (Cγ (Pγ x))).symm.trans (congrArg L hICx)
+    rw [hA]
+
+  refine ⟨hT ▸ (Sγ - Bγ).property, Sγ.property, Sβ.property, ?_⟩
+  have hEq : (⟨_, hT ▸ (Sγ - Bγ).property⟩ : nuclearEndomorphisms X) = Sγ - Bγ :=
+    Subtype.ext hT.symm
+  rw [hEq]
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := X)
+  rw [← htr, map_sub, htr, htr, hTraceβ]
+
+set_option maxHeartbeats 1000000 in
+/-- Paper: (12.5.1.4), p. 520. The bare mixed-width term observed through a
+compact aperture and a bounded physical mask has the difference of the
+observed strip traces. The support hypothesis excludes the source floor
+transition from every convolution input that can contribute. -/
+theorem exists_maskedCutoff_bare_mixedWidthTrace
+    (twist : ℝ) {β γ s R ε : ℝ} (hβ : 0 ≤ β) (hβγ : β ≤ γ) (hs : 0 ≤ s)
+    (φ : BruhatCompactSupport C[F])
+    (I : W[F; γ, s] →L[ℂ] W[F; β, s])
+    (hI : ∀ v, (I v : C[F] → ℂ) =ᵐ[ν[F; β, s]] (v : C[F] → ℂ))
+    {ρ u b : C[F] → ℝ} (hρ : IsModulatedCutoff m[F] R ε ρ)
+    (hu : Measurable u) (hub : ∀ x, |u x| ≤ 1)
+    (hb : Measurable b) (hbb : ∀ x, |b x| ≤ 1)
+    (hsep : ∀ x y, φ.val y ≠ 0 → u x * ρ x ≠ 0 → b (y⁻¹ * x) = 1) :
+    let hγ := hβ.trans hβγ
+    let Pβ : W[F; β, s] →L[ℂ] W[F; β, s] := spectralProjection (F := F) twist hβ hs
+    let Pγ : W[F; γ, s] →L[ℂ] W[F; γ, s] := spectralProjection (F := F) twist hγ hs
+    let Cβ : W[F; β, s] →L[ℂ] W[F; β, s] :=
+      hardySobolevTestAction μ[F] m[F] (-β) β s (neg_le_self hβ) hs φ
+    let Cγ : W[F; γ, s] →L[ℂ] W[F; γ, s] :=
+      hardySobolevTestAction μ[F] m[F] (-γ) γ s (neg_le_self hγ) hs φ
+    let A (a : ℝ) : W[F; a, s] →L[ℂ] W[F; a, s] :=
+      (lpCutoffMultiplier ν[F; a, s] u hu hub).comp (modulatedCutoffOperator m[F] ν[F; a, s] hρ)
+    let B : W[F; β, s] →L[ℂ] W[F; β, s] := lpCutoffMultiplier ν[F; β, s] b hb hbb
+    ∃ (L : W[F; β, s] →L[ℂ] W[F; γ, s])
+      (T Tγ : nuclearEndomorphisms (W[F; γ, s])) (Tβ : nuclearEndomorphisms (W[F; β, s])),
+      (∀ v, (L v : C[F] → ℂ) =ᵐ[ν[F; γ, s]] fun x ↦ ((u x * ρ x : ℝ) : ℂ) * v x) ∧
+      T.val = (L.comp (Cβ.comp B)).comp (I.comp Pγ - Pβ.comp I) ∧
+      Tγ.val = (A γ).comp (Cγ.comp Pγ) ∧
+      Tβ.val = (A β).comp (Cβ.comp Pβ) ∧
+      hilbertTrace T = hilbertTrace Tγ - hilbertTrace Tβ := by
+  intro hγ Pβ Pγ Cβ Cγ A B
+  obtain ⟨Lρ, -, hLρ⟩ := exists_modulatedCutoff_widthLift (F := F) (s := s) hβ hβγ hρ
+  let L : W[F; β, s] →L[ℂ] W[F; γ, s] := (lpCutoffMultiplier ν[F; γ, s] u hu hub).comp Lρ
+  have hL (v : W[F; β, s]) : (L v : C[F] → ℂ) =ᵐ[ν[F; γ, s]]
+      fun x ↦ ((u x * ρ x : ℝ) : ℂ) * v x := by
+    filter_upwards [lpCutoffMultiplier_apply ν[F; γ, s] u hu hub (Lρ v), hLρ v]
+      with x h₁ h₂
+    change (lpCutoffMultiplier ν[F; γ, s] u hu hub (Lρ v) : C[F] → ℂ) x = _
+    rw [h₁, h₂, Complex.ofReal_mul, mul_assoc]
+  have hAc (a c : ℝ) : ν[F; a, s] ≪ ν[F; c, s] :=
+    (widthMeasure_haar_ac (F := F) a s).1.trans (widthMeasure_haar_ac (F := F) c s).2
+  have hInject : Injective I := by
+    intro v w heq
+    apply Lp.ext
+    have hv := hI v
+    rw [heq] at hv
+    exact (hAc γ β).ae_eq (hv.symm.trans (hI w))
+  have hA (a : ℝ) (v : W[F; a, s]) : (A a v : C[F] → ℂ) =ᵐ[ν[F; a, s]]
+      fun x ↦ ((u x * ρ x : ℝ) : ℂ) * v x := by
+    filter_upwards [lpCutoffMultiplier_apply ν[F; a, s] u hu hub
+      (modulatedCutoffOperator m[F] ν[F; a, s] hρ v),
+      modulatedCutoffOperator_apply m[F] ν[F; a, s] hρ v] with x h₁ h₂
+    change (lpCutoffMultiplier ν[F; a, s] u hu hub
+      (modulatedCutoffOperator m[F] ν[F; a, s] hρ v) : C[F] → ℂ) x = _
+    rw [h₁, h₂, Complex.ofReal_mul, mul_assoc]
+  have hIL : I.comp L = A β := by
+    apply ContinuousLinearMap.ext
+    intro v
+    change I (L v) = A β v
+    exact Lp.ext ((hI (L v)).trans (((hAc β γ).ae_eq (hL v)).trans (hA β v).symm))
+  have hLI : L.comp I = A γ := by
+    apply ContinuousLinearMap.ext
+    intro v
+    change L (I v) = A γ v
+    apply Lp.ext
+    filter_upwards [hL (I v), (hAc γ β).ae_eq (hI v), hA γ v] with x h₁ h₂ h₃
+    rw [h₁, h₂, h₃]
+  have hBdiff (v : W[F; β, s]) : ((1 - B) v : C[F] → ℂ) =ᵐ[ν[F; β, s]]
+      fun x ↦ ((1 - b x : ℝ) : ℂ) * v x := by
+    filter_upwards [lpCutoffMultiplier_apply ν[F; β, s] b hb hbb v,
+      Lp.coeFn_sub v (B v)] with x hx hz
+    change (v - B v) x = _
+    rw [hz, Pi.sub_apply, hx, Complex.ofReal_sub, Complex.ofReal_one, sub_mul, one_mul]
+  have hzero : ((A β).comp Cβ).comp (1 - B) = 0 := by
+    apply twoGate_convolution_zero_of_support hβ hs φ _ _ (fun x ↦ u x * ρ x)
+      (fun x ↦ 1 - b x) (hA β) hBdiff
+    intro x y hy
+    by_cases hx : u x * ρ x = 0
+    · rw [hx, zero_mul]
+    · rw [hsep x y hy hx, sub_self, mul_zero]
+  have hFloor : L.comp (Cβ.comp B) = L.comp Cβ := by
+    apply ContinuousLinearMap.ext
+    intro v
+    apply hInject
+    change I (L (Cβ (B v))) = I (L (Cβ v))
+    have hIL' (w : W[F; β, s]) : I (L w) = A β w := DFunLike.congr_fun hIL w
+    rw [hIL', hIL']
+    have hzero' := DFunLike.congr_fun hzero v
+    change A β (Cβ (v - B v)) = 0 at hzero'
+    rw [map_sub, map_sub, sub_eq_zero] at hzero'
+    exact hzero'.symm
+  have hIC : I.comp Cγ = Cβ.comp I :=
+    ContinuousLinearMap.ext (widthTransport_conv hβ hγ hs I hI φ)
+  have hnγ : IsNuclearOperator (Cγ * Pγ) := (kernelLocalization_nuclear_iff hγ hs _).mp
+    (stripTestAction_spectralProjection_has_projectiveKernel twist hγ hs φ)
+  have hnβ : IsNuclearOperator (Cβ * Pβ) := (kernelLocalization_nuclear_iff hβ hs _).mp
+    (stripTestAction_spectralProjection_has_projectiveKernel twist hβ hs φ)
+  obtain ⟨hT, hTγ, hTβ, hTr⟩ := mixedWidth_bareTrace_assemble I L hInject
+    Cγ Pγ (A γ) Cβ Pβ (A β) B hnγ hnβ hIC hIL hLI hFloor
+  exact ⟨L, ⟨_, hT⟩, ⟨_, hTγ⟩, ⟨_, hTβ⟩, hL, rfl, rfl, rfl, hTr⟩
 
 /-- A bounded return map makes the compressed dense-intertwiner trace products equal. -/
 theorem hilbertTrace_leftMul_transfer_of_denseRange
