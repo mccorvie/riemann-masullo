@@ -2946,7 +2946,7 @@ private theorem sLocalOrbitalIndex_enumerable_or_empty_uniformizer
 
 /-- Paper: Theorem 7.3.1.6(2), p. 345.
 Primary pole centers on one norm component form a countable set. -/
-private theorem sLocalOrbitalIndex_enumerable_or_empty_countable_centers
+theorem sLocalOrbitalIndex_enumerable_or_empty_countable_centers
     {F : Type*} [Field F] [NumberField F]
     {S : Finset (HeightOneSpectrum (𝓞 F))} (p : (HeightOneSpectrum (𝓞 ℚ))) (ω : PontryaginDual (((sIdeleQuotientNorm F S)).ker)) :
     Countable {c : (QuasiCharacter (SIdeleQuotient F S)) // (normOneRestriction (sIdeleQuotientNorm F S) c = (⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ).comp ω) ∧
@@ -3035,7 +3035,7 @@ private theorem sLocalOrbitalIndex_enumerable_or_empty_periodic
 /-- Paper: Theorem 7.3.1.6(2), p. 345.
 Every primary pole has infinitely many distinct primary poles on the same component,
 obtained by imaginary twists preserving one contributing finite place. -/
-private theorem sLocalOrbitalIndex_enumerable_or_empty_infinite_centers
+theorem sLocalOrbitalIndex_enumerable_or_empty_infinite_centers
     {F : Type*} [Field F] [NumberField F]
     {S : Finset (HeightOneSpectrum (𝓞 F))} (p : (HeightOneSpectrum (𝓞 ℚ))) (ω : PontryaginDual (((sIdeleQuotientNorm F S)).ker)) (c : (QuasiCharacter (SIdeleQuotient F S)))
     (hc : (normOneRestriction (sIdeleQuotientNorm F S) c = (⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ).comp ω) ∧ 0 < sLocalFinitePoleMultiplicity ((sLocalPrimaryPlaces S p)) c) :

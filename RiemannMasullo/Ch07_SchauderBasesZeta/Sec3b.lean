@@ -12800,4 +12800,839 @@ theorem sLocalPWOrbital_biorthogonal_growth_trivial {S₀ : Finset V} (hST : S �
 
 end TrivialCharacter
 
+section PolarFamily
+
+/-! ### Theorem 7.3.3.4 for the polar family: exactly under polynomial Laurent growth
+
+Theorem 7.3.3.4 has two families of functionals, the principal parts (7.3.3.7) and the Fourier
+jets (7.3.3.8). The polar functionals at a center `c`, divided by the leading Laurent
+coefficient `coeff(c, 0)` of the correcting factor `ρ_T`, are a unit triangular combination of
+the Fourier jets at `c` divided by factorials. The entries of the combination are the
+lower-to-leading Laurent ratios `coeff(c, k) / coeff(c, 0)`. The Fourier jets range over all
+rapidly decreasing sequences.
+
+* `LaurentRatioGrowth`: these ratios grow at most polynomially in the height of the pole.
+* `laurentRatioGrowth_of_otherEuler`: the growth follows from polynomial bounds on the Euler
+  factors at the places of `T` outside the fibre above `p`.
+* `sLocalPWOrbital_polarBases_of_growth`: under the growth, the conclusion of
+  `sLocalPWOrbital_bases` holds for the polar family.
+* `sLocalPWOrbital_polarBases_singlePrime`: the polar family when every finite place of `T`
+  lies above `p`, with no further hypothesis.
+* `sLocalPWOrbital_polarBases_laurent_bound`: a polar Schauder basis of the primary orbital
+  quotient for one enumeration forces the growth.
+* `sLocalPWOrbital_polarBases_iff_growth`: the polar family holds exactly under the growth.
+
+The Fourier family needs none of this (`sLocalPWOrbital_bases_fourierJet`, #7907). This section
+does not change `sLocalPWOrbital_bases`, which still rests on the recorded gap
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima` (#7336).
+Proof text taken from earlier in this file, or from `Sec3a.lean`, is copied under names that
+start with `polarFamily_`. The section opens `Classical` and declares again the local notations of the PW sections. -/
+
+open Classical
+
+local notation "Vℚ" => HeightOneSpectrum (𝓞 ℚ)
+local notation "Rₚ(" p ", " ω ")" => sLocalPrimaryOrbitalSubmodule (F := F) (S := T) p ω
+local notation "Qₚ(" p ", " ω ")" => SLocalPrimaryOrbitalQuotient (F := F) (S := T) p ω
+local notation "Iₚ(" p ", " ω ")" => SLocalOrbitalIndex (F := F) (S := T)
+  (sLocalPrimaryPlaces (F := F) T p) ω
+local notation "PVₚ(" p ", " ω ")" =>
+  PV((sLocalPrimaryPlaces_subset (F := F) T p), ω)
+local notation "Rₚ₀(" p ", " ω ")" =>
+  (((Z₀(T)).map (q(T, ω))).map (PVₚ(p, ω)))
+local notation "absPW(" h ", " b ", " ω ")" => sLocalAbsolutePW h b (Z₀(_)) ω
+local notation "invPW(" h ", " b ", " ω ")" => sLocalInvariantPW h b (Z₀(_)) ω
+
+/-! #### Sufficiency: the Laurent growth gives the polar bases -/
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363.
+At the repeated selected poles of the primary fibre, the ratio of each lower Laurent
+coefficient of the correcting factor `ρ_T` to its leading coefficient is bounded by a
+polynomial in the height of the pole, measured through the section `τ` of the norm.
+Reconstruction: the paper does not state this. It is the project's formulation of what the
+change of coefficients on p. 349 needs at the stage `T`. It is the analogue of the hypothesis
+of `sLocalPolarOrbital_bases_of_laurent_bounds` for Theorem 7.3.1.6 (I230), and the conclusion
+of the private `sLocalPWOrbital_bases_bounded_interpolation_laurent_growth`. It is not known
+whether it is what the author intends. `sLocalPWOrbital_polarBases_iff_growth` shows that it
+is equivalent to the polar half of Theorem 7.3.3.4(1)–(2). -/
+def LaurentRatioGrowth (p : Vℚ) (χ : PontryaginDual J₁(T)) (τ : ℝ≥0ˣ →ₜ* J(T)) : Prop :=
+  let coeff (c : QuasiCharacter J(T)) (k : ℕ) := complexResidue (fun z : ℂ ↦
+    sLocalRhoFactor (quasiCharacterNormTwist (m(T)) (isProperMap_sIdeleQuotientNorm F T).continuous c z) *
+      z ^ ((sLocalRhoPoleOrder c : ℤ) - (k : ℤ) - 1)) 0
+  ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), j.val.2 ≠ 0 →
+    ‖coeff j.val.1 j.val.2 / coeff j.val.1 0‖ ≤
+      C * (1 + ‖(existsUnique_complexPower (j.val.1.comp τ)).exists.choose‖) ^ d
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363.
+A copy of the proof of `sLocalPWOrbital_bases_bounded_interpolation_laurent_growth`. The bound
+on the Euler factors at the places of `T` outside the fibre above `p`, which the original takes
+from `…_laurent_other_prime`, is the hypothesis `hother` here. The places above `p` and the
+archimedean factor are handled as there, by `…_laurent_primary` and `…_laurent_cleared`. -/
+private theorem polarFamily_laurent_growth (p : Vℚ) (χ : PontryaginDual J₁(T))
+    (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T)))
+    (hother : ∀ v : T, v.val ∉ sLocalPrimaryPlaces T p →
+      ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), j.val.2 ≠ 0 →
+        ‖finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)‖ ≤
+          C * (1 + ‖(existsUnique_complexPower (j.val.1.comp τ)).exists.choose‖) ^ d) :
+    LaurentRatioGrowth p χ τ := by
+  let W (j : Iₚ(p, χ)) := 1 + ‖(existsUnique_complexPower (j.val.1.comp τ)).exists.choose‖
+  let E (j : Iₚ(p, χ)) (v : T) := finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+  let b (j : Iₚ(p, χ)) (v : T) := if E j v = 0 then 0 else 1 - E j v
+  let L (v : T) : ℂ := -(Real.log (v.val.asIdeal.absNorm : ℝ) : ℂ)
+  let D (j : Iₚ(p, χ)) (z : ℂ) := ∏ v : T, (1 + b j v * (Complex.exp (L v * z) - 1))
+  have hW (j : Iₚ(p, χ)) : 1 ≤ W j := le_add_of_nonneg_right (norm_nonneg _)
+  have place (v : T) : ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), j.val.2 ≠ 0 →
+      ‖E j v‖ ≤ C * W j ^ d := by
+    by_cases hv : v.val ∈ sLocalPrimaryPlaces T p
+    · obtain ⟨C, hC⟩ := sLocalPWOrbital_bases_bounded_interpolation_laurent_primary p χ v hv
+      exact ⟨0, max C 0, le_max_right _ _, fun j _ ↦ by simpa using (hC j).trans (le_max_left C 0)⟩
+    · exact hother v hv
+  choose d C hC hE using place
+  let n := Finset.univ.sup d
+  let B := 1 + ∑ v, C v
+  let M := 1 + ∑ v, ‖L v‖
+  have hB : 1 ≤ B := le_add_of_nonneg_right (Finset.sum_nonneg fun v _ ↦ hC v)
+  have hM : 1 ≤ M := le_add_of_nonneg_right (Finset.sum_nonneg fun _ _ ↦ norm_nonneg _)
+  obtain ⟨R, hR, e, A, hA, hreg⟩ :=
+    sLocalPWOrbital_bases_bounded_interpolation_laurent_cleared p χ τ hτ
+  let q := max R⁻¹ (4 * M * B)
+  have hq : 1 ≤ q := (show 1 ≤ 4 * M * B by nlinarith [one_le_mul_of_one_le_of_one_le hM hB]).trans
+    (le_max_right _ _)
+  let N := Fintype.card T
+  refine ⟨e + n * N, A * 2 ^ N * q ^ N, by positivity, fun j hj ↦ ?_⟩
+  obtain ⟨G, hG, hGe, hGb⟩ := hreg j
+  let H := W j ^ n
+  have hH : 1 ≤ H := one_le_pow₀ (hW j)
+  let r := (q * H)⁻¹
+  have hq0 : 0 < q := zero_lt_one.trans_le hq
+  have hr : 0 < r := inv_pos.mpr (mul_pos hq0 (zero_lt_one.trans_le hH))
+  have hrR : r ≤ R := (inv_le_comm₀ (by positivity : 0 < q * H) hR).mpr
+    ((le_max_left _ _).trans (le_mul_of_one_le_right hq0.le hH))
+  have hdisk := sLocalPWOrbital_bases_bounded_interpolation_laurent_disk (b j) L M (B * H) r
+    hM (one_le_mul_of_one_le_of_one_le hB hH)
+    (fun v ↦ (Finset.single_le_sum (fun w _ ↦ norm_nonneg (L w)) (Finset.mem_univ v)).trans
+      (le_add_of_nonneg_left zero_le_one))
+    (fun v ↦ by
+      have hev := hE v j hj
+      have hv : C v ≤ ∑ w, C w := Finset.single_le_sum (fun w _ ↦ hC w) (Finset.mem_univ v)
+      have hpow : W j ^ d v ≤ H := pow_le_pow_right₀ (hW j) (Finset.le_sup (Finset.mem_univ v))
+      have hterm : ‖E j v‖ ≤ (∑ w, C w) * H := hev.trans (mul_le_mul hv hpow (by positivity) (Finset.sum_nonneg fun w _ ↦ hC w))
+      dsimp only [b]
+      split
+      · simpa using (zero_le_one.trans (one_le_mul_of_one_le_of_one_le hB hH))
+      · rw [show B * H = H + (∑ w, C w) * H by simp [B, add_mul]]
+        exact (norm_sub_le _ _).trans (add_le_add (norm_one.trans_le hH) hterm))
+    (by
+      apply inv_anti₀ (by positivity : 0 < 4 * M * (B * H))
+      rw [← mul_assoc]
+      exact mul_le_mul_of_nonneg_right (le_max_right _ _) (by positivity))
+  have hD0 : D j 0 = 1 := by simp [D]
+  have hGD : AnalyticOnNhd ℂ (G / D j) (Metric.closedBall 0 r) := by
+    intro z hz
+    exact (hG z (Metric.closedBall_subset_closedBall hrR hz)).div
+      (Finset.univ.analyticAt_fun_prod (fun v _ ↦ by fun_prop)) (hdisk z hz).1
+  have hnear := Metric.closedBall_mem_nhds (0 : ℂ) hr
+  have heq : G / D j =ᶠ[𝓝[≠] (0 : ℂ)] fun z ↦ z ^ sLocalRhoPoleOrder j.val.1 *
+      sLocalRhoFactor (quasiCharacterNormTwist (m(T)) (isProperMap_sIdeleQuotientNorm F T).continuous j.val.1 z) := by
+    filter_upwards [hGe, nhdsWithin_le_nhds hnear] with z he hz
+    exact (congrArg (· / D j z) he).trans (mul_div_cancel_right₀ _ (hdisk z hz).1)
+  have hg := sLocalPWOrbital_bases_bounded_interpolation_laurent_cauchy _ (G / D j) _ j.val.2 r
+    (A * W j ^ e * 2 ^ N) hr hGD heq (fun z hz ↦ by
+      simp only [Pi.div_apply, hD0, div_one]
+      rw [div_right_comm, div_eq_mul_inv _ (D j z), norm_mul]
+      exact mul_le_mul (hGb z (Metric.closedBall_subset_closedBall hrR (Metric.sphere_subset_closedBall hz)))
+        (hdisk z (Metric.sphere_subset_closedBall hz)).2 (norm_nonneg _) (by positivity))
+  have hk : j.val.2 ≤ N := j.property.2.le.trans (Finset.card_le_univ _)
+  refine hg.trans ?_
+  rw [div_eq_mul_inv, ← inv_pow, inv_inv]
+  calc
+    _ ≤ (A * W j ^ e * 2 ^ N) * (q * H) ^ N := by
+      exact mul_le_mul_of_nonneg_left (pow_le_pow_right₀ (one_le_mul_of_one_le_of_one_le hq hH) hk) (by positivity)
+    _ = _ := by dsimp only [H]; rw [mul_pow, pow_add, pow_mul]; ring
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363.
+The Laurent growth `LaurentRatioGrowth` follows from a polynomial bound, at the repeated
+selected poles, on the Euler factor of each place of `T` outside the fibre above `p`. The
+places above `p` and the archimedean factor need no hypothesis.
+Reconstruction: the paper does not state this. The hypothesis is the project's formulation of
+the bound that the change of coefficients on p. 349 needs, as in
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift`. It is not known
+whether it is what the author intends. Without the hypothesis, the bound rests on the recorded
+gap `…_laurent_other_prime_shift_minima` (#7336). -/
+theorem laurentRatioGrowth_of_otherEuler (p : Vℚ) (χ : PontryaginDual J₁(T))
+    (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T)))
+    (hother : ∀ v : T, v.val ∉ sLocalPrimaryPlaces T p →
+      ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), j.val.2 ≠ 0 →
+        ‖finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)‖ ≤
+          C * (1 + ‖(existsUnique_complexPower (j.val.1.comp τ)).exists.choose‖) ^ d) :
+    LaurentRatioGrowth p χ τ :=
+  polarFamily_laurent_growth p χ τ hτ hother
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363. The change of coordinates between the families
+(7.3.3.7) and (7.3.3.8).
+A copy of the `row` identity in the proof of the private
+`sLocalPWOrbital_bases_bounded_interpolation`, as a statement of its own. The polar
+functionals, divided by the leading Laurent coefficient of `ρ_T`, are a unit triangular
+combination of the factorial-normalized Fourier jets at the same center, with entries the
+lower-to-leading Laurent ratios. -/
+private theorem polarFamily_rows (p : Vℚ)
+    (χ : PontryaginDual J₁(T)) :
+    let coeff (c : QuasiCharacter J(T)) (k : ℕ) := complexResidue (fun z : ℂ ↦
+      sLocalRhoFactor (quasiCharacterNormTwist (m(T)) (isProperMap_sIdeleQuotientNorm F T).continuous c z) *
+        z ^ ((sLocalRhoPoleOrder c : ℤ) - (k : ℤ) - 1)) 0
+    ∃ (prev : Iₚ(p, χ) → ℕ → Iₚ(p, χ)) (jet P : Iₚ(p, χ) → Θ(T, χ) →ₗ[ℂ] ℂ)
+      (A : Iₚ(p, χ) → ℕ → ℂ),
+      (∀ j k, (prev j k).val = (j.val.1, j.val.2 - (k + 1))) ∧
+      (∀ j x, jet j x = sLocalOrbitalFourierJet j x / (j.val.2.factorial : ℂ)) ∧
+      (∀ j x, P j x = sLocalOrbitalPrincipalPart j x / coeff j.val.1 0) ∧
+      (∀ j : Iₚ(p, χ), coeff j.val.1 0 ≠ 0) ∧
+      (∀ j k, A j k = coeff j.val.1 (k + 1) / coeff j.val.1 0) ∧
+      ∀ j x, P j x = jet j x + ∑ k ∈ Finset.range j.val.2, A j k * jet (prev j k) x := by
+  intro coeff₀
+  classical
+  let I := Iₚ(p, χ)
+  let rank (j : I) := j.val.2
+  let jet (j : I) : Θ(T, χ) →ₗ[ℂ] ℂ :=
+    ((rank j).factorial : ℂ)⁻¹ • (sLocalOrbitalFourierJet j).toLinearMap
+  have jet_apply (j : I) (x : Θ(T, χ)) :
+      jet j x = sLocalOrbitalFourierJet j x / ((rank j).factorial : ℂ) := by
+    exact (div_eq_inv_mul ..).symm
+  let twist := quasiCharacterNormTwist (m(T)) (isProperMap_sIdeleQuotientNorm F T).continuous
+  let coeff (j : I) (k : ℕ) := complexResidue (fun z : ℂ ↦ sLocalRhoFactor (twist j.val.1 z) *
+    z ^ ((sLocalRhoPoleOrder j.val.1 : ℤ) - (k : ℤ) - 1)) 0
+  have hlead (j : I) : coeff j 0 ≠ 0 := (sLocalPWOrbital_bases_bounded_interpolation_leading p χ j 0).1
+  let prev (j : I) (k : ℕ) : I := ⟨(j.val.1, rank j - (k+1)), j.property.1,
+    (Nat.sub_le _ _).trans_lt j.property.2⟩
+  let P (j : I) := (coeff j 0)⁻¹ • (sLocalOrbitalPrincipalPart j).toLinearMap
+  have hP (j : I) (x : Θ(T, χ)) : P j x = sLocalOrbitalPrincipalPart j x / coeff j 0 := by
+    exact (div_eq_inv_mul ..).symm
+  let A (j : I) (k : ℕ) := coeff j (k + 1) / coeff j 0
+  have row (j : I) (x : Θ(T, χ)) :
+      P j x = jet j x + ∑ k ∈ Finset.range (rank j), A j k * jet (prev j k) x := by
+    obtain ⟨f, rfl⟩ := (sLocalHomogeneousAdelicThetaLinearMap F T χ).ker.mkQ_surjective x
+    have hle : rank j < sLocalRhoPoleOrder j.val.1 := j.property.2.trans_le (by
+      rw [sLocalRhoPoleOrder_eq_card_polePlaces]
+      exact (Finset.card_filter_le _ _).trans (Nat.le_add_left _ _))
+    have he : sLocalOrbitalPrincipalPart j (q(T, χ) f) =
+        sLocalPrincipalPartCoeff j.val.1 (sLocalRhoPoleOrder j.val.1 - rank j) f := rfl
+    let H (i : I) (z : ℂ) := sLocalIdelicZFunction (sAdeleSchwartzFourier f)
+      (dualQuasiCharacter (m(T)) (isProperMap_sIdeleQuotientNorm F T).continuous (twist i.val.1 z))
+    have hJ (i : I) : sLocalOrbitalFourierJet i (q(T, χ) f) = iteratedDeriv (rank i) (H i) 0 :=
+      sLocalOrbitalFourierJet_mk i f
+    rw [hP, he]
+    by_cases hr : rank j = 0
+    · rw [hr, Nat.sub_zero, Finset.sum_range_zero, add_zero, jet_apply,
+        (sLocalPWOrbital_bases_bounded_interpolation_leading p χ j f).2, hr]
+      rw [hJ]
+      rw [hr, iteratedDeriv_zero]
+      change coeff j 0 * H j 0 / coeff j 0 = H j 0 / _
+      rw [mul_div_cancel_left₀ _ (hlead j)]
+      simp
+    · have hsub : sLocalRhoPoleOrder j.val.1 - (sLocalRhoPoleOrder j.val.1 - rank j) = rank j := by omega
+      rw [sLocalPrincipalPartCoeff_lower_formula _ _ _ (by omega), hsub, Finset.sum_range_succ',
+        add_div, Finset.sum_div, add_comm]
+      congr 1
+      · rw [jet_apply, hJ, Nat.sub_zero]
+        exact mul_div_cancel_left₀ _ (hlead j)
+      · apply Finset.sum_congr rfl
+        intro k _
+        rw [jet_apply, hJ]
+        exact mul_div_right_comm ..
+  exact ⟨prev, jet, P, A, fun _ _ ↦ rfl, jet_apply, hP, hlead, fun _ _ ↦ rfl, row⟩
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363.
+A copy of the polar branch (`L = sLocalOrbitalPrincipalPart`) of the private
+`sLocalPWOrbital_bases_bounded_interpolation`. The Laurent growth is the hypothesis `hgrowth`
+in place of the call to `…_laurent_growth`, and the `row` identity is `polarFamily_rows`. The
+polar functionals divided by their leading Laurent coefficients are a unit triangular
+combination of the Fourier jets divided by factorials, whose entries grow polynomially by
+`hgrowth`. So they range over all rapidly decreasing sequences (`…_triangular`), and the masks
+argument gives bounded interpolation. -/
+private theorem polarFamily_bounded_interpolation (hST : S ⊆ T)
+    (p : Vℚ) (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (χ : PontryaginDual J₁(T)) (hPic : PicTrivial)
+    (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T))) (hgrowth : LaurentRatioGrowth p χ τ)
+    (σ : ℕ ≃ Iₚ(p, χ)) (b : ℕ → ℂ)
+    (hb : b ∈ range (fun x : Θ(T, χ) ↦ fun i ↦ sLocalOrbitalPrincipalPart (σ i) x) ∨
+      ∃ n, b = Pi.single n 1) :
+    ∃ K : Set (Θ(T, χ)), Bornology.IsVonNBounded ℂ ((Rₚ(p, χ)).mkQ '' K) ∧ ∀ k : ℕ,
+      (fun i ↦ if i < k then b i else 0) ∈
+        closure ((fun x : Θ(T, χ) ↦ fun i ↦ sLocalOrbitalPrincipalPart (σ i) x) '' K) := by
+  classical
+  let L : Iₚ(p, χ) → StrongDual ℂ (Θ(T, χ)) := sLocalOrbitalPrincipalPart
+  let I := Iₚ(p, χ)
+  let rank (j : I) := j.val.2
+  let w (j : I) := 1 + ‖(existsUnique_complexPower (j.val.1.comp τ)).exists.choose‖
+  have hw (j : I) : 0 ≤ w j := by dsimp [w]; positivity
+  let rapid (a : I → ℂ) := ∀ N : ℕ, ∃ B : ℝ, ∀ j, ‖a j‖ * w j ^ N ≤ B
+  have hrange : ∃ scale : I → ℂ, (∀ j, scale j ≠ 0) ∧ ∀ a : I → ℂ,
+      (∃ x : Θ(T, χ), ∀ j, L j x / scale j = a j) ↔ rapid a := by
+    obtain ⟨prev, jet, P, A, hprev, hjet, hP, hlead, hA, row⟩ := polarFamily_rows (T := T) p χ
+    have hF (a : I → ℂ) : (∃ x, ∀ j, jet j x = a j) ↔ rapid a := by
+      simp only [hjet]
+      refine ⟨fun ⟨x, hx⟩ N ↦ ?_, sLocalPWOrbital_bases_bounded_interpolation_fourier_synthesis p χ τ hτ a⟩
+      simpa only [← hx] using sLocalPWOrbital_bases_bounded_interpolation_decay p χ τ hτ x N
+    obtain ⟨d, C, hC, hg⟩ := hgrowth
+    refine ⟨_, hlead, fun a ↦ ?_⟩
+    simp only [L, ← hP]
+    apply sLocalPWOrbital_bases_bounded_interpolation_triangular rank (Fintype.card T)
+      (fun j ↦ j.property.2.trans_le (Finset.card_le_univ _)) w hw prev
+      (fun j k hk ↦ by
+        change (prev j k).val.2 < j.val.2
+        rw [hprev]
+        change k < j.val.2 at hk
+        change j.val.2 - (k + 1) < j.val.2
+        omega)
+      (fun j k ↦ by
+        change 1 + ‖(existsUnique_complexPower ((prev j k).val.1.comp τ)).exists.choose‖ = _
+        rw [hprev])
+      jet P A row d C hC _ hF a
+    intro j k hk
+    let i : I := ⟨(j.val.1, k+1), j.property.1, (Nat.succ_le_of_lt hk).trans_lt j.property.2⟩
+    rw [hA]
+    exact hg i (Nat.succ_ne_zero _)
+  obtain ⟨s, hs, hfit⟩ := hrange
+  let v (j : I) := b (σ.symm j) / s j
+  have hv : rapid v := by
+    rcases hb with ⟨x, rfl⟩ | ⟨n, rfl⟩
+    · exact (hfit v).mp ⟨x, fun j ↦ by simp [v, L]⟩
+    · intro N
+      refine ⟨‖(1 : ℂ) / s (σ n)‖ * w (σ n) ^ N, fun j ↦ ?_⟩
+      by_cases hj : j = σ n
+      · subst j
+        simp [v]
+      · have hne : σ.symm j ≠ n := fun he ↦ hj (σ.symm_apply_eq.mp he)
+        rw [show v j = 0 by simp [v, Pi.single_apply, hne], norm_zero, zero_mul]
+        exact mul_nonneg (norm_nonneg _) (pow_nonneg (hw _) _)
+  have hPicT : Subsingleton (CommRing.Pic ((T : Set V).integer F)) :=
+    (picard_localization_exact F S T hST).choose_spec.2.2.1.subsingleton
+  have hker (n : ℕ) : Rₚ(p, χ) ≤ (L (σ n)).ker :=
+    sLocalOrbitalPrincipalPart_range_le_ker p χ _
+  let D (n : ℕ) : (Θ(T, χ) ⧸ Rₚ(p, χ)) →L[ℂ] ℂ := (Rₚ(p, χ)).liftQL (L (σ n)) (hker n)
+  have hQ := isFrechetTVS_quotient (sLocalHomogeneousThetaSpace_frechet χ) (Rₚ(p, χ))
+    (sLocalHomogeneousThetaPrincipalValue_isClosedEmbedding (sLocalPrimaryPlaces_subset T p) χ).isClosed_range
+  apply sLocalPWOrbital_bases_bounded_interpolation_masks (Q := (Θ(T, χ) ⧸ Rₚ(p, χ))) hQ
+    (Rₚ(p, χ)).mkQ (Rₚ(p, χ)).mkQ_surjective D _ b
+  · intro a
+    obtain ⟨x, hx⟩ := (hfit (fun j ↦ v j * a (σ.symm j))).mpr (by
+      intro N
+      obtain ⟨B, hB⟩ := hv N
+      refine ⟨B * ‖a‖, fun j ↦ ?_⟩
+      rw [norm_mul, mul_right_comm]
+      exact mul_le_mul (hB j) (a.norm_coe_le_norm _) (norm_nonneg _)
+        ((mul_nonneg (norm_nonneg _) (pow_nonneg (hw j) _)).trans (hB j)))
+    refine ⟨(Rₚ(p, χ)).mkQ x, fun n ↦ ?_⟩
+    have he := hx (σ n)
+    simp only [v, σ.symm_apply_apply] at he
+    change L (σ n) x = _
+    field_simp [hs] at he
+    simpa [mul_comm, mul_assoc, mul_left_comm] using he
+  · intro x y h
+    obtain ⟨z, hz⟩ := (Rₚ(p, χ)).mkQ_surjective (x - y)
+    apply sub_eq_zero.mp
+    rw [← hz]
+    apply (Submodule.Quotient.mk_eq_zero _).mpr
+    apply sLocalPWOrbital_bases_kernel p hp hPicT χ L (Or.inl rfl) z
+    intro j
+    obtain ⟨n, rfl⟩ := σ.surjective j
+    change D n ((Rₚ(p, χ)).mkQ z) = 0
+    rw [hz, map_sub]
+    exact sub_eq_zero.mpr (congrFun h n)
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363. Parts (1)–(2) for the polar family (7.3.3.7).
+Under the Laurent growth `LaurentRatioGrowth`, the conclusion of `sLocalPWOrbital_bases` holds
+with `L = sLocalOrbitalPrincipalPart`. For sufficiently large absolute or invariant levels,
+every enumeration of the polar functionals gives an ambient Schauder basis of the primary
+orbital quotient, an unconditional basis of the strong dual of the PW orbital quotient and an
+absolute basis of lifts. This is the PW-level analogue of
+`sLocalPolarOrbital_bases_of_laurent_bounds`. The proof is that of `sLocalPWOrbital_bases`,
+with the bounded interpolation of `polarFamily_bounded_interpolation`.
+Reconstruction: the hypothesis `LaurentRatioGrowth` is the project's formulation of what the
+change of coefficients on p. 349 needs. By `sLocalPWOrbital_polarBases_iff_growth` it asks for
+no more than the conclusion.
+Deviation: assumes the Laurent growth, as `sLocalPolarOrbital_bases_of_laurent_bounds` does
+for Theorem 7.3.1.6 (I230). Covers the polar family only. As in `sLocalPWOrbital_bases`, it
+uses the intersections from (7.3.3.18)–(7.3.3.19) and a nontrivial norm-one character. -/
+theorem sLocalPWOrbital_polarBases_of_growth {S₀ : Finset V} (hST : S ⊆ T) (_hT : T = S ∪ S₀)
+    (_hdis : Disjoint S S₀) (_hsat : IsSaturatedPlaceSet (F := F) S₀) (_hPic : PicTrivial)
+    (p : Vℚ) (_hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (_hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
+    (ω : PontryaginDual C₁) (hu : NormOneCharacterUnramifiedOutside ω S)
+    (χ : PontryaginDual J₁(T)) (_hχ : χ = descend(hST, ω, hu)) (_hω : ω ≠ 1)
+    (hgrowth : ∃ τ : ℝ≥0ˣ →ₜ* J(T), RightInverse τ (m(T)) ∧ LaurentRatioGrowth p χ τ) :
+    ∃ B : ℝ, 0 < B ∧ ∀ X Y : ℝ, B ≤ X → B ≤ Y → X ^ count(S) ≤ Y →
+      ∀ (W : Submodule ℂ (Θ(T, χ))), (W = absPW(hST, X, χ) ∨ W = invPW(hST, Y, χ)) →
+        ∀ (σ : ℕ ≃ Iₚ(p, χ)),
+          ∃ (d : ℕ → StrongDual ℂ (Qₚ(p, χ))) (e : ℕ → Qₚ(p, χ))
+            (dW : ℕ → StrongDual ℂ (SLocalPWOrbitalQuotient χ p W))
+            (eW : ℕ → SLocalPWOrbitalQuotient χ p W)
+            (ev : ℕ → StrongDual ℂ (StrongDual ℂ (SLocalPWOrbitalQuotient χ p W))),
+            (∀ n x, d n ((Rₚ(p, χ)).mkQ x) = sLocalOrbitalPrincipalPart (σ n) x) ∧
+            IsSchauderBasis e d ∧
+            (∀ n (x : W), dW n (((Rₚ₀(p, χ)).comap W.subtype).mkQ x) =
+              sLocalOrbitalPrincipalPart (σ n) x.val) ∧
+            (∀ n, ∃ x : W, ((Rₚ₀(p, χ)).comap W.subtype).mkQ x = eW n ∧
+              (Rₚ(p, χ)).mkQ x.val = e n) ∧
+            (∀ n ℓ, ev n ℓ = ℓ (eW n)) ∧
+            IsSchauderBasis dW ev ∧ SchauderBasis.IsUnconditional dW ev ∧
+            IsSchauderBasis eW dW ∧ SchauderBasis.IsAbsolute eW dW := by
+  obtain ⟨τ, hτ, hg⟩ := hgrowth
+  obtain ⟨B, hB, hlevel⟩ := sLocalPWOrbital_eventually_equiv hST _hT _hdis _hsat _hPic
+    p _hp _hp₀ ω hu χ _hχ _hω
+  refine ⟨B, hB, ?_⟩
+  intro X Y hX hY hXY W hW σ
+  let L : Iₚ(p, χ) → StrongDual ℂ (Θ(T, χ)) := sLocalOrbitalPrincipalPart
+  obtain ⟨A, hA⟩ := hlevel X Y hX hY hXY W hW
+  have hPicT : Subsingleton (CommRing.Pic ((T : Set V).integer F)) := by
+    obtain ⟨_, _, _, hsurj, _⟩ := picard_localization_exact F S T hST
+    exact hsurj.subsingleton
+  have hF : IsFrechetTVS (Qₚ(p, χ)) := isFrechetTVS_quotient (sLocalHomogeneousThetaSpace_frechet χ)
+    (Rₚ(p, χ)) (sLocalHomogeneousThetaPrincipalValue_isClosedEmbedding
+      (sLocalPrimaryPlaces_subset (F := F) T p) χ).isClosed_range
+  let : TopologicalSpace.MetrizableSpace (Qₚ(p, χ)) := hF.choose_spec.2.1
+  have : T2Space (Θ(T, χ) ⧸ Rₚ(p, χ)) := (inferInstance : T2Space (Qₚ(p, χ)))
+  have hN : IsNuclearTVS.{0} (Qₚ(p, χ)) :=
+    isNuclearTVS_quotient (sLocalHomogeneousThetaSpace_nuclear χ) (Rₚ(p, χ))
+  have ambient : ∃ (d : ℕ → StrongDual ℂ (Qₚ(p, χ))) (e : ℕ → Qₚ(p, χ)),
+      (∀ n x, d n ((Rₚ(p, χ)).mkQ x) = L (σ n) x) ∧ IsSchauderBasis e d := by
+    have hker (n : ℕ) : Rₚ(p, χ) ≤ (L (σ n)).ker := sLocalOrbitalPrincipalPart_range_le_ker p χ _
+    let d (n : ℕ) : StrongDual ℂ (Qₚ(p, χ)) := (Rₚ(p, χ)).liftQL (L (σ n)) (hker n)
+    have hd (n : ℕ) (x : Θ(T, χ)) : d n ((Rₚ(p, χ)).mkQ x) = L (σ n) x := rfl
+    have hsep : Injective (fun x : Qₚ(p, χ) ↦ fun n ↦ d n x) := by
+      intro x y heq
+      obtain ⟨z, hz⟩ := (Rₚ(p, χ)).mkQ_surjective (x - y)
+      apply sub_eq_zero.mp
+      rw [← hz]
+      apply (Submodule.Quotient.mk_eq_zero _).mpr
+      apply sLocalPWOrbital_bases_kernel p _hp hPicT χ L (Or.inl rfl) z
+      intro j
+      obtain ⟨n, rfl⟩ := σ.surjective j
+      rw [← hd, hz, map_sub]
+      exact sub_eq_zero.mpr (congrFun heq n)
+    let : PolynormableSpace ℂ (Qₚ(p, χ)) := hF.choose_spec.1
+    let : UniformSpace (Qₚ(p, χ)) := IsTopologicalAddGroup.rightUniformSpace _
+    let : IsUniformAddGroup (Qₚ(p, χ)) := isUniformAddGroup_of_addCommGroup
+    let : CompleteSpace (Qₚ(p, χ)) := hF.choose_spec.2.2
+    obtain ⟨e, he⟩ := sLocalPWOrbital_bases_reconstruct d hsep (by
+      intro b hb
+      have hb' : b ∈ range (fun z : Θ(T, χ) ↦ fun i ↦ sLocalOrbitalPrincipalPart (σ i) z) ∨
+          ∃ n, b = Pi.single n 1 := by
+        apply hb.imp _ id
+        rintro ⟨x, rfl⟩
+        obtain ⟨z, rfl⟩ := (Rₚ(p, χ)).mkQ_surjective x
+        exact ⟨z, rfl⟩
+      obtain ⟨K, hK, hfit⟩ := polarFamily_bounded_interpolation hST
+        p _hp χ _hPic τ hτ hg σ b hb'
+      have hc := isCompact_closure_of_isNuclearTVS _ hN hK
+      have hcont : Continuous (fun x : Qₚ(p, χ) ↦ fun n ↦ d n x) :=
+        continuous_pi (fun n ↦ (d n).continuous)
+      refine ⟨_, hc, fun k ↦ closure_minimal ?_ (hc.image hcont).isClosed (hfit k)⟩
+      rintro _ ⟨y, hy, rfl⟩
+      exact ⟨_, subset_closure ⟨y, hy, rfl⟩, rfl⟩)
+    exact ⟨d, e, hd, he⟩
+  obtain ⟨d, e, hd, he⟩ := ambient
+  refine ⟨d, e, fun n ↦ (d n).comp A.toContinuousLinearMap, fun n ↦ A.symm (e n),
+    fun n ↦ ContinuousLinearMap.applyₗ ℂ (RingHom.id ℂ) (A.symm (e n)), hd, he, ?_, ?_,
+    fun _ _ ↦ rfl, sLocalPWOrbital_bases_transfer A hF hN e d he⟩
+  · intro n x
+    exact (congrArg (d n) (hA x)).trans (hd n x.val)
+  · intro n
+    obtain ⟨x, hx⟩ := ((Rₚ₀(p, χ)).comap W.subtype).mkQ_surjective (A.symm (e n))
+    exact ⟨x, hx, (hA x).symm.trans ((congrArg A hx).trans (A.apply_symm_apply _))⟩
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363. Parts (1)–(2) for the polar family (7.3.3.7), one
+prime at a time.
+When every finite place of the stage `T` lies above `p`, the conclusion of
+`sLocalPWOrbital_bases` holds with `L = sLocalOrbitalPrincipalPart`, with no further
+hypothesis. No Euler factor of a place above another prime enters the correcting factor, so
+`laurentRatioGrowth_of_otherEuler` needs no input. The assumption forces `S = ∅`, since `S`
+is disjoint from `S₀`, which contains the fibre above `p`.
+Reconstruction: the paper does not single out this case. It is read off the proof of
+`laurentRatioGrowth_of_otherEuler`, where only the places outside the fibre need a bound.
+Deviation: assumes that every finite place of `T` lies above `p`. Covers the polar family only.
+As in `sLocalPWOrbital_bases`, it uses the intersections from (7.3.3.18)–(7.3.3.19) and a
+nontrivial norm-one character. -/
+theorem sLocalPWOrbital_polarBases_singlePrime {S₀ : Finset V} (hST : S ⊆ T) (hT : T = S ∪ S₀)
+    (hdis : Disjoint S S₀) (hsat : IsSaturatedPlaceSet (F := F) S₀) (hPic : PicTrivial)
+    (p : Vℚ) (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
+    (ω : PontryaginDual C₁) (hu : NormOneCharacterUnramifiedOutside ω S)
+    (χ : PontryaginDual J₁(T)) (hχ : χ = descend(hST, ω, hu)) (hω : ω ≠ 1)
+    (hTp : ∀ v : T, v.val ∈ sLocalPrimaryPlaces (F := F) T p) :
+    ∃ B : ℝ, 0 < B ∧ ∀ X Y : ℝ, B ≤ X → B ≤ Y → X ^ count(S) ≤ Y →
+      ∀ (W : Submodule ℂ (Θ(T, χ))), (W = absPW(hST, X, χ) ∨ W = invPW(hST, Y, χ)) →
+        ∀ (σ : ℕ ≃ Iₚ(p, χ)),
+          ∃ (d : ℕ → StrongDual ℂ (Qₚ(p, χ))) (e : ℕ → Qₚ(p, χ))
+            (dW : ℕ → StrongDual ℂ (SLocalPWOrbitalQuotient χ p W))
+            (eW : ℕ → SLocalPWOrbitalQuotient χ p W)
+            (ev : ℕ → StrongDual ℂ (StrongDual ℂ (SLocalPWOrbitalQuotient χ p W))),
+            (∀ n x, d n ((Rₚ(p, χ)).mkQ x) = sLocalOrbitalPrincipalPart (σ n) x) ∧
+            IsSchauderBasis e d ∧
+            (∀ n (x : W), dW n (((Rₚ₀(p, χ)).comap W.subtype).mkQ x) =
+              sLocalOrbitalPrincipalPart (σ n) x.val) ∧
+            (∀ n, ∃ x : W, ((Rₚ₀(p, χ)).comap W.subtype).mkQ x = eW n ∧
+              (Rₚ(p, χ)).mkQ x.val = e n) ∧
+            (∀ n ℓ, ev n ℓ = ℓ (eW n)) ∧
+            IsSchauderBasis dW ev ∧ SchauderBasis.IsUnconditional dW ev ∧
+            IsSchauderBasis eW dW ∧ SchauderBasis.IsAbsolute eW dW := by
+  obtain ⟨τ, hτ⟩ := sIdeleQuotientNorm_exists_section F T
+  exact sLocalPWOrbital_polarBases_of_growth hST hT hdis hsat hPic p hp hp₀ ω hu χ hχ hω
+    ⟨τ, hτ, laurentRatioGrowth_of_otherEuler p χ τ hτ (fun v hv ↦ (hv (hTp v)).elim)⟩
+
+/-! #### The converse: a polar basis forces the Laurent growth -/
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363.
+Reconstruction: the Banach–Steinhaus step of the converse, not in the paper. In a barrelled
+space the terms `d n y • e n` of a Schauder expansion, tested against a pointwise bounded
+family of continuous functionals `φ`, stay bounded: the supremum of the seminorms `‖φ i ·‖`
+is a continuous seminorm (`Seminorm.continuous_iSup`) and the terms tend to zero. -/
+private theorem sLocalPWOrbital_polarBases_laurent_bound_terms {Q ι : Type*} [AddCommGroup Q]
+    [Module ℂ Q] [TopologicalSpace Q] [IsTopologicalAddGroup Q] [ContinuousSMul ℂ Q]
+    [BarrelledSpace ℂ Q] (φ : ι → StrongDual ℂ Q) (hφ : ∀ y, ∃ B : ℝ, ∀ i, ‖φ i y‖ ≤ B)
+    (e : ℕ → Q) (d : ℕ → StrongDual ℂ Q) (he : IsSchauderBasis e d) (s : ℕ → ι) (y : Q) :
+    ∃ B : ℝ, ∀ n, ‖d n y‖ * ‖φ (s n) (e n)‖ ≤ B := by
+  let P (i : ι) : Seminorm ℂ Q := (normSeminorm ℂ ℂ).comp (φ i).toLinearMap
+  have hbdd : BddAbove (range P) := by
+    rw [Seminorm.bddAbove_range_iff]
+    intro z
+    obtain ⟨B, hB⟩ := hφ z
+    exact ⟨B, by rintro _ ⟨i, rfl⟩; exact hB i⟩
+  let q : Seminorm ℂ Q := ⨆ i, P i
+  have hcont : Continuous q := by
+    rw [show (q : Q → ℝ) = ⨆ i, ⇑(P i) from Seminorm.coe_iSup_eq hbdd]
+    exact Seminorm.continuous_iSup P (fun i ↦ continuous_norm.comp (φ i).continuous) hbdd
+  have hle (i : ι) (z : Q) : ‖φ i z‖ ≤ q z := (le_ciSup hbdd i : P i ≤ q) z
+  have hsum : HasSum (fun m ↦ d m y • e m) y (SummationFilter.conditional ℕ) := he.2 y
+  rw [HasSum, SummationFilter.conditional_filter_eq_map_range, tendsto_map'_iff] at hsum
+  have hterm : Tendsto (fun n ↦ d n y • e n) atTop (𝓝 0) := by
+    have h := (hsum.comp (tendsto_add_atTop_nat 1)).sub hsum
+    rw [sub_self] at h
+    refine h.congr fun n ↦ ?_
+    simp [Finset.sum_range_succ]
+  have hq := (hcont.tendsto 0).comp hterm
+  rw [map_zero] at hq
+  obtain ⟨B, hB⟩ := hq.bddAbove_range
+  refine ⟨B, fun n ↦ ?_⟩
+  have h := hB ⟨n, rfl⟩
+  simp only [comp_apply, map_smul_eq_mul] at h
+  exact (mul_le_mul_of_nonneg_left (hle (s n) (e n)) (norm_nonneg _)).trans h
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363.
+Reconstruction: linear algebra for the converse, not in the paper. In a unit triangular
+system `P = F + (lower rows of F)`, a vector on which every `P i` with `i ≠ j` vanishes has
+`F j = P j`: all rows of `F` of lower rank vanish on it, by induction on the rank. -/
+private theorem sLocalPWOrbital_polarBases_laurent_bound_diagonal {I E : Type*}
+    [AddCommGroup E] [Module ℂ E] (rank : I → ℕ) (prev : I → ℕ → I)
+    (hprev : ∀ j k, k < rank j → rank (prev j k) < rank j)
+    (F P : I → E →ₗ[ℂ] ℂ) (A : I → ℕ → ℂ)
+    (hrow : ∀ j x, P j x = F j x + ∑ k ∈ Finset.range (rank j), A j k * F (prev j k) x)
+    (j : I) (x : E) (hx : ∀ i, i ≠ j → P i x = 0) : F j x = P j x := by
+  have hlow : ∀ r, ∀ i, rank i = r → rank i < rank j → F i x = 0 := by
+    intro r
+    induction r using Nat.strong_induction_on with
+    | _ r ih =>
+      intro i hi hij
+      have hne : i ≠ j := fun h ↦ by subst h; exact lt_irrefl _ hij
+      have h := hrow i x
+      rw [hx i hne, Finset.sum_eq_zero, add_zero] at h
+      · exact h.symm
+      · intro k hk
+        have hlt := hprev i k (Finset.mem_range.mp hk)
+        rw [ih _ (hi ▸ hlt) (prev i k) rfl (hlt.trans hij), mul_zero]
+  rw [hrow j x, Finset.sum_eq_zero, add_zero]
+  intro k hk
+  rw [hlow _ _ rfl (hprev j k (Finset.mem_range.mp hk)), mul_zero]
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363.
+Reconstruction: the test array of the gliding hump, not in the paper. For weights `w ≥ 1` and
+any sequence of indices `i N` there is a nonnegative rapidly decreasing array which vanishes
+off the sequence and is at least `w ^ (-N)` at `i N`: the supremum over `N` of `w ^ (-N)`
+placed at `i N`. -/
+private theorem sLocalPWOrbital_polarBases_laurent_bound_array {I : Type*} (w : I → ℝ)
+    (hw : ∀ j, 1 ≤ w j) (i : ℕ → I) :
+    ∃ g : I → ℝ, (∀ j, 0 ≤ g j) ∧ (∀ N, (w (i N) ^ N)⁻¹ ≤ g (i N)) ∧
+      (∀ j, (∀ N, i N ≠ j) → g j = 0) ∧ ∀ M : ℕ, ∃ B : ℝ, ∀ j, g j * w j ^ M ≤ B := by
+  classical
+  have hwpos (j : I) : 0 < w j := zero_lt_one.trans_le (hw j)
+  let term (j : I) (N : ℕ) : ℝ := if i N = j then (w j ^ N)⁻¹ else 0
+  have hterm0 (j : I) (N : ℕ) : 0 ≤ term j N := by
+    dsimp only [term]
+    split
+    · exact inv_nonneg.mpr (pow_nonneg (hwpos j).le _)
+    · exact le_rfl
+  have hbdd (j : I) : BddAbove (range (term j)) := by
+    refine ⟨1, ?_⟩
+    rintro _ ⟨N, rfl⟩
+    dsimp only [term]
+    split
+    · exact inv_le_one_of_one_le₀ (one_le_pow₀ (hw j))
+    · exact zero_le_one
+  refine ⟨fun j ↦ ⨆ N, term j N, fun j ↦ (hterm0 j 0).trans (le_ciSup (hbdd j) 0), fun N ↦ ?_,
+    fun j hj ↦ ?_, fun M ↦ ⟨1 + ∑ N ∈ Finset.range M, w (i N) ^ M, fun j ↦ ?_⟩⟩
+  · have h : term (i N) N ≤ ⨆ K, term (i N) K := le_ciSup (hbdd (i N)) N
+    have ht : term (i N) N = (w (i N) ^ N)⁻¹ := ite_eq_left rfl
+    exact ht ▸ h
+  · have hz (N : ℕ) : term j N = 0 := ite_eq_right (hj N)
+    simp only [hz, ciSup_const]
+  · have hsum0 : 0 ≤ ∑ N ∈ Finset.range M, w (i N) ^ M :=
+      Finset.sum_nonneg fun N _ ↦ pow_nonneg (hwpos _).le _
+    rw [← le_div_iff₀ (pow_pos (hwpos j) M)]
+    refine ciSup_le fun N ↦ ?_
+    rw [le_div_iff₀ (pow_pos (hwpos j) M)]
+    dsimp only [term]
+    by_cases h : i N = j
+    · rw [ite_eq_left h]
+      rcases le_or_gt M N with hMN | hNM
+      · rw [inv_mul_le_iff₀ (pow_pos (hwpos j) N)]
+        calc w j ^ M ≤ w j ^ N := pow_le_pow_right₀ (hw j) hMN
+          _ = w j ^ N * 1 := (mul_one _).symm
+          _ ≤ _ := mul_le_mul_of_nonneg_left (le_add_of_nonneg_right hsum0)
+            (pow_nonneg (hwpos j).le _)
+      · calc (w j ^ N)⁻¹ * w j ^ M ≤ 1 * w j ^ M := mul_le_mul_of_nonneg_right
+              (inv_le_one_of_one_le₀ (one_le_pow₀ (hw j))) (pow_nonneg (hwpos j).le _)
+          _ = w (i N) ^ M := by rw [one_mul, h]
+          _ ≤ ∑ N ∈ Finset.range M, w (i N) ^ M :=
+            Finset.single_le_sum (f := fun N ↦ w (i N) ^ M)
+              (fun N _ ↦ pow_nonneg (hwpos _).le _) (Finset.mem_range.mpr hNM)
+          _ ≤ _ := le_add_of_nonneg_left zero_le_one
+    · rw [ite_eq_right h, zero_mul]
+      exact add_nonneg zero_le_one hsum0
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363.
+Reconstruction: the gliding hump of the converse, not in the paper. Let `F` range over all
+rapidly decreasing arrays and let the unit triangular combinations `P` of `F` be pointwise
+bounded. Then the entries of the triangular change that multiply a row of rank zero grow at
+most polynomially in the weight. Otherwise choose rows `j N` with entry larger than
+`N · w ^ N`, and a rapidly decreasing array supported on the corresponding rows of rank zero
+with value at least `w ^ (-N)` there (`…_laurent_bound_array`): `P (j N)` of its realization
+exceeds `N`. -/
+private theorem sLocalPWOrbital_polarBases_laurent_bound_hump {I E : Type*}
+    [AddCommGroup E] [Module ℂ E] (rank : I → ℕ) (w : I → ℝ) (hw : ∀ j, 1 ≤ w j)
+    (prev : I → ℕ → I) (hprev : ∀ j k, rank (prev j k) = rank j - (k + 1))
+    (hweight : ∀ j k, w (prev j k) = w j) (F P : I → E →ₗ[ℂ] ℂ) (A : I → ℕ → ℂ)
+    (hrow : ∀ j x, P j x = F j x + ∑ k ∈ Finset.range (rank j), A j k * F (prev j k) x)
+    (hF : ∀ a : I → ℂ, (∀ N : ℕ, ∃ B : ℝ, ∀ j, ‖a j‖ * w j ^ N ≤ B) → ∃ x, ∀ j, F j x = a j)
+    (hP : ∀ x, ∃ B : ℝ, ∀ j, ‖P j x‖ ≤ B) :
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j, rank j ≠ 0 → ‖A j (rank j - 1)‖ ≤ C * w j ^ d := by
+  by_contra hcon
+  have hbig (N : ℕ) : ∃ j, rank j ≠ 0 ∧ (N : ℝ) * w j ^ N < ‖A j (rank j - 1)‖ := by
+    by_contra h
+    exact hcon ⟨N, N, N.cast_nonneg, fun j hj ↦ not_lt.mp fun hlt ↦ h ⟨j, hj, hlt⟩⟩
+  choose jN hrank hlarge using hbig
+  let iN (N : ℕ) : I := prev (jN N) (rank (jN N) - 1)
+  have hiN (N : ℕ) : rank (iN N) = 0 := by
+    have := hrank N
+    rw [hprev]
+    omega
+  obtain ⟨g, hg0, hge, hgz, hrapid⟩ :=
+    sLocalPWOrbital_polarBases_laurent_bound_array w hw iN
+  have hzero (i : I) (hi : rank i ≠ 0) : ((g i : ℝ) : ℂ) = 0 := by
+    rw [hgz i fun N h ↦ hi (h ▸ hiN N), Complex.ofReal_zero]
+  obtain ⟨x, hx⟩ := hF (fun i ↦ ((g i : ℝ) : ℂ)) (fun M ↦ by
+    simpa only [Complex.norm_real, Real.norm_of_nonneg (hg0 _)] using hrapid M)
+  obtain ⟨B, hB⟩ := hP x
+  obtain ⟨N, hN⟩ := exists_nat_gt B
+  have hval : P (jN N) x = A (jN N) (rank (jN N) - 1) * ((g (iN N) : ℝ) : ℂ) := by
+    have hr := hrank N
+    rw [hrow, hx, hzero _ hr, zero_add, Finset.sum_eq_single (rank (jN N) - 1), hx]
+    · intro k hk hne
+      have hk' := Finset.mem_range.mp hk
+      rw [hx, hzero, mul_zero]
+      rw [hprev]
+      omega
+    · intro h
+      exact absurd (Finset.mem_range.mpr (by omega)) h
+  have hpow := pow_pos (zero_lt_one.trans_le (hw (jN N))) N
+  have hle := hB (jN N)
+  rw [hval, norm_mul, Complex.norm_real, Real.norm_of_nonneg (hg0 _)] at hle
+  have h1 : (N : ℝ) < ‖A (jN N) (rank (jN N) - 1)‖ * (w (jN N) ^ N)⁻¹ := by
+    rw [lt_mul_inv_iff₀ hpow]
+    exact hlarge N
+  have h2 := hge N
+  rw [show w (iN N) = w (jN N) from hweight _ _] at h2
+  linarith [mul_le_mul_of_nonneg_left h2 (norm_nonneg (A (jN N) (rank (jN N) - 1)))]
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363.
+Reconstruction: the pointwise bound behind the converse, not in the paper. If the polar
+functionals in one enumeration are the coefficient functionals of a Schauder basis of the
+primary orbital quotient, then on every theta class the polar functionals divided by the
+leading Laurent coefficients of `ρ_T` are bounded. The normalized Fourier jets are pointwise
+bounded (`…_decay`), the terms of the expansion are tested against them
+(`…_laurent_bound_terms`), and in Fourier coordinates the basis vector at `j` has diagonal
+entry `1 / coeff j 0` (`…_laurent_bound_diagonal`). -/
+private theorem sLocalPWOrbital_polarBases_laurent_bound_pointwise (p : Vℚ)
+    (χ : PontryaginDual J₁(T)) (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T)))
+    (σ : ℕ ≃ Iₚ(p, χ)) (d : ℕ → StrongDual ℂ (Qₚ(p, χ))) (e : ℕ → Qₚ(p, χ))
+    (hd : ∀ n x, d n ((Rₚ(p, χ)).mkQ x) = sLocalOrbitalPrincipalPart (σ n) x)
+    (he : IsSchauderBasis e d) (x : Θ(T, χ)) :
+    let coeff (c : QuasiCharacter J(T)) (k : ℕ) := complexResidue (fun z : ℂ ↦
+      sLocalRhoFactor (quasiCharacterNormTwist (m(T)) (isProperMap_sIdeleQuotientNorm F T).continuous c z) *
+        z ^ ((sLocalRhoPoleOrder c : ℤ) - (k : ℤ) - 1)) 0
+    ∃ B : ℝ, ∀ j : Iₚ(p, χ), ‖sLocalOrbitalPrincipalPart j x / coeff j.val.1 0‖ ≤ B := by
+  intro coeff
+  obtain ⟨prev, jet, P, A, hprev, hjet, hP, hlead, hA, row⟩ :=
+    polarFamily_rows (T := T) p χ
+  have hF : IsFrechetTVS (Qₚ(p, χ)) := isFrechetTVS_quotient (sLocalHomogeneousThetaSpace_frechet χ)
+    (Rₚ(p, χ)) (sLocalHomogeneousThetaPrincipalValue_isClosedEmbedding
+      (sLocalPrimaryPlaces_subset (F := F) T p) χ).isClosed_range
+  let : BarrelledSpace ℂ (Qₚ(p, χ)) := isFrechetTVS_barrelled hF
+  have hker (j : Iₚ(p, χ)) : Rₚ(p, χ) ≤ (sLocalOrbitalFourierJet j).ker :=
+    sLocalOrbitalFourierJet_range_le_ker p χ j
+  let φ (j : Iₚ(p, χ)) : StrongDual ℂ (Qₚ(p, χ)) :=
+    (j.val.2.factorial : ℂ)⁻¹ • (Rₚ(p, χ)).liftQL (sLocalOrbitalFourierJet j) (hker j)
+  have hφ (j : Iₚ(p, χ)) (z : Θ(T, χ)) : φ j ((Rₚ(p, χ)).mkQ z) = jet j z :=
+    (hjet j z).symm ▸ (div_eq_inv_mul ..).symm
+  have hbdd (y : Qₚ(p, χ)) : ∃ B : ℝ, ∀ j, ‖φ j y‖ ≤ B := by
+    obtain ⟨z, rfl⟩ := (Rₚ(p, χ)).mkQ_surjective y
+    obtain ⟨B, hB⟩ := sLocalPWOrbital_bases_bounded_interpolation_decay p χ τ hτ z 0
+    exact ⟨B, fun j ↦ by simpa only [hφ, hjet, pow_zero, mul_one] using hB j⟩
+  obtain ⟨B, hB⟩ := sLocalPWOrbital_polarBases_laurent_bound_terms φ hbdd e d he σ
+    ((Rₚ(p, χ)).mkQ x)
+  refine ⟨B, fun j ↦ ?_⟩
+  obtain ⟨z, hz⟩ := (Rₚ(p, χ)).mkQ_surjective (e (σ.symm j))
+  have hPz (i : Iₚ(p, χ)) :
+      P i z = (if σ.symm i = σ.symm j then 1 else 0) / coeff i.val.1 0 := by
+    rw [hP, ← he.1 (σ.symm i) (σ.symm j), ← hz]
+    exact congrArg (· / coeff i.val.1 0)
+      ((congrArg (fun k ↦ sLocalOrbitalPrincipalPart k z) (σ.apply_symm_apply i)).symm.trans
+        (hd (σ.symm i) z).symm)
+  have hdiag : jet j z = P j z :=
+    sLocalPWOrbital_polarBases_laurent_bound_diagonal (fun i : Iₚ(p, χ) ↦ i.val.2) prev
+      (fun i k hk ↦ by
+        rw [hprev]
+        change i.val.2 - (k + 1) < i.val.2
+        omega) jet P A row j z
+      (fun i hi ↦ by rw [hPz, ite_eq_right (fun h ↦ hi (σ.symm.injective h)), zero_div])
+  have h := hB (σ.symm j)
+  rw [hd, σ.apply_symm_apply, ← hz, hφ, hdiag, hPz, ite_eq_left rfl, norm_div, norm_one,
+    ← div_eq_mul_one_div, ← norm_div] at h
+  exact h
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363.
+If the ambient polar functionals (7.3.3.7) form a Schauder basis of the primary orbital
+quotient for even one enumeration, then the lower-to-leading Laurent ratios of `ρ_T` at the
+repeated primary poles are polynomially bounded in the height. This is `LaurentRatioGrowth`,
+written out, and the per-stage form of the hypothesis `_hcoeff` of
+`sLocalPolarOrbital_bases_of_laurent_bounds`.
+Reconstruction: the paper does not state this. It is the converse to
+`sLocalPWOrbital_polarBases_of_growth`, and shows that the polar half of the theorem has no
+proof that avoids the growth. By Banach–Steinhaus in the Fréchet space `Qₚ` the polar
+functionals divided by the leading coefficients are pointwise bounded
+(`…_laurent_bound_pointwise`). Every rapidly decreasing array of Fourier jets occurs
+(`…_fourier_synthesis`). So a gliding hump on the jets of rank zero bounds the ratios
+(`…_laurent_bound_hump`). -/
+theorem sLocalPWOrbital_polarBases_laurent_bound (_hST : S ⊆ T) (_hPic : PicTrivial)
+    (p : Vℚ) (_hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (χ : PontryaginDual J₁(T)) (τ : ℝ≥0ˣ →ₜ* J(T)) (_hτ : RightInverse τ (m(T)))
+    (σ : ℕ ≃ Iₚ(p, χ)) (d : ℕ → StrongDual ℂ (Qₚ(p, χ))) (e : ℕ → Qₚ(p, χ))
+    (_hd : ∀ n x, d n ((Rₚ(p, χ)).mkQ x) = sLocalOrbitalPrincipalPart (σ n) x)
+    (_he : IsSchauderBasis e d) :
+    let coeff (c : QuasiCharacter J(T)) (k : ℕ) := complexResidue (fun z : ℂ ↦
+      sLocalRhoFactor (quasiCharacterNormTwist (m(T)) (isProperMap_sIdeleQuotientNorm F T).continuous c z) *
+        z ^ ((sLocalRhoPoleOrder c : ℤ) - (k : ℤ) - 1)) 0
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), j.val.2 ≠ 0 →
+      ‖coeff j.val.1 j.val.2 / coeff j.val.1 0‖ ≤
+        C * (1 + ‖(existsUnique_complexPower (j.val.1.comp τ)).exists.choose‖) ^ d := by
+  intro coeff
+  obtain ⟨prev, jet, P, A, hprev, hjet, hP, hlead, hA, row⟩ :=
+    polarFamily_rows (T := T) p χ
+  let w (j : Iₚ(p, χ)) := 1 + ‖(existsUnique_complexPower (j.val.1.comp τ)).exists.choose‖
+  obtain ⟨n, C, hC, h⟩ := sLocalPWOrbital_polarBases_laurent_bound_hump
+    (fun j : Iₚ(p, χ) ↦ j.val.2) w (fun j ↦ le_add_of_nonneg_right (norm_nonneg _)) prev
+    (fun j k ↦ by rw [hprev])
+    (fun j k ↦ by
+      change 1 + ‖(existsUnique_complexPower ((prev j k).val.1.comp τ)).exists.choose‖ = _
+      rw [hprev])
+    jet P A row
+    (fun a ha ↦ by
+      obtain ⟨x, hx⟩ :=
+        sLocalPWOrbital_bases_bounded_interpolation_fourier_synthesis p χ τ _hτ a ha
+      exact ⟨x, fun j ↦ (hjet j x).trans (hx j)⟩)
+    (fun x ↦ by
+      obtain ⟨B, hB⟩ :=
+        sLocalPWOrbital_polarBases_laurent_bound_pointwise p χ τ _hτ σ d e _hd _he x
+      exact ⟨B, fun j ↦ by rw [hP]; exact hB j⟩)
+  refine ⟨n, C, hC, fun j hj ↦ ?_⟩
+  have hj' := h j hj
+  rwa [hA, Nat.sub_add_cancel (Nat.one_le_iff_ne_zero.mpr hj)] at hj'
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363. The index set, as in Theorem 7.3.1.6(2), p. 345.
+A copy of the first branch of the proof of `sLocalOrbitalIndex_enumerable_or_empty`
+(`Sec3a.lean`), as a statement of its own: that theorem assumes a saturated stage, and the
+stage `T` of Theorem 7.3.3.4 need not be saturated. A nonempty primary orbital index set is
+countably infinite, so it has an enumeration by the natural numbers. -/
+private theorem polarFamily_enumeration (p : Vℚ)
+    (χ : PontryaginDual J₁(T)) (h : Nonempty (Iₚ(p, χ))) : Nonempty (ℕ ≃ Iₚ(p, χ)) := by
+  classical
+  let cc : Circle →ₜ* ℂ := ⟨Circle.coeHom, continuous_subtype_val⟩
+  have : Countable {c : QuasiCharacter J(T) // normOneRestriction (m(T)) c = cc.comp χ ∧
+      0 < sLocalFinitePoleMultiplicity (sLocalPrimaryPlaces T p) c} :=
+    sLocalOrbitalIndex_enumerable_or_empty_countable_centers p χ
+  let centerOffset (j : Iₚ(p, χ)) :
+      {c : QuasiCharacter J(T) // normOneRestriction (m(T)) c = cc.comp χ ∧
+        0 < sLocalFinitePoleMultiplicity (sLocalPrimaryPlaces T p) c} × ℕ :=
+    (⟨j.val.1, j.property.1, lt_of_le_of_lt (Nat.zero_le _) j.property.2⟩, j.val.2)
+  have : Countable (Iₚ(p, χ)) := (show Function.Injective centerOffset from by
+    intro a b hab
+    apply Subtype.ext
+    exact Prod.ext (congrArg (fun x ↦ x.1.val) hab)
+      (congrArg (fun x :
+        {c : QuasiCharacter J(T) // normOneRestriction (m(T)) c = cc.comp χ ∧
+          0 < sLocalFinitePoleMultiplicity (sLocalPrimaryPlaces T p) c} × ℕ ↦ x.2) hab)).countable
+  obtain ⟨j⟩ := h
+  obtain ⟨f, hf⟩ := sLocalOrbitalIndex_enumerable_or_empty_infinite_centers
+    p χ j.val.1 ⟨j.property.1, lt_of_le_of_lt (Nat.zero_le _) j.property.2⟩
+  have : Infinite (Iₚ(p, χ)) := Infinite.of_injective
+    (fun n : ℕ ↦ (⟨((f n).val, 0), (f n).property.1, (f n).property.2⟩ : Iₚ(p, χ)))
+    (by
+      intro a b hab
+      apply hf
+      apply Subtype.ext
+      exact congrArg (fun j : Iₚ(p, χ) ↦ j.val.1) hab)
+  exact nonempty_equiv_of_countable
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363. Parts (1)–(2) for the polar family (7.3.3.7).
+Under the hypotheses of Theorem 7.3.3.4, and for every section `τ` of the norm, the polar half
+of parts (1)–(2) holds if and only if the lower-to-leading Laurent ratios of `ρ_T` at the
+repeated primary poles grow polynomially in the height measured through `τ`
+(`LaurentRatioGrowth p χ τ`). The left side does not involve `τ`, so the growth condition does
+not depend on the section.
+Reconstruction: the paper asserts the polar half outright and does not state this. Sufficiency
+is `sLocalPWOrbital_polarBases_of_growth`. Necessity takes one level, one enumeration of the
+index set (none is needed if it is empty) and the ambient basis there, and applies
+`sLocalPWOrbital_polarBases_laurent_bound`. -/
+theorem sLocalPWOrbital_polarBases_iff_growth {S₀ : Finset V} (hST : S ⊆ T) (_hT : T = S ∪ S₀)
+    (_hdis : Disjoint S S₀) (_hsat : IsSaturatedPlaceSet (F := F) S₀) (_hPic : PicTrivial)
+    (p : Vℚ) (_hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (_hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
+    (ω : PontryaginDual C₁) (hu : NormOneCharacterUnramifiedOutside ω S)
+    (χ : PontryaginDual J₁(T)) (_hχ : χ = descend(hST, ω, hu)) (_hω : ω ≠ 1)
+    (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T))) :
+    (∃ B : ℝ, 0 < B ∧ ∀ X Y : ℝ, B ≤ X → B ≤ Y → X ^ count(S) ≤ Y →
+      ∀ (W : Submodule ℂ (Θ(T, χ))), (W = absPW(hST, X, χ) ∨ W = invPW(hST, Y, χ)) →
+        ∀ (σ : ℕ ≃ Iₚ(p, χ)),
+          ∃ (d : ℕ → StrongDual ℂ (Qₚ(p, χ))) (e : ℕ → Qₚ(p, χ))
+            (dW : ℕ → StrongDual ℂ (SLocalPWOrbitalQuotient χ p W))
+            (eW : ℕ → SLocalPWOrbitalQuotient χ p W)
+            (ev : ℕ → StrongDual ℂ (StrongDual ℂ (SLocalPWOrbitalQuotient χ p W))),
+            (∀ n x, d n ((Rₚ(p, χ)).mkQ x) = sLocalOrbitalPrincipalPart (σ n) x) ∧
+            IsSchauderBasis e d ∧
+            (∀ n (x : W), dW n (((Rₚ₀(p, χ)).comap W.subtype).mkQ x) =
+              sLocalOrbitalPrincipalPart (σ n) x.val) ∧
+            (∀ n, ∃ x : W, ((Rₚ₀(p, χ)).comap W.subtype).mkQ x = eW n ∧
+              (Rₚ(p, χ)).mkQ x.val = e n) ∧
+            (∀ n ℓ, ev n ℓ = ℓ (eW n)) ∧
+            IsSchauderBasis dW ev ∧ SchauderBasis.IsUnconditional dW ev ∧
+            IsSchauderBasis eW dW ∧ SchauderBasis.IsAbsolute eW dW) ↔
+      LaurentRatioGrowth p χ τ := by
+  refine ⟨fun ⟨B, _, h⟩ ↦ ?_, fun hg ↦ sLocalPWOrbital_polarBases_of_growth hST _hT _hdis _hsat
+    _hPic p _hp _hp₀ ω hu χ _hχ _hω ⟨τ, hτ, hg⟩⟩
+  by_cases hI : Nonempty (Iₚ(p, χ))
+  · obtain ⟨σ⟩ := polarFamily_enumeration p χ hI
+    obtain ⟨d, e, -, -, -, hd, he, -⟩ := h B (max B (B ^ count(S))) le_rfl (le_max_left _ _)
+      (le_max_right _ _) _ (Or.inl rfl) σ
+    exact sLocalPWOrbital_polarBases_laurent_bound hST _hPic p _hp χ τ hτ σ d e hd he
+  · exact ⟨0, 0, le_rfl, fun j ↦ (hI ⟨j⟩).elim⟩
+
+end PolarFamily
+
 end RiemannMasullo
