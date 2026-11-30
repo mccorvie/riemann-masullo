@@ -5895,42 +5895,39 @@ theorem spectralWidthFixedTypeKernelLaplace_omittedRow_sub_diagonal_mem_span
   · let q : O := ⟨k', j.property.1, hadmit⟩
     exact Submodule.subset_span ⟨q, ⟨rfl, rfl, i.isLt⟩, rfl⟩
 
-/-- For one Hecke type, the inverse-square height weight is summable over the
-omitted order-three jets. The zero divisor counts each zero with multiplicity,
-and the strip's edge cutoff only removes jet orders. -/
-theorem summable_omittedMellinRows_fixed_type_inv_height_sq
-    (a : ℝ) {α : ℝ} (hα : 0 ≤ α) (hαβ : α < (1 / 2 : ℝ))
-    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+/-- For one Hecke type, all order-three jets in the strip of half-width `1 / 2` have
+summable inverse-square height weight, including the admitted wide-edge jets. -/
+theorem summable_wideMellinRows_fixed_type_inv_height_sq
+    (a : ℝ) (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
     (ω : PontryaginDual (ideleClassNorm F).ker) :
-    let O := {j : SpectralStripJetIndex χ a (1 / 2) 3 //
-      j.val.1 = ω ∧ j ∉ Set.range (spectralStripJetIndex_widthEmbedding χ hα hαβ)}
-    let w (j : O) := zshift[j.val.val.2.1, j.val.val.2.2.1]
-    Summable (fun j : O ↦ 1 / (1 + |(w j).im|) ^ 2) := by
-  intro O w
+    let W := {j : SpectralStripJetIndex χ a (1 / 2) 3 // j.val.1 = ω}
+    let w (j : W) := zshift[j.val.val.2.1, j.val.val.2.2.1]
+    Summable (fun j : W ↦ 1 / (1 + |(w j).im|) ^ 2) := by
+  intro W w
   let D : ℂ → ℤ := MeromorphicOn.divisor (continuedCompletedHeckeL (χ ω)) univ
   let Z := {s : ℂ // 0 < D s}
-  let p (j : O) : ℂ := zshift[a + j.val.val.2.1, j.val.val.2.2.1]
+  let p (j : W) : ℂ := zshift[a + j.val.val.2.1, j.val.val.2.2.1]
   have hmult (b : ℝ) (m : ℕ) : spectralStripMultiplicity (1 / 2) 3 b m ≤ m := by
     unfold spectralStripMultiplicity spectralBoundaryMultiplicity
     split_ifs
     · exact le_rfl
     · exact min_le_left _ _
     · exact Nat.zero_le _
-  have hdeg (j : O) : j.val.val.2.2.2 < (D (p j)).toNat := by
+  have hdeg (j : W) : j.val.val.2.2.2 < (D (p j)).toNat := by
     have hj := j.val.property
     change j.val.val.2.2.2 < spectralStripMultiplicity (1 / 2) 3 j.val.val.2.1
       (meromorphicOrderAt (continuedCompletedHeckeL (χ j.val.val.1)) (p j)).untop₀.toNat
       at hj
-    rw [j.property.1] at hj
+    rw [j.property] at hj
     change j.val.val.2.2.2 <
       (MeromorphicOn.divisor (continuedCompletedHeckeL (χ ω)) univ (p j)).toNat
     rw [MeromorphicOn.divisor_apply (continuedCompletedHeckeL_spec (χ ω)).1.meromorphicOn
       (Set.mem_univ (p j))]
     exact hj.trans_le (hmult _ _)
-  have hpos (j : O) : 0 < D (p j) := by
+  have hpos (j : W) : 0 < D (p j) := by
     have hj := hdeg j
     omega
-  let e (j : O) : Σ z : Z, Fin (D z.val).toNat :=
+  let e (j : W) : Σ z : Z, Fin (D z.val).toNat :=
     ⟨⟨p j, hpos j⟩, ⟨j.val.val.2.2.2, hdeg j⟩⟩
   have he : Function.Injective e := by
     intro i j hij
@@ -5944,7 +5941,7 @@ theorem summable_omittedMellinRows_fixed_type_inv_height_sq
       simpa [p, Complex.add_im, Complex.mul_im] using congrArg Complex.im hp
     apply Subtype.ext
     apply Subtype.ext
-    exact Prod.ext (i.property.1.trans j.property.1.symm)
+    exact Prod.ext (i.property.trans j.property.symm)
       (Prod.ext (add_left_cancel hre) (Prod.ext him horder))
   let f (x : Σ z : Z, Fin (D z.val).toNat) : ℝ := 1 / (1 + |x.1.val.im|) ^ 2
   have hD : Summable (fun z : Z ↦ (D z.val : ℝ) / (1 + |z.val.im|) ^ 2) :=
@@ -5958,6 +5955,77 @@ theorem summable_omittedMellinRows_fixed_type_inv_height_sq
       nsmul_eq_mul, hm, div_eq_mul_inv, one_mul]
   simpa only [Function.comp_def, f, e, p, w, Complex.add_im, Complex.ofReal_im, zero_add]
     using hf.comp_injective he
+
+/-- A compact Bruhat test has absolutely summable Mellin samples on the whole
+fixed-type wide jet index. The bound is independent of the narrower apertures. -/
+theorem summable_norm_wideMellinRows_fixed_type_samples
+    (a : ℝ) (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (ω : PontryaginDual (ideleClassNorm F).ker) (φ : BruhatCompactSupport C[F]) :
+    let W := {j : SpectralStripJetIndex χ a (1 / 2) 3 // j.val.1 = ω}
+    let w (j : W) := zshift[j.val.val.2.1, j.val.val.2.2.1]
+    Summable fun j : W ↦ ‖modulatedFourierMellin (m[F]) univ
+      ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+      (ideleClassNormTwist (χ ω) (w j))‖ := by
+  intro W w
+  obtain ⟨K, hK⟩ := idelicExplicitFormula_mellin_decay φ (χ ω)
+  refine Summable.of_nonneg_of_le (fun _ ↦ norm_nonneg _) (fun j ↦ ?_)
+    ((summable_wideMellinRows_fixed_type_inv_height_sq a χ ω).mul_left K)
+  rw [mul_one_div]
+  let z : ℂ := w j + ((1 / 2 : ℝ) : ℂ)
+  have hzr : z.re = j.val.val.2.1 + 1 / 2 := by
+    simp [z, w, Complex.add_re, Complex.mul_re]
+  have hzim : z.im = (w j).im := by simp [z, Complex.add_im]
+  have hz : z.re ∈ Icc (0 : ℝ) 1 := by
+    have hj := (j.val.mem_strip_order_pos (by norm_num : 0 ≤ (1 / 2 : ℝ))).1
+    rw [hzr]
+    exact ⟨by linarith [hj.1], by linarith [hj.2]⟩
+  have hzw : z + (-1 / 2 : ℂ) = w j := by
+    dsimp [z]
+    push_cast
+    ring
+  have hc (g : C[F]) : ideleClassNormTwist (χ ω) z g *
+      ((((ideleClassNorm F g).val : ℝ) : ℂ) ^ (-1 / 2 : ℂ)) =
+      ideleClassNormTwist (χ ω) (w j) g := by
+    let n : ℂ := (((ideleClassNorm F g).val : ℝ) : ℂ)
+    have hn : n ≠ 0 := Complex.ofReal_ne_zero.mpr
+      (NNReal.coe_pos.mpr (Units.zero_lt _)).ne'
+    change ((χ ω g : ℂ) * n ^ z) * n ^ (-1 / 2 : ℂ) = (χ ω g : ℂ) * n ^ (w j)
+    rw [mul_assoc, ← Complex.cpow_add _ _ hn, hzw]
+  have hM : (∫ g, φ.val g * ideleClassNormTwist (χ ω) z g *
+      ((((ideleClassNorm F g).val : ℝ) : ℂ) ^ (-1 / 2 : ℂ)) ∂μ[F]) =
+      modulatedFourierMellin (m[F]) univ
+        ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+        (ideleClassNormTwist (χ ω) (w j)) := by
+    unfold modulatedFourierMellin
+    rw [Set.indicator_of_mem]
+    · refine integral_congr_ae (.of_forall fun g ↦ ?_)
+      change φ.val g * ideleClassNormTwist (χ ω) z g *
+        ((((ideleClassNorm F g).val : ℝ) : ℂ) ^ (-1 / 2 : ℂ)) =
+        φ.val g * ideleClassNormTwist (χ ω) (w j) g
+      rw [mul_assoc, hc g]
+    · exact Set.mem_univ _
+  simpa only [hM, hzim] using hK z hz
+
+/-- For one Hecke type, the inverse-square height weight is summable over the
+omitted order-three jets. The zero divisor counts each zero with multiplicity,
+and the strip's edge cutoff only removes jet orders. -/
+theorem summable_omittedMellinRows_fixed_type_inv_height_sq
+    (a : ℝ) {α : ℝ} (hα : 0 ≤ α) (hαβ : α < (1 / 2 : ℝ))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (ω : PontryaginDual (ideleClassNorm F).ker) :
+    let O := {j : SpectralStripJetIndex χ a (1 / 2) 3 //
+      j.val.1 = ω ∧ j ∉ Set.range (spectralStripJetIndex_widthEmbedding χ hα hαβ)}
+    let w (j : O) := zshift[j.val.val.2.1, j.val.val.2.2.1]
+    Summable (fun j : O ↦ 1 / (1 + |(w j).im|) ^ 2) := by
+  intro O w
+  let f (j : O) : {j : SpectralStripJetIndex χ a (1 / 2) 3 // j.val.1 = ω} :=
+    ⟨j.val, j.property.1⟩
+  have hf : Function.Injective f := by
+    intro i j hij
+    have heq : (f i).val = (f j).val := congrArg Subtype.val hij
+    exact Subtype.ext heq
+  simpa only [Function.comp_def, f, w] using
+    (summable_wideMellinRows_fixed_type_inv_height_sq a χ ω).comp_injective hf
 
 set_option maxHeartbeats 2000000 in
 open scoped InnerProductSpace in
@@ -6995,6 +7063,247 @@ theorem hasSum_omittedMellinRows_fixed_type_spectralConvolution
       _ = _ := setIntegral_eq_integral_of_forall_compl_eq_zero fun t ht ↦ by
         rw [hzero t (not_lt.mp ht), zero_mul]
   exact (funext heq) ▸ hsum
+
+set_option maxHeartbeats 7500000 in
+open Filter in
+open scoped Topology in
+/-- For a positive-time test, the actual wide ambient aperture traces have a
+joint cofinal limit given by the fixed-type Mellin jets on the complement of
+the open target strip. Both target edges are included. -/
+theorem exists_modulatedAperture_exteriorMellinRows_trace_tendsto
+    {ι : Type*} [Preorder ι] [IsDirectedOrder ι] [Nonempty ι]
+    (a : ℝ) {α : ℝ} (hα : α < (1 / 2 : ℝ))
+    (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ))
+    (width : ι → ℝ) (hwidth : Monotone width) (hpos : ∀ i, 0 ≤ width i)
+    (hlt : ∀ i, width i < α) (hcofinal : ∀ b < α, ∃ i, b < width i)
+    (I : ∀ i, W[F; (1 / 2 : ℝ), 3] →L[ℂ] W[F; width i, 3])
+    (J : ∀ i, Q[F; a, hb, hs] →L[ℂ] Q[F; a, hpos i, hs])
+    (hI : ∀ i x, (I i x : C[F] → ℂ) =ᵐ[ν[F; width i, 3]] (x : C[F] → ℂ))
+    (hJ : ∀ i x, J i (Θ[F; a, hb, hs].mkQ x) = Θ[F; a, hpos i, hs].mkQ (I i x))
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (ω : PontryaginDual (ideleClassNorm F).ker)
+    (hτχ : ∀ t, χ ω (τ t) = 1)
+    (φ : BruhatCompactSupport C[F])
+    (hφ : ∀ x : C[F], Real.log (((ideleClassNorm F x).val : ℝ≥0) : ℝ) ≤ 0 → φ.val x = 0)
+    (ε : ℝ → ℝ) (ρ : ℝ → C[F] → ℝ)
+    (hε : Tendsto (fun R ↦ ε R * R) atTop (𝓝 0))
+    (hρ : ∀ᶠ R in atTop, IsModulatedCutoff m[F] R (ε R) (ρ R) ∧
+      0 < R⁻¹ + ε R ∧ R⁻¹ + ε R < R - ε R) :
+    let W := {j : SpectralStripJetIndex χ a (1 / 2) 3 // j.val.1 = ω}
+    let q (j : W) := modulatedFourierMellin (m[F]) univ
+      ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+      (ideleClassNormTwist (χ ω) (zshift[j.val.val.2.1, j.val.val.2.2.1]))
+    let lift := spectralWidthQuotientOrthogonalLift (F := F) a hb hs
+    let K (i : ι) := spectralWidthFixedTypeKernel a (hpos i) hb hs (J i) ω
+    let C := spectralConvolution (F := F) a (neg_le_self hb) hs φ
+    ∃ (S : ℂ) (tr : ι × ℝ → ℂ),
+      HasSum (fun j : {j : W // α ≤ |j.val.val.2.1|} ↦ q j.val) S ∧
+      (∀ i R (hcut : IsModulatedCutoff m[F] R (ε R) (ρ R)),
+        ∃ B : nuclearEndomorphisms W[F; (1 / 2 : ℝ), 3],
+          B.val = modulatedCutoffOperator m[F] ν[F; (1 / 2 : ℝ), 3] hcut *
+            lift.comp ((C * (K i).starProjection).comp lift.adjoint) ∧
+          tr (i, R) = hilbertTrace B) ∧
+      Tendsto tr (atTop ×ˢ atTop) (𝓝 S) := by
+  classical
+  intro W q lift K C
+  have hq : Summable (fun j ↦ ‖q j‖) :=
+    summable_norm_wideMellinRows_fixed_type_samples a χ ω φ
+  obtain ⟨xw, Lw, hBw, hw⟩ := (spectralStripMarkushevichBasis (a := a) χ hχ hb hs).2
+  obtain ⟨I₀, J₀, _, hI₀, hJ₀, _, _, _⟩ :=
+    exists_spectralSobolevQuotient_widthTransport (F := F) a (le_refl (0 : ℝ)) hb hs
+  obtain ⟨_, L₀, _, hL₀⟩ :=
+    (spectralStripMarkushevichBasis (a := a) χ hχ (le_refl (0 : ℝ)) hs).2
+  obtain ⟨_, _, _, hC₀, _⟩ := hasSum_omittedMellinRows_fixed_type_spectralConvolution
+    a (le_refl (0 : ℝ)) (by norm_num) hb hs I₀ J₀ hI₀ hJ₀ τ hτ χ hχ ω hτχ
+    L₀ Lw hL₀ hw xw hBw φ hφ
+  let K₀ := spectralWidthFixedTypeKernel a (le_refl (0 : ℝ)) hb hs J₀ ω
+  let A : nuclearEndomorphisms (Q[F; a, hb, hs]) := ⟨C * K₀.starProjection, hC₀⟩
+  let Kc (i : ι) : ClosedSubmodule ℂ (Q[F; a, hb, hs]) :=
+    ⟨K i, isClosed_spectralWidthFixedTypeKernel a (hpos i) hb hs (J i) ω⟩
+  let P (i : ι) := (Kc i).toSubmodule.starProjection
+  let Plim := (⨅ i, Kc i).toSubmodule.starProjection
+  let right (B : Q[F; a, hb, hs] →L[ℂ] Q[F; a, hb, hs]) :
+      nuclearEndomorphisms (Q[F; a, hb, hs]) :=
+    ⟨A.val * B, mul_mem_nuclearEndomorphisms_right B A⟩
+  let missing (i : ι) : Set W := {j | j.val ∉ Set.range
+    (spectralStripJetIndex_widthEmbedding χ (hpos i) ((hlt i).trans hα))}
+  obtain ⟨S, hS, hsum⟩ := hasSum_fixedWideOmittedRows_of_cofinalBelow hα χ ω width hpos hlt
+    hwidth hcofinal q hq
+  have hP (i : ι) : A.val * P i = C * (K i).starProjection := by
+    have hK : K i ≤ K₀ := spectralWidthFixedTypeKernel_le_of_width_le a
+      (le_refl (0 : ℝ)) (hpos i) hb (hpos i) hs I₀ (I i) J₀ (J i) hI₀ (hI i) hJ₀ (hJ i) ω
+    change (C * K₀.starProjection) * (K i).starProjection = _
+    rw [mul_assoc]
+    congr 1
+    ext x
+    exact K₀.starProjection_eq_self_iff.mpr (hK ((K i).starProjection_apply_mem x))
+  have htrace (i : ι) : (∑' j : missing i, q j.val) = hilbertTrace (right (P i)) := by
+    obtain ⟨_, Ln, _, hn⟩ := (spectralStripMarkushevichBasis (a := a) χ hχ (hpos i) hs).2
+    obtain ⟨D, _, hD, hC, hDC⟩ := hasSum_omittedMellinRows_fixed_type_spectralConvolution
+      a (hpos i) ((hlt i).trans hα) hb hs (I i) (J i) (hI i) (hJ i) τ hτ χ hχ ω hτχ
+      Ln Lw hn hw xw hBw φ hφ
+    let O := {j : SpectralStripJetIndex χ a (1 / 2) 3 //
+      j.val.1 = ω ∧ j ∉ Set.range
+        (spectralStripJetIndex_widthEmbedding χ (hpos i) ((hlt i).trans hα))}
+    let e : missing i ≃ O :=
+      ⟨fun j ↦ ⟨j.val.val, j.val.property, j.property⟩,
+        fun j ↦ ⟨⟨j.val, j.property.1⟩, j.property.2⟩, fun _ ↦ rfl, fun _ ↦ rfl⟩
+    have hD' : HasSum (fun j : missing i ↦ q j.val) (hilbertTrace D) :=
+      e.hasSum_iff.mpr hD
+    have hr : right (P i) = ⟨C * (K i).starProjection, hC⟩ := Subtype.ext (hP i)
+    exact hD'.tsum_eq.trans (by rw [hr, hDC])
+  have hstrong : Tendsto (fun i ↦ hilbertTrace (right (P i))) atTop
+      (𝓝 (hilbertTrace (right Plim))) := by
+    let M (_ : ι) : Q[F; a, hb, hs] →L[ℂ] Q[F; a, hb, hs] := 1
+    have hM (x : Q[F; a, hb, hs]) : Tendsto (fun i ↦ M i x) atTop (𝓝 x) := by
+      simpa only [M, one_apply_eq_self] using tendsto_const_nhds (x := x)
+    have hnorm := tendsto_traceNorm_aperture_mul_spectralWidthKernel a hb hs width hwidth hpos
+      I J hI hJ ω M 1 (fun _ ↦ ContinuousLinearMap.norm_id_le) hM A
+    have hdiag : Tendsto (fun i : ι ↦ (i, i)) atTop
+        ((atTop : Filter ι) ×ˢ (atTop : Filter ι)) := tendsto_id.prodMk tendsto_id
+    have hright : Tendsto (fun i ↦ traceNorm (right (P i) - right Plim)) atTop (𝓝 0) := by
+      refine (hnorm.comp hdiag).congr fun i ↦ ?_
+      have hone : (⟨M i * (right (P i)).val,
+          mul_mem_nuclearEndomorphisms_left (M i) (right (P i))⟩ :
+          nuclearEndomorphisms (Q[F; a, hb, hs])) = right (P i) := Subtype.ext (one_mul _)
+      change traceNorm (_ - right Plim) = _
+      rw [hone]
+    apply tendsto_iff_norm_sub_tendsto_zero.mpr
+    refine squeeze_zero (fun _ ↦ norm_nonneg _) (fun i ↦ ?_) hright
+    obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := Q[F; a, hb, hs])
+    rw [← htr (right (P i)), ← htr (right Plim), ← map_sub, htr]
+    exact norm_hilbertTrace_le _
+  have hlim : hilbertTrace (right Plim) = S :=
+    tendsto_nhds_unique hstrong (hsum.congr htrace)
+  obtain ⟨aperture, hagree, _, hN, _, haperture⟩ :=
+    exists_modulatedAperture_spectralWidthKernel_trace_tendsto a hb hs width hwidth hpos
+      I J hI hJ ω A ε ρ hε hρ
+  let ambient (i : ι) := lift.comp ((right (P i)).val.comp lift.adjoint)
+  let observed (p : ι × ℝ) : nuclearEndomorphisms W[F; (1 / 2 : ℝ), 3] :=
+    ⟨aperture p.2 * ambient p.1, mul_mem_nuclearEndomorphisms_left (aperture p.2) ⟨_, hN p.1⟩⟩
+  refine ⟨S, fun p ↦ hilbertTrace (observed p), hS, ?_, ?_⟩
+  · intro i R hcut
+    refine ⟨observed (i, R), ?_, rfl⟩
+    change aperture R * lift.comp ((A.val * P i).comp lift.adjoint) = _
+    rw [hagree R hcut, hP i]
+  · rw [← hlim]
+    exact haperture
+
+set_option maxHeartbeats 3500000 in
+/-- At center and wide half-width one half, the exterior jet samples of a
+norm-section-normalized Hecke type group by zero into its exterior divisor sum.
+There are no zeros on the two wide edges, so the order-three cutoff never
+truncates a zero's multiplicity. The target edges are both included. -/
+theorem hasSum_exteriorDivisor_fixed_type_of_wideMellinRows
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (ω : PontryaginDual (ideleClassNorm F).ker) (hτχ : ∀ t, χ ω (τ t) = 1)
+    (φ : BruhatCompactSupport C[F]) (α : ℝ) {S : ℂ} :
+    let W := {j : SpectralStripJetIndex χ (1 / 2) (1 / 2) 3 // j.val.1 = ω}
+    let J := {j : W // α ≤ |j.val.val.2.1|}
+    let q (j : W) := modulatedFourierMellin (m[F]) univ
+      ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+      (ideleClassNormTwist (χ ω) (zshift[j.val.val.2.1, j.val.val.2.2.1]))
+    let D : ℂ → ℤ := MeromorphicOn.divisor (continuedCompletedHeckeL (χ ω)) univ
+    let Z := {z : ℂ // 0 < D z ∧ α ≤ |z.re - 1 / 2|}
+    HasSum (fun j : J ↦ q j.val) S →
+      HasSum (fun z : Z ↦ (D z.val : ℂ) *
+        modulatedFourierMellin (m[F]) univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+          (ideleClassNormTwist (χ ω) (z.val - 1 / 2))) S := by
+  intro W J q D Z hsum
+  classical
+  let Z₀ := {z : {ψ : PontryaginDual C[F] // ∀ t : ℝ≥0ˣ, ψ (τ t) = 1} × ℂ //
+    0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.1.val) univ z.2 ∧
+      (1 / 2 : ℝ) ≤ |z.2.re - 1 / 2|}
+  have hWideEmpty : IsEmpty Z₀ :=
+    (hasSum_exteriorZeros_iff_isEmpty τ hτ (1 / 2 : ℝ)).mp
+      (fun ψ _ ↦ traceFormula_exteriorZeros_of_half_le τ ψ (le_refl (1 / 2 : ℝ)))
+  have hhalf (z : ℂ) (hz : 0 < D z) : |z.re - 1 / 2| < (1 / 2 : ℝ) :=
+    lt_of_not_ge fun h ↦ @IsEmpty.false _ hWideEmpty ⟨(⟨χ ω, hτχ⟩, z), hz, h⟩
+  have hD (z : ℂ) :
+      D z = (meromorphicOrderAt (continuedCompletedHeckeL (χ ω)) z).untop₀ :=
+    MeromorphicOn.divisor_apply (continuedCompletedHeckeL_spec (χ ω)).1.meromorphicOn
+      (Set.mem_univ z)
+  let p (j : J) : ℂ := zshift[(1 / 2 : ℝ) + j.val.val.val.2.1, j.val.val.val.2.2.1]
+  have hpRe (j : J) : (p j).re - 1 / 2 = j.val.val.val.2.1 := by
+    simp [p, Complex.add_re, Complex.mul_re]
+  have hmult (b : ℝ) (m : ℕ) : spectralStripMultiplicity (1 / 2) 3 b m ≤ m := by
+    unfold spectralStripMultiplicity spectralBoundaryMultiplicity
+    split_ifs
+    · exact le_rfl
+    · exact min_le_left _ _
+    · exact Nat.zero_le _
+  have hdeg (j : J) : j.val.val.val.2.2.2 < (D (p j)).toNat := by
+    have hj := j.val.val.property
+    change j.val.val.val.2.2.2 < spectralStripMultiplicity (1 / 2) 3 j.val.val.val.2.1
+      (meromorphicOrderAt (continuedCompletedHeckeL (χ j.val.val.val.1)) (p j)).untop₀.toNat
+      at hj
+    rw [j.val.property, ← hD] at hj
+    exact hj.trans_le (hmult _ _)
+  have hpos (j : J) : 0 < D (p j) := by
+    have hj := hdeg j
+    omega
+  let pack (j : J) : Σ z : Z, Fin (D z.val).toNat :=
+    ⟨⟨p j, hpos j, by rw [hpRe]; exact j.property⟩,
+      ⟨j.val.val.val.2.2.2, hdeg j⟩⟩
+  have hpack : Bijective pack := by
+    constructor
+    · intro i j hij
+      have hp : p i = p j :=
+        congrArg (fun x : Σ z : Z, Fin (D z.val).toNat ↦ x.1.val) hij
+      have hk : i.val.val.val.2.2.2 = j.val.val.val.2.2.2 :=
+        congrArg (fun x : Σ z : Z, Fin (D z.val).toNat ↦ x.2.val) hij
+      have hre : (1 / 2 : ℝ) + i.val.val.val.2.1 = (1 / 2 : ℝ) + j.val.val.val.2.1 := by
+        simpa [p, Complex.add_re, Complex.mul_re] using congrArg Complex.re hp
+      have him : i.val.val.val.2.2.1 = j.val.val.val.2.2.1 := by
+        simpa [p, Complex.add_im, Complex.mul_im] using congrArg Complex.im hp
+      apply Subtype.ext
+      apply Subtype.ext
+      apply Subtype.ext
+      exact Prod.ext (i.val.property.trans j.val.property.symm)
+        (Prod.ext (add_left_cancel hre) (Prod.ext him hk))
+    · rintro ⟨z, k⟩
+      have hz : z.val.re - 1 / 2 ∈ Ioo (-(1 / 2 : ℝ)) (1 / 2) :=
+        abs_lt.mp (hhalf z.val z.property.1)
+      have hzcoord : zshift[(1 / 2 : ℝ) + (z.val.re - 1 / 2), z.val.im] = z.val := by
+        apply Complex.ext <;> simp
+      let j₀ : SpectralStripJetIndex χ (1 / 2) (1 / 2) 3 :=
+        ⟨(ω, z.val.re - 1 / 2, z.val.im, k.val), by
+          change k.val < spectralStripMultiplicity (1 / 2) 3 (z.val.re - 1 / 2)
+            (meromorphicOrderAt (continuedCompletedHeckeL (χ ω))
+              (zshift[(1 / 2 : ℝ) + (z.val.re - 1 / 2), z.val.im])).untop₀.toNat
+          rw [spectralStripMultiplicity_interior hz, hzcoord, ← hD]
+          exact k.isLt⟩
+      let j : J := ⟨⟨j₀, rfl⟩, z.property.2⟩
+      refine ⟨j, ?_⟩
+      have hpoint : (pack j).1 = z := Subtype.ext (show p j = z.val from hzcoord)
+      exact Sigma.ext hpoint
+        ((Fin.heq_ext_iff (congrArg (fun u : Z ↦ (D u.val).toNat) hpoint)).2 rfl)
+  let e := Equiv.ofBijective pack hpack
+  let sample (z : Z) := modulatedFourierMellin (m[F]) univ
+    ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+    (ideleClassNormTwist (χ ω) (z.val - 1 / 2))
+  have hsample (j : J) : sample (pack j).1 = q j.val := by
+    have hshift : p j - (1 / 2 : ℂ) = zshift[j.val.val.val.2.1, j.val.val.val.2.2.1] := by
+      dsimp [p]
+      push_cast
+      ring
+    change modulatedFourierMellin (m[F]) univ
+        ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+        (ideleClassNormTwist (χ ω) (p j - 1 / 2)) = q j.val
+    rw [hshift]
+  have hflat : HasSum (fun u : Σ z : Z, Fin (D z.val).toNat ↦ sample u.1) S := by
+    apply (e.hasSum_iff).mp
+    exact hsum.congr_fun hsample
+  change HasSum (fun z : Z ↦ (D z.val : ℂ) * sample z) S
+  refine hflat.sigma fun z ↦ ?_
+  have hcast : ((D z.val).toNat : ℂ) = (D z.val : ℂ) := by
+    rw [show ((D z.val).toNat : ℂ) = (((D z.val).toNat : ℤ) : ℂ) from rfl,
+      Int.toNat_of_nonneg z.property.1.le]
+  simpa only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, hcast]
+    using hasSum_fintype (fun _ : Fin (D z.val).toNat ↦ sample z)
 
 end LaplaceJetBlock
 
