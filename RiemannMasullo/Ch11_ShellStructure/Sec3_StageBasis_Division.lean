@@ -53,9 +53,11 @@ local notation "θq(" χ ")" =>
 local notation "Den(" χ ", " p ")" =>
   ((divisorialThetaStage (ContinuousMonoidHom.comp χ res) above(p)).comap θq(χ) : Submodule ℂ P₀)
 
-/-- The multiplicity cutoff of the admitted jets is inactive when the multiplicity is at most `c`
-and `2 c ≤ d`: every order below the multiplicity is admitted. -/
-private theorem stageDivision_boundaryMultiplicity_eq {N c : ℕ} {d : ℝ} (hN : N ≤ c)
+/-- Paper: (10.2.1.6), p. 440, and Theorem 11.2.0.2(2), p. 485. The multiplicity cutoff of the
+admitted jets is inactive when the multiplicity is at most `c` and `2 c ≤ d`: every order below
+the multiplicity is admitted.
+Reconstruction: the cutoff is `⌈(d - 1) / 2⌉`, which is at least `c` when `2 c ≤ d`. -/
+theorem spectralBoundaryMultiplicity_eq_of_card {N c : ℕ} {d : ℝ} (hN : N ≤ c)
     (hcard : 2 * (c : ℝ) ≤ d) : spectralBoundaryMultiplicity d N = N := by
   rw [spectralBoundaryMultiplicity, min_eq_left]
   rcases Nat.eq_zero_or_pos N with h0 | hpos
@@ -132,7 +134,7 @@ theorem mem_divisorialThetaStage_iff_orbitalJet_eq_zero (χ : PontryaginDual C�
       exact Finset.card_filter_le _ _
     -- With `2 |above p| ≤ d` the order `k` is admitted.
     let j : OrbitalJetIndex χ above(p) d := ⟨(z.im, k), by
-      rw [stageDivision_boundaryMultiplicity_eq hmult hcard]
+      rw [spectralBoundaryMultiplicity_eq_of_card hmult hcard]
       exact hk'⟩
     have hj := h j
     rw [hjet] at hj
