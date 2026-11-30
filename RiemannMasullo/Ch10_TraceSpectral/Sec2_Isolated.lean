@@ -1,6 +1,7 @@
 module
 
 public import RiemannMasullo.Ch10_TraceSpectral.Sec2
+public import RiemannMasullo.Ch13_ZerosHecke.Targets
 import RiemannMasullo.Ch10_TraceSpectral.Sec1
 import RiemannMasullo.Ch03_IdelicZeta.Sec2
 import RiemannMasullo.Ch06_LocalGlobal.Sec3
@@ -57,6 +58,19 @@ two is needed, and what remains true without them.
   the jets divided by their norms from that one product bound;
   `spectralStripMarkushevichBasis_primal_normalized_and_product_iff` shows that the lower bound
   of (10.4.2.24) for the jets themselves is the one use of the upper bound after §10.2.
+* The three open statements are private in `Sec2`, so they are restated here as propositions,
+  which assert nothing: `spectralStripJet_multiplicity_bounded_prop` (#7220),
+  `spectralStripJet_multiple_zero_bounded_height_prop` (#7453) and
+  `spectralStripJet_multiple_real_zeros_finite_prop` (#7485). Each is proved equivalent to a
+  statement without base points. The first says that one integer bounds the multiplicities of
+  the zeros of all the completed Hecke L-functions; over `ℚ` it bounds those of the Riemann zeta
+  function, which is open also on the Riemann hypothesis
+  (`riemannZeta_order_bounded_of_multiplicity_bounded_prop`). The second says that for each
+  character the multiple zeros with real part between `1 / 2` and `1` have finitely many real
+  parts; it gives each of them a strip next to `Re s = 1` without multiple zeros, and for the
+  splitting field of `X³ - 2` that is a strip free of the zeros of an Artin L-function, which is
+  open (`cubicSplittingField_multipleZero_free_strip_of_bounded_height_prop`). The third is
+  equivalent to the finite cover of `Sec2`.
 
 Nothing here is used by the rest of the library. -/
 
@@ -765,5 +779,273 @@ theorem spectralStripMarkushevichBasis_unitNormalized_regular
     have h := spectralStripMarkushevichBasis_one_le_norm_mul χ hα hs x Λ hB j
     rwa [hnorm j, one_mul] at h
   exact ⟨x, Λ, hB, hD, hnorm, hN, hx, 1, one_pos, hx⟩
+
+/-! ## The three open statements on multiple zeros, as propositions
+
+The three open statements of `Sec2` are private there, so they cannot be named here. Each is
+restated below as a proposition, which asserts nothing, by a verbatim copy of its statement with
+the choice of base points and its hypothesis quantified. Each is proved equivalent to a statement
+that mentions no base points, and the first two are shown to contain open problems. -/
+
+section MultiplicityGaps
+
+local notation "restriction" =>
+  (⟨(ideleClassNorm F).ker.subtype, continuous_subtype_val⟩ : C₁ →ₜ* C𝔽)
+
+variable (F) in
+/-- Paper: Proposition 10.2.2.2, pp. 446–447. The statement of the open
+`spectralStripJet_order_and_margin_multiplicity_bounded` of `Sec2` (#7220), kept as a
+proposition: this definition asserts nothing. It is exactly the proposition of that private gap:
+its statement is copied verbatim, and its two arguments, the choice of base points and the
+hypothesis on it, are quantified. It says that for every choice of base points one integer
+bounds the multiplicity of every zero of every chosen completed Hecke L-function, over all
+components of the norm-one dual, all real parts and all ordinates. By
+`spectralStripJet_multiplicity_bounded_prop_iff` it says the same as a bound for the
+multiplicities of the zeros of the completed L-functions of all unitary Hecke characters of `F`.
+Reconstruction: As for the gap, the paper does not state this. It is the project's formulation
+of the bound on the orders that the norm integral of Proposition 10.2.2.2, p. 447, needs, and it
+is not known whether it is what the author intends.
+It is not known whether it holds. Over `ℚ` it bounds the multiplicities of all the zeros of the
+Riemann zeta function by one integer
+(`riemannZeta_order_bounded_of_multiplicity_bounded_prop`), which is open, also on the Riemann
+hypothesis. -/
+def spectralStripJet_multiplicity_bounded_prop : Prop :=
+  ∀ χ : PontryaginDual C₁ → PontryaginDual C𝔽, IsSpectralBasepointChoice χ →
+    ∃ M : ℕ, ∀ (ω : PontryaginDual C₁) (σ t : ℝ), mult(χ ω, shift(σ, t)) ≤ M
+
+/-- Paper: Proposition 10.2.2.2, pp. 446–447. The statement of the open
+`spectralStripJet_order_and_margin_multiplicity_bounded` (#7220) holds if and only if one
+integer bounds the multiplicity of every zero of the completed L-function of every unitary
+Hecke character of `F`, at every point of the plane. Neither the choice of base points nor the
+vertical translation of the norm charts plays a role.
+Deviation: The paper does not state this. -/
+theorem spectralStripJet_multiplicity_bounded_prop_iff :
+    spectralStripJet_multiplicity_bounded_prop F ↔
+      ∃ M : ℕ, ∀ (ψ : PontryaginDual C𝔽) (z : ℂ), mult(ψ, z) ≤ M := by
+  constructor
+  · intro h
+    obtain ⟨χ, hχ⟩ := exists_spectralBasepointChoice F
+    obtain ⟨M, hM⟩ := h χ hχ
+    refine ⟨M, fun ψ z ↦ ?_⟩
+    obtain ⟨d, hd, -⟩ := hχ.existsUnique_ordinate_shift ψ
+    simp only [← Complex.ofReal_add] at hd
+    have he := (hd z.re z.im).2
+    rw [Complex.re_add_im] at he
+    rw [he]
+    exact hM _ z.re (z.im + d)
+  · rintro ⟨M, hM⟩ χ _
+    exact ⟨M, fun ω σ t ↦ hM (χ ω) _⟩
+
+/-- Paper: Proposition 10.2.2.2, pp. 446–447. Over `ℚ`, the statement of the open
+`spectralStripJet_order_and_margin_multiplicity_bounded` (#7220) bounds the order of every zero
+of the Riemann zeta function in the half-plane `0 < Re s` by one integer. That is an open
+problem, also on the Riemann hypothesis: the best bounds known for the multiplicity of a zero at
+height `T` grow like `log T`, and like `log T / log log T` on the Riemann hypothesis. So the
+gap is at least as hard as this problem.
+Deviation: The paper does not state this. -/
+theorem riemannZeta_order_bounded_of_multiplicity_bounded_prop
+    (h : spectralStripJet_multiplicity_bounded_prop ℚ) :
+    ∃ M : ℕ, ∀ z : ℂ, 0 < z.re → (meromorphicOrderAt riemannZeta z).untop₀.toNat ≤ M := by
+  obtain ⟨M, hM⟩ := spectralStripJet_multiplicity_bounded_prop_iff.mp h
+  have hm : MeromorphicOn riemannZeta univ := by
+    simpa only [DirichletCharacter.LFunction_modOne_eq] using
+      meromorphic_dirichletLFunction (1 : DirichletCharacter ℂ 1)
+  refine ⟨M, fun z hz ↦ ?_⟩
+  rw [meromorphicOrderAt_finiteHeckeL_continuation (1 : PontryaginDual (IdeleClassGroup (𝓞 ℚ) ℚ))
+    hm (fun s ↦ (dedekindZeta_rat_eq_riemannZeta s.property).symm.trans
+      (finiteHeckeL_one_eq_dedekindZeta (K := ℚ) s).symm) hz]
+  exact hM 1 z
+
+variable (F) in
+/-- Paper: Proposition 10.2.2.2, pp. 446–447. The statement of the open
+`spectralStripJet_multiple_zero_bounded_height_representatives` of `Sec2` (#7453), kept as a
+proposition: this definition asserts nothing. It is exactly the proposition of that private gap:
+its statement is copied verbatim, and the choice of base points and the hypothesis on it are
+quantified. It says that for every choice of base points and every component `ω` of the norm-one
+dual there is a height `T` such that every vertical line `Re s = σ` with `1 / 2 < σ < 1` that
+carries a multiple zero of the chosen completed Hecke L-function of `ω` carries one of height at
+most `T`.
+By `spectralStripJet_multiple_zero_bounded_height_prop_iff` it says that, for every unitary
+Hecke character of `F`, the multiple zeros of its completed L-function with real part between
+`1 / 2` and `1` have only finitely many real parts.
+Reconstruction: As for the gap, this isolates the single-character part of the strip margin of
+Proposition 10.2.2.2. The paper does not state it.
+It is not known whether it holds. It gives every completed Hecke L-function of `F` a strip
+`1 - δ < Re s < 1` free of multiple zeros
+(`multipleZero_free_strip_of_bounded_height_prop`). For the splitting field of `X³ - 2` that
+is a strip next to `Re s = 1` in which the Artin L-function `ζ_{ℚ(∛2)} / ζ` has no zeros
+(`cubicSplittingField_multipleZero_free_strip_of_bounded_height_prop`), which is open. -/
+def spectralStripJet_multiple_zero_bounded_height_prop : Prop :=
+  ∀ χ : PontryaginDual C₁ → PontryaginDual C𝔽, IsSpectralBasepointChoice χ →
+    ∀ ω : PontryaginDual C₁,
+    ∃ T : ℝ, ∀ (σ t : ℝ), σ ∈ Ioo (1 / 2 : ℝ) 1 → 1 < mult(χ ω, shift(σ, t)) →
+      ∃ u : ℝ, |u| ≤ T ∧ 1 < mult(χ ω, shift(σ, u))
+
+/-- For one character, a bounded height interval contributes only finitely many multiple-zero
+abscissae in the closed right half of the critical strip. A copy, with its proof, of the private
+`spectralStripJet_multiple_zero_lines_finite_on_compact` of `Sec2`. -/
+private theorem multipleZero_abscissae_finite_on_compact (ψ : PontryaginDual C𝔽) (T : ℝ) :
+    {σ : ℝ | σ ∈ Icc (1 / 2 : ℝ) 1 ∧ ∃ t : ℝ, |t| ≤ T ∧ 1 < mult(ψ, shift(σ, t))}.Finite := by
+  let R := (Icc (1 / 2 : ℝ) 1) ×ˢ (Icc (-T) T)
+  let A (p : ℝ × ℝ) : ℂ := shift(p.1, p.2)
+  have hA : Continuous A :=
+    (Complex.continuous_ofReal.comp continuous_fst).add
+      ((Complex.continuous_ofReal.comp continuous_snd).mul continuous_const)
+  have hK : IsCompact (A '' R) := (isCompact_Icc.prod isCompact_Icc).image hA
+  let L := continuedCompletedHeckeL ψ
+  have hL : MeromorphicOn L (A '' R) :=
+    fun z _ ↦ (continuedCompletedHeckeL_spec ψ).1.meromorphicOn z (mem_univ z)
+  apply (((MeromorphicOn.divisor L (A '' R)).finiteSupport hK).image Complex.re).subset
+  rintro σ ⟨hσ, t, ht, hm⟩
+  refine ⟨A (σ, t), ?_, by simp [A]⟩
+  change MeromorphicOn.divisor L (A '' R) (A (σ, t)) ≠ 0
+  rw [hL.divisor_apply ⟨(σ, t), ⟨hσ, abs_le.mp ht⟩, rfl⟩]
+  change 1 < (meromorphicOrderAt L (A (σ, t))).untop₀.toNat at hm
+  exact fun heq ↦ by rw [heq] at hm; simp at hm
+
+/-- Paper: Proposition 10.2.2.2, pp. 446–447. The statement of the open
+`spectralStripJet_multiple_zero_bounded_height_representatives` (#7453) holds if and only if,
+for every unitary Hecke character of `F`, the multiple zeros of its completed L-function with
+real part between `1 / 2` and `1` have only finitely many real parts. The choice of base points
+plays no role.
+Deviation: The paper does not state this. -/
+theorem spectralStripJet_multiple_zero_bounded_height_prop_iff :
+    spectralStripJet_multiple_zero_bounded_height_prop F ↔ ∀ ψ : PontryaginDual C𝔽,
+      {σ : ℝ | σ ∈ Ioo (1 / 2 : ℝ) 1 ∧ ∃ t : ℝ, 1 < mult(ψ, shift(σ, t))}.Finite := by
+  constructor
+  · intro h ψ
+    obtain ⟨χ, hχ⟩ := exists_spectralBasepointChoice F
+    obtain ⟨d, hd, -⟩ := hχ.existsUnique_ordinate_shift ψ
+    simp only [← Complex.ofReal_add] at hd
+    obtain ⟨T, hT⟩ := h χ hχ (ψ.comp restriction)
+    apply (multipleZero_abscissae_finite_on_compact ψ (T + |d|)).subset
+    rintro σ ⟨hσ, t, ht⟩
+    rw [(hd σ t).2] at ht
+    obtain ⟨u, hu, hmu⟩ := hT σ (t + d) hσ ht
+    refine ⟨⟨hσ.1.le, hσ.2.le⟩, u - d, ?_, ?_⟩
+    · refine abs_le.mpr ⟨?_, ?_⟩ <;>
+        linarith [(abs_le.mp hu).1, (abs_le.mp hu).2, neg_abs_le d, le_abs_self d]
+    · rw [(hd σ (u - d)).2, sub_add_cancel]
+      exact hmu
+  · intro h χ _ ω
+    let S := {σ : ℝ | σ ∈ Ioo (1 / 2 : ℝ) 1 ∧ ∃ t : ℝ, 1 < mult(χ ω, shift(σ, t))}
+    have : Finite S := (h (χ ω)).to_subtype
+    choose u hu using fun σ : S ↦ σ.property.2
+    obtain ⟨T, hT⟩ := (finite_range (fun σ : S ↦ |u σ|)).bddAbove
+    refine ⟨T, fun σ t hs hm ↦ ?_⟩
+    let p : S := ⟨σ, hs, t, hm⟩
+    exact ⟨u p, hT (mem_range_self p), hu p⟩
+
+/-- Paper: Proposition 10.2.2.2, pp. 446–447. The statement of the open
+`spectralStripJet_multiple_zero_bounded_height_representatives` (#7453) gives the completed
+L-function of every unitary Hecke character of `F` a strip `1 - δ < Re s < 1` without multiple
+zeros. No such strip is known for the completed Dedekind zeta function of the splitting field
+of `X³ - 2`, where it would be a zero-free strip for an Artin L-function, which is open
+(`cubicSplittingField_multipleZero_free_strip_of_bounded_height_prop`).
+Deviation: The paper does not state this. -/
+theorem multipleZero_free_strip_of_bounded_height_prop
+    (h : spectralStripJet_multiple_zero_bounded_height_prop F) (ψ : PontryaginDual C𝔽) :
+    ∃ δ : ℝ, 0 < δ ∧ ∀ z : ℂ, 1 - δ < z.re → z.re < 1 → mult(ψ, z) ≤ 1 := by
+  let S := {σ : ℝ | σ ∈ Ioo (1 / 2 : ℝ) 1 ∧ ∃ t : ℝ, 1 < mult(ψ, shift(σ, t))}
+  have hS : (insert (1 / 2 : ℝ) S).Finite :=
+    (spectralStripJet_multiple_zero_bounded_height_prop_iff.mp h ψ).insert _
+  obtain ⟨x, hx, hmax⟩ := Set.exists_max_image _ id hS (insert_nonempty _ _)
+  have hx1 : x < 1 := by
+    rcases hx with rfl | hx
+    · norm_num
+    · exact hx.1.2
+  have hhalf : (1 / 2 : ℝ) ≤ x := hmax _ (mem_insert _ _)
+  refine ⟨1 - x, by linarith, fun z hz1 hz2 ↦ ?_⟩
+  by_contra hm
+  have hmem : z.re ∈ S := by
+    refine ⟨⟨by linarith, hz2⟩, z.im, ?_⟩
+    rw [Complex.re_add_im]
+    omega
+  have := hmax _ (mem_insert_of_mem _ hmem)
+  simp only [id] at this
+  linarith
+
+/-- Paper: Proposition 10.2.2.2, pp. 446–447. For the splitting field `L` of `X³ - 2`, the
+statement of the open `spectralStripJet_multiple_zero_bounded_height_representatives` (#7453)
+gives a strip `1 - δ < Re s < 1` without multiple zeros of the completed Dedekind zeta function
+of `L`, the completed L-function of its trivial character. Wherever the Dedekind zeta function
+of `ℚ(∛2)` vanishes to higher order than the Riemann zeta function in the open critical strip,
+the Dedekind zeta function of `L` has a multiple zero (`cubicZeroCount_splittingField_comparison`,
+private in `ForMathlib/NumberTheory/NumberField/DedekindZeta/MultipleZero.lean`). So the strip
+has no zero of the Artin L-function `ζ_{ℚ(∛2)} / ζ` of the two-dimensional representation of
+the Galois group of `L`. That is open: no strip `1 - δ < Re s < 1` free of zeros is known for
+any Hecke or Artin L-function, not even for the Riemann zeta function. The completed Dedekind
+zeta function of `L` does have infinitely many multiple zeros in the open critical strip
+(`cubicSplittingField_completedDedekindZeta_multipleZeros_infinite`).
+Deviation: The paper does not state this. The step from the multiple zeros of the Dedekind zeta
+function of `L` to the zeros of the Artin L-function is not formalized here. -/
+theorem cubicSplittingField_multipleZero_free_strip_of_bounded_height_prop :
+    let L := (Polynomial.X ^ 3 - Polynomial.C (2 : ℚ)).SplittingField
+    letI : NumberField L := ⟨⟩
+    spectralStripJet_multiple_zero_bounded_height_prop L → ∃ δ : ℝ, 0 < δ ∧ ∀ z : ℂ,
+      1 - δ < z.re → z.re < 1 → mult((1 : PontryaginDual (IdeleClassGroup (𝓞 L) L)), z) ≤ 1 := by
+  let L := (Polynomial.X ^ 3 - Polynomial.C (2 : ℚ)).SplittingField
+  let : NumberField L := ⟨⟩
+  exact fun h ↦ multipleZero_free_strip_of_bounded_height_prop h 1
+
+/-- Paper: Proposition 10.2.2.2, pp. 446–447. Over `ℚ`, the statement of the open
+`spectralStripJet_multiple_zero_bounded_height_representatives` (#7453) says that the multiple
+zeros of the Riemann zeta function with real part between `1 / 2` and `1` have only finitely
+many real parts. This is open. It follows from the Riemann hypothesis, under which there are no
+such zeros.
+Deviation: The paper does not state this. -/
+theorem riemannZeta_multipleZero_abscissae_finite_of_bounded_height_prop
+    (h : spectralStripJet_multiple_zero_bounded_height_prop ℚ) :
+    {σ : ℝ | σ ∈ Ioo (1 / 2 : ℝ) 1 ∧ ∃ t : ℝ,
+      1 < (meromorphicOrderAt riemannZeta (shift(σ, t))).untop₀.toNat}.Finite := by
+  have hm : MeromorphicOn riemannZeta univ := by
+    simpa only [DirichletCharacter.LFunction_modOne_eq] using
+      meromorphic_dirichletLFunction (1 : DirichletCharacter ℂ 1)
+  apply (spectralStripJet_multiple_zero_bounded_height_prop_iff.mp h 1).subset
+  rintro σ ⟨hσ, t, ht⟩
+  refine ⟨hσ, t, ?_⟩
+  have hre : 0 < (shift(σ, t)).re := by simp; linarith [hσ.1]
+  rwa [meromorphicOrderAt_finiteHeckeL_continuation
+    (1 : PontryaginDual (IdeleClassGroup (𝓞 ℚ) ℚ)) hm (fun s ↦
+      (dedekindZeta_rat_eq_riemannZeta s.property).symm.trans
+        (finiteHeckeL_one_eq_dedekindZeta (K := ℚ) s).symm) hre] at ht
+
+variable (F) in
+/-- Paper: Proposition 10.2.2.2, pp. 446–447. The statement of the open
+`spectralStripJet_multiple_real_zeros_finite` of `Sec2` (#7485), kept as a proposition: this
+definition asserts nothing. It is exactly the proposition of that private gap: its statement is
+copied verbatim, and the choice of base points and the hypothesis on it are quantified. It says
+that for every choice of base points only finitely many real numbers between `1 / 2` and `1`
+are a multiple zero of the chosen completed Hecke L-function of some component of the norm-one
+dual. By
+`spectralStripJet_multiple_real_zeros_finite_prop_iff` it is equivalent to a finite cover:
+finitely many components and finitely many real parts such that every multiple zero with real
+part between `1 / 2` and `1`, at any height, of the completed L-function of any unitary Hecke
+character of `F` lies in one of those components or has one of those real parts.
+Reconstruction: As for the gap, this tests only ordinate zero. A different choice of base
+points may move one prescribed ordinate to zero independently in each component. The paper does
+not state it.
+It is not known whether it holds. It follows from the Riemann hypothesis for the Hecke
+L-functions of `F`, under which the set is empty. -/
+def spectralStripJet_multiple_real_zeros_finite_prop : Prop :=
+  ∀ χ : PontryaginDual C₁ → PontryaginDual C𝔽, IsSpectralBasepointChoice χ →
+    {σ : ℝ | σ ∈ Ioo (1 / 2 : ℝ) 1 ∧ ∃ ω : PontryaginDual C₁,
+      1 < mult(χ ω, (σ : ℂ))}.Finite
+
+/-- Paper: Proposition 10.2.2.2, pp. 446–447. The statement of the open
+`spectralStripJet_multiple_real_zeros_finite` (#7485) holds if and only if there are finitely
+many components of the norm-one dual and finitely many real parts such that every multiple
+zero with real part between `1 / 2` and `1`, at any height, of the completed L-function of any
+unitary Hecke character of `F` lies in one of those components or has one of those real parts.
+This is `spectralStripJet_multiple_real_zeros_finite_iff_finite_cover` of `Sec2`, whose
+left-hand side is the proposition.
+Deviation: The paper does not state this. -/
+theorem spectralStripJet_multiple_real_zeros_finite_prop_iff :
+    spectralStripJet_multiple_real_zeros_finite_prop F ↔
+      ∃ (E : Finset (PontryaginDual C₁)) (S : Finset ℝ), ∀ (ψ : PontryaginDual C𝔽) (σ t : ℝ),
+        σ ∈ Ioo (1 / 2 : ℝ) 1 → 1 < mult(ψ, shift(σ, t)) → ψ.comp restriction ∈ E ∨ σ ∈ S :=
+  spectralStripJet_multiple_real_zeros_finite_iff_finite_cover
+
+end MultiplicityGaps
 
 end RiemannMasullo.Isolated
