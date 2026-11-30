@@ -1,5 +1,6 @@
 module
 
+import Mathlib.Analysis.Analytic.Constructions
 import Mathlib.Analysis.Asymptotics.Lemmas
 import Mathlib.Analysis.Calculus.Deriv.Slope
 import Mathlib.Analysis.InnerProductSpace.NormDet
@@ -2452,6 +2453,227 @@ theorem exists_inverse_id_sub_smul_of_dense_adjoint_flags
   exact exists_inverse_of_dense_adjoint_flags M
     (norm_id_sub_smul_le_one_of_re_inner R a κ hκ hκa hR) E hfinite hdense hinv C hdet
 
+open scoped Ring in
+/-- One subtraction at a center with a nuclear square gives a trace-class
+resolvent difference, with only one factor of the shifted inverse in the bound. -/
+theorem traceNorm_resolvent_sub_base_le
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (R : H →L[ℂ] H) (hR : IsNuclearOperator (R.comp R)) (c z : ℂ)
+    (hunit : IsUnit (1 + (z - c) • R)) :
+    let V := (1 + (z - c) • R)⁻¹ʳ
+    ∃ h : IsNuclearOperator (R * V - R),
+      traceNorm ⟨R * V - R, h⟩ ≤ ‖z - c‖ * ‖V‖ * traceNorm ⟨R.comp R, hR⟩ := by
+  intro V
+  have hcancel : V + (z - c) • (R * V) = 1 := by
+    simpa only [add_mul, one_mul, smul_mul_assoc] using Ring.mul_inverse_cancel _ hunit
+  have hadd : V - 1 = (c - z) • (R * V) := by
+    calc
+      V - 1 = V - (V + (z - c) • (R * V)) := by rw [hcancel]
+      _ = (c - z) • (R * V) := by
+        rw [show c - z = -(z - c) by abel, neg_smul]
+        abel
+  let D := (c - z) • ContinuousLinearMap.id ℂ H
+  have hform : R * V - R = D.comp ((R.comp R).comp V) := by
+    change R * V - R = ((c - z) • (1 : H →L[ℂ] H)) * ((R * R) * V)
+    calc
+      _ = R * (V - 1) := by rw [mul_sub, mul_one]
+      _ = _ := by rw [hadd, mul_smul_comm, smul_mul_assoc, one_mul, mul_assoc]
+  rw [hform]
+  obtain ⟨h, hN⟩ := traceNorm_sandwich_le (R.comp R) hR V D
+  refine ⟨h, hN.trans ?_⟩
+  have hD : ‖D‖ ≤ ‖z - c‖ := by
+    change ‖(c - z) • ContinuousLinearMap.id ℂ H‖ ≤ _
+    rw [norm_smul, norm_sub_rev c z]
+    calc
+      ‖z - c‖ * ‖ContinuousLinearMap.id ℂ H‖ ≤ ‖z - c‖ * 1 :=
+        mul_le_mul_of_nonneg_left ContinuousLinearMap.norm_id_le (norm_nonneg _)
+      _ = _ := mul_one _
+  have hbase : 0 ≤ traceNorm (⟨R.comp R, hR⟩ : nuclearEndomorphisms H) :=
+    (norm_nonneg _).trans (norm_hilbertTrace_le ⟨R.comp R, hR⟩)
+  exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right hD (norm_nonneg _)) hbase
+
+open InnerProductSpace in
+open scoped InnerProductSpace in
+/-- The Hilbert trace of an operator cut on the right by a finite orthogonal
+projection is the conjugate of the trace of the adjoint on the invariant
+finite-dimensional subspace. -/
+theorem hilbertTrace_mul_starProjection_eq_star_trace_adjoint_restrict
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (T : H →L[ℂ] H) (E : Submodule ℂ H) [FiniteDimensional ℂ E]
+    [E.HasOrthogonalProjection]
+    (hE : ∀ x, x ∈ E → T.adjoint x ∈ E)
+    (hT : IsNuclearOperator (T * E.starProjection)) :
+    hilbertTrace ⟨T * E.starProjection, hT⟩ =
+      star (LinearMap.trace ℂ E (T.adjoint.restrict hE).toLinearMap) := by
+  classical
+  let b := stdOrthonormalBasis ℂ E
+  let e (i : Fin (Module.finrank ℂ E)) : H := b i
+  let Q : nuclearEndomorphisms H := ⟨T * E.starProjection, hT⟩
+  let U (i : Fin (Module.finrank ℂ E)) : nuclearEndomorphisms H :=
+    ⟨(innerSL ℂ (e i)).smulRight (T (e i)),
+      smulRight_mem_nuclearEndomorphisms (innerSL ℂ (e i)) (T (e i))⟩
+  have hQ : Q = ∑ i, U i := by
+    apply Subtype.ext
+    change T * E.starProjection = ((∑ i, U i : nuclearEndomorphisms H) : H →L[ℂ] H)
+    rw [Submodule.coe_sum, b.starProjection_eq_sum_rankOne, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun i _ ↦ ?_
+    apply ContinuousLinearMap.ext
+    intro x
+    change T (⟪e i, x⟫_ℂ • e i) = ⟪e i, x⟫_ℂ • T (e i)
+    exact map_smul T _ _
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := H)
+  change hilbertTrace Q = _
+  calc
+    hilbertTrace Q = tr (∑ i, U i) := by rw [htr, hQ]
+    _ = ∑ i, ⟪e i, T (e i)⟫_ℂ := by
+      rw [map_sum]
+      refine Finset.sum_congr rfl fun i _ ↦ ?_
+      rw [htr]
+      simpa only [U, innerSL_apply_apply] using hilbertTrace_smulRight (innerSL ℂ (e i)) (T (e i))
+    _ = _ := by
+      rw [LinearMap.trace_eq_sum_inner _ b, star_sum]
+      refine Finset.sum_congr rfl fun i _ ↦ ?_
+      change ⟪e i, T (e i)⟫_ℂ = star ⟪e i, T.adjoint (e i)⟫_ℂ
+      rw [ContinuousLinearMap.adjoint_inner_right]
+      exact (inner_conj_symm (𝕜 := ℂ) (e i) (T (e i))).symm
+
+open Filter TopologicalSpace in
+open scoped Topology in
+/-- A nuclear operator with dense finite triangular dual flags has Hilbert
+trace equal to the absolutely summable diagonal of its dual rows. -/
+theorem hasSum_diagonal_hilbertTrace_of_triangular_dual
+    {H ι : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (T : nuclearEndomorphisms H) (f : ι → H →L[ℂ] ℂ) (hf : LinearIndependent ℂ f)
+    (hd : Dense (Submodule.span ℂ (Set.range f) : Set (H →L[ℂ] ℂ)))
+    (rank : ι → ℕ) (μ : ι → ℂ) (S : ℕ → Finset ι) (hS : Monotone S)
+    (hcover : ∀ i, ∃ n, i ∈ S n)
+    (htri : ∀ n (j : S n), (f j.val).comp T.val - μ j.val • f j.val ∈
+      Submodule.span ℂ (Set.range fun i : {i : S n // rank i.val < rank j.val} ↦ f i.val.val))
+    (habs : Summable (fun i ↦ ‖μ i‖)) : HasSum μ (hilbertTrace T) := by
+  classical
+  obtain ⟨E, hmono, hfinite, hdense, hinv, htrace⟩ :=
+    exists_dense_adjoint_flags_det_trace_of_lower_rank_dual T.val f hf hd rank μ S hS hcover htri
+  let (n : ℕ) : FiniteDimensional ℂ (E n) := hfinite n
+  have hsep (n : ℕ) : IsSeparable (E n : Set H) := by
+    let e : (E n) ≃L[ℂ] (Fin (Module.finrank ℂ (E n)) → ℂ) :=
+      ContinuousLinearEquiv.ofFinrankEq (Module.finrank_fin_fun ℂ).symm
+    let : SeparableSpace (E n) := e.symm.surjective.denseRange.separableSpace e.symm.continuous
+    exact IsSeparable.of_subtype _
+  let : SeparableSpace H := hdense.isSeparable_iff.mp (isSeparable_iUnion.mpr hsep)
+  let V (n : ℕ) : ClosedSubmodule ℂ H :=
+    { toSubmodule := E n, isClosed' := Submodule.isClosed_of_finiteDimensional _ }
+  have hV : Monotone V := fun _ _ h ↦ hmono h
+  have hDenseV : Dense (⋃ n, (V n : Set H)) := hdense
+  have ht := tendsto_hilbertTrace_mul_filtration_orthogonalProjections V hV hDenseV T
+  have heq (n : ℕ) :
+      hilbertTrace ⟨T.val * (V n : Submodule ℂ H).starProjection,
+        mul_mem_nuclearEndomorphisms_right _ T⟩ = ∑ j ∈ S n, μ j := by
+    change hilbertTrace ⟨T.val * (E n).starProjection,
+      mul_mem_nuclearEndomorphisms_right _ T⟩ = _
+    calc
+      _ = star (LinearMap.trace ℂ (E n) (T.val.adjoint.restrict (hinv n)).toLinearMap) :=
+        hilbertTrace_mul_starProjection_eq_star_trace_adjoint_restrict T.val (E n)
+          (hinv n) (mul_mem_nuclearEndomorphisms_right (E n).starProjection T)
+      _ = _ := by
+        rw [(htrace n).2, star_sum]
+        simp only [star_star]
+  have hv : Tendsto (fun n ↦ ∑ j ∈ S n, μ j) atTop (𝓝 (hilbertTrace T)) := by
+    simpa only [heq] using ht
+  have hs : HasSum μ (∑' j, μ j) := habs.of_norm.hasSum
+  have hu : Tendsto (fun n ↦ ∑ j ∈ S n, μ j) atTop (𝓝 (∑' j, μ j)) :=
+    hs.comp (hS.tendsto_atTop_finset hcover)
+  rwa [tendsto_nhds_unique hu hv] at hs
+
+/-- Right composition with a shift inverse preserves triangularity
+of finite dual rows. The row diagonal of the difference between the continued
+operator and the original operator is the corresponding scalar difference. -/
+theorem comp_shift_inverse_sub_diagonal_mem_lower_rank_span
+    {H ι : Type*} [NormedAddCommGroup H] [NormedSpace ℂ H] [Fintype ι]
+    (R V : H →L[ℂ] H) (u : ℂ) (f : ι → H →L[ℂ] ℂ) (rank : ι → ℕ) (μ : ι → ℂ)
+    (htri : ∀ j, (f j).comp R - μ j • f j ∈
+      Submodule.span ℂ (Set.range fun i : {i // rank i < rank j} ↦ f i.val))
+    (hne : ∀ j, 1 + u * μ j ≠ 0) :
+    let M := ContinuousLinearMap.id ℂ H + u • R
+    M.comp V = ContinuousLinearMap.id ℂ H →
+    ∀ j, (f j).comp (R.comp V - R) - (μ j * (1 + u * μ j)⁻¹ - μ j) • f j ∈
+      Submodule.span ℂ (Set.range fun i : {i // rank i < rank j} ↦ f i.val) := by
+  classical
+  intro M hMV j
+  let L := Submodule.span ℂ (Set.range fun i : {i // rank i < rank j} ↦ f i.val)
+  let d (i : ι) := 1 + u * μ i
+  let pre (B : H →L[ℂ] H) :=
+    (ContinuousLinearMap.compL ℂ H H ℂ).flip B
+  have hpre (B : H →L[ℂ] H) (g : H →L[ℂ] ℂ) : pre B g = g.comp B := rfl
+  have hMrow (i : ι) : (f i).comp M - d i • f i ∈
+      Submodule.span ℂ (Set.range fun k : {k // rank k < rank i} ↦ f k.val) := by
+    have heq : (f i).comp M - d i • f i = u • ((f i).comp R - μ i • f i) := by
+      apply ContinuousLinearMap.ext
+      intro x
+      change f i (x + u • R x) - d i * f i x = u * (f i (R x) - μ i * f i x)
+      rw [map_add, map_smul, smul_eq_mul]
+      dsimp only [d]
+      ring
+    rw [heq]
+    exact Submodule.smul_mem _ _ (htri i)
+  have hpresM : ∀ g, g ∈ L → pre M g ∈ L := by
+    have hle : L ≤ L.comap (pre M).toLinearMap := by
+      apply Submodule.span_le.2
+      rintro _ ⟨i, rfl⟩
+      change (f i.val).comp M ∈ L
+      have hsub : Submodule.span ℂ
+          (Set.range fun k : {k // rank k < rank i.val} ↦ f k.val) ≤ L := by
+        apply Submodule.span_mono
+        rintro _ ⟨k, rfl⟩
+        exact ⟨⟨k.val, k.property.trans i.property⟩, rfl⟩
+      have hi : f i.val ∈ L := Submodule.subset_span (Set.mem_range_self i)
+      simpa only [sub_add_cancel] using L.add_mem (hsub (hMrow i.val)) (L.smul_mem (d i.val) hi)
+    exact fun _ hg ↦ hle hg
+  let B : L →L[ℂ] L := (pre M).restrict hpresM
+  let : FiniteDimensional ℂ L := FiniteDimensional.span_of_finite ℂ (Set.finite_range _)
+  have hBi : Function.Injective B := by
+    intro x y hxy
+    apply Subtype.ext
+    have he : x.val.comp M = y.val.comp M := congrArg Subtype.val hxy
+    simpa only [ContinuousLinearMap.comp_assoc, hMV, ContinuousLinearMap.comp_id] using
+      congrArg (fun g : H →L[ℂ] ℂ ↦ g.comp V) he
+  have hBs : Function.Surjective B := LinearMap.injective_iff_surjective.mp hBi
+  have hpresV (g : H →L[ℂ] ℂ) (hg : g ∈ L) : pre V g ∈ L := by
+    obtain ⟨y, hy⟩ := hBs ⟨g, hg⟩
+    have he : y.val.comp M = g := congrArg Subtype.val hy
+    have hV : y.val = g.comp V := by
+      simpa only [ContinuousLinearMap.comp_assoc, hMV, ContinuousLinearMap.comp_id] using
+        congrArg (fun q : H →L[ℂ] ℂ ↦ q.comp V) he
+    change g.comp V ∈ L
+    rw [← hV]
+    exact y.property
+  have hVmod : f j - d j • (f j).comp V ∈ L := by
+    simpa only [hpre, ContinuousLinearMap.sub_comp, ContinuousLinearMap.smul_comp,
+      ContinuousLinearMap.comp_assoc, hMV, ContinuousLinearMap.comp_id] using hpresV _ (hMrow j)
+  have hVrow : (f j).comp V - (d j)⁻¹ • f j ∈ L := by
+    have heq : (f j).comp V - (d j)⁻¹ • f j =
+        (-(d j)⁻¹) • (f j - d j • (f j).comp V) := by
+      apply ContinuousLinearMap.ext
+      intro x
+      change f j (V x) - (d j)⁻¹ * f j x = -(d j)⁻¹ * (f j x - d j * f j (V x))
+      have hz : d j ≠ 0 := hne j
+      field_simp [hz]
+      ring
+    rw [heq]
+    exact L.smul_mem _ hVmod
+  have heq : (f j).comp (R.comp V - R) - (μ j * (d j)⁻¹ - μ j) • f j =
+      pre V ((f j).comp R - μ j • f j) +
+        μ j • ((f j).comp V - (d j)⁻¹ • f j) - ((f j).comp R - μ j • f j) := by
+    apply ContinuousLinearMap.ext
+    intro x
+    change f j (R (V x) - R x) - (μ j * (d j)⁻¹ - μ j) * f j x =
+      f j (R (V x)) - μ j * f j (V x) +
+        μ j * (f j (V x) - (d j)⁻¹ * f j x) - (f j (R x) - μ j * f j x)
+    rw [map_sub]
+    ring
+  change (f j).comp (R.comp V - R) - (μ j * (d j)⁻¹ - μ j) • f j ∈ L
+  rw [heq]
+  exact L.sub_mem (L.add_mem (hpresV _ (htri j)) (L.smul_mem _ hVrow)) (htri j)
+
 end ResolventProduct
 
 /-! Bounded Laplace operators for the translation and Mellin jet argument for
@@ -3042,6 +3264,56 @@ theorem strongLaplace_mem_actionIsotype {G : Type*} [Monoid G] [TopologicalSpace
 
 end LaplaceCommutation
 
+open scoped Ring in
+/-- A unit shift at one center is a unit shift at any center related by the
+two-parameter resolvent identity. -/
+theorem isUnit_resolvent_shift_of_isUnit
+    {A : Type*} [Ring A] [Algebra ℂ A] (R S : A) (c d z : ℂ)
+    (hRS : (d - c) • (R * S) = R - S)
+    (hSR : (c - d) • (S * R) = S - R)
+    (hu : IsUnit (1 + (z - d) • S)) : IsUnit (1 + (z - c) • R) := by
+  let M := (1 : A) + (d - c) • R
+  let N := (1 : A) - (d - c) • S
+  have hMS : M * S = R := by
+    simp only [M, add_mul, one_mul, smul_mul_assoc, hRS]
+    abel
+  have hNR : N * R = S := by
+    simp only [N, sub_mul, one_mul, smul_mul_assoc]
+    rw [show d - c = -(c - d) by abel, neg_smul, hSR]
+    abel
+  have hMN : M * N = 1 := by
+    rw [show N = (1 : A) - (d - c) • S by rfl, mul_sub, mul_one, mul_smul_comm, hMS]
+    simp [M]
+  have hNM : N * M = 1 := by
+    rw [show M = (1 : A) + (d - c) • R by rfl, mul_add, mul_one, mul_smul_comm, hNR]
+    simp [N]
+  let U : Aˣ := ⟨M, N, hMN, hNM⟩
+  have hprod : M * (1 + (z - d) • S) = 1 + (z - c) • R := by
+    rw [mul_add, mul_one, mul_smul_comm, hMS]
+    calc
+      M + (z - d) • R = 1 + ((d - c) • R + (z - d) • R) := by dsimp [M]; abel
+      _ = 1 + (z - c) • R := by rw [← add_smul, show d - c + (z - d) = z - c by abel]
+  rw [← hprod]
+  exact (show IsUnit M from ⟨U, rfl⟩).mul hu
+
+open scoped Ring in
+/-- The resolvent expressed in terms of one bounded base operator is holomorphic
+wherever the affine shift is a unit. -/
+theorem analyticOnNhd_mul_resolvent_shift_inverse
+    {A : Type*} [NormedRing A] [NormedAlgebra ℂ A] [CompleteSpace A]
+    (R : A) (c : ℂ) :
+    AnalyticOnNhd ℂ (fun z : ℂ ↦ R * (1 + (z - c) • R)⁻¹ʳ)
+      {z | IsUnit (1 + (z - c) • R)} := by
+  intro z hz
+  have hAffine : AnalyticAt ℂ (fun z : ℂ ↦ (1 : A) + (z - c) • R) z :=
+    analyticAt_const.add ((analyticAt_id.sub analyticAt_const).smul analyticAt_const)
+  obtain ⟨U, hU⟩ := hz
+  have hInv : AnalyticAt ℂ (Ring.inverse : A → A) (1 + (z - c) • R) := by
+    rw [← hU]
+    exact analyticAt_inverse U
+  have h := hInv.comp (f := fun z : ℂ ↦ (1 : A) + (z - c) • R) hAffine
+  exact (analyticAt_const (v := R)).mul h
+
 /-- Summability of the positive part of the logarithmic determinant loss gives
 one positive lower bound for every finite determinant product. -/
 theorem one_le_exp_tsum_max_neg_log_mul_norm_finset_prod
@@ -3167,6 +3439,38 @@ theorem max_neg_log_norm_sub_div_le_of_abs_re_le
   refine (max_neg_log_norm_sub_div_le_of_im_eq s c w hc hne).trans ?_
   rw [div_div]
   exact div_le_div_of_nonneg_right (sq_le_sq.mpr (habs.trans (le_abs_self _))) (by positivity)
+
+/-- The difference of the reciprocal diagonals at two points off the sites is
+absolutely summable under the inverse-square height condition. -/
+theorem summable_norm_sub_reciprocal_of_summable_height
+    {ι : Type*} (w : ι → ℂ) (c z : ℂ) (hc : ∀ i, c ≠ w i)
+    (hz : ∀ i, z ≠ w i)
+    (hw : Summable (fun i ↦ 1 / (1 + |(w i).im|) ^ 2)) :
+    Summable (fun i ↦ ‖(z - w i)⁻¹ - (c - w i)⁻¹‖) := by
+  have aux (s : ℂ) : Summable (fun i ↦ (‖s - w i‖⁻¹) ^ 2) := by
+    refine summable_of_far_height_inverse_sq (fun i ↦ (w i).im) s.im 1
+      (by norm_num) _ (fun _ ↦ sq_nonneg _) hw ?_
+    intro i hi
+    have hpos : 0 < |s.im - (w i).im| := zero_lt_one.trans_le hi
+    have hnorm : |s.im - (w i).im| ≤ ‖s - w i‖ := by
+      simpa only [Complex.sub_im] using Complex.abs_im_le_norm (s - w i)
+    have hsq := pow_le_pow_left₀ (abs_nonneg _) hnorm 2
+    rw [sq_abs] at hsq
+    rw [inv_pow, one_div]
+    exact inv_anti₀ (sq_pos_of_ne_zero (abs_pos.mp hpos)) hsq
+  have h := ((aux z).add (aux c)).mul_left (‖c - z‖ / 2)
+  refine h.of_nonneg_of_le (fun _ ↦ norm_nonneg _) fun i ↦ ?_
+  have hdiff : (z - w i)⁻¹ - (c - w i)⁻¹ =
+      (c - z) * (z - w i)⁻¹ * (c - w i)⁻¹ := by
+    field_simp [sub_ne_zero.mpr (hz i), sub_ne_zero.mpr (hc i)]
+    ring
+  have hbound : 2 * (‖z - w i‖⁻¹ * ‖c - w i‖⁻¹) ≤
+      (‖z - w i‖⁻¹) ^ 2 + (‖c - w i‖⁻¹) ^ 2 := by
+    nlinarith only [sq_nonneg (‖z - w i‖⁻¹ - ‖c - w i‖⁻¹)]
+  rw [hdiff, norm_mul, norm_mul, norm_inv, norm_inv, mul_assoc]
+  calc
+    _ = (‖c - z‖ / 2) * (2 * (‖z - w i‖⁻¹ * ‖c - w i‖⁻¹)) := by ring
+    _ ≤ _ := mul_le_mul_of_nonneg_left hbound (by positivity)
 
 end BoundedLaplace
 
@@ -3617,6 +3921,34 @@ theorem spectralWidthFixedTypeKernelLaplace_re_inner_ge (c : ℂ) (hc : 2 < c.re
     (c.re - 2) * ‖y‖ ^ 2 ≤ (⟪x, y⟫_ℂ).re :=
   spectralWidthKernelLaplace_re_inner_ge a hα hb hs I J hI hJ τ hτ c hc
     ⟨x.val, x.property.1⟩
+
+/-- The resolvent identity on the actual fixed-type narrowing kernel. -/
+theorem spectralWidthFixedTypeKernelLaplace_resolvent_identity
+    (c d : ℂ) (hc : 2 < c.re) (hd : 2 < d.re) :
+    let R := spectralWidthFixedTypeKernelLaplace a hα hb hs I J hI hJ τ hτ ω c hc
+    let S := spectralWidthFixedTypeKernelLaplace a hα hb hs I J hI hJ τ hτ ω d hd
+    (d - c) • (R.comp S) = R - S := by
+  intro R S
+  let U (t : ℝ) := ρ[F; a, hb, hs] (widthRadialClass τ t)
+  have h₀ : U 0 = ContinuousLinearMap.id ℂ Q[F; a, hb, hs] := by
+    have hzero : widthRadialClass τ 0 = 1 := by
+      change τ (positiveRealLogEquiv.symm 1) = 1
+      simp
+    change ρ[F; a, hb, hs] (widthRadialClass τ 0) = _
+    rw [hzero, map_one]
+    rfl
+  have hadd (u v : ℝ) : U (u + v) = (U u).comp (U v) := by
+    change ρ[F; a, hb, hs] (widthRadialClass τ (u + v)) = _
+    rw [widthRadialClass_add, map_mul]
+    rfl
+  have h := strongLaplace_resolvent_identity U h₀
+    (continuous_spectralWidthRadialTranslation a hb hs τ) 2
+    (norm_spectralWidthRadialTranslation_orderThree_le a hb hs τ hτ)
+    (fun u _ v _ ↦ hadd u v) c d hc hd
+  apply ContinuousLinearMap.ext
+  intro x
+  apply Subtype.ext
+  exact DFunLike.congr_fun h x.val
 
 end FixedTypeLaplace
 
@@ -4322,6 +4654,224 @@ theorem spectralWidthFixedTypeKernelLaplace_hilbertSchmidt_nuclear_sq
   have hHS := (mem_hilbertSchmidtOperators_of_dense_adjoint_flags R (c₀ - 2)
     (∑' j, (diag j).re) (sub_pos.mpr hc₀) hR E hEmono hfin hDense hE hbound b).1
   exact ⟨hHS, nuclear_hilbertSchmidt_comp ⟨R, hHS⟩ ⟨R, hHS⟩⟩
+
+set_option maxHeartbeats 3000000 in
+open scoped Ring in
+/-- A single base point defines a holomorphic continuation of the fixed-type narrow
+kernel Laplace operator off the omitted jet sites. -/
+theorem spectralWidthFixedTypeKernelLaplace_fixed_center_continuation
+    (a : ℝ) {α : ℝ} (hα : 0 ≤ α) (hαβ : α < (1 / 2 : ℝ))
+    (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ))
+    (I : W[F; (1 / 2 : ℝ), 3] →L[ℂ] W[F; α, 3])
+    (J : Q[F; a, hb, hs] →L[ℂ] Q[F; a, hα, hs])
+    (hI : ∀ x, (I x : C[F] → ℂ) =ᵐ[ν[F; α, 3]] (x : C[F] → ℂ))
+    (hJ : ∀ x, J (Θ[F; a, hb, hs].mkQ x) = Θ[F; a, hα, hs].mkQ (I x))
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (ω : PontryaginDual (ideleClassNorm F).ker)
+    (hτχ : ∀ t, χ ω (τ t) = 1)
+    (Ln : SpectralStripJetIndex χ a α 3 → StrongDual ℂ Q[F; a, hα, hs])
+    (Lw : SpectralStripJetIndex χ a (1 / 2) 3 → StrongDual ℂ Q[F; a, hb, hs])
+    (hn : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hα) hs (Ln j) =
+      (spectralStripJet_memLp χ hα hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (hw : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hb) hs (Lw j) =
+      (spectralStripJet_memLp χ hb hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (xw : SpectralStripJetIndex χ a (1 / 2) 3 → Q[F; a, hb, hs])
+    (hBw : IsSpectralMarkushevichBasis xw Lw)
+    (c : ℂ) (hc : 2 < c.re) :
+    let K := spectralWidthFixedTypeKernel a hα hb hs J ω
+    let R := spectralWidthFixedTypeKernelLaplace a hα hb hs I J hI hJ τ hτ ω c hc
+    let O := {j : SpectralStripJetIndex χ a (1 / 2) 3 //
+      j.val.1 = ω ∧ j ∉ Set.range (spectralStripJetIndex_widthEmbedding χ hα hαβ)}
+    let w := fun j : O ↦ zshift[j.val.val.2.1, j.val.val.2.2.1]
+    let E := {z : ℂ | ∀ j : O, z ≠ w j}
+    let M (z : ℂ) : K →L[ℂ] K := 1 + (z - c) • R
+    (∀ z ∈ E, IsUnit (M z)) ∧
+      AnalyticOnNhd ℂ (fun z : ℂ ↦ R * (M z)⁻¹ʳ) E ∧
+      ∀ (z : ℂ) (hz : 2 < z.re), R * (M z)⁻¹ʳ =
+        spectralWidthFixedTypeKernelLaplace a hα hb hs I J hI hJ τ hτ ω z hz := by
+  intro K R O w E M
+  have hunit (z : ℂ) (hz : z ∈ E) : IsUnit (M z) := by
+    let d : ℂ := ⟨5 + |z.re|, z.im⟩
+    have hd : 2 < d.re := by
+      change 2 < 5 + |z.re|
+      linarith [abs_nonneg z.re]
+    let κ : ℝ := d.re - z.re
+    have hκ : 0 ≤ κ := by
+      change 0 ≤ 5 + |z.re| - z.re
+      linarith [le_abs_self z.re]
+    have hκd : κ ≤ 2 * (d.re - 2) := by
+      change 5 + |z.re| - z.re ≤ 2 * (5 + |z.re| - 2)
+      linarith [neg_le_abs z.re]
+    have he : d - (κ : ℂ) = z := by
+      apply Complex.ext
+      · simp [κ, Complex.sub_re]
+      · simp [d, Complex.sub_im]
+    let S := spectralWidthFixedTypeKernelLaplace a hα hb hs I J hI hJ τ hτ ω d hd
+    obtain ⟨V, hleft, hright, _, _⟩ :=
+      exists_inverse_spectralWidthFixedTypeKernelLaplace_shift_off_omitted a hα hαβ hb hs
+        I J hI hJ τ hτ χ hχ ω hτχ Ln Lw hn hw xw hBw d hd κ hκ hκd (fun j ↦ by rw [he]; exact hz j)
+    have hshift : IsUnit (1 + (z - d) • S) := by
+      have hdif : z - d = -(κ : ℂ) := by rw [← he]; abel
+      rw [hdif, neg_smul, ← sub_eq_add_neg]
+      exact ⟨⟨1 - (κ : ℂ) • S, V, hright, hleft⟩, rfl⟩
+    exact isUnit_resolvent_shift_of_isUnit R S c d z
+      (spectralWidthFixedTypeKernelLaplace_resolvent_identity a hα hb hs I J hI hJ τ hτ ω c d hc hd)
+      (spectralWidthFixedTypeKernelLaplace_resolvent_identity a hα hb hs I J hI hJ τ hτ ω d c hd hc) hshift
+  refine ⟨hunit, (analyticOnNhd_mul_resolvent_shift_inverse R c).mono hunit, ?_⟩
+  intro z hz
+  let Z := spectralWidthFixedTypeKernelLaplace a hα hb hs I J hI hJ τ hτ ω z hz
+  have hRZ := spectralWidthFixedTypeKernelLaplace_resolvent_identity a hα hb hs I J hI hJ τ hτ ω c z hc hz
+  have hZR := spectralWidthFixedTypeKernelLaplace_resolvent_identity a hα hb hs I J hI hJ τ hτ ω z c hz hc
+  have hU : IsUnit (M z) :=
+    isUnit_resolvent_shift_of_isUnit R Z c z z hRZ hZR (by simp)
+  simpa only [mul_one] using mul_inverse_shift_eq_of_resolvent_identity R Z (M z)⁻¹ʳ 1 c z z
+    hRZ (Ring.inverse_mul_cancel (M z) hU) (Ring.mul_inverse_cancel (M z) hU) (by simp)
+
+set_option maxHeartbeats 2000000 in
+open scoped Ring in
+/-- Subtracting the real-base Laplace operator gives a nuclear family off the
+omitted sites, with its trace norm controlled by the shifted inverse. -/
+theorem spectralWidthFixedTypeKernelLaplace_regularizedTraceNorm_le
+    (a : ℝ) {α : ℝ} (hα : 0 ≤ α) (hαβ : α < (1 / 2 : ℝ))
+    (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ))
+    (I : W[F; (1 / 2 : ℝ), 3] →L[ℂ] W[F; α, 3])
+    (J : Q[F; a, hb, hs] →L[ℂ] Q[F; a, hα, hs])
+    (hI : ∀ x, (I x : C[F] → ℂ) =ᵐ[ν[F; α, 3]] (x : C[F] → ℂ))
+    (hJ : ∀ x, J (Θ[F; a, hb, hs].mkQ x) = Θ[F; a, hα, hs].mkQ (I x))
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (ω : PontryaginDual (ideleClassNorm F).ker)
+    (hτχ : ∀ t, χ ω (τ t) = 1)
+    (Ln : SpectralStripJetIndex χ a α 3 → StrongDual ℂ Q[F; a, hα, hs])
+    (Lw : SpectralStripJetIndex χ a (1 / 2) 3 → StrongDual ℂ Q[F; a, hb, hs])
+    (hn : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hα) hs (Ln j) =
+      (spectralStripJet_memLp χ hα hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (hw : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hb) hs (Lw j) =
+      (spectralStripJet_memLp χ hb hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (xw : SpectralStripJetIndex χ a (1 / 2) 3 → Q[F; a, hb, hs])
+    (hBw : IsSpectralMarkushevichBasis xw Lw)
+    (c₀ : ℝ) (hc₀ : 2 < c₀) :
+    let K := spectralWidthFixedTypeKernel a hα hb hs J ω
+    let R : K →L[ℂ] K := spectralWidthFixedTypeKernelLaplace a hα hb hs I J hI hJ τ hτ ω (c₀ : ℂ)
+      (by simpa only [Complex.ofReal_re] using hc₀)
+    let O := {j : SpectralStripJetIndex χ a (1 / 2) 3 //
+      j.val.1 = ω ∧ j ∉ Set.range (spectralStripJetIndex_widthEmbedding χ hα hαβ)}
+    let w := fun j : O ↦ zshift[j.val.val.2.1, j.val.val.2.2.1]
+    let E := {z : ℂ | ∀ j : O, z ≠ w j}
+    ∃ hR : IsNuclearOperator (R.comp R), ∀ z ∈ E,
+      let V := (1 + (z - (c₀ : ℂ)) • R)⁻¹ʳ
+      ∃ h : IsNuclearOperator (R * V - R),
+        traceNorm ⟨R * V - R, h⟩ ≤ ‖z - (c₀ : ℂ)‖ * ‖V‖ * traceNorm ⟨R.comp R, hR⟩ := by
+  intro _K R O w E
+  have hR := (spectralWidthFixedTypeKernelLaplace_hilbertSchmidt_nuclear_sq
+    a hα hαβ hb hs I J hI hJ τ hτ χ hχ ω hτχ Ln Lw hn hw xw hBw c₀ hc₀).2
+  have hunit := (spectralWidthFixedTypeKernelLaplace_fixed_center_continuation
+    a hα hαβ hb hs I J hI hJ τ hτ χ hχ ω hτχ Ln Lw hn hw xw hBw (c₀ : ℂ)
+    (by simpa only [Complex.ofReal_re] using hc₀)).1
+  exact ⟨hR, fun z hz ↦ traceNorm_resolvent_sub_base_le R hR (c₀ : ℂ) z (hunit z hz)⟩
+
+set_option maxHeartbeats 3500000 in
+open scoped Ring in
+/-- Off the omitted jet sites, the fixed-type nuclear resolvent difference has
+Hilbert trace equal to the sum of the reciprocal differences of the jets. -/
+theorem spectralWidthFixedTypeKernelLaplace_regularizedTrace_hasSum
+    (a : ℝ) {α : ℝ} (hα : 0 ≤ α) (hαβ : α < (1 / 2 : ℝ))
+    (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ))
+    (I : W[F; (1 / 2 : ℝ), 3] →L[ℂ] W[F; α, 3])
+    (J : Q[F; a, hb, hs] →L[ℂ] Q[F; a, hα, hs])
+    (hI : ∀ x, (I x : C[F] → ℂ) =ᵐ[ν[F; α, 3]] (x : C[F] → ℂ))
+    (hJ : ∀ x, J (Θ[F; a, hb, hs].mkQ x) = Θ[F; a, hα, hs].mkQ (I x))
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (ω : PontryaginDual (ideleClassNorm F).ker)
+    (hτχ : ∀ t, χ ω (τ t) = 1)
+    (Ln : SpectralStripJetIndex χ a α 3 → StrongDual ℂ Q[F; a, hα, hs])
+    (Lw : SpectralStripJetIndex χ a (1 / 2) 3 → StrongDual ℂ Q[F; a, hb, hs])
+    (hn : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hα) hs (Ln j) =
+      (spectralStripJet_memLp χ hα hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (hw : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hb) hs (Lw j) =
+      (spectralStripJet_memLp χ hb hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (xw : SpectralStripJetIndex χ a (1 / 2) 3 → Q[F; a, hb, hs])
+    (hBw : IsSpectralMarkushevichBasis xw Lw)
+    (c₀ : ℝ) (hc₀ : 2 < c₀) (z : ℂ) :
+    let K := spectralWidthFixedTypeKernel a hα hb hs J ω
+    let R : K →L[ℂ] K := spectralWidthFixedTypeKernelLaplace a hα hb hs I J hI hJ τ hτ ω (c₀ : ℂ)
+      (by simpa only [Complex.ofReal_re] using hc₀)
+    let O := {j : SpectralStripJetIndex χ a (1 / 2) 3 //
+      j.val.1 = ω ∧ j ∉ Set.range (spectralStripJetIndex_widthEmbedding χ hα hαβ)}
+    let w := fun j : O ↦ zshift[j.val.val.2.1, j.val.val.2.2.1]
+    let V := (1 + (z - (c₀ : ℂ)) • R)⁻¹ʳ
+    (∀ j : O, z ≠ w j) →
+      ∃ h : IsNuclearOperator (R * V - R),
+        HasSum (fun j : O ↦ (z - w j)⁻¹ - ((c₀ : ℂ) - w j)⁻¹)
+          (hilbertTrace ⟨R * V - R, h⟩) := by
+  classical
+  intro K R O w V hz
+  obtain ⟨_, hnuc⟩ := spectralWidthFixedTypeKernelLaplace_regularizedTraceNorm_le
+    a hα hαβ hb hs I J hI hJ τ hτ χ hχ ω hτχ Ln Lw hn hw xw hBw c₀ hc₀
+  obtain ⟨hT, _⟩ := hnuc z hz
+  let T : nuclearEndomorphisms K := ⟨R * V - R, hT⟩
+  let u : ℂ := z - (c₀ : ℂ)
+  let M : K →L[ℂ] K := 1 + u • R
+  have hU : IsUnit M :=
+    (spectralWidthFixedTypeKernelLaplace_fixed_center_continuation
+      a hα hαβ hb hs I J hI hJ τ hτ χ hχ ω hτχ Ln Lw hn hw xw hBw (c₀ : ℂ)
+      (by simpa only [Complex.ofReal_re] using hc₀)).1 z hz
+  have hMV : M.comp V = ContinuousLinearMap.id ℂ K := Ring.mul_inverse_cancel M hU
+  obtain ⟨S, hmono, hcover, hlower⟩ := exists_omittedMellinRows_fixed_type_exhaustion a hα hαβ χ ω
+  let f (j : O) : StrongDual ℂ K := (Lw j.val).comp K.subtypeL
+  let rank (j : O) := j.val.val.2.2.2
+  let diag (j : O) : ℂ := ((c₀ : ℂ) - w j)⁻¹
+  let μ (j : O) := (z - w j)⁻¹ - diag j
+  have hcne (j : O) : (c₀ : ℂ) ≠ w j := by
+    intro h
+    have hparts : c₀ = (w j).re := congrArg Complex.re h
+    have hstrip : (w j).re ≤ (1 / 2 : ℝ) := by
+      simpa [w, Complex.add_re, Complex.mul_re] using (j.val.mem_strip_order_pos hb).1.2
+    linarith
+  have hrational (j : O) : 1 + u * diag j = (z - w j) / ((c₀ : ℂ) - w j) := by
+    dsimp [u, diag]
+    field_simp [sub_ne_zero.mpr (hcne j)]
+    ring
+  have hne (j : O) : 1 + u * diag j ≠ 0 := by
+    rw [hrational j]
+    exact div_ne_zero (sub_ne_zero.mpr (hz j)) (sub_ne_zero.mpr (hcne j))
+  have hm (j : O) : diag j * (1 + u * diag j)⁻¹ - diag j = μ j := by
+    rw [hrational j, div_eq_mul_inv, mul_inv_rev, inv_inv]
+    dsimp only [diag, μ]
+    rw [← mul_assoc, inv_mul_cancel₀ (sub_ne_zero.mpr (hcne j)), one_mul]
+  have hf : LinearIndependent ℂ f := by
+    obtain ⟨_, _, _, _, hind⟩ := exists_omittedMellinRows_fixed_type_biorthogonal a hα hαβ hb hs
+      I J hI hJ χ hχ ω Ln Lw hn hw xw hBw
+    exact hind
+  have hd : Dense (Submodule.span ℂ (Set.range f) : Set (StrongDual ℂ K)) :=
+    dense_span_omittedMellinRows_fixed_type a hα hαβ hb hs I J hI hJ χ hχ ω Ln Lw hn hw hBw.2.2.2
+  have htri (n : ℕ) (j : S n) : (f j.val).comp R - diag j.val • f j.val ∈
+      Submodule.span ℂ (Set.range fun i : {i : S n // rank i.val < rank j.val} ↦ f i.val.val) := by
+    apply (Submodule.span_le.mpr ?_)
+      (spectralWidthFixedTypeKernelLaplace_omittedRow_sub_diagonal_mem_span a hα hαβ hb hs
+        I J hI hJ τ hτ χ ω hτχ Ln Lw hn hw (c₀ : ℂ)
+        (by simpa only [Complex.ofReal_re] using hc₀) j.val)
+    rintro _ ⟨i, ⟨hreal, hheight, hord⟩, rfl⟩
+    exact Submodule.subset_span ⟨⟨⟨i, hlower n j.val j.property i hreal hheight hord.le⟩,
+      hord⟩, rfl⟩
+  have htriT (n : ℕ) (j : S n) : (f j.val).comp T.val - μ j.val • f j.val ∈
+      Submodule.span ℂ (Set.range fun i : {i : S n // rank i.val < rank j.val} ↦ f i.val.val) := by
+    have hj := comp_shift_inverse_sub_diagonal_mem_lower_rank_span R V u (fun i : S n ↦ f i.val)
+      (fun i ↦ rank i.val) (fun i ↦ diag i.val) (htri n) (fun i ↦ hne i.val) hMV j
+    rw [hm] at hj
+    exact hj
+  have habs : Summable (fun j ↦ ‖μ j‖) :=
+    summable_norm_sub_reciprocal_of_summable_height w (c₀ : ℂ) z hcne hz
+      (summable_omittedMellinRows_fixed_type_inv_height_sq a hα hαβ χ ω)
+  exact ⟨hT, hasSum_diagonal_hilbertTrace_of_triangular_dual T f hf hd rank μ S hmono hcover htriT habs⟩
 
 end LaplaceJetBlock
 
