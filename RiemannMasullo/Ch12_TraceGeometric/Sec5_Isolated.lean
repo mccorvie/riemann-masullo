@@ -5746,6 +5746,146 @@ theorem hasSum_strictWideOmittedRows_of_cofinalBelow
   rw [((hasSum_subtype_iff_indicator (f := q) (s := exterior)).mp hs).tsum_eq] at hconv
   exact ⟨S, hs, hconv.congr fun i ↦ (hsum_eq i).symm⟩
 
+/-- The trace on the actual strip quotient, with nuclearity supplied by
+the summable cluster estimates. -/
+def spectralWidthQuotientHilbertTrace (a : ℝ) {b s : ℝ}
+    (hb : 0 ≤ b) (hs : 0 ≤ s) (φ : BruhatCompactSupport C[F]) : ℂ :=
+  hilbertTrace (⟨spectralConvolution (F := F) a (neg_le_self hb) hs φ,
+    spectralStripConvolution_nuclear_of_summable_clusterTraceNorms (F := F) a hb hs φ⟩ :
+    nuclearEndomorphisms (Q[F; a, hb, hs]))
+
+private theorem spectralStripMultiplicity_eq_zero_of_lt_abs {b x s : ℝ}
+    (hb : 0 ≤ b) (hx : b < |x|) (m : ℕ) :
+    spectralStripMultiplicity b s x m = 0 := by
+  have hout (h : x ∈ Icc (-b) b) : False := (not_le_of_gt hx) (abs_le.mpr h)
+  unfold spectralStripMultiplicity
+  split_ifs with h h'
+  · exact (hout ⟨h.1.le, h.2.le⟩).elim
+  · rcases h' with rfl | rfl
+    · exact (hout ⟨le_rfl, (neg_nonpos.mpr hb).trans hb⟩).elim
+    · exact (hout ⟨(neg_nonpos.mpr hb).trans hb, le_rfl⟩).elim
+  · rfl
+
+private theorem spectralStripMultiplicity_le_full (b s x : ℝ) (m : ℕ) :
+    spectralStripMultiplicity b s x m ≤ m := by
+  unfold spectralStripMultiplicity spectralBoundaryMultiplicity
+  split_ifs
+  · exact le_rfl
+  · exact min_le_left _ _
+  · exact Nat.zero_le _
+
+set_option maxHeartbeats 3000000 in
+open Filter in
+open scoped Topology in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. The difference of the actual
+spectral convolution traces converges when both widths approach from below.
+The limiting zero sum includes the lower target edges and has full orders
+strictly inside the upper target width. -/
+theorem hasSum_strictWidthQuotientHilbertTrace_tendsto
+    {ι : Type*} [Preorder ι] (a : ℝ) {α γ s : ℝ}
+    (hγ : 0 ≤ γ) (hs : 0 ≤ s)
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (φ : BruhatCompactSupport C[F])
+    (lower upper : ι → ℝ) (hlp : ∀ i, 0 ≤ lower i) (hup : ∀ i, 0 ≤ upper i)
+    (hlt : ∀ i, lower i < α) (hsep : ∀ i, α ≤ upper i)
+    (hut : ∀ i, upper i < γ) (hlm : Monotone lower) (hum : Monotone upper)
+    (hlc : ∀ b < α, ∃ i, b < lower i) (huc : ∀ b < γ, ∃ i, b < upper i) :
+    let order (z : PontryaginDual (ideleClassNorm F).ker × ℝ × ℝ) :=
+      meromorphicOrderAt (continuedCompletedHeckeL (χ z.1)) (((a + z.2.1 : ℝ) : ℂ) + (z.2.2 : ℂ) * Complex.I)
+    let Z := {z : PontryaginDual (ideleClassNorm F).ker × ℝ × ℝ //
+      α ≤ |z.2.1| ∧ |z.2.1| < γ ∧ 0 < order z}
+    let sample (z : PontryaginDual (ideleClassNorm F).ker × ℝ × ℝ) :=
+      modulatedFourierMellin (m[F]) univ
+        ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+        (ideleClassNormTwist (χ z.1) ((z.2.1 : ℂ) + (z.2.2 : ℂ) * Complex.I))
+    ∃ L : ℂ, HasSum (fun z : Z ↦ ((order z.val).untop₀.toNat : ℂ) * sample z.val) L ∧
+      Tendsto (fun i ↦ spectralWidthQuotientHilbertTrace a (hup i) hs φ -
+        spectralWidthQuotientHilbertTrace a (hlp i) hs φ) atTop (𝓝 L) := by
+  classical
+  intro order Z sample
+  let Sites (b : ℝ) := {z : PontryaginDual (ideleClassNorm F).ker × ℝ × ℝ //
+    z.2.1 ∈ Icc (-b) b ∧ 0 < order z}
+  let full (z : Sites γ) : ℂ := ((order z.val).untop₀.toNat : ℂ) * sample z.val
+  let term (b : ℝ) (z : Sites γ) : ℂ :=
+    (spectralStripMultiplicity b s z.val.2.1 (order z.val).untop₀.toNat : ℂ) * sample z.val
+  let E : Set (Sites γ) := {z | α ≤ |z.val.2.1| ∧ |z.val.2.1| < γ}
+  have htrace (b : ℝ) (hb : 0 ≤ b) (hbγ : b ≤ γ) :
+      HasSum (term b) (spectralWidthQuotientHilbertTrace a hb hs φ) := by
+    let e (z : Sites b) : Sites γ :=
+      ⟨z.val, Icc_subset_Icc (neg_le_neg hbγ) hbγ z.property.1, z.property.2⟩
+    have he : Function.Injective e := fun _ _ h ↦
+      Subtype.ext (congrArg (fun z : Sites γ ↦ z.val) h)
+    have hz (z : Sites γ) (hz : z ∉ Set.range e) : term b z = 0 := by
+      have hb' : b < |z.val.2.1| := by
+        apply lt_of_not_ge
+        intro h
+        exact hz ⟨⟨z.val, abs_le.mp h, z.property.2⟩, Subtype.ext rfl⟩
+      simp only [term, spectralStripMultiplicity_eq_zero_of_lt_abs hb hb',
+        Nat.cast_zero, zero_mul]
+    apply (he.hasSum_iff hz).mp
+    exact (spectralStripConvolution_trace_nonnegativeOrder (F := F) a hb hs χ hχ φ _ rfl).2
+  have hwide : Summable (fun z ↦ ‖term γ z‖) := by
+    let T : nuclearEndomorphisms (Q[F; a, hγ, hs]) :=
+      ⟨spectralConvolution (F := F) a (neg_le_self hγ) hs φ,
+        spectralStripConvolution_nuclear_of_summable_clusterTraceNorms (F := F) a hγ hs φ⟩
+    exact (spectralStripConvolution_trace_nonnegativeOrder (F := F) a hγ hs χ hχ φ T rfl).1
+  have hbound (z : Sites γ) {b : ℝ} (hb : 0 ≤ b) (hbγ : b < γ) :
+      ‖term b z‖ ≤ ‖term γ z‖ := by
+    by_cases h : |z.val.2.1| < γ
+    · simp only [term, norm_mul, Complex.norm_natCast,
+        spectralStripMultiplicity_interior (abs_lt.mp h)]
+      have hm := spectralStripMultiplicity_le_full b s z.val.2.1 (order z.val).untop₀.toNat
+      exact mul_le_mul_of_nonneg_right (Nat.cast_le.mpr hm) (norm_nonneg _)
+    · simp only [term, spectralStripMultiplicity_eq_zero_of_lt_abs hb
+        (hbγ.trans_le (le_of_not_gt h)), Nat.cast_zero, zero_mul, norm_zero, norm_nonneg]
+  have hpoint (z : Sites γ) :
+      Tendsto (fun i ↦ term (upper i) z - term (lower i) z) atTop (𝓝 (E.indicator full z)) := by
+    apply tendsto_const_nhds.congr'
+    by_cases hα : |z.val.2.1| < α
+    · obtain ⟨i₀, hi₀⟩ := hlc _ hα
+      filter_upwards [eventually_ge_atTop i₀] with i hi
+      have hl := hi₀.trans_le (hlm hi)
+      have hu := hα.trans_le (hsep i)
+      simp only [Set.indicator_of_notMem (show z ∉ E from fun h ↦ (not_le.mpr hα) h.1),
+        term, full, spectralStripMultiplicity_interior (abs_lt.mp hl),
+        spectralStripMultiplicity_interior (abs_lt.mp hu), sub_self]
+    by_cases hγ' : |z.val.2.1| < γ
+    · obtain ⟨i₀, hi₀⟩ := huc _ hγ'
+      filter_upwards [eventually_ge_atTop i₀] with i hi
+      have hu := hi₀.trans_le (hum hi)
+      have hl := (hlt i).trans_le (le_of_not_gt hα)
+      simp only [Set.indicator_of_mem (show z ∈ E from ⟨le_of_not_gt hα, hγ'⟩),
+        term, full, spectralStripMultiplicity_interior (abs_lt.mp hu),
+        spectralStripMultiplicity_eq_zero_of_lt_abs (hlp i) hl, Nat.cast_zero, zero_mul, sub_zero]
+    · filter_upwards with i
+      have hu := (hut i).trans_le (le_of_not_gt hγ')
+      have hl := (hlt i).trans ((hsep i).trans_lt hu)
+      simp only [Set.indicator_of_notMem (show z ∉ E from fun h ↦ hγ' h.2),
+        term, spectralStripMultiplicity_eq_zero_of_lt_abs (hlp i) hl,
+        spectralStripMultiplicity_eq_zero_of_lt_abs (hup i) hu, Nat.cast_zero, zero_mul, sub_zero]
+  have hlim : Tendsto (fun i ↦ ∑' z, (term (upper i) z - term (lower i) z)) atTop
+      (𝓝 (∑' z, E.indicator full z)) := by
+    apply tendsto_tsum_of_dominated_convergence (hwide.mul_left (2 : ℝ)) hpoint
+    exact Eventually.of_forall fun i z ↦ (norm_sub_le _ _).trans (by
+      rw [two_mul]
+      exact add_le_add (hbound z (hup i) (hut i))
+        (hbound z (hlp i) ((hlt i).trans ((hsep i).trans_lt (hut i)))))
+  let e : E ≃ Z :=
+    ⟨fun z ↦ ⟨z.val.val, z.property.1, z.property.2, z.val.property.2⟩,
+      fun z ↦ ⟨⟨z.val, abs_le.mp z.property.2.1.le, z.property.2.2⟩,
+        z.property.1, z.property.2.1⟩, fun _ ↦ rfl, fun _ ↦ rfl⟩
+  have hfull : Summable (fun z : E ↦ full z.val) := by
+    refine ((hwide.of_norm).subtype (fun z : Sites γ ↦ z ∈ E)).congr ?_
+    intro z
+    exact congrArg (fun n : ℕ ↦ (n : ℂ) * sample z.val.val)
+      (spectralStripMultiplicity_interior (abs_lt.mp z.property.2) s _)
+  have hS : HasSum (fun z : E ↦ full z.val) (∑' z, E.indicator full z) := by
+    rw [← tsum_subtype]
+    exact hfull.hasSum
+  refine ⟨_, e.hasSum_iff.mp hS, hlim.congr fun i ↦ ?_⟩
+  exact ((htrace (upper i) (hup i) (hut i).le).sub
+    (htrace (lower i) (hlp i) ((hlt i).trans ((hsep i).trans_lt (hut i))).le)).tsum_eq
+
 /-- A family whose linear span is dense in the continuous dual distinguishes
 vectors by its evaluations. -/
 private theorem eq_of_dense_dual_rows
@@ -8405,6 +8545,162 @@ theorem traceFormula_exteriorZeros_of_fixed_type_isEmpty
       rw [hψ]
       exact z.property
     exact @IsEmpty.false _ (hNarrow hα (lt_of_not_ge hwide) ω) ⟨z.val.2, hz⟩⟩
+  exact hasSum_empty
+
+set_option maxHeartbeats 3000000 in
+open Filter in
+open scoped Topology in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. As the two widths approach
+their targets from below, the difference of the actual strip quotient
+traces converges to the normalized exterior divisor sum. The target
+lower edges contribute and the two half-width-one-half edges are empty. -/
+theorem hasSum_exteriorDivisor_of_strictWidthQuotientHilbertTrace_tendsto
+    {ι : Type*} [Preorder ι] {α s : ℝ} (hs : 0 ≤ s)
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (hχτ : ∀ ω t, χ ω (τ t) = 1)
+    (φ : BruhatCompactSupport C[F])
+    (lower upper : ι → ℝ) (hlp : ∀ i, 0 ≤ lower i) (hup : ∀ i, 0 ≤ upper i)
+    (hlt : ∀ i, lower i < α) (hsep : ∀ i, α ≤ upper i)
+    (hut : ∀ i, upper i < 1 / 2) (hlm : Monotone lower) (hum : Monotone upper)
+    (hlc : ∀ b < α, ∃ i, b < lower i) (huc : ∀ b < (1 / 2 : ℝ), ∃ i, b < upper i) :
+    let Z := {z : {ψ : PontryaginDual C[F] // ∀ t : ℝ≥0ˣ, ψ (τ t) = 1} × ℂ //
+      0 < fixedCharacterDivisor(z.1.val, z.2) ∧ α ≤ |z.2.re - 1 / 2|}
+    ∃ L : ℂ, HasSum (fun z : Z ↦ (fixedCharacterDivisor(z.val.1.val, z.val.2) : ℂ) *
+      modulatedFourierMellin (m[F]) univ
+        ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+        (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) L ∧
+      Tendsto (fun i ↦ spectralWidthQuotientHilbertTrace (1 / 2) (hup i) hs φ -
+        spectralWidthQuotientHilbertTrace (1 / 2) (hlp i) hs φ) atTop (𝓝 L) := by
+  classical
+  intro Z
+  let order (z : PontryaginDual (ideleClassNorm F).ker × ℝ × ℝ) :=
+    meromorphicOrderAt (continuedCompletedHeckeL (χ z.1))
+      (zshift[(1 / 2 : ℝ) + z.2.1, z.2.2])
+  let X := {z : PontryaginDual (ideleClassNorm F).ker × ℝ × ℝ //
+    α ≤ |z.2.1| ∧ |z.2.1| < (1 / 2 : ℝ) ∧ 0 < order z}
+  let p (z : X) : ℂ := zshift[(1 / 2 : ℝ) + z.val.2.1, z.val.2.2]
+  have hpRe (z : X) : (p z).re - 1 / 2 = z.val.2.1 := by simp [p]
+  have hpIm (z : X) : (p z).im = z.val.2.2 := by simp [p]
+  have hD (ψ : PontryaginDual C[F]) (z : ℂ) : fixedCharacterDivisor(ψ, z) =
+      (meromorphicOrderAt (continuedCompletedHeckeL ψ) z).untop₀ :=
+    MeromorphicOn.divisor_apply (continuedCompletedHeckeL_spec ψ).1.meromorphicOn (mem_univ z)
+  have hfinite (ψ : PontryaginDual C[F]) (z : ℂ) :
+      meromorphicOrderAt (continuedCompletedHeckeL ψ) z ≠ ⊤ := by
+    obtain ⟨hL, heq⟩ := continuedCompletedHeckeL_spec ψ
+    have h₂ : meromorphicOrderAt (continuedCompletedHeckeL ψ) (2 : ℂ) ≠ ⊤ := by
+      intro h
+      have hp : 0 < meromorphicOrderAt (continuedCompletedHeckeL ψ) (2 : ℂ) := by
+        rw [h]
+        exact WithTop.coe_lt_top (0 : ℤ)
+      have hzero := completedHeckeL_continuation_zeros ψ _ hL heq (by norm_num : 0 < (2 : ℂ).re) hp
+      norm_num at hzero
+    exact hL.meromorphicOn.meromorphicOrderAt_ne_top_of_isPreconnected
+      isPreconnected_univ (mem_univ _) (mem_univ z) h₂
+  have hpos (ψ : PontryaginDual C[F]) (z : ℂ) :
+      0 < fixedCharacterDivisor(ψ, z) ↔ 0 < meromorphicOrderAt (continuedCompletedHeckeL ψ) z := by
+    rw [hD]
+    obtain ⟨k, hk⟩ := WithTop.ne_top_iff_exists.mp (hfinite ψ z)
+    rw [← hk, WithTop.untop₀_coe]
+    exact_mod_cast Iff.rfl
+  let Wide := {z : {ψ : PontryaginDual C[F] // ∀ t : ℝ≥0ˣ, ψ (τ t) = 1} × ℂ //
+    0 < fixedCharacterDivisor(z.1.val, z.2) ∧ (1 / 2 : ℝ) ≤ |z.2.re - 1 / 2|}
+  have hWide : IsEmpty Wide :=
+    (hasSum_exteriorZeros_iff_isEmpty τ hτ (1 / 2 : ℝ)).mp
+      (fun ψ _ ↦ traceFormula_exteriorZeros_of_half_le τ ψ le_rfl)
+  let restriction : (ideleClassNorm F).ker →ₜ* C[F] :=
+    ⟨(ideleClassNorm F).ker.subtype, continuous_subtype_val⟩
+  let e (z : X) : Z :=
+    ⟨(⟨χ z.val.1, hχτ z.val.1⟩, p z), (hpos _ _).mpr z.property.2.2,
+      by rw [hpRe]; exact z.property.1⟩
+  have he : Bijective e := by
+    constructor
+    · intro z w h
+      have hχeq := congrArg (fun q : Z ↦ q.val.1.val) h
+      have hw : p z = p w := congrArg (fun q : Z ↦ q.val.2) h
+      have hω : z.val.1 = w.val.1 := by
+        rw [← hχ z.val.1, ← hχ w.val.1]
+        exact congrArg (fun ψ : PontryaginDual C[F] ↦ ψ.comp restriction) hχeq
+      have hre : z.val.2.1 = w.val.2.1 := by
+        simpa only [hpRe] using congrArg (fun z : ℂ ↦ z.re - 1 / 2) hw
+      have him : z.val.2.2 = w.val.2.2 := by
+        simpa only [hpIm] using congrArg Complex.im hw
+      exact Subtype.ext (Prod.ext hω (Prod.ext hre him))
+    · rintro ⟨⟨ψ, ρ⟩, hρpos, hρα⟩
+      let ω := ψ.val.comp restriction
+      have hψ : χ ω = ψ.val :=
+        normalizedHecke_eq_basepointLift τ hτ χ hχ hχτ ψ.val ψ.property
+      have hρ : zshift[(1 / 2 : ℝ) + (ρ.re - 1 / 2), ρ.im] = ρ := by
+        apply Complex.ext <;> simp
+      have hρwide : |ρ.re - 1 / 2| < (1 / 2 : ℝ) :=
+        lt_of_not_ge fun h ↦ @IsEmpty.false _ hWide ⟨(ψ, ρ), hρpos, h⟩
+      let z : X := ⟨(ω, ρ.re - 1 / 2, ρ.im), hρα, hρwide, by
+        change 0 < meromorphicOrderAt (continuedCompletedHeckeL (χ ω))
+          (zshift[(1 / 2 : ℝ) + (ρ.re - 1 / 2), ρ.im])
+        rw [hψ, hρ]
+        exact (hpos ψ.val ρ).mp hρpos⟩
+      refine ⟨z, Subtype.ext ?_⟩
+      exact Prod.ext (Subtype.ext hψ) hρ
+  obtain ⟨L, hsum, hlim⟩ := hasSum_strictWidthQuotientHilbertTrace_tendsto (F := F)
+    (1 / 2) (by norm_num : 0 ≤ (1 / 2 : ℝ)) hs χ hχ φ
+    lower upper hlp hup hlt hsep hut hlm hum hlc huc
+  refine ⟨L, (Equiv.ofBijective e he).hasSum_iff.mp ?_, hlim⟩
+  refine hsum.congr_fun fun (z : X) ↦ ?_
+  have hshift : p z - (1 / 2 : ℂ) = zshift[z.val.2.1, z.val.2.2] := by
+    dsimp only [p]
+    push_cast
+    ring
+  have horder : fixedCharacterDivisor(χ z.val.1, p z) = (order z.val).untop₀ :=
+    hD _ _
+  have hnonneg : 0 ≤ (order z.val).untop₀ :=
+    horder ▸ ((hpos (χ z.val.1) (p z)).mpr z.property.2.2).le
+  have hcast : (fixedCharacterDivisor(χ z.val.1, p z) : ℂ) =
+      ((order z.val).untop₀.toNat : ℂ) := by
+    rw [horder, show ((order z.val).untop₀.toNat : ℂ) =
+      (((order z.val).untop₀.toNat : ℤ) : ℂ) from rfl,
+      Int.toNat_of_nonneg hnonneg]
+  change (fixedCharacterDivisor(χ z.val.1, p z) : ℂ) *
+      modulatedFourierMellin (m[F]) univ
+        ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+        (ideleClassNormTwist (χ z.val.1) (p z - 1 / 2)) =
+    ((order z.val).untop₀.toNat : ℂ) *
+      modulatedFourierMellin (m[F]) univ
+        ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+        (ideleClassNormTwist (χ z.val.1) (zshift[z.val.2.1, z.val.2.2]))
+  rw [hcast, hshift]
+
+open Filter in
+open scoped Topology in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. If the actual strip quotient trace
+differences tend to zero on all tests vanishing on the norm-one classes,
+the normalized exterior divisor sum vanishes. -/
+theorem traceFormula_exteriorZeros_of_strictWidthQuotientHilbertTrace_zero
+    {ι : Type*} [Preorder ι] [NeBot (atTop : Filter ι)] {α s : ℝ} (hs : 0 ≤ s)
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (hχτ : ∀ ω t, χ ω (τ t) = 1)
+    (lower upper : ι → ℝ) (hlp : ∀ i, 0 ≤ lower i) (hup : ∀ i, 0 ≤ upper i)
+    (hlt : ∀ i, lower i < α) (hsep : ∀ i, α ≤ upper i)
+    (hut : ∀ i, upper i < 1 / 2) (hlm : Monotone lower) (hum : Monotone upper)
+    (hlc : ∀ b < α, ∃ i, b < lower i) (huc : ∀ b < (1 / 2 : ℝ), ∃ i, b < upper i)
+    (hzero : ∀ φ : BruhatCompactSupport C[F], (∀ g : (ideleClassNorm F).ker, φ.val g = 0) →
+      Tendsto (fun i ↦ spectralWidthQuotientHilbertTrace (1 / 2) (hup i) hs φ -
+        spectralWidthQuotientHilbertTrace (1 / 2) (hlp i) hs φ) atTop (𝓝 0))
+    (φ : BruhatCompactSupport C[F]) :
+    let Z := {z : {ψ : PontryaginDual C[F] // ∀ t : ℝ≥0ˣ, ψ (τ t) = 1} × ℂ //
+      0 < fixedCharacterDivisor(z.1.val, z.2) ∧ α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦ (fixedCharacterDivisor(z.val.1.val, z.val.2) : ℂ) *
+      modulatedFourierMellin (m[F]) univ
+        ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+        (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  intro Z
+  have hEmpty : IsEmpty Z := (hasSum_exteriorZeros_iff_isEmpty τ hτ α).mp (by
+    intro ψ hψ
+    obtain ⟨L, hsum, hlim⟩ := hasSum_exteriorDivisor_of_strictWidthQuotientHilbertTrace_tendsto
+      hs τ hτ χ hχ hχτ ψ lower upper hlp hup hlt hsep hut hlm hum hlc huc
+    have hL : L = 0 := tendsto_nhds_unique hlim (hzero ψ hψ)
+    exact hL ▸ hsum)
+  let : IsEmpty Z := hEmpty
   exact hasSum_empty
 
 set_option maxHeartbeats 6500000 in
