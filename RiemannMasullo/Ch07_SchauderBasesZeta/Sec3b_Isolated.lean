@@ -1,6 +1,7 @@
 module
 
 public import RiemannMasullo.Ch07_SchauderBasesZeta.Sec3b
+public import RiemannMasullo.Ch07_SchauderBasesZeta.Sec1a_Separation
 import RiemannMasullo.ForMathlib.NumberTheory.NumberField.Completion.FinitePlace
 import RiemannMasullo.ForMathlib.NumberTheory.LinearFormsInLogarithms
 import RiemannMasullo.ForMathlib.NumberTheory.Transcendental.BakerCoreBridge
@@ -34,6 +35,11 @@ Issue #7336 concerns the single-place estimate in the reconstruction of Theorem 
 the explicit phases and their pole-lattice behavior, and a necessary bound for
 squared-height records. The mixed two-place estimate uses the Baker–Wüstholz bound for
 three fixed logarithms, proved from the Baker core (`Baker.bakerCoreExists`).
+
+The last section proves the open statement of #7336 from cross-prime separation
+`SLocalCrossPrimeSeparation` (`Sec1a_Separation.lean`) for every character, which is also
+equivalent to the open half of #7279
+(`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima_of_separation`).
 -/
 
 @[expose] public noncomputable section
@@ -4217,5 +4223,285 @@ theorem quarticBenchmark_orbitalExample :
     horder, hτ, hinf, hunb, hclear⟩
 
 end QuarticRealization
+
+/-! ## Cross-prime separation and the open statement of #7336
+
+The open statement of #7336 is the private
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima` of `Sec3b.lean`.
+Cross-prime separation of the τ-normalized lift of the character bounds its Euler factor at
+every primary pole (`otherPrime_bound_of_separation`), so separation for every character gives the
+open statement word for word
+(`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima_of_separation`).
+By `sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff_separation`
+(`Sec1a_Isolated.lean`) the same separation is the open half of #7279. -/
+
+section CrossPrimeLink
+
+universe u
+
+section Lift
+
+open Function IsDedekindDomain
+
+variable {F : Type u} [Field F] [NumberField F] {T : Finset (HeightOneSpectrum (𝓞 F))}
+
+set_option quotPrecheck false
+
+local notation "Vℚ" => HeightOneSpectrum (𝓞 ℚ)
+local notation "J(" T ")" => SIdeleQuotient F T
+local notation "m(" T ")" => sIdeleQuotientNorm F T
+local notation "J₁(" T ")" => (m(T)).ker
+local notation "Iₚ(" p ", " ω ")" => SLocalOrbitalIndex (F := F) (S := T)
+  (sLocalPrimaryPlaces (F := F) T p) ω
+local notation "coeC" => (⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ)
+local notation "twist(" c ", " s ")" =>
+  quasiCharacterNormTwist (m(T)) (isProperMap_sIdeleQuotientNorm F T).continuous c s
+
+/-- Changing the center of the norm chart translates its argument. A copy of the private
+`normTwist_normTwist` of Ch05 §1. -/
+private theorem crossPrimeLink_twist_twist (c : QuasiCharacter J(T)) (s z : ℂ) :
+    twist(twist(c, s), z) = twist(c, z + s) := by
+  ext1 g
+  let N : ℂ := (((m(T) g : ℝ≥0) : ℝ) : ℂ)
+  change c g * N ^ s * N ^ z = c g * N ^ (z + s)
+  rw [add_comm, Complex.cpow_add _ _ (Complex.ofReal_ne_zero.mpr
+    (NNReal.coe_ne_zero.mpr (m(T) g).ne_zero)), mul_assoc]
+
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336).
+The lift of a character `χ` of the norm-one S-idele classes along a section `τ` of the norm:
+`χ' g = χ (g · τ(|g|)⁻¹)` is a unitary character of all S-idele classes that restricts to `χ` and
+is trivial on the image of `τ`. The centers of the primary orbital indices of #7336 are the chart
+points of this lift (`otherPrime_bound_of_separation`). -/
+theorem exists_normalizedLift (χ : PontryaginDual J₁(T)) (τ : ℝ≥0ˣ →ₜ* J(T))
+    (hτ : RightInverse τ (m(T))) :
+    ∃ χ' : PontryaginDual J(T), (∀ x : J₁(T), χ' x.val = χ x) ∧ ∀ t, χ' (τ t) = 1 := by
+  have hm : Continuous (m(T)) := (isProperMap_sIdeleQuotientNorm F T).continuous
+  have hmem (g : J(T)) : g * (τ (m(T) g))⁻¹ ∈ (m(T)).ker := by
+    rw [MonoidHom.mem_ker, _root_.map_mul, _root_.map_inv, hτ (m(T) g), mul_inv_cancel]
+  let k : J(T) →* J₁(T) :=
+    { toFun := fun g ↦ ⟨g * (τ (m(T) g))⁻¹, hmem g⟩
+      map_one' := by
+        apply Subtype.ext
+        simp
+      map_mul' := by
+        intro g h
+        apply Subtype.ext
+        simp only [_root_.map_mul, _root_.mul_inv, Subgroup.coe_mul]
+        rw [mul_mul_mul_comm] }
+  have hk : Continuous k :=
+    Continuous.subtype_mk (continuous_id.mul ((τ.continuous.comp hm).inv)) _
+  refine ⟨χ.comp ⟨k, hk⟩, fun x ↦ ?_, fun t ↦ ?_⟩
+  · have hx : k x.val = x := by
+      apply Subtype.ext
+      change x.val * (τ (m(T) x.val))⁻¹ = x.val
+      rw [MonoidHom.mem_ker.mp x.property, _root_.map_one, inv_one, _root_.mul_one]
+    change χ (k x.val) = χ x
+    rw [hx]
+  · have ht : k (τ t) = 1 := by
+      apply Subtype.ext
+      change τ t * (τ (m(T) (τ t)))⁻¹ = 1
+      rw [hτ t, mul_inv_cancel]
+    change χ (k (τ t)) = 1
+    rw [ht, _root_.map_one]
+
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336), and
+Theorem 7.1.2.3, pp. 317–323 (#7279).
+Cross-prime separation of the τ-normalized lift `χ'` bounds `|1 - z j|⁻¹` polynomially in the
+height at every primary index `j` at which `w` has a pole and the Euler value at `v` exceeds one,
+repeated pole or not. The index set `A` of
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima` adds
+`j.val.2 ≠ 0`, and its record set is a subset of `A`, so its conclusion follows with the same
+`d, C`.
+Reconstruction: The paper states neither bound. A center `j.val.1` on the component of `χ` is the
+chart point `s j` of `χ'`, so `z j = χ'_v(π_v) q_v^{-s j}`; the pole of `w` there is
+`χ'_w(π_w) q_w^{-s j} = 1`, and `1 < ‖E j‖` forces `v` to be unramified with `z j ≠ 1`.
+Separation for the pair `(w, v)` in the form `sLocalCrossPrimeSeparation_iff_twoExponential`
+concludes. -/
+theorem otherPrime_bound_of_separation (p : Vℚ) (χ : PontryaginDual J₁(T))
+    (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T)))
+    (χ' : PontryaginDual J(T)) (hlift : ∀ x : J₁(T), χ' x.val = χ x)
+    (hnorm : ∀ t, χ' (τ t) = 1) (hsep : SLocalCrossPrimeSeparation χ')
+    (v w : T) (hv : v.val ∉ sLocalPrimaryPlaces T p) (hw : w.val ∈ sLocalPrimaryPlaces T p)
+    (u : (v.val.adicCompletion F)ˣ) (hu : ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹) :
+    let s (j : Iₚ(p, χ)) := (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    let z (j : Iₚ(p, χ)) := sLocalFiniteRestriction v j.val.1 u
+    let E (j : Iₚ(p, χ)) := finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), w ∈ sLocalFinitePolePlaces j.val.1 → 1 < ‖E j‖ →
+      1 ≤ C * (1 + ‖s j‖) ^ d * ‖1 - z j‖ := by
+  intro s z E
+  classical
+  have hvw : w.val.under (𝓞 ℚ) ≠ v.val.under (𝓞 ℚ) := by
+    intro h
+    apply hv
+    rw [mem_sLocalPrimaryPlaces] at hw ⊢
+    exact ⟨v.property, h ▸ hw.2⟩
+  -- every center on the component of `χ` is a chart point of the lift
+  have hchart (j : Iₚ(p, χ)) : j.val.1 = twist((coeC).comp χ', s j) := by
+    have hs := (existsUnique_complexPower (j.val.1.comp τ)).exists.choose_spec
+    have hcomp := j.property.1
+    ext g
+    have hmem : g * (τ (m(T) g))⁻¹ ∈ (m(T)).ker := by
+      rw [MonoidHom.mem_ker, _root_.map_mul, _root_.map_inv, hτ (m(T) g), mul_inv_cancel]
+    have h1 : j.val.1 (g * (τ (m(T) g))⁻¹) = ((χ ⟨_, hmem⟩ : Circle) : ℂ) :=
+      DFunLike.congr_fun hcomp ⟨_, hmem⟩
+    have h3 : χ' g = χ ⟨_, hmem⟩ := by
+      rw [← hlift ⟨_, hmem⟩]
+      change χ' g = χ' (g * (τ (m(T) g))⁻¹)
+      rw [_root_.map_mul, _root_.map_inv, hnorm, inv_one, _root_.mul_one]
+    change j.val.1 g = ((χ' g : Circle) : ℂ) * ((((m(T) g : ℝ≥0) : ℝ) : ℂ)) ^ (s j)
+    rw [h3, ← h1, show ((((m(T) g : ℝ≥0) : ℝ) : ℂ)) ^ (s j) = j.val.1 (τ (m(T) g)) from
+      (hs (m(T) g)).symm, ← _root_.map_mul, inv_mul_cancel_right]
+  -- `1 < ‖E j‖` forces `v` unramified and `z j ≠ 1`
+  have hE (j : Iₚ(p, χ)) (hj : 1 < ‖E j‖) : SLocalUnramifiedAt χ' v ∧ z j ≠ 1 := by
+    simp only [E, finiteLocalEulerFactor] at hj
+    split_ifs at hj with hU
+    · have hU' : SLocalUnramifiedAt χ' v := fun u' ↦ by
+        rw [← sLocalFiniteRestriction_chart_unit χ' v (s j) u', ← hchart j]
+        exact hU u'
+      refine ⟨hU', fun h1 ↦ ?_⟩
+      have hval : sLocalFiniteRestriction v j.val.1 (sLocalUniformizer v) = z j := by
+        simp only [z]
+        rw [hchart j, sLocalFiniteRestriction_chart_apply χ' v (s j),
+          sLocalFiniteRestriction_chart_apply χ' v (s j), norm_sLocalUniformizer, hu,
+          sLocalFiniteRestriction_eq_phase χ' v hU' u hu]
+        rfl
+      change 1 < ‖(1 - sLocalFiniteRestriction v j.val.1 (sLocalUniformizer v))⁻¹‖ at hj
+      rw [hval, h1, sub_self, inv_zero, norm_zero] at hj
+      exact absurd hj (by norm_num)
+    · rw [norm_one] at hj
+      exact absurd hj (lt_irrefl 1)
+  -- a pole of `w` at a center is the phase relation at `w`
+  have hpole (j : Iₚ(p, χ)) (hj : w ∈ sLocalFinitePolePlaces j.val.1) :
+      SLocalUnramifiedAt χ' w ∧
+        sLocalUniformizerPhase χ' w * ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-(s j)) = 1 := by
+    refine (sLocalPoleContributes_finite_iff_phase χ' w (s j)).mp ?_
+    refine (sLocalPoleContributes_finite_iff_tateFactor χ' w (s j)).mpr ?_
+    refine (sLocalRhoPoleOrder_eq_card_polePlaces_finite χ' w (s j)).mp ?_
+    have hmem := (Finset.mem_filter.mp hj).2
+    rw [hchart j] at hmem
+    have e : (fun z : ℂ ↦ finiteLocalEulerFactor w.val
+          (sLocalFiniteRestriction w (twist(twist((coeC).comp χ', s j), z)))) =
+        (fun z : ℂ ↦ finiteLocalEulerFactor w.val
+          (sLocalFiniteRestriction w (twist((coeC).comp χ', z)))) ∘ (· + s j) := by
+      funext z
+      simp only [Function.comp_apply, crossPrimeLink_twist_twist]
+    rw [e, meromorphicOrderAt_comp_add_const_eq_meromorphicOrderAt, zero_add] at hmem
+    exact hmem
+  by_cases hUv : SLocalUnramifiedAt χ' v
+  swap
+  · exact ⟨0, 0, le_rfl, fun j _ hj ↦ absurd (hE j hj).1 hUv⟩
+  by_cases hUw : SLocalUnramifiedAt χ' w
+  swap
+  · exact ⟨0, 0, le_rfl, fun j hj _ ↦ absurd (hpole j hj).1 hUw⟩
+  obtain ⟨c, d, hc, hb⟩ :=
+    (sLocalCrossPrimeSeparation_iff_twoExponential χ').mp hsep w v hvw hUw hUv
+  refine ⟨d, c⁻¹, inv_nonneg.mpr hc.le, fun j hj hEj ↦ ?_⟩
+  have hzj : z j = sLocalUniformizerPhase χ' v *
+      ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-(s j)) := by
+    simp only [z]
+    rw [hchart j, sLocalFiniteRestriction_chart_apply χ' v (s j) u, hu,
+      sLocalFiniteRestriction_eq_phase χ' v hUv u hu, ofReal_inv_natCast_cpow]
+  have hne : 1 - sLocalUniformizerPhase χ' v *
+      ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-(s j)) ≠ 0 := by
+    rw [← hzj, sub_ne_zero]
+    exact fun h ↦ (hE j hEj).2 h.symm
+  have hbound := hb (s j) (hpole j hj).2 hne
+  rw [← hzj] at hbound
+  have hpos : 0 < (1 + ‖s j‖) ^ d := by positivity
+  rw [div_le_iff₀ hpos] at hbound
+  calc (1 : ℝ) = c⁻¹ * c := (inv_mul_cancel₀ hc.ne').symm
+    _ ≤ c⁻¹ * (‖1 - z j‖ * (1 + ‖s j‖) ^ d) := by gcongr
+    _ = c⁻¹ * (1 + ‖s j‖) ^ d * ‖1 - z j‖ := by ring
+
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336), and
+Theorem 7.1.2.3, pp. 317–323 (ERRATA I210, #7279).
+The bound of `otherPrime_bound_of_separation` from the open input `SLocalCrossPrimeOpenInput`, for
+a character whose τ-normalized lift has algebraic phases after one common shift. This covers the
+`ℚ(ζ₈)` instance over 3 and 5 on #7336 and the instance of `GaussianCrossPrimeBound`, but not lifts
+with transcendental phases such as the `ℚ(ζ₈)` instance over 3 and 17.
+Reconstruction: `sLocalCrossPrimeSeparation_of_openInput` and `otherPrime_bound_of_separation`. -/
+theorem otherPrime_bound_of_openInput (hin : SLocalCrossPrimeOpenInput)
+    (p : Vℚ) (χ : PontryaginDual J₁(T)) (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T)))
+    (χ' : PontryaginDual J(T)) (hlift : ∀ x : J₁(T), χ' x.val = χ x)
+    (hnorm : ∀ t, χ' (τ t) = 1) (halg : SLocalAlgebraicPhases χ')
+    (v w : T) (hv : v.val ∉ sLocalPrimaryPlaces T p) (hw : w.val ∈ sLocalPrimaryPlaces T p)
+    (u : (v.val.adicCompletion F)ˣ) (hu : ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹) :
+    let s (j : Iₚ(p, χ)) := (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    let z (j : Iₚ(p, χ)) := sLocalFiniteRestriction v j.val.1 u
+    let E (j : Iₚ(p, χ)) := finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), w ∈ sLocalFinitePolePlaces j.val.1 → 1 < ‖E j‖ →
+      1 ≤ C * (1 + ‖s j‖) ^ d * ‖1 - z j‖ :=
+  otherPrime_bound_of_separation p χ τ hτ χ' hlift hnorm
+    (sLocalCrossPrimeSeparation_of_openInput hin χ' halg) v w hv hw u hu
+
+end Lift
+
+open Function IsDedekindDomain in
+open Classical in
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336), and
+Theorem 7.1.2.3, pp. 317–323 (ERRATA I210, #7279).
+The open statement of #7336,
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima` (private in
+`Sec3b.lean`), restated word for word, follows from cross-prime separation
+`SLocalCrossPrimeSeparation` for every number field in the universe of `F`, every `S` and every
+unitary character. By `sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff_separation`
+the same separation is equivalent to the open half of #7279, the separately summed expansion of
+Theorem 7.1.2.3. Nothing in Lean uses either open statement: the expansion of #7279 is used only in
+`Sec1a_Isolated.lean`, and the statement of #7336 only through the chain in `Sec3b.lean` that ends
+in `sLocalPWOrbital_bases`, which nothing uses. So this implication lets one recorded gap,
+separation for every character, stand for both rows.
+Of the hypotheses only `hST`, `hu`, `χ`, `τ`, `_hτ`, `v`, `w`, `_hv`, `_hw`, `u`, `_hu` and the
+definition of `R` are used: separation of the τ-normalized lift (`exists_normalizedLift`) bounds
+the Euler factor at every primary pole of `w` (`otherPrime_bound_of_separation`).
+Reconstruction: The paper states neither open statement; both are the project's formulations, and
+so is this implication. -/
+theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima_of_separation
+    (hsep : ∀ (K : Type u) [Field K] [NumberField K] (S' : Finset (HeightOneSpectrum (𝓞 K)))
+      (ψ : PontryaginDual (SIdeleQuotient K S')), SLocalCrossPrimeSeparation ψ)
+    {F : Type u} [Field F] [NumberField F] {S T : Finset (HeightOneSpectrum (𝓞 F))}
+    {S₀ : Finset (HeightOneSpectrum (𝓞 F))} (hST : S ⊆ T) (_hT : T = S ∪ S₀)
+    (_hdis : Disjoint S S₀) (_hsat : IsSaturatedPlaceSet (F := F) S₀)
+    (_hPic : Subsingleton (CommRing.Pic (((S : Set (HeightOneSpectrum (𝓞 F)))).integer F)))
+    (p : HeightOneSpectrum (𝓞 ℚ)) (_hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
+    (ω : PontryaginDual (ideleClassNorm F).ker) (hu : NormOneCharacterUnramifiedOutside ω S)
+    (χ : PontryaginDual (sIdeleQuotientNorm F T).ker)
+    (_hχ : χ = sLocalNormOneCharacter (F := F) T ω
+      (NormOneCharacterUnramifiedOutside.mono (F := F) hu hST))
+    (_hinf : ¬ IsOfFinOrder ω)
+    (τ : ℝ≥0ˣ →ₜ* SIdeleQuotient F T) (_hτ : RightInverse τ (sIdeleQuotientNorm F T)) (v w : T)
+    (_hv : v.val ∉ sLocalPrimaryPlaces T p) (_hw : w.val ∈ sLocalPrimaryPlaces T p)
+    (u : (v.val.adicCompletion F)ˣ) (_hu : ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹)
+    (_hind : ¬ ∃ k l : ℕ, 0 < k ∧ 0 < l ∧
+      v.val.asIdeal.absNorm ^ k = w.val.asIdeal.absNorm ^ l) :
+    let s (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    let z (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      sLocalFiniteRestriction v j.val.1 u
+    let E (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+    let A := {j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ |
+      j.val.2 ≠ 0 ∧ w ∈ sLocalFinitePolePlaces j.val.1 ∧ 1 < ‖E j‖}
+    let H (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      2 + ‖s j‖
+    let R := {j ∈ A | ∀ k ∈ A, k.val.1 ≠ j.val.1 → H k ≤ H j ^ 2 → ‖1 - z j‖ < ‖1 - z k‖}
+    1 < (sLocalPrimaryPlaces (F := F) T p).card → ((fun j ↦ j.val.1) '' A).Infinite →
+    ¬ BddAbove ((fun j ↦ ‖E j‖) '' A) →
+    (¬ ∃ σ : ℂ, ∃ N : ℕ, 0 < N ∧ ∀ j ∈ A,
+      Complex.exp (N * (-(Real.log w.val.asIdeal.absNorm : ℂ) * (s j - σ))) = 1 ∧
+      z j ^ N = Complex.exp (N * (-(Real.log v.val.asIdeal.absNorm : ℂ) * (s j - σ)))) →
+    (∀ j ∈ R, ∀ k ∈ R, j.val.1 ≠ k.val.1 → H j ≤ H k → H j ^ 2 < H k ∧ ‖1 - z k‖ < ‖1 - z j‖) →
+    ((fun j ↦ j.val.1) '' R).Infinite → ¬ BddAbove ((fun j ↦ ‖1 - z j‖⁻¹) '' R) →
+    2 < Module.finrank ℚ F →
+    (¬ ∀ x : (sIdeleQuotientNorm F T).ker, χ x = 1 →
+      ∃ n : ℕ, 0 < n ∧ ∃ t : (SAdeleRing F T)ˣ, (∀ σ : InfinitePlace F, t.val.1 σ = 1) ∧
+        (∀ i : T, ‖t.val.2 i‖ = 1) ∧ x.val ^ n = QuotientGroup.mk t) →
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j ∈ R, 1 ≤ C * (1 + ‖s j‖) ^ d * ‖1 - z j‖ := by
+  intro s z E A H R _ _ _ _ _ _ _ _ _
+  obtain ⟨χ', hlift, hnorm⟩ := exists_normalizedLift χ τ _hτ
+  obtain ⟨d, C, hC, hb⟩ :=
+    otherPrime_bound_of_separation p χ τ _hτ χ' hlift hnorm (hsep F T χ') v w _hv _hw u _hu
+  exact ⟨d, C, hC, fun j hj ↦ hb j hj.1.2.1 hj.1.2.2⟩
+
+end CrossPrimeLink
 
 end RiemannMasullo.Isolated

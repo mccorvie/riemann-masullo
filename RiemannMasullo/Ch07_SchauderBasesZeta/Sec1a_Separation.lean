@@ -12,8 +12,10 @@ import RiemannMasullo.ForMathlib.Analysis.Normed.Field.UnitCharacters
 # Local phases and the Diophantine conditions of §7.1.2 (#7279)
 
 Helpers for open problem #7279 (Theorem 7.1.2.3, pp. 317–323, ERRATA I210) that do not use the
-declarations of `Sec1a_Isolated.lean`. Only `Sec1a_Isolated.lean` imports this file, and its
-declarations are in `namespace RiemannMasullo.Isolated` with the isolated statements they serve.
+declarations of `Sec1a_Isolated.lean`. Only the isolation files `Sec1a_Isolated.lean` and
+`Sec3b_Isolated.lean` import this file, the latter for the link from cross-prime separation to the
+open statement of #7336. Its declarations are in `namespace RiemannMasullo.Isolated` with the
+isolated statements they serve.
 
 * The field-free conditions: `TwoExponentialSeparation`, the open input
   `SLocalCrossPrimeOpenInput`, its `ℚ(i)` instance `GaussianCrossPrimeBound` in the
@@ -359,8 +361,8 @@ theorem sLocalFiniteRestriction_chart_apply (χ : PontryaginDual Jₛ) (v : S) (
     ((χ x : ℂ) * ((((normₛ) x : ℝ≥0) : ℝ) : ℂ) ^ (0 : ℂ)) * ((((normₛ) x : ℝ≥0) : ℝ) : ℂ) ^ z
   rw [Complex.cpow_zero, mul_one]
 
-/-- The chosen uniformizer has norm `q_v⁻¹`. -/
-private theorem norm_sLocalUniformizer (v : S) :
+/-- Paper: Lemma 7.1.2.2(2), p. 317. The chosen uniformizer `π_v` has norm `q_v⁻¹`. -/
+theorem norm_sLocalUniformizer (v : S) :
     ‖((sLocalUniformizer v : (v.val.adicCompletion F)ˣ) : v.val.adicCompletion F)‖ =
       (v.val.asIdeal.absNorm : ℝ)⁻¹ := by
   unfold sLocalUniformizer
@@ -416,8 +418,9 @@ theorem norm_sLocalUniformizerPhase (χ : PontryaginDual Jₛ) (v : S) :
   change ‖((χ _ : Circle) : ℂ) * _ ^ (0 : ℂ)‖ = 1
   rw [Complex.cpow_zero, mul_one, Circle.norm_coe]
 
-/-- The unramified condition does not depend on the chart exponent. -/
-private theorem sLocalFiniteRestriction_chart_unit (χ : PontryaginDual Jₛ) (v : S) (z : ℂ)
+/-- Paper: Lemma 7.1.2.2(2), p. 317. On the local units the restricted character does not depend
+on the chart exponent, so neither does the unramified condition. -/
+theorem sLocalFiniteRestriction_chart_unit (χ : PontryaginDual Jₛ) (v : S) (z : ℂ)
     (u : (v.val.adicCompletionIntegers F)ˣ) :
     sLocalFiniteRestriction v (chart(χ) z)
         (Units.map (v.val.adicCompletionIntegers F).subtype.toMonoidHom u) =
