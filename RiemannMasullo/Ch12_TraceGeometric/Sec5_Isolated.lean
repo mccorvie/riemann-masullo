@@ -1745,6 +1745,32 @@ theorem exists_spectralSobolevQuotient_widthTransport (a : ℝ) {α β s : ℝ}
       B(a, hα, hs, φ) (J (Θ(a, hβ, hs).mkQ x))
     rw [spectralConvolution_mkQ, hJ, hJ, spectralConvolution_mkQ, widthTransport_conv hα hβ hs I hrep]
 
+/-- The quotient maps defined by keeping the same weighted representative
+compose across an intermediate strip. -/
+theorem spectralSobolevQuotient_widthTransport_comp (a : ℝ) {α β γ s : ℝ}
+    (hα : 0 ≤ α) (hβ : 0 ≤ β) (hγ : 0 ≤ γ) (hs : 0 ≤ s)
+    (Iαβ : W(β, s) →L[ℂ] W(α, s))
+    (Iβγ : W(γ, s) →L[ℂ] W(β, s))
+    (Iαγ : W(γ, s) →L[ℂ] W(α, s))
+    (Jαβ : Q(a, hβ, hs) →L[ℂ] Q(a, hα, hs))
+    (Jβγ : Q(a, hγ, hs) →L[ℂ] Q(a, hβ, hs))
+    (Jαγ : Q(a, hγ, hs) →L[ℂ] Q(a, hα, hs))
+    (hIαβ : ∀ x, (Iαβ x : C𝔽 → ℂ) =ᵐ[ν(α, s)] (x : C𝔽 → ℂ))
+    (hIβγ : ∀ x, (Iβγ x : C𝔽 → ℂ) =ᵐ[ν(β, s)] (x : C𝔽 → ℂ))
+    (hIαγ : ∀ x, (Iαγ x : C𝔽 → ℂ) =ᵐ[ν(α, s)] (x : C𝔽 → ℂ))
+    (hJαβ : ∀ x, Jαβ (Θ(a, hβ, hs).mkQ x) = Θ(a, hα, hs).mkQ (Iαβ x))
+    (hJβγ : ∀ x, Jβγ (Θ(a, hγ, hs).mkQ x) = Θ(a, hβ, hs).mkQ (Iβγ x))
+    (hJαγ : ∀ x, Jαγ (Θ(a, hγ, hs).mkQ x) = Θ(a, hα, hs).mkQ (Iαγ x)) :
+    Jαγ = Jαβ.comp Jβγ := by
+  have hν : ν(α, s) ≪ ν(β, s) :=
+    (widthMeasure_haar_ac (F := F) α s).1.trans (widthMeasure_haar_ac (F := F) β s).2
+  apply ContinuousLinearMap.ext
+  intro u
+  obtain ⟨x, rfl⟩ := Θ(a, hγ, hs).mkQ_surjective u
+  have hcomp : Iαγ x = Iαβ (Iβγ x) :=
+    Lp.ext ((hIαγ x).trans ((hIαβ (Iβγ x)).trans (hν.ae_eq (hIβγ x))).symm)
+  rw [ContinuousLinearMap.comp_apply, hJαγ x, hJβγ x, hJαβ (Iβγ x), hcomp]
+
 /-- Paper: Theorem 12.5.1.1, pp. 519–520. The narrowing map isolates the
 strip trace difference in its kernel.
 Reconstruction: The quotient transport identifies the two trace class actions
@@ -2456,6 +2482,23 @@ theorem exists_inverse_id_sub_smul_of_dense_adjoint_flags
     (norm_id_sub_smul_le_one_of_re_inner R a κ hκ hκa hR) E hfinite hdense hinv C hdet
 
 open scoped Ring in
+/-- The regularized resolvent factors through the square at the base point. -/
+theorem mul_resolvent_shift_inverse_sub_eq
+    {A : Type*} [Ring A] [Algebra ℂ A] (R : A) (c z : ℂ)
+    (hunit : IsUnit (1 + (z - c) • R)) :
+    let V := (1 + (z - c) • R)⁻¹ʳ
+    R * V - R = (R * R) * ((c - z) • V) := by
+  intro V
+  have hcancel : V + (z - c) • (R * V) = 1 := by
+    simpa only [add_mul, one_mul, smul_mul_assoc] using Ring.mul_inverse_cancel _ hunit
+  have hsub : V - 1 = (c - z) • (R * V) := by
+    rw [← hcancel, show c - z = -(z - c) by abel, neg_smul]
+    abel
+  calc
+    _ = R * (V - 1) := by rw [mul_sub, mul_one]
+    _ = _ := by rw [hsub, mul_smul_comm, mul_smul_comm, mul_assoc]
+
+open scoped Ring in
 /-- One subtraction at a center with a nuclear square gives a trace-class
 resolvent difference, with only one factor of the shifted inverse in the bound. -/
 theorem traceNorm_resolvent_sub_base_le
@@ -2675,6 +2718,199 @@ theorem comp_shift_inverse_sub_diagonal_mem_lower_rank_span
   change (f j).comp (R.comp V - R) - (μ j * (d j)⁻¹ - μ j) • f j ∈ L
   rw [heq]
   exact L.sub_mem (L.add_mem (hpresV _ (htri j)) (L.smul_mem _ hVrow)) (htri j)
+
+section StrongProjectionConvergence
+
+open Filter
+open scoped Topology
+
+/-- Orthogonal projections onto antitone closed subspaces converge strongly to
+the orthogonal projection onto their intersection. -/
+theorem tendsto_starProjection_iInf_of_antitone
+    {𝕜 H ι : Type*} [RCLike 𝕜] [NormedAddCommGroup H] [InnerProductSpace 𝕜 H]
+    [CompleteSpace H] [Preorder ι] (K : ι → ClosedSubmodule 𝕜 H)
+    (hK : Antitone K) (x : H) :
+    Tendsto (fun i ↦ (K i).toSubmodule.starProjection x) atTop
+      (𝓝 ((⨅ i, K i).toSubmodule.starProjection x)) := by
+  let W (i : ι) : Submodule 𝕜 H := (K i).toSubmoduleᗮ
+  have hW : Monotone W := fun _ _ hij ↦ Submodule.orthogonal_le (hK hij)
+  have heq : (⨆ i, W i).topologicalClosure = (⨅ i, K i).toSubmoduleᗮ := by
+    rw [← Submodule.orthogonal_orthogonal_eq_closure, ← Submodule.iInf_orthogonal,
+      ClosedSubmodule.toSubmodule_iInf]
+    simp only [W, Submodule.orthogonal_orthogonal]
+  let (i : ι) : (W i).HasOrthogonalProjection := by dsimp only [W]; infer_instance
+  let : CompleteSpace ((⨆ i, W i).topologicalClosure) :=
+    (Submodule.isClosed_topologicalClosure _).completeSpace_coe
+  have hh := Submodule.starProjection_tendsto_closure_iSup W hW x
+  have hp : (⨆ i, W i).topologicalClosure.starProjection x =
+      (⨅ i, K i).toSubmoduleᗮ.starProjection x := by
+    refine Submodule.eq_starProjection_of_mem_of_inner_eq_zero ?_ ?_
+    · rw [heq]
+      exact Submodule.starProjection_apply_mem _ x
+    · intro w hw
+      rw [heq] at hw
+      exact Submodule.starProjection_inner_eq_zero x w hw
+  rw [hp] at hh
+  have hsub (T : ClosedSubmodule 𝕜 H) :
+      x - T.toSubmoduleᗮ.starProjection x = T.toSubmodule.starProjection x := by
+    rw [Submodule.starProjection_orthogonal, sub_apply,
+      ContinuousLinearMap.id_apply, sub_sub_cancel]
+  have hc : Tendsto (fun i : ι ↦ x - (W i).starProjection x) atTop
+      (𝓝 (x - (⨅ i, K i).toSubmoduleᗮ.starProjection x)) :=
+    (tendsto_const_nhds (x := x)).sub hh
+  rw [hsub (⨅ i, K i)] at hc
+  exact hc.congr fun i ↦ hsub (K i)
+
+open scoped TensorProduct in
+/-- Left multiplication by a uniformly bounded strongly null family converges
+to zero in trace norm on a nuclear endomorphism. -/
+theorem tendsto_traceNorm_mul_left_of_strong_zero
+    {H ι : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    [Preorder ι] [IsDirectedOrder ι] [Nonempty ι]
+    (P : ι → H →L[ℂ] H) (M : ℝ) (hM : ∀ i, ‖P i‖ ≤ M)
+    (hP : ∀ x, Tendsto (fun i ↦ P i x) atTop (𝓝 0)) (T : nuclearEndomorphisms H) :
+    Tendsto (fun i ↦ traceNorm
+      ⟨P i * T.val, mul_mem_nuclearEndomorphisms_left (P i) T⟩) atTop (𝓝 0) := by
+  let product (i : ι) (B : nuclearEndomorphisms H) : nuclearEndomorphisms H :=
+    ⟨P i * B.val, mul_mem_nuclearEndomorphisms_left (P i) B⟩
+  change Tendsto (fun i ↦ traceNorm (product i T)) atTop (𝓝 0)
+  let : Norm (nuclearEndomorphisms H) := ⟨traceNorm⟩
+  have hcore := (traceNorm_normedSpaceCore (H := H)).toCore
+  have hnonneg (B : nuclearEndomorphisms H) : 0 ≤ traceNorm B := hcore.norm_nonneg B
+  let D := 1 + max 0 M
+  have hD : 0 < D := by dsimp only [D]; positivity
+  have hPD (i : ι) : ‖P i‖ ≤ D := (hM i).trans
+    ((le_max_right (0 : ℝ) M).trans (le_add_of_nonneg_left zero_le_one))
+  refine Metric.tendsto_nhds.mpr fun ε hε ↦ ?_
+  obtain ⟨z, hz⟩ := exists_tensorToFiniteRank_traceNorm_sub_lt T (div_pos (half_pos hε) hD)
+  let S : nuclearEndomorphisms H := ⟨tensorToFiniteRank z, tensorToFiniteRank_mem_nuclearEndomorphisms z⟩
+  have hfinite (u : StrongDual ℂ H ⊗[ℂ] H) :
+      FiniteDimensional ℂ (tensorToFiniteRank u).toLinearMap.range := by
+    induction u using TensorProduct.inductionOn with
+    | tmul φ y =>
+      have := FiniteDimensional.span_of_finite ℂ (Set.finite_singleton y)
+      apply Submodule.finiteDimensional_of_le (S₂ := ℂ ∙ y)
+      rintro _ ⟨x, rfl⟩
+      exact Submodule.mem_span_singleton.mpr ⟨φ x, (tensorToFiniteRank_tmul φ y x).symm⟩
+    | add v w hv hw =>
+      let : FiniteDimensional ℂ (tensorToFiniteRank v).toLinearMap.range := hv
+      let : FiniteDimensional ℂ (tensorToFiniteRank w).toLinearMap.range := hw
+      rw [map_add, ContinuousLinearMap.toLinearMap_add]
+      exact Submodule.finiteDimensional_of_le (LinearMap.range_add_le _ _)
+  obtain ⟨_, hS⟩ := tendsto_traceNorm_mul_finiteRank P hP S.val (hfinite z)
+  have hPS : Tendsto (fun i ↦ traceNorm (product i S)) atTop (𝓝 0) := hS
+  filter_upwards [Metric.tendsto_nhds.mp hPS (ε / 2) (half_pos hε)] with i hi
+  have hsplit : product i T = product i (T - S) + product i S := by
+    apply Subtype.ext
+    simp only [product, Submodule.coe_add, Submodule.coe_sub, mul_sub, sub_add_cancel]
+  have hfirst : traceNorm (product i (T - S)) ≤ D * traceNorm (T - S) :=
+    (traceNorm_mul_left_le (P i) (T - S)).trans
+      (mul_le_mul_of_nonneg_right (hPD i) (hnonneg _))
+  change traceNorm (T - S) < (ε / 2) / D at hz
+  have hsmall : D * traceNorm (T - S) < ε / 2 := by
+    rw [mul_comm]
+    exact (lt_div_iff₀ hD).mp hz
+  rw [Real.dist_eq, sub_zero, abs_of_nonneg (hnonneg (product i S))] at hi
+  rw [Real.dist_eq, sub_zero, abs_of_nonneg (hnonneg (product i T)), hsplit]
+  have htriangle : traceNorm (product i (T - S) + product i S) ≤
+      traceNorm (product i (T - S)) + traceNorm (product i S) :=
+    hcore.norm_triangle _ _
+  exact htriangle.trans_lt (by linarith only [hfirst, hsmall, hi])
+
+/-- A uniformly bounded family whose adjoints are strongly null converges to
+zero in trace norm after right multiplication of a nuclear endomorphism. -/
+theorem tendsto_traceNorm_mul_right_of_strong_adjoint_zero
+    {H ι : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    [Preorder ι] [IsDirectedOrder ι] [Nonempty ι]
+    (P : ι → H →L[ℂ] H) (M : ℝ) (hM : ∀ i, ‖P i‖ ≤ M)
+    (hP : ∀ x, Tendsto (fun i ↦ (P i).adjoint x) atTop (𝓝 0))
+    (T : nuclearEndomorphisms H) :
+    Tendsto (fun i ↦ traceNorm
+      ⟨T.val * P i, mul_mem_nuclearEndomorphisms_right (P i) T⟩) atTop (𝓝 0) := by
+  obtain ⟨hT, _⟩ := traceNorm_adjoint_eq T.val T.property
+  let U : nuclearEndomorphisms H := ⟨T.val.adjoint, hT⟩
+  have hLeft := tendsto_traceNorm_mul_left_of_strong_zero (fun i ↦ (P i).adjoint) M
+    (fun i ↦ (ContinuousLinearMap.adjoint.norm_map (P i)).le.trans (hM i)) hP U
+  refine hLeft.congr fun i ↦ ?_
+  obtain ⟨hi, he⟩ := traceNorm_adjoint_eq (T.val * P i)
+    (mul_mem_nuclearEndomorphisms_right (P i) T)
+  let V : nuclearEndomorphisms H := ⟨(T.val * P i).adjoint, hi⟩
+  have hv : (⟨(P i).adjoint * U.val, mul_mem_nuclearEndomorphisms_left (P i).adjoint U⟩ :
+      nuclearEndomorphisms H) = V := by
+    apply Subtype.ext
+    simp only [U, V, ContinuousLinearMap.mul_def, ContinuousLinearMap.adjoint_comp]
+  exact (congrArg traceNorm hv).trans he
+
+open Filter in
+open scoped Topology in
+/-- A strongly exhausting, uniformly bounded output aperture and an antitone
+family of closed input projections converge jointly in trace norm after a
+fixed nuclear operator. -/
+theorem tendsto_traceNorm_aperture_mul_projection_of_antitone
+    {H ι κ : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    [Preorder ι] [IsDirectedOrder ι] [Nonempty ι]
+    [Preorder κ] [IsDirectedOrder κ] [Nonempty κ]
+    (K : ι → ClosedSubmodule ℂ H) (hK : Antitone K)
+    (M : κ → H →L[ℂ] H) (D : ℝ) (hD : ∀ r, ‖M r‖ ≤ D)
+    (hM : ∀ x, Tendsto (fun r ↦ M r x) atTop (𝓝 x)) (A : nuclearEndomorphisms H) :
+    let Q (i : ι) := (K i).toSubmodule.starProjection
+    let Qlim := (⨅ i, K i).toSubmodule.starProjection
+    let right (P : H →L[ℂ] H) : nuclearEndomorphisms H :=
+      ⟨A.val * P, mul_mem_nuclearEndomorphisms_right P A⟩
+    Tendsto (fun p : ι × κ ↦ traceNorm
+      (⟨M p.2 * (right (Q p.1)).val, mul_mem_nuclearEndomorphisms_left (M p.2) (right (Q p.1))⟩ -
+        right Qlim)) (atTop ×ˢ atTop) (𝓝 0) := by
+  intro Q Qlim right
+  let projectionDiff (i : ι) := Q i - Qlim
+  let apertureDiff (r : κ) := M r - 1
+  let left (P : H →L[ℂ] H) (B : nuclearEndomorphisms H) : nuclearEndomorphisms H :=
+    ⟨P * B.val, mul_mem_nuclearEndomorphisms_left P B⟩
+  have hQbound (i : ι) : ‖projectionDiff i‖ ≤ 2 := by
+    have hQ₁ : ‖Q i‖ ≤ 1 := (K i).toSubmodule.starProjection_norm_le
+    have hQ₂ : ‖Qlim‖ ≤ 1 := (⨅ i, K i).toSubmodule.starProjection_norm_le
+    exact (norm_sub_le (Q i) Qlim).trans (by linarith)
+  have hQadj (i : ι) : (projectionDiff i).adjoint = projectionDiff i := by
+    have hQi : (Q i).adjoint = Q i := (isSelfAdjoint_starProjection (K i).toSubmodule).adjoint_eq
+    have hQlim : Qlim.adjoint = Qlim :=
+      (isSelfAdjoint_starProjection (⨅ i, K i).toSubmodule).adjoint_eq
+    simp only [projectionDiff, map_sub, hQi, hQlim]
+  have hQstrong (x : H) : Tendsto (fun i ↦ (projectionDiff i).adjoint x) atTop (𝓝 0) := by
+    simp only [hQadj, projectionDiff, sub_apply]
+    have hp : Tendsto (fun i ↦ Q i x) atTop (𝓝 (Qlim x)) :=
+      tendsto_starProjection_iInf_of_antitone K hK x
+    simpa only [sub_self] using hp.sub (tendsto_const_nhds (x := Qlim x))
+  have hright : Tendsto (fun i ↦ traceNorm (right (projectionDiff i))) atTop (𝓝 0) :=
+    tendsto_traceNorm_mul_right_of_strong_adjoint_zero projectionDiff 2 hQbound hQstrong A
+  have hMbound (r : κ) : ‖apertureDiff r‖ ≤ D + 1 :=
+    (norm_sub_le (M r) 1).trans (add_le_add (hD r) ContinuousLinearMap.norm_id_le)
+  have hMstrong (x : H) : Tendsto (fun r ↦ apertureDiff r x) atTop (𝓝 0) := by
+    simpa only [apertureDiff, sub_apply, one_apply_eq_self, sub_self] using
+      (hM x).sub (tendsto_const_nhds (x := x))
+  have hleft : Tendsto (fun r ↦ traceNorm (left (apertureDiff r) (right Qlim))) atTop (𝓝 0) :=
+    tendsto_traceNorm_mul_left_of_strong_zero apertureDiff (D + 1) hMbound hMstrong (right Qlim)
+  let : Norm (nuclearEndomorphisms H) := ⟨traceNorm⟩
+  have hcore := (traceNorm_normedSpaceCore (H := H)).toCore
+  change Tendsto (fun p : ι × κ ↦ traceNorm (left (M p.2) (right (Q p.1)) - right Qlim))
+    (atTop ×ˢ atTop) (𝓝 0)
+  have hbound (p : ι × κ) :
+      traceNorm (left (M p.2) (right (Q p.1)) - right Qlim) ≤
+        D * traceNorm (right (projectionDiff p.1)) +
+          traceNorm (left (apertureDiff p.2) (right Qlim)) := by
+    have hsplit : left (M p.2) (right (Q p.1)) - right Qlim =
+        left (M p.2) (right (projectionDiff p.1)) + left (apertureDiff p.2) (right Qlim) := by
+      apply Subtype.ext
+      simp only [left, right, projectionDiff, apertureDiff, Submodule.coe_sub, Submodule.coe_add,
+        mul_sub, sub_mul, one_mul]
+      abel
+    rw [hsplit]
+    exact (hcore.norm_triangle _ _).trans (add_le_add
+      ((traceNorm_mul_left_le _ _).trans
+        (mul_le_mul_of_nonneg_right (hD p.2) (hcore.norm_nonneg _))) le_rfl)
+  refine squeeze_zero (fun _ ↦ hcore.norm_nonneg _) hbound ?_
+  simpa only [Function.comp_apply, mul_zero, add_zero] using
+    ((hright.comp tendsto_fst).const_mul D).add (hleft.comp tendsto_snd)
+
+end StrongProjectionConvergence
 
 section NuclearTraceRightFactor
 
@@ -3026,6 +3262,164 @@ theorem integrable_and_integral_fourierInv_smul_strongLaplace_eq
         rw [integral_smul_const]
         change (∫ y, (𝓕⁻ g) y * fourierLaplacePhase y t) • A t = g t • A t
         rw [integral_fourierInv_mul_fourierLaplacePhase]
+
+/-- Pairing one regularized jet resolvent with the inverse Fourier transform
+on the starting line gives precisely its positive-time contribution. -/
+theorem integral_fourierInv_mul_regularizedJet_eq
+    (σ : ℝ) (w c : ℂ) (hwσ : w.re < σ)
+    (g : 𝓢(ℝ, ℂ)) (hg₀ : g 0 = 0) :
+    let f (y : ℝ) := (𝓕⁻ g) y * ((fourierLaplaceLine σ y - w)⁻¹ - (c - w)⁻¹)
+    Integrable f ∧ (∫ y, f y) =
+      ∫ t in Ioi (0 : ℝ), g t * Complex.exp ((w - (σ : ℂ)) * (t : ℂ)) := by
+  intro f
+  let U (t : ℝ) : ℂ →L[ℂ] ℂ := Complex.exp (w * (t : ℂ)) • ContinuousLinearMap.id ℂ ℂ
+  have hcont (x : ℂ) : Continuous (fun t ↦ U t x) := by
+    change Continuous (fun t : ℝ ↦ Complex.exp (w * (t : ℂ)) * x)
+    fun_prop
+  have hnorm (t : ℝ) (_ : 0 ≤ t) : ‖U t‖ ≤ Real.exp (w.re * t) := by
+    change ‖Complex.exp (w * (t : ℂ)) • ContinuousLinearMap.id ℂ ℂ‖ ≤ _
+    rw [norm_smul, Complex.norm_exp, Complex.mul_re, Complex.ofReal_re,
+      Complex.ofReal_im, mul_zero, sub_zero]
+    exact mul_le_of_le_one_right (Real.exp_nonneg _) ContinuousLinearMap.norm_id_le
+  have horbit (z : ℂ) (t : ℝ) :
+      orbitLaplaceIntegrand U z (1 : ℂ) t = Complex.exp ((w - z) * (t : ℂ)) := by
+    change Complex.exp (-(z * (t : ℂ))) * (Complex.exp (w * (t : ℂ)) * 1) = _
+    rw [mul_one, ← Complex.exp_add]
+    congr 1
+    ring
+  have hlap (z : ℂ) (hz : w.re < z.re) :
+      strongLaplace U hcont w.re hnorm z hz (1 : ℂ) = (z - w)⁻¹ := by
+    rw [strongLaplace_apply]
+    simp_rw [horbit]
+    rw [integral_exp_mul_complex_Ioi (by simpa only [Complex.sub_re] using sub_neg.mpr hz),
+      Complex.ofReal_zero, mul_zero, Complex.exp_zero,
+      show w - z = -(z - w) by ring, div_neg, neg_div, neg_neg, one_div]
+  have h := integrable_and_integral_fourierInv_smul_strongLaplace_eq
+    U hcont w.re hnorm σ hwσ g (1 : ℂ)
+  dsimp only at h
+  simp_rw [hlap, horbit, smul_eq_mul] at h
+  have hc : Integrable (fun y ↦ (𝓕⁻ g) y * (c - w)⁻¹) :=
+    (𝓕⁻ g).integrable.mul_const _
+  have hzero : (∫ y, (𝓕⁻ g) y * (c - w)⁻¹) = 0 := by
+    simpa only [smul_eq_mul, hg₀, zero_mul] using integral_fourierInv_smul_const_eq g (c - w)⁻¹
+  change Integrable (fun y ↦ (𝓕⁻ g) y * ((fourierLaplaceLine σ y - w)⁻¹ - (c - w)⁻¹)) ∧
+    (∫ y, (𝓕⁻ g) y * ((fourierLaplaceLine σ y - w)⁻¹ - (c - w)⁻¹)) = _
+  simp_rw [mul_sub]
+  refine ⟨h.1.sub hc, ?_⟩
+  rw [integral_sub h.1 hc, hzero, sub_zero, h.2]
+
+/-- The scalar regularizing difference on the initial Laplace line is
+dominated by the inverse-square height weight of the site. -/
+theorem norm_sub_inv_sub_inv_le_of_re_gt_two
+    (c : ℝ) (hc : 2 < c) (z w : ℂ) (hz : 2 < z.re) (hw : |w.re| ≤ 1 / 2) :
+    ‖(z - w)⁻¹ - ((c : ℂ) - w)⁻¹‖ ≤
+      (2 * (2 + |z.im|) * ‖(c : ℂ) - z‖) / (1 + |w.im|) ^ 2 := by
+  have hden (u : ℂ) (hu : 2 < u.re) : 1 ≤ ‖u - w‖ := calc
+    _ ≤ (u - w).re := by rw [Complex.sub_re]; linarith only [hu, (abs_le.mp hw).2]
+    _ ≤ |(u - w).re| := le_abs_self _
+    _ ≤ _ := Complex.abs_re_le_norm _
+  have hcden := hden (c : ℂ) (by simpa only [Complex.ofReal_re] using hc)
+  have hzden := hden z hz
+  have hcpos : 0 < ‖(c : ℂ) - w‖ := zero_lt_one.trans_le hcden
+  have hzpos : 0 < ‖z - w‖ := zero_lt_one.trans_le hzden
+  have hwc : |w.im| ≤ ‖(c : ℂ) - w‖ := by
+    simpa only [Complex.sub_im, Complex.ofReal_im, zero_sub, abs_neg] using
+      Complex.abs_im_le_norm ((c : ℂ) - w)
+  have hwz : |w.im| ≤ |z.im| + ‖z - w‖ := by
+    calc
+      _ = |z.im - (z - w).im| := by rw [Complex.sub_im, sub_sub_cancel]
+      _ ≤ |z.im| + |(z - w).im| := by
+        simpa only [sub_eq_add_neg, abs_neg] using abs_add_le z.im (-(z - w).im)
+      _ ≤ _ := add_le_add le_rfl (Complex.abs_im_le_norm _)
+  have hC : 1 + |w.im| ≤ 2 * ‖(c : ℂ) - w‖ := by linarith only [hcden, hwc]
+  have hZ : 1 + |w.im| ≤ (2 + |z.im|) * ‖z - w‖ := by
+    have h := mul_le_mul_of_nonneg_left hzden (show 0 ≤ 1 + |z.im| by positivity)
+    nlinarith only [hwz, h]
+  have hprod : (1 + |w.im|) ^ 2 ≤
+      ((2 + |z.im|) * ‖z - w‖) * (2 * ‖(c : ℂ) - w‖) := by
+    rw [sq]
+    exact mul_le_mul hZ hC (by positivity) (by positivity)
+  have he : (z - w)⁻¹ - ((c : ℂ) - w)⁻¹ =
+      ((c : ℂ) - z) / ((z - w) * ((c : ℂ) - w)) := by
+    field_simp [norm_pos_iff.mp hzpos, norm_pos_iff.mp hcpos]
+    ring
+  rw [he, Complex.norm_div, norm_mul]
+  apply (div_le_div_iff₀ (mul_pos hzpos hcpos) (by positivity)).mpr
+  nlinarith only [mul_le_mul_of_nonneg_left hprod (norm_nonneg ((c : ℂ) - z))]
+
+/-- Initial-line reciprocal differences may be integrated term by term. The
+Schwartz weight absorbs the quadratic height dependence of the domination. -/
+theorem hasSum_integral_fourierInv_mul_regularizedJets
+    {ι : Type*} [Countable ι] (w : ι → ℂ) (hw : ∀ i, |(w i).re| ≤ 1 / 2)
+    (hW : Summable (fun i ↦ 1 / (1 + |(w i).im|) ^ 2))
+    (c σ : ℝ) (hc : 2 < c) (hσ : 2 < σ) (g : 𝓢(ℝ, ℂ)) (hg₀ : g 0 = 0) :
+    HasSum (fun i ↦ ∫ t in Ioi (0 : ℝ), g t * Complex.exp ((w i - (σ : ℂ)) * (t : ℂ)))
+      (∫ y, ∑' i, (𝓕⁻ g) y *
+        ((fourierLaplaceLine σ y - w i)⁻¹ - ((c : ℂ) - w i)⁻¹)) := by
+  let q : 𝓢(ℝ, ℂ) := 𝓕⁻ g
+  let f (i : ι) (y : ℝ) := q y *
+    ((fourierLaplaceLine σ y - w i)⁻¹ - ((c : ℂ) - w i)⁻¹)
+  let u (i : ι) := 1 / (1 + |(w i).im|) ^ 2
+  have hsingle (i : ι) : Integrable (f i) ∧ (∫ y, f i y) =
+      ∫ t in Ioi (0 : ℝ), g t * Complex.exp ((w i - (σ : ℂ)) * (t : ℂ)) :=
+    integral_fourierInv_mul_regularizedJet_eq σ (w i) (c : ℂ)
+      (by linarith only [(abs_le.mp (hw i)).2, hσ]) g hg₀
+  let A : ℝ := 2 + 2 * Real.pi
+  let B : ℝ := |c - σ| + 2 * Real.pi
+  have hA : 0 ≤ A := by dsimp only [A]; positivity
+  have hB : 0 ≤ B := by dsimp only [B]; positivity
+  let K (y : ℝ) := (4 * A * B) * ((1 + ‖y‖ ^ 2) * ‖q y‖)
+  have hKI : Integrable K := by
+    have hq : Integrable (fun y : ℝ ↦ (1 + ‖y‖ ^ 2) * ‖q y‖) := by
+      simp_rw [add_mul, one_mul]
+      exact q.integrable.norm.add (q.integrable_pow_mul volume 2)
+    exact hq.const_mul _
+  have hIm (y : ℝ) : |(fourierLaplaceLine σ y).im| = 2 * Real.pi * ‖y‖ := by
+    change |2 * Real.pi * y| = _
+    rw [abs_mul, abs_of_nonneg (show 0 ≤ 2 * Real.pi by positivity), Real.norm_eq_abs]
+  have hAline (y : ℝ) : 2 + |(fourierLaplaceLine σ y).im| ≤ A * (1 + ‖y‖) := by
+    rw [hIm]
+    dsimp only [A]
+    nlinarith only [Real.pi_nonneg, norm_nonneg y]
+  have hBline (y : ℝ) : ‖(c : ℂ) - fourierLaplaceLine σ y‖ ≤ B * (1 + ‖y‖) := by
+    refine (Complex.norm_le_abs_re_add_abs_im _).trans ?_
+    rw [Complex.sub_re, Complex.ofReal_re, Complex.sub_im, Complex.ofReal_im, zero_sub, abs_neg, hIm]
+    change |c - σ| + 2 * Real.pi * ‖y‖ ≤ B * (1 + ‖y‖)
+    dsimp only [B]
+    nlinarith only [Real.pi_nonneg, mul_nonneg (abs_nonneg (c - σ)) (norm_nonneg y)]
+  have hCoeff (y : ℝ) :
+      2 * (2 + |(fourierLaplaceLine σ y).im|) * ‖(c : ℂ) - fourierLaplaceLine σ y‖ ≤
+        (4 * A * B) * (1 + ‖y‖ ^ 2) := calc
+    _ ≤ 2 * (A * (1 + ‖y‖)) * (B * (1 + ‖y‖)) :=
+      mul_le_mul (mul_le_mul_of_nonneg_left (hAline y) (by norm_num)) (hBline y)
+        (norm_nonneg _) (by positivity)
+    _ = (2 * A * B) * (1 + ‖y‖) ^ 2 := by ring
+    _ ≤ (2 * A * B) * (2 * (1 + ‖y‖ ^ 2)) := by
+      exact mul_le_mul_of_nonneg_left (by nlinarith only [sq_nonneg (‖y‖ - 1)]) (by positivity)
+    _ = _ := by ring
+  have hterm (i : ι) (y : ℝ) : ‖f i y‖ ≤ K y * u i := by
+    have hs := norm_sub_inv_sub_inv_le_of_re_gt_two c hc (fourierLaplaceLine σ y) (w i)
+      hσ (hw i)
+    have hs' : ‖(fourierLaplaceLine σ y - w i)⁻¹ - ((c : ℂ) - w i)⁻¹‖ ≤
+        (4 * A * B) * (1 + ‖y‖ ^ 2) * u i := by
+      refine hs.trans ?_
+      simpa only [u, div_eq_mul_inv, one_mul] using
+        mul_le_mul_of_nonneg_right (hCoeff y) (show 0 ≤ u i by dsimp only [u]; positivity)
+    change ‖q y * ((fourierLaplaceLine σ y - w i)⁻¹ - ((c : ℂ) - w i)⁻¹)‖ ≤ _
+    rw [norm_mul]
+    calc
+      _ ≤ ‖q y‖ * ((4 * A * B) * (1 + ‖y‖ ^ 2) * u i) :=
+        mul_le_mul_of_nonneg_left hs' (norm_nonneg _)
+      _ = _ := by dsimp only [K]; ring
+  have hsum : Summable (fun i ↦ ∫ y, ‖f i y‖) := by
+    refine Summable.of_nonneg_of_le (fun _ ↦ integral_nonneg fun _ ↦ norm_nonneg _) ?_
+      (hW.mul_left (∫ y, K y))
+    intro i
+    calc
+      _ ≤ ∫ y, K y * u i := integral_mono (hsingle i).1.norm (hKI.mul_const _) (hterm i)
+      _ = _ := integral_mul_const _ _
+  exact (hasSum_integral_of_summable_integral_norm (fun i ↦ (hsingle i).1) hsum).congr_fun
+    (fun i ↦ (hsingle i).2.symm)
 
 end FourierLaplaceInversion
 
@@ -3876,6 +4270,68 @@ instance completeSpace_spectralWidthFixedTypeKernel (a : ℝ) {α β s : ℝ}
     CompleteSpace (spectralWidthFixedTypeKernel a hα hβ hs J ω) :=
   (isClosed_spectralWidthFixedTypeKernel a hα hβ hs J ω).completeSpace_coe
 
+/-- At fixed wide width, increasing the narrower width decreases the kernel
+on each fixed norm-one character space. -/
+theorem spectralWidthFixedTypeKernel_le_of_width_le (a : ℝ) {α β γ s : ℝ}
+    (hα : 0 ≤ α) (hβ : 0 ≤ β) (hγ : 0 ≤ γ) (hαβ : α ≤ β) (hs : 0 ≤ s)
+    (Iαγ : W[F; γ, s] →L[ℂ] W[F; α, s])
+    (Iβγ : W[F; γ, s] →L[ℂ] W[F; β, s])
+    (Jαγ : Q[F; a, hγ, hs] →L[ℂ] Q[F; a, hα, hs])
+    (Jβγ : Q[F; a, hγ, hs] →L[ℂ] Q[F; a, hβ, hs])
+    (hIαγ : ∀ x, (Iαγ x : C[F] → ℂ) =ᵐ[ν[F; α, s]] (x : C[F] → ℂ))
+    (hIβγ : ∀ x, (Iβγ x : C[F] → ℂ) =ᵐ[ν[F; β, s]] (x : C[F] → ℂ))
+    (hJαγ : ∀ x, Jαγ (Θ[F; a, hγ, hs].mkQ x) = Θ[F; a, hα, hs].mkQ (Iαγ x))
+    (hJβγ : ∀ x, Jβγ (Θ[F; a, hγ, hs].mkQ x) = Θ[F; a, hβ, hs].mkQ (Iβγ x))
+    (ω : PontryaginDual (ideleClassNorm F).ker) :
+    spectralWidthFixedTypeKernel a hβ hγ hs Jβγ ω ≤
+      spectralWidthFixedTypeKernel a hα hγ hs Jαγ ω := by
+  obtain ⟨Iαβ, Jαβ, _, hIαβ, hJαβ, _, _, _⟩ :=
+    exists_spectralSobolevQuotient_widthTransport (F := F) a hα hαβ hs
+  have heq := spectralSobolevQuotient_widthTransport_comp a hα hβ hγ hs
+    Iαβ Iβγ Iαγ Jαβ Jβγ Jαγ hIαβ hIβγ hIαγ hJαβ hJβγ hJαγ
+  intro x hx
+  have hzero : Jβγ x = 0 := hx.1
+  refine ⟨?_, hx.2⟩
+  change Jαγ x = 0
+  rw [heq, ContinuousLinearMap.comp_apply, hzero, map_zero]
+
+open Filter in
+open scoped Topology in
+/-- In a single wide metric, the actual width-kernel projections and a strongly
+exhausting output aperture converge jointly after a fixed nuclear operator. -/
+theorem tendsto_traceNorm_aperture_mul_spectralWidthKernel
+    {ι κ : Type*} [Preorder ι] [IsDirectedOrder ι] [Nonempty ι]
+    [Preorder κ] [IsDirectedOrder κ] [Nonempty κ]
+    (a : ℝ) {γ s : ℝ} (hγ : 0 ≤ γ) (hs : 0 ≤ s)
+    (width : ι → ℝ) (hwidth : Monotone width) (hpos : ∀ i, 0 ≤ width i)
+    (I : ∀ i, W[F; γ, s] →L[ℂ] W[F; width i, s])
+    (J : ∀ i, Q[F; a, hγ, hs] →L[ℂ] Q[F; a, hpos i, hs])
+    (hI : ∀ i x, (I i x : C[F] → ℂ) =ᵐ[ν[F; width i, s]] (x : C[F] → ℂ))
+    (hJ : ∀ i x, J i (Θ[F; a, hγ, hs].mkQ x) = Θ[F; a, hpos i, hs].mkQ (I i x))
+    (ω : PontryaginDual (ideleClassNorm F).ker)
+    (M : κ → Q[F; a, hγ, hs] →L[ℂ] Q[F; a, hγ, hs]) (D : ℝ) (hD : ∀ r, ‖M r‖ ≤ D)
+    (hM : ∀ x, Tendsto (fun r ↦ M r x) atTop (𝓝 x))
+    (A : nuclearEndomorphisms (Q[F; a, hγ, hs])) :
+    let K (i : ι) : ClosedSubmodule ℂ (Q[F; a, hγ, hs]) :=
+      ⟨spectralWidthFixedTypeKernel a (hpos i) hγ hs (J i) ω,
+        isClosed_spectralWidthFixedTypeKernel a (hpos i) hγ hs (J i) ω⟩
+    let P (i : ι) := (K i).toSubmodule.starProjection
+    let Plim := (⨅ i, K i).toSubmodule.starProjection
+    let right (B : Q[F; a, hγ, hs] →L[ℂ] Q[F; a, hγ, hs]) :
+        nuclearEndomorphisms (Q[F; a, hγ, hs]) :=
+      ⟨A.val * B, mul_mem_nuclearEndomorphisms_right B A⟩
+    Tendsto (fun p : ι × κ ↦ traceNorm
+      (⟨M p.2 * (right (P p.1)).val, mul_mem_nuclearEndomorphisms_left (M p.2) (right (P p.1))⟩ -
+        right Plim)) (atTop ×ˢ atTop) (𝓝 0) := by
+  intro K
+  have hK : Antitone K := by
+    intro i j hij
+    change spectralWidthFixedTypeKernel a (hpos j) hγ hs (J j) ω ≤
+      spectralWidthFixedTypeKernel a (hpos i) hγ hs (J i) ω
+    exact spectralWidthFixedTypeKernel_le_of_width_le a (hpos i) (hpos j) hγ (hwidth hij) hs
+      (I i) (I j) (J i) (J j) (hI i) (hI j) (hJ i) (hJ j) ω
+  exact tendsto_traceNorm_aperture_mul_projection_of_antitone K hK M D hD hM A
+
 private def widthRadialClass (τ : ℝ≥0ˣ →ₜ* C[F]) : ℝ → C[F] :=
   fun t ↦ τ (positiveRealLogEquiv.symm (Multiplicative.ofAdd t))
 
@@ -3945,6 +4401,41 @@ at the same Sobolev order. Its zero and derivative order are preserved. -/
   inj' := by
     intro j k h
     exact Subtype.ext (congrArg (fun w : SpectralStripJetIndex χ a β s ↦ w.val) h)
+
+/-- Every wide jet strictly inside the narrow strip is admitted by the narrow
+index. An omitted jet therefore lies on or outside a narrow edge. -/
+theorem le_abs_realOffset_of_not_mem_spectralStripJetIndex_widthEmbedding
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    {a α β s : ℝ} (hα : 0 ≤ α) (hαβ : α < β) (j : SpectralStripJetIndex χ a β s)
+    (hj : j ∉ Set.range (spectralStripJetIndex_widthEmbedding χ hα hαβ)) :
+    α ≤ |j.val.2.1| := by
+  by_contra! h
+  have hinside : j.val.2.1 ∈ Ioo (-α) α := abs_lt.mp h
+  have hwide : j.val.2.1 ∈ Ioo (-β) β := abs_lt.mp (h.trans hαβ)
+  have horder := j.property
+  rw [spectralStripMultiplicity_interior hwide] at horder
+  let k : SpectralStripJetIndex χ a α s := ⟨j.val, by
+    rw [spectralStripMultiplicity_interior hinside]
+    exact horder⟩
+  exact hj ⟨k, Subtype.ext rfl⟩
+
+/-- Points with real part at least `δ` inside the narrow strip have distance
+at least `δ` from every omitted jet site. -/
+theorem le_norm_sub_omittedMellinRow_of_abs_re_add_le
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    {a α β s δ : ℝ} (hα : 0 ≤ α) (hαβ : α < β) (j : SpectralStripJetIndex χ a β s)
+    (hj : j ∉ Set.range (spectralStripJetIndex_widthEmbedding χ hα hαβ))
+    (z : ℂ) (hz : |z.re| + δ ≤ α) :
+    let w : ℂ := (j.val.2.1 : ℂ) + (j.val.2.2.1 : ℂ) * Complex.I
+    δ ≤ ‖z - w‖ := by
+  intro w
+  have hw : w.re = j.val.2.1 := by simp [w, Complex.add_re, Complex.mul_re]
+  have hgap := le_abs_realOffset_of_not_mem_spectralStripJetIndex_widthEmbedding χ hα hαβ j hj
+  calc
+    δ ≤ |w.re| - |z.re| := by rw [hw]; linarith only [hgap, hz]
+    _ ≤ |w.re - z.re| := abs_sub_abs_le_abs_sub _ _
+    _ = |(z - w).re| := by rw [Complex.sub_re, abs_sub_comm]
+    _ ≤ ‖z - w‖ := Complex.abs_re_le_norm _
 
 /-- A family whose linear span is dense in the continuous dual distinguishes
 vectors by its evaluations. -/
@@ -4020,6 +4511,63 @@ theorem eq_zero_of_spectralStripJet_omitted_rows (u : Q[F; a, wideNonneg(hα, h�
   exact eq_of_dense_dual_rows Lw hbasis (fun j ↦ (hzero j).trans (map_zero (Lw j)).symm)
 
 end WidthJetTransport
+
+/-- The intersection of the fixed-wide kernels for widths cofinal below the
+target is the annihilator of the strictly interior wide jets on the chosen
+norm-one character space. -/
+theorem mem_iInf_spectralWidthFixedTypeKernel_iff_openStripRows
+    {ι : Type*} [Nonempty ι] (a : ℝ) {α γ s : ℝ} (hγ : 0 ≤ γ)
+    (hαγ : α < γ) (hs₀ : 0 ≤ s) (hs : 1 < s)
+    (width : ι → ℝ) (hpos : ∀ i, 0 ≤ width i) (hlt : ∀ i, width i < α)
+    (hcofinal : ∀ b < α, ∃ i, b < width i)
+    (I : ∀ i, W[F; γ, s] →L[ℂ] W[F; width i, s])
+    (J : ∀ i, Q[F; a, hγ, hs₀] →L[ℂ] Q[F; a, hpos i, hs₀])
+    (hI : ∀ i x, (I i x : C[F] → ℂ) =ᵐ[ν[F; width i, s]] (x : C[F] → ℂ))
+    (hJ : ∀ i x, J i (Θ[F; a, hγ, hs₀].mkQ x) = Θ[F; a, hpos i, hs₀].mkQ (I i x))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (ω : PontryaginDual (ideleClassNorm F).ker)
+    (Ln : ∀ i, SpectralStripJetIndex χ a (width i) s → StrongDual ℂ Q[F; a, hpos i, hs₀])
+    (Lw : SpectralStripJetIndex χ a γ s → StrongDual ℂ Q[F; a, hγ, hs₀])
+    (hn : ∀ i j, spectralSobolevDualEmbedding F a (neg_le_self (hpos i)) hs₀ (Ln i j) =
+      (spectralStripJet_memLp χ (hpos i) hs₀ j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (hw : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hγ) hs₀ (Lw j) =
+      (spectralStripJet_memLp χ hγ hs₀ j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (hDense : ∀ i, Dense (Submodule.span ℂ (Set.range (Ln i)) :
+      Set (StrongDual ℂ Q[F; a, hpos i, hs₀])))
+    (x : Q[F; a, hγ, hs₀]) :
+    x ∈ (⨅ i, spectralWidthFixedTypeKernel a (hpos i) hγ hs₀ (J i) ω) ↔
+      x ∈ actionIsotype ((ρ[F; a, hγ, hs₀]).comp (ideleClassNorm F).ker.subtype) ω ∧
+        ∀ j : SpectralStripJetIndex χ a γ s, |j.val.2.1| < α → Lw j x = 0 := by
+  let embed (i : ι) := spectralStripJetIndex_widthEmbedding χ (a := a) (s := s)
+    (hpos i) ((hlt i).trans hαγ)
+  have hpull (i : ι) (j : SpectralStripJetIndex χ a (width i) s) :
+      (Ln i j).comp (J i) = Lw (embed i j) :=
+    spectralStripJet_eval_widthTransport a (hpos i) ((hlt i).trans hαγ) hs
+      (I i) (J i) (hI i) (hJ i) χ (Ln i) Lw (hn i) hw j
+  rw [Submodule.mem_iInf]
+  constructor
+  · intro hx
+    obtain ⟨i₀⟩ := ‹Nonempty ι›
+    refine ⟨(hx i₀).2, fun j hj ↦ ?_⟩
+    obtain ⟨i, hi⟩ := hcofinal _ hj
+    let k : SpectralStripJetIndex χ a (width i) s := ⟨j.val, by
+      simpa only [spectralStripMultiplicity_interior (abs_lt.mp hi),
+        spectralStripMultiplicity_interior (abs_lt.mp (hj.trans hαγ))] using j.property⟩
+    have hk : embed i k = j := Subtype.ext rfl
+    have hzero : J i x = 0 := (hx i).1
+    rw [← hk, ← hpull i k, ContinuousLinearMap.comp_apply, hzero, map_zero]
+  · rintro ⟨hx, hzero⟩ i
+    refine ⟨?_, hx⟩
+    change J i x = 0
+    apply eq_of_dense_dual_rows (Ln i) (hDense i)
+    intro j
+    have hinside : |j.val.2.1| < α :=
+      (abs_le.mpr (j.mem_strip_order_pos (hpos i)).1).trans_lt (hlt i)
+    have hembed : |(embed i j).val.2.1| < α := hinside
+    change ((Ln i j).comp (J i)) x = Ln i j 0
+    rw [hpull i j, hzero (embed i j) hembed, map_zero]
 
 /-- Quotient translations have no larger operator norm than the original translations. -/
 theorem norm_spectralWidthQuotientTranslation_le (a : ℝ) {b s : ℝ}
@@ -4340,6 +4888,147 @@ theorem integral_fourierInv_smul_spectralWidthFixedTypeKernelLaplace_sub_eq
     _ = _ := by
       rw [sub_zero]
       exact h₁.2
+
+
+set_option maxHeartbeats 2500000 in
+open scoped Ring FourierTransform _root_.SchwartzMap in
+/-- Fourier inversion on the initial line gives a nuclear time-profile
+operator on the fixed-type kernel. Its Hilbert trace is the integral of the
+scalar regularized resolvent associated to the same real base. -/
+theorem hilbertTrace_spectralWidthFixedTypeKernel_of_weighted_radial_orbit
+    (σ : ℝ) (hσ : 2 < σ) (c : ℂ) (hc : 2 < c.re) (g : 𝓢(ℝ, ℂ)) (hg₀ : g 0 = 0) :
+    let K := spectralWidthFixedTypeKernel a hα hb hs J ω
+    let R := spectralWidthFixedTypeKernelLaplace a hα hb hs I J hI hJ τ hτ ω c hc
+    ∀ hR : IsNuclearOperator (R.comp R),
+      let T : nuclearEndomorphisms K := ⟨R.comp R, hR⟩
+      let reg (z : ℂ) := traceRightMulNuclear T ((c - z) • (1 + (z - c) • R)⁻¹ʳ)
+      ∃ A : nuclearEndomorphisms K,
+        (∀ x : K, (A.val x : Q[F; a, hb, hs]) =
+          ∫ t in Ioi (0 : ℝ), g t • orbitLaplaceIntegrand
+            (fun t ↦ ρ[F; a, hb, hs] (τ (positiveRealLogEquiv.symm (Multiplicative.ofAdd t))))
+            (σ : ℂ) (x : Q[F; a, hb, hs]) t) ∧
+        Integrable (fun y ↦ (𝓕⁻ g) y * reg (fourierLaplaceLine σ y)) ∧
+        hilbertTrace A = ∫ y, (𝓕⁻ g) y * reg (fourierLaplaceLine σ y) := by
+  intro K R hR T reg
+  let q := 𝓕⁻ g
+  let z := fourierLaplaceLine σ
+  let Z (y : ℝ) : K →L[ℂ] K :=
+    spectralWidthFixedTypeKernelLaplace a hα hb hs I J hI hJ τ hτ ω (z y) hσ
+  let V (y : ℝ) : K →L[ℂ] K := (1 + (z y - c) • R)⁻¹ʳ
+  let B (y : ℝ) : K →L[ℂ] K := q y • ((c - z y) • V y)
+  have hchange (y : ℝ) := inverse_resolvent_shift_eq_and_norm_le_of_inverse_at
+    (A := K →L[ℂ] K) ContinuousLinearMap.norm_id_le R (Z y) 1 c (z y) (z y)
+    (spectralWidthFixedTypeKernelLaplace_resolvent_identity a hα hb hs I J hI hJ τ hτ ω c
+      (z y) hc hσ)
+    (spectralWidthFixedTypeKernelLaplace_resolvent_identity a hα hb hs I J hI hJ τ hτ ω (z y)
+      c hσ hc) (by simp) (by simp)
+  have hV (y : ℝ) : V y = 1 + (c - z y) • Z y := by
+    simpa only [one_mul] using (hchange y).2.1
+  have hZ (y : ℝ) : R * V y = Z y := by
+    simpa only [mul_one] using (hchange y).2.2.2
+  have hfactor (y : ℝ) : T.val * B y = q y • (Z y - R) := by
+    have heq := mul_resolvent_shift_inverse_sub_eq R c (z y) (hchange y).1
+    change R * V y - R = (R * R) * ((c - z y) • V y) at heq
+    change (R * R) * (q y • ((c - z y) • V y)) = _
+    rw [mul_smul_comm, ← heq, hZ y]
+  have hz : Continuous z := by
+    have heq : z = fun y : ℝ ↦ (σ : ℂ) + ((2 * Real.pi * y : ℝ) : ℂ) * Complex.I := by
+      funext y
+      apply Complex.ext <;> simp [z, Complex.add_re, Complex.add_im, Complex.mul_re, Complex.mul_im]
+    rw [heq]
+    fun_prop
+  have hVc : Continuous V := by
+    refine continuous_iff_continuousAt.mpr fun y ↦ ?_
+    have hbase : ContinuousAt (fun y : ℝ ↦ (1 : K →L[ℂ] K) + (z y - c) • R) y := by
+      fun_prop
+    obtain ⟨U, hU⟩ := (hchange y).1
+    have hi : ContinuousAt (Ring.inverse : (K →L[ℂ] K) → (K →L[ℂ] K))
+        (1 + (z y - c) • R) := by
+      rw [← hU]
+      exact (analyticAt_inverse (𝕜 := ℂ) U).continuousAt
+    exact hi.comp (f := fun y : ℝ ↦ (1 : K →L[ℂ] K) + (z y - c) • R) hbase
+  have hBc : Continuous B := q.continuous.smul ((continuous_const.sub hz).smul hVc)
+  let D := (σ - 2)⁻¹
+  let C := 1 + |c.re - σ| + |c.im| + 2 * Real.pi
+  have hD : 0 ≤ D := inv_nonneg.mpr (sub_nonneg.mpr hσ.le)
+  have hC : 0 < C := by dsimp [C]; positivity
+  have hcz (y : ℝ) : ‖c - z y‖ ≤ C * (1 + ‖y‖) := by
+    calc
+      ‖c - z y‖ ≤ |c.re - σ| + |c.im - 2 * Real.pi * y| :=
+        Complex.norm_le_abs_re_add_abs_im _
+      _ ≤ |c.re - σ| + (|c.im| + 2 * Real.pi * ‖y‖) := by
+        gcongr
+        simpa only [Real.norm_eq_abs, abs_mul, abs_of_nonneg
+          (mul_nonneg zero_le_two Real.pi_pos.le)] using norm_sub_le c.im (2 * Real.pi * y)
+      _ ≤ C * (1 + ‖y‖) := by
+        rw [mul_add, mul_one, ← add_assoc]
+        refine add_le_add ?_ (mul_le_mul_of_nonneg_right ?_ (norm_nonneg y))
+        · dsimp only [C]
+          linarith [Real.pi_pos]
+        · dsimp only [C]
+          linarith [abs_nonneg (c.re - σ), abs_nonneg c.im]
+  have hZn (y : ℝ) : ‖Z y‖ ≤ D :=
+    norm_spectralWidthFixedTypeKernelLaplace_le a hα hb hs I J hI hJ τ hτ ω (z y) hσ
+  have hVn (y : ℝ) : ‖V y‖ ≤ (1 + C * D) * (1 + ‖y‖) := by
+    calc
+      ‖V y‖ ≤ 1 + ‖c - z y‖ * ‖Z y‖ := by
+        rw [hV y]
+        exact (norm_add_le _ _).trans
+          (by rw [norm_smul]; exact add_le_add ContinuousLinearMap.norm_id_le le_rfl)
+      _ ≤ 1 + (C * (1 + ‖y‖)) * D :=
+        add_le_add le_rfl (mul_le_mul (hcz y) (hZn y) (norm_nonneg _)
+          (mul_nonneg hC.le (by positivity)))
+      _ ≤ (1 + C * D) * (1 + ‖y‖) := by
+        calc
+          _ ≤ (1 + ‖y‖) + (C * (1 + ‖y‖)) * D := by
+            exact add_le_add (le_add_of_nonneg_right (norm_nonneg y)) le_rfl
+          _ = _ := by ring
+  let E := C * (1 + C * D)
+  have hiB : Integrable B := by
+    have hmajor : Integrable (fun y : ℝ ↦ (2 * E) * (‖q y‖ + ‖y‖ ^ 2 * ‖q y‖)) :=
+      (q.integrable.norm.add (q.integrable_pow_mul volume 2)).const_mul (2 * E)
+    let : SecondCountableTopologyEither ℝ (K →L[ℂ] K) :=
+      secondCountableTopologyEither_of_left _ _
+    refine hmajor.mono' hBc.aestronglyMeasurable (Filter.Eventually.of_forall fun y ↦ ?_)
+    calc
+      ‖B y‖ = ‖q y‖ * (‖c - z y‖ * ‖V y‖) := by simp only [B, norm_smul]
+      _ ≤ ‖q y‖ * ((C * (1 + ‖y‖)) * ((1 + C * D) * (1 + ‖y‖))) :=
+        mul_le_mul_of_nonneg_left
+          (mul_le_mul (hcz y) (hVn y) (norm_nonneg _) (by positivity)) (norm_nonneg _)
+      _ = ‖q y‖ * E * (1 + ‖y‖) ^ 2 := by dsimp [E]; ring
+      _ ≤ ‖q y‖ * E * (2 * (1 + ‖y‖ ^ 2)) :=
+        mul_le_mul_of_nonneg_left (by nlinarith [sq_nonneg (‖y‖ - 1)])
+          (mul_nonneg (norm_nonneg _) (mul_nonneg hC.le (by positivity)))
+      _ = _ := by ring
+  let A : nuclearEndomorphisms K :=
+    ⟨T.val * (∫ y, B y), mul_mem_nuclearEndomorphisms_right _ T⟩
+  have htrace (y : ℝ) : traceRightMulNuclear T (B y) = q y * reg (z y) := by
+    change traceRightMulNuclear T (q y • ((c - z y) • V y)) = _
+    simp only [map_smul, smul_eq_mul, reg, V]
+  refine ⟨A, ?_, ?_, ?_⟩
+  · intro x
+    let L : (K →L[ℂ] K) →L[ℂ] Q[F; a, hb, hs] :=
+      K.subtypeL.comp ((ContinuousLinearMap.apply ℂ K x).comp
+        (ContinuousLinearMap.mul ℂ (K →L[ℂ] K) T.val))
+    change L (∫ y, B y) = _
+    rw [← L.integral_comp_comm hiB]
+    calc
+      (∫ y, L (B y)) =
+          ∫ y, q y • (((Z y) x : Q[F; a, hb, hs]) - (R x : Q[F; a, hb, hs])) := by
+        refine integral_congr_ae (Filter.Eventually.of_forall fun y ↦ ?_)
+        change (((T.val * B y) x : K) : Q[F; a, hb, hs]) = _
+        rw [hfactor y]
+        rfl
+      _ = _ := integral_fourierInv_smul_spectralWidthFixedTypeKernelLaplace_sub_eq
+        a hα hb hs I J hI hJ τ hτ ω σ hσ c hc g hg₀ x
+  · exact ((traceRightMulNuclear T).integrable_comp hiB).congr
+      (Filter.Eventually.of_forall htrace)
+  · calc
+      hilbertTrace A = ∫ y, traceRightMulNuclear T (B y) := by
+        change hilbertTrace ⟨T.val * (∫ y, B y), _⟩ = _
+        rw [← traceRightMulNuclear_apply]
+        exact ((traceRightMulNuclear T).integral_comp_comm hiB).symm
+      _ = _ := integral_congr_ae (Filter.Eventually.of_forall htrace)
 
 end FixedTypeLaplace
 
@@ -5523,6 +6212,206 @@ theorem spectralWidthFixedTypeKernelLaplace_regularizedTraceNorm_le_of_height_cl
     (norm_nonneg _).trans (norm_hilbertTrace_le ⟨R.comp R, hR⟩)
   exact ⟨h, ht.trans (mul_le_mul_of_nonneg_right
     (mul_le_mul_of_nonneg_left hV (norm_nonneg _)) hpos)⟩
+
+set_option maxHeartbeats 3500000 in
+open scoped Ring in
+/-- The regularized resolvent is nuclear with a uniform polynomial trace-norm
+bound on a fixed closed strip strictly inside the narrow strip. -/
+theorem spectralWidthFixedTypeKernelLaplace_regularizedTraceNorm_le_polynomial_of_abs_re_le
+    (a : ℝ) {α : ℝ} (hα : 0 ≤ α) (hαβ : α < (1 / 2 : ℝ))
+    (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ))
+    (I : W[F; (1 / 2 : ℝ), 3] →L[ℂ] W[F; α, 3])
+    (J : Q[F; a, hb, hs] →L[ℂ] Q[F; a, hα, hs])
+    (hI : ∀ x, (I x : C[F] → ℂ) =ᵐ[ν[F; α, 3]] (x : C[F] → ℂ))
+    (hJ : ∀ x, J (Θ[F; a, hb, hs].mkQ x) = Θ[F; a, hα, hs].mkQ (I x))
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (ω : PontryaginDual (ideleClassNorm F).ker)
+    (hτχ : ∀ t, χ ω (τ t) = 1)
+    (Ln : SpectralStripJetIndex χ a α 3 → StrongDual ℂ Q[F; a, hα, hs])
+    (Lw : SpectralStripJetIndex χ a (1 / 2) 3 → StrongDual ℂ Q[F; a, hb, hs])
+    (hn : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hα) hs (Ln j) =
+      (spectralStripJet_memLp χ hα hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (hw : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hb) hs (Lw j) =
+      (spectralStripJet_memLp χ hb hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (xw : SpectralStripJetIndex χ a (1 / 2) 3 → Q[F; a, hb, hs])
+    (hBw : IsSpectralMarkushevichBasis xw Lw)
+    (c₀ : ℝ) (hc₀ : 2 < c₀) {η : ℝ} (hη : 0 ≤ η) (hηα : η < α) :
+    let K := spectralWidthFixedTypeKernel a hα hb hs J ω
+    let R : K →L[ℂ] K := spectralWidthFixedTypeKernelLaplace a hα hb hs I J hI hJ τ hτ ω (c₀ : ℂ)
+      (by simpa only [Complex.ofReal_re] using hc₀)
+    ∃ A p : ℝ, 0 ≤ A ∧ 0 ≤ p ∧ ∀ z : ℂ, |z.re| ≤ η →
+      let V := (1 + (z - (c₀ : ℂ)) • R)⁻¹ʳ
+      ∃ h : IsNuclearOperator (R * V - R),
+        traceNorm ⟨R * V - R, h⟩ ≤ A * (2 + |z.im|) ^ p := by
+  intro K R
+  obtain ⟨hR, C, X, hC, hX, hbound⟩ :=
+    spectralWidthFixedTypeKernelLaplace_regularizedTraceNorm_le_of_height_clearance
+      a hα hαβ hb hs I J hI hJ τ hτ χ hχ ω hτχ Ln Lw hn hw xw hBw c₀ hc₀ 5 (by norm_num)
+  let δ := α - η
+  have hδ : 0 < δ := sub_pos.mpr hηα
+  let P := ∑' n : ℕ, 1 / ((n : ℝ) + 1) ^ (3 / 2 : ℝ)
+  have hP : 0 ≤ P := tsum_nonneg fun _ ↦ by positivity
+  let D := 16 * C * P * (((5 : ℝ) + 1 / 2) ^ 2 / 2) +
+    C * max 0 (-Real.log (δ / ((5 : ℝ) + 1 / 2 + 1)))
+  have hD : 0 ≤ D := by
+    dsimp only [D]
+    exact add_nonneg (by positivity) (mul_nonneg hC (le_max_left _ _))
+  let T := traceNorm (⟨R.comp R, hR⟩ : nuclearEndomorphisms K)
+  have hT : 0 ≤ T := (norm_nonneg _).trans (norm_hilbertTrace_le ⟨R.comp R, hR⟩)
+  let A₁ := η + |c₀| + 1
+  let A₂ := 2 + |c₀ - 5|
+  let A := A₁ * A₂ * Real.exp D * T
+  have hA : 0 ≤ A := by dsimp only [A, A₁, A₂]; positivity
+  have hX₀ : 0 ≤ X := zero_le_one.trans hX
+  refine ⟨A * (X + 1) ^ (D + 2), D + 2, by positivity, by positivity, ?_⟩
+  intro z hz V
+  have hzlo : 4 - (5 : ℝ) ≤ z.re := by linarith only [(abs_le.mp hz).1, hηα, hαβ]
+  have hzhi : z.re ≤ (5 : ℝ) := by linarith only [(abs_le.mp hz).2, hηα, hαβ]
+  have hzδ : |z.re| + δ ≤ α := by dsimp only [δ]; linarith only [hz]
+  obtain ⟨h, ht⟩ := hbound z hzlo hzhi δ hδ (fun j _ ↦
+    le_norm_sub_omittedMellinRow_of_abs_re_add_le χ hα hαβ j.val j.property.2 z hzδ)
+  refine ⟨h, ?_⟩
+  let d : ℂ := ⟨5, z.im⟩
+  let U := X + |z.im| + 2
+  have hU₁ : 1 ≤ U := by dsimp only [U]; linarith only [hX, abs_nonneg z.im]
+  have hU : 0 < U := zero_lt_one.trans_le hU₁
+  have hUi : |z.im| ≤ U := by dsimp only [U]; linarith only [hX]
+  have hnorm₁ : ‖z - (c₀ : ℂ)‖ ≤ A₁ * U := by
+    have h := (Complex.norm_le_abs_re_add_abs_im (z - (c₀ : ℂ))).trans
+      (show |(z - (c₀ : ℂ)).re| + |(z - (c₀ : ℂ)).im| ≤ η + |c₀| + |z.im| from by
+        rw [Complex.sub_re, Complex.sub_im, Complex.ofReal_re, Complex.ofReal_im, sub_zero]
+        have hr : |z.re - c₀| ≤ η + |c₀| := by
+          rw [sub_eq_add_neg]
+          exact (abs_add_le _ _).trans (by simpa only [abs_neg] using add_le_add hz le_rfl)
+        exact add_le_add hr le_rfl)
+    have hmul := mul_le_mul_of_nonneg_left hU₁ (show 0 ≤ η + |c₀| by positivity)
+    dsimp only [A₁]
+    nlinarith only [h, hmul, hUi]
+  have hnorm₂ : 1 + ‖(c₀ : ℂ) - d‖ * ((5 : ℝ) - 2)⁻¹ ≤ A₂ * U := by
+    have hn := Complex.norm_le_abs_re_add_abs_im ((c₀ : ℂ) - d)
+    have hn' : ‖(c₀ : ℂ) - d‖ ≤ |c₀ - 5| + |z.im| := by
+      simpa only [d, Complex.sub_re, Complex.sub_im, Complex.ofReal_re, Complex.ofReal_im,
+        zero_sub, abs_neg] using hn
+    have hm := mul_le_of_le_one_right (norm_nonneg ((c₀ : ℂ) - d))
+      (show ((5 : ℝ) - 2)⁻¹ ≤ 1 by norm_num)
+    have hmul := mul_le_mul_of_nonneg_left hU₁ (show 0 ≤ 1 + |c₀ - 5| by positivity)
+    dsimp only [A₂]
+    nlinarith only [hn', hm, hmul, hUi]
+  have hexp : Real.exp (D * (1 + Real.log U)) = Real.exp D * U ^ D := by
+    rw [mul_add, mul_one, Real.exp_add, Real.rpow_def_of_pos hU, mul_comm D (Real.log U)]
+  have hUprod : U ≤ (X + 1) * (2 + |z.im|) := by
+    have hm := mul_nonneg hX₀ (abs_nonneg z.im)
+    dsimp only [U]
+    nlinarith only [hm, hX₀]
+  have hpow := Real.rpow_le_rpow hU.le hUprod (show 0 ≤ D + 2 by positivity)
+  rw [Real.mul_rpow (show 0 ≤ X + 1 by positivity) (show 0 ≤ 2 + |z.im| by positivity)] at hpow
+  calc
+    traceNorm ⟨R * V - R, h⟩ ≤
+        ‖z - (c₀ : ℂ)‖ * (Real.exp (D * (1 + Real.log U)) *
+          (1 + ‖(c₀ : ℂ) - d‖ * ((5 : ℝ) - 2)⁻¹)) * T := ht
+    _ ≤ (A₁ * U) * (Real.exp (D * (1 + Real.log U)) * (A₂ * U)) * T := by
+      apply mul_le_mul_of_nonneg_right _ hT
+      exact mul_le_mul hnorm₁ (mul_le_mul_of_nonneg_left hnorm₂ (Real.exp_nonneg _))
+        (by positivity) (by dsimp only [A₁]; positivity)
+    _ = A * U ^ (D + 2) := by
+      rw [hexp, Real.rpow_add hU D 2, Real.rpow_two U]
+      dsimp only [A]
+      ring
+    _ ≤ A * (X + 1) ^ (D + 2) * (2 + |z.im|) ^ (D + 2) :=
+      (mul_le_mul_of_nonneg_left hpow hA).trans_eq (by ring)
+
+set_option maxHeartbeats 3500000 in
+open scoped Ring FourierTransform _root_.SchwartzMap in
+/-- The positive-time test action on the fixed-type narrowing kernel is nuclear,
+and its trace sums the time profiles of the actual omitted Mellin jets. -/
+theorem hasSum_omittedMellinRows_fixed_type_radialOrbit
+    (a : ℝ) {α : ℝ} (hα : 0 ≤ α) (hαβ : α < (1 / 2 : ℝ))
+    (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ))
+    (I : W[F; (1 / 2 : ℝ), 3] →L[ℂ] W[F; α, 3])
+    (J : Q[F; a, hb, hs] →L[ℂ] Q[F; a, hα, hs])
+    (hI : ∀ x, (I x : C[F] → ℂ) =ᵐ[ν[F; α, 3]] (x : C[F] → ℂ))
+    (hJ : ∀ x, J (Θ[F; a, hb, hs].mkQ x) = Θ[F; a, hα, hs].mkQ (I x))
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (ω : PontryaginDual (ideleClassNorm F).ker)
+    (hτχ : ∀ t, χ ω (τ t) = 1)
+    (Ln : SpectralStripJetIndex χ a α 3 → StrongDual ℂ Q[F; a, hα, hs])
+    (Lw : SpectralStripJetIndex χ a (1 / 2) 3 → StrongDual ℂ Q[F; a, hb, hs])
+    (hn : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hα) hs (Ln j) =
+      (spectralStripJet_memLp χ hα hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (hw : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hb) hs (Lw j) =
+      (spectralStripJet_memLp χ hb hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (xw : SpectralStripJetIndex χ a (1 / 2) 3 → Q[F; a, hb, hs])
+    (hBw : IsSpectralMarkushevichBasis xw Lw)
+    (σ : ℝ) (hσ : 2 < σ) (g : 𝓢(ℝ, ℂ)) (hg₀ : g 0 = 0) :
+    let K := spectralWidthFixedTypeKernel a hα hb hs J ω
+    let O := {j : SpectralStripJetIndex χ a (1 / 2) 3 //
+      j.val.1 = ω ∧ j ∉ Set.range (spectralStripJetIndex_widthEmbedding χ hα hαβ)}
+    let w := fun j : O ↦ zshift[j.val.val.2.1, j.val.val.2.2.1]
+    ∃ A : nuclearEndomorphisms K,
+      (∀ x : K, (A.val x : Q[F; a, hb, hs]) =
+        ∫ t in Ioi (0 : ℝ), g t • orbitLaplaceIntegrand
+          (fun t ↦ ρ[F; a, hb, hs] (τ (positiveRealLogEquiv.symm (Multiplicative.ofAdd t))))
+          (σ : ℂ) (x : Q[F; a, hb, hs]) t) ∧
+      HasSum (fun j : O ↦ ∫ t in Ioi (0 : ℝ), g t * Complex.exp ((w j - (σ : ℂ)) * (t : ℂ)))
+        (hilbertTrace A) := by
+  intro K O w
+  let c : ℝ := 3
+  have hc : 2 < c := by norm_num [c]
+  have hc' : 2 < (c : ℂ).re := by simpa using hc
+  let R := spectralWidthFixedTypeKernelLaplace a hα hb hs I J hI hJ τ hτ ω (c : ℂ) hc'
+  have hR : IsNuclearOperator (R.comp R) :=
+    (spectralWidthFixedTypeKernelLaplace_hilbertSchmidt_nuclear_sq
+      a hα hαβ hb hs I J hI hJ τ hτ χ hχ ω hτχ Ln Lw hn hw xw hBw c hc).2
+  let T : nuclearEndomorphisms K := ⟨R.comp R, hR⟩
+  let reg (z : ℂ) := traceRightMulNuclear T (((c : ℂ) - z) • (1 + (z - (c : ℂ)) • R)⁻¹ʳ)
+  obtain ⟨A, hA, _, htrace⟩ :=
+    hilbertTrace_spectralWidthFixedTypeKernel_of_weighted_radial_orbit
+      a hα hb hs I J hI hJ τ hτ ω σ hσ (c : ℂ) hc' g hg₀ hR
+  refine ⟨A, hA, ?_⟩
+  have hstrip (j : O) : |(w j).re| ≤ (1 / 2 : ℝ) := by
+    rw [abs_le]
+    simpa [w, Complex.add_re, Complex.mul_re] using (j.val.mem_strip_order_pos hb).1
+  have hheight : Summable (fun j : O ↦ 1 / (1 + |(w j).im|) ^ 2) :=
+    summable_omittedMellinRows_fixed_type_inv_height_sq a hα hαβ χ ω
+  let : Countable (SpectralStripJetIndex χ a (1 / 2) 3) :=
+    spectralStripJet_countable χ a (1 / 2) 3
+  let : Countable O := inferInstanceAs (Countable {j : SpectralStripJetIndex χ a (1 / 2) 3 //
+    j.val.1 = ω ∧ j ∉ Set.range (spectralStripJetIndex_widthEmbedding χ hα hαβ)})
+  have hpoint (y : ℝ) :
+      HasSum (fun j : O ↦ (fourierLaplaceLine σ y - w j)⁻¹ - ((c : ℂ) - w j)⁻¹)
+        (reg (fourierLaplaceLine σ y)) := by
+    let z := fourierLaplaceLine σ y
+    let V : K →L[ℂ] K := (1 + (z - (c : ℂ)) • R)⁻¹ʳ
+    have hsep (j : O) : z ≠ w j := by
+      intro e
+      have he : σ = (w j).re := congrArg Complex.re e
+      linarith [(abs_le.mp (hstrip j)).2]
+    obtain ⟨hD, hsum⟩ := spectralWidthFixedTypeKernelLaplace_regularizedTrace_hasSum
+      a hα hαβ hb hs I J hI hJ τ hτ χ hχ ω hτχ Ln Lw hn hw xw hBw c hc z hsep
+    have hunit : IsUnit (1 + (z - (c : ℂ)) • R) :=
+      (spectralWidthFixedTypeKernelLaplace_fixed_center_continuation
+        a hα hαβ hb hs I J hI hJ τ hτ χ hχ ω hτχ Ln Lw hn hw xw hBw (c : ℂ) hc').1 z hsep
+    have hfac := mul_resolvent_shift_inverse_sub_eq R (c : ℂ) z hunit
+    have heq : (⟨R * V - R, hD⟩ : nuclearEndomorphisms K) =
+        ⟨T.val * (((c : ℂ) - z) • V), mul_mem_nuclearEndomorphisms_right _ T⟩ :=
+      Subtype.ext hfac
+    change HasSum (fun j : O ↦ (z - w j)⁻¹ - ((c : ℂ) - w j)⁻¹) (reg z)
+    rw [show reg z = traceRightMulNuclear T (((c : ℂ) - z) • V) by rfl,
+      traceRightMulNuclear_apply, ← heq]
+    exact hsum
+  have hsum := hasSum_integral_fourierInv_mul_regularizedJets w hstrip hheight c σ hc hσ g hg₀
+  change hilbertTrace A = (∫ y, (𝓕⁻ g) y * reg (fourierLaplaceLine σ y)) at htrace
+  have heq : (∫ y : ℝ, ∑' j : O, (𝓕⁻ g) y *
+      ((fourierLaplaceLine σ y - w j)⁻¹ - ((c : ℂ) - w j)⁻¹)) =
+        ∫ y : ℝ, (𝓕⁻ g) y * reg (fourierLaplaceLine σ y) :=
+    integral_congr_ae (Filter.Eventually.of_forall fun y ↦ ((hpoint y).mul_left ((𝓕⁻ g) y)).tsum_eq)
+  exact (heq.trans htrace.symm) ▸ hsum
 
 end LaplaceJetBlock
 
