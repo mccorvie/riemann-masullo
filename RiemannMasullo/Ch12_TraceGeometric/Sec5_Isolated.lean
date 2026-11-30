@@ -34,6 +34,7 @@ import RiemannMasullo.Ch03_IdelicZeta.Sec3
 import RiemannMasullo.Ch10_TraceSpectral.Sec1
 import RiemannMasullo.Ch10_TraceSpectral.Sec4a
 import RiemannMasullo.Ch11_ShellStructure.Sec3_Indentation
+import RiemannMasullo.Ch12_TraceGeometric.Sec1b
 import RiemannMasullo.Ch12_TraceGeometric.Sec4
 import RiemannMasullo.Ch12_TraceGeometric.Sec5_SharpOrbitalDiagonal
 import RiemannMasullo.ForMathlib.Analysis.Complex.ExpSumUniqueness
@@ -1964,18 +1965,22 @@ local notation "A(" hc ", " hs ", " φ ")" =>
 local notation "B(" a ", " hc ", " hs ", " φ ")" =>
   spectralConvolution (F := F) a (neg_le_self hc) hs φ
 
+private theorem continuous_widthDensity (c s : ℝ) :
+    Continuous fun g : C𝔽 ↦ intervalSobolevDensity (-c) c s (logIdeleClassNorm F g) := by
+  have ht : Continuous (logIdeleClassNorm F) :=
+    ((NNReal.continuous_coe.comp (Units.continuous_val.comp
+      (isProperMap_ideleClassNorm F).continuous))).log fun g ↦
+        ne_of_gt (NNReal.coe_pos.mpr (Units.zero_lt _))
+  have hw : Continuous (intervalSobolevDensity (-c) c s) := by
+    unfold intervalSobolevDensity
+    refine Continuous.mul (by fun_prop) (Continuous.rpow_const (by fun_prop) fun t ↦ Or.inl ?_)
+    positivity
+  exact hw.comp ht
+
 private theorem widthMeasure_haar_ac (c s : ℝ) :
     ν(c, s) ≪ μ𝔽 ∧ μ𝔽 ≪ ν(c, s) := by
   refine ⟨withDensity_absolutelyContinuous _ _, withDensity_absolutelyContinuous' ?_ ?_⟩
-  · have ht : Continuous (logIdeleClassNorm F) :=
-      ((NNReal.continuous_coe.comp (Units.continuous_val.comp
-        (isProperMap_ideleClassNorm F).continuous))).log fun g ↦
-          ne_of_gt (NNReal.coe_pos.mpr (Units.zero_lt _))
-    have hw : Continuous (intervalSobolevDensity (-c) c s) := by
-      unfold intervalSobolevDensity
-      refine Continuous.mul (by fun_prop) (Continuous.rpow_const (by fun_prop) fun t ↦ Or.inl ?_)
-      positivity
-    exact (hw.comp ht).measurable.ennreal_ofReal.aemeasurable
+  · exact (continuous_widthDensity (F := F) c s).measurable.ennreal_ofReal.aemeasurable
   · exact .of_forall fun x ↦ (ENNReal.ofReal_pos.mpr
       (mul_pos (lt_max_of_lt_left (Real.exp_pos _))
         (Real.rpow_pos_of_pos (by positivity) _))).ne'
@@ -2492,6 +2497,176 @@ theorem spectralSobolevQuotient_widthTransport_ker_translation (a : ℝ) {α β 
   change J x = 0 at hx
   change J (ρ(a, hβ, hs) g x) = 0
   rw [hintertwine, hx, map_zero]
+
+open scoped TensorProduct in
+/-- A bounded physical observer pairs with the Haar-smoothed projective
+kernel diagonal by multiplication on the weighted strip. The observer acts
+on the output of the kernel. -/
+theorem integral_mul_smoothenedProjectiveKernel_diagonal {a s : ℝ}
+    (ha : 0 ≤ a) (hs : 0 ≤ s)
+    (K : UniformSpace.Completion (ProjectiveTensor
+      (CompactIntervalSobolev μ𝔽 (logIdeleClassNorm F) (-a) a s true) W(a, s)))
+    (U : ℕ → Set C𝔽) (hU : IsDPrimeSequence μ𝔽 U) (hBorel : ∀ n, MeasurableSet (U n))
+    (ρ : C𝔽 → ℝ) (hρ : Measurable ρ) (hb : ∀ x, |ρ x| ≤ 1) :
+    let k := sobolevProjectiveKernelClass (F := F) ha hs K
+    let M := lpCutoffMultiplier ν(a, s) ρ hρ hb
+    let T := sobolevProjectiveKernelOperator (F := F) ha hs K
+    ∃ N : nuclearEndomorphisms W(a, s), N.val = M.comp T ∧
+      Integrable (fun x ↦ (ρ x : ℂ) * dSequenceKernelSmoothening μ𝔽 U k (x, x)) μ𝔽 ∧
+      (∫ x, (ρ x : ℂ) * dSequenceKernelSmoothening μ𝔽 U k (x, x) ∂μ𝔽) =
+        hilbertTrace N ∧
+      ∀ᵐ x ∂μ𝔽, (x, x) ∈ dSequenceRegularSet ((μ𝔽).prod μ𝔽)
+        (fun n ↦ U n ×ˢ U n) k := by
+  intro k M T
+  let w (x : C𝔽) := intervalSobolevDensity (-a) a s (logIdeleClassNorm F x)
+  let ν := ν(a, s)
+  let κ (p : C𝔽 × C𝔽) : ℂ := ((w p.2)⁻¹ : ℝ) • k p
+  have hw : Continuous w := continuous_widthDensity (F := F) a s
+  have hwpos (x : C𝔽) : 0 < w x :=
+    mul_pos (lt_max_of_lt_left (Real.exp_pos _))
+      (Real.rpow_pos_of_pos (by positivity) _)
+  let wNN (x : C𝔽) : ℝ≥0 := ⟨w x, (hwpos x).le⟩
+  have hwNN : Continuous wNN := hw.subtype_mk _
+  have hν : ν = (μ𝔽).withDensity (fun x ↦ (wNN x : ℝ≥0∞)) :=
+    congrArg (μ𝔽).withDensity (funext fun x ↦ ENNReal.ofReal_eq_coe_nnreal (hwpos x).le)
+  let : IsLocallyFiniteMeasure ν := sobolevKernelWeight_locallyFinite (F := F) a s
+  obtain ⟨hk, hkT⟩ : ∃ hk : MemLp κ 2 (ν.prod ν),
+      (integralKernelOperator ν (hk.toLp κ)).val = T :=
+    sobolevProjectiveKernelClass_hilbertSchmidt (F := F) ha hs K
+  have hκ : κ =ᵐ[ν.prod ν] hk.toLp κ := hk.coeFn_toLp.symm
+  have hT : IsNuclearOperator T := (kernelLocalization_nuclear_iff ha hs T).mp ⟨K, rfl⟩
+  have hKnuc : IsNuclearOperator (integralKernelOperator ν (hk.toLp κ)).val := by
+    rw [hkT]
+    exact hT
+  have hρL : MemLp (fun x : C𝔽 ↦ (ρ x : ℂ)) ∞ ν :=
+    memLp_top_of_bound (Complex.measurable_ofReal.comp hρ).aestronglyMeasurable 1
+      (.of_forall fun x ↦ by simpa only [Complex.norm_real, Real.norm_eq_abs] using hb x)
+  let p : Lp ℂ ∞ ν := hρL.toLp (fun x ↦ (ρ x : ℂ))
+  let Mp := (ContinuousLinearMap.mul ℂ ℂ).holderL ν ∞ 2 2 p
+  have hMp : Mp = M := by
+    apply ContinuousLinearMap.ext
+    intro v
+    apply Lp.ext
+    filter_upwards [(ContinuousLinearMap.mul ℂ ℂ).coeFn_holder (r := 2) p v,
+      lpCutoffMultiplier_apply ν ρ hρ hb v, hρL.coeFn_toLp] with x hp hM hpx
+    change ((ContinuousLinearMap.mul ℂ ℂ).holder (r := 2) p v) x =
+      (lpCutoffMultiplier ν ρ hρ hb v) x
+    rw [hp, hM]
+    change p x * v x = (ρ x : ℂ) * v x
+    exact congrArg (fun z : ℂ ↦ z * v x) hpx
+  obtain ⟨hint, htrace⟩ :=
+    integral_mul_dSequenceKernelSmoothening_diagonal hκ hU hBorel hwNN hwpos hν hKnuc p
+  have hraw (q : C𝔽 × C𝔽) : (wNN q.2 : ℂ) * κ q = k q := by
+    change (w q.2 : ℂ) * (((w q.2)⁻¹ : ℝ) • k q) = k q
+    rw [Complex.real_smul, Complex.ofReal_inv,
+      mul_inv_cancel_left₀ (Complex.ofReal_ne_zero.mpr (hwpos q.2).ne')]
+  have hd := dSequenceKernelSmoothening_mul_continuous_snd_diagonal
+    hU hBorel hwNN hwpos hν hκ hKnuc (fun x ↦ (wNN x : ℂ))
+      (Complex.continuous_ofReal.comp (NNReal.continuous_coe.comp hwNN))
+  rw [show (fun q : C𝔽 × C𝔽 ↦ (wNN q.2 : ℂ) * κ q) = k from funext hraw] at hd
+  have hpμ := (widthMeasure_haar_ac (F := F) a s).2.ae_eq hρL.coeFn_toLp
+  have hpair : (fun x ↦ wNN x • (p x * dSequenceKernelSmoothening μ𝔽 U κ (x, x))) =ᵐ[μ𝔽]
+      fun x ↦ (ρ x : ℂ) * dSequenceKernelSmoothening μ𝔽 U k (x, x) := by
+    filter_upwards [hd, hpμ] with x hx hp
+    change (w x : ℝ) • (p x * dSequenceKernelSmoothening μ𝔽 U κ (x, x)) = _
+    rw [hp, hx.2, Complex.real_smul]
+    change (w x : ℂ) * ((ρ x : ℂ) * _) = (ρ x : ℂ) * ((w x : ℂ) * _)
+    ring
+  have hIntegrable (f : C𝔽 → ℂ) : Integrable f ν ↔
+      Integrable (fun x ↦ wNN x • f x) μ𝔽 := by
+    rw [hν, integrable_withDensity_iff_integrable_smul hwNN.measurable]
+  let N : nuclearEndomorphisms W(a, s) :=
+    ⟨M.comp T, mul_mem_nuclearEndomorphisms_left M ⟨T, hT⟩⟩
+  refine ⟨N, rfl, ((hIntegrable _).mp hint).congr hpair, ?_, hd.mono fun _ hx ↦ hx.1⟩
+  have hchange (f : C𝔽 → ℂ) : (∫ x, f x ∂ν) = ∫ x, wNN x • f x ∂μ𝔽 := by
+    rw [hν, integral_withDensity_eq_integral_smul hwNN.measurable]
+  refine (integral_congr_ae hpair.symm).trans ((hchange _).symm.trans (htrace.trans ?_))
+  apply congrArg hilbertTrace
+  apply Subtype.ext
+  change Mp.comp (integralKernelOperator ν (hk.toLp κ)).val = M.comp T
+  rw [hMp, hkT]
+
+open scoped Pointwise Topology in
+private theorem smoothened_convolution_sub_of_regular
+    (φ : BruhatCompactSupport C𝔽) (hφ : φ.val 1 = 0) (U : ℕ → Set C𝔽)
+    (hU : IsDPrimeSequence μ𝔽 U) (hBorel : ∀ n, MeasurableSet (U n))
+    (k : C𝔽 × C𝔽 → ℂ) (x : C𝔽)
+    (hreg : (x, x) ∈ dSequenceRegularSet ((μ𝔽).prod μ𝔽) (fun n ↦ U n ×ˢ U n) k) :
+    dSequenceKernelSmoothening μ𝔽 U (fun p ↦ φ.val (p.1 * p.2⁻¹) - k p) (x, x) =
+      -dSequenceKernelSmoothening μ𝔽 U k (x, x) := by
+  let μ := (μ𝔽).prod μ𝔽
+  let rects : ℕ → Set (C𝔽 × C𝔽) := fun n ↦ U n ×ˢ U n
+  let f : C𝔽 × C𝔽 → ℂ := fun y ↦ φ.val (y.1 * y.2⁻¹)
+  let p : C𝔽 × C𝔽 := (x, x)
+  change dSequenceSmootheningOrZero μ rects (fun y ↦ f y - k y) p =
+    -dSequenceSmootheningOrZero μ rects k p
+  obtain ⟨hf, hlim⟩ := diagonal_mem_convolutionKernelRegularSet_averages hU hBorel φ x
+  change ∀ᶠ n in atTop, IntegrableOn f (p • rects n) μ at hf
+  change Tendsto (fun n ↦ dSequenceAverage μ (rects n) f p) atTop (𝓝 (φ.val 1)) at hlim
+  rw [hφ] at hlim
+  have hsum : Tendsto (fun n ↦
+      dSequenceAverage μ (rects n) (fun y ↦ f y - k y) p +
+        dSequenceAverage μ (rects n) k p) atTop (𝓝 0) := by
+    refine squeeze_zero_norm' ?_ (by simpa only [norm_zero] using hlim.norm)
+    filter_upwards [hf] with n hn
+    by_cases hk : IntegrableOn k (p • rects n) μ
+    · change ‖(⨍ y in p • rects n, f y - k y ∂μ) +
+          (⨍ y in p • rects n, k y ∂μ)‖ ≤ ‖⨍ y in p • rects n, f y ∂μ‖
+      rw [setAverage_fun_sub hn hk, sub_add_cancel]
+    · have hfk : ¬ IntegrableOn (fun y ↦ f y - k y) (p • rects n) μ := by
+        intro h
+        apply hk
+        simpa only [Pi.sub_def, sub_sub_cancel] using hn.sub h
+      have hzero : dSequenceAverage μ (rects n) k p = 0 := by
+        rw [dSequenceAverage, setAverage_eq, integral_undef hk, smul_zero]
+      have hsubzero : dSequenceAverage μ (rects n) (fun y ↦ f y - k y) p = 0 := by
+        rw [dSequenceAverage, setAverage_eq, integral_undef hfk, smul_zero]
+      rw [hzero, hsubzero, zero_add, norm_zero]
+      exact norm_nonneg _
+  have hkr : p ∈ dSequenceRegularSet μ rects k := hreg
+  obtain ⟨v, hv⟩ := hreg
+  change Tendsto (fun n ↦ dSequenceAverage μ (rects n) k p) atTop (𝓝 v) at hv
+  have hsub : Tendsto (fun n ↦
+      dSequenceAverage μ (rects n) (fun y ↦ f y - k y) p) atTop (𝓝 (-v)) := by
+    simpa only [add_sub_cancel_right, zero_sub] using hsum.sub hv
+  have hrs : p ∈ dSequenceRegularSet μ rects (fun y ↦ f y - k y) := ⟨-v, hsub⟩
+  simp only [dSequenceSmootheningOrZero, dite_eq_left hrs, dite_eq_left hkr,
+    dSequenceSmoothening, hsub.limUnder_eq, hv.limUnder_eq]
+
+open scoped TensorProduct in
+/-- Paper: (12.5.1.4), p. 520.
+Reconstruction: When the test vanishes at the identity, the Haar integral
+of the smoothened geometric diagonal against a bounded observer is minus
+the trace of the observed convolution after spectral projection. -/
+theorem integral_mul_smoothenedProjectiveGeometricKernel_diagonal
+    (twist : ℝ) {a s : ℝ} (ha : 0 ≤ a) (hs : 0 ≤ s)
+    (φ : BruhatCompactSupport C𝔽) (hφ : φ.val 1 = 0)
+    (K : UniformSpace.Completion (ProjectiveTensor
+      (CompactIntervalSobolev μ𝔽 (logIdeleClassNorm F) (-a) a s true) W(a, s)))
+    (hK : sobolevProjectiveKernelOperator (F := F) ha hs K =
+      A(ha, hs, φ).comp (spectralProjection (F := F) twist ha hs))
+    (U : ℕ → Set C𝔽) (hU : IsDPrimeSequence μ𝔽 U) (hBorel : ∀ n, MeasurableSet (U n))
+    (ρ : C𝔽 → ℝ) (hρ : Measurable ρ) (hb : ∀ x, |ρ x| ≤ 1) :
+    let k := sobolevProjectiveKernelClass (F := F) ha hs K
+    let d (x : C𝔽) := dSequenceKernelSmoothening μ𝔽 U
+      (fun p ↦ φ.val (p.1 * p.2⁻¹) - k p) (x, x)
+    let M := lpCutoffMultiplier ν(a, s) ρ hρ hb
+    ∃ N : nuclearEndomorphisms W(a, s),
+      N.val = M.comp (A(ha, hs, φ).comp (spectralProjection (F := F) twist ha hs)) ∧
+      Integrable (fun x ↦ (ρ x : ℂ) * d x) μ𝔽 ∧
+      (∫ x, (ρ x : ℂ) * d x ∂μ𝔽) = -hilbertTrace N := by
+  intro k d M
+  obtain ⟨N, hN, hi, ht, hr⟩ :=
+    integral_mul_smoothenedProjectiveKernel_diagonal ha hs K U hU hBorel ρ hρ hb
+  have he : (fun x ↦ (ρ x : ℂ) * d x) =ᵐ[μ𝔽]
+      fun x ↦ -((ρ x : ℂ) * dSequenceKernelSmoothening μ𝔽 U k (x, x)) := by
+    filter_upwards [hr] with x hx
+    change (ρ x : ℂ) * dSequenceKernelSmoothening μ𝔽 U
+      (fun p ↦ φ.val (p.1 * p.2⁻¹) - k p) (x, x) = _
+    rw [smoothened_convolution_sub_of_regular φ hφ U hU hBorel k x hx, mul_neg]
+  refine ⟨N, ?_, hi.neg.congr he.symm, (integral_congr_ae he).trans ?_⟩
+  · rw [hN, hK]
+  · rw [integral_neg, ht]
 
 end GlobalStripTransport
 
