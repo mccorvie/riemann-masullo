@@ -2766,53 +2766,6 @@ attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorel
   instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
   instIdeleClassHaarMeasureSec1
 
-private theorem separatedCutoff_trace_of_nuclear_doubleGate {H : Type*}
-    [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
-    (P C M B A : H →L[ℂ] H) (hP : P * P = P) (hPCP : P * (C * P) = P * C)
-    (hCP : IsNuclearOperator (C * P)) (hA : IsNuclearOperator A)
-    (hAB : A = M * C * B) (hsep : M * C * (1 - B) = C * (1 - B)) :
-    ∃ (hPC : IsNuclearOperator (P * C)) (hAP : IsNuclearOperator (A * P)),
-      hilbertTrace ⟨_, hAP⟩ =
-        hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left M ⟨_, hCP⟩⟩ -
-        hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left (1 - B) ⟨_, hPC⟩⟩ := by
-  let left (K : H →L[ℂ] H) (T : nuclearEndomorphisms H) : nuclearEndomorphisms H :=
-    ⟨K * T.val, mul_mem_nuclearEndomorphisms_left K T⟩
-  let right (T : nuclearEndomorphisms H) (K : H →L[ℂ] H) : nuclearEndomorphisms H :=
-    ⟨T.val * K, mul_mem_nuclearEndomorphisms_right K T⟩
-  let CP : nuclearEndomorphisms H := ⟨C * P, hCP⟩
-  have hPC : IsNuclearOperator (P * C) :=
-    hPCP ▸ mul_mem_nuclearEndomorphisms_left P CP
-  let PC : nuclearEndomorphisms H := ⟨P * C, hPC⟩
-  let AP := right ⟨A, hA⟩ P
-  let D := left M CP - AP
-  have hD : D.val = C * (1 - B) * P := by
-    change M * (C * P) - A * P = _
-    rw [hAB, ← hsep]
-    noncomm_ring
-  have hDP : right D P = D := Subtype.ext (by
-    change D.val * P = D.val
-    rw [hD, mul_assoc (C * (1 - B)), hP])
-  have hPD : left P D = right (right PC (1 - B)) P := Subtype.ext (by
-    change P * D.val = ((P * C) * (1 - B)) * P
-    rw [hD]
-    noncomm_ring)
-  have hPPC : left P (right PC (1 - B)) = right PC (1 - B) := Subtype.ext (by
-    change P * ((P * C) * (1 - B)) = (P * C) * (1 - B)
-    rw [← mul_assoc, ← mul_assoc, hP])
-  have htrD : hilbertTrace D = hilbertTrace (left (1 - B) PC) := calc
-    hilbertTrace D = hilbertTrace (right D P) := congrArg hilbertTrace hDP.symm
-    _ = hilbertTrace (left P D) := (spectralRestriction_cyclic P D).symm
-    _ = hilbertTrace (right (right PC (1 - B)) P) :=
-      congrArg hilbertTrace hPD
-    _ = hilbertTrace (left P (right PC (1 - B))) := (spectralRestriction_cyclic P _).symm
-    _ = hilbertTrace (right PC (1 - B)) := congrArg hilbertTrace hPPC
-    _ = hilbertTrace (left (1 - B) PC) := (spectralRestriction_cyclic _ PC).symm
-  refine ⟨hPC, AP.property, ?_⟩
-  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := H)
-  change hilbertTrace AP = hilbertTrace (left M CP) - hilbertTrace (left (1 - B) PC)
-  rw [← htrD]
-  simp only [D, ← htr, map_sub, sub_sub_cancel]
-
 variable {F : Type*} [Field F] [NumberField F]
 
 local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
@@ -2888,17 +2841,14 @@ private theorem twoGate_nuclear_cutoffConvolution {a s R ε : ℝ}
     hc.aemeasurable hb] at hT
   exact hT
 
-/-- Paper: (12.5.1.4), p. 520. For a compact physical aperture and a
-separated lower source floor, the trace on the actual weighted strip has a
-two-term support formula. Nuclearity of the output-localized convolution
-suffices, with no separate trace-ideal condition on either commutator.
-Deviation: This isolates the projected native trace with both cutoffs in place. -/
-theorem sharpTwoGate_stripTestAction_trace
-    (twist : ℝ) {a s R ε L d lower upper : ℝ}
+/-- A full spatial cutoff agrees with its upper part on the source-gated
+convolution. The upper part fixes the complementary source convolution.
+Both equalities follow from the logarithmic lag and plateau bounds. -/
+theorem twoGate_stripTestAction_support
+    {a s R ε L d lower upper : ℝ}
     (ha : 0 ≤ a) (hs : 0 ≤ s) (φ : BruhatCompactSupport C𝔽)
     (hLag : ∀ y, φ.val y ≠ 0 → |ℓ y| ≤ d)
     {ρ u b : C𝔽 → ℝ} (hρ : IsModulatedCutoff m𝔽 R ε ρ)
-    (hband : 0 < R⁻¹ + ε ∧ R⁻¹ + ε < R - ε)
     (hu : Measurable u) (hub : ∀ x, |u x| ≤ 1)
     (hb : Measurable b) (hbb : ∀ x, |b x| ≤ 1)
     (huρ : ∀ x, -L ≤ ℓ x → u x = ρ x)
@@ -2907,16 +2857,11 @@ theorem sharpTwoGate_stripTestAction_trace
     (hb₁ : ∀ x, upper < ℓ x → b x = 1)
     (hleft : -L + d ≤ lower) (hright : upper + d ≤ L) :
     let C : W(a, s) →L[ℂ] W(a, s) := C(ha, hs, φ)
-    let P : W(a, s) →L[ℂ] W(a, s) := spectralProjection (F := F) twist ha hs
     let M : W(a, s) →L[ℂ] W(a, s) := modulatedCutoffOperator m𝔽 ν(a, s) hρ
     let U : W(a, s) →L[ℂ] W(a, s) := lpCutoffMultiplier ν(a, s) u hu hub
     let B : W(a, s) →L[ℂ] W(a, s) := lpCutoffMultiplier ν(a, s) b hb hbb
-    ∃ (hCP : IsNuclearOperator (C * P)) (hPC : IsNuclearOperator (P * C))
-      (hT : IsNuclearOperator (M * C * B * P)),
-      hilbertTrace ⟨_, hT⟩ =
-        hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left U ⟨_, hCP⟩⟩ -
-        hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left (1 - B) ⟨_, hPC⟩⟩ := by
-  intro C P M U B
+    M * C * B = U * C * B ∧ U * C * (1 - B) = C * (1 - B) := by
+  intro C M U B
   have hM (v : W(a, s)) : (M v : C𝔽 → ℂ) =ᵐ[ν(a, s)] fun x ↦ (ρ x : ℂ) * v x :=
     modulatedCutoffOperator_apply m𝔽 ν(a, s) hρ v
   have hU (v : W(a, s)) : (U v : C𝔽 → ℂ) =ᵐ[ν(a, s)] fun x ↦ (u x : ℂ) * v x :=
@@ -2961,6 +2906,39 @@ theorem sharpTwoGate_stripTestAction_trace
     simpa only [sub_mul, sub_eq_zero] using hleftZero
   have hrightEq : U * C * (1 - B) = C * (1 - B) := by
     simpa only [sub_mul, one_mul, sub_eq_zero] using hrightZero
+  exact ⟨hleftEq, hrightEq⟩
+
+/-- Paper: (12.5.1.4), p. 520. For a compact physical aperture and a
+separated lower source floor, the trace on the actual weighted strip has a
+two-term support formula. Nuclearity of the output-localized convolution
+suffices, with no separate trace-ideal condition on either commutator.
+Deviation: This isolates the projected native trace with both cutoffs in place. -/
+theorem sharpTwoGate_stripTestAction_trace
+    (twist : ℝ) {a s R ε L d lower upper : ℝ}
+    (ha : 0 ≤ a) (hs : 0 ≤ s) (φ : BruhatCompactSupport C𝔽)
+    (hLag : ∀ y, φ.val y ≠ 0 → |ℓ y| ≤ d)
+    {ρ u b : C𝔽 → ℝ} (hρ : IsModulatedCutoff m𝔽 R ε ρ)
+    (hband : 0 < R⁻¹ + ε ∧ R⁻¹ + ε < R - ε)
+    (hu : Measurable u) (hub : ∀ x, |u x| ≤ 1)
+    (hb : Measurable b) (hbb : ∀ x, |b x| ≤ 1)
+    (huρ : ∀ x, -L ≤ ℓ x → u x = ρ x)
+    (hu₁ : ∀ x, ℓ x ≤ L → u x = 1)
+    (hb₀ : ∀ x, ℓ x < lower → b x = 0)
+    (hb₁ : ∀ x, upper < ℓ x → b x = 1)
+    (hleft : -L + d ≤ lower) (hright : upper + d ≤ L) :
+    let C : W(a, s) →L[ℂ] W(a, s) := C(ha, hs, φ)
+    let P : W(a, s) →L[ℂ] W(a, s) := spectralProjection (F := F) twist ha hs
+    let M : W(a, s) →L[ℂ] W(a, s) := modulatedCutoffOperator m𝔽 ν(a, s) hρ
+    let U : W(a, s) →L[ℂ] W(a, s) := lpCutoffMultiplier ν(a, s) u hu hub
+    let B : W(a, s) →L[ℂ] W(a, s) := lpCutoffMultiplier ν(a, s) b hb hbb
+    ∃ (hCP : IsNuclearOperator (C * P)) (hPC : IsNuclearOperator (P * C))
+      (hT : IsNuclearOperator (M * C * B * P)),
+      hilbertTrace ⟨_, hT⟩ =
+        hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left U ⟨_, hCP⟩⟩ -
+        hilbertTrace ⟨_, mul_mem_nuclearEndomorphisms_left (1 - B) ⟨_, hPC⟩⟩ := by
+  intro C P M U B
+  obtain ⟨hleftEq, hrightEq⟩ := twoGate_stripTestAction_support ha hs φ hLag hρ
+    hu hub hb hbb huρ hu₁ hb₀ hb₁ hleft hright
   have hP : P * P = P := by
     dsimp only [P, spectralProjection]
     exact Submodule.isIdempotentElem_starProjection _
@@ -2972,7 +2950,11 @@ theorem sharpTwoGate_stripTestAction_trace
   have hMC : IsNuclearOperator (M * C) := twoGate_nuclear_cutoffConvolution ha hs φ hρ hband
   have hN : IsNuclearOperator (M * C * B) :=
     mul_mem_nuclearEndomorphisms_right B ⟨M * C, hMC⟩
-  exact ⟨hCP, separatedCutoff_trace_of_nuclear_doubleGate P C U B _ hP hPCP hCP hN hleftEq hrightEq⟩
+  let A₀ : nuclearEndomorphisms W(a, s) := ⟨M * C * B, hN⟩
+  let A : nuclearEndomorphisms W(a, s) := ⟨A₀.val * P, mul_mem_nuclearEndomorphisms_right P A₀⟩
+  obtain ⟨hPC, htrace⟩ := fullMaskCutoff_trace_projectedConvolution P C M U B
+    hP hPCP hCP hleftEq hrightEq A rfl
+  exact ⟨hCP, hPC, A.property, htrace⟩
 
 
 private theorem twoGate_multiplier_tendsto (ν : Measure C𝔽)
@@ -6232,6 +6214,188 @@ theorem exists_modulatedCutoff_widthLift {β γ s R ε : ℝ}
     simpa only [ENNReal.toReal_mul, ENNReal.toReal_ofReal (Real.exp_pos _).le] using
       ENNReal.toReal_mono hfin hr'
   exact ⟨A.mkContinuous _ hbound, A.mkContinuous_norm_le (Real.exp_pos _).le hbound, hL₀⟩
+
+set_option maxHeartbeats 1000000 in
+/-- Paper: (12.5.1.4), p. 520. The bare mixed-width return with the full
+physical aperture and a lower source floor has the difference of the two
+gated strip traces. Compact lag separates opposite gates. The source
+floor is retained inside both observed convolutions. -/
+theorem exists_sharpTwoGate_bare_mixedWidthTrace
+    (twist : ℝ) {β γ s R ε L₀ d lower upper : ℝ} (hβ : 0 ≤ β) (hβγ : β ≤ γ)
+    (hs : 0 ≤ s) (φ : BruhatCompactSupport C[F])
+    (hLag : ∀ y, φ.val y ≠ 0 → |logIdeleClassNorm F y| ≤ d)
+    (I : W[F; γ, s] →L[ℂ] W[F; β, s])
+    (hI : ∀ v, (I v : C[F] → ℂ) =ᵐ[ν[F; β, s]] (v : C[F] → ℂ))
+    {ρ u b : C[F] → ℝ} (hρ : IsModulatedCutoff m[F] R ε ρ)
+    (hband : 0 < R⁻¹ + ε ∧ R⁻¹ + ε < R - ε)
+    (hu : Measurable u) (hub : ∀ x, |u x| ≤ 1)
+    (hb : Measurable b) (hbb : ∀ x, |b x| ≤ 1)
+    (huρ : ∀ x, -L₀ ≤ logIdeleClassNorm F x → u x = ρ x)
+    (hu₁ : ∀ x, logIdeleClassNorm F x ≤ L₀ → u x = 1)
+    (hb₀ : ∀ x, logIdeleClassNorm F x < lower → b x = 0)
+    (hb₁ : ∀ x, upper < logIdeleClassNorm F x → b x = 1)
+    (hleft : -L₀ + d ≤ lower) (hright : upper + d ≤ L₀) :
+    let hγ := hβ.trans hβγ
+    let Pβ : W[F; β, s] →L[ℂ] W[F; β, s] := spectralProjection (F := F) twist hβ hs
+    let Pγ : W[F; γ, s] →L[ℂ] W[F; γ, s] := spectralProjection (F := F) twist hγ hs
+    let Cβ : W[F; β, s] →L[ℂ] W[F; β, s] :=
+      hardySobolevTestAction μ[F] m[F] (-β) β s (neg_le_self hβ) hs φ
+    let Cγ : W[F; γ, s] →L[ℂ] W[F; γ, s] :=
+      hardySobolevTestAction μ[F] m[F] (-γ) γ s (neg_le_self hγ) hs φ
+    let M (a : ℝ) : W[F; a, s] →L[ℂ] W[F; a, s] :=
+      modulatedCutoffOperator m[F] ν[F; a, s] hρ
+    let B (a : ℝ) : W[F; a, s] →L[ℂ] W[F; a, s] :=
+      lpCutoffMultiplier ν[F; a, s] b hb hbb
+    ∃ (L : W[F; β, s] →L[ℂ] W[F; γ, s])
+      (T Tγ : nuclearEndomorphisms (W[F; γ, s])) (Tβ : nuclearEndomorphisms (W[F; β, s])),
+      (∀ v, (L v : C[F] → ℂ) =ᵐ[ν[F; γ, s]] fun x ↦ (ρ x : ℂ) * v x) ∧
+      T.val = (L.comp (Cβ.comp (B β))).comp (I.comp Pγ - Pβ.comp I) ∧
+      Tγ.val = M γ * Cγ * B γ * Pγ ∧
+      Tβ.val = M β * Cβ * B β * Pβ ∧
+      hilbertTrace T = hilbertTrace Tγ - hilbertTrace Tβ := by
+  intro hγ Pβ Pγ Cβ Cγ M B
+  obtain ⟨L, -, hL⟩ := exists_modulatedCutoff_widthLift (F := F) (s := s) hβ hβγ hρ
+  have hAc (a c : ℝ) : ν[F; a, s] ≪ ν[F; c, s] :=
+    (widthMeasure_haar_ac (F := F) a s).1.trans (widthMeasure_haar_ac (F := F) c s).2
+  have hInject : Injective I := by
+    intro v w heq
+    apply Lp.ext
+    have hv := hI v
+    rw [heq] at hv
+    exact (hAc γ β).ae_eq (hv.symm.trans (hI w))
+  have hIL : I.comp L = M β := by
+    apply ContinuousLinearMap.ext
+    intro v
+    change I (L v) = M β v
+    exact Lp.ext ((hI (L v)).trans (((hAc β γ).ae_eq (hL v)).trans
+      (modulatedCutoffOperator_apply m[F] ν[F; β, s] hρ v).symm))
+  have hLI : L.comp I = M γ := by
+    apply ContinuousLinearMap.ext
+    intro v
+    apply Lp.ext
+    filter_upwards [hL (I v), (hAc γ β).ae_eq (hI v),
+      modulatedCutoffOperator_apply m[F] ν[F; γ, s] hρ v] with x h₁ h₂ h₃
+    change L (I v) x = M γ v x
+    rw [h₁, h₂, h₃]
+  have hIB : I.comp (B γ) = (B β).comp I := by
+    apply ContinuousLinearMap.ext
+    intro v
+    apply Lp.ext
+    filter_upwards [hI (B γ v), (hAc β γ).ae_eq (lpCutoffMultiplier_apply
+      ν[F; γ, s] b hb hbb v), lpCutoffMultiplier_apply ν[F; β, s] b hb hbb (I v),
+      hI v] with x h₁ h₂ h₃ h₄
+    change I (B γ v) x = B β (I v) x
+    rw [h₁, h₂, h₃, h₄]
+  have hIC : I.comp Cγ = Cβ.comp I :=
+    ContinuousLinearMap.ext (widthTransport_conv hβ hγ hs I hI φ)
+  let U : W[F; β, s] →L[ℂ] W[F; β, s] := lpCutoffMultiplier ν[F; β, s] u hu hub
+  obtain ⟨hSupport, hPlateau⟩ := twoGate_stripTestAction_support hβ hs φ hLag hρ
+    hu hub hb hbb huρ hu₁ hb₀ hb₁ hleft hright
+  obtain ⟨hCPβ, -, hTβ, -⟩ := sharpTwoGate_stripTestAction_trace twist hβ hs φ hLag hρ
+    hband hu hub hb hbb huρ hu₁ hb₀ hb₁ hleft hright
+  obtain ⟨-, -, hTγ, -⟩ := sharpTwoGate_stripTestAction_trace twist hγ hs φ hLag hρ
+    hband hu hub hb hbb huρ hu₁ hb₀ hb₁ hleft hright
+  let Tβ : nuclearEndomorphisms (W[F; β, s]) := ⟨M β * Cβ * B β * Pβ, hTβ⟩
+  let Tγ : nuclearEndomorphisms (W[F; γ, s]) := ⟨M γ * Cγ * B γ * Pγ, hTγ⟩
+  let CPβ : nuclearEndomorphisms (W[F; β, s]) := ⟨Cβ * Pβ, hCPβ⟩
+  let UCPβ : nuclearEndomorphisms (W[F; β, s]) :=
+    ⟨U * CPβ.val, mul_mem_nuclearEndomorphisms_left U CPβ⟩
+  have hDiscard : (UCPβ - Tβ).val = Cβ * (1 - B β) * Pβ := by
+    change U * (Cβ * Pβ) - (M β * Cβ * B β * Pβ) = _
+    change M β * Cβ * B β = U * Cβ * B β at hSupport
+    change U * Cβ * (1 - B β) = Cβ * (1 - B β) at hPlateau
+    rw [hSupport, ← hPlateau]
+    noncomm_ring
+  have hGate : (CPβ - (UCPβ - Tβ)).val = Cβ * (B β * Pβ) := by
+    change Cβ * Pβ - (UCPβ - Tβ).val = _
+    rw [hDiscard]
+    noncomm_ring
+  have hGateN : IsNuclearOperator (Cβ * (B β * Pβ)) :=
+    hGate ▸ (CPβ - (UCPβ - Tβ)).property
+  let K := L.comp (Cβ.comp ((B β).comp Pβ))
+  have hK : IsNuclearOperator K := mixedWidth_nuclear_postcomp hGateN L
+  obtain ⟨hKI, hIK⟩ := isNuclearOperator_factor_comps I hInject K hK
+  let Vγ : nuclearEndomorphisms (W[F; γ, s]) := ⟨K.comp I, hKI⟩
+  let Vβ : nuclearEndomorphisms (W[F; β, s]) := ⟨I.comp K, hIK⟩
+  have hVβ : Vβ = Tβ := by
+    apply Subtype.ext
+    apply ContinuousLinearMap.ext
+    intro v
+    change I (L (Cβ (B β (Pβ v)))) = M β (Cβ (B β (Pβ v)))
+    exact DFunLike.congr_fun hIL _
+  have hTrV : hilbertTrace Vγ = hilbertTrace Tβ := by
+    rw [← hVβ, hilbertTrace_eq_nuclearTrace, hilbertTrace_eq_nuclearTrace]
+    exact nuclearTrace_factor_comps hilbert_approximationProperty
+      hilbert_approximationProperty I hInject K hK
+  refine ⟨L, Tγ - Vγ, Tγ, Tβ, hL, ?_, rfl, rfl, ?_⟩
+  · apply ContinuousLinearMap.ext
+    intro v
+    change M γ (Cγ (B γ (Pγ v))) - L (Cβ (B β (Pβ (I v)))) =
+      L (Cβ (B β (I (Pγ v) - Pβ (I v))))
+    simp only [map_sub]
+    congr 1
+    calc
+      M γ (Cγ (B γ (Pγ v))) = L (I (Cγ (B γ (Pγ v)))) :=
+        (DFunLike.congr_fun hLI _).symm
+      _ = L (Cβ (I (B γ (Pγ v)))) := congrArg L (DFunLike.congr_fun hIC _)
+      _ = L (Cβ (B β (I (Pγ v)))) :=
+        congrArg (fun w ↦ L (Cβ w)) (DFunLike.congr_fun hIB _)
+  · obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := W[F; γ, s])
+    rw [← htr, map_sub, htr, htr, hTrV]
+
+set_option maxHeartbeats 1000000 in
+open Filter in
+open scoped Topology in
+/-- Paper: (12.5.1.4), p. 520. The full-mask bare mixed-width trace converges
+to the difference of the uncut strip traces. The lower and upper edges of
+the source floor may move separately subject to the lag bounds. The retreat
+of the upper edge gives eventual plateau coverage at every fixed class. -/
+theorem exists_sharpTwoGate_bare_mixedWidthTrace_tendsto
+    (twist : ℝ) {β γ s d : ℝ} (hβ : 0 ≤ β) (hβγ : β ≤ γ)
+    (hs : 0 ≤ s) (φ : BruhatCompactSupport C[F])
+    (hLag : ∀ y, φ.val y ≠ 0 → |logIdeleClassNorm F y| ≤ d)
+    (I : W[F; γ, s] →L[ℂ] W[F; β, s])
+    (hI : ∀ v, (I v : C[F] → ℂ) =ᵐ[ν[F; β, s]] (v : C[F] → ℂ))
+    (R ε L₀ lower upper : ℕ → ℝ) (ρ u b : ℕ → C[F] → ℝ)
+    (hρ : ∀ n, IsModulatedCutoff m[F] (R n) (ε n) (ρ n))
+    (hband : ∀ n, 0 < (R n)⁻¹ + ε n ∧ (R n)⁻¹ + ε n < R n - ε n)
+    (hu : ∀ n, Measurable (u n)) (hub : ∀ n x, |u n x| ≤ 1)
+    (hb : ∀ n, Measurable (b n)) (hbb : ∀ n x, |b n x| ≤ 1)
+    (huρ : ∀ n x, -L₀ n ≤ logIdeleClassNorm F x → u n x = ρ n x)
+    (hu₁ : ∀ n x, logIdeleClassNorm F x ≤ L₀ n → u n x = 1)
+    (hb₀ : ∀ n x, logIdeleClassNorm F x < lower n → b n x = 0)
+    (hb₁ : ∀ n x, upper n < logIdeleClassNorm F x → b n x = 1)
+    (hleft : ∀ n, -L₀ n + d ≤ lower n) (hright : ∀ n, upper n + d ≤ L₀ n)
+    (hL : Tendsto L₀ atTop atTop) (hupper : Tendsto upper atTop atBot) :
+    let hγ := hβ.trans hβγ
+    let Pβ : W[F; β, s] →L[ℂ] W[F; β, s] := spectralProjection (F := F) twist hβ hs
+    let Pγ : W[F; γ, s] →L[ℂ] W[F; γ, s] := spectralProjection (F := F) twist hγ hs
+    let Cβ : W[F; β, s] →L[ℂ] W[F; β, s] :=
+      hardySobolevTestAction μ[F] m[F] (-β) β s (neg_le_self hβ) hs φ
+    let Cγ : W[F; γ, s] →L[ℂ] W[F; γ, s] :=
+      hardySobolevTestAction μ[F] m[F] (-γ) γ s (neg_le_self hγ) hs φ
+    let B n := lpCutoffMultiplier ν[F; β, s] (b n) (hb n) (hbb n)
+    ∃ (L : ℕ → W[F; β, s] →L[ℂ] W[F; γ, s])
+      (T : ℕ → nuclearEndomorphisms (W[F; γ, s]))
+      (hCPγ : IsNuclearOperator (Cγ * Pγ)) (hCPβ : IsNuclearOperator (Cβ * Pβ)),
+      (∀ n v, (L n v : C[F] → ℂ) =ᵐ[ν[F; γ, s]] fun x ↦ (ρ n x : ℂ) * v x) ∧
+      (∀ n, (T n).val = ((L n).comp (Cβ.comp (B n))).comp (I.comp Pγ - Pβ.comp I)) ∧
+      Tendsto (fun n ↦ hilbertTrace (T n)) atTop
+        (𝓝 (hilbertTrace ⟨_, hCPγ⟩ - hilbertTrace ⟨_, hCPβ⟩)) := by
+  intro hγ Pβ Pγ Cβ Cγ B
+  choose L T Tγ Tβ hLrep hT hTγ hTβ htrace using fun n ↦
+    exists_sharpTwoGate_bare_mixedWidthTrace twist hβ hβγ hs φ hLag I hI (hρ n) (hband n)
+      (hu n) (hub n) (hb n) (hbb n) (huρ n) (hu₁ n) (hb₀ n) (hb₁ n) (hleft n) (hright n)
+  obtain ⟨hCPγ, hNγ, hlimγ⟩ := sharpTwoGate_stripTestAction_trace_tendsto twist hγ hs φ hLag
+    R ε L₀ lower upper ρ u b hρ hband hu hub hb hbb huρ hu₁ hb₀ hb₁ hleft hright hL hupper
+  obtain ⟨hCPβ, hNβ, hlimβ⟩ := sharpTwoGate_stripTestAction_trace_tendsto twist hβ hs φ hLag
+    R ε L₀ lower upper ρ u b hρ hband hu hub hb hbb huρ hu₁ hb₀ hb₁ hleft hright hL hupper
+  refine ⟨L, T, hCPγ, hCPβ, hLrep, hT, (hlimγ.sub hlimβ).congr fun n ↦ ?_⟩
+  have hwide : (⟨_, hNγ n⟩ : nuclearEndomorphisms (W[F; γ, s])) = Tγ n :=
+    Subtype.ext (hTγ n).symm
+  have hnarrow : (⟨_, hNβ n⟩ : nuclearEndomorphisms (W[F; β, s])) = Tβ n :=
+    Subtype.ext (hTβ n).symm
+  rw [hwide, hnarrow, htrace n]
 
 private theorem mixedWidth_bareTrace_assemble {X Y : Type*}
     [NormedAddCommGroup X] [InnerProductSpace ℂ X] [CompleteSpace X]
