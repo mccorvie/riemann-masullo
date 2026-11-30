@@ -28,6 +28,10 @@ isolated statements they serve.
   `ℚ` for every unitary character (from the S-unit relation at the residue cardinalities), and
   over any `F` at the places that are alone above their rational prime (from the S-unit relation
   at that prime).
+* The fibre relation at a rational prime whose whole fibre lies in `S` (`exists_fiberRelation`):
+  the shifted phases over the fibre, with the ramification indices as exponents, multiply to a
+  root of unity. With the fundamental identity in product form it gives the vacuous case of #7336
+  in `Sec3b_Isolated.lean`.
 * The contributing places of Lemma 7.1.2.2 (`sLocalPoleContributes`), cross-prime separation
   `SLocalCrossPrimeSeparation`, its Diophantine form
   `sLocalCrossPrimeSeparation_iff_twoExponential`, and the cases in which separation holds:
@@ -1059,6 +1063,23 @@ private theorem sLocalFiniteRestriction_eq_phase_pow (χ : PontryaginDual Jₛ) 
     exact zero_ne_one this
   exact (mul_inv_eq_one₀ (pow_ne_zero k hne)).mp h1
 
+/-- The diagonal S-idele of a nonzero integer `r` of `F` that lies in no prime outside `S`: an
+S-unit, so its class is trivial, and every component is `r`. -/
+private theorem exists_sUnit_diagonal (r : 𝓞 F) (hr0 : r ≠ 0)
+    (hr : ∀ ℓ : HeightOneSpectrum (𝓞 F), ℓ ∉ S → r ∉ ℓ.asIdeal) :
+    ∃ g : (SAdeleRing F S)ˣ, (QuotientGroup.mk g : Jₛ) = 1 ∧
+      (∀ w : InfinitePlace F, (g : SAdeleRing F S).1 w = algebraMap F w.Completion (r : F)) ∧
+      ∀ ℓ : S, (g : SAdeleRing F S).2 ℓ = algebraMap F (ℓ.val.adicCompletion F) (r : F) := by
+  have hrF : (r : F) ≠ 0 := (map_ne_zero_iff _ (FaithfulSMul.algebraMap_injective (𝓞 F) F)).mpr hr0
+  have hval (ℓ : HeightOneSpectrum (𝓞 F)) (hℓ : ℓ ∉ (S : Set (HeightOneSpectrum (𝓞 F)))) :
+      ℓ.valuation F (r : F) = 1 := by
+    rw [HeightOneSpectrum.valuation_of_algebraMap, HeightOneSpectrum.intValuation_eq_one_iff]
+    exact hr ℓ hℓ
+  let u := sUnitOf S (r : F) hrF hval
+  exact ⟨Units.map ((adeleProjection F S).comp (integralAdelesOutside F S).subtype).toMonoidHom
+      (Units.map (integralAdeleDiagonal F S).toMonoidHom u),
+    (sIdeleQuotient_mk_eq_one F S _).mpr ⟨u, rfl⟩, fun _ ↦ rfl, fun _ ↦ rfl⟩
+
 /-- The S-unit relation at a nonzero integer `r` of `F` that lies in the prime of an unramified
 place `v ∈ S` and in no other prime, for the local restrictions `a`, `b` of `χ`. With
 `‖r‖_v = q_v^{-k}`, `k > 0`: the archimedean norms of `r` multiply to `q_v^k` (the S-unit product
@@ -1088,13 +1109,8 @@ private theorem exists_sUnit_relation (χ : PontryaginDual Jₛ)
   have hval (ℓ : HeightOneSpectrum (𝓞 F)) (hℓ : ℓ ≠ v.val) : ℓ.valuation F (r : F) = 1 := by
     rw [HeightOneSpectrum.valuation_of_algebraMap, HeightOneSpectrum.intValuation_eq_one_iff]
     exact hr ℓ hℓ
-  let u := sUnitOf S (r : F) hrF fun ℓ hℓ ↦ hval ℓ fun h ↦ hℓ (h ▸ v.property)
-  let g : (SAdeleRing F S)ˣ :=
-    Units.map ((adeleProjection F S).comp (integralAdelesOutside F S).subtype).toMonoidHom
-      (Units.map (integralAdeleDiagonal F S).toMonoidHom u)
-  have hg : (QuotientGroup.mk g : Jₛ) = 1 := (sIdeleQuotient_mk_eq_one F S _).mpr ⟨u, rfl⟩
-  have hgv (ℓ : S) : (g : SAdeleRing F S).2 ℓ = algebraMap F (ℓ.val.adicCompletion F) (r : F) :=
-    rfl
+  obtain ⟨g, hg, hgw, hgv⟩ :=
+    exists_sUnit_diagonal r hr0 fun ℓ hℓ ↦ hr ℓ fun h ↦ hℓ (h ▸ v.property)
   have hnorm1 (ℓ : S) (hℓ : ℓ ≠ v) : ‖(g : SAdeleRing F S).2 ℓ‖ = 1 := by
     rw [hgv]
     exact Valued.toNormedField.norm_eq_one_iff.mpr
@@ -1143,7 +1159,7 @@ private theorem exists_sUnit_relation (χ : PontryaginDual Jₛ)
     exact isOfFinOrder_apply_of_norm_eq_one _ (hyℓ ▸ hnorm1 ℓ (Finset.ne_of_mem_erase hℓ))
   refine ⟨k, R, fun w ↦ ContinuousMulEquiv.piUnits ((ContinuousMulEquiv.prodUnits
     (InfiniteAdeleRing F) ((v : S) → v.val.adicCompletion F)) g).1 w, by omega, hR,
-    fun w ↦ rfl, ?_, h1.symm⟩
+    hgw, ?_, h1.symm⟩
   rw [inv_pow] at hprodN
   exact (mul_inv_eq_one₀ hq0.ne').mp hprodN.symm
 
@@ -1426,6 +1442,284 @@ theorem sLocalAlgebraicPhases_of_card_infinitePlace_eq_one
   exact (hA.mul hRalg).inv
 
 end OneInfinitePlace
+
+/-! ## The fibre relation at a rational prime
+
+The S-unit relation at a rational prime `ℓ` whose whole fibre lies in `S`: `ℓ` is then an S-unit
+with trivial class. Its norm at a place `t ∣ ℓ` is `q_t^{-e_t}`, with `e_t` the ramification
+index, and one at the other places of `S`, so the S-unit product formula reads
+`∏_{t ∣ ℓ} q_t^{e_t} = ℓ^{[F:ℚ]}` (`prod_absNorm_pow_ramificationIdx_eq_pow_finrank`). The value of
+`χ` at `ℓ` is one: the archimedean factor is `ℓ^{iτ₀}`, the factor at `t ∣ ℓ` is `χ_t(π_t)^{e_t}`
+up to a value at a unit, and the factors at the other places are values at units, of finite
+order. After the shift `q_t^{iτ₀/[F:ℚ]}` the product of the shifted phases over the fibre, with the
+ramification indices as exponents, is a root of unity (`exists_fiberRelation`). This is the
+relation of `exists_phase_shift_pow_eq_one_of_unique_above` for a fibre of any size, and no place
+needs to be unramified. -/
+
+section FiberRelation
+
+variable {F : Type*} [Field F] [NumberField F] {S : Finset (HeightOneSpectrum (𝓞 F))}
+
+local notation "Jₛ" => SIdeleQuotient F S
+local notation "normₛ" => sIdeleQuotientNorm F S
+local notation "chart(" χ ")" => quasiCharacterNormTwist (G := Jₛ) normₛ
+  (isProperMap_sIdeleQuotientNorm F S).continuous
+  ((⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ).comp χ)
+
+open Rat.HeightOneSpectrum in
+/-- The rational prime `ℓ` lies in a height-one prime `t` of `𝓞 F` exactly when `t` lies over
+`ℓ`. -/
+private theorem natGenerator_mem_asIdeal_iff (t : HeightOneSpectrum (𝓞 F))
+    (ℓ : HeightOneSpectrum (𝓞 ℚ)) :
+    ((natGenerator ℓ : ℕ) : 𝓞 F) ∈ t.asIdeal ↔ t.under (𝓞 ℚ) = ℓ := by
+  rw [natCast_mem_asIdeal_iff_under]
+  refine ⟨fun hd ↦ ?_, fun h ↦ by rw [h]⟩
+  have he := (Nat.prime_dvd_prime_iff_eq (prime_natGenerator _) (prime_natGenerator _)).mp hd
+  exact (primesEquiv (R := 𝓞 ℚ)).injective (Subtype.ext he)
+
+open Rat.HeightOneSpectrum in
+/-- The rational prime below `t` has `t`-adic valuation `exp (-e_t)`, with `e_t` the ramification
+index of `t` over `ℚ`. -/
+private theorem intValuation_natGenerator_under (t : HeightOneSpectrum (𝓞 F)) :
+    t.intValuation ((natGenerator (t.under (𝓞 ℚ)) : ℕ) : 𝓞 F) =
+      WithZero.exp (-(Ideal.ramificationIdx t.asIdeal (𝓞 ℚ) : ℤ)) := by
+  have := t.isPrime
+  have hp0 : ((natGenerator (t.under (𝓞 ℚ)) : ℕ) : 𝓞 F) ≠ 0 :=
+    Nat.cast_ne_zero.mpr (prime_natGenerator _).ne_zero
+  have hmap : (t.asIdeal.under (𝓞 ℚ)).map (algebraMap (𝓞 ℚ) (𝓞 F)) =
+      Ideal.span {((natGenerator (t.under (𝓞 ℚ)) : ℕ) : 𝓞 F)} := by
+    rw [← HeightOneSpectrum.under_asIdeal, rat_asIdeal_eq_span, Ideal.map_span,
+      Set.image_singleton, map_natCast]
+  have hne : (t.asIdeal.under (𝓞 ℚ)).map (algebraMap (𝓞 ℚ) (𝓞 F)) ≠ ⊥ := by
+    rw [hmap, Ne, Ideal.span_singleton_eq_bot]
+    exact hp0
+  rw [HeightOneSpectrum.intValuation_eq_exp_neg_multiplicity _ hp0,
+    Ideal.IsDedekindDomain.ramificationIdx_eq_multiplicity _ t.asIdeal hne, hmap]
+
+open Classical Rat.HeightOneSpectrum in
+/-- The rational prime of `ℓ` has norm `q_t^{-e_t}` at a place `t` over `ℓ`, with `e_t` the
+ramification index, and norm one at the other places. -/
+private theorem norm_algebraMap_natGenerator (t : HeightOneSpectrum (𝓞 F))
+    (ℓ : HeightOneSpectrum (𝓞 ℚ)) :
+    ‖algebraMap F (t.adicCompletion F) ((natGenerator ℓ : ℕ) : F)‖ =
+      ((t.asIdeal.absNorm : ℝ)⁻¹) ^
+        (if t.under (𝓞 ℚ) = ℓ then Ideal.ramificationIdx t.asIdeal (𝓞 ℚ) else 0) := by
+  have hp0 : ((natGenerator ℓ : ℕ) : F) ≠ 0 := Nat.cast_ne_zero.mpr (prime_natGenerator ℓ).ne_zero
+  have hz : algebraMap F (t.adicCompletion F) ((natGenerator ℓ : ℕ) : F) ≠ 0 :=
+    (map_ne_zero _).mpr hp0
+  have hval : Valued.v (algebraMap F (t.adicCompletion F) ((natGenerator ℓ : ℕ) : F)) =
+      t.intValuation ((natGenerator ℓ : ℕ) : 𝓞 F) := by
+    refine (HeightOneSpectrum.valuedAdicCompletion_eq_valuation' (K := F) t
+      ((natGenerator ℓ : ℕ) : F)).trans ?_
+    rw [← map_natCast (algebraMap (𝓞 F) F) (natGenerator ℓ),
+      HeightOneSpectrum.valuation_of_algebraMap]
+  rw [norm_adicCompletion_eq_zpow (F := F) t hz, hval]
+  split_ifs with h
+  · subst h
+    rw [intValuation_natGenerator_under, WithZero.log_exp, zpow_neg, zpow_natCast, inv_pow]
+  · rw [HeightOneSpectrum.intValuation_eq_one_iff.mpr
+      fun hmem ↦ h ((natGenerator_mem_asIdeal_iff t ℓ).mp hmem), WithZero.log_one, zpow_zero,
+      pow_zero]
+
+/-- The restricted character at an element of norm `q_v^{-k}` is the `k`-th power of the phase
+times its value at a unit of `F_v`, which has finite order. No ramification hypothesis. -/
+private theorem exists_sLocalFiniteRestriction_eq_phase_pow_mul (χ : PontryaginDual Jₛ) (v : S)
+    (x : (v.val.adicCompletion F)ˣ) (k : ℕ)
+    (hx : ‖(x : v.val.adicCompletion F)‖ = ((v.val.asIdeal.absNorm : ℝ)⁻¹) ^ k) :
+    ∃ R : ℂ, IsOfFinOrder R ∧
+      sLocalFiniteRestriction v (chart(χ) 0) x = sLocalUniformizerPhase χ v ^ k * R := by
+  have hq : (0 : ℝ) < (v.val.asIdeal.absNorm : ℝ)⁻¹ := by
+    have := HeightOneSpectrum.one_lt_absNorm v.val
+    positivity
+  have hu : ‖(((sLocalUniformizer v ^ k)⁻¹ * x : (v.val.adicCompletion F)ˣ) :
+      v.val.adicCompletion F)‖ = 1 := by
+    rw [Units.val_mul, norm_mul, Units.val_inv_eq_inv_val, norm_inv, Units.val_pow_eq_pow_val,
+      norm_pow, hx, norm_sLocalUniformizer, inv_mul_cancel₀ (pow_pos hq k).ne']
+  have := properSpace_adicCompletion (K := F) v.val
+  refine ⟨_, isOfFinOrder_apply_of_norm_eq_one (sLocalFiniteRestriction v (chart(χ) 0)) hu, ?_⟩
+  conv_lhs => rw [← mul_inv_cancel_left (sLocalUniformizer v ^ k) x]
+  rw [map_mul, map_pow]
+  rfl
+
+/-- `∏ n_i ^ z = (∏ n_i) ^ z` for natural numbers `n_i`. -/
+private theorem prod_natCast_cpow_const {ι : Type*} (s : Finset ι) (n : ι → ℕ) (z : ℂ) :
+    ∏ i ∈ s, ((n i : ℕ) : ℂ) ^ z = ((∏ i ∈ s, n i : ℕ) : ℂ) ^ z := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp
+  | @insert a s ha ih =>
+    rw [Finset.prod_insert ha, Finset.prod_insert ha, ih, Nat.cast_mul,
+      Complex.natCast_mul_natCast_cpow]
+
+open Classical Rat.HeightOneSpectrum in
+/-- Paper: Theorem 7.1.2.3, pp. 317–323 (ERRATA I210, #7279), and Theorem 7.3.3.4, p. 360, with
+the coefficient change on p. 349 (#7336). The fundamental identity at a rational prime `ℓ` whose
+whole fibre lies in `S`, in product form: `∏_{t ∣ ℓ} q_t^{e_t} = ℓ^{[F:ℚ]}`, where `q_t` is the
+residue cardinality and `e_t` the ramification index of `t` over `ℚ`.
+Reconstruction: The paper uses neither the identity nor its product form. Proved from the S-unit
+product formula at the S-unit `ℓ`, whose norm is `q_t^{-e_t}` at `t ∣ ℓ` and `ℓ` at every
+archimedean place, with multiplicity. It serves the fibre relation `exists_fiberRelation` and the
+vacuous case of #7336 in `Sec3b_Isolated.lean`. -/
+theorem prod_absNorm_pow_ramificationIdx_eq_pow_finrank (ℓ : HeightOneSpectrum (𝓞 ℚ))
+    (hℓ : ∀ t : HeightOneSpectrum (𝓞 F), t.under (𝓞 ℚ) = ℓ → t ∈ S) :
+    ∏ t : S with t.val.under (𝓞 ℚ) = ℓ,
+        t.val.asIdeal.absNorm ^ Ideal.ramificationIdx t.val.asIdeal (𝓞 ℚ) =
+      natGenerator ℓ ^ Module.finrank ℚ F := by
+  have hp0 : natGenerator ℓ ≠ 0 := (prime_natGenerator ℓ).ne_zero
+  obtain ⟨g, hg, hgw, hgv⟩ := exists_sUnit_diagonal (S := S) ((natGenerator ℓ : ℕ) : 𝓞 F)
+    (Nat.cast_ne_zero.mpr hp0) fun t ht hmem ↦ ht (hℓ t ((natGenerator_mem_asIdeal_iff t ℓ).mp hmem))
+  have hcoe : (((natGenerator ℓ : ℕ) : 𝓞 F) : F) = ((natGenerator ℓ : ℕ) : F) := by
+    rw [RingOfIntegers.coe_eq_algebraMap, map_natCast]
+  have hN : sIdeleNorm F S g = 1 := by
+    rw [← sIdeleQuotientNorm_mk, hg, map_one]
+  have h := sIdeleNorm_coe g
+  rw [hN, Units.val_one, NNReal.coe_one] at h
+  simp only [hgw, hgv, hcoe, norm_algebraMap_natCast_infinitePlace, norm_algebraMap_natGenerator,
+    Finset.prod_pow_eq_pow_sum, InfinitePlace.sum_mult_eq] at h
+  have hinv : ∏ t : S, ((t.val.asIdeal.absNorm : ℝ)⁻¹) ^
+      (if t.val.under (𝓞 ℚ) = ℓ then Ideal.ramificationIdx t.val.asIdeal (𝓞 ℚ) else 0) =
+      (∏ t : S, if t.val.under (𝓞 ℚ) = ℓ then
+        (t.val.asIdeal.absNorm : ℝ) ^ Ideal.ramificationIdx t.val.asIdeal (𝓞 ℚ) else 1)⁻¹ := by
+    rw [← Finset.prod_inv_distrib]
+    refine Finset.prod_congr rfl fun t _ ↦ ?_
+    split_ifs <;> simp [inv_pow]
+  have hne : (∏ t : S, if t.val.under (𝓞 ℚ) = ℓ then
+      (t.val.asIdeal.absNorm : ℝ) ^ Ideal.ramificationIdx t.val.asIdeal (𝓞 ℚ) else 1) ≠ 0 := by
+    refine Finset.prod_ne_zero_iff.mpr fun t _ ↦ ?_
+    have := HeightOneSpectrum.one_lt_absNorm t.val
+    split_ifs
+    · exact pow_ne_zero _ (by exact_mod_cast (by omega : t.val.asIdeal.absNorm ≠ 0))
+    · exact one_ne_zero
+  rw [hinv] at h
+  apply Nat.cast_injective (R := ℝ)
+  push_cast
+  rw [Finset.prod_filter]
+  exact ((mul_inv_eq_one₀ hne).mp h.symm).symm
+
+open Classical Rat.HeightOneSpectrum in
+/-- The value of `χ` at the S-unit `ℓ`, for a rational prime `ℓ` whose whole fibre lies in `S`:
+`ℓ^{iτ₀}` times the phases at the places over `ℓ` with the ramification indices as exponents,
+times a root of unity, is one. The exponent `τ₀` does not depend on `ℓ`. -/
+private theorem exists_fiber_character_relation (χ : PontryaginDual Jₛ) :
+    ∃ τ₀ : ℝ, ∀ ℓ : HeightOneSpectrum (𝓞 ℚ),
+      (∀ t : HeightOneSpectrum (𝓞 F), t.under (𝓞 ℚ) = ℓ → t ∈ S) →
+      ∃ R : ℂ, IsOfFinOrder R ∧ ((natGenerator ℓ : ℕ) : ℂ) ^ ((τ₀ : ℂ) * Complex.I) *
+        ((∏ t : S with t.val.under (𝓞 ℚ) = ℓ,
+          sLocalUniformizerPhase χ t ^ Ideal.ramificationIdx t.val.asIdeal (𝓞 ℚ)) * R) = 1 := by
+  obtain ⟨a, b, ha, hb, hprod⟩ :=
+    sIdeleQuotientCharacter_eq_prod_restrictions F S (chart(χ) 0)
+  have hunit (w : InfinitePlace F) (u : w.Completionˣ) : ‖a w u‖ = 1 := by
+    rw [ha w u]
+    change ‖((χ _ : Circle) : ℂ) * _ ^ (0 : ℂ)‖ = 1
+    rw [Complex.cpow_zero, mul_one, Circle.norm_coe]
+  have hb' (ℓ : S) (x : (ℓ.val.adicCompletion F)ˣ) :
+      b ℓ x = sLocalFiniteRestriction ℓ (chart(χ) 0) x := by
+    rw [hb ℓ]
+    change _ = (chart(χ) 0) _
+    congr
+    exact Subsingleton.elim _ _
+  obtain ⟨τ₀, harch⟩ := exists_archimedean_exponent a hunit
+  refine ⟨τ₀, fun ℓ hℓ ↦ ?_⟩
+  have hp0 : natGenerator ℓ ≠ 0 := (prime_natGenerator ℓ).ne_zero
+  obtain ⟨g, hg, hgw, hgv⟩ := exists_sUnit_diagonal (S := S) ((natGenerator ℓ : ℕ) : 𝓞 F)
+    (Nat.cast_ne_zero.mpr hp0) fun t ht hmem ↦ ht (hℓ t ((natGenerator_mem_asIdeal_iff t ℓ).mp hmem))
+  have hcoe : (((natGenerator ℓ : ℕ) : 𝓞 F) : F) = ((natGenerator ℓ : ℕ) : F) := by
+    rw [RingOfIntegers.coe_eq_algebraMap, map_natCast]
+  let k (t : S) : ℕ :=
+    if t.val.under (𝓞 ℚ) = ℓ then Ideal.ramificationIdx t.val.asIdeal (𝓞 ℚ) else 0
+  set y := ContinuousMulEquiv.piUnits ((ContinuousMulEquiv.prodUnits (InfiniteAdeleRing F)
+    ((v : S) → v.val.adicCompletion F)) g).2 with hydef
+  have hy (t : S) : ‖((y t : (t.val.adicCompletion F)ˣ) : t.val.adicCompletion F)‖ =
+      ((t.val.asIdeal.absNorm : ℝ)⁻¹) ^ k t := by
+    change ‖(g : SAdeleRing F S).2 t‖ = _
+    rw [hgv, hcoe]
+    exact norm_algebraMap_natGenerator t.val ℓ
+  choose R hR hRe using fun t ↦ exists_sLocalFiniteRestriction_eq_phase_pow_mul χ t (y t) (k t) (hy t)
+  have hx (w : InfinitePlace F) : ((ContinuousMulEquiv.piUnits ((ContinuousMulEquiv.prodUnits
+      (InfiniteAdeleRing F) ((v : S) → v.val.adicCompletion F)) g).1 w : w.Completionˣ) :
+        w.Completion) = algebraMap F w.Completion ((natGenerator ℓ : ℕ) : F) := by
+    change (g : SAdeleRing F S).1 w = _
+    rw [hgw, hcoe]
+  have h1 := hprod g
+  rw [hg, map_one, harch _ hp0 _ hx] at h1
+  have hfin : (∏ t : S with t.val.under (𝓞 ℚ) = ℓ,
+      sLocalUniformizerPhase χ t ^ Ideal.ramificationIdx t.val.asIdeal (𝓞 ℚ)) * ∏ t, R t =
+      ∏ t : S, b t (y t) := by
+    rw [Finset.prod_filter, ← Finset.prod_mul_distrib]
+    refine Finset.prod_congr rfl fun t _ ↦ ?_
+    rw [hb', hRe t]
+    dsimp only [k]
+    split_ifs <;> simp
+  refine ⟨∏ t, R t, Finset.prod_induction _ IsOfFinOrder (fun _ _ ↦ IsOfFinOrder.mul)
+    IsOfFinOrder.one fun t _ ↦ hR t, ?_⟩
+  rw [hfin]
+  exact h1.symm
+
+end FiberRelation
+
+section FiberRelationStatement
+
+universe u
+
+open Classical in
+/-- Paper: Theorem 7.1.2.3, pp. 317–323 (ERRATA I210, #7279), and Theorem 7.3.3.4, p. 360, with
+the coefficient change on p. 349 (#7336). The fibre relation at a rational prime: for one shift
+`θ`, at every rational prime `ℓ` whose whole fibre lies in `T` the product over the places
+`t ∣ ℓ` of the shifted phases `χ'_t(π_t) q_t^{iθ}`, with the ramification indices `e_t` as
+exponents, is a root of unity. No place needs to be unramified, and `θ` does not depend on `ℓ`.
+Reconstruction: The core of row (b) of the scope of #7279 in product form, frozen as F1 in the
+scope of #7336. `ℓ` is an S-unit with trivial class (`exists_fiber_character_relation`): its
+archimedean factor is `ℓ^{iτ₀}`, with `τ₀` from `χ'` on the positive diagonal, its factor at
+`t ∣ ℓ` is `χ'_t(π_t)^{e_t}` up to a value at a unit, and its other factors are values at units,
+of finite order. By `prod_absNorm_pow_ramificationIdx_eq_pow_finrank` the shifts multiply to
+`ℓ^{iτ₀}` for `θ = τ₀ / [F:ℚ]`. When `ℓ` has one place `v`, this is the relation of
+`exists_phase_shift_pow_eq_one_of_unique_above`. -/
+theorem exists_fiberRelation {F : Type u} [Field F] [NumberField F]
+    {T : Finset (HeightOneSpectrum (𝓞 F))} (χ' : PontryaginDual (SIdeleQuotient F T)) :
+    ∃ θ : ℝ, ∀ ℓ : HeightOneSpectrum (𝓞 ℚ),
+      (∀ t : HeightOneSpectrum (𝓞 F), t.under (𝓞 ℚ) = ℓ → t ∈ T) →
+      ∃ N : ℕ, 0 < N ∧
+        (∏ t : T with t.val.under (𝓞 ℚ) = ℓ,
+          (sLocalUniformizerPhase χ' t *
+            ((t.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((θ : ℂ) * Complex.I)) ^
+            Ideal.ramificationIdx t.val.asIdeal (𝓞 ℚ)) ^ N = 1 := by
+  obtain ⟨τ₀, hrel⟩ := exists_fiber_character_relation χ'
+  have hn : 0 < Module.finrank ℚ F := Module.finrank_pos
+  have hn' : (Module.finrank ℚ F : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr hn.ne'
+  refine ⟨τ₀ / Module.finrank ℚ F, fun ℓ hℓ ↦ ?_⟩
+  obtain ⟨R, hR, h1⟩ := hrel ℓ hℓ
+  obtain ⟨N, hN0, hRN⟩ := isOfFinOrder_iff_pow_eq_one.mp hR
+  refine ⟨N, hN0, ?_⟩
+  have hp0 : Rat.HeightOneSpectrum.natGenerator ℓ ≠ 0 :=
+    (Rat.HeightOneSpectrum.prime_natGenerator ℓ).ne_zero
+  have hshift : ∏ t : T with t.val.under (𝓞 ℚ) = ℓ,
+      (((t.val.asIdeal.absNorm : ℕ) : ℂ) ^
+        (((τ₀ / Module.finrank ℚ F : ℝ) : ℂ) * Complex.I)) ^
+          Ideal.ramificationIdx t.val.asIdeal (𝓞 ℚ) =
+      ((Rat.HeightOneSpectrum.natGenerator ℓ : ℕ) : ℂ) ^ ((τ₀ : ℂ) * Complex.I) := by
+    calc _ = ∏ t : T with t.val.under (𝓞 ℚ) = ℓ,
+          (((t.val.asIdeal.absNorm ^ Ideal.ramificationIdx t.val.asIdeal (𝓞 ℚ) : ℕ) : ℂ) ^
+            (((τ₀ / Module.finrank ℚ F : ℝ) : ℂ) * Complex.I)) :=
+          Finset.prod_congr rfl fun t _ ↦ (natCast_pow_cpow (by
+            have := HeightOneSpectrum.one_lt_absNorm t.val
+            omega) _ _).symm
+      _ = _ := by
+        rw [prod_natCast_cpow_const, prod_absNorm_pow_ramificationIdx_eq_pow_finrank ℓ hℓ,
+          natCast_pow_cpow hp0, ← Complex.cpow_nat_mul]
+        congr 1
+        push_cast
+        field_simp
+  have hkey : (∏ t : T with t.val.under (𝓞 ℚ) = ℓ,
+      (sLocalUniformizerPhase χ' t * ((t.val.asIdeal.absNorm : ℕ) : ℂ) ^
+        (((τ₀ / Module.finrank ℚ F : ℝ) : ℂ) * Complex.I)) ^
+          Ideal.ramificationIdx t.val.asIdeal (𝓞 ℚ)) * R = 1 := by
+    simp_rw [mul_pow]
+    rw [Finset.prod_mul_distrib, hshift]
+    linear_combination h1
+  have hpow := congrArg (· ^ N) hkey
+  rwa [mul_pow _ R N, hRN, mul_one, one_pow] at hpow
+
+end FiberRelationStatement
 
 /-! # Contributing places and cross-prime separation (#7279)
 

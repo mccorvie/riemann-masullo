@@ -4239,7 +4239,9 @@ Only one pair is used: separation of the pair `(w, v)` for the lift gives the co
 `χ`, `v`, `w` (`…_shift_minima_of_pairSeparation`). The hypothesis of #7336 that no common shift
 clears the phases holds exactly when the lift's phases at `w` and `v` are not roots of unity after
 one common shift (`otherPrime_commonShift_iff`), so the case Baker's theorem covers makes the
-statement vacuous (`…_shift_minima_of_rootOfUnityPair`). -/
+statement vacuous (`…_shift_minima_of_rootOfUnityPair`). By the fibre relation
+`exists_fiberRelation` this case holds when some index of `A` is a pole of every place over `p` and
+`v` is alone above its rational prime (`…_shift_minima_of_fullFiber_of_uniqueAbove`). -/
 
 section CrossPrimeLink
 
@@ -4786,6 +4788,154 @@ theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_mi
   obtain ⟨_, j, hj, rfl⟩ := hA.nonempty
   exact absurd ((otherPrime_commonShift_iff p χ τ _hτ χ' hlift hnorm v w u _hu ⟨j, hj⟩).mpr hroot)
     hshift
+
+open Classical in
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336), and
+Theorem 7.1.2.3, pp. 317–323 (ERRATA I210, #7279).
+The open statement of #7336 holds vacuously for `χ`, `v`, `w` when some index of `A` is a pole of
+every place of `T` over `p` (`hfull`) and `v` is the only place of `F` over its rational prime
+(`huniq`). The first condition always holds when `p` has exactly two places in `F`: `S₀` is
+saturated, so `T` contains the whole fibre over `p`, and an index with `j.val.2 ≠ 0` is a repeated
+pole, of every place over `p`. Under both conditions the phases of the τ-normalized lift `χ'` at
+`w` and `v` are roots of unity after one common shift, which the hypothesis of #7336 that no
+common shift clears the phases excludes.
+Reconstruction: The fibre relation `exists_fiberRelation` at the prime of `v` and at `p`. The prime
+of `v` has the single place `v`, so its shifted phase `χ'_v(π_v) q_v^{iθ}` is a root of unity. At
+the full pole `j` every `t ∣ p` has `χ'_t(π_t) q_t^{-s} = 1` (`otherPrime_phaseData`), so its shifted
+phase is `q_t^σ` with `σ = s + iθ`; with `∏_{t ∣ p} q_t^{e_t} = p^{[F:ℚ]}`
+(`prod_absNorm_pow_ramificationIdx_eq_pow_finrank`) the relation makes `p^{σ[F:ℚ]}` a root of unity,
+and `q_w` is a power of `p`, so the shifted phase at `w` is one too. Then
+`…_shift_minima_of_rootOfUnityPair`. Frozen as F2 in the scope of #7336. -/
+theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima_of_fullFiber_of_uniqueAbove
+    {F : Type u} [Field F] [NumberField F] {S T : Finset (HeightOneSpectrum (𝓞 F))}
+    {S₀ : Finset (HeightOneSpectrum (𝓞 F))} (hST : S ⊆ T) (_hT : T = S ∪ S₀)
+    (_hdis : Disjoint S S₀) (_hsat : IsSaturatedPlaceSet (F := F) S₀)
+    (_hPic : Subsingleton (CommRing.Pic (((S : Set (HeightOneSpectrum (𝓞 F)))).integer F)))
+    (p : HeightOneSpectrum (𝓞 ℚ)) (_hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
+    (ω : PontryaginDual (ideleClassNorm F).ker) (hu : NormOneCharacterUnramifiedOutside ω S)
+    (χ : PontryaginDual (sIdeleQuotientNorm F T).ker)
+    (_hχ : χ = sLocalNormOneCharacter (F := F) T ω
+      (NormOneCharacterUnramifiedOutside.mono (F := F) hu hST))
+    (_hinf : ¬ IsOfFinOrder ω)
+    (τ : ℝ≥0ˣ →ₜ* SIdeleQuotient F T) (_hτ : RightInverse τ (sIdeleQuotientNorm F T)) (v w : T)
+    (_hv : v.val ∉ sLocalPrimaryPlaces T p) (_hw : w.val ∈ sLocalPrimaryPlaces T p)
+    (u : (v.val.adicCompletion F)ˣ) (_hu : ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹)
+    (_hind : ¬ ∃ k l : ℕ, 0 < k ∧ 0 < l ∧
+      v.val.asIdeal.absNorm ^ k = w.val.asIdeal.absNorm ^ l)
+    (χ' : PontryaginDual (SIdeleQuotient F T)) (hlift : ∀ x, χ' x.val = χ x)
+    (hnorm : ∀ t, χ' (τ t) = 1)
+    (hfull : ∃ j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ,
+      j.val.2 ≠ 0 ∧ w ∈ sLocalFinitePolePlaces j.val.1 ∧
+      1 < ‖finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)‖ ∧
+      ∀ t : T, t.val ∈ sLocalPrimaryPlaces T p → t ∈ sLocalFinitePolePlaces j.val.1)
+    (huniq : ∀ t : HeightOneSpectrum (𝓞 F), t.under (𝓞 ℚ) = v.val.under (𝓞 ℚ) → t = v.val) :
+    let s (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    let z (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      sLocalFiniteRestriction v j.val.1 u
+    let E (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+    let A := {j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ |
+      j.val.2 ≠ 0 ∧ w ∈ sLocalFinitePolePlaces j.val.1 ∧ 1 < ‖E j‖}
+    let H (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      2 + ‖s j‖
+    let R := {j ∈ A | ∀ k ∈ A, k.val.1 ≠ j.val.1 → H k ≤ H j ^ 2 → ‖1 - z j‖ < ‖1 - z k‖}
+    1 < (sLocalPrimaryPlaces (F := F) T p).card → ((fun j ↦ j.val.1) '' A).Infinite →
+    ¬ BddAbove ((fun j ↦ ‖E j‖) '' A) →
+    (¬ ∃ σ : ℂ, ∃ N : ℕ, 0 < N ∧ ∀ j ∈ A,
+      Complex.exp (N * (-(Real.log w.val.asIdeal.absNorm : ℂ) * (s j - σ))) = 1 ∧
+      z j ^ N = Complex.exp (N * (-(Real.log v.val.asIdeal.absNorm : ℂ) * (s j - σ)))) →
+    (∀ j ∈ R, ∀ k ∈ R, j.val.1 ≠ k.val.1 → H j ≤ H k → H j ^ 2 < H k ∧ ‖1 - z k‖ < ‖1 - z j‖) →
+    ((fun j ↦ j.val.1) '' R).Infinite → ¬ BddAbove ((fun j ↦ ‖1 - z j‖⁻¹) '' R) →
+    2 < Module.finrank ℚ F →
+    (¬ ∀ x : (sIdeleQuotientNorm F T).ker, χ x = 1 →
+      ∃ n : ℕ, 0 < n ∧ ∃ t : (SAdeleRing F T)ˣ, (∀ σ : InfinitePlace F, t.val.1 σ = 1) ∧
+        (∀ i : T, ‖t.val.2 i‖ = 1) ∧ x.val ^ n = QuotientGroup.mk t) →
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j ∈ R, 1 ≤ C * (1 + ‖s j‖) ^ d * ‖1 - z j‖ := by
+  have hroot : ∃ t : ℝ, ∃ N : ℕ, 0 < N ∧
+      (sLocalUniformizerPhase χ' w *
+        ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((t : ℂ) * Complex.I)) ^ N = 1 ∧
+      (sLocalUniformizerPhase χ' v *
+        ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((t : ℂ) * Complex.I)) ^ N = 1 := by
+    obtain ⟨θ, hθ⟩ := exists_fiberRelation χ'
+    obtain ⟨j, -, -, hjE, hjfull⟩ := hfull
+    have hpw : w.val.under (𝓞 ℚ) = p := ((mem_sLocalPrimaryPlaces p w.val).mp _hw).2
+    have hq (t : T) : 0 < t.val.asIdeal.absNorm := by
+      have := HeightOneSpectrum.one_lt_absNorm t.val
+      omega
+    -- the place `v` is the whole fibre over its prime: its shifted phase is a root of unity
+    obtain ⟨Nv, hNv, hv⟩ := hθ (v.val.under (𝓞 ℚ)) fun t ht ↦ huniq t ht ▸ v.property
+    rw [Finset.prod_filter, Finset.prod_eq_single v
+      (fun t _ htv ↦ ite_eq_right fun ht ↦ htv (Subtype.ext (huniq t.val ht)))
+      (fun h ↦ absurd (Finset.mem_univ v) h), ite_eq_left rfl, ← pow_mul] at hv
+    have := v.val.isPrime
+    have hev : 0 < Ideal.ramificationIdx v.val.asIdeal (𝓞 ℚ) :=
+      Ideal.ramificationIdx_pos (𝓞 ℚ) v.val.asIdeal
+    -- the fibre over `p` lies in `T`, and at the full pole every shifted phase is `q_t ^ σ`
+    have hfib (t : HeightOneSpectrum (𝓞 F)) (ht : t.under (𝓞 ℚ) = p) : t ∈ T := by
+      rw [_hT]
+      exact Finset.mem_union_right _ (_hsat (_hp₀ _hw) (ht.trans hpw.symm))
+    set σ : ℂ := (existsUnique_complexPower (j.val.1.comp τ)).exists.choose + (θ : ℂ) * Complex.I
+      with hσ
+    have hγ (t : T) (ht : t.val.under (𝓞 ℚ) = p) :
+        sLocalUniformizerPhase χ' t * ((t.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((θ : ℂ) * Complex.I) =
+          Complex.exp ((Real.log t.val.asIdeal.absNorm : ℂ) * σ) := by
+      obtain ⟨-, -, hpole, -, -⟩ := otherPrime_phaseData p χ τ _hτ χ' hlift hnorm v t u _hu j
+        (hjfull t ((mem_sLocalPrimaryPlaces p t.val).mpr ⟨t.property, ht⟩)) hjE
+      rw [natCast_cpow_neg_eq_exp (hq t)] at hpole
+      rw [eq_inv_of_mul_eq_one_left hpole, ← Complex.exp_neg,
+        Complex.cpow_def_of_ne_zero (Nat.cast_ne_zero.mpr (hq t).ne'), ← Complex.natCast_log,
+        ← Complex.exp_add, hσ]
+      congr 1
+      ring
+    have hprodexp (Tp : Finset T) (hTp : ∀ t ∈ Tp, t.val.under (𝓞 ℚ) = p) :
+        ∏ t ∈ Tp, (sLocalUniformizerPhase χ' t *
+          ((t.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((θ : ℂ) * Complex.I)) ^
+            Ideal.ramificationIdx t.val.asIdeal (𝓞 ℚ) =
+          Complex.exp (σ * (Real.log ((∏ t ∈ Tp, t.val.asIdeal.absNorm ^
+            Ideal.ramificationIdx t.val.asIdeal (𝓞 ℚ) : ℕ) : ℝ) : ℂ)) := by
+      rw [Nat.cast_prod, Real.log_prod fun t _ ↦ Nat.cast_ne_zero.mpr (pow_ne_zero _ (hq t).ne'),
+        Complex.ofReal_sum, Finset.mul_sum, Complex.exp_sum]
+      refine Finset.prod_congr rfl fun t ht ↦ ?_
+      rw [hγ t (hTp t ht), ← Complex.exp_nat_mul, Nat.cast_pow, Real.log_pow]
+      congr 1
+      push_cast
+      ring
+    obtain ⟨Np, hNp, hp⟩ := hθ p hfib
+    have hnormp := prod_absNorm_pow_ramificationIdx_eq_pow_finrank (S := T) p hfib
+    rw [hprodexp _ fun t ht ↦ (Finset.mem_filter.mp ht).2, hnormp, Nat.cast_pow, Real.log_pow,
+      ← Complex.exp_nat_mul] at hp
+    -- `q_w` is a power of `p`
+    have := w.val.isPrime
+    have hew : 0 < Ideal.ramificationIdx w.val.asIdeal (𝓞 ℚ) :=
+      Ideal.ramificationIdx_pos (𝓞 ℚ) w.val.asIdeal
+    have hdvd : w.val.asIdeal.absNorm ∣
+        Rat.HeightOneSpectrum.natGenerator p ^ Module.finrank ℚ F := by
+      rw [← hnormp]
+      exact (dvd_pow_self _ hew.ne').trans
+        (Finset.dvd_prod_of_mem _ (Finset.mem_filter.mpr ⟨Finset.mem_univ w, hpw⟩))
+    obtain ⟨m, -, hm⟩ :=
+      (Nat.dvd_prime_pow (Rat.HeightOneSpectrum.prime_natGenerator p)).mp hdvd
+    have hw' : (sLocalUniformizerPhase χ' w *
+        ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((θ : ℂ) * Complex.I)) ^
+          (Module.finrank ℚ F * Np) = 1 := by
+      rw [hγ w hpw, hm, Nat.cast_pow, Real.log_pow, ← Complex.exp_nat_mul]
+      calc Complex.exp (((Module.finrank ℚ F * Np : ℕ) : ℂ) *
+            ((((m : ℝ) * Real.log (Rat.HeightOneSpectrum.natGenerator p) : ℝ) : ℂ) * σ))
+          = Complex.exp ((Np : ℂ) * (σ * ((((Module.finrank ℚ F : ℕ) : ℝ) *
+              Real.log (Rat.HeightOneSpectrum.natGenerator p) : ℝ) : ℂ))) ^ m := by
+            rw [← Complex.exp_nat_mul]
+            congr 1
+            push_cast
+            ring
+        _ = 1 := by rw [hp, one_pow]
+    refine ⟨θ, Module.finrank ℚ F * Np * (Ideal.ramificationIdx v.val.asIdeal (𝓞 ℚ) * Nv),
+      Nat.mul_pos (Nat.mul_pos Module.finrank_pos hNp) (Nat.mul_pos hev hNv), ?_, ?_⟩
+    · rw [pow_mul, hw', one_pow]
+    · rw [mul_comm (Module.finrank ℚ F * Np), pow_mul, hv, one_pow]
+  exact sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima_of_rootOfUnityPair
+    hST _hT _hdis _hsat _hPic p _hp₀ ω hu χ _hχ _hinf τ _hτ v w _hv _hw u _hu _hind χ' hlift hnorm
+    hroot
 
 end PairStatements
 
