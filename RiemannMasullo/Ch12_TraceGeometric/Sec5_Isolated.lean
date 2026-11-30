@@ -2,6 +2,7 @@ module
 
 import Mathlib.Analysis.Analytic.Constructions
 import Mathlib.Analysis.Asymptotics.Lemmas
+import Mathlib.Analysis.Calculus.BumpFunction.Normed
 import Mathlib.Analysis.Calculus.Deriv.Slope
 import Mathlib.Analysis.Distribution.SchwartzSpace.Fourier
 import Mathlib.Analysis.InnerProductSpace.NormDet
@@ -22,6 +23,7 @@ import RiemannMasullo.AppC_LCTVS.Sec3a_part2
 import RiemannMasullo.AppC_LCTVS.Sec3b_HilbertSchmidtProduct
 import RiemannMasullo.Ch10_TraceSpectral.Sec4a
 import RiemannMasullo.Ch12_TraceGeometric.Sec5_SharpOrbitalDiagonal
+import RiemannMasullo.ForMathlib.Analysis.Complex.ExpSumUniqueness
 import RiemannMasullo.ForMathlib.Analysis.Meromorphic.VerticalStripZeros
 public import Mathlib.NumberTheory.LSeries.RiemannZeta
 public import RiemannMasullo.Ch10_TraceSpectral.Sec3_TraceClass
@@ -4486,6 +4488,256 @@ theorem spectralWidthQuotientOrthogonalLift_spec (a : ℝ) {γ s : ℝ}
       rw [hp, hi]
       exact θ.orthogonal.inner_orthogonalProjectionOnto_eq_of_mem_right (e x) u
 
+private theorem symmetricWidthDensity_exp_abs {γ : ℝ} (hγ : 0 ≤ γ) (s t : ℝ) :
+    intervalSobolevDensity (-γ) γ s t = Real.exp (2 * γ * |t|) * (1 + t ^ 2) ^ (s / 2) := by
+  unfold intervalSobolevDensity
+  congr 1
+  rcases le_total 0 t with ht | ht
+  · rw [abs_of_nonneg ht, max_eq_right]
+    exact Real.exp_le_exp.mpr (by nlinarith)
+  · rw [abs_of_nonpos ht, max_eq_left]
+    · congr 1
+      ring
+    · exact Real.exp_le_exp.mpr (by nlinarith)
+
+/-- At fixed Sobolev order the ratio of two symmetric strip densities is purely exponential. -/
+theorem symmetricWidthDensity_eq_exp_mul {β γ : ℝ} (hβ : 0 ≤ β) (hγ : 0 ≤ γ)
+    (s t : ℝ) :
+    intervalSobolevDensity (-β) β s t =
+      Real.exp (-2 * (γ - β) * |t|) * intervalSobolevDensity (-γ) γ s t := by
+  rw [symmetricWidthDensity_exp_abs hβ, symmetricWidthDensity_exp_abs hγ]
+  have harg : 2 * β * |t| = -2 * (γ - β) * |t| + 2 * γ * |t| := by ring
+  rw [harg, Real.exp_add, mul_assoc]
+
+set_option maxHeartbeats 750000 in
+open scoped ENNReal in
+/-- Transporting a function supported outside a log interval from the wide metric
+to the narrow metric reduces its norm by the exponential of the width gap. -/
+theorem norm_widthTransport_le_of_log_support {β γ s L : ℝ}
+    (hβ : 0 ≤ β) (hβγ : β ≤ γ)
+    (I : W[F; γ, s] →L[ℂ] W[F; β, s])
+    (hI : ∀ u, (I u : C[F] → ℂ) =ᵐ[ν[F; β, s]] (u : C[F] → ℂ))
+    (u : W[F; γ, s]) (f : C[F] → ℂ)
+    (hu : (u : C[F] → ℂ) =ᵐ[ν[F; γ, s]] f)
+    (hf : Function.support f ⊆ {g | L ≤ |logIdeleClassNorm F g|}) :
+    ‖I u‖ ≤ Real.exp (-(γ - β) * L) * ‖u‖ := by
+  let d (w : ℝ) (g : C[F]) : ℝ := intervalSobolevDensity (-w) w s (logIdeleClassNorm F g)
+  let outside : Set C[F] := {g | L ≤ |logIdeleClassNorm F g|}
+  let c : ℝ≥0∞ := ENNReal.ofReal (Real.exp (-2 * (γ - β) * L))
+  have hγ := hβ.trans hβγ
+  have hpos (w : ℝ) (hw : 0 ≤ w) (g : C[F]) : 0 < d w g := by
+    rw [show d w g = _ from symmetricWidthDensity_exp_abs hw s (logIdeleClassNorm F g)]
+    positivity
+  have hweight (g : C[F]) {L' : ℝ} (hg : L' ≤ |logIdeleClassNorm F g|) :
+      d β g ≤ Real.exp (-2 * (γ - β) * L') * d γ g := by
+    rw [show d β g = _ from symmetricWidthDensity_eq_exp_mul hβ hγ s (logIdeleClassNorm F g)]
+    have hmul := mul_le_mul_of_nonneg_left hg (show 0 ≤ 2 * (γ - β) by linarith)
+    exact mul_le_mul_of_nonneg_right (Real.exp_le_exp.mpr (by linarith)) (hpos γ hγ g).le
+  have ht : Continuous (logIdeleClassNorm F) :=
+    ((NNReal.continuous_coe.comp (Units.continuous_val.comp
+      (isProperMap_ideleClassNorm F).continuous))).log fun g ↦
+        ne_of_gt (NNReal.coe_pos.mpr (Units.zero_lt _))
+  have houtside : MeasurableSet outside := measurableSet_le measurable_const ht.abs.measurable
+  have hν : ν[F; β, s] ≤ ν[F; γ, s] := by
+    change (μ[F]).withDensity (fun g ↦ ENNReal.ofReal (d β g)) ≤
+      (μ[F]).withDensity (fun g ↦ ENNReal.ofReal (d γ g))
+    apply withDensity_mono
+    exact Filter.Eventually.of_forall fun g ↦ ENNReal.ofReal_le_ofReal (by
+      simpa only [mul_zero, Real.exp_zero, one_mul] using hweight g (abs_nonneg _))
+  have hdom : (ν[F; β, s]).restrict outside ≤ c • ν[F; γ, s] := by
+    have hdom' : (ν[F; β, s]).restrict outside ≤ c • (ν[F; γ, s]).restrict outside := by
+      change ((μ[F]).withDensity (fun g ↦ ENNReal.ofReal (d β g))).restrict outside ≤
+        c • ((μ[F]).withDensity (fun g ↦ ENNReal.ofReal (d γ g))).restrict outside
+      rw [restrict_withDensity houtside, restrict_withDensity houtside, ← withDensity_smul' _ _
+        (show c ≠ ∞ from ENNReal.ofReal_ne_top)]
+      apply withDensity_mono
+      filter_upwards [ae_restrict_mem houtside] with g hg
+      change ENNReal.ofReal (d β g) ≤ c * ENNReal.ofReal (d γ g)
+      rw [show c * ENNReal.ofReal (d γ g) =
+        ENNReal.ofReal (Real.exp (-2 * (γ - β) * L) * d γ g) from
+        (ENNReal.ofReal_mul (Real.exp_pos _).le).symm]
+      exact ENNReal.ofReal_le_ofReal (hweight g hg)
+    apply hdom'.trans
+    gcongr
+    exact Measure.restrict_le_self
+  have huf : (I u : C[F] → ℂ) =ᵐ[ν[F; β, s]] f :=
+    (hI u).trans ((Measure.absolutelyContinuous_of_le hν).ae_eq hu)
+  have hfm := (Lp.aestronglyMeasurable (I u)).congr huf
+  have hnorm := eLpNorm_le_of_measure_le_smul (f := f) (p := 2) hdom
+  have hroot : c ^ (1 / (2 : ℝ≥0∞)).toReal = ENNReal.ofReal (Real.exp (-(γ - β) * L)) := by
+    have hexponent : (1 / (2 : ℝ≥0∞)).toReal = (1 / 2 : ℝ) := by norm_num
+    dsimp only [c]
+    rw [hexponent, ENNReal.ofReal_rpow_of_pos (Real.exp_pos _), ← Real.exp_mul]
+    congr 2
+    ring
+  rw [eLpNorm_restrict_eq_of_support_subset hfm hf, hroot, smul_eq_mul,
+    ← eLpNorm_congr_ae huf, ← eLpNorm_congr_ae hu] at hnorm
+  have hfin : ENNReal.ofReal (Real.exp (-(γ - β) * L)) *
+      eLpNorm (u : C[F] → ℂ) 2 ν[F; γ, s] ≠ ∞ :=
+    ENNReal.mul_ne_top ENNReal.ofReal_ne_top (Lp.memLp u).eLpNorm_ne_top
+  rw [Lp.norm_def, Lp.norm_def]
+  simpa only [ENNReal.toReal_mul, ENNReal.toReal_ofReal (Real.exp_pos _).le] using
+    ENNReal.toReal_mono hfin hnorm
+
+set_option maxHeartbeats 750000 in
+/-- The exterior part of an actual ambient cutoff is exponentially small in the
+narrow metric. -/
+theorem norm_widthTransport_modulatedCutoff_complement_le {β γ s R ε L : ℝ}
+    (hβ : 0 ≤ β) (hβγ : β ≤ γ)
+    (I : W[F; γ, s] →L[ℂ] W[F; β, s])
+    (hI : ∀ u, (I u : C[F] → ℂ) =ᵐ[ν[F; β, s]] (u : C[F] → ℂ))
+    {ρ : C[F] → ℝ} (hρ : IsModulatedCutoff m[F] R ε ρ)
+    (hplateau : ∀ g, |logIdeleClassNorm F g| ≤ L → ρ g = 1)
+    (u : W[F; γ, s]) :
+    ‖I ((1 - modulatedCutoffOperator m[F] ν[F; γ, s] hρ) u)‖ ≤
+      Real.exp (-(γ - β) * L) * ‖u‖ := by
+  let P := modulatedCutoffOperator m[F] ν[F; γ, s] hρ
+  let f : C[F] → ℂ := fun g ↦ (1 - (ρ g : ℂ)) * u g
+  have hrep : ((u - P u : W[F; γ, s]) : C[F] → ℂ) =ᵐ[ν[F; γ, s]] f := by
+    filter_upwards [Lp.coeFn_sub u (P u), modulatedCutoffOperator_apply m[F] ν[F; γ, s] hρ u]
+      with g hsub hP
+    change (u - P u : W[F; γ, s]) g = u g - (P u) g at hsub
+    change (P u) g = (ρ g : ℂ) * u g at hP
+    rw [hsub, hP]
+    dsimp [f]
+    ring
+  have hsupport : Function.support f ⊆ {g | L ≤ |logIdeleClassNorm F g|} := by
+    intro g hg
+    by_contra h
+    have hlt : |logIdeleClassNorm F g| < L := lt_of_not_ge h
+    apply hg
+    simp [f, hplateau g hlt.le]
+  have hnorm : ‖u - P u‖ ≤ ‖u‖ := by
+    apply Lp.norm_le_norm_of_ae_le
+    filter_upwards [hrep] with g hg
+    have hle : ρ g ≤ 1 := (le_abs_self (ρ g)).trans (hρ.abs_le_one g)
+    have hsymbol : ‖(1 : ℂ) - (ρ g : ℂ)‖ ≤ 1 := by
+      rw [show (1 : ℂ) - (ρ g : ℂ) = ((1 - ρ g : ℝ) : ℂ) by simp,
+        Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (sub_nonneg.mpr hle)]
+      linarith [hρ.nonneg g]
+    rw [hg]
+    change ‖(1 - (ρ g : ℂ)) * u g‖ ≤ ‖u g‖
+    rw [norm_mul]
+    exact mul_le_of_le_one_left (norm_nonneg _) hsymbol
+  change ‖I ((1 - P) u)‖ ≤ _
+  rw [sub_apply, one_apply_eq_self]
+  exact (norm_widthTransport_le_of_log_support hβ hβγ I hI (u - P u) f hrep hsupport).trans
+    (mul_le_mul_of_nonneg_left hnorm (Real.exp_pos _).le)
+
+set_option maxHeartbeats 750000 in
+/-- The transported quotient aperture defect factors through its ambient weighted multiplier. -/
+theorem spectralWidthQuotient_transport_aperture_complement
+    (a : ℝ) {β γ s : ℝ} (hβ : 0 ≤ β) (hγ : 0 ≤ γ) (hs : 0 ≤ s)
+    (I : W[F; γ, s] →L[ℂ] W[F; β, s])
+    (J : Q[F; a, hγ, hs] →L[ℂ] Q[F; a, hβ, hs])
+    (hJ : ∀ u, J (Θ[F; a, hγ, hs].mkQ u) = Θ[F; a, hβ, hs].mkQ (I u))
+    (P : W[F; γ, s] →L[ℂ] W[F; γ, s]) :
+    let i := spectralWidthQuotientOrthogonalLift (F := F) a hγ hs
+    let q := Θ[F; a, hβ, hs].mkQL
+    J.comp (1 - i.adjoint.comp (P.comp i)) = q.comp (I.comp ((1 - P).comp i)) := by
+  intro i q
+  have hi : ∀ x, ‖i x‖ = ‖x‖ := (spectralWidthQuotientOrthogonalLift_spec a hγ hs).1
+  have hleft : i.adjoint.comp i = 1 := (i.norm_map_iff_adjoint_comp_self).mp hi
+  have hJ' (u : W[F; γ, s]) : J (i.adjoint u) = q (I u) := by
+    rw [show i.adjoint = Θ[F; a, hγ, hs].mkQL from
+      (spectralWidthQuotientOrthogonalLift_spec a hγ hs).2]
+    exact hJ u
+  apply ContinuousLinearMap.ext
+  intro x
+  have hix : i.adjoint (i x) = x := by
+    simpa only [ContinuousLinearMap.comp_apply, one_apply_eq_self] using DFunLike.congr_fun hleft x
+  change J (x - i.adjoint (P (i x))) = q (I (i x - P (i x)))
+  calc
+    _ = J (i.adjoint (i x - P (i x))) := congrArg J (by rw [map_sub, hix])
+    _ = _ := hJ' _
+
+set_option maxHeartbeats 750000 in
+/-- In fixed wide and narrow Sobolev metrics, the actual output aperture defect
+decays in the narrow operator norm over any symmetric log plateau. -/
+theorem norm_spectralWidthQuotient_transport_modulatedAperture_complement_le
+    (a : ℝ) {β γ s R ε L : ℝ} (hβ : 0 ≤ β) (hβγ : β ≤ γ) (hs : 0 ≤ s)
+    (I : W[F; γ, s] →L[ℂ] W[F; β, s])
+    (J : Q[F; a, hβ.trans hβγ, hs] →L[ℂ] Q[F; a, hβ, hs])
+    (hI : ∀ u, (I u : C[F] → ℂ) =ᵐ[ν[F; β, s]] (u : C[F] → ℂ))
+    (hJ : ∀ u, J (Θ[F; a, hβ.trans hβγ, hs].mkQ u) = Θ[F; a, hβ, hs].mkQ (I u))
+    {ρ : C[F] → ℝ} (hρ : IsModulatedCutoff m[F] R ε ρ)
+    (hplateau : ∀ g, |logIdeleClassNorm F g| ≤ L → ρ g = 1) :
+    let i := spectralWidthQuotientOrthogonalLift (F := F) a (hβ.trans hβγ) hs
+    let P := modulatedCutoffOperator m[F] ν[F; γ, s] hρ
+    ‖J.comp (1 - i.adjoint.comp (P.comp i))‖ ≤ Real.exp (-(γ - β) * L) := by
+  intro i P
+  let q := Θ[F; a, hβ, hs].mkQL
+  have hfactor : J.comp (1 - i.adjoint.comp (P.comp i)) =
+      q.comp (I.comp ((1 - P).comp i)) :=
+    spectralWidthQuotient_transport_aperture_complement a hβ (hβ.trans hβγ) hs I J hJ P
+  rw [hfactor]
+  apply ContinuousLinearMap.opNorm_le_bound _ (Real.exp_pos _).le
+  intro x
+  change ‖q (I ((1 - P) (i x)))‖ ≤ _
+  calc
+    _ ≤ ‖I ((1 - P) (i x))‖ := Submodule.Quotient.norm_mk_le _ _
+    _ ≤ Real.exp (-(γ - β) * L) * ‖i x‖ :=
+      norm_widthTransport_modulatedCutoff_complement_le hβ hβγ I hI hρ hplateau (i x)
+    _ = _ := congrArg (_ * ·) ((spectralWidthQuotientOrthogonalLift_spec a (hβ.trans hβγ) hs).1 x)
+
+set_option maxHeartbeats 750000 in
+/-- The standard interval in the definition of the modulated cutoff provides an
+explicit logarithmic plateau for the narrow operator norm bound. -/
+theorem norm_spectralWidthQuotient_transport_modulatedAperture_complement_log_le
+    (a : ℝ) {β γ s R ε : ℝ} (hβ : 0 ≤ β) (hβγ : β ≤ γ) (hs : 0 ≤ s)
+    (I : W[F; γ, s] →L[ℂ] W[F; β, s])
+    (J : Q[F; a, hβ.trans hβγ, hs] →L[ℂ] Q[F; a, hβ, hs])
+    (hI : ∀ u, (I u : C[F] → ℂ) =ᵐ[ν[F; β, s]] (u : C[F] → ℂ))
+    (hJ : ∀ u, J (Θ[F; a, hβ.trans hβγ, hs].mkQ u) = Θ[F; a, hβ, hs].mkQ (I u))
+    {ρ : C[F] → ℝ} (hρ : IsModulatedCutoff m[F] R ε ρ)
+    (hband : R⁻¹ + ε < R - ε) :
+    let i := spectralWidthQuotientOrthogonalLift (F := F) a (hβ.trans hβγ) hs
+    let P := modulatedCutoffOperator m[F] ν[F; γ, s] hρ
+    let L := min (Real.log (R - ε)) (-Real.log (R⁻¹ + ε))
+    ‖J.comp (1 - i.adjoint.comp (P.comp i))‖ ≤ Real.exp (-(γ - β) * L) := by
+  intro i P L
+  have hplateau (g : C[F]) (hg : |logIdeleClassNorm F g| ≤ L) : ρ g = 1 := by
+    have hleft : 0 < R⁻¹ + ε := add_pos (inv_pos.mpr hρ.radius_pos) hρ.width_pos
+    have hright : 0 < R - ε := hleft.trans hband
+    have hgpos : 0 < ((ideleClassNorm F g).val : ℝ) := NNReal.coe_pos.mpr (Units.zero_lt _)
+    have hlower : Real.log (R⁻¹ + ε) ≤ -L := by
+      simpa only [neg_neg] using neg_le_neg (min_le_right (Real.log (R - ε)) (-Real.log (R⁻¹ + ε)))
+    apply hρ.eq_one
+    change ((ideleClassNorm F g).val : ℝ) ∈ Icc (R⁻¹ + ε) (R - ε)
+    exact ⟨(Real.log_le_log_iff hleft hgpos).mp (hlower.trans (abs_le.mp hg).1),
+      (Real.log_le_log_iff hgpos hright).mp ((abs_le.mp hg).2.trans (min_le_left _ _))⟩
+  exact norm_spectralWidthQuotient_transport_modulatedAperture_complement_le
+    (F := F) (L := L) a hβ hβγ hs I J hI hJ hρ hplateau
+
+set_option maxHeartbeats 750000 in
+/-- The wide aperture can reintroduce narrow-admitted components on the narrowing
+kernel only at the logarithmic attenuation rate. -/
+theorem norm_spectralWidthQuotient_transport_modulatedAperture_le_of_mem_ker
+    (a : ℝ) {β γ s R ε : ℝ} (hβ : 0 ≤ β) (hβγ : β ≤ γ) (hs : 0 ≤ s)
+    (I : W[F; γ, s] →L[ℂ] W[F; β, s])
+    (J : Q[F; a, hβ.trans hβγ, hs] →L[ℂ] Q[F; a, hβ, hs])
+    (hI : ∀ u, (I u : C[F] → ℂ) =ᵐ[ν[F; β, s]] (u : C[F] → ℂ))
+    (hJ : ∀ u, J (Θ[F; a, hβ.trans hβγ, hs].mkQ u) = Θ[F; a, hβ, hs].mkQ (I u))
+    {ρ : C[F] → ℝ} (hρ : IsModulatedCutoff m[F] R ε ρ)
+    (hband : R⁻¹ + ε < R - ε) :
+    let i := spectralWidthQuotientOrthogonalLift (F := F) a (hβ.trans hβγ) hs
+    let P := modulatedCutoffOperator m[F] ν[F; γ, s] hρ
+    let M := i.adjoint.comp (P.comp i)
+    let L := min (Real.log (R - ε)) (-Real.log (R⁻¹ + ε))
+    ∀ x ∈ J.ker, ‖J (M x)‖ ≤ Real.exp (-(γ - β) * L) * ‖x‖ := by
+  intro i P M L x hx
+  have hzero : J x = 0 := hx
+  have hnorm : ‖J.comp (1 - M)‖ ≤ Real.exp (-(γ - β) * L) :=
+    norm_spectralWidthQuotient_transport_modulatedAperture_complement_log_le
+      (F := F) a hβ hβγ hs I J hI hJ hρ hband
+  have herror : (J.comp (1 - M)) x = -J (M x) := by
+    change J (x - M x) = _
+    rw [map_sub, hzero, zero_sub]
+  calc
+    ‖J (M x)‖ = ‖(J.comp (1 - M)) x‖ := by rw [herror, norm_neg]
+    _ ≤ ‖J.comp (1 - M)‖ * ‖x‖ := (J.comp (1 - M)).le_opNorm x
+    _ ≤ _ := mul_le_mul_of_nonneg_right hnorm (norm_nonneg _)
+
 open Filter in
 open scoped Topology in
 /-- Exhausting weighted spatial multipliers compress to contractions on the
@@ -7304,6 +7556,345 @@ theorem hasSum_exteriorDivisor_fixed_type_of_wideMellinRows
       Int.toNat_of_nonneg z.property.1.le]
   simpa only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, hcast]
     using hasSum_fintype (fun _ : Fin (D z.val).toNat ↦ sample z)
+
+local notation "fixedCharacterDivisor(" χ ", " z ")" =>
+  MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) χ) univ z
+local notation "fixedCharacterSites(" χ ", " P ")" =>
+  {z : ℂ // 0 < fixedCharacterDivisor(χ, z) ∧ P z}
+
+set_option maxHeartbeats 2000000 in
+open Filter in
+open scoped Topology ContDiff in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. For a fixed character, radial tests
+supported above norm one detect every selected zero via translations on a half-line. -/
+theorem isEmpty_fixedCharacterSelectedZeros_of_aboveOne_weighted_radial_hasSum
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual C[F]) (hχ : ∀ t, χ (τ t) = 1) (P : ℂ → Prop)
+    (weight : fixedCharacterSites(χ, P) → ℂ) (hweight : ∀ z, weight z ≠ 0)
+    (hT : ∀ H : ℝ → ℂ, ContDiff ℝ (∞) H → HasCompactSupport H →
+      (∀ x : ℝ, x ≤ 1 / 4 → H x = 0) →
+      HasSum (fun z : fixedCharacterSites(χ, P) ↦ weight z *
+        ∫ x : ℝ, H x * Complex.exp ((z.val - 1 / 2) * (x : ℂ))) 0) :
+    IsEmpty fixedCharacterSites(χ, P) := by
+  classical
+  by_contra hne
+  obtain ⟨z₀⟩ := not_isEmpty_iff.mp hne
+  let w (z : fixedCharacterSites(χ, P)) : ℂ := z.val - 1 / 2
+  let β : ContDiffBump (1 / 2 : ℝ) := ⟨1 / 8, 1 / 4, by norm_num, by norm_num⟩
+  let H₀ : ℝ → ℂ := fun x ↦ (β x : ℂ) * Complex.exp (-(w z₀ * x))
+  have hH₀ : ContDiff ℝ (∞) H₀ :=
+    (Complex.ofRealCLM.contDiff.comp β.contDiff).mul
+      (Complex.contDiff_exp.comp (contDiff_const.mul Complex.ofRealCLM.contDiff).neg)
+  have hH₀c : HasCompactSupport H₀ :=
+    (β.hasCompactSupport.comp_left Complex.ofReal_zero).mul_right
+  have hH₀left (x : ℝ) (hx : x ≤ 1 / 4) : H₀ x = 0 := by
+    have hβ : β x = 0 := β.zero_of_le_dist (by
+      rw [Real.dist_eq, abs_of_neg (by linarith)]
+      change (1 / 4 : ℝ) ≤ _
+      linarith)
+    simp [H₀, hβ]
+  let K (z : ℂ) : ℂ := ∫ x : ℝ, H₀ x * Complex.exp (z * (x : ℂ))
+  let b (z : fixedCharacterSites(χ, P)) : ℂ := weight z * K (w z)
+  have hshift (y : ℝ) (z : ℂ) :
+      (∫ x : ℝ, H₀ (x - y) * Complex.exp (z * (x : ℂ))) =
+        K z * Complex.exp (z * (y : ℂ)) := by
+    calc
+      _ = ∫ x : ℝ, H₀ (x - y) * Complex.exp (z * (((x - y : ℝ) : ℂ) + y)) := by
+        congr 1
+        funext x
+        push_cast
+        ring_nf
+      _ = ∫ x : ℝ, H₀ x * Complex.exp (z * (x + y)) :=
+        integral_sub_right_eq_self (μ := volume)
+          (fun x : ℝ ↦ H₀ x * Complex.exp (z * (x + y))) y
+      _ = _ := by
+        change _ = (∫ x : ℝ, H₀ x * Complex.exp (z * (x : ℂ))) *
+          Complex.exp (z * (y : ℂ))
+        rw [← integral_mul_const]
+        congr 1
+        funext x
+        rw [mul_add, Complex.exp_add]
+        exact (mul_assoc (H₀ x) _ _).symm
+  have hsum (y : ℝ) (hy : 0 ≤ y) :
+      HasSum (fun z : fixedCharacterSites(χ, P) ↦ b z * Complex.exp (w z * (y : ℂ))) 0 := by
+    have h := hT (fun x ↦ H₀ (x - y)) (hH₀.comp (contDiff_id.sub contDiff_const))
+      (hH₀c.comp_homeomorph (Homeomorph.subRight y))
+      (fun x hx ↦ hH₀left _ (by linarith))
+    have ht : (fun z : fixedCharacterSites(χ, P) ↦ weight z *
+        ∫ x : ℝ, H₀ (x - y) * Complex.exp ((z.val - 1 / 2) * (x : ℂ))) =
+        fun z ↦ b z * Complex.exp (w z * (y : ℂ)) := by
+      funext z
+      change weight z * (∫ x : ℝ, H₀ (x - y) * Complex.exp (w z * (x : ℂ))) =
+        (weight z * K (w z)) * Complex.exp (w z * (y : ℂ))
+      rw [hshift, mul_assoc]
+    exact ht ▸ h
+  have hw : Injective w := fun j k h ↦ Subtype.ext (sub_left_inj.mp h)
+  have hdisc (z : ℂ) : ∀ᶠ u in 𝓝[≠] z, u ∉ Set.range w := by
+    have hdiv := (MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) χ)
+      univ).eq_zero_codiscreteWithin
+    have hz := (mem_codiscreteWithin_iff_forall_mem_nhdsNE.mp hdiv)
+      (z + 1 / 2) (mem_univ _)
+    rw [compl_univ, union_empty] at hz
+    have ht : Tendsto (fun u : ℂ ↦ u + 1 / 2) (𝓝[≠] z) (𝓝[≠] (z + 1 / 2)) := by
+      refine tendsto_nhdsWithin_iff.mpr ⟨?_, ?_⟩
+      · exact ((continuous_id.add continuous_const).tendsto z).mono_left nhdsWithin_le_nhds
+      · filter_upwards [self_mem_nhdsWithin] with u hu
+        exact fun h' ↦ hu (add_right_cancel h')
+    filter_upwards [ht.eventually hz] with u hu
+    rintro ⟨j, rfl⟩
+    change fixedCharacterDivisor(χ, w j + 1 / 2) = 0 at hu
+    have hj := j.property.1
+    change fixedCharacterDivisor(χ, j.val) > 0 at hj
+    rw [show w j + 1 / 2 = j.val by exact sub_add_cancel _ _] at hu
+    exact hj.ne' hu
+  have hempty : IsEmpty
+      {z : {χ' : PontryaginDual C[F] // ∀ t : ℝ≥0ˣ, χ' (τ t) = 1} × ℂ //
+        0 < fixedCharacterDivisor(z.1.val, z.2) ∧ (1 / 2 : ℝ) ≤ |z.2.re - 1 / 2|} :=
+    (hasSum_exteriorZeros_iff_isEmpty τ hτ (1 / 2 : ℝ)).mp
+      (fun φ _ ↦ traceFormula_exteriorZeros_of_half_le τ φ le_rfl)
+  have hre (z : fixedCharacterSites(χ, P)) : (w z).re ≤ 1 / 2 := by
+    change (z.val - 1 / 2).re ≤ 1 / 2
+    rw [Complex.sub_re]
+    norm_num
+    have hz : |z.val.re - 1 / 2| < (1 / 2 : ℝ) :=
+      lt_of_not_ge (fun h ↦ @IsEmpty.false _ hempty
+        ⟨(⟨χ, hχ⟩, z.val), z.property.1, h⟩)
+    linarith only [(abs_lt.mp hz).2]
+  have hb : Summable b := by
+    simpa using (hsum 0 le_rfl).summable
+  have hzero := eq_zero_of_hasSum_exp_eq_zero w b hw hdisc hre hb hsum z₀
+  have hK : K (w z₀) = ((∫ x, β x : ℝ) : ℂ) := by
+    rw [← integral_complex_ofReal]
+    refine integral_congr_ae (Filter.Eventually.of_forall fun x ↦ ?_)
+    change (β x : ℂ) * Complex.exp (-(w z₀ * x)) * Complex.exp (w z₀ * x) = (β x : ℂ)
+    rw [mul_assoc, ← Complex.exp_add, neg_add_cancel, Complex.exp_zero, mul_one]
+  exact mul_ne_zero (hweight z₀)
+    (by rw [hK]; exact Complex.ofReal_ne_zero.mpr β.integral_pos.ne') hzero
+
+open scoped ContDiff in
+/-- An inverse-character logarithmic probe is a positive-time Bruhat test,
+and its fixed-character Mellin transform is the radial transform times the
+Tamagawa volume of the norm-one classes. -/
+private theorem exists_aboveOne_characterNormTest_mellin
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (η : PontryaginDual (ideleClassNorm F).ker)
+    (hτχ : ∀ t, χ η (τ t) = 1)
+    (H : ℝ → ℂ) (hH : ContDiff ℝ (∞) H) (hHc : HasCompactSupport H)
+    (hH₀ : ∀ x : ℝ, x ≤ 1 / 4 → H x = 0) :
+    ∃ φ : BruhatCompactSupport C[F],
+      (∀ g : C[F], Real.log (((ideleClassNorm F g).val : ℝ≥0) : ℝ) ≤ 1 / 4 → φ.val g = 0) ∧
+      ∀ z : ℂ, modulatedFourierMellin (m[F]) univ
+        ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+        (ideleClassNormTwist (χ η) z) =
+          (((normOneIdeleClassTamagawaMeasure F) univ).toReal : ℂ) *
+            ∫ t : ℝ, H t * Complex.exp (z * (t : ℂ)) := by
+  obtain ⟨φ, hφ⟩ := exists_characterNormTest (F := F) (χ η)⁻¹ H hH hHc
+  refine ⟨φ, fun g hg ↦ by rw [hφ g, hH₀ _ hg, mul_zero], ?_⟩
+  obtain ⟨Φ, _, hΦ, _, hmellin⟩ := exists_spectralConvolution_radialProfile
+    (1 / 2) (by norm_num : 0 ≤ (1 / 2 : ℝ)) (by norm_num : 0 ≤ (3 : ℝ))
+    τ hτ χ hχ η hτχ φ
+  let V : ℂ := ((normOneIdeleClassTamagawaMeasure F) univ).toReal
+  have hprofile (t : ℝ) : Φ t = V * H t := by
+    rw [hΦ t]
+    change (∫ u : (ideleClassNorm F).ker,
+      φ.val (widthRadialClass τ t * (u : C[F])) * (χ η (u : C[F]) : ℂ)
+        ∂normOneIdeleClassTamagawaMeasure F) = _
+    calc
+      _ = ∫ _ : (ideleClassNorm F).ker, H t ∂normOneIdeleClassTamagawaMeasure F := by
+        refine integral_congr_ae (Filter.Eventually.of_forall fun u ↦ ?_)
+        have hχrad : χ η (widthRadialClass τ t) = 1 := hτχ _
+        have hχu : χ η (widthRadialClass τ t * (u : C[F])) = χ η (u : C[F]) := by
+          rw [map_mul, hχrad, one_mul]
+        change φ.val (widthRadialClass τ t * (u : C[F])) *
+          (χ η (u : C[F]) : ℂ) = H t
+        rw [hφ, log_norm_widthRadialClass_mul_normOne τ hτ t u]
+        change (((χ η (widthRadialClass τ t * (u : C[F])))⁻¹ : Circle) : ℂ) *
+          H t * (χ η (u : C[F]) : ℂ) = H t
+        rw [hχu, Circle.coe_inv, mul_right_comm, inv_mul_cancel₀ (Circle.coe_ne_zero _), one_mul]
+      _ = _ := by simp only [integral_const, measureReal_def, Complex.real_smul, V]
+  intro z
+  rw [hmellin z]
+  simp_rw [hprofile, mul_assoc]
+  exact integral_const_mul _ _
+
+private theorem normOneClassVolume_complex_ne_zero :
+    (((normOneIdeleClassTamagawaMeasure F) univ).toReal : ℂ) ≠ 0 := by
+  have hvol := normOneIdeleClassTamagawaMeasure_volume (F := F)
+  have hzero : normOneIdeleClassTamagawaMeasure F univ ≠ 0 := by
+    rw [hvol, ne_eq, ENNReal.ofReal_eq_zero, not_le]
+    have := NumberField.Units.regulator_pos F
+    have := NumberField.classNumber_pos F
+    have := NumberField.Units.torsionOrder_pos F
+    have : (0 : ℝ) < Real.sqrt (Int.natAbs (NumberField.discr F) : ℝ) :=
+      Real.sqrt_pos.mpr (by exact_mod_cast Int.natAbs_pos.mpr (NumberField.discr_ne_zero F))
+    positivity
+  have hfinite : normOneIdeleClassTamagawaMeasure F univ ≠ ⊤ := by
+    rw [hvol]
+    exact ENNReal.ofReal_ne_top
+  exact Complex.ofReal_ne_zero.mpr (ENNReal.toReal_ne_zero.mpr ⟨hzero, hfinite⟩)
+
+open Filter in
+open scoped Topology in
+/-- If the actual aperture limits of the one-sided probes vanish, the normalized
+Hecke type has no zero on or outside the target strip. The predicate on the
+trace net can be instantiated with the aperture operator identity. -/
+theorem isEmpty_fixedCharacterExterior_of_aboveOne_aperture_limits
+    {ι : Type*} (l : Filter ι) [NeBot l]
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (ω : PontryaginDual (ideleClassNorm F).ker)
+    (hτχ : ∀ t, χ ω (τ t) = 1) (α : ℝ)
+    (Actual : BruhatCompactSupport C[F] → (ι → ℂ) → Prop) :
+    let D : ℂ → ℤ := MeromorphicOn.divisor (continuedCompletedHeckeL (χ ω)) univ
+    let Z := {z : ℂ // 0 < D z ∧ α ≤ |z.re - 1 / 2|}
+    let aboveOne (φ : BruhatCompactSupport C[F]) :=
+      ∀ g : C[F], Real.log (((ideleClassNorm F g).val : ℝ≥0) : ℝ) ≤ 1 / 4 → φ.val g = 0
+    (∀ φ : BruhatCompactSupport C[F], aboveOne φ →
+      ∃ (S : ℂ) (tr : ι → ℂ),
+        Actual φ tr ∧
+        HasSum (fun z : Z ↦ (D z.val : ℂ) *
+          modulatedFourierMellin (m[F]) univ
+            ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+            (ideleClassNormTwist (χ ω) (z.val - 1 / 2))) S ∧ Tendsto tr l (𝓝 S)) →
+    (∀ φ : BruhatCompactSupport C[F], aboveOne φ →
+      ∀ tr : ι → ℂ, Actual φ tr → Tendsto tr l (𝓝 0)) →
+    IsEmpty Z := by
+  intro D Z aboveOne htrace hzero
+  let V : ℂ := ((normOneIdeleClassTamagawaMeasure F) univ).toReal
+  have hV : V ≠ 0 := normOneClassVolume_complex_ne_zero (F := F)
+  refine isEmpty_fixedCharacterSelectedZeros_of_aboveOne_weighted_radial_hasSum τ hτ
+    (χ ω) hτχ (fun z ↦ α ≤ |z.re - 1 / 2|)
+    (fun z ↦ (D z.val : ℂ) * V)
+    (fun z ↦ mul_ne_zero (Int.cast_ne_zero.mpr z.property.1.ne') hV) ?_
+  intro H hH hHc hH₀
+  obtain ⟨φ, hφ, hmellin⟩ := exists_aboveOne_characterNormTest_mellin τ hτ χ hχ ω hτχ
+    H hH hHc hH₀
+  obtain ⟨S, tr, hactual, hsum, hlim⟩ := htrace φ hφ
+  have hS : S = 0 := tendsto_nhds_unique hlim (hzero φ hφ tr hactual)
+  rw [hS] at hsum
+  refine hsum.congr_fun fun z ↦ ?_
+  rw [hmellin (z.val - 1 / 2), mul_assoc]
+
+/-- A character trivial on the norm section is the normalized lift of its
+restriction to the norm-one classes. -/
+private theorem normalizedHecke_eq_basepointLift
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (hχτ : ∀ ω t, χ ω (τ t) = 1)
+    (ψ : PontryaginDual C[F]) (hψτ : ∀ t, ψ (τ t) = 1) :
+    χ (ψ.comp ⟨(ideleClassNorm F).ker.subtype, continuous_subtype_val⟩) = ψ := by
+  let restriction : (ideleClassNorm F).ker →ₜ* C[F] :=
+    ⟨(ideleClassNorm F).ker.subtype, continuous_subtype_val⟩
+  let ω := ψ.comp restriction
+  change χ ω = ψ
+  ext g : 1
+  let u : (ideleClassNorm F).ker :=
+    ⟨g / τ (ideleClassNorm F g), by
+      change ideleClassNorm F (g / τ (ideleClassNorm F g)) = 1
+      rw [map_div, hτ, div_self']⟩
+  have hnorm (η : PontryaginDual C[F]) (hη : ∀ t, η (τ t) = 1) :
+      η (u : C[F]) = η g := by
+    change η (g / τ (ideleClassNorm F g)) = η g
+    rw [map_div, hη, div_one]
+  have hres : χ ω (u : C[F]) = ψ (u : C[F]) := DFunLike.congr_fun (hχ ω) u
+  exact (hnorm (χ ω) (hχτ ω)).symm.trans (hres.trans (hnorm ψ hψτ))
+
+/-- The fixed-type exterior emptiness conclusions imply the exterior-zero
+identity of Theorem 12.5.1.1, pp. 519–520. Widths at least one half are covered
+by the established localization of the completed Hecke zeros. -/
+theorem traceFormula_exteriorZeros_of_fixed_type_isEmpty
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (hχτ : ∀ ω t, χ ω (τ t) = 1)
+    (φ : BruhatCompactSupport C[F]) {α : ℝ} (hα : 0 < α)
+    (hNarrow : 0 < α → α < (1 / 2 : ℝ) →
+      ∀ ω : PontryaginDual (ideleClassNorm F).ker, IsEmpty
+        {z : ℂ // 0 < MeromorphicOn.divisor (continuedCompletedHeckeL (χ ω)) univ z ∧
+          α ≤ |z.re - 1 / 2|}) :
+    let Z := {z : {ψ : PontryaginDual C[F] // ∀ t : ℝ≥0ˣ, ψ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.1.val) univ z.2 ∧
+        α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.val.1.val) univ z.val.2 : ℂ) *
+        modulatedFourierMellin (m[F]) univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  intro Z
+  by_cases hwide : (1 / 2 : ℝ) ≤ α
+  · exact traceFormula_exteriorZeros_of_half_le τ φ hwide
+  let restriction : (ideleClassNorm F).ker →ₜ* C[F] :=
+    ⟨(ideleClassNorm F).ker.subtype, continuous_subtype_val⟩
+  let : IsEmpty Z := ⟨fun z ↦ by
+    let ψ := z.val.1.val
+    let ω := ψ.comp restriction
+    have hψ : χ ω = ψ :=
+      normalizedHecke_eq_basepointLift τ hτ χ hχ hχτ ψ z.val.1.property
+    have hz : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL (χ ω)) univ z.val.2 ∧
+        α ≤ |z.val.2.re - 1 / 2| := by
+      rw [hψ]
+      exact z.property
+    exact @IsEmpty.false _ (hNarrow hα (lt_of_not_ge hwide) ω) ⟨z.val.2, hz⟩⟩
+  exact hasSum_empty
+
+set_option maxHeartbeats 6500000 in
+open Filter in
+open scoped Topology in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. At a positive width below one half,
+vanishing of the actual cofinal aperture traces for the tests separated from
+norm one on the positive side implies the full exterior-zero identity.
+Reconstruction: This isolates the required vanishing for the actual cofinal
+cutoffs from the local-to-global comparison on p. 520. -/
+theorem traceFormula_exteriorZeros_of_modulatedAperture_zero_limit
+    {ι : Type*} [Preorder ι] [IsDirectedOrder ι] [Nonempty ι]
+    {α : ℝ} (hα : 0 < α) (hαwide : α < (1 / 2 : ℝ))
+    (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ))
+    (width : ι → ℝ) (hwidth : Monotone width) (hpos : ∀ i, 0 ≤ width i)
+    (hlt : ∀ i, width i < α) (hcofinal : ∀ b < α, ∃ i, b < width i)
+    (I : ∀ i, W[F; (1 / 2 : ℝ), 3] →L[ℂ] W[F; width i, 3])
+    (J : ∀ i, Q[F; (1 / 2 : ℝ), hb, hs] →L[ℂ] Q[F; (1 / 2 : ℝ), hpos i, hs])
+    (hI : ∀ i x, (I i x : C[F] → ℂ) =ᵐ[ν[F; width i, 3]] (x : C[F] → ℂ))
+    (hJ : ∀ i x, J i (Θ[F; (1 / 2 : ℝ), hb, hs].mkQ x) =
+      Θ[F; (1 / 2 : ℝ), hpos i, hs].mkQ (I i x))
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (hχτ : ∀ ω t, χ ω (τ t) = 1)
+    (ε : ℝ → ℝ) (ρ : ℝ → C[F] → ℝ)
+    (hε : Tendsto (fun R ↦ ε R * R) atTop (𝓝 0))
+    (hρ : ∀ᶠ R in atTop, IsModulatedCutoff m[F] R (ε R) (ρ R) ∧
+      0 < R⁻¹ + ε R ∧ R⁻¹ + ε R < R - ε R)
+    (φ : BruhatCompactSupport C[F]) :
+    let lift := spectralWidthQuotientOrthogonalLift (F := F) (1 / 2) hb hs
+    let Actual (ω : PontryaginDual (ideleClassNorm F).ker)
+        (ψ : BruhatCompactSupport C[F]) (tr : ι × ℝ → ℂ) :=
+      ∀ i R (hcut : IsModulatedCutoff m[F] R (ε R) (ρ R)),
+        ∃ B : nuclearEndomorphisms W[F; (1 / 2 : ℝ), 3],
+          let K := spectralWidthFixedTypeKernel (1 / 2) (hpos i) hb hs (J i) ω
+          let C := spectralConvolution (F := F) (1 / 2) (neg_le_self hb) hs ψ
+          B.val = modulatedCutoffOperator m[F] ν[F; (1 / 2 : ℝ), 3] hcut *
+            lift.comp ((C * K.starProjection).comp lift.adjoint) ∧
+          tr (i, R) = hilbertTrace B
+    (∀ ω (ψ : BruhatCompactSupport C[F]),
+      (∀ g : C[F], Real.log (((ideleClassNorm F g).val : ℝ≥0) : ℝ) ≤ 1 / 4 → ψ.val g = 0) →
+      ∀ tr : ι × ℝ → ℂ, Actual ω ψ tr → Tendsto tr (atTop ×ˢ atTop) (𝓝 0)) →
+    let Z := {z : {ψ : PontryaginDual C[F] // ∀ t : ℝ≥0ˣ, ψ (τ t) = 1} × ℂ //
+      0 < fixedCharacterDivisor(z.1.val, z.2) ∧ α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦ (fixedCharacterDivisor(z.val.1.val, z.val.2) : ℂ) *
+      modulatedFourierMellin (m[F]) univ
+        ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+        (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  intro lift Actual hzero
+  apply traceFormula_exteriorZeros_of_fixed_type_isEmpty τ hτ χ hχ hχτ φ hα
+  intro _ _ ω
+  apply isEmpty_fixedCharacterExterior_of_aboveOne_aperture_limits
+    (atTop ×ˢ atTop) τ hτ χ hχ ω (hχτ ω) α (Actual ω) ?_ (hzero ω)
+  intro ψ hψ
+  obtain ⟨S, tr, hjets, hactual, hlim⟩ :=
+    exists_modulatedAperture_exteriorMellinRows_trace_tendsto (1 / 2) hαwide hb hs
+      width hwidth hpos hlt hcofinal I J hI hJ τ hτ χ hχ ω (hχτ ω) ψ
+      (fun g hg ↦ hψ g (hg.trans (by norm_num))) ε ρ hε hρ
+  exact ⟨S, tr, hactual, hasSum_exteriorDivisor_fixed_type_of_wideMellinRows τ hτ χ ω
+    (hχτ ω) ψ α hjets, hlim⟩
 
 end LaplaceJetBlock
 
