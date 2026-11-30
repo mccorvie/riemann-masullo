@@ -18,16 +18,20 @@ import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import Mathlib.NumberTheory.ArithmeticFunction.VonMangoldt
 import Mathlib.Tactic.Abel
+import RiemannMasullo.AppA_AlgebraicNT.Sec2b
 import RiemannMasullo.AppC_LCTVS.Sec3a_DenseIntertwinerTrace
 import RiemannMasullo.AppC_LCTVS.Sec3a_part2
 import RiemannMasullo.AppC_LCTVS.Sec3b_HilbertSchmidtProduct
+import RiemannMasullo.AppD_SchwartzBruhat.Sec1d
 import RiemannMasullo.Ch10_TraceSpectral.Sec4a
+import RiemannMasullo.Ch11_ShellStructure.Sec3_Indentation
 import RiemannMasullo.Ch12_TraceGeometric.Sec5_SharpOrbitalDiagonal
 import RiemannMasullo.ForMathlib.Analysis.Complex.ExpSumUniqueness
 import RiemannMasullo.ForMathlib.Analysis.Meromorphic.VerticalStripZeros
 public import Mathlib.NumberTheory.LSeries.RiemannZeta
 public import RiemannMasullo.Ch10_TraceSpectral.Sec3_TraceClass
 public import RiemannMasullo.Ch10_TraceSpectral.Sec4b_ProjectedKernels
+public import RiemannMasullo.Ch11_ShellStructure.Sec3
 public import RiemannMasullo.Ch12_TraceGeometric.Sec5
 
 /-! # Isolated statements of §12.5
@@ -4738,6 +4742,309 @@ theorem norm_spectralWidthQuotient_transport_modulatedAperture_le_of_mem_ker
     _ ≤ ‖J.comp (1 - M)‖ * ‖x‖ := (J.comp (1 - M)).le_opNorm x
     _ ≤ _ := mul_le_mul_of_nonneg_right hnorm (norm_nonneg _)
 
+set_option maxHeartbeats 2000000 in
+open scoped ENNReal in
+/-- A compact modulated cutoff lifts narrow weighted representatives to
+the wide space. Its operator norm is controlled by the outer log radius. -/
+theorem exists_modulatedCutoff_widthLift {β γ s R ε : ℝ}
+    (hβ : 0 ≤ β) (hβγ : β ≤ γ) {ρ : C[F] → ℝ}
+    (hρ : IsModulatedCutoff m[F] R ε ρ) :
+    ∃ L : W[F; β, s] →L[ℂ] W[F; γ, s],
+      ‖L‖ ≤ Real.exp ((γ - β) * Real.log R) ∧
+      ∀ u, (L u : C[F] → ℂ) =ᵐ[ν[F; γ, s]] fun g ↦ (ρ g : ℂ) * u g := by
+  let hγ := hβ.trans hβγ
+  let S : Set C[F] := {g | |logIdeleClassNorm F g| ≤ Real.log R}
+  let d (w : ℝ) (g : C[F]) : ℝ :=
+    intervalSobolevDensity (-w) w s (logIdeleClassNorm F g)
+  let c : ℝ≥0∞ := ENNReal.ofReal (Real.exp (2 * (γ - β) * Real.log R))
+  have hc : c ≠ ∞ := ENNReal.ofReal_ne_top
+  have hS : MeasurableSet S := by
+    have hlog : Continuous (logIdeleClassNorm F) :=
+      (NNReal.continuous_coe.comp (Units.continuous_val.comp
+        (isProperMap_ideleClassNorm F).continuous)).log fun g ↦
+        ne_of_gt (NNReal.coe_pos.mpr (Units.zero_lt _))
+    exact measurableSet_le hlog.abs.measurable measurable_const
+  have hρS : Function.support ρ ⊆ S := by
+    intro g hg
+    have hg' := hρ.support_subset (subset_tsupport ρ hg)
+    change ((ideleClassNorm F g).val : ℝ) ∈ Icc R⁻¹ R at hg'
+    have hp : 0 < ((ideleClassNorm F g).val : ℝ) :=
+      NNReal.coe_pos.mpr (Units.zero_lt _)
+    change |Real.log ((ideleClassNorm F g).val : ℝ)| ≤ Real.log R
+    refine abs_le.mpr ⟨?_, Real.log_le_log hp hg'.2⟩
+    rw [← Real.log_inv]
+    exact Real.log_le_log (inv_pos.mpr hρ.radius_pos) hg'.1
+  have hdom : (ν[F; γ, s]).restrict S ≤ c • ν[F; β, s] := by
+    have hr : (ν[F; γ, s]).restrict S ≤ c • (ν[F; β, s]).restrict S := by
+      change ((μ[F]).withDensity (fun g ↦ ENNReal.ofReal (d γ g))).restrict S ≤
+        c • ((μ[F]).withDensity (fun g ↦ ENNReal.ofReal (d β g))).restrict S
+      rw [restrict_withDensity hS, restrict_withDensity hS, ← withDensity_smul' _ _ hc]
+      apply withDensity_mono
+      filter_upwards [ae_restrict_mem hS] with g hg
+      change ENNReal.ofReal (d γ g) ≤ c * ENNReal.ofReal (d β g)
+      rw [show d γ g = Real.exp (2 * (γ - β) * |logIdeleClassNorm F g|) * d β g by
+        rw [show d β g = _ from symmetricWidthDensity_eq_exp_mul hβ hγ s
+          (logIdeleClassNorm F g), ← mul_assoc, ← Real.exp_add]
+        have hz : 2 * (γ - β) * |logIdeleClassNorm F g| +
+            -2 * (γ - β) * |logIdeleClassNorm F g| = 0 := by ring
+        rw [hz, Real.exp_zero, one_mul]]
+      rw [show c * ENNReal.ofReal (d β g) =
+        ENNReal.ofReal (Real.exp (2 * (γ - β) * Real.log R) * d β g) by
+        exact (ENNReal.ofReal_mul (Real.exp_pos _).le).symm]
+      apply ENNReal.ofReal_le_ofReal
+      have hd : 0 ≤ d β g := by
+        rw [show d β g = _ from symmetricWidthDensity_exp_abs hβ s (logIdeleClassNorm F g)]
+        positivity
+      exact mul_le_mul_of_nonneg_right (Real.exp_le_exp.mpr
+        (mul_le_mul_of_nonneg_left hg (by linarith))) hd
+    exact hr.trans (by gcongr; exact Measure.restrict_le_self)
+  have hac : ν[F; γ, s] ≪ ν[F; β, s] :=
+    (widthMeasure_haar_ac (F := F) γ s).1.trans (widthMeasure_haar_ac (F := F) β s).2
+  let f (u : W[F; β, s]) (g : C[F]) : ℂ := (ρ g : ℂ) * u g
+  have hfβ (u : W[F; β, s]) : MemLp (f u) 2 ν[F; β, s] :=
+    (memLp_congr_ae (modulatedCutoffOperator_apply m[F] ν[F; β, s] hρ u)).mp
+      (Lp.memLp (modulatedCutoffOperator m[F] ν[F; β, s] hρ u))
+  have hfS (u : W[F; β, s]) : Function.support (f u) ⊆ S := fun g hg ↦
+    hρS (fun hz ↦ hg (by simp [f, hz]))
+  have hfγ (u : W[F; β, s]) : MemLp (f u) 2 ν[F; γ, s] := by
+    have hm := (hfβ u).aestronglyMeasurable.mono_ac hac
+    rw [memLp_iff, ← eLpNorm_restrict_eq_of_support_subset hm (hfS u)]
+    exact (hfβ u).of_measure_le_smul hc hdom
+  let L₀ (u : W[F; β, s]) : W[F; γ, s] := (hfγ u).toLp (f u)
+  have hL₀ (u : W[F; β, s]) : (L₀ u : C[F] → ℂ) =ᵐ[ν[F; γ, s]] f u :=
+    (hfγ u).coeFn_toLp
+  let A : W[F; β, s] →ₗ[ℂ] W[F; γ, s] :=
+    { toFun := L₀
+      map_add' := by
+        intro u v
+        apply Lp.ext
+        filter_upwards [hL₀ (u + v), hL₀ u, hL₀ v, Lp.coeFn_add (L₀ u) (L₀ v),
+          hac.ae_eq (Lp.coeFn_add u v)] with g h₁ h₂ h₃ h₄ h₅
+        rw [h₁, h₄]
+        change (ρ g : ℂ) * (u + v) g = L₀ u g + L₀ v g
+        rw [show (u + v) g = u g + v g from h₅, h₂, h₃]
+        exact mul_add _ _ _
+      map_smul' := by
+        intro z u
+        apply Lp.ext
+        filter_upwards [hL₀ (z • u), hL₀ u, Lp.coeFn_smul z (L₀ u),
+          hac.ae_eq (Lp.coeFn_smul z u)] with g h₁ h₂ h₃ h₄
+        change L₀ (z • u) g = (z • L₀ u) g
+        rw [h₁, h₃]
+        change (ρ g : ℂ) * (z • u) g = z * L₀ u g
+        rw [show (z • u) g = z * u g from h₄, h₂]
+        exact mul_left_comm _ _ _ }
+  have hbound (u : W[F; β, s]) : ‖A u‖ ≤ Real.exp ((γ - β) * Real.log R) * ‖u‖ := by
+    have hsq : c ^ (1 / (2 : ℝ≥0∞)).toReal =
+        ENNReal.ofReal (Real.exp ((γ - β) * Real.log R)) := by
+      have hexponent : (1 / (2 : ℝ≥0∞)).toReal = (1 / 2 : ℝ) := by norm_num
+      dsimp only [c]
+      rw [hexponent, ENNReal.ofReal_rpow_of_pos (Real.exp_pos _), ← Real.exp_mul]
+      congr 2
+      ring
+    have hr := eLpNorm_le_of_measure_le_smul (f := f u) (p := 2) hdom
+    rw [eLpNorm_restrict_eq_of_support_subset (hfγ u).aestronglyMeasurable (hfS u),
+      hsq, smul_eq_mul] at hr
+    have hb' : eLpNorm (f u) 2 ν[F; β, s] ≤ eLpNorm (u : C[F] → ℂ) 2 ν[F; β, s] := by
+      apply eLpNorm_mono_ae (hfβ u).aestronglyMeasurable
+      exact .of_forall fun g ↦ by
+        dsimp [f]
+        rw [norm_mul, Complex.norm_real, Real.norm_eq_abs]
+        exact mul_le_of_le_one_left (norm_nonneg _) (hρ.abs_le_one g)
+    have hr' : eLpNorm (f u) 2 ν[F; γ, s] ≤
+        ENNReal.ofReal (Real.exp ((γ - β) * Real.log R)) *
+          eLpNorm (u : C[F] → ℂ) 2 ν[F; β, s] :=
+      hr.trans (by gcongr)
+    have hfin : ENNReal.ofReal (Real.exp ((γ - β) * Real.log R)) *
+        eLpNorm (u : C[F] → ℂ) 2 ν[F; β, s] ≠ ∞ :=
+      ENNReal.mul_ne_top ENNReal.ofReal_ne_top (Lp.memLp u).eLpNorm_ne_top
+    change ‖L₀ u‖ ≤ _
+    rw [Lp.norm_def, Lp.norm_def, eLpNorm_congr_ae (hL₀ u)]
+    simpa only [ENNReal.toReal_mul, ENNReal.toReal_ofReal (Real.exp_pos _).le] using
+      ENNReal.toReal_mono hfin hr'
+  exact ⟨A.mkContinuous _ hbound, A.mkContinuous_norm_le (Real.exp_pos _).le hbound, hL₀⟩
+
+/-- A bounded return map makes the compressed dense-intertwiner trace products equal. -/
+theorem hilbertTrace_leftMul_transfer_of_denseRange
+    {X Y : Type*} [NormedAddCommGroup X] [InnerProductSpace ℂ X] [CompleteSpace X]
+    [NormedAddCommGroup Y] [InnerProductSpace ℂ Y] [CompleteSpace Y]
+    (J : X →L[ℂ] Y) (hnorm : ‖J‖ ≤ 1) (hdense : DenseRange J)
+    (T : nuclearEndomorphisms X) (S : nuclearEndomorphisms Y)
+    (hIntertwine : J.comp T.val = S.val.comp J) (B : Y →L[ℂ] X) :
+    hilbertTrace ⟨(B.comp J) * T.val, mul_mem_nuclearEndomorphisms_left _ T⟩ =
+      hilbertTrace ⟨(J.comp B) * S.val, mul_mem_nuclearEndomorphisms_left _ S⟩ := by
+  let U : nuclearEndomorphisms X :=
+    ⟨(B.comp J) * T.val, mul_mem_nuclearEndomorphisms_left _ T⟩
+  let V : nuclearEndomorphisms Y :=
+    ⟨(J.comp B) * S.val, mul_mem_nuclearEndomorphisms_left _ S⟩
+  have hinter : J.comp U.val = V.val.comp J := by
+    ext x
+    change J (B (J (T.val x))) = J (B (S.val (J x)))
+    rw [show J (T.val x) = S.val (J x) from DFunLike.congr_fun hIntertwine x]
+  let P := J.ker.starProjection
+  have hz : U.val * P = 0 := by
+    ext x
+    change B (J (T.val (P x))) = 0
+    have hk : J (P x) = 0 := J.ker.starProjection_apply_mem x
+    rw [show J (T.val (P x)) = S.val (J (P x)) from DFunLike.congr_fun hIntertwine (P x),
+      hk, map_zero, map_zero]
+  have htr := hilbertTrace_sub_eq_kernelProjection_of_denseRange J hnorm hdense U V hinter
+  have hz' : (⟨U.val * P, mul_mem_nuclearEndomorphisms_right P U⟩ : nuclearEndomorphisms X) =
+      0 := Subtype.ext hz
+  change hilbertTrace U - hilbertTrace V =
+      hilbertTrace ⟨P * U.val, mul_mem_nuclearEndomorphisms_left P U⟩ at htr
+  rw [spectralRestriction_cyclic P U, hz'] at htr
+  obtain ⟨f, hf⟩ := hilbertTrace_linear (H := X)
+  have h0 : hilbertTrace (0 : nuclearEndomorphisms X) = 0 := (hf 0).symm.trans f.map_zero
+  exact sub_eq_zero.mp (htr.trans h0)
+
+set_option maxHeartbeats 1000000 in
+open scoped InnerProductSpace in
+/-- The orthogonal lift followed by its adjoint acts on ambient representatives
+as the projection onto the theta complement. -/
+theorem spectralWidthQuotientOrthogonalLift_comp_adjoint (a : ℝ) {γ s : ℝ}
+    (hγ : 0 ≤ γ) (hs : 0 ≤ s) :
+    let i := spectralWidthQuotientOrthogonalLift (F := F) a hγ hs
+    i.comp i.adjoint = 1 - (Θ[F; a, hγ, hs]).starProjection := by
+  intro i
+  let θ := Θ[F; a, hγ, hs]
+  let : CompleteSpace θ :=
+    (globalThetaSobolev_closed_complete_separable (F := F) a (neg_le_self hγ) hs).2.1
+  have heq : i.comp i.adjoint = θ.orthogonal.starProjection := by
+    rw [show i.adjoint = θ.mkQL from (spectralWidthQuotientOrthogonalLift_spec a hγ hs).2]
+    apply ContinuousLinearMap.ext
+    intro x
+    let p := θ.orthogonal.starProjection x
+    have hp : p ∈ θ.orthogonal := θ.orthogonal.starProjection_apply_mem x
+    have hmk : θ.mkQL x = θ.mkQL p := by
+      apply (Submodule.Quotient.eq θ).2
+      change x - θ.orthogonal.starProjection x ∈ θ
+      have hu := θ.orthogonal.sub_starProjection_mem_orthogonal x
+      rwa [θ.orthogonal_orthogonal] at hu
+    change (θ.quotientEquivOrthogonal (θ.mkQL x) : W[F; γ, s]) = p
+    rw [hmk]
+    exact congrArg Subtype.val (θ.quotientEquivOrthogonal_mk p hp)
+  rw [heq]
+  apply ContinuousLinearMap.ext
+  intro x
+  exact θ.starProjection_orthogonal_val x
+
+set_option maxHeartbeats 2000000 in
+/-- The same cutoff acting in the narrow and wide metrics is related by the
+bounded return of cut representatives. The discrepancy is exactly the part
+of the narrower representative in the narrow theta space. -/
+theorem exists_spectralWidthQuotient_modulatedAperture_factorization
+    (a : ℝ) {β γ s R ε : ℝ} (hβ : 0 ≤ β) (hβγ : β ≤ γ) (hs : 0 ≤ s)
+    (I : W[F; γ, s] →L[ℂ] W[F; β, s])
+    (J : Q[F; a, hβ.trans hβγ, hs] →L[ℂ] Q[F; a, hβ, hs])
+    (hI : ∀ u, (I u : C[F] → ℂ) =ᵐ[ν[F; β, s]] (u : C[F] → ℂ))
+    (hJ : ∀ u, J (Θ[F; a, hβ.trans hβγ, hs].mkQ u) = Θ[F; a, hβ, hs].mkQ (I u))
+    {ρ : C[F] → ℝ} (hρ : IsModulatedCutoff m[F] R ε ρ) :
+    let iγ := spectralWidthQuotientOrthogonalLift (F := F) a (hβ.trans hβγ) hs
+    let iβ := spectralWidthQuotientOrthogonalLift (F := F) a hβ hs
+    let Pγ := modulatedCutoffOperator m[F] ν[F; γ, s] hρ
+    let Pβ := modulatedCutoffOperator m[F] ν[F; β, s] hρ
+    let Mγ := iγ.adjoint.comp (Pγ.comp iγ)
+    let Mβ := iβ.adjoint.comp (Pβ.comp iβ)
+    ∃ L : W[F; β, s] →L[ℂ] W[F; γ, s],
+      let B := iγ.adjoint.comp (L.comp iβ)
+      ‖L‖ ≤ Real.exp ((γ - β) * Real.log R) ∧
+      (∀ u, (L u : C[F] → ℂ) =ᵐ[ν[F; γ, s]] fun g ↦ (ρ g : ℂ) * u g) ∧
+      J.comp B = Mβ ∧
+      Mγ - B.comp J = iγ.adjoint.comp
+        (L.comp ((Θ[F; a, hβ, hs]).starProjection.comp (I.comp iγ))) := by
+  intro iγ iβ Pγ Pβ Mγ Mβ
+  let hγ := hβ.trans hβγ
+  obtain ⟨L, hnorm, hL⟩ := exists_modulatedCutoff_widthLift (F := F) (s := s) hβ hβγ hρ
+  have hac (b c : ℝ) : ν[F; b, s] ≪ ν[F; c, s] :=
+    (widthMeasure_haar_ac (F := F) b s).1.trans (widthMeasure_haar_ac (F := F) c s).2
+  have hIL : I.comp L = Pβ := by
+    apply ContinuousLinearMap.ext
+    intro u
+    apply Lp.ext
+    filter_upwards [hI (L u), (hac β γ).ae_eq (hL u),
+      modulatedCutoffOperator_apply m[F] ν[F; β, s] hρ u] with g h₁ h₂ h₃
+    exact h₁.trans (h₂.trans h₃.symm)
+  have hLI : L.comp I = Pγ := by
+    apply ContinuousLinearMap.ext
+    intro u
+    apply Lp.ext
+    filter_upwards [hL (I u), (hac γ β).ae_eq (hI u),
+      modulatedCutoffOperator_apply m[F] ν[F; γ, s] hρ u] with g h₁ h₂ h₃
+    exact h₁.trans ((congrArg ((ρ g : ℂ) * ·) h₂).trans h₃.symm)
+  have hqJ : J.comp iγ.adjoint = iβ.adjoint.comp I := by
+    rw [show iγ.adjoint = Θ[F; a, hγ, hs].mkQL from
+      (spectralWidthQuotientOrthogonalLift_spec a hγ hs).2,
+      show iβ.adjoint = Θ[F; a, hβ, hs].mkQL from
+      (spectralWidthQuotientOrthogonalLift_spec a hβ hs).2]
+    exact ContinuousLinearMap.ext hJ
+  have hi : iγ.adjoint.comp iγ = 1 :=
+    (iγ.norm_map_iff_adjoint_comp_self).mp (spectralWidthQuotientOrthogonalLift_spec a hγ hs).1
+  have hrestrict : J = iβ.adjoint.comp (I.comp iγ) := by
+    rw [← ContinuousLinearMap.comp_assoc iβ.adjoint I iγ, ← hqJ,
+      ContinuousLinearMap.comp_assoc, hi]
+    apply ContinuousLinearMap.ext
+    intro x
+    rfl
+  refine ⟨L, hnorm, hL, ?_, ?_⟩
+  · rw [← ContinuousLinearMap.comp_assoc J iγ.adjoint _, hqJ,
+      ContinuousLinearMap.comp_assoc, ← ContinuousLinearMap.comp_assoc I L _, hIL]
+  · rw [hrestrict]
+    ext x
+    have hp (u : W[F; β, s]) :
+        iβ (iβ.adjoint u) = u - (Θ[F; a, hβ, hs]).starProjection u :=
+      DFunLike.congr_fun (spectralWidthQuotientOrthogonalLift_comp_adjoint a hβ hs) u
+    have hw (u : W[F; γ, s]) : Pγ u = L (I u) := (DFunLike.congr_fun hLI u).symm
+    change iγ.adjoint (Pγ (iγ x)) -
+        iγ.adjoint (L (iβ (iβ.adjoint (I (iγ x))))) =
+      iγ.adjoint (L ((Θ[F; a, hβ, hs]).starProjection (I (iγ x))))
+    rw [hp, hw, map_sub, map_sub, sub_sub_cancel]
+
+set_option maxHeartbeats 4500000 in
+/-- At a finite physical aperture the difference between the two native
+quotient traces is the trace of the lifted narrow theta component.
+Both widths use the same cutoff. The supplied nuclear actions intertwine
+under the representative-preserving width map. -/
+theorem exists_hilbertTrace_modulatedAperture_width_sub_eq_theta
+    (a : ℝ) {β γ s R ε : ℝ} (hβ : 0 ≤ β) (hβγ : β ≤ γ) (hs : 0 ≤ s)
+    (I : W[F; γ, s] →L[ℂ] W[F; β, s])
+    (J : Q[F; a, hβ.trans hβγ, hs] →L[ℂ] Q[F; a, hβ, hs])
+    (hI : ∀ u, (I u : C[F] → ℂ) =ᵐ[ν[F; β, s]] (u : C[F] → ℂ))
+    (hJ : ∀ u, J (Θ[F; a, hβ.trans hβγ, hs].mkQ u) = Θ[F; a, hβ, hs].mkQ (I u))
+    (hnorm : ‖J‖ ≤ 1) (hdense : DenseRange J)
+    (T : nuclearEndomorphisms (Q[F; a, hβ.trans hβγ, hs]))
+    (S : nuclearEndomorphisms (Q[F; a, hβ, hs]))
+    (hIntertwine : J.comp T.val = S.val.comp J)
+    {ρ : C[F] → ℝ} (hρ : IsModulatedCutoff m[F] R ε ρ) :
+    let iγ := spectralWidthQuotientOrthogonalLift (F := F) a (hβ.trans hβγ) hs
+    let iβ := spectralWidthQuotientOrthogonalLift (F := F) a hβ hs
+    let Mγ := iγ.adjoint.comp ((modulatedCutoffOperator m[F] ν[F; γ, s] hρ).comp iγ)
+    let Mβ := iβ.adjoint.comp ((modulatedCutoffOperator m[F] ν[F; β, s] hρ).comp iβ)
+    ∃ L : W[F; β, s] →L[ℂ] W[F; γ, s],
+      let D := iγ.adjoint.comp (L.comp ((Θ[F; a, hβ, hs]).starProjection.comp (I.comp iγ)))
+      ‖L‖ ≤ Real.exp ((γ - β) * Real.log R) ∧
+      (∀ u, (L u : C[F] → ℂ) =ᵐ[ν[F; γ, s]] fun g ↦ (ρ g : ℂ) * u g) ∧
+      hilbertTrace ⟨Mγ * T.val, mul_mem_nuclearEndomorphisms_left _ T⟩ -
+        hilbertTrace ⟨Mβ * S.val, mul_mem_nuclearEndomorphisms_left _ S⟩ =
+      hilbertTrace ⟨D * T.val, mul_mem_nuclearEndomorphisms_left _ T⟩ := by
+  intro iγ iβ Mγ Mβ
+  obtain ⟨L, hnormL, hL, hMβ, hMγ⟩ :=
+    exists_spectralWidthQuotient_modulatedAperture_factorization a hβ hβγ hs I J hI hJ hρ
+  let B := iγ.adjoint.comp (L.comp iβ)
+  let D := iγ.adjoint.comp (L.comp ((Θ[F; a, hβ, hs]).starProjection.comp (I.comp iγ)))
+  change J.comp B = Mβ at hMβ
+  change Mγ - B.comp J = D at hMγ
+  have htrace := hilbertTrace_leftMul_transfer_of_denseRange J hnorm hdense T S hIntertwine B
+  rw [hMβ] at htrace
+  refine ⟨L, hnormL, hL, ?_⟩
+  rw [← htrace]
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := Q[F; a, hβ.trans hβγ, hs])
+  simp only [← htr, ← map_sub]
+  apply congrArg tr
+  apply Subtype.ext
+  change Mγ * T.val - (B.comp J) * T.val = D * T.val
+  rw [← sub_mul, hMγ]
+
 open Filter in
 open scoped Topology in
 /-- Exhausting weighted spatial multipliers compress to contractions on the
@@ -7899,5 +8206,222 @@ theorem traceFormula_exteriorZeros_of_modulatedAperture_zero_limit
 end LaplaceJetBlock
 
 end WidthKernelLaplace
+
+section PrescribedStageIndentation
+
+open Filter Function IsDedekindDomain MeasureTheory NumberField Set Topology
+open scoped CompactlySupported NNReal Pointwise
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "I𝔽" => IdeleGroup (𝓞 F) F
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+local notation "H𝔽" => IdeleGroup.principalSubgroup (𝓞 F) F
+local notation "π𝔽" => QuotientGroup.mk' H𝔽
+local notation "V" => HeightOneSpectrum (𝓞 F)
+local notation "W(" b ")" => diagonalIndentationWeight H𝔽 Measure.count b
+
+local instance instIdeleMeasurableSpacePrescribedIndentation : MeasurableSpace I𝔽 := borel _
+
+/-- The canonical archimedean section has unit finite components at every place. -/
+private theorem canonicalNormSection_mem_sLocalDivisorialStratum
+    (S : Finset V) (t : ℝ≥0ˣ) :
+    canonicalIdeleNormSection F t ∈ sLocalDivisorialStratum F S := by
+  intro v _
+  rw [canonicalIdeleNormSection_finite]
+  exact map_one _
+
+set_option maxHeartbeats 2000000 in
+/-- Paper: (11.3.2.2), p. 495, and Definition 12.2.1.3, p. 506.
+Reconstruction: If the S-integer class group is trivial, a continuous normalized
+indentation invariant under canonical norm dilation can have its support inside
+the prescribed S-stage. Its norm-one support is compact. -/
+theorem exists_normSection_invariant_indentation_support_sLocal (S : Finset V)
+    (hPic : Subsingleton (CommRing.Pic ((S : Set V).integer F))) :
+    ∃ b : I𝔽 → ℝ, IsIndentation H𝔽 Measure.count b ∧
+      tsupport b ⊆ sLocalDivisorialStratum F S ∧
+      IsCompact (tsupport b ∩ ((ideleNorm F).ker : Set I𝔽)) ∧
+      ∀ (t : ℝ≥0ˣ) (x : I𝔽), b (x * canonicalIdeleNormSection F t) = b x := by
+  classical
+  let := (ideleGroup_topology F).1
+  let := (ideleGroup_topology F).2.1
+  let := idele_secondCountable F
+  let : BorelSpace I𝔽 := ⟨rfl⟩
+  let : T2Space C𝔽 := (ideleGroup_quotient.{_, 0} F).2.2.2.2.2.1
+  have hH : IsClosed (H𝔽 : Set I𝔽) := (ideleGroup_quotient.{_, 0} F).2.1
+  let : DiscreteTopology H𝔽 :=
+    isDiscrete_iff_discreteTopology.mp (ideleGroup_quotient.{_, 0} F).2.2.1
+  let : (Measure.count : Measure H𝔽).IsHaarMeasure :=
+    { lt_top_of_isCompact := fun _ h ↦ Measure.count_apply_lt_top.mpr h.finite_of_discrete
+      open_pos := fun _ _ h ↦ Measure.count_ne_zero h }
+  let U : Subgroup I𝔽 := (integralIdeleInsertion F S).range
+  have hUeq : (U : Set I𝔽) = sLocalDivisorialStratum F S :=
+    (sLocalDivisorialStratum_eq_range_integralIdeleInsertion (F := F) S).symm
+  have hU : IsOpen (U : Set I𝔽) := (integralIdeleInsertion_isOpenEmbedding F S).isOpen_range
+  let : LocallyCompactSpace U := hU.isOpenEmbedding_subtypeVal.locallyCompactSpace
+  let : SecondCountableTopology U := hU.isOpenEmbedding_subtypeVal.isInducing.secondCountableTopology
+  let q : U → C𝔽 := π𝔽 ∘ Subtype.val
+  have hq : IsOpenMap q := QuotientGroup.isOpenMap_coe.comp hU.isOpenEmbedding_subtypeVal.isOpenMap
+  have hqsurj : Surjective q := by
+    let := hPic
+    obtain ⟨e, he, _⟩ := sIdeleClassGroup_equiv_of_classNumberOne F S
+    intro c
+    obtain ⟨x, hx⟩ := e.surjective c
+    obtain ⟨g, rfl⟩ := QuotientGroup.mk_surjective x
+    exact ⟨⟨integralIdeleInsertion F S g, ⟨g, rfl⟩⟩, (he g).symm.trans hx⟩
+  let K : Set C𝔽 := (ideleClassNorm F).ker
+  have hK : IsCompact K := isCompact_iff_compactSpace.mpr (ideleClassGroup_finiteness F).2.1
+  let E := CompactExhaustion.choice U
+  obtain ⟨n, hn⟩ := hK.elim_directed_cover (fun n ↦ q '' interior (E n))
+    (fun _ ↦ hq _ isOpen_interior) (by
+      intro z _
+      obtain ⟨x, rfl⟩ := hqsurj z
+      obtain ⟨n, hx⟩ := E.exists_mem x
+      exact mem_iUnion.mpr ⟨n + 1, x, E.subset_interior_succ _ hx, rfl⟩)
+    (Monotone.directed_le fun _ _ h ↦ image_mono (interior_mono (E.subset h)))
+  let D : Set I𝔽 := Subtype.val '' E n
+  have hD : IsCompact D := (E.isCompact n).image continuous_subtype_val
+  have hDU : D ⊆ U := by
+    rintro _ ⟨u, _, rfl⟩
+    exact u.property
+  obtain ⟨f, hfD, hfcomp, hfU, hfpos⟩ :=
+    exists_continuousMap_one_of_isCompact_subset_isOpen hD hU hDU
+  let f₀ : C_c(I𝔽, ℝ) := ⟨f, hfcomp⟩
+  let e := TopologicalGroup.IsSES.ofClosedSubgroup H𝔽 hH
+  let P := e.pushforward Measure.count f₀
+  have hfib (x : I𝔽) : Integrable (fun h : H𝔽 ↦ f₀ ((h : I𝔽)⁻¹ * x)) Measure.count ∧
+      (∫ h : H𝔽, f₀ ((h : I𝔽)⁻¹ * x) ∂Measure.count) = P (π𝔽 x) := by
+    let : LocallyCompactSpace H𝔽 := hH.locallyCompactSpace
+    let : TopologicalSpace.PseudoMetrizableSpace H𝔽 :=
+      hH.isClosedEmbedding_subtypeVal.isInducing.pseudoMetrizableSpace
+    have hinv (h : H𝔽) : e.pullback f₀ x h⁻¹ = f₀ ((h : I𝔽)⁻¹ * x) := by
+      rw [e.pullback_def]
+      simp [mul_comm]
+    constructor
+    · simpa only [hinv] using ((e.pullback f₀ x).integrable (μ := Measure.count)).comp_inv
+    · change _ = e.pushforward Measure.count f₀ (π𝔽 x)
+      rw [e.pushforward_apply_apply]
+      simpa only [hinv] using (integral_inv_eq_self (e.pullback f₀ x) Measure.count)
+  have hP (x : I𝔽) (hx : π𝔽 x ∈ K) : 0 < P (π𝔽 x) := by
+    obtain ⟨u, hu, heq⟩ := hn hx
+    have hξ : x / (u : I𝔽) ∈ H𝔽 := QuotientGroup.eq_iff_div_mem.mp heq.symm
+    let ξ : H𝔽 := ⟨x / (u : I𝔽), hξ⟩
+    have huD : (u : I𝔽) ∈ D := ⟨u, interior_subset hu, rfl⟩
+    have hξu : (ξ : I𝔽)⁻¹ * x = (u : I𝔽) := by
+      change (x / (u : I𝔽))⁻¹ * x = _
+      rw [inv_div, div_mul_cancel]
+    rw [← (hfib x).2]
+    refine integral_pos_of_integrable_nonneg_ne_zero (x := ξ)
+      (f₀.continuous.comp (continuous_subtype_val.inv.mul continuous_const)) (hfib x).1
+      (fun h ↦ (hfpos _).1) ?_
+    rw [hξu]
+    exact (show f₀ (u : I𝔽) = 1 from hfD huD).trans_ne one_ne_zero
+  let τ := canonicalIdeleNormSection F
+  have hτ := canonicalIdeleNormSection_rightInverse F
+  have hτn := (canonicalIdeleNormSection_continuous F).comp (ideleGroup_topology F).2.2.2.2.1
+  let r (x : I𝔽) := x / τ (ideleNorm F x)
+  have hr : Continuous r := continuous_id.div' hτn
+  have hrK (x : I𝔽) : π𝔽 (r x) ∈ K := by
+    change ideleNorm F (x / τ (ideleNorm F x)) = 1
+    rw [map_div, hτ, div_self']
+  let b (x : I𝔽) : ℝ := f₀ (r x) / P (π𝔽 (r x))
+  have hbpos (x : I𝔽) : 0 < P (π𝔽 (r x)) := hP _ (hrK x)
+  have hbcont : Continuous b :=
+    (f₀.continuous.comp hr).div
+      (P.continuous.comp (QuotientGroup.continuous_mk.comp hr)) (fun x ↦ (hbpos x).ne')
+  have hsupport : tsupport b ⊆ r ⁻¹' tsupport f := by
+    refine closure_minimal (fun x hx ↦ subset_tsupport f ?_) ((isClosed_tsupport f).preimage hr)
+    exact fun hf ↦ hx (by simp [b, show f₀ (r x) = 0 from hf])
+  have hinv (t : ℝ≥0ˣ) (x : I𝔽) : b (x * τ t) = b x := by
+    have hrx : r (x * τ t) = r x := by
+      change (x * τ t) / τ (ideleNorm F (x * τ t)) = _
+      rw [map_mul (ideleNorm F), hτ, map_mul τ, mul_div_mul_right_eq_div]
+    simp only [b, hrx]
+  have hb : IsIndentation H𝔽 Measure.count b := by
+    refine ⟨hbcont, fun x ↦ div_nonneg (hfpos (r x)).1 (hbpos x).le, ?_, ?_⟩
+    · intro A hA
+      have hπ := (ideleGroup_quotient.{_, 0} F).2.2.2.2.1.continuous
+      refine (hfcomp.mul (hA.image hτn)).of_isClosed_subset
+        ((isClosed_tsupport _).inter ((hA.image hπ).isClosed.preimage hπ)) ?_
+      rintro z ⟨hz, a, ha, he⟩
+      have hn : ideleNorm F a = ideleNorm F z := congrArg (ideleClassNorm F) he
+      exact ⟨r z, hsupport hz, τ (ideleNorm F a), ⟨a, ha, rfl⟩, by
+        rw [hn]; exact div_mul_cancel _ _⟩
+    · intro x
+      have hrep (k : H𝔽) : b ((k : I𝔽)⁻¹ * x) = f₀ ((k : I𝔽)⁻¹ * r x) / P (π𝔽 (r x)) := by
+        have hn : ideleNorm F (k : I𝔽) = 1 := (ideleNorm_spec F).2 k.property
+        have hk : π𝔽 (k : I𝔽) = 1 := (QuotientGroup.eq_one_iff _).mpr k.property
+        have hrk : r ((k : I𝔽)⁻¹ * x) = (k : I𝔽)⁻¹ * r x := by
+          simp [r, map_mul, map_inv, hn, div_eq_mul_inv, mul_assoc]
+        simp only [b, hrk, map_mul, map_inv, hk, inv_one, one_mul]
+      simp only [hrep]
+      refine ⟨(hfib (r x)).1.div_const _, ?_⟩
+      rw [integral_div, (hfib (r x)).2, div_self (hbpos x).ne']
+  refine ⟨b, hb, ?_, ?_, hinv⟩
+  · intro x hx
+    have hru : r x ∈ U := hfU (hsupport hx)
+    have hτu : τ (ideleNorm F x) ∈ U := by
+      rw [← SetLike.mem_coe, hUeq]
+      exact canonicalNormSection_mem_sLocalDivisorialStratum S _
+    rw [← hUeq]
+    exact div_mul_cancel x (τ (ideleNorm F x)) ▸ U.mul_mem hru hτu
+  · have hc := IsIndentation.isCompact_tsupport_inter_preimage H𝔽 hH Measure.count hb hK
+    exact hc
+
+/-- A lift supported in the prescribed S-stage equals its retained part on all
+pairs with an S-stage first coordinate. Every off-S shell vanishes there. -/
+theorem diagonalIndentationLift_sLocal_eq_and_shell_zero_of_tsupport_subset
+    (S : Finset V) (hSat : ∀ v ∈ S, ∀ w : V, w.under (𝓞 ℚ) = v.under (𝓞 ℚ) → w ∈ S)
+    {b : I𝔽 → ℝ} (hb : tsupport b ⊆ sLocalDivisorialStratum F S)
+    (K : C𝔽 × C𝔽 → ℂ) (x y : I𝔽) (hx : x ∈ sLocalDivisorialStratum F S) :
+    (sLocalDivisorialStratum F S).indicator
+        (fun y' ↦ diagonalIndentationLift H𝔽 Measure.count b K (x, y')) y =
+      diagonalIndentationLift H𝔽 Measure.count b K (x, y) ∧
+    ∀ k, divisorialKernelDifference S k
+      (diagonalIndentationLift H𝔽 Measure.count b K) (x, y) = 0 := by
+  by_cases hw : W(b) (x, y) = 0
+  · have hz : diagonalIndentationLift H𝔽 Measure.count b K (x, y) = 0 := by
+      simp [diagonalIndentationLift, hw]
+    refine ⟨?_, fun k ↦ by rw [divisorialKernelDifference, hz, mul_zero]⟩
+    rw [hz]
+    by_cases hy : y ∈ sLocalDivisorialStratum F S <;> simp [hy, hz]
+  · have hy : y ∈ sLocalDivisorialStratum F S := by
+      unfold diagonalIndentationWeight at hw
+      obtain ⟨h, hh⟩ := exists_ne_zero_of_integral_ne_zero hw
+      obtain ⟨hhx, hhy⟩ := mul_ne_zero_iff.mp hh
+      have hx' := hb (subset_tsupport b hhx)
+      have hy' := hb (subset_tsupport b hhy)
+      rw [sLocalDivisorialStratum_eq_range_integralIdeleInsertion] at hx hx' hy' ⊢
+      let U := (integralIdeleInsertion F S).range
+      have hhU : (h : I𝔽) ∈ U := by
+        have ht := U.div_mem hx hx'
+        exact (show x / ((h : I𝔽)⁻¹ * x) = (h : I𝔽) by
+          rw [div_eq_mul_inv, mul_inv_rev, inv_inv, ← mul_assoc, mul_inv_cancel, one_mul]) ▸ ht
+      exact (mul_inv_cancel_left (h : I𝔽) y) ▸ U.mul_mem hhU hy'
+    refine ⟨indicator_of_mem hy _, fun k ↦ ?_⟩
+    rw [← iInter_primaryDivisorialStratum S hSat] at hy
+    have hall := mem_iInter.mp hy
+    simp only [divisorialKernelDifference, divisorialIndicator_eq_indicator,
+      indicator_of_mem (hall _), sub_self, zero_mul]
+
+/-- For the prescribed Pic-trivial base, a single normalized lift gives zero
+for every off-S shell at all canonical-section samples. -/
+theorem exists_normSection_invariant_indentation_sampled_shell_zero
+    (S : Finset V) (hPic : Subsingleton (CommRing.Pic ((S : Set V).integer F)))
+    (hSat : ∀ v ∈ S, ∀ w : V, w.under (𝓞 ℚ) = v.under (𝓞 ℚ) → w ∈ S) :
+    ∃ b : I𝔽 → ℝ, IsIndentation H𝔽 Measure.count b ∧
+      tsupport b ⊆ sLocalDivisorialStratum F S ∧
+      IsCompact (tsupport b ∩ ((ideleNorm F).ker : Set I𝔽)) ∧
+      (∀ (t : ℝ≥0ˣ) (x : I𝔽), b (x * canonicalIdeleNormSection F t) = b x) ∧
+      ∀ (K : C𝔽 × C𝔽 → ℂ) (k : ℕ) (t : ℝ≥0ˣ) (y : I𝔽),
+        divisorialKernelDifference S k
+          (diagonalIndentationLift H𝔽 Measure.count b K) (canonicalIdeleNormSection F t, y) = 0 := by
+  obtain ⟨b, hb, hsupport, hcore, hinv⟩ :=
+    exists_normSection_invariant_indentation_support_sLocal S hPic
+  exact ⟨b, hb, hsupport, hcore, hinv, fun K k t y ↦
+    (diagonalIndentationLift_sLocal_eq_and_shell_zero_of_tsupport_subset S hSat hsupport
+      K (canonicalIdeleNormSection F t) y (canonicalNormSection_mem_sLocalDivisorialStratum S t)).2 k⟩
+
+end PrescribedStageIndentation
 
 end RiemannMasullo.Isolated
