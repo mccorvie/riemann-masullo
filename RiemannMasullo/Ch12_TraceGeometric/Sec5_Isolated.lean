@@ -2875,6 +2875,155 @@ theorem tendsto_traceNorm_mul_right_of_strong_adjoint_zero
     simp only [U, V, ContinuousLinearMap.mul_def, ContinuousLinearMap.adjoint_comp]
   exact (congrArg traceNorm hv).trans he
 
+/-- A nuclear map takes bounded weakly null vectors to norm-null vectors.
+The nuclear series converges uniformly under the bound on the inputs. -/
+theorem tendsto_nuclear_apply_of_weak_zero
+    {E F ι : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E] [CompleteSpace E]
+    [NormedAddCommGroup F] [NormedSpace ℂ F] [CompleteSpace F] {l : Filter ι}
+    (N : E →L[ℂ] F) (hN : IsNuclearOperator N) (v : ι → E)
+    (M : ℝ) (hM : 0 ≤ M) (hbound : ∀ i, ‖v i‖ ≤ M)
+    (hv : ∀ φ : E →L[ℂ] ℂ, Tendsto (fun i ↦ φ (v i)) l (𝓝 0)) :
+    Tendsto (fun i ↦ N (v i)) l (𝓝 0) := by
+  obtain ⟨c, φ, y, hc, hφ, hy, hseries⟩ := (isNuclearOperator_iff_isBanachNuclear N).mp hN
+  obtain ⟨C, hC, hφC⟩ := (Metric.isBounded_range_of_tendsto φ hφ).exists_pos_norm_le
+  obtain ⟨D, _, hyD⟩ := (Metric.isBounded_range_of_tendsto y hy).exists_pos_norm_le
+  have hterm (n : ℕ) : Tendsto (fun i ↦ (c n * φ n (v i)) • y n) l (𝓝 0) := by
+    simpa only [mul_zero, zero_smul] using ((hv (φ n)).const_mul (c n)).smul_const (y n)
+  have hdom (i : ι) (n : ℕ) : ‖(c n * φ n (v i)) • y n‖ ≤ ‖c n‖ * (C * M * D) := by
+    have hentry : ‖φ n (v i)‖ ≤ C * M := ((φ n).le_opNorm _).trans
+      (mul_le_mul (hφC _ (Set.mem_range_self n)) (hbound i) (norm_nonneg _) hC.le)
+    rw [norm_smul, norm_mul, mul_assoc]
+    exact mul_le_mul_of_nonneg_left
+      (mul_le_mul hentry (hyD _ (Set.mem_range_self n)) (norm_nonneg _) (mul_nonneg hC.le hM))
+      (norm_nonneg _)
+  have hlim : Tendsto (fun i ↦ ∑' n, (c n * φ n (v i)) • y n) l (𝓝 0) := by
+    simpa only [tsum_zero] using tendsto_tsum_of_dominated_convergence
+      (g := fun _ ↦ (0 : F)) (hc.mul_right (C * M * D)) hterm (Eventually.of_forall hdom)
+  exact hlim.congr fun i ↦ (hseries (v i)).tsum_eq
+
+/-- If a translated adjoint approaches an operator with dense range, nuclearity
+of the original product forces the other adjoint to vanish on the translated vectors. -/
+theorem tendsto_adjoint_translate_of_nuclear_comp
+    {H ι : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    {l : Filter ι} (U : ι → H ≃ₗᵢ[ℂ] H)
+    (hU : ∀ (x : H) (φ : H →L[ℂ] ℂ), Tendsto (fun i ↦ φ (U i x)) l (𝓝 0))
+    (B K C : H →L[ℂ] H) (hBK : IsNuclearOperator (B.comp K))
+    (hC : DenseRange C)
+    (hB : ∀ x, Tendsto (fun i ↦ (U i).symm (B.adjoint (U i x))) l (𝓝 (C x))) :
+    ∀ x, Tendsto (fun i ↦ K.adjoint (U i x)) l (𝓝 0) := by
+  have hN : IsNuclearOperator (K.adjoint.comp B.adjoint) := by
+    simpa only [ContinuousLinearMap.adjoint_comp] using
+      (traceNorm_adjoint_eq (B.comp K) hBK).choose
+  have hrange (x : H) : Tendsto (fun i ↦ K.adjoint (U i (C x))) l (𝓝 0) := by
+    have hn := tendsto_nuclear_apply_of_weak_zero (K.adjoint.comp B.adjoint) hN
+      (fun i ↦ U i x) ‖x‖ (norm_nonneg _) (fun i ↦ (U i).norm_map x |>.le) (hU x)
+    have hbase : Tendsto (fun i ↦ ‖C x - (U i).symm (B.adjoint (U i x))‖) l (𝓝 0) := by
+      simpa only [sub_self, norm_zero] using ((tendsto_const_nhds (x := C x)).sub (hB x)).norm
+    have herr : Tendsto (fun i ↦ K.adjoint (U i (C x) - B.adjoint (U i x))) l (𝓝 0) := by
+      apply tendsto_zero_iff_norm_tendsto_zero.mpr
+      refine squeeze_zero
+        (g := fun i ↦ ‖K.adjoint‖ * ‖C x - (U i).symm (B.adjoint (U i x))‖)
+        (fun _ ↦ norm_nonneg _) (fun i ↦ ?_) ?_
+      · have hnorm : ‖U i (C x) - B.adjoint (U i x)‖ =
+            ‖C x - (U i).symm (B.adjoint (U i x))‖ := by
+          rw [← (U i).norm_map (C x - (U i).symm (B.adjoint (U i x))), map_sub,
+            LinearIsometryEquiv.apply_symm_apply]
+        exact (K.adjoint.le_opNorm _).trans_eq (congrArg (‖K.adjoint‖ * ·) hnorm)
+      · simpa only [mul_zero] using hbase.const_mul ‖K.adjoint‖
+    simpa only [map_sub, ContinuousLinearMap.comp_apply, sub_add_cancel, add_zero] using herr.add hn
+  intro x
+  refine Metric.tendsto_nhds.mpr fun ε hε ↦ ?_
+  let M : ℝ := ‖K.adjoint‖ + 1
+  have hM : 0 < M := by dsimp [M]; positivity
+  obtain ⟨y, hy⟩ := hC.exists_dist_lt x (div_pos (half_pos hε) hM)
+  rw [dist_eq_norm] at hy
+  have hsmall : M * ‖x - C y‖ < ε / 2 := by
+    rw [mul_comm]
+    exact (lt_div_iff₀ hM).mp hy
+  filter_upwards [Metric.tendsto_nhds.mp (hrange y) (ε / 2) (half_pos hε)] with i hi
+  rw [dist_zero_right] at hi ⊢
+  have herror : ‖K.adjoint (U i x) - K.adjoint (U i (C y))‖ < ε / 2 := by
+    have hle : ‖K.adjoint‖ ≤ M := le_add_of_nonneg_right zero_le_one
+    calc
+      ‖K.adjoint (U i x) - K.adjoint (U i (C y))‖ = ‖K.adjoint (U i (x - C y))‖ := by
+        rw [map_sub, map_sub]
+      _ ≤ ‖K.adjoint‖ * ‖x - C y‖ := by
+        simpa only [LinearIsometryEquiv.norm_map] using K.adjoint.le_opNorm (U i (x - C y))
+      _ ≤ M * ‖x - C y‖ := mul_le_mul_of_nonneg_right hle (norm_nonneg _)
+      _ < ε / 2 := hsmall
+  calc
+    ‖K.adjoint (U i x)‖ =
+        ‖(K.adjoint (U i x) - K.adjoint (U i (C y))) + K.adjoint (U i (C y))‖ := by
+      rw [sub_add_cancel]
+    _ ≤ ‖K.adjoint (U i x) - K.adjoint (U i (C y))‖ + ‖K.adjoint (U i (C y))‖ :=
+      norm_add_le _ _
+    _ < ε := (add_lt_add herror hi).trans_eq (add_halves ε)
+
+set_option maxHeartbeats 2000000 in
+/-- Reconstruction for the reflected cutoff in §12.3, p. 514. If the recentered
+commutators converge in trace norm and the adjoint of the inherited map kills
+the escaping translates, the cutoff inserted before the inherited map has
+vanishing trace norm after convolution. -/
+theorem exists_tendsto_traceNorm_cutoff_mul_of_recentered_commutator
+    {H ι : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    [Preorder ι] [IsDirectedOrder ι] [Nonempty ι]
+    (B K : H →L[ℂ] H) (hBK : IsNuclearOperator (B * K))
+    (D U : ι → H →L[ℂ] H) (M N : ℝ)
+    (hD : ∀ i, ‖D i‖ ≤ M) (hU : ∀ i, ‖U i‖ ≤ N)
+    (hDzero : ∀ x, Tendsto (fun i ↦ D i x) atTop (𝓝 0))
+    (hEscape : ∀ x, Tendsto (fun i ↦ K.adjoint (U i x)) atTop (𝓝 0))
+    (C : ι → nuclearEndomorphisms H) (C₀ : nuclearEndomorphisms H)
+    (hC : Tendsto (fun i ↦ traceNorm (C i - C₀)) atTop (𝓝 0))
+    (hComm : ∀ i, B * D i - D i * B = U i * (C i).val * (U i).adjoint) :
+    ∃ T : ι → nuclearEndomorphisms H,
+      (∀ i, (T i).val = B * D i * K) ∧
+        Tendsto (fun i ↦ traceNorm (T i)) atTop (𝓝 0) := by
+  let A : nuclearEndomorphisms H := ⟨B * K, hBK⟩
+  let P (i : ι) : H →L[ℂ] H := (U i).adjoint * K
+  let left (V : H →L[ℂ] H) (S : nuclearEndomorphisms H) : nuclearEndomorphisms H :=
+    ⟨V * S.val, mul_mem_nuclearEndomorphisms_left V S⟩
+  let right (i : ι) (S : nuclearEndomorphisms H) : nuclearEndomorphisms H :=
+    ⟨S.val * P i, mul_mem_nuclearEndomorphisms_right (P i) S⟩
+  have hP (i : ι) : ‖P i‖ ≤ N * ‖K‖ := calc
+    ‖P i‖ ≤ ‖(U i).adjoint‖ * ‖K‖ := norm_mul_le _ _
+    _ ≤ N * ‖K‖ := mul_le_mul_of_nonneg_right
+      ((ContinuousLinearMap.adjoint.norm_map (U i)).trans_le (hU i)) (norm_nonneg _)
+  have hPzero (x : H) : Tendsto (fun i ↦ (P i).adjoint x) atTop (𝓝 0) := by
+    simpa only [P, ContinuousLinearMap.mul_def, ContinuousLinearMap.adjoint_comp,
+      ContinuousLinearMap.adjoint_adjoint, ContinuousLinearMap.comp_apply] using hEscape x
+  have hFixed : Tendsto (fun i ↦ traceNorm (right i C₀)) atTop (𝓝 0) :=
+    tendsto_traceNorm_mul_right_of_strong_adjoint_zero P _ hP hPzero C₀
+  let : Norm (nuclearEndomorphisms H) := ⟨traceNorm⟩
+  have hcore := (traceNorm_normedSpaceCore (H := H)).toCore
+  have hRight : Tendsto (fun i ↦ traceNorm (right i (C i))) atTop (𝓝 0) := by
+    have hSum : Tendsto (fun i ↦ N * ‖K‖ * traceNorm (C i - C₀) +
+        traceNorm (right i C₀)) atTop (𝓝 0) := by
+      simpa only [mul_zero, add_zero] using (hC.const_mul (N * ‖K‖)).add hFixed
+    refine squeeze_zero (fun _ ↦ hcore.norm_nonneg _) (fun i ↦ ?_) hSum
+    have hsplit : right i (C i) = right i (C i - C₀) + right i C₀ := by
+      apply Subtype.ext
+      simp only [right, Submodule.coe_add, Submodule.coe_sub, sub_mul, sub_add_cancel]
+    rw [hsplit]
+    exact (hcore.norm_triangle _ _).trans (add_le_add
+      ((traceNorm_mul_right_le (P i) (C i - C₀)).trans
+        (mul_le_mul_of_nonneg_right (hP i) (hcore.norm_nonneg _))) le_rfl)
+  have hLeft : Tendsto (fun i ↦ traceNorm (left (D i) A)) atTop (𝓝 0) :=
+    tendsto_traceNorm_mul_left_of_strong_zero D M hD hDzero A
+  refine ⟨fun i ↦ left (D i) A + left (U i) (right i (C i)), ?_, ?_⟩
+  · intro i
+    have hsplit : B * D i = D i * B + U i * (C i).val * (U i).adjoint := by
+      rw [add_comm, ← hComm, sub_add_cancel]
+    change D i * (B * K) + U i * ((C i).val * ((U i).adjoint * K)) = B * D i * K
+    rw [hsplit, add_mul]
+    simp only [mul_assoc]
+  have hSum : Tendsto (fun i ↦ traceNorm (left (D i) A) +
+      N * traceNorm (right i (C i))) atTop (𝓝 0) := by
+    simpa only [mul_zero, add_zero] using hLeft.add (hRight.const_mul N)
+  refine squeeze_zero (fun _ ↦ hcore.norm_nonneg _) (fun i ↦ ?_) hSum
+  exact (hcore.norm_triangle _ _).trans (add_le_add le_rfl
+    ((traceNorm_mul_left_le (U i) (right i (C i))).trans
+      (mul_le_mul_of_nonneg_right (hU i) (hcore.norm_nonneg _))))
+
 open Filter in
 open scoped Topology in
 /-- A strongly exhausting, uniformly bounded output aperture and an antitone
@@ -5482,6 +5631,120 @@ theorem hasSum_fixedWideOmittedRows_of_cofinalBelow
   refine ⟨S, hS, hconv.congr' (Eventually.of_forall fun i ↦ ?_)⟩
   exact ((hasSum_subtype_iff_indicator (f := q) (s := omitted i)).mp
     (hs.subtype (fun j : W ↦ j ∈ omitted i)).hasSum).tsum_eq
+
+set_option maxHeartbeats 2500000 in
+open Filter in
+open scoped Topology in
+/-- For a fixed type, both widths may approach their targets strictly from
+below. The limiting omitted sum retains the two lower target edges and
+excludes the two upper target edges, regardless of intermediate edge admission. -/
+theorem hasSum_strictWideOmittedRows_of_cofinalBelow
+    {ι E : Type*} [Preorder ι] [NormedAddCommGroup E] [CompleteSpace E]
+    {a α γ s : ℝ}
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (ω : PontryaginDual (ideleClassNorm F).ker)
+    (lower upper : ι → ℝ) (hpos : ∀ i, 0 ≤ lower i)
+    (hlower : ∀ i, lower i < α) (hsep : ∀ i, α ≤ upper i)
+    (hupper : ∀ i, upper i < γ)
+    (hlmono : Monotone lower) (humono : Monotone upper)
+    (hlcofinal : ∀ b < α, ∃ i, b < lower i)
+    (hucofinal : ∀ b < γ, ∃ i, b < upper i)
+    (q : {j : SpectralStripJetIndex χ a γ s // j.val.1 = ω} → E)
+    (hq : Summable fun j ↦ ‖q j‖) :
+    let W := {j : SpectralStripJetIndex χ a γ s // j.val.1 = ω}
+    let hu (i : ι) := (hpos i).trans ((hlower i).le.trans (hsep i))
+    let embed (i : ι) := spectralStripJetIndex_widthEmbedding χ (a := a) (s := s) (hu i) (hupper i)
+    let omitted (i : ι) := {j : SpectralStripJetIndex χ a (upper i) s //
+      j.val.1 = ω ∧ j ∉ Set.range
+        (spectralStripJetIndex_widthEmbedding χ (hpos i) ((hlower i).trans_le (hsep i)))}
+    let toWide (i : ι) (j : omitted i) : W := ⟨embed i j.val, by
+      with_unfolding_all exact j.property.1⟩
+    let exterior : Set W := {j | α ≤ |j.val.val.2.1| ∧ |j.val.val.2.1| < γ}
+    ∃ S : E, HasSum (fun j : exterior ↦ q j.val) S ∧
+      Tendsto (fun i ↦ ∑' j : omitted i, q (toWide i j)) atTop (𝓝 S) := by
+  classical
+  intro W hu embed omitted toWide exterior
+  let liftLower (i : ι) := spectralStripJetIndex_widthEmbedding χ (a := a) (s := s)
+    (hpos i) ((hlower i).trans ((hsep i).trans_lt (hupper i)))
+  let liftMiddle (i : ι) := spectralStripJetIndex_widthEmbedding χ (a := a) (s := s)
+    (hpos i) ((hlower i).trans_le (hsep i))
+  let window (i : ι) : Set W := {j | j.val ∈ Set.range (embed i) ∧
+    j.val ∉ Set.range (liftLower i)}
+  have hcomp (i : ι) (k : SpectralStripJetIndex χ a (lower i) s) :
+      embed i (liftMiddle i k) = liftLower i k := Subtype.ext rfl
+  let f (i : ι) (j : omitted i) : window i :=
+    ⟨toWide i j, ⟨j.val, rfl⟩, by
+      rintro ⟨k, hk⟩
+      exact j.property.2 ⟨k, (embed i).injective ((hcomp i k).trans hk)⟩⟩
+  have hf (i : ι) : Function.Bijective (f i) := by
+    constructor
+    · intro j k he
+      apply Subtype.ext
+      apply (embed i).injective
+      exact congrArg (fun w : window i ↦ w.val.val) he
+    · intro j
+      obtain ⟨k, hk⟩ := j.property.1
+      have hkω : k.val.1 = ω := by
+        have h : (embed i k).val.1 = ω := hk ▸ j.val.property
+        with_unfolding_all exact h
+      refine ⟨⟨k, hkω, ?_⟩, ?_⟩
+      · rintro ⟨m, hm⟩
+        exact j.property.2 ⟨m, (hcomp i m).symm.trans
+          ((congrArg (embed i) hm).trans hk)⟩
+      · exact Subtype.ext (Subtype.ext hk)
+  have hsum_eq (i : ι) :
+      (∑' j : omitted i, q (toWide i j)) =
+        ∑' j, (window i).indicator q j := by
+    let e := Equiv.ofBijective (f i) (hf i)
+    rw [← tsum_subtype]
+    exact Equiv.tsum_eq e (fun j : window i ↦ q j.val)
+  have hterm (j : W) :
+      Tendsto (fun i ↦ (window i).indicator q j) atTop (𝓝 (exterior.indicator q j)) := by
+    apply tendsto_const_nhds.congr'
+    by_cases hjα : |j.val.val.2.1| < α
+    · obtain ⟨i₀, hi₀⟩ := hlcofinal _ hjα
+      filter_upwards [eventually_ge_atTop i₀] with i hi
+      have hmem : j.val ∈ Set.range (liftLower i) := by
+        by_contra hmiss
+        exact (not_le.mpr (hi₀.trans_le (hlmono hi)))
+          (le_abs_realOffset_of_not_mem_spectralStripJetIndex_widthEmbedding χ (hpos i)
+            ((hlower i).trans ((hsep i).trans_lt (hupper i))) j.val hmiss)
+      rw [Set.indicator_of_notMem (show j ∉ exterior from fun h ↦ (not_le.mpr hjα) h.1),
+        Set.indicator_of_notMem (show j ∉ window i from fun h ↦ h.2 hmem)]
+    by_cases hjγ : |j.val.val.2.1| < γ
+    · obtain ⟨i₀, hi₀⟩ := hucofinal _ hjγ
+      filter_upwards [eventually_ge_atTop i₀] with i hi
+      have hadmit : j.val ∈ Set.range (embed i) := by
+        by_contra hmiss
+        exact (not_le.mpr (hi₀.trans_le (humono hi)))
+          (le_abs_realOffset_of_not_mem_spectralStripJetIndex_widthEmbedding χ (hu i)
+            (hupper i) j.val hmiss)
+      have homit : j.val ∉ Set.range (liftLower i) := by
+        rintro ⟨k, hk⟩
+        have hb : |j.val.val.2.1| ≤ lower i := by
+          rw [← hk]
+          exact abs_le.mpr (k.mem_strip_order_pos (hpos i)).1
+        exact hjα (hb.trans_lt (hlower i))
+      rw [Set.indicator_of_mem (show j ∈ exterior from ⟨le_of_not_gt hjα, hjγ⟩),
+        Set.indicator_of_mem (show j ∈ window i from ⟨hadmit, homit⟩)]
+    · filter_upwards with i
+      have hmiss : j ∉ window i := by
+        rintro ⟨⟨k, hk⟩, _⟩
+        have hb : |j.val.val.2.1| ≤ upper i := by
+          rw [← hk]
+          exact abs_le.mpr (k.mem_strip_order_pos (hu i)).1
+        exact hjγ (hb.trans_lt (hupper i))
+      rw [Set.indicator_of_notMem (show j ∉ exterior from fun h ↦ hjγ h.2),
+        Set.indicator_of_notMem hmiss]
+  have hconv : Tendsto (fun i ↦ ∑' j, (window i).indicator q j) atTop
+      (𝓝 (∑' j, exterior.indicator q j)) :=
+    tendsto_tsum_of_dominated_convergence hq hterm (Eventually.of_forall fun i j ↦ by
+      by_cases hj : j ∈ window i <;> simp [Set.indicator, hj])
+  let S := ∑' j : exterior, q j.val
+  have hs : HasSum (fun j : exterior ↦ q j.val) S :=
+    (hq.of_norm.subtype (fun j : W ↦ j ∈ exterior)).hasSum
+  rw [((hasSum_subtype_iff_indicator (f := q) (s := exterior)).mp hs).tsum_eq] at hconv
+  exact ⟨S, hs, hconv.congr fun i ↦ (hsum_eq i).symm⟩
 
 /-- A family whose linear span is dense in the continuous dual distinguishes
 vectors by its evaluations. -/
