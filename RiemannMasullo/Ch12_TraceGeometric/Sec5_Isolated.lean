@@ -1830,6 +1830,34 @@ private theorem spectralWidthTranslation_mkQ (a : ℝ) {α s : ℝ}
   (spectralSobolevIsotypeQuotient_isometry (F := F) a (neg_le_self hα) hs
     (1 : PontryaginDual (ideleClassNorm F).ker)).choose_spec.1 g x
 
+/-- On each quotient vector, spectral convolution integrates the idèle-class
+translations against the test and the class Tamagawa measure. -/
+theorem spectralConvolution_apply_eq_integral_translation (a : ℝ) {β s : ℝ}
+    (hβ : 0 ≤ β) (hs : 0 ≤ s) (φ : BruhatCompactSupport C𝔽) (y : Q(a, hβ, hs)) :
+    spectralConvolution (F := F) a (neg_le_self hβ) hs φ y =
+      ∫ g, φ.val g • ρ(a, hβ, hs) g y ∂μ𝔽 := by
+  obtain ⟨x, rfl⟩ := Θ(a, hβ, hs).mkQ_surjective y
+  let τ := hardySobolevTranslation μ𝔽 m𝔽 (-β) β s (neg_le_self hβ) hs
+  have hτ : Continuous (fun p : C𝔽 × W(β, s) ↦ τ p.1 p.2) :=
+    (exists_hardySobolevTranslation μ𝔽 m𝔽 (-β) β s (neg_le_self hβ) hs).choose_spec.2
+  have hφ : Continuous φ.val :=
+    continuous_of_bruhatSmooth ((mem_bruhatSmoothSubmodule_iff _).1 φ.property.1)
+  have hi : Integrable (fun g ↦ φ.val g • τ g x) μ𝔽 :=
+    (hφ.smul (hτ.comp (Continuous.prodMk_left x))).integrable_of_hasCompactSupport
+      (φ.property.2.smul_right)
+  have horbit : hardySobolevTestAction μ𝔽 m𝔽 (-β) β s (neg_le_self hβ) hs φ x =
+      ∫ g, φ.val g • τ g x ∂μ𝔽 :=
+    (bruhatRegularizedAction_apply μ𝔽 τ hτ φ x).unique (Integrable.hasPettisIntegral hi)
+  rw [spectralConvolution_mkQ, horbit]
+  change Θ(a, hβ, hs).mkQL (∫ g, φ.val g • τ g x ∂μ𝔽) = _
+  rw [← Θ(a, hβ, hs).mkQL.integral_comp_comm hi]
+  refine integral_congr_ae (.of_forall fun g ↦ ?_)
+  change Θ(a, hβ, hs).mkQL (φ.val g • τ g x) =
+    φ.val g • ρ(a, hβ, hs) g (Θ(a, hβ, hs).mkQ x)
+  calc
+    _ = φ.val g • Θ(a, hβ, hs).mkQ (τ g x) := (Θ(a, hβ, hs).mkQL.map_smul _ _)
+    _ = _ := congrArg (φ.val g • ·) (spectralWidthTranslation_mkQ a hβ hs g x).symm
+
 /-- The same-representative narrowing map intertwines the quotient translations by idèle classes. -/
 theorem spectralSobolevQuotient_widthTransport_translation (a : ℝ) {α β s : ℝ}
     (hα : 0 ≤ α) (hβ : 0 ≤ β) (hs : 0 ≤ s)
@@ -4222,6 +4250,88 @@ theorem summable_and_tsum_max_neg_log_norm_sub_div_le_log_height
 
 end BoundedLaplace
 
+open Filter in
+open scoped Topology in
+/-- An ambient output aperture observed through an injective lifting and a
+quotient map has the same trace as its compression to the quotient. -/
+theorem hilbertTrace_compressedAperture_eq_ambient
+    {X W : Type*}
+    [NormedAddCommGroup X] [InnerProductSpace ℂ X] [CompleteSpace X]
+    [NormedAddCommGroup W] [InnerProductSpace ℂ W] [CompleteSpace W]
+    (i : X →L[ℂ] W) (hi : Function.Injective i) (q : W →L[ℂ] X)
+    (P : W →L[ℂ] W) (A : nuclearEndomorphisms X) :
+    let M := q.comp (P.comp i)
+    let N := i.comp (A.val.comp q)
+    ∃ hN : IsNuclearOperator N,
+      hilbertTrace ⟨M * A.val, mul_mem_nuclearEndomorphisms_left M A⟩ =
+        hilbertTrace ⟨P * N, mul_mem_nuclearEndomorphisms_left P ⟨N, hN⟩⟩ := by
+  intro M N
+  obtain ⟨hN, _⟩ := traceNorm_sandwich_le A.val A.property q i
+  let B : nuclearEndomorphisms W := ⟨N, hN⟩
+  let right := q.comp P
+  let A₀ := A.val.comp right
+  have hA₀ : IsNuclearOperator A₀ := by
+    obtain ⟨a, φ, y, ha, hφ, hy, hseries⟩ :=
+      (isNuclearOperator_iff_isBanachNuclear A.val).mp A.property
+    let pre := (ContinuousLinearMap.compL ℂ W X ℂ).flip right
+    have hpre : Tendsto (fun n ↦ (φ n).comp right) atTop (𝓝 0) := by
+      change Tendsto (⇑pre ∘ φ) atTop (𝓝 0)
+      simpa only [map_zero] using (pre.continuous.tendsto 0).comp hφ
+    exact (isNuclearOperator_iff_isBanachNuclear A₀).mpr
+      ⟨a, fun n ↦ (φ n).comp right, y, ha, hpre, hy, fun x ↦ hseries (right x)⟩
+  have hfactor := isNuclearOperator_factor_comps i hi A₀ hA₀
+  have hleft : A₀.comp i = A.val * M := by
+    simp only [A₀, right, M, ContinuousLinearMap.mul_def, ContinuousLinearMap.comp_assoc]
+  have hright : i.comp A₀ = B.val * P := by
+    simp only [A₀, right, B, N, ContinuousLinearMap.mul_def, ContinuousLinearMap.comp_assoc]
+  refine ⟨hN, ?_⟩
+  calc
+    hilbertTrace ⟨M * A.val, mul_mem_nuclearEndomorphisms_left M A⟩ =
+        hilbertTrace ⟨A.val * M, mul_mem_nuclearEndomorphisms_right M A⟩ :=
+      spectralRestriction_cyclic M A
+    _ = hilbertTrace ⟨A₀.comp i, hfactor.1⟩ :=
+      congrArg hilbertTrace (Subtype.ext hleft.symm)
+    _ = hilbertTrace ⟨i.comp A₀, hfactor.2⟩ := by
+      rw [hilbertTrace_eq_nuclearTrace, hilbertTrace_eq_nuclearTrace]
+      exact nuclearTrace_factor_comps (hilbert_approximationProperty (H := X))
+        (hilbert_approximationProperty (H := W)) i hi A₀ hA₀
+    _ = hilbertTrace ⟨B.val * P, mul_mem_nuclearEndomorphisms_right P B⟩ :=
+      congrArg hilbertTrace (Subtype.ext hright)
+    _ = hilbertTrace ⟨P * B.val, mul_mem_nuclearEndomorphisms_left P B⟩ :=
+      (spectralRestriction_cyclic P B).symm
+
+/-- A nuclear action on a closed invariant subspace has the same trace as the
+ambient action preceded by projection onto that subspace. -/
+theorem hilbertTrace_mul_starProjection_eq_nuclearRestriction
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (K : Submodule ℂ H) [CompleteSpace K] (C : H →L[ℂ] H)
+    (D : nuclearEndomorphisms K) (hD : ∀ x : K, (D.val x : H) = C x.val) :
+    ∃ hC : IsNuclearOperator (C * K.starProjection),
+      hilbertTrace ⟨C * K.starProjection, hC⟩ = hilbertTrace D := by
+  let i := K.subtypeL
+  let q := K.orthogonalProjectionOnto
+  obtain ⟨hN, htrace⟩ := hilbertTrace_compressedAperture_eq_ambient i
+    (show Function.Injective i from Subtype.val_injective) q 1 D
+  have hM : q.comp ((1 : H →L[ℂ] H).comp i) = 1 := by
+    apply ContinuousLinearMap.ext
+    intro x
+    simp only [ContinuousLinearMap.comp_apply, one_apply_eq_self]
+    exact K.orthogonalProjectionOnto_mem_subspace_eq_self x
+  have hfactor : i.comp (D.val.comp q) = C * K.starProjection := by
+    ext x
+    change (D.val (q x) : H) = C (K.starProjection x)
+    rw [hD, K.starProjection_apply]
+  let hC : IsNuclearOperator (C * K.starProjection) := hfactor ▸ hN
+  refine ⟨hC, ?_⟩
+  have hleft : (⟨(q.comp ((1 : H →L[ℂ] H).comp i)) * D.val,
+      mul_mem_nuclearEndomorphisms_left _ D⟩ : nuclearEndomorphisms K) = D :=
+    Subtype.ext ((congrArg (fun M ↦ M * D.val) hM).trans (one_mul _))
+  have hright : (⟨1 * i.comp (D.val.comp q),
+      mul_mem_nuclearEndomorphisms_left _ ⟨_, hN⟩⟩ : nuclearEndomorphisms H) =
+      ⟨C * K.starProjection, hC⟩ := Subtype.ext ((one_mul _).trans hfactor)
+  rw [hleft, hright] at htrace
+  exact htrace.symm
+
 section WidthKernelLaplace
 
 set_option quotPrecheck false
@@ -4332,6 +4442,166 @@ theorem tendsto_traceNorm_aperture_mul_spectralWidthKernel
       (I i) (I j) (J i) (J j) (hI i) (hI j) (hJ i) (hJ j) ω
   exact tendsto_traceNorm_aperture_mul_projection_of_antitone K hK M D hD hM A
 
+/-- The canonical orthogonal representative of a class in the weighted strip
+quotient, regarded as an element of the ambient weighted space. -/
+@[no_expose] def spectralWidthQuotientOrthogonalLift (a : ℝ) {γ s : ℝ}
+    (hγ : 0 ≤ γ) (hs : 0 ≤ s) : Q[F; a, hγ, hs] →L[ℂ] W[F; γ, s] := by
+  let θ := Θ[F; a, hγ, hs]
+  let : CompleteSpace θ :=
+    (globalThetaSobolev_closed_complete_separable (F := F) a (neg_le_self hγ) hs).2.1
+  exact θ.orthogonal.subtypeL.comp
+    θ.quotientEquivOrthogonal.toContinuousLinearEquiv.toContinuousLinearMap
+
+open scoped InnerProductSpace in
+/-- The orthogonal representative is isometric and its Hilbert adjoint is the
+quotient map. -/
+theorem spectralWidthQuotientOrthogonalLift_spec (a : ℝ) {γ s : ℝ}
+    (hγ : 0 ≤ γ) (hs : 0 ≤ s) :
+    let i := spectralWidthQuotientOrthogonalLift (F := F) a hγ hs
+    (∀ x, ‖i x‖ = ‖x‖) ∧ i.adjoint = Θ[F; a, hγ, hs].mkQL := by
+  intro i
+  let θ := Θ[F; a, hγ, hs]
+  let : CompleteSpace θ :=
+    (globalThetaSobolev_closed_complete_separable (F := F) a (neg_le_self hγ) hs).2.1
+  let e := θ.quotientEquivOrthogonal
+  have hi (x : Q[F; a, hγ, hs]) : i x = (e x : W[F; γ, s]) := rfl
+  refine ⟨fun x ↦ (congrArg norm (hi x)).trans (e.norm_map x), ?_⟩
+  apply Eq.symm
+  apply (ContinuousLinearMap.eq_adjoint_iff θ.mkQL i).mpr
+  intro u x
+  have hp : e (θ.mkQL u) = θ.orthogonal.orthogonalProjectionOnto u := by
+    apply e.symm.injective
+    rw [e.symm_apply_apply]
+    let p := θ.orthogonal.orthogonalProjectionOnto u
+    change θ.mkQ u = e.symm p
+    rw [show e.symm p = θ.mkQ (p : W[F; γ, s]) from
+      θ.quotientEquivOrthogonal_symm_eq_mk _ p.property]
+    apply (Submodule.Quotient.eq θ).2
+    change u - θ.orthogonal.starProjection u ∈ θ
+    have hu := θ.orthogonal.sub_starProjection_mem_orthogonal u
+    rwa [θ.orthogonal_orthogonal] at hu
+  calc
+    ⟪θ.mkQL u, x⟫_ℂ = ⟪e (θ.mkQL u), e x⟫_ℂ := (e.inner_map_map _ _).symm
+    _ = ⟪u, i x⟫_ℂ := by
+      rw [hp, hi]
+      exact θ.orthogonal.inner_orthogonalProjectionOnto_eq_of_mem_right (e x) u
+
+open Filter in
+open scoped Topology in
+/-- Exhausting weighted spatial multipliers compress to contractions on the
+spectral quotient and converge strongly there. -/
+theorem exists_spectralWidthQuotient_modulatedAperture (a : ℝ) {γ s : ℝ}
+    (hγ : 0 ≤ γ) (hs : 0 ≤ s) (ε : ℝ → ℝ) (ρ : ℝ → C[F] → ℝ)
+    (hε : Tendsto (fun R ↦ ε R * R) atTop (𝓝 0))
+    (hρ : ∀ᶠ R in atTop, IsModulatedCutoff m[F] R (ε R) (ρ R) ∧
+      0 < R⁻¹ + ε R ∧ R⁻¹ + ε R < R - ε R) :
+    let i := spectralWidthQuotientOrthogonalLift (F := F) a hγ hs
+    ∃ P : ℝ → W[F; γ, s] →L[ℂ] W[F; γ, s],
+      (∀ R (hcut : IsModulatedCutoff m[F] R (ε R) (ρ R)),
+        P R = modulatedCutoffOperator m[F] ν[F; γ, s] hcut) ∧
+      (∀ R, ‖i.adjoint.comp ((P R).comp i)‖ ≤ 1) ∧
+      ∀ x, Tendsto (fun R ↦ (i.adjoint.comp ((P R).comp i)) x) atTop (𝓝 x) := by
+  intro i
+  have hfamily : ∃ P : ℝ → W[F; γ, s] →L[ℂ] W[F; γ, s],
+        (∀ R, ‖P R‖ ≤ 1) ∧ (∀ x, Tendsto (fun R ↦ P R x) atTop (𝓝 x)) ∧
+        ∀ R (hcut : IsModulatedCutoff m[F] R (ε R) (ρ R)),
+          P R = modulatedCutoffOperator m[F] ν[F; γ, s] hcut := by
+    with_unfolding_all
+      exact exists_stronglyConvergent_modulatedCutoffOperators C[F] m[F] ν[F; γ, s] ε ρ hε hρ
+  obtain ⟨P, hPbound, hPstrong, hPagree⟩ := hfamily
+  have hi : ∀ x, ‖i x‖ = ‖x‖ := (spectralWidthQuotientOrthogonalLift_spec a hγ hs).1
+  have hbound : ‖i‖ ≤ 1 := i.opNorm_le_bound zero_le_one (fun x ↦ by rw [hi, one_mul])
+  have hadj : ‖i.adjoint‖ ≤ 1 := (ContinuousLinearMap.adjoint.norm_map i).le.trans hbound
+  refine ⟨P, hPagree, ?_, ?_⟩
+  · intro R
+    apply (i.adjoint.opNorm_comp_le _).trans
+    have hcomp : ‖(P R).comp i‖ ≤ 1 := ((P R).opNorm_comp_le i).trans (by
+      calc
+        _ ≤ 1 * 1 := mul_le_mul (hPbound R) hbound (norm_nonneg _) zero_le_one
+        _ = 1 := one_mul _)
+    simpa only [one_mul] using (mul_le_mul hadj hcomp (norm_nonneg _) zero_le_one)
+  · intro x
+    have hid : i.adjoint.comp i = 1 := (i.norm_map_iff_adjoint_comp_self).mp hi
+    have hx : i.adjoint (i x) = x := by
+      simpa only [ContinuousLinearMap.comp_apply, one_apply_eq_self] using
+        DFunLike.congr_fun hid x
+    have hlim : Tendsto (fun R : ℝ ↦ i.adjoint (P R (i x))) atTop (𝓝 (i.adjoint (i x))) :=
+      (i.adjoint.continuous.tendsto (i x)).comp (hPstrong (i x))
+    rw [hx] at hlim
+    exact hlim
+
+set_option maxHeartbeats 7000000 in
+open Filter in
+open scoped Topology in
+/-- The actual ambient modulated cutoff traces and their compressed quotient
+traces have the same joint cofinal limit in the fixed wide metric. -/
+theorem exists_modulatedAperture_spectralWidthKernel_trace_tendsto
+    {ι : Type*} [Preorder ι] [IsDirectedOrder ι] [Nonempty ι]
+    (a : ℝ) {γ s : ℝ} (hγ : 0 ≤ γ) (hs : 0 ≤ s)
+    (width : ι → ℝ) (hwidth : Monotone width) (hpos : ∀ i, 0 ≤ width i)
+    (I : ∀ i, W[F; γ, s] →L[ℂ] W[F; width i, s])
+    (J : ∀ i, Q[F; a, hγ, hs] →L[ℂ] Q[F; a, hpos i, hs])
+    (hI : ∀ i x, (I i x : C[F] → ℂ) =ᵐ[ν[F; width i, s]] (x : C[F] → ℂ))
+    (hJ : ∀ i x, J i (Θ[F; a, hγ, hs].mkQ x) = Θ[F; a, hpos i, hs].mkQ (I i x))
+    (ω : PontryaginDual (ideleClassNorm F).ker)
+    (A : nuclearEndomorphisms (Q[F; a, hγ, hs]))
+    (ε : ℝ → ℝ) (ρ : ℝ → C[F] → ℝ)
+    (hε : Tendsto (fun R ↦ ε R * R) atTop (𝓝 0))
+    (hρ : ∀ᶠ R in atTop, IsModulatedCutoff m[F] R (ε R) (ρ R) ∧
+      0 < R⁻¹ + ε R ∧ R⁻¹ + ε R < R - ε R) :
+    let lift := spectralWidthQuotientOrthogonalLift (F := F) a hγ hs
+    let K (j : ι) : ClosedSubmodule ℂ (Q[F; a, hγ, hs]) :=
+      ⟨spectralWidthFixedTypeKernel a (hpos j) hγ hs (J j) ω,
+        isClosed_spectralWidthFixedTypeKernel a (hpos j) hγ hs (J j) ω⟩
+    let Qj (j : ι) := (K j).toSubmodule.starProjection
+    let Qlim := (⨅ j, K j).toSubmodule.starProjection
+    let right (B : Q[F; a, hγ, hs] →L[ℂ] Q[F; a, hγ, hs]) :
+        nuclearEndomorphisms (Q[F; a, hγ, hs]) :=
+      ⟨A.val * B, mul_mem_nuclearEndomorphisms_right B A⟩
+    let ambient (j : ι) := lift.comp ((right (Qj j)).val.comp lift.adjoint)
+    ∃ (P : ℝ → W[F; γ, s] →L[ℂ] W[F; γ, s]),
+      (∀ R (hcut : IsModulatedCutoff m[F] R (ε R) (ρ R)),
+        P R = modulatedCutoffOperator m[F] ν[F; γ, s] hcut) ∧
+      let M (R : ℝ) := lift.adjoint.comp ((P R).comp lift)
+      let observed (p : ι × ℝ) : nuclearEndomorphisms (Q[F; a, hγ, hs]) :=
+        ⟨M p.2 * (right (Qj p.1)).val, mul_mem_nuclearEndomorphisms_left (M p.2) (right (Qj p.1))⟩
+      Tendsto (fun p ↦ traceNorm (observed p - right Qlim)) (atTop ×ˢ atTop) (𝓝 0) ∧
+      ∃ hN : ∀ j, IsNuclearOperator (ambient j),
+        let observedAmbient (p : ι × ℝ) : nuclearEndomorphisms W[F; γ, s] :=
+          ⟨P p.2 * ambient p.1, mul_mem_nuclearEndomorphisms_left (P p.2) ⟨_, hN p.1⟩⟩
+        (∀ p, hilbertTrace (observed p) = hilbertTrace (observedAmbient p)) ∧
+        Tendsto (fun p ↦ hilbertTrace (observedAmbient p)) (atTop ×ˢ atTop)
+          (𝓝 (hilbertTrace (right Qlim))) := by
+  intro lift K Qj Qlim right ambient
+  obtain ⟨P, hPagree, hbound, hstrong⟩ :=
+    exists_spectralWidthQuotient_modulatedAperture (F := F) a hγ hs ε ρ hε hρ
+  let M (R : ℝ) := lift.adjoint.comp ((P R).comp lift)
+  let observed (p : ι × ℝ) : nuclearEndomorphisms (Q[F; a, hγ, hs]) :=
+    ⟨M p.2 * (right (Qj p.1)).val, mul_mem_nuclearEndomorphisms_left (M p.2) (right (Qj p.1))⟩
+  have hnorm : Tendsto (fun p ↦ traceNorm (observed p - right Qlim))
+      (atTop ×ˢ atTop) (𝓝 0) :=
+    tendsto_traceNorm_aperture_mul_spectralWidthKernel a hγ hs width hwidth hpos
+      I J hI hJ ω M 1 hbound hstrong A
+  refine ⟨P, hPagree, hnorm, ?_⟩
+  have hlift : Function.Injective lift := by
+    exact ((AddMonoidHomClass.isometry_iff_norm lift).mpr
+      (spectralWidthQuotientOrthogonalLift_spec a hγ hs).1).injective
+  have hN (j : ι) : IsNuclearOperator (ambient j) :=
+    (hilbertTrace_compressedAperture_eq_ambient lift hlift lift.adjoint 1 (right (Qj j))).choose
+  let observedAmbient (p : ι × ℝ) : nuclearEndomorphisms W[F; γ, s] :=
+    ⟨P p.2 * ambient p.1, mul_mem_nuclearEndomorphisms_left (P p.2) ⟨_, hN p.1⟩⟩
+  have heq (p : ι × ℝ) : hilbertTrace (observed p) = hilbertTrace (observedAmbient p) :=
+    (hilbertTrace_compressedAperture_eq_ambient lift hlift lift.adjoint (P p.2)
+      (right (Qj p.1))).choose_spec
+  refine ⟨hN, heq, ?_⟩
+  suffices h : Tendsto (fun p ↦ hilbertTrace (observed p)) (atTop ×ˢ atTop)
+      (𝓝 (hilbertTrace (right Qlim))) from h.congr heq
+  apply tendsto_iff_norm_sub_tendsto_zero.mpr
+  refine squeeze_zero (fun _ ↦ norm_nonneg _) (fun p ↦ ?_) hnorm
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := Q[F; a, hγ, hs])
+  rw [← htr (observed p), ← htr (right Qlim), ← map_sub, htr]
+  exact norm_hilbertTrace_le _
+
 private def widthRadialClass (τ : ℝ≥0ˣ →ₜ* C[F]) : ℝ → C[F] :=
   fun t ↦ τ (positiveRealLogEquiv.symm (Multiplicative.ofAdd t))
 
@@ -4363,6 +4633,156 @@ private theorem ideleClassNormTwist_widthRadialClass_of_trivial (τ : ℝ≥0ˣ 
   change (χ (widthRadialClass τ t) : ℂ) * (n : ℂ) ^ z = _
   rw [hunit, Circle.coe_one, one_mul, Complex.cpow_def_of_ne_zero (Complex.ofReal_ne_zero.mpr hn.ne'),
     ← Complex.ofReal_log hn.le, hlog, mul_comm]
+
+/-- The exponential section carries Lebesgue measure to `dt/t`, also for vector integrals. -/
+private theorem integral_positiveRealHaar_eq_integral_log
+    {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+    (H : ℝ≥0ˣ → E) :
+    (∫ r, H r ∂positiveRealHaar) =
+      ∫ t : ℝ, H (positiveRealLogEquiv.symm (Multiplicative.ofAdd t)) := by
+  let : BorelSpace ℝ≥0ˣ := borelSpace_units_of_continuousInv₀ _
+  let e : ℝ ≃ₜ ℝ≥0ˣ := Real.expOrderIso.toHomeomorph.trans (Nonneg.unitsHomeomorphPos ℝ).symm
+  have hmap : positiveRealHaar = volume.map e := by
+    apply congrArg (fun f : ℝ → ℝ≥0ˣ ↦ volume.map f)
+    funext y
+    exact Units.ext (NNReal.eq (Real.coe_toNNReal _ (Real.exp_pos y).le))
+  have he (t : ℝ) : e t = positiveRealLogEquiv.symm (Multiplicative.ofAdd t) := by
+    apply positiveRealLogEquiv.injective
+    rw [ContinuousMulEquiv.apply_symm_apply]
+    apply Multiplicative.toAdd.injective
+    rw [positiveRealLogEquiv_apply, toAdd_ofAdd]
+    change Real.log (Real.exp t) = t
+    exact Real.log_exp t
+  rw [hmap, e.isClosedEmbedding.measurableEmbedding.integral_map]
+  simp only [he]
+
+/-- The Tamagawa integral splits along a norm section into Lebesgue measure on the log
+norm and the induced Tamagawa measure on norm-one classes. -/
+private theorem integral_ideleClassTamagawa_normSection_log
+    {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : Function.RightInverse τ (ideleClassNorm F))
+    (H : C[F] → E) (hH : Integrable H (ideleClassTamagawaMeasure F)) :
+    (∫ g, H g ∂ideleClassTamagawaMeasure F) =
+      ∫ t : ℝ, ∫ u : (ideleClassNorm F).ker,
+        H (τ (positiveRealLogEquiv.symm (Multiplicative.ofAdd t)) * u.val)
+          ∂normOneIdeleClassTamagawaMeasure F := by
+  let : BorelSpace ℝ≥0ˣ := borelSpace_units_of_continuousInv₀ _
+  let : SecondCountableTopology ℝ≥0ˣ := Units.isEmbedding_val₀.secondCountableTopology
+  let : SFinite positiveRealHaar := by unfold positiveRealHaar; infer_instance
+  let : IsFiniteMeasure (normOneIdeleClassTamagawaMeasure F) :=
+    ⟨by rw [normOneIdeleClassTamagawaMeasure_volume]; exact ENNReal.ofReal_lt_top⟩
+  let j : ℝ≥0ˣ × (ideleClassNorm F).ker → C[F] := fun p ↦ τ p.1 * p.2.val
+  have hjc : Continuous j :=
+    (τ.continuous.comp continuous_fst).mul (continuous_subtype_val.comp continuous_snd)
+  -- The norm-one Tamagawa measure is defined on the subtype σ-algebra.
+  let mK : MeasurableSpace (ideleClassNorm F).ker := Subtype.instMeasurableSpace
+  have hO : @OpensMeasurableSpace (ideleClassNorm F).ker _ mK :=
+    Subtype.opensMeasurableSpace (α := C[F]) _
+  have hPO : @OpensMeasurableSpace (ℝ≥0ˣ × (ideleClassNorm F).ker) _
+      (@Prod.instMeasurableSpace _ _ _ mK) :=
+    @Prod.opensMeasurableSpace ℝ≥0ˣ (ideleClassNorm F).ker _ _ _ _ mK hO _
+  have hj : @Measurable _ _ (@Prod.instMeasurableSpace _ _ _ mK) _ j :=
+    @Continuous.measurable _ _ _ (@Prod.instMeasurableSpace _ _ _ mK) hPO _ _ _ j hjc
+  have hprod := classTamagawa_normProduct (fun r ↦ τ r) τ.continuous hτ
+  rw [← hprod] at hH
+  have hH' : Integrable (H ∘ j)
+      (positiveRealHaar.prod (normOneIdeleClassTamagawaMeasure F)) :=
+    (integrable_map_measure hH.aestronglyMeasurable hj.aemeasurable).mp hH
+  rw [← hprod, integral_map hj.aemeasurable hH.aestronglyMeasurable]
+  exact (integral_prod (fun p ↦ H (j p)) hH').trans (integral_positiveRealHaar_eq_integral_log _)
+
+private theorem log_norm_widthRadialClass_mul_normOne
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F)) (t : ℝ)
+    (u : (ideleClassNorm F).ker) :
+    Real.log (((ideleClassNorm F (widthRadialClass τ t * (u : C[F]))).val : ℝ≥0) : ℝ) = t := by
+  rw [map_mul, MonoidHom.mem_ker.mp u.property, mul_one]
+  exact log_module_widthRadialClass τ hτ t
+
+open scoped _root_.SchwartzMap in
+/-- A single norm-one character profile gives both the quotient convolution
+and the Mellin samples, with the class Tamagawa normalization. -/
+theorem exists_spectralConvolution_radialProfile
+    (a : ℝ) {β s : ℝ} (hβ : 0 ≤ β) (hs : 0 ≤ s)
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (ω : PontryaginDual (ideleClassNorm F).ker)
+    (hτχ : ∀ t, χ ω (τ t) = 1) (φ : BruhatCompactSupport C[F]) :
+    ∃ Φ : 𝓢(ℝ, ℂ), ExponentialDecay Φ ∧
+      (∀ t, Φ t = ∫ u : (ideleClassNorm F).ker,
+        φ.val (τ (positiveRealLogEquiv.symm (Multiplicative.ofAdd t)) * (u : C[F])) *
+          (χ ω (u : C[F]) : ℂ) ∂normOneIdeleClassTamagawaMeasure F) ∧
+      (∀ x : Q[F; a, hβ, hs],
+        x ∈ actionIsotype ((ρ[F; a, hβ, hs]).comp (ideleClassNorm F).ker.subtype) ω →
+        spectralConvolution (F := F) a (neg_le_self hβ) hs φ x =
+          ∫ t : ℝ, Φ t • ρ[F; a, hβ, hs]
+            (τ (positiveRealLogEquiv.symm (Multiplicative.ofAdd t))) x) ∧
+      (∀ z : ℂ, modulatedFourierMellin (m[F]) univ
+        ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩
+        (μ[F]) φ.val (ideleClassNormTwist (χ ω) z) =
+          ∫ t : ℝ, Φ t * Complex.exp (z * (t : ℂ))) := by
+  obtain ⟨Φ, hdecay, hΦ'⟩ := idelicExplicitFormula_radialProfile τ hτ φ (χ ω) 1
+  have hΦ (t : ℝ) : Φ t = ∫ u : (ideleClassNorm F).ker,
+      φ.val (widthRadialClass τ t * (u : C[F])) * (χ ω (u : C[F]) : ℂ)
+        ∂normOneIdeleClassTamagawaMeasure F := by
+    simpa only [widthRadialClass, one_mul] using hΦ' t
+  refine ⟨Φ, hdecay, hΦ, ?_, ?_⟩
+  · intro x hx
+    let ρ := ρ[F; a, hβ, hs]
+    have hρ : Continuous (fun p : C[F] × Q[F; a, hβ, hs] ↦ ρ p.1 p.2) :=
+      (spectralSobolevIsotypeQuotient_isometry (F := F) a (neg_le_self hβ) hs
+        (1 : PontryaginDual (ideleClassNorm F).ker)).choose_spec.2.1
+    have hφ : Continuous φ.val :=
+      continuous_of_bruhatSmooth ((mem_bruhatSmoothSubmodule_iff _).1 φ.property.1)
+    let H (g : C[F]) := φ.val g • ρ g x
+    have hHi : Integrable H (μ[F]) :=
+      (hφ.smul (hρ.comp (Continuous.prodMk_left x))).integrable_of_hasCompactSupport
+        φ.property.2.smul_right
+    rw [spectralConvolution_apply_eq_integral_translation]
+    change (∫ g, H g ∂μ[F]) = ∫ t : ℝ, Φ t • ρ (widthRadialClass τ t) x
+    rw [integral_ideleClassTamagawa_normSection_log τ hτ H hHi]
+    refine integral_congr_ae (Filter.Eventually.of_forall fun t ↦ ?_)
+    change (∫ u : (ideleClassNorm F).ker, H (widthRadialClass τ t * (u : C[F]))
+      ∂normOneIdeleClassTamagawaMeasure F) = Φ t • ρ (widthRadialClass τ t) x
+    rw [hΦ t, ← integral_smul_const]
+    refine integral_congr_ae (Filter.Eventually.of_forall fun u ↦ ?_)
+    have heig := (mem_actionIsotype
+      (ρ.comp (ideleClassNorm F).ker.subtype) ω x).mp hx u
+    change ρ (u : C[F]) x = (ω u : ℂ) • x at heig
+    have hχu : χ ω (u : C[F]) = ω u := DFunLike.congr_fun (hχ ω) u
+    change φ.val (widthRadialClass τ t * (u : C[F])) •
+      ρ (widthRadialClass τ t * (u : C[F])) x =
+        (φ.val (widthRadialClass τ t * (u : C[F])) * (χ ω (u : C[F]) : ℂ)) •
+          ρ (widthRadialClass τ t) x
+    rw [map_mul, mul_apply_eq_comp, heig, map_smul, smul_smul, hχu]
+  · intro z
+    let c := ideleClassNormTwist (χ ω) z
+    let H (g : C[F]) := φ.val g * c g
+    have hφ : Continuous φ.val :=
+      continuous_of_bruhatSmooth ((mem_bruhatSmoothSubmodule_iff _).1 φ.property.1)
+    have hHi : Integrable H (μ[F]) := (hφ.mul c.continuous).integrable_of_hasCompactSupport
+      φ.property.2.mul_right
+    unfold modulatedFourierMellin
+    rw [Set.indicator_of_mem]
+    swap
+    · exact Set.mem_univ _
+    change (∫ g, H g ∂μ[F]) = ∫ t : ℝ, Φ t * Complex.exp (z * (t : ℂ))
+    rw [integral_ideleClassTamagawa_normSection_log τ hτ H hHi]
+    refine integral_congr_ae (Filter.Eventually.of_forall fun t ↦ ?_)
+    change (∫ u : (ideleClassNorm F).ker, H (widthRadialClass τ t * (u : C[F]))
+      ∂normOneIdeleClassTamagawaMeasure F) = Φ t * Complex.exp (z * (t : ℂ))
+    rw [hΦ t, ← integral_mul_const]
+    refine integral_congr_ae (Filter.Eventually.of_forall fun u ↦ ?_)
+    have hcu : c (u : C[F]) = (χ ω (u : C[F]) : ℂ) := by
+      change (χ ω (u : C[F]) : ℂ) *
+        ((((ideleClassNorm F (u : C[F])).val : ℝ≥0) : ℝ) : ℂ) ^ z = _
+      rw [MonoidHom.mem_ker.mp u.property]
+      simp
+    change φ.val (widthRadialClass τ t * (u : C[F])) *
+      c (widthRadialClass τ t * (u : C[F])) = _
+    have hct : c (widthRadialClass τ t) = Complex.exp (z * (t : ℂ)) :=
+      ideleClassNormTwist_widthRadialClass_of_trivial τ hτ (χ ω) hτχ z t
+    rw [map_mul, hct, hcu]
+    ring
 
 /-- An order-three jet on either narrow edge survives exactly when it has order zero
 and the zero has positive multiplicity. -/
@@ -4436,6 +4856,73 @@ theorem le_norm_sub_omittedMellinRow_of_abs_re_add_le
     _ ≤ |w.re - z.re| := abs_sub_abs_le_abs_sub _ _
     _ = |(z - w).re| := by rw [Complex.sub_re, abs_sub_comm]
     _ ≤ ‖z - w‖ := Complex.abs_re_le_norm _
+
+open Filter in
+open scoped Topology in
+/-- Along widths cofinal below the target, the omitted samples in a fixed wide type
+sum to the samples on the complement of the open target strip. In particular every
+wide jet on either target edge contributes to the limit. -/
+theorem hasSum_fixedWideOmittedRows_of_cofinalBelow
+    {ι E : Type*} [Preorder ι] [NormedAddCommGroup E] [CompleteSpace E]
+    {a α γ s : ℝ} (hαγ : α < γ)
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (ω : PontryaginDual (ideleClassNorm F).ker)
+    (width : ι → ℝ) (hpos : ∀ i, 0 ≤ width i) (hlt : ∀ i, width i < α)
+    (hmono : Monotone width) (hcofinal : ∀ b < α, ∃ i, b < width i)
+    (q : {j : SpectralStripJetIndex χ a γ s // j.val.1 = ω} → E)
+    (hq : Summable fun j ↦ ‖q j‖) :
+    let W := {j : SpectralStripJetIndex χ a γ s // j.val.1 = ω}
+    let omitted (i : ι) : Set W := {j | j.val ∉ Set.range
+      (spectralStripJetIndex_widthEmbedding χ (hpos i) ((hlt i).trans hαγ))}
+    let exterior : Set W := {j | α ≤ |j.val.val.2.1|}
+    ∃ S : E, HasSum (fun j : exterior ↦ q j.val) S ∧
+      Tendsto (fun i ↦ ∑' j : omitted i, q j.val) atTop (𝓝 S) := by
+  classical
+  intro W omitted exterior
+  let embed (i : ι) := spectralStripJetIndex_widthEmbedding χ (a := a) (s := s)
+    (hpos i) ((hlt i).trans hαγ)
+  have hterm (j : W) :
+      Tendsto (fun i ↦ (omitted i).indicator q j) atTop (𝓝 (exterior.indicator q j)) := by
+    by_cases hj : |j.val.val.2.1| < α
+    · have hje : j ∉ exterior := not_le.mpr hj
+      rw [Set.indicator_of_notMem hje]
+      apply tendsto_const_nhds.congr'
+      obtain ⟨i₀, hi₀⟩ := hcofinal _ hj
+      filter_upwards [eventually_ge_atTop i₀] with i hi
+      have hinside := hi₀.trans_le (hmono hi)
+      have hadmit : j.val ∈ Set.range (embed i) := by
+        by_contra hmiss
+        exact (not_le.mpr hinside)
+          (le_abs_realOffset_of_not_mem_spectralStripJetIndex_widthEmbedding χ (hpos i)
+            ((hlt i).trans hαγ) j.val hmiss)
+      have hjo : j ∉ omitted i := fun hmiss ↦ hmiss hadmit
+      exact (Set.indicator_of_notMem hjo _).symm
+    · have hje : j ∈ exterior := le_of_not_gt hj
+      rw [Set.indicator_of_mem hje]
+      apply tendsto_const_nhds.congr'
+      filter_upwards with i
+      have hjo : j ∈ omitted i := by
+        change j.val ∉ Set.range (embed i)
+        rintro ⟨k, hk⟩
+        have hkbound : |j.val.val.2.1| ≤ width i := by
+          rw [← hk]
+          exact abs_le.mpr (k.mem_strip_order_pos (hpos i)).1
+        exact (not_le_of_gt ((hlt i).trans_le (le_of_not_gt hj))) hkbound
+      exact (Set.indicator_of_mem hjo _).symm
+  have hconv : Tendsto (fun i ↦ ∑' j, (omitted i).indicator q j) atTop
+      (𝓝 (∑' j, exterior.indicator q j)) :=
+    tendsto_tsum_of_dominated_convergence hq hterm (Eventually.of_forall fun i j ↦ by
+      by_cases hj : j ∈ omitted i <;> simp [Set.indicator, hj])
+  let S := ∑' j : exterior, q j.val
+  have hs : Summable (fun j : W ↦ q j) := hq.of_norm
+  have hS : HasSum (fun j : exterior ↦ q j.val) S :=
+    (hs.subtype (fun j : W ↦ j ∈ exterior)).hasSum
+  have hSe : (∑' j, exterior.indicator q j) = S :=
+    ((hasSum_subtype_iff_indicator (f := q) (s := exterior)).mp hS).tsum_eq
+  rw [hSe] at hconv
+  refine ⟨S, hS, hconv.congr' (Eventually.of_forall fun i ↦ ?_)⟩
+  exact ((hasSum_subtype_iff_indicator (f := q) (s := omitted i)).mp
+    (hs.subtype (fun j : W ↦ j ∈ omitted i)).hasSum).tsum_eq
 
 /-- A family whose linear span is dense in the continuous dual distinguishes
 vectors by its evaluations. -/
@@ -6412,6 +6899,102 @@ theorem hasSum_omittedMellinRows_fixed_type_radialOrbit
         ∫ y : ℝ, (𝓕⁻ g) y * reg (fourierLaplaceLine σ y) :=
     integral_congr_ae (Filter.Eventually.of_forall fun y ↦ ((hpoint y).mul_left ((𝓕⁻ g) y)).tsum_eq)
   exact (heq.trans htrace.symm) ▸ hsum
+
+set_option maxHeartbeats 3500000 in
+open scoped _root_.SchwartzMap in
+/-- For a test supported at norm greater than one, the actual quotient
+convolution on the fixed-type narrowing kernel has trace given by the Mellin
+samples of the omitted jets, each counted in its admitted wide order. -/
+theorem hasSum_omittedMellinRows_fixed_type_spectralConvolution
+    (a : ℝ) {α : ℝ} (hα : 0 ≤ α) (hαβ : α < (1 / 2 : ℝ))
+    (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ))
+    (I : W[F; (1 / 2 : ℝ), 3] →L[ℂ] W[F; α, 3])
+    (J : Q[F; a, hb, hs] →L[ℂ] Q[F; a, hα, hs])
+    (hI : ∀ x, (I x : C[F] → ℂ) =ᵐ[ν[F; α, 3]] (x : C[F] → ℂ))
+    (hJ : ∀ x, J (Θ[F; a, hb, hs].mkQ x) = Θ[F; a, hα, hs].mkQ (I x))
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (ω : PontryaginDual (ideleClassNorm F).ker)
+    (hτχ : ∀ t, χ ω (τ t) = 1)
+    (Ln : SpectralStripJetIndex χ a α 3 → StrongDual ℂ Q[F; a, hα, hs])
+    (Lw : SpectralStripJetIndex χ a (1 / 2) 3 → StrongDual ℂ Q[F; a, hb, hs])
+    (hn : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hα) hs (Ln j) =
+      (spectralStripJet_memLp χ hα hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (hw : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hb) hs (Lw j) =
+      (spectralStripJet_memLp χ hb hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (xw : SpectralStripJetIndex χ a (1 / 2) 3 → Q[F; a, hb, hs])
+    (hBw : IsSpectralMarkushevichBasis xw Lw)
+    (φ : BruhatCompactSupport C[F])
+    (hφ : ∀ x : C[F], Real.log (((ideleClassNorm F x).val : ℝ≥0) : ℝ) ≤ 0 → φ.val x = 0) :
+    let K := spectralWidthFixedTypeKernel a hα hb hs J ω
+    let O := {j : SpectralStripJetIndex χ a (1 / 2) 3 //
+      j.val.1 = ω ∧ j ∉ Set.range (spectralStripJetIndex_widthEmbedding χ hα hαβ)}
+    let w := fun j : O ↦ zshift[j.val.val.2.1, j.val.val.2.2.1]
+    ∃ A : nuclearEndomorphisms K,
+      (∀ x : K, (A.val x : Q[F; a, hb, hs]) =
+        spectralConvolution (F := F) a (neg_le_self hb) hs φ x.val) ∧
+      HasSum (fun j : O ↦ modulatedFourierMellin (m[F]) univ
+        ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+        (ideleClassNormTwist (χ ω) (w j))) (hilbertTrace A) ∧
+      ∃ hC : IsNuclearOperator
+          (spectralConvolution (F := F) a (neg_le_self hb) hs φ * K.starProjection),
+        hilbertTrace ⟨spectralConvolution (F := F) a (neg_le_self hb) hs φ * K.starProjection,
+          hC⟩ = hilbertTrace A := by
+  intro K O w
+  obtain ⟨Φ, hdecay, hΦ, haction, hmellin⟩ :=
+    exists_spectralConvolution_radialProfile a hb hs τ hτ χ hχ ω hτχ φ
+  have hzero (t : ℝ) (ht : t ≤ 0) : Φ t = 0 := by
+    rw [hΦ t]
+    refine integral_eq_zero_of_ae (Filter.Eventually.of_forall fun u ↦ ?_)
+    change φ.val (widthRadialClass τ t * (u : C[F])) * (χ ω (u : C[F]) : ℂ) = 0
+    rw [hφ _ (by rw [log_norm_widthRadialClass_mul_normOne τ hτ t u]; exact ht), zero_mul]
+  let σ : ℝ := 3
+  have hσ : 2 < σ := by norm_num [σ]
+  obtain ⟨g, hg⟩ := (forwardSemiExponentialDecay_iff_weighted_schwartz Φ).mp hdecay.1
+    σ (by linarith)
+  change ∀ t : ℝ, g t = (Real.exp (σ * t) : ℂ) * Φ t at hg
+  have hg₀ : g 0 = 0 := by rw [hg 0, hzero 0 le_rfl, mul_zero]
+  obtain ⟨A, hA, hsum⟩ := hasSum_omittedMellinRows_fixed_type_radialOrbit
+    a hα hαβ hb hs I J hI hJ τ hτ χ hχ ω hτχ Ln Lw hn hw xw hBw σ hσ g hg₀
+  have htilt (t : ℝ) (z : ℂ) :
+      g t * Complex.exp ((z - (σ : ℂ)) * (t : ℂ)) =
+        Φ t * Complex.exp (z * (t : ℂ)) := by
+    rw [hg t, Complex.ofReal_exp, Complex.ofReal_mul, mul_comm (_ : ℂ) (Φ t),
+      mul_assoc, ← Complex.exp_add]
+    congr 2
+    ring
+  have hAeq (x : K) : (A.val x : Q[F; a, hb, hs]) =
+      spectralConvolution (F := F) a (neg_le_self hb) hs φ x.val := by
+    have hrestrict : (∫ t in Ioi (0 : ℝ), Φ t • ρ[F; a, hb, hs] (widthRadialClass τ t) x.val) =
+        ∫ t : ℝ, Φ t • ρ[F; a, hb, hs] (widthRadialClass τ t) x.val :=
+      setIntegral_eq_integral_of_forall_compl_eq_zero fun t ht ↦ by
+        rw [hzero t (not_lt.mp ht), zero_smul]
+    calc
+      _ = ∫ t in Ioi (0 : ℝ), Φ t • ρ[F; a, hb, hs] (widthRadialClass τ t) x.val := by
+        rw [hA x]
+        refine integral_congr_ae (Filter.Eventually.of_forall fun t ↦ ?_)
+        have harg : -((σ : ℂ) * (t : ℂ)) = (0 - (σ : ℂ)) * (t : ℂ) := by
+          rw [zero_sub, neg_mul]
+        change g t • (Complex.exp (-((σ : ℂ) * (t : ℂ))) •
+          ρ[F; a, hb, hs] (widthRadialClass τ t) x.val) =
+            Φ t • ρ[F; a, hb, hs] (widthRadialClass τ t) x.val
+        rw [smul_smul, harg, htilt t 0, zero_mul, Complex.exp_zero, mul_one]
+      _ = _ := hrestrict.trans (haction x.val x.property.2).symm
+  refine ⟨A, hAeq, ?_, hilbertTrace_mul_starProjection_eq_nuclearRestriction K _ A hAeq⟩
+  have heq (j : O) : (∫ t in Ioi (0 : ℝ), g t *
+      Complex.exp ((w j - (σ : ℂ)) * (t : ℂ))) =
+    modulatedFourierMellin (m[F]) univ
+      ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+      (ideleClassNormTwist (χ ω) (w j)) := by
+    rw [hmellin (w j)]
+    calc
+      _ = ∫ t in Ioi (0 : ℝ), Φ t * Complex.exp (w j * (t : ℂ)) :=
+        integral_congr_ae (Filter.Eventually.of_forall fun t ↦ htilt t (w j))
+      _ = _ := setIntegral_eq_integral_of_forall_compl_eq_zero fun t ht ↦ by
+        rw [hzero t (not_lt.mp ht), zero_mul]
+  exact (funext heq) ▸ hsum
 
 end LaplaceJetBlock
 
