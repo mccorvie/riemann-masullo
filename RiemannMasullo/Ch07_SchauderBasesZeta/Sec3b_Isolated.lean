@@ -4236,7 +4236,10 @@ By `sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff_separatio
 (`Sec1a_Isolated.lean`) the same separation is the open half of #7279.
 
 Only one pair is used: separation of the pair `(w, v)` for the lift gives the conclusion for
-`χ`, `v`, `w` (`…_shift_minima_of_pairSeparation`). -/
+`χ`, `v`, `w` (`…_shift_minima_of_pairSeparation`). The hypothesis of #7336 that no common shift
+clears the phases holds exactly when the lift's phases at `w` and `v` are not roots of unity after
+one common shift (`otherPrime_commonShift_iff`), so the case Baker's theorem covers makes the
+statement vacuous (`…_shift_minima_of_rootOfUnityPair`). -/
 
 section CrossPrimeLink
 
@@ -4452,6 +4455,98 @@ theorem otherPrime_bound_of_pairSeparation (p : Vℚ) (χ : PontryaginDual J₁(
     _ ≤ c⁻¹ * (‖1 - z j‖ * (1 + ‖s j‖) ^ d) := by gcongr
     _ = c⁻¹ * (1 + ‖s j‖) ^ d * ‖1 - z j‖ := by ring
 
+/-- The common-shift condition of #7336 at one primary pole of `w`, in terms of the phases:
+clearing both exponentials after the shift `σ` is the same as making both shifted phases
+`N`-th roots of unity. -/
+private theorem crossPrimeLink_commonShift_iff {qw qv : ℕ} (hqw : 0 < qw) (hqv : 0 < qv)
+    {β γ s z : ℂ} (hpole : β * (qw : ℂ) ^ (-s) = 1) (hz : z = γ * (qv : ℂ) ^ (-s))
+    (σ : ℂ) (N : ℕ) :
+    (Complex.exp (N * (-(Real.log qw : ℂ) * (s - σ))) = 1 ∧
+      z ^ N = Complex.exp (N * (-(Real.log qv : ℂ) * (s - σ)))) ↔
+    ((β * (qw : ℂ) ^ (-σ)) ^ N = 1 ∧ (γ * (qv : ℂ) ^ (-σ)) ^ N = 1) := by
+  rw [natCast_cpow_neg_eq_exp hqw] at hpole ⊢
+  rw [natCast_cpow_neg_eq_exp hqv] at hz ⊢
+  set Lw : ℂ := (Real.log qw : ℂ)
+  set Lv : ℂ := (Real.log qv : ℂ)
+  have hβ : β = Complex.exp (Lw * s) := by
+    rw [eq_inv_of_mul_eq_one_left hpole, ← Complex.exp_neg, neg_mul, neg_neg]
+  have h₁ : (β * Complex.exp (-Lw * σ)) ^ N =
+      (Complex.exp (N * (-Lw * (s - σ))))⁻¹ := by
+    rw [hβ, ← Complex.exp_add, ← Complex.exp_nat_mul, ← Complex.exp_neg]
+    congr 1
+    ring
+  have h₂ : (γ * Complex.exp (-Lv * σ)) ^ N =
+      z ^ N * (Complex.exp (N * (-Lv * (s - σ))))⁻¹ := by
+    rw [hz, mul_pow, mul_pow, ← Complex.exp_nat_mul, ← Complex.exp_nat_mul, mul_assoc,
+      ← Complex.exp_neg, ← Complex.exp_add]
+    congr 2
+    ring
+  rw [h₁, h₂, inv_eq_one, mul_inv_eq_one₀ (Complex.exp_ne_zero _)]
+
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336).
+The common-shift hypothesis of the open statement of #7336, on its index set `A`, holds exactly
+when the phases of the τ-normalized lift `χ'` at `w` and `v` become roots of unity after one common
+shift `q^{it}` (as soon as `A` is not empty). So the hypothesis "no common shift" of #7336 excludes
+exactly the pairs `(w, v)` to which Baker's theorem for two logarithms applies
+(`twoExponentialSeparation_of_shifted`, `twoExponentialSeparation_of_pow_eq_one`), and the
+pair-wise form of `SLocalRootOfUnityPhases` makes the statement vacuous
+(`…_shift_minima_of_rootOfUnityPair`).
+Reconstruction: At one index of `A` the pole relation and `z = χ'_v(π_v) q_v^{-s}`
+(`otherPrime_phaseData`) turn the two conditions into `(χ'_w(π_w) q_w^{-σ})^N = 1` and
+`(χ'_v(π_v) q_v^{-σ})^N = 1`; taking norms forces `Re σ = 0`. -/
+theorem otherPrime_commonShift_iff (p : Vℚ) (χ : PontryaginDual J₁(T))
+    (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T)))
+    (χ' : PontryaginDual J(T)) (hlift : ∀ x : J₁(T), χ' x.val = χ x)
+    (hnorm : ∀ t, χ' (τ t) = 1) (v w : T)
+    (u : (v.val.adicCompletion F)ˣ) (hu : ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹) :
+    let s (j : Iₚ(p, χ)) := (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    let z (j : Iₚ(p, χ)) := sLocalFiniteRestriction v j.val.1 u
+    let E (j : Iₚ(p, χ)) := finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+    let A := {j : Iₚ(p, χ) | j.val.2 ≠ 0 ∧ w ∈ sLocalFinitePolePlaces j.val.1 ∧ 1 < ‖E j‖}
+    A.Nonempty →
+    ((∃ σ : ℂ, ∃ N : ℕ, 0 < N ∧ ∀ j ∈ A,
+      Complex.exp (N * (-(Real.log w.val.asIdeal.absNorm : ℂ) * (s j - σ))) = 1 ∧
+      z j ^ N = Complex.exp (N * (-(Real.log v.val.asIdeal.absNorm : ℂ) * (s j - σ)))) ↔
+    ∃ t : ℝ, ∃ N : ℕ, 0 < N ∧
+      (sLocalUniformizerPhase χ' w *
+        ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((t : ℂ) * Complex.I)) ^ N = 1 ∧
+      (sLocalUniformizerPhase χ' v *
+        ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((t : ℂ) * Complex.I)) ^ N = 1) := by
+  intro s z E A hA
+  have hqw : 0 < w.val.asIdeal.absNorm := by
+    have := HeightOneSpectrum.one_lt_absNorm w.val
+    omega
+  have hqv : 0 < v.val.asIdeal.absNorm := by
+    have := HeightOneSpectrum.one_lt_absNorm v.val
+    omega
+  have hdata (j : Iₚ(p, χ)) (hj : j ∈ A) := otherPrime_phaseData p χ τ hτ χ' hlift hnorm v w u hu
+    j hj.2.1 hj.2.2
+  constructor
+  · rintro ⟨σ, N, hN, h⟩
+    obtain ⟨j₀, hj₀⟩ := hA
+    obtain ⟨-, -, hpole, hzj, -⟩ := hdata j₀ hj₀
+    obtain ⟨hw, hv⟩ := (crossPrimeLink_commonShift_iff hqw hqv hpole hzj σ N).mp (h j₀ hj₀)
+    -- the norm forces `Re σ = 0`
+    have hre : σ.re = 0 := by
+      have hn := congrArg norm hw
+      rw [norm_pow, norm_one, pow_eq_one_iff_of_nonneg (norm_nonneg _) hN.ne', norm_mul,
+        norm_sLocalUniformizerPhase, one_mul, Complex.norm_natCast_cpow_of_pos hqw,
+        Complex.neg_re] at hn
+      have hq1 : (1 : ℝ) < w.val.asIdeal.absNorm := by
+        exact_mod_cast HeightOneSpectrum.one_lt_absNorm w.val
+      rw [Real.rpow_def_of_pos (by linarith), Real.exp_eq_one_iff, mul_eq_zero] at hn
+      rcases hn with hn | hn
+      · exact absurd hn (Real.log_pos hq1).ne'
+      · linarith
+    have hσ : -σ = ((-σ.im : ℝ) : ℂ) * Complex.I := by
+      apply Complex.ext <;> simp [hre]
+    exact ⟨-σ.im, N, hN, hσ ▸ hw, hσ ▸ hv⟩
+  · rintro ⟨t, N, hN, hw, hv⟩
+    refine ⟨-((t : ℂ) * Complex.I), N, hN, fun j hj ↦ ?_⟩
+    obtain ⟨-, -, hpole, hzj, -⟩ := hdata j hj
+    rw [crossPrimeLink_commonShift_iff hqw hqv hpole hzj, neg_neg]
+    exact ⟨hw, hv⟩
+
 /-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336), and
 Theorem 7.1.2.3, pp. 317–323 (#7279).
 Cross-prime separation of the τ-normalized lift `χ'` bounds `|1 - z j|⁻¹` polynomially in the
@@ -4631,6 +4726,66 @@ theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_mi
   obtain ⟨d, C, hC, hb⟩ :=
     otherPrime_bound_of_pairSeparation p χ τ _hτ χ' hlift hnorm v w hsep u _hu
   exact ⟨d, C, hC, fun j hj ↦ hb j hj.1.2.1 hj.1.2.2⟩
+
+open Classical in
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336).
+The open statement of #7336 holds vacuously for `χ`, `v`, `w` when the phases of the τ-normalized
+lift `χ'` at `w` and `v` become roots of unity after one common shift `q^{it}`: by
+`otherPrime_commonShift_iff` this contradicts its hypothesis that no common shift clears the
+phases on the (infinite) index set `A`. This is the pair-wise form of `SLocalRootOfUnityPhases`,
+the case Baker's theorem covers; it holds for instance for characters whose norm-one part has
+finite order, which #7336 excludes separately.
+Reconstruction: `otherPrime_commonShift_iff`. -/
+theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima_of_rootOfUnityPair
+    {F : Type*} [Field F] [NumberField F] {S T : Finset (HeightOneSpectrum (𝓞 F))}
+    {S₀ : Finset (HeightOneSpectrum (𝓞 F))} (hST : S ⊆ T) (_hT : T = S ∪ S₀)
+    (_hdis : Disjoint S S₀) (_hsat : IsSaturatedPlaceSet (F := F) S₀)
+    (_hPic : Subsingleton (CommRing.Pic (((S : Set (HeightOneSpectrum (𝓞 F)))).integer F)))
+    (p : HeightOneSpectrum (𝓞 ℚ)) (_hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
+    (ω : PontryaginDual (ideleClassNorm F).ker) (hu : NormOneCharacterUnramifiedOutside ω S)
+    (χ : PontryaginDual (sIdeleQuotientNorm F T).ker)
+    (_hχ : χ = sLocalNormOneCharacter (F := F) T ω
+      (NormOneCharacterUnramifiedOutside.mono (F := F) hu hST))
+    (_hinf : ¬ IsOfFinOrder ω)
+    (τ : ℝ≥0ˣ →ₜ* SIdeleQuotient F T) (_hτ : RightInverse τ (sIdeleQuotientNorm F T)) (v w : T)
+    (_hv : v.val ∉ sLocalPrimaryPlaces T p) (_hw : w.val ∈ sLocalPrimaryPlaces T p)
+    (u : (v.val.adicCompletion F)ˣ) (_hu : ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹)
+    (_hind : ¬ ∃ k l : ℕ, 0 < k ∧ 0 < l ∧
+      v.val.asIdeal.absNorm ^ k = w.val.asIdeal.absNorm ^ l)
+    (χ' : PontryaginDual (SIdeleQuotient F T)) (hlift : ∀ x, χ' x.val = χ x)
+    (hnorm : ∀ t, χ' (τ t) = 1)
+    (hroot : ∃ t : ℝ, ∃ N : ℕ, 0 < N ∧
+      (sLocalUniformizerPhase χ' w *
+        ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((t : ℂ) * Complex.I)) ^ N = 1 ∧
+      (sLocalUniformizerPhase χ' v *
+        ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((t : ℂ) * Complex.I)) ^ N = 1) :
+    let s (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    let z (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      sLocalFiniteRestriction v j.val.1 u
+    let E (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+    let A := {j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ |
+      j.val.2 ≠ 0 ∧ w ∈ sLocalFinitePolePlaces j.val.1 ∧ 1 < ‖E j‖}
+    let H (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      2 + ‖s j‖
+    let R := {j ∈ A | ∀ k ∈ A, k.val.1 ≠ j.val.1 → H k ≤ H j ^ 2 → ‖1 - z j‖ < ‖1 - z k‖}
+    1 < (sLocalPrimaryPlaces (F := F) T p).card → ((fun j ↦ j.val.1) '' A).Infinite →
+    ¬ BddAbove ((fun j ↦ ‖E j‖) '' A) →
+    (¬ ∃ σ : ℂ, ∃ N : ℕ, 0 < N ∧ ∀ j ∈ A,
+      Complex.exp (N * (-(Real.log w.val.asIdeal.absNorm : ℂ) * (s j - σ))) = 1 ∧
+      z j ^ N = Complex.exp (N * (-(Real.log v.val.asIdeal.absNorm : ℂ) * (s j - σ)))) →
+    (∀ j ∈ R, ∀ k ∈ R, j.val.1 ≠ k.val.1 → H j ≤ H k → H j ^ 2 < H k ∧ ‖1 - z k‖ < ‖1 - z j‖) →
+    ((fun j ↦ j.val.1) '' R).Infinite → ¬ BddAbove ((fun j ↦ ‖1 - z j‖⁻¹) '' R) →
+    2 < Module.finrank ℚ F →
+    (¬ ∀ x : (sIdeleQuotientNorm F T).ker, χ x = 1 →
+      ∃ n : ℕ, 0 < n ∧ ∃ t : (SAdeleRing F T)ˣ, (∀ σ : InfinitePlace F, t.val.1 σ = 1) ∧
+        (∀ i : T, ‖t.val.2 i‖ = 1) ∧ x.val ^ n = QuotientGroup.mk t) →
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j ∈ R, 1 ≤ C * (1 + ‖s j‖) ^ d * ‖1 - z j‖ := by
+  intro s z E A H R _ hA _ hshift _ _ _ _ _
+  obtain ⟨_, j, hj, rfl⟩ := hA.nonempty
+  exact absurd ((otherPrime_commonShift_iff p χ τ _hτ χ' hlift hnorm v w u _hu ⟨j, hj⟩).mpr hroot)
+    hshift
 
 end PairStatements
 
