@@ -8381,26 +8381,21 @@ theorem isEmpty_fixedCharacterSelectedZeros_of_aboveOne_weighted_radial_hasSum
   exact mul_ne_zero (hweight z₀)
     (by rw [hK]; exact Complex.ofReal_ne_zero.mpr β.integral_pos.ne') hzero
 
-open scoped ContDiff in
-/-- An inverse-character logarithmic probe is a positive-time Bruhat test,
-and its fixed-character Mellin transform is the radial transform times the
-Tamagawa volume of the norm-one classes. -/
-private theorem exists_aboveOne_characterNormTest_mellin
+/-- The Mellin normalization used for the existing above-one probes holds for
+any Bruhat test with the indicated pointwise character and radial profile. -/
+private theorem characterNormTest_mellin_of_representation
     (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
     (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
     (hχ : IsSpectralBasepointChoice χ) (η : PontryaginDual (ideleClassNorm F).ker)
     (hτχ : ∀ t, χ η (τ t) = 1)
-    (H : ℝ → ℂ) (hH : ContDiff ℝ (∞) H) (hHc : HasCompactSupport H)
-    (hH₀ : ∀ x : ℝ, x ≤ 1 / 4 → H x = 0) :
-    ∃ φ : BruhatCompactSupport C[F],
-      (∀ g : C[F], Real.log (((ideleClassNorm F g).val : ℝ≥0) : ℝ) ≤ 1 / 4 → φ.val g = 0) ∧
-      ∀ z : ℂ, modulatedFourierMellin (m[F]) univ
-        ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
-        (ideleClassNormTwist (χ η) z) =
-          (((normOneIdeleClassTamagawaMeasure F) univ).toReal : ℂ) *
-            ∫ t : ℝ, H t * Complex.exp (z * (t : ℂ)) := by
-  obtain ⟨φ, hφ⟩ := exists_characterNormTest (F := F) (χ η)⁻¹ H hH hHc
-  refine ⟨φ, fun g hg ↦ by rw [hφ g, hH₀ _ hg, mul_zero], ?_⟩
+    (H : ℝ → ℂ) (φ : BruhatCompactSupport C[F])
+    (hφ : ∀ g : C[F], φ.val g =
+      (((χ η)⁻¹) g : ℂ) * H (Real.log (((ideleClassNorm F g).val : ℝ≥0) : ℝ))) :
+    ∀ z : ℂ, modulatedFourierMellin (m[F]) univ
+      ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+      (ideleClassNormTwist (χ η) z) =
+        (((normOneIdeleClassTamagawaMeasure F) univ).toReal : ℂ) *
+          ∫ t : ℝ, H t * Complex.exp (z * (t : ℂ)) := by
   obtain ⟨Φ, _, hΦ, _, hmellin⟩ := exists_spectralConvolution_radialProfile
     (1 / 2) (by norm_num : 0 ≤ (1 / 2 : ℝ)) (by norm_num : 0 ≤ (3 : ℝ))
     τ hτ χ hχ η hτχ φ
@@ -8427,6 +8422,28 @@ private theorem exists_aboveOne_characterNormTest_mellin
   rw [hmellin z]
   simp_rw [hprofile, mul_assoc]
   exact integral_const_mul _ _
+
+open scoped ContDiff in
+/-- An inverse-character logarithmic probe is a positive-time Bruhat test,
+and its fixed-character Mellin transform is the radial transform times the
+Tamagawa volume of the norm-one classes. -/
+private theorem exists_aboveOne_characterNormTest_mellin
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (η : PontryaginDual (ideleClassNorm F).ker)
+    (hτχ : ∀ t, χ η (τ t) = 1)
+    (H : ℝ → ℂ) (hH : ContDiff ℝ (∞) H) (hHc : HasCompactSupport H)
+    (hH₀ : ∀ x : ℝ, x ≤ 1 / 4 → H x = 0) :
+    ∃ φ : BruhatCompactSupport C[F],
+      (∀ g : C[F], Real.log (((ideleClassNorm F g).val : ℝ≥0) : ℝ) ≤ 1 / 4 → φ.val g = 0) ∧
+      ∀ z : ℂ, modulatedFourierMellin (m[F]) univ
+        ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+        (ideleClassNormTwist (χ η) z) =
+          (((normOneIdeleClassTamagawaMeasure F) univ).toReal : ℂ) *
+            ∫ t : ℝ, H t * Complex.exp (z * (t : ℂ)) := by
+  obtain ⟨φ, hφ⟩ := exists_characterNormTest (F := F) (χ η)⁻¹ H hH hHc
+  exact ⟨φ, fun g hg ↦ by rw [hφ g, hH₀ _ hg, mul_zero],
+    characterNormTest_mellin_of_representation τ hτ χ hχ η hτχ H φ hφ⟩
 
 private theorem normOneClassVolume_complex_ne_zero :
     (((normOneIdeleClassTamagawaMeasure F) univ).toReal : ℂ) ≠ 0 := by
@@ -8702,6 +8719,137 @@ theorem traceFormula_exteriorZeros_of_strictWidthQuotientHilbertTrace_zero
     exact hL ▸ hsum)
   let : IsEmpty Z := hEmpty
   exact hasSum_empty
+
+open scoped ContDiff in
+/-- A pure inverse-character norm test has zero Mellin coefficient at every
+different character normalized on the same norm section. -/
+private theorem characterNormTest_mellin_eq_zero_of_ne_normalized
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (hχτ : ∀ η t, χ η (τ t) = 1)
+    (η : PontryaginDual (ideleClassNorm F).ker)
+    (H : ℝ → ℂ) (hH : ContDiff ℝ (∞) H) (hHc : HasCompactSupport H)
+    (φ : BruhatCompactSupport C[F])
+    (hφ : ∀ g : C[F], φ.val g =
+      (((χ η)⁻¹) g : ℂ) * H (Real.log (((ideleClassNorm F g).val : ℝ≥0) : ℝ)))
+    (ψ : PontryaginDual C[F]) (hψ : ∀ t, ψ (τ t) = 1) (hne : ψ ≠ χ η) (z : ℂ) :
+    modulatedFourierMellin (m[F]) univ
+      ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+      (ideleClassNormTwist ψ z) = 0 := by
+  classical
+  let ξ : PontryaginDual C[F] := ψ * (χ η)⁻¹
+  let restriction : (ideleClassNorm F).ker →ₜ* C[F] :=
+    ⟨(ideleClassNorm F).ker.subtype, continuous_subtype_val⟩
+  have hnontrivial : ¬ (∀ u : (ideleClassNorm F).ker, ξ u.val = 1) := by
+    intro h
+    apply hne
+    have hres : ψ.comp restriction = η := by
+      ext u : 1
+      have hu := h u
+      change ψ u.val * (χ η u.val)⁻¹ = 1 at hu
+      change ψ u.val = η u
+      exact (mul_inv_eq_one.mp hu).trans (DFunLike.congr_fun (hχ η) u)
+    have hlift := normalizedHecke_eq_basepointLift τ hτ χ hχ hχτ ψ hψ
+    change χ (ψ.comp restriction) = ψ at hlift
+    rw [hres] at hlift
+    exact hlift.symm
+  obtain ⟨φr, hφr⟩ := exists_normTest (F := F) H hH hHc
+  have hcompare :
+      modulatedFourierMellin (m[F]) univ
+        ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+        (ideleClassNormTwist ψ z) =
+      modulatedFourierMellin (m[F]) univ
+        ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φr.val
+        (ideleClassNormTwist ξ z) := by
+    simp only [modulatedFourierMellin, relativeVerticalStrip, preimage_univ, indicator_univ]
+    refine integral_congr_ae (Filter.Eventually.of_forall fun g ↦ ?_)
+    change φ.val g * ((ψ g : ℂ) * ((((ideleClassNorm F g).val : ℝ≥0) : ℝ) : ℂ) ^ z) =
+      φr.val g * ((ξ g : ℂ) * ((((ideleClassNorm F g).val : ℝ≥0) : ℝ) : ℂ) ^ z)
+    have hξ (g : C[F]) :
+        (ξ g : ℂ) = (ψ g : ℂ) * (((χ η)⁻¹) g : ℂ) := Circle.coe_mul _ _
+    rw [hφ, hφr, hξ]
+    ring
+  rw [hcompare, normTest_mellin (F := F) H hH.continuous φr hφr ξ z,
+    ite_eq_right hnontrivial, zero_mul]
+
+set_option maxHeartbeats 3500000 in
+open Filter in
+open scoped Topology ContDiff in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. For the actual strict-width
+quotient traces it suffices to test vanishing on positive-time inverse-character
+norm probes, one family for each norm-one character. -/
+theorem traceFormula_exteriorZeros_of_strictWidthQuotientHilbertTrace_pureNormTest_zero
+    {ι : Type*} [Preorder ι] [NeBot (atTop : Filter ι)] {α s : ℝ}
+    (hα : 0 < α) (hs : 0 ≤ s)
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (hχτ : ∀ η t, χ η (τ t) = 1)
+    (lower upper : ι → ℝ) (hlp : ∀ i, 0 ≤ lower i) (hup : ∀ i, 0 ≤ upper i)
+    (hlt : ∀ i, lower i < α) (hsep : ∀ i, α ≤ upper i)
+    (hut : ∀ i, upper i < 1 / 2) (hlm : Monotone lower) (hum : Monotone upper)
+    (hlc : ∀ b < α, ∃ i, b < lower i) (huc : ∀ b < (1 / 2 : ℝ), ∃ i, b < upper i)
+    (hzero : ∀ (η : PontryaginDual (ideleClassNorm F).ker) (H : ℝ → ℂ),
+      ContDiff ℝ (∞) H → HasCompactSupport H → (∀ x : ℝ, x ≤ 1 / 4 → H x = 0) →
+      ∀ φ : BruhatCompactSupport C[F],
+      (∀ g : C[F], φ.val g =
+        (((χ η)⁻¹) g : ℂ) * H (Real.log (((ideleClassNorm F g).val : ℝ≥0) : ℝ))) →
+      Tendsto (fun i ↦ spectralWidthQuotientHilbertTrace (1 / 2) (hup i) hs φ -
+        spectralWidthQuotientHilbertTrace (1 / 2) (hlp i) hs φ) atTop (𝓝 0))
+    (φ : BruhatCompactSupport C[F]) :
+    let Z := {z : {ψ : PontryaginDual C[F] // ∀ t : ℝ≥0ˣ, ψ (τ t) = 1} × ℂ //
+      0 < fixedCharacterDivisor(z.1.val, z.2) ∧ α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦ (fixedCharacterDivisor(z.val.1.val, z.val.2) : ℂ) *
+      modulatedFourierMellin (m[F]) univ
+        ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+        (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_fixed_type_isEmpty τ hτ χ hχ hχτ φ hα
+  intro _ _ η
+  let V : ℂ := ((normOneIdeleClassTamagawaMeasure F) univ).toReal
+  have hV : V ≠ 0 := normOneClassVolume_complex_ne_zero (F := F)
+  let D (z : ℂ) : ℤ := fixedCharacterDivisor(χ η, z)
+  let Zη := {z : ℂ // 0 < D z ∧ α ≤ |z.re - 1 / 2|}
+  refine isEmpty_fixedCharacterSelectedZeros_of_aboveOne_weighted_radial_hasSum τ hτ
+    (χ η) (hχτ η) (fun z ↦ α ≤ |z.re - 1 / 2|)
+    (fun z ↦ (D z.val : ℂ) * V)
+    (fun z ↦ mul_ne_zero (Int.cast_ne_zero.mpr z.property.1.ne') hV) ?_
+  intro H hH hHc hH₀
+  obtain ⟨probe, hprobe⟩ := exists_characterNormTest (F := F) (χ η)⁻¹ H hH hHc
+  have hmellin :=
+    characterNormTest_mellin_of_representation τ hτ χ hχ η (hχτ η) H probe hprobe
+  obtain ⟨L, hsum, hlim⟩ := hasSum_exteriorDivisor_of_strictWidthQuotientHilbertTrace_tendsto
+    hs τ hτ χ hχ hχτ probe lower upper hlp hup hlt hsep hut hlm hum hlc huc
+  have hL : L = 0 := tendsto_nhds_unique hlim (hzero η H hH hHc hH₀ probe hprobe)
+  let Z := {z : {ψ : PontryaginDual C[F] // ∀ t : ℝ≥0ˣ, ψ (τ t) = 1} × ℂ //
+    0 < fixedCharacterDivisor(z.1.val, z.2) ∧ α ≤ |z.2.re - 1 / 2|}
+  let term (z : Z) : ℂ :=
+    (fixedCharacterDivisor(z.val.1.val, z.val.2) : ℂ) *
+      modulatedFourierMellin (m[F]) univ
+        ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) probe.val
+        (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))
+  have hsum0 : HasSum term 0 := hL ▸ hsum
+  let embed (z : Zη) : Z := ⟨(⟨χ η, hχτ η⟩, z.val), z.property⟩
+  have hincl : Function.Injective embed := fun _ _ h ↦
+    Subtype.ext (congrArg (fun z : Z ↦ z.val.2) h)
+  have hout (z : Z) (hz : z ∉ Set.range embed) : term z = 0 := by
+    have hne : z.val.1.val ≠ χ η := by
+      intro heq
+      apply hz
+      let point : Zη := ⟨z.val.2, by
+        change 0 < fixedCharacterDivisor(χ η, z.val.2) ∧ α ≤ |z.val.2.re - 1 / 2|
+        rw [← heq]
+        exact z.property⟩
+      exact ⟨point, Subtype.ext (Prod.ext (Subtype.ext heq.symm) rfl)⟩
+    dsimp only [term]
+    rw [characterNormTest_mellin_eq_zero_of_ne_normalized τ hτ χ hχ hχτ η H hH hHc
+      probe hprobe z.val.1.val z.val.1.property hne (z.val.2 - 1 / 2), mul_zero]
+  have hfixed : HasSum (fun z : Zη ↦ term (embed z)) 0 :=
+    (hincl.hasSum_iff hout).mpr hsum0
+  refine hfixed.congr_fun fun z ↦ ?_
+  change (D z.val : ℂ) * V * (∫ x : ℝ, H x * Complex.exp ((z.val - 1 / 2) * (x : ℂ))) =
+    (D z.val : ℂ) * modulatedFourierMellin (m[F]) univ
+      ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) probe.val
+      (ideleClassNormTwist (χ η) (z.val - 1 / 2))
+  rw [hmellin (z.val - 1 / 2), mul_assoc]
 
 set_option maxHeartbeats 6500000 in
 open Filter in
