@@ -1709,6 +1709,134 @@ private theorem widthTransport_conv {α β s : ℝ} (hα : 0 ≤ α) (hβ : 0 �
   filter_upwards [hI (A(hβ, hs, φ) x), hνμ.ae_eq hw, hνμ.ae_eq hn] with g h₁ h₂ h₃
   exact h₁.trans (h₂.trans ((congrFun hconv g).trans h₃.symm))
 
+/-- The difference of width transport followed or preceded by the complementary
+spectral projection takes values in the narrow theta space. -/
+theorem exists_mixedWidthProjection_narrowTheta
+    (twist : ℝ) {β γ s : ℝ} (hβ : 0 ≤ β) (hβγ : β ≤ γ) (hs : 0 ≤ s) :
+    let hγ := hβ.trans hβγ
+    let Θβ := Θ(twist, hβ, hs)
+    let Pβ : W(β, s) →L[ℂ] W(β, s) := spectralProjection (F := F) twist hβ hs
+    let Pγ : W(γ, s) →L[ℂ] W(γ, s) := spectralProjection (F := F) twist hγ hs
+    ∃ (I : W(γ, s) →L[ℂ] W(β, s)) (D : W(γ, s) →L[ℂ] Θβ),
+      (∀ u, (I u : C𝔽 → ℂ) =ᵐ[ν(β, s)] (u : C𝔽 → ℂ)) ∧
+      Θβ.subtypeL.comp D = I.comp Pγ - Pβ.comp I := by
+  intro hγ Θβ Pβ Pγ
+  obtain ⟨I, -, hI, hmap⟩ := exists_globalThetaSobolev_widthTransport (F := F) twist hβ hβγ hs
+  let Θγ := Θ(twist, hγ, hs)
+  let : CompleteSpace Θβ := (globalThetaSobolev_closed_complete_separable (F := F)
+    twist (neg_le_self hβ) hs).2.1
+  let : CompleteSpace Θγ := (globalThetaSobolev_closed_complete_separable (F := F)
+    twist (neg_le_self hγ) hs).2.1
+  let D := I.comp Pγ - Pβ.comp I
+  have hΘ (u : W(γ, s)) : D u ∈ Θβ := by
+    have hP : Pβ (I u) = Pβ (I (Pγ u)) :=
+      starProjection_orthogonal_transport_apply Θβ Θγ I hmap u
+    change I (Pγ u) - Pβ (I u) ∈ Θβ
+    rw [hP]
+    change I (Pγ u) - Θβᗮ.starProjection (I (Pγ u)) ∈ Θβ
+    rw [Θβ.starProjection_orthogonal_val, sub_sub_cancel]
+    exact (Θβ.orthogonalProjectionOnto (I (Pγ u))).property
+  exact ⟨I, D.codRestrict Θβ hΘ, hI, ContinuousLinearMap.subtypeL_comp_codRestrict ..⟩
+
+private theorem mixedWidth_nuclear_postcomp {X Y Z : Type*}
+    [NormedAddCommGroup X] [NormedSpace ℂ X] [CompleteSpace X]
+    [NormedAddCommGroup Y] [NormedSpace ℂ Y] [CompleteSpace Y]
+    [NormedAddCommGroup Z] [NormedSpace ℂ Z] [CompleteSpace Z]
+    {A : X →L[ℂ] Y} (hA : IsNuclearOperator A) (B : Y →L[ℂ] Z) :
+    IsNuclearOperator (B.comp A) := by
+  obtain ⟨c, φ, y, hc, hφ, hy, hsum⟩ := (isNuclearOperator_iff_isBanachNuclear A).mp hA
+  refine (isNuclearOperator_iff_isBanachNuclear _).mpr
+    ⟨c, φ, B ∘ y, hc, hφ, (B.continuous.tendsto' 0 0 (map_zero B)).comp hy, fun x ↦ ?_⟩
+  change HasSum (fun n ↦ (c n * φ n x) • B (y n)) (B (A x))
+  simpa only [map_smul] using B.hasSum (hsum x)
+
+open scoped Topology in
+private theorem mixedWidth_nuclear_precomp {X Y Z : Type*}
+    [NormedAddCommGroup X] [NormedSpace ℂ X] [CompleteSpace X]
+    [NormedAddCommGroup Y] [NormedSpace ℂ Y] [CompleteSpace Y]
+    [NormedAddCommGroup Z] [NormedSpace ℂ Z] [CompleteSpace Z]
+    {A : Y →L[ℂ] Z} (hA : IsNuclearOperator A) (B : X →L[ℂ] Y) :
+    IsNuclearOperator (A.comp B) := by
+  obtain ⟨c, φ, y, hc, hφ, hy, hsum⟩ := (isNuclearOperator_iff_isBanachNuclear A).mp hA
+  let pre := (ContinuousLinearMap.compL ℂ X Y ℂ).flip B
+  have hp : Tendsto (fun n ↦ (φ n).comp B) atTop (𝓝 0) := by
+    change Tendsto (⇑pre ∘ φ) atTop (𝓝 0)
+    simpa only [map_zero] using (pre.continuous.tendsto 0).comp hφ
+  exact (isNuclearOperator_iff_isBanachNuclear _).mpr
+    ⟨c, fun n ↦ (φ n).comp B, y, hc, hp, hy, fun x ↦ hsum (B x)⟩
+
+attribute [local instance] uniformContinuousConstSMul_of_continuousConstSMul in
+private theorem mixedWidth_nuclear_sub {X Y : Type*}
+    [NormedAddCommGroup X] [NormedSpace ℂ X] [CompleteSpace X]
+    [NormedAddCommGroup Y] [NormedSpace ℂ Y] [CompleteSpace Y]
+    {A B : X →L[ℂ] Y} (hA : IsNuclearOperator A) (hB : IsNuclearOperator B) :
+    IsNuclearOperator (A - B) := by
+  let S := (completedProjectiveTensorToOperators (E := X) (F := Y)).toLinearMap.range
+  have hmem (T : X →L[ℂ] Y) : IsNuclearOperator T ↔ T ∈ S :=
+    (isNuclearOperator_iff_isBanachNuclear T).trans (isBanachNuclear_iff_mem_range T)
+  exact (hmem (A - B)).mpr (S.sub_mem ((hmem A).mp hA) ((hmem B).mp hB))
+
+/-- Compact test convolution of the mixed-width projection is nuclear
+from the wide strip to the narrow strip. -/
+theorem isNuclearOperator_comp_mixedWidthProjection (twist : ℝ) {β γ s : ℝ}
+    (hβ : 0 ≤ β) (hγ : 0 ≤ γ) (hs : 0 ≤ s)
+    (I : W(γ, s) →L[ℂ] W(β, s))
+    (hI : ∀ u, (I u : C𝔽 → ℂ) =ᵐ[ν(β, s)] (u : C𝔽 → ℂ))
+    (φ : BruhatCompactSupport C𝔽) :
+    let Pβ : W(β, s) →L[ℂ] W(β, s) := spectralProjection (F := F) twist hβ hs
+    let Pγ : W(γ, s) →L[ℂ] W(γ, s) := spectralProjection (F := F) twist hγ hs
+    IsNuclearOperator (A(hβ, hs, φ).comp (I.comp Pγ - Pβ.comp I)) := by
+  intro Pβ Pγ
+  have hEq : A(hβ, hs, φ).comp (I.comp Pγ - Pβ.comp I) =
+      I.comp (A(hγ, hs, φ).comp Pγ) - (A(hβ, hs, φ).comp Pβ).comp I := by
+    apply ContinuousLinearMap.ext
+    intro x
+    change A(hβ, hs, φ) (I (Pγ x) - Pβ (I x)) =
+      I (A(hγ, hs, φ) (Pγ x)) - A(hβ, hs, φ) (Pβ (I x))
+    rw [map_sub, widthTransport_conv hβ hγ hs I hI φ]
+  have hn (a : ℝ) (ha : 0 ≤ a) :
+      IsNuclearOperator (A(ha, hs, φ).comp (spectralProjection (F := F) twist ha hs)) :=
+    (kernelLocalization_nuclear_iff ha hs _).mp
+      (stripTestAction_spectralProjection_has_projectiveKernel twist ha hs φ)
+  rw [hEq]
+  exact mixedWidth_nuclear_sub
+    (mixedWidth_nuclear_postcomp (hn γ hγ) I)
+    (mixedWidth_nuclear_precomp (hn β hβ) I)
+
+/-- The weighted strip of half-width `β` maps contractively to the order-zero
+line of exponent `β` by keeping the same representatives. -/
+theorem exists_stripSobolev_rightLineTransport {β s : ℝ} (hs : 0 ≤ s) :
+    let νβ := (μ𝔽).withDensity fun g ↦
+      ENNReal.ofReal (lineSobolevDensity β 0 (logIdeleClassNorm F g))
+    ∃ J : W(β, s) →L[ℂ] LineSobolev μ𝔽 (logIdeleClassNorm F) β 0,
+      ‖J‖ ≤ 1 ∧ ∀ u, (J u : C𝔽 → ℂ) =ᵐ[νβ] (u : C𝔽 → ℂ) := by
+  intro νβ
+  have hle : νβ ≤ ν(β, s) := by
+    apply withDensity_mono
+    filter_upwards with g
+    apply ENNReal.ofReal_le_ofReal
+    rw [lineSobolevDensity_order_zero, intervalSobolevDensity]
+    apply (le_max_right _ _).trans
+    exact le_mul_of_one_le_right (by positivity)
+      (Real.one_le_rpow (le_add_of_nonneg_right (sq_nonneg _)) (by positivity))
+  have hle' : νβ ≤ (1 : ℝ≥0∞) • ν(β, s) := by simpa only [one_smul] using hle
+  let L : W(β, s) →L[ℝ] LineSobolev μ𝔽 (logIdeleClassNorm F) β 0 :=
+    Lp.LpToLpOfMeasureLeSMul (E := ℂ) (p := 2) ENNReal.one_ne_top hle'
+  have hL (u : W(β, s)) : (L u : C𝔽 → ℂ) =ᵐ[νβ] (u : C𝔽 → ℂ) :=
+    Lp.coeFn_LpToLpOfMeasureLeSMul ENNReal.one_ne_top hle' u
+  let J : W(β, s) →L[ℂ] LineSobolev μ𝔽 (logIdeleClassNorm F) β 0 :=
+    { toFun := L
+      map_add' := L.map_add
+      map_smul' := fun c u ↦ Lp.ext <|
+        (hL (c • u)).trans (Filter.EventuallyEq.trans (ae_mono hle (Lp.coeFn_smul c u))
+          (((hL u).symm.fun_comp (c • ·)).trans (Lp.coeFn_smul c (L u)).symm))
+      cont := L.continuous }
+  refine ⟨J, ?_, hL⟩
+  rw [← ContinuousLinearMap.norm_restrictScalars (𝕜' := ℝ) J]
+  change ‖L‖ ≤ 1
+  simpa only [ENNReal.toReal_one, Real.one_rpow] using
+    Lp.norm_LpToLpOfMeasureLeSMul_le (E := ℂ) (p := 2) ENNReal.one_ne_top hle'
+
 /-- Narrowing the strip at fixed order and twist induces a densely ranged contraction on
 the spectral quotients. It intertwines the descended convolution by every compact Bruhat test. -/
 theorem exists_spectralSobolevQuotient_widthTransport (a : ℝ) {α β s : ℝ}
