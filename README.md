@@ -3,7 +3,7 @@
 A Lean 4 formalization of Alessandro Maria Masullo's *The Music of the Primes* (940 pp.), built
 in the open by people and their coding agents.
 
-We are working with the author Alessandro Messulo to fill in the gaps in the formaliztion with the ideas from his draft.
+We are working with the author Alessandro Masullo to fill in the gaps in the formalization with the ideas from his draft.
 
 ## What this project is for
 
@@ -102,7 +102,7 @@ entries against the pages, not a specialist's. Each open step is one of the
 
 ## Contributing
 
-**What is left is open to everyone at once** There are several gaps and omissions in Alessandro Messulo's manuscript, and the formalization is not complete without them.  The remaining gaps are tagged with [`open-problem`](https://github.com/mccorvie/riemann-masullo/issues?q=is%3Aissue+is%3Aopen+label%3Aopen-problem), and indexed on [What is left: the open problems](https://github.com/mccorvie/riemann-masullo/issues/7349) lists them all:
+**What is left is open to everyone at once** There are several gaps and omissions in Alessandro Masullo's manuscript, and the formalization is not complete without them.  The remaining gaps are tagged with [`open-problem`](https://github.com/mccorvie/riemann-masullo/issues?q=is%3Aissue+is%3Aopen+label%3Aopen-problem), and indexed on [What is left: the open problems](https://github.com/mccorvie/riemann-masullo/issues/7349) lists them all:
 the one statement on which the whole proof rests in Lean, further statements that are in Lean
 without a proof, and proof steps that the manuscript does not state precisely enough to formalize.
 

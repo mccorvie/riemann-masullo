@@ -10,8 +10,7 @@ against the page image, the second with the task of refuting the first; *Lean* m
 refutation is a proof checked by Lean that rests on no statement still unproved (see the end of
 this file); *reported* means nobody has yet. An
 entry marked *withdrawn* or *moved* did not survive the second check as it stood; it keeps its
-number and says what became of it. No entry has been reviewed by a specialist. The
-dispute over the main theorem is described in the [README](README.md#concerns-about-the-main-theorem), not here.
+number and says what became of it. No entry has been reviewed by a specialist.
 
 The author's preface says that he and Brian Conrad know of "several glitches here and there"
 still being fixed, and that the draft is unfinished. Most entries are in the appendices
