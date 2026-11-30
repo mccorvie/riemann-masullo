@@ -4,10 +4,12 @@ import Mathlib.Analysis.Analytic.Constructions
 import Mathlib.Analysis.Asymptotics.Lemmas
 import Mathlib.Analysis.Calculus.BumpFunction.Normed
 import Mathlib.Analysis.Calculus.Deriv.Slope
+import Mathlib.Analysis.Complex.LocallyUniformLimit
 import Mathlib.Analysis.Distribution.SchwartzSpace.Fourier
 import Mathlib.Analysis.InnerProductSpace.NormDet
 import Mathlib.Analysis.InnerProductSpace.Trace
 import Mathlib.Analysis.Normed.Group.Tannery
+import Mathlib.Analysis.Normed.Module.Connected
 import Mathlib.Analysis.Normed.Module.HahnBanach
 import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
@@ -10443,6 +10445,860 @@ theorem coefficient_eq_zero_at_edge_of_observedNegativeAbel
   have hs : Tendsto (fun n ↦ negativeAbel w a (e n)) atTop (𝓝 0) := by
     simpa only [sub_add_cancel, add_zero] using hsub.add hneg
   exact coefficient_eq_zero_at_edge_of_negativeAbel w a ha hw hinj hreal hzero e he he0 hs i hi
+
+end UpperGaussianAbel
+
+
+namespace UpperGaussianAbel
+
+open Complex ENNReal Filter
+open scoped ENNReal Topology
+
+private def laplace (f : ℝ → ℝ) (z : ℂ) : ℂ :=
+  ∫ t in Ioi (0 : ℝ), Complex.exp (-z * t) * (f t : ℂ)
+
+private def moment (w : ℝ → ℂ) (n : ℕ) (t : ℝ) : ℂ :=
+  ((t : ℂ) ^ n / n.factorial) * w t
+
+private theorem norm_moment (w : ℝ → ℂ) (n : ℕ) {t : ℝ} (ht : 0 ≤ t) :
+    ‖moment w n t‖ = (t ^ n / n.factorial) * ‖w t‖ := by
+  simp [moment, norm_pow, Complex.norm_real, abs_of_nonneg ht]
+
+private theorem integrable_weighted_moment (w : ℝ → ℂ) (hw : Measurable w)
+    (r : ℝ) (hr : 0 < r)
+    (hi : IntegrableOn (fun t : ℝ ↦ Real.exp (r * t) * ‖w t‖) (Ioi 0)) (n : ℕ) :
+    IntegrableOn (moment w n) (Ioi 0) := by
+  refine (hi.const_mul (r⁻¹ ^ n)).mono' (by
+    unfold moment
+    fun_prop) (ae_restrict_of_forall_mem measurableSet_Ioi fun t ht ↦ ?_)
+  rw [norm_moment w n (le_of_lt ht)]
+  calc
+    (t ^ n / n.factorial) * ‖w t‖ =
+        (r⁻¹ ^ n) * (((r * t) ^ n / n.factorial) * ‖w t‖) := by
+      rw [mul_pow, inv_pow]
+      field_simp [hr.ne', pow_ne_zero n hr.ne', Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n)]
+    _ ≤ (r⁻¹ ^ n) * (Real.exp (r * t) * ‖w t‖) := by
+      gcongr
+      exact Real.pow_div_factorial_le_exp (r * t) (mul_nonneg hr.le (le_of_lt ht)) n
+
+private theorem hasSum_weighted_moment (w : ℝ → ℂ) (hw : Measurable w)
+    (r : ℝ) (hr : 0 < r)
+    (hi : IntegrableOn (fun t : ℝ ↦ Real.exp (r * t) * ‖w t‖) (Ioi 0))
+    {u : ℂ} (hu : ‖u‖ ≤ r) :
+    HasSum (fun n : ℕ ↦ (∫ t in Ioi (0 : ℝ), moment w n t) * u ^ n)
+      (∫ t in Ioi (0 : ℝ), Complex.exp (u * t) * w t) ∧
+      Summable (fun n : ℕ ↦ ‖∫ t in Ioi (0 : ℝ), moment w n t‖ * r ^ n) := by
+  let B (n : ℕ) (t : ℝ) := ((r * t) ^ n / n.factorial) * ‖w t‖
+  have hBsum (t : ℝ) : HasSum (fun n ↦ B n t) (Real.exp (r * t) * ‖w t‖) := by
+    simpa [B, Real.exp_eq_exp_ℝ] using
+      (NormedSpace.expSeries_div_hasSum_exp (r * t)).mul_right ‖w t‖
+  have hBI : Integrable (fun t ↦ ∑' n, B n t) (volume.restrict (Ioi (0 : ℝ))) := by
+    rw [show (fun t ↦ ∑' n, B n t) = _ from funext fun t ↦ (hBsum t).tsum_eq]
+    exact hi
+  have hs := hasSum_integral_of_dominated_convergence
+    (μ := volume.restrict (Ioi (0 : ℝ)))
+    (F := fun n t ↦ moment w n t * u ^ n)
+    (f := fun t ↦ Complex.exp (u * t) * w t)
+    B (fun n ↦ by unfold moment; fun_prop)
+    (fun n ↦ ae_restrict_of_forall_mem measurableSet_Ioi fun t ht ↦ by
+      rw [norm_mul, norm_moment w n (le_of_lt ht), norm_pow]
+      calc
+        _ ≤ (t ^ n / n.factorial) * ‖w t‖ * r ^ n := by
+          have htt : 0 ≤ t := le_of_lt ht
+          gcongr
+        _ = B n t := by simp [B, mul_pow]; ring)
+    (Eventually.of_forall fun t ↦ (hBsum t).summable)
+    hBI
+    (Eventually.of_forall fun t ↦ by
+      convert ((NormedSpace.expSeries_div_hasSum_exp (u * (t : ℂ))).mul_right (w t)) using 1
+      · ext n
+        simp [moment, mul_pow, div_eq_mul_inv]
+        ring
+      · rw [Complex.exp_eq_exp_ℂ])
+  refine ⟨by simpa only [integral_mul_const] using hs, ?_⟩
+  have hsum : Summable (fun n ↦ ∫ t in Ioi (0 : ℝ), B n t) :=
+    (hasSum_integral_of_dominated_convergence
+      (μ := volume.restrict (Ioi (0 : ℝ))) (F := B)
+      B (fun n ↦ by unfold B; fun_prop)
+      (fun n ↦ ae_restrict_of_forall_mem measurableSet_Ioi fun t ht ↦ by
+        rw [Real.norm_eq_abs, abs_of_nonneg]
+        unfold B
+        have htt : 0 ≤ t := le_of_lt ht
+        positivity)
+      (Eventually.of_forall fun t ↦ (hBsum t).summable) hBI
+      (Eventually.of_forall hBsum)).summable
+  refine hsum.of_nonneg_of_le (fun n ↦ mul_nonneg (norm_nonneg _) (pow_nonneg hr.le n))
+    fun n ↦ ?_
+  have heq : (∫ t in Ioi (0 : ℝ), B n t) =
+      (∫ t in Ioi (0 : ℝ), ‖moment w n t‖) * r ^ n := by
+    rw [← integral_mul_const]
+    refine integral_congr_ae (ae_restrict_of_forall_mem measurableSet_Ioi fun t ht ↦ ?_)
+    change B n t = ‖moment w n t‖ * r ^ n
+    rw [norm_moment w n (le_of_lt ht)]
+    simp [B, mul_pow]
+    ring
+  rw [heq]
+  exact mul_le_mul_of_nonneg_right (norm_integral_le_integral_norm _) (pow_nonneg hr.le n)
+
+private def weight (f : ℝ → ℝ) (z : ℂ) (t : ℝ) : ℂ :=
+  Complex.exp (-z * t) * f t
+
+private def coeff (f : ℝ → ℝ) (z : ℂ) (n : ℕ) : ℂ :=
+  (-1) ^ n * ∫ t in Ioi (0 : ℝ), moment (weight f z) n t
+
+private theorem integrable_weight (f : ℝ → ℝ) (z : ℂ) {a : ℝ} {r : ℝ}
+    (hr : r = z.re - a)
+    (hi : IntegrableOn (fun t : ℝ ↦ Real.exp (-a * t) * ‖f t‖) (Ioi 0)) :
+    IntegrableOn (fun t : ℝ ↦ Real.exp (r * t) * ‖weight f z t‖) (Ioi 0) := by
+  convert hi using 1
+  ext t
+  simp only [weight, Complex.norm_exp, norm_mul, Complex.neg_re, Complex.mul_re,
+    Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero, Complex.norm_real, Real.norm_eq_abs]
+  rw [← mul_assoc, ← Real.exp_add, hr]
+  congr 2
+  ring
+
+private theorem hasFPowerSeriesAt_laplace (f : ℝ → ℝ) (hf : Measurable f)
+    {a : ℝ} {z : ℂ} (ha : a < z.re)
+    (hi : IntegrableOn (fun t : ℝ ↦ Real.exp (-a * t) * ‖f t‖) (Ioi 0)) :
+    HasFPowerSeriesAt (laplace f) (FormalMultilinearSeries.ofScalars ℂ (coeff f z)) z := by
+  let r : ℝ≥0 := ⟨z.re - a, (sub_pos.mpr ha).le⟩
+  have hr : 0 < (r : ℝ) := sub_pos.mpr ha
+  have hw : Measurable (weight f z) := by unfold weight; fun_prop
+  have hri := integrable_weight f z (r := r) rfl hi
+  refine ⟨r, ⟨?_, by exact_mod_cast hr, ?_⟩⟩
+  · apply FormalMultilinearSeries.le_radius_of_summable
+    have h := (hasSum_weighted_moment (weight f z) hw r hr hri
+      (u := 0) (by simpa only [norm_zero] using hr.le)).2
+    simpa [FormalMultilinearSeries.ofScalars_norm, coeff, norm_mul] using h
+  · intro u hu
+    have hu' : ‖u‖ ≤ (r : ℝ) := by
+      rw [Metric.mem_eball, edist_zero_right] at hu
+      exact_mod_cast hu.le
+    have h := (hasSum_weighted_moment (weight f z) hw r hr hri
+      (u := -u) (by simpa using hu')).1
+    convert h using 1
+    · ext n
+      simp only [FormalMultilinearSeries.ofScalars_apply_eq, smul_eq_mul, coeff]
+      rw [show -u = (-1 : ℂ) * u by simp, mul_pow]
+      ring
+    · unfold laplace
+      apply integral_congr_ae
+      filter_upwards with t
+      unfold weight
+      rw [← mul_assoc, ← Complex.exp_add]
+      congr 2
+      ring
+
+private theorem coeff_ofReal (f : ℝ → ℝ) (x : ℝ) (n : ℕ) :
+    coeff f x n = (-1 : ℂ) ^ n *
+      ((∫ t in Ioi (0 : ℝ), (t ^ n / n.factorial) * (Real.exp (-x * t) * f t) : ℝ) : ℂ) := by
+  unfold coeff
+  congr 1
+  rw [← integral_complex_ofReal]
+  apply integral_congr_ae
+  filter_upwards with t
+  simp [moment, weight, Complex.ofReal_exp]
+
+private theorem integrable_moment_laplace_ofReal (f : ℝ → ℝ) (hf : Measurable f)
+    {a x : ℝ} (ha : a < x)
+    (hi : IntegrableOn (fun t : ℝ ↦ Real.exp (-a * t) * ‖f t‖) (Ioi 0)) (n : ℕ) :
+    IntegrableOn (fun t : ℝ ↦ (t ^ n / n.factorial) * (Real.exp (-x * t) * f t)) (Ioi 0) := by
+  have hri := integrable_weight f (x : ℂ) (r := x - a) (by simp) hi
+  have hw : Measurable (weight f x) := by unfold weight; fun_prop
+  have h := integrable_weighted_moment (weight f x) hw _ (sub_pos.mpr ha) hri n
+  have h' := Complex.reCLM.integrable_comp h
+  change Integrable _ (volume.restrict (Ioi (0 : ℝ)))
+  simpa [Function.comp_def, moment, weight, ← Complex.ofReal_pow, ← Complex.ofReal_natCast,
+    ← Complex.ofReal_div, ← Complex.ofReal_neg, ← Complex.ofReal_mul, ← Complex.ofReal_exp]
+    using h'
+
+/-- A holomorphic extension across a real point makes a Taylor series centered
+strictly to its right converge at a real point strictly to its left. -/
+private theorem exists_hasSum_left_of_analytic_extension
+    {f g : ℂ → ℂ} {coeff : ℝ → ℕ → ℂ} {a : ℝ}
+    (hg : AnalyticAt ℂ g (a : ℂ))
+    (heq : ∀ᶠ z in 𝓝 (a : ℂ), a < z.re → g z = f z)
+    (hmom : ∀ b : ℝ, a < b →
+      HasFPowerSeriesAt f (FormalMultilinearSeries.ofScalars ℂ (coeff b)) (b : ℂ)) :
+    ∃ b x : ℝ, a < b ∧ x < a ∧
+      HasSum (fun n : ℕ => coeff b n * ((x : ℂ) - (b : ℂ)) ^ n) (g x) := by
+  obtain ⟨p, r, hgr⟩ := hg
+  obtain ⟨R, _, hRpos, hRlt⟩ := ENNReal.lt_iff_exists_real_btwn.mp hgr.r_pos
+  have hR : 0 < R := ENNReal.ofReal_pos.mp hRpos
+  have hgR := hgr.mono hRpos hRlt.le
+  obtain ⟨t, ht, hsub⟩ := Metric.mem_nhds_iff.mp heq
+  let d : ℝ := min R t / 4
+  have hd : 0 < d := div_pos (lt_min hR ht) (by norm_num)
+  have hdR : 3 * d < R := by
+    dsimp [d]
+    linarith [min_le_left R t]
+  have hdt : d < t := by
+    dsimp [d]
+    linarith [min_le_right R t]
+  let b : ℝ := a + d
+  let x : ℝ := a - d
+  have hb : a < b := lt_add_of_pos_right a hd
+  have hx : x < a := sub_lt_self a hd
+  have hdnorm : ‖(d : ℂ)‖ₑ = ENNReal.ofReal d := by
+    rw [← ofReal_norm, Complex.norm_real, Real.norm_of_nonneg hd.le]
+  have hgshift := hgR.changeOrigin (y := (d : ℂ))
+    (show ‖(d : ℂ)‖ₑ < ENNReal.ofReal R by
+      rw [hdnorm]
+      exact ENNReal.ofReal_lt_ofReal_iff_of_nonneg hd.le |>.mpr (by linarith))
+  have hgshift' : HasFPowerSeriesOnBall g (p.changeOrigin (d : ℂ))
+      (b : ℂ) (ENNReal.ofReal (R - d)) := by
+    have hdnorm' : (‖(d : ℂ)‖₊ : ℝ≥0∞) = ENNReal.ofReal d := hdnorm
+    simpa only [b, Complex.ofReal_add, ENNReal.ofReal_sub R hd.le, hdnorm']
+      using hgshift
+  have hbel : (b : ℂ) ∈ Metric.ball (a : ℂ) t := by
+    rw [Metric.mem_ball, dist_eq_norm, ← Complex.ofReal_sub, Complex.norm_real]
+    simpa [b, abs_of_pos hd] using hdt
+  have hright : ∀ᶠ z : ℂ in 𝓝 (b : ℂ), a < z.re := by
+    exact (isOpen_lt continuous_const Complex.continuous_re).mem_nhds (by simpa using hb)
+  have heqRight : g =ᶠ[𝓝 (b : ℂ)] f := by
+    filter_upwards [Metric.isOpen_ball.mem_nhds hbel, hright] with z hz hz'
+    exact hsub hz hz'
+  have hcoeff := hgshift'.hasFPowerSeriesAt.eq_formalMultilinearSeries_of_eventually
+    (hmom b hb) heqRight
+  have hxel : (x : ℂ) ∈ Metric.eball (b : ℂ) (ENNReal.ofReal (R - d)) := by
+    rw [Metric.eball_ofReal, Metric.mem_ball, dist_eq_norm, ← Complex.ofReal_sub,
+      Complex.norm_real, Real.norm_eq_abs, abs_of_neg (by change a - d - (a + d) < 0; linarith)]
+    dsimp [x, b]
+    linarith
+  refine ⟨b, x, hb, hx, ?_⟩
+  simpa only [hcoeff, FormalMultilinearSeries.ofScalars_apply_eq, smul_eq_mul]
+    using hgshift'.hasSum_sub hxel
+
+/-- Summing the nonnegative moments of a Laplace integral gives integrability at
+the leftward evaluation point. -/
+private theorem integrable_exp_neg_mul_of_summable_moments
+    (f : ℝ → ℝ) (hf : Measurable f) (hf0 : ∀ t ∈ Ioi (0 : ℝ), 0 ≤ f t)
+    {a b : ℝ} (hba : b ≤ a)
+    (hmom : ∀ n : ℕ, IntegrableOn
+      (fun t ↦ (t ^ n / n.factorial) * (Real.exp (-a * t) * f t)) (Ioi 0))
+    (hsum : Summable (fun n : ℕ ↦ (a - b) ^ n *
+      ∫ t in Ioi (0 : ℝ), (t ^ n / n.factorial) * (Real.exp (-a * t) * f t))) :
+    IntegrableOn (fun t ↦ Real.exp (-b * t) * f t) (Ioi 0) := by
+  let μ := volume.restrict (Ioi (0 : ℝ))
+  let q (t : ℝ) := Real.exp (-a * t) * f t
+  let g (t : ℝ) := Real.exp (-b * t) * f t
+  let terms (n : ℕ) (t : ℝ) := (a - b) ^ n * ((t ^ n / n.factorial) * q t)
+  have hδ : 0 ≤ a - b := sub_nonneg.mpr hba
+  have hq0 (t : ℝ) (ht : t ∈ Ioi (0 : ℝ)) : 0 ≤ q t :=
+    mul_nonneg (Real.exp_nonneg _) (hf0 t ht)
+  have hg0 : 0 ≤ᵐ[μ] g :=
+    ae_restrict_of_forall_mem measurableSet_Ioi
+      (fun t ht ↦ mul_nonneg (Real.exp_nonneg _) (hf0 t ht))
+  have hterms0 (n : ℕ) (t : ℝ) (ht : t ∈ Ioi (0 : ℝ)) : 0 ≤ terms n t := by
+    have ht0 : 0 ≤ t := (mem_Ioi.mp ht).le
+    have hqt := hq0 t ht
+    dsimp [terms]
+    positivity
+  have hterms_ae (n : ℕ) : 0 ≤ᵐ[μ] terms n :=
+    ae_restrict_of_forall_mem measurableSet_Ioi (hterms0 n)
+  have hterms_int (n : ℕ) : Integrable (terms n) μ :=
+    (hmom n).const_mul ((a - b) ^ n)
+  have hsum' : Summable (fun n ↦ ∫ t, terms n t ∂μ) := by
+    simpa only [terms, integral_const_mul] using hsum
+  have hpoint (t : ℝ) : HasSum (fun n ↦ terms n t) (g t) := by
+    have hexp := (NormedSpace.expSeries_div_hasSum_exp ((a - b) * t)).mul_right (q t)
+    rw [← Real.exp_eq_exp_ℝ] at hexp
+    convert hexp using 1
+    · ext n
+      rw [mul_pow]
+      simp only [terms, div_eq_mul_inv]
+      ring
+    · dsimp [q, g]
+      rw [← mul_assoc, ← Real.exp_add]
+      congr 2
+      ring
+  have hlin :
+      (∫⁻ t, ENNReal.ofReal (g t) ∂μ) =
+        ∫⁻ t, ∑' n, ENNReal.ofReal (terms n t) ∂μ := by
+    apply lintegral_congr_ae
+    refine ae_restrict_of_forall_mem measurableSet_Ioi ?_
+    intro t ht
+    change ENNReal.ofReal (g t) = ∑' n, ENNReal.ofReal (terms n t)
+    rw [← (hpoint t).tsum_eq]
+    exact ENNReal.ofReal_tsum_of_nonneg (fun n ↦ hterms0 n t ht) (hpoint t).summable
+  have hmeas (n : ℕ) : AEMeasurable (fun t ↦ ENNReal.ofReal (terms n t)) μ :=
+    (hterms_int n).aestronglyMeasurable.aemeasurable.ennreal_ofReal
+  have hg : Measurable g := by
+    dsimp [g]
+    fun_prop
+  refine ⟨hg.aestronglyMeasurable, (hasFiniteIntegral_iff_ofReal hg0).2 ?_⟩
+  rw [hlin, lintegral_tsum hmeas]
+  simp_rw [← ofReal_integral_eq_lintegral_ofReal (hterms_int _) (hterms_ae _)]
+  exact hsum'.tsum_ofReal_lt_top
+
+private theorem summable_recentered_moments_of_complex
+    (c : ℕ → ℝ) (a b : ℝ)
+    (hsum : Summable (fun n : ℕ ↦ (-1 : ℂ) ^ n * (c n : ℂ) *
+      ((b : ℂ) - (a : ℂ)) ^ n)) :
+    Summable (fun n : ℕ ↦ (a - b) ^ n * c n) := by
+  apply (RCLike.summable_ofReal (𝕜 := ℂ)).mp
+  refine hsum.congr (fun n ↦ ?_)
+  change (-1 : ℂ) ^ n * (c n : ℂ) * ((b : ℂ) - (a : ℂ)) ^ n =
+    Complex.ofReal ((a - b) ^ n * c n)
+  rw [Complex.ofReal_mul, Complex.ofReal_pow, Complex.ofReal_sub,
+    mul_comm ((-1 : ℂ) ^ n), mul_assoc, ← mul_pow, neg_one_mul, neg_sub]
+  exact mul_comm _ _
+
+private theorem integrable_abs_of_nonneg (f : ℝ → ℝ)
+    (hf0 : ∀ t ∈ Ioi (0 : ℝ), 0 ≤ f t) (a : ℝ)
+    (ha : IntegrableOn (fun t : ℝ ↦ Real.exp (-a * t) * f t) (Ioi 0)) :
+    IntegrableOn (fun t : ℝ ↦ Real.exp (-a * t) * ‖f t‖) (Ioi 0) := by
+  exact ha.congr (ae_restrict_of_forall_mem measurableSet_Ioi fun t ht ↦ by
+    simp [Real.norm_of_nonneg (hf0 t ht)])
+
+/-- A Laplace transform of a nonnegative function has a real singularity at a
+finite abscissa of convergence. -/
+private theorem not_analytic_extension_of_laplace_abscissa (f : ℝ → ℝ)
+    (hf : Measurable f) (hf0 : ∀ t ∈ Ioi (0 : ℝ), 0 ≤ f t)
+    (a : ℝ)
+    (hright : ∀ x : ℝ, a < x → IntegrableOn (fun t : ℝ ↦ Real.exp (-x * t) * f t) (Ioi 0))
+    (hleft : ∀ x : ℝ, x < a → ¬ IntegrableOn (fun t : ℝ ↦ Real.exp (-x * t) * f t) (Ioi 0))
+    (g : ℂ → ℂ) (heq : ∀ᶠ z in 𝓝 (a : ℂ), a < z.re → g z = laplace f z) :
+    ¬ AnalyticAt ℂ g (a : ℂ) := by
+  intro hg
+  have hnear (x : ℝ) (hx : a < x) :
+      ∃ y : ℝ, y < x ∧ IntegrableOn (fun t : ℝ ↦ Real.exp (-y * t) * ‖f t‖) (Ioi 0) := by
+    obtain ⟨y, hy, hy'⟩ := exists_between hx
+    exact ⟨y, hy', integrable_abs_of_nonneg f hf0 y (hright y hy)⟩
+  obtain ⟨b, x, hb, hx, hs⟩ := exists_hasSum_left_of_analytic_extension hg heq
+    (coeff := fun b ↦ coeff f b) fun b hb ↦ by
+      obtain ⟨y, hy, hi⟩ := hnear b hb
+      exact hasFPowerSeriesAt_laplace f hf (by simpa using hy) hi
+  obtain ⟨y, hy, hi⟩ := hnear b hb
+  have hsum := hs.summable
+  simp only [coeff_ofReal] at hsum
+  exact hleft x hx (integrable_exp_neg_mul_of_summable_moments f hf hf0
+    (hx.trans hb).le (integrable_moment_laplace_ofReal f hf hy hi)
+    (summable_recentered_moments_of_complex _ b x hsum))
+
+/-- Increasing the real Laplace parameter preserves integrability on the positive ray. -/
+private theorem integrableOn_exp_neg_mul_of_le (f : ℝ → ℝ) (hf : Measurable f)
+    {a b : ℝ} (hab : a ≤ b)
+    (ha : IntegrableOn (fun t ↦ Real.exp (-a * t) * f t) (Ioi 0)) :
+    IntegrableOn (fun t ↦ Real.exp (-b * t) * f t) (Ioi 0) := by
+  apply Integrable.mono ha
+    (show Measurable (fun t ↦ Real.exp (-b * t) * f t) by fun_prop).aestronglyMeasurable
+  refine ae_restrict_of_forall_mem measurableSet_Ioi fun t ht ↦ ?_
+  simp only [norm_mul, Real.norm_eq_abs, abs_of_nonneg (Real.exp_pos _).le]
+  exact mul_le_mul_of_nonneg_right
+    (Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_right (neg_le_neg hab) (mem_Ioi.mp ht).le))
+    (abs_nonneg (f t))
+
+/-- A nonempty Laplace convergence set that excludes a point above the threshold
+has a finite abscissa strictly above the threshold. -/
+private theorem exists_laplace_abscissa_of_not_integrable (f : ℝ → ℝ) (hf : Measurable f)
+    {α x : ℝ} (hαx : α < x)
+    (hx : ¬ IntegrableOn (fun t ↦ Real.exp (-x * t) * f t) (Ioi 0))
+    (hex : ∃ y : ℝ, IntegrableOn (fun t ↦ Real.exp (-y * t) * f t) (Ioi 0)) :
+    ∃ p : ℝ, α < p ∧
+      (∀ y > p, IntegrableOn (fun t ↦ Real.exp (-y * t) * f t) (Ioi 0)) ∧
+      (∀ y < p, ¬ IntegrableOn (fun t ↦ Real.exp (-y * t) * f t) (Ioi 0)) := by
+  let S := {y : ℝ | IntegrableOn (fun t ↦ Real.exp (-y * t) * f t) (Ioi 0)}
+  have hS : S.Nonempty := hex
+  have hlower (y : ℝ) (hy : y ∈ S) : x ≤ y :=
+    le_of_not_ge fun hyx ↦ hx (integrableOn_exp_neg_mul_of_le f hf hyx hy)
+  have hB : BddBelow S := ⟨x, fun _ hy ↦ hlower _ hy⟩
+  refine ⟨sInf S, hαx.trans_le (le_csInf hS hlower), ?_, ?_⟩
+  · intro y hy
+    obtain ⟨z, hz, hzy⟩ := exists_lt_of_csInf_lt hS hy
+    exact integrableOn_exp_neg_mul_of_le f hf hzy.le hz
+  · intro y hy hInt
+    exact (not_le_of_gt hy) (csInf_le hB hInt)
+
+private theorem lower_norm_sub_of_separated {v z w : ℂ} {r : ℝ}
+    (hv : dist v z < r / 2) (hw : r ≤ dist w z) : r / 2 ≤ ‖v - w‖ := by
+  have ht := dist_triangle w v z
+  rw [dist_comm w v, dist_eq_norm v w] at ht
+  linarith
+
+private theorem cauchy_analyticAt_of_separated {ι : Type*} (w b : ι → ℂ)
+    (hb : Summable (fun i ↦ ‖b i‖)) {z : ℂ} {r : ℝ} (hr : 0 < r)
+    (hsep : ∀ i, r ≤ dist (w i) z) :
+    AnalyticAt ℂ (fun v ↦ ∑' i, b i / (v - w i)) z := by
+  let U := Metric.ball z (r / 2)
+  have hU : IsOpen U := Metric.isOpen_ball
+  have hlow (i : ι) (v : ℂ) (hv : v ∈ U) : r / 2 ≤ ‖v - w i‖ :=
+    lower_norm_sub_of_separated hv (hsep i)
+  have hD := Complex.differentiableOn_tsum_of_summable_norm (hb.div_const (r / 2))
+    (F := fun i v ↦ b i / (v - w i)) (U := U)
+    (fun i ↦ (differentiableOn_const (b i)).div (differentiableOn_id.sub_const _) (fun v hv ↦
+      norm_ne_zero_iff.mp (lt_of_lt_of_le (half_pos hr) (hlow i v hv)).ne')) hU
+    (fun i v hv ↦ by
+      rw [norm_div]
+      exact div_le_div_of_nonneg_left (norm_nonneg _) (half_pos hr) (hlow i v hv))
+  exact hD.analyticAt (hU.mem_nhds (Metric.mem_ball_self (half_pos hr)))
+
+/-- An absolutely summable Cauchy series is holomorphic off its closed set of sites. -/
+private theorem cauchy_analyticOnNhd_off_range {ι : Type*} (w b : ι → ℂ)
+    (hb : Summable (fun i ↦ ‖b i‖)) (hclosed : IsClosed (range w)) :
+    AnalyticOnNhd ℂ (fun z ↦ ∑' i, b i / (z - w i)) (range w)ᶜ := by
+  intro z hz
+  obtain ⟨r, hr, hball⟩ := Metric.mem_nhds_iff.mp (hclosed.isOpen_compl.mem_nhds hz)
+  exact cauchy_analyticAt_of_separated w b hb hr fun i ↦
+    le_of_not_gt fun hi ↦ hball hi ⟨i, rfl⟩
+
+/-- The term at an isolated site is its simple-pole part, with an analytic remainder. -/
+private theorem cauchy_analytic_remainder_at_site {ι : Type*} (w b : ι → ℂ)
+    (hw : Function.Injective w) (hb : Summable (fun i ↦ ‖b i‖)) (j : ι)
+    (hdisc : ∀ᶠ z in 𝓝[≠] (w j), z ∉ range w) :
+    ∃ g : ℂ → ℂ, AnalyticAt ℂ g (w j) ∧
+      ∀ᶠ z in 𝓝[≠] (w j), (∑' i, b i / (z - w i)) = b j / (z - w j) + g z := by
+  classical
+  obtain ⟨r, hr, hball⟩ := Metric.eventually_nhds_iff.mp (eventually_nhdsWithin_iff.mp hdisc)
+  have hsep (i : ι) (hi : i ≠ j) : r ≤ dist (w i) (w j) :=
+    le_of_not_gt fun hd ↦ hball hd (fun h ↦ hi (hw h)) ⟨i, rfl⟩
+  let A : Set ι := {i | i ≠ j}
+  let g (z : ℂ) : ℂ := ∑' i : A, b i / (z - w i)
+  have hg : AnalyticAt ℂ g (w j) :=
+    cauchy_analyticAt_of_separated (fun i : A ↦ w i) (fun i : A ↦ b i)
+      (hb.subtype (fun i ↦ i ≠ j)) hr fun i ↦ hsep i i.property
+  refine ⟨g, hg, ?_⟩
+  have hnear : Metric.ball (w j) (r / 2) ∈ 𝓝[≠] (w j) :=
+    mem_nhdsWithin_of_mem_nhds (Metric.ball_mem_nhds _ (half_pos hr))
+  have hneq : ∀ᶠ z : ℂ in 𝓝[≠] (w j), z ≠ w j := self_mem_nhdsWithin
+  filter_upwards [hnear, hneq] with z hz hzj
+  let d := min (r / 2) ‖z - w j‖
+  have hd : 0 < d := lt_min (half_pos hr) (norm_pos_iff.mpr (sub_ne_zero.mpr hzj))
+  have hsum : Summable (fun i ↦ b i / (z - w i)) := by
+    apply Summable.of_norm_bounded (hb.div_const d)
+    intro i
+    rw [norm_div]
+    apply div_le_div_of_nonneg_left (norm_nonneg _) hd
+    by_cases hi : i = j
+    · simpa only [hi] using min_le_right (r / 2) ‖z - w j‖
+    · exact (min_le_left _ _).trans (lower_norm_sub_of_separated hz (hsep i hi))
+  rw [show g z = ∑' i : A, b i / (z - w i) from rfl, tsum_subtype A (fun i ↦ b i / (z - w i))]
+  simpa only [A, Set.indicator, Set.mem_ofPred_eq, ite_not] using hsum.tsum_eq_add_tsum_ite j
+
+/-- Multiplying by the local coordinate recovers the isolated residue. -/
+private theorem tendsto_sub_mul_cauchy_at_site {ι : Type*} (w b : ι → ℂ)
+    (hw : Function.Injective w) (hb : Summable (fun i ↦ ‖b i‖)) (j : ι)
+    (hdisc : ∀ᶠ z in 𝓝[≠] (w j), z ∉ range w) :
+    Tendsto (fun z ↦ (z - w j) * ∑' i, b i / (z - w i))
+      (𝓝[≠] (w j)) (𝓝 (b j)) := by
+  obtain ⟨g, hg, heq⟩ := cauchy_analytic_remainder_at_site w b hw hb j hdisc
+  have hzero : Tendsto (fun z ↦ (z - w j) * g z) (𝓝[≠] (w j)) (𝓝 0) := by
+    have hc : ContinuousAt (fun z ↦ (z - w j) * g z) (w j) :=
+      (continuousAt_id.sub continuousAt_const).mul hg.continuousAt
+    have hc' : Tendsto (fun z ↦ (z - w j) * g z) (𝓝[≠] (w j))
+        (𝓝 ((w j - w j) * g (w j))) := hc.continuousWithinAt
+    simpa only [sub_self, zero_mul] using hc'
+  have hlim : Tendsto (fun z ↦ b j + (z - w j) * g z)
+      (𝓝[≠] (w j)) (𝓝 (b j)) := by
+    simpa only [add_zero] using tendsto_const_nhds.add hzero
+  apply hlim.congr'
+  have hneq : ∀ᶠ z : ℂ in 𝓝[≠] (w j), z ≠ w j := self_mem_nhdsWithin
+  filter_upwards [hneq, heq] with z hz hz'
+  rw [hz', mul_add, mul_div_cancel₀ _ (sub_ne_zero.mpr hz)]
+
+/-- To the right of every site, termwise Laplace transformation gives the
+Cauchy series. -/
+private theorem laplace_series_eq_cauchy {ι : Type*} [Countable ι] (w b : ι → ℂ)
+    (hb : Summable (fun i ↦ ‖b i‖)) {σ : ℝ} (hw : ∀ i, (w i).re ≤ σ)
+    {z : ℂ} (hz : σ < z.re) :
+    (∫ t in Ioi (0 : ℝ), Complex.exp (-z * t) * ∑' i, b i * Complex.exp (w i * t)) =
+      ∑' i, b i / (z - w i) := by
+  let F (i : ι) (t : ℝ) := b i * Complex.exp ((w i - z) * t)
+  have hn (i : ι) : (w i - z).re < 0 := by
+    rw [Complex.sub_re]
+    linarith [hw i]
+  have hi (i : ι) : IntegrableOn (F i) (Ioi 0) :=
+    (integrableOn_exp_mul_complex_Ioi (hn i) 0).const_mul _
+  have he (i : ι) : (∫ t in Ioi (0 : ℝ), F i t) = b i / (z - w i) := by
+    rw [show (∫ t in Ioi (0 : ℝ), F i t) = b i * ∫ t in Ioi (0 : ℝ),
+      Complex.exp ((w i - z) * t) from integral_const_mul _ _, integral_exp_mul_complex_Ioi (hn i)]
+    simp only [Complex.ofReal_zero, mul_zero, Complex.exp_zero]
+    rw [show w i - z = -(z - w i) by ring, neg_div_neg_eq, one_div, div_eq_mul_inv]
+  have hsum : Summable (fun i ↦ ∫ t in Ioi (0 : ℝ), ‖F i t‖) := by
+    apply (hb.mul_right (∫ t in Ioi (0 : ℝ), Real.exp ((σ - z.re) * t))).of_nonneg_of_le
+      (fun _ ↦ integral_nonneg fun _ ↦ norm_nonneg _)
+    intro i
+    rw [← integral_const_mul]
+    apply setIntegral_mono_on (hi i).norm
+      ((integrableOn_exp_mul_Ioi (sub_neg.mpr hz) 0).const_mul _) measurableSet_Ioi
+    intro t ht
+    rw [show ‖F i t‖ = ‖b i‖ * Real.exp (((w i).re - z.re) * t) by simp [F, Complex.norm_exp]]
+    exact mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr
+      (mul_le_mul_of_nonneg_right (sub_le_sub_right (hw i) _) ht.le)) (norm_nonneg _)
+  calc
+    _ = ∫ t in Ioi (0 : ℝ), ∑' i, F i t := by
+      apply integral_congr_ae
+      filter_upwards with t
+      rw [← tsum_mul_left]
+      apply tsum_congr
+      intro i
+      calc
+        _ = b i * (Complex.exp (w i * t) * Complex.exp (-z * t)) := by ring
+        _ = _ := by
+          rw [← Complex.exp_add, show w i * (t : ℂ) + -z * t = (w i - z) * t by ring]
+    _ = _ := (integral_tsum_of_summable_integral_norm hi hsum).symm.trans (tsum_congr he)
+
+/-- A right half-plane with a countable set removed is preconnected. -/
+private theorem cauchy_halfplane_compl_isPreconnected (E : Set ℂ) (hc : E.Countable) (a : ℝ) :
+    IsPreconnected ({z : ℂ | a < z.re} \ E) := by
+  let φ (z : ℂ) : ℂ := ⟨a + Real.exp z.re, z.im⟩
+  have hφ : Continuous φ := Complex.equivRealProdCLM.symm.continuous.comp
+    ((continuous_const.add (Real.continuous_exp.comp Complex.continuous_re)).prodMk
+      Complex.continuous_im)
+  have hinj : Function.Injective φ := by
+    intro x y h
+    have hr : a + Real.exp x.re = a + Real.exp y.re := congrArg Complex.re h
+    have hi := congrArg Complex.im h
+    exact Complex.ext (Real.exp_injective (add_left_cancel hr)) hi
+  have himage : φ '' (φ ⁻¹' E)ᶜ = {z : ℂ | a < z.re} \ E := by
+    ext z
+    constructor
+    · rintro ⟨x, hx, rfl⟩
+      exact ⟨lt_add_of_pos_right _ (Real.exp_pos _), hx⟩
+    · rintro ⟨hz, hn⟩
+      let x : ℂ := ⟨Real.log (z.re - a), z.im⟩
+      have hx : φ x = z := by
+        refine Complex.ext ?_ ?_
+        · change a + Real.exp (Real.log (z.re - a)) = z.re
+          rw [Real.exp_log (sub_pos.mpr hz)]
+          ring
+        · rfl
+      exact ⟨x, fun h ↦ hn (hx ▸ h), hx⟩
+  rw [← himage]
+  exact ((hc.preimage hinj).isConnected_compl_of_one_lt_rank (by
+    rw [Complex.rank_real_complex]; norm_num)).isPreconnected.image φ hφ.continuousOn
+
+/-- Approaching a complex point along positive real increments gives its
+punctured-neighborhood filter. -/
+private theorem tendsto_add_ofReal_nhdsNE (p : ℂ) :
+    Tendsto (fun d : ℝ ↦ p + (d : ℂ)) (𝓝[>] (0 : ℝ)) (𝓝[≠] p) := by
+  refine tendsto_nhdsWithin_iff.mpr ⟨?_, ?_⟩
+  · have hc : ContinuousAt (fun d : ℝ ↦ p + (d : ℂ)) (0 : ℝ) :=
+      continuousAt_const.add Complex.continuous_ofReal.continuousAt
+    simpa only [Complex.ofReal_zero, add_zero] using hc.tendsto.mono_left nhdsWithin_le_nhds
+  · filter_upwards [self_mem_nhdsWithin (s := Ioi (0 : ℝ))] with d hd
+    intro h
+    have hd0 : (d : ℂ) = 0 := add_left_cancel (h.trans (add_zero p).symm)
+    exact (mem_Ioi.mp hd).ne' (Complex.ofReal_eq_zero.mp hd0)
+
+private theorem laplace_integrable_complex (f : ℝ → ℝ) (hf : Measurable f)
+    {z : ℂ} (hi : IntegrableOn (fun t : ℝ ↦ Real.exp (-z.re * t) * ‖f t‖) (Ioi 0)) :
+    IntegrableOn (weight f z) (Ioi 0) := by
+  refine hi.mono' (by unfold weight; fun_prop) (Filter.Eventually.of_forall fun t ↦ ?_)
+  simp [weight, Complex.norm_exp]
+
+private theorem laplace_re_nonneg (f : ℝ → ℝ) (hf0 : ∀ t ∈ Ioi (0 : ℝ), 0 ≤ f t)
+    {x : ℝ} :
+    0 ≤ (laplace f x).re := by
+  have he : laplace f x =
+      ((∫ t in Ioi (0 : ℝ), Real.exp (-x * t) * f t : ℝ) : ℂ) := by
+    rw [← integral_complex_ofReal]
+    apply integral_congr_ae
+    filter_upwards with t
+    simp [Complex.ofReal_exp]
+  rw [he, Complex.ofReal_re]
+  apply integral_nonneg_of_ae
+  exact ae_restrict_of_forall_mem measurableSet_Ioi (fun t ht ↦
+    mul_nonneg (Real.exp_nonneg _) (hf0 t ht))
+
+private theorem laplace_analytic_halfplane (f : ℝ → ℝ) (hf : Measurable f)
+    (hf0 : ∀ t ∈ Ioi (0 : ℝ), 0 ≤ f t)
+    (a : ℝ) (hi : ∀ x : ℝ, a < x →
+      IntegrableOn (fun t : ℝ ↦ Real.exp (-x * t) * f t) (Ioi 0)) :
+    AnalyticOnNhd ℂ (laplace f) {z | a < z.re} := by
+  intro z hz
+  obtain ⟨x, hx, hx'⟩ := exists_between (show a < z.re from hz)
+  exact (hasFPowerSeriesAt_laplace f hf hx'
+    (integrable_abs_of_nonneg f hf0 x (hi x hx))).analyticAt
+
+private theorem tendsto_mul_analytic_on_positive_ray {f : ℂ → ℂ} {p : ℂ}
+    (h : AnalyticAt ℂ f p) :
+    Tendsto (fun d : ℝ ↦ (d : ℂ) * f (p + (d : ℂ))) (𝓝[>] (0 : ℝ)) (𝓝 0) := by
+  have ha := tendsto_add_ofReal_nhdsNE p
+  have hf := h.continuousAt.tendsto.comp (ha.mono_right nhdsWithin_le_nhds)
+  have hc : Tendsto (fun d : ℝ ↦ (d : ℂ)) (𝓝[>] (0 : ℝ)) (𝓝 0) := by
+    simpa only [Complex.ofReal_zero] using
+      (Complex.continuous_ofReal.continuousAt.tendsto (x := (0 : ℝ))).mono_left nhdsWithin_le_nhds
+  simpa only [zero_mul, Function.comp_def] using hc.mul hf
+
+private theorem tendsto_residue_on_positive_ray {ι : Type*} (w a : ι → ℂ)
+    (hinj : Function.Injective w) (ha : Summable fun i ↦ ‖a i‖) (i : ι)
+    (hdisc : ∀ᶠ z in 𝓝[≠] w i, z ∉ range w) :
+    Tendsto (fun d : ℝ ↦ (d : ℂ) * ∑' j, a j / (w i + (d : ℂ) - w j))
+      (𝓝[>] (0 : ℝ)) (𝓝 (a i)) := by
+  have ht := (tendsto_sub_mul_cauchy_at_site w a hinj ha i hdisc).comp
+    (tendsto_add_ofReal_nhdsNE (w i))
+  simpa only [Function.comp_def, add_sub_cancel_left] using ht
+
+private theorem exists_real_above (a b : ℝ) :
+    ∃ z : ℂ, a < z.re ∧ b < z.re := by
+  refine ⟨((max a b + 1 : ℝ) : ℂ), ?_, ?_⟩
+  · simpa only [Complex.ofReal_re] using (le_max_left a b).trans_lt (lt_add_one _)
+  · simpa only [Complex.ofReal_re] using (le_max_right a b).trans_lt (lt_add_one _)
+
+/-- An integrable negative weighted half-line part excludes every nonzero
+coefficient strictly to the right of the convergence threshold, provided the
+real sites have negative residues. -/
+theorem coefficient_eq_zero_strict_of_negative_part_integrable
+    {ι : Type*} [Countable ι] (w a : ι → ℂ) (α σ : ℝ)
+    (hinj : Function.Injective w)
+    (hdisc : ∀ z : ℂ, ∀ᶠ v in 𝓝[≠] z, v ∉ range w)
+    (ha : Summable fun i ↦ ‖a i‖) (hw : ∀ i, (w i).re ≤ σ)
+    (hreal : ∀ t ∈ Ioi (0 : ℝ), (∑' i, a i * Complex.exp (w i * t)).im = 0)
+    (hrealpos : ∀ i, (w i).im = 0 → (a i).re < 0)
+    (hneg : ∀ x > α, IntegrableOn (fun t ↦ Real.exp (-x * t) *
+      max (-(∑' i, a i * Complex.exp (w i * t)).re) 0) (Ioi 0))
+    (i : ι) (hi : α < (w i).re) : a i = 0 := by
+  classical
+  let S (t : ℝ) : ℂ := ∑' j, a j * Complex.exp (w j * t)
+  let fp (t : ℝ) : ℝ := max (S t).re 0
+  let fm (t : ℝ) : ℝ := max (-(S t).re) 0
+  let C (z : ℂ) : ℂ := ∑' j, a j / (z - w j)
+  let E := range w
+  have hS : Measurable S := Measurable.tsum fun j ↦ by fun_prop
+  have hmp : Measurable fp := (Complex.continuous_re.measurable.comp hS).max measurable_const
+  have hmm : Measurable fm := (Complex.continuous_re.measurable.comp hS).neg.max measurable_const
+  have hp0 : ∀ t ∈ Ioi (0 : ℝ), 0 ≤ fp t := fun _ _ ↦ le_max_right _ _
+  have hm0 : ∀ t ∈ Ioi (0 : ℝ), 0 ≤ fm t := fun _ _ ↦ le_max_right _ _
+  have hclosed : IsClosed E :=
+    (isClosed_and_discrete_iff.2 fun z ↦ Filter.disjoint_principal_right.2 (hdisc z)).1
+  have hcan : AnalyticOnNhd ℂ C Eᶜ := cauchy_analyticOnNhd_off_range w a ha hclosed
+  have hman : AnalyticOnNhd ℂ (laplace fm) {z | α < z.re} :=
+    laplace_analytic_halfplane fm hmm hm0 α hneg
+  have hpint (x : ℝ) (hx : σ < x) :
+      IntegrableOn (fun t ↦ Real.exp (-x * t) * fp t) (Ioi 0) := by
+    have hB := (integrableOn_exp_mul_Ioi (sub_neg.mpr hx) 0).const_mul (∑' j, ‖a j‖)
+    apply hB.mono' (show Measurable (fun t ↦ Real.exp (-x * t) * fp t)
+      from (by fun_prop)).aestronglyMeasurable
+    refine ae_restrict_of_forall_mem measurableSet_Ioi fun t ht ↦ ?_
+    rw [Real.norm_of_nonneg (mul_nonneg (Real.exp_nonneg _) (hp0 t ht))]
+    have hSbound : ‖S t‖ ≤ (∑' j, ‖a j‖) * Real.exp (σ * t) := by
+      rw [← tsum_mul_right]
+      refine tsum_of_norm_bounded (ha.mul_right (Real.exp (σ * t))).hasSum fun j ↦ ?_
+      rw [norm_mul, Complex.norm_exp]
+      apply mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr ?_) (norm_nonneg _)
+      simpa using mul_le_mul_of_nonneg_right (hw j) (le_of_lt ht)
+    have hfp : fp t ≤ ‖S t‖ :=
+      max_le (Complex.re_le_norm _) (norm_nonneg _)
+    calc
+      _ ≤ Real.exp (-x * t) * ((∑' j, ‖a j‖) * Real.exp (σ * t)) :=
+        mul_le_mul_of_nonneg_left (hfp.trans hSbound) (Real.exp_nonneg _)
+      _ = _ := by rw [mul_left_comm, ← Real.exp_add]; ring_nf
+  have hEq (p : ℝ) (hp : α ≤ p)
+      (hpInt : ∀ x > p, IntegrableOn (fun t ↦ Real.exp (-x * t) * fp t) (Ioi 0)) :
+      EqOn (laplace fp) (fun z ↦ C z + laplace fm z) ({z : ℂ | p < z.re} \ E) := by
+    have hop : IsOpen {z : ℂ | p < z.re} := isOpen_lt continuous_const Complex.continuous_re
+    have hos : IsOpen {z : ℂ | σ < z.re} := isOpen_lt continuous_const Complex.continuous_re
+    obtain ⟨z, hz, hzs⟩ := exists_real_above p σ
+    have hzE : z ∉ E := by
+      rintro ⟨j, rfl⟩
+      exact not_lt_of_ge (hw j) hzs
+    let U : Set ℂ := {z : ℂ | p < z.re} \ E
+    have hfp : AnalyticOnNhd ℂ (laplace fp) U :=
+      (laplace_analytic_halfplane fp hmp hp0 p hpInt).mono sdiff_subset
+    have hcfm : AnalyticOnNhd ℂ (fun z ↦ C z + laplace fm z) U :=
+      (hcan.mono (show U ⊆ Eᶜ from fun _ hz ↦ hz.2)).add
+        (hman.mono (show U ⊆ {z : ℂ | α < z.re} from fun _ hz ↦ hp.trans_lt hz.1))
+    apply hfp.eqOn_of_preconnected_of_eventuallyEq hcfm
+      (cauchy_halfplane_compl_isPreconnected E (Set.countable_range w) p) (z₀ := z) ⟨hz, hzE⟩
+    filter_upwards [hop.mem_nhds hz, hos.mem_nhds hzs] with z hzp hzs
+    have hza : α < z.re := hp.trans_lt hzp
+    have hpW := laplace_integrable_complex fp hmp (integrable_abs_of_nonneg fp hp0 _ (hpInt _ hzp))
+    have hmW := laplace_integrable_complex fm hmm (integrable_abs_of_nonneg fm hm0 _ (hneg _ hza))
+    have hs : laplace fp z - laplace fm z =
+        ∫ t in Ioi (0 : ℝ), Complex.exp (-z * t) * S t := by
+      change (∫ t in Ioi (0 : ℝ), weight fp z t) -
+        (∫ t in Ioi (0 : ℝ), weight fm z t) = _
+      rw [← integral_sub hpW hmW]
+      refine integral_congr_ae (ae_restrict_of_forall_mem measurableSet_Ioi fun t ht ↦ ?_)
+      change weight fp z t - weight fm z t = _
+      unfold weight
+      rw [← mul_sub, ← Complex.ofReal_sub]
+      congr 1
+      rw [show fp t - fm t = (S t).re by
+        dsimp [fp, fm]
+        rcases le_total ((S t).re) 0 with r | r
+        · rw [max_eq_right r, max_eq_left (neg_nonneg.mpr r), zero_sub, neg_neg]
+        · rw [max_eq_left r, max_eq_right (neg_nonpos.mpr r), sub_zero]]
+      exact Complex.ext (by simp) (by simp [show (S t).im = 0 from hreal t ht])
+    rw [laplace_series_eq_cauchy w a ha hw hzs] at hs
+    exact sub_eq_iff_eq_add.mp hs
+  have hpabove (x : ℝ) (hx : α < x) :
+      IntegrableOn (fun t ↦ Real.exp (-x * t) * fp t) (Ioi 0) := by
+    by_contra hn
+    obtain ⟨p, hp, hpInt, hpNo⟩ := exists_laplace_abscissa_of_not_integrable fp hmp hx hn
+      ⟨σ + 1, hpint _ (lt_add_one _)⟩
+    have hEqp := hEq p hp.le hpInt
+    have hmAt : AnalyticAt ℂ (laplace fm) (p : ℂ) := hman _ (by simpa only [Set.mem_ofPred_eq, Complex.ofReal_re] using hp)
+    have haway := hdisc (p : ℂ)
+    by_cases hpe : (p : ℂ) ∈ E
+    · obtain ⟨j, hj⟩ := hpe
+      have hre : (a j).re < 0 := hrealpos j (by rw [hj]; simp)
+      have hlim := tendsto_residue_on_positive_ray w a hinj ha j (hdisc (w j))
+      rw [hj] at hlim
+      have hmLim := tendsto_mul_analytic_on_positive_ray hmAt
+      have hcomb := hlim.add hmLim
+      have hnear := (tendsto_add_ofReal_nhdsNE (p : ℂ)).eventually haway
+      have hpos : Tendsto (fun d : ℝ ↦ (d : ℂ) * laplace fp ((p : ℂ) + (d : ℂ)))
+          (𝓝[>] (0 : ℝ)) (𝓝 (a j)) := by
+        rw [← add_zero (a j)]
+        apply hcomb.congr'
+        filter_upwards [hnear, self_mem_nhdsWithin (s := Ioi (0 : ℝ))] with d hd hdpos
+        have hdr : p < ((p : ℂ) + (d : ℂ)).re := by
+          simpa only [Complex.add_re, Complex.ofReal_re] using lt_add_of_pos_right p (mem_Ioi.mp hdpos)
+        have he := hEqp ⟨hdr, hd⟩
+        change laplace fp ((p : ℂ) + (d : ℂ)) =
+          C ((p : ℂ) + (d : ℂ)) + laplace fm ((p : ℂ) + (d : ℂ)) at he
+        change (d : ℂ) * C ((p : ℂ) + (d : ℂ)) +
+          (d : ℂ) * laplace fm ((p : ℂ) + (d : ℂ)) = _
+        rw [← mul_add, ← he]
+      have hren := Complex.continuous_re.continuousAt.tendsto.comp hpos
+      have hnon : 0 ≤ (a j).re := by
+        apply ge_of_tendsto hren
+        filter_upwards [self_mem_nhdsWithin (s := Ioi (0 : ℝ))] with d hd
+        have hh := laplace_re_nonneg fp hp0 (x := p + d)
+        simpa [Function.comp_def, Complex.mul_re, ← Complex.ofReal_add] using
+          mul_nonneg (le_of_lt (mem_Ioi.mp hd)) hh
+      exact (not_le_of_gt hre) hnon
+    · have he := (hclosed.isOpen_compl.mem_nhds hpe)
+      exact not_analytic_extension_of_laplace_abscissa fp hmp hp0 p hpInt hpNo
+        (fun z ↦ C z + laplace fm z)
+        (by
+          filter_upwards [he] with z hz hzp
+          exact (hEqp ⟨hzp, hz⟩).symm)
+        ((hcan _ hpe).add hmAt)
+  have hEqα := hEq α le_rfl hpabove
+  have hpAt : AnalyticAt ℂ (laplace fp) (w i) :=
+    (laplace_analytic_halfplane fp hmp hp0 α hpabove) _ hi
+  have hmAt : AnalyticAt ℂ (laplace fm) (w i) := hman _ hi
+  have hlim := tendsto_residue_on_positive_ray w a hinj ha i (hdisc (w i))
+  have hzero := tendsto_mul_analytic_on_positive_ray (hpAt.sub hmAt)
+  have hnear := (tendsto_add_ofReal_nhdsNE (w i)).eventually (hdisc (w i))
+  apply tendsto_nhds_unique hlim
+  apply hzero.congr'
+  filter_upwards [hnear, self_mem_nhdsWithin (s := Ioi (0 : ℝ))] with d hd hdpos
+  have hdr : α < (w i + (d : ℂ)).re := by
+    rw [Complex.add_re, Complex.ofReal_re]
+    exact hi.trans (lt_add_of_pos_right _ (mem_Ioi.mp hdpos))
+  change (d : ℂ) * (laplace fp (w i + (d : ℂ)) - laplace fm (w i + (d : ℂ))) = _
+  have he : laplace fp (w i + (d : ℂ)) =
+      C (w i + (d : ℂ)) + laplace fm (w i + (d : ℂ)) := hEqα ⟨hdr, hd⟩
+  rw [he, add_sub_cancel_right]
+
+
+/-- A sequence of finite, vanishing negative Abel means excludes every
+frequency on or beyond the threshold. The real-frequency coefficients have
+negative real part and the frequency set has no finite accumulation. -/
+theorem re_lt_of_negativeAbelAt {ι : Type*} [Countable ι] (w a : ι → ℂ) (α σ : ℝ)
+    (hinj : Function.Injective w)
+    (hdisc : ∀ z : ℂ, ∀ᶠ v in 𝓝[≠] z, v ∉ range w)
+    (ha : Summable (fun i ↦ ‖a i‖)) (hne : ∀ i, a i ≠ 0) (hw : ∀ i, (w i).re ≤ σ)
+    (hreal : ∀ t : ℝ, 0 < t → (series w a t).im = 0)
+    (hrealpos : ∀ i, (w i).im = 0 → (a i).re < 0)
+    (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (he0 : Tendsto e atTop (𝓝 0))
+    (hint : ∀ n, IntegrableOn (fun t ↦ Real.exp (-(α + e n) * t) *
+      max (-(series w a t).re) 0) (Ioi 0))
+    (hneg : Tendsto (fun n ↦ negativeAbelAt w a α (e n)) atTop (𝓝 0))
+    (i : ι) :
+    (w i).re < α := by
+  have hm : Measurable (fun t ↦ max (-(series w a t).re) 0) := by
+    have hS : Measurable (series w a) := Measurable.tsum fun j ↦ by fun_prop
+    exact (Complex.continuous_re.measurable.comp hS).neg.max measurable_const
+  have hi (x : ℝ) (hx : α < x) :
+      IntegrableOn (fun t ↦ Real.exp (-x * t) * max (-(series w a t).re) 0) (Ioi 0) := by
+    have hsmall : ∀ᶠ n in atTop, e n < x - α :=
+      he0.eventually (gt_mem_nhds (sub_pos.mpr hx))
+    obtain ⟨n, hn⟩ := hsmall.exists
+    exact integrableOn_exp_neg_mul_of_le _ hm (by linarith) (hint n)
+  have hle (j : ι) : (w j).re ≤ α := by
+    by_contra! hj
+    exact hne j (coefficient_eq_zero_strict_of_negative_part_integrable w a α σ
+      hinj hdisc ha hw (fun t ht ↦ hreal t ht) hrealpos hi j hj)
+  apply lt_of_le_of_ne (hle i)
+  intro hEq
+  exact hne i (coefficient_eq_zero_at_threshold_of_negativeAbel w a α ha hle hinj hreal
+    (fun j h ↦ (hrealpos j (by rw [h]; simp)).le) e he he0 hneg i hEq)
+
+/-- An exponentially accurate observation transfers the complete strict and
+exact-edge negative Abel test to the underlying exponential series. -/
+theorem re_lt_of_observedNegativeAbelAt {ι : Type*} [Countable ι] (w a : ι → ℂ)
+    (α σ : ℝ) (hinj : Function.Injective w)
+    (hdisc : ∀ z : ℂ, ∀ᶠ v in 𝓝[≠] z, v ∉ range w)
+    (ha : Summable (fun i ↦ ‖a i‖)) (hne : ∀ i, a i ≠ 0) (hw : ∀ i, (w i).re ≤ σ)
+    (hreal : ∀ t : ℝ, 0 < t → (series w a t).im = 0)
+    (hrealpos : ∀ i, (w i).im = 0 → (a i).re < 0)
+    (g : ℝ → ℝ) (hg : Measurable g) {β C : ℝ} (hβ : β < α)
+    (hclose : ∀ t ∈ Ioi (0 : ℝ), |(series w a t).re - g t| ≤ C * Real.exp (β * t))
+    (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (he0 : Tendsto e atTop (𝓝 0))
+    (hint : ∀ n, IntegrableOn (fun t ↦ Real.exp (-(α + e n) * t) * max (-g t) 0) (Ioi 0))
+    (hneg : Tendsto (fun n ↦ e n * ∫ t in Ioi (0 : ℝ),
+      Real.exp (-(α + e n) * t) * max (-g t) 0) atTop (𝓝 0))
+    (i : ι) : (w i).re < α := by
+  let f (t : ℝ) : ℝ := (series w a t).re
+  let f₀ (t : ℝ) : ℝ := Real.exp (-α * t) * f t
+  let g₀ (t : ℝ) : ℝ := Real.exp (-α * t) * g t
+  have hf : Measurable f :=
+    Complex.continuous_re.measurable.comp (series_measurable w a)
+  have hfm : Measurable f₀ := by unfold f₀; fun_prop
+  have hgm : Measurable g₀ := by unfold g₀; fun_prop
+  have hdiff (t : ℝ) (ht : t ∈ Ioi 0) :
+      |f₀ t - g₀ t| ≤ C * Real.exp (-(α - β) * t) := by
+    change |Real.exp (-α * t) * f t - Real.exp (-α * t) * g t| ≤ _
+    rw [← mul_sub, abs_mul, abs_of_pos (Real.exp_pos _)]
+    calc
+      _ ≤ Real.exp (-α * t) * (C * Real.exp (β * t)) :=
+        mul_le_mul_of_nonneg_left (hclose t ht) (Real.exp_nonneg _)
+      _ = _ := by rw [mul_left_comm, ← Real.exp_add]; ring_nf
+  have hweight (u : ℝ → ℝ) (d t : ℝ) :
+      Real.exp (-d * t) * max (-(Real.exp (-α * t) * u t)) 0 =
+        Real.exp (-(α + d) * t) * max (-u t) 0 := by
+    have he : max (-(Real.exp (-α * t) * u t)) 0 =
+        Real.exp (-α * t) * max (-u t) 0 := by
+      rw [mul_max_of_nonneg _ _ (Real.exp_nonneg _), mul_zero, mul_neg]
+    rw [he, ← mul_assoc, ← Real.exp_add]
+    congr 2
+    ring
+  let observed (n : ℕ) : ℝ := e n * ∫ t in Ioi (0 : ℝ),
+    Real.exp (-(α + e n) * t) * max (-g t) 0
+  have hfweight (n : ℕ) :
+      (fun t ↦ Real.exp (-e n * t) * max (-f₀ t) 0) =
+        (fun t ↦ Real.exp (-(α + e n) * t) * max (-f t) 0) :=
+    funext (hweight f (e n))
+  have hgweight (n : ℕ) :
+      (fun t ↦ Real.exp (-e n * t) * max (-g₀ t) 0) =
+        (fun t ↦ Real.exp (-(α + e n) * t) * max (-g t) 0) :=
+    funext (hweight g (e n))
+  have hstep (n : ℕ) :=
+    integrable_negativeAbel_and_bound_of_exp_error f₀ g₀ hfm hgm (he n) (sub_pos.mpr hβ)
+      hdiff (by rw [hgweight]; exact hint n)
+  have hInt (n : ℕ) : IntegrableOn (fun t ↦ Real.exp (-(α + e n) * t) *
+      max (-(series w a t).re) 0) (Ioi 0) := by
+    have h := (hstep n).1
+    rw [hfweight] at h
+    exact h
+  have hsmall (n : ℕ) :
+      |negativeAbelAt w a α (e n) - observed n| ≤ e n * C / (e n + (α - β)) := by
+    have h := (hstep n).2
+    rw [hfweight, hgweight] at h
+    simpa only [negativeAbelAt, observed, f, max_comm, mul_comm] using h
+  have hbound : Tendsto (fun n ↦ e n * C / (e n + (α - β))) atTop (𝓝 0) := by
+    have hd : Tendsto ((fun n ↦ e n * C) / (fun n ↦ e n + (α - β)))
+        atTop (𝓝 (0 * C / (0 + (α - β)))) :=
+      (he0.mul (tendsto_const_nhds (x := C))).div
+        (he0.add (tendsto_const_nhds (x := α - β))) (by
+          rw [zero_add]
+          exact (sub_pos.mpr hβ).ne')
+    change Tendsto (fun n ↦ e n * C / (e n + (α - β))) atTop
+      (𝓝 (0 * C / (0 + (α - β)))) at hd
+    simpa only [zero_mul, zero_div] using hd
+  have habs : Tendsto (fun n ↦ |negativeAbelAt w a α (e n) - observed n|) atTop (𝓝 0) :=
+    squeeze_zero (fun _ ↦ abs_nonneg _) hsmall hbound
+  have hsub : Tendsto (fun n ↦ negativeAbelAt w a α (e n) - observed n) atTop (𝓝 0) :=
+    tendsto_zero_iff_norm_tendsto_zero.mpr (by simpa only [Real.norm_eq_abs] using habs)
+  have hs : Tendsto (fun n ↦ negativeAbelAt w a α (e n)) atTop (𝓝 0) := by
+    simpa only [sub_add_cancel, add_zero] using hsub.add (show Tendsto observed atTop (𝓝 0) from hneg)
+  exact re_lt_of_negativeAbelAt w a α σ hinj hdisc ha hne hw hreal hrealpos e he he0 hInt hs i
 
 end UpperGaussianAbel
 
