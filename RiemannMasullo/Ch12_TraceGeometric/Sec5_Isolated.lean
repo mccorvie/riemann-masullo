@@ -10033,4 +10033,417 @@ theorem exists_normSection_invariant_indentation_sampled_shell_zero
 
 end PrescribedStageIndentation
 
+
+/-- An exponentially decaying error in a normalized real trace preserves both
+integrability and the small negative Abel mean used at the strip edge. -/
+theorem integrable_negativeAbel_and_bound_of_exp_error
+    (f g : ℝ → ℝ) (hfm : Measurable f) (hgm : Measurable g)
+    {ε δ C : ℝ} (hε : 0 < ε) (hδ : 0 < δ)
+    (hclose : ∀ t ∈ Ioi (0 : ℝ), |f t - g t| ≤ C * Real.exp (-δ * t))
+    (hg : IntegrableOn (fun t ↦ Real.exp (-ε * t) * max (-g t) 0) (Ioi 0)) :
+    IntegrableOn (fun t ↦ Real.exp (-ε * t) * max (-f t) 0) (Ioi 0) ∧
+      |ε * (∫ t in Ioi (0 : ℝ), Real.exp (-ε * t) * max (-f t) 0) -
+        ε * (∫ t in Ioi (0 : ℝ), Real.exp (-ε * t) * max (-g t) 0)| ≤
+        ε * C / (ε + δ) := by
+  let μ := volume.restrict (Ioi (0 : ℝ))
+  let u (t : ℝ) := Real.exp (-ε * t) * max (-f t) 0
+  let v (t : ℝ) := Real.exp (-ε * t) * max (-g t) 0
+  let B (t : ℝ) := C * Real.exp (-(ε + δ) * t)
+  have hv : Integrable v μ := hg
+  have hB : Integrable B μ :=
+    (integrableOn_exp_mul_Ioi (neg_neg_of_pos (add_pos hε hδ)) 0).const_mul C
+  have hdiff (t : ℝ) (ht : t ∈ Ioi (0 : ℝ)) : |u t - v t| ≤ B t := by
+    dsimp [u, v, B]
+    have hmax : |max (-f t) 0 - max (-g t) 0| ≤ |f t - g t| := by
+      simpa only [show -f t - -g t = -(f t - g t) by ring, abs_neg]
+        using abs_max_sub_max_le_abs (-f t) (-g t) (0 : ℝ)
+    rw [← mul_sub, abs_mul, abs_of_pos (Real.exp_pos _)]
+    calc
+      _ ≤ Real.exp (-ε * t) * |f t - g t| :=
+        mul_le_mul_of_nonneg_left hmax (Real.exp_pos _).le
+      _ ≤ Real.exp (-ε * t) * (C * Real.exp (-δ * t)) :=
+        mul_le_mul_of_nonneg_left (hclose t ht) (Real.exp_pos _).le
+      _ = _ := by rw [mul_left_comm, ← Real.exp_add]; ring_nf
+  have hΔ : Integrable (u - v) μ := by
+    refine hB.mono' ?_ ?_
+    · apply Measurable.aestronglyMeasurable
+      change Measurable (fun t ↦ u t - v t)
+      dsimp [u, v]
+      fun_prop
+    · refine ae_restrict_of_forall_mem measurableSet_Ioi ?_
+      intro t ht
+      simpa only [Pi.sub_apply, Real.norm_eq_abs] using hdiff t ht
+  have hu : Integrable u μ := by
+    simpa only [sub_add_cancel] using hΔ.add hv
+  refine ⟨hu, ?_⟩
+  change |ε * (∫ t, u t ∂μ) - ε * (∫ t, v t ∂μ)| ≤ ε * C / (ε + δ)
+  rw [← mul_sub, ← integral_sub hu hv, abs_mul, abs_of_pos hε]
+  have habs : (∫ t, |(u - v) t| ∂μ) ≤ ∫ t, B t ∂μ := by
+    exact integral_mono_ae hΔ.abs hB
+      (ae_restrict_of_forall_mem measurableSet_Ioi fun t ht ↦ hdiff t ht)
+  calc
+    _ ≤ ε * ∫ t, |(u - v) t| ∂μ :=
+      mul_le_mul_of_nonneg_left abs_integral_le_integral_abs hε.le
+    _ ≤ ε * ∫ t, B t ∂μ := mul_le_mul_of_nonneg_left habs hε.le
+    _ = _ := by
+      change ε * (∫ t in Ioi (0 : ℝ), C * Real.exp (-(ε + δ) * t)) = _
+      rw [integral_const_mul, integral_exp_mul_Ioi (neg_neg_of_pos (add_pos hε hδ))]
+      simp only [mul_zero, Real.exp_zero, neg_div_neg_eq]
+      ring
+
+namespace UpperGaussianAbel
+
+open Complex Filter
+open scoped Topology
+
+variable {ι : Type*} [Countable ι]
+
+/-- The absolutely summable exponential series after shifting the target edge to zero. -/
+def series (w a : ι → ℂ) (t : ℝ) : ℂ :=
+  ∑' i, a i * Complex.exp (w i * (t : ℂ))
+
+private def transform (w a : ι → ℂ) (z : ℂ) : ℂ :=
+  ∫ t in Ioi (0 : ℝ), series w a t * Complex.exp (-z * (t : ℂ))
+
+/-- The normalized Abel integral of the negative part of the real trace. -/
+def negativeAbel (w a : ι → ℂ) (e : ℝ) : ℝ :=
+  e * ∫ t in Ioi (0 : ℝ), (max 0 (-(series w a t).re)) * Real.exp (-e * t)
+
+omit [Countable ι] in
+private theorem norm_series_le (w a : ι → ℂ) (ha : Summable (fun i ↦ ‖a i‖))
+    (hw : ∀ i, (w i).re ≤ 0) {t : ℝ} (ht : 0 ≤ t) :
+    ‖series w a t‖ ≤ ∑' i, ‖a i‖ := by
+  classical
+  have hterm (i : ι) : ‖a i * Complex.exp (w i * (t : ℂ))‖ ≤ ‖a i‖ := by
+    rw [norm_mul, Complex.norm_exp, Complex.mul_re]
+    simp only [Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
+    exact mul_le_of_le_one_right (norm_nonneg _) (Real.exp_le_one_iff.mpr (mul_nonpos_of_nonpos_of_nonneg (hw i) ht))
+  have hs : Summable (fun i ↦ ‖a i * Complex.exp (w i * (t : ℂ))‖) :=
+    ha.of_nonneg_of_le (fun _ ↦ norm_nonneg _) hterm
+  exact (norm_tsum_le_tsum_norm hs).trans (hs.tsum_le_tsum hterm ha)
+
+private theorem series_measurable (w a : ι → ℂ) : Measurable (series w a) := by
+  exact Measurable.tsum (fun i ↦ (by fun_prop : Measurable (fun t : ℝ ↦
+    a i * Complex.exp (w i * (t : ℂ)))))
+
+private theorem integrable_transform (w a : ι → ℂ) (ha : Summable (fun i ↦ ‖a i‖))
+    (hw : ∀ i, (w i).re ≤ 0) {z : ℂ} (hz : 0 < z.re) :
+    IntegrableOn (fun t : ℝ ↦ series w a t * Complex.exp (-z * (t : ℂ))) (Ioi 0) := by
+  apply ((integrableOn_exp_mul_Ioi (neg_neg_of_pos hz) 0).const_mul
+    (∑' i, ‖a i‖)).mono'
+    ((series_measurable w a).mul (by fun_prop)).aestronglyMeasurable
+  refine ae_restrict_of_forall_mem measurableSet_Ioi fun t ht ↦ ?_
+  change ‖series w a t * Complex.exp (-z * (t : ℂ))‖ ≤ _
+  rw [norm_mul, Complex.norm_exp]
+  rw [show (-z * (t : ℂ)).re = -z.re * t by simp [Complex.mul_re]]
+  exact mul_le_mul_of_nonneg_right (norm_series_le w a ha hw ht.le) (Real.exp_nonneg _)
+
+private theorem transform_eq_tsum (w a : ι → ℂ) (ha : Summable (fun i ↦ ‖a i‖))
+    (hw : ∀ i, (w i).re ≤ 0) {z : ℂ} (hz : 0 < z.re) :
+    transform w a z = ∑' i, a i / (z - w i) := by
+  let F (i : ι) (t : ℝ) := a i * Complex.exp ((w i - z) * (t : ℂ))
+  have hn (i : ι) : (w i - z).re < 0 := by rw [Complex.sub_re]; linarith [hw i]
+  have hi (i : ι) : IntegrableOn (F i) (Ioi 0) :=
+    (integrableOn_exp_mul_complex_Ioi (hn i) 0).const_mul _
+  have he (i : ι) : (∫ t in Ioi (0 : ℝ), F i t) = a i / (z - w i) := by
+    rw [show (∫ t in Ioi (0 : ℝ), F i t) = a i * ∫ t in Ioi (0 : ℝ),
+      Complex.exp ((w i - z) * t) from integral_const_mul _ _, integral_exp_mul_complex_Ioi (hn i)]
+    simp only [Complex.ofReal_zero, mul_zero, Complex.exp_zero]
+    rw [show w i - z = -(z - w i) by ring, neg_div_neg_eq, one_div, div_eq_mul_inv]
+  have hsum : Summable (fun i ↦ ∫ t in Ioi (0 : ℝ), ‖F i t‖) := by
+    apply (ha.mul_right (∫ t in Ioi (0 : ℝ), Real.exp (-z.re * t))).of_nonneg_of_le
+      (fun _ ↦ integral_nonneg fun _ ↦ norm_nonneg _)
+    intro i
+    rw [← integral_const_mul]
+    apply setIntegral_mono_on (hi i).norm
+      ((integrableOn_exp_mul_Ioi (neg_neg_of_pos hz) 0).const_mul _) measurableSet_Ioi
+    intro t ht
+    rw [show ‖F i t‖ = ‖a i‖ * Real.exp (((w i).re - z.re) * t) by
+      simp [F, Complex.norm_exp]]
+    exact mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr
+      (mul_le_mul_of_nonneg_right (by linarith [hw i]) ht.le)) (norm_nonneg _)
+  have hs := integral_tsum_of_summable_integral_norm hi hsum
+  calc
+    _ = ∫ t in Ioi (0 : ℝ), ∑' i, F i t := by
+      apply integral_congr_ae
+      filter_upwards with t
+      rw [series, ← tsum_mul_right]
+      apply tsum_congr
+      intro i
+      rw [mul_assoc, ← Complex.exp_add, show w i * (t : ℂ) + -z * t = (w i - z) * t by ring]
+    _ = _ := hs.symm.trans (tsum_congr he)
+
+private theorem edge_transform_limit (w a : ι → ℂ)
+    (ha : Summable (fun i ↦ ‖a i‖)) (hw : ∀ i, (w i).re ≤ 0)
+    (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (he0 : Tendsto e atTop (𝓝 0))
+    (b : ℂ) (hb : b.re = 0) :
+    Tendsto (fun n ↦ (e n : ℂ) * transform w a ((e n : ℂ) + b)) atTop
+      (𝓝 (∑' i, if w i = b then a i else 0)) := by
+  classical
+  have heC : Tendsto (fun n ↦ (e n : ℂ)) atTop (𝓝 0) := by
+    change Tendsto (Complex.ofReal ∘ e) atTop (𝓝 (0 : ℂ))
+    have ho : Tendsto Complex.ofReal (𝓝 (0 : ℝ)) (𝓝 (0 : ℂ)) := by
+      simpa using Complex.continuous_ofReal.tendsto (0 : ℝ)
+    exact ho.comp he0
+  have hz (n : ℕ) : 0 < ((e n : ℂ) + b).re := by
+    simpa only [Complex.add_re, Complex.ofReal_re, hb, add_zero] using he n
+  have hn (n : ℕ) (i : ι) : e n ≤ ‖(e n : ℂ) + b - w i‖ := by
+    apply le_trans ?_ (Complex.re_le_norm _)
+    simp only [Complex.sub_re, Complex.add_re, Complex.ofReal_re, hb, add_zero]
+    linarith [hw i]
+  have hdom (n : ℕ) (i : ι) :
+      ‖(e n : ℂ) * (a i / ((e n : ℂ) + b - w i))‖ ≤ ‖a i‖ := by
+    rw [norm_mul, norm_div, Complex.norm_real, Real.norm_of_nonneg (he n).le,
+      ← mul_div_assoc, div_le_iff₀ ((he n).trans_le (hn n i)), mul_comm (e n)]
+    exact mul_le_mul_of_nonneg_left (hn n i) (norm_nonneg _)
+  simp_rw [transform_eq_tsum w a ha hw (hz _), ← tsum_mul_left]
+  apply tendsto_tsum_of_dominated_convergence ha _ (Eventually.of_forall hdom)
+  intro i
+  by_cases h : w i = b
+  · have hh (n : ℕ) :
+        (e n : ℂ) * (a i / ((e n : ℂ) + b - w i)) = a i := by
+      rw [h, add_sub_cancel_right, mul_comm, div_mul_cancel₀ _ (Complex.ofReal_ne_zero.mpr (he n).ne')]
+    rw [ite_eq_left h, show (fun n : ℕ ↦ (e n : ℂ) * (a i / ((e n : ℂ) + b - w i))) =
+        (fun _ : ℕ ↦ a i) from funext hh]
+    exact tendsto_const_nhds
+  · have hne : b - w i ≠ 0 := sub_ne_zero.mpr (Ne.symm h)
+    have hd : Tendsto (fun n ↦ (e n : ℂ) + b - w i) atTop (𝓝 (b - w i)) := by
+      simpa using (heC.add_const b).sub_const (w i)
+    have hc : Tendsto (fun _ : ℕ ↦ a i) atTop (𝓝 (a i)) := tendsto_const_nhds
+    have hq := hc.div hd hne
+    rw [ite_eq_right h]
+    simpa only [Pi.div_apply, zero_mul] using heC.mul hq
+
+private theorem norm_shifted_transform_le (w a : ι → ℂ) (ha : Summable (fun i ↦ ‖a i‖))
+    (hw : ∀ i, (w i).re ≤ 0) (hreal : ∀ t : ℝ, 0 < t → (series w a t).im = 0)
+    {e : ℝ} (he : 0 < e) (b : ℂ) (hb : b.re = 0) :
+    ‖(e : ℂ) * transform w a ((e : ℂ) + b)‖ ≤
+      ((e : ℂ) * transform w a (e : ℂ)).re + 2 * negativeAbel w a e := by
+  let Z (t : ℝ) : ℂ := series w a t * Complex.exp (-((e : ℂ) + b) * (t : ℂ))
+  let F₀ (t : ℝ) : ℂ := series w a t * Complex.exp (-(e : ℂ) * (t : ℂ))
+  let V (t : ℝ) : ℝ := (max 0 (-(series w a t).re)) * Real.exp (-e * t)
+  have hi : IntegrableOn Z (Ioi (0 : ℝ)) :=
+    integrable_transform w a ha hw (by simp [hb, he])
+  have hi₀ : IntegrableOn F₀ (Ioi (0 : ℝ)) :=
+    integrable_transform w a ha hw (by simpa using he)
+  have hm : Measurable V := by
+    exact (measurable_const.max ((Complex.continuous_re.measurable.comp
+      (series_measurable w a)).neg)).mul (by fun_prop)
+  have hn (t : ℝ) (ht : 0 < t) :
+      max 0 (-(series w a t).re) ≤ ‖series w a t‖ := by
+    apply max_le (norm_nonneg _)
+    exact (neg_le_abs _).trans (Complex.abs_re_le_norm _)
+  have hivi : IntegrableOn V (Ioi (0 : ℝ)) := by
+    apply ((integrableOn_exp_mul_Ioi (neg_neg_of_pos he) 0).const_mul
+      (∑' i, ‖a i‖)).mono' hm.aestronglyMeasurable
+    refine ae_restrict_of_forall_mem measurableSet_Ioi fun t ht ↦ ?_
+    change ‖(max 0 (-(series w a t).re)) * Real.exp (-e * t)‖ ≤ _
+    rw [Real.norm_of_nonneg (mul_nonneg (le_max_left _ _) (Real.exp_nonneg _))]
+    exact mul_le_mul_of_nonneg_right ((hn t ht).trans (norm_series_le w a ha hw ht.le))
+      (Real.exp_nonneg _)
+  have hre (t : ℝ) : (F₀ t).re = (series w a t).re * Real.exp (-e * t) := by
+    have hex : Complex.exp (-(e : ℂ) * (t : ℂ)) = (Real.exp (-e * t) : ℂ) := by
+      simpa only [Complex.ofReal_mul, Complex.ofReal_neg] using
+        (Complex.ofReal_exp (-e * t)).symm
+    change (series w a t * Complex.exp (-(e : ℂ) * (t : ℂ))).re = _
+    rw [hex, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
+  have hnz (t : ℝ) (ht : 0 < t) : ‖Z t‖ = (F₀ t).re + 2 * V t := by
+    have hcast : series w a t = ((series w a t).re : ℂ) :=
+      Complex.ext (by simp) (by simp [hreal t ht])
+    have hnorm : ‖series w a t‖ = |(series w a t).re| :=
+      (congrArg norm hcast).trans (Complex.norm_real _)
+    have hex : (-((e : ℂ) + b) * (t : ℂ)).re = -e * t := by
+      simp [Complex.mul_re, hb]
+    have hdr : ‖Z t‖ = |(series w a t).re| * Real.exp (-e * t) := by
+      dsimp [Z]
+      rw [norm_mul, Complex.norm_exp, hnorm, hex]
+    rw [hdr, hre]
+    dsimp [V]
+    rw [← mul_assoc (2 : ℝ), ← add_mul]
+    congr 1
+    by_cases hp : 0 ≤ (series w a t).re
+    · rw [abs_of_nonneg hp, max_eq_left (neg_nonpos.mpr hp)]
+      ring
+    · have hp' : (series w a t).re ≤ 0 := le_of_not_ge hp
+      rw [abs_of_nonpos hp', max_eq_right (neg_nonneg.mpr hp')]
+      ring
+  calc
+    _ = e * ‖∫ t in Ioi (0 : ℝ), Z t‖ := by
+      rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg he.le]
+      rfl
+    _ ≤ e * ∫ t in Ioi (0 : ℝ), ‖Z t‖ :=
+      mul_le_mul_of_nonneg_left (norm_integral_le_integral_norm _) he.le
+    _ = e * ∫ t in Ioi (0 : ℝ), ((F₀ t).re + 2 * V t) := by
+      congr 1
+      exact integral_congr_ae (ae_restrict_of_forall_mem measurableSet_Ioi hnz)
+    _ = _ := by
+      have hi₀r : IntegrableOn (fun t ↦ (F₀ t).re) (Ioi (0 : ℝ)) := hi₀.re
+      have hIreal : (∫ t in Ioi (0 : ℝ), (F₀ t).re) =
+          (∫ t in Ioi (0 : ℝ), F₀ t).re := integral_re hi₀
+      rw [integral_add hi₀r (hivi.const_mul 2), integral_const_mul, hIreal]
+      change e * ((transform w a (e : ℂ)).re + 2 * (∫ t in Ioi (0 : ℝ), V t)) = _
+      rw [Complex.mul_re]
+      simp only [Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
+      unfold negativeAbel
+      ring
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Deviation: isolate the implication at the exact edge after strict exterior exclusion.
+If all frequencies have nonpositive real part, a zero lower negative Abel limit
+and a nonpositive real residue at zero force every aggregate edge coefficient to vanish.
+The frequencies are centered by subtracting the real threshold. -/
+theorem edgeCoefficient_eq_zero_of_negativeAbel (w a : ι → ℂ)
+    (ha : Summable (fun i ↦ ‖a i‖)) (hw : ∀ i, (w i).re ≤ 0)
+    (hreal : ∀ t : ℝ, 0 < t → (series w a t).im = 0)
+    (hzero : ((∑' i, if w i = 0 then a i else 0) : ℂ).re ≤ 0)
+    (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (he0 : Tendsto e atTop (𝓝 0))
+    (hneg : Tendsto (fun n ↦ negativeAbel w a (e n)) atTop (𝓝 0))
+    (b : ℂ) (hb : b.re = 0) :
+    (∑' i, if w i = b then a i else 0) = 0 := by
+  have hL := tendsto_norm.comp (edge_transform_limit w a ha hw e he he0 b hb)
+  have hR₀ := Complex.continuous_re.continuousAt.tendsto.comp
+    (edge_transform_limit w a ha hw e he he0 0 (by simp))
+  simp only [add_zero] at hR₀
+  have hR := hR₀.add (hneg.const_mul 2)
+  simp only [mul_zero, add_zero] at hR
+  apply norm_eq_zero.mp
+  exact le_antisymm
+    ((le_of_tendsto_of_tendsto hL hR
+      (Eventually.of_forall fun n ↦ norm_shifted_transform_le w a ha hw hreal (he n) b hb)).trans hzero)
+    (norm_nonneg _)
+
+/-- In the distinct-site representation, each visible frequency on the exact edge
+has zero coefficient under the negative Abel hypothesis. -/
+theorem coefficient_eq_zero_at_edge_of_negativeAbel (w a : ι → ℂ)
+    (ha : Summable (fun i ↦ ‖a i‖)) (hw : ∀ i, (w i).re ≤ 0)
+    (hinj : Function.Injective w)
+    (hreal : ∀ t : ℝ, 0 < t → (series w a t).im = 0)
+    (hzero : ∀ i, w i = 0 → (a i).re ≤ 0)
+    (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (he0 : Tendsto e atTop (𝓝 0))
+    (hneg : Tendsto (fun n ↦ negativeAbel w a (e n)) atTop (𝓝 0))
+    (i : ι) (hi : (w i).re = 0) :
+    a i = 0 := by
+  classical
+  have hsum (j : ι) :
+      (∑' k, if w k = w j then a k else 0) = a j := by
+    rw [tsum_eq_single j]
+    · simp
+    · intro k hk
+      simp [show w k ≠ w j from fun heq ↦ hk (hinj heq)]
+  have hz : ((∑' j, if w j = 0 then a j else 0) : ℂ).re ≤ 0 := by
+    by_cases h : ∃ j, w j = 0
+    · obtain ⟨j, hj⟩ := h
+      have hsj := hsum j
+      rw [hj] at hsj
+      rw [hsj]
+      exact hzero j hj
+    · simp [not_exists.mp h]
+  rw [← hsum i]
+  exact edgeCoefficient_eq_zero_of_negativeAbel w a ha hw hreal hz e he he0 hneg (w i) hi
+
+omit [Countable ι] in
+private theorem series_center (w a : ι → ℂ) (α t : ℝ) :
+    series (fun i ↦ w i - (α : ℂ)) a t = series w a t * (Real.exp (-α * t) : ℂ) := by
+  unfold series
+  rw [← tsum_mul_right]
+  apply tsum_congr
+  intro i
+  have harg : (w i - (α : ℂ)) * (t : ℂ) =
+      w i * (t : ℂ) + ((-α * t : ℝ) : ℂ) := by
+    push_cast
+    ring
+  rw [harg, Complex.exp_add, ← Complex.ofReal_exp, mul_assoc]
+
+/-- The normalized negative Abel integral at the unshifted real threshold. -/
+def negativeAbelAt (w a : ι → ℂ) (α e : ℝ) : ℝ :=
+  e * ∫ t in Ioi (0 : ℝ), (max 0 (-(series w a t).re)) * Real.exp (-(α + e) * t)
+
+omit [Countable ι] in
+private theorem negativeAbel_center (w a : ι → ℂ) (α e : ℝ) :
+    negativeAbel (fun i ↦ w i - (α : ℂ)) a e = negativeAbelAt w a α e := by
+  unfold negativeAbel negativeAbelAt
+  apply congrArg (fun x : ℝ ↦ e * x)
+  apply integral_congr_ae
+  filter_upwards with t
+  rw [series_center, Complex.mul_re]
+  simp only [Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
+  have hneg : max 0 (-((series w a t).re * Real.exp (-α * t))) =
+      max 0 (-(series w a t).re) * Real.exp (-α * t) := by
+    rw [max_mul_of_nonneg _ _ (Real.exp_nonneg _), zero_mul]
+    exact congrArg (fun x : ℝ ↦ max 0 x) (neg_mul _ _).symm
+  rw [hneg, show -(α + e) * t = -α * t + -e * t by ring, Real.exp_add, mul_assoc]
+
+/-- The one-sided negative Abel criterion at an arbitrary exact real threshold.
+All sites must lie on or below the threshold. The real coefficient at the
+threshold is assumed nonpositive, and a sequence of positive Abel parameters
+witnesses the vanishing lower negative Abel limit. -/
+theorem coefficient_eq_zero_at_threshold_of_negativeAbel (w a : ι → ℂ) (α : ℝ)
+    (ha : Summable (fun i ↦ ‖a i‖)) (hw : ∀ i, (w i).re ≤ α)
+    (hinj : Function.Injective w)
+    (hreal : ∀ t : ℝ, 0 < t → (series w a t).im = 0)
+    (hzero : ∀ i, w i = (α : ℂ) → (a i).re ≤ 0)
+    (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (he0 : Tendsto e atTop (𝓝 0))
+    (hneg : Tendsto (fun n ↦ negativeAbelAt w a α (e n)) atTop (𝓝 0))
+    (i : ι) (hi : (w i).re = α) :
+    a i = 0 := by
+  let wc (j : ι) := w j - (α : ℂ)
+  have hwc (j : ι) : (wc j).re ≤ 0 := by
+    simpa only [wc, Complex.sub_re, Complex.ofReal_re] using sub_nonpos.mpr (hw j)
+  have hinjc : Function.Injective wc := by
+    intro j k hjk
+    apply hinj
+    simpa only [wc, sub_add_cancel] using congrArg (fun z : ℂ ↦ z + (α : ℂ)) hjk
+  have hrealc (t : ℝ) (ht : 0 < t) : (series wc a t).im = 0 := by
+    change (series (fun j ↦ w j - (α : ℂ)) a t).im = 0
+    rw [series_center, Complex.mul_im, hreal t ht, Complex.ofReal_im, mul_zero, zero_mul, add_zero]
+  have hzeroc (j : ι) (hj : wc j = 0) : (a j).re ≤ 0 := hzero j (sub_eq_zero.mp hj)
+  have hnegc : Tendsto (fun n ↦ negativeAbel wc a (e n)) atTop (𝓝 0) := by
+    simpa only [wc, negativeAbel_center] using hneg
+  have hic : (wc i).re = 0 := by simp [wc, hi]
+  exact coefficient_eq_zero_at_edge_of_negativeAbel wc a ha hwc hinjc hrealc hzeroc
+    e he he0 hnegc i hic
+
+/-- An error below the target exponent does not affect the one-sided Abel
+criterion for an individual frequency on the exact edge. The frequencies here
+are translated so the edge has real part zero. -/
+theorem coefficient_eq_zero_at_edge_of_observedNegativeAbel
+    (w a : ι → ℂ) (ha : Summable (fun i ↦ ‖a i‖))
+    (hw : ∀ i, (w i).re ≤ 0) (hinj : Function.Injective w)
+    (hreal : ∀ t : ℝ, 0 < t → (series w a t).im = 0)
+    (hzero : ∀ i, w i = 0 → (a i).re ≤ 0)
+    (g : ℝ → ℝ) (hgm : Measurable g) {δ C : ℝ} (hδ : 0 < δ)
+    (hclose : ∀ t ∈ Ioi (0 : ℝ), |(series w a t).re - g t| ≤ C * Real.exp (-δ * t))
+    (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (he0 : Tendsto e atTop (𝓝 0))
+    (hig : ∀ n, IntegrableOn
+      (fun t ↦ Real.exp (-e n * t) * max (-g t) 0) (Ioi 0))
+    (hneg : Tendsto
+      (fun n ↦ e n * ∫ t in Ioi (0 : ℝ), Real.exp (-e n * t) * max (-g t) 0)
+      atTop (𝓝 0))
+    (i : ι) (hi : (w i).re = 0) :
+    a i = 0 := by
+  let observed (n : ℕ) := e n * ∫ t in Ioi (0 : ℝ), Real.exp (-e n * t) * max (-g t) 0
+  have hbound (n : ℕ) :
+      |negativeAbel w a (e n) - observed n| ≤ e n * C / (e n + δ) := by
+    have h := (RiemannMasullo.Isolated.integrable_negativeAbel_and_bound_of_exp_error
+      (fun t ↦ (series w a t).re) g (Complex.continuous_re.measurable.comp
+        (series_measurable w a)) hgm (he n) hδ hclose (hig n)).2
+    simpa only [negativeAbel, observed, max_comm, mul_comm] using h
+  have hright : Tendsto (fun n ↦ e n * C / (e n + δ)) atTop (𝓝 0) := by
+    have hd : Tendsto ((fun n ↦ e n * C) / (fun n ↦ e n + δ))
+        atTop (𝓝 (0 * C / (0 + δ))) :=
+      (he0.mul (tendsto_const_nhds (x := C))).div
+        (he0.add (tendsto_const_nhds (x := δ))) (by simpa using hδ.ne')
+    change Tendsto (fun n ↦ e n * C / (e n + δ)) atTop (𝓝 (0 * C / (0 + δ))) at hd
+    simpa only [zero_mul, zero_div] using hd
+  have habs : Tendsto (fun n ↦ |negativeAbel w a (e n) - observed n|) atTop (𝓝 0) :=
+    squeeze_zero (fun _ ↦ abs_nonneg _) hbound hright
+  have hsub : Tendsto (fun n ↦ negativeAbel w a (e n) - observed n) atTop (𝓝 0) :=
+    tendsto_zero_iff_norm_tendsto_zero.mpr (by simpa only [Real.norm_eq_abs] using habs)
+  change Tendsto observed atTop (𝓝 0) at hneg
+  have hs : Tendsto (fun n ↦ negativeAbel w a (e n)) atTop (𝓝 0) := by
+    simpa only [sub_add_cancel, add_zero] using hsub.add hneg
+  exact coefficient_eq_zero_at_edge_of_negativeAbel w a ha hw hinj hreal hzero e he he0 hs i hi
+
+end UpperGaussianAbel
+
 end RiemannMasullo.Isolated
