@@ -129,14 +129,6 @@ def sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor (χ : PontryaginDual 
     (∀ B : Set Tests, Bornology.IsVonNBounded ℂ B → ∃ C : ℝ, 0 ≤ C ∧
       ∀ f ∈ B, ∀ g, r g < 1 → ‖θ f g - ∑ v, L v f g‖ ≤ C * r g ^ A)
 
-/-- Paper: Theorem 7.1.2.3, p. 318, and its proof, p. 322. The left edge `Re z = -A` of the strip
-carries no pole of the correcting factor `sLocalRhoFactor (chart(χ) ·)`.
-Deviation: The paper takes every `A > 0`. At a polar edge the parameterized expansion fails for
-every assignment (`sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor_false_of_polarEdge`,
-ERRATA F90), so the repaired expansion assumes this. -/
-def SLocalNonpolarEdge (χ : PontryaginDual Jₛ) (A : ℝ) : Prop :=
-  ∀ z : ℂ, z.re = -A → 0 ≤ meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) z
-
 open Classical in
 /-- Paper: Theorem 7.1.2.3, pp. 318, 322–323. `L` is a family of separate place limits of the
 expansion with pole assignment `assign` at a nonpolar left edge. The partial sums of each place
@@ -2201,137 +2193,8 @@ theorem sLocalResidue_summableMajorant (χ : PontryaginDual Jₛ) (A : ℝ) (hA 
 
 end Majorant
 
-/-! ## The contour shift -/
-
-/-- The cleared contour data for one test at a nonpolar edge: an entire clearing function
-`Q = P E` (the clearing polynomial times the finite clearing factor), an abscissa
-`σ₂ ∈ (0, 1)` free of roots of `P`, and heights `T` (Lemma 7.1.1.1), with the hypotheses of
-`tendsto_residueSum_of_clearedDecay`. -/
-private theorem contour_setup (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A)
-    (hedge : SLocalNonpolarEdge χ A) (f : Tests) :
-    ∃ (Q : ℂ → ℂ) (σ₂ K : ℝ) (T : ℤ → ℝ), σ₂ ∈ Ioo (0 : ℝ) 1 ∧ Differentiable ℂ Q ∧
-      (∀ N : ℕ, ∃ C : ℝ, ∀ z : ℂ, z.re ∈ Icc (-A - 1) 2 →
-        0 ≤ meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z →
-        ‖z‖ ^ N * ‖Q z * sLocalIdelicZFunction f (chart(χ) z)‖ ≤ C) ∧
-      (∀ σ ∈ ({-A, σ₂} : Set ℝ), ∀ y : ℝ, Q ((σ : ℂ) + (y : ℂ) * Complex.I) ≠ 0) ∧
-      (∃ c > (0 : ℝ), ∀ᶠ y : ℝ in comap abs atTop, ∀ σ ∈ ({-A, σ₂} : Set ℝ),
-        c ≤ ‖Q ((σ : ℂ) + (y : ℂ) * Complex.I)‖) ∧
-      0 ≤ K ∧
-      (∀ k : ℤ, (0 ≤ k → T k ∈ Ioo ((k : ℝ) + K) (k + K + 1)) ∧
-        (k < 0 → T k ∈ Ioo ((k : ℝ) - K - 1) (k - K))) ∧
-      (∃ c > (0 : ℝ), ∀ k : ℤ, ∀ σ ∈ Icc (-A - 1) 2,
-        c ≤ ‖Q ((σ : ℂ) + (T k : ℂ) * Complex.I)‖) := by
-  classical
-  obtain ⟨P, hP0, hProot, hPdecay⟩ := sLocalClearedDecay_singleton χ (-A - 1) 2 f
-  obtain ⟨σ₂, hσ₂, hσ₂P⟩ := (Set.Ioo_infinite (zero_lt_one' ℝ)).exists_notMem_finset
-    (P.roots.toFinset.image Complex.re)
-  have hPσ₂ (y : ℝ) : P.eval ((σ₂ : ℂ) + (y : ℂ) * Complex.I) ≠ 0 := by
-    intro h0
-    exact hσ₂P (Finset.mem_image.mpr ⟨_, Multiset.mem_toFinset.mpr
-      ((Polynomial.mem_roots hP0).mpr h0), by simp⟩)
-  have hPA (y : ℝ) : P.eval (((-A : ℝ) : ℂ) + (y : ℂ) * Complex.I) ≠ 0 := by
-    intro h0
-    exact (not_lt.mpr (hedge _ (by simp))) (hProot _ h0)
-  let N : S → ℕ := fun v ↦ v.val.asIdeal.absNorm
-  have hN (v : S) : 1 < N v := HeightOneSpectrum.one_lt_absNorm v.val
-  let a : S → ℂ := fun v ↦ if SLocalUnramifiedAt χ v then sLocalUniformizerPhase χ v else 0
-  have ha (v : S) : a v = 0 ∨ ‖a v‖ = 1 := by
-    by_cases hv : SLocalUnramifiedAt χ v
-    · exact Or.inr (by simp only [a, ite_eq_left hv]; exact norm_sLocalUniformizerPhase χ v)
-    · exact Or.inl (ite_eq_right hv)
-  have hE (z : ℂ) : sLocalFiniteEulerClearing χ z = ∏ v, (1 - a v * ((N v : ℕ) : ℂ) ^ (-z)) :=
-    sLocalFiniteEulerClearing_eq_prod χ z
-  obtain ⟨R₀, cP, hcP, hPlow⟩ := polynomial_exists_norm_ge _ hP0
-  obtain ⟨cE, hcE, hEh⟩ := exists_eulerProduct_heights a N hN (-A - 1) 2
-  obtain ⟨c₁, hc₁, hE₁⟩ := exists_eulerProduct_lowerBound a N hN ha (σ := -A) (by linarith)
-  obtain ⟨c₂, hc₂, hE₂⟩ := exists_eulerProduct_lowerBound a N hN ha (σ := σ₂) hσ₂.1.ne'
-  simp_rw [← hE] at hEh hE₁ hE₂
-  obtain ⟨T, K, hK, hT, hQT⟩ := exists_heights_lowerBound_mul
-    (Q := fun z ↦ P.eval z * sLocalFiniteEulerClearing χ z) (P := fun z ↦ P.eval z)
-    (E := sLocalFiniteEulerClearing χ) (fun z ↦ rfl) hcP hPlow hcE hEh
-  have hside := exists_lowerBound_mul_verticalLines (P := fun z ↦ P.eval z)
-    (E := sLocalFiniteEulerClearing χ) (σ₁ := -A) (σ₂ := σ₂) hcP hPlow hc₁ hE₁ hc₂ hE₂
-  refine ⟨fun z ↦ P.eval z * sLocalFiniteEulerClearing χ z, σ₂, K, T, hσ₂, ?_, ?_, ?_,
-    hside, hK, hT, hQT⟩
-  · have hEd : Differentiable ℂ (sLocalFiniteEulerClearing χ) := by
-      rw [show sLocalFiniteEulerClearing χ = _ from funext hE]
-      exact differentiable_eulerProduct a N hN
-    exact P.differentiable.mul hEd
-  · intro n
-    obtain ⟨C, hC⟩ := hPdecay n
-    exact ⟨C, fun z hz hz' ↦ hC f (Set.mem_singleton f) z hz hz'⟩
-  · intro σ hσ y
-    refine mul_ne_zero ?_ ?_
-    · rcases hσ with rfl | rfl
-      · exact hPA y
-      · exact hPσ₂ y
-    · rcases hσ with rfl | rfl
-      · exact norm_ne_zero_iff.mp (hc₁.trans_le (hE₁ y)).ne'
-      · exact norm_ne_zero_iff.mp (hc₂.trans_le (hE₂ y)).ne'
-
-/-- Paper: Theorem 7.1.2.3, proof, pp. 321–322, and Theorem B.3.2.1, p. 606.
-At a nonpolar edge, along suitable escaping heights, the joint residue sums over the strip
-`-A < Re < 1` converge to θ minus the conjugate character times the normalized integral on
-`Re = -A`. The heights come from the finite Euler product (Lemma 7.1.1.1). -/
-theorem sLocalHomogeneousAdelicTheta_tendsto_jointResidueSum (χ : PontryaginDual Jₛ) (A : ℝ)
-    (hA : 0 < A) (hedge : SLocalNonpolarEdge χ A) (f : Tests) :
-    ∃ lo hi : ℕ → ℝ, Tendsto lo atTop atBot ∧ Tendsto hi atTop atTop ∧ ∀ g : Jₛ,
-      Tendsto (fun n ↦ ∑ a ∈ sLocalStripPoles χ A hA (lo n, hi n), sLocalResidueTerm χ f g a)
-        atTop (𝓝 (θ(χ) f g - star (χ g : ℂ) *
-          (verticalLineIntegral (fun z ↦ (((normₛ g).val : ℝ) : ℂ) ^ (-z) *
-            sLocalIdelicZFunction f (chart(χ) z)) (-A) / (2 * (Real.pi : ℂ) * Complex.I)))) := by
-  obtain ⟨Q, σ₂, K, T, hσ₂, hQ, hdecay, hsideQ, hsideQ', hK, hT, hQT⟩ :=
-    contour_setup χ A hA hedge f
-  have hZ (z : ℂ) : MeromorphicNFAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z :=
-    sLocalIdelicZFunction_meromorphic f χ (mem_univ z)
-  have hZR (z : ℂ) (hz : 0 ≤ meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) z) :
-      0 ≤ meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z := by
-    have h := sLocalIdelicZFunction_poles f χ z
-    rwa [min_eq_left hz] at h
-  have hsideZ (y : ℝ) : 0 ≤ meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z))
-      (((-A : ℝ) : ℂ) + (y : ℂ) * Complex.I) := hZR _ (hedge _ (by simp))
-  have hright (z : ℂ) (hz : σ₂ ≤ z.re) :
-      0 ≤ meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z :=
-    (sLocalIdelicZFunction_analyticAt_of_re_pos χ f (hσ₂.1.trans_le hz)).meromorphicOrderAt_nonneg
-  have hpoles (h : ℝ × ℝ) (ρ : ℂ) : ρ ∈ sLocalStripPoles χ A hA h ↔ ρ.re ∈ Ioo (-A) 1 ∧
-      ρ.im ∈ Ioo h.1 h.2 ∧ meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) ρ < 0 :=
-    Set.Finite.mem_toFinset _
-  have hshift (r : ℝ) (hr : 0 < r) := tendsto_residueSum_of_clearedDecay
-    (R := fun z ↦ sLocalRhoFactor (chart(χ) z)) (σ₃ := 1) (r := r) hZ hZR hQ hdecay
-    (by linarith) (by linarith [hσ₂.1]) (by linarith [hσ₂.2]) hσ₂.2.le hr hsideQ hsideQ'
-    hsideZ hright hK hT hQT (sLocalStripPoles χ A hA) hpoles
-  refine ⟨fun n ↦ T (-(n : ℤ)), fun n ↦ T n, ?_, ?_, fun g ↦ ?_⟩
-  · have hbound (n : ℕ) : T (-(n : ℤ)) ≤ -(n : ℝ) + (K + 1) := by
-      rcases Nat.eq_zero_or_pos n with h0 | hn
-      · subst h0
-        have := ((hT 0).1 le_rfl).2
-        simp only [Int.cast_zero, zero_add] at this
-        simp only [Nat.cast_zero, neg_zero, zero_add]
-        linarith
-      · have := ((hT (-(n : ℤ))).2 (by omega)).2
-        push_cast at this
-        linarith
-    exact tendsto_atBot_mono hbound (tendsto_atBot_add_const_right _ _
-      (tendsto_neg_atTop_atBot.comp tendsto_natCast_atTop_atTop))
-  · refine tendsto_atTop_mono (fun n ↦ ?_) tendsto_natCast_atTop_atTop
-    have := ((hT (n : ℤ)).1 (by positivity)).1
-    push_cast at this
-    linarith
-  · have hr : (0 : ℝ) < ((normₛ g).val : ℝ) := NNReal.coe_pos.mpr (Units.zero_lt _)
-    obtain ⟨-, hlim⟩ := hshift _ hr
-    obtain ⟨hVI1, -⟩ := hshift 1 one_pos
-    have hZint : Complex.VerticalIntegrable
-        (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) σ₂ := by
-      have := hVI1 σ₂ (by simp)
-      simpa using this
-    have hθ := sLocalTheta_eq_mellinInv χ f hσ₂.1 hZint g
-    rw [mellinInv_eq_verticalLineIntegral] at hθ
-    convert hlim.const_mul (star (χ g : ℂ)) using 1
-    · funext n
-      rw [Finset.mul_sum]
-      rfl
-    · rw [hθ]
-      ring_nf
+/-! The contour shift (`sLocalHomogeneousAdelicTheta_tendsto_jointResidueSum`) and the jointly
+summed expansion are in `Sec1a_Contour.lean`. -/
 
 /-! ## The converse
 
@@ -2807,191 +2670,6 @@ private theorem tendstoUniformlyOn_stripPlaceSum_of_majorant {X : Type*}
   convert h
   rfl
 
-/-- A nonzero polynomial with no root on a vertical line is bounded below there by a positive
-constant. -/
-private theorem exists_lower_bound_polynomial_vertical (P : Polynomial ℂ) (σ : ℝ)
-    (hP : ∀ y : ℝ, P.eval ((σ : ℂ) + (y : ℂ) * Complex.I) ≠ 0) :
-    ∃ p : ℝ, 0 < p ∧ ∀ y : ℝ, p ≤ ‖P.eval ((σ : ℂ) + (y : ℂ) * Complex.I)‖ := by
-  let g : ℝ → ℝ := fun y ↦ ‖P.eval ((σ : ℂ) + (y : ℂ) * Complex.I)‖
-  have hg : Continuous g := by
-    have : Continuous fun y : ℝ ↦ (σ : ℂ) + (y : ℂ) * Complex.I := by fun_prop
-    exact (P.continuous.comp this).norm
-  by_cases hdeg : 0 < P.degree
-  · have hz : Tendsto (fun y : ℝ ↦ ‖(σ : ℂ) + (y : ℂ) * Complex.I‖) (cocompact ℝ) atTop := by
-      refine tendsto_atTop_mono (fun y ↦ ?_) tendsto_norm_cocompact_atTop
-      have h := Complex.abs_im_le_norm ((σ : ℂ) + (y : ℂ) * Complex.I)
-      simpa using h
-    obtain ⟨y₀, hy₀⟩ := hg.exists_forall_le (P.tendsto_norm_atTop hdeg hz)
-    exact ⟨g y₀, norm_pos_iff.mpr (hP y₀), hy₀⟩
-  · have hC := Polynomial.eq_C_of_degree_le_zero (not_lt.mp hdeg)
-    refine ⟨g 0, norm_pos_iff.mpr (hP 0), fun y ↦ ?_⟩
-    simp only [g]
-    rw [hC, Polynomial.eval_C, Polynomial.eval_C]
-
-/-- On a vertical line `Re z = -A` with `A > 0`, the finite clearing factor is bounded below by
-a positive constant: each factor `1 - χ_v(π_v) q_v^{-z}` has modulus at least `q_v^A - 1`. -/
-private theorem exists_lower_bound_finiteEulerClearing_edge (χ : PontryaginDual Jₛ) {A : ℝ}
-    (hA : 0 < A) :
-    ∃ e : ℝ, 0 < e ∧ ∀ y : ℝ,
-      e ≤ ‖sLocalFiniteEulerClearing χ ((-A : ℝ) + (y : ℂ) * Complex.I)‖ := by
-  classical
-  have hq (v : S) : (1 : ℝ) < (v.val.asIdeal.absNorm : ℝ) := by
-    exact_mod_cast HeightOneSpectrum.one_lt_absNorm v.val
-  refine ⟨∏ v : S, (if SLocalUnramifiedAt χ v then
-      (v.val.asIdeal.absNorm : ℝ) ^ A - 1 else 1), ?_, fun y ↦ ?_⟩
-  · refine Finset.prod_pos fun v _ ↦ ?_
-    split_ifs
-    · exact sub_pos.mpr (Real.one_lt_rpow (hq v) hA)
-    · exact one_pos
-  · rw [sLocalFiniteEulerClearing_eq, norm_prod]
-    refine Finset.prod_le_prod₀ (fun v _ ↦ ?_) (fun v _ ↦ ?_)
-    · split_ifs
-      · exact (sub_pos.mpr (Real.one_lt_rpow (hq v) hA)).le
-      · exact zero_le_one
-    · split_ifs with hv
-      · have hn : ‖sLocalUniformizerPhase χ v *
-            ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-((-A : ℝ) + (y : ℂ) * Complex.I))‖ =
-            (v.val.asIdeal.absNorm : ℝ) ^ A := by
-          rw [norm_mul, norm_sLocalUniformizerPhase, one_mul,
-            Complex.norm_natCast_cpow_of_pos (Nat.pos_of_ne_zero (by
-              have := hq v; intro h; rw [h] at this; norm_num at this))]
-          simp
-        have h := norm_sub_norm_le (sLocalUniformizerPhase χ v *
-          ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-((-A : ℝ) + (y : ℂ) * Complex.I))) 1
-        rw [hn, norm_one, norm_sub_rev] at h
-        exact h
-      · simp
-
-/-- Paper: Theorem 7.1.2.3, proof, p. 322. At a nonpolar edge, uniform cleared decay of a set of
-tests bounds their Z-functions on the line `Re z = -A` by `K (1 + y²)⁻¹`, uniformly. -/
-private theorem exists_edge_bound (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A)
-    (hedge : SLocalNonpolarEdge χ A) (B : Set Tests) (hB : SLocalClearedDecay χ (-A - 1) 2 B) :
-    ∃ K : ℝ, 0 ≤ K ∧ ∀ f ∈ B, ∀ y : ℝ,
-      ‖sLocalIdelicZFunction f (chart(χ) ((-A : ℝ) + (y : ℂ) * Complex.I))‖ ≤
-        K * (1 + y ^ 2)⁻¹ := by
-  obtain ⟨P, -, hProot, hdec⟩ := hB
-  obtain ⟨C, hC⟩ := hdec 2
-  have hPne : ∀ y : ℝ, P.eval (((-A : ℝ) : ℂ) + (y : ℂ) * Complex.I) ≠ 0 := by
-    intro y h0
-    have h1 := hProot _ h0
-    have h2 := hedge (((-A : ℝ) : ℂ) + (y : ℂ) * Complex.I) (by simp)
-    exact absurd h1 (not_lt.mpr h2)
-  obtain ⟨p, hp, hpP⟩ := exists_lower_bound_polynomial_vertical P (-A) hPne
-  obtain ⟨e, he, heE⟩ := exists_lower_bound_finiteEulerClearing_edge χ hA
-  set m : ℝ := min (A ^ 2) 1 with hm
-  have hm0 : 0 < m := lt_min (by positivity) one_pos
-  refine ⟨max C 0 / (m * p * e), by positivity, fun f hf y ↦ ?_⟩
-  set z : ℂ := ((-A : ℝ) : ℂ) + (y : ℂ) * Complex.I with hz
-  have hre : z.re ∈ Icc (-A - 1) 2 := by
-    simp only [hz, Complex.add_re, Complex.ofReal_re, Complex.mul_re, Complex.ofReal_im,
-      Complex.I_re, Complex.I_im, mul_zero, mul_one, sub_zero, add_zero]
-    constructor <;> linarith
-  have hord : 0 ≤ meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z := by
-    have h := sLocalIdelicZFunction_poles f χ z
-    have h2 := hedge z (by simp [hz])
-    rw [min_eq_left h2] at h
-    exact h
-  have hbd := hC f hf z hre hord
-  have hz2 : m * (1 + y ^ 2) ≤ ‖z‖ ^ 2 := by
-    have hn : ‖z‖ ^ 2 = A ^ 2 + y ^ 2 := by
-      rw [← Complex.normSq_eq_norm_sq, Complex.normSq_apply]
-      simp [hz]
-      ring
-    rw [hn]
-    have h1 : m ≤ A ^ 2 := min_le_left _ _
-    have h2 : m ≤ 1 := min_le_right _ _
-    nlinarith [sq_nonneg y]
-  set Zv := ‖sLocalIdelicZFunction f (chart(χ) z)‖
-  have hprod : ‖z‖ ^ 2 * ‖P.eval z * sLocalFiniteEulerClearing χ z *
-      sLocalIdelicZFunction f (chart(χ) z)‖ =
-      ‖z‖ ^ 2 * ‖P.eval z‖ * ‖sLocalFiniteEulerClearing χ z‖ * Zv := by
-    rw [norm_mul, norm_mul]; ring
-  have hlow : m * (1 + y ^ 2) * p * e * Zv ≤ max C 0 := by
-    calc m * (1 + y ^ 2) * p * e * Zv
-        ≤ ‖z‖ ^ 2 * ‖P.eval z‖ * ‖sLocalFiniteEulerClearing χ z‖ * Zv := by
-          gcongr
-          · exact hpP y
-          · exact heE y
-      _ ≤ max C 0 := by rw [← hprod]; exact hbd.trans (le_max_left _ _)
-  have hpos : 0 < m * (1 + y ^ 2) * p * e := by positivity
-  rw [div_mul_eq_mul_div, le_div_iff₀ (by positivity)]
-  have : Zv * (m * p * e * (1 + y ^ 2)) = m * (1 + y ^ 2) * p * e * Zv := by ring
-  calc Zv * (m * p * e) = Zv * (m * p * e * (1 + y ^ 2)) * (1 + y ^ 2)⁻¹ := by
-        field_simp
-    _ ≤ max C 0 * (1 + y ^ 2)⁻¹ := by
-        rw [this]; gcongr
-
-/-- At a nonpolar edge, the Z-function of one test is continuous on the line `Re z = -A`. -/
-private theorem continuous_zFunction_edge (χ : PontryaginDual Jₛ) (A : ℝ)
-    (hedge : SLocalNonpolarEdge χ A) (f : Tests) :
-    Continuous fun y : ℝ ↦
-      sLocalIdelicZFunction f (chart(χ) ((-A : ℝ) + (y : ℂ) * Complex.I)) := by
-  have hl : Continuous fun y : ℝ ↦ ((-A : ℝ) : ℂ) + (y : ℂ) * Complex.I := by fun_prop
-  have hZ : ∀ z : ℂ, z.re = -A →
-      ContinuousAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z := by
-    intro z hz
-    have hord : 0 ≤ meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) z := by
-      have h := sLocalIdelicZFunction_poles f χ z
-      rw [min_eq_left (hedge z hz)] at h
-      exact h
-    exact (((sLocalIdelicZFunction_meromorphic f χ) (mem_univ z)).meromorphicOrderAt_nonneg_iff_analyticAt.mp
-      hord).continuousAt
-  refine continuous_iff_continuousAt.mpr fun y ↦ ?_
-  exact ContinuousAt.comp (g := fun z ↦ sLocalIdelicZFunction f (chart(χ) z))
-    (hZ _ (by simp)) hl.continuousAt
-
-/-- At a nonpolar edge, an edge bound `K (1 + y²)⁻¹` makes `Z(f, ·)` integrable on `Re z = -A`,
-with integral of the norm at most `K π`. -/
-private theorem verticalIntegrable_of_edge_bound (χ : PontryaginDual Jₛ) (A : ℝ)
-    (hedge : SLocalNonpolarEdge χ A) (f : Tests) {K : ℝ}
-    (hK : ∀ y : ℝ, ‖sLocalIdelicZFunction f (chart(χ) ((-A : ℝ) + (y : ℂ) * Complex.I))‖ ≤
-      K * (1 + y ^ 2)⁻¹) :
-    Complex.VerticalIntegrable (Z(χ, f)) (-A) ∧
-      (∫ y : ℝ, ‖sLocalIdelicZFunction f (chart(χ) ((-A : ℝ) + (y : ℂ) * Complex.I))‖) ≤
-        K * Real.pi := by
-  have hint : Integrable fun y : ℝ ↦
-      sLocalIdelicZFunction f (chart(χ) ((-A : ℝ) + (y : ℂ) * Complex.I)) :=
-    (integrable_inv_one_add_sq.const_mul K).mono'
-      (continuous_zFunction_edge χ A hedge f).aestronglyMeasurable (Eventually.of_forall hK)
-  refine ⟨hint, ?_⟩
-  calc (∫ y : ℝ, ‖sLocalIdelicZFunction f (chart(χ) ((-A : ℝ) + (y : ℂ) * Complex.I))‖)
-      ≤ ∫ y : ℝ, K * (1 + y ^ 2)⁻¹ :=
-        integral_mono hint.norm (integrable_inv_one_add_sq.const_mul K) hK
-    _ = K * Real.pi := by rw [integral_const_mul, integral_univ_inv_one_add_sq]
-
-/-- Paper: Theorem 7.1.2.3, proof, p. 322. On `Re z = -A` one has `|r^{-z}| = r^A`, so the
-normalized line integral of `r^{-z} Z(f, z)` has norm at most `r^A / (2π)` times the integral of
-`‖Z(f, ·)‖`. -/
-private theorem norm_verticalLineIntegral_edge_le (χ : PontryaginDual Jₛ) (A : ℝ) (f : Tests)
-    (g : Jₛ) :
-    ‖star (χ g : ℂ) * (verticalLineIntegral (fun z ↦ (((normₛ g).val : ℝ) : ℂ) ^ (-z) *
-        sLocalIdelicZFunction f (chart(χ) z)) (-A) / (2 * (Real.pi : ℂ) * Complex.I))‖ ≤
-      ((∫ y : ℝ, ‖sLocalIdelicZFunction f (chart(χ) ((-A : ℝ) + (y : ℂ) * Complex.I))‖) /
-        (2 * Real.pi)) * ((normₛ g).val : ℝ) ^ A := by
-  set r : ℝ := ((normₛ g).val : ℝ)
-  have hr : 0 < r := NNReal.coe_pos.mpr (Units.zero_lt _)
-  have hpt (y : ℝ) : ‖(r : ℂ) ^ (-(((-A : ℝ) : ℂ) + (y : ℂ) * Complex.I)) *
-      sLocalIdelicZFunction f (chart(χ) (((-A : ℝ) : ℂ) + (y : ℂ) * Complex.I))‖ =
-      r ^ A * ‖sLocalIdelicZFunction f (chart(χ) (((-A : ℝ) : ℂ) + (y : ℂ) * Complex.I))‖ := by
-    rw [norm_mul, Complex.norm_cpow_eq_rpow_re_of_pos hr]
-    simp
-  have h2pi : ‖(2 * (Real.pi : ℂ) * Complex.I)‖ = 2 * Real.pi := by
-    rw [norm_mul, Complex.norm_I, mul_one, norm_mul, Complex.norm_real, Real.norm_eq_abs,
-      abs_of_pos Real.pi_pos]
-    norm_num
-  rw [norm_mul, norm_star, Circle.norm_coe, one_mul, norm_div, h2pi, verticalLineIntegral,
-    norm_mul, Complex.norm_I, one_mul]
-  calc ‖∫ y : ℝ, (r : ℂ) ^ (-(((-A : ℝ) : ℂ) + (y : ℂ) * Complex.I)) *
-        sLocalIdelicZFunction f (chart(χ) (((-A : ℝ) : ℂ) + (y : ℂ) * Complex.I))‖ /
-        (2 * Real.pi)
-      ≤ (∫ y : ℝ, r ^ A *
-          ‖sLocalIdelicZFunction f (chart(χ) (((-A : ℝ) : ℂ) + (y : ℂ) * Complex.I))‖) /
-          (2 * Real.pi) := by
-        gcongr
-        refine (norm_integral_le_integral_norm _).trans (le_of_eq ?_)
-        exact integral_congr_ae (Eventually.of_forall hpt)
-    _ = _ := by rw [integral_const_mul]; ring
-
 open Classical in
 /-- Paper: Theorem 7.1.2.3, proof, pp. 321–322. Separate limits that converge pointwise for every
 place add up, by the contour shift, to θ minus the normalized line integral on `Re = -A`. -/
@@ -3049,21 +2727,15 @@ theorem sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_of_separa
     exact hMb z f hf _ ⟨le_rfl, le_rfl⟩
   have hsum (f : Tests) (g : Jₛ) := sum_separateLimits_eq_theta_sub χ A hA hedge assign L f g
     (fun v ↦ (hK v f {g} isCompact_singleton).tendsto_at (mem_singleton g))
-  have hrem (f : Tests) (g : Jₛ) : ‖θ(χ) f g - ∑ v, L v f g‖ ≤
-      ((∫ y : ℝ, ‖sLocalIdelicZFunction f (chart(χ) ((-A : ℝ) + (y : ℂ) * Complex.I))‖) /
-        (2 * Real.pi)) * ((normₛ g).val : ℝ) ^ A := by
+  obtain ⟨hE₁, hE₂⟩ := sLocalIdelicZFunction_edgeIntegral_bounds χ A hA hedge
+  refine ⟨L, hK, fun v g _ B hBd ↦ hB v g B hBd, fun f ↦ ⟨(hE₁ f).1, fun g _ ↦ ?_⟩,
+    fun B hBd ↦ ?_⟩
+  · rw [hsum f g, sub_sub_cancel]
+    exact (hE₁ f).2 g
+  · obtain ⟨C, hC0, hC⟩ := hE₂ B hBd
+    refine ⟨C, hC0, fun f hf g _ ↦ ?_⟩
     rw [hsum f g, sub_sub_cancel]
-    exact norm_verticalLineIntegral_edge_le χ A f g
-  refine ⟨L, hK, fun v g _ B hBd ↦ hB v g B hBd, fun f ↦ ?_, fun B hBd ↦ ?_⟩
-  · obtain ⟨K, -, hKb⟩ := exists_edge_bound χ A hA hedge {f}
-      (sLocalClearedDecay_singleton χ (-A - 1) 2 f)
-    exact ⟨(verticalIntegrable_of_edge_bound χ A hedge f (hKb f rfl)).1,
-      fun g _ ↦ hrem f g⟩
-  · obtain ⟨K, hK0, hKb⟩ := exists_edge_bound χ A hA hedge B
-      (sLocalClearedDecay_of_isVonNBounded χ (-A - 1) 2 B hBd)
-    refine ⟨K * Real.pi / (2 * Real.pi), by positivity, fun f hf g _ ↦ (hrem f g).trans ?_⟩
-    gcongr
-    exact (verticalIntegrable_of_edge_bound χ A hedge f (hKb f hf)).2
+    exact hC f hf g
 
 open Classical in
 /-- Paper: Theorem 7.1.2.3, pp. 318, 322–323. The converse: if the repaired expansion holds for

@@ -342,6 +342,14 @@ def sLocalResidueTerm (χ : PontryaginDual Jₛ) (f : Tests) (g : Jₛ) (a : ℂ
   star (χ g : ℂ) * complexResidue
     (fun z ↦ (((normₛ g).val : ℝ) : ℂ) ^ (-z) * sLocalIdelicZFunction f (chart(χ) z)) a
 
+/-- Paper: Theorem 7.1.2.3, p. 318, and its proof, p. 322. The left edge `Re z = -A` of the strip
+carries no pole of the correcting factor `sLocalRhoFactor (chart(χ) ·)`.
+Deviation: The paper takes every `A > 0`. At a polar edge the parameterized expansion fails for
+every assignment (`sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor_false_of_polarEdge`,
+ERRATA F90), so the repaired expansion assumes this. -/
+def SLocalNonpolarEdge (χ : PontryaginDual Jₛ) (A : ℝ) : Prop :=
+  ∀ z : ℂ, z.re = -A → 0 ≤ meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) z
+
 /-! ### Charts at a finite place -/
 
 /-- Along a norm-twist chart, the restriction to a finite place is the restriction at exponent
