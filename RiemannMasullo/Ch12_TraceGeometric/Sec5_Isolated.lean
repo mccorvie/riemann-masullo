@@ -3,6 +3,7 @@ module
 import Mathlib.Analysis.Asymptotics.Lemmas
 import Mathlib.Analysis.Calculus.Deriv.Slope
 import Mathlib.Analysis.InnerProductSpace.NormDet
+import Mathlib.Analysis.InnerProductSpace.Trace
 import Mathlib.Analysis.Normed.Group.Tannery
 import Mathlib.Analysis.Normed.Module.HahnBanach
 import Mathlib.Analysis.SpecialFunctions.ExpDeriv
@@ -16,6 +17,7 @@ import Mathlib.NumberTheory.ArithmeticFunction.VonMangoldt
 import Mathlib.Tactic.Abel
 import RiemannMasullo.AppC_LCTVS.Sec3a_DenseIntertwinerTrace
 import RiemannMasullo.AppC_LCTVS.Sec3a_part2
+import RiemannMasullo.AppC_LCTVS.Sec3b_HilbertSchmidtProduct
 import RiemannMasullo.Ch10_TraceSpectral.Sec4a
 import RiemannMasullo.Ch12_TraceGeometric.Sec5_SharpOrbitalDiagonal
 public import Mathlib.NumberTheory.LSeries.RiemannZeta
@@ -2111,9 +2113,9 @@ theorem exists_inverse_of_dense_adjoint_flags
 
 open InnerProductSpace in
 /-- For independent triangular dual rows, the adjoint preserves the span of their
-Riesz representatives and its determinant on that span is the product of the conjugate
+Riesz representatives. Its determinant and trace are the product and sum of the conjugate
 diagonal entries. -/
-theorem exists_adjoint_restrict_det_of_triangular_dual
+theorem exists_adjoint_restrict_det_trace_of_triangular_dual
     {H ι : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
     [Fintype ι] [LinearOrder ι] (M : H →L[ℂ] H)
     (f : ι → H →L[ℂ] ℂ) (hf : LinearIndependent ℂ f)
@@ -2122,7 +2124,8 @@ theorem exists_adjoint_restrict_det_of_triangular_dual
       ∑ i ∈ Finset.univ.filter (· < j), a j i • f i) :
     let V := Submodule.span ℂ (Set.range fun j => (toDual ℂ H).symm (f j))
     ∃ hV : ∀ x, x ∈ V → M.adjoint x ∈ V,
-      (M.adjoint.restrict hV).det = ∏ j, star (μ j) := by
+      (M.adjoint.restrict hV).det = (∏ j, star (μ j)) ∧
+        LinearMap.trace ℂ V (M.adjoint.restrict hV).toLinearMap = ∑ j, star (μ j) := by
   classical
   intro V
   let v (j : ι) := (toDual ℂ H).symm (f j)
@@ -2182,17 +2185,40 @@ theorem exists_adjoint_restrict_det_of_triangular_dual
     intro i j hji
     change j < i at hji
     rw [hcoord, hsum i j hji.le, ite_eq_right (ne_of_lt hji), mul_zero, add_zero]
-  change A.det = _
-  rw [← LinearMap.det_toMatrix b A, Matrix.det_of_isUpperTriangular hUpper]
-  apply Finset.prod_congr rfl
-  intro j _
-  rw [hcoord, hsum j j le_rfl, ite_eq_left rfl, mul_one, add_zero]
+  have hdiag (j : ι) : LinearMap.toMatrix b b A j j = star (μ j) := by
+    rw [hcoord, hsum j j le_rfl, ite_eq_left rfl, mul_one, add_zero]
+  constructor
+  · change A.det = _
+    rw [← LinearMap.det_toMatrix b A, Matrix.det_of_isUpperTriangular hUpper]
+    exact Finset.prod_congr rfl fun j _ ↦ hdiag j
+  · change LinearMap.trace ℂ V A = _
+    rw [LinearMap.trace_eq_matrix_trace ℂ b A]
+    exact Finset.sum_congr rfl fun j _ ↦ hdiag j
+
+open InnerProductSpace in
+/-- For independent triangular dual rows, the adjoint preserves the span of their
+Riesz representatives and its determinant on that span is the product of the conjugate
+diagonal entries. -/
+theorem exists_adjoint_restrict_det_of_triangular_dual
+    {H ι : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    [Fintype ι] [LinearOrder ι] (M : H →L[ℂ] H)
+    (f : ι → H →L[ℂ] ℂ) (hf : LinearIndependent ℂ f)
+    (μ : ι → ℂ) (a : ι → ι → ℂ)
+    (htri : ∀ j, (f j).comp M = μ j • f j +
+      ∑ i ∈ Finset.univ.filter (· < j), a j i • f i) :
+    let V := Submodule.span ℂ (Set.range fun j => (toDual ℂ H).symm (f j))
+    ∃ hV : ∀ x, x ∈ V → M.adjoint x ∈ V,
+      (M.adjoint.restrict hV).det = ∏ j, star (μ j) := by
+  intro V
+  obtain ⟨hV, hdet, _⟩ :=
+    exists_adjoint_restrict_det_trace_of_triangular_dual M f hf μ a htri
+  exact ⟨hV, hdet⟩
 
 open InnerProductSpace in
 /-- With each dual row triangular modulo the span of rows of strictly lower rank,
-the adjoint preserves the span of the Riesz representatives. Its determinant there is the
-product of the conjugate diagonal entries. -/
-theorem exists_adjoint_restrict_det_of_lower_rank_dual
+the adjoint preserves the span of their Riesz representatives. Its determinant and trace
+are the product and sum of the conjugate diagonal entries. -/
+theorem exists_adjoint_restrict_det_trace_of_lower_rank_dual
     {H ι : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
     [Fintype ι] (M : H →L[ℂ] H) (f : ι → H →L[ℂ] ℂ) (hf : LinearIndependent ℂ f)
     (rank : ι → ℕ) (μ : ι → ℂ)
@@ -2200,7 +2226,8 @@ theorem exists_adjoint_restrict_det_of_lower_rank_dual
       Submodule.span ℂ (Set.range fun i : {i // rank i < rank j} ↦ f i.val)) :
     let V := Submodule.span ℂ (Set.range fun j => (toDual ℂ H).symm (f j))
     ∃ hV : ∀ x, x ∈ V → M.adjoint x ∈ V,
-      (M.adjoint.restrict hV).det = ∏ j, star (μ j) := by
+      (M.adjoint.restrict hV).det = (∏ j, star (μ j)) ∧
+        LinearMap.trace ℂ V (M.adjoint.restrict hV).toLinearMap = ∑ j, star (μ j) := by
   classical
   let e := Fintype.equivFin ι
   let key (i : ι) : ℕ ×ₗ Fin (Fintype.card ι) := toLex (rank i, e i)
@@ -2218,7 +2245,7 @@ theorem exists_adjoint_restrict_det_of_lower_rank_dual
     exact ⟨⟨i.val, hlt i.property⟩, rfl⟩
   choose a ha using fun j => (Submodule.mem_span_range_iff_exists_fun ℂ).mp (hspan j)
   let c (j i : ι) : ℂ := if h : i < j then a j ⟨i, h⟩ else 0
-  refine exists_adjoint_restrict_det_of_triangular_dual M f hf μ c fun j => ?_
+  refine exists_adjoint_restrict_det_trace_of_triangular_dual M f hf μ c fun j => ?_
   have hsum : (∑ i ∈ Finset.univ.filter (· < j), c j i • f i) =
       ∑ i : {i // i < j}, a j i • f i.val := by
     rw [Finset.sum_subtype (p := fun i => i < j) _ (by simp)]
@@ -2228,10 +2255,28 @@ theorem exists_adjoint_restrict_det_of_lower_rank_dual
   rw [hsum, ha j, add_comm, sub_add_cancel]
 
 open InnerProductSpace in
-/-- An increasing finite exhaustion of dense, independent dual rows gives dense
-finite-dimensional adjoint restrictions. At each stage the determinant is the
+/-- With each dual row triangular modulo the span of rows of strictly lower rank,
+the adjoint preserves the span of the Riesz representatives. Its determinant there is the
 product of the conjugate diagonal entries. -/
-theorem exists_dense_adjoint_flags_of_lower_rank_dual
+theorem exists_adjoint_restrict_det_of_lower_rank_dual
+    {H ι : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    [Fintype ι] (M : H →L[ℂ] H) (f : ι → H →L[ℂ] ℂ) (hf : LinearIndependent ℂ f)
+    (rank : ι → ℕ) (μ : ι → ℂ)
+    (htri : ∀ j, (f j).comp M - μ j • f j ∈
+      Submodule.span ℂ (Set.range fun i : {i // rank i < rank j} ↦ f i.val)) :
+    let V := Submodule.span ℂ (Set.range fun j => (toDual ℂ H).symm (f j))
+    ∃ hV : ∀ x, x ∈ V → M.adjoint x ∈ V,
+      (M.adjoint.restrict hV).det = ∏ j, star (μ j) := by
+  intro V
+  obtain ⟨hV, hdet, _⟩ :=
+    exists_adjoint_restrict_det_trace_of_lower_rank_dual M f hf rank μ htri
+  exact ⟨hV, hdet⟩
+
+open InnerProductSpace in
+/-- An increasing finite exhaustion of dense, independent dual rows gives dense
+finite-dimensional adjoint restrictions. At each stage their determinants and traces
+are the products and sums of the conjugate diagonal entries. -/
+theorem exists_dense_adjoint_flags_det_trace_of_lower_rank_dual
     {H ι : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
     (M : H →L[ℂ] H) (f : ι → H →L[ℂ] ℂ) (hf : LinearIndependent ℂ f)
     (hdense : Dense (Submodule.span ℂ (Set.range f) : Set (H →L[ℂ] ℂ)))
@@ -2243,7 +2288,9 @@ theorem exists_dense_adjoint_flags_of_lower_rank_dual
     ∃ E : ℕ → Submodule ℂ H, Monotone E ∧
       (∀ n, FiniteDimensional ℂ (E n)) ∧ Dense (⋃ n, (E n : Set H)) ∧
       ∃ hinv : ∀ n x, x ∈ E n → M.adjoint x ∈ E n,
-        ∀ n, (M.adjoint.restrict (hinv n)).det = ∏ j ∈ S n, star (μ j) := by
+        ∀ n, (M.adjoint.restrict (hinv n)).det = (∏ j ∈ S n, star (μ j)) ∧
+          LinearMap.trace ℂ (E n) (M.adjoint.restrict (hinv n)).toLinearMap =
+            ∑ j ∈ S n, star (μ j) := by
   classical
   let e := (toDual ℂ H).symm
   let E (n : ℕ) : Submodule ℂ H := Submodule.span ℂ (Set.range fun j : S n => e (f j.val))
@@ -2267,13 +2314,126 @@ theorem exists_dense_adjoint_flags_of_lower_rank_dual
   have hdenseUnion : Dense (⋃ n, (E n : Set H)) := by
     rwa [Submodule.coe_iSup_of_directed E hEmono.directed_le] at hdenseSup
   have hstage (n : ℕ) : ∃ hinv : ∀ x, x ∈ E n → M.adjoint x ∈ E n,
-      (M.adjoint.restrict hinv).det = ∏ j ∈ S n, star (μ j) := by
-    obtain ⟨hinv, hdet⟩ := exists_adjoint_restrict_det_of_lower_rank_dual M
+      (M.adjoint.restrict hinv).det = (∏ j ∈ S n, star (μ j)) ∧
+        LinearMap.trace ℂ (E n) (M.adjoint.restrict hinv).toLinearMap =
+          ∑ j ∈ S n, star (μ j) := by
+    obtain ⟨hinv, hdet, htrace⟩ := exists_adjoint_restrict_det_trace_of_lower_rank_dual M
       (fun j : S n => f j.val) (hf.comp _ Subtype.val_injective)
       (fun j => rank j.val) (fun j => μ j.val) (htri n)
-    exact ⟨hinv, hdet.trans (Finset.prod_finset_coe (fun j => star (μ j)) (S n))⟩
-  choose hinv hdet using hstage
-  exact ⟨E, hEmono, hEfin, hdenseUnion, hinv, hdet⟩
+    exact ⟨hinv, hdet.trans (Finset.prod_finset_coe (fun j => star (μ j)) (S n)),
+      htrace.trans (Finset.sum_finset_coe (fun j => star (μ j)) (S n))⟩
+  choose hinv hs using hstage
+  exact ⟨E, hEmono, hEfin, hdenseUnion, hinv, hs⟩
+
+open InnerProductSpace in
+/-- An increasing finite exhaustion of dense, independent dual rows gives dense
+finite-dimensional adjoint restrictions. At each stage the determinant is the
+product of the conjugate diagonal entries. -/
+theorem exists_dense_adjoint_flags_of_lower_rank_dual
+    {H ι : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (M : H →L[ℂ] H) (f : ι → H →L[ℂ] ℂ) (hf : LinearIndependent ℂ f)
+    (hdense : Dense (Submodule.span ℂ (Set.range f) : Set (H →L[ℂ] ℂ)))
+    (rank : ι → ℕ) (μ : ι → ℂ) (S : ℕ → Finset ι) (hmono : Monotone S)
+    (hcover : ∀ i, ∃ n, i ∈ S n)
+    (htri : ∀ n (j : S n), (f j.val).comp M - μ j.val • f j.val ∈
+      Submodule.span ℂ (Set.range fun i : {i : S n // rank i.val < rank j.val} ↦
+        f i.val.val)) :
+    ∃ E : ℕ → Submodule ℂ H, Monotone E ∧
+      (∀ n, FiniteDimensional ℂ (E n)) ∧ Dense (⋃ n, (E n : Set H)) ∧
+      ∃ hinv : ∀ n x, x ∈ E n → M.adjoint x ∈ E n,
+        ∀ n, (M.adjoint.restrict (hinv n)).det = ∏ j ∈ S n, star (μ j) := by
+  obtain ⟨E, hmonoE, hfinE, hDenseE, hE, hstage⟩ :=
+    exists_dense_adjoint_flags_det_trace_of_lower_rank_dual M f hf hdense
+      rank μ S hmono hcover htri
+  exact ⟨E, hmonoE, hfinE, hDenseE, hE, fun n ↦ (hstage n).1⟩
+
+/-- The real quadratic-form bound of an accretive resolvent also holds for
+its adjoint. The shift by twice the coefficient is a contraction, and
+taking the adjoint preserves that contraction bound. -/
+theorem adjoint_re_inner_ge_of_re_inner
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (R : H →L[ℂ] H) (a : ℝ) (ha : 0 < a)
+    (hR : ∀ x, a * ‖R x‖ ^ 2 ≤ (⟪x, R x⟫_ℂ).re) (x : H) :
+    a * ‖R.adjoint x‖ ^ 2 ≤ (⟪x, R.adjoint x⟫_ℂ).re := by
+  have h2a : 0 ≤ 2 * a := by positivity
+  have h := norm_id_sub_smul_le_one_of_re_inner R a (2 * a) h2a le_rfl hR
+  rw [← ContinuousLinearMap.adjoint.norm_map, map_sub, ContinuousLinearMap.adjoint_id,
+    map_smulₛₗ, starRingEnd_apply, Complex.star_def, Complex.conj_ofReal] at h
+  have hnorm := ((ContinuousLinearMap.id ℂ H - ((2 * a : ℝ) : ℂ) • R.adjoint).le_opNorm x).trans
+    (mul_le_mul_of_nonneg_right h (norm_nonneg x))
+  change ‖x - ((2 * a : ℝ) : ℂ) • R.adjoint x‖ ≤ 1 * ‖x‖ at hnorm
+  rw [one_mul] at hnorm
+  have hsq := pow_le_pow_left₀ (norm_nonneg _) hnorm 2
+  rw [norm_sub_sq (𝕜 := ℂ), inner_smul_right] at hsq
+  change ‖x‖ ^ 2 - 2 * (((2 * a : ℝ) : ℂ) * ⟪x, R.adjoint x⟫_ℂ).re +
+    ‖((2 * a : ℝ) : ℂ) • R.adjoint x‖ ^ 2 ≤ ‖x‖ ^ 2 at hsq
+  simp only [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero] at hsq
+  rw [norm_smul, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg h2a, mul_pow] at hsq
+  have hquad : (4 * a) * (a * ‖R.adjoint x‖ ^ 2) ≤
+      (4 * a) * (⟪x, R.adjoint x⟫_ℂ).re := by
+    nlinarith only [hsq]
+  exact (mul_le_mul_iff_right₀ (by positivity : 0 < 4 * a)).mp hquad
+
+open Filter in
+open scoped Topology in
+/-- A uniform upper bound on the real traces of dense finite adjoint flags
+bounds the sum of the squared norms of the operator on any Hilbert basis. -/
+theorem mem_hilbertSchmidtOperators_of_dense_adjoint_flags
+    {H ι : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (R : H →L[ℂ] H) (a C : ℝ) (ha : 0 < a)
+    (hR : ∀ x, a * ‖R x‖ ^ 2 ≤ (⟪x, R x⟫_ℂ).re)
+    (E : ℕ → Submodule ℂ H) (hmono : Monotone E)
+    (hfinite : ∀ n, FiniteDimensional ℂ (E n))
+    (hdense : Dense (⋃ n, (E n : Set H)))
+    (hinv : ∀ n x, x ∈ E n → R.adjoint x ∈ E n)
+    (htrace : ∀ n, (LinearMap.trace ℂ (E n) (R.adjoint.restrict (hinv n)).toLinearMap).re ≤ C)
+    (b : HilbertBasis ι ℂ H) :
+    R ∈ hilbertSchmidtOperators H H ∧ (∑' i, ‖R (b i)‖ ^ 2) ≤ C / a := by
+  classical
+  let (n : ℕ) : CompleteSpace (E n) := FiniteDimensional.completeSpace ℂ (E n)
+  let e (n : ℕ) := stdOrthonormalBasis ℂ (E n)
+  let A (n : ℕ) : E n →L[ℂ] E n := R.adjoint.restrict (hinv n)
+  have henergy (n : ℕ) : (∑ j, ‖R.adjoint (e n j : H)‖ ^ 2) ≤ C / a := by
+    apply (le_div_iff₀ ha).mpr
+    rw [mul_comm, Finset.mul_sum]
+    calc
+      _ ≤ ∑ j, (⟪e n j, A n (e n j)⟫_ℂ).re := by
+        exact Finset.sum_le_sum fun j _ ↦ adjoint_re_inner_ge_of_re_inner R a ha hR _
+      _ = (LinearMap.trace ℂ (E n) (A n).toLinearMap).re := by
+        rw [LinearMap.trace_eq_sum_inner _ (e n), ← Complex.reCLM_apply, map_sum]
+        simp only [Complex.reCLM_apply, ContinuousLinearMap.coe_coe]
+      _ ≤ C := htrace n
+  have hstage (n : ℕ) (s : Finset ι) :
+      (∑ i ∈ s, ‖(E n).orthogonalProjectionOnto (R (b i))‖ ^ 2) ≤ C / a := by
+    calc
+      _ = ∑ i ∈ s, ∑ j, ‖⟪(e n j : H), R (b i)⟫_ℂ‖ ^ 2 := by
+        refine Finset.sum_congr rfl fun i _ ↦ ?_
+        rw [← (e n).sum_sq_norm_inner_right]
+        simp only [Submodule.inner_orthogonalProjectionOnto_eq_of_mem_left]
+      _ = ∑ j, ∑ i ∈ s, ‖⟪(e n j : H), R (b i)⟫_ℂ‖ ^ 2 := Finset.sum_comm
+      _ ≤ ∑ j, ‖R.adjoint (e n j : H)‖ ^ 2 := by
+        refine Finset.sum_le_sum fun j _ ↦ ?_
+        calc
+          _ = ∑ i ∈ s, ‖⟪b i, R.adjoint (e n j : H)⟫_ℂ‖ ^ 2 := by
+            refine Finset.sum_congr rfl fun i _ ↦ ?_
+            rw [← ContinuousLinearMap.adjoint_inner_left, norm_inner_symm]
+          _ ≤ _ := b.orthonormal.sum_inner_products_le _
+      _ ≤ C / a := henergy n
+  have hproj (x : H) : Tendsto (fun n : ℕ ↦ (E n).starProjection x) atTop (𝓝 x) := by
+    refine Metric.tendsto_nhds.mpr fun ε hε ↦ ?_
+    obtain ⟨y, hy, hxy⟩ := Metric.mem_closure_iff.mp (hdense x) ε hε
+    obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hy
+    filter_upwards [eventually_ge_atTop j] with n hn
+    rw [dist_comm, (E n).dist_starProjection_eq_infDist]
+    exact (Metric.infDist_le_dist_of_mem (hmono hn hj)).trans_lt hxy
+  have hsum (s : Finset ι) : (∑ i ∈ s, ‖R (b i)‖ ^ 2) ≤ C / a := by
+    have ht : Tendsto (fun n ↦ ∑ i ∈ s, ‖(E n).starProjection (R (b i))‖ ^ 2)
+        atTop (𝓝 (∑ i ∈ s, ‖R (b i)‖ ^ 2)) := by
+      apply tendsto_finsetSum
+      exact fun i _ ↦ ((hproj (R (b i))).norm.pow 2)
+    exact le_of_tendsto ht (Eventually.of_forall fun n ↦ hstage n s)
+  have hs := summable_of_sum_le (fun i ↦ sq_nonneg ‖R (b i)‖) hsum
+  exact ⟨(mem_hilbertSchmidtOperators_iff_summable_basis b R).2 hs, hs.tsum_le_of_sum_le hsum⟩
 
 /-- The accretive resolvent shift is invertible with the common bound from its
 finite adjoint restrictions. -/
@@ -4053,6 +4213,115 @@ theorem exists_inverse_spectralWidthFixedTypeKernelLaplace_shift_off_omitted
   exact mul_le_mul
     (norm_spectralWidthFixedTypeKernelLaplace_le a hα hb hs I J hI hJ τ hτ ω c hc)
     hV (norm_nonneg _) (inv_nonneg.mpr (sub_nonneg.mpr hc.le))
+
+/-- The real part of a resolvent diagonal at a real center is nonnegative and
+is dominated by an inverse-square height weight. -/
+private theorem realLaplaceDiagonal_re_bounds (c₀ : ℝ) (hc₀ : 2 < c₀)
+    (w : ℂ) (hw : |w.re| ≤ (1 / 2 : ℝ)) :
+    0 ≤ (((c₀ : ℂ) - w)⁻¹).re ∧
+      (((c₀ : ℂ) - w)⁻¹).re ≤ (2 * (c₀ + 1 / 2)) / (1 + |w.im|) ^ 2 := by
+  let q := c₀ - w.re
+  have hq : 1 ≤ q := by have h := (abs_le.mp hw).2; dsimp [q]; linarith
+  have hq' : q ≤ c₀ + 1 / 2 := by have h := (abs_le.mp hw).1; dsimp [q]; linarith
+  have hre : (((c₀ : ℂ) - w)⁻¹).re = q / (q ^ 2 + w.im ^ 2) := by
+    simp only [Complex.inv_def, Complex.mul_re, Complex.conj_re, Complex.ofReal_re,
+      Complex.ofReal_im, mul_zero, sub_zero, Complex.sub_re, Complex.sub_im,
+      zero_sub, Complex.normSq_apply, neg_mul_neg, div_eq_mul_inv, pow_two, q]
+  have hqpos : 0 < q := by linarith
+  have hsq : (1 + |w.im|) ^ 2 ≤ 2 * (q ^ 2 + w.im ^ 2) := by
+    have hq2 : 1 ≤ q ^ 2 := by nlinarith [sq_nonneg (q - 1)]
+    nlinarith [sq_nonneg (|w.im| - 1), sq_abs w.im]
+  rw [hre]
+  refine ⟨div_nonneg hqpos.le (by positivity), ?_⟩
+  apply (div_le_div_iff₀ (by positivity) (by positivity)).mpr
+  calc
+    q * (1 + |w.im|) ^ 2 ≤ (c₀ + 1 / 2) * (1 + |w.im|) ^ 2 :=
+      mul_le_mul_of_nonneg_right hq' (sq_nonneg _)
+    _ ≤ (c₀ + 1 / 2) * (2 * (q ^ 2 + w.im ^ 2)) :=
+      mul_le_mul_of_nonneg_left hsq (by linarith)
+    _ = _ := by ring
+
+set_option maxHeartbeats 2000000 in
+open scoped InnerProductSpace in
+/-- At a real base point, the fixed-type narrowing kernel Laplace operator is
+Hilbert–Schmidt, and its square is nuclear. -/
+theorem spectralWidthFixedTypeKernelLaplace_hilbertSchmidt_nuclear_sq
+    (a : ℝ) {α : ℝ} (hα : 0 ≤ α) (hαβ : α < (1 / 2 : ℝ))
+    (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ))
+    (I : W[F; (1 / 2 : ℝ), 3] →L[ℂ] W[F; α, 3])
+    (J : Q[F; a, hb, hs] →L[ℂ] Q[F; a, hα, hs])
+    (hI : ∀ x, (I x : C[F] → ℂ) =ᵐ[ν[F; α, 3]] (x : C[F] → ℂ))
+    (hJ : ∀ x, J (Θ[F; a, hb, hs].mkQ x) = Θ[F; a, hα, hs].mkQ (I x))
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (ω : PontryaginDual (ideleClassNorm F).ker)
+    (hτχ : ∀ t, χ ω (τ t) = 1)
+    (Ln : SpectralStripJetIndex χ a α 3 → StrongDual ℂ Q[F; a, hα, hs])
+    (Lw : SpectralStripJetIndex χ a (1 / 2) 3 → StrongDual ℂ Q[F; a, hb, hs])
+    (hn : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hα) hs (Ln j) =
+      (spectralStripJet_memLp χ hα hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (hw : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hb) hs (Lw j) =
+      (spectralStripJet_memLp χ hb hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (xw : SpectralStripJetIndex χ a (1 / 2) 3 → Q[F; a, hb, hs])
+    (hBw : IsSpectralMarkushevichBasis xw Lw)
+    (c₀ : ℝ) (hc₀ : 2 < c₀) :
+    let K := spectralWidthFixedTypeKernel a hα hb hs J ω
+    let R := spectralWidthFixedTypeKernelLaplace a hα hb hs I J hI hJ τ hτ ω (c₀ : ℂ)
+      (by simpa only [Complex.ofReal_re] using hc₀)
+    R ∈ hilbertSchmidtOperators K K ∧ IsNuclearOperator (R.comp R) := by
+  classical
+  intro K R
+  obtain ⟨S, hmono, hcover, hlower⟩ := exists_omittedMellinRows_fixed_type_exhaustion a hα hαβ χ ω
+  let O := {j : SpectralStripJetIndex χ a (1 / 2) 3 //
+    j.val.1 = ω ∧ j ∉ Set.range (spectralStripJetIndex_widthEmbedding χ hα hαβ)}
+  let w := fun j : O ↦ zshift[j.val.val.2.1, j.val.val.2.2.1]
+  let f (j : O) : StrongDual ℂ K := (Lw j.val).comp K.subtypeL
+  let rank (j : O) := j.val.val.2.2.2
+  let diag (j : O) : ℂ := ((c₀ : ℂ) - w j)⁻¹
+  have hf : LinearIndependent ℂ f := by
+    obtain ⟨_, _, _, _, hind⟩ := exists_omittedMellinRows_fixed_type_biorthogonal a hα hαβ hb hs
+      I J hI hJ χ hχ ω Ln Lw hn hw xw hBw
+    exact hind
+  have hd : Dense (Submodule.span ℂ (Set.range f) : Set (StrongDual ℂ K)) :=
+    dense_span_omittedMellinRows_fixed_type a hα hαβ hb hs I J hI hJ χ hχ ω Ln Lw hn hw hBw.2.2.2
+  have htri (n : ℕ) (j : S n) : (f j.val).comp R - diag j.val • f j.val ∈
+      Submodule.span ℂ (Set.range fun i : {i : S n // rank i.val < rank j.val} ↦ f i.val.val) := by
+    apply (Submodule.span_le.mpr ?_)
+      (spectralWidthFixedTypeKernelLaplace_omittedRow_sub_diagonal_mem_span a hα hαβ hb hs
+        I J hI hJ τ hτ χ ω hτχ Ln Lw hn hw (c₀ : ℂ)
+        (by simpa only [Complex.ofReal_re] using hc₀) j.val)
+    rintro _ ⟨i, ⟨hreal, hheight, hord⟩, rfl⟩
+    exact Submodule.subset_span ⟨⟨⟨i, hlower n j.val j.property i hreal hheight hord.le⟩,
+      hord⟩, rfl⟩
+  obtain ⟨E, hEmono, hfin, hDense, hE, htrace⟩ :=
+    exists_dense_adjoint_flags_det_trace_of_lower_rank_dual R f hf hd rank diag S hmono hcover htri
+  have hdiag (j : O) :=
+    realLaplaceDiagonal_re_bounds c₀ hc₀ (w j) (by
+      rw [abs_le]
+      simpa [w, Complex.add_re, Complex.mul_re] using (j.val.mem_strip_order_pos hb).1)
+  have hsdiag : Summable (fun j ↦ (diag j).re) := by
+    have hsheight : Summable (fun j : O ↦ 1 / (1 + |(w j).im|) ^ 2) :=
+      summable_omittedMellinRows_fixed_type_inv_height_sq a hα hαβ χ ω
+    exact (hsheight.mul_left (2 * (c₀ + 1 / 2))).of_nonneg_of_le
+      (fun j ↦ (hdiag j).1) (fun j ↦ by simpa only [mul_one_div] using (hdiag j).2)
+  have hbound (n : ℕ) :
+      (LinearMap.trace ℂ (E n) (R.adjoint.restrict (hE n)).toLinearMap).re ≤
+        ∑' j, (diag j).re := by
+    rw [(htrace n).2]
+    change Complex.reAddGroupHom (∑ j ∈ S n, star (diag j)) ≤ _
+    rw [map_sum]
+    simp only [Complex.coe_reAddGroupHom, Complex.star_def, Complex.conj_re]
+    exact hsdiag.sum_le_tsum (S n) (fun j _ ↦ (hdiag j).1)
+  obtain ⟨_, b, _⟩ := exists_hilbertBasis ℂ K
+  have hR : ∀ x : K, (c₀ - 2) * ‖R x‖ ^ 2 ≤ (⟪x, R x⟫_ℂ).re := by
+    intro x
+    exact spectralWidthFixedTypeKernelLaplace_re_inner_ge a hα hb hs I J hI hJ τ hτ ω
+      (c₀ : ℂ) (by simpa only [Complex.ofReal_re] using hc₀) x
+  have hHS := (mem_hilbertSchmidtOperators_of_dense_adjoint_flags R (c₀ - 2)
+    (∑' j, (diag j).re) (sub_pos.mpr hc₀) hR E hEmono hfin hDense hE hbound b).1
+  exact ⟨hHS, nuclear_hilbertSchmidt_comp ⟨R, hHS⟩ ⟨R, hHS⟩⟩
 
 end LaplaceJetBlock
 
