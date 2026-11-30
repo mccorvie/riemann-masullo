@@ -6,7 +6,7 @@ sources we expect to draw on.
 | Directory | Upstream | License | Status |
 |---|---|---|---|
 | [`PrimeNumberTheoremAnd/`](PrimeNumberTheoremAnd/) | <https://github.com/AlexKontorovich/PrimeNumberTheoremAnd> | Apache-2.0 | vendored at `a4fb698`: `StrongPNT.lean` (general part: Borel–Carathéodory, Blaschke products, Landau's bound for logarithmic derivatives) |
-| [`AlgebraicNumberTheoryLean/`](AlgebraicNumberTheoryLean/) | <https://github.com/jonhanke/algebraic-number-theory-lean> | Apache-2.0 | vendored at `5ea368e`: rational idelic Dirichlet character and its descent to idele classes |
+| [`AlgebraicNumberTheoryLean/`](AlgebraicNumberTheoryLean/) | <https://github.com/jonhanke/algebraic-number-theory-lean> | Apache-2.0 | vendored at `5ea368e`: rational idelic Dirichlet character and its descent to idele classes; upstream repository no longer public (28 November 2026), vendored files unchanged |
 | [`Grh/`](Grh/) | <https://github.com/thatnealpatel/grh> | MIT | Vendored at `e55aab2` for good heights, zero-free disk estimates, weighted spectral jet kernels, and logarithmic derivative reflection |
 | [`TauCeti/`](TauCeti/) | <https://github.com/TauCetiProject/TauCeti> | Apache-2.0 | vendored at `8794ab3` for Montel's subsequence theorem in §1.4.3, and Runge's approximation theorem on `ℂ` with its import closure (97 files) for Lemma B.5.3.4(2) |
 | [`ZetaLab/`](ZetaLab/) | [Thomas Lince’s zeta-lab](https://github.com/teal-sea/zeta-lab/tree/a401821c9608526425f3d4cf7ff8e59bc37e1c79) | MIT | Critical-line zero brackets: the first zero of ζ and ten certified zeros below height 50, used by refutations |
@@ -25,7 +25,7 @@ Further material found by scouting. The exact declarations and pinned commits ar
 
 | Upstream | License | What it offers |
 |---|---|---|
-| <https://github.com/jonhanke/algebraic-number-theory-lean> | Apache-2.0 | Additional material on Tate's thesis: adelic theta functions and Poisson summation, the global zeta integral and its functional equation, the functional equation of Hecke L-functions, continuation of the Dedekind zeta function, Pontryagin duality (Chapters 2–3, Appendix D.1) |
+| <https://github.com/jonhanke/algebraic-number-theory-lean> (upstream no longer public, 28 November 2026) | Apache-2.0 | Additional material on Tate's thesis: adelic theta functions and Poisson summation, the global zeta integral and its functional equation, the functional equation of Hecke L-functions, continuation of the Dedekind zeta function, Pontryagin duality (Chapters 2–3, Appendix D.1) |
 | <https://github.com/anthropics/fermats-last-theorem> | Apache-2.0 | adelic Schwartz–Bruhat functions and the Tate global zeta integral on their span (§2.1, §3.2) |
 | <https://github.com/ImperialCollegeLondon/FLT> | Apache-2.0 | Haar measure scaling on the adeles (Appendix A.3) |
 
