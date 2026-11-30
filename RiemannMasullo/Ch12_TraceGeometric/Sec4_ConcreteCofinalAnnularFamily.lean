@@ -54,8 +54,9 @@ inversion-symmetric modulated annulus along the cofinal upper path
 (L, √L). Its weighted raw orbit diagonal differs from the sharp
 orbital sum by a quantity tending to zero, assuming the small-radius
 sharp bound.
-Deviation: The result uses the raw diagonal and the square-root cutoff path. -/
-theorem exists_sLocalTrace_sqrtPath_annularOrbitKernelFamily
+Deviation: The result uses the raw diagonal and the square-root cutoff path.
+The same transition width is prescribed for both radius laws. -/
+theorem exists_sLocalTrace_sqrtPath_annularOrbitKernelFamily_of_widthLaw
     (φ : BruhatCompactSupport C𝔽)
     (hPic : Subsingleton (CommRing.Pic ((S : Set V).integer F)))
     (hRam : ∀ v : V, differentIdeal ℤ (𝓞 F) ≤ v.asIdeal → v ∈ S)
@@ -68,8 +69,8 @@ theorem exists_sLocalTrace_sqrtPath_annularOrbitKernelFamily
     (D : Set I) (hD : IsFundamentalDomain H D μI) {s : ℝ} (hs : 0 ≤ s)
     (hSharp : ∃ C ≥ 0, ∀ {R : ℝ}, 0 < R → R ≤ 1 →
       Summable (fun ξ : H ↦ ‖sLocalTraceSharpMass f ξ R‖) ∧
-      (∑' ξ : H, ‖sLocalTraceSharpMass f ξ R‖) ≤ C * R ^ (1 / 2 : ℝ)) :
-    let ε (p : ℝ × ℝ) := (1 + |p.1|)⁻¹
+      (∑' ξ : H, ‖sLocalTraceSharpMass f ξ R‖) ≤ C * R ^ (1 / 2 : ℝ))
+    (ε : ℝ × ℝ → ℝ) (hε : ∀ p, 0 < ε p ∧ ε p ≤ (1 + |p.1|)⁻¹) :
     let path (L : ℝ) := (L, Real.sqrt L)
     let N (q : J) : ℝ := (Q q).val
     let ℓ := logSIdeleQuotientNorm F S
@@ -93,11 +94,10 @@ theorem exists_sLocalTrace_sqrtPath_annularOrbitKernelFamily
       Tendsto (fun L : ℝ ↦ (∫ q, diag (path L) q ∂ν) -
         ∑' ξ : H, sLocalTraceSharpMass f ξ (L * Real.sqrt L)) atTop (𝓝 0) := by
   classical
-  intro ε path N ℓ ν
-  have hεPos (p : ℝ × ℝ) : 0 < ε p := inv_pos.mpr (by positivity)
+  intro path N ℓ ν
+  have hεPos (p : ℝ × ℝ) : 0 < ε p := (hε p).1
   have hεBound (p : ℝ × ℝ) : ε p ∈ Icc (0 : ℝ) 1 := by
-    refine ⟨(hεPos p).le, ?_⟩
-    change (1 + |p.1|)⁻¹ ≤ (1 : ℝ)
+    refine ⟨(hεPos p).le, (hε p).2.trans ?_⟩
     exact (inv_le_one₀ (by positivity : 0 < 1 + |p.1|)).mpr (by linarith [abs_nonneg p.1])
   have hε₁ : Tendsto (fun p : ℝ × ℝ ↦ ε p / p.1) (atTop ×ˢ atTop) (𝓝 0) :=
     bounded_annularWidth_ratio_tendsto_zero tendsto_fst hεBound
@@ -138,7 +138,7 @@ theorem exists_sLocalTrace_sqrtPath_annularOrbitKernelFamily
     filter_upwards [hLarge] with p hp
     have hp₀ : 0 < p.1 := (by norm_num : (0 : ℝ) < 2).trans_le hp
     have hw : ε p < p.1⁻¹ := by
-      change (1 + |p.1|)⁻¹ < p.1⁻¹
+      refine (hε p).2.trans_lt ?_
       exact (inv_lt_inv₀ (by positivity) hp₀).mpr (by linarith [le_abs_self p.1])
     refine ⟨isModulatedCutoff_avgCutoff_sub_inverseRadiusLaw Q (σ p)
       (hεPos p) hw (hCore hp) (hσ p) (hσsmooth p), ?_, ?_⟩
@@ -202,5 +202,89 @@ theorem exists_sLocalTrace_sqrtPath_annularOrbitKernelFamily
     filter_upwards [hDataPath] with L hL
     exact ⟨hL.1.1, hL.1.2.1, hL.1.2.2, hL.2.1, hL.2.2⟩
   · exact tendsto_map'_iff.mp hLimit.2
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519. Smooth radius laws give an actual
+inversion-symmetric modulated annulus along the cofinal upper path
+(L, √L). Its weighted raw orbit diagonal differs from the sharp
+orbital sum by a quantity tending to zero, assuming the small-radius
+sharp bound.
+Deviation: The result uses the raw diagonal and the square-root cutoff path. -/
+theorem exists_sLocalTrace_sqrtPath_annularOrbitKernelFamily
+    (φ : BruhatCompactSupport C𝔽)
+    (hPic : Subsingleton (CommRing.Pic ((S : Set V).integer F)))
+    (hRam : ∀ v : V, differentIdeal ℤ (𝓞 F) ≤ v.asIdeal → v ∈ S)
+    (hOutside : ∀ (a : outsideIntegralIdeleUnits F S) (g : C𝔽),
+      φ.val (QuotientGroup.mk a.val * g) = φ.val g)
+    (f : BruhatCompactSupport I)
+    (hLift : ∀ g : I, HasSum (fun ξ : H ↦ f.val (ξ.val * g))
+      (φ.val (QuotientGroup.mk (sIdeleInsertion F S g))))
+    (τ : ℝ≥0ˣ →ₜ* I) (hτ : RightInverse τ (sIdeleNorm F S))
+    (D : Set I) (hD : IsFundamentalDomain H D μI) {s : ℝ} (hs : 0 ≤ s)
+    (hSharp : ∃ C ≥ 0, ∀ {R : ℝ}, 0 < R → R ≤ 1 →
+      Summable (fun ξ : H ↦ ‖sLocalTraceSharpMass f ξ R‖) ∧
+      (∑' ξ : H, ‖sLocalTraceSharpMass f ξ R‖) ≤ C * R ^ (1 / 2 : ℝ)) :
+    let ε (p : ℝ × ℝ) := (1 + |p.1|)⁻¹
+    let path (L : ℝ) := (L, Real.sqrt L)
+    let N (q : J) : ℝ := (Q q).val
+    let ℓ := logSIdeleQuotientNorm F S
+    let ν := intervalSobolevMeasure μJ ℓ 0 0 s
+    ∃ (σ γ : ℝ × ℝ → Measure ℝ) (κ : ℝ × ℝ → J → J → ℂ),
+      (∀ p, IsProbabilityMeasure (σ p) ∧ IsProbabilityMeasure (γ p) ∧
+        σ p (Icc (p.1 - ε p) p.1)ᶜ = 0 ∧ γ p (Icc (p.2 - ε p) p.2)ᶜ = 0) ∧
+      let ρ (p : ℝ × ℝ) (q : J) := Isolated.avgCutoff (σ p) (N q) -
+        Isolated.avgCutoff ((σ p).map (Inv.inv : ℝ → ℝ)) (N q)
+      let b (p : ℝ × ℝ) (r : ℝ) : ℂ := Isolated.avgCutoff (γ p) r
+      let diag (p : ℝ × ℝ) (q : J) := (Real.sqrt (N q * N q) : ℂ) * κ p q q /
+        ((sLocalTraceMeasureFactor S : ℂ) * (intervalSobolevDensity 0 0 s (ℓ q) : ℂ))
+      (∀ p, ContDiff ℝ (∞ : ℕ∞ω) (Isolated.avgCutoff (σ p)) ∧
+        ContDiff ℝ (∞ : ℕ∞ω) (b p)) ∧
+      (∀ p (x y : I), κ p (QuotientGroup.mk x) (QuotientGroup.mk y) =
+        ∑' ξ : H, sLocalTraceCutoffKernel f (fun z ↦ (ρ p (QuotientGroup.mk z) : ℂ))
+          (fun z ↦ b p (modS(z))) x (ξ.val * y).val) ∧
+      (∀ᶠ L : ℝ in atTop, IsModulatedCutoff Q L (ε (path L)) (ρ (path L)) ∧
+        L⁻¹ + ε (path L) < L - ε (path L) ∧ Continuous (ρ (path L)) ∧
+        0 < Real.sqrt L - ε (path L) ∧ Integrable (diag (path L)) ν) ∧
+      Tendsto (fun L : ℝ ↦ (∫ q, diag (path L) q ∂ν) -
+        ∑' ξ : H, sLocalTraceSharpMass f ξ (L * Real.sqrt L)) atTop (𝓝 0) :=
+  exists_sLocalTrace_sqrtPath_annularOrbitKernelFamily_of_widthLaw
+    φ hPic hRam hOutside f hLift τ hτ D hD hs hSharp
+    (fun p ↦ (1 + |p.1|)⁻¹) (fun p ↦ ⟨by positivity, le_rfl⟩)
+
+/-- The common transition width from the inverse square of one plus the spatial radius. -/
+def sLocalAnnularInverseSquareWidth (p : ℝ × ℝ) : ℝ := ((1 + |p.1|)⁻¹) ^ 2
+
+/-- Paper: Theorem 12.4.1.1, p. 519. The inverse-square law is admissible
+for the annular constructor and satisfies both transition-width limits. -/
+theorem sLocalAnnularInverseSquareWidth_spec :
+    (∀ p, 0 < sLocalAnnularInverseSquareWidth p ∧
+      sLocalAnnularInverseSquareWidth p ≤ (1 + |p.1|)⁻¹) ∧
+    Tendsto (fun L : ℝ ↦ sLocalAnnularInverseSquareWidth (L, Real.sqrt L) * L) atTop (𝓝 0) ∧
+    Tendsto (fun L : ℝ ↦ sLocalAnnularInverseSquareWidth (L, Real.sqrt L) * Real.sqrt L)
+      atTop (𝓝 0) := by
+  constructor
+  · intro p
+    unfold sLocalAnnularInverseSquareWidth
+    refine ⟨by positivity, ?_⟩
+    rw [pow_two]
+    exact mul_le_of_le_one_left (by positivity)
+      ((inv_le_one₀ (by positivity : 0 < 1 + |p.1|)).mpr (by linarith [abs_nonneg p.1]))
+  · have hInv : Tendsto (fun L : ℝ ↦ (1 + |L|)⁻¹) atTop (𝓝 0) := by
+      refine (tendsto_atTop_add_const_left atTop (1 : ℝ) tendsto_id).inv_tendsto_atTop.congr' ?_
+      exact (eventually_ge_atTop (0 : ℝ)).mono fun L hL ↦ by simp [abs_of_nonneg hL]
+    have hSpatial : Tendsto (fun L : ℝ ↦ sLocalAnnularInverseSquareWidth (L, Real.sqrt L) * L)
+        atTop (𝓝 0) := by
+      refine squeeze_zero' ((eventually_ge_atTop (0 : ℝ)).mono fun L hL ↦
+        mul_nonneg (sq_nonneg _) hL) (Eventually.of_forall fun L ↦ ?_) hInv
+      have hpos : 0 < 1 + |L| := by positivity
+      have hRatio : (1 + |L|)⁻¹ * L ≤ 1 := by
+        rw [inv_mul_le_iff₀ hpos, mul_one]
+        linarith [le_abs_self L]
+      unfold sLocalAnnularInverseSquareWidth
+      rw [pow_two, mul_assoc]
+      exact mul_le_of_le_one_right (inv_nonneg.mpr hpos.le) hRatio
+    refine ⟨hSpatial, squeeze_zero' (Eventually.of_forall fun L ↦
+      mul_nonneg (sq_nonneg _) (Real.sqrt_nonneg L)) ?_ hSpatial⟩
+    filter_upwards [eventually_ge_atTop (1 : ℝ)] with L hL
+    exact mul_le_mul_of_nonneg_left (Real.sqrt_le_self_iff.mpr (Or.inr hL)) (sq_nonneg _)
 
 end RiemannMasullo
