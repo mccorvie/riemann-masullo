@@ -28,7 +28,10 @@ isolated statements they serve.
   `ℚ` for every unitary character (from the S-unit relation at the residue cardinalities).
 * The contributing places of Lemma 7.1.2.2 (`sLocalPoleContributes`), cross-prime separation
   `SLocalCrossPrimeSeparation`, its Diophantine form
-  `sLocalCrossPrimeSeparation_iff_twoExponential`, and the cases in which separation holds.
+  `sLocalCrossPrimeSeparation_iff_twoExponential`, and the cases in which separation holds:
+  phases that are roots of unity after one shift (`SLocalRootOfUnityPhases`, by Baker), with the
+  finite-order and rational cases as instances, one rational prime, and the open input for
+  algebraic phases.
 -/
 
 @[expose] public noncomputable section
@@ -1474,22 +1477,79 @@ theorem sLocalCrossPrimeSeparation_iff_twoExponential (χ : PontryaginDual Jₛ)
       rw [pow_zero, div_one]
       exact hle
 
-/-! ### Finite order, the open input and `ℚ` -/
+/-! ### Roots of unity after one shift, finite order, `ℚ` and the open input -/
 
-/-- Paper: Theorem 7.1.2.3, pp. 317–323. Separation holds when the norm-one part of `χ` has
-finite order.
-Reconstruction: Baker's theorem (`twoExponentialSeparation_of_pow_eq_one`) after the shift of
-`exists_sLocalUniformizerPhase_pow_eq_one_of_isOfFinOrder` (#7279). -/
-theorem sLocalCrossPrimeSeparation_of_isOfFinOrder (χ : PontryaginDual Jₛ)
-    (hχ : IsOfFinOrder (χ.comp (⟨(normₛ).ker.subtype, continuous_subtype_val⟩ :
-      (normₛ).ker →ₜ* Jₛ))) :
-    SLocalCrossPrimeSeparation χ := by
-  obtain ⟨τ, N, hN, hpow⟩ := exists_sLocalUniformizerPhase_pow_eq_one_of_isOfFinOrder χ hχ
-  refine (sLocalCrossPrimeSeparation_iff_twoExponential χ).mpr fun v w _ _ _ ↦ ?_
+/-- Paper: Theorem 7.1.2.3, pp. 317–323, and ERRATA I210 (#7279). After one common imaginary
+shift `q_v^{iτ}`, the phase `χ_v(π_v)` of every unramified finite place of `S` is a root of unity.
+It holds when the norm-one part of `χ` has finite order
+(`sLocalRootOfUnityPhases_of_isOfFinOrder`) and over `ℚ` for every unitary character
+(`sLocalRootOfUnityPhases_rat`), and it gives separation by Baker's theorem
+(`sLocalCrossPrimeSeparation_of_rootOfUnityPhases`).
+Reconstruction: The class of characters that Baker's theorem for two logarithms reaches: the
+condition is invariant under a common shift, and the two-exponential determinant of
+`sLocalCrossPrimeSeparation_iff_twoExponential` is a linear form in logarithms with algebraic
+coefficients when both phases are roots of unity. Reconstructed from the scope of #7279. -/
+def SLocalRootOfUnityPhases (χ : PontryaginDual Jₛ) : Prop :=
+  ∃ τ : ℝ, ∀ v : S, SLocalUnramifiedAt χ v → ∃ N : ℕ, 0 < N ∧
+    (sLocalUniformizerPhase χ v *
+      ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((τ : ℂ) * Complex.I)) ^ N = 1
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323, and ERRATA I210. Separation holds when the phases are
+roots of unity after one common shift.
+Reconstruction: Baker's theorem (`twoExponentialSeparation_of_pow_eq_one`) for the shifted
+phases, raised to a common order, and the shift lemma (`twoExponentialSeparation_of_shifted`), in
+the form `sLocalCrossPrimeSeparation_iff_twoExponential` (#7279). -/
+theorem sLocalCrossPrimeSeparation_of_rootOfUnityPhases (χ : PontryaginDual Jₛ)
+    (h : SLocalRootOfUnityPhases χ) : SLocalCrossPrimeSeparation χ := by
+  obtain ⟨τ, hτ⟩ := h
+  refine (sLocalCrossPrimeSeparation_iff_twoExponential χ).mpr fun v w _ hUv hUw ↦ ?_
+  obtain ⟨M, hM, hv⟩ := hτ v hUv
+  obtain ⟨N, hN, hw⟩ := hτ w hUw
   have hp := HeightOneSpectrum.one_lt_absNorm v.val
   have hq := HeightOneSpectrum.one_lt_absNorm w.val
   exact twoExponentialSeparation_of_shifted hp hq τ
-    (twoExponentialSeparation_of_pow_eq_one _ _ hp hq hN (hpow v) (hpow w))
+    (twoExponentialSeparation_of_pow_eq_one _ _ hp hq (Nat.mul_pos hM hN)
+      (by rw [pow_mul, hv, one_pow]) (by rw [mul_comm M N, pow_mul, hw, one_pow]))
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323. When the norm-one part of `χ` has finite order, its
+phases are roots of unity after one common shift.
+Reconstruction: `exists_sLocalUniformizerPhase_pow_eq_one_of_isOfFinOrder` (#7279). -/
+theorem sLocalRootOfUnityPhases_of_isOfFinOrder (χ : PontryaginDual Jₛ)
+    (hχ : IsOfFinOrder (χ.comp (⟨(normₛ).ker.subtype, continuous_subtype_val⟩ :
+      (normₛ).ker →ₜ* Jₛ))) : SLocalRootOfUnityPhases χ := by
+  obtain ⟨τ, N, hN, hpow⟩ := exists_sLocalUniformizerPhase_pow_eq_one_of_isOfFinOrder χ hχ
+  exact ⟨τ, fun v _ ↦ ⟨N, hN, hpow v⟩⟩
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323 (scope (e), ERRATA I210). Over `ℚ` the phases of every
+unitary S-local character are roots of unity after one common shift.
+Reconstruction: The S-unit relation at the residue cardinalities
+(`exists_rat_phase_shift_pow_eq_one`). The finite order of the norm-one part of `χ` is not
+needed. -/
+theorem sLocalRootOfUnityPhases_rat {S : Finset (HeightOneSpectrum (𝓞 ℚ))}
+    (χ : PontryaginDual (SIdeleQuotient ℚ S)) : SLocalRootOfUnityPhases χ :=
+  exists_rat_phase_shift_pow_eq_one χ
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323. Separation holds when the norm-one part of `χ` has
+finite order.
+Reconstruction: The phases are roots of unity after one shift
+(`sLocalRootOfUnityPhases_of_isOfFinOrder`), and Baker's theorem applies
+(`sLocalCrossPrimeSeparation_of_rootOfUnityPhases`) (#7279). -/
+theorem sLocalCrossPrimeSeparation_of_isOfFinOrder (χ : PontryaginDual Jₛ)
+    (hχ : IsOfFinOrder (χ.comp (⟨(normₛ).ker.subtype, continuous_subtype_val⟩ :
+      (normₛ).ker →ₜ* Jₛ))) :
+    SLocalCrossPrimeSeparation χ :=
+  sLocalCrossPrimeSeparation_of_rootOfUnityPhases χ (sLocalRootOfUnityPhases_of_isOfFinOrder χ hχ)
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323 (scope (e), ERRATA I210). Over `ℚ`, cross-prime
+separation holds for every unitary S-local character.
+Reconstruction: The phases are roots of unity after one common shift
+(`sLocalRootOfUnityPhases_rat`), and Baker's theorem applies
+(`sLocalCrossPrimeSeparation_of_rootOfUnityPhases`). The finite order of the norm-one part of `χ`
+is not needed. -/
+theorem sLocalCrossPrimeSeparation_rat {S : Finset (HeightOneSpectrum (𝓞 ℚ))}
+    (χ : PontryaginDual (SIdeleQuotient ℚ S)) :
+    SLocalCrossPrimeSeparation χ :=
+  sLocalCrossPrimeSeparation_of_rootOfUnityPhases χ (sLocalRootOfUnityPhases_rat χ)
 
 /-- Paper: Theorem 7.1.2.3, pp. 317–323. Separation from the open input, for characters with
 algebraic phases.
@@ -1505,25 +1565,6 @@ theorem sLocalCrossPrimeSeparation_of_openInput (h : SLocalCrossPrimeOpenInput)
     (h _ _ hp hq _ _ ?_ ?_ (halg v hUv) (halg w hUw))
   · rw [norm_mul, norm_sLocalUniformizerPhase, norm_natCast_cpow_mul_I (by omega), one_mul]
   · rw [norm_mul, norm_sLocalUniformizerPhase, norm_natCast_cpow_mul_I (by omega), one_mul]
-
-/-- Paper: Theorem 7.1.2.3, pp. 317–323 (scope (e), ERRATA I210). Over `ℚ`, cross-prime
-separation holds for every unitary S-local character.
-Reconstruction: The S-unit relation at the residue cardinalities makes every phase a root of
-unity after one common imaginary shift (`exists_rat_phase_shift_pow_eq_one`); Baker
-(`twoExponentialSeparation_of_pow_eq_one`) and `sLocalCrossPrimeSeparation_iff_twoExponential`
-conclude. The finite order of the norm-one part of `χ` is not needed. -/
-theorem sLocalCrossPrimeSeparation_rat {S : Finset (HeightOneSpectrum (𝓞 ℚ))}
-    (χ : PontryaginDual (SIdeleQuotient ℚ S)) :
-    SLocalCrossPrimeSeparation χ := by
-  obtain ⟨τ, hτ⟩ := exists_rat_phase_shift_pow_eq_one χ
-  refine (sLocalCrossPrimeSeparation_iff_twoExponential χ).mpr fun v w _ hUv hUw ↦ ?_
-  obtain ⟨M, hM, hv⟩ := hτ v hUv
-  obtain ⟨N, hN, hw⟩ := hτ w hUw
-  have hp := HeightOneSpectrum.one_lt_absNorm v.val
-  have hq := HeightOneSpectrum.one_lt_absNorm w.val
-  exact twoExponentialSeparation_of_shifted hp hq τ
-    (twoExponentialSeparation_of_pow_eq_one _ _ hp hq (Nat.mul_pos hM hN)
-      (by rw [pow_mul, hv, one_pow]) (by rw [mul_comm M N, pow_mul, hw, one_pow]))
 
 end CrossPrime
 
