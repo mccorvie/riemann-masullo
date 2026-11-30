@@ -2,8 +2,11 @@ module
 
 public import Mathlib.Analysis.Fourier.LpSpace
 public import RiemannMasullo.Ch12_TraceGeometric.Sec4_IntrinsicPhaseCrossing
+import RiemannMasullo.Ch12_TraceGeometric.Sec4_FourierObservationCutoff
 public import RiemannMasullo.Ch12_TraceGeometric.Sec4_ReflectedPolarVector
 import Mathlib.MeasureTheory.Group.Integral
+import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
+import Mathlib.Analysis.Calculus.MeanValue
 import Mathlib.MeasureTheory.Group.Prod
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Mathlib.MeasureTheory.Integral.Prod
@@ -1016,6 +1019,136 @@ theorem exists_sLocal_unregularizedPhaseTrace_orderZero
   change hilbertTrace (A - H) = _
   rw [← htr, map_sub, htr, htr, hTraceH, sub_zero, hTraceA]
 
+section RelativeFourierKernel
+
+local notation "φF" => (F₂).toLinearIsometry.toContinuousLinearMap
+local notation "φFi" => (F₂).symm.toLinearIsometry.toContinuousLinearMap
+local notation "ν₂" => ((volume : Measure ℝ).prod volume)
+
+private theorem integralKernelOperator_comp_multiplier_sub
+    (a b k : PlaneL2) (M : FlatOp) (m : ℝ → ℂ)
+    (hM : ∀ v : FlatL2, (M v : ℝ → ℂ) =ᵐ[volume] fun y ↦ m y * v y)
+    (hk : (k : ℝ × ℝ → ℂ) =ᵐ[ν₂] fun p ↦ a p * m p.2 - b p) :
+    (integralKernelOperator volume a).val * M - (integralKernelOperator volume b).val =
+      (integralKernelOperator volume k).val := by
+  let A := (integralKernelOperator volume a).val
+  let B := (integralKernelOperator volume b).val
+  apply ContinuousLinearMap.ext
+  intro v
+  apply Lp.ext
+  change ((A (M v) - B v : FlatL2) : ℝ → ℂ) =ᵐ[volume] (integralKernelOperator volume k).val v
+  filter_upwards [Lp.coeFn_sub (A (M v)) (B v),
+    integralKernelOperator_apply volume a (M v), integralKernelOperator_apply volume b v,
+    integralKernelOperator_apply volume k v, Measure.ae_ae_of_ae_prod hk] with x hs ha hb hx hy
+  rw [hs, Pi.sub_apply, ha.2, hb.2, hx.2, ← integral_sub ha.1 hb.1]
+  apply integral_congr_ae
+  filter_upwards [hy, hM v] with y hk' hv
+  rw [show (k : ℝ × ℝ → ℂ) (x, y) = _ from hk', hv]
+  ring
+
+private theorem flatFourier_conj_mul_sub (N U H : FlatOp) :
+    (φF).comp ((N * U - H).comp φFi) =
+      ((φF).comp (N.comp φFi)) * ((φF).comp (U.comp φFi)) - (φF).comp (H.comp φFi) := by
+  apply ContinuousLinearMap.ext
+  intro v
+  change F₂ (N (U ((F₂).symm v)) - H ((F₂).symm v)) =
+    F₂ (N ((F₂).symm (F₂ (U ((F₂).symm v))))) - F₂ (H ((F₂).symm v))
+  rw [(F₂).symm_apply_apply, map_sub]
+
+set_option maxHeartbeats 900000 in
+/-- The order-zero relative phase operator has the stated Fourier kernel on the
+same flat witnesses used for the sharp cutoff. The kernel is square-integrable. -/
+theorem exists_sLocal_unregularizedPhase_fourierKernel
+    (χ : PontryaginDual Jₛ) (h : 𝓢(ℝ, ℂ)) (Ch E U V : FlatOp)
+    (hCh : ∀ v : FlatL2, (Ch v : ℝ → ℂ) =ᵐ[volume] fun x ↦ ∫ y, h (x - y) * v y)
+    (hE : ∀ v : FlatL2, (E v : ℝ → ℂ) =ᵐ[volume]
+      fun x ↦ (((if 0 ≤ x then 1 else 0) : ℝ) : ℂ) * v x)
+    (hU : ∀ v : FlatL2, (F₂ (U v) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (Phase(χ) ξ) * F₂ v ξ)
+    (hUV : U * V = 1) :
+    let phase := Phase(χ)
+    let hFourier : 𝓢(ℝ, ℂ) := 𝓕 h
+    ∃ k : PlaneL2,
+      (k : ℝ × ℝ → ℂ) =ᵐ[ν₂] (fun p ↦
+        hFourier p.1 * (phase p.1 * star (phase p.2) - 1) /
+          (2 * (Real.pi : ℂ) * Complex.I * (p.1 - p.2 : ℝ))) ∧
+      (φF).comp ((Ch * (V * E * U - E)).comp φFi) = (integralKernelOperator volume k).val := by
+  intro phase hFourier
+  have hphase : phase.HasTemperateGrowth := sLocal_unregularizedPhase_hasTemperateGrowth χ
+  have hUnit (ξ : ℝ) : ‖phase ξ‖ = 1 :=
+    sLocalRhoFactor_norm_criticalLine χ _ (by
+      norm_num [sLocalRadialThetaCriticalParameter, Complex.sub_re, Complex.mul_re])
+  have hStar (ξ : ℝ) : phase ξ * star (phase ξ) = 1 := by
+    simpa [Complex.normSq_eq_norm_sq, hUnit ξ] using Complex.mul_conj (phase ξ)
+  let g : 𝓢(ℝ, ℂ) := 𝓕⁻ (SchwartzMap.smulLeftCLM ℂ phase hFourier)
+  have hg (ξ : ℝ) : (𝓕 g : 𝓢(ℝ, ℂ)) ξ = phase ξ * hFourier ξ := by
+    change 𝓕 (𝓕⁻ (SchwartzMap.smulLeftCLM ℂ phase hFourier)) ξ = _
+    rw [FourierTransform.fourier_fourierInv_eq (F := 𝓢(ℝ, ℂ)),
+      SchwartzMap.smulLeftCLM_apply_apply hphase, smul_eq_mul]
+  obtain ⟨Cg, hCgF, hCg⟩ := exists_flatSchwartzConvolution_ae g
+  obtain ⟨C₀, hC₀F, hC₀⟩ := exists_flatSchwartzConvolution_ae h
+  have hCeq : Ch = C₀ := by
+    exact ContinuousLinearMap.ext fun v ↦ Lp.ext ((hCh v).trans (hC₀ v).symm)
+  have hChF : FlatL2FourierMultiplierRep Ch hFourier := hCeq.symm ▸ hC₀F
+  have hUF : FlatL2FourierMultiplierRep U (fun ξ ↦ star (phase ξ)) := hU
+  have hCgRep : FlatL2FourierMultiplierRep Cg (𝓕 g : 𝓢(ℝ, ℂ)) := hCgF
+  have hCU : Cg * U = Ch := by
+    apply FlatL2FourierMultiplierRep.eq_operator _ hChF
+    refine (hCgRep.mul hUF).congr_symbol (ae_of_all _ fun ξ ↦ ?_)
+    change (𝓕 g : 𝓢(ℝ, ℂ)) ξ * star (phase ξ) = hFourier ξ
+    rw [hg]
+    calc
+      phase ξ * hFourier ξ * star (phase ξ) =
+          hFourier ξ * (phase ξ * star (phase ξ)) := by ring
+      _ = hFourier ξ := by rw [hStar, mul_one]
+  have hCV : Ch * V = Cg := by rw [← hCU, mul_assoc, hUV, mul_one]
+  obtain ⟨hAg, hBg, hConjG⟩ := exists_flatSchwartz_halfline_commutator_fourierKernel g
+  obtain ⟨hAh, hBh, hConjH⟩ := exists_flatSchwartz_halfline_commutator_fourierKernel h
+  have hPhysicalG := integralKernelOperator_eq_flatSchwartz_halfline_commutator
+    g Cg E hCg _ hE hAg.coeFn_toLp
+  have hPhysicalH := integralKernelOperator_eq_flatSchwartz_halfline_commutator
+    h Ch E hCh _ hE hAh.coeFn_toLp
+  rw [hPhysicalG] at hConjG
+  rw [hPhysicalH] at hConjH
+  let Qg (p : ℝ × ℝ) : ℂ := ((𝓕 g : 𝓢(ℝ, ℂ)) p.1 - (𝓕 g : 𝓢(ℝ, ℂ)) p.2) /
+    (2 * (Real.pi : ℂ) * Complex.I * (p.1 - p.2 : ℝ))
+  let Qh (p : ℝ × ℝ) : ℂ := (hFourier p.1 - hFourier p.2) /
+    (2 * (Real.pi : ℂ) * Complex.I * (p.1 - p.2 : ℝ))
+  let R (p : ℝ × ℝ) : ℂ := Qg p * star (phase p.2) - Qh p
+  have hM : MemLp (fun p : ℝ × ℝ ↦ star (phase p.2)) ∞ ν₂ := by
+    refine memLp_top_of_bound ?_ 1 (ae_of_all _ fun p ↦ ?_)
+    · exact (Complex.continuous_conj.comp (hphase.1.continuous.comp continuous_snd)).aestronglyMeasurable
+    · simpa only [norm_star, hUnit] using (le_refl (1 : ℝ))
+  have hR : MemLp R 2 ν₂ := (MemLp.fun_mul hBg hM).sub hBh
+  have hSimplify (p : ℝ × ℝ) :
+      R p = hFourier p.1 * (phase p.1 * star (phase p.2) - 1) /
+        (2 * (Real.pi : ℂ) * Complex.I * (p.1 - p.2 : ℝ)) := by
+    dsimp only [R, Qg, Qh]
+    rw [hg, hg, div_mul_eq_mul_div, ← sub_div]
+    congr 1
+    calc
+      _ = hFourier p.1 * (phase p.1 * star (phase p.2) - 1) +
+          hFourier p.2 * (1 - phase p.2 * star (phase p.2)) := by ring
+      _ = _ := by rw [hStar, sub_self, mul_zero, add_zero]
+  let k := hR.toLp R
+  refine ⟨k, hR.coeFn_toLp.trans (ae_of_all _ hSimplify), ?_⟩
+  have hRep (v : FlatL2) : (((φF).comp (U.comp φFi)) v : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (phase ξ) * v ξ := by
+    change (F₂ (U ((F₂).symm v)) : ℝ → ℂ) =ᵐ[volume] _
+    simpa only [(F₂).apply_symm_apply] using hUF ((F₂).symm v)
+  have hk : (k : ℝ × ℝ → ℂ) =ᵐ[ν₂] fun p ↦
+      hBg.toLp Qg p * star (phase p.2) - hBh.toLp Qh p := by
+    filter_upwards [hR.coeFn_toLp, hBg.coeFn_toLp, hBh.coeFn_toLp] with p hr hg' hh'
+    rw [show k p = R p from hr, show hBg.toLp Qg p = Qg p from hg',
+      show hBh.toLp Qh p = Qh p from hh']
+  rw [flatPhase_relative_eq_commutators Cg Ch E U V hCU hCV, flatFourier_conj_mul_sub]
+  change (φF).comp ((Cg * E - E * Cg).comp φFi) = _ at hConjG
+  change (φF).comp ((Ch * E - E * Ch).comp φFi) = _ at hConjH
+  rw [hConjG, hConjH]
+  exact integralKernelOperator_comp_multiplier_sub _ _ _ _ _ hRep hk
+
+end RelativeFourierKernel
+
 /-- Paper: Theorem 12.4.1.1, Steps II–III, pp. 515–519.
 Reconstruction: In the principal flat phase model, remove the normalized
 half-line exponential from the conjugated projection. The centered relative
@@ -1647,6 +1780,404 @@ theorem exists_sLocalFullPW_upperCutoff_trace_eq_flatPhase_orderZero
     exact hComp.trans hNG.symm
 
 end ActualUpperPhaseChart
+
+section ExhaustFourierObservation
+
+local notation "F₂L" => (Lp.fourierTransformₗᵢ ℝ ℂ).toLinearIsometry.toContinuousLinearMap
+local notation "F₂InvL" => (Lp.fourierTransformₗᵢ ℝ ℂ).symm.toLinearIsometry.toContinuousLinearMap
+local notation "ν₂" => Measure.prod (volume : Measure ℝ) volume
+
+private def observationFrequencyInterval (n : ℕ) : Set ℝ := Icc (-(n : ℝ)) n
+
+private theorem eventually_mem_observationFrequencyInterval (x : ℝ) :
+    ∀ᶠ n : ℕ in atTop, x ∈ observationFrequencyInterval n := by
+  obtain ⟨N, hN⟩ := exists_nat_ge |x|
+  filter_upwards [eventually_ge_atTop N] with n hn
+  exact abs_le.mp (hN.trans (Nat.cast_le.mpr hn))
+
+private theorem tendsto_frequencyIntervalProjection_strong (v : FlatL2) :
+    Tendsto (fun n : ℕ ↦
+      l2IndicatorMultiplier volume (observationFrequencyInterval n) measurableSet_Icc v)
+      atTop (𝓝 v) := by
+  let J := observationFrequencyInterval
+  let P (n : ℕ) := l2IndicatorMultiplier volume (J n) measurableSet_Icc
+  let d (n : ℕ) (x : ℝ) : ℂ := (J n).indicator (v : ℝ → ℂ) x - v x
+  have hSq : Integrable (fun x : ℝ ↦ ‖v x‖ ^ 2) :=
+    (memLp_two_iff_integrable_sq_norm (Lp.aestronglyMeasurable v)).mp (Lp.memLp v)
+  have hMeas (n : ℕ) : AEStronglyMeasurable (fun x ↦ ‖d n x‖ ^ 2) volume :=
+    (((Lp.aestronglyMeasurable v).indicator measurableSet_Icc).sub
+      (Lp.aestronglyMeasurable v)).norm.pow 2
+  have hBound (n : ℕ) : ∀ᵐ x ∂volume, ‖‖d n x‖ ^ 2‖ ≤ ‖v x‖ ^ 2 := by
+    refine ae_of_all _ fun x ↦ ?_
+    by_cases hx : x ∈ J n <;> simp [d, hx, Real.norm_of_nonneg (sq_nonneg _)]
+  have hPt : ∀ᵐ x ∂volume, Tendsto (fun n ↦ ‖d n x‖ ^ 2) atTop (𝓝 0) := by
+    refine ae_of_all _ fun x ↦ tendsto_const_nhds.congr' ?_
+    filter_upwards [eventually_mem_observationFrequencyInterval x] with n hn
+    simp [d, hn, J]
+  have hInt : Tendsto (fun n ↦ ∫ x, ‖d n x‖ ^ 2) atTop (𝓝 0) := by
+    simpa only [integral_zero] using tendsto_integral_of_dominated_convergence
+      (fun x ↦ ‖v x‖ ^ 2) (f := fun _ ↦ (0 : ℝ)) hMeas hSq hBound hPt
+  have hEq (n : ℕ) : ‖P n v - v‖ ^ 2 = ∫ x, ‖d n x‖ ^ 2 := by
+    rw [@InnerProductSpace.norm_sq_eq_re_inner ℂ, L2.inner_def]
+    simp_rw [inner_self_eq_norm_sq_to_K]
+    norm_cast
+    apply integral_congr_ae
+    filter_upwards [Lp.coeFn_sub (P n v) v, l2IndicatorMultiplier_ae volume (J n) measurableSet_Icc v]
+      with x hsub hx
+    change (P n v - v) x = P n v x - v x at hsub
+    rw [hsub, hx]
+  have hSqrt := (Real.continuous_sqrt.tendsto 0).comp hInt
+  rw [Real.sqrt_zero] at hSqrt
+  apply tendsto_iff_norm_sub_tendsto_zero.mpr
+  exact hSqrt.congr fun n ↦ by
+    change Real.sqrt (∫ x, ‖d n x‖ ^ 2) = ‖P n v - v‖
+    rw [← hEq n, Real.sqrt_sq (norm_nonneg _)]
+
+private theorem tendsto_integral_observationFrequencyInterval {w : ℝ × ℝ → ℂ}
+    (hw : Integrable w ν₂) :
+    Tendsto (fun n : ℕ ↦ ∫ p,
+      (observationFrequencyInterval n).indicator (fun _ ↦ (1 : ℂ)) p.1 * w p ∂ν₂)
+      atTop (𝓝 (∫ p, w p ∂ν₂)) := by
+  let J := observationFrequencyInterval
+  apply tendsto_integral_of_dominated_convergence (fun p ↦ ‖w p‖)
+  · intro n
+    exact (((measurable_const.indicator (show MeasurableSet (J n) from measurableSet_Icc)).comp
+      measurable_fst).aestronglyMeasurable).mul hw.aestronglyMeasurable
+  · exact hw.norm
+  · intro n
+    refine ae_of_all _ fun p ↦ ?_
+    by_cases hp : p.1 ∈ J n <;> simp [J, hp]
+  · refine ae_of_all _ fun p ↦ tendsto_const_nhds.congr' ?_
+    filter_upwards [eventually_mem_observationFrequencyInterval p.1] with n hp
+    rw [indicator_of_mem hp, one_mul]
+
+set_option maxHeartbeats 900000 in
+/-- Removing the frequency cutoff in the observed Fourier kernel trace is
+valid whenever its scalar pairing is absolutely integrable. -/
+theorem hilbertTrace_eq_integral_fourier_observation_of_integrable
+    {I : Set ℝ} (hI : MeasurableSet I) (hIf : (volume : Measure ℝ) I ≠ ⊤)
+    (D : nuclearEndomorphisms FlatL2) (k : PlaneL2)
+    (hk : (F₂L).comp (D.val.comp F₂InvL) = (integralKernelOperator volume k).val) :
+    let q (w : ℝ) := ∫ x in I, Complex.exp ((↑(-2 * Real.pi * x * w) : ℂ) * Complex.I)
+    let w (p : ℝ × ℝ) := q (p.1 - p.2) * k p.swap
+    let P := l2IndicatorMultiplier volume I hI
+    Integrable w ν₂ →
+      hilbertTrace ⟨P * D.val, mul_mem_nuclearEndomorphisms_left P D⟩ = ∫ p, w p ∂ν₂ := by
+  intro q w P hw
+  let J := observationFrequencyInterval
+  let B : nuclearEndomorphisms FlatL2 := leftNuclear P D
+  let C := leftNuclear F₂L (rightNuclear B F₂InvL)
+  have hInv : F₂InvL * F₂L = (1 : FlatOp) := by
+    apply ContinuousLinearMap.ext
+    intro v
+    exact (F₂).symm_apply_apply v
+  have hTr : hilbertTrace C = hilbertTrace B := by
+    have hCyc : hilbertTrace C = hilbertTrace (rightNuclear (rightNuclear B F₂InvL) F₂L) :=
+      spectralRestriction_cyclic F₂L (rightNuclear B F₂InvL)
+    refine hCyc.trans (congrArg hilbertTrace ?_)
+    apply Subtype.ext
+    change (B.val * F₂InvL) * F₂L = B.val
+    rw [mul_assoc, hInv, mul_one]
+  have hStage (n : ℕ) :
+      hilbertTrace (leftNuclear (l2IndicatorMultiplier volume (J n) measurableSet_Icc) C) =
+        ∫ p, (J n).indicator (fun _ ↦ (1 : ℂ)) p.1 * w p ∂ν₂ := by
+    have hJf : (volume : Measure ℝ) (J n) ≠ ⊤ := by simp [J, observationFrequencyInterval]
+    obtain ⟨N, hN, hTraceN⟩ :=
+      exists_hilbertTrace_frequencyCutoff_indicator hI hIf
+        (show MeasurableSet (J n) from measurableSet_Icc) hJf k
+    have hEq : N = leftNuclear (l2IndicatorMultiplier volume (J n) measurableSet_Icc) C := by
+      apply Subtype.ext
+      rw [hN]
+      change _ = _ * (F₂L * ((P * D.val) * F₂InvL))
+      have hk' : F₂L * (D.val * F₂InvL) = (integralKernelOperator volume k).val := hk
+      rw [← hk']
+      simp only [mul_assoc]
+      rw [← mul_assoc F₂InvL F₂L, hInv, one_mul]
+    rw [← hEq, hTraceN]
+    apply integral_congr_ae (ae_of_all _ fun p ↦ ?_)
+    simp only [cutConvKernel, w, q, mul_assoc]
+  have hLimTrace := tendsto_hilbertTrace_mul_nuclear_of_strong_id C
+    (fun n ↦ l2IndicatorMultiplier volume (J n) measurableSet_Icc)
+    tendsto_frequencyIntervalProjection_strong
+  have hLimScalar := tendsto_integral_observationFrequencyInterval hw
+  have hLimTrace' : Tendsto (fun n : ℕ ↦ ∫ p,
+      (J n).indicator (fun _ ↦ (1 : ℂ)) p.1 * w p ∂ν₂)
+      atTop (𝓝 (hilbertTrace C)) := hLimTrace.congr hStage
+  exact hTr.symm.trans (tendsto_nhds_unique hLimTrace' hLimScalar)
+
+set_option maxHeartbeats 600000 in
+/-- The finite physical observation of the centered relative phase is the
+Fourier pairing of its divided difference with the interval Fourier symbol. -/
+theorem hilbertTrace_sLocal_unregularizedPhase_interval_of_integrable
+    (χ : PontryaginDual Jₛ) (h : 𝓢(ℝ, ℂ)) (Ch E U V : FlatOp)
+    (hCh : ∀ v : FlatL2, (Ch v : ℝ → ℂ) =ᵐ[volume] fun x ↦ ∫ y, h (x - y) * v y)
+    (hE : ∀ v : FlatL2, (E v : ℝ → ℂ) =ᵐ[volume]
+      fun x ↦ (((if 0 ≤ x then 1 else 0) : ℝ) : ℂ) * v x)
+    (hU : ∀ v : FlatL2, (F₂ (U v) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (Phase(χ) ξ) * F₂ v ξ)
+    (hUV : U * V = 1) (D : nuclearEndomorphisms FlatL2)
+    (hD : D.val = Ch * (V * E * U - E)) (a b : ℝ) :
+    let q (w : ℝ) := ∫ x in Icc a b, Complex.exp ((↑(-2 * Real.pi * x * w) : ℂ) * Complex.I)
+    let R (p : ℝ × ℝ) : ℂ := (𝓕 h : 𝓢(ℝ, ℂ)) p.1 *
+      (Phase(χ) p.1 * star (Phase(χ) p.2) - 1) /
+        (2 * (Real.pi : ℂ) * Complex.I * (p.1 - p.2 : ℝ))
+    let P := l2IndicatorMultiplier volume (Icc a b) measurableSet_Icc
+    Integrable (fun p ↦ q (p.1 - p.2) * R p.swap) ν₂ →
+      hilbertTrace ⟨P * D.val, mul_mem_nuclearEndomorphisms_left P D⟩ =
+        ∫ p, q (p.1 - p.2) * R p.swap ∂ν₂ := by
+  intro q R P hAbs
+  obtain ⟨k, hk, hOperator⟩ :=
+    exists_sLocal_unregularizedPhase_fourierKernel χ h Ch E U V hCh hE hU hUV
+  rw [← hD] at hOperator
+  have hSwap := (Measure.measurePreserving_swap (μ := (volume : Measure ℝ))
+    (ν := (volume : Measure ℝ))).quasiMeasurePreserving.ae_eq_comp hk
+  have hAE : (fun p : ℝ × ℝ ↦ q (p.1 - p.2) * k p.swap) =ᵐ[ν₂]
+      fun p ↦ q (p.1 - p.2) * R p.swap := by
+    exact hSwap.mono fun p hp ↦ congrArg (q (p.1 - p.2) * ·) hp
+  have hInt : Integrable (fun p : ℝ × ℝ ↦ q (p.1 - p.2) * k p.swap) ν₂ :=
+    hAbs.congr hAE.symm
+  have hIf : (volume : Measure ℝ) (Icc a b) ≠ ⊤ := by simp
+  exact (hilbertTrace_eq_integral_fourier_observation_of_integrable
+    measurableSet_Icc hIf D k hOperator hInt).trans (integral_congr_ae hAE)
+
+private theorem intervalFourierObservation_bounds (a b : ℝ) (hab : a ≤ b) :
+    let q (w : ℝ) := ∫ x in Icc a b, Complex.exp ((↑(-2 * Real.pi * x * w) : ℂ) * Complex.I)
+    Continuous q ∧ (∀ w, ‖q w‖ ≤ b - a) ∧ (∀ w, w ≠ 0 → ‖q w‖ ≤ 2 / |w|) := by
+  intro q
+  let ρ : ℝ → ℂ := (Icc a b).indicator (fun _ ↦ (1 : ℂ))
+  have hρ : Integrable ρ := by
+    apply IntegrableOn.integrable_indicator _ measurableSet_Icc
+    exact integrableOn_const (by simp)
+  have hFourier : 𝓕 ρ = q := by
+    funext w
+    rw [Real.fourier_real_eq_integral_exp_smul]
+    change _ = ∫ x in Icc a b, Complex.exp ((↑(-2 * Real.pi * x * w) : ℂ) * Complex.I)
+    rw [← integral_indicator measurableSet_Icc]
+    apply integral_congr_ae (ae_of_all _ fun x ↦ ?_)
+    by_cases hx : x ∈ Icc a b <;> simp [ρ, hx, smul_eq_mul]
+  have hUnit (r : ℝ) : ‖Complex.exp ((r : ℂ) * Complex.I)‖ = 1 := by
+    simp [Complex.norm_exp, Complex.mul_re]
+  refine ⟨?_, ?_, ?_⟩
+  · rw [← hFourier]
+    exact VectorFourier.fourierIntegral_continuous Real.continuous_fourierChar
+      (innerSL ℝ).continuous₂ hρ
+  · intro w
+    calc
+      ‖q w‖ ≤ ∫ x in Icc a b, ‖Complex.exp ((↑(-2 * Real.pi * x * w) : ℂ) * Complex.I)‖ :=
+        norm_integral_le_integral_norm _
+      _ = _ := by
+        simp_rw [hUnit]
+        simp [measureReal_def, Real.volume_Icc, ENNReal.toReal_ofReal (sub_nonneg.mpr hab)]
+  · intro w hw
+    let c : ℂ := (↑(-2 * Real.pi * w) : ℂ) * Complex.I
+    have hcNorm : ‖c‖ = 2 * Real.pi * |w| := by
+      simp [c, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg Real.pi_pos.le]
+    have hcLower : |w| ≤ ‖c‖ := by
+      rw [hcNorm]
+      have hp : (1 : ℝ) ≤ 2 * Real.pi := by linarith [Real.pi_gt_three]
+      simpa only [one_mul] using mul_le_mul_of_nonneg_right hp (abs_nonneg w)
+    have hc : c ≠ 0 := by
+      have hh := (abs_pos.mpr hw).trans_le hcLower
+      exact norm_pos_iff.mp hh
+    have hExp (x : ℝ) :
+        Complex.exp ((↑(-2 * Real.pi * x * w) : ℂ) * Complex.I) = Complex.exp (c * x) := by
+      congr 1
+      dsimp [c]
+      push_cast
+      ring
+    have hUnit' (x : ℝ) : ‖Complex.exp (c * x)‖ = 1 := by rw [← hExp, hUnit]
+    calc
+      ‖q w‖ = ‖(Complex.exp (c * b) - Complex.exp (c * a)) / c‖ := by
+        dsimp only [q]
+        simp_rw [hExp]
+        rw [integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le hab,
+          integral_exp_mul_complex hc]
+      _ ≤ 2 / ‖c‖ := by
+        rw [norm_div]
+        gcongr
+        simpa [hUnit', one_add_one_eq_two] using norm_sub_le (Complex.exp (c * b)) (Complex.exp (c * a))
+      _ ≤ 2 / |w| := div_le_div_of_nonneg_left (by positivity) (abs_pos.mpr hw) hcLower
+
+private theorem phase_local_lipschitz
+    {p : ℝ → ℂ} (ht : p.HasTemperateGrowth) :
+    ∃ (N : ℕ) (C : ℝ), 0 ≤ C ∧ ∀ x y : ℝ, ‖y - x‖ ≤ 1 →
+      ‖p x - p y‖ ≤ C * (1 + x ^ 2) ^ N * ‖y - x‖ := by
+  obtain ⟨N, C, hC, hbound⟩ := ht.norm_iteratedFDeriv_le_uniform 1
+  have hD (x : ℝ) : ‖deriv p x‖ ≤ C * (1 + ‖x‖) ^ N := by
+    rw [norm_deriv_eq_norm_fderiv, ← norm_iteratedFDeriv_one]
+    exact hbound 1 le_rfl x
+  refine ⟨N, C * 3 ^ N, by positivity, ?_⟩
+  intro x y hxy
+  have hdom (z : ℝ) (hz : z ∈ Icc (x - 1) (x + 1)) : 1 + ‖z‖ ≤ 3 * (1 + x ^ 2) := by
+    have hz' : ‖z - x‖ ≤ 1 := by
+      rw [Real.norm_eq_abs, abs_le]
+      exact ⟨by linarith [hz.1], by linarith [hz.2]⟩
+    have hz'' : ‖z‖ ≤ 1 + ‖x‖ := calc
+      ‖z‖ = ‖z - x + x‖ := by rw [sub_add_cancel]
+      _ ≤ ‖z - x‖ + ‖x‖ := norm_add_le _ _
+      _ ≤ _ := add_le_add_left hz' _
+    have hxabs : ‖x‖ ≤ 1 + x ^ 2 := by
+      rw [Real.norm_eq_abs, abs_le]
+      constructor
+      · nlinarith [sq_nonneg (x + 1 / 2)]
+      · nlinarith [sq_nonneg (x - 1 / 2)]
+    linarith [sq_nonneg x]
+  have hdb (z : ℝ) (hz : z ∈ Icc (x - 1) (x + 1)) :
+      ‖deriv p z‖ ≤ C * 3 ^ N * (1 + x ^ 2) ^ N := calc
+    _ ≤ C * (1 + ‖z‖) ^ N := hD z
+    _ ≤ C * (3 * (1 + x ^ 2)) ^ N := by gcongr; exact hdom z hz
+    _ = _ := by rw [mul_pow, mul_assoc]
+  have hx : x ∈ Icc (x - 1) (x + 1) := ⟨by linarith, by linarith⟩
+  have hy : y ∈ Icc (x - 1) (x + 1) := by
+    rw [Real.norm_eq_abs, abs_le] at hxy
+    exact ⟨by linarith [hxy.1], by linarith [hxy.2]⟩
+  rw [norm_sub_rev (p x) (p y)]
+  exact Convex.norm_image_sub_le_of_norm_deriv_le
+    (fun z _ ↦ ht.1.differentiable (by simp) z) hdb (convex_Icc _ _) hx hy
+
+private theorem phase_observation_bound
+    {p q : ℝ → ℂ} {N : ℕ} {C Cq : ℝ}
+    (hC : 0 ≤ C) (hCq : 0 ≤ Cq)
+    (hp : ∀ x, ‖p x‖ = 1)
+    (hlocal : ∀ x y : ℝ, ‖y - x‖ ≤ 1 →
+      ‖p x - p y‖ ≤ C * (1 + x ^ 2) ^ N * ‖y - x‖)
+    (hq0 : ∀ t, ‖q t‖ ≤ Cq)
+    (hq1 : ∀ t, 1 ≤ ‖t‖ → ‖q t‖ ≤ Cq / ‖t‖)
+    (x y : ℝ) :
+    ‖(p x * star (p y) - 1) / ((x - y : ℝ) : ℂ) * q (y - x)‖ ≤
+      (Cq * (2 * C + 4)) * (1 + x ^ 2) ^ N * (1 + (y - x) ^ 2)⁻¹ := by
+  have hStar : p y * star (p y) = 1 := by
+    simpa [Complex.normSq_eq_norm_sq, hp y] using Complex.mul_conj (p y)
+  have hn : ‖p x * star (p y) - 1‖ = ‖p x - p y‖ := by
+    rw [← hStar, ← sub_mul, norm_mul, norm_star, hp y, mul_one]
+  have hd : ‖((x - y : ℝ) : ℂ)‖ = ‖y - x‖ := by
+    rw [Complex.norm_real, norm_sub_rev]
+  rw [norm_mul, norm_div, hn, hd]
+  set v : ℝ := ‖y - x‖ with hv
+  set g : ℝ := (1 + x ^ 2) ^ N with hg
+  have hg1 : 1 ≤ g := one_le_pow₀ (by linarith [sq_nonneg x])
+  have hvg : v ^ 2 = (y - x) ^ 2 := by rw [hv, Real.norm_eq_abs, sq_abs]
+  have hv0 : 0 ≤ v := norm_nonneg _
+  rw [← hvg, ← div_eq_mul_inv]
+  by_cases hvz : v = 0
+  · rw [hvz, div_zero, zero_mul]
+    positivity
+  have hvp : 0 < v := lt_of_le_of_ne hv0 (Ne.symm hvz)
+  have hweight : 0 < 1 + v ^ 2 := by positivity
+  by_cases hv1 : v ≤ 1
+  · have hsmall : ‖p x - p y‖ / v ≤ C * g :=
+      (div_le_iff₀ hvp).2 (hlocal x y (by simpa only [← hv] using hv1))
+    have hsq : 1 + v ^ 2 ≤ 2 := by nlinarith
+    calc
+      _ ≤ C * g * Cq := mul_le_mul hsmall (hq0 _) (norm_nonneg _) (by positivity)
+      _ ≤ _ := (le_div_iff₀ hweight).2 <| calc
+        _ ≤ (C * g * Cq) * 2 := mul_le_mul_of_nonneg_left hsq (by positivity)
+        _ ≤ Cq * (2 * C + 4) * g := by nlinarith [mul_nonneg hCq (show 0 ≤ g by positivity)]
+  · have hv1' : 1 ≤ v := le_of_lt (lt_of_not_ge hv1)
+    have hphase : ‖p x - p y‖ ≤ 2 := by simpa [hp, one_add_one_eq_two] using norm_sub_le (p x) (p y)
+    have hsq : 1 + v ^ 2 ≤ 2 * v ^ 2 := by nlinarith
+    calc
+      _ ≤ (2 / v) * (Cq / v) := by
+        exact mul_le_mul (div_le_div_of_nonneg_right hphase hv0) (hq1 _ hv1')
+          (norm_nonneg _) (by positivity)
+      _ = (2 * Cq) / v ^ 2 := by ring
+      _ ≤ _ := by
+        apply (div_le_div_iff₀ (by positivity) hweight).2
+        calc
+          _ ≤ (2 * Cq) * (2 * v ^ 2) := mul_le_mul_of_nonneg_left hsq (by positivity)
+          _ = (4 * Cq) * v ^ 2 := by ring
+          _ ≤ _ := by
+            refine mul_le_mul_of_nonneg_right ?_ (sq_nonneg v)
+            calc
+              4 * Cq ≤ Cq * (2 * C + 4) := by nlinarith [mul_nonneg hC hCq]
+              _ ≤ Cq * (2 * C + 4) * g := le_mul_of_one_le_right (by positivity) hg1
+
+private theorem integrable_phase_observation_scalar
+    (h : 𝓢(ℝ, ℂ)) {p q : ℝ → ℂ}
+    (ht : p.HasTemperateGrowth) (hp : ∀ x, ‖p x‖ = 1)
+    (hq : Continuous q) {Cq : ℝ} (hCq : 0 ≤ Cq)
+    (hq0 : ∀ t, ‖q t‖ ≤ Cq)
+    (hq1 : ∀ t, 1 ≤ ‖t‖ → ‖q t‖ ≤ Cq / ‖t‖) (α : ℂ) :
+    Integrable (fun z : ℝ × ℝ =>
+      h z.1 * (p z.1 * star (p z.2) - 1) / (α * ((z.1 - z.2 : ℝ) : ℂ)) *
+        q (z.2 - z.1)) ((volume : Measure ℝ).prod volume) := by
+  obtain ⟨N, C, hC, hlocal⟩ := phase_local_lipschitz ht
+  have hg : (fun x : ℝ ↦ (1 + x ^ 2) ^ N).HasTemperateGrowth :=
+    ((Function.HasTemperateGrowth.const (E := ℝ) (1 : ℝ)).add
+      ((Function.HasTemperateGrowth.id' (E := ℝ)).pow 2)).pow N
+  have hi : Integrable (fun x : ℝ ↦ (1 + x ^ 2) ^ N * ‖h x‖) := by
+    convert ((SchwartzMap.smulLeftCLM ℂ (fun x : ℝ ↦ (1 + x ^ 2) ^ N) h).integrable
+      (μ := volume)).norm using 1
+    ext x
+    rw [SchwartzMap.smulLeftCLM_apply_apply hg, norm_smul, Real.norm_of_nonneg (by positivity)]
+  have hm := (measurePreserving_prod_sub (volume : Measure ℝ) volume)
+    |>.integrable_comp_of_integrable (hi.mul_prod integrable_inv_one_add_sq)
+  have hmaj := hm.const_mul ((Cq * (2 * C + 4)) / ‖α‖)
+  apply hmaj.mono
+  · have hp' := ht.1.continuous
+    exact (show Measurable (fun z : ℝ × ℝ =>
+      h z.1 * (p z.1 * star (p z.2) - 1) / (α * ((z.1 - z.2 : ℝ) : ℂ)) *
+        q (z.2 - z.1)) by fun_prop).aestronglyMeasurable
+  · filter_upwards with z
+    have hb := phase_observation_bound hC hCq hp hlocal hq0 hq1 z.1 z.2
+    simp only [norm_mul, norm_div] at hb
+    change _ ≤ ‖(Cq * (2 * C + 4) / ‖α‖) *
+      (((1 + z.1 ^ 2) ^ N * ‖h z.1‖) * (1 + (z.2 - z.1) ^ 2)⁻¹)‖
+    rw [Real.norm_of_nonneg (by positivity)]
+    calc
+      _ = ((‖p z.1 * star (p z.2) - 1‖ /
+          ‖((z.1 - z.2 : ℝ) : ℂ)‖) * ‖q (z.2 - z.1)‖) *
+          (‖h z.1‖ / ‖α‖) := by
+        simp only [norm_mul, norm_div]
+        ring
+      _ ≤ ((Cq * (2 * C + 4)) * (1 + z.1 ^ 2) ^ N * (1 + (z.2 - z.1) ^ 2)⁻¹) *
+          (‖h z.1‖ / ‖α‖) := mul_le_mul_of_nonneg_right hb (by positivity)
+      _ = _ := by ring
+
+set_option maxHeartbeats 900000 in
+/-- The centered relative phase observed on a bounded physical interval has
+trace equal to the absolutely integrable Fourier pairing of its divided
+difference with the interval Fourier symbol. -/
+theorem hilbertTrace_sLocal_unregularizedPhase_interval
+    (χ : PontryaginDual Jₛ) (h : 𝓢(ℝ, ℂ)) (Ch E U V : FlatOp)
+    (hCh : ∀ v : FlatL2, (Ch v : ℝ → ℂ) =ᵐ[volume] fun x ↦ ∫ y, h (x - y) * v y)
+    (hE : ∀ v : FlatL2, (E v : ℝ → ℂ) =ᵐ[volume]
+      fun x ↦ (((if 0 ≤ x then 1 else 0) : ℝ) : ℂ) * v x)
+    (hU : ∀ v : FlatL2, (F₂ (U v) : ℝ → ℂ) =ᵐ[volume]
+      fun ξ ↦ star (Phase(χ) ξ) * F₂ v ξ)
+    (hUV : U * V = 1) (D : nuclearEndomorphisms FlatL2)
+    (hD : D.val = Ch * (V * E * U - E)) (a b : ℝ) (hab : a ≤ b) :
+    let q (w : ℝ) := ∫ x in Icc a b, Complex.exp ((↑(-2 * Real.pi * x * w) : ℂ) * Complex.I)
+    let R (p : ℝ × ℝ) : ℂ := (𝓕 h : 𝓢(ℝ, ℂ)) p.1 *
+      (Phase(χ) p.1 * star (Phase(χ) p.2) - 1) /
+        (2 * (Real.pi : ℂ) * Complex.I * (p.1 - p.2 : ℝ))
+    let P := l2IndicatorMultiplier volume (Icc a b) measurableSet_Icc
+    hilbertTrace ⟨P * D.val, mul_mem_nuclearEndomorphisms_left P D⟩ =
+      ∫ p, q (p.1 - p.2) * R p.swap ∂ν₂ := by
+  intro q R P
+  let phase := Phase(χ)
+  have ht : phase.HasTemperateGrowth := sLocal_unregularizedPhase_hasTemperateGrowth χ
+  have hp (ξ : ℝ) : ‖phase ξ‖ = 1 :=
+    sLocalRhoFactor_norm_criticalLine χ _ (by
+      norm_num [sLocalRadialThetaCriticalParameter, Complex.sub_re, Complex.mul_re])
+  obtain ⟨hCont, hUniform, hDecay⟩ := intervalFourierObservation_bounds a b hab
+  let C := max (b - a) 2
+  have hC : 0 ≤ C := (by norm_num : (0 : ℝ) ≤ 2).trans (le_max_right _ _)
+  have hBound (t : ℝ) : ‖q t‖ ≤ C := (hUniform t).trans (le_max_left _ _)
+  have hTail (t : ℝ) (ht : 1 ≤ ‖t‖) : ‖q t‖ ≤ C / ‖t‖ := by
+    rw [Real.norm_eq_abs] at ht ⊢
+    have hne : t ≠ 0 := abs_pos.mp ((by norm_num : (0 : ℝ) < 1).trans_le ht)
+    exact (hDecay t hne).trans (div_le_div_of_nonneg_right (le_max_right _ _) (abs_nonneg t))
+  have hInt : Integrable (fun p : ℝ × ℝ ↦ R p * q (p.2 - p.1)) ν₂ :=
+    integrable_phase_observation_scalar (𝓕 h : 𝓢(ℝ, ℂ)) ht hp hCont hC hBound hTail
+      (2 * (Real.pi : ℂ) * Complex.I)
+  have hSwap := Measure.measurePreserving_swap (μ := (volume : Measure ℝ))
+    (ν := (volume : Measure ℝ))
+  have hAbs : Integrable (fun p : ℝ × ℝ ↦ q (p.1 - p.2) * R p.swap) ν₂ :=
+    (hSwap.integrable_comp_of_integrable hInt).congr (ae_of_all _ fun p ↦ mul_comm _ _)
+  exact hilbertTrace_sLocal_unregularizedPhase_interval_of_integrable χ h Ch E U V hCh hE hU hUV D hD a b hAbs
+
+end ExhaustFourierObservation
 
 end IntrinsicPhaseOperatorTrace
 

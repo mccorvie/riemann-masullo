@@ -1,6 +1,7 @@
 module
 
 public import Mathlib.Analysis.Distribution.SchwartzSpace.Fourier
+public import Mathlib.Analysis.Fourier.LpSpace
 public import RiemannMasullo.AppC_LCTVS.Sec3b_HilbertSchmidtProduct
 public import RiemannMasullo.Ch12_TraceGeometric.Sec4_CriticalLineFourierPhase
 import Mathlib.MeasureTheory.Group.Integral
@@ -14,6 +15,7 @@ import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
 import RiemannMasullo.Ch05_ThetaZSpaces.Sec4
+import RiemannMasullo.ForMathlib.Analysis.Fourier.Integrable
 
 /-! # Regularized intrinsic phase crossings in the centered log coordinate -/
 
@@ -574,6 +576,37 @@ private theorem integral_signedCrossing_translate_cexp (r : ℝ) (c : ℂ) (hc :
       ← intervalIntegral.integral_of_le (neg_nonneg.mpr hr), integral_exp_mul_complex hc]
     simp
 
+set_option maxHeartbeats 600000 in
+private theorem integrable_signedHalflineCrossing_schwartz (g : 𝓢(ℝ, ℂ)) :
+    Integrable (fun p : ℝ × ℝ ↦ g (p.1 - p.2) * (signedCrossing p : ℂ))
+      ((volume : Measure ℝ).prod volume) := by
+  let K (p : ℝ × ℝ) : ℂ := g (p.1 - p.2) * (signedCrossing p : ℂ)
+  have hK : AEStronglyMeasurable K ((volume : Measure ℝ).prod volume) :=
+    ((g.continuous.measurable.comp (measurable_fst.sub measurable_snd)).mul
+      (Complex.measurable_ofReal.comp measurable_signedCrossing)).aestronglyMeasurable
+  let hAdd := measurePreserving_add_prod (volume : Measure ℝ) volume
+  apply (hAdd.integrable_comp hK).mp
+  apply (integrable_norm_iff (hK.comp_measurePreserving hAdd)).mp
+  let J (p : ℝ × ℝ) : ℝ := ‖g p.1‖ * signedCrossing (p.1 + p.2, p.2) ^ 2
+  have hJmeas : AEStronglyMeasurable J ((volume : Measure ℝ).prod volume) :=
+    (g.continuous.norm.measurable.comp measurable_fst).aestronglyMeasurable.mul
+      ((measurable_signedCrossing.comp ((measurable_fst.add measurable_snd).prodMk
+        measurable_snd)).aestronglyMeasurable.pow 2)
+  have hJ : Integrable J ((volume : Measure ℝ).prod volume) := by
+    refine (integrable_prod_iff hJmeas).2 ⟨?_, ?_⟩
+    · exact ae_of_all _ fun r ↦ (integrable_sq_signedCrossing_translate r).1.const_mul ‖g r‖
+    · have hNorm (r : ℝ) : (∫ y : ℝ, ‖J (r, y)‖) = ‖g r‖ * |r| := by
+        simp_rw [show ∀ y : ℝ, ‖J (r, y)‖ = J (r, y) from
+          fun y ↦ Real.norm_of_nonneg (mul_nonneg (norm_nonneg _) (sq_nonneg _))]
+        change (∫ y : ℝ, ‖g r‖ * signedCrossing (r + y, y) ^ 2) = _
+        rw [integral_const_mul, (integrable_sq_signedCrossing_translate r).2]
+      simp_rw [hNorm]
+      simpa only [Real.norm_eq_abs, pow_one, mul_comm] using g.integrable_pow_mul volume 1
+  refine hJ.congr (ae_of_all _ fun ⟨r, y⟩ ↦ ?_)
+  have hCross : |signedCrossing (r + y, y)| = signedCrossing (r + y, y) ^ 2 := by
+    by_cases h₁ : 0 ≤ y <;> by_cases h₂ : 0 ≤ r + y <;> simp [signedCrossing, upperStep, h₁, h₂]
+  simp [J, K, Function.comp_apply, Complex.norm_real, Real.norm_eq_abs, hCross]
+
 /-- The mixed Fourier integral of the centered signed half-line crossing of a
 Schwartz convolution is its Fourier divided difference away from the diagonal.
 The output variable has negative sign and the input variable positive sign. -/
@@ -596,52 +629,26 @@ theorem integral_flatSchwartz_halfline_commutator_mixedFourier_of_ne
   let F (p : ℝ × ℝ) : ℂ := g (p.1 - p.2) * (signedCrossing p : ℂ) *
     Complex.exp (-α * (ξ * p.1 - η * p.2))
   let G (p : ℝ × ℝ) : ℂ := F (p.1 + p.2, p.2)
-  have hFmeas : AEStronglyMeasurable F ν :=
-    ((g.continuous.measurable.comp (measurable_fst.sub measurable_snd)).mul
-      (Complex.measurable_ofReal.comp measurable_signedCrossing)).aestronglyMeasurable.mul
-      ((show Continuous fun p : ℝ × ℝ ↦ Complex.exp (-α * (ξ * p.1 - η * p.2)) by
-        fun_prop).aestronglyMeasurable)
   let hAdd := measurePreserving_add_prod (volume : Measure ℝ) volume
-  let Maj (p : ℝ × ℝ) : ℝ := ‖g p.1‖ * signedCrossing (p.1 + p.2, p.2) ^ 2
-  have hInt : Integrable (fun r : ℝ ↦ ‖g r‖ * |r|) := by
-    simpa only [Real.norm_eq_abs, pow_one, mul_comm] using g.integrable_pow_mul volume 1
-  have hMajMeas : AEStronglyMeasurable Maj ν :=
-    (g.continuous.norm.measurable.comp measurable_fst).aestronglyMeasurable.mul
-      ((measurable_signedCrossing.comp ((measurable_fst.add measurable_snd).prodMk
-        measurable_snd)).aestronglyMeasurable.pow 2)
-  have hMaj : Integrable Maj ν := by
-    apply (integrable_prod_iff hMajMeas).mpr
-    constructor
-    · exact ae_of_all _ fun r ↦ (integrable_sq_signedCrossing_translate r).1.const_mul ‖g r‖
-    · have hNorm (r : ℝ) : (∫ y : ℝ, ‖Maj (r, y)‖) = ‖g r‖ * |r| := by
-        simp_rw [show ∀ y : ℝ, ‖Maj (r, y)‖ = Maj (r, y) from
-          fun y ↦ Real.norm_of_nonneg (mul_nonneg (norm_nonneg _) (sq_nonneg _))]
-        change (∫ y : ℝ, ‖g r‖ * signedCrossing (r + y, y) ^ 2) = _
-        rw [integral_const_mul, (integrable_sq_signedCrossing_translate r).2]
-      simpa only [hNorm] using hInt
-  have hG : Integrable G ν := by
-    apply (integrable_norm_iff (hFmeas.comp_measurePreserving hAdd)).mp
-    refine hMaj.congr (ae_of_all _ fun p ↦ ?_)
-    rcases p with ⟨r, y⟩
-    have heUnit (t : ℝ) : ‖Complex.exp (-α * (t : ℂ))‖ = 1 := by
-      rw [Complex.norm_exp, show (-α * (t : ℂ)).re = 0 by
-        simp [α, Complex.mul_re, Complex.mul_im], Real.exp_zero]
-    have hExp : ‖Complex.exp (-α * (ξ * (r + y) - η * y))‖ = 1 := by
-      have h := heUnit (ξ * (r + y) - η * y)
+  let osc (p : ℝ × ℝ) := Complex.exp (-α * (ξ * p.1 - η * p.2))
+  have hOsc : Continuous osc := by
+    unfold osc
+    fun_prop
+  have heUnit (t : ℝ) : ‖Complex.exp (-α * (t : ℂ))‖ = 1 := by
+    rw [Complex.norm_exp, show (-α * (t : ℂ)).re = 0 by
+      simp [α, Complex.mul_re, Complex.mul_im], Real.exp_zero]
+  have hF : Integrable F ν := by
+    apply (integrable_signedHalflineCrossing_schwartz g).mul_bdd hOsc.aestronglyMeasurable
+    exact ae_of_all _ fun p ↦ by
+      change ‖Complex.exp (-α * (ξ * p.1 - η * p.2))‖ ≤ 1
+      have h := heUnit (ξ * p.1 - η * p.2)
       push_cast at h
-      exact h
-    have hCross : |signedCrossing (r + y, y)| = signedCrossing (r + y, y) ^ 2 := by
-      by_cases h₁ : 0 ≤ y <;> by_cases h₂ : 0 ≤ r + y <;>
-        simp [signedCrossing, upperStep, h₁, h₂]
-    change Maj (r, y) = ‖G (r, y)‖
-    dsimp only [G, F]
-    push_cast
-    rw [norm_mul, norm_mul, Complex.norm_real, Real.norm_eq_abs, hExp, mul_one,
-      add_sub_cancel_right, hCross]
+      rw [h]
+  have hG : Integrable G ν := hAdd.integrable_comp_of_integrable hF
   have hMap : (∫ p, F p ∂ν) = ∫ p, G p ∂ν := by
     have hm : AEStronglyMeasurable F (ν.map (fun p ↦ (p.1 + p.2, p.2))) := by
       rw [hAdd.map_eq]
-      exact hFmeas
+      exact hF.aestronglyMeasurable
     have h := integral_map (μ := ν) hAdd.measurable.aemeasurable (f := F) hm
     rw [hAdd.map_eq] at h
     exact h
@@ -700,5 +707,190 @@ theorem integral_flatSchwartz_halfline_commutator_mixedFourier_of_ne
             g r * (Complex.exp (-α * (ξ : ℂ) * r) * u) := by ring
         _ = _ := by rw [he]; ring
     _ = _ := by rw [integral_div, integral_sub (hFreq ξ) (hFreq η), hFourier, hFourier]
+
+open Filter
+open scoped FourierTransform
+
+local notation "MixedFlatH" => Lp ℂ 2 (volume : Measure ℝ)
+local notation "MixedMeasure" => ((volume : Measure ℝ).prod volume)
+
+private def kernelFourierOsc (ξ x : ℝ) : ℂ :=
+  Complex.exp ((↑(-2 * Real.pi * x * ξ) : ℂ) * Complex.I)
+
+private theorem norm_kernelFourierOsc (ξ x : ℝ) : ‖kernelFourierOsc ξ x‖ = 1 := by
+  simp [kernelFourierOsc, Complex.norm_exp, Complex.mul_re]
+
+private theorem inverseSchwartz_eq_integral_kernelFourierOsc (f : 𝓢(ℝ, ℂ)) (y : ℝ) :
+    (𝓕⁻ f : 𝓢(ℝ, ℂ)) y = ∫ η : ℝ, kernelFourierOsc (-y) η * f η := by
+  rw [SchwartzMap.fourierInv_coe, Real.fourierInv_eq_fourier_neg, Real.fourier_real_eq_integral_exp_smul]
+  simp only [kernelFourierOsc, smul_eq_mul]
+
+private def mixedFourierKernel (K : ℝ × ℝ → ℂ) (q : ℝ × ℝ) : ℂ :=
+  ∫ p, K p * kernelFourierOsc q.1 p.1 * kernelFourierOsc (-p.2) q.2 ∂MixedMeasure
+
+private theorem integralKernelOperator_toLp_apply {K : ℝ × ℝ → ℂ}
+    (hK : MemLp K 2 MixedMeasure) (f : 𝓢(ℝ, ℂ)) :
+    ∀ᵐ x ∂(volume : Measure ℝ),
+      (integralKernelOperator volume (hK.toLp K)).val (f.toLp 2) x =
+        ∫ y, K (x, y) * f y := by
+  filter_upwards [integralKernelOperator_apply volume (hK.toLp K) (f.toLp 2),
+    Measure.ae_ae_of_ae_prod hK.coeFn_toLp] with x hx hKx
+  rw [hx.2]
+  apply integral_congr_ae
+  filter_upwards [hKx, SchwartzMap.coeFn_toLp f 2] with y hy hf
+  rw [hy, hf]
+
+private theorem fourier_integralKernel_row {K : ℝ × ℝ → ℂ}
+    (hK : Integrable K MixedMeasure) (f : 𝓢(ℝ, ℂ)) (ξ : ℝ) :
+    𝓕 (fun x : ℝ ↦ ∫ y : ℝ, K (x, y) * (𝓕⁻ f : 𝓢(ℝ, ℂ)) y) ξ =
+      ∫ η : ℝ, mixedFourierKernel K (ξ, η) * f η := by
+  let G (q : (ℝ × ℝ) × ℝ) : ℂ := K q.1 * kernelFourierOsc ξ q.1.1 *
+    kernelFourierOsc (-q.1.2) q.2 * f q.2
+  have hOsc₁ : Continuous (fun q : (ℝ × ℝ) × ℝ ↦ kernelFourierOsc ξ q.1.1) := by
+    unfold kernelFourierOsc
+    fun_prop
+  have hOsc₂ : Continuous (fun q : (ℝ × ℝ) × ℝ ↦ kernelFourierOsc (-q.1.2) q.2) := by
+    unfold kernelFourierOsc
+    fun_prop
+  have hGmeas : AEStronglyMeasurable G ((MixedMeasure).prod volume) :=
+    ((hK.aestronglyMeasurable.comp_fst.mul hOsc₁.aestronglyMeasurable).mul
+      hOsc₂.aestronglyMeasurable).mul
+      ((f.continuous.comp continuous_snd).aestronglyMeasurable)
+  have hG : Integrable G ((MixedMeasure).prod volume) := by
+    refine (hK.norm.mul_prod (f.integrable (μ := volume)).norm).mono' hGmeas
+      (ae_of_all _ fun q ↦ ?_)
+    simp [G, norm_kernelFourierOsc]
+  let J (p : ℝ × ℝ) : ℂ := K p * kernelFourierOsc ξ p.1 * (𝓕⁻ f : 𝓢(ℝ, ℂ)) p.2
+  have hJ_eq (p : ℝ × ℝ) : J p = ∫ η : ℝ, G (p, η) := by
+    simp only [J, G, inverseSchwartz_eq_integral_kernelFourierOsc, ← integral_const_mul]
+    exact integral_congr_ae (ae_of_all _ fun η ↦ (mul_assoc _ _ _).symm)
+  have hJ : Integrable J MixedMeasure :=
+    hG.integral_prod_left.congr (ae_of_all _ fun p ↦ (hJ_eq p).symm)
+  rw [Real.fourier_real_eq_integral_exp_smul]
+  calc
+    _ = ∫ x : ℝ, ∫ y : ℝ, J (x, y) := by
+      apply integral_congr_ae (ae_of_all _ fun x ↦ ?_)
+      rw [smul_eq_mul, ← integral_const_mul]
+      exact integral_congr_ae (ae_of_all _ fun y ↦ by
+        dsimp only [J, kernelFourierOsc]
+        ring)
+    _ = ∫ p, J p ∂MixedMeasure := (integral_prod J hJ).symm
+    _ = ∫ η : ℝ, ∫ p, G (p, η) ∂MixedMeasure := by
+      simp_rw [hJ_eq]
+      rw [← integral_prod G hG, integral_prod_symm G hG]
+    _ = _ := by
+      apply integral_congr_ae (ae_of_all _ fun η ↦ ?_)
+      exact integral_mul_const (f η)
+        (fun p : ℝ × ℝ ↦ K p * kernelFourierOsc ξ p.1 * kernelFourierOsc (-p.2) η)
+
+private theorem fourier_conj_integralKernelOperator {K : ℝ × ℝ → ℂ}
+    (hK : MemLp K 2 MixedMeasure) (hKi : Integrable K MixedMeasure)
+    (hKm : MemLp (mixedFourierKernel K) 2 MixedMeasure) :
+    let F := (Lp.fourierTransformₗᵢ ℝ ℂ).toLinearIsometry.toContinuousLinearMap
+    let Fi := (Lp.fourierTransformₗᵢ ℝ ℂ).symm.toLinearIsometry.toContinuousLinearMap
+    F.comp ((integralKernelOperator volume (hK.toLp K)).val.comp Fi) =
+      (integralKernelOperator volume (hKm.toLp (mixedFourierKernel K))).val := by
+  intro F Fi
+  let A := (integralKernelOperator volume (hK.toLp K)).val
+  let B := (integralKernelOperator volume (hKm.toLp (mixedFourierKernel K))).val
+  have hCore (f : 𝓢(ℝ, ℂ)) : (F.comp (A.comp Fi)) (f.toLp 2) = B (f.toLp 2) := by
+    let u : 𝓢(ℝ, ℂ) := 𝓕⁻ f
+    have hu : Fi (f.toLp 2) = u.toLp 2 := SchwartzMap.toLp_fourierInv_eq f
+    rw [ContinuousLinearMap.comp_apply, ContinuousLinearMap.comp_apply, hu]
+    have hRow := integralKernelOperator_toLp_apply hK u
+    have hInt : Integrable (fun p : ℝ × ℝ ↦ K p * u p.2) MixedMeasure :=
+      hKi.mul_bdd (u.continuous.measurable.comp measurable_snd).aestronglyMeasurable
+        (ae_of_all _ fun p ↦ SchwartzMap.norm_le_seminorm ℝ u p.2)
+    have hAint : Integrable ((A (u.toLp 2)) : ℝ → ℂ) :=
+      hInt.integral_prod_left.congr (Filter.EventuallyEq.symm hRow)
+    apply Lp.ext
+    filter_upwards [fourier_L2_coeFn_of_integrable _ hAint,
+      integralKernelOperator_toLp_apply hKm f] with ξ hF hB
+    change (𝓕 (A (u.toLp 2)) : MixedFlatH) ξ = _
+    rw [hF, Real.fourier_congr_ae hRow, fourier_integralKernel_row hKi f ξ]
+    exact hB.symm
+  have hd : DenseRange (SchwartzMap.toLpCLM ℝ ℂ (E := ℝ) 2 (volume : Measure ℝ)) :=
+    SchwartzMap.denseRange_toLpCLM ENNReal.ofNat_ne_top
+  exact ContinuousLinearMap.ext
+    (congrFun (hd.equalizer (F.comp (A.comp Fi)).continuous B.continuous (funext hCore)))
+
+private theorem memLp_mixedFourierKernel {K : ℝ × ℝ → ℂ}
+    (hK : MemLp K 2 MixedMeasure) (hKi : Integrable K MixedMeasure) :
+    MemLp (mixedFourierKernel K) 2 MixedMeasure := by
+  let V := WithLp 2 (ℝ × ℝ)
+  let e : ℝ × ℝ ≃ᵐ V := MeasurableEquiv.toLp 2 (ℝ × ℝ)
+  have he : MeasurePreserving e MixedMeasure (volume : Measure V) :=
+    WithLp.volume_preserving_toLp ℝ ℝ
+  let K' : V → ℂ := K ∘ e.symm
+  have hK' : MemLp K' 2 (volume : Measure V) := hK.comp_measurePreserving he.symm
+  have hKi' : Integrable K' (volume : Measure V) := he.symm.integrable_comp_of_integrable hKi
+  let L : Lp ℂ 2 (volume : Measure V) := hK'.toLp K'
+  have hFourier : (𝓕 L : Lp ℂ 2 (volume : Measure V)) =ᵐ[(volume : Measure V)] 𝓕 K' :=
+    (fourier_L2_coeFn_of_integrable L (hKi'.congr hK'.coeFn_toLp.symm)).trans
+      (ae_of_all _ (Real.fourier_congr_ae hK'.coeFn_toLp))
+  let r (q : ℝ × ℝ) : V := e (q.1, -q.2)
+  have hr : MeasurePreserving r MixedMeasure (volume : Measure V) :=
+    he.comp ((MeasurePreserving.id (volume : Measure ℝ)).prod
+      (Measure.measurePreserving_neg (volume : Measure ℝ)))
+  have hMem : MemLp ((𝓕 L : Lp ℂ 2 (volume : Measure V)) ∘ r) 2 MixedMeasure :=
+    (Lp.memLp (𝓕 L)).comp_measurePreserving hr
+  refine (memLp_congr_ae ?_).mp hMem
+  filter_upwards [hr.quasiMeasurePreserving.ae hFourier] with q hq
+  change (𝓕 L : Lp ℂ 2 (volume : Measure V)) (r q) = _
+  rw [hq, Real.fourier_eq']
+  rw [← he.integral_comp']
+  unfold mixedFourierKernel
+  apply integral_congr_ae (ae_of_all _ fun p ↦ ?_)
+  rw [smul_eq_mul]
+  have hi : inner ℝ (e p) (r q) = p.1 * q.1 - p.2 * q.2 := by
+    change inner ℝ (WithLp.toLp 2 p)
+      (WithLp.toLp 2 (q.1, -q.2)) = p.1 * q.1 - p.2 * q.2
+    rw [WithLp.prod_inner_apply]
+    simp [sub_eq_add_neg, mul_comm]
+  simp only [kernelFourierOsc]
+  rw [hi]
+  simp only [K', Function.comp_apply, MeasurableEquiv.symm_apply_apply]
+  rw [mul_assoc (K p), ← Complex.exp_add, mul_comm (K p)]
+  congr 2
+  push_cast
+  ring
+
+set_option maxHeartbeats 600000 in
+/-- Plancherel conjugation sends the kernel of the signed Schwartz crossing to its
+Fourier divided difference. The diagonal has product measure zero. -/
+theorem exists_flatSchwartz_halfline_commutator_fourierKernel (g : 𝓢(ℝ, ℂ)) :
+    let e (x : ℝ) : ℝ := if 0 ≤ x then 1 else 0
+    let K (p : ℝ × ℝ) : ℂ := g (p.1 - p.2) * ((e p.2 - e p.1 : ℝ) : ℂ)
+    let Q (q : ℝ × ℝ) : ℂ :=
+      ((𝓕 g : 𝓢(ℝ, ℂ)) q.1 - (𝓕 g : 𝓢(ℝ, ℂ)) q.2) /
+        (2 * (Real.pi : ℂ) * Complex.I * (q.1 - q.2 : ℝ))
+    let F := (Lp.fourierTransformₗᵢ ℝ ℂ).toLinearIsometry.toContinuousLinearMap
+    let Fi := (Lp.fourierTransformₗᵢ ℝ ℂ).symm.toLinearIsometry.toContinuousLinearMap
+    ∃ (hK : MemLp K 2 MixedMeasure) (hQ : MemLp Q 2 MixedMeasure),
+      F.comp ((integralKernelOperator volume (hK.toLp K)).val.comp Fi) =
+        (integralKernelOperator volume (hQ.toLp Q)).val := by
+  intro e K Q F Fi
+  have hK : MemLp K 2 MixedMeasure := (memLp_signedHalflineCrossing_schwartz g).1
+  have hKi : Integrable K MixedMeasure := integrable_signedHalflineCrossing_schwartz g
+  have hKm : MemLp (mixedFourierKernel K) 2 MixedMeasure := memLp_mixedFourierKernel hK hKi
+  have hNe : ∀ᵐ q : ℝ × ℝ ∂MixedMeasure, q.1 ≠ q.2 := by
+    refine (Measure.ae_prod_iff_ae_ae (measurableSet_eq_fun measurable_fst measurable_snd).compl).2 ?_
+    exact ae_of_all _ fun ξ ↦ ((volume : Measure ℝ).ae_ne ξ).mono fun _ h ↦ Ne.symm h
+  have hEq : mixedFourierKernel K =ᵐ[MixedMeasure] Q := by
+    filter_upwards [hNe] with q hq
+    unfold mixedFourierKernel
+    change _ = ((𝓕 g : 𝓢(ℝ, ℂ)) q.1 - (𝓕 g : 𝓢(ℝ, ℂ)) q.2) /
+      (2 * (Real.pi : ℂ) * Complex.I * (q.1 - q.2 : ℝ))
+    rw [← integral_flatSchwartz_halfline_commutator_mixedFourier_of_ne g q.1 q.2 hq]
+    apply integral_congr_ae (ae_of_all _ fun p ↦ ?_)
+    simp only [K, kernelFourierOsc]
+    rw [mul_assoc, ← Complex.exp_add]
+    congr 2
+    push_cast
+    ring
+  have hQ : MemLp Q 2 MixedMeasure := (memLp_congr_ae hEq).mp hKm
+  refine ⟨hK, hQ, ?_⟩
+  have hL := fourier_conj_integralKernelOperator hK hKi hKm
+  rwa [hKm.toLp_congr hQ hEq] at hL
 
 end RiemannMasullo
