@@ -13,8 +13,8 @@ of `primaryDivisorial_cutoffOrbitalJet` are bounded coordinate functionals for t
 vectors of `primaryDivisorialAbsolutePW_orbitalLifts`. For every coefficient sequence that
 decays like `(1 + |t|)^{-(N + 2)}` in the ordinate, the rank-one series is a nuclear operator
 whose trace is the sum of the coefficients. The weight `(1 + |t|)^{-2}` is summable over the
-admitted jets: their ordinates lie in finitely many translates of `(2π / log q_v) ℤ` and their
-orders are below the number of places above `p`.
+admitted jets (`orbitalJetIndex_summable`): their ordinates lie in finitely many translates of
+`(2π / log q_v) ℤ` and their orders are below the number of places above `p`.
 -/
 
 @[expose] public noncomputable section
@@ -156,9 +156,13 @@ private theorem orbitalLiftTrace_summable_int (a ρ : ℝ) (hρ : 0 < ρ) :
   apply pow_le_pow_left₀ (by positivity)
   exact (div_le_iff₀ (by positivity)).mpr hkey
 
-/-- The inverse square weight of the ordinate is summable over the admitted jets: the
-ordinates lie in finitely many arithmetic progressions and the orders are bounded. -/
-private theorem orbitalLiftTrace_summable (χ : PontryaginDual C𝔽) (T : Finset V) (d : ℝ) :
+/-- Paper: Theorem 11.2.0.2, p. 485, and (11.3.1.4), p. 494. The inverse square weight of the
+ordinate is summable over the admitted jets of any finite set of places.
+Reconstruction: at a place `v` the ordinates of the zeros of the local Euler factor form one
+arithmetic progression of step `2π / log q_v` (`orbitalLiftTrace_root_step`), and the orders of
+the admitted jets are below the number of places, so the admitted jets inject into finitely many
+copies of `ℤ`, along each of which the weight is summable. -/
+theorem orbitalJetIndex_summable (χ : PontryaginDual C𝔽) (T : Finset V) (d : ℝ) :
     Summable (fun j : OrbitalJetIndex χ T d ↦ ((1 + |j.val.1|) ^ 2)⁻¹) := by
   classical
   let root (v : V) (t : ℝ) : Prop :=
@@ -259,7 +263,7 @@ theorem primaryDivisorialAbsolutePW_orbitalLifts_trace (S : Finset V)
     (hrep i (f j)).trans (hbi i j)
   refine ⟨u, A, N, hu, hdelta, fun c ⟨Cc, hCc⟩ ↦ ?_⟩
   let w (j : OrbitalJetIndex χ above(p) d) : ℝ := ((1 + |j.val.1|) ^ 2)⁻¹
-  have hw : Summable w := orbitalLiftTrace_summable χ above(p) d
+  have hw : Summable w := orbitalJetIndex_summable χ above(p) d
   have hw0 (j : OrbitalJetIndex χ above(p) d) : 0 ≤ w j := inv_nonneg.mpr (by positivity)
   have hcN (j : OrbitalJetIndex χ above(p) d) :
       (1 + |j.val.1|) ^ N * ‖c j‖ ≤ max Cc 0 * w j := by

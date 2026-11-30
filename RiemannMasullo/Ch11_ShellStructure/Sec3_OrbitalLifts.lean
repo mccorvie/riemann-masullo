@@ -1,6 +1,7 @@
 module
 
 public import RiemannMasullo.Ch11_ShellStructure.Sec3
+public import RiemannMasullo.Ch11_ShellStructure.Sec3_OrbitalLifts_Box
 import RiemannMasullo.Ch11_ShellStructure.Sec3_OrbitalLifts_Bridge
 import RiemannMasullo.Ch11_ShellStructure.Sec3_OrbitalLifts_Tests
 
@@ -11,7 +12,9 @@ Masullo, (11.3.1.3)–(11.3.1.4), p. 494 ("we are going to omit all of this").
 `primaryDivisorialAbsolutePW_orbitalLifts`: under trivial S-class group, with `χ|C¹` unramified
 outside `S` and `χ` unramified above the rational prime `p`, one Fourier box carries polar tests
 biorthogonal to every admitted orbital jet of the prime packet of `p` (all ordinates, all orders).
-On every half-twisted strip their images grow at most polynomially in the ordinate.
+On every half-twisted strip their images grow at most polynomially in the ordinate. It is derived
+from `primaryDivisorialAbsolutePW_orbitalLiftsFourier`, which gives the Fourier-side tests
+themselves, with every continuous seminorm polynomially bounded in the ordinate.
 
 The route. Augment the reciprocal Euler product of the places above `p` by one factor
 `1 - e^{ℓ p⋆} e^{-ℓ z}` for each pole `p⋆` of the arithmetic factor, and take the Hermite basis
@@ -609,31 +612,34 @@ private theorem orbitalLifts_le_analyticOrderAt_of_eventuallyEq {F A : ℂ → �
 -- bound; its elaboration needs more than the default heartbeat budget.
 set_option maxHeartbeats 400000 in
 open Classical in
-/-- Paper: (11.3.1.3)–(11.3.1.4), p. 494. One Fourier box carries genuine polar tests that are
-biorthogonal to every admitted orbital jet of one rational prime packet (all ordinates, all
-orders), and on every half-twisted strip their images grow at most polynomially in the
-ordinate.
+/-- Paper: (11.3.1.3)–(11.3.1.4), p. 494. The lifts of `primaryDivisorialAbsolutePW_orbitalLifts`
+on the Fourier side: S-adelic tests `h j` supported in one box, whose inserted tests are polar and
+biorthogonal to the orbital jets, and such that every continuous seminorm of `h j` grows at most
+polynomially in the ordinate.
 Reconstruction: the paper omits this ("we are going to omit all of this"). At a fixed box the
 jets of a Fourier-side test are its S-idelic Mellin transform times a fixed arithmetic factor
 whose reciprocal grows polynomially on the zero line; the Mellin transforms realize the
-exponential system of the toy model, Example 1.8.1.1, p. 40, with polynomial cost. -/
-theorem primaryDivisorialAbsolutePW_orbitalLifts (S : Finset V)
+exponential system of the toy model, Example 1.8.1.1, p. 40, with polynomial cost. `h j` is the
+test `H ψ_j t_j` of `exists_orbitalLiftTests` for the Hermite profile `ψ_j` of the mode, plus a
+multiple `β_j h₁` of the corrector of the bridge that makes its Fourier transform vanish at
+zero; the seminorm bound of `exists_orbitalLiftTests` holds for every continuous seminorm. -/
+theorem primaryDivisorialAbsolutePW_orbitalLiftsFourier (S : Finset V)
     (hPic : Subsingleton (CommRing.Pic ((S : Set V).integer F))) (χ : PontryaginDual C𝔽)
     (hω : NormOneCharacterUnramifiedOutside (χ.comp res) S)
     (p : HeightOneSpectrum (𝓞 ℚ)) (hpS : ∀ v ∈ S, v.under (𝓞 ℚ) ≠ p)
     (hχ : ∀ v ∈ above(p), (ideleClassNormTwist χ 0).IsUnramifiedAt v)
     {d : ℝ} (hd : 0 ≤ d) (hcard : 2 * ((above(p)).card : ℝ) ≤ d) :
     let ω := χ.comp res
-    ∃ X > (0 : ℝ),
-      ∃ f : OrbitalJetIndex χ above(p) d → primaryDivisorialAbsolutePWTests (F := F) S X,
+    ∃ X > (0 : ℝ), ∃ h : OrbitalJetIndex χ above(p) d → B(S),
+      (∀ j, HasCompactSupport (h j) ∧
+        tsupport (h j) ⊆ Multiplicative.toAdd ⁻¹' sLocalPWBox S X ∧
+        boxTestOfFourier S (h j) ∈ adelePolarSubspace F) ∧
       (∀ i j : OrbitalJetIndex χ above(p) d,
-        (∫ g, homogeneousAdelicTheta ω (f j).val.val g *
+        (∫ g, homogeneousAdelicTheta ω (boxTestOfFourier S (h j)) g *
           spectralZeroJet χ 0 i.val.1 i.val.2 g ∂μ𝔽) = if i = j then 1 else 0) ∧
-      ∀ {α s : ℝ}, 0 ≤ α → 0 ≤ s →
-        ∃ (u : P₀ →ₗ[ℂ] CompactIntervalSobolev μ𝔽 L (-α) α s) (C : ℝ) (N : ℕ),
-          (∀ b, (u b : C𝔽 → ℂ) =ᵐ[μ𝔽]
-            modulationWeight m𝔽 (1/2) (homogeneousAdelicTheta ω b.val)) ∧
-          ∀ j : OrbitalJetIndex χ above(p) d, ‖u (f j).val‖ ≤ C * (1 + |j.val.1|) ^ N := by
+      ∀ q : Seminorm ℂ B(S), Continuous q →
+        ∃ (C : ℝ) (N : ℕ), ∀ j : OrbitalJetIndex χ above(p) d,
+          q (h j) ≤ C * (1 + |j.val.1|) ^ N := by
   intro ω
   -- The ingredients: the bridge, the jet identity, the tests and the Hermite basis.
   obtain ⟨B⟩ := exists_orbitalLiftBridge S hPic χ hω
@@ -749,17 +755,14 @@ theorem primaryDivisorialAbsolutePW_orbitalLifts (S : Finset V)
         rw [hcomp _ (hHj j).1, (hHj j).2.2 q, hΦP j q hq, mul_zero, mul_zero]
       rw [h0]
       ring
-  have hmem (j : OrbitalJetIndex χ above(p) d) :
-      (⟨boxTestOfFourier S (H (ψ j) j.val.1 + β j • h₁), hpol j⟩ : P₀) ∈
-        primaryDivisorialAbsolutePWTests (F := F) S (max X X₁) := by
-    refine boxTestOfFourier_mem_absolutePWTests S _ (hunit j).1 ?_ (hpol j)
+  have hbox (j : OrbitalJetIndex χ above(p) d) :
+      tsupport (H (ψ j) j.val.1 + β j • h₁) ⊆
+        Multiplicative.toAdd ⁻¹' sLocalPWBox S (max X X₁) := by
     rw [SchwartzBruhat.coe_add, SchwartzBruhat.coe_smul]
     refine (tsupport_add _ _).trans (union_subset ?_ ?_)
     · exact (hHj j).2.1.trans (preimage_mono (hboxX _ (le_max_left _ _)))
     · exact (tsupport_smul_subset_right (fun _ : Multiplicative (SAdeleRing F S) ↦ β j) h₁).trans
         (hX₁.trans (preimage_mono hboxX₁))
-  let f : OrbitalJetIndex χ above(p) d → primaryDivisorialAbsolutePWTests (F := F) S (max X X₁) :=
-    fun j ↦ ⟨⟨boxTestOfFourier S (H (ψ j) j.val.1 + β j • h₁), hpol j⟩, hmem j⟩
   -- The global Z-function of a lift near the zero line.
   have hZeq (j : OrbitalJetIndex χ above(p) d) (t : ℝ) :
       (fun w ↦ globalIdelicZFunction (boxTestOfFourier S (H (ψ j) j.val.1 + β j • h₁))
@@ -774,9 +777,10 @@ theorem primaryDivisorialAbsolutePW_orbitalLifts (S : Finset V)
       AnalyticAt ℂ (fun w ↦ globalIdelicZFunction
         (boxTestOfFourier S (H (ψ j) j.val.1 + β j • h₁)) (ideleClassNormTwist χ w)) z :=
     (globalIdelicZFunction_entire_of_vanishing _ (hpol j) χ).analyticAt z
-  refine ⟨max X X₁, lt_of_lt_of_le hX (le_max_left _ _), f, fun i j ↦ ?_, ?_⟩
+  refine ⟨max X X₁, lt_of_lt_of_le hX (le_max_left _ _), fun j ↦ H (ψ j) j.val.1 + β j • h₁,
+    fun j ↦ ⟨(hunit j).1, hbox j, hpol j⟩, fun i j ↦ ?_, ?_⟩
   · -- Biorthogonality.
-    refine (hjet (f j).val i.val.1 i.val.2).trans ?_
+    refine (hjet ⟨_, hpol j⟩ i.val.1 i.val.2).trans ?_
     change cD * iteratedDeriv i.val.2 (fun w ↦ globalIdelicZFunction
       (boxTestOfFourier S (H (ψ j) j.val.1 + β j • h₁)) (ideleClassNormTwist χ w))
         ((i.val.1 : ℂ) * Complex.I) = _
@@ -862,9 +866,8 @@ theorem primaryDivisorialAbsolutePW_orbitalLifts (S : Finset V)
       change iteratedDeriv i.val.2 Z _ = 0 at hvan
       rw [hvan, mul_zero, ite_eq_right hij]
   · -- The estimates.
-    intro α s hα hs
-    obtain ⟨u, hu, p₁, hp₁c, hp₁⟩ := orbitalLift_stripBound S χ hα hs
-    -- One continuous seminorm controls the corrected tests.
+    intro p₁ hp₁c
+    -- One continuous seminorm of the uncorrected tests controls the corrected tests.
     obtain ⟨K, hK⟩ : ∃ K : ℝ≥0, (K : ℝ) = p₁ h₁ / ‖sAdeleSchwartzFourier h₁ zeroₛ‖ :=
       ⟨⟨_, div_nonneg (apply_nonneg _ _) (norm_nonneg _)⟩, rfl⟩
     let p₂ : Seminorm ℂ B(S) := p₁ + K • (normSeminorm ℂ ℂ).comp ℓ₀
@@ -876,8 +879,8 @@ theorem primaryDivisorialAbsolutePW_orbitalLifts (S : Finset V)
         rw [hp₂app, hℓ₀]
       rw [this]
       exact hp₁c.add (continuous_const.mul (continuous_norm.comp hℓ₀c))
-    have hp₂ (j : OrbitalJetIndex χ above(p) d) : ‖u (f j).val‖ ≤ p₂ (H (ψ j) j.val.1) := by
-      refine (hp₁ _ (hpol j)).trans ?_
+    have hp₂ (j : OrbitalJetIndex χ above(p) d) :
+        p₁ (H (ψ j) j.val.1 + β j • h₁) ≤ p₂ (H (ψ j) j.val.1) := by
       rw [hp₂app]
       refine (map_add_le_add p₁ _ _).trans_eq ?_
       rw [map_smul_eq_mul, hβ, norm_div, norm_neg, hK]
@@ -936,7 +939,7 @@ theorem primaryDivisorialAbsolutePW_orbitalLifts (S : Finset V)
     obtain ⟨Fb, hFb⟩ : ∃ Fb : ℝ → ℝ, ∀ t, Fb t = max CC 0 * (1 + |t|) ^ J *
         (‖cD‖⁻¹ * (Nc * (base t ^ Nc * (CAt * (1 + |t|) ^ NAt)))) := ⟨_, fun _ ↦ rfl⟩
     have hFj (j : OrbitalJetIndex χ above(p) d) (hj : j.val.1 ∈ A) :
-        ‖u (f j).val‖ ≤ Fb j.val.1 := by
+        p₁ (H (ψ j) j.val.1 + β j • h₁) ≤ Fb j.val.1 := by
       refine (hbj j).trans ?_
       rw [hFb, hnz]
       have hD0 : 0 ≤ CAt * (1 + |j.val.1|) ^ NAt := by positivity
@@ -1041,23 +1044,63 @@ theorem primaryDivisorialAbsolutePW_orbitalLifts (S : Finset V)
         have h2 := hk j
         omega
       · exact lt_of_lt_of_le (hk j) (hnNc _)
-    obtain ⟨M, hM⟩ := (hExfin.image fun j ↦ ‖u (f j).val‖).bddAbove
+    obtain ⟨M, hM⟩ := (hExfin.image fun j ↦ p₁ (H (ψ j) j.val.1 + β j • h₁)).bddAbove
     obtain ⟨CF, NF, hCF⟩ := hPBF
-    refine ⟨u, max (max CF 0) (max M 0), NF, hu, fun j ↦ ?_⟩
+    refine ⟨max (max CF 0) (max M 0), NF, fun j ↦ ?_⟩
+    change p₁ (H (ψ j) j.val.1 + β j • h₁) ≤ _
     have hX1 : (1 : ℝ) ≤ (1 + |j.val.1|) ^ NF :=
       one_le_pow₀ (le_add_of_nonneg_right (abs_nonneg _))
     have hmax0 : 0 ≤ max (max CF 0) (max M 0) := le_max_of_le_left (le_max_right _ _)
     by_cases hjA : j.val.1 ∈ A
-    · calc ‖u (f j).val‖ ≤ Fb j.val.1 := hFj j hjA
+    · calc p₁ (H (ψ j) j.val.1 + β j • h₁) ≤ Fb j.val.1 := hFj j hjA
         _ ≤ CF * (1 + |j.val.1|) ^ NF := hCF _ hjA
         _ ≤ max CF 0 * (1 + |j.val.1|) ^ NF :=
           mul_le_mul_of_nonneg_right (le_max_left _ _) (by positivity)
         _ ≤ _ := mul_le_mul_of_nonneg_right (le_max_left _ _) (by positivity)
-    · have h1 : ‖u (f j).val‖ ≤ M := hM ⟨j, hjA, rfl⟩
-      calc ‖u (f j).val‖ ≤ max (max CF 0) (max M 0) :=
+    · have h1 : p₁ (H (ψ j) j.val.1 + β j • h₁) ≤ M := hM ⟨j, hjA, rfl⟩
+      calc p₁ (H (ψ j) j.val.1 + β j • h₁) ≤ max (max CF 0) (max M 0) :=
             (h1.trans (le_max_left _ _)).trans (le_max_right _ _)
         _ = max (max CF 0) (max M 0) * 1 := (mul_one _).symm
         _ ≤ _ := mul_le_mul_of_nonneg_left hX1 hmax0
+
+open Classical in
+/-- Paper: (11.3.1.3)–(11.3.1.4), p. 494. One Fourier box carries genuine polar tests that are
+biorthogonal to every admitted orbital jet of one rational prime packet (all ordinates, all
+orders), and on every half-twisted strip their images grow at most polynomially in the
+ordinate.
+Reconstruction: the paper omits this ("we are going to omit all of this"). At a fixed box the
+jets of a Fourier-side test are its S-idelic Mellin transform times a fixed arithmetic factor
+whose reciprocal grows polynomially on the zero line; the Mellin transforms realize the
+exponential system of the toy model, Example 1.8.1.1, p. 40, with polynomial cost. The tests are
+inserted from `primaryDivisorialAbsolutePW_orbitalLiftsFourier`; on a strip their images are
+bounded by one continuous seminorm (`orbitalLift_stripBound`). -/
+theorem primaryDivisorialAbsolutePW_orbitalLifts (S : Finset V)
+    (hPic : Subsingleton (CommRing.Pic ((S : Set V).integer F))) (χ : PontryaginDual C𝔽)
+    (hω : NormOneCharacterUnramifiedOutside (χ.comp res) S)
+    (p : HeightOneSpectrum (𝓞 ℚ)) (hpS : ∀ v ∈ S, v.under (𝓞 ℚ) ≠ p)
+    (hχ : ∀ v ∈ above(p), (ideleClassNormTwist χ 0).IsUnramifiedAt v)
+    {d : ℝ} (hd : 0 ≤ d) (hcard : 2 * ((above(p)).card : ℝ) ≤ d) :
+    let ω := χ.comp res
+    ∃ X > (0 : ℝ),
+      ∃ f : OrbitalJetIndex χ above(p) d → primaryDivisorialAbsolutePWTests (F := F) S X,
+      (∀ i j : OrbitalJetIndex χ above(p) d,
+        (∫ g, homogeneousAdelicTheta ω (f j).val.val g *
+          spectralZeroJet χ 0 i.val.1 i.val.2 g ∂μ𝔽) = if i = j then 1 else 0) ∧
+      ∀ {α s : ℝ}, 0 ≤ α → 0 ≤ s →
+        ∃ (u : P₀ →ₗ[ℂ] CompactIntervalSobolev μ𝔽 L (-α) α s) (C : ℝ) (N : ℕ),
+          (∀ b, (u b : C𝔽 → ℂ) =ᵐ[μ𝔽]
+            modulationWeight m𝔽 (1/2) (homogeneousAdelicTheta ω b.val)) ∧
+          ∀ j : OrbitalJetIndex χ above(p) d, ‖u (f j).val‖ ≤ C * (1 + |j.val.1|) ^ N := by
+  intro ω
+  obtain ⟨X, hX, h, hh, hbi, hgrow⟩ :=
+    primaryDivisorialAbsolutePW_orbitalLiftsFourier S hPic χ hω p hpS hχ hd hcard
+  let f : OrbitalJetIndex χ above(p) d → primaryDivisorialAbsolutePWTests (F := F) S X :=
+    fun j ↦ ⟨⟨boxTestOfFourier S (h j), (hh j).2.2⟩,
+      boxTestOfFourier_mem_absolutePWTests S _ (hh j).1 (hh j).2.1 (hh j).2.2⟩
+  refine ⟨X, hX, f, hbi, fun {α s} hα hs ↦ ?_⟩
+  obtain ⟨u, hu, p₁, hp₁c, hp₁⟩ := orbitalLift_stripBound S χ hα hs
+  obtain ⟨C, N, hCN⟩ := hgrow p₁ hp₁c
+  exact ⟨u, C, N, hu, fun j ↦ (hp₁ _ (hh j).2.2).trans (hCN j)⟩
 
 end OrbitalLifts
 
