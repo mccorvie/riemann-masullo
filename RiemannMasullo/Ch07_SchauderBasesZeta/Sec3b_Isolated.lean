@@ -4233,7 +4233,10 @@ every primary pole (`otherPrime_bound_of_separation`), so separation for every c
 open statement word for word
 (`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima_of_separation`).
 By `sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff_separation`
-(`Sec1a_Isolated.lean`) the same separation is the open half of #7279. -/
+(`Sec1a_Isolated.lean`) the same separation is the open half of #7279.
+
+Only one pair is used: separation of the pair `(w, v)` for the lift gives the conclusion for
+`χ`, `v`, `w` (`…_shift_minima_of_pairSeparation`). -/
 
 section CrossPrimeLink
 
@@ -4304,6 +4307,151 @@ theorem exists_normalizedLift (χ : PontryaginDual J₁(T)) (τ : ℝ≥0ˣ →�
     change χ (k (τ t)) = 1
     rw [ht, _root_.map_one]
 
+/-- A character of `J(T)` trivial on the image of `τ` is determined by its restriction to the
+norm-one classes. -/
+private theorem crossPrimeLink_lift_apply (χ : PontryaginDual J₁(T)) (τ : ℝ≥0ˣ →ₜ* J(T))
+    (χ' : PontryaginDual J(T))
+    (hlift : ∀ x : J₁(T), χ' x.val = χ x) (hnorm : ∀ t, χ' (τ t) = 1) (g : J(T))
+    (hmem : g * (τ (m(T) g))⁻¹ ∈ (m(T)).ker) :
+    χ' g = χ ⟨_, hmem⟩ := by
+  rw [← hlift ⟨_, hmem⟩]
+  change χ' g = χ' (g * (τ (m(T) g))⁻¹)
+  rw [_root_.map_mul, _root_.map_inv, hnorm, inv_one, _root_.mul_one]
+
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336).
+The lift of `exists_normalizedLift` is unique: two characters of `J(T)` that restrict to `χ` on the
+norm-one classes and are trivial on the image of the section `τ` agree. So "the τ-normalized lift"
+of `χ` is well defined.
+Reconstruction: `g = (g · τ(|g|)⁻¹) · τ(|g|)`. -/
+theorem normalizedLift_unique (χ : PontryaginDual J₁(T)) (τ : ℝ≥0ˣ →ₜ* J(T))
+    (hτ : RightInverse τ (m(T))) (χ₁ χ₂ : PontryaginDual J(T))
+    (hlift₁ : ∀ x : J₁(T), χ₁ x.val = χ x) (hnorm₁ : ∀ t, χ₁ (τ t) = 1)
+    (hlift₂ : ∀ x : J₁(T), χ₂ x.val = χ x) (hnorm₂ : ∀ t, χ₂ (τ t) = 1) : χ₁ = χ₂ := by
+  ext1 g
+  have hmem : g * (τ (m(T) g))⁻¹ ∈ (m(T)).ker := by
+    rw [MonoidHom.mem_ker, _root_.map_mul, _root_.map_inv, hτ (m(T) g), mul_inv_cancel]
+  rw [crossPrimeLink_lift_apply χ τ χ₁ hlift₁ hnorm₁ g hmem,
+    crossPrimeLink_lift_apply χ τ χ₂ hlift₂ hnorm₂ g hmem]
+
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336).
+At a primary index `j` at which `w` has a pole and the Euler value at `v` exceeds one, both places
+are unramified for the τ-normalized lift `χ'`, the pole is the phase relation
+`χ'_w(π_w) q_w^{-s j} = 1`, and `z j = χ'_v(π_v) q_v^{-s j} ≠ 1`, where `s j` is the chart point of
+the center.
+Reconstruction: A center on the component of `χ` is the chart point `s j` of `χ'`; the pole of
+`w` there is read off with `sLocalPoleContributes_finite_iff_phase`, and `1 < ‖E j‖` forces `v` to
+be unramified with `z j ≠ 1`. -/
+theorem otherPrime_phaseData (p : Vℚ) (χ : PontryaginDual J₁(T))
+    (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T)))
+    (χ' : PontryaginDual J(T)) (hlift : ∀ x : J₁(T), χ' x.val = χ x)
+    (hnorm : ∀ t, χ' (τ t) = 1) (v w : T)
+    (u : (v.val.adicCompletion F)ˣ) (hu : ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹)
+    (j : Iₚ(p, χ)) (hj : w ∈ sLocalFinitePolePlaces j.val.1)
+    (hE : 1 < ‖finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)‖) :
+    let s := (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    SLocalUnramifiedAt χ' v ∧ SLocalUnramifiedAt χ' w ∧
+      sLocalUniformizerPhase χ' w * ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-s) = 1 ∧
+      sLocalFiniteRestriction v j.val.1 u =
+        sLocalUniformizerPhase χ' v * ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-s) ∧
+      sLocalFiniteRestriction v j.val.1 u ≠ 1 := by
+  intro s
+  -- the center is a chart point of the lift
+  have hchart : j.val.1 = twist((coeC).comp χ', s) := by
+    have hs := (existsUnique_complexPower (j.val.1.comp τ)).exists.choose_spec
+    have hcomp := j.property.1
+    ext g
+    have hmem : g * (τ (m(T) g))⁻¹ ∈ (m(T)).ker := by
+      rw [MonoidHom.mem_ker, _root_.map_mul, _root_.map_inv, hτ (m(T) g), mul_inv_cancel]
+    have h1 : j.val.1 (g * (τ (m(T) g))⁻¹) = ((χ ⟨_, hmem⟩ : Circle) : ℂ) :=
+      DFunLike.congr_fun hcomp ⟨_, hmem⟩
+    change j.val.1 g = ((χ' g : Circle) : ℂ) * ((((m(T) g : ℝ≥0) : ℝ) : ℂ)) ^ s
+    rw [crossPrimeLink_lift_apply χ τ χ' hlift hnorm g hmem, ← h1,
+      show ((((m(T) g : ℝ≥0) : ℝ) : ℂ)) ^ s = j.val.1 (τ (m(T) g)) from
+      (hs (m(T) g)).symm, ← _root_.map_mul, inv_mul_cancel_right]
+  -- `1 < ‖E j‖` forces `v` unramified and `z j ≠ 1`
+  have hUv : SLocalUnramifiedAt χ' v := by
+    simp only [finiteLocalEulerFactor] at hE
+    split_ifs at hE with hU
+    · exact fun u' ↦ by
+        rw [← sLocalFiniteRestriction_chart_unit χ' v s u', ← hchart]
+        exact hU u'
+    · rw [norm_one] at hE
+      exact absurd hE (lt_irrefl 1)
+  have hzj : sLocalFiniteRestriction v j.val.1 u =
+      sLocalUniformizerPhase χ' v * ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-s) := by
+    rw [hchart, sLocalFiniteRestriction_chart_apply χ' v s u, hu,
+      sLocalFiniteRestriction_eq_phase χ' v hUv u hu, ofReal_inv_natCast_cpow]
+  have hz1 : sLocalFiniteRestriction v j.val.1 u ≠ 1 := by
+    intro h1
+    simp only [finiteLocalEulerFactor] at hE
+    split_ifs at hE with hU
+    · have hval : sLocalFiniteRestriction v j.val.1 (sLocalUniformizer v) =
+          sLocalFiniteRestriction v j.val.1 u := by
+        rw [hchart, sLocalFiniteRestriction_chart_apply χ' v s,
+          sLocalFiniteRestriction_chart_apply χ' v s, norm_sLocalUniformizer, hu,
+          sLocalFiniteRestriction_eq_phase χ' v hUv u hu]
+        rfl
+      change 1 < ‖(1 - sLocalFiniteRestriction v j.val.1 (sLocalUniformizer v))⁻¹‖ at hE
+      rw [hval, h1, sub_self, inv_zero, norm_zero] at hE
+      exact absurd hE (by norm_num)
+    · rw [norm_one] at hE
+      exact absurd hE (lt_irrefl 1)
+  -- a pole of `w` at the center is the phase relation at `w`
+  have hpole : SLocalUnramifiedAt χ' w ∧
+      sLocalUniformizerPhase χ' w * ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-s) = 1 := by
+    refine (sLocalPoleContributes_finite_iff_phase χ' w s).mp ?_
+    refine (sLocalPoleContributes_finite_iff_tateFactor χ' w s).mpr ?_
+    refine (sLocalRhoPoleOrder_eq_card_polePlaces_finite χ' w s).mp ?_
+    have hmem := (Finset.mem_filter.mp hj).2
+    rw [hchart] at hmem
+    have e : (fun z : ℂ ↦ finiteLocalEulerFactor w.val
+          (sLocalFiniteRestriction w (twist(twist((coeC).comp χ', s), z)))) =
+        (fun z : ℂ ↦ finiteLocalEulerFactor w.val
+          (sLocalFiniteRestriction w (twist((coeC).comp χ', z)))) ∘ (· + s) := by
+      funext z
+      simp only [Function.comp_apply, crossPrimeLink_twist_twist]
+    rw [e, meromorphicOrderAt_comp_add_const_eq_meromorphicOrderAt, zero_add] at hmem
+    exact hmem
+  exact ⟨hUv, hpole.1, hpole.2, hzj, hz1⟩
+
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336), and
+Theorem 7.1.2.3, pp. 317–323 (#7279).
+Separation of the single ordered pair `(w, v)` for the τ-normalized lift `χ'` bounds `|1 - z j|⁻¹`
+polynomially in the height at every primary index `j` at which `w` has a pole and the Euler value
+at `v` exceeds one. Neither `v ∉ S_p` nor `w ∈ S_p` is needed.
+Reconstruction: `otherPrime_phaseData` and the Diophantine form
+`sLocalPairSeparation_iff_twoExponential` for the pair `(w, v)`. -/
+theorem otherPrime_bound_of_pairSeparation (p : Vℚ) (χ : PontryaginDual J₁(T))
+    (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T)))
+    (χ' : PontryaginDual J(T)) (hlift : ∀ x : J₁(T), χ' x.val = χ x)
+    (hnorm : ∀ t, χ' (τ t) = 1) (v w : T) (hsep : SLocalPairSeparation χ' w v)
+    (u : (v.val.adicCompletion F)ˣ) (hu : ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹) :
+    let s (j : Iₚ(p, χ)) := (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    let z (j : Iₚ(p, χ)) := sLocalFiniteRestriction v j.val.1 u
+    let E (j : Iₚ(p, χ)) := finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), w ∈ sLocalFinitePolePlaces j.val.1 → 1 < ‖E j‖ →
+      1 ≤ C * (1 + ‖s j‖) ^ d * ‖1 - z j‖ := by
+  intro s z E
+  by_cases hA : ∃ j : Iₚ(p, χ), w ∈ sLocalFinitePolePlaces j.val.1 ∧ 1 < ‖E j‖
+  swap
+  · exact ⟨0, 0, le_rfl, fun j hj hEj ↦ absurd ⟨j, hj, hEj⟩ hA⟩
+  obtain ⟨j₀, hj₀, hE₀⟩ := hA
+  obtain ⟨hUv, hUw, -, -, -⟩ := otherPrime_phaseData p χ τ hτ χ' hlift hnorm v w u hu j₀ hj₀ hE₀
+  obtain ⟨c, d, hc, hb⟩ := (sLocalPairSeparation_iff_twoExponential χ' w v).mp hsep hUw hUv
+  refine ⟨d, c⁻¹, inv_nonneg.mpr hc.le, fun j hj hEj ↦ ?_⟩
+  obtain ⟨-, -, hpole, hzj, hz1⟩ := otherPrime_phaseData p χ τ hτ χ' hlift hnorm v w u hu j hj hEj
+  have hne : 1 - sLocalUniformizerPhase χ' v *
+      ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-(s j)) ≠ 0 := by
+    rw [← hzj, sub_ne_zero]
+    exact fun h ↦ hz1 h.symm
+  have hbound := hb (s j) hpole hne
+  rw [← hzj] at hbound
+  have hpos : 0 < (1 + ‖s j‖) ^ d := by positivity
+  rw [div_le_iff₀ hpos] at hbound
+  calc (1 : ℝ) = c⁻¹ * c := (inv_mul_cancel₀ hc.ne').symm
+    _ ≤ c⁻¹ * (‖1 - z j‖ * (1 + ‖s j‖) ^ d) := by gcongr
+    _ = c⁻¹ * (1 + ‖s j‖) ^ d * ‖1 - z j‖ := by ring
+
 /-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336), and
 Theorem 7.1.2.3, pp. 317–323 (#7279).
 Cross-prime separation of the τ-normalized lift `χ'` bounds `|1 - z j|⁻¹` polynomially in the
@@ -4312,11 +4460,8 @@ repeated pole or not. The index set `A` of
 `sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima` adds
 `j.val.2 ≠ 0`, and its record set is a subset of `A`, so its conclusion follows with the same
 `d, C`.
-Reconstruction: The paper states neither bound. A center `j.val.1` on the component of `χ` is the
-chart point `s j` of `χ'`, so `z j = χ'_v(π_v) q_v^{-s j}`; the pole of `w` there is
-`χ'_w(π_w) q_w^{-s j} = 1`, and `1 < ‖E j‖` forces `v` to be unramified with `z j ≠ 1`.
-Separation for the pair `(w, v)` in the form `sLocalCrossPrimeSeparation_iff_twoExponential`
-concludes. -/
+Reconstruction: The paper states neither bound. Only the pair `(w, v)` of the separation is used
+(`otherPrime_bound_of_pairSeparation`). -/
 theorem otherPrime_bound_of_separation (p : Vℚ) (χ : PontryaginDual J₁(T))
     (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T)))
     (χ' : PontryaginDual J(T)) (hlift : ∀ x : J₁(T), χ' x.val = χ x)
@@ -4328,90 +4473,13 @@ theorem otherPrime_bound_of_separation (p : Vℚ) (χ : PontryaginDual J₁(T))
     let E (j : Iₚ(p, χ)) := finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
     ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), w ∈ sLocalFinitePolePlaces j.val.1 → 1 < ‖E j‖ →
       1 ≤ C * (1 + ‖s j‖) ^ d * ‖1 - z j‖ := by
-  intro s z E
-  classical
   have hvw : w.val.under (𝓞 ℚ) ≠ v.val.under (𝓞 ℚ) := by
     intro h
     apply hv
     rw [mem_sLocalPrimaryPlaces] at hw ⊢
     exact ⟨v.property, h ▸ hw.2⟩
-  -- every center on the component of `χ` is a chart point of the lift
-  have hchart (j : Iₚ(p, χ)) : j.val.1 = twist((coeC).comp χ', s j) := by
-    have hs := (existsUnique_complexPower (j.val.1.comp τ)).exists.choose_spec
-    have hcomp := j.property.1
-    ext g
-    have hmem : g * (τ (m(T) g))⁻¹ ∈ (m(T)).ker := by
-      rw [MonoidHom.mem_ker, _root_.map_mul, _root_.map_inv, hτ (m(T) g), mul_inv_cancel]
-    have h1 : j.val.1 (g * (τ (m(T) g))⁻¹) = ((χ ⟨_, hmem⟩ : Circle) : ℂ) :=
-      DFunLike.congr_fun hcomp ⟨_, hmem⟩
-    have h3 : χ' g = χ ⟨_, hmem⟩ := by
-      rw [← hlift ⟨_, hmem⟩]
-      change χ' g = χ' (g * (τ (m(T) g))⁻¹)
-      rw [_root_.map_mul, _root_.map_inv, hnorm, inv_one, _root_.mul_one]
-    change j.val.1 g = ((χ' g : Circle) : ℂ) * ((((m(T) g : ℝ≥0) : ℝ) : ℂ)) ^ (s j)
-    rw [h3, ← h1, show ((((m(T) g : ℝ≥0) : ℝ) : ℂ)) ^ (s j) = j.val.1 (τ (m(T) g)) from
-      (hs (m(T) g)).symm, ← _root_.map_mul, inv_mul_cancel_right]
-  -- `1 < ‖E j‖` forces `v` unramified and `z j ≠ 1`
-  have hE (j : Iₚ(p, χ)) (hj : 1 < ‖E j‖) : SLocalUnramifiedAt χ' v ∧ z j ≠ 1 := by
-    simp only [E, finiteLocalEulerFactor] at hj
-    split_ifs at hj with hU
-    · have hU' : SLocalUnramifiedAt χ' v := fun u' ↦ by
-        rw [← sLocalFiniteRestriction_chart_unit χ' v (s j) u', ← hchart j]
-        exact hU u'
-      refine ⟨hU', fun h1 ↦ ?_⟩
-      have hval : sLocalFiniteRestriction v j.val.1 (sLocalUniformizer v) = z j := by
-        simp only [z]
-        rw [hchart j, sLocalFiniteRestriction_chart_apply χ' v (s j),
-          sLocalFiniteRestriction_chart_apply χ' v (s j), norm_sLocalUniformizer, hu,
-          sLocalFiniteRestriction_eq_phase χ' v hU' u hu]
-        rfl
-      change 1 < ‖(1 - sLocalFiniteRestriction v j.val.1 (sLocalUniformizer v))⁻¹‖ at hj
-      rw [hval, h1, sub_self, inv_zero, norm_zero] at hj
-      exact absurd hj (by norm_num)
-    · rw [norm_one] at hj
-      exact absurd hj (lt_irrefl 1)
-  -- a pole of `w` at a center is the phase relation at `w`
-  have hpole (j : Iₚ(p, χ)) (hj : w ∈ sLocalFinitePolePlaces j.val.1) :
-      SLocalUnramifiedAt χ' w ∧
-        sLocalUniformizerPhase χ' w * ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-(s j)) = 1 := by
-    refine (sLocalPoleContributes_finite_iff_phase χ' w (s j)).mp ?_
-    refine (sLocalPoleContributes_finite_iff_tateFactor χ' w (s j)).mpr ?_
-    refine (sLocalRhoPoleOrder_eq_card_polePlaces_finite χ' w (s j)).mp ?_
-    have hmem := (Finset.mem_filter.mp hj).2
-    rw [hchart j] at hmem
-    have e : (fun z : ℂ ↦ finiteLocalEulerFactor w.val
-          (sLocalFiniteRestriction w (twist(twist((coeC).comp χ', s j), z)))) =
-        (fun z : ℂ ↦ finiteLocalEulerFactor w.val
-          (sLocalFiniteRestriction w (twist((coeC).comp χ', z)))) ∘ (· + s j) := by
-      funext z
-      simp only [Function.comp_apply, crossPrimeLink_twist_twist]
-    rw [e, meromorphicOrderAt_comp_add_const_eq_meromorphicOrderAt, zero_add] at hmem
-    exact hmem
-  by_cases hUv : SLocalUnramifiedAt χ' v
-  swap
-  · exact ⟨0, 0, le_rfl, fun j _ hj ↦ absurd (hE j hj).1 hUv⟩
-  by_cases hUw : SLocalUnramifiedAt χ' w
-  swap
-  · exact ⟨0, 0, le_rfl, fun j hj _ ↦ absurd (hpole j hj).1 hUw⟩
-  obtain ⟨c, d, hc, hb⟩ :=
-    (sLocalCrossPrimeSeparation_iff_twoExponential χ').mp hsep w v hvw hUw hUv
-  refine ⟨d, c⁻¹, inv_nonneg.mpr hc.le, fun j hj hEj ↦ ?_⟩
-  have hzj : z j = sLocalUniformizerPhase χ' v *
-      ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-(s j)) := by
-    simp only [z]
-    rw [hchart j, sLocalFiniteRestriction_chart_apply χ' v (s j) u, hu,
-      sLocalFiniteRestriction_eq_phase χ' v hUv u hu, ofReal_inv_natCast_cpow]
-  have hne : 1 - sLocalUniformizerPhase χ' v *
-      ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-(s j)) ≠ 0 := by
-    rw [← hzj, sub_ne_zero]
-    exact fun h ↦ (hE j hEj).2 h.symm
-  have hbound := hb (s j) (hpole j hj).2 hne
-  rw [← hzj] at hbound
-  have hpos : 0 < (1 + ‖s j‖) ^ d := by positivity
-  rw [div_le_iff₀ hpos] at hbound
-  calc (1 : ℝ) = c⁻¹ * c := (inv_mul_cancel₀ hc.ne').symm
-    _ ≤ c⁻¹ * (‖1 - z j‖ * (1 + ‖s j‖) ^ d) := by gcongr
-    _ = c⁻¹ * (1 + ‖s j‖) ^ d * ‖1 - z j‖ := by ring
+  exact otherPrime_bound_of_pairSeparation p χ τ hτ χ' hlift hnorm v w
+    ((sLocalCrossPrimeSeparation_iff_forall_pairSeparation χ').mp hsep w v hvw) u hu
 
 /-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336), and
 Theorem 7.1.2.3, pp. 317–323 (ERRATA I210, #7279).
@@ -4501,6 +4569,71 @@ theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_mi
   obtain ⟨d, C, hC, hb⟩ :=
     otherPrime_bound_of_separation p χ τ _hτ χ' hlift hnorm (hsep F T χ') v w _hv _hw u _hu
   exact ⟨d, C, hC, fun j hj ↦ hb j hj.1.2.1 hj.1.2.2⟩
+
+section PairStatements
+
+open Function IsDedekindDomain
+
+open Classical in
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336).
+The pointwise link: the conclusion of the open statement of #7336,
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima` (private in
+`Sec3b.lean`), for the character `χ` and the places `v`, `w`, under all its hypotheses, holds as
+soon as the τ-normalized lift `χ'` of `χ` (`exists_normalizedLift`, unique by
+`normalizedLift_unique`) separates the single ordered pair `(w, v)`: poles contributed by `w`
+against the local factor of `v` (`SLocalPairSeparation χ' w v`). Separation of the other pairs,
+and of other fields or characters, is not used.
+Of the hypotheses only `χ`, `τ`, `_hτ`, `v`, `w`, `u`, `_hu` and the definition of `R` are used.
+Reconstruction: `otherPrime_bound_of_pairSeparation`, restricted to the record set `R ⊆ A`. The
+statement of #7336 is the project's formulation; so is this link. -/
+theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima_of_pairSeparation
+    {F : Type*} [Field F] [NumberField F] {S T : Finset (HeightOneSpectrum (𝓞 F))}
+    {S₀ : Finset (HeightOneSpectrum (𝓞 F))} (hST : S ⊆ T) (_hT : T = S ∪ S₀)
+    (_hdis : Disjoint S S₀) (_hsat : IsSaturatedPlaceSet (F := F) S₀)
+    (_hPic : Subsingleton (CommRing.Pic (((S : Set (HeightOneSpectrum (𝓞 F)))).integer F)))
+    (p : HeightOneSpectrum (𝓞 ℚ)) (_hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
+    (ω : PontryaginDual (ideleClassNorm F).ker) (hu : NormOneCharacterUnramifiedOutside ω S)
+    (χ : PontryaginDual (sIdeleQuotientNorm F T).ker)
+    (_hχ : χ = sLocalNormOneCharacter (F := F) T ω
+      (NormOneCharacterUnramifiedOutside.mono (F := F) hu hST))
+    (_hinf : ¬ IsOfFinOrder ω)
+    (τ : ℝ≥0ˣ →ₜ* SIdeleQuotient F T) (_hτ : RightInverse τ (sIdeleQuotientNorm F T)) (v w : T)
+    (_hv : v.val ∉ sLocalPrimaryPlaces T p) (_hw : w.val ∈ sLocalPrimaryPlaces T p)
+    (u : (v.val.adicCompletion F)ˣ) (_hu : ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹)
+    (_hind : ¬ ∃ k l : ℕ, 0 < k ∧ 0 < l ∧
+      v.val.asIdeal.absNorm ^ k = w.val.asIdeal.absNorm ^ l)
+    (χ' : PontryaginDual (SIdeleQuotient F T)) (hlift : ∀ x, χ' x.val = χ x)
+    (hnorm : ∀ t, χ' (τ t) = 1) (hsep : SLocalPairSeparation χ' w v) :
+    let s (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    let z (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      sLocalFiniteRestriction v j.val.1 u
+    let E (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+    let A := {j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ |
+      j.val.2 ≠ 0 ∧ w ∈ sLocalFinitePolePlaces j.val.1 ∧ 1 < ‖E j‖}
+    let H (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      2 + ‖s j‖
+    let R := {j ∈ A | ∀ k ∈ A, k.val.1 ≠ j.val.1 → H k ≤ H j ^ 2 → ‖1 - z j‖ < ‖1 - z k‖}
+    1 < (sLocalPrimaryPlaces (F := F) T p).card → ((fun j ↦ j.val.1) '' A).Infinite →
+    ¬ BddAbove ((fun j ↦ ‖E j‖) '' A) →
+    (¬ ∃ σ : ℂ, ∃ N : ℕ, 0 < N ∧ ∀ j ∈ A,
+      Complex.exp (N * (-(Real.log w.val.asIdeal.absNorm : ℂ) * (s j - σ))) = 1 ∧
+      z j ^ N = Complex.exp (N * (-(Real.log v.val.asIdeal.absNorm : ℂ) * (s j - σ)))) →
+    (∀ j ∈ R, ∀ k ∈ R, j.val.1 ≠ k.val.1 → H j ≤ H k → H j ^ 2 < H k ∧ ‖1 - z k‖ < ‖1 - z j‖) →
+    ((fun j ↦ j.val.1) '' R).Infinite → ¬ BddAbove ((fun j ↦ ‖1 - z j‖⁻¹) '' R) →
+    2 < Module.finrank ℚ F →
+    (¬ ∀ x : (sIdeleQuotientNorm F T).ker, χ x = 1 →
+      ∃ n : ℕ, 0 < n ∧ ∃ t : (SAdeleRing F T)ˣ, (∀ σ : InfinitePlace F, t.val.1 σ = 1) ∧
+        (∀ i : T, ‖t.val.2 i‖ = 1) ∧ x.val ^ n = QuotientGroup.mk t) →
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j ∈ R, 1 ≤ C * (1 + ‖s j‖) ^ d * ‖1 - z j‖ := by
+  intro s z E A H R _ _ _ _ _ _ _ _ _
+  obtain ⟨d, C, hC, hb⟩ :=
+    otherPrime_bound_of_pairSeparation p χ τ _hτ χ' hlift hnorm v w hsep u _hu
+  exact ⟨d, C, hC, fun j hj ↦ hb j hj.1.2.1 hj.1.2.2⟩
+
+end PairStatements
+
 
 end CrossPrimeLink
 

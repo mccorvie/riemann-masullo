@@ -1532,6 +1532,28 @@ def SLocalCrossPrimeSeparation (χ : PontryaginDual Jₛ) : Prop :=
       c / (1 + ‖a‖) ^ d ≤
         ‖(finiteLocalTateFactor w.val (sLocalFiniteRestriction w (chart(χ) a)))⁻¹‖
 
+/-- Paper: Theorem 7.1.2.3, pp. 317–323 (ERRATA I210), and Theorem 7.3.3.4, p. 360, with the
+coefficient change on p. 349 (#7336). Cross-prime separation for one ordered pair of finite
+places: at every pole contributed by `v`, the reciprocal local factor of `w` is zero or bounded
+below by an inverse polynomial in the height of the pole.
+Reconstruction: The body of `SLocalCrossPrimeSeparation` for one pair
+(`sLocalCrossPrimeSeparation_iff_forall_pairSeparation`); its Diophantine form is
+`sLocalPairSeparation_iff_twoExponential`. The link to #7336 uses it for one pair only
+(`otherPrime_bound_of_pairSeparation`, `Sec3b_Isolated.lean`). -/
+def SLocalPairSeparation (χ : PontryaginDual Jₛ) (v w : S) : Prop :=
+  ∃ (c : ℝ) (d : ℕ), 0 < c ∧ ∀ a : ℂ, sLocalPoleContributes χ (Sum.inr v) a →
+    (finiteLocalTateFactor w.val (sLocalFiniteRestriction w (chart(χ) a)))⁻¹ ≠ 0 →
+    c / (1 + ‖a‖) ^ d ≤
+      ‖(finiteLocalTateFactor w.val (sLocalFiniteRestriction w (chart(χ) a)))⁻¹‖
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323 (ERRATA I210). Cross-prime separation is separation of
+every ordered pair of finite places over distinct rational primes.
+Reconstruction: Unfolds `SLocalCrossPrimeSeparation` (#7279, #7336). -/
+theorem sLocalCrossPrimeSeparation_iff_forall_pairSeparation (χ : PontryaginDual Jₛ) :
+    SLocalCrossPrimeSeparation χ ↔
+      ∀ v w : S, v.val.under (𝓞 ℚ) ≠ w.val.under (𝓞 ℚ) → SLocalPairSeparation χ v w :=
+  Iff.rfl
+
 /-- Paper: Lemma 7.1.2.2(2), p. 317. A finite place contributes the pole `a` exactly when
 it is unramified and `χ_v(π_v) q_v^{-a} = 1`. -/
 theorem sLocalPoleContributes_finite_iff_phase (χ : PontryaginDual Jₛ) (v : S) (a : ℂ) :
@@ -1850,21 +1872,21 @@ private theorem re_eq_zero_of_phase_mul_cpow_eq_one {β : ℂ} (hβ : ‖β‖ =
     · linarith
   linarith
 
-/-- Paper: Theorem 7.1.2.3, pp. 317–323, and ERRATA I210. Cross-prime separation is the
-two-exponential separation of the local phases `χ_v(π_v)`, for every pair of unramified places
-over distinct rational primes.
-Reconstruction: The Diophantine form of `SLocalCrossPrimeSeparation` (#7279). On `Re z = 0` the
+/-- Paper: Theorem 7.1.2.3, pp. 317–323, and ERRATA I210; Theorem 7.3.3.4, p. 360, with p. 349
+(#7336). Separation of one ordered pair of finite places is the two-exponential separation of
+their local phases `χ_v(π_v)`, `χ_w(π_w)` when both places are unramified.
+Reconstruction: The Diophantine form of `SLocalPairSeparation` (#7279). On `Re z = 0` the
 reciprocal local factor at `w` is comparable to `1 - χ_w(π_w) q_w^{-z}`: their quotient is
-periodic, continuous and zero-free. -/
-theorem sLocalCrossPrimeSeparation_iff_twoExponential (χ : PontryaginDual Jₛ) :
-    SLocalCrossPrimeSeparation χ ↔ ∀ v w : S, v.val.under (𝓞 ℚ) ≠ w.val.under (𝓞 ℚ) →
-      SLocalUnramifiedAt χ v → SLocalUnramifiedAt χ w →
+periodic, continuous and zero-free. When `v` is ramified it contributes no pole, and when `w` is
+ramified its reciprocal local factor is bounded below on `Re z = 0`. -/
+theorem sLocalPairSeparation_iff_twoExponential (χ : PontryaginDual Jₛ) (v w : S) :
+    SLocalPairSeparation χ v w ↔ (SLocalUnramifiedAt χ v → SLocalUnramifiedAt χ w →
       TwoExponentialSeparation v.val.asIdeal.absNorm w.val.asIdeal.absNorm
-        (sLocalUniformizerPhase χ v) (sLocalUniformizerPhase χ w) := by
+        (sLocalUniformizerPhase χ v) (sLocalUniformizerPhase χ w)) := by
   classical
   constructor
-  · intro hsep v w hvw hUv hUw
-    obtain ⟨c, d, hc, hb⟩ := hsep v w hvw
+  · intro hsep hUv hUw
+    obtain ⟨c, d, hc, hb⟩ := hsep
     obtain ⟨m, M, hm, hbd⟩ := exists_bounds_tateAt_mul_eulerAt χ w
     refine ⟨c * m, d, mul_pos hc hm, fun s hs hne ↦ ?_⟩
     have hre : s.re = 0 := re_eq_zero_of_phase_mul_cpow_eq_one (norm_sLocalUniformizerPhase χ v)
@@ -1888,7 +1910,7 @@ theorem sLocalCrossPrimeSeparation_iff_twoExponential (χ : PontryaginDual Jₛ)
     calc c / (1 + ‖s‖) ^ d * m ≤ c / (1 + ‖s‖) ^ d * ‖tateAt χ w s * eulerAt χ w s‖ :=
           mul_le_mul_of_nonneg_left hlow (by positivity)
       _ ≤ ‖eulerAt χ w s‖ := hb'
-  · intro h v w hvw
+  · intro h
     by_cases hUv : SLocalUnramifiedAt χ v
     swap
     · exact ⟨1, 0, one_pos, fun a ha _ ↦
@@ -1913,7 +1935,7 @@ theorem sLocalCrossPrimeSeparation_iff_twoExponential (χ : PontryaginDual Jₛ)
       rw [hinv]
       exact div_le_div_of_nonneg_left (norm_nonneg _) hTE (hup.trans (le_max_left _ _))
     by_cases hUw : SLocalUnramifiedAt χ w
-    · obtain ⟨c, d, hc, hb⟩ := h v w hvw hUv hUw
+    · obtain ⟨c, d, hc, hb⟩ := h hUv hUw
       refine ⟨c / M', d, div_pos hc hM', fun a ha hT ↦ ?_⟩
       obtain ⟨hE, hle⟩ := hkey a ha hT
       have hEw : eulerAt χ w a = 1 - sLocalUniformizerPhase χ w *
@@ -1932,6 +1954,20 @@ theorem sLocalCrossPrimeSeparation_iff_twoExponential (χ : PontryaginDual Jₛ)
       change 1 / M' / (1 + ‖a‖) ^ 0 ≤ ‖(tateAt χ w a)⁻¹‖
       rw [pow_zero, div_one]
       exact hle
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323, and ERRATA I210. Cross-prime separation is the
+two-exponential separation of the local phases `χ_v(π_v)`, for every pair of unramified places
+over distinct rational primes.
+Reconstruction: The Diophantine form of `SLocalCrossPrimeSeparation` (#7279), pair by pair
+(`sLocalPairSeparation_iff_twoExponential`). -/
+theorem sLocalCrossPrimeSeparation_iff_twoExponential (χ : PontryaginDual Jₛ) :
+    SLocalCrossPrimeSeparation χ ↔ ∀ v w : S, v.val.under (𝓞 ℚ) ≠ w.val.under (𝓞 ℚ) →
+      SLocalUnramifiedAt χ v → SLocalUnramifiedAt χ w →
+      TwoExponentialSeparation v.val.asIdeal.absNorm w.val.asIdeal.absNorm
+        (sLocalUniformizerPhase χ v) (sLocalUniformizerPhase χ w) := by
+  rw [sLocalCrossPrimeSeparation_iff_forall_pairSeparation]
+  exact forall₂_congr fun v w ↦
+    imp_congr_right fun _ ↦ sLocalPairSeparation_iff_twoExponential χ v w
 
 /-! ### Roots of unity after one shift, finite order, `ℚ` and the open input -/
 
