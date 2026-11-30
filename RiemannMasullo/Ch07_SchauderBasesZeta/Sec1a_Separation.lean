@@ -24,6 +24,9 @@ declarations are in `namespace RiemannMasullo.Isolated` with the isolated statem
   residue terms of the expansion.
 * Roots of unity after one common shift: when the norm-one part of `χ` has finite order, and over
   `ℚ` for every unitary character (from the S-unit relation at the residue cardinalities).
+* The contributing places of Lemma 7.1.2.2 (`sLocalPoleContributes`), cross-prime separation
+  `SLocalCrossPrimeSeparation`, its Diophantine form
+  `sLocalCrossPrimeSeparation_iff_twoExponential`, and the cases in which separation holds.
 -/
 
 @[expose] public noncomputable section
@@ -961,5 +964,564 @@ theorem isOfFinOrder_normOne_rat {S : Finset (HeightOneSpectrum (𝓞 ℚ))}
   change ((χ k.val : Circle) : ℂ) ^ N = ((1 : Circle) : ℂ)
   rw [Circle.coe_one]
   exact hkey k.val k.property
+
+/-! # Contributing places and cross-prime separation (#7279)
+
+The contributing places of Lemma 7.1.2.2, the cross-prime separation of the pole lattices
+(`SLocalCrossPrimeSeparation`), its Diophantine form
+(`sLocalCrossPrimeSeparation_iff_twoExponential`) and the cases in which it holds. None of them
+states or uses the separately summed expansion of `Sec1a_Isolated.lean`. -/
+
+section CrossPrime
+
+variable {F : Type*} [Field F] [NumberField F] {S : Finset (HeightOneSpectrum (𝓞 F))}
+
+local notation "Jₛ" => SIdeleQuotient F S
+local notation "normₛ" => sIdeleQuotientNorm F S
+local notation "chart(" χ ")" => quasiCharacterNormTwist (G := Jₛ) normₛ
+  (isProperMap_sIdeleQuotientNorm F S).continuous
+  ((⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ).comp χ)
+local notation "Places" => InfinitePlace F ⊕ S
+
+/-! ## Contributing places -/
+
+/-- Paper: Lemma 7.1.2.2, pp. 316–317. Explicit local-pole condition indicating that a place
+in `InfinitePlace F ⊕ S` contributes the pole `a` of `sLocalRhoFactor (chart(χ) ·)`.
+Deviation: Uses the repaired complex-place sign and shifted finite-place lattice of
+`sLocalRhoFactor_poles_iff`. -/
+def sLocalPoleContributes (χ : PontryaginDual Jₛ) : Places → ℂ → Prop :=
+  Sum.elim
+    (fun w a ↦
+      (∃ (hw : w.IsReal) (n : ℕ),
+        let p := (realLocalEulerParameters w hw
+          (sLocalInfiniteRestriction w (chart(χ) 0))).exists.choose
+        a = -p.1 - ((2 * n + p.2.val : ℕ) : ℂ)) ∨
+      (∃ (hw : w.IsComplex) (n : ℕ),
+        let p := (complexLocalEulerParameters w hw
+          (sLocalInfiniteRestriction w (chart(χ) 0))).exists.choose
+        a = -p.1 - (p.2.natAbs : ℂ) / 2 - (n : ℂ)))
+    (fun v a ↦
+      ∃ (m : ℤ) (t : ℝ),
+        let period := 2 * Real.pi / Real.log (v.val.asIdeal.absNorm : ℝ)
+        t ∈ Ico 0 period ∧
+          (∀ x : (v.val.adicCompletion F)ˣ,
+            sLocalFiniteRestriction v (chart(χ) 0) x =
+              ((‖(x : v.val.adicCompletion F)‖ : ℝ) : ℂ) ^ ((t : ℂ) * Complex.I)) ∧
+          a = (((m : ℝ) * period - t : ℝ) : ℂ) * Complex.I)
+
+/-- Paper: Lemma 7.1.2.2, pp. 316–317. A complex point is a pole of the S-local correcting
+factor if and only if at least one place in `InfinitePlace F ⊕ S` contributes it. -/
+theorem sLocalPoleContributes_exists_iff (χ : PontryaginDual Jₛ) (a : ℂ) :
+    meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) a < 0 ↔
+      ∃ v : Places, sLocalPoleContributes χ v a := by
+  refine (sLocalRhoFactor_poles_iff χ a).trans ?_
+  constructor
+  · rintro (⟨w, hw, n, h⟩ | ⟨w, hw, n, h⟩ | ⟨v, m, t, h⟩)
+    · exact ⟨Sum.inl w, Or.inl ⟨hw, n, h⟩⟩
+    · exact ⟨Sum.inl w, Or.inr ⟨hw, n, h⟩⟩
+    · exact ⟨Sum.inr v, m, t, h⟩
+  · rintro ⟨w | v, h⟩
+    · rcases h with ⟨hw, n, h⟩ | ⟨hw, n, h⟩
+      · exact Or.inl ⟨w, hw, n, h⟩
+      · exact Or.inr (Or.inl ⟨w, hw, n, h⟩)
+    · exact Or.inr (Or.inr ⟨v, h⟩)
+
+/-- Paper: Lemma 7.1.2.2(2), p. 317. At a finite place, the explicit lattice condition agrees
+with having a pole of the restricted finite local Tate factor. -/
+theorem sLocalPoleContributes_finite_iff_tateFactor (χ : PontryaginDual Jₛ) (v : S) (a : ℂ) :
+    sLocalPoleContributes χ (Sum.inr v) a ↔
+      meromorphicOrderAt
+        (fun z ↦ finiteLocalTateFactor v.val (sLocalFiniteRestriction v (chart(χ) z))) a < 0 := by
+  obtain ⟨π, hπ, h⟩ := sLocalRhoFactor_poles_iff_finite χ v
+  have hψ : ∀ x : (v.val.adicCompletion F)ˣ, ‖sLocalFiniteRestriction v (chart(χ) 0) x‖ = 1 := by
+    intro x
+    change ‖((χ _ : Circle) : ℂ) * _ ^ (0 : ℂ)‖ = 1
+    rw [Complex.cpow_zero, mul_one, Circle.norm_coe]
+  rw [(h a).2.1]
+  exact (sLocalRhoFactor_poles_iff_finite_explicit v.val _ hψ π hπ a).symm
+
+/-- Paper: Lemma 7.1.2.2(1), p. 317. At a real archimedean place, the explicit condition agrees
+with having a pole of the restricted infinite local Tate factor. -/
+theorem sLocalPoleContributes_real_iff_tateFactor (χ : PontryaginDual Jₛ)
+    (w : InfinitePlace F) (hw : w.IsReal) (a : ℂ) :
+    sLocalPoleContributes χ (Sum.inl w) a ↔
+      meromorphicOrderAt
+        (fun z ↦ infiniteLocalTateFactor w (sLocalInfiniteRestriction w (chart(χ) z))) a < 0 := by
+  rw [(sLocalRhoFactor_poles_iff_real χ w hw a).2.1]
+  constructor
+  · rintro (⟨_, n, h⟩ | ⟨hc, _⟩)
+    · exact ⟨n, h⟩
+    · exact absurd hw (InfinitePlace.not_isReal_iff_isComplex.mpr hc)
+  · rintro ⟨n, h⟩
+    exact Or.inl ⟨hw, n, h⟩
+
+/-! ## Cross-prime separation and its Diophantine form -/
+
+/-- Reconstruction: Cross-prime separation of the pole lattices. At every pole contributed by a
+finite place `v ∈ S`, the reciprocal local factor of a place `w ∈ S` over a different rational
+prime is either zero or bounded below by an inverse polynomial in the height of the pole.
+It is reconstructed from the obstruction of ERRATA I210; by
+`sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff_separation` it is equivalent
+to the separately summed expansion at a nonpolar edge. -/
+def SLocalCrossPrimeSeparation (χ : PontryaginDual Jₛ) : Prop :=
+  ∀ v w : S, v.val.under (𝓞 ℚ) ≠ w.val.under (𝓞 ℚ) →
+    ∃ (c : ℝ) (d : ℕ), 0 < c ∧ ∀ a : ℂ, sLocalPoleContributes χ (Sum.inr v) a →
+      (finiteLocalTateFactor w.val (sLocalFiniteRestriction w (chart(χ) a)))⁻¹ ≠ 0 →
+      c / (1 + ‖a‖) ^ d ≤
+        ‖(finiteLocalTateFactor w.val (sLocalFiniteRestriction w (chart(χ) a)))⁻¹‖
+
+/-- Paper: Lemma 7.1.2.2(2), p. 317. A finite place contributes the pole `a` exactly when
+it is unramified and `χ_v(π_v) q_v^{-a} = 1`. -/
+theorem sLocalPoleContributes_finite_iff_phase (χ : PontryaginDual Jₛ) (v : S) (a : ℂ) :
+    sLocalPoleContributes χ (Sum.inr v) a ↔ SLocalUnramifiedAt χ v ∧
+      sLocalUniformizerPhase χ v * ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-a) = 1 := by
+  rw [sLocalPoleContributes_finite_iff_tateFactor]
+  obtain ⟨π, hπ, h⟩ := sLocalRhoFactor_poles_iff_finite χ v
+  rw [(h a).2.1]
+  refine and_congr_right fun hU ↦ ?_
+  rw [sLocalFiniteRestriction_eq_phase χ v hU π hπ, hπ, ofReal_inv_natCast_cpow]
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323. Separation is vacuous when all finite places of `S` lie
+over one rational prime.
+Reconstruction: The single-prime case of `SLocalCrossPrimeSeparation` (#7279). -/
+theorem sLocalCrossPrimeSeparation_of_same_prime (χ : PontryaginDual Jₛ)
+    (hsame : ∀ v w : S, v.val.under (𝓞 ℚ) = w.val.under (𝓞 ℚ)) :
+    SLocalCrossPrimeSeparation χ :=
+  fun v w hne ↦ absurd (hsame v w) hne
+
+/-! ### The local Tate factor along the chart -/
+
+/-- The local Tate factor of `w` along the norm-twist chart of `χ`. -/
+private def tateAt (χ : PontryaginDual Jₛ) (w : S) (z : ℂ) : ℂ :=
+  finiteLocalTateFactor w.val (sLocalFiniteRestriction w (chart(χ) z))
+
+open Classical in
+/-- The reciprocal local Euler factor of `w` along the chart (one when ramified). -/
+private def eulerAt (χ : PontryaginDual Jₛ) (w : S) (z : ℂ) : ℂ :=
+  if SLocalUnramifiedAt χ w then
+    1 - sLocalUniformizerPhase χ w * ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-z) else 1
+
+/-- The restricted character at a finite place is a unitary chart of the local field. -/
+private theorem exists_unitary_finite_chart (χ : PontryaginDual Jₛ) (v : S) :
+    ∃ η : PontryaginDual (v.val.adicCompletion F)ˣ, ∀ z : ℂ,
+      sLocalFiniteRestriction v (chart(χ) z) =
+        quasiCharacterNormTwist
+          (Units.map nnNormHom.toMonoidHom : (v.val.adicCompletion F)ˣ →* ℝ≥0ˣ)
+          (continuous_finiteLocalModule v.val)
+          ((⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ).comp η) z := by
+  let ψ := sLocalFiniteRestriction v (chart(χ) 0)
+  have hψ (g : (v.val.adicCompletion F)ˣ) : ‖ψ g‖ = 1 := by
+    change ‖((χ _ : Circle) : ℂ) * _ ^ (0 : ℂ)‖ = 1
+    rw [Complex.cpow_zero, mul_one, Circle.norm_coe]
+  let η : (v.val.adicCompletion F)ˣ →ₜ* Circle :=
+    { toFun := fun g ↦ ⟨ψ g, mem_sphere_zero_iff_norm.mpr (hψ g)⟩
+      map_one' := Circle.ext (map_one ψ)
+      map_mul' := fun x y ↦ Circle.ext (map_mul ψ x y)
+      continuous_toFun := Continuous.subtype_mk (map_continuous ψ) _ }
+  refine ⟨η, fun z ↦ ?_⟩
+  ext g
+  rw [sLocalFiniteRestriction_chart_apply]
+  rfl
+
+/-- The local Tate factor along the chart is meromorphic in normal form. -/
+private theorem meromorphicNFOn_tateAt (χ : PontryaginDual Jₛ) (w : S) :
+    MeromorphicNFOn (tateAt χ w) univ := by
+  obtain ⟨η, hη⟩ := exists_unitary_finite_chart χ w
+  have h := (finiteLocalTateFactor_spec w.val).1 η
+  have he : tateAt χ w = fun s ↦ finiteLocalTateFactor w.val (quasiCharacterNormTwist
+      (Units.map nnNormHom.toMonoidHom : (w.val.adicCompletion F)ˣ →* ℝ≥0ˣ)
+      (continuous_finiteLocalModule w.val)
+      ((⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ).comp η) s) :=
+    funext fun z ↦ congrArg _ (hη z)
+  rw [he]
+  exact h
+
+/-- Poles of the local Tate factor along the chart. -/
+private theorem meromorphicOrderAt_tateAt_neg_iff (χ : PontryaginDual Jₛ) (w : S) (a : ℂ) :
+    meromorphicOrderAt (tateAt χ w) a < 0 ↔ SLocalUnramifiedAt χ w ∧
+      sLocalUniformizerPhase χ w * ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-a) = 1 :=
+  (sLocalPoleContributes_finite_iff_tateFactor χ w a).symm.trans
+    (sLocalPoleContributes_finite_iff_phase χ w a)
+
+/-- In the closed left half-plane the local Tate factor has order zero or minus one. -/
+private theorem meromorphicOrderAt_tateAt_of_re_nonpos (χ : PontryaginDual Jₛ) (w : S) {a : ℂ}
+    (ha : a.re ≤ 0) :
+    meromorphicOrderAt (tateAt χ w) a = 0 ∨ meromorphicOrderAt (tateAt χ w) a = -1 := by
+  obtain ⟨π, hπ, h⟩ := sLocalRhoFactor_poles_iff_finite χ w
+  exact (h a).2.2.2 ha
+
+open Classical in
+/-- The reciprocal Euler factor vanishes exactly at the poles of the local Tate factor. -/
+private theorem eulerAt_eq_zero_iff (χ : PontryaginDual Jₛ) (w : S) (a : ℂ) :
+    eulerAt χ w a = 0 ↔ SLocalUnramifiedAt χ w ∧
+      sLocalUniformizerPhase χ w * ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-a) = 1 := by
+  unfold eulerAt
+  split_ifs with hU
+  · rw [sub_eq_zero, eq_comm]
+    exact ⟨fun h ↦ ⟨hU, h⟩, fun h ↦ h.2⟩
+  · exact ⟨fun h ↦ absurd h one_ne_zero, fun h ↦ absurd h.1 hU⟩
+
+open Classical in
+/-- The reciprocal Euler factor as an exponential polynomial. -/
+private theorem eulerAt_eq_exp (χ : PontryaginDual Jₛ) (w : S) :
+    eulerAt χ w = fun z ↦ if SLocalUnramifiedAt χ w then
+      1 - sLocalUniformizerPhase χ w *
+        Complex.exp (-(Real.log (w.val.asIdeal.absNorm : ℕ) : ℂ) * z) else 1 := by
+  funext z
+  unfold eulerAt
+  rw [natCast_cpow_neg_eq_exp (by have := HeightOneSpectrum.one_lt_absNorm w.val; omega)]
+
+/-- The reciprocal Euler factor is entire. -/
+private theorem analyticAt_eulerAt (χ : PontryaginDual Jₛ) (w : S) (a : ℂ) :
+    AnalyticAt ℂ (eulerAt χ w) a := by
+  rw [eulerAt_eq_exp]
+  split_ifs
+  · fun_prop
+  · fun_prop
+
+/-- `q ^ (n · 2π i / log q) = 1` for every integral power `q ^ k`. -/
+private theorem cpow_period {q : ℕ} (hq : 1 < q) (k n : ℤ) :
+    ((((q : ℝ) ^ k : ℝ)) : ℂ) ^ ((((n : ℝ) * (2 * Real.pi / Real.log q) : ℝ) : ℂ) * Complex.I)
+      = 1 := by
+  have hq0 : (0 : ℝ) < q := by positivity
+  have hL : Real.log q ≠ 0 := (Real.log_pos (by exact_mod_cast hq)).ne'
+  have hpos : (0 : ℝ) < (q : ℝ) ^ k := zpow_pos hq0 k
+  rw [Complex.cpow_def_of_ne_zero (by exact_mod_cast hpos.ne'), ← Complex.ofReal_log hpos.le,
+    Real.log_zpow]
+  have : ((((k : ℝ) * Real.log q : ℝ)) : ℂ) *
+      ((((n : ℝ) * (2 * Real.pi / Real.log q) : ℝ) : ℂ) * Complex.I) =
+      ((k * n : ℤ) : ℂ) * (2 * Real.pi * Complex.I) := by
+    generalize Real.log q = L at hL ⊢
+    have hL' : (L : ℂ) ≠ 0 := by exact_mod_cast hL
+    push_cast
+    field_simp
+  rw [this, Complex.exp_int_mul_two_pi_mul_I]
+
+/-- The restricted character is periodic in the chart exponent, with period `2π i / log q_v`. -/
+private theorem sLocalFiniteRestriction_add_period (χ : PontryaginDual Jₛ) (v : S) (z : ℂ)
+    (n : ℤ) :
+    sLocalFiniteRestriction v (chart(χ) (z + ((((n : ℝ) *
+      (2 * Real.pi / Real.log ((v.val.asIdeal.absNorm : ℕ) : ℝ))) : ℝ) : ℂ) * Complex.I)) =
+      sLocalFiniteRestriction v (chart(χ) z) := by
+  ext g
+  rw [sLocalFiniteRestriction_chart_apply, sLocalFiniteRestriction_chart_apply (z := z)]
+  have hq := HeightOneSpectrum.one_lt_absNorm v.val
+  have hg : ‖(g : v.val.adicCompletion F)‖ = ((v.val.asIdeal.absNorm : ℕ) : ℝ) ^
+      (WithZero.log (Valued.v (g : v.val.adicCompletion F))) :=
+    norm_adicCompletion_eq_zpow (F := F) v.val g.ne_zero
+  have hg0 : ((‖(g : v.val.adicCompletion F)‖ : ℝ) : ℂ) ≠ 0 := by
+    exact_mod_cast norm_ne_zero_iff.mpr g.ne_zero
+  rw [Complex.cpow_add _ _ hg0, hg, cpow_period hq, mul_one]
+
+/-- The local Tate factor is periodic along the chart. -/
+private theorem tateAt_add_period (χ : PontryaginDual Jₛ) (w : S) (z : ℂ) (n : ℤ) :
+    tateAt χ w (z + ((((n : ℝ) *
+      (2 * Real.pi / Real.log ((w.val.asIdeal.absNorm : ℕ) : ℝ))) : ℝ) : ℂ) * Complex.I) =
+      tateAt χ w z := by
+  unfold tateAt
+  rw [sLocalFiniteRestriction_add_period]
+
+/-- The reciprocal Euler factor is periodic along the chart. -/
+private theorem eulerAt_add_period (χ : PontryaginDual Jₛ) (w : S) (z : ℂ) (n : ℤ) :
+    eulerAt χ w (z + ((((n : ℝ) *
+      (2 * Real.pi / Real.log ((w.val.asIdeal.absNorm : ℕ) : ℝ))) : ℝ) : ℂ) * Complex.I) =
+      eulerAt χ w z := by
+  unfold eulerAt
+  split_ifs
+  · congr 2
+    have hq := HeightOneSpectrum.one_lt_absNorm w.val
+    have hq0 : ((w.val.asIdeal.absNorm : ℕ) : ℂ) ≠ 0 := by exact_mod_cast (by omega : _ ≠ 0)
+    rw [neg_add, Complex.cpow_add _ _ hq0]
+    have hc : -(((((n : ℝ) * (2 * Real.pi / Real.log ((w.val.asIdeal.absNorm : ℕ) : ℝ))) : ℝ) :
+        ℂ) * Complex.I) = (((((-n : ℤ) : ℝ) *
+          (2 * Real.pi / Real.log ((w.val.asIdeal.absNorm : ℕ) : ℝ))) : ℝ) : ℂ) * Complex.I := by
+      push_cast; ring
+    have h1 := cpow_period hq 1 (-n)
+    rw [zpow_one, Complex.ofReal_natCast] at h1
+    rw [hc, h1, mul_one]
+  · rfl
+
+/-- The product of the local Tate factor and the reciprocal Euler factor has order zero on the
+imaginary axis. -/
+private theorem meromorphicOrderAt_tateAt_mul_eulerAt (χ : PontryaginDual Jₛ) (w : S) {a : ℂ}
+    (ha : a.re = 0) :
+    meromorphicOrderAt (tateAt χ w * eulerAt χ w) a = 0 := by
+  have hT := (meromorphicNFOn_tateAt χ w) (mem_univ a)
+  have hE := analyticAt_eulerAt χ w a
+  rw [meromorphicOrderAt_mul hT.meromorphicAt hE.meromorphicAt]
+  rcases meromorphicOrderAt_tateAt_of_re_nonpos χ w ha.le with h0 | h1
+  · rw [h0, zero_add, hE.meromorphicOrderAt_eq]
+    have hne : eulerAt χ w a ≠ 0 := fun hz ↦ by
+      have := (meromorphicOrderAt_tateAt_neg_iff χ w a).mpr ((eulerAt_eq_zero_iff χ w a).mp hz)
+      rw [h0] at this
+      exact lt_irrefl _ this
+    rw [hE.analyticOrderAt_eq_zero.mpr hne]
+    rfl
+  · rw [h1, hE.meromorphicOrderAt_eq]
+    have hneg : meromorphicOrderAt (tateAt χ w) a < 0 := by rw [h1]; decide
+    obtain ⟨hU, hβ⟩ := (meromorphicOrderAt_tateAt_neg_iff χ w a).mp hneg
+    have hz : eulerAt χ w a = 0 := (eulerAt_eq_zero_iff χ w a).mpr ⟨hU, hβ⟩
+    have hLr : Real.log ((w.val.asIdeal.absNorm : ℕ) : ℝ) ≠ 0 := by
+      have := HeightOneSpectrum.one_lt_absNorm w.val
+      exact (Real.log_pos (by exact_mod_cast this)).ne'
+    set L : ℂ := (Real.log (w.val.asIdeal.absNorm : ℕ) : ℂ)
+    have hL : L ≠ 0 := Complex.ofReal_ne_zero.mpr hLr
+    set β := sLocalUniformizerPhase χ w
+    have hβ' : β * Complex.exp (-L * a) = 1 := by
+      rwa [natCast_cpow_neg_eq_exp (by have := HeightOneSpectrum.one_lt_absNorm w.val; omega)]
+        at hβ
+    have hfun : eulerAt χ w = fun z ↦ 1 - β * Complex.exp (-L * z) := by
+      rw [eulerAt_eq_exp]; funext z; simp only [hU, ↓reduceIte]; rfl
+    have h1d : HasDerivAt (fun z : ℂ ↦ -L * z) (-L) a := by
+      simpa using (hasDerivAt_id a).const_mul (-L)
+    have hd : HasDerivAt (eulerAt χ w) (-(β * (Complex.exp (-L * a) * (-L)))) a := by
+      rw [hfun]; exact (h1d.cexp.const_mul β).const_sub 1
+    have hder : deriv (eulerAt χ w) a ≠ 0 := by
+      rw [hd.deriv]
+      have : -(β * (Complex.exp (-L * a) * (-L))) = L * (β * Complex.exp (-L * a)) := by ring
+      rw [this, hβ', mul_one]
+      exact hL
+    rw [hE.analyticOrderAt_eq_one_of_zero_deriv_ne_zero hz hder]
+    rfl
+
+/-- On the imaginary axis away from its poles, the local Tate factor is nonzero. -/
+private theorem tateAt_ne_zero (χ : PontryaginDual Jₛ) (w : S) {a : ℂ} (ha : a.re = 0)
+    (hE : eulerAt χ w a ≠ 0) : tateAt χ w a ≠ 0 := by
+  have hT := (meromorphicNFOn_tateAt χ w) (mem_univ a)
+  apply hT.meromorphicOrderAt_eq_zero_iff.mp
+  rcases meromorphicOrderAt_tateAt_of_re_nonpos χ w ha.le with h0 | h1
+  · exact h0
+  · have hneg : meromorphicOrderAt (tateAt χ w) a < 0 := by rw [h1]; decide
+    exact absurd ((eulerAt_eq_zero_iff χ w a).mpr
+      ((meromorphicOrderAt_tateAt_neg_iff χ w a).mp hneg)) hE
+
+/-- At a pole on the imaginary axis the local Tate factor (in normal form) vanishes. -/
+private theorem eulerAt_ne_zero_of_tateAt_inv_ne_zero (χ : PontryaginDual Jₛ) (w : S) {a : ℂ}
+    (h : (tateAt χ w a)⁻¹ ≠ 0) : eulerAt χ w a ≠ 0 := by
+  intro hz
+  have hT := (meromorphicNFOn_tateAt χ w) (mem_univ a)
+  have hneg := (meromorphicOrderAt_tateAt_neg_iff χ w a).mpr ((eulerAt_eq_zero_iff χ w a).mp hz)
+  have h0 : tateAt χ w a = 0 := by
+    by_contra hne
+    have hne' := hT.meromorphicOrderAt_eq_zero_iff.mpr hne
+    rw [hne'] at hneg
+    exact lt_irrefl _ hneg
+  exact h (by rw [h0, inv_zero])
+
+/-- Bounds above and below for `tateAt * eulerAt` on the imaginary axis, by periodicity and
+compactness of one period. -/
+private theorem exists_bounds_tateAt_mul_eulerAt (χ : PontryaginDual Jₛ) (w : S) :
+    ∃ m M : ℝ, 0 < m ∧ ∀ a : ℂ, a.re = 0 → eulerAt χ w a ≠ 0 →
+      m ≤ ‖tateAt χ w a * eulerAt χ w a‖ ∧ ‖tateAt χ w a * eulerAt χ w a‖ ≤ M := by
+  have hq := HeightOneSpectrum.one_lt_absNorm w.val
+  set P : ℝ := 2 * Real.pi / Real.log ((w.val.asIdeal.absNorm : ℕ) : ℝ) with hPdef
+  have hP : 0 < P := div_pos (by positivity) (Real.log_pos (by exact_mod_cast hq))
+  let H := tateAt χ w * eulerAt χ w
+  have hHmer : MeromorphicOn H univ := fun z _ ↦
+    ((meromorphicNFOn_tateAt χ w) (mem_univ z)).meromorphicAt.mul
+      (analyticAt_eulerAt χ w z).meromorphicAt
+  let G := toMeromorphicNFOn H univ
+  have hGan (y : ℝ) : AnalyticAt ℂ G ((y : ℂ) * Complex.I) ∧ G ((y : ℂ) * Complex.I) ≠ 0 := by
+    have hre : ((y : ℂ) * Complex.I).re = 0 := by simp
+    have hord := meromorphicOrderAt_tateAt_mul_eulerAt χ w hre
+    have hm := hHmer _ (mem_univ ((y : ℂ) * Complex.I))
+    have heq := toMeromorphicNFOn_eq_toMeromorphicNFAt_on_nhds hHmer
+      (mem_univ ((y : ℂ) * Complex.I))
+    refine ⟨?_, ?_⟩
+    · exact (hm.meromorphicOrderAt_nonneg_iff_analyticAt_toMeromorphicNFAt.mp
+        hord.symm.le).congr heq.symm
+    · show toMeromorphicNFOn H univ _ ≠ 0
+      rw [toMeromorphicNFOn_eq_toMeromorphicNFAt hHmer (mem_univ _)]
+      exact hm.meromorphicOrderAt_eq_zero_iff_toMeromorphicNFAt_ne_zero.mp hord
+  have hGH (a : ℂ) (ha : AnalyticAt ℂ H a) : G a = H a := by
+    show toMeromorphicNFOn H univ a = H a
+    rw [toMeromorphicNFOn_eq_toMeromorphicNFAt hHmer (mem_univ a),
+      toMeromorphicNFAt_eq_self.mpr ha.meromorphicNFAt]
+  have hHan (a : ℂ) (ha : a.re = 0) (hE : eulerAt χ w a ≠ 0) : AnalyticAt ℂ H a := by
+    have hT := (meromorphicNFOn_tateAt χ w) (mem_univ a)
+    have hord : 0 ≤ meromorphicOrderAt (tateAt χ w) a := by
+      rw [hT.meromorphicOrderAt_eq_zero_iff.mpr (tateAt_ne_zero χ w ha hE)]
+    exact (hT.meromorphicOrderAt_nonneg_iff_analyticAt.mp hord).mul (analyticAt_eulerAt χ w a)
+  let φ : ℝ → ℂ := fun y ↦ G ((y : ℂ) * Complex.I)
+  have hφ : ContinuousOn φ (Icc 0 P) := fun y _ ↦ by
+    have hc : ContinuousAt (fun t : ℝ ↦ (t : ℂ) * Complex.I) y := by fun_prop
+    exact (ContinuousAt.comp (g := G) (f := fun t : ℝ ↦ (t : ℂ) * Complex.I)
+      (hGan y).1.continuousAt hc).continuousWithinAt
+  obtain ⟨M, hM⟩ := isCompact_Icc.exists_bound_of_continuousOn hφ
+  obtain ⟨y₀, hy₀, hmin⟩ := isCompact_Icc.exists_isMinOn (nonempty_Icc.mpr hP.le) hφ.norm
+  refine ⟨‖φ y₀‖, M, norm_pos_iff.mpr (hGan y₀).2, fun a ha hE ↦ ?_⟩
+  set k : ℤ := ⌊a.im / P⌋
+  set y : ℝ := a.im - k * P
+  have hy : y ∈ Icc 0 P := by
+    have h1 := Int.floor_le (a.im / P)
+    have h2 := Int.lt_floor_add_one (a.im / P)
+    constructor
+    · have := (le_div_iff₀ hP).mp h1
+      simp only [y]; linarith
+    · have := (div_lt_iff₀ hP).mp h2
+      simp only [y]; nlinarith
+  have ha' : a = (y : ℂ) * Complex.I + ((((k : ℝ) * P) : ℝ) : ℂ) * Complex.I := by
+    apply Complex.ext <;> simp [y, ha]
+  have hHa : H a = H ((y : ℂ) * Complex.I) := by
+    change tateAt χ w a * eulerAt χ w a = _
+    rw [ha', tateAt_add_period, eulerAt_add_period]
+    rfl
+  have hE' : eulerAt χ w ((y : ℂ) * Complex.I) ≠ 0 := by
+    rwa [ha', eulerAt_add_period] at hE
+  change ‖φ y₀‖ ≤ ‖H a‖ ∧ ‖H a‖ ≤ M
+  rw [hHa, ← hGH _ (hHan _ (by simp) hE')]
+  exact ⟨isMinOn_iff.mp hmin y hy, hM y hy⟩
+
+/-- A pole contributed by a unimodular phase lies on the imaginary axis. -/
+private theorem re_eq_zero_of_phase_mul_cpow_eq_one {β : ℂ} (hβ : ‖β‖ = 1) {q : ℕ} (hq : 1 < q)
+    {s : ℂ} (h : β * (q : ℂ) ^ (-s) = 1) : s.re = 0 := by
+  have hn := congrArg norm h
+  rw [norm_mul, hβ, one_mul, norm_one, Complex.norm_natCast_cpow_of_pos (by omega),
+    Complex.neg_re] at hn
+  have hq1 : (1 : ℝ) < q := by exact_mod_cast hq
+  have hlog := congrArg Real.log hn
+  rw [Real.log_rpow (by linarith), Real.log_one] at hlog
+  have := Real.log_pos hq1
+  have : -s.re = 0 := by
+    rcases mul_eq_zero.mp hlog with h | h
+    · exact h
+    · linarith
+  linarith
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323, and ERRATA I210. Cross-prime separation is the
+two-exponential separation of the local phases `χ_v(π_v)`, for every pair of unramified places
+over distinct rational primes.
+Reconstruction: The Diophantine form of `SLocalCrossPrimeSeparation` (#7279). On `Re z = 0` the
+reciprocal local factor at `w` is comparable to `1 - χ_w(π_w) q_w^{-z}`: their quotient is
+periodic, continuous and zero-free. -/
+theorem sLocalCrossPrimeSeparation_iff_twoExponential (χ : PontryaginDual Jₛ) :
+    SLocalCrossPrimeSeparation χ ↔ ∀ v w : S, v.val.under (𝓞 ℚ) ≠ w.val.under (𝓞 ℚ) →
+      SLocalUnramifiedAt χ v → SLocalUnramifiedAt χ w →
+      TwoExponentialSeparation v.val.asIdeal.absNorm w.val.asIdeal.absNorm
+        (sLocalUniformizerPhase χ v) (sLocalUniformizerPhase χ w) := by
+  classical
+  constructor
+  · intro hsep v w hvw hUv hUw
+    obtain ⟨c, d, hc, hb⟩ := hsep v w hvw
+    obtain ⟨m, M, hm, hbd⟩ := exists_bounds_tateAt_mul_eulerAt χ w
+    refine ⟨c * m, d, mul_pos hc hm, fun s hs hne ↦ ?_⟩
+    have hre : s.re = 0 := re_eq_zero_of_phase_mul_cpow_eq_one (norm_sLocalUniformizerPhase χ v)
+      (HeightOneSpectrum.one_lt_absNorm v.val) hs
+    have hEw : eulerAt χ w s = 1 - sLocalUniformizerPhase χ w *
+        ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-s) := by
+      unfold eulerAt; simp only [hUw, ↓reduceIte]
+    have hE : eulerAt χ w s ≠ 0 := hEw ▸ hne
+    have hT := tateAt_ne_zero χ w hre hE
+    have hcontrib : sLocalPoleContributes χ (Sum.inr v) s :=
+      (sLocalPoleContributes_finite_iff_phase χ v s).mpr ⟨hUv, hs⟩
+    have hb' := hb s hcontrib (inv_ne_zero hT)
+    change c / (1 + ‖s‖) ^ d ≤ ‖(tateAt χ w s)⁻¹‖ at hb'
+    obtain ⟨hlow, -⟩ := hbd s hre hE
+    have hTE : 0 < ‖tateAt χ w s * eulerAt χ w s‖ := hm.trans_le hlow
+    have hinv : ‖(tateAt χ w s)⁻¹‖ = ‖eulerAt χ w s‖ / ‖tateAt χ w s * eulerAt χ w s‖ := by
+      rw [norm_inv, norm_mul]
+      field_simp [norm_ne_zero_iff.mpr hE]
+    rw [hinv, le_div_iff₀ hTE] at hb'
+    rw [← hEw, mul_div_right_comm]
+    calc c / (1 + ‖s‖) ^ d * m ≤ c / (1 + ‖s‖) ^ d * ‖tateAt χ w s * eulerAt χ w s‖ :=
+          mul_le_mul_of_nonneg_left hlow (by positivity)
+      _ ≤ ‖eulerAt χ w s‖ := hb'
+  · intro h v w hvw
+    by_cases hUv : SLocalUnramifiedAt χ v
+    swap
+    · exact ⟨1, 0, one_pos, fun a ha _ ↦
+        absurd ((sLocalPoleContributes_finite_iff_phase χ v a).mp ha).1 hUv⟩
+    obtain ⟨m, M, hm, hbd⟩ := exists_bounds_tateAt_mul_eulerAt χ w
+    set M' := max M 1
+    have hM' : 0 < M' := lt_of_lt_of_le one_pos (le_max_right _ _)
+    have hkey (a : ℂ) (ha : sLocalPoleContributes χ (Sum.inr v) a)
+        (hT : (tateAt χ w a)⁻¹ ≠ 0) :
+        eulerAt χ w a ≠ 0 ∧ ‖eulerAt χ w a‖ / M' ≤ ‖(tateAt χ w a)⁻¹‖ := by
+      have hre : a.re = 0 := re_eq_zero_of_phase_mul_cpow_eq_one
+        (norm_sLocalUniformizerPhase χ v) (HeightOneSpectrum.one_lt_absNorm v.val)
+        ((sLocalPoleContributes_finite_iff_phase χ v a).mp ha).2
+      have hE := eulerAt_ne_zero_of_tateAt_inv_ne_zero χ w hT
+      obtain ⟨hlow, hup⟩ := hbd a hre hE
+      have hTE : 0 < ‖tateAt χ w a * eulerAt χ w a‖ := hm.trans_le hlow
+      refine ⟨hE, ?_⟩
+      have hinv : ‖(tateAt χ w a)⁻¹‖ =
+          ‖eulerAt χ w a‖ / ‖tateAt χ w a * eulerAt χ w a‖ := by
+        rw [norm_inv, norm_mul]
+        field_simp [norm_ne_zero_iff.mpr hE]
+      rw [hinv]
+      exact div_le_div_of_nonneg_left (norm_nonneg _) hTE (hup.trans (le_max_left _ _))
+    by_cases hUw : SLocalUnramifiedAt χ w
+    · obtain ⟨c, d, hc, hb⟩ := h v w hvw hUv hUw
+      refine ⟨c / M', d, div_pos hc hM', fun a ha hT ↦ ?_⟩
+      obtain ⟨hE, hle⟩ := hkey a ha hT
+      have hEw : eulerAt χ w a = 1 - sLocalUniformizerPhase χ w *
+          ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-a) := by
+        unfold eulerAt; simp only [hUw, ↓reduceIte]
+      have hb' := hb a ((sLocalPoleContributes_finite_iff_phase χ v a).mp ha).2 (hEw ▸ hE)
+      rw [← hEw] at hb'
+      change c / M' / (1 + ‖a‖) ^ d ≤ ‖(tateAt χ w a)⁻¹‖
+      refine le_trans ?_ hle
+      rw [div_div, mul_comm, ← div_div]
+      exact div_le_div_of_nonneg_right hb' hM'.le
+    · refine ⟨1 / M', 0, div_pos one_pos hM', fun a ha hT ↦ ?_⟩
+      obtain ⟨-, hle⟩ := hkey a ha hT
+      have hEw : eulerAt χ w a = 1 := by unfold eulerAt; simp only [hUw, ↓reduceIte]
+      rw [hEw, norm_one] at hle
+      change 1 / M' / (1 + ‖a‖) ^ 0 ≤ ‖(tateAt χ w a)⁻¹‖
+      rw [pow_zero, div_one]
+      exact hle
+
+/-! ### Finite order, the open input and `ℚ` -/
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323. Separation holds when the norm-one part of `χ` has
+finite order.
+Reconstruction: Baker's theorem (`twoExponentialSeparation_of_pow_eq_one`) after the shift of
+`exists_sLocalUniformizerPhase_pow_eq_one_of_isOfFinOrder` (#7279). -/
+theorem sLocalCrossPrimeSeparation_of_isOfFinOrder (χ : PontryaginDual Jₛ)
+    (hχ : IsOfFinOrder (χ.comp (⟨(normₛ).ker.subtype, continuous_subtype_val⟩ :
+      (normₛ).ker →ₜ* Jₛ))) :
+    SLocalCrossPrimeSeparation χ := by
+  obtain ⟨τ, N, hN, hpow⟩ := exists_sLocalUniformizerPhase_pow_eq_one_of_isOfFinOrder χ hχ
+  refine (sLocalCrossPrimeSeparation_iff_twoExponential χ).mpr fun v w _ _ _ ↦ ?_
+  have hp := HeightOneSpectrum.one_lt_absNorm v.val
+  have hq := HeightOneSpectrum.one_lt_absNorm w.val
+  exact twoExponentialSeparation_of_shifted hp hq τ
+    (twoExponentialSeparation_of_pow_eq_one _ _ hp hq hN (hpow v) (hpow w))
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323. Separation from the open input, for characters with
+algebraic phases.
+Reconstruction: The conditional case of #7279 (ERRATA I210). -/
+theorem sLocalCrossPrimeSeparation_of_openInput (h : SLocalCrossPrimeOpenInput)
+    (χ : PontryaginDual Jₛ) (hχ : SLocalAlgebraicPhases χ) :
+    SLocalCrossPrimeSeparation χ := by
+  obtain ⟨τ, halg⟩ := hχ
+  refine (sLocalCrossPrimeSeparation_iff_twoExponential χ).mpr fun v w _ hUv hUw ↦ ?_
+  have hp := HeightOneSpectrum.one_lt_absNorm v.val
+  have hq := HeightOneSpectrum.one_lt_absNorm w.val
+  refine twoExponentialSeparation_of_shifted hp hq τ
+    (h _ _ hp hq _ _ ?_ ?_ (halg v hUv) (halg w hUw))
+  · rw [norm_mul, norm_sLocalUniformizerPhase, norm_natCast_cpow_mul_I (by omega), one_mul]
+  · rw [norm_mul, norm_sLocalUniformizerPhase, norm_natCast_cpow_mul_I (by omega), one_mul]
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323 (scope (e), ERRATA I210). Over `ℚ`, cross-prime
+separation holds for every unitary S-local character.
+Reconstruction: The S-unit relation at the residue cardinalities makes every phase a root of
+unity after one common imaginary shift (`exists_rat_phase_shift_pow_eq_one`); Baker
+(`twoExponentialSeparation_of_pow_eq_one`) and `sLocalCrossPrimeSeparation_iff_twoExponential`
+conclude. The finite order of the norm-one part of `χ` is not needed. -/
+theorem sLocalCrossPrimeSeparation_rat {S : Finset (HeightOneSpectrum (𝓞 ℚ))}
+    (χ : PontryaginDual (SIdeleQuotient ℚ S)) :
+    SLocalCrossPrimeSeparation χ := by
+  obtain ⟨τ, hτ⟩ := exists_rat_phase_shift_pow_eq_one χ
+  refine (sLocalCrossPrimeSeparation_iff_twoExponential χ).mpr fun v w _ hUv hUw ↦ ?_
+  obtain ⟨M, hM, hv⟩ := hτ v hUv
+  obtain ⟨N, hN, hw⟩ := hτ w hUw
+  have hp := HeightOneSpectrum.one_lt_absNorm v.val
+  have hq := HeightOneSpectrum.one_lt_absNorm w.val
+  exact twoExponentialSeparation_of_shifted hp hq τ
+    (twoExponentialSeparation_of_pow_eq_one _ _ hp hq (Nat.mul_pos hM hN)
+      (by rw [pow_mul, hv, one_pow]) (by rw [mul_comm M N, pow_mul, hw, one_pow]))
+
+end CrossPrime
 
 end RiemannMasullo.Isolated
