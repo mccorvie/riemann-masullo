@@ -8750,6 +8750,111 @@ theorem isEmpty_fixedCharacterSelectedZeros_of_aboveOne_weighted_radial_hasSum
   exact mul_ne_zero (hweight z₀)
     (by rw [hK]; exact Complex.ofReal_ne_zero.mpr β.integral_pos.ne') hzero
 
+private def polarFreeRadialProfile (H : ℝ → ℂ) (x : ℝ) : ℂ :=
+  (Complex.exp (1 / 2) + Complex.exp (-(1 / 2))) * H (x - 1) - H (x - 2) - H x
+
+private def polarFreeRadialMultiplier (z : ℂ) : ℂ :=
+  -((Complex.exp z - Complex.exp (1 / 2)) * (Complex.exp z - Complex.exp (-(1 / 2))))
+
+open scoped ContDiff in
+private theorem integral_polarFreeRadialProfile (H : ℝ → ℂ) (hH : ContDiff ℝ (∞) H)
+    (hHc : HasCompactSupport H) (z : ℂ) :
+    (∫ x : ℝ, polarFreeRadialProfile H x * Complex.exp (z * (x : ℂ))) =
+      polarFreeRadialMultiplier z * ∫ x : ℝ, H x * Complex.exp (z * (x : ℂ)) := by
+  let E (x : ℝ) : ℂ := Complex.exp (z * (x : ℂ))
+  let V (y : ℝ) : ℝ → ℂ := fun x ↦ H (x - y) * E x
+  let c : ℂ := Complex.exp (1 / 2) + Complex.exp (-(1 / 2))
+  have hE : Continuous E := Complex.continuous_exp.comp (continuous_const.mul Complex.continuous_ofReal)
+  have hV (y : ℝ) : Integrable (V y) :=
+    ((hH.continuous.comp (continuous_id.sub continuous_const)).mul hE).integrable_of_hasCompactSupport
+      ((hHc.comp_homeomorph (Homeomorph.subRight y)).mul_right)
+  have hshift (y : ℝ) : ∫ x, V y x = (∫ x : ℝ, H x * E x) * Complex.exp (z * y) := by
+    calc
+      _ = ∫ x : ℝ, H (x - y) * Complex.exp (z * (((x - y : ℝ) : ℂ) + y)) := by
+        congr 1
+        funext x
+        simp [V, E]
+      _ = ∫ x : ℝ, H x * Complex.exp (z * (x + y)) :=
+        integral_sub_right_eq_self (μ := volume)
+          (fun x : ℝ ↦ H x * Complex.exp (z * (x + y))) y
+      _ = _ := by
+        rw [← integral_mul_const]
+        congr 1
+        funext x
+        simp only [E, mul_add, Complex.exp_add, mul_assoc]
+  have hsplit : (fun x : ℝ ↦ polarFreeRadialProfile H x * E x) =
+      fun x ↦ c * V 1 x - V 2 x - V 0 x := by
+    funext x
+    simp only [polarFreeRadialProfile, c, V, sub_zero, sub_mul, mul_assoc]
+  have hsub₁ : (∫ x, c * V 1 x - V 2 x) = (∫ x, c * V 1 x) - ∫ x, V 2 x :=
+    integral_sub ((hV 1).const_mul c) (hV 2)
+  have hsub₂ : (∫ x, c * V 1 x - V 2 x - V 0 x) =
+      (∫ x, c * V 1 x - V 2 x) - ∫ x, V 0 x :=
+    integral_sub (((hV 1).const_mul c).sub (hV 2)) (hV 0)
+  have hzero : (∫ x, V 0 x) = ∫ x, H x * E x := by simp only [V, sub_zero]
+  change (∫ x : ℝ, polarFreeRadialProfile H x * E x) = _
+  rw [hsplit, hsub₂, hsub₁, integral_const_mul, hshift 1, hshift 2, hzero]
+  simp only [Complex.ofReal_one, Complex.ofReal_ofNat, mul_one, polarFreeRadialMultiplier, c, E]
+  rw [mul_two z, Complex.exp_add]
+  have hprod : Complex.exp (1 / 2 : ℂ) * Complex.exp (-(1 / 2 : ℂ)) = 1 := by
+    rw [← Complex.exp_add, add_neg_cancel, Complex.exp_zero]
+  linear_combination (∫ x : ℝ, H x * Complex.exp (z * (x : ℂ))) * hprod
+
+open Filter in
+open scoped Topology ContDiff in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. Above-one radial profiles with both
+polar Mellin samples zero still detect every selected zero for a fixed Hecke
+type. A linear combination of translates by nonnegative times removes the two
+polar samples and multiplies every sample in the open critical strip by a
+nonzero scalar. -/
+theorem isEmpty_fixedCharacterSelectedZeros_of_aboveOne_polarFree_radial_hasSum
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual C[F]) (hχ : ∀ t, χ (τ t) = 1) (P : ℂ → Prop)
+    (weight : fixedCharacterSites(χ, P) → ℂ) (hweight : ∀ z, weight z ≠ 0)
+    (hT : ∀ H : ℝ → ℂ, ContDiff ℝ (∞) H → HasCompactSupport H →
+      (∀ x : ℝ, x ≤ 1 / 4 → H x = 0) →
+      (∫ x : ℝ, H x * Complex.exp ((1 / 2 : ℂ) * (x : ℂ))) = 0 →
+      (∫ x : ℝ, H x * Complex.exp (-(1 / 2 : ℂ) * (x : ℂ))) = 0 →
+      HasSum (fun z : fixedCharacterSites(χ, P) ↦ weight z *
+        ∫ x : ℝ, H x * Complex.exp ((z.val - 1 / 2) * (x : ℂ))) 0) :
+    IsEmpty fixedCharacterSites(χ, P) := by
+  let hempty := (hasSum_exteriorZeros_iff_isEmpty τ hτ (1 / 2 : ℝ)).mp
+    (fun φ _ ↦ traceFormula_exteriorZeros_of_half_le τ φ le_rfl)
+  have hstrip (z : fixedCharacterSites(χ, P)) : |z.val.re - 1 / 2| < (1 / 2 : ℝ) :=
+    lt_of_not_ge (fun hz ↦ @IsEmpty.false _ hempty
+      ⟨(⟨χ, hχ⟩, z.val), z.property.1, hz⟩)
+  have hmult (z : fixedCharacterSites(χ, P)) : polarFreeRadialMultiplier (z.val - 1 / 2) ≠ 0 := by
+    rw [polarFreeRadialMultiplier, neg_ne_zero, mul_ne_zero_iff, sub_ne_zero, sub_ne_zero]
+    have hre (w : ℂ) (hw : Complex.exp (z.val - 1 / 2) = Complex.exp w) :
+        (z.val - (1 / 2 : ℂ)).re = w.re :=
+      Real.exp_injective (by simpa only [Complex.norm_exp] using congrArg (fun u : ℂ ↦ ‖u‖) hw)
+    obtain ⟨hlo, hhi⟩ := abs_lt.mp (hstrip z)
+    constructor <;> intro h <;> have hn := hre _ h <;> norm_num [Complex.sub_re] at hn <;> linarith
+  refine isEmpty_fixedCharacterSelectedZeros_of_aboveOne_weighted_radial_hasSum τ hτ χ hχ P
+    (fun z ↦ weight z * polarFreeRadialMultiplier (z.val - 1 / 2))
+    (fun z ↦ mul_ne_zero (hweight z) (hmult z)) ?_
+  intro H hH hHc hleft
+  have hshiftCont (d : ℝ) : ContDiff ℝ (∞) (fun x ↦ H (x - d)) :=
+    hH.comp (contDiff_id.sub contDiff_const)
+  have hshiftCompact (d : ℝ) : HasCompactSupport (fun x ↦ H (x - d)) :=
+    hHc.comp_homeomorph (Homeomorph.subRight d)
+  have hG : ContDiff ℝ (∞) (polarFreeRadialProfile H) :=
+    ((contDiff_const.mul (hshiftCont 1)).sub (hshiftCont 2)).sub hH
+  have hGc : HasCompactSupport (polarFreeRadialProfile H) :=
+    (((hshiftCompact 1).mul_left).sub (hshiftCompact 2)).sub hHc
+  have hGleft (x : ℝ) (hx : x ≤ 1 / 4) : polarFreeRadialProfile H x = 0 := by
+    simp [polarFreeRadialProfile, hleft x hx, hleft (x - 1) (by linarith),
+      hleft (x - 2) (by linarith)]
+  have hplus : (∫ x : ℝ, polarFreeRadialProfile H x * Complex.exp ((1 / 2 : ℂ) * (x : ℂ))) = 0 := by
+    rw [integral_polarFreeRadialProfile H hH hHc]
+    simp [polarFreeRadialMultiplier]
+  have hminus : (∫ x : ℝ, polarFreeRadialProfile H x * Complex.exp (-(1 / 2 : ℂ) * (x : ℂ))) = 0 := by
+    rw [integral_polarFreeRadialProfile H hH hHc]
+    simp [polarFreeRadialMultiplier]
+  refine (hT _ hG hGc hGleft hplus hminus).congr_fun ?_
+  intro z
+  rw [integral_polarFreeRadialProfile H hH hHc, mul_assoc]
+
 /-- The Mellin normalization used for the existing above-one probes holds for
 any Bruhat test with the indicated pointwise character and radial profile. -/
 private theorem characterNormTest_mellin_of_representation
@@ -9146,8 +9251,9 @@ open Filter in
 open scoped Topology ContDiff in
 /-- Paper: Theorem 12.5.1.1, pp. 519–520. For the actual strict-width
 quotient traces it suffices to test vanishing on positive-time inverse-character
-norm probes, one family for each norm-one character. -/
-theorem traceFormula_exteriorZeros_of_strictWidthQuotientHilbertTrace_pureNormTest_zero
+norm probes whose two polar Mellin samples vanish. A single lower-width cofinal
+family counts zeros on both edges of the target strip. -/
+theorem traceFormula_exteriorZeros_of_strictWidthQuotientHilbertTrace_purePolarFreeNormTest_zero
     {ι : Type*} [Preorder ι] [NeBot (atTop : Filter ι)] {α s : ℝ}
     (hα : 0 < α) (hs : 0 ≤ s)
     (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
@@ -9159,6 +9265,8 @@ theorem traceFormula_exteriorZeros_of_strictWidthQuotientHilbertTrace_pureNormTe
     (hlc : ∀ b < α, ∃ i, b < lower i) (huc : ∀ b < (1 / 2 : ℝ), ∃ i, b < upper i)
     (hzero : ∀ (η : PontryaginDual (ideleClassNorm F).ker) (H : ℝ → ℂ),
       ContDiff ℝ (∞) H → HasCompactSupport H → (∀ x : ℝ, x ≤ 1 / 4 → H x = 0) →
+      (∫ x : ℝ, H x * Complex.exp ((1 / 2 : ℂ) * (x : ℂ))) = 0 →
+      (∫ x : ℝ, H x * Complex.exp (-(1 / 2 : ℂ) * (x : ℂ))) = 0 →
       ∀ φ : BruhatCompactSupport C[F],
       (∀ g : C[F], φ.val g =
         (((χ η)⁻¹) g : ℂ) * H (Real.log (((ideleClassNorm F g).val : ℝ≥0) : ℝ))) →
@@ -9177,17 +9285,17 @@ theorem traceFormula_exteriorZeros_of_strictWidthQuotientHilbertTrace_pureNormTe
   have hV : V ≠ 0 := normOneClassVolume_complex_ne_zero (F := F)
   let D (z : ℂ) : ℤ := fixedCharacterDivisor(χ η, z)
   let Zη := {z : ℂ // 0 < D z ∧ α ≤ |z.re - 1 / 2|}
-  refine isEmpty_fixedCharacterSelectedZeros_of_aboveOne_weighted_radial_hasSum τ hτ
+  refine isEmpty_fixedCharacterSelectedZeros_of_aboveOne_polarFree_radial_hasSum τ hτ
     (χ η) (hχτ η) (fun z ↦ α ≤ |z.re - 1 / 2|)
     (fun z ↦ (D z.val : ℂ) * V)
     (fun z ↦ mul_ne_zero (Int.cast_ne_zero.mpr z.property.1.ne') hV) ?_
-  intro H hH hHc hH₀
+  intro H hH hHc hH₀ hplus hminus
   obtain ⟨probe, hprobe⟩ := exists_characterNormTest (F := F) (χ η)⁻¹ H hH hHc
   have hmellin :=
     characterNormTest_mellin_of_representation τ hτ χ hχ η (hχτ η) H probe hprobe
   obtain ⟨L, hsum, hlim⟩ := hasSum_exteriorDivisor_of_strictWidthQuotientHilbertTrace_tendsto
     hs τ hτ χ hχ hχτ probe lower upper hlp hup hlt hsep hut hlm hum hlc huc
-  have hL : L = 0 := tendsto_nhds_unique hlim (hzero η H hH hHc hH₀ probe hprobe)
+  have hL : L = 0 := tendsto_nhds_unique hlim (hzero η H hH hHc hH₀ hplus hminus probe hprobe)
   let Z := {z : {ψ : PontryaginDual C[F] // ∀ t : ℝ≥0ˣ, ψ (τ t) = 1} × ℂ //
     0 < fixedCharacterDivisor(z.1.val, z.2) ∧ α ≤ |z.2.re - 1 / 2|}
   let term (z : Z) : ℂ :=
@@ -9219,6 +9327,40 @@ theorem traceFormula_exteriorZeros_of_strictWidthQuotientHilbertTrace_pureNormTe
       ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) probe.val
       (ideleClassNormTwist (χ η) (z.val - 1 / 2))
   rw [hmellin (z.val - 1 / 2), mul_assoc]
+
+set_option maxHeartbeats 3500000 in
+open Filter in
+open scoped Topology ContDiff in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. For the actual strict-width
+quotient traces it suffices to test vanishing on positive-time inverse-character
+norm probes, one family for each norm-one character. -/
+theorem traceFormula_exteriorZeros_of_strictWidthQuotientHilbertTrace_pureNormTest_zero
+    {ι : Type*} [Preorder ι] [NeBot (atTop : Filter ι)] {α s : ℝ}
+    (hα : 0 < α) (hs : 0 ≤ s)
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (hχτ : ∀ η t, χ η (τ t) = 1)
+    (lower upper : ι → ℝ) (hlp : ∀ i, 0 ≤ lower i) (hup : ∀ i, 0 ≤ upper i)
+    (hlt : ∀ i, lower i < α) (hsep : ∀ i, α ≤ upper i)
+    (hut : ∀ i, upper i < 1 / 2) (hlm : Monotone lower) (hum : Monotone upper)
+    (hlc : ∀ b < α, ∃ i, b < lower i) (huc : ∀ b < (1 / 2 : ℝ), ∃ i, b < upper i)
+    (hzero : ∀ (η : PontryaginDual (ideleClassNorm F).ker) (H : ℝ → ℂ),
+      ContDiff ℝ (∞) H → HasCompactSupport H → (∀ x : ℝ, x ≤ 1 / 4 → H x = 0) →
+      ∀ φ : BruhatCompactSupport C[F],
+      (∀ g : C[F], φ.val g =
+        (((χ η)⁻¹) g : ℂ) * H (Real.log (((ideleClassNorm F g).val : ℝ≥0) : ℝ))) →
+      Tendsto (fun i ↦ spectralWidthQuotientHilbertTrace (1 / 2) (hup i) hs φ -
+        spectralWidthQuotientHilbertTrace (1 / 2) (hlp i) hs φ) atTop (𝓝 0))
+    (φ : BruhatCompactSupport C[F]) :
+    let Z := {z : {ψ : PontryaginDual C[F] // ∀ t : ℝ≥0ˣ, ψ (τ t) = 1} × ℂ //
+      0 < fixedCharacterDivisor(z.1.val, z.2) ∧ α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦ (fixedCharacterDivisor(z.val.1.val, z.val.2) : ℂ) *
+      modulatedFourierMellin (m[F]) univ
+        ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F]) φ.val
+        (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  exact traceFormula_exteriorZeros_of_strictWidthQuotientHilbertTrace_purePolarFreeNormTest_zero
+    hα hs τ hτ χ hχ hχτ lower upper hlp hup hlt hsep hut hlm hum hlc huc
+    (fun η H hH hHc hH₀ _ _ probe hprobe ↦ hzero η H hH hHc hH₀ probe hprobe) φ
 
 set_option maxHeartbeats 6500000 in
 open Filter in
