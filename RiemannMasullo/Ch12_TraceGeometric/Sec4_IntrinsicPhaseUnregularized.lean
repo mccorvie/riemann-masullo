@@ -14,7 +14,9 @@ import Mathlib.Tactic.Ring
 import RiemannMasullo.Ch10_TraceSpectral.Sec4a
 import Mathlib.Tactic.NoncommRing
 import RiemannMasullo.AppC_LCTVS.Sec3a_part2
-import RiemannMasullo.Ch12_TraceGeometric.Sec4_ActualFixedBandTraceClass
+public import RiemannMasullo.Ch12_TraceGeometric.Sec4_ActualFixedBandTraceClass
+import RiemannMasullo.Ch12_TraceGeometric.Sec4_SameWitnessProjectionIntertwining
+import RiemannMasullo.Ch12_TraceGeometric.Sec4_RightSupportedTraceCompression
 import Mathlib.Tactic.Abel
 import Mathlib.MeasureTheory.Measure.Haar.Unique
 import Mathlib.Analysis.Fourier.Convolution
@@ -25,7 +27,7 @@ import Mathlib.Analysis.Normed.Operator.BanachSteinhaus
 import Mathlib.MeasureTheory.Function.Holder
 import RiemannMasullo.ForMathlib.Analysis.SpecialFunctions.Gaussian.Schwartz
 import Mathlib.Topology.Algebra.Order.Field
-import RiemannMasullo.ForMathlib.MeasureTheory.Function.L2Space.SupportProjection
+public import RiemannMasullo.ForMathlib.MeasureTheory.Function.L2Space.SupportProjection
 
 /-! # The unregularized intrinsic Tate phase trace at order zero -/
 
@@ -1225,6 +1227,426 @@ theorem tendsto_flat_phaseTrace_orderZero_of_fixed_collar
     obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := FlatL2)
     simpa only [D', ← htr, map_add, map_sub, add_zero, sub_zero] using
       (hlim.add hLimPlus).sub hLimMinus
+
+private theorem flatPhaseTranslation_measurePreserving (a : ℝ) :
+    MeasurePreserving (fun x : ℝ ↦ x - a) volume volume := by
+  simpa only [sub_eq_add_neg] using measurePreserving_add_right (volume : Measure ℝ) (-a)
+
+/-- Translation of the physical real logarithmic coordinate on flat L². -/
+private def flatPhaseTranslation (a : ℝ) : FlatOp :=
+  (Lp.compMeasurePreservingₗᵢ (E := ℂ) (p := 2) ℂ
+    (fun x : ℝ ↦ x - a) (flatPhaseTranslation_measurePreserving a)).toContinuousLinearMap
+
+private theorem flatPhaseTranslation_ae (a : ℝ) (v : FlatL2) :
+    (flatPhaseTranslation a v : ℝ → ℂ) =ᵐ[volume] fun x ↦ v (x - a) :=
+  Lp.coeFn_compMeasurePreserving v (flatPhaseTranslation_measurePreserving a)
+
+private theorem flatPhaseTranslation_inverse (a : ℝ) :
+    flatPhaseTranslation a * flatPhaseTranslation (-a) = 1 := by
+  apply ContinuousLinearMap.ext
+  intro v
+  apply Lp.ext
+  filter_upwards [flatPhaseTranslation_ae a (flatPhaseTranslation (-a) v),
+    (flatPhaseTranslation_measurePreserving a).quasiMeasurePreserving.ae_eq_comp
+      (flatPhaseTranslation_ae (-a) v)] with x hx hy
+  change (flatPhaseTranslation (-a) v) (x - a) = v (x - a - -a) at hy
+  change flatPhaseTranslation a (flatPhaseTranslation (-a) v) x = v x
+  rw [hx, hy, sub_neg_eq_add, sub_add_cancel]
+
+private theorem flatPhaseTranslation_fourier (a : ℝ) :
+    FlatL2FourierMultiplierRep (flatPhaseTranslation a)
+      (fun ξ ↦ (Real.fourierChar ((-a) * ξ) : ℂ)) := by
+  let symbol (ξ : ℝ) : ℂ := Real.fourierChar ((-a) * ξ)
+  have hs : MemLp symbol ∞ (volume : Measure ℝ) :=
+    memLp_top_of_bound ((continuous_subtype_val.comp (Real.continuous_fourierChar.comp
+      (continuous_const.mul continuous_id))).aestronglyMeasurable) 1
+      (ae_of_all _ fun ξ ↦ (Circle.norm_coe _).le)
+  let mul := ContinuousLinearMap.mul ℂ ℂ
+  let M := mul.holderL volume ∞ 2 2 (hs.toLp symbol)
+  have hM (v : FlatL2) : (M v : ℝ → ℂ) =ᵐ[volume] fun ξ ↦ symbol ξ * v ξ :=
+    (mul.coeFn_holder (r := 2) (hs.toLp symbol) v).trans
+      (hs.coeFn_toLp.mono fun ξ hξ ↦ congrArg (· * v ξ) hξ)
+  let F₂L := (F₂).toLinearIsometry.toContinuousLinearMap
+  let core (u : 𝓢(ℝ, ℂ)) : FlatL2 := u.toLp 2
+  have hd : DenseRange core := SchwartzMap.denseRange_toLpCLM ENNReal.ofNat_ne_top
+  have hCore (u : 𝓢(ℝ, ℂ)) : F₂L (flatPhaseTranslation a (core u)) = M (F₂L (core u)) := by
+    let us := SchwartzMap.compSubConstCLM ℂ a u
+    have hShift : flatPhaseTranslation a (core u) = core us := by
+      apply Lp.ext
+      filter_upwards [flatPhaseTranslation_ae a (core u),
+        (flatPhaseTranslation_measurePreserving a).quasiMeasurePreserving.ae_eq_comp
+          (SchwartzMap.coeFn_toLp u 2 volume), SchwartzMap.coeFn_toLp us 2 volume]
+        with x hx hu hus
+      change core u (x - a) = u (x - a) at hu
+      rw [hx, hu, hus, SchwartzMap.compSubConstCLM_apply]
+    have hTransform (w : 𝓢(ℝ, ℂ)) :
+        (F₂L (core w) : ℝ → ℂ) =ᵐ[volume] (𝓕 w : 𝓢(ℝ, ℂ)) := by
+      change ((F₂ (w.toLp 2) : FlatL2) : ℝ → ℂ) =ᵐ[volume] (𝓕 w : 𝓢(ℝ, ℂ))
+      have hw : F₂ (w.toLp 2) = (𝓕 w : 𝓢(ℝ, ℂ)).toLp 2 :=
+        SchwartzMap.toLp_fourier_eq w
+      rw [hw]
+      exact SchwartzMap.coeFn_toLp (𝓕 w : 𝓢(ℝ, ℂ)) 2
+    rw [hShift]
+    apply Lp.ext
+    filter_upwards [hTransform us, hM (F₂L (core u)), hTransform u] with ξ hU hA hu
+    rw [hU, hA, hu]
+    have hF (f : ℝ → ℂ) :
+        𝓕 f ξ = Fourier.fourierIntegral Real.fourierChar volume f ξ := by
+      rw [Real.fourier_eq, Fourier.fourierIntegral_def]
+      simp only [Real.inner_apply]
+    change 𝓕 (us : ℝ → ℂ) ξ = symbol ξ * 𝓕 (u : ℝ → ℂ) ξ
+    rw [hF, hF]
+    have hUs : (us : ℝ → ℂ) = (u : ℝ → ℂ) ∘ (fun x ↦ x + -a) := by
+      funext x
+      change SchwartzMap.compSubConstCLM ℂ a u x = u (x + -a)
+      rw [SchwartzMap.compSubConstCLM_apply, sub_eq_add_neg]
+    rw [hUs]
+    simpa only [symbol, Circle.smul_def, smul_eq_mul] using congrFun
+        (Fourier.fourierIntegral_comp_add_right Real.fourierChar (volume : Measure ℝ)
+          (u : ℝ → ℂ) (-a)) ξ
+  have hEqual := hd.equalizer (F₂L.comp (flatPhaseTranslation a)).continuous
+    (M.comp F₂L).continuous (funext hCore)
+  intro v
+  change (F₂L (flatPhaseTranslation a v) : ℝ → ℂ) =ᵐ[volume]
+    fun ξ ↦ symbol ξ * F₂L v ξ
+  rw [show F₂L (flatPhaseTranslation a v) = M (F₂L v) from congrFun hEqual v]
+  exact hM (F₂L v)
+
+private theorem flatPhaseTranslation_halfline (a : ℝ) :
+    flatPhaseTranslation a * l2IndicatorMultiplier volume (Ici (0 : ℝ)) measurableSet_Ici *
+      flatPhaseTranslation (-a) = l2IndicatorMultiplier volume (Ici a) measurableSet_Ici := by
+  let E (s : ℝ) := l2IndicatorMultiplier volume (Ici s) measurableSet_Ici
+  let T := flatPhaseTranslation
+  have hInter : T a * E 0 = E a * T a := by
+    apply ContinuousLinearMap.ext
+    intro v
+    apply Lp.ext
+    filter_upwards [flatPhaseTranslation_ae a (E 0 v), flatPhaseTranslation_ae a v,
+      (flatPhaseTranslation_measurePreserving a).quasiMeasurePreserving.ae_eq_comp
+        (l2IndicatorMultiplier_ae volume (Ici (0 : ℝ)) measurableSet_Ici v),
+      l2IndicatorMultiplier_ae volume (Ici a) measurableSet_Ici (T a v)] with x hx hv hE₀ hEₐ
+    change E 0 v (x - a) = (Ici (0 : ℝ)).indicator (v : ℝ → ℂ) (x - a) at hE₀
+    change T a (E 0 v) x = E a (T a v) x
+    rw [hx, hE₀, hEₐ]
+    by_cases h : a ≤ x
+    · rw [indicator_of_mem (show x - a ∈ Ici (0 : ℝ) from sub_nonneg.mpr h),
+        indicator_of_mem h, hv]
+    · rw [indicator_of_notMem (show x - a ∉ Ici (0 : ℝ) from fun he ↦ h (sub_nonneg.mp he)),
+        indicator_of_notMem h]
+  change T a * E 0 * T (-a) = E a
+  rw [hInter, mul_assoc, flatPhaseTranslation_inverse, mul_one]
+
+private theorem flatSharpBand_eq_halfline_sub (a b : ℝ) (hab : a ≤ b) :
+    l2IndicatorMultiplier volume (Ico a b) measurableSet_Ico =
+      l2IndicatorMultiplier volume (Ici a) measurableSet_Ici -
+        l2IndicatorMultiplier volume (Ici b) measurableSet_Ici := by
+  let E (s : ℝ) := l2IndicatorMultiplier volume (Ici s) measurableSet_Ici
+  apply ContinuousLinearMap.ext
+  intro v
+  apply Lp.ext
+  filter_upwards [l2IndicatorMultiplier_ae volume (Ico a b) measurableSet_Ico v,
+    l2IndicatorMultiplier_ae volume (Ici a) measurableSet_Ici v,
+    l2IndicatorMultiplier_ae volume (Ici b) measurableSet_Ici v,
+    Lp.coeFn_sub (E a v) (E b v)] with x hx ha hb hsub
+  change (E a v - E b v) x = E a v x - E b v x at hsub
+  change l2IndicatorMultiplier volume (Ico a b) measurableSet_Ico v x = (E a v - E b v) x
+  rw [hx, hsub, ha, hb]
+  rcases lt_or_ge x a with hxa | hax
+  · simp [Set.indicator, not_le_of_gt hxa, not_le_of_gt (hxa.trans_le hab)]
+  · rcases lt_or_ge x b with hxb | hbx
+    · simp [Set.indicator, hax, hxb, not_le_of_gt hxb]
+    · simp [Set.indicator, hax, hbx, not_lt_of_ge hbx]
+
+/-- Paper: Theorem 12.4.1.1, Steps II–III, pp. 515–519.
+Reconstruction: On the same flat Tate witness as the centered half-line
+trace, a sharp reflected band has two signed edges. A bounded spatial
+observation is translated separately to each edge before taking the trace. -/
+theorem exists_sLocal_sharpBandPhaseTrace_orderZero
+    (χ : PontryaginDual Jₛ) (h : 𝓢(ℝ, ℂ)) :
+    let phase := Phase(χ)
+    let hFourier : 𝓢(ℝ, ℂ) := 𝓕 h
+    let E₀ := l2IndicatorMultiplier volume (Ici (0 : ℝ)) measurableSet_Ici
+    ∃ (C U V : FlatOp) (D : nuclearEndomorphisms FlatL2) (T : ℝ → FlatOp),
+      (∀ v : FlatL2, (C v : ℝ → ℂ) =ᵐ[volume] fun x ↦ ∫ y, h (x - y) * v y) ∧
+      U.adjoint = V ∧ U * V = 1 ∧ V * U = 1 ∧
+      (∀ v : FlatL2, (F₂ (U v) : ℝ → ℂ) =ᵐ[volume]
+        fun ξ ↦ star (phase ξ) * F₂ v ξ) ∧
+      (∀ a v, (T a v : ℝ → ℂ) =ᵐ[volume] fun x ↦ v (x - a)) ∧
+      (∀ a, T a * T (-a) = 1) ∧
+      D.val = C * (V * E₀ * U - E₀) ∧
+      hilbertTrace D = (2 * (Real.pi : ℂ) * Complex.I)⁻¹ *
+        (∫ ξ : ℝ, hFourier ξ * (deriv phase ξ * star (phase ξ))) ∧
+      ∀ a b : ℝ, a ≤ b → ∀ R : FlatOp,
+        let B := l2IndicatorMultiplier volume (Ico a b) measurableSet_Ico
+        ∃ N L U₀ : nuclearEndomorphisms FlatL2,
+          N.val = R * C * (V * B * U - B) ∧
+          L.val = T (-a) * R * T a * D.val ∧
+          U₀.val = T (-b) * R * T b * D.val ∧
+          hilbertTrace N = hilbertTrace L - hilbertTrace U₀ := by
+  intro phase hFourier E₀
+  obtain ⟨C, E, U, V, D, hC, hE, hAdj, hUV, hVU, hU, hD, hTrace⟩ :=
+    exists_sLocal_unregularizedPhaseTrace_orderZero χ h
+  have hE₀ : E = E₀ := by
+    apply ContinuousLinearMap.ext
+    intro v
+    apply Lp.ext
+    filter_upwards [hE v, l2IndicatorMultiplier_ae volume (Ici (0 : ℝ)) measurableSet_Ici v]
+      with x hx hOrigin
+    change E₀ v x = (Ici (0 : ℝ)).indicator (v : ℝ → ℂ) x at hOrigin
+    rw [hx, hOrigin]
+    by_cases h : 0 ≤ x <;> simp [h]
+  subst E
+  let T := flatPhaseTranslation
+  refine ⟨C, U, V, D, T, hC, hAdj, hUV, hVU, hU, flatPhaseTranslation_ae,
+    flatPhaseTranslation_inverse, hD, hTrace, ?_⟩
+  obtain ⟨C₀, hC₀F, hC₀⟩ := exists_flatSchwartzConvolution_ae h
+  have hCeq : C = C₀ := ContinuousLinearMap.ext fun v ↦ Lp.ext ((hC v).trans (hC₀ v).symm)
+  have hCF : FlatL2FourierMultiplierRep C (𝓕 h : 𝓢(ℝ, ℂ)) := hCeq.symm ▸ hC₀F
+  have hUF : FlatL2FourierMultiplierRep U (fun ξ ↦ star (phase ξ)) := hU
+  have hTC (s : ℝ) : T s * C = C * T s :=
+    ((flatPhaseTranslation_fourier s).mul hCF).eq_operator
+      ((hCF.mul (flatPhaseTranslation_fourier s)).congr_symbol (ae_of_all _ fun ξ ↦ mul_comm _ _))
+  have hTU (s : ℝ) : T s * U = U * T s :=
+    ((flatPhaseTranslation_fourier s).mul hUF).eq_operator
+      ((hUF.mul (flatPhaseTranslation_fourier s)).congr_symbol (ae_of_all _ fun ξ ↦ mul_comm _ _))
+  have hTV (s : ℝ) : T s * V = V * T s := by
+    calc
+      _ = V * (U * T s) * V := by rw [← mul_assoc V U (T s), hVU, one_mul]
+      _ = V * (T s * U) * V := by rw [hTU s]
+      _ = _ := by simp only [mul_assoc, hUV, mul_one]
+  let E (s : ℝ) := l2IndicatorMultiplier volume (Ici s) measurableSet_Ici
+  let edge (s : ℝ) := rightNuclear (leftNuclear (T s) D) (T (-s))
+  have hEdge (s : ℝ) : (edge s).val = C * (V * E s * U - E s) := by
+    change T s * D.val * T (-s) = _
+    rw [hD]
+    have hTranslated : T s * E₀ * T (-s) = E s := flatPhaseTranslation_halfline s
+    calc
+      _ = C * (T s * (V * E₀ * U - E₀) * T (-s)) := by
+        rw [← mul_assoc (T s) C, hTC]
+        simp only [mul_assoc]
+      _ = C * (V * (T s * E₀ * T (-s)) * U - T s * E₀ * T (-s)) := by
+        rw [mul_sub, sub_mul]
+        have hMove : T s * (V * E₀ * U) * T (-s) = V * (T s * E₀ * T (-s)) * U := by
+          calc
+            _ = (T s * V) * E₀ * (U * T (-s)) := by simp only [mul_assoc]
+            _ = _ := by rw [hTV, ← hTU]; simp only [mul_assoc]
+        rw [hMove]
+      _ = _ := by rw [hTranslated]
+  intro a b hab R B
+  let L := leftNuclear (T (-a) * R * T a) D
+  let U₀ := leftNuclear (T (-b) * R * T b) D
+  let N := leftNuclear R (edge a - edge b)
+  have hCyc (s : ℝ) : hilbertTrace (leftNuclear R (edge s)) =
+      hilbertTrace (leftNuclear (T (-s) * R * T s) D) :=
+    (spectralRestriction_cyclic (T (-s)) (leftNuclear (R * T s) D)).symm
+  refine ⟨N, L, U₀, ?_, rfl, rfl, ?_⟩
+  · change R * ((edge a).val - (edge b).val) = R * C * (V * B * U - B)
+    have hB : B = E a - E b := flatSharpBand_eq_halfline_sub a b hab
+    rw [hEdge a, hEdge b, hB]
+    noncomm_ring
+  · have hSplit : N = leftNuclear R (edge a) - leftNuclear R (edge b) :=
+      Subtype.ext (mul_sub _ _ _)
+    obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := FlatL2)
+    rw [hSplit, ← htr, map_sub, htr, htr, hCyc, hCyc]
+
+section ActualUpperPhaseChart
+
+local notation "Iₛ" => (SAdeleRing F S)ˣ
+local notation "J₁" => MonoidHom.ker (sIdeleQuotientNorm F S)
+local notation "μJ" => sLocalQuotientTamagawaMeasure F S
+local notation "η" => sLocalNormOneQuotientMeasure F S
+local notation "ℓ" => logSIdeleQuotientNorm F S
+local notation "ν₀" => intervalSobolevMeasure μJ ℓ 0 0 0
+local notation "W₀" => CompactIntervalSobolev μJ ℓ 0 0 0
+local notation "halfPos" => (show (0 : ℝ) < 1 / 2 by norm_num)
+local notation "include₁" =>
+  (ContinuousMonoidHom.mk (Subgroup.subtype (MonoidHom.ker (sIdeleQuotientNorm F S)))
+    continuous_subtype_val : J₁ →ₜ* Jₛ)
+local notation "expLog" => fun x : ℝ ↦ positiveRealLogEquiv.symm (Multiplicative.ofAdd x)
+
+attribute [local instance] instSIdeleQuotientMeasurableSpaceSec1 instSIdeleQuotientBorelSpaceSec1
+  instSIdeleQuotientT2Sec1 instSIdeleQuotientLocallyCompactSec1
+  instSIdeleQuotientSecondCountableSec1 instSIdeleQuotientHaarMeasureSec1
+
+local instance instActualUpperPhaseChartNormOneMeasurable : MeasurableSpace J₁ := borel _
+
+set_option maxHeartbeats 2400000 in
+/-- Paper: Theorem 12.4.1.1, Steps II–III, pp. 515–519.
+Reconstruction: At a fixed stage the actual full-band upper cutoff trace
+agrees with its flat reflected phase product. Its phase and logarithmic
+convolution are the ones used by the centered intrinsic hard-floor trace. -/
+theorem exists_sLocalFullPW_upperCutoff_trace_eq_flatPhase_orderZero
+    (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S))
+    (ω : PontryaginDual J₁) {B : ℝ} (hB : 0 < B)
+    (Φ : BruhatCompactSupport Jₛ) (Tmax : ℝ) (ρ : ℝ → ℝ) (hρm : Measurable ρ)
+    (hρ : ∀ x, |ρ x| ≤ 1) (hρT : ∀ x, Tmax < x → ρ x = 0) :
+    let J : Submodule ℂ W₀ := Isolated.sLocalFullPWSobolev (F := F) (S := S) (s := 0)
+      le_rfl halfPos ω B
+    letI : CompleteSpace J :=
+      (show IsClosed (J : Set W₀) from Submodule.isClosed_topologicalClosure _).completeSpace_coe
+    let hρLog : Measurable (ρ ∘ ℓ) := hρm.comp (Real.measurable_log.comp
+      (NNReal.continuous_coe.comp
+        (Units.continuous_val.comp (continuousSIdeleQuotientNorm F S).continuous)).measurable)
+    let A : W₀ →L[ℂ] W₀ :=
+      hardySobolevTestAction μJ (continuousSIdeleQuotientNorm F S) 0 0 0 le_rfl le_rfl Φ
+    let M : W₀ →L[ℂ] W₀ := lpCutoffMultiplier ν₀ (ρ ∘ ℓ) hρLog (fun g ↦ hρ (ℓ g))
+    let E := l2IndicatorMultiplier volume (Ici (-Real.log B)) measurableSet_Ici
+    let E₀ := l2IndicatorMultiplier volume (Ici (0 : ℝ)) measurableSet_Ici
+    ∃ (χ : PontryaginDual Jₛ) (k : 𝓢(ℝ, ℂ)) (C U V R : FlatOp)
+      (D N : nuclearEndomorphisms FlatL2) (Full : nuclearEndomorphisms W₀),
+      χ.comp include₁ = ω ∧ (∀ t, χ (QuotientGroup.mk (τ t)) = 1) ∧
+      (∀ x : ℝ, k x = ∫ h : J₁, Φ.val (h.val * QuotientGroup.mk (τ (expLog x))) * (ω h : ℂ) ∂η) ∧
+      (∀ v : FlatL2, (C v : ℝ → ℂ) =ᵐ[volume] fun x ↦ ∫ y, k (x - y) * v y) ∧
+      (∀ v : FlatL2, (R v : ℝ → ℂ) =ᵐ[volume] fun x ↦ (ρ x : ℂ) * v x) ∧
+      U.adjoint = V ∧ U * V = 1 ∧ V * U = 1 ∧
+      (∀ v : FlatL2, (F₂ (U v) : ℝ → ℂ) =ᵐ[volume] fun ξ ↦ star (Phase(χ) ξ) * F₂ v ξ) ∧
+      D.val = C * (V * E₀ * U - E₀) ∧
+      hilbertTrace D = (2 * (Real.pi : ℂ) * Complex.I)⁻¹ *
+        (∫ ξ : ℝ, (𝓕 k : 𝓢(ℝ, ℂ)) ξ * (deriv Phase(χ) ξ * star (Phase(χ) ξ))) ∧
+      N.val = R * C * V * E * U ∧
+      Full.val = J.starProjection * (M.comp A) * J.starProjection ∧
+      hilbertTrace Full = hilbertTrace N := by
+  intro J hρLog A M E E₀
+  let : CompleteSpace J :=
+    (show IsClosed (J : Set W₀) from Submodule.isClosed_topologicalClosure _).completeSpace_coe
+  obtain ⟨χ, Q, L, U₁, hχ, hsec, _, _, hL, hRecover, hPhase, hGen, hSupport, hRange, _⟩ :=
+    exists_sLocalFullReflectedCoordinates_orderZero (F := F) (S := S) τ hτ ω hB
+  let U₁L := U₁.toLinearIsometry.toContinuousLinearMap
+  let T := U₁L.comp Q
+  obtain ⟨k, q, K, hk, hq, hK, hFactor, hRow⟩ :=
+    @exists_sLocalFullPW_upperCutoff_factor_orderZero F _ _ S τ hτ ω χ hχ hsec B T L
+      hGen hSupport hL Φ Tmax ρ hρm hρ hρT
+  obtain ⟨C, Ehard, U, V, D, hC, hEhard, hAdj, hUV, hVU, hU, hD, hTrace⟩ :=
+    exists_sLocal_unregularizedPhaseTrace_orderZero χ k
+  have hEhardEq : Ehard = E₀ := by
+    apply ContinuousLinearMap.ext
+    intro v
+    apply Lp.ext
+    filter_upwards [hEhard v, l2IndicatorMultiplier_ae volume (Ici (0 : ℝ)) measurableSet_Ici v]
+      with x hx hOrigin
+    change E₀ v x = (Ici (0 : ℝ)).indicator (v : ℝ → ℂ) x at hOrigin
+    rw [hx, hOrigin]
+    by_cases h : 0 ≤ x <;> simp [h]
+  rw [hEhardEq] at hD
+  let phase := Phase(χ)
+  have hUF : FlatL2FourierMultiplierRep U (fun ξ ↦ star (phase ξ)) := hU
+  have hU₁F : FlatL2FourierMultiplierRep U₁L (fun ξ ↦ star (phase ξ)) := hPhase
+  have hUEq : U₁L = U := hU₁F.eq_operator hUF
+  obtain ⟨C₀, hC₀F, hC₀⟩ := exists_flatSchwartzConvolution_ae k
+  have hCEq : C = C₀ := ContinuousLinearMap.ext fun v ↦ Lp.ext ((hC v).trans (hC₀ v).symm)
+  have hCF : FlatL2FourierMultiplierRep C (𝓕 k : 𝓢(ℝ, ℂ)) := hCEq.symm ▸ hC₀F
+  obtain ⟨Cq, hCqF, hCq⟩ := exists_flatSchwartzConvolution_ae q
+  have hCqF' : FlatL2FourierMultiplierRep Cq (𝓕 q : 𝓢(ℝ, ℂ)) := hCqF
+  have hSym : (fun ξ ↦ (𝓕 q : 𝓢(ℝ, ℂ)) ξ * star (phase ξ)) =ᵐ[volume]
+      (𝓕 k : 𝓢(ℝ, ℂ)) := by
+    apply ae_of_all
+    intro ξ
+    change (𝓕 q : 𝓢(ℝ, ℂ)) ξ * star (phase ξ) = (𝓕 k : 𝓢(ℝ, ℂ)) ξ
+    have hUnit : ‖phase ξ‖ = 1 := sLocalRhoFactor_norm_criticalLine χ _
+      (by norm_num [sLocalRadialThetaCriticalParameter, Complex.sub_re, Complex.mul_re])
+    have hStar : phase ξ * star (phase ξ) = 1 := by
+      simpa [Complex.normSq_eq_norm_sq, hUnit] using Complex.mul_conj (phase ξ)
+    have hqξ : (𝓕 q : 𝓢(ℝ, ℂ)) ξ = phase ξ * (𝓕 k : 𝓢(ℝ, ℂ)) ξ := hq ξ
+    rw [hqξ]
+    calc
+      _ = (𝓕 k : 𝓢(ℝ, ℂ)) ξ * (phase ξ * star (phase ξ)) := by ac_rfl
+      _ = _ := by rw [hStar, mul_one]
+  have hCqU : Cq * U = C := ((hCqF'.mul hUF).congr_symbol hSym).eq_operator hCF
+  have hCqEq : Cq = C * V := by
+    rw [← hCqU, mul_assoc, hUV, mul_one]
+  let σ (x : ℝ) : ℂ := ρ x
+  have hσ : MemLp σ ∞ (volume : Measure ℝ) := memLp_top_of_bound
+    (Complex.measurable_ofReal.comp hρm).aestronglyMeasurable 1
+    (ae_of_all _ fun x ↦ by simpa only [σ, Complex.norm_real, Real.norm_eq_abs] using hρ x)
+  let mul := ContinuousLinearMap.mul ℂ ℂ
+  let R := mul.holderL volume ∞ 2 2 (hσ.toLp σ)
+  have hR (v : FlatL2) : (R v : ℝ → ℂ) =ᵐ[volume] fun x ↦ (ρ x : ℂ) * v x :=
+    (mul.coeFn_holder (r := 2) (hσ.toLp σ) v).trans
+      (hσ.coeFn_toLp.mono fun x hx ↦ congrArg (· * v x) hx)
+  let L₁ := L.toContinuousLinearMap
+  let Q₁ := L₁.adjoint
+  let T₁ := U₁L.comp Q₁
+  have hQL (v : FlatL2) : Q₁ (L v) = v := by
+    exact DFunLike.congr_fun L.adjoint_comp_self v
+  have hQ₁ (u : W₀) (hu : u ∈ J) : Q₁ u = Q u := by
+    conv_lhs => rw [← hRecover u hu]
+    exact hQL (Q u)
+  have hRange₁ : Set.range (fun u : J ↦ U₁ (Q₁ u.val)) =
+      {r : FlatL2 | ∀ᵐ y : ℝ ∂volume, y < -Real.log B → r y = 0} := by
+    rw [show (fun u : J ↦ U₁ (Q₁ u.val)) = (fun u : J ↦ U₁ (Q u.val)) from
+      funext fun u ↦ congrArg U₁ (hQ₁ u.val u.property)]
+    exact hRange
+  have hNormT₁ : ‖T₁‖ ≤ 1 := by
+    apply T₁.opNorm_le_bound zero_le_one
+    intro v
+    change ‖U₁ (Q₁ v)‖ ≤ 1 * ‖v‖
+    rw [U₁.norm_map]
+    refine (Q₁.le_opNorm v).trans (mul_le_mul_of_nonneg_right ?_ (norm_nonneg _))
+    change ‖L₁.adjoint‖ ≤ 1
+    rw [ContinuousLinearMap.adjoint.norm_map]
+    exact L.norm_toContinuousLinearMap_le
+  have hInter : E.comp T₁ = T₁.comp J.starProjection :=
+    @sLocalFullReflectedProjection_comp_eq_of_coordinates_orderZero F _ _ S ω B
+      Q₁ L U₁ hNormT₁ (fun u hu ↦ (congrArg L (hQ₁ u hu)).trans (hRecover u hu)) hRange₁
+  have hTE (v : FlatL2) : T (J.orthogonalProjectionOnto (L v)).val = E (U v) := by
+    let w : J := J.orthogonalProjectionOnto (L v)
+    calc
+      _ = T₁ w.val := congrArg U₁ (hQ₁ w.val w.property).symm
+      _ = E (T₁ (L v)) := (DFunLike.congr_fun hInter (L v)).symm
+      _ = E (U v) := by
+        change E (U₁L (Q₁ (L v))) = E (U v)
+        rw [hQL, hUEq]
+  let F₀ := K.comp J.orthogonalProjectionOnto
+  have hF₀ : F₀ ∈ traceClassOperators W₀ FlatL2 :=
+    comp_right_mem_traceClass K hK J.orthogonalProjectionOnto
+  have hGN : IsNuclearOperator (L₁.comp F₀) :=
+    (mem_traceClassOperators_iff_isNuclearOperator _).mp (comp_left_mem_traceClass F₀ hF₀ L₁)
+  have hFactorG : L₁.comp F₀ = (M.comp A) * J.starProjection := by
+    apply ContinuousLinearMap.ext
+    intro v
+    have h := DFunLike.congr_fun hFactor (J.orthogonalProjectionOnto v)
+    exact h.symm
+  have hNF₀ : IsNuclearOperator F₀ := by
+    obtain ⟨c, φ, y, hc, hφ, hy, hsum⟩ :=
+      (isNuclearOperator_iff_isBanachNuclear (L₁.comp F₀)).mp hGN
+    refine (isNuclearOperator_iff_isBanachNuclear F₀).mpr
+      ⟨c, φ, Q₁ ∘ y, hc, hφ, (Q₁.continuous.tendsto' 0 0 (map_zero Q₁)).comp hy, fun x ↦ ?_⟩
+    have hySum := Q₁.hasSum (hsum x)
+    change HasSum (fun n ↦ Q₁ ((c n * φ n x) • y n)) (Q₁ (L (F₀ x))) at hySum
+    simpa only [Function.comp_apply, map_smul, hQL] using hySum
+  let hFacts := isNuclearOperator_factor_comps L₁ L.injective F₀ hNF₀
+  let G : nuclearEndomorphisms W₀ := ⟨L₁.comp F₀, hFacts.2⟩
+  let N : nuclearEndomorphisms FlatL2 := ⟨F₀.comp L₁, hFacts.1⟩
+  have hNG : hilbertTrace N = hilbertTrace G := by
+    rw [hilbertTrace_eq_nuclearTrace, hilbertTrace_eq_nuclearTrace]
+    exact nuclearTrace_factor_comps hilbert_approximationProperty hilbert_approximationProperty
+      L₁ L.injective F₀ hNF₀
+  have hN : N.val = R * C * V * E * U := by
+    have hEq : N.val = R * Cq * E * U := by
+      apply ContinuousLinearMap.ext
+      intro v
+      let w : J := J.orthogonalProjectionOnto (L v)
+      apply Lp.ext
+      filter_upwards [hRow w, hR (Cq (E (U v))), hCq (E (U v))] with x hx hr hqv
+      change K w x = R (Cq (E (U v))) x
+      rw [hx, hr, hqv, hTE]
+    rw [hEq, hCqEq]
+    simp only [mul_assoc]
+  let Full := Isolated.nuclearCompress J.starProjection G
+  have hP : J.starProjection * J.starProjection = J.starProjection :=
+    J.isIdempotentElem_starProjection.eq
+  have hRight : G.val * J.starProjection = G.val := by
+    change (L₁.comp F₀) * J.starProjection = L₁.comp F₀
+    rw [hFactorG, mul_assoc, hP]
+  refine ⟨χ, k, C, U, V, R, D, N, Full, hχ, hsec, hk, hC, hR, hAdj, hUV, hVU,
+    hU, hD, hTrace, hN, ?_, ?_⟩
+  · change J.starProjection * (L₁.comp F₀) * J.starProjection = _
+    rw [hFactorG, ← mul_assoc, mul_assoc (J.starProjection * M.comp A), hP]
+  · have hComp : hilbertTrace Full = hilbertTrace G :=
+      hilbertTrace_nuclearCompress_eq_of_right_mul J.starProjection G hRight
+    exact hComp.trans hNG.symm
+
+end ActualUpperPhaseChart
 
 end IntrinsicPhaseOperatorTrace
 
