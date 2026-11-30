@@ -4,6 +4,7 @@ public import Mathlib.Analysis.Distribution.SchwartzSpace.Fourier
 public import RiemannMasullo.AppC_LCTVS.Sec3b_HilbertSchmidtProduct
 public import RiemannMasullo.Ch12_TraceGeometric.Sec4_CriticalLineFourierPhase
 import Mathlib.MeasureTheory.Group.Integral
+import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import Mathlib.MeasureTheory.Group.Prod
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Mathlib.MeasureTheory.Integral.Prod
@@ -541,5 +542,163 @@ theorem tendsto_sLocal_regularizedPhaseDerivative
       (2 * (Real.pi : ℂ) * Complex.I)⁻¹
   rw [hPair, hf] at hLim
   exact hLim
+
+open scoped FourierTransform
+
+private theorem integral_signedCrossing_translate_cexp (r : ℝ) (c : ℂ) (hc : c ≠ 0) :
+    (∫ y : ℝ, (signedCrossing (r + y, y) : ℂ) * Complex.exp (c * y)) =
+      (Complex.exp (c * (-r : ℝ)) - 1) / c := by
+  have hShift (y : ℝ) : 0 ≤ r + y ↔ -r ≤ y := by constructor <;> intro hy <;> linarith
+  rcases le_total 0 r with hr | hr
+  · have hEq : (fun y : ℝ ↦ (signedCrossing (r + y, y) : ℂ) * Complex.exp (c * y)) =
+        (Ico (-r) 0).indicator (fun y ↦ -Complex.exp (c * y)) := by
+      funext y
+      by_cases hy : 0 ≤ y
+      · have hy' : -r ≤ y := by linarith
+        simp [signedCrossing, upperStep, hShift, hy, hy', not_lt_of_ge hy]
+      · by_cases hy' : -r ≤ y <;>
+          simp [signedCrossing, upperStep, hShift, hy, hy', lt_of_not_ge hy]
+    rw [hEq, integral_indicator measurableSet_Ico, integral_neg, integral_Ico_eq_integral_Ioc,
+      ← intervalIntegral.integral_of_le (neg_nonpos.mpr hr), integral_exp_mul_complex hc]
+    simp only [Complex.ofReal_zero, mul_zero, Complex.exp_zero]
+    ring
+  · have hEq : (fun y : ℝ ↦ (signedCrossing (r + y, y) : ℂ) * Complex.exp (c * y)) =
+        (Ico 0 (-r)).indicator (fun y ↦ Complex.exp (c * y)) := by
+      funext y
+      by_cases hy : -r ≤ y
+      · have hy' : 0 ≤ y := by linarith
+        simp [signedCrossing, upperStep, hShift, hy, hy', not_lt_of_ge hy]
+      · by_cases hy' : 0 ≤ y <;>
+          simp [signedCrossing, upperStep, hShift, hy, hy', lt_of_not_ge hy]
+    rw [hEq, integral_indicator measurableSet_Ico, integral_Ico_eq_integral_Ioc,
+      ← intervalIntegral.integral_of_le (neg_nonneg.mpr hr), integral_exp_mul_complex hc]
+    simp
+
+/-- The mixed Fourier integral of the centered signed half-line crossing of a
+Schwartz convolution is its Fourier divided difference away from the diagonal.
+The output variable has negative sign and the input variable positive sign. -/
+theorem integral_flatSchwartz_halfline_commutator_mixedFourier_of_ne
+    (g : 𝓢(ℝ, ℂ)) (ξ η : ℝ) (hξ : ξ ≠ η) :
+    let e (x : ℝ) : ℝ := if 0 ≤ x then 1 else 0
+    let α : ℂ := 2 * (Real.pi : ℂ) * Complex.I
+    (∫ p : ℝ × ℝ, g (p.1 - p.2) * ((e p.2 - e p.1 : ℝ) : ℂ) *
+      Complex.exp (-α * (ξ * p.1 - η * p.2)) ∂((volume : Measure ℝ).prod volume)) =
+      ((𝓕 g : 𝓢(ℝ, ℂ)) ξ - (𝓕 g : 𝓢(ℝ, ℂ)) η) / (α * (ξ - η : ℝ)) := by
+  intro e α
+  let ν : Measure (ℝ × ℝ) := (volume : Measure ℝ).prod volume
+  let c : ℂ := -α * (ξ - η : ℝ)
+  have hα : α ≠ 0 := by
+    change 2 * (Real.pi : ℂ) * Complex.I ≠ 0
+    exact mul_ne_zero (mul_ne_zero (by norm_num) (Complex.ofReal_ne_zero.mpr Real.pi_ne_zero))
+      Complex.I_ne_zero
+  have hc : c ≠ 0 := mul_ne_zero (neg_ne_zero.mpr hα)
+    (Complex.ofReal_ne_zero.mpr (sub_ne_zero.mpr hξ))
+  let F (p : ℝ × ℝ) : ℂ := g (p.1 - p.2) * (signedCrossing p : ℂ) *
+    Complex.exp (-α * (ξ * p.1 - η * p.2))
+  let G (p : ℝ × ℝ) : ℂ := F (p.1 + p.2, p.2)
+  have hFmeas : AEStronglyMeasurable F ν :=
+    ((g.continuous.measurable.comp (measurable_fst.sub measurable_snd)).mul
+      (Complex.measurable_ofReal.comp measurable_signedCrossing)).aestronglyMeasurable.mul
+      ((show Continuous fun p : ℝ × ℝ ↦ Complex.exp (-α * (ξ * p.1 - η * p.2)) by
+        fun_prop).aestronglyMeasurable)
+  let hAdd := measurePreserving_add_prod (volume : Measure ℝ) volume
+  let Maj (p : ℝ × ℝ) : ℝ := ‖g p.1‖ * signedCrossing (p.1 + p.2, p.2) ^ 2
+  have hInt : Integrable (fun r : ℝ ↦ ‖g r‖ * |r|) := by
+    simpa only [Real.norm_eq_abs, pow_one, mul_comm] using g.integrable_pow_mul volume 1
+  have hMajMeas : AEStronglyMeasurable Maj ν :=
+    (g.continuous.norm.measurable.comp measurable_fst).aestronglyMeasurable.mul
+      ((measurable_signedCrossing.comp ((measurable_fst.add measurable_snd).prodMk
+        measurable_snd)).aestronglyMeasurable.pow 2)
+  have hMaj : Integrable Maj ν := by
+    apply (integrable_prod_iff hMajMeas).mpr
+    constructor
+    · exact ae_of_all _ fun r ↦ (integrable_sq_signedCrossing_translate r).1.const_mul ‖g r‖
+    · have hNorm (r : ℝ) : (∫ y : ℝ, ‖Maj (r, y)‖) = ‖g r‖ * |r| := by
+        simp_rw [show ∀ y : ℝ, ‖Maj (r, y)‖ = Maj (r, y) from
+          fun y ↦ Real.norm_of_nonneg (mul_nonneg (norm_nonneg _) (sq_nonneg _))]
+        change (∫ y : ℝ, ‖g r‖ * signedCrossing (r + y, y) ^ 2) = _
+        rw [integral_const_mul, (integrable_sq_signedCrossing_translate r).2]
+      simpa only [hNorm] using hInt
+  have hG : Integrable G ν := by
+    apply (integrable_norm_iff (hFmeas.comp_measurePreserving hAdd)).mp
+    refine hMaj.congr (ae_of_all _ fun p ↦ ?_)
+    rcases p with ⟨r, y⟩
+    have heUnit (t : ℝ) : ‖Complex.exp (-α * (t : ℂ))‖ = 1 := by
+      rw [Complex.norm_exp, show (-α * (t : ℂ)).re = 0 by
+        simp [α, Complex.mul_re, Complex.mul_im], Real.exp_zero]
+    have hExp : ‖Complex.exp (-α * (ξ * (r + y) - η * y))‖ = 1 := by
+      have h := heUnit (ξ * (r + y) - η * y)
+      push_cast at h
+      exact h
+    have hCross : |signedCrossing (r + y, y)| = signedCrossing (r + y, y) ^ 2 := by
+      by_cases h₁ : 0 ≤ y <;> by_cases h₂ : 0 ≤ r + y <;>
+        simp [signedCrossing, upperStep, h₁, h₂]
+    change Maj (r, y) = ‖G (r, y)‖
+    dsimp only [G, F]
+    push_cast
+    rw [norm_mul, norm_mul, Complex.norm_real, Real.norm_eq_abs, hExp, mul_one,
+      add_sub_cancel_right, hCross]
+  have hMap : (∫ p, F p ∂ν) = ∫ p, G p ∂ν := by
+    have hm : AEStronglyMeasurable F (ν.map (fun p ↦ (p.1 + p.2, p.2))) := by
+      rw [hAdd.map_eq]
+      exact hFmeas
+    have h := integral_map (μ := ν) hAdd.measurable.aemeasurable (f := F) hm
+    rw [hAdd.map_eq] at h
+    exact h
+  have hSplit (r y : ℝ) : G (r, y) =
+      (g r * Complex.exp (-α * (ξ : ℂ) * r)) *
+        ((signedCrossing (r + y, y) : ℂ) * Complex.exp (c * y)) := by
+    have hExp : Complex.exp (-α * (ξ * (r + y) - η * y)) =
+        Complex.exp (-α * (ξ : ℂ) * r) * Complex.exp (c * y) := by
+      rw [← Complex.exp_add]
+      congr 1
+      dsimp [c]
+      push_cast
+      ring
+    simp only [G, F, add_sub_cancel_right]
+    push_cast
+    rw [hExp]
+    ring
+  have hFreq (w : ℝ) : Integrable (fun r : ℝ ↦ Complex.exp (-α * (w : ℂ) * r) * g r) := by
+    apply (g.integrable (μ := volume)).norm.mono' (by fun_prop)
+    exact ae_of_all _ fun r ↦ by
+      rw [norm_mul, Complex.norm_exp, show (-α * (w : ℂ) * r).re = 0 by
+        simp [α, Complex.mul_re, Complex.mul_im], Real.exp_zero, one_mul]
+  have hFourier (w : ℝ) : (∫ r : ℝ, Complex.exp (-α * (w : ℂ) * r) * g r) =
+      (𝓕 g : 𝓢(ℝ, ℂ)) w := by
+    change (∫ r : ℝ, Complex.exp (-α * (w : ℂ) * r) * g r) = 𝓕 (g : ℝ → ℂ) w
+    rw [Real.fourier_real_eq_integral_exp_smul]
+    apply integral_congr_ae (ae_of_all _ fun r ↦ ?_)
+    rw [smul_eq_mul]
+    congr 2
+    dsimp [α]
+    push_cast
+    ring
+  change (∫ p, F p ∂ν) = _
+  rw [hMap, integral_prod G hG]
+  simp_rw [hSplit, integral_const_mul, integral_signedCrossing_translate_cexp _ _ hc]
+  calc
+    _ = ∫ r : ℝ,
+        (Complex.exp (-α * (ξ : ℂ) * r) * g r -
+          Complex.exp (-α * (η : ℂ) * r) * g r) / (α * (ξ - η : ℝ)) := by
+      apply integral_congr_ae (ae_of_all _ fun r ↦ ?_)
+      let u := Complex.exp (c * (-r : ℝ))
+      have he : Complex.exp (-α * (ξ : ℂ) * r) * u =
+          Complex.exp (-α * (η : ℂ) * r) := by
+        dsimp [u]
+        rw [← Complex.exp_add]
+        congr 1
+        dsimp [c]
+        push_cast
+        ring
+      have hc' : c = -(α * (ξ - η : ℝ)) := by simp [c, neg_mul]
+      change g r * Complex.exp (-α * (ξ : ℂ) * r) * ((u - 1) / c) = _
+      rw [hc', div_neg, ← neg_div, ← mul_div_assoc]
+      congr 1
+      calc
+        _ = g r * Complex.exp (-α * (ξ : ℂ) * r) -
+            g r * (Complex.exp (-α * (ξ : ℂ) * r) * u) := by ring
+        _ = _ := by rw [he]; ring
+    _ = _ := by rw [integral_div, integral_sub (hFreq ξ) (hFreq η), hFourier, hFourier]
 
 end RiemannMasullo
