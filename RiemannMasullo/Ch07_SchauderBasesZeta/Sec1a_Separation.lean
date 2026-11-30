@@ -2434,4 +2434,175 @@ theorem sLocalCrossPrimeSeparation_of_openInput_of_card_infinitePlace_eq_one
 
 end CrossPrime
 
+/-! ## Two exceptional zeros
+
+Baker's homogeneous bound with `N = 1` already says that two distinct zeros of `1 - β p^{-s}`
+are never both close to zeros of `1 - γ q^{-s}`. So the exceptional set of
+`TwoExponentialSeparation` is super-lacunary: the "for all `k` outside a sparse set" form, which
+is what is known unconditionally.
+-/
+
+/-- For multiplicatively independent `p, q > 1`, the lattices `2πiℤ/log p` and `2πiℤ/log q`
+meet only at `0`. -/
+private theorem eq_zero_of_natCast_cpow_neg_eq_one_of_independent {p q : ℕ} (hp : 1 < p) (hq : 1 < q)
+    (hind : ¬ ∃ k l : ℕ, 0 < k ∧ 0 < l ∧ p ^ k = q ^ l) {u : ℂ}
+    (hpu : Complex.exp (-(Real.log p : ℂ) * u) = 1)
+    (hqu : Complex.exp (-(Real.log q : ℂ) * u) = 1) : u = 0 := by
+  obtain ⟨k, hk⟩ := Complex.exp_eq_one_iff.mp hpu
+  obtain ⟨l, hl⟩ := Complex.exp_eq_one_iff.mp hqu
+  have hP : 0 < Real.log p := Real.log_pos (by exact_mod_cast hp)
+  have hQ : 0 < Real.log q := Real.log_pos (by exact_mod_cast hq)
+  have hrel : ((k * Real.log q : ℝ) : ℂ) = ((l * Real.log p : ℝ) : ℂ) := by
+    have h2 : (2 * Real.pi * Complex.I) ≠ 0 := by simp [Real.pi_ne_zero]
+    apply mul_right_cancel₀ h2
+    simp only [Complex.ofReal_mul, Complex.ofReal_intCast]
+    linear_combination (Real.log p : ℂ) * hl - (Real.log q : ℂ) * hk
+  have hrel' : (k : ℝ) * Real.log q = l * Real.log p := Complex.ofReal_injective hrel
+  by_cases hk0 : k = 0
+  · have : -(Real.log p : ℂ) * u = 0 := by rw [hk, hk0]; simp
+    have hP' : (Real.log p : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hP.ne'
+    exact (mul_eq_zero.mp this).resolve_left (neg_ne_zero.mpr hP')
+  · exfalso
+    have hl0 : l ≠ 0 := by
+      rintro rfl
+      simp only [Int.cast_zero, zero_mul, mul_eq_zero, Int.cast_eq_zero] at hrel'
+      exact hrel'.elim hk0 hQ.ne'
+    have habs : (k.natAbs : ℝ) * Real.log q = l.natAbs * Real.log p := by
+      have h := congrArg abs hrel'
+      rwa [abs_mul, abs_mul, abs_of_pos hQ, abs_of_pos hP, ← Int.cast_abs, ← Int.cast_abs,
+        Int.abs_eq_natAbs, Int.abs_eq_natAbs, Int.cast_natCast, Int.cast_natCast] at h
+    have hpow : ((q : ℝ) ^ k.natAbs) = (p : ℝ) ^ l.natAbs := by
+      have h1 : Real.log ((q : ℝ) ^ k.natAbs) = Real.log ((p : ℝ) ^ l.natAbs) := by
+        rw [Real.log_pow, Real.log_pow, habs]
+      have hq0 : (0 : ℝ) < q := by positivity
+      have hp0 : (0 : ℝ) < p := by positivity
+      rw [← Real.exp_log (pow_pos hq0 _), ← Real.exp_log (pow_pos hp0 _), h1]
+    exact hind ⟨l.natAbs, k.natAbs, Int.natAbs_pos.mpr hl0, Int.natAbs_pos.mpr hk0,
+      by exact_mod_cast hpow.symm⟩
+
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323 (ERRATA I210).
+At two distinct zeros `s ≠ s'` of `1 - β p^{-s}`, for unimodular `β, γ` and multiplicatively
+independent `p, q`, the two values of `1 - γ q^{-s}` are not both small: their sum is at least an
+inverse polynomial in `‖s‖ + ‖s'‖`. The phases cancel in the quotient `q^{-(s - s')}`, and
+`p^{-(s - s')} = 1`, so this is Baker's homogeneous bound
+`polynomial_bound_inv_one_sub_of_exp_eq_one` with `N = 1`.
+Reconstruction: The paper does not state it; it is the project's two-point form of the
+obstruction of ERRATA I210 (#7279, #7336), which shows that the exceptional set of
+`TwoExponentialSeparation` is super-lacunary. -/
+theorem twoExponentialSeparation_twoPoint (p q : ℕ) (hp : 1 < p) (hq : 1 < q)
+    (hind : ¬ ∃ k l : ℕ, 0 < k ∧ 0 < l ∧ p ^ k = q ^ l) {β γ : ℂ} (hβ : ‖β‖ = 1)
+    (hγ : ‖γ‖ = 1) :
+    ∃ (c : ℝ) (d : ℕ), 0 < c ∧ ∀ s s' : ℂ, β * (p : ℂ) ^ (-s) = 1 →
+      β * (p : ℂ) ^ (-s') = 1 → s ≠ s' →
+      c / (1 + ‖s‖ + ‖s'‖) ^ d ≤ ‖1 - γ * (q : ℂ) ^ (-s)‖ + ‖1 - γ * (q : ℂ) ^ (-s')‖ := by
+  obtain ⟨d, C, hC, hbound⟩ := polynomial_bound_inv_one_sub_of_exp_eq_one p q 1 hp hq one_pos
+  refine ⟨1 / (C + 1), d, by positivity, fun s s' hs hs' hne ↦ ?_⟩
+  let P : ℂ := Real.log p
+  let Q : ℂ := Real.log q
+  have hpexp (t : ℂ) : (p : ℂ) ^ (-t) = Complex.exp (-P * t) := natCast_cpow_neg_eq_exp (by omega) t
+  have hqexp (t : ℂ) : (q : ℂ) ^ (-t) = Complex.exp (-Q * t) := natCast_cpow_neg_eq_exp (by omega) t
+  let u := s - s'
+  have hu0 : u ≠ 0 := sub_ne_zero.mpr hne
+  have hβ0 : β ≠ 0 := norm_ne_zero_iff.mp (by rw [hβ]; exact one_ne_zero)
+  have hpu : Complex.exp (-P * u) = 1 := by
+    have h1 : Complex.exp (-P * s) = Complex.exp (-P * s') := by
+      rw [← hpexp, ← hpexp]; exact mul_left_cancel₀ hβ0 (hs.trans hs'.symm)
+    have h2 : Complex.exp (-P * u) * Complex.exp (-P * s') = Complex.exp (-P * s) := by
+      rw [← Complex.exp_add]; congr 1; ring
+    rw [h1] at h2
+    exact (mul_eq_right₀ (Complex.exp_ne_zero _)).mp h2
+  let z := Complex.exp (-Q * u)
+  have hz1 : z ≠ 1 := fun h ↦ hu0
+    (eq_zero_of_natCast_cpow_neg_eq_one_of_independent hp hq hind hpu h)
+  have hb := hbound u z (by rw [Nat.cast_one, one_mul]; exact hpu)
+    (by rw [pow_one, Nat.cast_one, one_mul])
+  have hre' : s'.re = 0 := re_eq_zero_of_phase_mul_cpow_eq_one hβ hp hs'
+  have hx' : ‖γ * (q : ℂ) ^ (-s')‖ = 1 := by
+    rw [norm_mul, hγ, one_mul, Complex.norm_natCast_cpow_of_pos (by omega), Complex.neg_re,
+      hre', neg_zero, Real.rpow_zero]
+  have hxz : γ * (q : ℂ) ^ (-s) = γ * (q : ℂ) ^ (-s') * z := by
+    rw [hqexp, hqexp, mul_assoc, ← Complex.exp_add]; congr 2; ring
+  have hkey : ‖1 - z‖ ≤ ‖1 - γ * (q : ℂ) ^ (-s)‖ + ‖1 - γ * (q : ℂ) ^ (-s')‖ := by
+    have he : γ * (q : ℂ) ^ (-s') * (1 - z) =
+        (1 - γ * (q : ℂ) ^ (-s)) - (1 - γ * (q : ℂ) ^ (-s')) := by rw [hxz]; ring
+    have h := congrArg norm he
+    rw [norm_mul, hx', one_mul] at h
+    rw [h]
+    exact norm_sub_le _ _
+  have hpos : 0 < ‖1 - z‖ := norm_pos_iff.mpr (sub_ne_zero.mpr (Ne.symm hz1))
+  rw [norm_inv] at hb
+  have hu : 1 + ‖u‖ ≤ 1 + ‖s‖ + ‖s'‖ := by
+    have := norm_sub_le s s'
+    linarith
+  have hW : (1 + ‖u‖) ^ d ≤ (1 + ‖s‖ + ‖s'‖) ^ d :=
+    pow_le_pow_left₀ (by positivity) hu d
+  have h1 : 1 ≤ C * (1 + ‖u‖) ^ d * ‖1 - z‖ := by
+    have := (inv_le_iff_one_le_mul₀ hpos).mp hb
+    linarith
+  have hWpos : 0 < (1 + ‖s‖ + ‖s'‖) ^ d := by positivity
+  rw [div_div, div_le_iff₀ (by positivity)]
+  refine le_trans ?_ (mul_le_mul_of_nonneg_right hkey (by positivity))
+  have hCW : C * (1 + ‖u‖) ^ d ≤ (C + 1) * (1 + ‖s‖ + ‖s'‖) ^ d :=
+    mul_le_mul (by linarith) hW (by positivity) (by linarith)
+  nlinarith [norm_nonneg (1 - z)]
+
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323 (ERRATA I210).
+The exceptional zeros at any level `D` are super-lacunary. If `s, s'` are distinct zeros of
+`1 - β p^{-s}` with `‖s‖ ≤ ‖s'‖` at which `‖1 - γ q^{-s}‖ ≤ (1 + ‖s‖)^{-D}` and likewise at
+`s'`, then `(1 + 2‖s'‖)^d` is at least `c (1 + ‖s‖)^D / 2`, with `c, d` independent of `D`. So a
+failure of `TwoExponentialSeparation` happens only along a sequence whose heights grow like
+`H ↦ H^{D/d}` for every `D`. It follows from `twoExponentialSeparation_twoPoint`.
+Reconstruction: The paper does not state it; it is the "outside a sparse set" form of the
+obstruction of ERRATA I210 that is known unconditionally (#7279, #7336). -/
+theorem twoExponentialSeparation_exceptional_lacunary (p q : ℕ) (hp : 1 < p) (hq : 1 < q)
+    (hind : ¬ ∃ k l : ℕ, 0 < k ∧ 0 < l ∧ p ^ k = q ^ l) {β γ : ℂ} (hβ : ‖β‖ = 1)
+    (hγ : ‖γ‖ = 1) :
+    ∃ (c : ℝ) (d : ℕ), 0 < c ∧ ∀ (D : ℕ) (s s' : ℂ), β * (p : ℂ) ^ (-s) = 1 →
+      β * (p : ℂ) ^ (-s') = 1 → s ≠ s' → ‖s‖ ≤ ‖s'‖ →
+      ‖1 - γ * (q : ℂ) ^ (-s)‖ * (1 + ‖s‖) ^ D ≤ 1 →
+      ‖1 - γ * (q : ℂ) ^ (-s')‖ * (1 + ‖s'‖) ^ D ≤ 1 →
+      c * (1 + ‖s‖) ^ D ≤ 2 * (1 + 2 * ‖s'‖) ^ d := by
+  obtain ⟨c, d, hc, h⟩ := twoExponentialSeparation_twoPoint p q hp hq hind hβ hγ
+  refine ⟨c, d, hc, fun D s s' hs hs' hne hle h₁ h₂ ↦ ?_⟩
+  have hb := h s s' hs hs' hne
+  have hA : 0 < (1 + ‖s‖) ^ D := by positivity
+  have hle' : (1 + ‖s‖) ^ D ≤ (1 + ‖s'‖) ^ D :=
+    pow_le_pow_left₀ (by positivity) (by linarith) D
+  have e₁ : ‖1 - γ * (q : ℂ) ^ (-s)‖ ≤ 1 / (1 + ‖s‖) ^ D := by
+    rw [le_div_iff₀ hA]; exact h₁
+  have e₂ : ‖1 - γ * (q : ℂ) ^ (-s')‖ ≤ 1 / (1 + ‖s‖) ^ D := by
+    rw [le_div_iff₀ hA]
+    exact (mul_le_mul_of_nonneg_left hle' (norm_nonneg _)).trans h₂
+  have hsum : c / (1 + ‖s‖ + ‖s'‖) ^ d ≤ 2 / (1 + ‖s‖) ^ D := by
+    have := add_le_add e₁ e₂
+    rw [← add_div, one_add_one_eq_two] at this
+    exact hb.trans this
+  have hW : (1 + ‖s‖ + ‖s'‖) ^ d ≤ (1 + 2 * ‖s'‖) ^ d :=
+    pow_le_pow_left₀ (by positivity) (by linarith) d
+  have hWpos : 0 < (1 + ‖s‖ + ‖s'‖) ^ d := by positivity
+  rw [div_le_div_iff₀ hWpos hA] at hsum
+  nlinarith
+
+/-- `9` and `5` are multiplicatively independent. -/
+private theorem nine_five_independent : ¬ ∃ k l : ℕ, 0 < k ∧ 0 < l ∧ 9 ^ k = 5 ^ l := by
+  rintro ⟨k, l, hk, -, h⟩
+  have h3 : 3 ∣ 5 ^ l := h ▸ dvd_pow (by norm_num : 3 ∣ 9) hk.ne'
+  exact absurd (Nat.Prime.dvd_of_dvd_pow Nat.prime_three h3) (by norm_num)
+
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323 (ERRATA I210).
+The Gaussian instance of `twoExponentialSeparation_exceptional_lacunary`: `9` and `5` are
+multiplicatively independent, so the zeros `s` of `1 - 9^{-s}` at which the bound of
+`gaussianCrossPrimeBound_iff` fails at level `D` form a super-lacunary set.
+Reconstruction: The `ℚ(i)` instance of the ERRATA I210 row, as in `GaussianCrossPrimeBound`. -/
+theorem gaussianCrossPrime_exceptional_lacunary :
+    ∃ (c : ℝ) (d : ℕ), 0 < c ∧ ∀ (D : ℕ) (s s' : ℂ), (9 : ℂ) ^ (-s) = 1 →
+      (9 : ℂ) ^ (-s') = 1 → s ≠ s' → ‖s‖ ≤ ‖s'‖ →
+      ‖1 - gaussianCrossPrimePhase * (5 : ℂ) ^ (-s)‖ * (1 + ‖s‖) ^ D ≤ 1 →
+      ‖1 - gaussianCrossPrimePhase * (5 : ℂ) ^ (-s')‖ * (1 + ‖s'‖) ^ D ≤ 1 →
+      c * (1 + ‖s‖) ^ D ≤ 2 * (1 + 2 * ‖s'‖) ^ d := by
+  obtain ⟨c, d, hc, h⟩ := twoExponentialSeparation_exceptional_lacunary 9 5 (by norm_num)
+    (by norm_num) nine_five_independent (β := 1) norm_one norm_gaussianCrossPrimePhase
+  refine ⟨c, d, hc, fun D s s' hs hs' ↦ ?_⟩
+  simpa only [Nat.cast_ofNat, one_mul] using h D s s' (by simpa using hs) (by simpa using hs')
+
 end RiemannMasullo.Isolated
