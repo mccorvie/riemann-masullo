@@ -1,5 +1,6 @@
 module
 
+import Mathlib.Analysis.Asymptotics.Lemmas
 import Mathlib.Analysis.Calculus.Deriv.Slope
 import Mathlib.Analysis.InnerProductSpace.NormDet
 import Mathlib.Analysis.Normed.Group.Tannery
@@ -2881,6 +2882,132 @@ theorem strongLaplace_mem_actionIsotype {G : Type*} [Monoid G] [TopologicalSpace
 
 end LaplaceCommutation
 
+/-- Summability of the positive part of the logarithmic determinant loss gives
+one positive lower bound for every finite determinant product. -/
+theorem one_le_exp_tsum_max_neg_log_mul_norm_finset_prod
+    {ι : Type*} (d : ι → ℂ) (hne : ∀ i, d i ≠ 0)
+    (hs : Summable (fun i ↦ max 0 (-Real.log ‖d i‖))) (S : Finset ι) :
+    1 ≤ Real.exp (∑' i, max 0 (-Real.log ‖d i‖)) * ‖∏ i ∈ S, d i‖ := by
+  let τ := ∑' i, max 0 (-Real.log ‖d i‖)
+  have hpos : 0 < ‖∏ i ∈ S, d i‖ := by
+    rw [Complex.norm_prod]
+    exact Finset.prod_pos fun i _ ↦ norm_pos_iff.mpr (hne i)
+  have hlog : -Real.log ‖∏ i ∈ S, d i‖ ≤ τ := by
+    rw [Complex.norm_prod, Real.log_prod (fun i _ ↦ norm_ne_zero_iff.mpr (hne i)),
+      ← Finset.sum_neg_distrib]
+    calc
+      (∑ i ∈ S, -Real.log ‖d i‖) ≤ ∑ i ∈ S, max 0 (-Real.log ‖d i‖) :=
+        Finset.sum_le_sum fun i _ ↦ le_max_right 0 (-Real.log ‖d i‖)
+      _ ≤ τ := hs.sum_le_tsum S (fun i _ ↦ le_max_left 0 (-Real.log ‖d i‖))
+  change 1 ≤ Real.exp τ * ‖∏ i ∈ S, d i‖
+  rw [← Real.exp_log hpos, ← Real.exp_add, ← Real.exp_zero]
+  exact Real.exp_le_exp.mpr (by linarith)
+
+/-- A nonnegative function bounded by an inverse-square height weight away from
+a fixed height is summable when the original height weight is summable. -/
+theorem summable_of_far_height_inverse_sq {ι : Type*}
+    (height : ι → ℝ) (t C : ℝ) (hC : 0 ≤ C) (g : ι → ℝ)
+    (hg : ∀ i, 0 ≤ g i)
+    (hheight : Summable (fun i ↦ 1 / (1 + |height i|) ^ 2))
+    (hfar : ∀ i, 1 ≤ |t - height i| → g i ≤ C / (t - height i) ^ 2) :
+    Summable g := by
+  refine summable_of_isBigO hheight (Asymptotics.IsBigO.of_bound (C * (2 + |t|) ^ 2) ?_)
+  have ht : 0 < (2 + |t|) ^ 2 := by positivity
+  have htend := hheight.tendsto_cofinite_zero
+  filter_upwards [htend.eventually (Iio_mem_nhds (one_div_pos.mpr ht))] with i hi
+  change 1 / (1 + |height i|) ^ 2 < 1 / (2 + |t|) ^ 2 at hi
+  have htriangle : |height i| ≤ |t| + |t - height i| := by
+    simpa [abs_sub_comm (height i) t, add_comm] using abs_sub_le (height i) t 0
+  have ha : 1 ≤ |t - height i| := by
+    by_contra! h
+    have hsize : 1 + |height i| < 2 + |t| := by linarith
+    have hsq := pow_lt_pow_left₀ hsize (by positivity : 0 ≤ 1 + |height i|) (by decide : 2 ≠ 0)
+    exact (not_lt_of_ge (one_div_lt_one_div_of_lt (by positivity) hsq).le) hi
+  have hsize : 1 + |height i| ≤ (2 + |t|) * |t - height i| := by
+    have h := mul_nonneg (by positivity : 0 ≤ 1 + |t|) (sub_nonneg.mpr ha)
+    nlinarith
+  have hsq := pow_le_pow_left₀ (by positivity : 0 ≤ 1 + |height i|) hsize 2
+  rw [mul_pow, sq_abs] at hsq
+  rw [Real.norm_of_nonneg (hg i), Real.norm_of_nonneg (by positivity)]
+  calc
+    g i ≤ C / (t - height i) ^ 2 := hfar i ha
+    _ ≤ C * (2 + |t|) ^ 2 * (1 / (1 + |height i|) ^ 2) := by
+      rw [mul_one_div]
+      apply (div_le_div_iff₀ ?_ (by positivity)).mpr
+      · simpa only [mul_assoc] using mul_le_mul_of_nonneg_left hsq hC
+      · rw [← sq_abs]
+        positivity
+
+/-- The positive logarithmic loss of a horizontal complex quotient is bounded by
+the squared horizontal distance of its denominator divided by twice the squared
+vertical separation. -/
+theorem max_neg_log_norm_sub_div_le_of_im_eq
+    (s c w : ℂ) (hc : c.im = s.im) (hfar : s.im ≠ w.im) :
+    max 0 (-Real.log ‖(s - w) / (c - w)‖) ≤
+      (c.re - w.re) ^ 2 / (2 * (s.im - w.im) ^ 2) := by
+  have hsq (z : ℂ) : ‖z‖ ^ 2 = z.re ^ 2 + z.im ^ 2 := by
+    rw [Complex.sq_norm, Complex.normSq_apply, sq, sq]
+  have hs : s - w ≠ 0 := by
+    intro h
+    have him := congrArg Complex.im h
+    rw [Complex.sub_im, Complex.zero_im] at him
+    exact hfar (sub_eq_zero.mp him)
+  have hcn : c - w ≠ 0 := by
+    intro h
+    apply hfar
+    rw [← hc]
+    have him := congrArg Complex.im h
+    rw [Complex.sub_im, Complex.zero_im] at him
+    exact sub_eq_zero.mp him
+  have hsnorm : 0 < ‖s - w‖ := norm_pos_iff.mpr hs
+  have hcnorm : 0 < ‖c - w‖ := norm_pos_iff.mpr hcn
+  have hy : 0 < (s.im - w.im) ^ 2 := sq_pos_of_ne_zero (sub_ne_zero.mpr hfar)
+  have hden : (s.im - w.im) ^ 2 ≤ ‖s - w‖ ^ 2 := by
+    rw [hsq, Complex.sub_im]
+    exact le_add_of_nonneg_left (sq_nonneg _)
+  have hdiff : ‖c - w‖ ^ 2 - ‖s - w‖ ^ 2 ≤ (c.re - w.re) ^ 2 := by
+    simp only [hsq, Complex.sub_re, Complex.sub_im, hc]
+    linarith [sq_nonneg (s.re - w.re)]
+  have hlog : -Real.log ‖(s - w) / (c - w)‖ =
+      Real.log (‖c - w‖ ^ 2 / ‖s - w‖ ^ 2) / 2 := by
+    rw [Complex.norm_div, Real.log_div hsnorm.ne' hcnorm.ne',
+      Real.log_div (pow_ne_zero _ hcnorm.ne') (pow_ne_zero _ hsnorm.ne'),
+      Real.log_pow, Real.log_pow]
+    push_cast
+    ring
+  refine max_le (by positivity) ?_
+  calc
+    _ = Real.log (‖c - w‖ ^ 2 / ‖s - w‖ ^ 2) / 2 := hlog
+    _ ≤ (‖c - w‖ ^ 2 / ‖s - w‖ ^ 2 - 1) / 2 :=
+      div_le_div_of_nonneg_right (Real.log_le_sub_one_of_pos (by positivity)) (by norm_num)
+    _ = ((‖c - w‖ ^ 2 - ‖s - w‖ ^ 2) / ‖s - w‖ ^ 2) / 2 := by
+      rw [sub_div (‖c - w‖ ^ 2) (‖s - w‖ ^ 2) (‖s - w‖ ^ 2),
+        div_self (pow_ne_zero _ hsnorm.ne')]
+    _ ≤ ((c.re - w.re) ^ 2 / ‖s - w‖ ^ 2) / 2 :=
+      div_le_div_of_nonneg_right (div_le_div_of_nonneg_right hdiff (sq_nonneg _)) (by norm_num)
+    _ ≤ (c.re - w.re) ^ 2 / (2 * (s.im - w.im) ^ 2) := by
+      rw [div_div, mul_comm (‖s - w‖ ^ 2)]
+      exact div_le_div_of_nonneg_left (sq_nonneg _) (by positivity)
+        (mul_le_mul_of_nonneg_left hden (by norm_num))
+
+/-- For sites in a bounded real strip, the positive logarithmic loss at a unit
+vertical separation or more has a uniform squared reciprocal bound. -/
+theorem max_neg_log_norm_sub_div_le_of_abs_re_le
+    (s c w : ℂ) (R : ℝ) (hc : c.im = s.im) (hw : |w.re| ≤ R)
+    (hfar : 1 ≤ |s.im - w.im|) :
+    max 0 (-Real.log ‖(s - w) / (c - w)‖) ≤
+      ((|c.re| + R) ^ 2 / 2) / (s.im - w.im) ^ 2 := by
+  have hne : s.im ≠ w.im := by
+    intro h
+    rw [h, sub_self, abs_zero] at hfar
+    norm_num at hfar
+  have habs : |c.re - w.re| ≤ |c.re| + R := by
+    rw [sub_eq_add_neg]
+    exact (abs_add_le _ _).trans (by simpa only [abs_neg] using add_le_add le_rfl hw)
+  refine (max_neg_log_norm_sub_div_le_of_im_eq s c w hc hne).trans ?_
+  rw [div_div]
+  exact div_le_div_of_nonneg_right (sq_le_sq.mpr (habs.trans (le_abs_self _))) (by positivity)
+
 end BoundedLaplace
 
 section WidthKernelLaplace
@@ -3709,6 +3836,70 @@ theorem spectralWidthFixedTypeKernelLaplace_omittedRow_sub_diagonal_mem_span
   · let q : O := ⟨k', j.property.1, hadmit⟩
     exact Submodule.subset_span ⟨q, ⟨rfl, rfl, i.isLt⟩, rfl⟩
 
+/-- For one Hecke type, the inverse-square height weight is summable over the
+omitted order-three jets. The zero divisor counts each zero with multiplicity,
+and the strip's edge cutoff only removes jet orders. -/
+theorem summable_omittedMellinRows_fixed_type_inv_height_sq
+    (a : ℝ) {α : ℝ} (hα : 0 ≤ α) (hαβ : α < (1 / 2 : ℝ))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (ω : PontryaginDual (ideleClassNorm F).ker) :
+    let O := {j : SpectralStripJetIndex χ a (1 / 2) 3 //
+      j.val.1 = ω ∧ j ∉ Set.range (spectralStripJetIndex_widthEmbedding χ hα hαβ)}
+    let w (j : O) := zshift[j.val.val.2.1, j.val.val.2.2.1]
+    Summable (fun j : O ↦ 1 / (1 + |(w j).im|) ^ 2) := by
+  intro O w
+  let D : ℂ → ℤ := MeromorphicOn.divisor (continuedCompletedHeckeL (χ ω)) univ
+  let Z := {s : ℂ // 0 < D s}
+  let p (j : O) : ℂ := zshift[a + j.val.val.2.1, j.val.val.2.2.1]
+  have hmult (b : ℝ) (m : ℕ) : spectralStripMultiplicity (1 / 2) 3 b m ≤ m := by
+    unfold spectralStripMultiplicity spectralBoundaryMultiplicity
+    split_ifs
+    · exact le_rfl
+    · exact min_le_left _ _
+    · exact Nat.zero_le _
+  have hdeg (j : O) : j.val.val.2.2.2 < (D (p j)).toNat := by
+    have hj := j.val.property
+    change j.val.val.2.2.2 < spectralStripMultiplicity (1 / 2) 3 j.val.val.2.1
+      (meromorphicOrderAt (continuedCompletedHeckeL (χ j.val.val.1)) (p j)).untop₀.toNat
+      at hj
+    rw [j.property.1] at hj
+    change j.val.val.2.2.2 <
+      (MeromorphicOn.divisor (continuedCompletedHeckeL (χ ω)) univ (p j)).toNat
+    rw [MeromorphicOn.divisor_apply (continuedCompletedHeckeL_spec (χ ω)).1.meromorphicOn
+      (Set.mem_univ (p j))]
+    exact hj.trans_le (hmult _ _)
+  have hpos (j : O) : 0 < D (p j) := by
+    have hj := hdeg j
+    omega
+  let e (j : O) : Σ z : Z, Fin (D z.val).toNat :=
+    ⟨⟨p j, hpos j⟩, ⟨j.val.val.2.2.2, hdeg j⟩⟩
+  have he : Function.Injective e := by
+    intro i j hij
+    have hp : p i = p j :=
+      congrArg (fun x : Σ z : Z, Fin (D z.val).toNat ↦ x.1.val) hij
+    have horder : i.val.val.2.2.2 = j.val.val.2.2.2 :=
+      congrArg (fun x : Σ z : Z, Fin (D z.val).toNat ↦ x.2.val) hij
+    have hre : a + i.val.val.2.1 = a + j.val.val.2.1 := by
+      simpa [p, Complex.add_re, Complex.mul_re] using congrArg Complex.re hp
+    have him : i.val.val.2.2.1 = j.val.val.2.2.1 := by
+      simpa [p, Complex.add_im, Complex.mul_im] using congrArg Complex.im hp
+    apply Subtype.ext
+    apply Subtype.ext
+    exact Prod.ext (i.property.1.trans j.property.1.symm)
+      (Prod.ext (add_left_cancel hre) (Prod.ext him horder))
+  let f (x : Σ z : Z, Fin (D z.val).toNat) : ℝ := 1 / (1 + |x.1.val.im|) ^ 2
+  have hD : Summable (fun z : Z ↦ (D z.val : ℝ) / (1 + |z.val.im|) ^ 2) :=
+    explicitFormulaCompletedHeckeL_summable_divisor_div_sq (χ ω)
+  have hf : Summable f := by
+    refine (summable_sigma_of_nonneg (fun x ↦ by dsimp [f]; positivity)).2
+      ⟨fun z ↦ Summable.of_finite, hD.congr fun z ↦ ?_⟩
+    have hm : ((D z.val).toNat : ℝ) = (D z.val : ℝ) := by
+      exact_mod_cast (Int.toNat_of_nonneg z.property.le)
+    simp only [f, tsum_fintype, Finset.sum_const, Finset.card_univ, Fintype.card_fin,
+      nsmul_eq_mul, hm, div_eq_mul_inv, one_mul]
+  simpa only [Function.comp_def, f, e, p, w, Complex.add_im, Complex.ofReal_im, zero_add]
+    using hf.comp_injective he
+
 set_option maxHeartbeats 2000000 in
 open scoped InnerProductSpace in
 /-- The actual order-three narrowing kernel has dense finite adjoint flags for the
@@ -3794,6 +3985,74 @@ theorem exists_inverse_spectralWidthFixedTypeKernelLaplace_shift_of_products
   exact exists_inverse_id_sub_smul_of_dense_adjoint_flags A (c.re - 2) κ hκ hκc
     (spectralWidthFixedTypeKernelLaplace_re_inner_ge a hα hb hs I J hI hJ τ hτ ω c hc)
     E hfin hDense C hE (fun n ↦ by rw [hdet n]; exact hC n)
+
+set_option maxHeartbeats 2000000 in
+/-- In the horizontal contraction range, the fixed type narrowing kernel admits
+the shifted Laplace inverse at every point off its omitted jet sites. Its norm
+is bounded by the exponential of the total positive logarithmic loss. -/
+theorem exists_inverse_spectralWidthFixedTypeKernelLaplace_shift_off_omitted
+    (a : ℝ) {α : ℝ} (hα : 0 ≤ α) (hαβ : α < (1 / 2 : ℝ))
+    (hb : 0 ≤ (1 / 2 : ℝ)) (hs : 0 ≤ (3 : ℝ))
+    (I : W[F; (1 / 2 : ℝ), 3] →L[ℂ] W[F; α, 3])
+    (J : Q[F; a, hb, hs] →L[ℂ] Q[F; a, hα, hs])
+    (hI : ∀ x, (I x : C[F] → ℂ) =ᵐ[ν[F; α, 3]] (x : C[F] → ℂ))
+    (hJ : ∀ x, J (Θ[F; a, hb, hs].mkQ x) = Θ[F; a, hα, hs].mkQ (I x))
+    (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (ideleClassNorm F).ker → PontryaginDual C[F])
+    (hχ : IsSpectralBasepointChoice χ) (ω : PontryaginDual (ideleClassNorm F).ker)
+    (hτχ : ∀ t, χ ω (τ t) = 1)
+    (Ln : SpectralStripJetIndex χ a α 3 → StrongDual ℂ Q[F; a, hα, hs])
+    (Lw : SpectralStripJetIndex χ a (1 / 2) 3 → StrongDual ℂ Q[F; a, hb, hs])
+    (hn : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hα) hs (Ln j) =
+      (spectralStripJet_memLp χ hα hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (hw : ∀ j, spectralSobolevDualEmbedding F a (neg_le_self hb) hs (Lw j) =
+      (spectralStripJet_memLp χ hb hs j).toLp
+        (spectralZeroJet (χ j.val.1) j.val.2.1 j.val.2.2.1 j.val.2.2.2))
+    (xw : SpectralStripJetIndex χ a (1 / 2) 3 → Q[F; a, hb, hs])
+    (hBw : IsSpectralMarkushevichBasis xw Lw)
+    (c : ℂ) (hc : 2 < c.re) (κ : ℝ) (hκ : 0 ≤ κ) (hκc : κ ≤ 2 * (c.re - 2)) :
+    let K := spectralWidthFixedTypeKernel a hα hb hs J ω
+    let A := spectralWidthFixedTypeKernelLaplace a hα hb hs I J hI hJ τ hτ ω c hc
+    let M := ContinuousLinearMap.id ℂ K - (κ : ℂ) • A
+    let O := {j : SpectralStripJetIndex χ a (1 / 2) 3 //
+      j.val.1 = ω ∧ j ∉ Set.range (spectralStripJetIndex_widthEmbedding χ hα hαβ)}
+    let w := fun j : O ↦ zshift[j.val.val.2.1, j.val.val.2.2.1]
+    let d (j : O) := star ((c - (κ : ℂ) - w j) / (c - w j))
+    let C := Real.exp (∑' j, max 0 (-Real.log ‖d j‖))
+    (∀ j : O, c - (κ : ℂ) ≠ w j) →
+      ∃ V : K →L[ℂ] K, V.comp M = ContinuousLinearMap.id ℂ K ∧
+        M.comp V = ContinuousLinearMap.id ℂ K ∧ ‖V‖ ≤ C ∧
+        ‖A.comp V‖ ≤ (c.re - 2)⁻¹ * C := by
+  intro K A M O w d C hsite
+  let s := c - (κ : ℂ)
+  have him : c.im = s.im := by simp [s, Complex.sub_im]
+  have hwre (j : O) : |(w j).re| ≤ (1 / 2 : ℝ) := by
+    rw [abs_le]
+    simpa [w, Complex.add_re, Complex.mul_re] using (j.val.mem_strip_order_pos hb).1
+  have hne (j : O) : d j ≠ 0 := by
+    have hden : c - w j ≠ 0 := by
+      intro h
+      have he := congrArg Complex.re (sub_eq_zero.mp h)
+      have hj := (abs_le.mp (hwre j)).2
+      linarith
+    exact star_ne_zero.mpr (div_ne_zero (sub_ne_zero.mpr (hsite j)) hden)
+  have hsum : Summable (fun j ↦ max 0 (-Real.log ‖d j‖)) := by
+    refine summable_of_far_height_inverse_sq (fun j ↦ (w j).im) s.im
+      ((|c.re| + 1 / 2) ^ 2 / 2) (by positivity) _ (fun _ ↦ le_max_left _ _)
+      (summable_omittedMellinRows_fixed_type_inv_height_sq a hα hαβ χ ω) ?_
+    intro j hj
+    simpa only [d, norm_star] using
+      max_neg_log_norm_sub_div_le_of_abs_re_le s c (w j) (1 / 2) him (hwre j) hj
+  obtain ⟨S, _, _, hshift⟩ := exists_inverse_spectralWidthFixedTypeKernelLaplace_shift_of_products
+    a hα hαβ hb hs I J hI hJ τ hτ χ hχ ω hτχ Ln Lw hn hw xw hBw c hc κ hκ hκc
+  let C₀ : ℝ≥0 := ⟨C, Real.exp_nonneg _⟩
+  obtain ⟨V, hleft, hright, hV⟩ := hshift C₀ (fun n ↦
+    one_le_exp_tsum_max_neg_log_mul_norm_finset_prod d hne hsum (S n))
+  refine ⟨V, hleft, hright, hV, (ContinuousLinearMap.opNorm_comp_le _ _).trans ?_⟩
+  exact mul_le_mul
+    (norm_spectralWidthFixedTypeKernelLaplace_le a hα hb hs I J hI hJ τ hτ ω c hc)
+    hV (norm_nonneg _) (inv_nonneg.mpr (sub_nonneg.mpr hc.le))
 
 end LaplaceJetBlock
 
