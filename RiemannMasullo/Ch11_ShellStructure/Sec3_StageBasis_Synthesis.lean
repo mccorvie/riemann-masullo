@@ -66,29 +66,6 @@ local notation "Den(" χ ", " p ")" =>
 
 /-! ## Helpers -/
 
-/-- The half twist of the vector and the half twist of the row cancel. (A copy of the private
-`orbitalLiftTrace_row_cancel` of `Sec3_OrbitalLifts_Trace.lean`.) -/
-private theorem synthesis_row_cancel (χ : PontryaginDual C𝔽) (t : ℝ) (k : ℕ)
-    (θ : C𝔽 → ℂ) (g : C𝔽) :
-    modulationWeight m𝔽 (1/2) θ g * spectralZeroJet χ (-(1/2)) t k g =
-      θ g * spectralZeroJet χ 0 t k g := by
-  let q : ℝ := ((ideleClassNorm F g).val : ℝ)
-  have hpos : 0 < q := NNReal.coe_pos.mpr (Units.zero_lt _)
-  change ((q ^ (1/2 : ℝ) : ℝ) : ℂ) * θ g *
-    ((χ g : ℂ) * (q : ℂ) ^ (((-(1/2) : ℝ) : ℂ) + (t : ℂ) * Complex.I) * _) =
-    θ g * ((χ g : ℂ) * (q : ℂ) ^ (((0 : ℝ) : ℂ) + (t : ℂ) * Complex.I) * _)
-  have hq : (q : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hpos.ne'
-  rw [Complex.ofReal_cpow hpos.le]
-  have he : ((q : ℂ) ^ ((1/2 : ℝ) : ℂ)) *
-      (q : ℂ) ^ (((-(1/2) : ℝ) : ℂ) + (t : ℂ) * Complex.I) =
-      (q : ℂ) ^ (((0 : ℝ) : ℂ) + (t : ℂ) * Complex.I) := by
-    rw [← Complex.cpow_add _ _ hq]
-    congr 1
-    push_cast
-    ring
-  rw [← he]
-  ring
-
 /-- Two half-twisted strip maps of the polar tests agree: elements of the strip space that
 agree almost everywhere are equal. -/
 private theorem synthesis_stripMap_eq (χ : PontryaginDual C𝔽) {α s : ℝ}
@@ -140,7 +117,7 @@ private theorem synthesis_jetFunctional (S : Finset V)
   filter_upwards [hu f] with g hg
   by_cases h : g ∈ E
   · rw [indicator_of_mem h, hg]
-    exact synthesis_row_cancel χ _ _ _ g
+    exact modulationWeight_half_mul_spectralZeroJet χ _ _ _ g
   · rw [indicator_of_notMem h]
     have hz : homogeneousAdelicTheta (χ.comp res) f.val g = 0 := not_not.mp fun hn ↦ h
       (Real.log_le_log (inv_pos.mpr hB) (hbox f hf (subset_tsupport _ hn)))
@@ -188,8 +165,10 @@ private theorem synthesis_box_mono (S : Finset V) {X Y : ℝ} (h : X ≤ Y) :
     sLocalPWBox S X ⊆ sLocalPWBox S Y :=
   fun _ hx ↦ ⟨fun w ↦ (hx.1 w).trans h, fun v ↦ (hx.2 v).trans h⟩
 
-/-- The absolute Paley–Wiener levels increase with the size of the box. -/
-private theorem synthesis_tests_mono (S : Finset V) {X Y : ℝ} (h : X ≤ Y) :
+/-- Paper: (11.3.1.3), p. 494, and Definition 7.3.2.1(1), p. 351. The absolute Paley–Wiener
+levels of polar tests increase with the size `X` of the Fourier box.
+Reconstruction: the boxes `sLocalPWBox S X` increase with `X`. -/
+theorem primaryDivisorialAbsolutePWTests_mono (S : Finset V) {X Y : ℝ} (h : X ≤ Y) :
     primaryDivisorialAbsolutePWTests (F := F) S X ≤
       primaryDivisorialAbsolutePWTests (F := F) S Y := by
   intro f hf
@@ -421,7 +400,8 @@ theorem primaryDivisorialAbsolutePW_packetExpansion (S : Finset V)
     fun {X α s} hX hα hs u hu ↦ ⟨hgrow hα hs u hu, fun f hf ↦ ?_⟩⟩
   -- Synthesize the jets of `f` in the box `X₀`; the difference has no jets.
   obtain ⟨fc, hfc, hjet, hsum⟩ := hsyn (fun j ↦ jet j f) (hdecay f)
-  have hfcX : fc ∈ primaryDivisorialAbsolutePWTests (F := F) S X := synthesis_tests_mono S hX hfc
+  have hfcX : fc ∈ primaryDivisorialAbsolutePWTests (F := F) S X :=
+    primaryDivisorialAbsolutePWTests_mono S hX hfc
   have hsub : f - fc ∈ primaryDivisorialAbsolutePWTests (F := F) S X :=
     Submodule.sub_mem _ hf hfcX
   obtain ⟨u₀, hu₀, -⟩ := orbitalLift_stripBound S χ (le_refl (0 : ℝ)) (le_refl (0 : ℝ))

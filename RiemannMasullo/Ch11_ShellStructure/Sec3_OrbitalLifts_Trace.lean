@@ -48,8 +48,12 @@ local notation "above(" p ")" => (finite_nuclearityPlacesAbove (F := F) p).toFin
 local notation "zeroₛ" => Multiplicative.ofAdd (0 : SAdeleRing F _)
 local notation "classOf" => QuotientGroup.mk (s := IdeleGroup.principalSubgroup (𝓞 F) F)
 
-/-- The half twist of the vector and the half twist of the row cancel. -/
-private theorem orbitalLiftTrace_row_cancel (χ : PontryaginDual C𝔽) (t : ℝ) (k : ℕ)
+/-- Paper: Definition D.3.3.1, p. 804, and (10.2.1.5), p. 440. The half twist of a function
+and the half twist of the jet row cancel: `|g|^{1/2} θ(g)` times the zero jet with real offset
+`-1/2` is `θ(g)` times the zero jet on the zero line.
+Reconstruction: the paper pairs the half-twisted theta functions of (11.3.1.4), p. 494, with
+the jets on the zero line without saying so; this is `|g|^{1/2} |g|^{-1/2 + it} = |g|^{it}`. -/
+theorem modulationWeight_half_mul_spectralZeroJet (χ : PontryaginDual C𝔽) (t : ℝ) (k : ℕ)
     (θ : C𝔽 → ℂ) (g : C𝔽) :
     modulationWeight m𝔽 (1/2) θ g * spectralZeroJet χ (-(1/2)) t k g =
       θ g * spectralZeroJet χ 0 t k g := by
@@ -70,9 +74,13 @@ private theorem orbitalLiftTrace_row_cancel (χ : PontryaginDual C𝔽) (t : ℝ
   rw [← he]
   ring
 
-/-- Two ordinates at which the same local Euler factor vanishes differ by an integer multiple
-of `2π / log q_v`. -/
-private theorem orbitalLiftTrace_root_step (χ : PontryaginDual C𝔽) (v : V) {t t' : ℝ}
+/-- Paper: Equation (3.2.1.2), p. 123, and Theorem 11.2.0.2(1), p. 485. Two ordinates at which
+the reciprocal of the same local Euler factor vanishes differ by an integer multiple of
+`2π / log q_v`.
+Reconstruction: at an unramified place the reciprocal factor is `1 - χ(π_v) q_v^{-s}`, whose
+zeros on the zero line form one coset of `(2π / log q_v) ℤ`; at a ramified place the factor is
+one and has no zeros. -/
+theorem finiteHeckeEulerFactor_root_ordinate_step (χ : PontryaginDual C𝔽) (v : V) {t t' : ℝ}
     (ht : (finiteHeckeEulerFactor χ v ((t : ℂ) * Complex.I))⁻¹ = 0)
     (ht' : (finiteHeckeEulerFactor χ v ((t' : ℂ) * Complex.I))⁻¹ = 0) :
     ∃ n : ℤ, t' = t + n * (2 * Real.pi / Real.log (Ideal.absNorm v.asIdeal : ℝ)) := by
@@ -106,9 +114,13 @@ private theorem orbitalLiftTrace_root_step (χ : PontryaginDual C𝔽) (v : V) {
   · rw [finiteHeckeEulerFactor, ite_eq_right hv, inv_one] at ht
     exact absurd ht one_ne_zero
 
-/-- An admitted jet has order below the number of places and its ordinate is a zero of one of
-the local Euler factors. -/
-private theorem orbitalLiftTrace_index (χ : PontryaginDual C𝔽) (T : Finset V) {d : ℝ}
+/-- Paper: Theorem 11.2.0.2(1)–(2), p. 485. An admitted jet of a finite set of places `T` has
+order below the number of places of `T`, and its ordinate is a zero of the reciprocal local
+Euler factor at one of them.
+Reconstruction: the multiplicity at a point is the number of places of `T` whose reciprocal
+Euler factor vanishes there (`orbitalEulerMultiplicity_eq_card`), and an admitted order is
+below the multiplicity. -/
+theorem orbitalJetIndex_lt_card_and_exists_root (χ : PontryaginDual C𝔽) (T : Finset V) {d : ℝ}
     (j : OrbitalJetIndex χ T d) :
     j.val.2 < T.card ∧
       ∃ v ∈ T, (finiteHeckeEulerFactor χ v ((j.val.1 : ℂ) * Complex.I))⁻¹ = 0 := by
@@ -159,9 +171,9 @@ private theorem orbitalLiftTrace_summable_int (a ρ : ℝ) (hρ : 0 < ρ) :
 /-- Paper: Theorem 11.2.0.2, p. 485, and (11.3.1.4), p. 494. The inverse square weight of the
 ordinate is summable over the admitted jets of any finite set of places.
 Reconstruction: at a place `v` the ordinates of the zeros of the local Euler factor form one
-arithmetic progression of step `2π / log q_v` (`orbitalLiftTrace_root_step`), and the orders of
-the admitted jets are below the number of places, so the admitted jets inject into finitely many
-copies of `ℤ`, along each of which the weight is summable. -/
+arithmetic progression of step `2π / log q_v` (`finiteHeckeEulerFactor_root_ordinate_step`),
+and the orders of the admitted jets are below the number of places, so the admitted jets inject
+into finitely many copies of `ℤ`, along each of which the weight is summable. -/
 theorem orbitalJetIndex_summable (χ : PontryaginDual C𝔽) (T : Finset V) (d : ℝ) :
     Summable (fun j : OrbitalJetIndex χ T d ↦ ((1 + |j.val.1|) ^ 2)⁻¹) := by
   classical
@@ -171,13 +183,14 @@ theorem orbitalJetIndex_summable (χ : PontryaginDual C𝔽) (T : Finset V) (d :
   let t₀ (v : V) : ℝ := if h : ∃ t, root v t then h.choose else 0
   have hρ (v : V) : 0 < ρ v := div_pos (by positivity)
     (Real.log_pos (by exact_mod_cast HeightOneSpectrum.one_lt_absNorm v))
-  choose hk v hvT hv using fun j : OrbitalJetIndex χ T d ↦ orbitalLiftTrace_index χ T j
+  choose hk v hvT hv using fun j : OrbitalJetIndex χ T d ↦
+    orbitalJetIndex_lt_card_and_exists_root χ T j
   have hn (j : OrbitalJetIndex χ T d) : ∃ n : ℤ, j.val.1 = t₀ (v j) + n * ρ (v j) := by
     have hex : ∃ t, root (v j) t := ⟨_, hv j⟩
     have h0 : root (v j) (t₀ (v j)) := by
       simp only [t₀, dite_eq_left hex]
       exact hex.choose_spec
-    exact orbitalLiftTrace_root_step χ (v j) h0 (hv j)
+    exact finiteHeckeEulerFactor_root_ordinate_step χ (v j) h0 (hv j)
   choose n hn using hn
   let φ (j : OrbitalJetIndex χ T d) : (↥T × Fin T.card) × ℤ :=
     ((⟨v j, hvT j⟩, ⟨j.val.2, hk j⟩), n j)
@@ -243,7 +256,7 @@ theorem primaryDivisorialAbsolutePW_orbitalLifts_trace (S : Finset V)
   have hAb (i : OrbitalJetIndex χ above(p) d) : ‖A i‖ ≤ CA :=
     (hA i).trans ((le_max_left _ _).trans (Finset.single_le_sum
       (f := fun k ↦ max (Ck k) 0) (fun k _ ↦ le_max_right _ _)
-      (Finset.mem_range.mpr (orbitalLiftTrace_index χ _ i).1)))
+      (Finset.mem_range.mpr (orbitalJetIndex_lt_card_and_exists_root χ _ i).1)))
   have hrep (i : OrbitalJetIndex χ above(p) d)
       (b : primaryDivisorialAbsolutePWTests (F := F) S X) :
       A i (u b.val) = ∫ g, homogeneousAdelicTheta ω b.val.val g *
@@ -253,7 +266,7 @@ theorem primaryDivisorialAbsolutePW_orbitalLifts_trace (S : Finset V)
     filter_upwards [hu b.val] with g hg
     by_cases h : g ∈ E
     · rw [indicator_of_mem h, hg]
-      exact orbitalLiftTrace_row_cancel χ _ _ _ g
+      exact modulationWeight_half_mul_spectralZeroJet χ _ _ _ g
     · rw [indicator_of_notMem h]
       have hz : homogeneousAdelicTheta ω b.val.val g = 0 := not_not.mp fun hn ↦ h
         (Real.log_le_log (inv_pos.mpr hB) (hbox b.val b.property (subset_tsupport _ hn)))
