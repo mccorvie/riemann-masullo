@@ -1860,7 +1860,7 @@ variable (F)
 open Classical in
 /-- The trace of a single archimedean summand is the ordinary real or complex field trace.
 The rational archimedean idempotent kills all finite components of its trace. -/
-private theorem arch_single_trace {B : Type*} [NormedField B] [NormedAlgebra ℝ B]
+theorem adeleStandardCharacter_singleArch_trace {B : Type*} [NormedField B] [NormedAlgebra ℝ B]
     (v : InfinitePlace F) (e : v.Completion ≃+* B) (he : Continuous e)
     (x : v.Completion) :
     adeleStandardCharacter F (Pi.single v x, 0) =
@@ -2167,7 +2167,7 @@ private theorem archTest_local_fourier (χ : U[F]) (w : InfinitePlace F) (y : w.
   · let e := ringEquivRealOfIsReal hw
     let i := isometryEquivRealOfIsReal hw
     let a := (realHeckeCharacter_parameters χ w hw).exists.choose
-    have ht := arch_single_trace F w e i.continuous
+    have ht := adeleStandardCharacter_singleArch_trace F w e i.continuous
     simp_rw [ht, Algebra.trace_self_apply, map_mul]
     rw [infiniteLocalAdditiveTamagawaMeasure, dite_eq_left hw]
     change (∫ x, _ ∂volume.map i.symm.toHomeomorph) = _
@@ -2180,7 +2180,7 @@ private theorem archTest_local_fourier (χ : U[F]) (w : InfinitePlace F) (y : w.
     let e := ringEquivComplexOfIsComplex hw'
     let i := isometryEquivComplexOfIsComplex hw'
     let a := (complexHeckeCharacter_parameters χ w hw').exists.choose
-    have ht := arch_single_trace F w e i.continuous
+    have ht := adeleStandardCharacter_singleArch_trace F w e i.continuous
     simp_rw [ht, Algebra.trace_complex_apply, map_mul]
     rw [infiniteLocalAdditiveTamagawaMeasure, dite_eq_right hw]
     change (∫ x, _ ∂((2 : ℕ) • (volume : Measure ℂ)).map i.symm.toHomeomorph) = _
