@@ -79,7 +79,10 @@ attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassT2Sec
 local instance instSIdeleT2CofinalPolarTraceOrder : T2Space I :=
   (sIdeleGroup_description F S).2.1
 
-private theorem sobolevDensity_continuous_polarOrder (s : ℝ) :
+/-- The Sobolev density of order `s` read in the logarithmic norm coordinate,
+`q ↦ (1 + ℓ(q)²)^{s/2}` with `ℓ = logSIdeleQuotientNorm F S`, is continuous on the quotient
+`SIdeleQuotient F S`. -/
+theorem continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (s : ℝ) :
     Continuous (intervalSobolevDensity 0 0 s ∘ (ℓ : J → ℝ)) := by
   have hN : Continuous (fun q : J ↦ ((Q q).val : ℝ)) :=
     NNReal.continuous_coe.comp (Units.continuous_val.comp (Q).continuous)
@@ -95,13 +98,15 @@ private theorem sobolevDensity_continuous_polarOrder (s : ℝ) :
 local instance instCofinalPolarOrderFinite (s : ℝ) :
     IsFiniteMeasureOnCompacts (ν(s) : Measure J) := by
   let : IsLocallyFiniteMeasure (ν(s) : Measure J) :=
-    IsLocallyFiniteMeasure.withDensity_ofReal (sobolevDensity_continuous_polarOrder (F := F) (S := S) s)
+    IsLocallyFiniteMeasure.withDensity_ofReal
+      (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)
   infer_instance
 
 local instance instCofinalPolarOrderInnerRegular (s : ℝ) :
     Measure.InnerRegular (ν(s) : Measure J) := by
   let : IsLocallyFiniteMeasure (ν(s) : Measure J) :=
-    IsLocallyFiniteMeasure.withDensity_ofReal (sobolevDensity_continuous_polarOrder (F := F) (S := S) s)
+    IsLocallyFiniteMeasure.withDensity_ofReal
+      (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)
   infer_instance
 
 
@@ -183,7 +188,7 @@ private theorem ae_zero_order_of_ae_polarOrder {s : ℝ} {P : J → Prop} (h : �
     ∀ᵐ q ∂ν(0), P q := by
   have : OpensMeasurableSpace J := ⟨le_of_eq rfl⟩
   have hm : Measurable (fun q : J ↦ intervalSobolevDensity 0 0 s (ℓ q)) :=
-    (sobolevDensity_continuous_polarOrder (F := F) (S := S) s).measurable
+    (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s).measurable
   have h0 : (ν(0) : Measure J) = μJ := by
     simp [intervalSobolevMeasure, intervalSobolevDensity]
   rw [h0]

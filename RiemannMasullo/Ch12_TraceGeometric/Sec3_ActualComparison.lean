@@ -114,103 +114,36 @@ attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorel
   instSIdeleQuotientT2Sec1 instSIdeleQuotientLocallyCompactSec1
   instSIdeleQuotientSecondCountableSec1 instSIdeleQuotientHaarMeasureSec1
 
-/-- The order-`s` Sobolev density on the S-idele class group is continuous. A copy of the private
-`sobolevDensity_continuous_polarOrder` of
-`RiemannMasullo/Ch12_TraceGeometric/Sec4_CofinalPolarTraceLimitOrder.lean`. -/
-private theorem actualComparison_sobolevDensity_continuous (s : ℝ) :
-    Continuous (intervalSobolevDensity 0 0 s ∘ (ℓₛ : Jₛ → ℝ)) := by
-  have hN : Continuous (fun q : Jₛ ↦ ((Qₛ q).val : ℝ)) :=
-    NNReal.continuous_coe.comp (Units.continuous_val.comp (Qₛ).continuous)
-  have hlog : Continuous (ℓₛ : Jₛ → ℝ) :=
-    hN.log fun q ↦ (NNReal.coe_pos.mpr (Units.zero_lt (Qₛ q))).ne'
-  have hw : Continuous (intervalSobolevDensity 0 0 s) := by
-    have h (t : ℝ) : intervalSobolevDensity 0 0 s t = (1 + t ^ 2) ^ (s / 2) := by
-      simp [intervalSobolevDensity]
-    rw [show intervalSobolevDensity 0 0 s = fun t ↦ (1 + t ^ 2) ^ (s / 2) from funext h]
-    exact Continuous.rpow_const (by fun_prop) fun _ ↦ Or.inl (by positivity)
-  exact hw.comp hlog
-
 /-- The order-`s` Sobolev measure is finite on compacts, as in the local instance
-`instCofinalPolarOrderFinite` of `Sec4_CofinalPolarTraceLimitOrder.lean`. -/
+`instCofinalPolarOrderFinite` of `Sec4_CofinalPolarTraceLimitOrder.lean`. That instance is local
+to its file, so this file keeps its own. -/
 local instance instActualComparisonSobolevFinite (s : ℝ) :
     IsFiniteMeasureOnCompacts (ν(s) : Measure Jₛ) := by
   let : IsLocallyFiniteMeasure (ν(s) : Measure Jₛ) :=
     IsLocallyFiniteMeasure.withDensity_ofReal
-      (actualComparison_sobolevDensity_continuous (F := F) (S := S) s)
+      (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)
   infer_instance
 
 /-- The order-`s` Sobolev measure is inner regular, as in the local instance
-`instCofinalPolarOrderInnerRegular` of `Sec4_CofinalPolarTraceLimitOrder.lean`. -/
+`instCofinalPolarOrderInnerRegular` of `Sec4_CofinalPolarTraceLimitOrder.lean`. That instance is
+local to its file, so this file keeps its own. -/
 local instance instActualComparisonSobolevInnerRegular (s : ℝ) :
     Measure.InnerRegular (ν(s) : Measure Jₛ) := by
   let : IsLocallyFiniteMeasure (ν(s) : Measure Jₛ) :=
     IsLocallyFiniteMeasure.withDensity_ofReal
-      (actualComparison_sobolevDensity_continuous (F := F) (S := S) s)
+      (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)
   infer_instance
 
 /-! ### The lost Mellin terms at a zero-free width are the exterior-zero sum -/
 
 section StripLoss
 
-/-- A norm section gives a basepoint choice whose lifts are trivial on the section, and every
-character trivial on the section is the lift of its restriction. A copy of the private
-`exteriorZeros_basepoint` of `RiemannMasullo/Ch12_TraceGeometric/Sec5.lean`. -/
-private theorem actualComparison_basepoint (τ : ℝ≥0ˣ →ₜ* C𝔽)
-    (hτ : RightInverse τ (ideleClassNorm F)) :
-    ∃ χ : PontryaginDual C₁ → PontryaginDual C𝔽, IsSpectralBasepointChoice χ ∧
-      (∀ ω t, χ ω (τ t) = 1) ∧
-      ∀ ψ : PontryaginDual C𝔽, (∀ t, ψ (τ t) = 1) → χ (ψ.comp restriction) = ψ := by
-  let n : C𝔽 →ₜ* ℝ≥0ˣ := ⟨ideleClassNorm F, (isProperMap_ideleClassNorm F).continuous⟩
-  let P : C𝔽 →ₜ* C𝔽 := ContinuousMonoidHom.id C𝔽 / τ.comp n
-  have hP (x : C𝔽) : P x ∈ (ideleClassNorm F).ker := by
-    change ideleClassNorm F (x / τ (ideleClassNorm F x)) = 1
-    rw [map_div, hτ, div_self']
-  let r : C𝔽 →ₜ* C₁ := ⟨P.toMonoidHom.codRestrict _ hP, P.continuous.subtype_mk _⟩
-  have hr (x : C𝔽) : (r x : C𝔽) = x / τ (ideleClassNorm F x) := rfl
-  refine ⟨fun ω ↦ ω.comp r, fun ω ↦ ?_, fun ω t ↦ ?_, fun ψ hψ ↦ ?_⟩
-  · ext x : 1
-    change ω (r (x : C𝔽)) = ω x
-    apply congrArg ω
-    apply Subtype.ext
-    rw [hr, show ideleClassNorm F (x : C𝔽) = 1 from x.property, map_one, div_one]
-  · change ω (r (τ t)) = 1
-    have : r (τ t) = 1 := Subtype.ext (by rw [hr, hτ, div_self']; rfl)
-    rw [this, map_one]
-  · ext x : 1
-    change ψ (r x : C𝔽) = ψ x
-    rw [hr, map_div, hψ, div_one]
-
-/-- The order of a continued completed Hecke L-function is finite everywhere. A copy of the
-private `exteriorZeros_order_ne_top` of `RiemannMasullo/Ch12_TraceGeometric/Sec5.lean`. -/
-private theorem actualComparison_order_ne_top (χ : PontryaginDual C𝔽) (z : ℂ) :
-    ordAt(χ, z) ≠ ⊤ := by
-  obtain ⟨hL, heq⟩ := continuedCompletedHeckeL_spec χ
-  have hfinite : ordAt(χ, (2 : ℂ)) ≠ ⊤ := by
-    intro h
-    have hp : 0 < ordAt(χ, (2 : ℂ)) := by rw [h]; exact WithTop.coe_lt_top (0 : ℤ)
-    have := completedHeckeL_continuation_zeros χ _ hL heq (by norm_num : 0 < (2 : ℂ).re) hp
-    norm_num at this
-  exact hL.meromorphicOn.meromorphicOrderAt_ne_top_of_isPreconnected
-    isPreconnected_univ (mem_univ _) (mem_univ z) hfinite
-
-/-- The divisor of a continued completed Hecke L-function is its order. A copy of the private
-`exteriorZeros_ord_eq` of `RiemannMasullo/Ch12_TraceGeometric/Sec5.lean`. -/
-private theorem actualComparison_ord_eq (χ : PontryaginDual C𝔽) (z : ℂ) :
-    ord(χ, z) = (ordAt(χ, z)).untop₀ :=
-  MeromorphicOn.divisor_apply (continuedCompletedHeckeL_spec χ).1.meromorphicOn (mem_univ z)
-
-/-- A zero in the sense of the divisor is a zero in the sense of the order. A copy of the
-private `exteriorZeros_ord_pos_iff` of `RiemannMasullo/Ch12_TraceGeometric/Sec5.lean`. -/
-private theorem actualComparison_ord_pos_iff (χ : PontryaginDual C𝔽) (z : ℂ) :
-    0 < ord(χ, z) ↔ 0 < ordAt(χ, z) := by
-  rw [actualComparison_ord_eq]
-  obtain ⟨k, hk⟩ := WithTop.ne_top_iff_exists.mp (actualComparison_order_ne_top χ z)
-  rw [← hk, WithTop.untop₀_coe]
-  exact_mod_cast Iff.rfl
-
 /-- With both edges free of zeros, the closed-strip sum of (12.5.1.4) for the lifts of a norm
 section is the sum over the zeros in the open strip, indexed as in `exteriorZeros`. A copy of
-the private `exteriorZeros_hasSum_interior` of `RiemannMasullo/Ch12_TraceGeometric/Sec5.lean`. -/
+the private `exteriorZeros_hasSum_interior` of `RiemannMasullo/Ch12_TraceGeometric/Sec5.lean`.
+It is kept as a copy, and that lemma is left private, because the open #7862 rewrites it (through
+a new `exteriorZeros_hasSum_interior_coordinates`); making it public in place would conflict
+with that rewrite. -/
 private theorem actualComparison_hasSum_interior (τ : ℝ≥0ˣ →ₜ* C𝔽)
     (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (hχ : IsSpectralBasepointChoice χ)
     (hχτ : ∀ ω t, χ ω (τ t) = 1)
@@ -234,7 +167,7 @@ private theorem actualComparison_hasSum_interior (τ : ℝ≥0ˣ →ₜ* C𝔽)
     exact lt_of_le_of_ne (abs_le.mpr z.property.1) h1
   let e : Z → interiorZeros(τ, β) := fun z ↦
     ⟨(⟨χ z.val.1, hχτ z.val.1⟩, ((1 / 2 + z.val.2.1 : ℝ) : ℂ) + (z.val.2.2 : ℂ) * Complex.I),
-      (actualComparison_ord_pos_iff _ _).mpr z.property.2, by rw [hre]; exact hin z⟩
+      (exteriorZeros_ord_pos_iff _ _).mpr z.property.2, by rw [hre]; exact hin z⟩
   have he : Bijective e := by
     constructor
     · intro z z' hzz
@@ -256,7 +189,7 @@ private theorem actualComparison_hasSum_interior (τ : ℝ≥0ˣ →ₜ* C𝔽)
         ⟨⟨by linarith [(abs_lt.mp hlt).1], by linarith [(abs_lt.mp hlt).2]⟩, ?_⟩⟩, ?_⟩
       · change 0 < ordAt(χ (ψ.val.comp restriction), _)
         rw [hψ, hρ]
-        exact (actualComparison_ord_pos_iff _ _).mp hpos
+        exact (exteriorZeros_ord_pos_iff _ _).mp hpos
       · apply Subtype.ext
         change ((⟨χ (ψ.val.comp restriction), _⟩ :
           {χ : PontryaginDual C𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1}), _) = (ψ, ρ)
@@ -274,9 +207,9 @@ private theorem actualComparison_hasSum_interior (τ : ℝ≥0ˣ →ₜ* C𝔽)
           (ordAt(χ z.val.1,
             ((1 / 2 + z.val.2.1 : ℝ) : ℂ) + (z.val.2.2 : ℂ) * Complex.I)).untop₀.toNat
             : ℕ) : ℂ) := by
-      rw [spectralStripMultiplicity_interior (abs_lt.mp (hin z)) s, actualComparison_ord_eq]
+      rw [spectralStripMultiplicity_interior (abs_lt.mp (hin z)) s, exteriorZeros_ord_eq]
       have hpos := z.property.2
-      obtain ⟨k, hk⟩ := WithTop.ne_top_iff_exists.mp (actualComparison_order_ne_top (χ z.val.1)
+      obtain ⟨k, hk⟩ := WithTop.ne_top_iff_exists.mp (exteriorZeros_order_ne_top (χ z.val.1)
         (((1 / 2 + z.val.2.1 : ℝ) : ℂ) + (z.val.2.2 : ℂ) * Complex.I))
       rw [← hk] at hpos ⊢
       rw [WithTop.untop₀_coe]
@@ -360,7 +293,7 @@ theorem hasSum_exteriorZeros_stripLoss (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : Rig
     Summable (fun z ↦ ‖loss z‖) ∧
       HasSum (fun z : exteriorZeros(τ, α) ↦ zeroTerm(φ, z)) (∑' z, loss z) := by
   intro shift order retained loss
-  obtain ⟨χτ, hχτ, hττ, hlift⟩ := actualComparison_basepoint τ hτ
+  obtain ⟨χτ, hχτ, hττ, hlift⟩ := exteriorZeros_basepoint τ hτ
   obtain ⟨t₁, h₁⟩ := actualComparison_stripSum φ one_half_pos hs
   obtain ⟨t₂, h₂⟩ := actualComparison_stripSum φ hα hs
   have hret₁ : HasSum (retained (1 / 2)) t₁ := hasSum_subtype_iff_indicator.mp (h₁ χ hχ)
@@ -374,11 +307,11 @@ theorem hasSum_exteriorZeros_stripLoss (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : Rig
     lt_of_not_ge fun h ↦ hE.false ⟨p, hp, h⟩
   have hint₁ : HasSum (fun z : interiorZeros(τ, 1 / 2) ↦ zeroTerm(φ, z)) t₁ :=
     actualComparison_hasSum_interior τ χτ hχτ hττ hlift s
-      (fun ω z hz ↦ (hhalf (⟨χτ ω, hττ ω⟩, z) ((actualComparison_ord_pos_iff _ _).mpr hz)).ne)
+      (fun ω z hz ↦ (hhalf (⟨χτ ω, hττ ω⟩, z) ((exteriorZeros_ord_pos_iff _ _).mpr hz)).ne)
       φ (h₁ χτ hχτ)
   have hint₂ : HasSum (fun z : interiorZeros(τ, α) ↦ zeroTerm(φ, z)) t₂ :=
     actualComparison_hasSum_interior τ χτ hχτ hττ hlift s
-      (fun ω z hz ↦ hedge (χτ ω) (hττ ω) z ((actualComparison_ord_pos_iff _ _).mpr hz))
+      (fun ω z hz ↦ hedge (χτ ω) (hττ ω) z ((exteriorZeros_ord_pos_iff _ _).mpr hz))
       φ (h₂ χτ hχτ)
   refine ⟨hloss.summable.norm, ?_⟩
   rw [hloss.tsum_eq]
