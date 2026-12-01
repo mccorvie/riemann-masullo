@@ -14711,6 +14711,211 @@ theorem exteriorZeros_cancellation_iff_asymmetricRightShellTrace_zero
     obtain ⟨_, _, hZero⟩ := h φ hv he
     exact (tendsto_nhds_unique hLim hZero) ▸ hS
 
+set_option maxHeartbeats 2600000 in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. The exact fixed-width trace lies
+between the two one-sided limits in the sense of the edge multiplicities.
+The difference from below counts the admitted edge jets, and the difference
+to above counts the remaining edge jets with the same sign. -/
+theorem hasSum_asymmetricStripConvolution_occupiedRightEdgeSplit
+    (l b : ℝ) (hlb : l < b) {s : ℝ} (hs : 0 ≤ s)
+    (χ : PontryaginDual C₁ → PontryaginDual C) (hχ : IsSpectralBasepointChoice χ)
+    (φ : BruhatCompactSupport C) (lower upper : ℕ → ℝ)
+    (hLeft : ∀ i, l < lower i) (hBelow : ∀ i, lower i < b) (hAbove : ∀ i, b < upper i)
+    (hLower : Tendsto lower atTop (𝓝 b)) (hUpper : Tendsto upper atTop (𝓝 b)) :
+    let hL (i : ℕ) : l ≤ lower i := (hLeft i).le
+    let hU (i : ℕ) : l ≤ upper i := (hlb.trans (hAbove i)).le
+    let Edge := {z : PontryaginDual C₁ × ℝ × ℝ // 0 < coordinateOrder(χ,z) ∧ z.2.1 = b}
+    let n (z : Edge) := (coordinateOrder(χ,z.val)).untop₀.toNat
+    let d (z : Edge) := spectralBoundaryMultiplicity s (n z)
+    ∃ (hN : IsNuclearOperator (spectralConvolution (F := F) (1 / 2) hlb.le hs φ))
+      (hNL : ∀ i, IsNuclearOperator (spectralConvolution (F := F) (1 / 2) (hL i) hs φ))
+      (hNU : ∀ i, IsNuclearOperator (spectralConvolution (F := F) (1 / 2) (hU i) hs φ))
+      (admitted remaining : ℂ),
+      HasSum (fun z : Edge ↦ (d z : ℂ) * coordinateMellin(φ,χ,z.val)) admitted ∧
+      HasSum (fun z : Edge ↦ ((n z : ℂ) - (d z : ℂ)) * coordinateMellin(φ,χ,z.val)) remaining ∧
+      HasSum (fun z : Edge ↦ (n z : ℂ) * coordinateMellin(φ,χ,z.val)) (admitted + remaining) ∧
+      Tendsto (fun i ↦ hilbertTrace (H := Q(1 / 2,hlb.le,hs)) ⟨_, hN⟩ -
+        hilbertTrace (H := Q(1 / 2,hL i,hs)) ⟨_, hNL i⟩) atTop (𝓝 admitted) ∧
+      Tendsto (fun i ↦ hilbertTrace (H := Q(1 / 2,hU i,hs)) ⟨_, hNU i⟩ -
+        hilbertTrace (H := Q(1 / 2,hlb.le,hs)) ⟨_, hN⟩) atTop (𝓝 remaining) := by
+  classical
+  intro hL hU Edge nEdge dEdge
+  let P := PontryaginDual C₁ × ℝ × ℝ
+  let n (z : P) := (coordinateOrder(χ,z)).untop₀.toNat
+  let d (z : P) := spectralBoundaryMultiplicity s (n z)
+  let q (z : P) : ℂ := if 0 < coordinateOrder(χ,z) then coordinateMellin(φ,χ,z) else 0
+  let stage (u v : ℝ) (z : P) : ℂ := (asymmetricRightShellWeight s u v z.2.1 (n z) : ℂ) * q z
+  have hStage (a u v : ℝ) (hau : a < u) (huv : u < v) :
+      ∃ (hNu : IsNuclearOperator (spectralConvolution (F := F) (1 / 2) hau.le hs φ))
+        (hNv : IsNuclearOperator (spectralConvolution (F := F) (1 / 2) (hau.trans huv).le hs φ)),
+        HasSum (stage u v) (hilbertTrace (H := Q(1 / 2,(hau.trans huv).le,hs)) ⟨_, hNv⟩ -
+          hilbertTrace (H := Q(1 / 2,hau.le,hs)) ⟨_, hNu⟩) := by
+    obtain ⟨hNv, hNu, hS⟩ := hasSum_asymmetricStripConvolution_rightEdgeTraceDifference
+      (1 / 2) a u v hau huv hs χ hχ φ
+    refine ⟨hNu, hNv, hS.congr_fun ?_⟩
+    intro z
+    by_cases hz : 0 < coordinateOrder(χ,z)
+    · simp only [stage, q, ite_eq_left hz, asymmetricRightShellWeight, Nat.cast_ite, Nat.cast_zero]
+      rw [Nat.cast_sub (show d z ≤ n z from min_le_left _ _)]
+    · simp only [stage, q, ite_eq_right hz, mul_zero]
+  obtain ⟨_, _, hWide⟩ := hStage (b - 2) (b - 1) (b + 1) (by linarith) (by linarith)
+  choose hNL hNLower hTraceL using fun i ↦ hStage l (lower i) b (hLeft i) (hBelow i)
+  choose hNUpper hNU hTraceU using fun i ↦ hStage l b (upper i) hlb (hAbove i)
+  let A : Set P := {z | 0 < coordinateOrder(χ,z) ∧ z.2.1 = b}
+  let t (r : Bool) (z : P) : ℂ :=
+    (if r then ((n z : ℂ) - (d z : ℂ)) else (d z : ℂ)) * coordinateMellin(φ,χ,z)
+  let edge (r : Bool) := A.indicator (t r)
+  have hWideEq (z : P) (hz : z.2.1 ∈ Ioo (b - 1) (b + 1)) :
+      stage (b - 1) (b + 1) z = (n z : ℂ) * q z := by
+    simp only [stage, asymmetricRightShellWeight, ite_eq_right hz.1.ne', ite_eq_left hz]
+  have hDom (u v : ℝ) (hu : b - 1 < u) (hv : v < b + 1) (huv : u < v) (z : P) :
+      ‖stage u v z‖ ≤ ‖stage (b - 1) (b + 1) z‖ := by
+    by_cases hz : z.2.1 ∈ Ioo (b - 1) (b + 1)
+    · rw [hWideEq z hz]
+      simp only [stage, norm_mul, Complex.norm_natCast]
+      exact mul_le_mul_of_nonneg_right (by exact_mod_cast asymmetricRightShellWeight_le s _ _ _ _)
+        (norm_nonneg _)
+    · have h₁ : z.2.1 ≠ u := by
+        intro h
+        apply hz
+        rw [h]
+        exact ⟨hu, huv.trans hv⟩
+      have h₂ : z.2.1 ∉ Ioo u v := fun h ↦ hz ⟨hu.trans h.1, h.2.trans hv⟩
+      have h₃ : z.2.1 ≠ v := by
+        intro h
+        apply hz
+        rw [h]
+        exact ⟨hu.trans huv, hv⟩
+      simpa only [stage, asymmetricRightShellWeight, ite_eq_right h₁, ite_eq_right h₂,
+        ite_eq_right h₃, Nat.cast_zero, zero_mul, norm_zero] using norm_nonneg (stage (b - 1) (b + 1) z)
+  have hTerm (z : P) : ∀ᶠ i in atTop,
+      stage (lower i) b z = edge false z ∧ stage b (upper i) z = edge true z := by
+    by_cases ho : 0 < coordinateOrder(χ,z)
+    · rcases lt_trichotomy z.2.1 b with h | h | h
+      · have hA : z ∉ A := fun hz ↦ h.ne hz.2
+        filter_upwards [hLower.eventually (Ioi_mem_nhds h)] with i hi
+        have hlow : z.2.1 < lower i := hi
+        have hhigh := h.trans (hAbove i)
+        have hIL : z.2.1 ∉ Ioo (lower i) b := fun hI ↦ hlow.not_gt hI.1
+        have hIU : z.2.1 ∉ Ioo b (upper i) := fun hI ↦ h.not_gt hI.1
+        simp only [stage, edge, Set.indicator_of_notMem hA, asymmetricRightShellWeight,
+          ite_eq_right hlow.ne, ite_eq_right hIL, ite_eq_right hIU, ite_eq_right h.ne,
+          ite_eq_right hhigh.ne, Nat.cast_zero, zero_mul, and_self]
+      · have hA : z ∈ A := ⟨ho, h⟩
+        filter_upwards with i
+        have hne : z.2.1 ≠ lower i := h.symm ▸ (hBelow i).ne'
+        have hIL : z.2.1 ∉ Ioo (lower i) b := fun hI ↦ hI.2.ne h
+        simp only [stage, edge, Set.indicator_of_mem hA, asymmetricRightShellWeight, t, q,
+          ite_eq_left ho, ite_eq_right hne, ite_eq_right hIL, ite_eq_left h, Bool.false_eq_true,
+          ite_false, ite_true, d, true_and]
+        rw [Nat.cast_sub (show spectralBoundaryMultiplicity s (n z) ≤ n z from min_le_left _ _)]
+      · have hA : z ∉ A := fun hz ↦ h.ne' hz.2
+        filter_upwards [hUpper.eventually (Iio_mem_nhds h)] with i hi
+        have hhigh : upper i < z.2.1 := hi
+        have hlow := (hBelow i).trans h
+        have hIL : z.2.1 ∉ Ioo (lower i) b := fun hI ↦ h.not_gt hI.2
+        have hIU : z.2.1 ∉ Ioo b (upper i) := fun hI ↦ hhigh.not_gt hI.2
+        simp only [stage, edge, Set.indicator_of_notMem hA, asymmetricRightShellWeight,
+          ite_eq_right hlow.ne', ite_eq_right hIL, ite_eq_right hIU, ite_eq_right h.ne',
+          ite_eq_right hhigh.ne', Nat.cast_zero, zero_mul, and_self]
+    · have hA : z ∉ A := fun hz ↦ ho hz.1
+      exact Eventually.of_forall fun i ↦ by
+        simp only [stage, edge, Set.indicator_of_notMem hA, q, ite_eq_right ho, mul_zero, and_self]
+  have hPointL (z : P) : Tendsto (fun i ↦ stage (lower i) b z) atTop (𝓝 (edge false z)) :=
+    tendsto_const_nhds.congr' ((hTerm z).mono fun _ hz ↦ hz.1.symm)
+  have hPointU (z : P) : Tendsto (fun i ↦ stage b (upper i) z) atTop (𝓝 (edge true z)) :=
+    tendsto_const_nhds.congr' ((hTerm z).mono fun _ hz ↦ hz.2.symm)
+  have hLimL := tendsto_tsum_of_dominated_convergence hWide.summable.norm hPointL (by
+    filter_upwards [hLower.eventually (Ioi_mem_nhds (show b - 1 < b by linarith))] with i hi z
+    exact hDom (lower i) b hi (by linarith) (hBelow i) z)
+  have hLimU := tendsto_tsum_of_dominated_convergence hWide.summable.norm hPointU (by
+    filter_upwards [hUpper.eventually (Iio_mem_nhds (show b < b + 1 by linarith))] with i hi z
+    exact hDom b (upper i) (by linarith) hi (hAbove i) z)
+  have hEdgeSummable (r : Bool) : Summable (edge r) := by
+    apply Summable.of_norm
+    refine hWide.summable.norm.of_nonneg_of_le (fun _ ↦ norm_nonneg _) ?_
+    intro z
+    by_cases hz : z ∈ A
+    · have hIw : z.2.1 ∈ Ioo (b - 1) (b + 1) := ⟨by linarith [hz.2], by linarith [hz.2]⟩
+      rw [hWideEq z hIw]
+      have hd : d z ≤ n z := min_le_left _ _
+      have hcast : ((n z : ℂ) - (d z : ℂ)) = ((n z - d z : ℕ) : ℂ) := (Nat.cast_sub hd).symm
+      cases r
+      · simp only [edge, Set.indicator_of_mem hz, t, q, ite_eq_left hz.1, Bool.false_eq_true,
+          ite_false, norm_mul, Complex.norm_natCast]
+        exact mul_le_mul_of_nonneg_right (by exact_mod_cast hd) (norm_nonneg _)
+      · simp only [edge, Set.indicator_of_mem hz, t, q, ite_eq_left hz.1, ite_true, hcast,
+          norm_mul, Complex.norm_natCast]
+        exact mul_le_mul_of_nonneg_right (by exact_mod_cast Nat.sub_le (n z) (d z)) (norm_nonneg _)
+    · simp only [edge, Set.indicator_of_notMem hz, norm_zero, norm_nonneg]
+  have hSA := (hasSum_subtype_iff_indicator (s := A) (f := t false)).mpr (hEdgeSummable false).hasSum
+  have hSR := (hasSum_subtype_iff_indicator (s := A) (f := t true)).mpr (hEdgeSummable true).hasSum
+  have hFull : HasSum (fun z : Edge ↦ (nEdge z : ℂ) * coordinateMellin(φ,χ,z.val))
+      ((∑' z : P, edge false z) + ∑' z : P, edge true z) := by
+    refine (hSA.add hSR).congr_fun fun z ↦ ?_
+    change (n z.val : ℂ) * coordinateMellin(φ,χ,z.val) = t false z.val + t true z.val
+    simp only [t, Bool.false_eq_true, ite_false, ite_true]
+    ring
+  refine ⟨hNLower 0, hNL, hNU, _, _, hSA, hSR, hFull, ?_, ?_⟩
+  · exact hLimL.congr fun i ↦ (hTraceL i).tsum_eq
+  · exact hLimU.congr fun i ↦ (hTraceU i).tsum_eq
+
+set_option maxHeartbeats 1700000 in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. With the inner right endpoint
+held exactly at the target, the limiting right-shell trace subtracts the
+edge jets already admitted in the fixed inner quotient. -/
+theorem hasSum_rightExteriorDivisor_sub_occupiedEdge_of_fixedAsymmetricStripTrace_tendsto
+    {α s : ℝ} (hα : 0 < α) (hs : 0 ≤ s)
+    (τ : ℝ≥0ˣ →ₜ* C) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual C₁ → PontryaginDual C) (hχ : IsSpectralBasepointChoice χ)
+    (hχτ : ∀ ω t, χ ω (τ t) = 1) (φ : BruhatCompactSupport C)
+    (l : ℝ) (hl : l < α) (upper : ℕ → ℝ) (hsep : ∀ i, α ≤ upper i)
+    (hut : ∀ i, upper i < 1 / 2) (hul : Tendsto upper atTop (𝓝 (1 / 2))) :
+    let hU (i : ℕ) : l ≤ upper i := (hl.trans_le (hsep i)).le
+    let Edge := {z : PontryaginDual C₁ × ℝ × ℝ // 0 < coordinateOrder(χ,z) ∧ z.2.1 = α}
+    ∃ (hN : IsNuclearOperator (spectralConvolution (F := F) (1 / 2) hl.le hs φ))
+      (hNU : ∀ i, IsNuclearOperator (spectralConvolution (F := F) (1 / 2) (hU i) hs φ))
+      (L admitted : ℂ),
+      HasSum (fun z : rightExteriorSites(τ,α) ↦ exteriorSiteTerm(φ,z.val)) L ∧
+      HasSum (fun z : Edge ↦
+        (spectralBoundaryMultiplicity s (coordinateOrder(χ,z.val)).untop₀.toNat : ℂ) *
+          coordinateMellin(φ,χ,z.val)) admitted ∧
+      Tendsto (fun i ↦ hilbertTrace (H := Q(1 / 2,hU i,hs)) ⟨_, hNU i⟩ -
+        hilbertTrace (H := Q(1 / 2,hl.le,hs)) ⟨_, hN⟩) atTop (𝓝 (L - admitted)) := by
+  intro hU Edge
+  let r (i : ℕ) : ℝ := ((↑(i + 1) : ℝ))⁻¹
+  have hr (i : ℕ) : 0 < r i := by dsimp only [r]; positivity
+  have hrle (i : ℕ) : r i ≤ 1 :=
+    inv_le_one_of_one_le₀ (by exact_mod_cast Nat.succ_pos i)
+  have hr0 : Tendsto r atTop (𝓝 0) :=
+    tendsto_inv_atTop_nhds_zero_nat.comp (tendsto_add_atTop_nat 1)
+  let δ : ℝ := min (α / 2) ((α - l) / 2)
+  have hδ : 0 < δ := lt_min (by positivity) (by linarith)
+  let lower (i : ℕ) : ℝ := α - δ * r i
+  have hBound (i : ℕ) : δ * r i ≤ δ := mul_le_of_le_one_right hδ.le (hrle i)
+  have hLeft (i : ℕ) : l < lower i := by
+    dsimp only [lower]
+    linarith [hBound i, show δ ≤ (α - l) / 2 from min_le_right _ _]
+  have hlp (i : ℕ) : 0 ≤ lower i := by
+    dsimp only [lower]
+    linarith [hBound i, show δ ≤ α / 2 from min_le_left _ _]
+  have hlt (i : ℕ) : lower i < α := sub_lt_self _ (mul_pos hδ (hr i))
+  have hll : Tendsto lower atTop (𝓝 α) := by
+    simpa only [lower, mul_zero, sub_zero] using
+      (tendsto_const_nhds (x := α)).sub (hr0.const_mul δ)
+  let near (i : ℕ) : ℝ := α + r i
+  have hAbove (i : ℕ) : α < near i := lt_add_of_pos_right _ (hr i)
+  have hNear : Tendsto near atTop (𝓝 α) := by
+    simpa only [near, add_zero] using (tendsto_const_nhds (x := α)).add hr0
+  obtain ⟨hNL₁, hNU, L, hRight, hLimRight⟩ :=
+    hasSum_rightExteriorDivisor_of_asymmetricStripTrace_tendsto
+      hα hs τ hτ χ hχ hχτ φ l lower upper hLeft hlp hlt hsep hut hll hul
+  obtain ⟨hN, hNL₂, _, admitted, _, hAdmitted, _, _, hLimAdmitted, _⟩ :=
+    hasSum_asymmetricStripConvolution_occupiedRightEdgeSplit
+      l α hl hs χ hχ φ lower near hLeft hlt hAbove hll hNear
+  refine ⟨hN, hNU, L, admitted, hRight, hAdmitted, ?_⟩
+  exact (hLimRight.sub hLimAdmitted).congr fun i ↦ by ring
+
 end InversionOddExterior
 
 end RiemannMasullo.Isolated
