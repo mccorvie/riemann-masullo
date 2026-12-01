@@ -1,6 +1,9 @@
 module
 
 public import RiemannMasullo.Ch12_TraceGeometric.Sec4_TwoTateWeightedCutoff
+public import RiemannMasullo.Ch12_TraceGeometric.Sec4_ArchimedeanCutoffDecay
+import Mathlib.Topology.Algebra.Module.Equiv.Pi
+import Mathlib.Topology.MetricSpace.Ultra.Basic
 import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 import Mathlib.Analysis.SpecialFunctions.SmoothTransition
 import Mathlib.Topology.Compactness.SigmaCompact
@@ -130,6 +133,17 @@ private def risingNormCutoff (n : ℕ) (r : ℝ) : ℝ :=
 private def weightedNormCutoff (s : ℂ) (n : ℕ) (r : ℝ) : ℂ :=
   risingNormCutoff n r * Complex.exp ((Real.log r : ℂ) * s)
 
+/-- The compact frequency bump multiplied by the rising product-norm phase. -/
+def sLocalWeightedFrequencySymbol (s : ℂ) (b : ℕ → Bₛ) (n : ℕ) (u : Aₛ) : ℂ :=
+  weightedNormCutoff s n (prodNorm(u)) * b n (Multiplicative.ofAdd u)
+
+/-- The value of the weighted frequency symbol on every additive S-adele. -/
+theorem sLocalWeightedFrequencySymbol_apply (s : ℂ) (b : ℕ → Bₛ) (n : ℕ) (u : Aₛ) :
+    sLocalWeightedFrequencySymbol s b n u =
+      ((Real.smoothTransition (((n : ℝ) + 1) * prodNorm(u) - 1) : ℂ) *
+        Complex.exp ((Real.log (prodNorm(u)) : ℂ) * s)) * b n (Multiplicative.ofAdd u) := by
+  rw [sLocalWeightedFrequencySymbol, weightedNormCutoff, risingNormCutoff]
+
 private theorem weightedNormCutoff_of_small (s : ℂ) (n : ℕ) {r : ℝ}
     (hr : r ≤ ((n : ℝ) + 1)⁻¹) : weightedNormCutoff s n r = 0 := by
   have hn : 0 < (n : ℝ) + 1 := by positivity
@@ -178,17 +192,19 @@ theorem exists_sAdeleSchwartz_compactCutoff_exhaustion :
   exact exists_schwartzBruhat_compactCutoff_exhaustion
 
 set_option maxHeartbeats 600000 in
-/-- A compact Schwartz–Bruhat exhaustion realizes bounded frequency cutoffs
-of the product-norm weight. On the S-ideles the cutoff factors tend to one. -/
-theorem exists_sLocal_weightedFrequencyCutoffs
+/-- The explicit weighted frequency symbol has a Schwartz–Bruhat Fourier
+realization and its factors tend to one on the S-ideles. -/
+theorem exists_sLocal_weightedFrequencyCutoffs_explicit
     (η : Bₛ) (s : ℂ)
     (b : ℕ → Bₛ) (hbC : ∀ n, HasCompactSupport (b n).val)
     (hb : ∀ n u, ‖b n u‖ ≤ 1) (hbLim : ∀ u, ∀ᶠ n in atTop, b n u = 1) :
-    ∃ (ρ : ℕ → Aₛ → ℂ) (q : ℕ → Aₛˣ → ℂ),
-      (∀ n g, ρ n g.val = q n g * (unitNorm(g) : ℂ) ^ s) ∧
+    ∃ q : ℕ → Aₛˣ → ℂ,
+      (∀ n g, sLocalWeightedFrequencySymbol s b n g.val = q n g * (unitNorm(g) : ℂ) ^ s) ∧
       (∀ n g, ‖q n g‖ ≤ 1) ∧ (∀ g, Tendsto (fun n ↦ q n g) atTop (𝓝 1)) ∧
       (∀ n, ∃ h : Bₛ, ∀ u : Aₛ,
-        h (Multiplicative.ofAdd u) = ρ n u * sAdeleSchwartzFourier η (Multiplicative.ofAdd u)) := by
+        h (Multiplicative.ofAdd u) =
+          sLocalWeightedFrequencySymbol s b n u *
+            sAdeleSchwartzFourier η (Multiplicative.ofAdd u)) := by
   let (v : S) : ProperSpace (v.val.adicCompletion F) := properSpace_adicCompletion v.val
   let : T2Space (Multiplicative Aₛ) :=
     inferInstanceAs (T2Space (((w : InfinitePlace F) → w.Completion) × FinitePlaceProduct F S))
@@ -207,12 +223,11 @@ theorem exists_sLocal_weightedFrequencyCutoffs
       H n (Multiplicative.ofAdd x.toAdd)
     dsimp only [f]
     rw [sLocal_fourier_inversion, sLocal_fourier_inversion, neg_neg]
-  let ρ (n : ℕ) (u : Aₛ) := weightedNormCutoff s n (prodNorm(u)) * b n (Multiplicative.ofAdd u)
   let q (n : ℕ) (g : Aₛˣ) := (risingNormCutoff n (unitNorm(g)) : ℂ) * b n (Multiplicative.ofAdd g.val)
   have hpos (g : Aₛˣ) : 0 < unitNorm(g) := NNReal.coe_pos.mpr (Units.zero_lt _)
-  refine ⟨ρ, q, ?_, ?_, ?_, ?_⟩
+  refine ⟨q, ?_, ?_, ?_, ?_⟩
   · intro n g
-    simp only [ρ, q, prodNorm_eq_unitNorm, weightedNormCutoff,
+    simp only [sLocalWeightedFrequencySymbol, q, prodNorm_eq_unitNorm, weightedNormCutoff,
       Complex.cpow_def_of_ne_zero (Complex.ofReal_ne_zero.mpr (hpos g).ne'),
       Complex.ofReal_log (hpos g).le]
     ac_rfl
@@ -239,6 +254,20 @@ theorem exists_sLocal_weightedFrequencyCutoffs
     rw [hF, hFourier, hH]
     exact (mul_assoc _ _ _).symm
 
+/-- A compact Schwartz–Bruhat exhaustion realizes bounded frequency cutoffs
+of the product-norm weight. On the S-ideles the cutoff factors tend to one. -/
+theorem exists_sLocal_weightedFrequencyCutoffs
+    (η : Bₛ) (s : ℂ)
+    (b : ℕ → Bₛ) (hbC : ∀ n, HasCompactSupport (b n).val)
+    (hb : ∀ n u, ‖b n u‖ ≤ 1) (hbLim : ∀ u, ∀ᶠ n in atTop, b n u = 1) :
+    ∃ (ρ : ℕ → Aₛ → ℂ) (q : ℕ → Aₛˣ → ℂ),
+      (∀ n g, ρ n g.val = q n g * (unitNorm(g) : ℂ) ^ s) ∧
+      (∀ n g, ‖q n g‖ ≤ 1) ∧ (∀ g, Tendsto (fun n ↦ q n g) atTop (𝓝 1)) ∧
+      (∀ n, ∃ h : Bₛ, ∀ u : Aₛ,
+        h (Multiplicative.ofAdd u) = ρ n u * sAdeleSchwartzFourier η (Multiplicative.ofAdd u)) := by
+  obtain ⟨q, hρ, hqBound, hqLim, hRealize⟩ :=
+    exists_sLocal_weightedFrequencyCutoffs_explicit η s b hbC hb hbLim
+  exact ⟨sLocalWeightedFrequencySymbol s b, q, hρ, hqBound, hqLim, hRealize⟩
 
 local notation "Jₛ" => SIdeleQuotient F S
 local notation "chart(" χ ")" =>
@@ -268,5 +297,147 @@ theorem exists_sLocalZetaIntegral_twoTate_weightedFrequencyCutoffs
     tendsto_sLocalZetaIntegral_twoTate_weightedFourierCutoff η χ w s hw hs ρ q hρ hqBound hqLim hRealize⟩
 
 end WeightedProductNorm
+
+end RiemannMasullo
+
+open WithLp
+open NumberField NumberField.InfinitePlace
+open scoped Classical SchwartzMap
+
+namespace RiemannMasullo
+
+open IsDedekindDomain
+open scoped TensorProduct PiTensorProduct NumberField.AdeleRing
+
+set_option maxHeartbeats 1300000 in
+/-- The compact frequency exhaustion uses the same fixed smooth bump in each archimedean
+block and an increasing ball in each finite completion. -/
+theorem exists_sAdeleSchwartz_coordinate_cutoffs
+    {F : Type*} [Field F] [NumberField F] (S : Finset (HeightOneSpectrum (𝓞 F)))
+    (R : S → ℝ) (hR : ∀ v, 0 ≤ R v) :
+    ∃ b : ℕ → SchwartzBruhat (Multiplicative (SAdeleRing F S)),
+      (∀ (n : ℕ) (x : SAdeleRing F S), b n (Multiplicative.ofAdd x) =
+        ((∏ i, archEuclideanUnitBump (((n : ℝ) + 1)⁻¹ • (archTamagawaEuclideanChart F x.1) i)) : ℝ) *
+          ∏ v : S, (Metric.closedBall (0 : v.val.adicCompletion F) (R v + (n : ℝ) + 1)).indicator
+            (fun _ ↦ (1 : ℂ)) (x.2 v)) ∧
+      (∀ n, HasCompactSupport (b n).val) ∧
+      (∀ n x, ‖b n x‖ ≤ 1) ∧
+      (∀ x, ∀ᶠ n in atTop, b n x = 1) := by
+  classical
+  let P := PiLp 2 (ArchEuclideanBlock F)
+  let arch (n : ℕ) (x : P) := ∏ i, archEuclideanUnitBump (((n : ℝ) + 1)⁻¹ • x i)
+  have hArchSmooth (n : ℕ) : ContDiff ℝ (∞) (fun x : P ↦ (arch n x : ℂ)) := by
+    apply Complex.ofRealCLM.contDiff.comp
+    apply contDiff_prod
+    intro i _
+    let A : P →L[ℝ] ArchEuclideanBlock F i :=
+      (((n : ℝ) + 1)⁻¹) • PiLp.proj 2 (ArchEuclideanBlock F) i
+    have hA : ContDiff ℝ (∞) (fun y : P ↦ A y) := A.contDiff
+    exact (contDiff_archEuclideanUnitBump (V := ArchEuclideanBlock F i)).comp hA
+  let (i : _ ) : ProperSpace (ArchEuclideanBlock F i) := FiniteDimensional.proper ℝ _
+  have hArchCompact (n : ℕ) : HasCompactSupport (fun x : P ↦ (arch n x : ℂ)) := by
+    have h := hasCompactSupport_archEuclideanUnitBump_prod (E := ArchEuclideanBlock F)
+      (((n : ℝ) + 1)⁻¹) (by positivity)
+    have hEq : Function.support (fun x : P ↦ (arch n x : ℂ)) = Function.support (arch n) := by
+      ext x
+      simp [Function.mem_support]
+    change IsCompact (closure (Function.support (fun x : P ↦ (arch n x : ℂ))))
+    rw [hEq]
+    exact h
+  obtain ⟨J, hJ⟩ := archEuclideanSchwartzBruhat_equiv F
+  let archB (n : ℕ) := J ((hArchCompact n).toSchwartzMap (hArchSmooth n))
+  have hArchEval (n : ℕ) (x : InfiniteAdeleRing F) :
+      archB n (Multiplicative.ofAdd x) = (arch n (archTamagawaEuclideanChart F x) : ℂ) := hJ _ _
+  let K (n : ℕ) (v : S) := Metric.closedBall (0 : v.val.adicCompletion F) (R v + (n : ℝ) + 1)
+  let fin (n : ℕ) (v : S) := (K n v).indicator (fun _ ↦ (1 : ℂ))
+  have hK (n : ℕ) (v : S) : IsCompact (K n v) := by
+    let : ProperSpace (v.val.adicCompletion F) := properSpace_adicCompletion v.val
+    exact isCompact_closedBall _ _
+  have hFin (n : ℕ) (v : S) := (mem_finitePlaceSchwartz_iff F v.val (fin n v)).mpr (by
+    have hO : IsOpen (K n v) := IsUltrametricDist.isOpen_closedBall _ (by have := hR v; positivity)
+    refine ⟨(IsLocallyConstant.iff_exists_open _).mpr ?_, ?_⟩
+    · intro x
+      by_cases hx : x ∈ K n v
+      · exact ⟨K n v, hO, hx, fun y hy ↦ by simp [fin, indicator_of_mem hx, indicator_of_mem hy]⟩
+      · exact ⟨(K n v)ᶜ, Metric.isClosed_closedBall.isOpen_compl, hx, fun y hy ↦ by
+          simp [fin, indicator_of_notMem hx, indicator_of_notMem hy]⟩
+    · apply HasCompactSupport.of_support_subset_isCompact (hK n v)
+      intro x hx
+      by_contra h
+      exact hx (indicator_of_notMem h _))
+  choose finB hFinEval using hFin
+  obtain ⟨e, he⟩ := sAdeleSchwartz_inductiveTensor_equiv F S
+  let b (n : ℕ) := e (archB n ⊗ₜ[ℂ] (⨂ₜ[ℂ] v, finB n v))
+  have hb (n : ℕ) (x : SAdeleRing F S) : b n (Multiplicative.ofAdd x) =
+      (arch n (archTamagawaEuclideanChart F x.1) : ℂ) * ∏ v, fin n v (x.2 v) := by
+    change e (archB n ⊗ₜ[ℂ] (⨂ₜ[ℂ] v, finB n v)) (Multiplicative.ofAdd x) = _
+    rw [he, hArchEval]
+    simp_rw [hFinEval]
+  refine ⟨b, hb, ?_, ?_, ?_⟩
+  · intro n
+    let V := ArchEuclideanBlock F
+    let D : P ≃L[ℝ] mixedEmbedding.mixedSpace F :=
+      (PiLp.continuousLinearEquiv 2 ℝ V).trans
+        (ContinuousLinearEquiv.sumPiEquivProdPi ℝ _ _ V)
+    let E := (infiniteAdeleHomeomorphMixedSpace F).trans D.symm.toHomeomorph
+    have hEA (x : InfiniteAdeleRing F) : E x = archTamagawaEuclideanChart F x := rfl
+    let T := E ⁻¹' tsupport (fun x : P ↦ (arch n x : ℂ))
+    have hT : IsCompact T := E.isCompact_preimage.mpr (hArchCompact n)
+    let U := univ.pi (K n)
+    have hU : IsCompact U := isCompact_univ_pi (hK n)
+    apply HasCompactSupport.of_support_subset_isCompact (hT.prod hU)
+    intro x hx
+    have hx' : b n (Multiplicative.ofAdd x) ≠ 0 := hx
+    rw [hb] at hx'
+    refine ⟨?_, ?_⟩
+    · change E x.1 ∈ tsupport (fun x : P ↦ (arch n x : ℂ))
+      rw [hEA]
+      apply subset_tsupport
+      exact left_ne_zero_of_mul hx'
+    · change ∀ v ∈ (univ : Set S), x.2 v ∈ K n v
+      intro v _
+      by_contra hv
+      have hz : fin n v (x.2 v) = 0 := indicator_of_notMem hv _
+      exact hx' (by rw [Finset.prod_eq_zero (Finset.mem_univ v) hz, mul_zero])
+  · intro n x
+    rw [show b n x = b n (Multiplicative.ofAdd x.toAdd) from rfl, hb, norm_mul, norm_prod,
+      Complex.norm_real, Real.norm_eq_abs]
+    have hArchAbs : |arch n (archTamagawaEuclideanChart F x.toAdd.1)| ≤ 1 := by
+      change |∏ i, archEuclideanUnitBump (((n : ℝ) + 1)⁻¹ • (archTamagawaEuclideanChart F x.toAdd.1) i)| ≤ 1
+      rw [Finset.abs_prod]
+      apply Finset.prod_le_one₀ (fun _ _ ↦ abs_nonneg _)
+      intro i _
+      have hi := archEuclideanUnitBump_mem_Icc ((((n : ℝ) + 1)⁻¹) • (archTamagawaEuclideanChart F x.toAdd.1) i)
+      exact (abs_of_nonneg hi.1).trans_le hi.2
+    have hFinNorm : (∏ v, ‖fin n v (x.toAdd.2 v)‖) ≤ 1 := by
+      apply Finset.prod_le_one₀ (fun _ _ ↦ norm_nonneg _)
+      intro v _
+      by_cases hv : x.toAdd.2 v ∈ K n v
+      · simp only [fin, indicator_of_mem hv, norm_one, le_refl]
+      · simp only [fin, indicator_of_notMem hv, norm_zero, zero_le_one]
+    simpa only [one_mul] using mul_le_mul hArchAbs hFinNorm
+      (Finset.prod_nonneg (fun _ _ ↦ norm_nonneg _)) zero_le_one
+  · intro x
+    have hA (i : _) : ∀ᶠ n : ℕ in atTop, ‖(archTamagawaEuclideanChart F x.toAdd.1) i‖ ≤ (n : ℝ) + 1 := by
+      obtain ⟨m, hm⟩ := exists_nat_ge ‖(archTamagawaEuclideanChart F x.toAdd.1) i‖
+      exact (eventually_ge_atTop m).mono fun n hn ↦ hm.trans (by exact_mod_cast (hn.trans (Nat.le_succ n)))
+    have hF (v : S) : ∀ᶠ n : ℕ in atTop, x.toAdd.2 v ∈ K n v := by
+      obtain ⟨m, hm⟩ := exists_nat_ge ‖x.toAdd.2 v‖
+      filter_upwards [eventually_ge_atTop m] with n hn
+      have hm' : (m : ℝ) ≤ n := by exact_mod_cast hn
+      change dist (x.toAdd.2 v) 0 ≤ R v + (n : ℝ) + 1
+      rw [dist_zero_right]
+      linarith [hR v]
+    filter_upwards [eventually_all.mpr hA, eventually_all.mpr hF] with n ha hf
+    rw [show b n x = b n (Multiplicative.ofAdd x.toAdd) from rfl, hb]
+    have ha' (i : _) : archEuclideanUnitBump (((n : ℝ) + 1)⁻¹ • (archTamagawaEuclideanChart F x.toAdd.1) i) = 1 := by
+      apply archEuclideanUnitBump_eq_one
+      rw [norm_smul, Real.norm_of_nonneg (by positivity), ← div_eq_inv_mul]
+      exact (div_le_one (by positivity)).mpr (ha i)
+    have hArchOne : arch n (archTamagawaEuclideanChart F x.toAdd.1) = 1 :=
+      Finset.prod_eq_one (fun i _ ↦ ha' i)
+    have hFinOne : (∏ v, fin n v (x.toAdd.2 v)) = 1 :=
+      Finset.prod_eq_one (fun v _ ↦ indicator_of_mem (hf v) _)
+    rw [hArchOne, hFinOne, Complex.ofReal_one, one_mul]
 
 end RiemannMasullo

@@ -531,4 +531,65 @@ theorem norm_finiteLocalTamagawaFourier_of_ball_period_le
   · rw [finiteLocalTamagawaFourier_eq_zero_of_ball_period v a y hPeriod hy, norm_zero]
     exact div_nonneg (mul_nonneg (by positivity) measureReal_nonneg) (by positivity)
 
+/-- The sum of the absolute Fourier transforms of a finite disjoint shell family
+has the same frequency bound as a step multiplier with bounded coefficients. -/
+theorem sum_norm_finiteLocalTamagawaFourier_shell_le
+    {ι : Type*} (J : Finset ι) (a b : ι → K) (d y : K)
+    (ha : ∀ j ∈ J, a j ≠ 0) (hb : ∀ j ∈ J, b j ≠ 0)
+    (hab : ∀ j ∈ J, ‖b j‖ ≤ ‖a j‖) (hOuter : ∀ j ∈ J, ‖a j‖ ≤ ‖d‖)
+    (hRatio : ∀ j ∈ J, ‖a j‖ ≤ (v.asIdeal.absNorm : ℝ) * ‖b j‖)
+    (hDisj : (J : Set ι).PairwiseDisjoint (fun j => disk(a j) \ disk(b j))) :
+    (∑ j ∈ J, ‖tamagawaFourier μv ψ unitTest(disk(a j) \ disk(b j)) y‖) ≤
+      ((μv).real (disk(d)) + (v.asIdeal.absNorm : ℝ) * R * (μv).real (O : Set K)) /
+        (1 + ‖y‖) := by
+  classical
+  let S (j : ι) := disk(a j) \ disk(b j)
+  let T (j : ι) := tamagawaFourier μv ψ unitTest(S j) y
+  let c (j : ι) := if T j = 0 then 0 else (‖T j‖ : ℂ) / T j
+  have hc (j : ι) : ‖c j‖ ≤ 1 := by
+    by_cases h : T j = 0
+    · simp [c, h]
+    · simp [c, h, norm_ne_zero_iff.mpr h]
+  have hcT (j : ι) : c j * T j = (‖T j‖ : ℂ) := by
+    by_cases h : T j = 0
+    · simp [c, h]
+    · dsimp only [c]
+      rw [ite_eq_right h, div_mul_cancel₀ _ h]
+  let k (x : K) := star (ψ (x * y) : ℂ)
+  have hk : Continuous k := by
+    obtain ⟨e, he, _⟩ := finiteLocalStandardCharacter_exists_continuousMonoidHom F v
+    have heq : k = fun x ↦ star (e (Multiplicative.ofAdd (x * y)) : ℂ) :=
+      funext fun x ↦ congrArg (fun u : Circle ↦ star (u : ℂ)) (he (x * y)).symm
+    rw [heq]
+    exact (continuous_subtype_val.comp
+      (e.continuous.comp (continuous_ofAdd.comp (continuous_id.mul continuous_const)))).star
+  have hi (j : ι) : Integrable (fun x ↦ c j * unitTest(S j) x * k x) μv := by
+    have hm (r : K) : MeasurableSet (disk(r)) :=
+      (isClosed_le continuous_norm continuous_const).measurableSet
+    have hCompact : IsCompact (disk(a j)) := by
+      convert isCompact_closedBall (0 : K) ‖a j‖ using 1
+      ext x
+      simp only [mem_ofPred_eq, Metric.mem_closedBall, dist_zero_right]
+    have hFin : μv (S j) ≠ ⊤ :=
+      ne_top_of_le_ne_top hCompact.measure_ne_top (measure_mono sdiff_subset)
+    have hInt : Integrable (unitTest(S j)) μv :=
+      (integrable_indicator_iff ((hm _).diff (hm _))).mpr (integrableOn_const hFin)
+    exact (hInt.const_mul (c j)).mul_bdd (c := 1) hk.aestronglyMeasurable
+      (ae_of_all _ fun x => by simp [k])
+  have hlin : tamagawaFourier μv ψ (fun x ↦ ∑ j ∈ J, c j * unitTest(S j) x) y =
+      ∑ j ∈ J, c j * T j := by
+    change (∫ x, (∑ j ∈ J, c j * unitTest(S j) x) * k x ∂μv) = _
+    simp_rw [Finset.sum_mul]
+    rw [integral_finsetSum J (fun j _ => hi j)]
+    apply Finset.sum_congr rfl
+    intro j _
+    simp only [T, tamagawaFourier, ← integral_const_mul, mul_assoc, k]
+  calc
+    _ = ‖tamagawaFourier μv ψ (fun x ↦ ∑ j ∈ J, c j * unitTest(S j) x) y‖ := by
+      rw [hlin]
+      simp_rw [hcT]
+      rw [← Complex.ofReal_sum, Complex.norm_of_nonneg (Finset.sum_nonneg fun _ _ => norm_nonneg _)]
+    _ ≤ _ := norm_finiteLocalTamagawaFourier_sum_shell_le v J a b c d y
+      ha hb hab hOuter hRatio (fun j _ => hc j) hDisj
+
 end RiemannMasullo

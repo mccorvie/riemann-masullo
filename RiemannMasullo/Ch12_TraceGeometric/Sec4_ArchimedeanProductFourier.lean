@@ -498,6 +498,12 @@ variable {ι : Type*} [Fintype ι] {V : ι → Type*}
 def archProductDyadicShell (f : PiLp 2 V → ℂ) (j : ι → ℤ) (z : PiLp 2 V) : ℂ :=
   (∏ i, dyadicAnnulusProfile ‖z i‖) • f (toLp 2 fun i ↦ ((2 : ℝ) ^ j i) • z i)
 
+/-- The normalized source shell evaluated on its Euclidean coordinates. -/
+theorem archProductDyadicShell_apply (f : PiLp 2 V → ℂ) (j : ι → ℤ) (z : PiLp 2 V) :
+    archProductDyadicShell f j z =
+      (∏ i, dyadicAnnulusProfile ‖z i‖) • f (toLp 2 fun i ↦ ((2 : ℝ) ^ j i) • z i) := by
+  rw [archProductDyadicShell]
+
 /-- Undoing the coordinate dilation gives a partition of unity for every function
 vanishing where one of the source coordinates is zero. -/
 theorem hasSum_archProductDyadicShell {f : PiLp 2 V → ℂ}
