@@ -13988,4 +13988,361 @@ theorem tendsto_asymmetricStripConvolution_trace_atRightEdge
 
 end RightEdgeTrace
 
+section NestedStripTheta
+
+open Filter Function InnerProductSpace MeasureTheory NumberField Set
+open scoped ENNReal NNReal InnerProductSpace NumberField.AdeleRing
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1 instSpectralQuotientPolynormableSec3
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "C" => IdeleClassGroup (𝓞 F) F
+local notation "μ" => ideleClassTamagawaMeasure F
+local notation "ℓ" => logIdeleClassNorm F
+local notation "W(" a "," b "," s ")" => CompactIntervalSobolev μ ℓ a b s
+local notation "ν(" a "," b "," s ")" => intervalSobolevMeasure μ ℓ a b s
+local notation "Θ(" a "," h "," hs ")" => globalThetaSobolev F a h hs
+
+set_option maxHeartbeats 1500000 in
+/-- The representative-preserving inclusion for nested strips takes wide theta
+into narrow theta, including when only one endpoint moves. -/
+theorem exists_globalThetaSobolev_nestedIntervalInclusion (twist aW aN bN bW s : ℝ)
+    (hLeft : aW ≤ aN) (hN : aN ≤ bN) (hRight : bN ≤ bW) (hs : 0 ≤ s) :
+    let hW : aW ≤ bW := hLeft.trans (hN.trans hRight)
+    ∃ I : W(aW,bW,s) →L[ℂ] W(aN,bN,s), ‖I‖ ≤ 1 ∧
+      (∀ v, (I v : C → ℂ) =ᵐ[μ] (v : C → ℂ)) ∧
+      ∀ v ∈ Θ(twist,hW,hs), I v ∈ Θ(twist,hN,hs) := by
+  intro hW
+  have hl : Continuous ℓ :=
+    (NNReal.continuous_coe.comp (Units.continuous_val.comp (isProperMap_ideleClassNorm F).continuous)).log
+      (fun x ↦ NNReal.coe_ne_zero.2 (ideleClassNorm F x).ne_zero)
+  obtain ⟨UW, hUW⟩ :=
+    exists_intervalSobolev_translate_endpoints_isometry μ ℓ hl.measurable 0 aW bW s
+  obtain ⟨UN, hUN⟩ :=
+    exists_intervalSobolev_translate_endpoints_isometry μ ℓ hl.measurable 0 aN bN s
+  obtain ⟨J, hj, _, hchart⟩ := exists_intervalSobolevInclusion_recenter μ ℓ hl.measurable
+    0 0 aW bW aN bN s (by simpa only [zero_add] using hLeft)
+    (by simpa only [zero_add] using hN) (by simpa only [zero_add] using hRight) UW UN hUW hUN
+  let I : W(aW,bW,s) →L[ℂ] W(aN,bN,s) :=
+    UN.toContinuousLinearEquiv.toContinuousLinearMap.comp
+      (J.comp UW.symm.toContinuousLinearEquiv.toContinuousLinearMap)
+  have hi : ‖I‖ ≤ 1 := by
+    apply I.opNorm_le_bound zero_le_one
+    intro v
+    change ‖UN (J (UW.symm v))‖ ≤ 1 * ‖v‖
+    rw [UN.norm_map, one_mul]
+    calc
+      _ ≤ ‖J‖ * ‖UW.symm v‖ := J.le_opNorm _
+      _ ≤ 1 * ‖UW.symm v‖ := mul_le_mul_of_nonneg_right hj (norm_nonneg _)
+      _ = ‖v‖ := by rw [one_mul, UW.symm.norm_map]
+  have hI (v : W(aW,bW,s)) : (I v : C → ℂ) =ᵐ[μ] (v : C → ℂ) := by
+    change (UN (J (UW.symm v)) : C → ℂ) =ᵐ[μ] (v : C → ℂ)
+    simpa only [sub_self, zero_mul, Real.exp_zero, Complex.ofReal_one, one_mul] using hchart v
+  refine ⟨I, hi, hI, ?_⟩
+  let eW := (existsUnique_globalThetaSobolevEmbedding (F := F) twist aW bW s hW hs).exists
+  let eN := (existsUnique_globalThetaSobolevEmbedding (F := F) twist aN bN s hN hs).exists
+  have hgen (q : GlobalPolarFreeThetaSpace F) : I (eW.choose q) = eN.choose q := by
+    obtain ⟨f, rfl⟩ := Submodule.Quotient.mk_surjective _ q
+    apply Lp.ext
+    apply (withDensity_absolutelyContinuous _ _).ae_eq
+    exact (hI _).trans ((eW.choose_spec.2 f).trans (eN.choose_spec.2 f).symm)
+  intro x hx
+  change x ∈ closure (Set.range eW.choose) at hx
+  change I x ∈ closure (Set.range eN.choose)
+  have hc : I '' Set.range eW.choose ⊆ Set.range eN.choose := by
+    rintro _ ⟨_, ⟨q, rfl⟩, rfl⟩
+    exact ⟨q, (hgen q).symm⟩
+  exact closure_mono hc
+    (image_closure_subset_closure_image I.continuous (Set.mem_image_of_mem I hx))
+
+set_option maxHeartbeats 2000000 in
+/-- For nested asymmetric strips the mixed spectral projection factors into
+narrow theta. A nuclear difference between a return into wide theta and a bare
+operator then has trace equal to the negative bare trace. -/
+theorem exists_nestedInterval_mixedWidthTraceDefect (twist aW aN bN bW s : ℝ)
+    (hLeft : aW ≤ aN) (hN : aN ≤ bN) (hRight : bN ≤ bW) (hs : 0 ≤ s) :
+    let hW : aW ≤ bW := hLeft.trans (hN.trans hRight)
+    let ΘW := Θ(twist,hW,hs)
+    let ΘN := Θ(twist,hN,hs)
+    ∃ (I : W(aW,bW,s) →L[ℂ] W(aN,bN,s)) (D : W(aW,bW,s) →L[ℂ] ΘN),
+      ‖I‖ ≤ 1 ∧ (∀ v, (I v : C → ℂ) =ᵐ[μ] (v : C → ℂ)) ∧
+      ΘN.subtypeL.comp D = I.comp ΘWᗮ.starProjection - ΘNᗮ.starProjection.comp I ∧
+      (∀ v ∈ ΘW, D v = 0) ∧
+      ∀ (R : ΘN →L[ℂ] W(aW,bW,s)) (_hR : ∀ x, R x ∈ ΘW)
+        (S B : nuclearEndomorphisms W(aW,bW,s)),
+        S.val = R.comp D - B.val → hilbertTrace S = -hilbertTrace B := by
+  intro hW ΘW ΘN
+  obtain ⟨I, hi, hI, htheta⟩ :=
+    exists_globalThetaSobolev_nestedIntervalInclusion (F := F) twist aW aN bN bW s
+      hLeft hN hRight hs
+  let : CompleteSpace ΘW :=
+    (globalThetaSobolev_closed_complete_separable (F := F) twist hW hs).2.1
+  let : CompleteSpace ΘN :=
+    (globalThetaSobolev_closed_complete_separable (F := F) twist hN hs).2.1
+  let A := I.comp ΘWᗮ.starProjection - ΘNᗮ.starProjection.comp I
+  have hRange (v : W(aW,bW,s)) : A v ∈ ΘN := by
+    have hP := starProjection_orthogonal_transport_apply ΘN ΘW I htheta v
+    change I (ΘWᗮ.starProjection v) - ΘNᗮ.starProjection (I v) ∈ ΘN
+    rw [hP, ΘN.starProjection_orthogonal_val, sub_sub_cancel]
+    exact (ΘN.orthogonalProjectionOnto (I (ΘWᗮ.starProjection v))).property
+  let D := A.codRestrict ΘN hRange
+  have hKill (v : W(aW,bW,s)) (hv : v ∈ ΘW) : D v = 0 := by
+    apply Subtype.ext
+    change I (ΘWᗮ.starProjection v) - ΘNᗮ.starProjection (I v) = 0
+    rw [ΘW.starProjection_orthogonal_apply_eq_zero hv,
+      ΘN.starProjection_orthogonal_apply_eq_zero (htheta v hv), map_zero, sub_zero]
+  refine ⟨I, D, hi, hI, ContinuousLinearMap.subtypeL_comp_codRestrict .., hKill, ?_⟩
+  intro R hR S B hS
+  let T := S + B
+  have hT : T.val = R.comp D := by
+    change S.val + B.val = _
+    rw [hS, sub_add_cancel]
+  let P := ΘW.starProjection
+  have hLeftT : P * T.val = T.val := by
+    ext1 v
+    change P (T.val v) = T.val v
+    rw [hT, ContinuousLinearMap.comp_apply]
+    exact ΘW.starProjection_eq_self_iff.mpr (hR _)
+  have hRightT : T.val * P = 0 := by
+    ext1 v
+    change T.val (P v) = 0
+    rw [hT, ContinuousLinearMap.comp_apply]
+    rw [hKill _ (ΘW.starProjection_apply_mem v), map_zero]
+  have hTrace := spectralRestriction_cyclic P T
+  have hL : (⟨P * T.val, mul_mem_nuclearEndomorphisms_left P T⟩ :
+      nuclearEndomorphisms W(aW,bW,s)) = T := Subtype.ext hLeftT
+  have hR' : (⟨T.val * P, mul_mem_nuclearEndomorphisms_right P T⟩ :
+      nuclearEndomorphisms W(aW,bW,s)) = 0 := Subtype.ext hRightT
+  rw [hL, hR'] at hTrace
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := W(aW,bW,s))
+  have hz : tr S + tr B = 0 := by
+    rw [← map_add, htr, show S + B = T from rfl, hTrace, ← htr 0, map_zero]
+  rw [← htr, ← htr]
+  exact eq_neg_of_add_eq_zero_left hz
+
+end NestedStripTheta
+
+section InversionOddExterior
+
+open Filter Function MeasureTheory NumberField Set
+open scoped NNReal NumberField.AdeleRing Topology
+
+set_option quotPrecheck false
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "C" => IdeleClassGroup (𝓞 F) F
+local notation "μ" => ideleClassTamagawaMeasure F
+local notation "m" => continuousIdeleClassNorm F
+local notation "ord(" χ "," z ")" =>
+  MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) χ) univ z
+local notation "FourierMellin(" φ "," c ")" =>
+  modulatedFourierMellin m univ
+    ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ μ φ c
+
+private theorem inversionOddExterior_order (χ : PontryaginDual C) (z : ℂ) :
+    ord(χ⁻¹, 1 - z) = ord(χ, z) := by
+  obtain ⟨hL, heq⟩ := continuedCompletedHeckeL_spec χ
+  obtain ⟨hD, hDeq⟩ := continuedCompletedHeckeL_spec χ⁻¹
+  obtain ⟨ε, hε, hne, hFE⟩ :=
+    completedHeckeL_continuation_functionalEquation χ _ _ hL heq hD hDeq
+  have hcomp : meromorphicOrderAt (fun s ↦ continuedCompletedHeckeL χ⁻¹ (1 - s)) z =
+      meromorphicOrderAt (continuedCompletedHeckeL χ⁻¹) (1 - z) := by
+    simpa [Function.comp_def] using
+      meromorphicOrderAt_comp_of_deriv_ne_zero (f := continuedCompletedHeckeL χ⁻¹)
+        (show AnalyticAt ℂ (fun s : ℂ ↦ 1 - s) z by fun_prop)
+        (show deriv (fun s : ℂ ↦ 1 - s) z ≠ 0 by simp)
+  rw [show (fun s ↦ continuedCompletedHeckeL χ⁻¹ (1 - s)) =
+    ε * continuedCompletedHeckeL χ from funext hFE,
+    meromorphicOrderAt_mul_of_ne_zero (hε.analyticAt z) (hne z)] at hcomp
+  rw [MeromorphicOn.divisor_apply hD.meromorphicOn (mem_univ _),
+    MeromorphicOn.divisor_apply hL.meromorphicOn (mem_univ _), ← hcomp]
+
+private theorem inversionOddExterior_re_lt_one (χ : PontryaginDual C) (z : ℂ)
+    (h : 0 < ord(χ, z)) : z.re < 1 := by
+  rcases le_or_gt z.re 0 with hz | hz
+  · exact hz.trans_lt zero_lt_one
+  obtain ⟨hL, heq⟩ := continuedCompletedHeckeL_spec χ
+  have ho : 0 < meromorphicOrderAt (continuedCompletedHeckeL χ) z := by
+    rw [MeromorphicOn.divisor_apply hL.meromorphicOn (mem_univ _)] at h
+    cases he : meromorphicOrderAt (continuedCompletedHeckeL χ) z with
+    | top => simp
+    | coe k =>
+      rw [he, WithTop.untop₀_coe] at h
+      exact_mod_cast h
+  exact completedHeckeL_continuation_zeros χ _ hL heq hz ho
+
+private theorem inversionOddExterior_half (χ : PontryaginDual C) (z : ℂ)
+    (h : 0 < ord(χ, z)) : |z.re - 1 / 2| < 1 / 2 := by
+  have hi := inversionOddExterior_re_lt_one χ z h
+  have hj := inversionOddExterior_re_lt_one χ⁻¹ (1 - z)
+    ((inversionOddExterior_order χ z).symm ▸ h)
+  rw [Complex.sub_re, Complex.one_re] at hj
+  exact abs_lt.mpr ⟨by linarith, by linarith⟩
+
+private theorem inversionOddExterior_twist (χ : PontryaginDual C) (r : ℂ) (g : C) :
+    ideleClassNormTwist χ⁻¹ (-r) g = ideleClassNormTwist χ r g⁻¹ := by
+  change (((χ⁻¹ g : Circle)) : ℂ) * ((((ideleClassNorm F g : ℝ≥0) : ℝ)) : ℂ) ^ (-r) =
+    ((χ g⁻¹ : Circle) : ℂ) * ((((ideleClassNorm F g⁻¹ : ℝ≥0) : ℝ)) : ℂ) ^ r
+  have hx : 0 < ((ideleClassNorm F g : ℝ≥0) : ℝ) :=
+    NNReal.coe_pos.mpr (Units.zero_lt _)
+  have harg : (((ideleClassNorm F g : ℝ≥0) : ℝ) : ℂ).arg ≠ Real.pi := by
+    rw [Complex.arg_ofReal_of_nonneg hx.le]
+    exact Real.pi_ne_zero.symm
+  rw [map_inv χ g, map_inv (ideleClassNorm F) g, Units.val_inv_eq_inv_val, NNReal.coe_inv,
+    Complex.ofReal_inv, Complex.inv_cpow _ _ harg, Complex.cpow_neg]
+  congr 1
+
+private theorem inversionOddExterior_mellin
+    (φ : BruhatCompactSupport C) (hφ : ∀ g, φ.val g⁻¹ = -φ.val g)
+    (χ : PontryaginDual C) (r : ℂ) :
+    FourierMellin(φ.val, ideleClassNormTwist χ⁻¹ (-r)) =
+      -FourierMellin(φ.val, ideleClassNormTwist χ r) := by
+  simp only [modulatedFourierMellin, relativeVerticalStrip, preimage_univ, Set.indicator_univ]
+  rw [← integral_inv_eq_self _ μ, ← integral_neg]
+  congr 1
+  funext g
+  rw [hφ, inversionOddExterior_twist, inv_inv, neg_mul]
+
+/-- The exterior zero sum of a Bruhat test odd under inversion vanishes by the
+completed functional equation, including the zeros on both strip edges. -/
+theorem hasSum_exteriorZeros_zero_of_inversion_odd
+    (τ : ℝ≥0ˣ →ₜ* C) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport C) (hφ : ∀ g, φ.val g⁻¹ = -φ.val g) (α : ℝ) :
+    let Z := {z : {χ : PontryaginDual C // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+      0 < ord(z.1.val, z.2) ∧ α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦ (ord(z.val.1.val, z.val.2) : ℂ) *
+      FourierMellin(φ.val, ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  classical
+  intro Z
+  let χs := {χ : PontryaginDual C // ∀ t : ℝ≥0ˣ, χ (τ t) = 1}
+  let term (z : χs × ℂ) : ℂ := (ord(z.1.val, z.2) : ℂ) *
+    FourierMellin(φ.val, ideleClassNormTwist z.1.val (z.2 - 1 / 2))
+  let allZeros := {z : χs × ℂ // 0 < ord(z.1.val, z.2) ∧ |z.2.re - 1 / 2| < 1 / 2}
+  obtain ⟨a, b, _, _, _, hall⟩ := traceFormula_of_half_le τ hτ φ (le_refl (1 / 2 : ℝ))
+  let j (z : Z) : allZeros := ⟨z.val, z.property.1,
+    inversionOddExterior_half z.val.1.val z.val.2 z.property.1⟩
+  have hj : Injective j := fun z w h ↦
+    Subtype.ext (congrArg (fun x : allZeros ↦ x.val) h)
+  have hsum : Summable (fun z : Z ↦ term z.val) := by
+    simpa only [Function.comp_def, j, term] using hall.summable.comp_injective hj
+  let reflect (z : χs × ℂ) : χs × ℂ :=
+    (⟨z.1.val⁻¹, fun t ↦ by change (z.1.val (τ t))⁻¹ = 1; rw [z.1.property, inv_one]⟩,
+      1 - z.2)
+  have hreflect (z : χs × ℂ) : reflect (reflect z) = z := by
+    apply Prod.ext
+    · apply Subtype.ext
+      exact inv_inv _
+    · change 1 - (1 - z.2) = z.2
+      ring
+  let f (z : Z) : Z := ⟨reflect z.val, by
+    constructor
+    · change 0 < ord(z.val.1.val⁻¹, 1 - z.val.2)
+      rw [inversionOddExterior_order]
+      exact z.property.1
+    · change α ≤ |(1 - z.val.2).re - 1 / 2|
+      rw [show (1 - z.val.2).re - 1 / 2 = -(z.val.2.re - 1 / 2) by
+        rw [Complex.sub_re, Complex.one_re]; ring, abs_neg]
+      exact z.property.2⟩
+  let e : Z ≃ Z := ⟨f, f, fun z ↦ Subtype.ext (hreflect z.val),
+    fun z ↦ Subtype.ext (hreflect z.val)⟩
+  have hterm (z : Z) : term (e z).val = -term z.val := by
+    change (ord(z.val.1.val⁻¹, 1 - z.val.2) : ℂ) *
+      FourierMellin(φ.val, ideleClassNormTwist z.val.1.val⁻¹ (1 - z.val.2 - 1 / 2)) = _
+    rw [inversionOddExterior_order, show 1 - z.val.2 - (1 / 2 : ℂ) = -(z.val.2 - 1 / 2) by ring,
+      inversionOddExterior_mellin φ hφ]
+    simp only [term, mul_neg]
+  have hpair := e.hasSum_iff.mpr hsum.hasSum
+  simp only [Function.comp_def, hterm] at hpair
+  have hcancel := hsum.hasSum.neg.unique hpair
+  have hzero : (∑' z : Z, term z.val) = 0 := by linear_combination -hcancel / 2
+  exact hzero ▸ hsum.hasSum
+
+
+private theorem inversionOddExterior_bruhatSmooth_inv {G : Type*}
+    [CommGroup G] [TopologicalSpace G] {f : G → ℂ} (hf : IsBruhatSmooth f) :
+    IsBruhatSmooth (fun x ↦ f x⁻¹) := by
+  intro p
+  obtain ⟨k, hk, hper, hdesc⟩ := hf p
+  refine ⟨k, hk, ?_, ?_⟩
+  · intro y x
+    simpa only [mul_inv_rev, mul_comm, Subgroup.coe_inv] using hper y⁻¹ x⁻¹
+  · intro a ha
+    obtain ⟨f₀, hf₀, hsm⟩ := hdesc a ha
+    refine ⟨fun x ↦ f₀ x⁻¹, fun x ↦ ?_, ?_⟩
+    · change f₀ ((QuotientGroup.mk x)⁻¹) = f ((x : G)⁻¹)
+      rw [← QuotientGroup.mk_inv]
+      exact hf₀ x⁻¹
+    · intro e z b
+      convert (hsm e (-z) (-b)).comp contDiff_id.neg using 1
+      funext xt
+      change f₀ (e.equiv.symm (Multiplicative.ofAdd (elementaryCover xt z b)))⁻¹ = _
+      rw [← map_inv]
+      change f₀ (e.equiv.symm (Multiplicative.ofAdd (-(elementaryCover xt z b)))) =
+        f₀ (e.equiv.symm (Multiplicative.ofAdd (elementaryCover (-xt) (-z) (-b))))
+      apply congrArg (fun y ↦ f₀ (e.equiv.symm (Multiplicative.ofAdd y)))
+      simp [elementaryCover]
+      funext i
+      exact (AddCircle.coe_neg (1 : ℝ)).symm
+
+private theorem inversionOddExterior_integrable (φ : BruhatCompactSupport C)
+    (c : QuasiCharacter C) : Integrable (fun x ↦ φ.val x * c x) μ :=
+  ((continuous_of_bruhatSmooth ((mem_bruhatSmoothSubmodule_iff _).mp φ.property.1)).mul
+    (map_continuous c)).integrable_of_hasCompactSupport φ.property.2.mul_right
+
+local notation "exteriorSum(" τ "," α "," φ ")" =>
+  HasSum (fun z : {z : {χ : PontryaginDual C // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+    0 < ord(z.1.val, z.2) ∧ α ≤ |z.2.re - 1 / 2|} ↦
+      (ord(z.val.1.val, z.val.2) : ℂ) *
+        FourierMellin((φ : BruhatCompactSupport C).val,
+          ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0
+
+/-- Exterior cancellation on tests vanishing on the norm-one classes reduces
+to the inversion-even tests with that same vanishing condition. -/
+theorem exteriorZeros_cancellation_iff_inversion_even
+    (τ : ℝ≥0ˣ →ₜ* C) (hτ : RightInverse τ (ideleClassNorm F)) (α : ℝ) :
+    (∀ φ : BruhatCompactSupport C,
+      (∀ g : (ideleClassNorm F).ker, φ.val g = 0) → exteriorSum(τ,α,φ)) ↔
+    (∀ φ : BruhatCompactSupport C,
+      (∀ g : (ideleClassNorm F).ker, φ.val g = 0) →
+      (∀ g : C, φ.val g⁻¹ = φ.val g) → exteriorSum(τ,α,φ)) := by
+  constructor
+  · exact fun h φ hφ _ ↦ h φ hφ
+  intro h φ hφ
+  let χ : BruhatCompactSupport C := ⟨fun x ↦ φ.val x⁻¹,
+    (mem_bruhatSmoothSubmodule_iff _).mpr
+      (inversionOddExterior_bruhatSmooth_inv ((mem_bruhatSmoothSubmodule_iff _).mp φ.property.1)),
+    φ.property.2.comp_homeomorph (Homeomorph.inv C)⟩
+  let ψ : BruhatCompactSupport C := (1 / 2 : ℂ) • (φ + χ)
+  let ν : BruhatCompactSupport C := φ - ψ
+  have hψ (x : C) : ψ.val x = (1 / 2 : ℂ) * (φ.val x + φ.val x⁻¹) := rfl
+  have hν (x : C) : ν.val x = φ.val x - ψ.val x := rfl
+  have hψzero (g : (ideleClassNorm F).ker) : ψ.val g = 0 := by
+    rw [hψ, hφ g, show φ.val ((g : C)⁻¹) = 0 from hφ g⁻¹]
+    simp
+  have hψeven (x : C) : ψ.val x⁻¹ = ψ.val x := by rw [hψ, hψ, inv_inv, add_comm]
+  have hνodd (x : C) : ν.val x⁻¹ = -ν.val x := by
+    rw [hν, hν, hψeven, hψ]
+    ring
+  have hsum := (h ψ hψzero hψeven).add
+    (hasSum_exteriorZeros_zero_of_inversion_odd τ hτ ν hνodd α)
+  rw [zero_add] at hsum
+  refine hsum.congr_fun fun z ↦ ?_
+  simp only [← mul_add]
+  congr 1
+  simp only [modulatedFourierMellin, relativeVerticalStrip, preimage_univ, Set.indicator_univ]
+  rw [← integral_add (inversionOddExterior_integrable ψ _) (inversionOddExterior_integrable ν _)]
+  apply integral_congr_ae
+  exact .of_forall fun x ↦ by dsimp only; rw [hν]; ring
+
+
+end InversionOddExterior
+
 end RiemannMasullo.Isolated
