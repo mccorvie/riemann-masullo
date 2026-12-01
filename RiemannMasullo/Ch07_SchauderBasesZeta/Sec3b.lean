@@ -6744,8 +6744,10 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_arch
 /-- After canceling the nonpolar finite Euler denominators and removing the central pole,
 the remaining germ, divided by its value at zero, has polynomial growth on a fixed disk.
 The canceled factors are normalized to one at zero. The finite factors polar at the center
-have fixed shape `z / (1 - exp (-log(q_v) * z))`. -/
-private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_cleared
+have fixed shape `z / (1 - exp (-log(q_v) * z))`. It uses no open statement; it is public for
+the converse over `ℚ(ζ₈)` in `Sec3b_Isolated.lean` (#7336), where the logarithmic derivative of
+the cleared germ at `0` is bounded by Cauchy's estimate. -/
+theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_cleared
     (p : Vℚ) (χ : PontryaginDual J₁(T)) (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T))) :
     let twist := quasiCharacterNormTwist (m(T)) (isProperMap_sIdeleQuotientNorm F T).continuous
     let b (j : Iₚ(p, χ)) (v : T) :=
@@ -6879,8 +6881,9 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_growth
     _ = _ := by dsimp only [H]; rw [mul_pow, pow_add, pow_mul]; ring
 
 /-- The leading coefficient of the correcting factor is nonzero. Multiplying the two
-regular germs in the functional equation gives the leading row of the triangular system. -/
-private theorem sLocalPWOrbital_bases_bounded_interpolation_leading (p : Vℚ)
+regular germs in the functional equation gives the leading row of the triangular system.
+Public for the converse over `ℚ(ζ₈)` in `Sec3b_Isolated.lean` (#7336). -/
+theorem sLocalPWOrbital_bases_bounded_interpolation_leading (p : Vℚ)
     (χ : PontryaginDual J₁(T)) (j : Iₚ(p, χ)) (f : B(T)) :
     let c := j.val.1
     let m := sLocalRhoPoleOrder c
