@@ -134,7 +134,6 @@ private theorem frequencyProfile_cutoffData {b₀ : ℝ → ℝ} {B ε : ℝ}
       (B := B) fun r hr ↦ ?_
     rw [hbHigh r hr.le, Complex.ofReal_zero]
 
-set_option maxHeartbeats 1600000 in
 /-- Paper: Theorem 12.4.1.1, Steps II–III, pp. 515–519, for a test that is a finite sum of
 angular types, at every Sobolev order, along the cofinal filters, without the small-radius
 hypothesis. The components `Φ j` have pairwise distinct angular types `χ j`, lifts `f j` and
@@ -377,7 +376,6 @@ theorem exists_sLocalTrace_compressedTrace_sub_sharpMass_tendsto_zero_of_surviva
     hmAnti hbAnti hmLow hmHigh hbLow hbHigh hs
 
 
-set_option maxHeartbeats 1600000 in
 /-- Paper: Theorem 12.4.1.1, (12.4.1.1) and Steps II–III, pp. 514–519, with Proposition
 12.2.2.2(2), p. 508, and Theorem 12.1.1.2(1), p. 499 (ERRATA I398), for a test that is a finite
 sum of angular types, along the cofinal filters, without the small-radius hypothesis. The operator

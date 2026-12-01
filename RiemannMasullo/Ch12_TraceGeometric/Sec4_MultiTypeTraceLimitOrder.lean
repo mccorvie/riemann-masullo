@@ -352,7 +352,16 @@ private theorem inner_eq_zero_of_mem_fullBand {s : ℝ} (hs : 0 ≤ s) {χ ψ : 
   rw [inner_eq_zero_symm]
   exact (Submodule.mem_orthogonal' _ _).mp hmem u hu
 
-set_option maxHeartbeats 1600000 in
+/-- An operator equal to a composition `(L₁ ∘ L₂) ∘ L₃` applies as `L₁ (L₂ (L₃ u))`. Stated for
+an abstract space, so that the rewriting in
+`sLocalTrace_fixedAnnulus_orbitKernelOperator_angularType` does not unfold the operators of the
+quotient Sobolev spaces. -/
+private theorem orbitKernelOperator_apply_of_eq_comp_comp {E : Type*} [TopologicalSpace E]
+    [AddCommMonoid E] [Module ℂ E] {L₀ L₁ L₂ L₃ : E →L[ℂ] E} (h : L₀ = (L₁.comp L₂).comp L₃)
+    (u : E) : L₀ u = L₁ (L₂ (L₃ u)) := by
+  rw [h]
+  rfl
+
 /-- Paper: Theorem 12.4.1.1, Step II, p. 516. The range of the order-`s` operator of the smooth
 annular orbit kernel has the angular type of the test, for every cutoff pair `(ρ, b)` of the
 defect identity `exists_sLocalTrace_fixedAnnulus_weightedCompression_eq_add_projectionDefect`
@@ -421,11 +430,7 @@ theorem sLocalTrace_fixedAnnulus_orbitKernelOperator_angularType
         (angular h : ℂ) *
           (((integralKernelOperator ν(0) (hK0'.toLp K0)).val u : W(0)) : J → ℂ) x := by
     intro u
-    have hE : (integralKernelOperator ν(0) (hK0'.toLp K0)).val =
-        ((lpCutoffMultiplier ν(0) ρ hρ.measurable hρ.abs_le_one).comp
-          (hardySobolevTestAction μJ Q 0 0 0 le_rfl le_rfl Φ)).comp
-          (T.adjoint.comp (M.comp T)) := hEq
-    rw [hE, ContinuousLinearMap.comp_apply, ContinuousLinearMap.comp_apply]
+    rw [orbitKernelOperator_apply_of_eq_comp_comp hEq u]
     exact cutoffMultiplier_angularType ρ hρ.measurable hρ.abs_le_one hρInv
       (testAction_angularType hΦ _)
   have hKs_eq : ∀ x : J × J, K x = K0 x / (intervalSobolevDensity 0 0 s (ℓ x.2) : ℂ) := by
