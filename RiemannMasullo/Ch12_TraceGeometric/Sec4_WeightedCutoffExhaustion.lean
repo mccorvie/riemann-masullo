@@ -104,6 +104,122 @@ theorem exists_schwartzBruhat_compactCutoff_exhaustion [SigmaCompactSpace G] :
   filter_upwards [eventually_ge_atTop n] with m hm
   exact hOne m (K.subset hm hn)
 
+section
+
+variable {m n r : ℕ} {F : Type*} [AddCommGroup F] [TopologicalSpace F]
+  [DiscreteTopology F] [Finite F]
+
+/-- A compactly supported function smooth on every fiber has finite weighted partials. -/
+private theorem weightedCutoff_elementarySchwartz_of_compactSupport {f : ElementaryLieGroup m n r F → ℂ}
+    (hf : ∀ a b, ContDiff ℝ (∞) (fun xt ↦ f (elementaryCover xt a b))) (hc : HasCompactSupport f) :
+    f ∈ elementarySchwartzSubmodule m n r F := by
+  classical
+  refine ⟨hf, fun i ↦ ?_⟩
+  let E := EuclideanSpace ℝ (Fin m)
+  let N := EuclideanSpace ℝ (Fin n)
+  let T := Fin n → AddCircle (1 : ℝ)
+  let Z := Fin r → ℤ
+  let q (v : N) : T := fun j ↦ (v j : AddCircle (1 : ℝ))
+  have hq : IsOpenQuotientMap q := (IsOpenQuotientMap.piMap
+    (fun _ ↦ QuotientAddGroup.isOpenQuotientMap_mk)).comp
+    (PiLp.homeomorph 2 (fun _ : Fin n ↦ ℝ)).isOpenQuotientMap
+  let lift (t : T) := hq.surjective.hasRightInverse.choose t
+  have hl (t : T) : q (lift t) = t := hq.surjective.hasRightInverse.choose_spec t
+  let d (y : ElementaryLieGroup m n r F) := elementaryPartial f i.2.1 i.2.2.1
+    (y.1, lift y.2.1) y.2.2.1 y.2.2.2
+  have hd (v : E × N) (z : Z) (b : F) :
+      d (elementaryCover v z b) = elementaryPartial f i.2.1 i.2.2.1 v z b := by
+    apply (elementaryPartial_descends _ _ _ _ _ (hf z b)).2
+    exact Prod.ext rfl (Prod.ext (hl (q v.2)) rfl)
+  have hdc : Continuous d := by
+    apply (Homeomorph.prodAssoc E T (Z × F)).isQuotientMap.continuous_iff.mpr
+    apply continuous_prod_of_discrete_right.mpr
+    intro z
+    apply (IsOpenQuotientMap.id.prodMap hq).continuous_comp_iff.mp
+    exact ((elementaryPartial_descends _ _ _ _ _ (hf z.1 z.2)).1.continuous).congr
+      (fun w ↦ (hd w z.1 z.2).symm)
+  have hdz {y : ElementaryLieGroup m n r F} (hy : y ∉ tsupport f) : d y = 0 := by
+    let v : E × N := (y.1, lift y.2.1)
+    let p (w : E × N) := elementaryCover w y.2.2.1 y.2.2.2
+    have hp : Continuous p := continuous_fst.prodMk ((hq.continuous.comp continuous_snd).prodMk continuous_const)
+    have hpv : p v = y := Prod.ext rfl (Prod.ext (hl y.2.1) rfl)
+    have hv : v ∉ tsupport (f ∘ p) := fun hv ↦ hy (hpv ▸ tsupport_comp_subset_preimage f hp hv)
+    have h0 (j : ℕ) : iteratedFDeriv ℝ j (f ∘ p) v = 0 := by
+      by_contra hn
+      exact hv (support_iteratedFDeriv_subset j hn)
+    dsimp only [d, elementaryPartial]
+    change (iteratedFDeriv ℝ _ (f ∘ p) v) _ = 0
+    rw [h0]
+    rfl
+  let w (y : ElementaryLieGroup m n r F) : ℂ :=
+    ((∏ j, (y.1 j : ℂ) ^ i.1 j) * (∏ j, (y.2.2.1 j : ℂ) ^ i.2.2.2 j)) * d y
+  have hw : Continuous w := by
+    apply Continuous.mul _ hdc
+    apply Continuous.mul
+    · fun_prop
+    · exact (continuous_of_discreteTopology (f := fun z : Z ↦ ∏ j, (z j : ℂ) ^ i.2.2.2 j)).comp
+        (continuous_fst.comp (continuous_snd.comp continuous_snd))
+  have hwK : HasCompactSupport w := HasCompactSupport.intro hc fun y hy ↦ by simp [w, hdz hy]
+  obtain ⟨C,hC⟩ := hw.bounded_above_of_compact_support hwK
+  apply lt_of_le_of_lt (b := ENNReal.ofReal C) _ ENNReal.ofReal_lt_top
+  refine iSup_le fun v ↦ iSup_le fun a ↦ iSup_le fun b ↦ ?_
+  rw [ENNReal.coe_nnreal_eq]
+  apply ENNReal.ofReal_le_ofReal
+  have h := hC (elementaryCover v a b)
+  dsimp only [w] at h
+  rw [hd] at h
+  exact h
+
+
+end
+
+/-- Compact support descends from a realization to its elementary test. -/
+private theorem weightedCutoff_stage_compact_of_realization (a : BruhatStructuralPair G) (e : ElementaryLCAPresentation a.quotient)
+    (s : SchwartzBruhatStage e) (h : HasCompactSupport (schwartzBruhatStageRealization a e s)) :
+    HasCompactSupport s.val := by
+  let R := schwartzBruhatStageRealization a e s
+  let ψ (x : a.val.1) := (e.equiv (QuotientGroup.mk x)).toAdd
+  have hψ : Continuous ψ := continuous_toAdd.comp (e.equiv.continuous.comp QuotientGroup.continuous_mk)
+  have hc : IsCompact (Subtype.val ⁻¹' tsupport R : Set a.val.1) :=
+    (a.val.1.isClosed_of_isOpen a.property.1).isClosedEmbedding_subtypeVal.isCompact_preimage h
+  apply HasCompactSupport.intro (hc.image hψ)
+  intro y hy
+  obtain ⟨x,hx⟩ := QuotientGroup.mk_surjective (e.equiv.symm (Multiplicative.ofAdd y))
+  have hxy : ψ x = y := congrArg Multiplicative.toAdd ((congrArg e.equiv hx).trans (e.equiv.apply_symm_apply _))
+  have hx' : x.val ∉ tsupport R := fun hh ↦ hy ⟨x,hh,hxy⟩
+  have he := schwartzBruhatStageRealization_apply a e s x.val
+  rw [dite_eq_left x.property] at he
+  exact hxy ▸ he.symm.trans (image_eq_zero_of_notMem_tsupport hx')
+
+/-- Realize a product with one compactly supported factor on a common structural stage. -/
+private theorem weightedCutoff_schwartzBruhat_mul
+    (u v : SchwartzBruhat G) (hu : HasCompactSupport u.val) :
+    ∃ w : SchwartzBruhat G, ∀ x, w x = u x * v x := by
+  classical
+  obtain ⟨a, e, s, hs⟩ := (mem_schwartzBruhatSubmodule_iff u.val).1 u.property
+  obtain ⟨b, f, t, ht⟩ := (mem_schwartzBruhatSubmodule_iff v.val).1 v.property
+  let : IsDirectedOrder (BruhatStructuralPair G) := bruhatStructuralPair_filtered.2
+  obtain ⟨c, hac, hbc⟩ := exists_ge_ge a b
+  let d := Classical.choice c.elementary
+  obtain ⟨i, hi, _⟩ := schwartzBruhatStage_transition hac e d
+  obtain ⟨j, hj, _⟩ := schwartzBruhatStage_transition hbc f d
+  let p := i s
+  let q := j t
+  have hp : schwartzBruhatStageRealization c d p = u.val := (hi s).trans hs
+  have hq : schwartzBruhatStageRealization c d q = v.val := (hj t).trans ht
+  have hpc : HasCompactSupport p.val :=
+    weightedCutoff_stage_compact_of_realization c d p (hp.symm ▸ hu)
+  let r : SchwartzBruhatStage d :=
+    ⟨fun x ↦ p x * q x, weightedCutoff_elementarySchwartz_of_compactSupport
+      (fun z k ↦ (p.property.1 z k).mul (q.property.1 z k)) (hpc.mul_right (f' := q.val))⟩
+  refine ⟨schwartzBruhatStageInclusion c d r, fun x ↦ ?_⟩
+  change schwartzBruhatStageRealization c d r x = u.val x * v.val x
+  rw [← hp, ← hq]
+  simp only [schwartzBruhatStageRealization_apply]
+  split_ifs
+  · rfl
+  · exact (zero_mul _).symm
+
 section WeightedProductNorm
 
 set_option quotPrecheck false
@@ -209,10 +325,8 @@ theorem exists_sLocal_weightedFrequencyCutoffs_explicit
   let : T2Space (Multiplicative Aₛ) :=
     inferInstanceAs (T2Space (((w : InfinitePlace F) → w.Completion) × FinitePlaceProduct F S))
   let : LocallyCompactSpace (Multiplicative Aₛ) := inferInstanceAs (LocallyCompactSpace Aₛ)
-  choose M hM using fun n ↦ schwartzBruhat_compactMultiplier (b n) (hbC n)
-  let H (n : ℕ) := M n (sAdeleSchwartzFourier η)
-  have hH (n : ℕ) (u : Multiplicative Aₛ) :
-      H n u = b n u * sAdeleSchwartzFourier η u := hM n _ u
+  choose H hH using fun n ↦
+    weightedCutoff_schwartzBruhat_mul (b n) (sAdeleSchwartzFourier η) (hbC n)
   have hHC (n : ℕ) : HasCompactSupport (H n).val := by
     have he : (H n).val = (b n).val * (sAdeleSchwartzFourier η).val := funext (hH n)
     exact he.symm ▸ (hbC n).mul_right

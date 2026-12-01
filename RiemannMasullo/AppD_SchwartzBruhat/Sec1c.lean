@@ -7527,8 +7527,8 @@ private theorem schwartzBruhat_compactMultiplier_stage (u : SchwartzBruhat G) (h
   refine (schwartzBruhatStage_transition hc.2 d t).elim fun j hj ↦ ?_
   exact schwartzBruhat_compactMultiplier_pair u hu a e c t (j v) ((hj.1 v).trans hv) i hi.1
 
-/-- A compactly supported Schwartz–Bruhat test acts continuously by pointwise multiplication. -/
-theorem schwartzBruhat_compactMultiplier (u : SchwartzBruhat G) (hu : HasCompactSupport u.val) :
+/-- Compactly supported Schwartz functions act continuously by multiplication on all stages. -/
+private theorem schwartzBruhat_compactMultiplier (u : SchwartzBruhat G) (hu : HasCompactSupport u.val) :
     ∃ M : SchwartzBruhat G →L[ℂ] SchwartzBruhat G, ∀ f x, M f x = u x * f x := by
   classical
   choose A hA using schwartzBruhat_compactMultiplier_stage u hu
