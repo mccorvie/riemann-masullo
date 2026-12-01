@@ -2,6 +2,7 @@ module
 
 public import RiemannMasullo.Ch12_TraceGeometric.Sec4_TwoTateWeightedCutoff
 import RiemannMasullo.ForMathlib.NumberTheory.NumberField.Completion.FinitePlace
+import Mathlib.MeasureTheory.Function.SpecialFunctions.Basic
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 
 open Filter IsDedekindDomain MeasureTheory NumberField Set
@@ -34,15 +35,15 @@ local notation "chart(" χ ")" =>
   quasiCharacterNormTwist (G := Jₛ) mₛ (isProperMap_sIdeleQuotientNorm F S).continuous
     ((⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ).comp χ)
 
-private theorem weight_unit (s : ℂ) (g : Iₛ) : weight(s,g.val) = (normS(g) : ℂ) ^ s := by
+private theorem primalProdNorm_eq_unitNorm (g : Iₛ) : prodNorm(g.val) = normS(g) := by
   let evaluate : (Iₛ →* ℝ≥0ˣ) →* ℝ :=
     NNReal.toRealHom.toMonoidHom.comp ((Units.coeHom ℝ≥0).comp (MonoidHom.eval g))
-  have he : prodNorm(g.val) = evaluate (sIdeleNorm F S) := by
-    simp only [sIdeleNorm, map_mul, map_prod]
-    rfl
-  change ((prodNorm(g.val) : ℝ) : ℂ) ^ s = (normS(g) : ℂ) ^ s
-  rw [he]
+  change prodNorm(g.val) = evaluate (sIdeleNorm F S)
+  simp only [sIdeleNorm, map_mul, map_prod]
   rfl
+
+private theorem weight_unit (s : ℂ) (g : Iₛ) : weight(s,g.val) = (normS(g) : ℂ) ^ s := by
+  rw [primalProdNorm_eq_unitNorm]
 
 private theorem sLocalSchwartzBruhat_additive_integrable (η : Bₛ) :
     Integrable (fun x : Aₛ ↦ η (Multiplicative.ofAdd x)) νₛ := by
@@ -58,6 +59,79 @@ private theorem sLocalSchwartzBruhat_additive_integrable (η : Bₛ) :
   let : LocallyCompactSpace (Multiplicative Aₛ) := inferInstanceAs (LocallyCompactSpace Aₛ)
   let : BorelSpace (Multiplicative Aₛ) := sAdeleRing_borelSpace (F := F) (S := S)
   exact SchwartzBruhat.integrable μ η
+
+private theorem continuous_sLocalTamagawaFourier_of_integrable
+    {f : Aₛ → ℂ} (hf : Integrable f νₛ) :
+    Continuous (tamagawaFourier νₛ ψₛ f) := by
+  let (v : S) : ProperSpace (v.val.adicCompletion F) := properSpace_adicCompletion v.val
+  let (w : InfinitePlace F) : SecondCountableTopology w.Completion :=
+    (InfinitePlace.Completion.isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
+  let : T2Space Aₛ := inferInstanceAs (T2Space
+    (((w : InfinitePlace F) → w.Completion) × ((v : S) → v.val.adicCompletion F)))
+  let : LocallyCompactSpace Aₛ := inferInstanceAs (LocallyCompactSpace
+    (((w : InfinitePlace F) → w.Completion) × ((v : S) → v.val.adicCompletion F)))
+  let : SigmaCompactSpace Aₛ := inferInstanceAs (SigmaCompactSpace
+    (((w : InfinitePlace F) → w.Completion) × ((v : S) → v.val.adicCompletion F)))
+  let : BorelSpace Aₛ := sAdeleRing_borelSpace
+  let : (νₛ).IsAddHaarMeasure := sLocalTrace_additiveHaar
+  let G := Multiplicative Aₛ
+  let μ : Measure G := νₛ
+  let : T2Space G := inferInstanceAs (T2Space Aₛ)
+  let : LocallyCompactSpace G := inferInstanceAs (LocallyCompactSpace Aₛ)
+  let : BorelSpace G := sAdeleRing_borelSpace (F := F) (S := S)
+  let : μ.Regular := addHaar_regular_of_sigmaCompactSpace νₛ
+  let fG (x : G) : ℂ := f x.toAdd
+  have hfG : Integrable fG μ := hf
+  obtain ⟨e, he, _⟩ := sAdditiveTamagawaMeasure_selfDual F S
+  have hFourier : tamagawaFourier νₛ ψₛ f =
+      fun y : Aₛ => lcaFourier μ fG (e (Multiplicative.ofAdd y)) := by
+    funext y
+    exact tamagawaFourier_eq_lcaFourier νₛ ψₛ f y (e (Multiplicative.ofAdd y))
+      (fun x => (he y x).trans (congrArg ψₛ (mul_comm y x)))
+  rw [hFourier]
+  exact (continuous_lcaFourier μ hfG).comp (e.continuous.comp continuous_ofAdd)
+
+/-- The uncut imaginary norm power gives a continuous inverse Fourier transform
+of the weighted Schwartz–Bruhat source on the additive S-adeles. -/
+theorem continuous_sLocalTraceFourierCutoff_productNorm_cpow
+    (η : Bₛ) (s : ℂ) (hs : s.re = 0) :
+    Continuous (sLocalTraceFourierCutoff (fun u ↦ weight(s,u)) η) := by
+  let : BorelSpace Aₛ := sAdeleRing_borelSpace
+  let p (u : Aₛ) : ℝ := prodNorm(u)
+  let a (u : Aₛ) : ℂ := Complex.exp ((Real.log (p u) : ℂ) * s)
+  let f (u : Aₛ) : ℂ := sAdeleSchwartzFourier η (Multiplicative.ofAdd u)
+  let g (u : Aₛ) : ℂ := a u * f u
+  have hp : Continuous p :=
+    (continuous_finsetProd _ (fun w _ ↦ ((continuous_apply w).comp continuous_fst).norm.pow _)).mul
+      (continuous_finsetProd _ (fun v _ ↦ ((continuous_apply v).comp continuous_snd).norm))
+  have ha : Measurable a :=
+    Complex.continuous_exp.measurable.comp
+      ((Complex.continuous_ofReal.measurable.comp (Real.measurable_log.comp hp.measurable)).mul_const s)
+  have hnorm (u : Aₛ) : ‖a u‖ = 1 := by
+    simp [a, Complex.norm_exp, Complex.mul_re, hs]
+  have hf : Integrable f νₛ := sLocalSchwartzBruhat_additive_integrable _
+  have hg : Integrable g νₛ :=
+    hf.mono (ha.aestronglyMeasurable.mul hf.aestronglyMeasurable)
+      (ae_of_all _ fun u => by simp [g, hnorm])
+  have hUnits : ∀ᵐ u ∂νₛ, u ∈ range (Units.val : Iₛ → Aₛ) :=
+    (measure_eq_zero_iff_ae_notMem.mp sLocalTrace_nonunits_null).mono fun _ hu ↦ not_not.mp hu
+  have haEq : (fun u => weight(s,u)) =ᵐ[νₛ] a := by
+    filter_upwards [hUnits] with u hu
+    obtain ⟨z, rfl⟩ := hu
+    have hpos : 0 < prodNorm(z.val) := by
+      rw [primalProdNorm_eq_unitNorm]
+      exact NNReal.coe_pos.mpr (Units.zero_lt _)
+    rw [Complex.cpow_def_of_ne_zero (Complex.ofReal_ne_zero.mpr hpos.ne'),
+      ← Complex.ofReal_log hpos.le]
+  have hcut : sLocalTraceFourierCutoff (fun u ↦ weight(s,u)) η =
+      fun x : Aₛ => tamagawaFourier νₛ ψₛ g (-x) := by
+    funext x
+    let k (u : Aₛ) : ℂ := star (ψₛ (u * -x) : ℂ)
+    change (∫ u, (weight(s,u) * f u) * k u ∂νₛ) = ∫ u, g u * k u ∂νₛ
+    exact integral_congr_ae (haEq.mono fun u hu => congrArg (fun z : ℂ => (z * f u) * k u) hu)
+  rw [hcut]
+  exact (continuous_sLocalTamagawaFourier_of_integrable hg).comp continuous_neg
+
 
 set_option maxHeartbeats 600000 in
 /-- Bounded cutoffs of the imaginary norm power converge pointwise in the

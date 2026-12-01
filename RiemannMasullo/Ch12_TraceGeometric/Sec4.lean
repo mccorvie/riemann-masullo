@@ -6117,6 +6117,126 @@ private theorem sLocalTrace_modulus_invariant (ξ : Hₛ) (x : Aₛ) :
   calc _ = modS(ξ.val.val) * modS(x) := by ring
        _ = _ := by rw [h, one_mul]
 
+/-- The diagonal S-unit orbit of the raw Fourier row is the inverse Fourier
+value of the translated identity source at the inverse S-unit. The symbol
+can be any function invariant under S-unit dilation. -/
+theorem sLocalTrace_rawFourierOrbit_eq_primal
+    (f : BruhatCompactSupport Iₛ) (b : testₛ)
+    (hb : ∀ u : Aₛ, testAt(b,u) = sLocalTraceEta f 1 (u - 1))
+    (ρ : Aₛ → ℂ) (hρ : ∀ ξ : Hₛ, ∀ w : Aₛ, ρ (ξ.val.val * w) = ρ w)
+    (ξ : Hₛ) :
+    (∫ w, ρ w * fourierₛ (sLocalTraceEta f ξ) w ∂νₛ) =
+      sLocalTraceFourierCutoff ρ b (ξ⁻¹).val.val := by
+  let : BorelSpace Aₛ := sAdeleRing_borelSpace
+  let : (νₛ).IsAddHaarMeasure := sLocalTrace_additiveHaar
+  obtain ⟨e, he, _⟩ := sAdditiveTamagawaMeasure_selfDual F S
+  let χ := e (Multiplicative.ofAdd (1 : Aₛ))
+  have hχ (x : Aₛ) : χ (Multiplicative.ofAdd x) = ψₛ x := by simpa using he 1 x
+  have hAdd (x y : Aₛ) : (ψₛ (x + y) : ℂ) = (ψₛ x : ℂ) * (ψₛ y : ℂ) := by
+    simp only [← hχ, ofAdd_add, map_mul, Circle.coe_mul]
+  have hNeg (x : Aₛ) : (ψₛ (-x) : ℂ) = star (ψₛ x : ℂ) := by
+    simp only [← hχ, ofAdd_neg, map_inv, Circle.coe_inv_eq_conj, Complex.star_def]
+  have hShift (w : Aₛ) : testAt(sAdeleSchwartzFourier b,w) =
+      fourierₛ (sLocalTraceEta f 1) w * star (ψₛ w : ℂ) := by
+    change (∫ x, testAt(b,x) * star (ψₛ (x * w) : ℂ) ∂νₛ) =
+      (∫ x, sLocalTraceEta f 1 x * star (ψₛ (x * w) : ℂ) ∂νₛ) * star (ψₛ w : ℂ)
+    conv_lhs => rw [← integral_add_right_eq_self _ (1 : Aₛ)]
+    rw [← integral_mul_const]
+    apply integral_congr_ae (ae_of_all _ fun x ↦ ?_)
+    rw [hb, add_sub_cancel_right, add_mul, one_mul, hAdd, star_mul']
+    ring
+  have harg (w : Aₛ) : (ξ.val.val * w) * ((ξ⁻¹).val.val - 1) = (1 - ξ.val.val) * w := by
+    change ξ.val.val * w * ((ξ.val⁻¹).val - 1) = _
+    rw [mul_sub, mul_one, show ξ.val.val * w * (ξ.val⁻¹).val = (ξ.val.val * (ξ.val⁻¹).val) * w by ring,
+      Units.mul_inv, one_mul, sub_mul, one_mul]
+  calc
+    _ = ∫ w, ρ w * fourierₛ (sLocalTraceEta f 1) w *
+        (ψₛ (w * ((ξ⁻¹).val.val - 1)) : ℂ) ∂νₛ := by
+      conv_rhs => rw [← sLocalTrace_integral_dilate_unit ξ]
+      apply integral_congr_ae (ae_of_all _ fun w ↦ ?_)
+      rw [hρ ξ w, harg w, sLocalTrace_fourier_affine]
+      ring
+    _ = _ := by
+      change _ = ∫ w, ρ w * testAt(sAdeleSchwartzFourier b,w) *
+        star (ψₛ (w * -(ξ⁻¹).val.val) : ℂ) ∂νₛ
+      apply integral_congr_ae (ae_of_all _ fun w ↦ ?_)
+      have hs : (ψₛ (w * ((ξ⁻¹).val.val - 1)) : ℂ) =
+          (ψₛ (w * (ξ⁻¹).val.val) : ℂ) * star (ψₛ w : ℂ) := by
+        rw [show w * ((ξ⁻¹).val.val - 1) = w * (ξ⁻¹).val.val + -w by ring, hAdd, hNeg]
+      rw [hShift, hs, mul_neg, hNeg, star_star]
+      ring
+
+/-- Inversion on the diagonal S-unit index carries the summed raw Fourier rows
+to the summed primal inverse Fourier values for a fixed invariant symbol. -/
+theorem sLocalTrace_rawFourierOrbit_hasSum_iff
+    (f : BruhatCompactSupport Iₛ) (b : testₛ)
+    (hb : ∀ u : Aₛ, testAt(b,u) = sLocalTraceEta f 1 (u - 1))
+    (ρ : Aₛ → ℂ) (hρ : ∀ ξ : Hₛ, ∀ w : Aₛ, ρ (ξ.val.val * w) = ρ w)
+    (m : ℂ) :
+    HasSum (fun ξ : Hₛ ↦ ∫ w, ρ w * fourierₛ (sLocalTraceEta f ξ) w ∂νₛ) m ↔
+      HasSum (fun ξ : Hₛ ↦ sLocalTraceFourierCutoff ρ b ξ.val.val) m := by
+  have h := funext (sLocalTrace_rawFourierOrbit_eq_primal f b hb ρ hρ)
+  rw [h]
+  exact (Equiv.inv Hₛ).hasSum_iff
+    (f := fun ξ : Hₛ ↦ sLocalTraceFourierCutoff ρ b ξ.val.val)
+
+/-- The sharp logarithmic orbital row is the inverse Fourier value for the
+sharp ramp, multiplied by the norm-one Tamagawa mass. -/
+theorem sLocalTraceSharpMass_eq_primalFourierCutoff
+    (f : BruhatCompactSupport Iₛ) (b : testₛ)
+    (hb : ∀ u : Aₛ, testAt(b,u) = sLocalTraceEta f 1 (u - 1))
+    (ξ : Hₛ) (R : ℝ) :
+    sLocalTraceSharpMass f ξ R = (volume₁ : ℂ) *
+      sLocalTraceFourierCutoff
+        ((band(R)).indicator (fun w : Aₛ ↦ ((Real.log R - Real.log (modS(w)) : ℝ) : ℂ)))
+        b (ξ⁻¹).val.val := by
+  let : BorelSpace Aₛ := sAdeleRing_borelSpace
+  let ρ := (band(R)).indicator (fun w : Aₛ ↦ ((Real.log R - Real.log (modS(w)) : ℝ) : ℂ))
+  have hρ (g : Hₛ) (w : Aₛ) : ρ (g.val.val * w) = ρ w := by
+    have hbnd : (g.val.val * w) ∈ band(R) ↔ w ∈ band(R) := by
+      change modS(g.val.val * w) ≤ R ↔ modS(w) ≤ R
+      rw [sLocalTrace_modulus_invariant]
+    by_cases hw : w ∈ band(R)
+    · rw [show ρ (g.val.val * w) = _ from indicator_of_mem (hbnd.mpr hw) _,
+        show ρ w = _ from indicator_of_mem hw _, sLocalTrace_modulus_invariant]
+    · rw [show ρ (g.val.val * w) = _ from indicator_of_notMem (mt hbnd.mp hw) _,
+        show ρ w = _ from indicator_of_notMem hw _]
+  have hmod : Continuous fun w : Aₛ ↦ modS(w) :=
+    (continuous_finsetProd _ fun w _ ↦ (((continuous_apply w).comp continuous_fst).norm.pow _)).mul
+      (continuous_finsetProd _ fun v _ ↦ ((continuous_apply v).comp continuous_snd).norm)
+  have hB : MeasurableSet (band(R)) := (isClosed_le hmod continuous_const).measurableSet
+  have hU : (νₛ).restrict (range (Units.val : Iₛ → Aₛ)) = νₛ :=
+    Measure.restrict_eq_self_of_ae_mem
+      (measure_eq_zero_iff_ae_notMem.mp sLocalTrace_nonunits_null |>.mono fun _ h ↦ not_not.mp h)
+  change sLocalTraceSharpMass f ξ R = (volume₁ : ℂ) * sLocalTraceFourierCutoff ρ b (ξ⁻¹).val.val
+  rw [← sLocalTrace_rawFourierOrbit_eq_primal f b hb ρ hρ, sLocalTraceSharpMass,
+    ← Measure.restrict_restrict hB, hU, ← integral_indicator hB]
+  congr 1
+  apply integral_congr_ae (ae_of_all _ fun w ↦ ?_)
+  by_cases hw : w ∈ band(R)
+  · simp [ρ, hw, mul_comm]
+  · simp [ρ, hw]
+
+/-- The sum of sharp rows equals the sum of the primal Fourier values for
+one common sharp ramp, with the full norm-one Tamagawa mass. -/
+theorem sLocalTraceSharpMass_tsum_eq_primalFourierCutoff
+    (f : BruhatCompactSupport Iₛ) (b : testₛ)
+    (hb : ∀ u : Aₛ, testAt(b,u) = sLocalTraceEta f 1 (u - 1)) (R : ℝ) :
+    ∑' ξ : Hₛ, sLocalTraceSharpMass f ξ R = (volume₁ : ℂ) *
+      ∑' ξ : Hₛ, sLocalTraceFourierCutoff
+        ((band(R)).indicator (fun w : Aₛ ↦ ((Real.log R - Real.log (modS(w)) : ℝ) : ℂ)))
+        b ξ.val.val := by
+  let ρ := (band(R)).indicator (fun w : Aₛ ↦ ((Real.log R - Real.log (modS(w)) : ℝ) : ℂ))
+  let G (ξ : Hₛ) := sLocalTraceFourierCutoff ρ b ξ.val.val
+  change (∑' ξ : Hₛ, sLocalTraceSharpMass f ξ R) = (volume₁ : ℂ) * ∑' ξ : Hₛ, G ξ
+  have h : (fun ξ : Hₛ ↦ sLocalTraceSharpMass f ξ R) =
+      fun ξ : Hₛ ↦ (volume₁ : ℂ) * G ξ⁻¹ := by
+    funext ξ
+    exact sLocalTraceSharpMass_eq_primalFourierCutoff f b hb ξ R
+  rw [h, tsum_mul_left]
+  exact congrArg ((volume₁ : ℂ) * ·) ((Equiv.inv Hₛ).tsum_eq G)
+
+
 /-- Every remainder is a Fourier coefficient of the same amplitude at the frequency ξ⁻¹ − 1. -/
 private theorem sLocalTrace_tail_coefficient (f : BruhatCompactSupport Iₛ) (ξ : Hₛ) (R : ℝ) :
     (∫ w in {w : Aₛ | R < modS(w)}, fourierₛ (sLocalTraceEta f ξ) w *

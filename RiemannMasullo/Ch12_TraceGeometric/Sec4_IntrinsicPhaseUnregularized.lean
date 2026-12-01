@@ -2278,6 +2278,58 @@ local notation "displacementPairing(" χ "," h "," a "," b ")" =>
   (∫ t : ℝ, observeInterval(a,b,t) / (-(2 * (Real.pi : ℂ) * Complex.I) * (t : ℂ)) *
     (phaseCorrelation(χ,h,t) - h 0))
 
+local notation "radianDisplacementPairing(" χ "," h "," a "," b ")" =>
+  ((↑(2 * Real.pi : ℝ) : ℂ)⁻¹ * ∫ t : ℝ,
+    (Complex.exp (-(t : ℂ) * Complex.I * (a : ℂ)) -
+      Complex.exp (-(t : ℂ) * Complex.I * (b : ℂ))) / (t : ℂ) ^ 2 *
+      (phaseCorrelation(χ,h,t / (2 * Real.pi)) - h 0))
+
+/-- The intrinsic displacement integral in radian frequencies. The endpoint
+numerator uses the left edge minus the right edge, and the change of variables
+contributes the factor `1 / (2π)`. -/
+theorem sLocal_displacementPairing_eq_radian
+    (χ : PontryaginDual Jₛ) (h : 𝓢(ℝ, ℂ)) (a b : ℝ) (hab : a ≤ b) :
+    displacementPairing(χ,h,a,b) = radianDisplacementPairing(χ,h,a,b) := by
+  let k : ℝ := 2 * Real.pi
+  have hk : 0 < k := by dsimp [k]; positivity
+  let G (t : ℝ) : ℂ := (Complex.exp (-(t : ℂ) * Complex.I * (a : ℂ)) -
+      Complex.exp (-(t : ℂ) * Complex.I * (b : ℂ))) / (t : ℂ) ^ 2 *
+      (phaseCorrelation(χ,h,t / k) - h 0)
+  have hNe : ∀ᵐ u : ℝ ∂volume, u ≠ 0 := by rw [ae_iff]; simp
+  calc
+    _ = ∫ u : ℝ, G (k * u) := by
+      apply integral_congr_ae
+      filter_upwards [hNe] with u hu
+      let r : ℂ := ((k * u : ℝ) : ℂ)
+      let c : ℂ := -r * Complex.I
+      have hr : r ≠ 0 := Complex.ofReal_ne_zero.mpr (mul_ne_zero hk.ne' hu)
+      have hc : c ≠ 0 := mul_ne_zero (neg_ne_zero.mpr hr) Complex.I_ne_zero
+      have hExp (x : ℝ) : Complex.exp ((↑(-2 * Real.pi * x * u) : ℂ) * Complex.I) =
+          Complex.exp (c * (x : ℂ)) := by
+        congr 1
+        dsimp [c, r, k]
+        push_cast
+        ring
+      have hObs : observeInterval(a,b,u) =
+          (Complex.exp (c * (b : ℂ)) - Complex.exp (c * (a : ℂ))) / c := by
+        simp_rw [hExp]
+        rw [integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le hab,
+          integral_exp_mul_complex hc]
+      have hDen : -(2 * (Real.pi : ℂ) * Complex.I) * (u : ℂ) = c := by
+        dsimp [c, r, k]
+        push_cast
+        ring
+      have hc2 : c * c = -(r ^ 2) := by
+        calc
+          _ = r ^ 2 * (Complex.I * Complex.I) := by dsimp [c]; ring
+          _ = _ := by rw [Complex.I_mul_I, mul_neg_one]
+      have huScale : k * u / k = u := by field_simp [hk.ne']
+      dsimp only [G]
+      rw [huScale, hObs, hDen, div_div, hc2, div_neg, ← neg_div, neg_sub]
+    _ = _ := by
+      rw [Measure.integral_comp_mul_left, abs_of_nonneg (inv_nonneg.mpr hk.le),
+        Complex.real_smul, Complex.ofReal_inv]
+
 set_option maxHeartbeats 600000 in
 /-- The observed centered relative phase trace is a displacement integral.
 The inner correlation uses the original frequency and its translate. Its
@@ -2507,6 +2559,34 @@ theorem exists_sLocal_sharpBandPhaseTrace_full_displacement
   obtain ⟨N, hN, hTraceN⟩ := hBand a b hab c d hcd
   obtain ⟨Z, hZ, hTraceZ⟩ := exists_flat_sharpBandPhaseTrace_addWeyl h C U V hC a b c d N hN
   exact ⟨Z, hZ, hTraceZ.trans (congrArg (_ + ·) hTraceN)⟩
+
+/-- The full observed sharp band is the Weyl term and the difference of the
+two edge contributions written in radian frequencies. -/
+theorem exists_sLocal_sharpBandPhaseTrace_full_radian_displacement
+    (χ : PontryaginDual Jₛ) (h : 𝓢(ℝ, ℂ)) :
+    ∃ (C U V : FlatOp),
+      (∀ v : FlatL2, (C v : ℝ → ℂ) =ᵐ[volume] fun x ↦ ∫ y, h (x - y) * v y) ∧
+      U.adjoint = V ∧ U * V = 1 ∧ V * U = 1 ∧
+      (∀ v : FlatL2, (F₂ (U v) : ℝ → ℂ) =ᵐ[volume]
+        fun ξ ↦ star (Phase(χ) ξ) * F₂ v ξ) ∧
+      ∀ a b : ℝ, a ≤ b → ∀ c d : ℝ, c ≤ d →
+        let B := l2IndicatorMultiplier volume (Ico a b) measurableSet_Ico
+        let P := l2IndicatorMultiplier volume (Icc c d) measurableSet_Icc
+        ∃ Z : nuclearEndomorphisms FlatL2,
+          Z.val = P * C * V * B * U ∧
+          hilbertTrace Z =
+            h 0 * ((volume : Measure ℝ) (Icc c d ∩ Ico a b)).toReal +
+              (radianDisplacementPairing(χ,h,c - a,d - a) -
+                radianDisplacementPairing(χ,h,c - b,d - b)) := by
+  obtain ⟨C, U, V, hC, hAdj, hUV, hVU, hU, hBand⟩ :=
+    exists_sLocal_sharpBandPhaseTrace_full_displacement χ h
+  refine ⟨C, U, V, hC, hAdj, hUV, hVU, hU, ?_⟩
+  intro a b hab c d hcd B P
+  obtain ⟨Z, hZ, hTrace⟩ := hBand a b hab c d hcd
+  exact ⟨Z, hZ, hTrace.trans (by
+    rw [sLocal_displacementPairing_eq_radian χ h (c - a) (d - a) (sub_le_sub_right hcd a),
+      sLocal_displacementPairing_eq_radian χ h (c - b) (d - b) (sub_le_sub_right hcd b)]
+    simp only [Complex.ofReal_sub])⟩
 
 end ExhaustFourierObservation
 
