@@ -13345,4 +13345,314 @@ theorem exists_intervalSobolevInclusion_recenter (hl : Measurable l)
 
 end AsymmetricStripInclusion
 
+
+section AsymmetricStripCutoffRecentering
+
+open Filter MeasureTheory NumberField
+open scoped ENNReal NNReal NumberField.AdeleRing
+
+/-- The actual weighted strip measure has the same null sets as its base measure. -/
+private theorem intervalSobolev_recenter_ac {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (l : X → ℝ) (hl : Measurable l) (a b s : ℝ) : μ ≪ intervalSobolevMeasure μ l a b s := by
+  have hm : Measurable fun x ↦ intervalSobolevDensity a b s (l x) := by
+    unfold intervalSobolevDensity
+    refine ((Real.continuous_exp.measurable.comp (hl.const_mul _)).max
+      (Real.continuous_exp.measurable.comp (hl.const_mul _))).mul ?_
+    exact (measurable_const.add (hl.pow_const _)).pow_const _
+  refine withDensity_absolutelyContinuous' hm.ennreal_ofReal.aemeasurable (.of_forall fun x ↦ ?_)
+  apply ENNReal.ofReal_ne_zero_iff.mpr
+  unfold intervalSobolevDensity
+  exact mul_pos (lt_max_of_lt_left (Real.exp_pos _))
+    (Real.rpow_pos_of_pos (by positivity) _)
+
+/-- The recentering unitary commutes with the actual physical cutoff multiplier. -/
+theorem intervalSobolev_recenter_lpCutoffMultiplier {X : Type*} [CommGroup X]
+    [TopologicalSpace X] [IsTopologicalGroup X] [T2Space X] [LocallyCompactSpace X]
+    [MeasurableSpace X] [BorelSpace X] [SecondCountableTopology X]
+    (μ : Measure X) (l : X → ℝ) (hl : Measurable l) (m a b s : ℝ)
+    (U : CompactIntervalSobolev μ l (m+a) (m+b) s ≃ₗᵢ[ℂ] CompactIntervalSobolev μ l a b s)
+    (hU : ∀ v, (U v : X → ℂ) =ᵐ[μ] fun x ↦ (Real.exp (m * l x) : ℂ) * v x)
+    (ρ : X → ℝ) (hρ : Measurable ρ) (hbound : ∀ x, |ρ x| ≤ 1)
+    (v : CompactIntervalSobolev μ l (m+a) (m+b) s) :
+    U (lpCutoffMultiplier (intervalSobolevMeasure μ l (m+a) (m+b) s) ρ hρ hbound v) =
+      lpCutoffMultiplier (intervalSobolevMeasure μ l a b s) ρ hρ hbound (U v) := by
+  let ν₁ := intervalSobolevMeasure μ l (m+a) (m+b) s
+  let ν₂ := intervalSobolevMeasure μ l a b s
+  let M₁ := lpCutoffMultiplier ν₁ ρ hρ hbound
+  let M₂ := lpCutoffMultiplier ν₂ ρ hρ hbound
+  have h₁ := (intervalSobolev_recenter_ac μ l hl (m+a) (m+b) s).ae_eq
+    (lpCutoffMultiplier_apply ν₁ ρ hρ hbound v)
+  have h₂ := (intervalSobolev_recenter_ac μ l hl a b s).ae_eq
+    (lpCutoffMultiplier_apply ν₂ ρ hρ hbound (U v))
+  apply Lp.ext
+  apply (withDensity_absolutelyContinuous _ _).ae_eq
+  filter_upwards [hU (M₁ v), h₁, h₂, hU v] with x hx h1 h2 hv
+  change U (M₁ v) x = M₂ (U v) x
+  rw [hx, h1, h2, hv, mul_left_comm]
+
+/-- The measured physical return of a masked mixed-width trace acquires the
+reverse center-shift factor when both strips are recentered. -/
+theorem intervalSobolev_recenter_maskedWidthLift_apply {X : Type*} [MeasurableSpace X]
+    (μ : Measure X) (l : X → ℝ) (hl : Measurable l) (mW mN aW bW aN bN s : ℝ)
+    (UW : CompactIntervalSobolev μ l (mW+aW) (mW+bW) s ≃ₗᵢ[ℂ]
+      CompactIntervalSobolev μ l aW bW s)
+    (UN : CompactIntervalSobolev μ l (mN+aN) (mN+bN) s ≃ₗᵢ[ℂ]
+      CompactIntervalSobolev μ l aN bN s)
+    (hUW : ∀ v, (UW v : X → ℂ) =ᵐ[μ] fun x ↦ (Real.exp (mW * l x) : ℂ) * v x)
+    (hUN : ∀ v, (UN v : X → ℂ) =ᵐ[μ] fun x ↦ (Real.exp (mN * l x) : ℂ) * v x)
+    (L : CompactIntervalSobolev μ l (mN+aN) (mN+bN) s →L[ℂ]
+      CompactIntervalSobolev μ l (mW+aW) (mW+bW) s)
+    (ρ : X → ℝ)
+    (hL : ∀ v, (L v : X → ℂ) =ᵐ[intervalSobolevMeasure μ l (mW+aW) (mW+bW) s]
+      fun x ↦ (ρ x : ℂ) * v x) (v : CompactIntervalSobolev μ l aN bN s) :
+    (UW (L (UN.symm v)) : X → ℂ) =ᵐ[μ] fun x ↦
+      (Real.exp ((mW - mN) * l x) : ℂ) * ((ρ x : ℂ) * v x) := by
+  have hL' := (intervalSobolev_recenter_ac μ l hl (mW+aW) (mW+bW) s).ae_eq (hL (UN.symm v))
+  have hN := hUN (UN.symm v)
+  rw [UN.apply_symm_apply] at hN
+  filter_upwards [hUW (L (UN.symm v)), hL', hN] with x hx hLx hNx
+  have he : (Real.exp (mW * l x) : ℂ) =
+      (Real.exp ((mW - mN) * l x) : ℂ) * (Real.exp (mN * l x) : ℂ) := by
+    rw [← Complex.ofReal_mul, ← Real.exp_add, show (mW - mN) * l x + mN * l x = mW * l x by ring]
+  rw [hx, hLx, hNx, he]
+  ac_rfl
+
+variable {F : Type*} [Field F] [NumberField F]
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1
+
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+local notation "μ𝔽" => ideleClassTamagawaMeasure F
+local notation "m𝔽" => continuousIdeleClassNorm F
+local notation "l" => logIdeleClassNorm F
+local notation "W(" a "," b "," s ")" => CompactIntervalSobolev μ𝔽 l a b s
+local notation "ν(" a "," b "," s ")" => intervalSobolevMeasure μ𝔽 l a b s
+
+/-- Recenter the spatial observation, actual test action, and source floor on a
+single strip. The physical cutoff symbols stay the same on both sides. -/
+theorem globalStrip_recenter_spatialSourceSandwich (m a b s : ℝ) (hab : a ≤ b) (hs : 0 ≤ s)
+    (U : W(m+a,m+b,s) ≃ₗᵢ[ℂ] W(a,b,s))
+    (hU : ∀ v, (U v : C𝔽 → ℂ) =ᵐ[μ𝔽] fun x ↦ (Real.exp (m * l x) : ℂ) * v x)
+    (φ ψ : BruhatCompactSupport C𝔽)
+    (hψ : ∀ x, ψ.val x = (Real.exp (m * l x) : ℂ) * φ.val x)
+    (u r : C𝔽 → ℝ) (hu : Measurable u) (hub : ∀ x, |u x| ≤ 1)
+    (hr : Measurable r) (hrb : ∀ x, |r x| ≤ 1) :
+    let hShift : m + a ≤ m + b := by linarith
+    let A₁ := lpCutoffMultiplier ν(m+a,m+b,s) u hu hub
+    let A₂ := lpCutoffMultiplier ν(a,b,s) u hu hub
+    let B₁ := lpCutoffMultiplier ν(m+a,m+b,s) r hr hrb
+    let B₂ := lpCutoffMultiplier ν(a,b,s) r hr hrb
+    let C₁ := hardySobolevTestAction μ𝔽 m𝔽 (m+a) (m+b) s hShift hs φ
+    let C₂ := hardySobolevTestAction μ𝔽 m𝔽 a b s hab hs ψ
+    let J := U.toContinuousLinearEquiv.toContinuousLinearMap
+    J.comp (A₁.comp (C₁.comp B₁)) = (A₂.comp (C₂.comp B₂)).comp J := by
+  intro hShift A₁ A₂ B₁ B₂ C₁ C₂ J
+  have hl : Continuous l :=
+    (NNReal.continuous_coe.comp (Units.continuous_val.comp (isProperMap_ideleClassNorm F).continuous)).log
+      (fun x ↦ NNReal.coe_ne_zero.2 (ideleClassNorm F x).ne_zero)
+  apply ContinuousLinearMap.ext
+  intro v
+  change U (A₁ (C₁ (B₁ v))) = A₂ (C₂ (B₂ (U v)))
+  calc
+    _ = A₂ (U (C₁ (B₁ v))) :=
+      intervalSobolev_recenter_lpCutoffMultiplier μ𝔽 l hl.measurable m a b s U hU u hu hub _
+    _ = A₂ (C₂ (U (B₁ v))) := congrArg A₂
+      (globalStrip_recenter_testAction m a b s hab hs U hU φ ψ hψ (B₁ v))
+    _ = _ := congrArg (fun w ↦ A₂ (C₂ w))
+      (intervalSobolev_recenter_lpCutoffMultiplier μ𝔽 l hl.measurable m a b s U hU r hr hrb v)
+
+/-- The native spectral projection followed by a source cutoff, convolution and
+physical observation is carried to the corresponding operator on the recentered strip. -/
+theorem exists_globalStrip_recenter_masked_source_spectralProjection (m a b s twist : ℝ)
+    (hab : a ≤ b) (hs : 0 ≤ s) (φ ψ : BruhatCompactSupport C𝔽)
+    (hψ : ∀ x, ψ.val x = (Real.exp (m * l x) : ℂ) * φ.val x)
+    (u r : C𝔽 → ℝ) (hu : Measurable u) (hub : ∀ x, |u x| ≤ 1)
+    (hr : Measurable r) (hrb : ∀ x, |r x| ≤ 1) :
+    let hShift : m + a ≤ m + b := by linarith
+    let A₁ := lpCutoffMultiplier ν(m+a,m+b,s) u hu hub
+    let A₂ := lpCutoffMultiplier ν(a,b,s) u hu hub
+    let B₁ := lpCutoffMultiplier ν(m+a,m+b,s) r hr hrb
+    let B₂ := lpCutoffMultiplier ν(a,b,s) r hr hrb
+    let C₁ := hardySobolevTestAction μ𝔽 m𝔽 (m+a) (m+b) s hShift hs φ
+    let C₂ := hardySobolevTestAction μ𝔽 m𝔽 a b s hab hs ψ
+    let P₁ := (globalThetaSobolev F twist hShift hs)ᗮ.starProjection
+    let P₂ := (globalThetaSobolev F (twist + m) hab hs)ᗮ.starProjection
+    ∃ U : W(m+a,m+b,s) ≃ₗᵢ[ℂ] W(a,b,s),
+      (∀ v, (U v : C𝔽 → ℂ) =ᵐ[μ𝔽] fun x ↦ (Real.exp (m * l x) : ℂ) * v x) ∧
+      let J := U.toContinuousLinearEquiv.toContinuousLinearMap
+      J.comp (A₁.comp (C₁.comp (B₁.comp P₁))) = (A₂.comp (C₂.comp (B₂.comp P₂))).comp J := by
+  intro hShift A₁ A₂ B₁ B₂ C₁ C₂ P₁ P₂
+  obtain ⟨U, hU, hP⟩ := exists_globalSpectralProjection_translate_endpoints (F := F) m a b s twist hab hs
+  refine ⟨U, hU, ?_⟩
+  have h := globalStrip_recenter_spatialSourceSandwich m a b s hab hs U hU φ ψ hψ u r hu hub hr hrb
+  apply ContinuousLinearMap.ext
+  intro v
+  have hv := DFunLike.congr_fun h (P₁ v)
+  change U (A₁ (C₁ (B₁ (P₁ v)))) = A₂ (C₂ (B₂ (U (P₁ v)))) at hv
+  change U (A₁ (C₁ (B₁ (P₁ v)))) = A₂ (C₂ (B₂ (P₂ (U v))))
+  exact hv.trans (congrArg (fun w ↦ A₂ (C₂ (B₂ w))) (hP v))
+
+end AsymmetricStripCutoffRecentering
+
+section AsymmetricStripTrace
+
+set_option quotPrecheck false
+
+open Filter Function InnerProductSpace MeasureTheory NumberField Set
+open scoped ENNReal NNReal InnerProductSpace NumberField.AdeleRing ContDiff
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1 instSpectralQuotientPolynormableSec3
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "C" => IdeleClassGroup (𝓞 F) F
+local notation "C₁" => (ideleClassNorm F).ker
+local notation "μ" => ideleClassTamagawaMeasure F
+local notation "ν" => continuousIdeleClassNorm F
+local notation "ℓ" => logIdeleClassNorm F
+local notation "W(" l "," r "," s ")" => CompactIntervalSobolev μ ℓ l r s
+local notation "Θ(" a "," hI "," hs ")" => globalThetaSobolev F a hI hs
+local notation "Q(" a "," hI "," hs ")" => spectralSobolevQuotient F a hI hs
+local notation "shift(" x "," y ")" => ((x : ℝ) : ℂ) + ((y : ℝ) : ℂ) * Complex.I
+local notation "order(" χ "," z ")" => meromorphicOrderAt (continuedCompletedHeckeL (F := F) χ) z
+local notation "M(" φ "," χ "," z ")" =>
+  modulatedFourierMellin ν univ ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩
+    μ φ (ideleClassNormTwist (F := F) χ z)
+
+/-- Multiplication of the source test by the real norm power shifts its Mellin parameter. -/
+private theorem recenterMellinSample (m : ℝ) (φ : C → ℂ)
+    (χ : PontryaginDual C) (z : ℂ) :
+    M((fun x ↦ (Real.exp (m * ℓ x) : ℂ) * φ x),χ,z) = M(φ,χ,(m : ℂ) + z) := by
+  simp only [modulatedFourierMellin, relativeVerticalStrip, preimage_univ, Set.indicator_univ]
+  refine integral_congr_ae (.of_forall fun x ↦ ?_)
+  let n : ℝ := ((ideleClassNorm F x).val : ℝ)
+  have hn : 0 < n := NNReal.coe_pos.mpr (Units.zero_lt _)
+  have hpow : (Real.exp (m * ℓ x) : ℂ) = (n : ℂ) ^ (m : ℂ) := by
+    change (Real.exp (m * Real.log n) : ℂ) = _
+    rw [← Complex.ofReal_cpow hn.le, Real.rpow_def_of_pos hn, mul_comm m]
+  change ((Real.exp (m * ℓ x) : ℂ) * φ x) * ((χ x : ℂ) * (n : ℂ) ^ z) =
+    φ x * ((χ x : ℂ) * (n : ℂ) ^ ((m : ℂ) + z))
+  rw [hpow, Complex.cpow_add _ _ (Complex.ofReal_ne_zero.mpr hn.ne')]
+  ring
+
+set_option maxHeartbeats 1500000 in
+/-- The actual asymmetric strip has the spectral convolution trace of the recentered
+strip. A centered site with abscissa `u` has original abscissa `a + m + u` at twist `a`,
+and its Mellin sample uses `m + u`. The full zero order contributes in the interior.
+At either edge, only jets of degree `j` with `2j + 1 < s` contribute. -/
+theorem hasSum_asymmetricStripConvolution_trace
+    (a m : ℝ) {r s : ℝ} (hr : 0 ≤ r) (hs : 0 ≤ s)
+    (χ : PontryaginDual C₁ → PontryaginDual C) (hχ : IsSpectralBasepointChoice χ)
+    (φ : BruhatCompactSupport C) :
+    let hI : m + (-r) ≤ m + r := by linarith
+    let Z := {z : PontryaginDual C₁ × ℝ × ℝ //
+      z.2.1 ∈ Icc (-r) r ∧ 0 < order(χ z.1, shift(a + m + z.2.1,z.2.2))}
+    let term (z : Z) :=
+      (spectralStripMultiplicity r s z.val.2.1
+        (order(χ z.val.1, shift(a + m + z.val.2.1,z.val.2.2))).untop₀.toNat : ℂ) *
+        M(φ.val,χ z.val.1,(m : ℂ) + shift(z.val.2.1,z.val.2.2))
+    ∃ hN : IsNuclearOperator (spectralConvolution (F := F) a hI hs φ),
+      Summable (fun z ↦ ‖term z‖) ∧
+      HasSum term (hilbertTrace (H := Q(a,hI,hs)) ⟨_, hN⟩) := by
+  classical
+  intro hI Z term
+  let hJ : -r ≤ r := neg_le_self hr
+  have hprofile : ContDiff ℝ (∞ : ℕ∞ω) (fun t : ℝ ↦ Real.exp (m * t)) := by fun_prop
+  let ψ := kernelLocalization_profile φ (fun t : ℝ ↦ Real.exp (m * t)) hprofile
+  have hψ (x : C) : ψ.val x = (Real.exp (m * ℓ x) : ℂ) * φ.val x := rfl
+  obtain ⟨U, hU, hMap⟩ := exists_globalThetaSobolev_translate_endpoints (F := F) m (-r) r s a hJ hs
+  let K := Θ(a,hI,hs)
+  let L := Θ(a + m,hJ,hs)
+  let X := Q(a,hI,hs)
+  let Y := Q(a + m,hJ,hs)
+  have hKL : K.map U.toLinearEquiv.toLinearMap = L := hMap
+  let Ut := U.toContinuousLinearEquiv.toContinuousLinearMap
+  let Us := U.symm.toContinuousLinearEquiv.toContinuousLinearMap
+  have hforward : K ≤ (L.mkQL.comp Ut).ker := by
+    intro x hx
+    change L.mkQL (U x) = 0
+    rw [Submodule.mkQL_apply]
+    apply (Submodule.Quotient.mk_eq_zero L).mpr
+    rw [← hKL]
+    exact ⟨x, hx, rfl⟩
+  have hback : L ≤ (K.mkQL.comp Us).ker := by
+    intro y hy
+    change K.mkQL (U.symm y) = 0
+    rw [Submodule.mkQL_apply]
+    apply (Submodule.Quotient.mk_eq_zero K).mpr
+    rw [← hKL] at hy
+    obtain ⟨x, hx, hxy⟩ := Submodule.mem_map.mp hy
+    change U x = y at hxy
+    rw [← hxy, U.symm_apply_apply]
+    exact hx
+  let V : X →L[ℂ] Y := K.liftQL (L.mkQL.comp Ut) hforward
+  let V' : Y →L[ℂ] X := L.liftQL (K.mkQL.comp Us) hback
+  have hV (x : W(m + (-r),m + r,s)) : V (K.mkQ x) = L.mkQ (U x) := by
+    change K.liftQL _ _ (K.mkQ x) = _
+    rw [Submodule.liftQL_apply]
+    rfl
+  have hV' (y : W(-r,r,s)) : V' (L.mkQ y) = K.mkQ (U.symm y) := by
+    change L.liftQL _ _ (L.mkQ y) = _
+    rw [Submodule.liftQL_apply]
+    rfl
+  have hV'V : LeftInverse V' V := by
+    intro y
+    obtain ⟨x, rfl⟩ := K.mkQ_surjective y
+    rw [hV, hV', U.symm_apply_apply]
+  have hVV' : RightInverse V' V := by
+    intro y
+    obtain ⟨x, rfl⟩ := L.mkQ_surjective y
+    rw [hV', hV, U.apply_symm_apply]
+  let A := spectralConvolution (F := F) (a + m) hJ hs ψ
+  let A' := spectralConvolution (F := F) a hI hs φ
+  have hVA (x : X) : V (A' x) = A (V x) := by
+    obtain ⟨v, rfl⟩ := K.mkQ_surjective x
+    rw [show A' (K.mkQ v) = K.mkQ
+      (hardySobolevTestAction μ ν _ _ s hI hs φ v) from spectralConvolution_mkQ a hI hs φ v,
+      hV, hV]
+    rw [show A (L.mkQ (U v)) = L.mkQ
+      (hardySobolevTestAction μ ν _ _ s hJ hs ψ (U v)) from
+       spectralConvolution_mkQ (a+m) hJ hs ψ (U v)]
+    exact congrArg L.mkQ (globalStrip_recenter_testAction m (-r) r s hJ hs U hU φ ψ
+      hψ v)
+  have hAn : IsNuclearOperator A :=
+    spectralStripConvolution_nuclear_of_summable_clusterTraceNorms (F := F) (a+m) hr hs ψ
+  let B := V'.comp A
+  have hB := mixedWidth_nuclear_postcomp hAn V'
+  have hBV : B.comp V = A' := by
+    ext x
+    change V' (A (V x)) = A' x
+    rw [← hVA]
+    exact hV'V _
+  have hVB : V.comp B = A := by
+    ext x
+    exact hVV' (A x)
+  obtain ⟨hleft, hright⟩ := isNuclearOperator_factor_comps V hV'V.injective B hB
+  let hN : IsNuclearOperator A' := hBV ▸ hleft
+  have htr : hilbertTrace (H := X) ⟨A', hN⟩ = hilbertTrace (H := Y) ⟨A, hAn⟩ := by
+    have ht := nuclearTrace_factor_comps (hilbert_approximationProperty (H := X))
+      (hilbert_approximationProperty (H := Y)) V hV'V.injective B hB
+    rw [hilbertTrace_eq_nuclearTrace, hilbertTrace_eq_nuclearTrace]
+    simpa only [hBV, hVB] using ht
+  refine ⟨hN, ?_⟩
+  rw [htr]
+  have h := spectralStripConvolution_trace_nonnegativeOrder (F := F) (a+m) hr hs χ hχ ψ
+    ⟨A, hAn⟩ rfl
+  let shiftedTerm (z : Z) :=
+    (spectralStripMultiplicity r s z.val.2.1
+      (order(χ z.val.1, shift(a + m + z.val.2.1,z.val.2.2))).untop₀.toNat : ℂ) *
+      M(ψ.val,χ z.val.1,shift(z.val.2.1,z.val.2.2))
+  change Summable (fun z ↦ ‖shiftedTerm z‖) ∧
+    HasSum shiftedTerm (hilbertTrace (H := Y) ⟨A, hAn⟩) at h
+  have heq : shiftedTerm = term := by
+    funext z
+    simp only [shiftedTerm, term, funext hψ, recenterMellinSample]
+  simpa only [heq] using h
+
+end AsymmetricStripTrace
+
 end RiemannMasullo.Isolated
