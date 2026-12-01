@@ -73,7 +73,7 @@ exactly. Every positive sample in the differences of (3) vanishes since each pri
 Write $C^-_j(X,y)=\sum_{p\le X}(\log p)\sum_{n\ge1}p^{-n/2}h_j(y)(-n\log p)$ and $F(v)=e^{v/2}(g'(v)-g(v)/2)$, so $\int F=-m$. The [smooth sifted-integer estimate, (2)](BuchstabTail.md) evaluates the individual weighted sample as $e^{y/2}J_{\ell_j}(y+n\log p)$. Its atom vanishes. The jump term is bounded after summing by $O_H(Y_j e^{-y}/\ell_j)$ before the factor $e^{y/2}$, using $p^n\le Y_j e^{-y-A}$ and Chebyshev's bound for $\psi$. Its regular term is
 $$
  -\ell_j^{-2}\sum_{p\le X}(\log p)\sum_{n\ge1}
-  \int F(v)\,\omega'_{\mathrm{reg}}\!\left(\frac{y+n\log p+v}{\ell_j}\right)dv. 
+  \int F(v)\,\omega'_{\mathrm{reg}}\!\left(\frac{y+n\log p+v}{\ell_j}\right)dv.
                                                                     \tag{7}
 $$
 The error before $e^{y/2}$ is $O_H(X/\ell_j^3)$, uniformly in the displayed parameter ranges, and also for $0\le y\le t+3h$. Indeed

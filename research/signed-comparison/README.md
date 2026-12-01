@@ -41,3 +41,5 @@ Moving the earlier calibrated weights to a common prime set incurs an explicit s
 At a single arithmetic modulus a different calibration measures the original first-prime row itself as the increment between two finite reflected cutoffs. Its signed average through index $X$ differs from the ordinary-prime criterion by $O_H(1/X)$. [Two-stage prime recovery](TwoStagePrimeRecovery.md)
 
 A finite Möbius sum recovers the same all-zero trace from deeper negative translations at the original calibrated endpoints. Every reflected exponent up to $c\log b$ disappears exactly. The transfer uses a longer observation interval and signed coefficients. [Finite Möbius transfer](FiniteMobiusTransfer.md)
+
+Upstream now supplies actual page-520 data satisfying the shell and local steps and proves that the remaining comparison for those data is equivalent to exterior cancellation. The two-stage estimate here addresses a rational test family where the sign of a concrete finite observation can be investigated independently. [Actual-data equivalence, PR #7934](https://github.com/mccorvie/riemann-masullo/pull/7934)
