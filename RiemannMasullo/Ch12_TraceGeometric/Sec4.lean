@@ -1150,7 +1150,7 @@ theorem sLocalTrace_additiveHaar : (νₛ).IsAddHaarMeasure := by
 /-- Paper: (12.4.1.17), p. 518. For an additive integrand vanishing off the units,
 its multiplicative integral weighted by the idelic norm is its additive integral
 times the finite-place measure factor. -/
-private theorem sLocalTrace_integral_units (a : Aₛ → ℂ) (ha : ∀ t, t ∉ range (Units.val : Iₛ → Aₛ) → a t = 0) :
+theorem sLocalTrace_integral_units (a : Aₛ → ℂ) (ha : ∀ t, t ∉ range (Units.val : Iₛ → Aₛ) → a t = 0) :
     (∫ t : Iₛ, (normS(t) : ℂ) * a t.val ∂μₛ) =
       (sLocalTraceMeasureFactor S : ℂ) * ∫ t, a t ∂νₛ := by
   have : BorelSpace Aₛ := sAdeleRing_borelSpace
@@ -1756,7 +1756,8 @@ private theorem eta_finite_slices (f : BruhatCompactSupport Iₛ) (ξ : Hₛ) :
     rw [show ξ.val * g⁻¹ = t by simp [g], ht']
     exact Quotient.out_eq _
 
-private theorem eta_compact (f : BruhatCompactSupport Iₛ) (ξ : Hₛ) :
+/-- The translated, zero-extended test `sLocalTraceEta f ξ` has compact support. -/
+theorem eta_compact (f : BruhatCompactSupport Iₛ) (ξ : Hₛ) :
     HasCompactSupport (sLocalTraceEta f ξ) := by
   let φ (g : Iₛ) : Aₛ := (ξ.val * g⁻¹).val - 1
   have hc : Continuous φ :=
@@ -1791,7 +1792,9 @@ private theorem arch_test (f : BruhatCompactSupport Iₛ) (ξ : Hₛ) (b : Bₛ)
       rw [RingEquiv.symm_apply_apply]⟩
   exact ⟨⟨_,hm⟩, fun _ ↦ rfl⟩
 
-private theorem finite_ball_test (v : S) (a : v.val.adicCompletion F) (r : ℝ) :
+/-- At a finite place `v ∈ S`, the indicator function of the open ball `‖y - a‖ < r` is a
+Schwartz–Bruhat function. -/
+theorem sLocalTrace_finite_ball_test (v : S) (a : v.val.adicCompletion F) (r : ℝ) :
     ∃ φ : SchwartzBruhat (Multiplicative (v.val.adicCompletion F)), ∀ y : v.val.adicCompletion F,
       φ (Multiplicative.ofAdd y) = if ‖y-a‖ < r then (1 : ℂ) else 0 := by
   classical
@@ -1826,7 +1829,7 @@ theorem eta_test (f : BruhatCompactSupport Iₛ) (ξ : Hₛ) :
   let Q := Bₛ ⧸ U.toAddSubgroup
   let π : Bₛ → Q := QuotientAddGroup.mk
   choose A hA using fun q : Q ↦ arch_test f ξ q.out
-  choose B hB using fun (q : Q) (v : S) ↦ finite_ball_test v (q.out v) r
+  choose B hB using fun (q : Q) (v : S) ↦ sLocalTrace_finite_ball_test v (q.out v) r
   obtain ⟨T,hT⟩ := sAdeleSchwartz_inductiveTensor_equiv F S
   let t (q : Q) : testₛ := T (A q ⊗ₜ[ℂ] (⨂ₜ[ℂ] v, B q v))
   have hprod (q : Q) (b : Bₛ) : (∀ v, ‖b v - q.out v‖ < r) ↔ π b = q := by
@@ -3066,7 +3069,7 @@ private theorem sLocalTrace_infinite_weight_integrable (w : InfinitePlace F) :
       (h2.add_measure h2).congr (ae_of_all _ fun t ↦ by simp only [Function.comp_apply, hnorm])⟩
 
 /-- Additive Tamagawa measure at an infinite place is σ-finite. -/
-private theorem sLocalTrace_infinite_sigmaFinite (w : InfinitePlace F) :
+theorem sLocalTrace_infinite_sigmaFinite (w : InfinitePlace F) :
     SigmaFinite (infiniteLocalAdditiveTamagawaMeasure F w) := by
   let : BorelSpace w.Completion := ⟨rfl⟩
   by_cases hw : w.IsReal
@@ -3114,7 +3117,7 @@ private theorem sLocalTrace_infinite_weight_prod_integrable :
 
 /-- Each coordinate of an infinite adele is bounded by the norm of its image in the
 mixed space. -/
-private theorem sLocalTrace_norm_le_mixed (a : InfiniteAdeleRing F) (w : InfinitePlace F) :
+theorem sLocalTrace_norm_le_mixed (a : InfiniteAdeleRing F) (w : InfinitePlace F) :
     ‖a w‖ ≤ ‖InfiniteAdeleRing.ringEquiv_mixedSpace F a‖ := by
   rw [InfiniteAdeleRing.ringEquiv_mixedSpace_apply]
   by_cases hw : w.IsReal
@@ -3127,7 +3130,7 @@ private theorem sLocalTrace_norm_le_mixed (a : InfiniteAdeleRing F) (w : Infinit
       (map_zero _) (a w)).symm
 
 /-- `(1 + t) ^ k ≤ 2 ^ k (1 + t ^ k)` for `t ≥ 0`. -/
-private theorem sLocalTrace_one_add_pow_le {t : ℝ} (ht : 0 ≤ t) (k : ℕ) :
+theorem sLocalTrace_one_add_pow_le {t : ℝ} (ht : 0 ≤ t) (k : ℕ) :
     (1 + t) ^ k ≤ 2 ^ k * (1 + t ^ k) := by
   rcases le_total t 1 with h | h
   · calc (1 + t) ^ k ≤ 2 ^ k := pow_le_pow_left₀ (by positivity) (by linarith) k
@@ -4363,7 +4366,9 @@ private theorem sLocalTrace_marginals (g : Aₛ → ℂ) (hg : Integrable g ν�
     obtain ⟨_, ha⟩ := hasIntegralMarginal_pi _ v h'.1
     exact ⟨_, (h.comp h').comp ha⟩
 
-private theorem sLocalTrace_arch_single (w : InfinitePlace F) (t : w.Completion) :
+/-- On an S-adele supported at one infinite place, the standard character of the S-adeles
+agrees with the standard adelic character. -/
+theorem sLocalTrace_arch_single (w : InfinitePlace F) (t : w.Completion) :
     ψₛ ((Pi.single w t, 0) : Aₛ) = adeleStandardCharacter F (Pi.single w t, 0) := by
   classical
   let A (q : InfinitePlace F) := adeleStandardCharacter F
@@ -4380,13 +4385,18 @@ private theorem sLocalTrace_arch_single (w : InfinitePlace F) (t : w.Completion)
   dsimp only [A]
   rw [Pi.single_eq_same]
 
-private theorem sLocalTrace_arch_character (w : InfinitePlace F) (x : Aₛ) (t : w.Completion) :
+/-- The standard character of the S-adeles at `x` times an S-adele supported at the infinite
+place `w` is the standard adelic character of the product, which is supported at `w` with
+coordinate `x_w t`. -/
+theorem sLocalTrace_arch_character (w : InfinitePlace F) (x : Aₛ) (t : w.Completion) :
     ψₛ (x * ((Pi.single w t, 0) : Aₛ)) = adeleStandardCharacter F (Pi.single w (x.1 w * t), 0) := by
   have h : x * ((Pi.single w t, 0) : Aₛ) = ((Pi.single w (x.1 w * t), 0) : Aₛ) :=
     Prod.ext (Pi.single_mul_right (f := (x.1 : A∞)) t).symm (mul_zero x.2)
   exact (congrArg ψₛ h).trans (sLocalTrace_arch_single w _)
 
-private theorem sLocalTrace_fin_character (v : S) (x : Aₛ) (t : v.val.adicCompletion F) :
+/-- The standard character of the S-adeles at `x` times an S-adele supported at the finite
+place `v ∈ S` is the standard local character at `v` of the coordinate `x_v t`. -/
+theorem sLocalTrace_fin_character (v : S) (x : Aₛ) (t : v.val.adicCompletion F) :
     ψₛ (x * ((0, Pi.single v t) : Aₛ)) = finiteLocalStandardCharacter F v.val (x.2 v * t) := by
   have h : x * ((0, Pi.single v t) : Aₛ) = ((0, Pi.single v (x.2 v * t)) : Aₛ) :=
     Prod.ext (mul_zero x.1) (Pi.single_mul_right (f := x.2) t).symm
@@ -4623,12 +4633,13 @@ private theorem sLocalTrace_remainder_eq (f : BruhatCompactSupport Iₛ) (ξ : H
   exact congrArg ((volume₁ : ℂ) * ·) (logBand_remainder νₛ _ m hm.measurable
     (sLocalTraceEta_fourier_integrable f ξ) (sLocalTrace_fourier_log_integrable f ξ) R)
 
-private theorem sLocalTrace_unit_norm (ξ : Hₛ) : sIdeleNorm F S ξ.val = 1 := by
+/-- A diagonal S-unit has S-idelic norm one. -/
+theorem sLocalTrace_unit_norm (ξ : Hₛ) : sIdeleNorm F S ξ.val = 1 := by
   obtain ⟨γ, hγ, he⟩ := Subgroup.mem_map.mp ξ.property
   exact he ▸ (sIdeleNorm_spec F S).2 hγ
 
 /-- Inverse dilation by an S-idele introduces its modulus in the additive integral. -/
-private theorem sLocalTrace_integral_inv_dilate (u : Iₛ) (g : Aₛ → ℂ) :
+theorem sLocalTrace_integral_inv_dilate (u : Iₛ) (g : Aₛ → ℂ) :
     (∫ y, g ((u⁻¹).val * y) ∂νₛ) = (normS(u) : ℂ) * ∫ y, g y ∂νₛ := by
   let : BorelSpace Aₛ := sAdeleRing_borelSpace
   let : BorelSpace Iₛ := sIdeleGroup_borelSpace
@@ -4775,11 +4786,14 @@ theorem sLocalTraceCutoffKernel_continuous_radial
   refine (hp.mul hK).congr fun p ↦ ?_
   exact (sLocalTraceCutoffKernel_scaled_radial_fourier f ρ b p.1 p.2.val).symm
 
-private theorem sLocalTrace_integral_dilate_unit (ξ : Hₛ) (g : Aₛ → ℂ) :
+/-- Dilation by a diagonal S-unit leaves the additive integral on the S-adeles unchanged. -/
+theorem sLocalTrace_integral_dilate_unit (ξ : Hₛ) (g : Aₛ → ℂ) :
     (∫ y, g (ξ.val.val * y) ∂νₛ) = ∫ y, g y ∂νₛ := by
   simpa [sLocalTrace_unit_norm] using sLocalTrace_integral_inv_dilate ξ.val⁻¹ g
 
-private theorem sLocalTrace_eta_affine (f : BruhatCompactSupport Iₛ) (ξ : Hₛ) (z : Aₛ) :
+/-- The translated test at a diagonal S-unit `ξ`, taken at `ξ (1 + z) - 1`, is the translated
+test at `1` taken at `z`. -/
+theorem sLocalTrace_eta_affine (f : BruhatCompactSupport Iₛ) (ξ : Hₛ) (z : Aₛ) :
     sLocalTraceEta f ξ (ξ.val.val * (1 + z) - 1) = sLocalTraceEta f 1 z := by
   have he : 1 + (ξ.val.val * (1 + z) - 1) = ξ.val.val * (1 + z) := by abel
   simp only [sLocalTraceEta, he]
@@ -4792,7 +4806,10 @@ private theorem sLocalTrace_eta_affine (f : BruhatCompactSupport Iₛ) (ξ : H�
       exact h ⟨ξ.val⁻¹ * u, by simp [Units.val_mul, hu, ← mul_assoc]⟩
     rw [Function.extend_apply' _ _ _ h', Function.extend_apply' _ _ _ h]
 
-private theorem sLocalTrace_fourier_affine (f : BruhatCompactSupport Iₛ) (ξ : Hₛ) (w : Aₛ) :
+/-- The Fourier transform of the translated test at a diagonal S-unit `ξ`, taken at `w`, is
+the Fourier transform of the translated test at `1`, taken at `ξ w`, times the character value
+`ψₛ((1 - ξ) w)`. -/
+theorem sLocalTrace_fourier_affine (f : BruhatCompactSupport Iₛ) (ξ : Hₛ) (w : Aₛ) :
     fourierₛ (sLocalTraceEta f ξ) w =
       fourierₛ (sLocalTraceEta f 1) (ξ.val.val * w) * (ψₛ ((1 - ξ.val.val) * w) : ℂ) := by
   let : BorelSpace Aₛ := sAdeleRing_borelSpace
@@ -5085,7 +5102,9 @@ private theorem sLocalTrace_archProfile_fwdDiff_bound
     rw [hpull', hcurve]
     exact hdiff.trans (hmajor _ (by positivity) (hscale R hR₀ hR))
 
-private def sLocalTrace_radii (x : Eₛ) : places → ℝ :=
+/-- The norms of the coordinates of an S-adele, one for each infinite place and each place
+of `S`. -/
+def sLocalTrace_radii (x : Eₛ) : places → ℝ :=
   Sum.elim (fun w ↦ ‖x.1 w‖) (fun v ↦ ‖x.2 v‖)
 
 private theorem sLocalTrace_radii_bound (x : Eₛ) : ‖sLocalTrace_radii x‖ ≤ ‖x‖ := by
@@ -5197,7 +5216,8 @@ private theorem sLocalTrace_log_cut_bound {R a : ℝ} (hR : 1 ≤ R) (ha : 0 ≤
   simpa [sLocalTrace_log_cut, max_eq_left (zero_le_one.trans hR), abs_of_nonneg ha] using
     sLocalTrace_log_cut_lipschitz hR a 0
 
-private theorem sLocalTrace_sqrt_difference (a b : ℂ) (u v : ℝ) (hu : 0 ≤ u)
+/-- If `‖a - b‖ ≤ u v` with `u ≥ 0`, then `‖a - b‖ ≤ √u √v (√‖a‖ + √‖b‖)`. -/
+theorem sLocalTrace_sqrt_difference (a b : ℂ) (u v : ℝ) (hu : 0 ≤ u)
     (h : ‖a - b‖ ≤ u * v) :
     ‖a - b‖ ≤ Real.sqrt u * Real.sqrt v * (Real.sqrt ‖a‖ + Real.sqrt ‖b‖) := by
   calc ‖a - b‖ = Real.sqrt ‖a - b‖ * Real.sqrt ‖a - b‖ := (Real.mul_self_sqrt (norm_nonneg _)).symm
@@ -5210,7 +5230,10 @@ private theorem sLocalTrace_sqrt_difference (a b : ℂ) (u v : ℝ) (hu : 0 ≤ 
          nlinarith [Real.sq_sqrt (norm_nonneg a), Real.sq_sqrt (norm_nonneg b),
            mul_nonneg (Real.sqrt_nonneg ‖a‖) (Real.sqrt_nonneg ‖b‖)]
 
-private theorem sLocalTrace_fourier_lipschitz {E : Type*} [NormedCommRing E]
+/-- On a normed commutative ring with a measure that is finite on compact sets, the Fourier
+transform of a continuous compactly supported function, for a continuous character, is
+Lipschitz. -/
+theorem sLocalTrace_fourier_lipschitz {E : Type*} [NormedCommRing E]
     [MeasurableSpace E] [BorelSpace E] (μ : Measure E) [IsFiniteMeasureOnCompacts μ]
     (χ : Multiplicative E →ₜ* Circle) (f : E → ℂ) (hf : Continuous f) (hs : HasCompactSupport f) :
     ∃ C ≥ 0, ∀ x y : E, ‖tamagawaFourier μ (fun t ↦ χ (Multiplicative.ofAdd t)) f x -
@@ -5542,7 +5565,8 @@ private theorem sLocalTrace_cut_translation {E : Type*} [NormedAddCommGroup E]
                    mul_nonneg (mul_nonneg hB hwi) ht]
 
 -- Properness and additivity of the S - logarithm, from Appendix A.2.4.
-private theorem sLocalTrace_log_proper : IsProperMap (sIdeleLog F S) := by
+/-- The S-logarithm of the S-ideles is a proper map. -/
+theorem sLocalTrace_log_proper : IsProperMap (sIdeleLog F S) := by
   let L (v : S) (u : (v.val.adicCompletion F)ˣ) := Real.log ‖u.val‖
   have hL (v : S) : IsProperMap (L v) := by
     let := properSpace_adicCompletion (K := F) v.val
@@ -5563,7 +5587,9 @@ private theorem sLocalTrace_log_proper : IsProperMap (sIdeleLog F S) := by
   exact Homeomorph.sumArrowHomeomorphProdArrow.symm.isProperMap.comp
     (((infiniteIdeleLog_proper F).prodMap ((IsProperMap.pi_map hL).comp
       ef.toHomeomorph.isProperMap)).comp e.toHomeomorph.isProperMap)
-private theorem sLocalTrace_log_mul (g h : Iₛ) :
+
+/-- The S-logarithm takes products of S-ideles to sums. -/
+theorem sLocalTrace_log_mul (g h : Iₛ) :
     sIdeleLog F S (g * h) = sIdeleLog F S g + sIdeleLog F S h := by
   funext v
   rcases v with w | v
@@ -5642,7 +5668,9 @@ private theorem sLocalTrace_height_summable :
   field_simp
   linarith
 
-private theorem sLocalTrace_character_nontrivial {K : Type*} [Field K] [TopologicalSpace K]
+/-- If a measure on a topological field is Tamagawa self-dual for `ψ`, then `ψ` takes a value
+other than `1`. -/
+theorem sLocalTrace_character_nontrivial {K : Type*} [Field K] [TopologicalSpace K]
     [IsTopologicalRing K] [MeasurableSpace K] [BorelSpace K] (μ : Measure K) (ψ : K → Circle)
     (h : IsTamagawaSelfDual μ ψ) : ∃ t, (ψ t : ℂ) ≠ 1 := by
   by_contra! ht
@@ -5655,7 +5683,7 @@ private theorem sLocalTrace_character_nontrivial {K : Type*} [Field K] [Topologi
 
 /-- A frequency with a large local coordinate has a small translation with a nontrivial
 character value. The constants are uniform because there are finitely many places. -/
-private theorem sLocalTrace_frequency_step :
+theorem sLocalTrace_frequency_step :
     ∃ C : ℝ, 1 ≤ C ∧ ∀ r : Eₛ, r ≠ 0 → ∃ h : Eₛ,
       ‖h‖ ≤ C / ‖r‖ ∧ 1 ≤ C * ‖(ψₛ (r * h) : ℂ) - 1‖ := by
   classical
@@ -6106,7 +6134,9 @@ private theorem sLocalTrace_frequency_decay {E : Type*} [NormedCommRing E]
 private def sLocalTrace_tail_amplitude (f : BruhatCompactSupport Iₛ) (R : ℝ) (x : Aₛ) : ℂ :=
   fourierₛ (sLocalTraceEta f 1) x * (sLocalTrace_log_cut R (modS(x)) : ℂ)
 
-private theorem sLocalTrace_modulus_invariant (ξ : Hₛ) (x : Aₛ) :
+/-- Multiplication by a diagonal S-unit leaves the S-modulus `modS(x)` of an S-adele `x`
+unchanged. -/
+theorem sLocalTrace_modulus_invariant (ξ : Hₛ) (x : Aₛ) :
     modS(ξ.val.val * x) = modS(x) := by
   have h : modS(ξ.val.val) = normS(ξ.val) := by simp [sIdeleNorm, Units.coe_prod]
   rw [sLocalTrace_unit_norm] at h

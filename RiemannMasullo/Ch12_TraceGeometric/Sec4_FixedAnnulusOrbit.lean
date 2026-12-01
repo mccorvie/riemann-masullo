@@ -55,10 +55,6 @@ private theorem sLocalTrace_sIdeleNorm_continuous : Continuous (sIdeleNorm F S) 
     ∏ v : S, ‖g.val.2 v‖₊)
   fun_prop
 
-private theorem sLocalTrace_unit_norm (ξ : Hₛ) : sIdeleNorm F S ξ.val = 1 := by
-  obtain ⟨γ, hγ, he⟩ := Subgroup.mem_map.mp ξ.property
-  exact he ▸ (sIdeleNorm_spec F S).2 hγ
-
 private theorem sLocalTrace_max_one_norm_mul_le (x y : Eₛ) :
     max 1 ‖x * y‖ ≤ max 1 ‖x‖ * max 1 ‖y‖ := by
   refine max_le ?_ ?_

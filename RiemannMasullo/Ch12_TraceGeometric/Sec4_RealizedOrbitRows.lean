@@ -40,10 +40,6 @@ attribute [local instance] instSIdeleQuotientMeasurableSpaceSec1
 
 local instance instSIdeleT2RealizedOrbitRows : T2Space Iₛ := (sIdeleGroup_description F S).2.1
 
-private theorem sLocalTrace_unit_norm (ξ : Hₛ) : sIdeleNorm F S ξ.val = 1 := by
-  obtain ⟨γ, hγ, he⟩ := Subgroup.mem_map.mp ξ.property
-  exact he ▸ (sIdeleNorm_spec F S).2 hγ
-
 /-- Auxiliary identity for Theorem 12.4.1.1, Step II, p. 517.
 The actual Fourier cutoff followed by dilation and spatial multiplication
 can be periodized in its output and paired with the input theta function
