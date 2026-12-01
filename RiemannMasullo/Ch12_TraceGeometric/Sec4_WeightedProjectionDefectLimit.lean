@@ -593,7 +593,7 @@ attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassT2Sec
 
 /-- The Tate-phase multiplier commutes with translations on Schwartz functions:
 `M(χ) (r (· - a)) = (M(χ) r)(· - a)` almost everywhere. -/
-private theorem fourierMultiplier_criticalPhase_compSub_ae (χ : PontryaginDual Jₛ)
+theorem fourierMultiplier_criticalPhase_compSub_ae (χ : PontryaginDual Jₛ)
     (U : FlatL2 ≃ₗᵢ[ℂ] FlatL2)
     (hU : ∀ v, ((𝓕 (U v) : FlatL2) : ℝ → ℂ) =ᵐ[volume]
       fun ξ ↦ star (phase(χ) ξ) * ((𝓕 v : FlatL2) : ℝ → ℂ) ξ)
@@ -622,7 +622,7 @@ private theorem fourierMultiplier_criticalPhase_compSub_ae (χ : PontryaginDual 
   rw [hx, sub_eq_add_neg]
 
 /-- The logarithm of the norm of `τ (exp x)` is `x`. -/
-private theorem logNorm_mk_expLog_defect (τ : ℝ≥0ˣ →ₜ* Iₛ)
+theorem logSIdeleQuotientNorm_mk_expLog_of_rightInverse (τ : ℝ≥0ˣ →ₜ* Iₛ)
     (hτ : RightInverse τ (sIdeleNorm F S)) (x : ℝ) :
     ℓ (QuotientGroup.mk (τ (expLog x)) : Jₛ) = x := by
   have hn := (sIdeleQuotientNorm_mk F S (τ (expLog x))).trans (hτ (expLog x))
@@ -633,17 +633,17 @@ private theorem logNorm_mk_expLog_defect (τ : ℝ≥0ˣ →ₜ* Iₛ)
   exact (positiveRealLogEquiv_apply _).symm.trans h
 
 /-- The norm of `τ (exp x)` is `exp x`. -/
-private theorem norm_mk_expLog_defect (τ : ℝ≥0ˣ →ₜ* Iₛ)
+theorem continuousSIdeleQuotientNorm_mk_expLog_of_rightInverse (τ : ℝ≥0ˣ →ₜ* Iₛ)
     (hτ : RightInverse τ (sIdeleNorm F S)) (x : ℝ) :
     (((Q) (QuotientGroup.mk (τ (expLog x)) : Jₛ)).val : ℝ) = Real.exp x := by
-  have h := logNorm_mk_expLog_defect τ hτ x
+  have h := logSIdeleQuotientNorm_mk_expLog_of_rightInverse τ hτ x
   have hpos : 0 < (((Q) (QuotientGroup.mk (τ (expLog x)) : Jₛ)).val : ℝ) :=
     NNReal.coe_pos.mpr (Units.zero_lt _)
   rw [← Real.exp_log hpos]
   congr 1
 
 /-- An almost-everywhere statement for the flat Sobolev measure holds for Lebesgue measure. -/
-private theorem ae_volume_of_ae_flatSobolev_defect {s : ℝ} {P : ℝ → Prop}
+theorem ae_volume_of_ae_intervalSobolevMeasure {s : ℝ} {P : ℝ → Prop}
     (h : ∀ᵐ x ∂νR(s), P x) : ∀ᵐ x ∂(volume : Measure ℝ), P x := by
   have hd : Measurable (intervalSobolevDensity 0 0 s) := by
     unfold intervalSobolevDensity
@@ -653,7 +653,7 @@ private theorem ae_volume_of_ae_flatSobolev_defect {s : ℝ} {P : ℝ → Prop}
       (Real.rpow_pos_of_pos (by positivity) _)) h
 
 /-- The inclusion `W(s) → W(0)` is injective. -/
-private theorem injective_inclusion_defect {s : ℝ} (Jinc : W(s) →L[ℂ] W(0))
+theorem compactIntervalSobolev_inclusion_injective {s : ℝ} (Jinc : W(s) →L[ℂ] W(0))
     (hJ : ∀ f, (Jinc f : Jₛ → ℂ) =ᵐ[ν(0)] (f : Jₛ → ℂ)) : Function.Injective Jinc := by
   intro f g hfg
   have hzero : ν(0) = μJ := by
@@ -673,7 +673,7 @@ private theorem injective_inclusion_defect {s : ℝ} (Jinc : W(s) →L[ℂ] W(0)
   exact hac.ae_eq h1
 
 /-- A compactly supported function vanishes outside a centred interval. -/
-private theorem exists_abs_bound_of_hasCompactSupport {f : ℝ → ℂ} (hf : HasCompactSupport f) :
+theorem exists_eq_zero_of_lt_abs_of_hasCompactSupport {f : ℝ → ℂ} (hf : HasCompactSupport f) :
     ∃ R, 0 ≤ R ∧ ∀ x, R < |x| → f x = 0 := by
   obtain ⟨R, hR⟩ := hf.isCompact.isBounded.subset_closedBall 0
   refine ⟨max R 0, le_max_right _ _, fun x hx ↦ image_eq_zero_of_notMem_tsupport fun hmem ↦ ?_⟩
@@ -767,10 +767,10 @@ theorem tendsto_hilbertTrace_weightedProjectionDefect_sqrtPath {s : ℝ} (hs : 0
   have huuc : ∀ j : Fin 2, HasCompactSupport (uu j) := Fin.forall_fin_two.mpr ⟨hu₁c, hu₂c⟩
   have hψc : ∀ j : Fin 2, HasCompactSupport (ψ j) :=
     Fin.forall_fin_two.mpr ⟨hψ0 ▸ hv₁c, hψ1 ▸ hkc⟩
-  obtain ⟨R₁, hR₁, hR₁z⟩ := exists_abs_bound_of_hasCompactSupport (huuc 0)
-  obtain ⟨R₂, hR₂, hR₂z⟩ := exists_abs_bound_of_hasCompactSupport (huuc 1)
-  obtain ⟨R₃, hR₃, hR₃z⟩ := exists_abs_bound_of_hasCompactSupport (hψc 0)
-  obtain ⟨R₄, hR₄, hR₄z⟩ := exists_abs_bound_of_hasCompactSupport (hψc 1)
+  obtain ⟨R₁, hR₁, hR₁z⟩ := exists_eq_zero_of_lt_abs_of_hasCompactSupport (huuc 0)
+  obtain ⟨R₂, hR₂, hR₂z⟩ := exists_eq_zero_of_lt_abs_of_hasCompactSupport (huuc 1)
+  obtain ⟨R₃, hR₃, hR₃z⟩ := exists_eq_zero_of_lt_abs_of_hasCompactSupport (hψc 0)
+  obtain ⟨R₄, hR₄, hR₄z⟩ := exists_eq_zero_of_lt_abs_of_hasCompactSupport (hψc 1)
   let Msupp : ℝ := max (max R₁ R₂) (max R₃ R₄)
   have hMsupp : 0 ≤ Msupp := le_max_of_le_left (le_max_of_le_left hR₁)
   have huuz : ∀ (j : Fin 2) (x : ℝ), Msupp < |x| → uu j x = 0 := Fin.forall_fin_two.mpr
@@ -804,7 +804,7 @@ theorem tendsto_hilbertTrace_weightedProjectionDefect_sqrtPath {s : ℝ} (hs : 0
   have hρρf (L : ℝ) (q : Jₛ) : ρ (path L) q = ρf L (ℓ q) := by
     have hNq : N (σ' (ℓ q)) = N q := by
       change (((Q) (QuotientGroup.mk (τ (expLog (ℓ q))) : Jₛ)).val : ℝ) = N q
-      rw [norm_mk_expLog_defect τ hτ]
+      rw [continuousSIdeleQuotientNorm_mk_expLog_of_rightInverse τ hτ]
       exact Real.exp_log (NNReal.coe_pos.mpr (Units.zero_lt _))
     change _ = Isolated.avgCutoff (σ (path L)) (N (σ' (ℓ q))) -
       Isolated.avgCutoff ((σ (path L)).map (Inv.inv : ℝ → ℝ)) (N (σ' (ℓ q)))
@@ -826,7 +826,7 @@ theorem tendsto_hilbertTrace_weightedProjectionDefect_sqrtPath {s : ℝ} (hs : 0
       · change ((ρ (path L) (σ' t) : ℝ) : ℂ) = 1
         rw [hone, Pi.one_apply, Complex.ofReal_one]
       · change (((Q) (σ' t)).val : ℝ) ∈ Icc (L⁻¹ + ε (path L)) (L - ε (path L))
-        rw [norm_mk_expLog_defect τ hτ]
+        rw [continuousSIdeleQuotientNorm_mk_expLog_of_rightInverse τ hτ]
         have hL0 : 0 < L := by linarith
         have hεle : ε (path L) ≤ L⁻¹ := by
           change (1 + |L|)⁻¹ ≤ L⁻¹
@@ -885,7 +885,7 @@ theorem tendsto_hilbertTrace_weightedProjectionDefect_sqrtPath {s : ℝ} (hs : 0
     by_contra hne
     have hmem : σ' t ∈ tsupport (ρ (path L)) := subset_closure (mem_support.mpr hne)
     have hle : (((Q) (σ' t)).val : ℝ) ≤ L := (hρ.support_subset hmem).2
-    rw [norm_mk_expLog_defect τ hτ] at hle
+    rw [continuousSIdeleQuotientNorm_mk_expLog_of_rightInverse τ hτ] at hle
     have hlt := Real.exp_lt_exp.mpr ht
     rw [Real.exp_log hL0] at hlt
     linarith
@@ -949,7 +949,8 @@ theorem tendsto_hilbertTrace_weightedProjectionDefect_sqrtPath {s : ℝ} (hs : 0
     simp only [Zr, ContinuousLinearMap.adjoint_comp, ContinuousLinearMap.comp_apply, hMadj,
       hR'adj, hMψ, (hTadj _ (hvan j u)).2.1]
   refine ⟨X, Y, fun j u ↦ Zc (τH j u), fun j u ↦ Zr.adjoint (ψb j u),
-    injective_inclusion_defect (Jinc L) (hJ L), (Kb L).isIdempotentElem_starProjection.eq,
+    compactIntervalSobolev_inclusion_injective (Jinc L) (hJ L),
+    (Kb L).isIdempotentElem_starProjection.eq,
     hOp.trans hFacL, fun j f ↦ adjoint_comp_l2Convolution_ae Zc (H j) (CH j) (hCH j) f,
     fun j f ↦ l2Convolution_comp_apply_ae Zr (ψ j) (ψs j) (fun x ↦ rfl) (Cψ j) (hCψ j) f,
     fun j ↦ ⟨Zc.continuous.comp (continuous_toLp_compSubConstCLM (H j)),
@@ -963,7 +964,7 @@ theorem tendsto_hilbertTrace_weightedProjectionDefect_sqrtPath {s : ℝ} (hs : 0
     let rc : 𝓢(ℝ, ℂ) := SchwartzMap.compSubConstCLM ℂ u (uu j)
     let Gc : FlatW(s) := (M(χ₀) rc).toLp 2 νR(s)
     have hGc9 : (Gc : ℝ → ℂ) =ᵐ[volume] M(χ₀) rc :=
-      ae_volume_of_ae_flatSobolev_defect (SchwartzMap.coeFn_toLp _ 2 νR(s))
+      ae_volume_of_ae_intervalSobolevMeasure (SchwartzMap.coeFn_toLp _ 2 νR(s))
     have hGc : (Gc : ℝ → ℂ) =ᵐ[volume] fun t ↦ H j (t - u) := by
       refine hGc9.trans ?_
       rw [hHu j]
@@ -1002,7 +1003,7 @@ theorem tendsto_hilbertTrace_weightedProjectionDefect_sqrtPath {s : ℝ} (hs : 0
     let φS : 𝓢(ℝ, ℂ) := hcs.toSchwartzMap hsm
     let G : FlatW(s) := (M(χ₀) φS).toLp 2 νR(s)
     have hG9 : (G : ℝ → ℂ) =ᵐ[volume] M(χ₀) φS :=
-      ae_volume_of_ae_flatSobolev_defect (SchwartzMap.coeFn_toLp _ 2 νR(s))
+      ae_volume_of_ae_intervalSobolevMeasure (SchwartzMap.coeFn_toLp _ 2 νR(s))
     have hφS : (hφ j u).toLp _ = φS.toLp 2 :=
       Lp.ext ((hφ j u).coeFn_toLp.trans (SchwartzMap.coeFn_toLp φS 2 volume).symm)
     have hG : (G : ℝ → ℂ) =ᵐ[volume] (Ur.symm ((hφ j u).toLp _) : ℝ → ℂ) := by

@@ -507,7 +507,7 @@ theorem integrableOn_Icc_of_le_integral_weight_mul_sq_norm_mul_sq_norm_translate
 
 /-- Comparison of set integrals: `∫_S f ≤ ∫_T g` when `S ⊆ T`, `0 ≤ f ≤ g` on `S`, `g ≥ 0` on
 `T` and `g` is integrable on `T`. -/
-private theorem setIntegral_le_setIntegral_of_le {S T : Set ℝ} (hS : MeasurableSet S)
+theorem setIntegral_le_setIntegral_of_subset_of_le {S T : Set ℝ} (hS : MeasurableSet S)
     (hT : MeasurableSet T) (hST : S ⊆ T) {f g : ℝ → ℝ} (hg : IntegrableOn g T)
     (hf0 : ∀ u ∈ S, 0 ≤ f u) (hfg : ∀ u ∈ S, f u ≤ g u) (hg0 : ∀ u ∈ T, 0 ≤ g u) :
     ∫ u in S, f u ≤ ∫ u in T, g u :=
@@ -518,21 +518,21 @@ private theorem setIntegral_le_setIntegral_of_le {S T : Set ℝ} (hS : Measurabl
 
 /-- Comparison of a set integral with a whole integral: `∫_S f ≤ ∫ g` when `0 ≤ f ≤ g` on `S`
 and `g ≥ 0` is integrable. -/
-private theorem setIntegral_le_integral_of_le {S : Set ℝ} (hS : MeasurableSet S) {f g : ℝ → ℝ}
-    (hg : Integrable g) (hf0 : ∀ u ∈ S, 0 ≤ f u) (hfg : ∀ u ∈ S, f u ≤ g u)
+theorem setIntegral_le_integral_of_le_of_nonneg {S : Set ℝ} (hS : MeasurableSet S)
+    {f g : ℝ → ℝ} (hg : Integrable g) (hf0 : ∀ u ∈ S, 0 ≤ f u) (hfg : ∀ u ∈ S, f u ≤ g u)
     (hg0 : ∀ u, 0 ≤ g u) : ∫ u in S, f u ≤ ∫ u, g u :=
   (integral_mono_of_nonneg (ae_restrict_of_forall_mem hS hf0) hg.integrableOn
     (ae_restrict_of_forall_mem hS hfg)).trans
     (setIntegral_le_integral hg (Eventually.of_forall hg0))
 
 /-- The integral of a nonnegative constant over `[a, b]` is at most `L c` when `b - a ≤ L`. -/
-private theorem setIntegral_Icc_const_le {a b c L : ℝ} (hc : 0 ≤ c) (hL : b - a ≤ L)
+theorem setIntegral_Icc_const_le_mul_of_sub_le {a b c L : ℝ} (hc : 0 ≤ c) (hL : b - a ≤ L)
     (hL0 : 0 ≤ L) : ∫ _ in Icc a b, c ≤ L * c := by
   rw [setIntegral_const, Real.volume_real_Icc, smul_eq_mul]
   exact mul_le_mul_of_nonneg_right (max_le hL hL0) hc
 
 /-- `x^{s/2} y^{-(s+2)/2} ≤ c^{s/2} y⁻¹` when `0 ≤ x ≤ c y`. -/
-private theorem rpow_mul_rpow_neg_le {s x y c : ℝ} (hs : 0 ≤ s) (hx : 0 ≤ x) (hy : 0 < y)
+theorem rpow_mul_rpow_neg_le_rpow_mul_inv {s x y c : ℝ} (hs : 0 ≤ s) (hx : 0 ≤ x) (hy : 0 < y)
     (hc : 0 ≤ c) (hxy : x ≤ c * y) :
     x ^ (s / 2) * y ^ (-(s + 2) / 2) ≤ c ^ (s / 2) * y⁻¹ := by
   have h1 : x ^ (s / 2) ≤ c ^ (s / 2) * y ^ (s / 2) := by
@@ -544,9 +544,8 @@ private theorem rpow_mul_rpow_neg_le {s x y c : ℝ} (hs : 0 ≤ s) (hx : 0 ≤ 
         mul_le_mul_of_nonneg_right h1 (Real.rpow_nonneg hy.le _)
     _ = c ^ (s / 2) * y⁻¹ := by rw [mul_assoc, h2]
 
-/-- If `0 ≤ X i`, `0 ≤ Y i` and `X i Y i ≤ c / N i` eventually, and `N i → ∞`, then
-`√(X i) √(Y i) → 0`. -/
-private theorem tendsto_sqrt_mul_sqrt_of_mul_le_div {ι : Type*} {l : Filter ι} {N : ι → ℝ}
+/-- If `0 ≤ X i` and `X i Y i ≤ c / N i` eventually, and `N i → ∞`, then `√(X i) √(Y i) → 0`. -/
+theorem tendsto_sqrt_mul_sqrt_of_mul_le_div {ι : Type*} {l : Filter ι} {N : ι → ℝ}
     (hN : Tendsto N l atTop) {X Y : ι → ℝ} (c : ℝ) (hX : ∀ᶠ i in l, 0 ≤ X i)
     (hXY : ∀ᶠ i in l, X i * Y i ≤ c / N i) :
     Tendsto (fun i ↦ √(X i) * √(Y i)) l (𝓝 0) := by
@@ -577,17 +576,19 @@ private theorem edgeRegion_mul_le {s : ℝ} (hs : 0 ≤ s) {C₁ Cr N : ℝ} (hC
   have hBc0 : 0 ≤ C₁ * (1 + 4 * N ^ 2) ^ (s / 2) := by positivity
   have hBr0 : 0 ≤ Cr * (1 + N ^ 2 / 4) ^ (-(s + 2) / 2) := by positivity
   have hX : ∫ u in S, col u ≤ 2 * √N * (C₁ * (1 + 4 * N ^ 2) ^ (s / 2)) := by
-    refine (setIntegral_le_setIntegral_of_le hSm measurableSet_Icc hS
+    refine (setIntegral_le_setIntegral_of_subset_of_le hSm measurableSet_Icc hS
       (integrableOn_const measure_Icc_lt_top.ne) (fun u hu ↦ (hcol u hu).1) (fun u hu ↦ ?_)
-      (fun _ _ ↦ hBc0)).trans (setIntegral_Icc_const_le hBc0 (by linarith) (by positivity))
+      (fun _ _ ↦ hBc0)).trans
+        (setIntegral_Icc_const_le_mul_of_sub_le hBc0 (by linarith) (by positivity))
     obtain ⟨h1, h2⟩ := hS hu
     have hu2 : u ^ 2 ≤ 4 * N ^ 2 := by nlinarith
     exact (hcol u hu).2.trans (mul_le_mul_of_nonneg_left
       (Real.rpow_le_rpow (by positivity) (by linarith) (by positivity)) hC₁)
   have hY : ∫ u in S, row u ≤ 2 * √N * (Cr * (1 + N ^ 2 / 4) ^ (-(s + 2) / 2)) := by
-    refine (setIntegral_le_setIntegral_of_le hSm measurableSet_Icc hS
+    refine (setIntegral_le_setIntegral_of_subset_of_le hSm measurableSet_Icc hS
       (integrableOn_const measure_Icc_lt_top.ne) (fun u hu ↦ (hrow u hu).1) (fun u hu ↦ ?_)
-      (fun _ _ ↦ hBr0)).trans (setIntegral_Icc_const_le hBr0 (by linarith) (by positivity))
+      (fun _ _ ↦ hBr0)).trans
+        (setIntegral_Icc_const_le_mul_of_sub_le hBr0 (by linarith) (by positivity))
     obtain ⟨h1, h2⟩ := hS hu
     have hu2 : N ^ 2 / 4 ≤ u ^ 2 := by nlinarith
     exact (hrow u hu).2.trans (mul_le_mul_of_nonneg_left
@@ -604,7 +605,8 @@ private theorem edgeRegion_mul_le {s : ℝ} (hs : 0 ≤ s) {C₁ Cr N : ℝ} (hC
           ((1 + 4 * N ^ 2) ^ (s / 2) * (1 + N ^ 2 / 4) ^ (-(s + 2) / 2)) := by ring
     _ ≤ 4 * (√N * √N) * C₁ * Cr * (16 ^ (s / 2) * (1 + N ^ 2 / 4)⁻¹) :=
         mul_le_mul_of_nonneg_left
-          (rpow_mul_rpow_neg_le hs (by positivity) (by positivity) (by norm_num) (by linarith))
+          (rpow_mul_rpow_neg_le_rpow_mul_inv hs (by positivity) (by positivity) (by norm_num)
+            (by linarith))
           (by positivity)
     _ ≤ 4 * (√N * √N) * C₁ * Cr * (16 ^ (s / 2) * (4 / N ^ 2)) :=
         mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hinv (by positivity))
@@ -642,8 +644,8 @@ private theorem upperRegion_mul_le {s : ℝ} (hs : 0 ≤ s) {C₃ Cr N : ℝ} (h
       (integrable_inv_one_add_sq.comp_sub_right N).const_mul _
     calc ∫ u in S, col u
         ≤ ∫ u, C₃ * (1 + N ^ 2) ^ (s / 2) * N * (N ^ 2)⁻¹ * (1 + (u - N) ^ 2)⁻¹ :=
-          setIntegral_le_integral_of_le hSm hg (fun u hu ↦ (hcol u hu).1) (fun u hu ↦ ?_)
-            (fun u ↦ by positivity)
+          setIntegral_le_integral_of_le_of_nonneg hSm hg (fun u hu ↦ (hcol u hu).1)
+            (fun u hu ↦ ?_) (fun u ↦ by positivity)
       _ = _ := by
           rw [integral_const_mul, integral_sub_right_eq_self (fun u : ℝ ↦ (1 + u ^ 2)⁻¹) N,
             integral_univ_inv_one_add_sq]
@@ -665,8 +667,8 @@ private theorem upperRegion_mul_le {s : ℝ} (hs : 0 ≤ s) {C₃ Cr N : ℝ} (h
     have hg : Integrable fun u : ℝ ↦ Cr * ((1 + N ^ 2) ^ (s / 2))⁻¹ * (1 + u ^ 2)⁻¹ :=
       integrable_inv_one_add_sq.const_mul _
     calc ∫ u in S, row u ≤ ∫ u, Cr * ((1 + N ^ 2) ^ (s / 2))⁻¹ * (1 + u ^ 2)⁻¹ :=
-          setIntegral_le_integral_of_le hSm hg (fun u hu ↦ (hrow u hu).1) (fun u hu ↦ ?_)
-            (fun u ↦ by positivity)
+          setIntegral_le_integral_of_le_of_nonneg hSm hg (fun u hu ↦ (hrow u hu).1)
+            (fun u hu ↦ ?_) (fun u ↦ by positivity)
       _ = _ := by rw [integral_const_mul, integral_univ_inv_one_add_sq]
     have hu' : N + √N ≤ u := hS hu
     have hu2 : N ^ 2 ≤ u ^ 2 := by nlinarith
@@ -749,9 +751,9 @@ private theorem plateauRegion_mul_le {s : ℝ} (hs : 0 ≤ s) {C₂ Cr M N : ℝ
     linarith
   have hX : ∫ u in S, col u ≤
       2 * N * (C₂ * (2 ^ k₀ * (N ^ 2) ^ k₀) * (2 * (N ^ (2 * k₀ + 3))⁻¹)) := by
-    refine (setIntegral_le_setIntegral_of_le hSm measurableSet_Icc hS
+    refine (setIntegral_le_setIntegral_of_subset_of_le hSm measurableSet_Icc hS
       (integrableOn_const measure_Icc_lt_top.ne) (fun u hu ↦ (hcol u hu).1) (fun u hu ↦ ?_)
-      (fun _ _ ↦ hBc0)).trans (setIntegral_Icc_const_le hBc0 hlen (by positivity))
+      (fun _ _ ↦ hBc0)).trans (setIntegral_Icc_const_le_mul_of_sub_le hBc0 hlen (by positivity))
     obtain ⟨hu1, hd1, hd2⟩ := plateauRegion_bounds hN (hS hu)
     have hA := hpow _ hd1
     have hB := hpow _ hd2
@@ -762,10 +764,10 @@ private theorem plateauRegion_mul_le {s : ℝ} (hs : 0 ≤ s) {C₂ Cr M N : ℝ
     refine (hcol u hu).2.trans (mul_le_mul (mul_le_mul_of_nonneg_left (hw u hu1) hC₂)
       (by linarith) (by positivity) (by positivity))
   have hY : ∫ u in S, row u ≤ 2 * N * Cr :=
-    (setIntegral_le_setIntegral_of_le hSm measurableSet_Icc hS
+    (setIntegral_le_setIntegral_of_subset_of_le hSm measurableSet_Icc hS
       (integrableOn_const measure_Icc_lt_top.ne) (fun u hu ↦ (hrow u hu).1)
       (fun u hu ↦ (hrow u hu).2) (fun _ _ ↦ hCr)).trans
-      (setIntegral_Icc_const_le hCr hlen (by positivity))
+      (setIntegral_Icc_const_le_mul_of_sub_le hCr hlen (by positivity))
   have hY0 : 0 ≤ ∫ u in S, row u := setIntegral_nonneg hSm fun u hu ↦ (hrow u hu).1
   calc (∫ u in S, col u) * (∫ u in S, row u)
       ≤ (2 * N * (C₂ * (2 ^ k₀ * (N ^ 2) ^ k₀) * (2 * (N ^ (2 * k₀ + 3))⁻¹))) *
@@ -795,8 +797,8 @@ private theorem lowerRegion_mul_le {s : ℝ} (hs : 0 ≤ s) {A Cr M N : ℝ} (hA
       (integrableOn_const measure_Icc_lt_top.ne).integrable_indicator measurableSet_Icc
     calc ∫ u in S, row u ≤ ∫ u, (Icc (-(N / 2) - M) (-(N / 2) + M + 1)).indicator
           (fun _ ↦ Cr * (1 + N ^ 2 / 16) ^ (-(s + 2) / 2)) u :=
-          setIntegral_le_integral_of_le hSm hg (fun u hu ↦ (hrow u hu).1) (fun u hu ↦ ?_)
-            (fun u ↦ indicator_nonneg (fun _ _ ↦ hc) u)
+          setIntegral_le_integral_of_le_of_nonneg hSm hg (fun u hu ↦ (hrow u hu).1)
+            (fun u hu ↦ ?_) (fun u ↦ indicator_nonneg (fun _ _ ↦ hc) u)
       _ = _ := by
           rw [integral_indicator_const _ measurableSet_Icc,
             Real.volume_real_Icc_of_le (by linarith), smul_eq_mul]
@@ -822,7 +824,8 @@ private theorem lowerRegion_mul_le {s : ℝ} (hs : 0 ≤ s) {A Cr M N : ℝ} (hA
           ((1 + N ^ 2) ^ (s / 2) * (1 + N ^ 2 / 16) ^ (-(s + 2) / 2)) := by ring
     _ ≤ A * N * (2 * M + 1) * Cr * (16 ^ (s / 2) * (1 + N ^ 2 / 16)⁻¹) :=
         mul_le_mul_of_nonneg_left
-          (rpow_mul_rpow_neg_le hs (by positivity) (by positivity) (by norm_num) (by linarith))
+          (rpow_mul_rpow_neg_le_rpow_mul_inv hs (by positivity) (by positivity) (by norm_num)
+            (by linarith))
           (by positivity)
     _ ≤ A * N * (2 * M + 1) * Cr * (16 ^ (s / 2) * (16 / N ^ 2)) :=
         mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hinv (by positivity))
