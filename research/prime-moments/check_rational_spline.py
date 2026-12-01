@@ -92,7 +92,30 @@ def product_moment(s):
     a = mp_fraction(A)
     polynomial = s*s * (s-mp.mpf("0.5")) * (s-1)**2
     return polynomial * a**(-ORDER*s) * mp.fprod(
-        mp.expm1((s+j)*mp.log(a)) / (s+j) for j in range(1, ORDER+1))
+        (mp.expm1((s+j)*mp.log(a)) / (s+j) if s+j else mp.log(a))
+        for j in range(1, ORDER+1))
+
+
+def check_real_place(pieces):
+    mp.mp.dps = 85
+    n = 7
+    d = mp.mpf(1) / n
+    terms = []
+    for left, right, coefficients in zip(KNOTS, KNOTS[1:], pieces):
+        lo, hi = mp_fraction(left), mp_fraction(right)
+        # Integrals of u^j/(u^2 - d^2) on this spline interval.
+        integrals = [
+            mp.log((hi-d)*(lo+d)/((hi+d)*(lo-d))) / (2*d),
+            mp.log((hi**2-d**2)/(lo**2-d**2)) / 2,
+        ]
+        for j in range(2, ORDER+2):
+            integrals.append((hi**(j-1)-lo**(j-1))/(j-1) + d**2*integrals[j-2])
+        terms.extend(mp_fraction(coefficients[k]) * integrals[k+1] for k in range(1, ORDER+1))
+    direct = mp.fsum(terms) / mp.sqrt(n)
+    series = mp.fsum(d**(2*j) * product_moment(mp.mpf(-2*j)) for j in range(1, 72)) / mp.sqrt(n)
+    rel = abs(direct/series-1)
+    assert direct < 0 and rel < mp.mpf("1e-53")
+    print("real-place term at n=7", mp.nstr(direct, 12), "relative error", mp.nstr(rel, 4))
 
 
 def check_residue(pieces):
@@ -115,4 +138,5 @@ if __name__ == "__main__":
     check_knots(pieces)
     check_moments(pieces)
     print("16 knots match through order 8; five exact Mellin checks passed")
+    check_real_place(pieces)
     check_residue(pieces)

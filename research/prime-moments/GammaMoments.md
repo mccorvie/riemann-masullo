@@ -86,6 +86,12 @@ $$
 $$
 Here $C_H$ is independent of $b,N$. This supplies a geometric rate $b\log(1/(1-A_b/b))$ tending to $1/2$, whereas (8) asks for a rate tending to zero. [Mossinghoff, Trudgian and Yang, *Explicit zero-free regions for the Riemann zeta-function*, Theorem 1.1](https://doi.org/10.1007/s40993-023-00498-y)
 
+### Excursions in every long block at fixed $b$
+
+For $q_b>1$ there is a block length depending only on the detector and $b$ such that every sufficiently late block of that length contains both signs of $q_b^{-N}\Pi_{N,b}$ bounded away from zero. To see this, normalize every spectral multiplier by $q_b$, writing the resulting real sequence $M_k=\sum_i a_i\lambda_i^k$ with $|\lambda_i|\le1$ and $\sum_i|a_i|<\infty$. Write $C_u=\sum_{\lambda_i=u}a_i$ for $|u|=1$. On the nearest cluster $C_1=0$ and some $C_u\ne0$ since the phases are distinct and nonreal or different from one. For $b_{N,j}=2^{-N}\binom Nj$, the rotated binomial block average $\sum_{j=0}^Nb_{N,j}\bar u^{m+j}M_{m+j}$ tends to $C_u$ uniformly in all starts $m$. In fact the multiplier on a row with $z=\bar u\lambda_i$ is $z^m((1+z)/2)^N$. Off $z=1$ it tends uniformly to zero in $m$ and is bounded by one. Dominated convergence proves the claim. The [Lean lemma](BinomialPhase.lean) checks this limit for arbitrary start sequences and absolutely summable rows.
+
+Take $v=\overline{C_u}/|C_u|$. The weights $b_{N,j}(1\pm\Re(v\bar u^{m+j}))$ are nonnegative and have mass tending uniformly to one because $u\ne1$. Their weighted sums of $M_{m+j}$ tend uniformly to $\pm|C_u|$. A sufficiently large fixed $N$ therefore forces a sample of each sign throughout every block. The arithmetic sequence differs from $-M_k$ by an error tending to zero after normalization. This statement fixes $b$; it does not assert a common block length as $b$ increases.
+
 ## Check from the absolutely convergent Euler product
 
 For $\Re s>1$ write $Q(s)=\sum_p(\log p)p^{-s}$ and $L(s)=-\zeta'(s)/\zeta(s)$. In that half-plane $L(s)=\sum_{k\ge1}Q(ks)$. Substitution of $u=\log p-y$ and $B<\log2$ give the exact Laplace transform of the translated first-prime row,

@@ -45,6 +45,12 @@ $$
 $$
 The sum is over distinct zero sites with their multiplicities. The positive-support explicit formula gives $A_n+R_n+W_n=-\sum_\rho m_\rho n^{\rho-1/2}M(\rho)$. In the real-place integral substitute $u=e^t/n$ into the density $e^{-t/2}/(1-e^{-2t})$. At every prime sample $p^{-j/2}f_n(j\log p)=n^{-1/2}K(p^j/n)$. Smooth compact mollification extends the formula to this spline. For each fixed $n$, the mollified profiles remain supported above zero, their transforms gain a uniformly bounded factor on the zero strip, and the zero sum is absolutely convergent by the following estimate. [Signed explicit formula, equation (8)](https://github.com/phi9t/riemann-masullo/blob/5fbc9db7849ae98a8d3f9375857cb226cdfc50ff/research/signed-comparison/SignedComparison.md)
 
+The real-place term has a definite sign for this detector. Since $na^{-15}>1$, its geometric expansion and $M(0)=0$ give
+$$
+ W_n=n^{-1/2}\sum_{j\ge1}n^{-2j}M(-2j)<0,\qquad W_n=O_K(n^{-5/2}).
+$$
+Every real box quotient in (2) is positive, including its removable value $\log a$, while $Q(-2j)<0$. The size estimate follows by subtracting the constant from the integrand and using its uniformly bounded denominator for $n\ge2$.
+
 Write $\rho=\beta+i\gamma$. For $|\gamma|\ge1$, the factors in (2) give $|a^{\rho+j}-1|<3$, $|\rho+j|\ge|\gamma|$, and $|Q(\rho)|\le 2^{5/2}|\gamma|^5$. Thus $|M(\rho)|\le2^{5/2}3^{15}|\gamma|^{-10}$. The paired Hadamard product of the even function $z\mapsto\xi(1/2+z)$ gives
 $$
  \sum_\rho \frac{m_\rho}{4+\gamma^2}
@@ -67,4 +73,4 @@ Differentiating the compact prime weight and applying Chebyshev gives $A'_x=O_K(
 
 The same test also satisfies the [prescribed-window conclusion](WindowOscillation.md). If $a_*=\Re\rho-1/2>0$ for any zero, every sufficiently large $X$ has integers of each sign between $\lfloor Xe^{-L}\rfloor$ and $\lfloor Xe^L\rfloor$, $L=\tfrac12\log(1+\log X)$, with $|A_n|\ge c_{\rho,K}n^{a_*}$. The proof there applies to the absolutely summable coefficients $m_\rho M(\rho)$ and the bounded real-place and prime-power corrections. The derivative bound above transfers the real cutoff to its integer part with an $O_K(n^{-1/2})$ error.
 
-The [reproducible check](check_rational_spline.py) verifies knot matching and the three vanished moments by exact arithmetic, and tests the signed Mellin residue at a zeta zero with high precision.
+The [reproducible check](check_rational_spline.py) verifies knot matching and the three vanished moments by exact arithmetic, and tests the real-place sign and the signed Mellin residue at a zeta zero with high precision.
