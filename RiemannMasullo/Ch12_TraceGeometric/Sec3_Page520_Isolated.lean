@@ -270,177 +270,10 @@ end FilterComparison
 
 section Copies
 
-/-- A norm section gives a basepoint choice whose lifts are trivial on the section, and every
-character trivial on the section is the lift of its restriction.
-Copy of the private `exteriorZeros_basepoint` of `Ch12_TraceGeometric/Sec5`. -/
-private theorem page520_basepoint (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F)) :
-    ∃ χ : PontryaginDual C₁ → PontryaginDual C𝔽, IsSpectralBasepointChoice χ ∧
-      (∀ ω t, χ ω (τ t) = 1) ∧
-      ∀ ψ : PontryaginDual C𝔽, (∀ t, ψ (τ t) = 1) → χ (ψ.comp restriction) = ψ := by
-  let n : C𝔽 →ₜ* ℝ≥0ˣ := ⟨ideleClassNorm F, (isProperMap_ideleClassNorm F).continuous⟩
-  let P : C𝔽 →ₜ* C𝔽 := ContinuousMonoidHom.id C𝔽 / τ.comp n
-  have hP (x : C𝔽) : P x ∈ (ideleClassNorm F).ker := by
-    change ideleClassNorm F (x / τ (ideleClassNorm F x)) = 1
-    rw [map_div, hτ, div_self']
-  let r : C𝔽 →ₜ* C₁ := ⟨P.toMonoidHom.codRestrict _ hP, P.continuous.subtype_mk _⟩
-  have hr (x : C𝔽) : (r x : C𝔽) = x / τ (ideleClassNorm F x) := rfl
-  refine ⟨fun ω ↦ ω.comp r, fun ω ↦ ?_, fun ω t ↦ ?_, fun ψ hψ ↦ ?_⟩
-  · ext x : 1
-    change ω (r (x : C𝔽)) = ω x
-    apply congrArg ω
-    apply Subtype.ext
-    rw [hr, show ideleClassNorm F (x : C𝔽) = 1 from x.property, map_one, div_one]
-  · change ω (r (τ t)) = 1
-    have : r (τ t) = 1 := Subtype.ext (by rw [hr, hτ, div_self']; rfl)
-    rw [this, map_one]
-  · ext x : 1
-    change ψ (r x : C𝔽) = ψ x
-    rw [hr, map_div, hψ, div_one]
-
-/-- The order of a continued completed Hecke L-function is finite everywhere.
-Copy of the private `exteriorZeros_order_ne_top` of `Ch12_TraceGeometric/Sec5`. -/
-private theorem page520_order_ne_top (χ : PontryaginDual C𝔽) (z : ℂ) : order(χ, z) ≠ ⊤ := by
-  obtain ⟨hL, heq⟩ := continuedCompletedHeckeL_spec χ
-  have hfinite : order(χ, (2 : ℂ)) ≠ ⊤ := by
-    intro h
-    have hp : 0 < order(χ, (2 : ℂ)) := by rw [h]; exact WithTop.coe_lt_top (0 : ℤ)
-    have := completedHeckeL_continuation_zeros χ _ hL heq (by norm_num : 0 < (2 : ℂ).re) hp
-    norm_num at this
-  exact hL.meromorphicOn.meromorphicOrderAt_ne_top_of_isPreconnected
-    isPreconnected_univ (mem_univ _) (mem_univ z) hfinite
-
-/-- The divisor of a continued completed Hecke L-function is its order.
-Copy of the private `exteriorZeros_ord_eq` of `Ch12_TraceGeometric/Sec5`. -/
-private theorem page520_ord_eq (χ : PontryaginDual C𝔽) (z : ℂ) :
-    ord(χ, z) = (order(χ, z)).untop₀ :=
-  MeromorphicOn.divisor_apply (continuedCompletedHeckeL_spec χ).1.meromorphicOn (mem_univ z)
-
-/-- A zero in the sense of the divisor is a zero in the sense of the order.
-Copy of the private `exteriorZeros_ord_pos_iff` of `Ch12_TraceGeometric/Sec5`. -/
-private theorem page520_ord_pos_iff (χ : PontryaginDual C𝔽) (z : ℂ) :
-    0 < ord(χ, z) ↔ 0 < order(χ, z) := by
-  rw [page520_ord_eq]
-  obtain ⟨k, hk⟩ := WithTop.ne_top_iff_exists.mp (page520_order_ne_top χ z)
-  rw [← hk, WithTop.untop₀_coe]
-  exact_mod_cast Iff.rfl
-
-/-- The lifted characters and their zeros are countable, so some width in (0, α] has no zero on
-either edge of its strip.
-Copy of the private `exteriorZeros_exists_width` of `Ch12_TraceGeometric/Sec5`. -/
-private theorem page520_exists_width (χ : PontryaginDual C₁ → PontryaginDual C𝔽) {α : ℝ}
-    (hα : 0 < α) :
-    ∃ β, 0 < β ∧ β ≤ α ∧ ∀ ω (z : ℂ), 0 < order(χ ω, z) → |z.re - 1 / 2| ≠ β := by
-  have hK := IsModulation.isCompact_ker (m := m𝔽) hm𝔽
-  let : CompactSpace C₁ := isCompact_iff_compactSpace.mp hK
-  let : LocallyCompactSpace C₁ := hK.isClosed.locallyCompactSpace
-  let : SecondCountableTopology C₁ := Topology.IsInducing.subtypeVal.secondCountableTopology
-  let : SecondCountableTopology Circle :=
-    inferInstanceAs (SecondCountableTopology (Metric.sphere (0 : ℂ) 1))
-  let : SecondCountableTopology (PontryaginDual C₁) :=
-    (ContinuousMonoidHom.isEmbedding_toContinuousMap C₁ Circle).secondCountableTopology
-  let : Countable (PontryaginDual C₁) := countable_of_Lindelof_of_discrete
-  let zeros (ω : PontryaginDual C₁) := {z : ℂ | 0 < order(χ ω, z)}
-  have hc (ω) : (zeros ω).Countable := by
-    obtain ⟨hL, _⟩ := continuedCompletedHeckeL_spec (χ ω)
-    have hd : (zeros ω)ᶜ ∈ codiscrete ℂ := by
-      filter_upwards
-        [hL.meromorphicOn.codiscreteWithin_setOfPred_meromorphicOrderAt_eq_zero_or_top] with z hz'
-      rcases hz'.2 with h | h
-      · simp [zeros, h]
-      · exact (page520_order_ne_top (χ ω) z h).elim
-    let : DiscreteTopology (zeros ω) := isDiscrete_iff_discreteTopology.mp
-      (compl_mem_codiscrete_iff.mp hd).2
-    exact Set.countable_coe_iff.mp countable_of_Lindelof_of_discrete
-  let S := ⋃ ω, (fun z : ℂ ↦ |z.re - 1 / 2|) '' zeros ω
-  have hS : S.Countable := countable_iUnion fun ω ↦ (hc ω).image _
-  obtain ⟨β, hβI, hβS⟩ : (Ioo 0 α \ S).Nonempty := by
-    apply MeasureTheory.nonempty_of_measure_ne_zero (μ := MeasureTheory.volume)
-    rw [MeasureTheory.measure_sdiff_null (hS.measure_zero _)]
-    simp [Real.volume_Ioo, hα]
-  exact ⟨β, hβI.1, hβI.2.le, fun ω z hz h ↦ hβS (mem_iUnion.mpr ⟨ω, z, hz, h⟩)⟩
-
-/-- With both edges free of zeros, the closed-strip sum of (12.5.1.4) for the lifts of a norm
-section is the sum over the zeros in the open strip, indexed as in `exteriorZeros`.
-Copy of the private `exteriorZeros_hasSum_interior` of `Ch12_TraceGeometric/Sec5`. -/
-private theorem page520_hasSum_interior (τ : ℝ≥0ˣ →ₜ* C𝔽)
-    (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (hχ : IsSpectralBasepointChoice χ)
-    (hχτ : ∀ ω t, χ ω (τ t) = 1)
-    (hlift : ∀ ψ : PontryaginDual C𝔽, (∀ t, ψ (τ t) = 1) → χ (ψ.comp restriction) = ψ)
-    {β : ℝ} (s : ℝ) (hedge : ∀ ω (z : ℂ), 0 < order(χ ω, z) → |z.re - 1 / 2| ≠ β)
-    (φ : BruhatCompactSupport C𝔽) {T : ℂ}
-    (h : HasSum (fun z : {z : PontryaginDual C₁ × ℝ × ℝ // z.2.1 ∈ Icc (-β) β ∧
-        0 < order(χ z.1, ((1 / 2 + z.2.1 : ℝ) : ℂ) + (z.2.2 : ℂ) * Complex.I)} ↦
-      ((spectralStripMultiplicity β s z.val.2.1
-        (order(χ z.val.1, ((1 / 2 + z.val.2.1 : ℝ) : ℂ) + (z.val.2.2 : ℂ) * Complex.I)).untop₀.toNat
-          : ℕ) : ℂ) *
-        M(φ, twist(χ z.val.1, (z.val.2.1 : ℂ) + (z.val.2.2 : ℂ) * Complex.I))) T) :
-    HasSum (fun z : interiorZeros(τ, β) ↦ zeroTerm(φ, z)) T := by
-  let Z := {z : PontryaginDual C₁ × ℝ × ℝ // z.2.1 ∈ Icc (-β) β ∧
-    0 < order(χ z.1, ((1 / 2 + z.2.1 : ℝ) : ℂ) + (z.2.2 : ℂ) * Complex.I)}
-  have hre (σ t : ℝ) : ((((1 / 2 + σ : ℝ) : ℂ) + (t : ℂ) * Complex.I).re - 1 / 2) = σ := by
-    simp
-  have hin (z : Z) : |z.val.2.1| < β := by
-    have h1 := hedge _ _ z.property.2
-    rw [hre] at h1
-    exact lt_of_le_of_ne (abs_le.mpr z.property.1) h1
-  let e : Z → interiorZeros(τ, β) := fun z ↦
-    ⟨(⟨χ z.val.1, hχτ z.val.1⟩, ((1 / 2 + z.val.2.1 : ℝ) : ℂ) + (z.val.2.2 : ℂ) * Complex.I),
-      (page520_ord_pos_iff _ _).mpr z.property.2, by rw [hre]; exact hin z⟩
-  have he : Bijective e := by
-    constructor
-    · intro z z' hzz
-      have h1 := congrArg (fun y : interiorZeros(τ, β) ↦ y.val.1.val) hzz
-      have h2 : ((1 / 2 + z.val.2.1 : ℝ) : ℂ) + (z.val.2.2 : ℂ) * Complex.I =
-          ((1 / 2 + z'.val.2.1 : ℝ) : ℂ) + (z'.val.2.2 : ℂ) * Complex.I :=
-        congrArg (fun y : interiorZeros(τ, β) ↦ y.val.2) hzz
-      have hω : z.val.1 = z'.val.1 := by
-        rw [← hχ z.val.1, ← hχ z'.val.1]
-        exact congrArg (fun ψ : PontryaginDual C𝔽 ↦ ψ.comp restriction) h1
-      have hr : z.val.2.1 = z'.val.2.1 := by simpa using congrArg Complex.re h2
-      have hi : z.val.2.2 = z'.val.2.2 := by simpa using congrArg Complex.im h2
-      exact Subtype.ext (Prod.ext hω (Prod.ext hr hi))
-    · rintro ⟨⟨ψ, ρ⟩, hpos, hlt⟩
-      have hψ := hlift ψ.val ψ.property
-      have hρ : (((1 / 2 + (ρ.re - 1 / 2) : ℝ) : ℂ) + (ρ.im : ℂ) * Complex.I) = ρ := by
-        apply Complex.ext <;> simp
-      refine ⟨⟨(ψ.val.comp restriction, ρ.re - 1 / 2, ρ.im),
-        ⟨⟨by linarith [(abs_lt.mp hlt).1], by linarith [(abs_lt.mp hlt).2]⟩, ?_⟩⟩, ?_⟩
-      · change 0 < order(χ (ψ.val.comp restriction), _)
-        rw [hψ, hρ]
-        exact (page520_ord_pos_iff _ _).mp hpos
-      · apply Subtype.ext
-        change ((⟨χ (ψ.val.comp restriction), _⟩ :
-          {χ : PontryaginDual C𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1}), _) = (ψ, ρ)
-        exact Prod.ext (Subtype.ext hψ) hρ
-  have hterm (z : Z) : zeroTerm(φ, e z) =
-      ((spectralStripMultiplicity β s z.val.2.1
-        (order(χ z.val.1, ((1 / 2 + z.val.2.1 : ℝ) : ℂ) + (z.val.2.2 : ℂ) * Complex.I)).untop₀.toNat
-          : ℕ) : ℂ) *
-        M(φ, twist(χ z.val.1, (z.val.2.1 : ℂ) + (z.val.2.2 : ℂ) * Complex.I)) := by
-    have hpt : ((1 / 2 + z.val.2.1 : ℝ) : ℂ) + (z.val.2.2 : ℂ) * Complex.I - 1 / 2 =
-        (z.val.2.1 : ℂ) + (z.val.2.2 : ℂ) * Complex.I := by
-      push_cast; ring
-    have hord : ((ord(χ z.val.1, ((1 / 2 + z.val.2.1 : ℝ) : ℂ) + (z.val.2.2 : ℂ) * Complex.I)
-        : ℤ) : ℂ) = ((spectralStripMultiplicity β s z.val.2.1
-          (order(χ z.val.1,
-            ((1 / 2 + z.val.2.1 : ℝ) : ℂ) + (z.val.2.2 : ℂ) * Complex.I)).untop₀.toNat
-            : ℕ) : ℂ) := by
-      rw [spectralStripMultiplicity_interior (abs_lt.mp (hin z)) s, page520_ord_eq]
-      have hpos := z.property.2
-      obtain ⟨k, hk⟩ := WithTop.ne_top_iff_exists.mp (page520_order_ne_top (χ z.val.1)
-        (((1 / 2 + z.val.2.1 : ℝ) : ℂ) + (z.val.2.2 : ℂ) * Complex.I))
-      rw [← hk] at hpos ⊢
-      rw [WithTop.untop₀_coe]
-      have hk0 : 0 ≤ k := WithTop.coe_le_coe.mp hpos.le
-      rw [show ((k.toNat : ℕ) : ℂ) = ((k.toNat : ℤ) : ℂ) from rfl, Int.toNat_of_nonneg hk0]
-    exact congrArg₂ (· * ·) hord (congrArg (fun c ↦ M(φ, twist(χ z.val.1, c))) hpt)
-  have h' : HasSum (fun z : Z ↦ zeroTerm(φ, e z)) T := by
-    rw [funext hterm]
-    exact h
-  exact ((Equiv.ofBijective e he).hasSum_iff).mp h'
-
 /-- Two sums with the same value over a set and a subset leave a sum of zero over the rest.
-Copy of the private `exteriorZeros_hasSum_diff` of `Ch12_TraceGeometric/Sec5`. -/
+Copy of the private `exteriorZeros_hasSum_diff` of `Ch12_TraceGeometric/Sec5`. It is kept as a
+copy, and that lemma is left private, because the open #7862 rewrites it (as a corollary of a new
+`exteriorZeros_hasSum_sub`); making it public in place would conflict with that rewrite. -/
 private theorem page520_hasSum_diff {X : Type*} (G : X → ℂ) (A I E : Set X)
     (hE : ∀ p, p ∈ E ↔ p ∈ A ∧ p ∉ I) (hIA : I ⊆ A) {T : ℂ}
     (hA : HasSum (fun z : A ↦ G z) T) (hI : HasSum (fun z : I ↦ G z) T) :
@@ -461,22 +294,6 @@ private theorem page520_hasSum_diff {X : Type*} (G : X → ℂ) (A I E : Set X)
           Set.indicator_of_notMem (fun h ↦ ha ((hE p).mp h).1)]
   rw [h, ← sub_self T]
   exact hA.sub hI
-
-/-- At a width whose edges carry no zeros of the characters trivial on a norm section, the strip
-trace is the sum over the zeros in the open strip (`spectralStripConvolution_trace`).
-Copy of the private `exteriorZeros_hasSum_stripTrace` of `Ch12_TraceGeometric/Sec5`. -/
-private theorem page520_hasSum_stripTrace (τ : ℝ≥0ˣ →ₜ* C𝔽)
-    (hτ : RightInverse τ (ideleClassNorm F)) {β s : ℝ} (hβ : 0 < β) (hs : 1 < s)
-    (hedge : ∀ χ : PontryaginDual C𝔽, (∀ t, χ (τ t) = 1) →
-      ∀ z : ℂ, 0 < ord(χ, z) → |z.re - 1 / 2| ≠ β)
-    (φ : BruhatCompactSupport C𝔽) (T : nuclearEndomorphisms stripQuot(hβ.le, hs))
-    (hT : T.val = stripConv(hβ.le, hs, φ)) :
-    HasSum (fun z : interiorZeros(τ, β) ↦ zeroTerm(φ, z)) (hilbertTrace T) := by
-  obtain ⟨χ, hχ, hχτ, hlift⟩ := page520_basepoint τ hτ
-  have ht := (spectralStripConvolution_trace (F := F) (1 / 2) χ hχ hβ.le hs φ T hT).2
-  exact page520_hasSum_interior τ χ hχ hχτ hlift s
-    (fun ω z hz ↦ hedge (χ ω) (hχτ ω) z ((page520_ord_pos_iff _ _).mpr hz)) φ ht
-
 
 end Copies
 
@@ -656,16 +473,6 @@ local notation "polar(" S ", " f ")" =>
     ∫ g : (SAdeleRing F S)ˣ, (f : BruhatCompactSupport (SAdeleRing F S)ˣ).val g / rootS(S, g)
       ∂(sMultiplicativeTamagawaMeasure F S))
 
-/-- The local tests of a test are unique, so the local terms do not depend on their choice.
-Copy of the private `exteriorZeros_localTerms_congr` of `Ch12_TraceGeometric/Sec5`. -/
-private theorem page520_localTerms_congr (φ : BruhatCompactSupport C𝔽)
-    {a a' : archTest} {b b' : finiteTest} (ha : archRestricts(φ, a)) (hb : finiteRestricts(φ, b))
-    (ha' : archRestricts(φ, a')) (hb' : finiteRestricts(φ, b')) :
-    localTerms(φ, a, b) = localTerms(φ, a', b') := by
-  have h1 : a = a' := funext fun w ↦ Subtype.ext (funext fun u ↦ (ha w u).trans (ha' w u).symm)
-  have h2 : b = b' := funext fun v ↦ Subtype.ext (funext fun u ↦ (hb v u).trans (hb' v u).symm)
-  rw [h1, h2]
-
 /-- The normalized summed sharp masses, minus the two local polar moments, tend to minus the
 local terms of Theorem B.4.4.7. This is the part of the proof of
 `sLocalTraceSharpMass_tendsto_globalDiagonal_of_half_le` (`Sec5_SharpOrbitalDiagonal`) that does
@@ -766,7 +573,8 @@ theorem page520ComparisonStep_iff_stripTrace {φ : BruhatCompactSupport C𝔽}
     have hcut : page520SLocalCut d = -localTerms(φ, a, b) := tendsto_nhds_unique hC hlim
     have hS : page520SLocalCut d = -hilbertTrace T :=
       h₂.trans (page520_integral_eq_neg_trace φ hφ hβ d.hs d.hK d.U d.hU d.hBorel T hT)
-    exact (neg_injective (hS.symm.trans hcut)).trans (page520_localTerms_congr φ ha hb ha' hb')
+    exact (neg_injective (hS.symm.trans hcut)).trans
+      (exteriorZeros_localTerms_congr φ ha hb ha' hb')
   · intro htr
     let T₀ : nuclearEndomorphisms stripQuot(hβ.le, hs₁(d.hs)) :=
       ⟨_, spectralStripConvolution_nuclear_of_projectiveKernel hβ.le hs₁(d.hs) φ d.hK⟩
@@ -798,7 +606,7 @@ theorem page520ComparisonStep_iff (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInv
       ⟨_, spectralStripConvolution_nuclear_of_projectiveKernel hβ.le hs₁(d.hs) φ d.hK⟩
     obtain ⟨a, b, ha, hb, -, hall⟩ := traceFormula_of_half_le τ hτ φ (le_refl (1 / 2 : ℝ))
     have hint : HasSum (fun z : interiorZeros(τ, β) ↦ zeroTerm(φ, z)) (localTerms(φ, a, b)) :=
-      (htr a b ha hb T₀ rfl) ▸ page520_hasSum_stripTrace τ hτ hβ hs₁(d.hs) hedge φ T₀ rfl
+      (htr a b ha hb T₀ rfl) ▸ exteriorZeros_hasSum_stripTrace τ hτ hβ hs₁(d.hs) hedge φ T₀ rfl
     have hempty : IsEmpty exteriorZeros(τ, 1 / 2) :=
       (hasSum_exteriorZeros_iff_isEmpty τ hτ (1 / 2)).mp fun φ' _ ↦
         traceFormula_exteriorZeros_of_half_le τ φ' le_rfl
@@ -815,8 +623,8 @@ theorem page520ComparisonStep_iff (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInv
       (fun p hp ↦ ⟨hp.1, hhalf p hp.1⟩) hall hint
   · intro hext a b ha hb T hT
     obtain ⟨a', b', ha', hb', -, hI⟩ := traceFormula_of_exteriorZeros τ hτ φ β hext
-    exact ((page520_hasSum_stripTrace τ hτ hβ hs₁(d.hs) hedge φ T hT).unique hI).trans
-      (page520_localTerms_congr φ ha' hb' ha hb)
+    exact ((exteriorZeros_hasSum_stripTrace τ hτ hβ hs₁(d.hs) hedge φ T hT).unique hI).trans
+      (exteriorZeros_localTerms_congr φ ha' hb' ha hb)
 
 /-- Paper: Theorem 12.5.1.1, pp. 519–520. Fix a norm section `τ` and a half-width `α > 0`. If for
 every test vanishing on the norm-one classes and every half-width `β ∈ (0, α]` some choices
@@ -835,11 +643,11 @@ theorem traceFormula_exteriorZeros_of_page520 (τ : ℝ≥0ˣ →ₜ* C𝔽)
         Page520ShellStep d ∧ Page520LocalStep d ∧ Page520ComparisonStep d)
     (φ : BruhatCompactSupport C𝔽) :
     HasSum (fun z : exteriorZeros(τ, α) ↦ zeroTerm(φ, z)) 0 := by
-  obtain ⟨χ, -, -, hlift⟩ := page520_basepoint τ hτ
-  obtain ⟨β, hβ, hβα, hedge⟩ := page520_exists_width χ hα
+  obtain ⟨χ, -, -, hlift⟩ := exteriorZeros_basepoint τ hτ
+  obtain ⟨β, hβ, hβα, hedge⟩ := exteriorZeros_exists_width χ hα
   have hedge' : ∀ ψ : PontryaginDual C𝔽, (∀ t, ψ (τ t) = 1) →
       ∀ z : ℂ, 0 < ord(ψ, z) → |z.re - 1 / 2| ≠ β := fun ψ hψ z hz ↦
-    hedge (ψ.comp restriction) z (by rw [hlift ψ hψ]; exact (page520_ord_pos_iff _ _).mp hz)
+    hedge (ψ.comp restriction) z (by rw [hlift ψ hψ]; exact (exteriorZeros_ord_pos_iff _ _).mp hz)
   have hE := isEmpty_exteriorZeros_of_hasSum τ hτ β fun φ' hφ' ↦ by
     obtain ⟨d, h₂, h₄, h₃⟩ := h φ' hφ' hβ hβα
     exact (page520ComparisonStep_iff τ hτ hφ' d h₂ h₄ hedge').mp h₃
