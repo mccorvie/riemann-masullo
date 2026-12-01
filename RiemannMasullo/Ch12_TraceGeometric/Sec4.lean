@@ -13,6 +13,7 @@ public import RiemannMasullo.AppB_AnalyticNT.Sec4b
 public import RiemannMasullo.Ch06_LocalGlobal.Sec1
 import RiemannMasullo.Ch12_TraceGeometric.Sec4_ArchimedeanProfile
 import RiemannMasullo.Ch12_TraceGeometric.Sec4_FiniteTranslation
+import RiemannMasullo.Ch12_TraceGeometric.Sec4_LogPhaseTranslation
 import RiemannMasullo.ForMathlib.Analysis.Fourier.IteratedTranslation
 import RiemannMasullo.Ch12_TraceGeometric.Sec4_OrbitUnfolding
 import RiemannMasullo.Ch04_PeriodicSchauderBases.Sec5
@@ -25,6 +26,7 @@ import RiemannMasullo.ForMathlib.Algebra.Module.ZLattice.Summable
 import RiemannMasullo.ForMathlib.Analysis.Fourier.Translation
 import Mathlib.Analysis.Normed.Group.Tannery
 import Mathlib.Analysis.SpecialFunctions.Exponential
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 import Mathlib.Topology.Algebra.IsOpenUnits
 import RiemannMasullo.ForMathlib.Analysis.Distribution.SchwartzSpace.WeightedIntegral
 import RiemannMasullo.ForMathlib.MeasureTheory.Measure.Count
@@ -6080,25 +6082,69 @@ theorem sLocalTrace_radialProfile_fourier_decay_arch
   rw [hI] at h
   exact h
 
-private theorem sLocalTrace_frequency_decay {E : Type*} [NormedCommRing E]
+/-- A linear small-time estimate and square-root Fourier decay give quarter-power
+height decay with a square-root time factor. -/
+private theorem real_le_centered_sqrt_height_decay {z x M L B : ℝ}
+    (hx : 0 ≤ x) (hM : 1 ≤ M) (hL : 0 ≤ L) (hB : 0 ≤ B)
+    (hLinear : z ≤ L * x) (hFrequency : z ≤ B * (1 + Real.sqrt x) * (Real.sqrt M)⁻¹) :
+    z ≤ (L + 2 * B) * Real.sqrt x * M ^ (-(1 / 4 : ℝ)) := by
+  let y := Real.sqrt x
+  let a := Real.sqrt (Real.sqrt M)
+  have hy : 0 ≤ y := Real.sqrt_nonneg x
+  have hM₀ : 0 ≤ M := zero_le_one.trans hM
+  have hsqrt : 1 ≤ Real.sqrt M := by simpa using Real.sqrt_le_sqrt hM
+  have ha : 1 ≤ a := by simpa only [Real.sqrt_one] using Real.sqrt_le_sqrt hsqrt
+  have ha₀ : 0 < a := zero_lt_one.trans_le ha
+  have hinv : 0 ≤ a⁻¹ := inv_nonneg.mpr ha₀.le
+  have hPower : a⁻¹ = M ^ (-(1 / 4 : ℝ)) := by
+    dsimp [a]
+    rw [Real.sqrt_eq_rpow, Real.sqrt_eq_rpow, ← Real.rpow_mul hM₀, Real.rpow_neg hM₀]
+    norm_num
+  rw [← hPower]
+  change z ≤ (L + 2 * B) * y * a⁻¹
+  by_cases h : y * a ≤ 1
+  · have hy' : y ≤ a⁻¹ := by rwa [← one_div, le_div_iff₀ ha₀]
+    calc
+      z ≤ L * x := hLinear
+      _ = L * y * y := by rw [mul_assoc, Real.mul_self_sqrt hx]
+      _ ≤ L * y * a⁻¹ := mul_le_mul_of_nonneg_left hy' (mul_nonneg hL hy)
+      _ ≤ _ := mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right
+        (le_add_of_nonneg_right (by positivity)) hy) hinv
+  · have hy' : a⁻¹ ≤ y := by
+      rw [← one_div, div_le_iff₀ ha₀]
+      exact (lt_of_not_ge h).le
+    have haInv : a⁻¹ ≤ 1 := inv_le_one_of_one_le₀ ha
+    have hSqrtInv : (Real.sqrt M)⁻¹ = a⁻¹ * a⁻¹ := by
+      have he : a ^ 2 = Real.sqrt M := Real.sq_sqrt (Real.sqrt_nonneg M)
+      rw [← he, ← inv_pow, pow_two]
+    calc
+      z ≤ B * (1 + y) * (Real.sqrt M)⁻¹ := hFrequency
+      _ = B * (a⁻¹ + y * a⁻¹) * a⁻¹ := by rw [hSqrtInv]; ring
+      _ ≤ B * (y + y) * a⁻¹ := mul_le_mul_of_nonneg_right
+        (mul_le_mul_of_nonneg_left (add_le_add hy' (by
+          simpa only [mul_one] using mul_le_mul_of_nonneg_left haInv hy)) hB) hinv
+      _ = (2 * B) * y * a⁻¹ := by ring
+      _ ≤ _ := mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right
+        (le_add_of_nonneg_left hL) hy) hinv
+
+private theorem sLocalTrace_frequency_decay_one {E : Type*} [NormedCommRing E]
     [MeasurableSpace E] [BorelSpace E] (μ : Measure E) [μ.IsAddLeftInvariant]
     (χ : Multiplicative E →ₜ* Circle)
     (C : ℝ) (hC : 1 ≤ C)
     (hs : ∀ r : E, r ≠ 0 → ∃ h : E, ‖h‖ ≤ C / ‖r‖ ∧
       1 ≤ C * ‖(χ (Multiplicative.ofAdd (r * h)) : ℂ) - 1‖)
-    (k : ℝ → E → ℂ) (A : ℝ) (hA : 0 ≤ A)
-    (hk : ∀ R : ℝ, 1 ≤ R → Integrable (k R) μ ∧ (∫ x, ‖k R x‖ ∂μ) ≤ A ∧
-      ∀ h : E, ‖h‖ ≤ 1 → (∫ x, ‖k R (x + h) - k R x‖ ∂μ) ≤ A * Real.sqrt ‖h‖) :
-    ∃ B ≥ 0, ∀ R : ℝ, 1 ≤ R → ∀ r : E,
-      ‖∫ x, k R x * (χ (Multiplicative.ofAdd (x * r)) : ℂ) ∂μ‖ ≤
-        B * (Real.sqrt (max 1 ‖r + 1‖))⁻¹ := by
+    (k : E → ℂ) (A : ℝ) (hA : 0 ≤ A)
+    (hi : Integrable k μ) (hb : (∫ x, ‖k x‖ ∂μ) ≤ A)
+    (hd : ∀ h : E, ‖h‖ ≤ 1 → (∫ x, ‖k (x + h) - k x‖ ∂μ) ≤ A * Real.sqrt ‖h‖)
+    (r : E) :
+    ‖∫ x, k x * (χ (Multiplicative.ofAdd (x * r)) : ℂ) ∂μ‖ ≤
+      (A * Real.sqrt (1 + C + ‖(1 : E)‖) + C * A * Real.sqrt (C * (1 + ‖(1 : E)‖))) *
+        (Real.sqrt (max 1 ‖r + 1‖))⁻¹ := by
   have hC0 : 0 < C := zero_lt_one.trans_le hC
   let B := A * Real.sqrt (1 + C + ‖(1 : E)‖) + C * A * Real.sqrt (C * (1 + ‖(1 : E)‖))
-  refine ⟨B, by dsimp [B]; positivity, fun R hR r ↦ ?_⟩
-  let I := ∫ x, k R x * (χ (Multiplicative.ofAdd (x * r)) : ℂ) ∂μ
+  let I := ∫ x, k x * (χ (Multiplicative.ofAdd (x * r)) : ℂ) ∂μ
   let M := max 1 ‖r + 1‖
   have hM : 0 < M := zero_lt_one.trans_le (le_max_left _ _)
-  obtain ⟨hi, hb, hd⟩ := hk R hR
   change ‖I‖ ≤ B * (Real.sqrt M)⁻¹
   rw [← div_eq_mul_inv, le_div_iff₀ (Real.sqrt_pos.mpr hM)]
   by_cases hr : ‖r‖ ≤ C
@@ -6111,7 +6157,7 @@ private theorem sLocalTrace_frequency_decay {E : Type*} [NormedCommRing E]
   · have hr0 : 0 < ‖r‖ := hC0.trans (lt_of_not_ge hr)
     obtain ⟨h, hsmall, hphase⟩ := hs r (norm_pos_iff.mp hr0)
     have hh : ‖h‖ ≤ 1 := hsmall.trans ((div_le_one hr0).mpr (le_of_not_ge hr))
-    have hosc := (fourierIntegral_circleCharacter_translation_bound μ χ (k R) hi r h).trans (hd h hh)
+    have hosc := (fourierIntegral_circleCharacter_translation_bound μ χ k hi r h).trans (hd h hh)
     have hmain : ‖I‖ ≤ C * A * Real.sqrt ‖h‖ := by
       have hm := mul_le_mul_of_nonneg_left hphase (norm_nonneg I)
       have hm' := mul_le_mul_of_nonneg_left hosc hC0.le
@@ -6131,6 +6177,244 @@ private theorem sLocalTrace_frequency_decay {E : Type*} [NormedCommRing E]
          _ ≤ C * A * Real.sqrt (C * (1 + ‖(1 : E)‖)) := by gcongr
          _ ≤ B := le_add_of_nonneg_left (by positivity)
 
+private theorem sLocalTrace_frequency_decay {E : Type*} [NormedCommRing E]
+    [MeasurableSpace E] [BorelSpace E] (μ : Measure E) [μ.IsAddLeftInvariant]
+    (χ : Multiplicative E →ₜ* Circle)
+    (C : ℝ) (hC : 1 ≤ C)
+    (hs : ∀ r : E, r ≠ 0 → ∃ h : E, ‖h‖ ≤ C / ‖r‖ ∧
+      1 ≤ C * ‖(χ (Multiplicative.ofAdd (r * h)) : ℂ) - 1‖)
+    (k : ℝ → E → ℂ) (A : ℝ) (hA : 0 ≤ A)
+    (hk : ∀ R : ℝ, 1 ≤ R → Integrable (k R) μ ∧ (∫ x, ‖k R x‖ ∂μ) ≤ A ∧
+      ∀ h : E, ‖h‖ ≤ 1 → (∫ x, ‖k R (x + h) - k R x‖ ∂μ) ≤ A * Real.sqrt ‖h‖) :
+    ∃ B ≥ 0, ∀ R : ℝ, 1 ≤ R → ∀ r : E,
+      ‖∫ x, k R x * (χ (Multiplicative.ofAdd (x * r)) : ℂ) ∂μ‖ ≤
+        B * (Real.sqrt (max 1 ‖r + 1‖))⁻¹ := by
+  have hC₀ : 0 ≤ C := zero_le_one.trans hC
+  let B := A * Real.sqrt (1 + C + ‖(1 : E)‖) + C * A * Real.sqrt (C * (1 + ‖(1 : E)‖))
+  refine ⟨B, by dsimp [B]; positivity, fun R hR r ↦ ?_⟩
+  obtain ⟨hi, hb, hd⟩ := hk R hR
+  exact sLocalTrace_frequency_decay_one μ χ C hC hs (k R) A hA hi hb hd r
+
+/-- A uniformly bounded square-root translation modulus, together with a linear
+small-time bound, gives square-root time and inverse quarter-power height decay. -/
+private theorem sLocalTrace_frequency_decay_sqrt_time {E : Type*} [NormedCommRing E]
+    [MeasurableSpace E] [BorelSpace E] (μ : Measure E) [μ.IsAddLeftInvariant]
+    (χ : Multiplicative E →ₜ* Circle)
+    (C : ℝ) (hC : 1 ≤ C)
+    (hs : ∀ r : E, r ≠ 0 → ∃ h : E, ‖h‖ ≤ C / ‖r‖ ∧
+      1 ≤ C * ‖(χ (Multiplicative.ofAdd (r * h)) : ℂ) - 1‖)
+    (k : ℝ → E → ℂ) {L A : ℝ} (hL : 0 ≤ L) (hA : 0 ≤ A)
+    (hk : ∀ t : ℝ, Integrable (k t) μ ∧ (∫ x, ‖k t x‖ ∂μ) ≤ L * |t| ∧
+      (∫ x, ‖k t x‖ ∂μ) ≤ A * (1 + Real.sqrt |t|) ∧
+      ∀ h : E, ‖h‖ ≤ 1 →
+        (∫ x, ‖k t (x + h) - k t x‖ ∂μ) ≤ A * (1 + Real.sqrt |t|) * Real.sqrt ‖h‖) :
+    ∃ B ≥ 0, ∀ (t : ℝ) (r : E),
+      ‖∫ x, k t x * (χ (Multiplicative.ofAdd (x * r)) : ℂ) ∂μ‖ ≤
+        B * Real.sqrt |t| * (max 1 ‖r + 1‖) ^ (-(1 / 4 : ℝ)) := by
+  have hC₀ : 0 ≤ C := zero_le_one.trans hC
+  let B := A * Real.sqrt (1 + C + ‖(1 : E)‖) + C * A * Real.sqrt (C * (1 + ‖(1 : E)‖))
+  have hB : 0 ≤ B := by dsimp [B]; positivity
+  refine ⟨L + 2 * B, by positivity, fun t r ↦ ?_⟩
+  obtain ⟨hi, hKLinear, hKMass, hDifference⟩ := hk t
+  let I := ∫ x, k t x * (χ (Multiplicative.ofAdd (x * r)) : ℂ) ∂μ
+  have hLin : ‖I‖ ≤ L * |t| := (norm_integral_le_of_norm_le hi.norm
+    (ae_of_all _ fun x ↦ by simp only [norm_mul, Circle.norm_coe, mul_one, le_refl])).trans hKLinear
+  let At := A * (1 + Real.sqrt |t|)
+  have hAt : 0 ≤ At := by dsimp [At]; positivity
+  have hFx := sLocalTrace_frequency_decay_one μ χ C hC hs (k t) At hAt hi hKMass hDifference r
+  have hF : ‖I‖ ≤ B * (1 + Real.sqrt |t|) * (Real.sqrt (max 1 ‖r + 1‖))⁻¹ := by
+    refine hFx.trans_eq ?_
+    dsimp [At, B]
+    ring
+  exact real_le_centered_sqrt_height_decay (abs_nonneg _) (le_max_left _ _) hL hB hLin hF
+
+private theorem weight_mul_inv_sqrt_le (P : ℝ) (hP : 0 ≤ P) {N : ℝ} (hN : 0 < N) :
+    P * (Real.sqrt N)⁻¹ ≤ N ^ (-(3 / 4 : ℝ)) + P ^ 3 := by
+  have hroot : (Real.sqrt N)⁻¹ = N ^ (-(1 / 2 : ℝ)) := by
+    rw [Real.sqrt_eq_rpow, Real.rpow_neg hN.le]
+  rw [hroot]
+  rcases le_total P (N ^ (-(1 / 4 : ℝ))) with h | h
+  · calc
+      _ ≤ N ^ (-(1 / 4 : ℝ)) * N ^ (-(1 / 2 : ℝ)) :=
+        mul_le_mul_of_nonneg_right h (Real.rpow_nonneg hN.le _)
+      _ = N ^ (-(3 / 4 : ℝ)) := by rw [← Real.rpow_add hN]; norm_num
+      _ ≤ _ := le_add_of_nonneg_right (pow_nonneg hP _)
+  · have hs : N ^ (-(1 / 2 : ℝ)) = (N ^ (-(1 / 4 : ℝ))) ^ (2 : ℕ) := by
+      rw [← Real.rpow_natCast, ← Real.rpow_mul hN.le]
+      norm_num
+    calc
+      _ ≤ P * P ^ 2 := by
+        rw [hs]
+        exact mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (Real.rpow_nonneg hN.le _) h 2) hP
+      _ = P ^ 3 := by ring
+      _ ≤ _ := le_add_of_nonneg_left (Real.rpow_nonneg hN.le _)
+
+/-- A polynomially weighted negative half-moment follows from an unweighted
+negative three-quarter moment and a polynomial moment. -/
+private theorem integrable_weight_mul_inv_sqrt_mul_of_moments {X : Type*} [MeasurableSpace X]
+    (μ : Measure X) (P N A : X → ℝ) (hP : Measurable P) (hN : Measurable N) (hA : Measurable A)
+    (hP₀ : ∀ x, 0 ≤ P x) (hN₀ : ∀ᵐ x ∂μ, 0 < N x) (hA₀ : ∀ x, 0 ≤ A x)
+    (hneg : Integrable (fun x ↦ N x ^ (-(3 / 4 : ℝ)) * A x) μ)
+    (hpoly : Integrable (fun x ↦ P x ^ 3 * A x) μ) :
+    Integrable (fun x ↦ P x * (Real.sqrt (N x))⁻¹ * A x) μ := by
+  apply (hneg.add hpoly).mono'
+    (((hP.mul (Real.continuous_sqrt.measurable.comp hN).inv).mul hA).aestronglyMeasurable)
+  filter_upwards [hN₀] with x hx
+  change ‖P x * (Real.sqrt (N x))⁻¹ * A x‖ ≤ N x ^ (-(3 / 4 : ℝ)) * A x + P x ^ 3 * A x
+  rw [Real.norm_of_nonneg (mul_nonneg (mul_nonneg (hP₀ x) (inv_nonneg.mpr (Real.sqrt_nonneg _))) (hA₀ x))]
+  simpa only [add_mul] using mul_le_mul_of_nonneg_right (weight_mul_inv_sqrt_le (P x) (hP₀ x) hx) (hA₀ x)
+
+/-- The negative additive modulus moment is the positive Tate moment after changing the
+Tamagawa density. -/
+private theorem sLocalTrace_negative_modulus_moment (g : SchwartzBruhat (Multiplicative Aₛ))
+    {q : ℝ} (hq : q < 1) :
+    Integrable (fun x : Aₛ ↦ modS(x) ^ (-q) * ‖g (Multiplicative.ofAdd x)‖) νₛ := by
+  let : BorelSpace Aₛ := sAdeleRing_borelSpace
+  let circleToComplex : Circle →ₜ* ℂ := ⟨Circle.coeHom, continuous_subtype_val⟩
+  let c := quasiCharacterNormTwist (sIdeleQuotientNorm F S)
+    (isProperMap_sIdeleQuotientNorm F S).continuous
+    (circleToComplex.comp (1 : PontryaginDual Jₛ)) (((1 - q : ℝ) : ℂ))
+  have hs : 0 < (1 - q : ℝ) := sub_pos.mpr hq
+  have hz := sLocalIdelicZetaIntegral_integrable g c
+    ⟨1, ((1 - q : ℝ) : ℂ), by simpa using hs, rfl⟩
+  let N (x : Aₛ) := modS(x)
+  let w (x : Aₛ) : ℂ := (N x ^ (-q) : ℝ) * g (Multiplicative.ofAdd x)
+  have hN : Continuous N :=
+    (continuous_finsetProd _ fun v _ ↦
+      (((continuous_apply v).comp continuous_fst).norm.pow _)).mul
+      (continuous_finsetProd _ fun v _ ↦ ((continuous_apply v).comp continuous_snd).norm)
+  have hNp (x : Aₛ) : 0 ≤ N x := by dsimp [N]; positivity
+  have hw : Measurable w := (Complex.measurable_ofReal.comp
+    (hN.measurable.pow_const _)).mul ((schwartzBruhat_continuous g).comp continuous_ofAdd).measurable
+  have hwi : Integrable w νₛ := by
+    apply ((sLocalTrace_integrals_idelic_additive_density w hw).1).mpr
+    refine (hz.const_mul ((sLocalTraceMeasureFactor (F := F) S : ℂ)⁻¹)).congr ?_
+    refine ae_of_all _ fun y ↦ ?_
+    have hn : N y.val = normS(y) := by simp [N, sIdeleNorm, Units.coe_prod]
+    have hy : 0 < normS(y) := NNReal.coe_pos.mpr (Units.zero_lt (sIdeleNorm F S y))
+    have hcy : c (QuotientGroup.mk y) = (normS(y) ^ (1 - q) : ℝ) := by
+      change ((1 : PontryaginDual Jₛ) (QuotientGroup.mk y) : ℂ) *
+        (((sIdeleQuotientNorm F S (QuotientGroup.mk y)).val : ℝ) : ℂ) ^
+          ((1 - q : ℝ) : ℂ) = _
+      rw [sIdeleQuotientNorm_mk, Complex.ofReal_cpow hy.le]
+      simp
+    change (sLocalTraceMeasureFactor (F := F) S : ℂ)⁻¹ *
+      (g (Multiplicative.ofAdd y.val) * c (QuotientGroup.mk y)) = _
+    rw [hcy]
+    dsimp only [w]
+    rw [hn, sub_eq_add_neg, Real.rpow_add hy, Real.rpow_one, Complex.ofReal_mul]
+    ring
+  refine hwi.norm.congr (ae_of_all _ fun x ↦ ?_)
+  change ‖w x‖ = _
+  rw [show w x = (N x ^ (-q) : ℝ) * g (Multiplicative.ofAdd x) from rfl, norm_mul,
+    Complex.norm_real, Real.norm_of_nonneg (Real.rpow_nonneg (hNp x) _)]
+
+set_option maxHeartbeats 850000 in
+/-- The centered logarithmic phase of the base orbital amplitude has a
+square-root time bound with an inverse quarter-power Fourier height. -/
+public theorem sLocalTrace_centeredOrbit_coefficient_bound (f : BruhatCompactSupport Iₛ) :
+    ∃ B ≥ 0, ∀ (t : ℝ) (r : Eₛ),
+      ‖∫ x : Eₛ, (fourierₛ (sLocalTraceEta f 1) x *
+        (Complex.exp (Complex.I * ((t * Real.log (modS(x)) : ℝ) : ℂ)) - 1)) *
+        (ψₛ (x * r) : ℂ) ∂νₛ‖ ≤
+        B * Real.sqrt |t| * (max 1 ‖r + 1‖) ^ (-(1 / 4 : ℝ)) := by
+  let : BorelSpace Eₛ := sAdeleRing_borelSpace
+  let : (νₛ).IsAddHaarMeasure := sLocalTrace_additiveHaar
+  let χ : Multiplicative Eₛ →ₜ* Circle :=
+    (sAdditiveTamagawaMeasure_selfDual F S).choose (Multiplicative.ofAdd (1 : Aₛ))
+  have hχ (x : Eₛ) : χ (Multiplicative.ofAdd x) = ψₛ x := by
+    exact ((sAdditiveTamagawaMeasure_selfDual F S).choose_spec.1 1 x).trans
+      (congrArg ψₛ (one_mul _))
+  have he : (fun x : Eₛ ↦ χ (Multiplicative.ofAdd x)) = ψₛ := funext hχ
+  obtain ⟨η, hη⟩ := SLocalTraceEta.eta_test f (1 : Hₛ)
+  let s := sAdeleSchwartzFourier η
+  let g (x : Eₛ) := fourierₛ (sLocalTraceEta f 1) x
+  have hg (x : Eₛ) : g x = testAt(s,x) := by
+    change _ = fourierₛ (fun y ↦ η (Multiplicative.ofAdd y)) x
+    rw [funext hη]
+  have hgc : Continuous g :=
+    ((schwartzBruhat_continuous s).comp continuous_ofAdd).congr fun x ↦ (hg x).symm
+  have hgci : Integrable g νₛ := sLocalTraceEta_fourier_integrable f 1
+  have hc : Continuous (sLocalTraceEta f 1 : Eₛ → ℂ) :=
+    ((schwartzBruhat_continuous η).comp continuous_ofAdd).congr hη
+  obtain ⟨K, hK, hLip⟩ := sLocalTrace_fourier_lipschitz (E := Eₛ) νₛ χ _
+    hc (SLocalTraceEta.eta_compact f 1)
+  rw [he] at hLip
+  let N (x : Eₛ) : ℝ := modS(x)
+  have hNm : Measurable N :=
+    ((continuous_finsetProd _ fun w _ ↦ (((continuous_apply w).comp continuous_fst).norm.pow _)).mul
+      (continuous_finsetProd _ fun v _ ↦ ((continuous_apply v).comp continuous_snd).norm)).measurable
+  have hN : ∀ᵐ x ∂νₛ, 0 < N x := by
+    filter_upwards [measure_eq_zero_iff_ae_notMem.mp (sLocalTrace_nonunits_null (F := F) (S := S))]
+      with x hx
+    obtain ⟨y, rfl⟩ := not_not.mp hx
+    have hy : N y.val = normS(y) := by simp [N, sIdeleNorm, Units.coe_prod]
+    rw [hy]
+    exact NNReal.coe_pos.mpr (Units.zero_lt _)
+  have hroot : Integrable (fun x : Eₛ ↦ Real.sqrt ‖g x‖) νₛ := by
+    have hW := sLocalTrace_weighted_moment s 0
+    simp only [pow_zero, one_mul, ← hg] at hW
+    exact hW.mono' (Real.continuous_sqrt.comp hgc.norm).aestronglyMeasurable
+      (ae_of_all _ fun x ↦ by
+        rw [Real.norm_of_nonneg (Real.sqrt_nonneg _)]
+        exact le_add_of_nonneg_right (norm_nonneg _))
+  obtain ⟨d, C, hC, hmod⟩ := sLocalTrace_modulus_translation_bound (F := F) (S := S)
+  let P (x : Eₛ) : ℝ := (1 + ‖x‖) ^ d
+  have hP : Measurable P := ((continuous_const.add continuous_norm).pow d).measurable
+  have hP₀ (x : Eₛ) : 0 ≤ P x := by dsimp [P]; positivity
+  have hneg : Integrable (fun x : Eₛ ↦ N x ^ (-(3 / 4 : ℝ)) * ‖g x‖) νₛ := by
+    simp_rw [hg]
+    exact sLocalTrace_negative_modulus_moment s (q := 3 / 4) (by norm_num)
+  have hpoly : Integrable (fun x : Eₛ ↦ P x ^ 3 * ‖g x‖) νₛ := by
+    have hW := sLocalTrace_weighted_moment s (d * 3)
+    simp only [← hg, pow_mul] at hW
+    refine hW.mono' ((hP.pow_const 3).mul hgc.norm.measurable).aestronglyMeasurable
+      (ae_of_all _ fun x ↦ ?_)
+    rw [Real.norm_of_nonneg (mul_nonneg (pow_nonneg (hP₀ x) _) (norm_nonneg _))]
+    exact mul_le_mul_of_nonneg_left (le_add_of_nonneg_left (Real.sqrt_nonneg _))
+      (pow_nonneg (hP₀ x) _)
+  have hMoment : Integrable (fun x : Eₛ ↦ P x / Real.sqrt (N x) * ‖g x‖) νₛ := by
+    simp only [div_eq_mul_inv]
+    exact integrable_weight_mul_inv_sqrt_mul_of_moments (X := Eₛ) νₛ P N (fun x ↦ ‖g x‖)
+      hP hNm hgc.norm.measurable hP₀ hN (fun _ ↦ norm_nonneg _) hneg hpoly
+  let μ : Measure Eₛ := νₛ
+  let : MeasurableAdd Eₛ := ⟨fun h ↦ (continuous_const.add continuous_id).measurable,
+    fun h ↦ (continuous_id.add continuous_const).measurable⟩
+  have hLeft : μ.IsAddLeftInvariant := show (νₛ).IsAddLeftInvariant from inferInstance
+  let : μ.IsAddRightInvariant :=
+    ⟨fun h ↦ by simpa only [add_comm] using hLeft.map_add_left_eq_self h⟩
+  have hMod (h : Eₛ) (hh : ‖h‖ ≤ 1) : ∀ᵐ x ∂μ,
+      |N (x + h) - N x| ≤ C * (1 + ‖x‖)^d * ‖h‖ :=
+    ae_of_all _ fun x ↦ (hmod x h hh).2
+  obtain ⟨A, hA, hTrans⟩ := exists_centeredLogPhase_L1_translation_bound (E := Eₛ) μ d
+    (N := N) hNm hN hC hMod (g := g) hgc hK hLip hgci hroot hMoment
+  let k (t : ℝ) (x : Eₛ) := g x * (Complex.exp (Complex.I * ((t * Real.log (N x) : ℝ) : ℂ)) - 1)
+  let Λ (x : Eₛ) := |Real.log (N x)| * ‖g x‖
+  have hΛ₀ (x : Eₛ) : 0 ≤ Λ x := mul_nonneg (abs_nonneg _) (norm_nonneg _)
+  have hΛ : Integrable Λ νₛ := by
+    refine (sLocalTrace_fourier_log_integrable f (1 : Hₛ)).norm.congr (ae_of_all _ fun x ↦ ?_)
+    change ‖g x * ((Real.log (N x) : ℝ) : ℂ)‖ = Λ x
+    rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, mul_comm]
+  let L : ℝ := ∫ x, Λ x ∂νₛ
+  have hL : 0 ≤ L := integral_nonneg hΛ₀
+  have hLib (t : ℝ) (x : Eₛ) : ‖k t x‖ ≤ |t| * Λ x := by
+    calc
+      ‖k t x‖ ≤ ‖g x‖ * |t * Real.log (N x)| := by
+        dsimp only [k]
+        rw [norm_mul, ← Real.norm_eq_abs]
+        exact mul_le_mul_of_nonneg_left Real.norm_exp_I_mul_ofReal_sub_one_le (norm_nonneg _)
+      _ = |t| * Λ x := by dsimp [Λ]; rw [abs_mul]; ring
+  obtain ⟨D, hD, hs⟩ := sLocalTrace_frequency_step (F := F) (S := S)
+  simp_rw [← hχ] at hs ⊢
+  refine sLocalTrace_frequency_decay_sqrt_time (E := Eₛ) νₛ χ D hD hs k hL hA ?_
+  intro t
+  obtain ⟨hki, hMass, hDifference⟩ := hTrans t
+  refine ⟨hki, ?_, hMass.trans ?_, hDifference⟩
+  · calc
+      _ ≤ ∫ x, |t| * Λ x ∂νₛ := integral_mono hki.norm (hΛ.const_mul _) (hLib t)
+      _ = L * |t| := by rw [integral_const_mul, mul_comm]
+  · exact le_mul_of_one_le_right hA (le_add_of_nonneg_right (Real.sqrt_nonneg _))
+
 private def sLocalTrace_tail_amplitude (f : BruhatCompactSupport Iₛ) (R : ℝ) (x : Aₛ) : ℂ :=
   fourierₛ (sLocalTraceEta f 1) x * (sLocalTrace_log_cut R (modS(x)) : ℂ)
 
@@ -6146,6 +6430,138 @@ theorem sLocalTrace_modulus_invariant (ξ : Hₛ) (x : Aₛ) :
   simp only [norm_mul, mul_pow, Finset.prod_mul_distrib]
   calc _ = modS(ξ.val.val) * modS(x) := by ring
        _ = _ := by rw [h, one_mul]
+
+/-- For an invariant symbol, a raw orbital row is the Fourier coefficient of
+its identity amplitude at the inverse S-unit minus one. -/
+theorem sLocalTrace_rawFourierOrbit_eq_coefficient
+    (f : BruhatCompactSupport Iₛ)
+    (ρ : Aₛ → ℂ) (hρ : ∀ ξ : Hₛ, ∀ w : Aₛ, ρ (ξ.val.val * w) = ρ w)
+    (ξ : Hₛ) :
+    (∫ w, ρ w * fourierₛ (sLocalTraceEta f ξ) w ∂νₛ) =
+      ∫ w, ρ w * fourierₛ (sLocalTraceEta f 1) w *
+        (ψₛ (w * ((ξ⁻¹).val.val - 1)) : ℂ) ∂νₛ := by
+  let : BorelSpace Aₛ := sAdeleRing_borelSpace
+  have harg (w : Aₛ) : (ξ.val.val * w) * ((ξ⁻¹).val.val - 1) = (1 - ξ.val.val) * w := by
+    change ξ.val.val * w * ((ξ.val⁻¹).val - 1) = _
+    rw [mul_sub, mul_one, show ξ.val.val * w * (ξ.val⁻¹).val = (ξ.val.val * (ξ.val⁻¹).val) * w by ring,
+      Units.mul_inv, one_mul, sub_mul, one_mul]
+  conv_rhs => rw [← sLocalTrace_integral_dilate_unit ξ]
+  apply integral_congr_ae (ae_of_all _ fun w ↦ ?_)
+  rw [hρ ξ w, harg w, sLocalTrace_fourier_affine]
+  ring
+
+/-- The diagonal S-unit orbit of the raw Fourier row is the inverse Fourier
+value of the translated identity source at the inverse S-unit. The symbol
+can be any function invariant under S-unit dilation. -/
+theorem sLocalTrace_rawFourierOrbit_eq_primal
+    (f : BruhatCompactSupport Iₛ) (b : testₛ)
+    (hb : ∀ u : Aₛ, testAt(b,u) = sLocalTraceEta f 1 (u - 1))
+    (ρ : Aₛ → ℂ) (hρ : ∀ ξ : Hₛ, ∀ w : Aₛ, ρ (ξ.val.val * w) = ρ w)
+    (ξ : Hₛ) :
+    (∫ w, ρ w * fourierₛ (sLocalTraceEta f ξ) w ∂νₛ) =
+      sLocalTraceFourierCutoff ρ b (ξ⁻¹).val.val := by
+  let : BorelSpace Aₛ := sAdeleRing_borelSpace
+  let : (νₛ).IsAddHaarMeasure := sLocalTrace_additiveHaar
+  obtain ⟨e, he, _⟩ := sAdditiveTamagawaMeasure_selfDual F S
+  let χ := e (Multiplicative.ofAdd (1 : Aₛ))
+  have hχ (x : Aₛ) : χ (Multiplicative.ofAdd x) = ψₛ x := by simpa using he 1 x
+  have hAdd (x y : Aₛ) : (ψₛ (x + y) : ℂ) = (ψₛ x : ℂ) * (ψₛ y : ℂ) := by
+    simp only [← hχ, ofAdd_add, map_mul, Circle.coe_mul]
+  have hNeg (x : Aₛ) : (ψₛ (-x) : ℂ) = star (ψₛ x : ℂ) := by
+    simp only [← hχ, ofAdd_neg, map_inv, Circle.coe_inv_eq_conj, Complex.star_def]
+  have hShift (w : Aₛ) : testAt(sAdeleSchwartzFourier b,w) =
+      fourierₛ (sLocalTraceEta f 1) w * star (ψₛ w : ℂ) := by
+    change (∫ x, testAt(b,x) * star (ψₛ (x * w) : ℂ) ∂νₛ) =
+      (∫ x, sLocalTraceEta f 1 x * star (ψₛ (x * w) : ℂ) ∂νₛ) * star (ψₛ w : ℂ)
+    conv_lhs => rw [← integral_add_right_eq_self _ (1 : Aₛ)]
+    rw [← integral_mul_const]
+    apply integral_congr_ae (ae_of_all _ fun x ↦ ?_)
+    rw [hb, add_sub_cancel_right, add_mul, one_mul, hAdd, star_mul']
+    ring
+  calc
+    _ = ∫ w, ρ w * fourierₛ (sLocalTraceEta f 1) w *
+        (ψₛ (w * ((ξ⁻¹).val.val - 1)) : ℂ) ∂νₛ :=
+      sLocalTrace_rawFourierOrbit_eq_coefficient f ρ hρ ξ
+    _ = _ := by
+      change _ = ∫ w, ρ w * testAt(sAdeleSchwartzFourier b,w) *
+        star (ψₛ (w * -(ξ⁻¹).val.val) : ℂ) ∂νₛ
+      apply integral_congr_ae (ae_of_all _ fun w ↦ ?_)
+      have hs : (ψₛ (w * ((ξ⁻¹).val.val - 1)) : ℂ) =
+          (ψₛ (w * (ξ⁻¹).val.val) : ℂ) * star (ψₛ w : ℂ) := by
+        rw [show w * ((ξ⁻¹).val.val - 1) = w * (ξ⁻¹).val.val + -w by ring, hAdd, hNeg]
+      rw [hShift, hs, mul_neg, hNeg, star_star]
+      ring
+
+/-- Inversion on the diagonal S-unit index carries the summed raw Fourier rows
+to the summed primal inverse Fourier values for a fixed invariant symbol. -/
+theorem sLocalTrace_rawFourierOrbit_hasSum_iff
+    (f : BruhatCompactSupport Iₛ) (b : testₛ)
+    (hb : ∀ u : Aₛ, testAt(b,u) = sLocalTraceEta f 1 (u - 1))
+    (ρ : Aₛ → ℂ) (hρ : ∀ ξ : Hₛ, ∀ w : Aₛ, ρ (ξ.val.val * w) = ρ w)
+    (m : ℂ) :
+    HasSum (fun ξ : Hₛ ↦ ∫ w, ρ w * fourierₛ (sLocalTraceEta f ξ) w ∂νₛ) m ↔
+      HasSum (fun ξ : Hₛ ↦ sLocalTraceFourierCutoff ρ b ξ.val.val) m := by
+  have h := funext (sLocalTrace_rawFourierOrbit_eq_primal f b hb ρ hρ)
+  rw [h]
+  exact (Equiv.inv Hₛ).hasSum_iff
+    (f := fun ξ : Hₛ ↦ sLocalTraceFourierCutoff ρ b ξ.val.val)
+
+/-- The sharp logarithmic orbital row is the inverse Fourier value for the
+sharp ramp, multiplied by the norm-one Tamagawa mass. -/
+theorem sLocalTraceSharpMass_eq_primalFourierCutoff
+    (f : BruhatCompactSupport Iₛ) (b : testₛ)
+    (hb : ∀ u : Aₛ, testAt(b,u) = sLocalTraceEta f 1 (u - 1))
+    (ξ : Hₛ) (R : ℝ) :
+    sLocalTraceSharpMass f ξ R = (volume₁ : ℂ) *
+      sLocalTraceFourierCutoff
+        ((band(R)).indicator (fun w : Aₛ ↦ ((Real.log R - Real.log (modS(w)) : ℝ) : ℂ)))
+        b (ξ⁻¹).val.val := by
+  let : BorelSpace Aₛ := sAdeleRing_borelSpace
+  let ρ := (band(R)).indicator (fun w : Aₛ ↦ ((Real.log R - Real.log (modS(w)) : ℝ) : ℂ))
+  have hρ (g : Hₛ) (w : Aₛ) : ρ (g.val.val * w) = ρ w := by
+    have hbnd : (g.val.val * w) ∈ band(R) ↔ w ∈ band(R) := by
+      change modS(g.val.val * w) ≤ R ↔ modS(w) ≤ R
+      rw [sLocalTrace_modulus_invariant]
+    by_cases hw : w ∈ band(R)
+    · rw [show ρ (g.val.val * w) = _ from indicator_of_mem (hbnd.mpr hw) _,
+        show ρ w = _ from indicator_of_mem hw _, sLocalTrace_modulus_invariant]
+    · rw [show ρ (g.val.val * w) = _ from indicator_of_notMem (mt hbnd.mp hw) _,
+        show ρ w = _ from indicator_of_notMem hw _]
+  have hmod : Continuous fun w : Aₛ ↦ modS(w) :=
+    (continuous_finsetProd _ fun w _ ↦ (((continuous_apply w).comp continuous_fst).norm.pow _)).mul
+      (continuous_finsetProd _ fun v _ ↦ ((continuous_apply v).comp continuous_snd).norm)
+  have hB : MeasurableSet (band(R)) := (isClosed_le hmod continuous_const).measurableSet
+  have hU : (νₛ).restrict (range (Units.val : Iₛ → Aₛ)) = νₛ :=
+    Measure.restrict_eq_self_of_ae_mem
+      (measure_eq_zero_iff_ae_notMem.mp sLocalTrace_nonunits_null |>.mono fun _ h ↦ not_not.mp h)
+  change sLocalTraceSharpMass f ξ R = (volume₁ : ℂ) * sLocalTraceFourierCutoff ρ b (ξ⁻¹).val.val
+  rw [← sLocalTrace_rawFourierOrbit_eq_primal f b hb ρ hρ, sLocalTraceSharpMass,
+    ← Measure.restrict_restrict hB, hU, ← integral_indicator hB]
+  congr 1
+  apply integral_congr_ae (ae_of_all _ fun w ↦ ?_)
+  by_cases hw : w ∈ band(R)
+  · simp [ρ, hw, mul_comm]
+  · simp [ρ, hw]
+
+/-- The sum of sharp rows equals the sum of the primal Fourier values for
+one common sharp ramp, with the full norm-one Tamagawa mass. -/
+theorem sLocalTraceSharpMass_tsum_eq_primalFourierCutoff
+    (f : BruhatCompactSupport Iₛ) (b : testₛ)
+    (hb : ∀ u : Aₛ, testAt(b,u) = sLocalTraceEta f 1 (u - 1)) (R : ℝ) :
+    ∑' ξ : Hₛ, sLocalTraceSharpMass f ξ R = (volume₁ : ℂ) *
+      ∑' ξ : Hₛ, sLocalTraceFourierCutoff
+        ((band(R)).indicator (fun w : Aₛ ↦ ((Real.log R - Real.log (modS(w)) : ℝ) : ℂ)))
+        b ξ.val.val := by
+  let ρ := (band(R)).indicator (fun w : Aₛ ↦ ((Real.log R - Real.log (modS(w)) : ℝ) : ℂ))
+  let G (ξ : Hₛ) := sLocalTraceFourierCutoff ρ b ξ.val.val
+  change (∑' ξ : Hₛ, sLocalTraceSharpMass f ξ R) = (volume₁ : ℂ) * ∑' ξ : Hₛ, G ξ
+  have h : (fun ξ : Hₛ ↦ sLocalTraceSharpMass f ξ R) =
+      fun ξ : Hₛ ↦ (volume₁ : ℂ) * G ξ⁻¹ := by
+    funext ξ
+    exact sLocalTraceSharpMass_eq_primalFourierCutoff f b hb ξ R
+  rw [h, tsum_mul_left]
+  exact congrArg ((volume₁ : ℂ) * ·) ((Equiv.inv Hₛ).tsum_eq G)
+
 
 /-- Every remainder is a Fourier coefficient of the same amplitude at the frequency ξ⁻¹ − 1. -/
 private theorem sLocalTrace_tail_coefficient (f : BruhatCompactSupport Iₛ) (ξ : Hₛ) (R : ℝ) :
