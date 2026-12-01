@@ -14342,6 +14342,133 @@ theorem exteriorZeros_cancellation_iff_inversion_even
   apply integral_congr_ae
   exact .of_forall fun x ↦ by dsimp only; rw [hν]; ring
 
+local notation "normalizedSites(" τ ")" =>
+  {χ : PontryaginDual C // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ
+local notation "allExteriorSites(" τ "," α ")" =>
+  {z : normalizedSites(τ) // 0 < ord(z.1.val, z.2) ∧ α ≤ |z.2.re - 1 / 2|}
+local notation "rightExteriorSites(" τ "," α ")" =>
+  {z : normalizedSites(τ) // 0 < ord(z.1.val, z.2) ∧ α ≤ z.2.re - 1 / 2}
+local notation "exteriorSiteTerm(" φ "," z ")" =>
+  (ord((z).1.val, (z).2) : ℂ) *
+    FourierMellin((φ : BruhatCompactSupport C).val,
+      ideleClassNormTwist (z).1.val ((z).2 - 1 / 2))
+
+private theorem inversionEvenExterior_mellin
+    (φ : BruhatCompactSupport C) (hφ : ∀ g, φ.val g⁻¹ = φ.val g)
+    (χ : PontryaginDual C) (r : ℂ) :
+    FourierMellin(φ.val, ideleClassNormTwist χ⁻¹ (-r)) =
+      FourierMellin(φ.val, ideleClassNormTwist χ r) := by
+  simp only [modulatedFourierMellin, relativeVerticalStrip, preimage_univ, Set.indicator_univ]
+  rw [← integral_inv_eq_self _ μ]
+  congr 1
+  funext g
+  rw [hφ, inversionOddExterior_twist, inv_inv]
+
+set_option maxHeartbeats 800000 in
+/-- At positive half-width, the two closed exterior wings pair by the functional
+equation. An inversion-even test contributes the same term at paired sites. -/
+theorem hasSum_exteriorZeros_twice_iff_right_of_inversion_even
+    (τ : ℝ≥0ˣ →ₜ* C) (φ : BruhatCompactSupport C) (hφ : ∀ g, φ.val g⁻¹ = φ.val g)
+    {α : ℝ} (hα : 0 < α) (s : ℂ) :
+    HasSum (fun z : allExteriorSites(τ,α) ↦ exteriorSiteTerm(φ,z.val)) (2 * s) ↔
+    HasSum (fun z : rightExteriorSites(τ,α) ↦ exteriorSiteTerm(φ,z.val)) s := by
+  classical
+  let X := normalizedSites(τ)
+  let Z := allExteriorSites(τ,α)
+  let R := rightExteriorSites(τ,α)
+  let δ (z : X) : ℝ := z.2.re - 1 / 2
+  let term (z : X) : ℂ := exteriorSiteTerm(φ,z)
+  let reflect (z : X) : X :=
+    (⟨z.1.val⁻¹, fun t ↦ by change (z.1.val (τ t))⁻¹ = 1; rw [z.1.property, inv_one]⟩,
+      1 - z.2)
+  have hreflect (z : X) : reflect (reflect z) = z := by
+    apply Prod.ext
+    · apply Subtype.ext
+      exact inv_inv _
+    · change 1 - (1 - z.2) = z.2
+      ring
+  have hδ (z : X) : δ (reflect z) = -δ z := by
+    change (1 - z.2).re - 1 / 2 = -(z.2.re - 1 / 2)
+    rw [Complex.sub_re, Complex.one_re]
+    ring
+  have hOrd (z : X) : ord((reflect z).1.val, (reflect z).2) = ord(z.1.val, z.2) :=
+    inversionOddExterior_order _ _
+  have hTerm (z : X) : term (reflect z) = term z := by
+    change (ord(z.1.val⁻¹, 1 - z.2) : ℂ) *
+      FourierMellin(φ.val, ideleClassNormTwist z.1.val⁻¹ (1 - z.2 - 1 / 2)) = term z
+    rw [inversionOddExterior_order, show 1 - z.2 - (1 / 2 : ℂ) = -(z.2 - 1 / 2) by ring,
+      inversionEvenExterior_mellin φ hφ]
+  let right (z : R) : Z := ⟨z.val, z.property.1, z.property.2.trans (le_abs_self _)⟩
+  let left (z : R) : Z := ⟨reflect z.val, by
+    refine ⟨(hOrd z.val).symm ▸ z.property.1, ?_⟩
+    change α ≤ |δ (reflect z.val)|
+    rw [hδ, abs_neg]
+    exact z.property.2.trans (le_abs_self _)⟩
+  have hRight : Injective right := fun a b hab ↦
+    Subtype.ext (congrArg (fun z : Z ↦ z.val) hab)
+  have hLeft : Injective left := fun a b hab ↦ Subtype.ext
+    ((hreflect a.val).symm.trans ((congrArg (fun z : Z ↦ reflect z.val) hab).trans (hreflect b.val)))
+  have hDisjoint (a b : R) : right a ≠ left b := by
+    intro hab
+    have h := congrArg (fun z : Z ↦ δ z.val) hab
+    change δ a.val = δ (reflect b.val) at h
+    rw [hδ] at h
+    have ha : α ≤ δ a.val := a.property.2
+    have hb : α ≤ δ b.val := b.property.2
+    linarith
+  let fold : R ⊕ R → Z := Sum.elim right left
+  have hFold : Bijective fold := by
+    constructor
+    · rintro (a | a) (b | b) hab
+      · exact congrArg Sum.inl (hRight hab)
+      · exact (hDisjoint a b hab).elim
+      · exact (hDisjoint b a hab.symm).elim
+      · exact congrArg Sum.inr (hLeft hab)
+    · intro z
+      have hz : α ≤ |δ z.val| := z.property.2
+      rcases le_or_gt 0 (δ z.val) with h | h
+      · rw [abs_of_nonneg h] at hz
+        exact ⟨Sum.inl ⟨z.val, z.property.1, hz⟩, Subtype.ext rfl⟩
+      · rw [abs_of_neg h] at hz
+        refine ⟨Sum.inr ⟨reflect z.val, (hOrd z.val).symm ▸ z.property.1, ?_⟩, ?_⟩
+        · change α ≤ δ (reflect z.val)
+          rwa [hδ]
+        · exact Subtype.ext (hreflect z.val)
+  let e : R ⊕ R ≃ Z := Equiv.ofBijective fold hFold
+  have hDouble (a : ℂ) (h : HasSum (fun z : R ↦ term z.val) a) :
+      HasSum (fun z : Z ↦ term z.val) (2 * a) := by
+    have h₁ : HasSum ((fun z : R ⊕ R ↦ term (e z).val) ∘ Sum.inl) a := h
+    have h₂ : HasSum ((fun z : R ⊕ R ↦ term (e z).val) ∘ Sum.inr) a :=
+      h.congr_fun fun z ↦ hTerm z.val
+    rw [two_mul]
+    exact e.hasSum_iff.mp (h₁.sum h₂)
+  change HasSum (fun z : Z ↦ term z.val) (2 * s) ↔ HasSum (fun z : R ↦ term z.val) s
+  constructor
+  · intro h
+    have hcomp : Summable ((fun z : Z ↦ term z.val) ∘ right) :=
+      h.summable.comp_injective hRight
+    have hs : Summable (fun z : R ↦ term z.val) := hcomp
+    have ha : 2 * (∑' z : R, term z.val) = 2 * s := (hDouble _ hs.hasSum).unique h
+    have hb : (∑' z : R, term z.val) = s := by linear_combination ha / 2
+    exact hb ▸ hs.hasSum
+  · exact hDouble s
+
+/-- The exterior cancellation in Theorem 12.5.1.1 at positive width is equivalent
+to right-wing cancellation on inversion-even tests vanishing on the norm-one classes. -/
+theorem exteriorZeros_cancellation_iff_right_of_inversion_even
+    (τ : ℝ≥0ˣ →ₜ* C) (hτ : RightInverse τ (ideleClassNorm F)) {α : ℝ} (hα : 0 < α) :
+    (∀ φ : BruhatCompactSupport C,
+      (∀ g : (ideleClassNorm F).ker, φ.val g = 0) → exteriorSum(τ,α,φ)) ↔
+    (∀ φ : BruhatCompactSupport C,
+      (∀ g : (ideleClassNorm F).ker, φ.val g = 0) → (∀ g : C, φ.val g⁻¹ = φ.val g) →
+      HasSum (fun z : rightExteriorSites(τ,α) ↦ exteriorSiteTerm(φ,z.val)) 0) := by
+  rw [exteriorZeros_cancellation_iff_inversion_even τ hτ α]
+  constructor <;> intro h φ hzero heven
+  · apply (hasSum_exteriorZeros_twice_iff_right_of_inversion_even τ φ heven hα 0).mp
+    simpa only [mul_zero] using h φ hzero heven
+  · simpa only [mul_zero] using
+      (hasSum_exteriorZeros_twice_iff_right_of_inversion_even τ φ heven hα 0).mpr
+        (h φ hzero heven)
 
 end InversionOddExterior
 
