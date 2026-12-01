@@ -13013,4 +13013,336 @@ theorem traceFormula_exteriorZeros_of_normalized_right_bound
 
 end NormalizedRightExterior
 
+section AsymmetricStripRecentering
+
+open Filter Function InnerProductSpace MeasureTheory NumberField Set
+open scoped ENNReal NNReal InnerProductSpace NumberField.AdeleRing
+
+/-- Multiplication by the positive square root of a density sends its weighted L² space
+unitarily onto unweighted L², with the pointwise formula for Haar representatives. -/
+private theorem recenter_unweight_L2 {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (w : X → ℝ≥0) (hw : Measurable w) (hp : ∀ x, 0 < w x) :
+    ∃ U : Lp ℂ 2 (μ.withDensity (fun x ↦ (w x : ℝ≥0∞))) ≃ₗᵢ[ℂ] Lp ℂ 2 μ,
+      ∀ v, (U v : X → ℂ) =ᵐ[μ] fun x ↦ (Real.sqrt (w x) : ℂ) * v x := by
+  let ν := μ.withDensity (fun x ↦ (w x : ℝ≥0∞))
+  let c (x : X) : ℂ := Real.sqrt (w x)
+  have hμ : μ ≪ ν := withDensity_absolutelyContinuous' hw.coe_nnreal_ennreal.aemeasurable
+    (.of_forall fun x ↦ by simpa using (hp x).ne')
+  have hc : StronglyMeasurable c := (Complex.measurable_ofReal.comp
+    (Real.continuous_sqrt.measurable.comp (measurable_coe_nnreal_real.comp hw))).stronglyMeasurable
+  have hc0 (x : X) : c x ≠ 0 := Complex.ofReal_ne_zero.mpr (Real.sqrt_pos.mpr (hp x)).ne'
+  have hc2 (x : X) : ‖c x‖ ^ 2 = (w x : ℝ) := by
+    simp only [c, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (Real.sqrt_nonneg _),
+      Real.sq_sqrt (NNReal.coe_nonneg _)]
+  have hmem (g : X → ℂ) (hg : StronglyMeasurable g) :
+      MemLp g 2 ν ↔ MemLp (fun x ↦ c x * g x) 2 μ := by
+    have hcg : StronglyMeasurable (fun x ↦ c x * g x) := hc.mul hg
+    rw [memLp_two_iff_integrable_sq_norm hg.aestronglyMeasurable,
+      memLp_two_iff_integrable_sq_norm hcg.aestronglyMeasurable]
+    change Integrable _ (μ.withDensity _) ↔ _
+    rw [integrable_withDensity_iff_integrable_smul hw]
+    exact integrable_congr (.of_forall fun x ↦ by
+      simp only [NNReal.smul_def, smul_eq_mul, norm_mul, mul_pow, hc2])
+  let L (v : Lp ℂ 2 ν) := ((hmem v (Lp.stronglyMeasurable v)).mp (Lp.memLp v)).toLp _
+  have hL (v : Lp ℂ 2 ν) : (L v : X → ℂ) =ᵐ[μ] fun x ↦ c x * v x := MemLp.coeFn_toLp _
+  let J : Lp ℂ 2 ν →ₗ[ℂ] Lp ℂ 2 μ :=
+    { toFun := L
+      map_add' := fun v u ↦ by
+        apply Lp.ext
+        filter_upwards [hL (v + u), hL v, hL u, hμ.ae_le (Lp.coeFn_add v u), Lp.coeFn_add (L v) (L u)]
+          with x h1 h2 h3 h4 h5
+        rw [h1, h5, Pi.add_apply, h4, Pi.add_apply, h2, h3, mul_add]
+      map_smul' := fun k v ↦ by
+        apply Lp.ext
+        filter_upwards [hL (k • v), hL v, hμ.ae_le (Lp.coeFn_smul k v), Lp.coeFn_smul k (L v)]
+          with x h1 h2 h3 h4
+        rw [h1, RingHom.id_apply, h4, Pi.smul_apply, h3, Pi.smul_apply, h2, smul_eq_mul, smul_eq_mul]
+        ring }
+  have hnorm (v : Lp ℂ 2 ν) : ‖J v‖ = ‖v‖ := by
+    have hi : inner ℂ (J v) (J v) = inner ℂ v v := by
+      rw [L2.inner_def, L2.inner_def]
+      change _ = ∫ x, inner ℂ (v x) (v x) ∂μ.withDensity _
+      rw [integral_withDensity_eq_integral_smul hw]
+      refine integral_congr_ae ?_
+      filter_upwards [hL v] with x hx
+      change inner ℂ (L v x) (L v x) = (w x) • inner ℂ (v x) (v x)
+      rw [hx, inner_self_eq_norm_sq_to_K, inner_self_eq_norm_sq_to_K]
+      simp only [norm_mul, NNReal.smul_def, Complex.real_smul]
+      have h := congrArg Complex.ofReal
+        (show (‖c x‖ * ‖v x‖) ^ 2 = (w x : ℝ) * ‖v x‖ ^ 2 by rw [mul_pow, hc2])
+      change (Complex.ofReal (‖c x‖ * ‖v x‖)) ^ 2 =
+        Complex.ofReal (w x : ℝ) * Complex.ofReal ‖v x‖ ^ 2
+      rw [Complex.ofReal_mul]
+      simpa only [Complex.ofReal_mul, Complex.ofReal_pow] using h
+    rw [inner_self_eq_norm_sq_to_K, inner_self_eq_norm_sq_to_K] at hi
+    have hsq : ‖J v‖ ^ 2 = ‖v‖ ^ 2 := by exact_mod_cast hi
+    exact (sq_eq_sq₀ (norm_nonneg _) (norm_nonneg _)).mp hsq
+  let S : Lp ℂ 2 ν →ₗᵢ[ℂ] Lp ℂ 2 μ := ⟨J, hnorm⟩
+  have hsurj : Function.Surjective S := by
+    intro v
+    let g (x : X) := v x / c x
+    have heq (x : X) : c x * g x = v x := by dsimp only [g]; field_simp [hc0 x]
+    have hg : MemLp g 2 ν := (hmem g ((Lp.stronglyMeasurable v).div hc)).mpr
+      (funext heq ▸ Lp.memLp v)
+    refine ⟨hg.toLp g, Lp.ext ?_⟩
+    filter_upwards [hL (hg.toLp g), hμ.ae_le hg.coeFn_toLp] with x hx hy
+    change L (hg.toLp g) x = v x
+    rw [hx, hy, heq]
+  exact ⟨LinearIsometryEquiv.ofSurjective S hsurj, hL⟩
+
+
+/-- Translating the two strip endpoints factors the actual Sobolev density by
+one exponential, including the polynomial Sobolev weight. -/
+private theorem intervalSobolevDensity_translate_endpoints (m a b s t : ℝ) :
+    intervalSobolevDensity (m + a) (m + b) s t =
+      Real.exp (2 * m * t) * intervalSobolevDensity a b s t := by
+  unfold intervalSobolevDensity
+  rw [show 2 * (m + a) * t = 2 * m * t + 2 * a * t by ring,
+    show 2 * (m + b) * t = 2 * m * t + 2 * b * t by ring,
+    Real.exp_add, Real.exp_add, ← mul_max_of_nonneg _ _ (Real.exp_nonneg _), mul_assoc]
+
+/-- The actual weighted L² strip with both endpoints translated by `m` is
+unitarily identified with the old strip by multiplication by `exp (m * l x)`. -/
+private theorem exists_intervalSobolev_translate_endpoints_isometry {X : Type*} [MeasurableSpace X]
+    (μ : Measure X) (l : X → ℝ) (hl : Measurable l) (m a b s : ℝ) :
+    ∃ U : CompactIntervalSobolev μ l (m + a) (m + b) s ≃ₗᵢ[ℂ]
+        CompactIntervalSobolev μ l a b s,
+      ∀ v, (U v : X → ℂ) =ᵐ[μ] fun x ↦ (Real.exp (m * l x) : ℂ) * v x := by
+  let w (a b : ℝ) (x : X) := (intervalSobolevDensity a b s (l x)).toNNReal
+  have hw₀ (a b : ℝ) (x : X) : 0 < intervalSobolevDensity a b s (l x) := by
+    unfold intervalSobolevDensity
+    exact mul_pos (lt_max_of_lt_left (Real.exp_pos _)) (Real.rpow_pos_of_pos (by positivity) _)
+  have hw (a b : ℝ) : Measurable (w a b) := by
+    dsimp [w]
+    apply Measurable.real_toNNReal
+    unfold intervalSobolevDensity
+    refine ((Real.continuous_exp.measurable.comp (hl.const_mul _)).max
+      (Real.continuous_exp.measurable.comp (hl.const_mul _))).mul ?_
+    exact (measurable_const.add (hl.pow_const _)).pow_const _
+  have hp (a b : ℝ) (x : X) : 0 < w a b x := Real.toNNReal_pos.mpr (hw₀ a b x)
+  obtain ⟨Ul, hUl⟩ := recenter_unweight_L2 μ (w (m + a) (m + b)) (hw _ _) (hp _ _)
+  obtain ⟨Ur, hUr⟩ := recenter_unweight_L2 μ (w a b) (hw _ _) (hp _ _)
+  let U := Ul.trans Ur.symm
+  refine ⟨U, fun v ↦ ?_⟩
+  have hU : Ur (U v) = Ul v := Ur.apply_symm_apply (Ul v)
+  filter_upwards [hUl v, hUr (U v)] with x hx hy
+  have hn (a b : ℝ) : (w a b x : ℝ) = intervalSobolevDensity a b s (l x) :=
+    Real.coe_toNNReal _ (hw₀ a b x).le
+  have hsv : Real.sqrt (w (m + a) (m + b) x : ℝ) =
+      Real.exp (m * l x) * Real.sqrt (w a b x : ℝ) := by
+    rw [hn, hn, intervalSobolevDensity_translate_endpoints, Real.sqrt_mul (Real.exp_nonneg _),
+      show 2 * m * l x = m * l x + m * l x by ring, Real.exp_add,
+      ← pow_two, Real.sqrt_sq_eq_abs, abs_of_nonneg (Real.exp_nonneg _)]
+  have hc : (Real.sqrt (w a b x : ℝ) : ℂ) ≠ 0 :=
+    Complex.ofReal_ne_zero.mpr (Real.sqrt_pos.mpr (hp a b x)).ne'
+  apply mul_left_cancel₀ hc
+  calc
+    _ = Ur (U v) x := hy.symm
+    _ = Ul v x := congrArg (fun z : Lp ℂ 2 μ ↦ z x) hU
+    _ = _ := by
+      rw [hx, hsv, Complex.ofReal_mul]
+      exact (mul_assoc _ _ _).trans (mul_left_comm _ _ _)
+
+variable {F : Type*} [Field F] [NumberField F]
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1
+
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+local notation "μ𝔽" => ideleClassTamagawaMeasure F
+local notation "m𝔽" => continuousIdeleClassNorm F
+local notation "l" => logIdeleClassNorm F
+local notation "W(" a "," b "," s ")" => CompactIntervalSobolev μ𝔽 l a b s
+
+/-- Translating the two strip endpoints by `m` is equivalent to translating the
+weighted theta twist by `m`. The unitary acts by multiplication in physical variables. -/
+theorem exists_globalThetaSobolev_translate_endpoints (m a b s twist : ℝ)
+    (hab : a ≤ b) (hs : 0 ≤ s) :
+    ∃ U : W(m+a,m+b,s) ≃ₗᵢ[ℂ] W(a,b,s),
+      (∀ v, (U v : C𝔽 → ℂ) =ᵐ[μ𝔽] fun x ↦ (Real.exp (m * l x) : ℂ) * v x) ∧
+      (globalThetaSobolev F twist (show m + a ≤ m + b by linarith) hs).map U.toLinearEquiv.toLinearMap =
+        globalThetaSobolev F (twist + m) hab hs := by
+  have hl : Continuous l :=
+    (NNReal.continuous_coe.comp (Units.continuous_val.comp (isProperMap_ideleClassNorm F).continuous)).log
+      (fun g ↦ NNReal.coe_ne_zero.2 (ideleClassNorm F g).ne_zero)
+  obtain ⟨U, hU⟩ := exists_intervalSobolev_translate_endpoints_isometry μ𝔽 l hl.measurable m a b s
+  refine ⟨U, hU, ?_⟩
+  let h₁ := (existsUnique_globalThetaSobolevEmbedding (F := F) twist (m+a) (m+b) s
+    (show m + a ≤ m + b by linarith) hs).exists
+  let h₂ := (existsUnique_globalThetaSobolevEmbedding (F := F) (twist+m) a b s hab hs).exists
+  let E := h₁.choose
+  let E' := h₂.choose
+  have hE (u : GlobalPolarFreeThetaSpace F) : U (E u) = E' u := by
+    obtain ⟨f, rfl⟩ := Submodule.Quotient.mk_surjective _ u
+    apply Lp.ext
+    apply (withDensity_absolutelyContinuous _ _).ae_eq
+    filter_upwards [hU (E (Submodule.Quotient.mk f)), h₁.choose_spec.2 f, h₂.choose_spec.2 f]
+      with x hx h1 h2
+    rw [hx, h1, h2]
+    let r : ℝ := ((ideleClassNorm F x).val : ℝ)
+    have hr : 0 < r := NNReal.coe_pos.mpr (Units.zero_lt _)
+    have he : Real.exp (m * Real.log r) = r ^ m := by rw [Real.rpow_def_of_pos hr, mul_comm]
+    -- Expand the weighting on the two theta representatives.
+    simp only [modulationWeight, LinearMap.mulLeft_apply, Pi.mul_apply]
+    change (Real.exp (m * Real.log r) : ℂ) * (((r ^ twist : ℝ) : ℂ) * _) =
+      ((r ^ (twist + m) : ℝ) : ℂ) * _
+    rw [he, Real.rpow_add hr, Complex.ofReal_mul]
+    ring
+  have hIm : U '' (E.toLinearMap.range : Set W(m+a,m+b,s)) = (E'.toLinearMap.range : Set W(a,b,s)) := by
+    ext v
+    constructor
+    · rintro ⟨_, ⟨u, rfl⟩, rfl⟩
+      exact ⟨u, (hE u).symm⟩
+    · rintro ⟨u, rfl⟩
+      exact ⟨E u, ⟨u, rfl⟩, hE u⟩
+  apply SetLike.ext'
+  change U '' closure (E.toLinearMap.range : Set W(m+a,m+b,s)) =
+    closure (E'.toLinearMap.range : Set W(a,b,s))
+  exact (U.toContinuousLinearEquiv.toHomeomorph.image_closure _).trans (congrArg closure hIm)
+
+/-- Recenter the actual spectral complement along with the theta closure. -/
+theorem exists_globalSpectralProjection_translate_endpoints (m a b s twist : ℝ)
+    (hab : a ≤ b) (hs : 0 ≤ s) :
+    let hShift : m + a ≤ m + b := by linarith
+    ∃ U : W(m+a,m+b,s) ≃ₗᵢ[ℂ] W(a,b,s),
+      (∀ v, (U v : C𝔽 → ℂ) =ᵐ[μ𝔽] fun x ↦ (Real.exp (m * l x) : ℂ) * v x) ∧
+      ∀ v, U ((globalThetaSobolev F twist hShift hs)ᗮ.starProjection v) =
+        (globalThetaSobolev F (twist + m) hab hs)ᗮ.starProjection (U v) := by
+  intro hShift
+  obtain ⟨U, hU, hMap⟩ :=
+    exists_globalThetaSobolev_translate_endpoints (F := F) m a b s twist hab hs
+  refine ⟨U, hU, fun v ↦ ?_⟩
+  let P := globalThetaSobolev F twist hShift hs
+  let Q := globalThetaSobolev F (twist + m) hab hs
+  have hOrth : Pᗮ.map U.toLinearEquiv.toLinearMap = Qᗮ := by
+    rw [Submodule.map_orthogonal_equiv, hMap]
+  simpa only [hOrth, U.symm_apply_apply] using (Submodule.starProjection_map_apply U Pᗮ (U v)).symm
+
+/-- Under the same change of strip weight, convolution by the physical test is
+carried to convolution by the test multiplied by the corresponding norm power. -/
+theorem globalStrip_recenter_testAction (m a b s : ℝ) (hab : a ≤ b) (hs : 0 ≤ s)
+    (U : W(m+a,m+b,s) ≃ₗᵢ[ℂ] W(a,b,s))
+    (hU : ∀ v, (U v : C𝔽 → ℂ) =ᵐ[μ𝔽] fun x ↦ (Real.exp (m * l x) : ℂ) * v x)
+    (φ ψ : BruhatCompactSupport C𝔽)
+    (hψ : ∀ x, ψ.val x = (Real.exp (m * l x) : ℂ) * φ.val x) (v : W(m+a,m+b,s)) :
+    U (hardySobolevTestAction μ𝔽 m𝔽 (m+a) (m+b) s (by linarith) hs φ v) =
+      hardySobolevTestAction μ𝔽 m𝔽 a b s hab hs ψ (U v) := by
+  let : (μ𝔽).Regular := (ideleClassTamagawaMeasure_isWeil F).2.1
+  have hw : m + a ≤ m + b := by linarith
+  let Cφ := hardySobolevTestAction μ𝔽 m𝔽 (m+a) (m+b) s hw hs φ
+  let Cψ := hardySobolevTestAction μ𝔽 m𝔽 a b s hab hs ψ
+  change U (Cφ v) = Cψ (U v)
+  have hlog (x y : C𝔽) : l (y⁻¹ * x) = l x - l y := by
+    change Real.log (((ideleClassNorm F (y⁻¹ * x)).val : ℝ≥0) : ℝ) = _
+    rw [map_mul, map_inv, Units.val_mul, NNReal.coe_mul, Units.val_inv_eq_inv_val, NNReal.coe_inv]
+    rw [Real.log_mul (inv_ne_zero (NNReal.coe_pos.mpr (Units.zero_lt _)).ne')
+      (NNReal.coe_pos.mpr (Units.zero_lt _)).ne', Real.log_inv]
+    exact neg_add_eq_sub _ _
+  apply Lp.ext
+  apply (withDensity_absolutelyContinuous _ _).ae_eq
+  filter_upwards [hU (Cφ v), hardySobolevTestAction_apply μ𝔽 m𝔽 _ _ _ hw hs φ v,
+    hardySobolevTestAction_apply μ𝔽 m𝔽 _ _ _ hab hs ψ (U v)] with x hx hφx hψx
+  change U (Cφ v) x = Cψ (U v) x
+  rw [hx, hφx, hψx]
+  unfold lcaConvolution
+  rw [← integral_const_mul]
+  apply integral_congr_ae
+  have hy := (Measure.measurePreserving_div_left μ𝔽 x).quasiMeasurePreserving.ae_eq_comp (hU v)
+  filter_upwards [hy] with y hy
+  change U v (x / y) = (Real.exp (m * l (x / y)) : ℂ) * v (x / y) at hy
+  rw [div_eq_mul_inv, mul_comm x y⁻¹] at hy
+  rw [hψ, hy]
+  have hexp : (Real.exp (m * l y) : ℂ) * (Real.exp (m * l (y⁻¹ * x)) : ℂ) =
+      (Real.exp (m * l x) : ℂ) := by
+    rw [← Complex.ofReal_mul, ← Real.exp_add, hlog]
+    congr 2
+    ring
+  calc
+    _ = ((Real.exp (m * l y) : ℂ) * (Real.exp (m * l (y⁻¹ * x)) : ℂ)) *
+        (φ.val y * v (y⁻¹ * x)) := by rw [hexp]
+    _ = _ := by ring
+
+end AsymmetricStripRecentering
+
+
+section AsymmetricStripInclusion
+
+open Filter MeasureTheory
+open scoped ENNReal
+
+variable {X : Type*} [MeasurableSpace X] (μ : Measure X) (l : X → ℝ)
+
+local notation "W(" a "," b "," s ")" => CompactIntervalSobolev μ l a b s
+local notation "ν(" a "," b "," s ")" => intervalSobolevMeasure μ l a b s
+
+/-- The actual inclusion of nested compact Sobolev intervals is contractive and
+preserves physical representatives. In the recentered charts it multiplies by
+the norm power determined by the difference of the center shifts. -/
+theorem exists_intervalSobolevInclusion_recenter (hl : Measurable l)
+    (mW mN aW bW aN bN s : ℝ)
+    (ha : mW + aW ≤ mN + aN) (hn : mN + aN ≤ mN + bN) (hb : mN + bN ≤ mW + bW)
+    (UW : W(mW+aW,mW+bW,s) ≃ₗᵢ[ℂ] W(aW,bW,s))
+    (UN : W(mN+aN,mN+bN,s) ≃ₗᵢ[ℂ] W(aN,bN,s))
+    (hUW : ∀ v, (UW v : X → ℂ) =ᵐ[μ] fun x ↦ (Real.exp (mW * l x) : ℂ) * v x)
+    (hUN : ∀ v, (UN v : X → ℂ) =ᵐ[μ] fun x ↦ (Real.exp (mN * l x) : ℂ) * v x) :
+    ∃ J : W(mW+aW,mW+bW,s) →L[ℂ] W(mN+aN,mN+bN,s),
+      ‖J‖ ≤ 1 ∧
+      (∀ v, (J v : X → ℂ) =ᵐ[μ] (v : X → ℂ)) ∧
+      ∀ v, (UN (J (UW.symm v)) : X → ℂ) =ᵐ[μ]
+        fun x ↦ (Real.exp ((mN - mW) * l x) : ℂ) * v x := by
+  let νW := ν(mW+aW,mW+bW,s)
+  let νN := ν(mN+aN,mN+bN,s)
+  have hle : νN ≤ νW := by
+    apply withDensity_mono
+    refine .of_forall fun x ↦ ENNReal.ofReal_le_ofReal ?_
+    simp only [Bool.false_eq_true, ite_false, intervalSobolevDensity]
+    apply mul_le_mul_of_nonneg_right _ (by positivity)
+    have he (c : ℝ) (hca : mW + aW ≤ c) (hcb : c ≤ mW + bW) :
+        Real.exp (2 * c * l x) ≤
+          max (Real.exp (2 * (mW + aW) * l x)) (Real.exp (2 * (mW + bW) * l x)) := by
+      rcases le_total 0 (l x) with hx | hx
+      · exact le_max_of_le_right (Real.exp_le_exp.mpr
+          (mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hcb (by norm_num)) hx))
+      · exact le_max_of_le_left (Real.exp_le_exp.mpr
+          (mul_le_mul_of_nonpos_right (mul_le_mul_of_nonneg_left hca (by norm_num)) hx))
+    exact max_le (he _ ha (hn.trans hb)) (he _ (ha.trans hn) hb)
+  have hle' : νN ≤ (1 : ℝ≥0∞) • νW := by simpa only [one_smul] using hle
+  let R : Lp ℂ 2 νW →L[ℝ] Lp ℂ 2 νN := Lp.LpToLpOfMeasureLeSMul ENNReal.one_ne_top hle'
+  have hR (v : Lp ℂ 2 νW) : (R v : X → ℂ) =ᵐ[νN] (v : X → ℂ) :=
+    Lp.coeFn_LpToLpOfMeasureLeSMul ENNReal.one_ne_top hle' v
+  let J : Lp ℂ 2 νW →L[ℂ] Lp ℂ 2 νN :=
+    { toFun := R
+      map_add' := R.map_add
+      map_smul' := fun c v ↦ Lp.ext <|
+        (hR (c • v)).trans <| Filter.EventuallyEq.trans (ae_mono hle (Lp.coeFn_smul c v)) <|
+          ((hR v).symm.fun_comp (c • ·)).trans (Lp.coeFn_smul c (R v)).symm
+      cont := R.continuous }
+  have hnorm : ‖J‖ ≤ 1 := by
+    rw [← ContinuousLinearMap.norm_restrictScalars (𝕜' := ℝ)]
+    change ‖R‖ ≤ 1
+    simpa only [ENNReal.toReal_one, Real.one_rpow] using
+      Lp.norm_LpToLpOfMeasureLeSMul_le (E := ℂ) (p := 2) ENNReal.one_ne_top hle'
+  have hm : Measurable fun x ↦ intervalSobolevDensity (mN + aN) (mN + bN) s (l x) := by
+    unfold intervalSobolevDensity
+    refine ((Real.continuous_exp.measurable.comp (hl.const_mul _)).max
+      (Real.continuous_exp.measurable.comp (hl.const_mul _))).mul ?_
+    exact (measurable_const.add (hl.pow_const _)).pow_const _
+  have hp (x : X) : 0 < intervalSobolevDensity (mN + aN) (mN + bN) s (l x) := by
+    unfold intervalSobolevDensity
+    exact mul_pos (lt_max_of_lt_left (Real.exp_pos _))
+      (Real.rpow_pos_of_pos (by positivity) _)
+  have hac : μ ≪ νN := withDensity_absolutelyContinuous' hm.ennreal_ofReal.aemeasurable
+    (.of_forall fun x ↦ ENNReal.ofReal_ne_zero_iff.mpr (hp x))
+  have hJ (v : Lp ℂ 2 νW) : (J v : X → ℂ) =ᵐ[μ] (v : X → ℂ) := hac.ae_eq (hR v)
+  refine ⟨J, hnorm, hJ, fun v ↦ ?_⟩
+  have hW := hUW (UW.symm v)
+  rw [UW.apply_symm_apply] at hW
+  filter_upwards [hUN (J (UW.symm v)), hJ (UW.symm v), hW] with x hx hi hw
+  rw [hx, hi, hw, ← mul_assoc, ← Complex.ofReal_mul, ← Real.exp_add]
+  have hexp : (mN - mW) * l x + mW * l x = mN * l x := by ring
+  rw [hexp]
+
+end AsymmetricStripInclusion
+
 end RiemannMasullo.Isolated
