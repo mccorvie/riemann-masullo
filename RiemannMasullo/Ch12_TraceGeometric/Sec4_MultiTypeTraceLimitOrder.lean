@@ -36,6 +36,13 @@ classes preserve the Sobolev measure, so vectors of distinct angular types are o
 generators of each band, and the range of each `Cⱼ`, have the type of their component. The
 compressed trace is therefore the sum of the single-type compressed traces, and each tends to
 its sharp orbital sum (L13).
+
+Both steps are stated once, for use along other cofinal filters as well:
+`sLocalTrace_fixedAnnulus_orbitKernelOperator_angularType` is the range statement for every
+cutoff pair of the defect identity whose spatial cutoff is a function of the norm, and
+`hilbertTrace_compress_iSup_sLocalFullPWSobolev_sum_eq` and
+`hilbertTrace_compress_iSup_sLocalFullPWSobolev_eq_polarFree_of_ne_one` are the splitting of the
+compressed traces at one radius.
 -/
 
 public noncomputable section
@@ -344,6 +351,89 @@ private theorem inner_eq_zero_of_mem_fullBand {s : ℝ} (hs : 0 ≤ s) {χ ψ : 
   rw [← Submodule.orthogonal_closure] at hmem
   rw [inner_eq_zero_symm]
   exact (Submodule.mem_orthogonal' _ _).mp hmem u hu
+
+set_option maxHeartbeats 1600000 in
+/-- Paper: Theorem 12.4.1.1, Step II, p. 516. The range of the order-`s` operator of the smooth
+annular orbit kernel has the angular type of the test, for every cutoff pair `(ρ, b)` of the
+defect identity `exists_sLocalTrace_fixedAnnulus_weightedCompression_eq_add_projectionDefect`
+whose spatial cutoff `ρ` is a function of the norm, that is, invariant under the norm-one classes.
+If `κ` is the orbit kernel of the lift `f` of a test `Φ` of type `χ` with these cutoffs, the
+integral operator `C` of `K(x, y) = √(N x N y) κ(x, y) / (c_S w_s(ℓ y))` on `W(s)` satisfies
+`(C g)(h⁻¹ x) = χ(h) (C g)(x)` for almost every `x`, every `g` and every norm-one class `h`.
+
+The cutoffs of the square-root path (`_of_laws`, radius laws) and of the cofinal survival
+profiles (`exists_sLocalTrace_compressedTrace_sub_sharpMass_tendsto_zero_of_survivalProfiles`)
+are both of this kind. The order-zero operator of the same kernel is `R_ρ C_Φ T* M T`
+(`exists_sLocalTrace_fixedAnnulus_reflectedProductCutoff_eq_orderZero`): the test action `C_Φ`
+has range of type `χ`, and `R_ρ` multiplies by a function of the norm. The order-`s` operator
+acts on representatives as the order-zero one through the inclusion `W(s) → W(0)` of the defect
+identity at the projection `1`. -/
+theorem sLocalTrace_fixedAnnulus_orbitKernelOperator_angularType
+    {s : ℝ} (hs : 0 ≤ s)
+    (τ : ℝ≥0ˣ →ₜ* I) (hτ : RightInverse τ (sIdeleNorm F S))
+    (f : BruhatCompactSupport I) (Φ : BruhatCompactSupport J)
+    (hLift : ∀ x : I, HasSum (fun ξ : H ↦ f.val (ξ.val * x)) (Φ.val (QuotientGroup.mk x)))
+    (angular : PontryaginDual J₁)
+    (hΦ : ∀ (q : J) (h : J₁), Φ.val (q * h.val) = (angular h : ℂ)⁻¹ * Φ.val q)
+    (b : ℝ → ℂ) {Λ ερ εb Cb : ℝ} {ρ : J → ℝ}
+    (hρ : IsModulatedCutoff Q Λ ερ ρ) (hInner : Λ⁻¹ + ερ < Λ - ερ)
+    (hρcont : ∀ᵐ x ∂μJ, ContinuousAt ρ x)
+    (hρInv : ∀ (h : J₁) (x : J), ρ (h.val⁻¹ * x) = ρ x)
+    (hb : ContDiff ℝ (∞ : ℕ∞ω) b) (hbdd : ∀ t, 0 ≤ t → ‖b t‖ ≤ 1)
+    (hε : 0 < εb) (hplateau : EqOn b (fun _ ↦ b 0) (Icc 0 εb))
+    (hderiv : ∀ j ≤ orbitOrder, ∀ r, 0 ≤ r → ‖iteratedDeriv j b r‖ ≤ Cb)
+    (κ : J → J → ℂ)
+    (hRep : ∀ x y : I, κ (QuotientGroup.mk x) (QuotientGroup.mk y) =
+      ∑' ξ : H, sLocalTraceCutoffKernel f (fun z ↦ (ρ (QuotientGroup.mk z) : ℂ))
+        (fun z ↦ b (modS(z))) x (ξ.val * y).val) :
+    let N (q : J) : ℝ := (Q q).val
+    let K (x : J × J) : ℂ := (Real.sqrt (N x.1 * N x.2) : ℂ) * κ x.1 x.2 /
+      ((sLocalTraceMeasureFactor S : ℂ) * (intervalSobolevDensity 0 0 s (ℓ x.2) : ℂ))
+    ∀ (hK : MemLp K 2 ((ν(s) : Measure J).prod ν(s))) (g : W(s)) (h : J₁),
+      ∀ᵐ x ∂μJ, ((integralKernelOperator ν(s) (hK.toLp K)).val g : J → ℂ) (h.val⁻¹ * x) =
+        (angular h : ℂ) * ((integralKernelOperator ν(s) (hK.toLp K)).val g : J → ℂ) x := by
+  intro N K hK g
+  have hκ (κ' : J → J → ℂ)
+      (h' : ∀ x y : I, κ' (QuotientGroup.mk x) (QuotientGroup.mk y) =
+        ∑' ξ : H, sLocalTraceCutoffKernel f (fun z ↦ (ρ (QuotientGroup.mk z) : ℂ))
+          (fun z ↦ b (modS(z))) x (ξ.val * y).val) : κ' = κ := by
+    funext q r
+    obtain ⟨x, rfl⟩ := QuotientGroup.mk_surjective q
+    obtain ⟨y, rfl⟩ := QuotientGroup.mk_surjective r
+    exact (h' x y).trans (hRep x y).symm
+  -- The inclusion `W(s) → W(0)` and the order-zero kernel: the defect identity at `1`.
+  obtain ⟨κ₁, hRep₁, hK0, -, Jc, -, -, -, hJc, -⟩ :=
+    exists_sLocalTrace_fixedAnnulus_weightedCompression_eq_add_projectionDefect
+      hs τ hτ f Φ hLift angular hΦ b hρ hInner hρcont hb hbdd hε hplateau hderiv
+      (1 : W(s) →L[ℂ] W(s)) (mul_one 1)
+  -- The order-zero operator is `R_ρ C_Φ T* M T`.
+  obtain ⟨-, T, M, κ₂, -, -, -, -, hRep₂, -, hK₂, hEq⟩ :=
+    exists_sLocalTrace_fixedAnnulus_reflectedProductCutoff_eq_orderZero
+      τ hτ f Φ hLift angular hΦ b hρ hb hbdd hε hplateau hderiv
+  have hκ₁ := hκ κ₁ hRep₁
+  have hκ₂ := hκ κ₂ hRep₂
+  subst κ₁ κ₂
+  let K0 (x : J × J) : ℂ := (Real.sqrt (N x.1 * N x.2) : ℂ) * κ x.1 x.2 /
+    ((sLocalTraceMeasureFactor S : ℂ) * (intervalSobolevDensity 0 0 0 (ℓ x.2) : ℂ))
+  have hK0' : MemLp K0 2 ((ν(0) : Measure J).prod ν(0)) := hK0
+  have hRange0 : ∀ (u : W(0)) (h : J₁), ∀ᵐ x ∂μJ,
+      (((integralKernelOperator ν(0) (hK0'.toLp K0)).val u : W(0)) : J → ℂ) (h.val⁻¹ * x) =
+        (angular h : ℂ) *
+          (((integralKernelOperator ν(0) (hK0'.toLp K0)).val u : W(0)) : J → ℂ) x := by
+    intro u
+    have hE : (integralKernelOperator ν(0) (hK0'.toLp K0)).val =
+        ((lpCutoffMultiplier ν(0) ρ hρ.measurable hρ.abs_le_one).comp
+          (hardySobolevTestAction μJ Q 0 0 0 le_rfl le_rfl Φ)).comp
+          (T.adjoint.comp (M.comp T)) := hEq
+    rw [hE, ContinuousLinearMap.comp_apply, ContinuousLinearMap.comp_apply]
+    exact cutoffMultiplier_angularType ρ hρ.measurable hρ.abs_le_one hρInv
+      (testAction_angularType hΦ _)
+  have hKs_eq : ∀ x : J × J, K x = K0 x / (intervalSobolevDensity 0 0 s (ℓ x.2) : ℂ) := by
+    intro x
+    have h0 : intervalSobolevDensity 0 0 0 (ℓ x.2) = 1 := by simp [intervalSobolevDensity]
+    simp only [K, K0, h0, Complex.ofReal_one, mul_one, div_div]
+  exact angularType_of_ae_eq (hRange0 (Jc g))
+    (integralKernelOperator_order_ae_eq K0 K hKs_eq hK0' hK Jc hJc g)
 
 end AngularType
 
@@ -921,33 +1011,12 @@ theorem exists_sLocalTrace_sqrtPath_compressedTrace_sub_sharpMass_tendsto_zero_a
           Isolated.avgCutoff ((σ p).map (Inv.inv : ℝ → ℝ)) (N (h.val⁻¹ * x)) =
         Isolated.avgCutoff (σ p) (N x) - Isolated.avgCutoff ((σ p).map (Inv.inv : ℝ → ℝ)) (N x)
       rw [hNInv]
-    have hRange0 : ∀ (u : W(0)) (h : J₁), ∀ᵐ x ∂μJ,
-        (((integralKernelOperator ν(0) (hK0.toLp _)).val u : W(0)) : J → ℂ) (h.val⁻¹ * x) =
-          (angular h : ℂ) * (((integralKernelOperator ν(0) (hK0.toLp _)).val u : W(0)) : J → ℂ) x := by
-      intro u
-      have hE : (integralKernelOperator ν(0) (hK0.toLp _)).val =
-          ((lpCutoffMultiplier ν(0) (ρ (path L)) hρ.measurable hρ.abs_le_one).comp
-            (hardySobolevTestAction μJ Q 0 0 0 le_rfl le_rfl Φ)).comp
-            (T.adjoint.comp (M.comp T)) := hEq
-      rw [hE, ContinuousLinearMap.comp_apply, ContinuousLinearMap.comp_apply]
-      exact cutoffMultiplier_angularType (ρ (path L)) hρ.measurable hρ.abs_le_one hρInv
-        (testAction_angularType hΦ _)
-    have hKs_eq : ∀ x : J × J, K p x = (Real.sqrt (N x.1 * N x.2) : ℂ) * κ p x.1 x.2 /
-          ((sLocalTraceMeasureFactor S : ℂ) * (intervalSobolevDensity 0 0 0 (ℓ x.2) : ℂ)) /
-        (intervalSobolevDensity 0 0 s (ℓ x.2) : ℂ) := by
-      intro x
-      have h0 : intervalSobolevDensity 0 0 0 (ℓ x.2) = 1 := by simp [intervalSobolevDensity]
-      simp only [K, h0, Complex.ofReal_one, mul_one, div_div]
     have hRange : ∀ (g : W(s)) (h : J₁), ∀ᵐ x ∂μJ,
         (((⟨_, hAs⟩ : nuclearEndomorphisms W(s)).val g : W(s)) : J → ℂ) (h.val⁻¹ * x) =
           (angular h : ℂ) *
-            (((⟨_, hAs⟩ : nuclearEndomorphisms W(s)).val g : W(s)) : J → ℂ) x := by
-      intro g
-      exact angularType_of_ae_eq (hRange0 (Jc g))
-        (integralKernelOperator_order_ae_eq
-          (fun x ↦ (Real.sqrt (N x.1 * N x.2) : ℂ) * κ p x.1 x.2 /
-            ((sLocalTraceMeasureFactor S : ℂ) * (intervalSobolevDensity 0 0 0 (ℓ x.2) : ℂ)))
-          (fun x ↦ K p x) hKs_eq hK0 hKs Jc hJc g)
+            (((⟨_, hAs⟩ : nuclearEndomorphisms W(s)).val g : W(s)) : J → ℂ) x :=
+      sLocalTrace_fixedAnnulus_orbitKernelOperator_angularType hs τ hτ f Φ hLift angular hΦ (b p)
+        hρ hInner hρAE hρInv hb hBdd hε hPlateau hDeriv (κ p) (hRep p) hKs
     refine ⟨⟨_, hAs⟩, ⟨_, hA0⟩, Jc, Ll, J00, L00, hJc, hLl, ⟨hKs, rfl⟩,
       ⟨hρ, χ, T, M, hχ, hsec, hGen, hM, hInner, hPolar, ?_⟩, ?_, hJ00, hL00, ?_, ?_, ?_,
       hRange, hUn⟩
@@ -1177,6 +1246,142 @@ private theorem polarDifference_eq_of_eq_one {s : ℝ} (hs : 0 ≤ s) (om : Pont
   subst hom
   rfl
 
+/-- Paper: Theorem 12.4.1.1, Steps II–III, pp. 515–519, for a test that is a finite sum of
+angular types: the compressed trace splits over the types. Let `C j` be nuclear operators of
+`W(s)` whose ranges have pairwise distinct angular types `χ j`
+(`sLocalTrace_fixedAnnulus_orbitKernelOperator_angularType`). Then, at every radius `B`:
+- the trace of the compression of `Σⱼ C j` to the closed sum of the full bands of the types is
+  the sum over `j` of the traces of the compressions of `C j` to the full band of type `χ j`;
+- if `χ j₀` is trivial, that trace minus the trace of the compression of `Σⱼ C j` to the closed
+  sum of the polar-free bands is the polar trace difference `sLocalOrderPolarTraceDifference` of
+  `C j₀`.
+
+Translations by norm-one classes preserve the Sobolev measure, so vectors of distinct angular
+types are orthogonal; the generators of the full band of type `χ` have type `χ`, so the full
+bands of distinct types are orthogonal, and so are the range of `C j` and the bands of the other
+types (the polar-free band lies in the full band). Hence the projection onto the closed sum of
+the bands agrees with the projection onto the band of type `χ j` on the range of `C j`, and the
+trace splits (`hilbertTrace_nuclearCompress_eq_left_of_idempotent`). For a nontrivial type the
+full band is the polar-free band (`sLocalFullPWSobolev_eq_of_ne_one`). -/
+theorem hilbertTrace_compress_iSup_sLocalFullPWSobolev_sum_eq
+    {ι : Type*} [Fintype ι] [DecidableEq ι] {s : ℝ} (hs : 0 ≤ s)
+    (χ : ι → PontryaginDual J₁) (hχ : Injective χ) (B : ℝ)
+    (C : ι → nuclearEndomorphisms W(s))
+    (hC : ∀ (j : ι) (g : W(s)) (h : J₁), ∀ᵐ x ∂μJ,
+      ((C j).val g : J → ℂ) (h.val⁻¹ * x) = (χ j h : ℂ) * ((C j).val g : J → ℂ) x) :
+    let typeTrace (j : ι) (T : nuclearEndomorphisms W(s)) : ℂ :=
+      let Band : Submodule ℂ W(s) := Isolated.sLocalFullPWSobolev (F := F) (S := S) (s := s) hs
+        halfPos (χ j) B
+      letI : CompleteSpace Band :=
+        (show IsClosed (Band : Set W(s)) from Submodule.isClosed_topologicalClosure _).completeSpace_coe
+      hilbertTrace (Isolated.nuclearCompress Band.starProjection T)
+    let fullTrace (T : nuclearEndomorphisms W(s)) : ℂ :=
+      let Band : Submodule ℂ W(s) := (⨆ j, Isolated.sLocalFullPWSobolev (F := F) (S := S) (s := s) hs
+        halfPos (χ j) B).topologicalClosure
+      letI : CompleteSpace Band :=
+        (show IsClosed (Band : Set W(s)) from Submodule.isClosed_topologicalClosure _).completeSpace_coe
+      hilbertTrace (Isolated.nuclearCompress Band.starProjection T)
+    let polarFreeTrace (T : nuclearEndomorphisms W(s)) : ℂ :=
+      let Band : Submodule ℂ W(s) := (⨆ j, sLocalInvariantPWSobolev (F := F) (S := S) (s := s) hs
+        halfPos (χ j) B).topologicalClosure
+      letI : CompleteSpace Band :=
+        (show IsClosed (Band : Set W(s)) from Submodule.isClosed_topologicalClosure _).completeSpace_coe
+      hilbertTrace (Isolated.nuclearCompress Band.starProjection T)
+    fullTrace (∑ j, C j) = ∑ j, typeTrace j (C j) ∧
+      ∀ j₀ : ι, χ j₀ = 1 → fullTrace (∑ j, C j) - polarFreeTrace (∑ j, C j) =
+        sLocalOrderPolarTraceDifference (F := F) (S := S) hs B (C j₀) := by
+  intro typeTrace fullTrace polarFreeTrace
+  let Vfull (j : ι) : Submodule ℂ W(s) :=
+    Isolated.sLocalFullPWSobolev (F := F) (S := S) (s := s) hs halfPos (χ j) B
+  let Vpf (j : ι) : Submodule ℂ W(s) :=
+    sLocalInvariantPWSobolev (F := F) (S := S) (s := s) hs halfPos (χ j) B
+  have hSplit (Vs : ι → Submodule ℂ W(s)) (hVs : ∀ j, IsClosed (Vs j : Set W(s)))
+      (hVT : ∀ j, Vs j ≤ Vfull j) :
+      (letI : CompleteSpace (⨆ j, Vs j).topologicalClosure :=
+        (Submodule.isClosed_topologicalClosure _).completeSpace_coe;
+      hilbertTrace (Isolated.nuclearCompress
+        ((⨆ j, Vs j).topologicalClosure).starProjection (∑ j, C j))) =
+      ∑ j, (letI : CompleteSpace (Vs j) := (hVs j).completeSpace_coe;
+        hilbertTrace (Isolated.nuclearCompress (Vs j).starProjection (C j))) := by
+    let : ∀ j, CompleteSpace (Vs j) := fun j ↦ (hVs j).completeSpace_coe
+    let : CompleteSpace (⨆ j, Vs j).topologicalClosure :=
+      (Submodule.isClosed_topologicalClosure _).completeSpace_coe
+    exact hilbertTrace_compress_closure_iSup_sum Vs
+      (fun i j hij u hu v hv ↦ inner_eq_zero_of_mem_fullBand hs (hχ.ne hij) _ _
+        (hVT i hu) (hVT j hv))
+      C
+      (fun k x j hjk v hv ↦ inner_eq_zero_of_angularType_of_mem_fullBand hs
+        (hχ.ne (Ne.symm hjk)) _ (hC k x) (hVT j hv))
+  have hFull : fullTrace (∑ j, C j) = ∑ j, typeTrace j (C j) :=
+    hSplit Vfull (fun _ ↦ Submodule.isClosed_topologicalClosure _) (fun _ ↦ le_rfl)
+  have hPolar : polarFreeTrace (∑ j, C j) =
+      ∑ j, (let Band : Submodule ℂ W(s) := Vpf j;
+        letI : CompleteSpace Band :=
+          (show IsClosed (Band : Set W(s)) from Submodule.isClosed_topologicalClosure _).completeSpace_coe;
+        hilbertTrace (Isolated.nuclearCompress Band.starProjection (C j))) :=
+    hSplit Vpf (fun _ ↦ Submodule.isClosed_topologicalClosure _)
+      (fun j ↦ (Isolated.sLocalPWSobolev_polarComplement hs halfPos (χ j) B).1)
+  -- For a nontrivial type the full band is the polar-free band.
+  have hTypeEq (j : ι) (hj : χ j ≠ 1) (c : nuclearEndomorphisms W(s)) :
+      typeTrace j c = (let Band : Submodule ℂ W(s) := Vpf j;
+        letI : CompleteSpace Band :=
+          (show IsClosed (Band : Set W(s)) from Submodule.isClosed_topologicalClosure _).completeSpace_coe;
+        hilbertTrace (Isolated.nuclearCompress Band.starProjection c)) := by
+    have hV : Vfull j = Vpf j :=
+      Isolated.sLocalFullPWSobolev_eq_of_ne_one hs halfPos (χ j) hj B
+    let : CompleteSpace (Vfull j) :=
+      (show IsClosed (Vfull j : Set W(s)) from
+        Submodule.isClosed_topologicalClosure _).completeSpace_coe
+    let : CompleteSpace (Vpf j) :=
+      (show IsClosed (Vpf j : Set W(s)) from
+        Submodule.isClosed_topologicalClosure _).completeSpace_coe
+    change hilbertTrace (Isolated.nuclearCompress (Vfull j).starProjection c) =
+      hilbertTrace (Isolated.nuclearCompress (Vpf j).starProjection c)
+    rw [starProjection_congr_multiType hV]
+  refine ⟨hFull, fun j₀ hj₀ ↦ ?_⟩
+  rw [hFull, hPolar, ← Finset.sum_sub_distrib, Finset.sum_eq_single j₀]
+  · exact polarDifference_eq_of_eq_one hs (χ j₀) hj₀ B (C j₀)
+  · intro j _ hj
+    have hne : χ j ≠ 1 := fun h ↦ hj (hχ (h.trans hj₀.symm))
+    rw [hTypeEq j hne, sub_self]
+  · intro h
+    exact absurd (Finset.mem_univ j₀) h
+
+/-- Paper: Theorem 12.4.1.1, Steps II–III, pp. 515–519, for a test that is a finite sum of
+angular types none of which is trivial. The full band of a nontrivial type is its polar-free band
+(`sLocalFullPWSobolev_eq_of_ne_one`), so the compressions of any nuclear operator of `W(s)` to
+the closed sum of the full bands of the types and to the closed sum of their polar-free bands, at
+any radius `B`, have the same trace. -/
+theorem hilbertTrace_compress_iSup_sLocalFullPWSobolev_eq_polarFree_of_ne_one
+    {ι : Type*} {s : ℝ} (hs : 0 ≤ s) (χ : ι → PontryaginDual J₁) (hne : ∀ j, χ j ≠ 1) (B : ℝ)
+    (T : nuclearEndomorphisms W(s)) :
+    (let Band : Submodule ℂ W(s) := (⨆ j, Isolated.sLocalFullPWSobolev (F := F) (S := S) (s := s) hs
+        halfPos (χ j) B).topologicalClosure;
+      letI : CompleteSpace Band :=
+        (show IsClosed (Band : Set W(s)) from Submodule.isClosed_topologicalClosure _).completeSpace_coe;
+      hilbertTrace (Isolated.nuclearCompress Band.starProjection T)) =
+    (let Band : Submodule ℂ W(s) := (⨆ j, sLocalInvariantPWSobolev (F := F) (S := S) (s := s) hs
+        halfPos (χ j) B).topologicalClosure;
+      letI : CompleteSpace Band :=
+        (show IsClosed (Band : Set W(s)) from Submodule.isClosed_topologicalClosure _).completeSpace_coe;
+      hilbertTrace (Isolated.nuclearCompress Band.starProjection T)) := by
+  have hV : (⨆ j, Isolated.sLocalFullPWSobolev (F := F) (S := S) (s := s) hs halfPos (χ j) B) =
+      ⨆ j, sLocalInvariantPWSobolev (F := F) (S := S) (s := s) hs halfPos (χ j) B :=
+    iSup_congr fun j ↦ Isolated.sLocalFullPWSobolev_eq_of_ne_one hs halfPos (χ j) (hne j) B
+  let : CompleteSpace (⨆ j, Isolated.sLocalFullPWSobolev (F := F) (S := S) (s := s) hs halfPos
+      (χ j) B).topologicalClosure :=
+    (Submodule.isClosed_topologicalClosure _).completeSpace_coe
+  let : CompleteSpace (⨆ j, sLocalInvariantPWSobolev (F := F) (S := S) (s := s) hs halfPos
+      (χ j) B).topologicalClosure :=
+    (Submodule.isClosed_topologicalClosure _).completeSpace_coe
+  change hilbertTrace (Isolated.nuclearCompress
+      ((⨆ j, Isolated.sLocalFullPWSobolev (F := F) (S := S) (s := s) hs halfPos
+        (χ j) B).topologicalClosure).starProjection T) =
+    hilbertTrace (Isolated.nuclearCompress
+      ((⨆ j, sLocalInvariantPWSobolev (F := F) (S := S) (s := s) hs halfPos
+        (χ j) B).topologicalClosure).starProjection T)
+  rw [starProjection_congr_multiType (congrArg Submodule.topologicalClosure hV)]
+
 set_option maxHeartbeats 1600000 in
 /-- Paper: Theorem 12.4.1.1, Steps II–III, pp. 515–519, for a test that is a finite sum of
 angular types. The components `Φ j` have pairwise distinct angular types `χ j`, lifts `f j` and
@@ -1285,62 +1490,21 @@ theorem exists_sLocalTrace_sqrtPath_multiType_compressedTrace_sub_sharpMass_tend
       (φ j) hPic hRam (hOutside j) (Φ j) (f j) (hLift j) (hShared j) (χ j) (hΦ j) τ hτ D hD
       (hSharp j) hs σ γ hσprob hσatom hσ hσsmooth hγprob hγ hγsmooth
   choose κ C hData using hType
-  -- The full and polar-free bands of the types.
-  let Vfull (L : ℝ) (j : ι) : Submodule ℂ W(s) :=
-    Isolated.sLocalFullPWSobolev (F := F) (S := S) (s := s) hs halfPos (χ j) (Real.sqrt L)
-  let Vpf (L : ℝ) (j : ι) : Submodule ℂ W(s) :=
-    sLocalInvariantPWSobolev (F := F) (S := S) (s := s) hs halfPos (χ j) (Real.sqrt L)
   have hRangeAll : ∀ᶠ L : ℝ in atTop, ∀ (j : ι) (g : W(s)) (h : J₁), ∀ᵐ x ∂μJ,
       ((C j L).val g : J → ℂ) (h.val⁻¹ * x) = (χ j h : ℂ) * ((C j L).val g : J → ℂ) x := by
     refine eventually_all.mpr fun j ↦ ?_
     obtain ⟨-, -, hR, -⟩ := hData j
     exact hR
-  have hSplit (Vs : ℝ → ι → Submodule ℂ W(s)) (hVs : ∀ L j, IsClosed (Vs L j : Set W(s)))
-      (hVT : ∀ L j, Vs L j ≤ Vfull L j) :
-      ∀ᶠ L : ℝ in atTop,
-        (letI : CompleteSpace (⨆ j, Vs L j).topologicalClosure :=
-          (Submodule.isClosed_topologicalClosure _).completeSpace_coe;
-        hilbertTrace (Isolated.nuclearCompress
-          ((⨆ j, Vs L j).topologicalClosure).starProjection (∑ j, C j L))) =
-        ∑ j, (letI : CompleteSpace (Vs L j) := (hVs L j).completeSpace_coe;
-          hilbertTrace (Isolated.nuclearCompress (Vs L j).starProjection (C j L))) := by
-    filter_upwards [hRangeAll] with L hL
-    let : ∀ j, CompleteSpace (Vs L j) := fun j ↦ (hVs L j).completeSpace_coe
-    let : CompleteSpace (⨆ j, Vs L j).topologicalClosure :=
-      (Submodule.isClosed_topologicalClosure _).completeSpace_coe
-    exact hilbertTrace_compress_closure_iSup_sum (Vs L)
-      (fun i j hij u hu v hv ↦ inner_eq_zero_of_mem_fullBand hs (hχ.ne hij) _ _
-        (hVT L i hu) (hVT L j hv))
-      (fun j ↦ C j L)
-      (fun k x j hjk v hv ↦ inner_eq_zero_of_angularType_of_mem_fullBand hs
-        (hχ.ne (Ne.symm hjk)) _ (hL k x) (hVT L j hv))
+  -- The compressed traces split over the types.
+  have hSplit : ∀ᶠ L : ℝ in atTop,
+      fullTrace L (∑ j, C j L) = ∑ j, typeTrace j L (C j L) ∧
+        ∀ j₀ : ι, χ j₀ = 1 → fullTrace L (∑ j, C j L) - polarFreeTrace L (∑ j, C j L) =
+          sLocalOrderPolarTraceDifference (F := F) (S := S) hs (Real.sqrt L) (C j₀ L) :=
+    hRangeAll.mono fun L hL ↦
+      hilbertTrace_compress_iSup_sLocalFullPWSobolev_sum_eq hs χ hχ (Real.sqrt L)
+        (fun j ↦ C j L) hL
   have hFullSplit : ∀ᶠ L : ℝ in atTop, fullTrace L (∑ j, C j L) = ∑ j, typeTrace j L (C j L) :=
-    hSplit Vfull (fun _ _ ↦ Submodule.isClosed_topologicalClosure _)
-      (fun _ _ ↦ le_rfl)
-  have hPolarSplit : ∀ᶠ L : ℝ in atTop, polarFreeTrace L (∑ j, C j L) =
-      ∑ j, (let B : Submodule ℂ W(s) := Vpf L j;
-        letI : CompleteSpace B :=
-          (show IsClosed (B : Set W(s)) from Submodule.isClosed_topologicalClosure _).completeSpace_coe;
-        hilbertTrace (Isolated.nuclearCompress B.starProjection (C j L))) :=
-    hSplit Vpf (fun _ _ ↦ Submodule.isClosed_topologicalClosure _)
-      (fun L j ↦ (Isolated.sLocalPWSobolev_polarComplement hs halfPos (χ j) (Real.sqrt L)).1)
-  -- For a nontrivial type the full band is the polar-free band.
-  have hTypeEq (L : ℝ) (j : ι) (hj : χ j ≠ 1) (c : nuclearEndomorphisms W(s)) :
-      typeTrace j L c = (let B : Submodule ℂ W(s) := Vpf L j;
-        letI : CompleteSpace B :=
-          (show IsClosed (B : Set W(s)) from Submodule.isClosed_topologicalClosure _).completeSpace_coe;
-        hilbertTrace (Isolated.nuclearCompress B.starProjection c)) := by
-    have hB : Vfull L j = Vpf L j :=
-      Isolated.sLocalFullPWSobolev_eq_of_ne_one hs halfPos (χ j) hj (Real.sqrt L)
-    let : CompleteSpace (Vfull L j) :=
-      (show IsClosed (Vfull L j : Set W(s)) from
-        Submodule.isClosed_topologicalClosure _).completeSpace_coe
-    let : CompleteSpace (Vpf L j) :=
-      (show IsClosed (Vpf L j : Set W(s)) from
-        Submodule.isClosed_topologicalClosure _).completeSpace_coe
-    change hilbertTrace (Isolated.nuclearCompress (Vfull L j).starProjection c) =
-      hilbertTrace (Isolated.nuclearCompress (Vpf L j).starProjection c)
-    rw [starProjection_congr_multiType hB]
+    hSplit.mono fun _ hL ↦ hL.1
   refine ⟨σ, γ, κ, C, fun p ↦ ⟨hσprob p, hγprob p, hσ p, hγ p⟩, fun j ↦ (hData j).1,
     eventually_all.mpr fun j ↦ (hData j).2.1, hFullSplit, ?_, ?_, ?_⟩
   · have hLim : Tendsto (fun L : ℝ ↦ ∑ j, (typeTrace j L (C j L) -
@@ -1356,26 +1520,10 @@ theorem exists_sLocalTrace_sqrtPath_multiType_compressedTrace_sub_sharpMass_tend
     obtain ⟨-, -, -, -, -, -, hPol⟩ := hData j₀
     obtain ⟨k, hk, hlim⟩ := hPol hj₀
     refine ⟨k, hk, hlim.congr' ?_⟩
-    filter_upwards [hFullSplit, hPolarSplit] with L hF hP
-    rw [hF, hP, ← Finset.sum_sub_distrib, Finset.sum_eq_single j₀]
-    · exact (polarDifference_eq_of_eq_one hs (χ j₀) hj₀ (Real.sqrt L) (C j₀ L)).symm
-    · intro j _ hj
-      have hne : χ j ≠ 1 := fun h ↦ hj (hχ (h.trans hj₀.symm))
-      rw [hTypeEq L j hne, sub_self]
-    · intro h
-      exact absurd (Finset.mem_univ j₀) h
+    filter_upwards [hSplit] with L hL
+    exact (hL.2 j₀ hj₀).symm
   · intro hne L
-    have hB : (⨆ j, Vfull L j) = ⨆ j, Vpf L j :=
-      iSup_congr fun j ↦
-        Isolated.sLocalFullPWSobolev_eq_of_ne_one hs halfPos (χ j) (hne j) (Real.sqrt L)
-    let : CompleteSpace (⨆ j, Vfull L j).topologicalClosure :=
-      (Submodule.isClosed_topologicalClosure _).completeSpace_coe
-    let : CompleteSpace (⨆ j, Vpf L j).topologicalClosure :=
-      (Submodule.isClosed_topologicalClosure _).completeSpace_coe
-    change hilbertTrace (Isolated.nuclearCompress
-        ((⨆ j, Vfull L j).topologicalClosure).starProjection (∑ j, C j L)) =
-      hilbertTrace (Isolated.nuclearCompress
-        ((⨆ j, Vpf L j).topologicalClosure).starProjection (∑ j, C j L))
-    rw [starProjection_congr_multiType (congrArg Submodule.topologicalClosure hB)]
+    exact hilbertTrace_compress_iSup_sLocalFullPWSobolev_eq_polarFree_of_ne_one hs χ hne
+      (Real.sqrt L) (∑ j, C j L)
 
 end RiemannMasullo

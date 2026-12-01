@@ -33,6 +33,8 @@ path; and the conclusion (12.4.1.1) of Theorem 12.4.1.1 follows for it.
 `exists_sLocalTrace_sqrtPath_multiType_kernelSmoothenedDiagonal_sub_sharpMass_tendsto_zero` is the
 same statement for the compression of `Σⱼ Cⱼ` of a finite sum of angular types
 (`exists_sLocalTrace_sqrtPath_multiType_compressedTrace_sub_sharpMass_tendsto_zero_and_polar`).
+Its asymptotic step, `sLocalTrace_asymptotic_of_sharp_comparison_multiType_of_tendsto`, holds
+along any filter on which the radius tends to infinity.
 -/
 
 public noncomputable section
@@ -107,8 +109,8 @@ For a nuclear integral operator of `W(s)` with an `L²` kernel, any representati
 kernel and any Borel D′-sequence of the quotient Haar measure, the diagonal is regular almost
 everywhere, the smoothened diagonal is integrable for the Sobolev measure, and its integral is
 the trace. -/
-private theorem smoothenedDiagonal_sobolev {s : ℝ} (T : nuclearEndomorphisms W(s))
-    (k : Lp ℂ 2 ((ν(s) : Measure J).prod ν(s)))
+theorem integral_dSequenceKernelSmoothening_diagonal_intervalSobolev {s : ℝ}
+    (T : nuclearEndomorphisms W(s)) (k : Lp ℂ 2 ((ν(s) : Measure J).prod ν(s)))
     (hk : (integralKernelOperator ν(s) k).val = T.val) (κ : J × J → ℂ)
     (hκ : κ =ᵐ[(ν(s) : Measure J).prod ν(s)] k) {U : ℕ → Set J} (hU : IsDPrimeSequence μJ U)
     (hBorel : ∀ n, MeasurableSet (U n)) :
@@ -130,8 +132,9 @@ private theorem smoothenedDiagonal_sobolev {s : ℝ} (T : nuclearEndomorphisms W
   congr 1
   exact Subtype.ext hk
 
-/-- Against Haar measure the smoothened diagonal carries the Sobolev density. -/
-private theorem integral_sobolev_eq_haar {s : ℝ} (G : J → ℂ) :
+/-- The integral against the quotient Sobolev measure of order `s` is the integral against the
+quotient Haar measure of the function times the Sobolev density `w_s(ℓ x)`. -/
+theorem integral_intervalSobolevMeasure_eq_haar {s : ℝ} (G : J → ℂ) :
     ∫ x, G x ∂ν(s) = ∫ x, (intervalSobolevDensity 0 0 s (ℓ x) : ℂ) * G x ∂μJ := by
   let w : J → ℝ≥0 := fun q ↦ (intervalSobolevDensity 0 0 s (ℓ q)).toNNReal
   have hw : Measurable w :=
@@ -145,9 +148,9 @@ private theorem integral_sobolev_eq_haar {s : ℝ} (G : J → ℂ) :
   show w x • G x = (intervalSobolevDensity 0 0 s (ℓ x) : ℂ) * G x
   rw [NNReal.smul_def, hwx, Complex.real_smul]
 
-/-- Integrability against the Sobolev measure is integrability of the density-weighted function
-against Haar measure. -/
-private theorem integrable_sobolev_iff_haar {s : ℝ} (G : J → ℂ) :
+/-- Integrability against the quotient Sobolev measure of order `s` is integrability against the
+quotient Haar measure of the function times the Sobolev density `w_s(ℓ x)`. -/
+theorem integrable_intervalSobolevMeasure_iff_haar {s : ℝ} (G : J → ℂ) :
     Integrable G ν(s) ↔
       Integrable (fun x ↦ (intervalSobolevDensity 0 0 s (ℓ x) : ℂ) * G x) μJ := by
   let w : J → ℝ≥0 := fun q ↦ (intervalSobolevDensity 0 0 s (ℓ q)).toNNReal
@@ -349,10 +352,10 @@ theorem exists_sLocalTrace_sqrtPath_kernelSmoothenedDiagonal_sub_sharpMass_tends
         ∫ x, (intervalSobolevDensity 0 0 s (ℓ x) : ℂ) * smoothDiag U (κPW L) x ∂μJ =
           ∫ x, smoothDiag U (κPW L) x ∂ν(s)) ∧
       Tendsto (fun L : ℝ ↦ (∫ x, smoothDiag U (κPW L) x ∂ν(s)) - sharp L) atTop (𝓝 0) := by
-    have hD' (L : ℝ) := smoothenedDiagonal_sobolev (compress L (C L)) (kPW L) (hkPW L) (κPW L)
-      (hκPW L) hU hBorel
-    refine ⟨hD', fun L ↦ ⟨(integrable_sobolev_iff_haar _).mp (hD' L).2.1,
-      (integral_sobolev_eq_haar _).symm⟩, ?_⟩
+    have hD' (L : ℝ) := integral_dSequenceKernelSmoothening_diagonal_intervalSobolev
+      (compress L (C L)) (kPW L) (hkPW L) (κPW L) (hκPW L) hU hBorel
+    refine ⟨hD', fun L ↦ ⟨(integrable_intervalSobolevMeasure_iff_haar _).mp (hD' L).2.1,
+      (integral_intervalSobolevMeasure_eq_haar _).symm⟩, ?_⟩
     refine hL13.congr' (Eventually.of_forall fun L ↦ ?_)
     exact congrArg (· - sharp L) (hD' L).2.2.symm
   refine ⟨σ, γ, κ, C, kPW, fun p ↦ ⟨hσprob p, hγprob p, hσ p, hγ p⟩, hRep, hOp, hkPW, ?_,
@@ -369,7 +372,8 @@ theorem exists_sLocalTrace_sqrtPath_kernelSmoothenedDiagonal_sub_sharpMass_tends
             (intervalSobolevDensity 0 0 s (ℓ x.2) : ℂ))) x ∂ν(s) = hilbertTrace (C L) := by
       filter_upwards [hOp] with L hL
       obtain ⟨hK, hCL⟩ := hL
-      exact smoothenedDiagonal_sobolev (C L) (hK.toLp _) hCL.symm _ hK.coeFn_toLp.symm hU hBorel
+      exact integral_dSequenceKernelSmoothening_diagonal_intervalSobolev (C L) (hK.toLp _)
+        hCL.symm _ hK.coeFn_toLp.symm hU hBorel
     refine ⟨hEv, hUncLim.congr' ?_⟩
     filter_upwards [hEv] with L hL
     exact congrArg (· - sharp L) hL.2.2.symm
@@ -394,10 +398,80 @@ theorem exists_sLocalTrace_sqrtPath_kernelSmoothenedDiagonal_sub_sharpMass_tends
     rw [hab.1, hab.2] at hasym
     exact hasym
 
+/-- Paper: Theorem 12.4.1.1, (12.4.1.1), p. 514, for a finite sum of tests, along any filter.
+The filter form of the conclusion of `sLocalTrace_asymptotic_of_sharp_comparison` for a finite sum
+of tests: along any filter `l` on which the radius `R` tends to infinity, diagonal integrals `d`
+that agree with the sum of the sharp orbital sums of the lifts `f j` at radius `R` up to `o(1)`
+have the asymptotic (12.4.1.1) in `R`, with the log coefficient `Σⱼ φⱼ(1)` and the sum of the
+local principal values of the `φⱼ`. The proof is that of
+`sLocalTrace_asymptotic_of_sharp_comparison`: `sLocalTraceSharpMass_asymptotic` for each `φⱼ`,
+summed over `j`. -/
+theorem sLocalTrace_asymptotic_of_sharp_comparison_multiType_of_tendsto
+    {ι : Type*} [Fintype ι] (φ : ι → BruhatCompactSupport C𝔽)
+    (hPic : Subsingleton (CommRing.Pic ((S : Set V).integer F)))
+    (hRam : ∀ v : V, differentIdeal ℤ (𝓞 F) ≤ v.asIdeal → v ∈ S)
+    (hOutside : ∀ (j : ι) (a : outsideIntegralIdeleUnits F S) (c : C𝔽),
+      (φ j).val (QuotientGroup.mk a.val * c) = (φ j).val c)
+    (f : ι → BruhatCompactSupport I)
+    (hLift : ∀ (j : ι) (g : I), HasSum (fun ξ : H ↦ (f j).val (ξ.val * g))
+      ((φ j).val (QuotientGroup.mk (sIdeleInsertion F S g))))
+    {α : Type*} (l : Filter α) (R : α → ℝ) (hR : Tendsto R l atTop) (d : α → ℂ)
+    (hComparison : Tendsto (fun x : α ↦ d x -
+      ∑ j, ∑' ξ : H, sLocalTraceSharpMass (f j) ξ (R x)) l (𝓝 0)) :
+    ∃ (a : ι → archTest) (b : ι → finiteTest),
+      (∀ (j : ι) (w : InfinitePlace F) (u : w.Completionˣ),
+        (a j w).val u = (φ j).val (archClass(w) u)) ∧
+      (∀ (j : ι) (v : S) (u : (v.val.adicCompletion F)ˣ),
+        (b j v).val u = (φ j).val (finiteClass(v.val) u)) ∧
+      Tendsto (fun x : α ↦ d x / (volume₁ : ℂ) -
+        (∑ j, (φ j).val 1) * (Real.log (R x) : ℂ)) l
+        (𝓝 (∑ j, principalValues(a j, b j))) := by
+  have hasym := fun j : ι ↦ sLocalTraceSharpMass_asymptotic (F := F) (S := S) (φ j) hPic hRam
+    (hOutside j) (f j) (hLift j)
+  choose a b M ha hb hsum hN using hasym
+  refine ⟨a, b, ha, hb, ?_⟩
+  have hM : ∀ᶠ x in l, ∑ j, ∑' ξ : H, sLocalTraceSharpMass (f j) ξ (R x) =
+      ∑ j, M j (R x) := by
+    filter_upwards [eventually_all.mpr fun j ↦ hR.eventually (hsum j)] with x hx
+    exact Finset.sum_congr rfl fun j _ ↦ (hx j).tsum_eq
+  have hComp : Tendsto (fun x : α ↦ d x - ∑ j, M j (R x)) l (𝓝 0) :=
+    hComparison.congr' (hM.mono fun x h ↦ by rw [h])
+  have hNsum : Tendsto (fun x : α ↦ ∑ j, (M j (R x) -
+      (volume₁ : ℂ) * (φ j).val 1 * (Real.log (R x) : ℂ))) l
+      (𝓝 (∑ j, (volume₁ : ℂ) * principalValues(a j, b j))) :=
+    tendsto_finsetSum _ fun j _ ↦ (hN j).comp hR
+  let G := (sIdeleQuotientNorm F S).ker
+  let : CompactSpace G := isCompact_iff_compactSpace.mp
+    ((isProperMap_sIdeleQuotientNorm F S).isCompact_preimage (isCompact_singleton (x := 1)))
+  let μ := sLocalNormOneQuotientMeasure F S
+  have : μ.IsHaarMeasure := (sLocalNormOneQuotientMeasure_normProduct (F := F) (S := S)).1
+  have hv : (volume₁ : ℂ) ≠ 0 := by
+    refine Complex.ofReal_ne_zero.mpr (ENNReal.toReal_ne_zero.mpr ⟨?_, ?_⟩)
+    · exact isOpen_univ.measure_ne_zero μ univ_nonempty
+    · exact measure_ne_top μ univ
+  have h := (hComp.add hNsum).div_const (volume₁ : ℂ)
+  have hc : (0 + ∑ j, (volume₁ : ℂ) * principalValues(a j, b j)) / (volume₁ : ℂ) =
+      ∑ j, principalValues(a j, b j) := by
+    rw [zero_add, ← Finset.mul_sum, mul_comm, mul_div_cancel_right₀ _ hv]
+  rw [hc] at h
+  refine h.congr' (Eventually.of_forall fun x ↦ ?_)
+  have e1 : ∑ j, (M j (R x) -
+      (volume₁ : ℂ) * (φ j).val 1 * (Real.log (R x) : ℂ)) =
+      ∑ j, M j (R x) -
+        (volume₁ : ℂ) * (∑ j, (φ j).val 1) * (Real.log (R x) : ℂ) := by
+    rw [Finset.sum_sub_distrib, Finset.mul_sum, Finset.sum_mul]
+  change (d x - ∑ j, M j (R x) + ∑ j, (M j (R x) -
+    (volume₁ : ℂ) * (φ j).val 1 * (Real.log (R x) : ℂ))) / _ = _
+  rw [e1]
+  field_simp
+  ring
+
 /-- The path form of the conclusion of `sLocalTrace_asymptotic_of_sharp_comparison` for a
 finite sum of tests: diagonal integrals that agree with the sum of the sharp orbital sums of the
 lifts `f j` at `L √L` up to `o(1)` have the asymptotic (12.4.1.1) with the log coefficient
-`Σⱼ φⱼ(1)` and the sum of the local principal values of the `φⱼ`. -/
+`Σⱼ φⱼ(1)` and the sum of the local principal values of the `φⱼ`. This is
+`sLocalTrace_asymptotic_of_sharp_comparison_multiType_of_tendsto` along the square-root path, on
+which `L √L → ∞`. -/
 private theorem sLocalTrace_asymptotic_sqrtPath_of_sharp_comparison_multiType
     {ι : Type*} [Fintype ι] (φ : ι → BruhatCompactSupport C𝔽)
     (hPic : Subsingleton (CommRing.Pic ((S : Set V).integer F)))
@@ -417,48 +491,10 @@ private theorem sLocalTrace_asymptotic_sqrtPath_of_sharp_comparison_multiType
         (b j v).val u = (φ j).val (finiteClass(v.val) u)) ∧
       Tendsto (fun L : ℝ ↦ d L / (volume₁ : ℂ) -
         (∑ j, (φ j).val 1) * (Real.log (L * Real.sqrt L) : ℂ)) atTop
-        (𝓝 (∑ j, principalValues(a j, b j))) := by
-  have hasym := fun j : ι ↦ sLocalTraceSharpMass_asymptotic (F := F) (S := S) (φ j) hPic hRam
-    (hOutside j) (f j) (hLift j)
-  choose a b M ha hb hsum hN using hasym
-  refine ⟨a, b, ha, hb, ?_⟩
-  have hp : Tendsto (fun L : ℝ ↦ L * Real.sqrt L) atTop atTop :=
-    tendsto_id.atTop_mul_atTop₀ (Real.tendsto_sqrt_atTop)
-  have hM : ∀ᶠ L : ℝ in atTop, ∑ j, ∑' ξ : H, sLocalTraceSharpMass (f j) ξ (L * Real.sqrt L) =
-      ∑ j, M j (L * Real.sqrt L) := by
-    filter_upwards [eventually_all.mpr fun j ↦ hp.eventually (hsum j)] with L hL
-    exact Finset.sum_congr rfl fun j _ ↦ (hL j).tsum_eq
-  have hComp : Tendsto (fun L : ℝ ↦ d L - ∑ j, M j (L * Real.sqrt L)) atTop (𝓝 0) :=
-    hComparison.congr' (hM.mono fun L h ↦ by rw [h])
-  have hNsum : Tendsto (fun L : ℝ ↦ ∑ j, (M j (L * Real.sqrt L) -
-      (volume₁ : ℂ) * (φ j).val 1 * (Real.log (L * Real.sqrt L) : ℂ))) atTop
-      (𝓝 (∑ j, (volume₁ : ℂ) * principalValues(a j, b j))) :=
-    tendsto_finsetSum _ fun j _ ↦ (hN j).comp hp
-  let G := (sIdeleQuotientNorm F S).ker
-  let : CompactSpace G := isCompact_iff_compactSpace.mp
-    ((isProperMap_sIdeleQuotientNorm F S).isCompact_preimage (isCompact_singleton (x := 1)))
-  let μ := sLocalNormOneQuotientMeasure F S
-  have : μ.IsHaarMeasure := (sLocalNormOneQuotientMeasure_normProduct (F := F) (S := S)).1
-  have hv : (volume₁ : ℂ) ≠ 0 := by
-    refine Complex.ofReal_ne_zero.mpr (ENNReal.toReal_ne_zero.mpr ⟨?_, ?_⟩)
-    · exact isOpen_univ.measure_ne_zero μ univ_nonempty
-    · exact measure_ne_top μ univ
-  have h := (hComp.add hNsum).div_const (volume₁ : ℂ)
-  have hc : (0 + ∑ j, (volume₁ : ℂ) * principalValues(a j, b j)) / (volume₁ : ℂ) =
-      ∑ j, principalValues(a j, b j) := by
-    rw [zero_add, ← Finset.mul_sum, mul_comm, mul_div_cancel_right₀ _ hv]
-  rw [hc] at h
-  refine h.congr' (Eventually.of_forall fun L ↦ ?_)
-  have e1 : ∑ j, (M j (L * Real.sqrt L) -
-      (volume₁ : ℂ) * (φ j).val 1 * (Real.log (L * Real.sqrt L) : ℂ)) =
-      ∑ j, M j (L * Real.sqrt L) -
-        (volume₁ : ℂ) * (∑ j, (φ j).val 1) * (Real.log (L * Real.sqrt L) : ℂ) := by
-    rw [Finset.sum_sub_distrib, Finset.mul_sum, Finset.sum_mul]
-  change (d L - ∑ j, M j (L * Real.sqrt L) + ∑ j, (M j (L * Real.sqrt L) -
-    (volume₁ : ℂ) * (φ j).val 1 * (Real.log (L * Real.sqrt L) : ℂ))) / _ = _
-  rw [e1]
-  field_simp
-  ring
+        (𝓝 (∑ j, principalValues(a j, b j))) :=
+  sLocalTrace_asymptotic_of_sharp_comparison_multiType_of_tendsto φ hPic hRam hOutside f hLift
+    atTop (fun L : ℝ ↦ L * Real.sqrt L) (tendsto_id.atTop_mul_atTop₀ Real.tendsto_sqrt_atTop) d
+    hComparison
 
 set_option maxHeartbeats 1600000 in
 /-- Paper: Theorem 12.4.1.1, (12.4.1.1) and Steps II–III, pp. 514–519, with Proposition
@@ -574,10 +610,10 @@ theorem exists_sLocalTrace_sqrtPath_multiType_kernelSmoothenedDiagonal_sub_sharp
         ∫ x, (intervalSobolevDensity 0 0 s (ℓ x) : ℂ) * smoothDiag U (κPW L) x ∂μJ =
           ∫ x, smoothDiag U (κPW L) x ∂ν(s)) ∧
       Tendsto (fun L : ℝ ↦ (∫ x, smoothDiag U (κPW L) x ∂ν(s)) - sharp L) atTop (𝓝 0) := by
-    have hD' (L : ℝ) := smoothenedDiagonal_sobolev (compress L (∑ j, C j L)) (kPW L) (hkPW L)
-      (κPW L) (hκPW L) hU hBorel
-    refine ⟨hD', fun L ↦ ⟨(integrable_sobolev_iff_haar _).mp (hD' L).2.1,
-      (integral_sobolev_eq_haar _).symm⟩, ?_⟩
+    have hD' (L : ℝ) := integral_dSequenceKernelSmoothening_diagonal_intervalSobolev
+      (compress L (∑ j, C j L)) (kPW L) (hkPW L) (κPW L) (hκPW L) hU hBorel
+    refine ⟨hD', fun L ↦ ⟨(integrable_intervalSobolevMeasure_iff_haar _).mp (hD' L).2.1,
+      (integral_intervalSobolevMeasure_eq_haar _).symm⟩, ?_⟩
     refine hLim.congr' (Eventually.of_forall fun L ↦ ?_)
     exact congrArg (· - sharp L) (hD' L).2.2.symm
   refine ⟨σ, γ, κ, C, kPW, hLaw, hRep, hOp, hkPW, hPWData, ?_⟩
