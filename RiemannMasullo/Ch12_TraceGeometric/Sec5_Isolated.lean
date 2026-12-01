@@ -14470,6 +14470,247 @@ theorem exteriorZeros_cancellation_iff_right_of_inversion_even
       (hasSum_exteriorZeros_twice_iff_right_of_inversion_even τ φ heven hα 0).mpr
         (h φ hzero heven)
 
+open scoped InnerProductSpace ENNReal
+
+attribute [local instance] instSpectralQuotientPolynormableSec3
+
+local notation "C₁" => (ideleClassNorm F).ker
+local notation "Q(" a "," hI "," hs ")" => spectralSobolevQuotient F a hI hs
+local notation "shift(" x "," y ")" => ((x : ℝ) : ℂ) + ((y : ℝ) : ℂ) * Complex.I
+local notation "coordinateOrder(" χ "," z ")" =>
+  meromorphicOrderAt (continuedCompletedHeckeL (F := F) (χ (z).1))
+    shift((1 / 2 : ℝ) + (z).2.1,(z).2.2)
+local notation "coordinateMellin(" φ "," χ "," z ")" =>
+  FourierMellin((φ : BruhatCompactSupport C).val,
+    ideleClassNormTwist (F := F) (χ (z).1) shift((z).2.1,(z).2.2))
+
+private theorem rightExterior_order_ne_top (χ : PontryaginDual C) (z : ℂ) :
+    meromorphicOrderAt (continuedCompletedHeckeL χ) z ≠ ⊤ := by
+  obtain ⟨hL, heq⟩ := continuedCompletedHeckeL_spec χ
+  have h₂ : meromorphicOrderAt (continuedCompletedHeckeL χ) (2 : ℂ) ≠ ⊤ := by
+    intro h
+    have hp : 0 < meromorphicOrderAt (continuedCompletedHeckeL χ) (2 : ℂ) := by
+      rw [h]
+      exact WithTop.coe_lt_top (0 : ℤ)
+    have hzero := completedHeckeL_continuation_zeros χ _ hL heq (by norm_num : 0 < (2 : ℂ).re) hp
+    norm_num at hzero
+  exact hL.meromorphicOn.meromorphicOrderAt_ne_top_of_isPreconnected
+    isPreconnected_univ (mem_univ _) (mem_univ z) h₂
+
+private theorem rightExterior_divisor_pos_iff (χ : PontryaginDual C) (z : ℂ) :
+    0 < ord(χ,z) ↔ 0 < meromorphicOrderAt (continuedCompletedHeckeL χ) z := by
+  rw [MeromorphicOn.divisor_apply (continuedCompletedHeckeL_spec χ).1.meromorphicOn (mem_univ z)]
+  obtain ⟨k, hk⟩ := WithTop.ne_top_iff_exists.mp (rightExterior_order_ne_top χ z)
+  rw [← hk, WithTop.untop₀_coe]
+  exact_mod_cast Iff.rfl
+
+private def asymmetricRightShellWeight (s b c x : ℝ) (n : ℕ) : ℕ :=
+  if x = b then n - spectralBoundaryMultiplicity s n
+  else if x ∈ Ioo b c then n else if x = c then spectralBoundaryMultiplicity s n else 0
+
+private theorem asymmetricRightShellWeight_le (s b c x : ℝ) (n : ℕ) :
+    asymmetricRightShellWeight s b c x n ≤ n := by
+  unfold asymmetricRightShellWeight
+  split_ifs
+  · exact Nat.sub_le _ _
+  · exact le_rfl
+  · exact min_le_left _ _
+  · exact Nat.zero_le _
+
+set_option maxHeartbeats 3200000 in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. With the left endpoint fixed,
+actual right-shell trace differences exhaust the normalized right exterior
+as the two right endpoints tend from below to `α` and `1/2`. The edge at `α`
+contributes its full order at every nonnegative Sobolev order. -/
+theorem hasSum_rightExteriorDivisor_of_asymmetricStripTrace_tendsto
+    {α s : ℝ} (hα : 0 < α) (hs : 0 ≤ s)
+    (τ : ℝ≥0ˣ →ₜ* C) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual C₁ → PontryaginDual C) (hχ : IsSpectralBasepointChoice χ)
+    (hχτ : ∀ ω t, χ ω (τ t) = 1) (φ : BruhatCompactSupport C)
+    (l : ℝ) (lower upper : ℕ → ℝ) (hl : ∀ i, l < lower i) (hlp : ∀ i, 0 ≤ lower i)
+    (hlt : ∀ i, lower i < α) (hsep : ∀ i, α ≤ upper i) (hut : ∀ i, upper i < 1 / 2)
+    (hll : Tendsto lower atTop (𝓝 α)) (hul : Tendsto upper atTop (𝓝 (1 / 2))) :
+    let hL (i : ℕ) : l ≤ lower i := (hl i).le
+    let hU (i : ℕ) : l ≤ upper i := ((hl i).trans ((hlt i).trans_le (hsep i))).le
+    ∃ (hNL : ∀ i, IsNuclearOperator (spectralConvolution (F := F) (1 / 2) (hL i) hs φ))
+      (hNU : ∀ i, IsNuclearOperator (spectralConvolution (F := F) (1 / 2) (hU i) hs φ))
+      (L : ℂ),
+      HasSum (fun z : rightExteriorSites(τ,α) ↦ exteriorSiteTerm(φ,z.val)) L ∧
+      Tendsto (fun i ↦ hilbertTrace (H := Q(1 / 2,hU i,hs)) ⟨_, hNU i⟩ -
+        hilbertTrace (H := Q(1 / 2,hL i,hs)) ⟨_, hNL i⟩) atTop (𝓝 L) := by
+  classical
+  intro hL hU
+  let P := PontryaginDual C₁ × ℝ × ℝ
+  let n (z : P) := (coordinateOrder(χ,z)).untop₀.toNat
+  let q (z : P) : ℂ := if 0 < coordinateOrder(χ,z) then coordinateMellin(φ,χ,z) else 0
+  let stage (b c : ℝ) (z : P) : ℂ := (asymmetricRightShellWeight s b c z.2.1 (n z) : ℂ) * q z
+  have hStage (a b c : ℝ) (hab : a < b) (hbc : b < c) :
+      ∃ (hNb : IsNuclearOperator (spectralConvolution (F := F) (1 / 2) hab.le hs φ))
+        (hNc : IsNuclearOperator (spectralConvolution (F := F) (1 / 2) (hab.trans hbc).le hs φ)),
+        HasSum (stage b c) (hilbertTrace (H := Q(1 / 2,(hab.trans hbc).le,hs)) ⟨_, hNc⟩ -
+          hilbertTrace (H := Q(1 / 2,hab.le,hs)) ⟨_, hNb⟩) := by
+    obtain ⟨hNc, hNb, hS⟩ := hasSum_asymmetricStripConvolution_rightEdgeTraceDifference
+      (1 / 2) a b c hab hbc hs χ hχ φ
+    refine ⟨hNb, hNc, hS.congr_fun ?_⟩
+    intro z
+    by_cases hz : 0 < coordinateOrder(χ,z)
+    · simp only [stage, q, ite_eq_left hz, asymmetricRightShellWeight, Nat.cast_ite, Nat.cast_zero]
+      rw [Nat.cast_sub (show spectralBoundaryMultiplicity s (n z) ≤ n z from min_le_left _ _)]
+    · simp only [stage, q, ite_eq_right hz, mul_zero]
+  obtain ⟨_, _, hWide⟩ := hStage (-2) (-1) 1 (by norm_num) (by norm_num)
+  choose hNL hNU hTrace using fun i ↦ hStage l (lower i) (upper i) (hl i) ((hlt i).trans_le (hsep i))
+  let A : Set P := {z | 0 < coordinateOrder(χ,z) ∧ α ≤ z.2.1 ∧ z.2.1 < 1 / 2}
+  let term (z : P) : ℂ := (n z : ℂ) * coordinateMellin(φ,χ,z)
+  let limit := A.indicator term
+  have hWeightWide (z : P) (hz : z.2.1 ∈ Ioo (-1 : ℝ) 1) :
+      stage (-1) 1 z = (n z : ℂ) * q z := by
+    simp only [stage, asymmetricRightShellWeight, ite_eq_right (ne_of_gt hz.1), ite_eq_left hz]
+  have hDom (i : ℕ) (z : P) : ‖stage (lower i) (upper i) z‖ ≤ ‖stage (-1) 1 z‖ := by
+    by_cases hz : z.2.1 ∈ Ioo (-1 : ℝ) 1
+    · rw [hWeightWide z hz]
+      simp only [stage, norm_mul, Complex.norm_natCast]
+      exact mul_le_mul_of_nonneg_right (by exact_mod_cast asymmetricRightShellWeight_le s _ _ _ _)
+        (norm_nonneg _)
+    · have h₁ : z.2.1 ≠ lower i := by
+        intro h
+        apply hz
+        rw [h]
+        exact ⟨by linarith [hlp i], by linarith [hlt i, hsep i, hut i]⟩
+      have h₂ : z.2.1 ∉ Ioo (lower i) (upper i) := fun h ↦ hz
+        ⟨by linarith [h.1, hlp i], by linarith [h.2, hut i]⟩
+      have h₃ : z.2.1 ≠ upper i := by
+        intro h
+        apply hz
+        rw [h]
+        exact ⟨by linarith [hsep i], by linarith [hut i]⟩
+      simpa only [stage, asymmetricRightShellWeight, ite_eq_right h₁, ite_eq_right h₂,
+        ite_eq_right h₃, Nat.cast_zero, zero_mul, norm_zero] using norm_nonneg (stage (-1) 1 z)
+  have hPoint (z : P) : Tendsto (fun i ↦ stage (lower i) (upper i) z) atTop (𝓝 (limit z)) := by
+    apply tendsto_const_nhds.congr'
+    by_cases ho : 0 < coordinateOrder(χ,z)
+    · by_cases hmin : α ≤ z.2.1
+      · by_cases hmax : z.2.1 < 1 / 2
+        · have hzA : z ∈ A := ⟨ho, hmin, hmax⟩
+          filter_upwards [hul.eventually (Ioi_mem_nhds hmax)] with i hi
+          have hLo := (hlt i).trans_le hmin
+          have hHi : z.2.1 < upper i := hi
+          have hI : z.2.1 ∈ Ioo (lower i) (upper i) := ⟨hLo, hHi⟩
+          simp only [limit, Set.indicator_of_mem hzA, stage, asymmetricRightShellWeight,
+            ite_eq_right hLo.ne', ite_eq_left hI, term, q, ite_eq_left ho]
+        · have hzA : z ∉ A := fun h ↦ hmax h.2.2
+          filter_upwards with i
+          have hLo := (hlt i).trans_le hmin
+          have hHi := (hut i).trans_le (le_of_not_gt hmax)
+          have hI : z.2.1 ∉ Ioo (lower i) (upper i) := fun h ↦ hHi.not_gt h.2
+          simp only [limit, Set.indicator_of_notMem hzA, stage, asymmetricRightShellWeight,
+            ite_eq_right hLo.ne', ite_eq_right hI, ite_eq_right hHi.ne', Nat.cast_zero, zero_mul]
+      · have hzA : z ∉ A := fun h ↦ hmin h.2.1
+        filter_upwards [hll.eventually (Ioi_mem_nhds (lt_of_not_ge hmin))] with i hi
+        have hLo : z.2.1 < lower i := hi
+        have hHi := (hLo.trans (hlt i)).trans_le (hsep i)
+        have hI : z.2.1 ∉ Ioo (lower i) (upper i) := fun h ↦ hLo.not_gt h.1
+        simp only [limit, Set.indicator_of_notMem hzA, stage, asymmetricRightShellWeight,
+          ite_eq_right hLo.ne, ite_eq_right hI, ite_eq_right hHi.ne, Nat.cast_zero, zero_mul]
+    · have hzA : z ∉ A := fun h ↦ ho h.1
+      exact Eventually.of_forall fun i ↦ by
+        simp only [limit, Set.indicator_of_notMem hzA, stage, q, ite_eq_right ho, mul_zero]
+  have hlim := tendsto_tsum_of_dominated_convergence hWide.summable.norm hPoint
+    (Eventually.of_forall hDom)
+  have hlimTerm : Summable limit := by
+    apply Summable.of_norm
+    refine hWide.summable.norm.of_nonneg_of_le (fun _ ↦ norm_nonneg _) ?_
+    intro z
+    by_cases hz : z ∈ A
+    · have hWideDom : z.2.1 ∈ Ioo (-1 : ℝ) 1 :=
+        ⟨by linarith [hz.2.1], by linarith [hz.2.2]⟩
+      rw [hWeightWide z hWideDom]
+      simp only [limit, Set.indicator_of_mem hz, term, q, ite_eq_left hz.1, le_rfl]
+    · simp only [limit, Set.indicator_of_notMem hz, norm_zero, norm_nonneg]
+  have hA := (hasSum_subtype_iff_indicator (s := A) (f := term)).mpr hlimTerm.hasSum
+  let Z := rightExteriorSites(τ,α)
+  let p (z : A) : ℂ := shift((1 / 2 : ℝ) + z.val.2.1,z.val.2.2)
+  have hpRe (z : A) : (p z).re - 1 / 2 = z.val.2.1 := by simp [p]
+  have hpIm (z : A) : (p z).im = z.val.2.2 := by simp [p]
+  let e (z : A) : Z := ⟨(⟨χ z.val.1, hχτ z.val.1⟩, p z),
+    (rightExterior_divisor_pos_iff _ _).mpr z.property.1, by rw [hpRe]; exact z.property.2.1⟩
+  let restriction : C₁ →ₜ* C := ⟨(ideleClassNorm F).ker.subtype, continuous_subtype_val⟩
+  have he : Bijective e := by
+    constructor
+    · intro z w h
+      have hχeq := congrArg (fun q : Z ↦ q.val.1.val) h
+      have hw : p z = p w := congrArg (fun q : Z ↦ q.val.2) h
+      have hω : z.val.1 = w.val.1 := by
+        rw [← hχ z.val.1, ← hχ w.val.1]
+        exact congrArg (fun ψ : PontryaginDual C ↦ ψ.comp restriction) hχeq
+      have hre : z.val.2.1 = w.val.2.1 := by
+        simpa only [hpRe] using congrArg (fun w : ℂ ↦ w.re - 1 / 2) hw
+      have him : z.val.2.2 = w.val.2.2 := by simpa only [hpIm] using congrArg Complex.im hw
+      exact Subtype.ext (Prod.ext hω (Prod.ext hre him))
+    · rintro ⟨⟨ψ, ρ⟩, hρpos, hρα⟩
+      let ω := ψ.val.comp restriction
+      have hψ : χ ω = ψ.val := normalizedHecke_eq_basepointLift τ hτ χ hχ hχτ ψ.val ψ.property
+      have hρ : shift((1 / 2 : ℝ) + (ρ.re - 1 / 2),ρ.im) = ρ := by
+        apply Complex.ext <;> simp
+      have hρwide : ρ.re - 1 / 2 < 1 / 2 :=
+        (le_abs_self _).trans_lt (inversionOddExterior_half ψ.val ρ hρpos)
+      let z : A := ⟨(ω, ρ.re - 1 / 2, ρ.im), by
+        refine ⟨?_, hρα, hρwide⟩
+        change 0 < meromorphicOrderAt (continuedCompletedHeckeL (χ ω))
+          shift((1 / 2 : ℝ) + (ρ.re - 1 / 2),ρ.im)
+        rw [hψ, hρ]
+        exact (rightExterior_divisor_pos_iff _ _).mp hρpos⟩
+      exact ⟨z, Subtype.ext (Prod.ext (Subtype.ext hψ) hρ)⟩
+  refine ⟨hNL, hNU, ∑' z : P, limit z, (Equiv.ofBijective e he).hasSum_iff.mp ?_, ?_⟩
+  · refine hA.congr_fun fun (z : A) ↦ ?_
+    have hshift : p z - (1 / 2 : ℂ) = shift(z.val.2.1,z.val.2.2) := by
+      dsimp only [p]
+      push_cast
+      ring
+    have horder : ord(χ z.val.1,p z) = (coordinateOrder(χ,z.val)).untop₀ :=
+      MeromorphicOn.divisor_apply (continuedCompletedHeckeL_spec _).1.meromorphicOn (mem_univ _)
+    have hnonneg : 0 ≤ (coordinateOrder(χ,z.val)).untop₀ :=
+      horder ▸ ((rightExterior_divisor_pos_iff _ _).mpr z.property.1).le
+    have hcast : (ord(χ z.val.1,p z) : ℂ) = ((n z.val) : ℂ) := by
+      rw [horder, show (n z.val : ℂ) = ((n z.val : ℤ) : ℂ) from rfl, Int.toNat_of_nonneg hnonneg]
+    change (ord(χ z.val.1,p z) : ℂ) *
+      FourierMellin(φ.val,ideleClassNormTwist (χ z.val.1) (p z - 1 / 2)) = term z.val
+    rw [hcast, hshift]
+  · exact hlim.congr fun i ↦ (hTrace i).tsum_eq
+
+set_option maxHeartbeats 1200000 in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. Exterior cancellation is equivalent
+to vanishing of the cofinal right-shell trace differences on inversion-even
+Bruhat tests vanishing on the norm-one classes. -/
+theorem exteriorZeros_cancellation_iff_asymmetricRightShellTrace_zero
+    {α s : ℝ} (hα : 0 < α) (hs : 0 ≤ s)
+    (τ : ℝ≥0ˣ →ₜ* C) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual C₁ → PontryaginDual C) (hχ : IsSpectralBasepointChoice χ)
+    (hχτ : ∀ ω t, χ ω (τ t) = 1)
+    (l : ℝ) (lower upper : ℕ → ℝ) (hl : ∀ i, l < lower i) (hlp : ∀ i, 0 ≤ lower i)
+    (hlt : ∀ i, lower i < α) (hsep : ∀ i, α ≤ upper i) (hut : ∀ i, upper i < 1 / 2)
+    (hll : Tendsto lower atTop (𝓝 α)) (hul : Tendsto upper atTop (𝓝 (1 / 2))) :
+    let hL (i : ℕ) : l ≤ lower i := (hl i).le
+    let hU (i : ℕ) : l ≤ upper i := ((hl i).trans ((hlt i).trans_le (hsep i))).le
+    (∀ φ : BruhatCompactSupport C,
+      (∀ g : C₁, φ.val g = 0) → exteriorSum(τ,α,φ)) ↔
+    (∀ φ : BruhatCompactSupport C, (∀ g : C₁, φ.val g = 0) →
+      (∀ g : C, φ.val g⁻¹ = φ.val g) →
+      ∃ (hNL : ∀ i, IsNuclearOperator (spectralConvolution (F := F) (1 / 2) (hL i) hs φ))
+        (hNU : ∀ i, IsNuclearOperator (spectralConvolution (F := F) (1 / 2) (hU i) hs φ)),
+        Tendsto (fun i ↦ hilbertTrace (H := Q(1 / 2,hU i,hs)) ⟨_, hNU i⟩ -
+          hilbertTrace (H := Q(1 / 2,hL i,hs)) ⟨_, hNL i⟩) atTop (𝓝 0)) := by
+  intro hL hU
+  rw [exteriorZeros_cancellation_iff_right_of_inversion_even τ hτ hα]
+  have hStage (ψ : BruhatCompactSupport C) :=
+    hasSum_rightExteriorDivisor_of_asymmetricStripTrace_tendsto
+      hα hs τ hτ χ hχ hχτ ψ l lower upper hl hlp hlt hsep hut hll hul
+  constructor <;> intro h φ hv he
+  · obtain ⟨hNL, hNU, L, hS, hLim⟩ := hStage φ
+    exact ⟨hNL, hNU, (hS.unique (h φ hv he)) ▸ hLim⟩
+  · obtain ⟨hNL, hNU, L, hS, hLim⟩ := hStage φ
+    obtain ⟨_, _, hZero⟩ := h φ hv he
+    exact (tendsto_nhds_unique hLim hZero) ▸ hS
+
 end InversionOddExterior
 
 end RiemannMasullo.Isolated
