@@ -134,7 +134,7 @@ band `sLocalInvariantPWSobolev` of radius `B`. At `s = 0` this is
 polar trace difference of order zero plus the full-band defects of orders `s` and `0` and the
 polar-free defect `tr ((J P_pf,s - P_pf,0 J) L A)`, when the order-zero inclusion is the identity
 and the order-zero annular lift is `J L`. -/
-private theorem hilbertTrace_polarDifference_eq_add_defects {H₁ H₂ : Type*}
+theorem hilbertTrace_polarDifference_eq_add_defects {H₁ H₂ : Type*}
     [NormedAddCommGroup H₁] [InnerProductSpace ℂ H₁] [CompleteSpace H₁]
     [NormedAddCommGroup H₂] [InnerProductSpace ℂ H₂] [CompleteSpace H₂]
     (Jm : H₁ →L[ℂ] H₂) (Lm : H₂ →L[ℂ] H₁) (Pf Pp : H₁ →L[ℂ] H₁)
@@ -184,8 +184,8 @@ private theorem hilbertTrace_polarDifference_eq_add_defects {H₁ H₂ : Type*}
 
 /-- An almost-everywhere statement for the quotient Sobolev measure of order `s` holds for the
 order-zero one. -/
-private theorem ae_zero_order_of_ae_polarOrder {s : ℝ} {P : J → Prop} (h : ∀ᵐ q ∂ν(s), P q) :
-    ∀ᵐ q ∂ν(0), P q := by
+theorem ae_intervalSobolevMeasure_zero_of_ae_intervalSobolevMeasure {s : ℝ} {P : J → Prop}
+    (h : ∀ᵐ q ∂ν(s), P q) : ∀ᵐ q ∂ν(0), P q := by
   have : OpensMeasurableSpace J := ⟨le_of_eq rfl⟩
   have hm : Measurable (fun q : J ↦ intervalSobolevDensity 0 0 s (ℓ q)) :=
     (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s).measurable
@@ -655,7 +655,7 @@ theorem exists_sLocalTrace_sqrtPath_compressedTrace_sub_sharpMass_tendsto_zero_a
       ext1 g
       apply Lp.ext
       refine (hL00 g).trans ?_
-      have hLg := ae_zero_order_of_ae_polarOrder ((hspec L hL).2.1 g)
+      have hLg := ae_intervalSobolevMeasure_zero_of_ae_intervalSobolevMeasure ((hspec L hL).2.1 g)
       filter_upwards [hJ₀ (Lf L g), hLg] with q h5 h6
       rw [ContinuousLinearMap.comp_apply, h5, h6]
     exact (hilbertTrace_polarDifference_eq_add_defects J₀ (Lf L) _ _ _ _ J00₀ (L0f L) (Cf L) (Af L)
