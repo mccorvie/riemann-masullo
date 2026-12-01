@@ -303,8 +303,12 @@ open scoped ENNReal Pointwise
 attribute [local instance] instSpectralQuotientPolynormableSec3
 local notation "logNorm" => (logIdeleClassNorm F)
 
-/-- Transfer the weighted smooth diagonal integral back to Haar measure. -/
-private theorem stripDiagonal_withDensity {G : Type*} [CommGroup G] [TopologicalSpace G]
+/-- Transfer the weighted smooth diagonal integral back to Haar measure. Let `ν = μ.withDensity w`
+for a Haar measure `μ` and a continuous positive density `w`, and let `κ` represent an element of
+`L²(ν × ν)` whose integral operator on `L²(ν)` is nuclear. Then the smoothened diagonal of
+`K(x, y) = w(y) κ(x, y)` is `μ`-integrable and its `μ`-integral is the trace of that operator. -/
+theorem integral_dSequenceKernelSmoothening_diagonal_withDensity {G : Type*} [CommGroup G]
+    [TopologicalSpace G]
     [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G] [SecondCountableTopology G]
     [MeasurableSpace G] [BorelSpace G] {μ ν : Measure G} [μ.IsHaarMeasure]
     [IsFiniteMeasureOnCompacts ν] [ν.InnerRegular] {U : ℕ → Set G}
@@ -354,7 +358,8 @@ private theorem stripDiagonal_of_weightedKernel {G : Type*} [CommGroup G] [Topol
     change K p = (w p.2 : ℂ) * (((w p.2 : ℝ)⁻¹ : ℝ) • K p)
     rw [Complex.real_smul, Complex.ofReal_inv,
       mul_inv_cancel_left₀ (Complex.ofReal_ne_zero.mpr (NNReal.coe_pos.mpr (hp p.2)).ne')]
-  obtain ⟨hi, heq⟩ := stripDiagonal_withDensity hU hBorel hw hp hν hκ hK hN
+  obtain ⟨hi, heq⟩ := integral_dSequenceKernelSmoothening_diagonal_withDensity hU hBorel hw hp hν hκ
+    hK hN
   exact ⟨hi, heq.trans (congrArg hilbertTrace (Subtype.ext hk.choose_spec : (⟨_, hN⟩ :
     nuclearEndomorphisms (Lp ℂ 2 ν)) = ⟨T, hT⟩))⟩
 
