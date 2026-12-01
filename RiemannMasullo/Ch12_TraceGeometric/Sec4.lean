@@ -1757,7 +1757,7 @@ private theorem eta_finite_slices (f : BruhatCompactSupport Iₛ) (ξ : Hₛ) :
     exact Quotient.out_eq _
 
 /-- The translated, zero-extended test `sLocalTraceEta f ξ` has compact support. -/
-theorem sLocalTrace_eta_compact (f : BruhatCompactSupport Iₛ) (ξ : Hₛ) :
+theorem eta_compact (f : BruhatCompactSupport Iₛ) (ξ : Hₛ) :
     HasCompactSupport (sLocalTraceEta f ξ) := by
   let φ (g : Iₛ) : Aₛ := (ξ.val * g⁻¹).val - 1
   have hc : Continuous φ :=
@@ -1782,7 +1782,7 @@ private theorem arch_test (f : BruhatCompactSupport Iₛ) (ξ : Hₛ) (b : Bₛ)
   let p (a : InfiniteAdeleRing F) := sLocalTraceEta f ξ (a,b)
   let Y (y : X∞) : Aₛ := ((coord).symm y,b)
   have hcs : HasCompactSupport (fun y ↦ sLocalTraceEta f ξ (Y y)) := by
-    refine HasCompactSupport.intro ((sLocalTrace_eta_compact f ξ).image
+    refine HasCompactSupport.intro ((eta_compact f ξ).image
       ((continuous_infiniteAdeleRingEquivMixedSpace F).comp continuous_fst)) fun y hy ↦ ?_
     apply image_eq_zero_of_notMem_tsupport
     exact fun h ↦ hy ⟨Y y,h, (coord).apply_symm_apply y⟩
@@ -5856,7 +5856,7 @@ private theorem sLocalTrace_etaFourier_fwdDiff_bound
       ‖((fwdDiff h)^[j] (fourierₛ (sLocalTraceEta f 1))) w‖ ≤ A * ‖h‖ ^ j := by
     simpa only [heq] using
       tamagawaFourier_iterated_fwdDiff_bound_of_hasCompactSupport (E := Eₛ)
-        νₛ χ (sLocalTraceEta f 1) hc (SLocalTraceEta.sLocalTrace_eta_compact f 1) j
+        νₛ χ (sLocalTraceEta f 1) hc (SLocalTraceEta.eta_compact f 1) j
   choose A hA hdiff using hone
   let C := ∑ j ∈ Finset.range (m + 1), A j
   have hC : 0 ≤ C := Finset.sum_nonneg (fun j _ ↦ hA j)
@@ -6192,7 +6192,7 @@ private theorem sLocalTrace_tail_bound (f : BruhatCompactSupport Iₛ) :
   have hc : Continuous (sLocalTraceEta f 1 : Eₛ → ℂ) :=
     ((schwartzBruhat_continuous η).comp continuous_ofAdd).congr hη
   obtain ⟨K, hK, hLip⟩ := sLocalTrace_fourier_lipschitz (E := Eₛ) νₛ χ _
-    hc (SLocalTraceEta.sLocalTrace_eta_compact f 1)
+    hc (SLocalTraceEta.eta_compact f 1)
   rw [he] at hLip
   obtain ⟨d, C, hC, hmod⟩ := sLocalTrace_modulus_translation_bound (F := F) (S := S)
   have hW := sLocalTrace_weighted_moment s d
@@ -6232,7 +6232,7 @@ private theorem sLocalTrace_radialProfile_fourier_decay (f : BruhatCompactSuppor
   have hc : Continuous (sLocalTraceEta f 1 : Eₛ → ℂ) :=
     ((schwartzBruhat_continuous η).comp continuous_ofAdd).congr hη
   obtain ⟨K, hK, hLipg⟩ := sLocalTrace_fourier_lipschitz (E := Eₛ) νₛ χ _
-    hc (SLocalTraceEta.sLocalTrace_eta_compact f 1)
+    hc (SLocalTraceEta.eta_compact f 1)
   rw [he] at hLipg
   obtain ⟨d, C, hC, hmod⟩ := sLocalTrace_modulus_translation_bound (F := F) (S := S)
   have hW := sLocalTrace_weighted_moment s d

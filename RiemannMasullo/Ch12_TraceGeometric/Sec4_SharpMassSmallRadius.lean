@@ -869,7 +869,7 @@ private theorem smallRadius_head_bounds (f : BruhatCompactSupport Iₛ) :
   have hc : Continuous (sLocalTraceEta f 1 : Eₛ → ℂ) :=
     ((schwartzBruhat_continuous η).comp continuous_ofAdd).congr hη
   obtain ⟨K, hK, hLip⟩ := sLocalTrace_fourier_lipschitz (E := Eₛ) νₛ χ _
-    hc (SLocalTraceEta.sLocalTrace_eta_compact f 1)
+    hc (SLocalTraceEta.eta_compact f 1)
   rw [he] at hLip
   obtain ⟨C, ρ, hC, hdec⟩ := smallRadius_fourier_decay_bound f
   have hG2 (x : Eₛ) : Real.sqrt ‖G x‖ ≤ Real.sqrt C * smallRadiusWeight ρ x := by
