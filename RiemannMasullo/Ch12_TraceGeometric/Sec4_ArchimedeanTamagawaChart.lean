@@ -5,7 +5,8 @@ public import RiemannMasullo.Ch12_TraceGeometric.Sec4_ArchimedeanProductFourier
 public import RiemannMasullo.ForMathlib.NumberTheory.NumberField.InfiniteAdeleRing
 public import Mathlib.Analysis.Fourier.FourierTransform
 public import Mathlib.MeasureTheory.Measure.Haar.InnerProductSpace
-import RiemannMasullo.Ch03_IdelicZeta.Sec2
+import RiemannMasullo.AppA_AlgebraicNT.Sec2
+import RiemannMasullo.ForMathlib.RingTheory.Trace.Defs
 import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
 import Mathlib.MeasureTheory.Constructions.Pi
 import Mathlib.MeasureTheory.Measure.WithDensity
@@ -30,13 +31,98 @@ namespace RiemannMasullo
 variable {F : Type*} [Field F] [NumberField F]
 variable (F)
 
+open Classical in
+/-- The trace of a single archimedean summand is the ordinary real or complex field trace.
+The rational archimedean idempotent kills all finite components of its trace. -/
+private theorem archSingleTrace {B : Type*} [NormedField B] [NormedAlgebra ℝ B]
+    (v : InfinitePlace F) (e : v.Completion ≃+* B) (he : Continuous e)
+    (x : v.Completion) :
+    adeleStandardCharacter F (Pi.single v x, 0) =
+      Circle.exp (2 * Real.pi * Algebra.trace ℝ B (e x)) := by
+  classical
+  let := (rationalAdeleEmbedding F).toAlgebra
+  let : Unique (InfinitePlace ℚ) := ⟨⟨Rat.infinitePlace⟩, fun _ ↦ Subsingleton.elim _ _⟩
+  let d : InfiniteAdeleRing ℚ ≃ₜ ℝ :=
+    (Homeomorph.piUnique InfinitePlace.Completion).trans
+      (isometryEquivRealOfIsReal Rat.isReal_infinitePlace).toHomeomorph
+  let p : 𝔸[ℚ] →+* ℝ :=
+    (ringEquivRealOfIsReal Rat.isReal_infinitePlace).toRingHom.comp
+      ((Pi.evalRingHom _ Rat.infinitePlace).comp (RingHom.fst _ _))
+  let q : 𝔸[F] →+* B := e.toRingHom.comp ((Pi.evalRingHom _ v).comp (RingHom.fst _ _))
+  let s : B →+ 𝔸[F] :=
+    { toFun := fun z ↦ (Pi.single v (e.symm z), 0)
+      map_zero' := by apply Prod.ext; change Pi.single v (e.symm 0) = 0; simp; rfl
+      map_add' := by
+        intro a b
+        apply Prod.ext
+        · change Pi.single v (e.symm (a + b)) = Pi.single v (e.symm a) + Pi.single v (e.symm b)
+          simp [Pi.single_add]
+        · change (0 : IsDedekindDomain.FiniteAdeleRing (𝓞 F) F) = 0 + 0
+          simp }
+  have hp (r : ℝ) : p (d.symm r, 0) = r := d.apply_symm_apply r
+  have hqs (z : B) : q (s z) = z := by change e (Pi.single v (e.symm z) v) = z; simp
+  have hs (a : 𝔸[F]) (z : B) : s (q a * z) = a * s z := by
+    apply Prod.ext
+    · funext i
+      change Pi.single v (e.symm (e (a.1 v) * z)) i = a.1 i * Pi.single v (e.symm z) i
+      by_cases h : i = v
+      · subst i; simp
+      · simp [Pi.single_eq_of_ne h]
+    · change 0 = a.2 * 0; simp
+  let j (r : ℝ) := q (rationalAdeleEmbedding F (d.symm r, 0))
+  have hj : Continuous j := he.comp ((continuous_apply v).comp
+    (continuous_fst.comp ((rationalAdeleEmbedding_spec F).1.comp
+      (d.symm.continuous.prodMk continuous_const))))
+  have hj' : j = algebraMap ℝ B := by
+    apply (Rat.denseRange_cast (𝕜 := ℝ)).equalizer hj (continuous_algebraMap ℝ B)
+    funext r
+    have harg : d.symm (r : ℝ) = (algebraMap ℚ 𝔸[ℚ] r).1 := by
+      apply d.symm_apply_eq.mpr
+      change (r : ℝ) = extensionEmbeddingOfIsReal Rat.isReal_infinitePlace
+        (algebraMap ℚ Rat.infinitePlace.Completion r)
+      simp
+    have h := rationalAdeleEmbedding_fst_eq F (d.symm (r : ℝ), 0) (algebraMap ℚ 𝔸[ℚ] r) harg
+    change e ((rationalAdeleEmbedding F _).1 v) = _
+    rw [h, (rationalAdeleEmbedding_spec F).2.1]
+    exact DFunLike.congr_fun (Subsingleton.elim
+      (q.comp ((algebraMap F 𝔸[F]).comp (algebraMap ℚ F)))
+      ((algebraMap ℝ B).comp (algebraMap ℚ ℝ))) r
+  have hq (r : 𝔸[ℚ]) : q (algebraMap 𝔸[ℚ] 𝔸[F] r) = algebraMap ℝ B (p r) := by
+    have h := rationalAdeleEmbedding_fst_eq F r (d.symm (p r), 0) (d.symm_apply_apply r.1).symm
+    change e ((rationalAdeleEmbedding F r).1 v) = _
+    rw [h]
+    exact congrFun hj' (p r)
+  obtain ⟨basis⟩ := rationalAdeleEmbedding_hasBasis F
+  obtain ⟨_, htrace⟩ := trace_of_algebra_projection basis p (fun r ↦ ⟨_, hp r⟩) q s hqs hq hs
+  let a : 𝔸[ℚ] := (1, 0)
+  let t := Algebra.trace 𝔸[ℚ] 𝔸[F] (s (e x))
+  have ha : a • s (e x) = s (e x) := by
+    change algebraMap 𝔸[ℚ] 𝔸[F] a * _ = _
+    rw [← hs, hq, show p a = 1 from map_one (ringEquivRealOfIsReal Rat.isReal_infinitePlace),
+      map_one, one_mul]
+  have ht : a * t = t := by
+    change a • Algebra.trace 𝔸[ℚ] 𝔸[F] _ = _
+    rw [← map_smul, ha]
+  have hfin : t.2 = 0 := by
+    have h := congrArg Prod.snd ht
+    change 0 * t.2 = t.2 at h
+    simpa using h.symm
+  have hsingle : s (e x) = (Pi.single v x, 0) := by change (Pi.single v (e.symm (e x)), _) = _; simp
+  change ratAdeleStandardCharacter (Algebra.trace 𝔸[ℚ] 𝔸[F] (Pi.single v x, 0)) = _
+  rw [← hsingle, ← htrace]
+  apply ratAdeleStandardCharacter_of_integral t
+  apply (mem_ratIntegralAdeles t).mpr
+  intro w
+  rw [hfin]
+  exact (w.adicCompletionIntegers ℚ).zero_mem
+
 /-- The standard archimedean character on one real place, in local coordinates. -/
 theorem archStandardCharacter_single_real (v : InfinitePlace F) (hv : v.IsReal)
     (x : v.Completion) :
     adeleStandardCharacter F (Pi.single v x, 0) =
       Circle.exp (2 * Real.pi * ringEquivRealOfIsReal hv x) := by
   simpa only [Algebra.trace_self, LinearMap.id_apply] using
-    adeleStandardCharacter_singleArch_trace F v (ringEquivRealOfIsReal hv)
+    archSingleTrace F v (ringEquivRealOfIsReal hv)
       (isometryEquivRealOfIsReal hv).continuous x
 
 /-- The standard archimedean character on one complex place has twice the real-part phase. -/
@@ -45,7 +131,7 @@ theorem archStandardCharacter_single_complex (v : InfinitePlace F) (hv : v.IsCom
     adeleStandardCharacter F (Pi.single v x, 0) =
       Circle.exp (2 * Real.pi * (2 * (ringEquivComplexOfIsComplex hv x).re)) := by
   simpa only [Algebra.trace_complex_apply] using
-    adeleStandardCharacter_singleArch_trace F v (ringEquivComplexOfIsComplex hv)
+    archSingleTrace F v (ringEquivComplexOfIsComplex hv)
       (isometryEquivComplexOfIsComplex hv).continuous x
 
 /-- The real trace form of the standard additive local character on a product. -/

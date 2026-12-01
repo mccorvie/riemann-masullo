@@ -1,6 +1,7 @@
 module
 
 public import RiemannMasullo.Ch05_ThetaZSpaces.Sec4
+public import RiemannMasullo.Ch12_TraceGeometric.Sec4_CriticalLineRhoGrowth
 public import Mathlib.Analysis.Fourier.FourierTransform
 
 /-! # The half-density Fourier phase on the S-local idèle class quotient -/
