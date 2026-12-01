@@ -95,57 +95,18 @@ local notation "twist(" χ ", " s ")" => ideleClassNormTwist (F := F) χ s
 
 section KernelRegularity
 
-/-- The Hardy–Sobolev density is positive (copied from the private
-`intervalSobolevDensity_pos'` of `Ch09_HardySobolev/Sec3`). -/
-private theorem intervalSobolevDensity_pos_globalStripShells (a b s t : ℝ) :
-    0 < intervalSobolevDensity a b s t := by
-  unfold intervalSobolevDensity
-  exact mul_pos (lt_max_of_lt_left (Real.exp_pos _)) (Real.rpow_pos_of_pos (by positivity) _)
-
-/-- The Sobolev weight of the strip, as a function of the idele class, is continuous (after the
-private `continuous_intervalSobolevDensity` of `Ch09_HardySobolev/Sec3`). -/
+/-- The Sobolev weight of the strip, as a function of the idele class, is continuous. It differs
+in statement from `continuous_intervalSobolevDensity` of `Ch09_HardySobolev/Sec3`, which it
+uses: that lemma is about the density as a function on `ℝ`, and this one composes the density
+for `[-α, α]` with the logarithm of the idele class norm. -/
 private theorem continuous_stripWeight_globalStripShells (α s : ℝ) :
     Continuous (fun g : C𝔽 ↦ intervalSobolevDensity (-α) α s (logNorm g)) := by
-  have hw : Continuous (intervalSobolevDensity (-α) α s) := by
-    unfold intervalSobolevDensity
-    refine Continuous.mul (by fun_prop) (Continuous.rpow_const (by fun_prop) fun _ ↦ Or.inl ?_)
-    positivity
+  have hw : Continuous (intervalSobolevDensity (-α) α s) := continuous_intervalSobolevDensity _ _ _
   have ht : Continuous (fun g : C𝔽 ↦ logNorm g) :=
     ((NNReal.continuous_coe.comp (Units.continuous_val.comp
       (isProperMap_ideleClassNorm F).continuous))).log fun _ ↦
         ne_of_gt (NNReal.coe_pos.mpr (Units.zero_lt _))
   exact hw.comp ht
-
-/-- A kernel square-integrable for a product of continuous positive densities is locally
-integrable for product Haar measure (copied from the private
-`locallyIntegrable_of_weighted_memLp_prod` of `Ch12_TraceGeometric/Sec1a`). -/
-private theorem locallyIntegrable_of_weighted_memLp_prod_globalStripShells {G : Type*}
-    [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G]
-    [SecondCountableTopology G] [MeasurableSpace G] [BorelSpace G]
-    {μ ν : Measure G} [μ.IsHaarMeasure] [IsFiniteMeasureOnCompacts ν]
-    {f : G → ℝ≥0} {k : Lp ℂ 2 (ν.prod ν)} {κ : G × G → ℂ}
-    (hκ : κ =ᵐ[ν.prod ν] k) (hf : Continuous f) (hf_pos : ∀ x, 0 < f x)
-    (hν : ν = μ.withDensity (fun x ↦ ↑(f x))) :
-    LocallyIntegrable κ (μ.prod μ) := by
-  let w (p : G × G) := f p.1 * f p.2
-  have hw : Continuous w := (hf.comp continuous_fst).mul (hf.comp continuous_snd)
-  have hwpos (p : G × G) : 0 < (w p : ℝ) := by
-    exact_mod_cast mul_pos (hf_pos p.1) (hf_pos p.2)
-  have hprod : ν.prod ν = (μ.prod μ).withDensity (fun p ↦ (w p : ENNReal)) := by
-    rw [hν]
-    have hm : Measurable (fun x ↦ (f x : ENNReal)) := (ENNReal.continuous_coe.comp hf).measurable
-    simpa only [w, ENNReal.coe_mul] using (prod_withDensity (μ := μ) (ν := μ) hm hm)
-  have hloc := ((Lp.memLp k).locallyIntegrable one_le_two).congr hκ.symm
-  have hweighted : LocallyIntegrable (fun p ↦ (w p : ℝ) • κ p) (μ.prod μ) := by
-    apply locallyIntegrable_iff.mpr
-    intro K hK
-    have hi := hloc.integrableOn_isCompact hK
-    rw [IntegrableOn, hprod, restrict_withDensity hK.measurableSet] at hi
-    exact (integrable_withDensity_iff_integrable_smul hw.measurable).mp hi
-  have hinv : Continuous (fun p ↦ (w p : ℝ)⁻¹) :=
-    (NNReal.continuous_coe.comp hw).inv₀ (fun p ↦ (hwpos p).ne')
-  refine (hweighted.continuous_smul hinv).congr (Filter.Eventually.of_forall fun p ↦ ?_)
-  simp only [smul_smul, inv_mul_cancel₀ (hwpos p).ne', one_smul]
 
 /-- Paper: Theorem 12.1.1.3(1), p. 502, for the strip kernels of Definition 10.4.3.7, p. 473,
 which (12.5.1.4), p. 520, integrates. The global strip spectral kernel is locally integrable for
@@ -166,7 +127,7 @@ theorem globalStripSpectralKernel_locallyIntegrable_ae_diagonal_regular
   let ν : Measure C𝔽 := (μ𝔽).withDensity (fun g ↦ ENNReal.ofReal (w g))
   let κHS : C𝔽 × C𝔽 → ℂ := fun p ↦ ((w p.2)⁻¹ : ℝ) • kspec(hα.le, hs, φ, hK) p
   have hw_cont : Continuous w := continuous_stripWeight_globalStripShells (F := F) α s
-  have hw_pos (g : C𝔽) : 0 < w g := intervalSobolevDensity_pos_globalStripShells _ _ _ _
+  have hw_pos (g : C𝔽) : 0 < w g := intervalSobolevDensity_pos' _ _ _ _
   let fNN : C𝔽 → ℝ≥0 := fun g ↦ ⟨w g, (hw_pos g).le⟩
   have hf_cont : Continuous fNN := hw_cont.subtype_mk _
   have hf_pos (g : C𝔽) : 0 < fNN g := hw_pos g
@@ -187,7 +148,7 @@ theorem globalStripSpectralKernel_locallyIntegrable_ae_diagonal_regular
     simp only [κHS, Complex.real_smul, Complex.ofReal_inv]
     exact mul_inv_cancel_left₀ (Complex.ofReal_ne_zero.mpr (hw_pos p.2).ne') _
   have hloc_HS : LocallyIntegrable κHS ((μ𝔽).prod μ𝔽) :=
-    locallyIntegrable_of_weighted_memLp_prod_globalStripShells hκHS hf_cont hf_pos hν
+    locallyIntegrable_of_weighted_memLp_prod hκHS hf_cont hf_pos hν
   refine ⟨?_, ?_⟩
   · rw [← hmul_eq]
     have hcont2 : Continuous (fun p : C𝔽 × C𝔽 ↦ (w p.2 : ℂ)) :=
@@ -198,10 +159,13 @@ theorem globalStripSpectralKernel_locallyIntegrable_ae_diagonal_regular
     rw [hmul_eq] at hae
     exact hae.mono fun _ h ↦ h.1
 
-/-- At Haar-almost every point the diagonal of the geometric strip kernel is regular and its
-smoothening is the test at the identity minus that of the spectral strip kernel (after the private
-`ae_diagonal_globalLineGeometricKernel_eq_sub` of `Ch12_TraceGeometric/Sec1b`, which does this for
-the line kernels). -/
+/-- The geometric strip kernel is locally integrable, and at Haar-almost every point its diagonal
+is regular and its smoothening is the test at the identity minus that of the spectral strip
+kernel. The proof follows the private `ae_diagonal_globalLineGeometricKernel_eq_sub` of
+`Ch12_TraceGeometric/Sec1b`, but the statement differs: that lemma is about the line kernels
+`globalLineGeometricKernel` and `globalLineSpectralKernel` for a twist `a > 0` and has no local
+integrability clause; this one is about the strip kernels at `a = 1/2`, half-width `α > 0` and
+`s ≥ 3`, given their projective tensor. -/
 private theorem ae_diagonal_globalStripGeometricKernel_eq_sub_globalStripShells
     (φ : BruhatCompactSupport C𝔽) {α s : ℝ} (hα : 0 < α) (hs : 3 ≤ s)
     (hK : stripTensorExists(hα.le, hs, φ))
@@ -281,37 +245,6 @@ theorem globalStripGeometricKernel_locallyIntegrable_ae_diagonal_regular
     ae_diagonal_globalStripGeometricKernel_eq_sub_globalStripShells φ hα hs hK hU hBorel
   exact ⟨hloc, hae.mono fun _ h ↦ h.1⟩
 
-/-- The weighted Hilbert–Schmidt diagonal formula transferred to Haar measure (copied from the
-private `stripDiagonal_withDensity` of `Ch12_TraceGeometric/Sec5`). -/
-private theorem stripDiagonal_withDensity_globalStripShells {G : Type*} [CommGroup G]
-    [TopologicalSpace G] [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G]
-    [SecondCountableTopology G] [MeasurableSpace G] [BorelSpace G] {μ ν : Measure G}
-    [μ.IsHaarMeasure] [IsFiniteMeasureOnCompacts ν] [ν.InnerRegular] {U : ℕ → Set G}
-    (hU : IsDPrimeSequence μ U) (hBorel : ∀ n, MeasurableSet (U n))
-    {w : G → ℝ≥0} (hw : Continuous w) (hp : ∀ x, 0 < w x)
-    (hν : ν = μ.withDensity (fun x ↦ ↑(w x)))
-    {k : Lp ℂ 2 (ν.prod ν)} {κ K : G × G → ℂ}
-    (hκ : κ =ᵐ[ν.prod ν] k) (hK : ∀ p, K p = ((w p.2 : ℝ) : ℂ) * κ p)
-    (hT : IsNuclearOperator (integralKernelOperator ν k).val) :
-    Integrable (fun x ↦ dSequenceKernelSmoothening μ U K (x, x)) μ ∧
-      (∫ x, dSequenceKernelSmoothening μ U K (x, x) ∂μ) =
-        hilbertTrace ⟨(integralKernelOperator ν k).val, hT⟩ := by
-  have hd := dSequenceKernelSmoothening_mul_continuous_snd_diagonal hU hBorel hw hp hν hκ hT
-    (fun x ↦ ((w x : ℝ) : ℂ)) (Complex.continuous_ofReal.comp (NNReal.continuous_coe.comp hw))
-  rw [← funext hK] at hd
-  have hdiag : (fun x ↦ w x • dSequenceKernelSmoothening μ U κ (x, x)) =ᵐ[μ]
-      fun x ↦ dSequenceKernelSmoothening μ U K (x, x) := by
-    filter_upwards [hd] with x hx
-    rw [hx.2]
-    change (w x : ℝ) • dSequenceKernelSmoothening μ U κ (x, x) = _
-    rw [Complex.real_smul]
-  obtain ⟨hi, heq⟩ := integral_dSequenceKernelSmoothening_diagonal hκ hU hBorel hw hp hν hT
-  rw [hν, integrable_withDensity_iff_integrable_smul hw.measurable] at hi
-  have hchange : (∫ x, dSequenceKernelSmoothening μ U κ (x, x) ∂ν) =
-      ∫ x, w x • dSequenceKernelSmoothening μ U κ (x, x) ∂μ := by
-    rw [hν, integral_withDensity_eq_integral_smul hw.measurable]
-  exact ⟨hi.congr hdiag, (integral_congr_ae hdiag.symm).trans (hchange.symm.trans heq)⟩
-
 /-- The smoothened diagonal of the global strip spectral kernel is Haar-integrable for every Borel
 D′-sequence, with an integral that does not depend on the sequence: it is the trace of the
 Hilbert–Schmidt representative, the operator of convolution after spectral projection. -/
@@ -325,7 +258,7 @@ private theorem exists_integral_globalStripSpectralKernel_diagonal_globalStripSh
   let ν : Measure C𝔽 := (μ𝔽).withDensity (fun g ↦ ENNReal.ofReal (w g))
   let κHS : C𝔽 × C𝔽 → ℂ := fun p ↦ ((w p.2)⁻¹ : ℝ) • kspec(hα.le, hs, φ, hK) p
   have hw_cont : Continuous w := continuous_stripWeight_globalStripShells (F := F) α s
-  have hw_pos (g : C𝔽) : 0 < w g := intervalSobolevDensity_pos_globalStripShells _ _ _ _
+  have hw_pos (g : C𝔽) : 0 < w g := intervalSobolevDensity_pos' _ _ _ _
   let fNN : C𝔽 → ℝ≥0 := fun g ↦ ⟨w g, (hw_pos g).le⟩
   have hf_cont : Continuous fNN := hw_cont.subtype_mk _
   have hf_pos (g : C𝔽) : 0 < fNN g := hw_pos g
@@ -346,7 +279,8 @@ private theorem exists_integral_globalStripSpectralKernel_diagonal_globalStripSh
     rw [Complex.real_smul, Complex.ofReal_inv,
       mul_inv_cancel_left₀ (Complex.ofReal_ne_zero.mpr (hw_pos p.2).ne')]
   exact ⟨_, fun hU hBorel ↦
-    stripDiagonal_withDensity_globalStripShells hU hBorel hf_cont hf_pos hν hκHS hKw hT_HS⟩
+    integral_dSequenceKernelSmoothening_diagonal_withDensity hU hBorel hf_cont hf_pos hν hκHS hKw
+      hT_HS⟩
 
 /-- For a test vanishing at the identity, the smoothened diagonal of the global strip geometric
 kernel is minus that of the spectral kernel almost everywhere, so the statement of
@@ -402,7 +336,11 @@ theorem integral_smoothenedStripGeometricKernel_diagonal_congr_dPrimeSequence
     exists_integral_globalStripGeometricKernel_diagonal_globalStripShells φ hφ hα hs hK
   rw [(hc hU hBorel).2, (hc hU' hBorel').2]
 
-/-- The zero-sum part of `hasSum_stripZeros_neg_integral_smoothenedDiagonal` of `Sec5`. -/
+/-- The zero-sum part of the public `hasSum_stripZeros_neg_integral_smoothenedDiagonal` of
+`Ch12_TraceGeometric/Sec5`, from which it follows. It differs in statement: it drops the first
+conclusion of that theorem, the integrability of the smoothened diagonal, takes the D′-sequence
+`U` as an implicit argument, and writes the kernel with this file's notation, whose proof of
+`1 < 3` is not the one of `Sec5`. -/
 private theorem hasSum_stripZeros_neg_integral_smoothenedDiagonal_globalStripShells
     (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : C₁, φ.val g = 0)
     (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (hχ : IsSpectralBasepointChoice χ)
