@@ -9,6 +9,7 @@ Masullo §12.3 and Theorem 12.5.1.1 ask for a signed trace comparison after chan
 | [Reflected first power](FirstPower.md) | Two applications of the prime number theorem give the sign and size of the first-power term. |
 | [Full complementary-prime tail](BuchstabTail.md) | If $y=\lambda\log Y$ with $0<\lambda<1$, the leading coefficient comes from an absolutely convergent sum of derivatives of Buchstab's function over **all** prime powers. Every nonzero compact primitive has a finite first surviving upper moment. Its order determines the power of $\log Y$ in the leading term. |
 | [Sign of every derivative](BuchstabPeriod.md) | A positive Stieltjes measure represents the periodized derivative. Its successive derivatives have strictly alternating signs on the entire interval $(0,1)$. |
+| [Moving the sieve endpoint](AdaptiveEndpoint.md) | When the primitive has nonzero upper moment, the tail grows on every admissible single-endpoint path as the translation tends to infinity, including paths approaching either limiting ratio. |
 | [Gamma-averaged tail](GammaTail.md) | On compact Gamma-averaged tests of increasing support the same term can grow. This distinguishes the arithmetic completion from the narrow spectral loss for the original test. |
 | [Cost of taking absolute values](UnsignedSize.md) | The two flat unsigned norms grow at the same logarithmic rate on the primorial family. |
 

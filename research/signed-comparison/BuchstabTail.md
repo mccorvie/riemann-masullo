@@ -13,7 +13,7 @@ $$
  =-H_g(1/2)\,\mathscr B(\lambda),\qquad
  \mathscr B(\lambda)=\sum_{m\ge1}\omega'(m+\lambda)<0.}                 \tag{1}
 $$
-The corresponding normalized intrinsic flat trace of $G_M$ tends to $H_g(1/2)\mathscr B(\lambda)$ on the path of [the local comparison](SignedComparison.md). The sign in (1) makes the complementary distribution eventually positive whenever $g\ge0$ is nonzero. For $Y=e^{2y}$ its growth is a positive constant times $e^{5y/2}/y^2$. Thus treating the whole complementary-prime sum as a decaying Abel error fails on this path. The theorem evaluates the auxiliary arithmetic completion. The narrower global spectral trace still requires its own comparison.
+The corresponding normalized intrinsic flat trace of $G_M$ tends to $H_g(1/2)\mathscr B(\lambda)$ on the path of [the local comparison](SignedComparison.md). The sign in (1) makes the complementary distribution eventually positive whenever $g\ge0$ is nonzero. For $Y=e^{2y}$ its growth is a positive constant times $e^{5y/2}/y^2$. Thus treating the whole complementary-prime sum as a decaying Abel error fails on this path. For a nonzero upper primitive moment, the [adaptive-endpoint theorem](AdaptiveEndpoint.md) also treats ratios tending to zero or one on an arbitrary admissible single-endpoint path. The theorem evaluates the auxiliary arithmetic completion. The narrower global spectral trace still requires its own comparison.
 
 ## A smooth estimate for sifted integers
 
@@ -33,7 +33,7 @@ To prove (2), let $\mu=\sum_{(n,Q)=1}n^{-1}\delta_{\log n}$. Its locally finite 
 $$
  \mu=\exp_*\nu,\qquad \nu=\sum_{p>Y,\,j\ge1}(j p^j)^{-1}\delta_{j\log p}.
 $$
-This is the Euler product of the reciprocal-weighted prime-power measures. Define $\nu_c(dv)=1_{v>\ell}dv/v$. For every $K>0$ the cumulative distribution discrepancy obeys $\sup_{v\ge0}|(\nu-\nu_c)([0,v])|=O_K(\ell^{-K})$. Terms $j\ge2$ cost $O(1/Y)$. Partial summation of the prime number theorem with de la Vallée Poussin remainder compares the remaining prime harmonic sum with $\int_Y^{e^v}dx/(x\log x)$ uniformly up to infinity. [Prime number theorem remainder, Appendix A](https://dms.umontreal.ca/~koukoulo/documents/publications/coupling.pdf#page=32)
+This is the Euler product of the reciprocal-weighted prime-power measures. Define $\nu_c(dv)=1_{v>\ell}dv/v$. For every $K>0$ the cumulative distribution discrepancy obeys $\sup_{v\ge0}|(\nu-\nu_c)([0,v])|=O_K(\ell^{-K})$. Terms $j\ge2$ cost $O(1/Y)$. Partial summation of the prime number theorem with de la Vallée Poussin remainder compares the remaining prime harmonic sum with $\int_Y^{e^v}dx/(x\log x)$ uniformly up to infinity. [Prime number theorem remainder, Appendix A](https://jep.centre-mersenne.org/item/10.5802/jep.317.pdf#page=36)
 
 Fix a sufficiently large absolute $D$. For $A\le D\ell\log\ell$, truncate $\nu,\nu_c$ to $[0,B]$ with $B=D\ell\log\ell+b+1$. This leaves the two convolution exponentials on the support of $F'(\cdot-A)$ unchanged. Their difference is $(\nu-\nu_c)*\int_0^1\exp_*(t\nu+(1-t)\nu_c)dt$ for the truncated measures. The total mass in the integral factor is $O_D(\log\ell)$, since $\nu_c[0,B]=\log(B/\ell)$ and the cumulative discrepancy is small. Integrating by parts against any translate of $F'$ costs at most $\|F''\|_1$ times the uniform cumulative discrepancy. Taking $K>D+5$ makes the replacement error $O_F(\ell^{-3}e^{-A/\ell})$ on this range.
 
