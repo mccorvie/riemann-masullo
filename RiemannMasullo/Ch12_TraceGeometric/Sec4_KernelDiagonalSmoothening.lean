@@ -4,6 +4,7 @@ public import RiemannMasullo.Ch12_TraceGeometric.Sec4_MultiTypeTraceLimitOrder
 public import RiemannMasullo.Ch12_TraceGeometric.Sec1a
 import RiemannMasullo.AppC_LCTVS.Sec3a_SchattenInclusion
 import RiemannMasullo.Ch12_TraceGeometric.Sec4_SmoothRadiusLawCofinal
+import RiemannMasullo.Ch12_TraceGeometric.Sec4_PolarProjectionDefectLimit
 import Mathlib.Tactic.Choose
 
 /-!
@@ -101,9 +102,6 @@ local instance instSmootheningOrderInnerRegular (s : ℝ) :
       (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)
   infer_instance
 
-private theorem sobolevDensity_pos_smoothening (s t : ℝ) : 0 < intervalSobolevDensity 0 0 s t :=
-  mul_pos (lt_max_of_lt_left (Real.exp_pos _)) (Real.rpow_pos_of_pos (by positivity) _)
-
 /-- Paper: Theorem 12.1.1.2(1), p. 499, for the quotient Sobolev spaces of the S-local trace.
 For a nuclear integral operator of `W(s)` with an `L²` kernel, any representative `κ` of the
 kernel and any Borel D′-sequence of the quotient Haar measure, the diagonal is regular almost
@@ -121,7 +119,7 @@ private theorem smoothenedDiagonal_sobolev {s : ℝ} (T : nuclearEndomorphisms W
   have hw : Continuous w :=
     continuous_real_toNNReal.comp
       (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)
-  have hwpos (x : J) : 0 < w x := Real.toNNReal_pos.mpr (sobolevDensity_pos_smoothening s _)
+  have hwpos (x : J) : 0 < w x := Real.toNNReal_pos.mpr (intervalSobolevDensity_zero_zero_pos s _)
   have hν : (ν(s) : Measure J) = (μJ).withDensity (fun q ↦ (w q : ℝ≥0∞)) := rfl
   have hT : IsNuclearOperator (integralKernelOperator ν(s) k).val := by
     rw [hk]
@@ -143,7 +141,7 @@ private theorem integral_sobolev_eq_haar {s : ℝ} (G : J → ℂ) :
   rw [hν, integral_withDensity_eq_integral_smul hw]
   refine integral_congr_ae (ae_of_all _ fun x ↦ ?_)
   have hwx : (w x : ℝ) = intervalSobolevDensity 0 0 s (ℓ x) :=
-    Real.coe_toNNReal _ (sobolevDensity_pos_smoothening s _).le
+    Real.coe_toNNReal _ (intervalSobolevDensity_zero_zero_pos s _).le
   show w x • G x = (intervalSobolevDensity 0 0 s (ℓ x) : ℂ) * G x
   rw [NNReal.smul_def, hwx, Complex.real_smul]
 
@@ -160,7 +158,7 @@ private theorem integrable_sobolev_iff_haar {s : ℝ} (G : J → ℂ) :
   rw [hν, integrable_withDensity_iff_integrable_smul hw]
   refine integrable_congr (ae_of_all _ fun x ↦ ?_)
   have hwx : (w x : ℝ) = intervalSobolevDensity 0 0 s (ℓ x) :=
-    Real.coe_toNNReal _ (sobolevDensity_pos_smoothening s _).le
+    Real.coe_toNNReal _ (intervalSobolevDensity_zero_zero_pos s _).le
   change (w x) • G x = _
   rw [NNReal.smul_def, hwx, Complex.real_smul]
 

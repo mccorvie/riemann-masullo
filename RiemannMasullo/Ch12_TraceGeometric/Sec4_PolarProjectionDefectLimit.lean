@@ -1559,7 +1559,9 @@ private theorem quasiMeasurePreserving_logNorm_polar
     exact Measure.smul_absolutelyContinuous
   exact hμ.mono_left (withDensity_absolutelyContinuous _ _)
 
-private theorem intervalSobolevDensity_pos_polar (s t : ℝ) : 0 < intervalSobolevDensity 0 0 s t := by
+/-- The Hardy–Sobolev density `w_s` of the quotient Sobolev spaces, with base interval `[0, 0]`,
+is positive. -/
+theorem intervalSobolevDensity_zero_zero_pos (s t : ℝ) : 0 < intervalSobolevDensity 0 0 s t := by
   rw [intervalSobolevDensity_zero_zero]
   exact Real.rpow_pos_of_pos (by positivity) _
 
@@ -1599,7 +1601,7 @@ theorem sq_norm_inclusion_adjoint_orderZeroLift_le {s : ℝ} (hs : 0 ≤ s)
     (memLp_two_iff_integrable_sq_norm (Lp.aestronglyMeasurable h)).mp (Lp.memLp h)
   have hpt (t : ℝ) : (1 + t ^ 2) ^ (s / 2) * ‖v t‖ ^ 2 ≤ ‖(h : ℝ → ℂ) t‖ ^ 2 := by
     have hw := one_le_intervalSobolevDensity_polar hs t
-    have hw0 := intervalSobolevDensity_pos_polar s t
+    have hw0 := intervalSobolevDensity_zero_zero_pos s t
     rw [← intervalSobolevDensity_zero_zero]
     simp only [v, norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_inv,
       abs_of_pos hw0, mul_pow]
@@ -1650,7 +1652,7 @@ theorem exists_sq_norm_inclusion_adjoint_lift_sub_le {s : ℝ} (hs : 0 ≤ s)
       ae_of_ae_zero_order_polar (hLf g), hLs G, hGℓ] with q h1 h2 h3 h4 h5 h6
     rw [h1, Pi.sub_apply, h3, h4, h2, Pi.smul_apply, h5, h6, smul_eq_mul]
     have hw0 : (intervalSobolevDensity 0 0 s (ℓ q) : ℂ) ≠ 0 :=
-      Complex.ofReal_ne_zero.mpr (intervalSobolevDensity_pos_polar s _).ne'
+      Complex.ofReal_ne_zero.mpr (intervalSobolevDensity_zero_zero_pos s _).ne'
     simp only [v, Complex.ofReal_sub, Complex.ofReal_inv]
     field_simp
   obtain ⟨-, hnorm⟩ := integrable_and_sq_norm_eq_integral_of_ae_eq_logLift τ hτ χ _ hvm hrep
