@@ -84,101 +84,19 @@ attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassT2Sec
 local instance instSIdeleT2CofinalProfileTraceOrder : T2Space I :=
   (sIdeleGroup_description F S).2.1
 
-/-- Copy of the private `sobolevDensity_continuous_polarOrder` of
-`Sec4_CofinalPolarTraceLimitOrder.lean`: the Sobolev density of order `s` is continuous on `J`. -/
-private theorem sobolevDensity_continuous_profileOrder (s : ℝ) :
-    Continuous (intervalSobolevDensity 0 0 s ∘ (ℓ : J → ℝ)) := by
-  have hN : Continuous (fun q : J ↦ ((Q q).val : ℝ)) :=
-    NNReal.continuous_coe.comp (Units.continuous_val.comp (Q).continuous)
-  have hlog : Continuous (ℓ : J → ℝ) :=
-    hN.log fun q ↦ (NNReal.coe_pos.mpr (Units.zero_lt (Q q))).ne'
-  have hw : Continuous (intervalSobolevDensity 0 0 s) := by
-    have h (t : ℝ) : intervalSobolevDensity 0 0 s t = (1 + t ^ 2) ^ (s / 2) := by
-      simp [intervalSobolevDensity]
-    rw [show intervalSobolevDensity 0 0 s = fun t ↦ (1 + t ^ 2) ^ (s / 2) from funext h]
-    exact Continuous.rpow_const (by fun_prop) fun _ ↦ Or.inl (by positivity)
-  exact hw.comp hlog
-
 local instance instCofinalProfileOrderFinite (s : ℝ) :
     IsFiniteMeasureOnCompacts (ν(s) : Measure J) := by
   let : IsLocallyFiniteMeasure (ν(s) : Measure J) :=
     IsLocallyFiniteMeasure.withDensity_ofReal
-      (sobolevDensity_continuous_profileOrder (F := F) (S := S) s)
+      (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)
   infer_instance
 
 local instance instCofinalProfileOrderInnerRegular (s : ℝ) :
     Measure.InnerRegular (ν(s) : Measure J) := by
   let : IsLocallyFiniteMeasure (ν(s) : Measure J) :=
     IsLocallyFiniteMeasure.withDensity_ofReal
-      (sobolevDensity_continuous_profileOrder (F := F) (S := S) s)
+      (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)
   infer_instance
-
-/-- Copy of the private `hilbertTrace_polarDifference_eq_add_defects` of
-`Sec4_CofinalPolarTraceLimitOrder.lean`: the algebra of the four defect identities. The polar trace
-difference of order `s` is the polar trace difference of order zero plus the full-band defects of
-orders `s` and `0` and the polar-free defect `tr ((J P_pf,s - P_pf,0 J) L A)`, when the order-zero
-inclusion is the identity and the order-zero annular lift is `J L`. -/
-private theorem hilbertTrace_polarDifference_eq_add_defects_profile {H₁ H₂ : Type*}
-    [NormedAddCommGroup H₁] [InnerProductSpace ℂ H₁] [CompleteSpace H₁]
-    [NormedAddCommGroup H₂] [InnerProductSpace ℂ H₂] [CompleteSpace H₂]
-    (Jm : H₁ →L[ℂ] H₂) (Lm : H₂ →L[ℂ] H₁) (Pf Pp : H₁ →L[ℂ] H₁)
-    (P0f P0p J00 L00 : H₂ →L[ℂ] H₂) (Cs : nuclearEndomorphisms H₁)
-    (Aop : nuclearEndomorphisms H₂) (d : ℂ) (hJ00 : J00 = 1) (hL00 : L00 = Jm.comp Lm)
-    (h1 : hilbertTrace (Isolated.nuclearCompress Pf Cs) = d +
-      hilbertTrace ⟨((Jm.comp Pf - Jm).comp Lm) * Aop.val, mul_mem_nuclearEndomorphisms_left _ Aop⟩)
-    (h2 : hilbertTrace (Isolated.nuclearCompress Pp Cs) = d +
-      hilbertTrace ⟨((Jm.comp Pp - Jm).comp Lm) * Aop.val, mul_mem_nuclearEndomorphisms_left _ Aop⟩)
-    (h3 : hilbertTrace (Isolated.nuclearCompress P0f Aop) = d +
-      hilbertTrace ⟨((J00.comp P0f - J00).comp L00) * Aop.val,
-        mul_mem_nuclearEndomorphisms_left _ Aop⟩)
-    (h4 : hilbertTrace (Isolated.nuclearCompress P0p Aop) = d +
-      hilbertTrace ⟨((J00.comp P0p - J00).comp L00) * Aop.val,
-        mul_mem_nuclearEndomorphisms_left _ Aop⟩) :
-    hilbertTrace (Isolated.nuclearCompress Pf Cs) - hilbertTrace (Isolated.nuclearCompress Pp Cs) =
-      (hilbertTrace (Isolated.nuclearCompress P0f Aop) -
-          hilbertTrace (Isolated.nuclearCompress P0p Aop)) +
-        hilbertTrace ⟨((Jm.comp Pf - Jm).comp Lm) * Aop.val,
-          mul_mem_nuclearEndomorphisms_left _ Aop⟩ -
-        hilbertTrace ⟨((J00.comp P0f - J00).comp L00) * Aop.val,
-          mul_mem_nuclearEndomorphisms_left _ Aop⟩ -
-        hilbertTrace ⟨((Jm.comp Pp - P0p.comp Jm).comp Lm) * Aop.val,
-          mul_mem_nuclearEndomorphisms_left _ Aop⟩ := by
-  obtain ⟨tr, htr⟩ : ∃ tr : nuclearEndomorphisms H₂ →ₗ[ℂ] ℂ, ∀ T, tr T = hilbertTrace T :=
-    hilbertTrace_linear
-  have key : hilbertTrace (⟨((Jm.comp Pp - Jm).comp Lm) * Aop.val,
-        mul_mem_nuclearEndomorphisms_left _ Aop⟩ : nuclearEndomorphisms H₂) -
-      hilbertTrace (⟨((J00.comp P0p - J00).comp L00) * Aop.val,
-        mul_mem_nuclearEndomorphisms_left _ Aop⟩ : nuclearEndomorphisms H₂) =
-      hilbertTrace (⟨((Jm.comp Pp - P0p.comp Jm).comp Lm) * Aop.val,
-        mul_mem_nuclearEndomorphisms_left _ Aop⟩ : nuclearEndomorphisms H₂) := by
-    rw [← htr, ← htr, ← map_sub, ← htr]
-    congr 1
-    apply Subtype.ext
-    change ((Jm.comp Pp - Jm).comp Lm) * Aop.val - ((J00.comp P0p - J00).comp L00) * Aop.val =
-      ((Jm.comp Pp - P0p.comp Jm).comp Lm) * Aop.val
-    rw [← sub_mul, hJ00, hL00]
-    congr 1
-    ext x
-    simp only [ContinuousLinearMap.sub_apply, ContinuousLinearMap.comp_apply,
-      ContinuousLinearMap.one_apply]
-    abel
-  rw [h1, h2, h3, h4]
-  linear_combination -key
-
-/-- Copy of the private `ae_zero_order_of_ae_polarOrder` of
-`Sec4_CofinalPolarTraceLimitOrder.lean`: an almost-everywhere statement for the quotient Sobolev
-measure of order `s` holds for the order-zero one. -/
-private theorem ae_zero_order_of_ae_profileOrder {s : ℝ} {P : J → Prop}
-    (h : ∀ᵐ q ∂ν(s), P q) : ∀ᵐ q ∂ν(0), P q := by
-  have : OpensMeasurableSpace J := ⟨le_of_eq rfl⟩
-  have hm : Measurable (fun q : J ↦ intervalSobolevDensity 0 0 s (ℓ q)) :=
-    (sobolevDensity_continuous_profileOrder (F := F) (S := S) s).measurable
-  have h0 : (ν(0) : Measure J) = μJ := by
-    simp [intervalSobolevMeasure, intervalSobolevDensity]
-  rw [h0]
-  exact Isolated.levelPolarTransport_ae_of_withDensity hm.aemeasurable
-    (fun q ↦ mul_pos (lt_max_of_lt_left (Real.exp_pos _))
-      (Real.rpow_pos_of_pos (by positivity) _)) h
 
 set_option maxHeartbeats 3200000 in
 /-- Paper: Theorem 12.4.1.1, Steps II–III, pp. 515–519. The compressed traces of order `s` of the
@@ -649,10 +567,10 @@ theorem exists_sLocalTrace_compressedTrace_sub_sharpMass_tendsto_zero_of_surviva
       ext1 g
       apply Lp.ext
       refine (hL00 g).trans ?_
-      have hLg := ae_zero_order_of_ae_profileOrder (hLp g)
+      have hLg := ae_intervalSobolevMeasure_zero_of_ae_intervalSobolevMeasure (hLp g)
       filter_upwards [hJp (Lf p g), hLg] with q h5 h6
       rw [ContinuousLinearMap.comp_apply, h5, h6]
-    exact (hilbertTrace_polarDifference_eq_add_defects_profile (Jf p) (Lf p) _ _ _ _ (J0f p)
+    exact (hilbertTrace_polarDifference_eq_add_defects (Jf p) (Lf p) _ _ _ _ (J0f p)
       (L0f p) (Cf p) (Af p) _ hJ00id hL0eq h1 h2 h3 h4).symm
 
 end RiemannMasullo

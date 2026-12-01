@@ -68,69 +68,6 @@ namespace RiemannMasullo
 
 section ProfileGeneral
 
-/-- Copy of the private `rpow_mul_rpow_neg_le` of `MaskedTranslateEnergy.lean`:
-`x^{s/2} y^{-(s+2)/2} ≤ c^{s/2} y⁻¹` when `0 ≤ x ≤ c y`. -/
-private theorem rpow_mul_rpow_neg_le_profile {s x y c : ℝ} (hs : 0 ≤ s) (hx : 0 ≤ x) (hy : 0 < y)
-    (hc : 0 ≤ c) (hxy : x ≤ c * y) :
-    x ^ (s / 2) * y ^ (-(s + 2) / 2) ≤ c ^ (s / 2) * y⁻¹ := by
-  have h1 : x ^ (s / 2) ≤ c ^ (s / 2) * y ^ (s / 2) := by
-    rw [← Real.mul_rpow hc hy.le]
-    exact Real.rpow_le_rpow hx hxy (by positivity)
-  have h2 : y ^ (s / 2) * y ^ (-(s + 2) / 2) = y⁻¹ := by
-    rw [← Real.rpow_add hy, show s / 2 + -(s + 2) / 2 = -1 by ring, Real.rpow_neg_one]
-  calc x ^ (s / 2) * y ^ (-(s + 2) / 2) ≤ c ^ (s / 2) * y ^ (s / 2) * y ^ (-(s + 2) / 2) :=
-        mul_le_mul_of_nonneg_right h1 (Real.rpow_nonneg hy.le _)
-    _ = c ^ (s / 2) * y⁻¹ := by rw [mul_assoc, h2]
-
-/-- Copy of the private `setIntegral_le_setIntegral_of_le` of `MaskedTranslateEnergy.lean`:
-`∫_S f ≤ ∫_T g` when `S ⊆ T`, `0 ≤ f ≤ g` on `S`, `g ≥ 0` on `T` and `g` is integrable on `T`. -/
-private theorem setIntegral_le_setIntegral_of_le_profile {S T : Set ℝ} (hS : MeasurableSet S)
-    (hT : MeasurableSet T) (hST : S ⊆ T) {f g : ℝ → ℝ} (hg : IntegrableOn g T)
-    (hf0 : ∀ u ∈ S, 0 ≤ f u) (hfg : ∀ u ∈ S, f u ≤ g u) (hg0 : ∀ u ∈ T, 0 ≤ g u) :
-    ∫ u in S, f u ≤ ∫ u in T, g u :=
-  (integral_mono_of_nonneg (ae_restrict_of_forall_mem hS hf0) (hg.mono_set hST)
-    (ae_restrict_of_forall_mem hS hfg)).trans
-    (setIntegral_mono_set hg (ae_restrict_of_forall_mem hT hg0)
-      (Eventually.of_forall fun _ hu ↦ hST hu))
-
-/-- Copy of the private `setIntegral_le_integral_of_le` of `MaskedTranslateEnergy.lean`:
-`∫_S f ≤ ∫ g` when `0 ≤ f ≤ g` on `S` and `g ≥ 0` is integrable. -/
-private theorem setIntegral_le_integral_of_le_profile {S : Set ℝ} (hS : MeasurableSet S)
-    {f g : ℝ → ℝ} (hg : Integrable g) (hf0 : ∀ u ∈ S, 0 ≤ f u) (hfg : ∀ u ∈ S, f u ≤ g u)
-    (hg0 : ∀ u, 0 ≤ g u) : ∫ u in S, f u ≤ ∫ u, g u :=
-  (integral_mono_of_nonneg (ae_restrict_of_forall_mem hS hf0) hg.integrableOn
-    (ae_restrict_of_forall_mem hS hfg)).trans
-    (setIntegral_le_integral hg (Eventually.of_forall hg0))
-
-/-- Copy of the private `setIntegral_Icc_const_le` of `MaskedTranslateEnergy.lean`: the integral
-of a nonnegative constant over `[a, b]` is at most `L c` when `b - a ≤ L`. -/
-private theorem setIntegral_Icc_const_le_profile {a b c L : ℝ} (hc : 0 ≤ c) (hL : b - a ≤ L)
-    (hL0 : 0 ≤ L) : ∫ _ in Icc a b, c ≤ L * c := by
-  rw [setIntegral_const, Real.volume_real_Icc, smul_eq_mul]
-  exact mul_le_mul_of_nonneg_right (max_le hL hL0) hc
-
-/-- Copy of the private `tendsto_sqrt_mul_sqrt_of_mul_le_div` of `MaskedTranslateEnergy.lean`:
-if `0 ≤ X i`, `X i Y i ≤ c / N i` eventually and `N i → ∞`, then `√(X i) √(Y i) → 0`. -/
-private theorem tendsto_sqrt_mul_sqrt_of_mul_le_div_profile {ι : Type*} {l : Filter ι}
-    {N : ι → ℝ} (hN : Tendsto N l atTop) {X Y : ι → ℝ} (c : ℝ) (hX : ∀ᶠ i in l, 0 ≤ X i)
-    (hXY : ∀ᶠ i in l, X i * Y i ≤ c / N i) :
-    Tendsto (fun i ↦ √(X i) * √(Y i)) l (𝓝 0) := by
-  have hB : Tendsto (fun i ↦ √(c / N i)) l (𝓝 0) := by
-    have h := (tendsto_const_nhds (x := c)).div_atTop hN
-    simpa using h.sqrt
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hB
-    (Eventually.of_forall fun i ↦ by positivity) ?_
-  filter_upwards [hX, hXY] with i hXi hXYi
-  rw [← Real.sqrt_mul hXi]
-  exact Real.sqrt_le_sqrt hXYi
-
-/-- Copy of the private `sqrt_add_le_sqrt_add_sqrt` of `Sec4_PolarProjectionDefectLimit.lean`:
-`√(x + y) ≤ √x + √y`. -/
-private theorem sqrt_add_le_sqrt_add_sqrt_profile {x y : ℝ} (hx : 0 ≤ x) (hy : 0 ≤ y) :
-    √(x + y) ≤ √x + √y := by
-  rw [Real.sqrt_le_left (by positivity)]
-  nlinarith [Real.sq_sqrt hx, Real.sq_sqrt hy, Real.sqrt_nonneg x, Real.sqrt_nonneg y]
-
 /-- `x ≤ 2 x + 0 · c · d` for `x ≥ 0`. -/
 private theorem le_two_mul_add_zero_mul_profile {x : ℝ} (hx : 0 ≤ x) (c d : ℝ) :
     x ≤ 2 * x + 0 * c * d := by
@@ -208,19 +145,19 @@ theorem tendsto_sqrt_setIntegral_mul_sqrt_setIntegral_floorWindow {s : ℝ} (hs 
     · nlinarith [mul_le_mul hu2 hu2 (hu0.trans hu1) (by linarith : (0 : ℝ) ≤ -2 * a i)]
   have hlen : (a i + T i) - (a i - M) ≤ M + T i := by linarith
   have hX : ∫ u in S i, col i u ≤ (M + T i) * (C₁ * (1 + 4 * a i ^ 2) ^ (s / 2)) := by
-    refine (setIntegral_le_setIntegral_of_le_profile (hSm i) measurableSet_Icc hSi
+    refine (setIntegral_le_setIntegral_of_subset_of_le (hSm i) measurableSet_Icc hSi
       (integrableOn_const measure_Icc_lt_top.ne) (fun u hu ↦ (hcoli u hu).1) (fun u hu ↦ ?_)
       (fun _ _ ↦ by positivity)).trans
-      (setIntegral_Icc_const_le_profile (by positivity) hlen (by linarith))
+      (setIntegral_Icc_const_le_mul_of_sub_le (by positivity) hlen (by linarith))
     have hE := h₁ 1 (m i) hmi u
     rw [one_pow, mul_one] at hE
     exact (hcoli u hu).2.trans (hE.trans (mul_le_mul_of_nonneg_left
       (Real.rpow_le_rpow (by positivity) (by linarith [(hgeom u hu).2]) (by positivity)) hC₁))
   have hY : ∫ u in S i, row i u ≤ (M + T i) * (Cr' * (1 + a i ^ 2 / 4) ^ (-(s + 2) / 2)) := by
-    refine (setIntegral_le_setIntegral_of_le_profile (hSm i) measurableSet_Icc hSi
+    refine (setIntegral_le_setIntegral_of_subset_of_le (hSm i) measurableSet_Icc hSi
       (integrableOn_const measure_Icc_lt_top.ne) (fun u hu ↦ (hrowi u hu).1) (fun u hu ↦ ?_)
       (fun _ _ ↦ by positivity)).trans
-      (setIntegral_Icc_const_le_profile (by positivity) hlen (by linarith))
+      (setIntegral_Icc_const_le_mul_of_sub_le (by positivity) hlen (by linarith))
     calc row i u ≤ Cr * (1 + u ^ 2) ^ (-(s + 2) / 2) := (hrowi u hu).2
       _ ≤ Cr' * (1 + u ^ 2) ^ (-(s + 2) / 2) :=
           mul_le_mul_of_nonneg_right (le_max_left _ _) (by positivity)
@@ -243,7 +180,7 @@ theorem tendsto_sqrt_setIntegral_mul_sqrt_setIntegral_floorWindow {s : ℝ} (hs 
           ((1 + 4 * a i ^ 2) ^ (s / 2) * (1 + a i ^ 2 / 4) ^ (-(s + 2) / 2)) := by ring
     _ ≤ (M + T i) ^ 2 * C₁ * Cr' * (16 ^ (s / 2) * (1 + a i ^ 2 / 4)⁻¹) :=
         mul_le_mul_of_nonneg_left
-          (rpow_mul_rpow_neg_le_profile hs (by positivity) (by positivity) (by norm_num)
+          (rpow_mul_rpow_neg_le_rpow_mul_inv hs (by positivity) (by positivity) (by norm_num)
             (by linarith)) (by positivity)
     _ ≤ (M + T i) ^ 2 * C₁ * Cr' * (16 ^ (s / 2) * (4 / a i ^ 2)) :=
         mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hinv (by positivity))
@@ -276,7 +213,7 @@ theorem tendsto_sqrt_setIntegral_mul_sqrt_setIntegral_lowerPlateau {s : ℝ} (hs
   obtain ⟨C₂, hC₂, hleak⟩ := exists_integral_weight_mul_sq_norm_one_sub_mask_le hs hH 2
   set Cr' : ℝ := max Cr 0 with hCr'_def
   have hCr' : 0 ≤ Cr' := le_max_right _ _
-  refine tendsto_sqrt_mul_sqrt_of_mul_le_div_profile hN
+  refine tendsto_sqrt_mul_sqrt_of_mul_le_div hN
     (8 * Real.pi * 4 ^ (s / 2) * C₂ * Cr') ?_ ?_
   · filter_upwards [hcol] with i hi using setIntegral_nonneg (hSm i) fun u hu ↦ (hi u hu).1
   filter_upwards [hm, hm1, hS, hcol, hrow, hN.eventually_ge_atTop 2]
@@ -315,7 +252,7 @@ theorem tendsto_sqrt_setIntegral_mul_sqrt_setIntegral_lowerPlateau {s : ℝ} (hs
       (integrable_inv_one_add_sq.comp_sub_right (1 - N i)).const_mul _
     calc ∫ u in S i, col i u
         ≤ ∫ u, 2 * C₂ * (1 + N i ^ 2) ^ (s / 2) * (1 + (u - (1 - N i)) ^ 2)⁻¹ :=
-          setIntegral_le_integral_of_le_profile (hSm i) hg (fun u hu ↦ (hcoli u hu).1) hcolle
+          setIntegral_le_integral_of_le_of_nonneg (hSm i) hg (fun u hu ↦ (hcoli u hu).1) hcolle
             (fun u ↦ by positivity)
       _ = _ := by
           rw [integral_const_mul,
@@ -323,10 +260,10 @@ theorem tendsto_sqrt_setIntegral_mul_sqrt_setIntegral_lowerPlateau {s : ℝ} (hs
             integral_univ_inv_one_add_sq]
   -- The rows.
   have hY : ∫ u in S i, row i u ≤ N i * (Cr' * (1 + N i ^ 2 / 4) ^ (-(s + 2) / 2)) := by
-    refine (setIntegral_le_setIntegral_of_le_profile (hSm i) measurableSet_Icc hSi
+    refine (setIntegral_le_setIntegral_of_subset_of_le (hSm i) measurableSet_Icc hSi
       (integrableOn_const measure_Icc_lt_top.ne) (fun u hu ↦ (hrowi u hu).1) (fun u hu ↦ ?_)
       (fun _ _ ↦ by positivity)).trans
-      (setIntegral_Icc_const_le_profile (by positivity) (by linarith) hN0.le)
+      (setIntegral_Icc_const_le_mul_of_sub_le (by positivity) (by linarith) hN0.le)
     obtain ⟨h1, h2⟩ := hSi hu
     have hv1 : N i / 2 ≤ -u := by linarith
     have hv0 : (0 : ℝ) ≤ N i / 2 := by linarith
@@ -349,7 +286,7 @@ theorem tendsto_sqrt_setIntegral_mul_sqrt_setIntegral_lowerPlateau {s : ℝ} (hs
           ((1 + N i ^ 2) ^ (s / 2) * (1 + N i ^ 2 / 4) ^ (-(s + 2) / 2)) := by ring
     _ ≤ 2 * C₂ * Real.pi * N i * Cr' * (4 ^ (s / 2) * (1 + N i ^ 2 / 4)⁻¹) :=
         mul_le_mul_of_nonneg_left
-          (rpow_mul_rpow_neg_le_profile hs (by positivity) (by positivity) (by norm_num)
+          (rpow_mul_rpow_neg_le_rpow_mul_inv hs (by positivity) (by positivity) (by norm_num)
             (by linarith)) (by positivity)
     _ ≤ 2 * C₂ * Real.pi * N i * Cr' * (4 ^ (s / 2) * (4 / N i ^ 2)) :=
         mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hinv (by positivity))
@@ -485,7 +422,7 @@ theorem tendsto_sqrt_setIntegral_mul_sqrt_setIntegral_add_floorCorrection {s : �
       ring
   have hsq : √(∫ u in S i, col i u) ≤ √2 * √(∫ u in S i, f₁ i u) + √(∫ u in S i, f₂ i u) := by
     rw [hcolEq, ← Real.sqrt_mul (by norm_num : (0 : ℝ) ≤ 2)]
-    exact sqrt_add_le_sqrt_add_sqrt_profile (by positivity) hf₂0
+    exact sqrt_add_le_sqrt_add_sqrt_of_nonneg (by positivity) hf₂0
   have hcorr : √(∫ u in S i, f₂ i u) * √(∫ u in S i, row i u) ≤
       √(Ce * (Cr' * Real.pi) * ((1 + a i ^ 2) ^ (s / 2) * Real.exp (-T i))) := by
     rw [← Real.sqrt_mul hf₂0]
@@ -808,104 +745,6 @@ attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassT2Sec
   instSIdeleQuotientLocallyCompactSec1 instSIdeleQuotientSecondCountableSec1
   instSIdeleQuotientHaarMeasureSec1
 
-/-- Copy of the private `fourierMultiplier_criticalPhase_compSub_ae` of
-`Sec4_WeightedProjectionDefectLimit.lean`: the Tate-phase multiplier commutes with translations
-on Schwartz functions, `M(χ) (r (· - a)) = (M(χ) r)(· - a)` almost everywhere. -/
-private theorem fourierMultiplier_criticalPhase_compSub_ae_prof (χ : PontryaginDual Jₛ)
-    (U : FlatL2 ≃ₗᵢ[ℂ] FlatL2)
-    (hU : ∀ v, ((𝓕 (U v) : FlatL2) : ℝ → ℂ) =ᵐ[volume]
-      fun ξ ↦ star (phase(χ) ξ) * ((𝓕 v : FlatL2) : ℝ → ℂ) ξ)
-    (r : 𝓢(ℝ, ℂ)) (a : ℝ) :
-    (M(χ) (SchwartzMap.compSubConstCLM ℂ a r) : ℝ → ℂ) =ᵐ[volume] fun t ↦ M(χ) r (t - a) := by
-  have hmp := measurePreserving_add_right (volume : Measure ℝ) (-a)
-  have h2 : (SchwartzMap.compSubConstCLM ℂ a r).toLp 2 (volume : Measure ℝ) =
-      Lp.compMeasurePreserving (fun x : ℝ ↦ x + -a) hmp (r.toLp 2) := by
-    apply Lp.ext
-    refine (SchwartzMap.coeFn_toLp _ 2 volume).trans ?_
-    refine EventuallyEq.trans ?_ (Lp.coeFn_compMeasurePreserving _ _).symm
-    have h := hmp.quasiMeasurePreserving.ae_eq_comp (SchwartzMap.coeFn_toLp r 2 volume)
-    filter_upwards [h] with x hx
-    simp only [Function.comp_apply] at hx ⊢
-    rw [hx, SchwartzMap.compSubConstCLM_apply, sub_eq_add_neg]
-  have h1 := reflected_symm_toLp_schwartz χ U hU (SchwartzMap.compSubConstCLM ℂ a r)
-  rw [h2, reflected_symm_comp_add_right χ U hU, reflected_symm_toLp_schwartz χ U hU r] at h1
-  have h3 := (SchwartzMap.coeFn_toLp (M(χ) (SchwartzMap.compSubConstCLM ℂ a r)) 2
-    (volume : Measure ℝ)).symm
-  rw [← h1] at h3
-  refine h3.trans ((Lp.coeFn_compMeasurePreserving _ _).trans ?_)
-  have h := hmp.quasiMeasurePreserving.ae_eq_comp
-    (SchwartzMap.coeFn_toLp (M(χ) r) 2 (volume : Measure ℝ))
-  filter_upwards [h] with x hx
-  simp only [Function.comp_apply] at hx ⊢
-  rw [hx, sub_eq_add_neg]
-
-/-- Copy of the private `logNorm_mk_expLog_defect` of `Sec4_WeightedProjectionDefectLimit.lean`:
-the logarithm of the norm of `τ (exp x)` is `x`. -/
-private theorem logNorm_mk_expLog_prof (τ : ℝ≥0ˣ →ₜ* Iₛ)
-    (hτ : RightInverse τ (sIdeleNorm F S)) (x : ℝ) :
-    ℓ (QuotientGroup.mk (τ (expLog x)) : Jₛ) = x := by
-  have hn := (sIdeleQuotientNorm_mk F S (τ (expLog x))).trans (hτ (expLog x))
-  change Real.log ((sIdeleQuotientNorm F S (QuotientGroup.mk (τ (expLog x)))).val : ℝ) = x
-  rw [hn]
-  have h := congrArg Multiplicative.toAdd
-    (positiveRealLogEquiv.apply_symm_apply (Multiplicative.ofAdd x))
-  exact (positiveRealLogEquiv_apply _).symm.trans h
-
-/-- Copy of the private `norm_mk_expLog_defect` of `Sec4_WeightedProjectionDefectLimit.lean`:
-the norm of `τ (exp x)` is `exp x`. -/
-private theorem norm_mk_expLog_prof (τ : ℝ≥0ˣ →ₜ* Iₛ)
-    (hτ : RightInverse τ (sIdeleNorm F S)) (x : ℝ) :
-    (((Q) (QuotientGroup.mk (τ (expLog x)) : Jₛ)).val : ℝ) = Real.exp x := by
-  have h := logNorm_mk_expLog_prof τ hτ x
-  have hpos : 0 < (((Q) (QuotientGroup.mk (τ (expLog x)) : Jₛ)).val : ℝ) :=
-    NNReal.coe_pos.mpr (Units.zero_lt _)
-  rw [← Real.exp_log hpos]
-  congr 1
-
-/-- Copy of the private `ae_volume_of_ae_flatSobolev_defect` of
-`Sec4_WeightedProjectionDefectLimit.lean`: an almost-everywhere statement for the flat Sobolev
-measure holds for Lebesgue measure. -/
-private theorem ae_volume_of_ae_flatSobolev_prof {s : ℝ} {P : ℝ → Prop}
-    (h : ∀ᵐ x ∂νR(s), P x) : ∀ᵐ x ∂(volume : Measure ℝ), P x := by
-  have hd : Measurable (intervalSobolevDensity 0 0 s) := by
-    unfold intervalSobolevDensity
-    fun_prop
-  exact Isolated.levelPolarTransport_ae_of_withDensity hd.aemeasurable
-    (fun x ↦ mul_pos (lt_max_of_lt_left (Real.exp_pos _))
-      (Real.rpow_pos_of_pos (by positivity) _)) h
-
-/-- Copy of the private `injective_inclusion_defect` of
-`Sec4_WeightedProjectionDefectLimit.lean`: the inclusion `W(s) → W(0)` is injective. -/
-private theorem injective_inclusion_prof {s : ℝ} (Jinc : W(s) →L[ℂ] W(0))
-    (hJ : ∀ f, (Jinc f : Jₛ → ℂ) =ᵐ[ν(0)] (f : Jₛ → ℂ)) : Function.Injective Jinc := by
-  intro f g hfg
-  have hzero : ν(0) = μJ := by
-    have hden (x : ℝ) : intervalSobolevDensity 0 0 0 x = 1 := by
-      simp [intervalSobolevDensity]
-    change (μJ).withDensity (fun q ↦ ENNReal.ofReal (intervalSobolevDensity 0 0 0 (ℓ q))) = μJ
-    simp only [hden, ENNReal.ofReal_one]
-    exact withDensity_one
-  have hac : (ν(s) : Measure Jₛ) ≪ ν(0) := by
-    rw [hzero]
-    exact withDensity_absolutelyContinuous _ _
-  apply Lp.ext
-  have h1 : (f : Jₛ → ℂ) =ᵐ[ν(0)] g := by
-    have h := hJ f
-    rw [hfg] at h
-    exact h.symm.trans (hJ g)
-  exact hac.ae_eq h1
-
-/-- Copy of the private `exists_abs_bound_of_hasCompactSupport` of
-`Sec4_WeightedProjectionDefectLimit.lean`: a compactly supported function vanishes outside a
-centred interval. -/
-private theorem exists_abs_bound_of_hasCompactSupport_prof {f : ℝ → ℂ}
-    (hf : HasCompactSupport f) : ∃ R, 0 ≤ R ∧ ∀ x, R < |x| → f x = 0 := by
-  obtain ⟨R, hR⟩ := hf.isCompact.isBounded.subset_closedBall 0
-  refine ⟨max R 0, le_max_right _ _, fun x hx ↦ image_eq_zero_of_notMem_tsupport fun hmem ↦ ?_⟩
-  have h := hR hmem
-  rw [Metric.mem_closedBall, dist_zero_right, Real.norm_eq_abs] at h
-  linarith [le_max_left R 0]
-
 /-- The scales of a cofinal filter `l ≤ atTop ×ˢ atTop` with `p.2 ≤ p.1` eventually, for the
 projection-defect bound: `N = log p.1 → ∞`, the floor `a = -log p.2 → -∞` with `-N ≤ a`, and the
 window `T = √(log p.2)`, with `T / a → 0`, `T ≥ M + 1` eventually and
@@ -1013,10 +852,10 @@ theorem tendsto_hilbertTrace_weightedProjectionDefect_of_profiles {s : ℝ} (hs 
   have huuc : ∀ j : Fin 2, HasCompactSupport (uu j) := Fin.forall_fin_two.mpr ⟨hu₁c, hu₂c⟩
   have hψc : ∀ j : Fin 2, HasCompactSupport (ψ j) :=
     Fin.forall_fin_two.mpr ⟨hψ0 ▸ hv₁c, hψ1 ▸ hkc⟩
-  obtain ⟨R₁, hR₁, hR₁z⟩ := exists_abs_bound_of_hasCompactSupport_prof (huuc 0)
-  obtain ⟨R₂, hR₂, hR₂z⟩ := exists_abs_bound_of_hasCompactSupport_prof (huuc 1)
-  obtain ⟨R₃, hR₃, hR₃z⟩ := exists_abs_bound_of_hasCompactSupport_prof (hψc 0)
-  obtain ⟨R₄, hR₄, hR₄z⟩ := exists_abs_bound_of_hasCompactSupport_prof (hψc 1)
+  obtain ⟨R₁, hR₁, hR₁z⟩ := exists_eq_zero_of_lt_abs_of_hasCompactSupport (huuc 0)
+  obtain ⟨R₂, hR₂, hR₂z⟩ := exists_eq_zero_of_lt_abs_of_hasCompactSupport (huuc 1)
+  obtain ⟨R₃, hR₃, hR₃z⟩ := exists_eq_zero_of_lt_abs_of_hasCompactSupport (hψc 0)
+  obtain ⟨R₄, hR₄, hR₄z⟩ := exists_eq_zero_of_lt_abs_of_hasCompactSupport (hψc 1)
   let Msupp : ℝ := max (max R₁ R₂) (max R₃ R₄)
   have hMsupp : 0 ≤ Msupp := le_max_of_le_left (le_max_of_le_left hR₁)
   have huuz : ∀ (j : Fin 2) (x : ℝ), Msupp < |x| → uu j x = 0 := Fin.forall_fin_two.mpr
@@ -1074,7 +913,7 @@ theorem tendsto_hilbertTrace_weightedProjectionDefect_of_profiles {s : ℝ} (hs 
       · change ((ρ p (σ' t) : ℝ) : ℂ) = 1
         rw [hone, Pi.one_apply, Complex.ofReal_one]
       · change (((Q) (σ' t)).val : ℝ) ∈ Icc (p.1⁻¹ + ε p) (p.1 - ε p)
-        rw [norm_mk_expLog_prof τ hτ]
+        rw [continuousSIdeleQuotientNorm_mk_expLog_of_rightInverse τ hτ]
         have hL0 : 0 < p.1 := by linarith
         have hεle : ε p ≤ p.1⁻¹ :=
           (hε p).2.trans (inv_anti₀ hL0 (by rw [abs_of_pos hL0]; linarith))
@@ -1130,7 +969,7 @@ theorem tendsto_hilbertTrace_weightedProjectionDefect_of_profiles {s : ℝ} (hs 
     by_contra hne
     have hmem : σ' t ∈ tsupport (ρ p) := subset_closure (mem_support.mpr hne)
     have hle : (((Q) (σ' t)).val : ℝ) ≤ p.1 := (hρ.support_subset hmem).2
-    rw [norm_mk_expLog_prof τ hτ] at hle
+    rw [continuousSIdeleQuotientNorm_mk_expLog_of_rightInverse τ hτ] at hle
     have hlt := Real.exp_lt_exp.mpr ht
     rw [Real.exp_log hL0] at hlt
     linarith
@@ -1139,7 +978,7 @@ theorem tendsto_hilbertTrace_weightedProjectionDefect_of_profiles {s : ℝ} (hs 
     intro q
     have h1 : ρ p q = ρ' (ℓ q) := congrFun hρ' q
     have h2 : ρf p (ℓ q) = ρ' (ℓ (QuotientGroup.mk (τ (expLog (ℓ q))) : Jₛ)) := congrFun hρ' _
-    rw [h1, h2, logNorm_mk_expLog_prof τ hτ]
+    rw [h1, h2, logSIdeleQuotientNorm_mk_expLog_of_rightInverse τ hτ]
   obtain ⟨Mρ, hMρ⟩ := exists_l2Multiplier (volume : Measure ℝ) (fun t ↦ (ρf p t : ℂ))
     (Complex.measurable_ofReal.comp hρfm).aestronglyMeasurable 1 (fun t ↦ by
       rw [Complex.norm_real, Real.norm_eq_abs]
@@ -1201,7 +1040,8 @@ theorem tendsto_hilbertTrace_weightedProjectionDefect_of_profiles {s : ℝ} (hs 
     simp only [Zr, ContinuousLinearMap.adjoint_comp, ContinuousLinearMap.comp_apply, hMadj,
       hR'adj, hMψ, (hTadj _ (hvan j u)).2.1]
   refine ⟨X, Y, fun j u ↦ Zc (τH j u), fun j u ↦ Zr.adjoint (ψb j u),
-    injective_inclusion_prof (Jinc p) hJp, (Kb p).isIdempotentElem_starProjection.eq,
+    compactIntervalSobolev_inclusion_injective (Jinc p) hJp,
+    (Kb p).isIdempotentElem_starProjection.eq,
     hOp.trans hFacL, fun j f ↦ adjoint_comp_l2Convolution_ae Zc (H j) (CH j) (hCH j) f,
     fun j f ↦ l2Convolution_comp_apply_ae Zr (ψ j) (ψs j) (fun x ↦ rfl) (Cψ j) (hCψ j) f,
     fun j ↦ ⟨Zc.continuous.comp (continuous_toLp_compSubConstCLM (H j)),
@@ -1215,11 +1055,11 @@ theorem tendsto_hilbertTrace_weightedProjectionDefect_of_profiles {s : ℝ} (hs 
     let rc : 𝓢(ℝ, ℂ) := SchwartzMap.compSubConstCLM ℂ u (uu j)
     let Gc : FlatW(s) := (M(χ₀) rc).toLp 2 νR(s)
     have hGc9 : (Gc : ℝ → ℂ) =ᵐ[volume] M(χ₀) rc :=
-      ae_volume_of_ae_flatSobolev_prof (SchwartzMap.coeFn_toLp _ 2 νR(s))
+      ae_volume_of_ae_intervalSobolevMeasure (SchwartzMap.coeFn_toLp _ 2 νR(s))
     have hGc : (Gc : ℝ → ℂ) =ᵐ[volume] fun t ↦ H j (t - u) := by
       refine hGc9.trans ?_
       rw [hHu j]
-      exact fourierMultiplier_criticalPhase_compSub_ae_prof χ₀ Ur hUr (uu j) u
+      exact fourierMultiplier_criticalPhase_compSub_ae χ₀ Ur hUr (uu j) u
     have hrcc : HasCompactSupport rc := by
       have hcomp : (rc : ℝ → ℂ) = uu j ∘ Homeomorph.subRight u := rfl
       rw [hcomp]
@@ -1255,7 +1095,7 @@ theorem tendsto_hilbertTrace_weightedProjectionDefect_of_profiles {s : ℝ} (hs 
     let φS : 𝓢(ℝ, ℂ) := hcs.toSchwartzMap hsm
     let G : FlatW(s) := (M(χ₀) φS).toLp 2 νR(s)
     have hG9 : (G : ℝ → ℂ) =ᵐ[volume] M(χ₀) φS :=
-      ae_volume_of_ae_flatSobolev_prof (SchwartzMap.coeFn_toLp _ 2 νR(s))
+      ae_volume_of_ae_intervalSobolevMeasure (SchwartzMap.coeFn_toLp _ 2 νR(s))
     have hφS : (hφ j u).toLp _ = φS.toLp 2 :=
       Lp.ext ((hφ j u).coeFn_toLp.trans (SchwartzMap.coeFn_toLp φS 2 volume).symm)
     have hG : (G : ℝ → ℂ) =ᵐ[volume] (Ur.symm ((hφ j u).toLp _) : ℝ → ℂ) := by
@@ -1380,10 +1220,10 @@ theorem tendsto_hilbertTrace_polarProjectionDefect_of_profiles {s : ℝ} (hs : 0
   have huuc : ∀ j : Fin 2, HasCompactSupport (uu j) := Fin.forall_fin_two.mpr ⟨hu₁c, hu₂c⟩
   have hψc : ∀ j : Fin 2, HasCompactSupport (ψ j) :=
     Fin.forall_fin_two.mpr ⟨hψ0 ▸ hv₁c, hψ1 ▸ hkc⟩
-  obtain ⟨R₁, hR₁, hR₁z⟩ := exists_abs_bound_of_hasCompactSupport_prof (huuc 0)
-  obtain ⟨R₂, hR₂, hR₂z⟩ := exists_abs_bound_of_hasCompactSupport_prof (huuc 1)
-  obtain ⟨R₃, hR₃, hR₃z⟩ := exists_abs_bound_of_hasCompactSupport_prof (hψc 0)
-  obtain ⟨R₄, hR₄, hR₄z⟩ := exists_abs_bound_of_hasCompactSupport_prof (hψc 1)
+  obtain ⟨R₁, hR₁, hR₁z⟩ := exists_eq_zero_of_lt_abs_of_hasCompactSupport (huuc 0)
+  obtain ⟨R₂, hR₂, hR₂z⟩ := exists_eq_zero_of_lt_abs_of_hasCompactSupport (huuc 1)
+  obtain ⟨R₃, hR₃, hR₃z⟩ := exists_eq_zero_of_lt_abs_of_hasCompactSupport (hψc 0)
+  obtain ⟨R₄, hR₄, hR₄z⟩ := exists_eq_zero_of_lt_abs_of_hasCompactSupport (hψc 1)
   let Msupp : ℝ := max (max R₁ R₂) (max R₃ R₄)
   have hMsupp : 0 ≤ Msupp := le_max_of_le_left (le_max_of_le_left hR₁)
   have huuz : ∀ (j : Fin 2) (x : ℝ), Msupp < |x| → uu j x = 0 := Fin.forall_fin_two.mpr
@@ -1453,7 +1293,7 @@ theorem tendsto_hilbertTrace_polarProjectionDefect_of_profiles {s : ℝ} (hs : 0
       · change ((ρ p (σ' t) : ℝ) : ℂ) = 1
         rw [hone, Pi.one_apply, Complex.ofReal_one]
       · change (((Q) (σ' t)).val : ℝ) ∈ Icc (p.1⁻¹ + ε p) (p.1 - ε p)
-        rw [norm_mk_expLog_prof τ hτ]
+        rw [continuousSIdeleQuotientNorm_mk_expLog_of_rightInverse τ hτ]
         have hL0 : 0 < p.1 := by linarith
         have hεle : ε p ≤ p.1⁻¹ :=
           (hε p).2.trans (inv_anti₀ hL0 (by rw [abs_of_pos hL0]; linarith))
@@ -1578,7 +1418,7 @@ theorem tendsto_hilbertTrace_polarProjectionDefect_of_profiles {s : ℝ} (hs : 0
     by_contra hne
     have hmem : σ' t ∈ tsupport (ρ p) := subset_closure (mem_support.mpr hne)
     have hle : (((Q) (σ' t)).val : ℝ) ≤ p.1 := (hρ.support_subset hmem).2
-    rw [norm_mk_expLog_prof τ hτ] at hle
+    rw [continuousSIdeleQuotientNorm_mk_expLog_of_rightInverse τ hτ] at hle
     have hlt := Real.exp_lt_exp.mpr ht
     rw [Real.exp_log hL0] at hlt
     linarith
@@ -1587,7 +1427,7 @@ theorem tendsto_hilbertTrace_polarProjectionDefect_of_profiles {s : ℝ} (hs : 0
     intro q
     have h1 : ρ p q = ρ' (ℓ q) := congrFun hρ' q
     have h2 : ρf p (ℓ q) = ρ' (ℓ (QuotientGroup.mk (τ (expLog (ℓ q))) : Jₛ)) := congrFun hρ' _
-    rw [h1, h2, logNorm_mk_expLog_prof τ hτ]
+    rw [h1, h2, logSIdeleQuotientNorm_mk_expLog_of_rightInverse τ hτ]
   obtain ⟨Mρ, hMρ⟩ := exists_l2Multiplier (volume : Measure ℝ) (fun t ↦ (ρf p t : ℂ))
     (Complex.measurable_ofReal.comp hρfm).aestronglyMeasurable 1 (fun t ↦ by
       rw [Complex.norm_real, Real.norm_eq_abs]
@@ -1637,7 +1477,7 @@ theorem tendsto_hilbertTrace_polarProjectionDefect_of_profiles {s : ℝ} (hs : 0
     happrox a ((1 + a ^ 2) ^ (-(s + 2) / 2)) (by positivity)
   let Gρ : FlatW(s) := (M(χ₀) ρL).toLp 2 νR(s)
   have hGρ9 : (Gρ : ℝ → ℂ) =ᵐ[volume] M(χ₀) ρL :=
-    ae_volume_of_ae_flatSobolev_prof (SchwartzMap.coeFn_toLp _ 2 νR(s))
+    ae_volume_of_ae_intervalSobolevMeasure (SchwartzMap.coeFn_toLp _ 2 νR(s))
   have hGρ : (Gρ : ℝ → ℂ) =ᵐ[volume] (Ur.symm (ρL.toLp 2 (volume : Measure ℝ)) : ℝ → ℂ) := by
     rw [reflected_symm_toLp_schwartz χ₀ Ur hUr ρL]
     exact hGρ9.trans (SchwartzMap.coeFn_toLp _ 2 volume).symm
@@ -1662,8 +1502,8 @@ theorem tendsto_hilbertTrace_polarProjectionDefect_of_profiles {s : ℝ} (hs : 0
       hsec₀ Qc Lfc Uc
       hLfc hUc hTc hB (hBands p.2 hB).1 Ls hLs (f - c • ρL) (hfc.sub hcρ) hs'
       (integral_exp_mul_eq_zero_of_inner_eq_zero _ hs' hin) _ ?_
-    filter_upwards [ae_volume_of_ae_flatSobolev_prof (Lp.coeFn_sub Gf (c • Gρ)),
-      ae_volume_of_ae_flatSobolev_prof (Lp.coeFn_smul c Gρ), hGf, hGρ9] with y h1 h2 h3 h4
+    filter_upwards [ae_volume_of_ae_intervalSobolevMeasure (Lp.coeFn_sub Gf (c • Gρ)),
+      ae_volume_of_ae_intervalSobolevMeasure (Lp.coeFn_smul c Gρ), hGf, hGρ9] with y h1 h2 h3 h4
     rw [h1, Pi.sub_apply, h2, Pi.smul_apply, h3, h4, map_sub, map_smul]
     simp only [SchwartzMap.sub_apply, SchwartzMap.smul_apply]
   -- The operators, columns and rows.
@@ -1722,7 +1562,8 @@ theorem tendsto_hilbertTrace_polarProjectionDefect_of_profiles {s : ℝ} (hs : 0
     simp only [Fin.sum_univ_two, X, Y, ContinuousLinearMap.mul_apply,
       ContinuousLinearMap.add_apply, ContinuousLinearMap.comp_apply]
   refine ⟨X, Y, fun j u ↦ Zc (τH j u), fun j u ↦ Zr.adjoint (ψb j u),
-    injective_inclusion_prof (Jinc p) hJp, (Kb p).isIdempotentElem_starProjection.eq,
+    compactIntervalSobolev_inclusion_injective (Jinc p) hJp,
+    (Kb p).isIdempotentElem_starProjection.eq,
     hFacA, fun j f ↦ adjoint_comp_l2Convolution_ae Zc (H j) (CH j) (hCH j) f,
     fun j f ↦ l2Convolution_comp_apply_ae Zr (ψ j) (ψs j) (fun x ↦ rfl) (Cψ j) (hCψ j) f,
     fun j ↦ ⟨Zc.continuous.comp (continuous_toLp_compSubConstCLM (H j)),
@@ -1736,11 +1577,11 @@ theorem tendsto_hilbertTrace_polarProjectionDefect_of_profiles {s : ℝ} (hs : 0
     let rc : 𝓢(ℝ, ℂ) := SchwartzMap.compSubConstCLM ℂ u (uu j)
     let Gc : FlatW(s) := (M(χ₀) rc).toLp 2 νR(s)
     have hGc9 : (Gc : ℝ → ℂ) =ᵐ[volume] M(χ₀) rc :=
-      ae_volume_of_ae_flatSobolev_prof (SchwartzMap.coeFn_toLp _ 2 νR(s))
+      ae_volume_of_ae_intervalSobolevMeasure (SchwartzMap.coeFn_toLp _ 2 νR(s))
     have hGc : (Gc : ℝ → ℂ) =ᵐ[volume] fun t ↦ H j (t - u) := by
       refine hGc9.trans ?_
       rw [hHu j]
-      exact fourierMultiplier_criticalPhase_compSub_ae_prof χ₀ Ur hUr (uu j) u
+      exact fourierMultiplier_criticalPhase_compSub_ae χ₀ Ur hUr (uu j) u
     have hrcc : HasCompactSupport rc := by
       have hcomp : (rc : ℝ → ℂ) = uu j ∘ Homeomorph.subRight u := rfl
       rw [hcomp]
@@ -1836,7 +1677,7 @@ theorem tendsto_hilbertTrace_polarProjectionDefect_of_profiles {s : ℝ} (hs : 0
     let φS : 𝓢(ℝ, ℂ) := hcs.toSchwartzMap hsm
     let G : FlatW(s) := (M(χ₀) φS).toLp 2 νR(s)
     have hG9 : (G : ℝ → ℂ) =ᵐ[volume] M(χ₀) φS :=
-      ae_volume_of_ae_flatSobolev_prof (SchwartzMap.coeFn_toLp _ 2 νR(s))
+      ae_volume_of_ae_intervalSobolevMeasure (SchwartzMap.coeFn_toLp _ 2 νR(s))
     have hφS : (hφ j u).toLp _ = φS.toLp 2 :=
       Lp.ext ((hφ j u).coeFn_toLp.trans (SchwartzMap.coeFn_toLp φS 2 volume).symm)
     have hG : (G : ℝ → ℂ) =ᵐ[volume] (Ur.symm ((hφ j u).toLp _) : ℝ → ℂ) := by
