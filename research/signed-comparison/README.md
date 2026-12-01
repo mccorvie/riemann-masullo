@@ -11,9 +11,10 @@ Masullo §12.3 and Theorem 12.5.1.1 ask for a signed trace comparison after chan
 | [Sign of every derivative](BuchstabPeriod.md) | A positive Stieltjes measure represents the periodized derivative. Its successive derivatives have strictly alternating signs on the entire interval $(0,1)$. |
 | [Moving the sieve endpoint](AdaptiveEndpoint.md) | When the primitive has nonzero upper moment, the tail grows on every admissible single-endpoint path as the translation tends to infinity, including paths approaching either limiting ratio. |
 | [Gamma-averaged tail](GammaTail.md) | On compact Gamma-averaged tests of increasing support the same term can grow. This distinguishes the arithmetic completion from the narrow spectral loss for the original test. |
+| [Recovering the original zero rows](TranslationRecovery.md) | At fixed $Y$, the bilateral transform of the full translation orbit recovers each original zero value, including at multiple zeros. The inversion uses unmeasured translations and can amplify errors without bound as $Y$ grows. |
 | [Cost of taking absolute values](UnsignedSize.md) | The two flat unsigned norms grow at the same logarithmic rate on the primorial family. |
 
-The complete coprime column carries a zeta factor. It vanishes on every spectral zero row, including all multiplicities. A result for its signed geometric trace alone cannot determine the narrower trace on an original detector that has nonzero values on those rows. The [first-prime moment criterion](https://github.com/mccorvie/riemann-masullo/pull/7931) specifies one sufficient lower bound on the original detector. Establishing that bound at unbounded Laplace parameters remains open.
+The complete coprime column carries a zeta factor. It vanishes on every spectral zero row, including all multiplicities. The original detector has nonzero values on those rows. Full-orbit inversion recovers them at fixed $Y$. A pointwise bound on the available measurement window still needs a signed transfer estimate. The [first-prime moment criterion](https://github.com/mccorvie/riemann-masullo/pull/7931) specifies one sufficient lower bound on the original detector. Establishing that bound at unbounded Laplace parameters remains open.
 
 ## Reproduction
 
