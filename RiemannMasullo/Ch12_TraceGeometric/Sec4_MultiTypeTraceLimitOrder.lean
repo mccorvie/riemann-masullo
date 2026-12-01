@@ -87,90 +87,19 @@ attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassT2Sec
 local instance instSIdeleT2MultiTypeTraceOrder : T2Space I :=
   (sIdeleGroup_description F S).2.1
 
-/-- Copy of the private `sobolevDensity_continuous_polarOrder` of
-`Sec4_CofinalPolarTraceLimitOrder`: the Sobolev density is continuous on the quotient. -/
-private theorem sobolevDensity_continuous_multiType (s : ℝ) :
-    Continuous (intervalSobolevDensity 0 0 s ∘ (ℓ : J → ℝ)) := by
-  have hN : Continuous (fun q : J ↦ ((Q q).val : ℝ)) :=
-    NNReal.continuous_coe.comp (Units.continuous_val.comp (Q).continuous)
-  have hlog : Continuous (ℓ : J → ℝ) :=
-    hN.log fun q ↦ (NNReal.coe_pos.mpr (Units.zero_lt (Q q))).ne'
-  have hw : Continuous (intervalSobolevDensity 0 0 s) := by
-    have h (t : ℝ) : intervalSobolevDensity 0 0 s t = (1 + t ^ 2) ^ (s / 2) := by
-      simp [intervalSobolevDensity]
-    rw [show intervalSobolevDensity 0 0 s = fun t ↦ (1 + t ^ 2) ^ (s / 2) from funext h]
-    exact Continuous.rpow_const (by fun_prop) fun _ ↦ Or.inl (by positivity)
-  exact hw.comp hlog
-
 local instance instMultiTypeOrderFinite (s : ℝ) :
     IsFiniteMeasureOnCompacts (ν(s) : Measure J) := by
   let : IsLocallyFiniteMeasure (ν(s) : Measure J) :=
-    IsLocallyFiniteMeasure.withDensity_ofReal (sobolevDensity_continuous_multiType (F := F) (S := S) s)
+    IsLocallyFiniteMeasure.withDensity_ofReal
+      (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)
   infer_instance
 
 local instance instMultiTypeOrderInnerRegular (s : ℝ) :
     Measure.InnerRegular (ν(s) : Measure J) := by
   let : IsLocallyFiniteMeasure (ν(s) : Measure J) :=
-    IsLocallyFiniteMeasure.withDensity_ofReal (sobolevDensity_continuous_multiType (F := F) (S := S) s)
+    IsLocallyFiniteMeasure.withDensity_ofReal
+      (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)
   infer_instance
-
-/-- Copy of the private `hilbertTrace_polarDifference_eq_add_defects` of
-`Sec4_CofinalPolarTraceLimitOrder`: the algebra of the four defect identities. -/
-private theorem hilbertTrace_polarDifference_eq_add_defects_multiType {H₁ H₂ : Type*}
-    [NormedAddCommGroup H₁] [InnerProductSpace ℂ H₁] [CompleteSpace H₁]
-    [NormedAddCommGroup H₂] [InnerProductSpace ℂ H₂] [CompleteSpace H₂]
-    (Jm : H₁ →L[ℂ] H₂) (Lm : H₂ →L[ℂ] H₁) (Pf Pp : H₁ →L[ℂ] H₁)
-    (P0f P0p J00 L00 : H₂ →L[ℂ] H₂) (Cs : nuclearEndomorphisms H₁)
-    (Aop : nuclearEndomorphisms H₂) (d : ℂ) (hJ00 : J00 = 1) (hL00 : L00 = Jm.comp Lm)
-    (h1 : hilbertTrace (Isolated.nuclearCompress Pf Cs) = d +
-      hilbertTrace ⟨((Jm.comp Pf - Jm).comp Lm) * Aop.val, mul_mem_nuclearEndomorphisms_left _ Aop⟩)
-    (h2 : hilbertTrace (Isolated.nuclearCompress Pp Cs) = d +
-      hilbertTrace ⟨((Jm.comp Pp - Jm).comp Lm) * Aop.val, mul_mem_nuclearEndomorphisms_left _ Aop⟩)
-    (h3 : hilbertTrace (Isolated.nuclearCompress P0f Aop) = d +
-      hilbertTrace ⟨((J00.comp P0f - J00).comp L00) * Aop.val,
-        mul_mem_nuclearEndomorphisms_left _ Aop⟩)
-    (h4 : hilbertTrace (Isolated.nuclearCompress P0p Aop) = d +
-      hilbertTrace ⟨((J00.comp P0p - J00).comp L00) * Aop.val,
-        mul_mem_nuclearEndomorphisms_left _ Aop⟩) :
-    hilbertTrace (Isolated.nuclearCompress Pf Cs) - hilbertTrace (Isolated.nuclearCompress Pp Cs) =
-      (hilbertTrace (Isolated.nuclearCompress P0f Aop) -
-          hilbertTrace (Isolated.nuclearCompress P0p Aop)) +
-        hilbertTrace ⟨((Jm.comp Pf - Jm).comp Lm) * Aop.val,
-          mul_mem_nuclearEndomorphisms_left _ Aop⟩ -
-        hilbertTrace ⟨((J00.comp P0f - J00).comp L00) * Aop.val,
-          mul_mem_nuclearEndomorphisms_left _ Aop⟩ -
-        hilbertTrace ⟨((Jm.comp Pp - P0p.comp Jm).comp Lm) * Aop.val,
-          mul_mem_nuclearEndomorphisms_left _ Aop⟩ := by
-  obtain ⟨tr, htr⟩ : ∃ tr : nuclearEndomorphisms H₂ →ₗ[ℂ] ℂ, ∀ T, tr T = hilbertTrace T :=
-    hilbertTrace_linear
-  have key : hilbertTrace (⟨((Jm.comp Pp - Jm).comp Lm) * Aop.val,
-        mul_mem_nuclearEndomorphisms_left _ Aop⟩ : nuclearEndomorphisms H₂) -
-      hilbertTrace (⟨((J00.comp P0p - J00).comp L00) * Aop.val,
-        mul_mem_nuclearEndomorphisms_left _ Aop⟩ : nuclearEndomorphisms H₂) =
-      hilbertTrace (⟨((Jm.comp Pp - P0p.comp Jm).comp Lm) * Aop.val,
-        mul_mem_nuclearEndomorphisms_left _ Aop⟩ : nuclearEndomorphisms H₂) := by
-    rw [← htr, ← htr, ← map_sub, ← htr]
-    congr 1
-    apply Subtype.ext
-    change ((Jm.comp Pp - Jm).comp Lm) * Aop.val - ((J00.comp P0p - J00).comp L00) * Aop.val =
-      ((Jm.comp Pp - P0p.comp Jm).comp Lm) * Aop.val
-    rw [← sub_mul, hJ00, hL00]
-    congr 1
-    ext x
-    simp only [ContinuousLinearMap.sub_apply, ContinuousLinearMap.comp_apply,
-      ContinuousLinearMap.one_apply]
-    abel
-  rw [h1, h2, h3, h4]
-  linear_combination -key
-
-/-- Order-zero Sobolev measure is the quotient Haar measure (copy of the private
-`weightedAnnulus_orderZeroMeasure_eq` of `Sec4_ActualWeightedAnnularCompression`). -/
-private theorem orderZeroMeasure_eq_multiType : (ν(0) : Measure J) = μJ := by
-  have hzero (x : ℝ) : intervalSobolevDensity 0 0 0 x = 1 := by
-    simp [intervalSobolevDensity]
-  change (μJ).withDensity (fun q ↦ ENNReal.ofReal (intervalSobolevDensity 0 0 0 (ℓ q))) = μJ
-  simp only [hzero, ENNReal.ofReal_one]
-  exact withDensity_one
 
 /-! ### Angular types of vectors of the quotient Sobolev spaces
 
@@ -184,7 +113,7 @@ section AngularType
 private theorem ae_sobolev_iff_haar (s : ℝ) {P : J → Prop} :
     (∀ᵐ q ∂ν(s), P q) ↔ ∀ᵐ q ∂μJ, P q := by
   have hm : Measurable (fun q : J ↦ intervalSobolevDensity 0 0 s (ℓ q)) :=
-    (sobolevDensity_continuous_multiType (F := F) (S := S) s).measurable
+    (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s).measurable
   constructor
   · intro h
     exact Isolated.levelPolarTransport_ae_of_withDensity hm.aemeasurable
@@ -208,7 +137,8 @@ private theorem integral_sobolev_translate_normOne (s : ℝ) (h : J₁) (G : J �
     ∫ x, G (h.val⁻¹ * x) ∂ν(s) = ∫ x, G x ∂ν(s) := by
   let w : J → ℝ≥0 := fun q ↦ (intervalSobolevDensity 0 0 s (ℓ q)).toNNReal
   have hw : Measurable w :=
-    (continuous_real_toNNReal.comp (sobolevDensity_continuous_multiType (F := F) (S := S) s)).measurable
+    (continuous_real_toNNReal.comp
+      (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)).measurable
   have hν : (ν(s) : Measure J) = (μJ).withDensity (fun q ↦ (w q : ℝ≥0∞)) := rfl
   have hinv (x : J) : w (h.val⁻¹ * x) = w x := by
     simp only [w, density_normOne_translate]
@@ -325,9 +255,10 @@ private theorem integralKernelOperator_order_ae_eq {s : ℝ} (K0 Ks : J × J →
       ((integralKernelOperator ν(0) (hK0.toLp K0)).val (Jc g) : J → ℂ) := by
   let w : J → ℝ≥0 := fun q ↦ (intervalSobolevDensity 0 0 s (ℓ q)).toNNReal
   have hw : Measurable w :=
-    (continuous_real_toNNReal.comp (sobolevDensity_continuous_multiType (F := F) (S := S) s)).measurable
+    (continuous_real_toNNReal.comp
+      (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)).measurable
   have hν : (ν(s) : Measure J) = (ν(0) : Measure J).withDensity (fun q ↦ (w q : ℝ≥0∞)) := by
-    rw [orderZeroMeasure_eq_multiType]
+    rw [intervalSobolevMeasure_zero_eq_sLocalQuotientTamagawaMeasure]
     rfl
   have key (G : J → ℂ) : ∫ y, G y ∂ν(s) = ∫ y, w y • G y ∂ν(0) := by
     rw [hν, integral_withDensity_eq_integral_smul hw]
@@ -493,18 +424,6 @@ end TraceSplit
 
 /-! ### L13 with the polar conjunct for given radius laws -/
 
-/-- Copy of the private `bounded_annularWidth_ratio_tendsto_zero` of
-`Sec4_ConcreteCofinalAnnularFamily`. -/
-private theorem bounded_annularWidth_ratio_tendsto_zero_multiType {ι : Type*} {l : Filter ι}
-    {u e : ι → ℝ} (hu : Tendsto u l atTop) (he : ∀ p, e p ∈ Icc (0 : ℝ) 1) :
-    Tendsto (fun p ↦ e p / u p) l (𝓝 0) := by
-  have hp : ∀ᶠ p in l, 0 < u p := hu.eventually (eventually_gt_atTop (0 : ℝ))
-  refine squeeze_zero' (hp.mono fun p hp₀ ↦ div_nonneg (he p).1 hp₀.le) ?_
-    (show Tendsto (fun p ↦ (u p)⁻¹) l (𝓝 0) from hu.inv_tendsto_atTop)
-  filter_upwards [hp] with p hp₀
-  rw [← one_div (u p)]
-  exact div_le_div_of_nonneg_right (he p).2 hp₀.le
-
 /-- `exists_sLocalTrace_sqrtPath_annularOrbitKernelFamily` (`Sec4_ConcreteCofinalAnnularFamily`)
 for given smooth radius laws `σ γ` on the square-root path: its proof, with the laws taken as
 hypotheses instead of being chosen inside it. -/
@@ -555,9 +474,9 @@ private theorem sqrtPath_annularOrbitKernelFamily_of_laws
     change (1 + |p.1|)⁻¹ ≤ (1 : ℝ)
     exact (inv_le_one₀ (by positivity : 0 < 1 + |p.1|)).mpr (by linarith [abs_nonneg p.1])
   have hε₁ : Tendsto (fun p : ℝ × ℝ ↦ ε p / p.1) (atTop ×ˢ atTop) (𝓝 0) :=
-    bounded_annularWidth_ratio_tendsto_zero_multiType tendsto_fst hεBound
+    bounded_annularWidth_ratio_tendsto_zero tendsto_fst hεBound
   have hε₂ : Tendsto (fun p : ℝ × ℝ ↦ ε p / p.2) (atTop ×ˢ atTop) (𝓝 0) :=
-    bounded_annularWidth_ratio_tendsto_zero_multiType tendsto_snd hεBound
+    bounded_annularWidth_ratio_tendsto_zero tendsto_snd hεBound
   let : ∀ p, IsProbabilityMeasure (σ p) := hσprob
   let : ∀ p, IsProbabilityMeasure (γ p) := hγprob
   let : ∀ p, NullSingletonClass (σ p) := hσatom
@@ -1235,7 +1154,7 @@ theorem exists_sLocalTrace_sqrtPath_compressedTrace_sub_sharpMass_tendsto_zero_a
       have hLg := (ae_sobolev_iff_haar 0).mpr ((ae_sobolev_iff_haar s).mp ((hspec L hL).2.1 g))
       filter_upwards [hJ₀ (Lf L g), hLg] with q h5 h6
       rw [ContinuousLinearMap.comp_apply, h5, h6]
-    exact (hilbertTrace_polarDifference_eq_add_defects_multiType J₀ (Lf L) _ _ _ _ J00₀ (L0f L)
+    exact (hilbertTrace_polarDifference_eq_add_defects J₀ (Lf L) _ _ _ _ J00₀ (L0f L)
       (Cf L) (Af L) _ hJ00id hL0eq h1 h2 h3 h4).symm
 
 /-! ### Several angular types -/

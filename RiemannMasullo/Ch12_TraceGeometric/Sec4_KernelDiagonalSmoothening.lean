@@ -87,33 +87,18 @@ attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassT2Sec
 local instance instSIdeleT2KernelDiagonalSmoothening : T2Space I :=
   (sIdeleGroup_description F S).2.1
 
-/-- Copy of the private `sobolevDensity_continuous_polarOrder` of
-`Sec4_CofinalPolarTraceLimitOrder`: the Sobolev density is continuous on the quotient. -/
-private theorem sobolevDensity_continuous_smoothening (s : ℝ) :
-    Continuous (intervalSobolevDensity 0 0 s ∘ (ℓ : J → ℝ)) := by
-  have hN : Continuous (fun q : J ↦ ((Q q).val : ℝ)) :=
-    NNReal.continuous_coe.comp (Units.continuous_val.comp (Q).continuous)
-  have hlog : Continuous (ℓ : J → ℝ) :=
-    hN.log fun q ↦ (NNReal.coe_pos.mpr (Units.zero_lt (Q q))).ne'
-  have hw : Continuous (intervalSobolevDensity 0 0 s) := by
-    have h (t : ℝ) : intervalSobolevDensity 0 0 s t = (1 + t ^ 2) ^ (s / 2) := by
-      simp [intervalSobolevDensity]
-    rw [show intervalSobolevDensity 0 0 s = fun t ↦ (1 + t ^ 2) ^ (s / 2) from funext h]
-    exact Continuous.rpow_const (by fun_prop) fun _ ↦ Or.inl (by positivity)
-  exact hw.comp hlog
-
 local instance instSmootheningOrderFinite (s : ℝ) :
     IsFiniteMeasureOnCompacts (ν(s) : Measure J) := by
   let : IsLocallyFiniteMeasure (ν(s) : Measure J) :=
     IsLocallyFiniteMeasure.withDensity_ofReal
-      (sobolevDensity_continuous_smoothening (F := F) (S := S) s)
+      (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)
   infer_instance
 
 local instance instSmootheningOrderInnerRegular (s : ℝ) :
     Measure.InnerRegular (ν(s) : Measure J) := by
   let : IsLocallyFiniteMeasure (ν(s) : Measure J) :=
     IsLocallyFiniteMeasure.withDensity_ofReal
-      (sobolevDensity_continuous_smoothening (F := F) (S := S) s)
+      (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)
   infer_instance
 
 private theorem sobolevDensity_pos_smoothening (s t : ℝ) : 0 < intervalSobolevDensity 0 0 s t :=
@@ -134,7 +119,8 @@ private theorem smoothenedDiagonal_sobolev {s : ℝ} (T : nuclearEndomorphisms W
       ∫ x, dSequenceKernelSmoothening μJ U κ (x, x) ∂ν(s) = hilbertTrace T := by
   let w : J → ℝ≥0 := fun q ↦ (intervalSobolevDensity 0 0 s (ℓ q)).toNNReal
   have hw : Continuous w :=
-    continuous_real_toNNReal.comp (sobolevDensity_continuous_smoothening (F := F) (S := S) s)
+    continuous_real_toNNReal.comp
+      (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)
   have hwpos (x : J) : 0 < w x := Real.toNNReal_pos.mpr (sobolevDensity_pos_smoothening s _)
   have hν : (ν(s) : Measure J) = (μJ).withDensity (fun q ↦ (w q : ℝ≥0∞)) := rfl
   have hT : IsNuclearOperator (integralKernelOperator ν(s) k).val := by
@@ -151,7 +137,8 @@ private theorem integral_sobolev_eq_haar {s : ℝ} (G : J → ℂ) :
     ∫ x, G x ∂ν(s) = ∫ x, (intervalSobolevDensity 0 0 s (ℓ x) : ℂ) * G x ∂μJ := by
   let w : J → ℝ≥0 := fun q ↦ (intervalSobolevDensity 0 0 s (ℓ q)).toNNReal
   have hw : Measurable w :=
-    (continuous_real_toNNReal.comp (sobolevDensity_continuous_smoothening (F := F) (S := S) s)).measurable
+    (continuous_real_toNNReal.comp
+      (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)).measurable
   have hν : (ν(s) : Measure J) = (μJ).withDensity (fun q ↦ (w q : ℝ≥0∞)) := rfl
   rw [hν, integral_withDensity_eq_integral_smul hw]
   refine integral_congr_ae (ae_of_all _ fun x ↦ ?_)
@@ -167,7 +154,8 @@ private theorem integrable_sobolev_iff_haar {s : ℝ} (G : J → ℂ) :
       Integrable (fun x ↦ (intervalSobolevDensity 0 0 s (ℓ x) : ℂ) * G x) μJ := by
   let w : J → ℝ≥0 := fun q ↦ (intervalSobolevDensity 0 0 s (ℓ q)).toNNReal
   have hw : Measurable w :=
-    (continuous_real_toNNReal.comp (sobolevDensity_continuous_smoothening (F := F) (S := S) s)).measurable
+    (continuous_real_toNNReal.comp
+      (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)).measurable
   have hν : (ν(s) : Measure J) = (μJ).withDensity (fun q ↦ (w q : ℝ≥0∞)) := rfl
   rw [hν, integrable_withDensity_iff_integrable_smul hw]
   refine integrable_congr (ae_of_all _ fun x ↦ ?_)
