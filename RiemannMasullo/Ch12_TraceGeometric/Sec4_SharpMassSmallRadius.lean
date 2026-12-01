@@ -33,9 +33,10 @@ amplitude has `L¹` norm `O(R^{3/4})` and an `L¹` modulus of continuity `O(‖h
 `R` (`smallRadius_head_bounds`); the second gives Fourier decay `max(1, ‖ξ⁻¹‖)^{-1/2}` uniformly
 in `R`, the first the size, and their geometric mean is summable over the S-units.
 
-Several private lemmas of `Ch12_TraceGeometric/Sec4.lean` and one of
-`AppB_AnalyticNT/Sec4b.lean` are copied here under private names; each docstring names the
-original.
+The helpers shared with `Ch12_TraceGeometric/Sec4.lean` are used from there, where they are
+public. One private lemma of `AppB_AnalyticNT/Sec4b.lean`, `finiteLocal_units_integrable_iff`, is
+copied here under a private name. Three private lemmas here are adapted from lemmas of `Sec4`,
+and their docstrings say how they differ.
 -/
 
 public noncomputable section
@@ -80,243 +81,7 @@ local notation "Eₛ" => A∞ × A𝒻
 
 local instance instSIdeleT2SharpMassSmallRadius : T2Space Iₛ := (sIdeleGroup_description F S).2.1
 
-/-! ### Dilations by S-units and the affine form of the transformed test -/
-
-/-- Copy of the private `sLocalTrace_unit_norm` of `Ch12_TraceGeometric/Sec4.lean`. -/
-private theorem smallRadius_unit_norm (ξ : Hₛ) : sIdeleNorm F S ξ.val = 1 := by
-  obtain ⟨γ, hγ, he⟩ := Subgroup.mem_map.mp ξ.property
-  exact he ▸ (sIdeleNorm_spec F S).2 hγ
-
-/-- Copy of the private `sLocalTrace_integral_units` of `Ch12_TraceGeometric/Sec4.lean`.
-For an additive integrand vanishing off the units, its multiplicative integral weighted by the
-idelic norm is its additive integral times the finite-place measure factor. -/
-private theorem smallRadius_integral_units (a : Aₛ → ℂ)
-    (ha : ∀ t, t ∉ range (Units.val : Iₛ → Aₛ) → a t = 0) :
-    (∫ t : Iₛ, (normS(t) : ℂ) * a t.val ∂μₛ) =
-      (sLocalTraceMeasureFactor S : ℂ) * ∫ t, a t ∂νₛ := by
-  have : BorelSpace Aₛ := sAdeleRing_borelSpace
-  have : BorelSpace Iₛ := sIdeleGroup_borelSpace
-  have ho : Topology.IsOpenEmbedding (Units.val : Iₛ → Aₛ) := IsOpenUnits.isOpenEmbedding_unitsVal
-    (M := ((w : InfinitePlace F) → w.Completion) × ((v : S) → v.val.adicCompletion F))
-  let n (t : Aₛ) := modS(t)
-  have hn (t : Iₛ) : normS(t) = n t.val := by simp [n, sIdeleNorm, Units.coe_prod]
-  have hm : Continuous n := by
-    unfold n
-    exact (continuous_finsetProd _ fun w _ ↦
-      (((continuous_apply w).comp continuous_fst).norm.pow _)).mul
-      (continuous_finsetProd _ fun v _ ↦ ((continuous_apply v).comp continuous_snd).norm)
-  let c := sLocalTraceMeasureFactor (F := F) S
-  have hc : 0 ≤ c := by
-    apply Finset.prod_nonneg
-    intro v _
-    have hv : (1 : ℝ) < v.asIdeal.absNorm := by exact_mod_cast HeightOneSpectrum.one_lt_absNorm v
-    exact div_nonneg (Nat.cast_nonneg _) (sub_nonneg.mpr hv.le)
-  let d (t : Aₛ) := ENNReal.ofReal (c / n t)
-  have hd : Measurable d := (measurable_const.div hm.measurable).ennreal_ofReal
-  simp_rw [hn]
-  rw [← ho.measurableEmbedding.integral_map (μ := μₛ) (fun t ↦ (n t : ℂ) * a t),
-    sLocalTrace_measure_density]
-  change (∫ t, (n t : ℂ) * a t ∂((νₛ).restrict _).withDensity d) = _
-  rw [integral_withDensity_eq_integral_toReal_smul hd (ae_of_all _ fun _ ↦ ENNReal.ofReal_lt_top)]
-  rw [← setIntegral_eq_integral_of_forall_compl_eq_zero ha, ← integral_const_mul]
-  apply integral_congr_ae
-  apply (ae_restrict_iff' ho.isOpen_range.measurableSet).2
-  apply ae_of_all
-  rintro _ ⟨t, rfl⟩
-  have hpos : 0 < n t.val := (hn t) ▸ NNReal.coe_pos.mpr (Units.zero_lt (sIdeleNorm F S t))
-  simp only [d, ENNReal.toReal_ofReal (div_nonneg hc hpos.le), Complex.real_smul,
-    Complex.ofReal_div]
-  change (c : ℂ) / _ * (_ * _) = (c : ℂ) * _
-  field_simp [Complex.ofReal_ne_zero.mpr hpos.ne']
-
-/-- Copy of the private `sLocalTrace_integral_inv_dilate` of `Ch12_TraceGeometric/Sec4.lean`.
-Inverse dilation by an S-idele introduces its modulus in the additive integral. -/
-private theorem smallRadius_integral_inv_dilate (u : Iₛ) (g : Aₛ → ℂ) :
-    (∫ y, g ((u⁻¹).val * y) ∂νₛ) = (normS(u) : ℂ) * ∫ y, g y ∂νₛ := by
-  let : BorelSpace Aₛ := sAdeleRing_borelSpace
-  let : BorelSpace Iₛ := sIdeleGroup_borelSpace
-  let : (μₛ).IsHaarMeasure := sMultiplicativeTamagawaMeasure_isHaarMeasure
-  let U := range (Units.val : Iₛ → Aₛ)
-  have ho : Topology.IsOpenEmbedding (Units.val : Iₛ → Aₛ) :=
-    IsOpenUnits.isOpenEmbedding_unitsVal (M := ((w : InfinitePlace F) → w.Completion) ×
-      ((v : S) → v.val.adicCompletion F))
-  have hU : MeasurableSet U := ho.isOpen_range.measurableSet
-  have hf : (νₛ).restrict U = νₛ := Measure.restrict_eq_self_of_ae_mem
-    (measure_eq_zero_iff_ae_notMem.mp sLocalTrace_nonunits_null |>.mono fun _ h ↦ not_not.mp h)
-  have key (k : Aₛ → ℂ) : (∫ t : Iₛ, (normS(t) : ℂ) * k t.val ∂μₛ) =
-      (sLocalTraceMeasureFactor S : ℂ) * ∫ y, k y ∂νₛ := by
-    have h := smallRadius_integral_units (U.indicator k) (fun _ hy ↦ indicator_of_notMem hy _)
-    rw [integral_indicator hU, hf] at h
-    have hh (t : Iₛ) : U.indicator k t.val = k t.val := indicator_of_mem (mem_range_self t) _
-    simpa only [hh] using h
-  have hc : (sLocalTraceMeasureFactor S : ℂ) ≠ 0 := by
-    refine Complex.ofReal_ne_zero.mpr (Finset.prod_ne_zero_iff.mpr fun v _ ↦ ?_)
-    have hv : (1 : ℝ) < v.asIdeal.absNorm := by exact_mod_cast HeightOneSpectrum.one_lt_absNorm v
-    exact div_ne_zero (by linarith) (sub_pos.mpr hv).ne'
-  have hpt (t : Iₛ) : (normS(u * t) : ℂ) * g ((u⁻¹).val * (u * t).val) =
-      (normS(u) : ℂ) * ((normS(t) : ℂ) * g t.val) := by
-    have hn : normS(u * t) = normS(u) * normS(t) := by simp [map_mul]
-    rw [hn, Units.val_mul, Units.inv_mul_cancel_left, Complex.ofReal_mul, mul_assoc]
-  have h := key (fun y ↦ g ((u⁻¹).val * y))
-  rw [← integral_mul_left_eq_self _ u] at h
-  simp only [hpt, integral_const_mul] at h
-  rw [key] at h
-  apply mul_left_cancel₀ hc
-  rw [← h]
-  ring
-
-/-- Copy of the private `sLocalTrace_integral_dilate_unit` of `Ch12_TraceGeometric/Sec4.lean`. -/
-private theorem smallRadius_integral_dilate_unit (ξ : Hₛ) (g : Aₛ → ℂ) :
-    (∫ y, g (ξ.val.val * y) ∂νₛ) = ∫ y, g y ∂νₛ := by
-  simpa [smallRadius_unit_norm] using smallRadius_integral_inv_dilate ξ.val⁻¹ g
-
-/-- Copy of the private `sLocalTrace_eta_affine` of `Ch12_TraceGeometric/Sec4.lean`. -/
-private theorem smallRadius_eta_affine (f : BruhatCompactSupport Iₛ) (ξ : Hₛ) (z : Aₛ) :
-    sLocalTraceEta f ξ (ξ.val.val * (1 + z) - 1) = sLocalTraceEta f 1 z := by
-  have he : 1 + (ξ.val.val * (1 + z) - 1) = ξ.val.val * (1 + z) := by abel
-  simp only [sLocalTraceEta, he]
-  by_cases h : 1 + z ∈ range (Units.val : Iₛ → Aₛ)
-  · obtain ⟨u, hu⟩ := h
-    rw [← hu, ← Units.val_mul, Units.val_injective.extend_apply, Units.val_injective.extend_apply]
-    simp
-  · have h' : ξ.val.val * (1 + z) ∉ range (Units.val : Iₛ → Aₛ) := by
-      rintro ⟨u, hu⟩
-      exact h ⟨ξ.val⁻¹ * u, by simp [Units.val_mul, hu, ← mul_assoc]⟩
-    rw [Function.extend_apply' _ _ _ h', Function.extend_apply' _ _ _ h]
-
-/-- Copy of the private `sLocalTrace_fourier_affine` of `Ch12_TraceGeometric/Sec4.lean`. -/
-private theorem smallRadius_fourier_affine (f : BruhatCompactSupport Iₛ) (ξ : Hₛ) (w : Aₛ) :
-    fourierₛ (sLocalTraceEta f ξ) w =
-      fourierₛ (sLocalTraceEta f 1) (ξ.val.val * w) * (ψₛ ((1 - ξ.val.val) * w) : ℂ) := by
-  let : BorelSpace Aₛ := sAdeleRing_borelSpace
-  let : (νₛ).IsAddHaarMeasure := sLocalTrace_additiveHaar
-  obtain ⟨e, he, _⟩ := sAdditiveTamagawaMeasure_selfDual F S
-  let χ := e (Multiplicative.ofAdd (1 : Aₛ))
-  have hχ (x : Aₛ) : χ (Multiplicative.ofAdd x) = ψₛ x := by simpa using he 1 x
-  let k := fun z : Aₛ ↦ sLocalTraceEta f ξ z * star (ψₛ (z * w) : ℂ)
-  have h (z : Aₛ) : k (ξ.val.val * (1 + z) - 1) =
-      (sLocalTraceEta f 1 z * star (ψₛ (z * (ξ.val.val * w)) : ℂ)) *
-        (ψₛ ((1 - ξ.val.val) * w) : ℂ) := by
-    dsimp only [k]
-    rw [smallRadius_eta_affine, show (ξ.val.val * (1 + z) - 1) * w =
-      z * (ξ.val.val * w) + -((1 - ξ.val.val) * w) by ring]
-    simp only [← hχ, ofAdd_add, map_mul, Circle.coe_mul, star_mul', ofAdd_neg, map_inv,
-      Circle.coe_inv_eq_conj, ← Complex.star_def, star_star]
-    ring
-  change (∫ z, k z ∂νₛ) = _
-  rw [← integral_sub_right_eq_self k 1, ← smallRadius_integral_dilate_unit ξ,
-    ← integral_add_left_eq_self _ (1 : Aₛ)]
-  simp_rw [h]
-  exact integral_mul_const _ _
-
-/-- Copy of the private `sLocalTrace_modulus_invariant` of `Ch12_TraceGeometric/Sec4.lean`. -/
-private theorem smallRadius_modulus_invariant (ξ : Hₛ) (x : Aₛ) :
-    modS(ξ.val.val * x) = modS(x) := by
-  have h : modS(ξ.val.val) = normS(ξ.val) := by simp [sIdeleNorm, Units.coe_prod]
-  rw [smallRadius_unit_norm] at h
-  change _ = 1 at h
-  change (∏ w : InfinitePlace F, ‖ξ.val.val.1 w * x.1 w‖ ^ w.mult) *
-    (∏ v : S, ‖ξ.val.val.2 v * x.2 v‖) = _
-  simp only [norm_mul, mul_pow, Finset.prod_mul_distrib]
-  calc _ = modS(ξ.val.val) * modS(x) := by ring
-       _ = _ := by rw [h, one_mul]
-
-/-- Copy of the private `SLocalTraceEta.eta_compact` of `Ch12_TraceGeometric/Sec4.lean`. -/
-private theorem smallRadius_eta_compact (f : BruhatCompactSupport Iₛ) (ξ : Hₛ) :
-    HasCompactSupport (sLocalTraceEta f ξ) := by
-  let φ (g : Iₛ) : Aₛ := (ξ.val * g⁻¹).val - 1
-  have hc : Continuous φ :=
-    (Units.continuous_val.comp (continuous_const.mul continuous_inv)).sub continuous_const
-  apply HasCompactSupport.intro (f.property.2.image hc)
-  intro z hz
-  unfold sLocalTraceEta
-  by_cases hu : 1 + z ∈ range (Units.val : Iₛ → Aₛ)
-  · obtain ⟨t, ht⟩ := hu
-    rw [← ht, Units.val_injective.extend_apply]
-    have hn : (ξ.val⁻¹ * t)⁻¹ ∉ tsupport f.val := by
-      intro h
-      apply hz
-      refine ⟨_, h, ?_⟩
-      simp [φ, ht]
-    rw [image_eq_zero_of_notMem_tsupport hn, zero_div]
-  · exact Function.extend_apply' _ _ _ hu
-
-/-- Copy of the private `SLocalTraceEta.finite_ball_test` of `Ch12_TraceGeometric/Sec4.lean`. -/
-private theorem smallRadius_finite_ball_test (v : S) (a : v.val.adicCompletion F) (r : ℝ) :
-    ∃ φ : SchwartzBruhat (Multiplicative (v.val.adicCompletion F)), ∀ y : v.val.adicCompletion F,
-      φ (Multiplicative.ofAdd y) = if ‖y-a‖ < r then (1 : ℂ) else 0 := by
-  classical
-  let : ProperSpace (v.val.adicCompletion F) := properSpace_adicCompletion v.val
-  let U := Metric.ball a r
-  have hc : IsClopen U := IsUltrametricDist.isClopen_ball _ _
-  apply (mem_finitePlaceSchwartz_iff (F := F) v.val _).2
-  constructor
-  · apply (IsLocallyConstant.iff_exists_open _).2
-    intro x
-    by_cases h : x ∈ U
-    · refine ⟨U,hc.isOpen,h,fun y hy ↦ ?_⟩
-      simp only [Metric.mem_ball, dist_eq_norm, U] at h hy
-      simp [h,hy]
-    · refine ⟨Uᶜ,hc.isClosed.isOpen_compl,h,fun y hy ↦ ?_⟩
-      change y ∉ U at hy
-      simp only [Metric.mem_ball, dist_eq_norm, U] at h hy
-      simp [h,hy]
-  · apply HasCompactSupport.intro (isCompact_closedBall a r)
-    intro x hx
-    exact ite_eq_right (fun h ↦ hx (Metric.ball_subset_closedBall (by simpa [dist_eq_norm] using h)))
-
 /-! ### Fourier decay from an `L¹` modulus of continuity -/
-
-/-- Copy of the private `sLocalTrace_sqrt_difference` of `Ch12_TraceGeometric/Sec4.lean`. -/
-private theorem smallRadius_sqrt_difference (a b : ℂ) (u v : ℝ) (hu : 0 ≤ u)
-    (h : ‖a - b‖ ≤ u * v) :
-    ‖a - b‖ ≤ Real.sqrt u * Real.sqrt v * (Real.sqrt ‖a‖ + Real.sqrt ‖b‖) := by
-  calc ‖a - b‖ = Real.sqrt ‖a - b‖ * Real.sqrt ‖a - b‖ := (Real.mul_self_sqrt (norm_nonneg _)).symm
-       _ ≤ Real.sqrt (u * v) * Real.sqrt (‖a‖ + ‖b‖) := by gcongr; exact norm_sub_le _ _
-       _ ≤ _ := by
-         rw [Real.sqrt_mul hu]
-         gcongr
-         apply (Real.sqrt_le_iff).mpr
-         refine ⟨by positivity, ?_⟩
-         nlinarith [Real.sq_sqrt (norm_nonneg a), Real.sq_sqrt (norm_nonneg b),
-           mul_nonneg (Real.sqrt_nonneg ‖a‖) (Real.sqrt_nonneg ‖b‖)]
-
-/-- Copy of the private `sLocalTrace_fourier_lipschitz` of `Ch12_TraceGeometric/Sec4.lean`. -/
-private theorem smallRadius_fourier_lipschitz {E : Type*} [NormedCommRing E]
-    [MeasurableSpace E] [BorelSpace E] (μ : Measure E) [IsFiniteMeasureOnCompacts μ]
-    (χ : Multiplicative E →ₜ* Circle) (f : E → ℂ) (hf : Continuous f) (hs : HasCompactSupport f) :
-    ∃ C ≥ 0, ∀ x y : E, ‖tamagawaFourier μ (fun t ↦ χ (Multiplicative.ofAdd t)) f x -
-      tamagawaFourier μ (fun t ↦ χ (Multiplicative.ofAdd t)) f y‖ ≤ C * ‖x - y‖ := by
-  obtain ⟨K, hK, hχ⟩ := exists_circleCharacter_norm_sub_one_le χ
-  let g (t : E) : ℂ := χ (Multiplicative.ofAdd t)
-  have gc : Continuous g := continuous_subtype_val.comp (χ.continuous.comp continuous_ofAdd)
-  have gnorm (t : E) : ‖g t‖ = 1 := Circle.norm_coe _
-  have gsub (u v : E) : ‖g u - g v‖ ≤ K * ‖u - v‖ := by
-    have hprod : g (u - v) * g v = g u := by
-      change ((χ (Multiplicative.ofAdd (u - v)) * χ (Multiplicative.ofAdd v) : Circle) : ℂ) = _
-      rw [← map_mul, ← ofAdd_add, sub_add_cancel]
-    rw [← hprod, ← sub_one_mul, norm_mul, gnorm, mul_one]
-    exact hχ _
-  let k := fun t ↦ ‖f t‖ * ‖t‖
-  have hk : Integrable k μ :=
-    (hf.norm.mul continuous_norm).integrable_of_hasCompactSupport (hs.norm.mul_right)
-  refine ⟨K * (∫ t, k t ∂μ), mul_nonneg hK.le (integral_nonneg fun _ ↦ by dsimp [k]; positivity),
-    fun x y ↦ ?_⟩
-  let F (x t : E) := f t * star (g (t * x))
-  have hF (x : E) : Integrable (F x) μ :=
-    (hf.mul ((gc.comp (continuous_id.mul continuous_const)).star)).integrable_of_hasCompactSupport
-      hs.mul_right
-  change ‖(∫ t, F x t ∂μ) - ∫ t, F y t ∂μ‖ ≤ _
-  rw [← integral_sub (hF x) (hF y)]
-  calc _ ≤ ∫ t, k t * (K * ‖x - y‖) ∂μ := by
-          refine norm_integral_le_of_norm_le (hk.mul_const _) (ae_of_all _ fun t ↦ ?_)
-          simp only [F, ← mul_sub, ← star_sub, norm_mul, norm_star]
-          calc _ ≤ ‖f t‖ * (K * ‖t * (x - y)‖) := by
-                    rw [mul_sub]
-                    exact mul_le_mul_of_nonneg_left (gsub _ _) (norm_nonneg _)
-               _ ≤ ‖f t‖ * (K * (‖t‖ * ‖x - y‖)) := by gcongr; exact norm_mul_le _ _
-               _ = _ := by dsimp [k]; ring
-       _ = _ := by rw [integral_mul_const]; ring
 
 /-- Adapted from the private `sLocalTrace_frequency_decay` of `Ch12_TraceGeometric/Sec4.lean`,
 where the family is indexed by the radii `R ≥ 1`; here it is indexed by an arbitrary type. A
@@ -373,175 +138,7 @@ private theorem smallRadius_frequency_decay {ι E : Type*} [NormedCommRing E]
          _ ≤ C * A * Real.sqrt (C * (1 + ‖(1 : E)‖)) := by gcongr
          _ ≤ B := le_add_of_nonneg_left (by positivity)
 
-/-! ### The frequency step at a dominant place -/
-
-/-- Copy of the private `sLocalTrace_arch_single` of `Ch12_TraceGeometric/Sec4.lean`. -/
-private theorem smallRadius_arch_single (w : InfinitePlace F) (t : w.Completion) :
-    ψₛ ((Pi.single w t, 0) : Aₛ) = adeleStandardCharacter F (Pi.single w t, 0) := by
-  classical
-  let A (q : InfinitePlace F) := adeleStandardCharacter F
-    (Pi.single q (Pi.single (M := fun j : InfinitePlace F ↦ j.Completion) w t q), 0)
-  have hA : ∏ q, A q = A w := Finset.prod_eq_single w
-    (fun q _ hq ↦ by
-      change adeleStandardCharacter F (Pi.single q (Pi.single w t q), 0) = 1
-      rw [Pi.single_eq_of_ne hq, Pi.single_zero]
-      exact adeleStandardCharacter_zero F) (by simp)
-  have hB : (∏ v : S, finiteLocalStandardCharacter F v.val 0) = 1 :=
-    Finset.prod_eq_one fun v _ ↦ finiteLocalStandardCharacter_zero F v.val
-  change (∏ q, A q) * (∏ v : S, finiteLocalStandardCharacter F v.val 0) = _
-  rw [hA, hB, mul_one]
-  dsimp only [A]
-  rw [Pi.single_eq_same]
-
-/-- Copy of the private `sLocalTrace_arch_character` of `Ch12_TraceGeometric/Sec4.lean`. -/
-private theorem smallRadius_arch_character (w : InfinitePlace F) (x : Aₛ) (t : w.Completion) :
-    ψₛ (x * ((Pi.single w t, 0) : Aₛ)) =
-      adeleStandardCharacter F (Pi.single w (x.1 w * t), 0) := by
-  have h : x * ((Pi.single w t, 0) : Aₛ) = ((Pi.single w (x.1 w * t), 0) : Aₛ) :=
-    Prod.ext (Pi.single_mul_right (f := (x.1 : A∞)) t).symm (mul_zero x.2)
-  exact (congrArg ψₛ h).trans (smallRadius_arch_single w _)
-
-/-- Copy of the private `sLocalTrace_fin_character` of `Ch12_TraceGeometric/Sec4.lean`. -/
-private theorem smallRadius_fin_character (v : S) (x : Aₛ) (t : v.val.adicCompletion F) :
-    ψₛ (x * ((0, Pi.single v t) : Aₛ)) = finiteLocalStandardCharacter F v.val (x.2 v * t) := by
-  have h : x * ((0, Pi.single v t) : Aₛ) = ((0, Pi.single v (x.2 v * t)) : Aₛ) :=
-    Prod.ext (mul_zero x.1) (Pi.single_mul_right (f := x.2) t).symm
-  exact (congrArg ψₛ h).trans (sAdeleStandardCharacter_single_finite F S v _)
-
-/-- Copy of the private `sLocalTrace_radii` of `Ch12_TraceGeometric/Sec4.lean`. -/
-private def smallRadius_radii (x : Eₛ) : places → ℝ :=
-  Sum.elim (fun w ↦ ‖x.1 w‖) (fun v ↦ ‖x.2 v‖)
-
-/-- Copy of the private `sLocalTrace_character_nontrivial` of `Ch12_TraceGeometric/Sec4.lean`. -/
-private theorem smallRadius_character_nontrivial {K : Type*} [Field K] [TopologicalSpace K]
-    [IsTopologicalRing K] [MeasurableSpace K] [BorelSpace K] (μ : Measure K) (ψ : K → Circle)
-    (h : IsTamagawaSelfDual μ ψ) : ∃ t, (ψ t : ℂ) ≠ 1 := by
-  by_contra! ht
-  obtain ⟨e, he, _⟩ := h
-  have h1 : e (Multiplicative.ofAdd (1 : K)) = 1 := by
-    ext t
-    change (e (Multiplicative.ofAdd (1 : K)) t : ℂ) = 1
-    exact (congrArg (fun z : Circle ↦ (z : ℂ)) (he 1 t.toAdd)).trans (ht _)
-  exact (one_ne_zero : (1 : K) ≠ 0) (congrArg Multiplicative.toAdd (e.map_eq_one_iff.mp h1))
-
-/-- Copy of the private `sLocalTrace_frequency_step` of `Ch12_TraceGeometric/Sec4.lean`.
-A frequency with a large local coordinate has a small translation with a nontrivial
-character value. -/
-private theorem smallRadius_frequency_step :
-    ∃ C : ℝ, 1 ≤ C ∧ ∀ r : Eₛ, r ≠ 0 → ∃ h : Eₛ,
-      ‖h‖ ≤ C / ‖r‖ ∧ 1 ≤ C * ‖(ψₛ (r * h) : ℂ) - 1‖ := by
-  classical
-  let (w : InfinitePlace F) : BorelSpace w.Completion := ⟨rfl⟩
-  let (v : S) : BorelSpace (v.val.adicCompletion F) := ⟨rfl⟩
-  let χ (w : InfinitePlace F) (z : w.Completion) := adeleStandardCharacter F (Pi.single w z, 0)
-  choose z hz using fun w : InfinitePlace F ↦ smallRadius_character_nontrivial _ _
-    (infiniteLocalAdditiveTamagawaMeasure_selfDual w)
-  choose t ht using fun v : S ↦ smallRadius_character_nontrivial _ _
-    (finiteLocalAdditiveTamagawaMeasure_selfDual F v.val)
-  let A (w : InfinitePlace F) := ‖z w‖ + ‖(χ w (z w) : ℂ) - 1‖⁻¹
-  let B (v : S) := ‖t v‖ + ‖(finiteLocalStandardCharacter F v.val (t v) : ℂ) - 1‖⁻¹
-  have hA (w) : 0 ≤ A w := by dsimp [A]; positivity
-  have hB (v) : 0 ≤ B v := by dsimp [B]; positivity
-  let U := 1 + (∑ w, A w) + ∑ v, B v
-  have hU : 1 ≤ U := by
-    dsimp only [U]
-    linarith [Finset.sum_nonneg (s := Finset.univ) (fun w _ ↦ hA w),
-      Finset.sum_nonneg (s := Finset.univ) (fun v _ ↦ hB v)]
-  have ha (w) : A w ≤ U := by
-    dsimp only [U]
-    linarith [Finset.single_le_sum (fun j _ ↦ hA j) (Finset.mem_univ w),
-      Finset.sum_nonneg (s := Finset.univ) (fun v _ ↦ hB v)]
-  have hb (v) : B v ≤ U := by
-    dsimp only [U]
-    linarith [Finset.single_le_sum (fun j _ ↦ hB j) (Finset.mem_univ v),
-      Finset.sum_nonneg (s := Finset.univ) (fun w _ ↦ hA w)]
-  refine ⟨2 * U, by linarith, fun r hr ↦ ?_⟩
-  have hr0 := norm_pos_iff.mpr hr
-  have hi : ∃ i : places, ‖r‖ / 2 < smallRadius_radii r i := by
-    by_contra! h
-    have H : ‖r‖ ≤ ‖r‖ / 2 := norm_prod_le_iff.mpr
-      ⟨(pi_norm_le_iff_of_nonneg (by positivity)).mpr (fun w ↦ h (.inl w)),
-       (pi_norm_le_iff_of_nonneg (by positivity)).mpr (fun v ↦ h (.inr v))⟩
-    linarith
-  obtain ⟨w|v, hi⟩ := hi
-  · change ‖r‖ / 2 < ‖r.1 w‖ at hi
-    have h0 : r.1 w ≠ 0 := norm_pos_iff.mp (by linarith)
-    let h : Eₛ := (Pi.single w (z w / r.1 w), 0)
-    have hv : ψₛ (r * h) = χ w (z w) := by
-      have he := smallRadius_arch_character (S := S) w r (z w / r.1 w)
-      rw [mul_div_cancel₀ _ h0] at he
-      exact he
-    have hzz : 0 < ‖(χ w (z w) : ℂ) - 1‖ := norm_pos_iff.mpr (sub_ne_zero.mpr (hz w))
-    refine ⟨h, ?_, ?_⟩
-    · change max ‖Pi.single (M := fun w : InfinitePlace F ↦ w.Completion) w (z w / r.1 w)‖
-        ‖(0 : A𝒻)‖ ≤ _
-      rw [norm_zero, max_eq_left (norm_nonneg _), Pi.norm_single, norm_div]
-      rw [div_le_div_iff₀ (norm_pos_iff.mpr h0) hr0]
-      have H : ‖z w‖ ≤ U := (le_add_of_nonneg_right (inv_nonneg.mpr hzz.le)).trans (ha w)
-      nlinarith [mul_le_mul_of_nonneg_right H hr0.le, mul_nonneg (by linarith : 0 ≤ U)
-        (by linarith : 0 ≤ 2 * ‖r.1 w‖ - ‖r‖)]
-    · rw [hv, ← div_le_iff₀ hzz, one_div]
-      have H := (le_add_of_nonneg_left (norm_nonneg (z w))).trans (ha w)
-      linarith
-  · change ‖r‖ / 2 < ‖r.2 v‖ at hi
-    have h0 : r.2 v ≠ 0 := norm_pos_iff.mp (by linarith)
-    let h : Eₛ := (0, Pi.single v (t v / r.2 v))
-    have hv : ψₛ (r * h) = finiteLocalStandardCharacter F v.val (t v) := by
-      have he := smallRadius_fin_character (F := F) v r (t v / r.2 v)
-      rw [mul_div_cancel₀ _ h0] at he
-      exact he
-    have hzz : 0 < ‖(finiteLocalStandardCharacter F v.val (t v) : ℂ) - 1‖ :=
-      norm_pos_iff.mpr (sub_ne_zero.mpr (ht v))
-    refine ⟨h, ?_, ?_⟩
-    · change max ‖(0 : A∞)‖
-        ‖Pi.single (M := fun v : S ↦ v.val.adicCompletion F) v (t v / r.2 v)‖ ≤ _
-      rw [norm_zero, max_eq_right (norm_nonneg _), Pi.norm_single, norm_div]
-      rw [div_le_div_iff₀ (norm_pos_iff.mpr h0) hr0]
-      have H : ‖t v‖ ≤ U := (le_add_of_nonneg_right (inv_nonneg.mpr hzz.le)).trans (hb v)
-      nlinarith [mul_le_mul_of_nonneg_right H hr0.le, mul_nonneg (by linarith : 0 ≤ U)
-        (by linarith : 0 ≤ 2 * ‖r.2 v‖ - ‖r‖)]
-    · rw [hv, ← div_le_iff₀ hzz, one_div]
-      have H := (le_add_of_nonneg_left (norm_nonneg (t v))).trans (hb v)
-      linarith
-
 /-! ### Summation over the S-units -/
-
-/-- Copy of the private `sLocalTrace_log_proper` of `Ch12_TraceGeometric/Sec4.lean`. -/
-private theorem smallRadius_log_proper : IsProperMap (sIdeleLog F S) := by
-  let L (v : S) (u : (v.val.adicCompletion F)ˣ) := Real.log ‖u.val‖
-  have hL (v : S) : IsProperMap (L v) := by
-    let := properSpace_adicCompletion (K := F) v.val
-    have hn : IsProperMap (fun x : v.val.adicCompletion F ↦ ‖x‖) := by
-      convert isProperMap_dist (0 : v.val.adicCompletion F) using 1
-      exact funext fun x ↦ (dist_zero_left x).symm
-    let radii (x : ℝ) := (Real.exp x, Real.exp (-x))
-    refine isProperMap_of_comp_of_t2
-      (Units.continuous_val.norm.log (fun u ↦ norm_ne_zero_iff.mpr u.ne_zero))
-      (g := radii) (Real.continuous_exp.prodMk (Real.continuous_exp.comp continuous_neg)) ?_
-    convert (hn.prodMap (hn.comp MulOpposite.opHomeomorph.symm.isProperMap)).comp
-      (Units.isClosedEmbedding_embedProduct (α := v.val.adicCompletion F)).isProperMap using 1
-    funext u
-    change radii (L v u) = (‖u.val‖, ‖u.inv‖)
-    simp [radii, L, Real.exp_neg, Real.exp_log (norm_pos_iff.mpr u.ne_zero), Units.inv_eq_val_inv]
-  let e := ContinuousMulEquiv.prodUnits (InfiniteAdeleRing F) ((v : S) → v.val.adicCompletion F)
-  let ef := ContinuousMulEquiv.piUnits (M := fun v : S ↦ v.val.adicCompletion F)
-  exact Homeomorph.sumArrowHomeomorphProdArrow.symm.isProperMap.comp
-    (((infiniteIdeleLog_proper F).prodMap ((IsProperMap.pi_map hL).comp
-      ef.toHomeomorph.isProperMap)).comp e.toHomeomorph.isProperMap)
-
-/-- Copy of the private `sLocalTrace_log_mul` of `Ch12_TraceGeometric/Sec4.lean`. -/
-private theorem smallRadius_log_mul (g h : Iₛ) :
-    sIdeleLog F S (g * h) = sIdeleLog F S g + sIdeleLog F S h := by
-  funext v
-  rcases v with w | v
-  · let p := Units.map (RingHom.fst (InfiniteAdeleRing F)
-      ((v : S) → v.val.adicCompletion F)).toMonoidHom
-    exact congrFun (infiniteIdeleLog_mul F (p g) (p h)) w
-  · let p : Iₛ →* (v.val.adicCompletion F)ˣ :=
-      Units.map ((Pi.evalRingHom _ v).comp (RingHom.snd (InfiniteAdeleRing F) _)).toMonoidHom
-    change Real.log ‖(p g).val * (p h).val‖ = Real.log ‖(p g).val‖ + Real.log ‖(p h).val‖
-    rw [norm_mul, Real.log_mul (norm_ne_zero_iff.mpr (p g).ne_zero)
-      (norm_ne_zero_iff.mpr (p h).ne_zero)]
 
 /-- Adapted from the private `sLocalTrace_height_summable` of `Ch12_TraceGeometric/Sec4.lean`,
 which sums the first power: the cube root of the inverse square root of the height is summable
@@ -555,10 +152,10 @@ private theorem smallRadius_height_summable :
   let l : Additive Hₛ →+ (places → ℝ) :=
     { toFun := fun ξ ↦ sIdeleLog F S ξ.toMul.val
       map_zero' := by
-        have h := smallRadius_log_mul (F := F) (S := S) 1 1
+        have h := sLocalTrace_log_mul (F := F) (S := S) 1 1
         simpa using h
-      map_add' := fun x y ↦ smallRadius_log_mul _ _ }
-  have hl : IsProperMap l := (smallRadius_log_proper (F := F) (S := S)).comp
+      map_add' := fun x y ↦ sLocalTrace_log_mul _ _ }
+  have hl : IsProperMap l := (sLocalTrace_log_proper (F := F) (S := S)).comp
     isClosed_sProjectedDiagonal.isClosedEmbedding_subtypeVal.isProperMap
   let n : ℝ := Fintype.card (InfinitePlace F ⊕ S) + 1
   have hn : 1 ≤ n := le_add_of_nonneg_left (Nat.cast_nonneg _)
@@ -595,7 +192,7 @@ private theorem smallRadius_height_summable :
       exact (Real.log_le_log h0 hb).trans (by linarith)
   have hz : ∑ i, l ξ i = 0 := by
     change ∑ i, sIdeleLog F S ξ.toMul.val i = 0
-    rw [sIdeleLog_sum, smallRadius_unit_norm]
+    rw [sIdeleLog_sum, sLocalTrace_unit_norm]
     simp
   have hsize : ‖l ξ‖ ≤ n * (2 * Real.log M) := by
     refine (pi_norm_le_iff_of_nonneg (by positivity)).mpr fun i ↦ ?_
@@ -623,30 +220,6 @@ private theorem smallRadius_height_summable :
   linarith
 
 /-! ### Product weights and their integrability -/
-
-/-- Copy of the private `sLocalTrace_norm_le_mixed` of `Ch12_TraceGeometric/Sec4.lean`. -/
-private theorem smallRadius_norm_le_mixed (a : InfiniteAdeleRing F) (w : InfinitePlace F) :
-    ‖a w‖ ≤ ‖InfiniteAdeleRing.ringEquiv_mixedSpace F a‖ := by
-  rw [InfiniteAdeleRing.ringEquiv_mixedSpace_apply]
-  by_cases hw : w.IsReal
-  · refine le_trans (le_of_eq ?_) ((norm_le_pi_norm _ ⟨w, hw⟩).trans (norm_fst_le _))
-    exact ((InfinitePlace.Completion.isometry_extensionEmbeddingOfIsReal hw).norm_map_of_map_zero
-      (map_zero _) (a w)).symm
-  · have hc : w.IsComplex := InfinitePlace.not_isReal_iff_isComplex.mp hw
-    refine le_trans (le_of_eq ?_) ((norm_le_pi_norm _ ⟨w, hc⟩).trans (norm_snd_le _))
-    exact ((InfinitePlace.Completion.isometry_extensionEmbedding w).norm_map_of_map_zero
-      (map_zero _) (a w)).symm
-
-/-- Copy of the private `sLocalTrace_one_add_pow_le` of `Ch12_TraceGeometric/Sec4.lean`. -/
-private theorem smallRadius_one_add_pow_le {t : ℝ} (ht : 0 ≤ t) (k : ℕ) :
-    (1 + t) ^ k ≤ 2 ^ k * (1 + t ^ k) := by
-  rcases le_total t 1 with h | h
-  · calc (1 + t) ^ k ≤ 2 ^ k := pow_le_pow_left₀ (by positivity) (by linarith) k
-      _ ≤ 2 ^ k * (1 + t ^ k) :=
-          le_mul_of_one_le_right (by positivity) (by linarith [pow_nonneg ht k])
-  · calc (1 + t) ^ k ≤ (2 * t) ^ k := pow_le_pow_left₀ (by positivity) (by linarith) k
-      _ = 2 ^ k * t ^ k := mul_pow _ _ _
-      _ ≤ 2 ^ k * (1 + t ^ k) := by gcongr; linarith
 
 /-- The product weight `∏_w (1 + ‖y_w‖)⁻⁴ · ∏_{v ∈ S} 1{‖y_v‖ ≤ ρ}` on the S-adeles. -/
 private def smallRadiusWeight (ρ : ℝ) (y : Eₛ) : ℝ :=
@@ -763,7 +336,7 @@ private theorem smallRadius_fourier_decay_bound (f : BruhatCompactSupport Iₛ) 
       calc ∏ w : InfinitePlace F, ((1 + ‖y.1 w‖) ^ 4) ^ 2
           ≤ ∏ _w : InfinitePlace F, ((1 + t) ^ 4) ^ 2 := by
             gcongr with w
-            exact smallRadius_norm_le_mixed y.1 w
+            exact sLocalTrace_norm_le_mixed y.1 w
         _ = (1 + t) ^ k := by
             rw [Finset.prod_const, Finset.card_univ, ← pow_mul, ← pow_mul]
             congr 1
@@ -775,31 +348,12 @@ private theorem smallRadius_fourier_decay_bound (f : BruhatCompactSupport Iₛ) 
     have hn := norm_nonneg (g (Multiplicative.ofAdd y))
     calc ‖g (Multiplicative.ofAdd y)‖ * (∏ w : InfinitePlace F, (1 + ‖y.1 w‖) ^ 4) ^ 2
         ≤ ‖g (Multiplicative.ofAdd y)‖ * (2 ^ k * (1 + t ^ k)) :=
-          mul_le_mul_of_nonneg_left (hW.trans (smallRadius_one_add_pow_le ht k)) hn
+          mul_le_mul_of_nonneg_left (hW.trans (sLocalTrace_one_add_pow_le ht k)) hn
       _ = 2 ^ k * (‖g (Multiplicative.ofAdd y)‖ + ‖g (Multiplicative.ofAdd y)‖ * t ^ k) := by
           ring
       _ ≤ 2 ^ k * (B0 + B1) := by gcongr
   · rw [hKz y hy, norm_zero]
     exact mul_nonneg (mul_nonneg (by positivity) (add_nonneg hB0 hB1)) (sq_nonneg _)
-
-/-- Copy of the private `sLocalTrace_infinite_sigmaFinite` of `Ch12_TraceGeometric/Sec4.lean`. -/
-private theorem smallRadius_infinite_sigmaFinite (w : InfinitePlace F) :
-    SigmaFinite (infiniteLocalAdditiveTamagawaMeasure F w) := by
-  let : BorelSpace w.Completion := ⟨rfl⟩
-  by_cases hw : w.IsReal
-  · let j := InfinitePlace.Completion.isometryEquivRealOfIsReal hw
-    let m := j.symm.toHomeomorph.toMeasurableEquiv
-    have hμ : infiniteLocalAdditiveTamagawaMeasure F w = (volume : Measure ℝ).map m :=
-      dite_eq_left hw
-    rw [hμ]
-    exact m.sigmaFinite_map
-  · have hc : w.IsComplex := InfinitePlace.not_isReal_iff_isComplex.mp hw
-    let j := InfinitePlace.Completion.isometryEquivComplexOfIsComplex hc
-    let m := j.symm.toHomeomorph.toMeasurableEquiv
-    have hμ : infiniteLocalAdditiveTamagawaMeasure F w = (2 • (volume : Measure ℂ)).map m :=
-      dite_eq_right hw
-    rw [hμ, two_smul]
-    exact m.sigmaFinite_map
 
 /-- On a real normed space of dimension one or two, `(1 + ‖t‖)⁻⁴ ‖t‖^{-a}` is integrable for
 additive Haar measure when `0 ≤ a < dim`. -/
@@ -959,7 +513,7 @@ private theorem smallRadius_finite_rpow_integrable (v : S) {b : ℝ} (hb0 : 0 �
     · subst h0
       simp only [neg_zero, Real.rpow_zero]
       exact integrableOn_const hsfin
-    · obtain ⟨g, hg⟩ := smallRadius_finite_ball_test v 0 (|ρ| + 1)
+    · obtain ⟨g, hg⟩ := SLocalTraceEta.sLocalTrace_finite_ball_test v 0 (|ρ| + 1)
       have hI := smallRadius_finite_zeta_integrable v.val g (σ := 1 - b) (by linarith)
       refine hI.integrableOn.congr_fun (fun t ht ↦ ?_) hs
       have ht' : ‖t‖ ≤ ρ := ht
@@ -996,7 +550,7 @@ private theorem smallRadius_weighted_integrable (ρ : ℝ) (a : InfinitePlace F 
   let (v : S) : (finiteLocalAdditiveTamagawaMeasure F v.val).IsAddHaarMeasure :=
     finiteLocalAdditiveTamagawaMeasure_isAddHaar F v.val
   let (w : InfinitePlace F) : SigmaFinite (infiniteLocalAdditiveTamagawaMeasure F w) :=
-    smallRadius_infinite_sigmaFinite w
+    sLocalTrace_infinite_sigmaFinite w
   have hinf (w : InfinitePlace F) :=
     smallRadius_infinite_rpow_integrable (F := F) w (ha w).1 (ha w).2
   have hfin (v : S) :=
@@ -1262,7 +816,7 @@ private theorem smallRadius_head_coefficient (f : BruhatCompactSupport Iₛ) (ξ
     Measure.restrict_eq_self_of_ae_mem hfull
   rw [sLocalTraceSharpMass, ← Measure.restrict_restrict hband, hU]
   congr 1
-  rw [← smallRadius_integral_dilate_unit ξ
+  rw [← sLocalTrace_integral_dilate_unit ξ
       (fun x ↦ smallRadiusHead f R x * (ψₛ (x * ((ξ⁻¹).val.val - 1)) : ℂ)),
     ← integral_indicator hband]
   refine integral_congr_ae (hfull.mono fun w hw ↦ ?_)
@@ -1271,14 +825,14 @@ private theorem smallRadius_head_coefficient (f : BruhatCompactSupport Iₛ) (ξ
     have hn : normS(u) = modS(u.val) := by simp [sIdeleNorm, Units.coe_prod]
     exact hn ▸ NNReal.coe_pos.mpr (Units.zero_lt (sIdeleNorm F S u))
   dsimp only [smallRadiusHead]
-  rw [smallRadius_modulus_invariant, show ξ.val.val * u.val * ((ξ⁻¹).val.val - 1) =
+  rw [sLocalTrace_modulus_invariant, show ξ.val.val * u.val * ((ξ⁻¹).val.val - 1) =
       (1 - ξ.val.val) * u.val by
     change ξ.val.val * u.val * ((ξ.val⁻¹).val - 1) = _
     rw [mul_sub, mul_one, show ξ.val.val * u.val * (ξ.val⁻¹).val =
         (ξ.val.val * (ξ.val⁻¹).val) * u.val by ring, Units.mul_inv, one_mul, sub_mul, one_mul]]
   by_cases hh : u.val ∈ band(R)
   · have hle : modS(u.val) ≤ R := hh
-    rw [indicator_of_mem hh, smallRadius_fourier_affine, smallRadiusLog,
+    rw [indicator_of_mem hh, sLocalTrace_fourier_affine, smallRadiusLog,
       max_eq_right (sub_nonneg.mpr (Real.log_le_log hpos hle))]
     ring
   · have hlt : R < modS(u.val) := lt_of_not_ge hh
@@ -1314,8 +868,8 @@ private theorem smallRadius_head_bounds (f : BruhatCompactSupport Iₛ) :
     ((schwartzBruhat_continuous s).comp continuous_ofAdd).congr fun x ↦ (hg x).symm
   have hc : Continuous (sLocalTraceEta f 1 : Eₛ → ℂ) :=
     ((schwartzBruhat_continuous η).comp continuous_ofAdd).congr hη
-  obtain ⟨K, hK, hLip⟩ := smallRadius_fourier_lipschitz (E := Eₛ) νₛ χ _
-    hc (smallRadius_eta_compact f 1)
+  obtain ⟨K, hK, hLip⟩ := sLocalTrace_fourier_lipschitz (E := Eₛ) νₛ χ _
+    hc (SLocalTraceEta.sLocalTrace_eta_compact f 1)
   rw [he] at hLip
   obtain ⟨C, ρ, hC, hdec⟩ := smallRadius_fourier_decay_bound f
   have hG2 (x : Eₛ) : Real.sqrt ‖G x‖ ≤ Real.sqrt C * smallRadiusWeight ρ x := by
@@ -1442,7 +996,7 @@ private theorem smallRadius_head_bounds (f : BruhatCompactSupport Iₛ) :
       have hl : ‖G (x + y) - G x‖ ≤ K * ‖y‖ := by
         have := hLip (x + y) x
         rwa [add_sub_cancel_left] at this
-      have hsq := smallRadius_sqrt_difference (G (x + y)) (G x) K ‖y‖ hK hl
+      have hsq := sLocalTrace_sqrt_difference (G (x + y)) (G x) K ‖y‖ hK hl
       have hb1 : Real.sqrt ‖G (x + y)‖ ≤ Real.sqrt C * P' (x + y) :=
         (hG2 _).trans (mul_le_mul_of_nonneg_left (smallRadiusWeight_mono (by linarith) _)
           (Real.sqrt_nonneg _))
@@ -1535,7 +1089,7 @@ theorem exists_sLocalTraceSharpMass_smallRadius_bound (f : BruhatCompactSupport 
     exact ((sAdditiveTamagawaMeasure_selfDual F S).choose_spec.1 1 x).trans
       (congrArg ψₛ (one_mul _))
   obtain ⟨A, hA, hbd⟩ := smallRadius_head_bounds f
-  obtain ⟨D, hD, hs⟩ := smallRadius_frequency_step (F := F) (S := S)
+  obtain ⟨D, hD, hs⟩ := sLocalTrace_frequency_step (F := F) (S := S)
   simp_rw [← hχ] at hs
   obtain ⟨B, hB, hdec⟩ := smallRadius_frequency_decay (E := Eₛ) νₛ χ D hD hs
     (fun i : {R : ℝ // 0 < R ∧ R ≤ 1} ↦ fun x : Eₛ ↦ smallRadiusHead f i.val x) A hA
