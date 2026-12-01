@@ -104,7 +104,9 @@ theorem traceComparison_finiteRestriction_eq_zero
     rw [zpow_one] at h
     exact (not_lt_of_ge hv) (h.trans_lt hlt)
 
-private theorem traceComparison_volume_ne_zero :
+/-- The norm-one `S`-idele quotient has positive finite mass: the total mass of
+`sLocalNormOneQuotientMeasure F S`, as a complex number, is nonzero. -/
+theorem traceComparison_volume_ne_zero :
     (volS : ℂ) ≠ 0 := by
   let G := (sIdeleQuotientNorm F S).ker
   let : CompactSpace G := isCompact_iff_compactSpace.mp

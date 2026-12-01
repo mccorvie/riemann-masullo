@@ -6892,7 +6892,7 @@ theorem integral_sLocalTraceDilationKernel (f : BruhatCompactSupport Iₛ) (b : 
 /-- Paper: (12.4.1.4), p. 515. A continuous weight on the
 S-idele quotient pairs with the periodized lift by integrating upstairs. In
 particular both half-Mellin moments depend only on the periodization. -/
-private theorem sLocalTraceLift_weighted_integral
+theorem sLocalTraceLift_weighted_integral
     (f : BruhatCompactSupport Iₛ) (φJ w : Jₛ → ℂ) (hw : Continuous w)
     (hLift : ∀ g : Iₛ, HasSum (fun ξ : Hₛ ↦ f.val (ξ.val * g)) (φJ (QuotientGroup.mk g))) :
     Integrable (fun q ↦ φJ q * w q) μJ ∧

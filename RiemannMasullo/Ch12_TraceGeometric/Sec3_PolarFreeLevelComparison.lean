@@ -121,20 +121,9 @@ attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorel
 
 section Unfolding
 
-/-- The norm-one S-idele quotient has positive finite mass. A copy of the private
-`traceComparison_volume_ne_zero` of `Ch12_TraceGeometric/Sec5_SharpOrbitalDiagonal.lean`. -/
-private theorem polarFreeLevel_volS_ne_zero : (volS : ℂ) ≠ 0 := by
-  let G := (sIdeleQuotientNorm F S).ker
-  let : CompactSpace G := isCompact_iff_compactSpace.mp
-    ((isProperMap_sIdeleQuotientNorm F S).isCompact_preimage (isCompact_singleton (x := 1)))
-  let μ := sLocalNormOneQuotientMeasure F S
-  have : μ.IsHaarMeasure := (sLocalNormOneQuotientMeasure_normProduct (F := F) (S := S)).1
-  refine Complex.ofReal_ne_zero.mpr (ENNReal.toReal_ne_zero.mpr ⟨?_, ?_⟩)
-  · exact isOpen_univ.measure_ne_zero μ univ_nonempty
-  · exact measure_ne_top μ univ
-
 /-- The norm-one idele classes have positive Tamagawa mass. A copy of
-`Isolated.levelGlobal_normOneVolume_pos` of #7858 (`Sec5_RationalLevelGlobal.lean`). -/
+`Isolated.levelGlobal_normOneVolume_pos` of #7858 (`Sec5_RationalLevelGlobal.lean`), kept as a
+copy because that file is not in this branch. -/
 private theorem polarFreeLevel_volF_pos :
     0 < ((normOneIdeleClassTamagawaMeasure F) univ).toReal := by
   rw [normOneIdeleClassTamagawaMeasure_volume]
@@ -150,55 +139,9 @@ private theorem polarFreeLevel_ratio_pos :
       ((sLocalNormOneQuotientMeasure F S) univ).toReal := by
   refine div_pos polarFreeLevel_volF_pos ?_
   have h : ((sLocalNormOneQuotientMeasure F S) univ).toReal ≠ 0 := by
-    have := polarFreeLevel_volS_ne_zero (F := F) (S := S)
+    have := traceComparison_volume_ne_zero (F := F) (S := S)
     exact_mod_cast this
   exact lt_of_le_of_ne ENNReal.toReal_nonneg (Ne.symm h)
-
-/-- A continuous weight on the S-idele quotient pairs with the periodized lift by integrating
-upstairs. A copy of the private `sLocalTraceLift_weighted_integral` of
-`Ch12_TraceGeometric/Sec4.lean`. -/
-private theorem polarFreeLevel_weighted_integral
-    (f : BruhatCompactSupport I) (φJ w : J → ℂ) (hw : Continuous w)
-    (hLift : ∀ g : I, HasSum (fun ξ : H ↦ f.val (ξ.val * g)) (φJ (QuotientGroup.mk g))) :
-    Integrable (fun q ↦ φJ q * w q) μJ ∧
-      (∫ g : I, f.val g * w (QuotientGroup.mk g) ∂μI) = ∫ q, φJ q * w q ∂μJ := by
-  let : BorelSpace I := sIdeleGroup_borelSpace
-  let : LocallyCompactSpace I := (sIdeleGroup_description F S).2.2.1
-  let (v : S) : ProperSpace (v.val.adicCompletion F) := properSpace_adicCompletion v.val
-  let (w : InfinitePlace F) : SecondCountableTopology w.Completion :=
-    (InfinitePlace.Completion.isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
-  let : SecondCountableTopology A := inferInstanceAs (SecondCountableTopology
-    (((w : InfinitePlace F) → w.Completion) × ((v : S) → v.val.adicCompletion F)))
-  let : SecondCountableTopology I := (sIdeleGroup_description F S).1.secondCountableTopology
-  let : (μI).IsHaarMeasure := sMultiplicativeTamagawaMeasure_isHaarMeasure
-  let : (μI).Regular := sMultiplicativeTamagawaMeasure_regular
-  let : DiscreteTopology H := discreteTopology_sProjectedDiagonal
-  let : Countable H := TopologicalSpace.separableSpace_iff_countable.mp inferInstance
-  let : (Measure.count : Measure H).IsHaarMeasure := count_isHaarMeasure_of_discreteTopology
-  let : (Measure.count : Measure H).Regular := count_regular_of_discreteTopology
-  let B (g : I) := f.val g * w (QuotientGroup.mk g)
-  have hf : Continuous f.val :=
-    continuous_of_bruhatSmooth ((mem_bruhatSmoothSubmodule_iff _).1 f.property.1)
-  have hB : Integrable B μI :=
-    (hf.mul (hw.comp continuous_quotient_mk')).integrable_of_hasCompactSupport
-      (HasCompactSupport.mono f.property.2 fun g hg h0 ↦ hg (by simp [h0]))
-  have hW := weilQuotientIntegral_L1 H isClosed_sProjectedDiagonal μI Measure.count μJ
-    sLocalQuotientTamagawaMeasure_isWeil hB
-  have he : lcaCosetIntegral H Measure.count B =ᵐ[μJ] fun q ↦ φJ q * w q := by
-    filter_upwards [hW.1] with q hi
-    have hq : (QuotientGroup.mk q.out : J) = q := QuotientGroup.out_eq' q
-    calc
-      lcaCosetIntegral H Measure.count B q = ∑' ξ : H, B (q.out * ξ.val) := by
-        simpa only [lcaCosetIntegral, count_real_singleton, one_smul] using integral_countable hi
-      _ = ∑' ξ : H, f.val (ξ.val * q.out) * w q := by
-        apply tsum_congr
-        intro ξ
-        have hclass : (QuotientGroup.mk (q.out * ξ.val) : J) = q :=
-          (QuotientGroup.mk_mul_of_mem q.out ξ.property).trans hq
-        dsimp only [B]
-        rw [hclass, mul_comm q.out]
-      _ = φJ q * w q := by simpa only [hq] using ((hLift q.out).mul_right (w q)).tsum_eq
-  exact ⟨hW.2.1.congr he, hW.2.2.trans (integral_congr_ae he)⟩
 
 /-- The exponential chart of `#7884` agrees with the one that defines `dt/t`. -/
 private theorem polarFreeLevel_expLog_eq (x : ℝ) :
@@ -234,7 +177,7 @@ theorem integral_sLocalLift_mul_logNorm_eq_angularAverage
     exact hN.log fun q ↦ (NNReal.coe_pos.mpr (Units.zero_lt (Q q))).ne'
   let Wq : J → ℂ := fun q ↦ w (ℓ q)
   have hWq : Continuous Wq := hw.comp hℓ
-  obtain ⟨hInt, hEq⟩ := polarFreeLevel_weighted_integral f Φ.val Wq hWq hLift
+  obtain ⟨hInt, hEq⟩ := sLocalTraceLift_weighted_integral f Φ.val Wq hWq hLift
   let p : J₁ × ℝ → J := fun z ↦
     z.1.val * (QuotientGroup.mk (τ (Units.mk0 (Real.toNNReal (Real.exp z.2)) (by positivity))) : J)
   have hp : MeasurePreserving p ((η).prod volume) μJ := Isolated.levelPolarTransport_logProduct τ hτ
@@ -631,31 +574,18 @@ section ActualOperators
 
 local instance instPolarFreeLevelSIdeleT2 : T2Space I := (sIdeleGroup_description F S).2.1
 
-private theorem polarFreeLevel_sobolevDensity_continuous (s : ℝ) :
-    Continuous (intervalSobolevDensity 0 0 s ∘ (ℓ : J → ℝ)) := by
-  have hN : Continuous (fun q : J ↦ ((Q q).val : ℝ)) :=
-    NNReal.continuous_coe.comp (Units.continuous_val.comp (Q).continuous)
-  have hlog : Continuous (ℓ : J → ℝ) :=
-    hN.log fun q ↦ (NNReal.coe_pos.mpr (Units.zero_lt (Q q))).ne'
-  have hw : Continuous (intervalSobolevDensity 0 0 s) := by
-    have h (t : ℝ) : intervalSobolevDensity 0 0 s t = (1 + t ^ 2) ^ (s / 2) := by
-      simp [intervalSobolevDensity]
-    rw [show intervalSobolevDensity 0 0 s = fun t ↦ (1 + t ^ 2) ^ (s / 2) from funext h]
-    exact Continuous.rpow_const (by fun_prop) fun _ ↦ Or.inl (by positivity)
-  exact hw.comp hlog
-
 local instance instPolarFreeLevelSobolevFinite (s : ℝ) :
     IsFiniteMeasureOnCompacts (ν(s) : Measure J) := by
   let : IsLocallyFiniteMeasure (ν(s) : Measure J) :=
     IsLocallyFiniteMeasure.withDensity_ofReal
-      (polarFreeLevel_sobolevDensity_continuous (F := F) (S := S) s)
+      (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)
   infer_instance
 
 local instance instPolarFreeLevelSobolevInnerRegular (s : ℝ) :
     Measure.InnerRegular (ν(s) : Measure J) := by
   let : IsLocallyFiniteMeasure (ν(s) : Measure J) :=
     IsLocallyFiniteMeasure.withDensity_ofReal
-      (polarFreeLevel_sobolevDensity_continuous (F := F) (S := S) s)
+      (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)
   infer_instance
 
 set_option maxHeartbeats 1600000 in
