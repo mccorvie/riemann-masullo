@@ -7,6 +7,7 @@ import Mathlib.Analysis.Calculus.Deriv.Slope
 import Mathlib.Analysis.Complex.LocallyUniformLimit
 import Mathlib.Analysis.Distribution.SchwartzSpace.Fourier
 import Mathlib.Analysis.InnerProductSpace.NormDet
+import Mathlib.Analysis.InnerProductSpace.Positive
 import Mathlib.Analysis.InnerProductSpace.Trace
 import Mathlib.Analysis.Normed.Group.Tannery
 import Mathlib.Analysis.Normed.Operator.Extend
@@ -1796,6 +1797,53 @@ theorem observedSourceCutoff_trace_defect {H : Type*}
   rw [hObsSplit, hBareQ, hOmitted]
   simp only [← htr, map_sub] at hm hall hCommTr ⊢
   linear_combination hm + hall - hCommTr
+
+open scoped InnerProductSpace in
+/-- Paper: (12.5.1.4), p. 520.
+Reconstruction: after removing the old Euler rows, suppose the supported truncations of
+the global rows belong to the remaining flag. The difference between the flag projection
+and the compressed global row projection is the positive compression of global theta
+to that flag. -/
+theorem supportedJetDefect_eq_thetaCompression {H : Type*}
+    [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (support extra globalRows : Submodule ℂ H)
+    [support.HasOrthogonalProjection] [extra.HasOrthogonalProjection]
+    [globalRows.HasOrthogonalProjection] (hExtra : extra ≤ support)
+    (hRows : ∀ x, support.starProjection (globalRows.starProjection x) ∈ extra) :
+    let defect := extra.starProjection -
+      support.starProjection * globalRows.starProjection * support.starProjection
+    defect = extra.starProjection * globalRowsᗮ.starProjection * extra.starProjection ∧
+      defect.IsPositive := by
+  let E := support.starProjection
+  let P := extra.starProjection
+  let G := globalRows.starProjection
+  have hEP : E * P = P := by
+    ext x
+    exact support.starProjection_eq_self_iff.mpr (hExtra (extra.starProjection_apply_mem x))
+  have hPE : P * E = P := by
+    change extra.starProjection.comp support.starProjection = extra.starProjection
+    exact Submodule.starProjection_comp_starProjection_of_le hExtra
+  have hRange : P * (E * G * E) = E * G * E := by
+    ext x
+    exact extra.starProjection_eq_self_iff.mpr (hRows (E x))
+  have hRangeRight : (E * G * E) * P = E * G * E := by
+    have hStarE : star E = E := isSelfAdjoint_starProjection support
+    have hStarP : star P = P := isSelfAdjoint_starProjection extra
+    have hStarG : star G = G := isSelfAdjoint_starProjection globalRows
+    simpa only [star_mul, hStarE, hStarP, hStarG, mul_assoc] using congrArg star hRange
+  have hComp : P * G * P = E * G * E := by
+    calc
+      P * G * P = (P * E) * G * (E * P) := by rw [hPE, hEP]
+      _ = P * (E * G * E) * P := by simp only [mul_assoc]
+      _ = E * G * E := by rw [hRange, hRangeRight]
+  have hEq : P - E * G * E = P * globalRowsᗮ.starProjection * P := by
+    rw [Submodule.starProjection_orthogonal', mul_sub, sub_mul, mul_one, hComp]
+    rw [show P * P = P from extra.isIdempotentElem_starProjection]
+  refine ⟨hEq, ?_⟩
+  change (P - E * G * E).IsPositive
+  rw [hEq]
+  exact (ContinuousLinearMap.IsPositive.of_isStarProjection
+    (isStarProjection_starProjection (U := globalRowsᗮ))).conj_starProjection extra
 
 end ObservedSourceTransport
 
