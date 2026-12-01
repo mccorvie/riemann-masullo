@@ -12,7 +12,7 @@ $$
  \lfloor T-L\rfloor\le n<\lceil T+L\rceil,\qquad
  D_n^\pm\ge c\,e^{a n}.                                             \tag{2}
 $$
-The two signs may use different blocks. Consequently one may preassign **any** centers $T_k\to\infty$. It suffices for rational RH to prove $D_n^-\ll_\epsilon e^{\epsilon n}$ for all blocks in these windows and all sufficiently large $k$, for each $\epsilon>0$. This asks only for finitely many signed prime observations per window and allows unbounded gaps between windows. The independent estimate itself remains open.
+The two signs may use different blocks. The integer inequalities in (2) apply to the block labels. All Gauss nodes used lie in the outward-rounded interval $[\lfloor T-L\rfloor,\lceil T+L\rceil]$, which can extend by less than one at either end. In particular, if the prime-row support is $(A,B)$, the largest prime that any of these samples can use is below $\exp(\lceil T+L\rceil+B)$. If the observing budget must contain all these complete blocks, a log-window of half-width $L+1$ about $T$ suffices. Consequently one may preassign **any** centers $T_k\to\infty$. It suffices for rational RH to prove $D_n^-\ll_\epsilon e^{\epsilon n}$ for all blocks in these windows and all sufficiently large $k$, for each $\epsilon>0$. This asks only for finitely many signed prime observations per window and allows unbounded gaps between windows. The independent estimate itself remains open.
 
 ## Two convolution identities
 
@@ -49,7 +49,7 @@ This follows from $e^{-aT}|F(T+v)|K(v)\le S e^{(1/2-a)T}e^{|v|/2}K(v)$ and the u
 
 ## Preserving the two identities on finitely many nodes
 
-Take the union of complete unit cells from $N_0=\lfloor T-L\rfloor$ through $N_1-1=\lceil T+L\rceil-1$. The two discarded integral tails above are still $o(1)$. In each cell $[n,n+1]$ replace the integrals of $f(t)J(t-T)$ by Gauss quadrature for $J=K_a,G_a$. The total error tends to zero.
+Take the union of complete unit cells from $N_0=\lfloor T-L\rfloor$ through $N_1-1=\lceil T+L\rceil-1$. Their union is $[N_0,N_1]$, which contains $[T-L,T+L]$ and is contained in $[T-L-1,T+L+1]$. Hence the omitted tails are bounded by the previous $o(1)$ estimate on $|v|>L$. The bound $|n-T|\le L+1$ across the retained cells absorbs the extra unit into the constants below. In each cell $[n,n+1]$ replace the integrals of $f(t)J(t-T)$ by Gauss quadrature for $J=K_a,G_a$. The total error tends to zero.
 
 Here are uniform estimates for this replacement. Take a fixed closed Bernstein ellipse around $[0,1]$, with parameter $r>1$ and imaginary semiaxis $b_0<\pi/4$. For $x$ on the ellipse and $N_0\le n<N_1$, both kernels $J(n+x-T)$ are holomorphic on and inside the ellipse and bounded by $\exp(O(1+L))(1+L)^m$. For $G$, use its positive half-line representation on this strip. Integrating $r'^{m-1}e^{ar'}$ up to $2L+O(1)$ costs at most the stated exponential and polynomial; beyond that split use the double-exponential decay of $K(n+x-T+r')$. The same bounds justify holomorphy under the integral.
 
