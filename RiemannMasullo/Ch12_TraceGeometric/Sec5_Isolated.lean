@@ -13828,6 +13828,164 @@ theorem hasSum_asymmetricStripConvolution_rightEdgeTraceDifference (a l b c : �
   · simp only [ite_eq_left hz, ← sub_mul, rightEdgeShellCoefficient l b c _ s _ hl hb]
   · simp only [ite_eq_right hz, sub_self]
 
+open scoped Topology
+
+private def intervalSiteWeight (l r x : ℝ) (m d : ℕ) : ℕ :=
+  if x ∈ Ioo l r then m else if x = l ∨ x = r then d else 0
+
+private def oneSidedSiteWeight (l b x : ℝ) (m d : ℕ) (fromAbove : Bool) : ℕ :=
+  if x ∈ Ioo l b ∨ (x = b ∧ fromAbove = true) then m else if x = l then d else 0
+
+private theorem eventually_intervalSiteWeight_eq_oneSided (l b x : ℝ) (m d : ℕ)
+    (hl : l < b) (u : ℕ → ℝ) (hlim : Tendsto u atTop (𝓝 b))
+    (above : Bool) (hside : ∀ i, if above then b < u i else u i < b) :
+    ∀ᶠ i in atTop, intervalSiteWeight l (u i) x m d = oneSidedSiteWeight l b x m d above := by
+  rcases lt_trichotomy x b with h | rfl | h
+  · filter_upwards [hlim.eventually (Ioi_mem_nhds h)] with i hi
+    have hu : x < u i := hi
+    simp [intervalSiteWeight, oneSidedSiteWeight, Set.mem_Ioo, h, h.ne, hu, hu.ne]
+  · cases above
+    · have hside' (i : ℕ) : u i < x := hside i
+      exact Eventually.of_forall fun i ↦ by
+        simp [intervalSiteWeight, oneSidedSiteWeight, Set.mem_Ioo,
+          hl.ne', not_lt_of_ge (hside' i).le, (hside' i).ne']
+    · have hside' (i : ℕ) : x < u i := hside i
+      exact Eventually.of_forall fun i ↦ by
+        simp [intervalSiteWeight, oneSidedSiteWeight, Set.mem_Ioo, hl, hside' i]
+  · filter_upwards [hlim.eventually (Iio_mem_nhds h)] with i hi
+    have hu : u i < x := hi
+    have hxl : l < x := hl.trans h
+    simp [intervalSiteWeight, oneSidedSiteWeight, Set.mem_Ioo, not_lt_of_ge h.le, h.ne',
+      not_lt_of_ge hu.le, hu.ne', hxl.ne']
+
+
+private theorem intervalSiteWeight_le_of_right_lt (l r k x : ℝ) (m d : ℕ)
+    (hl : l ≤ r) (hk : r < k) (hd : d ≤ m) :
+    intervalSiteWeight l r x m d ≤ intervalSiteWeight l k x m d := by
+  by_cases hx : x ∈ Ioo l r
+  · have hx' : x ∈ Ioo l k := ⟨hx.1, hx.2.trans hk⟩
+    simp only [intervalSiteWeight, ite_eq_left hx, ite_eq_left hx', le_rfl]
+  · by_cases hb : x = l ∨ x = r
+    · rcases hb with rfl | rfl
+      · simp [intervalSiteWeight, Set.mem_Ioo]
+      · rcases eq_or_lt_of_le hl with h | h
+        · subst l
+          simp [intervalSiteWeight, Set.mem_Ioo]
+        · simpa [intervalSiteWeight, Set.mem_Ioo, h, hk] using hd
+    · simp [intervalSiteWeight, hx, hb]
+set_option maxHeartbeats 2500000 in
+private theorem hasSum_asymmetricStripConvolution_oneSidedSiteWeight
+    (a l b : ℝ) (hl : l < b) {s : ℝ} (hs : 0 ≤ s)
+    (χ : PontryaginDual C₁ → PontryaginDual C) (hχ : IsSpectralBasepointChoice χ)
+    (φ : BruhatCompactSupport C) (u : ℕ → ℝ) (hu : ∀ i, l ≤ u i)
+    (hlim : Tendsto u atTop (𝓝 b)) (above : Bool)
+    (hside : ∀ i, if above then b < u i else u i < b) :
+    ∃ (hN : ∀ i, IsNuclearOperator (spectralConvolution (F := F) a (hu i) hs φ)),
+      Tendsto (fun i ↦ hilbertTrace (H := Q(a,hu i,hs)) ⟨_, hN i⟩) atTop
+        (𝓝 (∑' z : PontryaginDual C₁ × ℝ × ℝ,
+          if 0 < order(χ,a,z) then
+            let m := (order(χ,a,z)).untop₀.toNat
+            (oneSidedSiteWeight l b z.2.1 m (spectralBoundaryMultiplicity s m) above : ℂ) * M(φ,χ,z)
+          else 0)) := by
+  classical
+  let P := PontryaginDual C₁ × ℝ × ℝ
+  let m (z : P) := (order(χ,a,z)).untop₀.toNat
+  let d (z : P) := spectralBoundaryMultiplicity s (m z)
+  have hd (z : P) : d z ≤ m z := min_le_left _ _
+  let f (z : P) : ℂ := if 0 < order(χ,a,z) then M(φ,χ,z) else 0
+  let siteTerm (r : ℝ) (z : P) := (intervalSiteWeight l r z.2.1 (m z) (d z) : ℂ) * f z
+  let L (z : P) := (oneSidedSiteWeight l b z.2.1 (m z) (d z) above : ℂ) * f z
+  have hsum (r : ℝ) (hr : l ≤ r) :
+      ∃ (hN : IsNuclearOperator (spectralConvolution (F := F) a hr hs φ)),
+        HasSum (siteTerm r) (hilbertTrace (H := Q(a,hr,hs)) ⟨_, hN⟩) := by
+    obtain ⟨hN,hS⟩ := hasSum_asymmetricStripConvolution_trace_physical a l r hr hs χ hχ φ
+    refine ⟨hN, ?_⟩
+    convert hS using 1
+    funext z
+    by_cases hz : 0 < order(χ,a,z)
+    · simp only [siteTerm, f, m, d, intervalSiteWeight, ite_eq_left hz, Nat.cast_ite, Nat.cast_zero]
+    · simp only [siteTerm, f, ite_eq_right hz, mul_zero]
+  let k := b + 1
+  have hbk : b < k := by dsimp [k]; linarith
+  obtain ⟨_, hg⟩ := hsum k (hl.trans hbk).le
+  choose hN hTrace using fun i ↦ hsum (u i) (hu i)
+  have hterm (z : P) : Tendsto (fun i ↦ siteTerm (u i) z) atTop (𝓝 (L z)) := by
+    apply tendsto_const_nhds.congr'
+    filter_upwards [eventually_intervalSiteWeight_eq_oneSided l b z.2.1 (m z) (d z)
+      hl u hlim above hside] with i hi
+    simp only [siteTerm, L, hi]
+  have hdom : ∀ᶠ i in atTop, ∀ z, ‖siteTerm (u i) z‖ ≤ ‖siteTerm k z‖ := by
+    filter_upwards [hlim.eventually (Iio_mem_nhds hbk)] with i hi z
+    have huk : u i < k := hi
+    have hw := intervalSiteWeight_le_of_right_lt l (u i) k z.2.1 (m z) (d z)
+      (hu i) huk (hd z)
+    dsimp only [siteTerm]
+    rw [norm_mul, norm_mul, Complex.norm_natCast, Complex.norm_natCast]
+    exact mul_le_mul_of_nonneg_right (by exact_mod_cast hw) (norm_nonneg _)
+  have hlimT := tendsto_tsum_of_dominated_convergence hg.summable.norm hterm hdom
+  have heq : L = (fun z : P ↦
+      if 0 < order(χ,a,z) then
+        let n := (order(χ,a,z)).untop₀.toNat
+        (oneSidedSiteWeight l b z.2.1 n (spectralBoundaryMultiplicity s n) above : ℂ) * M(φ,χ,z)
+      else 0) := by
+    funext z
+    by_cases hz : 0 < order(χ,a,z)
+    · simp only [L, f, m, d, ite_eq_left hz]
+    · simp only [L, f, ite_eq_right hz, mul_zero]
+  refine ⟨hN, ?_⟩
+  have hc := hlimT.congr fun i ↦ (hTrace i).tsum_eq
+  simpa only [heq] using hc
+
+
+set_option maxHeartbeats 2500000 in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. With the left endpoint fixed, the
+two limits of the actual strip quotient trace at a right endpoint have the
+same left endpoint contribution. A zero on the right endpoint is omitted
+in the limit from below and counted with its full order in the limit from above. -/
+theorem tendsto_asymmetricStripConvolution_trace_atRightEdge
+    (a l b : ℝ) (hl : l < b) {s : ℝ} (hs : 0 ≤ s)
+    (χ : PontryaginDual C₁ → PontryaginDual C) (hχ : IsSpectralBasepointChoice χ)
+    (φ : BruhatCompactSupport C) (lower upper : ℕ → ℝ)
+    (hLower : ∀ i, l ≤ lower i) (hBelow : ∀ i, lower i < b)
+    (hAbove : ∀ i, b < upper i)
+    (hLimLower : Tendsto lower atTop (𝓝 b)) (hLimUpper : Tendsto upper atTop (𝓝 b)) :
+    let hUpper (i : ℕ) : l ≤ upper i := (hl.trans (hAbove i)).le
+    ∃ (hNL : ∀ i, IsNuclearOperator (spectralConvolution (F := F) a (hLower i) hs φ))
+      (hNU : ∀ i, IsNuclearOperator (spectralConvolution (F := F) a (hUpper i) hs φ)),
+      Tendsto (fun i ↦ hilbertTrace (H := Q(a,hLower i,hs)) ⟨_, hNL i⟩) atTop
+        (𝓝 (∑' z : PontryaginDual C₁ × ℝ × ℝ,
+          if 0 < order(χ,a,z) then
+            let m := (order(χ,a,z)).untop₀.toNat
+            (if z.2.1 ∈ Ioo l b then (m : ℂ)
+              else if z.2.1 = l then (spectralBoundaryMultiplicity s m : ℂ) else 0) * M(φ,χ,z)
+          else 0)) ∧
+      Tendsto (fun i ↦ hilbertTrace (H := Q(a,hUpper i,hs)) ⟨_, hNU i⟩) atTop
+        (𝓝 (∑' z : PontryaginDual C₁ × ℝ × ℝ,
+          if 0 < order(χ,a,z) then
+            let m := (order(χ,a,z)).untop₀.toNat
+            (if z.2.1 ∈ Ioc l b then (m : ℂ)
+              else if z.2.1 = l then (spectralBoundaryMultiplicity s m : ℂ) else 0) * M(φ,χ,z)
+          else 0)) := by
+  classical
+  intro hUpper
+  obtain ⟨hNL, hLo⟩ := hasSum_asymmetricStripConvolution_oneSidedSiteWeight
+    a l b hl hs χ hχ φ lower hLower hLimLower false hBelow
+  obtain ⟨hNU, hHi⟩ := hasSum_asymmetricStripConvolution_oneSidedSiteWeight
+    a l b hl hs χ hχ φ upper hUpper hLimUpper true hAbove
+  have hIoc (x : ℝ) : x ∈ Ioo l b ∨ x = b ↔ x ∈ Ioc l b := by
+    constructor
+    · rintro (hx | rfl)
+      · exact ⟨hx.1, hx.2.le⟩
+      · exact ⟨hl, le_rfl⟩
+    · intro hx
+      rcases eq_or_lt_of_le hx.2 with he | hlt
+      · exact Or.inr he
+      · exact Or.inl ⟨hx.1, hlt⟩
+  refine ⟨hNL, hNU, ?_, ?_⟩
+  · simpa only [oneSidedSiteWeight, Bool.false_eq_true, and_false, or_false,
+      Nat.cast_ite, Nat.cast_zero] using hLo
+  · simpa only [oneSidedSiteWeight, and_true, hIoc, Nat.cast_ite, Nat.cast_zero] using hHi
+
 end RightEdgeTrace
 
 end RiemannMasullo.Isolated
