@@ -39,7 +39,9 @@ attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassT2Sec
 local instance instSIdeleT2ConcreteCofinalAnnularFamily : T2Space I :=
   (sIdeleGroup_description F S).2.1
 
-private theorem bounded_annularWidth_ratio_tendsto_zero {ι : Type*} {l : Filter ι}
+/-- If `u → ∞` along `l` and `e p ∈ [0, 1]` for every `p`, then `e p / u p → 0` along `l`: an
+annular width bounded by one is negligible against a radius that tends to infinity. -/
+theorem bounded_annularWidth_ratio_tendsto_zero {ι : Type*} {l : Filter ι}
     {u e : ι → ℝ} (hu : Tendsto u l atTop) (he : ∀ p, e p ∈ Icc (0 : ℝ) 1) :
     Tendsto (fun p ↦ e p / u p) l (𝓝 0) := by
   have hp : ∀ᶠ p in l, 0 < u p := hu.eventually (eventually_gt_atTop (0 : ℝ))

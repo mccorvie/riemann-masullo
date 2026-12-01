@@ -128,7 +128,7 @@ theorem starProjection_sub_complementLine_mem_orthogonal
     K.starProjection f - f + Ln.starProjection f by abel] at h3
 
 /-- `√(x + y) ≤ √x + √y`. -/
-private theorem sqrt_add_le_sqrt_add_sqrt {x y : ℝ} (hx : 0 ≤ x) (hy : 0 ≤ y) :
+theorem sqrt_add_le_sqrt_add_sqrt_of_nonneg {x y : ℝ} (hx : 0 ≤ x) (hy : 0 ≤ y) :
     √(x + y) ≤ √x + √y := by
   rw [Real.sqrt_le_left (by positivity)]
   nlinarith [Real.sq_sqrt hx, Real.sq_sqrt hy, Real.sqrt_nonneg x, Real.sqrt_nonneg y]
@@ -388,7 +388,7 @@ theorem tendsto_sqrt_setIntegral_mul_sqrt_setIntegral_plateauRegion_add {s : ℝ
       ring
   have hsq : √(∫ u in S i, col i u) ≤ √2 * √(∫ u in S i, f₁ i u) + √(∫ u in S i, f₂ i u) := by
     rw [hcolEq, ← Real.sqrt_mul (by norm_num : (0 : ℝ) ≤ 2)]
-    exact sqrt_add_le_sqrt_add_sqrt (by positivity) hf₂0
+    exact sqrt_add_le_sqrt_add_sqrt_of_nonneg (by positivity) hf₂0
   have hcorr : √(∫ u in S i, f₂ i u) * √(∫ u in S i, row i u) ≤
       √(Ce * (Cr' * Real.pi) * ((1 + N i ^ 2) ^ (s / 2) * Real.exp (-T i))) := by
     rw [← Real.sqrt_mul hf₂0]

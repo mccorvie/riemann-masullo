@@ -64,7 +64,11 @@ private theorem annularDensity_continuous (s : ℝ) :
     exact Continuous.rpow_const (by fun_prop) fun _ ↦ Or.inl (by positivity)
   exact hw.comp hlog
 
-private theorem weightedAnnulus_orderZeroMeasure_eq : (ν(0) : Measure Jₛ) = μJ := by
+/-- The quotient Sobolev measure of order zero is the quotient Tamagawa measure,
+`intervalSobolevMeasure μJ ℓ 0 0 0 = sLocalQuotientTamagawaMeasure F S`: the Sobolev density of
+order zero is one. -/
+theorem intervalSobolevMeasure_zero_eq_sLocalQuotientTamagawaMeasure :
+    (ν(0) : Measure Jₛ) = μJ := by
   have hzero (x : ℝ) : intervalSobolevDensity 0 0 0 x = 1 := by
     simp [annularDensity_eq]
   change (μJ).withDensity (fun q ↦ ENNReal.ofReal (intervalSobolevDensity 0 0 0 (ℓ q))) = μJ
@@ -240,7 +244,7 @@ private theorem weightedAnnularKernel_apply_density
     have hp : 0 ≤ intervalSobolevDensity 0 0 s (ℓ q) := by rw [annularDensity_eq]; positivity
     exact Real.coe_toNNReal _ hp
   have hν : (ν(s) : Measure Jₛ) = (ν(0)).withDensity (fun q ↦ (w q : ℝ≥0∞)) := by
-    rw [weightedAnnulus_orderZeroMeasure_eq]
+    rw [intervalSobolevMeasure_zero_eq_sLocalQuotientTamagawaMeasure]
     rfl
   have hKer (p : Jₛ × Jₛ) : K 0 p / ((w p.2 : ℝ) : ℂ) = K s p := by
     simp only [K, annularDensity_eq 0, zero_div, Real.rpow_zero, Complex.ofReal_one, mul_one, hwReal]
