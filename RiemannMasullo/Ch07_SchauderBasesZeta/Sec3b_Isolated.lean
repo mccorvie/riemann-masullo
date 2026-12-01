@@ -4946,6 +4946,98 @@ end PairStatements
 
 end CrossPrimeLink
 
+/-! ## The polar half of Theorem 7.3.1.6 and the Laurent ratio bounds
+
+ERRATA I230: the printed polar basis claim of Theorem 7.3.1.6(2)–(3) (pp. 345, 349, used on
+p. 361) is, field by field, equivalent to polynomial bounds on the lower-to-leading Laurent
+ratios of `ρ_S` at the repeated primary poles (`polarOrbitalBasesStatement_iff_polarLaurentBounds`,
+from `sLocalPolarOrbital_bases_of_laurent_bounds` and its converse
+`sLocalPolarOrbital_laurent_bounds_of_schauderBasis`). Over `ℚ(ζ₈)` the ratio bounds imply the
+open Gaussian bound `GaussianCrossPrimeBound` (`gaussianCrossPrimeBound_of_polarLaurentBounds`).
+-/
+
+section PolarStatements
+
+open IsDedekindDomain
+
+set_option quotPrecheck false
+
+variable (F : Type*) [Field F] [NumberField F]
+
+local notation "Vℚ" => HeightOneSpectrum (𝓞 ℚ)
+
+/-- Paper: Theorem 7.3.1.6(2)–(3), pp. 345, 349–350 (ERRATA I230).
+The polynomial bounds on the lower-to-leading Laurent ratios of `ρ_S` at repeated primary
+poles, for every saturated stage of `F` with trivial class group, every rational prime with a
+place in it and every norm-one character: the hypothesis `_hcoeff` of
+`sLocalPolarOrbital_bases_of_laurent_bounds`, closed over its arguments. It asserts nothing.
+Reconstruction: The paper does not state the bounds; they are the hypothesis under which the
+project proves the polar half of Theorem 7.3.1.6 (#7336). -/
+def PolarLaurentBounds : Prop :=
+  ∀ (S : Finset (HeightOneSpectrum (𝓞 F))) (p : Vℚ)
+    (ω : PontryaginDual (sIdeleQuotientNorm F S).ker),
+    IsSaturatedPlaceSet S → (sLocalPrimaryPlaces (F := F) S p).Nonempty →
+    Subsingleton (CommRing.Pic ((S : Set (HeightOneSpectrum (𝓞 F))).integer F)) →
+    ∀ χ : PontryaginDual (SIdeleQuotient F S), ∃ d : ℕ, ∃ C : ℝ, 0 < C ∧
+      ∀ (j : SLocalOrbitalIndex (F := F) (S := S) (sLocalPrimaryPlaces (F := F) S p) ω) (s : ℂ),
+        j.val.2 ≠ 0 →
+        j.val.1 = quasiCharacterNormTwist (G := SIdeleQuotient F S) (sIdeleQuotientNorm F S)
+          (isProperMap_sIdeleQuotientNorm F S).continuous
+          ((⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ).comp χ) s →
+        ‖complexResidue (fun z : ℂ ↦ sLocalRhoFactor (quasiCharacterNormTwist
+            (G := SIdeleQuotient F S) (sIdeleQuotientNorm F S)
+            (isProperMap_sIdeleQuotientNorm F S).continuous j.val.1 z) *
+          z ^ ((sLocalRhoPoleOrder j.val.1 : ℤ) - ((j.val.2 : ℕ) : ℤ) - 1)) 0‖ ≤
+        C * (1 + ‖s‖) ^ d *
+          ‖complexResidue (fun z : ℂ ↦ sLocalRhoFactor (quasiCharacterNormTwist
+            (G := SIdeleQuotient F S) (sIdeleQuotientNorm F S)
+            (isProperMap_sIdeleQuotientNorm F S).continuous j.val.1 z) *
+          z ^ ((sLocalRhoPoleOrder j.val.1 : ℤ) - ((0 : ℕ) : ℤ) - 1)) 0‖
+
+/-- Paper: Theorem 7.3.1.6(2)–(3), pp. 345, 349 (ERRATA I230), used on p. 361.
+The polar half of Theorem 7.3.1.6 over `F` in its weakest form: for every saturated stage with
+trivial class group, every rational prime with a place in it, every norm-one character and every
+enumeration, the descended principal-part functionals and some family of vectors form a
+Schauder basis of the primary quotient. It asserts nothing.
+`sLocalPolarOrbital_bases_of_laurent_bounds` gives it, with unconditionality and absoluteness,
+from `PolarLaurentBounds F`.
+Deviation: Only the Schauder basis of the quotient; the paper also claims the dual basis and
+absoluteness, which follow here from the bounds. -/
+def PolarOrbitalBasesStatement : Prop :=
+  ∀ (S : Finset (HeightOneSpectrum (𝓞 F))) (p : Vℚ)
+    (ω : PontryaginDual (sIdeleQuotientNorm F S).ker),
+    IsSaturatedPlaceSet S → (sLocalPrimaryPlaces (F := F) S p).Nonempty →
+    Subsingleton (CommRing.Pic ((S : Set (HeightOneSpectrum (𝓞 F))).integer F)) →
+    ∀ σ : ℕ ≃ SLocalOrbitalIndex (F := F) (S := S) (sLocalPrimaryPlaces (F := F) S p) ω,
+      ∃ (D : SLocalOrbitalIndex (F := F) (S := S) (sLocalPrimaryPlaces (F := F) S p) ω →
+          StrongDual ℂ (SLocalPrimaryOrbitalQuotient (F := F) (S := S) p ω))
+        (ψ : SLocalOrbitalIndex (F := F) (S := S) (sLocalPrimaryPlaces (F := F) S p) ω →
+          SLocalPrimaryOrbitalQuotient (F := F) (S := S) p ω),
+        (∀ j (x : SLocalHomogeneousThetaSpace F S ω),
+          D j ((sLocalPrimaryOrbitalSubmodule (F := F) (S := S) p ω).mkQ x) =
+            sLocalOrbitalPrincipalPart (F := F) (S := S) (T := sLocalPrimaryPlaces (F := F) S p)
+              (ω := ω) j x) ∧
+        IsSchauderBasis (ψ ∘ σ) (D ∘ σ)
+
+/-- Paper: Theorem 7.3.1.6(2)–(3), pp. 345, 349–350 (ERRATA I230).
+The polar basis statement and the Laurent ratio bounds are equivalent, field by field: one
+direction is `sLocalPolarOrbital_bases_of_laurent_bounds`, the other
+`sLocalPolarOrbital_laurent_bounds_of_schauderBasis`, with
+`sLocalOrbitalIndex_enumerable_or_empty` for the empty index set.
+Reconstruction: Both sides are the project's formulations (#7336). -/
+theorem polarOrbitalBasesStatement_iff_polarLaurentBounds :
+    PolarOrbitalBasesStatement F ↔ PolarLaurentBounds F := by
+  refine ⟨fun h S p ω hS hp hPic ↦ ?_, fun h S p ω hS hp hPic σ ↦ ?_⟩
+  · rcases sLocalOrbitalIndex_enumerable_or_empty p ω hS hp hPic with ⟨σ⟩ | ⟨hE, -⟩
+    · obtain ⟨D, ψ, hD, hb⟩ := h S p ω hS hp hPic σ.some
+      exact sLocalPolarOrbital_laurent_bounds_of_schauderBasis p ω hS hp hPic σ.some D ψ hD hb
+    · exact fun χ ↦ ⟨0, 1, one_pos, fun j ↦ (hE.false j).elim⟩
+  · obtain ⟨D, ψ, ev, -, hD, -, -, hb, -⟩ :=
+      sLocalPolarOrbital_bases_of_laurent_bounds p ω hS hp hPic σ (h S p ω hS hp hPic)
+    exact ⟨D, ψ, hD, hb⟩
+
+end PolarStatements
+
 /-! ## The Gaussian bound from the open statement of #7336 over `ℚ(ζ₈)`
 
 The open statement of #7336 over the single field `F₈ = ℚ(ζ₈)`, `ShiftMinimaStatement F₈`, gives

@@ -5535,6 +5535,287 @@ theorem sLocalPolarOrbital_bases_of_laurent_bounds
   exact ⟨D, ψ, fun n ↦ ContinuousLinearMap.applyₗ ℂ (RingHom.id ℂ) (ψ (σ n)),
     fun n ℓ ↦ rfl, hD, hdual.1, hdual.2, hprimal.1, hprimal.2⟩
 
+open Classical in
+/-- Paper: Theorem 7.3.1.6(2)–(3), pp. 345, 349–350 (ERRATA I230), the converse.
+If, for one enumeration `σ`, the principal-part functionals descended to the primary quotient,
+together with a family `ψ`, form a Schauder basis, then the lower-to-leading Laurent ratios of
+`ρ_S` at the repeated primary poles are bounded by a polynomial in the height. This is the
+hypothesis `_hcoeff` of `sLocalPolarOrbital_bases_of_laurent_bounds`, word for word, so the two
+together make the polar basis claim equivalent to the ratio bounds.
+The Fourier jets of one test are bounded uniformly over all indices
+(`sLocalOrbitalFourierJet_lattice_schwartz_valueDecay`), so on the barrelled quotient their
+supremum is a continuous seminorm, and so is the supremum of it over the basis terms, which tend
+to zero. The Fourier-biorthogonal vector at offset zero has polar coordinate `ρ_r` at offset
+`r`, and the polar basis vector at offset `r` has Fourier coordinate `r!/ρ_0`. The polynomial
+growth of the Fourier-biorthogonal vectors (`sLocalFourierOrbital_biorthogonal_growth`) then
+bounds `r! ρ_r/ρ_0`: a large ratio would put a large Fourier coordinate into a basis term.
+Reconstruction: The paper does not state this converse. With
+`sLocalPolarOrbital_bases_of_laurent_bounds` it shows that the reconstructed ratio bound asks
+for no more than the printed polar basis claim (#7336). -/
+theorem sLocalPolarOrbital_laurent_bounds_of_schauderBasis
+    (p : Vℚ) (ω : PontryaginDual J₁)
+    (hS : IsSaturatedPlaceSet S) (hp : (Sₚ(p)).Nonempty) (hPic : PicTrivial)
+    (σ : ℕ ≃ Idx(p, ω))
+    (D : Idx(p, ω) → StrongDual ℂ (Q(p, ω))) (ψ : Idx(p, ω) → Q(p, ω))
+    (hD : ∀ (j : Idx(p, ω)) (x : Θₛ(ω)), D j (π(p, ω) x) =
+      sLocalOrbitalPrincipalPart (F := F) (S := S) (T := Sₚ(p)) (ω := ω) j x)
+    (hb : IsSchauderBasis (ψ ∘ σ) (D ∘ σ)) :
+    ∀ χ : PontryaginDual Jₛ, ∃ d : ℕ, ∃ C : ℝ, 0 < C ∧
+      ∀ (j : Idx(p, ω)) (s : ℂ), j.val.2 ≠ 0 → j.val.1 = chart(χ) s →
+        ‖rhoCoeff(j.val.1, j.val.2)‖ ≤ C * (1 + ‖s‖) ^ d * ‖rhoCoeff(j.val.1, 0)‖ := by
+  classical
+  have hbi (i j : Idx(p, ω)) : D i (ψ j) = if i = j then 1 else 0 := by
+    obtain ⟨m, rfl⟩ := σ.surjective i
+    obtain ⟨n, rfl⟩ := σ.surjective j
+    have h : D (σ m) (ψ (σ n)) = if m = n then 1 else 0 := hb.1 m n
+    rw [h]
+    by_cases hmn : m = n
+    · rw [ite_eq_left hmn, ite_eq_left (congrArg σ hmn)]
+    · rw [ite_eq_right hmn, ite_eq_right (fun he ↦ hmn (σ.injective he))]
+  have hψ (i j : Idx(p, ω)) (x : Θₛ(ω)) (hx : π(p, ω) x = ψ j) :
+      sLocalOrbitalPrincipalPart (F := F) (S := S) (T := Sₚ(p)) (ω := ω) i x =
+        if i = j then 1 else 0 := by
+    rw [← hD i x, hx, hbi]
+  obtain ⟨η, hη, -⟩ := orbitalPolar_family p ω ψ hψ
+  have hR : IsClosed (Rₚ(p, ω) : Set (Θₛ(ω))) :=
+    (sLocalHomogeneousThetaPrincipalValue_isClosedEmbedding
+      (F := F) (S := S) hₚ(p) ω).isClosed_range
+  have hF : IsFrechetTVS (Q(p, ω)) :=
+    isFrechetTVS_quotient (sLocalHomogeneousThetaSpace_frechet ω) _ hR
+  let : BarrelledSpace ℂ (Q(p, ω)) := isFrechetTVS_barrelled hF
+  -- The Fourier jets on the primary quotient, and their supremum.
+  let FJ (i : Idx(p, ω)) : StrongDual ℂ (Q(p, ω)) := (Rₚ(p, ω)).liftQL
+    (sLocalOrbitalFourierJet (F := F) (S := S) (T := Sₚ(p)) (ω := ω) i)
+    (sLocalOrbitalFourierJet_range_le_ker p ω i)
+  have hFJ (i : Idx(p, ω)) (f : ℬₛ) : FJ i (π(p, ω) ((Kₛ(ω)).mkQ f)) =
+      iteratedDeriv i.val.2 (fourierZeta(i.val.1) f) 0 := sLocalOrbitalFourierJet_mk i f
+  have hbdd (y : Q(p, ω)) : BddAbove (range fun i ↦ ‖FJ i y‖) := by
+    obtain ⟨x, rfl⟩ := (Rₚ(p, ω)).mkQ_surjective y
+    obtain ⟨f, rfl⟩ := (Kₛ(ω)).mkQ_surjective x
+    obtain ⟨χ₀, -, hcover⟩ := sLocalOrbitalIndex_enumerable_or_empty_chart ω
+    choose u hu using (sLocalOrbitalIndex_enumerable_or_empty_uniformizer (F := F) (S := S))
+    choose t ht using fun v : S ↦ (existsUnique_sLocalOrbitalPhase χ₀ v (u v) (hu v)).exists
+    choose C hC hdec using fun (v : S) (hv : v.val ∈ Sₚ(p)) (k : ℕ) ↦
+      sLocalOrbitalFourierJet_lattice_schwartz_valueDecay p χ₀ v (u v) (t v) hS hp hPic hv
+        (hu v) (ht v) f k 0
+    let c (v : S) (k : ℕ) : ℝ := if hv : v.val ∈ Sₚ(p) then C v hv k else 0
+    have hc (v : S) (k : ℕ) : 0 ≤ c v k := by
+      dsimp only [c]
+      split_ifs with h
+      exacts [(hC v h k).le, le_rfl]
+    refine ⟨∑ v : S, ∑ k ∈ Finset.range (Fintype.card S), c v k, ?_⟩
+    rintro _ ⟨i, rfl⟩
+    obtain ⟨v, hv⟩ := Finset.card_pos.mp (lt_of_le_of_lt (Nat.zero_le _) i.property.2)
+    obtain ⟨hpole, hvp⟩ := Finset.mem_filter.mp hv
+    obtain ⟨s, hs⟩ := hcover i.val.1 i.property.1
+    obtain ⟨n, hn⟩ := (existsUnique_sLocalOrbitalLatticeIndex χ₀ v (u v) (hu v) (t v) (ht v)
+      i.val.1 ⟨s, hs.symm⟩ hpole).exists
+    have hk : i.val.2 < Fintype.card S := i.property.2.trans_le (Finset.card_le_univ _)
+    have he := hdec v hvp i.val.2 n
+    rw [← hn, ite_eq_left ⟨hpole, i.property.2⟩, pow_zero, div_one] at he
+    dsimp only
+    rw [hFJ]
+    refine he.trans ?_
+    calc C v hvp i.val.2 = c v i.val.2 := by simp only [c, dite_eq_left hvp]
+      _ ≤ ∑ k ∈ Finset.range (Fintype.card S), c v k :=
+        Finset.single_le_sum (fun k _ ↦ hc v k) (Finset.mem_range.mpr hk)
+      _ ≤ ∑ w : S, ∑ k ∈ Finset.range (Fintype.card S), c w k :=
+        Finset.single_le_sum (f := fun w : S ↦ ∑ k ∈ Finset.range (Fintype.card S), c w k)
+          (fun w _ ↦ Finset.sum_nonneg fun k _ ↦ hc w k) (Finset.mem_univ v)
+  let qF : Seminorm ℂ (Q(p, ω)) := ⨆ i, (normSeminorm ℂ ℂ).comp (FJ i).toLinearMap
+  have hqFb : BddAbove (range fun i ↦ (normSeminorm ℂ ℂ).comp (FJ i).toLinearMap) :=
+    Seminorm.bddAbove_range_iff.mpr fun y ↦ by simpa using hbdd y
+  have hqF : Continuous qF := by
+    have h := Seminorm.continuous_iSup _
+      (fun i ↦ (continuous_norm.comp (FJ i).continuous : Continuous fun y ↦ ‖FJ i y‖)) hqFb
+    rwa [← Seminorm.coe_iSup_eq hqFb] at h
+  have hqF_ge (i : Idx(p, ω)) (y : Q(p, ω)) : ‖FJ i y‖ ≤ qF y := by
+    rw [Seminorm.iSup_apply hqFb]
+    exact le_ciSup (f := fun i ↦ ((normSeminorm ℂ ℂ).comp (FJ i).toLinearMap) y)
+      (by simpa using hbdd y) i
+  -- The basis terms tend to zero, so their `qF`-sizes are bounded.
+  have hterm (y : Q(p, ω)) : Tendsto (fun n ↦ D (σ n) y • ψ (σ n)) atTop (𝓝 0) := by
+    have h := hb.2 y
+    rw [HasSum, SummationFilter.conditional_filter_eq_map_range, tendsto_map'_iff] at h
+    have h2 := (h.comp (tendsto_add_atTop_nat 1)).sub h
+    rw [sub_self] at h2
+    refine h2.congr fun n ↦ ?_
+    simp [Function.comp_def, Finset.sum_range_succ]
+  let T (j : Idx(p, ω)) : Q(p, ω) →L[ℂ] Q(p, ω) := (D j).smulRight (ψ j)
+  have hT (j : Idx(p, ω)) (y : Q(p, ω)) : T j y = D j y • ψ j := rfl
+  let q₂ : Seminorm ℂ (Q(p, ω)) := ⨆ j, qF.comp (T j).toLinearMap
+  have hq₂b' (y : Q(p, ω)) : BddAbove (range fun j ↦ (qF.comp (T j).toLinearMap) y) := by
+    obtain ⟨B, hB⟩ := ((hqF.tendsto 0).comp (hterm y)).bddAbove_range
+    refine ⟨B, ?_⟩
+    rintro _ ⟨j, rfl⟩
+    obtain ⟨n, rfl⟩ := σ.surjective j
+    exact hB ⟨n, rfl⟩
+  have hq₂b : BddAbove (range fun j ↦ qF.comp (T j).toLinearMap) :=
+    Seminorm.bddAbove_range_iff.mpr hq₂b'
+  have hq₂ : Continuous q₂ := by
+    have h := Seminorm.continuous_iSup _
+      (fun j ↦ (hqF.comp (T j).continuous : Continuous fun y ↦ qF (T j y))) hq₂b
+    rwa [← Seminorm.coe_iSup_eq hq₂b] at h
+  have hq₂_ge (j : Idx(p, ω)) (y : Q(p, ω)) : qF (D j y • ψ j) ≤ q₂ y := by
+    rw [Seminorm.iSup_apply hq₂b]
+    exact le_ciSup (hq₂b' y) j
+  -- The two coordinate identities on one block.
+  have hDη (j : Idx(p, ω)) (j0 : Idx(p, ω)) (h0 : j0.val = (j.val.1, 0)) :
+      D j (η j0) = rhoCoeff(j.val.1, j.val.2) := by
+    obtain ⟨x, hx⟩ := (Rₚ(p, ω)).mkQ_surjective (η j0)
+    obtain ⟨f, rfl⟩ := (Kₛ(ω)).mkQ_surjective x
+    rw [← hx, hD, orbitalPolar_row j f, Finset.sum_eq_single j.val.2]
+    · have h := hη j0 j0 ((Kₛ(ω)).mkQ f) hx
+      rw [ite_eq_left rfl] at h
+      have h' : iteratedDeriv 0 (fourierZeta(j.val.1) f) 0 = 1 := by
+        have e := sLocalOrbitalFourierJet_mk j0 f
+        rw [h0] at e
+        exact e.symm.trans h
+      rw [Nat.sub_self, h']
+      simp
+    · intro k hk hkr
+      have hkr' : k < j.val.2 := lt_of_le_of_ne (Nat.lt_succ_iff.mp (Finset.mem_range.mp hk)) hkr
+      have hlt : j.val.2 - k < sLocalFinitePoleMultiplicity (Sₚ(p)) j.val.1 :=
+        lt_of_le_of_lt (Nat.sub_le _ _) j.property.2
+      let i : Idx(p, ω) := ⟨(j.val.1, j.val.2 - k), j.property.1, hlt⟩
+      have h := hη i j0 ((Kₛ(ω)).mkQ f) hx
+      have hij : i ≠ j0 := by
+        intro he
+        have := congrArg (fun a : Idx(p, ω) ↦ a.val.2) he
+        simp only [i, h0] at this
+        omega
+      rw [ite_eq_right hij] at h
+      have h' : iteratedDeriv (j.val.2 - k) (fourierZeta(j.val.1) f) 0 = 0 :=
+        (sLocalOrbitalFourierJet_mk i f).symm.trans h
+      rw [h', zero_div, mul_zero]
+    · intro h
+      exact absurd (Finset.self_mem_range_succ _) h
+  have hFψ (j : Idx(p, ω)) :
+      FJ j (ψ j) * rhoCoeff(j.val.1, 0) = (j.val.2.factorial : ℂ) := by
+    obtain ⟨x, hx⟩ := (Rₚ(p, ω)).mkQ_surjective (ψ j)
+    obtain ⟨f, rfl⟩ := (Kₛ(ω)).mkQ_surjective x
+    let g (k : ℕ) := iteratedDeriv k (fourierZeta(j.val.1) f) 0 / (k.factorial : ℂ)
+    let a (k : ℕ) := rhoCoeff(j.val.1, k)
+    have ha0 : a 0 ≠ 0 := (orbitalPolar_leading j 0).1
+    have hrow (i : ℕ) (hi : i ≤ j.val.2) :
+        ∑ k ∈ Finset.range (i + 1), a k * g (i - k) = if i = j.val.2 then 1 else 0 := by
+      have hlt : i < sLocalFinitePoleMultiplicity (Sₚ(p)) j.val.1 := lt_of_le_of_lt hi j.property.2
+      let ji : Idx(p, ω) := ⟨(j.val.1, i), j.property.1, hlt⟩
+      have h := (orbitalPolar_row ji f).symm.trans (hψ ji j _ hx)
+      have hiff : ji = j ↔ i = j.val.2 :=
+        ⟨fun he ↦ congrArg (fun a : Idx(p, ω) ↦ a.val.2) he, fun he ↦ Subtype.ext (Prod.ext rfl he)⟩
+      rw [if_congr hiff rfl rfl] at h
+      exact h
+    have hzero := finiteBlock_convolution_injective a g (fun _ ↦ 0) j.val.2 ha0 (fun i hi ↦ by
+      rw [hrow i hi.le, ite_eq_right hi.ne]
+      simp)
+    have hr := hrow j.val.2 le_rfl
+    have hs0 : ∑ k ∈ Finset.range j.val.2, a (k + 1) * g (j.val.2 - (k + 1)) = 0 :=
+      Finset.sum_eq_zero fun k hk ↦ by
+        rw [hzero _ (by have := Finset.mem_range.mp hk; omega), mul_zero]
+    rw [ite_eq_left rfl, Finset.sum_range_succ', hs0, zero_add, Nat.sub_zero] at hr
+    rw [← hx, hFJ]
+    have hfac : (j.val.2.factorial : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero _)
+    dsimp only [g, a] at hr
+    field_simp at hr
+    linear_combination hr
+  -- Choose the lattice data of `χ`.
+  intro χ
+  by_cases hω : ω = restrict₁(χ)
+  case neg =>
+    refine ⟨0, 1, one_pos, fun j s _ hs ↦ (hω ?_).elim⟩
+    have he := @orbitalPolar_chart_restriction (SIdeleQuotient F S) _ _ _ (sIdeleQuotientNorm F S)
+      (isProperMap_sIdeleQuotientNorm F S).continuous χ s ω
+    rw [show chart(χ) s = j.val.1 from hs.symm] at he
+    exact he j.property.1
+  have hinj : Injective (chart(χ)) := by
+    intro s₁ s₂ he
+    obtain ⟨τ, hτ⟩ := sIdeleQuotientNorm_exists_section F S
+    let P := quasiCharacterNormTwist (MonoidHom.id ℝ≥0ˣ) continuous_id 1 s₁
+    have hs₁ (r : ℝ≥0ˣ) : P r = ((r.val : ℝ) : ℂ) ^ s₁ := one_mul _
+    apply (existsUnique_complexPower P).unique hs₁
+    intro r
+    have h := DFunLike.congr_fun he (τ r)
+    change (χ (τ r) : ℂ) * (((mₛ (τ r) : ℝ≥0) : ℝ) : ℂ) ^ s₁ =
+      (χ (τ r) : ℂ) * (((mₛ (τ r) : ℝ≥0) : ℝ) : ℂ) ^ s₂ at h
+    rw [hτ r] at h
+    exact (hs₁ r).trans (mul_left_cancel₀ (Circle.coe_ne_zero _) h)
+  choose u hu using (sLocalOrbitalIndex_enumerable_or_empty_uniformizer (F := F) (S := S))
+  choose t ht using fun v : S ↦ (existsUnique_sLocalOrbitalPhase χ v (u v) (hu v)).exists
+  choose e Cg hCg hgrowth using fun (v : S) (hv : v.val ∈ Sₚ(p)) ↦
+    sLocalFourierOrbital_biorthogonal_growth p χ ω v (u v) (t v) hS hp hPic hω hv (hu v) (ht v)
+      η hη q₂ hq₂
+  let dv (v : S) : ℕ := if hv : v.val ∈ Sₚ(p) then e v hv else 0
+  let d := Finset.univ.sup dv
+  let K (v : S) : ℝ := 1 + (1 + |t v|) / period(v)
+  have hper (v : S) : 0 < period(v) := div_pos (by positivity) (Real.log_pos (by
+    exact_mod_cast HeightOneSpectrum.one_lt_absNorm v.val))
+  have hK (v : S) : 1 ≤ K v := le_add_of_nonneg_right (div_nonneg (by positivity) (hper v).le)
+  let Cv (v : S) : ℝ := if hv : v.val ∈ Sₚ(p) then Cg v hv * K v ^ d else 0
+  have hCv (v : S) : 0 ≤ Cv v := by
+    dsimp only [Cv]
+    split_ifs with h
+    exacts [mul_nonneg (hCg v h).le (pow_nonneg (zero_le_one.trans (hK v)) _), le_rfl]
+  refine ⟨d, 1 + ∑ v, Cv v, add_pos_of_pos_of_nonneg one_pos (Finset.sum_nonneg fun v _ ↦ hCv v),
+    fun j s _ hs ↦ ?_⟩
+  obtain ⟨v, hv⟩ := Finset.card_pos.mp (lt_of_le_of_lt (Nat.zero_le _) j.property.2)
+  obtain ⟨hpole, hvp⟩ := Finset.mem_filter.mp hv
+  obtain ⟨n, hn⟩ := (existsUnique_sLocalOrbitalLatticeIndex χ v (u v) (hu v) (t v) (ht v)
+    j.val.1 ⟨s, hs⟩ hpole).exists
+  have hsn : s = ((((n : ℝ) * period(v) - t v : ℝ) : ℂ) * Complex.I) := hinj (hs.symm.trans hn)
+  have hm0 : 0 < sLocalFinitePoleMultiplicity (Sₚ(p)) j.val.1 :=
+    lt_of_le_of_lt (Nat.zero_le _) j.property.2
+  let j0 : Idx(p, ω) := ⟨(j.val.1, 0), j.property.1, hm0⟩
+  -- The key inequality `‖ρ_r‖ r! ≤ q₂(η_{j0}) ‖ρ_0‖`.
+  have hkey : ‖rhoCoeff(j.val.1, j.val.2)‖ * (j.val.2.factorial : ℝ) ≤
+      q₂ (η j0) * ‖rhoCoeff(j.val.1, 0)‖ := by
+    have h1 := (hqF_ge j (D j (η j0) • ψ j)).trans (hq₂_ge j (η j0))
+    rw [map_smul, smul_eq_mul, hDη j j0 rfl, norm_mul] at h1
+    have hF : ‖FJ j (ψ j)‖ * ‖rhoCoeff(j.val.1, 0)‖ = (j.val.2.factorial : ℝ) := by
+      rw [← norm_mul, hFψ j, Complex.norm_natCast]
+    calc ‖rhoCoeff(j.val.1, j.val.2)‖ * (j.val.2.factorial : ℝ) =
+          ‖rhoCoeff(j.val.1, j.val.2)‖ * ‖FJ j (ψ j)‖ * ‖rhoCoeff(j.val.1, 0)‖ := by
+          rw [mul_assoc, hF]
+      _ ≤ q₂ (η j0) * ‖rhoCoeff(j.val.1, 0)‖ := mul_le_mul_of_nonneg_right h1 (norm_nonneg _)
+  have hgr := hgrowth v hvp n j0 hn hpole
+  -- The height of the lattice index against the coordinate `s`.
+  have hns : 1 + |(n : ℝ)| ≤ K v * (1 + ‖s‖) := by
+    have hnorm : ‖s‖ = |(n : ℝ) * period(v) - t v| := by
+      rw [hsn, norm_mul, Complex.norm_I, mul_one, Complex.norm_real, Real.norm_eq_abs]
+    have h1 : |(n : ℝ)| * period(v) ≤ ‖s‖ + |t v| := by
+      rw [hnorm, ← abs_of_pos (hper v), ← abs_mul, abs_of_pos (hper v)]
+      have := abs_sub_abs_le_abs_sub ((n : ℝ) * period(v)) (t v)
+      linarith
+    have hP := hper v
+    have hfrac : (1 + |t v|) / period(v) * period(v) = 1 + |t v| := div_mul_cancel₀ _ hP.ne'
+    have hs0 := norm_nonneg s
+    have ht0 := abs_nonneg (t v)
+    rw [← mul_le_mul_iff_of_pos_right hP]
+    dsimp only [K]
+    nlinarith [mul_nonneg hs0 ht0, mul_nonneg hs0 hP.le]
+  have hed : e v hvp ≤ d := by
+    have : dv v = e v hvp := by simp only [dv, dite_eq_left hvp]
+    exact this ▸ Finset.le_sup (f := dv) (Finset.mem_univ v)
+  have hbase : 1 ≤ K v * (1 + ‖s‖) :=
+    one_le_mul_of_one_le_of_one_le (hK v) (le_add_of_nonneg_right (norm_nonneg _))
+  have hfac : (1 : ℝ) ≤ j.val.2.factorial := by exact_mod_cast Nat.factorial_pos _
+  have hgr' : q₂ (η j0) ≤ Cv v * (1 + ‖s‖) ^ d := by
+    refine hgr.trans ?_
+    calc Cg v hvp * (1 + |(n : ℝ)|) ^ e v hvp ≤ Cg v hvp * (K v * (1 + ‖s‖)) ^ e v hvp :=
+          mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (by positivity) hns _) (hCg v hvp).le
+      _ ≤ Cg v hvp * (K v * (1 + ‖s‖)) ^ d :=
+          mul_le_mul_of_nonneg_left (pow_le_pow_right₀ hbase hed) (hCg v hvp).le
+      _ = Cv v * (1 + ‖s‖) ^ d := by simp only [Cv, dite_eq_left hvp, mul_pow, mul_assoc]
+  have hsum : Cv v ≤ 1 + ∑ w, Cv w :=
+    (Finset.single_le_sum (fun w _ ↦ hCv w) (Finset.mem_univ v)).trans (le_add_of_nonneg_left zero_le_one)
+  calc ‖rhoCoeff(j.val.1, j.val.2)‖ ≤ ‖rhoCoeff(j.val.1, j.val.2)‖ * (j.val.2.factorial : ℝ) :=
+        le_mul_of_one_le_right (norm_nonneg _) hfac
+    _ ≤ q₂ (η j0) * ‖rhoCoeff(j.val.1, 0)‖ := hkey
+    _ ≤ (Cv v * (1 + ‖s‖) ^ d) * ‖rhoCoeff(j.val.1, 0)‖ :=
+        mul_le_mul_of_nonneg_right hgr' (norm_nonneg _)
+    _ ≤ (1 + ∑ w, Cv w) * (1 + ‖s‖) ^ d * ‖rhoCoeff(j.val.1, 0)‖ :=
+        mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right hsum (by positivity)) (norm_nonneg _)
+
 end PolarLaurentBases
 
 -- TODO(paper-gap): The proof of Theorem 7.3.1.6 alternates between 1+s and 1-s in
