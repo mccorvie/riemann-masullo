@@ -12,9 +12,10 @@ Masullo §12.3 and Theorem 12.5.1.1 ask for a signed trace comparison after chan
 | [Moving the sieve endpoint](AdaptiveEndpoint.md) | When the primitive has nonzero upper moment, the tail grows on every admissible single-endpoint path as the translation tends to infinity, including paths approaching either limiting ratio. |
 | [Gamma-averaged tail](GammaTail.md) | On compact Gamma-averaged tests of increasing support the same term can grow. This distinguishes the arithmetic completion from the narrow spectral loss for the original test. |
 | [Recovering the original zero rows](TranslationRecovery.md) | At fixed $Y$, the bilateral transform of the full translation orbit recovers each original zero value, including at multiple zeros. The inversion uses unmeasured translations and can amplify errors without bound as $Y$ grows. |
+| [Recovery on the measured window](WindowRecovery.md) | Measurements at finitely many translations in any fixed interval $[0,L]$ recover successive Mellin values as $Y$ grows. Any inverse recovering a fixed zero row for every compact probe amplifies errors faster than every power of $\log Y$ in the normalized physical-window supremum norm. |
 | [Cost of taking absolute values](UnsignedSize.md) | The two flat unsigned norms grow at the same logarithmic rate on the primorial family. |
 
-The complete coprime column carries a zeta factor. It vanishes on every spectral zero row, including all multiplicities. The original detector has nonzero values on those rows. Full-orbit inversion recovers them at fixed $Y$. A pointwise bound on the available measurement window still needs a signed transfer estimate. The [first-prime moment criterion](https://github.com/mccorvie/riemann-masullo/pull/7931) specifies one sufficient lower bound on the original detector. Establishing that bound at unbounded Laplace parameters remains open.
+The complete coprime column carries a zeta factor. It vanishes on every spectral zero row, including all multiplicities. The original detector has nonzero values on those rows. The bounded-window filter recovers each original row in iterated limits. A bound for the growing translated detector still requires quantitative control as the output height and translation increase. The [first-prime moment criterion](https://github.com/mccorvie/riemann-masullo/pull/7931) specifies one sufficient lower bound on the original detector. Establishing that bound at unbounded Laplace parameters remains open.
 
 ## Reproduction
 
@@ -25,6 +26,7 @@ python check_seam.py
 python check_signed_local.py
 python check_first_power.py
 python check_buchstab.py
+python check_window_recovery.py
 ```
 
 The direct polar-row test uses two laws and includes an incomplete sieve with nonzero residual. The real-place check compares the two-dimensional cosine integral with its sine-integral evaluation on both log half-lines. The first-power test compares the original coprime integer sum with an independently enumerated prime-pair sum. The Buchstab check integrates its delay equation by the method of steps at two resolutions and bounds the omitted series analytically. For $\lambda=1/2$ it gives $-0.402405773231$ for the coefficient $\sum_{m\ge1}\omega'(m+\lambda)$. The sign for every fixed $0<\lambda<1$ follows from the proof.
