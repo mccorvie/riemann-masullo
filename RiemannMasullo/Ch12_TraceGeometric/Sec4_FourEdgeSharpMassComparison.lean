@@ -2,6 +2,7 @@ module
 
 public import RiemannMasullo.Ch12_TraceGeometric.Sec4_IntrinsicPhaseUnregularized
 public import RiemannMasullo.Ch12_TraceGeometric.Sec4_CenteredSharpOrbitalRow
+import RiemannMasullo.Ch12_TraceGeometric.Sec4_FourEdgeHolderEnvelope
 import RiemannMasullo.Ch12_TraceGeometric.Sec4_CenteredLogRampFourier
 import RiemannMasullo.Ch12_TraceGeometric.Sec4_OrbitUnfolding
 import RiemannMasullo.Ch12_TraceGeometric.Sec4_PrimalPeriodizationPhase
@@ -199,5 +200,35 @@ theorem exists_sLocal_sharpBandPhaseTrace_eq_fourEdgeSharpMass_of_timeEnvelope
     exact hAssembled
   simpa only [mul_div_cancel₀ _ (fourEdgeComparison_volume_ne_zero (F := F) (S := S))] using
     hNormalized.mul_left volS
+
+/-- For a homogeneous source, the trace of the observed sharp band is the
+convergent four-edge orbital sum divided by the norm-one Tamagawa mass. -/
+theorem exists_sLocal_sharpBandPhaseTrace_eq_fourEdgeSharpMass
+    (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S))
+    (χ : PontryaginDual Jₛ) (hχ : ∀ r : ℝ≥0ˣ, χ (QuotientGroup.mk (τ r)) = 1)
+    (f : BruhatCompactSupport Iₛ) (Φ : Jₛ → ℂ)
+    (hLift : ∀ g : Iₛ, HasSum (fun γ : Hₛ ↦ f.val (γ.val * g)) (Φ (QuotientGroup.mk g)))
+    (hType : ∀ (k : J₁) (q : Jₛ), Φ (k.val * q) = star (χ k.val : ℂ) * Φ q)
+    (h : 𝓢(ℝ, ℂ))
+    (hRadial : ∀ x : ℝ,
+      (∫ k : J₁, (χ k.val : ℂ) * Φ (k.val * QuotientGroup.mk (τ (expUnit x))) ∂η) =
+        volS * h x) :
+    ∃ (C U V : FlatOp),
+      (∀ v : FlatL2, (C v : ℝ → ℂ) =ᵐ[volume] fun x ↦ ∫ y, h (x - y) * v y) ∧
+      U.adjoint = V ∧ U * V = 1 ∧ V * U = 1 ∧
+      (∀ v : FlatL2, (F₂ (U v) : ℝ → ℂ) =ᵐ[volume]
+        fun x ↦ star (Phase(χ) x) * F₂ v x) ∧
+      ∀ a b : ℝ, a ≤ b → ∀ c d : ℝ, c ≤ d →
+        let B := l2IndicatorMultiplier volume (Ico a b) measurableSet_Ico
+        let P := l2IndicatorMultiplier volume (Icc c d) measurableSet_Icc
+        ∃ Z : nuclearEndomorphisms FlatL2,
+          Z.val = P * C * V * B * U ∧
+          HasSum (fun γ : Hₛ ↦ fourMass(f,γ,a,b,c,d)) (volS * hilbertTrace Z) := by
+  obtain ⟨C, U, V, hC, hAdj, hUV, hVU, hU, hBand⟩ :=
+    exists_sLocal_sharpBandPhaseTrace_eq_fourEdgeSharpMass_of_timeEnvelope τ hτ χ hχ f Φ
+      hLift hType h hRadial
+  refine ⟨C, U, V, hC, hAdj, hUV, hVU, hU, ?_⟩
+  intro a b hab c d hcd
+  exact hBand a b hab c d hcd (sLocal_sharpBand_timeEnvelope f a b c d)
 
 end RiemannMasullo
