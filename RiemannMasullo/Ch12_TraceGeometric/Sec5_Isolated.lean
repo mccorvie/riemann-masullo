@@ -13655,4 +13655,179 @@ theorem hasSum_asymmetricStripConvolution_trace
 
 end AsymmetricStripTrace
 
+section RightEdgeTrace
+
+set_option quotPrecheck false
+
+open Filter Function InnerProductSpace MeasureTheory NumberField Set
+open scoped ENNReal NNReal InnerProductSpace NumberField.AdeleRing
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1 instSpectralQuotientPolynormableSec3
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "C" => IdeleClassGroup (𝓞 F) F
+local notation "C₁" => (ideleClassNorm F).ker
+local notation "Q(" a "," hI "," hs ")" => spectralSobolevQuotient F a hI hs
+local notation "shift(" x "," y ")" => ((x : ℝ) : ℂ) + ((y : ℝ) : ℂ) * Complex.I
+local notation "order(" χ "," a "," z ")" =>
+  meromorphicOrderAt (continuedCompletedHeckeL (F := F) (χ (z).1))
+    shift(a + (z).2.1,(z).2.2)
+local notation "M(" φ "," χ "," z ")" =>
+  modulatedFourierMellin (continuousIdeleClassNorm F) univ
+    ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩
+    (ideleClassTamagawaMeasure F) (φ : BruhatCompactSupport C).val
+    (ideleClassNormTwist (F := F) (χ (z).1) shift((z).2.1,(z).2.2))
+
+set_option maxHeartbeats 3200000 in
+private theorem hasSum_asymmetricStripConvolution_trace_physical (a l r : ℝ)
+    (hI : l ≤ r) {s : ℝ} (hs : 0 ≤ s)
+    (χ : PontryaginDual C₁ → PontryaginDual C) (hχ : IsSpectralBasepointChoice χ)
+    (φ : BruhatCompactSupport C) :
+    ∃ hN : IsNuclearOperator (spectralConvolution (F := F) a hI hs φ),
+      HasSum (fun z : PontryaginDual C₁ × ℝ × ℝ ↦
+        if 0 < order(χ,a,z) then
+          let n := (order(χ,a,z)).untop₀.toNat
+          (if z.2.1 ∈ Ioo l r then (n : ℂ)
+            else if z.2.1 = l ∨ z.2.1 = r then spectralBoundaryMultiplicity s n else 0) * M(φ,χ,z)
+        else 0) (hilbertTrace (H := Q(a,hI,hs)) ⟨_, hN⟩) := by
+  classical
+  let c := (l + r) / 2
+  let d := (r - l) / 2
+  have hd : 0 ≤ d := by dsimp [d]; linarith
+  have hl : c + (-d) = l := by dsimp [c, d]; ring
+  have hr : c + d = r := by dsimp [c, d]; ring
+  let P := PontryaginDual C₁ × ℝ × ℝ
+  let e : P ≃ P :=
+    { toFun := fun z ↦ (z.1, c + z.2.1, z.2.2)
+      invFun := fun z ↦ (z.1, z.2.1 - c, z.2.2)
+      left_inv := by rintro ⟨ω, u, v⟩; simp [add_sub_cancel_left]
+      right_inv := by rintro ⟨ω, u, v⟩; simp [add_comm c, sub_add_cancel] }
+  let A : Set P := {z | z.2.1 ∈ Icc (-d) d ∧ 0 < order(χ,a+c,z)}
+  let t (z : P) : ℂ := (spectralStripMultiplicity d s z.2.1
+    (order(χ,a+c,z)).untop₀.toNat : ℂ) *
+    modulatedFourierMellin (continuousIdeleClassNorm F) univ
+      ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩
+      (ideleClassTamagawaMeasure F) φ.val
+      (ideleClassNormTwist (F := F) (χ z.1) ((c : ℂ) + shift(z.2.1,z.2.2)))
+  let hd' : c + (-d) ≤ c + d := by linarith
+  obtain ⟨hN, _, ht⟩ := hasSum_asymmetricStripConvolution_trace (F := F) a c hd hs χ hχ φ
+  change HasSum (fun z : A ↦ t z.val) (hilbertTrace (H := Q(a,hd',hs)) ⟨_, hN⟩) at ht
+  have hv := (hasSum_subtype_iff_indicator (s := A) (f := t)).mp ht
+  let f (z : P) : ℂ :=
+    if 0 < order(χ,a,z) then
+      let n := (order(χ,a,z)).untop₀.toNat
+      (if z.2.1 ∈ Ioo l r then (n : ℂ)
+        else if z.2.1 = l ∨ z.2.1 = r then spectralBoundaryMultiplicity s n else 0) * M(φ,χ,z)
+    else 0
+  have he (z : P) : A.indicator t z = f (e z) := by
+    have ho : order(χ,a,e z) = order(χ,a+c,z) := by
+      change meromorphicOrderAt _ shift(a + (c + z.2.1),z.2.2) =
+        meromorphicOrderAt _ shift(a + c + z.2.1,z.2.2)
+      rw [add_assoc]
+    have hM : M(φ,χ,e z) =
+        modulatedFourierMellin (continuousIdeleClassNorm F) univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩
+          (ideleClassTamagawaMeasure F) φ.val
+          (ideleClassNormTwist (F := F) (χ z.1) ((c : ℂ) + shift(z.2.1,z.2.2))) := by
+      dsimp [e]
+      rw [Complex.ofReal_add]
+      congr 2
+      ring
+    have hIn : (e z).2.1 ∈ Ioo l r ↔ z.2.1 ∈ Ioo (-d) d := by
+      change l < c + z.2.1 ∧ c + z.2.1 < r ↔ -d < z.2.1 ∧ z.2.1 < d
+      rw [← hl, ← hr, add_lt_add_iff_left, add_lt_add_iff_left]
+    have hBd : ((e z).2.1 = l ∨ (e z).2.1 = r) ↔ z.2.1 = -d ∨ z.2.1 = d := by
+      change c + z.2.1 = l ∨ c + z.2.1 = r ↔ z.2.1 = -d ∨ z.2.1 = d
+      rw [← hl, ← hr, add_right_inj, add_right_inj]
+    by_cases hz : 0 < order(χ,a+c,z)
+    · by_cases hi : z.2.1 ∈ Icc (-d) d
+      · have hm : z ∈ A := ⟨hi, hz⟩
+        rw [Set.indicator_of_mem hm]
+        unfold f t
+        simp only [ho, ite_eq_left hz, hIn, hBd, hM, spectralStripMultiplicity, Set.mem_Ioo]
+        split_ifs <;> simp
+      · rw [Set.indicator_of_notMem (show z ∉ A from fun h ↦ hi h.1)]
+        unfold f
+        have hni : ¬z.2.1 ∈ Ioo (-d) d := fun hh ↦ hi (Ioo_subset_Icc_self hh)
+        have hnb : ¬(z.2.1 = -d ∨ z.2.1 = d) := by
+          intro hh
+          apply hi
+          rcases hh with hh | hh
+          · exact ⟨hh.ge, hh.le.trans (neg_le_self hd)⟩
+          · exact ⟨(neg_le_self hd).trans hh.ge, hh.le⟩
+        simp only [ho, ite_eq_left hz, hIn, hBd, ite_eq_right hni, ite_eq_right hnb, zero_mul]
+    · rw [Set.indicator_of_notMem (show z ∉ A from fun h ↦ hz h.2)]
+      simp only [f, ho, ite_eq_right hz]
+  have huv : HasSum f (hilbertTrace (H := Q(a,hd',hs)) ⟨_, hN⟩) := by
+    have heq : A.indicator t = f ∘ e := funext he
+    rw [heq] at hv
+    exact e.hasSum_iff.mp hv
+  have hfull (l' r' : ℝ) (h' : l' ≤ r') (hl' : l' = c + (-d)) (hr' : r' = c + d) :
+      ∃ hN : IsNuclearOperator (spectralConvolution (F := F) a h' hs φ),
+        HasSum f (hilbertTrace (H := Q(a,h',hs)) ⟨_, hN⟩) := by
+    subst l'
+    subst r'
+    exact ⟨hN, huv⟩
+  exact hfull l r hI hl.symm hr.symm
+
+
+private theorem rightEdgeShellCoefficient (l b c x s : ℝ) (N : ℕ) (hl : l < b) (hb : b < c) :
+    (if x ∈ Ioo l c then (N : ℂ)
+      else if x = l ∨ x = c then (spectralBoundaryMultiplicity s N : ℂ) else 0) -
+    (if x ∈ Ioo l b then (N : ℂ)
+      else if x = l ∨ x = b then (spectralBoundaryMultiplicity s N : ℂ) else 0) =
+    if x = b then (N : ℂ) - (spectralBoundaryMultiplicity s N : ℂ)
+    else if x ∈ Ioo b c then (N : ℂ)
+    else if x = c then (spectralBoundaryMultiplicity s N : ℂ) else 0 := by
+  rcases lt_trichotomy x l with hxl | rfl | hlx
+  · have hxb := hxl.trans hl
+    have hxc := hxb.trans hb
+    simp [Set.mem_Ioo, not_lt_of_ge hxl.le, not_lt_of_ge hxb.le, hxl.ne, hxb.ne, hxc.ne]
+  · simp [Set.mem_Ioo, hl.ne, (hl.trans hb).ne, not_lt_of_ge hl.le]
+  rcases lt_trichotomy x b with hxb | rfl | hbx
+  · have hxc := hxb.trans hb
+    simp [Set.mem_Ioo, hlx, hxb, hxc, hxb.ne, hxc.ne, not_lt_of_ge hxb.le]
+  · simp [Set.mem_Ioo, hl, hb, hl.ne']
+  rcases lt_trichotomy x c with hxc | rfl | hcx
+  · simp [Set.mem_Ioo, hlx, hbx, hxc, not_lt_of_ge hbx.le, hlx.ne', hbx.ne']
+  · simp [Set.mem_Ioo, (hl.trans hb).ne', hb.ne', not_lt_of_ge hb.le]
+  · simp [Set.mem_Ioo, not_lt_of_ge hbx.le, not_lt_of_ge hcx.le, hlx.ne', hbx.ne', hcx.ne']
+
+set_option maxHeartbeats 1500000 in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. With the left endpoint fixed, widening the
+right endpoint gives the trace of the intervening right shell. At the narrow
+endpoint it contributes the newly admitted jets; at the wide endpoint it
+contributes the boundary jets allowed by the Sobolev order. -/
+theorem hasSum_asymmetricStripConvolution_rightEdgeTraceDifference (a l b c : ℝ)
+    (hl : l < b) (hb : b < c) {s : ℝ} (hs : 0 ≤ s)
+    (χ : PontryaginDual C₁ → PontryaginDual C) (hχ : IsSpectralBasepointChoice χ)
+    (φ : BruhatCompactSupport C) :
+    let hN : l ≤ b := hl.le
+    let hW : l ≤ c := (hl.trans hb).le
+    ∃ (hNW : IsNuclearOperator (spectralConvolution (F := F) a hW hs φ))
+      (hNN : IsNuclearOperator (spectralConvolution (F := F) a hN hs φ)),
+      HasSum (fun z : PontryaginDual C₁ × ℝ × ℝ ↦
+        if 0 < order(χ,a,z) then
+          let n := (order(χ,a,z)).untop₀.toNat
+          (if z.2.1 = b then (n : ℂ) - (spectralBoundaryMultiplicity s n : ℂ)
+            else if z.2.1 ∈ Ioo b c then (n : ℂ)
+            else if z.2.1 = c then (spectralBoundaryMultiplicity s n : ℂ) else 0) * M(φ,χ,z)
+        else 0)
+        (hilbertTrace (H := Q(a,hW,hs)) ⟨_, hNW⟩ - hilbertTrace (H := Q(a,hN,hs)) ⟨_, hNN⟩) := by
+  classical
+  intro hN hW
+  obtain ⟨hNW, hw⟩ := hasSum_asymmetricStripConvolution_trace_physical a l c hW hs χ hχ φ
+  obtain ⟨hNN, hn⟩ := hasSum_asymmetricStripConvolution_trace_physical a l b hN hs χ hχ φ
+  refine ⟨hNW, hNN, ?_⟩
+  convert hw.sub hn using 1
+  funext z
+  by_cases hz : 0 < order(χ,a,z)
+  · simp only [ite_eq_left hz, ← sub_mul, rightEdgeShellCoefficient l b c _ s _ hl hb]
+  · simp only [ite_eq_right hz, sub_self]
+
+end RightEdgeTrace
+
 end RiemannMasullo.Isolated
