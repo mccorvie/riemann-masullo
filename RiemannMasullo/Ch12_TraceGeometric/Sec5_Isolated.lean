@@ -1322,8 +1322,31 @@ theorem isEmpty_isotypeExterior_of_causal_gate_sign
     exact_mod_cast (show (1 : ℤ) ≤ divisorOrder(χ.val, z.val) by omega)
   linarith
 
-set_option maxHeartbeats 600000 in
 open scoped ComplexConjugate in
+private theorem isotypeExterior_exists_distinct_reflection
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : normalizedHecke(τ)) (α : ℝ) (hα : 0 < α) (z : exteriorType(χ.val, α)) :
+    ∃ w : exteriorType(χ.val, α), z ≠ w := by
+  have hrs : z.val.re < 1 := by
+    have := (abs_lt.mp (exteriorProbe_site_inside τ hτ χ α z)).2
+    linarith
+  have hreal : (1 - conj z.val).re - 1 / 2 = -(z.val.re - 1 / 2) := by
+    simp only [Complex.sub_re, Complex.one_re, Complex.conj_re]
+    ring
+  let w : exteriorType(χ.val, α) := ⟨1 - conj z.val,
+    by rw [continuedCompletedHeckeL_divisor_reflect_of_re_lt_one χ.val z.val hrs]; exact z.property.1,
+    by rw [hreal, abs_neg]; exact z.property.2⟩
+  have hzw : z ≠ w := by
+    intro he
+    have hv := congrArg (fun v : exteriorType(χ.val, α) ↦ v.val.re) he
+    change z.val.re = (1 - conj z.val).re at hv
+    have hcenter : z.val.re - 1 / 2 = 0 := by linarith
+    have hbound := z.property.2
+    rw [hcenter, abs_zero] at hbound
+    exact (not_le_of_gt hα) hbound
+  exact ⟨w, hzw⟩
+
+set_option maxHeartbeats 600000 in
 /-- Paper: Theorem 12.5.1.1, pp. 519–520. For a fixed normalized Hecke type
 the reflected pair contributes at least `2 / 3` to the normalized sum.
 The estimate includes both strip edges. -/
@@ -1347,23 +1370,7 @@ theorem isEmpty_isotypeExterior_of_paired_gate_sign
     IsEmpty exteriorType(χ.val, α) := by
   classical
   refine ⟨fun z ↦ ?_⟩
-  have hrs : z.val.re < 1 := by
-    have := (abs_lt.mp (exteriorProbe_site_inside τ hτ χ α z)).2
-    linarith
-  have hreal : (1 - conj z.val).re - 1 / 2 = -(z.val.re - 1 / 2) := by
-    simp only [Complex.sub_re, Complex.one_re, Complex.conj_re]
-    ring
-  let w : exteriorType(χ.val, α) := ⟨1 - conj z.val,
-    by rw [continuedCompletedHeckeL_divisor_reflect_of_re_lt_one χ.val z.val hrs]; exact z.property.1,
-    by rw [hreal, abs_neg]; exact z.property.2⟩
-  have hzw : z ≠ w := by
-    intro he
-    have hv := congrArg (fun v : exteriorType(χ.val, α) ↦ v.val.re) he
-    change z.val.re = (1 - conj z.val).re at hv
-    have hcenter : z.val.re - 1 / 2 = 0 := by linarith
-    have hbound := z.property.2
-    rw [hcenter, abs_zero] at hbound
-    exact (not_le_of_gt hα) hbound
+  obtain ⟨w, hzw⟩ := isotypeExterior_exists_distinct_reflection τ hτ χ α hα z
   have hznot : z ∉ ({w} : Finset exteriorType(χ.val, α)) :=
     fun he ↦ hzw (Finset.mem_singleton.mp he)
   have h := isotypeExterior_finsetMass_le_of_causal_gate_sign τ hτ χ α probe ℓ a hp hp₂ hC
@@ -1372,6 +1379,110 @@ theorem isEmpty_isotypeExterior_of_paired_gate_sign
   have hm (v : exteriorType(χ.val, α)) : 1 ≤ siteMass(χ.val, v.val) := by
     have hv := v.property.1
     exact_mod_cast (show (1 : ℤ) ≤ divisorOrder(χ.val, v.val) by omega)
+  linarith [hm z, hm w]
+
+local notation "weightedSample(" probe ", " ℓ ", " weight ", " χ ", " n ", " z ")" =>
+  (weight n z * ((sample(probe n, χ, (z).val)).re / ℓ n ^ 3))
+
+private theorem finset_sum_le_of_negativePart_bound {ι : Type*}
+    (a : ℕ → ι → ℝ) (r : ι → ℝ) (c : ℝ) (S : Finset ι)
+    (hs : ∀ n, Summable (a n)) (hr : ∀ i, 0 ≤ r i)
+    (hlim : ∀ i, Tendsto (fun n ↦ a n i) atTop (𝓝 (r i)))
+    (hUpper : ∀ᶠ n in atTop, (∑' i, a n i) + (∑' i, max 0 (-a n i)) ≤ c) :
+    (∑ i ∈ S, r i) ≤ c := by
+  have hneg (n : ℕ) : Summable (fun i ↦ max 0 (-a n i)) :=
+    (hs n).abs.of_nonneg_of_le (fun _ ↦ le_max_left _ _)
+      (fun i ↦ max_le (abs_nonneg _) (neg_le_abs _))
+  have hsum (n : ℕ) : HasSum (fun i ↦ max 0 (a n i))
+      ((∑' i, a n i) + (∑' i, max 0 (-a n i))) := by
+    refine ((hs n).hasSum.add (hneg n).hasSum).congr_fun fun i ↦ ?_
+    rcases le_total (a n i) 0 with hi | hi
+    · rw [max_eq_left hi, max_eq_right (neg_nonneg.mpr hi), add_neg_cancel]
+    · rw [max_eq_right hi, max_eq_left (neg_nonpos.mpr hi), add_zero]
+  have hlimPos (i : ι) : Tendsto (fun n ↦ max 0 (a n i)) atTop (𝓝 (r i)) := by
+    have hzero : Tendsto (fun _ : ℕ ↦ (0 : ℝ)) atTop (𝓝 0) := tendsto_const_nhds
+    simpa only [max_eq_right (hr i)] using hzero.max (hlim i)
+  apply le_of_tendsto_of_tendsto (tendsto_finsetSum S (fun i _ ↦ hlimPos i)) tendsto_const_nhds
+  filter_upwards [hUpper] with n hn
+  rw [← (hsum n).tsum_eq] at hn
+  exact ((hsum n).summable.sum_le_tsum S (fun i _ ↦ le_max_left _ _)).trans hn
+
+private theorem summable_bounded_weight_mul {ι : Type*} (w s : ι → ℝ)
+    (hw : ∀ i, 0 ≤ w i ∧ w i ≤ 1) (hs : Summable s) :
+    Summable (fun i ↦ w i * s i) := by
+  refine hs.abs.of_norm_bounded fun i ↦ ?_
+  rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg (hw i).1]
+  exact mul_le_of_le_one_left (abs_nonneg _) (hw i).2
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. The smallest nonnegative
+correction that makes each normalized real sample nonnegative is its
+negative part. A signed upper bound with this correction bounds a third
+of the limiting weighted multiplicity of each finite collection. The
+weights can retain a fraction of the multiplicity on the strip edges. -/
+theorem isotypeExterior_finsetWeightedMass_le_of_negativePart_bound
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : normalizedHecke(τ)) (α : ℝ) (probe : ℕ → BruhatCompactSupport C𝔽)
+    (ℓ : ℕ → ℝ) (weight : ℕ → exteriorType(χ.val, α) → ℝ)
+    (survival : exteriorType(χ.val, α) → ℝ) (c : ℝ)
+    (hWeight : ∀ n z, 0 ≤ weight n z ∧ weight n z ≤ 1) (hSurvival : ∀ z, 0 ≤ survival z)
+    (hlim : ∀ z : exteriorType(χ.val, α),
+      Tendsto (fun n ↦ weightedSample(probe, ℓ, weight, χ.val, n, z)) atTop
+        (𝓝 (survival z * siteMass(χ.val, z.val) / 3)))
+    (hUpper : ∀ᶠ n : ℕ in atTop,
+      (∑' z : exteriorType(χ.val, α), weightedSample(probe, ℓ, weight, χ.val, n, z)) +
+        (∑' z : exteriorType(χ.val, α), max 0 (-weightedSample(probe, ℓ, weight, χ.val, n, z))) ≤ c)
+    (S : Finset exteriorType(χ.val, α)) :
+    (∑ z ∈ S, survival z * siteMass(χ.val, z.val)) / 3 ≤ c := by
+  let Z := exteriorType(χ.val, α)
+  let a (n : ℕ) (z : Z) := weightedSample(probe, ℓ, weight, χ.val, n, z)
+  let r (z : Z) := survival z * siteMass(χ.val, z.val) / 3
+  have hr (z : Z) : 0 ≤ r z := by
+    have hm : 0 ≤ siteMass(χ.val, z.val) := Int.cast_nonneg (le_of_lt (show
+      0 < divisorOrder(χ.val, z.val) from z.property.1))
+    exact div_nonneg (mul_nonneg (hSurvival z) hm) (by norm_num)
+  have hs (n : ℕ) : Summable (a n) := by
+    let s (z : Z) := (sample(probe n, χ.val, z.val)).re / ℓ n ^ 3
+    have hs : Summable s :=
+      (Complex.hasSum_re (summable_isotypeExteriorSamples τ hτ χ α (probe n)).hasSum).summable.div_const _
+    exact summable_bounded_weight_mul (weight n) s (hWeight n) hs
+  have hm := finset_sum_le_of_negativePart_bound a r c S hs hr hlim hUpper
+  simpa only [r, ← Finset.sum_div] using hm
+
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. If every site retains at least
+the fraction `β` of its multiplicity in the limit, a corrected upper
+bound below `2 * β / 3` excludes every site, including the edges. -/
+theorem isEmpty_isotypeExterior_of_negativePart_bound
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : normalizedHecke(τ)) (α : ℝ) (hα : 0 < α) (probe : ℕ → BruhatCompactSupport C𝔽)
+    (ℓ : ℕ → ℝ) (weight : ℕ → exteriorType(χ.val, α) → ℝ)
+    (survival : exteriorType(χ.val, α) → ℝ) {β c : ℝ}
+    (hWeight : ∀ n z, 0 ≤ weight n z ∧ weight n z ≤ 1) (hβ : 0 < β)
+    (hSurvival : ∀ z, β ≤ survival z)
+    (hlim : ∀ z : exteriorType(χ.val, α),
+      Tendsto (fun n ↦ weightedSample(probe, ℓ, weight, χ.val, n, z)) atTop
+        (𝓝 (survival z * siteMass(χ.val, z.val) / 3)))
+    (hc : c < 2 * β / 3)
+    (hUpper : ∀ᶠ n : ℕ in atTop,
+      (∑' z : exteriorType(χ.val, α), weightedSample(probe, ℓ, weight, χ.val, n, z)) +
+        (∑' z : exteriorType(χ.val, α), max 0 (-weightedSample(probe, ℓ, weight, χ.val, n, z))) ≤ c) :
+    IsEmpty exteriorType(χ.val, α) := by
+  classical
+  refine ⟨fun z ↦ ?_⟩
+  obtain ⟨w, hzw⟩ := isotypeExterior_exists_distinct_reflection τ hτ χ α hα z
+  have hznot : z ∉ ({w} : Finset exteriorType(χ.val, α)) :=
+    fun he ↦ hzw (Finset.mem_singleton.mp he)
+  have hzWeight (v : exteriorType(χ.val, α)) : 0 ≤ survival v := hβ.le.trans (hSurvival v)
+  have h := isotypeExterior_finsetWeightedMass_le_of_negativePart_bound
+    τ hτ χ α probe ℓ weight survival c hWeight hzWeight hlim hUpper {z, w}
+  simp only [Finset.sum_insert hznot, Finset.sum_singleton] at h
+  have hm (v : exteriorType(χ.val, α)) : β ≤ survival v * siteMass(χ.val, v.val) := by
+    have hmass : 1 ≤ siteMass(χ.val, v.val) := by
+      exact_mod_cast (show (1 : ℤ) ≤ divisorOrder(χ.val, v.val) from v.property.1)
+    calc
+      β ≤ survival v := hSurvival v
+      _ = survival v * 1 := (mul_one _).symm
+      _ ≤ _ := mul_le_mul_of_nonneg_left hmass (hzWeight v)
   linarith [hm z, hm w]
 
 /-- The quadratic gate kernel has vanishing total against summable
