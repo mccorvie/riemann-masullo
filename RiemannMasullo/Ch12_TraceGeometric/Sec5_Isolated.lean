@@ -1374,6 +1374,90 @@ theorem isEmpty_isotypeExterior_of_paired_gate_sign
     exact_mod_cast (show (1 : ℤ) ≤ divisorOrder(χ.val, v.val) by omega)
   linarith [hm z, hm w]
 
+/-- The quadratic gate kernel has vanishing total against summable
+inverse-square weights. -/
+private theorem tendsto_tsum_quadratic_gate {ι : Type*} (γ m : ι → ℝ)
+    (hm : ∀ i, 0 ≤ m i) (hs : Summable (fun i ↦ m i / (1 + |γ i|) ^ 2)) :
+    Tendsto (fun ε : ℝ ↦ ∑' i, m i * ε ^ 2 / (1 + (ε * γ i) ^ 2)) (𝓝 0) (𝓝 0) := by
+  let f (ε : ℝ) (i : ι) := m i * ε ^ 2 / (1 + (ε * γ i) ^ 2)
+  have hc (i : ι) : Continuous (fun ε ↦ f ε i) := by
+    dsimp [f]
+    exact (by fun_prop : Continuous (fun ε : ℝ ↦ m i * ε ^ 2)).div
+      (by fun_prop) (fun ε ↦ by positivity)
+  have hp (i : ι) : Tendsto (fun ε ↦ f ε i) (𝓝 0) (𝓝 0) := by
+    have h : ContinuousAt (fun ε ↦ f ε i) (0 : ℝ) := (hc i).continuousAt
+    simpa [f] using h.tendsto
+  have hd : ∀ᶠ ε : ℝ in 𝓝 0, ∀ i, ‖f ε i‖ ≤ 2 * (m i / (1 + |γ i|) ^ 2) := by
+    filter_upwards [Metric.ball_mem_nhds (0 : ℝ) zero_lt_one] with ε hε i
+    have hεabs : |ε| < 1 := by simpa [Metric.mem_ball, Real.dist_eq] using hε
+    have hεsq : ε ^ 2 ≤ 1 := by
+      simpa only [sq_abs, one_pow] using pow_le_pow_left₀ (abs_nonneg ε) hεabs.le 2
+    have hg : (1 + |γ i|) ^ 2 ≤ 2 * (1 + (γ i) ^ 2) := by
+      nlinarith [sq_abs (γ i), sq_nonneg (|γ i| - 1)]
+    have hk : ε ^ 2 / (1 + (ε * γ i) ^ 2) ≤ 2 / (1 + |γ i|) ^ 2 := by
+      apply (div_le_div_iff₀ (by positivity) (by positivity)).2
+      calc
+        _ ≤ ε ^ 2 * (2 * (1 + (γ i) ^ 2)) := mul_le_mul_of_nonneg_left hg (sq_nonneg _)
+        _ ≤ _ := by nlinarith only [hεsq]
+    have hf : 0 ≤ f ε i := div_nonneg (mul_nonneg (hm i) (sq_nonneg _)) (by positivity)
+    rw [Real.norm_eq_abs, abs_of_nonneg hf, show
+      f ε i = m i * (ε ^ 2 / (1 + (ε * γ i) ^ 2)) by dsimp [f]; ring]
+    calc
+      _ ≤ m i * (2 / (1 + |γ i|) ^ 2) := mul_le_mul_of_nonneg_left hk (hm i)
+      _ = _ := by ring
+  simpa only [f, tsum_zero] using
+    (tendsto_tsum_of_dominated_convergence (f := f) (g := fun _ ↦ 0)
+      (hs.mul_left (2 : ℝ)) hp hd)
+
+private theorem exists_quadratic_gate_schedule {ι : Type*} (γ m : ι → ℝ)
+    (hm : ∀ i, 0 ≤ m i) (hs : Summable (fun i ↦ m i / (1 + |γ i|) ^ 2))
+    (cutoff coefficient : ℕ → ℝ) (hcutoff : ∀ n, 0 < cutoff n)
+    (hcoefficient : ∀ n, 0 ≤ coefficient n) :
+    ∃ ε : ℕ → ℝ, (∀ n, 0 < ε n ∧ ε n < cutoff n) ∧
+      Tendsto (fun n ↦ coefficient n * (∑' i, m i * ε n ^ 2 / (1 + (ε n * γ i) ^ 2)))
+        atTop (𝓝 0) := by
+  let f (ε : ℝ) := ∑' i, m i * ε ^ 2 / (1 + (ε * γ i) ^ 2)
+  have ht : Tendsto f (𝓝 0) (𝓝 0) := tendsto_tsum_quadratic_gate γ m hm hs
+  have hf (ε : ℝ) : 0 ≤ f ε := tsum_nonneg fun i ↦
+    div_nonneg (mul_nonneg (hm i) (sq_nonneg _)) (by positivity)
+  have hchoose (n : ℕ) : ∃ ε : ℝ, 0 < ε ∧ ε < cutoff n ∧
+      coefficient n * f ε < 1 / ((n : ℝ) + 1) := by
+    have hscaled : Tendsto (fun ε ↦ coefficient n * f ε) (𝓝[>] 0) (𝓝 0) := by
+      simpa only [mul_zero] using (ht.const_mul (coefficient n)).mono_left nhdsWithin_le_nhds
+    have hpos : ∀ᶠ ε : ℝ in 𝓝[>] 0, 0 < ε := self_mem_nhdsWithin
+    have hcut : ∀ᶠ ε : ℝ in 𝓝[>] 0, ε < cutoff n :=
+      nhdsWithin_le_nhds (Iio_mem_nhds (hcutoff n))
+    exact (hpos.and (hcut.and ((tendsto_order.1 hscaled).2 _ (by positivity)))).exists
+  choose ε hε using hchoose
+  refine ⟨ε, fun n ↦ ⟨(hε n).1, (hε n).2.1⟩, ?_⟩
+  exact squeeze_zero (fun n ↦ mul_nonneg (hcoefficient n) (hf (ε n)))
+    (fun n ↦ (hε n).2.2.le) tendsto_one_div_add_atTop_nhds_zero_nat
+
+/-- The quadratic bound for the true Abel gate errors tends to zero
+at any prescribed normalization after choosing the widths below the
+given cutoffs. The only divisor input is inverse-square summability. -/
+theorem exists_isotypeExterior_abel_gate_schedule (χ : PontryaginDual C𝔽) (α : ℝ)
+    (cutoff coefficient : ℕ → ℝ) (hcutoff : ∀ n, 0 < cutoff n)
+    (hcoefficient : ∀ n, 0 ≤ coefficient n) :
+    ∃ ε : ℕ → ℝ, (∀ n, 0 < ε n ∧ ε n < cutoff n) ∧
+      Tendsto (fun n ↦ coefficient n * (∑' z : exteriorType(χ, α),
+        siteMass(χ, z.val) * ε n ^ 2 / (1 + (ε n * z.val.im) ^ 2))) atTop (𝓝 0) := by
+  let D := MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ
+  let Z := {z : ℂ // 0 < D z ∧ α ≤ |z.re - 1 / 2|}
+  let W := {s : ℂ // 0 < D s}
+  let w (s : W) := (D s.val : ℝ) / (1 + |s.val.im|) ^ 2
+  let m (z : Z) := (D z.val : ℝ)
+  let γ (z : Z) := z.val.im
+  let j (z : Z) : W := ⟨z.val, z.property.1⟩
+  have hj : Injective j := fun z w h ↦ Subtype.ext (congrArg (fun s : W ↦ s.val) h)
+  have hwide : Summable w :=
+    explicitFormulaCompletedHeckeL_summable_divisor_div_sq χ
+  have hcomp : Summable (w ∘ j) := hwide.comp_injective (i := j) hj
+  have hs : Summable (fun z : Z ↦ m z / (1 + |γ z|) ^ 2) := by
+    simpa only [Function.comp_def, w, j, m, γ] using hcomp
+  have hm (z : Z) : 0 ≤ m z := Int.cast_nonneg (le_of_lt (show 0 < D z.val from z.property.1))
+  exact exists_quadratic_gate_schedule γ m hm hs cutoff coefficient hcutoff hcoefficient
+
 end CausalGateCriterion
 
 end ExteriorProbe
