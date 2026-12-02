@@ -13,6 +13,7 @@ import Mathlib.Analysis.Normed.Group.Tannery
 import Mathlib.Analysis.Normed.Operator.Extend
 import Mathlib.Analysis.Normed.Module.Connected
 import Mathlib.Analysis.Normed.Module.HahnBanach
+import Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv
 import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 import Mathlib.Data.Finset.NatDivisors
@@ -21,8 +22,11 @@ import Mathlib.MeasureTheory.Function.ContinuousMapDense
 import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import Mathlib.NumberTheory.ArithmeticFunction.VonMangoldt
+import Mathlib.Topology.Algebra.Group.OpenMapping
+import Mathlib.Topology.Algebra.Group.Units
 import Mathlib.Topology.Algebra.IsOpenUnits
 import Mathlib.Tactic.Abel
+import Mathlib.Topology.MetricSpace.Ultra.TotallySeparated
 import RiemannMasullo.AppA_AlgebraicNT.Sec2b
 import RiemannMasullo.AppA_AlgebraicNT.Sec3
 import RiemannMasullo.AppB_AnalyticNT.Sec4b
@@ -40,6 +44,8 @@ import RiemannMasullo.Ch12_TraceGeometric.Sec4
 import RiemannMasullo.Ch12_TraceGeometric.Sec5_SharpOrbitalDiagonal
 import RiemannMasullo.ForMathlib.Analysis.Complex.ExpSumUniqueness
 import RiemannMasullo.ForMathlib.Analysis.Meromorphic.VerticalStripZeros
+import RiemannMasullo.ForMathlib.NumberTheory.NumberField.Completion.FinitePlace
+import RiemannMasullo.ForMathlib.Topology.Algebra.OpenSubgroup
 public import Mathlib.NumberTheory.LSeries.RiemannZeta
 public import RiemannMasullo.Ch10_TraceSpectral.Sec3_TraceClass
 public import RiemannMasullo.Ch10_TraceSpectral.Sec4b_ProjectedKernels
@@ -120,6 +126,260 @@ theorem hasSum_stripZeros_neg_integral_smoothenedDiagonal_of_vanishing
       HasSum term (-(∫ x, diagonal x ∂μ𝔽)) :=
   hasSum_stripZeros_neg_integral_smoothenedDiagonal φ hφ χ hχ hα hs
     (exists_projectiveKernel_stripTestAction_spectralProjection φ hφ hα hs) U hU hBorel
+
+section OpenDifferentiationSequence
+
+open Filter Function MeasureTheory Set Topology
+open NumberField InfinitePlace.Completion IsDedekindDomain
+open scoped BigOperators ENNReal Pointwise NumberField.AdeleRing
+open scoped RestrictedProduct
+
+/-- The images of shrinking balls times compact open subgroups form an open D′-sequence.
+A fixed finite cover of the radius-two ball controls the doubling bound after rescaling
+and applying the homomorphism. -/
+private theorem exists_open_isDPrimeSequence_image_ball_prod
+    {E K Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+    [CommGroup K] [TopologicalSpace K] [CommGroup Y] [TopologicalSpace Y]
+    [IsTopologicalGroup Y] [MeasurableSpace Y] [BorelSpace Y]
+    (q : Multiplicative E × K →* Y) (hq : Continuous q) (hopen : IsOpenMap q)
+    (μ : Measure Y) [μ.IsHaarMeasure] (L : ℕ → OpenSubgroup K)
+    (hcompact : ∀ n, IsCompact (L n : Set K)) (hanti : Antitone (fun n ↦ (L n : Set K)))
+    (hK : ∀ W ∈ 𝓝 (1 : K), ∃ n, (L n : Set K) ⊆ W) :
+    ∃ U : ℕ → Set Y, IsDPrimeSequence μ U ∧ ∀ n, IsOpen (U n) := by
+  classical
+  let r (n : ℕ) : ℝ := 1 / ((n : ℝ) + 1)
+  let B (n : ℕ) : Set (Multiplicative E) := Metric.ball (0 : E) (r n)
+  let U (n : ℕ) : Set Y := q '' (B n ×ˢ (L n : Set K))
+  have hr (n : ℕ) : 0 < r n := by dsimp [r]; positivity
+  have hBanti : Antitone B := by
+    intro j k hjk
+    apply Metric.ball_subset_ball
+    exact one_div_le_one_div_of_le (by positivity) (by exact_mod_cast Nat.succ_le_succ hjk)
+  have hUopen (n : ℕ) : IsOpen (U n) := hopen _ (Metric.isOpen_ball.prod (L n).isOpen)
+  have hUone (n : ℕ) : 1 ∈ U n := by
+    simpa only [map_one] using
+      mem_image_of_mem q (show (1 : Multiplicative E × K) ∈ B n ×ˢ (L n : Set K) from
+        ⟨Metric.mem_ball_self (hr n), (L n).one_mem⟩)
+  have hUpos (n : ℕ) : 0 < μ (U n) := (hUopen n).measure_pos μ ⟨1, hUone n⟩
+  have hUfin (n : ℕ) : μ (U n) < ∞ := by
+    refine (measure_mono (image_mono
+      (Set.prod_mono Metric.ball_subset_closedBall Subset.rfl))).trans_lt ?_
+    exact (((isCompact_closedBall (0 : E) (r n)).prod (hcompact n)).image hq).measure_lt_top
+  obtain ⟨T, hT⟩ := (isCompact_closedBall (0 : E) 2).elim_finite_subcover
+    (fun a ↦ Metric.ball a 1) (fun _ ↦ Metric.isOpen_ball)
+    (fun a _ ↦ mem_iUnion.mpr ⟨a, Metric.mem_ball_self zero_lt_one⟩)
+  have hdiff (n : ℕ) : U n * (U n)⁻¹ ⊆
+      q '' ((Metric.closedBall (0 : E) (2 * r n) : Set (Multiplicative E)) ×ˢ (L n : Set K)) := by
+    change (q '' _) * (q '' _)⁻¹ ⊆ _
+    rw [← Set.image_inv, ← Set.image_mul]
+    apply Set.image_mono
+    rintro _ ⟨x, hx, z, hz, rfl⟩
+    have hz' : z⁻¹ ∈ B n ×ˢ (L n : Set K) := hz
+    have hxn : ‖x.1.toAdd‖ < r n := by
+      have hm : x.1.toAdd ∈ Metric.ball (0 : E) (r n) := hx.1
+      simpa only [Metric.mem_ball, dist_zero_right] using hm
+    have hzn : ‖z.1.toAdd‖ < r n := by
+      have hm : -z.1.toAdd ∈ Metric.ball (0 : E) (r n) := hz'.1
+      simpa only [Metric.mem_ball, dist_zero_right, norm_neg] using hm
+    have hzK : z.2⁻¹ ∈ L n := hz'.2
+    refine ⟨?_, (L n).mul_mem hx.2 (inv_mem_iff.mp hzK)⟩
+    change x.1.toAdd + z.1.toAdd ∈ Metric.closedBall (0 : E) (2 * r n)
+    rw [Metric.mem_closedBall, dist_zero_right]
+    exact (norm_add_le _ _).trans (by linarith)
+  let P (n : ℕ) (a : E) : Set Y :=
+    (fun y ↦ (q (Multiplicative.ofAdd (r n • a), 1))⁻¹ * y) ⁻¹' U n
+  have hscaled (n : ℕ) : q '' ((Metric.closedBall (0 : E) (2 * r n) :
+      Set (Multiplicative E)) ×ˢ (L n : Set K)) ⊆ ⋃ a ∈ T, P n a := by
+    rintro _ ⟨x, ⟨hx, hxK⟩, rfl⟩
+    have hxn : ‖x.1.toAdd‖ ≤ 2 * r n := by
+      have hm : x.1.toAdd ∈ Metric.closedBall (0 : E) (2 * r n) := hx
+      simpa only [Metric.mem_closedBall, dist_zero_right] using hm
+    have hunit : (r n)⁻¹ • x.1.toAdd ∈ Metric.closedBall (0 : E) 2 := by
+      rw [Metric.mem_closedBall, dist_zero_right, norm_smul, Real.norm_of_nonneg (by positivity)]
+      exact (inv_mul_le_iff₀' (hr n)).mpr hxn
+    obtain ⟨a, ha⟩ := mem_iUnion.mp (hT hunit)
+    obtain ⟨haT, haBall⟩ := mem_iUnion.mp ha
+    have haDist : dist ((r n)⁻¹ • x.1.toAdd) a < (1 : ℝ) := haBall
+    have hdis : dist x.1.toAdd (r n • a) < r n := by
+      calc
+        dist x.1.toAdd (r n • a) = dist (r n • ((r n)⁻¹ • x.1.toAdd)) (r n • a) := by
+          rw [smul_inv_smul₀ (hr n).ne']
+        _ = r n * dist ((r n)⁻¹ • x.1.toAdd) a := by
+          rw [dist_smul₀, Real.norm_of_nonneg (hr n).le]
+        _ < r n := by simpa only [mul_one] using mul_lt_mul_of_pos_left haDist (hr n)
+    refine mem_iUnion.mpr ⟨a, mem_iUnion.mpr ⟨haT, ?_⟩⟩
+    change (q (Multiplicative.ofAdd (r n • a), 1))⁻¹ * q x ∈ U n
+    rw [← map_inv, ← map_mul]
+    apply mem_image_of_mem
+    refine ⟨?_, ?_⟩
+    · change -(r n • a) + x.1.toAdd ∈ Metric.ball (0 : E) (r n)
+      rw [Metric.mem_ball, dist_zero_right, add_comm, ← sub_eq_add_neg, ← dist_eq_norm]
+      exact hdis
+    · change (1 : K)⁻¹ * x.2 ∈ (L n : Set K)
+      simpa only [inv_one, one_mul] using hxK
+  have hP (n : ℕ) (a : E) : μ (P n a) = μ (U n) := by
+    let g := (q (Multiplicative.ofAdd (r n • a), 1))⁻¹
+    change μ ((g * ·) ⁻¹' U n) = μ (U n)
+    have hg : Measurable (fun y : Y ↦ g * y) := (continuous_const.mul continuous_id).measurable
+    rw [← Measure.map_apply hg (hUopen n).measurableSet, map_mul_left_eq_self]
+  refine ⟨U, ⟨⟨fun n ↦ ⟨hUone n, (hUopen n).measurableSet.nullMeasurableSet,
+    hUpos n, hUfin n⟩, fun j k hjk ↦ image_mono (Set.prod_mono (hBanti hjk) (hanti hjk)),
+    (T.card : ℝ) + 1, by positivity, fun n ↦ ⟨?_, ?_⟩⟩, ?_⟩, hUopen⟩
+  · exact (hUpos n).trans_le (measure_mono (Set.subset_mul_left _ (by simpa using hUone n)))
+  · calc
+      μ (U n * (U n)⁻¹) ≤ μ (⋃ a ∈ T, P n a) := measure_mono ((hdiff n).trans (hscaled n))
+      _ ≤ ∑ a ∈ T, μ (P n a) := measure_biUnion_finset_le T _
+      _ = (T.card : ℝ≥0∞) * μ (U n) := by simp only [hP, Finset.sum_const, nsmul_eq_mul]
+      _ < ENNReal.ofReal ((T.card : ℝ) + 1) * μ (U n) :=
+        ENNReal.mul_lt_mul_left (hUpos n).ne' (hUfin n).ne
+          (ENNReal.natCast_lt_ofReal.mpr (by linarith))
+  · intro W hW
+    have hpre : q ⁻¹' W ∈ 𝓝 ((1 : Multiplicative E), (1 : K)) := by
+      change q ⁻¹' W ∈ 𝓝 (1 : Multiplicative E × K)
+      apply hq.continuousAt.preimage_mem_nhds
+      rwa [map_one]
+    obtain ⟨V, hV, Z, hZ, hVZ⟩ := mem_nhds_prod_iff.mp hpre
+    change V ∈ 𝓝 (0 : E) at hV
+    obtain ⟨ε, hε, hεV⟩ := Metric.mem_nhds_iff.mp hV
+    have hlim : Tendsto r atTop (𝓝 0) := tendsto_one_div_add_atTop_nhds_zero_nat
+    obtain ⟨j, hj⟩ := (hlim.eventually (gt_mem_nhds hε)).exists
+    obtain ⟨k, hk⟩ := hK Z hZ
+    refine ⟨max j k, image_subset_iff.mpr ((Set.prod_mono ?_ ?_).trans hVZ)⟩
+    · exact (hBanti (le_max_left _ _)).trans ((Metric.ball_subset_ball hj.le).trans hεV)
+    · exact (hanti (le_max_right _ _)).trans hk
+
+private def realExpUnits : Multiplicative ℝ →* ℝˣ where
+  toFun x := Units.mk0 (Real.exp x.toAdd) (Real.exp_ne_zero _)
+  map_one' := Units.ext Real.exp_zero
+  map_mul' x y := Units.ext (Real.exp_add x.toAdd y.toAdd)
+
+private def complexExpUnits : Multiplicative ℂ →* ℂˣ where
+  toFun x := Units.mk0 (Complex.exp x.toAdd) (Complex.exp_ne_zero _)
+  map_one' := Units.ext Complex.exp_zero
+  map_mul' x y := Units.ext (Complex.exp_add x.toAdd y.toAdd)
+
+private theorem exists_mixedExp_open (F : Type*) [Field F] [NumberField F] :
+    ∃ e : Multiplicative (mixedEmbedding.mixedSpace F) →* (InfiniteAdeleRing F)ˣ,
+      Continuous e ∧ IsOpenMap e := by
+  classical
+  let R := {w : InfinitePlace F // w.IsReal}
+  let C := {w : InfinitePlace F // w.IsComplex}
+  let M := mixedEmbedding.mixedSpace F
+  have hrcont : Continuous realExpUnits :=
+    Units.isEmbedding_val₀.continuous_iff.mpr Real.continuous_exp
+  have hccont : Continuous complexExpUnits :=
+    Units.isEmbedding_val₀.continuous_iff.mpr Complex.continuous_exp
+  have hropen : IsOpenMap realExpUnits :=
+    (IsOpenUnits.isOpenEmbedding_unitsVal (M := ℝ)).isOpenMap_iff.mpr Real.isOpenEmbedding_exp.isOpenMap
+  have hcopen : IsOpenMap complexExpUnits :=
+    (IsOpenUnits.isOpenEmbedding_unitsVal (M := ℂ)).isOpenMap_iff.mpr Complex.isOpenMap_exp
+  let w : Multiplicative M →* ((R → ℝˣ) × (C → ℂˣ)) :=
+    { toFun := fun x ↦ (fun j ↦ realExpUnits (.ofAdd (x.toAdd.1 j)),
+                        fun j ↦ complexExpUnits (.ofAdd (x.toAdd.2 j)))
+      map_one' := Prod.ext (funext fun _ ↦ map_one realExpUnits) (funext fun _ ↦ map_one complexExpUnits)
+      map_mul' := fun x y ↦ Prod.ext (funext fun _ ↦ map_mul realExpUnits _ _)
+        (funext fun _ ↦ map_mul complexExpUnits _ _) }
+  have hwcont : Continuous w := (Continuous.piMap fun _ : R ↦ hrcont).prodMap
+    (Continuous.piMap fun _ : C ↦ hccont)
+  have hwopen : IsOpenMap w := (IsOpenMap.piMap (fun _ : R ↦ hropen)
+      (Filter.eventually_cofinite.mpr (Set.toFinite _))).prodMap
+    (IsOpenMap.piMap (fun _ : C ↦ hcopen) (Filter.eventually_cofinite.mpr (Set.toFinite _)))
+  let m := InfiniteAdeleRing.ringEquiv_mixedSpace F
+  have hm : Continuous m := by
+    change Continuous (fun x ↦ InfiniteAdeleRing.ringEquiv_mixedSpace F x)
+    simp only [InfiniteAdeleRing.ringEquiv_mixedSpace_apply]
+    exact (continuous_pi fun v ↦ (isometry_extensionEmbeddingOfIsReal v.2).continuous.comp
+      (continuous_apply v.val)).prodMk
+      (continuous_pi fun v ↦ (isometry_extensionEmbedding v.val).continuous.comp
+        (continuous_apply v.val))
+  let (v : InfinitePlace F) : SecondCountableTopology v.Completion :=
+    (isometry_extensionEmbedding v).isEmbedding.secondCountableTopology
+  let : SecondCountableTopology (InfiniteAdeleRing F) :=
+    inferInstanceAs (SecondCountableTopology (∀ v : InfinitePlace F, v.Completion))
+  let mH := m.toEquiv.toHomeomorphOfContinuousOpen hm
+    (m.toAddMonoidHom.isOpenMap_of_sigmaCompact m.surjective hm)
+  let mU := Units.mapContinuousMulEquiv (ContinuousMulEquiv.mk' mH (map_mul m))
+  let pR := ContinuousMulEquiv.piUnits (M := fun _ : R ↦ ℝ)
+  let pC := ContinuousMulEquiv.piUnits (M := fun _ : C ↦ ℂ)
+  let pU := (ContinuousMulEquiv.prodUnits (R → ℝ) (C → ℂ)).trans
+    (ContinuousMulEquiv.mk' (pR.toHomeomorph.prodCongr pC.toHomeomorph)
+      (fun x y ↦ Prod.ext (map_mul pR x.1 y.1) (map_mul pC x.2 y.2)))
+  let e := (mU.trans pU).symm
+  exact ⟨e.toMonoidHom.comp w, e.continuous.comp hwcont, e.isOpenMap.comp hwopen⟩
+
+local notation "Primes(" F ")" => HeightOneSpectrum (𝓞 F)
+local notation "𝕀[" F "]" => IdeleGroup (𝓞 F) F
+local notation "C[" F "]" => IdeleClassGroup (𝓞 F) F
+local notation "MixedExp(" F ")" => Multiplicative (mixedEmbedding.mixedSpace F)
+local notation "IntegralUnitProduct(" F ")" =>
+  (∀ v : Primes(F), ↥((v.adicCompletionIntegers F).units))
+
+private theorem integralUnitProduct_topology (F : Type*) [Field F] [NumberField F] :
+    CompactSpace IntegralUnitProduct(F) ∧ TotallyDisconnectedSpace IntegralUnitProduct(F) ∧
+      FirstCountableTopology IntegralUnitProduct(F) := by
+  let : Countable F := (Module.finBasis ℚ F).equivFun.injective.countable
+  let : Countable (𝓞 F) := RingOfIntegers.coe_injective.countable
+  let : Countable (Ideal (𝓞 F)) := by
+    refine Function.Surjective.countable
+      (f := fun s : Finset (𝓞 F) => Ideal.span (s : Set (𝓞 F))) ?_
+    intro I
+    exact (IsNoetherian.noetherian I : I.FG)
+  let : Countable Primes(F) := HeightOneSpectrum.asIdeal_injective.countable
+  have (v : Primes(F)) : CompactSpace ↥((v.adicCompletionIntegers F).units) := by
+    have : CompactSpace (v.adicCompletionIntegers F) := compactSpace_adicCompletionIntegers v
+    exact isCompact_iff_compactSpace.mp
+      (Submonoid.units_isCompact (isCompact_iff_compactSpace.mpr this))
+  have (v : Primes(F)) : TotallyDisconnectedSpace ↥((v.adicCompletionIntegers F).units) := by
+    have : TotallyDisconnectedSpace (v.adicCompletion F)ˣ :=
+      ⟨isTotallyDisconnected_of_image Units.continuous_val.continuousOn
+        Units.val_injective (isTotallyDisconnected_of_totallyDisconnectedSpace _)⟩
+    infer_instance
+  have (v : Primes(F)) : FirstCountableTopology ↥((v.adicCompletionIntegers F).units) := by
+    have : FirstCountableTopology (v.adicCompletion F)ˣ :=
+      Units.isEmbedding_val₀.firstCountableTopology
+    exact Topology.IsInducing.subtypeVal.firstCountableTopology
+  exact ⟨inferInstance, inferInstance, inferInstance⟩
+
+/-- Paper: Lemma A.5.2.17(1), p. 577. The idèle class group has an open Borel
+D′-sequence for any Haar normalization, as needed for the diagonal in §12.5.
+Deviation: Exponential images of mixed-space balls times compact open integral-unit
+subgroups replace the printed neighborhoods in (A.5.2.24), for which see ERRATA F220. -/
+theorem exists_open_isDPrimeSequence_ideleClassGroup (F : Type*) [Field F] [NumberField F]
+    [MeasurableSpace C[F]] [BorelSpace C[F]]
+    (ν : Measure C[F]) [ν.IsHaarMeasure] :
+    ∃ V : ℕ → Set C[F], IsDPrimeSequence ν V ∧ ∀ n, IsOpen (V n) := by
+  classical
+  let K := IntegralUnitProduct(F)
+  let π := QuotientGroup.mk' (IdeleGroup.principalSubgroup (𝓞 F) F)
+  obtain ⟨_, _, hI_grp, ⟨e, -⟩, -, -⟩ := ideleGroup_topology F
+  obtain ⟨a, hacont, haopen⟩ := exists_mixedExp_open F
+  let RF := Πʳ v : Primes(F), [(v.adicCompletion F)ˣ, (v.adicCompletionIntegers F).units]
+  let i : K →* RF :=
+    { toFun := RestrictedProduct.structureMap _ _ Filter.cofinite
+      map_one' := by ext v; rfl
+      map_mul' := by intro x y; ext v; rfl }
+  have hiemb : IsOpenEmbedding i :=
+    RestrictedProduct.isOpenEmbedding_structureMap fun v ↦
+      Submonoid.isOpen_units (Valued.isOpen_valuationSubring (v.adicCompletion F))
+  let πU := ContinuousMulEquiv.piUnits (M := fun v : InfinitePlace F ↦ v.Completion)
+  let a' := πU.toMonoidHom.comp a
+  let f : MixedExp(F) × K →* 𝕀[F] := e.symm.toMonoidHom.comp (a'.prodMap i)
+  have hfcont : Continuous f :=
+    e.symm.continuous.comp ((πU.continuous.comp hacont).prodMap hiemb.continuous)
+  have hfopen : IsOpenMap f :=
+    e.symm.isOpenMap.comp ((πU.isOpenMap.comp haopen).prodMap hiemb.isOpenMap)
+  obtain ⟨hKcompact, hKtd, hKfc⟩ := integralUnitProduct_topology F
+  have hbasis : (𝓝 (1 : K)).HasBasis (fun L : OpenSubgroup K ↦ IsCompact (L : Set K))
+      (fun L ↦ (L : Set K)) := by
+    refine ⟨fun W ↦ ⟨exists_compact_openSubgroup_sub_mem_nhds, ?_⟩⟩
+    rintro ⟨L, _, hLW⟩
+    exact mem_of_superset L.mem_nhds_one hLW
+  obtain ⟨L, hLcompact, hL⟩ := hbasis.exists_antitone_subbasis
+  exact exists_open_isDPrimeSequence_image_ball_prod (π.comp f)
+    (QuotientGroup.continuous_mk.comp hfcont) (QuotientGroup.isOpenMap_coe.comp hfopen) ν
+    L hLcompact hL.antitone (fun _ hW ↦ hL.mem_iff.mp hW)
+
+end OpenDifferentiationSequence
 
 /-! ## Localizing the kernel condition
 
