@@ -413,4 +413,15 @@ theorem adelePolarUnitTranslate_mem_absolutePWTests (S : Finset V) {X Y : ℝ} (
     {f : P₀} (hf : f ∈ PW(S, Y)) : adelePolarUnitTranslate (sIdeleInsertion F S a) f ∈ PW(S, X) :=
   polarShift_mem_box S a ha hf
 
+/-- The regular strip translation of a polarized stage image is the stage image of
+the translated test times the inverse half-norm of the idèle. -/
+theorem stripTranslation_adelePolarPrincipalValue (χ : PontryaginDual C𝔽) {α s : ℝ}
+    (hα : 0 ≤ α) (hs : 0 ≤ s) (u : P₀ →ₗ[ℂ] Strip(α, s))
+    (hu : ∀ b, (u b : C𝔽 → ℂ) =ᵐ[μ𝔽]
+      modulationWeight m𝔽 (1 / 2) (homogeneousAdelicTheta (χ.comp res) b.val))
+    (T : Finset V) (g : I𝔽) (f : P₀) :
+    Tr(hα, hs) classOf(g) (u (pv(T) f)) =
+      ((nrm(classOf(g)⁻¹) ^ (1 / 2 : ℝ) : ℝ) : ℂ) • u (pv(T) (adelePolarUnitTranslate g f)) :=
+  strip_shift_stage χ hα hs u hu T g f
+
 end RiemannMasullo
