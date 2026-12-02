@@ -1,7 +1,12 @@
 module
 
 public import RiemannMasullo.Ch10_TraceSpectral.Sec4b
+public import RiemannMasullo.Ch10_TraceSpectral.Sec4b_LineSobolev
+public import RiemannMasullo.ForMathlib.Analysis.Fourier.BesselHatEnergy
 import RiemannMasullo.Ch10_TraceSpectral.Sec1
+import RiemannMasullo.Ch10_TraceSpectral.Sec4b_LineTwo
+import RiemannMasullo.Ch10_TraceSpectral.Sec4b_LineMid
+import RiemannMasullo.Ch10_TraceSpectral.Sec4b_StripSpacing
 
 /-! # The geometric part of the projective kernel in Theorem 10.4.3.5 -/
 
@@ -930,6 +935,354 @@ theorem spectralStripGeometricKernel_blocks_bddAbove_of_lineEnergy
       simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
       exact mul_le_of_le_one_left (Real.sqrt_nonneg _) (by exact_mod_cast hcount)
 
+/-- At width zero and order `s ≤ 3` at most one jet survives at each zero, so a bound `B z` on
+the squared row cost of every jet at `z`, with `√(B z)` summable over the zeros, bounds the
+finite sums of the geometric blocks in trace norm.
+Reconstruction: This is `spectralStripGeometricKernel_blocks_bddAbove_of_lineEnergy` (#7481)
+with the line energy replaced by an arbitrary summable bound and `s = 2` by `s ≤ 3`; order two
+enters that proof only through the jet count. The paper gives no estimate for the geometric
+component (p. 472). -/
+theorem spectralStripGeometricKernel_blocks_bddAbove_of_rowBound
+    (hline : α = 0) (hs3 : s ≤ 3) (B : zeros(F, χ, a, α) → ℝ)
+    (henergy : ∀ (z : zeros(F, χ, a, α)) (m : Fin (jetCount(z))),
+      (‖(f jet(z, m)).comp (Θ₀).mkQL‖ *
+        ‖Aφ (Sₐ(x jet(z, m))) - mellinAt(z) • Sₐ(x jet(z, m))‖) ^ 2 ≤ B z)
+    (hscalar : Summable (fun z : zeros(F, χ, a, α) ↦ Real.sqrt (B z))) :
+    BddAbove (range fun K : Finset zeros(F, χ, a, α) ↦ traceNorm (∑ z ∈ K, geometricBlock(z))) := by
+  apply spectralStripGeometricKernel_blocks_bddAbove_of_summable_rows a hα hs φ ha χ eχ e x f hχ he
+    horder hb
+  apply hscalar.of_nonneg_of_le fun z ↦
+    Finset.sum_nonneg fun _ _ ↦ mul_nonneg (norm_nonneg _) (norm_nonneg _)
+  intro z
+  have hz : z.val.2.1 = -α := by linarith only [z.property.1.1, z.property.1.2, hline]
+  have hcount : jetCount(z) ≤ 1 := by
+    rw [spectralStripMultiplicity_boundary hα (Or.inl hz), spectralBoundaryMultiplicity]
+    exact (Nat.min_le_right _ _).trans (Nat.ceil_le.mpr (by norm_num; linarith))
+  calc
+    _ ≤ ∑ _m : Fin (jetCount(z)), Real.sqrt (B z) :=
+      Finset.sum_le_sum fun m _ ↦ by
+        rw [spectralStripGeometricKernel_output_eq_sub_of_one_jet a hα hs φ ha χ eχ e x f hχ he
+          horder hb z m hcount]
+        exact Real.le_sqrt_of_sq_le (henergy z m)
+    _ ≤ Real.sqrt (B z) := by
+      simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+      exact mul_le_of_le_one_left (Real.sqrt_nonneg _) (by exact_mod_cast hcount)
+
+omit ha he horder in
+/-- At width zero and order two the isometric lift of the basis vector at a strip zero is
+`conj (χ ω)` times the hat profile of the log norm, with nodes at the ordinate and at its two
+neighbours on the component. -/
+private theorem lineTwo_section_profile (hline : α = 0) (htwo : s = 2) (z : zeros(F, χ, a, α))
+    (m : Fin (jetCount(z))) :
+    ∃ tm tp : ℝ, tm ≤ z.val.2.2 ∧ z.val.2.2 ≤ tp ∧
+      (Sₐ(x jet(z, m)) : IdeleClassGroup (𝓞 F) F → ℂ) =ᵐ[ideleClassTamagawaMeasure F]
+        fun y ↦ star ((χ z.val.1) y : ℂ) *
+          hatProfile (lineTwoScalar F) z.val.2.2 tm tp (logIdeleClassNorm F y) :=
+  lineTwo_section_profile_core a hα hI hs₀ χ hχ x f hb jet(z, m) hline htwo
+
+omit ha hχ he horder hb in
+/-- Convolution by the test of a vector `conj (χ ω) · (U ∘ L)`, minus the Mellin value
+at the zero, is `conj (χ ω)` times the output profile, almost everywhere. -/
+private theorem lineTwo_output_ae (z : zeros(F, χ, a, α)) (v : CompactIntervalSobolev
+      (ideleClassTamagawaMeasure F) (logIdeleClassNorm F) (-α) α s) (U : ℝ → ℂ)
+    (hv : (v : IdeleClassGroup (𝓞 F) F → ℂ) =ᵐ[ideleClassTamagawaMeasure F]
+      fun y ↦ star ((χ z.val.1) y : ℂ) * U (logIdeleClassNorm F y)) :
+    ((Aφ v - mellinAt(z) • v : CompactIntervalSobolev
+      (ideleClassTamagawaMeasure F) (logIdeleClassNorm F) (-α) α s) :
+        IdeleClassGroup (𝓞 F) F → ℂ) =ᵐ[ideleClassTamagawaMeasure F]
+      fun y ↦ star ((χ z.val.1) y : ℂ) *
+        outputProfile (χ z.val.1) φ mellinAt(z) U (logIdeleClassNorm F y) := by
+  have hac := lineTwo_ac (F := F) α s
+  have hA := hardySobolevTestAction_apply (ideleClassTamagawaMeasure F) (continuousIdeleClassNorm F)
+    (-α) α s hI hs₀ φ v
+  have hconv (x₀ : IdeleClassGroup (𝓞 F) F) :
+      lcaConvolution (ideleClassTamagawaMeasure F) φ.val v x₀ =
+        star ((χ z.val.1) x₀ : ℂ) * ∫ y, φ.val y * ((χ z.val.1) y : ℂ) *
+          U (logIdeleClassNorm F x₀ - logIdeleClassNorm F y) ∂ideleClassTamagawaMeasure F := by
+    have hq := (quasiMeasurePreserving_div_left (ideleClassTamagawaMeasure F) x₀).ae_eq_comp hv
+    unfold lcaConvolution
+    rw [← integral_const_mul]
+    refine integral_congr_ae (hq.mono fun y hy ↦ ?_)
+    simp only [Function.comp_apply] at hy
+    dsimp only
+    rw [show y⁻¹ * x₀ = x₀ / y by rw [div_eq_mul_inv, mul_comm], hy, lineTwo_star_char_div,
+      lineTwo_logNorm_div]
+    ring
+  filter_upwards [hac.ae_le (Lp.coeFn_sub (Aφ v) (mellinAt(z) • v)),
+    hac.ae_le (Lp.coeFn_smul (mellinAt(z)) v), hA, hv] with y h1 h2 h3 h4
+  rw [h1, Pi.sub_apply, h2, Pi.smul_apply, h3, hconv, h4, smul_eq_mul]
+  unfold outputProfile
+  ring
+
+omit ha he horder in
+/-- The hypothesis `henergy` of `spectralStripGeometricKernel_blocks_bddAbove_of_lineEnergy` at
+width zero and order two, with constant exactly one. -/
+theorem lineTwo_henergy (hline : α = 0) (htwo : s = 2) :
+    ∀ (z : zeros(F, χ, a, α)) (m : Fin (jetCount(z))),
+      (‖(f jet(z, m)).comp (Θ₀).mkQL‖ *
+        ‖Aφ (Sₐ(x jet(z, m))) - mellinAt(z) • Sₐ(x jet(z, m))‖) ^ 2 ≤ lineEnergy(z) := by
+  intro z m
+  obtain ⟨tm, tp, hm, hp, hS⟩ :=
+    lineTwo_section_profile a hα hs χ x f hχ hb hline htwo z m
+  have hout := lineTwo_output_ae a hα hs φ χ z _ _ hS
+  have hc : (0 : ℝ) < lineTwoScalar F := lineTwoScalar_pos
+  have hz : z.val.2.1 = 0 := by
+    have h := z.property.1
+    have h1 := h.1
+    have h2 := h.2
+    linarith
+  have hMz : mellinAt(z) = lineMellin (χ z.val.1) φ z.val.2.2 := by
+    simp only [lineMellin, hz, Complex.ofReal_zero, zero_add]
+  obtain ⟨hWm, hWc, hWi, hWf⟩ :=
+    outputProfile_fourier (χ z.val.1) φ mellinAt(z) (lineTwoScalar F) z.val.2.2 tm tp
+  have hnorm := lineTwo_norm_sq' (F := F) hline htwo (Aφ (Sₐ(x jet(z, m))) - mellinAt(z) • Sₐ(x jet(z, m)))
+    (fun y ↦ star ((χ z.val.1) y : ℂ)) (fun y ↦ by simp) _ hWm hout
+  have hfun := lineTwo_functional_norm_sq_le' a hα hI hs₀ χ jet(z, m) (f jet(z, m)) (hb.2 _)
+    hline htwo
+  obtain ⟨hMd, hMc, hMb⟩ := lineMellin_C1 (χ z.val.1) φ
+  have hV (ξ : ℝ) : ∫ τ, ((lineTwoScalar F : ℝ) : ℂ) *
+        outputProfile (χ z.val.1) φ mellinAt(z) (hatProfile (lineTwoScalar F) z.val.2.2 tm tp) τ *
+        Complex.exp (↑(ξ * τ) * Complex.I) =
+      (lineMellin (χ z.val.1) φ ξ - lineMellin (χ z.val.1) φ z.val.2.2) *
+        (hatFn z.val.2.2 tm tp ξ : ℂ) := by
+    simp_rw [mul_assoc]
+    have hc' : ((lineTwoScalar F : ℝ) : ℂ) ≠ 0 := by exact_mod_cast hc.ne'
+    rw [integral_const_mul, hWf ξ, fourier_hatProfile hc.ne', ← hMz]
+    push_cast
+    field_simp
+  have hhat := lineHatEnergy hMd hMc hMb hm hp
+    (V := fun τ ↦ ((lineTwoScalar F : ℝ) : ℂ) *
+      outputProfile (χ z.val.1) φ mellinAt(z) (hatProfile (lineTwoScalar F) z.val.2.2 tm tp) τ)
+    (continuous_const.mul hWc) (hWi.const_mul _) hV
+  have hcW : ∫ τ, ‖((lineTwoScalar F : ℝ) : ℂ) *
+        outputProfile (χ z.val.1) φ mellinAt(z) (hatProfile (lineTwoScalar F) z.val.2.2 tm tp) τ‖ ^ 2 *
+        (1 + τ ^ 2) =
+      (lineTwoScalar F : ℝ) ^ 2 * ∫ τ, ‖outputProfile (χ z.val.1) φ mellinAt(z)
+        (hatProfile (lineTwoScalar F) z.val.2.2 tm tp) τ‖ ^ 2 * (1 + τ ^ 2) := by
+    rw [← integral_const_mul]
+    refine integral_congr_ae (ae_of_all _ fun τ ↦ ?_)
+    dsimp only
+    rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg hc.le]
+    ring
+  rw [hcW] at hhat
+  exact lineTwo_constants_arith hfun hnorm hhat
+
+omit ha he horder hb in
+/-- The hypothesis `hscalar` of `spectralStripGeometricKernel_blocks_bddAbove_of_lineEnergy`:
+the square roots of the line energies of the strip zeros form a summable family, at every
+half-width `α`. The proof, `lineTwo_summable_sqrt_lineEnergy`, follows that of
+`spectralStripConvolution_exists_clusterBoundaryData`: the energies decay faster than any power
+of the height and of the size of the angular type, and Jensen's formula counts the zeros in
+each window of length one. -/
+theorem lineTwo_hscalar :
+    Summable (fun z : zeros(F, χ, a, α) ↦ Real.sqrt lineEnergy(z)) :=
+  lineTwo_summable_sqrt_lineEnergy a α φ χ hχ
+
+/-- Paper: Theorem 10.4.3.5(2), p. 472. At width zero and Sobolev order two, the finite sums of
+the blocks `R_z` of `spectralStripGeometricKernel_blocks_bddAbove`, over arbitrary finite sets
+of zeros of the strip, are bounded in trace norm.
+Deviation: This is the case `α = 0`, `s = 2` of the open statement
+`spectralStripGeometricKernel_blocks_bddAbove` (#7406), with the same conclusion; the other
+cases stay open.
+Reconstruction: The paper gives no estimate for the geometric component (p. 472). This is
+proved through the reduction `spectralStripGeometricKernel_blocks_bddAbove_of_lineEnergy`
+(#7481), whose two hypotheses are `lineTwo_henergy` and `lineTwo_hscalar`. Nothing in the Lean
+uses this statement; in the paper the general case is used on pp. 471–474. -/
+theorem spectralStripGeometricKernel_blocks_bddAbove_line_two (hline : α = 0) (htwo : s = 2) :
+    BddAbove (range fun K : Finset zeros(F, χ, a, α) ↦ traceNorm (∑ z ∈ K, geometricBlock(z))) :=
+  spectralStripGeometricKernel_blocks_bddAbove_of_lineEnergy a hα hs φ ha χ eχ e x f hχ he horder hb
+    hline htwo (lineTwo_henergy a hα hs φ χ x f hχ hb hline htwo) (lineTwo_hscalar a φ χ hχ)
+
+omit ha hχ he horder hb in
+/-- One finite approximation of the lift: for a profile vector `conj (χ ω) · U_{T,c}(L)` whose
+coefficients solve the Gram system on a finite set `T` of nodes containing the ordinate, the
+output of convolution minus the Mellin value has squared norm at most `c⁻¹` times the energy of
+the derivative of the line Mellin transform against the envelope (`fractionalHatEnergy`). -/
+theorem lineSob_output_norm_sq_le (hline : α = 0) (hs2 : s < 2) (z : zeros(F, χ, a, α))
+    (v : CompactIntervalSobolev (ideleClassTamagawaMeasure F) (logIdeleClassNorm F) (-α) α s)
+    (T : Finset ℝ) (hγT : z.val.2.2 ∈ T) (c : ℝ → ℂ)
+    (hgram : ∀ u ∈ T, ∑ t ∈ T, c t * ((lineTwoScalar F : ℂ) * (besselKernel (s / 2) (u - t) : ℂ)) =
+      if u = z.val.2.2 then 1 else 0)
+    (hprof : (v : IdeleClassGroup (𝓞 F) F → ℂ) =ᵐ[ideleClassTamagawaMeasure F]
+      fun y ↦ star ((χ z.val.1) y : ℂ) * lineSobProfile s T c (logIdeleClassNorm F y)) :
+    ‖Aφ v - mellinAt(z) • v‖ ^ 2 ≤ (∫ t : ℝ, ‖deriv (lineMellin (χ z.val.1) φ) t‖ ^ 2 *
+      besselEnvelope (s / 2) (t - z.val.2.2)) / lineTwoScalar F := by
+  have hσ0 : 1 / 2 < s / 2 := by linarith
+  have hσ1 : s / 2 < 1 := by linarith
+  have hc : (0 : ℝ) < lineTwoScalar F := lineTwoScalar_pos
+  have hz : z.val.2.1 = 0 := by
+    have h := z.property.1
+    have h1 := h.1
+    have h2 := h.2
+    linarith
+  have hMz : mellinAt(z) = lineMellin (χ z.val.1) φ z.val.2.2 := by
+    simp only [lineMellin, hz, Complex.ofReal_zero, zero_add]
+  obtain ⟨hMd, hMc, hM'b⟩ := lineMellin_C1 (χ z.val.1) φ
+  have hMb : ∃ B, ∀ ξ, ‖lineMellin (χ z.val.1) φ ξ‖ ≤ B :=
+    ⟨_, lineMellin_norm_le (χ z.val.1) φ⟩
+  have hUc := lineSobProfile_continuous s T c
+  have hUi := lineSobProfile_integrable hs T c
+  have hUb := lineSobProfile_norm_le hs₀ T c
+  have hfo := outputProfile_fourier_of_integrable (F := F) (χ z.val.1) φ
+    (mellinAt(z)) (U := lineSobProfile s T c) (K := ∑ t ∈ T, ‖c t‖) hUc hUi hUb
+  have hWm := hfo.1
+  have hWc := hfo.2.1
+  have hWi := hfo.2.2.1
+  have hWf := hfo.2.2.2
+  have hout := lineTwo_output_ae a hα hs φ χ z v _ hprof
+  have hnorm : ‖Aφ v - mellinAt(z) • v‖ ^ 2 = (lineTwoScalar F : ℝ) *
+      ∫ τ, ‖outputProfile (χ z.val.1) φ mellinAt(z) (lineSobProfile s T c) τ‖ ^ 2 *
+        (1 + τ ^ 2) ^ (s / 2) :=
+    lineSob_norm_sq' (F := F) (α := α) (s := s) hline (Aφ v - mellinAt(z) • v)
+      (fun y ↦ star ((χ z.val.1) y : ℂ)) (fun y ↦ by rw [norm_star, Circle.norm_coe])
+      (outputProfile (χ z.val.1) φ mellinAt(z) (lineSobProfile s T c)) hWm hout
+  have hV (ξ : ℝ) : ∫ τ, ((lineTwoScalar F : ℝ) : ℂ) *
+        outputProfile (χ z.val.1) φ mellinAt(z) (lineSobProfile s T c) τ *
+        Complex.exp (↑(ξ * τ) * Complex.I) =
+      (lineMellin (χ z.val.1) φ ξ - lineMellin (χ z.val.1) φ z.val.2.2) *
+        ∑ t ∈ T, ((lineTwoScalar F : ℝ) : ℂ) * c t * (besselKernel (s / 2) (ξ - t) : ℂ) := by
+    simp_rw [mul_assoc]
+    rw [integral_const_mul, hWf ξ, lineSobProfile_fourier hs T c ξ, ← hMz]
+    simp only [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun t _ ↦ ?_
+    ring
+  have hgram' : ∀ u ∈ T, ∑ t ∈ T, ((lineTwoScalar F : ℝ) : ℂ) * c t *
+      (besselKernel (s / 2) (u - t) : ℂ) = if u = z.val.2.2 then 1 else 0 := fun u hu ↦
+    (Finset.sum_congr rfl fun t _ ↦ by ring).trans (hgram u hu)
+  have hhat := fractionalHatEnergy hσ0 hσ1 hγT (fun t ↦ ((lineTwoScalar F : ℝ) : ℂ) * c t)
+    hgram' hMd hMc hMb hM'b
+    (V := fun τ ↦ ((lineTwoScalar F : ℝ) : ℂ) *
+      outputProfile (χ z.val.1) φ mellinAt(z) (lineSobProfile s T c) τ)
+    (continuous_const.mul hWc) (hWi.const_mul _) hV
+  have hcW : ∫ τ, ‖((lineTwoScalar F : ℝ) : ℂ) *
+        outputProfile (χ z.val.1) φ mellinAt(z) (lineSobProfile s T c) τ‖ ^ 2 *
+        (1 + τ ^ 2) ^ (s / 2) =
+      (lineTwoScalar F : ℝ) ^ 2 * ∫ τ, ‖outputProfile (χ z.val.1) φ mellinAt(z)
+        (lineSobProfile s T c) τ‖ ^ 2 * (1 + τ ^ 2) ^ (s / 2) := by
+    rw [← integral_const_mul]
+    refine integral_congr_ae (ae_of_all _ fun τ ↦ ?_)
+    dsimp only
+    rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg hc.le]
+    ring
+  have hI2 := hcW.symm.trans_le hhat
+  rw [hnorm, le_div_iff₀ hc]
+  calc (lineTwoScalar F : ℝ) * (∫ τ, ‖outputProfile (χ z.val.1) φ mellinAt(z)
+        (lineSobProfile s T c) τ‖ ^ 2 * (1 + τ ^ 2) ^ (s / 2)) * (lineTwoScalar F : ℝ) =
+        (lineTwoScalar F : ℝ) ^ 2 * ∫ τ, ‖outputProfile (χ z.val.1) φ mellinAt(z)
+          (lineSobProfile s T c) τ‖ ^ 2 * (1 + τ ^ 2) ^ (s / 2) := by ring
+    _ ≤ _ := hI2
+
+local notation "sobEnergy(" z ")" =>
+  (besselKernel (s / 2) 0 * ∫ t : ℝ, ‖deriv (fun u : ℝ ↦ ∫ g : IdeleClassGroup (𝓞 F) F,
+    φ.val g * ideleClassNormTwist (χ (z).val.1) ((u : ℂ) * Complex.I) g
+      ∂ideleClassTamagawaMeasure F) t‖ ^ 2 * besselEnvelope (s / 2) (t - (z).val.2.2))
+
+omit ha he horder in
+/-- The row bound for the reduction `spectralStripGeometricKernel_blocks_bddAbove_of_rowBound`
+at width zero and order `1 < s < 2`: the squared row of a strip zero is at most `k_{s/2}(0)`
+times the energy of the derivative of the line Mellin transform against the envelope
+`besselEnvelope (s/2)` translated to the ordinate. For each finite set of zeros of the
+component, the projection of the lift onto the span of their Riesz vectors is a profile vector
+(`lineSob_section_approx`) whose output obeys `lineSob_output_norm_sq_le`; the bound passes to
+the lift, the limit of the projections, by continuity of convolution. -/
+theorem lineSob_henergy (hline : α = 0) (hs2 : s < 2) :
+    ∀ (z : zeros(F, χ, a, α)) (m : Fin (jetCount(z))),
+      (‖(f jet(z, m)).comp (Θ₀).mkQL‖ *
+        ‖Aφ (Sₐ(x jet(z, m))) - mellinAt(z) • Sₐ(x jet(z, m))‖) ^ 2 ≤ sobEnergy(z) := by
+  classical
+  intro z m
+  have hc : (0 : ℝ) < lineTwoScalar F := lineTwoScalar_pos
+  obtain ⟨E, hE⟩ : ∃ E : ℝ, E = ∫ t : ℝ, ‖deriv (lineMellin (χ z.val.1) φ) t‖ ^ 2 *
+      besselEnvelope (s / 2) (t - z.val.2.2) := ⟨_, rfl⟩
+  -- The row factor.
+  have hfun := lineSob_functional_norm_sq_le' a hα hI hs₀ χ jet(z, m) (f jet(z, m)) (hb.2 _)
+    hline hs (by linarith)
+  -- The projections onto finite Riesz spans, and the bound for each of them.
+  obtain ⟨v, hv, hvS⟩ := lineSob_section_approx a hα hI hs₀ χ hχ x f hb jet(z, m) hline hs hs2
+  have hS (S : Finset (spectralLineZeroOrdinates (χ z.val.1) a)) :
+      ‖Aφ (v S) - mellinAt(z) • v S‖ ^ 2 ≤ E / lineTwoScalar F := by
+    obtain ⟨T, hγT, c, hgram, hprof⟩ := hvS S
+    rw [hE]
+    exact lineSob_output_norm_sq_le a hα hs φ χ hline hs2 z (v S) T hγT c hgram hprof
+  -- The limit along the finite sets of zeros.
+  have hcont : Continuous fun w : CompactIntervalSobolev (ideleClassTamagawaMeasure F)
+      (logIdeleClassNorm F) (-α) α s ↦ ‖Aφ w - mellinAt(z) • w‖ ^ 2 :=
+    (((map_continuous (Aφ)).sub (continuous_const_smul _)).norm).pow 2
+  have hout : ‖Aφ (Sₐ(x jet(z, m))) - mellinAt(z) • Sₐ(x jet(z, m))‖ ^ 2 ≤
+      E / lineTwoScalar F :=
+    le_of_tendsto' ((hcont.tendsto _).comp hv) hS
+  -- The row.
+  have hk0 : 0 ≤ (lineTwoScalar F : ℝ) * besselKernel (s / 2) 0 :=
+    (sq_nonneg _).trans hfun
+  calc (‖(f jet(z, m)).comp (Θ₀).mkQL‖ *
+        ‖Aφ (Sₐ(x jet(z, m))) - mellinAt(z) • Sₐ(x jet(z, m))‖) ^ 2 =
+        ‖(f jet(z, m)).comp (Θ₀).mkQL‖ ^ 2 *
+          ‖Aφ (Sₐ(x jet(z, m))) - mellinAt(z) • Sₐ(x jet(z, m))‖ ^ 2 := by ring
+    _ ≤ ((lineTwoScalar F : ℝ) * besselKernel (s / 2) 0) * (E / lineTwoScalar F) :=
+        mul_le_mul hfun hout (sq_nonneg _) hk0
+    _ = besselKernel (s / 2) 0 * E := by
+        field_simp
+    _ = sobEnergy(z) := by rw [hE]; rfl
+
+omit ha he horder hb in
+/-- The square roots of the bounds `sobEnergy` of the strip zeros form a summable family, at
+every half-width `α` and every order `1 < s < 2`: the case `w = k_{s/2}(0) · besselEnvelope (s/2)`
+of `line_summable_sqrt_weightedEnergy`, whose moments are finite by
+`integrable_pow_mul_besselEnvelope`. -/
+theorem lineSob_hscalar (hs1 : 1 < s) (hs2 : s < 2) :
+    Summable (fun z : zeros(F, χ, a, α) ↦ Real.sqrt sobEnergy(z)) := by
+  have hσ0 : 1 / 2 < s / 2 := by linarith
+  have hσ1 : s / 2 < 1 := by linarith
+  have hk0 := besselKernel_zero_nonneg (s / 2)
+  refine (line_summable_sqrt_weightedEnergy a α φ χ hχ
+    (fun v ↦ besselKernel (s / 2) 0 * besselEnvelope (s / 2) v)
+    (fun v ↦ mul_nonneg hk0 (besselEnvelope_nonneg hσ0 hσ1 v)) fun N ↦ ?_).congr fun z ↦ ?_
+  · refine ((integrable_pow_mul_besselEnvelope hσ0 hσ1 N).const_mul
+      (besselKernel (s / 2) 0)).congr (ae_of_all _ fun v ↦ ?_)
+    dsimp only
+    ring
+  · rw [← integral_const_mul]
+    congr 1
+    refine integral_congr_ae (ae_of_all _ fun t ↦ ?_)
+    dsimp only
+    ring
+
+/-- Paper: Theorem 10.4.3.5(2), p. 472. At width zero and Sobolev order `1 < s < 2`, the
+finite sums of the blocks `R_z` of `spectralStripGeometricKernel_blocks_bddAbove`, over
+arbitrary finite sets of zeros of the strip, are bounded in trace norm.
+Deviation: This is the case `α = 0`, `1 < s < 2` of the open statement
+`spectralStripGeometricKernel_blocks_bddAbove` (#7406), with the same conclusion; the case
+`s = 2` is `spectralStripGeometricKernel_blocks_bddAbove_line_two`, and the other cases stay
+open.
+Reconstruction: The paper gives no estimate for the geometric component (p. 472). This is
+proved through the reduction `spectralStripGeometricKernel_blocks_bddAbove_of_rowBound`, whose
+two hypotheses are `lineSob_henergy` and `lineSob_hscalar`. At order `s` the Sobolev form on
+the line is the Bessel form of order `s/2`, which is non-local for `s < 2`, so the explicit
+three-term lift of the case `s = 2` is replaced by the projections onto finite spans of Riesz
+vectors and the minimum-norm interpolation estimate `fractionalHatEnergy`. Nothing in the Lean
+uses this statement; in the paper the general case is used on pp. 471–474. -/
+theorem spectralStripGeometricKernel_blocks_bddAbove_line_lt_two (hline : α = 0) (hs2 : s < 2) :
+    BddAbove (range fun K : Finset zeros(F, χ, a, α) ↦ traceNorm (∑ z ∈ K, geometricBlock(z))) :=
+  spectralStripGeometricKernel_blocks_bddAbove_of_rowBound a hα hs φ ha χ eχ e x f hχ he horder hb
+    hline (by linarith) _ (lineSob_henergy a hα hs φ χ x f hχ hb hline hs2)
+    (lineSob_hscalar a φ χ hχ hs hs2)
+
+/-- Paper: Theorem 10.4.3.5(2), p. 472. At width zero and Sobolev order `1 < s ≤ 2`, the
+finite sums of the blocks `R_z` of `spectralStripGeometricKernel_blocks_bddAbove`, over
+arbitrary finite sets of zeros of the strip, are bounded in trace norm.
+Deviation: This is the case `α = 0`, `1 < s ≤ 2` of the open statement
+`spectralStripGeometricKernel_blocks_bddAbove` (#7406), with the same conclusion: the union of
+`spectralStripGeometricKernel_blocks_bddAbove_line_lt_two` and
+`spectralStripGeometricKernel_blocks_bddAbove_line_two`. The other cases stay open. -/
+theorem spectralStripGeometricKernel_blocks_bddAbove_line_le_two (hline : α = 0) (hs2 : s ≤ 2) :
+    BddAbove (range fun K : Finset zeros(F, χ, a, α) ↦ traceNorm (∑ z ∈ K, geometricBlock(z))) := by
+  rcases hs2.lt_or_eq with hlt | heq
+  · exact spectralStripGeometricKernel_blocks_bddAbove_line_lt_two a hα hs φ ha χ eχ e x f hχ he
+      horder hb hline hlt
+  · exact spectralStripGeometricKernel_blocks_bddAbove_line_two a hα hs φ ha χ eχ e x f hχ he
+      horder hb hline heq
+
+
 /-- Paper: Theorem 10.4.3.5(2), p. 472. For each zero `z` of the strip, let `R_z` be the
 finite-rank operator `v ↦ ∑ₘ f_{z,m}(q v) • P^geom_a(A(φ)(S_a x_{z,m}))` on the Sobolev space,
 summed over the jets kept at `z`; here `q` is the quotient map and `S_a` its isometric section.
@@ -995,5 +1348,337 @@ theorem spectralStripAmbientKernel_exists :
       sobolevProjectiveKernelOperator (F := F) hα hs₀ K = (Aφ).comp Pₐ :=
   (spectralStripAmbientKernel_exists_iff_geometric_cauchy a hα hs φ ha χ eχ e x f hχ he horder hb).mpr
     (spectralStripGeometricKernel_cauchy a hα hs φ ha χ eχ e x f hχ he horder hb)
+
+/-- Paper: Theorem 10.4.3.5(2), p. 472. At every positive width, the open statement
+`spectralStripGeometricKernel_blocks_bddAbove` implies a bound on how close a simple zero and
+another zero of the same angular type can be, relative to the derivative of the Mellin transform
+of the test, at every Sobolev order `s > 1`. There is `C` with the following property. Let `z` be
+a simple zero at the point `b + iγ`, with `|b| ≤ α/4`, and let `z' ≠ z` be a zero of the same
+angular type `ω` at a point `b' + iγ'` within `α/8` of it. Then the derivative at `b + iγ` of
+`M(w) = ∫ φ · twist(χ ω)(w)`, the eigenvalue `mellinAt` of convolution, satisfies
+`|M'(b + iγ)| ≤ C |(b' + iγ') - (b + iγ)|`. Here `C = 8 B (I₊ / I₋)^{1/2} / α²`, where `B`
+bounds the trace norms in `hbdd`, `I₊ = ∫ e^{-α|τ|/2} dτ` and
+`I₋ = ∫ e^{-4α|τ|} (1 + τ²)^{-s/2} dτ`; it depends on `α`, `s` and `B`, and on the test only
+through `B`. No such bound is known, so the open statement cannot be proved at positive width
+without new information on the spacing of zeros.
+Deviation: This is a consequence of the case `α > 0` of the open statement, which keeps its
+`sorry`; the hypothesis `hbdd` is that statement's conclusion.
+Reconstruction: The paper gives no estimate for the geometric component (p. 472) and does not
+state this bound. It is derived from the block of the single zero `z` by `stripSpacing_core`:
+the block is rank one, so `‖f_z ∘ q‖ · ‖y‖ ≤ B` for `y = A(φ) S_a x_z - M(z) S_a x_z`, and
+`‖f_z ∘ q‖` is at least the norm of the Riesz vector of the jet of `z`. The transform
+`G(w) = ⟨R_w, y⟩` of `y` equals `(M(w) - M(z)) F(w)`, where `F(w) = ∫ S_a x_z · χ_ω |·|^w`
+(`stripSpacing_conv`); it is holomorphic on the strip `|Re w| < α`, bounded on the disc of radius
+`α/2` about `z` by the row bound, and vanishes at `z` and `z'`, because `F(z) = 1` and `F(z') = 0`
+by biorthogonality. Since `G'(z) = M'(z)`, the Schwarz lemma gives the bound. -/
+theorem spectralStripGeometricKernel_blocks_bddAbove_pos_width_spacing (hpos : 0 < α)
+    (hbdd : BddAbove (range fun K : Finset zeros(F, χ, a, α) ↦
+      traceNorm (∑ z ∈ K, geometricBlock(z)))) :
+    ∃ C : ℝ, ∀ z z' : zeros(F, χ, a, α), z'.val.1 = z.val.1 → z' ≠ z →
+      order(χ, a, z.val) = 1 → |z.val.2.1| ≤ α / 4 →
+      ‖((z'.val.2.1 : ℂ) + (z'.val.2.2 : ℂ) * Complex.I) -
+        ((z.val.2.1 : ℂ) + (z.val.2.2 : ℂ) * Complex.I)‖ ≤ α / 8 →
+      ‖deriv (fun w : ℂ ↦ ∫ g : IdeleClassGroup (𝓞 F) F, φ.val g *
+          ideleClassNormTwist (χ z.val.1) w g ∂ideleClassTamagawaMeasure F)
+          ((z.val.2.1 : ℂ) + (z.val.2.2 : ℂ) * Complex.I)‖ ≤
+        C * ‖((z'.val.2.1 : ℂ) + (z'.val.2.2 : ℂ) * Complex.I) -
+          ((z.val.2.1 : ℂ) + (z.val.2.2 : ℂ) * Complex.I)‖ := by
+  obtain ⟨B, hB⟩ := hbdd
+  obtain ⟨C, hC⟩ := stripSpacing_core a hα hI hs₀ hpos φ χ x f hb B
+  refine ⟨C, fun z z' hsame hne hz1 hb4 hclose ↦ ?_⟩
+  have hzi : z.val.2.1 ∈ Ioo (-α) α := abs_lt.mp (by linarith)
+  have hz'i : z'.val.2.1 ∈ Ioo (-α) α := by
+    have h1 := Complex.abs_re_le_norm (((z'.val.2.1 : ℂ) + (z'.val.2.2 : ℂ) * Complex.I) -
+      ((z.val.2.1 : ℂ) + (z.val.2.2 : ℂ) * Complex.I))
+    simp only [Complex.sub_re, Complex.add_re, Complex.ofReal_re, Complex.mul_re,
+      Complex.ofReal_im, Complex.I_re, Complex.I_im, mul_zero, zero_mul, sub_zero,
+      add_zero] at h1
+    have h2 := abs_sub_abs_le_abs_sub z'.val.2.1 z.val.2.1
+    exact abs_lt.mp (by linarith)
+  have hcount : jetCount(z) = 1 := by
+    rw [spectralStripMultiplicity_interior hzi, hz1]
+    rfl
+  let m₀ : Fin (jetCount(z)) := ⟨0, by rw [hcount]; norm_num⟩
+  let m₀' : Fin (jetCount(z')) :=
+    ⟨0, stripSpacing_zero_lt_multiplicity (χ z'.val.1) hz'i z'.property.2⟩
+  -- The row bound at `z`: the block of a one-jet zero is rank one.
+  have hrow : ‖(f jet(z, m₀)).comp (Θ₀).mkQL‖ *
+      ‖Aφ (Sₐ(x jet(z, m₀))) - mellinAt(z) • Sₐ(x jet(z, m₀))‖ ≤ B := by
+    have h1 : traceNorm (∑ w ∈ ({z} : Finset zeros(F, χ, a, α)), geometricBlock(w)) ≤ B :=
+      hB ⟨{z}, rfl⟩
+    rw [Finset.sum_singleton] at h1
+    have hsum : geometricBlock(z) =
+        (⟨((f jet(z, m₀)).comp (Θ₀).mkQL).smulRight (Gₐ (Aφ (Sₐ(x jet(z, m₀))))),
+          smulRight_mem_nuclearEndomorphisms _ _⟩ : nuclearEndomorphisms _) := by
+      refine Finset.sum_eq_single m₀ (fun m _ hm ↦ absurd (Fin.ext ?_) hm) (by simp)
+      have := lt_of_lt_of_eq m.isLt hcount
+      change m.val = 0
+      omega
+    rw [hsum, traceNorm_smulRight, spectralStripGeometricKernel_output_eq_sub_of_one_jet a hα hs
+      φ ha χ eχ e x f hχ he horder hb z m₀ hcount.le] at h1
+    exact h1
+  have hne' : ((z'.val.2.1 : ℂ) + (z'.val.2.2 : ℂ) * Complex.I) ≠
+      ((z.val.2.1 : ℂ) + (z.val.2.2 : ℂ) * Complex.I) := by
+    intro h
+    apply hne
+    have hre := congrArg Complex.re h
+    have him := congrArg Complex.im h
+    simp only [Complex.add_re, Complex.ofReal_re, Complex.mul_re, Complex.ofReal_im,
+      Complex.I_re, Complex.I_im, mul_zero, sub_zero, add_zero, Complex.add_im,
+      Complex.mul_im, mul_one, zero_add] at hre him
+    exact Subtype.ext (Prod.ext hsame (Prod.ext hre him))
+  exact hC jet(z, m₀) jet(z', m₀') hsame rfl rfl hne' hb4 hclose hrow
+
+/-- The spacing bound on the line for a given Hölder integral: at width zero and order `s > 3`,
+if `∫ τ² |e^{iδτ} - 1|² / (1 + τ²)^{s/2} ≤ K |δ|^{2β}` for every `δ`, the open statement implies
+`|M'(γ)| ≤ C |γ' - γ|^β` for every simple zero and every other zero of its angular type, with
+`C = 2 B (K / I₀)^{1/2}` and `I₀ = ∫ (1 + τ²)^{-s/2}`. -/
+private theorem spectralStripGeometricKernel_blocks_bddAbove_line_holder_of (hline : α = 0)
+    (hs3 : 3 < s)
+    (hbdd : BddAbove (range fun K : Finset zeros(F, χ, a, α) ↦
+      traceNorm (∑ z ∈ K, geometricBlock(z))))
+    {K β : ℝ} (hK : 0 ≤ K) (hβ : 0 ≤ β)
+    (hhol : ∀ δ : ℝ, ∫ τ : ℝ, τ ^ 2 * ‖Complex.exp (((δ : ℂ) * Complex.I) * (τ : ℂ)) - 1‖ ^ 2 *
+        (intervalSobolevDensity (-α) α s τ)⁻¹ ≤ K * |δ| ^ (2 * β)) :
+    ∃ C : ℝ, ∀ z z' : zeros(F, χ, a, α), z'.val.1 = z.val.1 → z' ≠ z →
+      order(χ, a, z.val) = 1 →
+      ‖deriv (fun u : ℝ ↦ ∫ g : IdeleClassGroup (𝓞 F) F, φ.val g *
+          ideleClassNormTwist (χ z.val.1) ((u : ℂ) * Complex.I) g ∂ideleClassTamagawaMeasure F)
+          z.val.2.2‖ ≤ C * |z'.val.2.2 - z.val.2.2| ^ β := by
+  obtain ⟨B, hB⟩ := hbdd
+  obtain ⟨C, hC⟩ := stripSpacing_line_core a hα hI hs₀ hline hs3 φ χ x f hb B K β hK hβ hhol
+  refine ⟨C, fun z z' hsame hne hz1 ↦ ?_⟩
+  have hline0 (w : zeros(F, χ, a, α)) : w.val.2.1 = 0 := by
+    linarith only [w.property.1.1, w.property.1.2, hline]
+  have hbd (w : zeros(F, χ, a, α)) : w.val.2.1 = -α ∨ w.val.2.1 = α :=
+    Or.inl (by linarith only [w.property.1.1, w.property.1.2, hline])
+  have hcount : jetCount(z) = 1 := by
+    have hN : (order(χ, a, z.val)).untop₀.toNat = 1 := by rw [hz1]; rfl
+    rw [spectralStripMultiplicity_boundary hα (hbd z), spectralBoundaryMultiplicity, hN]
+    exact min_eq_left (Nat.lt_ceil.mpr (by push_cast; linarith))
+  let m₀ : Fin (jetCount(z)) := ⟨0, by rw [hcount]; norm_num⟩
+  let m₀' : Fin (jetCount(z')) :=
+    ⟨0, stripSpacing_zero_lt_multiplicity_boundary (χ z'.val.1) hα (hbd z') hs z'.property.2⟩
+  -- The row bound at `z`: the block of a one-jet zero is rank one.
+  have hrow : ‖(f jet(z, m₀)).comp (Θ₀).mkQL‖ *
+      ‖Aφ (Sₐ(x jet(z, m₀))) - mellinAt(z) • Sₐ(x jet(z, m₀))‖ ≤ B := by
+    have h1 : traceNorm (∑ w ∈ ({z} : Finset zeros(F, χ, a, α)), geometricBlock(w)) ≤ B :=
+      hB ⟨{z}, rfl⟩
+    rw [Finset.sum_singleton] at h1
+    have hsum : geometricBlock(z) =
+        (⟨((f jet(z, m₀)).comp (Θ₀).mkQL).smulRight (Gₐ (Aφ (Sₐ(x jet(z, m₀))))),
+          smulRight_mem_nuclearEndomorphisms _ _⟩ : nuclearEndomorphisms _) := by
+      refine Finset.sum_eq_single m₀ (fun m _ hm ↦ absurd (Fin.ext ?_) hm) (by simp)
+      have := lt_of_lt_of_eq m.isLt hcount
+      change m.val = 0
+      omega
+    rw [hsum, traceNorm_smulRight, spectralStripGeometricKernel_output_eq_sub_of_one_jet a hα hs
+      φ ha χ eχ e x f hχ he horder hb z m₀ hcount.le] at h1
+    exact h1
+  have hMz : mellinAt(z) = ∫ g : IdeleClassGroup (𝓞 F) F, φ.val g *
+      ideleClassNormTwist (χ z.val.1) ((z.val.2.2 : ℂ) * Complex.I) g
+        ∂ideleClassTamagawaMeasure F := by
+    simp only [hline0 z, Complex.ofReal_zero, zero_add]
+  rw [hMz] at hrow
+  have hne' : z'.val.2.2 ≠ z.val.2.2 := fun h ↦
+    hne (Subtype.ext (Prod.ext hsame (Prod.ext ((hline0 z').trans (hline0 z).symm) h)))
+  exact hC jet(z, m₀) jet(z', m₀') hsame rfl rfl hne' hrow
+
+/-- Paper: Theorem 10.4.3.5(2), p. 472. At width zero and Sobolev order four, the open statement
+`spectralStripGeometricKernel_blocks_bddAbove` implies a bound on how close a simple zero and any
+other zero of the same angular type can be, with no hypothesis on the other zeros. There is `C`
+with the following property. Let `z` be a simple zero at ordinate `γ` and `z' ≠ z` a zero of the
+same angular type `ω` at ordinate `γ'`. Then the derivative at `γ` of
+`M(u) = ∫ φ · twist(χ ω)(u i)`, the Mellin transform of the test on the line, satisfies
+`|M'(γ)| ≤ C |γ' - γ|^{1/2}`. Here `C = 2 B (5π / I₀)^{1/2}`, where `B` bounds the trace norms in
+`hbdd` and `I₀ = ∫ (1 + τ²)^{-2} dτ = π/2`, so `C = 2√10 B`; it depends on the test only through
+`B`. No such bound is known.
+Deviation: This is a consequence of the case `α = 0`, `s = 4` of the open statement, which keeps
+its `sorry`; the hypothesis `hbdd` is that statement's conclusion.
+Reconstruction: The paper gives no estimate for the geometric component (p. 472) and does not
+state this bound. It is derived from the block of the single zero `z` by
+`stripSpacing_line_core`: with `y = A(φ) S_a x_z - M(γ) S_a x_z`, the row bound gives
+`‖y‖ ≤ B / ‖R_γ‖`, and the transform `G(t) = ∫ y χ_ω e^{itL} = (M(t) - M(γ)) F(t)` vanishes at `γ`
+and `γ'` and has `G'(γ) = M'(γ)`. Its derivative is the pairing of `y` with `iL χ_ω e^{itL}`,
+which is Hölder of order `1/2` because `∫ τ² |e^{iδτ} - 1|² (1 + τ²)^{-2} ≤ 5π |δ|`
+(`stripSpacing_line_four_holder`); Rolle's theorem for the real and imaginary parts of `G` on
+`[γ, γ']` gives the bound. -/
+theorem spectralStripGeometricKernel_blocks_bddAbove_line_four_holder_spacing (hline : α = 0)
+    (hfour : s = 4)
+    (hbdd : BddAbove (range fun K : Finset zeros(F, χ, a, α) ↦
+      traceNorm (∑ z ∈ K, geometricBlock(z)))) :
+    ∃ C : ℝ, ∀ z z' : zeros(F, χ, a, α), z'.val.1 = z.val.1 → z' ≠ z →
+      order(χ, a, z.val) = 1 →
+      ‖deriv (fun u : ℝ ↦ ∫ g : IdeleClassGroup (𝓞 F) F, φ.val g *
+          ideleClassNormTwist (χ z.val.1) ((u : ℂ) * Complex.I) g ∂ideleClassTamagawaMeasure F)
+          z.val.2.2‖ ≤ C * |z'.val.2.2 - z.val.2.2| ^ ((1 : ℝ) / 2) :=
+  spectralStripGeometricKernel_blocks_bddAbove_line_holder_of a hα hs φ ha χ eχ e x f hχ he
+    horder hb hline (by rw [hfour]; norm_num) hbdd (by positivity) (by norm_num)
+    (stripSpacing_line_four_holder' hline hfour)
+
+/-- Paper: Theorem 10.4.3.5(2), p. 472. At width zero and every Sobolev order `s > 3`, the open
+statement `spectralStripGeometricKernel_blocks_bddAbove` implies a Hölder spacing bound, with no
+hypothesis on the other zeros. Let `0 ≤ β ≤ 1` with `2β < s - 3`. There is `C` with the following
+property. Let `z` be a simple zero at ordinate `γ` and `z' ≠ z` a zero of the same angular type
+`ω` at ordinate `γ'`. Then the derivative at `γ` of `M(u) = ∫ φ · twist(χ ω)(u i)` satisfies
+`|M'(γ)| ≤ C |γ' - γ|^β`. Here `C = 2 B (K / I₀)^{1/2}`, where `B` bounds the trace norms in
+`hbdd`, `K = 4^{1-β} ∫ (1 + τ²)^{-(s-2-2β)/2} dτ` and `I₀ = ∫ (1 + τ²)^{-s/2} dτ`; it depends on
+`s`, `β` and `B` only. For `s > 5` this is the Lipschitz bound `β = 1`. No such bound is known.
+Deviation: This is a consequence of the case `α = 0`, `s > 3` of the open statement, which keeps
+its `sorry`; the hypothesis `hbdd` is that statement's conclusion. The exponent `(s - 3)/2` itself,
+for `3 < s < 5`, needs a sharper estimate of the Hölder integral; at `s = 4` it is
+`spectralStripGeometricKernel_blocks_bddAbove_line_four_holder_spacing`.
+Reconstruction: The paper gives no estimate for the geometric component (p. 472) and does not
+state this bound. The proof is that of
+`spectralStripGeometricKernel_blocks_bddAbove_line_four_holder_spacing`, with the Hölder estimate
+`∫ τ² |e^{iδτ} - 1|² (1 + τ²)^{-s/2} ≤ K |δ|^{2β}` of `stripSpacing_line_holder`, from
+`|e^{iθ} - 1|² ≤ 4^{1-β} |θ|^{2β}`. -/
+theorem spectralStripGeometricKernel_blocks_bddAbove_line_holder_spacing (hline : α = 0)
+    {β : ℝ} (hβ0 : 0 ≤ β) (hβ1 : β ≤ 1) (hβs : 2 * β < s - 3)
+    (hbdd : BddAbove (range fun K : Finset zeros(F, χ, a, α) ↦
+      traceNorm (∑ z ∈ K, geometricBlock(z)))) :
+    ∃ C : ℝ, ∀ z z' : zeros(F, χ, a, α), z'.val.1 = z.val.1 → z' ≠ z →
+      order(χ, a, z.val) = 1 →
+      ‖deriv (fun u : ℝ ↦ ∫ g : IdeleClassGroup (𝓞 F) F, φ.val g *
+          ideleClassNormTwist (χ z.val.1) ((u : ℂ) * Complex.I) g ∂ideleClassTamagawaMeasure F)
+          z.val.2.2‖ ≤ C * |z'.val.2.2 - z.val.2.2| ^ β := by
+  obtain ⟨K, hK, hhol⟩ := stripSpacing_line_holder' hline hβ0 hβ1 hβs
+  exact spectralStripGeometricKernel_blocks_bddAbove_line_holder_of a hα hs φ ha χ eχ e x f hχ he
+    horder hb hline (by linarith) hbdd hK hβ0 hhol
+
+/-- The data of the near-constancy and spacing bounds at width zero and order `2 < s < 3`, in
+terms of jets. Every strip zero `w` keeps exactly one jet, `jet(w, 0)`, by the boundary cutoff
+`⌈(s - 1)/2⌉ = 1`. If the finite block sums are bounded by `B` in trace norm, the row of the jet
+of `z` is at most `B`, with the eigenvalue `mellinAt(z)` written as `lineMellin`. If `z' ≠ z` is a
+zero of the same type and every other zero of that type is at distance at least `δ` from `z`, the
+two jets have distinct ordinates and every other jet of that type is at distance at least `δ`. -/
+private theorem spectralStripGeometricKernel_line_mid_jets (hline : α = 0) (hs3 : s < 3) {B : ℝ}
+    (hB : ∀ K : Finset zeros(F, χ, a, α), traceNorm (∑ z ∈ K, geometricBlock(z)) ≤ B) {δ : ℝ}
+    (z z' : zeros(F, χ, a, α)) (hsame : z'.val.1 = z.val.1) (hne : z' ≠ z)
+    (hiso : ∀ w : zeros(F, χ, a, α), w.val.1 = z.val.1 → w ≠ z → w ≠ z' →
+      δ ≤ |w.val.2.2 - z.val.2.2|) :
+    ∃ (m₀ : Fin (jetCount(z))) (_ : Fin (jetCount(z'))),
+      z'.val.2.2 ≠ z.val.2.2 ∧
+      (∀ l : jets, l.val.1 = z.val.1 → l.val.2.2.1 ≠ z.val.2.2 → l.val.2.2.1 ≠ z'.val.2.2 →
+        δ ≤ |l.val.2.2.1 - z.val.2.2|) ∧
+      ‖(f jet(z, m₀)).comp (Θ₀).mkQL‖ *
+        ‖Aφ (Sₐ(x jet(z, m₀))) - lineMellin (χ z.val.1) φ z.val.2.2 • Sₐ(x jet(z, m₀))‖ ≤ B := by
+  have hline0 (w : zeros(F, χ, a, α)) : w.val.2.1 = 0 := by
+    linarith only [w.property.1.1, w.property.1.2, hline]
+  have hbd (w : zeros(F, χ, a, α)) : w.val.2.1 = -α ∨ w.val.2.1 = α :=
+    Or.inl (by linarith only [w.property.1.1, w.property.1.2, hline])
+  have hpos (w : zeros(F, χ, a, α)) : 0 < jetCount(w) :=
+    stripSpacing_zero_lt_multiplicity_boundary (χ w.val.1) hα (hbd w) hs w.property.2
+  have hcount : jetCount(z) = 1 := by
+    refine le_antisymm ?_ (hpos z)
+    rw [spectralStripMultiplicity_boundary hα (hbd z), spectralBoundaryMultiplicity]
+    exact (Nat.min_le_right _ _).trans (Nat.ceil_le.mpr (by norm_num; linarith))
+  let m₀ : Fin (jetCount(z)) := ⟨0, hpos z⟩
+  refine ⟨m₀, ⟨0, hpos z'⟩, fun h ↦ hne (Subtype.ext (Prod.ext hsame
+    (Prod.ext ((hline0 z').trans (hline0 z).symm) h))), fun l hl1 hlz hlz' ↦ ?_, ?_⟩
+  · -- The isolation of `z` among the zeros of its type, read on the jets.
+    let w : zeros(F, χ, a, α) :=
+      ⟨(l.val.1, l.val.2.1, l.val.2.2.1), SpectralStripJetIndex.mem_strip_order_pos hα l⟩
+    exact hiso w hl1 (fun h ↦ hlz (congrArg (fun v : zeros(F, χ, a, α) ↦ v.val.2.2) h))
+      (fun h ↦ hlz' (congrArg (fun v : zeros(F, χ, a, α) ↦ v.val.2.2) h))
+  -- The row bound at `z`: the block of a one-jet zero is rank one.
+  have hrow : ‖(f jet(z, m₀)).comp (Θ₀).mkQL‖ *
+      ‖Aφ (Sₐ(x jet(z, m₀))) - mellinAt(z) • Sₐ(x jet(z, m₀))‖ ≤ B := by
+    have h1 : traceNorm (∑ w ∈ ({z} : Finset zeros(F, χ, a, α)), geometricBlock(w)) ≤ B :=
+      hB {z}
+    rw [Finset.sum_singleton] at h1
+    have hsum : geometricBlock(z) =
+        (⟨((f jet(z, m₀)).comp (Θ₀).mkQL).smulRight (Gₐ (Aφ (Sₐ(x jet(z, m₀))))),
+          smulRight_mem_nuclearEndomorphisms _ _⟩ : nuclearEndomorphisms _) := by
+      refine Finset.sum_eq_single m₀ (fun m _ hm ↦ absurd (Fin.ext ?_) hm) (by simp)
+      have := lt_of_lt_of_eq m.isLt hcount
+      change m.val = 0
+      omega
+    rw [hsum, traceNorm_smulRight, spectralStripGeometricKernel_output_eq_sub_of_one_jet a hα hs
+      φ ha χ eχ e x f hχ he horder hb z m₀ hcount.le] at h1
+    exact h1
+  have hMz : mellinAt(z) = lineMellin (χ z.val.1) φ z.val.2.2 := by
+    simp only [lineMellin, hline0 z, Complex.ofReal_zero, zero_add]
+  rwa [hMz] at hrow
+
+/-- Paper: Theorem 10.4.3.5(2), p. 472. At width zero and Sobolev order `2 < s < 3`, the open
+statement `spectralStripGeometricKernel_blocks_bddAbove` forces the Mellin transform of the test
+to be nearly constant next to every close pair of zeros of one angular type, with constants
+that do not depend on the configuration of the other zeros. There are `C`, `A₁` and `a₀ > 0`,
+chosen before the bound `B` and the zeros (in the proof they depend on `s` and `δ` only), with
+the following property. Let `B` bound the trace norms of the
+finite block sums. Let `z` and `z' ≠ z` be zeros of the same angular type `ω` at ordinates `γ`
+and `γ'` with `|γ' - γ| ≤ δ/4`, and let every other zero of that type be at distance at least
+`δ` from `γ`. Let `M(u) = ∫ φ · twist(χ ω)(u i)`. Then
+`|M(t) - M(γ)| ≤ C B (|γ' - γ| / |t - γ|)^{s-2}` for every `t` on the side of `γ` away from
+`γ'` with `A₁ |γ' - γ| ≤ |t - γ| ≤ a₀`, and `|M(t) - M(γ)| ≤ C B (|γ' - γ| / |t - γ'|)^{s-2}`
+for every `t` on the side of `γ'` away from `γ` with `A₁ |γ' - γ| ≤ |t - γ'| ≤ a₀`. The zeros
+need not be simple. No such bound is known.
+Deviation: This is a consequence of the case `α = 0`, `2 < s < 3` of the open statement, which
+keeps its `sorry`; the hypothesis `hB` is that statement's conclusion with an explicit bound.
+Reconstruction: The paper gives no estimate for the geometric component (p. 472) and does not
+state this bound. It is derived from the rank-one block of `z` by `lineMid_flat_core`: the lift
+`u = S_a x_z` has minimal norm among the vectors with the coordinates of `x_z`, and the cut-off
+Bessel dipole `χ_h · ((R_γ - R_{γ'}) / J + c₊ (R_γ + R_{γ'}))` is one of them, so the transform
+`F(t) = ⟨R_t, u⟩` grows like `(|t - γ| / |γ' - γ|)^{s-2}` outside the pair, while
+`|(M(t) - M(γ)) F(t)| ≤ B` by the row bound. -/
+theorem spectralStripGeometricKernel_blocks_bddAbove_line_mid_flat (hline : α = 0)
+    (hs2 : 2 < s) (hs3 : s < 3) {δ : ℝ} (hδ : 0 < δ) :
+    ∃ C A₁ a₀ : ℝ, 0 < a₀ ∧ ∀ B : ℝ,
+      (∀ K : Finset zeros(F, χ, a, α), traceNorm (∑ z ∈ K, geometricBlock(z)) ≤ B) →
+      ∀ z z' : zeros(F, χ, a, α), z'.val.1 = z.val.1 → z' ≠ z →
+        |z'.val.2.2 - z.val.2.2| ≤ δ / 4 →
+        (∀ w : zeros(F, χ, a, α), w.val.1 = z.val.1 → w ≠ z → w ≠ z' →
+          δ ≤ |w.val.2.2 - z.val.2.2|) →
+        (∀ t : ℝ, (t - z.val.2.2) * (z'.val.2.2 - z.val.2.2) ≤ 0 →
+          A₁ * |z'.val.2.2 - z.val.2.2| ≤ |t - z.val.2.2| → |t - z.val.2.2| ≤ a₀ →
+          ‖lineMellin (χ z.val.1) φ t - lineMellin (χ z.val.1) φ z.val.2.2‖ ≤
+            C * B * (|z'.val.2.2 - z.val.2.2| / |t - z.val.2.2|) ^ (s - 2)) ∧
+        (∀ t : ℝ, 0 ≤ (t - z'.val.2.2) * (z'.val.2.2 - z.val.2.2) →
+          A₁ * |z'.val.2.2 - z.val.2.2| ≤ |t - z'.val.2.2| → |t - z'.val.2.2| ≤ a₀ →
+          ‖lineMellin (χ z.val.1) φ t - lineMellin (χ z.val.1) φ z.val.2.2‖ ≤
+            C * B * (|z'.val.2.2 - z.val.2.2| / |t - z'.val.2.2|) ^ (s - 2)) := by
+  obtain ⟨C, A₁, a₀, -, -, ha₀, hC⟩ :=
+    lineMid_flat_core a hα hI hs₀ hline hs2 hs3 φ χ hχ x f hb hδ
+  refine ⟨C, A₁, a₀, ha₀, fun B hB z z' hsame hne hclose hiso ↦ ?_⟩
+  obtain ⟨m₀, m₀', hne', hiso', hrow⟩ :=
+    spectralStripGeometricKernel_line_mid_jets a hα hs φ ha χ eχ e x f hχ he horder hb hline hs3
+      hB z z' hsame hne hiso
+  exact hC B jet(z, m₀) jet(z', m₀') hsame hne' hclose hiso' hrow
+
+/-- Paper: Theorem 10.4.3.5(2), p. 472. At width zero and Sobolev order `2 < s < 3`, the open
+statement `spectralStripGeometricKernel_blocks_bddAbove` implies a bound on how close two zeros
+of one angular type can be, when the other zeros of that type keep a fixed distance `δ`. There
+is `C` with the following property. Let `z` and `z' ≠ z` be zeros of the same angular type `ω`
+at ordinates `γ` and `γ'` with `|γ' - γ| ≤ δ/4`, and let every other zero of that type be at
+distance at least `δ` from `γ`. Then the derivative at `γ` of `M(u) = ∫ φ · twist(χ ω)(u i)`
+satisfies `|M'(γ)| ≤ C |γ' - γ|^{(s-2)/s}`. Here `C` depends on `s`, `δ`, the bound `B` of the
+trace norms in `hbdd` and the test, but not on the configuration of the other zeros, and the
+zeros need not be simple. No such bound is known.
+Deviation: This is a consequence of the case `α = 0`, `2 < s < 3` of the open statement, which
+keeps its `sorry`; the hypothesis `hbdd` is that statement's conclusion.
+Reconstruction: The paper gives no estimate for the geometric component (p. 472) and does not
+state this bound. It follows from `spectralStripGeometricKernel_blocks_bddAbove_line_mid_flat`
+at `|t - γ| = |γ' - γ|^{(s-2)/s}` and the Taylor bound from the Lipschitz constant of `M'`
+(`lineMid_spacing_core`). -/
+theorem spectralStripGeometricKernel_blocks_bddAbove_line_mid_spacing (hline : α = 0)
+    (hs2 : 2 < s) (hs3 : s < 3)
+    (hbdd : BddAbove (range fun K : Finset zeros(F, χ, a, α) ↦
+      traceNorm (∑ z ∈ K, geometricBlock(z))))
+    {δ : ℝ} (hδ : 0 < δ) :
+    ∃ C : ℝ, ∀ z z' : zeros(F, χ, a, α), z'.val.1 = z.val.1 → z' ≠ z →
+      |z'.val.2.2 - z.val.2.2| ≤ δ / 4 →
+      (∀ w : zeros(F, χ, a, α), w.val.1 = z.val.1 → w ≠ z → w ≠ z' →
+        δ ≤ |w.val.2.2 - z.val.2.2|) →
+      ‖deriv (fun u : ℝ ↦ ∫ g : IdeleClassGroup (𝓞 F) F, φ.val g *
+          ideleClassNormTwist (χ z.val.1) ((u : ℂ) * Complex.I) g ∂ideleClassTamagawaMeasure F)
+          z.val.2.2‖ ≤ C * |z'.val.2.2 - z.val.2.2| ^ ((s - 2) / s) := by
+  obtain ⟨B, hB⟩ := hbdd
+  obtain ⟨C, hC⟩ := lineMid_spacing_core a hα hI hs₀ hline hs2 hs3 φ χ hχ x f hb hδ B
+  refine ⟨C, fun z z' hsame hne hclose hiso ↦ ?_⟩
+  obtain ⟨m₀, m₀', hne', hiso', hrow⟩ :=
+    spectralStripGeometricKernel_line_mid_jets a hα hs φ ha χ eχ e x f hχ he horder hb hline hs3
+      (fun K ↦ hB ⟨K, rfl⟩) z z' hsame hne hiso
+  exact hC jet(z, m₀) jet(z', m₀') hsame hne' hclose hiso' hrow
 
 end RiemannMasullo.Isolated
