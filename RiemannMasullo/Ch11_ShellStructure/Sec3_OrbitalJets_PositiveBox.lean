@@ -375,4 +375,7 @@ theorem primaryDivisorialAbsolutePW_stageCardinalLifts_of_pos (S : Finset V)
           (mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right
             (mul_le_mul_of_nonneg_right hc hB) hC₀) (by positivity)) hA
 
+/-- Translation of a polar test by an idèle cancels translation by its inverse. -/
+alias adelePolarUnitTranslate_inv_cancel := adelePolarUnitTranslate_inverse
+
 end RiemannMasullo

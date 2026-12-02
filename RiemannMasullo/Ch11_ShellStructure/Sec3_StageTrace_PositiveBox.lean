@@ -424,4 +424,55 @@ theorem stripTranslation_adelePolarPrincipalValue (χ : PontryaginDual C𝔽) {�
       ((nrm(classOf(g)⁻¹) ^ (1 / 2 : ℝ) : ℝ) : ℂ) • u (pv(T) (adelePolarUnitTranslate g f)) :=
   strip_shift_stage χ hα hs u hu T g f
 
+/-- For a specified S-idèle relating the two Fourier boxes, normalize the strip translation
+so that it acts on each stage image exactly as the idèle acts on its smooth representative.
+It carries both closed stage spaces and denominators onto one another and descends to
+the quotient of the ambient strip by the denominator. -/
+theorem primaryDivisorialAbsolutePW_stageTranslate_of_idele (S T U : Finset V) (χ : PontryaginDual C𝔽)
+    {X Y α s : ℝ} (a : (SAdeleRing F S)ˣ)
+    (ha : ∀ z : SAdeleRing F S, a.val * z ∈ sLocalPWBox S Y ↔ z ∈ sLocalPWBox S X)
+    (hα : 0 ≤ α) (hs : 0 ≤ s) (u : P₀ →ₗ[ℂ] Strip(α, s))
+    (hu : ∀ b, (u b : C𝔽 → ℂ) =ᵐ[μ𝔽]
+      modulationWeight m𝔽 (1 / 2) (homogeneousAdelicTheta (χ.comp res) b.val)) :
+    let g := sIdeleInsertion F S a
+    let uk := u.comp (pv(T))
+    let δ := den(χ.comp res, T, U)
+    let H (Z : ℝ) := (PW(S, Z).map uk).topologicalClosure
+    let D (Z : ℝ) := ((PW(S, Z) ⊓ δ).map uk).topologicalClosure
+    ∃ e : Strip(α, s) ≃L[ℂ] Strip(α, s),
+      (∀ f, e (uk f) = uk (adelePolarUnitTranslate g f)) ∧
+      (∀ x, x ∈ H Y ↔ e x ∈ H X) ∧ (∀ x, x ∈ D Y ↔ e x ∈ D X) ∧
+      ∃ q : (Strip(α, s) ⧸ D Y) ≃L[ℂ] (Strip(α, s) ⧸ D X),
+        ∀ x, q ((D Y).mkQ x) = (D X).mkQ (e x) := by
+  intro g uk δ H D
+  let c : ℂ := (nrm(classOf(g)⁻¹) ^ (1 / 2 : ℝ) : ℝ)
+  have hc : c ≠ 0 := Complex.ofReal_ne_zero.mpr (Real.rpow_pos_of_pos
+    (NNReal.coe_pos.mpr (Units.zero_lt (ideleClassNorm F classOf(g)⁻¹))) _).ne'
+  let r := stripTranslateEquiv hα hs classOf(g)
+  let e := r.trans (ContinuousLinearEquiv.smulLeft (Units.mk0 c⁻¹ (inv_ne_zero hc)))
+  have he (x) : e x = c⁻¹ • r x := rfl
+  have heq : classOf(sIdeleInsertion F S a⁻¹) = classOf(g)⁻¹ := by
+    change (QuotientGroup.mk' _) (sIdeleInsertion F S a⁻¹) = ((QuotientGroup.mk' _) (sIdeleInsertion F S a))⁻¹
+    rw [map_inv, map_inv]
+  obtain ⟨hH, hD⟩ := shift_box_closures χ hα hs u hu S T U a ha
+  obtain ⟨hH', hD'⟩ := shift_box_closures χ hα hs u hu S T U a⁻¹ (inverse_box_relation S a ha)
+  rw [heq] at hH' hD'
+  have rH (x) : x ∈ H Y ↔ r x ∈ H X :=
+    ⟨hH x, fun hx ↦ r.symm_apply_apply x ▸ hH' (r x) hx⟩
+  have rD (x) : x ∈ D Y ↔ r x ∈ D X :=
+    ⟨hD x, fun hx ↦ r.symm_apply_apply x ▸ hD' (r x) hx⟩
+  have eH (x) : x ∈ H Y ↔ e x ∈ H X := by
+    rw [he, (H X).smul_mem_iff (inv_ne_zero hc)]
+    exact rH x
+  have eD (x) : x ∈ D Y ↔ e x ∈ D X := by
+    rw [he, (D X).smul_mem_iff (inv_ne_zero hc)]
+    exact rD x
+  refine ⟨e, fun f ↦ ?_, eH, eD, exists_quotient_equiv_of_pair e (D Y) (D X) eD⟩
+  rw [he]
+  change c⁻¹ • Tr(hα, hs) classOf(g) (u (pv(T) f)) = _
+  rw [stripTranslation_adelePolarPrincipalValue χ hα hs u hu]
+  change c⁻¹ • c • _ = _
+  rw [← mul_smul, inv_mul_cancel₀ hc, one_smul]
+  rfl
+
 end RiemannMasullo

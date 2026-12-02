@@ -842,4 +842,8 @@ theorem primaryDivisorialAbsolutePW_stageBasis (S : Finset V)
       a C N h1 h2 h3 h4 h5 h7)
     (And.right (primaryDivisorialAbsolutePW_stageTransport S hPic χ hω k hXpos hα hs u hu))
 
+/-- The trace-norm expansion and trace on a packet transport to its stage through
+bounded maps which intertwine the convolution and are inverse on the stage. -/
+alias stageNuclearExpansion_of_packetTransport := stage_convolution
+
 end RiemannMasullo
