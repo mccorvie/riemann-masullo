@@ -408,24 +408,24 @@ private theorem orbitalPacket_cardinalities_coprime {p q : HeightOneSpectrum (�
     (Rat.HeightOneSpectrum.prime_natGenerator q)).mpr hne).pow _ _
 
 open Classical in
-/-- An orbital probe at the norm of any member of a prime packet is nonzero on that
-packet and zero on every disjoint rational-prime packet. The terms of the first sum
-have positive normalization and cannot cancel. -/
-private theorem exists_radial_packet_probe (p q : HeightOneSpectrum (𝓞 ℚ)) (hpq : p ≠ q)
-    (u : ∀ v : V, (v.adicCompletion F)ˣ)
-    (hu : ∀ v ∈ packet(p) ∪ packet(q), Valued.v.IsUniformizer (u v : v.adicCompletion F)) :
-    ∃ φ : BruhatCompactSupport C𝔽, aboveOne(φ) ∧ radial(φ) ∧
+/-- A compact radial probe for a rational prime has positive mass on that packet
+and zero mass on every other packet, for every choice of local uniformizers. -/
+private theorem exists_universal_packet_probe (p : HeightOneSpectrum (𝓞 ℚ)) :
+    ∃ (φ : BruhatCompactSupport C𝔽) (d : ℝ), 0 < d ∧ aboveOne(φ) ∧ radial(φ) ∧
       (∀ x, (φ.val x).im = 0) ∧
-      (∀ v ∈ packet(p) ∪ packet(q), Summable fun n : ℤ ↦ φ.val (placeClass(v, u v) ^ n)) ∧
-      (∃ d : ℝ, 0 < d ∧ packetOrbital(packet(p), u, φ) = (d : ℂ)) ∧
-      packetOrbital(packet(q), u, φ) = 0 := by
+      (∀ (w : V) (z : (w.adicCompletion F)ˣ), Valued.v.IsUniformizer (z : w.adicCompletion F) →
+        Summable fun n : ℤ ↦ φ.val (placeClass(w, z) ^ n)) ∧
+      ∀ (q : HeightOneSpectrum (𝓞 ℚ)) (u : ∀ w : V, (w.adicCompletion F)ˣ),
+        (∀ w ∈ packet(q), Valued.v.IsUniformizer (u w : w.adicCompletion F)) →
+        packetOrbital(packet(q), u, φ) = if q = p then (d : ℂ) else 0 := by
   classical
   obtain ⟨v, hv⟩ := orbitalPacket_nonempty (F := F) p
   obtain ⟨φ, hband, hrad, hreal, hprobe⟩ := exists_radial_orbital_probe (F := F) _ (HeightOneSpectrum.one_lt_absNorm v)
   let r (w : V) : ℝ := if ∃ m : ℕ, w.asIdeal.absNorm ^ m = v.asIdeal.absNorm then
     Real.log (w.asIdeal.absNorm : ℝ) / unitMass(w) else 0
-  have horb (w : V) (hw : w ∈ packet(p) ∪ packet(q)) : orbital(w, u w, φ) = (r w : ℂ) := by
-    rw [(hprobe w (u w) (hu w hw)).tsum_eq]
+  have horb (w : V) (z : (w.adicCompletion F)ˣ) (hz : Valued.v.IsUniformizer (z : w.adicCompletion F)) :
+      orbital(w, z, φ) = (r w : ℂ) := by
+    rw [(hprobe w z hz).tsum_eq]
     dsimp only [r]
     split_ifs <;> simp
   have hfactor (w : V) : 0 < Real.log (w.asIdeal.absNorm : ℝ) / unitMass(w) := by
@@ -439,29 +439,47 @@ private theorem exists_radial_packet_probe (p q : HeightOneSpectrum (𝓞 ℚ)) 
     split_ifs
     · exact (hfactor w).le
     · exact le_rfl
-  refine ⟨φ, hband, hrad, fun x ↦ (hreal x).2,
-    fun v hv ↦ (hprobe v (u v) (hu v hv)).summable, ?_, ?_⟩
-  · have hpos : 0 < ∑ w ∈ packet(p), r w := by
-      apply Finset.sum_pos' (fun w _ ↦ hr w)
-      refine ⟨v, hv, ?_⟩
-      have hh : ∃ m : ℕ, v.asIdeal.absNorm ^ m = v.asIdeal.absNorm := ⟨1, pow_one _⟩
-      simpa only [r, ite_eq_left hh] using hfactor v
-    have heq : packetOrbital(packet(p), u, φ) = ((∑ w ∈ packet(p), r w : ℝ) : ℂ) := by
-      rw [Complex.ofReal_sum]
-      exact Finset.sum_congr rfl fun w hw ↦ horb w (Finset.mem_union_left _ hw)
-    exact ⟨_, hpos, heq⟩
+  have hpos : 0 < ∑ w ∈ packet(p), r w := by
+    apply Finset.sum_pos' (fun w _ ↦ hr w)
+    refine ⟨v, hv, ?_⟩
+    have hh : ∃ m : ℕ, v.asIdeal.absNorm ^ m = v.asIdeal.absNorm := ⟨1, pow_one _⟩
+    simpa only [r, ite_eq_left hh] using hfactor v
+  refine ⟨φ, _, hpos, hband, hrad, fun x ↦ (hreal x).2,
+    fun w z hz ↦ (hprobe w z hz).summable, ?_⟩
+  intro q u hu
+  split_ifs with h
+  · subst q
+    rw [Complex.ofReal_sum]
+    exact Finset.sum_congr rfl fun w hw ↦ horb w (u w) (hu w hw)
   · apply Finset.sum_eq_zero
     intro w hw
-    rw [horb w (Finset.mem_union_right _ hw)]
+    rw [horb w (u w) (hu w hw)]
     have hnone : ¬ ∃ m : ℕ, w.asIdeal.absNorm ^ m = v.asIdeal.absNorm := by
       rintro ⟨m, hm⟩
       have hm₀ : m ≠ 0 := by
         rintro rfl
         exact (HeightOneSpectrum.one_lt_absNorm v).ne (by simpa using hm)
       have hd : w.asIdeal.absNorm ∣ v.asIdeal.absNorm := hm ▸ dvd_pow_self _ hm₀
-      have := Nat.eq_one_of_dvd_coprimes (orbitalPacket_cardinalities_coprime hpq hv hw) hd dvd_rfl
+      have := Nat.eq_one_of_dvd_coprimes (orbitalPacket_cardinalities_coprime (Ne.symm h) hv hw) hd dvd_rfl
       exact (HeightOneSpectrum.one_lt_absNorm w).ne' this
     simp [r, hnone]
+
+open Classical in
+/-- An orbital probe at the norm of any member of a prime packet is nonzero on that
+packet and zero on every disjoint rational-prime packet. The terms of the first sum
+have positive normalization and cannot cancel. -/
+private theorem exists_radial_packet_probe (p q : HeightOneSpectrum (𝓞 ℚ)) (hpq : p ≠ q)
+    (u : ∀ v : V, (v.adicCompletion F)ˣ)
+    (hu : ∀ v ∈ packet(p) ∪ packet(q), Valued.v.IsUniformizer (u v : v.adicCompletion F)) :
+    ∃ φ : BruhatCompactSupport C𝔽, aboveOne(φ) ∧ radial(φ) ∧
+      (∀ x, (φ.val x).im = 0) ∧
+      (∀ v ∈ packet(p) ∪ packet(q), Summable fun n : ℤ ↦ φ.val (placeClass(v, u v) ^ n)) ∧
+      (∃ d : ℝ, 0 < d ∧ packetOrbital(packet(p), u, φ) = (d : ℂ)) ∧
+      packetOrbital(packet(q), u, φ) = 0 := by
+  obtain ⟨φ, d, hd, hband, hrad, hreal, hsum, hrow⟩ := exists_universal_packet_probe (F := F) p
+  refine ⟨φ, hband, hrad, hreal, fun v hv ↦ hsum v _ (hu v hv), ⟨d, hd, ?_⟩, ?_⟩
+  · simpa using hrow p u (fun v hv ↦ hu v (Finset.mem_union_left _ hv))
+  · simpa only [ite_eq_right hpq.symm] using hrow q u (fun v hv ↦ hu v (Finset.mem_union_right _ hv))
 
 open Classical in
 /-- One real radial test gives strictly opposite signs for the two arithmetic packets.
@@ -586,6 +604,166 @@ theorem exists_radial_test_with_unrealizable_orbitalPacket
   obtain ⟨z, hz, hcoef⟩ := orbitalShellAngularCoefficient_one_nonpos S j b hb E
   rw [hcoef] at he
   exact hmiss z hz (he.symm.trans hmatch)
+
+local notation "RatPlace" => HeightOneSpectrum (𝓞 ℚ)
+
+open Classical in
+/-- Paper: (11.3.2.1), p. 495. Every finitely supported family of complex packet
+values is realized by a compact radial test supported above norm one. The choice of
+test is complex linear and works simultaneously for every choice of uniformizers.
+Reconstruction: the packet is the sum over all places above one rational prime. -/
+theorem exists_linear_orbitalPacket_interpolator :
+    ∃ L : (RatPlace →₀ ℂ) →ₗ[ℂ] BruhatCompactSupport C𝔽, ∀ a,
+      aboveOne(L a) ∧ radial(L a) ∧
+      (∀ (v : V) (z : (v.adicCompletion F)ˣ), Valued.v.IsUniformizer (z : v.adicCompletion F) →
+        Summable fun n : ℤ ↦ (L a).val (placeClass(v, z) ^ n)) ∧
+      ∀ (q : RatPlace) (u : ∀ v : V, (v.adicCompletion F)ˣ),
+        (∀ v ∈ packet(q), Valued.v.IsUniformizer (u v : v.adicCompletion F)) →
+        packetOrbital(packet(q), u, L a) = a q := by
+  classical
+  choose φ d hd hband hrad _ hsum hrow using exists_universal_packet_probe (F := F)
+  let L := Finsupp.linearCombination ℂ (fun p ↦ ((d p : ℂ)⁻¹) • φ p)
+  refine ⟨L, fun a ↦ ?_⟩
+  induction a using Finsupp.induction_linear with
+  | zero =>
+    rw [map_zero]
+    have hz (x : C𝔽) : (0 : BruhatCompactSupport C𝔽).val x = 0 := rfl
+    have hzero : (0 : BruhatCompactSupport C𝔽).val = (fun _ ↦ 0) := rfl
+    simp [hz, hzero, tsupport]
+  | add a b ha hb =>
+    obtain ⟨haB, haR, haS, haP⟩ := ha
+    obtain ⟨hbB, hbR, hbS, hbP⟩ := hb
+    rw [map_add]
+    have hv (x : C𝔽) : (L a + L b).val x = (L a).val x + (L b).val x := rfl
+    refine ⟨(tsupport_binop_subset (· + ·) (zero_add (0 : ℂ)) _ _).trans (union_subset haB hbB),
+      fun x y h ↦ by rw [hv, hv, haR x y h, hbR x y h],
+      fun v z hz ↦ (haS v z hz).add (hbS v z hz), ?_⟩
+    intro q u hu
+    rw [Finsupp.add_apply, ← haP q u hu, ← hbP q u hu, ← Finset.sum_add_distrib]
+    apply Finset.sum_congr rfl
+    intro v hmem
+    simp_rw [hv]
+    rw [(haS v _ (hu v hmem)).tsum_add (hbS v _ (hu v hmem)), mul_add]
+  | single p c =>
+    let k : ℂ := c * (d p : ℂ)⁻¹
+    have hL : L (Finsupp.single p c) = k • φ p := by
+      simp only [L, Finsupp.linearCombination_single, smul_smul, k]
+    rw [hL]
+    have hv (x : C𝔽) : (k • φ p).val x = k * (φ p).val x := rfl
+    refine ⟨(tsupport_smul_subset_right (fun _ : C𝔽 ↦ k) (φ p).val).trans (hband p),
+      fun x y h ↦ by rw [hv, hv, hrad p x y h],
+      fun v z hz ↦ (hsum p v z hz).mul_left _, ?_⟩
+    intro q u hu
+    calc
+      _ = k * packetOrbital(packet(q), u, φ p) := by
+        rw [Finset.mul_sum]
+        apply Finset.sum_congr rfl
+        intro v _
+        simp_rw [hv, tsum_mul_left]
+        ring
+      _ = _ := by
+        rw [hrow p q u hu, Finsupp.single_apply]
+        by_cases hp : q = p
+        · subst q
+          simp [k, Complex.ofReal_ne_zero.mpr (hd p).ne']
+        · simp [hp, Ne.symm hp]
+
+/-- A list of linear observations on finitely supported data can be killed by a linear
+correction that changes at most one fixed coordinate per observation. -/
+private theorem correct_packet_observations {ι : Type*}
+    (obs : List ((ι →₀ ℂ) →ₗ[ℂ] ℂ)) :
+    ∃ (R : Finset ι) (P : (ι →₀ ℂ) →ₗ[ℂ] (ι →₀ ℂ)), R.card ≤ obs.length ∧
+      (∀ a q, q ∉ R → P a q = a q) ∧ ∀ f ∈ obs, ∀ a, f (P a) = 0 := by
+  classical
+  induction obs with
+  | nil => exact ⟨∅, LinearMap.id, by simp, fun _ _ _ ↦ rfl, by simp⟩
+  | cons f obs ih =>
+    obtain ⟨R, P, hcard, hkeep, hnull⟩ := ih
+    let g := f.comp P
+    by_cases h : ∃ p, g (Finsupp.single p 1) ≠ 0
+    · obtain ⟨p, hp⟩ := h
+      let v := P (Finsupp.single p 1)
+      let Q := P - g.smulRight ((g (Finsupp.single p 1))⁻¹ • v)
+      refine ⟨insert p R, Q, (Finset.card_insert_le _ _).trans (by simpa using Nat.succ_le_succ hcard), ?_, ?_⟩
+      · intro a q hq
+        have hqp : q ≠ p := fun e ↦ hq (e ▸ Finset.mem_insert_self _ _)
+        have hqR : q ∉ R := fun hmem ↦ hq (Finset.mem_insert_of_mem hmem)
+        have hv : v q = 0 := (hkeep _ _ hqR).trans (Finsupp.single_eq_of_ne hqp)
+        simp [Q, LinearMap.smulRight_apply, hkeep a q hqR, hv]
+      · intro l hl a
+        rcases List.mem_cons.mp hl with rfl | hl
+        · change l (P a - g a • ((g (Finsupp.single p 1))⁻¹ • v)) = 0
+          rw [map_sub, map_smul, map_smul]
+          change g a - g a * ((g (Finsupp.single p 1))⁻¹ * g (Finsupp.single p 1)) = 0
+          simp [hp]
+        · change l (P a - g a • ((g (Finsupp.single p 1))⁻¹ • v)) = 0
+          rw [map_sub, map_smul, map_smul, hnull l hl, show l v = 0 from hnull l hl _]
+          simp
+    · have hzero (a : ι →₀ ℂ) : g a = 0 := by
+        induction a using Finsupp.induction_linear with
+        | zero => exact map_zero g
+        | add a b ha hb => simp [map_add, ha, hb]
+        | single p c =>
+          have hp : g (Finsupp.single p 1) = 0 := by_contra fun hp ↦ h ⟨p, hp⟩
+          have he : Finsupp.single p c = c • Finsupp.single p (1 : ℂ) := by
+            simp [Finsupp.smul_single]
+          rw [he, map_smul, hp, smul_zero]
+      refine ⟨R, P, hcard.trans (by simp), hkeep, ?_⟩
+      intro l hl a
+      rcases List.mem_cons.mp hl with rfl | hl
+      · exact hzero a
+      · exact hnull l hl a
+
+attribute [local instance] instSpectralQuotientPolynormableSec3
+
+local notation "stripTrace(" hα ", " hs ", " φ ", " hK ")" =>
+  (hilbertTrace (H := spectralSobolevQuotient F (1 / 2) (hStrip(hα)) hs₀(hs₁(hs)))
+    ⟨spectralConvolution (F := F) (1 / 2) (hStrip(hα)) hs₀(hs₁(hs)) φ,
+      spectralStripConvolution_nuclear_of_projectiveKernel (F := F) hα hs₁(hs) φ hK⟩)
+
+set_option maxHeartbeats 1000000 in
+private theorem exists_linear_stripTrace {α s : ℝ} (hα : 0 ≤ α) (hs : 3 ≤ s) :
+    ∃ t : BruhatCompactSupport C𝔽 →ₗ[ℂ] ℂ, ∀ φ (hK : stripKernel((1 / 2), hα, hs₁(hs), φ)),
+      t φ = stripTrace(hα, hs, φ, hK) := by
+  let H := spectralSobolevQuotient F (1 / 2) (hStrip(hα)) hs₀(hs₁(hs))
+  let A : BruhatCompactSupport C𝔽 →ₗ[ℂ] (H →L[ℂ] H) :=
+    (spectralConvolution_isLinear (F := F) (1 / 2) (hStrip(hα)) hs₀(hs₁(hs))).mk'
+      (spectralConvolution (F := F) (1 / 2) (hStrip(hα)) hs₀(hs₁(hs)))
+  have hn (φ : BruhatCompactSupport C𝔽) : A φ ∈ nuclearEndomorphisms H :=
+    spectralStripConvolution_nuclear_of_projectiveKernel hα hs₁(hs) φ
+      (stripTestAction_spectralProjection_has_projectiveKernel (1 / 2) hα _ φ)
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := H)
+  exact ⟨tr.comp (A.codRestrict _ hn), fun φ _ ↦ htr _⟩
+
+set_option maxHeartbeats 1000000 in
+open Classical in
+/-- Paper: (11.3.2.1), p. 495, and (12.5.1.4), p. 520. On any finite list of
+half-twisted strips a linear family of compact radial tests has zero quotient trace
+on every strip and realizes arbitrary finitely supported arithmetic packet values
+outside a fixed set of at most one rational prime per strip. The exceptional set is
+independent of the prescribed values and the choice of local uniformizers.
+Reconstruction: impose the quotient traces as linear constraints on the packet probes. -/
+theorem exists_linear_traceZero_orbitalPacket_interpolator (n : ℕ) (α s : Fin n → ℝ)
+    (hα : ∀ i, 0 ≤ α i) (hs : ∀ i, 3 ≤ s i) :
+    ∃ (R : Finset RatPlace) (L : (RatPlace →₀ ℂ) →ₗ[ℂ] BruhatCompactSupport C𝔽),
+      R.card ≤ n ∧ ∀ a, aboveOne(L a) ∧ radial(L a) ∧
+        (∀ (v : V) (z : (v.adicCompletion F)ˣ), Valued.v.IsUniformizer (z : v.adicCompletion F) →
+          Summable fun k : ℤ ↦ (L a).val (placeClass(v, z) ^ k)) ∧
+        (∀ q ∉ R, ∀ u : ∀ v : V, (v.adicCompletion F)ˣ,
+          (∀ v ∈ packet(q), Valued.v.IsUniformizer (u v : v.adicCompletion F)) →
+          packetOrbital(packet(q), u, L a) = a q) ∧
+        ∀ i (hK : stripKernel((1 / 2), hα i, hs₁(hs i), L a)), stripTrace(hα i, hs i, L a, hK) = 0 := by
+  classical
+  obtain ⟨B, hB⟩ := exists_linear_orbitalPacket_interpolator (F := F)
+  choose tr htr using fun i ↦ exists_linear_stripTrace (F := F) (hα i) (hs i)
+  let obs := fun i ↦ (tr i).comp B
+  obtain ⟨R, P, hcard, hkeep, hnull⟩ := correct_packet_observations (List.ofFn obs)
+  refine ⟨R, B.comp P, by simpa using hcard, fun a ↦ ?_⟩
+  obtain ⟨hb, hr, hsum, hrow⟩ := hB (P a)
+  refine ⟨hb, hr, hsum, fun q hq u hu ↦ (hrow q u hu).trans (hkeep a q hq), ?_⟩
+  intro i hK
+  rw [← htr i _ hK]
+  exact hnull (obs i) (List.mem_ofFn.mpr ⟨i, rfl⟩) a
 
 end PrimeProbes
 
