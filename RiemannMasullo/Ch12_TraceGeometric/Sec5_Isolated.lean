@@ -529,6 +529,46 @@ theorem traceFormula_exteriorZeros_of_isotype_probe_sign
     exact ((hpositive χ w).trans_le (hle.trans hc0)).false⟩
   exact hasSum_empty
 
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. A moving family of probes can
+test the exterior cancellation after taking a normalized limit. At a
+finite stage the real samples may be signed. A summable majorant for
+their negative parts allows the signed upper estimate and the persistent
+positive response at a fixed exterior site to be used together. -/
+theorem traceFormula_exteriorZeros_of_isotype_probe_asymptotic_sign
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (α : ℝ)
+    (probe : normalizedHecke(τ) → ℕ → BruhatCompactSupport C𝔽)
+    (_hprobe : ∀ χ n, ∀ g : C₁, (probe χ n).val g = 0)
+    (scale : ℕ → ℝ)
+    (value : normalizedHecke(τ) → ℕ → ℂ)
+    (loss : (χ : normalizedHecke(τ)) → ℕ → exteriorType(χ.val, α) → ℝ)
+    (hseries : ∀ χ n, HasSum
+      (fun z : exteriorType(χ.val, α) ↦ sample(probe χ n, χ.val, z.val))
+      (value χ n))
+    (hLoss : ∀ χ n, Summable (loss χ n))
+    (hNonneg : ∀ χ n z, 0 ≤ loss χ n z ∧
+      0 ≤ scale n * (sample(probe χ n, χ.val, z.val)).re + loss χ n z)
+    (hUpper : ∀ χ ε, 0 < ε → ∀ᶠ n in Filter.atTop,
+      scale n * (value χ n).re + (∑' z, loss χ n z) ≤ ε)
+    (hDetects : ∀ χ (z : exteriorType(χ.val, α)), ∃ δ > 0,
+      ∀ᶠ n in Filter.atTop, δ ≤ scale n * (sample(probe χ n, χ.val, z.val)).re)
+    (φ : BruhatCompactSupport C𝔽) :
+    HasSum (fun z : exteriorAll(τ, α) ↦ sample(φ, z.val.1.val, z.val.2)) 0 := by
+  have hempty : IsEmpty exteriorAll(τ, α) := ⟨fun z ↦ by
+    let χ := z.val.1
+    let w : exteriorType(χ.val, α) := ⟨z.val.2, z.property⟩
+    obtain ⟨δ, hδ, hδevent⟩ := hDetects χ w
+    obtain ⟨n, hnUpper, hnDetects⟩ :=
+      ((hUpper χ (δ / 2) (by linarith)).and hδevent).exists
+    have hsum : HasSum
+        (fun v : exteriorType(χ.val, α) ↦
+          scale n * (sample(probe χ n, χ.val, v.val)).re + loss χ n v)
+        (scale n * (value χ n).re + ∑' v, loss χ n v) :=
+      ((Complex.hasSum_re (hseries χ n)).mul_left (scale n)).add (hLoss χ n).hasSum
+    have hle := hsum.summable.le_tsum w (fun v _ ↦ (hNonneg χ n v).2)
+    rw [hsum.tsum_eq] at hle
+    linarith [(hNonneg χ n w).1]⟩
+  exact hasSum_empty
+
 end ExteriorProbe
 
 section OrderZeroDiagonalComparison
