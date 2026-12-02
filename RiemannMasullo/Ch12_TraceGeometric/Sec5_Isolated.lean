@@ -1853,6 +1853,53 @@ theorem signedMultiplicityMass_eq_zero_of_width_moments_zero {ι : Type*}
   · have h : j < order i := by omega
     simp [hgt.ne', h, hgt]
 
+private theorem re_fourth_inverse_pos (z : ℂ) (hre : 0 < z.re)
+    (him : 4 * z.re < |z.im|) : 0 < ((z⁻¹) ^ 4).re := by
+  have hz : z ≠ 0 := by
+    intro h
+    simp [h] at hre
+  have hnorm : 0 < Complex.normSq z := Complex.normSq_pos.mpr hz
+  have hImSq : 16 * z.re ^ 2 < z.im ^ 2 := by
+    rw [← sq_abs z.im]
+    nlinarith [mul_pos (sub_pos.mpr him) (show 0 < |z.im| + 4 * z.re by positivity)]
+  have hre4 (v : ℂ) : (v ^ 4).re = v.re ^ 4 - 6 * v.re ^ 2 * v.im ^ 2 + v.im ^ 4 := by
+    simp only [pow_succ, pow_zero, one_mul, Complex.mul_re, Complex.mul_im]
+    ring
+  rw [hre4, Complex.inv_re, Complex.inv_im]
+  have hpoly : 0 < z.re ^ 4 - 6 * z.re ^ 2 * z.im ^ 2 + z.im ^ 4 := by
+    have himSq : 0 < z.im ^ 2 := lt_of_le_of_lt (by positivity) hImSq
+    have hdiff : 0 < z.im ^ 2 - 6 * z.re ^ 2 := by linarith
+    nlinarith [mul_pos himSq hdiff, pow_nonneg hre.le 4]
+  convert div_pos hpoly (pow_pos hnorm 4) using 1
+  field_simp
+
+/-- A signed comparison with a nonnegative lower limit excludes all
+sites detected by the fourth resolvent. The anchor must be to their right
+and each ordinate must clear four times the real distance to the anchor.
+The ordinary rational multiplicities are the positive weights. -/
+theorem isEmpty_of_fourthResolvent_signedLimit {ι : Type*}
+    (site : ι → ℂ) (weight : ι → ℝ) (p : ℝ) (stage : ℕ → ℝ)
+    (hweight : ∀ i, 0 < weight i)
+    (hRe : ∀ i, (site i).re < p)
+    (hIm : ∀ i, 4 * (p - (site i).re) < |(site i).im|)
+    (hSum : Summable (fun i ↦ weight i * ((((p : ℂ) - site i)⁻¹) ^ 4).re))
+    (hLimit : Tendsto stage atTop
+      (𝓝 (-(∑' i, weight i * ((((p : ℂ) - site i)⁻¹) ^ 4).re))))
+    (hLower : ∀ ε : ℝ, 0 < ε → ∀ᶠ n in atTop, -ε ≤ stage n) : IsEmpty ι := by
+  have hpos (i : ι) : 0 < weight i * ((((p : ℂ) - site i)⁻¹) ^ 4).re := by
+    apply mul_pos (hweight i)
+    apply re_fourth_inverse_pos
+    · simpa only [Complex.sub_re, Complex.ofReal_re] using sub_pos.mpr (hRe i)
+    · simpa only [Complex.sub_re, Complex.ofReal_re, Complex.sub_im, Complex.ofReal_im, zero_sub,
+        abs_neg] using hIm i
+  have hNonpos : (∑' i, weight i * ((((p : ℂ) - site i)⁻¹) ^ 4).re) ≤ 0 := by
+    by_contra! hposSum
+    have hbound := le_of_tendsto_of_tendsto tendsto_const_nhds hLimit
+      (hLower _ (half_pos hposSum))
+    linarith
+  exact ⟨fun i ↦ (hNonpos.trans_lt (hpos i)).not_ge
+    (hSum.le_tsum i fun j _ ↦ (hpos j).le)⟩
+
 end CausalGateCriterion
 
 end ExteriorProbe
