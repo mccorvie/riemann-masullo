@@ -8,19 +8,23 @@ import RiemannMasullo.Ch06_LocalGlobal.Sec3
 /-! # The uniform bound of Proposition 10.2.2.2: what it is equivalent to, and what holds without it
 
 The upper bound for the norms of the strip jets (Proposition 10.2.2.2, pp. 446–447) is proved in
-`Sec2` from two statements on the multiple zeros of the completed Hecke L-functions.
+this file (`spectralStripJet_upperBound`) from two statements on the multiple zeros of the
+completed Hecke L-functions.
 
 * The multiplicity bound: one integer bounds all multiplicities. This is the open statement
   `spectralStripJet_order_and_margin_multiplicity_bounded` (#7220).
 * The finiteness of the lines: the multiple zeros lie on finitely many vertical lines. This is
-  `spectralStripJet_order_and_margin_multiple_zero_lines_finite` (#7453). It is proved in `Sec2`
+  `spectralStripJet_order_and_margin_multiple_zero_lines_finite` (#7453). It is proved here
   (#7470) from two open statements,
   `spectralStripJet_multiple_zero_bounded_height_representatives` and
   `spectralStripJet_multiple_real_zeros_finite`.
 
-So the upper bound rests on three open statements. This file shows that nothing weaker than
-the multiplicity bound together with the finiteness of the lines can give it, where each of the
-two is needed, and what remains true without them.
+So the upper bound rests on three open statements. Nothing in the Lean outside this file uses
+them, the upper bound or Corollary 10.2.2.3 (`spectralStripMarkushevichBasis_normalized`). So
+they are stated in the first section of this file and not in `Sec2`, and it is not known how
+they connect with the rest of the proof in Lean. The rest of the file shows that nothing weaker
+than the multiplicity bound together with the finiteness of the lines can give the upper bound,
+where each of the two is needed, and what remains true without them.
 
 * `spectralStripJet_upperBound_iff_order_and_margin`: on each strip separately, the upper bound
   holds if and only if the orders of the jets are bounded and the jets of order at least
@@ -89,6 +93,382 @@ local notation "jetLp(" χ ", " hα ", " hs ", " j ")" =>
 local notation "Q(" a ", " hα ", " hs ")" => spectralSobolevQuotient F a hStrip(hα) hs₀(hs)
 local notation "D(" a ", " hα ", " hs ")" =>
   spectralSobolevDualEmbedding F a hStrip(hα) hs₀(hs)
+
+/-! ## The open statements under Proposition 10.2.2.2, and what rests on them
+
+The three open statements are `spectralStripJet_order_and_margin_multiplicity_bounded` (#7220),
+`spectralStripJet_multiple_zero_bounded_height_representatives` (#7453) and
+`spectralStripJet_multiple_real_zeros_finite` (#7485). From them this section proves the
+finiteness of the lines (`spectralStripJet_order_and_margin_multiple_zero_lines_finite`, #7470),
+the local finiteness of the multiple zeros
+(`spectralStripJet_order_and_margin_locally_finite_multiple_zeros`, #7425), the bound on the
+orders with the margin (`spectralStripJet_order_and_margin`), the upper bound of Proposition
+10.2.2.2 (`spectralStripJet_upperBound`) and Corollary 10.2.2.3
+(`spectralStripMarkushevichBasis_normalized`). Nothing in the Lean outside this file uses any of
+them, and it is not known how they connect with the rest of the proof in Lean. -/
+
+section MultipleZeroGaps
+
+local notation "vanishingOrder(" χ ", " z ")" =>
+  meromorphicOrderAt (continuedCompletedHeckeL χ) z
+local notation "multiplicity(" χ ", " z ")" => (vanishingOrder(χ, z)).untop₀.toNat
+local notation "lineHs(" hs ")" => le_of_lt (zero_lt_one.trans hs)
+
+/-- Paper: Proposition 10.2.2.2, pp. 446–447.
+One integer bounds the multiplicity of every zero of every chosen completed Hecke
+L-function: all components of the norm-one dual, all real parts and all ordinates at once.
+This is the half of `spectralStripJet_order_and_margin_locally_finite_multiple_zeros` that
+bounds the orders of the strip jets.
+Nothing in the Lean outside this file uses this statement, and it is not known how it
+connects with the rest of the proof in Lean. In the paper it stands under Proposition
+10.2.2.2, which is used on p. 447 (Corollary 10.2.2.3), pp. 454–455 (Theorem 10.3.2.1),
+pp. 461–464 (Lemma 10.4.2.5, Theorem 10.4.2.8 and (10.4.2.34)) and pp. 471–473 (Theorem
+10.4.3.5).
+Reconstruction: The paper does not state this. It is the project's formulation of the bound on
+the orders that the norm integral of Proposition 10.2.2.2, p. 447, needs, and it is not known
+whether it is what the author intends.
+Gap: The known bounds for the multiplicity of a zero grow with its height and with the
+conductor. Over `ℚ` this statement contains a height-independent bound for the multiplicities
+of the zeros of the Riemann zeta function, which is open, also on the Riemann hypothesis
+(report on #7220). The statement that all zeros lie on the critical line does not supply it. -/
+private theorem spectralStripJet_order_and_margin_multiplicity_bounded
+    (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (_hχ : IsSpectralBasepointChoice χ) :
+    ∃ M : ℕ, ∀ (ω : PontryaginDual C₁) (σ t : ℝ), multiplicity(χ ω, shift(σ, t)) ≤ M := by
+  sorry
+
+/-- Paper: Proposition 10.2.2.2, pp. 446–447. For one chosen Hecke character, each
+multiple-zero line strictly to the right of the centre has a representative at bounded
+height. The height bound may depend on the character.
+Nothing in the Lean outside this file uses this statement, and it is not known how it
+connects with the rest of the proof in Lean. In the paper it stands under Proposition
+10.2.2.2, which is used on p. 447 (Corollary 10.2.2.3), pp. 454–455 (Theorem 10.3.2.1),
+pp. 461–464 (Lemma 10.4.2.5, Theorem 10.4.2.8 and (10.4.2.34)) and pp. 471–473 (Theorem
+10.4.3.5).
+Reconstruction: This isolates the single-character part of the strip margin.
+Gap: Discreteness on compact rectangles does not control new abscissae at increasing heights. -/
+private theorem spectralStripJet_multiple_zero_bounded_height_representatives
+    (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (_hχ : IsSpectralBasepointChoice χ)
+    (ω : PontryaginDual C₁) :
+    ∃ T : ℝ, ∀ (σ t : ℝ), σ ∈ Ioo (1 / 2 : ℝ) 1 → 1 < multiplicity(χ ω, shift(σ, t)) →
+      ∃ u : ℝ, |u| ≤ T ∧ 1 < multiplicity(χ ω, shift(σ, u)) := by
+  sorry
+
+/-- Paper: Proposition 10.2.2.2, pp. 446–447. For each choice of basepoints the real
+interval (1/2, 1) contains only finitely many distinct multiple zeros of the family.
+Nothing in the Lean outside this file uses this statement, and it is not known how it
+connects with the rest of the proof in Lean. In the paper it stands under Proposition
+10.2.2.2, which is used on p. 447 (Corollary 10.2.2.3), pp. 454–455 (Theorem 10.3.2.1),
+pp. 461–464 (Lemma 10.4.2.5, Theorem 10.4.2.8 and (10.4.2.34)) and pp. 471–473 (Theorem
+10.4.3.5).
+Reconstruction: This tests only ordinate zero. A different choice of basepoint may move
+one prescribed ordinate to zero independently in each norm-one component.
+Gap: Compactness gives finiteness for each character on this segment. Finiteness across
+components for every choice of basepoints is open. -/
+private theorem spectralStripJet_multiple_real_zeros_finite
+    (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (_hχ : IsSpectralBasepointChoice χ) :
+    {σ : ℝ | σ ∈ Ioo (1 / 2 : ℝ) 1 ∧ ∃ ω : PontryaginDual C₁,
+      1 < multiplicity(χ ω, (σ : ℂ))}.Finite := by
+  sorry
+
+/-- Reflect a multiple zero into the opposite half of the strip by the completed functional
+equation. Reflection negates the ordinate and replaces the character by its inverse.
+It is a step of `spectralStripJet_multiple_zero_lines_iff`, and nothing else uses it. -/
+private theorem spectralStripJet_multiple_zero_reflect (ψ : PontryaginDual C𝔽) (σ t : ℝ) :
+    multiplicity(ψ, shift(σ, t)) = multiplicity(ψ⁻¹, shift(1 - σ, (-t : ℝ))) := by
+  obtain ⟨ε, hε, hne, he⟩ := completedHeckeL_continuation_functionalEquation ψ _ _
+    (continuedCompletedHeckeL_spec ψ).1 (continuedCompletedHeckeL_spec ψ).2
+    (continuedCompletedHeckeL_spec ψ⁻¹).1 (continuedCompletedHeckeL_spec ψ⁻¹).2
+  let r (z : ℂ) := 1 - z
+  have heq : continuedCompletedHeckeL ψ⁻¹ ∘ r = ε * continuedCompletedHeckeL ψ := funext he
+  have hr : HasDerivAt r (-1) (shift(σ, t)) := (hasDerivAt_id _).const_sub 1
+  have ho := meromorphicOrderAt_comp_of_deriv_ne_zero (f := continuedCompletedHeckeL ψ⁻¹)
+    (show AnalyticAt ℂ r (shift(σ, t)) by dsimp [r]; fun_prop) (hr.deriv.trans_ne (by norm_num))
+  rw [heq, meromorphicOrderAt_mul_of_ne_zero (hε.analyticAt _) (hne _)] at ho
+  have hz : r (shift(σ, t)) = shift(1 - σ, (-t : ℝ)) := by
+    dsimp [r]
+    push_cast
+    ring
+  rw [hz] at ho
+  rw [ho]
+
+/-- A multiple zero with real part greater than one half lies in the open critical strip.
+It is a step of `spectralStripJet_multiple_zero_lines_iff`, and nothing else uses it. -/
+private theorem spectralStripJet_multiple_zero_re_lt_one (ψ : PontryaginDual C𝔽)
+    {σ t : ℝ} (hσ : 1 / 2 < σ) (h : 1 < multiplicity(ψ, shift(σ, t))) : σ < 1 := by
+  have hp : 0 < vanishingOrder(ψ, shift(σ, t)) := by
+    generalize vanishingOrder(ψ, shift(σ, t)) = o at *
+    cases o with
+    | top => simp at h
+    | coe k =>
+      rw [WithTop.untop₀_coe] at h
+      exact_mod_cast (by omega : 0 < k)
+  simpa using completedHeckeL_continuation_zeros ψ _ (continuedCompletedHeckeL_spec ψ).1
+    (continuedCompletedHeckeL_spec ψ).2 (by simpa using (show 0 < σ by linarith)) hp
+
+/-- Choose a witness component for each abscissa, then one abscissa representing each
+component so chosen. A single choice of ordinates sees all the representatives.
+It is a step of `spectralStripJet_multiple_zero_lines_iff`, and nothing else uses it. -/
+private theorem spectralStripJet_multiple_zero_finite_of_slices
+    (R : PontryaginDual C₁ → ℝ → ℝ → Prop)
+    (hfixed : ∀ ω, {σ | ∃ t, R ω σ t}.Finite)
+    (hslice : ∀ τ : PontryaginDual C₁ → ℝ, {σ | ∃ ω, R ω σ (τ ω)}.Finite) :
+    {σ | ∃ ω t, R ω σ t}.Finite := by
+  classical
+  let S := {σ | ∃ ω t, R ω σ t}
+  choose component ordinate hw using fun σ : S ↦ σ.property
+  choose rep hrep using fun ω : range component ↦ ω.property
+  let τ (ω : PontryaginDual C₁) := if h : ω ∈ range component then ordinate (rep ⟨ω, h⟩) else 0
+  have hselected : (range (fun ω ↦ (rep ω : ℝ))).Finite := (hslice τ).subset <| by
+    rintro _ ⟨ω, rfl⟩
+    exact ⟨ω, by simpa only [τ, dite_eq_left ω.property, hrep] using hw (rep ω)⟩
+  have hinj : Injective (fun ω ↦ (rep ω : ℝ)) := fun i j h ↦
+    Subtype.ext <| (hrep i).symm.trans ((congrArg component (Subtype.ext h)).trans (hrep j))
+  have hfin : (range component).Finite := finite_coe_iff.mp ((finite_range_iff hinj).mp hselected)
+  apply (hfin.biUnion fun ω _ ↦ hfixed ω).subset
+  intro σ hσ
+  let p : S := ⟨σ, hσ⟩
+  exact mem_iUnion₂.mpr ⟨component p, mem_range_self p, ordinate p, hw p⟩
+
+/-- The finite-line assertion for every section is equivalent to two tests in the open
+right half of the strip. One tests each component separately over unbounded heights.
+The other uses a single real segment for all components, allowing every choice of section.
+Nothing in the Lean outside this file uses this equivalence, and it is not known how it
+connects with the rest of the proof in Lean. In the paper the two tests stand under Proposition
+10.2.2.2, which is used on p. 447 (Corollary 10.2.2.3), pp. 454–455 (Theorem 10.3.2.1),
+pp. 461–464 (Lemma 10.4.2.5, Theorem 10.4.2.8 and (10.4.2.34)) and pp. 471–473 (Theorem
+10.4.3.5). -/
+private theorem spectralStripJet_multiple_zero_lines_iff :
+    (∀ (χ : PontryaginDual C₁ → PontryaginDual C𝔽), IsSpectralBasepointChoice χ →
+      {σ : ℝ | ∃ (ω : PontryaginDual C₁) (t : ℝ), 1 < multiplicity(χ ω, shift(σ, t))}.Finite) ↔
+    (∀ (χ : PontryaginDual C₁ → PontryaginDual C𝔽), IsSpectralBasepointChoice χ →
+      ∀ ω : PontryaginDual C₁, ∃ T : ℝ, ∀ (σ t : ℝ), σ ∈ Ioo (1 / 2 : ℝ) 1 →
+      1 < multiplicity(χ ω, shift(σ, t)) → ∃ u : ℝ, |u| ≤ T ∧
+        1 < multiplicity(χ ω, shift(σ, u))) ∧
+    (∀ (χ : PontryaginDual C₁ → PontryaginDual C𝔽), IsSpectralBasepointChoice χ →
+      {σ : ℝ | σ ∈ Ioo (1 / 2 : ℝ) 1 ∧ ∃ ω : PontryaginDual C₁,
+        1 < multiplicity(χ ω, (σ : ℂ))}.Finite) := by
+  constructor
+  · intro h
+    constructor
+    · intro χ hχ ω
+      let S := {σ : ℝ | σ ∈ Ioo (1 / 2 : ℝ) 1 ∧ ∃ t : ℝ, 1 < multiplicity(χ ω, shift(σ, t))}
+      have hS : S.Finite := (h χ hχ).subset fun σ hσ ↦ by
+        obtain ⟨t, ht⟩ := hσ.2
+        exact ⟨ω, t, ht⟩
+      choose u hu using fun σ : S ↦ σ.property.2
+      let := hS.fintype
+      obtain ⟨T, hT⟩ := (finite_range (fun σ : S ↦ |u σ|)).bddAbove
+      refine ⟨T, fun σ t hs hm ↦ ?_⟩
+      let p : S := ⟨σ, hs, t, hm⟩
+      exact ⟨u p, hT (mem_range_self p), hu p⟩
+    · intro χ hχ
+      apply (h χ hχ).subset
+      rintro σ ⟨_, ω, hm⟩
+      exact ⟨ω, 0, by simpa using hm⟩
+  · rintro ⟨hfixed, hreal⟩ χ hχ
+    let right (η : PontryaginDual C₁ → PontryaginDual C𝔽) :=
+      {σ : ℝ | σ ∈ Ioo (1 / 2 : ℝ) 1 ∧ ∃ (ω : PontryaginDual C₁) (t : ℝ),
+        1 < multiplicity(η ω, shift(σ, t))}
+    have hright (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (hχ : IsSpectralBasepointChoice χ) :
+        (right χ).Finite := by
+      let R (ω : PontryaginDual C₁) (σ t : ℝ) :=
+        σ ∈ Ioo (1 / 2 : ℝ) 1 ∧ 1 < multiplicity(χ ω, shift(σ, t))
+      have hsingle (ω : PontryaginDual C₁) : {σ | ∃ t, R ω σ t}.Finite := by
+        obtain ⟨T, hT⟩ := hfixed χ hχ ω
+        apply (spectralStripJet_multiple_zero_lines_finite_on_compact (χ ω) T).subset
+        rintro σ ⟨t, hs, hm⟩
+        exact ⟨⟨hs.1.le, hs.2.le⟩, hT σ t hs hm⟩
+      have hslice (τ : PontryaginDual C₁ → ℝ) : {σ | ∃ ω, R ω σ (τ ω)}.Finite := by
+        choose η hres hmove using fun ω ↦ spectralStripJet_recenter (χ ω) (τ ω)
+        have hη : IsSpectralBasepointChoice η := fun ω ↦ (hres ω).trans (hχ ω)
+        apply (hreal η hη).subset
+        rintro σ ⟨ω, hs, hm⟩
+        refine ⟨hs, ω, ?_⟩
+        rw [hmove ω σ]
+        exact hm
+      apply (spectralStripJet_multiple_zero_finite_of_slices R hsingle hslice).subset
+      rintro σ ⟨hs, ω, t, hm⟩
+      exact ⟨ω, t, hs, hm⟩
+    let dual (ω : PontryaginDual C₁) := (χ ω⁻¹)⁻¹
+    have hdual : IsSpectralBasepointChoice dual := by
+      intro ω
+      ext g : 1
+      have hg := DFunLike.congr_fun (hχ (ω⁻¹)) g
+      change ((χ ω⁻¹) g.val)⁻¹ = ω g
+      change (χ ω⁻¹) g.val = (ω g)⁻¹ at hg
+      simp [hg]
+    have hr : (right χ).Finite := hright χ hχ
+    have hd : (right dual).Finite := hright dual hdual
+    apply ((hr.union (hd.image (fun σ : ℝ ↦ 1 - σ))).insert (1 / 2)).subset
+    rintro σ ⟨ω, t, h⟩
+    rcases lt_trichotomy σ (1 / 2) with hl | hc | hr
+    · apply Or.inr
+      apply Or.inr
+      have hz : 1 < multiplicity((χ ω)⁻¹, shift(1 - σ, (-t : ℝ))) := by
+        rwa [← spectralStripJet_multiple_zero_reflect]
+      have half : 1 / 2 < 1 - σ := by linarith
+      refine ⟨1 - σ, ⟨⟨half, spectralStripJet_multiple_zero_re_lt_one (χ ω)⁻¹ (t := -t) half hz⟩, ω⁻¹, -t, ?_⟩,
+        by ring⟩
+      simpa [dual] using hz
+    · exact Or.inl hc
+    · exact Or.inr (Or.inl ⟨⟨hr, spectralStripJet_multiple_zero_re_lt_one (χ ω) (t := t) hr h⟩, ω, t, h⟩)
+
+/-- Paper: Proposition 10.2.2.2, pp. 446–447.
+The multiple zeros of the chosen completed Hecke L-functions lie on finitely many vertical
+lines, over all components of the norm-one dual and all ordinates.
+This is the half of `spectralStripJet_order_and_margin_locally_finite_multiple_zeros` that
+keeps the jets of high order away from the edges of a strip.
+Nothing in the Lean outside this file uses this statement, and it is not known how it
+connects with the rest of the proof in Lean. In the paper it stands under Proposition
+10.2.2.2, which is used on p. 447 (Corollary 10.2.2.3), pp. 454–455 (Theorem 10.3.2.1),
+pp. 461–464 (Lemma 10.4.2.5, Theorem 10.4.2.8 and (10.4.2.34)) and pp. 471–473 (Theorem
+10.4.3.5).
+Reconstruction: The paper does not state this. It is the project's formulation of the margin
+that the norm integral of Proposition 10.2.2.2, p. 447, needs, and it is not known whether it
+is what the author intends.
+It is reduced below to bounded-height representatives for each character and finiteness on
+the real segment for every choice of basepoints. Both inputs remain open.
+The statement follows from the paper's main claim, that all zeros in
+the critical strip have real part `1/2`, but Proposition 10.2.2.2 stands on the way to that
+claim. For the splitting field of `X³ - 2` it already gives a zero-free strip to the left of
+the line of real part `1` for an Artin L-function (report on #7220). -/
+private theorem spectralStripJet_order_and_margin_multiple_zero_lines_finite
+    (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (_hχ : IsSpectralBasepointChoice χ) :
+    {σ : ℝ | ∃ (ω : PontryaginDual C₁) (t : ℝ),
+      1 < multiplicity(χ ω, shift(σ, t))}.Finite := by
+  exact (spectralStripJet_multiple_zero_lines_iff (F := F)).2
+    ⟨spectralStripJet_multiple_zero_bounded_height_representatives,
+      spectralStripJet_multiple_real_zeros_finite⟩ χ _hχ
+
+/-- Near any real number there are only finitely many distinct pairs of real part and
+multiplicity among multiple completed Hecke zeros, over all ordinates and chosen characters.
+The norm integral on p. 447 gives no such restriction. It would suffice to bound the
+multiplicities on the line with that real part and exclude multiple zeros on all other
+sufficiently nearby vertical lines.
+Nothing in the Lean outside this file uses this statement, and it is not known how it
+connects with the rest of the proof in Lean. In the paper it stands under Proposition
+10.2.2.2, which is used on p. 447 (Corollary 10.2.2.3), pp. 454–455 (Theorem 10.3.2.1),
+pp. 461–464 (Lemma 10.4.2.5, Theorem 10.4.2.8 and (10.4.2.34)) and pp. 471–473 (Theorem
+10.4.3.5).
+Reconstruction: The paper does not state this. It is the project's formulation of what the
+estimates of Remark 10.2.1.5 and Proposition 10.2.2.2 need, and it is not known whether it is
+what the author intends.
+Proved here (#7425) from two open statements, which are its two halves in their global form:
+`spectralStripJet_order_and_margin_multiplicity_bounded` and
+`spectralStripJet_order_and_margin_multiple_zero_lines_finite`. Neither a bound for the
+multiplicities of the zeros on a vertical line nor the absence of multiple zeros on the nearby
+lines is known, and Remark 10.2.1.5 and Proposition 10.2.2.2 supply no argument for either. -/
+private theorem spectralStripJet_order_and_margin_locally_finite_multiple_zeros
+    (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (_hχ : IsSpectralBasepointChoice χ) (x : ℝ) :
+    ∃ U ∈ 𝓝 x, {p : ℝ × ℕ | p.1 ∈ U ∧ 1 < p.2 ∧ ∃ (ω : PontryaginDual C₁) (t : ℝ),
+      multiplicity(χ ω, shift(p.1, t)) = p.2}.Finite := by
+  obtain ⟨M, hM⟩ := spectralStripJet_order_and_margin_multiplicity_bounded χ _hχ
+  refine ⟨univ, univ_mem, ?_⟩
+  refine ((spectralStripJet_order_and_margin_multiple_zero_lines_finite χ _hχ).prod
+    (finite_Iic M)).subset ?_
+  rintro ⟨σ, n⟩ ⟨-, hn, ω, t, h⟩
+  exact ⟨⟨ω, t, h.symm ▸ hn⟩, h ▸ hM ω σ t⟩
+
+/-- Paper: Proposition 10.2.2.2, pp. 446–447. A uniform strip estimate requires a
+bound on admitted jet orders and a boundary margin for the nonintegrable powers.
+Nothing in the Lean outside this file uses this statement, and it is not known how it
+connects with the rest of the proof in Lean. In the paper it stands under Proposition
+10.2.2.2, which is used on p. 447 (Corollary 10.2.2.3), pp. 454–455 (Theorem 10.3.2.1),
+pp. 461–464 (Lemma 10.4.2.5, Theorem 10.4.2.8 and (10.4.2.34)) and pp. 471–473 (Theorem
+10.4.3.5).
+Gap: The paper supplies neither estimate for the actual completed Hecke divisor. -/
+theorem spectralStripJet_order_and_margin (χ : PontryaginDual C₁ → PontryaginDual C𝔽)
+    (_hχ : IsSpectralBasepointChoice χ) {a α s : ℝ} (_hα : 0 ≤ α) (_hs : 1 < s) :
+    ∃ (K : ℕ) (δ : ℝ), 0 < δ ∧ ∀ j : SpectralStripJetIndex χ a α s,
+      j.val.2.2.2 ≤ K ∧ ((s - 1) / 2 ≤ (j.val.2.2.2 : ℝ) → |j.val.2.1| ≤ α - δ) := by
+  let S := {p : ℝ × ℕ | |p.1 - a| < α ∧ 1 < p.2 ∧ ∃ (ω : PontryaginDual C₁) (t : ℝ),
+    multiplicity(χ ω, shift(p.1, t)) = p.2}
+  -- Compactness turns the local arithmetic input into a finite set for this strip.
+  have hfin : S.Finite := by
+    choose U hU hloc using spectralStripJet_order_and_margin_locally_finite_multiple_zeros χ _hχ
+    obtain ⟨T, _, hcover⟩ := (isCompact_Icc (a := a - α) (b := a + α)).elim_nhds_subcover
+      U (fun x _ ↦ hU x)
+    apply (T.finite_toSet.biUnion fun x _ ↦ hloc x).subset
+    intro p hp
+    obtain ⟨hl, hr⟩ := abs_lt.mp hp.1
+    have hx : p.1 ∈ Icc (a - α) (a + α) := ⟨by linarith, by linarith⟩
+    obtain ⟨x, hxT, hxU⟩ := mem_iUnion₂.mp (hcover hx)
+    exact mem_iUnion₂.mpr ⟨x, hxT, hxU, hp.2⟩
+  obtain ⟨K, hK⟩ := (hfin.image Prod.snd).bddAbove
+  -- Adjoining 1 supplies a positive margin also when the open strip has no multiple zeros.
+  let d (p : ℝ × ℕ) := α - |p.1 - a|
+  obtain ⟨δ, hmem, hmin⟩ := Set.exists_min_image _ id ((hfin.image d).insert 1)
+    (insert_nonempty _ _)
+  have hδ : 0 < δ := by
+    rcases hmem with rfl | ⟨p, hp, rfl⟩
+    · exact one_pos
+    · exact sub_pos.mpr hp.1
+  refine ⟨max K ⌈(s - 1) / 2⌉₊, δ, hδ, fun j ↦ ?_⟩
+  by_cases hlow : (j.val.2.2.2 : ℝ) < (s - 1) / 2
+  · exact ⟨(Nat.lt_ceil.mpr hlow).le.trans (le_max_right _ _), fun h ↦ (hlow.not_ge h).elim⟩
+  have hk : 0 < j.val.2.2.2 := by exact_mod_cast (by linarith : (0 : ℝ) < j.val.2.2.2)
+  have hj := j.property
+  unfold spectralStripMultiplicity at hj
+  split_ifs at hj with hb he
+  · let N := multiplicity(χ j.val.1, shift(a + j.val.2.1, j.val.2.2.1))
+    have hN : j.val.2.2.2 < N := hj
+    let p : ℝ × ℕ := (a + j.val.2.1, N)
+    have hp : p ∈ S :=
+      ⟨by simpa [p] using abs_lt.mpr hb, show 1 < N by omega,
+        j.val.1, j.val.2.2.1, rfl⟩
+    have horder : N ≤ K := hK (mem_image_of_mem Prod.snd hp)
+    have hdist : δ ≤ α - |j.val.2.1| := by
+      simpa [d, p] using hmin (d p) (Or.inr (mem_image_of_mem d hp))
+    exact ⟨hN.le.trans (horder.trans (le_max_left _ _)), fun _ ↦ by linarith⟩
+  · exact (hlow ((lt_spectralBoundaryMultiplicity _ _ _).mp hj).2).elim
+  · omega
+
+/-- Paper: Proposition 10.2.2.2 and (10.2.2.8), pp. 446–447. A single upper
+bound applies to the norms of all the strip jet classes.
+Nothing in the Lean outside this file uses this statement, and it is not known how it
+connects with the rest of the proof in Lean. In the paper it is used on p. 447 (Corollary
+10.2.2.3), pp. 454–455 (Theorem 10.3.2.1), pp. 461–464 (Lemma 10.4.2.5, Theorem 10.4.2.8 and
+(10.4.2.34)) and pp. 471–473 (Theorem 10.4.3.5). It is proved here from the three open
+statements of this section.
+Deviation: Use the strip zeros and both cutoff equations of Theorem 10.2.2.1,
+with the reciprocal strip norm throughout. -/
+theorem spectralStripJet_upperBound (χ : PontryaginDual C₁ → PontryaginDual C𝔽)
+    (_hχ : IsSpectralBasepointChoice χ) {a α s : ℝ} (hα : 0 ≤ α) (hs : 1 < s) :
+    ∃ C : ℝ, 0 < C ∧ ∀ j : SpectralStripJetIndex χ a α s,
+      let u := (spectralStripJet_memLp χ hα (le_of_lt (zero_lt_one.trans hs)) j).toLp (stripJet(χ, j))
+      ‖u‖ ≤ C := by
+  obtain ⟨K, δ, hδ, h⟩ := spectralStripJet_order_and_margin (a := a) χ _hχ hα hs
+  exact spectralStripJet_upperBound_of_margin χ hα hs K δ hδ h
+
+/-- Paper: Corollary 10.2.2.3, p. 447. The strip basis in the quotient dual
+is normalized in the norm of its realization in the reciprocal strip space.
+Nothing in the Lean uses this statement, and it is not known how it connects with the rest
+of the proof in Lean. In the paper the normalized strip basis is used on pp. 454–455 (Theorem
+10.3.2.1), pp. 461–464 (Lemma 10.4.2.5 and Theorem 10.4.2.8) and pp. 471–473 (Theorem
+10.4.3.5). It is proved here from the three open statements of this section.
+Deviation: Use the strip zeros and cutoff of Theorem 10.2.2.1. The ambient
+negative space is the reciprocal strip space as specified by the pairing. -/
+theorem spectralStripMarkushevichBasis_normalized
+    (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (_hχ : IsSpectralBasepointChoice χ)
+    {a α s : ℝ} (hα : 0 ≤ α) (hs : 1 < s) :
+    let hs₀ := le_of_lt (zero_lt_one.trans hs)
+    let J := SpectralStripJetIndex χ a α s
+    let Q := spectralSobolevQuotient F a (neg_nonpos.mpr hα |>.trans hα) hs₀
+    let D := spectralSobolevDualEmbedding F a (neg_nonpos.mpr hα |>.trans hα) hs₀
+    ∃ (x : J → Q) (Λ : J → StrongDual ℂ Q), IsSpectralMarkushevichBasis x Λ ∧
+      (∀ j, D (Λ j) = (spectralStripJet_memLp χ hα hs₀ j).toLp (stripJet(χ, j))) ∧
+      IsNormalizedSpectralFamily (fun j ↦ D (Λ j)) := by
+  obtain ⟨x, Λ, hB, hD⟩ := (spectralStripMarkushevichBasis (a := a) χ _hχ hα
+    (lineHs(hs))).2
+  obtain ⟨C, _, hupper⟩ := spectralStripJet_upperBound (a := a) χ _hχ hα hs
+  obtain ⟨c, hc, hlower⟩ := spectralStripJet_lowerBound (a := a) χ _hχ hα hs
+  refine ⟨x, Λ, hB, hD, ⟨C, ?_⟩, ⟨c, hc, ?_⟩⟩
+  · intro j
+    simpa only [hD j] using hupper j
+  · intro j
+    simpa only [hD j] using hlower j
+
+end MultipleZeroGaps
 
 /-- Paper: Proposition 10.2.2.2 and (10.2.2.8), pp. 446–447. On one strip, the norms of the
 strip jets have a common upper bound if and only if the orders of the jets are bounded and the
@@ -176,7 +556,7 @@ one with `s = 2` the norms of the strip jets have a common upper bound, then one
 the multiplicity of every zero of every chosen completed Hecke L-function, and the multiple
 zeros lie on finitely many vertical lines. These are the statements of
 `spectralStripJet_order_and_margin_multiplicity_bounded` (#7220, open) and of
-`spectralStripJet_order_and_margin_multiple_zero_lines_finite` (#7453, proved in `Sec2` from
+`spectralStripJet_order_and_margin_multiple_zero_lines_finite` (#7453, proved above from
 two open statements).
 Deviation: The paper does not state this. It shows that the upper bound of the proposition
 cannot be had from less than these two statements. -/
@@ -252,8 +632,8 @@ a common upper bound on every strip if and only if one integer bounds the multip
 zero of every chosen completed Hecke L-function and the multiple zeros lie on finitely many
 vertical lines. The right-hand side is the conjunction of the statements of
 `spectralStripJet_order_and_margin_multiplicity_bounded` (#7220, open) and of
-`spectralStripJet_order_and_margin_multiple_zero_lines_finite` (#7453). The second is proved in
-`Sec2` from the open statements `spectralStripJet_multiple_zero_bounded_height_representatives`
+`spectralStripJet_order_and_margin_multiple_zero_lines_finite` (#7453). The second is proved
+above from the open statements `spectralStripJet_multiple_zero_bounded_height_representatives`
 and `spectralStripJet_multiple_real_zeros_finite`, to which it is equivalent when all choices
 of base points are taken together (`spectralStripJet_multiple_zero_lines_iff`).
 Deviation: The paper does not state this. The upper bound is the one that
@@ -373,7 +753,7 @@ theorem spectralStripJet_upperBound_zeroWidth
 `spectralStripJet_order_and_margin_multiplicity_bounded` (#7220) alone, with bound `M`, the
 norms of the strip jets have a common upper bound on every strip for every `s > 2 M - 1`.
 So the finiteness of the vertical lines that carry multiple zeros (#7453), and with it the two
-open statements from which `Sec2` proves it, is needed only for `1 < s ≤ 2 M - 1`.
+open statements from which it is proved above, is needed only for `1 < s ≤ 2 M - 1`.
 Deviation: The paper does not state this. -/
 theorem spectralStripJet_upperBound_of_multiplicity_bounded
     (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (M : ℕ)
