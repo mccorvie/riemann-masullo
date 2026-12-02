@@ -313,7 +313,7 @@ private theorem sLocal_finiteAngular_pic_of_finrank_one (hF : Module.finrank ℚ
 variable (S) in
 /-- Finite homogeneous decomposition of a global test at S, including each
 global summand, its quotient restriction and its compact lift in (12.4.1.4). -/
-def HasFiniteSLocalAngularDecomposition (φ : BruhatCompactSupport C𝔽) : Prop :=
+@[expose] def HasFiniteSLocalAngularDecomposition (φ : BruhatCompactSupport C𝔽) : Prop :=
   ∃ (ι : Type u) (_ : Fintype ι) (χ : ι → PontryaginDual K)
       (φj : ι → BruhatCompactSupport C𝔽) (Φj : ι → BruhatCompactSupport J)
       (fj : ι → BruhatCompactSupport I),
