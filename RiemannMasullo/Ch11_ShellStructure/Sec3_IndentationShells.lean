@@ -305,6 +305,99 @@ theorem normSection_divisorialKernelDifference_indentation_eq_zero_iff (S : Fins
   simpa only [he] using divisorialKernelDifference_indentation_eq_zero_iff S k hb K
     (canonicalIdeleNormSection F t) y
 
+/-- For two independent samples of a probability mass function, an oriented relation
+crossing a bipartition in at most one direction per pair has mass at most one quarter. -/
+private theorem bipartite_mask_mass_le_quarter {ι : Type*} (p : ι → ℝ)
+    (hp : ∀ i, 0 ≤ p i) (hs : HasSum p 1) (A : Set (ι × ι)) (B : Set ι)
+    (hcross : ∀ i j, (i, j) ∈ A → (i ∈ B ↔ j ∉ B))
+    (hasym : ∀ i j, (i, j) ∈ A → (j, i) ∉ A) :
+    (∑' ij : ι × ι, A.indicator (fun ij ↦ p ij.1 * p ij.2) ij) ≤ 1 / 4 := by
+  classical
+  let u := B.indicator p
+  let v := Bᶜ.indicator p
+  let m := A.indicator (fun ij : ι × ι ↦ p ij.1 * p ij.2)
+  let c := fun ij : ι × ι ↦ u ij.1 * v ij.2
+  let swap := Equiv.prodComm ι ι
+  have hu : Summable u := hs.summable.indicator B
+  have hv : Summable v := hs.summable.indicator Bᶜ
+  have hm : Summable m := (hs.summable.mul_of_nonneg hs.summable hp hp).indicator A
+  have hu₀ (i : ι) : 0 ≤ u i := by by_cases h : i ∈ B <;> simp [u, h, hp]
+  have hv₀ (i : ι) : 0 ≤ v i := by by_cases h : i ∈ B <;> simp [v, h, hp]
+  have hc : Summable c := hu.mul_of_nonneg hv hu₀ hv₀
+  have active (i j : ι) (h : (i, j) ∈ A) :
+      m (i, j) + m (j, i) = c (i, j) + c (j, i) := by
+    have hcij := hcross i j h
+    have hji := hasym i j h
+    by_cases hi : i ∈ B
+    · simp [m, c, u, v, h, hji, hi, hcij.mp hi]
+    · have hj : j ∈ B := by tauto
+      simp [m, c, u, v, h, hji, hi, hj, mul_comm]
+  have hpoint (ij : ι × ι) : m ij + m (swap ij) ≤ c ij + c (swap ij) := by
+    obtain ⟨i, j⟩ := ij
+    change m (i, j) + m (j, i) ≤ c (i, j) + c (j, i)
+    by_cases h : (i, j) ∈ A
+    · exact (active i j h).le
+    by_cases h' : (j, i) ∈ A
+    · simpa only [add_comm] using (active j i h').le
+    have hcn (r s : ι) : 0 ≤ c (r, s) := mul_nonneg (hu₀ r) (hv₀ s)
+    simpa [m, h, h'] using add_nonneg (hcn i j) (hcn j i)
+  have hms : Summable (fun ij ↦ m (swap ij)) := swap.summable_iff.mpr hm
+  have hcs : Summable (fun ij ↦ c (swap ij)) := swap.summable_iff.mpr hc
+  have he := (hm.add hms).tsum_le_tsum hpoint (hc.add hcs)
+  rw [hm.tsum_add hms, hc.tsum_add hcs, swap.tsum_eq m, swap.tsum_eq c] at he
+  have huv : (∑' i, u i) + (∑' i, v i) = 1 := by
+    rw [← hu.tsum_add hv, ← hs.tsum_eq]
+    apply tsum_congr
+    intro i
+    by_cases h : i ∈ B <;> simp [u, v, h]
+  have hc' : (∑' ij, c ij) = (∑' i, u i) * (∑' i, v i) :=
+    (hu.tsum_mul_tsum hv hc).symm
+  change (∑' ij, m ij) ≤ 1 / 4
+  rw [hc'] at he
+  nlinarith [sq_nonneg ((∑' i, u i) - (∑' i, v i)),
+    congrArg (fun t : ℝ ↦ t * t) huv]
+
+/-- Paper: Proposition 12.2.2.2(2), p. 508, used on p. 520. At a same-class
+diagonal sample, if the representative is a nonunit at a place tested by the packet,
+at most one quarter of the normalized indentation mass passes the valuation tests.
+Reconstruction: this bounds the retained scalar weight for the normalized lift. -/
+theorem divisorialIndentationPrefixMass_self_le_quarter (T : Finset V)
+    {b : I𝔽 → ℝ} (hb : IsIndentation H𝔽 Measure.count b) (x : I𝔽)
+    {v : V} (hv : v ∈ T) (hx : Valued.v (x.val.2 v) ≠ 1) :
+    divisorialIndentationPrefixMass T b x x ≤ 1 / 4 := by
+  classical
+  let p := fun r : Fˣ ↦ b (prin r * x)
+  let n := fun r : Fˣ ↦ WithZero.log (Valued.v ((prin r).val.2 v))
+  let d := WithZero.log (Valued.v (x.val.2 v))
+  have hd : d ≠ 0 := by
+    intro h
+    apply hx
+    rw [← WithZero.exp_log (shellVal_ne_zero x v)]
+    change WithZero.exp d = 1
+    rw [h, WithZero.exp_zero]
+  let A : Set (Fˣ × Fˣ) := {rs | ∀ w ∈ T,
+    Valued.v ((prin rs.1).val.2 w) = Valued.v ((prin rs.2 * x).val.2 w)}
+  have hshift (i j : Fˣ) (h : (i, j) ∈ A) : n i = n j + d := by
+    have e := h v hv
+    rw [shellVal_mul] at e
+    simpa only [n, d, WithZero.log_mul (shellVal_ne_zero (prin j) v) (shellVal_ne_zero x v)]
+      using congrArg WithZero.log e
+  have hs : HasSum p 1 := by
+    apply ((principalSheetEquiv (F := F)).hasSum_iff.mpr (hasSum_indentation_sheets H𝔽 hb x)).congr_fun
+    intro r
+    simp [p, principalSheetEquiv_apply]
+  let B : Set Fˣ := {r | (n r / d) % 2 = 0}
+  have hcross (i j : Fˣ) (h : (i, j) ∈ A) : i ∈ B ↔ j ∉ B := by
+    change (n i / d) % 2 = 0 ↔ ¬ (n j / d) % 2 = 0
+    rw [hshift i j h, Int.add_ediv_of_dvd_right (dvd_refl d), Int.ediv_self hd]
+    omega
+  have hasym (i j : Fˣ) (h : (i, j) ∈ A) (h' : (j, i) ∈ A) : False := by
+    have := hshift i j h
+    have := hshift j i h'
+    omega
+  simpa only [divisorialIndentationPrefixMass, A, p, Set.indicator, Set.mem_ofPred_eq]
+    using bipartite_mask_mass_le_quarter p (fun i ↦ hb.2.1 _) hs A B hcross hasym
+
 end DivisorialShells
 
 end RiemannMasullo
