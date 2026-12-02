@@ -1900,6 +1900,57 @@ theorem isEmpty_of_fourthResolvent_signedLimit {ι : Type*}
   exact ⟨fun i ↦ (hNonpos.trans_lt (hpos i)).not_ge
     (hSum.le_tsum i fun j _ ↦ (hpos j).le)⟩
 
+/-- A fixed resolvent power detects an isolated site by approaching it with
+the anchor. The error bound is uniform over retained subsets that include
+the site, as needed when the upper endpoint of the width interval moves. -/
+theorem norm_scaled_resolvent_tsum_sub_site_le {ι : Type*}
+    (w a : ι → ℂ) (j : ι) (m : ℕ) (keep : ι → Prop) [DecidablePred keep]
+    (hj : keep j) {δ : ℝ} (hd : 0 < δ)
+    (hsep : ∀ i, i ≠ j → δ ≤ ‖w j - w i‖)
+    (hs : Summable (fun i ↦ ‖a i‖ * (‖w j - w i‖⁻¹) ^ m))
+    (ε : ℂ) (hε : ε ≠ 0) (hclose : 2 * ‖ε‖ ≤ δ) :
+    ‖(∑' i, if keep i then a i * (ε / (w j + ε - w i)) ^ m else 0) - a j‖ ≤
+      (2 * ‖ε‖) ^ m * ∑' i, ‖a i‖ * (‖w j - w i‖⁻¹) ^ m := by
+  classical
+  let g (i : ι) : ℂ := if i = j then 0 else
+    if keep i then a i * (ε / (w j + ε - w i)) ^ m else 0
+  let B (i : ι) : ℝ := ((2 * ‖ε‖) ^ m) * (‖a i‖ * (‖w j - w i‖⁻¹) ^ m)
+  have hB : Summable B := hs.mul_left _
+  have hBpos (i : ι) : 0 ≤ B i := by
+    dsimp [B]
+    positivity
+  have hbound (i : ι) : ‖g i‖ ≤ B i := by
+    by_cases hij : i = j
+    · simpa [g, hij] using hBpos i
+    by_cases hi : keep i
+    · have htri : ‖w j - w i‖ ≤ ‖w j + ε - w i‖ + ‖ε‖ := by
+        convert norm_sub_le (w j + ε - w i) ε using 2
+        ring
+      have hden : 0 < ‖w j + ε - w i‖ := by linarith [hsep i hij]
+      have hdiv : ‖ε / (w j + ε - w i)‖ ≤ 2 * ‖ε‖ * ‖w j - w i‖⁻¹ := by
+        rw [norm_div, ← div_eq_mul_inv]
+        apply (div_le_div_iff₀ hden (hd.trans_le (hsep i hij))).2
+        nlinarith [mul_nonneg (norm_nonneg ε)
+          (show 0 ≤ 2 * ‖w j + ε - w i‖ - ‖w j - w i‖ by linarith [hsep i hij])]
+      simp only [g, hij, hi, ite_false, ite_true, norm_mul, norm_pow, B, mul_pow]
+      calc
+        _ ≤ ‖a i‖ * (2 * ‖ε‖ * ‖w j - w i‖⁻¹) ^ m := by gcongr
+        _ = _ := by rw [mul_pow, mul_pow]; ring
+    · simpa [g, hij, hi] using hBpos i
+  have hg : Summable (fun i ↦ ‖g i‖) := hB.of_nonneg_of_le (fun _ ↦ norm_nonneg _) hbound
+  have hsingle : Summable (fun i ↦ if i = j then a j else 0) := by
+    exact (hasSum_ite_eq j (a j)).summable
+  have hsplit (i : ι) :
+      (if keep i then a i * (ε / (w j + ε - w i)) ^ m else 0) =
+        (if i = j then a j else 0) + g i := by
+    by_cases hij : i = j
+    · subst i
+      simp [g, hj, hε]
+    · simp [g, hij]
+  rw [tsum_congr hsplit, hsingle.tsum_add hg.of_norm, tsum_ite_eq, add_sub_cancel_left]
+  refine (norm_tsum_le_tsum_norm hg).trans ((hg.tsum_le_tsum hbound hB).trans_eq ?_)
+  exact tsum_mul_left
+
 end CausalGateCriterion
 
 end ExteriorProbe
