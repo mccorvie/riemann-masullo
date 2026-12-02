@@ -1762,6 +1762,97 @@ theorem traceFormula_exteriorZeros_of_signedWidthAtoms_zero
       (le_of_tendsto_of_tendsto tendsto_const_nhds (hApprox χ) (Eventually.of_forall hle))⟩
   exact hasSum_empty
 
+local notation "ramp(" k ", " s ")" => max (0 : ℝ) (2 * (k : ℝ) + 1 - ((s : ℕ) : ℝ))
+local notation "widthMoment(" s ", " m ")" =>
+  ((∑ k ∈ Finset.range m, ramp(k, s)) / 2)
+
+private theorem width_ramp_second_diff (j k : ℕ) :
+    ramp(k, 2 * j) + ramp(k, 2 * j + 2) - 2 * ramp(k, 2 * j + 1) =
+      if k = j then 1 else 0 := by
+  push_cast
+  rcases lt_trichotomy k j with hlt | rfl | hgt
+  · have h : (k : ℝ) + 1 ≤ (j : ℝ) := by exact_mod_cast (show k + 1 ≤ j from hlt)
+    rw [max_eq_left (by linarith), max_eq_left (by linarith), max_eq_left (by linarith),
+      ite_eq_right hlt.ne]
+    ring
+  · simp
+  · have h : (j : ℝ) + 1 ≤ (k : ℝ) := by exact_mod_cast (show j + 1 ≤ k from hgt)
+    rw [max_eq_right (by linarith), max_eq_right (by linarith), max_eq_right (by linarith),
+      ite_eq_right hgt.ne']
+    ring
+
+private theorem width_moment_second_diff (j m : ℕ) :
+    widthMoment(2 * j, m) + widthMoment(2 * j + 2, m) - 2 * widthMoment(2 * j + 1, m) =
+      if j < m then 1 / 2 else 0 := by
+  calc
+    _ = (∑ k ∈ Finset.range m,
+        (ramp(k, 2 * j) + ramp(k, 2 * j + 2) - 2 * ramp(k, 2 * j + 1))) / 2 := by
+      rw [Finset.sum_sub_distrib, Finset.sum_add_distrib, ← Finset.mul_sum]
+      ring
+    _ = (∑ k ∈ Finset.range m, if k = j then (1 : ℝ) else 0) / 2 := by
+      congr 1
+      exact Finset.sum_congr rfl fun k _ ↦ width_ramp_second_diff j k
+    _ = _ := by
+      by_cases hj : j < m <;> simp [Finset.sum_ite_eq', Finset.mem_range, hj]
+
+private theorem width_moment_nonneg (s m : ℕ) : 0 ≤ widthMoment(s, m) :=
+  div_nonneg (Finset.sum_nonneg fun k _ ↦ le_max_left _ _) (by norm_num)
+
+private theorem width_moment_le_sq (s m : ℕ) : widthMoment(s, m) ≤ (m : ℝ) ^ 2 := by
+  apply (div_le_iff₀ (by norm_num : (0 : ℝ) < 2)).2
+  calc
+    _ ≤ ∑ _k ∈ Finset.range m, (2 : ℝ) * m := Finset.sum_le_sum fun k hk ↦ by
+      have hkm : (k : ℝ) + 1 ≤ (m : ℝ) := by
+        exact_mod_cast (show k + 1 ≤ m from Finset.mem_range.mp hk)
+      exact max_le (by positivity) (by linarith [(show (0 : ℝ) ≤ s from Nat.cast_nonneg s)])
+    _ = _ := by simp only [Finset.sum_const, Finset.card_range, nsmul_eq_mul]; ring
+
+/-- The incomplete edge Gram trace has a linear integrated coefficient
+at each Sobolev order. Vanishing signed coefficients at all integer
+orders forces the separate grouped coefficient of every multiplicity
+to vanish. The proof uses the discrete second difference at each odd order. -/
+theorem signedMultiplicityMass_eq_zero_of_width_moments_zero {ι : Type*}
+    (order : ι → ℕ) (coeff : ι → ℝ)
+    (hs : Summable (fun i ↦ (1 + (order i : ℝ) ^ 2) * |coeff i|))
+    (hZero : ∀ s : ℕ, (∑' i, coeff i * widthMoment(s, order i)) = 0)
+    (m : ℕ) (hm : 0 < m) : (∑' i, if order i = m then coeff i else 0) = 0 := by
+  have hsum (s : ℕ) : Summable (fun i ↦ coeff i * widthMoment(s, order i)) := by
+    refine Summable.of_norm_bounded hs fun i ↦ ?_
+    rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg (width_moment_nonneg s (order i)), mul_comm]
+    exact mul_le_mul_of_nonneg_right ((width_moment_le_sq s (order i)).trans (by linarith))
+      (abs_nonneg _)
+  have hzero (s : ℕ) : HasSum (fun i ↦ coeff i * widthMoment(s, order i)) 0 := by
+    simpa only [hZero s] using (hsum s).hasSum
+  have hTail (j : ℕ) : HasSum (fun i ↦ if j < order i then coeff i else 0) 0 := by
+    have hc : HasSum (fun i ↦ coeff i * widthMoment(2 * j, order i) +
+        coeff i * widthMoment(2 * j + 2, order i) -
+        2 * (coeff i * widthMoment(2 * j + 1, order i))) 0 := by
+      simpa only [mul_zero, add_zero, sub_zero] using
+        ((hzero (2 * j)).add (hzero (2 * j + 2))).sub ((hzero (2 * j + 1)).mul_left (2 : ℝ))
+    have hh : HasSum (fun i ↦ if j < order i then coeff i / 2 else 0) 0 := by
+      refine hc.congr_fun fun i ↦ ?_
+      calc
+        _ = coeff i * (if j < order i then 1 / 2 else 0) := by
+          by_cases h : j < order i <;> simp [h, div_eq_mul_inv]
+        _ = coeff i * (widthMoment(2 * j, order i) + widthMoment(2 * j + 2, order i) -
+            2 * widthMoment(2 * j + 1, order i)) := by rw [width_moment_second_diff]
+        _ = _ := by ring
+    have hh2 : HasSum (fun i ↦ (if j < order i then coeff i / 2 else 0) * 2) 0 := by
+      simpa only [zero_mul] using hh.mul_right (2 : ℝ)
+    refine hh2.congr_fun fun i ↦ ?_
+    by_cases h : j < order i <;> simp [h]
+  obtain ⟨j, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hm.ne'
+  have hdiff : HasSum (fun i ↦ (if j < order i then coeff i else 0) -
+        (if j + 1 < order i then coeff i else 0)) 0 := by
+    simpa only [sub_zero] using (hTail j).sub (hTail (j + 1))
+  refine (hdiff.congr_fun fun i ↦ ?_).tsum_eq
+  rcases lt_trichotomy (order i) (j + 1) with hlt | heq | hgt
+  · have hn : ¬ j < order i := by omega
+    simp [hlt.ne, hn, not_lt_of_ge hlt.le]
+  · simp [heq]
+  · have h : j < order i := by omega
+    simp [hgt.ne', h, hgt]
+
 end CausalGateCriterion
 
 end ExteriorProbe
