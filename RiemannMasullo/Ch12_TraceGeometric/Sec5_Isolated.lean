@@ -569,6 +569,94 @@ theorem traceFormula_exteriorZeros_of_isotype_probe_asymptotic_sign
     linarith [(hNonneg χ n w).1]⟩
   exact hasSum_empty
 
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. Approximate a nonnegative reference
+sample by a moving probe. A vanishing amplitude times a fixed summable weight
+controls both the total negative correction and the error at each exterior site. -/
+theorem traceFormula_exteriorZeros_of_isotype_probe_weighted_error
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (α : ℝ)
+    (probe : normalizedHecke(τ) → ℕ → BruhatCompactSupport C𝔽)
+    (hprobe : ∀ (χ : normalizedHecke(τ)) n, ∀ g : C₁, (probe χ n).val g = 0)
+    (scale : ℕ → ℝ)
+    (value : normalizedHecke(τ) → ℕ → ℂ)
+    (reference : (χ : normalizedHecke(τ)) → ℕ → exteriorType(χ.val, α) → ℝ)
+    (weight : (χ : normalizedHecke(τ)) → exteriorType(χ.val, α) → ℝ)
+    (amplitude : ℕ → ℝ)
+    (hseries : ∀ (χ : normalizedHecke(τ)) n, HasSum
+      (fun z : exteriorType(χ.val, α) ↦ sample(probe χ n, χ.val, z.val))
+      (value χ n))
+    (hWeight : ∀ (χ : normalizedHecke(τ)), Summable (weight χ))
+    (hAmplitude : Filter.Tendsto amplitude Filter.atTop (nhds 0))
+    (hRefNonneg : ∀ (χ : normalizedHecke(τ)) (n : ℕ) (z : exteriorType(χ.val, α)), 0 ≤ reference χ n z)
+    (hError : ∀ (χ : normalizedHecke(τ)) (n : ℕ) (z : exteriorType(χ.val, α)),
+      |scale n * (sample(probe χ n, χ.val, z.val)).re - reference χ n z| ≤
+        amplitude n * weight χ z)
+    (hUpper : ∀ (χ : normalizedHecke(τ)) ε, 0 < ε → ∀ᶠ n in Filter.atTop, scale n * (value χ n).re ≤ ε)
+    (hRefDetects : ∀ (χ : normalizedHecke(τ)) (z : exteriorType(χ.val, α)),
+      ∃ δ : ℝ, 0 < δ ∧ ∀ᶠ n : ℕ in Filter.atTop, δ ≤ reference χ n z)
+    (φ : BruhatCompactSupport C𝔽) :
+    HasSum (fun z : exteriorAll(τ, α) ↦ sample(φ, z.val.1.val, z.val.2)) 0 := by
+  let loss (χ : normalizedHecke(τ)) (n : ℕ) (z : exteriorType(χ.val, α)) :=
+    amplitude n * weight χ z
+  have hLower (χ : normalizedHecke(τ)) (n : ℕ) (z : exteriorType(χ.val, α)) :
+      reference χ n z ≤ scale n * (sample(probe χ n, χ.val, z.val)).re + loss χ n z := by
+    have h := (abs_le.mp (hError χ n z)).1
+    dsimp only [loss]
+    linarith
+  refine traceFormula_exteriorZeros_of_isotype_probe_asymptotic_sign
+    τ α probe hprobe scale value loss hseries (fun χ n ↦ (hWeight χ).mul_left _) ?_ ?_ ?_ φ
+  · intro χ n z
+    exact ⟨(abs_nonneg _).trans (hError χ n z),
+      (hRefNonneg χ n z).trans (hLower χ n z)⟩
+  · intro χ ε hε
+    have hLimit : Filter.Tendsto (fun n ↦ ∑' z, loss χ n z) Filter.atTop (nhds 0) := by
+      simpa only [loss, tsum_mul_left, zero_mul] using hAmplitude.mul_const (∑' z, weight χ z)
+    filter_upwards [hUpper χ (ε / 2) (by linarith),
+      (tendsto_order.1 hLimit).2 (ε / 2) (by linarith)] with n hsum hloss
+    linarith
+  · intro χ z
+    obtain ⟨δ, hδ, hSite⟩ := hRefDetects χ z
+    have hLimit : Filter.Tendsto (fun n ↦ loss χ n z) Filter.atTop (nhds 0) := by
+      simpa only [loss, zero_mul] using hAmplitude.mul_const (weight χ z)
+    refine ⟨δ / 2, by linarith, ?_⟩
+    filter_upwards [hSite, (tendsto_order.1 hLimit).2 (δ / 2) (by linarith)] with n hz hloss
+    linarith [hLower χ n z]
+
+/-- The two gate errors of a causal quadratic probe, after division by the
+cubic probe mass, admit a fixed frequency weight. Here `ℓ` is the probe
+length and `a` is the width of the smooth transition at each end. -/
+theorem causalGate_normalizedError_le {a ℓ p : ℝ} (ha : 0 < a) (haℓ : a ≤ ℓ)
+    (ha₁ : a ≤ 1) (hp : 0 ≤ p) (hp₂ : p ≤ 2) (γ : ℝ) :
+    (ℓ ^ 2 + a ^ 2) * a / (ℓ ^ 3 * (1 + (a * |γ|) ^ 2)) ≤
+      4 * (a ^ (1 - p) / ℓ) * (1 + |γ|) ^ (-p) := by
+  have hℓ₀ : 0 < ℓ := ha.trans_le haℓ
+  have hfreq : 0 < 1 + |γ| := by positivity
+  have hbase : 1 ≤ 1 + a * |γ| := le_add_of_nonneg_right (by positivity)
+  have hpow : a ^ p * (1 + |γ|) ^ p ≤ 2 * (1 + (a * |γ|) ^ 2) := by
+    rw [← Real.mul_rpow ha.le hfreq.le]
+    calc
+      (a * (1 + |γ|)) ^ p ≤ (1 + a * |γ|) ^ p :=
+        Real.rpow_le_rpow (mul_nonneg ha.le hfreq.le) (by linarith) hp
+      _ ≤ (1 + a * |γ|) ^ (2 : ℝ) := Real.rpow_le_rpow_of_exponent_le hbase hp₂
+      _ ≤ 2 * (1 + (a * |γ|) ^ 2) := by
+        rw [Real.rpow_two]
+        nlinarith [sq_nonneg (a * |γ| - 1)]
+  have hsquares : ℓ ^ 2 + a ^ 2 ≤ 2 * ℓ ^ 2 := by
+    nlinarith [mul_nonneg (sub_nonneg.mpr haℓ) (add_nonneg hℓ₀.le ha.le)]
+  calc
+    _ ≤ (2 * ℓ ^ 2) * a / (ℓ ^ 3 * (1 + (a * |γ|) ^ 2)) :=
+      div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_right hsquares ha.le) (by positivity)
+    _ = 2 * a / (ℓ * (1 + (a * |γ|) ^ 2)) := by field_simp [hℓ₀.ne']
+    _ ≤ _ := by
+      rw [Real.rpow_sub ha, Real.rpow_one, Real.rpow_neg hfreq.le]
+      have hapos : 0 < a ^ p := Real.rpow_pos_of_pos ha _
+      have hfpos : 0 < (1 + |γ|) ^ p := Real.rpow_pos_of_pos hfreq _
+      calc
+        _ ≤ 4 * a / (ℓ * (a ^ p * (1 + |γ|) ^ p)) := by
+          apply (div_le_div_iff₀ (by positivity) (by positivity)).2
+          convert mul_le_mul_of_nonneg_left hpow (show 0 ≤ 2 * a * ℓ by positivity)
+            using 1 <;> ring
+        _ = _ := by field_simp [hapos.ne', hfpos.ne', hℓ₀.ne']
+
 end ExteriorProbe
 
 section OrderZeroDiagonalComparison
