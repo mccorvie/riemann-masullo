@@ -96,6 +96,22 @@ def bruhatCompactAngularProjection (ω : PontryaginDual K) (φ : BruhatCompactSu
     (hm.isCompact_ker.mul hf).of_isClosed_subset (isClosed_tsupport _)
       (projector_support_subset m hm ν ω f hf)⟩
 
+/-- The compact test projector has the normalized Haar integral formula of (D.2.1.2). -/
+theorem bruhatCompactAngularProjection_apply (ω : PontryaginDual K) (φ : BruhatCompactSupport G) (x : G) :
+    (bruhatCompactAngularProjection m hm ν ω φ).val x = (ν.real univ)⁻¹ •
+      ∫ k : K, star (ω k : ℂ) * φ.val (k.val⁻¹ * x) ∂ν :=
+  (schwartzBruhatIsotypicProjector_apply m hm ν ω ⟨φ.val, φ.mem_schwartz⟩ x).2
+
+/-- Each translation period of the test remains a period of every angular component. -/
+theorem bruhatCompactAngularProjection_period (ω : PontryaginDual K) (φ : BruhatCompactSupport G)
+    (u : G) (hu : ∀ x, φ.val (u * x) = φ.val x) (x : G) :
+    (bruhatCompactAngularProjection m hm ν ω φ).val (u * x) =
+      (bruhatCompactAngularProjection m hm ν ω φ).val x := by
+  simp only [bruhatCompactAngularProjection_apply]
+  congr 1
+  apply integral_congr_ae (.of_forall fun k ↦ ?_)
+  rw [mul_left_comm k.val⁻¹ u, hu]
+
 /-- An angular component has norm support contained in the original norm support. -/
 theorem bruhatCompactAngularProjection_norm_support (ω : PontryaginDual K) (φ : BruhatCompactSupport G)
     {x : G} (hx : x ∈ tsupport (bruhatCompactAngularProjection m hm ν ω φ).val) :
@@ -155,7 +171,7 @@ local instance instNormOneTamagawaAngularTrace : (ν𝔽).IsHaarMeasure :=
 local notation "P(" ω "," φ ")" => bruhatCompactAngularProjection m𝔽 hm𝔽 ν𝔽 ω φ
 
 /-- At every complex exponent the twist restricts to its original angular character. -/
-private theorem ideleClassAngularProjection_mellin
+theorem ideleClassAngularProjection_mellin
     (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (hχ : IsSpectralBasepointChoice χ)
     (ω η : PontryaginDual C₁) (φ : BruhatCompactSupport C𝔽) (z : ℂ) :
     M(P(ω,φ), χ η, z) = if ω = η then M(φ, χ η, z) else 0 := by
