@@ -4993,6 +4993,34 @@ private theorem sLocalTraceLift_globalTestDescent
   obtain ⟨a, g, hc, hq⟩ := hrep c
   rw [hq, hJ, hc, hOutside]
 
+/-- Paper: Theorem 12.4.1.1, p. 515. Homogeneity of an S-local quotient test
+pulls back to homogeneity of its matching outside-unit-invariant global test.
+The norm-one quotient map is surjective, so distinct local types remain distinct. -/
+theorem exists_sLocalTrace_globalAngularQuotient
+    (hPic : Subsingleton (CommRing.Pic ((S : Set V).integer F))) :
+    ∃ π : (ideleClassNorm F).ker →ₜ* (sIdeleQuotientNorm F S).ker, Surjective π ∧
+      ∀ (φ : C𝔽 → ℂ) (Φ : Jₛ → ℂ) (χ : PontryaginDual (sIdeleQuotientNorm F S).ker),
+        (∀ (a : outsideIntegralIdeleUnits F S) (x : C𝔽), φ (QuotientGroup.mk a.val * x) = φ x) →
+        (∀ x : Iₛ, Φ (QuotientGroup.mk x) = φ (classAtS(x))) →
+        (∀ (x : Jₛ) (k : (sIdeleQuotientNorm F S).ker), Φ (x * k.val) = (χ k : ℂ)⁻¹ * Φ x) →
+        ∀ (x : C𝔽) (k : (ideleClassNorm F).ker), φ (x * k.val) = (χ (π k) : ℂ)⁻¹ * φ x := by
+  obtain ⟨q, hq, hn, hrep⟩ := sLocalTraceLift_globalQuotient hPic
+  let π : (ideleClassNorm F).ker →ₜ* (sIdeleQuotientNorm F S).ker :=
+    ⟨(q.comp (ideleClassNorm F).ker.subtype).codRestrict _ (fun k ↦ (hn k.val).trans k.property),
+      (hq.continuous.comp continuous_subtype_val).subtype_mk _⟩
+  refine ⟨π, ?_, ?_⟩
+  · intro h
+    obtain ⟨x, hx⟩ := hq.surjective h.val
+    have hx₁ : ideleClassNorm F x = 1 := by rw [← hn, hx]; exact h.property
+    exact ⟨⟨x, hx₁⟩, Subtype.ext hx⟩
+  · intro φ Φ χ hOutside hShared hType
+    have hdesc (x : C𝔽) : φ x = Φ (q x) := by
+      obtain ⟨a, g, hx, hg⟩ := hrep x
+      rw [hg, hShared, hx, hOutside]
+    intro x k
+    rw [hdesc, hdesc x, map_mul]
+    exact hType (q x) (π k)
+
 /-- A norm-compatible surjection pushes global class Haar measure to S-local
 quotient Haar measure with the ratio of the two norm-one masses. The norm interval from one to
 exp(1) has radial mass one and determines the Haar scalar. -/
