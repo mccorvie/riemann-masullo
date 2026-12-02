@@ -398,4 +398,19 @@ theorem primaryDivisorialAbsolutePW_stageTrace_eq_poisson_of_pos (S : Finset V)
     change e (R.val (e.symm x)) - conv(hα, hs, φ) x ∈ _
     simpa only [map_sub, eA, e.apply_symm_apply] using ht
 
+/-- Translation of an adelic polar test by an idèle. Both polar moments stay zero. -/
+def adelePolarUnitTranslate (g : I𝔽) : P₀ →ₗ[ℂ] P₀ := polarShift g
+
+/-- The underlying Schwartz–Bruhat test is the usual multiplicative translate. -/
+theorem adelePolarUnitTranslate_val (g : I𝔽) (f : P₀) :
+    (adelePolarUnitTranslate g f).val = schwartzBruhatUnitTranslate g f.val := by
+  change schwartzBruhatUnitTranslate g f.val = _
+  rfl
+
+/-- An S-idèle identifying two Fourier boxes carries their polar tests into one another. -/
+theorem adelePolarUnitTranslate_mem_absolutePWTests (S : Finset V) {X Y : ℝ} (a : (SAdeleRing F S)ˣ)
+    (ha : ∀ z : SAdeleRing F S, a.val * z ∈ sLocalPWBox S Y ↔ z ∈ sLocalPWBox S X)
+    {f : P₀} (hf : f ∈ PW(S, Y)) : adelePolarUnitTranslate (sIdeleInsertion F S a) f ∈ PW(S, X) :=
+  polarShift_mem_box S a ha hf
+
 end RiemannMasullo
