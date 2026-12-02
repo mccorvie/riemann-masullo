@@ -2233,13 +2233,13 @@ private theorem spectralConvolution_continuous_of_lsc_seminorm {E : Type*} [AddC
 
 /-- A linear operator-norm continuous family of nuclear endomorphisms has a
 trace-norm continuous lift when its domain is a strict LF-space. -/
-private theorem spectralConvolution_traceNorm_lift {E H : Type*}
+private theorem spectralConvolution_traceNorm_seminorm_lift {E H : Type*}
     [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
     [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
     (hE : IsStrictLFSpace E) (A : E →ₗ[ℂ] (H →L[ℂ] H)) (hA : Continuous A)
     (hn : ∀ x, IsNuclearOperator (A x)) :
     ∃ T : E →ₗ[ℂ] nuclearEndomorphisms H,
-      (∀ x, (T x).val = A x) ∧ Tendsto (fun x ↦ traceNorm (T x)) (𝓝 0) (𝓝 0) := by
+      (∀ x, (T x).val = A x) ∧ ∃ p : Seminorm ℂ E, Continuous p ∧ ∀ x, p x = traceNorm (T x) := by
   let T := A.codRestrict (nuclearEndomorphisms H) hn
   refine ⟨T, fun _ ↦ rfl, ?_⟩
   let : Norm (nuclearEndomorphisms H) := ⟨traceNorm⟩
@@ -2255,8 +2255,33 @@ private theorem spectralConvolution_traceNorm_lift {E H : Type*}
       smul' := fun c x ↦ by rw [map_smul]; exact hcore.norm_smul _ _ }
   have hp : LowerSemicontinuous p := spectralConvolution_traceNorm_lowerSemicontinuous T hA
   have hc := spectralConvolution_continuous_of_lsc_seminorm hE p hp
-  change Tendsto p (𝓝 0) (𝓝 0)
-  exact hc.tendsto' 0 0 p.map_zero'
+  exact ⟨p, hc, fun _ ↦ rfl⟩
+
+/-- A linear operator-norm continuous family of nuclear endomorphisms has a
+trace-norm continuous lift when its domain is a strict LF-space. -/
+private theorem spectralConvolution_traceNorm_lift {E H : Type*}
+    [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
+    [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (hE : IsStrictLFSpace E) (A : E →ₗ[ℂ] (H →L[ℂ] H)) (hA : Continuous A)
+    (hn : ∀ x, IsNuclearOperator (A x)) :
+    ∃ T : E →ₗ[ℂ] nuclearEndomorphisms H,
+      (∀ x, (T x).val = A x) ∧ Tendsto (fun x ↦ traceNorm (T x)) (𝓝 0) (𝓝 0) := by
+  obtain ⟨T, hT, p, hp, hval⟩ := spectralConvolution_traceNorm_seminorm_lift hE A hA hn
+  exact ⟨T, hT, (hp.tendsto' 0 0 p.map_zero').congr hval⟩
+
+/-- Once nuclearity is known on a Sobolev quotient, trace norm defines a
+continuous seminorm on the compact Bruhat test space. -/
+theorem spectralConvolution_traceNorm_seminorm_of_nuclear {l r s : ℝ} (hI : l ≤ r) (hs : 0 ≤ s)
+    (hn : ∀ φ : BruhatCompactSupport C𝔽, IsNuclearOperator (spectralConvolution (F := F) a hI hs φ)) :
+    let H := Q(a, hI, hs)
+    ∃ T : BruhatCompactSupport C𝔽 →ₗ[ℂ] nuclearEndomorphisms H,
+      (∀ φ, (T φ).val = spectralConvolution (F := F) a hI hs φ) ∧
+        ∃ p : Seminorm ℂ (BruhatCompactSupport C𝔽), Continuous p ∧ ∀ φ, p φ = traceNorm (T φ) := by
+  intro H
+  let A : BruhatCompactSupport C𝔽 →ₗ[ℂ] (H →L[ℂ] H) :=
+    (spectralConvolution_isLinear (F := F) a hI hs).mk' (spectralConvolution (F := F) a hI hs)
+  exact spectralConvolution_traceNorm_seminorm_lift bruhatCompactSupport_strictLF A
+    (spectralConvolution_opNorm_continuous (F := F) a hI hs) hn
 
 /-- Paper: Theorem 10.3.1.1(2) and (10.3.1.2), p. 448. The convolution
 action lifts to a linear map into the trace class, continuous at zero in trace norm. -/
