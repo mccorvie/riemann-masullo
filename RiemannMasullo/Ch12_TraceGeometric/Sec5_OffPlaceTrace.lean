@@ -1,6 +1,7 @@
 module
 
 public import RiemannMasullo.Ch12_TraceGeometric.Sec5_SharpOrbitalDiagonal
+import RiemannMasullo.Ch10_TraceSpectral.Sec4b_ProjectedKernels
 import RiemannMasullo.ForMathlib.Analysis.Normed.Field.ProperSpace
 import Mathlib.NumberTheory.NumberField.Completion.FinitePlace
 
@@ -222,23 +223,28 @@ local notation "D(" hα ", " hs ", " φ ", " hK ", " U ")" =>
   (fun x : C𝔽 ↦ dSequenceKernelSmoothening μ𝔽 U
     (globalStripGeometricKernel (F := F) (1 / 2) hα hs₁(hs) φ hK) (x, x))
 
+set_option maxHeartbeats 600000 in
 /-- Paper: Equation (12.5.1.4), p. 520. In any open norm band between one and
 two there is one test invisible at every place whose actual smoothened geometric
-diagonal has strictly negative Haar integral (real part) on every wide strip
-for which the projective kernel exists. -/
+diagonal has strictly negative Haar integral (real part) on every wide strip.
+The projective kernel is supplied by the finite-cluster nuclearity theorem. -/
 theorem exists_offPlaceTest_negative_stripDiagonal {a b : ℝ} (ha : 1 ≤ a) (hab : a < b)
     (hb : b ≤ 2) :
     ∃ φ : BruhatCompactSupport C𝔽, (∀ g ∈ tsupport φ.val, normR(g) ∈ Ioo a b) ∧
       (∀ (w : InfinitePlace F) (u : w.Completionˣ), φ.val (atInf(w) u) = 0) ∧
       (∀ (v : V) (u : (v.adicCompletion F)ˣ), φ.val (atFin(v) u) = 0) ∧
-      ∀ {α s : ℝ} (hα : 1 / 2 ≤ α) (hs : 3 ≤ s)
-        (hK : tensor((one_half_pos.trans_le hα).le, hs, φ))
-        (U : ℕ → Set C𝔽), IsDPrimeSequence μ𝔽 U → (∀ n, MeasurableSet (U n)) →
+      ∀ {α s : ℝ} (hα : 1 / 2 ≤ α) (hs : 3 ≤ s),
+        ∃ hK : tensor((one_half_pos.trans_le hα).le, hs, φ),
+        ∀ U : ℕ → Set C𝔽, IsDPrimeSequence μ𝔽 U → (∀ n, MeasurableSet (U n)) →
         let D := D((one_half_pos.trans_le hα).le, hs, φ, hK, U)
         Integrable D μ𝔽 ∧ (∫ x, D x ∂μ𝔽).re < 0 := by
   obtain ⟨φ, hband, _, hi, hf, hm⟩ := exists_offPlaceTest_positive_mellin (F := F) ha hab hb
   refine ⟨φ, hband, hi, hf, ?_⟩
-  intro α s hα hs hK U hU hBorel D
+  intro α s hα hs
+  have hK : tensor((one_half_pos.trans_le hα).le, hs, φ) :=
+    stripTestAction_spectralProjection_has_projectiveKernel (1 / 2) (one_half_pos.trans_le hα).le hs₀(hs) φ
+  refine ⟨hK, ?_⟩
+  intro U hU hBorel D
   have hone (g : (ideleClassNorm F).ker) : φ.val g = 0 := by
     apply image_eq_zero_of_notMem_tsupport
     intro hg
