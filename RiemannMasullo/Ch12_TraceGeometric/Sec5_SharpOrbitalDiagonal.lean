@@ -66,6 +66,31 @@ local notation "diag(" hα "," hs "," φ "," hK "," U ")" =>
   (fun x : C𝔽 ↦ dSequenceKernelSmoothening μ𝔽 U
     (globalStripGeometricKernel (F := F) (1 / 2) hα hs₁(hs) φ hK) (x, x))
 
+/-- The support bound on p. 520 excludes every nontrivial integral power of the
+residue size, even after varying the norm-one component of the test argument. -/
+theorem traceComparison_eq_zero_on_residue_norm_fiber
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : C₁, φ.val g = 0)
+    {q B : ℝ} (hq : 1 ≤ q)
+    (hB : ∀ g ∈ tsupport φ.val, normR(g) < B ∧ (normR(g))⁻¹ < B)
+    (hv : B ≤ q) (c : C𝔽) (k : ℤ) (hz : normR(c) = q ^ k) : φ.val c = 0 := by
+  have hqpos := lt_of_lt_of_le zero_lt_one hq
+  by_contra hne
+  obtain ⟨hlt, hinv⟩ := hB c (subset_tsupport _ hne)
+  rw [hz] at hlt hinv
+  rcases lt_trichotomy k 0 with hk | hk | hk
+  · have h := zpow_le_zpow_right₀ hq (show k ≤ -1 by omega)
+    rw [zpow_neg_one] at h
+    exact (not_lt_of_ge hv) ((le_inv_comm₀ hqpos (zpow_pos hqpos k)).mpr h |>.trans_lt hinv)
+  · have heq : ideleClassNorm F c = 1 := by
+      apply Units.ext
+      apply NNReal.eq
+      change normR(c) = 1
+      simpa only [hk, zpow_zero] using hz
+    exact hne (hφ ⟨c, heq⟩)
+  · have h := zpow_le_zpow_right₀ hq (show (1 : ℤ) ≤ k by omega)
+    rw [zpow_one] at h
+    exact (not_lt_of_ge hv) (h.trans_lt hlt)
+
 /-- Paper: Theorem 12.5.1.1, p. 520, first paragraph. If the global test vanishes at norm
 one and its support has norm and inverse norm strictly below the residue cardinality of a
 finite place, its entire restriction to this place is zero. -/
@@ -82,27 +107,10 @@ theorem traceComparison_finiteRestriction_eq_zero
     simp only [c, ideleClassNorm_ofAdicCompletion]
     rfl
   have hq : 1 ≤ q := by
-    change (1 : ℝ) ≤ (v.asIdeal.absNorm : ℝ)
+    change (1 : ℝ) ≤ v.asIdeal.absNorm
     exact_mod_cast (HeightOneSpectrum.one_lt_absNorm v).le
-  have hqpos := lt_of_lt_of_le zero_lt_one hq
-  have hz : ‖u.val‖ = q ^ k := norm_adicCompletion_eq_zpow F v u.ne_zero
-  change φ.val c = 0
-  by_contra hne
-  obtain ⟨hlt, hinv⟩ := hB c (subset_tsupport _ hne)
-  rw [hn, hz] at hlt hinv
-  rcases lt_trichotomy k 0 with hk | hk | hk
-  · have h := zpow_le_zpow_right₀ hq (show k ≤ -1 by omega)
-    rw [zpow_neg_one] at h
-    exact (not_lt_of_ge hv) ((le_inv_comm₀ hqpos (zpow_pos hqpos k)).mpr h |>.trans_lt hinv)
-  · have heq : ideleClassNorm F c = 1 := by
-      apply Units.ext
-      apply NNReal.eq
-      change normR(c) = 1
-      simpa only [hk, zpow_zero] using hn.trans hz
-    exact hne (hφ ⟨c, heq⟩)
-  · have h := zpow_le_zpow_right₀ hq (show (1 : ℤ) ≤ k by omega)
-    rw [zpow_one] at h
-    exact (not_lt_of_ge hv) (h.trans_lt hlt)
+  exact traceComparison_eq_zero_on_residue_norm_fiber φ hφ hq hB hv c k
+    (hn.trans (norm_adicCompletion_eq_zpow F v u.ne_zero))
 
 private theorem traceComparison_volume_ne_zero :
     (volS : ℂ) ≠ 0 := by

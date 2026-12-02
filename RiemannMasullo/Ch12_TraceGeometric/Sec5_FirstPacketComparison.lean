@@ -48,6 +48,16 @@ def smoothenedFirstPacketSample {α s : ℝ} (hα : 0 ≤ α) (hs : 1 < s)
     (diagonalIndentationLift H𝔽 Measure.count b (smoothenedHalfTwistGeometricKernel hα hs φ U))
     (τ t, prin ξ * g.val * τ t) ∂ν ∂positiveRealHaar
 
+/-- Expand the sample into the angular orbit and principal sum. -/
+theorem smoothenedFirstPacketSample_def {α s : ℝ} (hα : 0 ≤ α) (hs : 1 < s)
+    (φ : BruhatCompactSupport C𝔽) (U : ℕ → Set C𝔽) (S : Finset V) (b : I𝔽 → ℝ)
+    (E : Set N𝔽) : smoothenedFirstPacketSample hα hs φ U S b E =
+      ∑' ξ : Fˣ, ∫ t, ∫ g in E, divisorialKernelDifference S 0
+        (diagonalIndentationLift H𝔽 Measure.count b (smoothenedHalfTwistGeometricKernel hα hs φ U))
+        (τ t, prin ξ * g.val * τ t) ∂ν ∂positiveRealHaar := by
+  unfold smoothenedFirstPacketSample
+  rfl
+
 /-- Paper: (11.3.2.1), p. 495. For a test homogeneous under the compact
 norm-one group, the sample factors into the Fourier coefficient of the lift
 and the nuclear quotient trace, with the sign and Tamagawa normalization of p. 520. -/
