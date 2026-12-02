@@ -2692,12 +2692,10 @@ private theorem polynomial_weight_bounded {m n r : ℕ} {F : Type*}
   refine le_iSup_of_le (y.1,w) (le_iSup_of_le y.2.2.1 (le_iSup_of_le y.2.2.2 ?_))
   rw [elementaryPartial_zero, hw]
 
-/-- The polynomial seminorms bound the symbol times a Schwartz function on an elementary group. -/
-private theorem bruhatSymbol_weight_bounded (e : ElementaryLCAPresentation G)
-    (b : G ≃ₜ* PontryaginDual (PontryaginDual G)) (E : bruhatDiffAlgebra (PontryaginDual G))
-    (g : SchwartzBruhat G) :
-    Continuous (fun x ↦ bruhatDiffSymbol E (b x) * g x) ∧
-      ∃ C : ℝ, ∀ x, ‖bruhatDiffSymbol E (b x) * g x‖ ≤ C := by
+/-- Dual invariant differential symbols are continuous in elementary group coordinates. -/
+theorem continuous_bruhatDiffSymbol_bidual (e : ElementaryLCAPresentation G)
+    (b : G ≃ₜ* PontryaginDual (PontryaginDual G)) (E : bruhatDiffAlgebra (PontryaginDual G)) :
+    Continuous (fun x ↦ bruhatDiffSymbol E (b x)) := by
   obtain ⟨p,hp⟩ := bruhatSymbol_polynomial e b E
   let ψ (x : G) := (e.equiv x).toAdd
   let coord (y : ElementaryLieGroup e.realDim e.torusDim e.latticeRank e.finiteFactor) :=
@@ -2711,9 +2709,19 @@ private theorem bruhatSymbol_weight_bounded (e : ElementaryLCAPresentation G)
       exact (continuous_of_discreteTopology (f := fun z : ℤ ↦ (z : ℂ))).comp
         ((continuous_apply i).comp continuous_snd.snd.fst)
   have hψ : Continuous ψ := continuous_toAdd.comp e.equiv.continuous
+  exact ((MvPolynomial.continuous_eval p).comp (hc.comp hψ)).congr (fun x ↦ (hp x).symm)
+
+/-- The polynomial seminorms bound the symbol times a Schwartz function on an elementary group. -/
+private theorem bruhatSymbol_weight_bounded (e : ElementaryLCAPresentation G)
+    (b : G ≃ₜ* PontryaginDual (PontryaginDual G)) (E : bruhatDiffAlgebra (PontryaginDual G))
+    (g : SchwartzBruhat G) :
+    Continuous (fun x ↦ bruhatDiffSymbol E (b x) * g x) ∧
+      ∃ C : ℝ, ∀ x, ‖bruhatDiffSymbol E (b x) * g x‖ ≤ C := by
+  obtain ⟨p,hp⟩ := bruhatSymbol_polynomial e b E
+  let ψ (x : G) := (e.equiv x).toAdd
   obtain ⟨u,hu⟩ := schwartzBruhat_boundedContinuous (G := G) g
-  refine ⟨(((MvPolynomial.continuous_eval p).comp (hc.comp hψ)).mul u.continuous).congr
-    (fun x ↦ congrArg₂ (· * ·) (hp x).symm (hu x)),?_⟩
+  refine ⟨((continuous_bruhatDiffSymbol_bidual e b E).mul u.continuous).congr
+    (fun x ↦ congrArg (bruhatDiffSymbol E (b x) * ·) (hu x)), ?_⟩
   obtain ⟨I,hI⟩ := elementarySchwartz_equiv_schwartzBruhat e
   let s := I.symm g
   obtain ⟨C,hC⟩ := polynomial_weight_bounded p s
@@ -4460,9 +4468,9 @@ theorem schwartzBruhat_fourier_continuousLinear :
   change (T f).val χ = lcaFourier μ f χ
   exact congrFun (hT f) χ
 
-/-- Once Fourier transforms of Schwartz–Bruhat functions are known to be Schwartz–Bruhat,
-they are integrable, so Plancherel inversion holds pointwise. -/
-private theorem schwartzBruhat_fourier_inversion (ν : Measure (PontryaginDual G))
+/-- The Plancherel-normalized inverse Fourier integral recovers a Schwartz–Bruhat
+function at every point. -/
+theorem schwartzBruhat_fourier_inversion (ν : Measure (PontryaginDual G))
     (hν : IsLCAPlancherelMeasure μ ν) (g : SchwartzBruhat G) (x : G) :
     g x = ∫ χ : PontryaginDual G, lcaFourier μ g χ * (χ x : ℂ) ∂ν := by
   let : BorelSpace (PontryaginDual G) := ⟨rfl⟩
