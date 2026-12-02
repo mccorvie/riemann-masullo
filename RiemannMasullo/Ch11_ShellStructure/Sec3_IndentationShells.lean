@@ -398,6 +398,45 @@ theorem divisorialIndentationPrefixMass_self_le_quarter (T : Finset V)
   simpa only [divisorialIndentationPrefixMass, A, p, Set.indicator, Set.mem_ofPred_eq]
     using bipartite_mask_mass_le_quarter p (fun i ↦ hb.2.1 _) hs A B hcross hasym
 
+/-- Paper: Proposition 12.2.2.2(2), (12.2.2.7), p. 508, used on p. 520.
+For a representative outside the S-local stratum, at most a quarter of the total
+scalar skew-diagonal weight is retained when the second argument is cut to that stratum.
+Reconstruction: the weight is that of an arbitrary normalized counting indentation. -/
+theorem sLocal_skewDiagonalWeight_le_quarter (S : Finset V)
+    {b : I𝔽 → ℝ} (hb : IsIndentation H𝔽 Measure.count b) (x : I𝔽)
+    (hx : x ∉ sLocalDivisorialStratum F S) :
+    (∑' r : Fˣ, (sLocalDivisorialStratum F S).indicator
+      (fun y ↦ diagonalIndentationWeight H𝔽 Measure.count b (x, y)) (prin r * x)) ≤ 1 / 4 := by
+  classical
+  obtain ⟨v, hv, hnv⟩ : ∃ v ∉ S, Valued.v (x.val.2 v) ≠ 1 := by
+    simpa [sLocalDivisorialStratum] using hx
+  let T : Finset V := {v}
+  let W := fun y : I𝔽 ↦ diagonalIndentationWeight H𝔽 Measure.count b (x, y)
+  have hW (y : I𝔽) : 0 ≤ W y := integral_nonneg fun h ↦ mul_nonneg (hb.2.1 _) (hb.2.1 _)
+  let f := fun r : Fˣ ↦ (sLocalDivisorialStratum F S).indicator W (prin r * x)
+  let g := fun r : Fˣ ↦ (divisorialStratum F T).indicator W (prin r * x)
+  have hg : HasSum g (divisorialIndentationPrefixMass T b x x) := by
+    apply Complex.hasSum_ofReal.mp
+    apply (hasSum_divisorialIndicator_indentation_prefixMass T hb x x).congr_fun
+    intro r
+    rw [divisorialIndicator_eq_indicator]
+    by_cases h : prin r * x ∈ divisorialStratum F T <;> simp [g, W, h]
+  have hsub : sLocalDivisorialStratum F S ⊆ divisorialStratum F T := by
+    intro y hy w hw
+    have hwv : w = v := Finset.mem_singleton.mp hw
+    exact hwv.symm ▸ hy v hv
+  have hf (r : Fˣ) : 0 ≤ f r := by
+    by_cases h : prin r * x ∈ sLocalDivisorialStratum F S <;> simp [f, h, hW]
+  have hfg (r : Fˣ) : f r ≤ g r := by
+    by_cases h : prin r * x ∈ sLocalDivisorialStratum F S
+    · simp [f, g, h, hsub h]
+    · by_cases h' : prin r * x ∈ divisorialStratum F T <;> simp [f, g, h, h', hW]
+  calc
+    (∑' r, f r) ≤ ∑' r, g r :=
+      (Summable.of_nonneg_of_le hf hfg hg.summable).tsum_le_tsum hfg hg.summable
+    _ = _ := hg.tsum_eq
+    _ ≤ _ := divisorialIndentationPrefixMass_self_le_quarter T hb x (Finset.mem_singleton_self v) hnv
+
 end DivisorialShells
 
 end RiemannMasullo
