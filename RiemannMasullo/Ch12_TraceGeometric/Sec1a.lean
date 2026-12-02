@@ -95,9 +95,6 @@ private theorem isDPrimeSequence_prod_self {G : Type*} [CommGroup G] [Topologica
     exact IsDPrimeSequence.prod hrect hU hU
   exact rectSeq BorelSpace.measurable_eq _ (fun s t _ _ ↦ Measure.prod_prod s t)
 
-/-- Product boxes of a Haar D′-sequence form a D′-sequence for product Haar measure. -/
-alias IsDPrimeSequence.prod_self := isDPrimeSequence_prod_self
-
 /-- A kernel that is square-integrable for the product of `ν = μ.withDensity f` with itself, where
 `μ` is a Haar measure and `f` a continuous positive density, is locally integrable for the product
 Haar measure `μ.prod μ`. -/
@@ -139,6 +136,9 @@ private theorem dSequenceKernelSmoothening_ae_eq_haar {G : Type*} [CommGroup G]
   have hreg : p ∈ dSequenceRegularSet (μ.prod μ) (fun n ↦ U n ×ˢ U n) κ := ⟨κ p, hp⟩
   simpa only [dSequenceKernelSmoothening, dSequenceSmootheningOrZero, dite_eq_left hreg,
     dSequenceSmoothening] using hp.limUnder_eq
+
+/-- Product boxes of a Haar D′-sequence form a D′-sequence for product Haar measure. -/
+alias IsDPrimeSequence.prod_self := isDPrimeSequence_prod_self
 
 open scoped Pointwise in
 /-- Translates of a D′-sequence eventually fit inside each neighborhood of their center. -/
