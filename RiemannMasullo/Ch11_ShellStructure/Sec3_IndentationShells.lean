@@ -70,6 +70,16 @@ private theorem hasSum_indentation_overlap_mask (A : Set H) (x y : G) :
   · rw [indicator_of_notMem ha]
     simp [e, raw, ha]
 
+/-- Summing a normalized two-point indentation weight over all translates of
+the second input gives mass one for every pair. -/
+theorem IsIndentation.hasSum_diagonalWeight (x y : G) :
+    HasSum (fun h : H ↦ diagonalIndentationWeight H Measure.count b (x, (h : G) * y)) 1 := by
+  have hall := hasSum_indentation_overlap_mask H hb univ x y
+  have hx := hasSum_indentation_sheets H hb x
+  have hy := hasSum_indentation_sheets H hb y
+  have hp := hx.mul hy (hx.summable.mul_of_nonneg hy.summable (fun _ ↦ hb.2.1 _) (fun _ ↦ hb.2.1 _))
+  simpa only [mem_univ, ↓reduceIte, indicator_univ, hp.tsum_eq, one_mul] using hall
+
 section Mixture
 
 variable {ι : Type*} [Fintype ι]
@@ -506,13 +516,7 @@ theorem exists_indentation_firstPacket_discardedMass (S : Finset V)
     rwa [iUnion_primaryDivisorialPlaces S hS] at hmem
   obtain ⟨b', hb', ht, hm⟩ := exists_indentation_two_sheet_cut_at_pair H𝔽 hb K hK g hg f hf hf₀ hf₁
   refine ⟨b', hb', fun t ↦ ht _, fun y ↦ ?_⟩
-  have hall := hasSum_indentation_overlap_mask H𝔽 hb' univ (1 : I𝔽) y
-  have hx := hasSum_indentation_sheets H𝔽 hb' (1 : I𝔽)
-  have hy := hasSum_indentation_sheets H𝔽 hb' y
-  have hpairs := hx.mul hy (hx.summable.mul_of_nonneg hy.summable
-    (fun _ ↦ hb'.2.1 _) (fun _ ↦ hb'.2.1 _))
-  simp only [mem_univ, ↓reduceIte, indicator_univ] at hall
-  rw [hpairs.tsum_eq, one_mul] at hall
+  have hall := IsIndentation.hasSum_diagonalWeight H𝔽 hb' 1 y
   have hdiff := (principalSheetEquiv (F := F)).hasSum_iff.mpr (hall.sub (hm y))
   apply hdiff.congr_fun
   intro ξ
