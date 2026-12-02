@@ -1180,6 +1180,208 @@ theorem hasSum_exteriorZeros_iff_isEmpty (τ : ℝ≥0ˣ →ₜ* C𝔽)
     have := h
     exact hasSum_empty⟩
 
+open Classical in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520, and §1.4, p. 30. A growth form of
+`isEmpty_exteriorZeros_of_hasSum`. Fix half-widths β ≤ α. Take a test `ψ · g(log|·|)` and translate
+it along the norm, in either direction (`e = 1` or `e = -1`), by `t ≥ 0`, so that every translate
+vanishes on the norm-one classes. Suppose that for every such family the zero terms over the zeros
+with |Re s − 1/2| ≥ β sum to a function of `t` that is `o(exp (α t))`: for every `ε > 0`,
+eventually `‖S t‖ ≤ ε * exp (α * t)`. Then no completed Hecke L-function of a character trivial on
+the norm section has a zero with |Re s − 1/2| ≥ α, a zero on the edge included. For β ≤ 0 the sum
+is over all zeros. The translates of `χ̄₀ · h(log|·|)` isolate one L-function, and
+`eq_zero_of_hasSum_exp_isLittleO` removes each coefficient whose frequency has real part at
+least α. -/
+theorem isEmpty_exteriorZeros_of_growth (τ : ℝ≥0ˣ →ₜ* C𝔽)
+    (hτ : RightInverse τ (ideleClassNorm F)) {α β : ℝ} (hβ : β ≤ α)
+    (hT : ∀ (ψ : PontryaginDual C𝔽) (g : ℝ → ℂ), ContDiff ℝ (∞) g → HasCompactSupport g →
+      ∀ e : ℝ, e = 1 ∨ e = -1 → ∀ φ : ℝ → BruhatCompactSupport C𝔽,
+      (∀ t x, (φ t).val x =
+        (ψ x : ℂ) * g (Real.log ((ideleClassNorm F x : ℝ≥0) : ℝ) - e * t)) →
+      (∀ t : ℝ, 0 ≤ t → ∀ u : C₁, (φ t).val u = 0) →
+      ∃ S : ℝ → ℂ, (∀ t : ℝ, 0 ≤ t →
+          HasSum (fun z : exteriorZeros(τ, β) ↦ zeroTerm(φ t, z)) (S t)) ∧
+        ∀ ε : ℝ, 0 < ε → ∀ᶠ t : ℝ in atTop, ‖S t‖ ≤ ε * Real.exp (α * t)) :
+    IsEmpty exteriorZeros(τ, α) := by
+  by_contra hne
+  obtain ⟨z₀⟩ := not_isEmpty_iff.mp hne
+  let χ₀ : PontryaginDual C𝔽 := z₀.val.1.val
+  let w₀ : ℂ := z₀.val.2 - 1 / 2
+  have hw₀re : w₀.re = z₀.val.2.re - 1 / 2 := by
+    change (z₀.val.2 - 1 / 2).re = _
+    rw [Complex.sub_re]
+    norm_num
+  obtain ⟨e, he, hαe⟩ : ∃ e : ℝ, (e = 1 ∨ e = -1) ∧ α ≤ e * w₀.re := by
+    have h := z₀.property.2
+    rcases le_total 0 (z₀.val.2.re - 1 / 2) with h0 | h0
+    · rw [abs_of_nonneg h0] at h
+      exact ⟨1, Or.inl rfl, by rw [hw₀re, one_mul]; exact h⟩
+    · rw [abs_of_nonpos h0] at h
+      exact ⟨-1, Or.inr rfl, by rw [hw₀re]; linarith⟩
+  have he2 : e * e = 1 := by rcases he with rfl | rfl <;> norm_num
+  have he0 : (e : ℂ) ≠ 0 := by
+    rcases he with rfl | rfl <;> norm_num
+  have hee : (e : ℂ) * (e : ℂ) = 1 := by rw [← Complex.ofReal_mul, he2, Complex.ofReal_one]
+  let bump : ContDiffBump (e / 2 : ℝ) := ⟨1 / 8, 1 / 4, by norm_num, by norm_num⟩
+  let H₀ : ℝ → ℂ := fun x ↦ (bump x : ℂ) * Complex.exp (-(w₀ * x))
+  have hH₀ : ContDiff ℝ (∞) H₀ :=
+    (Complex.ofRealCLM.contDiff.comp bump.contDiff).mul
+      (Complex.contDiff_exp.comp (contDiff_const.mul Complex.ofRealCLM.contDiff).neg)
+  have hH₀c : HasCompactSupport H₀ :=
+    (bump.hasCompactSupport.comp_left Complex.ofReal_zero).mul_right
+  have hH₀van : ∀ x : ℝ, e * x ≤ 0 → H₀ x = 0 := fun x hx ↦ by
+    have : bump x = 0 := bump.zero_of_le_dist (by
+      rw [Real.dist_eq]
+      change (1 / 4 : ℝ) ≤ _
+      rcases he with rfl | rfl
+      · rw [abs_of_nonpos (by linarith)]; linarith
+      · rw [abs_of_nonneg (by linarith)]; linarith)
+    simp only [H₀, this, Complex.ofReal_zero, zero_mul]
+  have hg (t : ℝ) : ContDiff ℝ (∞) (fun x ↦ H₀ (x - e * t)) :=
+    hH₀.comp (contDiff_id.sub contDiff_const)
+  have hgc (t : ℝ) : HasCompactSupport (fun x ↦ H₀ (x - e * t)) :=
+    hH₀c.comp_homeomorph (Homeomorph.subRight (e * t))
+  choose φ hφ using fun t : ℝ ↦ exists_characterNormTest (F := F) χ₀⁻¹ _ (hg t) (hgc t)
+  have hvan (t : ℝ) (ht : 0 ≤ t) : ∀ u : C₁, (φ t).val u = 0 := fun u ↦ by
+    have hneg : e * (0 - e * t) ≤ 0 := by
+      have : e * (0 - e * t) = -t := by rw [zero_sub, mul_neg, ← mul_assoc, he2, one_mul]
+      linarith
+    rw [hφ t, MonoidHom.mem_ker.mp u.property, Units.val_one, NNReal.coe_one, Real.log_one,
+      hH₀van _ hneg, mul_zero]
+  obtain ⟨S, hS, hgrow⟩ := hT χ₀⁻¹ H₀ hH₀ hH₀c e he φ (fun t x ↦ hφ t x) hvan
+  let K : ℂ → ℂ := fun w ↦ ∫ x : ℝ, H₀ x * Complex.exp (w * x)
+  -- the zero terms of the test `φ t`
+  have hzt (t : ℝ) (z : exteriorZeros(τ, β)) : zeroTerm(φ t, z) =
+      if z.val.1.val = χ₀ then ((ord(z.val.1.val, z.val.2) : ℤ) : ℂ) *
+        (classVolume * K (z.val.2 - 1 / 2)) *
+          Complex.exp ((z.val.2 - 1 / 2) * ((e * t : ℝ) : ℂ)) else 0 := by
+    rw [characterNormTest_mellin _ (hg t) (hgc t) χ₀⁻¹ (φ t) (hφ t)]
+    by_cases hχ : z.val.1.val = χ₀
+    · have hone : z.val.1.val * χ₀⁻¹ = 1 := by rw [hχ, mul_inv_cancel]
+      rw [ite_eq_left hχ, ite_eq_left (fun u ↦ by rw [hone]; rfl)]
+      beta_reduce
+      rw [grh_shift_integral H₀ hH₀.continuous _ (fun t ↦ by rw [hone]; rfl) (e * t)]
+      ring
+    · rw [ite_eq_right hχ, ite_eq_right (fun h1 ↦ hχ (grh_character_eq τ hτ z.val.1.property
+        z₀.val.1.property h1)), zero_mul, mul_zero]
+  let ι := {z : exteriorZeros(τ, β) // z.val.1.val = χ₀}
+  let w : ι → ℂ := fun i ↦ (e : ℂ) * (i.val.val.2 - 1 / 2)
+  let b : ι → ℂ := fun i ↦
+    ((ord(i.val.val.1.val, i.val.val.2) : ℤ) : ℂ) * (classVolume * K (i.val.val.2 - 1 / 2))
+  have hsum (t : ℝ) (ht : 0 ≤ t) : HasSum (fun i : ι ↦ b i * Complex.exp (w i * t)) (S t) := by
+    have h := hS t ht
+    have hsupp : Function.support (fun z : exteriorZeros(τ, β) ↦ zeroTerm(φ t, z)) ⊆
+        {z | z.val.1.val = χ₀} := by
+      intro z hz
+      by_contra hχ
+      exact hz ((hzt t z).trans (ite_eq_right hχ))
+    have h' := (hasSum_subtype_iff_of_support_subset hsupp).mpr h
+    have hf : (fun i : ι ↦ b i * Complex.exp (w i * t)) =
+        (fun z : exteriorZeros(τ, β) ↦ zeroTerm(φ t, z)) ∘ (Subtype.val : ι → _) := by
+      funext i
+      rw [Function.comp_apply, hzt t i.val, ite_eq_left i.property]
+      change _ * Complex.exp ((e : ℂ) * (i.val.val.2 - 1 / 2) * (t : ℂ)) = _
+      rw [Complex.ofReal_mul]
+      congr 2
+      ring
+    rw [hf]
+    exact h'
+  have hw : Function.Injective w := fun i j hij ↦ by
+    have hs : i.val.val.2 = j.val.val.2 := sub_left_inj.mp (mul_left_cancel₀ he0 hij)
+    exact Subtype.ext (Subtype.ext (Prod.ext (Subtype.ext (i.property.trans j.property.symm)) hs))
+  have hdisc : ∀ z : ℂ, ∀ᶠ u in 𝓝[≠] z, u ∉ Set.range w := fun z ↦ by
+    have ht : Tendsto (fun u : ℂ ↦ (e : ℂ) * u) (𝓝[≠] z) (𝓝[≠] ((e : ℂ) * z)) := by
+      refine tendsto_nhdsWithin_iff.mpr ⟨?_, ?_⟩
+      · exact ((continuous_const.mul continuous_id).tendsto z).mono_left nhdsWithin_le_nhds
+      · filter_upwards [self_mem_nhdsWithin] with u hu
+        exact fun h' ↦ hu (mul_left_cancel₀ he0 h')
+    filter_upwards [ht.eventually (grh_zeros_discrete χ₀ ((e : ℂ) * z))] with u hu
+    rintro ⟨i, rfl⟩
+    apply hu
+    have h := i.val.property.1
+    rw [i.property] at h
+    have hback : (e : ℂ) * w i + 1 / 2 = i.val.val.2 := by
+      change (e : ℂ) * ((e : ℂ) * (i.val.val.2 - 1 / 2)) + 1 / 2 = _
+      rw [← mul_assoc, hee, one_mul, sub_add_cancel]
+    rwa [hback]
+  have hre : ∀ i, (w i).re ≤ 1 / 2 := fun i ↦ by
+    have hlt : |i.val.val.2.re - 1 / 2| < 1 / 2 := by
+      by_contra hcon
+      exact (exteriorZeros_isEmpty_of_half_le τ (le_refl (1 / 2 : ℝ))).false
+        ⟨i.val.val, i.val.property.1, not_lt.mp hcon⟩
+    have hwre : (w i).re = e * (i.val.val.2.re - 1 / 2) := by
+      change ((e : ℂ) * (i.val.val.2 - 1 / 2)).re = _
+      rw [Complex.re_ofReal_mul, Complex.sub_re]
+      norm_num
+    rw [hwre]
+    rcases he with rfl | rfl
+    · linarith [(abs_lt.mp hlt).2]
+    · linarith [(abs_lt.mp hlt).1]
+  have hb : Summable b := by
+    have h := (hsum 0 le_rfl).summable
+    simpa using h
+  let i₀ : ι := ⟨⟨z₀.val, z₀.property.1, hβ.trans z₀.property.2⟩, rfl⟩
+  have hi₀ : α ≤ (w i₀).re := by
+    change α ≤ ((e : ℂ) * w₀).re
+    rw [Complex.re_ofReal_mul]
+    exact hαe
+  have h0 := eq_zero_of_hasSum_exp_isLittleO w b hw hdisc hre hb S hsum hgrow i₀ hi₀
+  have hK : K w₀ = ((∫ x, bump x : ℝ) : ℂ) := by
+    rw [← integral_complex_ofReal]
+    exact integral_congr_ae (Filter.Eventually.of_forall fun x ↦ grh_bump_mul_exp _ _)
+  have hord : ((ord(χ₀, z₀.val.2) : ℤ) : ℂ) ≠ 0 := Int.cast_ne_zero.mpr z₀.property.1.ne'
+  have hKne : K w₀ ≠ 0 := by
+    rw [hK]; exact Complex.ofReal_ne_zero.mpr bump.integral_pos.ne'
+  exact mul_ne_zero hord (mul_ne_zero grh_classVolume_ne_zero hKne) h0
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520, and §1.4, p. 30. For one half-width α: no completed
+Hecke L-function of a character trivial on the norm section has a zero with |Re s − 1/2| ≥ α if and
+only if, for every family of translates of a test along the norm that vanish on the norm-one
+classes, the zero terms over the zeros with |Re s − 1/2| ≥ α sum to a function that is
+`o(exp (α t))`. So the exterior-zero sum of such a family is either identically zero or not
+`o(exp (α t))`. -/
+theorem isEmpty_exteriorZeros_iff_growth (τ : ℝ≥0ˣ →ₜ* C𝔽)
+    (hτ : RightInverse τ (ideleClassNorm F)) (α : ℝ) :
+    IsEmpty exteriorZeros(τ, α) ↔
+      ∀ (ψ : PontryaginDual C𝔽) (g : ℝ → ℂ), ContDiff ℝ (∞) g → HasCompactSupport g →
+        ∀ e : ℝ, e = 1 ∨ e = -1 → ∀ φ : ℝ → BruhatCompactSupport C𝔽,
+        (∀ t x, (φ t).val x =
+          (ψ x : ℂ) * g (Real.log ((ideleClassNorm F x : ℝ≥0) : ℝ) - e * t)) →
+        (∀ t : ℝ, 0 ≤ t → ∀ u : C₁, (φ t).val u = 0) →
+        ∃ S : ℝ → ℂ, (∀ t : ℝ, 0 ≤ t →
+            HasSum (fun z : exteriorZeros(τ, α) ↦ zeroTerm(φ t, z)) (S t)) ∧
+          ∀ ε : ℝ, 0 < ε → ∀ᶠ t : ℝ in atTop, ‖S t‖ ≤ ε * Real.exp (α * t) :=
+  ⟨fun h _ _ _ _ _ _ _ _ _ ↦ ⟨fun _ ↦ 0, fun _ _ ↦ by
+      have := h
+      exact hasSum_empty, fun ε hε ↦ Filter.Eventually.of_forall fun t ↦ by
+      rw [norm_zero]
+      exact mul_nonneg hε.le (Real.exp_pos _).le⟩,
+    isEmpty_exteriorZeros_of_growth τ hτ le_rfl⟩
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520, and §1.4, p. 30. The bounded form of
+`isEmpty_exteriorZeros_of_growth`. Fix half-widths β ≤ α with α > 0. If, for every family of
+translates along the norm of a test that vanish on the norm-one classes, the zero terms over the
+zeros with |Re s − 1/2| ≥ β sum to a bounded function of the translation, then no completed Hecke
+L-function of a character trivial on the norm section has a zero with |Re s − 1/2| ≥ α. With
+β ≤ 0 and every α > 0: if those sums over all zeros are bounded, every zero is on the line. -/
+theorem isEmpty_exteriorZeros_of_bounded (τ : ℝ≥0ˣ →ₜ* C𝔽)
+    (hτ : RightInverse τ (ideleClassNorm F)) {α β : ℝ} (hα : 0 < α) (hβ : β ≤ α)
+    (hT : ∀ (ψ : PontryaginDual C𝔽) (g : ℝ → ℂ), ContDiff ℝ (∞) g → HasCompactSupport g →
+      ∀ e : ℝ, e = 1 ∨ e = -1 → ∀ φ : ℝ → BruhatCompactSupport C𝔽,
+      (∀ t x, (φ t).val x =
+        (ψ x : ℂ) * g (Real.log ((ideleClassNorm F x : ℝ≥0) : ℝ) - e * t)) →
+      (∀ t : ℝ, 0 ≤ t → ∀ u : C₁, (φ t).val u = 0) →
+      ∃ S : ℝ → ℂ, (∀ t : ℝ, 0 ≤ t →
+          HasSum (fun z : exteriorZeros(τ, β) ↦ zeroTerm(φ t, z)) (S t)) ∧
+        ∃ W : ℝ, ∀ t : ℝ, 0 ≤ t → ‖S t‖ ≤ W) :
+    IsEmpty exteriorZeros(τ, α) := by
+  refine isEmpty_exteriorZeros_of_growth τ hτ hβ fun ψ g hg hgc e he φ hφ hvan ↦ ?_
+  obtain ⟨S, hS, W, hW⟩ := hT ψ g hg hgc e he φ hφ hvan
+  refine ⟨S, hS, fun ε hε ↦ ?_⟩
+  have ht : Tendsto (fun t : ℝ ↦ ε * Real.exp (α * t)) atTop atTop :=
+    (Real.tendsto_exp_atTop.comp (tendsto_id.const_mul_atTop hα)).const_mul_atTop hε
+  filter_upwards [ht.eventually_ge_atTop W, eventually_ge_atTop (0 : ℝ)] with t ht' ht0
+  exact (hW t ht0).trans ht'
+
 end NormTests
 
 end ExteriorZerosGRH
