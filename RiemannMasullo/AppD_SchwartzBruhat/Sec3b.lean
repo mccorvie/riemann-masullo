@@ -1263,9 +1263,9 @@ variable [SecondCountableTopology G]
 local notation "B" => BruhatCompactSupport G
 
 /-- The test topology makes the identity map to the Schwartz–Bruhat space continuous. -/
-private theorem continuous_compactSupport_to_schwartz :
+theorem bruhatCompactSupport_continuous_toSchwartzBruhat :
     Continuous (show B →ₗ[ℂ] SchwartzBruhat G from Submodule.inclusion
-        (fun _ hf ↦ bruhatCompactSupport_mem_schwartz hf)) := by
+        (fun f hf ↦ BruhatCompactSupport.mem_schwartz (⟨f, hf⟩ : B))) := by
   let J : B →ₗ[ℂ] SchwartzBruhat G := Submodule.inclusion (fun _ hf ↦ bruhatCompactSupport_mem_schwartz hf)
   let P := {q : Seminorm ℂ (bruhatCompactSupportSubmodule G) //
     ∀ (a : BruhatStructuralPair G) (e : ElementaryLCAPresentation a.quotient) (C : Compacts G),
@@ -1282,7 +1282,7 @@ theorem bruhatCompactSupportStage_isEmbedding (a : BruhatStructuralPair G)
   let i : bruhatCompactSupportStage a e C →ₗ[ℂ] B := bruhatCompactSupportStageInclusion a e C
   have hi : Continuous i := (withGeneratingSeminorms_spec _ _).continuous_of_continuous_comp i
     (fun p ↦ p.property a e C)
-  exact IsEmbedding.of_comp hi continuous_compactSupport_to_schwartz
+  exact IsEmbedding.of_comp hi bruhatCompactSupport_continuous_toSchwartzBruhat
     ((schwartzBruhatStage_isEmbedding a e).comp IsEmbedding.subtypeVal)
 
 /-- A closed linear embedding in a Fréchet space gives completeness and metrizability
@@ -1417,7 +1417,7 @@ private theorem compactSupport_t2 : T2Space B := by
   let J : B →ₗ[ℂ] SchwartzBruhat G := Submodule.inclusion (p := bruhatCompactSupportSubmodule G)
     (p' := schwartzBruhatSubmodule G) (fun _ hf ↦ bruhatCompactSupport_mem_schwartz (G := G) hf)
   let : T2Space (SchwartzBruhat G) := schwartzBruhat_t2
-  exact T2Space.of_injective_continuous (f := J) (Submodule.inclusion_injective _) continuous_compactSupport_to_schwartz
+  exact T2Space.of_injective_continuous (f := J) (Submodule.inclusion_injective _) bruhatCompactSupport_continuous_toSchwartzBruhat
 
 private theorem compactSupport_stage_cover (f : B) : ∃ a : Idx, ∃ u : Stage a, testStageMap a u = f :=
   (compactSupport_exists_stage f).elim fun a ha ↦ ha.elim fun e he ↦ he.elim fun J hJ ↦

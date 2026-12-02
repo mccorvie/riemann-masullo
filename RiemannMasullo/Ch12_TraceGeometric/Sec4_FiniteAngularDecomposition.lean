@@ -261,7 +261,7 @@ theorem exists_sLocalTrace_finiteAngularDecomposition_of_lift
 /-- Counting periodization of a compact Bruhat lift has compact support in the
 image of the support of the lift. The Schwartz–Bruhat coset integral supplies
 the smooth quotient test. -/
-private theorem exists_angular_quotientTest_of_lift (f : BruhatCompactSupport I) :
+theorem exists_sLocalTrace_quotientTest_of_lift (f : BruhatCompactSupport I) :
     ∃ Φ : BruhatCompactSupport J, ∀ x : I,
       HasSum (fun ξ : H ↦ f.val (ξ.val * x)) (Φ.val (QuotientGroup.mk x)) := by
   let : MeasurableSpace I := borel I
@@ -338,7 +338,7 @@ theorem exists_sLocalTrace_finiteAngularDecomposition
       φ.val (QuotientGroup.mk a.val * x) = φ.val x) :
     HasFiniteSLocalAngularDecomposition S φ := by
   obtain ⟨f, hf⟩ := exists_sLocalTraceLift (sLocal_finiteAngular_pic_of_finrank_one hF) φ hOutside
-  obtain ⟨Φ, hΦ⟩ := exists_angular_quotientTest_of_lift f
+  obtain ⟨Φ, hΦ⟩ := exists_sLocalTrace_quotientTest_of_lift f
   obtain ⟨ι, _, χ, φj, Φj, fj, hi, hsum, _, _, ho, hsh, hl, ht⟩ :=
     exists_sLocalTrace_finiteAngularDecomposition_of_lift hF φ Φ f hOutside
       (fun x ↦ (hΦ x).unique (hf x)) hΦ
