@@ -1032,6 +1032,118 @@ theorem tendsto_causalQuadraticHinge_normalized (u γ : ℝ) :
   field_simp [hℓ₀] at hscale ⊢
   linarith
 
+section CausalGateCriterion
+
+open Filter Function
+open scoped Topology
+
+private theorem exteriorProbe_site_inside
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : normalizedHecke(τ)) (α : ℝ) (z : exteriorType(χ.val, α)) :
+    |z.val.re - 1 / 2| < (1 / 2 : ℝ) := by
+  have he := (hasSum_exteriorZeros_iff_isEmpty τ hτ (1 / 2 : ℝ)).mp
+    (fun φ _ ↦ traceFormula_exteriorZeros_of_half_le τ φ le_rfl)
+  exact lt_of_not_ge (fun hz ↦ he.false ⟨(χ, z.val), z.property.1, hz⟩)
+
+/-- The wide explicit formula supplies absolute summability for the samples
+of any fixed normalized Hecke type, including both strip edges. -/
+theorem summable_isotypeExteriorSamples
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : normalizedHecke(τ)) (α : ℝ) (φ : BruhatCompactSupport C𝔽) :
+    Summable (fun z : exteriorType(χ.val, α) ↦ sample(φ, χ.val, z.val)) := by
+  let allZeros := {z : normalizedHecke(τ) × ℂ //
+    0 < divisorOrder(z.1.val, z.2) ∧ |z.2.re - 1 / 2| < 1 / 2}
+  let j (z : exteriorType(χ.val, α)) : allZeros :=
+    ⟨(χ, z.val), z.property.1, exteriorProbe_site_inside τ hτ χ α z⟩
+  have hj : Injective j := fun z w h ↦
+    Subtype.ext (congrArg (fun x : allZeros ↦ x.val.2) h)
+  obtain ⟨_, _, _, _, _, hall⟩ := traceFormula_of_half_le τ hτ φ (le_refl (1 / 2 : ℝ))
+  simpa only [Function.comp_def, j] using hall.summable.comp_injective hj
+
+local notation "siteMass(" χ ", " z ")" => ((divisorOrder(χ, z) : ℤ) : ℝ)
+local notation "hingeSample(" ℓ ", " z ")" =>
+  ((∫ t in (0 : ℝ)..ℓ, (ℓ - t) ^ 2 * Real.exp ((Complex.re z - 1 / 2) * t) *
+    Real.cos (Complex.im z * t)) / ℓ ^ 3)
+
+set_option maxHeartbeats 600000 in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. For a fixed normalized Hecke type
+the moving gate estimate and summable frequency weight reduce exterior
+emptiness to an eventual signed bound below `1 / 3` on the normalized sum.
+The wide explicit formula supplies the sample series. -/
+theorem isEmpty_isotypeExterior_of_causal_gate_sign
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : normalizedHecke(τ)) (α : ℝ) (probe : ℕ → BruhatCompactSupport C𝔽)
+    (ℓ a : ℕ → ℝ) {p C c : ℝ} (hp : 0 ≤ p) (hp₂ : p ≤ 2) (hC : 0 ≤ C)
+    (ha : ∀ n, 0 < a n) (haℓ : ∀ n, a n ≤ ℓ n) (hℓ₁ : ∀ n, ℓ n ≤ 1)
+    (hℓlim : Tendsto ℓ atTop (𝓝[>] 0))
+    (hScale : Tendsto (fun n ↦ a n ^ (1 - p) / ℓ n) atTop (𝓝 0))
+    (hWeight : Summable (fun z : exteriorType(χ.val, α) ↦
+      siteMass(χ.val, z.val) * (1 + |z.val.im|) ^ (-p)))
+    (hError : ∀ n (z : exteriorType(χ.val, α)),
+      |(sample(probe n, χ.val, z.val)).re / ℓ n ^ 3 -
+        siteMass(χ.val, z.val) * hingeSample(ℓ n, z.val)| ≤
+        C * siteMass(χ.val, z.val) *
+          ((ℓ n ^ 2 + a n ^ 2) * a n / (ℓ n ^ 3 * (1 + (a n * |z.val.im|) ^ 2))))
+    (hc : c < 1 / 3)
+    (hUpper : ∀ᶠ n : ℕ in atTop,
+      (∑' z : exteriorType(χ.val, α), sample(probe n, χ.val, z.val)).re / ℓ n ^ 3 ≤ c) :
+    IsEmpty exteriorType(χ.val, α) := by
+  let R (n : ℕ) (z : exteriorType(χ.val, α)) :=
+    siteMass(χ.val, z.val) * hingeSample(ℓ n, z.val)
+  let W (z : exteriorType(χ.val, α)) :=
+    siteMass(χ.val, z.val) * (1 + |z.val.im|) ^ (-p)
+  let amp (n : ℕ) := 4 * C * (a n ^ (1 - p) / ℓ n)
+  let loss (n : ℕ) (z : exteriorType(χ.val, α)) := amp n * W z
+  have hm (z : exteriorType(χ.val, α)) : 1 ≤ siteMass(χ.val, z.val) := by
+    have hz := z.property.1
+    exact_mod_cast (show (1 : ℤ) ≤ divisorOrder(χ.val, z.val) by omega)
+  have hℓ₀ (n : ℕ) : 0 < ℓ n := (ha n).trans_le (haℓ n)
+  have hMajor (n : ℕ) (z : exteriorType(χ.val, α)) :
+      |(sample(probe n, χ.val, z.val)).re / ℓ n ^ 3 - R n z| ≤ loss n z := by
+    refine (hError n z).trans ?_
+    have hGate := causalGate_normalizedError_le (ha n) (haℓ n) ((haℓ n).trans (hℓ₁ n))
+      hp hp₂ z.val.im
+    convert mul_le_mul_of_nonneg_left hGate
+      (mul_nonneg hC ((zero_le_one : (0 : ℝ) ≤ 1).trans (hm z))) using 1
+    dsimp [loss, amp, W]
+    ring
+  have hLower (n : ℕ) (z : exteriorType(χ.val, α)) :
+      R n z ≤ (sample(probe n, χ.val, z.val)).re / ℓ n ^ 3 + loss n z := by
+    have h := (abs_le.mp (hMajor n z)).1
+    linarith
+  have hNonneg (n : ℕ) (z : exteriorType(χ.val, α)) : 0 ≤ R n z := by
+    have hu := (abs_lt.mp (exteriorProbe_site_inside τ hτ χ α z)).2.le
+    exact mul_nonneg (zero_le_one.trans (hm z)) (div_nonneg
+      (integral_causalQuadraticHinge_nonneg (hℓ₀ n).le (hℓ₁ n) hu z.val.im)
+      (pow_nonneg (hℓ₀ n).le 3))
+  have hAmp : Tendsto amp atTop (𝓝 0) := by
+    simpa only [amp, mul_zero] using hScale.const_mul (4 * C)
+  have hLoss : Tendsto (fun n ↦ ∑' z, loss n z) atTop (𝓝 0) := by
+    simpa only [loss, tsum_mul_left, zero_mul] using hAmp.mul_const (∑' z, W z)
+  refine ⟨fun z ↦ ?_⟩
+  let δ : ℝ := (1 / 3 - c) / 2
+  have hδ : 0 < δ := by dsimp [δ]; linarith
+  have hRef : Tendsto (fun n ↦ R n z) atTop (𝓝 (siteMass(χ.val, z.val) * (1 / 3))) :=
+    ((tendsto_causalQuadraticHinge_normalized (z.val.re - 1 / 2) z.val.im).comp hℓlim).const_mul _
+  have hthreshold : c + δ < siteMass(χ.val, z.val) * (1 / 3) := by
+    dsimp [δ]
+    linarith [hm z]
+  obtain ⟨n, ⟨hUpperN, hLossN⟩, hRefN⟩ :=
+    ((hUpper.and ((tendsto_order.1 hLoss).2 δ hδ)).and
+      ((tendsto_order.1 hRef).1 (c + δ) hthreshold)).exists
+  have hsum : HasSum
+      (fun v : exteriorType(χ.val, α) ↦ (sample(probe n, χ.val, v.val)).re / ℓ n ^ 3 + loss n v)
+      ((∑' v : exteriorType(χ.val, α), sample(probe n, χ.val, v.val)).re / ℓ n ^ 3 +
+        ∑' v, loss n v) := by
+    simpa only [div_eq_mul_inv] using
+      ((Complex.hasSum_re (summable_isotypeExteriorSamples τ hτ χ α (probe n)).hasSum).mul_right
+        (ℓ n ^ 3)⁻¹).add ((hWeight.mul_left (amp n)).hasSum)
+  have hle := hsum.summable.le_tsum z (fun v _ ↦ (hNonneg n v).trans (hLower n v))
+  rw [hsum.tsum_eq] at hle
+  linarith [hLower n z]
+
+end CausalGateCriterion
+
 end ExteriorProbe
 
 section OrderZeroDiagonalComparison
@@ -11097,6 +11209,68 @@ private theorem normOneClassVolume_complex_ne_zero :
     rw [hvol]
     exact ENNReal.ofReal_ne_top
   exact Complex.ofReal_ne_zero.mpr (ENNReal.toReal_ne_zero.mpr ⟨hzero, hfinite⟩)
+
+section CausalMellinTests
+
+open scoped ContDiff
+
+local notation "V𝔽" => (((normOneIdeleClassTamagawaMeasure F) univ).toReal : ℂ)
+local notation "causalMellin(" φ ", " χ ", " z ")" =>
+  modulatedFourierMellin (m[F]) univ
+    ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ (μ[F])
+    (φ : BruhatCompactSupport C[F]).val (ideleClassNormTwist (F := F) χ z)
+
+private theorem exists_causal_characterNormTest_mellin_with_volume (χ : PontryaginDual C[F])
+    (H : ℝ → ℂ) (hH : ContDiff ℝ (∞) H) (hHc : HasCompactSupport H)
+    (hH0 : ∀ t ≤ 0, H t = 0) :
+    ∃ φ : BruhatCompactSupport C[F],
+      (∀ g : (ideleClassNorm F).ker, φ.val g = 0) ∧
+      ∀ z : ℂ, causalMellin(φ, χ, z) = V𝔽 * ∫ t : ℝ, H t * Complex.exp (z * (t : ℂ)) := by
+  obtain ⟨φ, hφ⟩ := exists_characterNormTest (F := F) χ⁻¹ H hH hHc
+  obtain ⟨φ₀, hφ₀⟩ := exists_normTest (F := F) H hH hHc
+  refine ⟨φ, ?_, ?_⟩
+  · intro g
+    have hg : ideleClassNorm F (g : C[F]) = 1 := MonoidHom.mem_ker.mp g.property
+    rw [hφ, hg]
+    simp [hH0]
+  · intro z
+    have hm : causalMellin(φ, χ, z) = causalMellin(φ₀, 1, z) := by
+      simp only [modulatedFourierMellin, relativeVerticalStrip, preimage_univ, indicator_univ]
+      refine integral_congr_ae (Filter.Eventually.of_forall fun g ↦ ?_)
+      change φ.val g *
+          ((χ g : ℂ) * (((ideleClassNorm F g : ℝ≥0) : ℝ) : ℂ) ^ z) =
+        φ₀.val g * (((1 : PontryaginDual C[F]) g : ℂ) *
+          (((ideleClassNorm F g : ℝ≥0) : ℝ) : ℂ) ^ z)
+      rw [hφ, hφ₀, show ((χ⁻¹) g : Circle) = (χ g)⁻¹ by rfl,
+        Circle.coe_inv, PontryaginDual.one_apply, Circle.coe_one, one_mul,
+        ← mul_assoc, mul_right_comm (χ g : ℂ)⁻¹ _ (χ g : ℂ),
+        inv_mul_cancel₀ (Circle.coe_ne_zero _), one_mul]
+    rw [hm, normTest_mellin H hH.continuous φ₀ hφ₀ (1 : PontryaginDual C[F]) z]
+    have horient := grh_shift_integral H hH.continuous
+      (fun _ : ℝ≥0ˣ ↦ (1 : ℂ)) (fun _ ↦ rfl) (0 : ℝ) z
+    rw [ite_eq_left (show ∀ u : (ideleClassNorm F).ker, (1 : PontryaginDual C[F]) u.val = 1 from fun _ ↦ rfl)]
+    simpa only [PontryaginDual.one_apply, Circle.coe_one, sub_zero, Complex.ofReal_zero,
+      mul_zero, Complex.exp_zero, one_mul] using congrArg (V𝔽 * ·) horient
+
+/-- A smooth compact causal lag profile gives a Bruhat test vanishing on the
+norm-one classes. Its Mellin transform at the chosen character is exactly the
+Laplace transform of the profile, after dividing out the norm-one volume. -/
+theorem exists_causal_characterNormTest_mellin (χ : PontryaginDual C[F])
+    (H : ℝ → ℂ) (hH : ContDiff ℝ (∞) H) (hHc : HasCompactSupport H)
+    (hH0 : ∀ t ≤ 0, H t = 0) :
+    ∃ φ : BruhatCompactSupport C[F],
+      (∀ g : (ideleClassNorm F).ker, φ.val g = 0) ∧
+      ∀ z : ℂ, causalMellin(φ, χ, z) = ∫ t : ℝ, H t * Complex.exp (z * (t : ℂ)) := by
+  have hV : V𝔽 ≠ 0 := normOneClassVolume_complex_ne_zero (F := F)
+  obtain ⟨φ, hφ0, hφ⟩ := exists_causal_characterNormTest_mellin_with_volume χ
+    (fun t ↦ V𝔽⁻¹ * H t) (contDiff_const.mul hH) hHc.mul_left
+    (fun t ht ↦ by rw [hH0 t ht, mul_zero])
+  refine ⟨φ, hφ0, fun z ↦ ?_⟩
+  rw [hφ z]
+  simp_rw [mul_assoc, integral_const_mul]
+  rw [← mul_assoc, mul_inv_cancel₀ hV, one_mul]
+
+end CausalMellinTests
 
 open Filter in
 open scoped Topology in
