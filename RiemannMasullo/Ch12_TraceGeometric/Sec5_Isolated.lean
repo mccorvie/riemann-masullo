@@ -1853,6 +1853,19 @@ theorem signedMultiplicityMass_eq_zero_of_width_moments_zero {ι : Type*}
   · have h : j < order i := by omega
     simp [hgt.ne', h, hgt]
 
+private theorem isEmpty_of_pos_signed_tsum_limit {ι : Type*}
+    (sample : ι → ℝ) (stage : ℕ → ℝ) (hpos : ∀ i, 0 < sample i)
+    (hSum : Summable sample)
+    (hLimit : Tendsto stage atTop (𝓝 (-(∑' i, sample i))))
+    (hLower : ∀ ε : ℝ, 0 < ε → ∀ᶠ n in atTop, -ε ≤ stage n) : IsEmpty ι := by
+  have hNonpos : (∑' i, sample i) ≤ 0 := by
+    by_contra! hposSum
+    have hbound := le_of_tendsto_of_tendsto tendsto_const_nhds hLimit
+      (hLower _ (half_pos hposSum))
+    linarith
+  exact ⟨fun i ↦ (hNonpos.trans_lt (hpos i)).not_ge
+    (hSum.le_tsum i fun j _ ↦ (hpos j).le)⟩
+
 private theorem re_fourth_inverse_pos (z : ℂ) (hre : 0 < z.re)
     (him : 4 * z.re < |z.im|) : 0 < ((z⁻¹) ^ 4).re := by
   have hz : z ≠ 0 := by
@@ -1892,13 +1905,32 @@ theorem isEmpty_of_fourthResolvent_signedLimit {ι : Type*}
     · simpa only [Complex.sub_re, Complex.ofReal_re] using sub_pos.mpr (hRe i)
     · simpa only [Complex.sub_re, Complex.ofReal_re, Complex.sub_im, Complex.ofReal_im, zero_sub,
         abs_neg] using hIm i
-  have hNonpos : (∑' i, weight i * ((((p : ℂ) - site i)⁻¹) ^ 4).re) ≤ 0 := by
-    by_contra! hposSum
-    have hbound := le_of_tendsto_of_tendsto tendsto_const_nhds hLimit
-      (hLower _ (half_pos hposSum))
-    linarith
-  exact ⟨fun i ↦ (hNonpos.trans_lt (hpos i)).not_ge
-    (hSum.le_tsum i fun j _ ↦ (hpos j).le)⟩
+  exact isEmpty_of_pos_signed_tsum_limit _ stage hpos hSum hLimit hLower
+
+/-- A compensated first-resolvent comparison excludes sites if its remaining
+error tends to zero and the comparison has a nonnegative lower limit.
+The real first-resolvent samples are strictly positive at every height
+when the real anchor is to the right of the sites. -/
+theorem isEmpty_of_compensatedFirstResolvent_signedLimit {ι : Type*}
+    (site : ι → ℂ) (weight : ι → ℝ) (p : ℝ) (stage compensation : ℕ → ℝ)
+    (hweight : ∀ i, 0 < weight i)
+    (hRe : ∀ i, (site i).re < p)
+    (hSum : Summable (fun i ↦ weight i * (((p : ℂ) - site i)⁻¹).re))
+    (hLimit : Tendsto (fun n ↦ stage n + compensation n) atTop
+      (𝓝 (-(∑' i, weight i * (((p : ℂ) - site i)⁻¹).re))))
+    (hComp : Tendsto compensation atTop (𝓝 0))
+    (hLower : ∀ ε : ℝ, 0 < ε → ∀ᶠ n in atTop, -ε ≤ stage n) : IsEmpty ι := by
+  apply isEmpty_of_pos_signed_tsum_limit _ stage _ hSum _ hLower
+  · intro i
+    apply mul_pos (hweight i)
+    have hre : 0 < ((p : ℂ) - site i).re := by
+      simpa only [Complex.sub_re, Complex.ofReal_re] using sub_pos.mpr (hRe i)
+    have hne : (p : ℂ) - site i ≠ 0 := by
+      intro h
+      simp [h] at hre
+    rw [Complex.inv_re]
+    exact div_pos hre (Complex.normSq_pos.mpr hne)
+  · simpa only [add_sub_cancel_right, sub_zero] using hLimit.sub hComp
 
 /-- A fixed resolvent power detects an isolated site by approaching it with
 the anchor. The error bound is uniform over retained subsets that include
