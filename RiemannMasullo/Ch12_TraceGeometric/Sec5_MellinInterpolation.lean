@@ -142,11 +142,13 @@ in the trivial character component, as a complex-linear functional on compact te
 theorem nuclearityTestMellinLinear_apply (z : ℂ) (φ : 𝒟) :
     nuclearityTestMellinLinear z φ = nuclearityTestMellin 1 φ z := rfl
 
-private theorem adelic_laplace_selector {l r : ℝ} (hlr : l < r) (Z : Finset ℂ) (s : Z) :
-    ∃ φ : intervalRadialTests (F := F) l r, nuclearityTestMellinLinear s.val φ.val ≠ 0 ∧
-      ∀ z : Z, z ≠ s → nuclearityTestMellinLinear z.val φ.val = 0 := by
-  classical
-  obtain ⟨g, hg, hc, hb, hnon, hzero⟩ := exists_laplace_selector hlr s.val (Z.erase s.val) (by simp)
+/-- Paper: (7.4.1.1), p. 366. A smooth compact log-norm profile lifts to a radial
+test with the same support constraint. Its Mellin transform is its bilateral Laplace
+transform multiplied by the volume of the norm-one group. -/
+theorem exists_radial_norm_test_with_mellin {l r : ℝ} (g : ℝ → ℂ) (hg : ContDiff ℝ (∞) g)
+    (hc : HasCompactSupport g) (hb : tsupport g ⊆ Ioo l r) :
+    ∃ φ : 𝒟, (∀ x, φ.val x = g (Real.log (nrm(x)))) ∧ band(φ, l, r) ∧ radial(φ) ∧
+      ∀ z, nuclearityTestMellin 1 φ z = ((μ₁).real univ : ℂ) * Lap(g, z) := by
   obtain ⟨φ, hφ⟩ := exists_normTest (F := F) g hg hc
   have hlog : Continuous fun x : C𝔽 ↦ Real.log (nrm(x)) :=
     (NNReal.continuous_coe.comp (Units.continuous_val.comp (isProperMap_ideleClassNorm F).continuous)).log
@@ -161,12 +163,29 @@ private theorem adelic_laplace_selector {l r : ℝ} (hlr : l < r) (Z : Finset �
     simpa only [nuclearityTestMellinLinear, LinearMap.coe_mk, AddHom.coe_mk, nuclearityTestMellin,
       modulatedFourierMellin, relativeVerticalStrip, preimage_univ, indicator_univ,
       PontryaginDual.one_apply, Circle.coe_one, forall_const, ite_true, ht, Measure.real] using h
+  exact ⟨φ, hφ, hband, fun x y h ↦ by rw [hφ, hφ, h], he⟩
+
+private theorem exists_mellin_of_band_profile {l r : ℝ} (g : ℝ → ℂ) (hg : ContDiff ℝ (∞) g)
+    (hc : HasCompactSupport g) (hb : tsupport g ⊆ Ioo l r) :
+    ∃ φ : intervalRadialTests (F := F) l r, ∀ z, nuclearityTestMellin 1 φ.val z =
+      ((μ₁).real univ : ℂ) * Lap(g, z) := by
+  obtain ⟨φ, _, hband, hrad, he⟩ := exists_radial_norm_test_with_mellin (F := F) g hg hc hb
+  exact ⟨⟨φ, hband, hrad⟩, he⟩
+
+private theorem normOneVolume_ne_zero : ((μ₁).real univ : ℂ) ≠ 0 := by
   let : CompactSpace (ideleClassNorm F).ker := (ideleClassGroup_finiteness F).2.1
   let : (μ₁).IsHaarMeasure := (multiplicativeTamagawaMeasures_existsUnique F).exists.choose_spec.2.2.2.1
-  refine ⟨⟨φ, hband, fun x y h ↦ by rw [hφ, hφ, h]⟩, (he _).trans_ne
-    (mul_ne_zero (Complex.ofReal_ne_zero.mpr measureReal_univ_pos.ne') hnon), ?_⟩
+  exact Complex.ofReal_ne_zero.mpr measureReal_univ_pos.ne'
+
+private theorem adelic_laplace_selector {l r : ℝ} (hlr : l < r) (Z : Finset ℂ) (s : Z) :
+    ∃ φ : intervalRadialTests (F := F) l r, nuclearityTestMellinLinear s.val φ.val ≠ 0 ∧
+      ∀ z : Z, z ≠ s → nuclearityTestMellinLinear z.val φ.val = 0 := by
+  classical
+  obtain ⟨g, hg, hc, hb, hnon, hzero⟩ := exists_laplace_selector hlr s.val (Z.erase s.val) (by simp)
+  obtain ⟨φ, he⟩ := exists_mellin_of_band_profile (F := F) g hg hc hb
+  refine ⟨φ, (he _).trans_ne (mul_ne_zero normOneVolume_ne_zero hnon), ?_⟩
   intro z hz
-  rw [he, hzero _ (Finset.mem_erase.mpr ⟨fun h ↦ hz (Subtype.ext h), z.property⟩), mul_zero]
+  rw [nuclearityTestMellinLinear_apply, he, hzero _ (Finset.mem_erase.mpr ⟨fun h ↦ hz (Subtype.ext h), z.property⟩), mul_zero]
 
 /-- Paper: Theorem 12.5.1.1, p. 520. Finitely many distinct complex Mellin evaluations,
 including both polar terms, can be prescribed by one compact radial test supported
@@ -214,6 +233,37 @@ private theorem uniformizer_misses_first_norm_band (φ : 𝒟) (hb : ∀ x ∈ t
     rw [zpow_one] at hle
     exact hh.2.not_ge (hq.trans hle)
 
+/-- Paper: pp. 494 and 520. Every compact test supported strictly between norms 1
+and 2 vanishes on all finite uniformizer powers, and every half-shifted unramified
+Euler packet has sum zero for this test. -/
+theorem finite_euler_packets_vanish_on_first_norm_band (φ : 𝒟) (hb : band(φ, 0, Real.log 2)) :
+    (∀ x ∈ tsupport φ.val, nrm(x) ∈ Ioo 1 2) ∧
+    (∀ (v : V) (u : (v.adicCompletion F)ˣ), Valued.v.IsUniformizer (u : v.adicCompletion F) →
+      ∀ n : ℤ, φ.val (pt(v, u, n)) = 0) ∧
+    ∀ (χ : PontryaginDual C𝔽) (p : HeightOneSpectrum (𝓞 ℚ)),
+      (∀ v ∈ packet(p), (ideleClassNormTwist χ 0).IsUnramifiedAt v) →
+      let zeros := {z : ℂ // reciprocalPartialHeckeEulerProduct χ packet(p) z = 0}
+      HasSum (fun z : zeros ↦ (orbitalEulerMultiplicity χ packet(p) z.val : ℂ) *
+        nuclearityTestMellin χ φ (z.val - 1 / 2)) 0 := by
+  have hband (x : C𝔽) (hx : x ∈ tsupport φ.val) : nrm(x) ∈ Ioo 1 2 := by
+    have hh := hb hx
+    have hp : 0 < nrm(x) := NNReal.coe_pos.mpr (Units.zero_lt _)
+    exact ⟨(Real.log_pos_iff hp.le).mp hh.1, (Real.log_lt_log_iff hp (by norm_num)).mp hh.2⟩
+  refine ⟨hband, uniformizer_misses_first_norm_band _ hband, fun χ p hχ ↦ ?_⟩
+  have pick (v : V) : ∃ u : (v.adicCompletion F)ˣ, Valued.v.IsUniformizer (u : v.adicCompletion F) := by
+    let val : Valuation (v.adicCompletion F) (WithZero (Multiplicative ℤ)) := Valued.v
+    obtain ⟨z, hz⟩ : ∃ z : v.adicCompletionIntegers F, val.IsUniformizer (z : v.adicCompletion F) :=
+      val.exists_isUniformizer_of_isCyclic_of_nontrivial
+    exact ⟨Units.mk0 z.val hz.ne_zero, hz⟩
+  choose u hu using pick
+  have zero (v : V) (n : ℤ) : orbitalPlacePoissonTerm χ φ v (u v) n = 0 := by
+    apply orbitalPlacePoissonTerm_eq_zero χ _ v _ (hu v) _ n
+    intro x hx
+    have hq : (2 : ℝ) ≤ v.asIdeal.absNorm := by exact_mod_cast HeightOneSpectrum.one_lt_absNorm v
+    exact ⟨(hband x hx).1, (hband x hx).2.trans_le hq⟩
+  have hsum := orbitalEulerSum_eq_poisson (F := F) χ φ p hχ u (fun v _ ↦ hu v)
+  simpa only [zero, tsum_zero, Finset.sum_const_zero] using hsum
+
 /-- Paper: pp. 494 and 520. Finitely many global Mellin values can be prescribed in
 the norm band (1,2), while every finite-place uniformizer sample vanishes and every
 unramified packet of local Euler zeros has half-shifted Mellin sum zero. In particular
@@ -233,23 +283,7 @@ theorem exists_linear_mellin_interpolator_with_zero_eulerPackets (Z : Finset ℂ
     (Real.log_pos (by norm_num)) Z
   refine ⟨L, fun a ↦ ?_⟩
   obtain ⟨hb, hr, hm⟩ := h a
-  have hband (x : C𝔽) (hx : x ∈ tsupport (L a).val) : nrm(x) ∈ Ioo 1 2 := by
-    have hh := hb hx
-    have hp : 0 < nrm(x) := NNReal.coe_pos.mpr (Units.zero_lt _)
-    exact ⟨(Real.log_pos_iff hp.le).mp hh.1, (Real.log_lt_log_iff hp (by norm_num)).mp hh.2⟩
-  refine ⟨hband, hr, hm, uniformizer_misses_first_norm_band _ hband, fun χ p hχ ↦ ?_⟩
-  have pick (v : V) : ∃ u : (v.adicCompletion F)ˣ, Valued.v.IsUniformizer (u : v.adicCompletion F) := by
-    let val : Valuation (v.adicCompletion F) (WithZero (Multiplicative ℤ)) := Valued.v
-    obtain ⟨z, hz⟩ : ∃ z : v.adicCompletionIntegers F, val.IsUniformizer (z : v.adicCompletion F) :=
-      val.exists_isUniformizer_of_isCyclic_of_nontrivial
-    exact ⟨Units.mk0 z.val hz.ne_zero, hz⟩
-  choose u hu using pick
-  have zero (v : V) (n : ℤ) : orbitalPlacePoissonTerm χ (L a) v (u v) n = 0 := by
-    apply orbitalPlacePoissonTerm_eq_zero χ _ v _ (hu v) _ n
-    intro x hx
-    have hq : (2 : ℝ) ≤ v.asIdeal.absNorm := by exact_mod_cast HeightOneSpectrum.one_lt_absNorm v
-    exact ⟨(hband x hx).1, (hband x hx).2.trans_le hq⟩
-  have hsum := orbitalEulerSum_eq_poisson (F := F) χ (L a) p hχ u (fun v _ ↦ hu v)
-  simpa only [zero, tsum_zero, Finset.sum_const_zero] using hsum
+  obtain ⟨hs, hu, hp⟩ := finite_euler_packets_vanish_on_first_norm_band (L a) hb
+  exact ⟨hs, hr, hm, hu, hp⟩
 
 end RiemannMasullo
