@@ -5,6 +5,7 @@ import Mathlib.Analysis.Asymptotics.Lemmas
 import Mathlib.Analysis.Calculus.BumpFunction.Normed
 import Mathlib.Analysis.Calculus.Deriv.Slope
 import Mathlib.Analysis.Complex.LocallyUniformLimit
+public import Mathlib.Analysis.Complex.Hadamard
 import Mathlib.Analysis.Distribution.SchwartzSpace.Fourier
 import Mathlib.Analysis.InnerProductSpace.NormDet
 import Mathlib.Analysis.InnerProductSpace.Positive
@@ -4928,6 +4929,57 @@ theorem integral_div_dilation_sub_eq_integral_Ioc (f : ℝ → ℝ)
       rw [integral_sub hf (hcInt.const_mul c), hscale, hsplit, add_sub_cancel_right]
 
 end LogWidthAnnulus
+
+section VerticalBoundaryDecay
+
+open Filter Complex.HadamardThreeLines
+open scoped Topology
+
+/-- Subexponential bounds on the left boundary and exponential decay on the
+right propagate decay to every fixed point inside the strip. This is the
+vertical-line criterion for the analytic one-row comparison on pp. 519–520. -/
+theorem tendsto_zero_of_subexponential_vertical_boundary
+    (f : ℕ → ℂ → ℂ) (scale : ℕ → ℝ) {a b c : ℝ} (hc : 0 < c)
+    (hscale : Tendsto scale atTop atTop)
+    (hhol : ∀ n, DiffContOnCl ℂ (f n) (verticalStrip a b))
+    (hbounded : ∀ n, BddAbove ((norm ∘ f n) '' verticalClosedStrip a b))
+    (hleft : ∀ ε : ℝ, 0 < ε →
+      ∀ᶠ n in atTop, ∀ z : ℂ, z.re = a → ‖f n z‖ ≤ Real.exp (ε * scale n))
+    (hright : ∀ᶠ n in atTop, ∀ z : ℂ, z.re = b → ‖f n z‖ ≤ Real.exp (-c * scale n))
+    {w : ℂ} (hwa : a < w.re) (hwb : w.re < b) :
+    Tendsto (fun n ↦ f n w) atTop (𝓝 0) := by
+  let t := (w.re - a) / (b - a)
+  have hab := hwa.trans hwb
+  have htpos : 0 < t := div_pos (sub_pos.mpr hwa) (sub_pos.mpr hab)
+  have htlt : t < 1 := (div_lt_one (sub_pos.mpr hab)).mpr (by linarith)
+  let ε := c * t / 2
+  have hε : 0 < ε := div_pos (mul_pos hc htpos) zero_lt_two
+  have hbound : ∀ᶠ n in atTop, ‖f n w‖ ≤ Real.exp (-ε * scale n) := by
+    filter_upwards [hleft ε hε, hright, hscale.eventually (eventually_ge_atTop (0 : ℝ))]
+      with n hleftn hrightn hscalen
+    have h := norm_le_interp_of_mem_verticalClosedStrip' hab
+      (show w ∈ verticalClosedStrip a b from ⟨hwa.le, hwb.le⟩) (hhol n) (hbounded n)
+      (fun z hz ↦ hleftn z hz) (fun z hz ↦ hrightn z hz)
+    change ‖f n w‖ ≤ (Real.exp (ε * scale n)) ^ (1 - t) *
+      (Real.exp (-c * scale n)) ^ t at h
+    rw [← Real.exp_mul, ← Real.exp_mul, ← Real.exp_add] at h
+    apply h.trans
+    apply Real.exp_le_exp.mpr
+    have htε : (1 - t) * ε ≤ ε :=
+      mul_le_of_le_one_left hε.le (sub_le_self 1 htpos.le)
+    have hcoef : ε * (1 - t) - c * t ≤ -ε := by
+      rw [mul_comm ε]
+      dsimp [ε] at *
+      linarith
+    calc
+      _ = (ε * (1 - t) - c * t) * scale n := by ring
+      _ ≤ _ := mul_le_mul_of_nonneg_right hcoef hscalen
+  have hdecay : Tendsto (fun n ↦ Real.exp (-ε * scale n)) atTop (𝓝 0) :=
+    Real.tendsto_exp_atBot.comp (hscale.const_mul_atTop_of_neg (neg_neg_of_pos hε))
+  apply tendsto_zero_iff_norm_tendsto_zero.mpr
+  exact squeeze_zero' (Eventually.of_forall fun _ ↦ norm_nonneg _) hbound hdecay
+
+end VerticalBoundaryDecay
 
 section ResolventProduct
 
