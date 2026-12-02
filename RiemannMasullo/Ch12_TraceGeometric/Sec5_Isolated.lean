@@ -4848,6 +4848,51 @@ theorem sum_coprime_moebius_centered_cutoff (q U L : ℕ) (main : ℝ) :
   change _ = -(∑ n ∈ Finset.Ioc L U, weight n) - _
   linarith
 
+/-- At each finite product, the rough harmonic counting measure and its rough
+Möbius inverse convolve to the unit coefficient. -/
+private theorem sum_coprime_moebius_harmonic_antidiagonal (q r : ℕ) :
+    (∑ z ∈ r.divisorsAntidiagonal,
+      if z.1.Coprime q ∧ z.2.Coprime q then (μ z.1 : ℝ) / z.1 / z.2 else 0) =
+      if r = 1 then 1 else 0 := by
+  calc
+    _ = ∑ z ∈ r.divisorsAntidiagonal, (if r.Coprime q then (μ z.1 : ℝ) else 0) / r := by
+      refine sum_congr rfl fun z hz ↦ ?_
+      have hprod := (Nat.mem_divisorsAntidiagonal.mp hz).1
+      simp only [← Nat.coprime_mul_iff_left, hprod]
+      split_ifs with h
+      · rw [div_div, ← Nat.cast_mul, hprod]
+      · simp
+    _ = ((∑ z ∈ r.divisorsAntidiagonal, if r.Coprime q then μ z.1 else 0 : ℤ) : ℝ) / r := by
+      rw [← Finset.sum_div, Int.cast_sum]
+      refine congrArg (· / (r : ℝ)) ?_
+      refine sum_congr rfl fun z _ ↦ ?_
+      split_ifs <;> simp
+    _ = _ := by
+      rw [sum_ite_irrel, sum_const_zero, Nat.sum_divisorsAntidiagonal (fun a _ ↦ μ a),
+        ← coe_mul_zeta_apply, moebius_mul_coe_zeta, ArithmeticFunction.one_apply]
+      by_cases h : r = 1 <;> simp [h]
+
+/-- Restricting the rough harmonic convolution to a product prefix evaluates a
+test at the unit when the prefix contains it. For the smooth source gate
+in the rational comparison on pp. 519–520, the test is its shifted lag
+profile as a function of the product. -/
+theorem sum_coprime_moebius_harmonic_prefix (q U : ℕ) (η : ℕ → ℝ) :
+    (∑ r ∈ Finset.Ioc 0 U, ∑ z ∈ r.divisorsAntidiagonal,
+      if z.1.Coprime q ∧ z.2.Coprime q then (μ z.1 : ℝ) / z.1 / z.2 * η r else 0) =
+      if 0 < U then η 1 else 0 := by
+  calc
+    _ = ∑ r ∈ Finset.Ioc 0 U, (if r = 1 then 1 else 0) * η r := by
+      refine sum_congr rfl fun r _ ↦ ?_
+      rw [← sum_coprime_moebius_harmonic_antidiagonal q r, sum_mul]
+      refine sum_congr rfl fun z _ ↦ ?_
+      split_ifs <;> simp
+    _ = ∑ r ∈ Finset.Ioc 0 U, if r = 1 then η r else 0 := by
+      refine sum_congr rfl fun r _ ↦ ?_
+      split_ifs <;> simp
+    _ = _ := by
+      rw [sum_ite_eq']
+      simp [Nat.succ_le_iff]
+
 end CenteredPrimeCoefficients
 
 section LogWidthAnnulus
