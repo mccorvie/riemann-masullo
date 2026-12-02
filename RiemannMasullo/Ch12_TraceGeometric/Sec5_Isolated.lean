@@ -1569,6 +1569,83 @@ theorem exists_isotypeExterior_abel_gate_schedule (χ : PontryaginDual C𝔽) (�
   have hm (z : Z) : 0 ≤ m z := Int.cast_nonneg (le_of_lt (show 0 < D z.val from z.property.1))
   exact exists_quadratic_gate_schedule γ m hm hs cutoff coefficient hcutoff hcoefficient
 
+private theorem weightedDrop_le_of_widthVariation {ι : Type*} (mass : ι → ℝ)
+    (weight : ℕ → ι → ℝ) (value : ℕ → ℝ) (N : ℕ) (error : ℝ)
+    (hmass : ∀ i, 0 ≤ mass i) (hs : Summable mass)
+    (hWeight : ∀ j i, 0 ≤ weight j i ∧ weight j i ≤ 1)
+    (hAnti : ∀ j i, weight (j + 1) i ≤ weight j i)
+    (hApprox : ∀ j ≤ N, |value j + (∑' i, weight j i * mass i)| ≤ error)
+    (i : ι) (j : ℕ) (hj : j < N) :
+    (weight j i - weight (j + 1) i) * mass i ≤
+      2 * error + Real.sqrt (∑ k ∈ Finset.range N, (value (k + 1) - value k) ^ 2) := by
+  let row (k : ℕ) (i : ι) := weight k i * mass i
+  have hrow (k : ℕ) : Summable (row k) :=
+    summable_bounded_weight_mul (weight k) mass (hWeight k) hs
+  have hnonneg (v : ι) : 0 ≤ row j v - row (j + 1) v :=
+    sub_nonneg.mpr (mul_le_mul_of_nonneg_right (hAnti j v) (hmass v))
+  have hdrop := ((hrow j).sub (hrow (j + 1))).le_tsum i (fun v _ ↦ hnonneg v)
+  rw [Summable.tsum_sub (hrow j) (hrow (j + 1))] at hdrop
+  have hi : row j i - row (j + 1) i = (weight j i - weight (j + 1) i) * mass i := by
+    simp only [row, sub_mul]
+  rw [hi] at hdrop
+  have hlo : value j + (∑' v, row j v) ≤ error := (abs_le.mp (hApprox j hj.le)).2
+  have hhi : -error ≤ value (j + 1) + (∑' v, row (j + 1) v) :=
+    (abs_le.mp (hApprox (j + 1) hj)).1
+  have hsq : (value (j + 1) - value j) ^ 2 ≤
+      ∑ k ∈ Finset.range N, (value (k + 1) - value k) ^ 2 :=
+    Finset.single_le_sum (f := fun k ↦ (value (k + 1) - value k) ^ 2)
+      (fun k _ ↦ sq_nonneg _) (Finset.mem_range.mpr hj)
+  have he := Real.le_sqrt_of_sq_le hsq
+  linarith
+
+local notation "offCenter(" χ ")" =>
+  {z : ℂ // 0 < divisorOrder(χ, z) ∧ 0 < |z.re - 1 / 2|}
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. Vanishing squared increments
+across finite lists of widths gives exterior cancellation. The lists
+must drop at least half the weight of each closed-exterior witness
+in some adjacent pair eventually, allowing partial edge weights.
+Uniform errors at the sampled widths need only tend to zero. -/
+theorem traceFormula_exteriorZeros_of_widthVariation_zero
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (α : ℝ) (hα : 0 < α) (φ : BruhatCompactSupport C𝔽)
+    (mass : (χ : normalizedHecke(τ)) → offCenter(χ.val) → ℝ)
+    (weight : (χ : normalizedHecke(τ)) → ℕ → ℕ → offCenter(χ.val) → ℝ)
+    (value : normalizedHecke(τ) → ℕ → ℕ → ℝ)
+    (N : normalizedHecke(τ) → ℕ → ℕ) (error : normalizedHecke(τ) → ℕ → ℝ)
+    (hmass : ∀ χ z, 0 < mass χ z) (hs : ∀ χ, Summable (mass χ))
+    (hWeight : ∀ χ n j z, 0 ≤ weight χ n j z ∧ weight χ n j z ≤ 1)
+    (hAnti : ∀ χ n j z, weight χ n (j + 1) z ≤ weight χ n j z)
+    (hApprox : ∀ χ n j, j ≤ N χ n →
+      |value χ n j + (∑' z, weight χ n j z * mass χ z)| ≤ error χ n)
+    (hDrop : ∀ (χ : normalizedHecke(τ)) (z : offCenter(χ.val)), α ≤ |z.val.re - 1 / 2| →
+      ∀ᶠ n in atTop, ∃ j < N χ n, (1 / 2 : ℝ) ≤ weight χ n j z - weight χ n (j + 1) z)
+    (hError : ∀ χ, Tendsto (error χ) atTop (𝓝 0))
+    (hVariation : ∀ χ, Tendsto (fun n ↦
+      ∑ j ∈ Finset.range (N χ n), (value χ n (j + 1) - value χ n j) ^ 2) atTop (𝓝 0)) :
+    HasSum (fun z : exteriorAll(τ, α) ↦ sample(φ, z.val.1.val, z.val.2)) 0 := by
+  let E (χ : normalizedHecke(τ)) (n : ℕ) :=
+    ∑ j ∈ Finset.range (N χ n), (value χ n (j + 1) - value χ n j) ^ 2
+  have hlim (χ : normalizedHecke(τ)) :
+      Tendsto (fun n ↦ 2 * error χ n + Real.sqrt (E χ n)) atTop (𝓝 0) := by
+    have hroot : Tendsto (fun n ↦ Real.sqrt (E χ n)) atTop (𝓝 (Real.sqrt 0)) :=
+      (Real.continuous_sqrt.tendsto 0).comp (hVariation χ)
+    simpa only [Real.sqrt_zero, mul_zero, zero_add] using
+      ((hError χ).const_mul (2 : ℝ)).add hroot
+  have hempty : IsEmpty exteriorAll(τ, α) := ⟨fun z ↦ by
+    let χ := z.val.1
+    let w : offCenter(χ.val) := ⟨z.val.2, z.property.1, hα.trans_le z.property.2⟩
+    have hbound : ∀ᶠ n in atTop, mass χ w / 2 ≤ 2 * error χ n + Real.sqrt (E χ n) := by
+      filter_upwards [hDrop χ w z.property.2] with n hn
+      obtain ⟨j, hj, hhalf⟩ := hn
+      have hnext := weightedDrop_le_of_widthVariation (mass χ) (weight χ n) (value χ n)
+        (N χ n) (error χ n) (fun v ↦ (hmass χ v).le) (hs χ) (hWeight χ n)
+        (hAnti χ n) (hApprox χ n) w j hj
+      have hd := mul_le_mul_of_nonneg_right hhalf (hmass χ w).le
+      linarith
+    have hz := le_of_tendsto_of_tendsto tendsto_const_nhds (hlim χ) hbound
+    linarith [hmass χ w]⟩
+  exact hasSum_empty
+
 end CausalGateCriterion
 
 end ExteriorProbe
