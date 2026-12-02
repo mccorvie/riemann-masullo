@@ -1,6 +1,7 @@
 module
 
 public import RiemannMasullo.Ch12_TraceGeometric.Sec5_MellinInterpolation
+public import RiemannMasullo.Ch12_TraceGeometric.Sec5_OffPlaceTrace
 import RiemannMasullo.Ch09_HardySobolev.Sec3
 
 /-! # Mellin values of nonnegative tests in a norm band
@@ -275,5 +276,133 @@ theorem exists_nonneg_polar_pair_with_zero_eulerPackets_iff (a b : ℝ) :
     obtain ⟨φ, hb, hr, hφ, hs, ht⟩ := H.mpr h
     obtain ⟨hn, hu, hp⟩ := finite_euler_packets_vanish_on_first_norm_band φ hb
     exact ⟨φ, hn, hr, hφ, by simpa only [neg_div] using hs, ht, hu, hp⟩
+
+local notation "atInf(" w ")" => IdeleClassGroup.ofCompletion (𝓞 F) F w
+local notation "atFin(" v ")" => IdeleClassGroup.ofAdicCompletion (𝓞 F) F v
+local notation "offBand(" φ ", " u ", " v ")" =>
+  ((∀ x ∈ tsupport (φ : 𝒟).val, nrm(x) ∈ Ioo u v) ∧ nonneg(φ) ∧
+    (∀ (w : InfinitePlace F) (z : w.Completionˣ), (φ : 𝒟).val (atInf(w) z) = 0) ∧
+    ∀ (w : V) (z : (w.adicCompletion F)ˣ), (φ : 𝒟).val (atFin(w) z) = 0)
+local notation "M(" φ ", " r ")" => nuclearityTestMellinLinear ((r : ℝ) : ℂ) (φ : 𝒟)
+local notation "raw(" φ ", " r ")" =>
+  modulatedFourierMellin (continuousIdeleClassNorm F) univ
+    ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ μ
+    (φ : 𝒟).val (ideleClassNormTwist 1 ((r : ℝ) : ℂ))
+
+private theorem polar_mellin_eq (φ : 𝒟) (s : ℝ) : raw(φ, s) = M(φ, s) := by
+  simp only [nuclearityTestMellinLinear_apply, nuclearityTestMellin, modulatedFourierMellin,
+    relativeVerticalStrip, preimage_univ, indicator_univ]
+
+private theorem offBand_mono {l r u v : ℝ} {φ : 𝒟} (h : offBand(φ, u, v)) (hu : l ≤ u) (hv : v ≤ r) :
+    offBand(φ, l, r) :=
+  ⟨fun x hx ↦ ⟨hu.trans_lt (h.1 x hx).1, (h.1 x hx).2.trans_le hv⟩, h.2⟩
+
+private theorem offBand_combination {u v c d : ℝ} {φ ψ : 𝒟} (hφ : offBand(φ, u, v)) (hψ : offBand(ψ, u, v))
+    (hc : 0 ≤ c) (hd : 0 ≤ d) : offBand(((c : ℂ) • φ + (d : ℂ) • ψ), u, v) := by
+  have he (x : C𝔽) : ((c : ℂ) • φ + (d : ℂ) • ψ).val x = (c : ℂ) * φ.val x + (d : ℂ) * ψ.val x := rfl
+  refine ⟨?_, fun x ↦ ?_, fun w z ↦ ?_, fun w z ↦ ?_⟩
+  · have hs : tsupport ((c : ℂ) • φ + (d : ℂ) • ψ).val ⊆ tsupport φ.val ∪ tsupport ψ.val :=
+      (tsupport_binop_subset (· + ·) (zero_add (0 : ℂ)) _ _).trans (union_subset_union
+        (tsupport_smul_subset_right (fun _ : C𝔽 ↦ (c : ℂ)) _) (tsupport_smul_subset_right (fun _ : C𝔽 ↦ (d : ℂ)) _))
+    exact fun x hx ↦ (hs hx).elim (hφ.1 x) (hψ.1 x)
+  · simp only [he, Complex.add_re, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul,
+      sub_zero, Complex.add_im, Complex.mul_im, (hφ.2.1 x).2, (hψ.2.1 x).2, mul_zero, add_zero, and_true]
+    exact add_nonneg (mul_nonneg hc (hφ.2.1 x).1) (mul_nonneg hd (hψ.2.1 x).1)
+  · rw [he, hφ.2.2.1 w z, hψ.2.2.1 w z]
+    simp
+  · rw [he, hφ.2.2.2 w z, hψ.2.2.2 w z]
+    simp
+
+private theorem polar_bounds_of_offBand {u v a b : ℝ} (hu : 0 < u) (hv : 0 < v) {φ : 𝒟}
+    (hφ : offBand(φ, u, v)) (ha : M(φ, -1 / 2) = a) (hb : M(φ, 1 / 2) = b) :
+    (a = 0 ∧ b = 0) ∨ (0 < a ∧ u * a < b ∧ b < v * a) := by
+  have hband : band(φ, Real.log u, Real.log v) := by
+    intro x hx
+    obtain ⟨hl, hr⟩ := hφ.1 x hx
+    exact ⟨Real.log_lt_log hu hl, Real.log_lt_log (hu.trans hl) hr⟩
+  have h := nonneg_test_mellin_pair_bounds_in_norm_band (s := -1 / 2) (t := 1 / 2) (by norm_num)
+    φ hφ.2.1 hband ha hb
+  norm_num [Real.exp_log hu, Real.exp_log hv] at h
+  exact h
+
+private theorem exists_offBand_pair {u v : ℝ} (hu : 1 ≤ u) (huv : u < v) (hv : v ≤ 2) :
+    ∃ (φ : 𝒟) (a b : ℝ), offBand(φ, u, v) ∧ M(φ, -1 / 2) = a ∧ M(φ, 1 / 2) = b ∧
+      0 < a ∧ u * a < b ∧ b < v * a := by
+  obtain ⟨φ, hband, hφ, hI, hF, hpos⟩ := exists_offPlaceTest_positive_mellin (F := F) hu huv hv
+  have hnon : nonneg(φ) := fun x ↦ ⟨(hφ x).2, by simpa using congrArg Complex.im (hφ x).1⟩
+  have hreal (s : ℝ) : M(φ, s) = ((M(φ, s)).re : ℂ) := by
+    rw [nuclearityTestMellinLinear_apply, testMellin_eq_real_integral φ hnon s, Complex.ofReal_re]
+  have ha : 0 < (M(φ, -1 / 2)).re := by simpa only [polar_mellin_eq] using hpos (-1 / 2)
+  have he : offBand(φ, u, v) := ⟨hband, hnon, hI, hF⟩
+  have hbound := polar_bounds_of_offBand (zero_lt_one.trans_le hu) ((zero_lt_one.trans_le hu).trans huv)
+    he (hreal (-1 / 2)) (hreal (1 / 2))
+  exact ⟨φ, _, _, he, hreal _, hreal _, hbound.resolve_left (fun h ↦ ha.ne' h.1)⟩
+
+/-- A point with slope strictly between those of two positive vectors is their
+linear combination with two strictly positive coefficients. -/
+private theorem mix_polar_pairs {a b x y x' y' : ℝ} (ha : 0 < a) (hx : 0 < x) (hx' : 0 < x')
+    (hl : y < b / a * x) (hr : b / a * x' < y') :
+    ∃ c d : ℝ, 0 < c ∧ 0 < d ∧ c * x + d * x' = a ∧ c * y + d * y' = b := by
+  have he : b / a * a = b := div_mul_cancel₀ _ ha.ne'
+  have hdet : 0 < x * y' - y * x' := by
+    nlinarith [mul_lt_mul_of_pos_right hl hx', mul_lt_mul_of_pos_left hr hx]
+  have hc : 0 < a * y' - b * x' := by
+    nlinarith [mul_lt_mul_of_pos_left hr ha, congrArg (· * x') he]
+  have hd : 0 < b * x - a * y := by
+    nlinarith [mul_lt_mul_of_pos_left hl ha, congrArg (· * x) he]
+  refine ⟨(a * y' - b * x') / (x * y' - y * x'), (b * x - a * y) / (x * y' - y * x'),
+    div_pos hc hdet, div_pos hd hdet, ?_, ?_⟩ <;>
+    rw [div_mul_eq_mul_div, div_mul_eq_mul_div, ← add_div, div_eq_iff hdet.ne'] <;> ring
+
+private theorem realize_offBand_polar_pair {u v a b : ℝ} (hu : 1 ≤ u) (hv : v ≤ 2)
+    (h : (a = 0 ∧ b = 0) ∨ (0 < a ∧ u * a < b ∧ b < v * a)) :
+    ∃ φ : 𝒟, offBand(φ, u, v) ∧ M(φ, -1 / 2) = a ∧ M(φ, 1 / 2) = b := by
+  rcases h with ⟨rfl, rfl⟩ | ⟨ha, hlo, hup⟩
+  · have hb : ∀ x ∈ tsupport (0 : 𝒟).val, nrm(x) ∈ Ioo u v := by
+      change ∀ x ∈ tsupport (fun _ : C𝔽 ↦ (0 : ℂ)), _
+      simp [tsupport]
+    exact ⟨0, ⟨hb, fun _ ↦ ⟨le_rfl, rfl⟩, fun _ _ ↦ rfl, fun _ _ ↦ rfl⟩, map_zero _, map_zero _⟩
+  · let q := b / a
+    have huq : u < q := (lt_div_iff₀ ha).mpr hlo
+    have hqv : q < v := (div_lt_iff₀ ha).mpr hup
+    obtain ⟨φ, x, y, hφ, hφm, hφp, hx, _, hy⟩ := exists_offBand_pair (F := F) hu huq (hqv.le.trans hv)
+    obtain ⟨ψ, x', y', hψ, hψm, hψp, hx', hy', _⟩ := exists_offBand_pair (F := F) (hu.trans huq.le) hqv hv
+    obtain ⟨c, d, hc, hd, he, he'⟩ := mix_polar_pairs ha hx hx' hy hy'
+    refine ⟨(c : ℂ) • φ + (d : ℂ) • ψ, offBand_combination
+      (offBand_mono hφ le_rfl hqv.le) (offBand_mono hψ huq.le le_rfl) hc.le hd.le, ?_, ?_⟩
+    · simpa only [map_add, map_smul, smul_eq_mul, hφm, hψm, Complex.ofReal_add, Complex.ofReal_mul]
+        using congrArg Complex.ofReal he
+    · simpa only [map_add, map_smul, smul_eq_mul, hφp, hψp, Complex.ofReal_add, Complex.ofReal_mul]
+        using congrArg Complex.ofReal he'
+
+local notation "ord(" χ ", " s ")" => MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) χ) univ s
+local notation "zeroIndex(" τ ", " α ")" =>
+  {z : {χ : PontryaginDual C𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+    0 < ord(z.1.val, z.2) ∧ |z.2.re - 1 / 2| < α}
+local notation "zeroTerm(" φ ", " z ")" =>
+  ((ord((z).val.1.val, (z).val.2) : ℤ) : ℂ) * modulatedFourierMellin
+    (continuousIdeleClassNorm F) univ ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one⟩
+      μ (φ : 𝒟).val (ideleClassNormTwist (z).val.1.val ((z).val.2 - 1 / 2))
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. Nonnegative tests whose restriction at
+every infinite and finite place is zero realize exactly the same polar pairs as
+unrestricted nonnegative tests in the given norm band inside (1,2). For each such
+test the sum over the zeros in every strip of half-width at least one half is the
+prescribed sum of the two moments.
+Reconstruction: choose placewise vanishing positive tests in two subintervals on
+opposite sides of the desired ratio and combine them with positive coefficients. -/
+theorem exists_offPlaceTest_with_polar_pair_iff (u v a b : ℝ) (hu : 1 ≤ u) (huv : u < v) (hv : v ≤ 2) :
+    (∃ φ : 𝒟, offBand(φ, u, v) ∧ M(φ, -1 / 2) = a ∧ M(φ, 1 / 2) = b ∧
+      ∀ (τ : ℝ≥0ˣ →ₜ* C𝔽) (_ : RightInverse τ (ideleClassNorm F)) {α : ℝ}, 1 / 2 ≤ α →
+        HasSum (fun z : zeroIndex(τ, α) ↦ zeroTerm(φ, z)) ((a + b : ℝ) : ℂ)) ↔
+    (a = 0 ∧ b = 0) ∨ (0 < a ∧ u * a < b ∧ b < v * a) := by
+  constructor
+  · rintro ⟨φ, hφ, ha, hb, _⟩
+    exact polar_bounds_of_offBand (zero_lt_one.trans_le hu) ((zero_lt_one.trans_le hu).trans huv) hφ ha hb
+  · intro h
+    obtain ⟨φ, hφ, ha, hb⟩ := realize_offBand_polar_pair (F := F) hu hv h
+    refine ⟨φ, hφ, ha, hb, fun τ hτ _ hα ↦ ?_⟩
+    have hs := offPlaceTest_hasSum_stripZeros φ hφ.2.2.1 hφ.2.2.2 τ hτ hα
+    simpa only [polar_mellin_eq, ha, hb, Complex.ofReal_add, add_comm (b : ℂ)] using hs
 
 end RiemannMasullo
