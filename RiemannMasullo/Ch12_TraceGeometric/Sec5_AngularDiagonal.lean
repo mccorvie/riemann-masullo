@@ -247,7 +247,7 @@ private theorem stripTestAction_mulLeft_of_test {α s : ℝ} (hα : 0 ≤ α) (h
 
 /-- Paper: Definition 10.4.3.7, pp. 473–474. A pointwise angular eigencharacter of the test
 is also the eigencharacter of the first variable of the geometric kernel, almost everywhere. -/
-private theorem stripGeometricKernel_mulLeft_fst_ae (a : ℝ) {α s : ℝ}
+theorem stripGeometricKernel_mulLeft_fst_ae (a : ℝ) {α s : ℝ}
     (hα : 0 ≤ α) (hs : 1 < s) (φ : BruhatCompactSupport C𝔽) (hK : stripKernel(a, hα, hs, φ))
     (g : C𝔽) (hg : m𝔽 g = 1) (c : ℂ) (hc : c ≠ 0) (hφ : ∀ y, φ.val (g * y) = c * φ.val y) :
     let k := globalStripGeometricKernel (F := F) a hα hs φ hK
@@ -297,6 +297,22 @@ private theorem dSequenceSmoothening_translation {G : Type*} [CommGroup G]
       simpa only [havg, inv_mul_cancel_left₀ hc] using hz.const_mul c⁻¹
     simp only [dSequenceSmootheningOrZero, dite_eq_right hx, dite_eq_right hg, mul_zero]
 
+/-- Paper: Definition 10.4.3.7, pp. 473–474. The raw geometric kernel is invariant
+almost everywhere under simultaneous norm-one translations of its arguments. -/
+theorem globalStripGeometricKernel_normOneTranslation_ae (a : ℝ) {α s : ℝ}
+    (hα : 0 ≤ α) (hs : 1 < s) (φ : BruhatCompactSupport C𝔽) (hK : stripKernel(a, hα, hs, φ))
+    (g : C𝔽) (hg : m𝔽 g = 1) :
+    let k := globalStripGeometricKernel (F := F) a hα hs φ hK
+    ∀ᵐ p ∂((μ𝔽).prod μ𝔽), k (g * p.1, g * p.2) = k p := by
+  intro k
+  filter_upwards [globalStripSpectralKernel_normOneTranslation_ae a hα hs φ hK g hg] with p hp
+  let spectral := globalStripSpectralKernel (F := F) a hα hs φ hK
+  change φ.val ((g * p.1) * (g * p.2)⁻¹) - spectral (g * p.1, g * p.2) =
+    φ.val (p.1 * p.2⁻¹) - spectral p
+  change spectral (g * p.1, g * p.2) = spectral p at hp
+  rw [hp, show (g * p.1) * (g * p.2)⁻¹ = p.1 * p.2⁻¹ by
+    simpa only [div_eq_mul_inv] using mul_div_mul_left_eq_div p.1 p.2 g]
+
 /-- Paper: (12.5.1.4), p. 520. The smoothened global geometric kernel is invariant at
 every pair of centers under simultaneous translation by a norm-one idele class. -/
 theorem smoothenedStripGeometricKernel_normOneTranslation (a : ℝ) {α s : ℝ}
@@ -308,13 +324,7 @@ theorem smoothenedStripGeometricKernel_normOneTranslation (a : ℝ) {α s : ℝ}
   rw [← one_mul (k (x, y))]
   apply dSequenceSmoothening_translation ((μ𝔽).prod μ𝔽) _ _ (g, g) (x, y) 1 one_ne_zero
   simp only [one_mul]
-  filter_upwards [globalStripSpectralKernel_normOneTranslation_ae a hα hs φ hK g hg] with p hp
-  let spectral := globalStripSpectralKernel (F := F) a hα hs φ hK
-  change φ.val ((g * p.1) * (g * p.2)⁻¹) - spectral (g * p.1, g * p.2) =
-    φ.val (p.1 * p.2⁻¹) - spectral p
-  change spectral (g * p.1, g * p.2) = spectral p at hp
-  rw [hp, show (g * p.1) * (g * p.2)⁻¹ = p.1 * p.2⁻¹ by
-    simpa only [div_eq_mul_inv] using mul_div_mul_left_eq_div p.1 p.2 g]
+  exact globalStripGeometricKernel_normOneTranslation_ae a hα hs φ hK g hg
 
 /-- Paper: (11.3.2.1), p. 495. If the test transforms by a scalar under a norm-one
 translation, the smoothened geometric kernel transforms by the inverse scalar in the

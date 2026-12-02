@@ -59,12 +59,12 @@ set_option quotPrecheck false in
 local notation "Lβ" E => E →Lᵤ[ℂ, {s : Set E | Bornology.IsVonNBounded ℂ s}] E
 
 /-- The Hardy–Sobolev density on a compact base interval is positive. -/
-private theorem intervalSobolevDensity_pos' (a b s t : ℝ) : 0 < intervalSobolevDensity a b s t := by
+theorem intervalSobolevDensity_pos' (a b s t : ℝ) : 0 < intervalSobolevDensity a b s t := by
   unfold intervalSobolevDensity
   exact mul_pos (lt_max_of_lt_left (Real.exp_pos _)) (Real.rpow_pos_of_pos (by positivity) _)
 
 /-- The Hardy–Sobolev density on a compact base interval is continuous. -/
-private theorem continuous_intervalSobolevDensity (a b s : ℝ) :
+theorem continuous_intervalSobolevDensity (a b s : ℝ) :
     Continuous (intervalSobolevDensity a b s) := by
   unfold intervalSobolevDensity
   refine Continuous.mul (by fun_prop) (Continuous.rpow_const (by fun_prop) fun t ↦ Or.inl ?_)
