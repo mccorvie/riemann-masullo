@@ -171,20 +171,19 @@ private theorem exists_detecting_profile {X : Type*} [MeasurableSpace X] (μ : M
         simp [integral_const_mul, hc₀, hr₀, hi₀]
   simp [measureReal_def, ENNReal.toReal_ne_zero.mpr ⟨hμ, measure_ne_top _ _⟩] at hmass
 
-/-- Paper: (11.3.2.1), p. 495, with (12.2.2.2), p. 508. On every positive
-finite angular domain, at each prescribed angular character, a normalized
-norm-dilation invariant two-sheet lift has nonzero first shell coefficient.
-Reconstruction: the base is fixed before choosing the two-sheet lift. -/
-theorem exists_indentation_firstPacket_angularCoefficient_ne_zero (S : Finset V)
+/-- The first packet of a two-sheet lift realizes any continuous probability profile
+of the angular character. The same lift realizes the moment on every finite-measure domain. -/
+theorem exists_indentation_firstPacket_profile (S : Finset V)
     (hS : ∀ v ∈ S, ∀ w : V, w.under (𝓞 ℚ) = v.under (𝓞 ℚ) → w ∈ S)
     {b : I𝔽 → ℝ} (hb : IsIndentation H𝔽 Measure.count b)
     (hsupp : Function.support b ⊆ sLocalDivisorialStratum F S)
     (hinv : ∀ t y, b (y * canonicalIdeleNormSection F t) = b y)
-    (E : Set N𝔽) (hE₀ : ν E ≠ 0) (hE₁ : ν E ≠ ∞) (ω : PontryaginDual C₁) :
+    (ω : PontryaginDual C₁) (u : Circle → ℝ) (hu : Continuous u) (hI : ∀ z, u z ∈ Icc 0 1) :
     ∃ b' : I𝔽 → ℝ, IsIndentation H𝔽 Measure.count b' ∧
       (∀ t y, b' (y * canonicalIdeleNormSection F t) = b' y) ∧
-      orbitalShellAngularCoefficient S 0 b' E ω ≠ 0 := by
-  let : IsFiniteMeasure ((normOneIdeleTamagawaMeasure F).restrict E) := isFiniteMeasure_restrict.mpr hE₁
+      ∀ E : Set N𝔽, ν E ≠ ∞ → orbitalShellAngularCoefficient S 0 b' E ω =
+        ∫ g in E, (-((1 - (u 1 * u (ω angle(g)) + (1 - u 1) * (1 - u (ω angle(g))))) : ℝ) : ℂ)
+          * (ω angle(g) : ℂ)⁻¹ ∂ν := by
   let σ : ℝ≥0ˣ →* C𝔽 := (QuotientGroup.mk' H𝔽).comp (canonicalIdeleNormSection F)
   let n := ideleClassNorm F
   have hs : RightInverse σ n := canonicalIdeleNormSection_rightInverse F
@@ -204,7 +203,6 @@ theorem exists_indentation_firstPacket_angularCoefficient_ne_zero (S : Finset V)
   let χ (g : N𝔽) := ω angle(g)
   have hc : Continuous χ := ω.continuous.comp
     ((continuous_quotient_mk'.comp continuous_subtype_val).subtype_mk _)
-  obtain ⟨u, hu, hI, hne⟩ := exists_detecting_profile ((normOneIdeleTamagawaMeasure F).restrict E) (by simpa using hE₀) χ hc.measurable
   let f (c : C𝔽) := u (ω (ρ c))
   have hf : Continuous f := hu.comp (ω.continuous.comp hρ)
   have hf₁ : f 1 = u 1 := by
@@ -214,6 +212,8 @@ theorem exists_indentation_firstPacket_angularCoefficient_ne_zero (S : Finset V)
   obtain ⟨b', hb', ht, hm⟩ := exists_indentation_firstPacket_discardedMass S hS hb hsupp f hf
     (fun c ↦ (hI _).1) (fun c ↦ (hI _).2)
   refine ⟨b', hb', fun t ↦ ht t (hinv t) (fun c ↦ congrArg (fun z ↦ u (ω z)) (hρt c t)), ?_⟩
+  intro E hE₁
+  let : IsFiniteMeasure ((normOneIdeleTamagawaMeasure F).restrict E) := isFiniteMeasure_restrict.mpr hE₁
   let d (g : N𝔽) := discardedProbability (u 1) (u (χ g))
   have hd : IntegrableOn d E ν := by
     apply (integrable_const (1 : ℝ)).mono'
@@ -222,8 +222,30 @@ theorem exists_indentation_firstPacket_angularCoefficient_ne_zero (S : Finset V)
     · exact ae_of_all _ fun g ↦ by
         have h := discardedProbability_mem (hI 1) (hI (χ g))
         simpa [d, Real.norm_eq_abs, abs_of_nonneg h.1] using h.2
-  rw [orbitalShellAngularCoefficient_first_eq_integral S hb' E ω d hd (fun g ↦ by
-    simpa only [d, discardedProbability, hf₁, hfg] using hm g.val)]
+  exact orbitalShellAngularCoefficient_first_eq_integral S hb' E ω d hd (fun g ↦ by
+    simpa only [d, discardedProbability, hf₁, hfg] using hm g.val)
+
+/-- Paper: (11.3.2.1), p. 495, with (12.2.2.2), p. 508. On every positive
+finite angular domain, at each prescribed angular character, a normalized
+norm-dilation invariant two-sheet lift has nonzero first shell coefficient.
+Reconstruction: the base is fixed before choosing the two-sheet lift. -/
+theorem exists_indentation_firstPacket_angularCoefficient_ne_zero (S : Finset V)
+    (hS : ∀ v ∈ S, ∀ w : V, w.under (𝓞 ℚ) = v.under (𝓞 ℚ) → w ∈ S)
+    {b : I𝔽 → ℝ} (hb : IsIndentation H𝔽 Measure.count b)
+    (hsupp : Function.support b ⊆ sLocalDivisorialStratum F S)
+    (hinv : ∀ t y, b (y * canonicalIdeleNormSection F t) = b y)
+    (E : Set N𝔽) (hE₀ : ν E ≠ 0) (hE₁ : ν E ≠ ∞) (ω : PontryaginDual C₁) :
+    ∃ b' : I𝔽 → ℝ, IsIndentation H𝔽 Measure.count b' ∧
+      (∀ t y, b' (y * canonicalIdeleNormSection F t) = b' y) ∧
+      orbitalShellAngularCoefficient S 0 b' E ω ≠ 0 := by
+  let : IsFiniteMeasure ((normOneIdeleTamagawaMeasure F).restrict E) := isFiniteMeasure_restrict.mpr hE₁
+  let χ (g : N𝔽) := ω angle(g)
+  have hc : Continuous χ := ω.continuous.comp
+    ((continuous_quotient_mk'.comp continuous_subtype_val).subtype_mk _)
+  obtain ⟨u, hu, hI, hne⟩ := exists_detecting_profile ((normOneIdeleTamagawaMeasure F).restrict E) (by simpa using hE₀) χ hc.measurable
+  obtain ⟨b', hb', ht, h⟩ := exists_indentation_firstPacket_profile S hS hb hsupp hinv ω u hu hI
+  refine ⟨b', hb', ht, ?_⟩
+  rw [h E hE₁]
   exact hne
 
 end RiemannMasullo
