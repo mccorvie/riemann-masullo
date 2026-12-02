@@ -237,7 +237,10 @@ private theorem ae_norm_regular_pairs_of_covariance (a : ℝ) (ha : 0 < a)
   · exact (hz.const_mul (c : ℂ)).congr (fun n ↦ (havg n).symm)
   · filter_upwards [hM] with n hn
     rw [← hgp, setAverage_mulLeft_of_ae μ₂ (fun y ↦ ‖k y‖) g (x, x)
-      (hsym.mono fun y hy ↦ by change ‖k (g * y)‖ = ‖k y‖; rw [hy, norm_mul, Circle.norm_coe, one_mul])]
+      (hsym.mono fun y hy ↦ by
+        change k (g * y) = (c : ℂ) * k y at hy
+        change ‖k (g * y)‖ = ‖k y‖
+        rw [hy, norm_mul, Circle.norm_coe, one_mul])]
     exact hn
 
 /-- Paper: (11.3.2.1), p. 495. For a radial test vanishing near the identity, almost
@@ -301,11 +304,22 @@ private theorem radialTest_one_homogeneous (φ : BruhatCompactSupport C𝔽)
     hrad (u.val * y) y (by rw [map_mul, show ideleClassNorm F u.val = 1 from u.property, one_mul])
 
 include hν hS in
+private theorem partialKernel_quotient_windows :
+    IsDPrimeSequence μ𝔽 Ū ∧ ∀ n, IsOpen (U n) ∧ IsCompact (closure (U n)) ∧ InjOn π𝔽 (U n) := by
+  let : DiscreteTopology H𝔽 := isDiscrete_iff_discreteTopology.mp (ideleGroup_quotient.{_, 0} F).2.2.1
+  exact ⟨IsDiagonalIndentationSituation.quotient H𝔽 (ideleGroup_quotient.{_, 0} F).2.1 hν hS,
+    fun n ↦ ⟨(hS.2.2 n).2.1, (hS.2.2 n).2.2.1,
+      (IsIndentationFundamentalDomain.injOn_quotient H𝔽 hS.1).mono (hS.2.2 n).1⟩⟩
+
+include hν in
 /-- Paper: (11.3.1.4)–(11.3.2.1), pp. 494–495. At almost every norm, smoothening an
 upstairs multiplier times the raw geometric kernel gives the multiplier times the
 quotient smoothening at every pair of ideles of that norm. The test has a single angular character and
 vanishes on a neighborhood of the identity. -/
-theorem ae_norm_smoothened_weighted_stripKernel_pairs_of_homogeneous (a : ℝ) (ha : 0 < a) {α s : ℝ}
+theorem ae_norm_smoothened_weighted_stripKernel_pairs_of_homogeneous
+    (hU : IsDPrimeSequence μ U) (hQ : IsDPrimeSequence μ𝔽 Ū)
+    (hW : ∀ n, IsOpen (U n) ∧ IsCompact (closure (U n)) ∧ InjOn π𝔽 (U n))
+    (a : ℝ) (ha : 0 < a) {α s : ℝ}
     (hα : 0 ≤ α) (hs : 1 < s) (φ : BruhatCompactSupport C𝔽) (hφ : (1 : C𝔽) ∉ tsupport φ.val)
     (ω : PontryaginDual C₁) (hφω : ∀ (u : C₁) y, φ.val (u.val * y) = (ω u : ℂ) * φ.val y)
     (hK : stripKernel(a, hα, hs, φ)) :
@@ -317,8 +331,7 @@ theorem ae_norm_smoothened_weighted_stripKernel_pairs_of_homogeneous (a : ℝ) (
   intro k
   have hH : IsClosed (H𝔽 : Set I𝔽) := (ideleGroup_quotient.{_, 0} F).2.1
   let : DiscreteTopology H𝔽 := isDiscrete_iff_discreteTopology.mp (ideleGroup_quotient.{_, 0} F).2.2.1
-  have hQ := IsDiagonalIndentationSituation.quotient H𝔽 hH hν hS
-  have hm (n : ℕ) : MeasurableSet (Ū n) := (QuotientGroup.isOpenMap_coe _ (hS.2.2 n).2.1).measurableSet
+  have hm (n : ℕ) : MeasurableSet (Ū n) := (QuotientGroup.isOpenMap_coe _ (hW n).1).measurableSet
   have hi := (globalStripGeometricKernel_ae_diagonal_regular_bounded a ha hα hs φ hφ hK Ū hQ hm).1
   filter_upwards [ae_norm_globalStripGeometricKernel_regular_bounded_pairs_of_homogeneous a ha hα hs φ hφ ω hφω hK
     Ū hQ hm] with t ht
@@ -329,7 +342,8 @@ theorem ae_norm_smoothened_weighted_stripKernel_pairs_of_homogeneous (a : ℝ) (
       (𝓝 (dSequenceKernelSmoothening μ𝔽 Ū k (π₂ p))) := by
     simpa only [dSequenceKernelSmoothening, dSequenceSmootheningOrZero, dite_eq_left hr,
       dSequenceSmoothening] using (tendsto_nhds_limUnder hr)
-  have he := tendsto_weighted_quotientPullback_average_of_bounded_norm H𝔽 hH hν hS p k hi w hw hc hb hz
+  have he := tendsto_weighted_quotientPullback_average_of_injOn H𝔽 hH hν hU hQ
+    (fun n ↦ (hW n).1) (fun n ↦ (hW n).2.1) (fun n ↦ (hW n).2.2) p k hi w hw hc hb hz
   have hu : p ∈ dSequenceRegularSet (μ.prod μ) (fun n ↦ rect(U, n)) (fun v ↦ w v * k (π₂ v)) := ⟨_, he⟩
   simpa only [dSequenceKernelSmoothening, dSequenceSmootheningOrZero, dite_eq_left hu,
     dSequenceSmoothening] using he.limUnder_eq
@@ -347,17 +361,21 @@ theorem ae_norm_smoothened_weighted_stripKernel_pairs (a : ℝ) (ha : 0 < a) {α
     ∀ᵐ t ∂positiveRealHaar, ∀ p : I𝔽 × I𝔽, ideleNorm F p.1 = t → ideleNorm F p.2 = t →
       ∀ w : I𝔽 × I𝔽 → ℂ, AEStronglyMeasurable w (μ.prod μ) → ContinuousAt w p →
         dSequenceKernelSmoothening μ U (fun v ↦ w v * k (π₂ v)) p =
-          w p * dSequenceKernelSmoothening μ𝔽 Ū k (π₂ p) :=
-  ae_norm_smoothened_weighted_stripKernel_pairs_of_homogeneous hν hS a ha hα hs φ hφ 1
+          w p * dSequenceKernelSmoothening μ𝔽 Ū k (π₂ p) := by
+  obtain ⟨hQ, hW⟩ := partialKernel_quotient_windows hν hS
+  exact ae_norm_smoothened_weighted_stripKernel_pairs_of_homogeneous hν hS.2.1 hQ hW a ha hα hs φ hφ 1
     (radialTest_one_homogeneous φ hrad) hK
 
 set_option maxHeartbeats 800000 in
-include hν hS in
+include hν in
 /-- Paper: (11.3.1.4)–(11.3.2.1), pp. 494–495. Form the partial kernel upstairs first,
 including both divisorial indicators and the normalized lift, and then smoothen it.
 Its orbital sample agrees with the sample obtained by smoothing downstairs first.
 This holds for every homogeneous test vanishing near the identity. -/
-theorem orbitalSample_smoothened_partialStripKernel_of_homogeneous (a : ℝ) (ha : 0 < a) {α s : ℝ}
+theorem orbitalSample_smoothened_partialStripKernel_of_homogeneous
+    (hU : IsDPrimeSequence μ U) (hQ : IsDPrimeSequence μ𝔽 Ū)
+    (hW : ∀ n, IsOpen (U n) ∧ IsCompact (closure (U n)) ∧ InjOn π𝔽 (U n))
+    (a : ℝ) (ha : 0 < a) {α s : ℝ}
     (hα : 0 ≤ α) (hs : 1 < s) (φ : BruhatCompactSupport C𝔽) (hφ : (1 : C𝔽) ∉ tsupport φ.val)
     (ω : PontryaginDual C₁) (hφω : ∀ (u : C₁) y, φ.val (u.val * y) = (ω u : ℂ) * φ.val y)
     (hK : stripKernel(a, hα, hs, φ)) (τ : ℝ≥0ˣ →ₜ* I𝔽) (hτ : RightInverse τ (ideleNorm F))
@@ -375,14 +393,14 @@ theorem orbitalSample_smoothened_partialStripKernel_of_homogeneous (a : ℝ) (ha
     exact (isClopen_divisorialStratum T).continuous_indicator continuous_const
   have hw : Continuous w := ((hcI (primaryDivisorialPlaces F S (j + 1))).comp continuous_snd |>.sub
     ((hcI (primaryDivisorialPlaces F S j)).comp continuous_snd)).mul
-    (Complex.continuous_ofReal.comp (continuous_diagonalIndentationWeight H𝔽 hH hν hS hb))
+    (Complex.continuous_ofReal.comp (IsIndentation.continuous_diagonalWeight H𝔽 hH hb))
   have hshape (K : C𝔽 × C𝔽 → ℂ) : Δ K = fun v ↦ w v * K (π₂ v) := by
     funext v
     exact (mul_assoc _ _ _).symm
   apply tsum_congr
   intro ξ
   apply integral_congr_ae
-  filter_upwards [ae_norm_smoothened_weighted_stripKernel_pairs_of_homogeneous hν hS a ha hα hs φ hφ ω hφω hK] with t ht
+  filter_upwards [ae_norm_smoothened_weighted_stripKernel_pairs_of_homogeneous hν hU hQ hW a ha hα hs φ hφ ω hφω hK] with t ht
   apply integral_congr_ae
   apply ae_of_all
   intro g
@@ -406,8 +424,9 @@ theorem orbitalSample_smoothened_partialStripKernel (a : ℝ) (ha : 0 < a) {α s
     let k := raw(a, hα, hs, φ, hK)
     let Δ := fun K : C𝔽 × C𝔽 → ℂ ↦ divisorialKernelDifference S j (indLift(b, K))
     orbitalSample(τ, dSequenceKernelSmoothening μ U (Δ k), E) =
-      orbitalSample(τ, Δ (dSequenceKernelSmoothening μ𝔽 Ū k), E) :=
-  orbitalSample_smoothened_partialStripKernel_of_homogeneous hν hS a ha hα hs φ hφ 1
+      orbitalSample(τ, Δ (dSequenceKernelSmoothening μ𝔽 Ū k), E) := by
+  obtain ⟨hQ, hW⟩ := partialKernel_quotient_windows hν hS
+  exact orbitalSample_smoothened_partialStripKernel_of_homogeneous hν hS.2.1 hQ hW a ha hα hs φ hφ 1
     (radialTest_one_homogeneous φ hrad) hK τ hτ S j b hb E
 
 local notation "nrm(" x ")" => (((ideleClassNorm F x).val : ℝ≥0) : ℝ)

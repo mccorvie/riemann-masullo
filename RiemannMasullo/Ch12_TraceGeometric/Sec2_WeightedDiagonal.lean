@@ -101,31 +101,33 @@ private theorem map_restrict_eq_restrict_quotient_of_injOn {A : Set G} (hA : IsO
   exact (ENNReal.toReal_eq_toReal_iff' (measure_ne_top_of_subset inter_subset_right hfin)
     (measure_ne_top_of_subset inter_subset_right hfin')).mp he
 
+include hH hν in
+/-- The counting-normalized quotient preserves the Haar mass of each precompact
+open set on which its projection is injective. -/
+theorem measure_quotient_image_of_precompact_open {A : Set G} (hA : IsOpen A)
+    (hc : IsCompact (closure A)) (hinj : InjOn π A) : ν (π '' A) = μ A := by
+  let : BorelSpace Q := ⟨rfl⟩
+  have hm := congrArg (fun m : Measure Q ↦ m univ)
+    (map_restrict_eq_restrict_quotient_of_injOn H hH hν hA hc hinj)
+  have hπ : Measurable π := (show Continuous π from QuotientGroup.continuous_mk).measurable
+  simpa only [Measure.map_apply hπ MeasurableSet.univ, preimage_univ, Measure.restrict_apply_univ] using hm.symm
+
 variable {D : Set G} {U : ℕ → Set G} (hS : IsDiagonalIndentationSituation H μ D U)
 
 local notation "π₂" => Prod.map (QuotientGroup.mk' H) (QuotientGroup.mk' H)
 local notation "box(" V ", " n ", " p ")" => (p • (V n ×ˢ V n))
 local notation "Ū" => (fun n ↦ π '' U n)
 
-include hH hν hS in
-/-- The quotient map on both coordinates preserves the restricted measures on every
-translated product box, including boxes centered on different sheets. -/
-theorem IsDiagonalIndentationSituation.measurePreserving_box (p : G × G) (n : ℕ) :
+include hH hν in
+/-- Each translated product of an injective precompact open quotient window
+pushes to the corresponding restricted product measure downstairs. -/
+theorem measurePreserving_quotient_box_of_injOn (p : G × G) (n : ℕ)
+    (huO : IsOpen (U n)) (huC : IsCompact (closure (U n))) (huI : InjOn π (U n)) :
     MeasurePreserving π₂ ((μ.prod μ).restrict box(U, n, p))
       ((ν.prod ν).restrict box(Ū, n, π₂ p)) := by
   let : BorelSpace Q := ⟨rfl⟩
   let : ν.IsHaarMeasure := hν.1
   have hp : Continuous π := QuotientGroup.continuous_mk
-  obtain ⟨hD, _, hUn⟩ := hS
-  obtain ⟨huD, huO, huC, _⟩ := hUn n
-  have injD : InjOn π D := by
-    intro x hx y hy he
-    let h : H := ⟨x⁻¹ * y, QuotientGroup.eq.mp he⟩
-    obtain ⟨a, _, ha⟩ := hD.2.1 x
-    have hh : h = 1 := (ha h (by simpa [h, Subgroup.smul_def, smul_eq_mul, mul_comm x y,
-      mul_assoc, mul_left_comm] using hy)).trans (ha 1 (by simpa using hx)).symm
-    have he' : x⁻¹ * y = 1 := congrArg Subtype.val hh
-    exact inv_mul_eq_one.mp he'
   have hsingle (z : G) : (μ.restrict (z • U n)).map π = ν.restrict (π z • Ū n) := by
     have he : π '' (z • U n) = π z • Ū n := by
       change π '' ((z * ·) '' U n) = (π z * ·) '' (π '' U n)
@@ -138,7 +140,7 @@ theorem IsDiagonalIndentationSituation.measurePreserving_box (p : G × G) (n : �
     · rintro _ ⟨a, ha, rfl⟩ _ ⟨b, hb, rfl⟩ heq
       change π (z * a) = π (z * b) at heq
       rw [map_mul, map_mul, mul_right_inj] at heq
-      rw [injD (huD ha) (huD hb) heq]
+      rw [huI ha hb heq]
   refine ⟨hp.measurable.prodMap hp.measurable, ?_⟩
   rcases p with ⟨x, y⟩
   change Measure.map π₂ ((μ.prod μ).restrict ((x, y) • (U n ×ˢ U n))) =
@@ -149,6 +151,27 @@ theorem IsDiagonalIndentationSituation.measurePreserving_box (p : G × G) (n : �
       Set.prodMap_image_prod (π x * ·) (π y * ·) _ _,
     ← Measure.prod_restrict, ← Measure.prod_restrict, ← Measure.map_prod_map _ _ hp.measurable hp.measurable,
     hsingle x, hsingle y]
+
+/-- A fundamental domain with unique representatives lies in a single sheet of the quotient. -/
+theorem IsIndentationFundamentalDomain.injOn_quotient (hD : IsIndentationFundamentalDomain H μ D) :
+    InjOn π D := by
+  intro x hx y hy he
+  let h : H := ⟨x⁻¹ * y, QuotientGroup.eq.mp he⟩
+  obtain ⟨a, _, ha⟩ := hD.2.1 x
+  have hh : h = 1 := (ha h (by simpa [h, Subgroup.smul_def, smul_eq_mul, mul_comm x y,
+    mul_assoc, mul_left_comm] using hy)).trans (ha 1 (by simpa using hx)).symm
+  have he' : x⁻¹ * y = 1 := congrArg Subtype.val hh
+  exact inv_mul_eq_one.mp he'
+
+include hH hν hS in
+/-- The quotient map on both coordinates preserves the restricted measures on every
+translated product box, including boxes centered on different sheets. -/
+theorem IsDiagonalIndentationSituation.measurePreserving_box (p : G × G) (n : ℕ) :
+    MeasurePreserving π₂ ((μ.prod μ).restrict box(U, n, p))
+      ((ν.prod ν).restrict box(Ū, n, π₂ p)) := by
+  obtain ⟨hD, _, hUn⟩ := hS
+  obtain ⟨huD, huO, huC, _⟩ := hUn n
+  exact measurePreserving_quotient_box_of_injOn H hH hν p n huO huC ((IsIndentationFundamentalDomain.injOn_quotient H hD).mono huD)
 
 /-- A set average is preserved by a map pushing its restricted measure to the other
 restricted measure. This applies to absolute values as well as complex kernels. -/
@@ -165,6 +188,43 @@ private theorem setAverage_comp_of_measurePreserving_restrict {X Y E : Type*}
   rw [← h.map_eq] at hg ⊢
   exact (integral_map h.measurable.aemeasurable hg).symm
 
+include hH hν in
+/-- Paper: Proposition 12.2.2.2(4), pp. 509–511. At every lifted pair whose quotient
+averages converge and whose quotient absolute averages are eventually bounded, multiplication
+by a measurable weight continuous at that pair commutes with the limit of product averages on injective windows.
+The multiplier is applied upstairs before smoothening. -/
+theorem tendsto_weighted_quotientPullback_average_of_injOn
+    (hU : IsDPrimeSequence μ U) (hQ : IsDPrimeSequence ν Ū)
+    (hO : ∀ n, IsOpen (U n)) (hC : ∀ n, IsCompact (closure (U n))) (hI : ∀ n, InjOn π (U n))
+    (p : G × G) (k : Q × Q → ℂ) (hk : LocallyIntegrable k (ν.prod ν))
+    (w : G × G → ℂ) (hw : AEStronglyMeasurable w (μ.prod μ)) (hwc : ContinuousAt w p)
+    (hb : ∃ M : ℝ, ∀ᶠ n in atTop, (⨍ q in box(Ū, n, π₂ p), ‖k q‖ ∂ν.prod ν) ≤ M)
+    {z : ℂ} (hz : Tendsto (fun n ↦ dSequenceAverage (ν.prod ν) (Ū n ×ˢ Ū n) k (π₂ p))
+      atTop (𝓝 z)) :
+    Tendsto (fun n ↦ dSequenceAverage (μ.prod μ) (U n ×ˢ U n) (fun v ↦ w v * k (π₂ v)) p)
+      atTop (𝓝 (w p * z)) := by
+  let : BorelSpace Q := ⟨rfl⟩
+  let : IsClosed (H : Set G) := hH
+  let : ν.IsHaarMeasure := hν.1
+  have hbox := hU.prod_self
+  have hQ₂ := hQ.prod_self
+  have hpres (n : ℕ) := measurePreserving_quotient_box_of_injOn H hH hν p n (hO n) (hC n) (hI n)
+  have hopen (n : ℕ) : IsOpen box(U, n, p) := ((hO n).prod (hO n)).smul p
+  have hk' : IntegrableAtFilter (fun v ↦ k (π₂ v)) (𝓝 p) (μ.prod μ) := by
+    obtain ⟨V, hV, hi⟩ := hk (π₂ p)
+    obtain ⟨n, hn⟩ := (hQ₂.eventually_translate_subset (π₂ p) V hV).exists
+    have hmem : p ∈ box(U, n, p) := by
+      refine ⟨1, ⟨(hU.1.1 n).1, (hU.1.1 n).1⟩, ?_⟩
+      exact mul_one p
+    exact ⟨_, (hopen n).mem_nhds hmem, (hpres n).integrable_comp_of_integrable (hi.mono_set hn)⟩
+  refine tendsto_setAverage_mul_of_bounded_norm (hbox.eventually_translate_subset p)
+    (fun n ↦ (hopen n).measurableSet) hk' hwc hw ?_ ?_
+  · obtain ⟨M, hM⟩ := hb
+    refine ⟨M, hM.mono fun n hn ↦ ?_⟩
+    exact (setAverage_comp_of_measurePreserving_restrict (hpres n) _ hk.aestronglyMeasurable.norm.restrict).le.trans hn
+  · exact hz.congr fun n ↦ (setAverage_comp_of_measurePreserving_restrict (hpres n) k
+      hk.aestronglyMeasurable.restrict).symm
+
 include hH hν hS in
 /-- Paper: Proposition 12.2.2.2(4), pp. 509–511. At every lifted pair whose quotient
 averages converge and whose quotient absolute averages are eventually bounded, multiplication
@@ -178,27 +238,10 @@ theorem tendsto_weighted_quotientPullback_average_of_bounded_norm
       atTop (𝓝 z)) :
     Tendsto (fun n ↦ dSequenceAverage (μ.prod μ) (U n ×ˢ U n) (fun v ↦ w v * k (π₂ v)) p)
       atTop (𝓝 (w p * z)) := by
-  let : BorelSpace Q := ⟨rfl⟩
-  let : IsClosed (H : Set G) := hH
-  let : ν.IsHaarMeasure := hν.1
-  have hbox := hS.2.1.prod_self
-  have hQ := (IsDiagonalIndentationSituation.quotient H hH hν hS).prod_self
-  have hpres := IsDiagonalIndentationSituation.measurePreserving_box H hH hν hS p
-  have hopen (n : ℕ) : IsOpen box(U, n, p) := ((hS.2.2 n).2.1.prod (hS.2.2 n).2.1).smul p
-  have hk' : IntegrableAtFilter (fun v ↦ k (π₂ v)) (𝓝 p) (μ.prod μ) := by
-    obtain ⟨V, hV, hi⟩ := hk (π₂ p)
-    obtain ⟨n, hn⟩ := (hQ.eventually_translate_subset (π₂ p) V hV).exists
-    have hmem : p ∈ box(U, n, p) := by
-      refine ⟨1, ⟨(hS.2.1.1.1 n).1, (hS.2.1.1.1 n).1⟩, ?_⟩
-      exact mul_one p
-    exact ⟨_, (hopen n).mem_nhds hmem, (hpres n).integrable_comp_of_integrable (hi.mono_set hn)⟩
-  refine tendsto_setAverage_mul_of_bounded_norm (hbox.eventually_translate_subset p)
-    (fun n ↦ (hopen n).measurableSet) hk' hwc hw ?_ ?_
-  · obtain ⟨M, hM⟩ := hb
-    refine ⟨M, hM.mono fun n hn ↦ ?_⟩
-    exact (setAverage_comp_of_measurePreserving_restrict (hpres n) _ hk.aestronglyMeasurable.norm.restrict).le.trans hn
-  · exact hz.congr fun n ↦ (setAverage_comp_of_measurePreserving_restrict (hpres n) k
-      hk.aestronglyMeasurable.restrict).symm
+  apply tendsto_weighted_quotientPullback_average_of_injOn H hH hν hS.2.1
+    (IsDiagonalIndentationSituation.quotient H hH hν hS) (fun n ↦ (hS.2.2 n).2.1)
+    (fun n ↦ (hS.2.2 n).2.2.1) _ p k hk w hw hwc hb hz
+  exact fun n ↦ (IsIndentationFundamentalDomain.injOn_quotient H hS.1).mono (hS.2.2 n).1
 
 section Nuclear
 
