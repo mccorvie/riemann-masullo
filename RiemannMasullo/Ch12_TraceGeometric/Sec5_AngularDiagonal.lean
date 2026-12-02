@@ -264,6 +264,23 @@ theorem stripGeometricKernel_mulLeft_fst_ae (a : ℝ) {α s : ℝ}
   simp only [mul_assoc, hφ, hp, mul_sub]
 
 open scoped Pointwise in
+/-- Each finite kernel average preserves almost-everywhere covariance under a group
+translation with constant multiplier. -/
+theorem dSequenceAverage_translation_of_ae {G : Type*} [CommGroup G]
+    [TopologicalSpace G] [IsTopologicalGroup G] [MeasurableSpace G] [BorelSpace G]
+    (μ : Measure G) [μ.IsMulLeftInvariant] (U : Set G) (f : G → ℂ) (g x : G)
+    (c : ℂ) (hf : ∀ᵐ y ∂μ, f (g * y) = c * f y) :
+    dSequenceAverage μ U f (g * x) = c * dSequenceAverage μ U f x := by
+  let V := x • U
+  rw [dSequenceAverage, dSequenceAverage, mul_smul, setAverage_eq, setAverage_eq]
+  change (μ.real (g • V))⁻¹ • (∫ y in g • V, f y ∂μ) = c * ((μ.real V)⁻¹ • _)
+  have hi : (∫ y in g • V, f y ∂μ) = c * ∫ y in V, f y ∂μ :=
+    ((measurePreserving_mul_left μ g).setIntegral_image_emb
+      (MeasurableEquiv.mulLeft g).measurableEmbedding f V).trans
+        ((integral_congr_ae (ae_restrict_of_ae hf)).trans (integral_const_mul ..))
+  rw [measureReal_def, measureReal_def, measure_smul, hi, mul_smul_comm]
+
+open scoped Pointwise in
 /-- Translate each averaging set by the group element. A nonzero scalar preserves convergence
 in both directions, giving the same covariance at regular and irregular centers. -/
 private theorem dSequenceSmoothening_translation {G : Type*} [CommGroup G]
@@ -273,14 +290,7 @@ private theorem dSequenceSmoothening_translation {G : Type*} [CommGroup G]
     dSequenceSmootheningOrZero μ U f (g * x) = c * dSequenceSmootheningOrZero μ U f x := by
   have havg (n : ℕ) :
       dSequenceAverage μ (U n) f (g * x) = c * dSequenceAverage μ (U n) f x := by
-    let V := x • U n
-    rw [dSequenceAverage, dSequenceAverage, mul_smul, setAverage_eq, setAverage_eq]
-    change (μ.real (g • V))⁻¹ • (∫ y in g • V, f y ∂μ) = c * ((μ.real V)⁻¹ • _)
-    have hi : (∫ y in g • V, f y ∂μ) = c * ∫ y in V, f y ∂μ :=
-      ((measurePreserving_mul_left μ g).setIntegral_image_emb
-        (MeasurableEquiv.mulLeft g).measurableEmbedding f V).trans
-          ((integral_congr_ae (ae_restrict_of_ae hf)).trans (integral_const_mul ..))
-    rw [measureReal_def, measureReal_def, measure_smul, hi, mul_smul_comm]
+    exact dSequenceAverage_translation_of_ae μ (U n) f g x c hf
   have hlim {z : ℂ} (hz : Tendsto (fun n ↦ dSequenceAverage μ (U n) f x) atTop (𝓝 z)) :
       Tendsto (fun n ↦ dSequenceAverage μ (U n) f (g * x)) atTop (𝓝 (c * z)) := by
     simpa only [havg] using hz.const_mul c

@@ -169,15 +169,33 @@ private theorem rawStripKernel_angularPair (a : ℝ) {α s : ℝ} (hα : 0 ≤ �
   change k (r * p.1, r * p.2) = k p at hq
   rwa [← mul_assoc, div_mul_cancel, one_mul, hq] at hp
 
-/-- Paper: (11.3.2.1), p. 495. For a radial test vanishing near the identity, almost
-every norm has the following simultaneous property: every pair of quotient classes at
-that norm has convergent geometric-kernel averages and eventually bounded absolute
-averages. In particular this covers pairs representing different classes. -/
-theorem ae_norm_globalStripGeometricKernel_regular_bounded_pairs (a : ℝ) (ha : 0 < a)
+/-- Independent angular translations act on the two arguments of a homogeneous raw
+kernel with the phase of the relative angle, almost everywhere. -/
+private theorem rawStripKernel_angularPair_of_homogeneous (a : ℝ) {α s : ℝ} (hα : 0 ≤ α) (hs : 1 < s)
+    (φ : BruhatCompactSupport C𝔽) (hK : stripKernel(a, hα, hs, φ))
+    (ω : PontryaginDual C₁) (hφω : ∀ (u : C₁) y, φ.val (u.val * y) = (ω u : ℂ) * φ.val y)
+    (l r : C𝔽) (hl : ideleClassNorm F l = 1) (hr : ideleClassNorm F r = 1) :
+    ∃ c : Circle, ∀ᵐ p ∂μ₂, raw(a, hα, hs, φ, hK) ((l, r) * p) =
+      (c : ℂ) * raw(a, hα, hs, φ, hK) p := by
+  let u : C₁ := ⟨l / r, by change ideleClassNorm F (l / r) = 1; rw [map_div, hl, hr, div_one]⟩
+  let k := raw(a, hα, hs, φ, hK)
+  refine ⟨ω u, ?_⟩
+  have he := stripGeometricKernel_mulLeft_fst_ae a hα hs φ hK u.val u.property (ω u : ℂ)
+    (Circle.coe_ne_zero _) (hφω u)
+  have htr := (measurePreserving_mul_left μ₂ (r, r)).quasiMeasurePreserving.ae he
+  filter_upwards [htr, globalStripGeometricKernel_normOneTranslation_ae a hα hs φ hK r hr] with p hp hq
+  change k (l * p.1, r * p.2) = (ω u : ℂ) * k p
+  change k ((l / r) * (r * p.1), r * p.2) = (ω u : ℂ) * k (r * p.1, r * p.2) at hp
+  change k (r * p.1, r * p.2) = k p at hq
+  rwa [← mul_assoc, div_mul_cancel, hq] at hp
+
+private theorem ae_norm_regular_pairs_of_covariance (a : ℝ) (ha : 0 < a)
     {α s : ℝ} (hα : 0 ≤ α) (hs : 1 < s) (φ : BruhatCompactSupport C𝔽)
     (hφ : (1 : C𝔽) ∉ tsupport φ.val)
-    (hrad : ∀ x y, ideleClassNorm F x = ideleClassNorm F y → φ.val x = φ.val y)
-    (hK : stripKernel(a, hα, hs, φ)) (U : ℕ → Set C𝔽) (hU : IsDPrimeSequence μ𝔽 U)
+    (hK : stripKernel(a, hα, hs, φ))
+    (hphase : ∀ (l r : C𝔽), ideleClassNorm F l = 1 → ideleClassNorm F r = 1 →
+      ∃ c : Circle, ∀ᵐ p ∂μ₂, raw(a, hα, hs, φ, hK) ((l, r) * p) =
+        (c : ℂ) * raw(a, hα, hs, φ, hK) p) (U : ℕ → Set C𝔽) (hU : IsDPrimeSequence μ𝔽 U)
     (hm : ∀ n, MeasurableSet (U n)) :
     let k := raw(a, hα, hs, φ, hK)
     ∀ᵐ t ∂positiveRealHaar, ∀ p : C𝔽 × C𝔽, ideleClassNorm F p.1 = t →
@@ -207,20 +225,53 @@ theorem ae_norm_globalStripGeometricKernel_regular_bounded_pairs (a : ℝ) (ha :
   intro p h₁ h₂
   let g := (p.1 / x, p.2 / x)
   have hgp : g * (x, x) = p := Prod.ext (div_mul_cancel ..) (div_mul_cancel ..)
-  have hsym := rawStripKernel_angularPair a hα hs φ hrad hK g.1 g.2
+  obtain ⟨c, hsym⟩ := hphase g.1 g.2
     (by change ideleClassNorm F (p.1 / x) = 1; rw [map_div, h₁, hx, div_self'])
     (by change ideleClassNorm F (p.2 / x) = 1; rw [map_div, h₂, hx, div_self'])
-  have havg (f : C𝔽 × C𝔽 → ℂ) (hf : ∀ᵐ y ∂μ₂, f (g * y) = f y) (n : ℕ) :
-      dSequenceAverage μ₂ rect(U, n) f p = dSequenceAverage μ₂ rect(U, n) f (x, x) := by
+  have havg (n : ℕ) :
+      dSequenceAverage μ₂ rect(U, n) k p = (c : ℂ) * dSequenceAverage μ₂ rect(U, n) k (x, x) := by
     rw [← hgp]
-    exact setAverage_mulLeft_of_ae μ₂ f g (x, x) hf _
+    exact dSequenceAverage_translation_of_ae μ₂ rect(U, n) k g (x, x) (c : ℂ) hsym
   obtain ⟨⟨z, hz⟩, M, hM⟩ := hgood
-  refine ⟨⟨z, ?_⟩, M, ?_⟩
-  · exact hz.congr fun n ↦ (havg k hsym n).symm
+  refine ⟨⟨(c : ℂ) * z, ?_⟩, M, ?_⟩
+  · exact (hz.const_mul (c : ℂ)).congr (fun n ↦ (havg n).symm)
   · filter_upwards [hM] with n hn
     rw [← hgp, setAverage_mulLeft_of_ae μ₂ (fun y ↦ ‖k y‖) g (x, x)
-      (hsym.mono fun y hy ↦ congrArg norm hy)]
+      (hsym.mono fun y hy ↦ by change ‖k (g * y)‖ = ‖k y‖; rw [hy, norm_mul, Circle.norm_coe, one_mul])]
     exact hn
+
+/-- Paper: (11.3.2.1), p. 495. For a radial test vanishing near the identity, almost
+every norm has the following simultaneous property: every pair of quotient classes at
+that norm has convergent geometric-kernel averages and eventually bounded absolute
+averages. In particular this covers pairs representing different classes. -/
+theorem ae_norm_globalStripGeometricKernel_regular_bounded_pairs (a : ℝ) (ha : 0 < a)
+    {α s : ℝ} (hα : 0 ≤ α) (hs : 1 < s) (φ : BruhatCompactSupport C𝔽)
+    (hφ : (1 : C𝔽) ∉ tsupport φ.val)
+    (hrad : ∀ x y, ideleClassNorm F x = ideleClassNorm F y → φ.val x = φ.val y)
+    (hK : stripKernel(a, hα, hs, φ)) (U : ℕ → Set C𝔽) (hU : IsDPrimeSequence μ𝔽 U)
+    (hm : ∀ n, MeasurableSet (U n)) :
+    let k := raw(a, hα, hs, φ, hK)
+    ∀ᵐ t ∂positiveRealHaar, ∀ p : C𝔽 × C𝔽, ideleClassNorm F p.1 = t →
+      ideleClassNorm F p.2 = t → regular(U, k, p) := by
+  apply ae_norm_regular_pairs_of_covariance a ha hα hs φ hφ hK _ U hU hm
+  intro l r hl hr
+  exact ⟨1, (rawStripKernel_angularPair a hα hs φ hrad hK l r hl hr).mono
+    fun p hp ↦ by simpa only [Circle.coe_one, one_mul] using hp⟩
+
+/-- Paper: (11.3.1.4)–(11.3.2.1), pp. 494–495. For a homogeneous test vanishing
+near the identity, almost every norm has convergent raw-kernel averages and
+bounded averages of its absolute value at all pairs of that norm. -/
+theorem ae_norm_globalStripGeometricKernel_regular_bounded_pairs_of_homogeneous (a : ℝ) (ha : 0 < a)
+    {α s : ℝ} (hα : 0 ≤ α) (hs : 1 < s) (φ : BruhatCompactSupport C𝔽)
+    (hφ : (1 : C𝔽) ∉ tsupport φ.val)
+    (ω : PontryaginDual C₁) (hφω : ∀ (u : C₁) y, φ.val (u.val * y) = (ω u : ℂ) * φ.val y)
+    (hK : stripKernel(a, hα, hs, φ)) (U : ℕ → Set C𝔽) (hU : IsDPrimeSequence μ𝔽 U)
+    (hm : ∀ n, MeasurableSet (U n)) :
+    let k := raw(a, hα, hs, φ, hK)
+    ∀ᵐ t ∂positiveRealHaar, ∀ p : C𝔽 × C𝔽, ideleClassNorm F p.1 = t →
+      ideleClassNorm F p.2 = t → regular(U, k, p) :=
+  ae_norm_regular_pairs_of_covariance a ha hα hs φ hφ hK
+    (rawStripKernel_angularPair_of_homogeneous a hα hs φ hK ω hφω) U hU hm
 
 section PartialKernels
 
@@ -243,14 +294,20 @@ local notation "orbitalSample(" τ ", " K ", " E ")" =>
   (∑' ξ : Fˣ, ∫ t, ∫ g in (E : Set N𝔽),
     K (τ t, prin ξ * g.val * τ t) ∂normOneIdeleTamagawaMeasure F ∂positiveRealHaar)
 
+private theorem radialTest_one_homogeneous (φ : BruhatCompactSupport C𝔽)
+    (hrad : ∀ x y, ideleClassNorm F x = ideleClassNorm F y → φ.val x = φ.val y)
+    (u : C₁) (y : C𝔽) : φ.val (u.val * y) = ((1 : PontryaginDual C₁) u : ℂ) * φ.val y := by
+  simpa only [PontryaginDual.one_apply, Circle.coe_one, one_mul] using
+    hrad (u.val * y) y (by rw [map_mul, show ideleClassNorm F u.val = 1 from u.property, one_mul])
+
 include hν hS in
 /-- Paper: (11.3.1.4)–(11.3.2.1), pp. 494–495. At almost every norm, smoothening an
 upstairs multiplier times the raw geometric kernel gives the multiplier times the
-quotient smoothening at every pair of ideles of that norm. The test is radial and
+quotient smoothening at every pair of ideles of that norm. The test has a single angular character and
 vanishes on a neighborhood of the identity. -/
-theorem ae_norm_smoothened_weighted_stripKernel_pairs (a : ℝ) (ha : 0 < a) {α s : ℝ}
+theorem ae_norm_smoothened_weighted_stripKernel_pairs_of_homogeneous (a : ℝ) (ha : 0 < a) {α s : ℝ}
     (hα : 0 ≤ α) (hs : 1 < s) (φ : BruhatCompactSupport C𝔽) (hφ : (1 : C𝔽) ∉ tsupport φ.val)
-    (hrad : ∀ x y, ideleClassNorm F x = ideleClassNorm F y → φ.val x = φ.val y)
+    (ω : PontryaginDual C₁) (hφω : ∀ (u : C₁) y, φ.val (u.val * y) = (ω u : ℂ) * φ.val y)
     (hK : stripKernel(a, hα, hs, φ)) :
     let k := raw(a, hα, hs, φ, hK)
     ∀ᵐ t ∂positiveRealHaar, ∀ p : I𝔽 × I𝔽, ideleNorm F p.1 = t → ideleNorm F p.2 = t →
@@ -263,7 +320,7 @@ theorem ae_norm_smoothened_weighted_stripKernel_pairs (a : ℝ) (ha : 0 < a) {α
   have hQ := IsDiagonalIndentationSituation.quotient H𝔽 hH hν hS
   have hm (n : ℕ) : MeasurableSet (Ū n) := (QuotientGroup.isOpenMap_coe _ (hS.2.2 n).2.1).measurableSet
   have hi := (globalStripGeometricKernel_ae_diagonal_regular_bounded a ha hα hs φ hφ hK Ū hQ hm).1
-  filter_upwards [ae_norm_globalStripGeometricKernel_regular_bounded_pairs a ha hα hs φ hφ hrad hK
+  filter_upwards [ae_norm_globalStripGeometricKernel_regular_bounded_pairs_of_homogeneous a ha hα hs φ hφ ω hφω hK
     Ū hQ hm] with t ht
   intro p h₁ h₂ w hw hc
   obtain ⟨hr, hb⟩ := ht (π₂ p) h₁ h₂
@@ -277,15 +334,32 @@ theorem ae_norm_smoothened_weighted_stripKernel_pairs (a : ℝ) (ha : 0 < a) {α
   simpa only [dSequenceKernelSmoothening, dSequenceSmootheningOrZero, dite_eq_left hu,
     dSequenceSmoothening] using he.limUnder_eq
 
+include hν hS in
+/-- Paper: (11.3.1.4)–(11.3.2.1), pp. 494–495. At almost every norm, smoothening an
+upstairs multiplier times the raw geometric kernel gives the multiplier times the
+quotient smoothening at every pair of ideles of that norm. The test is radial and
+vanishes on a neighborhood of the identity. -/
+theorem ae_norm_smoothened_weighted_stripKernel_pairs (a : ℝ) (ha : 0 < a) {α s : ℝ}
+    (hα : 0 ≤ α) (hs : 1 < s) (φ : BruhatCompactSupport C𝔽) (hφ : (1 : C𝔽) ∉ tsupport φ.val)
+    (hrad : ∀ x y, ideleClassNorm F x = ideleClassNorm F y → φ.val x = φ.val y)
+    (hK : stripKernel(a, hα, hs, φ)) :
+    let k := raw(a, hα, hs, φ, hK)
+    ∀ᵐ t ∂positiveRealHaar, ∀ p : I𝔽 × I𝔽, ideleNorm F p.1 = t → ideleNorm F p.2 = t →
+      ∀ w : I𝔽 × I𝔽 → ℂ, AEStronglyMeasurable w (μ.prod μ) → ContinuousAt w p →
+        dSequenceKernelSmoothening μ U (fun v ↦ w v * k (π₂ v)) p =
+          w p * dSequenceKernelSmoothening μ𝔽 Ū k (π₂ p) :=
+  ae_norm_smoothened_weighted_stripKernel_pairs_of_homogeneous hν hS a ha hα hs φ hφ 1
+    (radialTest_one_homogeneous φ hrad) hK
+
 set_option maxHeartbeats 800000 in
 include hν hS in
 /-- Paper: (11.3.1.4)–(11.3.2.1), pp. 494–495. Form the partial kernel upstairs first,
 including both divisorial indicators and the normalized lift, and then smoothen it.
 Its orbital sample agrees with the sample obtained by smoothing downstairs first.
-This holds without dilation invariance of the indentation. -/
-theorem orbitalSample_smoothened_partialStripKernel (a : ℝ) (ha : 0 < a) {α s : ℝ}
+This holds for every homogeneous test vanishing near the identity. -/
+theorem orbitalSample_smoothened_partialStripKernel_of_homogeneous (a : ℝ) (ha : 0 < a) {α s : ℝ}
     (hα : 0 ≤ α) (hs : 1 < s) (φ : BruhatCompactSupport C𝔽) (hφ : (1 : C𝔽) ∉ tsupport φ.val)
-    (hrad : ∀ x y, ideleClassNorm F x = ideleClassNorm F y → φ.val x = φ.val y)
+    (ω : PontryaginDual C₁) (hφω : ∀ (u : C₁) y, φ.val (u.val * y) = (ω u : ℂ) * φ.val y)
     (hK : stripKernel(a, hα, hs, φ)) (τ : ℝ≥0ˣ →ₜ* I𝔽) (hτ : RightInverse τ (ideleNorm F))
     (S : Finset V) (j : ℕ) (b : I𝔽 → ℝ) (hb : IsIndentation H𝔽 Measure.count b) (E : Set N𝔽) :
     let k := raw(a, hα, hs, φ, hK)
@@ -308,7 +382,7 @@ theorem orbitalSample_smoothened_partialStripKernel (a : ℝ) (ha : 0 < a) {α s
   apply tsum_congr
   intro ξ
   apply integral_congr_ae
-  filter_upwards [ae_norm_smoothened_weighted_stripKernel_pairs hν hS a ha hα hs φ hφ hrad hK] with t ht
+  filter_upwards [ae_norm_smoothened_weighted_stripKernel_pairs_of_homogeneous hν hS a ha hα hs φ hφ ω hφω hK] with t ht
   apply integral_congr_ae
   apply ae_of_all
   intro g
@@ -317,6 +391,24 @@ theorem orbitalSample_smoothened_partialStripKernel (a : ℝ) (ha : 0 < a) {α s
       MonoidHom.mem_ker.mp g.property, hτ t, one_mul, one_mul]
   rw [hshape k, hshape (dSequenceKernelSmoothening μ𝔽 Ū k)]
   exact ht (τ t, prin ξ * g.val * τ t) (hτ t) hn w hw.aestronglyMeasurable hw.continuousAt
+
+set_option maxHeartbeats 800000 in
+include hν hS in
+/-- Paper: (11.3.1.4)–(11.3.2.1), pp. 494–495. Form the partial kernel upstairs first,
+including both divisorial indicators and the normalized lift, and then smoothen it.
+Its orbital sample agrees with the sample obtained by smoothing downstairs first.
+This holds without dilation invariance of the indentation. -/
+theorem orbitalSample_smoothened_partialStripKernel (a : ℝ) (ha : 0 < a) {α s : ℝ}
+    (hα : 0 ≤ α) (hs : 1 < s) (φ : BruhatCompactSupport C𝔽) (hφ : (1 : C𝔽) ∉ tsupport φ.val)
+    (hrad : ∀ x y, ideleClassNorm F x = ideleClassNorm F y → φ.val x = φ.val y)
+    (hK : stripKernel(a, hα, hs, φ)) (τ : ℝ≥0ˣ →ₜ* I𝔽) (hτ : RightInverse τ (ideleNorm F))
+    (S : Finset V) (j : ℕ) (b : I𝔽 → ℝ) (hb : IsIndentation H𝔽 Measure.count b) (E : Set N𝔽) :
+    let k := raw(a, hα, hs, φ, hK)
+    let Δ := fun K : C𝔽 × C𝔽 → ℂ ↦ divisorialKernelDifference S j (indLift(b, K))
+    orbitalSample(τ, dSequenceKernelSmoothening μ U (Δ k), E) =
+      orbitalSample(τ, Δ (dSequenceKernelSmoothening μ𝔽 Ū k), E) :=
+  orbitalSample_smoothened_partialStripKernel_of_homogeneous hν hS a ha hα hs φ hφ 1
+    (radialTest_one_homogeneous φ hrad) hK τ hτ S j b hb E
 
 local notation "nrm(" x ")" => (((ideleClassNorm F x).val : ℝ≥0) : ℝ)
 local notation "placeClass(" v ", " u ")" => IdeleClassGroup.ofAdicCompletion (𝓞 F) F v u
