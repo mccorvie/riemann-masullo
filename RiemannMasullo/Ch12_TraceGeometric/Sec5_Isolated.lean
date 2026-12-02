@@ -1032,10 +1032,154 @@ theorem tendsto_causalQuadraticHinge_normalized (u γ : ℝ) :
   field_simp [hℓ₀] at hscale ⊢
   linarith
 
+section HeckeDivisorReflection
+
+open Filter Function IsDedekindDomain
+open scoped NumberField.AdeleRing Topology
+
+local notation "U𝔽" => PontryaginDual C𝔽
+
+open scoped ComplexConjugate in
+/-- Conjugating both the parameter and value preserves meromorphic order. -/
+private theorem conjugate_germ_order (f : ℂ → ℂ) (s : ℂ) (hf : MeromorphicNFAt f (conj s)) :
+    MeromorphicNFAt (conj ∘ f ∘ conj) s ∧
+      meromorphicOrderAt (conj ∘ f ∘ conj) s = meromorphicOrderAt f (conj s) := by
+  have hc := Complex.continuous_conj.tendsto s
+  rcases hf with hz | ⟨n, g, hg, hn, hfg⟩
+  · have hr : conj ∘ f ∘ conj =ᶠ[𝓝 s] 0 := by
+      filter_upwards [hc.eventually hz] with w hw
+      exact (congrArg conj hw).trans (map_zero _)
+    exact ⟨Or.inl hr,
+      (meromorphicOrderAt_eq_top_iff.mpr (hr.filter_mono nhdsWithin_le_nhds)).trans
+        (meromorphicOrderAt_eq_top_iff.mpr (hz.filter_mono nhdsWithin_le_nhds)).symm⟩
+  · have hga : AnalyticAt ℂ (conj ∘ g ∘ conj) s := by
+      apply Complex.analyticAt_iff_eventually_differentiableAt.mpr
+      filter_upwards [hc.eventually (Complex.analyticAt_iff_eventually_differentiableAt.mp hg)] with w hw
+      simpa only [Complex.conj_conj] using hw.comp_ringHom conj conj
+    have hgn : (conj ∘ g ∘ conj) s ≠ 0 := (map_ne_zero_iff _ (starRingEnd ℂ).injective).mpr hn
+    have he : (conj ∘ f ∘ conj) =ᶠ[𝓝 s] (· - s) ^ n • (conj ∘ g ∘ conj) := by
+      filter_upwards [hc.eventually hfg] with w hw
+      simpa only [comp_apply, Pi.smul_apply', Pi.pow_apply, smul_eq_mul, map_mul, map_zpow₀,
+        map_sub, Complex.conj_conj] using congrArg conj hw
+    have hr : MeromorphicNFAt (conj ∘ f ∘ conj) s := Or.inr ⟨n, _, hga, hgn, he⟩
+    have hf : MeromorphicNFAt f (conj s) := Or.inr ⟨n, g, hg, hn, hfg⟩
+    exact ⟨hr, ((meromorphicOrderAt_eq_int_iff hr.meromorphicAt).mpr
+      ⟨_, hga, hgn, he.filter_mono nhdsWithin_le_nhds⟩).trans
+      ((meromorphicOrderAt_eq_int_iff hf.meromorphicAt).mpr
+        ⟨g, hg, hn, hfg.filter_mono nhdsWithin_le_nhds⟩).symm⟩
+
+open scoped ComplexConjugate in
+/-- Conjugating a finite Euler product on the half-plane of absolute convergence
+replaces the character by its inverse and conjugates the parameter. -/
+private theorem finite_euler_conj (χ : U𝔽) (s : ℂ) (hs : 1 < s.re) :
+    finiteHeckeL χ⁻¹ ⟨s, hs⟩ = conj (finiteHeckeL χ ⟨conj s, hs⟩) := by
+  apply (finiteHeckeL_hasProd χ⁻¹ ⟨s, hs⟩).unique
+  apply ((finiteHeckeL_hasProd χ ⟨conj s, hs⟩).map conj Complex.continuous_conj).congr_fun
+  intro v
+  have hres (x : v.adicCompletion F) :
+      (ideleClassNormTwist χ⁻¹ 0).restrict v x = conj ((ideleClassNormTwist χ 0).restrict v x) := by
+    rcases eq_or_ne x 0 with rfl | hx
+    · simp
+    let u := Units.mk0 x hx
+    change (ideleClassNormTwist χ⁻¹ 0).restrict v (u : v.adicCompletion F) =
+      conj ((ideleClassNormTwist χ 0).restrict v (u : v.adicCompletion F))
+    simp only [HeckeCharacter.restrict, MulChar.ofUnitHom_coe]
+    change (((χ _)⁻¹ : Circle) : ℂ) * _ ^ (0 : ℂ) = conj ((χ _ : ℂ) * _ ^ (0 : ℂ))
+    simp only [Complex.cpow_zero, mul_one, Circle.coe_inv_eq_conj]
+  have hu : (ideleClassNormTwist χ⁻¹ 0).IsUnramifiedAt v ↔
+      (ideleClassNormTwist χ 0).IsUnramifiedAt v := by
+    simp only [HeckeCharacter.isUnramifiedAt_iff, hres, map_eq_one_iff _ (starRingEnd ℂ).injective]
+  have hv : (ideleClassNormTwist χ⁻¹ 0).localValue v =
+      conj ((ideleClassNormTwist χ 0).localValue v) := hres _
+  have hpow : conj ((v.asIdeal.absNorm : ℂ) ^ (-conj s)) = (v.asIdeal.absNorm : ℂ) ^ (-s) := by
+    rw [← map_neg, ← Complex.conj_cpow _ _ (by rw [Complex.natCast_arg]; positivity),
+      Complex.conj_natCast]
+  change finiteHeckeEulerFactor χ⁻¹ v s = conj (finiteHeckeEulerFactor χ v (conj s))
+  unfold finiteHeckeEulerFactor
+  rw [hu]
+  split_ifs <;> simp only [map_inv₀, map_sub, map_mul, map_one, hpow, hv]
+
+open scoped ComplexConjugate in
+/-- Gamma removal on the right half-plane makes Euler product conjugation
+an equality of orders for the two completed continuations. -/
+private theorem completed_conj_order (χ : U𝔽) (s : ℂ) (hs : 0 < s.re) :
+    meromorphicOrderAt (continuedCompletedHeckeL χ⁻¹) s =
+      meromorphicOrderAt (continuedCompletedHeckeL χ) (conj s) := by
+  let G (η : U𝔽) (z : ℂ) := (heckeGammaFactor η z)⁻¹
+  have hG (η : U𝔽) : Differentiable ℂ (G η) := differentiable_inv_heckeGammaFactor η
+  let H := conj ∘ G χ ∘ conj
+  let L := conj ∘ continuedCompletedHeckeL χ ∘ conj
+  have hH : Differentiable ℂ H := fun z ↦ by
+    simpa only [H, Complex.conj_conj] using ((hG χ) (conj z)).comp_ringHom conj conj
+  have hL (z : ℂ) : MeromorphicNFAt L z ∧
+      meromorphicOrderAt L z = meromorphicOrderAt (continuedCompletedHeckeL χ) (conj z) :=
+    conjugate_germ_order _ _ ((continuedCompletedHeckeL_spec χ).1 (mem_univ _))
+  have hwide (η : U𝔽) (z : ℂ) (hz : 1 < z.re) :
+      G η z * continuedCompletedHeckeL η z = finiteHeckeL η ⟨z, hz⟩ := by
+    rw [(continuedCompletedHeckeL_spec η).2 ⟨z, hz⟩]
+    exact inv_mul_cancel_left₀ (heckeGammaFactor_ne_zero_of_re_pos η (zero_lt_one.trans hz)) _
+  let D := G χ⁻¹ * continuedCompletedHeckeL χ⁻¹ - H * L
+  have hD : MeromorphicOn D univ := fun z hz ↦
+    (((hG χ⁻¹).analyticAt z).meromorphicAt.mul
+      ((continuedCompletedHeckeL_spec χ⁻¹).1 hz).meromorphicAt).sub
+      ((hH.analyticAt z).meromorphicAt.mul (hL z).1.meromorphicAt)
+  have he (z : ℂ) (hz : 1 < z.re) : D z = 0 := by
+    change G χ⁻¹ z * continuedCompletedHeckeL χ⁻¹ z - conj (G χ (conj z)) *
+      conj (continuedCompletedHeckeL χ (conj z)) = 0
+    rw [← map_mul, hwide χ⁻¹ z hz, hwide χ (conj z) hz, finite_euler_conj χ z hz, sub_self]
+  have hU : ∀ᶠ z : ℂ in 𝓝 2, 1 < z.re := (isOpen_lt continuous_const Complex.continuous_re).mem_nhds (by norm_num)
+  have hzero : meromorphicOrderAt D 2 = ⊤ :=
+    meromorphicOrderAt_eq_top_iff.mpr ((hU.mono he).filter_mono nhdsWithin_le_nhds)
+  have hloc := eventuallyEq_iff_sub.mpr (meromorphicOrderAt_eq_top_iff.mp
+    (hD.meromorphicOrderAt_eq_top_of_isPreconnected isPreconnected_univ (mem_univ (2 : ℂ))
+      (mem_univ s) hzero))
+  have ho := meromorphicOrderAt_congr hloc
+  have hHne : H s ≠ 0 :=
+    (map_ne_zero_iff _ (starRingEnd ℂ).injective).mpr
+      (inv_ne_zero (heckeGammaFactor_ne_zero_of_re_pos χ hs))
+  rw [meromorphicOrderAt_mul_of_ne_zero ((hG χ⁻¹).analyticAt s)
+    (inv_ne_zero (heckeGammaFactor_ne_zero_of_re_pos χ⁻¹ hs)),
+    meromorphicOrderAt_mul_of_ne_zero (hH.analyticAt s) hHne, (hL s).2] at ho
+  exact ho
+
+open scoped ComplexConjugate in
+/-- The completed functional equation and conjugation of the finite Euler product reflect the order across the critical line for this same character. -/
+private theorem completedHeckeL_sameCharacter_reflected_order (χ : U𝔽) (s : ℂ) (h₁ : s.re < 1) :
+    meromorphicOrderAt (continuedCompletedHeckeL χ) (1 - conj s) =
+      meromorphicOrderAt (continuedCompletedHeckeL χ) s := by
+  obtain ⟨ε, hε, hne, he⟩ := completedHeckeL_continuation_functionalEquation χ
+    (continuedCompletedHeckeL χ) (continuedCompletedHeckeL χ⁻¹)
+    (continuedCompletedHeckeL_spec χ).1 (continuedCompletedHeckeL_spec χ).2
+    (continuedCompletedHeckeL_spec χ⁻¹).1 (continuedCompletedHeckeL_spec χ⁻¹).2
+  let r (z : ℂ) := 1 - z
+  have hr : HasDerivAt r (-1) s := by simpa [r] using (hasDerivAt_id s).const_sub 1
+  have e : continuedCompletedHeckeL χ⁻¹ ∘ r = fun z ↦ ε z * continuedCompletedHeckeL χ z := funext he
+  have ho := meromorphicOrderAt_comp_of_deriv_ne_zero (f := continuedCompletedHeckeL χ⁻¹)
+    (show AnalyticAt ℂ r s by dsimp [r]; fun_prop) (hr.deriv.trans_ne (by norm_num))
+  rw [e] at ho
+  change meromorphicOrderAt (ε * continuedCompletedHeckeL χ) s = _ at ho
+  rw [meromorphicOrderAt_mul_of_ne_zero (hε.analyticAt s) (hne s)] at ho
+  have hrpos : 0 < (1 - s).re := by simpa only [Complex.sub_re, Complex.one_re] using sub_pos.mpr h₁
+  have hc := completed_conj_order χ (1 - s) hrpos
+  rw [map_sub, map_one] at hc
+  exact hc.symm.trans ho.symm
+
+open scoped ComplexConjugate in
+/-- The order on the reflected point of the same completed Hecke L-function
+agrees with the given order, hence the pair has equal divisor multiplicity. -/
+theorem continuedCompletedHeckeL_divisor_reflect_of_re_lt_one (χ : U𝔽) (s : ℂ) (hs : s.re < 1) :
+    MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (1 - conj s) =
+      MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s := by
+  rw [MeromorphicOn.divisor_apply (continuedCompletedHeckeL_spec χ).1.meromorphicOn (mem_univ _),
+    MeromorphicOn.divisor_apply (continuedCompletedHeckeL_spec χ).1.meromorphicOn (mem_univ _),
+    completedHeckeL_sameCharacter_reflected_order χ s hs]
+
+end HeckeDivisorReflection
+
 section CausalGateCriterion
 
 open Filter Function
-open scoped Topology
+open scoped BigOperators Topology
 
 private theorem exteriorProbe_site_inside
     (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
@@ -1066,11 +1210,10 @@ local notation "hingeSample(" ℓ ", " z ")" =>
     Real.cos (Complex.im z * t)) / ℓ ^ 3)
 
 set_option maxHeartbeats 600000 in
-/-- Paper: Theorem 12.5.1.1, pp. 519–520. For a fixed normalized Hecke type
-the moving gate estimate and summable frequency weight reduce exterior
-emptiness to an eventual signed bound below `1 / 3` on the normalized sum.
-The wide explicit formula supplies the sample series. -/
-theorem isEmpty_isotypeExterior_of_causal_gate_sign
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. Any eventual bound on the
+normalized real probe sum bounds a third of the multiplicity in every
+finite collection of exterior sites, including the edges. -/
+theorem isotypeExterior_finsetMass_le_of_causal_gate_sign
     (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
     (χ : normalizedHecke(τ)) (α : ℝ) (probe : ℕ → BruhatCompactSupport C𝔽)
     (ℓ a : ℕ → ℝ) {p C c : ℝ} (hp : 0 ≤ p) (hp₂ : p ≤ 2) (hC : 0 ≤ C)
@@ -1084,10 +1227,10 @@ theorem isEmpty_isotypeExterior_of_causal_gate_sign
         siteMass(χ.val, z.val) * hingeSample(ℓ n, z.val)| ≤
         C * siteMass(χ.val, z.val) *
           ((ℓ n ^ 2 + a n ^ 2) * a n / (ℓ n ^ 3 * (1 + (a n * |z.val.im|) ^ 2))))
-    (hc : c < 1 / 3)
     (hUpper : ∀ᶠ n : ℕ in atTop,
-      (∑' z : exteriorType(χ.val, α), sample(probe n, χ.val, z.val)).re / ℓ n ^ 3 ≤ c) :
-    IsEmpty exteriorType(χ.val, α) := by
+      (∑' z : exteriorType(χ.val, α), sample(probe n, χ.val, z.val)).re / ℓ n ^ 3 ≤ c)
+    (S : Finset (exteriorType(χ.val, α))) :
+    (∑ z ∈ S, siteMass(χ.val, z.val)) / 3 ≤ c := by
   let R (n : ℕ) (z : exteriorType(χ.val, α)) :=
     siteMass(χ.val, z.val) * hingeSample(ℓ n, z.val)
   let W (z : exteriorType(χ.val, α)) :=
@@ -1120,27 +1263,116 @@ theorem isEmpty_isotypeExterior_of_causal_gate_sign
     simpa only [amp, mul_zero] using hScale.const_mul (4 * C)
   have hLoss : Tendsto (fun n ↦ ∑' z, loss n z) atTop (𝓝 0) := by
     simpa only [loss, tsum_mul_left, zero_mul] using hAmp.mul_const (∑' z, W z)
-  refine ⟨fun z ↦ ?_⟩
-  let δ : ℝ := (1 / 3 - c) / 2
-  have hδ : 0 < δ := by dsimp [δ]; linarith
-  have hRef : Tendsto (fun n ↦ R n z) atTop (𝓝 (siteMass(χ.val, z.val) * (1 / 3))) :=
+  have hRef (z : exteriorType(χ.val, α)) :
+      Tendsto (fun n ↦ R n z) atTop (𝓝 (siteMass(χ.val, z.val) * (1 / 3))) :=
     ((tendsto_causalQuadraticHinge_normalized (z.val.re - 1 / 2) z.val.im).comp hℓlim).const_mul _
-  have hthreshold : c + δ < siteMass(χ.val, z.val) * (1 / 3) := by
-    dsimp [δ]
-    linarith [hm z]
-  obtain ⟨n, ⟨hUpperN, hLossN⟩, hRefN⟩ :=
-    ((hUpper.and ((tendsto_order.1 hLoss).2 δ hδ)).and
-      ((tendsto_order.1 hRef).1 (c + δ) hthreshold)).exists
-  have hsum : HasSum
-      (fun v : exteriorType(χ.val, α) ↦ (sample(probe n, χ.val, v.val)).re / ℓ n ^ 3 + loss n v)
-      ((∑' v : exteriorType(χ.val, α), sample(probe n, χ.val, v.val)).re / ℓ n ^ 3 +
-        ∑' v, loss n v) := by
-    simpa only [div_eq_mul_inv] using
-      ((Complex.hasSum_re (summable_isotypeExteriorSamples τ hτ χ α (probe n)).hasSum).mul_right
-        (ℓ n ^ 3)⁻¹).add ((hWeight.mul_left (amp n)).hasSum)
-  have hle := hsum.summable.le_tsum z (fun v _ ↦ (hNonneg n v).trans (hLower n v))
-  rw [hsum.tsum_eq] at hle
-  linarith [hLower n z]
+  have hRefSum : Tendsto (fun n ↦ ∑ z ∈ S, R n z) atTop
+      (𝓝 (∑ z ∈ S, siteMass(χ.val, z.val) * (1 / 3))) :=
+    tendsto_finsetSum S (fun z _ ↦ hRef z)
+  have hevent : ∀ᶠ n in atTop, (∑ z ∈ S, R n z) ≤ c + ∑' z, loss n z := by
+    filter_upwards [hUpper] with n hn
+    have hsum : HasSum
+        (fun v : exteriorType(χ.val, α) ↦ (sample(probe n, χ.val, v.val)).re / ℓ n ^ 3 + loss n v)
+        ((∑' v : exteriorType(χ.val, α), sample(probe n, χ.val, v.val)).re / ℓ n ^ 3 +
+          ∑' v, loss n v) := by
+      simpa only [div_eq_mul_inv] using
+        ((Complex.hasSum_re (summable_isotypeExteriorSamples τ hτ χ α (probe n)).hasSum).mul_right
+          (ℓ n ^ 3)⁻¹).add ((hWeight.mul_left (amp n)).hasSum)
+    calc
+      _ ≤ ∑ z ∈ S, ((sample(probe n, χ.val, z.val)).re / ℓ n ^ 3 + loss n z) :=
+        Finset.sum_le_sum (fun z _ ↦ hLower n z)
+      _ ≤ ∑' z, ((sample(probe n, χ.val, z.val)).re / ℓ n ^ 3 + loss n z) :=
+        hsum.summable.sum_le_tsum S (fun z _ ↦ (hNonneg n z).trans (hLower n z))
+      _ ≤ c + ∑' z, loss n z := by
+        rw [hsum.tsum_eq]
+        exact add_le_add_left hn _
+  have hlim := le_of_tendsto_of_tendsto hRefSum (tendsto_const_nhds.add hLoss) hevent
+  simpa only [add_zero, ← Finset.sum_mul, div_eq_mul_inv, one_div, one_mul] using hlim
+
+set_option maxHeartbeats 600000 in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. For a fixed normalized Hecke type
+the moving gate estimate and summable frequency weight reduce exterior
+emptiness to an eventual signed bound below `1 / 3` on the normalized sum.
+The wide explicit formula supplies the sample series. -/
+theorem isEmpty_isotypeExterior_of_causal_gate_sign
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : normalizedHecke(τ)) (α : ℝ) (probe : ℕ → BruhatCompactSupport C𝔽)
+    (ℓ a : ℕ → ℝ) {p C c : ℝ} (hp : 0 ≤ p) (hp₂ : p ≤ 2) (hC : 0 ≤ C)
+    (ha : ∀ n, 0 < a n) (haℓ : ∀ n, a n ≤ ℓ n) (hℓ₁ : ∀ n, ℓ n ≤ 1)
+    (hℓlim : Tendsto ℓ atTop (𝓝[>] 0))
+    (hScale : Tendsto (fun n ↦ a n ^ (1 - p) / ℓ n) atTop (𝓝 0))
+    (hWeight : Summable (fun z : exteriorType(χ.val, α) ↦
+      siteMass(χ.val, z.val) * (1 + |z.val.im|) ^ (-p)))
+    (hError : ∀ n (z : exteriorType(χ.val, α)),
+      |(sample(probe n, χ.val, z.val)).re / ℓ n ^ 3 -
+        siteMass(χ.val, z.val) * hingeSample(ℓ n, z.val)| ≤
+        C * siteMass(χ.val, z.val) *
+          ((ℓ n ^ 2 + a n ^ 2) * a n / (ℓ n ^ 3 * (1 + (a n * |z.val.im|) ^ 2))))
+    (hc : c < 1 / 3)
+    (hUpper : ∀ᶠ n : ℕ in atTop,
+      (∑' z : exteriorType(χ.val, α), sample(probe n, χ.val, z.val)).re / ℓ n ^ 3 ≤ c) :
+    IsEmpty exteriorType(χ.val, α) := by
+  classical
+  refine ⟨fun z ↦ ?_⟩
+  have h := isotypeExterior_finsetMass_le_of_causal_gate_sign τ hτ χ α probe ℓ a hp hp₂ hC
+    ha haℓ hℓ₁ hℓlim hScale hWeight hError hUpper {z}
+  rw [Finset.sum_singleton] at h
+  have hz := z.property.1
+  have hm : 1 ≤ siteMass(χ.val, z.val) := by
+    exact_mod_cast (show (1 : ℤ) ≤ divisorOrder(χ.val, z.val) by omega)
+  linarith
+
+set_option maxHeartbeats 600000 in
+open scoped ComplexConjugate in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. For a fixed normalized Hecke type
+the reflected pair contributes at least `2 / 3` to the normalized sum.
+The estimate includes both strip edges. -/
+theorem isEmpty_isotypeExterior_of_paired_gate_sign
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : normalizedHecke(τ)) (α : ℝ) (hα : 0 < α) (probe : ℕ → BruhatCompactSupport C𝔽)
+    (ℓ a : ℕ → ℝ) {p C c : ℝ} (hp : 0 ≤ p) (hp₂ : p ≤ 2) (hC : 0 ≤ C)
+    (ha : ∀ n, 0 < a n) (haℓ : ∀ n, a n ≤ ℓ n) (hℓ₁ : ∀ n, ℓ n ≤ 1)
+    (hℓlim : Tendsto ℓ atTop (𝓝[>] 0))
+    (hScale : Tendsto (fun n ↦ a n ^ (1 - p) / ℓ n) atTop (𝓝 0))
+    (hWeight : Summable (fun z : exteriorType(χ.val, α) ↦
+      siteMass(χ.val, z.val) * (1 + |z.val.im|) ^ (-p)))
+    (hError : ∀ n (z : exteriorType(χ.val, α)),
+      |(sample(probe n, χ.val, z.val)).re / ℓ n ^ 3 -
+        siteMass(χ.val, z.val) * hingeSample(ℓ n, z.val)| ≤
+        C * siteMass(χ.val, z.val) *
+          ((ℓ n ^ 2 + a n ^ 2) * a n / (ℓ n ^ 3 * (1 + (a n * |z.val.im|) ^ 2))))
+    (hc : c < 2 / 3)
+    (hUpper : ∀ᶠ n : ℕ in atTop,
+      (∑' z : exteriorType(χ.val, α), sample(probe n, χ.val, z.val)).re / ℓ n ^ 3 ≤ c) :
+    IsEmpty exteriorType(χ.val, α) := by
+  classical
+  refine ⟨fun z ↦ ?_⟩
+  have hrs : z.val.re < 1 := by
+    have := (abs_lt.mp (exteriorProbe_site_inside τ hτ χ α z)).2
+    linarith
+  have hreal : (1 - conj z.val).re - 1 / 2 = -(z.val.re - 1 / 2) := by
+    simp only [Complex.sub_re, Complex.one_re, Complex.conj_re]
+    ring
+  let w : exteriorType(χ.val, α) := ⟨1 - conj z.val,
+    by rw [continuedCompletedHeckeL_divisor_reflect_of_re_lt_one χ.val z.val hrs]; exact z.property.1,
+    by rw [hreal, abs_neg]; exact z.property.2⟩
+  have hzw : z ≠ w := by
+    intro he
+    have hv := congrArg (fun v : exteriorType(χ.val, α) ↦ v.val.re) he
+    change z.val.re = (1 - conj z.val).re at hv
+    have hcenter : z.val.re - 1 / 2 = 0 := by linarith
+    have hbound := z.property.2
+    rw [hcenter, abs_zero] at hbound
+    exact (not_le_of_gt hα) hbound
+  have hznot : z ∉ ({w} : Finset exteriorType(χ.val, α)) :=
+    fun he ↦ hzw (Finset.mem_singleton.mp he)
+  have h := isotypeExterior_finsetMass_le_of_causal_gate_sign τ hτ χ α probe ℓ a hp hp₂ hC
+    ha haℓ hℓ₁ hℓlim hScale hWeight hError hUpper {z, w}
+  simp only [Finset.sum_insert hznot, Finset.sum_singleton] at h
+  have hm (v : exteriorType(χ.val, α)) : 1 ≤ siteMass(χ.val, v.val) := by
+    have hv := v.property.1
+    exact_mod_cast (show (1 : ℤ) ≤ divisorOrder(χ.val, v.val) by omega)
+  linarith [hm z, hm w]
 
 end CausalGateCriterion
 
