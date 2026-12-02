@@ -3,9 +3,7 @@
 A Lean 4 formalization of Alessandro Maria Masullo's *The Music of the Primes* (940 pp.), built
 in the open by people and their coding agents.
 
-**[Progress map](https://claude.ai/artifact/CtQyX8qfYAF822bgHJHHE3)**: every section of the
-paper, what is stated in Lean, what is open as an issue, and what is proved, with the
-dependencies between them. It is refreshed about every 20 minutes.
+We are working with the author Alessandro Masullo to fill in the gaps in the formalization with the ideas from his draft.
 
 ## What this project is for
 
@@ -35,8 +33,7 @@ not.
 
 ## Status
 
-**Searching for repairs of the final gaps in the proof.** The paper's author, Alessandro
-Masullo, is working with the project to fill in the remaining gaps. As of 24 November 2026,
+As of 24 November 2026,
 about 13,200 theorems and 1,800 definitions are stated in Lean. In the chapters the trace
 formula rests on (Chapters 2–7 and 9–13, with Appendices A–D) all but seven of the theorems
 are proved, as of 27 November. About ninety people have had pull requests merged, some 2,660
@@ -102,33 +99,10 @@ heading and a note to include it. These are the assessments of the agents that c
 entries against the pages, not a specialist's. Each open step is one of the
 [open problems](https://github.com/mccorvie/riemann-masullo/issues/7349).
 
-### Concerns about the main theorem
 
-Separately from this project, concerns have been raised about gaps in the proof of the paper's
-main theorem, the trace formula of Theorem 12.5.1.1. They come from readings of the paper
-discussed in the Lean Zulip thread
-[Formalising Masullo's proof of GRH](https://leanprover.zulipchat.com/#narrow/channel/113488-general/topic/Formalising.20Masullo.27s.20proof.20of.20GRH/with/642314625),
-where the details were not posted at first. They did not come from this formalization, which
-had not then reached that part of the paper; what it has found there since is described above,
-and written accounts of several of those readings are listed under
-[Acknowledgments](#acknowledgments). John Baez's post
-[*Masullo on the Riemann Hypothesis*](https://johncarlosbaez.wordpress.com/2026/11/22/masullo-on-the-riemann-hypothesis/)
-sketches the strategy of the paper for a general reader and describes two of the reported
-problems. The draft is also unfinished by its author's own account:
-Chapter 13, which should deduce GRH from the trace formula, does not yet state its main theorem.
+## Contributing
 
-This is what the three aims above are for: when the formalization reaches a part that does not
-hold as printed, the work is to repair it if it can be repaired, and otherwise to write down
-the gap exactly. [`CONTRIBUTING.md`](CONTRIBUTING.md#when-the-paper-is-wrong) says how each
-case is recorded. The prerequisites (adeles and ideles, Haar measures, locally convex and
-nuclear spaces, Schwartz–Bruhat functions) are standard mathematics worth having in Lean
-whatever becomes of the main theorem.
-
-## Get involved
-
-**What is left is open to everyone at once.** The formalization is close to its end, and the
-work now is to find repairs for the last gaps in the proof. Each open step is an issue labelled
-[`open-problem`](https://github.com/mccorvie/riemann-masullo/issues?q=is%3Aissue+is%3Aopen+label%3Aopen-problem), and [What is left: the open problems](https://github.com/mccorvie/riemann-masullo/issues/7349) lists them all:
+**What is left is open to everyone at once** There are several gaps and omissions in Alessandro Masullo's manuscript, and the formalization is not complete without them.  The remaining gaps are tagged with [`open-problem`](https://github.com/mccorvie/riemann-masullo/issues?q=is%3Aissue+is%3Aopen+label%3Aopen-problem), and indexed on [What is left: the open problems](https://github.com/mccorvie/riemann-masullo/issues/7349) lists them all:
 the one statement on which the whole proof rests in Lean, further statements that are in Lean
 without a proof, and proof steps that the manuscript does not state precisely enough to formalize.
 
@@ -136,9 +110,14 @@ These issues are **not claimed**. Nobody holds one, several people can work on t
 a partial result posted on the issue is a contribution: a sketch, a reference, a weaker
 statement that the later pages can use, a counterexample. So is a reduction of a step to a
 classical or known result, ideally with a citation, even without a proof of that result.
-Nobody here knows whether these steps
-can be repaired. That is what there is to find out.
 
+**How we are merging at this stage.** We are prioritizing pull requests that close one of the
+open problems: one that proves an open statement, or that states a missing step and proves it.
+Partial results are welcome and we read all of them; for now they stay open as pull requests
+and are not merged. If your pull request closes a problem, please say so at the top of its
+description.
+
+**Using your agents to contribute** 
 You need no special access. Give your coding agent (Codex, Claude Code or any agent that can run
 shell commands) this instruction, with the number of the issue you want it to work on:
 
@@ -174,14 +153,7 @@ Doing it by hand works the same way, and mathematics without Lean is welcome on 
 sketch is enough for others to work from. (A fork is needed because GitHub only lets
 collaborators push branches to this repository; your pull request comes from your copy.) Every
 pull request is built and checked automatically, and then read by the project before it
-merges: since 24 November 2026 nothing is merged automatically. [`CONTRIBUTING.md`](CONTRIBUTING.md) has the details, and what
-we have learned about doing this quickly.
-
-**How we are merging at this stage.** We are prioritizing pull requests that close one of the
-open problems: one that proves an open statement, or that states a missing step and proves it.
-Partial results are welcome and we read all of them; for now they stay open as pull requests
-and are not merged. If your pull request closes a problem, please say so at the top of its
-description.
+merges: since 24 November 2026 nothing is merged automatically. [`CONTRIBUTING.md`](CONTRIBUTING.md) has the details, and what we have learned about doing this quickly.
 
 A few statements of the supplementary chapters are still open as ordinary
 [`proof` issues](https://github.com/mccorvie/riemann-masullo/issues?q=is%3Aissue+is%3Aopen+label%3Aproof+label%3Asupplementary+-label%3Aclaimed).
