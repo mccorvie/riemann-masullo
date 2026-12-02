@@ -82,7 +82,8 @@ theorem dSequenceKernelSmoothening_const [T2Space G] [LocallyCompactSpace G]
 
 end Smoothening
 
-private theorem isDPrimeSequence_prod_self {G : Type*} [CommGroup G] [TopologicalSpace G]
+/-- Product boxes of a Haar D′-sequence form a D′-sequence for product Haar measure. -/
+theorem IsDPrimeSequence.prod_self {G : Type*} [CommGroup G] [TopologicalSpace G]
     [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G] [SecondCountableTopology G]
     [MeasurableSpace G] [BorelSpace G] {μ : Measure G} [μ.IsHaarMeasure]
     {U : ℕ → Set G} (hU : IsDPrimeSequence μ U) :
@@ -95,7 +96,10 @@ private theorem isDPrimeSequence_prod_self {G : Type*} [CommGroup G] [Topologica
     exact IsDPrimeSequence.prod hrect hU hU
   exact rectSeq BorelSpace.measurable_eq _ (fun s t _ _ ↦ Measure.prod_prod s t)
 
-private theorem locallyIntegrable_of_weighted_memLp_prod {G : Type*} [CommGroup G]
+/-- A kernel that is square-integrable for the product of `ν = μ.withDensity f` with itself, where
+`μ` is a Haar measure and `f` a continuous positive density, is locally integrable for the product
+Haar measure `μ.prod μ`. -/
+theorem locallyIntegrable_of_weighted_memLp_prod {G : Type*} [CommGroup G]
     [TopologicalSpace G] [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G]
     [SecondCountableTopology G] [MeasurableSpace G] [BorelSpace G]
     {μ ν : Measure G} [μ.IsHaarMeasure] [IsFiniteMeasureOnCompacts ν]
@@ -129,10 +133,67 @@ private theorem dSequenceKernelSmoothening_ae_eq_haar {G : Type*} [CommGroup G]
     {μ : Measure G} [μ.IsHaarMeasure] {U : ℕ → Set G} (hU : IsDPrimeSequence μ U)
     {κ : G × G → ℂ} (hhaar : LocallyIntegrable κ (μ.prod μ)) :
     dSequenceKernelSmoothening μ U κ =ᵐ[μ.prod μ] κ := by
-  filter_upwards [ae_tendsto_dSequenceAverage (isDPrimeSequence_prod_self hU) hhaar] with p hp
+  filter_upwards [ae_tendsto_dSequenceAverage (hU.prod_self) hhaar] with p hp
   have hreg : p ∈ dSequenceRegularSet (μ.prod μ) (fun n ↦ U n ×ˢ U n) κ := ⟨κ p, hp⟩
   simpa only [dSequenceKernelSmoothening, dSequenceSmootheningOrZero, dite_eq_left hreg,
     dSequenceSmoothening] using hp.limUnder_eq
+
+open scoped Pointwise in
+/-- Translates of a D′-sequence eventually fit inside each neighborhood of their center. -/
+theorem IsDPrimeSequence.eventually_translate_subset {A : Type*} [CommGroup A] [TopologicalSpace A]
+    [IsTopologicalGroup A] [MeasurableSpace A] {η : Measure A} {B : ℕ → Set A}
+    (hB : IsDPrimeSequence η B) (x : A) (V : Set A) (hV : V ∈ 𝓝 x) :
+    ∀ᶠ n in atTop, x • B n ⊆ V := by
+  obtain ⟨N, hN⟩ := hB.2 _ ((continuous_const_mul x).continuousAt.preimage_mem_nhds
+    (by simpa only [mul_one] using hV : V ∈ 𝓝 (x * 1)))
+  filter_upwards [eventually_ge_atTop N] with n hn
+  rintro _ ⟨y, hy, rfl⟩
+  exact hN (hB.1.2.1 hn hy)
+
+/-- At a center with eventually bounded absolute averages, a continuous multiplier
+can be taken outside limits of averages on shrinking measurable sets. -/
+theorem tendsto_setAverage_mul_of_bounded_norm {X : Type*} [TopologicalSpace X]
+    [MeasurableSpace X] {μ : Measure X} {A : ℕ → Set X} {x : X} {k w : X → ℂ}
+    (hA : ∀ V ∈ 𝓝 x, ∀ᶠ n in atTop, A n ⊆ V) (hm : ∀ n, MeasurableSet (A n))
+    (hk : IntegrableAtFilter k (𝓝 x) μ) (hw : ContinuousAt w x)
+    (hwm : AEStronglyMeasurable w μ)
+    (hb : ∃ M : ℝ, ∀ᶠ n in atTop, (⨍ y in A n, ‖k y‖ ∂μ) ≤ M)
+    {z : ℂ} (hz : Tendsto (fun n ↦ ⨍ y in A n, k y ∂μ) atTop (𝓝 z)) :
+    Tendsto (fun n ↦ ⨍ y in A n, w y * k y ∂μ) atTop (𝓝 (w x * z)) := by
+  obtain ⟨M, hM⟩ := hb
+  obtain ⟨V, hV, hkV⟩ := hk
+  have hW : {y | ‖w y‖ < ‖w x‖ + 1} ∈ 𝓝 x := hw.norm (Iio_mem_nhds (lt_add_one _))
+  have he : Tendsto (fun n ↦ (⨍ y in A n, w y * k y ∂μ) - w x * ⨍ y in A n, k y ∂μ)
+      atTop (𝓝 0) := by
+    rw [Metric.tendsto_nhds]
+    intro ε hε
+    let δ := ε / (|M| + 1)
+    have hden : 0 < |M| + 1 := by positivity
+    have hδ : 0 < δ := div_pos hε hden
+    have hsmall : {y | dist (w y) (w x) < δ} ∈ 𝓝 x := (Metric.tendsto_nhds.mp hw δ hδ)
+    filter_upwards [hA V hV, hA _ hW, hA _ hsmall, hM] with n hnV hnW hn hbound
+    have hk' := hkV.mono_set hnV
+    have hw' : IntegrableOn (fun y ↦ w y * k y) (A n) μ :=
+      hk'.bdd_mul hwm.restrict ((ae_restrict_mem (hm n)).mono fun y hy ↦
+        (show ‖w y‖ < ‖w x‖ + 1 from hnW hy).le)
+    let r (y : X) := w y * k y - w x * k y
+    have heq : (⨍ y in A n, w y * k y ∂μ) - w x * ⨍ y in A n, k y ∂μ =
+        ⨍ y in A n, r y ∂μ := by
+      rw [← average_const_mul, ← setAverage_fun_sub hw' (hk'.const_mul _)]
+    have hi : ‖∫ y in A n, r y ∂μ‖ ≤ ∫ y in A n, δ * ‖k y‖ ∂μ := by
+      apply norm_integral_le_of_norm_le (hk'.norm.const_mul δ)
+      filter_upwards [ae_restrict_mem (hm n)] with y hy
+      change ‖w y * k y - w x * k y‖ ≤ _
+      rw [← sub_mul, norm_mul]
+      exact mul_le_mul_of_nonneg_right (by simpa only [dist_eq_norm] using (show dist (w y) (w x) < δ from hn hy).le) (norm_nonneg _)
+    rw [dist_zero_right, heq, setAverage_eq, norm_smul, Real.norm_of_nonneg (by positivity)]
+    calc
+      _ ≤ (μ.real (A n))⁻¹ * (∫ y in A n, δ * ‖k y‖ ∂μ) := mul_le_mul_of_nonneg_left hi (by positivity)
+      _ = δ * ⨍ y in A n, ‖k y‖ ∂μ := by rw [integral_const_mul, setAverage_eq, smul_eq_mul]; ring
+      _ ≤ δ * M := mul_le_mul_of_nonneg_left hbound hδ.le
+      _ < δ * (|M| + 1) := mul_lt_mul_of_pos_left (lt_of_le_of_lt (le_abs_self M) (lt_add_one _)) hδ
+      _ = ε := div_mul_cancel₀ _ hden.ne'
+  simpa only [sub_add_cancel, zero_add] using he.add (hz.const_mul (w x))
 
 open scoped Pointwise in
 private theorem ae_tendsto_setAverage_hilbert {G H : Type*} [CommGroup G] [TopologicalSpace G]
@@ -552,6 +613,80 @@ theorem ae_diagonal_mem_dSequenceRegularSet :
     exists_diagonal_smoothening_factorization hκ hf hf_pos hν hT
   filter_upwards [ae_tendsto_dSequenceAverage_diagonal_inner hU hΦm hΦ2 hΨm hΨ2 hκ_eq] with x hx
   exact ⟨inner ℂ (Φ x) (Ψ x), hx⟩
+
+open scoped Pointwise in
+/-- Paper: Theorem 12.1.1.2, p. 499. For a nuclear kernel, the product averages of its
+absolute value are eventually bounded at Haar-almost every diagonal center. The bound
+comes from the product of the local mean norms of the two Hilbert-valued row factors. -/
+theorem ae_bounded_norm_dSequenceKernel_diagonal :
+    ∀ᵐ x ∂μ, ∃ M : ℝ, ∀ᶠ n in atTop,
+      (⨍ p in (x, x) • (U n ×ˢ U n), ‖κ p‖ ∂μ.prod μ) ≤ M := by
+  let : Fact (1 ≤ (2 : ℝ≥0∞)) := ⟨by norm_num⟩
+  let : Fact ((2 : ℝ≥0∞) ≠ ∞) := ⟨by simp⟩
+  have : SecondCountableTopology (Lp ℂ 2 ν) := Lp.SecondCountableTopology
+  obtain ⟨Φ, Ψ, hΦm, hΦ2, hΨm, hΨ2, hκ_eq, -, -⟩ :=
+    exists_diagonal_smoothening_factorization hκ hf hf_pos hν hT
+  have localNorm (Y : G → Lp ℂ 2 ν) (hm : AEStronglyMeasurable Y μ)
+      (h2 : LocallyIntegrable (fun y ↦ ‖Y y‖ ^ 2) μ) :
+      LocallyIntegrable (fun y ↦ ‖Y y‖) μ := by
+    rw [locallyIntegrable_iff]
+    intro K hK
+    refine ((h2.integrableOn_isCompact hK).add (integrableOn_const (C := (1 : ℝ))
+      hK.measure_lt_top.ne)).mono' hm.norm.restrict (.of_forall fun y ↦ ?_)
+    simp only [Pi.add_apply, Real.norm_of_nonneg (norm_nonneg _)]
+    nlinarith [sq_nonneg (‖Y y‖ - 1)]
+  have means (Y : G → Lp ℂ 2 ν) (hm : AEStronglyMeasurable Y μ)
+      (h2 : LocallyIntegrable (fun y ↦ ‖Y y‖ ^ 2) μ) :
+      ∀ᵐ x ∂μ, Tendsto (fun n ↦ ⨍ y in x • U n, ‖Y y‖ ∂μ) atTop (𝓝 ‖Y x‖) :=
+    ae_tendsto_setAverage_hilbert hU hm.norm (by simpa using h2)
+  filter_upwards [means Φ hΦm hΦ2, means Ψ hΨm hΨ2] with x hΦ hΨ
+  refine ⟨‖Φ x‖ * ‖Ψ x‖ + 1, ?_⟩
+  obtain ⟨K, hK, hKx⟩ := exists_compact_mem_nhds x
+  filter_upwards [hU.eventually_translate_subset x K hKx,
+    (hΦ.mul hΨ).eventually (Iio_mem_nhds (lt_add_one _))] with n hn hc
+  let A := x • U n
+  have hrect : (x, x) • (U n ×ˢ U n) = A ×ˢ A :=
+    Set.prodMap_image_prod (x * ·) (x * ·) (U n) (U n)
+  rw [hrect]
+  have hi := (((localNorm Φ hΦm hΦ2).integrableOn_isCompact hK).mono_set hn).mul_prod
+    (((localNorm Ψ hΨm hΨ2).integrableOn_isCompact hK).mono_set hn)
+  have he : ∫ p in A ×ˢ A, ‖κ p‖ ∂μ.prod μ ≤
+      ∫ p in A ×ˢ A, ‖Φ p.1‖ * ‖Ψ p.2‖ ∂μ.prod μ := by
+    refine integral_mono_of_nonneg (.of_forall fun _ ↦ norm_nonneg _)
+      (by rwa [← Measure.prod_restrict]) ?_
+    apply ae_restrict_of_ae
+    filter_upwards [hκ_eq] with p hp
+    rw [hp]
+    exact norm_inner_le_norm _ _
+  calc
+    _ ≤ ⨍ p in A ×ˢ A, ‖Φ p.1‖ * ‖Ψ p.2‖ ∂μ.prod μ := by
+      simp only [setAverage_eq, smul_eq_mul]
+      exact mul_le_mul_of_nonneg_left he (by positivity)
+    _ = (⨍ y in A, ‖Φ y‖ ∂μ) * ⨍ y in A, ‖Ψ y‖ ∂μ := by
+      simp only [setAverage_eq, measureReal_def, Measure.prod_prod, ENNReal.toReal_mul,
+        smul_eq_mul, mul_inv]
+      rw [setIntegral_prod_mul (fun y ↦ ‖Φ y‖) (fun y ↦ ‖Ψ y‖)]
+      ring
+    _ ≤ _ := hc.le
+
+open scoped Pointwise in
+/-- Paper: Corollary A.5.4.3, p. 585, as used in Proposition 12.2.2.2, pp. 509–511.
+For a nuclear kernel, almost every diagonal center simultaneously admits every measurable
+multiplier continuous at that pair. The two-variable multiplier can be taken out of the
+limit of the weighted product averages even though the diagonal has product measure zero. -/
+theorem ae_diagonal_tendsto_dSequenceKernel_mul_continuousAt :
+    ∀ᵐ x ∂μ, ∀ w : G × G → ℂ, AEStronglyMeasurable w (μ.prod μ) → ContinuousAt w (x, x) →
+      Tendsto (fun n ↦ dSequenceAverage (μ.prod μ) (U n ×ˢ U n) (fun p ↦ w p * κ p) (x, x))
+        atTop (𝓝 (w (x, x) * dSequenceKernelSmoothening μ U κ (x, x))) := by
+  have hk := locallyIntegrable_of_weighted_memLp_prod hκ hf hf_pos hν
+  filter_upwards [ae_bounded_norm_dSequenceKernel_diagonal hκ hU hBorel hf hf_pos hν hT,
+    ae_diagonal_mem_dSequenceRegularSet hκ hU hBorel hf hf_pos hν hT] with x hb hr
+  intro w hm hw
+  apply tendsto_setAverage_mul_of_bounded_norm
+    (hU.prod_self.eventually_translate_subset (x, x))
+    (fun n ↦ ((hBorel n).prod (hBorel n)).const_smul (x, x)) (hk _) hw hm hb
+  simpa only [dSequenceKernelSmoothening, dSequenceSmootheningOrZero, dite_eq_left hr,
+    dSequenceSmoothening, dSequenceAverage] using (tendsto_nhds_limUnder hr)
 
 /-- Paper: Theorem 12.1.1.2(1), p. 499. The smoothened function represents the
 same Hilbert-Schmidt kernel in the weighted product measure. -/
