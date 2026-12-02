@@ -82,8 +82,7 @@ theorem dSequenceKernelSmoothening_const [T2Space G] [LocallyCompactSpace G]
 
 end Smoothening
 
-/-- Product boxes of a Haar D′-sequence form a D′-sequence for product Haar measure. -/
-theorem IsDPrimeSequence.prod_self {G : Type*} [CommGroup G] [TopologicalSpace G]
+private theorem isDPrimeSequence_prod_self {G : Type*} [CommGroup G] [TopologicalSpace G]
     [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G] [SecondCountableTopology G]
     [MeasurableSpace G] [BorelSpace G] {μ : Measure G} [μ.IsHaarMeasure]
     {U : ℕ → Set G} (hU : IsDPrimeSequence μ U) :
@@ -133,10 +132,13 @@ private theorem dSequenceKernelSmoothening_ae_eq_haar {G : Type*} [CommGroup G]
     {μ : Measure G} [μ.IsHaarMeasure] {U : ℕ → Set G} (hU : IsDPrimeSequence μ U)
     {κ : G × G → ℂ} (hhaar : LocallyIntegrable κ (μ.prod μ)) :
     dSequenceKernelSmoothening μ U κ =ᵐ[μ.prod μ] κ := by
-  filter_upwards [ae_tendsto_dSequenceAverage (hU.prod_self) hhaar] with p hp
+  filter_upwards [ae_tendsto_dSequenceAverage (isDPrimeSequence_prod_self hU) hhaar] with p hp
   have hreg : p ∈ dSequenceRegularSet (μ.prod μ) (fun n ↦ U n ×ˢ U n) κ := ⟨κ p, hp⟩
   simpa only [dSequenceKernelSmoothening, dSequenceSmootheningOrZero, dite_eq_left hreg,
     dSequenceSmoothening] using hp.limUnder_eq
+
+/-- Product boxes of a Haar D′-sequence form a D′-sequence for product Haar measure. -/
+alias IsDPrimeSequence.prod_self := isDPrimeSequence_prod_self
 
 open scoped Pointwise in
 /-- Translates of a D′-sequence eventually fit inside each neighborhood of their center. -/
