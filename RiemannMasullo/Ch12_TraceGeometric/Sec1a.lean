@@ -82,6 +82,128 @@ theorem dSequenceKernelSmoothening_const [T2Space G] [LocallyCompactSpace G]
 
 end Smoothening
 
+open scoped Pointwise in
+private theorem map_normalizedRestriction_smul {G : Type*} [Group G] [MeasurableSpace G]
+    [MeasurableMul G] (μ : Measure G) [μ.IsMulLeftInvariant] (U : Set G) (x : G) :
+    (((μ U)⁻¹ • μ.restrict U).map (x * ·)) =
+      (μ (x • U))⁻¹ • μ.restrict (x • U) := by
+  have h := (measurePreserving_mul_left μ x).restrict_image_emb
+    (MeasurableEquiv.mulLeft x).measurableEmbedding U
+  have hi : (x * ·) '' U = x • U := rfl
+  rw [Measure.map_smul _ (measurable_const_mul x).aemeasurable, h.map_eq, hi, measure_smul]
+
+private theorem normalizedRestriction_prod_self {G : Type*} [MeasurableSpace G]
+    (μ : Measure G) [SFinite μ] {U : Set G} (hU : μ U ≠ 0) (hU' : μ U ≠ ⊤) :
+    ((μ U)⁻¹ • μ.restrict U).prod ((μ U)⁻¹ • μ.restrict U) =
+      ((μ.prod μ) (U ×ˢ U))⁻¹ • (μ.prod μ).restrict (U ×ˢ U) := by
+  rw [Measure.prod_smul_left, Measure.prod_smul_right, smul_smul, Measure.prod_restrict,
+    Measure.prod_prod, ENNReal.mul_inv (Or.inl hU) (Or.inl hU')]
+
+section QuotientKernel
+
+local instance instMeasurableMulProductQuotientKernel (X : Type*) [Mul X] [MeasurableSpace X]
+    [MeasurableMul X] : MeasurableMul (X × X) where
+  measurable_const_mul a := (measurable_fst.const_mul a.1).prodMk (measurable_snd.const_mul a.2)
+  measurable_mul_const a := (measurable_fst.mul_const a.1).prodMk (measurable_snd.mul_const a.2)
+
+variable {G J : Type*} [CommGroup G] [CommGroup J] [MeasurableSpace G] [MeasurableSpace J]
+  [MeasurableMul G] [MeasurableMul J] {μ : Measure G} {ν : Measure J}
+  [SFinite μ] [SFinite ν] [μ.IsMulLeftInvariant] [ν.IsMulLeftInvariant]
+  (q : G →* J) (hq : Measurable q)
+  {κ : G × G → ℂ} {k : J × J → ℂ}
+  (hk : AEStronglyMeasurable k (ν.prod ν)) (hκ : κ =ᵐ[μ.prod μ] k ∘ Prod.map q q)
+
+include hq hk hκ
+
+/-- A product kernel pulled back almost everywhere has equal synchronized
+finite averages at every pair of centers. -/
+theorem dSequenceKernelAverage_eq_of_quotient {U : Set G} {V : Set J}
+    (hU : μ U ≠ 0) (hU' : μ U ≠ ⊤) (hV : ν V ≠ 0) (hV' : ν V ≠ ⊤)
+    (hmap : ((μ U)⁻¹ • μ.restrict U).map q = (ν V)⁻¹ • ν.restrict V) (p : G × G) :
+    dSequenceAverage (μ.prod μ) (U ×ˢ U) κ p =
+      dSequenceAverage (ν.prod ν) (V ×ˢ V) k (Prod.map q q p) := by
+  let Q := Prod.map q q
+  have hPres : MeasurePreserving q ((μ U)⁻¹ • μ.restrict U) ((ν V)⁻¹ • ν.restrict V) :=
+    ⟨hq, hmap⟩
+  have hProd : MeasurePreserving Q
+      (((μ.prod μ) (U ×ˢ U))⁻¹ • (μ.prod μ).restrict (U ×ˢ U))
+      (((ν.prod ν) (V ×ˢ V))⁻¹ • (ν.prod ν).restrict (V ×ˢ V)) := by
+    rw [← normalizedRestriction_prod_self μ hU hU', ← normalizedRestriction_prod_self ν hV hV']
+    exact hPres.prod hPres
+  let A := (((μ.prod μ) (U ×ˢ U))⁻¹ • (μ.prod μ).restrict (U ×ˢ U))
+  let B := (((ν.prod ν) (V ×ˢ V))⁻¹ • (ν.prod ν).restrict (V ×ˢ V))
+  have hA : A ≪ μ.prod μ :=
+    Measure.smul_absolutelyContinuous.trans (Measure.absolutelyContinuous_of_le Measure.restrict_le_self)
+  have hκ' := (hA.ae_le ((measurePreserving_mul_left (μ.prod μ) p).quasiMeasurePreserving.ae_eq_comp hκ))
+  change (fun u ↦ κ (p * u)) =ᵐ[A] (fun u ↦ k (Q (p * u))) at hκ'
+  have hmul (u : G × G) : Q (p * u) = Q p * Q u := by
+    exact Prod.ext (q.map_mul _ _) (q.map_mul _ _)
+  rw [dSequenceAverage, dSequenceAverage, setAverage_eq', setAverage_eq',
+    ← map_normalizedRestriction_smul _ _ p, ← map_normalizedRestriction_smul _ _ (Q p)]
+  have hmeasG : MeasurableEmbedding ((p * ·) : G × G → G × G) :=
+    (MeasurableEquiv.mulLeft p).measurableEmbedding
+  have hmeasJ : MeasurableEmbedding ((Q p * ·) : J × J → J × J) :=
+    (MeasurableEquiv.mulLeft (Q p)).measurableEmbedding
+  rw [hmeasG.integral_map, hmeasJ.integral_map]
+  change (∫ u, κ (p * u) ∂A) = ∫ v, k (Q p * v) ∂B
+  rw [integral_congr_ae hκ']
+  simp only [hmul]
+  have hB : B ≪ ν.prod ν :=
+    Measure.smul_absolutelyContinuous.trans (Measure.absolutelyContinuous_of_le Measure.restrict_le_self)
+  have hkm : AEStronglyMeasurable (fun v ↦ k (Q p * v)) (A.map Q) := by
+    rw [hProd.map_eq]
+    exact (hk.comp_quasiMeasurePreserving
+      (measurePreserving_mul_left (ν.prod ν) (Q p)).quasiMeasurePreserving).mono_ac hB
+  exact (integral_map hProd.measurable.aemeasurable hkm).symm.trans (by rw [hProd.map_eq])
+
+/-- When the numbered averages synchronize, the exact smoothening used in the
+trace formula also pulls back at every pair, including on the diagonal. -/
+theorem dSequenceKernelSmoothening_eq_of_quotient {U : ℕ → Set G} {V : ℕ → Set J}
+    (hU : ∀ n, μ (U n) ≠ 0) (hU' : ∀ n, μ (U n) ≠ ⊤)
+    (hV : ∀ n, ν (V n) ≠ 0) (hV' : ∀ n, ν (V n) ≠ ⊤)
+    (hmap : ∀ n, ((μ (U n))⁻¹ • μ.restrict (U n)).map q = (ν (V n))⁻¹ • ν.restrict (V n))
+    (p : G × G) :
+    dSequenceKernelSmoothening μ U κ p = dSequenceKernelSmoothening ν V k (Prod.map q q p) := by
+  classical
+  have hseq : (fun n ↦ dSequenceAverage (μ.prod μ) (U n ×ˢ U n) κ p) =
+      (fun n ↦ dSequenceAverage (ν.prod ν) (V n ×ˢ V n) k (Prod.map q q p)) := by
+    funext n
+    exact dSequenceKernelAverage_eq_of_quotient q hq hk hκ (hU n) (hU' n) (hV n) (hV' n) (hmap n) p
+  unfold dSequenceKernelSmoothening dSequenceSmootheningOrZero
+  have hreg : (p ∈ dSequenceRegularSet (μ.prod μ) (fun n ↦ U n ×ˢ U n) κ) ↔
+      Prod.map q q p ∈ dSequenceRegularSet (ν.prod ν) (fun n ↦ V n ×ˢ V n) k := by
+    change (∃ l, Tendsto _ atTop (𝓝 l)) ↔ (∃ l, Tendsto _ atTop (𝓝 l))
+    rw [hseq]
+  by_cases hr : p ∈ dSequenceRegularSet (μ.prod μ) (fun n ↦ U n ×ˢ U n) κ
+  · simp only [dite_eq_left hr, dite_eq_left (hreg.mp hr), dSequenceSmoothening, hseq]
+  · simp only [dite_eq_right hr, dite_eq_right (fun h ↦ hr (hreg.mpr h))]
+
+/-- Integrating the synchronized diagonal transfers a quotient observation with
+one Haar factor. The product averaging has already been normalized. -/
+theorem integral_dSequenceKernelSmoothening_diagonal_eq_of_quotient
+    {U : ℕ → Set G} {V : ℕ → Set J}
+    (hU : ∀ n, μ (U n) ≠ 0) (hU' : ∀ n, μ (U n) ≠ ⊤)
+    (hV : ∀ n, ν (V n) ≠ 0) (hV' : ∀ n, ν (V n) ≠ ⊤)
+    (hmap : ∀ n, ((μ (U n))⁻¹ • μ.restrict (U n)).map q = (ν (V n))⁻¹ • ν.restrict (V n))
+    {c : ℝ≥0} (hpush : μ.map q = c • ν) (ρ : J → ℂ)
+    (hdiag : Integrable (fun y ↦ ρ y * dSequenceKernelSmoothening ν V k (y, y)) ν) :
+    Integrable (fun x ↦ ρ (q x) * dSequenceKernelSmoothening μ U κ (x, x)) μ ∧
+      (∫ x, ρ (q x) * dSequenceKernelSmoothening μ U κ (x, x) ∂μ) =
+        c • ∫ y, ρ y * dSequenceKernelSmoothening ν V k (y, y) ∂ν := by
+  have hfun : (fun x ↦ ρ (q x) * dSequenceKernelSmoothening μ U κ (x, x)) =
+      (fun y ↦ ρ y * dSequenceKernelSmoothening ν V k (y, y)) ∘ q := by
+    funext x
+    exact congrArg (ρ (q x) * ·)
+      (dSequenceKernelSmoothening_eq_of_quotient q hq hk hκ hU hU' hV hV' hmap (x, x))
+  have hm : Integrable (fun y ↦ ρ y * dSequenceKernelSmoothening ν V k (y, y)) (μ.map q) :=
+    hpush ▸ hdiag.smul_measure_nnreal
+  rw [hfun]
+  refine ⟨hm.comp_aemeasurable hq.aemeasurable, ?_⟩
+  change (∫ x, ρ (q x) * dSequenceKernelSmoothening ν V k (q x, q x) ∂μ) = _
+  rw [← integral_map hq.aemeasurable hm.aestronglyMeasurable, hpush, integral_smul_nnreal_measure]
+
+end QuotientKernel
+
 private theorem isDPrimeSequence_prod_self {G : Type*} [CommGroup G] [TopologicalSpace G]
     [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G] [SecondCountableTopology G]
     [MeasurableSpace G] [BorelSpace G] {μ : Measure G} [μ.IsHaarMeasure]
