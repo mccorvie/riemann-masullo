@@ -1,6 +1,7 @@
 module
 
 public import RiemannMasullo.Ch12_TraceGeometric.Sec5_WeightedOrbitalShells
+import RiemannMasullo.Ch12_TraceGeometric.Sec5_MellinInterpolation
 
 /-! # The half-shifted Euler sums on radial packet probes
 
@@ -377,5 +378,58 @@ theorem exists_linear_eulerPacket_interpolator_vanishing_unweighted_and_shells
     (hα i) (hs i) _ hb hr (hnull a i), fun q ↦ ⟨(hrow q).1, ?_⟩⟩
   intro hq
   exact hkeep a q hq ▸ (hrow q).2
+
+set_option maxHeartbeats 1000000 in
+/-- Paper: pp. 494 and 520. Imposing any finite list of vanishing global Mellin values,
+including the two polar terms, still leaves arbitrary half-shifted Euler packet values
+outside at most one fixed rational prime per strip. All printed unweighted packets
+and all normalized invariant shell readings on the chosen strips vanish.
+Reconstruction: correct the global Mellin moments within the norm band (1,2), which
+no finite-place uniformizer power meets, before imposing the strip traces. -/
+theorem exists_linear_eulerPacket_interpolator_vanishing_mellin_and_shells
+    (Z : Finset ℂ) (n : ℕ) (α s : Fin n → ℝ) (hα : ∀ i, 0 < α i) (hs : ∀ i, 3 ≤ s i) :
+    ∃ (R : Finset Pℚ) (L : (Pℚ →₀ ℂ) →ₗ[ℂ] 𝒟), R.card ≤ n ∧ ∀ a,
+      aboveOne(L a) ∧ radial(L a) ∧ (∀ z : Z, nuclearityTestMellin 1 (L a) z.val = 0) ∧
+        (∀ i, HasVanishingInvariantPartialShells (hα i) (hs i) (L a)) ∧ ∀ q,
+          (∀ (u : ∀ v : V, (v.adicCompletion F)ˣ), (∀ v, Valued.v.IsUniformizer (u v : v.adicCompletion F)) →
+            printedRow(q, u, L a) = 0) ∧ (q ∉ R → HasSum (fun z : Z(q) ↦ M(q, L a, z)) (a q)) := by
+  obtain ⟨B, hB⟩ := exists_linear_joint_orbital_eulerPacket_interpolator (F := F)
+  obtain ⟨C, hC⟩ := exists_linear_mellin_interpolator_with_zero_eulerPackets (F := F) Z
+  let J := B.comp (LinearMap.inr ℂ (Pℚ →₀ ℂ) (Pℚ →₀ ℂ))
+  let M : 𝒟 →ₗ[ℂ] (Z → ℂ) := LinearMap.pi fun z ↦ nuclearityTestMellinLinear z.val
+  let T := J - C.comp (M.comp J)
+  obtain ⟨R, P, hc, hkeep, hnull⟩ := exists_stripTrace_coordinate_correction T n α s
+    (fun i ↦ (hα i).le) hs
+  refine ⟨R, T.comp P, hc, fun a ↦ ?_⟩
+  let x := J (P a)
+  let y := C (M x)
+  obtain ⟨hxB, hxR, hxrow⟩ := hB 0 (P a)
+  obtain ⟨hyB, hyR, hyM, hy0, _⟩ := hC (M x)
+  have hyBand : aboveOne(y) := fun z hz ↦ (hyB z hz).1
+  have hx : x ∈ radialAboveOne (F := F) := ⟨hxB, hxR⟩
+  have hy : y ∈ radialAboveOne (F := F) := ⟨hyBand, hyR⟩
+  have hxy := (radialAboveOne (F := F)).sub_mem hx hy
+  have vanish (q : Pℚ) (u : ∀ v : V, (v.adicCompletion F)ˣ)
+      (hu : ∀ v, Valued.v.IsUniformizer (u v : v.adicCompletion F)) (w : V → ℤ → ℂ) :
+      weightedPacket q u hu w y = 0 := by
+    change (∑ v ∈ packet(q), ∑' k : ℤ, w v k * y.val (pt(v, u v, k))) = 0
+    have hz (v : V) (k : ℤ) : y.val (pt(v, u v, k)) = 0 := hy0 v (u v) (hu v) k
+    simp only [hz, mul_zero, tsum_zero, Finset.sum_const_zero]
+  refine ⟨hxy.1, hxy.2, ?_, fun i ↦ hasVanishingInvariantPartialShells_of_trace_zero
+    (hα i) (hs i) _ hxy.1 hxy.2 (hnull a i), fun q ↦ ⟨?_, ?_⟩⟩
+  · intro z
+    change nuclearityTestMellinLinear z.val (x - y) = 0
+    rw [map_sub, nuclearityTestMellinLinear_apply _ y, hyM z]
+    exact sub_self _
+  · intro u hu
+    change printedRow(q, u, x - y) = 0
+    have hzero : printedRow(q, u, x) = 0 := (hxrow q).1 u hu
+    rw [← rawRow_eq q u hu, map_sub, rawRow_eq q u hu x, hzero, vanish q u hu, sub_self]
+  · intro hq
+    obtain ⟨u, hu⟩ := exists_uniformizer_family (F := F)
+    have ex : eulerRow(q, u, hu) x = P a q :=
+      (trivial_euler_poisson q _ hx.2 u hu).unique (hxrow q).2
+    have hh : eulerRow(q, u, hu) (x - y) = a q := by rw [map_sub, ex, vanish q u hu, sub_zero, hkeep _ _ hq]
+    exact hh ▸ trivial_euler_poisson q _ hxy.2 u hu
 
 end RiemannMasullo
