@@ -303,8 +303,12 @@ open scoped ENNReal Pointwise
 attribute [local instance] instSpectralQuotientPolynormableSec3
 local notation "logNorm" => (logIdeleClassNorm F)
 
-/-- Transfer the weighted smooth diagonal integral back to Haar measure. -/
-private theorem stripDiagonal_withDensity {G : Type*} [CommGroup G] [TopologicalSpace G]
+/-- Transfer the weighted smooth diagonal integral back to Haar measure. Let `ν = μ.withDensity w`
+for a Haar measure `μ` and a continuous positive density `w`, and let `κ` represent an element of
+`L²(ν × ν)` whose integral operator on `L²(ν)` is nuclear. Then the smoothened diagonal of
+`K(x, y) = w(y) κ(x, y)` is `μ`-integrable and its `μ`-integral is the trace of that operator. -/
+theorem integral_dSequenceKernelSmoothening_diagonal_withDensity {G : Type*} [CommGroup G]
+    [TopologicalSpace G]
     [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G] [SecondCountableTopology G]
     [MeasurableSpace G] [BorelSpace G] {μ ν : Measure G} [μ.IsHaarMeasure]
     [IsFiniteMeasureOnCompacts ν] [ν.InnerRegular] {U : ℕ → Set G}
@@ -354,7 +358,8 @@ private theorem stripDiagonal_of_weightedKernel {G : Type*} [CommGroup G] [Topol
     change K p = (w p.2 : ℂ) * (((w p.2 : ℝ)⁻¹ : ℝ) • K p)
     rw [Complex.real_smul, Complex.ofReal_inv,
       mul_inv_cancel_left₀ (Complex.ofReal_ne_zero.mpr (NNReal.coe_pos.mpr (hp p.2)).ne')]
-  obtain ⟨hi, heq⟩ := stripDiagonal_withDensity hU hBorel hw hp hν hκ hK hN
+  obtain ⟨hi, heq⟩ := integral_dSequenceKernelSmoothening_diagonal_withDensity hU hBorel hw hp hν hκ
+    hK hN
   exact ⟨hi, heq.trans (congrArg hilbertTrace (Subtype.ext hk.choose_spec : (⟨_, hN⟩ :
     nuclearEndomorphisms (Lp ℂ 2 ν)) = ⟨T, hT⟩))⟩
 
@@ -1260,7 +1265,7 @@ local notation "three" => (show (1 : ℝ) < 3 by norm_num)
 
 /-- A norm section gives a basepoint choice whose lifts are trivial on the section, and every
 character trivial on the section is the lift of its restriction. -/
-private theorem exteriorZeros_basepoint (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F)) :
+theorem exteriorZeros_basepoint (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F)) :
     ∃ χ : PontryaginDual C₁ → PontryaginDual C𝔽, IsSpectralBasepointChoice χ ∧
       (∀ ω t, χ ω (τ t) = 1) ∧
       ∀ ψ : PontryaginDual C𝔽, (∀ t, ψ (τ t) = 1) → χ (ψ.comp restriction) = ψ := by
@@ -1285,7 +1290,7 @@ private theorem exteriorZeros_basepoint (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : Ri
     rw [hr, map_div, hψ, div_one]
 
 /-- The order of a continued completed Hecke L-function is finite everywhere. -/
-private theorem exteriorZeros_order_ne_top (χ : PontryaginDual C𝔽) (z : ℂ) : order(χ, z) ≠ ⊤ := by
+theorem exteriorZeros_order_ne_top (χ : PontryaginDual C𝔽) (z : ℂ) : order(χ, z) ≠ ⊤ := by
   obtain ⟨hL, heq⟩ := continuedCompletedHeckeL_spec χ
   have hfinite : order(χ, (2 : ℂ)) ≠ ⊤ := by
     intro h
@@ -1296,12 +1301,12 @@ private theorem exteriorZeros_order_ne_top (χ : PontryaginDual C𝔽) (z : ℂ)
     isPreconnected_univ (mem_univ _) (mem_univ z) hfinite
 
 /-- The divisor of a continued completed Hecke L-function is its order. -/
-private theorem exteriorZeros_ord_eq (χ : PontryaginDual C𝔽) (z : ℂ) :
+theorem exteriorZeros_ord_eq (χ : PontryaginDual C𝔽) (z : ℂ) :
     ord(χ, z) = (order(χ, z)).untop₀ :=
   MeromorphicOn.divisor_apply (continuedCompletedHeckeL_spec χ).1.meromorphicOn (mem_univ z)
 
 /-- A zero in the sense of the divisor is a zero in the sense of the order. -/
-private theorem exteriorZeros_ord_pos_iff (χ : PontryaginDual C𝔽) (z : ℂ) :
+theorem exteriorZeros_ord_pos_iff (χ : PontryaginDual C𝔽) (z : ℂ) :
     0 < ord(χ, z) ↔ 0 < order(χ, z) := by
   rw [exteriorZeros_ord_eq]
   obtain ⟨k, hk⟩ := WithTop.ne_top_iff_exists.mp (exteriorZeros_order_ne_top χ z)
@@ -1310,7 +1315,7 @@ private theorem exteriorZeros_ord_pos_iff (χ : PontryaginDual C𝔽) (z : ℂ) 
 
 /-- The lifted characters and their zeros are countable, so some width in (0, α] has no zero on
 either edge of its strip. -/
-private theorem exteriorZeros_exists_width (χ : PontryaginDual C₁ → PontryaginDual C𝔽) {α : ℝ}
+theorem exteriorZeros_exists_width (χ : PontryaginDual C₁ → PontryaginDual C𝔽) {α : ℝ}
     (hα : 0 < α) :
     ∃ β, 0 < β ∧ β ≤ α ∧ ∀ ω (z : ℂ), 0 < order(χ ω, z) → |z.re - 1 / 2| ≠ β := by
   have hK := IsModulation.isCompact_ker (m := m𝔽) hm𝔽
@@ -1444,7 +1449,7 @@ private theorem exteriorZeros_hasSum_diff {X : Type*} (G : X → ℂ) (A I E : S
   exact hA.sub hI
 
 /-- The local tests of a test are unique, so the local terms do not depend on their choice. -/
-private theorem exteriorZeros_localTerms_congr (φ : BruhatCompactSupport C𝔽)
+theorem exteriorZeros_localTerms_congr (φ : BruhatCompactSupport C𝔽)
     {a a' : archTest} {b b' : finiteTest} (ha : archRestricts(φ, a)) (hb : finiteRestricts(φ, b))
     (ha' : archRestricts(φ, a')) (hb' : finiteRestricts(φ, b')) :
     localTerms(φ, a, b) = localTerms(φ, a', b') := by
@@ -1454,7 +1459,7 @@ private theorem exteriorZeros_localTerms_congr (φ : BruhatCompactSupport C𝔽)
 
 /-- At a width whose edges carry no zeros of the characters trivial on a norm section, the strip
 trace is the sum over the zeros in the open strip (`spectralStripConvolution_trace`). -/
-private theorem exteriorZeros_hasSum_stripTrace (τ : ℝ≥0ˣ →ₜ* C𝔽)
+theorem exteriorZeros_hasSum_stripTrace (τ : ℝ≥0ˣ →ₜ* C𝔽)
     (hτ : RightInverse τ (ideleClassNorm F)) {β s : ℝ} (hβ : 0 < β) (hs : 1 < s)
     (hedge : ∀ χ : PontryaginDual C𝔽, (∀ t, χ (τ t) = 1) →
       ∀ z : ℂ, 0 < ord(χ, z) → |z.re - 1 / 2| ≠ β)
