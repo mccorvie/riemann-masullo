@@ -218,17 +218,15 @@ private theorem orbitalProbe_zpow (p q : ℕ) (hp : 2 ≤ p) (hq : 2 ≤ q)
     linarith [hm.2]
 
 open Classical in
-/-- Paper: (11.3.2.1), p. 495. For each integer at least two, one compact radial test
-supported strictly above norm one detects exactly those finite places whose residue size
-has a power equal to that integer. Each detected place contributes exactly one to its
-unweighted uniformizer sum, since positive powers of its residue size are distinct. -/
-theorem exists_radial_orbital_probe (p : ℕ) (hp : 2 ≤ p) :
+/-- Paper: §11.3.1.1(2), p. 494. A single compact radial test selects precisely
+the powers of local uniformizers whose idelic norm is the specified integer. -/
+theorem exists_radial_orbital_probe_at_powers (p : ℕ) (hp : 2 ≤ p) :
     ∃ φ : BruhatCompactSupport C𝔽, tsupport φ.val ⊆ {x | 1 < nrm(x)} ∧
       (∀ x y : C𝔽, ideleClassNorm F x = ideleClassNorm F y → φ.val x = φ.val y) ∧
       (∀ x, 0 ≤ (φ.val x).re ∧ (φ.val x).im = 0) ∧
       ∀ (v : V) (u : (v.adicCompletion F)ˣ) (_hu : Valued.v.IsUniformizer (u : v.adicCompletion F)),
-        HasSum (fun n : ℤ ↦ φ.val (placeClass(v, u) ^ n))
-          (if ∃ m : ℕ, v.asIdeal.absNorm ^ m = p then 1 else 0) := by
+        ∀ n : ℤ, φ.val (placeClass(v, u) ^ n) =
+          if ∃ m : ℕ, (m : ℤ) = -n ∧ v.asIdeal.absNorm ^ m = p then 1 else 0 := by
   let B : ContDiffBump (p : ℝ) := ⟨1 / 8, 1 / 4, by norm_num, by norm_num⟩
   let test (t : ℝ) : ℂ := B (Real.exp t)
   have hp₂ : (2 : ℝ) ≤ p := by exact_mod_cast hp
@@ -269,28 +267,42 @@ theorem exists_radial_orbital_probe (p : ℕ) (hp : 2 ≤ p) :
         Units.coe_map]
       change ‖u.val‖ ^ n = _
       rw [norm_uniformizer_adicCompletion v _ hu, inv_zpow', zpow_neg]
-    have he (n : ℤ) : φ.val (placeClass(v, u) ^ n) =
-        if ∃ m : ℕ, (m : ℤ) = -n ∧ v.asIdeal.absNorm ^ m = p then 1 else 0 := by
-      rw [hval, hn, orbitalProbe_zpow p _ hp (HeightOneSpectrum.one_lt_absNorm v) B rfl]
-      split_ifs <;> norm_num
-    by_cases hq : ∃ m : ℕ, v.asIdeal.absNorm ^ m = p
-    · rw [ite_eq_left hq]
-      obtain ⟨m, hm⟩ := hq
-      apply (hasSum_ite_eq (-(m : ℤ)) (1 : ℂ)).congr_fun
-      intro n
-      rw [he]
-      have hiff : (∃ i : ℕ, (i : ℤ) = -n ∧ v.asIdeal.absNorm ^ i = p) ↔ n = -(m : ℤ) := by
-        constructor
-        · rintro ⟨i, hi, heq⟩
-          have := Nat.pow_right_injective (HeightOneSpectrum.one_lt_absNorm v) (heq.trans hm.symm)
-          omega
-        · rintro rfl
-          exact ⟨m, (neg_neg _).symm, hm⟩
-      simp only [hiff]
-    · rw [ite_eq_right hq]
-      apply hasSum_zero.congr_fun
-      intro n
-      rw [he, ite_eq_right (fun ⟨m, _, hm⟩ ↦ hq ⟨m, hm⟩)]
+    intro n
+    rw [hval, hn, orbitalProbe_zpow p _ hp (HeightOneSpectrum.one_lt_absNorm v) B rfl]
+    split_ifs <;> norm_num
+
+open Classical in
+/-- Paper: (11.3.2.1), p. 495. For each integer at least two, one compact radial test
+supported strictly above norm one detects exactly those finite places whose residue size
+has a power equal to that integer. Each detected place contributes exactly one to its
+unweighted uniformizer sum, since positive powers of its residue size are distinct. -/
+theorem exists_radial_orbital_probe (p : ℕ) (hp : 2 ≤ p) :
+    ∃ φ : BruhatCompactSupport C𝔽, tsupport φ.val ⊆ {x | 1 < nrm(x)} ∧
+      (∀ x y : C𝔽, ideleClassNorm F x = ideleClassNorm F y → φ.val x = φ.val y) ∧
+      (∀ x, 0 ≤ (φ.val x).re ∧ (φ.val x).im = 0) ∧
+      ∀ (v : V) (u : (v.adicCompletion F)ˣ) (_hu : Valued.v.IsUniformizer (u : v.adicCompletion F)),
+        HasSum (fun n : ℤ ↦ φ.val (placeClass(v, u) ^ n))
+          (if ∃ m : ℕ, v.asIdeal.absNorm ^ m = p then 1 else 0) := by
+  obtain ⟨φ, hband, hrad, hreal, he⟩ := exists_radial_orbital_probe_at_powers (F := F) p hp
+  refine ⟨φ, hband, hrad, hreal, fun v u hu ↦ ?_⟩
+  by_cases hq : ∃ m : ℕ, v.asIdeal.absNorm ^ m = p
+  · rw [ite_eq_left hq]
+    obtain ⟨m, hm⟩ := hq
+    apply (hasSum_ite_eq (-(m : ℤ)) (1 : ℂ)).congr_fun
+    intro n
+    rw [he v u hu]
+    have hiff : (∃ i : ℕ, (i : ℤ) = -n ∧ v.asIdeal.absNorm ^ i = p) ↔ n = -(m : ℤ) := by
+      constructor
+      · rintro ⟨i, hi, heq⟩
+        have := Nat.pow_right_injective (HeightOneSpectrum.one_lt_absNorm v) (heq.trans hm.symm)
+        omega
+      · rintro rfl
+        exact ⟨m, (neg_neg _).symm, hm⟩
+    simp only [hiff]
+  · rw [ite_eq_right hq]
+    apply hasSum_zero.congr_fun
+    intro n
+    rw [he v u hu, ite_eq_right (fun ⟨m, _, hm⟩ ↦ hq ⟨m, hm⟩)]
 
 local notation "unitMass(" v ")" =>
   (finiteLocalMultiplicativeTamagawaMeasure F v).real ((v).adicCompletionIntegers F).units
@@ -406,6 +418,42 @@ private theorem orbitalPacket_cardinalities_coprime {p q : HeightOneSpectrum (�
     fun h ↦ hpq (Rat.HeightOneSpectrum.primesEquiv.injective (Subtype.ext h))
   exact ((Nat.coprime_primes (Rat.HeightOneSpectrum.prime_natGenerator p)
     (Rat.HeightOneSpectrum.prime_natGenerator q)).mpr hne).pow _ _
+
+/-- Each rational-prime packet has a common power of its residue sizes. Every positive
+power of that common integer is attained at every place in the packet and nowhere else. -/
+theorem exists_common_orbitalPacket_power (p : HeightOneSpectrum (𝓞 ℚ)) :
+    packet(p).Nonempty ∧ ∃ N : ℕ, 1 < N ∧ ∀ (k : ℕ), k ≠ 0 → ∀ (q : HeightOneSpectrum (𝓞 ℚ)) (v : V),
+      v ∈ packet(q) → ((∃ m : ℕ, v.asIdeal.absNorm ^ m = N ^ k) ↔ q = p) := by
+  classical
+  let f (v : V) := v.asIdeal.inertiaDeg (𝓞 ℚ)
+  let D := ∏ v ∈ packet(p), f v
+  let N := (Rat.HeightOneSpectrum.primesEquiv p).val ^ D
+  have hD : 0 < D := Finset.prod_pos fun v _ ↦ Ideal.inertiaDeg_pos ..
+  have hN : 1 < N := one_lt_pow₀ (Rat.HeightOneSpectrum.primesEquiv p).property.one_lt hD.ne'
+  have covers (v : V) (hv : v ∈ packet(p)) : ∃ m : ℕ, v.asIdeal.absNorm ^ m = N := by
+    have hh := (finite_nuclearityPlacesAbove p).mem_toFinset.mp hv
+    have : v.asIdeal.LiesOver p.asIdeal :=
+      ⟨congrArg HeightOneSpectrum.asIdeal (show v.under (𝓞 ℚ) = p from hh).symm⟩
+    obtain ⟨m, hm⟩ := Finset.dvd_prod_of_mem f hv
+    refine ⟨m, ?_⟩
+    rw [← Ideal.absNorm_pow_inertiaDeg p.asIdeal v.asIdeal, rationalPlace_absNorm, ← pow_mul]
+    exact congrArg ((Rat.HeightOneSpectrum.primesEquiv p).val ^ ·) hm.symm
+  obtain ⟨v₀, hv₀⟩ := orbitalPacket_nonempty (F := F) p
+  obtain ⟨e, he⟩ := covers v₀ hv₀
+  refine ⟨⟨v₀, hv₀⟩, N, hN, fun k hk q v hv ↦ ⟨?_, ?_⟩⟩
+  · rintro ⟨m, hm⟩
+    by_contra hqp
+    have hn : m ≠ 0 := by
+      rintro rfl
+      exact (one_lt_pow₀ hN hk).ne (by simpa using hm)
+    have hd : v.asIdeal.absNorm ∣ v₀.asIdeal.absNorm ^ (e * k) := by
+      rw [pow_mul, he, ← hm]
+      exact dvd_pow_self _ hn
+    have cop := (orbitalPacket_cardinalities_coprime (Ne.symm hqp) hv₀ hv).pow_left (e * k)
+    exact (HeightOneSpectrum.one_lt_absNorm v).ne' (Nat.eq_one_of_dvd_coprimes cop hd dvd_rfl)
+  · rintro rfl
+    obtain ⟨m, hm⟩ := covers v hv
+    exact ⟨m * k, by rw [pow_mul, hm]⟩
 
 open Classical in
 /-- A compact radial probe for a rational prime has positive mass on that packet
@@ -736,6 +784,23 @@ private theorem exists_linear_stripTrace {α s : ℝ} (hα : 0 ≤ α) (hs : 3 �
   exact ⟨tr.comp (A.codRestrict _ hn), fun φ _ ↦ htr _⟩
 
 set_option maxHeartbeats 1000000 in
+/-- A linear family of compact tests can be corrected to vanish under finitely many
+half-twisted strip traces by changing at most one fixed input coordinate per strip. -/
+theorem exists_stripTrace_coordinate_correction {ι : Type*}
+    (B : (ι →₀ ℂ) →ₗ[ℂ] BruhatCompactSupport C𝔽) (n : ℕ) (α s : Fin n → ℝ)
+    (hα : ∀ i, 0 ≤ α i) (hs : ∀ i, 3 ≤ s i) :
+    ∃ (R : Finset ι) (P : (ι →₀ ℂ) →ₗ[ℂ] (ι →₀ ℂ)), R.card ≤ n ∧
+      (∀ a q, q ∉ R → P a q = a q) ∧ ∀ a i (hK : stripKernel((1 / 2), hα i, hs₁(hs i), B (P a))),
+        stripTrace(hα i, hs i, B (P a), hK) = 0 := by
+  classical
+  choose tr htr using fun i ↦ exists_linear_stripTrace (F := F) (hα i) (hs i)
+  let obs := fun i ↦ (tr i).comp B
+  obtain ⟨R, P, hcard, hkeep, hnull⟩ := correct_packet_observations (List.ofFn obs)
+  refine ⟨R, P, by simpa using hcard, hkeep, fun a i hK ↦ ?_⟩
+  rw [← htr i _ hK]
+  exact hnull (obs i) (List.mem_ofFn.mpr ⟨i, rfl⟩) a
+
+set_option maxHeartbeats 1000000 in
 open Classical in
 /-- Paper: (11.3.2.1), p. 495, and (12.5.1.4), p. 520. On any finite list of
 half-twisted strips a linear family of compact radial tests has zero quotient trace
@@ -755,15 +820,10 @@ theorem exists_linear_traceZero_orbitalPacket_interpolator (n : ℕ) (α s : Fin
         ∀ i (hK : stripKernel((1 / 2), hα i, hs₁(hs i), L a)), stripTrace(hα i, hs i, L a, hK) = 0 := by
   classical
   obtain ⟨B, hB⟩ := exists_linear_orbitalPacket_interpolator (F := F)
-  choose tr htr using fun i ↦ exists_linear_stripTrace (F := F) (hα i) (hs i)
-  let obs := fun i ↦ (tr i).comp B
-  obtain ⟨R, P, hcard, hkeep, hnull⟩ := correct_packet_observations (List.ofFn obs)
-  refine ⟨R, B.comp P, by simpa using hcard, fun a ↦ ?_⟩
+  obtain ⟨R, P, hcard, hkeep, hnull⟩ := exists_stripTrace_coordinate_correction B n α s hα hs
+  refine ⟨R, B.comp P, hcard, fun a ↦ ?_⟩
   obtain ⟨hb, hr, hsum, hrow⟩ := hB (P a)
-  refine ⟨hb, hr, hsum, fun q hq u hu ↦ (hrow q u hu).trans (hkeep a q hq), ?_⟩
-  intro i hK
-  rw [← htr i _ hK]
-  exact hnull (obs i) (List.mem_ofFn.mpr ⟨i, rfl⟩) a
+  exact ⟨hb, hr, hsum, fun q hq u hu ↦ (hrow q u hu).trans (hkeep a q hq), hnull a⟩
 
 end PrimeProbes
 

@@ -380,6 +380,58 @@ theorem exists_radial_test_with_unrealizable_smoothed_partialPacket
   exact (orbitalSample_smoothened_partialStripKernel mη hD (1 / 2) (by norm_num)
     hα.le _ φ hφ hrad hK τ hτ S j b hb E).trans_ne (hm τ hτ S j b hb.2.1 hi E hK _ hQ hB)
 
+/-- Paper: (11.3.1.4)–(11.3.2.1), pp. 494–495. Every shell sample obtained by
+smoothing a normalized lifted partial kernel with dilation-invariant overlap vanishes.
+Reconstruction: quantify over all quotient charts, norm sections and angular sets. -/
+def HasVanishingInvariantPartialShells {α s : ℝ} (hα : 0 < α) (hs : 3 ≤ s)
+    (φ : BruhatCompactSupport C𝔽) : Prop :=
+  ∀ (η : Measure I𝔽) [η.IsHaarMeasure]
+  (_hη : IsWeilQuotientMeasure H𝔽 η Measure.count μ𝔽) (D' : Set I𝔽) (U' : ℕ → Set I𝔽)
+  (_hD : IsDiagonalIndentationSituation H𝔽 η D' U')
+  (τ : ℝ≥0ˣ →ₜ* I𝔽) (_hτ : RightInverse τ (ideleNorm F)) (S : Finset V) (j : ℕ)
+  (b : I𝔽 → ℝ) (_hb : IsIndentation H𝔽 Measure.count b)
+  (_hi : ∀ (t : ℝ≥0ˣ) (x y : I𝔽), W(b) (x * τ t, y * τ t) = W(b) (x, y))
+  (E : Set N𝔽) (hK : stripKernel((1 / 2), hα.le, hs₁(hs), φ)),
+  let k := raw((1 / 2), hα.le, hs₁(hs), φ, hK)
+  let K := dSequenceKernelSmoothening η U' (divisorialKernelDifference S j (indLift(b, k)))
+  orbitalSample(τ, K, E) = 0
+
+/-- A radial test supported above norm one with zero half-twisted quotient trace has
+zero sampled partial kernels on the same strip for every invariant normalized lift. -/
+theorem hasVanishingInvariantPartialShells_of_trace_zero {α s : ℝ} (hα : 0 < α) (hs : 3 ≤ s)
+    (φ : BruhatCompactSupport C𝔽) (hband : aboveOne(φ)) (hrad : radial(φ))
+    (htrace : ∀ hK : stripKernel((1 / 2), hα.le, hs₁(hs), φ),
+      hilbertTrace (H := spectralSobolevQuotient F (1 / 2) (hStrip(hα.le)) hs₀(hs₁(hs)))
+        ⟨spectralConvolution (F := F) (1 / 2) (hStrip(hα.le)) hs₀(hs₁(hs)) φ,
+          spectralStripConvolution_nuclear_of_projectiveKernel (F := F) hα.le hs₁(hs) φ hK⟩ = 0) :
+    HasVanishingInvariantPartialShells hα hs φ := by
+  intro η _ mη D' U' hD τ hτ S j b hb hi E hK k K
+  have hoff : (1 : C𝔽) ∉ tsupport φ.val := by
+    intro h
+    have hh := hband h
+    change 1 < nrm(1) at hh
+    simp at hh
+  have hvan (g : (ideleClassNorm F).ker) : φ.val g.val = 0 := by
+    by_contra h
+    have hh := hband (subset_tsupport _ h)
+    change 1 < nrm(g.val) at hh
+    rw [MonoidHom.mem_ker.mp g.property] at hh
+    exact (lt_irrefl (1 : ℝ)) hh
+  have htype (g : (ideleClassNorm F).ker) (y : C𝔽) :
+      φ.val (g.val * y) = ((1 : PontryaginDual (ideleClassNorm F).ker) g : ℂ) * φ.val y := by
+    simpa only [PontryaginDual.one_apply, Circle.coe_one, one_mul] using
+      hrad (g.val * y) y (by rw [map_mul, MonoidHom.mem_ker.mp g.property, one_mul])
+  have hH : IsClosed (H𝔽 : Set I𝔽) := (ideleGroup_quotient.{_, 0} F).2.1
+  let : DiscreteTopology H𝔽 := isDiscrete_iff_discreteTopology.mp (ideleGroup_quotient.{_, 0} F).2.2.1
+  have hQ := IsDiagonalIndentationSituation.quotient H𝔽 hH mη hD
+  have hm (j : ℕ) : MeasurableSet (π𝔽 '' U' j) :=
+    (QuotientGroup.isOpenMap_coe _ (hD.2.2 j).2.1).measurableSet
+  apply (orbitalSample_smoothened_partialStripKernel mη hD (1 / 2) (by norm_num)
+    hα.le _ φ hoff hrad hK τ hτ S j b hb E).trans
+  have he := orbitalShell_smoothenedStrip_eq_coefficient_mul_trace τ hτ S j b hi E 1
+    hα hs φ htype hvan hK _ hQ hm
+  simpa only [htrace hK, neg_zero, zero_div, mul_zero] using he
+
 set_option maxHeartbeats 800000 in
 open Classical in
 /-- Paper: (11.3.2.1), p. 495. For any prescribed finite family of admissible
@@ -412,32 +464,7 @@ theorem exists_linear_orbitalPacket_interpolator_vanishing_partialShells
   refine ⟨R, L, hn, fun a ↦ ?_⟩
   obtain ⟨hband, hrad, _, hrow, htrace⟩ := hL a
   refine ⟨hband, hrad, hrow, ?_⟩
-  intro i η _ mη D' U' hD τ hτ S j b hb hi E hK k K
-  have hoff : (1 : C𝔽) ∉ tsupport (L a).val := by
-    intro h
-    have hh := hband h
-    change 1 < nrm(1) at hh
-    simp at hh
-  have hvan (g : (ideleClassNorm F).ker) : (L a).val g.val = 0 := by
-    by_contra h
-    have hh := hband (subset_tsupport _ h)
-    change 1 < nrm(g.val) at hh
-    rw [MonoidHom.mem_ker.mp g.property] at hh
-    exact (lt_irrefl (1 : ℝ)) hh
-  have htype (g : (ideleClassNorm F).ker) (y : C𝔽) :
-      (L a).val (g.val * y) = ((1 : PontryaginDual (ideleClassNorm F).ker) g : ℂ) * (L a).val y := by
-    simpa only [PontryaginDual.one_apply, Circle.coe_one, one_mul] using
-      hrad (g.val * y) y (by rw [map_mul, MonoidHom.mem_ker.mp g.property, one_mul])
-  have hH : IsClosed (H𝔽 : Set I𝔽) := (ideleGroup_quotient.{_, 0} F).2.1
-  let : DiscreteTopology H𝔽 := isDiscrete_iff_discreteTopology.mp (ideleGroup_quotient.{_, 0} F).2.2.1
-  have hQ := IsDiagonalIndentationSituation.quotient H𝔽 hH mη hD
-  have hm (j : ℕ) : MeasurableSet (π𝔽 '' U' j) :=
-    (QuotientGroup.isOpenMap_coe _ (hD.2.2 j).2.1).measurableSet
-  apply (orbitalSample_smoothened_partialStripKernel mη hD (1 / 2) (by norm_num)
-    (hα i).le _ (L a) hoff hrad hK τ hτ S j b hb E).trans
-  have he := orbitalShell_smoothenedStrip_eq_coefficient_mul_trace τ hτ S j b hi E 1
-    (hα i) (hs i) (L a) htype hvan hK _ hQ hm
-  simpa only [htrace i hK, neg_zero, zero_div, mul_zero] using he
+  exact fun i ↦ hasVanishingInvariantPartialShells_of_trace_zero (hα i) (hs i) (L a) hband hrad (htrace i)
 
 end PartialKernels
 
