@@ -4,11 +4,12 @@ public import RiemannMasullo.Ch12_TraceGeometric.Sec5
 public import RiemannMasullo.Ch11_ShellStructure.Sec3
 public import RiemannMasullo.Ch07_SchauderBasesZeta.Sec4
 import RiemannMasullo.Ch10_TraceSpectral.Sec1
+import RiemannMasullo.ForMathlib.Analysis.MellinTransform.Holomorphic
 
 /-! # Mellin data in a prescribed open norm interval
 
-The two polar terms on p. 520 and, more generally, finitely many complex Mellin
-evaluations can be separated without leaving any prescribed open log-norm interval.
+The two polar terms on p. 520 and, more generally, arbitrary finite jets of the
+complex Mellin transform can be prescribed without leaving any prescribed open log-norm interval.
 -/
 
 public noncomputable section
@@ -50,6 +51,16 @@ private theorem laplace_deriv_add (g : ℝ → ℂ) (hg : ContDiff ℝ (∞) g) 
       change _ = (w - z) * ∫ x, g x * e x
       linear_combination h
 
+private theorem exists_laplace_linear_factor (g : ℝ → ℂ) (hg : ContDiff ℝ (∞) g)
+    (hc : HasCompactSupport g) (w : ℂ) :
+    ∃ f : ℝ → ℂ, ContDiff ℝ (∞) f ∧ HasCompactSupport f ∧ tsupport f ⊆ tsupport g ∧
+      ∀ z, Lap(f, z) = (w - z) * Lap(g, z) := by
+  let f (x : ℝ) := deriv g x + w * g x
+  have hf : ContDiff ℝ (∞) f := (contDiff_infty_iff_deriv.mp hg).2.add (contDiff_const.mul hg)
+  have hsub : tsupport f ⊆ tsupport g := (tsupport_binop_subset (· + ·) (zero_add (0 : ℂ)) _ _).trans
+    (union_subset tsupport_deriv_subset (tsupport_mul_subset_right (f := fun _ ↦ w) (g := g)))
+  exact ⟨f, hf, hc.of_isClosed_subset (isClosed_tsupport _) hsub, hsub, laplace_deriv_add g hg hc w⟩
+
 private theorem exists_laplace_selector {l r : ℝ} (hlr : l < r) (s : ℂ) (Z : Finset ℂ) (hs : s ∉ Z) :
     ∃ g : ℝ → ℂ, ContDiff ℝ (∞) g ∧ HasCompactSupport g ∧ tsupport g ⊆ Ioo l r ∧
       Lap(g, s) ≠ 0 ∧ ∀ z ∈ Z, Lap(g, z) = 0 := by
@@ -84,16 +95,13 @@ private theorem exists_laplace_selector {l r : ℝ} (hlr : l < r) (s : ℂ) (Z :
     exact Complex.ofReal_ne_zero.mpr hB.ne'
   | insert w Z hw ih =>
     obtain ⟨g, hg, hc, hb, hv, hzero⟩ := ih (fun h ↦ hs (Finset.mem_insert_of_mem h))
-    let f (x : ℝ) := deriv g x + w * g x
-    have hf : ContDiff ℝ (∞) f := (contDiff_infty_iff_deriv.mp hg).2.add (contDiff_const.mul hg)
-    have hsub : tsupport f ⊆ tsupport g := (tsupport_binop_subset (· + ·) (zero_add (0 : ℂ)) _ _).trans
-      (union_subset tsupport_deriv_subset (tsupport_mul_subset_right (f := fun _ ↦ w) (g := g)))
-    refine ⟨f, hf, hc.of_isClosed_subset (isClosed_tsupport _) hsub, hsub.trans hb, ?_, ?_⟩
-    · rw [laplace_deriv_add g hg hc]
+    obtain ⟨f, hf, hcf, hsub, he⟩ := exists_laplace_linear_factor g hg hc w
+    refine ⟨f, hf, hcf, hsub.trans hb, ?_, ?_⟩
+    · rw [he]
       apply mul_ne_zero _ hv
       exact sub_ne_zero.mpr (fun he ↦ hs (he ▸ Finset.mem_insert_self _ _))
     · intro z hz
-      rw [laplace_deriv_add g hg hc]
+      rw [he]
       rcases Finset.mem_insert.mp hz with rfl | hz
       · simp
       · rw [hzero z hz, mul_zero]
@@ -210,6 +218,150 @@ theorem exists_linear_mellin_interpolator_in_norm_band (l r : ℝ) (hlr : l < r)
     rw [hoff j z hj.symm, mul_zero, mul_zero]
   · simp
 
+private theorem analyticAt_testMellin (φ : 𝒟) (z : ℂ) : AnalyticAt ℂ (nuclearityTestMellin 1 φ) z := by
+  let : BorelSpace C𝔽 := ⟨rfl⟩
+  let n (g : C𝔽) := nrm(g)
+  have hn : Continuous n :=
+    NNReal.continuous_coe.comp (Units.continuous_val.comp (isProperMap_ideleClassNorm F).continuous)
+  have he (s : ℂ) (g : C𝔽) : φ.val g * (n g : ℂ) ^ s = φ.val g * ideleClassNormTwist 1 s g := by
+    change _ = φ.val g * ((1 : ℂ) * (n g : ℂ) ^ s)
+    rw [one_mul]
+  have h := analyticOnNhd_integral_mul_cpow_of_integrable (ideleClassTamagawaMeasure F) φ.val n
+    hn.measurable (fun g ↦ NNReal.coe_pos.mpr (Units.zero_lt _)) isOpen_univ
+    (fun s _ ↦ by simpa only [he] using (nuclearityTestMellin_integrable 1 φ).1 s)
+  have hm : nuclearityTestMellin 1 φ = fun s ↦ ∫ g, φ.val g * (n g : ℂ) ^ s ∂(ideleClassTamagawaMeasure F) := by
+    funext s
+    simp only [he, nuclearityTestMellin]
+  rw [hm]
+  exact h z (mem_univ _)
+
+private def mellinJet (k : ℕ) (z : ℂ) : 𝒟 →ₗ[ℂ] ℂ where
+  toFun φ := iteratedDeriv k (nuclearityTestMellin 1 φ) z
+  map_add' φ ψ := by
+    have h : nuclearityTestMellin 1 (φ + ψ) = nuclearityTestMellin 1 φ + nuclearityTestMellin 1 ψ :=
+      funext fun s ↦ (nuclearityTestMellinLinear s).map_add φ ψ
+    rw [h]
+    exact iteratedDeriv_add (analyticAt_testMellin φ z).contDiffAt (analyticAt_testMellin ψ z).contDiffAt
+  map_smul' c φ := by
+    have h : nuclearityTestMellin 1 (c • φ) = fun s ↦ c * nuclearityTestMellin 1 φ s :=
+      funext fun s ↦ (nuclearityTestMellinLinear s).map_smul c φ
+    rw [h]
+    exact iteratedDeriv_const_mul_field _ _
+
+/-- Each occurrence of a point in the list imposes one further vanishing derivative.
+At a distinguished point the constructed test has exactly the prescribed order. -/
+private theorem exists_mellin_order_selector {l r : ℝ} (hlr : l < r) (s : ℂ) (W : List ℂ) :
+    ∃ φ : intervalRadialTests (F := F) l r,
+      (∀ z, (W.count z : ℕ∞) ≤ analyticOrderAt (nuclearityTestMellin 1 φ.val) z) ∧
+      analyticOrderAt (nuclearityTestMellin 1 φ.val) s = W.count s := by
+  classical
+  obtain ⟨g, hg, hc, hb, hs, _⟩ := exists_laplace_selector hlr s ∅ (by simp)
+  suffices ∃ (f : ℝ → ℂ) (φ : intervalRadialTests (F := F) l r),
+      ContDiff ℝ (∞) f ∧ HasCompactSupport f ∧ tsupport f ⊆ Ioo l r ∧
+      (∀ z, nuclearityTestMellin 1 φ.val z = ((μ₁).real univ : ℂ) * Lap(f, z)) ∧
+      (∀ z, (W.count z : ℕ∞) ≤ analyticOrderAt (nuclearityTestMellin 1 φ.val) z) ∧
+      analyticOrderAt (nuclearityTestMellin 1 φ.val) s = W.count s by
+    obtain ⟨_, φ, _, _, _, _, h⟩ := this
+    exact ⟨φ, h⟩
+  induction W with
+  | nil =>
+    obtain ⟨φ, hp⟩ := exists_mellin_of_band_profile (F := F) g hg hc hb
+    refine ⟨g, φ, hg, hc, hb, hp, by simp, ?_⟩
+    simpa using (analyticAt_testMellin φ.val s).analyticOrderAt_eq_zero.mpr
+      ((hp _).trans_ne (mul_ne_zero normOneVolume_ne_zero hs))
+  | cons w W ih =>
+    obtain ⟨f, φ, hf, hc, hb, hφ, hlo, heq⟩ := ih
+    obtain ⟨d, hd, hcd, hsub, hfactor⟩ := exists_laplace_linear_factor f hf hc w
+    obtain ⟨ψ, hψ⟩ := exists_mellin_of_band_profile (F := F) d hd hcd (hsub.trans hb)
+    have hmul : nuclearityTestMellin 1 ψ.val = fun z ↦ (w - z) * nuclearityTestMellin 1 φ.val z := by
+      funext z
+      rw [hψ, hφ, hfactor]
+      ring
+    have ho (z : ℂ) : analyticOrderAt (nuclearityTestMellin 1 ψ.val) z =
+        analyticOrderAt (nuclearityTestMellin 1 φ.val) z + (if w = z then 1 else 0) := by
+      have ha : AnalyticAt ℂ (fun t : ℂ ↦ w - t) z := analyticAt_const.sub analyticAt_id
+      rw [hmul, analyticOrderAt_fun_mul ha (analyticAt_testMellin φ.val z),
+        add_comm]
+      congr 1
+      rw [show (fun t : ℂ ↦ w - t) = -(· - w) from funext fun t ↦ (neg_sub t w).symm, analyticOrderAt_neg]
+      split_ifs with h
+      · subst z; exact analyticOrderAt_id_sub_const_self
+      · exact analyticOrderAt_id_sub_const_of_ne (Ne.symm h)
+    refine ⟨d, ψ, hd, hcd, hsub.trans hb, hψ, fun z ↦ ?_, ?_⟩
+    · rw [ho, List.count_cons]
+      by_cases h : w = z <;> simp [h, hlo]
+    · rw [ho, List.count_cons, heq]
+      by_cases h : w = s <;> simp [h]
+
+private theorem exists_mellin_jets_list {l r : ℝ} (hlr : l < r) (b : ℂ → ℕ → ℂ) (W : List ℂ) :
+    ∃ φ : intervalRadialTests (F := F) l r, ∀ z k, k < W.count z → mellinJet k z φ.val = b z k := by
+  classical
+  induction W with
+  | nil => exact ⟨0, by simp⟩
+  | cons w W ih =>
+    obtain ⟨φ, hφ⟩ := ih
+    obtain ⟨ψ, hlow, htop⟩ := exists_mellin_order_selector (F := F) hlr w W
+    have hz (z : ℂ) (k : ℕ) (hk : k < W.count z) : mellinJet k z ψ.val = 0 :=
+      (natCast_le_analyticOrderAt_iff_iteratedDeriv_eq_zero (analyticAt_testMellin _ _)).mp (hlow z) k hk
+    have hn : mellinJet (W.count w) w ψ.val ≠ 0 :=
+      ((analyticOrderAt_eq_nat_iff_iteratedDeriv_eq_zero (analyticAt_testMellin _ _)).mp htop).2
+    let c := (b w (W.count w) - mellinJet (W.count w) w φ.val) / mellinJet (W.count w) w ψ.val
+    refine ⟨φ + c • ψ, fun z k hk ↦ ?_⟩
+    rw [Submodule.coe_add, Submodule.coe_smul, map_add, map_smul, smul_eq_mul]
+    by_cases h : k < W.count z
+    · rw [hz z k h, mul_zero, add_zero, hφ z k h]
+    · have hzw : w = z := by
+        by_contra he
+        simp [he, h] at hk
+      subst z
+      have hk' : k = W.count w := by
+        simp at hk
+        omega
+      subst k
+      dsimp [c]
+      field_simp
+      ring
+
+private theorem exists_list_covering_orders (Z : Finset ℂ) (m : ℂ → ℕ) :
+    ∃ W : List ℂ, ∀ z ∈ Z, m z ≤ W.count z := by
+  classical
+  induction Z using Finset.induction_on with
+  | empty => exact ⟨[], by simp⟩
+  | insert s Z _ ih =>
+    obtain ⟨W, hW⟩ := ih
+    refine ⟨List.replicate (m s) s ++ W, fun z hz ↦ ?_⟩
+    rw [List.count_append]
+    rcases Finset.mem_insert.mp hz with rfl | hz
+    · simp
+    · exact (hW z hz).trans (Nat.le_add_left _ _)
+
+/-- Paper: Theorem 12.5.1.1, p. 520. At finitely many complex parameters, all Mellin
+derivatives of orders below the prescribed multiplicities can be assigned independently
+by compact radial tests in any open log-norm interval. The tests depend linearly on the data.
+Reconstruction: repeated support-preserving differentiation of a bump creates zeros of
+the required orders in its Mellin transform. -/
+theorem exists_linear_mellin_jet_interpolator_in_norm_band (l r : ℝ) (hlr : l < r)
+    (Z : Finset ℂ) (m : Z → ℕ) :
+    ∃ L : ((z : Z) → Fin (m z) → ℂ) →ₗ[ℂ] 𝒟, ∀ a, band(L a, l, r) ∧ radial(L a) ∧
+      ∀ (z : Z) (k : Fin (m z)), iteratedDeriv k.val (nuclearityTestMellin 1 (L a)) z.val = a z k := by
+  classical
+  let T := intervalRadialTests (F := F) l r
+  let A : T →ₗ[ℂ] ((z : Z) → Fin (m z) → ℂ) :=
+    LinearMap.pi fun z ↦ LinearMap.pi fun k ↦ (mellinJet k.val z.val).comp T.subtype
+  have hA : Function.Surjective A := by
+    intro a
+    let ord (z : ℂ) := if h : z ∈ Z then m ⟨z, h⟩ else 0
+    let b (z : ℂ) (k : ℕ) : ℂ := if h : z ∈ Z then
+      if hk : k < m ⟨z, h⟩ then a ⟨z, h⟩ ⟨k, hk⟩ else 0 else 0
+    obtain ⟨W, hW⟩ := exists_list_covering_orders Z ord
+    obtain ⟨φ, hφ⟩ := exists_mellin_jets_list (F := F) hlr b W
+    refine ⟨φ, funext fun z ↦ funext fun k ↦ ?_⟩
+    have hle : m z ≤ W.count z.val := by simpa [ord, z.property] using hW z.val z.property
+    simpa [A, b, z.property, k.isLt] using hφ z.val k.val (k.isLt.trans_le hle)
+  obtain ⟨L, hL⟩ := A.exists_rightInverse_of_surjective (LinearMap.range_eq_top.mpr hA)
+  exact ⟨T.subtype.comp L, fun a ↦ ⟨(L a).property.1, (L a).property.2,
+    fun z k ↦ congrFun (congrFun (LinearMap.congr_fun hL a) z) k⟩⟩
+
 local notation "V" => HeightOneSpectrum (𝓞 F)
 local notation "packet(" p ")" => (finite_nuclearityPlacesAbove (F := F) p).toFinset
 local notation "pt(" v ", " u ", " n ")" => (IdeleClassGroup.ofAdicCompletion (𝓞 F) F v u ^ (n : ℤ))
@@ -281,6 +433,28 @@ theorem exists_linear_mellin_interpolator_with_zero_eulerPackets (Z : Finset ℂ
           nuclearityTestMellin χ (L a) (z.val - 1 / 2)) 0 := by
   obtain ⟨L, h⟩ := exists_linear_mellin_interpolator_in_norm_band (F := F) 0 (Real.log 2)
     (Real.log_pos (by norm_num)) Z
+  refine ⟨L, fun a ↦ ?_⟩
+  obtain ⟨hb, hr, hm⟩ := h a
+  obtain ⟨hs, hu, hp⟩ := finite_euler_packets_vanish_on_first_norm_band (L a) hb
+  exact ⟨hs, hr, hm, hu, hp⟩
+
+/-- Paper: pp. 494 and 520. In the norm interval (1,2) one compact radial test prescribes
+arbitrary derivatives at finitely many global Mellin parameters. Every finite uniformizer
+sample and every unramified Euler packet sum for this test vanishes.
+Reconstruction: local Euler observations cannot determine even the finite Taylor expansions
+of the global Mellin transform at the polar parameters. -/
+theorem exists_linear_mellin_jet_interpolator_with_zero_eulerPackets (Z : Finset ℂ) (m : Z → ℕ) :
+    ∃ L : ((z : Z) → Fin (m z) → ℂ) →ₗ[ℂ] 𝒟, ∀ a, (∀ x ∈ tsupport (L a).val, nrm(x) ∈ Ioo 1 2) ∧ radial(L a) ∧
+      (∀ (z : Z) (k : Fin (m z)), iteratedDeriv k.val (nuclearityTestMellin 1 (L a)) z.val = a z k) ∧
+      (∀ (v : V) (u : (v.adicCompletion F)ˣ), Valued.v.IsUniformizer (u : v.adicCompletion F) →
+        ∀ n : ℤ, (L a).val (pt(v, u, n)) = 0) ∧
+      ∀ (χ : PontryaginDual C𝔽) (p : HeightOneSpectrum (𝓞 ℚ)),
+        (∀ v ∈ packet(p), (ideleClassNormTwist χ 0).IsUnramifiedAt v) →
+        let zeros := {z : ℂ // reciprocalPartialHeckeEulerProduct χ packet(p) z = 0}
+        HasSum (fun z : zeros ↦ (orbitalEulerMultiplicity χ packet(p) z.val : ℂ) *
+          nuclearityTestMellin χ (L a) (z.val - 1 / 2)) 0 := by
+  obtain ⟨L, h⟩ := exists_linear_mellin_jet_interpolator_in_norm_band (F := F) 0 (Real.log 2)
+    (Real.log_pos (by norm_num)) Z m
   refine ⟨L, fun a ↦ ?_⟩
   obtain ⟨hb, hr, hm⟩ := h a
   obtain ⟨hs, hu, hp⟩ := finite_euler_packets_vanish_on_first_norm_band (L a) hb
