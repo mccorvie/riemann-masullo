@@ -16,11 +16,14 @@ import Mathlib.Analysis.Normed.Module.HahnBanach
 import Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv
 import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
 import Mathlib.Data.Finset.NatDivisors
 import Mathlib.Geometry.Manifold.PartitionOfUnity
 import Mathlib.MeasureTheory.Function.ContinuousMapDense
 import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
+import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
+import Mathlib.MeasureTheory.Integral.IntervalIntegral.IntegrationByParts
 import Mathlib.NumberTheory.ArithmeticFunction.VonMangoldt
 import Mathlib.Topology.Algebra.Group.OpenMapping
 import Mathlib.Topology.Algebra.Group.Units
@@ -916,6 +919,118 @@ theorem causalGate_normalizedError_le {a ℓ p : ℝ} (ha : 0 < a) (haℓ : a �
           convert mul_le_mul_of_nonneg_left hpow (show 0 ≤ 2 * a * ℓ by positivity)
             using 1 <;> ring
         _ = _ := by field_simp [hapos.ne', hfpos.ne', hℓ₀.ne']
+
+/-- The real sample of the ungapped causal quadratic hinge is nonnegative
+on the completed Hecke strip. Two integrations by parts test the convex
+physical profile against the nonnegative cosine primitive. -/
+theorem integral_causalQuadraticHinge_nonneg {ℓ u : ℝ} (hℓ : 0 ≤ ℓ)
+    (hℓ₁ : ℓ ≤ 1) (hu : u ≤ 1 / 2) (γ : ℝ) :
+    0 ≤ ∫ t in (0 : ℝ)..ℓ, (ℓ - t) ^ 2 * Real.exp (u * t) * Real.cos (γ * t) := by
+  let f (t : ℝ) := (ℓ - t) ^ 2 * Real.exp (u * t)
+  change 0 ≤ ∫ t in (0 : ℝ)..ℓ, f t * Real.cos (γ * t)
+  by_cases hγ : γ = 0
+  · simp only [hγ, zero_mul, Real.cos_zero, mul_one]
+    exact intervalIntegral.integral_nonneg hℓ (fun t _ ↦ by dsimp [f]; positivity)
+  let f' (t : ℝ) := (u * (ℓ - t) ^ 2 - 2 * (ℓ - t)) * Real.exp (u * t)
+  let f'' (t : ℝ) := (2 - 4 * u * (ℓ - t) + u ^ 2 * (ℓ - t) ^ 2) * Real.exp (u * t)
+  let g (t : ℝ) := (1 - Real.cos (γ * t)) / γ ^ 2
+  let g' (t : ℝ) := Real.sin (γ * t) / γ
+  have hf (t : ℝ) : HasDerivAt f (f' t) t := by
+    have hsub := (hasDerivAt_const t ℓ).sub (hasDerivAt_id t)
+    have hexp := (Real.hasDerivAt_exp (u * t)).comp t ((hasDerivAt_id t).const_mul u)
+    convert (hsub.pow 2).mul hexp using 1
+    · rfl
+    · dsimp [f']; ring
+  have hf' (t : ℝ) : HasDerivAt f' (f'' t) t := by
+    have hsub := (hasDerivAt_const t ℓ).sub (hasDerivAt_id t)
+    have hexp := (Real.hasDerivAt_exp (u * t)).comp t ((hasDerivAt_id t).const_mul u)
+    convert (((hsub.pow 2).const_mul u).sub (hsub.const_mul 2)).mul hexp using 1
+    · rfl
+    · dsimp [f'']; ring
+  have hg (t : ℝ) : HasDerivAt g (g' t) t := by
+    have hcos := (Real.hasDerivAt_cos (γ * t)).comp t ((hasDerivAt_id t).const_mul γ)
+    convert ((hasDerivAt_const t (1 : ℝ)).sub hcos).div_const (γ ^ 2) using 1
+    · rfl
+    · dsimp [g']; field_simp [hγ]; ring
+  have hg' (t : ℝ) : HasDerivAt g' (Real.cos (γ * t)) t := by
+    have hsin := (Real.hasDerivAt_sin (γ * t)).comp t ((hasDerivAt_id t).const_mul γ)
+    convert hsin.div_const γ using 1
+    dsimp
+    field_simp [hγ]
+  have h₁ := intervalIntegral.integral_mul_deriv_eq_deriv_mul_of_hasDerivAt
+    (fun t _ ↦ (hf t).continuousAt.continuousWithinAt)
+    (fun t _ ↦ (hg' t).continuousAt.continuousWithinAt)
+    (fun t _ ↦ hf t) (fun t _ ↦ hg' t)
+    (show IntervalIntegrable f' volume 0 ℓ from (by fun_prop : Continuous f').intervalIntegrable ..)
+    (show IntervalIntegrable (fun t ↦ Real.cos (γ * t)) volume 0 ℓ from
+      (by fun_prop : Continuous (fun t ↦ Real.cos (γ * t))).intervalIntegrable ..)
+  have h₂ := intervalIntegral.integral_mul_deriv_eq_deriv_mul_of_hasDerivAt
+    (fun t _ ↦ (hf' t).continuousAt.continuousWithinAt)
+    (fun t _ ↦ (hg t).continuousAt.continuousWithinAt)
+    (fun t _ ↦ hf' t) (fun t _ ↦ hg t)
+    (show IntervalIntegrable f'' volume 0 ℓ from (by fun_prop : Continuous f'').intervalIntegrable ..)
+    (show IntervalIntegrable g' volume 0 ℓ from (by fun_prop : Continuous g').intervalIntegrable ..)
+  have hfℓ : f ℓ = 0 := by simp [f]
+  have hf'ℓ : f' ℓ = 0 := by simp [f']
+  have hg₀ : g 0 = 0 := by simp [g]
+  have hg'₀ : g' 0 = 0 := by simp [g']
+  rw [h₁, hfℓ, hg'₀, h₂, hf'ℓ, hg₀]
+  simp only [zero_mul, mul_zero, sub_zero, zero_sub, neg_neg]
+  refine intervalIntegral.integral_nonneg hℓ fun t ht ↦ ?_
+  have hsub₀ : 0 ≤ ℓ - t := sub_nonneg.mpr ht.2
+  have hsub₁ : ℓ - t ≤ 1 := by linarith [ht.1]
+  have hux : u * (ℓ - t) ≤ 1 / 2 :=
+    (mul_le_mul_of_nonneg_right hu hsub₀).trans (by linarith)
+  have hpoly : 0 ≤ 2 - 4 * u * (ℓ - t) + u ^ 2 * (ℓ - t) ^ 2 := by
+    nlinarith [mul_nonneg (sq_nonneg u) (sq_nonneg (ℓ - t))]
+  exact mul_nonneg (mul_nonneg hpoly (Real.exp_pos _).le)
+    (div_nonneg (sub_nonneg.mpr (Real.cos_le_one _)) (sq_nonneg γ))
+
+open Filter in
+open scoped Topology in
+/-- The normalized causal quadratic hinge has limiting sample mass (1/3)
+at each fixed zero site. -/
+theorem tendsto_causalQuadraticHinge_normalized (u γ : ℝ) :
+    Tendsto (fun ℓ : ℝ ↦
+      (∫ t in (0 : ℝ)..ℓ, (ℓ - t) ^ 2 * Real.exp (u * t) * Real.cos (γ * t)) / ℓ ^ 3)
+      (𝓝[>] 0) (𝓝 (1 / 3)) := by
+  let G (ℓ t : ℝ) := (1 - t) ^ 2 * Real.exp (u * (ℓ * t)) * Real.cos (γ * (ℓ * t))
+  have hG : Continuous (Function.uncurry G) := by
+    dsimp [Function.uncurry, G]
+    fun_prop
+  have hc : Continuous (fun ℓ ↦ ∫ t in (0 : ℝ)..1, G ℓ t) :=
+    intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' hG 0 1
+  have hM : (∫ t in (0 : ℝ)..1, G 0 t) = 1 / 3 := by
+    simp only [G, zero_mul, mul_zero, Real.exp_zero, Real.cos_zero, mul_one]
+    have hD (t : ℝ) : HasDerivAt (fun x : ℝ ↦ -(1 - x) ^ 3 / 3) ((1 - t) ^ 2) t := by
+      convert (((((hasDerivAt_const t (1 : ℝ)).sub (hasDerivAt_id t)).pow 3).neg).div_const 3)
+        using 1
+      · rfl
+      · dsimp; ring
+    rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (fun t _ ↦ hD t)
+      (show IntervalIntegrable (fun t : ℝ ↦ (1 - t) ^ 2) volume 0 1 from
+        (by fun_prop : Continuous (fun t : ℝ ↦ (1 - t) ^ 2)).intervalIntegrable ..)]
+    norm_num
+  have hLimit : Tendsto (fun ℓ ↦ ∫ t in (0 : ℝ)..1, G ℓ t) (𝓝[>] 0) (𝓝 (1 / 3)) := by
+    rw [← hM]
+    exact hc.continuousAt.continuousWithinAt
+  refine hLimit.congr' ?_
+  filter_upwards [self_mem_nhdsWithin] with ℓ hℓ
+  have hℓ₀ : ℓ ≠ 0 := (show 0 < ℓ from hℓ).ne'
+  let f (t : ℝ) := (ℓ - t) ^ 2 * Real.exp (u * t) * Real.cos (γ * t)
+  change (∫ t in (0 : ℝ)..1, G ℓ t) = (∫ t in (0 : ℝ)..ℓ, f t) / ℓ ^ 3
+  have hscale := intervalIntegral.integral_comp_mul_right (f := f) (a := 0) (b := 1) hℓ₀
+  simp only [zero_mul, one_mul, smul_eq_mul] at hscale
+  have hsplit : (∫ t in (0 : ℝ)..1, f (t * ℓ)) = ℓ ^ 2 * ∫ t in (0 : ℝ)..1, G ℓ t := by
+    rw [← intervalIntegral.integral_const_mul]
+    apply intervalIntegral.integral_congr
+    intro t _
+    dsimp only [f, G]
+    rw [mul_comm t ℓ, show (ℓ - ℓ * t) ^ 2 = ℓ ^ 2 * (1 - t) ^ 2 by ring]
+    ring
+  rw [hsplit] at hscale
+  field_simp [hℓ₀] at hscale ⊢
+  linarith
 
 end ExteriorProbe
 
