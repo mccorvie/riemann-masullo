@@ -1646,6 +1646,122 @@ theorem traceFormula_exteriorZeros_of_widthVariation_zero
     linarith [hmass χ w]⟩
   exact hasSum_empty
 
+private theorem summable_width_mask {ι : Type*} (mass : ι → ℝ)
+    {p : ι → Prop} [DecidablePred p] (hs : Summable mass) :
+    Summable (fun i ↦ if p i then mass i else 0) := by
+  refine Summable.of_norm_bounded hs.norm fun i ↦ ?_
+  by_cases hi : p i <;> simp [hi]
+
+private theorem tendsto_signed_width_bracket {ι : Type*} (offset mass : ι → ℝ)
+    (hs : Summable mass) (x : ℝ) (left right : ℕ → ℝ)
+    (hleft : Tendsto left atTop (𝓝[<] x)) (hright : Tendsto right atTop (𝓝[>] x)) :
+    Tendsto (fun n ↦ ∑' i, ((if left n < offset i then mass i else 0) -
+        (if right n < offset i then mass i else 0))) atTop
+      (𝓝 (∑' i, if offset i = x then mass i else 0)) := by
+  let f (n : ℕ) (i : ι) := (if left n < offset i then mass i else 0) -
+    (if right n < offset i then mass i else 0)
+  let g (i : ι) := if offset i = x then mass i else 0
+  have hl := hleft.mono_right nhdsWithin_le_nhds
+  have hr := hright.mono_right nhdsWithin_le_nhds
+  have hpoint (i : ι) : Tendsto (fun n ↦ f n i) atTop (𝓝 (g i)) := by
+    refine tendsto_const_nhds.congr' ?_
+    rcases lt_trichotomy (offset i) x with hlt | heq | hgt
+    · filter_upwards [(tendsto_order.1 hl).1 _ hlt, (tendsto_order.1 hr).1 _ hlt]
+        with n hln hrn
+      simp [f, g, hlt.ne, not_lt_of_ge hln.le, not_lt_of_ge hrn.le]
+    · have hln : ∀ᶠ n in atTop, left n < x := hleft.eventually self_mem_nhdsWithin
+      have hrn : ∀ᶠ n in atTop, x < right n := hright.eventually self_mem_nhdsWithin
+      filter_upwards [hln, hrn] with n hl' hr'
+      simp [f, g, heq, hl', not_lt_of_ge hr'.le]
+    · filter_upwards [(tendsto_order.1 hl).2 _ hgt, (tendsto_order.1 hr).2 _ hgt]
+        with n hln hrn
+      simp [f, g, hgt.ne', hln, hrn]
+  refine tendsto_tsum_of_dominated_convergence hs.norm hpoint (Eventually.of_forall fun n i ↦ ?_)
+  by_cases hi : left n < offset i <;> by_cases hj : right n < offset i <;> simp [hi, hj]
+
+/-- At a width approached from strictly below and above, the limiting
+difference of the calibrated scalar is the grouped signed mass at that
+width. This holds for signed probes and for converging aperture errors. -/
+theorem signedWidthAtom_eq_zero_of_vanishingBrackets {ι : Type*} (offset mass : ι → ℝ)
+    (hs : Summable mass) (x : ℝ) (left right valueLeft valueRight error : ℕ → ℝ)
+    (hleft : Tendsto left atTop (𝓝[<] x)) (hright : Tendsto right atTop (𝓝[>] x))
+    (hApproxLeft : ∀ n, |valueLeft n + ∑' i, if left n < offset i then mass i else 0| ≤ error n)
+    (hApproxRight : ∀ n, |valueRight n + ∑' i, if right n < offset i then mass i else 0| ≤ error n)
+    (hError : Tendsto error atTop (𝓝 0))
+    (hVariation : Tendsto (fun n ↦ valueRight n - valueLeft n) atTop (𝓝 0)) :
+    (∑' i, if offset i = x then mass i else 0) = 0 := by
+  let tail (b : ℝ) := ∑' i, if b < offset i then mass i else 0
+  let actual (n : ℕ) := valueRight n - valueLeft n
+  have hm (n : ℕ) : (∑' i, ((if left n < offset i then mass i else 0) -
+        (if right n < offset i then mass i else 0))) = tail (left n) - tail (right n) :=
+    Summable.tsum_sub (summable_width_mask mass hs) (summable_width_mask mass hs)
+  have ht := (tendsto_signed_width_bracket offset mass hs x left right hleft hright).congr hm
+  have he : Tendsto (fun n ↦ 2 * error n) atTop (𝓝 0) := by
+    simpa only [mul_zero] using hError.const_mul (2 : ℝ)
+  have hUpper : ∀ n, tail (left n) - tail (right n) ≤ actual n + 2 * error n := fun n ↦ by
+    have hl := (abs_le.mp (hApproxLeft n)).2
+    have hr := (abs_le.mp (hApproxRight n)).1
+    change valueLeft n + tail (left n) ≤ error n at hl
+    change -error n ≤ valueRight n + tail (right n) at hr
+    dsimp [actual]
+    linarith
+  have hLower : ∀ n, actual n - 2 * error n ≤ tail (left n) - tail (right n) := fun n ↦ by
+    have hl := (abs_le.mp (hApproxLeft n)).1
+    have hr := (abs_le.mp (hApproxRight n)).2
+    change -error n ≤ valueLeft n + tail (left n) at hl
+    change valueRight n + tail (right n) ≤ error n at hr
+    dsimp [actual]
+    linarith
+  have hhi := le_of_tendsto_of_tendsto ht (hVariation.add he) (Eventually.of_forall hUpper)
+  have hlo := le_of_tendsto_of_tendsto (hVariation.sub he) ht (Eventually.of_forall hLower)
+  exact le_antisymm (by simpa only [add_zero] using hhi) (by simpa only [sub_zero] using hlo)
+
+private theorem mass_le_of_zero_approximant_atom {ι : Type*} (offset mass approx : ι → ℝ)
+    (hMass : ∀ i, 0 ≤ mass i) (hs : Summable mass) (ha : Summable approx)
+    (i : ι) (hZero : (∑' j, if offset j = offset i then approx j else 0) = 0) :
+    mass i ≤ ∑' j, |mass j - approx j| := by
+  let m (j : ι) := if offset j = offset i then mass j else 0
+  let a (j : ι) := if offset j = offset i then approx j else 0
+  have hsm : Summable m := summable_width_mask mass hs
+  have hsa : Summable a := summable_width_mask approx ha
+  have hi : m i ≤ ∑' j, m j :=
+    hsm.le_tsum i (fun j _ ↦ by dsimp only [m]; split <;> simp [hMass])
+  have hd : (∑' j, (m j - a j)) = ∑' j, m j := by
+    rw [Summable.tsum_sub hsm hsa, show (∑' j, a j) = 0 from hZero, sub_zero]
+  calc
+    mass i = m i := by simp [m]
+    _ ≤ _ := hi
+    _ = ∑' j, (m j - a j) := hd.symm
+    _ ≤ ∑' j, |mass j - approx j| := (hsm.sub hsa).tsum_le_tsum (fun j ↦ by
+      by_cases hj : offset j = offset i
+      · simpa only [m, a, ite_eq_left hj] using le_abs_self (mass j - approx j)
+      · simp only [m, a, ite_eq_right hj, sub_zero, abs_nonneg]) (hs.sub ha).abs
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. Vanishing grouped signed
+width masses for gapped tests imply exterior cancellation if their
+masses converge absolutely to a strictly positive contact profile.
+Grouping by the absolute offset includes both closed strip edges. -/
+theorem traceFormula_exteriorZeros_of_signedWidthAtoms_zero
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (α : ℝ) (hα : 0 < α) (φ : BruhatCompactSupport C𝔽)
+    (mass : (χ : normalizedHecke(τ)) → offCenter(χ.val) → ℝ)
+    (approx : (χ : normalizedHecke(τ)) → ℕ → offCenter(χ.val) → ℝ)
+    (hmass : ∀ χ z, 0 < mass χ z) (hs : ∀ χ, Summable (mass χ))
+    (hSum : ∀ χ n, Summable (approx χ n))
+    (hApprox : ∀ χ, Tendsto (fun n ↦ ∑' z, |mass χ z - approx χ n z|) atTop (𝓝 0))
+    (hAtom : ∀ (χ : normalizedHecke(τ)) n (x : ℝ), α ≤ x →
+      (∑' z : offCenter(χ.val), if |z.val.re - 1 / 2| = x then approx χ n z else 0) = 0) :
+    HasSum (fun z : exteriorAll(τ, α) ↦ sample(φ, z.val.1.val, z.val.2)) 0 := by
+  have hempty : IsEmpty exteriorAll(τ, α) := ⟨fun z ↦ by
+    let χ := z.val.1
+    let w : offCenter(χ.val) := ⟨z.val.2, z.property.1, hα.trans_le z.property.2⟩
+    let offset (v : offCenter(χ.val)) := |v.val.re - 1 / 2|
+    have hle (n : ℕ) : mass χ w ≤ ∑' v, |mass χ v - approx χ n v| :=
+      mass_le_of_zero_approximant_atom offset (mass χ) (approx χ n)
+        (fun v ↦ (hmass χ v).le) (hs χ) (hSum χ n) w (hAtom χ n (offset w) z.property.2)
+    exact (not_le_of_gt (hmass χ w))
+      (le_of_tendsto_of_tendsto tendsto_const_nhds (hApprox χ) (Eventually.of_forall hle))⟩
+  exact hasSum_empty
+
 end CausalGateCriterion
 
 end ExteriorProbe
