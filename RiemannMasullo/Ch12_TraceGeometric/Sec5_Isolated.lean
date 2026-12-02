@@ -4750,7 +4750,139 @@ theorem sum_cutoff_moebius_eq_neg_indicator_of_rough_bound {r M Y : ℕ}
   simp only [h1, ite_true]
   split <;> simp_all
 
+/-- Summing the rational rough Dirichlet inverse against the full rough count
+leaves exactly the unit. This is the total primitive before the input cut
+in the rational comparison on pp. 519–520. -/
+private theorem sum_coprime_moebius_mul_count (q U : ℕ) :
+    (∑ n ∈ Finset.Ioc 0 U, if n.Coprime q then μ n *
+      (((Finset.Ioc 0 (U / n)).filter (·.Coprime q)).card : ℤ) else 0) =
+      if 0 < U then 1 else 0 := by
+  let pairs := (Finset.Ioc 0 U ×ˢ Finset.Ioc 0 U).filter fun z ↦ z.1 * z.2 ≤ U
+  let weight (z : ℕ × ℕ) : ℤ := if (z.1 * z.2).Coprime q then μ z.1 else 0
+  have mapsTo : ∀ z ∈ pairs, z.1 * z.2 ∈ Finset.Ioc 0 U := by
+    intro z hz
+    obtain ⟨hzrect, hle⟩ := mem_filter.mp hz
+    obtain ⟨ha, hb⟩ := mem_product.mp hzrect
+    exact Finset.mem_Ioc.mpr ⟨Nat.mul_pos (Finset.mem_Ioc.mp ha).1 (Finset.mem_Ioc.mp hb).1, hle⟩
+  have fiber (r : ℕ) (hr : r ∈ Finset.Ioc 0 U) :
+      pairs.filter (fun z ↦ z.1 * z.2 = r) = r.divisorsAntidiagonal := by
+    obtain ⟨hrpos, hrle⟩ := Finset.mem_Ioc.mp hr
+    rw [Nat.divisorsAntidiagonal_eq_prod_filter_of_le hrpos.ne' hrle]
+    ext z
+    simp only [pairs, mem_filter]
+    constructor
+    · exact fun hz ↦ ⟨hz.1.1, hz.2⟩
+    · exact fun hz ↦ ⟨⟨hz.1, hz.2 ▸ hrle⟩, hz.2⟩
+  have total : (∑ z ∈ pairs, weight z) = ∑ r ∈ Finset.Ioc 0 U, if r = 1 then 1 else 0 := by
+    rw [← sum_fiberwise_of_maps_to mapsTo weight]
+    refine sum_congr rfl fun r hr ↦ ?_
+    rw [fiber r hr]
+    calc
+      _ = ∑ z ∈ r.divisorsAntidiagonal, if r.Coprime q then μ z.1 else 0 := by
+        refine sum_congr rfl fun z hz ↦ ?_
+        simp only [weight, (Nat.mem_divisorsAntidiagonal.mp hz).1]
+      _ = _ := by
+        rw [sum_ite_irrel, sum_const_zero, Nat.sum_divisorsAntidiagonal (fun a _ ↦ μ a),
+          ← coe_mul_zeta_apply, moebius_mul_coe_zeta, ArithmeticFunction.one_apply]
+        by_cases h : r = 1 <;> simp [h]
+  have hrows :
+      (∑ z ∈ pairs, weight z) =
+        ∑ n ∈ Finset.Ioc 0 U, if n.Coprime q then μ n *
+          (((Finset.Ioc 0 (U / n)).filter (·.Coprime q)).card : ℤ) else 0 := by
+    simp only [pairs, sum_filter, sum_product]
+    refine sum_congr rfl fun n hn ↦ ?_
+    have hnpos := (Finset.mem_Ioc.mp hn).1
+    have hcut : (Finset.Ioc 0 U).filter (fun m ↦ n * m ≤ U) = Finset.Ioc 0 (U / n) := by
+      ext m
+      rw [mem_filter, Finset.mem_Ioc, Finset.mem_Ioc, Nat.le_div_iff_mul_le hnpos, Nat.mul_comm m n]
+      constructor
+      · exact fun h ↦ ⟨h.1.1, h.2⟩
+      · intro h
+        have hle : m ≤ U / n :=
+          (Nat.le_div_iff_mul_le hnpos).mpr (by simpa only [Nat.mul_comm m n] using h.2)
+        exact ⟨⟨h.1, hle.trans (Nat.div_le_self _ _)⟩, h.2⟩
+    simp only [weight, Nat.coprime_mul_iff_left]
+    rw [← sum_filter, hcut]
+    simp_rw [ite_and]
+    rw [sum_ite_irrel, sum_const_zero]
+    congr 1
+    rw [← sum_filter]
+    simp [sum_const, mul_comm]
+  rw [← hrows, total, sum_ite_eq']
+  simp [Nat.succ_le_iff]
+
+/-- The centered rational rough-count primitive for the finite source
+interval on pp. 519–520. The principal density is integrated over the whole inverse prefix,
+including indices where the product count is zero. -/
+theorem sum_coprime_moebius_centered_cutoff (q U L : ℕ) (main : ℝ) :
+    let count (M : ℕ) : ℝ := ((Finset.Ioc 0 M).filter (·.Coprime q)).card
+    (∑ n ∈ (Finset.Ioc 0 L).filter (·.Coprime q), (μ n : ℝ) * (count (U / n) - main / n)) -
+        (if 0 < U then 1 else 0) =
+      -(∑ n ∈ (Finset.Ioc L U).filter (·.Coprime q), (μ n : ℝ) * count (U / n)) -
+        main * ∑ n ∈ (Finset.Ioc 0 L).filter (·.Coprime q), (μ n : ℝ) / n := by
+  intro count
+  let weight (n : ℕ) : ℝ := if n.Coprime q then (μ n : ℝ) * count (U / n) else 0
+  have full : (∑ n ∈ Finset.Ioc 0 U, weight n) = if 0 < U then 1 else 0 := by
+    dsimp [weight, count]
+    exact_mod_cast sum_coprime_moebius_mul_count q U
+  have splitCount : (∑ n ∈ Finset.Ioc 0 L, weight n) + (∑ n ∈ Finset.Ioc L U, weight n) =
+      ∑ n ∈ Finset.Ioc 0 U, weight n := by
+    by_cases h : L ≤ U
+    · exact sum_Ioc_consecutive weight (Nat.zero_le L) h
+    · rw [Finset.Ioc_eq_empty_of_le (le_of_not_ge h), sum_empty, add_zero]
+      symm
+      refine sum_subset (Finset.Ioc_subset_Ioc_right (le_of_not_ge h)) fun n hn hnu ↦ ?_
+      have hnU : U < n := lt_of_not_ge fun hle ↦ hnu (Finset.mem_Ioc.mpr ⟨(Finset.mem_Ioc.mp hn).1, hle⟩)
+      simp [weight, count, Nat.div_eq_of_lt hnU]
+  have centered :
+      (∑ n ∈ (Finset.Ioc 0 L).filter (·.Coprime q), (μ n : ℝ) * (count (U / n) - main / n)) =
+        (∑ n ∈ Finset.Ioc 0 L, weight n) -
+          main * ∑ n ∈ (Finset.Ioc 0 L).filter (·.Coprime q), (μ n : ℝ) / n := by
+    rw [mul_sum, sum_filter (p := (·.Coprime q)) (f := fun n ↦ main * ((μ n : ℝ) / n)),
+      ← sum_sub_distrib,
+      sum_filter (p := (·.Coprime q)) (f := fun n ↦ (μ n : ℝ) * (count (U / n) - main / n))]
+    refine sum_congr rfl fun n _ ↦ ?_
+    unfold weight
+    split_ifs <;> ring
+  rw [centered, sum_filter (p := (·.Coprime q)) (f := fun n ↦ (μ n : ℝ) * count (U / n))]
+  change _ = -(∑ n ∈ Finset.Ioc L U, weight n) - _
+  linarith
+
 end CenteredPrimeCoefficients
+
+section LogWidthAnnulus
+
+/-- At the two faces of an input annulus, dilation subtracts the rescaled
+width profile. Integration with the logarithmic width measure leaves the
+profile on the interval between the two scales. -/
+theorem integral_div_dilation_sub_eq_integral_Ioc (f : ℝ → ℝ)
+    {a c : ℝ} (ha : 0 < a) (hc : 1 ≤ c)
+    (hf : IntegrableOn (fun x ↦ f x / x) (Set.Ioi a)) :
+    (∫ x in Set.Ioi a, (f x - f (c * x)) / x) =
+      ∫ x in Set.Ioc a (c * a), f x / x := by
+  let g (x : ℝ) := f x / x
+  have hcpos : 0 < c := zero_lt_one.trans_le hc
+  have hac : a ≤ c * a := by
+    simpa only [one_mul] using mul_le_mul_of_nonneg_right hc ha.le
+  have htail : IntegrableOn g (Set.Ioi (c * a)) :=
+    hf.mono_set (Set.Ioi_subset_Ioi hac)
+  have hcInt := (integrableOn_Ioi_comp_mul_left_iff g a hcpos).mpr htail
+  have hscale : (∫ x in Set.Ioi a, c * g (c * x)) = ∫ x in Set.Ioi (c * a), g x := by
+    rw [integral_const_mul]
+    exact integral_comp_mul_left_Ioi' g a hcpos
+  have hsplit := setIntegral_union Set.Ioc_disjoint_Ioi_same measurableSet_Ioi
+    (hf.mono_set (show Set.Ioc a (c * a) ⊆ Set.Ioi a from fun _ hx ↦ hx.1)) htail
+  rw [Set.Ioc_union_Ioi_eq_Ioi hac] at hsplit
+  calc
+    _ = ∫ x in Set.Ioi a, (g x - c * g (c * x)) := by
+      refine setIntegral_congr_fun measurableSet_Ioi fun x hx ↦ ?_
+      have hxpos : 0 < x := ha.trans hx
+      dsimp [g]
+      field_simp [hxpos.ne', hcpos.ne']
+    _ = _ := by
+      rw [integral_sub hf (hcInt.const_mul c), hscale, hsplit, add_sub_cancel_right]
+
+end LogWidthAnnulus
 
 section ResolventProduct
 
