@@ -61,6 +61,15 @@ def orbitalShellAngularCoefficient (S : Finset V) (j : ℕ) (b : I𝔽 → ℝ)
     divisorialKernelDifference S j (fun p ↦ (W(b) p : ℂ)) (1, prin ξ * g.val) *
       (ω angle(g) : ℂ)⁻¹ ∂normOneIdeleTamagawaMeasure F
 
+/-- Expand the coefficient into the principal sum of angular Fourier integrals. -/
+theorem orbitalShellAngularCoefficient_def (S : Finset V) (j : ℕ) (b : I𝔽 → ℝ)
+    (E : Set N𝔽) (ω : PontryaginDual C₁) :
+    orbitalShellAngularCoefficient S j b E ω = ∑' ξ : Fˣ, ∫ g in E,
+      divisorialKernelDifference S j (fun p ↦ (W(b) p : ℂ)) (1, prin ξ * g.val) *
+        (ω angle(g) : ℂ)⁻¹ ∂normOneIdeleTamagawaMeasure F := by
+  unfold orbitalShellAngularCoefficient
+  rfl
+
 /-- Paper: (11.3.2.1), p. 495. In the trivial angular type the coefficient of every shell
 is a nonpositive real number. Each new packet only removes pairs, and the overlap of a
 nonnegative indentation is nonnegative. -/

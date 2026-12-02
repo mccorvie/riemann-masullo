@@ -62,6 +62,12 @@ private theorem indentation_finite_stage {b : I𝔽 → ℝ} (hb : IsIndentation
     rw [canonicalIdeleNormSection_finite, mul_one]
   simpa only [he] using hT hy v hv
 
+/-- A normalized indentation constant along the canonical norm section has
+all its nonzero values in one finite idele stage. -/
+theorem normSection_invariant_indentation_support_stage {b : I𝔽 → ℝ} (hb : IsIndentation H𝔽 Measure.count b)
+    (hinv : ∀ t x, b (x * canonicalIdeleNormSection F t) = b x) :
+    ∃ T : Finset V, Function.support b ⊆ stage(T) := indentation_finite_stage hb hinv
+
 /-- A normalized indentation supported in a stage supplies a representative in that stage
 for each idele class. -/
 private theorem exists_stage_representatives {S : Finset V} {b : I𝔽 → ℝ}
@@ -160,6 +166,17 @@ def smoothenedHalfTwistGeometricKernel {α s : ℝ} (hα : 0 ≤ α) (hs : 1 < s
     (φ : BruhatCompactSupport C𝔽) (U : ℕ → Set C𝔽) : C𝔽 × C𝔽 → ℂ :=
   dSequenceKernelSmoothening μ𝔽 U (globalStripGeometricKernel (F := F) (1 / 2) hα hs φ
     (stripTestAction_spectralProjection_has_projectiveKernel (1 / 2) hα (zero_le_one.trans hs.le) φ))
+
+/-- Evaluate the half-twist kernel using any witness for the projected test action. -/
+theorem smoothenedHalfTwistGeometricKernel_eq {α s : ℝ} (hα : 0 ≤ α) (hs : 1 < s)
+    (φ : BruhatCompactSupport C𝔽) (U : ℕ → Set C𝔽)
+    (hK : ∃ K, sobolevProjectiveKernelOperator (F := F) hα (zero_le_one.trans hs.le) K =
+      (hardySobolevTestAction μ𝔽 (continuousIdeleClassNorm F) _ _ _ ((neg_nonpos.mpr hα).trans hα)
+        (zero_le_one.trans hs.le) φ).comp (spectralProjection (F := F) (1 / 2) hα (zero_le_one.trans hs.le))) :
+    smoothenedHalfTwistGeometricKernel hα hs φ U =
+      dSequenceKernelSmoothening μ𝔽 U (globalStripGeometricKernel (F := F) (1 / 2) hα hs φ hK) := by
+  unfold smoothenedHalfTwistGeometricKernel
+  rfl
 
 set_option maxHeartbeats 600000 in
 /-- Paper: Theorem 12.5.1.1, p. 520 and Proposition 12.2.2.2(2), p. 508.
