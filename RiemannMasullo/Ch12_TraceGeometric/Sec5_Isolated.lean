@@ -4667,6 +4667,57 @@ theorem sum_centered_moebius_large_prime_sector {p k Y : ℕ}
     _ = _ := by
       rw [sum_neg_distrib, sum_centered_moebius_divisors, neg_sub]
 
+/-- For a nonunit product, the sharp forward divisor cutoff is the negative
+of the complementary inverse-divisor sum. This is the grouped coefficient
+of the rational rough Dirichlet commutator on the absolute line. -/
+theorem sum_cutoff_moebius_eq_neg_inverse_complement {r : ℕ} (hr : 1 < r) (M : ℕ) :
+    (∑ m ∈ r.divisors, if m ≤ M then μ (r / m) else 0) =
+      -(∑ n ∈ r.divisors, if M < r / n then μ n else 0) := by
+  have hn : r ≠ 0 := by omega
+  have hchange : (∑ m ∈ r.divisors, if m ≤ M then μ (r / m) else 0) =
+      ∑ n ∈ r.divisors, if r / n ≤ M then μ n else 0 := by
+    rw [← Nat.sum_div_divisors r (fun n ↦ if r / n ≤ M then μ n else 0)]
+    refine sum_congr rfl fun m hm ↦ ?_
+    rw [Nat.div_div_self (Nat.dvd_of_mem_divisors hm) hn]
+  have hzero : (∑ n ∈ r.divisors, μ n) = 0 := by
+    rw [← coe_mul_zeta_apply, moebius_mul_coe_zeta, ArithmeticFunction.one_apply, ite_eq_right hr.ne']
+  have hsum : (∑ n ∈ r.divisors, if r / n ≤ M then μ n else 0) +
+      (∑ n ∈ r.divisors, if M < r / n then μ n else 0) = 0 := by
+    calc
+      _ = ∑ n ∈ r.divisors, μ n := by
+        rw [← sum_add_distrib]
+        refine sum_congr rfl fun n _ ↦ ?_
+        by_cases h : r / n ≤ M
+        · simp [h, not_lt_of_ge h]
+        · simp [h, lt_of_not_ge h]
+      _ = 0 := hzero
+  rw [hchange]
+  exact eq_neg_of_add_eq_zero_left hsum
+
+/-- When the product stays below the cutoff times the least possible
+nonunit inverse divisor, only the unit inverse divisor can remain. -/
+theorem sum_cutoff_moebius_eq_neg_indicator_of_rough_bound {r M Y : ℕ}
+    (hr : 1 < r) (hrough : ∀ n : ℕ, n ∣ r → n ≠ 1 → Y ≤ n)
+    (hcut : r ≤ M * Y) :
+    (∑ m ∈ r.divisors, if m ≤ M then μ (r / m) else 0) =
+      if M < r then -1 else 0 := by
+  classical
+  rw [sum_cutoff_moebius_eq_neg_inverse_complement hr]
+  have hsum : (∑ n ∈ r.divisors, if M < r / n then μ n else 0) =
+      ∑ n ∈ r.divisors, if n = 1 then (if M < r then (1 : ℤ) else 0) else 0 := by
+    refine sum_congr rfl fun n hn ↦ ?_
+    by_cases h1 : n = 1
+    · subst n
+      simp
+    · have hle : r ≤ M * n :=
+        hcut.trans (Nat.mul_le_mul_left M (hrough n (Nat.dvd_of_mem_divisors hn) h1))
+      have hdiv : r / n ≤ M := Nat.div_le_of_le_mul (by rwa [Nat.mul_comm n M])
+      simp [h1, not_lt_of_ge hdiv]
+  rw [hsum, sum_ite_eq']
+  have h1 : 1 ∈ r.divisors := Nat.one_mem_divisors.mpr (by omega)
+  simp only [h1, ite_true]
+  split <;> simp_all
+
 end CenteredPrimeCoefficients
 
 section ResolventProduct
