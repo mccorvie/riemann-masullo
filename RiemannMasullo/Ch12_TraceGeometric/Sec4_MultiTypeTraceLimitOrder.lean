@@ -129,8 +129,10 @@ private theorem ae_sobolev_iff_haar (s : ℝ) {P : J → Prop} :
   · intro h
     exact (withDensity_absolutelyContinuous _ _).ae_le h
 
-/-- The Sobolev density does not see a norm-one translation. -/
-private theorem density_normOne_translate (s : ℝ) (h : J₁) (x : J) :
+/-- Paper: Theorem 12.4.1.1, Step II, p. 516. The density of the quotient Sobolev measure
+`ν(s)` with respect to Haar measure depends only on the norm, so it does not change under
+translation by a norm-one class `h`. -/
+theorem density_normOne_translate (s : ℝ) (h : J₁) (x : J) :
     intervalSobolevDensity 0 0 s (ℓ (h.val⁻¹ * x)) = intervalSobolevDensity 0 0 s (ℓ x) := by
   have hh : sIdeleQuotientNorm F S h.val = 1 := MonoidHom.mem_ker.mp h.prop
   have hn : sIdeleQuotientNorm F S (h.val⁻¹ * x) = sIdeleQuotientNorm F S x := by
@@ -289,15 +291,18 @@ private theorem integralKernelOperator_order_ae_eq {s : ℝ} (K0 Ks : J × J →
   rw [hKs_eq, NNReal.smul_def, hwy, Complex.real_smul]
   field_simp
 
-/-- The weighted theta generators of the full band of type `χ` have type `χ`
+/-- Paper: Theorem 12.4.1.1, Step II, p. 516. The weighted theta generators of the full band of
+type `χ` have type `χ`: for every norm-one class `h`, the generator of `f` at `h⁻¹ x` is `χ(h)`
+times its value at `x`, for Haar-almost every `x`
 (`sLocalHomogeneousAdelicThetaLinearMap_mul_normOne`). -/
-private theorem fullPWTheta_angularType {s : ℝ} (χ : PontryaginDual J₁)
+theorem fullPWTheta_angularType {s : ℝ} (χ : PontryaginDual J₁)
     (f : SchwartzBruhat (Multiplicative (SAdeleRing F S))) (h : J₁) :
     ∀ᵐ x ∂μJ,
-      (Isolated.sLocalFullPWThetaSobolevMap (F := F) (S := S) (s := s) halfPos χ f : J → ℂ)
-          (h.val⁻¹ * x) =
+      (Isolated.sLocalFullPWThetaSobolevMap (F := F) (S := S) (s := s) one_half_pos χ f :
+          J → ℂ) (h.val⁻¹ * x) =
         (χ h : ℂ) *
-          (Isolated.sLocalFullPWThetaSobolevMap (F := F) (S := S) (s := s) halfPos χ f : J → ℂ) x := by
+          (Isolated.sLocalFullPWThetaSobolevMap (F := F) (S := S) (s := s) one_half_pos χ f :
+            J → ℂ) x := by
   let G : J → ℂ := fun x ↦ ((((Q x).val : ℝ) ^ (1 / 2 : ℝ) : ℝ) : ℂ) *
     sLocalHomogeneousAdelicThetaLinearMap F S χ f x
   have hrep : (Isolated.sLocalFullPWThetaSobolevMap (F := F) (S := S) (s := s) halfPos χ f :
