@@ -24,6 +24,7 @@ import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
 import Mathlib.Data.Finset.NatDivisors
 import Mathlib.Geometry.Manifold.PartitionOfUnity
+import Mathlib.MeasureTheory.Constructions.UnitInterval
 import Mathlib.MeasureTheory.Function.ContinuousMapDense
 public import Mathlib.MeasureTheory.Function.LpSeminorm.SMul
 import Mathlib.MeasureTheory.Function.LpSeminorm.TriangleInequality
@@ -1340,6 +1341,192 @@ theorem exists_probabilityMeasure_Icc_complexMGF_eq_zero {ι : Type*} (p : ι �
   obtain ⟨μ, hμ⟩ := CompactSpace.iInter_nonempty hclosed hfinite
   exact ⟨μ, fun i => Set.mem_iInter.mp hμ i⟩
 
+/-- Adding two compact nonnegative delays multiplies their exponential moments. -/
+theorem exists_probabilityMeasure_Icc_add_complexMGF_mul {L₁ L₂ : ℝ}
+    (μ : ProbabilityMeasure (Icc (0 : ℝ) L₁)) (ν : ProbabilityMeasure (Icc (0 : ℝ) L₂)) :
+    ∃ ρ : ProbabilityMeasure (Icc (0 : ℝ) (L₁ + L₂)), ∀ p : ℂ,
+      ProbabilityTheory.complexMGF Subtype.val ρ.toMeasure p =
+        ProbabilityTheory.complexMGF Subtype.val μ.toMeasure p *
+          ProbabilityTheory.complexMGF Subtype.val ν.toMeasure p := by
+  let E₁ := Icc (0 : ℝ) L₁
+  let E₂ := Icc (0 : ℝ) L₂
+  let total (u : E₁ × E₂) : Icc (0 : ℝ) (L₁ + L₂) :=
+    ⟨u.1.val + u.2.val, add_nonneg u.1.property.1 u.2.property.1,
+      add_le_add u.1.property.2 u.2.property.2⟩
+  let π : ProbabilityMeasure (E₁ × E₂) := ⟨μ.toMeasure.prod ν.toMeasure, inferInstance⟩
+  have htotal : Measurable total := by dsimp [total]; fun_prop
+  refine ⟨π.map total, fun p ↦ ?_⟩
+  change (∫ h, Complex.exp (p * (h.val : ℂ)) ∂Measure.map total (μ.toMeasure.prod ν.toMeasure)) = _
+  rw [integral_map htotal.aemeasurable (by fun_prop)]
+  change (∫ u : E₁ × E₂, Complex.exp (p * ((u.1.val + u.2.val : ℝ) : ℂ))
+    ∂(μ.toMeasure.prod ν.toMeasure)) = _
+  simp_rw [Complex.ofReal_add, mul_add, Complex.exp_add]
+  exact integral_prod_mul (fun u : E₁ ↦ Complex.exp (p * (u.val : ℂ)))
+    (fun u : E₂ ↦ Complex.exp (p * (u.val : ℂ)))
+
+private theorem integral_unitInterval_complexExp_eq (q : ℂ) (hq : q ≠ 0) :
+    (∫ u : unitInterval, Complex.exp (q * ((u.val : ℝ) : ℂ))) = (Complex.exp q - 1) / q := by
+  rw [unitInterval.volume_def, integral_subtype_comap (s := unitInterval) measurableSet_Icc
+    (fun x : ℝ ↦ Complex.exp (q * (x : ℂ)))]
+  change (∫ x in Icc (0 : ℝ) 1, Complex.exp (q * (x : ℂ))) = _
+  rw [integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le zero_le_one,
+    integral_exp_mul_complex hq]
+  simp
+
+/-- An average of independent unit-interval uniforms stays in the unit interval.
+Its complex exponential moment is exponentially small in the number of factors
+above a linear ordinate threshold. -/
+theorem exists_probabilityMeasure_Icc_unitBox_complexMGF_le
+    (n : ℕ) (hn : 0 < n) (B : ℝ) (hB : 0 ≤ B) :
+    ∃ μ : ProbabilityMeasure (Icc (0 : ℝ) 1), ∀ p : ℂ, p.re ≤ B →
+      2 * (Real.exp B + 1) * (n : ℝ) ≤ |p.im| →
+      ‖ProbabilityTheory.complexMGF Subtype.val μ.toMeasure p‖ ≤ (1 / 2 : ℝ) ^ n := by
+  have hnR : (0 : ℝ) < n := by exact_mod_cast hn
+  have hn₁ : (1 : ℝ) ≤ n := by exact_mod_cast hn
+  let total (u : Fin n → unitInterval) : Icc (0 : ℝ) 1 :=
+    ⟨(n : ℝ)⁻¹ * ∑ i, (u i).val, by
+      constructor
+      · exact mul_nonneg (inv_nonneg.mpr hnR.le) (Finset.sum_nonneg fun i _ ↦ (u i).property.1)
+      · calc
+          _ ≤ (n : ℝ)⁻¹ * (∑ _ : Fin n, (1 : ℝ)) :=
+            mul_le_mul_of_nonneg_left (Finset.sum_le_sum fun i _ ↦ (u i).property.2)
+              (inv_nonneg.mpr hnR.le)
+          _ = 1 := by simp [hnR.ne']⟩
+  let π : ProbabilityMeasure (Fin n → unitInterval) :=
+    ⟨Measure.pi (fun _ : Fin n ↦ (volume : Measure unitInterval)), inferInstance⟩
+  have htotal : Measurable total := by dsimp [total]; fun_prop
+  refine ⟨π.map total, fun p hp hhigh ↦ ?_⟩
+  let q := p * (((n : ℝ)⁻¹ : ℝ) : ℂ)
+  have hqre : q.re = p.re / n := by
+    simp only [q, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero,
+      div_eq_mul_inv]
+  have hqim : q.im = p.im / n := by
+    simp only [q, Complex.mul_im, Complex.ofReal_re, Complex.ofReal_im, mul_zero, zero_add,
+      div_eq_mul_inv]
+  have hqB : q.re ≤ B := by
+    rw [hqre, div_le_iff₀ hnR]
+    exact hp.trans (le_mul_of_one_le_right hB hn₁)
+  have habs : 2 * (Real.exp B + 1) ≤ |q.im| := by
+    rw [hqim, abs_div, abs_of_pos hnR, le_div_iff₀ hnR]
+    exact hhigh
+  have hq0 : q ≠ 0 := by
+    intro h
+    simp only [h, Complex.zero_im, abs_zero] at habs
+    linarith [Real.exp_pos B]
+  have hfactor : ‖∫ u : unitInterval, Complex.exp (q * (u.val : ℂ))‖ ≤ (1 / 2 : ℝ) := by
+    rw [integral_unitInterval_complexExp_eq q hq0, norm_div]
+    calc
+      _ ≤ (‖Complex.exp q‖ + ‖(1 : ℂ)‖) / ‖q‖ := by
+        gcongr
+        exact norm_sub_le _ _
+      _ = (Real.exp q.re + 1) / ‖q‖ := by rw [Complex.norm_exp, norm_one]
+      _ ≤ (1 / 2 : ℝ) := (div_le_iff₀ (norm_pos_iff.mpr hq0)).2 (by
+        linarith [Real.exp_le_exp.mpr hqB, habs.trans (Complex.abs_im_le_norm q)])
+  have heq : ProbabilityTheory.complexMGF Subtype.val (π.map total).toMeasure p =
+      (∫ u : unitInterval, Complex.exp (q * (u.val : ℂ))) ^ n := by
+    change (∫ h, Complex.exp (p * (h.val : ℂ))
+      ∂Measure.map total (Measure.pi (fun _ : Fin n ↦ (volume : Measure unitInterval)))) = _
+    rw [integral_map htotal.aemeasurable (by fun_prop)]
+    change (∫ u : Fin n → unitInterval,
+      Complex.exp (p * (((n : ℝ)⁻¹ * ∑ i, (u i).val : ℝ) : ℂ))
+      ∂Measure.pi (fun _ : Fin n ↦ (volume : Measure unitInterval))) = _
+    simp_rw [Complex.ofReal_mul, Complex.ofReal_sum, ← mul_assoc, Finset.mul_sum, Complex.exp_sum]
+    simpa only [Fintype.card_fin] using
+      (integral_fintype_prod_eq_pow (ι := Fin n) (μ := (volume : Measure unitInterval))
+        (fun u : unitInterval ↦ Complex.exp (q * (u.val : ℂ))))
+  rw [heq, norm_pow]
+  exact pow_le_pow_left₀ (norm_nonneg _) hfactor n
+
+section
+
+variable {ι : Type*}
+
+/-- Inverse-square summability gives only finitely many ordinates in any bounded band. -/
+theorem finite_ordinate_band_of_summable_inv_sq (u : ι → ℝ)
+    (hs : Summable (fun i ↦ 1 / (1 + |u i|) ^ 2)) (H : ℝ) :
+    {i | |u i| ≤ H}.Finite := by
+  have hδ : 0 < 1 / (1 + |H|) ^ 2 := by positivity
+  have hfinite := Filter.mem_cofinite.mp (hs.tendsto_cofinite_zero.eventually_lt_const hδ)
+  refine hfinite.subset ?_
+  intro i hi
+  change |u i| ≤ H at hi
+  change ¬ (1 / (1 + |u i|) ^ 2 < 1 / (1 + |H|) ^ 2)
+  apply not_lt_of_ge
+  exact one_div_le_one_div_of_le (by positivity)
+    (pow_le_pow_left₀ (by positivity) (by linarith [le_abs_self H]) 2)
+
+/-- Total half-turn delay of the rivals of ordinate at most `H` in absolute value. -/
+noncomputable def movingHalfTurnLength (u : ι → ℝ) (H : ℝ) : ℝ :=
+  ∑' i, if |u i| ≤ H then Real.pi / |u i| else 0
+
+theorem movingHalfTurnLength_eq_sum (u : ι → ℝ) (H : ℝ) (hH : {i | |u i| ≤ H}.Finite) :
+    movingHalfTurnLength u H = ∑ i ∈ hH.toFinset, Real.pi / |u i| := by
+  classical
+  calc
+    movingHalfTurnLength u H = ∑ i ∈ hH.toFinset, if |u i| ≤ H then Real.pi / |u i| else 0 := by
+      unfold movingHalfTurnLength
+      refine tsum_eq_sum (s := hH.toFinset) (fun i hi ↦ ?_)
+      exact ite_eq_right (fun h ↦ hi (hH.mem_toFinset.mpr h))
+    _ = _ := Finset.sum_congr rfl fun i hi ↦ ite_eq_left (hH.mem_toFinset.mp hi)
+
+/-- Inverse-square summability makes the total delay sublinear in height. -/
+theorem tendsto_movingHalfTurnLength_div (u : ι → ℝ)
+    (hs : Summable (fun i ↦ 1 / (1 + |u i|) ^ 2)) :
+    Tendsto (fun H : ℝ ↦ movingHalfTurnLength u H / H) atTop (𝓝 0) := by
+  classical
+  let small (i : ι) : ℝ := if |u i| ≤ 1 then Real.pi / |u i| else 0
+  have hsmall : Summable small := by
+    refine summable_of_hasFiniteSupport ((finite_ordinate_band_of_summable_inv_sq u hs 1).subset ?_)
+    intro i hi
+    change small i ≠ 0 at hi
+    by_contra hn
+    exact hi (ite_eq_right hn)
+  let majorant (i : ι) := small i + (4 * Real.pi) * (1 / (1 + |u i|) ^ 2)
+  have hmajorant : Summable majorant := hsmall.add (hs.mul_left (4 * Real.pi))
+  let f (H : ℝ) (i : ι) : ℝ := (if |u i| ≤ H then Real.pi / |u i| else 0) / H
+  have hpoint (i : ι) : Tendsto (f · i) atTop (𝓝 (0 : ℝ)) := by
+    have ht : Tendsto (fun H : ℝ ↦ (Real.pi / |u i|) * H⁻¹) atTop (𝓝 ((Real.pi / |u i|) * 0)) :=
+      tendsto_const_nhds.mul tendsto_inv_atTop_zero
+    rw [mul_zero] at ht
+    apply ht.congr'
+    filter_upwards [eventually_ge_atTop |u i|] with H hH
+    simp [f, hH, div_eq_mul_inv]
+  have hbound : ∀ᶠ H : ℝ in atTop, ∀ i, ‖f H i‖ ≤ majorant i := by
+    filter_upwards [eventually_ge_atTop (1 : ℝ)] with H hH i
+    have hHpos : 0 < H := zero_lt_one.trans_le hH
+    have hsmall₀ : 0 ≤ small i := ite_nonneg (div_nonneg Real.pi_pos.le (abs_nonneg _)) le_rfl
+    have hdiv : 0 ≤ Real.pi / |u i| := div_nonneg Real.pi_pos.le (abs_nonneg _)
+    have hmajorant₀ : 0 ≤ majorant i := add_nonneg hsmall₀ (by positivity)
+    by_cases hband : |u i| ≤ H
+    · have hf : ‖f H i‖ = (Real.pi / |u i|) / H := by
+        simpa only [f, hband, ite_true] using Real.norm_of_nonneg (div_nonneg hdiv hHpos.le)
+      rw [hf]
+      by_cases hu : |u i| ≤ 1
+      · calc
+          (Real.pi / |u i|) / H ≤ Real.pi / |u i| := div_le_self hdiv hH
+          _ = small i := (ite_eq_left hu).symm
+          _ ≤ majorant i := le_add_of_nonneg_right (by positivity)
+      · have hu₁ : 1 < |u i| := lt_of_not_ge hu
+        have hden : (1 + |u i|) ^ 2 ≤ 4 * (|u i| * H) := by
+          calc
+            (1 + |u i|) ^ 2 ≤ (2 * |u i|) ^ 2 :=
+              pow_le_pow_left₀ (by positivity) (by linarith) 2
+            _ = 4 * (|u i| * |u i|) := by ring
+            _ ≤ 4 * (|u i| * H) := by gcongr
+        calc
+          (Real.pi / |u i|) / H = Real.pi / (|u i| * H) := by rw [div_div]
+          _ = (4 * Real.pi) / (4 * (|u i| * H)) := by
+            rw [mul_comm 4 Real.pi, mul_comm 4 (|u i| * H), mul_div_mul_right _ _ (by norm_num : (4 : ℝ) ≠ 0)]
+          _ ≤ (4 * Real.pi) / (1 + |u i|) ^ 2 :=
+            div_le_div_of_nonneg_left (by positivity) (by positivity) hden
+          _ = (4 * Real.pi) * (1 / (1 + |u i|) ^ 2) := by rw [← mul_div_assoc, mul_one]
+          _ ≤ majorant i := le_add_of_nonneg_left hsmall₀
+    · simpa [f, hband] using hmajorant₀
+  have ht := tendsto_tsum_of_dominated_convergence hmajorant hpoint hbound
+  simpa only [f, movingHalfTurnLength, tsum_div_const, tsum_zero] using ht
+
+end
+
 section ExponentialAverage
 
 variable {ι : Type*} [Countable ι]
@@ -1471,6 +1658,188 @@ theorem exists_positiveCutoffAverage_approx_exponentialCoefficient
   rw [← ha.of_norm.sum_add_tsum_subtype_compl I, hsum, add_sub_cancel_left]
   exact ((norm_tsum_le_tsum_norm (ha.subtype _)).trans
     ((ha.subtype _).tsum_le_tsum (fun i ↦ hab i) (hc.subtype _))).trans_lt htail
+
+/-- After canceling the finite low-ordinate rivals, the compact smoothing law
+bounds the rest of the absolutely summable series, including growing terms. -/
+theorem exists_positiveCutoffAverage_exponentialCoefficient_le_of_tail_moments
+    [DecidableEq ι] (p c : ι → ℂ) (i₀ : ι) {B H L s t D : ℝ}
+    (hB : 0 ≤ B) (hp : ∀ i, (p i).re ≤ B) (ht : 0 ≤ t)
+    (h₀ : p i₀ = 0) (hfreq : ∀ i, i ≠ i₀ → (p i).im ≠ 0)
+    (hc : Summable (fun i ↦ ‖c i‖)) (I : Finset ι)
+    (hI : ∀ i, i ≠ i₀ → |(p i).im| < H → i ∈ I)
+    (hL : ∑ i ∈ I.erase i₀, Real.pi / |(p i).im| ≤ L)
+    (ρ : ProbabilityMeasure (Icc (0 : ℝ) s)) (hD : 0 ≤ D)
+    (hρ : ∀ q : ℂ, q.re ≤ B → H ≤ |q.im| →
+      ‖ProbabilityTheory.complexMGF Subtype.val ρ.toMeasure q‖ ≤ D) :
+    ∃ μ : ProbabilityMeasure (Icc (0 : ℝ) (L + s)),
+      ‖(∫ h, ∑' i, c i * Complex.exp (p i * ((t + h.val : ℝ) : ℂ)) ∂μ.toMeasure) - c i₀‖ ≤
+        (∑' i, ‖c i‖) * (Real.exp (B * (t + L)) * D) := by
+  classical
+  let J := I.erase i₀
+  have hdelay (K : Finset J) : ∑ i ∈ K, Real.pi / |(p i.val).im| ≤ L := by
+    calc
+      _ ≤ ∑ i : J, Real.pi / |(p i.val).im| :=
+        Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ K)
+          (fun i _ _ ↦ div_nonneg Real.pi_pos.le (abs_nonneg _))
+      _ = ∑ i ∈ I.erase i₀, Real.pi / |(p i).im| := by
+        rw [← Finset.attach_eq_univ]
+        exact Finset.sum_attach J (fun i ↦ Real.pi / |(p i).im|)
+      _ ≤ L := hL
+  obtain ⟨ν, hν⟩ := exists_probabilityMeasure_Icc_complexMGF_eq_zero
+    (fun i : J ↦ p i.val) (fun i ↦ hfreq i.val (Finset.mem_erase.mp i.property).1) hdelay
+  obtain ⟨μ, hμ⟩ := exists_probabilityMeasure_Icc_add_complexMGF_mul ν ρ
+  refine ⟨μ, ?_⟩
+  rw [integral_cutoffExponentialSum_eq_tsum μ p c hc hB ht hp]
+  let a (i : ι) := (c i * Complex.exp (p i * (t : ℂ))) *
+    ProbabilityTheory.complexMGF Subtype.val μ.toMeasure (p i)
+  let b (i : ι) := if i = i₀ then 0 else a i
+  let C := Real.exp (B * (t + L)) * D
+  have hC : 0 ≤ C := mul_nonneg (Real.exp_pos _).le hD
+  have hb (i : ι) : ‖b i‖ ≤ ‖c i‖ * C := by
+    by_cases hi : i = i₀
+    · simpa only [b, hi, ite_true, norm_zero] using mul_nonneg (norm_nonneg (c i)) hC
+    by_cases hmem : i ∈ I
+    · have hz := hν ⟨i, Finset.mem_erase.mpr ⟨hi, hmem⟩⟩
+      simpa only [b, hi, ite_false, a, hμ, hz, zero_mul, mul_zero, norm_zero] using
+        mul_nonneg (norm_nonneg (c i)) hC
+    have hhigh : H ≤ |(p i).im| := le_of_not_gt fun h ↦ hmem (hI i hi h)
+    have hνnorm : ‖ProbabilityTheory.complexMGF Subtype.val ν.toMeasure (p i)‖ ≤ Real.exp (B * L) := by
+      unfold ProbabilityTheory.complexMGF
+      have hbound (u : Icc (0 : ℝ) L) :
+          ‖Complex.exp (p i * (u.val : ℂ))‖ ≤ Real.exp (B * L) := by
+        rw [show ‖Complex.exp (p i * (u.val : ℂ))‖ = Real.exp ((p i).re * u.val) by
+          simp [Complex.norm_exp, Complex.mul_re]]
+        exact Real.exp_le_exp.mpr
+          ((mul_le_mul_of_nonneg_right (hp i) u.property.1).trans
+            (mul_le_mul_of_nonneg_left u.property.2 hB))
+      simpa [MeasureTheory.measureReal_def] using
+        (norm_integral_le_of_norm_le_const (μ := ν.toMeasure) (ae_of_all _ hbound))
+    have htime : Real.exp ((p i).re * t) ≤ Real.exp (B * t) :=
+      Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_right (hp i) ht)
+    have hρnorm := hρ (p i) (hp i) hhigh
+    rw [show ‖b i‖ = ‖c i‖ * Real.exp ((p i).re * t) *
+        (‖ProbabilityTheory.complexMGF Subtype.val ν.toMeasure (p i)‖ *
+          ‖ProbabilityTheory.complexMGF Subtype.val ρ.toMeasure (p i)‖) by
+      simp [b, hi, a, hμ, Complex.norm_exp, Complex.mul_re]]
+    calc
+      _ ≤ ‖c i‖ * Real.exp (B * t) * (Real.exp (B * L) * D) := by gcongr
+      _ = ‖c i‖ * C := by
+        dsimp only [C]
+        rw [mul_add, Real.exp_add]
+        ring
+  have hb_sum := (hc.mul_right C).of_nonneg_of_le (fun i ↦ norm_nonneg (b i)) hb
+  have hsingle := (hasSum_ite_eq i₀ (c i₀)).summable
+  have hsplit (i : ι) : a i = (if i = i₀ then c i₀ else 0) + b i := by
+    by_cases hi : i = i₀
+    · subst i
+      simp [a, b, h₀, ProbabilityTheory.complexMGF]
+    · simp [b, hi]
+  change ‖(∑' i, a i) - c i₀‖ ≤ (∑' i, ‖c i‖) * C
+  rw [tsum_congr hsplit, hsingle.tsum_add hb_sum.of_norm, tsum_ite_eq, add_sub_cancel_left]
+  exact (norm_tsum_le_tsum_norm hb_sum).trans
+    ((hb_sum.tsum_le_tsum hb (hc.mul_right C)).trans_eq tsum_mul_right)
+
+/-- The finite half-turn front together with a compact box law gives an
+explicit bound on growing high-ordinate competitors at any log center. -/
+theorem exists_positiveCutoffAverage_exponentialCoefficient_le_of_box
+    [DecidableEq ι] (p c : ι → ℂ) (i₀ : ι) {B L t : ℝ}
+    (hB : 0 ≤ B) (hp : ∀ i, (p i).re ≤ B) (ht : 0 ≤ t)
+    (h₀ : p i₀ = 0) (hfreq : ∀ i, i ≠ i₀ → (p i).im ≠ 0)
+    (hc : Summable (fun i ↦ ‖c i‖)) (n : ℕ) (hn : 0 < n) (I : Finset ι)
+    (hI : ∀ i, i ≠ i₀ → |(p i).im| < 2 * (Real.exp B + 1) * (n : ℝ) → i ∈ I)
+    (hL : ∑ i ∈ I.erase i₀, Real.pi / |(p i).im| ≤ L) :
+    ∃ μ : ProbabilityMeasure (Icc (0 : ℝ) (L + 1)),
+      ‖(∫ h, ∑' i, c i * Complex.exp (p i * ((t + h.val : ℝ) : ℂ)) ∂μ.toMeasure) - c i₀‖ ≤
+        (∑' i, ‖c i‖) * (Real.exp (B * (t + L)) * (1 / 2 : ℝ) ^ n) := by
+  obtain ⟨ρ, hρ⟩ := exists_probabilityMeasure_Icc_unitBox_complexMGF_le n hn B hB
+  exact exists_positiveCutoffAverage_exponentialCoefficient_le_of_tail_moments
+    p c i₀ hB hp ht h₀ hfreq hc I hI hL ρ (by positivity) hρ
+
+
+/-- Inverse-square ordinate summability yields a positive cutoff law with
+arbitrarily small relative support and exponentially small extraction error. -/
+theorem eventually_exists_positiveCutoffAverage_exponentialCoefficient
+    (p c : ι → ℂ) (i₀ : ι) {B η : ℝ}
+    (hB : 0 ≤ B) (hp : ∀ i, (p i).re ≤ B) (hη : 0 < η)
+    (h₀ : p i₀ = 0) (hfreq : ∀ i, i ≠ i₀ → (p i).im ≠ 0)
+    (hc : Summable (fun i ↦ ‖c i‖))
+    (hs : Summable (fun i : {i : ι // i ≠ i₀} ↦ 1 / (1 + |(p i.val).im|) ^ 2)) :
+    ∀ᶠ t : ℝ in atTop, ∃ (L : ℝ) (μ : ProbabilityMeasure (Icc (0 : ℝ) L)), L ≤ η * t ∧
+      ‖(∫ h, ∑' i, c i * Complex.exp (p i * ((t + h.val : ℝ) : ℂ)) ∂μ.toMeasure) - c i₀‖ ≤
+        (∑' i, ‖c i‖) * Real.exp (-t) := by
+  classical
+  let R := {i : ι // i ≠ i₀}
+  let u (i : R) : ℝ := (p i.val).im
+  let A : ℝ := 8 * (B + 1)
+  let C : ℝ := 2 * (Real.exp B + 1)
+  let n (t : ℝ) : ℕ := ⌈A * t⌉₊
+  let H (t : ℝ) : ℝ := C * (n t : ℝ)
+  let L (t : ℝ) : ℝ := movingHalfTurnLength u (H t)
+  have hA : 0 < A := by dsimp [A]; positivity
+  have hC : 0 < C := by dsimp [C]; positivity
+  have hn_atTop : Tendsto n atTop atTop :=
+    tendsto_nat_ceil_atTop.comp (tendsto_id.const_mul_atTop hA)
+  have hH_atTop : Tendsto H atTop atTop :=
+    (tendsto_natCast_atTop_atTop.comp hn_atTop).const_mul_atTop hC
+  have hratio : Tendsto (fun t ↦ L t / H t) atTop (𝓝 0) :=
+    (tendsto_movingHalfTurnLength_div u hs).comp hH_atTop
+  let δ : ℝ := min 1 η / (2 * (A + 1))
+  have hδ : 0 < δ := div_pos (lt_min (by norm_num) hη) (by positivity)
+  have hsmall := hratio.eventually_lt_const (div_pos hδ hC)
+  filter_upwards [hsmall, eventually_ge_atTop (max 1 (2 / η))] with t hr ht
+  have ht₁ : 1 ≤ t := (le_max_left _ _).trans ht
+  have ht₂ : 2 / η ≤ t := (le_max_right _ _).trans ht
+  have ht₀ : 0 ≤ t := zero_le_one.trans ht₁
+  have hn : 0 < n t := Nat.one_le_ceil_iff.mpr (mul_pos hA (zero_lt_one.trans_le ht₁))
+  have hn_re : 0 < (n t : ℝ) := by exact_mod_cast hn
+  have hn_lo : A * t ≤ (n t : ℝ) := Nat.le_ceil _
+  have hn_hi : (n t : ℝ) ≤ (A + 1) * t := by
+    have hs₁ := (Nat.ceil_lt_add_one (mul_nonneg hA.le ht₀)).le
+    change (n t : ℝ) ≤ A * t + 1 at hs₁
+    linarith
+  have hHt : 0 < H t := mul_pos hC hn_re
+  have hLsmall : L t ≤ δ * (n t : ℝ) := by
+    calc
+      _ ≤ (δ / C) * H t := ((div_lt_iff₀ hHt).mp hr).le
+      _ = _ := by dsimp [H]; field_simp [hC.ne']
+  have hLmid : L t ≤ min 1 η * t / 2 := by
+    calc
+      _ ≤ δ * ((A + 1) * t) := hLsmall.trans (mul_le_mul_of_nonneg_left hn_hi hδ.le)
+      _ = _ := by dsimp [δ]; field_simp [show A + 1 ≠ 0 by positivity]
+  have hL_t : L t ≤ t := by
+    linarith [mul_le_mul_of_nonneg_right (min_le_left (1 : ℝ) η) ht₀]
+  have hL_eta : L t + 1 ≤ η * t := by
+    have hx := (div_le_iff₀ hη).mp ht₂
+    linarith [mul_le_mul_of_nonneg_right (min_le_right (1 : ℝ) η) ht₀]
+  let hfinite := finite_ordinate_band_of_summable_inv_sq u hs (H t)
+  let I : Finset ι := hfinite.toFinset.map (Function.Embedding.subtype (fun i : ι ↦ i ≠ i₀))
+  have hI (i : ι) (hi : i ≠ i₀) (him : |(p i).im| < H t) : i ∈ I :=
+    Finset.mem_map.mpr ⟨⟨i, hi⟩, hfinite.mem_toFinset.mpr him.le, rfl⟩
+  have hi₀ : i₀ ∉ I := Finset.notMem_map_subtype_of_not_property _ (by simp)
+  have hL : ∑ i ∈ I.erase i₀, Real.pi / |(p i).im| ≤ L t := by
+    rw [Finset.erase_eq_of_notMem hi₀]
+    change (∑ i ∈ hfinite.toFinset.map (Function.Embedding.subtype (fun i : ι ↦ i ≠ i₀)),
+      Real.pi / |(p i).im|) ≤ L t
+    rw [Finset.sum_map]
+    exact (movingHalfTurnLength_eq_sum u (H t) hfinite).ge
+  obtain ⟨μ, hμ⟩ := exists_positiveCutoffAverage_exponentialCoefficient_le_of_box
+    p c i₀ hB hp ht₀ h₀ hfreq hc (n t) hn I hI hL
+  refine ⟨L t + 1, μ, hL_eta, hμ.trans ?_⟩
+  apply mul_le_mul_of_nonneg_left _ (tsum_nonneg fun i ↦ norm_nonneg (c i))
+  have hbase : (1 / 2 : ℝ) ≤ Real.exp (-(1 / 2)) := by
+    simpa only [sub_half] using (Real.one_sub_le_exp_neg (1 / 2 : ℝ))
+  calc
+    Real.exp (B * (t + L t)) * (1 / 2 : ℝ) ^ n t ≤
+        Real.exp (B * (t + L t)) * Real.exp ((n t : ℝ) * -(1 / 2)) := by
+      rw [Real.exp_nat_mul]
+      exact mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (by norm_num) hbase _) (Real.exp_pos _).le
+    _ ≤ Real.exp (-t) := by
+      rw [← Real.exp_add]
+      apply Real.exp_le_exp.mpr
+      have hleft := mul_le_mul_of_nonneg_left (add_le_add_left hL_t t) hB
+      have hright := mul_le_mul_of_nonpos_right hn_lo (show (-(1 / 2) : ℝ) ≤ 0 by norm_num)
+      dsimp [A] at hright
+      nlinarith [mul_nonneg hB ht₀]
 
 end ExponentialAverage
 
@@ -16027,6 +16396,103 @@ theorem exists_positiveCutoffAverage_rightAnnularHecke
   exact ae_of_all _ fun h ↦ by
     exact demodulated_rightAnnularHeckeSeries_eq_tsum_support χ β γ H z (t + h.val)
 
+private theorem rightAnnularMultiplicity_one_le_of_pos
+    (χ : PontryaginDual C𝔽) (β γ : ℝ) (w : ℂ) (hw : 0 < rightAnnularMultiplicity χ β γ w) :
+    1 ≤ rightAnnularMultiplicity χ β γ w := by
+  obtain ⟨hwI, hwD⟩ := (rightAnnularMultiplicity_pos_iff χ β γ w).mp hw
+  have hD : (1 : ℤ) ≤ MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (w + (1 / 2 : ℂ)) := by
+    omega
+  unfold rightAnnularMultiplicity
+  rw [ite_eq_left hwI]
+  exact le_max_of_le_left (by exact_mod_cast hD)
+
+private theorem summable_shifted_rightAnnularHeckeSupport_inv_sq
+    (χ : PontryaginDual C𝔽) (β γ : ℝ) (H : ℂ → ℂ) (z : ℂ) :
+    Summable (fun w : Function.support (rightAnnularHeckeCoefficient χ β γ H) ↦
+      1 / (1 + |(w.val - z).im|) ^ 2) := by
+  let m := rightAnnularMultiplicity χ β γ
+  let S := Function.support (rightAnnularHeckeCoefficient χ β γ H)
+  have hS : Summable (fun w : S ↦ m w.val / (1 + |w.val.im|) ^ 2) :=
+    (summable_rightAnnularMultiplicity_div_sq χ β γ).comp_injective Subtype.val_injective
+  refine (hS.mul_left ((1 + |z.im|) ^ 2)).of_nonneg_of_le (fun _ ↦ by positivity) fun w ↦ ?_
+  have hm₁ : 1 ≤ m w.val := by
+    apply rightAnnularMultiplicity_one_le_of_pos
+    have hn : m w.val ≠ 0 := fun h ↦ w.property (by
+      change -(m w.val : ℂ) * H w.val = 0
+      simp [h])
+    exact lt_of_le_of_ne (rightAnnularMultiplicity_nonneg χ β γ w.val) hn.symm
+  have htri : |w.val.im| ≤ |(w.val - z).im| + |z.im| := by
+    rw [Complex.sub_im]
+    simpa only [sub_add_cancel] using abs_add_le (w.val.im - z.im) z.im
+  have hmul : 1 + |w.val.im| ≤ (1 + |z.im|) * (1 + |(w.val - z).im|) := by
+    nlinarith [mul_nonneg (abs_nonneg z.im) (abs_nonneg (w.val - z).im)]
+  calc
+    _ ≤ (1 + |z.im|) ^ 2 * (1 / (1 + |w.val.im|) ^ 2) := by
+      rw [mul_one_div, div_le_div_iff₀ (by positivity) (by positivity), one_mul, ← mul_pow]
+      exact pow_le_pow_left₀ (by positivity) hmul 2
+    _ ≤ _ := mul_le_mul_of_nonneg_left (div_le_div_of_nonneg_right hm₁ (by positivity)) (by positivity)
+
+/-- The moving compact positive cutoff average detects a visible annular zero
+with exponentially small error in an arbitrarily small linear log window.
+The upper annular zeros need not have a rightmost member. -/
+theorem eventually_exists_positiveCutoffAverage_rightAnnularHecke_small_window
+    (χ : PontryaginDual C𝔽) (β γ : ℝ) (H : ℂ → ℂ) (K : ℝ)
+    (hHd : ∀ w : ℂ, β < w.re → w.re < γ → ‖H w‖ ≤ K / (1 + |w.im|) ^ 2)
+    (z : ℂ) (hzβ : β < z.re) (hzγ : z.re < γ) (hH : H z = 1)
+    (hzero : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)))
+    (hsame : ∀ w : ℂ, β < w.re → w.re < γ →
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (w + (1 / 2 : ℂ)) →
+      w.im = z.im → w ≠ z → H w = 0) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ η > 0, ∀ᶠ t : ℝ in atTop,
+      ∃ (L : ℝ) (μ : ProbabilityMeasure (Icc (0 : ℝ) L)), L ≤ η * t ∧
+        ‖(∫ h, Complex.exp (-z * ((t + h.val : ℝ) : ℂ)) *
+          rightAnnularHeckeSeries χ β γ H (t + h.val) ∂μ.toMeasure) +
+          (MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)) : ℂ)‖ ≤
+            C * Real.exp (-t) := by
+  classical
+  let a := rightAnnularHeckeCoefficient χ β γ H
+  let m := rightAnnularMultiplicity χ β γ
+  let S := Function.support a
+  have ha := summable_rightAnnularHeckeCoefficient_norm χ β γ H K hHd
+  have hS : S.Countable := ha.countable_support.mono fun w hw ↦ norm_ne_zero_iff.mpr hw
+  let : Countable S := hS.to_subtype
+  have ha₀ : a z = -(MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)) : ℂ) :=
+    rightAnnularHeckeCoefficient_eq_neg_divisor χ β γ H z hzβ hzγ hH hzero
+  have hzS : z ∈ S := by
+    change a z ≠ 0
+    rw [ha₀, neg_ne_zero]
+    exact_mod_cast hzero.ne'
+  let i₀ : S := ⟨z, hzS⟩
+  let p (w : S) := w.val - z
+  let c (w : S) := a w.val
+  have hvis (w : S) : (β < w.val.re ∧ w.val.re < γ) ∧
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (w.val + (1 / 2 : ℂ)) := by
+    apply (rightAnnularMultiplicity_pos_iff χ β γ w.val).mp
+    have hn : m w.val ≠ 0 := fun h ↦ w.property (by
+      change -(m w.val : ℂ) * H w.val = 0
+      simp [h])
+    exact lt_of_le_of_ne (rightAnnularMultiplicity_nonneg χ β γ w.val) hn.symm
+  have hp (w : S) : (p w).re ≤ γ - z.re := by
+    change (w.val - z).re ≤ _
+    rw [Complex.sub_re]
+    exact sub_le_sub_right (hvis w).1.2.le _
+  have hfreq (w : S) (hw : w ≠ i₀) : (p w).im ≠ 0 := by
+    intro h
+    have hv := hvis w
+    have heq : w.val.im = z.im := sub_eq_zero.mp (by simpa only [p, Complex.sub_im] using h)
+    have hHw := hsame w.val hv.1.1 hv.1.2 hv.2 heq (fun h' ↦ hw (Subtype.ext h'))
+    exact w.property (by change -(m w.val : ℂ) * H w.val = 0; simp [hHw])
+  have hs := summable_shifted_rightAnnularHeckeSupport_inv_sq χ β γ H z
+  refine ⟨∑' w : S, ‖c w‖, tsum_nonneg (fun _ ↦ norm_nonneg _), fun η hη ↦ ?_⟩
+  filter_upwards [eventually_exists_positiveCutoffAverage_exponentialCoefficient
+    p c i₀ (sub_nonneg.mpr hzγ.le) hp hη (sub_self z) hfreq
+    (ha.comp_injective Subtype.val_injective) (hs.comp_injective Subtype.val_injective)] with t ht
+  obtain ⟨L, μ, hL, hμ⟩ := ht
+  refine ⟨L, μ, hL, ?_⟩
+  simp_rw [demodulated_rightAnnularHeckeSeries_eq_tsum_support]
+  rw [← sub_neg_eq_add, ← ha₀]
+  exact hμ
+
 /-- A comparison with an observed series passes through a compact positive
 cutoff average. The rate only uses the separation from the lower edge. -/
 theorem norm_integral_demodulatedRightAnnularHecke_sub_le
@@ -19117,6 +19583,58 @@ theorem exists_positiveCutoffAverage_forwardHeckePrimePairing_of_finite_right
   refine (norm_sub_le_norm_sub_add_norm_sub P R (-M₀)).trans_lt ?_
   rw [norm_sub_rev P R, sub_neg_eq_add, add_comm]
   exact add_lt_add_of_lt_of_le (hμ t ht) hb
+
+
+open Filter in
+/-- The corrected forward prime-power pairing detects a selected exterior
+zero using compact positive averages on sublinear log windows. Absolute
+inverse-square divisor summability supplies the cutoff length. -/
+theorem eventually_exists_positiveCutoffAverage_forwardHeckePrimePairing_small_window
+    (τ : ℝ≥0ˣ →ₜ* C) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U) (hχ : ∀ r : ℝ≥0ˣ, χ (τ r) = 1)
+    (W : 𝓢(ℝ, ℂ)) {δ M K : ℝ} (hδ : 0 < δ)
+    (hWzero : ∀ x ≤ δ, W x = 0) (hWbound : ∀ x, ‖W x‖ ≤ M)
+    (hDecay : ∀ t ≥ 0, ExponentialDecay (W.compSubConstCLM ℂ t))
+    (H : ℂ → ℂ) (hH : ∀ z, H z = mellin (fun x ↦ W (Real.log x)) z)
+    (hHbound : ∀ w : ℂ, w.re ∈ Icc (-1 / 2 : ℝ) 0 → ‖H w‖ ≤ K / (1 + |w.im|) ^ 2)
+    (hHd : ∀ w : ℂ, 0 < w.re → w.re < 1 → ‖H w‖ ≤ K / (1 + |w.im|) ^ 2)
+    (Q : ℝ → ℂ) (hQm : Measurable Q)
+    (hQ : ∀ t ≥ 0, Q t = ∑' j, fitPrimeTerm(χ, (fun x ↦ W (x - t))) j)
+    {β : ℝ} (hβ : 0 ≤ β) (z : ℂ) (hzβ : β < z.re) (hz1 : z.re < 1) (hHz : H z = 1)
+    (hzero : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)))
+    (hsame : ∀ w : ℂ, β < w.re → w.re < 1 →
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (w + (1 / 2 : ℂ)) →
+      w.im = z.im → w ≠ z → H w = 0) :
+    ∃ (B C₀ : ℝ), 0 ≤ B ∧ 0 ≤ C₀ ∧ ∀ η > 0, ∀ᶠ t : ℝ in atTop,
+      ∃ (L : ℝ) (μ : ProbabilityMeasure (Icc (0 : ℝ) L)), L ≤ η * t ∧
+        ‖(∫ h, Complex.exp (-z * ((t + h.val : ℝ) : ℂ)) *
+            (Q (t + h.val) - if χ = 1 then
+              H (1 / 2) * Complex.exp ((1 / 2 : ℂ) * ((t + h.val : ℝ) : ℂ)) else 0) ∂μ.toMeasure) +
+          (MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)) : ℂ)‖ ≤
+            C₀ * Real.exp (-t) + B * Real.exp (-(z.re - β) * t) := by
+  let G (s : ℝ) := Q s - if χ = 1 then H (1 / 2) * Complex.exp ((1 / 2 : ℂ) * (s : ℂ)) else 0
+  obtain ⟨hG, B, hB, hclose⟩ := exists_forwardHeckePrimePairing_narrow_fit τ hτ χ hχ W
+    hδ hWzero hWbound hDecay H hH hHbound hHd Q hQm hQ hβ
+  have hHd' (w : ℂ) (hw : β < w.re) := hHd w (hβ.trans_lt hw)
+  obtain ⟨C₀, hC₀, hcut⟩ :=
+    UpperGaussianAbel.eventually_exists_positiveCutoffAverage_rightAnnularHecke_small_window
+      χ β 1 H K hHd' z hzβ hz1 hHz hzero hsame
+  refine ⟨B, C₀, hB, hC₀, fun η hη ↦ ?_⟩
+  filter_upwards [hcut η hη, Filter.eventually_ge_atTop (0 : ℝ)] with t ht' ht
+  obtain ⟨L, μ, hL, hμ⟩ := ht'
+  refine ⟨L, μ, hL, ?_⟩
+  let R := ∫ h, Complex.exp (-z * ((t + h.val : ℝ) : ℂ)) *
+    UpperGaussianAbel.rightAnnularHeckeSeries χ β 1 H (t + h.val) ∂μ.toMeasure
+  let P := ∫ h, Complex.exp (-z * ((t + h.val : ℝ) : ℂ)) * G (t + h.val) ∂μ.toMeasure
+  let M₀ : ℂ := (MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)) : ℂ)
+  have hb : ‖R - P‖ ≤ B * Real.exp (-(z.re - β) * t) :=
+    UpperGaussianAbel.norm_integral_demodulatedRightAnnularHecke_sub_le χ β 1 H K
+      hHd' z hzβ.le hz1.le G hG B hB hclose μ ht
+  change ‖P + M₀‖ ≤ _
+  rw [← sub_neg_eq_add]
+  refine (norm_sub_le_norm_sub_add_norm_sub P R (-M₀)).trans ?_
+  rw [norm_sub_rev P R, sub_neg_eq_add, add_comm]
+  exact add_le_add hμ hb
 
 
 end
