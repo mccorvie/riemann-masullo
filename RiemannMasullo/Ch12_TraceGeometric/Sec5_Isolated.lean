@@ -322,9 +322,8 @@ local notation "MixedExp(" F ")" => Multiplicative (mixedEmbedding.mixedSpace F)
 local notation "IntegralUnitProduct(" F ")" =>
   (∀ v : Primes(F), ↥((v.adicCompletionIntegers F).units))
 
-private theorem integralUnitProduct_topology (F : Type*) [Field F] [NumberField F] :
-    CompactSpace IntegralUnitProduct(F) ∧ TotallyDisconnectedSpace IntegralUnitProduct(F) ∧
-      FirstCountableTopology IntegralUnitProduct(F) := by
+private theorem countable_primeIdeals (F : Type*) [Field F] [NumberField F] :
+    Countable Primes(F) := by
   let : Countable F := (Module.finBasis ℚ F).equivFun.injective.countable
   let : Countable (𝓞 F) := RingOfIntegers.coe_injective.countable
   let : Countable (Ideal (𝓞 F)) := by
@@ -332,7 +331,12 @@ private theorem integralUnitProduct_topology (F : Type*) [Field F] [NumberField 
       (f := fun s : Finset (𝓞 F) => Ideal.span (s : Set (𝓞 F))) ?_
     intro I
     exact (IsNoetherian.noetherian I : I.FG)
-  let : Countable Primes(F) := HeightOneSpectrum.asIdeal_injective.countable
+  exact HeightOneSpectrum.asIdeal_injective.countable
+
+private theorem integralUnitProduct_topology (F : Type*) [Field F] [NumberField F] :
+    CompactSpace IntegralUnitProduct(F) ∧ TotallyDisconnectedSpace IntegralUnitProduct(F) ∧
+      FirstCountableTopology IntegralUnitProduct(F) := by
+  let : Countable Primes(F) := countable_primeIdeals F
   have (v : Primes(F)) : CompactSpace ↥((v.adicCompletionIntegers F).units) := by
     have : CompactSpace (v.adicCompletionIntegers F) := compactSpace_adicCompletionIntegers v
     exact isCompact_iff_compactSpace.mp
@@ -18736,3 +18740,252 @@ end ConcretePrimeBandReduction
 end RiemannMasullo.Isolated
 
 end ConcreteForwardBandFit
+
+section FirstPrimeBandReduction
+
+open Classical Filter Function IsDedekindDomain MeasureTheory NumberField Set
+open scoped NNReal NumberField.AdeleRing Topology
+
+namespace RiemannMasullo.Isolated
+
+noncomputable section
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+local notation "U𝔽" => PontryaginDual C𝔽
+local notation "V𝔽" => HeightOneSpectrum (𝓞 F)
+local notation "m𝔽" => (continuousIdeleClassNorm F : C𝔽 →ₜ* ℝ≥0ˣ)
+local notation "μ𝔽" => ideleClassTamagawaMeasure F
+
+/-- The sharp band restricted to the first power of each prime ideal. -/
+def forwardSharpFirstPrimeBand (χ : U𝔽) (a c t : ℝ) : ℂ :=
+  ∑' v : V𝔽,
+    forwardPrimePowerWeight χ (v, 0) * forwardSharpSample a c (forwardPrimePowerLog (v, 0) - t)
+
+/-- The first-prime band with the same principal continuum as the prime-power band. -/
+def forwardCorrectedFirstPrimeBand (χ : U𝔽) (a c t : ℝ) : ℝ :=
+  (forwardSharpFirstPrimeBand χ a c t).re -
+    if χ = 1 then Real.exp (t / 2) * forwardPrincipalBandMass a c else 0
+
+private theorem measurable_forwardCorrectedFirstPrimeBand (χ : U𝔽) (a c : ℝ) :
+    Measurable (forwardCorrectedFirstPrimeBand χ a c) := by
+  let : Countable V𝔽 := countable_primeIdeals F
+  have hp : Measurable (forwardSharpFirstPrimeBand χ a c) := by
+    unfold forwardSharpFirstPrimeBand
+    refine Measurable.tsum fun v ↦ measurable_const.mul ?_
+    exact (measurable_forwardSharpSample a c).comp (by fun_prop)
+  unfold forwardCorrectedFirstPrimeBand
+  refine (Complex.continuous_re.measurable.comp hp).sub ?_
+  by_cases hχ : χ = 1
+  · simp only [hχ, ite_true]
+    exact (Real.continuous_exp.measurable.comp (by fun_prop)).mul measurable_const
+  · simp [hχ]
+
+private theorem forwardSharpPrimeBand_sub_first (χ : U𝔽) (a c t : ℝ) :
+    forwardSharpPrimeBand χ a c t - forwardSharpFirstPrimeBand χ a c t =
+      ∑' j : V𝔽 × ℕ, forwardPrimePowerWeight χ (j.1, j.2 + 1) *
+        forwardSharpSample a c (forwardPrimePowerLog (j.1, j.2 + 1) - t) := by
+  classical
+  let f (j : V𝔽 × ℕ) :=
+    forwardPrimePowerWeight χ j * forwardSharpSample a c (forwardPrimePowerLog j - t)
+  let S := (finite_forwardPrimePowerLog_le (F := F) (t + c)).toFinset
+  have hf : Summable f := summable_of_ne_finset_zero (s := S) fun j hj ↦ by
+    have hband : forwardPrimePowerLog j - t ∉ Ioc a c := fun h ↦
+      hj ((finite_forwardPrimePowerLog_le (F := F) (t + c)).mem_toFinset.mpr (by
+        change forwardPrimePowerLog j ≤ t + c
+        simpa only [add_comm] using sub_le_iff_le_add.mp h.2))
+    simp [f, forwardSharpSample, hband]
+  have hfirst : Summable (fun v : V𝔽 ↦ f (v, 0)) :=
+    hf.comp_injective (fun _ _ h ↦ congrArg Prod.fst h)
+  have hinj : Injective (fun j : V𝔽 × ℕ ↦ (j.1, j.2 + 1)) := by
+    intro j k h
+    change (j.1, j.2 + 1) = (k.1, k.2 + 1) at h
+    obtain ⟨h₁, h₂⟩ := Prod.mk.inj h
+    exact Prod.ext h₁ (Nat.succ.inj h₂)
+  have htail : Summable (fun j : V𝔽 × ℕ ↦ f (j.1, j.2 + 1)) := hf.comp_injective hinj
+  change (∑' j, f j) - (∑' v, f (v, 0)) = ∑' j : V𝔽 × ℕ, f (j.1, j.2 + 1)
+  rw [sub_eq_iff_eq_add', hf.tsum_prod, htail.tsum_prod]
+  have hsum : ∑' v, (f (v, 0) + ∑' k, f (v, k + 1)) =
+      (∑' v, f (v, 0)) + ∑' v, ∑' k, f (v, k + 1) := hfirst.tsum_add htail.prod
+  rw [← hsum]
+  exact tsum_congr fun v ↦ (hf.prod_factor v).tsum_eq_zero_add
+
+private theorem summable_forwardHigherPrimePowerExp {β : ℝ} (hβ : 1 / 2 < β) :
+    Summable (fun j : V𝔽 × ℕ ↦ Real.exp (-β * forwardPrimePowerLog (j.1, j.2 + 1))) := by
+  have hβ₀ : 0 < β := by linarith
+  have hu : Summable (fun v : V𝔽 ↦ (v.asIdeal.absNorm : ℝ) ^ (-(2 * β))) :=
+    (summable_absNorm_rpow F (by linarith)).comp_injective
+      (fun _ _ h ↦ HeightOneSpectrum.ext h)
+  let r := Real.exp (-β * Real.log 2)
+  have hr₀ : 0 ≤ r := Real.exp_nonneg _
+  have hr₁ : r < 1 := Real.exp_lt_one_iff.mpr (mul_neg_of_neg_of_pos (neg_neg_of_pos hβ₀)
+    (Real.log_pos (by norm_num)))
+  have hg := summable_geometric_of_lt_one hr₀ hr₁
+  refine Summable.of_nonneg_of_le (fun _ ↦ Real.exp_nonneg _) (fun j ↦ ?_)
+    (hu.mul_of_nonneg hg (fun _ ↦ Real.rpow_nonneg (Nat.cast_nonneg _) _) (fun _ ↦ pow_nonneg hr₀ _))
+  have hN : (2 : ℝ) ≤ j.1.asIdeal.absNorm := by
+    exact_mod_cast HeightOneSpectrum.one_lt_absNorm j.1
+  have hN₀ : (0 : ℝ) < j.1.asIdeal.absNorm := by linarith
+  have hlog : Real.log 2 ≤ Real.log (j.1.asIdeal.absNorm : ℝ) :=
+    Real.log_le_log (by norm_num) hN
+  have he : -β * forwardPrimePowerLog (j.1, j.2 + 1) =
+      Real.log (j.1.asIdeal.absNorm : ℝ) * (-(2 * β)) +
+        (j.2 : ℝ) * (-β * Real.log (j.1.asIdeal.absNorm : ℝ)) := by
+    simp only [forwardPrimePowerLog, Nat.cast_add, Nat.cast_one]
+    ring
+  rw [he, Real.exp_add, Real.exp_nat_mul, Real.rpow_def_of_pos hN₀]
+  have hbase := mul_le_mul_of_nonpos_left hlog (neg_nonpos.mpr hβ₀.le)
+  exact mul_le_mul_of_nonneg_left
+    (pow_le_pow_left₀ (Real.exp_nonneg _) (Real.exp_le_exp.mpr hbase) _) (Real.exp_nonneg _)
+
+/-- Higher prime powers in the fixed negative band are bounded by any positive exponential. -/
+theorem forwardCorrectedPrimeBand_sub_first_le (χ : U𝔽) (a c : ℝ) (hc : c < 0)
+    {δ : ℝ} (hδ : 0 < δ) : ∃ C : ℝ, ∀ t : ℝ,
+      |forwardCorrectedPrimeBand χ a c t - forwardCorrectedFirstPrimeBand χ a c t| ≤
+        C * Real.exp (δ * t) := by
+  let η := δ / 2
+  have hη : 0 < η := half_pos hδ
+  let B (j : V𝔽 × ℕ) := Real.exp (-(1 / 2 + η) * forwardPrimePowerLog (j.1, j.2 + 1))
+  have hB : Summable B := summable_forwardHigherPrimePowerExp (by linarith)
+  refine ⟨η⁻¹ * ∑' j, B j, fun t ↦ ?_⟩
+  unfold forwardCorrectedPrimeBand forwardCorrectedFirstPrimeBand
+  rw [sub_sub_sub_cancel_right, ← Complex.sub_re, forwardSharpPrimeBand_sub_first]
+  refine (Complex.abs_re_le_norm _).trans ?_
+  have hscale : HasSum (fun j ↦ (η⁻¹ * Real.exp (δ * t)) * B j)
+      ((η⁻¹ * ∑' j, B j) * Real.exp (δ * t)) := by
+    simpa only [mul_right_comm η⁻¹] using hB.hasSum.mul_left (η⁻¹ * Real.exp (δ * t))
+  refine tsum_of_norm_bounded hscale fun j ↦ ?_
+  let x := forwardPrimePowerLog (j.1, j.2 + 1)
+  let q : ℝ := j.1.asIdeal.absNorm
+  have hq : 1 ≤ q := by
+    change (1 : ℝ) ≤ (j.1.asIdeal.absNorm : ℝ)
+    exact_mod_cast (HeightOneSpectrum.one_lt_absNorm j.1).le
+  have hlog : 0 ≤ Real.log q := Real.log_nonneg hq
+  change ‖forwardPrimePowerWeight χ (j.1, j.2 + 1) * forwardSharpSample a c (x - t)‖ ≤ _
+  by_cases hj : x - t ∈ Ioc a c
+  · have hxt : x ≤ t := sub_nonpos.mp (hj.2.trans hc.le)
+    have hlogx : Real.log q ≤ x := by
+      dsimp [x, q, forwardPrimePowerLog]
+      calc
+        _ = 1 * Real.log (j.1.asIdeal.absNorm : ℝ) := (one_mul _).symm
+        _ ≤ _ := mul_le_mul_of_nonneg_right (by
+          exact_mod_cast (show 1 ≤ j.2 + 1 + 1 from Nat.succ_pos _)) hlog
+    have hxe : x ≤ η⁻¹ * Real.exp (η * x) := by
+      rw [inv_mul_eq_div, le_div_iff₀ hη]
+      linarith [Real.add_one_le_exp (η * x)]
+    have hpow : ‖forwardPrimePowerWeight χ (j.1, j.2 + 1)‖ ≤
+        Real.log q * Real.exp (-x / 2) := by
+      unfold forwardPrimePowerWeight
+      split_ifs
+      · rw [norm_mul, norm_pow, norm_ideleClassNormTwist_zero_localValue, one_pow, mul_one,
+          Complex.norm_of_nonneg (mul_nonneg hlog (Real.exp_nonneg _))]
+      · simpa only [norm_zero] using mul_nonneg hlog (Real.exp_nonneg (-x / 2))
+    simp only [forwardSharpSample, indicator_of_mem hj, mul_one]
+    calc
+      _ ≤ Real.log q * Real.exp (-x / 2) := hpow
+      _ ≤ (η⁻¹ * Real.exp (η * x)) * Real.exp (-x / 2) :=
+        mul_le_mul_of_nonneg_right (hlogx.trans hxe) (Real.exp_nonneg _)
+      _ = (η⁻¹ * Real.exp (δ * x)) * B j := by
+        change (η⁻¹ * Real.exp (η * x)) * Real.exp (-x / 2) =
+          (η⁻¹ * Real.exp (δ * x)) * Real.exp (-(1 / 2 + η) * x)
+        rw [mul_assoc, mul_assoc, ← Real.exp_add, ← Real.exp_add]
+        congr 2
+        dsimp [η]
+        ring
+      _ ≤ _ := mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left
+        (Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left hxt hδ.le)) (inv_nonneg.mpr hη.le))
+        (Real.exp_nonneg _)
+  · simp only [forwardSharpSample, indicator_of_notMem hj, mul_zero, norm_zero]
+    exact mul_nonneg (mul_nonneg (inv_nonneg.mpr hη.le) (Real.exp_nonneg _)) (Real.exp_nonneg _)
+
+/-- A signed negative-part Abel estimate on the corrected band of first prime-ideal
+powers implies the closed exterior cancellation of Theorem 12.5.1.1, pp. 519–520.
+For `0 < α`, higher powers give a decaying error after the strip tilt. -/
+theorem traceFormula_exteriorZeros_of_correctedFirstPrimeBandAbel
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α) (a c : ℝ) (hac : a < c) (hc : c < 0)
+    (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (he0 : Tendsto e atTop (𝓝 0))
+    (hband : ∀ χ : U𝔽, (∀ t, χ (τ t) = 1) →
+      (∀ n, IntegrableOn
+        (fun t ↦ Real.exp (-(α + e n) * t) * max (-(forwardCorrectedFirstPrimeBand χ a c t)) 0)
+        (Ioi 0)) ∧
+      Tendsto (fun n ↦ e n * ∫ t in Ioi (0 : ℝ),
+        Real.exp (-(α + e n) * t) * max (-(forwardCorrectedFirstPrimeBand χ a c t)) 0)
+        atTop (𝓝 0)) :
+    let Z := {z : {χ : U𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.1.val) univ z.2 ∧
+        α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.val.1.val) univ z.val.2 : ℂ) *
+        modulatedFourierMellin m𝔽 univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ μ𝔽 φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_correctedPrimeBandAbel τ hτ φ hφ hα a c hac hc e he he0
+  intro χ hχ
+  obtain ⟨hint, hlim⟩ := hband χ hχ
+  obtain ⟨C, hC⟩ := forwardCorrectedPrimeBand_sub_first_le χ a c hc (half_pos hα)
+  let D := forwardCorrectedPrimeBand χ a c
+  let P := forwardCorrectedFirstPrimeBand χ a c
+  let normBand (g : ℝ → ℝ) (t : ℝ) := Real.exp (-α * t) * g t
+  have hmD : Measurable (normBand D) :=
+    (Real.continuous_exp.measurable.comp (by fun_prop)).mul
+      (measurable_forwardCorrectedPrimeBand χ a c)
+  have hmP : Measurable (normBand P) :=
+    (Real.continuous_exp.measurable.comp (by fun_prop)).mul
+      (measurable_forwardCorrectedFirstPrimeBand χ a c)
+  have hclose (t : ℝ) (_ : t ∈ Ioi (0 : ℝ)) :
+      |normBand D t - normBand P t| ≤ C * Real.exp (-(α / 2) * t) := by
+    change |Real.exp (-α * t) * D t - Real.exp (-α * t) * P t| ≤ _
+    rw [← mul_sub, abs_mul, abs_of_nonneg (Real.exp_nonneg _)]
+    calc
+      _ ≤ Real.exp (-α * t) * (C * Real.exp (α / 2 * t)) :=
+        mul_le_mul_of_nonneg_left (hC t) (Real.exp_nonneg _)
+      _ = _ := by rw [mul_left_comm, ← Real.exp_add]; ring_nf
+  let A (g : ℝ → ℝ) (ε t : ℝ) := Real.exp (-(α + ε) * t) * max (-g t) 0
+  have hweight (g : ℝ → ℝ) (ε : ℝ) :
+      (fun t ↦ Real.exp (-ε * t) * max (-(normBand g t)) 0) = A g ε := by
+    funext t
+    have hmax : max (-(normBand g t)) 0 = Real.exp (-α * t) * max (-g t) 0 := by
+      rw [mul_max_of_nonneg _ _ (Real.exp_nonneg _), mul_zero, mul_neg]
+    rw [hmax, ← mul_assoc, ← Real.exp_add]
+    dsimp [A]
+    congr 2
+    ring
+  have hstep (n : ℕ) := integrable_negativeAbel_and_bound_of_exp_error
+    (normBand D) (normBand P) hmD hmP (he n) (half_pos hα) hclose
+    (by rw [hweight]; exact hint n)
+  refine ⟨fun n ↦ ?_, ?_⟩
+  · have h := (hstep n).1
+    rw [hweight] at h
+    exact h
+  let mean (g : ℝ → ℝ) (n : ℕ) := e n * ∫ t in Ioi (0 : ℝ), A g (e n) t
+  change Tendsto (mean D) atTop (𝓝 0)
+  have hsmall (n : ℕ) : |mean D n - mean P n| ≤ e n * C / (e n + α / 2) := by
+    have h := (hstep n).2
+    rw [hweight, hweight] at h
+    exact h
+  have hbound : Tendsto (fun n ↦ e n * C / (e n + α / 2)) atTop (𝓝 0) := by
+    have hd : Tendsto ((fun n ↦ e n * C) / (fun n ↦ e n + α / 2))
+        atTop (𝓝 (0 * C / (0 + α / 2))) :=
+      (he0.mul (tendsto_const_nhds (x := C))).div
+        (he0.add (tendsto_const_nhds (x := α / 2))) (by simpa using (half_pos hα).ne')
+    change Tendsto (fun n ↦ e n * C / (e n + α / 2)) atTop (𝓝 (0 * C / (0 + α / 2))) at hd
+    simpa only [zero_mul, zero_div] using hd
+  have habs : Tendsto (fun n ↦ |mean D n - mean P n|) atTop (𝓝 0) :=
+    squeeze_zero (fun _ ↦ abs_nonneg _) hsmall hbound
+  have hsub : Tendsto (fun n ↦ mean D n - mean P n) atTop (𝓝 0) :=
+    tendsto_zero_iff_norm_tendsto_zero.mpr (by simpa only [Real.norm_eq_abs] using habs)
+  change Tendsto (mean P) atTop (𝓝 0) at hlim
+  simpa only [sub_add_cancel, add_zero] using hsub.add hlim
+
+end
+
+end RiemannMasullo.Isolated
+
+end FirstPrimeBandReduction
