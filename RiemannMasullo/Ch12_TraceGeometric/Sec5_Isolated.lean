@@ -19342,3 +19342,73 @@ theorem negativePart_weighted_sum_le {ι : Type*} (S : Finset ι) (w f e : ι �
       mul_nonneg (hw i hi) (add_nonneg (le_max_right (-f i) 0) (abs_nonneg (e i)))
 
 end RiemannMasullo.Isolated
+
+namespace RiemannMasullo.Isolated
+
+/-- The nonprime terms in a finite prime-power row split into all even terms
+and the odd terms starting at exponent three. -/
+theorem sum_range_primePowers_even_odd {A : Type*} [AddCommMonoid A]
+    (a : ℕ → A) (n : ℕ) :
+    ∑ k ∈ Finset.range (2 * n), a (k + 2) =
+      (∑ k ∈ Finset.range n, a (2 * (k + 1))) +
+        ∑ k ∈ Finset.range n, a (2 * (k + 1) + 1) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have heven : 2 * n + 2 = 2 * (n + 1) := by omega
+    have hodd : 2 * n + 1 + 2 = 2 * (n + 1) + 1 := by omega
+    rw [show 2 * (n + 1) = (2 * n + 1) + 1 by omega]
+    rw [Finset.sum_range_succ, Finset.sum_range_succ, ih, heven, hodd]
+    rw [Finset.sum_range_succ, Finset.sum_range_succ]
+    ac_rfl
+
+/-- The nonprime correction has a squared geometric ratio on the even terms
+and keeps one additional factor on the odd terms. -/
+theorem sum_range_pow_primePowerCorrection {R : Type*} [Semiring R]
+    (z : R) (n : ℕ) :
+    ∑ k ∈ Finset.range (2 * n), z ^ (k + 2) =
+      (∑ k ∈ Finset.range n, (z ^ 2) ^ (k + 1)) +
+        (∑ k ∈ Finset.range n, (z ^ 2) ^ (k + 1)) * z := by
+  simpa only [pow_mul, pow_succ z (2 * (_ + 1)), ← Finset.sum_mul] using
+    sum_range_primePowers_even_odd (fun k => z ^ k) n
+
+/-- The nonprime terms of a convergent local Euler logarithmic derivative
+split at the squared ratio, with one extra factor for the odd terms. -/
+theorem hasSum_eulerPrimePower_even_odd {z : ℂ} (hz : ‖z‖ < 1) :
+    HasSum (fun k : ℕ => z ^ (k + 2))
+      (z ^ 2 * (1 - z ^ 2)⁻¹ + (z ^ 2 * (1 - z ^ 2)⁻¹) * z) := by
+  have hsq : ‖z ^ 2‖ < 1 := by
+    calc
+      ‖z ^ 2‖ = ‖z‖ * ‖z‖ := by rw [pow_two, norm_mul]
+      _ ≤ ‖z‖ * 1 := mul_le_mul_of_nonneg_left hz.le (norm_nonneg _)
+      _ < 1 := by simpa using hz
+  have heven : HasSum (fun k : ℕ => (z ^ 2) ^ (k + 1))
+      (z ^ 2 * (1 - z ^ 2)⁻¹) := by
+    simpa only [pow_succ' (z ^ 2)] using (hasSum_geometric_of_norm_lt_one hsq).mul_left (z ^ 2)
+  refine HasSum.even_add_odd ?_ ?_
+  · convert heven using 1
+    ext k : 1
+    rw [show 2 * k + 2 = 2 * (k + 1) by omega, pow_mul]
+  · convert heven.mul_right z using 1
+    ext k : 1
+    rw [show 2 * k + 1 + 2 = 2 * (k + 1) + 1 by omega, pow_succ, pow_mul]
+
+/-- The diagonal of the square of a monomial matrix only keeps permutation
+cycles of length one or two. The two entries on a length-two cycle each
+contain the product of its two scalar coefficients. -/
+theorem trace_monomial_sq {ι R : Type*} [Fintype ι] [DecidableEq ι] [Semiring R]
+    (σ : Equiv.Perm ι) (c : ι → R) :
+    Matrix.trace ((Matrix.of fun i j => if i = σ j then c j else 0) ^ 2) =
+      ∑ i, if σ (σ i) = i then c (σ i) * c i else 0 := by
+  rw [pow_two, Matrix.trace]
+  apply Finset.sum_congr rfl
+  intro i hi
+  rw [Matrix.diag_apply, Matrix.mul_apply]
+  simp only [Matrix.of_apply]
+  rw [Finset.sum_eq_single (σ i)]
+  · simp [eq_comm (a := i)]
+  · intro j hj hji
+    simp [hji]
+  · simp
+
+end RiemannMasullo.Isolated
