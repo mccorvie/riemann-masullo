@@ -19183,6 +19183,50 @@ theorem sum_coprime_pair_weight_moebius {ι κ : Type*} (A : Finset ι) (B : Fin
       refine sum_congr rfl fun j _ ↦ ?_
       by_cases hi : k ∣ a i <;> by_cases hj : k ∣ b j <;> simp [hi, hj]
 
+/-- At the unit cutoff the rational long Möbius coefficient is `-1` on every
+nonunit. This is the pure-prime causal comparison for Theorem 12.5.1.1,
+pp. 519–520. -/
+theorem sum_nonunit_moebius_divisors (n : ℕ) (hn : 1 < n) :
+    (∑ d ∈ n.divisors with 1 < d, (μ d : ℂ)) = -1 := by
+  have hz : (∑ d ∈ n.divisors, μ d) = 0 := by
+    rw [← coe_mul_zeta_apply, moebius_mul_coe_zeta, ArithmeticFunction.one_apply,
+      ite_eq_right hn.ne']
+  have hc : (∑ d ∈ n.divisors, (μ d : ℂ)) = 0 := by exact_mod_cast hz
+  have hone : n.divisors.filter (fun d ↦ ¬1 < d) = {1} := by
+    ext d
+    simp only [Finset.mem_filter, Nat.mem_divisors, Finset.mem_singleton, not_lt]
+    refine ⟨fun h ↦ le_antisymm h.2 (Nat.pos_of_dvd_of_pos h.1.1 (by omega)), ?_⟩
+    rintro rfl
+    exact ⟨⟨one_dvd n, by omega⟩, le_rfl⟩
+  have hsplit := sum_filter_add_sum_filter_not n.divisors (fun d ↦ 1 < d) (fun d ↦ (μ d : ℂ))
+  rw [hone, sum_singleton, moebius_apply_one, Int.cast_one, hc] at hsplit
+  exact eq_neg_of_add_eq_zero_left hsplit
+
+/-- Above the product ceiling of the causal test, distinct designated primes
+cannot contribute to a common divisor of the two product norms. -/
+theorem coprime_prime_products_iff_of_mul_lt {p q a b X : ℕ} (hp : p.Prime) (hq : q.Prime)
+    (hpq : p ≠ q) (hpa : p * a ≤ X) (hqb : q * b ≤ X) (hX : X < p * q)
+    (ha : 0 < a) (hb : 0 < b) : (p * a).Coprime (q * b) ↔ a.Coprime b := by
+  have haq : a < q := by
+    by_contra! h
+    exact hX.not_ge (le_trans (Nat.mul_le_mul_left p h) hpa)
+  have hbp : b < p := by
+    by_contra! h
+    have hb' : q * p ≤ X := le_trans (Nat.mul_le_mul_left q h) hqb
+    rw [Nat.mul_comm q p] at hb'
+    exact hX.not_ge hb'
+  have hpb : p.Coprime b := hp.coprime_iff_not_dvd.mpr fun h ↦
+    hbp.not_ge (Nat.le_of_dvd hb h)
+  have haq' : a.Coprime q := (hq.coprime_iff_not_dvd.mpr fun h ↦
+    haq.not_ge (Nat.le_of_dvd ha h)).symm
+  have hpq' : p.Coprime q := hp.coprime_iff_not_dvd.mpr fun h ↦
+    hpq ((Nat.prime_dvd_prime_iff_eq hp hq).mp h)
+  constructor
+  · intro h
+    exact h.of_dvd (dvd_mul_left a p) (dvd_mul_left b q)
+  · intro h
+    exact (hpq'.mul_right hpb).mul_left (haq'.mul_right h)
+
 end ForcedMoebiusLcm
 
 end RiemannMasullo.Isolated
