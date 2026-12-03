@@ -21,6 +21,8 @@ import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
 import Mathlib.Data.Finset.NatDivisors
 import Mathlib.Geometry.Manifold.PartitionOfUnity
 import Mathlib.MeasureTheory.Function.ContinuousMapDense
+public import Mathlib.MeasureTheory.Function.LpSeminorm.SMul
+import Mathlib.MeasureTheory.Function.LpSeminorm.TriangleInequality
 import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
@@ -4980,6 +4982,45 @@ theorem tendsto_zero_of_subexponential_vertical_boundary
   exact squeeze_zero' (Eventually.of_forall fun _ ↦ norm_nonneg _) hbound hdecay
 
 end VerticalBoundaryDecay
+
+section CausalPrefixNorm
+
+open scoped ENNReal
+
+/-- A finite sum of nonnegative delays acts on a left half-line with the
+usual sum-of-coefficient-norms bound. The same left cutoff can be used
+on the input and output in the rough-ideal comparison on pp. 519–520. -/
+theorem eLpNorm_finset_causal_shift_Iic_le {ι : Type*}
+    (μ : Measure ℝ) [μ.IsAddHaarMeasure]
+    (s : Finset ι) (c : ι → ℂ) (delay : ι → ℝ) (U : ℝ)
+    {p : ℝ≥0∞} (hp : 1 ≤ p) (f : ℝ → ℂ)
+    (hf : AEStronglyMeasurable f (μ.restrict (Iic U)))
+    (hdelay : ∀ i ∈ s, 0 ≤ delay i) :
+    eLpNorm (∑ i ∈ s, c i • (f ∘ fun x ↦ x - delay i)) p
+        (μ.restrict (Iic U)) ≤
+      (∑ i ∈ s, ‖c i‖ₑ) * eLpNorm f p (μ.restrict (Iic U)) := by
+  refine (eLpNorm_sum_le hp).trans ?_
+  rw [Finset.sum_mul]
+  refine Finset.sum_le_sum fun i hi ↦ ?_
+  rw [eLpNorm_const_smul]
+  gcongr
+  let shift (x : ℝ) := x - delay i
+  have hpreimage : shift ⁻¹' Iic (U - delay i) = Iic U := by
+    ext x
+    simp [shift]
+  have hshift : MeasurePreserving shift μ μ := by
+    simpa [shift, sub_eq_add_neg] using
+      measurePreserving_add_right μ (-delay i)
+  have hrestrict := hshift.restrict_preimage (s := Iic (U - delay i)) measurableSet_Iic
+  rw [hpreimage] at hrestrict
+  have hμ : μ.restrict (Iic (U - delay i)) ≤
+      μ.restrict (Iic U) :=
+    μ.restrict_mono_set (Iic_subset_Iic.mpr (sub_le_self _ (hdelay i hi)))
+  change eLpNorm (f ∘ shift) p (μ.restrict (Iic U)) ≤ _
+  rw [eLpNorm_comp_measurePreserving (hf.mono_measure hμ) hrestrict]
+  exact eLpNorm_mono_measure _ hμ
+
+end CausalPrefixNorm
 
 section ResolventProduct
 
