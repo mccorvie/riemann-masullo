@@ -1,6 +1,7 @@
 module
 
-public import RiemannMasullo.Ch13_ZerosHecke.RationalExteriorZeros
+public import RiemannMasullo.Ch12_TraceGeometric.Sec5
+public import RiemannMasullo.Ch13_ZerosHecke.Targets
 
 /-! # The exterior zeros over ℚ for tests of the norm and the Riemann hypothesis
 
