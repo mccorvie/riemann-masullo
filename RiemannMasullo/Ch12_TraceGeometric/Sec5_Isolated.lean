@@ -19230,3 +19230,54 @@ theorem coprime_prime_products_iff_of_mul_lt {p q a b X : ℕ} (hp : p.Prime) (h
 end ForcedMoebiusLcm
 
 end RiemannMasullo.Isolated
+
+namespace RiemannMasullo.Isolated
+
+/-- The truncated exponential correction to a Gaussian is between zero and one
+on the real Fourier axis. -/
+theorem truncatedGaussianMultiplier_mem_Icc (N : ℕ) {x : ℝ} (hx : 0 ≤ x) :
+    Real.exp (-x) * (∑ j ∈ Finset.range N, x ^ j / (j.factorial : ℝ)) ∈ Set.Icc (0 : ℝ) 1 := by
+  refine ⟨mul_nonneg (Real.exp_nonneg _) (Finset.sum_nonneg fun j _ ↦
+    div_nonneg (pow_nonneg hx _) (Nat.cast_nonneg _)), ?_⟩
+  calc
+    _ ≤ Real.exp (-x) * Real.exp x :=
+      mul_le_mul_of_nonneg_left (Real.sum_le_exp_of_nonneg hx N) (Real.exp_nonneg _)
+    _ = 1 := by rw [← Real.exp_add, neg_add_cancel, Real.exp_zero]
+
+/-- The truncated exponential correction has a Gaussian tail after complex
+translation. The factor `2^N` pays for using half of the absolute argument in
+the majorant. -/
+theorem norm_truncatedGaussianMultiplier_le (N : ℕ) (z : ℂ) :
+    ‖Complex.exp (-z) * (∑ j ∈ Finset.range N, z ^ j / (j.factorial : ℂ))‖ ≤
+      min (Real.exp (‖z‖ - z.re)) ((2 : ℝ) ^ N * Real.exp (‖z‖ / 2 - z.re)) := by
+  have hsum : (∑ j ∈ Finset.range N, ‖z‖ ^ j / (j.factorial : ℝ)) ≤
+      (2 : ℝ) ^ N * Real.exp (‖z‖ / 2) := by
+    calc
+      _ ≤ ∑ j ∈ Finset.range N, (2 : ℝ) ^ N * ((‖z‖ / 2) ^ j / (j.factorial : ℝ)) := by
+        refine Finset.sum_le_sum fun j hj ↦ ?_
+        calc
+          ‖z‖ ^ j / (j.factorial : ℝ) = (2 : ℝ) ^ j * ((‖z‖ / 2) ^ j / (j.factorial : ℝ)) := by
+            rw [← mul_div_assoc, ← mul_pow, show 2 * (‖z‖ / 2) = ‖z‖ by ring]
+          _ ≤ _ := mul_le_mul_of_nonneg_right
+            (pow_le_pow_right₀ (by norm_num : (1 : ℝ) ≤ 2) (Finset.mem_range.mp hj).le)
+            (by positivity)
+      _ ≤ _ := by
+        rw [← Finset.mul_sum]
+        exact mul_le_mul_of_nonneg_left (Real.sum_le_exp_of_nonneg (by positivity) N)
+          (by positivity)
+  have hnorm : ‖∑ j ∈ Finset.range N, z ^ j / (j.factorial : ℂ)‖ ≤
+      ∑ j ∈ Finset.range N, ‖z‖ ^ j / (j.factorial : ℝ) := by
+    simpa only [Complex.norm_div, Complex.norm_pow, Complex.norm_natCast] using
+      norm_sum_le (Finset.range N) (fun j ↦ z ^ j / (j.factorial : ℂ))
+  rw [Complex.norm_mul, Complex.norm_exp, Complex.neg_re]
+  refine le_min ?_ ?_
+  · calc
+      _ ≤ Real.exp (-z.re) * Real.exp ‖z‖ := mul_le_mul_of_nonneg_left
+        (hnorm.trans (Real.sum_le_exp_of_nonneg (norm_nonneg _) N)) (Real.exp_nonneg _)
+      _ = _ := by rw [← Real.exp_add, neg_add_eq_sub]
+  · calc
+      _ ≤ Real.exp (-z.re) * ((2 : ℝ) ^ N * Real.exp (‖z‖ / 2)) :=
+        mul_le_mul_of_nonneg_left (hnorm.trans hsum) (Real.exp_nonneg _)
+      _ = _ := by rw [mul_left_comm, ← Real.exp_add, neg_add_eq_sub]
+
+end RiemannMasullo.Isolated
