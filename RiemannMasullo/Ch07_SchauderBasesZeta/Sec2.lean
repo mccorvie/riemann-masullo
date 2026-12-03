@@ -2195,8 +2195,10 @@ theorem sLocalPrincipalPartCoeff_leading_eigendistribution (c : Xₛ)
   exact h.trans (congrArg (c (QuotientGroup.mk u) * ·)
     (leading _ hc (fun k ↦ sLocalPrincipalPartCoeff c k f) _))
 
-/-- Cauchy's derivative formula identifies a Taylor coefficient with its shifted residue. -/
-private theorem sLocalPrincipalPartCoeff_lower_formula_cauchy {A : ℂ → ℂ}
+/-- Cauchy's derivative formula identifies a Taylor coefficient with its shifted residue: the
+residue at `0` of `A z / z^(j+1)` is the `j`-th Taylor coefficient of `A`. Public for the
+converse over `ℚ(ζ₈)` in `Sec3b_Isolated.lean` (#7336). -/
+theorem sLocalPrincipalPartCoeff_lower_formula_cauchy {A : ℂ → ℂ}
     (hA : AnalyticAt ℂ A 0) (j : ℕ) :
     complexResidue (fun z : ℂ ↦ A z / z ^ (j + 1)) 0 =
       iteratedDeriv j A 0 / (j.factorial : ℂ) := by

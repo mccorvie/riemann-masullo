@@ -5935,6 +5935,53 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_
   exact Finset.sum_le_sum fun Q _ ↦ Nat.mul_pos
     (Ideal.ramificationIdx_pos (𝓞 ℚ) Q.val) (Ideal.inertiaDeg_pos Q.val (𝓞 ℚ))
 
+variable (F) in
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349.
+The open statement of #7336 over the number field `F`, as a proposition: the statement of the
+private `sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima` below,
+closed over every argument except the field. It asserts nothing. It is what the reduction of
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_of_shiftMinima` and
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_of_shiftMinima` takes as a
+hypothesis, so that the reduction can be used for a single field.
+Reconstruction: The paper does not state this; see the private statement below. -/
+def ShiftMinimaStatement : Prop :=
+  ∀ (S T S₀ : Finset (HeightOneSpectrum (𝓞 F))) (hST : S ⊆ T), T = S ∪ S₀ → Disjoint S S₀ →
+    IsSaturatedPlaceSet (F := F) S₀ →
+    Subsingleton (CommRing.Pic (((S : Set (HeightOneSpectrum (𝓞 F)))).integer F)) →
+    ∀ p : Vℚ, sLocalPrimaryPlaces (F := F) T p ⊆ S₀ →
+    ∀ (ω : PontryaginDual (ideleClassNorm F).ker) (hu : NormOneCharacterUnramifiedOutside ω S)
+      (χ : PontryaginDual (sIdeleQuotientNorm F T).ker),
+      χ = sLocalNormOneCharacter (F := F) T ω
+        (NormOneCharacterUnramifiedOutside.mono (F := F) hu hST) →
+      ¬ IsOfFinOrder ω →
+    ∀ τ : ℝ≥0ˣ →ₜ* SIdeleQuotient F T, RightInverse τ (sIdeleQuotientNorm F T) →
+    ∀ v w : T, v.val ∉ sLocalPrimaryPlaces T p → w.val ∈ sLocalPrimaryPlaces T p →
+    ∀ u : (v.val.adicCompletion F)ˣ, ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹ →
+    (¬ ∃ k l : ℕ, 0 < k ∧ 0 < l ∧ v.val.asIdeal.absNorm ^ k = w.val.asIdeal.absNorm ^ l) →
+    let s (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    let z (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      sLocalFiniteRestriction v j.val.1 u
+    let E (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+    let A := {j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ |
+      j.val.2 ≠ 0 ∧ w ∈ sLocalFinitePolePlaces j.val.1 ∧ 1 < ‖E j‖}
+    let H (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      2 + ‖s j‖
+    let R := {j ∈ A | ∀ k ∈ A, k.val.1 ≠ j.val.1 → H k ≤ H j ^ 2 → ‖1 - z j‖ < ‖1 - z k‖}
+    1 < (sLocalPrimaryPlaces (F := F) T p).card → ((fun j ↦ j.val.1) '' A).Infinite →
+    ¬ BddAbove ((fun j ↦ ‖E j‖) '' A) →
+    (¬ ∃ σ : ℂ, ∃ N : ℕ, 0 < N ∧ ∀ j ∈ A,
+      Complex.exp (N * (-(Real.log w.val.asIdeal.absNorm : ℂ) * (s j - σ))) = 1 ∧
+      z j ^ N = Complex.exp (N * (-(Real.log v.val.asIdeal.absNorm : ℂ) * (s j - σ)))) →
+    (∀ j ∈ R, ∀ k ∈ R, j.val.1 ≠ k.val.1 → H j ≤ H k → H j ^ 2 < H k ∧ ‖1 - z k‖ < ‖1 - z j‖) →
+    ((fun j ↦ j.val.1) '' R).Infinite → ¬ BddAbove ((fun j ↦ ‖1 - z j‖⁻¹) '' R) →
+    2 < Module.finrank ℚ F →
+    (¬ ∀ x : (sIdeleQuotientNorm F T).ker, χ x = 1 →
+      ∃ n : ℕ, 0 < n ∧ ∃ t : (SAdeleRing F T)ˣ, (∀ σ : InfinitePlace F, t.val.1 σ = 1) ∧
+        (∀ i : T, ‖t.val.2 i‖ = 1) ∧ x.val ^ n = QuotientGroup.mk t) →
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j ∈ R, 1 ≤ C * (1 + ‖s j‖) ^ d * ‖1 - z j‖
+
 /-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349.
 At repeated primary poles of an infinite-order character, keep only strict closest
 approaches to one among distinct centers through squared height.
@@ -5977,25 +6024,28 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_
     ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j ∈ R, 1 ≤ C * (1 + ‖s j‖) ^ d * ‖1 - z j‖ := by
   sorry
 
+/-- The open statement above in the form `ShiftMinimaStatement F`. -/
+private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shiftMinimaStatement :
+    ShiftMinimaStatement F :=
+  fun _ _ _ hST hT hdis hsat hPic p hp₀ ω hu χ hχ hinf τ hτ v w hv hw u hu' hind ↦
+    sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima hST hT hdis hsat
+      hPic p hp₀ ω hu χ hχ hinf τ hτ v w hv hw u hu' hind
+
 /-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349.
-At repeated primary centers where the Euler value has norm greater than one, write `z = c(π_v)`. The missing inhomogeneous Diophantine inequality is
-`1 ≤ C (1 + ‖s‖)^d |1 - z|`. In the section chart, the pole condition at
-`w` is `b exp(-s log q_w) = 1` and `z = a exp(-s log q_v)`.
-The two logarithms are incommensurable, the Euler values are unbounded, and no
-translation of the height coordinate makes both phases roots of unity.
-For these shifts from infinite-order Hecke characters this is not a known theorem.
+At repeated primary centers where the Euler value has norm greater than one, write `z = c(π_v)`.
+The inhomogeneous Diophantine inequality `1 ≤ C (1 + ‖s‖)^d |1 - z|` follows from the open
+statement of #7336 for the field `F`, `hmin : ShiftMinimaStatement F`.
 Reconstruction: The paper does not state this. It is the project's formulation of the bound
-that the change of coefficients on p. 349 needs uniformly in the pole, and it is not known
-whether it is what the author intends.
-Proved here (#7413) from the open statement
-`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima` and Baker's
-theorem for two logarithms, `baker_two_logarithms_not_liouville_of_independent` (proved from
-the port of HOL Light's `Baker/`, #7682). Baker's theorem covers
-the unshifted form only, and p. 349 supplies no bound for the shifted one. Comparing two
-centers cancels both shifts, so it suffices to bound the infinite sequence of strict closest
-approaches whose heights increase by more than squaring; that is the open statement. Over a
-number field of degree at most two there is no repeated primary pole and nothing is open. -/
-private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift
+that the change of coefficients on p. 349 needs uniformly in the pole (see the private
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift`, which is this
+theorem applied to the open statement), and it is not known whether it is what the author
+intends. The proof is that of #7413: Baker's theorem for two logarithms,
+`baker_two_logarithms_not_liouville_of_independent`, and a comparison of two centers, which
+cancels both shifts and leaves the strict closest approaches whose heights increase by more
+than squaring; `hmin` bounds those.
+Deviation: The open statement enters as the hypothesis `hmin`, for the field `F` alone. -/
+theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_of_shiftMinima
+    (hmin : ShiftMinimaStatement F)
     {S₀ : Finset V} (hST : S ⊆ T) (_hT : T = S ∪ S₀) (_hdis : Disjoint S S₀)
     (_hsat : IsSaturatedPlaceSet (F := F) S₀) (_hPic : PicTrivial)
     (p : Vℚ) (_hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
@@ -6042,9 +6092,8 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_
         apply (hf.image (fun c ↦ ‖1 - sLocalFiniteRestriction v c u‖⁻¹)).bddAbove.mono
         rintro _ ⟨j, hj, rfl⟩
         exact ⟨_, Set.mem_image_of_mem _ hj, rfl⟩
-      apply sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima
-        hST _hT _hdis _hsat _hPic p _hp₀ ω hu χ _hχ _hinf τ _hτ v w _hv _hw u _hu _hind
-        hcard hinf hbd hshift hsparse hi hb
+      apply hmin S T S₀ hST _hT _hdis _hsat _hPic p _hp₀ ω hu χ _hχ _hinf τ _hτ v w _hv _hw u _hu
+        _hind hcard hinf hbd hshift hsparse hi hb
       · by_contra! hdegree
         have hF : Module.finrank ℚ F = 2 :=
           le_antisymm hdegree ((Nat.succ_le_of_lt hcard).trans (sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_primary_card (T := T) p))
@@ -6086,17 +6135,68 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_
     apply (hcomp j hj ⟨k, hk, fun hz ↦ hne (hinj j k hj hk hz), hh, hle⟩).trans
     gcongr <;> exact le_max_right _ _
 
-/-- At repeated primary poles, a nonpolar Euler factor over a different rational prime
-is polynomially bounded in height. For an unramified place this asks for a lower bound on
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349.
+At repeated primary centers where the Euler value has norm greater than one, write `z = c(π_v)`. The missing inhomogeneous Diophantine inequality is
+`1 ≤ C (1 + ‖s‖)^d |1 - z|`. In the section chart, the pole condition at
+`w` is `b exp(-s log q_w) = 1` and `z = a exp(-s log q_v)`.
+The two logarithms are incommensurable, the Euler values are unbounded, and no
+translation of the height coordinate makes both phases roots of unity.
+For these shifts from infinite-order Hecke characters this is not a known theorem.
+Reconstruction: The paper does not state this. It is the project's formulation of the bound
+that the change of coefficients on p. 349 needs uniformly in the pole, and it is not known
+whether it is what the author intends.
+Proved here (#7413) from the open statement
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima` and Baker's
+theorem for two logarithms, `baker_two_logarithms_not_liouville_of_independent` (proved from
+the port of HOL Light's `Baker/`, #7682). Baker's theorem covers
+the unshifted form only, and p. 349 supplies no bound for the shifted one. Comparing two
+centers cancels both shifts, so it suffices to bound the infinite sequence of strict closest
+approaches whose heights increase by more than squaring; that is the open statement. Over a
+number field of degree at most two there is no repeated primary pole and nothing is open. -/
+private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift
+    {S₀ : Finset V} (hST : S ⊆ T) (_hT : T = S ∪ S₀) (_hdis : Disjoint S S₀)
+    (_hsat : IsSaturatedPlaceSet (F := F) S₀) (_hPic : PicTrivial)
+    (p : Vℚ) (_hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
+    (ω : PontryaginDual C₁) (hu : NormOneCharacterUnramifiedOutside ω S)
+    (χ : PontryaginDual J₁(T)) (_hχ : χ = descend(hST, ω, hu)) (_hinf : ¬ IsOfFinOrder ω)
+    (τ : ℝ≥0ˣ →ₜ* J(T)) (_hτ : RightInverse τ (m(T))) (v w : T)
+    (_hv : v.val ∉ sLocalPrimaryPlaces T p) (_hw : w.val ∈ sLocalPrimaryPlaces T p)
+    (u : (v.val.adicCompletion F)ˣ) (_hu : ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹)
+    (_hind : ¬ ∃ k l : ℕ, 0 < k ∧ 0 < l ∧ v.val.asIdeal.absNorm ^ k = w.val.asIdeal.absNorm ^ l) :
+    let s (j : Iₚ(p, χ)) := (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    let z (j : Iₚ(p, χ)) := sLocalFiniteRestriction v j.val.1 u
+    let E (j : Iₚ(p, χ)) := finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+    let A := {j : Iₚ(p, χ) | j.val.2 ≠ 0 ∧ w ∈ sLocalFinitePolePlaces j.val.1 ∧ 1 < ‖E j‖}
+    1 < (sLocalPrimaryPlaces (F := F) T p).card → ((fun j ↦ j.val.1) '' A).Infinite →
+    ¬ BddAbove ((fun j ↦ ‖E j‖) '' A) →
+    (¬ ∃ σ : ℂ, ∃ N : ℕ, 0 < N ∧ ∀ j ∈ A,
+      Complex.exp (N * (-(Real.log w.val.asIdeal.absNorm : ℂ) * (s j - σ))) = 1 ∧
+      z j ^ N = Complex.exp (N * (-(Real.log v.val.asIdeal.absNorm : ℂ) * (s j - σ)))) →
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j ∈ A, 1 ≤ C * (1 + ‖s j‖) ^ d * ‖1 - z j‖ :=
+  sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_of_shiftMinima
+    sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shiftMinimaStatement
+    hST _hT _hdis _hsat _hPic p _hp₀ ω hu χ _hχ _hinf τ _hτ v w _hv _hw u _hu _hind
+
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349.
+At repeated primary poles, a nonpolar Euler factor over a different rational prime
+is polynomially bounded in height, given the open statement of #7336 for the field `F`,
+`hmin : ShiftMinimaStatement F`. For an unramified place this asks for a lower bound on
 a single nonzero number `|1 - c(π_v)|`, where `π_v` is a uniformizer. At exact
-coincidence the totalized Euler value is zero, and at a ramified place it is one. -/
-private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime
+coincidence the totalized Euler value is zero, and at a ramified place it is one.
+Reconstruction: The paper does not state this; it is the bound that the change of coefficients
+on p. 349 needs (the private `sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime`
+is this theorem applied to the open statement). Bounded, commensurable, common-shift and
+finite-order cases are proved by Baker's theorem; the rest is
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_of_shiftMinima`.
+Deviation: The open statement enters as the hypothesis `hmin`, for the field `F` alone. -/
+theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_of_shiftMinima
+    (hmin : ShiftMinimaStatement F)
     {S₀ : Finset V} (hST : S ⊆ T) (hT : T = S ∪ S₀) (hdis : Disjoint S S₀)
     (hsat : IsSaturatedPlaceSet (F := F) S₀) (hPic : PicTrivial)
-    (p : Vℚ) (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (p : Vℚ) (_hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
     (hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
     (ω : PontryaginDual C₁) (hu : NormOneCharacterUnramifiedOutside ω S)
-    (χ : PontryaginDual J₁(T)) (hχ : χ = descend(hST, ω, hu)) (hω : ω ≠ 1)
+    (χ : PontryaginDual J₁(T)) (hχ : χ = descend(hST, ω, hu)) (_hω : ω ≠ 1)
     (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T))) (v : T)
     (hv : v.val ∉ sLocalPrimaryPlaces T p) :
     ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), j.val.2 ≠ 0 →
@@ -6178,8 +6278,8 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime
     have hcenters := mt (sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_centers
       p χ v (A w) (fun j hj ↦ hj.1)) hb
     obtain ⟨d, C, hC, hbound⟩ :=
-      sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift hST hT hdis hsat hPic
-        p hp₀ ω hu χ hχ hinf τ hτ v w.val hv w.property (u v) (huNorm v) hpow
+      sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_of_shiftMinima hmin hST
+        hT hdis hsat hPic p hp₀ ω hu χ hχ hinf τ hτ v w.val hv w.property (u v) (huNorm v) hpow
         (lt_of_not_ge (fun h ↦ hcenters (Or.inl h))) (fun h ↦ hcenters (Or.inr h)) hb ht
     refine ⟨d, C, hC, fun j hj ↦ ?_⟩
     have h := hbound j hj
@@ -6206,6 +6306,26 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime
   apply mul_le_mul _ (pow_le_pow_right₀ hbase (Finset.le_sup (f := d) (Finset.mem_univ t)))
     (by positivity) (zero_le_one.trans hB)
   exact (Finset.single_le_sum (fun w _ ↦ hC w) (Finset.mem_univ t)).trans (by dsimp [B]; linarith)
+
+/-- At repeated primary poles, a nonpolar Euler factor over a different rational prime
+is polynomially bounded in height. For an unramified place this asks for a lower bound on
+a single nonzero number `|1 - c(π_v)|`, where `π_v` is a uniformizer. At exact
+coincidence the totalized Euler value is zero, and at a ramified place it is one. -/
+private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime
+    {S₀ : Finset V} (hST : S ⊆ T) (hT : T = S ∪ S₀) (hdis : Disjoint S S₀)
+    (hsat : IsSaturatedPlaceSet (F := F) S₀) (hPic : PicTrivial)
+    (p : Vℚ) (hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
+    (ω : PontryaginDual C₁) (hu : NormOneCharacterUnramifiedOutside ω S)
+    (χ : PontryaginDual J₁(T)) (hχ : χ = descend(hST, ω, hu)) (hω : ω ≠ 1)
+    (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T))) (v : T)
+    (hv : v.val ∉ sLocalPrimaryPlaces T p) :
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), j.val.2 ≠ 0 →
+      ‖finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)‖ ≤
+        C * (1 + ‖(existsUnique_complexPower (j.val.1.comp τ)).exists.choose‖) ^ d :=
+  sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_of_shiftMinima
+    sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shiftMinimaStatement
+    hST hT hdis hsat hPic p hp hp₀ ω hu χ hχ hω τ hτ v hv
 
 /-- Removing a coincident simple Euler pole gives the same analytic factor
 `z / (1-exp(-z log q))` at every center. Each remaining Euler factor becomes
@@ -6624,8 +6744,10 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_arch
 /-- After canceling the nonpolar finite Euler denominators and removing the central pole,
 the remaining germ, divided by its value at zero, has polynomial growth on a fixed disk.
 The canceled factors are normalized to one at zero. The finite factors polar at the center
-have fixed shape `z / (1 - exp (-log(q_v) * z))`. -/
-private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_cleared
+have fixed shape `z / (1 - exp (-log(q_v) * z))`. It uses no open statement; it is public for
+the converse over `ℚ(ζ₈)` in `Sec3b_Isolated.lean` (#7336), where the logarithmic derivative of
+the cleared germ at `0` is bounded by Cauchy's estimate. -/
+theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_cleared
     (p : Vℚ) (χ : PontryaginDual J₁(T)) (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T))) :
     let twist := quasiCharacterNormTwist (m(T)) (isProperMap_sIdeleQuotientNorm F T).continuous
     let b (j : Iₚ(p, χ)) (v : T) :=
@@ -6759,8 +6881,9 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_growth
     _ = _ := by dsimp only [H]; rw [mul_pow, pow_add, pow_mul]; ring
 
 /-- The leading coefficient of the correcting factor is nonzero. Multiplying the two
-regular germs in the functional equation gives the leading row of the triangular system. -/
-private theorem sLocalPWOrbital_bases_bounded_interpolation_leading (p : Vℚ)
+regular germs in the functional equation gives the leading row of the triangular system.
+Public for the converse over `ℚ(ζ₈)` in `Sec3b_Isolated.lean` (#7336). -/
+theorem sLocalPWOrbital_bases_bounded_interpolation_leading (p : Vℚ)
     (χ : PontryaginDual J₁(T)) (j : Iₚ(p, χ)) (f : B(T)) :
     let c := j.val.1
     let m := sLocalRhoPoleOrder c
