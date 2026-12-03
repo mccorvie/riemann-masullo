@@ -334,11 +334,17 @@ private theorem inner_eq_zero_of_angularType_of_mem_fullBand {s : ℝ} (hs : 0 �
   rw [← Submodule.orthogonal_closure] at hmem
   exact (Submodule.mem_orthogonal' _ _).mp hmem v hv
 
-/-- Full bands of distinct angular types are orthogonal. -/
-private theorem inner_eq_zero_of_mem_fullBand {s : ℝ} (hs : 0 ≤ s) {χ ψ : PontryaginDual J₁}
+/-- Paper: Theorem 12.4.1.1, Step II, p. 516. Full bands of distinct angular types are
+orthogonal: for `χ ≠ ψ`, every vector of the full band `Isolated.sLocalFullPWSobolev` of type `χ`
+and radius `Λ` is orthogonal to every vector of the full band of type `ψ` and radius `Λ'`. The
+generators of the band of type `χ` have type `χ`, and translations by norm-one classes preserve
+the Sobolev measure.
+Reconstruction: the paper treats one angular type at a time; this is the orthogonality that
+splits the compressed trace of a test with several types over the types. -/
+theorem inner_eq_zero_of_mem_fullBand {s : ℝ} (hs : 0 ≤ s) {χ ψ : PontryaginDual J₁}
     (hne : χ ≠ ψ) (Λ Λ' : ℝ) {u v : W(s)}
-    (hu : u ∈ Isolated.sLocalFullPWSobolev (F := F) (S := S) (s := s) hs halfPos χ Λ)
-    (hv : v ∈ Isolated.sLocalFullPWSobolev (F := F) (S := S) (s := s) hs halfPos ψ Λ') :
+    (hu : u ∈ Isolated.sLocalFullPWSobolev (F := F) (S := S) (s := s) hs one_half_pos χ Λ)
+    (hv : v ∈ Isolated.sLocalFullPWSobolev (F := F) (S := S) (s := s) hs one_half_pos ψ Λ') :
     ⟪u, v⟫_ℂ = 0 := by
   have hmem : v ∈ ((sLocalPWTests (F := F) (S := S) (T := S) le_rfl
       (sLocalPWProductRegion S Λ)).map
