@@ -21,6 +21,8 @@ isolated statements they serve.
   `SLocalCrossPrimeOpenInput`, its `ℚ(i)` instance `GaussianCrossPrimeBound` in the
   integer-indexed form of ERRATA I210 (`gaussianCrossPrimeBound_iff`), the shift lemma and Baker
   for phases of finite order (`twoExponentialSeparation_of_pow_eq_one`).
+* The determinant form for unimodular phases (`twoExponentialSeparation_iff_logDet`): the open
+  input is a lower bound for the nonzero determinants `log p · ℓγ - log q · ℓβ`.
 * The local phase `χ_v(π_v)` of a finite place (`sLocalUniformizerPhase`), the reciprocal finite
   Euler product `sLocalFiniteEulerClearing` and its form in the phases, the strip poles and
   residue terms of the expansion.
@@ -266,6 +268,189 @@ theorem gaussianCrossPrimeBound_iff : GaussianCrossPrimeBound ↔
     have : κ⁻¹ * (κ * |(m : ℝ)|) ≤ max 1 κ⁻¹ * (κ * |(m : ℝ)|) :=
       mul_le_mul_of_nonneg_right (le_max_right _ _) (by positivity)
     nlinarith [le_max_left 1 κ⁻¹, abs_nonneg (m : ℝ), mul_nonneg hκ.le (abs_nonneg (m : ℝ))]
+
+/-- One direction of `twoExponentialSeparation_iff_logDet`, with `P = log p`, `Q = log q` and
+`p^{-s} = e^{-Ps}`: at the zero `s = ℓβ / P`, the value of the second polynomial is
+`1 - e^{D/P}` for the determinant `D`. -/
+private theorem logDet_of_twoExponential {P Q : ℝ} (hP : 0 < P) {β γ : ℂ}
+    (h : ∃ (c : ℝ) (d : ℕ), 0 < c ∧ ∀ s : ℂ, β * Complex.exp (-(P : ℂ) * s) = 1 →
+      1 - γ * Complex.exp (-(Q : ℂ) * s) ≠ 0 →
+      c / (1 + ‖s‖) ^ d ≤ ‖1 - γ * Complex.exp (-(Q : ℂ) * s)‖) :
+    ∃ (c : ℝ) (d : ℕ), 0 < c ∧ ∀ ℓβ ℓγ : ℂ, Complex.exp ℓβ = β → Complex.exp ℓγ = γ →
+      (P : ℂ) * ℓγ - (Q : ℂ) * ℓβ ≠ 0 →
+      c / (1 + ‖ℓβ‖ + ‖ℓγ‖) ^ d ≤ ‖(P : ℂ) * ℓγ - (Q : ℂ) * ℓβ‖ := by
+  obtain ⟨c, d, hc, hb⟩ := h
+  have hP0 : (P : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hP.ne'
+  refine ⟨min P (P * c / (2 * (1 + P⁻¹) ^ d)), d, by positivity,
+    fun ℓβ ℓγ hℓβ hℓγ hD ↦ ?_⟩
+  have hL : 1 ≤ (1 + ‖ℓβ‖ + ‖ℓγ‖) ^ d :=
+    one_le_pow₀ (by linarith [norm_nonneg ℓβ, norm_nonneg ℓγ])
+  set D := (P : ℂ) * ℓγ - (Q : ℂ) * ℓβ with hDdef
+  have hDw : ‖D‖ = P * ‖D / P‖ := by
+    rw [norm_div, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hP]
+    field_simp
+  by_cases hw : 1 ≤ ‖D / P‖
+  · calc min P (P * c / (2 * (1 + P⁻¹) ^ d)) / (1 + ‖ℓβ‖ + ‖ℓγ‖) ^ d
+        ≤ min P (P * c / (2 * (1 + P⁻¹) ^ d)) := div_le_self (by positivity) hL
+      _ ≤ P := min_le_left _ _
+      _ ≤ ‖D‖ := by rw [hDw]; nlinarith
+  rw [not_le] at hw
+  have hs : β * Complex.exp (-(P : ℂ) * (ℓβ / P)) = 1 := by
+    rw [← hℓβ, ← Complex.exp_add, ← Complex.exp_zero]
+    congr 1
+    field_simp
+    ring
+  have hq : γ * Complex.exp (-(Q : ℂ) * (ℓβ / P)) = Complex.exp (D / P) := by
+    rw [← hℓγ, ← Complex.exp_add, hDdef]
+    congr 1
+    field_simp
+    ring
+  have hne : 1 - Complex.exp (D / P) ≠ 0 := by
+    intro h0
+    have h1 := Complex.norm_exp_sub_one_sub_id_le hw.le
+    rw [← sub_eq_zero.mp h0, sub_self, zero_sub, norm_neg] at h1
+    have : 0 < ‖D / P‖ := norm_pos_iff.mpr (div_ne_zero hD hP0)
+    nlinarith
+  have hb' : c / (1 + ‖ℓβ / P‖) ^ d ≤ 2 * ‖D / P‖ := by
+    refine (hb _ hs (by rwa [hq])).trans ?_
+    rw [hq, norm_sub_rev]
+    exact Complex.norm_exp_sub_one_le hw.le
+  have hsn : 1 + ‖ℓβ / P‖ ≤ (1 + P⁻¹) * (1 + ‖ℓβ‖ + ‖ℓγ‖) := by
+    rw [norm_div, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hP, div_eq_inv_mul]
+    nlinarith [norm_nonneg ℓβ, norm_nonneg ℓγ, inv_pos.mpr hP]
+  calc min P (P * c / (2 * (1 + P⁻¹) ^ d)) / (1 + ‖ℓβ‖ + ‖ℓγ‖) ^ d
+      ≤ P * c / (2 * (1 + P⁻¹) ^ d) / (1 + ‖ℓβ‖ + ‖ℓγ‖) ^ d := by
+        gcongr
+        exact min_le_right _ _
+    _ = P / 2 * (c / ((1 + P⁻¹) * (1 + ‖ℓβ‖ + ‖ℓγ‖)) ^ d) := by
+        rw [mul_pow]
+        field_simp
+    _ ≤ P / 2 * (c / (1 + ‖ℓβ / P‖) ^ d) := by gcongr
+    _ ≤ P / 2 * (2 * ‖D / P‖) := by gcongr
+    _ = ‖D‖ := by rw [hDw]; ring
+
+/-- The other direction of `twoExponentialSeparation_iff_logDet`: at a zero `s`, the value
+`z = γ e^{-Qs}` is unimodular, `ℓβ = Ps` and `ℓγ = i arg z + Qs` are logarithms of `β, γ`, and
+their determinant is `iP arg z`, while `|1 - z| ≥ (2/π)|arg z|`. -/
+private theorem twoExponential_of_logDet {P Q : ℝ} (hP : 0 < P) (hQ : 0 < Q) {β γ : ℂ}
+    (hβ : ‖β‖ = 1) (hγ : ‖γ‖ = 1)
+    (h : ∃ (c : ℝ) (d : ℕ), 0 < c ∧ ∀ ℓβ ℓγ : ℂ, Complex.exp ℓβ = β → Complex.exp ℓγ = γ →
+      (P : ℂ) * ℓγ - (Q : ℂ) * ℓβ ≠ 0 →
+      c / (1 + ‖ℓβ‖ + ‖ℓγ‖) ^ d ≤ ‖(P : ℂ) * ℓγ - (Q : ℂ) * ℓβ‖) :
+    ∃ (c : ℝ) (d : ℕ), 0 < c ∧ ∀ s : ℂ, β * Complex.exp (-(P : ℂ) * s) = 1 →
+      1 - γ * Complex.exp (-(Q : ℂ) * s) ≠ 0 →
+      c / (1 + ‖s‖) ^ d ≤ ‖1 - γ * Complex.exp (-(Q : ℂ) * s)‖ := by
+  obtain ⟨c, d, hc, hb⟩ := h
+  refine ⟨2 * c / (Real.pi * P * (1 + Real.pi + P + Q) ^ d), d, by positivity,
+    fun s hs hne ↦ ?_⟩
+  have hre : s.re = 0 := by
+    have h := congrArg norm hs
+    rw [norm_mul, hβ, one_mul, norm_one, Complex.norm_exp, Real.exp_eq_one_iff] at h
+    simpa [hP.ne'] using h
+  set z := γ * Complex.exp (-(Q : ℂ) * s) with hz
+  have hz1 : ‖z‖ = 1 := by
+    rw [hz, norm_mul, hγ, one_mul, Complex.norm_exp]
+    simp [hre]
+  have hzy : Complex.exp (Complex.arg z * Complex.I) = z := by
+    have h := Complex.norm_mul_exp_arg_mul_I z
+    rwa [hz1, Complex.ofReal_one, one_mul] at h
+  set y := Complex.arg z
+  have hyπ : |y| ≤ Real.pi := Complex.abs_arg_le_pi z
+  have hy : y ≠ 0 := by
+    rintro h0
+    apply hne
+    rw [← hzy, h0]
+    simp
+  have hℓβ : Complex.exp ((P : ℂ) * s) = β := by
+    refine mul_right_cancel₀ (Complex.exp_ne_zero (-(P : ℂ) * s)) ?_
+    rw [hs, ← Complex.exp_add, ← Complex.exp_zero]
+    congr 1
+    ring
+  have hℓγ : Complex.exp ((y : ℂ) * Complex.I + (Q : ℂ) * s) = γ := by
+    rw [Complex.exp_add, hzy, hz, mul_assoc, ← Complex.exp_add,
+      show -(Q : ℂ) * s + Q * s = 0 by ring, Complex.exp_zero, mul_one]
+  have hD : (P : ℂ) * ((y : ℂ) * Complex.I + (Q : ℂ) * s) - (Q : ℂ) * ((P : ℂ) * s) =
+      ((P * y : ℝ) : ℂ) * Complex.I := by
+    push_cast
+    ring
+  have hb' := hb _ _ hℓβ hℓγ (by rw [hD]; simp [hP.ne', hy])
+  have hDn : ‖((P * y : ℝ) : ℂ) * Complex.I‖ = P * |y| := by
+    rw [norm_mul, Complex.norm_I, mul_one, Complex.norm_real, Real.norm_eq_abs, abs_mul,
+      abs_of_pos hP]
+  rw [hD, hDn] at hb'
+  have hsin : 2 / Real.pi * |y| ≤ ‖1 - z‖ := by
+    have h := Real.mul_abs_le_abs_sin (x := y / 2) (by rw [abs_div, abs_two]; linarith)
+    rw [abs_div, abs_two] at h
+    rw [← hzy, norm_sub_rev, mul_comm (y : ℂ) Complex.I, Complex.norm_exp_I_mul_ofReal_sub_one]
+    simp only [norm_mul, Real.norm_eq_abs, abs_two]
+    linarith
+  have hL : 1 + ‖(P : ℂ) * s‖ + ‖(y : ℂ) * Complex.I + (Q : ℂ) * s‖ ≤
+      (1 + Real.pi + P + Q) * (1 + ‖s‖) := by
+    have h1 : ‖(P : ℂ) * s‖ = P * ‖s‖ := by
+      rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hP]
+    have h2 : ‖(y : ℂ) * Complex.I + (Q : ℂ) * s‖ ≤ |y| + Q * ‖s‖ := by
+      refine (norm_add_le _ _).trans (le_of_eq ?_)
+      simp only [norm_mul, Complex.norm_I, mul_one, Complex.norm_real, Real.norm_eq_abs,
+        abs_of_pos hQ]
+    nlinarith [norm_nonneg s, Real.pi_pos]
+  have hLd : (1 + ‖(P : ℂ) * s‖ + ‖(y : ℂ) * Complex.I + (Q : ℂ) * s‖) ^ d ≤
+      (1 + Real.pi + P + Q) ^ d * (1 + ‖s‖) ^ d := by
+    rw [← mul_pow]
+    exact pow_le_pow_left₀ (by positivity) hL d
+  have h3 : c / ((1 + Real.pi + P + Q) ^ d * (1 + ‖s‖) ^ d) ≤ P * |y| :=
+    le_trans (by gcongr) hb'
+  calc 2 * c / (Real.pi * P * (1 + Real.pi + P + Q) ^ d) / (1 + ‖s‖) ^ d
+      = 2 / Real.pi * (c / ((1 + Real.pi + P + Q) ^ d * (1 + ‖s‖) ^ d) / P) := by
+        field_simp
+    _ ≤ 2 / Real.pi * (P * |y| / P) := by gcongr
+    _ = 2 / Real.pi * |y| := by field_simp
+    _ ≤ ‖1 - z‖ := hsin
+
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323 (ERRATA I210).
+For unimodular phases `β, γ`, two-exponential separation is equivalent to a polynomial lower
+bound for the nonzero `2 × 2` determinants `log p · ℓγ - log q · ℓβ` of the matrix with rows
+`(log p, log q)` and `(ℓβ, ℓγ)`, where `ℓβ` and `ℓγ` are any logarithms of `β` and `γ`. So the
+open input `SLocalCrossPrimeOpenInput` is a quantitative four exponentials statement. It is
+implied by the lower bound for polynomials in linearly independent logarithms that Waldschmidt
+states as a consequence of his quantitative refinement of Schanuel's conjecture (M. Waldschmidt,
+Open Diophantine Problems, Moscow Math. J. 4 (2004), §4.3, Conjecture 4.16 and the statement
+after it). It asserts nothing about zeros of L-functions.
+Reconstruction: The paper does not state it; it is the project's determinant form of the
+obstruction of ERRATA I210 (#7279). -/
+theorem twoExponentialSeparation_iff_logDet {p q : ℕ} (hp : 1 < p) (hq : 1 < q) {β γ : ℂ}
+    (hβ : ‖β‖ = 1) (hγ : ‖γ‖ = 1) :
+    TwoExponentialSeparation p q β γ ↔
+      ∃ (c : ℝ) (d : ℕ), 0 < c ∧ ∀ ℓβ ℓγ : ℂ, Complex.exp ℓβ = β → Complex.exp ℓγ = γ →
+        (Real.log p : ℂ) * ℓγ - (Real.log q : ℂ) * ℓβ ≠ 0 →
+        c / (1 + ‖ℓβ‖ + ‖ℓγ‖) ^ d ≤ ‖(Real.log p : ℂ) * ℓγ - (Real.log q : ℂ) * ℓβ‖ := by
+  have hP : 0 < Real.log p := Real.log_pos (by exact_mod_cast hp)
+  have hQ : 0 < Real.log q := Real.log_pos (by exact_mod_cast hq)
+  constructor
+  · rintro ⟨c, d, hc, hb⟩
+    refine logDet_of_twoExponential hP ⟨c, d, hc, fun s ↦ ?_⟩
+    rw [← natCast_cpow_neg_eq_exp (by omega), ← natCast_cpow_neg_eq_exp (by omega)]
+    exact hb s
+  · intro h
+    obtain ⟨c, d, hc, hb⟩ := twoExponential_of_logDet hP hQ hβ hγ h
+    refine ⟨c, d, hc, fun s ↦ ?_⟩
+    rw [natCast_cpow_neg_eq_exp (by omega), natCast_cpow_neg_eq_exp (by omega)]
+    exact hb s
+
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323 (ERRATA I210).
+The determinant form of the `ℚ(i)` instance: `GaussianCrossPrimeBound` holds if and only if the
+nonzero determinants `log 9 · ℓγ - log 5 · ℓβ`, for `ℓβ` a logarithm of `1` and `ℓγ` a logarithm
+of `gaussianCrossPrimePhase`, are at least an inverse polynomial in `1 + ‖ℓβ‖ + ‖ℓγ‖`. It is the
+case `p = 9`, `q = 5`, `β = 1` of `twoExponentialSeparation_iff_logDet`.
+Reconstruction: The `ℚ(i)` instance of the ERRATA I210 row, as in `GaussianCrossPrimeBound`. -/
+theorem gaussianCrossPrimeBound_iff_logDet : GaussianCrossPrimeBound ↔
+    ∃ (c : ℝ) (d : ℕ), 0 < c ∧ ∀ ℓβ ℓγ : ℂ, Complex.exp ℓβ = 1 →
+      Complex.exp ℓγ = gaussianCrossPrimePhase →
+      (Real.log 9 : ℂ) * ℓγ - (Real.log 5 : ℂ) * ℓβ ≠ 0 →
+      c / (1 + ‖ℓβ‖ + ‖ℓγ‖) ^ d ≤ ‖(Real.log 9 : ℂ) * ℓγ - (Real.log 5 : ℂ) * ℓβ‖ := by
+  have h := twoExponentialSeparation_iff_logDet (p := 9) (q := 5) (by norm_num) (by norm_num)
+    norm_one norm_gaussianCrossPrimePhase
+  simp only [Nat.cast_ofNat] at h
+  exact h
 
 /-! ## Residues of germs -/
 
