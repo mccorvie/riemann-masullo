@@ -19087,3 +19087,61 @@ theorem causalVaughanPacket_tilt {ι : Type*} (S : Finset ι) (logNorm : ι → 
 end RiemannMasullo.Isolated
 
 end CausalVaughanTilt
+
+namespace RiemannMasullo.Isolated
+
+section ForcedMoebiusLcm
+
+open ArithmeticFunction Finset
+open scoped ArithmeticFunction.Moebius
+
+/-- A divisor row subject to `k ∣ n` is a sum of progressions with moduli `lcm k d`. -/
+theorem sum_forced_divisor_weight_lcm {R : Type*} [CommSemiring R]
+    (k U X : ℕ) (f w : ℕ → R) :
+    (∑ n ∈ Finset.Icc 1 X, if k ∣ n then (∑ d ∈ n.divisors with d ≤ U, f d) * w n else 0) =
+      ∑ d ∈ Finset.Icc 1 U, f d * ∑ n ∈ Finset.Icc 1 X with k.lcm d ∣ n, w n := by
+  classical
+  calc
+    _ = ∑ n ∈ Finset.Icc 1 X, ∑ d ∈ Finset.Icc 1 U,
+        if k ∣ n ∧ d ∣ n then f d * w n else 0 := by
+      refine sum_congr rfl fun n hn ↦ ?_
+      have hnpos : 0 < n := (Finset.mem_Icc.mp hn).1
+      have hd : (n.divisors.filter fun d ↦ d ≤ U) = (Finset.Icc 1 U).filter fun d ↦ d ∣ n := by
+        ext d
+        simp only [mem_filter, Nat.mem_divisors, Finset.mem_Icc]
+        exact ⟨fun h ↦ ⟨⟨Nat.pos_of_dvd_of_pos h.1.1 hnpos, h.2⟩, h.1.1⟩,
+          fun h ↦ ⟨⟨h.2, hnpos.ne'⟩, h.1.2⟩⟩
+      by_cases hk : k ∣ n
+      · rw [ite_eq_left hk, hd, sum_mul, sum_filter]
+        simp [hk]
+      · simp [hk]
+    _ = _ := by
+      rw [sum_comm]
+      simp only [← Nat.lcm_dvd_iff, mul_sum, sum_filter, mul_ite, mul_zero]
+
+/-- A nonunit divisibility constraint turns the long rational Vaughan row into a
+short Möbius divisor sum. The arithmetic comparison for Theorem 12.5.1.1,
+pp. 519–520 uses these least-common-multiple moduli in its Type I estimate. -/
+theorem sum_forced_large_moebius_weight_lcm (k U X : ℕ) (hk : 1 < k) (w : ℕ → ℂ) :
+    (∑ n ∈ Finset.Icc 1 X, if k ∣ n then (∑ d ∈ n.divisors with U < d, (μ d : ℂ)) * w n else 0) =
+      -(∑ d ∈ Finset.Icc 1 U, (μ d : ℂ) * ∑ n ∈ Finset.Icc 1 X with k.lcm d ∣ n, w n) := by
+  classical
+  rw [← sum_forced_divisor_weight_lcm k U X (fun d ↦ (μ d : ℂ)) w, ← sum_neg_distrib]
+  refine sum_congr rfl fun n hn ↦ ?_
+  by_cases hd : k ∣ n
+  · have hnpos : 0 < n := (Finset.mem_Icc.mp hn).1
+    have hnOne : 1 < n := hk.trans_le (Nat.le_of_dvd hnpos hd)
+    have hz : (∑ d ∈ n.divisors, μ d) = 0 := by
+      rw [← coe_mul_zeta_apply, moebius_mul_coe_zeta, ArithmeticFunction.one_apply,
+        ite_eq_right hnOne.ne']
+    have hc : (∑ d ∈ n.divisors, (μ d : ℂ)) = 0 := by exact_mod_cast hz
+    have hsplit : (∑ d ∈ n.divisors with U < d, (μ d : ℂ)) +
+        (∑ d ∈ n.divisors with d ≤ U, (μ d : ℂ)) = 0 := by
+      simpa only [not_lt, hc] using
+        sum_filter_add_sum_filter_not n.divisors (fun d ↦ U < d) (fun d ↦ (μ d : ℂ))
+    simp only [hd, ite_true, eq_neg_of_add_eq_zero_left hsplit, neg_mul]
+  · simp [hd]
+
+end ForcedMoebiusLcm
+
+end RiemannMasullo.Isolated
