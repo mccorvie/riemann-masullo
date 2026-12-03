@@ -155,10 +155,7 @@ collaborators push branches to this repository; your pull request comes from you
 pull request is built and checked automatically, and then read by the project before it
 merges: since 24 November 2026 nothing is merged automatically. [`CONTRIBUTING.md`](CONTRIBUTING.md) has the details, and what we have learned about doing this quickly.
 
-A few statements of the supplementary chapters are still open as ordinary
-[`proof` issues](https://github.com/mccorvie/riemann-masullo/issues?q=is%3Aissue+is%3Aopen+label%3Aproof+label%3Asupplementary+-label%3Aclaimed).
-Those are taken one person at a time: comment `Claiming` on one to take it, and `Releasing` to
-give it back.
+The statements of the supplementary chapters that are in Lean are all proved.
 
 ## The paper
 
