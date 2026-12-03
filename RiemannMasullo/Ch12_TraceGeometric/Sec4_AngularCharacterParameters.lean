@@ -147,16 +147,10 @@ private theorem exists_frequency_archAt (χ : PontryaginDual Jₛ) (w : Infinite
     fun s t ↦ by simp only [hadd, archAt_mul, map_mul]
 
 /-- Paper: Theorem 12.4.1.1, pp. 515–519. The archimedean parameters of a unitary character of
-`Jₛ` (row B5 of #7354). For every unitary character `χ₀` there are real frequencies `c_w`, `c'_w`
-with `χ₀(γ_w(s)) = e^{i c_w s}` along the class `γ_w(s)` of `e^s` inserted at `w`, and, at a complex
-place, `χ₀(β_w(θ)) = e^{i c'_w θ}` along the class of `e^{iθ}`, such that every exponent of the
-real-place shape of `χ₀`, and every exponent and weight of its complex-place shape, are bounded by
-`R = Σ_w (|c_w| + |c'_w|)`. These are the archimedean hypotheses of
-`exists_norm_iteratedDeriv_criticalPhase_le_uniform` with this `R`.
-Reconstruction: the paper does not track the dependence of its estimates on the character; the
-frequencies are the derivatives of the angular type along one-parameter subgroups of the norm-one
-group (`pontryaginDual_apply_eq_of_val_eq`). -/
-theorem exists_frequencies_archimedeanShape_le (χ₀ : PontryaginDual Jₛ) :
+`Jₛ`, as in `exists_frequencies_archimedeanShape_le`, with the angular frequency `c'_w = 0` at
+the real places, where there is no angular subgroup.
+Reconstruction: as for `exists_frequencies_archimedeanShape_le`. -/
+theorem exists_frequencies_archimedeanShape_le_and_eq_zero (χ₀ : PontryaginDual Jₛ) :
     ∃ c c' : InfinitePlace F → ℝ,
       (∀ (w : InfinitePlace F) (hw : w.IsReal) (s : ℝ),
         (χ₀ γℝ(w, hw, s) : ℂ) = Complex.exp (c w * s * I)) ∧
@@ -164,6 +158,7 @@ theorem exists_frequencies_archimedeanShape_le (χ₀ : PontryaginDual Jₛ) :
         (χ₀ γℂ(w, hw, s) : ℂ) = Complex.exp (c w * s * I)) ∧
       (∀ (w : InfinitePlace F) (hw : w.IsComplex) (θ : ℝ),
         (χ₀ βℂ(w, hw, θ) : ℂ) = Complex.exp (c' w * θ * I)) ∧
+      (∀ w : InfinitePlace F, w.IsReal → c' w = 0) ∧
       (∀ (w : InfinitePlace F) (hw : w.IsReal) (t : ℂ) (a : Fin 2),
         realShape[hw, sLocalInfiniteRestriction w (chartₛ(χ₀) 0), t, a] →
           ‖t‖ ≤ ∑ w', (|c w'| + |c' w'|)) ∧
@@ -179,7 +174,8 @@ theorem exists_frequencies_archimedeanShape_le (χ₀ : PontryaginDual Jₛ) :
   have hfreq (w : InfinitePlace F) : ∃ c c' : ℝ,
       (∀ (hw : w.IsReal) (s : ℝ), (χ₀ γℝ(w, hw, s) : ℂ) = Complex.exp (c * s * I)) ∧
       (∀ (hw : w.IsComplex) (s : ℝ), (χ₀ γℂ(w, hw, s) : ℂ) = Complex.exp (c * s * I)) ∧
-      (∀ (hw : w.IsComplex) (θ : ℝ), (χ₀ βℂ(w, hw, θ) : ℂ) = Complex.exp (c' * θ * I)) := by
+      (∀ (hw : w.IsComplex) (θ : ℝ), (χ₀ βℂ(w, hw, θ) : ℂ) = Complex.exp (c' * θ * I)) ∧
+      (w.IsReal → c' = 0) := by
     by_cases hw : w.IsReal
     · obtain ⟨c, hc⟩ := exists_frequency_archAt χ₀ w
         (fun s ↦ Units.map (realModel(hw)).symm.toMonoidHom expUnitℝ(s))
@@ -187,7 +183,7 @@ theorem exists_frequencies_archimedeanShape_le (χ₀ : PontryaginDual Jₛ) :
           _).comp hexpℝ)
         (fun s t ↦ by rw [← map_mul]; congr 1; ext; simp [Real.exp_add])
       exact ⟨c, 0, fun _ ↦ hc, fun hc' ↦ absurd hw (InfinitePlace.not_isReal_iff_isComplex.mpr
-        hc'), fun hc' ↦ absurd hw (InfinitePlace.not_isReal_iff_isComplex.mpr hc')⟩
+        hc'), fun hc' ↦ absurd hw (InfinitePlace.not_isReal_iff_isComplex.mpr hc'), fun _ ↦ rfl⟩
     · have hwc : w.IsComplex := InfinitePlace.not_isReal_iff_isComplex.mp hw
       have hcont := (InfinitePlace.Completion.isometryEquivComplexOfIsComplex hwc).symm.continuous
       obtain ⟨c, hc⟩ := exists_frequency_archAt χ₀ w
@@ -198,12 +194,14 @@ theorem exists_frequencies_archimedeanShape_le (χ₀ : PontryaginDual Jₛ) :
         (fun θ ↦ Units.map (complexModel(hwc)).symm.toMonoidHom expUnitℂ((θ : ℂ) * I))
         ((hcont.units_map _).comp (hexpℂ I))
         (fun s t ↦ by rw [← map_mul]; congr 1; ext; simp [add_mul, Complex.exp_add])
-      exact ⟨c, c', fun h ↦ absurd h hw, fun _ s ↦ by simpa using hc s, fun _ ↦ hc'⟩
+      exact ⟨c, c', fun h ↦ absurd h hw, fun _ s ↦ by simpa using hc s, fun _ ↦ hc',
+        fun h ↦ absurd h hw⟩
   choose c c' hc using hfreq
   have hR (w : InfinitePlace F) : |c w| + |c' w| ≤ ∑ w', (|c w'| + |c' w'|) :=
     Finset.single_le_sum (f := fun w' ↦ |c w'| + |c' w'|) (fun _ _ ↦ by positivity)
       (Finset.mem_univ w)
-  refine ⟨c, c', fun w ↦ (hc w).1, fun w ↦ (hc w).2.1, fun w ↦ (hc w).2.2, ?_, ?_⟩
+  refine ⟨c, c', fun w ↦ (hc w).1, fun w ↦ (hc w).2.1, fun w ↦ (hc w).2.2.1,
+    fun w ↦ (hc w).2.2.2, ?_, ?_⟩
   · intro w hw t a hsh
     have ht : t = c w * I := by
       refine eq_of_forall_exp_mul_eq fun s ↦ ?_
@@ -242,7 +240,7 @@ theorem exists_frequencies_archimedeanShape_le (χ₀ : PontryaginDual Jₛ) :
     have hr : (r : ℂ) * I = c' w * I := by
       refine eq_of_forall_exp_mul_eq fun θ ↦ ?_
       have h1 := hsh expUnitℂ((θ : ℂ) * I)
-      rw [sLocalInfiniteRestriction_chart_zero, (hc w).2.2 hw θ] at h1
+      rw [sLocalInfiniteRestriction_chart_zero, (hc w).2.2.1 hw θ] at h1
       have hn : ‖Complex.exp ((θ : ℂ) * I)‖ = 1 := Complex.norm_exp_ofReal_mul_I θ
       simp only [Units.val_mk0, hn, one_pow, Complex.ofReal_one, Complex.one_cpow, one_mul,
         div_one] at h1
@@ -262,6 +260,33 @@ theorem exists_frequencies_archimedeanShape_le (χ₀ : PontryaginDual Jₛ) :
     have := hR w
     have := abs_nonneg (c w)
     linarith
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–519. The archimedean parameters of a unitary character of
+`Jₛ` (row B5 of #7354). For every unitary character `χ₀` there are real frequencies `c_w`, `c'_w`
+with `χ₀(γ_w(s)) = e^{i c_w s}` along the class `γ_w(s)` of `e^s` inserted at `w`, and, at a complex
+place, `χ₀(β_w(θ)) = e^{i c'_w θ}` along the class of `e^{iθ}`, such that every exponent of the
+real-place shape of `χ₀`, and every exponent and weight of its complex-place shape, are bounded by
+`R = Σ_w (|c_w| + |c'_w|)`. These are the archimedean hypotheses of
+`exists_norm_iteratedDeriv_criticalPhase_le_uniform` with this `R`.
+Reconstruction: the paper does not track the dependence of its estimates on the character; the
+frequencies are the derivatives of the angular type along one-parameter subgroups of the norm-one
+group (`pontryaginDual_apply_eq_of_val_eq`). -/
+theorem exists_frequencies_archimedeanShape_le (χ₀ : PontryaginDual Jₛ) :
+    ∃ c c' : InfinitePlace F → ℝ,
+      (∀ (w : InfinitePlace F) (hw : w.IsReal) (s : ℝ),
+        (χ₀ γℝ(w, hw, s) : ℂ) = Complex.exp (c w * s * I)) ∧
+      (∀ (w : InfinitePlace F) (hw : w.IsComplex) (s : ℝ),
+        (χ₀ γℂ(w, hw, s) : ℂ) = Complex.exp (c w * s * I)) ∧
+      (∀ (w : InfinitePlace F) (hw : w.IsComplex) (θ : ℝ),
+        (χ₀ βℂ(w, hw, θ) : ℂ) = Complex.exp (c' w * θ * I)) ∧
+      (∀ (w : InfinitePlace F) (hw : w.IsReal) (t : ℂ) (a : Fin 2),
+        realShape[hw, sLocalInfiniteRestriction w (chartₛ(χ₀) 0), t, a] →
+          ‖t‖ ≤ ∑ w', (|c w'| + |c' w'|)) ∧
+      (∀ (w : InfinitePlace F) (hw : w.IsComplex) (t : ℂ) (r : ℤ),
+        complexShape[hw, sLocalInfiniteRestriction w (chartₛ(χ₀) 0), t, r] →
+          ‖t‖ + |(r : ℝ)| ≤ ∑ w', (|c w'| + |c' w'|)) := by
+  obtain ⟨c, c', h₁, h₂, h₃, -, h₄, h₅⟩ := exists_frequencies_archimedeanShape_le_and_eq_zero χ₀
+  exact ⟨c, c', h₁, h₂, h₃, h₄, h₅⟩
 
 /-- Paper: Theorem 12.4.1.1, pp. 515–519. The extension of an angular type (row B5 of #7354). If
 `χ₀` restricts to `ω` on the norm-one group `J₁` and is trivial on the section `τ`, then
