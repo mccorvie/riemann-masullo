@@ -5706,6 +5706,35 @@ section ResolventProduct
 
 open scoped InnerProductSpace
 
+/-- An approximate lift through a contraction gives quantitative capture by its
+Gram operator. The error uses the return error and the loss of squared norm of
+the lift. This is the norm estimate for moving base rows on p. 520. -/
+theorem norm_gram_sub_le_of_approx_lift
+    {E H : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E] [CompleteSpace E]
+    [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (A : E →L[ℂ] H) (hA : ‖A‖ ≤ 1) (x : E) (y : H) :
+    ‖A (A.adjoint y) - y‖ ≤
+      ‖A x - y‖ + Real.sqrt (‖y - A x‖ ^ 2 + ‖x‖ ^ 2 - ‖A x‖ ^ 2) := by
+  have hAdjoint : ‖A.adjoint y‖ ≤ ‖y‖ := by
+    calc
+      _ ≤ ‖A.adjoint‖ * ‖y‖ := A.adjoint.le_opNorm y
+      _ = ‖A‖ * ‖y‖ := by rw [ContinuousLinearMap.adjoint.norm_map]
+      _ ≤ ‖y‖ := by simpa only [one_mul] using mul_le_mul_of_nonneg_right hA (norm_nonneg y)
+  have hsq :
+      ‖A.adjoint y - x‖ ^ 2 ≤ ‖y - A x‖ ^ 2 + ‖x‖ ^ 2 - ‖A x‖ ^ 2 := by
+    rw [norm_sub_sq (𝕜 := ℂ), norm_sub_sq (𝕜 := ℂ), A.adjoint_inner_left]
+    have hn : ‖A.adjoint y‖ ^ 2 ≤ ‖y‖ ^ 2 := by gcongr
+    linarith
+  calc
+    ‖A (A.adjoint y) - y‖ ≤ ‖A (A.adjoint y) - A x‖ + ‖A x - y‖ := by
+      simpa only [dist_eq_norm] using dist_triangle (A (A.adjoint y)) (A x) y
+    _ ≤ ‖A.adjoint y - x‖ + ‖A x - y‖ := by
+      rw [← map_sub]
+      exact add_le_add ((A.le_opNorm _).trans (mul_le_of_le_one_left (norm_nonneg _) hA)) le_rfl
+    _ ≤ _ := by
+      rw [add_comm]
+      exact add_le_add le_rfl (Real.le_sqrt_of_sq_le hsq)
+
 /-- For a finite-dimensional Hilbert space, the modulus of the determinant of a
 contraction is a lower bound for its least singular value. -/
 theorem norm_det_mul_norm_le_norm_apply_of_contraction
