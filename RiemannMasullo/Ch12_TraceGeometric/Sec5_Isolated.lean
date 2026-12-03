@@ -15704,6 +15704,92 @@ def rightAnnularHeckeSeries
     max (MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)) : ℝ) 0
     else 0 : ℝ) : ℂ) * H z * Complex.exp (z * (t : ℂ))
 
+private theorem rightAnnularHeckeCoefficient_re_mem
+    (χ : PontryaginDual C𝔽) (β γ : ℝ) (H : ℂ → ℂ) (w : ℂ)
+    (hw : rightAnnularHeckeCoefficient χ β γ H w ≠ 0) : β < w.re ∧ w.re < γ := by
+  by_contra h
+  exact hw (by simp [rightAnnularHeckeCoefficient, rightAnnularMultiplicity, h])
+
+/-- Narrowing the centered right annulus discards only terms of growth at most
+`exp (β * t)`, including the terms exactly at the new lower boundary. -/
+theorem norm_rightAnnularHeckeSeries_sub_narrow_le
+    (χ : PontryaginDual C𝔽) {β γ : ℝ} (hβ : 0 ≤ β) (H : ℂ → ℂ) (K : ℝ)
+    (hHd : ∀ w : ℂ, 0 < w.re → w.re < γ → ‖H w‖ ≤ K / (1 + |w.im|) ^ 2) :
+    ∃ B : ℝ, 0 ≤ B ∧ ∀ t ≥ 0,
+      ‖rightAnnularHeckeSeries χ 0 γ H t - rightAnnularHeckeSeries χ β γ H t‖ ≤
+        B * Real.exp (β * t) := by
+  let a := rightAnnularHeckeCoefficient χ 0 γ H
+  have ha := summable_rightAnnularHeckeCoefficient_norm χ 0 γ H K hHd
+  refine ⟨∑' w : ℂ, ‖a w‖, tsum_nonneg (fun _ ↦ norm_nonneg _), fun t ht ↦ ?_⟩
+  let f (w : ℂ) := a w * Complex.exp (w * (t : ℂ))
+  have hnorm (w : ℂ) : ‖f w‖ = ‖a w‖ * Real.exp (w.re * t) := by
+    simp [f, Complex.norm_exp, Complex.mul_re]
+  have hf : Summable (fun w ↦ ‖f w‖) := by
+    refine (ha.mul_right (Real.exp (γ * t))).of_nonneg_of_le
+      (fun _ ↦ norm_nonneg _) fun w ↦ ?_
+    rw [hnorm]
+    by_cases hw : a w = 0
+    · simp [hw]
+      positivity
+    · exact mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr
+        (mul_le_mul_of_nonneg_right
+          (rightAnnularHeckeCoefficient_re_mem χ 0 γ H w hw).2.le ht)) (norm_nonneg _)
+  let l (w : ℂ) := if w.re ≤ β then f w else 0
+  have hle (w : ℂ) : ‖l w‖ ≤ ‖a w‖ * Real.exp (β * t) := by
+    by_cases hw : w.re ≤ β
+    · rw [show l w = f w from ite_eq_left hw, hnorm]
+      exact mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr
+        (mul_le_mul_of_nonneg_right hw ht)) (norm_nonneg _)
+    · simp [l, hw]
+      positivity
+  have hl := (ha.mul_right (Real.exp (β * t))).of_nonneg_of_le (fun w ↦ norm_nonneg (l w)) hle
+  have hupper : rightAnnularHeckeSeries χ β γ H t = ∑' w : ℂ, (f w - l w) := by
+    apply tsum_congr
+    intro w
+    change rightAnnularHeckeCoefficient χ β γ H w * Complex.exp (w * (t : ℂ)) = f w - l w
+    by_cases hw : β < w.re
+    · simp [l, f, a, rightAnnularHeckeCoefficient, rightAnnularMultiplicity, hw,
+        hβ.trans_lt hw, not_le_of_gt hw]
+    · simp [l, rightAnnularHeckeCoefficient, rightAnnularMultiplicity, hw, le_of_not_gt hw]
+  rw [hupper, show rightAnnularHeckeSeries χ 0 γ H t = ∑' w : ℂ, f w from rfl,
+    hf.of_norm.tsum_sub hl.of_norm, sub_sub_cancel]
+  exact (norm_tsum_le_tsum_norm hl).trans (by
+    rw [← tsum_mul_right]
+    exact hl.tsum_le_tsum hle (ha.mul_right _))
+
+private theorem continuous_on_compactCutoff_demodulatedRightAnnularHecke
+    (χ : PontryaginDual C𝔽) (β γ : ℝ) (H : ℂ → ℂ) (K : ℝ)
+    (hHd : ∀ w : ℂ, β < w.re → w.re < γ → ‖H w‖ ≤ K / (1 + |w.im|) ^ 2)
+    (z : ℂ) (hzγ : z.re ≤ γ) {t L : ℝ} (ht : 0 ≤ t) :
+    Continuous (fun h : Icc (0 : ℝ) L ↦ Complex.exp (-z * ((t + h.val : ℝ) : ℂ)) *
+      rightAnnularHeckeSeries χ β γ H (t + h.val)) := by
+  let a := rightAnnularHeckeCoefficient χ β γ H
+  let f (w : ℂ) (h : Icc (0 : ℝ) L) := a w * Complex.exp ((w - z) * ((t + h.val : ℝ) : ℂ))
+  have ha := summable_rightAnnularHeckeCoefficient_norm χ β γ H K hHd
+  have heq (h : Icc (0 : ℝ) L) : Complex.exp (-z * ((t + h.val : ℝ) : ℂ)) *
+      rightAnnularHeckeSeries χ β γ H (t + h.val) = ∑' w : ℂ, f w h := by
+    change Complex.exp _ * (∑' w : ℂ, a w * Complex.exp (w * ((t + h.val : ℝ) : ℂ))) = _
+    rw [← tsum_mul_left]
+    apply tsum_congr
+    intro w
+    dsimp [f]
+    rw [sub_mul, sub_eq_add_neg, Complex.exp_add, neg_mul]
+    ring
+  simp_rw [heq]
+  refine continuous_tsum (fun w ↦ by dsimp [f]; fun_prop)
+    (ha.mul_right (Real.exp ((γ - z.re) * (t + L)))) fun w h ↦ ?_
+  rw [show ‖f w h‖ = ‖a w‖ * Real.exp ((w.re - z.re) * (t + h.val)) by
+    simp [f, Complex.norm_exp, Complex.mul_re, Complex.sub_re]]
+  by_cases hw : a w = 0
+  · simp [hw]
+    positivity
+  · apply mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr _) (norm_nonneg _)
+    calc
+      _ ≤ (γ - z.re) * (t + h.val) := mul_le_mul_of_nonneg_right
+        (sub_le_sub_right (rightAnnularHeckeCoefficient_re_mem χ β γ H w hw).2.le _)
+        (add_nonneg ht h.property.1)
+      _ ≤ _ := mul_le_mul_of_nonneg_left (by linarith [h.property.2]) (sub_nonneg.mpr hzγ)
+
 /-- A compact positive log-window average of the demodulated Hecke annular
 sum extracts the selected divisor multiplicity. The probe has sample one at
 that site and zero samples at any other site at its ordinate. The finite-delay
@@ -15797,6 +15883,54 @@ theorem exists_positiveCutoffAverage_rightAnnularHecke
       ring
     · have han := Function.notMem_support.mp hw
       rw [Set.indicator_of_notMem hw, han, zero_mul, mul_zero]
+
+/-- A comparison with an observed series passes through a compact positive
+cutoff average. The rate only uses the separation from the lower edge. -/
+theorem norm_integral_demodulatedRightAnnularHecke_sub_le
+    (χ : PontryaginDual C𝔽) (β γ : ℝ) (H : ℂ → ℂ) (K : ℝ)
+    (hHd : ∀ w : ℂ, β < w.re → w.re < γ → ‖H w‖ ≤ K / (1 + |w.im|) ^ 2)
+    (z : ℂ) (hzβ : β ≤ z.re) (hzγ : z.re ≤ γ)
+    (G : ℝ → ℂ) (hG : Measurable G) (B : ℝ) (hB : 0 ≤ B)
+    (hclose : ∀ s ≥ 0, ‖rightAnnularHeckeSeries χ β γ H s - G s‖ ≤ B * Real.exp (β * s))
+    {L : ℝ} (μ : ProbabilityMeasure (Icc (0 : ℝ) L)) {t : ℝ} (ht : 0 ≤ t) :
+    ‖(∫ h, Complex.exp (-z * ((t + h.val : ℝ) : ℂ)) *
+        rightAnnularHeckeSeries χ β γ H (t + h.val) ∂μ.toMeasure) -
+      (∫ h, Complex.exp (-z * ((t + h.val : ℝ) : ℂ)) * G (t + h.val) ∂μ.toMeasure)‖ ≤
+      B * Real.exp (-(z.re - β) * t) := by
+  let E := Icc (0 : ℝ) L
+  let p (h : E) := Complex.exp (-z * ((t + h.val : ℝ) : ℂ))
+  let R (h : E) := p h * rightAnnularHeckeSeries χ β γ H (t + h.val)
+  let S (h : E) := p h * G (t + h.val)
+  let d := B * Real.exp (-(z.re - β) * t)
+  have hR : Continuous R :=
+    continuous_on_compactCutoff_demodulatedRightAnnularHecke χ β γ H K hHd z hzγ ht
+  have hS : Measurable S :=
+    (show Measurable p by dsimp [p]; fun_prop).mul (hG.comp (by fun_prop))
+  have hd (h : E) : ‖R h - S h‖ ≤ d := by
+    change ‖p h * _ - p h * _‖ ≤ _
+    rw [← mul_sub, norm_mul]
+    have hp : ‖p h‖ = Real.exp (-z.re * (t + h.val)) := by
+      simp [p, Complex.norm_exp, Complex.mul_re]
+    rw [hp]
+    calc
+      _ ≤ Real.exp (-z.re * (t + h.val)) * (B * Real.exp (β * (t + h.val))) :=
+        mul_le_mul_of_nonneg_left (hclose _ (add_nonneg ht h.property.1)) (Real.exp_pos _).le
+      _ = B * Real.exp ((β - z.re) * (t + h.val)) := by
+        rw [mul_left_comm, ← Real.exp_add]
+        congr 2
+        ring
+      _ ≤ d := mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr (by
+        rw [neg_sub]
+        exact mul_le_mul_of_nonpos_left (le_add_of_nonneg_right h.property.1) (sub_nonpos.mpr hzβ))) hB
+  have hRi : Integrable R μ.toMeasure :=
+    hR.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
+  have hdiff : Integrable (fun h ↦ R h - S h) μ.toMeasure := (integrable_const d).mono'
+    (hR.measurable.sub hS).aestronglyMeasurable (ae_of_all _ hd)
+  have hSi : Integrable S μ.toMeasure := hRi.sub hdiff |>.congr (ae_of_all _ fun h ↦ by simp)
+  change ‖(∫ h, R h ∂μ.toMeasure) - ∫ h, S h ∂μ.toMeasure‖ ≤ d
+  rw [← integral_sub hRi hSi]
+  simpa [MeasureTheory.measureReal_def] using
+    (norm_integral_le_of_norm_le_const (μ := μ.toMeasure) (ae_of_all _ hd))
 
 /-- For a real probe with positive Mellin values on the real annulus and
 inverse-square height decay, the observed Abel bound excludes every visible
@@ -18602,8 +18736,9 @@ private theorem annularRemainder_algebra {Q A R L P₀ P₁ : ℂ}
 
 set_option maxHeartbeats 900000 in
 /-- Clearing the positive principal pole makes the forward prime observation of a
-translated profile fit the centered right annulus with uniformly bounded error. -/
-theorem heckeExplicitFormula_shiftedRightAnnular_fits
+translated profile fit the centered right annulus in complex norm with uniformly
+bounded error. -/
+theorem heckeExplicitFormula_shiftedRightAnnular_complex_fits
     (τ : ℝ≥0ˣ →ₜ* C) (hτ : RightInverse τ (ideleClassNorm F))
     (χ : U) (hχ : ∀ r : ℝ≥0ˣ, χ (τ r) = 1)
     (W : 𝓢(ℝ, ℂ)) {δ M K : ℝ} (hδ : 0 < δ)
@@ -18614,8 +18749,8 @@ theorem heckeExplicitFormula_shiftedRightAnnular_fits
       ‖H w‖ ≤ K / (1 + |w.im|) ^ 2)
     (Q : ℝ → ℂ) (hQ : ∀ t ≥ 0, Q t = ∑' j, fitPrimeTerm(χ, (fun x ↦ W (x - t))) j) :
     ∃ B : ℝ, ∀ t ≥ 0,
-      |(UpperGaussianAbel.rightAnnularHeckeSeries χ 0 1 H t).re -
-        (Q t - if χ = 1 then H (1 / 2) * Complex.exp ((1 / 2 : ℂ) * (t : ℂ)) else 0).re| ≤ B := by
+      ‖UpperGaussianAbel.rightAnnularHeckeSeries χ 0 1 H t -
+        (Q t - if χ = 1 then H (1 / 2) * Complex.exp ((1 / 2 : ℂ) * (t : ℂ)) else 0)‖ ≤ B := by
   let D := MeromorphicOn.divisor (explicitFormulaCompletedHeckeL χ) univ
   let B₀ := K * ∑' z : ℂ, max (D z : ℝ) 0 / (1 + |z.im|) ^ 2
   let B₁ := (Fintype.card (InfinitePlace F) : ℝ) * (2 * M / (1 - Real.exp (-δ)))
@@ -18678,14 +18813,99 @@ theorem heckeExplicitFormula_shiftedRightAnnular_fits
   have hV : V 1 = H (1 / 2) * Complex.exp ((1 / 2 : ℂ) * (t : ℂ)) := by
     dsimp [V]
     rw [show (1 - 1 / 2 : ℂ) = 1 / 2 by norm_num]
-  rw [← hV, ← Complex.sub_re]
-  change |(R - (Q t - if χ = 1 then V 1 else 0)).re| ≤ _
+  rw [← hV]
+  change ‖R - (Q t - if χ = 1 then V 1 else 0)‖ ≤ _
   rw [hbalance]
   calc
-    _ ≤ ‖(∑' z : ℂ, L z) - (if χ = 1 then V 0 else 0) - A‖ := Complex.abs_re_le_norm _
     _ ≤ ‖∑' z : ℂ, L z‖ + ‖if χ = 1 then V 0 else 0‖ + ‖A‖ :=
       (norm_sub_le _ _).trans (add_le_add (norm_sub_le _ _) le_rfl)
     _ ≤ _ := add_le_add (add_le_add hleft'.2 hpole) hArch
+
+/-- Clearing the positive principal pole makes the forward prime observation of a
+translated profile fit the centered right annulus with uniformly bounded error. -/
+theorem heckeExplicitFormula_shiftedRightAnnular_fits
+    (τ : ℝ≥0ˣ →ₜ* C) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U) (hχ : ∀ r : ℝ≥0ˣ, χ (τ r) = 1)
+    (W : 𝓢(ℝ, ℂ)) {δ M K : ℝ} (hδ : 0 < δ)
+    (hWzero : ∀ x ≤ δ, W x = 0) (hWbound : ∀ x, ‖W x‖ ≤ M)
+    (hDecay : ∀ t ≥ 0, ExponentialDecay (W.compSubConstCLM ℂ t))
+    (H : ℂ → ℂ) (hH : ∀ z, H z = mellin (fun x ↦ W (Real.log x)) z)
+    (hHbound : ∀ w : ℂ, w.re ∈ Icc (-1 / 2 : ℝ) 0 →
+      ‖H w‖ ≤ K / (1 + |w.im|) ^ 2)
+    (Q : ℝ → ℂ) (hQ : ∀ t ≥ 0, Q t = ∑' j, fitPrimeTerm(χ, (fun x ↦ W (x - t))) j) :
+    ∃ B : ℝ, ∀ t ≥ 0,
+      |(UpperGaussianAbel.rightAnnularHeckeSeries χ 0 1 H t).re -
+        (Q t - if χ = 1 then H (1 / 2) * Complex.exp ((1 / 2 : ℂ) * (t : ℂ)) else 0).re| ≤ B := by
+  obtain ⟨B, hB⟩ := heckeExplicitFormula_shiftedRightAnnular_complex_fits τ hτ χ hχ W
+    hδ hWzero hWbound hDecay H hH hHbound Q hQ
+  exact ⟨B, fun t ht ↦ by rw [← Complex.sub_re]; exact (Complex.abs_re_le_norm _).trans (hB t ht)⟩
+
+/-- For a normalized Hecke type, the positive compact average of the actual
+forward prime-power pairing, with the principal pole removed, approaches the
+negative multiplicity at the selected centered zero. The rate reflects the
+separation from the lower edge of the isolated annulus. -/
+theorem exists_positiveCutoffAverage_forwardHeckePrimePairing
+    (τ : ℝ≥0ˣ →ₜ* C) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U) (hχ : ∀ r : ℝ≥0ˣ, χ (τ r) = 1)
+    (W : 𝓢(ℝ, ℂ)) {δ M K : ℝ} (hδ : 0 < δ)
+    (hWzero : ∀ x ≤ δ, W x = 0) (hWbound : ∀ x, ‖W x‖ ≤ M)
+    (hDecay : ∀ t ≥ 0, ExponentialDecay (W.compSubConstCLM ℂ t))
+    (H : ℂ → ℂ) (hH : ∀ z, H z = mellin (fun x ↦ W (Real.log x)) z)
+    (hHbound : ∀ w : ℂ, w.re ∈ Icc (-1 / 2 : ℝ) 0 → ‖H w‖ ≤ K / (1 + |w.im|) ^ 2)
+    (hHd : ∀ w : ℂ, 0 < w.re → w.re < 1 → ‖H w‖ ≤ K / (1 + |w.im|) ^ 2)
+    (Q : ℝ → ℂ) (hQm : Measurable Q)
+    (hQ : ∀ t ≥ 0, Q t = ∑' j, fitPrimeTerm(χ, (fun x ↦ W (x - t))) j)
+    {β : ℝ} (hβ : 0 ≤ β) (z : ℂ) (hzβ : β < z.re) (hz1 : z.re < 1) (hHz : H z = 1)
+    (hzero : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)))
+    (hsame : ∀ w : ℂ, β < w.re → w.re < 1 →
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (w + (1 / 2 : ℂ)) →
+      w.im = z.im → w ≠ z → H w = 0)
+    {L : ℝ}
+    (hL : ∀ I : Finset {w : ℂ // (β < w.re ∧ w.re < 1) ∧
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (w + (1 / 2 : ℂ)) ∧
+      w.im ≠ z.im}, ∑ w ∈ I, Real.pi / |w.val.im - z.im| ≤ L) :
+    ∃ (μ : ProbabilityMeasure (Icc (0 : ℝ) L)) (B : ℝ), 0 ≤ B ∧ ∀ t ≥ 0,
+      ‖(∫ h, Complex.exp (-z * ((t + h.val : ℝ) : ℂ)) *
+        (Q (t + h.val) - if χ = 1 then
+          H (1 / 2) * Complex.exp ((1 / 2 : ℂ) * ((t + h.val : ℝ) : ℂ)) else 0) ∂μ.toMeasure) +
+        (MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)) : ℂ)‖ ≤
+          B * Real.exp (-(z.re - β) * t) := by
+  let G (s : ℝ) := Q s - if χ = 1 then H (1 / 2) * Complex.exp ((1 / 2 : ℂ) * (s : ℂ)) else 0
+  have hG : Measurable G := by
+    by_cases hc : χ = 1
+    · have hp : Measurable (fun s : ℝ ↦ H (1 / 2) * Complex.exp ((1 / 2 : ℂ) * (s : ℂ))) :=
+        by fun_prop
+      have hG' : G = Q - (fun s : ℝ ↦ H (1 / 2) * Complex.exp ((1 / 2 : ℂ) * (s : ℂ))) := by
+        funext s
+        simp [G, hc]
+      rw [hG']
+      exact hQm.sub hp
+    · simpa only [G, hc, ite_false, sub_zero] using hQm
+  obtain ⟨A, hA⟩ := heckeExplicitFormula_shiftedRightAnnular_complex_fits τ hτ χ hχ W
+    hδ hWzero hWbound hDecay H hH hHbound Q hQ
+  have hA0 : 0 ≤ A := (norm_nonneg _).trans (hA 0 le_rfl)
+  obtain ⟨C₀, hC₀, hC⟩ :=
+    UpperGaussianAbel.norm_rightAnnularHeckeSeries_sub_narrow_le χ (γ := 1) hβ H K hHd
+  have hclose (s : ℝ) (hs : 0 ≤ s) :
+      ‖UpperGaussianAbel.rightAnnularHeckeSeries χ β 1 H s - G s‖ ≤
+        (C₀ + A) * Real.exp (β * s) := by
+    calc
+      _ ≤ ‖UpperGaussianAbel.rightAnnularHeckeSeries χ β 1 H s -
+            UpperGaussianAbel.rightAnnularHeckeSeries χ 0 1 H s‖ +
+          ‖UpperGaussianAbel.rightAnnularHeckeSeries χ 0 1 H s - G s‖ := norm_sub_le_norm_sub_add_norm_sub ..
+      _ ≤ C₀ * Real.exp (β * s) + A := add_le_add (by rw [norm_sub_rev]; exact hC s hs) (hA s hs)
+      _ ≤ _ := by
+        rw [add_mul]
+        exact add_le_add le_rfl (le_mul_of_one_le_right hA0 (Real.one_le_exp (mul_nonneg hβ hs)))
+  have hHd' (w : ℂ) (hw : β < w.re) := hHd w (hβ.trans_lt hw)
+  obtain ⟨μ, hμ⟩ := UpperGaussianAbel.exists_positiveCutoffAverage_rightAnnularHecke χ β 1 H K
+    hHd' z hzβ hz1 hHz hzero hsame hL
+  refine ⟨μ, C₀ + A, add_nonneg hC₀ hA0, fun t ht ↦ ?_⟩
+  have hb := UpperGaussianAbel.norm_integral_demodulatedRightAnnularHecke_sub_le χ β 1 H K
+    hHd' z hzβ.le hz1.le G hG (C₀ + A) (add_nonneg hC₀ hA0) hclose μ ht
+  rw [hμ t ht, norm_sub_rev, sub_neg_eq_add] at hb
+  exact hb
+
 
 end
 
