@@ -5303,6 +5303,125 @@ theorem ofReal_mul_lintegral_exp_neg_mul_le_of_prefix
 
 end PositiveAbelPrefix
 
+section ForwardAbel
+
+open scoped ENNReal
+
+/-- A nonnegative forward shift on the positive half-line costs only its
+exponential weight. The translated integration interval stays in the half-line. -/
+theorem lintegral_exp_neg_mul_forwardShift_Ioi_le
+    (f : ℝ → ℝ≥0∞) (hf : Measurable f) (s d : ℝ) (hd : 0 ≤ d) :
+    (∫⁻ t in Ioi (0 : ℝ), ENNReal.ofReal (Real.exp (-s * t)) * f (t + d)) ≤
+      ENNReal.ofReal (Real.exp (s * d)) *
+        ∫⁻ t in Ioi (0 : ℝ), ENNReal.ofReal (Real.exp (-s * t)) * f t := by
+  let w (t : ℝ) := ENNReal.ofReal (Real.exp (-s * t)) * f t
+  have hw : Measurable w := (by fun_prop : Measurable (fun t : ℝ ↦
+    ENNReal.ofReal (Real.exp (-s * t)))).mul hf
+  let shift (t : ℝ) := t + d
+  have hpreimage : shift ⁻¹' Ioi d = Ioi (0 : ℝ) := by
+    ext t
+    simp [shift]
+  have hpreserving : MeasurePreserving shift volume volume :=
+    measurePreserving_add_right volume d
+  have hrestrict := hpreserving.restrict_preimage (s := Ioi d) measurableSet_Ioi
+  rw [hpreimage] at hrestrict
+  have hsplit (t : ℝ) : ENNReal.ofReal (Real.exp (-s * t)) * f (t + d) =
+      ENNReal.ofReal (Real.exp (s * d)) * w (shift t) := by
+    dsimp [w, shift]
+    rw [← mul_assoc, ← ENNReal.ofReal_mul (Real.exp_nonneg _), ← Real.exp_add]
+    rw [show s * d + -s * (t + d) = -s * t by ring]
+  simp_rw [hsplit]
+  have hcomp : Measurable (fun t ↦ w (shift t)) := hw.comp hpreserving.measurable
+  have hpush : (∫⁻ t in Ioi (0 : ℝ), w (shift t)) = ∫⁻ t in Ioi d, w t :=
+    hrestrict.lintegral_comp hw
+  rw [lintegral_const_mul _ hcomp, hpush]
+  exact mul_le_mul' le_rfl
+    (lintegral_mono' (Measure.restrict_mono_set _ (Ioi_subset_Ioi hd)) le_rfl)
+
+/-- Averaging forward shifts against a positive measure costs only its
+exponential moment in the Abel integral. -/
+theorem lintegral_exp_neg_mul_forwardAverage_Ioi_le
+    (ν : Measure ℝ) [SFinite ν] (hν : ∀ᵐ d ∂ν, 0 ≤ d)
+    (f : ℝ → ℝ≥0∞) (hf : Measurable f) (s : ℝ) :
+    (∫⁻ t in Ioi (0 : ℝ), ENNReal.ofReal (Real.exp (-s * t)) *
+        ∫⁻ d, f (t + d) ∂ν) ≤
+      (∫⁻ d, ENNReal.ofReal (Real.exp (s * d)) ∂ν) *
+        ∫⁻ t in Ioi (0 : ℝ), ENNReal.ofReal (Real.exp (-s * t)) * f t := by
+  let μ : Measure ℝ := volume.restrict (Ioi 0)
+  let w (t : ℝ) := ENNReal.ofReal (Real.exp (-s * t))
+  have hw : Measurable w := by unfold w; fun_prop
+  have hprod : Measurable (fun p : ℝ × ℝ ↦ w p.1 * f (p.1 + p.2)) :=
+    (hw.comp measurable_fst).mul (hf.comp (by fun_prop))
+  change (∫⁻ t, w t * ∫⁻ d, f (t + d) ∂ν ∂μ) ≤ _
+  calc
+    _ = ∫⁻ t, ∫⁻ d, w t * f (t+d) ∂ν ∂μ := by
+      apply lintegral_congr
+      intro t
+      have hcomp : Measurable (fun d ↦ f (t + d)) := hf.comp (by fun_prop)
+      exact (lintegral_const_mul _ hcomp).symm
+    _ = ∫⁻ d, ∫⁻ t, w t * f (t+d) ∂μ ∂ν :=
+      lintegral_lintegral_swap hprod.aemeasurable
+    _ ≤ ∫⁻ d, ENNReal.ofReal (Real.exp (s*d)) * ∫⁻ t, w t * f t ∂μ ∂ν := by
+      apply lintegral_mono_ae
+      filter_upwards [hν] with d hd
+      exact lintegral_exp_neg_mul_forwardShift_Ioi_le f hf s d hd
+    _ = _ := by rw [lintegral_mul_const _ (by fun_prop)]
+
+/-- A positive average is dominated on its negative side by the average of
+the input negative parts. -/
+theorem ofReal_negativePart_integral_le_lintegral (ν : Measure ℝ)
+    (f : ℝ → ℝ) (hf : Integrable f ν) :
+    ENNReal.ofReal (max (-(∫ x, f x ∂ν)) 0) ≤
+      ∫⁻ x, ENNReal.ofReal (max (-f x) 0) ∂ν := by
+  let fneg (x : ℝ) := max (-f x) 0
+  have hp : Integrable fneg ν := hf.neg.sup (integrable_zero ℝ ℝ ν)
+  have hpos (x : ℝ) : 0 ≤ fneg x := le_max_right _ _
+  rw [← ofReal_integral_eq_lintegral_ofReal hp (ae_of_all _ hpos)]
+  apply ENNReal.ofReal_le_ofReal
+  apply max_le _ (integral_nonneg hpos)
+  rw [← integral_neg]
+  exact integral_mono hf.neg hp (fun _ ↦ le_max_left _ _)
+
+/-- A forward positive majorant transfers the negative-part Abel integral,
+including integrability at the receiving end. -/
+theorem integrableOn_and_integral_negativeAbel_le_of_forward_majorant
+    (ν : Measure ℝ) [SFinite ν] (hν : ∀ᵐ d ∂ν, 0 ≤ d)
+    (f g : ℝ → ℝ) (hf : Measurable f) (hg : Measurable g)
+    (s K : ℝ) (hK : 0 ≤ K)
+    (hweight : (∫⁻ d, ENNReal.ofReal (Real.exp (s*d)) ∂ν) ≤ ENNReal.ofReal K)
+    (hdom : ∀ t > 0, ENNReal.ofReal (max (-g t) 0) ≤
+      ∫⁻ d, ENNReal.ofReal (max (-f (t+d)) 0) ∂ν)
+    (hfi : IntegrableOn (fun t ↦ Real.exp (-s*t) * max (-f t) 0) (Ioi 0)) :
+    IntegrableOn (fun t ↦ Real.exp (-s*t) * max (-g t) 0) (Ioi 0) ∧
+      (∫ t in Ioi (0 : ℝ), Real.exp (-s*t) * max (-g t) 0) ≤
+        K * ∫ t in Ioi (0 : ℝ), Real.exp (-s*t) * max (-f t) 0 := by
+  let F (t : ℝ) := Real.exp (-s*t) * max (-f t) 0
+  let G (t : ℝ) := Real.exp (-s*t) * max (-g t) 0
+  have hF (t : ℝ) : 0 ≤ F t := mul_nonneg (Real.exp_nonneg _) (le_max_right ..)
+  have hG (t : ℝ) : 0 ≤ G t := mul_nonneg (Real.exp_nonneg _) (le_max_right ..)
+  have hmajor : (∫⁻ t in Ioi (0 : ℝ), ENNReal.ofReal (G t)) ≤
+      ENNReal.ofReal K * ∫⁻ t in Ioi (0 : ℝ), ENNReal.ofReal (F t) := by
+    simp only [F, G, ENNReal.ofReal_mul (Real.exp_nonneg _)]
+    calc
+      _ ≤ ∫⁻ t in Ioi (0 : ℝ), ENNReal.ofReal (Real.exp (-s*t)) *
+          ∫⁻ d, ENNReal.ofReal (max (-f (t+d)) 0) ∂ν := by
+        apply lintegral_mono_ae
+        exact ae_restrict_of_forall_mem measurableSet_Ioi
+          (fun t ht ↦ mul_le_mul' le_rfl (hdom t ht))
+      _ ≤ _ := (lintegral_exp_neg_mul_forwardAverage_Ioi_le ν hν
+        (fun t ↦ ENNReal.ofReal (max (-f t) 0)) (by fun_prop) s).trans
+          (mul_le_mul' hweight le_rfl)
+  rw [← ofReal_integral_eq_lintegral_ofReal hfi (ae_of_all _ hF),
+    ← ENNReal.ofReal_mul hK] at hmajor
+  have hGi : IntegrableOn G (Ioi 0) :=
+    (lintegral_ofReal_ne_top_iff_integrable (by dsimp [G]; fun_prop)
+      (ae_of_all _ hG)).mp (ne_top_of_le_ne_top ENNReal.ofReal_ne_top hmajor)
+  refine ⟨hGi, ?_⟩
+  rw [← ofReal_integral_eq_lintegral_ofReal hGi (ae_of_all _ hG)] at hmajor
+  exact (ENNReal.ofReal_le_ofReal_iff (mul_nonneg hK (integral_nonneg hF))).mp hmajor
+
+end ForwardAbel
+
 section CausalPrefixNorm
 
 open scoped ENNReal
@@ -15338,6 +15457,97 @@ theorem traceFormula_exteriorZeros_of_normalized_right_bound
   exact (not_lt_of_ge hbound) (abs_lt.mpr ⟨by linarith, hr χ hχ z hz⟩)
 
 end NormalizedRightExterior
+
+section ForwardBandAbel
+
+open Filter Function
+open scoped ENNReal Topology
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+local notation "m𝔽" => (continuousIdeleClassNorm F : C𝔽 →ₜ* ℝ≥0ˣ)
+local notation "μ𝔽" => ideleClassTamagawaMeasure F
+
+/-- A signed Abel estimate on a sharp band suffices for the closed exterior
+cancellation of Theorem 12.5.1.1, pp. 519–520, once positive forward smoothing
+fits the annular explicit formula. The observation can be fixed for a Hecke
+type while the seeing Mellin probe depends on the candidate zero. -/
+theorem traceFormula_exteriorZeros_of_forwardBandAbel
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α) (D : PontryaginDual C𝔽 → ℝ → ℝ)
+    (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (he0 : Tendsto e atTop (𝓝 0))
+    (hband : ∀ χ : PontryaginDual C𝔽, (∀ t, χ (τ t) = 1) →
+      Measurable (D χ) ∧
+      (∀ n, IntegrableOn
+        (fun t ↦ Real.exp (-(α + e n) * t) * max (-(D χ t)) 0) (Ioi 0)) ∧
+      Tendsto (fun n ↦ e n * ∫ t in Ioi (0 : ℝ),
+        Real.exp (-(α + e n) * t) * max (-(D χ t)) 0) atTop (𝓝 0))
+    (hfit : ∀ χ : PontryaginDual C𝔽, (∀ t, χ (τ t) = 1) → ∀ w : ℂ,
+      α ≤ w.re → w.re < 1 →
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (w + (1 / 2 : ℂ)) →
+      ∃ (H : ℂ → ℂ) (g : ℝ → ℝ) (ν : Measure ℝ) (A C K : ℝ),
+        (∀ z, H (star z) = star (H z)) ∧
+        (∀ x : ℝ, 0 < x → x < 1 → 0 < (H x).re) ∧
+        (∀ z : ℂ, 0 < z.re → z.re < 1 → ‖H z‖ ≤ A / (1 + |z.im|) ^ 2) ∧
+        H w ≠ 0 ∧ Measurable g ∧
+        (∀ t ∈ Ioi (0 : ℝ), |(UpperGaussianAbel.rightAnnularHeckeSeries χ 0 1 H t).re - g t| ≤ C) ∧
+        IsFiniteMeasure ν ∧ (∀ᵐ d ∂ν, 0 ≤ d) ∧
+        (∀ t > 0, Integrable (fun d ↦ D χ (t + d)) ν) ∧
+        (∀ t > 0, g t = ∫ d, D χ (t + d) ∂ν) ∧
+        0 ≤ K ∧
+        (∀ n, (∫⁻ d, ENNReal.ofReal (Real.exp ((α + e n) * d)) ∂ν) ≤ ENNReal.ofReal K)) :
+    let Z := {z : {χ : PontryaginDual C𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.1.val) univ z.2 ∧
+        α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.val.1.val) univ z.val.2 : ℂ) *
+        modulatedFourierMellin m𝔽 univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ μ𝔽 φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ
+  intro χ hχ z hz
+  by_contra! hright
+  let w := z - (1 / 2 : ℂ)
+  have hwz : w + (1 / 2 : ℂ) = z := sub_add_cancel _ _
+  have hwre : w.re = z.re - 1 / 2 := by simp [w, Complex.sub_re]
+  have hwα : α ≤ w.re := hwre.symm ▸ hright
+  have hz1 : z.re ≤ 1 := (explicitFormulaCompletedHeckeL_zero_re_mem χ hz).2
+  have hw1 : w.re < 1 := by rw [hwre]; linarith
+  have hwzero : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (w + (1 / 2 : ℂ)) :=
+    hwz.symm ▸ hz
+  obtain ⟨hD, hDi, hDlim⟩ := hband χ hχ
+  obtain ⟨H, g, ν, A, C, K, hHc, hHp, hHd, hH, hg, hclose, hfin, hν, hgi, havg, hK, hweight⟩ :=
+    hfit χ hχ w hwα hw1 hwzero
+  let _ : IsFiniteMeasure ν := hfin
+  have hdom (t : ℝ) (ht : 0 < t) :
+      ENNReal.ofReal (max (-g t) 0) ≤
+        ∫⁻ d, ENNReal.ofReal (max (-(D χ (t + d))) 0) ∂ν := by
+    rw [havg t ht]
+    exact ofReal_negativePart_integral_le_lintegral ν _ (hgi t ht)
+  have htrans (n : ℕ) :=
+    integrableOn_and_integral_negativeAbel_le_of_forward_majorant ν hν (D χ) g
+      hD hg (α + e n) K hK (hweight n) hdom (hDi n)
+  have hlim : Tendsto (fun n ↦ e n * ∫ t in Ioi (0 : ℝ),
+      Real.exp (-(α + e n) * t) * max (-g t) 0) atTop (𝓝 0) := by
+    refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds
+      (by simpa only [mul_zero] using hDlim.const_mul K) (fun n ↦ ?_) (fun n ↦ ?_)
+    · exact mul_nonneg (he n).le (integral_nonneg (fun _ ↦ by positivity))
+    · calc
+        _ ≤ e n * (K * ∫ t in Ioi (0 : ℝ),
+            Real.exp (-(α + e n) * t) * max (-(D χ t)) 0) :=
+          mul_le_mul_of_nonneg_left (htrans n).2 (he n).le
+        _ = _ := mul_left_comm _ _ _
+  exact (not_lt_of_ge hwα) (UpperGaussianAbel.re_lt_of_observedNegativeAbelAt_rightAnnularHecke
+    χ 0 α 1 H hHc hHp A hHd g hg C hα (by simpa using hclose) e he he0
+    (fun n ↦ (htrans n).1) hlim w (hα.trans_le hwα) hw1 hwzero hH)
+
+end ForwardBandAbel
 
 section AsymmetricStripRecentering
 
