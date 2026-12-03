@@ -19281,3 +19281,45 @@ theorem norm_truncatedGaussianMultiplier_le (N : ℕ) (z : ℂ) :
       _ = _ := by rw [mul_left_comm, ← Real.exp_add, neg_add_eq_sub]
 
 end RiemannMasullo.Isolated
+
+namespace RiemannMasullo.Isolated
+
+/-- Two complex values to the left of the imaginary axis and straddling the
+real axis can be combined with the unit to cancel a mode. The weight at
+the unit is positive and has an explicit lower bound. -/
+theorem exists_three_tap_zero_of_left_with_mass {u v : ℂ} {r : ℝ}
+    (hr : 0 < r) (huRe : u.re ≤ -r) (hvRe : v.re ≤ -r) (huIm : 0 ≤ u.im) (hvIm : v.im < 0) :
+    ∃ a b c : ℝ, 0 < a ∧ 0 ≤ b ∧ 0 ≤ c ∧ a + b + c = 1 ∧ r / (1 + r) ≤ a ∧
+      (a : ℂ) + (b : ℂ) * u + (c : ℂ) * v = 0 := by
+  let b := -v.im
+  let c := u.im
+  let a := -(b * u.re + c * v.re)
+  let d := a + b + c
+  have hb : 0 < b := neg_pos.mpr hvIm
+  have hc : 0 ≤ c := huIm
+  have hrMass : r * (b + c) ≤ a := by
+    have huMul := mul_le_mul_of_nonneg_left huRe hb.le
+    have hvMul := mul_le_mul_of_nonneg_left hvRe hc
+    dsimp only [a]
+    nlinarith only [huMul, hvMul]
+  have ha : 0 < a := (mul_pos hr (add_pos_of_pos_of_nonneg hb hc)).trans_le hrMass
+  have hd : 0 < d := add_pos_of_pos_of_nonneg (add_pos ha hb) hc
+  refine ⟨a / d, b / d, c / d, div_pos ha hd, div_nonneg hb.le hd.le,
+    div_nonneg hc hd.le, ?_, ?_, ?_⟩
+  · rw [← add_div, ← add_div, div_self hd.ne']
+  · rw [div_le_div_iff₀ (by positivity : 0 < 1 + r) hd]
+    dsimp only [d]
+    nlinarith only [hrMass]
+  · apply Complex.ext
+    · simp only [Complex.add_re, Complex.ofReal_re, Complex.mul_re, Complex.ofReal_im,
+        zero_mul, sub_zero, Complex.zero_re]
+      field_simp [hd.ne']
+      dsimp only [a]
+      ring
+    · simp only [Complex.add_im, Complex.ofReal_im, Complex.mul_im, Complex.ofReal_re,
+        zero_mul, add_zero, zero_add, Complex.zero_im]
+      field_simp [hd.ne']
+      dsimp only [b, c]
+      ring
+
+end RiemannMasullo.Isolated
