@@ -33,6 +33,11 @@ The proof is that of `Sec3_RhoGrowth.lean`, with the constants tracked:
   bound on the strip (`exists_norm_finiteLocalEpsilonFactor_chart_le`) is uniform in the twist;
 * Cauchy's estimate on discs of radius `1/8` around the critical line bounds the derivatives.
 
+On the narrower strip `|Re z - 1/2| ≤ δ` the same argument gives `(1 + R + |Im z|)^{2δd}`, hence
+`|∂^k phase(χ)(ξ)| ≤ C (1 + R + |ξ|)^ε` for any `ε > 0`
+(`exists_norm_iteratedDeriv_criticalPhase_le_uniform_rpow`); the row bounds of the projection
+defect need an exponent below `1/2`.
+
 Several private lemmas of `Sec3_RhoGrowth.lean` are repeated here (with the suffix `_u`).
 -/
 
@@ -275,17 +280,18 @@ local notation "phase(" χ ")" => fun ξ : ℝ ↦
 
 /-! ### Gamma quotients of the archimedean Euler factors -/
 
-/-- `T^e ≤ 65^{1/4} (1 + T)^{1/4}` for `T ≥ 1/64` and `|e| ≤ 1/4`. -/
-private theorem rpow_le_one_add_rpow_quarter_u {T e : ℝ} (hT : 1 / 64 ≤ T) (he : |e| ≤ 1 / 4) :
-    T ^ e ≤ 65 ^ (1 / 4 : ℝ) * (1 + T) ^ (1 / 4 : ℝ) := by
+/-- `T^e ≤ 65^{1/4} (1 + T)^δ` for `T ≥ 1/64`, `|e| ≤ δ` and `δ ≤ 1/4`. -/
+private theorem rpow_le_one_add_rpow_of_abs_le_δu {T e δ : ℝ} (hT : 1 / 64 ≤ T) (hδ : δ ≤ 1 / 4)
+    (he : |e| ≤ δ) : T ^ e ≤ 65 ^ (1 / 4 : ℝ) * (1 + T) ^ δ := by
   have hT0 : 0 < T := by linarith
-  have h1T : 1 ≤ (1 + T) ^ (1 / 4 : ℝ) := Real.one_le_rpow (by linarith) (by norm_num)
+  have hδ0 : 0 ≤ δ := (abs_nonneg e).trans he
+  have h1T : 1 ≤ (1 + T) ^ δ := Real.one_le_rpow (by linarith) hδ0
   have h65 : 1 ≤ (65 : ℝ) ^ (1 / 4 : ℝ) := Real.one_le_rpow (by norm_num) (by norm_num)
   have he' := abs_le.mp he
   rcases le_total 0 e with h0 | h0
   · calc T ^ e ≤ (1 + T) ^ e := Real.rpow_le_rpow hT0.le (by linarith) h0
-      _ ≤ (1 + T) ^ (1 / 4 : ℝ) := Real.rpow_le_rpow_of_exponent_le (by linarith) he'.2
-      _ ≤ 65 ^ (1 / 4 : ℝ) * (1 + T) ^ (1 / 4 : ℝ) := le_mul_of_one_le_left (by positivity) h65
+      _ ≤ (1 + T) ^ δ := Real.rpow_le_rpow_of_exponent_le (by linarith) he'.2
+      _ ≤ 65 ^ (1 / 4 : ℝ) * (1 + T) ^ δ := le_mul_of_one_le_left (by positivity) h65
   · calc T ^ e ≤ (1 / 64) ^ e := Real.rpow_le_rpow_of_nonpos (by norm_num) hT h0
       _ = 64 ^ (-e) := by
           rw [one_div, Real.inv_rpow (by norm_num), ← Real.rpow_neg (by norm_num)]
@@ -293,27 +299,31 @@ private theorem rpow_le_one_add_rpow_quarter_u {T e : ℝ} (hT : 1 / 64 ≤ T) (
       _ ≤ 65 ^ (1 / 4 : ℝ) := Real.rpow_le_rpow (by norm_num) (by norm_num) (by norm_num)
       _ ≤ _ := le_mul_of_one_le_right (by positivity) h1T
 
-/-- `(2 W²)^{1/4} ≤ 2 W^{1/2}` for `W ≥ 0`. -/
-private theorem two_mul_sq_rpow_quarter_le_u {W : ℝ} (hW : 0 ≤ W) :
-    (2 * W ^ 2) ^ (1 / 4 : ℝ) ≤ 2 * W ^ (1 / 2 : ℝ) := by
+/-- `(2 W²)^δ ≤ 2 W^{2δ}` for `W ≥ 0` and `0 ≤ δ ≤ 1/4`. -/
+private theorem two_mul_sq_rpow_le_δu {W δ : ℝ} (hW : 0 ≤ W) (hδ : δ ≤ 1 / 4) :
+    (2 * W ^ 2) ^ δ ≤ 2 * W ^ (2 * δ) := by
   rw [Real.mul_rpow (by norm_num) (by positivity), ← Real.rpow_natCast W 2,
     ← Real.rpow_mul hW]
-  norm_num
-  have : (2 : ℝ) ^ (1 / 4 : ℝ) ≤ 2 := by
-    calc (2 : ℝ) ^ (1 / 4 : ℝ) ≤ 2 ^ (1 : ℝ) := Real.rpow_le_rpow_of_exponent_le (by norm_num)
-          (by norm_num)
+  have h2 : (2 : ℝ) ^ δ ≤ 2 := by
+    calc (2 : ℝ) ^ δ ≤ 2 ^ (1 : ℝ) := Real.rpow_le_rpow_of_exponent_le (by norm_num) (by linarith)
       _ = 2 := Real.rpow_one 2
-  exact mul_le_mul_of_nonneg_right this (by positivity)
+  have hc : ((2 : ℕ) : ℝ) * δ = 2 * δ := by norm_num
+  rw [hc]
+  exact mul_le_mul_of_nonneg_right h2 (by positivity)
 
 /-- The quotient of the real gamma factors of a real place, uniformly in the exponent: for
-`1/4 ≤ Re z ≤ 3/4`, `Re t = 0` and a parity `a ≤ 1`,
-`|Γ_ℝ(z + t + a) / Γ_ℝ(1 - z - t + a)| ≤ 4 · 65^{1/4} C₀ (1 + |t| + |Im z|)^{1/2}`. -/
-private theorem norm_Gammaℝ_div_le_u {C₀ : ℝ} (hC₀ : 0 < C₀)
+`|Re z - 1/2| ≤ δ` with `0 ≤ δ ≤ 1/4`, `Re t = 0` and a parity `a ≤ 1`,
+`|Γ_ℝ(z + t + a) / Γ_ℝ(1 - z - t + a)| ≤ 4 · 65^{1/4} C₀ (1 + |t| + |Im z|)^{2δ}`. -/
+private theorem norm_Gammaℝ_div_le_δu {C₀ : ℝ} (hC₀ : 0 < C₀)
     (hΓ : ∀ x x' y : ℝ, 1 / 8 ≤ x → 1 / 8 ≤ x' → |x - x'| ≤ 1 / 2 →
       ‖Complex.Gamma ⟨x, y⟩ / Complex.Gamma ⟨x', y⟩‖ ≤ C₀ * (x' ^ 2 + y ^ 2) ^ ((x - x') / 2))
-    {z t : ℂ} (ht : t.re = 0) {a : ℕ} (ha : a ≤ 1) (h0 : 1 / 4 ≤ z.re) (h1 : z.re ≤ 3 / 4) :
+    {z t : ℂ} (ht : t.re = 0) {a : ℕ} (ha : a ≤ 1) {δ : ℝ} (hδ0 : 0 ≤ δ) (hδ : δ ≤ 1 / 4)
+    (hz : |z.re - 1 / 2| ≤ δ) :
     ‖Complex.Gammaℝ (z + t + a) / Complex.Gammaℝ (1 - z + -t + a)‖ ≤
-      4 * 65 ^ (1 / 4 : ℝ) * C₀ * (1 + ‖t‖ + |z.im|) ^ (1 / 2 : ℝ) := by
+      4 * 65 ^ (1 / 4 : ℝ) * C₀ * (1 + ‖t‖ + |z.im|) ^ (2 * δ) := by
+  obtain ⟨hz1, hz2⟩ := abs_le.mp hz
+  have h0 : 1 / 4 ≤ z.re := by linarith
+  have h1 : z.re ≤ 3 / 4 := by linarith
   have ha' : (a : ℝ) ≤ 1 := by exact_mod_cast ha
   have ha0 : (0 : ℝ) ≤ a := Nat.cast_nonneg a
   set x : ℝ := (z.re + a) / 2 with hx
@@ -347,9 +357,9 @@ private theorem norm_Gammaℝ_div_le_u {C₀ : ℝ} (hC₀ : 0 < C₀)
   have hT : 1 / 64 ≤ x' ^ 2 + Y ^ 2 := by
     have : 1 / 8 ≤ x' := by rw [hx']; linarith
     nlinarith [sq_nonneg Y]
-  have he : |(x - x') / 2| ≤ 1 / 4 := by
+  have he : |(x - x') / 2| ≤ δ := by
     rw [hx, hx', abs_le]; constructor <;> linarith
-  have hq := rpow_le_one_add_rpow_quarter_u hT he
+  have hq := rpow_le_one_add_rpow_of_abs_le_δu hT hδ he
   set W : ℝ := 1 + ‖t‖ + |z.im| with hW
   have hW0 : 0 ≤ W := by positivity
   have htim : |t.im| ≤ ‖t‖ := Complex.abs_im_le_norm t
@@ -366,25 +376,29 @@ private theorem norm_Gammaℝ_div_le_u {C₀ : ℝ} (hC₀ : 0 < C₀)
   have hU : 1 + (x' ^ 2 + Y ^ 2) ≤ 2 * W ^ 2 := by
     rw [hW]
     nlinarith [norm_nonneg t, abs_nonneg z.im]
-  have hU' : (1 + (x' ^ 2 + Y ^ 2)) ^ (1 / 4 : ℝ) ≤ 2 * W ^ (1 / 2 : ℝ) :=
-    (Real.rpow_le_rpow (by positivity) hU (by norm_num)).trans (two_mul_sq_rpow_quarter_le_u hW0)
+  have hU' : (1 + (x' ^ 2 + Y ^ 2)) ^ δ ≤ 2 * W ^ (2 * δ) :=
+    (Real.rpow_le_rpow (by positivity) hU hδ0).trans (two_mul_sq_rpow_le_δu hW0 hδ)
   rw [norm_div] at hG
   rw [Complex.Gammaℝ_def, Complex.Gammaℝ_def, norm_div, norm_mul, norm_mul, eA, eB,
     mul_div_mul_comm]
-  calc _ ≤ 2 * (C₀ * (65 ^ (1 / 4 : ℝ) * (2 * W ^ (1 / 2 : ℝ)))) := by
+  calc _ ≤ 2 * (C₀ * (65 ^ (1 / 4 : ℝ) * (2 * W ^ (2 * δ)))) := by
         refine mul_le_mul hπ (hG.trans (mul_le_mul_of_nonneg_left (hq.trans
           (mul_le_mul_of_nonneg_left hU' (by positivity))) hC₀.le)) (by positivity) (by norm_num)
     _ = _ := by ring
 
 /-- The quotient of the complex gamma factors of a complex place, uniformly in the exponent and
-the weight: for `1/4 ≤ Re z ≤ 3/4`, `Re t = 0` and every `n`,
-`|Γ_ℂ(z + t + n/2) / Γ_ℂ(1 - z - t + n/2)| ≤ 6 · 65^{1/4} C₀ (1 + |t| + n + |Im z|)^{1/2}`. -/
-private theorem norm_Gammaℂ_div_le_u {C₀ : ℝ} (hC₀ : 0 < C₀)
+the weight: for `|Re z - 1/2| ≤ δ` with `0 ≤ δ ≤ 1/4`, `Re t = 0` and every `n`,
+`|Γ_ℂ(z + t + n/2) / Γ_ℂ(1 - z - t + n/2)| ≤ 6 · 65^{1/4} C₀ (1 + |t| + n + |Im z|)^{2δ}`. -/
+private theorem norm_Gammaℂ_div_le_δu {C₀ : ℝ} (hC₀ : 0 < C₀)
     (hΓ : ∀ x x' y : ℝ, 1 / 8 ≤ x → 1 / 8 ≤ x' → |x - x'| ≤ 1 / 2 →
       ‖Complex.Gamma ⟨x, y⟩ / Complex.Gamma ⟨x', y⟩‖ ≤ C₀ * (x' ^ 2 + y ^ 2) ^ ((x - x') / 2))
-    {z t : ℂ} (ht : t.re = 0) (n : ℕ) (h0 : 1 / 4 ≤ z.re) (h1 : z.re ≤ 3 / 4) :
+    {z t : ℂ} (ht : t.re = 0) (n : ℕ) {δ : ℝ} (hδ0 : 0 ≤ δ) (hδ : δ ≤ 1 / 4)
+    (hz : |z.re - 1 / 2| ≤ δ) :
     ‖(Complex.Gammaℂ (z + t + n / 2) / 2) / (Complex.Gammaℂ (1 - z + -t + n / 2) / 2)‖ ≤
-      6 * 65 ^ (1 / 4 : ℝ) * C₀ * (1 + ‖t‖ + n + |z.im|) ^ (1 / 2 : ℝ) := by
+      6 * 65 ^ (1 / 4 : ℝ) * C₀ * (1 + ‖t‖ + n + |z.im|) ^ (2 * δ) := by
+  obtain ⟨hz1, hz2⟩ := abs_le.mp hz
+  have h0 : 1 / 4 ≤ z.re := by linarith
+  have h1 : z.re ≤ 3 / 4 := by linarith
   have hn0 : (0 : ℝ) ≤ n := Nat.cast_nonneg n
   set x : ℝ := z.re + n / 2 with hx
   set x' : ℝ := 1 - z.re + n / 2 with hx'
@@ -418,9 +432,9 @@ private theorem norm_Gammaℂ_div_le_u {C₀ : ℝ} (hC₀ : 0 < C₀)
   have hT : 1 / 64 ≤ x' ^ 2 + Y ^ 2 := by
     have : 1 / 8 ≤ x' := by rw [hx']; linarith
     nlinarith [sq_nonneg Y]
-  have he : |(x - x') / 2| ≤ 1 / 4 := by
+  have he : |(x - x') / 2| ≤ δ := by
     rw [hx, hx', abs_le]; constructor <;> linarith
-  have hq := rpow_le_one_add_rpow_quarter_u hT he
+  have hq := rpow_le_one_add_rpow_of_abs_le_δu hT hδ he
   set W : ℝ := 1 + ‖t‖ + n + |z.im| with hW
   have hW0 : 0 ≤ W := by positivity
   have htim : |t.im| ≤ ‖t‖ := Complex.abs_im_le_norm t
@@ -436,15 +450,15 @@ private theorem norm_Gammaℂ_div_le_u {C₀ : ℝ} (hC₀ : 0 < C₀)
   have hU : 1 + (x' ^ 2 + Y ^ 2) ≤ 2 * W ^ 2 := by
     rw [hW]
     nlinarith [norm_nonneg t, abs_nonneg z.im, mul_le_mul hx'1 hx'1 hx'0 (by linarith)]
-  have hU' : (1 + (x' ^ 2 + Y ^ 2)) ^ (1 / 4 : ℝ) ≤ 2 * W ^ (1 / 2 : ℝ) :=
-    (Real.rpow_le_rpow (by positivity) hU (by norm_num)).trans (two_mul_sq_rpow_quarter_le_u hW0)
+  have hU' : (1 + (x' ^ 2 + Y ^ 2)) ^ δ ≤ 2 * W ^ (2 * δ) :=
+    (Real.rpow_le_rpow (by positivity) hU hδ0).trans (two_mul_sq_rpow_le_δu hW0 hδ)
   have hform (s : ℂ) : Complex.Gammaℂ s / 2 = ((2 * Real.pi : ℝ) : ℂ) ^ (-s) * Complex.Gamma s := by
     rw [Complex.Gammaℂ_def]
     push_cast
     ring
   rw [norm_div] at hG
   rw [hform, hform, eA, norm_div, norm_mul, norm_mul, eB, mul_div_mul_comm]
-  calc _ ≤ 3 * (C₀ * (65 ^ (1 / 4 : ℝ) * (2 * W ^ (1 / 2 : ℝ)))) := by
+  calc _ ≤ 3 * (C₀ * (65 ^ (1 / 4 : ℝ) * (2 * W ^ (2 * δ)))) := by
         refine mul_le_mul hπ (hG.trans (mul_le_mul_of_nonneg_left (hq.trans
           (mul_le_mul_of_nonneg_left hU' (by positivity))) hC₀.le)) (by positivity) (by norm_num)
     _ = _ := by ring
@@ -452,21 +466,23 @@ private theorem norm_Gammaℂ_div_le_u {C₀ : ℝ} (hC₀ : 0 < C₀)
 /-! ### Local bounds, uniform in the character -/
 
 /-- At an archimedean place the quotient of the Euler factors of the chart at `z` and of the dual
-chart at `1 - z` is at most a constant times `(1 + R + |Im z|)^{1/2}` on the strip
-`1/4 ≤ Re z ≤ 3/4`, for every unitary character whose exponent (and weight) is at most `R`. -/
-private theorem exists_infinite_euler_ratio_le_u (w : InfinitePlace F) :
+chart at `1 - z` is at most a constant times `(1 + R + |Im z|)^{2δ}` on the strip
+`|Re z - 1/2| ≤ δ`, `0 ≤ δ ≤ 1/4`, for every unitary character whose exponent (and weight) is at
+most `R`. -/
+private theorem exists_infinite_euler_ratio_le_δu (w : InfinitePlace F) {δ : ℝ} (hδ0 : 0 ≤ δ)
+    (hδ : δ ≤ 1 / 4) :
     ∃ C : ℝ, 0 ≤ C ∧ ∀ (χ : PontryaginDual Jₛ) (R : ℝ),
       (∀ (hw : w.IsReal) (t : ℂ) (a : Fin 2),
         realShape[hw, sLocalInfiniteRestriction w (chartₛ(χ) 0), t, a] → ‖t‖ ≤ R) →
       (∀ (hw : w.IsComplex) (t : ℂ) (r : ℤ),
         complexShape[hw, sLocalInfiniteRestriction w (chartₛ(χ) 0), t, r] →
           ‖t‖ + |(r : ℝ)| ≤ R) →
-      ∀ z : ℂ, 1 / 4 ≤ z.re → z.re ≤ 3 / 4 →
+      ∀ z : ℂ, |z.re - 1 / 2| ≤ δ →
         ‖infiniteLocalEulerFactor w (sLocalInfiniteRestriction w (chartₛ(χ) z))‖ /
           ‖infiniteLocalEulerFactor w (sLocalInfiniteRestriction w (chartₛ(χ⁻¹) (1 - z)))‖ ≤
-        C * (1 + R + |z.im|) ^ (1 / 2 : ℝ) := by
+        C * (1 + R + |z.im|) ^ (2 * δ) := by
   obtain ⟨C₀, hC₀, hΓ⟩ := exists_norm_Gamma_mk_div_Gamma_mk_le
-  refine ⟨6 * 65 ^ (1 / 4 : ℝ) * C₀, by positivity, fun χ R hR hC z h0 h1 ↦ ?_⟩
+  refine ⟨6 * 65 ^ (1 / 4 : ℝ) * C₀, by positivity, fun χ R hR hC z hz ↦ ?_⟩
   obtain ⟨i, hi⟩ := exists_infiniteInsertion_chart_u (S := S) w
   have hinv : (χ⁻¹).comp i = (χ.comp i)⁻¹ := ContinuousMonoidHom.ext fun _ ↦ rfl
   by_cases hw : w.IsReal
@@ -480,11 +496,12 @@ private theorem exists_infinite_euler_ratio_le_u (w : InfinitePlace F) :
     rw [hinv, real_euler_of_shape_u w hw _ _ _ (real_chart_shape_u w hw _ t a hsh z),
       real_euler_of_shape_u w hw _ _ _ (real_chart_shape_u w hw _ (-t) a hsh' (1 - z)),
       ← norm_div]
-    have hb := norm_Gammaℝ_div_le_u hC₀ hΓ ht (a := a.val) (Nat.le_of_lt_succ a.isLt) h0 h1
+    have hb := norm_Gammaℝ_div_le_δu hC₀ hΓ ht (a := a.val) (Nat.le_of_lt_succ a.isLt) hδ0 hδ hz
     refine hb.trans ?_
     have hW : 1 + ‖t‖ + |z.im| ≤ 1 + R + |z.im| := by linarith
-    gcongr
-    · norm_num
+    have hX : 0 ≤ 65 ^ (1 / 4 : ℝ) * C₀ := by positivity
+    exact mul_le_mul (by nlinarith) (Real.rpow_le_rpow (by positivity) hW (by linarith))
+      (by positivity) (by positivity)
   · have hc : w.IsComplex := InfinitePlace.not_isReal_iff_isComplex.mp hw
     obtain ⟨t, r, ht, hsh⟩ := complex_unitary_shape_u w hc (χ.comp i)
     have hsh' := complex_inv_shape_u w hc (χ.comp i) t r hsh
@@ -496,11 +513,12 @@ private theorem exists_infinite_euler_ratio_le_u (w : InfinitePlace F) :
     rw [hinv, complex_euler_of_shape_u w hc _ _ _ (complex_chart_shape_u w hc _ t r hsh z),
       complex_euler_of_shape_u w hc _ _ _
         (complex_chart_shape_u w hc _ (-t) (-r) hsh' (1 - z)), Int.natAbs_neg, ← norm_div]
-    have hb := norm_Gammaℂ_div_le_u hC₀ hΓ ht r.natAbs h0 h1
+    have hb := norm_Gammaℂ_div_le_δu hC₀ hΓ ht r.natAbs hδ0 hδ hz
     have hn : ((r.natAbs : ℕ) : ℝ) = |(r : ℝ)| := by rw [Nat.cast_natAbs, Int.cast_abs]
     refine hb.trans ?_
     have hW : 1 + ‖t‖ + (r.natAbs : ℝ) + |z.im| ≤ 1 + R + |z.im| := by rw [hn]; linarith
-    gcongr
+    exact mul_le_mul_of_nonneg_left (Real.rpow_le_rpow (by positivity) hW (by linarith))
+      (by positivity)
 
 /-- If the restriction of a unitary chart to a finite place is the unitary character `η₀`
 twisted by `|·|^{iτ}`, the restriction of the chart at `z` is the chart of `η₀` at `z + iτ`. -/
@@ -569,11 +587,12 @@ private theorem finite_euler_ratio_le_u (v : S) (χ : PontryaginDual Jₛ) (z : 
 /-! ### The correcting factor on the strip -/
 
 /-- Where the factorization `sLocalRhoFactor_eq_epsilon_mul` holds, the S-local correcting factor
-on the strip `1/4 ≤ Re z ≤ 3/4` is at most `C (1 + R + |Im z|)^{d/2}`, uniformly over the
-characters whose finite components are unramified twists of members of `Φfin` and whose
+on the strip `|Re z - 1/2| ≤ δ`, `0 ≤ δ ≤ 1/4`, is at most `C (1 + R + |Im z|)^{2δd}`, uniformly
+over the characters whose finite components are unramified twists of members of `Φfin` and whose
 archimedean parameters are at most `R`. -/
-private theorem exists_rho_bound_u
-    (Φfin : ∀ v : S, Finset (PontryaginDual (v.val.adicCompletion F)ˣ)) :
+private theorem exists_rho_bound_δu
+    (Φfin : ∀ v : S, Finset (PontryaginDual (v.val.adicCompletion F)ˣ)) {δ : ℝ} (hδ0 : 0 ≤ δ)
+    (hδ : δ ≤ 1 / 4) :
     ∃ C : ℝ, 0 ≤ C ∧ ∀ (χ : PontryaginDual Jₛ) (R : ℝ), 0 ≤ R →
       (∀ v : S, ∃ η₀ ∈ Φfin v, ∃ τ : ℝ,
         sLocalFiniteRestriction v (chartₛ(χ) 0) = chart𝔭[v.val, η₀] ((τ : ℂ) * I)) →
@@ -582,14 +601,15 @@ private theorem exists_rho_bound_u
       (∀ (w : InfinitePlace F) (hw : w.IsComplex) (t : ℂ) (r : ℤ),
         complexShape[hw, sLocalInfiniteRestriction w (chartₛ(χ) 0), t, r] →
           ‖t‖ + |(r : ℝ)| ≤ R) →
-      ∀ z : ℂ, 1 / 4 ≤ z.re → z.re ≤ 3 / 4 →
+      ∀ z : ℂ, |z.re - 1 / 2| ≤ δ →
         sLocalRhoFactor (chartₛ(χ) z) = sLocalEpsilonFactor (chartₛ(χ) z) *
           (sLocalHeckeL (chartₛ(χ) z) /
             sLocalHeckeL (dualQuasiCharacter (G := Jₛ) mₛ hmₛ (chartₛ(χ) z))) →
         ‖sLocalRhoFactor (chartₛ(χ) z)‖ ≤
-          C * (1 + R + |z.im|) ^ ((Fintype.card (InfinitePlace F) : ℝ) / 2) := by
+          C * (1 + R + |z.im|) ^ (2 * δ * (Fintype.card (InfinitePlace F) : ℝ)) := by
   classical
-  choose Cw hCw hbw using fun w : InfinitePlace F ↦ exists_infinite_euler_ratio_le_u (S := S) w
+  choose Cw hCw hbw using fun w : InfinitePlace F ↦
+    exists_infinite_euler_ratio_le_δu (S := S) w hδ0 hδ
   choose Cε hCε hbε using fun (v : S) (η₀ : PontryaginDual (v.val.adicCompletion F)ˣ) ↦
     exists_norm_finiteEpsilon_le_u v η₀
   let Ce (v : S) : ℝ := ∑ η ∈ Φfin v, Cε v η
@@ -607,7 +627,10 @@ private theorem exists_rho_bound_u
   have hCwP : 0 ≤ ∏ w, Cw w := Finset.prod_nonneg fun w _ ↦ hCw w
   have hQP : 0 ≤ ∏ v, Q v := Finset.prod_nonneg fun v _ ↦ hQ v
   refine ⟨(∏ v, Ce v) * ((∏ w, Cw w) * ∏ v, Q v), by positivity, ?_⟩
-  intro χ R hR hfin hreal hcplx z h0 h1 heq
+  intro χ R hR hfin hreal hcplx z hz heq
+  obtain ⟨hz1, hz2⟩ := abs_le.mp hz
+  have h0 : 1 / 4 ≤ z.re := by linarith
+  have h1 : z.re ≤ 3 / 4 := by linarith
   rw [heq, dual_sLocal_chart_u, sLocalEpsilonFactor, sLocalHeckeL, sLocalHeckeL, norm_mul,
     norm_div, norm_mul, norm_mul, norm_mul, norm_prod, norm_prod, norm_prod, norm_prod, norm_prod,
     norm_prod, Finset.prod_eq_one (fun w _ ↦ norm_infiniteLocalEpsilonFactor w _), one_mul,
@@ -616,15 +639,13 @@ private theorem exists_rho_bound_u
   have hW0 : 0 ≤ W := by positivity
   have hW : ∏ w, ‖infiniteLocalEulerFactor w (sLocalInfiniteRestriction w (chartₛ(χ) z))‖ /
         ‖infiniteLocalEulerFactor w (sLocalInfiniteRestriction w (chartₛ(χ⁻¹) (1 - z)))‖ ≤
-      (∏ w, Cw w) * W ^ ((Fintype.card (InfinitePlace F) : ℝ) / 2) := by
-    calc _ ≤ ∏ w, (Cw w * W ^ (1 / 2 : ℝ)) :=
+      (∏ w, Cw w) * W ^ (2 * δ * (Fintype.card (InfinitePlace F) : ℝ)) := by
+    calc _ ≤ ∏ w, (Cw w * W ^ (2 * δ)) :=
           Finset.prod_le_prod₀ (fun w _ ↦ by positivity)
-            (fun w _ ↦ hbw w χ R (fun hw ↦ hreal w hw) (fun hw ↦ hcplx w hw) z h0 h1)
-      _ = (∏ w, Cw w) * W ^ ((Fintype.card (InfinitePlace F) : ℝ) / 2) := by
+            (fun w _ ↦ hbw w χ R (fun hw ↦ hreal w hw) (fun hw ↦ hcplx w hw) z hz)
+      _ = (∏ w, Cw w) * W ^ (2 * δ * (Fintype.card (InfinitePlace F) : ℝ)) := by
           rw [Finset.prod_mul_distrib, Finset.prod_const, Finset.card_univ, ← Real.rpow_natCast,
             ← Real.rpow_mul hW0]
-          congr 2
-          ring
   have hE : ∏ v : S,
       ‖finiteLocalEpsilonFactor v.val (sLocalFiniteRestriction v (chartₛ(χ) z))‖ ≤
         ∏ v, Ce v :=
@@ -637,14 +658,52 @@ private theorem exists_rho_bound_u
       ∏ v, Q v :=
     Finset.prod_le_prod₀ (fun v _ ↦ by positivity)
       (fun v _ ↦ finite_euler_ratio_le_u v χ z h0 h1)
-  calc _ ≤ (∏ v, Ce v) * (((∏ w, Cw w) * W ^ ((Fintype.card (InfinitePlace F) : ℝ) / 2)) *
+  calc _ ≤ (∏ v, Ce v) * (((∏ w, Cw w) * W ^ (2 * δ * (Fintype.card (InfinitePlace F) : ℝ))) *
         ∏ v, Q v) :=
         mul_le_mul hE (mul_le_mul hW hV (Finset.prod_nonneg fun v _ ↦ by positivity)
           (by positivity)) (by positivity) hCeP
     _ = _ := by ring
 
-/-- The uniform bound of `exists_rho_bound_u` on the open strip `1/4 < Re z < 3/4`, where the
+/-- The bound of `exists_rho_bound_δu` on the open strip `|Re z - 1/2| < δ`, where the
 factorization holds off a discrete set and the correcting factor is continuous. -/
+private theorem exists_norm_sLocalRhoFactor_le_δu
+    (Φfin : ∀ v : S, Finset (PontryaginDual (v.val.adicCompletion F)ˣ)) {δ : ℝ} (hδ0 : 0 ≤ δ)
+    (hδ : δ ≤ 1 / 4) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ (χ : PontryaginDual Jₛ) (R : ℝ), 0 ≤ R →
+      (∀ v : S, ∃ η₀ ∈ Φfin v, ∃ τ : ℝ,
+        sLocalFiniteRestriction v (chartₛ(χ) 0) = chart𝔭[v.val, η₀] ((τ : ℂ) * I)) →
+      (∀ (w : InfinitePlace F) (hw : w.IsReal) (t : ℂ) (a : Fin 2),
+        realShape[hw, sLocalInfiniteRestriction w (chartₛ(χ) 0), t, a] → ‖t‖ ≤ R) →
+      (∀ (w : InfinitePlace F) (hw : w.IsComplex) (t : ℂ) (r : ℤ),
+        complexShape[hw, sLocalInfiniteRestriction w (chartₛ(χ) 0), t, r] →
+          ‖t‖ + |(r : ℝ)| ≤ R) →
+      ∀ z : ℂ, |z.re - 1 / 2| < δ →
+        ‖sLocalRhoFactor (chartₛ(χ) z)‖ ≤
+          C * (1 + R + |z.im|) ^ (2 * δ * (Fintype.card (InfinitePlace F) : ℝ)) := by
+  obtain ⟨C, hC, hb⟩ := exists_rho_bound_δu Φfin hδ0 hδ
+  refine ⟨C, hC, fun χ R hR hfin hreal hcplx z hz ↦ ?_⟩
+  set d : ℝ := 2 * δ * (Fintype.card (InfinitePlace F) : ℝ)
+  let B : ℂ → ℝ := fun y ↦ C * (1 + R + |y.im|) ^ d
+  have hU : ∀ᶠ y in 𝓝 z, |y.re - 1 / 2| < δ :=
+    (continuous_abs.comp (Complex.continuous_re.sub continuous_const)).continuousAt.eventually_lt
+      continuousAt_const hz
+  have hgood := (sLocalRhoFactor_eq_epsilon_mul (S := S) χ).filter_mono (nhdsNE_le_codiscrete z)
+  have hev : ∀ᶠ y in 𝓝[≠] z, ‖sLocalRhoFactor (chartₛ(χ) y)‖ ≤ B y := by
+    filter_upwards [hgood, nhdsWithin_le_nhds hU] with y hy hyU
+    exact hb χ R hR hfin hreal hcplx y hyU.le hy
+  have hzpos : 0 < z.re := by linarith [(abs_lt.mp hz).1]
+  have hA : AnalyticOnNhd ℂ (fun y ↦ sLocalRhoFactor (chartₛ(χ) y)) (Complex.re ⁻¹' Ioi 0) := by
+    simpa only [iteratedDeriv_zero] using sLocalRhoFactor_iteratedDeriv_analyticOn χ 0
+  have hρ : ContinuousAt (fun y ↦ ‖sLocalRhoFactor (chartₛ(χ) y)‖) z :=
+    (hA z hzpos).continuousAt.norm
+  have hB : ContinuousAt B z := by
+    apply continuousAt_const.mul
+    exact (continuousAt_const.add
+      (continuous_abs.comp Complex.continuous_im).continuousAt).rpow_const (Or.inr (by positivity))
+  exact le_of_tendsto_of_tendsto (hρ.tendsto.mono_left nhdsWithin_le_nhds)
+    (hB.tendsto.mono_left nhdsWithin_le_nhds) hev
+
+/-- The bound of `exists_norm_sLocalRhoFactor_le_δu` on the open strip `1/4 < Re z < 3/4`. -/
 private theorem exists_norm_sLocalRhoFactor_le_u
     (Φfin : ∀ v : S, Finset (PontryaginDual (v.val.adicCompletion F)ˣ)) :
     ∃ C : ℝ, 0 ≤ C ∧ ∀ (χ : PontryaginDual Jₛ) (R : ℝ), 0 ≤ R →
@@ -658,29 +717,11 @@ private theorem exists_norm_sLocalRhoFactor_le_u
       ∀ z : ℂ, 1 / 4 < z.re → z.re < 3 / 4 →
         ‖sLocalRhoFactor (chartₛ(χ) z)‖ ≤
           C * (1 + R + |z.im|) ^ ((Fintype.card (InfinitePlace F) : ℝ) / 2) := by
-  obtain ⟨C, hC, hb⟩ := exists_rho_bound_u Φfin
+  obtain ⟨C, hC, hb⟩ := exists_norm_sLocalRhoFactor_le_δu Φfin (δ := 1 / 4) (by norm_num) le_rfl
   refine ⟨C, hC, fun χ R hR hfin hreal hcplx z h0 h1 ↦ ?_⟩
-  set d : ℝ := (Fintype.card (InfinitePlace F) : ℝ) / 2
-  let B : ℂ → ℝ := fun y ↦ C * (1 + R + |y.im|) ^ d
-  have hU : ∀ᶠ y in 𝓝 z, 1 / 4 < y.re ∧ y.re < 3 / 4 := by
-    filter_upwards [continuousAt_const.eventually_lt Complex.continuous_re.continuousAt h0,
-      Complex.continuous_re.continuousAt.eventually_lt continuousAt_const h1] with y hy1 hy2
-    exact ⟨hy1, hy2⟩
-  have hgood := (sLocalRhoFactor_eq_epsilon_mul (S := S) χ).filter_mono (nhdsNE_le_codiscrete z)
-  have hev : ∀ᶠ y in 𝓝[≠] z, ‖sLocalRhoFactor (chartₛ(χ) y)‖ ≤ B y := by
-    filter_upwards [hgood, nhdsWithin_le_nhds hU] with y hy hyU
-    exact hb χ R hR hfin hreal hcplx y hyU.1.le hyU.2.le hy
-  have hzpos : 0 < z.re := by linarith
-  have hA : AnalyticOnNhd ℂ (fun y ↦ sLocalRhoFactor (chartₛ(χ) y)) (Complex.re ⁻¹' Ioi 0) := by
-    simpa only [iteratedDeriv_zero] using sLocalRhoFactor_iteratedDeriv_analyticOn χ 0
-  have hρ : ContinuousAt (fun y ↦ ‖sLocalRhoFactor (chartₛ(χ) y)‖) z :=
-    (hA z hzpos).continuousAt.norm
-  have hB : ContinuousAt B z := by
-    apply continuousAt_const.mul
-    exact (continuousAt_const.add
-      (continuous_abs.comp Complex.continuous_im).continuousAt).rpow_const (Or.inr (by positivity))
-  exact le_of_tendsto_of_tendsto (hρ.tendsto.mono_left nhdsWithin_le_nhds)
-    (hB.tendsto.mono_left nhdsWithin_le_nhds) hev
+  have h := hb χ R hR hfin hreal hcplx z (abs_lt.mpr ⟨by linarith, by linarith⟩)
+  rwa [show 2 * (1 / 4 : ℝ) * (Fintype.card (InfinitePlace F) : ℝ) =
+    (Fintype.card (InfinitePlace F) : ℝ) / 2 by ring] at h
 
 /-- Paper: Proposition 3.3.1.5(3), (3.3.1.11), p. 132, on the critical line, uniformly in the
 character. Let `Φfin v` be a finite set of unitary characters of the units of the completion at
@@ -761,6 +802,97 @@ theorem exists_norm_iteratedDeriv_criticalPhase_le_uniform
   calc (2 * Real.pi) ^ k * ‖iteratedDeriv k f p‖
       ≤ (2 * Real.pi) ^ k * (k.factorial * (C₀ * 8 ^ d * (1 + R + |ξ|) ^ d) / (1 / 8) ^ k) :=
         mul_le_mul_of_nonneg_left hcauchy (by positivity)
+    _ = _ := by ring
+
+/-- Paper: Proposition 3.3.1.5(3), (3.3.1.11), p. 132, on the critical line, uniformly in the
+character, with an arbitrarily small exponent. Let `Φfin v` be a finite set of unitary characters
+of the units of the completion at each `v ∈ S`, `k : ℕ` and `ε > 0`. There is `C ≥ 0` such that
+for every unitary character `χ` of the S-idele class group and every `R ≥ 0` satisfying the
+hypotheses of `exists_norm_iteratedDeriv_criticalPhase_le_uniform`, the `k`th derivative of the
+Tate phase satisfies `|∂^k phase(ξ)| ≤ C (1 + R + |ξ|)^ε` for all real `ξ`.
+Reconstruction: as for `exists_norm_iteratedDeriv_criticalPhase_le_uniform`. The row bounds of the
+projection defect need an exponent below `1/2`, since their inputs have one derivative only. The
+proof is the same on the strip `|Re z - 1/2| ≤ δ`, where the correcting factor is at most a
+constant times `(1 + R + |Im z|)^{2δd}`, with Cauchy's estimate on discs of radius `δ/2` and
+`2δd ≤ ε`. -/
+theorem exists_norm_iteratedDeriv_criticalPhase_le_uniform_rpow
+    (Φfin : ∀ v : S, Finset (PontryaginDual (v.val.adicCompletion F)ˣ)) (k : ℕ) {ε : ℝ}
+    (hε : 0 < ε) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ (χ : PontryaginDual Jₛ) (R : ℝ), 0 ≤ R →
+      (∀ v : S, ∃ η₀ ∈ Φfin v, ∃ τ : ℝ,
+        sLocalFiniteRestriction v (chartₛ(χ) 0) = chart𝔭[v.val, η₀] ((τ : ℂ) * I)) →
+      (∀ (w : InfinitePlace F) (hw : w.IsReal) (t : ℂ) (a : Fin 2),
+        realShape[hw, sLocalInfiniteRestriction w (chartₛ(χ) 0), t, a] → ‖t‖ ≤ R) →
+      (∀ (w : InfinitePlace F) (hw : w.IsComplex) (t : ℂ) (r : ℤ),
+        complexShape[hw, sLocalInfiniteRestriction w (chartₛ(χ) 0), t, r] →
+          ‖t‖ + |(r : ℝ)| ≤ R) →
+      ∀ ξ : ℝ, ‖iteratedDeriv k (phase(χ)) ξ‖ ≤ C * (1 + R + |ξ|) ^ ε := by
+  set n : ℝ := (Fintype.card (InfinitePlace F) : ℝ) with hn
+  have hn0 : 0 ≤ n := Nat.cast_nonneg _
+  set δ : ℝ := min (1 / 4) (ε / (2 * (n + 1))) with hδdef
+  have hδ0 : 0 < δ := lt_min (by norm_num) (by positivity)
+  have hδ : δ ≤ 1 / 4 := min_le_left _ _
+  set a : ℝ := 2 * δ * n with ha
+  have ha0 : 0 ≤ a := by positivity
+  have haε : a ≤ ε := by
+    have h1 : δ ≤ ε / (2 * (n + 1)) := min_le_right _ _
+    have h2 : δ * (2 * (n + 1)) ≤ ε := (le_div_iff₀ (by positivity)).mp h1
+    nlinarith
+  obtain ⟨C₀, hC₀, hb⟩ := exists_norm_sLocalRhoFactor_le_δu Φfin hδ0.le hδ
+  refine ⟨(2 * Real.pi) ^ k * (k.factorial * (C₀ * 8 ^ a) / (δ / 2) ^ k), by positivity, ?_⟩
+  intro χ R hR hfin hreal hcplx ξ
+  rw [iteratedDeriv_criticalPhase_u]
+  set c : ℂ := -(2 * Real.pi : ℂ) * I with hc
+  let f : ℂ → ℂ := fun z ↦ sLocalRhoFactor (chartₛ(χ) z)
+  set p : ℂ := (1 / 2 : ℂ) + c * (ξ : ℂ) with hp
+  have hpre : p.re = 1 / 2 := by simp [hp, hc]
+  have hpim : p.im = -(2 * Real.pi * ξ) := by simp [hp, hc]
+  have hA : AnalyticOnNhd ℂ f (Complex.re ⁻¹' Ioi 0) := by
+    simpa only [iteratedDeriv_zero] using sLocalRhoFactor_iteratedDeriv_analyticOn χ 0
+  have hsub : Metric.closedBall p (δ / 2) ⊆ Complex.re ⁻¹' Ioi (0 : ℝ) := by
+    intro w hw
+    rw [Metric.mem_closedBall, dist_eq_norm] at hw
+    have h := (Complex.abs_re_le_norm (w - p)).trans hw
+    rw [Complex.sub_re, hpre, abs_le] at h
+    show 0 < w.re
+    linarith
+  have hD : DiffContOnCl ℂ f (Metric.ball p (δ / 2)) :=
+    hA.differentiableOn.diffContOnCl_ball hsub
+  have hpi : (0 : ℝ) < 2 * Real.pi := by positivity
+  have hW1 : (1 : ℝ) ≤ 1 + R + |ξ| := by linarith [abs_nonneg ξ]
+  have hsphere : ∀ w ∈ Metric.sphere p (δ / 2), ‖f w‖ ≤ C₀ * 8 ^ a * (1 + R + |ξ|) ^ a := by
+    intro w hw
+    rw [mem_sphere_iff_norm] at hw
+    have hre := (Complex.abs_re_le_norm (w - p)).trans hw.le
+    have him := (Complex.abs_im_le_norm (w - p)).trans hw.le
+    rw [Complex.sub_re, hpre] at hre
+    rw [Complex.sub_im, hpim] at him
+    have hwim : |w.im| ≤ 2 * Real.pi * |ξ| + 1 / 8 := by
+      have := abs_sub_abs_le_abs_sub w.im (-(2 * Real.pi * ξ))
+      rw [abs_neg, abs_mul, abs_of_pos hpi] at this
+      linarith
+    have hbw := hb χ R hR hfin hreal hcplx w (by linarith)
+    have hle : 1 + R + |w.im| ≤ 8 * (1 + R + |ξ|) := by
+      nlinarith [Real.pi_lt_four, abs_nonneg ξ]
+    calc ‖f w‖ ≤ C₀ * (1 + R + |w.im|) ^ a := hbw
+      _ ≤ C₀ * (8 * (1 + R + |ξ|)) ^ a :=
+          mul_le_mul_of_nonneg_left (Real.rpow_le_rpow (by positivity) hle ha0) hC₀
+      _ = C₀ * 8 ^ a * (1 + R + |ξ|) ^ a := by
+          rw [Real.mul_rpow (by norm_num) (by positivity)]
+          ring
+  have hcauchy := Complex.norm_iteratedDeriv_le_of_forall_mem_sphere_norm_le k
+    (by positivity : (0 : ℝ) < δ / 2) hD hsphere
+  have hnc : ‖c‖ = 2 * Real.pi := by
+    rw [hc, norm_mul, norm_neg, Complex.norm_I, mul_one]
+    exact_mod_cast Real.norm_of_nonneg hpi.le
+  have hε' : (1 + R + |ξ|) ^ a ≤ (1 + R + |ξ|) ^ ε := Real.rpow_le_rpow_of_exponent_le hW1 haε
+  change ‖c ^ k * iteratedDeriv k f p‖ ≤ _
+  rw [norm_mul, norm_pow, hnc]
+  calc (2 * Real.pi) ^ k * ‖iteratedDeriv k f p‖
+      ≤ (2 * Real.pi) ^ k * (k.factorial * (C₀ * 8 ^ a * (1 + R + |ξ|) ^ a) / (δ / 2) ^ k) :=
+        mul_le_mul_of_nonneg_left hcauchy (by positivity)
+    _ ≤ (2 * Real.pi) ^ k * (k.factorial * (C₀ * 8 ^ a * (1 + R + |ξ|) ^ ε) / (δ / 2) ^ k) := by
+        gcongr
     _ = _ := by ring
 
 end UniformTatePhase
