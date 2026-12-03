@@ -1185,6 +1185,42 @@ theorem continuedCompletedHeckeL_divisor_reflect_of_re_lt_one (χ : U𝔽) (s : 
     MeromorphicOn.divisor_apply (continuedCompletedHeckeL_spec χ).1.meromorphicOn (mem_univ _),
     completedHeckeL_sameCharacter_reflected_order χ s hs]
 
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. The reflected finite Hecke
+factor cancels the denominator of the logarithmic derivative, as an identity
+of meromorphic functions. The complete prime response uses this identity
+before the stage cutoff separates the admitted and omitted primes. -/
+theorem finiteHeckeL_reflection_mul_logDeriv_eventuallyEq
+    (χ : U𝔽) (L Ldual : ℂ → ℂ)
+    (hL : MeromorphicNFOn L univ) (hAgree : ∀ s : Complex.re ⁻¹' Ioi (1 : ℝ), L s = finiteHeckeL χ s)
+    (hLdual : MeromorphicNFOn Ldual univ)
+    (hAgreeDual : ∀ s : Complex.re ⁻¹' Ioi (1 : ℝ), Ldual s = finiteHeckeL χ⁻¹ s) :
+    ∃ ε : ℂ → ℂ, Differentiable ℂ ε ∧ (∀ s, ε s ≠ 0) ∧
+      (fun z ↦ Ldual (1 - z) * logDeriv L z) =ᶠ[codiscreteWithin (univ : Set ℂ)]
+        (fun z ↦ (finiteHeckeReflectionFactor χ ε z)⁻¹ * deriv L z) := by
+  obtain ⟨ε, hε, hεne, hFE⟩ :=
+    finiteHeckeL_continuation_functionalEquation χ L Ldual hL hAgree hLdual hAgreeDual
+  refine ⟨ε, hε, hεne, ?_⟩
+  let s₀ : Complex.re ⁻¹' Ioi (1 : ℝ) := ⟨2, show 1 < (2 : ℂ).re by norm_num⟩
+  have hL₀ : L (2 : ℂ) ≠ 0 := by
+    change L s₀ ≠ 0
+    rw [hAgree s₀]
+    exact finiteHeckeL_ne_zero_of_one_lt_re χ s₀
+  have hOrd₀ : meromorphicOrderAt L (2 : ℂ) ≠ ⊤ := by
+    rw [(hL (mem_univ (2 : ℂ))).meromorphicOrderAt_eq_zero_iff.mpr hL₀]
+    exact WithTop.coe_ne_top
+  have hOrd (z : ℂ) (hz : z ∈ (univ : Set ℂ)) : meromorphicOrderAt L z ≠ ⊤ :=
+    hL.meromorphicOn.meromorphicOrderAt_ne_top_of_isPreconnected
+      isPreconnected_univ (mem_univ (2 : ℂ)) hz hOrd₀
+  filter_upwards [hFE, hL.meromorphicOn.eventually_codiscreteWithin_apply_ne_zero hOrd]
+    with z he hn
+  change L z = finiteHeckeReflectionFactor χ ε z * Ldual (1 - z) at he
+  have hprod : finiteHeckeReflectionFactor χ ε z * Ldual (1 - z) ≠ 0 := he ▸ hn
+  obtain ⟨hfactor, hdual⟩ := mul_ne_zero_iff.mp hprod
+  change Ldual (1 - z) * (deriv L z / L z) =
+    (finiteHeckeReflectionFactor χ ε z)⁻¹ * deriv L z
+  rw [he]
+  field_simp [hfactor, hdual]
+
 end HeckeDivisorReflection
 
 section CausalGateCriterion
