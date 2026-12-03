@@ -19323,3 +19323,22 @@ theorem exists_three_tap_zero_of_left_with_mass {u v : ℂ} {r : ℝ}
       ring
 
 end RiemannMasullo.Isolated
+
+namespace RiemannMasullo.Isolated
+
+/-- Positive causal averaging bounds the negative part by the corresponding
+average of the input negative parts and absolute approximation errors. -/
+theorem negativePart_weighted_sum_le {ι : Type*} (S : Finset ι) (w f e : ι → ℝ)
+    (hw : ∀ i ∈ S, 0 ≤ w i) :
+    max (-(∑ i ∈ S, w i * (f i + e i))) 0 ≤
+      ∑ i ∈ S, w i * (max (-f i) 0 + |e i|) := by
+  refine max_le ?_ ?_
+  · rw [← Finset.sum_neg_distrib]
+    refine Finset.sum_le_sum fun i hi ↦ ?_
+    rw [← mul_neg]
+    apply mul_le_mul_of_nonneg_left _ (hw i hi)
+    linarith only [le_max_left (-f i) (0 : ℝ), neg_le_abs (e i)]
+  · exact Finset.sum_nonneg fun i hi ↦
+      mul_nonneg (hw i hi) (add_nonneg (le_max_right (-f i) 0) (abs_nonneg (e i)))
+
+end RiemannMasullo.Isolated
