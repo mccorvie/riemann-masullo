@@ -19977,4 +19977,99 @@ theorem exists_short_orderZero_radialProbe {r b : ℝ} (hr : 0 < r) (hb : 0 < b)
     linarith
   simp [widthEdgeProbe, hzero]
 
+/-- A Taylor bound for log-Mellin samples near a point where the first moments vanish. -/
+theorem norm_logMellin_le_of_shiftedMoments_eq_zero (f : ℝ → ℂ) (hf : Continuous f)
+    (hc : HasCompactSupport f) {R : ℝ} (hR : 0 ≤ R) (hs : ∀ t, R < |t| → f t = 0)
+    (z d : ℂ) (m : ℕ)
+    (hzero : ∀ j < m, (∫ t : ℝ, (Complex.exp (z * t) * f t) * (t : ℂ) ^ j) = 0) :
+    ‖∫ t : ℝ, Complex.exp ((z + d) * t) * f t‖ ≤
+      (‖d‖ * R) ^ m * Real.exp ((|z.re| + ‖d‖) * R) * ∫ t : ℝ, ‖f t‖ := by
+  let a : ℝ → ℂ := fun t ↦ Complex.exp (z * t) * f t
+  let p : ℕ → ℝ → ℂ := fun j t ↦ d ^ j / (j.factorial : ℂ) * (a t * (t : ℂ) ^ j)
+  have ha : Continuous a := (Complex.continuous_exp.comp
+    (continuous_const.mul Complex.continuous_ofReal)).mul hf
+  have haC : HasCompactSupport a := hc.mul_left
+  have hp (j : ℕ) : Integrable (p j) := by
+    exact ((ha.mul (Complex.continuous_ofReal.pow j)).integrable_of_hasCompactSupport
+      haC.mul_right).const_mul _
+  have hp0 (j : ℕ) (hj : j ∈ Finset.range m) : (∫ t : ℝ, p j t) = 0 := by
+    simp [p, integral_const_mul, hzero j (Finset.mem_range.mp hj), a]
+  have hsum : (∫ t : ℝ, ∑ j ∈ Finset.range m, p j t) = 0 := by
+    rw [integral_finsetSum _ (fun j _ ↦ hp j)]
+    exact Finset.sum_eq_zero hp0
+  have hmain : Integrable (fun t : ℝ ↦ Complex.exp ((z + d) * t) * f t) :=
+    ((Complex.continuous_exp.comp (continuous_const.mul Complex.continuous_ofReal)).mul
+      hf).integrable_of_hasCompactSupport hc.mul_left
+  rw [← sub_zero (∫ t : ℝ, Complex.exp ((z + d) * t) * f t),
+    ← hsum, ← integral_sub hmain (integrable_finsetSum _ (fun j _ ↦ hp j))]
+  rw [← integral_const_mul]
+  apply norm_integral_le_of_norm_le
+    ((hf.norm.integrable_of_hasCompactSupport hc.norm).const_mul _)
+  filter_upwards with t
+  have hfactor :
+      Complex.exp ((z + d) * t) * f t - ∑ j ∈ Finset.range m, p j t =
+        a t * (Complex.exp (d * t) - ∑ j ∈ Finset.range m, (d * (t : ℂ)) ^ j / j.factorial) := by
+    rw [mul_sub, Finset.mul_sum, add_mul, Complex.exp_add]
+    congr 1
+    · simp [a, mul_right_comm]
+    · apply Finset.sum_congr rfl
+      intro j _
+      unfold p
+      rw [mul_pow]
+      ring
+  rw [hfactor, norm_mul]
+  by_cases ht : R < |t|
+  · simp [a, hs t ht]
+  · have htr := le_of_not_gt ht
+    have hz : (z * (t : ℂ)).re ≤ |z.re| * R := by
+      rw [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
+      exact (le_abs_self _).trans (by rw [abs_mul]; gcongr)
+    have hd : ‖d * (t : ℂ)‖ ≤ ‖d‖ * R := by
+      rw [norm_mul, Complex.norm_real, Real.norm_eq_abs]
+      gcongr
+    have hda : 0 ≤ ‖d‖ * R := mul_nonneg (norm_nonneg _) hR
+    calc
+      _ ≤ ‖a t‖ * (‖d * (t : ℂ)‖ ^ m * Real.exp ‖d * (t : ℂ)‖) :=
+        mul_le_mul_of_nonneg_left (Complex.norm_exp_sub_sum_le_norm_mul_exp _ _) (norm_nonneg _)
+      _ ≤ (Real.exp (|z.re| * R) * ‖f t‖) * ((‖d‖ * R) ^ m * Real.exp (‖d‖ * R)) := by
+        rw [show ‖a t‖ = Real.exp (z * (t : ℂ)).re * ‖f t‖ by
+          simp [a, Complex.norm_exp]]
+        gcongr
+      _ = _ := by
+        rw [add_mul, Real.exp_add]
+        ring
+
+open Filter in
+open scoped Topology in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. Near an occupied width the shifted
+sample of the reflected fold approaches the conjugate edge point. A family
+of probes on fixed compact support with bounded mass and vanishing shifted
+moments must lose its edge sample in this limit. -/
+theorem tendsto_edgeFold_probe_of_uniform_mass
+    (f : ℕ → ℝ → ℂ) (hf : ∀ n, Continuous (f n)) (hc : ∀ n, HasCompactSupport (f n))
+    {R C : ℝ} (hR : 0 ≤ R) (hs : ∀ n t, R < |t| → f n t = 0)
+    (hC : ∀ n, (∫ t : ℝ, ‖f n t‖) ≤ C)
+    (w : ℂ) {m : ℕ} (hm : 0 < m) (gap : ℕ → ℝ) (hg : Tendsto gap atTop (𝓝 0))
+    (hzero : ∀ n j, j < m → (∫ t : ℝ,
+      (Complex.exp ((w - 2 * (gap n : ℂ)) * t) * f n t) * (t : ℂ) ^ j) = 0) :
+    Tendsto (fun n ↦ ∫ t : ℝ, Complex.exp (w * t) * f n t) atTop (𝓝 0) := by
+  let d : ℝ → ℂ := fun u ↦ 2 * (u : ℂ)
+  let bound : ℝ → ℝ := fun u ↦
+    (‖d u‖ * R) ^ m * Real.exp ((|(w - d u).re| + ‖d u‖) * R) * C
+  have hcont : Continuous bound := by
+    unfold bound d
+    fun_prop
+  have hbound0 : bound 0 = 0 := by
+    simp [bound, d, hm.ne']
+  have hb : Tendsto (fun n ↦ bound (gap n)) atTop (𝓝 0) := by
+    rw [← hbound0]
+    exact (hcont.tendsto 0).comp hg
+  apply tendsto_zero_iff_norm_tendsto_zero.mpr
+  refine squeeze_zero (f := fun n : ℕ ↦ ‖∫ t : ℝ, Complex.exp (w * t) * f n t‖)
+    (fun _ ↦ norm_nonneg _) (fun n ↦ ?_) hb
+  have h := norm_logMellin_le_of_shiftedMoments_eq_zero (f n) (hf n) (hc n) hR (hs n)
+    (w - d (gap n)) (d (gap n)) m (hzero n)
+  rw [sub_add_cancel] at h
+  exact h.trans (mul_le_mul_of_nonneg_left (hC n) (by positivity))
+
 end RiemannMasullo.Isolated
