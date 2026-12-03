@@ -2433,6 +2433,61 @@ theorem traceFormula_exteriorZeros_of_orderZeroRenormalizedTrace_rightLimit_nonp
   rw [hReal.tsum_eq] at hle
   exact (not_lt_of_ge (hle.trans hSle)) hPos
 
+open scoped ComplexConjugate in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. A nonpositive narrow-minus-wide
+order-zero diagonal difference excludes exterior zeros if each type has a
+probe with nonnegative exterior samples and strictly positive right exterior
+samples. The test may vanish on the entire left exterior. -/
+theorem traceFormula_exteriorZeros_of_orderZeroProjectiveGeometricTrace_rightSign
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    {α : ℝ} (hα : 0 < α) (hαwide : α ≤ 1 / 2)
+    (U : ℕ → Set C𝔽) (hU : IsDPrimeSequence μ𝔽 U) (hBorel : ∀ n, MeasurableSet (U n))
+    (probe : {χ : PontryaginDual C𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} → BruhatCompactSupport C𝔽)
+    (hProbe : ∀ χ, (probe χ).val 1 = 0)
+    (hNonneg : ∀ χ (p : SectionCharacterPoint(τ)), 0 < ord(p) → α ≤ offset(p) →
+      0 ≤ (zeroTerm(probe χ, p)).re)
+    (hRight : ∀ (p : SectionCharacterPoint(τ)), 0 < ord(p) → α ≤ p.2.re - 1 / 2 →
+      0 < (zeroTerm(probe p.1, p)).re)
+    (hUpper : ∀ χ, (orderZeroProjectiveGeometricTrace (probe χ) hα.le U -
+      orderZeroProjectiveGeometricTrace (probe χ) (hα.le.trans hαwide) U).re ≤ 0)
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : C₁, φ.val g = 0) :
+    HasSum (fun z : {z : SectionCharacterPoint(τ) // 0 < ord(z) ∧ α ≤ offset(z)} ↦
+      zeroTerm(φ, z.val)) 0 := by
+  have hWide : IsEmpty {z : SectionCharacterPoint(τ) // 0 < ord(z) ∧ 1 / 2 ≤ offset(z)} :=
+    (hasSum_exteriorZeros_iff_isEmpty τ hτ (1 / 2 : ℝ)).mp
+      (fun ψ _ ↦ traceFormula_exteriorZeros_of_half_le τ ψ le_rfl)
+  have hInside (p : SectionCharacterPoint(τ)) (hp : 0 < ord(p)) : offset(p) < 1 / 2 :=
+    lt_of_not_ge fun h ↦ @IsEmpty.false _ hWide ⟨p, hp, h⟩
+  have noRight (p : SectionCharacterPoint(τ)) (hp : 0 < ord(p))
+      (hr : α ≤ p.2.re - 1 / 2) : False := by
+    let z : {p : SectionCharacterPoint(τ) // 0 < ord(p) ∧ α ≤ offset(p) ∧ offset(p) < 1 / 2} :=
+      ⟨p, hp, hr.trans (le_abs_self _), hInside p hp⟩
+    have h := Complex.hasSum_re (hasSum_widthShell_orderZeroProjectiveGeometricTrace τ hτ
+      (probe p.1) (hProbe p.1) hα hαwide U hU hBorel)
+    have hle := h.summable.le_tsum z (fun q _ ↦ hNonneg p.1 q.val q.property.1 q.property.2.1)
+    rw [h.tsum_eq] at hle
+    exact (not_lt_of_ge (hle.trans (hUpper p.1))) (hRight p hp hr)
+  apply (hasSum_exteriorZeros_iff_isEmpty τ hτ α).mpr _ φ hφ
+  refine ⟨fun p ↦ ?_⟩
+  by_cases hs : 0 ≤ p.val.2.re - 1 / 2
+  · exact noRight p.val p.property.1 (by simpa only [abs_of_nonneg hs] using p.property.2)
+  · let p' : SectionCharacterPoint(τ) := (p.val.1, 1 - conj p.val.2)
+    have hr : p.val.2.re < 1 := by
+      have h := (abs_lt.mp (hInside p.val p.property.1)).2
+      linarith
+    have hp' : 0 < ord(p') := by
+      change 0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) p.val.1.val)
+        univ (1 - conj p.val.2)
+      rw [continuedCompletedHeckeL_divisor_reflect_of_re_lt_one p.val.1.val p.val.2 hr]
+      exact p.property.1
+    have ha := p.property.2
+    change α ≤ |p.val.2.re - 1 / 2| at ha
+    rw [abs_of_nonpos (le_of_not_ge hs)] at ha
+    apply noRight p' hp'
+    change α ≤ (1 - conj p.val.2).re - 1 / 2
+    simp only [Complex.sub_re, Complex.one_re, Complex.conj_re]
+    linarith
+
 end OrderZeroDiagonalComparison
 
 section WideSharpOrbitalTrace
