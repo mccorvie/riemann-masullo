@@ -117,10 +117,12 @@ its step is positivity at the next window.
    positivity of the actual datum there and contributes nothing from the smaller windows
    (case (i)). Such a mechanism needs a separate proof of that positivity, from a source other
    than the statements that pin `𝒲`. Weil's proof for curves over finite fields is of this
-   kind. The geometry of `C × C` pins the data, the self-intersection `2 − 2g` of the diagonal
-   fixing the term that plays the role of the conductor, and the Castelnuovo–Severi inequality
-   then proves the positivity. A step lemma also flags every failing datum before it fails, so
-   an early flag is no evidence of content (`exists_step_failure_before`).
+   kind. For a curve `C` of genus `g` over `𝔽_q`, the term of the explicit formula at the
+   norm-one point is `α(0)(2 − 2g) log q` (Deninger, arXiv:math/0204194, (2)), and `2 − 2g` is
+   the self-intersection of the diagonal on `C × C`. The Castelnuovo–Severi inequality, a
+   consequence of the Hodge index theorem, then proves the positivity (Milne,
+   arXiv:1509.00797, §1, Thm 1.5). A step lemma also flags every failing datum before it fails,
+   so an early flag is no evidence of content (`exists_step_failure_before`).
 5. It is exact on the zeros, the lowest ones most. In the round's numerics, moving the lowest
    pair of zeros of ζ off the line by `10⁻¹⁴` to `10⁻²⁵` already makes a window form with
    `8 ≤ X ≤ 12` negative. Tests: `closing_B_window` and `closing_signed` (statements that read
