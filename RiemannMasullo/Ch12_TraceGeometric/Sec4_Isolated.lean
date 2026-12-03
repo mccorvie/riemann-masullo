@@ -315,4 +315,179 @@ theorem sLocalTrace_projectedCutoffKernel
     hilbert_approximationProperty j hj _ hLq
   simpa only [hLqj] using hn
 
+/-- Paper: Theorem 12.4.1.1, pp. 515–517. At a fixed quotient Hilbert level with bounded
+continuous evaluations, one may apply a bounded right factor, a bounded action with
+continuous bounded evaluation rows, and a spatial cutoff before projecting the
+output back to the level. This compression is nuclear and has a continuous quotient
+kernel with an absolutely integrable diagonal computing its Hilbert trace.
+Reconstruction: The right factor and the action are allowed to have ambient output.
+The row family specifies the representative of the action after that factor. -/
+theorem sLocalTrace_projectedCutoffKernel_withRightFactor
+    (V : Submodule ℂ H) [CompleteSpace V]
+    (e : X → V) (he : Continuous e) (C : ℝ) (hC : ∀ x, ‖e x‖ ≤ C)
+    (heval : ∀ f : V, (fun x ↦ ⟪e x, f⟫_ℂ) =ᵐ[μ] ((f : H) : X → ℂ))
+    (A : H →L[ℂ] H) (r : X → H) (hr : Continuous r) (C' : ℝ) (hC' : ∀ x, ‖r x‖ ≤ C')
+    (hrow : ∀ f : H, (fun x ↦ ⟪r x, f⟫_ℂ) =ᵐ[μ] (A f : X → ℂ))
+    (B : V →L[ℂ] H) (c : X → ℝ) (hc : Continuous c) (hc₂ : MemLp c 2 μ)
+    (M : H →L[ℂ] H) (hM : ∀ f : H, ∀ᵐ x ∂μ, M f x = c x ^ 2 • f x) :
+    let j := V.subtypeL
+    let q := V.orthogonalProjectionOnto
+    let L := q.comp (M.comp (A.comp B))
+    let T := j.comp (L.comp q)
+    let k (p : X × X) := ∫ z,
+      (c z ^ 2 : ℝ) • (⟪e p.1, e z⟫_ℂ * ⟪r z, B (e p.2)⟫_ℂ) ∂μ
+    ∃ (hT : IsNuclearOperator T) (hL : IsNuclearOperator L),
+      Continuous k ∧
+      (∀ f : H, ∀ᵐ x ∂μ, Integrable (fun y ↦ k (x, y) * f y) μ ∧
+        T f x = ∫ y, k (x, y) * f y ∂μ) ∧
+      Integrable (fun x ↦ k (x, x)) μ ∧
+      hilbertTrace ⟨T, hT⟩ = (∫ x, k (x, x) ∂μ) ∧
+      hilbertTrace ⟨L, hL⟩ = ∫ x, k (x, x) ∂μ := by
+  intro j q L T k
+  let u₀ (z : X) : V := c z • e z
+  let u (z : X) : H := j (u₀ z)
+  let v (z : X) : V := c z • B.adjoint (r z)
+  have hu₀ : Continuous u₀ := hc.smul he
+  have hu : Continuous u := j.continuous.comp hu₀
+  have hv : Continuous v := hc.smul (B.adjoint.continuous.comp hr)
+  have hu₀₂ : MemLp u₀ 2 μ := by
+    refine (hc₂.norm.const_smul C).mono' hu₀.aestronglyMeasurable (ae_of_all _ fun z ↦ ?_)
+    change ‖c z • e z‖ ≤ C * ‖c z‖
+    rw [norm_smul, mul_comm C]
+    exact mul_le_mul_of_nonneg_left (hC z) (norm_nonneg _)
+  have hv₂ : MemLp v 2 μ := by
+    refine (hc₂.norm.const_smul (‖B.adjoint‖ * C')).mono' hv.aestronglyMeasurable
+      (ae_of_all _ fun z ↦ ?_)
+    change ‖c z • B.adjoint (r z)‖ ≤ (‖B.adjoint‖ * C') * ‖c z‖
+    rw [norm_smul, mul_comm ‖c z‖]
+    exact mul_le_mul_of_nonneg_right ((B.adjoint.le_opNorm (r z)).trans
+      (mul_le_mul_of_nonneg_left (hC' z) (norm_nonneg _))) (norm_nonneg _)
+  obtain ⟨U, hU, hUapply, hcont, hkernel, hdiag, htrace⟩ :=
+    sLocalTrace_evaluationKernel V (fun x ↦ j (e x)) u v (j.continuous.comp he)
+      C hC hu (j.comp_memLp' hu₀₂) (fun z ↦ (u₀ z).property) hv hv₂ heval
+  have hpair (z : X) (f : H) : ⟪(v z : H), f⟫_ℂ = c z • ⟪r z, B (q f)⟫_ℂ := by
+    rw [← V.inner_orthogonalProjectionOnto_eq_of_mem_left (v z) f]
+    change ⟪(c z : ℂ) • B.adjoint (r z), q f⟫_ℂ = _
+    rw [inner_smul_left, B.adjoint_inner_left, Complex.conj_ofReal, Complex.real_smul]
+  have hout (x z : X) : ⟪j (e x), u z⟫_ℂ = c z • ⟪e x, e z⟫_ℂ := by
+    change ⟪e x, (c z : ℂ) • e z⟫_ℂ = _
+    exact inner_smul_real_right _ _ _
+  have hsc (z : X) (g h : ℂ) : (c z • g) * (c z • h) = (c z ^ 2 : ℝ) • (g * h) := by
+    simp only [Complex.real_smul, Complex.ofReal_pow]
+    ring
+  have heq : T = U := by
+    ext f : 1
+    let b := B (q f)
+    let g := M (A b)
+    apply Lp.ext
+    filter_upwards [heval (q g), hUapply f] with x hx hux
+    change (q g : H) x = U f x
+    rw [← hx, V.inner_orthogonalProjectionOnto_eq_of_mem_left, hux, L2.inner_def]
+    apply integral_congr_ae
+    filter_upwards [hrow b, heval (e x), hM (A b)] with z hbz hxz hz
+    rw [hout, hpair, hsc]
+    change ⟪(e x : H) z, g z⟫_ℂ = _
+    rw [show g z = _ from hz, ← hbz, ← hxz, RCLike.inner_apply, inner_conj_symm]
+    simp only [Complex.real_smul]
+    ring
+  have hqj (f : V) : q (j f) = f := V.orthogonalProjectionOnto_mem_subspace_eq_self f
+  have hk : (fun p : X × X ↦
+      ∫ z, ⟪j (e p.1), u z⟫_ℂ * ⟪(v z : H), j (e p.2)⟫_ℂ ∂μ) = k := by
+    funext p
+    apply integral_congr_ae
+    filter_upwards with z
+    rw [hout, hpair, hsc, hqj]
+  rw [hk] at hcont hkernel hdiag htrace
+  have hT : IsNuclearOperator T := heq ▸ hU
+  have hTtrace : hilbertTrace ⟨T, hT⟩ = ∫ x, k (x, x) ∂μ :=
+    (congrArg hilbertTrace (Subtype.ext heq)).trans htrace
+  have hqT : q.comp T = L.comp q := by
+    ext f : 1
+    exact hqj (L (q f))
+  have hLq : IsNuclearOperator (L.comp q) := by
+    rw [← hqT]
+    obtain ⟨a, l, y, ha, hl, hy, hs⟩ := (isNuclearOperator_iff_isBanachNuclear T).mp hT
+    apply (isNuclearOperator_iff_isBanachNuclear _).mpr
+    refine ⟨a, l, q ∘ y, ha, hl, ?_, fun x ↦ ?_⟩
+    · simpa only [map_zero] using (q.continuous.tendsto 0).comp hy
+    · simpa only [Function.comp_apply, ContinuousLinearMap.comp_apply, map_smul] using
+        q.hasSum (hs x)
+  have hj : Function.Injective j := Subtype.val_injective
+  have hLqj : (L.comp q).comp j = L := by
+    ext f : 1
+    exact congrArg L (hqj f)
+  have hL : IsNuclearOperator L := hLqj ▸ (isNuclearOperator_factor_comps j hj _ hLq).1
+  refine ⟨hT, hL, hcont, heq ▸ hkernel, hdiag, hTtrace, ?_⟩
+  rw [← hTtrace, hilbertTrace_eq_nuclearTrace, hilbertTrace_eq_nuclearTrace]
+  have hn := nuclearTrace_factor_comps hilbert_approximationProperty
+    hilbert_approximationProperty j hj _ hLq
+  simpa only [hLqj] using hn
+
+section HaarRows
+
+open scoped NNReal
+
+variable {G : Type*} [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G]
+  [T2Space G] [LocallyCompactSpace G] [SecondCountableTopology G]
+  [MeasurableSpace G] [BorelSpace G] (ν : Measure G) [ν.IsHaarMeasure]
+
+/-- Paper: Theorem 12.4.1.1, pp. 515–517. At order zero the Haar convolution action
+on the quotient has continuous uniformly bounded evaluation rows. These are left
+translates of the reflected conjugate test in the quotient Hilbert space.
+Reconstruction: This discharges the action-row hypothesis of
+`sLocalTrace_projectedCutoffKernel_withRightFactor` at order zero. -/
+theorem sLocalTrace_testAction_orderZero_rows (m : G →ₜ* ℝ≥0ˣ) (φ : BruhatCompactSupport G) :
+    let μ := intervalSobolevMeasure ν (fun x ↦ Real.log ((m x).val : ℝ)) 0 0 0
+    let H₀ := Lp ℂ 2 μ
+    let A : H₀ →L[ℂ] H₀ := hardySobolevTestAction ν m 0 0 0 le_rfl le_rfl φ
+    ∃ (r : G → H₀) (C : ℝ), Continuous r ∧ (∀ x, ‖r x‖ ≤ C) ∧
+      ∀ f : H₀, (fun x ↦ ⟪r x, f⟫_ℂ) =ᵐ[μ] (A f : G → ℂ) := by
+  intro μ H₀ A
+  have hμ : μ = ν := by
+    simp [μ, intervalSobolevMeasure, intervalSobolevDensity]
+  let κ (x : G) : ℂ := star (φ.val x⁻¹)
+  have hφ : Continuous φ.val := continuous_of_bruhatSmooth
+    ((mem_bruhatSmoothSubmodule_iff _).1 φ.property.1)
+  have hκ : Continuous κ := (hφ.comp continuous_inv).star
+  have hκc : HasCompactSupport κ :=
+    (φ.property.2.comp_homeomorph (Homeomorph.inv G)).comp_left (star_zero ℂ)
+  have hκLp : MemLp κ 2 μ := hμ.symm ▸ hκ.memLp_of_hasCompactSupport hκc
+  let b : H₀ := hκLp.toLp κ
+  let τ := hardySobolevTranslation ν m 0 0 0 le_rfl le_rfl
+  let r (x : G) : H₀ := τ x b
+  have hbAe : (b : G → ℂ) =ᵐ[ν] κ := hμ ▸ hκLp.coeFn_toLp
+  have hrAe (x : G) : (r x : G → ℂ) =ᵐ[ν] fun y ↦ star (φ.val (y⁻¹ * x)) := by
+    apply (hardySobolevTranslation_apply ν m 0 0 0 le_rfl le_rfl x b).trans
+    filter_upwards [(measurePreserving_mul_left ν x⁻¹).quasiMeasurePreserving.ae_eq_comp hbAe]
+      with y hy
+    change (b : G → ℂ) (x⁻¹ * y) = κ (x⁻¹ * y) at hy
+    exact hy.trans (by simp [κ])
+  have hrCont : Continuous r :=
+    (exists_hardySobolevTranslation ν m 0 0 0 le_rfl le_rfl).choose_spec.2.comp
+      (continuous_id.prodMk continuous_const)
+  refine ⟨r, ‖b‖, hrCont, fun x ↦ ?_, fun f ↦ ?_⟩
+  · have hτ : ‖τ x‖ ≤ 1 := by
+      simpa using norm_hardySobolevTranslation_le ν m 0 0 0 le_rfl le_rfl x
+    exact ((τ x).le_opNorm b).trans (mul_le_of_le_one_left (norm_nonneg _) hτ)
+  · rw [show ae μ = ae ν by rw [hμ]]
+    filter_upwards [hardySobolevTestAction_apply ν m 0 0 0 le_rfl le_rfl φ f] with x hx
+    rw [show A f x = lcaConvolution ν φ.val f x from hx, L2.inner_def]
+    have hconv : lcaConvolution ν φ.val f x = ∫ y, φ.val (y⁻¹ * x) * f y ∂ν := by
+      let g (y : G) := φ.val y * f (y⁻¹ * x)
+      rw [lcaConvolution, ← integral_div_left_eq_self g ν x]
+      apply integral_congr_ae
+      exact ae_of_all _ fun y ↦ by simp [g, div_eq_mul_inv, mul_comm x]
+    rw [hconv]
+    calc
+      _ = ∫ y, ⟪(r x : H₀) y, f y⟫_ℂ ∂ν :=
+        congrArg (fun μ' : Measure G ↦ ∫ y, ⟪(r x : H₀) y, f y⟫_ℂ ∂μ') hμ
+      _ = _ := by
+        apply integral_congr_ae
+        filter_upwards [hrAe x] with y hy
+        rw [hy, RCLike.inner_apply]
+        change f y * star (star (φ.val (y⁻¹ * x))) = φ.val (y⁻¹ * x) * f y
+        rw [star_star, mul_comm]
+
+end HaarRows
+
 end RiemannMasullo.Isolated
