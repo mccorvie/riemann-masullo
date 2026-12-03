@@ -5088,6 +5088,114 @@ theorem abs_integral_mul_le_two_mul_integral_positive_part_of_support
 
 end TaperMoments
 
+section CutoffBand
+
+/-- Mass at positive delay gives a quantitative bound on the difference
+between a unit atom and the Laplace transform of a causal probability measure. -/
+theorem measureReal_Ici_mul_one_sub_exp_le_norm_sub_laplace
+    (ν : Measure ℝ) [IsProbabilityMeasure ν] (hν : ∀ᵐ x ∂ν, 0 ≤ x)
+    (z : ℂ) (hz : 0 ≤ z.re) (r : ℝ) :
+    ν.real (Ici r) * (1 - Real.exp (-z.re * r)) ≤
+      ‖1 - ∫ x, Complex.exp (-z * (x : ℂ)) ∂ν‖ := by
+  let f (x : ℝ) : ℂ := Complex.exp (-z * (x : ℂ))
+  have hf_norm (x : ℝ) : ‖f x‖ = Real.exp (-z.re * x) := by
+    simp [f, Complex.norm_exp, Complex.mul_re]
+  have hf : Integrable f ν := by
+    refine (integrable_const (1 : ℝ)).mono' (by fun_prop) ?_
+    filter_upwards [hν] with x hx
+    rw [hf_norm]
+    exact Real.exp_le_one_iff.mpr (by nlinarith [mul_nonneg hz hx])
+  have hg : Integrable (fun x ↦ 1 - ‖f x‖) ν := (integrable_const 1).sub hf.norm
+  let c := 1 - Real.exp (-z.re * r)
+  have hc : Integrable ((Ici r).indicator (fun _ : ℝ ↦ c)) ν :=
+    (integrable_const c).indicator measurableSet_Ici
+  calc
+    _ = ∫ x, (Ici r).indicator (fun _ : ℝ ↦ c) x ∂ν := by
+      rw [integral_indicator_const c measurableSet_Ici, smul_eq_mul]
+    _ ≤ ∫ x, 1 - ‖f x‖ ∂ν := by
+      apply integral_mono_ae hc hg
+      filter_upwards [hν] with x hx
+      rw [hf_norm]
+      by_cases hxr : x ∈ Ici r
+      · rw [indicator_of_mem hxr]
+        exact sub_le_sub_left (Real.exp_le_exp.mpr
+          (mul_le_mul_of_nonpos_left hxr (neg_nonpos.mpr hz))) 1
+      · rw [indicator_of_notMem hxr]
+        exact sub_nonneg.mpr (Real.exp_le_one_iff.mpr (by nlinarith [mul_nonneg hz hx]))
+    _ = 1 - ∫ x, ‖f x‖ ∂ν := by rw [integral_sub (integrable_const 1) hf.norm]; simp
+    _ ≤ 1 - ‖∫ x, f x ∂ν‖ := sub_le_sub_left (norm_integral_le_integral_norm _) 1
+    _ ≤ _ := by
+      simpa only [norm_one] using (norm_sub_norm_le (1 : ℂ) (∫ x, f x ∂ν))
+
+/-- Real integration by parts on the band between two sharp cutoffs. The two
+endpoints and the derivative of the band weight are the Stieltjes terms in
+the causal inverse for the full packet. -/
+theorem integral_cutoff_band_mul_translated_derivative
+    (G G' : ℝ → ℝ) (hG : ∀ x, HasDerivAt G (G' x) x) (hG' : Continuous G')
+    (a c u k : ℝ) :
+    (∫ x in a..c, G x * (k * G (u + c - x) - G' (u + c - x))) =
+      G c * G u - G a * G (u + c - a) -
+        ∫ x in a..c, (G' x - k * G x) * G (u + c - x) := by
+  let V (x : ℝ) := G (u + c - x)
+  let V' (x : ℝ) := -G' (u + c - x)
+  have hD (x : ℝ) : HasDerivAt V (V' x) x := by
+    have harg : HasDerivAt (fun y : ℝ ↦ u + c - y) (-1) x :=
+      (hasDerivAt_id x).const_sub (u + c)
+    convert (hG (u + c - x)).comp x harg using 1 <;> simp [V, V', Function.comp_def]
+  have hcontG : Continuous G := continuous_iff_continuousAt.mpr fun x ↦ (hG x).continuousAt
+  have hcontV : Continuous V := continuous_iff_continuousAt.mpr fun x ↦ (hD x).continuousAt
+  have hcontV' : Continuous V' := by dsimp [V']; fun_prop
+  have hleft : Continuous (fun x ↦ G x * (k * V x + V' x)) :=
+    hcontG.mul ((hcontV.const_mul k).add hcontV')
+  have hright : Continuous (fun x ↦ (G' x - k * G x) * V x) :=
+    (hG'.sub (hcontG.const_mul k)).mul hcontV
+  have hparts := intervalIntegral.integral_deriv_mul_eq_sub_of_hasDerivAt
+    hcontG.continuousOn hcontV.continuousOn (fun x _ ↦ hG x) (fun x _ ↦ hD x)
+    (hG'.intervalIntegrable a c) (hcontV'.intervalIntegrable a c)
+  have hsplit (x : ℝ) : G' x * V x + G x * V' x =
+      G x * (k * V x + V' x) + (G' x - k * G x) * V x := by ring
+  simp_rw [hsplit] at hparts
+  rw [intervalIntegral.integral_add (hleft.intervalIntegrable a c)
+    (hright.intervalIntegrable a c)] at hparts
+  simpa only [V, V', ← sub_eq_add_neg, add_sub_cancel_right] using (eq_sub_of_add_eq hparts)
+
+end CutoffBand
+
+section BinarySubmean
+
+/-- A bounded nonnegative submean profile vanishes if repeating one branch
+reaches zero within a uniformly bounded number of steps. -/
+theorem eq_zero_of_bddAbove_binary_submean_of_iterate_left_zero
+    {X : Type*} [Nonempty X] (f : X → ℝ) (left right : X → X) (n : ℕ)
+    (hbound : BddAbove (Set.range f)) (hpos : ∀ x, 0 ≤ f x)
+    (hmean : ∀ x, f x ≤ (f (left x) + f (right x)) / 2)
+    (hstop : ∀ x, f ((left^[n]) x) = 0) : f = 0 := by
+  let M := sSup (Set.range f)
+  have hM (x : X) : f x ≤ M := le_csSup hbound (Set.mem_range_self x)
+  have hhalf (x : X) : f x ≤ (f (left x) + M) / 2 := by
+    exact (hmean x).trans (by linarith [hM (right x)])
+  have hiter (k : ℕ) (x : X) :
+      f x ≤ (1 / 2 : ℝ)^k * f ((left^[k]) x) + (1 - (1 / 2 : ℝ)^k) * M := by
+    induction k generalizing x with
+    | zero => simp
+    | succ k ih =>
+        calc
+          _ ≤ (f (left x) + M) / 2 := hhalf x
+          _ ≤ ((1 / 2 : ℝ)^k * f ((left^[k]) (left x)) +
+              (1 - (1 / 2 : ℝ)^k) * M + M) / 2 := by linarith [ih (left x)]
+          _ = _ := by rw [Function.iterate_succ_apply, pow_succ]; ring
+  have htight : M ≤ (1 - (1 / 2 : ℝ)^n) * M := by
+    apply csSup_le (Set.range_nonempty f)
+    rintro _ ⟨x, rfl⟩
+    simpa [hstop x] using hiter n x
+  have hm : M ≤ 0 := by
+    have hprod : (1 / 2 : ℝ)^n * M ≤ 0 := by linarith
+    exact nonpos_of_mul_nonpos_right hprod (by positivity)
+  funext x
+  exact le_antisymm ((hM x).trans hm) (hpos x)
+
+end BinarySubmean
+
 section PositiveAbelPrefix
 
 open scoped ENNReal
