@@ -34,7 +34,14 @@ about the forms themselves.
   substitution `y = exp t`, it is the main term of the prime number theorem for the prime terms,
   `∫_{y > 1} y ^ (-1/2) (F (log y) + F (-log y)) dy`.
 * The whole pole term has one positive and one negative direction: it equals
-  `2 (∫ h x * cosh (x / 2)) ^ 2 - 2 (∫ h x * sinh (x / 2)) ^ 2`.
+  `2 (∫ h x * cosh (x / 2)) ^ 2 - 2 (∫ h x * sinh (x / 2)) ^ 2`. This is Proposition 2 (ii) of
+  B. Andrade (B. W. de Andrade Silva), *The pole term is the only obstruction to Perron structure
+  in the localized Weil quadratic form*, Zenodo, 13 June 2026, doi:10.5281/zenodo.20682834, and
+  the pole term of Lemma 6.1 of X. Zhu, *Weil positivity in compact windows*, arXiv:2608.24827
+  (2026). A. Connes and C. Consani, *Spectral triples and ζ-cycles*, arXiv:2106.01715 (2021),
+  Lemma 2.7, compute the pole term in a cosine and sine basis of the window, where it already
+  has this form: positive of rank one on the even functions and negative of rank one on the odd
+  ones.
 -/
 
 public noncomputable section
@@ -110,7 +117,8 @@ private lemma two_cosh_half_eq (t : ℝ) :
 
 /-- Paper: Theorem 12.5.1.1, p. 520. For an integrable profile `h` vanishing outside `[-L, L]`,
 the pole term is `2 (∫ h x * cosh (x / 2)) ^ 2 - 2 (∫ h x * sinh (x / 2)) ^ 2`: it has one
-positive and one negative direction. -/
+positive and one negative direction. This is Proposition 2 (ii) of B. Andrade, Zenodo, 13 June
+2026, doi:10.5281/zenodo.20682834 (see the module docstring for this and the other sources). -/
 theorem poleForm_eq_sq_sub_sq {h : ℝ → ℝ} {L : ℝ} (hint : Integrable h)
     (hsupp : ∀ x, x ∉ Set.Icc (-L) L → h x = 0) :
     poleForm h = 2 * (∫ x, h x * Real.cosh (x / 2)) ^ 2 -
