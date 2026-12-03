@@ -89,8 +89,9 @@ local instance instAllTypesDefectsInnerRegular (s : ℝ) :
       (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)
   infer_instance
 
-/-- The angular piece of type `ω` of a test transforms under `ω`. -/
-private theorem angularPiece_mul_normOne (Φ : BruhatCompactSupport J) (om : PontryaginDual J₁)
+/-- Paper: Theorem 12.4.1.1, p. 515. The angular piece `Q(ω, Φ)` of type `ω` of a compact test
+transforms under `ω`: `Q(ω, Φ)(q h) = ω(h)⁻¹ Q(ω, Φ)(q)` for every norm-one class `h`. -/
+theorem angularPiece_mul_normOne (Φ : BruhatCompactSupport J) (om : PontryaginDual J₁)
     (q : J) (h : J₁) :
     (piece(om, Φ)).val (q * h.val) = (om h : ℂ)⁻¹ * (piece(om, Φ)).val q := by
   have hh := bruhatCompactAngularProjection_homogeneous (continuousSIdeleQuotientNorm F S)

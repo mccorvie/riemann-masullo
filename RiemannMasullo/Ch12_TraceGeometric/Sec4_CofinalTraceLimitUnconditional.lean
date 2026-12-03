@@ -107,11 +107,11 @@ local instance instCofinalTraceUnconditionalInnerRegular (s : ℝ) :
       (continuous_intervalSobolevDensity_comp_logSIdeleQuotientNorm (F := F) (S := S) s)
   infer_instance
 
-/-- A smooth antitone frequency profile `b₀`, equal to `1` below `B - ε > 0` and to `0` above
-`B`, gives the hypotheses on the frequency cutoff `b = b₀` of the defect identity: smoothness,
-`‖b‖ ≤ 1` on `[0, ∞)`, the plateau on `[0, B - ε]` and bounded derivatives of every finite order
-on `[0, ∞)`. -/
-private theorem frequencyProfile_cutoffData {b₀ : ℝ → ℝ} {B ε : ℝ}
+/-- Paper: Theorem 12.4.1.1, Step II, p. 516. A smooth antitone frequency profile `b₀`, equal to
+`1` below `B - ε > 0` and to `0` above `B`, gives the hypotheses on the frequency cutoff `b = b₀`
+of the defect identity: smoothness, `‖b‖ ≤ 1` on `[0, ∞)`, the plateau on `[0, B - ε]` and
+bounded derivatives of every finite order on `[0, ∞)`. -/
+theorem frequencyProfile_cutoffData {b₀ : ℝ → ℝ} {B ε : ℝ}
     (hbSmooth : ContDiff ℝ (∞ : ℕ∞ω) b₀) (hbAnti : Antitone b₀)
     (hbLow : ∀ r, r ≤ B - ε → b₀ r = 1) (hbHigh : ∀ r, B ≤ r → b₀ r = 0) (hpos : 0 < B - ε) :
     ContDiff ℝ (∞ : ℕ∞ω) (fun r ↦ (b₀ r : ℂ)) ∧ (∀ t, 0 ≤ t → ‖(b₀ t : ℂ)‖ ≤ 1) ∧
