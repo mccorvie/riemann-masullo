@@ -111,12 +111,16 @@ its step is positivity at the next window.
    (Hamburger 1921) needs the Dirichlet series and the functional equation together. With the
    functional equation alone, data of Davenport–Heilbronn type remain. With the Euler product
    alone, data of Beurling type remain. This last part is a reading, not Lean.
-4. It does not reduce, window by window, to positivity at the next window. Tests:
-   `step_family_iff`, `exists_step_failure_before`, `conditional_step_fails_iff`,
-   `closing_A_used_content`, `pinning_exact_iff` and `closing_B_pinned`. A mechanism that does
-   reduce has positivity at the larger window as its used content (case (i)). Such a lemma
-   also flags every failing datum before it fails, so an early flag is no evidence of content
-   (`exists_step_failure_before`).
+4. Pinning `𝒲` is not enough. Tests: `step_family_iff`, `exists_step_failure_before`,
+   `conditional_step_fails_iff`, `closing_A_used_content`, `pinning_exact_iff` and
+   `closing_B_pinned`. A statement that pins `𝒲` on the larger window turns the step into
+   positivity of the actual datum there and contributes nothing from the smaller windows
+   (case (i)). Such a mechanism needs a separate proof of that positivity, from a source other
+   than the statements that pin `𝒲`. Weil's proof for curves over finite fields is of this
+   kind. The geometry of `C × C` pins the data, the self-intersection `2 − 2g` of the diagonal
+   fixing the term that plays the role of the conductor, and the Castelnuovo–Severi inequality
+   then proves the positivity. A step lemma also flags every failing datum before it fails, so
+   an early flag is no evidence of content (`exists_step_failure_before`).
 5. It is exact on the zeros, the lowest ones most. In the round's numerics, moving the lowest
    pair of zeros of ζ off the line by `10⁻¹⁴` to `10⁻²⁵` already makes a window form with
    `8 ≤ X ≤ 12` negative. Tests: `closing_B_window` and `closing_signed` (statements that read
