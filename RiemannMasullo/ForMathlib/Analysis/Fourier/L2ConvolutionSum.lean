@@ -48,7 +48,7 @@ theorem fourierMultiplierCLM_eq_sum_convolution {g : ℝ → ℂ} (hg : g.HasTem
   rw [fourierMultiplierCLM_convolution_mul hg, SchwartzMap.convolution_apply]
 
 /-- If a Schwartz kernel is a finite sum `q = Σᵢ aᵢ ⋆ bᵢ` with Schwartz `aᵢ, bᵢ`, the `L²`
-convolution operators satisfy `C_q = Σᵢ C_{aᵢ} C_{bᵢ}`; this is
+convolution operators satisfy `C_q = Σᵢ C_{aᵢ} C_{bᵢ}`. This is
 `l2ConvolutionCLM_eq_comp_add_comp` with any finite number of terms. Both sides are continuous
 and agree on the dense subspace of Schwartz functions, where convolution is associative. -/
 theorem l2ConvolutionCLM_eq_sum_comp {ι : Type*} (s : Finset ι) {q : 𝓢(ℝ, ℂ)}

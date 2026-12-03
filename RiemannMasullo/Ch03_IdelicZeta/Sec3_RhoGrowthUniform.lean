@@ -25,7 +25,7 @@ archimedean parameters (the exponents `t_w` and, at complex places, the weights 
 The proof is that of `Sec3_RhoGrowth.lean`, with the constants tracked:
 
 * at a real place the quotient of Euler factors is `Γ_ℝ(z + t + a) / Γ_ℝ(1 - z - t + a)`, and at a
-  complex place `Γ_ℂ(z + t + |n|/2) / Γ_ℂ(1 - z - t + |n|/2)`; both are bounded on the strip
+  complex place `Γ_ℂ(z + t + |n|/2) / Γ_ℂ(1 - z - t + |n|/2)`. Both are bounded on the strip
   `1/4 ≤ Re z ≤ 3/4` by a constant times `(1 + R + |Im z|)^{1/2}` by the uniform gamma ratio
   `exists_norm_Gamma_mk_div_Gamma_mk_le`, which is uniform in the weight;
 * at a finite place the Euler factors are bounded uniformly in the character, and the epsilon factor
@@ -35,7 +35,7 @@ The proof is that of `Sec3_RhoGrowth.lean`, with the constants tracked:
 
 On the narrower strip `|Re z - 1/2| ≤ δ` the same argument gives `(1 + R + |Im z|)^{2δd}`, hence
 `|∂^k phase(χ)(ξ)| ≤ C (1 + R + |ξ|)^ε` for any `ε > 0`
-(`exists_norm_iteratedDeriv_criticalPhase_le_uniform_rpow`); the row bounds of the projection
+(`exists_norm_iteratedDeriv_criticalPhase_le_uniform_rpow`). The row bounds of the projection
 defect need an exponent below `1/2`.
 
 Several private lemmas of `Sec3_RhoGrowth.lean` are repeated here (with the suffix `_u`).
@@ -735,7 +735,7 @@ the `k`th derivative of the Tate phase `ξ ↦ ρ_S(χ |·|^{1/2 - 2πiξ})` sat
 `|∂^k phase(ξ)| ≤ C (1 + R + |ξ|)^{d/2}` for all real `ξ`, where `d` is the number of infinite
 places.
 Reconstruction: the paper bounds the derivatives for one character (with a constant depending on
-it); summing the projection defects of Theorem 12.4.1.1 over the angular types of a test (#7354)
+it). Summing the projection defects of Theorem 12.4.1.1 over the angular types of a test (#7354)
 needs the dependence on the character, which is polynomial in its archimedean parameters. -/
 theorem exists_norm_iteratedDeriv_criticalPhase_le_uniform
     (Φfin : ∀ v : S, Finset (PontryaginDual (v.val.adicCompletion F)ˣ)) (k : ℕ) :

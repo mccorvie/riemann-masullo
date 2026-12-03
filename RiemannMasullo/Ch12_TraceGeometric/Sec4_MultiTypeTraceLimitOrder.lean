@@ -344,7 +344,7 @@ orthogonal: for `χ ≠ ψ`, every vector of the full band `Isolated.sLocalFullP
 and radius `Λ` is orthogonal to every vector of the full band of type `ψ` and radius `Λ'`. The
 generators of the band of type `χ` have type `χ`, and translations by norm-one classes preserve
 the Sobolev measure.
-Reconstruction: the paper treats one angular type at a time; this is the orthogonality that
+Reconstruction: the paper treats one angular type at a time. This is the orthogonality that
 splits the compressed trace of a test with several types over the types. -/
 theorem inner_eq_zero_of_mem_fullBand {s : ℝ} (hs : 0 ≤ s) {χ ψ : PontryaginDual J₁}
     (hne : χ ≠ ψ) (Λ Λ' : ℝ) {u v : W(s)}

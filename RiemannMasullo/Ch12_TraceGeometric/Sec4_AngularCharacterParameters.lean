@@ -268,7 +268,7 @@ place, `χ₀(β_w(θ)) = e^{i c'_w θ}` along the class of `e^{iθ}`, such that
 real-place shape of `χ₀`, and every exponent and weight of its complex-place shape, are bounded by
 `R = Σ_w (|c_w| + |c'_w|)`. These are the archimedean hypotheses of
 `exists_norm_iteratedDeriv_criticalPhase_le_uniform` with this `R`.
-Reconstruction: the paper does not track the dependence of its estimates on the character; the
+Reconstruction: the paper does not track the dependence of its estimates on the character. The
 frequencies are the derivatives of the angular type along one-parameter subgroups of the norm-one
 group (`pontryaginDual_apply_eq_of_val_eq`). -/
 theorem exists_frequencies_archimedeanShape_le (χ₀ : PontryaginDual Jₛ) :
@@ -583,7 +583,7 @@ part an unramified twist `η₀ |·|^{iτ}` of a member `η₀` of `Φfin v`: th
 subgroups act trivially on the test and its radial factors
 (`BruhatCompactSupport.exists_nhds_forall_subgroup_invariant`), the other types have zero angular
 pieces (`bruhatCompactAngularProjection_apply_eq_zero_of_ne_one`).
-Reconstruction: the paper does not track the dependence of its estimates on the character; this
+Reconstruction: the paper does not track the dependence of its estimates on the character. This
 is the bounded conductor of the angular types of a fixed test. -/
 theorem exists_finiteFamily_sLocalFiniteRestriction (V : Set Jₛ) (hV : V ∈ 𝓝 1) :
     ∃ (U : ∀ v : S, Subgroup (v.val.adicCompletion F)ˣ)

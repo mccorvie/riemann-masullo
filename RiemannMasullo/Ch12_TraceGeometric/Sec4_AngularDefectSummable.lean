@@ -33,7 +33,7 @@ terms of the constants that rows B4 and B5 control uniformly in the type.
   weighted projection defect of the piece `Q(ω, Φ)` at every admissible cutoff pair `p` is at
   most `Bd ω ((M + √(log p.2)) / log p.2 + (log p.1)^{-1/2})`. For the types trivial on the
   insertions of the open subgroups `U_v` of B5 the constants come from B4 and the absorption
-  `exists_summable_logTest_angularPiece_le`; for the other types the pieces of the radial split
+  `exists_summable_logTest_angularPiece_le`. For the other types the pieces of the radial split
   vanish, and so does the bound.
 * `exists_summable_norm_hilbertTrace_weightedProjectionDefect_angular_eventually_le`. The same
   along every cofinal filter `l ≤ atTop ×ˢ atTop` with `p.2 ≤ p.1` eventually: eventually along
@@ -235,7 +235,7 @@ every actual order-zero operator `A₀` at `p` (as in
 satisfies
 `‖tr ((J P - J) L A₀)‖ ≤ Σᵢ κ Dᵢ √(max Cr 0) ((M + √(log p.2)) / log p.2 + (log p.1)^{-1/2})`.
 Reconstruction: the proof of `tendsto_hilbertTrace_weightedProjectionDefect_of_profiles` with the
-explicit bound `norm_hilbertTrace_projectionDefect_le_of_columnRowBounds_floor`; the paper gives
+explicit bound `norm_hilbertTrace_projectionDefect_le_of_columnRowBounds_floor`. The paper gives
 no bound of the projection defect. -/
 theorem norm_hilbertTrace_weightedProjectionDefect_le_of_factorization {s : ℝ} (hs : 0 ≤ s)
     (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) :
@@ -580,7 +580,7 @@ Reconstruction: p. 515 treats one angular type at a time, and the paper does not
 projection defects over the types. The bound combines the radial split B2, the finite family of
 finite parts B5 (`exists_finiteFamily_sLocalFiniteRestriction`), the uniform constants B4 and the
 absorption of the archimedean parameters (`exists_summable_logTest_angularPiece_le`) in
-`norm_hilbertTrace_weightedProjectionDefect_le_of_factorization`; the types that are not trivial
+`norm_hilbertTrace_weightedProjectionDefect_le_of_factorization`. The types that are not trivial
 on the open subgroups of B5 have vanishing pieces. -/
 theorem exists_summable_norm_hilbertTrace_weightedProjectionDefect_angular_le {s : ℝ}
     (hs : 0 ≤ s) (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S))

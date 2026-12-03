@@ -18,7 +18,7 @@ kernels. This file states that limit in bounded form, at one stage: if
 
 for a constant `κ` that depends only on `s`
 (`norm_hilbertTrace_projectionDefect_le_of_columnRowBounds_floor`). The six regions, the
-hypotheses and the estimates are those of the limit lemma; the constants of the energies are those
+hypotheses and the estimates are those of the limit lemma. The constants of the energies are those
 of `MaskedTranslateEnergyBounds.lean`.
 -/
 
@@ -324,7 +324,7 @@ are bounded by the masked energies `E_in(u)` of rapidly decreasing kernels `H j`
 `‖H j t‖ ≤ D j (1 + |t|)^{-(⌈s⌉ + 4 ⌈s/2⌉ + 8)}` for all `t`, then
 `‖tr ((J P - J) L A)‖ ≤ Σⱼ (κ D j √C_r' ((M + T) / (-a) + 1 / √N) +
 2 √(C_e C_r' π (1 + a²)^{s/2} e^{-T}))`, where `C_r' = max C_r 0`.
-Reconstruction: this is the estimate inside the limit lemma, with its constants kept; the paper
+Reconstruction: this is the estimate inside the limit lemma, with its constants kept. The paper
 gives no bound of the projection defect (its route has none), and summing the defects over the
 angular types of a general test needs one that is uniform in the kernels. -/
 theorem norm_hilbertTrace_projectionDefect_le_of_columnRowBounds_floor

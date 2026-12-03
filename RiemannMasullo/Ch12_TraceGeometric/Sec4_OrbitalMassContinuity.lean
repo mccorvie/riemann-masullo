@@ -94,7 +94,7 @@ private theorem norm_le_of_logRemainders {X Y W y l κ : ℂ} {b : ℝ}
   linarith
 
 /-- For one test, the sharp orbital masses at all radii in `(0, R₁]` are absolutely summable
-over the S-units, with one bound. Radii at most one are the small-radius bound; radii in
+over the S-units, with one bound. Radii at most one are the small-radius bound. Radii in
 `[1, R₁]` are the logarithmic expansion, whose constant term is the mass at radius one up to a
 summable remainder. -/
 private theorem exists_sharpMass_tsum_le
@@ -368,7 +368,7 @@ summable over the S-units, and their summed absolute values are bounded by one c
 seminorm of `f`.
 Reconstruction: p. 515 reduces to homogeneous tests "without loss of generality" (ERRATA I394).
 Summing the per-type identities over the angular series of a general test needs that the
-orbital masses at a fixed annulus depend continuously on the lift; the paper does not state it.
+orbital masses at a fixed annulus depend continuously on the lift. The paper does not state it.
 The proof is soft: each mass is continuous on every Fréchet stage by Fatou's lemma, the sum
 converges for each test by `exists_sLocalTraceSharpMass_smallRadius_bound` and
 `sLocalTraceSharpMass_remainder_bound`, and the compact test space is barrelled. -/
@@ -408,7 +408,7 @@ and frequency radius law `γ` on `[c, B]` (`lTop, lFloor, c > 0`), the sum over 
 the differences of smoothed orbital masses converges for every compact lift and is a continuous
 linear functional of the lift. By `exists_sLocalTrace_fixedAnnulus_smoothMass_difference` this
 sum is the raw orbital diagonal at that annulus.
-Reconstruction: the continuity in the lift is not stated in the paper; it is what summing the
+Reconstruction: the continuity in the lift is not stated in the paper. It is what summing the
 per-type identities over the angular series of a general test needs (p. 515, ERRATA I394). -/
 theorem exists_continuousLinearMap_fixedAnnulus_smoothMass_difference
     (hRam : ∀ v : V, differentIdeal ℤ (𝓞 F) ≤ v.asIdeal → v ∈ S)
@@ -459,7 +459,7 @@ differences of smoothed orbital masses at one annulus, which are the raw orbital
 (`exists_sLocalTrace_fixedAnnulus_smoothMass_difference`), form a convergent series with sum
 the one of `f`.
 Reconstruction: the paper sums the per-type identities over the angular types of a test
-without argument (p. 515, ERRATA I394); this is the exchange of that sum with the raw diagonal
+without argument (p. 515, ERRATA I394). This is the exchange of that sum with the raw diagonal
 at a fixed annulus. -/
 theorem hasSum_fixedAnnulus_rawDiagonal_of_hasSum
     (hRam : ∀ v : V, differentIdeal ℤ (𝓞 F) ≤ v.asIdeal → v ∈ S)

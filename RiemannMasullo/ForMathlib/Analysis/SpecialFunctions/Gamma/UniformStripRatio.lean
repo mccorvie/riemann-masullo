@@ -12,8 +12,8 @@ import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 For real parts `x, x' ≥ 1/8` with `|x - x'| ≤ 1/2` and every height `y`,
 `|Γ(x + iy) / Γ(x' + iy)| ≤ C (x'² + y²)^{(x - x')/2}`
 with one constant `C` (`exists_norm_Gamma_mk_div_Gamma_mk_le`). This is the uniformity in the real
-part that Stirling's formula gives; `norm_Gamma_div_le_rpow_on_strip` covers only bounded real
-parts. As a consequence, for `1/4 ≤ Re z ≤ 3/4` and every real shift `r ≥ 0`,
+part that Stirling's formula gives. The lemma `norm_Gamma_div_le_rpow_on_strip` covers only
+bounded real parts. As a consequence, for `1/4 ≤ Re z ≤ 3/4` and every real shift `r ≥ 0`,
 `|Γ(z + r) / Γ(1 - z + r)| ≤ C (1 + r + |Im z|)^{2 Re z - 1}`
 (`exists_norm_Gamma_add_div_Gamma_one_sub_add_le`).
 

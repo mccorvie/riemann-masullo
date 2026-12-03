@@ -93,7 +93,7 @@ Let `Φfin v` be a finite set of unitary characters of the units of the completi
 `‖M(χ) u t‖ ≤ C (1 + R) ^ (d/2) q(u) (1 + |t|) ^ (-K)`, where `M(χ)` is the Fourier multiplier
 by the Tate phase on the critical line, `d` is the number of infinite places and `q(u)` is the
 supremum of the Schwartz seminorms of order at most `(k, K)` of `𝓕 u`.
-Reconstruction: the paper does not bound the kernels of the projection defect; this is the decay
+Reconstruction: the paper does not bound the kernels of the projection defect. This is the decay
 constant `D` of the explicit defect bound for the kernels `M(χ) uᵢ` of the radial split, with its
 dependence on the character. -/
 theorem exists_norm_fourierMultiplier_criticalPhase_le_uniform
@@ -556,7 +556,7 @@ differentiable `ψ` vanishing outside `[-L, L]` with `‖ψ‖, ‖ψ'‖ ≤ M`
 with `|b| ≤ 1` and `∫ |b'| ≤ 1`, and `G = U* φ_u` with `Ls G ∈ K`:
 `‖(1 - P_K) J* Lf (U* φ_u)‖² ≤ C (A M)² (1 + u²)^{-(s+2)/2}`.
 Reconstruction: `exists_sq_norm_complement_inclusion_adjoint_reflectedRow_le` with the constant
-tracked; the paper gives no bound of the projection defect. -/
+tracked. The paper gives no bound of the projection defect. -/
 theorem sq_norm_complement_inclusion_adjoint_reflectedRow_le_of_phase {s : ℝ} (hs : 0 ≤ s)
     {L : ℝ} (hL : 0 ≤ L) :
     ∃ C : ℝ, 0 ≤ C ∧ ∀ (τ : ℝ≥0ˣ →ₜ* Iₛ), RightInverse τ (sIdeleNorm F S) →

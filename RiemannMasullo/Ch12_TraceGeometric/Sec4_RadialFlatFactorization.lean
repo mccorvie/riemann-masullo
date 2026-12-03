@@ -256,7 +256,7 @@ variable {G : Type*} [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G]
 The angular projection commutes with radial averages: if `Φ x = Σᵢ ∫ φᵢ(t) Ψᵢ(x γ(t)) dt` with
 continuous compactly supported `φᵢ`, then
 `Q(ω, Φ) x = Σᵢ ∫ φᵢ(t) Q(ω, Ψᵢ)(x γ(t)) dt` for every type `ω`.
-Reconstruction: Fubini on the compact norm-one group times the line; the paper uses this
+Reconstruction: Fubini on the compact norm-one group times the line. The paper uses this
 commutation implicitly when it treats homogeneous tests "without loss of generality". -/
 theorem bruhatCompactAngularProjection_apply_eq_sum_integral
     (ω : PontryaginDual m.toMonoidHom.ker) (γ : ℝ → G) (hγ : Continuous γ) {n : ℕ}
@@ -475,7 +475,7 @@ split of the log test. With `χ₀`, `Lf`, `U` and the norm-one log test `k` of 
 every split `k = Σᵢ uᵢ ⋆ vᵢ` into Schwartz functions and all `L²(ℝ)` convolution operators
 `C_{Hᵢ}`, `C_{ψᵢ}` with kernels `Hᵢ = M(χ₀) uᵢ` and `ψᵢ = vᵢ`, every actual operator factors as
 `R CΦ T* M T = Σᵢ (Lf Mρ C_{Hᵢ}) (C_{ψᵢ} M T)`.
-Deviation: the hypotheses are those of L11; the split is an input instead of the
+Deviation: the hypotheses are those of L11. The split is an input instead of the
 Dixmier–Malliavin split of `k` chosen inside L11. -/
 theorem exists_sLocalFullReflected_flatFactorization_orderZero_sum
     (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) (ω : PontryaginDual J₁)
@@ -591,7 +591,7 @@ convolution operators `C_{Hᵢ}` with kernels `Hᵢ = M(χ₀) uᵢ` and `C_{ψ�
 actual order-zero operator of the piece factors as
 `R C_{Q(ω,Φ)} T* M T = Σᵢ (Lf Mρ C_{Hᵢ}) (C_{ψᵢ} M T)`, in the notation of L11.
 Reconstruction: p. 515 treats homogeneous tests "without loss of generality" (ERRATA I394). The
-kernels of L11 for a single piece come from a Dixmier–Malliavin split of its own log test; here
+kernels of L11 for a single piece come from a Dixmier–Malliavin split of its own log test. Here
 they come from one radial split of `Φ` (`exists_sLocalAngularLogTest_radialSplit`), so only the
 Tate phase of `χ₀` and the log tests `vᵢ` depend on `ω`, and the `vᵢ` are linear in the pieces
 `Q(ω, Ψᵢ)`. -/

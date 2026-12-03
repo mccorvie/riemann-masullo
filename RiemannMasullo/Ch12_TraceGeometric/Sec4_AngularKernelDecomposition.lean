@@ -144,8 +144,8 @@ private theorem exists_continuous_seminorm_cutoffKernel (ρ : I → ℂ) (b : �
 cutoff `ρ` and a smooth frequency profile `b` with a plateau at `0`, the value at `(x, y)` of the
 orbit kernel `Σ_ξ K_f(x, ξ y)` of a compact lift `f` is a continuous linear functional of `f`
 (row C2 of #7354).
-Reconstruction: p. 515 reduces to homogeneous tests "without loss of generality" (ERRATA I394);
-summing the per-type operators over the angular series of a general test needs that the kernels
+Reconstruction: p. 515 reduces to homogeneous tests "without loss of generality" (ERRATA I394).
+Summing the per-type operators over the angular series of a general test needs that the kernels
 depend continuously on the lift. The proof is the one of
 `exists_continuousLinearMap_fixedAnnulus_smoothMass_difference`. -/
 theorem exists_continuousLinearMap_sLocalTraceOrbitKernel (b : ℝ → ℂ) {Λ ερ εb Cb : ℝ}

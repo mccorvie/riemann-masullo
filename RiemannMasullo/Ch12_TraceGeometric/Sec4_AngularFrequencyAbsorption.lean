@@ -327,7 +327,7 @@ the angular pieces `Q(ω, Ψᵢ)` satisfy `(1 + R)^K ‖vᵢ(x)‖ ≤ S ω` and
 `(1 + R)^K ‖vᵢ'(x)‖ ≤ S ω` for all `x`.
 Reconstruction: the paper does not sum its estimates over the angular types. `R` is the sum of
 the frequencies of `ω` along the one-parameter subgroups `γ_w τ(|γ_w|)⁻¹` and `β_w` of the
-norm-one group; along each of them the invariant derivative of `Q(ω, Ψᵢ)` is `-i c` times the
+norm-one group. Along each of them the invariant derivative of `Q(ω, Ψᵢ)` is `-i c` times the
 piece, and the invariant derivatives of the pieces are summable over the types
 (`bruhatCompactAngularProjection_normal_bruhatDiff`). -/
 theorem exists_summable_logTest_angularPiece_le (τ : ℝ≥0ˣ →ₜ* Iₛ)
