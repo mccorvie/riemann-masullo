@@ -910,7 +910,7 @@ private theorem existsUnique_sLocalThetaSobolevEmbedding_continuous {V : Type*}
     ⟨SchwartzBruhat.ofStage a e, SchwartzBruhat.continuous_ofStage a e⟩ Λ hΛ
 
 /-- The S-idele quotient norm is a modulation. -/
-private theorem existsUnique_sLocalThetaSobolevEmbedding_smod : IsModulation mₛ := by
+theorem isModulation_continuousSIdeleQuotientNorm : IsModulation mₛ := by
   obtain ⟨σ₀, hσ₀⟩ := sIdeleQuotientNorm_exists_section (F := F) (S := S)
   refine ⟨isProperMap_sIdeleQuotientNorm F S, σ₀ (Units.mk0 2 two_ne_zero), fun h ↦ ?_⟩
   have h2 := (hσ₀ (Units.mk0 2 two_ne_zero)).symm.trans h
@@ -1017,7 +1017,7 @@ private theorem existsUnique_sLocalThetaSobolevEmbedding_clm (a α β s : ℝ) (
   have hW := sLocalQuotientTamagawaMeasure_isWeil (F := F) (S := S)
   have : (μₛ).IsHaarMeasure := hW.1
   have : (μₛ).Regular := hW.2.1
-  have hm := existsUnique_sLocalThetaSobolevEmbedding_smod (F := F) (S := S)
+  have hm := isModulation_continuousSIdeleQuotientNorm (F := F) (S := S)
   have hden := existsUnique_sLocalThetaSobolevEmbedding_sdens (F := F) (S := S) α β s
   have hslin := existsUnique_sLocalThetaSobolevEmbedding_slin (F := F) (S := S)
   let Ψ : ℬₛ →ₗ[ℂ] (Jₛ → ℂ) := (modulationWeight mₛ a) ∘ₗ hslin.choose

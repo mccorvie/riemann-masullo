@@ -141,7 +141,7 @@ private theorem sLocalTraceRestriction_invariant
   exact h.symm
 
 /-- Pullback by a continuous homomorphism preserves Bruhat smoothness. -/
-private theorem sLocalTrace_comp_bruhatSmooth {G H : Type*}
+theorem isBruhatSmooth_comp_continuousMonoidHom {G H : Type*}
     [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G]
     [CommGroup H] [TopologicalSpace H] [IsTopologicalGroup H] [T2Space H] [LocallyCompactSpace H]
     (f : G →ₜ* H) {r : H → ℂ} (hr : IsBruhatSmooth r) :
@@ -192,7 +192,7 @@ private theorem sLocalTraceRestriction_smooth (φ : BruhatCompactSupport C𝔽) 
     IsBruhatSmooth (fun g : Iₛ ↦ φ.val (classAtS(g))) := by
   let f : Iₛ →ₜ* C𝔽 := ⟨(QuotientGroup.mk' _).comp (sIdeleInsertion F S),
     QuotientGroup.continuous_mk.comp (isClosedEmbedding_sIdeleInsertion F S).continuous⟩
-  exact sLocalTrace_comp_bruhatSmooth f ((mem_bruhatSmoothSubmodule_iff _).mp φ.property.1)
+  exact isBruhatSmooth_comp_continuousMonoidHom f ((mem_bruhatSmoothSubmodule_iff _).mp φ.property.1)
 
 private theorem sLocalTrace_comp_complex {G : Type*}
     [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G]
@@ -207,7 +207,7 @@ private theorem sLocalTrace_comp_complex {G : Type*}
 
 /-- A compact subset of the projected S-unit quotient has a compactly supported
 Bruhat test on the S-ideles whose orbit sums equal one over that subset. -/
-private theorem exists_sLocalTraceCutoff
+theorem exists_sLocalTraceCutoff
     (K : Set Jₛ) (hK : IsCompact K) :
     ∃ w : BruhatCompactSupport Iₛ, ∀ g : Iₛ, (QuotientGroup.mk g : Jₛ) ∈ K →
       HasSum (fun ξ : Hₛ ↦ w.val (ξ.val * g)) 1 := by
@@ -313,7 +313,7 @@ private theorem exists_sLocalTraceCutoff
     ((hDs.comp Complex.reCLM.contDiff).inv (fun z ↦ (hD z.re).ne'))
   let n (g : Iₛ) := N (W.val (q g))
   have hn : IsBruhatSmooth n := sLocalTrace_comp_complex
-    (sLocalTrace_comp_bruhatSmooth q (schwartzBruhat_isBruhatSmooth W)) hN
+    (isBruhatSmooth_comp_continuousMonoidHom q (schwartzBruhat_isBruhatSmooth W)) hN
   have hw : IsBruhatSmooth (v * n) := fun p ↦
     isBruhatContDiff_mul (schwartzBruhat_isBruhatSmooth bump p) (hn p)
   refine ⟨⟨v * n, (mem_bruhatSmoothSubmodule_iff _).mpr hw,
@@ -348,7 +348,7 @@ theorem exists_sLocalTraceQuotientTestLift (Φ : BruhatCompactSupport Jₛ) :
   obtain ⟨w, hw⟩ := exists_sLocalTraceCutoff (tsupport Φ.val) Φ.property.2
   let r : Iₛ → ℂ := Φ.val ∘ q
   have hr : IsBruhatSmooth r :=
-    sLocalTrace_comp_bruhatSmooth q ((mem_bruhatSmoothSubmodule_iff _).mp Φ.property.1)
+    isBruhatSmooth_comp_continuousMonoidHom q ((mem_bruhatSmoothSubmodule_iff _).mp Φ.property.1)
   have hs : IsBruhatSmooth (w.val * r) := fun p ↦
     isBruhatContDiff_mul ((mem_bruhatSmoothSubmodule_iff _).mp w.property.1 p) (hr p)
   have hc : HasCompactSupport (w.val * r) :=
@@ -1887,7 +1887,7 @@ theorem exists_sLocalIdelicTest_zeroExtension (f : BruhatCompactSupport Iₛ) :
     change IsBruhatSmooth (fun u : Iₛ ↦ (Real.exp (Real.log (normS(u⁻¹)) / 2) : ℂ)) at h
     simpa only [w, he] using h
   have hf : IsBruhatSmooth (f.val ∘ inv) :=
-    sLocalTrace_comp_bruhatSmooth inv ((mem_bruhatSmoothSubmodule_iff _).mp f.property.1)
+    isBruhatSmooth_comp_continuousMonoidHom inv ((mem_bruhatSmoothSubmodule_iff _).mp f.property.1)
   have hc : HasCompactSupport (f.val ∘ inv) :=
     f.property.2.comp_homeomorph (Homeomorph.inv Iₛ)
   let a : BruhatCompactSupport Iₛ := ⟨w * (f.val ∘ inv),
@@ -7557,10 +7557,11 @@ end NormOneConvolutionAverage
 /-- With trivial S-class group, every global idele class is the product of an
 outside integral unit with the insertion of a representative of its image in
 the S-idele quotient. The quotient map preserves the module. -/
-private theorem sLocalTraceLift_globalQuotient
+theorem exists_sLocalTrace_globalQuotient_of_classNumberOne
     (hPic : Subsingleton (CommRing.Pic ((S : Set V).integer F))) :
     ∃ q : C𝔽 →* Jₛ, IsOpenQuotientMap q ∧
       (∀ c, sIdeleQuotientNorm F S (q c) = ideleClassNorm F c) ∧
+      (∀ g : Iₛ, q (classAtS(g)) = QuotientGroup.mk g) ∧
       ∀ c : C𝔽, ∃ (a : outsideIntegralIdeleUnits F S) (g : Iₛ),
         c = QuotientGroup.mk a.val * classAtS(g) ∧ q c = QuotientGroup.mk g := by
   let := hPic
@@ -7607,11 +7608,16 @@ private theorem sLocalTraceLift_globalQuotient
     obtain ⟨x, rfl⟩ := e.surjective c
     obtain ⟨u, rfl⟩ := QuotientGroup.mk_surjective x
     exact ⟨u, (he' u).symm⟩
-  refine ⟨q, hπ.comp e.symm.toHomeomorph.isOpenQuotientMap, ?_, ?_⟩
+  refine ⟨q, hπ.comp e.symm.toHomeomorph.isOpenQuotientMap, ?_, ?_, ?_⟩
   · intro c
     obtain ⟨u, rfl⟩ := hrep c
     rw [hqu, ← he' u, hn]
     rfl
+  · intro g
+    obtain ⟨u, hu⟩ := hj g
+    change q (QuotientGroup.mk (j g)) = QuotientGroup.mk g
+    rw [← hu, hqu]
+    exact congrArg QuotientGroup.mk ((congrArg r hu).trans (hrj g))
   · intro c
     obtain ⟨u, rfl⟩ := hrep c
     let a := i u / j (p u)
@@ -7624,6 +7630,15 @@ private theorem sLocalTraceLift_globalQuotient
     let Q := QuotientGroup.mk' (IdeleGroup.principalSubgroup (𝓞 F) F)
     change Q (i u) = Q a * Q (j (p u))
     rw [← map_mul, show a * j (p u) = i u from div_mul_cancel _ _]
+
+private theorem sLocalTraceLift_globalQuotient
+    (hPic : Subsingleton (CommRing.Pic ((S : Set V).integer F))) :
+    ∃ q : C𝔽 →* Jₛ, IsOpenQuotientMap q ∧
+      (∀ c, sIdeleQuotientNorm F S (q c) = ideleClassNorm F c) ∧
+      ∀ c : C𝔽, ∃ (a : outsideIntegralIdeleUnits F S) (g : Iₛ),
+        c = QuotientGroup.mk a.val * classAtS(g) ∧ q c = QuotientGroup.mk g := by
+  obtain ⟨q, hq, hn, _, hrep⟩ := exists_sLocalTrace_globalQuotient_of_classNumberOne hPic
+  exact ⟨q, hq, hn, hrep⟩
 
 /-- Every outside-unit-invariant test descends along this global quotient with
 the prescribed value on every inserted S-idele. -/
@@ -7709,7 +7724,7 @@ private theorem sLocalTraceLift_globalTestDescent_mem_bruhat
     ⟨e.symm.toMulEquiv.toMonoidHom, e.symm.continuous⟩
   have hsm : IsBruhatSmooth φJ := by
     rw [← heq]
-    exact sLocalTrace_comp_bruhatSmooth back (schwartzBruhat_isBruhatSmooth A)
+    exact isBruhatSmooth_comp_continuousMonoidHom back (schwartzBruhat_isBruhatSmooth A)
   refine ⟨(mem_bruhatSmoothSubmodule_iff _).mpr hsm,
     HasCompactSupport.intro (φ.property.2.image hq.continuous) ?_⟩
   intro z hz
@@ -7733,6 +7748,34 @@ theorem exists_sLocalTraceBruhatQuotientTest
   exact ⟨⟨φJ, sLocalTraceLift_globalTestDescent_mem_bruhat q hq hn φ φJ hdesc⟩, hJ⟩
 
 end SmoothGlobalTestDescent
+
+/-- Paper: Theorem 12.4.1.1, p. 515. Homogeneity of an S-local quotient test
+pulls back to homogeneity of its matching outside-unit-invariant global test.
+The norm-one quotient map is surjective, so distinct local types remain distinct. -/
+theorem exists_sLocalTrace_globalAngularQuotient
+    (hPic : Subsingleton (CommRing.Pic ((S : Set V).integer F))) :
+    ∃ π : (ideleClassNorm F).ker →ₜ* (sIdeleQuotientNorm F S).ker, Surjective π ∧
+      ∀ (φ : C𝔽 → ℂ) (Φ : Jₛ → ℂ) (χ : PontryaginDual (sIdeleQuotientNorm F S).ker),
+        (∀ (a : outsideIntegralIdeleUnits F S) (x : C𝔽), φ (QuotientGroup.mk a.val * x) = φ x) →
+        (∀ x : Iₛ, Φ (QuotientGroup.mk x) = φ (classAtS(x))) →
+        (∀ (x : Jₛ) (k : (sIdeleQuotientNorm F S).ker), Φ (x * k.val) = (χ k : ℂ)⁻¹ * Φ x) →
+        ∀ (x : C𝔽) (k : (ideleClassNorm F).ker), φ (x * k.val) = (χ (π k) : ℂ)⁻¹ * φ x := by
+  obtain ⟨q, hq, hn, hrep⟩ := sLocalTraceLift_globalQuotient hPic
+  let π : (ideleClassNorm F).ker →ₜ* (sIdeleQuotientNorm F S).ker :=
+    ⟨(q.comp (ideleClassNorm F).ker.subtype).codRestrict _ (fun k ↦ (hn k.val).trans k.property),
+      (hq.continuous.comp continuous_subtype_val).subtype_mk _⟩
+  refine ⟨π, ?_, ?_⟩
+  · intro h
+    obtain ⟨x, hx⟩ := hq.surjective h.val
+    have hx₁ : ideleClassNorm F x = 1 := by rw [← hn, hx]; exact h.property
+    exact ⟨⟨x, hx₁⟩, Subtype.ext hx⟩
+  · intro φ Φ χ hOutside hShared hType
+    have hdesc (x : C𝔽) : φ x = Φ (q x) := by
+      obtain ⟨a, g, hx, hg⟩ := hrep x
+      rw [hg, hShared, hx, hOutside]
+    intro x k
+    rw [hdesc, hdesc x, map_mul]
+    exact hType (q x) (π k)
 
 /-- A norm-compatible surjection pushes global class Haar measure to S-local
 quotient Haar measure with the ratio of the two norm-one masses. The norm interval from one to

@@ -1249,6 +1249,12 @@ private theorem bruhatCompactSupport_mem_schwartz {f : G → ℂ} (hf : f ∈ br
   split_ifs with hx
   · exact he ⟨x, hx⟩
   · exact (image_eq_zero_of_notMem_tsupport fun ht ↦ hx (hH (Or.inl ht))).symm
+
+/-- The underlying function of a compact Bruhat test is Schwartz–Bruhat. -/
+theorem BruhatCompactSupport.mem_schwartz (f : BruhatCompactSupport G) :
+    f.val ∈ schwartzBruhatSubmodule G :=
+  bruhatCompactSupport_mem_schwartz f.property
+
 end FixedQuotient
 
 section StrictTestTopology
@@ -1257,9 +1263,9 @@ variable [SecondCountableTopology G]
 local notation "B" => BruhatCompactSupport G
 
 /-- The test topology makes the identity map to the Schwartz–Bruhat space continuous. -/
-private theorem continuous_compactSupport_to_schwartz :
+theorem bruhatCompactSupport_continuous_toSchwartzBruhat :
     Continuous (show B →ₗ[ℂ] SchwartzBruhat G from Submodule.inclusion
-        (fun _ hf ↦ bruhatCompactSupport_mem_schwartz hf)) := by
+        (fun f hf ↦ BruhatCompactSupport.mem_schwartz (⟨f, hf⟩ : B))) := by
   let J : B →ₗ[ℂ] SchwartzBruhat G := Submodule.inclusion (fun _ hf ↦ bruhatCompactSupport_mem_schwartz hf)
   let P := {q : Seminorm ℂ (bruhatCompactSupportSubmodule G) //
     ∀ (a : BruhatStructuralPair G) (e : ElementaryLCAPresentation a.quotient) (C : Compacts G),
@@ -1269,13 +1275,14 @@ private theorem continuous_compactSupport_to_schwartz :
   intro a e C
   exact p.property.comp ((schwartzBruhatStage_isEmbedding a e).continuous.comp continuous_subtype_val)
 
-private theorem compactSupport_stage_embedding (a : BruhatStructuralPair G)
+/-- Each fixed-compact-support elementary stage embeds in the Bruhat test space. -/
+theorem bruhatCompactSupportStage_isEmbedding (a : BruhatStructuralPair G)
     (e : ElementaryLCAPresentation a.quotient) (C : Compacts G) :
     IsEmbedding (show bruhatCompactSupportStage a e C →ₗ[ℂ] B from bruhatCompactSupportStageInclusion a e C) := by
   let i : bruhatCompactSupportStage a e C →ₗ[ℂ] B := bruhatCompactSupportStageInclusion a e C
   have hi : Continuous i := (withGeneratingSeminorms_spec _ _).continuous_of_continuous_comp i
     (fun p ↦ p.property a e C)
-  exact IsEmbedding.of_comp hi continuous_compactSupport_to_schwartz
+  exact IsEmbedding.of_comp hi bruhatCompactSupport_continuous_toSchwartzBruhat
     ((schwartzBruhatStage_isEmbedding a e).comp IsEmbedding.subtypeVal)
 
 /-- A closed linear embedding in a Fréchet space gives completeness and metrizability
@@ -1299,7 +1306,7 @@ private theorem compactSupport_stage_range_frechet (a : BruhatStructuralPair G)
   let X := bruhatCompactSupportStage a e C
   let i : X →ₗ[ℂ] B := bruhatCompactSupportStageInclusion a e C
   change IsFrechetTVS i.range
-  have h : IsEmbedding i := compactSupport_stage_embedding a e C
+  have h : IsEmbedding i := bruhatCompactSupportStage_isEmbedding a e C
   let d := LinearEquiv.ofInjective i h.injective
   have hd : IsEmbedding d := h.codRestrict _ _
   let E := ContinuousLinearEquiv.ofIsHomeomorph d (isHomeomorph_iff_isEmbedding_surjective.mpr ⟨hd, d.surjective⟩)
@@ -1410,7 +1417,7 @@ private theorem compactSupport_t2 : T2Space B := by
   let J : B →ₗ[ℂ] SchwartzBruhat G := Submodule.inclusion (p := bruhatCompactSupportSubmodule G)
     (p' := schwartzBruhatSubmodule G) (fun _ hf ↦ bruhatCompactSupport_mem_schwartz (G := G) hf)
   let : T2Space (SchwartzBruhat G) := schwartzBruhat_t2
-  exact T2Space.of_injective_continuous (f := J) (Submodule.inclusion_injective _) continuous_compactSupport_to_schwartz
+  exact T2Space.of_injective_continuous (f := J) (Submodule.inclusion_injective _) bruhatCompactSupport_continuous_toSchwartzBruhat
 
 private theorem compactSupport_stage_cover (f : B) : ∃ a : Idx, ∃ u : Stage a, testStageMap a u = f :=
   (compactSupport_exists_stage f).elim fun a ha ↦ ha.elim fun e he ↦ he.elim fun J hJ ↦
@@ -1431,7 +1438,7 @@ theorem bruhatCompactSupport_strictLF [SecondCountableTopology G] :
   let K := CompactExhaustion.choice G
   let s (n : ℕ) : TestStageIndex G := ⟨b n, Classical.choice (b n).elementary, ⟨K n, K.isCompact n⟩⟩
   apply strictLF_of_ranges (X := TestStage (G := G)) testStageMap s compactSupport_t2 testTopology_final
-    (fun n ↦ compactSupport_stage_embedding (s n).1 (s n).2.1 (s n).2.2)
+    (fun n ↦ bruhatCompactSupportStage_isEmbedding (s n).1 (s n).2.1 (s n).2.2)
     (fun n ↦ compactSupport_stage_range_frechet (s n).1 (s n).2.1 (s n).2.2)
     (fun l n h ↦ testStageMap_transition (s l) (s n) (hseq.choose_spec.1 h) (K.subset h))
     compactSupport_stage_cover
