@@ -3,6 +3,7 @@ module
 public import RiemannMasullo.Ch12_TraceGeometric.Sec5_SharpOrbitalDiagonal
 public import RiemannMasullo.Ch11_ShellStructure.Sec3
 public import RiemannMasullo.Ch12_TraceGeometric.Sec4_ConcreteCofinalAnnularFamily
+public import RiemannMasullo.Ch13_ZerosHecke.RationalExteriorZerosTrivial
 import Mathlib.Topology.ContinuousMap.SecondCountableSpace
 import RiemannMasullo.Ch12_TraceGeometric.Sec3_GlobalStripShells
 import RiemannMasullo.Ch12_TraceGeometric.Sec4_SharpMassSmallRadius
@@ -1199,5 +1200,72 @@ theorem exists_page520Datum_comparisonStep_iff (τ : ℝ≥0ˣ →ₜ* C𝔽)
   exact ⟨d, hA, h₂, h₄, page520ComparisonStep_iff τ hτ hφ d h₂ h₄ hedge⟩
 
 end Corollaries
+
+section RationalNormTests
+
+/-! ### Over ℚ, for tests that are functions of the norm
+
+For a test that is a smooth compactly supported function of the logarithm of the norm only the
+trivial character contributes to the exterior zero terms
+(`hasSum_exteriorZeros_normTest_iff_isEmpty`), and over ℚ the cancellation for these tests at every
+positive half-width is the Riemann hypothesis
+(`traceFormula_exteriorZeros_rat_normTest_iff_riemannHypothesis`). So for these tests the
+comparison step of the actual data, at the half-widths where `page520ComparisonStep_iff` applies,
+is equivalent to `RiemannHypothesis`. -/
+
+open scoped ContDiff
+
+local notation "Cℚ" => IdeleClassGroup (𝓞 ℚ) ℚ
+local notation "ordℚ(" χ ", " s ")" =>
+  MeromorphicOn.divisor (continuedCompletedHeckeL (F := ℚ) χ) univ s
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520, with §12.3, p. 514. Over ℚ, fix a norm section `τ`.
+For every test that vanishes on the norm-one classes and is a smooth compactly supported function
+of the logarithm of the norm, and every half-width `β > 0` such that no completed Hecke
+L-function of a character trivial on `τ` vanishes on the edges `|Re s − 1/2| = β`, every actual
+datum (`Page520Datum.IsActual`) that satisfies the shell step and the local step also satisfies
+the comparison step, exactly when the Riemann hypothesis holds (Mathlib's `RiemannHypothesis`).
+At such a width the comparison step is the exterior cancellation for the test
+(`page520ComparisonStep_iff`), which for these tests sees only the trivial character
+(`hasSum_exteriorZeros_normTest_iff_isEmpty`); every interval `(0, α]` contains such a width
+(`exteriorZeros_exists_width`), and actual data satisfying the other two steps exist
+(`exists_page520Datum_shellStep_localStep`).
+Reconstruction: the three steps are those of `Sec3_Page520_Isolated`, the actual choices those of
+`exists_page520Datum_shellStep_localStep`.
+Deviation: Only F = ℚ, tests that are functions of the norm, and half-widths whose edges carry no
+zeros: under the Riemann hypothesis alone the L-function of a character other than the trivial one
+may vanish on an edge, where `page520ComparisonStep_iff` does not apply. The traces are as in
+`Page520Datum.IsActual`. -/
+theorem page520_actual_normTest_iff_riemannHypothesis (τ : ℝ≥0ˣ →ₜ* Cℚ)
+    (hτ : RightInverse τ (ideleClassNorm ℚ)) :
+    (∀ φ : BruhatCompactSupport Cℚ, (∀ g : (ideleClassNorm ℚ).ker, φ.val g = 0) →
+      (∃ g : ℝ → ℂ, ContDiff ℝ (∞) g ∧ HasCompactSupport g ∧
+        ∀ x, φ.val x = g (Real.log ((ideleClassNorm ℚ x : ℝ≥0) : ℝ))) →
+      ∀ {β : ℝ} (hβ : 0 < β), (∀ χ : PontryaginDual Cℚ, (∀ t, χ (τ t) = 1) →
+        ∀ z : ℂ, 0 < ordℚ(χ, z) → |z.re - 1 / 2| ≠ β) →
+      ∀ d : Page520Datum φ hβ, d.IsActual →
+        Page520ShellStep d → Page520LocalStep d → Page520ComparisonStep d) ↔
+      RiemannHypothesis := by
+  constructor
+  · intro H
+    refine (traceFormula_exteriorZeros_rat_normTest_reciprocalWidths_iff_riemannHypothesis τ
+      hτ).mp fun n ↦ (hasSum_exteriorZeros_normTest_iff_isEmpty τ hτ _).mpr ?_
+    have hα : (0 : ℝ) < 1 / (n + 1 : ℝ) := by positivity
+    obtain ⟨χ, -, -, hlift⟩ := exteriorZeros_basepoint τ hτ
+    obtain ⟨β, hβ, hβα, hedge⟩ := exteriorZeros_exists_width χ hα
+    have hedge' : ∀ ψ : PontryaginDual Cℚ, (∀ t, ψ (τ t) = 1) →
+        ∀ z : ℂ, 0 < ordℚ(ψ, z) → |z.re - 1 / 2| ≠ β := fun ψ hψ z hz ↦
+      hedge (ψ.comp ⟨(ideleClassNorm ℚ).ker.subtype, continuous_subtype_val⟩) z
+        (by rw [hlift ψ hψ]; exact (exteriorZeros_ord_pos_iff _ _).mp hz)
+    have hE := (hasSum_exteriorZeros_normTest_iff_isEmpty τ hτ β).mp fun φ hφ hn ↦ by
+      obtain ⟨d, hA, h₂, h₄⟩ := exists_page520Datum_shellStep_localStep φ hφ hβ
+      exact (page520ComparisonStep_iff τ hτ hφ d h₂ h₄ hedge').mp
+        (H φ hφ hn hβ hedge' d hA h₂ h₄)
+    exact ⟨fun s ↦ hE.false ⟨s.val, s.property.1, hβα.trans s.property.2⟩⟩
+  · intro hRH φ hφ hn β hβ hedge d _ h₂ h₄
+    exact (page520ComparisonStep_iff τ hτ hφ d h₂ h₄ hedge).mpr
+      (traceFormula_exteriorZeros_rat_normTest_iff_riemannHypothesis.mpr hRH τ hτ φ hφ hn β hβ)
+
+end RationalNormTests
 
 end RiemannMasullo.Isolated
