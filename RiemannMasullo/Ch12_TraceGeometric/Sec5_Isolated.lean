@@ -5,9 +5,11 @@ import Mathlib.Analysis.Asymptotics.Lemmas
 import Mathlib.Analysis.Calculus.BumpFunction.Normed
 import Mathlib.Analysis.Calculus.ContDiff.Convolution
 import Mathlib.Analysis.Calculus.Deriv.Slope
+import Mathlib.Analysis.Calculus.ParametricIntegral
 import Mathlib.Analysis.Complex.LocallyUniformLimit
 public import Mathlib.Analysis.Complex.Hadamard
 import Mathlib.Analysis.Distribution.SchwartzSpace.Fourier
+import Mathlib.Analysis.Fourier.Convolution
 import Mathlib.Analysis.InnerProductSpace.NormDet
 import Mathlib.Analysis.InnerProductSpace.Positive
 import Mathlib.Analysis.InnerProductSpace.Trace
@@ -19410,5 +19412,514 @@ theorem trace_monomial_sq {ι R : Type*} [Fintype ι] [DecidableEq ι] [Semiring
   · intro j hj hji
     simp [hji]
   · simp
+
+end RiemannMasullo.Isolated
+
+namespace RiemannMasullo.Isolated
+
+open MeasureTheory
+
+/-- The real Mellin sample of an even profile divided by the hyperbolic cosine
+at the boundary is the unweighted cosine transform of that profile. -/
+private theorem re_mellin_even_div_cosh {f : ℝ → ℝ} (hf : Continuous f)
+    (hc : HasCompactSupport f) (he : Function.Even f) (b γ : ℝ) :
+    (∫ x : ℝ, ((f x / Real.cosh (b * x) : ℝ) : ℂ) *
+      Complex.exp (((b : ℂ) + (γ : ℂ) * Complex.I) * (x : ℂ))).re =
+      ∫ x : ℝ, f x * Real.cos (γ * x) := by
+  let k : ℝ → ℝ := fun x => f x / Real.cosh (b * x)
+  have hk : Continuous k := hf.div (Real.continuous_cosh.comp (continuous_const.mul continuous_id))
+    (fun x => (Real.cosh_pos (b * x)).ne')
+  have hkc : HasCompactSupport k := by
+    have heq : k = f * (fun x => (Real.cosh (b * x))⁻¹) := by
+      funext x
+      exact div_eq_mul_inv _ _
+    rw [heq]
+    exact hc.mul_right
+  let A : ℝ → ℝ := fun x => k x * Real.exp (b * x) * Real.cos (γ * x)
+  have hA : Integrable A := ((hk.mul (Real.continuous_exp.comp
+    (continuous_const.mul continuous_id))).mul (Real.continuous_cos.comp
+    (continuous_const.mul continuous_id))).integrable_of_hasCompactSupport hkc.mul_right.mul_right
+  have hneg : Integrable (fun x => A (-x)) := hA.comp_neg
+  have hsum : (fun x => A x + A (-x)) = (fun x : ℝ => 2 * (f x * Real.cos (γ * x))) := by
+    funext x
+    dsimp [A, k]
+    rw [he x, mul_neg, mul_neg, Real.cosh_neg, Real.cos_neg]
+    field_simp [(Real.cosh_pos (b * x)).ne']
+    rw [Real.cosh_eq]
+    ring
+  have havg : (∫ x : ℝ, A x) = ∫ x : ℝ, f x * Real.cos (γ * x) := by
+    have h := integral_add hA hneg
+    rw [hsum, integral_const_mul, integral_neg_eq_self A volume] at h
+    linarith
+  let C : ℝ → ℂ := fun x => (k x : ℂ) *
+    Complex.exp (((b : ℂ) + (γ : ℂ) * Complex.I) * (x : ℂ))
+  have hcontC : Continuous C := (Complex.continuous_ofReal.comp hk).mul
+    (Complex.continuous_exp.comp (continuous_const.mul Complex.continuous_ofReal))
+  have hC : Integrable C := hcontC.integrable_of_hasCompactSupport
+    (HasCompactSupport.comp_left (g := Complex.ofReal) hkc (by simp)).mul_right
+  change (∫ x : ℝ, C x).re = _
+  change Complex.reCLM (∫ x : ℝ, C x) = _
+  rw [← Complex.reCLM.integral_comp_comm hC, ← havg]
+  apply integral_congr_ae
+  exact ae_of_all _ (by
+    intro x
+    simp [C, A, Complex.mul_re, Complex.mul_im, Complex.exp_re, mul_assoc])
+
+open scoped ComplexConjugate Convolution FourierTransform
+
+namespace EdgeProbeAutocorrelation
+
+/-- The complex-valued convolution of a real function with itself. For an even function this
+is its autocorrelation. -/
+private noncomputable def autocorrelation (q : ℝ → ℝ) : ℝ → ℂ :=
+  (fun t ↦ (q t : ℂ)) ⋆[ContinuousLinearMap.mul ℂ ℂ] (fun t ↦ (q t : ℂ))
+
+private theorem fourierInv_real_lift (q : ℝ → ℝ) (ξ : ℝ) :
+    𝓕⁻ (fun t ↦ (q t : ℂ)) ξ = conj (𝓕 (fun t ↦ (q t : ℂ)) ξ) := by
+  rw [Real.fourierInv_eq', Real.fourier_eq', ← integral_conj]
+  apply integral_congr_ae
+  filter_upwards with t
+  rw [smul_eq_mul, smul_eq_mul, map_mul, ← Complex.exp_conj, Complex.conj_ofReal]
+  congr 2
+  rw [map_mul, Complex.conj_ofReal, Complex.conj_I]
+  push_cast
+  ring
+
+/-- The Fourier transform of a real even autocorrelation is a squared norm. -/
+private theorem fourier_autocorrelation (q : ℝ → ℝ) (hq : Integrable q) (heven : Function.Even q)
+    (ξ : ℝ) :
+    𝓕 (autocorrelation q) ξ = (‖𝓕 (fun t ↦ (q t : ℂ)) ξ‖ ^ 2 : ℝ) := by
+  have hqC : Integrable (fun t ↦ (q t : ℂ)) := Complex.ofRealCLM.integrable_comp hq
+  have hevenC : (fun t ↦ (q (-t) : ℂ)) = (fun t ↦ (q t : ℂ)) := by
+    funext t
+    rw [heven t]
+  have hconj : 𝓕 (fun t ↦ (q t : ℂ)) ξ = conj (𝓕 (fun t ↦ (q t : ℂ)) ξ) := by
+    rw [← fourierInv_real_lift, Real.fourierInv_eq_fourier_comp_neg, hevenC]
+  unfold autocorrelation
+  rw [Real.fourier_mul_convolution_eq hqC hqC]
+  conv_lhs => rhs; rw [hconj]
+  simpa only [Complex.ofReal_pow] using Complex.mul_conj' (𝓕 (fun t ↦ (q t : ℂ)) ξ)
+
+/-- The real autocorrelation used as the numerator of the Mellin probe. -/
+private noncomputable def realAutocorrelation (q : ℝ → ℝ) : ℝ → ℝ :=
+  q ⋆[ContinuousLinearMap.mul ℝ ℝ] q
+
+private theorem ofReal_realAutocorrelation (q : ℝ → ℝ) :
+    (fun t ↦ (realAutocorrelation q t : ℂ)) = autocorrelation q := by
+  funext t
+  change ((∫ s : ℝ, q s * q (t - s) : ℝ) : ℂ) =
+    ∫ s : ℝ, (q s : ℂ) * (q (t - s) : ℂ)
+  simp_rw [← Complex.ofReal_mul]
+  exact integral_complex_ofReal.symm
+
+private theorem realAutocorrelation_even (q : ℝ → ℝ) (heven : Function.Even q) :
+    Function.Even (realAutocorrelation q) := by
+  intro x
+  exact convolution_neg_of_neg_eq (ContinuousLinearMap.mul ℝ ℝ)
+    (ae_of_all volume heven) (ae_of_all volume heven)
+
+private theorem realAutocorrelation_compact (q : ℝ → ℝ) (hq : HasCompactSupport q) :
+    HasCompactSupport (realAutocorrelation q) :=
+  hq.convolution (ContinuousLinearMap.mul ℝ ℝ) hq
+
+private theorem realAutocorrelation_contDiff (q : ℝ → ℝ) {n : ℕ∞} (hq : Integrable q)
+    (hc : HasCompactSupport q) (hs : ContDiff ℝ n q) : ContDiff ℝ n (realAutocorrelation q) :=
+  hc.contDiff_convolution_right _ hq.locallyIntegrable hs
+
+end EdgeProbeAutocorrelation
+
+open Set Function Complex HadamardThreeLines
+
+/-- A bounded holomorphic Mellin transform with nonnegative real part on each
+edge and one strictly positive boundary value has strictly positive real part
+throughout the open strip. -/
+private theorem re_pos_on_open_strip_of_boundary {K : ℂ → ℂ} {b : ℝ} (hb : 0 < b)
+    (hK : Differentiable ℂ K) (hbound : ∃ C : ℝ, ∀ z, |z.re| ≤ b → ‖K z‖ ≤ C)
+    (hedge : ∀ z, |z.re| = b → 0 ≤ (K z).re)
+    (hsample : ∃ z, |z.re| = b ∧ 0 < (K z).re) {w : ℂ} (hw : |w.re| < b) :
+    0 < (K w).re := by
+  let E : ℂ → ℂ := fun z => Complex.exp (-K z)
+  have hdiff : Differentiable ℂ E := Complex.differentiable_exp.comp hK.neg
+  obtain ⟨C, hC⟩ := hbound
+  have hE : BddAbove ((norm ∘ E) '' verticalClosedStrip (-b) b) := by
+    refine ⟨Real.exp C, ?_⟩
+    rintro _ ⟨z, hz, rfl⟩
+    change -b ≤ z.re ∧ z.re ≤ b at hz
+    change ‖Complex.exp (-K z)‖ ≤ Real.exp C
+    rw [Complex.norm_exp, Complex.neg_re, Real.exp_le_exp]
+    exact (neg_le_abs _).trans ((Complex.abs_re_le_norm _).trans (hC z (abs_le.mpr hz)))
+  have hn (z : ℂ) (hz : |z.re| = b) : ‖E z‖ ≤ 1 := by
+    change ‖Complex.exp (-K z)‖ ≤ 1
+    rw [Complex.norm_exp, Complex.neg_re, Real.exp_le_one_iff, neg_nonpos]
+    exact hedge z hz
+  have hle (z : ℂ) (hz : |z.re| ≤ b) : ‖E z‖ ≤ 1 := by
+    have hb' : -b < b := by linarith
+    have h := norm_le_interp_of_mem_verticalClosedStrip' (f := E) (z := z)
+      (a := 1) (b := 1) hb' (abs_le.mp hz) hdiff.diffContOnCl hE
+      (fun x hx => hn x (by
+        have hx' : x.re = -b := hx
+        rw [hx', abs_neg, abs_of_pos hb]))
+      (fun x hx => hn x (by
+        have hx' : x.re = b := hx
+        rw [hx', abs_of_pos hb]))
+    simpa only [Real.one_rpow, one_mul] using h
+  have hwle := hle w hw.le
+  change ‖Complex.exp (-K w)‖ ≤ 1 at hwle
+  rw [Complex.norm_exp, Complex.neg_re, Real.exp_le_one_iff, neg_nonpos] at hwle
+  by_contra! hwp
+  have hwzero : (K w).re = 0 := le_antisymm hwp hwle
+  have hwE : ‖E w‖ = 1 := by simp [E, Complex.norm_exp, hwzero]
+  let U := verticalStrip (-b) b
+  have hconv : Convex ℝ U := (convex_Ioo (-b) b).linear_preimage Complex.reCLM.toLinearMap
+  have hopen : IsOpen U := isOpen_Ioo.preimage Complex.continuous_re
+  have hwU : w ∈ U := abs_lt.mp hw
+  have hmax : IsMaxOn (norm ∘ E) U w := by
+    intro z hz
+    change ‖E z‖ ≤ ‖E w‖
+    rw [hwE]
+    exact hle z (abs_lt.mpr hz).le
+  have hconst := Complex.eqOn_closure_of_isPreconnected_of_isMaxOn_norm
+    hconv.isPreconnected hopen hdiff.diffContOnCl hwU hmax
+  obtain ⟨z, hz, hpos⟩ := hsample
+  have hzcl : z ∈ closure U := by
+    change z ∈ closure (Complex.re ⁻¹' Ioo (-b) b)
+    rw [Complex.closure_preimage_re, closure_Ioo (by linarith : -b ≠ b)]
+    exact abs_le.mp hz.le
+  have hs : ‖E z‖ = 1 := by rw [hconst hzcl]; exact hwE
+  change ‖Complex.exp (-K z)‖ = 1 at hs
+  rw [Complex.norm_exp, Complex.neg_re, Real.exp_eq_one_iff, neg_eq_zero] at hs
+  exact hpos.ne' hs
+
+private theorem re_fourier_real_eq_cosine (f : ℝ → ℝ) (hf : Integrable f) (ξ : ℝ) :
+    (𝓕 (fun t ↦ (f t : ℂ)) ξ).re = ∫ t : ℝ, f t * Real.cos (2 * Real.pi * ξ * t) := by
+  rw [Real.fourier_real_eq_integral_exp_smul]
+  simp only [smul_eq_mul]
+  let C : ℝ → ℂ := fun t => Complex.exp (((-2 * Real.pi * t * ξ : ℝ) : ℂ) * Complex.I) * (f t : ℂ)
+  change Complex.reCLM (∫ t, C t) = _
+  have hC : Integrable C := by
+    have hmeas : AEStronglyMeasurable C volume := by
+      have hce : Continuous (fun t : ℝ =>
+          Complex.exp (((-2 * Real.pi * t * ξ : ℝ) : ℂ) * Complex.I)) := by fun_prop
+      exact hce.aestronglyMeasurable.mul hf.ofReal.aestronglyMeasurable
+    apply hf.norm.mono' hmeas
+    exact ae_of_all _ (by intro t; simp [C, Complex.norm_exp, Complex.mul_re])
+  rw [← Complex.reCLM.integral_comp_comm hC]
+  apply integral_congr_ae
+  exact ae_of_all _ (by
+    intro t
+    have harg : -2 * Real.pi * t * ξ = -(2 * Real.pi * ξ * t) := by ring
+    have hRe : (Complex.exp (((-2 * Real.pi * t * ξ : ℝ) : ℂ) * Complex.I)).re =
+        Real.cos (2 * Real.pi * ξ * t) := by
+      rw [Complex.exp_re, Complex.mul_re, Complex.mul_im]
+      simp only [Complex.ofReal_re, Complex.ofReal_im, Complex.I_re, Complex.I_im,
+        mul_zero, sub_zero, mul_one, add_zero, Real.exp_zero, one_mul]
+      rw [harg, Real.cos_neg]
+    simp only [C, Complex.reCLM_apply, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im,
+      mul_zero, sub_zero, hRe]
+    exact mul_comm _ _)
+
+/-- The order-zero width probe in the radial log coordinate. -/
+private noncomputable def widthEdgeProbe (b : ℝ) (q : ℝ → ℝ) (t : ℝ) : ℝ :=
+  EdgeProbeAutocorrelation.realAutocorrelation q t / Real.cosh (b * t)
+
+/-- Its real Mellin value on either strip boundary is the squared Fourier norm
+of the autocorrelation seed. -/
+private theorem re_mellin_widthEdgeProbe_eq (q : ℝ → ℝ) (hq : Continuous q) (hc : HasCompactSupport q)
+    (he : Function.Even q) (b ξ : ℝ) :
+    (∫ t : ℝ, (widthEdgeProbe b q t : ℂ) * Complex.exp
+      (((b : ℂ) + ((2 * Real.pi * ξ : ℝ) : ℂ) * Complex.I) * (t : ℂ))).re =
+        ‖𝓕 (fun t ↦ (q t : ℂ)) ξ‖ ^ 2 := by
+  let f := EdgeProbeAutocorrelation.realAutocorrelation q
+  have hqI : Integrable q := hq.integrable_of_hasCompactSupport hc
+  have hf : Continuous f := (EdgeProbeAutocorrelation.realAutocorrelation_contDiff
+    q (n := 0) hqI hc (contDiff_zero.mpr hq)).continuous
+  have hfC : HasCompactSupport f := EdgeProbeAutocorrelation.realAutocorrelation_compact q hc
+  change (∫ t : ℝ, ((f t / Real.cosh (b * t) : ℝ) : ℂ) * _).re = _
+  rw [re_mellin_even_div_cosh hf hfC (EdgeProbeAutocorrelation.realAutocorrelation_even q he),
+    ← re_fourier_real_eq_cosine f (hf.integrable_of_hasCompactSupport hfC),
+    EdgeProbeAutocorrelation.ofReal_realAutocorrelation, EdgeProbeAutocorrelation.fourier_autocorrelation q hqI he,
+    Complex.ofReal_re]
+
+private noncomputable def radialMellin (k : ℝ → ℝ) (w : ℂ) : ℂ :=
+  ∫ t : ℝ, (k t : ℂ) * Complex.exp (w * (t : ℂ))
+
+private theorem integrable_radialMellin (k : ℝ → ℝ) (hk : Continuous k)
+    (hc : HasCompactSupport k) (w : ℂ) :
+    Integrable (fun t : ℝ => (k t : ℂ) * Complex.exp (w * (t : ℂ))) := by
+  have h : Continuous (fun t : ℝ => (k t : ℂ) * Complex.exp (w * (t : ℂ))) := by fun_prop
+  exact h.integrable_of_hasCompactSupport (HasCompactSupport.comp_left (g := Complex.ofReal) hc (by simp)).mul_right
+
+private theorem exp_re_mul_le (t : ℝ) {a B : ℝ} (h : |a| ≤ B) :
+    Real.exp (a * t) ≤ Real.exp (B * |t|) := by
+  rw [Real.exp_le_exp]
+  calc
+    a * t ≤ |a * t| := le_abs_self _
+    _ = |a| * |t| := abs_mul _ _
+    _ ≤ B * |t| := mul_le_mul_of_nonneg_right h (abs_nonneg _)
+
+private theorem radialMellin_differentiable (k : ℝ → ℝ) (hk : Continuous k)
+    (hc : HasCompactSupport k) : Differentiable ℂ (radialMellin k) := by
+  intro z
+  let B : ℝ := |z.re| + 1
+  let H : ℝ → ℝ := fun t => |k t| * (Real.exp (B * |t|) * |t|)
+  have hH : Continuous H := by unfold H; fun_prop
+  have hHc : HasCompactSupport H := (hc.comp_left abs_zero).mul_right
+  have hD (w : ℂ) (t : ℝ) : HasDerivAt
+      (fun y : ℂ => (k t : ℂ) * Complex.exp (y * (t : ℂ)))
+      ((k t : ℂ) * (Complex.exp (w * (t : ℂ)) * (t : ℂ))) w := by
+    simpa using ((Complex.hasDerivAt_exp _).comp w
+      ((hasDerivAt_id w).mul_const (t : ℂ))).const_mul (k t : ℂ)
+  refine (hasDerivAt_integral_of_dominated_loc_of_deriv_le
+    (F := fun (w : ℂ) (t : ℝ) => (k t : ℂ) * Complex.exp (w * (t : ℂ)))
+    (F' := fun (w : ℂ) (t : ℝ) => (k t : ℂ) * (Complex.exp (w * (t : ℂ)) * (t : ℂ)))
+    (bound := H) (Metric.ball_mem_nhds z (by norm_num : (0 : ℝ) < 1))
+    ?_ (integrable_radialMellin k hk hc z) ?_ ?_ (hH.integrable_of_hasCompactSupport hHc) ?_).2.differentiableAt
+  · exact Filter.Eventually.of_forall fun w => (integrable_radialMellin k hk hc w).aestronglyMeasurable
+  · fun_prop
+  · refine ae_of_all _ fun t y hy => ?_
+    have hy' : |y.re| ≤ B := by
+      change dist y z < 1 at hy
+      rw [dist_eq_norm] at hy
+      calc
+        |y.re| = |z.re + (y - z).re| := by rw [Complex.sub_re]; ring_nf
+        _ ≤ |z.re| + |(y - z).re| := abs_add_le ..
+        _ ≤ |z.re| + 1 := add_le_add (le_refl _) ((Complex.abs_re_le_norm _).trans hy.le)
+    simp only [H, norm_mul, Complex.norm_real, Real.norm_eq_abs, Complex.norm_exp,
+      Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
+    exact mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right (exp_re_mul_le t hy') (abs_nonneg _)) (abs_nonneg _)
+  · exact ae_of_all _ fun t y _ => hD y t
+
+private theorem radialMellin_bounded (k : ℝ → ℝ) (hk : Continuous k)
+    (hc : HasCompactSupport k) (b : ℝ) :
+    ∃ C : ℝ, ∀ w, |w.re| ≤ b → ‖radialMellin k w‖ ≤ C := by
+  let G : ℝ → ℝ := fun t => |k t| * Real.exp (b * |t|)
+  have hG : Continuous G := by unfold G; fun_prop
+  have hGc : HasCompactSupport G := (hc.comp_left abs_zero).mul_right
+  refine ⟨∫ t, G t, fun w hw => ?_⟩
+  refine (norm_integral_le_integral_norm _).trans
+    (integral_mono (integrable_radialMellin k hk hc w).norm (hG.integrable_of_hasCompactSupport hGc) ?_)
+  intro t
+  simp only [G, norm_mul, Complex.norm_real, Real.norm_eq_abs, Complex.norm_exp,
+    Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
+  exact mul_le_mul_of_nonneg_left (exp_re_mul_le t hw) (abs_nonneg _)
+
+/-- The radial width probe is compactly supported. -/
+private theorem hasCompactSupport_widthEdgeProbe (b : ℝ) (q : ℝ → ℝ) (hc : HasCompactSupport q) :
+    HasCompactSupport (widthEdgeProbe b q) := by
+  have heq : widthEdgeProbe b q = EdgeProbeAutocorrelation.realAutocorrelation q *
+      (fun t => (Real.cosh (b * t))⁻¹) := by
+    funext t
+    exact div_eq_mul_inv _ _
+  rw [heq]
+  exact (EdgeProbeAutocorrelation.realAutocorrelation_compact q hc).mul_right
+
+/-- A smooth compact seed gives a smooth radial width probe. -/
+private theorem contDiff_widthEdgeProbe (b : ℝ) (q : ℝ → ℝ) (hc : HasCompactSupport q)
+    {n : ℕ∞} (hq : ContDiff ℝ n q) : ContDiff ℝ n (widthEdgeProbe b q) := by
+  have hdiv : ContDiff ℝ n (fun t : ℝ => Real.cosh (b * t)) := by
+    simp_rw [Real.cosh_eq]
+    fun_prop
+  exact (EdgeProbeAutocorrelation.realAutocorrelation_contDiff q
+    (hq.continuous.integrable_of_hasCompactSupport hc) hc hq).div hdiv
+    (fun t => (Real.cosh_pos (b * t)).ne')
+
+private theorem radialMellin_boundary_eq (q : ℝ → ℝ) (hq : Continuous q)
+    (hc : HasCompactSupport q) (he : Function.Even q) {b : ℝ} (hb : 0 ≤ b)
+    {z : ℂ} (hz : |z.re| = b) :
+    (radialMellin (widthEdgeProbe b q) z).re = ‖𝓕 (fun t ↦ (q t : ℂ)) (z.im / (2 * Real.pi))‖ ^ 2 := by
+  have hprofile : widthEdgeProbe b q = widthEdgeProbe z.re q := by
+    funext t
+    simp only [widthEdgeProbe]
+    congr 1
+    rw [← Real.cosh_abs (x := b * t), ← Real.cosh_abs (x := z.re * t), abs_mul,
+      abs_mul, hz, abs_of_nonneg hb]
+  have hre : 2 * Real.pi * (z.im / (2 * Real.pi)) = z.im := by
+    field_simp [Real.pi_ne_zero]
+  have hzform : (z.re : ℂ) + ((2 * Real.pi * (z.im / (2 * Real.pi)) : ℝ) : ℂ) * Complex.I = z := by
+    rw [hre, Complex.re_add_im]
+  simpa only [radialMellin, hzform, ← hprofile] using
+    re_mellin_widthEdgeProbe_eq q hq hc he z.re (z.im / (2 * Real.pi))
+
+/-- A single autocorrelation probe has positive real Mellin values at every
+site strictly between the two normalization lines. -/
+private theorem re_mellin_widthEdgeProbe_pos (q : ℝ → ℝ) (hq : Continuous q)
+    (hc : HasCompactSupport q) (he : Function.Even q)
+    (hseed : ∃ ξ, 𝓕 (fun t ↦ (q t : ℂ)) ξ ≠ 0)
+    {b : ℝ} (hb : 0 < b) {w : ℂ} (hw : |w.re| < b) :
+    0 < (∫ t : ℝ, (widthEdgeProbe b q t : ℂ) * Complex.exp (w * (t : ℂ))).re := by
+  let k := widthEdgeProbe b q
+  have hkc : HasCompactSupport k := hasCompactSupport_widthEdgeProbe b q hc
+  have hk : Continuous k := (contDiff_widthEdgeProbe b q hc (n := 0) (contDiff_zero.mpr hq)).continuous
+  apply re_pos_on_open_strip_of_boundary hb (radialMellin_differentiable k hk hkc)
+    (radialMellin_bounded k hk hkc b) _ _ hw
+  · intro z hz
+    rw [radialMellin_boundary_eq q hq hc he hb.le hz]
+    positivity
+  · obtain ⟨ξ, hξ⟩ := hseed
+    let z : ℂ := (b : ℂ) + ((2 * Real.pi * ξ : ℝ) : ℂ) * Complex.I
+    have hz : |z.re| = b := by simp [z, Complex.add_re, Complex.mul_re, abs_of_pos hb]
+    refine ⟨z, hz, ?_⟩
+    rw [radialMellin_boundary_eq q hq hc he hb.le hz]
+    have hz' : z.im / (2 * Real.pi) = ξ := by
+      simp only [z, Complex.add_im, Complex.ofReal_im, Complex.mul_im, Complex.ofReal_re,
+        Complex.I_re, Complex.I_im, mul_one, zero_mul, add_zero, zero_add]
+      exact mul_div_cancel_left₀ _ (by positivity)
+    rw [hz']
+    exact pow_pos (norm_pos_iff.mpr hξ) _
+
+/-- A mean-zero autocorrelation seed cancels the real Mellin moment at the
+normalization line. Applying the same statement with `-b` cancels the other moment. -/
+private theorem integral_widthEdgeProbe_eq_zero (q : ℝ → ℝ) (hq : Continuous q)
+    (hc : HasCompactSupport q) (he : Function.Even q) (hmean : ∫ t : ℝ, q t = 0) (b : ℝ) :
+    ∫ t : ℝ, (widthEdgeProbe b q t : ℂ) * Complex.exp ((b : ℂ) * (t : ℂ)) = 0 := by
+  have hq0 : 𝓕 (fun t ↦ (q t : ℂ)) 0 = 0 := by
+    rw [Real.fourier_real_eq_integral_exp_smul]
+    simp only [mul_zero, Complex.ofReal_zero, zero_mul, Complex.exp_zero, one_smul]
+    rw [integral_complex_ofReal, hmean, Complex.ofReal_zero]
+  have hreal : (∫ t : ℝ, (widthEdgeProbe b q t : ℂ) * Complex.exp ((b : ℂ) * (t : ℂ))) =
+      (((∫ t : ℝ, widthEdgeProbe b q t * Real.exp (b * t)) : ℝ) : ℂ) := by
+    rw [← integral_complex_ofReal (f := fun t => widthEdgeProbe b q t * Real.exp (b * t))]
+    apply integral_congr_ae
+    filter_upwards with t
+    rw [Complex.ofReal_mul, Complex.ofReal_exp, Complex.ofReal_mul]
+  have h := re_mellin_widthEdgeProbe_eq q hq hc he b 0
+  simp only [mul_zero, Complex.ofReal_zero, zero_mul, add_zero, hreal, Complex.ofReal_re,
+    hq0, norm_zero, zero_pow (by decide : (2 : ℕ) ≠ 0)] at h
+  exact hreal.trans (by exact_mod_cast h)
+
+open scoped ContDiff in
+/-- A nonzero compact smooth seed has a nonzero Fourier sample. -/
+private theorem exists_ne_zero_fourier_compact (q : ℝ → ℝ) (hq : ContDiff ℝ (∞) q)
+    (hc : HasCompactSupport q) (hne : q ≠ 0) :
+    ∃ ξ, 𝓕 (fun t ↦ (q t : ℂ)) ξ ≠ 0 := by
+  have hc' : HasCompactSupport (Complex.ofRealCLM ∘ q) := hc.comp_left rfl
+  have hq' : ContDiff ℝ (∞) (Complex.ofRealCLM ∘ q) := Complex.ofRealCLM.contDiff.comp hq
+  let Q : SchwartzMap ℝ ℂ := hc'.toSchwartzMap hq'
+  by_contra! h
+  have hF : 𝓕 Q = 0 := by
+    ext1 t
+    exact h t
+  have hQ : Q = 0 := (FourierTransform.fourierEquiv ℂ (SchwartzMap ℝ ℂ)).injective (by simpa using hF)
+  apply hne
+  funext t
+  apply Complex.ofReal_injective
+  exact congrArg (fun g : SchwartzMap ℝ ℂ => g t) hQ
+
+open scoped ContDiff in
+/-- The nonzero smooth mean-zero probe is positive in the strip and null at
+both real normalization points. -/
+private theorem widthEdgeProbe_pos_and_polarNull (q : ℝ → ℝ) (hq : ContDiff ℝ (∞) q)
+    (hc : HasCompactSupport q) (he : Function.Even q) (hne : q ≠ 0)
+    (hmean : ∫ t : ℝ, q t = 0) (b : ℝ) (hb : 0 < b) :
+    (∀ w : ℂ, |w.re| < b →
+      0 < (∫ t : ℝ, (widthEdgeProbe b q t : ℂ) * Complex.exp (w * (t : ℂ))).re) ∧
+    (∫ t : ℝ, (widthEdgeProbe b q t : ℂ) * Complex.exp ((b : ℂ) * (t : ℂ))) = 0 ∧
+    (∫ t : ℝ, (widthEdgeProbe b q t : ℂ) * Complex.exp ((-(b : ℂ)) * (t : ℂ))) = 0 := by
+  refine ⟨fun w hw => re_mellin_widthEdgeProbe_pos q hq.continuous hc he
+    (exists_ne_zero_fourier_compact q hq hc hne) hb hw,
+    integral_widthEdgeProbe_eq_zero q hq.continuous hc he hmean b, ?_⟩
+  have heq : widthEdgeProbe (-b) q = widthEdgeProbe b q := by
+    funext t
+    simp only [widthEdgeProbe, neg_mul, Real.cosh_neg]
+  simpa only [heq, Complex.ofReal_neg] using
+    integral_widthEdgeProbe_eq_zero q hq.continuous hc he hmean (-b)
+
+open scoped ContDiff
+
+/-- A centered bump and two opposite translates give a nonzero even smooth mean-zero profile,
+with support in any prescribed neighborhood of zero. -/
+private theorem exists_even_compact_mean_zero_seed (r : ℝ) (hr : 0 < r) :
+    ∃ q : ℝ → ℝ, q ≠ 0 ∧ Function.Even q ∧ ContDiff ℝ ∞ q ∧ HasCompactSupport q ∧
+      Function.support q ⊆ Metric.ball 0 r ∧ (∫ t, q t) = 0 := by
+  let b : ContDiffBump (0 : ℝ) := ⟨r / 8, r / 4, by linarith, by linarith⟩
+  let s : ℝ := r / 2
+  let q : ℝ → ℝ := fun t ↦ b (t - s) + b (t + s) - 2 * b t
+  have hspos : 0 < s := by dsimp [s]; linarith
+  have hb (t : ℝ) (ht : r / 4 ≤ |t|) : b t = 0 :=
+    b.zero_of_le_dist (by simpa [b, Real.dist_eq] using ht)
+  have hb0 : b 0 = 1 :=
+    b.one_of_mem_closedBall (Metric.mem_closedBall_self b.rIn_pos.le)
+  have hq : q ≠ 0 := by
+    intro h
+    have hq0 : q 0 = 0 := congrFun h 0
+    change b (0 - s) + b (0 + s) - 2 * b 0 = 0 at hq0
+    rw [zero_sub, zero_add, b.neg, hb0, hb s (by rw [abs_of_pos hspos]; dsimp [s]; linarith)] at hq0
+    norm_num at hq0
+  have he : Function.Even q := by
+    intro t
+    have h₁ : -t - s = -(t + s) := by ring
+    have h₂ : -t + s = -(t - s) := by ring
+    simp only [q, h₁, h₂, b.neg]
+    ring
+  have hsub : ContDiff ℝ ∞ (fun t : ℝ ↦ b (t - s)) :=
+    b.contDiff.comp (contDiff_id.sub contDiff_const)
+  have hadd : ContDiff ℝ ∞ (fun t : ℝ ↦ b (t + s)) :=
+    b.contDiff.comp (contDiff_id.add contDiff_const)
+  have hsmooth : ContDiff ℝ ∞ q := (hsub.add hadd).sub (contDiff_const.mul b.contDiff)
+  have hsupport : Function.support q ⊆ Metric.ball 0 r := by
+    intro t ht
+    rw [Metric.mem_ball, Real.dist_eq, sub_zero]
+    by_contra! hdist
+    have hplus := abs_sub (t + s) s
+    rw [add_sub_cancel_right, abs_of_pos hspos] at hplus
+    have hminus := abs_sub (t - s) (-s)
+    rw [sub_neg_eq_add, sub_add_cancel, abs_neg, abs_of_pos hspos] at hminus
+    have hs' : s = r / 2 := rfl
+    have hzero : q t = 0 := by
+      simp [q, hb (t - s) (by linarith), hb (t + s) (by linarith), hb t (by linarith)]
+    exact ht hzero
+  have hc : HasCompactSupport q := by
+    apply (isCompact_closedBall (0 : ℝ) r).of_isClosed_subset isClosed_closure
+    exact closure_minimal (hsupport.trans Metric.ball_subset_closedBall) Metric.isClosed_closedBall
+  have hbi : Integrable (fun t : ℝ ↦ b t) := b.continuous.integrable_of_hasCompactSupport b.hasCompactSupport
+  have hsubi : Integrable (fun t : ℝ ↦ b (t - s)) := by
+    simp_rw [sub_eq_add_neg]
+    change Integrable ((fun t : ℝ ↦ b t) ∘ fun t ↦ t + -s)
+    exact (measurePreserving_add_right volume (-s)).integrable_comp_of_integrable hbi
+  have haddi : Integrable (fun t : ℝ ↦ b (t + s)) := by
+    change Integrable ((fun t : ℝ ↦ b t) ∘ fun t ↦ t + s)
+    exact (measurePreserving_add_right volume s).integrable_comp_of_integrable hbi
+  have hmean : ∫ t, q t = 0 := by
+    calc
+      (∫ t, q t) = (∫ t : ℝ, b (t - s) + b (t + s)) - ∫ t : ℝ, 2 * b t :=
+        integral_sub (hsubi.add haddi) (hbi.const_mul (2 : ℝ))
+      _ = (∫ t : ℝ, b (t - s)) + (∫ t : ℝ, b (t + s)) - ∫ t : ℝ, 2 * b t := by
+        have hsadd : (∫ t : ℝ, b (t - s) + b (t + s)) =
+            (∫ t : ℝ, b (t - s)) + ∫ t : ℝ, b (t + s) := integral_add hsubi haddi
+        rw [hsadd]
+      _ = 0 := by
+        rw [integral_sub_right_eq_self, integral_add_right_eq_self, integral_const_mul]
+        ring
+  exact ⟨q, hq, he, hsmooth, hc, hsupport, hmean⟩
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. The renormalized order-zero width
+comparison can use an arbitrarily short radial probe with both polar moments
+zero and strictly positive real Mellin values throughout the open strip. -/
+theorem exists_short_orderZero_radialProbe {r b : ℝ} (hr : 0 < r) (hb : 0 < b) :
+    ∃ k : ℝ → ℝ, Function.Even k ∧ ContDiff ℝ ∞ k ∧ HasCompactSupport k ∧
+      (∀ t, r ≤ |t| → k t = 0) ∧
+      (∀ w : ℂ, |w.re| < b → 0 < (∫ t : ℝ, (k t : ℂ) * Complex.exp (w * (t : ℂ))).re) ∧
+      (∫ t : ℝ, (k t : ℂ) * Complex.exp ((b : ℂ) * (t : ℂ))) = 0 ∧
+      (∫ t : ℝ, (k t : ℂ) * Complex.exp ((-(b : ℂ)) * (t : ℂ))) = 0 := by
+  obtain ⟨q, hne, he, hs, hc, hsupport, hm⟩ := exists_even_compact_mean_zero_seed (r / 2) (half_pos hr)
+  have hkEven : Function.Even (widthEdgeProbe b q) := by
+    intro t
+    unfold widthEdgeProbe
+    rw [EdgeProbeAutocorrelation.realAutocorrelation_even q he t, mul_neg, Real.cosh_neg]
+  refine ⟨widthEdgeProbe b q, hkEven, contDiff_widthEdgeProbe b q hc hs,
+    hasCompactSupport_widthEdgeProbe b q hc, ?_, widthEdgeProbe_pos_and_polarNull q hs hc he hne hm b hb⟩
+  intro t ht
+  have hzero : EdgeProbeAutocorrelation.realAutocorrelation q t = 0 := by
+    change (∫ x : ℝ, q x * q (t - x)) = 0
+    apply integral_eq_zero_of_ae
+    filter_upwards with x
+    by_contra! h
+    have hx := hsupport (show x ∈ Function.support q from (mul_ne_zero_iff.mp h).1)
+    have hy := hsupport (show t - x ∈ Function.support q from (mul_ne_zero_iff.mp h).2)
+    rw [Metric.mem_ball, Real.dist_eq, sub_zero] at hx hy
+    have hsum : |t| ≤ |x| + |t - x| := by
+      simpa only [add_sub_cancel] using abs_add_le x (t - x)
+    linarith
+  simp [widthEdgeProbe, hzero]
 
 end RiemannMasullo.Isolated
