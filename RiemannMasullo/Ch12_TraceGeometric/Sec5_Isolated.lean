@@ -5020,6 +5020,125 @@ theorem eLpNorm_finset_causal_shift_Iic_le {ι : Type*}
   rw [eLpNorm_comp_measurePreserving (hf.mono_measure hμ) hrestrict]
   exact eLpNorm_mono_measure _ hμ
 
+/-- The exponentially weighted product of two causally shifted profiles on a left half-line
+is bounded by the unshifted weighted square. Each delay supplies its own half-power of the
+exponential weight, as in the coprime-pair comparison on pp. 519–520. -/
+theorem lintegral_weighted_causal_product_Iic_le
+    (μ : Measure ℝ) [μ.IsAddHaarMeasure] (U rate s t : ℝ)
+    (f : ℝ → ℝ≥0∞) (hf : Measurable f) (hs : 0 ≤ s) (ht : 0 ≤ t) :
+    (∫⁻ x in Iic U, ENNReal.ofReal (Real.exp (-rate * x)) *
+        f (x - s) * f (x - t) ∂μ) ≤
+      ENNReal.ofReal (Real.exp (-rate * (s + t) / 2)) *
+        ∫⁻ x in Iic U, ENNReal.ofReal (Real.exp (-rate * x)) * f x ^ 2 ∂μ := by
+  let w (x : ℝ) := ENNReal.ofReal (Real.exp (-rate * x / 2))
+  let g (x : ℝ) := w x * f x
+  have hw : Measurable w := by unfold w; fun_prop
+  have hg : Measurable g := hw.mul hf
+  have hw_mul (x y : ℝ) : w x * w y = w (x + y) := by
+    dsimp [w]
+    rw [← ENNReal.ofReal_mul (Real.exp_nonneg _), ← Real.exp_add]
+    congr 2
+    ring
+  have hw_sq (x : ℝ) : w x ^ 2 = ENNReal.ofReal (Real.exp (-rate * x)) := by
+    rw [pow_two, hw_mul]
+    dsimp [w]
+    congr 2
+    ring
+  have hshift (d : ℝ) (hd : 0 ≤ d) :
+      (∫⁻ x in Iic U, g (x - d) ^ (2 : ℝ) ∂μ) ≤
+        ∫⁻ x in Iic U, g x ^ (2 : ℝ) ∂μ := by
+    let shift (x : ℝ) := x - d
+    have hpreimage : shift ⁻¹' Iic (U - d) = Iic U := by
+      ext x
+      simp [shift]
+    have hpreserving : MeasurePreserving shift μ μ := by
+      simpa [shift, sub_eq_add_neg] using measurePreserving_add_right μ (-d)
+    have hrestrict := hpreserving.restrict_preimage (s := Iic (U - d)) measurableSet_Iic
+    rw [hpreimage] at hrestrict
+    have heq := hrestrict.lintegral_comp (f := fun x ↦ g x ^ (2 : ℝ)) (by fun_prop)
+    change (∫⁻ x in Iic U, g (shift x) ^ (2 : ℝ) ∂μ) ≤ _
+    rw [heq]
+    exact lintegral_mono' (μ.restrict_mono_set (Iic_subset_Iic.mpr (sub_le_self U hd))) le_rfl
+  have hproduct (x : ℝ) :
+      ENNReal.ofReal (Real.exp (-rate * x)) * f (x - s) * f (x - t) =
+        w (s + t) * (g (x - s) * g (x - t)) := by
+    rw [← hw_sq, pow_two]
+    calc
+      _ = (w s * w (x - s)) * (w t * w (x - t)) * f (x - s) * f (x - t) := by
+        simp only [hw_mul, add_sub_cancel]
+      _ = _ := by
+        rw [← hw_mul]
+        dsimp [g]
+        ac_rfl
+  have hdiag (x : ℝ) :
+      g x ^ (2 : ℝ) = ENNReal.ofReal (Real.exp (-rate * x)) * f x ^ 2 := by
+    rw [show (2 : ℝ) = (2 : ℕ) by norm_num, ENNReal.rpow_natCast]
+    rw [show g x = w x * f x from rfl, mul_pow, hw_sq]
+  simp_rw [hproduct]
+  rw [lintegral_const_mul _ (by fun_prop)]
+  change w (s + t) * _ ≤ w (s + t) * _
+  refine mul_le_mul' le_rfl ?_
+  calc
+    _ ≤ (∫⁻ x in Iic U, g (x - s) ^ (2 : ℝ) ∂μ) ^ (1 / 2 : ℝ) *
+        (∫⁻ x in Iic U, g (x - t) ^ (2 : ℝ) ∂μ) ^ (1 / 2 : ℝ) := by
+      exact ENNReal.lintegral_mul_le_Lp_mul_Lq _ Real.HolderConjugate.two_two
+        (f := fun x ↦ g (x - s)) (g := fun x ↦ g (x - t))
+        (hg.comp (by fun_prop)).aemeasurable (hg.comp (by fun_prop)).aemeasurable
+    _ ≤ (∫⁻ x in Iic U, g x ^ (2 : ℝ) ∂μ) ^ (1 / 2 : ℝ) *
+        (∫⁻ x in Iic U, g x ^ (2 : ℝ) ∂μ) ^ (1 / 2 : ℝ) := by
+      exact mul_le_mul'
+        (ENNReal.rpow_le_rpow (hshift s hs) (by norm_num))
+        (ENNReal.rpow_le_rpow (hshift t ht) (by norm_num))
+    _ = _ := by
+      rw [← ENNReal.rpow_add_of_nonneg _ _ (by norm_num) (by norm_num),
+        show (1 / (2 : ℝ) + 1 / 2) = 1 by norm_num, ENNReal.rpow_one]
+      simp_rw [hdiag]
+
+/-- A finite family of causal two-delay perturbations has a weighted integral bound
+by the tilted sum of coefficient norms times the diagonal mass. -/
+theorem lintegral_weighted_finset_causal_product_Iic_le {ι : Type*}
+    (μ : Measure ℝ) [μ.IsAddHaarMeasure] (U rate : ℝ)
+    (indices : Finset ι) (c : ι → ℂ) (s t : ι → ℝ)
+    (R : ι → ℝ → ℂ) (f : ℝ → ℝ≥0∞) (hf : Measurable f)
+    (hs : ∀ i ∈ indices, 0 ≤ s i) (ht : ∀ i ∈ indices, 0 ≤ t i)
+    (hR : ∀ i ∈ indices, ∀ x : ℝ, ‖R i x‖ₑ ≤ f (x - s i) * f (x - t i)) :
+    (∫⁻ x in Iic U, ENNReal.ofReal (Real.exp (-rate * x)) *
+        ‖∑ i ∈ indices, c i * R i x‖ₑ ∂μ) ≤
+      (∑ i ∈ indices, ‖c i‖ₑ * ENNReal.ofReal (Real.exp (-rate * (s i + t i) / 2))) *
+        ∫⁻ x in Iic U, ENNReal.ofReal (Real.exp (-rate * x)) * f x ^ 2 ∂μ := by
+  let w (x : ℝ) := ENNReal.ofReal (Real.exp (-rate * x))
+  let majorant (i : ι) (x : ℝ) := w x * f (x - s i) * f (x - t i)
+  have hmajorant (i : ι) : Measurable (majorant i) := by
+    dsimp [majorant, w]
+    fun_prop
+  change (∫⁻ x in Iic U, w x * ‖∑ i ∈ indices, c i * R i x‖ₑ ∂μ) ≤ _
+  calc
+    _ ≤ ∫⁻ x in Iic U, ∑ i ∈ indices, ‖c i‖ₑ * majorant i x ∂μ := by
+      refine lintegral_mono fun x ↦ ?_
+      calc
+        _ ≤ w x * ∑ i ∈ indices, ‖c i * R i x‖ₑ :=
+          mul_le_mul' le_rfl (eNorm_sum_le _ _)
+        _ = ∑ i ∈ indices, w x * ‖c i * R i x‖ₑ := by rw [Finset.mul_sum]
+        _ ≤ _ := by
+          refine Finset.sum_le_sum fun i hi ↦ ?_
+          rw [eNorm_mul]
+          dsimp [majorant]
+          calc
+            _ ≤ w x * (‖c i‖ₑ * (f (x - s i) * f (x - t i))) :=
+              mul_le_mul' le_rfl (mul_le_mul' le_rfl (hR i hi x))
+            _ = _ := by ac_rfl
+    _ = ∑ i ∈ indices, ‖c i‖ₑ * ∫⁻ x in Iic U, majorant i x ∂μ := by
+      rw [lintegral_finsetSum indices (f := fun i x ↦ ‖c i‖ₑ * majorant i x)
+        (fun i _ ↦ measurable_const.mul (hmajorant i))]
+      exact Finset.sum_congr rfl fun i _ ↦ lintegral_const_mul _ (hmajorant i)
+    _ ≤ _ := by
+      rw [Finset.sum_mul]
+      refine Finset.sum_le_sum fun i hi ↦ ?_
+      rw [mul_assoc]
+      exact mul_le_mul' le_rfl
+        (lintegral_weighted_causal_product_Iic_le μ U rate (s i) (t i) f hf
+          (hs i hi) (ht i hi))
+
 end CausalPrefixNorm
 
 section ResolventProduct
