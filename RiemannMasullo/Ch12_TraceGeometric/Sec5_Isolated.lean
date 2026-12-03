@@ -5019,6 +5019,75 @@ theorem tendsto_scaled_integral_of_local_gaussian
 
 end GaussianEdgePeak
 
+section TaperMoments
+
+/-- Averaging translates against a probability measure preserves the first moment
+of a real profile of mass zero. This applies to the primitive of a pole-killing
+packet when the distributional derivative of the taper is the averaging measure. -/
+theorem integral_translate_average_zero_and_mul_eq
+    (ν : Measure ℝ) [IsProbabilityMeasure ν] (J : ℝ → ℝ)
+    (hJ : Integrable J) (hMoment : Integrable (fun x ↦ x * J x))
+    (hzero : ∫ x, J x = 0)
+    (hprod : Integrable (fun p : ℝ × ℝ ↦ J (p.1 - p.2)) (volume.prod ν))
+    (hprodMoment : Integrable (fun p : ℝ × ℝ ↦ p.1 * J (p.1 - p.2)) (volume.prod ν)) :
+    (∫ x, ∫ s, J (x - s) ∂ν) = 0 ∧
+      (∫ x, x * ∫ s, J (x - s) ∂ν) = ∫ x, x * J x := by
+  constructor
+  · have hshift (s : ℝ) : (∫ x, J (x - s)) = 0 := by
+      simpa only [sub_eq_add_neg, hzero] using
+        (integral_add_right_eq_self (μ := volume) J (-s))
+    calc
+      _ = ∫ s, ∫ x, J (x - s) ∂volume ∂ν := integral_integral_swap hprod
+      _ = _ := by simp_rw [hshift, integral_zero]
+  · have hshift (s : ℝ) : (∫ x, x * J (x - s)) = ∫ x, x * J x := by
+      calc
+        _ = ∫ x, (x + s) * J x := by
+          simpa [sub_eq_add_neg, add_assoc] using
+            (integral_add_right_eq_self (μ := volume) (fun x ↦ (x + s) * J x) (-s))
+        _ = _ := by
+          simp_rw [add_mul]
+          rw [integral_add hMoment (hJ.const_mul s), integral_const_mul, hzero, mul_zero,
+            add_zero]
+    calc
+      _ = ∫ x, ∫ s, x * J (x - s) ∂ν := by simp_rw [integral_const_mul]
+      _ = ∫ s, ∫ x, x * J (x - s) ∂volume ∂ν :=
+        integral_integral_swap hprodMoment
+      _ = _ := by simp_rw [hshift]; simp
+
+/-- A nonzero first moment of a mass-zero profile supported in a symmetric interval
+forces positive mass. Applying the same bound to the negated profile forces
+negative mass as well. -/
+theorem abs_integral_mul_le_two_mul_integral_positive_part_of_support
+    (f : ℝ → ℝ) (hf : Integrable f) (hzero : ∫ x, f x = 0)
+    {R : ℝ} (hsupport : ∀ x ∉ Icc (-R) R, f x = 0) :
+    |∫ x, x * f x| ≤ 2 * R * ∫ x, max (f x) 0 := by
+  have hpoint (x : ℝ) : |x * f x| ≤ R * |f x| := by
+    by_cases hx : x ∈ Icc (-R) R
+    · rw [abs_mul]
+      exact mul_le_mul_of_nonneg_right (abs_le.mpr hx) (abs_nonneg _)
+    · rw [hsupport x hx, mul_zero, abs_zero, mul_zero]
+  have hmajorant : Integrable (fun x ↦ R * |f x|) := hf.abs.const_mul R
+  have hmoment : Integrable (fun x ↦ x * f x) := by
+    refine hmajorant.mono' (continuous_id.aestronglyMeasurable.mul hf.aestronglyMeasurable) ?_
+    exact ae_of_all _ fun x ↦ by simpa only [Real.norm_eq_abs] using hpoint x
+  have hpos : Integrable (fun x ↦ max (f x) 0) := hf.sup (integrable_zero ℝ ℝ volume)
+  have habs : (∫ x, |f x|) = 2 * ∫ x, max (f x) 0 := by
+    have hdecomp (x : ℝ) : |f x| = 2 * max (f x) 0 - f x := by
+      by_cases hx : 0 ≤ f x
+      · rw [abs_of_nonneg hx, max_eq_left hx]
+        ring
+      · rw [abs_of_nonpos (not_le.mp hx).le, max_eq_right (not_le.mp hx).le]
+        ring
+    simp_rw [hdecomp]
+    rw [integral_sub (hpos.const_mul 2) hf, integral_const_mul, hzero, sub_zero]
+  calc
+    _ ≤ ∫ x, |x * f x| := by simpa only [Real.norm_eq_abs] using
+      (norm_integral_le_integral_norm (fun x : ℝ ↦ x * f x) (μ := volume))
+    _ ≤ ∫ x, R * |f x| := integral_mono hmoment.abs hmajorant hpoint
+    _ = _ := by rw [integral_const_mul, habs]; ring
+
+end TaperMoments
+
 section PositiveAbelPrefix
 
 open scoped ENNReal
