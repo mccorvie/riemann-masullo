@@ -5019,6 +5019,113 @@ theorem tendsto_scaled_integral_of_local_gaussian
 
 end GaussianEdgePeak
 
+section PositiveAbelPrefix
+
+open scoped ENNReal
+
+private theorem lintegral_abelDensity_Ioi {e : ℝ} (he : 0 < e) (t : ℝ) :
+    (∫⁻ u in Ioi t, ENNReal.ofReal (e * Real.exp (-e * u))) =
+      ENNReal.ofReal (Real.exp (-e * t)) := by
+  rw [← ofReal_integral_eq_lintegral_ofReal
+    ((integrableOn_exp_mul_Ioi (neg_neg_of_pos he) t).const_mul e)
+    (ae_of_all _ fun _ ↦ mul_nonneg he.le (Real.exp_nonneg _))]
+  rw [integral_const_mul, integral_exp_mul_Ioi (neg_neg_of_pos he)]
+  congr 1
+  field_simp
+
+/-- The exponentially weighted mass of the prefixes of a positive profile equals its
+Abel transform. The identity applies before assuming that either integral is finite. -/
+theorem lintegral_exp_neg_mul_prefix_Ioi (f : ℝ → ℝ≥0∞) (hf : Measurable f)
+    {e : ℝ} (he : 0 < e) :
+    (∫⁻ u in Ioi (0 : ℝ), ENNReal.ofReal (e * Real.exp (-e * u)) *
+      ∫⁻ t in Ioc (0 : ℝ) u, f t) =
+    ∫⁻ t in Ioi (0 : ℝ), ENNReal.ofReal (Real.exp (-e * t)) * f t := by
+  let μ : Measure ℝ := volume.restrict (Ioi 0)
+  let weight (u : ℝ) := ENNReal.ofReal (e * Real.exp (-e * u))
+  have hw : Measurable weight := by unfold weight; fun_prop
+  let kernel (u t : ℝ) := if t ≤ u then weight u * f t else 0
+  have hm : Measurable (Function.uncurry kernel) := by
+    change Measurable (fun p : ℝ × ℝ ↦ if p.2 ≤ p.1 then weight p.1 * f p.2 else 0)
+    exact Measurable.ite (measurableSet_le measurable_snd measurable_fst)
+      ((hw.comp measurable_fst).mul (hf.comp measurable_snd)) measurable_const
+  have htail (t : ℝ) : (∫⁻ u in Ici t, weight u) = ENNReal.ofReal (Real.exp (-e * t)) := by
+    rw [← restrict_Ioi_eq_restrict_Ici]
+    exact lintegral_abelDensity_Ioi he t
+  change (∫⁻ u, weight u * ∫⁻ t in Ioc (0 : ℝ) u, f t ∂volume ∂μ) =
+    ∫⁻ t, ENNReal.ofReal (Real.exp (-e * t)) * f t ∂μ
+  calc
+    _ = ∫⁻ u, ∫⁻ t, kernel u t ∂μ ∂μ := by
+      apply lintegral_congr
+      intro u
+      have hcut : (fun t ↦ kernel u t) = (Iic u).indicator (fun t ↦ weight u * f t) := by
+        ext t
+        by_cases ht : t ≤ u <;> simp [kernel, Set.indicator, ht]
+      rw [hcut, lintegral_indicator measurableSet_Iic]
+      rw [show μ.restrict (Iic u) = volume.restrict (Ioc 0 u) by
+        dsimp [μ]
+        rw [Measure.restrict_restrict measurableSet_Iic, inter_comm, Ioi_inter_Iic]]
+      rw [lintegral_const_mul _ hf]
+    _ = ∫⁻ t, ∫⁻ u, kernel u t ∂μ ∂μ := lintegral_lintegral_swap hm.aemeasurable
+    _ = _ := by
+      apply lintegral_congr_ae
+      refine ae_restrict_of_forall_mem measurableSet_Ioi fun t ht ↦ ?_
+      change (∫⁻ u, kernel u t ∂μ) = ENNReal.ofReal (Real.exp (-e * t)) * f t
+      have hcut : (fun u ↦ kernel u t) = (Ici t).indicator (fun u ↦ weight u * f t) := by
+        ext u
+        by_cases hu : t ≤ u <;> simp [kernel, Set.indicator, hu]
+      rw [hcut, lintegral_indicator measurableSet_Ici]
+      rw [show μ.restrict (Ici t) = volume.restrict (Ici t) by
+        exact Measure.restrict_restrict_of_subset
+          (fun u hu ↦ (mem_Ioi.mp ht).trans_le (mem_Ici.mp hu))]
+      rw [lintegral_mul_const _ hw, htail]
+
+/-- A linear bound on the mass of each positive prefix bounds the corresponding Abel mean.
+The intercept is multiplied by the Abel parameter and the slope is unchanged. -/
+theorem ofReal_mul_lintegral_exp_neg_mul_le_of_prefix
+    (f : ℝ → ℝ≥0∞) (hf : Measurable f) {e C L : ℝ} (he : 0 < e)
+    (hprefix : ∀ u > 0, (∫⁻ t in Ioc (0 : ℝ) u, f t) ≤
+      ENNReal.ofReal C + ENNReal.ofReal L * ENNReal.ofReal u) :
+    ENNReal.ofReal e * (∫⁻ t in Ioi (0 : ℝ), ENNReal.ofReal (Real.exp (-e * t)) * f t) ≤
+      ENNReal.ofReal e * ENNReal.ofReal C + ENNReal.ofReal L := by
+  let weight (u : ℝ) := ENNReal.ofReal (e * Real.exp (-e * u))
+  have hw : Measurable weight := by unfold weight; fun_prop
+  have hmass : (∫⁻ u in Ioi (0 : ℝ), weight u) = 1 := by
+    simpa [weight] using lintegral_abelDensity_Ioi he 0
+  have hexp : (∫⁻ u in Ioi (0 : ℝ), ENNReal.ofReal (Real.exp (-e * u))) =
+      ENNReal.ofReal e⁻¹ := by
+    rw [← ofReal_integral_eq_lintegral_ofReal (integrableOn_exp_mul_Ioi (neg_neg_of_pos he) 0)
+      (ae_of_all _ fun _ ↦ Real.exp_nonneg _), integral_exp_mul_Ioi (neg_neg_of_pos he)]
+    simp [div_eq_mul_inv]
+  have hlinear : (∫⁻ u in Ioi (0 : ℝ), weight u * ENNReal.ofReal u) =
+      ENNReal.ofReal e⁻¹ := by
+    have h := lintegral_exp_neg_mul_prefix_Ioi (fun _ ↦ (1 : ℝ≥0∞)) measurable_const he
+    simpa [weight, setLIntegral_const, Real.volume_Ioc] using h.trans (by simpa using hexp)
+  rw [← lintegral_exp_neg_mul_prefix_Ioi f hf he]
+  change ENNReal.ofReal e * (∫⁻ u in Ioi (0 : ℝ), weight u * ∫⁻ t in Ioc 0 u, f t) ≤ _
+  calc
+    _ ≤ ENNReal.ofReal e * ∫⁻ u in Ioi (0 : ℝ),
+        weight u * (ENNReal.ofReal C + ENNReal.ofReal L * ENNReal.ofReal u) := by
+      refine mul_le_mul' le_rfl (lintegral_mono_ae ?_)
+      exact ae_restrict_of_forall_mem measurableSet_Ioi
+        (fun u hu ↦ mul_le_mul' le_rfl (hprefix u hu))
+    _ = _ := by
+      have hdis (u : ℝ) : weight u * (ENNReal.ofReal C + ENNReal.ofReal L * ENNReal.ofReal u) =
+          ENNReal.ofReal C * weight u + ENNReal.ofReal L * (weight u * ENNReal.ofReal u) := by
+        rw [mul_add]
+        ac_rfl
+      simp_rw [hdis]
+      rw [lintegral_add_left (f := fun u ↦ ENNReal.ofReal C * weight u)
+        (measurable_const.mul hw) (fun u ↦ ENNReal.ofReal L * (weight u * ENNReal.ofReal u)),
+        lintegral_const_mul _ hw, lintegral_const_mul (f := fun u ↦ weight u * ENNReal.ofReal u) _ (hw.mul (by fun_prop)),
+        hmass, hlinear, mul_one, mul_add]
+      congr 1
+      calc
+        _ = ENNReal.ofReal L * (ENNReal.ofReal e * ENNReal.ofReal e⁻¹) := by ac_rfl
+        _ = _ := by
+          rw [← ENNReal.ofReal_mul he.le, mul_inv_cancel₀ he.ne', ENNReal.ofReal_one, mul_one]
+
+end PositiveAbelPrefix
+
 section CausalPrefixNorm
 
 open scoped ENNReal
