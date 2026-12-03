@@ -18989,3 +18989,101 @@ end
 end RiemannMasullo.Isolated
 
 end FirstPrimeBandReduction
+
+section CausalVaughanTilt
+
+namespace RiemannMasullo.Isolated
+
+/-- The causal Vaughan weight is a fixed combination of three consecutive gamma
+weights. `degree + 3` is the largest gamma shape and `rate` is the inverse scale. -/
+def causalVaughanGammaWeight (σ rate : ℝ) (degree : ℕ) (u : ℝ) : ℝ :=
+  if 0 < u then
+    let c := 1 - σ + rate
+    Real.exp (-rate * u) * rate ^ (degree + 3) *
+      (c ^ 2 * u ^ (degree + 2) / ((degree + 2).factorial : ℝ) -
+        2 * c * u ^ (degree + 1) / ((degree + 1).factorial : ℝ) +
+        u ^ degree / (degree.factorial : ℝ))
+  else 0
+
+/-- Raising the tilt changes the inverse scale by the same increment. This
+keeps the center and the one-sided support of the arithmetic packet fixed. -/
+theorem causalVaughanGammaWeight_tilt (σ rate δ u : ℝ) (degree : ℕ) (hr : rate ≠ 0) :
+    Real.exp (δ * u) * causalVaughanGammaWeight (σ + δ) (rate + δ) degree u =
+      ((rate + δ) / rate) ^ (degree + 3) * causalVaughanGammaWeight σ rate degree u := by
+  by_cases hu : 0 < u
+  · have hc : 1 - (σ + δ) + (rate + δ) = 1 - σ + rate := by ring
+    have he : Real.exp (δ * u) * Real.exp (-(rate + δ) * u) = Real.exp (-rate * u) := by
+      rw [← Real.exp_add]
+      congr 1
+      ring
+    have hp : ((rate + δ) / rate) ^ (degree + 3) * rate ^ (degree + 3) =
+        (rate + δ) ^ (degree + 3) := by
+      rw [← mul_pow, div_mul_cancel₀ _ hr]
+    simp only [causalVaughanGammaWeight, hu, ite_true, hc]
+    let c := 1 - σ + rate
+    let p := c ^ 2 * u ^ (degree + 2) / ((degree + 2).factorial : ℝ) -
+      2 * c * u ^ (degree + 1) / ((degree + 1).factorial : ℝ) + u ^ degree / (degree.factorial : ℝ)
+    change Real.exp (δ * u) * (Real.exp (-(rate + δ) * u) * (rate + δ) ^ (degree + 3) * p) =
+      ((rate + δ) / rate) ^ (degree + 3) * (Real.exp (-rate * u) * rate ^ (degree + 3) * p)
+    calc
+      _ = (Real.exp (δ * u) * Real.exp (-(rate + δ) * u)) *
+          ((rate + δ) ^ (degree + 3) * p) := by ac_rfl
+      _ = _ := by rw [he, ← hp]; ac_rfl
+  · simp [causalVaughanGammaWeight, hu]
+
+/-- The causal weight on a finite set of arithmetic factors, with its tilt applied
+at each product log norm. The set may encode the product window and both factor cutoffs. -/
+def causalVaughanPacket {ι : Type*} (S : Finset ι) (logNorm : ι → ℝ) (a : ι → ℂ)
+    (σ rate : ℝ) (degree : ℕ) (x : ℝ) : ℂ :=
+  ∑ j ∈ S, a j * ((Real.exp (-σ * logNorm j) *
+    causalVaughanGammaWeight σ rate degree (x - logNorm j) : ℝ) : ℂ)
+
+/-- The causal packet only sees factors whose product log norm is at most the center. -/
+theorem causalVaughanPacket_filter_logNorm_le {ι : Type*} (S : Finset ι) (logNorm : ι → ℝ)
+    (a : ι → ℂ) (σ rate : ℝ) (degree : ℕ) (x : ℝ) :
+    causalVaughanPacket (S.filter fun j ↦ logNorm j ≤ x) logNorm a σ rate degree x =
+      causalVaughanPacket S logNorm a σ rate degree x := by
+  classical
+  unfold causalVaughanPacket
+  rw [Finset.sum_filter]
+  refine Finset.sum_congr rfl fun j _ ↦ ?_
+  by_cases hj : logNorm j ≤ x
+  · simp [hj]
+  · have hu : ¬ 0 < x - logNorm j := fun h ↦ hj (sub_pos.mp h).le
+    simp [hj, causalVaughanGammaWeight, hu]
+
+/-- The exact tilt transfer for the causal packet in the arithmetic comparison
+for Theorem 12.5.1.1, pp. 519–520. It uses the original finite set of factors at
+both tilts, so the sharp product gate and prime cutoffs stay at the same center. -/
+theorem causalVaughanPacket_tilt {ι : Type*} (S : Finset ι) (logNorm : ι → ℝ) (a : ι → ℂ)
+    (σ rate δ : ℝ) (degree : ℕ) (x : ℝ) (hr : rate ≠ 0) :
+    causalVaughanPacket S logNorm a (σ + δ) (rate + δ) degree x =
+      ((Real.exp (-δ * x) * ((rate + δ) / rate) ^ (degree + 3) : ℝ) : ℂ) *
+        causalVaughanPacket S logNorm a σ rate degree x := by
+  unfold causalVaughanPacket
+  rw [Finset.mul_sum]
+  refine Finset.sum_congr rfl fun j _ ↦ ?_
+  let y := logNorm j
+  change a j * ((Real.exp (-(σ + δ) * y) *
+      causalVaughanGammaWeight (σ + δ) (rate + δ) degree (x - y) : ℝ) : ℂ) = _
+  have he : Real.exp (-(σ + δ) * y) =
+      Real.exp (-δ * x) * Real.exp (-σ * y) * Real.exp (δ * (x - y)) := by
+    rw [← Real.exp_add, ← Real.exp_add]
+    congr 1
+    ring
+  have hw : Real.exp (-(σ + δ) * y) *
+        causalVaughanGammaWeight (σ + δ) (rate + δ) degree (x - y) =
+      (Real.exp (-δ * x) * ((rate + δ) / rate) ^ (degree + 3)) *
+        (Real.exp (-σ * y) * causalVaughanGammaWeight σ rate degree (x - y)) := by
+    calc
+      _ = Real.exp (-δ * x) * Real.exp (-σ * y) *
+          (Real.exp (δ * (x - y)) *
+            causalVaughanGammaWeight (σ + δ) (rate + δ) degree (x - y)) := by rw [he]; ring
+      _ = _ := by rw [causalVaughanGammaWeight_tilt σ rate δ (x - y) degree hr]; ring
+  rw [hw, Complex.ofReal_mul]
+  dsimp only [y]
+  ac_rfl
+
+end RiemannMasullo.Isolated
+
+end CausalVaughanTilt
