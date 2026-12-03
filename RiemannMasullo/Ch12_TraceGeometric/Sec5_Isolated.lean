@@ -21439,3 +21439,606 @@ theorem tendsto_edgeFold_probe_of_uniform_mass
   exact h.trans (mul_le_mul_of_nonneg_left (hC n) (by positivity))
 
 end RiemannMasullo.Isolated
+
+
+namespace RiemannMasullo.Isolated
+
+section QuantitativeCutoffFilter
+
+open Filter Function MeasureTheory Set Topology
+
+section
+
+variable {ι : Type*}
+
+private theorem sum_halfTurn_le_of_shell_card (u : ι → ℝ) (I : Finset ι)
+    {C H : ℝ} (hC : 0 ≤ C) (hH : 1 ≤ H)
+    (hI : ∀ i ∈ I, 1 ≤ |u i| ∧ |u i| ≤ H)
+    (hcount : ∀ (n : ℕ) (S : Finset ι), 1 ≤ n →
+      (∀ i ∈ S, (n : ℝ) ≤ |u i| ∧ |u i| < (n : ℝ) + 1) →
+      (S.card : ℝ) ≤ C * Real.log ((n : ℝ) + 3)) :
+    ∑ i ∈ I, Real.pi / |u i| ≤ Real.pi * C * Real.log (H + 3) * (1 + Real.log H) := by
+  classical
+  let bin (i : ι) := ⌊|u i|⌋₊
+  let N := ⌊H⌋₊
+  let bounds := Finset.Icc 1 N
+  have hmaps (i : ι) (hi : i ∈ I) : bin i ∈ bounds :=
+    Finset.mem_Icc.mpr ⟨Nat.le_floor (by simpa using (hI i hi).1),
+      Nat.floor_mono (hI i hi).2⟩
+  have hfiber (n : ℕ) (hn : n ∈ bounds) :
+      ∑ i ∈ I with bin i = n, Real.pi / |u i| ≤
+        Real.pi * C * Real.log (H + 3) * (n : ℝ)⁻¹ := by
+    let J := I.filter fun i ↦ bin i = n
+    have hJ (i : ι) (hi : i ∈ J) : (n : ℝ) ≤ |u i| ∧ |u i| < (n : ℝ) + 1 := by
+      have hbin : bin i = n := (Finset.mem_filter.mp hi).2
+      rw [← hbin]
+      exact ⟨Nat.floor_le (abs_nonneg _), Nat.lt_floor_add_one _⟩
+    obtain ⟨hn₁, hn₂⟩ := Finset.mem_Icc.mp hn
+    have hnR : 0 < (n : ℝ) := by exact_mod_cast Nat.zero_lt_of_lt hn₁
+    have hnH : (n : ℝ) ≤ H := by
+      have hnN : (n : ℝ) ≤ (N : ℝ) := by exact_mod_cast hn₂
+      exact hnN.trans (Nat.floor_le (by linarith))
+    have hlog : Real.log ((n : ℝ) + 3) ≤ Real.log (H + 3) :=
+      Real.log_le_log (by positivity) (by linarith)
+    change ∑ i ∈ J, Real.pi / |u i| ≤ _
+    calc
+      _ ≤ ∑ _ ∈ J, Real.pi / (n : ℝ) := by
+        exact Finset.sum_le_sum fun i hi ↦
+          div_le_div_of_nonneg_left Real.pi_pos.le hnR (hJ i hi).1
+      _ = (J.card : ℝ) * (Real.pi / (n : ℝ)) := by rw [Finset.sum_const, nsmul_eq_mul]
+      _ ≤ (C * Real.log (H + 3)) * (Real.pi / (n : ℝ)) := by
+        exact mul_le_mul_of_nonneg_right
+          ((hcount n J hn₁ hJ).trans (mul_le_mul_of_nonneg_left hlog hC)) (by positivity)
+      _ = _ := by rw [div_eq_mul_inv]; ring
+  have hharmonic : ∑ n ∈ bounds, (n : ℝ)⁻¹ ≤ 1 + Real.log H := by
+    have hsum (n : ℕ) (hn : 1 ≤ n) :
+        (∑ k ∈ Finset.Icc 1 n, (k : ℝ)⁻¹) ≤ 1 + Real.log (n : ℝ) := by
+      induction n with
+      | zero => omega
+      | succ n ih =>
+        by_cases hz : n = 0
+        · subst n
+          simp
+        have hn' : 1 ≤ n := Nat.one_le_iff_ne_zero.mpr hz
+        have hnR : 0 < (n : ℝ) := by exact_mod_cast Nat.pos_of_ne_zero hz
+        have hnR' : 0 < (n : ℝ) + 1 := by positivity
+        have hstep := Real.log_le_sub_one_of_pos (div_pos hnR hnR')
+        rw [Real.log_div hnR.ne' hnR'.ne'] at hstep
+        have hfrac : (n : ℝ) / ((n : ℝ) + 1) - 1 = -((n : ℝ) + 1)⁻¹ := by
+          field_simp [hnR'.ne']
+          ring
+        rw [hfrac] at hstep
+        rw [Finset.sum_Icc_succ_top hn]
+        push_cast
+        linarith [ih hn']
+    have hN : 1 ≤ N := Nat.le_floor (by simpa using hH)
+    have hNR : 0 < (N : ℝ) := by exact_mod_cast (show 0 < N from hN)
+    exact (hsum N hN).trans <| add_le_add_right
+      (Real.log_le_log hNR (Nat.floor_le (by linarith))) 1
+  calc
+    _ = ∑ n ∈ bounds, ∑ i ∈ I with bin i = n, Real.pi / |u i| :=
+      (Finset.sum_fiberwise_of_maps_to hmaps _).symm
+    _ ≤ ∑ n ∈ bounds, Real.pi * C * Real.log (H + 3) * (n : ℝ)⁻¹ :=
+      Finset.sum_le_sum hfiber
+    _ = Real.pi * C * Real.log (H + 3) * (∑ n ∈ bounds, (n : ℝ)⁻¹) := by
+      rw [Finset.mul_sum]
+    _ ≤ _ := mul_le_mul_of_nonneg_left hharmonic
+      (mul_nonneg (mul_nonneg Real.pi_pos.le hC) (Real.log_nonneg (by linarith)))
+
+/-- A logarithmic bound on the number of rivals per unit ordinate shell makes their
+total half-turn delay grow at most as the square of the logarithm. -/
+theorem movingHalfTurnLength_le_of_shell_card
+    (u : ι → ℝ)
+    (hs : Summable (fun i ↦ 1 / (1 + |u i|) ^ 2))
+    {C H : ℝ} (hC : 0 ≤ C) (hH : 1 ≤ H)
+    (hcount : ∀ (n : ℕ) (S : Finset ι), 1 ≤ n →
+      (∀ i ∈ S, (n : ℝ) ≤ |u i| ∧ |u i| < (n : ℝ) + 1) →
+      (S.card : ℝ) ≤ C * Real.log ((n : ℝ) + 3)) :
+    movingHalfTurnLength u H ≤ movingHalfTurnLength u 1 +
+      Real.pi * C * Real.log (H + 3) * (1 + Real.log H) := by
+  classical
+  let hfiniteH := finite_ordinate_band_of_summable_inv_sq u hs H
+  let hfinite₁ := finite_ordinate_band_of_summable_inv_sq u hs 1
+  let F := hfiniteH.toFinset
+  let f (i : ι) := Real.pi / |u i|
+  have hlo : (F.filter fun i ↦ |u i| < 1) ⊆ hfinite₁.toFinset := by
+    intro i hi
+    exact hfinite₁.mem_toFinset.mpr (Finset.mem_filter.mp hi).2.le
+  have hhi (i : ι) (hi : i ∈ F.filter fun i ↦ ¬ |u i| < 1) : 1 ≤ |u i| ∧ |u i| ≤ H := by
+    obtain ⟨hiF, hi₁⟩ := Finset.mem_filter.mp hi
+    exact ⟨le_of_not_gt hi₁, hfiniteH.mem_toFinset.mp hiF⟩
+  rw [movingHalfTurnLength_eq_sum u H hfiniteH, movingHalfTurnLength_eq_sum u 1 hfinite₁]
+  change (∑ i ∈ F, f i) ≤ _
+  rw [← Finset.sum_filter_add_sum_filter_not F (fun i ↦ |u i| < 1) f]
+  exact add_le_add
+    (Finset.sum_le_sum_of_subset_of_nonneg hlo (fun _ _ _ ↦ by dsimp [f]; positivity))
+    (sum_halfTurn_le_of_shell_card u _ hC hH hhi hcount)
+
+end
+
+section
+
+variable {ι : Type*} [Countable ι]
+
+private def movingCutoffDegree (B t : ℝ) : ℕ :=
+  ⌈8 * (B + 1) * t⌉₊
+
+private def movingCutoffHeight (B t : ℝ) : ℝ :=
+  2 * (Real.exp B + 1) * (movingCutoffDegree B t : ℝ)
+
+private theorem movingCutoffHeight_bounds {B t : ℝ} (hB : 0 ≤ B) (ht : 1 ≤ t) :
+    1 ≤ movingCutoffHeight B t ∧
+      movingCutoffHeight B t ≤ (2 * (Real.exp B + 1) * (8 * (B + 1) + 1)) * t := by
+  have ht₀ : 0 ≤ t := zero_le_one.trans ht
+  have hA : 0 < 8 * (B + 1) := by positivity
+  have hn : 0 < movingCutoffDegree B t :=
+    Nat.one_le_ceil_iff.mpr (mul_pos hA (zero_lt_one.trans_le ht))
+  have hn₁ : (1 : ℝ) ≤ movingCutoffDegree B t := by exact_mod_cast hn
+  have hn_hi : (movingCutoffDegree B t : ℝ) ≤ (8 * (B + 1) + 1) * t := by
+    have h := (Nat.ceil_lt_add_one (mul_nonneg hA.le ht₀)).le
+    change (movingCutoffDegree B t : ℝ) ≤ 8 * (B + 1) * t + 1 at h
+    linarith
+  have hfac : 0 ≤ 2 * (Real.exp B + 1) := by positivity
+  constructor
+  · calc
+      1 ≤ 2 * (Real.exp B + 1) * (1 : ℝ) := by linarith [Real.exp_pos B]
+      _ ≤ movingCutoffHeight B t := mul_le_mul_of_nonneg_left hn₁ hfac
+  · change 2 * (Real.exp B + 1) * (movingCutoffDegree B t : ℝ) ≤ _
+    exact (mul_le_mul_of_nonneg_left hn_hi hfac).trans_eq (by ring)
+
+private theorem eventually_movingHalfTurnLength_add_one_le_mul {κ : Type*} (u : κ → ℝ)
+    (hs : Summable (fun i ↦ 1 / (1 + |u i|) ^ 2)) {B η : ℝ} (hB : 0 ≤ B) (hη : 0 < η) :
+    ∀ᶠ t : ℝ in atTop, movingHalfTurnLength u (movingCutoffHeight B t) + 1 ≤ η * t := by
+  let K := 2 * (Real.exp B + 1) * (8 * (B + 1) + 1)
+  have hK : 0 < K := by dsimp [K]; positivity
+  have hdegree : Tendsto (movingCutoffDegree B) atTop atTop := by
+    unfold movingCutoffDegree
+    exact tendsto_nat_ceil_atTop.comp (tendsto_id.const_mul_atTop (by positivity))
+  have hheight : Tendsto (movingCutoffHeight B) atTop atTop := by
+    unfold movingCutoffHeight
+    exact (tendsto_natCast_atTop_atTop.comp hdegree).const_mul_atTop (by positivity)
+  have hratio := (tendsto_movingHalfTurnLength_div u hs).comp hheight
+  have hsmall := hratio.eventually_lt_const (div_pos hη (mul_pos zero_lt_two hK))
+  filter_upwards [hsmall, eventually_ge_atTop (max 1 (2 / η))] with t hr ht
+  have ht₁ : 1 ≤ t := (le_max_left _ _).trans ht
+  have ht₂ : 2 / η ≤ t := (le_max_right _ _).trans ht
+  have ⟨hH, hHK⟩ := movingCutoffHeight_bounds hB ht₁
+  have hL : movingHalfTurnLength u (movingCutoffHeight B t) ≤ η * t / 2 := by
+    calc
+      _ ≤ (η / (2 * K)) * movingCutoffHeight B t :=
+        ((div_lt_iff₀ (zero_lt_one.trans_le hH)).mp hr).le
+      _ ≤ (η / (2 * K)) * (K * t) :=
+        mul_le_mul_of_nonneg_left hHK (by positivity)
+      _ = _ := by field_simp [hK.ne']
+  linarith [(div_le_iff₀ hη).mp ht₂]
+
+private theorem eventually_exists_positiveCutoffAverage_exponentialCoefficient_at_length
+    (p c : ι → ℂ) (i₀ : ι) {B : ℝ}
+    (hB : 0 ≤ B) (hp : ∀ i, (p i).re ≤ B)
+    (h₀ : p i₀ = 0) (hfreq : ∀ i, i ≠ i₀ → (p i).im ≠ 0)
+    (hc : Summable (fun i ↦ ‖c i‖))
+    (hs : Summable (fun i : {i : ι // i ≠ i₀} ↦ 1 / (1 + |(p i.val).im|) ^ 2)) :
+    ∀ᶠ t : ℝ in atTop,
+      let L := movingHalfTurnLength (fun i : {i : ι // i ≠ i₀} ↦ (p i.val).im)
+        (movingCutoffHeight B t)
+      ∃ μ : ProbabilityMeasure (Icc (0 : ℝ) (L + 1)),
+        ‖(∫ h, ∑' i, c i * Complex.exp (p i * ((t + h.val : ℝ) : ℂ)) ∂μ.toMeasure) - c i₀‖ ≤
+          (∑' i, ‖c i‖) * Real.exp (-t) := by
+  classical
+  let R := {i : ι // i ≠ i₀}
+  let u (i : R) : ℝ := (p i.val).im
+  filter_upwards [eventually_movingHalfTurnLength_add_one_le_mul u hs hB zero_lt_one,
+    eventually_ge_atTop (1 : ℝ)] with t hLt ht
+  let n := movingCutoffDegree B t
+  let H := movingCutoffHeight B t
+  let L := movingHalfTurnLength u H
+  have hL_t : L ≤ t := by
+    change L + 1 ≤ 1 * t at hLt
+    linarith
+  have ht₀ : 0 ≤ t := zero_le_one.trans ht
+  have hn : 0 < n :=
+    Nat.one_le_ceil_iff.mpr (mul_pos (by positivity) (zero_lt_one.trans_le ht))
+  have hn_lo : 8 * (B + 1) * t ≤ (n : ℝ) := Nat.le_ceil _
+  let hfinite := finite_ordinate_band_of_summable_inv_sq u hs H
+  let I : Finset ι := hfinite.toFinset.map (Function.Embedding.subtype (fun i : ι ↦ i ≠ i₀))
+  have hI (i : ι) (hi : i ≠ i₀) (him : |(p i).im| < H) : i ∈ I :=
+    Finset.mem_map.mpr ⟨⟨i, hi⟩, hfinite.mem_toFinset.mpr him.le, rfl⟩
+  have hi₀ : i₀ ∉ I := Finset.notMem_map_subtype_of_not_property _ (by simp)
+  have hL : ∑ i ∈ I.erase i₀, Real.pi / |(p i).im| ≤ L := by
+    rw [Finset.erase_eq_of_notMem hi₀]
+    change (∑ i ∈ hfinite.toFinset.map (Function.Embedding.subtype (fun i : ι ↦ i ≠ i₀)),
+      Real.pi / |(p i).im|) ≤ L
+    rw [Finset.sum_map]
+    exact (movingHalfTurnLength_eq_sum u H hfinite).ge
+  obtain ⟨μ, hμ⟩ := exists_positiveCutoffAverage_exponentialCoefficient_le_of_box
+    p c i₀ hB hp ht₀ h₀ hfreq hc n hn I hI hL
+  refine ⟨μ, hμ.trans ?_⟩
+  apply mul_le_mul_of_nonneg_left _ (tsum_nonneg fun i ↦ norm_nonneg (c i))
+  have hbase : (1 / 2 : ℝ) ≤ Real.exp (-(1 / 2)) := by
+    simpa only [sub_half] using (Real.one_sub_le_exp_neg (1 / 2 : ℝ))
+  calc
+    Real.exp (B * (t + L)) * (1 / 2 : ℝ) ^ n ≤
+        Real.exp (B * (t + L)) * Real.exp ((n : ℝ) * -(1 / 2)) := by
+      rw [Real.exp_nat_mul]
+      exact mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (by norm_num) hbase _) (Real.exp_pos _).le
+    _ ≤ Real.exp (-t) := by
+      rw [← Real.exp_add]
+      apply Real.exp_le_exp.mpr
+      have hleft := mul_le_mul_of_nonneg_left (add_le_add_left hL_t t) hB
+      have hright := mul_le_mul_of_nonpos_right hn_lo (show (-(1 / 2) : ℝ) ≤ 0 by norm_num)
+      nlinarith [mul_nonneg hB ht₀]
+
+private theorem movingHalfTurnLength_movingCutoffHeight_add_one_le_log_sq {κ : Type*} (u : κ → ℝ)
+    (hs : Summable (fun i ↦ 1 / (1 + |u i|) ^ 2)) {B C : ℝ} (hB : 0 ≤ B) (hC : 0 ≤ C)
+    (hcount : ∀ (n : ℕ) (S : Finset κ), 1 ≤ n →
+      (∀ i ∈ S, (n : ℝ) ≤ |u i| ∧ |u i| < (n : ℝ) + 1) →
+      (S.card : ℝ) ≤ C * Real.log ((n : ℝ) + 3)) :
+    ∃ D : ℝ, 0 ≤ D ∧ ∀ t ≥ 1,
+      movingHalfTurnLength u (movingCutoffHeight B t) + 1 ≤ D * (1 + Real.log (t + 3)) ^ 2 := by
+  let K := 1 + 2 * (Real.exp B + 1) * (8 * (B + 1) + 1)
+  let a := movingHalfTurnLength u 1 + 1
+  let b := Real.pi * C * (1 + Real.log K) ^ 2
+  have hnon : 0 ≤ 2 * (Real.exp B + 1) * (8 * (B + 1) + 1) := by positivity
+  have hK : 1 ≤ K := by dsimp [K]; linarith
+  have hKa : 0 ≤ Real.log K := Real.log_nonneg hK
+  have ha : 0 ≤ a := by
+    have h : 0 ≤ movingHalfTurnLength u 1 := by
+      unfold movingHalfTurnLength
+      exact tsum_nonneg fun i ↦ by split_ifs <;> positivity
+    dsimp [a]
+    positivity
+  have hb : 0 ≤ b := by dsimp [b]; positivity
+  refine ⟨a + b, add_nonneg ha hb, fun t ht ↦ ?_⟩
+  have ⟨hH, hHK⟩ := movingCutoffHeight_bounds hB ht
+  have harg : movingCutoffHeight B t + 3 ≤ K * (t + 3) := by
+    calc
+      _ ≤ (2 * (Real.exp B + 1) * (8 * (B + 1) + 1)) * t + 3 := add_le_add_left hHK 3
+      _ ≤ _ := by
+        dsimp [K]
+        nlinarith
+  have hlog : Real.log (movingCutoffHeight B t + 3) ≤ Real.log K + Real.log (t + 3) := by
+    rw [← Real.log_mul (show K ≠ 0 by linarith) (show t + 3 ≠ 0 by linarith)]
+    exact Real.log_le_log (by linarith) harg
+  have hlog' : Real.log (movingCutoffHeight B t) ≤ Real.log (movingCutoffHeight B t + 3) :=
+    Real.log_le_log (zero_lt_one.trans_le hH) (by linarith)
+  have hT₀ : 0 ≤ Real.log (t + 3) := Real.log_nonneg (by linarith)
+  have hT₁ : 1 ≤ 1 + Real.log (t + 3) := by linarith
+  let M := (1 + Real.log K) * (1 + Real.log (t + 3))
+  have hm : 1 + Real.log (movingCutoffHeight B t + 3) ≤ M := by
+    dsimp [M]
+    nlinarith [mul_nonneg hKa hT₀]
+  have hx : Real.log (movingCutoffHeight B t + 3) ≤ M := by linarith
+  have hy : 1 + Real.log (movingCutoffHeight B t) ≤ M := by linarith
+  have hmul := mul_le_mul hx hy (add_nonneg zero_le_one (Real.log_nonneg hH))
+    (show 0 ≤ M by dsimp [M]; positivity)
+  have hshell := movingHalfTurnLength_le_of_shell_card u hs hC hH hcount
+  calc
+    _ ≤ a + Real.pi * C * Real.log (movingCutoffHeight B t + 3) *
+        (1 + Real.log (movingCutoffHeight B t)) := by dsimp [a]; linarith
+    _ ≤ a + Real.pi * C * (M * M) := by
+      rw [mul_assoc (Real.pi * C)]
+      exact add_le_add_right
+        (mul_le_mul_of_nonneg_left hmul (show 0 ≤ Real.pi * C by positivity)) a
+    _ = a + b * (1 + Real.log (t + 3)) ^ 2 := by dsimp [b, M]; ring
+    _ ≤ (a + b) * (1 + Real.log (t + 3)) ^ 2 := by
+      rw [add_mul]
+      exact add_le_add_left (le_mul_of_one_le_right ha (one_le_pow₀ hT₁)) _
+
+/-- Logarithmic local ordinate counts give a positive cutoff law of log-squared
+length. The extraction error still decays exponentially in log time. -/
+theorem eventually_exists_positiveCutoffAverage_exponentialCoefficient_log_window
+    (p c : ι → ℂ) (i₀ : ι) {B C : ℝ}
+    (hB : 0 ≤ B) (hp : ∀ i, (p i).re ≤ B) (hC : 0 ≤ C)
+    (h₀ : p i₀ = 0) (hfreq : ∀ i, i ≠ i₀ → (p i).im ≠ 0)
+    (hc : Summable (fun i ↦ ‖c i‖))
+    (hs : Summable (fun i : {i : ι // i ≠ i₀} ↦ 1 / (1 + |(p i.val).im|) ^ 2))
+    (hcount : ∀ (n : ℕ) (S : Finset {i : ι // i ≠ i₀}), 1 ≤ n →
+      (∀ i ∈ S, (n : ℝ) ≤ |(p i.val).im| ∧ |(p i.val).im| < (n : ℝ) + 1) →
+      (S.card : ℝ) ≤ C * Real.log ((n : ℝ) + 3)) :
+    ∃ D : ℝ, 0 ≤ D ∧ ∀ᶠ t : ℝ in atTop,
+      ∃ (L : ℝ) (μ : ProbabilityMeasure (Icc (0 : ℝ) L)), L ≤ D * (1 + Real.log (t + 3)) ^ 2 ∧
+        ‖(∫ h, ∑' i, c i * Complex.exp (p i * ((t + h.val : ℝ) : ℂ)) ∂μ.toMeasure) - c i₀‖ ≤
+          (∑' i, ‖c i‖) * Real.exp (-t) := by
+  obtain ⟨D, hD, hlength⟩ := movingHalfTurnLength_movingCutoffHeight_add_one_le_log_sq
+    (fun i : {i : ι // i ≠ i₀} ↦ (p i.val).im) hs hB hC hcount
+  refine ⟨D, hD, ?_⟩
+  filter_upwards [eventually_exists_positiveCutoffAverage_exponentialCoefficient_at_length
+    p c i₀ hB hp h₀ hfreq hc hs, eventually_ge_atTop (1 : ℝ)] with t hμ ht
+  obtain ⟨μ, hμ⟩ := hμ
+  exact ⟨_, μ, hlength t ht, hμ⟩
+
+end
+
+end QuantitativeCutoffFilter
+
+namespace UpperGaussianAbel
+
+open Classical Filter Function MeasureTheory NumberField Set
+open scoped NNReal Topology
+
+variable {F : Type*} [Field F] [NumberField F]
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1 in
+private theorem exists_completedHecke_distinct_zeros_window_bound
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual C𝔽) (hχτ : ∀ r : ℝ≥0ˣ, χ (τ r) = 1) :
+    ∃ (X C : ℝ), 1 ≤ X ∧ 0 ≤ C ∧ ∀ (t : ℝ) (S : Finset ℂ),
+      (∀ s ∈ S, 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s ∧
+        |s.im - t| ≤ 1) → (S.card : ℝ) ≤ C * Real.log (X + |t| + 2) := by
+  classical
+  let D := MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ
+  let m (s : ℂ) : ℝ := (((meromorphicOrderAt (continuedCompletedHeckeL χ) s).untop₀.toNat : ℕ) : ℝ)
+  have hcard (S : Finset ℂ) (hS : ∀ s ∈ S, 0 < D s) :
+      (S.card : ℝ) ≤ ∑ s ∈ S, m s := by
+    calc
+      _ = ∑ _ ∈ S, (1 : ℝ) := by simp
+      _ ≤ _ := Finset.sum_le_sum fun s hs ↦ by
+        have hd := hS s hs
+        change 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s at hd
+        rw [MeromorphicOn.divisor_apply
+          (continuedCompletedHeckeL_spec χ).1.meromorphicOn (mem_univ s)] at hd
+        have hn : 1 ≤ (meromorphicOrderAt (continuedCompletedHeckeL χ) s).untop₀.toNat := by omega
+        change (1 : ℝ) ≤ ((meromorphicOrderAt (continuedCompletedHeckeL χ) s).untop₀.toNat : ℝ)
+        exact_mod_cast hn
+  have hdisc (t : ℝ) (S : Finset ℂ)
+      (hS : ∀ s ∈ S, 0 < D s ∧ |s.im - t| ≤ 1) :
+      ∀ s ∈ S, s ∈ Metric.closedBall (⟨2, t⟩ : ℂ) 3 := by
+    intro s hs
+    obtain ⟨hd, him⟩ := hS s hs
+    obtain ⟨hr₁, hr₂⟩ := explicitFormulaCompletedHeckeL_zero_re_mem χ hd
+    rw [Metric.mem_closedBall, dist_eq_norm]
+    refine (Complex.norm_le_abs_re_add_abs_im _).trans ?_
+    change |s.re - 2| + |s.im - t| ≤ 3
+    rw [abs_of_nonpos (by linarith)]
+    linarith
+  by_cases hχ : χ.toMonoidHom.comp (ideleClassNorm F).ker.subtype = 1
+  · have htriv : χ = 1 := by
+      refine DFunLike.ext _ _ fun g ↦ ?_
+      have hg : (τ (ideleClassNorm F g))⁻¹ * g ∈ (ideleClassNorm F).ker := by
+        rw [MonoidHom.mem_ker, map_mul, map_inv, hτ, inv_mul_cancel]
+      have h1 := DFunLike.congr_fun hχ ⟨_, hg⟩
+      change χ ((τ (ideleClassNorm F g))⁻¹ * g) = 1 at h1
+      change χ g = 1
+      simpa only [map_mul, map_inv, hχτ, inv_one, one_mul] using h1
+    obtain ⟨C, hC, hcount⟩ := continuedCompletedHeckeL_one_closedBall_zeros_le_log F
+      (show 0 < (3 : ℝ) by norm_num)
+    refine ⟨1, C, le_rfl, hC, fun t S hS ↦ (hcard S fun s hs ↦ (hS s hs).1).trans ?_⟩
+    simpa only [m, htriv] using hcount t S (hdisc t S hS)
+  · obtain ⟨κ, hκ, harch, -, -⟩ := exists_spectralLevel τ hτ (0 : BruhatCompactSupport C𝔽)
+    let X := 1 + κ χ
+    have hX : 1 ≤ X := le_add_of_nonneg_right (hκ χ)
+    obtain ⟨C, hC, hcount⟩ := continuedCompletedHeckeL_closedBall_zeros_le_log_uniform F
+      (show 0 < (3 : ℝ) by norm_num) (heckeLogDiscriminantConductor χ)
+    refine ⟨X, C, hX, hC, fun t S hS ↦ (hcard S fun s hs ↦ (hS s hs).1).trans ?_⟩
+    exact hcount χ hχ le_rfl X hX (harch χ hχτ) t S (hdisc t S hS)
+
+/-- Distinct positive-divisor sites of a fixed normalized completed Hecke type have
+at most logarithmic cardinality in either unit ordinate shell about a target height. -/
+theorem exists_completedHecke_distinct_zeros_shell_bound
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual C𝔽) (hχτ : ∀ r : ℝ≥0ˣ, χ (τ r) = 1)
+    (y : ℝ) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ (n : ℕ) (S : Finset ℂ), 1 ≤ n →
+      (∀ s ∈ S, 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s ∧
+        (n : ℝ) ≤ |s.im - y| ∧ |s.im - y| < (n : ℝ) + 1) →
+      (S.card : ℝ) ≤ C * Real.log ((n : ℝ) + 3) := by
+  classical
+  obtain ⟨X, C, hX, hC, hwindow⟩ := exists_completedHecke_distinct_zeros_window_bound τ hτ χ hχτ
+  let D := X + |y| + 3
+  have hD : 1 ≤ D := by dsimp [D]; linarith [abs_nonneg y]
+  let A := C * (1 + Real.log D / Real.log 4)
+  have hlogD : 0 ≤ Real.log D := Real.log_nonneg hD
+  have hlog4 : 0 < Real.log (4 : ℝ) := Real.log_pos (by norm_num)
+  have hA : 0 ≤ A := by dsimp [A]; positivity
+  refine ⟨2 * A, by positivity, fun n S hn hS ↦ ?_⟩
+  have hn₁ : 1 ≤ (n : ℝ) := by exact_mod_cast hn
+  have hn₀ : (0 : ℝ) ≤ n := zero_le_one.trans hn₁
+  have hbound (t : ℝ) (ht : |t| ≤ |y| + n) :
+      C * Real.log (X + |t| + 2) ≤ A * Real.log ((n : ℝ) + 3) := by
+    have hpos : 0 < X + |t| + 2 := by linarith [abs_nonneg t]
+    have hnpos : 0 < (n : ℝ) + 3 := by positivity
+    have harg : X + |t| + 2 ≤ D * ((n : ℝ) + 3) := by
+      have hnD : (n : ℝ) ≤ D * n := le_mul_of_one_le_left (Nat.cast_nonneg _) hD
+      dsimp only [D] at *
+      nlinarith [abs_nonneg y]
+    have hsmall : Real.log 4 ≤ Real.log ((n : ℝ) + 3) :=
+      Real.log_le_log (by norm_num) (by linarith)
+    have hratio : Real.log D ≤ (Real.log D / Real.log 4) * Real.log ((n : ℝ) + 3) := by
+      calc
+        _ = (Real.log D / Real.log 4) * Real.log 4 := (div_mul_cancel₀ _ hlog4.ne').symm
+        _ ≤ _ := mul_le_mul_of_nonneg_left hsmall (div_nonneg hlogD hlog4.le)
+    calc
+      _ ≤ C * Real.log (D * ((n : ℝ) + 3)) :=
+        mul_le_mul_of_nonneg_left (Real.log_le_log hpos harg) hC
+      _ = C * (Real.log D + Real.log ((n : ℝ) + 3)) := by
+        rw [Real.log_mul (by positivity) hnpos.ne']
+      _ ≤ _ := by
+        dsimp only [A]
+        rw [mul_assoc, add_mul, one_mul, add_comm]
+        exact mul_le_mul_of_nonneg_left (add_le_add_right hratio _) hC
+  let Sp := S.filter fun s ↦ 0 ≤ s.im - y
+  let Sm := S.filter fun s ↦ ¬ 0 ≤ s.im - y
+  have hplus : (Sp.card : ℝ) ≤ A * Real.log ((n : ℝ) + 3) := by
+    refine (hwindow (y + n) Sp fun s hs ↦ ?_).trans
+      (hbound _ (by simpa only [abs_of_nonneg hn₀] using abs_add_le y (n : ℝ)))
+    obtain ⟨hs, hp⟩ := Finset.mem_filter.mp hs
+    obtain ⟨hd, h₁, h₂⟩ := hS s hs
+    rw [abs_of_nonneg hp] at h₁ h₂
+    exact ⟨hd, abs_le.mpr ⟨by linarith, by linarith⟩⟩
+  have hminus : (Sm.card : ℝ) ≤ A * Real.log ((n : ℝ) + 3) := by
+    refine (hwindow (y - n) Sm fun s hs ↦ ?_).trans
+      (hbound _ (by simpa [abs_of_nonneg hn₀] using abs_sub_le y 0 (n : ℝ)))
+    obtain ⟨hs, hp⟩ := Finset.mem_filter.mp hs
+    obtain ⟨hd, h₁, h₂⟩ := hS s hs
+    rw [abs_of_nonpos (le_of_not_ge hp)] at h₁ h₂
+    exact ⟨hd, abs_le.mpr ⟨by linarith, by linarith⟩⟩
+  have hs : Sp.card + Sm.card = S.card := Finset.card_filter_add_card_filter_not (s := S) (fun s ↦ 0 ≤ s.im - y)
+  rw [← hs, Nat.cast_add, mul_assoc, two_mul]
+  exact add_le_add hplus hminus
+
+/-- The shell bound for a family of distinct centered completed zero sites. -/
+theorem exists_completedHecke_centered_shell_bound
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual C𝔽) (hχτ : ∀ r : ℝ≥0ˣ, χ (τ r) = 1)
+    {ι : Type*} (v : ι ↪ ℂ) (z : ℂ)
+    (hzero : ∀ i, 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ
+      (v i + (1 / 2 : ℂ))) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ (n : ℕ) (S : Finset ι), 1 ≤ n →
+      (∀ i ∈ S, (n : ℝ) ≤ |(v i - z).im| ∧ |(v i - z).im| < (n : ℝ) + 1) →
+      (S.card : ℝ) ≤ C * Real.log ((n : ℝ) + 3) := by
+  obtain ⟨C, hC, hcount⟩ := exists_completedHecke_distinct_zeros_shell_bound τ hτ χ hχτ z.im
+  let e : ι ↪ ℂ := ⟨fun i ↦ v i + (1 / 2 : ℂ),
+    fun a b h ↦ v.injective (add_right_cancel h)⟩
+  refine ⟨C, hC, fun n S hn hS ↦ ?_⟩
+  have h := hcount n (S.map e) hn (fun s hs ↦ ?_)
+  · simpa only [Finset.card_map] using h
+  · obtain ⟨i, hi, rfl⟩ := Finset.mem_map.mp hs
+    have heq : (e i).im - z.im = (v i - z).im := by
+      simp [e, Complex.add_im, Complex.sub_im]
+    exact ⟨hzero i, heq.symm ▸ hS i hi⟩
+
+/-- For a fixed normalized Hecke type the logarithmic count in unit ordinate
+bands bounds the support of the positive zero-detecting average by a constant
+times the square of the logarithm of the center. -/
+theorem eventually_exists_positiveCutoffAverage_rightAnnularHecke_log_window
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual C𝔽) (hχτ : ∀ r : ℝ≥0ˣ, χ (τ r) = 1) (β γ : ℝ) (H : ℂ → ℂ) (K : ℝ)
+    (hHd : ∀ w : ℂ, β < w.re → w.re < γ → ‖H w‖ ≤ K / (1 + |w.im|) ^ 2)
+    (z : ℂ) (hzβ : β < z.re) (hzγ : z.re < γ) (hH : H z = 1)
+    (hzero : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)))
+    (hsame : ∀ w : ℂ, β < w.re → w.re < γ →
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (w + (1 / 2 : ℂ)) →
+      w.im = z.im → w ≠ z → H w = 0) :
+    ∃ (C D : ℝ), 0 ≤ C ∧ 0 ≤ D ∧ ∀ᶠ t : ℝ in atTop,
+      ∃ (L : ℝ) (μ : ProbabilityMeasure (Icc (0 : ℝ) L)), L ≤ D * (1 + Real.log (t + 3)) ^ 2 ∧
+        ‖(∫ h, Complex.exp (-z * ((t + h.val : ℝ) : ℂ)) *
+          rightAnnularHeckeSeries χ β γ H (t + h.val) ∂μ.toMeasure) +
+          (MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)) : ℂ)‖ ≤
+            C * Real.exp (-t) := by
+  classical
+  let a := rightAnnularHeckeCoefficient χ β γ H
+  let m := rightAnnularMultiplicity χ β γ
+  let S := Function.support a
+  have ha := summable_rightAnnularHeckeCoefficient_norm χ β γ H K hHd
+  have hS : S.Countable := ha.countable_support.mono fun w hw ↦ norm_ne_zero_iff.mpr hw
+  let : Countable S := hS.to_subtype
+  have ha₀ : a z = -(MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)) : ℂ) :=
+    rightAnnularHeckeCoefficient_eq_neg_divisor χ β γ H z hzβ hzγ hH hzero
+  have hzS : z ∈ S := by
+    change a z ≠ 0
+    rw [ha₀, neg_ne_zero]
+    exact_mod_cast hzero.ne'
+  let i₀ : S := ⟨z, hzS⟩
+  let p (w : S) := w.val - z
+  let c (w : S) := a w.val
+  have hvis (w : S) : (β < w.val.re ∧ w.val.re < γ) ∧
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (w.val + (1 / 2 : ℂ)) := by
+    apply (rightAnnularMultiplicity_pos_iff χ β γ w.val).mp
+    have hn : m w.val ≠ 0 := fun h ↦ w.property (by
+      change -(m w.val : ℂ) * H w.val = 0
+      simp [h])
+    exact lt_of_le_of_ne (rightAnnularMultiplicity_nonneg χ β γ w.val) hn.symm
+  have hp (w : S) : (p w).re ≤ γ - z.re := by
+    change (w.val - z).re ≤ _
+    rw [Complex.sub_re]
+    exact sub_le_sub_right (hvis w).1.2.le _
+  have hfreq (w : S) (hw : w ≠ i₀) : (p w).im ≠ 0 := by
+    intro h
+    have hv := hvis w
+    have heq : w.val.im = z.im := sub_eq_zero.mp (by simpa only [p, Complex.sub_im] using h)
+    have hHw := hsame w.val hv.1.1 hv.1.2 hv.2 heq (fun h' ↦ hw (Subtype.ext h'))
+    exact w.property (by change -(m w.val : ℂ) * H w.val = 0; simp [hHw])
+  have hs := summable_shifted_rightAnnularHeckeSupport_inv_sq χ β γ H z
+  let v : {w : S // w ≠ i₀} ↪ ℂ := ⟨fun w ↦ w.val.val, fun _ _ h ↦ Subtype.ext (Subtype.ext h)⟩
+  obtain ⟨C, hC, hcount⟩ :=
+    exists_completedHecke_centered_shell_bound τ hτ χ hχτ v z (fun w ↦ (hvis w.val).2)
+  obtain ⟨D, hD, hcut⟩ := eventually_exists_positiveCutoffAverage_exponentialCoefficient_log_window
+    p c i₀ (sub_nonneg.mpr hzγ.le) hp hC (sub_self z) hfreq
+    (ha.comp_injective Subtype.val_injective) (hs.comp_injective Subtype.val_injective) hcount
+  refine ⟨∑' w : S, ‖c w‖, D, tsum_nonneg (fun _ ↦ norm_nonneg _), hD, ?_⟩
+  filter_upwards [hcut] with t ht
+  obtain ⟨L, μ, hL, hμ⟩ := ht
+  refine ⟨L, μ, hL, ?_⟩
+  simp_rw [demodulated_rightAnnularHeckeSeries_eq_tsum_support]
+  rw [← sub_neg_eq_add, ← ha₀]
+  exact hμ
+
+end UpperGaussianAbel
+
+section
+
+open Classical Filter Function MeasureTheory NumberField Set
+open scoped NNReal NumberField.AdeleRing _root_.SchwartzMap Topology
+
+variable {F : Type*} [Field F] [NumberField F]
+local notation "C" => IdeleClassGroup (𝓞 F) F
+local notation "U" => PontryaginDual C
+local notation "V𝔽" => IsDedekindDomain.HeightOneSpectrum (𝓞 F)
+
+set_option quotPrecheck false
+
+local notation "fitPrimeTerm(" χ ", " f ")" =>
+  (fun j : V𝔽 × ℕ ↦
+    if (ideleClassNormTwist χ 0).IsUnramifiedAt j.1 then
+      let x := ((j.2 + 1 : ℕ) : ℝ) * Real.log (j.1.asIdeal.absNorm : ℝ)
+      (Real.log j.1.asIdeal.absNorm * Real.exp (-x / 2) : ℝ) *
+        ((ideleClassNormTwist χ 0).localValue j.1 ^ (j.2 + 1) * f x +
+          (ideleClassNormTwist χ⁻¹ 0).localValue j.1 ^ (j.2 + 1) * f (-x))
+    else (0 : ℂ))
+
+open Filter in
+/-- The pole-corrected forward prime-power pairing detects a selected exterior
+zero using positive compact averages on windows of log-squared length. -/
+theorem eventually_exists_positiveCutoffAverage_forwardHeckePrimePairing_log_window
+    (τ : ℝ≥0ˣ →ₜ* C) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U) (hχ : ∀ r : ℝ≥0ˣ, χ (τ r) = 1)
+    (W : 𝓢(ℝ, ℂ)) {δ M K : ℝ} (hδ : 0 < δ)
+    (hWzero : ∀ x ≤ δ, W x = 0) (hWbound : ∀ x, ‖W x‖ ≤ M)
+    (hDecay : ∀ t ≥ 0, ExponentialDecay (W.compSubConstCLM ℂ t))
+    (H : ℂ → ℂ) (hH : ∀ z, H z = mellin (fun x ↦ W (Real.log x)) z)
+    (hHbound : ∀ w : ℂ, w.re ∈ Icc (-1 / 2 : ℝ) 0 → ‖H w‖ ≤ K / (1 + |w.im|) ^ 2)
+    (hHd : ∀ w : ℂ, 0 < w.re → w.re < 1 → ‖H w‖ ≤ K / (1 + |w.im|) ^ 2)
+    (Q : ℝ → ℂ) (hQm : Measurable Q)
+    (hQ : ∀ t ≥ 0, Q t = ∑' j, fitPrimeTerm(χ, (fun x ↦ W (x - t))) j)
+    {β : ℝ} (hβ : 0 ≤ β) (z : ℂ) (hzβ : β < z.re) (hz1 : z.re < 1) (hHz : H z = 1)
+    (hzero : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)))
+    (hsame : ∀ w : ℂ, β < w.re → w.re < 1 →
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (w + (1 / 2 : ℂ)) →
+      w.im = z.im → w ≠ z → H w = 0) :
+    ∃ (B C₀ D : ℝ), 0 ≤ B ∧ 0 ≤ C₀ ∧ 0 ≤ D ∧ ∀ᶠ t : ℝ in atTop,
+      ∃ (L : ℝ) (μ : ProbabilityMeasure (Icc (0 : ℝ) L)), L ≤ D * (1 + Real.log (t + 3)) ^ 2 ∧
+        ‖(∫ h, Complex.exp (-z * ((t + h.val : ℝ) : ℂ)) *
+            (Q (t + h.val) - if χ = 1 then
+              H (1 / 2) * Complex.exp ((1 / 2 : ℂ) * ((t + h.val : ℝ) : ℂ)) else 0) ∂μ.toMeasure) +
+          (MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)) : ℂ)‖ ≤
+            C₀ * Real.exp (-t) + B * Real.exp (-(z.re - β) * t) := by
+  let G (s : ℝ) := Q s - if χ = 1 then H (1 / 2) * Complex.exp ((1 / 2 : ℂ) * (s : ℂ)) else 0
+  obtain ⟨hG, B, hB, hclose⟩ := exists_forwardHeckePrimePairing_narrow_fit τ hτ χ hχ W
+    hδ hWzero hWbound hDecay H hH hHbound hHd Q hQm hQ hβ
+  have hHd' (w : ℂ) (hw : β < w.re) := hHd w (hβ.trans_lt hw)
+  obtain ⟨C₀, D, hC₀, hD, hcut⟩ :=
+    UpperGaussianAbel.eventually_exists_positiveCutoffAverage_rightAnnularHecke_log_window
+      τ hτ χ hχ β 1 H K hHd' z hzβ hz1 hHz hzero hsame
+  refine ⟨B, C₀, D, hB, hC₀, hD, ?_⟩
+  filter_upwards [hcut, Filter.eventually_ge_atTop (0 : ℝ)] with t ht' ht
+  obtain ⟨L, μ, hL, hμ⟩ := ht'
+  refine ⟨L, μ, hL, ?_⟩
+  let R := ∫ h, Complex.exp (-z * ((t + h.val : ℝ) : ℂ)) *
+    UpperGaussianAbel.rightAnnularHeckeSeries χ β 1 H (t + h.val) ∂μ.toMeasure
+  let P := ∫ h, Complex.exp (-z * ((t + h.val : ℝ) : ℂ)) * G (t + h.val) ∂μ.toMeasure
+  let M₀ : ℂ := (MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)) : ℂ)
+  have hb : ‖R - P‖ ≤ B * Real.exp (-(z.re - β) * t) :=
+    UpperGaussianAbel.norm_integral_demodulatedRightAnnularHecke_sub_le χ β 1 H K
+      hHd' z hzβ.le hz1.le G hG B hB hclose μ ht
+  change ‖P + M₀‖ ≤ _
+  rw [← sub_neg_eq_add]
+  refine (norm_sub_le_norm_sub_add_norm_sub P R (-M₀)).trans ?_
+  rw [norm_sub_rev P R, sub_neg_eq_add, add_comm]
+  exact add_le_add hμ hb
+
+end
+
+end RiemannMasullo.Isolated
