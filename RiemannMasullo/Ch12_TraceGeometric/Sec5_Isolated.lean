@@ -31,7 +31,12 @@ import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.IntegrationByParts
+import Mathlib.MeasureTheory.Integral.Pi
+public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
+import Mathlib.MeasureTheory.Measure.Prokhorov
 import Mathlib.NumberTheory.ArithmeticFunction.VonMangoldt
+import Mathlib.Probability.Distributions.Bernoulli
+public import Mathlib.Probability.Moments.ComplexMGF
 import Mathlib.Topology.Algebra.Group.OpenMapping
 import Mathlib.Topology.Algebra.Group.Units
 import Mathlib.Topology.Algebra.IsOpenUnits
@@ -1222,6 +1227,120 @@ theorem finiteHeckeL_reflection_mul_logDeriv_eventuallyEq
   field_simp [hfactor, hdual]
 
 end HeckeDivisorReflection
+
+section CompactCutoffFilter
+
+open Filter Topology
+
+/-- A nonreal exponential moment vanishes for suitable positive weights on zero
+and a delay of half a turn. -/
+private theorem exists_bernoulli_complexMGF_eq_zero (p : ℂ) (hp : p.im ≠ 0) :
+    ∃ q : unitInterval,
+      ProbabilityTheory.complexMGF id
+        (ProbabilityTheory.bernoulliMeasure (Real.pi / |p.im|) 0 q) p = 0 := by
+  let h : ℝ := Real.pi / |p.im|
+  have hhalf : |p.im| * h = Real.pi :=
+    mul_div_cancel₀ _ (abs_ne_zero.mpr hp)
+  have hphase : Complex.exp (((p.im * h : ℝ) : ℂ) * Complex.I) = -1 := by
+    rcases le_or_gt 0 p.im with hpos | hneg
+    · have hp' : p.im * h = Real.pi := by
+        simpa only [abs_of_nonneg hpos] using hhalf
+      simpa only [hp'] using Complex.exp_pi_mul_I
+    · have hp' : p.im * h = -Real.pi := by
+        rw [abs_of_neg hneg, neg_mul] at hhalf
+        linarith
+      simpa only [hp', Complex.ofReal_neg, neg_mul] using Complex.exp_neg_pi_mul_I
+  let c : ℝ := Real.exp (p.re * h)
+  have hc : 0 < c := Real.exp_pos _
+  have hsplit : p * (h : ℂ) =
+      ((p.re * h : ℝ) : ℂ) + ((p.im * h : ℝ) : ℂ) * Complex.I := by
+    calc
+      p * (h : ℂ) = ((p.re : ℂ) + (p.im : ℂ) * Complex.I) * (h : ℂ) := by
+        rw [Complex.re_add_im]
+      _ = _ := by
+        push_cast
+        ring
+  have hexp : Complex.exp (p * (h : ℂ)) = -(c : ℂ) := by
+    rw [hsplit, Complex.exp_add, hphase, ← Complex.ofReal_exp]
+    change (c : ℂ) * (-1) = -(c : ℂ)
+    simp
+  let q : unitInterval :=
+    ⟨1 / (1 + c), unitInterval.div_mem zero_le_one (by linarith) (by linarith)⟩
+  refine ⟨q, ?_⟩
+  change (∫ t : ℝ, Complex.exp (p * (t : ℂ))
+    ∂(ProbabilityTheory.bernoulliMeasure h 0 q)) = 0
+  rw [ProbabilityTheory.integral_bernoulliMeasure, hexp]
+  simp only [Complex.ofReal_zero, mul_zero, Complex.exp_zero, Complex.real_smul, mul_one]
+  have hcancel : (q : ℝ) * -c + (1 - (q : ℝ)) = 0 := by
+    change (1 / (1 + c)) * -c + (1 - 1 / (1 + c)) = 0
+    have hden : 1 + c ≠ 0 := by linarith
+    field_simp [hden]
+    ring
+  simpa only [Complex.ofReal_add, Complex.ofReal_mul, Complex.ofReal_neg,
+    Complex.ofReal_sub, Complex.ofReal_one, Complex.ofReal_zero] using
+    congrArg Complex.ofReal hcancel
+
+/-- Positive weights supported in a compact interval can cancel a family of complex
+exponential moments when the total length of its half-turn delays is bounded. These moments cancel
+competing exterior frequencies in a compact moving probe for §12.5. -/
+theorem exists_probabilityMeasure_Icc_complexMGF_eq_zero {ι : Type*} (p : ι → ℂ)
+    (hp : ∀ i, (p i).im ≠ 0) {L : ℝ}
+    (hL : ∀ I : Finset ι, ∑ i ∈ I, Real.pi / |(p i).im| ≤ L) :
+    ∃ μ : ProbabilityMeasure (Set.Icc (0 : ℝ) L),
+      ∀ i, ProbabilityTheory.complexMGF (fun t : Set.Icc (0 : ℝ) L => t.val)
+        μ.toMeasure (p i) = 0 := by
+  classical
+  let E := Set.Icc (0 : ℝ) L
+  let delay (i : ι) : ℝ := Real.pi / |(p i).im|
+  have hdelay (i : ι) : 0 ≤ delay i := div_nonneg Real.pi_pos.le (abs_nonneg _)
+  choose q hq using fun i => exists_bernoulli_complexMGF_eq_zero (p i) (hp i)
+  let M (i : ι) (μ : ProbabilityMeasure E) : ℂ :=
+    ProbabilityTheory.complexMGF Subtype.val (μ : Measure E) (p i)
+  have hM (i : ι) : Continuous (M i) := by
+    let g : BoundedContinuousFunction E ℂ := BoundedContinuousFunction.mkOfCompact
+      ⟨fun t : E => Complex.exp (p i * (t.val : ℂ)), by fun_prop⟩
+    refine continuous_iff_continuousAt.2 (fun μ => ?_)
+    have hid : Tendsto (fun ν : ProbabilityMeasure E => ν) (𝓝 μ) (𝓝 μ) := tendsto_id
+    exact (ProbabilityMeasure.tendsto_iff_forall_integral_rclike_tendsto ℂ).mp hid g
+  let Z (i : ι) : Set (ProbabilityMeasure E) := {μ | M i μ = 0}
+  have hclosed (i : ι) : IsClosed (Z i) := isClosed_eq (hM i) continuous_const
+  have hfinite (I : Finset ι) : (⋂ i ∈ I, Z i).Nonempty := by
+    let f (i : I) (ε : Bool) : ℝ := if ε then delay i else 0
+    let total (ε : I → Bool) : E :=
+      ⟨∑ i : I, f i (ε i), by
+        refine ⟨Finset.sum_nonneg (fun i _ => ?_), ?_⟩
+        · exact ite_nonneg (hdelay i) le_rfl
+        · calc
+            (∑ i : I, f i (ε i)) ≤ ∑ i : I, delay i := by
+              apply Finset.sum_le_sum
+              intro i _
+              cases ε i
+              · exact hdelay i
+              · exact le_rfl
+            _ = ∑ i ∈ I, delay i := by rw [← Finset.attach_eq_univ, Finset.sum_attach]
+            _ ≤ L := hL I⟩
+    let ν (i : I) : Measure Bool := ProbabilityTheory.bernoulliMeasure true false (q i)
+    let π : ProbabilityMeasure (I → Bool) := ⟨Measure.pi ν, inferInstance⟩
+    have htotal : Measurable total := measurable_of_finite total
+    refine ⟨π.map total, Set.mem_iInter.2 (fun i => Set.mem_iInter.2 (fun hi => ?_))⟩
+    change (∫ t : E, Complex.exp (p i * (t.val : ℂ))
+      ∂Measure.map total (Measure.pi ν)) = 0
+    rw [integral_map htotal.aemeasurable (by fun_prop)]
+    change (∫ ε : I → Bool, Complex.exp (p i * ((∑ j : I, f j (ε j) : ℝ) : ℂ))
+      ∂Measure.pi ν) = 0
+    simp_rw [Complex.ofReal_sum, Finset.mul_sum, Complex.exp_sum]
+    calc
+      (∫ ε : I → Bool, ∏ j : I, Complex.exp (p i * (f j (ε j) : ℂ)) ∂Measure.pi ν) =
+          ∏ j : I, ∫ ε : Bool, Complex.exp (p i * (f j ε : ℂ)) ∂ν j :=
+        integral_fintype_prod_eq_prod (μ := ν) (fun j ε => Complex.exp (p i * (f j ε : ℂ)))
+      _ = 0 := by
+        refine Finset.prod_eq_zero (Finset.mem_univ (⟨i, hi⟩ : I)) ?_
+        simpa [ν, f, delay, ProbabilityTheory.complexMGF,
+          ProbabilityTheory.integral_bernoulliMeasure] using hq i
+  obtain ⟨μ, hμ⟩ := CompactSpace.iInter_nonempty hclosed hfinite
+  exact ⟨μ, fun i => Set.mem_iInter.mp hμ i⟩
+
+end CompactCutoffFilter
 
 section CausalGateCriterion
 
