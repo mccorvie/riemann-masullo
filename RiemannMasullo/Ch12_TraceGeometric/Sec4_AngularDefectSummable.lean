@@ -28,6 +28,16 @@ terms of the constants that rows B4 and B5 control uniformly in the type.
   and `M` a common support radius of the `uᵢ` and `vᵢ`. It is the proof of L12 with the explicit
   bound B1 (`norm_hilbertTrace_projectionDefect_le_of_columnRowBounds_floor`) in place of its
   limit form.
+* `exists_summable_norm_hilbertTrace_weightedProjectionDefect_angular_le`. Row B′ itself: for a
+  compact test `Φ` there are a summable `Bd ≥ 0` on the types and a radius `M` such that the
+  weighted projection defect of the piece `Q(ω, Φ)` at every admissible cutoff pair `p` is at
+  most `Bd ω ((M + √(log p.2)) / log p.2 + (log p.1)^{-1/2})`. For the types trivial on the
+  insertions of the open subgroups `U_v` of B5 the constants come from B4 and the absorption
+  `exists_summable_logTest_angularPiece_le`; for the other types the pieces of the radial split
+  vanish, and so does the bound.
+* `exists_summable_norm_hilbertTrace_weightedProjectionDefect_angular_eventually_le`. The same
+  along every cofinal filter `l ≤ atTop ×ˢ atTop` with `p.2 ≤ p.1` eventually: eventually along
+  `l`, uniformly in the type, the defect is at most `Bd ω g(p)` with `g → 0`.
 -/
 
 @[expose] public noncomputable section
@@ -478,5 +488,331 @@ theorem norm_hilbertTrace_weightedProjectionDefect_le_of_factorization {s : ℝ}
       map_zero, map_zero, map_zero, map_zero]
 
 end AngularDefect
+
+/-! ### The summable bound over the types -/
+
+section AngularDefectSum
+
+variable {F : Type*} [Field F] [NumberField F]
+  {S : Finset (HeightOneSpectrum (𝓞 F))}
+
+set_option maxSynthPendingDepth 8
+set_option quotPrecheck false
+
+local notation "Iₛ" => (SAdeleRing F S)ˣ
+local notation "Jₛ" => SIdeleQuotient F S
+local notation "J₁" => MonoidHom.ker (sIdeleQuotientNorm F S)
+local notation "modulus" => continuousSIdeleQuotientNorm F S
+local notation "ℓ" => logSIdeleQuotientNorm F S
+local notation "μJ" => sLocalQuotientTamagawaMeasure F S
+local notation "ν(" s ")" => intervalSobolevMeasure μJ ℓ 0 0 s
+local notation "W(" s ")" => CompactIntervalSobolev μJ ℓ 0 0 s
+local notation "FlatL2" => Lp ℂ 2 (volume : Measure ℝ)
+local notation "halfPos" => (show (0 : ℝ) < 1 / 2 by norm_num)
+local notation "full(" t ", " ht ", " w ", " Λ ")" =>
+  Isolated.sLocalFullPWSobolev (F := F) (S := S) (s := t) ht (a := 1 / 2) halfPos w Λ
+local notation "include₁" =>
+  (ContinuousMonoidHom.mk (Subgroup.subtype (MonoidHom.ker (sIdeleQuotientNorm F S)))
+    continuous_subtype_val : J₁ →ₜ* Jₛ)
+local notation "expLog" => fun x : ℝ ↦ positiveRealLogEquiv.symm (Multiplicative.ofAdd x)
+local notation "circleToComplex" => (⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ)
+local notation "chartₛ(" χ ")" =>
+  quasiCharacterNormTwist (G := Jₛ) (sIdeleQuotientNorm F S)
+    (isProperMap_sIdeleQuotientNorm F S).continuous ((circleToComplex).comp χ)
+local notation "phase(" χ ")" => fun ξ : ℝ ↦
+  sLocalRhoFactor (chartₛ(χ) ((1 / 2 : ℂ) - ((2 * Real.pi * ξ : ℝ) : ℂ) * Complex.I))
+local notation "M(" χ ")" => SchwartzMap.fourierMultiplierCLM ℂ (phase(χ))
+local notation "classOf" => (QuotientGroup.mk : Iₛ → Jₛ)
+local notation "dd" => Fintype.card (InfinitePlace F)
+local notation "eProd" => ContinuousMulEquiv.prodUnits
+  (InfiniteAdeleRing F) ((v : S) → HeightOneSpectrum.adicCompletion F (Subtype.val v))
+local notation "eFin" => ContinuousMulEquiv.piUnits
+  (M := fun v : S ↦ HeightOneSpectrum.adicCompletion F (Subtype.val v))
+local notation "finAt(" v ")" => fun x ↦
+  classOf ((eProd).symm (1, (eFin).symm (@Pi.mulSingle _ _ _ (Classical.decEq _) v x)))
+local notation "Q(" o "," Ψ ")" =>
+  bruhatCompactAngularProjection (continuousSIdeleQuotientNorm F S)
+    (isModulation_continuousSIdeleQuotientNorm (F := F) (S := S))
+    (Measure.haar : Measure (continuousSIdeleQuotientNorm F S).toMonoidHom.ker) o Ψ
+
+attribute [local instance] instSIdeleQuotientMeasurableSpaceSec1
+  instSIdeleQuotientBorelSpaceSec1 instSIdeleQuotientT2Sec1
+  instSIdeleQuotientLocallyCompactSec1 instSIdeleQuotientSecondCountableSec1
+  instSIdeleQuotientHaarMeasureSec1
+
+local instance instDefectNormOneLocallyCompact :
+    LocallyCompactSpace (continuousSIdeleQuotientNorm F S).toMonoidHom.ker :=
+  (isModulation_continuousSIdeleQuotientNorm (F := F) (S := S)).isCompact_ker.isClosed
+    |>.locallyCompactSpace
+
+/-- A common support radius for the kernels `uᵢ` of the radial split and for every family of
+functions supported in the logarithmic norms of the supports of the tests `Ψᵢ`. -/
+private theorem exists_supportRadius_radialSplit {n : ℕ} (u : Fin n → 𝓢(ℝ, ℂ))
+    (huc : ∀ i, HasCompactSupport (u i : ℝ → ℂ)) (Ψ : Fin n → BruhatCompactSupport Jₛ) :
+    ∃ Ms : ℝ, 0 ≤ Ms ∧ (∀ i x, Ms < |x| → u i x = 0) ∧
+      ∀ v : Fin n → 𝓢(ℝ, ℂ), (∀ i, tsupport (v i : ℝ → ℂ) ⊆ ℓ '' tsupport (Ψ i).val) →
+        ∀ i x, Ms < |x| → v i x = 0 := by
+  have hℓ : Continuous ℓ := (NNReal.continuous_coe.comp (Units.continuous_val.comp
+    (continuousSIdeleQuotientNorm F S).continuous)).log
+      fun g ↦ (NNReal.coe_pos.mpr (Units.zero_lt _)).ne'
+  choose Ru hRu0 hRu using fun i ↦ exists_eq_zero_of_lt_abs_of_hasCompactSupport (huc i)
+  choose Rv hRv using fun i ↦ ((Ψ i).property.2.isCompact.image hℓ).isBounded.exists_norm_le
+  have hle (i : Fin n) : Ru i + |Rv i| ≤ ∑ j, (Ru j + |Rv j|) :=
+    Finset.single_le_sum (f := fun j ↦ Ru j + |Rv j|)
+      (fun j _ ↦ add_nonneg (hRu0 j) (abs_nonneg _)) (Finset.mem_univ i)
+  refine ⟨∑ j, (Ru j + |Rv j|), Finset.sum_nonneg fun j _ ↦ add_nonneg (hRu0 j) (abs_nonneg _),
+    fun i x hx ↦ hRu i x ?_, fun v hv i x hx ↦ ?_⟩
+  · linarith [hle i, abs_nonneg (Rv i)]
+  · by_contra hne
+    have h1 := hRv i x (hv i (subset_tsupport _ hne))
+    rw [Real.norm_eq_abs] at h1
+    linarith [hle i, hRu0 i, le_abs_self (Rv i)]
+
+/-- Paper: Theorem 12.4.1.1, Steps II–III, pp. 515–519. Row B′ of #7354: a summable bound of the
+projection defects of the angular types. For a compact test `Φ` on `Jₛ` there are `Bd ≥ 0`,
+summable over the angular types, and `M ≥ 0` with the following property. For every type `ω`,
+every cutoff pair `p` with `20 ≤ log p.1`, `0 < p.2 ≤ p.1`, `M + 1 ≤ √(log p.2)` and
+`2 √(log p.2) < log p.2`, and every actual order-zero operator `A₀` at `p` of the angular piece
+`Q(ω, Φ)` (as in `tendsto_hilbertTrace_weightedProjectionDefect_of_profiles`), the weighted
+projection defect satisfies
+`‖tr ((J P - J) L A₀)‖ ≤ Bd ω ((M + √(log p.2)) / log p.2 + (log p.1)^{-1/2})`.
+Reconstruction: p. 515 treats one angular type at a time, and the paper does not sum the
+projection defects over the types. The bound combines the radial split B2, the finite family of
+finite parts B5 (`exists_finiteFamily_sLocalFiniteRestriction`), the uniform constants B4 and the
+absorption of the archimedean parameters (`exists_summable_logTest_angularPiece_le`) in
+`norm_hilbertTrace_weightedProjectionDefect_le_of_factorization`; the types that are not trivial
+on the open subgroups of B5 have vanishing pieces. -/
+theorem exists_summable_norm_hilbertTrace_weightedProjectionDefect_angular_le {s : ℝ}
+    (hs : 0 ≤ s) (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S))
+    (Φ : BruhatCompactSupport Jₛ) :
+    ∃ (Bd : PontryaginDual J₁ → ℝ) (Ms : ℝ), Summable Bd ∧ (∀ om, 0 ≤ Bd om) ∧ 0 ≤ Ms ∧
+      ∀ (om : PontryaginDual J₁) (p : ℝ × ℝ), 20 ≤ Real.log p.1 → 0 < p.2 → p.2 ≤ p.1 →
+        Ms + 1 ≤ √(Real.log p.2) → 2 * √(Real.log p.2) < Real.log p.2 →
+      ∀ ε : ℝ, 0 < ε → ε ≤ (1 + |p.1|)⁻¹ →
+      ∀ (ρ : Jₛ → ℝ) (b₀ : ℝ → ℝ), ContDiff ℝ (∞ : ℕ∞ω) b₀ → Antitone b₀ →
+        (∀ r, 0 ≤ b₀ r ∧ b₀ r ≤ 1) → (∀ r, p.2 ≤ r → b₀ r = 0) →
+      ∀ (Jinc : W(s) →L[ℂ] W(0)), (∀ f, (Jinc f : Jₛ → ℂ) =ᵐ[ν(0)] (f : Jₛ → ℂ)) →
+      ∀ (Llift : W(0) →L[ℂ] W(s)), (∀ f, (Llift f : Jₛ → ℂ) =ᵐ[ν(s)]
+        {q : Jₛ | (((modulus) q).val : ℝ) ∈ Icc p.1⁻¹ p.1}.indicator (f : Jₛ → ℂ)) →
+      ∀ A0 : nuclearEndomorphisms W(0),
+      (∃ (hρ : IsModulatedCutoff modulus p.1 ε ρ) (χ : PontryaginDual Jₛ)
+        (T : W(0) →L[ℂ] FlatL2) (M : FlatL2 →L[ℂ] FlatL2),
+        χ.comp include₁ = om ∧ (∀ t, χ (QuotientGroup.mk (τ t)) = 1) ∧
+        sLocalFullReflectedGenAE τ om χ T ∧
+        (∀ r, (M r : ℝ → ℂ) =ᵐ[volume] fun x ↦ (b₀ (Real.exp (-x)) : ℂ) * r x) ∧
+        p.1⁻¹ + ε < p.1 - ε ∧
+        sLocalReflectedPolarLineData (F := F) (S := S) om p.2 T ∧
+        A0.val = ((lpCutoffMultiplier ν(0) ρ hρ.measurable hρ.abs_le_one).comp
+          (hardySobolevTestAction μJ modulus 0 0 0 le_rfl le_rfl (Q(om, Φ)))).comp
+            (T.adjoint.comp (M.comp T))) →
+      ‖(let K : Submodule ℂ W(s) := full(s, hs, om, p.2)
+        letI : CompleteSpace K :=
+          (show IsClosed (K : Set W(s)) from
+            Submodule.isClosed_topologicalClosure _).completeSpace_coe
+        let E := (Jinc.comp K.starProjection - Jinc).comp Llift
+        hilbertTrace ⟨E * A0.val, mul_mem_nuclearEndomorphisms_left E A0⟩)‖ ≤
+        Bd om * ((Ms + √(Real.log p.2)) / Real.log p.2 + (√(Real.log p.1))⁻¹) := by
+  classical
+  -- The radial split (B2) and a common support radius.
+  have h2 := exists_sLocalFullReflected_flatFactorization_angular τ hτ Φ
+  obtain ⟨n, u, Ψ, huc, h2⟩ := h2
+  have hsr := exists_supportRadius_radialSplit u huc Ψ
+  obtain ⟨Ms, hMs, huz, hvz⟩ := hsr
+  -- The finite parts (B5): a neighbourhood on which all `Ψᵢ` are invariant.
+  choose V hV hVinv using fun i ↦ BruhatCompactSupport.exists_nhds_forall_subgroup_invariant (Ψ i)
+  have hfam := exists_finiteFamily_sLocalFiniteRestriction (⋂ i, V i) (Filter.iInter_mem.mpr hV)
+  obtain ⟨U, Φfin, -, hUmem, hfin⟩ := hfam
+  -- The uniform constants (B4), the absorption (B5) and the bound of one type.
+  have hdec := exists_norm_fourierMultiplier_criticalPhase_le_uniform Φfin
+    (⌈s⌉₊ + 4 * ⌈s / 2⌉₊ + 8)
+  obtain ⟨CD, k, hCD0, hdec⟩ := hdec
+  have hrowU := exists_sq_norm_complement_inclusion_adjoint_reflectedRow_le_uniform hs Φfin hMs
+  obtain ⟨Crow, hCrow0, hrowU⟩ := hrowU
+  have habs := exists_summable_logTest_angularPiece_le τ hτ Ψ (dd + 1)
+  obtain ⟨Sb, hSbs, hSb0, habs⟩ := habs
+  have hper := norm_hilbertTrace_weightedProjectionDefect_le_of_factorization hs τ hτ
+  obtain ⟨κ, hκ0, hper⟩ := hper
+  let qf (i : Fin n) : ℝ :=
+    (Finset.Iic (k, ⌈s⌉₊ + 4 * ⌈s / 2⌉₊ + 8)).sup (fun m ↦ SchwartzMap.seminorm ℂ m.1 m.2)
+      (𝓕 (u i))
+  have hqf (i : Fin n) : 0 ≤ qf i := apply_nonneg _ _
+  have hc0 : 0 ≤ κ * CD * √Crow * ∑ i, qf i :=
+    mul_nonneg (by positivity) (Finset.sum_nonneg fun i _ ↦ hqf i)
+  have hex : ∃ Bd : PontryaginDual J₁ → ℝ, ∀ om, Bd om = κ * CD * √Crow * (∑ i, qf i) * Sb om :=
+    ⟨fun om ↦ κ * CD * √Crow * (∑ i, qf i) * Sb om, fun _ ↦ rfl⟩
+  obtain ⟨Bd, hBd⟩ := hex
+  have hBd0 (om : PontryaginDual J₁) : 0 ≤ Bd om := by
+    rw [hBd]
+    exact mul_nonneg hc0 (hSb0 om)
+  refine ⟨Bd, Ms, ?_, hBd0, hMs, ?_⟩
+  · rw [show Bd = fun om ↦ κ * CD * √Crow * (∑ i, qf i) * Sb om from funext hBd]
+    exact hSbs.mul_left _
+  intro om p hN0 hB hRad hTM hTa ε hε0 hε ρ b₀ hbS hbA hb01 hbH Jinc hJ Llift hL A0 hAct
+  have h2om := h2 om
+  obtain ⟨χ₀, Lf, U₀, v, hχ₀, hsec₀, hLf, -, hv, hvc, hvsupp, hFac⟩ := h2om
+  have hlog2 : 0 < Real.log p.2 := by
+    linarith only [hTa, mul_nonneg zero_le_two (Real.sqrt_nonneg (Real.log p.2))]
+  have hgex : ∃ g : ℝ, g = (Ms + √(Real.log p.2)) / Real.log p.2 + (√(Real.log p.1))⁻¹ :=
+    ⟨_, rfl⟩
+  obtain ⟨g, hg⟩ := hgex
+  rw [← hg]
+  have hg0 : 0 ≤ g := hg ▸
+    add_nonneg (div_nonneg (add_nonneg hMs (Real.sqrt_nonneg _)) hlog2.le)
+      (inv_nonneg.mpr (Real.sqrt_nonneg _))
+  have key := hper om (Q(om, Φ)) u v χ₀ Lf hχ₀ hsec₀ hLf huc hvc hFac Ms hMs huz
+    (hvz v hvsupp)
+  by_cases htriv : ∀ w : S, ∀ x ∈ U w, χ₀ (finAt(w) x) = 1
+  · -- The types trivial on the `U_v`: the constants of B4 and the absorption.
+    have hR := habs om χ₀ hχ₀ hsec₀
+    obtain ⟨R, hR0, hreal, hcplx, hlt⟩ := hR
+    have hfin' := hfin χ₀ htriv
+    have h1R : 1 ≤ 1 + R := by linarith
+    have hRpos : 0 < 1 + R := by linarith
+    have hMex : ∃ Mω : ℝ, Mω = Sb om / (1 + R) ^ (dd + 1) := ⟨_, rfl⟩
+    obtain ⟨Mω, hMω⟩ := hMex
+    have hMω0 : 0 ≤ Mω := hMω ▸ div_nonneg (hSb0 om) (by positivity)
+    have hvb (i : Fin n) (x : ℝ) : ‖v i x‖ ≤ Mω ∧ ‖deriv (v i) x‖ ≤ Mω := by
+      have h12 := hlt i (v i) (hv i) x
+      obtain ⟨h1, h2⟩ := h12
+      rw [hMω, le_div_iff₀' (by positivity), le_div_iff₀' (by positivity)]
+      exact ⟨h1, h2⟩
+    let D (i : Fin n) : ℝ := CD * (1 + R) ^ dd * qf i
+    have hD (i : Fin n) (t : ℝ) : ‖M(χ₀) (u i) t‖ ≤
+        D i * (1 + |t|) ^ (-((⌈s⌉₊ + 4 * ⌈s / 2⌉₊ + 8 : ℕ) : ℝ)) := by
+      refine (hdec χ₀ R hR0 hfin' hreal hcplx (u i) t).trans ?_
+      have hpow : (1 + R) ^ ((dd : ℝ) / 2) ≤ (1 + R) ^ dd := by
+        rw [← Real.rpow_natCast]
+        have hd0 : (0 : ℝ) ≤ dd := Nat.cast_nonneg dd
+        exact Real.rpow_le_rpow_of_exponent_le h1R (by linarith only [hd0])
+      exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right
+        (mul_le_mul_of_nonneg_left hpow hCD0) (hqf i)) (by positivity)
+    have hdiv : (1 + R) ^ dd * ((1 + R) * Mω) = Sb om := by
+      rw [hMω, pow_succ]
+      field_simp [hRpos.ne']
+    refine (key D hD (Crow * ((1 + R) * Mω) ^ 2) ?_ p hN0 hB hRad hTM hTa ε hε0 hε ρ b₀ hbS hbA
+      hb01 hbH Jinc hJ Llift hL A0 hAct).trans (le_of_eq ?_)
+    · intro U' hU' Lr hLr Jinc' hJ' Ls hLs Kb _ i x b hb hb1 hbi hbV hφ G hG hGK
+      refine (hrowU τ hτ χ₀ R hR0 hfin' hreal hcplx U' hU' Lr hLr Jinc' hJ' Ls hLs Kb (v i)
+        ((v i).smooth 1) (hvz v hvsupp i) Mω (fun x ↦ (hvb i x).1)
+        (fun x ↦ (hvb i x).2) x b hb hb1 hbi hbV hφ G hG hGK).trans
+        (mul_le_mul_of_nonneg_right ?_ (by positivity))
+      have hhalf : (1 + R) ^ (1 / 2 : ℝ) ≤ (1 + R) ^ 2 := by
+        rw [← Real.rpow_natCast]
+        exact Real.rpow_le_rpow_of_exponent_le h1R (by norm_num)
+      calc Crow * (1 + R) ^ (1 / 2 : ℝ) * Mω ^ 2 ≤ Crow * (1 + R) ^ 2 * Mω ^ 2 :=
+            mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hhalf hCrow0) (by positivity)
+        _ = Crow * ((1 + R) * Mω) ^ 2 := by ring
+    · have hsq : √(max (Crow * ((1 + R) * Mω) ^ 2) 0) = √Crow * ((1 + R) * Mω) := by
+        rw [max_eq_left (by positivity), Real.sqrt_mul hCrow0, Real.sqrt_sq (by positivity)]
+      rw [hsq, hBd, ← hg]
+      calc ∑ i, κ * D i * (√Crow * ((1 + R) * Mω)) * g
+          = ∑ i, κ * CD * √Crow * ((1 + R) ^ dd * ((1 + R) * Mω)) * g * qf i :=
+            Finset.sum_congr rfl fun i _ ↦ by simp only [D]; ring
+        _ = κ * CD * √Crow * (∑ i, qf i) * Sb om * g := by
+            rw [hdiv, ← Finset.mul_sum]
+            ring
+  · -- The other types: the pieces of the radial split vanish.
+    push Not at htriv
+    obtain ⟨w, x₀, hx₀, hne⟩ := htriv
+    have hins := sLocalFiniteInsertion_properties (S := S) w
+    let f : (w.val.adicCompletion F)ˣ →* Jₛ :=
+      { toFun := finAt(w), map_one' := hins.1, map_mul' := hins.2.1 }
+    have hk : finAt(w) x₀ ∈ J₁ := (hUmem w x₀ hx₀).2
+    have hne' : om ⟨_, hk⟩ ≠ 1 := by
+      rw [← hχ₀]
+      exact hne
+    have hsub (i : Fin n) : ((U w).map f : Set Jₛ) ⊆ V i := by
+      rintro _ ⟨y, hy, rfl⟩
+      exact Set.mem_iInter.mp (hUmem w y hy).1 i
+    have hvzero (i : Fin n) (x : ℝ) : v i x = 0 := by
+      rw [hv i x]
+      have hQ (h : J₁) : (Q(om, Ψ i)).val (h.val * QuotientGroup.mk (τ (expLog x))) = 0 :=
+        bruhatCompactAngularProjection_apply_eq_zero_of_ne_one (continuousSIdeleQuotientNorm F S)
+          (isModulation_continuousSIdeleQuotientNorm (F := F) (S := S))
+          (Measure.haar : Measure (continuousSIdeleQuotientNorm F S).toMonoidHom.ker) om (Ψ i)
+          ⟨_, hk⟩ (hVinv i ((U w).map f) (hsub i) (f x₀) ⟨x₀, hx₀, rfl⟩) hne' _
+      simp only [hQ, zero_mul, integral_zero]
+    choose D hD using fun i ↦
+      schwartz_norm_le_one_add_abs_rpow_neg (M(χ₀) (u i)) (⌈s⌉₊ + 4 * ⌈s / 2⌉₊ + 8)
+    refine (key D hD 0 ?_ p hN0 hB hRad hTM hTa ε hε0 hε ρ b₀ hbS hbA hb01 hbH Jinc hJ Llift hL
+      A0 hAct).trans ?_
+    · intro U' hU' Lr hLr Jinc' hJ' Ls hLs Kb _ i x b hb hb1 hbi hbV hφ G hG hGK
+      have hφ0 : hφ.toLp _ = 0 := by
+        refine Lp.ext (hφ.coeFn_toLp.trans ?_)
+        filter_upwards [Lp.coeFn_zero (E := ℂ) (p := 2) (μ := (volume : Measure ℝ))] with y hy
+        rw [hy, hvzero, star_zero, mul_zero, Pi.zero_apply]
+      rw [hφ0]
+      simp
+    · simp only [max_self, Real.sqrt_zero, mul_zero, zero_mul, Finset.sum_const_zero]
+      exact mul_nonneg (hBd0 om) hg0
+
+/-- Paper: Theorem 12.4.1.1, Steps II–III, pp. 515–519. Row B′ of #7354 along cofinal filters.
+For a compact test `Φ` on `Jₛ` there is `Bd ≥ 0`, summable over the angular types, such that for
+every filter `l ≤ atTop ×ˢ atTop` with `p.2 ≤ p.1` eventually there is `g` with `g → 0` along `l`
+and the following property: eventually along `l`, for every type `ω` and every actual order-zero
+operator `A₀` at `p` of the angular piece `Q(ω, Φ)` (as in
+`tendsto_hilbertTrace_weightedProjectionDefect_of_profiles`), the weighted projection defect
+satisfies `‖tr ((J P - J) L A₀)‖ ≤ Bd ω g(p)`.
+Reconstruction: as for `exists_summable_norm_hilbertTrace_weightedProjectionDefect_angular_le`,
+with `g(p) = (M + √(log p.2)) / log p.2 + (log p.1)^{-1/2}`. -/
+theorem exists_summable_norm_hilbertTrace_weightedProjectionDefect_angular_eventually_le {s : ℝ}
+    (hs : 0 ≤ s) (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S))
+    (Φ : BruhatCompactSupport Jₛ) :
+    ∃ Bd : PontryaginDual J₁ → ℝ, Summable Bd ∧ (∀ om, 0 ≤ Bd om) ∧
+      ∀ l : Filter (ℝ × ℝ), l ≤ atTop ×ˢ atTop → (∀ᶠ p in l, p.2 ≤ p.1) →
+      ∃ g : ℝ × ℝ → ℝ, Tendsto g l (𝓝 0) ∧ ∀ᶠ p in l, ∀ om : PontryaginDual J₁,
+      ∀ ε : ℝ, 0 < ε → ε ≤ (1 + |p.1|)⁻¹ →
+      ∀ (ρ : Jₛ → ℝ) (b₀ : ℝ → ℝ), ContDiff ℝ (∞ : ℕ∞ω) b₀ → Antitone b₀ →
+        (∀ r, 0 ≤ b₀ r ∧ b₀ r ≤ 1) → (∀ r, p.2 ≤ r → b₀ r = 0) →
+      ∀ (Jinc : W(s) →L[ℂ] W(0)), (∀ f, (Jinc f : Jₛ → ℂ) =ᵐ[ν(0)] (f : Jₛ → ℂ)) →
+      ∀ (Llift : W(0) →L[ℂ] W(s)), (∀ f, (Llift f : Jₛ → ℂ) =ᵐ[ν(s)]
+        {q : Jₛ | (((modulus) q).val : ℝ) ∈ Icc p.1⁻¹ p.1}.indicator (f : Jₛ → ℂ)) →
+      ∀ A0 : nuclearEndomorphisms W(0),
+      (∃ (hρ : IsModulatedCutoff modulus p.1 ε ρ) (χ : PontryaginDual Jₛ)
+        (T : W(0) →L[ℂ] FlatL2) (M : FlatL2 →L[ℂ] FlatL2),
+        χ.comp include₁ = om ∧ (∀ t, χ (QuotientGroup.mk (τ t)) = 1) ∧
+        sLocalFullReflectedGenAE τ om χ T ∧
+        (∀ r, (M r : ℝ → ℂ) =ᵐ[volume] fun x ↦ (b₀ (Real.exp (-x)) : ℂ) * r x) ∧
+        p.1⁻¹ + ε < p.1 - ε ∧
+        sLocalReflectedPolarLineData (F := F) (S := S) om p.2 T ∧
+        A0.val = ((lpCutoffMultiplier ν(0) ρ hρ.measurable hρ.abs_le_one).comp
+          (hardySobolevTestAction μJ modulus 0 0 0 le_rfl le_rfl (Q(om, Φ)))).comp
+            (T.adjoint.comp (M.comp T))) →
+      ‖(let K : Submodule ℂ W(s) := full(s, hs, om, p.2)
+        letI : CompleteSpace K :=
+          (show IsClosed (K : Set W(s)) from
+            Submodule.isClosed_topologicalClosure _).completeSpace_coe
+        let E := (Jinc.comp K.starProjection - Jinc).comp Llift
+        hilbertTrace ⟨E * A0.val, mul_mem_nuclearEndomorphisms_left E A0⟩)‖ ≤ Bd om * g p := by
+  have hmain := exists_summable_norm_hilbertTrace_weightedProjectionDefect_angular_le hs τ hτ Φ
+  obtain ⟨Bd, Ms, hBs, hB0, hMs, hmain⟩ := hmain
+  refine ⟨Bd, hBs, hB0, fun l hl hRad ↦ ⟨fun p ↦
+    (Ms + √(Real.log p.2)) / Real.log p.2 + (√(Real.log p.1))⁻¹, ?_, ?_⟩⟩
+  · have h1 : Tendsto (fun p : ℝ × ℝ ↦ Real.log p.1) l atTop :=
+      Real.tendsto_log_atTop.comp (tendsto_fst.mono_left hl)
+    have h2 : Tendsto (fun p : ℝ × ℝ ↦ Real.log p.2) l atTop :=
+      Real.tendsto_log_atTop.comp (tendsto_snd.mono_left hl)
+    have ha := ((tendsto_const_nhds (x := Ms)).div_atTop h2).add
+      (tendsto_sqrt_div_self_atTop.comp h2)
+    have hb := (Real.tendsto_sqrt_atTop.comp h1).inv_tendsto_atTop
+    have h := ha.add hb
+    rw [add_zero, add_zero] at h
+    exact h.congr fun p ↦ by simp only [Function.comp_apply, Pi.inv_apply, add_div]
+  · have h2 : Tendsto (fun p : ℝ × ℝ ↦ Real.log p.2) l atTop :=
+      Real.tendsto_log_atTop.comp (tendsto_snd.mono_left hl)
+    filter_upwards [(Real.tendsto_log_atTop.comp (tendsto_fst.mono_left hl)).eventually_ge_atTop
+      20, (tendsto_snd.mono_left hl).eventually_gt_atTop (0 : ℝ), hRad,
+      (Real.tendsto_sqrt_atTop.comp h2).eventually_ge_atTop (Ms + 1),
+      (tendsto_sqrt_div_self_atTop.comp h2).eventually
+        (gt_mem_nhds (by norm_num : (0 : ℝ) < 1 / 2)),
+      h2.eventually_gt_atTop 0] with p hp1 hp2 hp3 hp4 hp5 hp6
+    intro om
+    have hTa : 2 * √(Real.log p.2) < Real.log p.2 := by
+      have h := hp5
+      rw [Function.comp_apply, div_lt_iff₀ hp6] at h
+      linarith
+    exact hmain om p hp1 hp2 hp3 hp4 hTa
+
+end AngularDefectSum
 
 end RiemannMasullo
