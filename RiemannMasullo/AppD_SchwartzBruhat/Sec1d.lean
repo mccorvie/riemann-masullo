@@ -4700,7 +4700,9 @@ private theorem stageInclusion_invariant (a : BruhatStructuralPair G)
     rw [map_mul, he, mul_one]
   · rw [dite_eq_right hx, dite_eq_right (fun h ↦ hx ((a.val.1.mul_mem_cancel_right hu).mp h))]
 
-private theorem stageAverage_fixed (a : BruhatStructuralPair G) (f : SchwartzBruhat G)
+/-- At each point of the open stage subgroup the averaging retraction fixes
+functions invariant under its compact subgroup. -/
+theorem schwartzBruhatStageAverage_eq_of_invariant (a : BruhatStructuralPair G) (f : SchwartzBruhat G)
     (hi : f ∈ schwartzBruhatInvariantSubmodule (OrderDual.ofDual a.val.2))
     (x : G) (hx : x ∈ a.val.1) : schwartzBruhatStageAverage a f x = f x := by
   classical
@@ -4754,7 +4756,7 @@ private theorem fixedStage_extension_of_coordinates (j : H →ₜ* G)
   let IB : SchwartzBruhatStage e' →L[ℂ] SchwartzBruhat G :=
     ⟨schwartzBruhatStageInclusion b e', continuous_schwartzBruhatStageInclusion b e'⟩
   have hID (f : schwartzBruhatInvariantSubmodule K) (x : H) : IA (RA f.val) x = f.val x :=
-    (hRA.2 f.val x).trans (stageAverage_fixed a f.val f.property x (ha x))
+    (hRA.2 f.val x).trans (schwartzBruhatStageAverage_eq_of_invariant a f.val f.property x (ha x))
   let E₀ := (IB.toLinearMap.comp (r.toLinearMap.comp RA.toLinearMap)).comp (schwartzBruhatInvariantSubmodule K).subtype
   let E := E₀.codRestrict (schwartzBruhatInvariantSubmodule N) (fun f ↦ stageInclusion_invariant b e' _)
   have hE : Continuous E := (IB.continuous.comp (r.continuous.comp (RA.continuous.comp continuous_subtype_val))).subtype_mk _
@@ -5731,7 +5733,7 @@ private theorem stageRealization_of_mem (a : BruhatStructuralPair H) (e : Elemen
 
 /-- Identify functions fixed by the compact subgroup with functions on the elementary quotient,
 using the averaging retractions for the two full stages. -/
-private theorem fixedStage_quotient (hc : IsCompactlyGeneratedGroup H) (K : Subgroup H)
+theorem schwartzBruhatInvariantSubmodule_quotient (hc : IsCompactlyGeneratedGroup H) (K : Subgroup H)
     (hk : IsCompact (K : Set H)) (hg : IsBruhatGoodSubgroup K) :
     Nonempty (ElementaryLCAPresentation (H ⧸ K)) ∧
     ∃ E : schwartzBruhatInvariantSubmodule K →ₗ[ℂ] SchwartzBruhat (H ⧸ K),
@@ -5862,7 +5864,7 @@ private theorem component_fixed_stage {d : ℕ} (n : X →* ℝ≥0ˣ) (hn : Con
       ⨆ x, (‖ideleClassWeightedDeriv n τ (fun j ↦ (γ j).toMul) i.2.1 i.2.2 (fun t ↦ 1 + t ^ i.1) f.val (n x) x‖₊ : ℝ≥0∞)) := by
   let Q := X ⧸ K
   have : T2Space Q := quotient_t2_of_compact K hk
-  let hF := fixedStage_quotient (compactlyGenerated_of_split n τ hτ hker) K hk hg
+  let hF := schwartzBruhatInvariantSubmodule_quotient (compactlyGenerated_of_split n τ hτ hker) K hk hg
   let e := Classical.choice hF.1
   let E := hF.2.choose
   let q : X →ₜ* Q := ⟨QuotientGroup.mk' K, QuotientGroup.continuous_mk⟩
@@ -5957,7 +5959,7 @@ private theorem split_fixed_stage_lp {d : ℕ} (n : X →* ℝ≥0ˣ) (hn : Cont
   have : BorelSpace Q := ⟨rfl⟩
   have : T2Space Q := quotient_t2_of_compact K hk
   have hker : IsCompact (n.ker : Set X) := isCompact_iff_compactSpace.mpr inferInstance
-  let hF := fixedStage_quotient (compactlyGenerated_of_split n τ hτ hker) K hk hg
+  let hF := schwartzBruhatInvariantSubmodule_quotient (compactlyGenerated_of_split n τ hτ hker) K hk hg
   let e := hF.1.some
   let E := hF.2.choose
   let q : X →ₜ* Q := ⟨QuotientGroup.mk' K, QuotientGroup.continuous_mk⟩
