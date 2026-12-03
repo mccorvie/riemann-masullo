@@ -21,6 +21,7 @@ vector `v` of the covering space `ℝᵐ × ℝⁿ`.
   102 (1978), 307–330, §2 and Théorème 3.1 for a one-parameter group).
 * `exists_elementaryCover_smul_eq`: every continuous additive homomorphism from `ℝ` to the
   elementary group is `t ↦ elementaryCover (t • v) 0 0`.
+* `elementaryLieGroup_eq_zero_of_forall_nsmul`: elementary groups have no small subgroups.
 
 The first three lemmas were private in `Ch10_TraceSpectral/Sec4a_Isolated.lean`.
 -/
@@ -306,5 +307,76 @@ theorem exists_elementaryCover_smul_eq {m n r : ℕ} {D : Type} [AddCommGroup D]
     simp [elementaryCover]
 
 end OneParameter
+
+section NoSmallSubgroups
+
+/-- Elementary groups have no small subgroups: if every multiple `k • x` lies in the neighbourhood
+`{y | ‖y.1‖ < 1, ‖y.2.1 j‖ < 1/4 for all j, y.2.2 = 0}` of `0`, then `x = 0`. -/
+theorem elementaryLieGroup_eq_zero_of_forall_nsmul {m n r : ℕ} {D : Type} [AddCommGroup D]
+    (x : ElementaryLieGroup m n r D)
+    (hx : ∀ k : ℕ, ‖(k • x).1‖ < 1 ∧ (∀ j, ‖(k • x).2.1 j‖ < 1 / 4) ∧ (k • x).2.2 = 0) :
+    x = 0 := by
+  have h1 : x.1 = 0 := by
+    by_contra h
+    have hpos : 0 < ‖x.1‖ := norm_pos_iff.mpr h
+    obtain ⟨k, hk⟩ := exists_nat_gt (1 / ‖x.1‖)
+    have h := (hx k).1
+    rw [Prod.smul_fst, ← Nat.cast_smul_eq_nsmul ℝ, norm_smul, Real.norm_natCast] at h
+    rw [div_lt_iff₀ hpos] at hk
+    linarith
+  have h2 : x.2.1 = 0 := by
+    funext j
+    obtain ⟨t₀, ht₀⟩ := QuotientAddGroup.mk_surjective (x.2.1 j)
+    set t : ℝ := t₀ - round t₀ with htdef
+    have htc : ((t : ℝ) : AddCircle (1 : ℝ)) = x.2.1 j := by
+      rw [← ht₀, htdef, AddCircle.coe_sub]
+      have : ((round t₀ : ℝ) : AddCircle (1 : ℝ)) = 0 :=
+        (AddCircle.coe_eq_zero_iff (1 : ℝ)).mpr ⟨round t₀, by simp⟩
+      rw [this, sub_zero]
+    have hthalf : |t| ≤ |(1 : ℝ)| / 2 := by
+      rw [abs_one]
+      exact abs_sub_round t₀
+    have hkθ (k : ℕ) : (k • x).2.1 j = (((k * t : ℝ)) : AddCircle (1 : ℝ)) := by
+      rw [Prod.smul_snd, Prod.smul_fst, Pi.smul_apply, ← htc, ← AddCircle.coe_nsmul,
+        nsmul_eq_mul]
+    by_contra hne
+    have ht0 : t ≠ 0 := fun h ↦ hne (by rw [← htc, h, AddCircle.coe_zero]; rfl)
+    have htpos : 0 < |t| := abs_pos.mpr ht0
+    have h1' := (hx 1).2.1 j
+    rw [hkθ, Nat.cast_one, one_mul, (AddCircle.norm_coe_eq_abs_iff 1 one_ne_zero).mpr hthalf]
+      at h1'
+    set k : ℕ := ⌈1 / (4 * |t|)⌉₊ with hk
+    have hk1 : 1 / (4 * |t|) ≤ k := Nat.le_ceil _
+    have hk2 : (k : ℝ) < 1 / (4 * |t|) + 1 := Nat.ceil_lt_add_one (by positivity)
+    have hlow : 1 / 4 ≤ k * |t| := by
+      rw [div_le_iff₀ (by positivity)] at hk1
+      linarith
+    have hup : k * |t| < 1 / 2 := by
+      have h3 : (k : ℝ) * |t| < (1 / (4 * |t|) + 1) * |t| := mul_lt_mul_of_pos_right hk2 htpos
+      have h4 : (1 / (4 * |t|) + 1) * |t| = 1 / 4 + |t| := by
+        field_simp
+      linarith
+    have hkt : |(k * t : ℝ)| ≤ |(1 : ℝ)| / 2 := by
+      rw [abs_mul, Nat.abs_cast, abs_one]
+      linarith
+    have h := (hx k).2.1 j
+    rw [hkθ, (AddCircle.norm_coe_eq_abs_iff 1 one_ne_zero).mpr hkt, abs_mul, Nat.abs_cast] at h
+    linarith
+  exact Prod.ext h1 (Prod.ext h2 (by simpa using (hx 1).2.2))
+
+/-- The neighbourhood of `0` in `elementaryLieGroup_eq_zero_of_forall_nsmul` is open. -/
+theorem isOpen_elementaryLieGroup_smallBox {m n r : ℕ} {D : Type} [AddCommGroup D]
+    [TopologicalSpace D] [DiscreteTopology D] :
+    IsOpen {y : ElementaryLieGroup m n r D |
+      ‖y.1‖ < 1 ∧ (∀ j, ‖y.2.1 j‖ < 1 / 4) ∧ y.2.2 = 0} := by
+  have h₂ : IsOpen {y : ElementaryLieGroup m n r D | ∀ j, ‖y.2.1 j‖ < 1 / 4} := by
+    rw [Set.ofPred_forall]
+    exact isOpen_iInter_of_finite fun j ↦ isOpen_lt (continuous_norm.comp
+      ((continuous_apply j).comp (continuous_fst.comp continuous_snd))) continuous_const
+  have h₃ : IsOpen {y : ElementaryLieGroup m n r D | y.2.2 = 0} :=
+    (isOpen_discrete {(0 : (Fin r → ℤ) × D)}).preimage (continuous_snd.comp continuous_snd)
+  exact (isOpen_lt (continuous_norm.comp continuous_fst) continuous_const).and (h₂.and h₃)
+
+end NoSmallSubgroups
 
 end RiemannMasullo
