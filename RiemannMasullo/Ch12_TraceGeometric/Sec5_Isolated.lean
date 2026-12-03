@@ -15671,6 +15671,31 @@ private def rightAnnularHeckeCoefficient
     (χ : PontryaginDual C𝔽) (β γ : ℝ) (H : ℂ → ℂ) (z : ℂ) : ℂ :=
   -(rightAnnularMultiplicity χ β γ z : ℂ) * H z
 
+private theorem summable_rightAnnularHeckeCoefficient_norm
+    (χ : PontryaginDual C𝔽) (β γ : ℝ) (H : ℂ → ℂ) (K : ℝ)
+    (hHd : ∀ w : ℂ, β < w.re → w.re < γ → ‖H w‖ ≤ K / (1 + |w.im|) ^ 2) :
+    Summable (fun w : ℂ ↦ ‖rightAnnularHeckeCoefficient χ β γ H w‖) := by
+  let m := rightAnnularMultiplicity χ β γ
+  let a := rightAnnularHeckeCoefficient χ β γ H
+  have hm := rightAnnularMultiplicity_nonneg χ β γ
+  have hn (w : ℂ) : ‖a w‖ = m w * ‖H w‖ := by
+    change ‖-(m w : ℂ) * H w‖ = _
+    rw [norm_mul, norm_neg, Complex.norm_real, Real.norm_of_nonneg (hm w)]
+  have ha : Summable (fun w : ℂ ↦ ‖a w‖) := by
+    refine ((summable_rightAnnularMultiplicity_div_sq χ β γ).mul_left K).of_nonneg_of_le
+      (fun _ ↦ norm_nonneg _) fun w ↦ ?_
+    rw [hn]
+    rcases eq_or_lt_of_le (hm w) with hw | hw
+    · change 0 = m w at hw
+      change m w * ‖H w‖ ≤ K * (m w / (1 + |w.im|) ^ 2)
+      simp only [← hw, zero_mul, zero_div, mul_zero, le_refl]
+    · have hmem := (rightAnnularMultiplicity_pos_iff χ β γ w).mp hw
+      calc
+        m w * ‖H w‖ ≤ m w * (K / (1 + |w.im|) ^ 2) :=
+          mul_le_mul_of_nonneg_left (hHd w hmem.1.1 hmem.1.2) hw.le
+        _ = K * (m w / (1 + |w.im|) ^ 2) := by ring
+  exact ha
+
 /-- The signed upper annular sum for a completed Hecke type, with log-norm
 Mellin samples and frequencies centered at one half. -/
 def rightAnnularHeckeSeries
@@ -15678,6 +15703,100 @@ def rightAnnularHeckeSeries
   ∑' z : ℂ, -((if β < z.re ∧ z.re < γ then
     max (MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)) : ℝ) 0
     else 0 : ℝ) : ℂ) * H z * Complex.exp (z * (t : ℂ))
+
+/-- A compact positive log-window average of the demodulated Hecke annular
+sum extracts the selected divisor multiplicity. The probe has sample one at
+that site and zero samples at any other site at its ordinate. The finite-delay
+bound is the input supplied by a fixed-type zero-density estimate. -/
+theorem exists_positiveCutoffAverage_rightAnnularHecke
+    (χ : PontryaginDual C𝔽) (β γ : ℝ) (H : ℂ → ℂ) (K : ℝ)
+    (hHd : ∀ w : ℂ, β < w.re → w.re < γ → ‖H w‖ ≤ K / (1 + |w.im|) ^ 2)
+    (z : ℂ) (hzβ : β < z.re) (hzγ : z.re < γ) (hH : H z = 1)
+    (hzero : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)))
+    (hsame : ∀ w : ℂ, β < w.re → w.re < γ →
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (w + (1 / 2 : ℂ)) →
+      w.im = z.im → w ≠ z → H w = 0)
+    {L : ℝ}
+    (hL : ∀ I : Finset {w : ℂ // (β < w.re ∧ w.re < γ) ∧
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (w + (1 / 2 : ℂ)) ∧
+      w.im ≠ z.im}, ∑ w ∈ I, Real.pi / |w.val.im - z.im| ≤ L) :
+    ∃ μ : ProbabilityMeasure (Icc (0 : ℝ) L), ∀ t : ℝ, 0 ≤ t →
+      (∫ h, Complex.exp (-z * ((t + h.val : ℝ) : ℂ)) *
+        rightAnnularHeckeSeries χ β γ H (t + h.val) ∂μ.toMeasure) =
+      -(MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ (z + (1 / 2 : ℂ)) : ℂ) := by
+  classical
+  let D := MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ
+  let m := rightAnnularMultiplicity χ β γ
+  let a := rightAnnularHeckeCoefficient χ β γ H
+  let S := Function.support a
+  have ha := summable_rightAnnularHeckeCoefficient_norm χ β γ H K hHd
+  have hS : S.Countable := ha.countable_support.mono fun w hw ↦ norm_ne_zero_iff.mpr hw
+  let : Countable S := hS.to_subtype
+  have hm := rightAnnularMultiplicity_nonneg χ β γ
+  have hvis (w : S) : (β < w.val.re ∧ w.val.re < γ) ∧ 0 < D (w.val + (1 / 2 : ℂ)) := by
+    apply (rightAnnularMultiplicity_pos_iff χ β γ w.val).mp
+    have hn : m w.val ≠ 0 := fun h ↦ w.property (by
+      change -(m w.val : ℂ) * H w.val = 0
+      simp [h])
+    exact lt_of_le_of_ne (hm w.val) hn.symm
+  have htarget : a z = -(D (z + (1 / 2 : ℂ)) : ℂ) := by
+    change -(m z : ℂ) * H z = -(D (z + (1 / 2 : ℂ)) : ℂ)
+    have hM : m z = (D (z + (1 / 2 : ℂ)) : ℝ) := by
+      change (if β < z.re ∧ z.re < γ then max (D (z + (1 / 2 : ℂ)) : ℝ) 0 else 0) = _
+      have hn : 0 ≤ (D (z + (1 / 2 : ℂ)) : ℝ) := by exact_mod_cast hzero.le
+      simp only [hzβ, hzγ, and_self, ite_true, max_eq_left hn]
+    rw [hH, mul_one, hM, Complex.ofReal_intCast]
+  have hzS : z ∈ S := by
+    change a z ≠ 0
+    rw [htarget, neg_ne_zero]
+    exact_mod_cast hzero.ne'
+  let i₀ : S := ⟨z, hzS⟩
+  let p (w : S) := w.val - z
+  let c (w : S) := a w.val
+  have hp (w : S) : (p w).re ≤ γ - z.re := by
+    rw [show (p w).re = w.val.re - z.re from Complex.sub_re _ _]
+    exact sub_le_sub_right (hvis w).1.2.le _
+  have hfreq (w : S) (hw : w ≠ i₀) : (p w).im ≠ 0 := by
+    intro h
+    have hv := hvis w
+    have heq : w.val.im = z.im := sub_eq_zero.mp (by simpa only [p, Complex.sub_im] using h)
+    have hne : w.val ≠ z := fun h' ↦ hw (Subtype.ext h')
+    have hHw := hsame w.val hv.1.1 hv.1.2 hv.2 heq hne
+    exact w.property (by change -(m w.val : ℂ) * H w.val = 0; simp [hHw])
+  let T := {w : ℂ | (β < w.re ∧ w.re < γ) ∧
+    0 < D (w + (1 / 2 : ℂ)) ∧ w.im ≠ z.im}
+  let e : {w : S // w ≠ i₀} ↪ T := {
+    toFun := fun w ↦ ⟨w.val.val, (hvis w.val).1, (hvis w.val).2, fun h ↦
+      hfreq w.val w.property (by simp [p, Complex.sub_im, h])⟩
+    inj' := by
+      intro i j h
+      have hval := congrArg (fun w : T ↦ w.val) h
+      exact Subtype.ext (Subtype.ext hval) }
+  have hdelay (I : Finset {w : S // w ≠ i₀}) : ∑ w ∈ I, Real.pi / |(p w.val).im| ≤ L := by
+    have h := hL (I.map e)
+    rw [Finset.sum_map] at h
+    have he (w : {w : S // w ≠ i₀}) : (e w).val = w.val.val := rfl
+    simpa only [p, Complex.sub_im, he] using h
+  obtain ⟨μ, hμ⟩ := exists_positiveCutoffAverage_isolates_exponentialCoefficient p c i₀
+    (sub_nonneg.mpr hzγ.le) hp (sub_self z) hfreq hdelay
+    (ha.comp_injective Subtype.val_injective)
+  refine ⟨μ, fun t ht ↦ ?_⟩
+  rw [← htarget, ← show c i₀ = a z from rfl, ← hμ t ht]
+  apply integral_congr_ae
+  exact ae_of_all _ fun h ↦ by
+    let s : ℝ := t + h.val
+    change Complex.exp (-z * (s : ℂ)) * rightAnnularHeckeSeries χ β γ H s =
+      ∑' w : S, a w.val * Complex.exp ((w.val - z) * (s : ℂ))
+    rw [tsum_subtype S (fun w : ℂ ↦ a w * Complex.exp ((w - z) * (s : ℂ)))]
+    change Complex.exp (-z * (s : ℂ)) * (∑' w : ℂ, a w * Complex.exp (w * (s : ℂ))) = _
+    rw [← tsum_mul_left]
+    apply tsum_congr
+    intro w
+    by_cases hw : w ∈ S
+    · rw [Set.indicator_of_mem hw, sub_mul, sub_eq_add_neg, Complex.exp_add, neg_mul]
+      ring
+    · have han := Function.notMem_support.mp hw
+      rw [Set.indicator_of_notMem hw, han, zero_mul, mul_zero]
 
 /-- For a real probe with positive Mellin values on the real annulus and
 inverse-square height decay, the observed Abel bound excludes every visible
@@ -15700,22 +15819,7 @@ theorem re_lt_of_observedNegativeAbelAt_rightAnnularHecke
   let m := rightAnnularMultiplicity χ β γ
   let a := rightAnnularHeckeCoefficient χ β γ H
   have hm := rightAnnularMultiplicity_nonneg χ β γ
-  have hn (w : ℂ) : ‖a w‖ = m w * ‖H w‖ := by
-    change ‖-(m w : ℂ) * H w‖ = _
-    rw [norm_mul, norm_neg, Complex.norm_real, Real.norm_of_nonneg (hm w)]
-  have ha : Summable (fun w : ℂ ↦ ‖a w‖) := by
-    refine ((summable_rightAnnularMultiplicity_div_sq χ β γ).mul_left K).of_nonneg_of_le
-      (fun _ ↦ norm_nonneg _) fun w ↦ ?_
-    rw [hn]
-    rcases eq_or_lt_of_le (hm w) with hw | hw
-    · change 0 = m w at hw
-      change m w * ‖H w‖ ≤ K * (m w / (1 + |w.im|) ^ 2)
-      simp only [← hw, zero_mul, zero_div, mul_zero, le_refl]
-    · have hmem := (rightAnnularMultiplicity_pos_iff χ β γ w).mp hw
-      calc
-        m w * ‖H w‖ ≤ m w * (K / (1 + |w.im|) ^ 2) :=
-          mul_le_mul_of_nonneg_left (hHd w hmem.1.1 hmem.1.2) hw.le
-        _ = K * (m w / (1 + |w.im|) ^ 2) := by ring
+  have ha := summable_rightAnnularHeckeCoefficient_norm χ β γ H K hHd
   have hσ (w : ℂ) (hw : a w ≠ 0) : w.re ≤ γ := by
     have hm' : m w ≠ 0 := by
       intro h
