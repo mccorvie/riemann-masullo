@@ -4993,13 +4993,13 @@ private theorem sLocalTraceLift_globalTestDescent
   obtain ⟨a, g, hc, hq⟩ := hrep c
   rw [hq, hJ, hc, hOutside]
 
-/-- A norm-compatible surjection pushes global class Haar measure to S-local
-quotient Haar measure with the ratio of the two norm-one masses. The norm interval from one to
-exp(1) has radial mass one and determines the Haar scalar. -/
-private theorem sLocalTrace_map_classMeasure (q : C𝔽 →ₜ* Jₛ) (hq : Surjective q)
+/-- A norm-compatible surjection pushes the global class Haar measure to a positive multiple
+of the S-local quotient Haar measure. The same factor relates the two norm-one masses. -/
+theorem map_globalToSemilocalMeasure (q : C𝔽 →ₜ* Jₛ) (hq : Surjective q)
     (hn : ∀ x, sIdeleQuotientNorm F S (q x) = ideleClassNorm F x) :
-    (sLocalNormOneQuotientMeasure F S univ) • (ideleClassTamagawaMeasure F).map q =
-      (normOneIdeleClassTamagawaMeasure F univ) • μJ := by
+    ∃ c : ℝ≥0, c ≠ 0 ∧ (ideleClassTamagawaMeasure F).map q = (c : ℝ≥0∞) • μJ ∧
+      normOneIdeleClassTamagawaMeasure F univ =
+        (c : ℝ≥0∞) * sLocalNormOneQuotientMeasure F S univ := by
   let : BorelSpace C𝔽 := ⟨rfl⟩
   let : BorelSpace Jₛ := ⟨rfl⟩
   let : BorelSpace (sIdeleQuotientNorm F S).ker := ⟨rfl⟩
@@ -5079,8 +5079,18 @@ private theorem sLocalTrace_map_classMeasure (q : C𝔽 →ₜ* Jₛ) (hq : Surj
   have hmass := congrArg (fun m' : Measure ℝ≥0ˣ ↦ m' T) hrad
   have hratio : ν univ = (k : ℝ≥0∞) * η univ := by
     simpa only [smul_apply, ENNReal.smul_def, smul_eq_mul, hT, mul_one] using hmass
-  change (η univ) • (μ.map q) = (ν univ) • μJ
-  rw [hk, hratio, ENNReal.smul_def, smul_smul, mul_comm (η univ)]
+  exact ⟨k, (Measure.haarScalarFactor_pos_of_isHaarMeasure (μ.map q) μJ).ne',
+    by simpa only [ENNReal.smul_def] using hk, hratio⟩
+
+/-- A norm-compatible surjection pushes global class Haar measure to S-local
+quotient Haar measure with the ratio of the two norm-one masses. The norm interval from one to
+exp(1) has radial mass one and determines the Haar scalar. -/
+private theorem sLocalTrace_map_classMeasure (q : C𝔽 →ₜ* Jₛ) (hq : Surjective q)
+    (hn : ∀ x, sIdeleQuotientNorm F S (q x) = ideleClassNorm F x) :
+    (sLocalNormOneQuotientMeasure F S univ) • (ideleClassTamagawaMeasure F).map q =
+      (normOneIdeleClassTamagawaMeasure F univ) • μJ := by
+  obtain ⟨c, _, hmap, hmass⟩ := map_globalToSemilocalMeasure q hq hn
+  rw [hmap, hmass, smul_smul, mul_comm (sLocalNormOneQuotientMeasure F S univ)]
 
 /-- Paper: (12.4.1.4), p. 515. After normalization by the respective norm-one volumes,
 the Mellin moments of a compact S-local lift agree with those of its global test.
