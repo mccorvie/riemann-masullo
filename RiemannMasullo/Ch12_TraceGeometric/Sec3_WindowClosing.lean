@@ -95,6 +95,12 @@ one, write the mechanism as a predicate on `𝒲` (R1) and check the hypotheses 
 under each requirement. If the hypotheses of one of them hold, the mechanism carries no step, or
 its step is positivity at the next window.
 
+Positivity here is `WinPos`, coercivity with a positive constant on each window. For `ζ` that is
+what the Riemann hypothesis gives at every window (Zhu, arXiv:2608.24827, Prop. 2.3). For a curve
+over a finite field the window forms have finite rank, so on large windows positivity can only
+mean a bottom of `0`, and the conductor has to be fixed exactly. Weil's proof does that through
+the integer `2 − 2g`. `Sec3_WindowClosingCalibration.lean` runs the test on that proof.
+
 1. It sees the conductor, that is, it is not c-blind. Tests: `closing_A`,
    `closing_A_used_content`, `no_blind_continuation`. The closure lemmas `cblind_forall`,
    `cblind_exists`, `cblind_not` and `cblind_imp` show that combining blind statements does not
@@ -106,11 +112,12 @@ its step is positivity at the next window.
    `residue_threshold`. By the last one, the statements must fix `𝒲` on the new near-null
    direction of `ζ` to relative accuracy `λ₁(X')/λ₁(X)`.
 3. It uses the Euler product and the functional equation together. Test:
-   `semantic_obstruction_iff`. A mechanism whose model class contains a datum other than `ζ` that
-   fails positivity carries no step. Only rigidity excludes every such datum, and rigidity
-   (Hamburger 1921) needs the Dirichlet series and the functional equation together. With the
-   functional equation alone, data of Davenport–Heilbronn type remain. With the Euler product
-   alone, data of Beurling type remain. This last part is a reading, not Lean.
+   `semantic_obstruction_iff`. A mechanism whose model class contains a datum that is positive on
+   every window up to `X` and not at `X'` carries no step `X → X'`. Over `ℚ` only rigidity
+   excludes every such datum, and rigidity (Hamburger 1921) needs the Dirichlet series and the
+   functional equation together. With the functional equation alone, data of
+   Davenport–Heilbronn type remain. With the Euler product alone, data of Beurling type remain.
+   This last part is a reading, not Lean.
 4. Pinning `𝒲` is not enough. Tests: `step_family_iff`, `exists_step_failure_before`,
    `conditional_step_fails_iff`, `closing_A_used_content`, `pinning_exact_iff` and
    `closing_B_pinned`. A statement that pins `𝒲` on the larger window turns the step into
