@@ -5522,6 +5522,65 @@ theorem eLpNorm_finset_causal_shift_Iic_le {ι : Type*}
   rw [eLpNorm_comp_measurePreserving (hf.mono_measure hμ) hrestrict]
   exact eLpNorm_mono_measure _ hμ
 
+/-- The finite Euler lattice Blaschke factors split into the boundary phase
+and the negative translation by the sum of their log norms. This is the
+translation between the printed and local cutoffs in the comparison on p. 520. -/
+theorem prod_eulerBlaschke_eq_shiftedPhase {ι : Type*} (s : Finset ι)
+    (a : ι → ℂ) (delay : ι → ℝ) (z : ℂ) :
+    (∏ i ∈ s, (Complex.exp (-z * (delay i : ℂ)) - star (a i)) /
+      (1 - a i * Complex.exp (-z * (delay i : ℂ)))) =
+    Complex.exp (-z * ((∑ i ∈ s, delay i : ℝ) : ℂ)) *
+      ∏ i ∈ s, (1 - star (a i) * Complex.exp (z * (delay i : ℂ))) /
+        (1 - a i * Complex.exp (-z * (delay i : ℂ))) := by
+  classical
+  rw [Complex.ofReal_sum, Finset.mul_sum, Complex.exp_sum, ← Finset.prod_mul_distrib]
+  apply Finset.prod_congr rfl
+  intro i _
+  rw [← mul_div_assoc, mul_sub, mul_one]
+  have h : Complex.exp (-z * (delay i : ℂ)) *
+      (star (a i) * Complex.exp (z * (delay i : ℂ))) = star (a i) := by
+    rw [mul_left_comm, ← Complex.exp_add, neg_mul, neg_add_cancel, Complex.exp_zero, mul_one]
+  rw [h]
+
+/-- A right receiver separated from an upper-supported input only sees shifts
+large enough to cross the separation. Their exponential moment bounds the
+received norm in the finite cutoff comparison on pp. 519–520. -/
+theorem eLpNorm_finset_shift_Ici_le_of_support_Iic {ι : Type*}
+    (μ : Measure ℝ) [μ.IsAddHaarMeasure] (s : Finset ι)
+    (c : ι → ℂ) (delay : ι → ℝ) (A B η : ℝ) (hη : 0 ≤ η)
+    {p : ℝ≥0∞} (hp : 1 ≤ p) (f : ℝ → ℂ)
+    (hf : AEStronglyMeasurable f μ) (hs : ∀ t, A < t → f t = 0) :
+    eLpNorm (∑ i ∈ s, c i • (f ∘ fun x ↦ x - delay i)) p (μ.restrict (Ici B)) ≤
+      (ENNReal.ofReal (Real.exp (-η * (B - A))) *
+        ∑ i ∈ s, ‖c i‖ₑ * ENNReal.ofReal (Real.exp (η * delay i))) * eLpNorm f p μ := by
+  refine (eLpNorm_sum_le hp).trans ?_
+  rw [Finset.mul_sum, Finset.sum_mul]
+  refine Finset.sum_le_sum fun i _ ↦ ?_
+  by_cases hi : B - A ≤ delay i
+  · have hshift : MeasurePreserving (fun x : ℝ ↦ x - delay i) μ μ := by
+      simpa [sub_eq_add_neg] using measurePreserving_add_right μ (-delay i)
+    rw [eLpNorm_const_smul]
+    have hreceive : eLpNorm (f ∘ fun x : ℝ ↦ x - delay i) p (μ.restrict (Ici B)) ≤
+        eLpNorm f p μ :=
+      (eLpNorm_mono_measure _ Measure.restrict_le_self).trans
+        (eLpNorm_comp_measurePreserving hf hshift).le
+    have hexp : 1 ≤ ENNReal.ofReal (Real.exp (-η * (B - A))) *
+        ENNReal.ofReal (Real.exp (η * delay i)) := by
+      rw [← ENNReal.ofReal_mul (Real.exp_nonneg _), ← Real.exp_add, ← ENNReal.ofReal_one]
+      exact ENNReal.ofReal_le_ofReal (Real.one_le_exp_iff.mpr (by nlinarith [mul_nonneg hη (sub_nonneg.mpr hi)]))
+    calc
+      _ ≤ ‖c i‖ₑ * eLpNorm f p μ := mul_le_mul' le_rfl hreceive
+      _ = (‖c i‖ₑ * 1) * eLpNorm f p μ := by simp
+      _ ≤ _ := by
+        rw [mul_left_comm (ENNReal.ofReal (Real.exp (-η * (B - A))))]
+        exact mul_le_mul' (mul_le_mul' le_rfl hexp) le_rfl
+  · have hz : (c i • (f ∘ fun x : ℝ ↦ x - delay i)) =ᵐ[μ.restrict (Ici B)] 0 :=
+      ae_restrict_of_forall_mem measurableSet_Ici (fun t ht ↦ by
+        have hBt : B ≤ t := ht
+        simp [Pi.smul_apply, hs _ (by linarith : A < t - delay i)])
+    rw [eLpNorm_congr_ae hz, eLpNorm_zero]
+    exact zero_le
+
 /-- The exponentially weighted product of two causally shifted profiles on a left half-line
 is bounded by the unshifted weighted square. Each delay supplies its own half-power of the
 exponential weight, as in the coprime-pair comparison on pp. 519–520. -/
