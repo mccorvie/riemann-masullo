@@ -9584,4 +9584,154 @@ theorem spectralStripJet_norm_le_of_order_le (χ : PontryaginDual C₁ → Pontr
   exact (pow_le_pow_iff_left₀ (norm_nonneg _)
     (mul_nonneg (Real.sqrt_nonneg _) (norm_nonneg _)) two_ne_zero).mp hfinal
 
+section RelativeJetDensity
+
+open scoped BigOperators Classical
+
+local notation "half" => (1 / 2 : ℝ)
+local notation "hH" => (show 0 ≤ half by norm_num)
+local notation "W" => CompactIntervalSobolev μ𝔽 logNorm (-half) half 0
+local notation "V" => CompactIntervalSobolev volume id (-half) half 0
+local notation "J(" χ ")" => SpectralStripJetIndex (F := F) χ half half 0
+local notation "Basepoints" => PontryaginDual C₁ → PontryaginDual C𝔽
+local notation "U(" χ ", " j ")" => (spectralStripJet_memLp (F := F) χ hH (le_refl 0) j).toLp
+  (spectralZeroJet (χ (j).val.1) (j).val.2.1 (j).val.2.2.1 (j).val.2.2.2)
+local notation "zj(" j ")" => (((j).val.2.1 : ℂ) + ((j).val.2.2.1 : ℂ) * Complex.I)
+local notation "dj(" j ")" => (j).val.2.2.2
+
+/-- On one compact character component, strongly convergent strip cutoffs truncate the
+jet support while preserving every vanishing block at or above the specified offset. -/
+private theorem relative_radial_cutoffs (χ : Basepoints) (hχ : IsSpectralBasepointChoice χ)
+    (ω : PontryaginDual C₁) (rate : ℝ) (Λ : J(χ) → W →L[ℂ] ℂ)
+    (hΛ : ∀ j y, Λ j y = spectralSobolevPairing y U(χ, j))
+    (L : V →L[ℂ] W) (hL : ∀ f, (L f : C𝔽 → ℂ) =ᵐ[μ𝔽] fun x ↦ (χ ω x : ℂ)⁻¹ * f (logNorm x))
+    (f : V) (hf : ∀ j : J(χ), rate ≤ j.val.2.1 → j.val.1 = ω → Λ j (L f) = 0) :
+    L f ∈ closure {y : W | (support (fun j : J(χ) ↦ Λ j y)).Finite ∧
+      ∀ j : J(χ), rate ≤ j.val.2.1 → Λ j y = 0} := by
+  let I := {r : ℝ | |r| < half + 1}
+  have hopen : IsOpen I := isOpen_lt continuous_abs continuous_const
+  have hI : I = Ioo (-(half+1)) (half+1) := by
+    ext x
+    change |x| < half + 1 ↔ -(half+1) < x ∧ x < half+1
+    exact abs_lt
+  have hi : OrdConnected I := hI ▸ ordConnected_Ioo
+  have hsub : Icc (-half) half ⊆ I := fun _ hr ↦ (abs_le.mpr hr).trans_lt (by norm_num)
+  have hzero : 0 ∈ I := by norm_num [I]
+  obtain ⟨B, hb, hc, hl, hcut⟩ := exists_spectralStripJet_tail_multipliers χ ω half half 0 hH
+  obtain ⟨e, A, _, _, hd, he, _, ht, hA⟩ := StripMultiplier.exists_sobolev_mellin_multiplier_family
+    (I := I) (α := half) (s := 0) (β := 1) hopen hi hzero hH (le_refl 0) (by norm_num)
+    (by norm_num [I]) (by norm_num [I]) hsub atTop B hb hc hl
+  let ν := canonicalModulatedHaar m𝔽 hm𝔽
+  let : ν.IsHaarMeasure := (existsUnique_canonicalModulatedHaar m𝔽 hm𝔽).exists.choose_spec.1
+  let c := ((Measure.haarScalarFactor μ𝔽 ν : ℝ) : ℂ)
+  let H (p : PositiveRealExponentialDecay I) := mellin (fun t ↦ p.val (Real.log t))
+  have hpair (p : PositiveRealExponentialDecay I) (j : J(χ)) :
+      Λ j (L (e p)) = if j.val.1 = ω then c * iteratedDeriv dj(j) (H p) zj(j) else 0 := by
+    rw [hΛ]
+    apply stripTail_profile_pairing χ hχ ω hH (le_refl 0) hopen hsub ν (sobolev_log_preserving m𝔽 hm𝔽 hms𝔽)
+    refine (hL _).trans ((Measure.absolutelyContinuous_isHaarMeasure μ𝔽 ν).ae_eq ?_)
+    filter_upwards [(sobolev_log_preserving m𝔽 hm𝔽 hms𝔽).quasiMeasurePreserving.ae_eq_comp (he p)] with x hx
+    exact congrArg ((χ ω x : ℂ)⁻¹ * ·) hx
+  let lower (j : J(χ)) (i : ℕ) : J(χ) :=
+    ⟨(j.val.1, j.val.2.1, j.val.2.2.1, dj(j) - i), (Nat.sub_le _ _).trans_lt j.property⟩
+  have htri (n : ℕ) (j : J(χ)) (x : V) : Λ j (L (A n x)) =
+      ∑ i ∈ Finset.range (dj(j)+1), ((dj(j).choose i : ℂ) * iteratedDeriv i (B n) zj(j)) * Λ (lower j i) (L x) := by
+    refine hd.induction_on x ?_ ?_
+    · exact isClosed_eq (((Λ j).continuous.comp L.continuous).comp (A n).continuous)
+        (continuous_finsetSum _ fun i _ ↦ continuous_const.mul ((Λ _).continuous.comp L.continuous))
+    intro p
+    obtain ⟨q, hq, hpq⟩ := hA p n
+    rw [hq, hpair]
+    simp_rw [hpair]
+    by_cases hω : j.val.1 = ω
+    · simp only [lower, hω, ite_true]
+      have hz : zj(j).re ∈ I := by simpa using hsub (j.mem_strip_order_pos hH).1
+      have hn := (hopen.preimage Complex.continuous_re).mem_nhds hz
+      have heq : H q =ᶠ[𝓝 zj(j)] B n * H p := by
+        filter_upwards [hn] with z hz using hpq z hz
+      let M := positiveRealFourierMellin I hopen hi ⟨0, hzero⟩
+      have hm : H p =ᶠ[𝓝 zj(j)] (M p).val := by
+        filter_upwards [hn] with z hz using (positiveRealFourierMellin_apply I hopen hi _ p z hz).symm
+      have hpan : AnalyticAt ℂ (H p) zj(j) := ((M p).property.2.1.analyticAt hn).congr hm.symm
+      rw [heq.iteratedDeriv_eq, iteratedDeriv_mul ((hb n).analyticAt hn).contDiffAt hpan.contDiffAt, Finset.mul_sum]
+      exact Finset.sum_congr rfl fun _ _ ↦ by ring
+    · simp [lower, hω]
+  apply mem_closure_of_tendsto ((L.continuous.tendsto _).comp (ht f))
+  refine .of_forall fun n ↦ ?_
+  obtain ⟨S, hS⟩ := hcut n
+  have hvan (j : J(χ)) (hω : j.val.1 ≠ ω) (x : V) : Λ j (L x) = 0 := by
+    refine hd.induction_on x ?_ ?_
+    · exact isClosed_eq ((Λ j).continuous.comp L.continuous) continuous_const
+    intro p
+    simp [hpair, hω]
+  constructor
+  · apply S.finite_toSet.subset
+    intro j hj
+    by_contra hjs
+    apply hj
+    by_cases hω : j.val.1 = ω
+    · change Λ j (L (A n f)) = 0
+      rw [htri]
+      apply Finset.sum_eq_zero
+      intro i hi
+      have hz : zj(j).re ∈ I := by simpa using hsub (j.mem_strip_order_pos hH).1
+      have had := (hb n).analyticAt ((hopen.preimage Complex.continuous_re).mem_nhds hz)
+      rw [(natCast_le_analyticOrderAt_iff_iteratedDeriv_eq_zero had).mp (hS j hjs hω) i (Finset.mem_range.mp hi), mul_zero, zero_mul]
+    · exact hvan _ hω _
+  · intro j hj
+    by_cases hω : j.val.1 = ω
+    · change Λ j (L (A n f)) = 0
+      rw [htri]
+      exact Finset.sum_eq_zero fun i _ ↦ by rw [hf (lower j i) hj hω, mul_zero]
+    · exact hvan _ hω _
+
+/-- Finite jet support below a prescribed real offset is relatively dense in the
+common kernel of all the admitted derivative blocks at or above that offset. -/
+theorem spectralStripJet_mem_closure_finite_good_support (χ : Basepoints) (hχ : IsSpectralBasepointChoice χ)
+    (rate : ℝ) (y : W)
+    (hy : ∀ j : J(χ), rate ≤ j.val.2.1 → spectralSobolevPairing y U(χ, j) = 0) :
+    y ∈ closure {z : W | (support (fun j : J(χ) ↦ spectralSobolevPairing z U(χ, j))).Finite ∧
+      ∀ j : J(χ), rate ≤ j.val.2.1 → spectralSobolevPairing z U(χ, j) = 0} := by
+  let : CompactSpace C₁ := (ideleClassGroup_finiteness F).2.1
+  let κ : Measure C₁ := Measure.haar
+  let : κ.IsHaarMeasure := inferInstanceAs (Measure.haar (G := C₁)).IsHaarMeasure
+  let τ := (hardySobolevTranslation μ𝔽 m𝔽 (-half) half 0 (neg_le_self hH) (le_refl 0)).comp
+    (ideleClassNorm F).ker.subtype
+  have hτ : Continuous (fun p : C₁ × W ↦ τ p.1 p.2) :=
+    (exists_hardySobolevTranslation μ𝔽 m𝔽 (-half) half 0 (neg_le_self hH) (le_refl 0)).choose_spec.2.comp
+      ((continuous_subtype_val.comp continuous_fst).prodMk continuous_snd)
+  let Bad := {j : J(χ) // rate ≤ j.val.2.1}
+  choose L hclosed hrep using fun ξ : PontryaginDual C₁ ↦ stripAngular_closed_radial (χ ξ) half 0
+  let R (ξ : PontryaginDual C₁) := (L ξ).toLinearMap.range
+  choose Λ hΛ hΛg using fun j : J(χ) ↦ stripAngular_jet_normOne_dual χ hχ hH (le_refl 0) j
+  obtain ⟨S, hS⟩ := exists_submodule_finite_moment_support (fun j : J(χ) ↦ (Λ j).toLinearMap)
+  let N := S ⊓ ⨅ j : Bad, (Λ j.val).ker
+  have hN : (N : Set W) = {z : W | (support (fun j ↦ Λ j z)).Finite ∧
+      ∀ j : J(χ), rate ≤ j.val.2.1 → Λ j z = 0} := by
+    ext x
+    change (x ∈ S ∧ x ∈ ⨅ j : Bad, (Λ j.val).ker) ↔ _
+    rw [show x ∈ S ↔ (support (fun j ↦ Λ j x)).Finite from (Set.ext_iff.mp hS x), Submodule.mem_iInf]
+    exact and_congr_right fun _ ↦ ⟨fun h j hj ↦ h ⟨j, hj⟩, fun h j ↦ h _ j.property⟩
+  simp_rw [← hΛ]
+  rw [← hN]
+  change y ∈ N.topologicalClosure
+  apply stripAngular_compact_assembly κ τ hτ R hclosed _ _ (fun j : Bad ↦ j.val.val.1)
+    (fun j : Bad ↦ Λ j.val) (fun j ↦ hΛg j.val) N.topologicalClosure N.isClosed_topologicalClosure
+    _ y (fun j ↦ (hΛ j.val _).trans (hy j.val j.property))
+  · rintro ξ _ ⟨f,rfl⟩ g
+    change hardySobolevTranslation μ𝔽 m𝔽 (-half) half 0 (neg_le_self hH) (le_refl 0) g.val _ = _
+    exact (stripAngular_radial_eigen (χ ξ) hH (le_refl 0) f _ (hrep ξ f) g).trans
+      (congrArg (fun z : Circle ↦ (z : ℂ) • L ξ f) (DFunLike.congr_fun (hχ ξ) g))
+  · intro M hM hRM
+    apply stripTail_angular_total χ hχ hH (le_refl 0) M hM
+    intro ξ f z hz
+    have h : L ξ f = z := Lp.ext ((withDensity_absolutelyContinuous μ𝔽 _).ae_eq ((hrep ξ f).trans hz.symm))
+    exact h ▸ hRM ξ (LinearMap.mem_range_self _ _)
+  · rintro ξ _ ⟨f, rfl⟩ hf
+    change L ξ f ∈ closure (N : Set W)
+    rw [hN]
+    exact relative_radial_cutoffs χ hχ ξ rate Λ hΛ (L ξ) (hrep ξ) f fun j hj he ↦ hf ⟨j,hj⟩ he
+
+end RelativeJetDensity
+
 end RiemannMasullo
