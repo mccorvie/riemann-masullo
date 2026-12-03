@@ -2,6 +2,7 @@ module
 
 public import RiemannMasullo.AppD_SchwartzBruhat.Sec1a
 import RiemannMasullo.ForMathlib.Analysis.Distribution.DixmierMalliavin
+import RiemannMasullo.ForMathlib.Topology.Covering.AddCircle
 import Mathlib.Topology.Instances.AddCircle.Defs
 
 /-!
@@ -18,8 +19,10 @@ vector `v` of the covering space `ℝᵐ × ℝⁿ`.
 * `elementaryLieGroup_direction_factorization`: every compactly supported elementary Schwartz
   function is a finite sum of functions `φ ⋆ᵥ h₁` (J. Dixmier, P. Malliavin, Bull. Sci. Math. (2)
   102 (1978), 307–330, §2 and Théorème 3.1 for a one-parameter group).
+* `exists_elementaryCover_smul_eq`: every continuous additive homomorphism from `ℝ` to the
+  elementary group is `t ↦ elementaryCover (t • v) 0 0`.
 
-These lemmas were private in `Ch10_TraceSpectral/Sec4a_Isolated.lean`.
+The first three lemmas were private in `Ch10_TraceSpectral/Sec4a_Isolated.lean`.
 -/
 
 @[expose] public noncomputable section
@@ -274,5 +277,34 @@ theorem elementaryLieGroup_direction_factorization {m n r : ℕ} {D : Type}
     (AddSubmonoid.subset_closure ⟨ψ, hd d, hψ, hψc, hfc d, rfl⟩)
 
 end ElementaryDirection
+
+section OneParameter
+
+/-- A continuous additive homomorphism `ρ` from the real line to the elementary group
+`ℝᵐ × (ℝ/ℤ)ⁿ × ℤʳ × D` runs along a line of the covering space: `ρ t = elementaryCover (t • v) 0 0`
+for a vector `v` of `ℝᵐ × ℝⁿ`. The discrete coordinates of `ρ` vanish because the line is
+connected, and each torus coordinate lifts to a real multiple (`exists_addCircle_coe_mul_eq`). -/
+theorem exists_elementaryCover_smul_eq {m n r : ℕ} {D : Type} [AddCommGroup D]
+    [TopologicalSpace D] [DiscreteTopology D] (ρ : ℝ →+ ElementaryLieGroup m n r D)
+    (hρ : Continuous ρ) :
+    ∃ v : EuclideanSpace ℝ (Fin m) × EuclideanSpace ℝ (Fin n),
+      ∀ t : ℝ, ρ t = elementaryCover (t • v) 0 0 := by
+  let ρ₁ : ℝ →+ EuclideanSpace ℝ (Fin m) := (AddMonoidHom.fst _ _).comp ρ
+  have hρ₁ : Continuous ρ₁ := continuous_fst.comp hρ
+  have hθ (j : Fin n) : ∃ c : ℝ, ∀ t : ℝ, ((t * c : ℝ) : AddCircle (1 : ℝ)) = (ρ t).2.1 j :=
+    exists_addCircle_coe_mul_eq ((Pi.evalAddMonoidHom _ j).comp
+      ((AddMonoidHom.fst _ _).comp ((AddMonoidHom.snd _ _).comp ρ)))
+      ((continuous_apply j).comp (continuous_fst.comp (continuous_snd.comp hρ)))
+  choose c hc using hθ
+  have hd (t : ℝ) : (ρ t).2.2 = 0 := by
+    have h := (continuous_snd.comp (continuous_snd.comp hρ)).isConst_of_preconnectedSpace t 0
+    simpa using h
+  refine ⟨(ρ₁ 1, WithLp.toLp 2 c), fun t ↦ Prod.ext ?_ (Prod.ext (funext fun j ↦ ?_) (hd t))⟩
+  · change ρ₁ t = t • ρ₁ 1
+    simpa using map_real_smul ρ₁ hρ₁ t 1
+  · refine (hc j t).symm.trans ?_
+    simp [elementaryCover]
+
+end OneParameter
 
 end RiemannMasullo
