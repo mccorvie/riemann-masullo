@@ -1,5 +1,6 @@
 module
 
+public import RiemannMasullo.Ch04_PeriodicSchauderBases.Sec2
 public import RiemannMasullo.Ch07_SchauderBasesZeta.Sec1a
 
 import Mathlib.Analysis.PSeries
@@ -1167,5 +1168,171 @@ theorem rapidDecay_div_summable_iff_polyLowerBound (D : ℤ → ℂ) :
         _ = (C / c) * ((1 + |(m : ℝ)|) ^ 2)⁻¹ := by
             rw [pow_add]
             field_simp [hc.ne', hbase.ne']
+
+end RiemannMasullo.Isolated
+
+/-! ## Periodic distributions on a pole lattice -/
+
+namespace RiemannMasullo.Isolated
+
+section PeriodicDistributions
+
+local notation "CircleTests" => ElementarySchwartz 0 1 0 (PUnit : Type)
+local notation "freq" => Equiv.intEquivNat.symm
+
+private theorem cyclicMode_coordinates
+    (e : CircleTests ≃L[ℂ] RapidDecaySequence 1)
+    (he : ∀ f n, e f (latticeIndex n) = cyclicFourierCoeff (freq n) f) (n i : ℕ) :
+    e (cyclicExponential (freq n)) (latticeIndex i) = if i = n then 1 else 0 := by
+  rw [he, cyclicFourierCoeff_exponential]
+  by_cases h : i = n
+  · subst i
+    simp
+  · rw [ite_eq_right (Equiv.intEquivNat.symm.injective.ne h), ite_eq_right h]
+
+private theorem cyclicMode_rapidSeminorm
+    (e : CircleTests ≃L[ℂ] RapidDecaySequence 1)
+    (he : ∀ f n, e f (latticeIndex n) = cyclicFourierCoeff (freq n) f) (n k : ℕ) :
+    rapidDecaySequenceSeminorm k (e (cyclicExponential (freq n))) = latticeWeight n ^ k := by
+  rw [rapidDecaySequenceSeminorm_rankOne_eq, tsum_eq_single n]
+  · rw [cyclicMode_coordinates e he n n, ite_eq_left rfl, norm_one, mul_one]
+  · intro j hj
+    rw [cyclicMode_coordinates e he n j, ite_eq_right hj, norm_zero, mul_zero]
+
+/-- A sequence is the sequence of values of a periodic distribution on the circle monomials
+exactly when it grows at most polynomially. Here a periodic distribution is a continuous linear
+functional on the circle Schwartz space. The signs in Fourier coefficient conventions only
+reindex the sequence by negation. -/
+theorem cyclicDistribution_coefficients_iff_polynomialGrowth (c : ℤ → ℂ) :
+    (∃ L : CircleTests →L[ℂ] ℂ, ∀ m, L (cyclicExponential m) = c m) ↔
+    ∃ (d : ℕ) (C : ℝ), 0 ≤ C ∧ ∀ m : ℤ, ‖c m‖ ≤ C * (1 + |(m : ℝ)|) ^ d := by
+  obtain ⟨e, he⟩ := cyclicSchwartz_fourierEquiv_rapidDecay
+  let R := RapidDecaySequence 1
+  constructor
+  · rintro ⟨L, hL⟩
+    let J : R →L[ℂ] ℂ := L.comp e.symm.toContinuousLinearMap
+    let q := (normSeminorm ℂ ℂ).comp J.toLinearMap
+    obtain ⟨s, K, _, hK⟩ := Seminorm.bound_of_continuous rapidDecaySequence_withSeminorms q
+      (show Continuous (fun x ↦ ‖J x‖) from J.continuous.norm)
+    refine ⟨s.sup id, K, K.coe_nonneg, fun m ↦ ?_⟩
+    obtain ⟨n, rfl⟩ := Equiv.intEquivNat.symm.surjective m
+    let φ := e (cyclicExponential (freq n))
+    have hJ : J φ = c (freq n) := by
+      change L (e.symm (e (cyclicExponential (freq n)))) = _
+      rw [e.symm_apply_apply, hL]
+    have hb := hK φ
+    change ‖J φ‖ ≤ (K : ℝ) * (s.sup rapidDecaySequenceSeminorm) φ at hb
+    rw [hJ] at hb
+    apply hb.trans
+    apply mul_le_mul_of_nonneg_left _ K.coe_nonneg
+    apply Seminorm.finset_sup_apply_le (pow_nonneg
+      (zero_le_one.trans (latticeWeight_bounds n).1) _)
+    intro k hk
+    rw [show rapidDecaySequenceSeminorm k φ = latticeWeight n ^ k from
+      cyclicMode_rapidSeminorm e he n k]
+    exact pow_le_pow_right₀ (latticeWeight_bounds n).1 (Finset.le_sup (f := id) hk)
+  · rintro ⟨d, C, hC, hc⟩
+    let t (a : R) (n : ℕ) := a (latticeIndex n) * c (freq n)
+    have h_weight (a : R) := (rapidSequence_mem_iff a.val).mp a.property d
+    have hb (a : R) (n : ℕ) : ‖t a n‖ ≤ C * (latticeWeight n ^ d * ‖a (latticeIndex n)‖) := by
+      change ‖a (latticeIndex n) * c (freq n)‖ ≤ _
+      rw [norm_mul]
+      calc
+        _ ≤ ‖a (latticeIndex n)‖ * (C * latticeWeight n ^ d) :=
+          mul_le_mul_of_nonneg_left (hc (freq n)) (norm_nonneg _)
+        _ = _ := by ring
+    have ht (a : R) : Summable (t a) :=
+      Summable.of_norm_bounded ((h_weight a).mul_left C) (hb a)
+    let J : R →ₗ[ℂ] ℂ :=
+      { toFun := fun a ↦ ∑' n, t a n
+        map_add' := fun a b ↦ by
+          change (∑' n, (a (latticeIndex n) + b (latticeIndex n)) * c (freq n)) = _
+          simp only [add_mul]
+          exact (ht a).tsum_add (ht b)
+        map_smul' := fun z a ↦ by
+          change (∑' n, (z * a (latticeIndex n)) * c (freq n)) = z * ∑' n, t a n
+          simpa only [t, mul_assoc] using (tsum_mul_left (a := z) (f := t a)) }
+    have hJ (a : R) : ‖J a‖ ≤ C * rapidDecaySequenceSeminorm d a := by
+      calc
+        ‖J a‖ ≤ ∑' n, ‖t a n‖ := norm_tsum_le_tsum_norm (ht a).norm
+        _ ≤ ∑' n, C * (latticeWeight n ^ d * ‖a (latticeIndex n)‖) :=
+          (ht a).norm.tsum_le_tsum (hb a) ((h_weight a).mul_left C)
+        _ = _ := by rw [tsum_mul_left, rapidDecaySequenceSeminorm_rankOne_eq]
+    let Jc : R →L[ℂ] ℂ := ⟨J, WithSeminorms.continuous_normedSpace_rng ℂ
+      rapidDecaySequence_withSeminorms J ⟨{d}, ⟨C, hC⟩, fun a ↦ by
+        change ‖J a‖ ≤ C * (Finset.sup {d} rapidDecaySequenceSeminorm) a
+        exact (hJ a).trans (mul_le_mul_of_nonneg_left
+          ((Finset.le_sup (f := rapidDecaySequenceSeminorm (r := 1))
+            (Finset.mem_singleton_self d)) a) hC)⟩⟩
+    refine ⟨Jc.comp e.toContinuousLinearMap, fun m ↦ ?_⟩
+    obtain ⟨n, rfl⟩ := Equiv.intEquivNat.symm.surjective m
+    change (∑' k, t (e (cyclicExponential (freq n))) k) = c (freq n)
+    rw [tsum_eq_single n]
+    · change e (cyclicExponential (freq n)) (latticeIndex n) * c (freq n) = _
+      rw [cyclicMode_coordinates e he n n, ite_eq_left rfl, one_mul]
+    · intro k hk
+      change e (cyclicExponential (freq n)) (latticeIndex k) * c (freq k) = _
+      rw [cyclicMode_coordinates e he n k, ite_eq_right hk, zero_mul]
+
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323, and the per-prime expansion (8.4.0.2), p. 389.
+At a single pole lattice, replacing summability by polynomial growth of the quotients for every
+rapidly decreasing numerator still requires an inverse-polynomial bound on the nonzero
+small denominators. Reconstruction: This is the scalar lattice criterion, independently of
+how the numerator is sampled from a test or the pole contributions are assigned. -/
+theorem rapidDecay_div_polynomialGrowth_iff_polyLowerBound (D : ℤ → ℂ) :
+    (∀ b : ℤ → ℂ, (∀ k : ℕ, ∃ C : ℝ, ∀ m : ℤ, (1 + |(m : ℝ)|) ^ k * ‖b m‖ ≤ C) →
+      ∃ (d : ℕ) (C : ℝ), 0 ≤ C ∧ ∀ m : ℤ, ‖b m / D m‖ ≤ C * (1 + |(m : ℝ)|) ^ d) ↔
+    ∃ (c : ℝ) (d : ℕ), 0 < c ∧ ∀ m : ℤ, D m ≠ 0 →
+      c / (1 + |(m : ℝ)|) ^ d ≤ ‖D m‖ := by
+  constructor
+  · intro h
+    apply (rapidDecay_div_summable_iff_polyLowerBound D).mp
+    intro b hb
+    let r (m : ℤ) : ℂ := (Real.sqrt ‖b m‖ : ℝ)
+    have hr_norm (m : ℤ) : ‖r m‖ = Real.sqrt ‖b m‖ := by
+      simp only [r, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (Real.sqrt_nonneg _)]
+    have hr : ∀ k : ℕ, ∃ C : ℝ, ∀ m : ℤ, (1 + |(m : ℝ)|) ^ k * ‖r m‖ ≤ C := by
+      intro k
+      obtain ⟨C, hC⟩ := hb (k * 2)
+      have hC0 := (mul_nonneg (by positivity) (norm_nonneg (b 0))).trans (hC 0)
+      refine ⟨Real.sqrt C, fun m ↦ le_of_sq_le_sq ?_ (Real.sqrt_nonneg _)⟩
+      rw [hr_norm, mul_pow, ← pow_mul, Real.sq_sqrt (norm_nonneg _), Real.sq_sqrt hC0]
+      exact hC m
+    obtain ⟨d, C, hC, hquot⟩ := h r hr
+    obtain ⟨K, hK⟩ := hr (d + 2)
+    refine Summable.of_norm_bounded (summable_inv_one_add_abs_sq_int.mul_left (C * K))
+      fun m ↦ ?_
+    have hbase : 0 < 1 + |(m : ℝ)| := by positivity
+    have hb_norm : ‖b m‖ = ‖r m‖ * ‖r m‖ := by
+      rw [hr_norm, ← pow_two, Real.sq_sqrt (norm_nonneg _)]
+    rw [norm_div, hb_norm, mul_div_assoc, ← norm_div]
+    calc
+      _ ≤ ‖r m‖ * (C * (1 + |(m : ℝ)|) ^ d) :=
+        mul_le_mul_of_nonneg_left (hquot m) (norm_nonneg _)
+      _ = C * ((1 + |(m : ℝ)|) ^ (d + 2) * ‖r m‖) * ((1 + |(m : ℝ)|) ^ 2)⁻¹ := by
+        rw [pow_add]
+        field_simp [hbase.ne']
+      _ ≤ (C * K) * ((1 + |(m : ℝ)|) ^ 2)⁻¹ :=
+        mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left (hK m) hC) (by positivity)
+  · intro h b hb
+    have hs := (rapidDecay_div_summable_iff_polyLowerBound D).mpr h b hb
+    refine ⟨0, ∑' m, ‖b m / D m‖, tsum_nonneg (fun _ ↦ norm_nonneg _), fun m ↦ ?_⟩
+    simpa using hs.norm.le_tsum m (fun _ _ ↦ norm_nonneg _)
+
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323, and (8.4.0.2), p. 389.
+The lattice coefficients `b m / D m` can be represented by a periodic distribution for every
+rapidly decreasing numerator if and only if `D` has an inverse-polynomial lower bound away
+from its exact zeros.
+Reconstruction: This is the Fourier-mode obstruction to a distributional weakening of the
+separate sums. Exact collisions are omitted by totalized division. -/
+theorem rapidDecay_div_cyclicDistribution_iff_polyLowerBound (D : ℤ → ℂ) :
+    (∀ b : ℤ → ℂ, (∀ k : ℕ, ∃ C : ℝ, ∀ m : ℤ, (1 + |(m : ℝ)|) ^ k * ‖b m‖ ≤ C) →
+      ∃ L : CircleTests →L[ℂ] ℂ, ∀ m, L (cyclicExponential m) = b m / D m) ↔
+    ∃ (c : ℝ) (d : ℕ), 0 < c ∧ ∀ m : ℤ, D m ≠ 0 →
+      c / (1 + |(m : ℝ)|) ^ d ≤ ‖D m‖ := by
+  simp_rw [cyclicDistribution_coefficients_iff_polynomialGrowth]
+  exact rapidDecay_div_polynomialGrowth_iff_polyLowerBound D
+
+end PeriodicDistributions
 
 end RiemannMasullo.Isolated
