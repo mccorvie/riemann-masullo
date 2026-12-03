@@ -123,7 +123,7 @@ be square-integrable kernels for `ν(s) × ν(s)`, with `K_f` measurable, and `�
 measure on the norm-one classes such that `∫ conj ω(h) K_f(h⁻¹ x, y) dμ₁(h) = μ₁(J₁) K_ω(x, y)`
 for all `x, y`. Then `⟪u, C_f z⟫ = ⟪u, C_ω z⟫` for every `u` of angular type `ω` and every `z`,
 where `C_f` and `C_ω` are the integral operators of the kernels on `W(s)`.
-Reconstruction: the paper treats a test of one angular type; this is how the operator of a lift
+Reconstruction: the paper treats a test of one angular type. This is how the operator of a lift
 of a test with infinitely many types is compressed to the band of one type. -/
 theorem inner_integralKernelOperator_eq_of_integral_star_character {s : ℝ}
     (om : PontryaginDual J₁) (μ₁ : Measure J₁) [IsFiniteMeasure μ₁] [NeZero μ₁]
@@ -214,7 +214,7 @@ theorem inner_integralKernelOperator_eq_of_integral_star_character {s : ℝ}
 full band of type `ω` and radius `B` composed with the integral operator of `K_f` equals its
 composition with the integral operator of `K_ω`: the generators of the band have type `ω`
 (`fullPWTheta_angularType`).
-Reconstruction: the paper treats a test of one angular type; this is how the operator of a lift
+Reconstruction: the paper treats a test of one angular type. This is how the operator of a lift
 of a test with infinitely many types is compressed to the band of one type. -/
 theorem starProjection_comp_integralKernelOperator_eq_of_integral_star_character {s : ℝ}
     (hs : 0 ≤ s) (om : PontryaginDual J₁) (B : ℝ) (μ₁ : Measure J₁) [IsFiniteMeasure μ₁]
@@ -245,7 +245,7 @@ theorem starProjection_comp_integralKernelOperator_eq_of_integral_star_character
 `inner_integralKernelOperator_eq_of_integral_star_character`, two nuclear operators of `W(s)`
 given by the integral operators of `K_f` and `K_ω` have the same compressed trace on the full band
 of type `ω` and radius `B`.
-Reconstruction: the paper treats a test of one angular type; this identifies the trace of the
+Reconstruction: the paper treats a test of one angular type. This identifies the trace of the
 operator of a lift of a test with infinitely many types on the band of one type with the trace of
 the operator of its piece of that type. -/
 theorem hilbertTrace_compress_sLocalFullPWSobolev_eq_of_integral_star_character {s : ℝ}

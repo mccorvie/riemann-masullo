@@ -16,14 +16,14 @@ types are orthogonal (`inner_eq_zero_of_mem_fullBand`). For every nuclear operat
 the trace of its compression to the closed sum `B̄` of all the full bands is the limit of the
 finite sums over the types of the traces of its compressions to the bands, along every monotone
 cofinal sequence of finite sets of types
-(`tendsto_sum_hilbertTrace_compress_sLocalFullPWSobolev`); when the latter traces are summable,
+(`tendsto_sum_hilbertTrace_compress_sLocalFullPWSobolev`). When the latter traces are summable,
 their sum is the compressed trace (`hasSum_hilbertTrace_compress_sLocalFullPWSobolev`).
 
 The proof applies Proposition C.3.5.1 (`tendsto_sum_hilbertTrace_orthogonalProjections_mul`) on
 `W(s)` to the nonzero members of the orthogonal family formed by the bands and `B̄ᗮ`, whose sum is
 dense, and to the compression `T'` of `T` to `B̄`. Its terms are the traces of `P_ω T'`, which are
 those of the compressions of `T` to the bands, since `P_ω P_B̄ = P_B̄ P_ω = P_ω` and the trace is
-cyclic; the term of `B̄ᗮ` vanishes.
+cyclic. The term of `B̄ᗮ` vanishes.
 -/
 
 @[expose] public noncomputable section
@@ -101,7 +101,7 @@ private theorem separableSpace_sobolev (s : ℝ) : TopologicalSpace.SeparableSpa
 monotone cofinal sequence `s_k` of finite sets of angular types, the sum over `ω ∈ s_k` of the
 traces of the compressions of `T` to the full bands of type `ω` and radius `B` tends to the trace
 of the compression of `T` to the closed sum of all these bands.
-Reconstruction: the paper treats one angular type at a time; for finitely many types this is
+Reconstruction: the paper treats one angular type at a time. For finitely many types this is
 `hilbertTrace_compress_iSup_sLocalFullPWSobolev_sum_eq`. -/
 theorem tendsto_sum_hilbertTrace_compress_sLocalFullPWSobolev {s : ℝ} (hs : 0 ≤ s) (B : ℝ)
     (T : nuclearEndomorphisms W(s)) (sk : ℕ → Finset (PontryaginDual J₁)) (hmono : Monotone sk)
@@ -234,8 +234,8 @@ theorem tendsto_sum_hilbertTrace_compress_sLocalFullPWSobolev {s : ℝ} (hs : 0 
 types (row C1 of #7354): if the traces of the compressions of a nuclear operator `T` of `W(s)` to
 the full bands of radius `B` are summable over the types, their sum is the trace of the
 compression of `T` to the closed sum of the bands.
-Reconstruction: as for `tendsto_sum_hilbertTrace_compress_sLocalFullPWSobolev`; the types form a
-countable set, the dual of the compact norm-one group. -/
+Reconstruction: as for `tendsto_sum_hilbertTrace_compress_sLocalFullPWSobolev`. The types form
+a countable set, the dual of the compact norm-one group. -/
 theorem hasSum_hilbertTrace_compress_sLocalFullPWSobolev {s : ℝ} (hs : 0 ≤ s) (B : ℝ)
     (T : nuclearEndomorphisms W(s)) :
     let typeTrace (om : PontryaginDual J₁) : ℂ :=

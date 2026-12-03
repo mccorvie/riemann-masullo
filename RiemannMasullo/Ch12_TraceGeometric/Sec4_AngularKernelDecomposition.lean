@@ -21,7 +21,7 @@ lift `f`, `Σ_ξ K_f(x, ξ y)`, is a continuous linear functional of `f`
 (`exists_continuousLinearMap_sLocalTraceOrbitKernel`). Each term is the integral of the Fourier
 transform of the translated test against a bounded symbol
 (`sLocalTraceCutoffKernel_scaled_radial_fourier`), hence continuous on every Fréchet stage of
-the compact tests by Fatou's lemma; the sum converges absolutely for every lift
+the compact tests by Fatou's lemma. The sum converges absolutely for every lift
 (`exists_sLocalTrace_halfDensityOrbitKernel_fixed_annulus_data`), and the compact test space is
 barrelled. This is the method of `Sec4_OrbitalMassContinuity` for the off-diagonal kernel.
 
