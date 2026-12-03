@@ -1235,9 +1235,10 @@ theorem integrable_diagonalIndentationWeight (p : G × G) :
   exact hx.mul_bdd hy.aestronglyMeasurable
     (ae_of_all _ fun h ↦ hs.le_tsum h fun k _ ↦ norm_nonneg _)
 
-include hH hν hS hb in
-/-- Paper: Proposition 12.2.2.2(1), p. 508. The averaged indentation weight is continuous. -/
-theorem continuous_diagonalIndentationWeight :
+include hH hb in
+/-- Paper: Proposition 12.2.2.2(1), p. 508. The principal overlap of a normalized
+indentation is continuous for any closed discrete subgroup. -/
+theorem IsIndentation.continuous_diagonalWeight :
     Continuous (diagonalIndentationWeight H countH b) := by
   classical
   apply continuous_iff_continuousAt.mpr
@@ -1270,6 +1271,12 @@ theorem continuous_diagonalIndentationWeight :
   rw [← setIntegral_eq_integral_of_forall_compl_eq_zero (s := (hT.toFinset : Set H)) hzero,
     setIntegral_finset hT.toFinset hi.integrableOn]
   simp only [count_real_singleton, one_smul]
+
+include hH hν hS hb in
+/-- Paper: Proposition 12.2.2.2(1), p. 508. The averaged indentation weight is continuous. -/
+theorem continuous_diagonalIndentationWeight :
+    Continuous (diagonalIndentationWeight H countH b) :=
+  IsIndentation.continuous_diagonalWeight H hH hb
 
 include hH hν hS hb in
 /-- Paper: Proposition 12.2.2.2(1), p. 508. The averaged indentation weight is nonnegative. -/

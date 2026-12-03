@@ -70,6 +70,254 @@ private theorem hasSum_indentation_overlap_mask (A : Set H) (x y : G) :
   · rw [indicator_of_notMem ha]
     simp [e, raw, ha]
 
+section Mixture
+
+variable {ι : Type*} [Fintype ι]
+
+/-- Combine finitely many principal translates of an indentation with coefficients
+depending only on the quotient class. -/
+def translatedIndentationMixture (b : G → ℝ) (l : ι → H) (p : ι → (G ⧸ H) → ℝ)
+    (y : G) : ℝ :=
+  ∑ i, p i (QuotientGroup.mk' H y) * b (y / (l i : G))
+
+/-- Paper: Definition 12.2.1.3, p. 506. A finite mixture of translated counting
+indentations with continuous probability weights on the quotient is an indentation. -/
+theorem isIndentation_translatedMixture [IsTopologicalGroup G] [T2Space (G ⧸ H)]
+    (l : ι → H) (p : ι → (G ⧸ H) → ℝ) (hp : ∀ i, Continuous (p i))
+    (hpos : ∀ i c, 0 ≤ p i c) (hone : ∀ c, ∑ i, p i c = 1) :
+    IsIndentation H Measure.count (translatedIndentationMixture H b l p) := by
+  classical
+  let π := QuotientGroup.mk' H
+  have hπ : Continuous π := QuotientGroup.continuous_mk
+  have hl (i : ι) : π (l i : G) = 1 := (QuotientGroup.eq_one_iff _).mpr (l i).property
+  refine ⟨continuous_finsetSum _ (fun i _ ↦ ((hp i).comp hπ).mul
+    (hb.1.comp (continuous_id.div' continuous_const))), fun x ↦ Finset.sum_nonneg
+      (fun i _ ↦ mul_nonneg (hpos i _) (hb.2.1 _)), ?_, ?_⟩
+  · intro K hK
+    let C := tsupport b ∩ π ⁻¹' (π '' K)
+    have hC : IsCompact C := hb.2.2.1 K hK
+    have hs : tsupport (translatedIndentationMixture H b l p) ⊆
+        ⋃ i, (fun y : G ↦ y / (l i : G)) ⁻¹' tsupport b := by
+      apply closure_minimal _ (isClosed_iUnion_of_finite fun i ↦
+        (isClosed_tsupport b).preimage (continuous_id.div' continuous_const))
+      intro y hy
+      by_contra hn
+      apply hy
+      apply Finset.sum_eq_zero
+      intro i _
+      have h : y / (l i : G) ∉ tsupport b := fun h ↦ hn (mem_iUnion.mpr ⟨i, h⟩)
+      simp [image_eq_zero_of_notMem_tsupport h]
+    refine (isCompact_iUnion (fun i ↦ hC.image (continuous_mul_const (l i : G)))).of_isClosed_subset
+      ((isClosed_tsupport _).inter ((hK.image hπ).isClosed.preimage hπ)) ?_
+    rintro y ⟨hy, hq⟩
+    obtain ⟨i, hi⟩ := mem_iUnion.mp (hs hy)
+    refine mem_iUnion.mpr ⟨i, y / (l i : G), ⟨hi, ?_⟩, div_mul_cancel _ _⟩
+    change π (y / (l i : G)) ∈ π '' K
+    rw [map_div, hl, div_one]
+    exact hq
+  · intro x
+    have he (h : H) : translatedIndentationMixture H b l p ((h : G)⁻¹ * x) =
+        ∑ i, p i (π x) * b ((h : G)⁻¹ * (x / (l i : G))) := by
+      have hh : π (h : G) = 1 := (QuotientGroup.eq_one_iff _).mpr h.property
+      simp only [translatedIndentationMixture, ← mul_div_assoc, ← show π = QuotientGroup.mk' H from rfl,
+        map_mul, map_inv, hh, inv_one, one_mul]
+    simp only [he]
+    have hi (i : ι) := (hb.2.2.2 (x / (l i : G))).1.const_mul (p i (π x))
+    refine ⟨integrable_finsetSum _ (fun i _ ↦ hi i), ?_⟩
+    rw [integral_finsetSum _ (fun i _ ↦ hi i)]
+    simpa only [integral_const_mul, (hb.2.2.2 _).2, mul_one] using hone (π x)
+
+/-- Paper: Theorem 11.3.2.1, p. 495, with (12.2.2.2), p. 508. For a finite
+mixture supported on translates of a subgroup, the retained principal sum at
+two distinct starting ideles pairs the probabilities of their respective classes.
+The mask depends on the first representative and the relative label shift. -/
+theorem hasSum_translatedMixture_cut_at_pair [IsTopologicalGroup G] [T2Space (G ⧸ H)]
+    (K : Subgroup G) (hK : Function.support b ⊆ K) (l : ι → H)
+    (p : ι → (G ⧸ H) → ℝ) (hp : ∀ i, Continuous (p i))
+    (hpos : ∀ i c, 0 ≤ p i c) (hone : ∀ c, ∑ i, p i c = 1) (x y : G) :
+    HasSum (fun h : H ↦ (K : Set G).indicator
+      (fun z ↦ diagonalIndentationWeight H Measure.count
+        (translatedIndentationMixture H b l p) (x, z)) ((h : G) * y))
+      (∑ i, ∑ j, if (l j : G) / (l i : G) * x ∈ K then
+        p i (QuotientGroup.mk' H x) * p j (QuotientGroup.mk' H y) else 0) := by
+  classical
+  let π := QuotientGroup.mk' H
+  let a := fun (g : G) (i : ι) (r : H) ↦ p i (π g) * b ((r : G) * g / (l i : G))
+  have ha (g : G) (i : ι) : HasSum (a g i) (p i (π g)) := by
+    simpa only [a, mul_div_assoc, mul_one] using
+      (hasSum_indentation_sheets H hb (g / (l i : G))).mul_left (p i (π g))
+  have ha₀ (g : G) (i : ι) (r : H) : 0 ≤ a g i r := mul_nonneg (hpos _ _) (hb.2.1 _)
+  let A : Set H := {h | (h : G) * y ∈ K}
+  have pair (i j : ι) : HasSum
+      (fun rs : H × H ↦ if rs.2 / rs.1 ∈ A then a x i rs.1 * a y j rs.2 else 0)
+      (if (l j : G) / (l i : G) * x ∈ K then p i (π x) * p j (π y) else 0) := by
+    have hm (r s : H) (hr : a x i r ≠ 0) (hs : a y j s ≠ 0) :
+        s / r ∈ A ↔ (l j : G) / (l i : G) * x ∈ K := by
+      have h₁ := hK (show (r : G) * x / (l i : G) ∈ Function.support b from
+        (mul_ne_zero_iff.mp hr).2)
+      have h₂ := hK (show (s : G) * y / (l j : G) ∈ Function.support b from
+        (mul_ne_zero_iff.mp hs).2)
+      have he : (s : G) / (r : G) * y =
+          (((s : G) * y / (l j : G)) / ((r : G) * x / (l i : G))) *
+            ((l j : G) / (l i : G) * x) := by
+        simp [div_eq_mul_inv, mul_comm, mul_left_comm, mul_assoc]
+      change (s : G) / (r : G) * y ∈ K ↔ _
+      rw [he, K.mul_mem_cancel_left (K.div_mem h₂ h₁)]
+    have he (r s : H) : (if s / r ∈ A then a x i r * a y j s else 0) =
+        if (l j : G) / (l i : G) * x ∈ K then a x i r * a y j s else 0 := by
+      by_cases hr : a x i r = 0
+      · simp [hr]
+      by_cases hs : a y j s = 0
+      · simp [hs]
+      simp only [hm r s hr hs]
+    simp_rw [he]
+    split_ifs
+    · exact (ha x i).mul (ha y j) ((ha x i).summable.mul_of_nonneg (ha y j).summable (ha₀ x i) (ha₀ y j))
+    · exact hasSum_zero
+  have ht := hasSum_sum (s := Finset.univ) fun i _ ↦
+    hasSum_sum (s := Finset.univ) fun j _ ↦ pair i j
+  have hm := isIndentation_translatedMixture H hb l p hp hpos hone
+  have hsum (g : G) (r : H) : translatedIndentationMixture H b l p ((r : G) * g) = ∑ i, a g i r := by
+    have hr : π (r : G) = 1 := (QuotientGroup.eq_one_iff _).mpr r.property
+    simp only [translatedIndentationMixture, ← show π = QuotientGroup.mk' H from rfl, map_mul, hr,
+      one_mul, a]
+  rw [← ht.tsum_eq]
+  have hmask := hasSum_indentation_overlap_mask H hm A x y
+  convert hmask using 1
+  · funext h
+    by_cases h' : (h : G) * y ∈ K <;> simp [A, h']
+  · apply tsum_congr
+    rintro ⟨r, s⟩
+    by_cases h : s / r ∈ A <;> simp [h, hsum, Finset.sum_mul, Finset.mul_sum]
+    exact Finset.sum_comm
+
+
+/-- Paper: Proposition 12.2.2.2(2), (12.2.2.7), p. 508. Start with a normalized
+indentation supported on a subgroup. For a finite mixture of its translates, the
+retained skew-diagonal mass is a finite sum over the pairs of translate labels
+whose relative shift brings the representative into the subgroup.
+Reconstruction: the subgroup models the cut to the S-local idele stratum. -/
+theorem hasSum_skewDiagonal_translatedMixture [IsTopologicalGroup G] [T2Space (G ⧸ H)]
+    (K : Subgroup G) (hK : Function.support b ⊆ K) (l : ι → H)
+    (p : ι → (G ⧸ H) → ℝ) (hp : ∀ i, Continuous (p i))
+    (hpos : ∀ i c, 0 ≤ p i c) (hone : ∀ c, ∑ i, p i c = 1) (x : G) :
+    HasSum (fun h : H ↦ (K : Set G).indicator
+      (fun y ↦ diagonalIndentationWeight H Measure.count
+        (translatedIndentationMixture H b l p) (x, y)) ((h : G) * x))
+      (∑ i, ∑ j, if (l j : G) / (l i : G) * x ∈ K then
+        p i (QuotientGroup.mk' H x) * p j (QuotientGroup.mk' H x) else 0) :=
+  hasSum_translatedMixture_cut_at_pair H hb K hK l p hp hpos hone x x
+
+/-- Paper: Proposition 12.2.2.2(2), (12.2.2.7), p. 508, used on p. 520.
+For distinct cosets of the stage, a continuous profile on the quotient prescribes the
+fraction of skew-diagonal mass lost at every stage representative, up to the factor
+one minus the reciprocal of the number of cosets. A translation preserving the original
+indentation and the profile also preserves the new indentation.
+Reconstruction: this varies the normalized lift while fixing the stage. -/
+theorem exists_indentation_skewDiagonal_cut_profile [IsTopologicalGroup G] [T2Space (G ⧸ H)]
+    (K : Subgroup G) (hK : Function.support b ⊆ K) (l : ι → H) (i₀ : ι)
+    (hsep : Pairwise fun i j ↦ (l j : G) / (l i : G) ∉ K)
+    (f : (G ⧸ H) → ℝ) (hf : Continuous f) (hf₀ : ∀ c, 0 ≤ f c) (hf₁ : ∀ c, f c ≤ 1) :
+    ∃ b' : G → ℝ, IsIndentation H Measure.count b' ∧
+      (∀ L : Subgroup G, K ≤ L → (∀ i, (l i : G) ∈ L) → Function.support b' ⊆ L) ∧
+      (∀ t : G, (∀ y, b (y * t) = b y) →
+        (∀ c, f (c * QuotientGroup.mk' H t) = f c) → ∀ y, b' (y * t) = b' y) ∧
+      ∀ x ∈ K, HasSum (fun h : H ↦ (K : Set G).indicator
+        (fun y ↦ diagonalIndentationWeight H Measure.count b' (x, y)) ((h : G) * x))
+        (1 - (1 - 1 / (Fintype.card ι : ℝ)) * f (QuotientGroup.mk' H x)) := by
+  classical
+  let π := QuotientGroup.mk' H
+  let N : ℝ := Fintype.card ι
+  have hn : 0 < N := by
+    change 0 < (Fintype.card ι : ℝ)
+    exact_mod_cast Fintype.card_pos_iff.mpr ⟨i₀⟩
+  let z := fun c ↦ Real.sqrt (1 - f c)
+  let a := fun c ↦ (1 - z c) / N
+  let p := fun i c ↦ a c + if i = i₀ then z c else 0
+  have hz (c) : z c ^ 2 = 1 - f c := Real.sq_sqrt (sub_nonneg.mpr (hf₁ c))
+  have hz₀ (c) : 0 ≤ z c := Real.sqrt_nonneg _
+  have ha₀ (c) : 0 ≤ a c := by
+    apply div_nonneg _ hn.le
+    nlinarith [hz c, hf₀ c, sq_nonneg (z c - 1)]
+  have hp (i) : Continuous (p i) := by
+    by_cases h : i = i₀ <;> simp only [p, h, ↓reduceIte, a, z] <;> fun_prop
+  have hp₀ (i c) : 0 ≤ p i c := add_nonneg (ha₀ c) (by split_ifs <;> positivity)
+  have hp₁ (c) : ∑ i, p i c = 1 := by
+    simp [p, Finset.sum_add_distrib, nsmul_eq_mul, ← show N = (Fintype.card ι : ℝ) from rfl, a]
+    field_simp
+    ring
+  refine ⟨_, isIndentation_translatedMixture H hb l p hp hp₀ hp₁, ?_, ?_, ?_⟩
+  · intro L hKL hl y hy
+    by_contra hn
+    apply hy
+    apply Finset.sum_eq_zero
+    intro i _
+    have h : b (y / (l i : G)) = 0 := by
+      by_contra h
+      exact hn (by simpa using L.mul_mem (hKL (hK h)) (hl i))
+    simp [h]
+  · intro t ht hft y
+    have hfy : f (π y * π t) = f (π y) := hft (π y)
+    have ep (i : ι) : p i (π (y * t)) = p i (π y) := by simp only [p, a, z, map_mul, hfy]
+    unfold translatedIndentationMixture
+    apply Finset.sum_congr rfl
+    intro i _
+    have ey : y * t / (l i : G) = y / (l i : G) * t := by simp [div_eq_mul_inv, mul_right_comm]
+    rw [ey, ht, ep]
+  · intro x hx
+    have he (i j : ι) : (l j : G) / (l i : G) * x ∈ K ↔ j = i := by
+      rw [K.mul_mem_cancel_right hx]
+      by_cases h : j = i
+      · simp [h]
+      · simp [h, hsep (Ne.symm h)]
+    have hm := hasSum_skewDiagonal_translatedMixture H hb K hK l p hp hp₀ hp₁ x
+    simp only [he, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte] at hm
+    convert hm using 1
+    let c := π x
+    have e (i : ι) : p i c * p i c =
+        a c ^ 2 + if i = i₀ then 2 * a c * z c + z c ^ 2 else 0 := by
+      by_cases h : i = i₀ <;> simp [p, h] <;> ring
+    change 1 - (1 - 1 / N) * f c = ∑ i, p i c * p i c
+    simp only [e, Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, nsmul_eq_mul,
+      Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte, ← show N = (Fintype.card ι : ℝ) from rfl]
+    dsimp only [a]
+    field_simp
+    nlinarith [hz c, congrArg (fun u : ℝ ↦ N * u) (hz c)]
+
+/-- Paper: (11.3.2.1), p. 495, with (12.2.2.2), p. 508. Two translates in
+different cosets retain the dot product of their two class probability vectors
+at the sampled pair. The same indentation works for every second representative. -/
+theorem exists_indentation_two_sheet_cut_at_pair [IsTopologicalGroup G] [T2Space (G ⧸ H)]
+    (K : Subgroup G) (hK : Function.support b ⊆ K) (g : H) (hg : (g : G) ∉ K)
+    (f : (G ⧸ H) → ℝ) (hf : Continuous f) (hf₀ : ∀ c, 0 ≤ f c) (hf₁ : ∀ c, f c ≤ 1) :
+    ∃ b' : G → ℝ, IsIndentation H Measure.count b' ∧
+      (∀ t : G, (∀ y, b (y * t) = b y) →
+        (∀ c, f (c * QuotientGroup.mk' H t) = f c) → ∀ y, b' (y * t) = b' y) ∧
+      ∀ y, HasSum (fun h : H ↦ (K : Set G).indicator
+        (fun z ↦ diagonalIndentationWeight H Measure.count b' (1, z)) ((h : G) * y))
+        (f 1 * f (QuotientGroup.mk' H y) + (1 - f 1) * (1 - f (QuotientGroup.mk' H y))) := by
+  classical
+  let l : Bool → H := fun i ↦ if i then g else 1
+  let p : Bool → (G ⧸ H) → ℝ := fun i c ↦ if i then 1 - f c else f c
+  have hp (i) : Continuous (p i) := by
+    cases i
+    · exact hf
+    · exact continuous_const.sub hf
+  have hp₀ (i c) : 0 ≤ p i c := by cases i <;> simp [p, hf₀, sub_nonneg.mpr (hf₁ c)]
+  have hp₁ (c) : ∑ i, p i c = 1 := by simp [p]
+  refine ⟨_, isIndentation_translatedMixture H hb l p hp hp₀ hp₁, ?_, ?_⟩
+  · intro t ht hft y
+    unfold translatedIndentationMixture
+    apply Finset.sum_congr rfl
+    intro i _
+    have ey : y * t / (l i : G) = y / (l i : G) * t := by simp [div_eq_mul_inv, mul_right_comm]
+    simp only [p, map_mul, hft, ey, ht]
+  · intro y
+    have hm := hasSum_translatedMixture_cut_at_pair H hb K hK l p hp hp₀ hp₁ 1 y
+    simpa [Fintype.sum_bool, l, p, hg, add_comm] using hm
+
+end Mixture
+
 end DiscreteShifts
 
 /-- Equal masses on nested sets force every positive atom in the larger set to
@@ -172,6 +420,193 @@ private theorem shellVal_ne_zero (r : I𝔽) (v : V) : Valued.v (r.val.2 v) ≠ 
   change Valued.v (r.val.2 v * (r⁻¹).val.2 v) = Valued.v (1 : v.adicCompletion F) at h
   rw [map_mul, map_one] at h
   exact (mul_ne_zero_iff.mp (h.trans_ne one_ne_zero)).1
+
+/-- The rational prime below a finite place has nonunit valuation precisely in its
+own packet of places. -/
+private theorem indentation_prime_unit_iff (v w : V) :
+    let p := Rat.HeightOneSpectrum.natGenerator (v.under (𝓞 ℚ))
+    let q := Units.mk0 (p : F) (Nat.cast_ne_zero.mpr
+      (Rat.HeightOneSpectrum.prime_natGenerator _).ne_zero)
+    Valued.v ((prin q).val.2 w) = 1 ↔ w.under (𝓞 ℚ) ≠ v.under (𝓞 ℚ) := by
+  classical
+  intro p q
+  let u := w.under (𝓞 ℚ)
+  let t := v.under (𝓞 ℚ)
+  have he : (p : 𝓞 F) ∈ w.asIdeal ↔ (p : 𝓞 ℚ) ∈ u.asIdeal := by
+    change _ ↔ algebraMap (𝓞 ℚ) (𝓞 F) (p : 𝓞 ℚ) ∈ w.asIdeal
+    rw [map_natCast]
+  have hdiv : (p : 𝓞 ℚ) ∈ u.asIdeal ↔ Rat.HeightOneSpectrum.natGenerator u ∣ p := by
+    rw [Rat.HeightOneSpectrum.natGenerator_dvd_iff, Ideal.mem_map_of_equiv]
+    constructor
+    · exact fun h ↦ ⟨p, h, map_natCast _ _⟩
+    · rintro ⟨y, hy, heq⟩
+      have hy' : y = (p : 𝓞 ℚ) := (Rat.IsIntegralClosure.intEquiv (𝓞 ℚ)).injective
+        (heq.trans (map_natCast _ _).symm)
+      rwa [← hy']
+  have hpr : Rat.HeightOneSpectrum.natGenerator u ∣ p ↔ u = t := by
+    rw [Nat.prime_dvd_prime_iff_eq (Rat.HeightOneSpectrum.prime_natGenerator u)
+      (Rat.HeightOneSpectrum.prime_natGenerator t)]
+    exact ⟨fun h ↦ Rat.HeightOneSpectrum.primesEquiv.injective (Subtype.ext h), fun h ↦ congrArg Rat.HeightOneSpectrum.natGenerator h⟩
+  change Valued.v (((p : F) : w.adicCompletion F)) = 1 ↔ u ≠ t
+  rw [HeightOneSpectrum.valuedAdicCompletion_eq_valuation']
+  have hcast : (p : F) = algebraMap (𝓞 F) F (p : 𝓞 F) := (map_natCast _ _).symm
+  rw [hcast, w.valuation_of_algebraMap, HeightOneSpectrum.intValuation_eq_one_iff, he, hdiv, hpr]
+
+/-- Paper: (11.3.2.1), p. 495. In the first prime packet, a two-sheet lift
+has explicitly prescribed discarded mass at every angular representative. The
+base contains the support of the initial indentation and is saturated over ℚ.
+Reconstruction: the new lift may use both sheets after the base is fixed. -/
+theorem exists_indentation_firstPacket_discardedMass (S : Finset V)
+    (hS : ∀ v ∈ S, ∀ w : V, w.under (𝓞 ℚ) = v.under (𝓞 ℚ) → w ∈ S)
+    {b : I𝔽 → ℝ} (hb : IsIndentation H𝔽 Measure.count b)
+    (hsupp : Function.support b ⊆ sLocalDivisorialStratum F S)
+    (f : (I𝔽 ⧸ H𝔽) → ℝ) (hf : Continuous f) (hf₀ : ∀ c, 0 ≤ f c) (hf₁ : ∀ c, f c ≤ 1) :
+    ∃ b' : I𝔽 → ℝ, IsIndentation H𝔽 Measure.count b' ∧
+      (∀ t : ℝ≥0ˣ, (∀ y, b (y * canonicalIdeleNormSection F t) = b y) →
+        (∀ c, f (c * π𝔽 (canonicalIdeleNormSection F t)) = f c) →
+          ∀ y, b' (y * canonicalIdeleNormSection F t) = b' y) ∧
+      ∀ y : I𝔽, HasSum (fun ξ : Fˣ ↦
+        (divisorialStratum F (primaryDivisorialPlaces F S 1))ᶜ.indicator
+          (fun z ↦ diagonalIndentationWeight H𝔽 Measure.count b' (1, z)) (prin ξ * y))
+        (1 - (f 1 * f (π𝔽 y) + (1 - f 1) * (1 - f (π𝔽 y)))) := by
+  classical
+  let := (ideleGroup_topology F).2.1
+  let : T2Space (I𝔽 ⧸ H𝔽) := (ideleGroup_quotient.{_, 0} F).2.2.2.2.2.1
+  let T := primaryDivisorialPlaces F S 1
+  let p := primaryDivisorialPrime S 0
+  have hp := p.isMaximal
+  obtain ⟨P, hP, hOver⟩ := Ideal.exists_maximal_ideal_liesOver_of_isIntegral (S := 𝓞 F) p.asIdeal
+  let v : V := ⟨P, hP.isPrime, Ideal.ne_bot_of_liesOver_of_ne_bot p.ne_bot P⟩
+  have hv : v ∈ T := by
+    change v ∈ primaryDivisorialPlaces F S (0 + 1)
+    rw [primaryDivisorialPlaces_succ]
+    exact Finset.mem_union_right _ ((finite_nuclearityPlacesAbove p).mem_toFinset.mpr
+      (HeightOneSpectrum.ext hOver.over.symm))
+  let K : Subgroup I𝔽 := {
+    carrier := divisorialStratum F T
+    one_mem' := fun w _ ↦ map_one _
+    mul_mem' := fun {x y} hx hy w hw ↦ by rw [shellVal_mul, hx w hw, hy w hw, one_mul]
+    inv_mem' := fun {x} hx w hw ↦ by
+      have hh := shellVal_mul x x⁻¹ w
+      rw [mul_inv_cancel, hx w hw, one_mul] at hh
+      exact hh.symm.trans (map_one _) }
+  let q := Units.mk0 ((Rat.HeightOneSpectrum.natGenerator (v.under (𝓞 ℚ)) : ℕ) : F)
+    (Nat.cast_ne_zero.mpr (Rat.HeightOneSpectrum.prime_natGenerator _).ne_zero)
+  let g : H𝔽 := principalSheetEquiv q
+  have hg : (g : I𝔽) ∉ K := by
+    intro hg
+    have hu := hg v hv
+    change Valued.v (((principalSheetEquiv q : H𝔽) : I𝔽).val.2 v) = 1 at hu
+    rw [principalSheetEquiv_apply] at hu
+    exact (indentation_prime_unit_iff v v).mp hu rfl
+  have hK : Function.support b ⊆ K := by
+    intro x hx w hw
+    apply hsupp hx w
+    have hmem : w ∈ ⋃ k, (primaryDivisorialPlaces F S k : Set V) := mem_iUnion.mpr ⟨1, hw⟩
+    rwa [iUnion_primaryDivisorialPlaces S hS] at hmem
+  obtain ⟨b', hb', ht, hm⟩ := exists_indentation_two_sheet_cut_at_pair H𝔽 hb K hK g hg f hf hf₀ hf₁
+  refine ⟨b', hb', fun t ↦ ht _, fun y ↦ ?_⟩
+  have hall := hasSum_indentation_overlap_mask H𝔽 hb' univ (1 : I𝔽) y
+  have hx := hasSum_indentation_sheets H𝔽 hb' (1 : I𝔽)
+  have hy := hasSum_indentation_sheets H𝔽 hb' y
+  have hpairs := hx.mul hy (hx.summable.mul_of_nonneg hy.summable
+    (fun _ ↦ hb'.2.1 _) (fun _ ↦ hb'.2.1 _))
+  simp only [mem_univ, ↓reduceIte, indicator_univ] at hall
+  rw [hpairs.tsum_eq, one_mul] at hall
+  have hdiff := (principalSheetEquiv (F := F)).hasSum_iff.mpr (hall.sub (hm y))
+  apply hdiff.congr_fun
+  intro ξ
+  simp only [Function.comp_apply, principalSheetEquiv_apply]
+  change ((divisorialStratum F T)ᶜ.indicator _ (prin ξ * y)) =
+    _ - (divisorialStratum F T).indicator _ (prin ξ * y)
+  by_cases h : prin ξ * y ∈ divisorialStratum F T
+  · simp [h]
+  · simp [h]
+
+/-- Paper: Proposition 12.2.2.2(2), (12.2.2.7), p. 508, as used on p. 520.
+At a fixed S-local stage with a normalized stage-supported indentation, any continuous
+profile between zero and one on the idele class group can be realized as the loss of
+the skew-diagonal cut, multiplied by one minus the reciprocal of the number of sheets.
+The new indentation is supported in the stage enlarged by the single rational prime
+below any chosen outside place. Norm dilation invariance is inherited when both the
+initial indentation and the profile have it.
+Reconstruction: the normalized lift is varied after the base and prime are fixed. -/
+theorem exists_indentation_sLocal_skewDiagonal_profile (S : Finset V) {v : V} (hv : v ∉ S)
+    {b : I𝔽 → ℝ} (hb : IsIndentation H𝔽 Measure.count b)
+    (hsupp : Function.support b ⊆ sLocalDivisorialStratum F S)
+    (n : ℕ) (f : (I𝔽 ⧸ H𝔽) → ℝ) (hf : Continuous f)
+    (hf₀ : ∀ c, 0 ≤ f c) (hf₁ : ∀ c, f c ≤ 1) :
+    ∃ b' : I𝔽 → ℝ, IsIndentation H𝔽 Measure.count b' ∧
+      Function.support b' ⊆ sLocalDivisorialStratum F
+        (S ∪ (finite_nuclearityPlacesAbove (F := F) (v.under (𝓞 ℚ))).toFinset) ∧
+      (∀ t : ℝ≥0ˣ, (∀ y, b (y * canonicalIdeleNormSection F t) = b y) →
+        (∀ c, f (c * π𝔽 (canonicalIdeleNormSection F t)) = f c) →
+          ∀ y, b' (y * canonicalIdeleNormSection F t) = b' y) ∧
+      ∀ x ∈ sLocalDivisorialStratum F S, HasSum (fun h : H𝔽 ↦
+        (sLocalDivisorialStratum F S).indicator
+          (fun y ↦ diagonalIndentationWeight H𝔽 Measure.count b' (x, y)) ((h : I𝔽) * x))
+        (1 - (1 - 1 / ((n + 1 : ℕ) : ℝ)) * f (π𝔽 x)) := by
+  classical
+  let := (ideleGroup_topology F).2.1
+  let : T2Space (I𝔽 ⧸ H𝔽) := (ideleGroup_quotient.{_, 0} F).2.2.2.2.2.1
+  let P := (finite_nuclearityPlacesAbove (F := F) (v.under (𝓞 ℚ))).toFinset
+  let K := (integralIdeleInsertion F S).range
+  let L := (integralIdeleInsertion F (S ∪ P)).range
+  have hK : (K : Set I𝔽) = sLocalDivisorialStratum F S :=
+    (sLocalDivisorialStratum_eq_range_integralIdeleInsertion S).symm
+  have hL : (L : Set I𝔽) = sLocalDivisorialStratum F (S ∪ P) :=
+    (sLocalDivisorialStratum_eq_range_integralIdeleInsertion (S ∪ P)).symm
+  let p := Rat.HeightOneSpectrum.natGenerator (v.under (𝓞 ℚ))
+  let q := Units.mk0 (p : F) (Nat.cast_ne_zero.mpr (Rat.HeightOneSpectrum.prime_natGenerator _).ne_zero)
+  let g : H𝔽 := principalSheetEquiv q
+  let l := fun i : Fin (n+1) ↦ g ^ i.val
+  have hval (w : V) : Valued.v ((g : I𝔽).val.2 w) = 1 ↔ w.under (𝓞 ℚ) ≠ v.under (𝓞 ℚ) := by
+    change Valued.v (((principalSheetEquiv q : H𝔽) : I𝔽).val.2 w) = 1 ↔ _
+    rw [principalSheetEquiv_apply]
+    exact indentation_prime_unit_iff v w
+  let μ : I𝔽 →* WithZero (Multiplicative ℤ) := {
+    toFun := fun y ↦ Valued.v (y.val.2 v)
+    map_one' := map_one _
+    map_mul' := fun y z ↦ shellVal_mul y z v }
+  have hd : WithZero.log (μ g.val) ≠ 0 := by
+    intro he
+    apply (hval v).mp _ rfl
+    change μ g.val = 1
+    exact (WithZero.exp_log (show μ g.val ≠ 0 from shellVal_ne_zero g.val v)).symm.trans
+      ((congrArg WithZero.exp he).trans WithZero.exp_zero)
+  have hsep : Pairwise fun i j ↦ (l j : I𝔽) / (l i : I𝔽) ∉ K := by
+    intro i j hij hm
+    have hu := (hK ▸ (show (l j : I𝔽) / (l i : I𝔽) ∈ (K : Set I𝔽) from hm)) v hv
+    have he : μ (l j : I𝔽) = μ (l i : I𝔽) := by
+      calc
+        _ = μ (((l j : I𝔽) / (l i : I𝔽)) * (l i : I𝔽)) := by rw [div_mul_cancel]
+        _ = _ := by rw [map_mul, show μ _ = 1 from hu, one_mul]
+    change μ ((g : I𝔽) ^ j.val) = μ ((g : I𝔽) ^ i.val) at he
+    have hl := congrArg WithZero.log he
+    simp only [map_pow, WithZero.log_pow, nsmul_eq_mul] at hl
+    have hc := mul_right_cancel₀ hd hl
+    exact hij (Fin.ext (by exact_mod_cast hc.symm))
+  obtain ⟨b', hb', hs, ht, hm⟩ := exists_indentation_skewDiagonal_cut_profile H𝔽 hb K
+    (hK.symm ▸ hsupp) l 0 hsep f hf hf₀ hf₁
+  refine ⟨b', hb', ?_, fun t ↦ ht (canonicalIdeleNormSection F t), ?_⟩
+  · rw [← hL]
+    apply hs
+    · intro y hy
+      change y ∈ (L : Set I𝔽)
+      rw [hL]
+      intro w hw
+      exact (hK ▸ (show y ∈ (K : Set I𝔽) from hy)) w (fun h ↦ hw (Finset.mem_union_left _ h))
+    · intro i
+      change (g : I𝔽) ^ i.val ∈ L
+      apply L.pow_mem
+      change (g : I𝔽) ∈ (L : Set I𝔽)
+      rw [hL]
+      intro w hw
+      apply (hval w).mpr
+      exact fun he ↦ hw (Finset.mem_union_right S ((finite_nuclearityPlacesAbove _).mem_toFinset.mpr he))
+  · intro x hx
+    have hxK : x ∈ (K : Set I𝔽) := by rwa [hK]
+    simpa only [hK, Fintype.card_fin] using hm x hxK
 
 private theorem shell_ratio_mem_iff (T : Finset V) (y : I𝔽) (r s : H𝔽) :
     ((s / r : H𝔽) : I𝔽) * y ∈ divisorialStratum F T ↔
