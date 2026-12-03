@@ -1078,19 +1078,16 @@ private theorem grh_bump_mul_exp (b w : ℂ) : b * Complex.exp (-w) * Complex.ex
   rw [mul_assoc, ← Complex.exp_add, neg_add_cancel, Complex.exp_zero, mul_one]
 
 open Classical in
-/-- Paper: Theorem 12.5.1.1, pp. 519–520, and §1.4, p. 30. If, for one half-width α, the
-exterior zero terms of every test vanishing on the norm-one classes sum to zero, then no
-completed Hecke L-function of a character trivial on the norm section has a zero with
-|Re s − 1/2| ≥ α. The test χ̄₀ · h(log|·| − y) isolates one L-function and turns the hypothesis
-into the vanishing of an exponential sum on a half-line, whose coefficients must then vanish
-(`eq_zero_of_hasSum_exp_eq_zero`). -/
-theorem isEmpty_exteriorZeros_of_hasSum (τ : ℝ≥0ˣ →ₜ* C𝔽)
-    (hτ : RightInverse τ (ideleClassNorm F)) (α : ℝ)
+/-- The argument of `isEmpty_exteriorZeros_of_hasSum` at one exterior zero `z₀`, of the
+L-function of `χ₀`: it uses the cancellation only for the tests `χ̄₀ · g(log|·|)` with `g` smooth
+and compactly supported. -/
+private theorem exteriorZeros_false_of_hasSum_characterNormTest (τ : ℝ≥0ˣ →ₜ* C𝔽)
+    (hτ : RightInverse τ (ideleClassNorm F)) {α : ℝ} (z₀ : exteriorZeros(τ, α))
     (hT : ∀ φ : BruhatCompactSupport C𝔽, (∀ g : C₁, φ.val g = 0) →
+      (∃ g : ℝ → ℂ, ContDiff ℝ (∞) g ∧ HasCompactSupport g ∧ ∀ x, φ.val x =
+        ((z₀.val.1.val⁻¹ x : Circle) : ℂ) * g (Real.log ((ideleClassNorm F x : ℝ≥0) : ℝ))) →
       HasSum (fun z : exteriorZeros(τ, α) ↦ zeroTerm(φ, z)) 0) :
-    IsEmpty exteriorZeros(τ, α) := by
-  by_contra hne
-  obtain ⟨z₀⟩ := not_isEmpty_iff.mp hne
+    False := by
   let χ₀ : PontryaginDual C𝔽 := z₀.val.1.val
   let w₀ : ℂ := z₀.val.2 - 1 / 2
   let β : ContDiffBump (1 / 2 : ℝ) := ⟨1 / 8, 1 / 4, by norm_num, by norm_num⟩
@@ -1130,7 +1127,7 @@ theorem isEmpty_exteriorZeros_of_hasSum (τ : ℝ≥0ˣ →ₜ* C𝔽)
   let b : ι → ℂ := fun i ↦
     ((ord(i.val.val.1.val, i.val.val.2) : ℤ) : ℂ) * (classVolume * K (w i))
   have hsum (y : ℝ) (hy : 0 ≤ y) : HasSum (fun i : ι ↦ b i * Complex.exp (w i * y)) 0 := by
-    have h := hT (φ y) (hvan y hy)
+    have h := hT (φ y) (hvan y hy) ⟨_, hg y, hgc y, hφ y⟩
     have hsupp : Function.support (fun z : exteriorZeros(τ, α) ↦ zeroTerm(φ y, z)) ⊆
         {z | z.val.1.val = χ₀} := by
       intro z hz
@@ -1171,6 +1168,20 @@ theorem isEmpty_exteriorZeros_of_hasSum (τ : ℝ≥0ˣ →ₜ* C𝔽)
     rw [hK]; exact Complex.ofReal_ne_zero.mpr β.integral_pos.ne'
   exact mul_ne_zero hord (mul_ne_zero grh_classVolume_ne_zero hKne) h0
 
+open Classical in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520, and §1.4, p. 30. If, for one half-width α, the
+exterior zero terms of every test vanishing on the norm-one classes sum to zero, then no
+completed Hecke L-function of a character trivial on the norm section has a zero with
+|Re s − 1/2| ≥ α. The test χ̄₀ · h(log|·| − y) isolates one L-function and turns the hypothesis
+into the vanishing of an exponential sum on a half-line, whose coefficients must then vanish
+(`eq_zero_of_hasSum_exp_eq_zero`). -/
+theorem isEmpty_exteriorZeros_of_hasSum (τ : ℝ≥0ˣ →ₜ* C𝔽)
+    (hτ : RightInverse τ (ideleClassNorm F)) (α : ℝ)
+    (hT : ∀ φ : BruhatCompactSupport C𝔽, (∀ g : C₁, φ.val g = 0) →
+      HasSum (fun z : exteriorZeros(τ, α) ↦ zeroTerm(φ, z)) 0) :
+    IsEmpty exteriorZeros(τ, α) :=
+  ⟨fun z₀ ↦ exteriorZeros_false_of_hasSum_characterNormTest τ hτ z₀ fun φ hφ _ ↦ hT φ hφ⟩
+
 /-- Paper: Theorem 12.5.1.1, pp. 519–520, and §1.4, p. 30. For each half-width α, the
 conclusion of `traceFormula_exteriorZeros` holds for every test vanishing on the norm-one classes
 exactly when no completed Hecke L-function of a character trivial on the norm section has a zero
@@ -1184,6 +1195,53 @@ theorem hasSum_exteriorZeros_iff_isEmpty (τ : ℝ≥0ˣ →ₜ* C𝔽)
   ⟨isEmpty_exteriorZeros_of_hasSum τ hτ α, fun h _ _ ↦ by
     have := h
     exact hasSum_empty⟩
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. For a test that is a smooth compactly supported function
+of the logarithm of the norm, the zero term of an exterior zero vanishes unless the character of
+the zero is trivial. By `normTest_mellin` the Fourier–Mellin transform of such a test vanishes at
+every character that is not trivial on the norm-one classes, and a character trivial on the norm
+section and on the norm-one classes is trivial. -/
+theorem exteriorZeros_normTest_zeroTerm_eq_zero (τ : ℝ≥0ˣ →ₜ* C𝔽)
+    (hτ : RightInverse τ (ideleClassNorm F)) {φ : BruhatCompactSupport C𝔽}
+    (hφ : ∃ g : ℝ → ℂ, ContDiff ℝ (∞) g ∧ HasCompactSupport g ∧
+      ∀ x, φ.val x = g (Real.log ((ideleClassNorm F x : ℝ≥0) : ℝ)))
+    {α : ℝ} (z : exteriorZeros(τ, α)) (hz : z.val.1.val ≠ 1) :
+    zeroTerm(φ, z) = 0 := by
+  obtain ⟨g, hg, -, hφg⟩ := hφ
+  have hC : ¬ ∀ u : C₁, z.val.1.val u.val = 1 := fun hC ↦ hz (grh_character_eq τ hτ
+    z.val.1.property (fun t ↦ PontryaginDual.one_apply (τ t)) fun u ↦ by
+      rw [inv_one, mul_one]; exact hC u)
+  rw [normTest_mellin g hg.continuous φ hφg, ite_eq_right hC, zero_mul, mul_zero]
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. For each half-width `α`, the exterior zero terms of
+every test that vanishes on the norm-one classes and is a smooth compactly supported function of
+the logarithm of the norm sum to zero exactly when the completed Hecke L-function of the trivial
+character has no zero with `|Re s − 1/2| ≥ α`. For such tests only the trivial character
+contributes (`exteriorZeros_normTest_zeroTerm_eq_zero`), and for the trivial character the tests
+`h(log|·| − y)` of `isEmpty_exteriorZeros_of_hasSum` are of this kind.
+Deviation: the paper allows every test vanishing on the norm-one classes; here only functions of
+the norm, which see the trivial character alone. -/
+theorem hasSum_exteriorZeros_normTest_iff_isEmpty (τ : ℝ≥0ˣ →ₜ* C𝔽)
+    (hτ : RightInverse τ (ideleClassNorm F)) (α : ℝ) :
+    (∀ φ : BruhatCompactSupport C𝔽, (∀ g : C₁, φ.val g = 0) →
+      (∃ g : ℝ → ℂ, ContDiff ℝ (∞) g ∧ HasCompactSupport g ∧
+        ∀ x, φ.val x = g (Real.log ((ideleClassNorm F x : ℝ≥0) : ℝ))) →
+      HasSum (fun z : exteriorZeros(τ, α) ↦ zeroTerm(φ, z)) 0) ↔
+      IsEmpty {s : ℂ // 0 < ord(1, s) ∧ α ≤ |s.re - 1 / 2|} := by
+  constructor
+  · intro hT
+    refine ⟨fun s ↦ exteriorZeros_false_of_hasSum_characterNormTest τ hτ
+      (⟨(⟨1, fun t ↦ PontryaginDual.one_apply (τ t)⟩, s.val), s.property⟩ : exteriorZeros(τ, α))
+      fun φ hφ ⟨g, hg, hgc, hφg⟩ ↦ hT φ hφ ⟨g, hg, hgc, fun x ↦ ?_⟩⟩
+    rw [hφg x]
+    change (((1 : PontryaginDual C𝔽)⁻¹ x : Circle) : ℂ) * _ = _
+    rw [inv_one, PontryaginDual.one_apply, Circle.coe_one, one_mul]
+  · intro h φ _ hφ
+    have h0 : (fun z : exteriorZeros(τ, α) ↦ zeroTerm(φ, z)) = 0 := funext fun z ↦
+      exteriorZeros_normTest_zeroTerm_eq_zero τ hτ hφ z fun h1 ↦
+        h.false ⟨z.val.2, h1 ▸ z.property.1, z.property.2⟩
+    rw [h0]
+    exact hasSum_zero
 
 end NormTests
 
