@@ -2120,6 +2120,53 @@ private theorem exists_indentation_tendsto_tail_extend {L A : Type*} [CommGroup 
     simp only [hval] at key
     exact ⟨key.1, key.2.trans heq⟩
 
+/-- If an open subgroup meets every coset of a closed discrete subgroup, a normalized
+indentation on it extends by zero to a normalized indentation on the whole group. -/
+theorem exists_indentation_supported_in_openSubgroup
+    [Countable H] (hH : IsClosed (H : Set G))
+    (U : Subgroup G) (hU : IsOpen (U : Set G))
+    (hcover : ∀ x : G, ∃ h ∈ H, h⁻¹ * x ∈ U) :
+    ∃ b : G → ℝ, IsIndentation H countH b ∧ tsupport b ⊆ U ∧
+      IsIndentation (H.comap U.subtype) Measure.count (fun x : U ↦ b x) := by
+  classical
+  let H₀ := H.comap U.subtype
+  let j : H₀ → H := fun h ↦ ⟨h.1.1, h.2⟩
+  have hj : Function.Injective j := fun a b hab ↦
+    Subtype.ext (Subtype.ext (congrArg (fun h : H ↦ (h : G)) hab))
+  have : LocallyCompactSpace U := hU.isOpenEmbedding_subtypeVal.locallyCompactSpace
+  have : SecondCountableTopology U :=
+    hU.isOpenEmbedding_subtypeVal.isInducing.secondCountableTopology
+  have : DiscreteTopology H₀ := DiscreteTopology.of_continuous_injective
+    (f := j) (by fun_prop) hj
+  have : Countable H₀ := hj.countable
+  have : (Measure.count : Measure H₀).IsHaarMeasure :=
+    { lt_top_of_isCompact := fun _ h ↦ Measure.count_apply_lt_top.mpr h.finite_of_discrete
+      open_pos := fun _ _ h ↦ Measure.count_ne_zero h }
+  obtain ⟨u, hu⟩ := exists_indentation H₀ (hH.preimage continuous_subtype_val)
+    (Measure.count : Measure H₀)
+  let b : G → ℝ := fun x ↦ if hx : x ∈ U then u ⟨x, hx⟩ else 0
+  have hbU (x : U) : b x = u x := by simp [b]
+  have hb0 (x : G) (hx : x ∉ U) : b x = 0 := by simp [b, hx]
+  have hclosed := U.isClosed_of_isOpen hU
+  have hcont : Continuous b := by
+    refine continuous_iff_continuousAt.2 fun x ↦ ?_
+    by_cases hx : x ∈ U
+    · have hlocal : ContinuousAt (b ∘ Subtype.val) (⟨x, hx⟩ : U) := by
+        rw [show b ∘ Subtype.val = u from funext hbU]
+        exact hu.1.continuousAt
+      exact hU.isOpenEmbedding_subtypeVal.continuousAt_iff.mp hlocal
+    · refine continuousAt_const.congr (f := fun _ ↦ (0 : ℝ)) ?_
+      filter_upwards [hclosed.isOpen_compl.mem_nhds hx] with y hy
+      exact (hb0 y hy).symm
+  refine ⟨b, ?_, closure_minimal (fun x hx ↦ by_contra fun hn ↦ hx (hb0 x hn)) hclosed, ?_⟩
+  · refine exists_indentation_tendsto_tail_extend H H₀ hH U.subtype
+      hU.isOpenEmbedding_subtypeVal (fun _ ↦ Iff.rfl) b u hcont hbU
+      (fun x hx ↦ hb0 x fun hxU ↦ hx ⟨⟨x, hxU⟩, rfl⟩) (fun x ↦ ?_) hu
+    obtain ⟨h, hh, hx⟩ := hcover x
+    exact ⟨h, hh, ⟨⟨_, hx⟩, rfl⟩⟩
+  · rw [show (fun x : U ↦ b x) = u from funext hbU]
+    exact hu
+
 -- TODO(paper-gap): The closing citation on p. 513 refers to the tail definition
 -- (12.2.2.26); the convergence claim is (12.2.2.27).
 -- TODO(paper-gap): In (12.2.2.31), u₁ is only defined on G₀, but the inner integral
@@ -2150,48 +2197,17 @@ theorem exists_indentation_tendsto_tail (K : ℕ → Subgroup G)
   have _ := hKrank
   classical
   let : Countable H := TopologicalSpace.separableSpace_iff_countable.mp inferInstance
-  have hK0c : IsClosed (K 0 : Set G) := Subgroup.isClosed_of_isOpen _ (hKopen 0)
   have hcover : ∀ x : G, ∃ h ∈ H, h⁻¹ * x ∈ (K 0 : Set G) := by
     intro x
     obtain ⟨a, ha, -⟩ := hS.1.2.1 x
     refine ⟨(a : G)⁻¹, H.inv_mem a.2, ?_⟩
     rw [inv_inv]
     exact hD₀ ha
-  let H₀ : Subgroup (K 0) := H.comap (K 0).subtype
-  let jH : H₀ → H := fun h ↦ ⟨h.1.1, h.2⟩
-  have hjH : Function.Injective jH := fun a b hab ↦
-    Subtype.ext (Subtype.ext (congrArg (fun h : H ↦ (h : G)) hab))
-  have : LocallyCompactSpace (K 0) := (hKopen 0).isOpenEmbedding_subtypeVal.locallyCompactSpace
-  have : SecondCountableTopology (K 0) :=
-    (hKopen 0).isOpenEmbedding_subtypeVal.isInducing.secondCountableTopology
-  have : DiscreteTopology H₀ := DiscreteTopology.of_continuous_injective
-    (f := jH) (by fun_prop) hjH
-  have : Countable H₀ := hjH.countable
-  have : (Measure.count : Measure H₀).IsHaarMeasure :=
-    { lt_top_of_isCompact := fun _ hs ↦ Measure.count_apply_lt_top.mpr hs.finite_of_discrete
-      open_pos := fun _ _ hs ↦ Measure.count_ne_zero hs }
-  obtain ⟨u₁, hu₁⟩ := exists_indentation H₀ (hH.preimage continuous_subtype_val)
-    (Measure.count : Measure H₀)
-  let c : G → ℝ := fun x ↦ if hx : x ∈ K 0 then u₁ ⟨x, hx⟩ else 0
-  have hcK (x : K 0) : c x = u₁ x := by simp [c]
-  have hc0 (x : G) (hx : x ∉ K 0) : c x = 0 := by simp [c, hx]
-  have hcont : Continuous c := by
-    refine continuous_iff_continuousAt.2 fun x ↦ ?_
-    by_cases hx : x ∈ K 0
-    · have h1 : ContinuousAt (c ∘ Subtype.val) (⟨x, hx⟩ : K 0) := by
-        have : c ∘ Subtype.val = u₁ := funext hcK
-        rw [this]
-        exact hu₁.1.continuousAt
-      exact (hKopen 0).isOpenEmbedding_subtypeVal.continuousAt_iff.1 h1
-    · refine continuousAt_const.congr (f := fun _ ↦ (0 : ℝ)) ?_
-      filter_upwards [hK0c.isOpen_compl.mem_nhds hx] with y hy
-      exact (hc0 y hy).symm
-  have hc : IsIndentation H countH c := by
-    refine exists_indentation_tendsto_tail_extend H H₀ hH (K 0).subtype
-      (hKopen 0).isOpenEmbedding_subtypeVal (fun a ↦ Iff.rfl) c u₁ hcont hcK
-      (fun x hx ↦ hc0 x fun hx0 ↦ hx ⟨⟨x, hx0⟩, rfl⟩) (fun x ↦ ?_) hu₁
-    obtain ⟨h, hh, hx⟩ := hcover x
-    exact ⟨h, hh, ⟨⟨_, hx⟩, rfl⟩⟩
+  obtain ⟨c, hc, hcsupp, hu₁⟩ :=
+    exists_indentation_supported_in_openSubgroup H hH (K 0) (hKopen 0) hcover
+  have hc0 (x : G) (hx : x ∉ K 0) : c x = 0 := by
+    by_contra hn
+    exact hx (hcsupp (subset_tsupport c hn))
   have hrestrict : ∀ n, IsIndentation (H.comap (K n).subtype) Measure.count
       (fun x : K n ↦ c x) := by
     intro n
@@ -2204,9 +2220,14 @@ theorem exists_indentation_tendsto_tail (K : ℕ → Subgroup G)
     have hjn : Function.Injective jn := fun a b hab ↦
       Subtype.ext (Subtype.ext (congrArg (fun h : H ↦ (h : G)) hab))
     have : Countable (H.comap (K n).subtype) := hjn.countable
+    let H₀ := H.comap (K 0).subtype
+    let j₀ : H₀ → H := fun h ↦ ⟨h.1.1, h.2⟩
+    have : Countable H₀ :=
+      (show Function.Injective j₀ from fun a b hab ↦
+        Subtype.ext (Subtype.ext (congrArg (fun h : H ↦ (h : G)) hab))).countable
     refine exists_indentation_tendsto_tail_extend (H.comap (K n).subtype) H₀
-      (hH.preimage continuous_subtype_val) ι hι (fun a ↦ Iff.rfl) _ u₁
-      (hcont.comp continuous_subtype_val) (fun a ↦ hcK a) ?_ ?_ hu₁
+      (hH.preimage continuous_subtype_val) ι hι (fun _ ↦ Iff.rfl) _ (fun x : K 0 ↦ c x)
+      (hc.1.comp continuous_subtype_val) (fun _ ↦ rfl) ?_ ?_ hu₁
     · intro x hx
       exact hc0 x fun hx0 ↦ hx ⟨⟨x, hx0⟩, rfl⟩
     · intro x

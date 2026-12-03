@@ -2,6 +2,7 @@ module
 
 public import RiemannMasullo.Ch11_ShellStructure.Sec3
 public import RiemannMasullo.Ch12_TraceGeometric.Sec2
+import RiemannMasullo.AppD_SchwartzBruhat.Sec1d
 
 /-! # Individual divisorial shell masses for normalized indentations -/
 
@@ -121,6 +122,29 @@ private def principalSheetEquiv : Fˣ ≃ H𝔽 :=
 private theorem principalSheetEquiv_apply (r : Fˣ) :
     ((principalSheetEquiv r : H𝔽) : I𝔽) = prin r :=
   MonoidHom.ofInjective_apply (ideleGroup_quotient.{_, 0} F).1
+
+/-- Paper: (12.2.2.1)–(12.2.2.2), p. 508. Summing the normalized kernel lift over
+the principal translates of the second coordinate recovers the original kernel. -/
+theorem hasSum_diagonalIndentationLift_principal
+    {b : I𝔽 → ℝ} (hb : IsIndentation H𝔽 Measure.count b)
+    (K : (I𝔽 ⧸ H𝔽) × (I𝔽 ⧸ H𝔽) → ℂ) (x y : I𝔽) :
+    HasSum (fun ξ : Fˣ ↦ diagonalIndentationLift H𝔽 Measure.count b K (x, prin ξ * y))
+      (K (π𝔽 x, π𝔽 y)) := by
+  have hx := hasSum_indentation_sheets H𝔽 hb x
+  have hy := hasSum_indentation_sheets H𝔽 hb y
+  have hprod := hx.mul hy (hx.summable.mul_of_nonneg hy.summable
+    (fun _ ↦ hb.2.1 _) (fun _ ↦ hb.2.1 _))
+  have hw : HasSum (fun h : H𝔽 ↦
+      diagonalIndentationWeight H𝔽 Measure.count b (x, (h : I𝔽) * y)) 1 := by
+    simpa [hprod.tsum_eq] using hasSum_indentation_overlap_mask H𝔽 hb univ x y
+  have he := (principalSheetEquiv (F := F)).hasSum_iff.mpr hw
+  have hcomplex := (Complex.hasSum_ofReal.mpr he).mul_right (K (π𝔽 x, π𝔽 y))
+  rw [Complex.ofReal_one, one_mul] at hcomplex
+  apply hcomplex.congr_fun
+  intro ξ
+  have hπ : π𝔽 (prin ξ) = 1 := (QuotientGroup.eq_one_iff _).mpr ⟨ξ, rfl⟩
+  simp only [Function.comp_apply, principalSheetEquiv_apply, diagonalIndentationLift,
+    Prod.map_apply, map_mul, hπ, one_mul]
 
 /-- Paper: (11.3.1.4), p. 494, and (12.2.2.1), p. 508.
 The probability that two independent principal translates carrying the indentation weights
@@ -304,6 +328,127 @@ theorem normSection_divisorialKernelDifference_indentation_eq_zero_iff (S : Fins
     rw [shellVal_mul, hy, mul_one]
   simpa only [he] using divisorialKernelDifference_indentation_eq_zero_iff S k hb K
     (canonicalIdeleNormSection F t) y
+
+private theorem mem_sLocalDivisorialStratum_div_of_ne_zero (S : Finset V)
+    {b : I𝔽 → ℝ} (hsupp : tsupport b ⊆ sLocalDivisorialStratum F S) {x y : I𝔽}
+    (hw : diagonalIndentationWeight H𝔽 Measure.count b (x, y) ≠ 0) :
+    y / x ∈ sLocalDivisorialStratum F S := by
+  unfold diagonalIndentationWeight at hw
+  obtain ⟨h, hh⟩ := exists_ne_zero_of_integral_ne_zero hw
+  obtain ⟨hx, hy⟩ := mul_ne_zero_iff.mp hh
+  rw [sLocalDivisorialStratum_eq_range_integralIdeleInsertion S] at hsupp ⊢
+  have hratio := (integralIdeleInsertion F S).range.div_mem
+    (hsupp (subset_tsupport b hy)) (hsupp (subset_tsupport b hx))
+  rwa [mul_div_mul_left_eq_div] at hratio
+
+/-- Paper: Theorem 12.5.1.1, p. 520, and Proposition 12.2.2.2(2), p. 508.
+For a normalized indentation supported in the S-stage, the relative cutoff retains
+the whole principal sum on the skew diagonal, at every representative. The literal
+second-coordinate cutoff multiplies the quotient value by the indicator of the stage
+at the first representative.
+Reconstruction: The relative cutoff tests the ratio of the two arguments. It agrees
+with the second-coordinate cutoff when the first argument is in the S-stage. -/
+theorem hasSum_sLocalIndentation_skewDiagonal (S : Finset V)
+    {b : I𝔽 → ℝ} (hb : IsIndentation H𝔽 Measure.count b)
+    (hsupp : tsupport b ⊆ sLocalDivisorialStratum F S)
+    (K : (I𝔽 ⧸ H𝔽) × (I𝔽 ⧸ H𝔽) → ℂ) (x : I𝔽) :
+    HasSum (fun ξ : Fˣ ↦ (sLocalDivisorialStratum F S).indicator
+      (fun r ↦ diagonalIndentationLift H𝔽 Measure.count b K (x, r * x)) (prin ξ))
+      (K (π𝔽 x, π𝔽 x)) ∧
+    HasSum (fun ξ : Fˣ ↦ (sLocalDivisorialStratum F S).indicator
+      (fun y ↦ diagonalIndentationLift H𝔽 Measure.count b K (x, y)) (prin ξ * x))
+      ((sLocalDivisorialStratum F S).indicator (fun _ ↦ K (π𝔽 x, π𝔽 x)) x) := by
+  have hsum := hasSum_diagonalIndentationLift_principal hb K x x
+  have hratio (ξ : Fˣ) :
+      diagonalIndentationWeight H𝔽 Measure.count b (x, prin ξ * x) ≠ 0 →
+        prin ξ ∈ sLocalDivisorialStratum F S := by
+    intro hw
+    simpa only [mul_div_cancel_right] using
+      mem_sLocalDivisorialStratum_div_of_ne_zero S hsupp hw
+  constructor
+  · apply hsum.congr_fun
+    intro ξ
+    by_cases hw : diagonalIndentationWeight H𝔽 Measure.count b (x, prin ξ * x) = 0
+    · simp [Set.indicator, diagonalIndentationLift, hw]
+    · rw [indicator_of_mem (hratio ξ hw)]
+  · by_cases hx : x ∈ sLocalDivisorialStratum F S
+    · rw [indicator_of_mem hx]
+      apply hsum.congr_fun
+      intro ξ
+      by_cases hw : diagonalIndentationWeight H𝔽 Measure.count b (x, prin ξ * x) = 0
+      · simp [Set.indicator, diagonalIndentationLift, hw]
+      · have hy := hratio ξ hw
+        have hmem : prin ξ * x ∈ sLocalDivisorialStratum F S := by
+          rw [sLocalDivisorialStratum_eq_range_integralIdeleInsertion S] at hx hy ⊢
+          exact (integralIdeleInsertion F S).range.mul_mem hy hx
+        rw [indicator_of_mem hmem]
+    · rw [indicator_of_notMem hx]
+      apply (hasSum_zero : HasSum (fun _ : Fˣ ↦ (0 : ℂ)) 0).congr_fun
+      intro ξ
+      by_cases hw : diagonalIndentationWeight H𝔽 Measure.count b (x, prin ξ * x) = 0
+      · simp [Set.indicator, diagonalIndentationLift, hw]
+      · have hy : prin ξ * x ∉ sLocalDivisorialStratum F S := by
+          intro hy
+          have hξ := hratio ξ hw
+          rw [sLocalDivisorialStratum_eq_range_integralIdeleInsertion S] at hx hy hξ
+          exact hx (inv_mul_cancel_left (prin ξ) x ▸
+            (integralIdeleInsertion F S).range.mul_mem ((integralIdeleInsertion F S).range.inv_mem hξ) hy)
+        rw [indicator_of_notMem hy]
+
+/-- Paper: Theorem 12.5.1.1, p. 520. At a fixed saturated base, every off-base shell
+of a stage-supported indentation vanishes when the first argument is in the stage.
+Reconstruction: Use the normalized lift of (12.2.2.2), p. 508. -/
+theorem sLocalIndentation_divisorialKernelDifference_eq_zero (S : Finset V)
+    (hS : ∀ v ∈ S, ∀ w : V, w.under (𝓞 ℚ) = v.under (𝓞 ℚ) → w ∈ S)
+    {b : I𝔽 → ℝ} (hsupp : tsupport b ⊆ sLocalDivisorialStratum F S) (k : ℕ)
+    (K : (I𝔽 ⧸ H𝔽) × (I𝔽 ⧸ H𝔽) → ℂ) {x y : I𝔽}
+    (hx : x ∈ sLocalDivisorialStratum F S) :
+    divisorialKernelDifference S k (diagonalIndentationLift H𝔽 Measure.count b K) (x, y) = 0 := by
+  by_cases hw : diagonalIndentationWeight H𝔽 Measure.count b (x, y) = 0
+  · simp [divisorialKernelDifference, diagonalIndentationLift, hw]
+  · have hr := mem_sLocalDivisorialStratum_div_of_ne_zero S hsupp hw
+    have hy : y ∈ sLocalDivisorialStratum F S := by
+      rw [sLocalDivisorialStratum_eq_range_integralIdeleInsertion S] at hr hx ⊢
+      exact div_mul_cancel y x ▸ (integralIdeleInsertion F S).range.mul_mem hr hx
+    rw [← iInter_primaryDivisorialStratum S hS] at hy
+    have hall := mem_iInter.mp hy
+    simp only [divisorialKernelDifference, divisorialIndicator_eq_indicator,
+      indicator_of_mem (hall _), sub_self, zero_mul]
+
+/-- Paper: Theorem 12.5.1.1, p. 520. The hypothesis on the S-integer Picard group
+allows the base to be chosen before the normalized indentation.
+Reconstruction: Extend an indentation on the open S-stage by zero. The resulting lift
+is used in `hasSum_sLocalIndentation_skewDiagonal` and
+`sLocalIndentation_divisorialKernelDifference_eq_zero`. -/
+theorem exists_sLocalIndentation (S : Finset V)
+    (hPic : Subsingleton (CommRing.Pic ((S : Set V).integer F))) :
+    ∃ b : I𝔽 → ℝ, IsIndentation H𝔽 Measure.count b ∧ tsupport b ⊆ sLocalDivisorialStratum F S := by
+  let := (ideleGroup_topology F).2.1
+  let := (ideleGroup_topology F).2.2.1
+  let := idele_secondCountable F
+  let : DiscreteTopology H𝔽 := isDiscrete_iff_discreteTopology.mp
+    (ideleGroup_quotient.{_, 0} F).2.2.1
+  have hH : IsClosed (H𝔽 : Set I𝔽) := (ideleGroup_quotient.{_, 0} F).2.1
+  let U := (integralIdeleInsertion F S).range
+  have hU : IsOpen (U : Set I𝔽) := (integralIdeleInsertion_isOpenEmbedding F S).isOpen_range
+  obtain ⟨⟨e⟩, _⟩ := sIdeleClassInsertion_cokernel F S
+  let := hPic
+  have htop : (sIdeleClassInsertion F S).range = ⊤ :=
+    QuotientGroup.subgroup_eq_top_of_subsingleton _ e.injective.subsingleton
+  have hcover (x : I𝔽) : ∃ h ∈ H𝔽, h⁻¹ * x ∈ U := by
+    obtain ⟨c, hc⟩ : π𝔽 x ∈ (sIdeleClassInsertion F S).range := by rw [htop]; trivial
+    obtain ⟨u, rfl⟩ := QuotientGroup.mk'_surjective _ c
+    let a := integralIdeleInsertion F S u
+    have heq : π𝔽 a = π𝔽 x := hc
+    have ha : a ∈ U := ⟨u, rfl⟩
+    have hh : x * a⁻¹ ∈ H𝔽 := by
+      apply (QuotientGroup.eq_one_iff _).mp
+      change π𝔽 (x * a⁻¹) = 1
+      rw [map_mul, map_inv, heq, mul_inv_cancel]
+    exact ⟨x * a⁻¹, hh, by simpa [mul_inv_rev, mul_assoc] using ha⟩
+  rw [sLocalDivisorialStratum_eq_range_integralIdeleInsertion S]
+  obtain ⟨b, hb, hsupp, _⟩ := exists_indentation_supported_in_openSubgroup H𝔽 hH U hU hcover
+  exact ⟨b, hb, hsupp⟩
 
 end DivisorialShells
 
