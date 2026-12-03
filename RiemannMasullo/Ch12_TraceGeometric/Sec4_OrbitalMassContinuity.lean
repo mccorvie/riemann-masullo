@@ -227,7 +227,8 @@ private theorem integrable_etaCharacter (f : 𝒯) (ξ : H) (w : A) :
   refine hi.norm.mono' (hc.mul hψ).aestronglyMeasurable (ae_of_all _ fun z ↦ ?_)
   simp
 
-private theorem isLinearMap_fourierEta (ξ : H) (w : A) :
+/-- The Fourier transform of the translated test at one frequency is linear in the test. -/
+theorem isLinearMap_fourierEta (ξ : H) (w : A) :
     IsLinearMap ℂ (fun f : 𝒯 ↦ fourierA (sLocalTraceEta f ξ) w) :=
   isLinearMap_integral_of_isLinearMap νA _ (isLinearMap_etaCharacter ξ w)
     fun f ↦ integrable_etaCharacter f ξ w
@@ -288,7 +289,10 @@ private theorem continuous_bruhatCompactSupport_eval (y : I) :
     Continuous (fun f : 𝒯 ↦ f.val y) :=
   (continuous_schwartzBruhat_eval y).comp bruhatCompactSupport_continuous_toSchwartzBruhat
 
-private theorem continuous_fourierEta_comp {X : Type*} [AddCommGroup X] [Module ℂ X]
+/-- On a first countable barrelled space mapped continuously and linearly into the compact
+tests, the Fourier transform of the translated test at one frequency is continuous (Fatou's
+lemma, `MeasureTheory.linearContinuous_integral_of_continuous_eval`). -/
+theorem continuous_fourierEta_comp {X : Type*} [AddCommGroup X] [Module ℂ X]
     [TopologicalSpace X] [IsTopologicalAddGroup X] [FirstCountableTopology X] [BarrelledSpace ℂ X]
     (ι : X →ₗ[ℂ] BruhatCompactSupport I) (hι : Continuous ι) (ξ : H) (w : A) :
     Continuous (fun x ↦ fourierA (sLocalTraceEta (ι x) ξ) w) := by
@@ -333,7 +337,7 @@ end StageContinuity
 
 /-- On a strict LF-space, a seminorm is continuous as soon as its restriction to every Fréchet
 subspace is. -/
-private theorem continuous_seminorm_of_isStrictLFSpace {E : Type*} [AddCommGroup E] [Module ℂ E]
+theorem continuous_seminorm_of_isStrictLFSpace {E : Type*} [AddCommGroup E] [Module ℂ E]
     [TopologicalSpace E] (hE : IsStrictLFSpace E) (p : Seminorm ℂ E)
     (hp : ∀ U : Submodule ℂ E, IsFrechetTVS U → Continuous (fun x : U ↦ p x)) :
     Continuous p := by
