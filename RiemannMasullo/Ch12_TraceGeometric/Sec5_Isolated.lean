@@ -1340,6 +1340,75 @@ theorem exists_probabilityMeasure_Icc_complexMGF_eq_zero {ι : Type*} (p : ι �
   obtain ⟨μ, hμ⟩ := CompactSpace.iInter_nonempty hclosed hfinite
   exact ⟨μ, fun i => Set.mem_iInter.mp hμ i⟩
 
+section ExponentialAverage
+
+variable {ι : Type*} [Countable ι]
+
+/-- Averaging over a compact interval multiplies each normalized exponential term
+by the complex moment of the cutoff distribution at that frequency. -/
+private theorem integral_cutoffExponentialSum_eq_tsum {L : ℝ}
+    (μ : ProbabilityMeasure (Icc (0 : ℝ) L)) (p c : ι → ℂ)
+    (hc : Summable (fun i ↦ ‖c i‖)) {B t : ℝ} (hB : 0 ≤ B)
+    (ht : 0 ≤ t) (hp : ∀ i, (p i).re ≤ B) :
+    (∫ h, ∑' i, c i * Complex.exp (p i * ((t + h.val : ℝ) : ℂ)) ∂μ.toMeasure) =
+      ∑' i, (c i * Complex.exp (p i * (t : ℂ))) *
+        ProbabilityTheory.complexMGF Subtype.val μ.toMeasure (p i) := by
+  let E := Icc (0 : ℝ) L
+  let f (i : ι) (h : E) := c i * Complex.exp (p i * ((t + h.val : ℝ) : ℂ))
+  have hi (i : ι) : Integrable (f i) μ.toMeasure :=
+    Continuous.integrable_of_hasCompactSupport (by dsimp [f]; fun_prop)
+      (HasCompactSupport.of_compactSpace _)
+  have hbound (i : ι) (h : E) : ‖f i h‖ ≤ ‖c i‖ * Real.exp (B * (t + L)) := by
+    rw [show ‖f i h‖ = ‖c i‖ * Real.exp ((p i).re * (t + h.val)) by
+      simp [f, Complex.norm_exp, Complex.mul_re]]
+    apply mul_le_mul_of_nonneg_left _ (norm_nonneg _)
+    apply Real.exp_le_exp.mpr
+    calc
+      (p i).re * (t + h.val) ≤ B * (t + h.val) :=
+        mul_le_mul_of_nonneg_right (hp i) (add_nonneg ht h.property.1)
+      _ ≤ B * (t + L) := mul_le_mul_of_nonneg_left (by linarith [h.property.2]) hB
+  have hsum : Summable (fun i ↦ ∫ h, ‖f i h‖ ∂μ.toMeasure) := by
+    apply (hc.mul_right (Real.exp (B * (t + L)))).of_nonneg_of_le
+      (fun i ↦ integral_nonneg (fun _ ↦ norm_nonneg _))
+    intro i
+    calc
+      _ ≤ ∫ _ : E, ‖c i‖ * Real.exp (B * (t + L)) ∂μ.toMeasure :=
+        integral_mono (hi i).norm (integrable_const _) (hbound i)
+      (∫ _ : E, ‖c i‖ * Real.exp (B * (t + L)) ∂μ.toMeasure) =
+          ‖c i‖ * Real.exp (B * (t + L)) :=
+        integral_eq_const (ae_of_all _ fun _ ↦ rfl)
+  change (∫ h, ∑' i, f i h ∂μ.toMeasure) = _
+  rw [← integral_tsum_of_summable_integral_norm hi hsum]
+  apply tsum_congr
+  intro i
+  rw [ProbabilityTheory.complexMGF, ← integral_const_mul]
+  apply integral_congr_ae
+  exact ae_of_all _ fun h ↦ by
+    simp only [f, Complex.ofReal_add, mul_add, Complex.exp_add, mul_assoc]
+
+/-- Given summable half-turn delays for the competing frequencies, a single
+positive compact cutoff average isolates the selected normalized exponential
+coefficient at every nonnegative time. -/
+theorem exists_positiveCutoffAverage_isolates_exponentialCoefficient
+    (p c : ι → ℂ) (i₀ : ι) {L B : ℝ} (hB : 0 ≤ B)
+    (hp : ∀ i, (p i).re ≤ B) (h₀ : p i₀ = 0)
+    (hfreq : ∀ i, i ≠ i₀ → (p i).im ≠ 0)
+    (hL : ∀ I : Finset {i : ι // i ≠ i₀}, ∑ i ∈ I, Real.pi / |(p i.val).im| ≤ L)
+    (hc : Summable (fun i ↦ ‖c i‖)) :
+    ∃ μ : ProbabilityMeasure (Icc (0 : ℝ) L), ∀ t : ℝ, 0 ≤ t →
+      (∫ h, ∑' i, c i * Complex.exp (p i * ((t + h.val : ℝ) : ℂ)) ∂μ.toMeasure) = c i₀ := by
+  classical
+  obtain ⟨μ, hμ⟩ := exists_probabilityMeasure_Icc_complexMGF_eq_zero
+    (fun i : {i : ι // i ≠ i₀} ↦ p i.val) (fun i ↦ hfreq i.val i.property) hL
+  refine ⟨μ, fun t ht ↦ ?_⟩
+  rw [integral_cutoffExponentialSum_eq_tsum μ p c hc hB ht hp]
+  rw [tsum_eq_single i₀]
+  · simp [h₀, ProbabilityTheory.complexMGF]
+  · intro j hj
+    rw [hμ ⟨j, hj⟩, mul_zero]
+
+end ExponentialAverage
+
 end CompactCutoffFilter
 
 section CausalGateCriterion
