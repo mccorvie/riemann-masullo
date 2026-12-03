@@ -19142,6 +19142,47 @@ theorem sum_forced_large_moebius_weight_lcm (k U X : ℕ) (hk : 1 < k) (w : ℕ 
     simp only [hd, ite_true, eq_neg_of_add_eq_zero_left hsplit, neg_mul]
   · simp [hd]
 
+/-- The coprime part of a paired finite sum separates through two divisor rows. -/
+theorem sum_coprime_pair_weight_moebius {ι κ : Type*} (A : Finset ι) (B : Finset κ)
+    (a : ι → ℕ) (b : κ → ℕ) (f : ι → ℂ) (g : κ → ℂ) (K : ℕ)
+    (hK : ∀ i ∈ A, ∀ j ∈ B, 0 < (a i).gcd (b j) ∧ (a i).gcd (b j) ≤ K) :
+    (∑ i ∈ A, ∑ j ∈ B with (a i).Coprime (b j), f i * g j) =
+      ∑ k ∈ Finset.Icc 1 K, (μ k : ℂ) *
+        (∑ i ∈ A with k ∣ a i, f i) * (∑ j ∈ B with k ∣ b j, g j) := by
+  classical
+  have hdiv (n : ℕ) (hn : 0 < n) (hnK : n ≤ K) :
+      (Finset.Icc 1 K).filter (fun k ↦ k ∣ n) = n.divisors := by
+    ext k
+    simp only [mem_filter, Finset.mem_Icc, Nat.mem_divisors]
+    exact ⟨fun h ↦ ⟨h.2, hn.ne'⟩,
+      fun h ↦ ⟨⟨Nat.pos_of_dvd_of_pos h.1 hn, (Nat.le_of_dvd hn h.1).trans hnK⟩, h.1⟩⟩
+  have hsum (n : ℕ) : (∑ k ∈ n.divisors, (μ k : ℂ)) = if n = 1 then 1 else 0 := by
+    have hz : (∑ k ∈ n.divisors, μ k) = if n = 1 then (1 : ℤ) else 0 := by
+      rw [← coe_mul_zeta_apply, moebius_mul_coe_zeta, ArithmeticFunction.one_apply]
+    exact_mod_cast hz
+  calc
+    _ = ∑ i ∈ A, ∑ j ∈ B, (∑ k ∈ Finset.Icc 1 K,
+        if k ∣ a i ∧ k ∣ b j then (μ k : ℂ) else 0) * (f i * g j) := by
+      refine sum_congr rfl fun i hi ↦ ?_
+      rw [sum_filter]
+      refine sum_congr rfl fun j hj ↦ ?_
+      simp only [← Nat.dvd_gcd_iff]
+      rw [← sum_filter, hdiv _ (hK i hi j hj).1 (hK i hi j hj).2, hsum]
+      by_cases h : (a i).gcd (b j) = 1 <;> simp [h, Nat.Coprime]
+    _ = ∑ i ∈ A, ∑ k ∈ Finset.Icc 1 K, ∑ j ∈ B,
+        if k ∣ a i ∧ k ∣ b j then (μ k : ℂ) * (f i * g j) else 0 := by
+      refine sum_congr rfl fun i _ ↦ ?_
+      simp only [sum_mul, ite_mul, zero_mul]
+      exact sum_comm
+    _ = _ := by
+      rw [sum_comm]
+      refine sum_congr rfl fun k _ ↦ ?_
+      rw [sum_filter, sum_filter, mul_assoc (μ k : ℂ), sum_mul, mul_sum]
+      refine sum_congr rfl fun i _ ↦ ?_
+      simp only [mul_sum]
+      refine sum_congr rfl fun j _ ↦ ?_
+      by_cases hi : k ∣ a i <;> by_cases hj : k ∣ b j <;> simp [hi, hj]
+
 end ForcedMoebiusLcm
 
 end RiemannMasullo.Isolated
