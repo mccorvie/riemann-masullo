@@ -7,6 +7,9 @@ import RiemannMasullo.ForMathlib.MeasureTheory.Function.L1Space.Continuous
 import RiemannMasullo.AppC_LCTVS.Sec1
 import RiemannMasullo.AppC_LCTVS.Sec2a
 import RiemannMasullo.AppD_SchwartzBruhat.Sec3b
+import RiemannMasullo.ForMathlib.Analysis.Fourier.CompactGroup
+import Mathlib.MeasureTheory.Integral.DominatedConvergence
+import Mathlib.Topology.ContinuousMap.SecondCountableSpace
 
 /-!
 # The orbit kernel at a fixed annulus depends continuously on the lift
@@ -24,7 +27,13 @@ barrelled. This is the method of `Sec4_OrbitalMassContinuity` for the off-diagon
 
 Consequently the orbit kernels can be summed along every convergent series of lifts
 (`hasSum_sLocalTraceOrbitKernel_of_hasSum`), in particular along the normal angular series of a
-lift (`exists_sLocalTrace_normalAngularLifts_of_lift`).
+lift (`exists_sLocalTrace_normalAngularLifts_of_lift`). Along a normally convergent series of
+lifts `vω` of the angular pieces, whose kernels have the angular types `ω` in the first variable,
+the average of the kernel of the whole lift against a type `ω` over the norm-one group is the
+kernel of `vω` (`integral_star_character_mul_sLocalTraceOrbitKernel`): the values on one orbit
+of the norm-one group are bounded by one continuous seminorm of the lift (the kernels are
+continuous and the compact test space is barrelled), so the series can be integrated term by
+term, and distinct characters are orthogonal.
 -/
 
 @[expose] public noncomputable section
@@ -218,5 +227,161 @@ theorem hasSum_sLocalTraceOrbitKernel_of_hasSum (b : ℝ → ℂ) {Λ ερ εb C
     hderiv x₀ y₀
   simp only [hκ, hκf, (hE _).tsum_eq]
   exact hu.mapL E
+
+section KernelAverage
+
+local notation "J₁" => (sIdeleQuotientNorm F S).ker
+
+private theorem isCompact_normOne_angularKernel : IsCompact (J₁ : Set J) :=
+  (isProperMap_sIdeleQuotientNorm F S).isCompact_preimage (isCompact_singleton (x := 1))
+
+local instance instCompactNormOneAngularKernel : CompactSpace J₁ :=
+  isCompact_iff_compactSpace.mp isCompact_normOne_angularKernel
+
+local instance instCountableDualAngularKernel : Countable (PontryaginDual J₁) := by
+  let : LocallyCompactSpace J₁ := isCompact_normOne_angularKernel.isClosed.locallyCompactSpace
+  let : SecondCountableTopology J₁ := Topology.IsInducing.subtypeVal.secondCountableTopology
+  let : SecondCountableTopology Circle :=
+    inferInstanceAs (SecondCountableTopology (Metric.sphere (0 : ℂ) 1))
+  let : SecondCountableTopology (PontryaginDual J₁) :=
+    (ContinuousMonoidHom.isEmbedding_toContinuousMap J₁ Circle).secondCountableTopology
+  exact countable_of_Lindelof_of_discrete
+
+/-- The masked radial cutoff kernel is the mask times the unmasked one. -/
+private theorem sLocalTraceCutoffKernel_eq_mask_mul (f : 𝒯) (ρ : I → ℂ) (σ : A → ℂ) (x : I)
+    (y : A) : sLocalTraceCutoffKernel f ρ σ x y =
+      ρ x * sLocalTraceCutoffKernel f (fun _ ↦ 1) σ x y := by
+  simp only [sLocalTraceCutoffKernel, one_mul]
+
+/-- A descended orbit kernel is the mask times a continuous kernel at its representatives. -/
+private theorem exists_continuous_orbitKernel_mask (b : ℝ → ℂ) {εb Cb : ℝ} (ρ : J → ℝ)
+    (hb : ContDiff ℝ orbitOrder b) (hε : 0 < εb)
+    (hplateau : EqOn b (fun _ ↦ b 0) (Icc 0 εb))
+    (hderiv : ∀ j ≤ orbitOrder, ∀ r, 0 ≤ r → ‖iteratedDeriv j b r‖ ≤ Cb) (g : 𝒯) :
+    ∃ κ₀ : J → J → ℂ, Continuous (uncurry κ₀) ∧ ∀ x y : I,
+      ∑' ξ : H, raw(g,ρ,b) x (ξ.val * y).val =
+        ((ρ (QuotientGroup.mk x) : ℝ) : ℂ) * κ₀ (QuotientGroup.mk x) (QuotientGroup.mk y) := by
+  have horder : (2 : ℕ) ≤ orbitOrder := by omega
+  have hb₂ : ContDiff ℝ (2 : ℕ) b := hb.of_le (by exact_mod_cast horder)
+  obtain ⟨κ₀, hκ₀, hrep⟩ := exists_continuous_sLocalTraceOrbitSeries_radial g b hb₂ hε hplateau
+    fun j hj ↦ hderiv j (hj.trans horder)
+  refine ⟨κ₀, hκ₀, fun x y ↦ ?_⟩
+  rw [hrep, ← tsum_mul_left]
+  exact tsum_congr fun ξ ↦ sLocalTraceCutoffKernel_eq_mask_mul g _ _ x _
+
+/-- Paper: Theorem 12.4.1.1, Step II, p. 517. Isolating one angular type in the orbit kernel of a
+general lift (row C2 of #7354). Let `vω` be compact lifts, one for each angular type `ω`, with
+sum `f`, normally summable in every continuous seminorm, and let `κω`, `κ` be the descended orbit
+kernels of `vω` and `f` at a fixed annulus. If each `κω` has the type `ω` in its first variable,
+`κω (q h, y) = ω(h)⁻¹ κω (q, y)`, then for every finite invariant measure `μ₁` on the norm-one
+group, `∫ conj(ω(h)) κ(h⁻¹ q, y) dμ₁(h) = μ₁(J₁) κω (q, y)`.
+Reconstruction: the paper sums the per-type identities over the angular types without argument
+(p. 515, ERRATA I394). The values of the kernels on the orbit of `q` are bounded by one continuous
+seminorm of the lift (`exists_continuousLinearMap_sLocalTraceOrbitKernel`, barrelledness), so
+the series of kernels can be integrated term by term. -/
+theorem integral_star_character_mul_sLocalTraceOrbitKernel (b : ℝ → ℂ) {Λ ερ εb Cb : ℝ}
+    {ρ : J → ℝ} (hρ : IsModulatedCutoff Q Λ ερ ρ) (hb : ContDiff ℝ orbitOrder b)
+    (hε : 0 < εb) (hplateau : EqOn b (fun _ ↦ b 0) (Icc 0 εb))
+    (hderiv : ∀ j ≤ orbitOrder, ∀ r, 0 ≤ r → ‖iteratedDeriv j b r‖ ≤ Cb)
+    (μ₁ : Measure J₁) [IsFiniteMeasure μ₁] [μ₁.IsMulLeftInvariant] [NeZero μ₁]
+    (v : PontryaginDual J₁ → 𝒯) (f : 𝒯) (hv : HasSum v f)
+    (hvn : ∀ p : Seminorm ℂ 𝒯, Continuous p → Summable fun om ↦ p (v om))
+    (κ : PontryaginDual J₁ → J → J → ℂ) (κf : J → J → ℂ)
+    (hκ : ∀ om (x y : I), κ om (QuotientGroup.mk x) (QuotientGroup.mk y) =
+      ∑' ξ : H, raw(v om,ρ,b) x (ξ.val * y).val)
+    (hκf : ∀ x y : I, κf (QuotientGroup.mk x) (QuotientGroup.mk y) =
+      ∑' ξ : H, raw(f,ρ,b) x (ξ.val * y).val)
+    (hcov : ∀ om (q y : J) (h : J₁), κ om (q * h.val) y = (om h : ℂ)⁻¹ * κ om q y)
+    (om : PontryaginDual J₁) (q y : J) :
+    ∫ h, star (om h : ℂ) * κf (h.val⁻¹ * q) y ∂μ₁ = (μ₁.real univ : ℂ) * κ om q y := by
+  classical
+  -- Representatives and the continuous functionals along the orbit of `q`.
+  let xr (h : J₁) : I := Quotient.out (h.val⁻¹ * q)
+  have hxr (h : J₁) : (QuotientGroup.mk (xr h) : J) = h.val⁻¹ * q := QuotientGroup.out_eq' _
+  let yr : I := Quotient.out y
+  have hyr : (QuotientGroup.mk yr : J) = y := QuotientGroup.out_eq' _
+  choose E hE using fun h : J₁ ↦
+    exists_continuousLinearMap_sLocalTraceOrbitKernel b hρ hb hε hplateau hderiv (xr h) yr
+  have hval (g : 𝒯) (κg : J → J → ℂ)
+      (hκg : ∀ x y : I, κg (QuotientGroup.mk x) (QuotientGroup.mk y) =
+        ∑' ξ : H, raw(g,ρ,b) x (ξ.val * y).val) (h : J₁) :
+      κg (h.val⁻¹ * q) y = E h g := by
+    rw [← hxr h, ← hyr, hκg, (hE h g).tsum_eq]
+  -- One continuous seminorm bounds the functionals along the orbit.
+  have hbdd (g : 𝒯) : ∃ C, ∀ h : J₁, ‖E h g‖ ≤ C := by
+    obtain ⟨κ₀, hκ₀c, hκ₀⟩ := exists_continuous_orbitKernel_mask b ρ hb hε hplateau hderiv g
+    have hc : Continuous fun h : J₁ ↦ κ₀ (h.val⁻¹ * q) y :=
+      hκ₀c.comp ((continuous_subtype_val.inv.mul continuous_const).prodMk continuous_const)
+    obtain ⟨C, hC⟩ := isCompact_univ.exists_bound_of_continuousOn hc.continuousOn
+    refine ⟨C, fun h ↦ ?_⟩
+    rw [← (hE h g).tsum_eq, hκ₀, hxr, hyr, norm_mul, Complex.norm_real, Real.norm_eq_abs]
+    exact (mul_le_of_le_one_left (norm_nonneg _) (hρ.abs_le_one _)).trans (hC h (mem_univ _))
+  let p (h : J₁) : Seminorm ℂ 𝒯 := (normSeminorm ℂ ℂ).comp (E h).toLinearMap
+  have hpc (h : J₁) : Continuous (p h) := continuous_norm.comp (E h).continuous
+  have hpb : BddAbove (range p) := by
+    rw [Seminorm.bddAbove_range_iff]
+    intro g
+    obtain ⟨C, hC⟩ := hbdd g
+    refine ⟨C, ?_⟩
+    rintro _ ⟨h, rfl⟩
+    exact hC h
+  have : BarrelledSpace ℂ 𝒯 :=
+    (lfSpace_quotient_properties.1 bruhatCompactSupport_strictLF).barrelled
+  have hqc : Continuous ⇑(⨆ h, p h : Seminorm ℂ 𝒯) := by
+    rw [Seminorm.coe_iSup_eq hpb]
+    exact Seminorm.continuous_iSup p hpc hpb
+  have hle (g : 𝒯) (h : J₁) : ‖E h g‖ ≤ (⨆ h, p h : Seminorm ℂ 𝒯) g := by
+    rw [Seminorm.iSup_apply hpb]
+    exact le_ciSup (f := fun h ↦ p h g) (Seminorm.bddAbove_range_iff.mp hpb g) h
+  -- Term by term integration.
+  have hmeas (g : 𝒯) (κg : J → J → ℂ)
+      (hκg : ∀ x y : I, κg (QuotientGroup.mk x) (QuotientGroup.mk y) =
+        ∑' ξ : H, raw(g,ρ,b) x (ξ.val * y).val) :
+      AEStronglyMeasurable (fun h : J₁ ↦ star (om h : ℂ) * κg (h.val⁻¹ * q) y) μ₁ := by
+    obtain ⟨κ₀, hκ₀c, hκ₀⟩ := exists_continuous_orbitKernel_mask b ρ hb hε hplateau hderiv g
+    have he (h : J₁) : κg (h.val⁻¹ * q) y =
+        ((ρ (h.val⁻¹ * q) : ℝ) : ℂ) * κ₀ (h.val⁻¹ * q) y := by
+      rw [← hxr h, ← hyr, hκg, hκ₀]
+    have hm : Measurable fun h : J₁ ↦ κg (h.val⁻¹ * q) y := by
+      simp only [he]
+      exact (Complex.measurable_ofReal.comp (hρ.measurable.comp
+        (continuous_subtype_val.inv.mul continuous_const).measurable)).mul
+        (hκ₀c.comp ((continuous_subtype_val.inv.mul continuous_const).prodMk
+          continuous_const)).measurable
+    exact ((continuous_star.comp (continuous_subtype_val.comp om.continuous)).measurable.mul
+      hm).aestronglyMeasurable
+  have hsum := hasSum_integral_of_dominated_convergence (μ := μ₁)
+    (F := fun om' (h : J₁) ↦ star (om h : ℂ) * κ om' (h.val⁻¹ * q) y)
+    (f := fun h ↦ star (om h : ℂ) * κf (h.val⁻¹ * q) y)
+    (fun om' _ ↦ (⨆ h, p h : Seminorm ℂ 𝒯) (v om'))
+    (fun om' ↦ hmeas (v om') (κ om') (hκ om'))
+    (fun om' ↦ ae_of_all _ fun h ↦ by
+      rw [norm_mul, norm_star, Circle.norm_coe, one_mul, hval (v om') (κ om') (hκ om') h]
+      exact hle _ h)
+    (ae_of_all _ fun _ ↦ hvn _ hqc) (integrable_const _)
+    (ae_of_all _ fun h ↦ by
+      have hs := (hv.mapL (E h)).mul_left (star (om h : ℂ))
+      simpa only [hval (v _) (κ _) (hκ _) h, hval f κf hκf h] using hs)
+  -- Each term isolates its own type.
+  have hterm (om' : PontryaginDual J₁) :
+      ∫ h, star (om h : ℂ) * κ om' (h.val⁻¹ * q) y ∂μ₁ =
+        (if om = om' then (μ₁.real univ : ℂ) else 0) * κ om' q y := by
+    have he (h : J₁) : κ om' (h.val⁻¹ * q) y = (om' h : ℂ) * κ om' q y := by
+      rw [mul_comm, ← InvMemClass.coe_inv, hcov, map_inv, Circle.coe_inv, inv_inv]
+    simp only [he, ← mul_assoc]
+    rw [integral_mul_const, integral_character_pair]
+  simp only [hterm] at hsum
+  have hite : HasSum (fun om' : PontryaginDual J₁ ↦
+      (if om = om' then (μ₁.real univ : ℂ) else 0) * κ om' q y)
+      ((μ₁.real univ : ℂ) * κ om q y) := by
+    convert hasSum_ite_eq om ((μ₁.real univ : ℂ) * κ om q y) using 1
+    funext om'
+    by_cases h : om' = om
+    · subst h
+      simp
+    · simp [h, Ne.symm h]
+  exact hsum.unique hite
+
+end KernelAverage
 
 end RiemannMasullo
