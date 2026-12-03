@@ -4983,6 +4983,42 @@ theorem tendsto_zero_of_subexponential_vertical_boundary
 
 end VerticalBoundaryDecay
 
+section GaussianEdgePeak
+
+open Filter
+open scoped Topology
+
+/-- A rescaled local profile with an integrable Gaussian bound contributes its Gaussian
+mass to the normalized integral. This is the local integration step for a zero on the
+closed edge of the strip in the comparison on pp. 519–520. -/
+theorem tendsto_scaled_integral_of_local_gaussian
+    (scale : ℕ → ℝ) (f : ℕ → ℝ → ℝ) (center amplitude rate bound boundRate : ℝ)
+    (hscale : ∀ n, 0 < scale n) (hboundRate : 0 < boundRate)
+    (hf : ∀ n, Measurable (f n))
+    (hbound : ∀ n x, ‖f n (center + x / scale n)‖ ≤
+      bound * Real.exp (-boundRate * x ^ 2))
+    (hlim : ∀ x, Tendsto (fun n ↦ f n (center + x / scale n)) atTop
+      (𝓝 (amplitude * Real.exp (-rate * x ^ 2)))) :
+    Tendsto (fun n ↦ scale n * ∫ v : ℝ, f n v) atTop
+      (𝓝 (amplitude * √(Real.pi / rate))) := by
+  let profile (n : ℕ) (x : ℝ) := f n (center + x / scale n)
+  have hmeas (n : ℕ) : AEStronglyMeasurable (profile n) volume :=
+    ((hf n).comp (by fun_prop)).aestronglyMeasurable
+  have h := tendsto_integral_of_dominated_convergence
+    (fun x : ℝ ↦ bound * Real.exp (-boundRate * x ^ 2)) hmeas
+    ((integrable_exp_neg_mul_sq hboundRate).const_mul bound)
+    (fun n ↦ ae_of_all _ (hbound n)) (ae_of_all _ hlim)
+  have hintegral (n : ℕ) :
+      (∫ x : ℝ, profile n x) = scale n * ∫ v : ℝ, f n v := by
+    calc
+      _ = |scale n| • ∫ t : ℝ, f n (center + t) :=
+        Measure.integral_comp_div (fun t : ℝ ↦ f n (center + t)) (scale n)
+      _ = _ := by
+        rw [abs_of_pos (hscale n), smul_eq_mul, integral_add_left_eq_self]
+  simpa only [hintegral, integral_const_mul, integral_gaussian] using h
+
+end GaussianEdgePeak
+
 section CausalPrefixNorm
 
 open scoped ENNReal
