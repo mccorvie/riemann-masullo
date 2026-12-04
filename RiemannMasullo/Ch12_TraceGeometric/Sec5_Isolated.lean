@@ -22225,3 +22225,78 @@ theorem sum_rough_cutoff_insert_prime_sub {A : Type*} [AddCommGroup A]
 end
 
 end RiemannMasullo.Isolated
+
+/-! ## Log weights for the valuation-one block -/
+
+namespace RiemannMasullo.Isolated
+
+public section
+
+/-- Reindex an exact valuation-one shell by its cofactor, which avoids the
+new prime as well as the old cutoff product. -/
+private theorem sum_coprime_valuation_one_reindex {A : Type*} [AddCommMonoid A]
+    {p Q : ℕ} (hp : p.Prime) (hpQ : p.Coprime Q) (N : ℕ) (f : ℕ → A) :
+    (∑ n ∈ (Finset.Icc 1 N).filter
+        (fun n ↦ Q.Coprime n ∧ p ∣ n ∧ ¬ p * p ∣ n), f n) =
+      ∑ m ∈ (Finset.Icc 1 (N / p)).filter ((p * Q).Coprime ·), f (p * m) := by
+  symm
+  apply Finset.sum_nbij' (p * ·) (· / p)
+  · intro m hm
+    obtain ⟨hmI, hcop⟩ := Finset.mem_filter.mp hm
+    obtain ⟨hmpos, hmN⟩ := Finset.mem_Icc.mp hmI
+    obtain ⟨hpm, hQm⟩ := Nat.coprime_mul_iff_left.mp hcop
+    have hle : p * m ≤ N := by
+      simpa only [Nat.mul_comm m p] using (Nat.le_div_iff_mul_le hp.pos).mp hmN
+    refine Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr ⟨Nat.mul_pos hp.pos hmpos, hle⟩,
+      hpQ.symm.mul_right hQm, dvd_mul_right _ _, ?_⟩
+    exact fun hdvd ↦ (hp.coprime_iff_not_dvd.mp hpm) ((Nat.mul_dvd_mul_iff_left hp.pos).mp hdvd)
+  · intro n hn
+    obtain ⟨hnI, hcop, hdvd, hndvd⟩ := Finset.mem_filter.mp hn
+    obtain ⟨hnpos, hnN⟩ := Finset.mem_Icc.mp hnI
+    have heq : p * (n / p) = n := by
+      simpa only [Nat.mul_comm] using Nat.div_mul_cancel hdvd
+    have hQm : Q.Coprime (n / p) := by
+      rw [← heq, Nat.coprime_mul_iff_right] at hcop
+      exact hcop.2
+    have hpm : p.Coprime (n / p) := hp.coprime_iff_not_dvd.mpr fun h ↦ hndvd <| by
+      rw [← heq]
+      exact (Nat.mul_dvd_mul_iff_left hp.pos).mpr h
+    exact Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr
+      ⟨Nat.div_pos (Nat.le_of_dvd hnpos hdvd) hp.pos, Nat.div_le_div_right hnN⟩,
+      hpm.mul_left hQm⟩
+  · intro m _
+    simpa only [Nat.mul_comm] using Nat.mul_div_cancel m hp.pos
+  · intro n hn
+    simpa only [Nat.mul_comm] using Nat.div_mul_cancel (Finset.mem_filter.mp hn).2.2.1
+  · exact fun _ _ ↦ rfl
+
+/-- The log-weighted exact valuation-one shell splits into the constant
+log-prime contribution and the log-weighted prime and nonprime cofactors. -/
+theorem sum_log_smul_coprime_valuation_one {A : Type*} [AddCommMonoid A] [Module ℝ A]
+    {p Q : ℕ} (hp : p.Prime) (hpQ : p.Coprime Q) (N : ℕ) (f : ℕ → A) :
+    (∑ n ∈ (Finset.Icc 1 N).filter (fun n ↦ Q.Coprime n ∧ p ∣ n ∧ ¬ p * p ∣ n),
+        Real.log (n : ℝ) • f n) =
+      Real.log (p : ℝ) •
+        (∑ m ∈ (Finset.Icc 1 (N / p)).filter ((p * Q).Coprime ·), f (p * m)) +
+        (∑ m ∈ ((Finset.Icc 1 (N / p)).filter ((p * Q).Coprime ·)).filter Nat.Prime,
+          Real.log (m : ℝ) • f (p * m)) +
+        (∑ m ∈ ((Finset.Icc 1 (N / p)).filter ((p * Q).Coprime ·)).filter
+          (fun m ↦ ¬ m.Prime), Real.log (m : ℝ) • f (p * m)) := by
+  rw [sum_coprime_valuation_one_reindex hp hpQ]
+  let S := (Finset.Icc 1 (N / p)).filter ((p * Q).Coprime ·)
+  calc
+    (∑ m ∈ S, Real.log (↑(p * m) : ℝ) • f (p * m)) =
+        ∑ m ∈ S, (Real.log (p : ℝ) • f (p * m) + Real.log (m : ℝ) • f (p * m)) := by
+      refine Finset.sum_congr rfl fun m hm ↦ ?_
+      have hmpos := (Finset.mem_Icc.mp (Finset.mem_filter.mp hm).1).1
+      rw [Nat.cast_mul, Real.log_mul (Nat.cast_ne_zero.mpr hp.ne_zero)
+        (Nat.cast_ne_zero.mpr (Nat.ne_of_gt hmpos)), add_smul]
+    _ = Real.log (p : ℝ) • (∑ m ∈ S, f (p * m)) +
+        (∑ m ∈ S, Real.log (m : ℝ) • f (p * m)) := by
+      rw [Finset.sum_add_distrib, ← Finset.smul_sum]
+    _ = _ := by
+      rw [add_assoc, Finset.sum_filter_add_sum_filter_not]
+
+end
+
+end RiemannMasullo.Isolated
