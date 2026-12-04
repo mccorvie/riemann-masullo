@@ -23554,6 +23554,102 @@ theorem exists_pos_combination_with_prescribedAtoms_of_uniform_perturbation
       mul_assoc, ← Finset.mul_sum]
     exact add_le_add_right (mul_le_mul_of_nonneg_left hcoreCost hrest.le) _
 
+/-- Subtracting the nonnegative trapezoidal correction to the exponential
+weight improves the first tilted carrier moment bound when the two carrier
+means and the ordinary first carrier moment are small. -/
+theorem norm_tiltedFirstMoment_sub_le {ι : Type*} [Fintype ι] {a : ℝ} (ha : 0 < a)
+    (delay weight : ι → ℝ) (hdelay : ∀ i, 0 ≤ delay i) (hweight : ∀ i, 0 ≤ weight i)
+    (carrier : ι → ℂ) (hcarrier : ∀ i, ‖carrier i‖ = 1) :
+    let mass (b : ℝ) := ∑ i, (weight i * Real.exp (b * delay i) : ℝ)
+    let first (b : ℝ) := ∑ i, (weight i * (delay i * Real.exp (b * delay i)) : ℝ)
+    let cmass (b : ℝ) := ∑ i, ((weight i * Real.exp (b * delay i) : ℝ) : ℂ) * carrier i
+    let cfirst (b : ℝ) := ∑ i, ((weight i * (delay i * Real.exp (b * delay i)) : ℝ) : ℂ) * carrier i
+    ‖cfirst a - ((2 / a : ℝ) : ℂ) * (cmass a - cmass 0) + cfirst 0‖ ≤
+      first a - (2 / a) * (mass a - mass 0) + first 0 := by
+  intro mass first cmass cfirst
+  have trapezoid (u : ℝ) (hu : 0 ≤ u) :
+      0 ≤ u * Real.exp (a * u) - (2 / a) * (Real.exp (a * u) - 1) + u := by
+    let F (x : ℝ) := x * Real.exp x - 2 * (Real.exp x - 1) + x
+    have hF (x : ℝ) : HasDerivAt F (Real.exp x * (x - 1) + 1) x := by
+      have hd1 : HasDerivAt (fun y : ℝ ↦ y) 1 x := hasDerivAt_id x
+      have hd2 : HasDerivAt (fun y : ℝ ↦ 2 * (Real.exp y - 1)) (2 * Real.exp x) x :=
+        ((Real.hasDerivAt_exp x).sub_const 1).const_mul 2
+      have hd3 : HasDerivAt F (1 * Real.exp x + x * Real.exp x - 2 * Real.exp x + 1) x :=
+        ((hd1.mul (Real.hasDerivAt_exp x)).sub hd2).add hd1
+      convert hd3 using 1
+      ring
+    have hderiv (x : ℝ) : 0 ≤ Real.exp x * (x - 1) + 1 := by
+      have h := mul_le_mul_of_nonneg_right (Real.add_one_le_exp (-x)) (Real.exp_nonneg x)
+      rw [← Real.exp_add, neg_add_cancel, Real.exp_zero] at h
+      linarith only [h]
+    have hmono := monotone_of_hasDerivAt_nonneg hF hderiv
+    have h0 := hmono (mul_nonneg ha.le hu)
+    have hnonneg : 0 ≤ F (a * u) := by simpa [F] using h0
+    apply (div_nonneg hnonneg ha.le).trans_eq
+    dsimp [F]
+    field_simp
+  let residual (i : ι) := weight i *
+    (delay i * Real.exp (a * delay i) - (2 / a) * (Real.exp (a * delay i) - 1) + delay i)
+  have hresidual (i : ι) : 0 ≤ residual i :=
+    mul_nonneg (hweight i) (trapezoid (delay i) (hdelay i))
+  have hcomplex : cfirst a - ((2 / a : ℝ) : ℂ) * (cmass a - cmass 0) + cfirst 0 =
+      ∑ i, (residual i : ℂ) * carrier i := by
+    dsimp only [cmass, cfirst]
+    rw [← Finset.sum_sub_distrib, Finset.mul_sum, ← Finset.sum_sub_distrib,
+      ← Finset.sum_add_distrib]
+    apply Finset.sum_congr rfl
+    intro i _
+    simp [residual]
+    ring
+  have hreal : first a - (2 / a) * (mass a - mass 0) + first 0 = ∑ i, residual i := by
+    dsimp only [first, mass]
+    rw [← Finset.sum_sub_distrib, Finset.mul_sum, ← Finset.sum_sub_distrib,
+      ← Finset.sum_add_distrib]
+    apply Finset.sum_congr rfl
+    intro i _
+    simp [residual]
+    ring
+  rw [hcomplex, hreal]
+  calc
+    ‖∑ i, (residual i : ℂ) * carrier i‖ ≤ ∑ i, ‖(residual i : ℂ) * carrier i‖ := norm_sum_le _ _
+    _ = ∑ i, residual i := by
+      apply Finset.sum_congr rfl
+      intro i _
+      rw [norm_mul, hcarrier i, mul_one, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (hresidual i)]
+
+
+/-- Allocate two opposite first-moment contributions with a prescribed real
+first-moment cost. The two starts can include a common mean translation. -/
+theorem twoTiltedPair_weights (r S d s₁ s₂ : ℝ) (hr : 0 ≤ r) (hd : 0 < d)
+    (hs₁ : 0 ≤ s₁) (hs₂ : 0 ≤ s₂) (hgap : (1 + 2 * s₁ / d) * r < S) :
+    let ε₂ := (S - (1 + 2 * s₁ / d) * r) / (2 * d + 2 * s₁ + 2 * s₂)
+    let ε₁ := ε₂ + r / d
+    0 < ε₁ ∧ 0 < ε₂ ∧ d * (ε₁ - ε₂) = r ∧
+      ε₁ * (d + 2 * s₁) + ε₂ * (d + 2 * s₂) = S ∧ ε₁ + ε₂ ≤ S / d := by
+  intro ε₂ ε₁
+  have hdenom : 0 < 2 * d + 2 * s₁ + 2 * s₂ := by positivity
+  have hε₂ : 0 < ε₂ := div_pos (sub_pos.mpr hgap) hdenom
+  have hε₁ : 0 < ε₁ := add_pos_of_pos_of_nonneg hε₂ (div_nonneg hr hd.le)
+  have hdiff : d * (ε₁ - ε₂) = r := by
+    dsimp only [ε₁]
+    field_simp
+    ring
+  have hcost : ε₁ * (d + 2 * s₁) + ε₂ * (d + 2 * s₂) = S := by
+    dsimp only [ε₁, ε₂]
+    field_simp [hd.ne', hdenom.ne']
+    ring
+  have hbudget : ε₁ + ε₂ ≤ S / d := by
+    apply (le_div_iff₀ hd).mpr
+    calc
+      (ε₁ + ε₂) * d = ε₁ * d + ε₂ * d := add_mul _ _ _
+      _ ≤ ε₁ * (d + 2 * s₁) + ε₂ * (d + 2 * s₂) :=
+        add_le_add
+          (mul_le_mul_of_nonneg_left (by linarith only [hs₁]) hε₁.le)
+          (mul_le_mul_of_nonneg_left (by linarith only [hs₂]) hε₂.le)
+      _ = S := hcost
+  exact ⟨hε₁, hε₂, hdiff, hcost, hbudget⟩
+
+
 end
 
 end RiemannMasullo.Isolated
