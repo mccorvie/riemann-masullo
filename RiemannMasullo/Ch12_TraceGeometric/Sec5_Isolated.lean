@@ -22300,3 +22300,27 @@ theorem sum_log_smul_coprime_valuation_one {A : Type*} [AddCommMonoid A] [Module
 end
 
 end RiemannMasullo.Isolated
+
+/-! ## Squarefree cofactors of the valuation-one block -/
+
+namespace RiemannMasullo.Isolated
+
+public section
+
+/-- Restricting the valuation-one shell to squarefree integers restricts
+its cofactors to squarefree integers in the same cutoff. -/
+theorem sum_squarefree_coprime_valuation_one {A : Type*} [AddCommMonoid A]
+    {p Q : ℕ} (hp : p.Prime) (hpQ : p.Coprime Q) (N : ℕ) (f : ℕ → A) :
+    (∑ n ∈ ((Finset.Icc 1 N).filter
+        (fun n ↦ Q.Coprime n ∧ p ∣ n ∧ ¬ p * p ∣ n)).filter Squarefree, f n) =
+      ∑ m ∈ ((Finset.Icc 1 (N / p)).filter ((p * Q).Coprime ·)).filter Squarefree,
+        f (p * m) := by
+  rw [Finset.sum_filter (p := Squarefree), sum_coprime_valuation_one_reindex hp hpQ,
+    Finset.sum_filter (p := Squarefree)]
+  refine Finset.sum_congr rfl fun m hm ↦ ?_
+  have hpm := (Nat.coprime_mul_iff_left.mp (Finset.mem_filter.mp hm).2).1
+  simp only [Nat.squarefree_mul hpm, hp.squarefree, true_and]
+
+end
+
+end RiemannMasullo.Isolated
