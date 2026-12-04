@@ -22442,3 +22442,69 @@ theorem exists_pos_combination_of_uniform_perturbation
 end
 
 end RiemannMasullo.Isolated
+
+/-! ## Prime pairs in a squarefree semiprime cofactor -/
+
+namespace RiemannMasullo.Isolated
+
+public section
+
+/-- Reindex a squarefree cofactor with two prime factors by the unique
+increasing pair of primes. The weight is evaluated at the product. -/
+theorem sum_squarefree_semiprime_cofactor {A : Type*} [AddCommMonoid A]
+    (p N : ℕ) (f : ℕ → A) :
+    (∑ n ∈ (Finset.Icc 1 N).filter
+        (fun n ↦ Squarefree n ∧ n.primeFactors.card = 2 ∧ ∀ q ∈ n.primeFactors, p < q), f n) =
+      ∑ qr ∈ ((Finset.Icc 1 N).product (Finset.Icc 1 N)).filter
+          (fun qr ↦ p < qr.1 ∧ qr.1 < qr.2 ∧ qr.1.Prime ∧ qr.2.Prime ∧ qr.1 * qr.2 ≤ N),
+        f (qr.1 * qr.2) := by
+  have hcharacter (n : ℕ) :
+      (Squarefree n ∧ n.primeFactors.card = 2 ∧ ∀ q ∈ n.primeFactors, p < q) ↔
+        ∃ q r : ℕ, p < q ∧ q < r ∧ q.Prime ∧ r.Prime ∧ q * r = n := by
+    constructor
+    · rintro ⟨hsq, hcard, hcut⟩
+      obtain ⟨q, r, hlt, hq, hr, hprod⟩ :=
+        (Nat.squarefree_and_primeFactors_card_eq_two_iff n).mp ⟨hsq, hcard⟩
+      have hqmem : q ∈ n.primeFactors := hq.mem_primeFactors (hprod ▸ dvd_mul_right q r) hsq.ne_zero
+      exact ⟨q, r, hcut q hqmem, hlt, hq, hr, hprod⟩
+    · rintro ⟨q, r, hpq, hlt, hq, hr, rfl⟩
+      have hs := (Nat.squarefree_and_primeFactors_card_eq_two_iff (q * r)).mpr
+        ⟨q, r, hlt, hq, hr, rfl⟩
+      refine ⟨hs.1, hs.2, fun a ha ↦ ?_⟩
+      rw [Nat.primeFactors_mul hq.ne_zero hr.ne_zero, hq.primeFactors, hr.primeFactors] at ha
+      simp only [Finset.mem_union, Finset.mem_singleton] at ha
+      rcases ha with rfl | rfl
+      · exact hpq
+      · exact hpq.trans hlt
+  have hleast {q r a : ℕ} (hqr : q < r) (hq : q.Prime) (hr : r.Prime)
+      (ha : a.Prime) (hdvd : a ∣ q * r) : q ≤ a := by
+    rcases ha.dvd_mul.mp hdvd with hd | hd
+    · exact ((Nat.dvd_prime hq).mp hd |>.resolve_left ha.ne_one).ge
+    · exact hqr.le.trans ((Nat.dvd_prime hr).mp hd |>.resolve_left ha.ne_one).ge
+  symm
+  refine Finset.sum_nbij (fun qr : ℕ × ℕ ↦ qr.1 * qr.2) ?_ ?_ ?_ (fun _ _ ↦ rfl)
+  · rintro ⟨q, r⟩ hqr
+    obtain ⟨_, hpq, hlt, hq, hr, hN⟩ := Finset.mem_filter.mp hqr
+    exact Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr ⟨Nat.mul_pos hq.pos hr.pos, hN⟩,
+      (hcharacter (q * r)).mpr ⟨q, r, hpq, hlt, hq, hr, rfl⟩⟩
+  · rintro ⟨q, r⟩ hqr ⟨a, b⟩ hab heq
+    obtain ⟨_, _, hlt, hq, hr, _⟩ := Finset.mem_filter.mp hqr
+    obtain ⟨_, _, hlt', ha, hb, _⟩ := Finset.mem_filter.mp hab
+    change q * r = a * b at heq
+    have hqa : q ≤ a := hleast hlt hq hr ha (heq.symm ▸ dvd_mul_right a b)
+    have haq : a ≤ q := hleast hlt' ha hb hq (heq ▸ dvd_mul_right q r)
+    have hfirst := hqa.antisymm haq
+    exact Prod.ext hfirst (Nat.eq_of_mul_eq_mul_left hq.pos (hfirst.symm ▸ heq))
+  · intro n hn
+    obtain ⟨hnI, hncond⟩ := Finset.mem_filter.mp hn
+    obtain ⟨hnpos, hnN⟩ := Finset.mem_Icc.mp hnI
+    obtain ⟨q, r, hpq, hlt, hq, hr, hprod⟩ := (hcharacter n).mp hncond
+    have hqN := (Nat.le_of_dvd hnpos (hprod ▸ dvd_mul_right q r)).trans hnN
+    have hrN := (Nat.le_of_dvd hnpos (hprod ▸ dvd_mul_left r q)).trans hnN
+    refine ⟨(q, r), Finset.mem_filter.mpr ⟨Finset.mem_product.mpr ?_, hpq, hlt, hq, hr,
+      hprod ▸ hnN⟩, hprod⟩
+    exact ⟨Finset.mem_Icc.mpr ⟨hq.pos, hqN⟩, Finset.mem_Icc.mpr ⟨hr.pos, hrN⟩⟩
+
+end
+
+end RiemannMasullo.Isolated
