@@ -23279,3 +23279,78 @@ end ReflectedMaskedCompactTrace
 end
 
 end RiemannMasullo.Isolated
+
+/-! ## Causal band trace under a change of metric -/
+
+namespace RiemannMasullo.Isolated
+
+public section
+
+open Function
+
+/-- Transfer a causal relative trace through a continuous injection with a
+nuclear lift. The smoothed difference lands in the native band and vanishes
+on it, so its trace is zero. -/
+theorem hilbertTrace_causalBand_native_eq_flat
+    {H G : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    [NormedAddCommGroup G] [InnerProductSpace ℂ G] [CompleteSpace G]
+    (N : Submodule ℂ H) [N.HasOrthogonalProjection]
+    (F : Submodule ℂ G) [F.HasOrthogonalProjection]
+    (i : H →L[ℂ] G) (hi : Injective i)
+    (hband : ∀ v, i v ∈ F ↔ v ∈ N)
+    (Cn En : H →L[ℂ] H) (Cf Ef : G →L[ℂ] G)
+    (hC : i.comp Cn = Cf.comp i) (hE : i.comp En = Ef.comp i)
+    (hpreserve : ∀ y ∈ F, Cf y ∈ F)
+    (T : nuclearEndomorphisms H) (hT : T.val = Cn.comp (N.starProjection - En))
+    (X : G →L[ℂ] H) (hX : IsNuclearOperator X)
+    (hXeq : i.comp X = Cf.comp (F.starProjection - Ef)) :
+    hilbertTrace T = hilbertTrace ⟨i.comp X, (isNuclearOperator_factor_comps i hi X hX).2⟩ := by
+  let Y : nuclearEndomorphisms H := ⟨X.comp i, (isNuclearOperator_factor_comps i hi X hX).1⟩
+  let S := T - Y
+  have hCapply (v : H) : i (Cn v) = Cf (i v) := DFunLike.congr_fun hC v
+  have hEapply (v : H) : i (En v) = Ef (i v) := DFunLike.congr_fun hE v
+  have hXapply (w : G) : i (X w) = Cf (F.starProjection w - Ef w) :=
+    DFunLike.congr_fun hXeq w
+  have hTransport (v : H) :
+      i (S.val v) = Cf (i (N.starProjection v) - F.starProjection (i v)) := by
+    change i (T.val v - X (i v)) = _
+    simp only [hT, ContinuousLinearMap.comp_apply, sub_apply, map_sub, hCapply, hEapply, hXapply]
+    abel
+  have hRange (v : H) : S.val v ∈ N := by
+    apply (hband _).mp
+    rw [hTransport]
+    exact hpreserve _ (F.sub_mem ((hband _).mpr (N.starProjection_apply_mem v))
+      (F.starProjection_apply_mem (i v)))
+  have hKill (v : H) (hv : v ∈ N) : S.val v = 0 := by
+    apply hi
+    rw [hTransport, map_zero, N.starProjection_eq_self_iff.mpr hv,
+      F.starProjection_eq_self_iff.mpr ((hband v).mpr hv), sub_self, map_zero]
+  let P := N.starProjection
+  have hLeft : P * S.val = S.val := by
+    ext v
+    exact N.starProjection_eq_self_iff.mpr (hRange v)
+  have hRight : S.val * P = 0 := by
+    ext v
+    exact hKill _ (N.starProjection_apply_mem v)
+  have hCyclic := spectralRestriction_cyclic P S
+  have hL : (⟨P * S.val, mul_mem_nuclearEndomorphisms_left P S⟩ :
+      nuclearEndomorphisms H) = S := Subtype.ext hLeft
+  have hR : (⟨S.val * P, mul_mem_nuclearEndomorphisms_right P S⟩ :
+      nuclearEndomorphisms H) = 0 := Subtype.ext hRight
+  rw [hL, hR] at hCyclic
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := H)
+  have hTraceS : hilbertTrace S = 0 := hCyclic.trans (by rw [← htr, map_zero])
+  have hDiff : tr T - tr Y = 0 := by
+    rw [← map_sub, htr]
+    exact hTraceS
+  calc
+    hilbertTrace T = hilbertTrace Y := by
+      rw [← htr, ← htr]
+      exact sub_eq_zero.mp hDiff
+    _ = hilbertTrace ⟨i.comp X, (isNuclearOperator_factor_comps i hi X hX).2⟩ := by
+      rw [hilbertTrace_eq_nuclearTrace, hilbertTrace_eq_nuclearTrace]
+      exact nuclearTrace_factor_comps hilbert_approximationProperty hilbert_approximationProperty i hi X hX
+
+end
+
+end RiemannMasullo.Isolated
