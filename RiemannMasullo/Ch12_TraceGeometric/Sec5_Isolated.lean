@@ -22170,3 +22170,58 @@ theorem exists_probabilityMeasure_Icc_cancel_of_observed_phase_crossing {L a b :
 end
 
 end RiemannMasullo.Isolated
+
+/-! ## The signed block of an adjacent rough cutoff -/
+
+namespace RiemannMasullo.Isolated
+
+public section
+
+/-- The change in a finite rough sum on inserting a prime is the negative sum
+of the eliminated prime multiples, reindexed by their cofactors. -/
+theorem sum_rough_cutoff_insert_prime_sub {A : Type*} [AddCommGroup A]
+    {p Q : ℕ} (hp : p.Prime) (hpQ : p.Coprime Q) (N : ℕ) (f : ℕ → A) :
+    (∑ n ∈ (Finset.Icc 1 N).filter ((p * Q).Coprime ·), f n) -
+        (∑ n ∈ (Finset.Icc 1 N).filter (Q.Coprime ·), f n) =
+      -(∑ m ∈ (Finset.Icc 1 (N / p)).filter (Q.Coprime ·), f (p * m)) := by
+  let S := (Finset.Icc 1 N).filter (Q.Coprime ·)
+  have hretained : (Finset.Icc 1 N).filter ((p * Q).Coprime ·) = S.filter (fun n ↦ ¬ p ∣ n) := by
+    ext n
+    simp only [S, Finset.mem_filter, Nat.coprime_mul_iff_left, hp.coprime_iff_not_dvd]
+    tauto
+  have hremoved :
+      (∑ n ∈ S.filter (p ∣ ·), f n) =
+        ∑ m ∈ (Finset.Icc 1 (N / p)).filter (Q.Coprime ·), f (p * m) := by
+    symm
+    apply Finset.sum_nbij' (p * ·) (· / p)
+    · intro m hm
+      obtain ⟨hmI, hcop⟩ := Finset.mem_filter.mp hm
+      obtain ⟨hmpos, hmN⟩ := Finset.mem_Icc.mp hmI
+      have hle : p * m ≤ N := by
+        simpa only [Nat.mul_comm m p] using (Nat.le_div_iff_mul_le hp.pos).mp hmN
+      exact Finset.mem_filter.mpr ⟨Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr
+        ⟨Nat.mul_pos hp.pos hmpos, hle⟩, hpQ.symm.mul_right hcop⟩, dvd_mul_right _ _⟩
+    · intro n hn
+      obtain ⟨hnS, hdvd⟩ := Finset.mem_filter.mp hn
+      obtain ⟨hnI, hcop⟩ := Finset.mem_filter.mp hnS
+      obtain ⟨hnpos, hnN⟩ := Finset.mem_Icc.mp hnI
+      have heq : p * (n / p) = n := by
+        simpa only [Nat.mul_comm] using Nat.div_mul_cancel hdvd
+      have hcop' : Q.Coprime (n / p) := by
+        rw [← heq, Nat.coprime_mul_iff_right] at hcop
+        exact hcop.2
+      exact Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr
+        ⟨Nat.div_pos (Nat.le_of_dvd hnpos hdvd) hp.pos, Nat.div_le_div_right hnN⟩, hcop'⟩
+    · intro m _
+      simpa only [Nat.mul_comm] using Nat.mul_div_cancel m hp.pos
+    · intro n hn
+      simpa only [Nat.mul_comm] using Nat.div_mul_cancel (Finset.mem_filter.mp hn).2
+    · exact fun _ _ ↦ rfl
+  change (∑ n ∈ (Finset.Icc 1 N).filter ((p * Q).Coprime ·), f n) -
+    (∑ n ∈ S, f n) = _
+  rw [hretained, ← Finset.sum_filter_add_sum_filter_not S (p ∣ ·) f,
+    add_comm, sub_add_eq_sub_sub, sub_self, zero_sub, hremoved]
+
+end
+
+end RiemannMasullo.Isolated
