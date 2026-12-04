@@ -12,6 +12,7 @@ import Mathlib.Analysis.Distribution.SchwartzSpace.Fourier
 import Mathlib.Analysis.Fourier.Convolution
 import Mathlib.Analysis.InnerProductSpace.NormDet
 import Mathlib.Analysis.InnerProductSpace.Positive
+import Mathlib.Analysis.InnerProductSpace.Projection.Reflection
 import Mathlib.Analysis.InnerProductSpace.Trace
 import Mathlib.Analysis.Normed.Group.Tannery
 import Mathlib.Analysis.Normed.Operator.Extend
@@ -22782,6 +22783,194 @@ theorem tendsto_prime_cutoff_real_euler_product (s : ℝ) (hs : 0 ≤ s) (hs' : 
     rw [← hsum n, ← Finset.sum_neg_distrib, Real.exp_sum]
     exact Finset.prod_le_prod₀ (fun p hp ↦ hbound₀ p (Finset.mem_filter.mp hp).2)
       (fun p hp ↦ hbound p (Finset.mem_filter.mp hp).2)
+
+end
+
+end RiemannMasullo.Isolated
+
+/-! ## Finite source and receiver compression of the signed trace -/
+
+namespace RiemannMasullo.Isolated
+
+public section
+
+open MeasureTheory
+open scoped InnerProductSpace
+
+/-- A finite source and receiver compression of the masked projected action has
+one trace summand for each forward entry and the corresponding reverse entry
+of the return map. For orthonormal families the masks are orthogonal projections. -/
+theorem hilbertTrace_finiteSourceReceiverCompression
+    {H G ι κ : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    [NormedAddCommGroup G] [InnerProductSpace ℂ G] [CompleteSpace G]
+    (S : Finset ι) (R : Finset κ) (source : ι → H) (receiver : κ → G)
+    (C : H →L[ℂ] G) (P : G →L[ℂ] H) :
+    let B := ∑ i ∈ S, InnerProductSpace.rankOne ℂ (source i) (source i)
+    let M := ∑ j ∈ R, InnerProductSpace.rankOne ℂ (receiver j) (receiver j)
+    ∃ hT : IsNuclearOperator (M.comp (C.comp (B.comp P))),
+      hilbertTrace ⟨M.comp (C.comp (B.comp P)), hT⟩ =
+        ∑ j ∈ R, ∑ i ∈ S, ⟪receiver j, C (source i)⟫_ℂ * ⟪source i, P (receiver j)⟫_ℂ := by
+  intro B M
+  let functional (j : κ) (i : ι) : G →L[ℂ] ℂ :=
+    ⟪receiver j, C (source i)⟫_ℂ • ((innerSL ℂ (source i)).comp P)
+  let term (j : κ) (i : ι) : nuclearEndomorphisms G :=
+    ⟨(functional j i).smulRight (receiver j), smulRight_mem_nuclearEndomorphisms _ _⟩
+  let T := ∑ j ∈ R, ∑ i ∈ S, term j i
+  let masked := M.comp (C.comp (B.comp P))
+  have hT : T.val = masked := by
+    ext x
+    show (T.val) x = M (C (B (P x)))
+    simp only [T, Submodule.coe_sum, sum_apply, term, functional,
+      ContinuousLinearMap.smulRight_apply, smul_apply,
+      ContinuousLinearMap.comp_apply, innerSL_apply_apply, smul_eq_mul]
+    simp only [M, B, sum_apply, InnerProductSpace.rankOne_apply,
+      map_sum, map_smul, Finset.smul_sum, smul_smul, mul_comm]
+    exact Finset.sum_comm
+  have hn : IsNuclearOperator masked := hT ▸ T.property
+  refine ⟨hn, ?_⟩
+  change hilbertTrace (⟨masked, hn⟩ : nuclearEndomorphisms G) = _
+  rw [show (⟨masked, hn⟩ : nuclearEndomorphisms G) = T from Subtype.ext hT.symm]
+  obtain ⟨trace, htrace⟩ := hilbertTrace_linear (H := G)
+  rw [← htrace]
+  change trace (∑ j ∈ R, ∑ i ∈ S, term j i) = _
+  simp only [map_sum]
+  refine Finset.sum_congr rfl fun j _ ↦ Finset.sum_congr rfl fun i _ ↦ ?_
+  rw [htrace]
+  exact hilbertTrace_smulRight (functional j i) (receiver j)
+
+/-- Contractive masks with disjoint support bound the return block of an
+orthogonal projection by one half. -/
+theorem norm_starProjection_between_separated_masks_le_half
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (Θ : Submodule ℂ H) [Θ.HasOrthogonalProjection] (B M : H →L[ℂ] H)
+    (hB : ‖B‖ ≤ 1) (hM : ‖M‖ ≤ 1) (hBM : B * M = 0) :
+    ‖B * Θ.starProjection * M‖ ≤ 1 / 2 := by
+  apply ContinuousLinearMap.opNorm_le_bound _ (by norm_num)
+  intro x
+  have hzero : B (M x) = 0 := DFunLike.congr_fun hBM x
+  have hreflect :
+      B (Θ.reflection (M x)) = (2 : ℂ) • B (Θ.starProjection (M x)) := by
+    rw [Submodule.reflection_apply, two_nsmul, map_sub, map_add, hzero, sub_zero, two_smul]
+  have hret : ‖B (Θ.reflection (M x))‖ ≤ ‖x‖ := calc
+    _ ≤ ‖B‖ * ‖Θ.reflection (M x)‖ := B.le_opNorm _
+    _ ≤ ‖Θ.reflection (M x)‖ := mul_le_of_le_one_left (norm_nonneg _) hB
+    _ = ‖M x‖ := Θ.reflection.norm_map _
+    _ ≤ ‖M‖ * ‖x‖ := M.le_opNorm _
+    _ ≤ ‖x‖ := mul_le_of_le_one_left (norm_nonneg _) hM
+  rw [hreflect, norm_smul] at hret
+  norm_num at hret
+  change ‖B (Θ.starProjection (M x))‖ ≤ (1 / 2 : ℝ) * ‖x‖
+  linarith
+
+/-- The reverse entry between orthogonal rows is bounded by either component
+of the source relative to the theta projection. -/
+theorem norm_starProjection_return_entry_le_source_defect
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (Θ : Submodule ℂ H) [Θ.HasOrthogonalProjection] (source receiver : H)
+    (horth : ⟪source, receiver⟫_ℂ = 0) :
+    ‖⟪source, Θ.starProjection receiver⟫_ℂ‖ ≤
+      min ‖Θ.starProjection source‖ ‖source - Θ.starProjection source‖ * ‖receiver‖ := by
+  have hneg : ⟪source - Θ.starProjection source, receiver⟫_ℂ =
+      -⟪Θ.starProjection source, receiver⟫_ℂ := by
+    rw [inner_sub_left, horth, zero_sub]
+  have hdefect : ‖⟪Θ.starProjection source, receiver⟫_ℂ‖ ≤
+      ‖source - Θ.starProjection source‖ * ‖receiver‖ := by
+    simpa only [hneg, norm_neg] using
+      (norm_inner_le_norm (𝕜 := ℂ) (source - Θ.starProjection source) receiver)
+  rw [← Θ.inner_starProjection_left_eq_right source receiver,
+    min_mul_of_nonneg _ _ (norm_nonneg receiver)]
+  exact le_min (norm_inner_le_norm _ _) hdefect
+
+/-- The tested entry contributes zero to the projected trace when its receiver
+is orthogonal to the source and the projection fixes or kills the source. -/
+theorem sourceReceiver_traceTerm_eq_zero_of_source_fixed_or_killed
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (Θ : Submodule ℂ H) [Θ.HasOrthogonalProjection] (C : H →L[ℂ] H)
+    (source receiver : H) (horth : ⟪source, receiver⟫_ℂ = 0)
+    (hsource : Θ.starProjection source = source ∨ Θ.starProjection source = 0) :
+    ⟪receiver, C source⟫_ℂ * ⟪source, Θ.starProjection receiver⟫_ℂ = 0 := by
+  rw [← Θ.inner_starProjection_left_eq_right source receiver]
+  rcases hsource with hsource | hsource
+  · rw [hsource, horth, mul_zero]
+  · rw [hsource, inner_zero_left, mul_zero]
+
+
+/-- Centering the mixed-width return at half the inclusion gives a contraction
+after rescaling, because theta nesting factors the result through reflections. -/
+theorem norm_two_mixedWidthReturn_sub_inclusion
+    {H G : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    [NormedAddCommGroup G] [InnerProductSpace ℂ G]
+    (Θb : Submodule ℂ H) [Θb.HasOrthogonalProjection]
+    (Θc : Submodule ℂ G) [Θc.HasOrthogonalProjection]
+    (I : G →L[ℂ] H) (hTheta : ∀ x ∈ Θc, I x ∈ Θb) :
+    let D := I.comp Θcᗮ.starProjection - Θbᗮ.starProjection.comp I
+    ‖(2 : ℂ) • D - I‖ ≤ ‖I‖ := by
+  intro D
+  apply ContinuousLinearMap.opNorm_le_bound _ (norm_nonneg _)
+  intro x
+  have hP := (starProjection_orthogonal_transport_apply Θb Θc I hTheta x).symm
+  have heq : Θbᗮ.reflection (I (Θcᗮ.reflection x)) = -(((2 : ℂ) • D - I) x) := by
+    change Θbᗮ.reflection (I (Θcᗮ.reflection x)) =
+      -((2 : ℂ) • (I (Θcᗮ.starProjection x) - Θbᗮ.starProjection (I x)) - I x)
+    simp only [Submodule.reflection_apply, two_nsmul, two_smul ℂ, map_sub, map_add, hP]
+    abel
+  rw [← norm_neg (((2 : ℂ) • D - I) x), ← heq, Θbᗮ.reflection.norm_map]
+  simpa only [Θcᗮ.reflection.norm_map] using I.le_opNorm (Θcᗮ.reflection x)
+
+/-- Contractive source and receiver masks that eliminate the literal inclusion
+bound the off-diagonal mixed-width return by half the inclusion norm. -/
+theorem norm_mixedWidthReturn_between_separated_masks_le_half
+    {H G : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    [NormedAddCommGroup G] [InnerProductSpace ℂ G]
+    (Θb : Submodule ℂ H) [Θb.HasOrthogonalProjection]
+    (Θc : Submodule ℂ G) [Θc.HasOrthogonalProjection]
+    (I : G →L[ℂ] H) (hTheta : ∀ x ∈ Θc, I x ∈ Θb)
+    (B : H →L[ℂ] H) (M : G →L[ℂ] G) (hB : ‖B‖ ≤ 1) (hM : ‖M‖ ≤ 1)
+    (hsep : B.comp (I.comp M) = 0) :
+    let D := I.comp Θcᗮ.starProjection - Θbᗮ.starProjection.comp I
+    ‖B.comp (D.comp M)‖ ≤ ‖I‖ / 2 := by
+  intro D
+  let A := (2 : ℂ) • D - I
+  have hA : ‖A‖ ≤ ‖I‖ := norm_two_mixedWidthReturn_sub_inclusion Θb Θc I hTheta
+  apply ContinuousLinearMap.opNorm_le_bound _ (by positivity)
+  intro x
+  have hz : B (I (M x)) = 0 := DFunLike.congr_fun hsep x
+  have h : ‖B (A (M x))‖ ≤ ‖I‖ * ‖x‖ := calc
+    _ ≤ ‖B‖ * ‖A (M x)‖ := B.le_opNorm _
+    _ ≤ ‖A (M x)‖ := mul_le_of_le_one_left (norm_nonneg _) hB
+    _ ≤ ‖A‖ * ‖M x‖ := A.le_opNorm _
+    _ ≤ ‖I‖ * ‖M x‖ := mul_le_mul_of_nonneg_right hA (norm_nonneg _)
+    _ ≤ ‖I‖ * (‖M‖ * ‖x‖) := mul_le_mul_of_nonneg_left (M.le_opNorm _) (norm_nonneg _)
+    _ ≤ ‖I‖ * ‖x‖ := mul_le_mul_of_nonneg_left
+      (mul_le_of_le_one_left (norm_nonneg _) hM) (norm_nonneg _)
+  simp only [A, sub_apply, smul_apply, map_sub,
+    map_smul, hz, sub_zero, norm_smul] at h
+  norm_num at h
+  change ‖B (D (M x))‖ ≤ (‖I‖ / 2) * ‖x‖
+  linarith
+
+/-- Two disjoint spatial multipliers compose to zero across any map preserving
+representatives from the wide measure to the narrow one. -/
+theorem lpCutoffMultiplier_comp_inclusion_comp_eq_zero
+    {X : Type*} [CommGroup X] [TopologicalSpace X] [IsTopologicalGroup X]
+    [T2Space X] [LocallyCompactSpace X] [MeasurableSpace X] [BorelSpace X]
+    [SecondCountableTopology X] {μ ν : Measure X} (hAC : μ ≪ ν)
+    (I : Lp ℂ 2 ν →L[ℂ] Lp ℂ 2 μ)
+    (hI : ∀ v, (I v : X → ℂ) =ᵐ[μ] (v : X → ℂ))
+    {b m : X → ℝ} (hb : Measurable b) (hm : Measurable m)
+    (hbb : ∀ x, |b x| ≤ 1) (hmm : ∀ x, |m x| ≤ 1)
+    (hdisj : ∀ᵐ x ∂μ, b x * m x = 0) :
+    (lpCutoffMultiplier μ b hb hbb).comp (I.comp (lpCutoffMultiplier ν m hm hmm)) = 0 := by
+  apply ContinuousLinearMap.ext
+  intro v
+  apply Lp.ext
+  let M := lpCutoffMultiplier ν m hm hmm
+  filter_upwards [lpCutoffMultiplier_apply μ b hb hbb (I (M v)), hI (M v),
+    hAC.ae_eq (lpCutoffMultiplier_apply ν m hm hmm v), hdisj,
+    Lp.coeFn_zero (α := X) (E := ℂ) (p := 2) (μ := μ)] with x h₁ h₂ h₃ h₄ h₀
+  change (lpCutoffMultiplier μ b hb hbb (I (M v)) : X → ℂ) x = (0 : Lp ℂ 2 μ) x
+  have hprod : (b x : ℂ) * (m x : ℂ) = 0 := by exact_mod_cast h₄
+  rw [h₁, h₂, h₃, h₀, ← mul_assoc, hprod, zero_mul, Pi.zero_apply]
 
 end
 
