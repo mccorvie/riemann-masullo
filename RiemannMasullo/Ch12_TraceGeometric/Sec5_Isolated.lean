@@ -22324,3 +22324,121 @@ theorem sum_squarefree_coprime_valuation_one {A : Type*} [AddCommMonoid A]
 end
 
 end RiemannMasullo.Isolated
+
+/-! ## Positive finite combinations of perturbed moment curves -/
+
+namespace RiemannMasullo.Isolated
+
+open Set
+open scoped BigOperators
+
+public section
+
+/-- A uniform perturbation of a set of generators shrinks a ball in its convex hull by at
+most the perturbation size. The strict radius bound gives membership in the convex hull. -/
+theorem mem_convexHull_image_of_uniform_perturbation
+    {E ι : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+    {s : Set ι} {ideal actual : ι → E} {r ε : ℝ} {target : E}
+    (hε : 0 ≤ ε)
+    (hball : Metric.ball (0 : E) r ⊆ convexHull ℝ (ideal '' s))
+    (hclose : ∀ i ∈ s, ‖ideal i - actual i‖ ≤ ε)
+    (htarget : ‖target‖ + ε < r) :
+    target ∈ convexHull ℝ (actual '' s) := by
+  let K := convexHull ℝ (actual '' s)
+  have hK : Convex ℝ K := convex_convexHull _ _
+  have hr : 0 < r := lt_of_le_of_lt (add_nonneg (norm_nonneg target) hε) htarget
+  have hs : s.Nonempty := by
+    by_contra! hn
+    have hz := hball (Metric.mem_ball_self hr)
+    simp [hn] at hz
+  have hclosure : Metric.ball (0 : E) (r - ε) ⊆ closure K := by
+    intro x hx
+    have hx' : ‖x‖ < r - ε := by simpa [Metric.mem_ball, dist_zero_right] using hx
+    by_contra hout
+    obtain ⟨f, α, hf, hα⟩ := geometric_hahn_banach_closed_point hK.closure isClosed_closure hout
+    have hfpos : 0 < ‖f‖ := by
+      obtain ⟨i, hi⟩ := hs
+      have hfi := hf (actual i) (subset_closure (subset_convexHull ℝ _ ⟨i, hi, rfl⟩))
+      refine norm_pos_iff.mpr ?_
+      rintro rfl
+      simp only [zero_apply] at hfi hα
+      exact (lt_asymm hfi hα)
+    have hideal : convexHull ℝ (ideal '' s) ⊆ f ⁻¹' Iic (α + ‖f‖ * ε) := by
+      refine convexHull_min ?_ ((convex_Iic (𝕜 := ℝ) _).linear_preimage f.toLinearMap)
+      rintro _ ⟨i, hi, rfl⟩
+      have hfi := hf (actual i) (subset_closure (subset_convexHull ℝ _ ⟨i, hi, rfl⟩))
+      have hdiff : f (ideal i) - f (actual i) ≤ ‖f‖ * ε := by
+        rw [← map_sub]
+        exact (le_abs_self _).trans (f.le_opNorm_of_le (hclose i hi))
+      change f (ideal i) ≤ α + ‖f‖ * ε
+      linarith
+    let ρ := (r - ‖x‖ + ε) / 2
+    have hρ : ε < ρ := by dsimp [ρ]; linarith
+    have hρpos : 0 < ρ := hε.trans_lt hρ
+    have hρbound : ‖x‖ + ρ < r := by dsimp [ρ]; linarith
+    have hupper (v : E) (hv : ‖v‖ = 1) : f v ≤ ‖f‖ * ε / ρ := by
+      have hmem : x + ρ • v ∈ Metric.ball (0 : E) r := by
+        rw [Metric.mem_ball, dist_zero_right]
+        calc
+          ‖x + ρ • v‖ ≤ ‖x‖ + ‖ρ • v‖ := norm_add_le _ _
+          _ = ‖x‖ + ρ := by simp [norm_smul, Real.norm_eq_abs, abs_of_pos hρpos, hv]
+          _ < r := hρbound
+      have hvbound := hideal (hball hmem)
+      change f (x + ρ • v) ≤ α + ‖f‖ * ε at hvbound
+      rw [map_add, map_smul, smul_eq_mul] at hvbound
+      exact (le_div_iff₀ hρpos).2 (by linarith)
+    have hop : ‖f‖ ≤ ‖f‖ * ε / ρ := by
+      refine ContinuousLinearMap.opNorm_le_of_unit_norm (by positivity) ?_
+      intro v hv
+      rw [Real.norm_eq_abs, abs_le]
+      exact ⟨by simpa [neg_le] using hupper (-v) (by simpa using hv), hupper v hv⟩
+    have := (le_div_iff₀ hρpos).mp hop
+    exact (not_le_of_gt (mul_lt_mul_of_pos_left hρ hfpos)) this
+  have htarget' : target ∈ Metric.ball (0 : E) (r - ε) := by
+    rw [Metric.mem_ball, dist_zero_right]
+    linarith
+  have hspan : affineSpan ℝ K = ⊤ := by
+    have hspan_closed := (affineSpan ℝ K).isClosed_of_finiteDimensional
+    have hsub : closure K ⊆ (affineSpan ℝ K : Set E) :=
+      closure_minimal (subset_affineSpan ℝ K) hspan_closed
+    have hspan_ball := Metric.isOpen_ball.affineSpan_eq_top ⟨target, htarget'⟩
+    exact top_unique (hspan_ball ▸ affineSpan_le.mpr (hclosure.trans hsub))
+  have hnonempty : (interior K).Nonempty := hK.interior_nonempty_iff_affineSpan_eq_top.2 hspan
+  have htarget_interior := interior_maximal hclosure Metric.isOpen_ball htarget'
+  rw [hK.interior_closure_eq_interior_of_nonempty_interior hnonempty] at htarget_interior
+  exact interior_subset htarget_interior
+
+/-- A ball margin for the generators furnishes a finite convex combination of the perturbed
+generators with strictly positive coefficients. -/
+theorem exists_pos_combination_of_uniform_perturbation
+    {E ι : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+    {s : Set ι} {ideal actual : ι → E} {r ε : ℝ} {target : E}
+    (hε : 0 ≤ ε)
+    (hball : Metric.ball (0 : E) r ⊆ convexHull ℝ (ideal '' s))
+    (hclose : ∀ i ∈ s, ‖ideal i - actual i‖ ≤ ε)
+    (htarget : ‖target‖ + ε < r) :
+    ∃ (J : Type) (_ : Fintype J) (source : J → ι) (weight : J → ℝ),
+      (∀ j, source j ∈ s) ∧ (∀ j, 0 < weight j) ∧
+      ∑ j, weight j = 1 ∧ ∑ j, weight j • actual (source j) = target := by
+  classical
+  obtain ⟨J, _, weight, points, hnonneg, hone, hpoints, hsum⟩ :=
+    mem_convexHull_iff_exists_fintype.mp
+      (mem_convexHull_image_of_uniform_perturbation hε hball hclose htarget)
+  have hsource (j : J) : ∃ i ∈ s, actual i = points j := hpoints j
+  choose source hs hactual using hsource
+  let support : Finset J := Finset.univ.filter fun j => weight j ≠ 0
+  refine ⟨support, support.fintypeCoeSort, fun j => source j, fun j => weight j,
+    fun j => hs j, ?_, ?_, ?_⟩
+  · intro j
+    exact lt_of_le_of_ne (hnonneg j) (Finset.mem_filter.mp j.property).2.symm
+  · rw [Finset.sum_coe_sort support weight, Finset.sum_filter_ne_zero, hone]
+  · change ∑ j : support, weight j • actual (source j) = target
+    simp_rw [hactual]
+    rw [Finset.sum_coe_sort support (fun j => weight j • points j), Finset.sum_filter_of_ne]
+    · exact hsum
+    · intro j _ hnonzero hj
+      exact hnonzero (by rw [hj, zero_smul])
+
+end
+
+end RiemannMasullo.Isolated
