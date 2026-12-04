@@ -36,6 +36,7 @@ import Mathlib.MeasureTheory.Integral.Pi
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 import Mathlib.MeasureTheory.Measure.Prokhorov
 import Mathlib.NumberTheory.ArithmeticFunction.VonMangoldt
+import Mathlib.NumberTheory.SumPrimeReciprocals
 import Mathlib.Probability.Distributions.Bernoulli
 public import Mathlib.Probability.Moments.ComplexMGF
 import Mathlib.Topology.Algebra.Group.OpenMapping
@@ -22708,6 +22709,79 @@ theorem integral_sharp_ratio_density (S l : ℝ) (hl : 0 ≤ l) (hSl : l < S) :
   rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv hcont.intervalIntegrable,
     Real.log_div (by linarith : S + l ≠ 0) (sub_ne_zero.mpr hSl.ne')]
   simp
+
+end
+
+end RiemannMasullo.Isolated
+
+/-! ## Semilocal source agreement and Euler attenuation -/
+
+namespace RiemannMasullo.Isolated
+
+public section
+
+open Filter Set
+open scoped Topology
+
+/-- A first excluded prime above the support forces the restricted and full orbit sums to agree. -/
+theorem tsum_primeFactors_subset_eq_of_log_cutoff (S : Finset ℕ) (qmin : ℕ)
+    (hq : 0 < qmin) (hS : ∀ q < qmin, Nat.Prime q → q ∈ S) {B u : ℝ} (hB : 0 < B)
+    (hu : -Real.log ((qmin : ℝ) / B) ≤ u) (ψ : ℝ → ℂ)
+    (hψ : ∀ x ≥ B, ψ x = 0) :
+    (∑' j : ℕ, if (j + 1).primeFactors ⊆ S then ψ (((j + 1 : ℕ) : ℝ) * Real.exp u) else 0) =
+      ∑' j : ℕ, ψ (((j + 1 : ℕ) : ℝ) * Real.exp u) := by
+  have hqr : (0 : ℝ) < qmin := by exact_mod_cast hq
+  have hExp := Real.exp_le_exp.mpr hu
+  rw [Real.exp_neg, Real.exp_log (div_pos hqr hB)] at hExp
+  have hcut : B ≤ (qmin : ℝ) * Real.exp u := calc
+    B = (qmin : ℝ) * (((qmin : ℝ) / B)⁻¹) := by
+      field_simp [hB.ne', hqr.ne']
+    _ ≤ _ := mul_le_mul_of_nonneg_left hExp hqr.le
+  apply tsum_congr
+  intro j
+  by_cases hj : (j + 1).primeFactors ⊆ S
+  · simp only [ite_eq_left hj]
+  · rw [ite_eq_right hj]
+    symm
+    apply hψ
+    have hle : qmin ≤ j + 1 := by
+      by_contra! hsmall
+      exact hj fun _ ha ↦
+        hS _ ((Nat.le_of_mem_primeFactors ha).trans_lt hsmall) (Nat.prime_of_mem_primeFactors ha)
+    exact hcut.trans (mul_le_mul_of_nonneg_right (by exact_mod_cast hle) (Real.exp_pos _).le)
+
+/-- The real Euler cutoff multiplier tends to zero throughout the positive unit interval. -/
+theorem tendsto_prime_cutoff_real_euler_product (s : ℝ) (hs : 0 ≤ s) (hs' : s ≤ 1) :
+    Tendsto (fun n : ℕ ↦ ∏ p ∈ (Finset.range n).filter Nat.Prime,
+      (1 - (p : ℝ) ^ (-s))) atTop (𝓝 0) := by
+  classical
+  let f : ℕ → ℝ := {p | p.Prime}.indicator (fun n : ℕ ↦ (1 : ℝ) / n)
+  have hf : Tendsto (fun n : ℕ ↦ ∑ p ∈ Finset.range n, f p) atTop atTop :=
+    (not_summable_iff_tendsto_nat_atTop_of_nonneg
+      (fun n ↦ indicator_nonneg (fun k _ ↦ by positivity) _)).mp not_summable_one_div_on_primes
+  have hsum (n : ℕ) :
+      (∑ p ∈ (Finset.range n).filter Nat.Prime, 1 / (p : ℝ)) =
+        ∑ p ∈ Finset.range n, f p := by
+    simp only [Finset.sum_filter, f, Set.indicator_apply, Set.mem_ofPred_eq]
+  have hbound₀ (p : ℕ) (hp : p.Prime) : 0 ≤ 1 - (p : ℝ) ^ (-s) := by
+    have hbase : (1 : ℝ) ≤ p := by exact_mod_cast hp.one_lt.le
+    have hh : (p : ℝ) ^ (-s) ≤ (p : ℝ) ^ (0 : ℝ) :=
+      Real.rpow_le_rpow_of_exponent_le hbase (by linarith)
+    simpa only [Real.rpow_zero, sub_nonneg] using hh
+  have hbound (p : ℕ) (hp : p.Prime) : 1 - (p : ℝ) ^ (-s) ≤ Real.exp (-(1 / (p : ℝ))) := by
+    have hbase : (1 : ℝ) ≤ p := by exact_mod_cast hp.one_lt.le
+    have hh : (p : ℝ) ^ (-1 : ℝ) ≤ (p : ℝ) ^ (-s) :=
+      Real.rpow_le_rpow_of_exponent_le hbase (by linarith)
+    rw [Real.rpow_neg_one, ← one_div] at hh
+    have he := Real.add_one_le_exp (-(1 / (p : ℝ)))
+    linarith
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds
+    (Real.tendsto_exp_atBot.comp (tendsto_neg_atTop_atBot.comp hf)) (fun n ↦ ?_) (fun n ↦ ?_)
+  · exact Finset.prod_nonneg (fun p hp ↦ hbound₀ p (Finset.mem_filter.mp hp).2)
+  · change _ ≤ Real.exp (-∑ p ∈ Finset.range n, f p)
+    rw [← hsum n, ← Finset.sum_neg_distrib, Real.exp_sum]
+    exact Finset.prod_le_prod₀ (fun p hp ↦ hbound₀ p (Finset.mem_filter.mp hp).2)
+      (fun p hp ↦ hbound p (Finset.mem_filter.mp hp).2)
 
 end
 
