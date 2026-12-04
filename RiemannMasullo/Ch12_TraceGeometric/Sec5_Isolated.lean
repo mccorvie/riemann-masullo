@@ -22975,3 +22975,307 @@ theorem lpCutoffMultiplier_comp_inclusion_comp_eq_zero
 end
 
 end RiemannMasullo.Isolated
+
+/-! ## Centered trace with a compact signed observer -/
+
+namespace RiemannMasullo.Isolated
+
+public section
+
+open Filter Function MeasureTheory Set Topology
+open scoped ENNReal NNReal
+
+section SignedObserver
+
+variable {G : Type*} [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G]
+  [T2Space G] [LocallyCompactSpace G] [SecondCountableTopology G]
+  [MeasurableSpace G] [BorelSpace G]
+
+variable (μ : Measure G) [μ.IsHaarMeasure]
+variable (m : G →ₜ* ℝ≥0ˣ)
+variable {w : G → ℝ}
+local notation "ν" => (μ.withDensity fun x ↦ ENNReal.ofReal (w x))
+
+set_option maxHeartbeats 1000000 in
+/-- A compactly supported signed observer of an unprojected convolution has
+a diagonal proportional to the test's value at the identity. -/
+theorem compactObserver_unprojectedConvolution_trace
+    (hm : IsModulation m) (hms : Surjective m)
+    (hw : Continuous w) (hpos : ∀ x, 0 < w x)
+    (φ : BruhatCompactSupport G)
+    (u : G → ℝ) (hu : Measurable u) (hub : ∀ x, |u x| ≤ 1)
+    (huc : HasCompactSupport u)
+    (C : Lp ℂ 2 ν →L[ℂ] Lp ℂ 2 ν)
+    (hC : ∀ v, (C v : G → ℂ) =ᵐ[μ] lcaConvolution μ φ.val v) :
+    let T := (lpCutoffMultiplier ν u hu hub).comp C
+    ∃ hT : IsNuclearOperator T,
+      hilbertTrace ⟨T, hT⟩ = φ.val 1 * ∫ x, (u x : ℂ) ∂μ := by
+  intro T
+  let l (x : G) := (u x : ℂ)
+  let S := tsupport u ∪ (fun p : G × G ↦ p.1⁻¹ * p.2) '' (tsupport φ.val ×ˢ tsupport u)
+  let r := S.indicator (fun x ↦ ((w x : ℂ))⁻¹)
+  have hφs : IsBruhatSmooth φ.val := (mem_bruhatSmoothSubmodule_iff _).1 φ.property.1
+  have hφc : HasCompactSupport φ.val := φ.property.2
+  have hS : IsCompact S := huc.union ((hφc.prod huc).image (by fun_prop))
+  let : IsLocallyFiniteMeasure ν := IsLocallyFiniteMeasure.withDensity_ofReal hw
+  have hlm : Measurable l := Complex.measurable_ofReal.comp hu
+  have hlB (x : G) : ‖l x‖ ≤ 1 := by simpa [l, Real.norm_eq_abs] using hub x
+  have hls : support l ⊆ tsupport u :=
+    fun x hx ↦ subset_tsupport _ (fun h ↦ hx (by simp [l, h]))
+  have hlp : MemLp l 2 ν :=
+    (memLp_top_of_bound hlm.aestronglyMeasurable 1 (.of_forall hlB)).mono_exponent_of_measure_support_ne_top
+      (fun x hx ↦ by_contra fun h ↦ hx (hls h)) huc.measure_lt_top.ne le_top
+  have hr : MemLp r 2 ν := by
+    rw [memLp_indicator_iff_restrict hS.measurableSet.nullMeasurableSet]
+    have hrc : Continuous (fun x ↦ ((w x : ℂ))⁻¹) :=
+      (Complex.continuous_ofReal.comp hw).inv₀ fun x ↦ Complex.ofReal_ne_zero.mpr (hpos x).ne'
+    obtain ⟨B, hB⟩ := hS.exists_bound_of_continuousOn hrc.continuousOn
+    let : IsFiniteMeasure ((ν).restrict S) := ⟨by simpa using hS.measure_lt_top⟩
+    exact (memLp_top_of_bound hrc.aestronglyMeasurable B
+      ((ae_restrict_mem hS.measurableSet).mono hB)).mono_exponent le_top
+  obtain ⟨U, hn, hU, htr⟩ := masked_bruhat_convolution_nuclear μ m hm hms hφc hφs ν hlp hr
+  have hin (y) (hy : y ∈ S) : star (r y) = ((w y : ℂ))⁻¹ := by
+    simp [r, indicator_of_mem hy]
+  let d (x : G) := (w x).toNNReal
+  have hν : ν = μ.withDensity fun x ↦ (d x : ℝ≥0∞) := rfl
+  have hd (x : G) (v : ℂ) : d x • v = (w x : ℂ) * v := by
+    rw [NNReal.smul_def, Real.coe_toNNReal _ (hpos x).le, Complex.real_smul]
+  have heq : T = U := by
+    refine ContinuousLinearMap.ext fun v ↦ Lp.ext ?_
+    filter_upwards [lpCutoffMultiplier_apply ν u hu hub (C v),
+      (withDensity_absolutelyContinuous μ _).ae_eq (hC v), hU v] with x hx hc hy
+    change (lpCutoffMultiplier ν u hu hub (C v) : G → ℂ) x = U v x
+    rw [hx, hc, hy]
+    change l x * lcaConvolution μ φ.val v x =
+      ∫ y, l x * φ.val (x * y⁻¹) * star (r y) * v y ∂(μ.withDensity fun z ↦ (d z : ℝ≥0∞))
+    rw [integral_withDensity_eq_integral_smul hw.measurable.real_toNNReal]
+    let f : G → ℂ := fun z ↦ φ.val z * v (z⁻¹ * x)
+    change l x * (∫ z, f z ∂μ) = _
+    rw [← integral_div_left_eq_self f μ x, ← integral_const_mul]
+    apply integral_congr_ae
+    refine .of_forall fun y ↦ ?_
+    change l x * (φ.val (x / y) * v ((x / y)⁻¹ * x)) =
+      d y • (l x * φ.val (x * y⁻¹) * star (r y) * v y)
+    have hdiv : (x / y)⁻¹ * x = y := by simp
+    rw [hdiv, div_eq_mul_inv, hd]
+    by_cases h : l x * φ.val (x * y⁻¹) = 0
+    · rw [← mul_assoc, h]
+      simp
+    · have hl : l x ≠ 0 := left_ne_zero_of_mul h
+      have hp : φ.val (x * y⁻¹) ≠ 0 := right_ne_zero_of_mul h
+      have hys : y ∈ S :=
+        Or.inr ⟨(x * y⁻¹, x), ⟨subset_tsupport _ hp, hls hl⟩, by simp⟩
+      rw [hin y hys]
+      have hw' : (w y : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (hpos y).ne'
+      field_simp
+  have hdiag : (∫ y, star (r y) * l y ∂ν) = ∫ y, (u y : ℂ) ∂μ := by
+    rw [hν, integral_withDensity_eq_integral_smul hw.measurable.real_toNNReal]
+    apply integral_congr_ae
+    refine .of_forall fun y ↦ ?_
+    change d y • (star (r y) * l y) = l y
+    rw [hd]
+    by_cases hy : l y = 0
+    · simp [hy]
+    · rw [hin y (Or.inl (hls hy)), mul_inv_cancel_left₀ (Complex.ofReal_ne_zero.mpr (hpos y).ne')]
+  subst U
+  exact ⟨hn, htr.trans (congrArg _ hdiag)⟩
+
+set_option quotPrecheck false in
+local notation "ℓ" => (fun x ↦ Real.log ((m x).val : ℝ))
+
+/-- The trace of a compact signed mask followed by the intrinsic unprojected
+Hardy–Sobolev test action vanishes when the test vanishes at the identity. -/
+theorem hardySobolevTestAction_compactObserver_trace_zero
+    (hm : IsModulation m) (hms : Surjective m)
+    (a b s : ℝ) (hab : a ≤ b) (hs : 0 ≤ s)
+    (φ : BruhatCompactSupport G) (hφ : φ.val 1 = 0)
+    (u : G → ℝ) (hu : Measurable u) (hub : ∀ x, |u x| ≤ 1)
+    (huc : HasCompactSupport u) :
+    let densityMeasure := μ.withDensity fun x ↦ ENNReal.ofReal (intervalSobolevDensity a b s (ℓ x))
+    let T := (lpCutoffMultiplier densityMeasure u hu hub).comp
+      (hardySobolevTestAction μ m a b s hab hs φ)
+    ∃ hT : IsNuclearOperator T, hilbertTrace ⟨T, hT⟩ = 0 := by
+  let w (x : G) := intervalSobolevDensity a b s (ℓ x)
+  have hℓ : Continuous ℓ :=
+    Real.continuousOn_log.comp_continuous
+      (NNReal.continuous_coe.comp (Units.continuous_val.comp m.continuous))
+      fun _ ↦ (NNReal.coe_pos.mpr (Units.zero_lt _)).ne'
+  have hw : Continuous w := by
+    have hc : Continuous (intervalSobolevDensity a b s) := by
+      unfold intervalSobolevDensity
+      have ha : Continuous (fun t : ℝ ↦ Real.exp (2 * a * t)) :=
+        Real.continuous_exp.comp (continuous_const.mul continuous_id)
+      have hb : Continuous (fun t : ℝ ↦ Real.exp (2 * b * t)) :=
+        Real.continuous_exp.comp (continuous_const.mul continuous_id)
+      refine (ha.max hb).mul (Continuous.rpow_const (by fun_prop) fun t ↦ Or.inl ?_)
+      positivity
+    exact hc.comp hℓ
+  have hpos (x : G) : 0 < w x := by
+    dsimp [w, intervalSobolevDensity]
+    exact mul_pos (lt_max_of_lt_left (Real.exp_pos _)) (Real.rpow_pos_of_pos (by positivity) _)
+  simpa only [hφ, zero_mul, w] using
+    compactObserver_unprojectedConvolution_trace μ m hm hms hw hpos
+    φ u hu hub huc (hardySobolevTestAction μ m a b s hab hs φ)
+    (hardySobolevTestAction_apply μ m a b s hab hs φ)
+
+end SignedObserver
+
+/-- The centered full trace estimate for a factored forward operator keeps
+the trace of the same operator with the literal inclusion as its return. -/
+theorem norm_two_hilbertTrace_mixedWidth_sub_unprojected_le
+    {H G : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    [NormedAddCommGroup G] [InnerProductSpace ℂ G] [CompleteSpace G]
+    (Θb : Submodule ℂ H) [Θb.HasOrthogonalProjection]
+    (Θc : Submodule ℂ G) [Θc.HasOrthogonalProjection]
+    (I : G →L[ℂ] H) (hTheta : ∀ x ∈ Θc, I x ∈ Θb)
+    (L : H →L[ℂ] G) (X : nuclearEndomorphisms H)
+    (T T₀ : nuclearEndomorphisms G)
+    (hT : T.val = L.comp (X.val.comp (I.comp Θcᗮ.starProjection - Θbᗮ.starProjection.comp I)))
+    (hT₀ : T₀.val = L.comp (X.val.comp I)) :
+    ‖2 * hilbertTrace T - hilbertTrace T₀‖ ≤ ‖L‖ * ‖I‖ * traceNorm X := by
+  let D := I.comp Θcᗮ.starProjection - Θbᗮ.starProjection.comp I
+  let E := (2 : ℂ) • D - I
+  have hE : ‖E‖ ≤ ‖I‖ := norm_two_mixedWidthReturn_sub_inclusion Θb Θc I hTheta
+  obtain ⟨hN, hbound⟩ := traceNorm_sandwich_le X.val X.property E L
+  let N : nuclearEndomorphisms G := ⟨L.comp (X.val.comp E), hN⟩
+  have hN' : N = (2 : ℂ) • T - T₀ := by
+    apply Subtype.ext
+    apply ContinuousLinearMap.ext
+    intro x
+    change L (X.val (E x)) = (2 : ℂ) • T.val x - T₀.val x
+    rw [hT, hT₀]
+    simp only [E, D, sub_apply, smul_apply, ContinuousLinearMap.comp_apply, map_sub, map_smul]
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := G)
+  have htrace : hilbertTrace N = 2 * hilbertTrace T - hilbertTrace T₀ := by
+    rw [← htr, hN', map_sub, map_smul, htr, htr, smul_eq_mul]
+  rw [← htrace]
+  exact (norm_hilbertTrace_le N).trans (hbound.trans
+    (mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hE (norm_nonneg _))
+      ((norm_nonneg (hilbertTrace X)).trans (norm_hilbertTrace_le X))))
+
+section ReflectedMaskedCompactTrace
+
+open Filter Function MeasureTheory NumberField Set Topology
+open scoped NNReal
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "C[" K "]" => IdeleClassGroup (𝓞 K) K
+local notation "μ[" K "]" => ideleClassTamagawaMeasure K
+local notation "W[" K "; " c ", " s "]" => CompactIntervalSobolev μ[K] (logIdeleClassNorm K) (-c) c s
+local notation "ν[" K "; " c ", " s "]" => intervalSobolevMeasure μ[K] (logIdeleClassNorm K) (-c) c s
+local notation "m[" K "]" => (continuousIdeleClassNorm K : C[K] →ₜ* ℝ≥0ˣ)
+
+set_option maxHeartbeats 1000000 in
+/-- For the compact mixed-width trace in (12.5.1.4), p. 520, the forward
+operator composed with the literal inclusion has zero trace. Subtracting
+this term centers the return and doubles the original trace, including when
+the source and receiver masks overlap. -/
+theorem exists_centeredMaskedCutoff_bare_mixedWidthTrace
+    (twist : ℝ) {β γ s R ε : ℝ} (hβ : 0 ≤ β) (hβγ : β ≤ γ) (hs : 0 ≤ s)
+    (φ : BruhatCompactSupport C[F]) (hφ : φ.val 1 = 0)
+    (I : W[F; γ, s] →L[ℂ] W[F; β, s])
+    (hI : ∀ v, (I v : C[F] → ℂ) =ᵐ[ν[F; β, s]] (v : C[F] → ℂ))
+    {ρ u b : C[F] → ℝ} (hρ : IsModulatedCutoff m[F] R ε ρ)
+    (hu : Measurable u) (hub : ∀ x, |u x| ≤ 1)
+    (hb : Measurable b) (hbb : ∀ x, |b x| ≤ 1)
+    (hsep : ∀ x y, φ.val y ≠ 0 → u x * ρ x ≠ 0 → b (y⁻¹ * x) = 1) :
+    let hγ := hβ.trans hβγ
+    let Pβ := spectralProjection (F := F) twist hβ hs
+    let Pγ := spectralProjection (F := F) twist hγ hs
+    let Cβ := hardySobolevTestAction μ[F] m[F] (-β) β s (neg_le_self hβ) hs φ
+    let B := lpCutoffMultiplier ν[F; β, s] b hb hbb
+    let D := I.comp Pγ - Pβ.comp I
+    ∃ (L : W[F; β, s] →L[ℂ] W[F; γ, s])
+      (T Tref : nuclearEndomorphisms (W[F; γ, s])),
+      (∀ v, (L v : C[F] → ℂ) =ᵐ[ν[F; γ, s]] fun x ↦ ((u x * ρ x : ℝ) : ℂ) * v x) ∧
+      T.val = (L.comp (Cβ.comp B)).comp D ∧
+      Tref.val = (L.comp (Cβ.comp B)).comp ((2 : ℂ) • D - I) ∧
+      hilbertTrace Tref = 2 * hilbertTrace T := by
+  intro hγ Pβ Pγ Cβ B D
+  obtain ⟨L, T, _, _, hL, hT, _, _, _⟩ :=
+    exists_maskedCutoff_bare_mixedWidthTrace twist hβ hβγ hs φ I hI hρ hu hub hb hbb hsep
+  let Cγ := hardySobolevTestAction μ[F] m[F] (-γ) γ s (neg_le_self hγ) hs φ
+  let a : C[F] → ℝ := fun x ↦ u x * ρ x
+  have ha : Measurable a := hu.mul hρ.measurable
+  have hab (x : C[F]) : |a x| ≤ 1 := by
+    rw [show a x = u x * ρ x from rfl, abs_mul]
+    exact (mul_le_of_le_one_left (abs_nonneg _) (hub x)).trans (hρ.abs_le_one x)
+  let M (w : ℝ) := lpCutoffMultiplier ν[F; w, s] a ha hab
+  have hM (w : ℝ) (v : W[F; w, s]) : (M w v : C[F] → ℂ) =ᵐ[ν[F; w, s]]
+      fun x ↦ (a x : ℂ) * v x := lpCutoffMultiplier_apply _ a ha hab v
+  have hAc (v w : ℝ) : ν[F; v, s] ≪ ν[F; w, s] :=
+    (widthMeasure_haar_ac (F := F) v s).1.trans (widthMeasure_haar_ac (F := F) w s).2
+  have hInject : Injective I := by
+    intro v w hvw
+    have hv := hI v
+    rw [hvw] at hv
+    exact Lp.ext ((hAc γ β).ae_eq (hv.symm.trans (hI w)))
+  have hIL (v : W[F; β, s]) : I (L v) = M β v :=
+    Lp.ext ((hI (L v)).trans (((hAc β γ).ae_eq (hL v)).trans (hM β v).symm))
+  have hLI (v : W[F; γ, s]) : L (I v) = M γ v := by
+    apply Lp.ext
+    filter_upwards [hL (I v), (hAc γ β).ae_eq (hI v), hM γ v] with x h₁ h₂ h₃
+    rw [h₁, h₂, h₃]
+  have hBdiff (v : W[F; β, s]) : ((1 - B) v : C[F] → ℂ) =ᵐ[ν[F; β, s]]
+      fun x ↦ ((1 - b x : ℝ) : ℂ) * v x := by
+    filter_upwards [lpCutoffMultiplier_apply ν[F; β, s] b hb hbb v,
+      Lp.coeFn_sub v (B v)] with x hx hz
+    change (v - B v) x = _
+    rw [hz, Pi.sub_apply, hx, Complex.ofReal_sub, Complex.ofReal_one, sub_mul, one_mul]
+  have hzero : ((M β).comp Cβ).comp (1 - B) = 0 := by
+    apply twoGate_convolution_zero_of_support hβ hs φ _ _ a (fun x ↦ 1 - b x) (hM β) hBdiff
+    intro x y hy
+    by_cases hx : a x = 0
+    · rw [hx, zero_mul]
+    · rw [hsep x y hy hx, sub_self, mul_zero]
+  have hFloor (v : W[F; β, s]) : L (Cβ (B v)) = L (Cβ v) := by
+    apply hInject
+    rw [hIL, hIL]
+    have hzero' := DFunLike.congr_fun hzero v
+    change M β (Cβ (v - B v)) = 0 at hzero'
+    rw [map_sub, map_sub, sub_eq_zero] at hzero'
+    exact hzero'.symm
+  let A := L.comp (Cβ.comp B)
+  have hAI : A.comp I = (M γ).comp Cγ := by
+    apply ContinuousLinearMap.ext
+    intro v
+    change L (Cβ (B (I v))) = M γ (Cγ v)
+    rw [hFloor, ← widthTransport_conv hβ hγ hs I hI φ v, hLI]
+  have hm : IsModulation m[F] := ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩
+  have hms : Surjective m[F] := fun t ↦ ⟨QuotientGroup.mk (canonicalIdeleNormSection F t),
+    canonicalIdeleNormSection_rightInverse F t⟩
+  have hρc : HasCompactSupport ρ := by
+    have hr : 0 < R⁻¹ := inv_pos.mpr hρ.radius_pos
+    let e := Nonneg.unitsHomeomorphPos ℝ
+    have hS : IsCompact ((Subtype.val : Ioi (0 : ℝ) → ℝ) ⁻¹' Icc R⁻¹ R) := by
+      rw [Subtype.isCompact_iff, Subtype.image_preimage_coe,
+        inter_eq_right.mpr fun t (ht : t ∈ Icc R⁻¹ R) ↦ mem_Ioi.mpr (hr.trans_le ht.1)]
+      exact isCompact_Icc
+    exact (hm.1.isCompact_preimage (e.isCompact_preimage.mpr hS)).of_isClosed_subset
+      (isClosed_tsupport ρ) hρ.support_subset
+  have hac : HasCompactSupport a := hρc.mul_left (f := u)
+  obtain ⟨hN, hNTr⟩ := hardySobolevTestAction_compactObserver_trace_zero μ[F] m[F]
+    hm hms (-γ) γ s (neg_le_self hγ) hs φ hφ a ha hab hac
+  let N : nuclearEndomorphisms (W[F; γ, s]) := ⟨(M γ).comp Cγ, hN⟩
+  let Tref : nuclearEndomorphisms (W[F; γ, s]) := (2 : ℂ) • T - N
+  have hTref : Tref.val = A.comp ((2 : ℂ) • D - I) := by
+    apply ContinuousLinearMap.ext
+    intro v
+    change (2 : ℂ) • T.val v - N.val v = A (((2 : ℂ) • D - I) v)
+    rw [show T.val = A.comp D from hT, show N.val = A.comp I from hAI.symm]
+    simp only [sub_apply, smul_apply, ContinuousLinearMap.comp_apply, map_sub, map_smul]
+  refine ⟨L, T, Tref, hL, hT, hTref, ?_⟩
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := W[F; γ, s])
+  rw [← htr, show Tref = (2 : ℂ) • T - N from rfl, map_sub, map_smul, htr, htr,
+    show hilbertTrace N = 0 from hNTr, sub_zero, smul_eq_mul]
+
+end ReflectedMaskedCompactTrace
+
+end
+
+end RiemannMasullo.Isolated
