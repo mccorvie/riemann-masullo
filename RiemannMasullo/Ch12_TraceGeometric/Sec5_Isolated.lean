@@ -23748,6 +23748,90 @@ theorem tendsto_integrated_sub_length_atBot_of_inv_deficit
 
 end
 
+section
+
+open ArithmeticFunction
+open scoped ArithmeticFunction.Moebius ArithmeticFunction.zeta
+
+/-- The weighted coefficient after a finite Euler sieve consists of the
+rough log weight and the von Mangoldt weight of the excluded part. -/
+theorem sum_moebius_log_divisor_gcd {n : ℕ} (hn : 0 < n) (P : ℕ) :
+    (∑ d ∈ (n.gcd P).divisors, (μ d : ℝ) * Real.log ((n / d : ℕ) : ℝ)) =
+      (if n.gcd P = 1 then Real.log n else 0) + ArithmeticFunction.vonMangoldt (n.gcd P) := by
+  have hsum : (∑ d ∈ (n.gcd P).divisors, (μ d : ℝ)) =
+      (if n.gcd P = 1 then 1 else 0) := by
+    rw [← Int.cast_sum, ← coe_mul_zeta_apply, moebius_mul_coe_zeta]
+    rcases eq_or_ne (n.gcd P) 1 with hg | hg <;> simp [hg]
+  calc
+    _ = ∑ d ∈ (n.gcd P).divisors, (μ d : ℝ) * (Real.log n - Real.log d) := by
+      apply Finset.sum_congr rfl
+      intro d hd
+      have dvd : d ∣ n := (Nat.mem_divisors.mp hd).1.trans (Nat.gcd_dvd_left n P)
+      have hdne : d ≠ 0 := fun heq ↦ hn.ne' (by simpa [heq] using dvd)
+      have hdreal : (d : ℝ) ≠ 0 := by exact_mod_cast hdne
+      have hnreal : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
+      have hdiv : ((n / d : ℕ) : ℝ) = (n : ℝ) / (d : ℝ) :=
+        (eq_div_iff hdreal).2 (by exact_mod_cast Nat.div_mul_cancel dvd)
+      rw [hdiv, Real.log_div hnreal hdreal]
+    _ = (if n.gcd P = 1 then Real.log n else 0) + ArithmeticFunction.vonMangoldt (n.gcd P) := by
+      simp_rw [mul_sub]
+      have hlog := ArithmeticFunction.sum_moebius_mul_log_eq (n := n.gcd P)
+      simp only [ArithmeticFunction.log_apply] at hlog
+      rw [Finset.sum_sub_distrib, ← Finset.sum_mul, hsum, hlog, sub_neg_eq_add]
+      by_cases hg : n.gcd P = 1 <;> simp [hg]
+
+end
+
+/-- Add the derivative of the Euler factor back to the weighted product source.
+The remaining correction is the logarithmic derivative of the reflection
+factor, and half of it gives exact odd reflection with the Euler factors retained. -/
+theorem reflectedWeightedSource_add_eulerDerivative
+    (base euler factor : ℂ → ℂ) (z : ℂ)
+    (hbase : DifferentiableAt ℂ base (1 - z))
+    (heuler : DifferentiableAt ℂ euler z)
+    (heulerRef : DifferentiableAt ℂ euler (1 - z))
+    (hfactor : DifferentiableAt ℂ factor z)
+    (hfactorRef : DifferentiableAt ℂ factor (1 - z))
+    (hreflect : base =ᶠ[nhds z] fun v ↦ factor v * base (1 - v))
+    (hpair : (fun v ↦ factor v * factor (1 - v)) =ᶠ[nhds z] fun _ ↦ 1) :
+    let source (v : ℂ) := -deriv (fun w ↦ base w * euler w) v + base v * deriv euler v +
+      deriv factor v / (2 * factor v) * (base v * euler v)
+    euler (1 - z) * source z = -(factor z * euler z) * source (1 - z) := by
+  intro source
+  have hflip : HasDerivAt (fun v : ℂ ↦ 1 - v) (-1) z := by
+    simpa using HasDerivAt.const_sub (1 : ℂ) (hasDerivAt_id z)
+  have hbaseRef : HasDerivAt (fun v ↦ base (1 - v)) (-(deriv base (1 - z))) z := by
+    simpa only [Function.comp_def, mul_neg, mul_one] using hbase.hasDerivAt.comp z hflip
+  have hfactorFlip : HasDerivAt (fun v ↦ factor (1 - v)) (-(deriv factor (1 - z))) z := by
+    simpa only [Function.comp_def, mul_neg, mul_one] using hfactorRef.hasDerivAt.comp z hflip
+  have hbaseZ := (hfactor.hasDerivAt.mul hbaseRef).congr_of_eventuallyEq hreflect
+  have hbaseValue : base z = factor z * base (1 - z) := hreflect.self_of_nhds
+  have hfactorValue : factor z * factor (1 - z) = 1 := hpair.self_of_nhds
+  have hz : factor z ≠ 0 := by
+    intro hz
+    simp [hz] at hfactorValue
+  have hzRef : factor (1 - z) ≠ 0 := by
+    intro hz
+    simp [hz] at hfactorValue
+  have hfactorDeriv :
+      deriv factor z * factor (1 - z) + factor z * (-deriv factor (1 - z)) = 0 :=
+    ((hfactor.hasDerivAt.mul hfactorFlip).congr_of_eventuallyEq hpair.symm).unique
+      (hasDerivAt_const z 1)
+  have hconn : deriv factor z / (2 * factor z) =
+      deriv factor (1 - z) / (2 * factor (1 - z)) := by
+    apply (div_eq_div_iff (mul_ne_zero (by norm_num) hz) (mul_ne_zero (by norm_num) hzRef)).mpr
+    linear_combination 2 * hfactorDeriv
+  have hprod : deriv (fun w ↦ base w * euler w) z =
+      (deriv factor z * base (1 - z) + factor z * -deriv base (1 - z)) * euler z +
+        base z * deriv euler z := (hbaseZ.mul heuler.hasDerivAt).deriv
+  have hprodRef : deriv (fun w ↦ base w * euler w) (1 - z) =
+      deriv base (1 - z) * euler (1 - z) + base (1 - z) * deriv euler (1 - z) :=
+    (hbase.hasDerivAt.mul heulerRef.hasDerivAt).deriv
+  dsimp only [source]
+  rw [hprod, hprodRef, hbaseValue, ← hconn]
+  field_simp
+  ring
+
 end
 
 end RiemannMasullo.Isolated
