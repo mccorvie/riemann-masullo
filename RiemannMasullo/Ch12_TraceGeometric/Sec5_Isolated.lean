@@ -23354,3 +23354,104 @@ theorem hilbertTrace_causalBand_native_eq_flat
 end
 
 end RiemannMasullo.Isolated
+
+/-! ## Signed arithmetic comparison for the native fold -/
+
+namespace RiemannMasullo.Isolated
+
+public section
+
+open Filter
+open scoped BigOperators Topology
+
+/-- The four-coordinate fit at opposite saddle phases gives the two exact arithmetic
+nulls and the same prescribed mean for the narrow band and the shifted layer. -/
+theorem exactMeans_of_nativeFold_fourCoordinateFit
+    {ι : Type*} [Fintype ι] (weight : ι → ℝ) (hmass : ∑ j, weight j = 1)
+    (U Cinc Q B : ι → ℂ) (U0 B0 q k b r kappa alpha m target : ℂ)
+    (hU0 : U0 ≠ 0) (hq : q ≠ 0) (hk : k ≠ 0) (hb : b ≠ 0) :
+    let mean : (ι → ℂ) →ₗ[ℂ] ℂ := ∑ j, (weight j : ℂ) • LinearMap.proj j
+    let g1 : ι → ℂ := fun j ↦ U j / U0
+    let g4 : ι → ℂ := fun j ↦ (Q j - r * Cinc j - kappa) / q
+    let g3 : ι → ℂ := fun j ↦ (Cinc j - m) / k - alpha * g4 j
+    let g2 : ι → ℂ := fun j ↦ (B j - B0 * g1 j) / b
+    mean g1 = 0 → mean g4 = (target - kappa) / q →
+    mean g3 = -(m / k) - alpha * ((target - kappa) / q) → mean g2 = target / b →
+    mean U = 0 ∧ mean Cinc = 0 ∧ mean Q = target ∧ mean B = target := by
+  intro mean g1 g4 g3 g2 hg1 hg4 hg3 hg2
+  have hconst (c : ℂ) : mean (fun _ ↦ c) = c := by
+    simp only [mean, LinearMap.sum_apply, LinearMap.smul_apply, LinearMap.proj_apply,
+      smul_eq_mul, ← Finset.sum_mul, ← Complex.ofReal_sum, hmass, Complex.ofReal_one, one_mul]
+  have hscale (d : ℂ) (hd : d ≠ 0) (f : ι → ℂ) :
+      d * mean (fun j ↦ f j / d) = mean f := by
+    have hpoint : d • (fun j ↦ f j / d) = f := by
+      funext j
+      simp only [Pi.smul_apply, smul_eq_mul]
+      rw [mul_comm d, div_mul_cancel₀ _ hd]
+    simpa only [map_smul, smul_eq_mul] using congrArg (fun a ↦ mean a) hpoint
+  have hUmean := hscale U0 hU0 U
+  change U0 * mean g1 = mean U at hUmean
+  rw [hg1, mul_zero] at hUmean
+  have hCcoord : (fun j ↦ (Cinc j - m) / k) = g3 + alpha • g4 := by
+    funext j
+    simp only [g3, Pi.add_apply, Pi.smul_apply, smul_eq_mul, sub_add_cancel]
+  have hCmean := hscale k hk (Cinc - fun _ ↦ m)
+  change k * mean (fun j ↦ (Cinc j - m) / k) = mean (Cinc - fun _ ↦ m) at hCmean
+  rw [hCcoord, map_sub, hconst, map_add, map_smul, smul_eq_mul, hg3, hg4,
+    sub_add_cancel, mul_neg, mul_comm k, div_mul_cancel₀ _ hk] at hCmean
+  have hCzero : mean Cinc = 0 := by
+    have hz : mean Cinc - m = 0 - m := by
+      simpa only [zero_sub] using hCmean.symm
+    exact sub_left_inj.mp hz
+  have hQmean := hscale q hq (Q - r • Cinc - fun _ ↦ kappa)
+  change q * mean g4 = mean (Q - r • Cinc - fun _ ↦ kappa) at hQmean
+  rw [map_sub, map_sub, map_smul, smul_eq_mul, hconst, hg4, hCzero,
+    mul_zero, sub_zero, mul_comm q, div_mul_cancel₀ _ hq] at hQmean
+  have hBmean := hscale b hb (B - B0 • g1)
+  change b * mean g2 = mean (B - B0 • g1) at hBmean
+  rw [map_sub, map_smul, smul_eq_mul, hg2, hg1, mul_zero, sub_zero, mul_comm b,
+    div_mul_cancel₀ _ hb] at hBmean
+  exact ⟨hUmean.symm, hCzero, sub_left_inj.mp hQmean.symm, hBmean.symm⟩
+
+/-- The arithmetic excess transfers through the sharp continuum and native fold
+at the chosen positive scale. A smaller scaled slack makes the resulting
+native folded difference strictly less than the proposed lower bound. -/
+theorem eventually_nativeFold_lt_of_scaledArithmeticExcess
+    {ι : Type*} {l : Filter ι}
+    (scale arithmetic continuum pre intrinsic fold slack : ι → ℝ)
+    {m : ℕ} (hm : 1 ≤ m) {gain κ : ℝ} (hκ : κ < gain)
+    (hscale : ∀ᶠ j in l, 0 < scale j)
+    (harithmetic : Tendsto (fun j ↦
+      scale j * (arithmetic j - (Real.exp 1 - 1) * (m : ℝ))) l
+      (𝓝 gain))
+    (hsharp : Tendsto (fun j ↦ scale j * (continuum j - arithmetic j)) l (𝓝 0))
+    (hfold : Tendsto (fun j ↦
+      scale j * (pre j - intrinsic j - fold j + continuum j)) l (𝓝 0))
+    (hslack : Tendsto (fun j ↦ scale j * slack j) l (𝓝 κ)) :
+    ∀ᶠ j in l, pre j - intrinsic j - fold j < 1 - Real.exp 1 - slack j := by
+  have hm' : (1 : ℝ) ≤ (m : ℝ) := by exact_mod_cast hm
+  have he : 1 < Real.exp (1 : ℝ) := Real.one_lt_exp_iff.mpr zero_lt_one
+  have hgap : Tendsto (fun j ↦
+      scale j * (arithmetic j - (Real.exp 1 - 1) * (m : ℝ)) +
+        scale j * (continuum j - arithmetic j) -
+        scale j * (pre j - intrinsic j - fold j + continuum j) -
+        scale j * slack j) l (𝓝 (gain - κ)) := by
+    simpa only [add_zero, sub_zero] using (((harithmetic.add hsharp).sub hfold).sub hslack)
+  have hpos := (tendsto_order.mp hgap).1 0 (sub_pos.mpr hκ)
+  have hbase : (1 - Real.exp 1) * (m : ℝ) ≤ 1 - Real.exp 1 := by
+    simpa only [mul_one] using mul_le_mul_of_nonpos_left hm' (sub_nonpos.mpr he.le)
+  filter_upwards [hscale, hpos] with j hj hpositive
+  have halgebra :
+      scale j * (arithmetic j - (Real.exp 1 - 1) * (m : ℝ)) +
+        scale j * (continuum j - arithmetic j) -
+        scale j * (pre j - intrinsic j - fold j + continuum j) -
+        scale j * slack j =
+      scale j * ((1 - Real.exp 1) * (m : ℝ) - (pre j - intrinsic j - fold j) - slack j) := by
+    ring
+  rw [halgebra] at hpositive
+  have hsigned := pos_of_mul_pos_right hpositive hj.le
+  linarith only [hsigned, hbase]
+
+end
+
+end RiemannMasullo.Isolated
