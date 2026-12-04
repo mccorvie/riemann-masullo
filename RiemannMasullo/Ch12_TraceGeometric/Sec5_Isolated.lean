@@ -22508,3 +22508,38 @@ theorem sum_squarefree_semiprime_cofactor {A : Type*} [AddCommMonoid A]
 end
 
 end RiemannMasullo.Isolated
+
+namespace RiemannMasullo.Isolated
+
+public section
+
+/-- Reindex a filtered squarefree semiprime sum with a weight on the ordered factors.
+A pair predicate and its complement give the corresponding two parts of the sum. -/
+theorem sum_squarefree_semiprime_cofactor_pairWeight {A : Type*} [AddCommMonoid A]
+    (p N : ℕ) (W : ℕ → ℕ → A) (gate : ℕ → ℕ → Prop) [DecidableRel gate] :
+    (∑ n ∈ ((Finset.Icc 1 N).filter
+        (fun n ↦ Squarefree n ∧ n.primeFactors.card = 2 ∧ ∀ q ∈ n.primeFactors, p < q)).filter
+          (fun n ↦ gate n.minFac (n / n.minFac)), W n.minFac (n / n.minFac)) =
+      ∑ qr ∈ (((Finset.Icc 1 N).product (Finset.Icc 1 N)).filter
+          (fun qr ↦ p < qr.1 ∧ qr.1 < qr.2 ∧ qr.1.Prime ∧ qr.2.Prime ∧ qr.1 * qr.2 ≤ N)).filter
+            (fun qr ↦ gate qr.1 qr.2), W qr.1 qr.2 := by
+  rw [Finset.sum_filter (p := fun n : ℕ ↦ gate n.minFac (n / n.minFac)),
+    sum_squarefree_semiprime_cofactor,
+    Finset.sum_filter (p := fun qr : ℕ × ℕ ↦ gate qr.1 qr.2)]
+  refine Finset.sum_congr rfl ?_
+  rintro ⟨q, r⟩ hqr
+  obtain ⟨_, _, hlt, hq, hr, _⟩ := Finset.mem_filter.mp hqr
+  have hq_le := Nat.le_of_dvd (Nat.mul_pos hq.pos hr.pos) (dvd_mul_right q r)
+  have hmprime := Nat.minFac_prime (ne_of_gt (hq.one_lt.trans_le hq_le))
+  have hm_le : q ≤ (q * r).minFac := by
+    rcases hmprime.dvd_mul.mp (Nat.minFac_dvd (q * r)) with hd | hd
+    · exact ((Nat.dvd_prime hq).mp hd |>.resolve_left hmprime.ne_one).ge
+    · exact hlt.le.trans ((Nat.dvd_prime hr).mp hd |>.resolve_left hmprime.ne_one).ge
+  have hmin := (Nat.minFac_le_of_dvd hq.two_le (dvd_mul_right q r)).antisymm hm_le
+  have hdiv : q * r / q = r := by
+    simpa only [Nat.mul_comm] using Nat.mul_div_cancel r hq.pos
+  simp only [hmin, hdiv]
+
+end
+
+end RiemannMasullo.Isolated
