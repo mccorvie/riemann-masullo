@@ -22042,3 +22042,131 @@ theorem eventually_exists_positiveCutoffAverage_forwardHeckePrimePairing_log_win
 end
 
 end RiemannMasullo.Isolated
+
+/-! ## Bounded positive correction of a terminal observable -/
+
+namespace RiemannMasullo.Isolated
+
+open MeasureTheory Set
+open scoped Topology
+
+public section
+
+/-- A positive mixture of the original delay and one translate is supported
+in the enlarged interval and acts by the corresponding mixture on continuous tests. -/
+theorem exists_probabilityMeasure_Icc_mix_delay {L d : ℝ} (hd : 0 ≤ d)
+    (μ : ProbabilityMeasure (Icc (0 : ℝ) L)) (q : unitInterval) :
+    ∃ ρ : ProbabilityMeasure (Icc (0 : ℝ) (L + d)), ∀ g : ℝ → ℂ, Continuous g →
+      (∫ h, g h.val ∂ρ.toMeasure) =
+        (q : ℝ) • (∫ h, g (h.val + d) ∂μ.toMeasure) +
+          (1 - (q : ℝ)) • (∫ h, g h.val ∂μ.toMeasure) := by
+  let E := Icc (0 : ℝ) L
+  let F := Icc (0 : ℝ) d
+  let d₁ : F := ⟨d, hd, le_rfl⟩
+  let d₀ : F := ⟨0, le_rfl, hd⟩
+  let ν := ProbabilityTheory.bernoulliMeasure d₁ d₀ q
+  let total (u : E × F) : Icc (0 : ℝ) (L + d) :=
+    ⟨u.1.val + u.2.val, add_nonneg u.1.property.1 u.2.property.1,
+      add_le_add u.1.property.2 u.2.property.2⟩
+  let π : ProbabilityMeasure (E × F) := ⟨μ.toMeasure.prod ν, inferInstance⟩
+  have htotal : Measurable total := by dsimp [total]; fun_prop
+  refine ⟨π.map total, fun g hg ↦ ?_⟩
+  change (∫ h, g h.val ∂Measure.map total (μ.toMeasure.prod ν)) = _
+  rw [integral_map htotal.aemeasurable (by fun_prop)]
+  let f (p : E × F) := g (p.1.val + p.2.val)
+  change (∫ p, f p ∂μ.toMeasure.prod ν) = _
+  have hfc : Continuous f := by dsimp [f]; fun_prop
+  rw [integral_prod_symm f (hfc.integrable_of_hasCompactSupport
+    (HasCompactSupport.of_compactSpace _))]
+  dsimp only [ν]
+  rw [ProbabilityTheory.integral_bernoulliMeasure]
+  simp only [f, d₁, d₀, add_zero]
+  rfl
+
+/-- Crossing the negative real axis gives a bounded positive delay correction
+that cancels the observed test exactly. The same mixture applies to every
+other continuous observable, and each exponential moment grows by at most
+`exp (B * b)` when its exponent has real part at most `B`. -/
+theorem exists_probabilityMeasure_Icc_cancel_of_observed_phase_crossing {L a b : ℝ}
+    (ha : 0 ≤ a) (hab : a ≤ b) (μ : ProbabilityMeasure (Icc (0 : ℝ) L))
+    (f : ℝ → ℂ) (hf : Continuous f)
+    (F : ℝ → ℂ) (hF : ∀ d : ℝ, F d = ∫ h, f (h.val + d) ∂μ.toMeasure)
+    (hzero : F 0 ≠ 0)
+    (hneg : ∀ d ∈ Icc a b, (F d / F 0).re < 0)
+    (hcross : ((F a / F 0).im ≤ 0 ∧ 0 ≤ (F b / F 0).im) ∨
+      ((F b / F 0).im ≤ 0 ∧ 0 ≤ (F a / F 0).im)) :
+    ∃ (d : Icc a b) (q : unitInterval) (ρ : ProbabilityMeasure (Icc (0 : ℝ) (L + d.val))),
+      (q : ℝ) ∈ Ioo 0 1 ∧ (∫ h, f h.val ∂ρ.toMeasure) = 0 ∧
+      (∀ g : ℝ → ℂ, Continuous g →
+        (∫ h, g h.val ∂ρ.toMeasure) =
+          (q : ℝ) • (∫ h, g (h.val + d.val) ∂μ.toMeasure) +
+            (1 - (q : ℝ)) • (∫ h, g h.val ∂μ.toMeasure)) ∧
+      ∀ (p : ℂ) (B : ℝ), 0 ≤ B → p.re ≤ B →
+        ‖∫ h, Complex.exp (p * (h.val : ℂ)) ∂ρ.toMeasure‖ ≤
+          Real.exp (B * b) * ‖∫ h, Complex.exp (p * (h.val : ℂ)) ∂μ.toMeasure‖ := by
+  have hFc : Continuous F := by
+    let M (d : ℝ) (h : Icc (0 : ℝ) L) := f (h.val + d)
+    have hM : Continuous M.uncurry := by dsimp [Function.uncurry, M]; fun_prop
+    rw [show F = (fun d ↦ ∫ h, f (h.val + d) ∂μ.toMeasure) from funext hF]
+    simpa only [Measure.restrict_univ, M] using
+      continuous_parametric_integral_of_continuous (μ := μ.toMeasure) hM isCompact_univ
+  let G (d : ℝ) := (F d / F 0).im
+  have hG : Continuous G := Complex.continuous_im.comp (hFc.div_const _)
+  have hz : (0 : ℝ) ∈ G '' Icc a b := by
+    rcases hcross with h | h
+    · exact intermediate_value_Icc hab hG.continuousOn h
+    · exact intermediate_value_Icc' hab hG.continuousOn h
+  obtain ⟨d, hd, hdim⟩ := hz
+  let r := -(F d / F 0).re
+  have hr : 0 < r := neg_pos.mpr (hneg d hd)
+  have hFd : F d = -(r : ℂ) * F 0 := by
+    apply (div_eq_iff hzero).mp
+    apply Complex.ext
+    · simp [r]
+    · simpa [G] using hdim
+  have hden : 0 < 1 + r := by linarith
+  let q : unitInterval :=
+    ⟨1 / (1 + r), unitInterval.div_mem zero_le_one hden.le (by linarith)⟩
+  have hq : (q : ℝ) ∈ Ioo 0 1 :=
+    ⟨div_pos zero_lt_one hden, (div_lt_iff₀ hden).mpr (by linarith)⟩
+  obtain ⟨ρ, hρ⟩ := exists_probabilityMeasure_Icc_mix_delay (ha.trans hd.1) μ q
+  refine ⟨⟨d, hd⟩, q, ρ, hq, ?_, hρ, ?_⟩
+  · have hF₀ : (∫ h, f h.val ∂μ.toMeasure) = F 0 := by rw [hF 0]; simp
+    rw [hρ f hf, ← hF d, hF₀, hFd]
+    have hqeq : (q : ℝ) * -r + (1 - (q : ℝ)) = 0 := by
+      change (1 / (1 + r)) * -r + (1 - 1 / (1 + r)) = 0
+      field_simp [hden.ne']
+      ring
+    rw [show -(r : ℂ) * F 0 = (-r : ℝ) • F 0 by simp [Complex.real_smul],
+      ← mul_smul, ← add_smul, hqeq, zero_smul]
+  · intro p B hB hp
+    let g (h : ℝ) := Complex.exp (p * (h : ℂ))
+    have hg : Continuous g := by dsimp [g]; fun_prop
+    change ‖∫ h, g h.val ∂ρ.toMeasure‖ ≤ Real.exp (B * b) * ‖∫ h, g h.val ∂μ.toMeasure‖
+    have hshift : (∫ h, g (h.val + d) ∂μ.toMeasure) =
+        Complex.exp (p * (d : ℂ)) * (∫ h, g h.val ∂μ.toMeasure) := by
+      simp only [g, Complex.ofReal_add, mul_add, Complex.exp_add, integral_mul_const]
+      rw [mul_comm]
+    have hexp : ‖Complex.exp (p * (d : ℂ))‖ ≤ Real.exp (B * b) := by
+      rw [Complex.norm_exp, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im,
+        mul_zero, sub_zero, Real.exp_le_exp]
+      exact (mul_le_mul_of_nonneg_right hp (ha.trans hd.1)).trans
+        (mul_le_mul_of_nonneg_left hd.2 hB)
+    have hconv : (q : ℝ) * ‖Complex.exp (p * (d : ℂ))‖ + (1 - (q : ℝ)) ≤
+        Real.exp (B * b) := by
+      have hunit : 1 ≤ Real.exp (B * b) :=
+        Real.one_le_exp_iff.mpr (mul_nonneg hB (ha.trans hab))
+      calc
+        _ ≤ (q : ℝ) * Real.exp (B * b) + (1 - (q : ℝ)) * Real.exp (B * b) :=
+          add_le_add (mul_le_mul_of_nonneg_left hexp hq.1.le)
+            (le_mul_of_one_le_right (sub_nonneg.mpr hq.2.le) hunit)
+        _ = _ := by ring
+    rw [hρ g hg, hshift]
+    refine (norm_add_le _ _).trans ?_
+    rw [norm_smul, norm_smul, norm_mul, Real.norm_eq_abs, abs_of_pos hq.1,
+      Real.norm_eq_abs, abs_of_pos (sub_pos.mpr hq.2), ← mul_assoc, ← add_mul]
+    exact mul_le_mul_of_nonneg_right hconv (norm_nonneg _)
+
+end
+
+end RiemannMasullo.Isolated
