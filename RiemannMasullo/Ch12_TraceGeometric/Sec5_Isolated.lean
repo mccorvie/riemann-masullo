@@ -23832,6 +23832,67 @@ theorem reflectedWeightedSource_add_eulerDerivative
   field_simp
   ring
 
+/-- A real-linear correction with a dominant direct coefficient can hit
+any complex target. The coefficient gap controls the size of the correction. -/
+theorem exists_resonantCorrection_of_norm_lt (direct reverse target : ℂ)
+    (hgap : ‖reverse‖ < ‖direct‖) :
+    ∃ c : ℂ, direct * c + reverse * (starRingEnd ℂ) c = target ∧
+      ‖c‖ ≤ ‖target‖ / (‖direct‖ - ‖reverse‖) := by
+  let denominator : ℝ := ‖direct‖ ^ 2 - ‖reverse‖ ^ 2
+  have hden : 0 < denominator := by
+    dsimp only [denominator]
+    nlinarith [mul_pos (sub_pos.mpr hgap)
+      (add_pos_of_pos_of_nonneg (lt_of_le_of_lt (norm_nonneg reverse) hgap) (norm_nonneg reverse))]
+  have hdenC : (denominator : ℂ) ≠ 0 := by exact_mod_cast hden.ne'
+  let correction := ((starRingEnd ℂ) direct * target - reverse * (starRingEnd ℂ) target) /
+    (denominator : ℂ)
+  have hconj : (starRingEnd ℂ) correction =
+      (direct * (starRingEnd ℂ) target - (starRingEnd ℂ) reverse * target) /
+        (denominator : ℂ) := by
+    simp [correction]
+  have hfit : direct * correction + reverse * (starRingEnd ℂ) correction = target := by
+    rw [hconj]
+    dsimp only [correction]
+    field_simp
+    calc
+      _ = (direct * (starRingEnd ℂ) direct - reverse * (starRingEnd ℂ) reverse) * target := by ring
+      _ = _ := by
+        rw [Complex.mul_conj', Complex.mul_conj']
+        push_cast [denominator]
+        ring
+  refine ⟨correction, hfit, (le_div_iff₀ (sub_pos.mpr hgap)).2 ?_⟩
+  have hnorm := norm_sub_norm_le (direct * correction) (-(reverse * (starRingEnd ℂ) correction))
+  rw [norm_neg, sub_neg_eq_add, hfit, norm_mul, norm_mul, Complex.norm_conj, ← sub_mul] at hnorm
+  simpa only [mul_comm] using hnorm
+
+section
+
+open Filter MeasureTheory Set
+open scoped Interval
+
+/-- A uniform error bound transfers to the inverse-distance average with
+the logarithm of the interval's endpoint ratio as its loss. -/
+theorem norm_integral_inv_smul_le_log_ratio {E : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (f : ℝ → E) {a b error : ℝ} (ha : 0 < a) (hab : a ≤ b)
+    (bound : ∀ x ∈ Icc a b, ‖f x‖ ≤ error) :
+    ‖∫ x in a..b, x⁻¹ • f x‖ ≤ error * Real.log (b / a) := by
+  have hnonzero : (0 : ℝ) ∉ [[a, b]] := by
+    rw [uIcc_of_le hab]
+    exact fun hz ↦ ha.not_ge hz.1
+  have hinv : IntervalIntegrable (fun x : ℝ ↦ x⁻¹) volume a b :=
+    (continuousOn_inv₀.mono (subset_compl_singleton_iff.mpr hnonzero)).intervalIntegrable
+  calc
+    _ ≤ ∫ x in a..b, error * x⁻¹ := by
+      refine intervalIntegral.norm_integral_le_of_norm_le hab ?_ (hinv.const_mul error)
+      filter_upwards with x hx
+      have hxpos := ha.trans hx.1
+      rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg (inv_nonneg.mpr hxpos.le), mul_comm]
+      exact mul_le_mul_of_nonneg_right (bound x ⟨hx.1.le, hx.2⟩) (inv_nonneg.mpr hxpos.le)
+    _ = _ := by rw [intervalIntegral.integral_const_mul, integral_inv_of_pos ha (ha.trans_le hab)]
+
+end
+
 end
 
 end RiemannMasullo.Isolated
