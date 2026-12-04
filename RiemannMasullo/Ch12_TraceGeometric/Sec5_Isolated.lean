@@ -23455,3 +23455,105 @@ theorem eventually_nativeFold_lt_of_scaledArithmeticExcess
 end
 
 end RiemannMasullo.Isolated
+
+/-! ## Prescribed delay atoms in a bounded-moment fit -/
+
+namespace RiemannMasullo.Isolated
+
+public section
+
+open Set
+open scoped BigOperators
+
+/-- An opposite-phase pair with exponentially small weights has fixed real
+tilted mass, zero tilted moment, and a first tilted moment proportional to
+the separation of the two delays. -/
+theorem tiltedHalfTurnPair_moments
+    (a ε s t : ℝ) (c : ℂ) (ha : 0 ≤ a) (hε : 0 ≤ ε) (hst : s ≤ t)
+    (hc : c.re = 0) (hphase : Complex.exp (c * (t : ℂ)) = -Complex.exp (c * (s : ℂ))) :
+    let weight (u : ℝ) := ε * Real.exp (-(a * u))
+    let tilted (u : ℝ) := (weight u : ℂ) * Complex.exp (((a : ℂ) + c) * (u : ℂ))
+    let first := (s : ℂ) * tilted s + (t : ℂ) * tilted t
+    (0 ≤ weight s ∧ 0 ≤ weight t ∧ weight s + weight t ≤ 2 * ε * Real.exp (-(a * s))) ∧
+      weight s * Real.exp (a * s) + weight t * Real.exp (a * t) = 2 * ε ∧
+      tilted s + tilted t = 0 ∧
+      -first = ((ε * (t - s) : ℝ) : ℂ) * Complex.exp (c * (s : ℂ)) ∧
+      ‖first‖ = ε * (t - s) := by
+  intro weight tilted first
+  have hweight (u : ℝ) : 0 ≤ weight u := mul_nonneg hε (Real.exp_pos _).le
+  have hwt : weight t ≤ weight s :=
+    mul_le_mul_of_nonneg_left
+      (Real.exp_le_exp.mpr (neg_le_neg (mul_le_mul_of_nonneg_left hst ha))) hε
+  have hmass : weight s + weight t ≤ 2 * ε * Real.exp (-(a * s)) := calc
+    weight s + weight t ≤ weight s + weight s := add_le_add le_rfl hwt
+    _ = 2 * ε * Real.exp (-(a * s)) := by
+      change ε * Real.exp (-(a * s)) + ε * Real.exp (-(a * s)) = _
+      ring
+  have hreal (u : ℝ) : weight u * Real.exp (a * u) = ε := by
+    dsimp only [weight]
+    rw [mul_assoc, ← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one]
+  have htilted (u : ℝ) : tilted u = (ε : ℂ) * Complex.exp (c * (u : ℂ)) := by
+    dsimp only [tilted]
+    rw [add_mul, ← Complex.ofReal_mul, Complex.exp_add, ← Complex.ofReal_exp,
+      ← mul_assoc, ← Complex.ofReal_mul, hreal]
+  have hfirst : -first = ((ε * (t - s) : ℝ) : ℂ) * Complex.exp (c * (s : ℂ)) := by
+    dsimp only [first]
+    rw [htilted s, htilted t, hphase, Complex.ofReal_mul, Complex.ofReal_sub]
+    ring
+  have hphase_norm : ‖Complex.exp (c * (s : ℂ))‖ = 1 := by
+    rw [Complex.norm_exp, Complex.mul_re]
+    simp [hc]
+  refine ⟨⟨hweight s, hweight t, hmass⟩, ?_, ?_, hfirst, ?_⟩
+  · rw [hreal s, hreal t, two_mul]
+  · rw [htilted s, htilted t, hphase, mul_neg, add_neg_cancel]
+  · rw [← norm_neg first, hfirst, Complex.norm_mul, hphase_norm, mul_one, Complex.norm_real,
+      Real.norm_eq_abs, abs_of_nonneg (mul_nonneg hε (sub_nonneg.mpr hst))]
+
+/-- Complete a prescribed part of a finite probability law using the remaining
+mass on a curve whose convex hull contains the required residual mean. The
+linear cost records the contributions of the two parts of the law. -/
+theorem exists_pos_combination_with_prescribedAtoms_of_uniform_perturbation
+    {E ι η : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+    [Fintype η] {s : Set ι} {ideal actual : ι → E} {r ε : ℝ} {target : E}
+    (hε : 0 ≤ ε) (hball : Metric.ball (0 : E) r ⊆ convexHull ℝ (ideal '' s))
+    (hclose : ∀ i ∈ s, ‖ideal i - actual i‖ ≤ ε)
+    (atom : η → ι) (mass : η → ℝ) (hpos : ∀ j, 0 < mass j)
+    (hmass : (∑ j, mass j) < 1)
+    (cost : ι → ℝ) (budget : ℝ) (hcost : ∀ i ∈ s, cost i ≤ budget)
+    (hresidual : ‖(1 - ∑ j, mass j)⁻¹ • (target - ∑ j, mass j • actual (atom j))‖ + ε < r) :
+    ∃ (J : Type) (_ : Fintype J) (source : η ⊕ J → ι) (weight : η ⊕ J → ℝ),
+      (∀ j, source (.inl j) = atom j ∧ weight (.inl j) = mass j) ∧
+      (∀ j, source (.inr j) ∈ s) ∧ (∀ j, 0 < weight j) ∧
+      ∑ j, weight j = 1 ∧ ∑ j, weight j • actual (source j) = target ∧
+      ∑ j, weight j * cost (source j) ≤
+        (∑ j, mass j * cost (atom j)) + (1 - ∑ j, mass j) * budget := by
+  let rest := 1 - ∑ j, mass j
+  have hrest : 0 < rest := sub_pos.mpr hmass
+  obtain ⟨J, _, core, w, hcore, hw, hwone, hwmean⟩ :=
+    exists_pos_combination_of_uniform_perturbation hε hball hclose hresidual
+  let source : η ⊕ J → ι := Sum.elim atom core
+  let weight : η ⊕ J → ℝ := Sum.elim mass (fun j ↦ rest * w j)
+  refine ⟨J, inferInstance, source, weight, fun j ↦ ⟨rfl, rfl⟩, hcore, ?_, ?_, ?_, ?_⟩
+  · intro j
+    cases j with
+    | inl j => exact hpos j
+    | inr j => exact mul_pos hrest (hw j)
+  · simp only [Fintype.sum_sum_type, weight, Sum.elim_inl, Sum.elim_inr, ← Finset.mul_sum,
+      hwone, mul_one, rest]
+    ring
+  · simp only [Fintype.sum_sum_type, weight, source, Sum.elim_inl, Sum.elim_inr, mul_smul,
+      ← Finset.smul_sum, hwmean]
+    change (∑ j, mass j • actual (atom j)) +
+      rest • (rest⁻¹ • (target - ∑ j, mass j • actual (atom j))) = target
+    rw [smul_smul, mul_inv_cancel₀ hrest.ne', one_smul, add_sub_cancel]
+  · have hcoreCost : (∑ j, w j * cost (core j)) ≤ budget := calc
+      _ ≤ ∑ j, w j * budget := Finset.sum_le_sum fun j _ ↦
+        mul_le_mul_of_nonneg_left (hcost _ (hcore j)) (hw j).le
+      _ = budget := by rw [← Finset.sum_mul, hwone, one_mul]
+    simp only [Fintype.sum_sum_type, weight, source, Sum.elim_inl, Sum.elim_inr,
+      mul_assoc, ← Finset.mul_sum]
+    exact add_le_add_right (mul_le_mul_of_nonneg_left hcoreCost hrest.le) _
+
+end
+
+end RiemannMasullo.Isolated
