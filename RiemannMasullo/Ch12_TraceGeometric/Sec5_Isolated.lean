@@ -23649,6 +23649,104 @@ theorem twoTiltedPair_weights (r S d s₁ s₂ : ℝ) (hr : 0 ≤ r) (hd : 0 < d
       _ = S := hcost
   exact ⟨hε₁, hε₂, hdiff, hcost, hbudget⟩
 
+/-- A shifted excess forces the two inclusive saddle amplitudes to be nearly
+opposed, once the inclusive mean vanishes and the carrier errors are bounded. -/
+theorem scaled_norm_saddlePhaseSum_le_of_shifted_excess
+    (plus minus carrier background inclusiveError multiplier shifted shiftedError : ℂ)
+    {ε L Q : ℝ} (hε : 0 < ε) (hplus : plus ≠ 0) (hminus : minus ≠ 0)
+    (hinclusive : background + (plus + minus) * carrier + inclusiveError = 0)
+    (hbackground : ‖background + inclusiveError‖ ≤ L)
+    (hshifted : shifted = multiplier * carrier + shiftedError)
+    (hgap : 2 * ε ≤ ‖shifted‖) (herror : ‖shiftedError‖ ≤ ε)
+    (hmultiplier : ‖multiplier‖ ≤ Q) :
+    ε * ‖plus‖ *
+        ‖plus / (‖plus‖ : ℂ) + minus / (‖minus‖ : ℂ)‖ ≤ 2 * (Q * L) := by
+  have hump : ‖shifted‖ ≤ ‖multiplier * carrier‖ + ‖shiftedError‖ := by
+    rw [hshifted]
+    exact norm_add_le _ _
+  have hcarrier : ε ≤ ‖multiplier * carrier‖ := by linarith
+  have hcancel : (plus + minus) * carrier = -(background + inclusiveError) := by
+    linear_combination hinclusive
+  have hsum : ε * ‖plus + minus‖ ≤ Q * L := by
+    calc
+      ε * ‖plus + minus‖ ≤ ‖multiplier * carrier‖ * ‖plus + minus‖ :=
+        mul_le_mul_of_nonneg_right hcarrier (norm_nonneg _)
+      _ = ‖multiplier‖ * ‖(plus + minus) * carrier‖ := by
+        rw [norm_mul, norm_mul]
+        ring
+      _ = ‖multiplier‖ * ‖background + inclusiveError‖ := by rw [hcancel, norm_neg]
+      _ ≤ Q * L :=
+        mul_le_mul hmultiplier hbackground (norm_nonneg _) ((norm_nonneg _).trans hmultiplier)
+  have hpn : (‖plus‖ : ℂ) ≠ 0 := by exact_mod_cast norm_ne_zero_iff.mpr hplus
+  have hmn : (‖minus‖ : ℂ) ≠ 0 := by exact_mod_cast norm_ne_zero_iff.mpr hminus
+  have hnorm :
+      ‖(‖plus‖ : ℂ) - (‖minus‖ : ℂ)‖ ≤ ‖plus + minus‖ := by
+    rw [← Complex.ofReal_sub, Complex.norm_real, Real.norm_eq_abs]
+    simpa only [norm_neg, sub_neg_eq_add] using abs_norm_sub_norm_le plus (-minus)
+  have hunit : ‖minus / (‖minus‖ : ℂ)‖ = 1 := by
+    rw [Complex.norm_div, Complex.norm_real, Real.norm_eq_abs,
+      abs_of_nonneg (norm_nonneg _), div_self (norm_ne_zero_iff.mpr hminus)]
+  have heq :
+      (‖plus‖ : ℂ) * (plus / (‖plus‖ : ℂ) + minus / (‖minus‖ : ℂ)) =
+        (plus + minus) + ((‖plus‖ : ℂ) - (‖minus‖ : ℂ)) * (minus / (‖minus‖ : ℂ)) := by
+    field_simp
+    ring
+  have hangle :
+      ‖plus‖ * ‖plus / (‖plus‖ : ℂ) + minus / (‖minus‖ : ℂ)‖ ≤
+        2 * ‖plus + minus‖ := by
+    calc
+      _ = ‖(‖plus‖ : ℂ) * (plus / (‖plus‖ : ℂ) + minus / (‖minus‖ : ℂ))‖ := by
+        rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (norm_nonneg _)]
+      _ ≤ ‖plus + minus‖ +
+          ‖((‖plus‖ : ℂ) - (‖minus‖ : ℂ)) * (minus / (‖minus‖ : ℂ))‖ := by
+        rw [heq]
+        exact norm_add_le _ _
+      _ ≤ 2 * ‖plus + minus‖ := by
+        rw [norm_mul, hunit, mul_one, two_mul]
+        exact add_le_add le_rfl hnorm
+  rw [mul_assoc]
+  calc
+    _ ≤ ε * (2 * ‖plus + minus‖) := mul_le_mul_of_nonneg_left hangle hε.le
+    _ = 2 * (ε * ‖plus + minus‖) := by ring
+    _ ≤ _ := mul_le_mul_of_nonneg_left hsum (by norm_num)
+
+section
+
+open Filter
+open scoped Interval
+
+/-- An inverse-distance signed deficit on intervals with growing endpoint
+ratio rules out any cofinal lower bound with a bounded integrated error. -/
+theorem tendsto_integrated_sub_length_atBot_of_inv_deficit
+    {ι : Type*} {l : Filter ι} (lo hi : ι → ℝ) (f : ι → ℝ → ℝ)
+    {baseline cost : ℝ} (hcost : 0 < cost)
+    (hratio : Tendsto (fun j ↦ hi j / lo j) l atTop)
+    (hfit : ∀ᶠ j in l, 0 < lo j ∧ lo j ≤ hi j ∧
+      IntervalIntegrable (f j) volume (lo j) (hi j) ∧
+      ∀ x ∈ Icc (lo j) (hi j), f j x ≤ baseline - cost * x⁻¹) :
+    Tendsto (fun j ↦ (∫ x in lo j..hi j, f j x) - baseline * (hi j - lo j)) l atBot := by
+  have hlog := Real.tendsto_log_atTop.comp hratio
+  have hscale : Tendsto (fun j ↦ cost * Real.log (hi j / lo j)) l atTop :=
+    hlog.const_mul_atTop hcost
+  refine tendsto_atBot.2 fun threshold ↦ ?_
+  filter_upwards [hfit, hscale.eventually_ge_atTop (-threshold)] with j hj hlarge
+  obtain ⟨hlo, horder, hf, hle⟩ := hj
+  have hhi := hlo.trans_le horder
+  have hinv : IntervalIntegrable (fun x : ℝ ↦ x⁻¹) volume (lo j) (hi j) := by
+    have hzero : (0 : ℝ) ∉ [[lo j, hi j]] := by
+      rw [uIcc_of_le horder]
+      exact fun hz ↦ hlo.not_ge hz.1
+    exact (continuousOn_inv₀.mono (subset_compl_singleton_iff.mpr hzero)).intervalIntegrable
+  have hmajor : IntervalIntegrable (fun x : ℝ ↦ baseline - cost * x⁻¹)
+      volume (lo j) (hi j) :=
+    intervalIntegrable_const.sub (hinv.const_mul cost)
+  have hbound := intervalIntegral.integral_mono_on horder hf hmajor hle
+  rw [intervalIntegral.integral_sub intervalIntegrable_const (hinv.const_mul cost),
+    intervalIntegral.integral_const, intervalIntegral.integral_const_mul,
+    integral_inv_of_pos hlo hhi, smul_eq_mul, mul_comm (hi j - lo j)] at hbound
+  linarith only [hbound, hlarge]
+
+end
 
 end
 
