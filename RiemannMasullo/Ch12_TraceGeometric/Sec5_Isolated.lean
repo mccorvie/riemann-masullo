@@ -22543,3 +22543,172 @@ theorem sum_squarefree_semiprime_cofactor_pairWeight {A : Type*} [AddCommMonoid 
 end
 
 end RiemannMasullo.Isolated
+
+/-! ## Sharp prime-ratio cutoff and its continuum density -/
+
+namespace RiemannMasullo.Isolated
+
+public section
+
+open MeasureTheory Set
+
+/-- The unnormalized tent equals the length of the sliding-window overlap. -/
+theorem ratioTent_eq_sliding_window_overlap (l x y : ℝ) :
+    volume.real {r : ℝ | x ∈ Ioc r (r + l) ∧ y ∈ Ioc r (r + l)} =
+      max 0 (l - |x - y|) := by
+  have hset :
+      {r : ℝ | x ∈ Ioc r (r + l) ∧ y ∈ Ioc r (r + l)} =
+        Ico (max x y - l) (min x y) := by
+    ext r
+    simp only [mem_ofPred_eq, mem_Ioc, mem_Ico, sub_le_iff_le_add, max_le_iff, lt_min_iff]
+    tauto
+  rw [hset, Real.volume_real_Ico, max_comm]
+  congr 1
+  rcases le_total x y with h | h
+  · rw [min_eq_left h, max_eq_right h, abs_of_nonpos (sub_nonpos.mpr h)]
+    ring
+  · rw [min_eq_right h, max_eq_left h, abs_of_nonneg (sub_nonneg.mpr h)]
+    ring
+
+private theorem integral_ratioTent_integrable
+    {α E : Type*} [MeasurableSpace α] [NormedAddCommGroup E] [NormedSpace ℝ E]
+    {μ : Measure α} {d : α → ℝ} {f : α → E}
+    (hd : Measurable d) (hf : Integrable f μ) (l : ℝ) :
+    Integrable (fun x ↦ max 0 (l - |d x|) • f x) μ := by
+  have hm : Measurable (fun x ↦ max 0 (l - |d x|)) :=
+    measurable_const.max (measurable_const.sub (continuous_abs.measurable.comp hd))
+  exact hf.bdd_smul (max 0 l) hm.aestronglyMeasurable
+    (Filter.Eventually.of_forall fun x ↦ by
+      rw [Real.norm_eq_abs, abs_of_nonneg (le_max_left _ _)]
+      exact max_le_max_left _ (sub_le_self _ (abs_nonneg _)))
+
+private theorem norm_sharp_sub_ratioRamp_le
+    {α E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (l δ : ℝ) (hδ : 0 < δ) (d : α → ℝ) (f : α → E) (x : α) :
+    ‖({y | |d y| ≤ l} : Set α).indicator f x -
+      δ⁻¹ • (max 0 (l + δ - |d x|) • f x - max 0 (l - |d x|) • f x)‖ ≤
+        ({y | l < |d y| ∧ |d y| < l + δ} : Set α).indicator (fun y ↦ ‖f y‖) x := by
+  have hδne := ne_of_gt hδ
+  by_cases hin : |d x| ≤ l
+  · have hin' : x ∈ ({y | |d y| ≤ l} : Set α) := hin
+    have hout' : x ∉ ({y | l < |d y| ∧ |d y| < l + δ} : Set α) :=
+      fun hx ↦ (not_lt_of_ge hin) hx.1
+    simp only [indicator_of_mem hin', indicator_of_notMem hout',
+      max_eq_right (show 0 ≤ l + δ - |d x| by linarith),
+      max_eq_right (sub_nonneg.mpr hin), ← sub_smul, smul_smul]
+    rw [show l + δ - |d x| - (l - |d x|) = δ by ring, inv_mul_cancel₀ hδne]
+    simp
+  · have hin' : x ∉ ({y | |d y| ≤ l} : Set α) := hin
+    have hlo := lt_of_not_ge hin
+    by_cases hhi : |d x| < l + δ
+    · have hshell : x ∈ ({y | l < |d y| ∧ |d y| < l + δ} : Set α) := ⟨hlo, hhi⟩
+      have hcoef : 0 ≤ δ⁻¹ * (l + δ - |d x|) :=
+        mul_nonneg (inv_nonneg.mpr hδ.le) (sub_nonneg.mpr hhi.le)
+      have hcoef' : δ⁻¹ * (l + δ - |d x|) ≤ 1 := by
+        rw [← div_eq_inv_mul, div_le_iff₀ hδ]
+        linarith
+      simp only [indicator_of_notMem hin', indicator_of_mem hshell,
+        max_eq_right (sub_nonneg.mpr hhi.le), max_eq_left (sub_nonpos.mpr hlo.le),
+        zero_smul, sub_zero, zero_sub, norm_neg, smul_smul, norm_smul,
+        Real.norm_eq_abs, abs_of_nonneg hcoef]
+      simpa only [one_mul] using mul_le_mul_of_nonneg_right hcoef' (norm_nonneg (f x))
+    · have hshell : x ∉ ({y | l < |d y| ∧ |d y| < l + δ} : Set α) :=
+        fun hx ↦ hhi hx.2
+      simp [indicator_of_notMem hin', indicator_of_notMem hshell,
+        max_eq_left (sub_nonpos.mpr (le_of_not_gt hhi)), max_eq_left (sub_nonpos.mpr hlo.le)]
+
+/-- Two unnormalized tent discrepancy bounds and the two transition-shell masses
+control the sharp discrepancy, including any atoms on the sharp boundary. -/
+theorem norm_sharp_cutoff_discrepancy_le
+    {α E : Type*} [MeasurableSpace α] [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [CompleteSpace E] {μ ν : Measure α} (l δ : ℝ) (hδ : 0 < δ)
+    {d : α → ℝ} (hd : Measurable d) {f : α → E} (hfμ : Integrable f μ)
+    (hfν : Integrable f ν) :
+    let sharp := ({x | |d x| ≤ l} : Set α).indicator f
+    let shell := ({x | l < |d x| ∧ |d x| < l + δ} : Set α).indicator (fun x ↦ ‖f x‖)
+    let tent (r : ℝ) (m : Measure α) := ∫ x, max 0 (r - |d x|) • f x ∂m
+    ‖(∫ x, sharp x ∂μ) - (∫ x, sharp x ∂ν)‖ ≤
+      (‖tent (l + δ) μ - tent (l + δ) ν‖ + ‖tent l μ - tent l ν‖) / δ +
+        (∫ x, shell x ∂μ) + (∫ x, shell x ∂ν) := by
+  dsimp only
+  let sharp := ({x | |d x| ≤ l} : Set α).indicator f
+  let shell := ({x | l < |d x| ∧ |d x| < l + δ} : Set α).indicator (fun x ↦ ‖f x‖)
+  let a := fun x ↦ max 0 (l + δ - |d x|) • f x
+  let b := fun x ↦ max 0 (l - |d x|) • f x
+  let ramp := fun x ↦ δ⁻¹ • (a x - b x)
+  have hdabs : Measurable (fun x ↦ |d x|) := continuous_abs.measurable.comp hd
+  have hs : MeasurableSet ({x | |d x| ≤ l} : Set α) :=
+    measurableSet_le hdabs measurable_const
+  have hS : MeasurableSet ({x | l < |d x| ∧ |d x| < l + δ} : Set α) :=
+    (measurableSet_lt measurable_const hdabs).inter (measurableSet_lt hdabs measurable_const)
+  have ha (m : Measure α) (hf : Integrable f m) : Integrable a m :=
+    integral_ratioTent_integrable hd hf (l + δ)
+  have hb (m : Measure α) (hf : Integrable f m) : Integrable b m :=
+    integral_ratioTent_integrable hd hf l
+  have hr (m : Measure α) (hf : Integrable f m) :
+      Integrable ramp m := ((ha m hf).sub (hb m hf)).smul δ⁻¹
+  have hdiff (m : Measure α) (hf : Integrable f m) :
+      ‖(∫ x, sharp x ∂m) - (∫ x, ramp x ∂m)‖ ≤ ∫ x, shell x ∂m := by
+    rw [← integral_sub (hf.indicator hs) (hr m hf)]
+    exact norm_integral_le_of_norm_le (hf.norm.indicator hS)
+      (Filter.Eventually.of_forall (norm_sharp_sub_ratioRamp_le l δ hδ d f))
+  have hre (m : Measure α) (hf : Integrable f m) :
+      (∫ x, ramp x ∂m) = δ⁻¹ • ((∫ x, a x ∂m) - (∫ x, b x ∂m)) := by
+    change (∫ x, δ⁻¹ • (a x - b x) ∂m) = _
+    rw [integral_smul, integral_sub (ha m hf) (hb m hf)]
+  have hram :
+      ‖(∫ x, ramp x ∂μ) - (∫ x, ramp x ∂ν)‖ ≤
+        (‖(∫ x, a x ∂μ) - (∫ x, a x ∂ν)‖ + ‖(∫ x, b x ∂μ) - (∫ x, b x ∂ν)‖) / δ := by
+    rw [hre μ hfμ, hre ν hfν, ← smul_sub, norm_smul,
+      Real.norm_of_nonneg (inv_nonneg.mpr hδ.le), div_eq_inv_mul]
+    apply mul_le_mul_of_nonneg_left _ (inv_nonneg.mpr hδ.le)
+    convert norm_sub_le ((∫ x, a x ∂μ) - (∫ x, a x ∂ν))
+      ((∫ x, b x ∂μ) - (∫ x, b x ∂ν)) using 2
+    abel
+  calc
+    ‖(∫ x, sharp x ∂μ) - (∫ x, sharp x ∂ν)‖ =
+        ‖((∫ x, sharp x ∂μ) - (∫ x, ramp x ∂μ)) +
+          ((∫ x, ramp x ∂μ) - (∫ x, ramp x ∂ν)) +
+          ((∫ x, ramp x ∂ν) - (∫ x, sharp x ∂ν))‖ := by
+          congr 1
+          abel
+    _ ≤ (‖(∫ x, sharp x ∂μ) - (∫ x, ramp x ∂μ)‖ +
+          ‖(∫ x, ramp x ∂μ) - (∫ x, ramp x ∂ν)‖) +
+          ‖(∫ x, ramp x ∂ν) - (∫ x, sharp x ∂ν)‖ :=
+        (norm_add_le _ _).trans (add_le_add (norm_add_le _ _) le_rfl)
+    _ ≤ _ := by
+      rw [norm_sub_rev (∫ x, ramp x ∂ν) (∫ x, sharp x ∂ν)]
+      linarith [hdiff μ hfμ, hdiff ν hfν]
+
+/-- Integrating the reciprocal weight through the sharp ratio band
+gives the logarithmic continuum density. -/
+theorem integral_sharp_ratio_density (S l : ℝ) (hl : 0 ≤ l) (hSl : l < S) :
+    (∫ x in (0 : ℝ)..l, 2 * S / (S ^ 2 - x ^ 2)) =
+      Real.log ((S + l) / (S - l)) := by
+  have hpos (x : ℝ) (hx : x ∈ uIcc 0 l) : 0 < S + x ∧ 0 < S - x := by
+    rw [uIcc_of_le hl] at hx
+    exact ⟨by linarith [hx.1], by linarith [hx.2]⟩
+  have hfactor (x : ℝ) : S ^ 2 - x ^ 2 = (S + x) * (S - x) := by ring
+  have hcont : ContinuousOn (fun x : ℝ ↦ 2 * S / (S ^ 2 - x ^ 2)) (uIcc 0 l) := by
+    refine continuousOn_const.div (continuousOn_const.sub (continuous_id.pow 2).continuousOn)
+      fun x hx ↦ ?_
+    change S ^ 2 - x ^ 2 ≠ 0
+    rw [hfactor]
+    exact mul_ne_zero (hpos x hx).1.ne' (hpos x hx).2.ne'
+  have hderiv (x : ℝ) (hx : x ∈ uIcc 0 l) :
+      HasDerivAt (fun y : ℝ ↦ Real.log (S + y) - Real.log (S - y))
+        (2 * S / (S ^ 2 - x ^ 2)) x := by
+    obtain ⟨hp, hm⟩ := hpos x hx
+    have hplus : HasDerivAt (fun y : ℝ ↦ S + y) 1 x := (hasDerivAt_id x).const_add S
+    have hminus : HasDerivAt (fun y : ℝ ↦ S - y) (-1) x := (hasDerivAt_id x).const_sub S
+    convert (hplus.log hp.ne').sub (hminus.log hm.ne') using 1
+    rw [hfactor]
+    field_simp [hp.ne', hm.ne']
+    ring
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv hcont.intervalIntegrable,
+    Real.log_div (by linarith : S + l ≠ 0) (sub_ne_zero.mpr hSl.ne')]
+  simp
+
+end
+
+end RiemannMasullo.Isolated
