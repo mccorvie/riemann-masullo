@@ -31,6 +31,7 @@ import Mathlib.MeasureTheory.Constructions.UnitInterval
 import Mathlib.MeasureTheory.Function.ContinuousMapDense
 public import Mathlib.MeasureTheory.Function.LpSeminorm.SMul
 import Mathlib.MeasureTheory.Function.LpSeminorm.TriangleInequality
+import Mathlib.MeasureTheory.Group.Integral
 import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
@@ -24251,6 +24252,117 @@ theorem unitary_conj_commutator_eq_covariant {A : Type*} [Ring A] [StarRing A]
     _ = _ := by rw [hv, mul_one, one_mul]
 
 end SupportedSlabScattering
+
+section ThinWidthMarks
+
+/-- The binomial combination of frozen width samples gives the exact
+normalized forward difference of a single mark. -/
+theorem expMark_forwardDifference (τ q : ℝ) (m : ℕ) :
+    (∑ j ∈ Finset.range (m + 1),
+      (-1 : ℝ) ^ (m - j) * m.choose j * Real.exp (-(j * τ * q))) / τ ^ m =
+        ((Real.exp (-(τ * q)) - 1) / τ) ^ m := by
+  rw [div_pow, sub_eq_add_neg, add_pow]
+  congr 1
+  refine Finset.sum_congr rfl fun j _ ↦ ?_
+  rw [show -(↑j * τ * q) = ↑j * -(τ * q) by ring, Real.exp_nat_mul]
+  ring
+
+private theorem abs_expMark_sub_moment_le {τ q B : ℝ} (m : ℕ)
+    (hτ : 0 < τ) (hq : |q| ≤ B) (hsmall : τ * B ≤ 1) :
+    |((Real.exp (-(τ * q)) - 1) / τ) ^ m - (-q) ^ m| ≤
+      τ * B ^ 2 * m * (2 * B) ^ (m - 1) := by
+  let a := (Real.exp (-(τ * q)) - 1) / τ
+  have hB := (abs_nonneg q).trans hq
+  have hx : |-(τ * q)| ≤ 1 := by
+    rw [abs_neg, abs_mul, abs_of_pos hτ]
+    exact (mul_le_mul_of_nonneg_left hq hτ.le).trans hsmall
+  have ha : |a| ≤ 2 * B := by
+    dsimp [a]
+    rw [abs_div, abs_of_pos hτ, div_le_iff₀ hτ]
+    refine (Real.abs_exp_sub_one_le hx).trans ?_
+    rw [abs_neg, abs_mul, abs_of_pos hτ]
+    nlinarith [mul_le_mul_of_nonneg_left hq hτ.le]
+  have hab : |a - (-q)| ≤ τ * B ^ 2 := by
+    have heq : a - (-q) = (Real.exp (-(τ * q)) - 1 - (-(τ * q))) / τ := by
+      dsimp [a]
+      field_simp
+    rw [heq, abs_div, abs_of_pos hτ, div_le_iff₀ hτ]
+    refine (Real.abs_exp_sub_one_sub_id_le hx).trans ?_
+    calc
+      (-(τ * q)) ^ 2 = τ ^ 2 * |q| ^ 2 := by rw [sq_abs]; ring
+      _ ≤ τ ^ 2 * B ^ 2 := by gcongr
+      _ = τ * B ^ 2 * τ := by ring
+  change |a ^ m - (-q) ^ m| ≤ _
+  refine (abs_pow_sub_pow_le (a := a) (b := -q) (n := m)).trans ?_
+  have hmax : max |a| |-q| ≤ 2 * B := by
+    rw [abs_neg]
+    exact max_le ha (hq.trans (by linarith))
+  gcongr
+
+/-- A frozen row of finite width samples approximates its signed log moment.
+The error uses the absolute mass of the row, so the weights may have phases. -/
+theorem norm_sum_expMark_forwardDifference_sub_moment_le
+    {ι E : Type*} [SeminormedAddCommGroup E] [NormedSpace ℝ E]
+    (s : Finset ι) (weight : ι → E) (q : ι → ℝ) (m : ℕ) {τ B : ℝ}
+    (hτ : 0 < τ) (hq : ∀ i ∈ s, |q i| ≤ B) (hsmall : τ * B ≤ 1) :
+    ‖(∑ j ∈ Finset.range (m + 1), (((-1 : ℝ) ^ (m - j) * m.choose j) / τ ^ m) •
+        (∑ i ∈ s, Real.exp (-(j * τ * q i)) • weight i)) -
+      (∑ i ∈ s, (-q i) ^ m • weight i)‖ ≤
+        (τ * B ^ 2 * m * (2 * B) ^ (m - 1)) * ∑ i ∈ s, ‖weight i‖ := by
+  simp_rw [Finset.smul_sum, smul_smul]
+  rw [Finset.sum_comm]
+  simp_rw [div_mul_eq_mul_div₀, ← Finset.sum_smul, ← Finset.sum_div, expMark_forwardDifference,
+    ← Finset.sum_sub_distrib, ← sub_smul]
+  refine (norm_sum_le _ _).trans ?_
+  rw [Finset.mul_sum]
+  refine Finset.sum_le_sum fun i hi ↦ ?_
+  rw [norm_smul, Real.norm_eq_abs]
+  exact mul_le_mul_of_nonneg_right
+    (abs_expMark_sub_moment_le m hτ (hq i hi) hsmall) (norm_nonneg _)
+
+end ThinWidthMarks
+
+section TranslatedGateIncrements
+
+/-- In the stationary diagonal, the translation increment of an integrable
+mask has zero total mass. -/
+theorem integral_translatedMask_increment (M : ℝ → ℝ) (hM : Integrable M) (r : ℝ) :
+    (∫ x : ℝ, M (x - r) - M x) = 0 := by
+  rw [integral_sub (hM.comp_sub_right r) hM, integral_sub_right_eq_self, sub_self]
+
+/-- The left half-line gate has translation increment of mass equal to the
+shift, including after any integrable correction to the gate. -/
+theorem integral_translatedHalfLineGate_increment (M : ℝ → ℝ) (c : ℝ) {r : ℝ}
+    (hr : 0 ≤ r) (hM : Integrable M) :
+    let G : ℝ → ℝ := (Iic c).indicator 1 + M
+    (∫ x : ℝ, G (x - r) - G x) = r := by
+  intro G
+  have hincr : ∀ x : ℝ,
+      (Iic c).indicator (1 : ℝ → ℝ) (x - r) - (Iic c).indicator 1 x =
+        (Ioc c (c + r)).indicator 1 x := by
+    intro x
+    by_cases hxc : x ≤ c
+    · have hxr : x - r ≤ c := by linarith
+      simp [hxc, hxr]
+    · by_cases hxr : x ≤ c + r
+      · have hxrc : x - r ≤ c := by linarith
+        simp [hxc, hxr, hxrc, lt_of_not_ge hxc]
+      · have hxrc : ¬x - r ≤ c := by linarith
+        simp [hxc, hxr, hxrc]
+  have hG : (fun x : ℝ ↦ G (x - r) - G x) =
+      fun x ↦ (Ioc c (c + r)).indicator 1 x + (M (x - r) - M x) := by
+    funext x
+    rw [← hincr]
+    simp only [G, Pi.add_apply]
+    ring
+  have hI : Integrable ((Ioc c (c + r)).indicator (1 : ℝ → ℝ)) :=
+    (integrable_indicator_iff measurableSet_Ioc).2 (integrableOn_const (by simp))
+  have hD : Integrable (fun x : ℝ ↦ M (x - r) - M x) := (hM.comp_sub_right r).sub hM
+  rw [hG, integral_add hI hD,
+    integral_translatedMask_increment M hM r, add_zero, integral_indicator_one measurableSet_Ioc,
+    Real.volume_real_Ioc_of_le (by linarith), add_sub_cancel_left]
+
+end TranslatedGateIncrements
 
 end
 
