@@ -24364,6 +24364,46 @@ theorem integral_translatedHalfLineGate_increment (M : ℝ → ℝ) (c : ℝ) {r
 
 end TranslatedGateIncrements
 
+section SupportedReturnFactors
+
+/-- A change of raw source factor preserves the supported range when both
+the factor and its inverse preserve support. The two idempotents fix each
+other's ranges, as expressed by the two product identities. -/
+theorem conjugatedUnit_same_supportedRange {A : Type*} [Ring A]
+    (e : A) (o : Aˣ) (ho : e * (o : A) * e = (o : A) * e)
+    (hi : e * (↑o⁻¹ : A) * e = (↑o⁻¹ : A) * e) :
+    let e' := (o : A) * e * (↑o⁻¹ : A)
+    e * e' = e' ∧ e' * e = e := by
+  intro e'
+  constructor
+  · calc
+      e * e' = (e * (o : A) * e) * (↑o⁻¹ : A) := by dsimp [e']; noncomm_ring
+      _ = e' := by rw [ho]
+  · calc
+      e' * e = (o : A) * (e * (↑o⁻¹ : A) * e) := by dsimp [e']; noncomm_ring
+      _ = (o : A) * ((↑o⁻¹ : A) * e) := by rw [hi]
+      _ = e := by rw [← mul_assoc]; simp
+
+/-- Keeping the physical mask fixed while changing the raw source factor
+adds the commutator of the new factor with that mask. The test multiplier
+commutes with the new source factor, as it does for convolution multipliers. -/
+theorem supportedReturn_sub_of_mul_sourceFactor {A : Type*} [Ring A]
+    (j o : Aˣ) (m c : A) (hc : Commute (o : A) c) :
+    ((↑(j * o) : A) * m - m * (↑(j * o) : A)) * c * (↑((j * o)⁻¹) : A) -
+        ((j : A) * m - m * (j : A)) * c * (↑j⁻¹ : A) =
+      (j : A) * ((o : A) * m - m * (o : A)) * c * (↑o⁻¹ : A) * (↑j⁻¹ : A) := by
+  have hconj : (o : A) * c * (↑o⁻¹ : A) = c := by
+    rw [hc.eq, mul_assoc]
+    simp
+  simp only [Units.val_mul, mul_inv_rev]
+  calc
+    _ = (j : A) * ((o : A) * m - m * (o : A)) * c * (↑o⁻¹ : A) * (↑j⁻¹ : A) +
+          ((j : A) * m - m * (j : A)) *
+            ((o : A) * c * (↑o⁻¹ : A) - c) * (↑j⁻¹ : A) := by noncomm_ring
+    _ = _ := by rw [hconj, sub_self, mul_zero, zero_mul, add_zero]
+
+end SupportedReturnFactors
+
 end
 
 end RiemannMasullo.Isolated
