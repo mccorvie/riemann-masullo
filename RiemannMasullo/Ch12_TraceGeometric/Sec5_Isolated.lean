@@ -20,6 +20,7 @@ import Mathlib.Analysis.Normed.Module.Connected
 import Mathlib.Analysis.Normed.Module.HahnBanach
 import Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv
 import Mathlib.Analysis.SpecialFunctions.ExpDeriv
+import Mathlib.Analysis.SpecialFunctions.Gamma.Basic
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
@@ -24018,6 +24019,137 @@ theorem norm_mixedWidthReturn_le_of_local_inclusion
   linarith
 
 end ClearShellWidthAverage
+
+section RightEdgeBulkMass
+
+open Filter MeasureTheory Set
+open scoped Interval Topology
+
+private theorem edgeJetDensity_right {left x wide u : ℝ} (hw : left ≤ wide) (hu : 0 ≤ u) :
+    Real.exp (2 * x * u) / intervalSobolevDensity left wide 0 u =
+      Real.exp (-(2 * (wide - x)) * u) := by
+  have h : Real.exp (2 * left * u) ≤ Real.exp (2 * wide * u) :=
+    Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hw (by norm_num)) hu)
+  rw [intervalSobolevDensity, max_eq_right h, zero_div, Real.rpow_zero, mul_one, ← Real.exp_sub]
+  congr 1
+  ring
+
+private theorem edgeJetDensity_left {left x wide u : ℝ} (hw : left ≤ wide) (hu : u ≤ 0) :
+    Real.exp (2 * x * u) / intervalSobolevDensity left wide 0 u =
+      Real.exp ((2 * (x - left)) * u) := by
+  have h : Real.exp (2 * wide * u) ≤ Real.exp (2 * left * u) :=
+    Real.exp_le_exp.mpr (mul_le_mul_of_nonpos_right (mul_le_mul_of_nonneg_left hw (by norm_num)) hu)
+  rw [intervalSobolevDensity, max_eq_left h, zero_div, Real.rpow_zero, mul_one, ← Real.exp_sub]
+  congr 1
+  ring
+
+/-- The squared norm of an order-zero evaluation row in the actual max density,
+before normalization. Its imaginary ordinate drops out of the density. -/
+theorem integral_rightEdgeEvaluationDensity {left x wide : ℝ}
+    (hl : left < x) (hw : x < wide) :
+    (∫ u : ℝ, Real.exp (2 * x * u) / intervalSobolevDensity left wide 0 u) =
+      1 / (2 * (x - left)) + 1 / (2 * (wide - x)) := by
+  let f : ℝ → ℝ := fun u ↦ Real.exp (2 * x * u) / intervalSobolevDensity left wide 0 u
+  have hl' : 0 < 2 * (x - left) := by positivity
+  have hw' : -(2 * (wide - x)) < 0 := neg_neg_of_pos (by positivity)
+  have hL : EqOn f (fun u ↦ Real.exp ((2 * (x - left)) * u)) (Iic 0) :=
+    fun _ hu ↦ edgeJetDensity_left (hl.trans hw).le hu
+  have hR : EqOn f (fun u ↦ Real.exp (-(2 * (wide - x)) * u)) (Ioi 0) :=
+    fun _ hu ↦ edgeJetDensity_right (hl.trans hw).le (le_of_lt hu)
+  have hIL : IntegrableOn f (Iic 0) :=
+    (integrableOn_congr_fun hL measurableSet_Iic).mpr (integrableOn_exp_mul_Iic hl' 0)
+  have hIR : IntegrableOn f (Ioi 0) :=
+    (integrableOn_congr_fun hR measurableSet_Ioi).mpr (integrableOn_exp_mul_Ioi hw' 0)
+  have hf : Integrable f := by
+    rw [← integrableOn_univ, ← Iic_union_Ioi (a := (0 : ℝ)), integrableOn_union]
+    exact ⟨hIL, hIR⟩
+  change (∫ u, f u) = _
+  rw [← integral_add_compl measurableSet_Iic hf, compl_Iic,
+    setIntegral_congr_fun measurableSet_Iic hL, setIntegral_congr_fun measurableSet_Ioi hR,
+    integral_exp_mul_Iic hl', integral_exp_mul_Ioi hw']
+  simp
+
+/-- The normalized mass of a single order-zero evaluation row on a right-wing
+observer interval, before taking the two width and aperture limits. -/
+theorem rightEdgeEvaluationDensity_window_ratio {left x wide low high : ℝ}
+    (hl : left < x) (hw : x < wide) (hlo : 0 ≤ low) (hhi : low ≤ high) :
+    ((∫ u in Ioc low high, Real.exp (2 * x * u) / intervalSobolevDensity left wide 0 u) /
+      (∫ u : ℝ, Real.exp (2 * x * u) / intervalSobolevDensity left wide 0 u)) =
+      (x - left) / (wide - left) *
+        (Real.exp (-(2 * (wide - x)) * low) - Real.exp (-(2 * (wide - x)) * high)) := by
+  rw [integral_rightEdgeEvaluationDensity hl hw]
+  have hR : EqOn
+      (fun u ↦ Real.exp (2 * x * u) / intervalSobolevDensity left wide 0 u)
+      (fun u ↦ Real.exp (-(2 * (wide - x)) * u)) (Ioc low high) := by
+    intro u hu
+    exact edgeJetDensity_right (hl.trans hw).le (hlo.trans hu.1.le)
+  rw [setIntegral_congr_fun measurableSet_Ioc hR, ← intervalIntegral.integral_of_le hhi]
+  let rate := -(2 * (wide - x))
+  have hr : rate ≠ 0 := (neg_neg_of_pos (show 0 < 2 * (wide - x) by positivity)).ne
+  have hd (u : ℝ) : HasDerivAt (fun v ↦ Real.exp (rate * v) / rate) (Real.exp (rate * u)) u := by
+    have hd' : HasDerivAt (fun v : ℝ ↦ rate * v) rate u := by
+      simpa using (hasDerivAt_id u).const_mul rate
+    simpa only [mul_div_cancel_right₀ _ hr] using hd'.exp.div_const rate
+  change ((∫ u in low..high, Real.exp (rate * u)) / _) = _
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (fun u _ ↦ hd u)
+      (Continuous.intervalIntegrable (by fun_prop) _ _)]
+  have hsum : 1 / (2 * (x - left)) + 1 / (2 * (wide - x)) ≠ 0 := by positivity
+  have hxl := (sub_pos.mpr hl).ne'
+  have hwx := (sub_pos.mpr hw).ne'
+  have hwl := (sub_pos.mpr (hl.trans hw)).ne'
+  dsimp only [rate]
+  field_simp
+  ring
+
+/-- A right-edge evaluation row concentrates between the two observer radii
+when the lower radius is small and the upper radius large on its width scale. -/
+theorem tendsto_rightEdgeEvaluationDensity_window_ratio
+    {ι : Type*} {filter : Filter ι} {left x : ℝ} (hl : left < x)
+    (gap low high : ι → ℝ) (hgap : ∀ᶠ i in filter, 0 < gap i)
+    (hwindow : ∀ᶠ i in filter, 0 ≤ low i ∧ low i ≤ high i)
+    (hzero : Tendsto gap filter (𝓝 0))
+    (hlo : Tendsto (fun i ↦ gap i * low i) filter (𝓝 0))
+    (hhi : Tendsto (fun i ↦ gap i * high i) filter atTop) :
+    Tendsto (fun i ↦
+      (∫ u in Ioc (low i) (high i),
+        Real.exp (2 * x * u) / intervalSobolevDensity left (x + gap i) 0 u) /
+      (∫ u : ℝ, Real.exp (2 * x * u) / intervalSobolevDensity left (x + gap i) 0 u))
+      filter (𝓝 1) := by
+  have hDen : Tendsto (fun i ↦ x + gap i - left) filter (𝓝 (x - left)) := by
+    simpa only [add_zero] using ((tendsto_const_nhds (x := x)).add hzero).sub_const left
+  have hA := (tendsto_const_nhds (x := x - left) (f := filter)).div hDen (sub_pos.mpr hl).ne'
+  change Tendsto (fun i ↦ (x - left) / (x + gap i - left)) filter
+    (𝓝 ((x - left) / (x - left))) at hA
+  rw [div_self (sub_pos.mpr hl).ne'] at hA
+  have hB : Tendsto (fun i ↦ Real.exp ((-2 : ℝ) * (gap i * low i))) filter (𝓝 1) := by
+    simpa only [mul_zero, Real.exp_zero] using (hlo.const_mul (-2)).rexp
+  have hC : Tendsto (fun i ↦ Real.exp ((-2 : ℝ) * (gap i * high i))) filter (𝓝 0) :=
+    Real.tendsto_exp_atBot.comp ((tendsto_const_nhds (x := (-2 : ℝ)) (f := filter)).neg_mul_atTop
+      (by norm_num) hhi)
+  have hLim : Tendsto (fun i ↦ (x - left) / (x + gap i - left) *
+      (Real.exp ((-2 : ℝ) * (gap i * low i)) - Real.exp ((-2 : ℝ) * (gap i * high i))))
+      filter (𝓝 1) := by
+    simpa only [sub_zero, mul_one] using hA.mul (hB.sub hC)
+  refine hLim.congr' ?_
+  filter_upwards [hgap, hwindow] with i hgi hwi
+  rw [rightEdgeEvaluationDensity_window_ratio hl (by linarith) hwi.1 hwi.2, add_sub_cancel_left]
+  congr 3 <;> ring
+
+/-- The right-wing moments determine the Gram matrix after rescaling
+the polynomial jet profiles. -/
+theorem integral_rightEdgeJet_moment (n : ℕ) {gap : ℝ} (hgap : 0 < gap) :
+    (∫ u in Ioi (0 : ℝ), u ^ n * Real.exp (-(2 * gap * u))) =
+      n.factorial / (2 * gap) ^ (n + 1) := by
+  have ha : (0 : ℝ) < n + 1 := by positivity
+  have hr : 0 < 2 * gap := by positivity
+  convert Real.integral_rpow_mul_exp_neg_mul_Ioi ha hr using 1
+  · simp [Real.rpow_natCast, mul_assoc]
+  · rw [Real.Gamma_nat_eq_factorial]
+    have he : (n : ℝ) + 1 = ((n + 1 : ℕ) : ℝ) := by norm_num
+    rw [he, Real.rpow_natCast]
+    simp only [div_eq_mul_inv, one_mul, inv_pow, mul_comm]
+
+end RightEdgeBulkMass
 
 end
 
