@@ -1,5 +1,6 @@
 module
 
+import Mathlib.Algebra.Star.Unitary
 import Mathlib.Analysis.Analytic.Constructions
 import Mathlib.Analysis.Asymptotics.Lemmas
 import Mathlib.Analysis.Calculus.BumpFunction.Normed
@@ -45,6 +46,7 @@ import Mathlib.Topology.Algebra.Group.OpenMapping
 import Mathlib.Topology.Algebra.Group.Units
 import Mathlib.Topology.Algebra.IsOpenUnits
 import Mathlib.Tactic.Abel
+import Mathlib.Tactic.NoncommRing
 import Mathlib.Topology.MetricSpace.Ultra.TotallySeparated
 import RiemannMasullo.AppA_AlgebraicNT.Sec2b
 import RiemannMasullo.AppA_AlgebraicNT.Sec3
@@ -24150,6 +24152,105 @@ theorem integral_rightEdgeJet_moment (n : ℕ) {gap : ℝ} (hgap : 0 < gap) :
     simp only [div_eq_mul_inv, one_mul, inv_pow, mul_comm]
 
 end RightEdgeBulkMass
+
+section SupportedSlabScattering
+
+/-- On the boundary line, the scattering phase of a local zero factor
+is the inverse of its half-plane inner factor, up to a constant phase. -/
+theorem halfPlaneZero_scattering_phase (z p h : ℂ) (m : ℕ) (hz : z.re = 0) :
+    star ((z - p) ^ m * h) / ((z - p) ^ m * h) =
+      (-1 : ℂ) ^ m * ((z + star p) / (z - p)) ^ m * (star h / h) := by
+  have hs : star z = -z := by
+    apply Complex.ext <;> simp [hz]
+  have hp : star (z - p) = -(z + star p) := by
+    rw [star_sub, hs]
+    ring
+  rw [star_mul, mul_comm (star h), star_pow, hp, mul_div_mul_comm, ← div_pow,
+    neg_div, neg_pow, mul_assoc]
+
+/-- The exact reflection of the half-plane defect through its boundary phase.
+The conjugated defect is an orthogonal projection in the other half-space. -/
+theorem unitary_halfPlaneDefect_transport {A : Type*} [Ring A] [StarRing A]
+    (p u : A) (hp : p * p = p) (hps : star p = p) (hu : u ∈ unitary A)
+    (hcausal : p * u * p = u * p) :
+    let d := star u * (p - u * p * star u) * u
+    d = (1 - p) - star u * (1 - p) * u ∧
+      p * d = 0 ∧ d * p = 0 ∧ d * d = d ∧ star d = d := by
+  intro d
+  have hv := Unitary.star_mul_self_of_mem hu
+  have hw := Unitary.mul_star_self_of_mem hu
+  let e := star u * p * u
+  have heP : e * p = p := calc
+    _ = star u * (p * u * p) := by dsimp [e]; noncomm_ring
+    _ = p := by rw [hcausal, ← mul_assoc, hv, one_mul]
+  have hes : star e = e := by
+    simp [e, star_mul, hps, mul_assoc]
+  have hPe : p * e = p := by
+    simpa only [star_mul, hes, hps] using congrArg star heP
+  have he : e * e = e := by
+    calc
+      _ = star u * (p * (u * star u) * p) * u := by dsimp [e]; noncomm_ring
+      _ = e := by rw [hw, mul_one, hp]
+  have hproduct : star u * (u * p * star u) * u = p := calc
+    _ = (star u * u) * p * (star u * u) := by noncomm_ring
+    _ = p := by rw [hv, one_mul, mul_one]
+  have hd : d = e - p := by
+    dsimp only [d, e]
+    rw [mul_sub, sub_mul, hproduct]
+  rw [hd]
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · dsimp only [e]
+    rw [mul_sub, sub_mul, mul_one, hv]
+    abel
+  · rw [mul_sub, hPe, hp, sub_self]
+  · rw [sub_mul, heP, hp, sub_self]
+  · calc
+      _ = e * e - e * p - p * e + p * p := by noncomm_ring
+      _ = e - p := by rw [he, heP, hPe, hp]; abel
+  · rw [star_sub, hes, hps]
+
+/-- The local half-plane inner factor has an explicit squared modulus
+on either side of the boundary line. -/
+theorem normSq_halfPlaneInnerFactor (z p : ℂ) (hz : z + star p ≠ 0) :
+    Complex.normSq ((z - p) / (z + star p)) =
+      1 - 4 * z.re * p.re / Complex.normSq (z + star p) := by
+  have hd : Complex.normSq (z - p) =
+      Complex.normSq (z + star p) - 4 * z.re * p.re := by
+    simp only [Complex.normSq_apply, Complex.sub_re, Complex.sub_im, Complex.add_re,
+      Complex.add_im, Complex.star_def, Complex.conj_re, Complex.conj_im]
+    ring
+  rw [Complex.normSq_div, hd, sub_div, div_self (mt Complex.normSq_eq_zero.mp hz)]
+
+/-- Reflection swaps conjugate phase gauges. Using one common gauge
+instead displays the square of the inverse boundary phase. -/
+theorem unitary_reflection_opposite_and_common_gauge {A : Type*} [Ring A] [StarRing A]
+    (u reflection : A) (hu : u ∈ unitary A)
+    (hswap : reflection * u = star u * reflection) :
+    u * reflection * u = reflection ∧
+      star u * reflection * u = (star u * star u) * reflection := by
+  constructor
+  · rw [mul_assoc, hswap, ← mul_assoc, Unitary.mul_star_self_of_mem hu, one_mul]
+  · rw [mul_assoc, hswap, ← mul_assoc]
+
+/-- Changing the phase gauge of a commutator changes its generator by the
+exact connection term. This is the algebraic identity used in the
+position form on its common invariant domain. -/
+theorem unitary_conj_commutator_eq_covariant {A : Type*} [Ring A] [StarRing A]
+    (u x d : A) (hu : u ∈ unitary A) :
+    star u * (x * (u * d * star u) - (u * d * star u) * x) * u =
+      (x + star u * (x * u - u * x)) * d -
+        d * (x + star u * (x * u - u * x)) := by
+  have hv := Unitary.star_mul_self_of_mem hu
+  have hconnection : x + star u * (x * u - u * x) = star u * x * u := by
+    rw [mul_sub, ← mul_assoc (star u) u x, hv, one_mul, ← mul_assoc (star u) x u]
+    abel
+  rw [hconnection]
+  calc
+    _ = (star u * x * u) * d * (star u * u) - (star u * u) * d * (star u * x * u) := by
+      noncomm_ring
+    _ = _ := by rw [hv, mul_one, one_mul]
+
+end SupportedSlabScattering
 
 end
 
