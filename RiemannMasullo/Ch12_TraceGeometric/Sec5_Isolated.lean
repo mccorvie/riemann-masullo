@@ -23893,6 +23893,132 @@ theorem norm_integral_inv_smul_le_log_ratio {E : Type*}
 
 end
 
+section ClearShellWidthAverage
+
+open Set
+open scoped InnerProductSpace Interval
+
+/-- The density ratio governing the adjoint inclusion with the left strip edge fixed. -/
+theorem intervalSobolevDensity_right_edge_ratio {left narrow wide : ℝ}
+    (hleft : left ≤ narrow) (hwide : narrow ≤ wide) (order u : ℝ) :
+    intervalSobolevDensity left narrow order u / intervalSobolevDensity left wide order u =
+      Real.exp (-(2 * (wide - narrow) * max u 0)) := by
+  have hw : (1 + u ^ 2) ^ (order / 2) ≠ 0 :=
+    (Real.rpow_pos_of_pos (by positivity) _).ne'
+  rcases le_total 0 u with hu | hu
+  · have hmono {a b : ℝ} (h : a ≤ b) : Real.exp (2 * a * u) ≤ Real.exp (2 * b * u) :=
+      Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left h (by norm_num)) hu)
+    rw [intervalSobolevDensity, intervalSobolevDensity,
+      max_eq_right (hmono hleft), max_eq_right (hmono (hleft.trans hwide)),
+      mul_div_mul_right _ _ hw, ← Real.exp_sub, max_eq_left hu]
+    congr 1
+    ring
+  · have hanti {a b : ℝ} (h : a ≤ b) : Real.exp (2 * b * u) ≤ Real.exp (2 * a * u) :=
+      Real.exp_le_exp.mpr (mul_le_mul_of_nonpos_right (mul_le_mul_of_nonneg_left h (by norm_num)) hu)
+    rw [intervalSobolevDensity, intervalSobolevDensity,
+      max_eq_left (hanti hleft), max_eq_left (hanti (hleft.trans hwide)),
+      mul_div_mul_right _ _ hw, div_self (Real.exp_ne_zero _), max_eq_right hu, mul_zero,
+      neg_zero, Real.exp_zero]
+
+private theorem integral_width_exp {age width mass : ℝ} (ha : 0 < age) :
+    (∫ d in 0..width, 4 * mass * d * Real.exp (-(2 * d * age))) =
+      mass / age ^ 2 * (1 - (1 + 2 * width * age) * Real.exp (-(2 * width * age))) := by
+  let linear : ℝ → ℝ := fun d ↦ 1 + 2 * d * age
+  let decay : ℝ → ℝ := fun d ↦ Real.exp (-(2 * d * age))
+  have hl (d : ℝ) : HasDerivAt linear (2 * age) d := by
+    simpa [linear] using (((hasDerivAt_id d).const_mul (2 : ℝ)).mul_const age).const_add 1
+  have he (d : ℝ) : HasDerivAt decay (-(2 * age) * decay d) d := by
+    simpa [decay, mul_comm] using ((((hasDerivAt_id d).const_mul (2 : ℝ)).mul_const age).neg).exp
+  have hp (d : ℝ) :
+      HasDerivAt (fun x ↦ -(mass / age ^ 2) * (linear x * decay x))
+        (4 * mass * d * Real.exp (-(2 * d * age))) d := by
+    convert ((hl d).mul (he d)).const_mul (-(mass / age ^ 2)) using 1
+    dsimp [linear, decay]
+    field_simp
+    ring
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (fun d _ ↦ hp d)
+    (Continuous.intervalIntegrable (by fun_prop) _ _)]
+  simp only [linear, decay, mul_zero, zero_mul, add_zero, neg_zero, Real.exp_zero, one_mul]
+  ring
+
+/-- A positive mixture of widths at fixed left edge gives an inverse-square
+weight on the moving wing, with an explicit finite-width correction. -/
+theorem integral_intervalSobolevDensity_right_edge_ratio {left wide width : ℝ}
+    (hwidth : 0 ≤ width) (hleft : left ≤ wide - width)
+    (order u shift mass : ℝ) (hage : 0 < shift + max u 0) :
+    (∫ d in 0..width, 4 * mass * d * Real.exp (-(2 * d * shift)) *
+        (intervalSobolevDensity left (wide - d) order u /
+          intervalSobolevDensity left wide order u)) =
+      mass / (shift + max u 0) ^ 2 *
+        (1 - (1 + 2 * width * (shift + max u 0)) *
+          Real.exp (-(2 * width * (shift + max u 0)))) := by
+  rw [← integral_width_exp (width := width) (mass := mass) hage]
+  apply intervalIntegral.integral_congr
+  intro d hd
+  rw [uIcc_of_le hwidth] at hd
+  dsimp only
+  rw [intervalSobolevDensity_right_edge_ratio (hleft.trans (sub_le_sub_left hd.2 wide))
+      (sub_le_self _ hd.1), mul_assoc, ← Real.exp_add]
+  congr 2
+  ring
+
+/-- On a theta source, the mixed-width entry is the inclusion entry with
+only the receiver's wide orthogonal component. The other component is
+the exact correction when the original receiver is used. -/
+theorem inner_mixedWidthReturn_eq_sub_thetaReceiver
+    {H G : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    [NormedAddCommGroup G] [InnerProductSpace ℂ G]
+    (Θb : Submodule ℂ H) [Θb.HasOrthogonalProjection]
+    (Θc : Submodule ℂ G) [Θc.HasOrthogonalProjection]
+    (I : G →L[ℂ] H) (source : H) (receiver : G) (hsource : source ∈ Θb) :
+    ⟪source, (I.comp Θcᗮ.starProjection - Θbᗮ.starProjection.comp I) receiver⟫_ℂ =
+      ⟪source, I receiver⟫_ℂ - ⟪source, I (Θc.starProjection receiver)⟫_ℂ := by
+  have horth := Θb.starProjection_orthogonal_apply_eq_zero hsource
+  simp only [sub_apply, ContinuousLinearMap.comp_apply, inner_sub_right,
+    ← Θbᗮ.inner_starProjection_left_eq_right source (I receiver), horth, inner_zero_left, sub_zero]
+  rw [Θc.starProjection_orthogonal, sub_apply, ContinuousLinearMap.id_apply, map_sub,
+    inner_sub_right]
+
+/-- After recentering, the inclusion may only be contractive at the observed
+inputs and outputs. This still bounds the masked mixed-width return. -/
+theorem norm_mixedWidthReturn_le_of_local_inclusion
+    {H G : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    [NormedAddCommGroup G] [InnerProductSpace ℂ G]
+    (Θb : Submodule ℂ H) [Θb.HasOrthogonalProjection]
+    (Θc : Submodule ℂ G) [Θc.HasOrthogonalProjection]
+    (I : G →L[ℂ] H) (B : H →L[ℂ] H) (M : G →L[ℂ] G)
+    (hB : ‖B‖ ≤ 1) (hM : ‖M‖ ≤ 1)
+    (hBI : ‖B.comp I‖ ≤ 1) (hIM : ‖I.comp M‖ ≤ 1) :
+    ‖B.comp ((I.comp Θcᗮ.starProjection - Θbᗮ.starProjection.comp I).comp M)‖ ≤ 1 := by
+  apply ContinuousLinearMap.opNorm_le_bound _ zero_le_one
+  intro x
+  let first := (B.comp I) (Θcᗮ.reflection (M x))
+  let second := B (Θbᗮ.reflection ((I.comp M) x))
+  have hfirst : ‖first‖ ≤ ‖x‖ := calc
+    _ ≤ ‖B.comp I‖ * ‖Θcᗮ.reflection (M x)‖ := (B.comp I).le_opNorm _
+    _ ≤ ‖Θcᗮ.reflection (M x)‖ := mul_le_of_le_one_left (norm_nonneg _) hBI
+    _ = ‖M x‖ := Θcᗮ.reflection.norm_map _
+    _ ≤ ‖M‖ * ‖x‖ := M.le_opNorm _
+    _ ≤ ‖x‖ := mul_le_of_le_one_left (norm_nonneg _) hM
+  have hsecond : ‖second‖ ≤ ‖x‖ := calc
+    _ ≤ ‖B‖ * ‖Θbᗮ.reflection ((I.comp M) x)‖ := B.le_opNorm _
+    _ ≤ ‖Θbᗮ.reflection ((I.comp M) x)‖ := mul_le_of_le_one_left (norm_nonneg _) hB
+    _ = ‖(I.comp M) x‖ := Θbᗮ.reflection.norm_map _
+    _ ≤ ‖I.comp M‖ * ‖x‖ := (I.comp M).le_opNorm _
+    _ ≤ ‖x‖ := mul_le_of_le_one_left (norm_nonneg _) hIM
+  let result := B.comp ((I.comp Θcᗮ.starProjection - Θbᗮ.starProjection.comp I).comp M)
+  have hdiff : (2 : ℂ) • result x = first - second := by
+    simp only [result, first, second, ContinuousLinearMap.comp_apply, sub_apply,
+      Submodule.reflection_apply, two_nsmul, two_smul ℂ, map_sub, map_add]
+    abel
+  have h := norm_sub_le first second
+  rw [← hdiff, norm_smul] at h
+  norm_num at h
+  change ‖result x‖ ≤ 1 * ‖x‖
+  linarith
+
+end ClearShellWidthAverage
+
 end
 
 end RiemannMasullo.Isolated
