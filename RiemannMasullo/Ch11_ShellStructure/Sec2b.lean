@@ -370,7 +370,7 @@ private theorem absolutePWProjection_tendsto_commute
 
 /-- A closed subspace preserved by a unitary group action is preserved by its orthogonal
 projection, so the projection preserves every isotype of the action. -/
-private theorem absolutePWProjection_tendsto_isotype
+theorem starProjection_mem_actionIsotype_of_invariant
     (H : Type*) [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
     (G : Type*) [CommGroup G] [TopologicalSpace G] (ρ : G →* (H →L[ℂ] H))
     (K : Submodule ℂ H) [CompleteSpace K]
@@ -426,7 +426,7 @@ private theorem absolutePWProjection_tendsto_preservesIsotype (a : ℝ) (ω : Po
   haveI : CompleteSpace K := (Submodule.isClosed_topologicalClosure _).completeSpace_coe
   have hK (g : C₁) (x : GeoW) (hx : x ∈ K) : ρ g x ∈ K :=
     absolutePWProjection_tendsto_action (F := F) hs a g x hx
-  have hmem := absolutePWProjection_tendsto_isotype GeoW C₁ ρ K hK
+  have hmem := starProjection_mem_actionIsotype_of_invariant GeoW C₁ ρ K hK
     (fun g x ↦ absolutePWProjection_tendsto_norm (F := F) hs g x) ω u
   with_unfolding_all exact hmem
 
@@ -665,7 +665,7 @@ private theorem absLevel_isotype_agree (a : ℝ) (ω : PontryaginDual C₁)
 
 /-- Use the closed preimage of the desired Sobolev subspace to pass first through
 each level closure and then through the sequentially dense union. -/
-private theorem absLevel_dense_polar_image (ω : PontryaginDual C₁)
+theorem sLocalAbsolutePW_dense_polar_image (ω : PontryaginDual C₁)
     (hω : NormOneCharacterUnramifiedOutside ω S) (hPic : PicTrivial)
     {Y : Type*} [TopologicalSpace Y] (J : PolarH(ω) → Y) (hJ : Continuous J)
     (C : Set Y) (hC : IsClosed C)
@@ -770,7 +770,7 @@ private theorem absLevel_density (a : ℝ) (ω : PontryaginDual C₁)
   let C : Submodule ℂ GeoIsotype(ω) := (⨆ Λ : ℝ, absLevel(a, ω, Λ)).topologicalClosure
   have hC : IsClosed (C : Set GeoIsotype(ω)) := Submodule.isClosed_topologicalClosure _
   have hd : ∀ x : PolarH(ω), J x ∈ C := by
-    apply absLevel_dense_polar_image ω hω hPic J hJ (C : Set GeoIsotype(ω)) hC
+    apply sLocalAbsolutePW_dense_polar_image ω hω hPic J hJ (C : Set GeoIsotype(ω)) hC
     intro f Λ hf
     let x : PolarH(ω) := ⟨qGlobal(ω) (sAdeleSchwartzToGlobal F S f.val),
       Submodule.mem_map.mpr ⟨_, sAdeleSchwartzToGlobal_mem_polarSubspace f, rfl⟩⟩
