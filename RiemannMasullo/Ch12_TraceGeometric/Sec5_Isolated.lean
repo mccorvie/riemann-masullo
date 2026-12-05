@@ -11,6 +11,7 @@ import Mathlib.Analysis.Complex.LocallyUniformLimit
 public import Mathlib.Analysis.Complex.Hadamard
 import Mathlib.Analysis.Distribution.SchwartzSpace.Fourier
 import Mathlib.Analysis.Fourier.Convolution
+public import Mathlib.Analysis.Fourier.ZMod
 import Mathlib.Analysis.InnerProductSpace.NormDet
 import Mathlib.Analysis.InnerProductSpace.Positive
 import Mathlib.Analysis.InnerProductSpace.Projection.Reflection
@@ -24402,7 +24403,91 @@ theorem supportedReturn_sub_of_mul_sourceFactor {A : Type*} [Ring A]
             ((o : A) * c * (↑o⁻¹ : A) - c) * (↑j⁻¹ : A) := by noncomm_ring
     _ = _ := by rw [hconj, sub_self, mul_zero, zero_mul, add_zero]
 
+/-- Multiplying two compressions differs from compressing the product by
+the term that passes through the complementary half-space. -/
+theorem supportedCompression_mul_sub {A : Type*} [Ring A]
+    (p x y : A) (hp : p * p = p) :
+    (p * x * p) * (p * y * p) - p * (x * y) * p =
+      -(p * x * (1 - p) * y * p) := by
+  calc
+    _ = p * x * (p * p) * y * p - p * (x * y) * p := by noncomm_ring
+    _ = _ := by rw [hp]; noncomm_ring
+
 end SupportedReturnFactors
+
+section CenteredTwistSamples
+
+open scoped ComplexConjugate
+
+private theorem dft_const_of_ne_zero {n : ℕ} [NeZero n] (c : ℂ) {k : ZMod n}
+    (hk : k ≠ 0) : ZMod.dft (fun _ : ZMod n ↦ c) k = 0 := by
+  rw [ZMod.dft_apply]
+  simp only [smul_eq_mul, ← Finset.sum_mul]
+  have h : ∑ j : ZMod n, ZMod.stdAddChar (-(j * k)) = 0 := by
+    simpa only [AddChar.mulShift_apply, neg_mul, mul_neg, mul_comm] using
+      (AddChar.sum_eq_zero_of_ne_one (ZMod.isPrimitive_stdAddChar n (neg_ne_zero.mpr hk)))
+  rw [h, zero_mul]
+
+private theorem dft_conj {n : ℕ} [NeZero n] (f : ZMod n → ℂ) (k : ZMod n) :
+    ZMod.dft (fun j ↦ conj (f j)) k = conj (ZMod.dft f (-k)) := by
+  simp only [ZMod.dft_apply, smul_eq_mul, map_sum, map_mul, mul_neg, neg_neg]
+  refine Finset.sum_congr rfl fun j _ ↦ ?_
+  have h (x : ZMod n) : ZMod.stdAddChar (-x) = conj (ZMod.stdAddChar x) := by
+    rw [ZMod.stdAddChar_apply, ZMod.stdAddChar_apply, AddChar.map_neg_eq_inv,
+      Circle.coe_inv_eq_conj]
+  rw [h]
+
+private theorem norm_dft_le_twice_card_of_re_le {n : ℕ} [NeZero n] (f : ZMod n → ℂ)
+    {k : ZMod n} (hk : k ≠ 0) {M : ℝ} (hmean : (ZMod.dft f 0).re = 0)
+    (halias : ZMod.dft f (-k) = 0) (hupper : ∀ j, (f j).re ≤ M) :
+    ‖ZMod.dft f k‖ ≤ 2 * (n : ℝ) * M := by
+  let g : ZMod n → ℂ := fun j ↦ (M - (f j).re : ℝ)
+  have hg (j : ZMod n) : (2 : ℂ) * g j = 2 * (M : ℂ) - (f j + conj (f j)) := by
+    apply Complex.ext <;> simp [g]
+    ring
+  have hm : ∑ j : ZMod n, (f j).re = 0 := by
+    simpa [ZMod.dft_apply_zero] using hmean
+  have hcoef : (2 : ℂ) * ZMod.dft g k = -ZMod.dft f k := by
+    have hfun : (fun j ↦ (2 : ℂ) * g j) =
+        (fun _ ↦ 2 * (M : ℂ)) - (f + fun j ↦ conj (f j)) := funext hg
+    have he := congrFun (congrArg (fun h : ZMod n → ℂ ↦ ZMod.dft h) hfun) k
+    simpa [ZMod.dft_const_mul, dft_const_of_ne_zero _ hk, dft_conj, halias] using he
+  have hgNorm : ‖ZMod.dft g k‖ ≤ (n : ℝ) * M := by
+    rw [ZMod.dft_apply]
+    refine (norm_sum_le _ _).trans ?_
+    simp only [smul_eq_mul, norm_mul, ZMod.stdAddChar_apply, Circle.norm_coe,
+      one_mul, g, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (sub_nonneg.mpr (hupper _))]
+    rw [Finset.sum_sub_distrib, hm, sub_zero]
+    simp [ZMod.card, nsmul_eq_mul]
+  have he := congrArg norm hcoef
+  simp only [norm_mul, Complex.norm_ofNat, norm_neg] at he
+  rw [← he]
+  linarith
+
+/-- A one-sided bound on finitely many centered twist samples controls every
+coefficient whose opposite mode is absent. -/
+theorem norm_twistCoeff_le_twice_of_re_sub_mean_le {n : ℕ} [NeZero n]
+    (a : ZMod n → ℂ) {k : ZMod n} (hk : k ≠ 0) (hno : a (-k) = 0) {M : ℝ}
+    (hupper : ∀ j, (ZMod.dft a j - a 0).re ≤ M) :
+    ‖a k‖ ≤ 2 * M := by
+  let f : ZMod n → ℂ := ZMod.dft a - fun _ ↦ a 0
+  have hm : ZMod.dft f 0 = 0 := by
+    have hc : ZMod.dft (fun _ : ZMod n ↦ a 0) 0 = (n : ℂ) * a 0 := by
+      simp [ZMod.dft_apply_zero, ZMod.card, nsmul_eq_mul]
+    simp only [f, map_sub, Pi.sub_apply, ZMod.dft_dft, hc, neg_zero, smul_eq_mul,
+      sub_self]
+  have hc {l : ZMod n} (hl : l ≠ 0) : ZMod.dft f l = (n : ℂ) * a (-l) := by
+    simp [f, ZMod.dft_dft, dft_const_of_ne_zero _ hl, smul_eq_mul]
+  have hz : ZMod.dft f (-(-k)) = 0 := by
+    rw [neg_neg, hc hk, hno, mul_zero]
+  have hb := norm_dft_le_twice_card_of_re_le f (neg_ne_zero.mpr hk)
+    (by simp [hm]) hz hupper
+  rw [hc (neg_ne_zero.mpr hk), neg_neg, norm_mul, Complex.norm_natCast] at hb
+  have hn : 0 < (n : ℝ) := by exact_mod_cast (Nat.pos_of_ne_zero (NeZero.ne n))
+  apply le_of_mul_le_mul_left _ hn
+  linarith
+
+end CenteredTwistSamples
 
 end
 
