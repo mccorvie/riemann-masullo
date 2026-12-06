@@ -26968,6 +26968,104 @@ theorem primeWindow_exists_perturbedSignedBasisWeights
       (by linarith : ‖target‖ + r / 3 < r)
   exact ⟨J, inferInstance, source, weight, hpos, hsum, heq⟩
 
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: the zero-mean part of a periodic phase weight acts on the
+winding derivative with a bound in the variation of the observer. The bound
+is independent of the speed of the phase and the distance from a contact. -/
+theorem primeWindow_periodicPhaseWeight_variation_bound
+    {q : ℝ → ℝ} {P : ℝ} (hP : P ≠ 0) (hq : Continuous q)
+    (hper : Function.Periodic q P) (hmean : (∫ x in 0..P, q x) = 0) :
+    ∃ B ≥ (0 : ℝ), ∀ (angle taper : ℝ → ℝ) {a b : ℝ},
+      ContDiff ℝ 1 angle → ContDiff ℝ 1 taper → a ≤ b →
+      taper a = 0 → taper b = 0 →
+      |∫ t in a..b, taper t * (q (angle t) * deriv angle t)| ≤
+        B * ∫ t in a..b, |deriv taper t| := by
+  let G (u : ℝ) := ∫ x in 0..u, q x
+  have hG' (u : ℝ) : HasDerivAt G (q u) u :=
+    intervalIntegral.integral_hasDerivAt_right (hq.intervalIntegrable 0 u)
+      (hq.stronglyMeasurableAtFilter volume _) hq.continuousAt
+  have hG : Continuous G := continuous_iff_continuousAt.mpr fun u => (hG' u).continuousAt
+  have hGper : Function.Periodic G P := by
+    intro u
+    change (∫ x in 0..u + P, q x) = (∫ x in 0..u, q x)
+    have hshift : (∫ x in P..u + P, q x) = (∫ x in 0..u, q x) := by
+      calc
+        _ = ∫ x in 0..u, q (x + P) := by
+          simpa only [zero_add] using
+            (intervalIntegral.integral_comp_add_right (f := q) (a := 0) (b := u) P).symm
+        _ = _ := intervalIntegral.integral_congr fun x _ => hper x
+    rw [← intervalIntegral.integral_add_adjacent_intervals
+      (hq.intervalIntegrable 0 P) (hq.intervalIntegrable P (u + P)), hmean, zero_add, hshift]
+  obtain ⟨B, hB⟩ := isBounded_iff_forall_norm_le.mp (hGper.isBounded_of_continuous hP hG)
+  have hgb (x : ℝ) : |G x| ≤ B := by
+    simpa only [Real.norm_eq_abs] using hB (G x) ⟨x, rfl⟩
+  refine ⟨B, (abs_nonneg _).trans (hgb 0), ?_⟩
+  intro angle taper a b hangle htaper hab ha hb
+  have hchain (t : ℝ) :
+      HasDerivAt (fun s => G (angle s)) (q (angle t) * deriv angle t) t :=
+    (hG' (angle t)).comp t ((hangle.differentiable (by decide) t).hasDerivAt)
+  have hdt := htaper.continuous_deriv_one
+  have hparts := intervalIntegral.integral_mul_deriv_eq_deriv_mul
+    (fun t _ => (htaper.differentiable (by decide) t).hasDerivAt)
+    (fun t _ => hchain t) (hdt.intervalIntegrable a b)
+    (((hq.comp hangle.continuous).mul hangle.continuous_deriv_one).intervalIntegrable a b)
+  rw [hparts, ha, hb]
+  simp only [zero_mul, sub_zero, zero_sub, abs_neg]
+  calc
+    _ ≤ ∫ t in a..b, |deriv taper t * G (angle t)| :=
+      intervalIntegral.abs_integral_le_integral_abs hab
+    _ ≤ ∫ t in a..b, B * |deriv taper t| := by
+      apply intervalIntegral.integral_mono_on hab
+        ((hdt.mul (hG.comp hangle.continuous)).abs.intervalIntegrable a b)
+        ((continuous_const.mul hdt.abs).intervalIntegrable a b)
+      intro t _
+      change |deriv taper t * G (angle t)| ≤ B * |deriv taper t|
+      rw [abs_mul, mul_comm B]
+      exact mul_le_mul_of_nonneg_left (hgb _) (abs_nonneg _)
+    _ = _ := intervalIntegral.integral_const_mul B _
+
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: comparing independent and correlated scale and ratio shifts gives a
+nonnegative contact coefficient. It vanishes only at unit scale and unit real phase.
+Here `u` is an exponential width factor and `v` a nonnegative ratio Fourier sample. -/
+theorem primeWindow_phaseShift_contact_eq_zero_iff
+    {p u v c : ℝ} (hp₀ : 0 < p) (hp₁ : p < 1) (hu : 1 ≤ u)
+    (hv₀ : 0 ≤ v) (hv₁ : v < 1) (hc : c ≤ 1) :
+    let A := (1 - p + p * u) * (1 - p + p * v)
+    let B := 1 - p + p * u * v
+    p * (1 - p) * (u - 1) * (1 - v) ≤ A - B * c ∧
+      (A - B * c = 0 ↔ u = 1 ∧ c = 1) := by
+  dsimp only
+  let B := 1 - p + p * u * v
+  let C := p * (1 - p) * (u - 1) * (1 - v)
+  have hB : 0 < B := add_pos_of_pos_of_nonneg (sub_pos.mpr hp₁)
+    (mul_nonneg (mul_nonneg hp₀.le (by linarith)) hv₀)
+  have hC : 0 ≤ C :=
+    mul_nonneg (mul_nonneg (mul_nonneg hp₀.le (sub_nonneg.mpr hp₁.le))
+      (sub_nonneg.mpr hu)) (sub_nonneg.mpr hv₁.le)
+  have hid : (1 - p + p * u) * (1 - p + p * v) - B * c =
+      C + B * (1 - c) := by
+    dsimp only [B, C]
+    ring
+  change C ≤ _ - B * c ∧ (_ - B * c = 0 ↔ u = 1 ∧ c = 1)
+  rw [hid]
+  have hphase := mul_nonneg hB.le (sub_nonneg.mpr hc)
+  refine ⟨le_add_of_nonneg_right hphase, ?_⟩
+  constructor
+  · intro hz
+    have hCz : C = 0 := by linarith
+    have hcz : B * (1 - c) = 0 := by linarith
+    have hwidth : u - 1 = 0 := by
+      by_contra hn
+      have hup : 0 < u - 1 := lt_of_le_of_ne (sub_nonneg.mpr hu) (Ne.symm hn)
+      exact (mul_pos (mul_pos (mul_pos hp₀ (sub_pos.mpr hp₁)) hup) (sub_pos.mpr hv₁)).ne' hCz
+    exact ⟨by linarith, by
+      have := (mul_eq_zero.mp hcz).resolve_left hB.ne'
+      linarith⟩
+  · rintro ⟨rfl, rfl⟩
+    simp [C]
+
 end
 
 end RiemannMasullo.Isolated
