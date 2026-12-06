@@ -26193,6 +26193,200 @@ theorem traceFormula_exteriorZeros_of_iteratedPrimeWindowDifference_expLower
     (primeIdealWindowMass_scaled_tendsto χ.val hψ hexp) k ⟨B, hBR⟩
   exact ⟨C, R, hC⟩
 
+private theorem isEmpty_primeWindowRightSite_of_iteratedNegIntegral
+    (χ : U𝔽) {ψ : ℝ → ℝ} (hψ : IsPrimeWindowTest ψ)
+    (hexp : HasPrimeIdealWindowExpansion χ ψ) {d : ℝ} (hd : 0 < d) (k : ℕ)
+    (hbound : ∀ ε ∈ Ioo (0 : ℝ) (1 / 2), ∃ R ≥ 2,
+      IntegrableOn (fun t : ℝ ↦ Real.exp (-ε * t) *
+        max (-((primeWindowDifference d)^[k + 1] (primeIdealWindowMass χ ψ)) (t + R)) 0)
+        (Ioi 0)) : IsEmpty (PrimeWindowRightSite χ) := by
+  constructor
+  intro site
+  let ε : ℝ := site.val.re / 2
+  have hε : ε ∈ Ioo (0 : ℝ) (1 / 2) :=
+    ⟨by dsimp [ε]; linarith [site.property.1],
+      by dsimp [ε]; linarith [primeWindowRightSite_re_lt_half χ site]⟩
+  obtain ⟨R, hR, hInt⟩ := hbound ε hε
+  let ι := PrimeWindowRightSite χ
+  let _ : Countable ι := hexp.countable
+  let E := Real.exp (d / 2)
+  have hE : 0 ≤ E := Real.exp_nonneg _
+  let c := primeWindowCoefficient χ ψ
+  let m (v : ι) : ℂ := (E : ℂ) - Complex.exp (v.val * (d : ℂ))
+  let a (n : ℕ) (v : ι) : ℂ :=
+    c v * (Complex.exp (v.val * (R : ℂ)) * m v ^ n)
+  let S (n : ℕ) (t : ℝ) : ℂ := ∑' v : ι, a n v * Complex.exp (v.val * (t : ℂ))
+  have hExp (v : ι) (t : ℝ) (ht : 0 ≤ t) :
+      ‖Complex.exp (v.val * (t : ℂ))‖ ≤ Real.exp (t / 2) := by
+    rw [Complex.norm_exp, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
+    exact Real.exp_le_exp.mpr (by nlinarith [mul_le_mul_of_nonneg_right (hexp.re_le v) ht])
+  have hStrict (v : ι) : ‖Complex.exp (v.val * (d : ℂ))‖ < E := by
+    rw [Complex.norm_exp, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
+    exact Real.exp_lt_exp.mpr (by nlinarith [primeWindowRightSite_re_lt_half χ v])
+  have hmul (v : ι) : ‖m v‖ ≤ 2 * E := by
+    dsimp only [m]
+    apply (norm_sub_le _ _).trans
+    rw [Complex.norm_real, Real.norm_of_nonneg hE]
+    linarith [(hStrict v).le]
+  have ha (n : ℕ) : Summable fun v : ι ↦ ‖a n v‖ := by
+    refine (hexp.summable.mul_right (Real.exp (R / 2) * (2 * E) ^ n)).of_nonneg_of_le
+      (fun _ ↦ norm_nonneg _) fun v ↦ ?_
+    simp only [a, norm_mul, norm_pow]
+    exact mul_le_mul_of_nonneg_left
+      (mul_le_mul (hExp v R (by linarith)) (pow_le_pow_left₀ (norm_nonneg _) (hmul v) n)
+        (by positivity) (Real.exp_nonneg _)) (norm_nonneg _)
+  have hsum (n : ℕ) (t : ℝ) (ht : 0 ≤ t) :
+      Summable fun v : ι ↦ a n v * Complex.exp (v.val * (t : ℂ)) := by
+    refine Summable.of_norm (((ha n).mul_right (Real.exp (t / 2))).of_nonneg_of_le
+      (fun _ ↦ norm_nonneg _) fun v ↦ ?_)
+    rw [norm_mul]
+    exact mul_le_mul_of_nonneg_left (hExp v t ht) (norm_nonneg _)
+  have hzero (t : ℝ) : S 0 t =
+      ∑' v : ι, c v * Complex.exp (v.val * ((t + R : ℝ) : ℂ)) := by
+    apply tsum_congr
+    intro v
+    simp only [a, pow_zero, mul_one, Complex.ofReal_add, mul_add, Complex.exp_add]
+    ring
+  have hstep (n : ℕ) (t : ℝ) (ht : 0 ≤ t) :
+      S (n + 1) t = (E : ℂ) * S n t - S n (t + d) := by
+    have h₁ := (hsum n t ht).mul_left (E : ℂ)
+    have h₂ := hsum n (t + d) (by linarith)
+    simp only [S, ← tsum_mul_left, ← h₁.tsum_sub h₂]
+    apply tsum_congr
+    intro v
+    simp only [a, m, pow_succ, Complex.ofReal_add, mul_add, Complex.exp_add]
+    ring
+  have hreal (n : ℕ) (t : ℝ) (ht : 0 < t) : (S n t).im = 0 := by
+    induction n generalizing t with
+    | zero =>
+      rw [hzero]
+      exact hexp.real_series _ (mem_Ioi.mpr (by linarith))
+    | succ n ih =>
+      rw [hstep n t ht.le]
+      simp [Complex.sub_im, Complex.mul_im, ih t ht, ih (t + d) (by linarith)]
+  have hne (n : ℕ) (v : ι) : a n v ≠ 0 := by
+    have hm : m v ≠ 0 := by
+      intro hz
+      have heq : (E : ℂ) = Complex.exp (v.val * (d : ℂ)) := sub_eq_zero.mp hz
+      have ht := hStrict v
+      rw [← heq, Complex.norm_real, Real.norm_of_nonneg hE] at ht
+      exact (lt_irrefl E) ht
+    exact mul_ne_zero (primeWindowCoefficient_ne_zero χ hψ v)
+      (mul_ne_zero (Complex.exp_ne_zero _) (pow_ne_zero _ hm))
+  have hnegative (n : ℕ) (v : ι) (hv : v.val.im = 0) : (a n v).re < 0 := by
+    have hreal_site : v.val = (v.val.re : ℂ) := by
+      apply Complex.ext <;> simp [hv]
+    have he (t : ℝ) : Complex.exp (v.val * (t : ℂ)) =
+        (Real.exp (v.val.re * t) : ℂ) := by
+      nth_rw 1 [hreal_site]
+      rw [← Complex.ofReal_mul, ← Complex.ofReal_exp]
+    have hpos : 0 < E - Real.exp (v.val.re * d) :=
+      sub_pos.mpr (Real.exp_lt_exp.mpr
+        (by nlinarith [primeWindowRightSite_re_lt_half χ v]))
+    change (c v * (Complex.exp (v.val * (R : ℂ)) * m v ^ n)).re < 0
+    rw [he R, show m v = ((E - Real.exp (v.val.re * d) : ℝ) : ℂ) by
+      simp only [m, he d, Complex.ofReal_sub], ← Complex.ofReal_pow, ← Complex.ofReal_mul]
+    simp only [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
+    exact mul_neg_of_neg_of_pos (primeWindowCoefficient_real_neg χ hψ v hv)
+      (mul_pos (Real.exp_pos _) (pow_pos hpos _))
+  let D := primeWindowDifference d
+  let f := primeIdealWindowDiscrepancy χ ψ
+  let g := primeIdealWindowMass χ ψ
+  obtain ⟨C, hC⟩ := hexp.bounded_error
+  have hobs (n : ℕ) (t : ℝ) (ht : 0 < t) :
+      |(S n t).re - ((D^[n]) f) (t + R)| ≤ C * (E + 1) ^ n := by
+    induction n generalizing t with
+    | zero =>
+      rw [hzero]
+      simpa [f] using hC (t + R) (mem_Ioi.mpr (by linarith))
+    | succ n ih =>
+      have h₁ := ih t ht
+      have h₂ := ih (t + d) (by linarith)
+      rw [add_right_comm t d R] at h₂
+      rw [hstep n t ht.le, Function.iterate_succ_apply']
+      simp only [D, primeWindowDifference, Complex.sub_re, Complex.mul_re, Complex.ofReal_re,
+        Complex.ofReal_im, zero_mul, sub_zero]
+      calc
+        _ = |E * ((S n t).re - ((D^[n]) f) (t + R)) -
+               ((S n (t + d)).re - ((D^[n]) f) (t + R + d))| := by congr 1; ring
+        _ ≤ E * |(S n t).re - ((D^[n]) f) (t + R)| +
+                |(S n (t + d)).re - ((D^[n]) f) (t + R + d)| := by
+          simpa only [sub_zero, zero_sub, abs_neg, abs_mul, abs_of_nonneg hE] using abs_sub_le
+            (E * ((S n t).re - ((D^[n]) f) (t + R))) 0
+            ((S n (t + d)).re - ((D^[n]) f) (t + R + d))
+        _ ≤ _ := by
+          rw [pow_succ]
+          nlinarith only [mul_le_mul_of_nonneg_left h₁ hE, h₂]
+  have hcancel (n : ℕ) (t : ℝ) (ht : 2 ≤ t) :
+      ((D^[n + 1]) f) t = ((D^[n + 1]) g) t := by
+    induction n generalizing t with
+    | zero =>
+      change E * f t - f (t + d) = E * g t - g (t + d)
+      dsimp only [f, g, E]
+      rw [primeIdealWindowDiscrepancy_eq_mass_sub_exponential χ hψ ht,
+        primeIdealWindowDiscrepancy_eq_mass_sub_exponential χ hψ (by linarith : 2 ≤ t + d),
+        show (t + d) / 2 = t / 2 + d / 2 by ring, Real.exp_add]
+      ring
+    | succ n ih =>
+      rw [Function.iterate_succ_apply' D (n + 1) f, Function.iterate_succ_apply' D (n + 1) g]
+      simp only [D, primeWindowDifference, ih t ht, ih (t + d) (by linarith)]
+  apply hne (k + 1) site
+  refine UpperGaussianAbel.coefficient_eq_zero_strict_of_negative_part_integrable
+    (fun v : ι ↦ v.val) (a (k + 1)) ε (1 / 2) Subtype.val_injective
+    hexp.discrete (ha _) hexp.re_le (fun t ht ↦ hreal _ t (mem_Ioi.mp ht))
+    (hnegative _) ?_ site (by dsimp [ε]; linarith [site.property.1])
+  intro x hx
+  let A := max (C * (E + 1) ^ (k + 1)) 0
+  have hx_pos : 0 < x := hε.1.trans hx
+  have hmajor := hInt.add ((integrableOn_exp_mul_Ioi (neg_neg_of_pos hx_pos) 0).const_mul A)
+  apply hmajor.mono'
+  · have hs : Measurable (S (k + 1)) := Measurable.tsum fun v ↦ by fun_prop
+    apply Measurable.aestronglyMeasurable
+    exact (show Measurable (fun t : ℝ ↦ Real.exp (-x * t)) by fun_prop).mul
+      ((Complex.continuous_re.measurable.comp hs).neg.max measurable_const)
+  · refine ae_restrict_of_forall_mem measurableSet_Ioi fun t ht ↦ ?_
+    have ht' : 0 < t := mem_Ioi.mp ht
+    have hC' := (abs_le.mp (hobs (k + 1) t ht')).1
+    rw [hcancel k (t + R) (by linarith)] at hC'
+    have hneg_le : max (-(S (k + 1) t).re) 0 ≤
+        max (-((D^[k + 1]) g) (t + R)) 0 + A := by
+      have hA : C * (E + 1) ^ (k + 1) ≤ A := le_max_left _ _
+      refine max_le ?_ (add_nonneg (le_max_right _ _) (le_max_right _ _))
+      linarith [le_max_left (-((D^[k + 1]) g) (t + R)) 0]
+    have he : Real.exp (-x * t) ≤ Real.exp (-ε * t) :=
+      Real.exp_le_exp.mpr (by nlinarith)
+    rw [Real.norm_of_nonneg (mul_nonneg (Real.exp_nonneg _) (le_max_right _ _))]
+    change Real.exp (-x * t) * max (-(S (k + 1) t).re) 0 ≤ _
+    calc
+      _ ≤ Real.exp (-x * t) * (max (-((D^[k + 1]) g) (t + R)) 0 + A) :=
+        mul_le_mul_of_nonneg_left hneg_le (Real.exp_nonneg _)
+      _ ≤ _ := by
+        change Real.exp (-x * t) * (max (-((D^[k + 1]) g) (t + R)) 0 + A) ≤
+          Real.exp (-ε * t) * max (-((D^[k + 1]) g) (t + R)) 0 + A * Real.exp (-x * t)
+        rw [mul_add, mul_comm A]
+        exact add_le_add_left (mul_le_mul_of_nonneg_right he (le_max_right _ _)) _
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: integrability of the exponentially weighted negative part of
+a fixed positive order prime-window difference excludes strict exterior zeros.
+The starting point may depend on the positive weight exponent. -/
+theorem traceFormula_exteriorZeros_of_iteratedPrimeWindowDifference_negIntegral
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    {ψ : ℝ → ℝ} (hψ : IsPrimeWindowTest ψ) {d : ℝ} (hd : 0 < d) (k : ℕ)
+    (hbound : ∀ χ : Normalized(τ), ∀ ε ∈ Ioo (0 : ℝ) (1 / 2), ∃ R ≥ 2,
+      IntegrableOn (fun t : ℝ ↦ Real.exp (-ε * t) *
+        max (-((primeWindowDifference d)^[k + 1] (primeIdealWindowMass χ.val ψ)) (t + R)) 0)
+        (Ioi 0))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : C₁, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α) :
+    HasSum (fun z : Exterior(τ, α) ↦
+      (ord(z.val.1.val, z.val.2) : ℂ) *
+        modulatedFourierMellin m𝔽 univ hm𝔽 (ideleClassTamagawaMeasure F) φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  refine traceFormula_exteriorZeros_of_noPrimeWindowRightSite τ hτ ?_ φ hφ hα
+  intro χ
+  exact isEmpty_primeWindowRightSite_of_iteratedNegIntegral χ.val hψ
+    (hasPrimeIdealWindowExpansion τ hτ χ.val χ.property hψ) hd k (hbound χ)
 
 end
 
