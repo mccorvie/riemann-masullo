@@ -27300,6 +27300,61 @@ theorem apertureGram_exists_commonAperture
   rw [intervalIntegral.integral_const, smul_eq_mul, mul_comm] at havg
   exact havg.trans hint
 
+private theorem apertureBoundary_pow_exchange {R : Type*} [Ring R]
+    (L A T : R) (n : ℕ) :
+    T * A ^ n - L ^ n * T =
+      ∑ j ∈ Finset.range n, L ^ j * (T * A - L * T) * A ^ (n - 1 - j) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    calc
+      _ = (T * A - L * T) * A ^ n + L * (T * A ^ n - L ^ n * T) := by
+        rw [pow_succ' A, pow_succ' L]
+        noncomm_ring
+      _ = _ := by
+        rw [ih, Finset.mul_sum, Finset.sum_range_succ']
+        simp only [pow_zero, one_mul, Nat.succ_sub_one, Nat.sub_zero]
+        rw [add_comm ((T * A - L * T) * A ^ n)]
+        congr 1
+        apply Finset.sum_congr rfl
+        intro j _
+        rw [pow_succ' L]
+        have hidx : n - (j + 1) = n - 1 - j := by omega
+        rw [hidx]
+        simp only [mul_assoc]
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: a power of the translation generator exchanges across
+the tail Gram by a finite sum of the single boundary form. -/
+theorem apertureGram_tail_power_eq_boundary
+    {ι : Type*} [Fintype ι] [DecidableEq ι]
+    (A T E : Matrix ι ι ℂ) (hgreen : Aᴴ * T + T * A = -E) (n : ℕ) :
+    T * A ^ n - (-Aᴴ) ^ n * T =
+      -(∑ j ∈ Finset.range n, (-Aᴴ) ^ j * E * A ^ (n - 1 - j)) := by
+  have h := apertureBoundary_pow_exchange (-Aᴴ) A T n
+  rw [neg_mul, sub_neg_eq_add, add_comm (T * A), hgreen] at h
+  simpa only [mul_neg, neg_mul, Finset.sum_neg_distrib] using h
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: the adjoint symmetry of a phase polynomial replaces its
+tail Gram pairing by a sum of finite boundary forms. -/
+theorem apertureGram_phasePolynomial_eq_boundary
+    {ι : Type*} [Fintype ι] [DecidableEq ι]
+    (A T E : Matrix ι ι ℂ) (hgreen : Aᴴ * T + T * A = -E)
+    (c : ℕ → ℂ) (n : ℕ)
+    (hparity : ∀ k ∈ Finset.range n, (c k • A ^ k)ᴴ = -(c k • (-Aᴴ) ^ k)) :
+    let K := ∑ k ∈ Finset.range n, c k • A ^ k
+    Kᴴ * T + T * K =
+      -(∑ k ∈ Finset.range n,
+        c k • (∑ j ∈ Finset.range k, (-Aᴴ) ^ j * E * A ^ (k - 1 - j))) := by
+  dsimp only
+  rw [Matrix.conjTranspose_sum, Finset.sum_mul, Finset.mul_sum, ← Finset.sum_add_distrib,
+    ← Finset.sum_neg_distrib]
+  apply Finset.sum_congr rfl
+  intro k hk
+  rw [hparity k hk, neg_mul, Matrix.smul_mul, Matrix.mul_smul, ← sub_eq_neg_add,
+    ← smul_sub, apertureGram_tail_power_eq_boundary A T E hgreen k, smul_neg]
+
 end ApertureGram
 
 end
