@@ -26607,6 +26607,125 @@ theorem primeWindowTentWeighted_upper_of_quadraticError
     _ ≤ ∑ _a ∈ J, (2 * (H : ℝ) + 1) * (C * (H : ℝ) ^ 3) := Finset.sum_le_sum hrow
     _ = _ := by simp only [Finset.sum_const, nsmul_eq_mul]; ring
 
+open ArithmeticFunction
+open scoped ArithmeticFunction.Moebius ArithmeticFunction.zeta
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: the divisor-log kernel counts each factorization with half
+the logarithm of its product. -/
+theorem primeWindowDivisorLogKernel_coefficient (n : ℕ) :
+    ((ζ : ArithmeticFunction ℝ) * ArithmeticFunction.log) n =
+      (n.divisors.card : ℝ) * Real.log n / 2 := by
+  have hswap :
+      (∑ p ∈ n.divisorsAntidiagonal, Real.log (p.1 : ℝ)) =
+        ∑ p ∈ n.divisorsAntidiagonal, Real.log (p.2 : ℝ) := by
+    calc
+      _ = ∑ p ∈ n.divisorsAntidiagonal.map (Equiv.prodComm ℕ ℕ).toEmbedding,
+          Real.log (p.1 : ℝ) := by rw [Nat.map_swap_divisorsAntidiagonal]
+      _ = _ := by rw [Finset.sum_map]; rfl
+  have hfirst :
+      (∑ p ∈ n.divisorsAntidiagonal, Real.log (p.1 : ℝ)) =
+        ∑ d ∈ n.divisors, Real.log (d : ℝ) := by
+    rw [← Nat.map_div_right_divisors, Finset.sum_map]
+    rfl
+  have hcard : n.divisorsAntidiagonal.card = n.divisors.card := by
+    rw [← Nat.map_div_right_divisors, Finset.card_map]
+  have hsum :
+      (∑ p ∈ n.divisorsAntidiagonal, Real.log (p.1 : ℝ)) +
+        (∑ p ∈ n.divisorsAntidiagonal, Real.log (p.2 : ℝ)) =
+          (n.divisors.card : ℝ) * Real.log n := by
+    rw [← Finset.sum_add_distrib]
+    calc
+      _ = ∑ _p ∈ n.divisorsAntidiagonal, Real.log (n : ℝ) := by
+        apply Finset.sum_congr rfl
+        intro p hp
+        have hleft : (p.1 : ℝ) ≠ 0 := by
+          exact_mod_cast Nat.left_ne_zero_of_mem_divisorsAntidiagonal hp
+        have hright : (p.2 : ℝ) ≠ 0 := by
+          exact_mod_cast Nat.right_ne_zero_of_mem_divisorsAntidiagonal hp
+        rw [← Real.log_mul hleft hright, ← Nat.cast_mul,
+          (Nat.mem_divisorsAntidiagonal.mp hp).1]
+      _ = _ := by simp [hcard, nsmul_eq_mul]
+  rw [mul_comm, coe_mul_zeta_apply]
+  simp only [ArithmeticFunction.log_apply]
+  rw [← hfirst]
+  linarith
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: the two completed Möbius coordinates of the divisor-log
+kernel leave exactly the von Mangoldt coefficient. -/
+theorem primeWindowDivisorLogKernel_eq_vonMangoldt_of_two_moebius (n : ℕ) :
+    (((μ : ArithmeticFunction ℝ) * (μ : ArithmeticFunction ℝ)) *
+      ((ζ : ArithmeticFunction ℝ) * ArithmeticFunction.log)) n =
+    ArithmeticFunction.vonMangoldt n := by
+  rw [← mul_assoc, mul_assoc (μ : ArithmeticFunction ℝ) (μ : ArithmeticFunction ℝ)
+    (ζ : ArithmeticFunction ℝ), coe_moebius_mul_coe_zeta, mul_one,
+    moebius_mul_log_eq_vonMangoldt]
+
+private theorem moebius_pmul_mul_apply_of_plateau (g f : ArithmeticFunction ℝ)
+    {A n : ℕ} (hn : n ≤ A) (hg : ∀ a : ℕ, 0 < a → a ≤ A → g a = 1) :
+    (((μ : ArithmeticFunction ℝ).pmul g) * f) n = ((μ : ArithmeticFunction ℝ) * f) n := by
+  rw [ArithmeticFunction.mul_apply, ArithmeticFunction.mul_apply]
+  apply Finset.sum_congr rfl
+  intro p hp
+  have hd : p.1 ∣ n := ⟨p.2, (Nat.mem_divisorsAntidiagonal.mp hp).1.symm⟩
+  have hp_pos : 0 < p.1 := Nat.pos_of_ne_zero (Nat.left_ne_zero_of_mem_divisorsAntidiagonal hp)
+  have hn_pos : 0 < n := Nat.pos_of_ne_zero (Nat.mem_divisorsAntidiagonal.mp hp).2
+  rw [ArithmeticFunction.pmul_apply, hg p.1 hp_pos ((Nat.le_of_dvd hn_pos hd).trans hn), mul_one]
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: when the product lies under the two plateau bounds, folding
+the unrestricted Möbius pair coefficients against the divisor-log kernel
+leaves one completed row and a sum supported on prime powers in the opposite
+coordinate. -/
+theorem primeWindowFoldedCaps_eq_completedRow_add_vonMangoldt
+    (g₁ g₂ : ArithmeticFunction ℝ) {A B n : ℕ} (hA : 1 ≤ A) (hn : n ≤ A * B)
+    (hg₁ : ∀ a : ℕ, 0 < a → a ≤ A → g₁ a = 1)
+    (hg₂ : ∀ b : ℕ, 0 < b → b ≤ B → g₂ b = 1) :
+    ((((μ : ArithmeticFunction ℝ).pmul g₁) * ((μ : ArithmeticFunction ℝ).pmul g₂)) *
+      ((ζ : ArithmeticFunction ℝ) * ArithmeticFunction.log)) n =
+      (((μ : ArithmeticFunction ℝ).pmul g₂) * ArithmeticFunction.log) n +
+        ∑ p ∈ n.divisorsAntidiagonal, if A < p.1 then
+          (((μ : ArithmeticFunction ℝ).pmul g₁) * (ζ : ArithmeticFunction ℝ)) p.1 *
+            ArithmeticFunction.vonMangoldt p.2 else 0 := by
+  let l := (μ : ArithmeticFunction ℝ).pmul g₁
+  let r := (μ : ArithmeticFunction ℝ).pmul g₂
+  let left := l * (ζ : ArithmeticFunction ℝ)
+  let right := r * ArithmeticFunction.log
+  change ((l * r) * ((ζ : ArithmeticFunction ℝ) * ArithmeticFunction.log)) n =
+    right n + ∑ p ∈ n.divisorsAntidiagonal, if A < p.1 then
+      left p.1 * ArithmeticFunction.vonMangoldt p.2 else 0
+  rw [show (l * r) * ((ζ : ArithmeticFunction ℝ) * ArithmeticFunction.log) = left * right by
+    dsimp only [left, right]
+    ac_rfl, ArithmeticFunction.mul_apply]
+  calc
+    _ = ∑ p ∈ n.divisorsAntidiagonal,
+        ((1 : ArithmeticFunction ℝ) p.1 * right p.2 +
+          if A < p.1 then left p.1 * ArithmeticFunction.vonMangoldt p.2 else 0) := by
+      apply Finset.sum_congr rfl
+      intro p hp
+      by_cases hu : p.1 ≤ A
+      · have hl : left p.1 = (1 : ArithmeticFunction ℝ) p.1 := by
+          dsimp only [left, l]
+          rw [moebius_pmul_mul_apply_of_plateau g₁ _ hu hg₁, coe_moebius_mul_coe_zeta]
+        simp [hl, Nat.not_lt.mpr hu]
+      · have hu' : A < p.1 := Nat.lt_of_not_ge hu
+        have hv : p.2 ≤ B := by
+          by_contra hb
+          have hv' : B < p.2 := Nat.lt_of_not_ge hb
+          have h₁ : A * B ≤ A * p.2 := Nat.mul_le_mul_left A hv'.le
+          have h₂ := Nat.mul_lt_mul_of_pos_right hu' (Nat.zero_lt_of_lt hv')
+          have hlt : A * B < p.1 * p.2 := h₁.trans_lt h₂
+          rw [(Nat.mem_divisorsAntidiagonal.mp hp).1] at hlt
+          exact (not_lt_of_ge hn) hlt
+        have hr : right p.2 = ArithmeticFunction.vonMangoldt p.2 := by
+          dsimp only [right, r]
+          rw [moebius_pmul_mul_apply_of_plateau g₂ _ hv hg₂, moebius_mul_log_eq_vonMangoldt]
+        have hne : p.1 ≠ 1 := ne_of_gt (hA.trans_lt hu')
+        simp [hr, hu', hne]
+    _ = _ := by
+      rw [Finset.sum_add_distrib, ← ArithmeticFunction.mul_apply, one_mul]
+
 end
 
 end RiemannMasullo.Isolated
