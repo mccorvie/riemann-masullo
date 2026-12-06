@@ -26873,6 +26873,101 @@ theorem primeWindow_receiverMomentCompensation
       exact mul_le_mul_of_nonneg_left (herr i hi) (abs_nonneg _)
     _ = _ := (Finset.mul_sum ..).symm
 
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: both signs of a finite moment basis give a ball margin.
+This allows positive receiver weights even when the norms and Hecke phases
+only approximate the reference values. -/
+private theorem primeWindow_exists_ball_signedBasis
+    {ι E : Type*} [Fintype ι] [Nonempty ι] [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (b : Module.Basis ι ℝ E) :
+    ∃ r > (0 : ℝ), Metric.ball (0 : E) r ⊆
+      convexHull ℝ (Set.range b ∪ Set.range fun i => -b i) := by
+  classical
+  let S := Set.range b ∪ Set.range (fun i => -b i)
+  have hpos (i : ι) : b i ∈ convexHull ℝ S :=
+    subset_convexHull ℝ S (Or.inl ⟨i, rfl⟩)
+  have hneg (i : ι) : -b i ∈ convexHull ℝ S :=
+    subset_convexHull ℝ S (Or.inr ⟨i, rfl⟩)
+  have hzero : (0 : E) ∈ convexHull ℝ S := by
+    obtain ⟨i⟩ := ‹Nonempty ι›
+    simpa only [midpoint_self_neg] using
+      (convex_convexHull ℝ S).midpoint_mem (hpos i) (hneg i)
+  have hcont : Continuous (fun x : E => ∑ i, |b.repr x i|) :=
+    continuous_finsetSum _ fun i _ =>
+      ((continuous_apply i).comp b.continuous_coe_repr).abs
+  have hopen : IsOpen {x : E | ∑ i, |b.repr x i| < 1} :=
+    isOpen_lt hcont continuous_const
+  obtain ⟨r, hr, hsub⟩ := Metric.mem_nhds_iff.mp
+    (hopen.mem_nhds (by simp : (0 : E) ∈ {x : E | ∑ i, |b.repr x i| < 1}))
+  refine ⟨r, hr, ?_⟩
+  intro x hx
+  have hxsum : ∑ i, |b.repr x i| < 1 := hsub hx
+  let weight : Option ι → ℝ
+    | none => 1 - ∑ i, |b.repr x i|
+    | some i => |b.repr x i|
+  let point : Option ι → E
+    | none => 0
+    | some i => if 0 ≤ b.repr x i then b i else -b i
+  have hw (j : Option ι) : 0 ≤ weight j := by
+    cases j with
+    | none => exact sub_nonneg.mpr hxsum.le
+    | some i => exact abs_nonneg _
+  have hw_sum : ∑ j, weight j = 1 := by
+    rw [Fintype.sum_option]
+    dsimp only [weight]
+    ring
+  have hp (j : Option ι) : point j ∈ convexHull ℝ S := by
+    cases j with
+    | none => exact hzero
+    | some i =>
+      dsimp only [point]
+      split
+      · exact hpos i
+      · exact hneg i
+  have hsum : ∑ j, weight j • point j ∈ convexHull ℝ S :=
+    (convex_convexHull ℝ S).sum_mem (fun j _ => hw j) hw_sum (fun j _ => hp j)
+  have heq : ∑ j, weight j • point j = x := by
+    rw [Fintype.sum_option]
+    dsimp only [weight, point]
+    rw [smul_zero, zero_add]
+    calc
+      _ = ∑ i, b.repr x i • b i := by
+        apply Finset.sum_congr rfl
+        intro i _
+        by_cases hn : 0 ≤ b.repr x i
+        · simp [hn, abs_of_nonneg hn]
+        · simp [hn, abs_of_neg (lt_of_not_ge hn)]
+      _ = x := b.sum_repr x
+  rwa [heq] at hsum
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: small targets are positive combinations of both signs of a perturbed
+moment basis. The coefficients sum to one, so their sum at each receiver is at most one.
+For angular moment matching the basis records the principal and two Hecke coordinates. -/
+theorem primeWindow_exists_perturbedSignedBasisWeights
+    {ι E : Type*} [Fintype ι] [Nonempty ι] [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (b : Module.Basis ι ℝ E) :
+    ∃ ε > (0 : ℝ), ∀ (actual : Bool × ι → E),
+      (∀ i, ‖(if i.1 then b i.2 else -b i.2) - actual i‖ ≤ ε) →
+      ∀ target : E, ‖target‖ ≤ ε →
+        ∃ (J : Type) (_ : Fintype J) (source : J → Bool × ι) (weight : J → ℝ),
+          (∀ j, 0 < weight j) ∧ ∑ j, weight j = 1 ∧
+            ∑ j, weight j • actual (source j) = target := by
+  classical
+  have : FiniteDimensional ℝ E := Module.Finite.of_basis b
+  obtain ⟨r, hr, hball⟩ := primeWindow_exists_ball_signedBasis b
+  let ideal : Bool × ι → E := fun i => if i.1 then b i.2 else -b i.2
+  have hb : Set.range b ∪ Set.range (fun i => -b i) ⊆ ideal '' Set.univ := by
+    rintro x (⟨i, rfl⟩ | ⟨i, rfl⟩)
+    · exact ⟨(true, i), mem_univ _, by simp [ideal]⟩
+    · exact ⟨(false, i), mem_univ _, by simp [ideal]⟩
+  refine ⟨r / 3, by positivity, fun actual hclose target ht => ?_⟩
+  obtain ⟨J, _, source, weight, _, hpos, hsum, heq⟩ :=
+    exists_pos_combination_of_uniform_perturbation (by positivity : 0 ≤ r / 3)
+      (hball.trans (convexHull_mono hb)) (fun i _ => hclose i)
+      (by linarith : ‖target‖ + r / 3 < r)
+  exact ⟨J, inferInstance, source, weight, hpos, hsum, heq⟩
+
 end
 
 end RiemannMasullo.Isolated
