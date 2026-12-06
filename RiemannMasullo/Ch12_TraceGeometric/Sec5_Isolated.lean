@@ -24492,3 +24492,243 @@ end CenteredTwistSamples
 end
 
 end RiemannMasullo.Isolated
+
+/-! ## Reduction to the prime-ideal windows of the normalized types -/
+
+namespace RiemannMasullo.Isolated
+
+@[expose] public noncomputable section
+
+open Filter Function IsDedekindDomain MeasureTheory NumberField Set
+open scoped NNReal Topology NumberField.AdeleRing
+
+set_option quotPrecheck false
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1
+
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "U[" F "]" => PontryaginDual (IdeleClassGroup (𝓞 F) F)
+
+/-- The discrepancy in a log-weighted prime ideal window for two principal
+factors and the Hecke factors of `χ` and `χ⁻¹`. At a ramified prime the local
+value of `χ` is set to zero, using the convention of `finiteHeckeEulerFactor`. -/
+def primeIdealWindowDiscrepancy (χ : U[F]) (φ : ℝ → ℝ) (u : ℝ) : ℝ := by
+  classical
+  let ψ := ideleClassNormTwist χ 0
+  exact
+    (∑ᶠ v : HeightOneSpectrum (𝓞 F),
+      let t := Real.log (v.asIdeal.absNorm : ℝ)
+      let a : ℂ := if ψ.IsUnramifiedAt v then ψ.localValue v else 0
+      (2 + 2 * a.re) * t * Real.exp (-t / 2) * φ (u - t)) -
+    (if χ = 1 then 4 else 2) *
+      (∫ t in Ioi (Real.log 2), Real.exp (t / 2) * φ (u - t))
+
+/-- The combined multiplicity at a centered coordinate is the sum of the
+positive orders of two principal factors and the factors of `χ` and `χ⁻¹`. -/
+def primeWindowMultiplicity (χ : U[F]) (w : ℂ) : ℕ :=
+  let order (η : U[F]) :=
+    (MeromorphicOn.divisor (continuedCompletedHeckeL η) univ (w + 1 / 2)).toNat
+  2 * order 1 + order χ + order χ⁻¹
+
+namespace UpperGaussianAbel
+
+/-- A lower bound at the convergence threshold excludes nonzero strict-frequency coefficients. -/
+private theorem coefficient_eq_zero_strict_of_exp_lower_bound
+    {ι : Type*} [Countable ι] (w a : ι → ℂ) (α σ : ℝ)
+    (hinj : Function.Injective w)
+    (hdisc : ∀ z : ℂ, ∀ᶠ v in 𝓝[≠] z, v ∉ range w)
+    (ha : Summable fun i ↦ ‖a i‖) (hw : ∀ i, (w i).re ≤ σ)
+    (hreal : ∀ t ∈ Ioi (0 : ℝ), (∑' i, a i * Complex.exp (w i * t)).im = 0)
+    (hrealpos : ∀ i, (w i).im = 0 → (a i).re < 0)
+    {C : ℝ} (hC : 0 ≤ C)
+    (hlower : ∀ t ∈ Ioi (0 : ℝ),
+      -(C * Real.exp (α * t)) ≤ (∑' i, a i * Complex.exp (w i * t)).re)
+    (i : ι) (hi : α < (w i).re) : a i = 0 := by
+  apply coefficient_eq_zero_strict_of_negative_part_integrable w a α σ
+    hinj hdisc ha hw hreal hrealpos _ i hi
+  intro x hx
+  let f (t : ℝ) : ℝ := (∑' j, a j * Complex.exp (w j * t)).re
+  change IntegrableOn (fun t ↦ Real.exp (-x * t) * max (-f t) 0) (Ioi 0)
+  have hf : Measurable f :=
+    Complex.continuous_re.measurable.comp (Measurable.tsum fun j ↦ by fun_prop)
+  have hmajor := (integrableOn_exp_mul_Ioi (sub_neg.mpr hx) (0 : ℝ)).const_mul C
+  have hexp : Measurable (fun t : ℝ ↦ Real.exp (-x * t)) := by fun_prop
+  have hweighted : Measurable (fun t ↦ Real.exp (-x * t) * max (-f t) 0) :=
+    hexp.mul (hf.neg.max measurable_const)
+  apply hmajor.mono_nonneg hweighted.aestronglyMeasurable
+  · exact ae_of_all _ fun t ↦ mul_nonneg (Real.exp_nonneg _) (le_max_right _ _)
+  · refine ae_restrict_of_forall_mem measurableSet_Ioi fun t ht ↦ ?_
+    calc
+      Real.exp (-x * t) * max (-f t) 0 ≤ Real.exp (-x * t) * (C * Real.exp (α * t)) :=
+        mul_le_mul_of_nonneg_left
+          (max_le (neg_le.mp (hlower t ht)) (mul_nonneg hC (Real.exp_nonneg _)))
+          (Real.exp_nonneg _)
+      _ = C * Real.exp ((α - x) * t) := by
+        rw [mul_left_comm, ← Real.exp_add, show -x * t + α * t = (α - x) * t by ring]
+
+/-- A uniformly accurate lower-bounded observation excludes nonzero positive-real-part
+frequencies. -/
+private theorem coefficient_eq_zero_strict_of_observed_lower_bound
+    {ι : Type*} [Countable ι] (w a : ι → ℂ) (σ : ℝ)
+    (hinj : Function.Injective w)
+    (hdisc : ∀ z : ℂ, ∀ᶠ v in 𝓝[≠] z, v ∉ range w)
+    (ha : Summable fun i ↦ ‖a i‖) (hw : ∀ i, (w i).re ≤ σ)
+    (hreal : ∀ t ∈ Ioi (0 : ℝ), (∑' i, a i * Complex.exp (w i * t)).im = 0)
+    (hrealpos : ∀ i, (w i).im = 0 → (a i).re < 0)
+    (g : ℝ → ℝ) {B C : ℝ}
+    (hlower : ∀ t ∈ Ioi (0 : ℝ), -B ≤ g t)
+    (hclose : ∀ t ∈ Ioi (0 : ℝ),
+      |(∑' i, a i * Complex.exp (w i * t)).re - g t| ≤ C)
+    (i : ι) (hi : 0 < (w i).re) : a i = 0 := by
+  refine coefficient_eq_zero_strict_of_exp_lower_bound w a 0 σ hinj hdisc ha hw
+    hreal hrealpos (C := max (B + C) 0) (le_max_right _ _) ?_ i hi
+  intro t ht
+  simp only [zero_mul, Real.exp_zero, mul_one]
+  have hdiff := (abs_le.mp (hclose t ht)).1
+  have hg := hlower t ht
+  have hmax := le_max_left (B + C) 0
+  linarith
+
+end UpperGaussianAbel
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+local notation "C₁" => (ideleClassNorm F).ker
+local notation "m𝔽" => (continuousIdeleClassNorm F : C𝔽 →ₜ* ℝ≥0ˣ)
+local notation "hm𝔽" => (⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ :
+  IsModulation m𝔽)
+local notation "ord(" χ ", " s ")" =>
+  MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) χ) univ s
+local notation "Normalized(" τ ")" =>
+  {χ : PontryaginDual C𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1}
+local notation "Exterior(" τ ", " α ")" =>
+  {z : Normalized(τ) × ℂ // 0 < ord(z.1.val, z.2) ∧ α ≤ |z.2.re - 1 / 2|}
+
+/-- The bilateral Laplace transform of the short prime-window test. -/
+def primeWindowLaplace (φ : ℝ → ℝ) (z : ℂ) : ℂ :=
+  ∫ t : ℝ, (φ t : ℂ) * Complex.exp (-z * (t : ℂ))
+
+/-- The test has the fixed short support of the prime-window comparison.
+Its Laplace samples are retained at every strict right frequency. -/
+structure IsPrimeWindowTest (φ : ℝ → ℝ) : Prop where
+  smooth : ContDiff ℝ ⊤ φ
+  support : Function.support φ ⊆ Icc 0 (69 / 100)
+  nonnegative : ∀ t, 0 ≤ φ t
+  integral_eq_one : ∫ t, φ t = 1
+  laplace_ne_zero : ∀ z : ℂ, 0 < z.re → primeWindowLaplace φ z ≠ 0
+  laplace_real_pos : ∀ r : ℝ, 0 < r → 0 < (primeWindowLaplace φ (r : ℂ)).re
+
+/-- Strict centered frequencies of the principal, character and inverse-character
+factors, with coincident sites indexed once. -/
+def PrimeWindowRightSite (χ : PontryaginDual C𝔽) :=
+  {w : ℂ // 0 < w.re ∧ 0 < primeWindowMultiplicity χ w}
+
+/-- The residue retained by the short prime-ideal window at a strict site. -/
+def primeWindowCoefficient (χ : PontryaginDual C𝔽) (φ : ℝ → ℝ)
+    (w : PrimeWindowRightSite χ) : ℂ :=
+  -(primeWindowMultiplicity χ w.val : ℂ) * primeWindowLaplace φ w.val
+
+/-- The localized prime-only explicit formula with bounded remainder.
+The central terms, prime-square constant and left terms are included in the
+remainder. The strict series retains all orders in the three completed factors. -/
+structure HasPrimeIdealWindowExpansion (χ : PontryaginDual C𝔽) (φ : ℝ → ℝ) : Prop where
+  countable : Countable (PrimeWindowRightSite χ)
+  discrete : ∀ z : ℂ, ∀ᶠ v in 𝓝[≠] z, v ∉ range (fun w : PrimeWindowRightSite χ ↦ w.val)
+  summable : Summable (fun w : PrimeWindowRightSite χ ↦ ‖primeWindowCoefficient χ φ w‖)
+  re_le : ∀ w : PrimeWindowRightSite χ, w.val.re ≤ 1 / 2
+  real_series : ∀ t ∈ Ioi (0 : ℝ),
+    (∑' w : PrimeWindowRightSite χ,
+      primeWindowCoefficient χ φ w * Complex.exp (w.val * (t : ℂ))).im = 0
+  bounded_error : ∃ C : ℝ, ∀ t ∈ Ioi (0 : ℝ),
+    |(∑' w : PrimeWindowRightSite χ,
+      primeWindowCoefficient χ φ w * Complex.exp (w.val * (t : ℂ))).re -
+      primeIdealWindowDiscrepancy χ φ t| ≤ C
+
+private theorem primeWindowCoefficient_real_neg (χ : PontryaginDual C𝔽)
+    {φ : ℝ → ℝ} (hφ : IsPrimeWindowTest φ) (w : PrimeWindowRightSite χ)
+    (hIm : w.val.im = 0) : (primeWindowCoefficient χ φ w).re < 0 := by
+  have hw : (w.val.re : ℂ) = w.val := by
+    apply Complex.ext <;> simp [hIm]
+  have hpos := hφ.laplace_real_pos w.val.re w.property.1
+  rw [hw] at hpos
+  have hm : 0 < (primeWindowMultiplicity χ w.val : ℝ) := by
+    exact_mod_cast w.property.2
+  simpa [primeWindowCoefficient, Complex.mul_re] using mul_neg_of_neg_of_pos (neg_lt_zero.mpr hm) hpos
+
+private theorem primeWindowCoefficient_ne_zero (χ : PontryaginDual C𝔽)
+    {φ : ℝ → ℝ} (hφ : IsPrimeWindowTest φ) (w : PrimeWindowRightSite χ) :
+    primeWindowCoefficient χ φ w ≠ 0 := by
+  apply mul_ne_zero
+  · exact neg_ne_zero.mpr (by exact_mod_cast (ne_of_gt w.property.2))
+  · exact hφ.laplace_ne_zero w.val w.property.1
+
+/-- A lower bound for the actual prime-ideal discrepancy, together with its
+localized explicit formula, excludes the strict frequencies. -/
+private theorem isEmpty_primeWindowRightSite_of_lowerBound (χ : PontryaginDual C𝔽)
+    {φ : ℝ → ℝ} (hφ : IsPrimeWindowTest φ) (hexp : HasPrimeIdealWindowExpansion χ φ)
+    (hbound : ∃ B : ℝ, ∀ t ∈ Ioi (0 : ℝ), -B ≤ primeIdealWindowDiscrepancy χ φ t) :
+    IsEmpty (PrimeWindowRightSite χ) := by
+  let _ : Countable (PrimeWindowRightSite χ) := hexp.countable
+  obtain ⟨B, hB⟩ := hbound
+  obtain ⟨C, hC⟩ := hexp.bounded_error
+  constructor
+  intro w
+  exact primeWindowCoefficient_ne_zero χ hφ w
+    (UpperGaussianAbel.coefficient_eq_zero_strict_of_observed_lower_bound
+      (fun v : PrimeWindowRightSite χ ↦ v.val) (primeWindowCoefficient χ φ) (1 / 2)
+      Subtype.val_injective hexp.discrete hexp.summable hexp.re_le hexp.real_series
+      (primeWindowCoefficient_real_neg χ hφ) (primeIdealWindowDiscrepancy χ φ) hB hC w w.property.1)
+
+private theorem completedHecke_re_le_half_of_primeIdealWindow
+    (χ : PontryaginDual C𝔽) {φ : ℝ → ℝ} (hφ : IsPrimeWindowTest φ)
+    (hexp : HasPrimeIdealWindowExpansion χ φ)
+    (hbound : ∃ B : ℝ, ∀ t ∈ Ioi (0 : ℝ), -B ≤ primeIdealWindowDiscrepancy χ φ t)
+    {z : ℂ} (hz : 0 < ord(χ, z)) : z.re ≤ 1 / 2 := by
+  apply le_of_not_gt
+  intro hz'
+  let w : ℂ := z - 1 / 2
+  have hw : 0 < w.re := by
+    have hhalf : (1 / 2 : ℂ).re = (1 / 2 : ℝ) := by
+      norm_num [Complex.div_re]
+    change 0 < (z - (1 / 2 : ℂ)).re
+    rw [Complex.sub_re, hhalf]
+    exact sub_pos.mpr hz'
+  have hzEq : w + 1 / 2 = z := by dsimp [w]; ring
+  have horder : 0 < (ord(χ, z)).toNat := by omega
+  have hmult : 0 < primeWindowMultiplicity χ w := by
+    unfold primeWindowMultiplicity
+    rw [hzEq]
+    change 0 < 2 * (ord(1, z)).toNat + (ord(χ, z)).toNat + (ord(χ⁻¹, z)).toNat
+    exact lt_of_lt_of_le horder
+      ((le_add_of_nonneg_left (Nat.zero_le _)).trans (le_add_of_nonneg_right (Nat.zero_le _)))
+  exact (isEmpty_primeWindowRightSite_of_lowerBound χ hφ hexp hbound).false
+    ⟨w, hw, hmult⟩
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. The localized prime-ideal explicit
+formula and a lower bound for each normalized prime window imply the
+exterior-zero cancellation at every positive width.
+Reconstruction: `hexp` specifies the strict-zero expansion of the prime-only
+window. `hbound` is the remaining signed arithmetic estimate. -/
+theorem traceFormula_exteriorZeros_of_primeIdealWindows
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    {ψ : ℝ → ℝ} (hψ : IsPrimeWindowTest ψ)
+    (hexp : ∀ χ : Normalized(τ), HasPrimeIdealWindowExpansion χ.val ψ)
+    (hbound : ∀ χ : Normalized(τ), ∃ B : ℝ, ∀ t ∈ Ioi (0 : ℝ),
+      -B ≤ primeIdealWindowDiscrepancy χ.val ψ t)
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : C₁, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α) :
+    HasSum (fun z : Exterior(τ, α) ↦
+      (ord(z.val.1.val, z.val.2) : ℂ) *
+        modulatedFourierMellin m𝔽 univ hm𝔽 (ideleClassTamagawaMeasure F) φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ
+  intro χ hχ z hz
+  have hr := completedHecke_re_le_half_of_primeIdealWindow χ hψ (hexp ⟨χ, hχ⟩)
+    (hbound ⟨χ, hχ⟩) hz
+  linarith
+
+end
+
+end RiemannMasullo.Isolated
