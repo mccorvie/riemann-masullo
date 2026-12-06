@@ -27066,6 +27066,109 @@ theorem primeWindow_phaseShift_contact_eq_zero_iff
   · rintro ⟨rfl, rfl⟩
     simp [C]
 
+private theorem capTail_mul_apply_eq_zero
+    (f g : ArithmeticFunction ℝ) {A B n : ℕ}
+    (hf : ∀ a ≤ A, f a = 0) (hg : ∀ b ≤ B, g b = 0) (hn : n ≤ A * B) :
+    (f * g) n = 0 := by
+  rw [ArithmeticFunction.mul_apply]
+  apply Finset.sum_eq_zero
+  intro p hp
+  by_cases ha : p.1 ≤ A
+  · simp [hf p.1 ha]
+  by_cases hb : p.2 ≤ B
+  · simp [hg p.2 hb]
+  have hlt : A * B < p.1 * p.2 :=
+    (Nat.mul_le_mul_left A (Nat.le_of_lt (Nat.lt_of_not_ge hb))).trans_lt
+      (Nat.mul_lt_mul_of_pos_right (Nat.lt_of_not_ge ha) (Nat.zero_lt_of_lt (Nat.lt_of_not_ge hb)))
+  rw [(Nat.mem_divisorsAntidiagonal.mp hp).1] at hlt
+  exact (not_lt_of_ge hn hlt).elim
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: if both changes to the caps vanish on their plateaus,
+their simultaneous contribution below twice the plateau product has
+only the unit free cofactor. -/
+theorem primeWindow_capInterference_eq_unitCofactor
+    (f g d : ArithmeticFunction ℝ) {A B n : ℕ}
+    (hf : ∀ a ≤ A, f a = 0) (hg : ∀ b ≤ B, g b = 0) (hn : n ≤ (A * B) * 2) :
+    ((f * g) * d) n = (f * g) n * d 1 := by
+  calc
+    _ = ∑ p ∈ n.divisorsAntidiagonal,
+        (f * g) p.1 * ((1 : ArithmeticFunction ℝ) p.2 * d 1) := by
+      rw [ArithmeticFunction.mul_apply]
+      apply Finset.sum_congr rfl
+      intro p hp
+      by_cases hd : p.2 = 1
+      · simp [hd]
+      have htwo : 2 ≤ p.2 := by
+        have hpos := Nat.pos_of_ne_zero (Nat.right_ne_zero_of_mem_divisorsAntidiagonal hp)
+        omega
+      have hpair : p.1 * 2 ≤ (A * B) * 2 := by
+        calc
+          _ ≤ p.1 * p.2 := Nat.mul_le_mul_left p.1 htwo
+          _ = n := (Nat.mem_divisorsAntidiagonal.mp hp).1
+          _ ≤ _ := hn
+      have hp₁ : p.1 ≤ A * B := by omega
+      rw [capTail_mul_apply_eq_zero f g hf hg hp₁, zero_mul, zero_mul]
+    _ = (((f * g) * (1 : ArithmeticFunction ℝ)) n) * d 1 := by
+      rw [ArithmeticFunction.mul_apply, Finset.sum_mul]
+      apply Finset.sum_congr rfl
+      intro p _
+      rw [mul_assoc]
+    _ = _ := by rw [mul_one]
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: the alternating difference across both caps vanishes
+at and below the product of the plateaus. -/
+theorem primeWindow_capRectangle_eq_zero
+    (a₀ a₁ v₀ v₁ d : ArithmeticFunction ℝ) {A B n : ℕ}
+    (ha : ∀ a ≤ A, a₀ a = a₁ a) (hv : ∀ b ≤ B, v₀ b = v₁ b) (hn : n ≤ A * B) :
+    ((a₁ * v₁) * d) n - ((a₁ * v₀) * d) n -
+      ((a₀ * v₁) * d) n + ((a₀ * v₀) * d) n = 0 := by
+  have hf : ∀ a ≤ A, (a₁ - a₀) a = 0 := by
+    intro a h
+    change a₁ a - a₀ a = 0
+    rw [ha a h, sub_self]
+  have hg : ∀ b ≤ B, (v₁ - v₀) b = 0 := by
+    intro b h
+    change v₁ b - v₀ b = 0
+    rw [hv b h, sub_self]
+  have hexpand : ((a₁ - a₀) * (v₁ - v₀)) * d =
+      (a₁ * v₁) * d - (a₁ * v₀) * d - (a₀ * v₁) * d + (a₀ * v₀) * d := by ring
+  have hzero : (((a₁ - a₀) * (v₁ - v₀)) * d) n = 0 := by
+    rw [primeWindow_capInterference_eq_unitCofactor _ _ d hf hg (by omega : n ≤ (A * B) * 2),
+      capTail_mul_apply_eq_zero _ _ hf hg hn, zero_mul]
+  rw [hexpand] at hzero
+  exact hzero
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: marking the free cofactor by its log norm gives a completed
+prime-pair coefficient minus the tail where the first Möbius cap is missing. -/
+theorem primeWindow_logCofactorFold_eq_completedPair_sub_tail
+    (g j : ArithmeticFunction ℝ) (n : ℕ) :
+    ((((μ : ArithmeticFunction ℝ).pmul g) * (ArithmeticFunction.vonMangoldt.pmul j)) *
+        ArithmeticFunction.log) n =
+      ((ArithmeticFunction.vonMangoldt.pmul j) * ArithmeticFunction.vonMangoldt) n -
+        ((((μ : ArithmeticFunction ℝ).pmul ((ζ : ArithmeticFunction ℝ) - g)) *
+          (ArithmeticFunction.vonMangoldt.pmul j)) * ArithmeticFunction.log) n := by
+  let tail := (μ : ArithmeticFunction ℝ).pmul ((ζ : ArithmeticFunction ℝ) - g)
+  have hsplit : ((μ : ArithmeticFunction ℝ).pmul g) = (μ : ArithmeticFunction ℝ) - tail := by
+    apply eq_sub_of_add_eq
+    ext a
+    change (μ : ArithmeticFunction ℝ) a * g a +
+      (μ : ArithmeticFunction ℝ) a * ((ζ : ArithmeticFunction ℝ) a - g a) =
+      (μ : ArithmeticFunction ℝ) a
+    rw [← mul_add, add_sub_cancel]
+    exact congrFun (congrArg DFunLike.coe (ArithmeticFunction.pmul_zeta (μ : ArithmeticFunction ℝ))) a
+  let V := ArithmeticFunction.vonMangoldt.pmul j
+  change ((((μ : ArithmeticFunction ℝ).pmul g) * V) * ArithmeticFunction.log) n =
+    (V * ArithmeticFunction.vonMangoldt) n - ((tail * V) * ArithmeticFunction.log) n
+  rw [hsplit, sub_mul, sub_mul]
+  have hfull : ((μ : ArithmeticFunction ℝ) * V) * ArithmeticFunction.log =
+      V * ArithmeticFunction.vonMangoldt := by
+    rw [mul_comm (μ : ArithmeticFunction ℝ) V, mul_assoc, moebius_mul_log_eq_vonMangoldt]
+  rw [hfull]
+  rfl
+
 end
 
 end RiemannMasullo.Isolated
