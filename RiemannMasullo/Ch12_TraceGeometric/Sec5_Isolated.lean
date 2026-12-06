@@ -26988,6 +26988,54 @@ theorem primeWindow_roughFreeSum_eq_complementaryDivisors
       rw [hreflect k hk, Int.cast_mul, mul_assoc]
 
 /-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: if a squarefree factor list has total norm at least the
+cube of the threshold and every single-factor cofactor meets the
+threshold, it splits into two groups whose norm products meet it. -/
+theorem primeWindow_exists_balancedFactorSplit
+    {ι : Type*} [DecidableEq ι] (s : Finset ι) (q : ι → ℕ) {Y : ℕ}
+    (hY : 1 < Y) (hsize : Y ^ 3 ≤ ∏ p ∈ s, q p)
+    (hcofactor : ∀ p ∈ s, Y ≤ ∏ r ∈ s.erase p, q r) :
+    ∃ t ⊆ s, Y ≤ (∏ p ∈ t, q p) ∧ Y ≤ ∏ p ∈ s \ t, q p := by
+  have hYpos : 0 < Y := Nat.zero_lt_of_lt hY
+  have hY3 : Y ≤ Y ^ 3 := by
+    calc
+      Y = Y * 1 := by simp
+      _ ≤ Y * Y ^ 2 := Nat.mul_le_mul_left _ (Nat.one_le_iff_ne_zero.mpr
+        (pow_ne_zero _ hYpos.ne'))
+      _ = _ := by ring
+  let good (n : ℕ) := ∃ t ⊆ s, t.card = n ∧ Y ≤ ∏ p ∈ t, q p
+  have hex : ∃ n, good n := ⟨s.card, s, Finset.Subset.rfl, rfl, hY3.trans hsize⟩
+  obtain ⟨t, ht, hcard, htY⟩ := Nat.find_spec hex
+  have hne : t.Nonempty := by
+    by_contra h
+    rw [Finset.not_nonempty_iff_eq_empty.mp h, Finset.prod_empty] at htY
+    exact (not_le_of_gt hY) htY
+  obtain ⟨p, hp⟩ := hne
+  by_cases hpY : Y ≤ q p
+  · refine ⟨{p}, Finset.singleton_subset_iff.mpr (ht hp), ?_, ?_⟩
+    · simpa using hpY
+    · simpa only [Finset.sdiff_singleton_eq_erase] using hcofactor p (ht hp)
+  have hrest : (∏ r ∈ t.erase p, q r) < Y := by
+    by_contra! hy
+    have hm := Nat.find_min' hex
+      (show good (t.erase p).card from ⟨t.erase p, (Finset.erase_subset _ _).trans ht, rfl, hy⟩)
+    rw [← hcard] at hm
+    exact ((Finset.card_erase_lt_of_mem hp).not_ge) hm
+  have htp : (∏ r ∈ t, q r) < Y ^ 2 := by
+    rw [← Finset.mul_prod_erase t q hp, pow_two]
+    exact (Nat.mul_le_mul_right _ (Nat.le_of_lt (Nat.lt_of_not_ge hpY))).trans_lt
+      (Nat.mul_lt_mul_of_pos_left hrest hYpos)
+  refine ⟨t, ht, htY, ?_⟩
+  by_contra! hc
+  have hs : (∏ p ∈ s, q p) < Y ^ 3 := by
+    calc
+      _ = (∏ p ∈ s \ t, q p) * ∏ p ∈ t, q p := (Finset.prod_sdiff ht).symm
+      _ ≤ Y * ∏ p ∈ t, q p := Nat.mul_le_mul_right _ hc.le
+      _ < Y * Y ^ 2 := Nat.mul_lt_mul_of_pos_left htp hYpos
+      _ = _ := by ring
+  exact (not_lt_of_ge hsize) hs
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
 Reconstruction: expand the nonnegative gcd weights over squarefree
 divisors. Counting the multiples of each divisor pays its reciprocal,
 giving an Euler product bound for the sum over a gcd interval. -/
