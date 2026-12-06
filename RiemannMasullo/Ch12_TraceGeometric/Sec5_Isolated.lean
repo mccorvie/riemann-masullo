@@ -27054,6 +27054,17 @@ theorem primeWindow_gcdLocalInverse_eq
   field_simp
   ring
 
+private theorem primeWindow_gcdLocalRemainder_nonneg
+    {q u : ℝ} (hq : 0 < q) (hu : |u| ≤ 2) :
+    0 ≤ 1 - u ^ 2 * q / (q + 1) ^ 2 := by
+  have hq1 : 0 < q + 1 := by linarith
+  apply sub_nonneg.mpr
+  rw [div_le_iff₀ (sq_pos_of_pos hq1)]
+  have hu2 : u ^ 2 ≤ 2 ^ 2 := by
+    rw [← sq_abs u]
+    exact pow_le_pow_left₀ (abs_nonneg _) hu _
+  nlinarith [mul_le_mul_of_nonneg_right hu2 hq.le, sq_nonneg (q - 1)]
+
 /-- Paper: Theorem 12.5.1.1, pp. 519–520.
 Reconstruction: a geometric common local factor gives nonnegative
 coefficients for the gcd correction of every unitary character. Its
@@ -27072,13 +27083,7 @@ theorem primeWindow_gcdLocalGeometricCoefficients_nonneg
   have hC2 : (2 * q / (q + 1)) ^ 2 < q := by
     rw [div_pow, div_lt_iff₀ (sq_pos_of_pos hq1)]
     nlinarith [mul_pos hqp (sq_pos_of_pos (sub_pos.mpr hq))]
-  have ha : 0 ≤ 1 - u ^ 2 * q / (q + 1) ^ 2 := by
-    apply sub_nonneg.mpr
-    rw [div_le_iff₀ (sq_pos_of_pos hq1)]
-    have hu2 : u ^ 2 ≤ 2 ^ 2 := by
-      rw [← sq_abs u]
-      exact pow_le_pow_left₀ (abs_nonneg _) hu _
-    nlinarith [mul_le_mul_of_nonneg_right hu2 hqp.le]
+  have ha := primeWindow_gcdLocalRemainder_nonneg hqp hu
   have hcd : 0 ≤ 2 * q / (q + 1) - u / (q + 1) := by
     rw [← sub_div]
     exact div_nonneg (by linarith [(le_abs_self u).trans hu]) hq1.le
@@ -27088,6 +27093,174 @@ theorem primeWindow_gcdLocalGeometricCoefficients_nonneg
   have hC : 0 ≤ 2 * q / (q + 1) := by positivity
   exact ⟨hC2, hcd, fun n => add_nonneg (mul_nonneg hcd (pow_nonneg hC _))
     (mul_nonneg ha (primeWindow_mixedGeom_nonneg hC hc n))⟩
+
+section
+
+open PowerSeries
+
+private theorem coeff_inv_one_sub_nonneg {A : ℝ⟦X⟧}
+    (hA₀ : constantCoeff A = 0) (hA : ∀ n, 0 ≤ coeff n A) (n : ℕ) :
+    0 ≤ coeff n (1 - A)⁻¹ := by
+  have hc : constantCoeff (1 - A) = 1 := by simp [hA₀]
+  induction n using Nat.strong_induction_on with
+  | ind n ih =>
+    rw [coeff_inv, hc]
+    by_cases hn : n = 0
+    · simp [hn]
+    simp only [hn, ite_false, inv_one, neg_one_mul]
+    rw [← Finset.sum_neg_distrib]
+    apply Finset.sum_nonneg
+    rintro ⟨i, j⟩ hij
+    split_ifs with hj
+    · have hi : i ≠ 0 := by
+        intro hi
+        subst i
+        have hn' := Finset.mem_antidiagonal.mp hij
+        simp at hn'
+        exact (ne_of_lt hj) hn'
+      simp only [map_sub, coeff_one, hi, ite_false, zero_sub, neg_mul, neg_neg]
+      exact mul_nonneg (hA i) (ih j hj)
+    · simp
+
+private theorem positive_common_euler_multiple {A G : ℝ⟦X⟧}
+    (hA₀ : constantCoeff A = 0) (hA : ∀ n, 0 ≤ coeff n A)
+    (hdom : ∀ n, coeff n G ≤ coeff n A) :
+    (∀ n, 0 ≤ coeff n (1 - A)⁻¹) ∧
+      (∀ n, 0 ≤ coeff n ((1 - A)⁻¹ * (1 - G))) := by
+  have hD := coeff_inv_one_sub_nonneg hA₀ hA
+  refine ⟨hD, fun n => ?_⟩
+  have hc : constantCoeff (1 - A) = 1 := by simp [hA₀]
+  have h : (1 - A)⁻¹ * (1 - G) = 1 + (1 - A)⁻¹ * (A - G) := by
+    rw [show 1 - G = (1 - A) + (A - G) by abel, mul_add,
+      PowerSeries.inv_mul_cancel _ (by simp [hc])]
+  rw [h, map_add, coeff_mul]
+  apply add_nonneg
+  · by_cases hn : n = 0 <;> simp [coeff_one, hn]
+  apply Finset.sum_nonneg
+  intro p _
+  exact mul_nonneg (hD p.1) (by simpa only [map_sub] using sub_nonneg.mpr (hdom p.2))
+
+private theorem coeff_inv_one_sub_C_mul_X (c : ℝ) (n : ℕ) :
+    coeff n (1 - C c * X)⁻¹ = c ^ n := by
+  have hc : constantCoeff (1 - C c * X) ≠ 0 := by simp
+  have hmul : (1 - C c * X) * mk (fun k : ℕ => c ^ k) = 1 := by
+    ext k
+    rw [sub_mul, one_mul, mul_assoc, coeff_one, map_sub, coeff_C_mul,
+      coeff_mk]
+    cases k with
+    | zero => simp
+    | succ k => simp [pow_succ, mul_comm]
+  rw [show (1 - C c * X)⁻¹ = mk (fun k : ℕ => c ^ k) by
+    calc
+      _ = (1 - C c * X)⁻¹ * ((1 - C c * X) * mk (fun k : ℕ => c ^ k)) := by
+        rw [hmul, mul_one]
+      _ = _ := by rw [← mul_assoc, PowerSeries.inv_mul_cancel _ hc, one_mul],
+    coeff_mk]
+
+private theorem gcdEuler_majorant_coeff_nonneg
+    {q u : ℝ} (hq : 1 < q) (hu : |u| ≤ 2) :
+    let b := u / (q + 1)
+    let c := u * q / (q + 1)
+    let a := 1 - u ^ 2 * q / (q + 1) ^ 2
+    let A : ℝ⟦X⟧ := C (2 / (q + 1)) * X + X ^ 2 * (1 - C 2 * X)⁻¹
+    let G : ℝ⟦X⟧ := C b * X - C a * (X ^ 2 * (1 - C c * X)⁻¹)
+    (∀ n, 0 ≤ coeff n (1 - A)⁻¹) ∧
+      (∀ n, 0 ≤ coeff n ((1 - A)⁻¹ * (1 - G))) := by
+  dsimp only
+  have hqp : 0 < q := by linarith
+  have hq1 : 0 < q + 1 := by linarith
+  have hb : u / (q + 1) ≤ 2 / (q + 1) :=
+    div_le_div_of_nonneg_right ((le_abs_self u).trans hu) hq1.le
+  have hc : |u * q / (q + 1)| ≤ 2 := by
+    rw [abs_div, abs_mul, abs_of_pos hqp, abs_of_pos hq1, div_le_iff₀ hq1]
+    exact (mul_le_mul_of_nonneg_right hu hqp.le).trans (by linarith)
+  have hapos := primeWindow_gcdLocalRemainder_nonneg hqp hu
+  have hale : 1 - u ^ 2 * q / (q + 1) ^ 2 ≤ 1 :=
+    sub_le_self _ (div_nonneg (mul_nonneg (sq_nonneg _) hqp.le) (sq_nonneg _))
+  apply positive_common_euler_multiple
+  · simp
+  · intro n
+    rw [map_add, coeff_C_mul, coeff_X]
+    apply add_nonneg (mul_nonneg (by positivity) (by split <;> positivity))
+    rw [coeff_X_pow_mul']
+    split
+    · rw [coeff_inv_one_sub_C_mul_X]
+      positivity
+    · exact le_rfl
+  intro n
+  rw [map_sub, map_add]
+  simp only [coeff_C_mul, coeff_X]
+  by_cases hn : n = 1
+  · subst n
+    simp [coeff_X_pow_mul', hb]
+  simp only [hn, ite_false, mul_zero, zero_sub, zero_add, coeff_X_pow_mul']
+  split
+  · rw [coeff_inv_one_sub_C_mul_X, coeff_inv_one_sub_C_mul_X]
+    calc
+      -((1 - u ^ 2 * q / (q + 1) ^ 2) * (u * q / (q + 1)) ^ (n - 2)) ≤
+          |-((1 - u ^ 2 * q / (q + 1) ^ 2) * (u * q / (q + 1)) ^ (n - 2))| :=
+        le_abs_self _
+      _ = (1 - u ^ 2 * q / (q + 1) ^ 2) * |u * q / (q + 1)| ^ (n - 2) := by
+        rw [abs_neg, abs_mul, abs_of_nonneg hapos, abs_pow]
+      _ ≤ _ := by
+        simpa only [one_mul] using
+          mul_le_mul hale (pow_le_pow_left₀ (abs_nonneg _) hc (n - 2))
+            (pow_nonneg (abs_nonneg _) _) zero_le_one
+  · rw [mul_zero, neg_zero]
+
+private theorem gcdEuler_local_inverse_series_eq
+    {q u : ℝ} (hq : 1 < q) :
+    let b := u / (q + 1)
+    let c := u * q / (q + 1)
+    let a := 1 - u ^ 2 * q / (q + 1) ^ 2
+    let R : ℝ⟦X⟧ := 1 - C c * X
+    1 - (C b * X - C a * (X ^ 2 * R⁻¹)) =
+      (1 - C u * X + X ^ 2) * R⁻¹ := by
+  dsimp only
+  set b := u / (q + 1)
+  set c := u * q / (q + 1)
+  set a := 1 - u ^ 2 * q / (q + 1) ^ 2
+  let R : ℝ⟦X⟧ := 1 - C c * X
+  have hq' : q + 1 ≠ 0 := by linarith
+  have hbc : b + c = u := by
+    dsimp [b, c]
+    field_simp
+    ring
+  have hac : a + b * c = 1 := by
+    dsimp [a, b, c]
+    field_simp
+    ring
+  have hCbc : C b + C c = C u := by rw [← map_add, hbc]
+  have hCac : C a + C b * C c = 1 := by rw [← map_mul, ← map_add, hac, map_one]
+  have hR : constantCoeff R ≠ 0 := by simp [R]
+  change 1 - (C b * X - C a * (X ^ 2 * R⁻¹)) =
+    (1 - C u * X + X ^ 2) * R⁻¹
+  calc
+    _ = (1 - C b * X) + (C a * X ^ 2) * R⁻¹ := by ring
+    _ = ((1 - C b * X) * R + C a * X ^ 2) * R⁻¹ := by
+      rw [add_mul, mul_assoc _ R, PowerSeries.mul_inv_cancel _ hR, mul_one]
+    _ = _ := by
+      congr 1
+      dsimp [R]
+      calc
+        _ = 1 - (C b + C c) * X + (C a + C b * C c) * X ^ 2 := by ring
+        _ = _ := by rw [hCbc, hCac, one_mul]
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: the common majorant and its product with the inverse local
+gcd correction both have nonnegative formal coefficients. The majorant is
+independent of the unitary character. -/
+theorem primeWindow_gcdLocalMajorantCoefficients_nonneg
+    {q u : ℝ} (hq : 1 < q) (hu : |u| ≤ 2) :
+    let A : ℝ⟦X⟧ := C (2 / (q + 1)) * X + X ^ 2 * (1 - C 2 * X)⁻¹
+    let EInv : ℝ⟦X⟧ := (1 - C u * X + X ^ 2) * (1 - C (u * q / (q + 1)) * X)⁻¹
+    (∀ n, 0 ≤ coeff n (1 - A)⁻¹) ∧
+      (∀ n, 0 ≤ coeff n ((1 - A)⁻¹ * EInv)) := by
+  dsimp only
+  rw [← gcdEuler_local_inverse_series_eq hq]
+  exact gcdEuler_majorant_coeff_nonneg hq hu
+
+end
 
 /-- Paper: Theorem 12.5.1.1, pp. 519–520.
 Reconstruction: three rightward receiver offsets with gaps of at least H
