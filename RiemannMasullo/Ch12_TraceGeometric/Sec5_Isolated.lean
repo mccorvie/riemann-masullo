@@ -26193,20 +26193,14 @@ theorem traceFormula_exteriorZeros_of_iteratedPrimeWindowDifference_expLower
     (primeIdealWindowMass_scaled_tendsto χ.val hψ hexp) k ⟨B, hBR⟩
   exact ⟨C, R, hC⟩
 
-private theorem isEmpty_primeWindowRightSite_of_iteratedNegIntegral
+private theorem primeWindowRightSite_false_of_iteratedNegIntegral
     (χ : U𝔽) {ψ : ℝ → ℝ} (hψ : IsPrimeWindowTest ψ)
     (hexp : HasPrimeIdealWindowExpansion χ ψ) {d : ℝ} (hd : 0 < d) (k : ℕ)
-    (hbound : ∀ ε ∈ Ioo (0 : ℝ) (1 / 2), ∃ R ≥ 2,
-      IntegrableOn (fun t : ℝ ↦ Real.exp (-ε * t) *
-        max (-((primeWindowDifference d)^[k + 1] (primeIdealWindowMass χ ψ)) (t + R)) 0)
-        (Ioi 0)) : IsEmpty (PrimeWindowRightSite χ) := by
-  constructor
-  intro site
-  let ε : ℝ := site.val.re / 2
-  have hε : ε ∈ Ioo (0 : ℝ) (1 / 2) :=
-    ⟨by dsimp [ε]; linarith [site.property.1],
-      by dsimp [ε]; linarith [primeWindowRightSite_re_lt_half χ site]⟩
-  obtain ⟨R, hR, hInt⟩ := hbound ε hε
+    {ε R : ℝ} (hε : 0 < ε) (hR : 2 ≤ R)
+    (hInt : IntegrableOn (fun t : ℝ ↦ Real.exp (-ε * t) *
+      max (-((primeWindowDifference d)^[k + 1] (primeIdealWindowMass χ ψ)) (t + R)) 0)
+      (Ioi 0))
+    (site : PrimeWindowRightSite χ) (hsite : ε < site.val.re) : False := by
   let ι := PrimeWindowRightSite χ
   let _ : Countable ι := hexp.countable
   let E := Real.exp (d / 2)
@@ -26334,10 +26328,10 @@ private theorem isEmpty_primeWindowRightSite_of_iteratedNegIntegral
   refine UpperGaussianAbel.coefficient_eq_zero_strict_of_negative_part_integrable
     (fun v : ι ↦ v.val) (a (k + 1)) ε (1 / 2) Subtype.val_injective
     hexp.discrete (ha _) hexp.re_le (fun t ht ↦ hreal _ t (mem_Ioi.mp ht))
-    (hnegative _) ?_ site (by dsimp [ε]; linarith [site.property.1])
+    (hnegative _) ?_ site hsite
   intro x hx
   let A := max (C * (E + 1) ^ (k + 1)) 0
-  have hx_pos : 0 < x := hε.1.trans hx
+  have hx_pos : 0 < x := hε.trans hx
   have hmajor := hInt.add ((integrableOn_exp_mul_Ioi (neg_neg_of_pos hx_pos) 0).const_mul A)
   apply hmajor.mono'
   · have hs : Measurable (S (k + 1)) := Measurable.tsum fun v ↦ by fun_prop
@@ -26366,6 +26360,23 @@ private theorem isEmpty_primeWindowRightSite_of_iteratedNegIntegral
         rw [mul_add, mul_comm A]
         exact add_le_add_left (mul_le_mul_of_nonneg_right he (le_max_right _ _)) _
 
+private theorem isEmpty_primeWindowRightSite_of_iteratedNegIntegral
+    (χ : U𝔽) {ψ : ℝ → ℝ} (hψ : IsPrimeWindowTest ψ)
+    (hexp : HasPrimeIdealWindowExpansion χ ψ) {d : ℝ} (hd : 0 < d) (k : ℕ)
+    (hbound : ∀ ε ∈ Ioo (0 : ℝ) (1 / 2), ∃ R ≥ 2,
+      IntegrableOn (fun t : ℝ ↦ Real.exp (-ε * t) *
+        max (-((primeWindowDifference d)^[k + 1] (primeIdealWindowMass χ ψ)) (t + R)) 0)
+        (Ioi 0)) : IsEmpty (PrimeWindowRightSite χ) := by
+  constructor
+  intro site
+  let ε : ℝ := site.val.re / 2
+  have hε : ε ∈ Ioo (0 : ℝ) (1 / 2) :=
+    ⟨by dsimp [ε]; linarith [site.property.1],
+      by dsimp [ε]; linarith [primeWindowRightSite_re_lt_half χ site]⟩
+  obtain ⟨R, hR, hInt⟩ := hbound ε hε
+  exact primeWindowRightSite_false_of_iteratedNegIntegral χ hψ hexp hd k hε.1 hR
+    hInt site (by dsimp [ε]; linarith [site.property.1])
+
 /-- Paper: Theorem 12.5.1.1, pp. 519–520.
 Reconstruction: integrability of the exponentially weighted negative part of
 a fixed positive order prime-window difference excludes strict exterior zeros.
@@ -26387,6 +26398,62 @@ theorem traceFormula_exteriorZeros_of_iteratedPrimeWindowDifference_negIntegral
   intro χ
   exact isEmpty_primeWindowRightSite_of_iteratedNegIntegral χ.val hψ
     (hasPrimeIdealWindowExpansion τ hτ χ.val χ.property hψ) hd k (hbound χ)
+
+private theorem exists_discount_below_strict_edge {ι : Type*} (f : ι → ℝ) (v : ι)
+    (hf : ∀ i, f i ∈ Ioo (0 : ℝ) (1 / 2)) {θ : ℝ} (hθ : θ ∈ Ico (0 : ℝ) 1) :
+    ∃ ε ∈ Ioo (0 : ℝ) (1 / 2), (∀ i, θ * f i ≤ ε) ∧ ∃ i, ε < f i := by
+  let b : ℝ := sSup (range f)
+  have hbounded : BddAbove (range f) := ⟨1 / 2, by
+    rintro _ ⟨i, rfl⟩
+    exact (hf i).2.le⟩
+  have hb_pos : 0 < b := (hf v).1.trans_le (le_csSup hbounded (mem_range_self v))
+  have hb_le : b ≤ 1 / 2 := csSup_le ⟨f v, mem_range_self v⟩ (by
+    rintro _ ⟨i, rfl⟩
+    exact (hf i).2.le)
+  have hb_frac : θ * b < b := by nlinarith [mul_pos (sub_pos.mpr hθ.2) hb_pos]
+  let ε : ℝ := (θ * b + b) / 2
+  have hεlt : ε < b := by dsimp [ε]; linarith
+  have hτι : θ * b < ε := by dsimp [ε]; linarith
+  refine ⟨ε, ⟨?_, hεlt.trans_le hb_le⟩, fun i ↦ ?_, ?_⟩
+  · exact (mul_nonneg hθ.1 hb_pos.le).trans_lt hτι
+  · exact (mul_le_mul_of_nonneg_left (le_csSup hbounded (mem_range_self i))
+      hθ.1).trans hτι.le
+  · by_contra h
+    have hupper (i : ι) : f i ≤ ε := le_of_not_gt fun hi ↦ h ⟨i, hi⟩
+    have hle : b ≤ ε := csSup_le ⟨f v, mem_range_self v⟩ (by
+      rintro _ ⟨i, rfl⟩
+      exact hupper i)
+    exact (not_lt_of_ge hle) hεlt
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: a fixed fraction of the supremum of strict real parts may be
+lost in the exponentially weighted negative-part bound. A discount above
+that fraction and below the supremum still excludes a strict site. -/
+theorem traceFormula_exteriorZeros_of_iteratedPrimeWindowDifference_fractionalEdgeNegIntegral
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    {ψ : ℝ → ℝ} (hψ : IsPrimeWindowTest ψ) {d : ℝ} (hd : 0 < d) (k : ℕ)
+    {θ : ℝ} (hθ : θ ∈ Ico (0 : ℝ) 1)
+    (hbound : ∀ χ : Normalized(τ), ∀ ε ∈ Ioo (0 : ℝ) (1 / 2),
+      (∀ v : PrimeWindowRightSite χ.val, θ * v.val.re ≤ ε) → ∃ R ≥ 2,
+      IntegrableOn (fun t : ℝ ↦ Real.exp (-ε * t) *
+        max (-((primeWindowDifference d)^[k + 1] (primeIdealWindowMass χ.val ψ)) (t + R)) 0)
+        (Ioi 0))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : C₁, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α) :
+    HasSum (fun z : Exterior(τ, α) ↦
+      (ord(z.val.1.val, z.val.2) : ℂ) *
+        modulatedFourierMellin m𝔽 univ hm𝔽 (ideleClassTamagawaMeasure F) φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  refine traceFormula_exteriorZeros_of_noPrimeWindowRightSite τ hτ ?_ φ hφ hα
+  intro χ
+  constructor
+  intro v
+  obtain ⟨ε, hε, hmajor, site, hsite⟩ :=
+    exists_discount_below_strict_edge (fun w : PrimeWindowRightSite χ.val ↦ w.val.re) v
+      (fun w ↦ ⟨w.property.1, primeWindowRightSite_re_lt_half χ.val w⟩) hθ
+  obtain ⟨R, hR, hInt⟩ := hbound χ ε hε hmajor
+  exact primeWindowRightSite_false_of_iteratedNegIntegral χ.val hψ
+    (hasPrimeIdealWindowExpansion τ hτ χ.val χ.property hψ) hd k hε.1 hR hInt site hsite
 
 /-- Paper: Theorem 12.5.1.1, pp. 519–520.
 Reconstruction: on a balanced cell whose off-diagonal pairs are all retained,
