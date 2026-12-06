@@ -4036,6 +4036,107 @@ theorem supportedJetDefect_eq_thetaCompression {H : Type*}
 
 end ObservedSourceTransport
 
+section WeightedProjectionTrace
+
+open scoped InnerProductSpace
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+
+private noncomputable def projectionTrace (T : nuclearEndomorphisms H) (P : H →L[ℂ] H) : ℝ :=
+  (hilbertTrace ⟨P * T.val, mul_mem_nuclearEndomorphisms_left P T⟩).re
+
+private theorem projectionTrace_add (T : nuclearEndomorphisms H) (P Q : H →L[ℂ] H) :
+    projectionTrace T (P + Q) = projectionTrace T P + projectionTrace T Q := by
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := H)
+  unfold projectionTrace
+  have h : (⟨(P + Q) * T.val, mul_mem_nuclearEndomorphisms_left (P + Q) T⟩ :
+      nuclearEndomorphisms H) =
+      ⟨P * T.val, mul_mem_nuclearEndomorphisms_left P T⟩ +
+        ⟨Q * T.val, mul_mem_nuclearEndomorphisms_left Q T⟩ :=
+    Subtype.ext (add_mul P Q T.val)
+  rw [h, ← htr, map_add, Complex.add_re, htr, htr]
+
+private theorem projectionTrace_weight_sub (S T : nuclearEndomorphisms H) (P : H →L[ℂ] H) :
+    projectionTrace (S - T) P = projectionTrace S P - projectionTrace T P := by
+  obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := H)
+  unfold projectionTrace
+  simp only [← htr, ← Complex.sub_re, ← map_sub]
+  congr 2
+  exact Subtype.ext (mul_sub P S.val T.val)
+
+private theorem projectionTrace_nonneg (T : nuclearEndomorphisms H) (M : Submodule ℂ H)
+    [M.HasOrthogonalProjection] (hT : T.val.IsPositive) :
+    0 ≤ projectionTrace T M.starProjection := by
+  let P := M.starProjection
+  let TP : nuclearEndomorphisms H := ⟨T.val * P, mul_mem_nuclearEndomorphisms_right P T⟩
+  let PTP : nuclearEndomorphisms H := ⟨P * TP.val, mul_mem_nuclearEndomorphisms_left P TP⟩
+  have hsub : (⟨TP.val * P, mul_mem_nuclearEndomorphisms_right P TP⟩ :
+      nuclearEndomorphisms H) = TP := Subtype.ext (by
+    change (T.val * P) * P = T.val * P
+    rw [mul_assoc, show P * P = P from M.isIdempotentElem_starProjection])
+  have hh : projectionTrace T P = (hilbertTrace PTP).re :=
+    congrArg Complex.re ((spectralRestriction_cyclic P T).trans
+      ((spectralRestriction_cyclic P TP).trans (congrArg hilbertTrace hsub)).symm)
+  rw [hh]
+  have hp : PTP.val.IsPositive := by
+    change (M.starProjection * (T.val * M.starProjection)).IsPositive
+    exact hT.conj_starProjection M
+  let b := (exists_hilbertBasis (𝕜 := ℂ) (E := H)).choose_spec.choose
+  have hs := Complex.reCLM.hasSum
+    ((summable_norm_hilbertDiagonal b PTP.val PTP.property).of_norm.hasSum)
+  change HasSum (fun i ↦ (⟪b i, PTP.val (b i)⟫_ℂ).re)
+    (∑' i, ⟪b i, PTP.val (b i)⟫_ℂ).re at hs
+  change 0 ≤ (∑' i, ⟪b i, PTP.val (b i)⟫_ℂ).re
+  rw [← hs.tsum_eq]
+  exact tsum_nonneg (fun i ↦ hp.re_inner_nonneg_right (b i))
+
+/-- Paper: (12.5.1.4), p. 520.
+Reconstruction: two orthogonal decompositions compare a supported flag `W`
+with its image `U` in the exterior quotient. If the positive resolvent trace
+is the same on both flags, the signed trace replacement costs at most twice
+the positive trace on the remaining shared flag `F`. -/
+theorem abs_re_weightedProjectionTrace_sub_le
+    (D K : nuclearEndomorphisms H) (W C F U : Submodule ℂ H)
+    [W.HasOrthogonalProjection] [C.HasOrthogonalProjection]
+    [F.HasOrthogonalProjection] [U.HasOrthogonalProjection]
+    (hUpper : (K.val - D.val).IsPositive) (hLower : (K.val + D.val).IsPositive)
+    (hDecomp : W.starProjection + C.starProjection = F.starProjection + U.starProjection) :
+    let tr (T : nuclearEndomorphisms H) (P : H →L[ℂ] H) :=
+      (hilbertTrace ⟨P * T.val, mul_mem_nuclearEndomorphisms_left P T⟩).re
+    tr K W.starProjection = tr K U.starProjection →
+      |tr D U.starProjection - tr D W.starProjection| ≤ 2 * tr K F.starProjection := by
+  change projectionTrace K W.starProjection = projectionTrace K U.starProjection →
+    |projectionTrace D U.starProjection - projectionTrace D W.starProjection| ≤
+      2 * projectionTrace K F.starProjection
+  intro hWeight
+  have hsum (T : nuclearEndomorphisms H) :
+      projectionTrace T W.starProjection + projectionTrace T C.starProjection =
+        projectionTrace T F.starProjection + projectionTrace T U.starProjection := by
+    rw [← projectionTrace_add, ← projectionTrace_add, hDecomp]
+  have hupper (M : Submodule ℂ H) [M.HasOrthogonalProjection] :
+      projectionTrace D M.starProjection ≤ projectionTrace K M.starProjection := by
+    have h := projectionTrace_nonneg (K - D) M hUpper
+    rw [projectionTrace_weight_sub] at h
+    linarith
+  have hlower (M : Submodule ℂ H) [M.HasOrthogonalProjection] :
+      -projectionTrace K M.starProjection ≤ projectionTrace D M.starProjection := by
+    obtain ⟨tr, htr⟩ := hilbertTrace_linear (H := H)
+    have h := projectionTrace_nonneg (K + D) M hLower
+    have he : projectionTrace (K + D) M.starProjection =
+        projectionTrace K M.starProjection + projectionTrace D M.starProjection := by
+      unfold projectionTrace
+      simp only [← htr, ← Complex.add_re, ← map_add]
+      congr 2
+      exact Subtype.ext (mul_add M.starProjection K.val D.val)
+    rw [he] at h
+    linarith
+  have hKC : projectionTrace K C.starProjection = projectionTrace K F.starProjection := by
+    linarith [hsum K]
+  rw [abs_le]
+  constructor <;> linarith [hsum D, hupper C, hupper F, hlower C, hlower F]
+
+end WeightedProjectionTrace
+
 end RiemannMasullo.Isolated
 
 /-! ## Contractive transport between strip widths
