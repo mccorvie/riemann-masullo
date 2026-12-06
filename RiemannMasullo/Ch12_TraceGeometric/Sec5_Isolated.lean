@@ -25908,6 +25908,43 @@ private theorem isEmpty_primeWindowRightSite_of_massIncrement
   have hmax := le_mul_of_one_le_right (le_max_right B 0) hE
   linarith [hB u hu, le_max_left B 0]
 
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: for the localized prime-ideal expansion, the lower bound
+on the continuum-cancelling increment is equivalent to the absence of
+strict right sites. -/
+theorem primeIdealWindowMassIncrement_lower_iff_noRightSite
+    (χ : U𝔽) {φ : ℝ → ℝ} (hφ : IsPrimeWindowTest φ)
+    (hexp : HasPrimeIdealWindowExpansion χ φ) {d : ℝ} (hd : 0 < d) :
+    (∃ B : ℝ, ∀ u ≥ 2, -B ≤ Real.exp (d / 2) * primeIdealWindowMass χ φ u -
+      primeIdealWindowMass χ φ (u + d)) ↔ IsEmpty (PrimeWindowRightSite χ) := by
+  constructor
+  · exact isEmpty_primeWindowRightSite_of_massIncrement χ hφ hexp hd
+  · intro hsite
+    obtain ⟨C, hC⟩ := hexp.bounded_error
+    have hdisc (u : ℝ) (hu : 0 < u) : |primeIdealWindowDiscrepancy χ φ u| ≤ C := by
+      simpa only [tsum_empty, Complex.zero_re, zero_sub, abs_neg] using hC u hu
+    let E := Real.exp (d / 2)
+    refine ⟨E * C + C, fun u hu => ?_⟩
+    have hu' : 2 ≤ u + d := by linarith
+    have hcancel : E * primeIdealWindowDiscrepancy χ φ u -
+        primeIdealWindowDiscrepancy χ φ (u + d) =
+        E * primeIdealWindowMass χ φ u - primeIdealWindowMass χ φ (u + d) := by
+      rw [primeIdealWindowDiscrepancy_eq_mass_sub_exponential χ hφ hu,
+        primeIdealWindowDiscrepancy_eq_mass_sub_exponential χ hφ hu',
+        show (u + d) / 2 = u / 2 + d / 2 by ring, Real.exp_add]
+      dsimp [E]
+      ring
+    rw [← hcancel]
+    have h₁ := mul_le_mul_of_nonneg_left
+      (abs_le.mp (hdisc u (by linarith))).1 (Real.exp_nonneg (d / 2))
+    have h₂ := (abs_le.mp (hdisc (u + d) (by linarith))).2
+    change -(E * C + C) ≤ E * primeIdealWindowDiscrepancy χ φ u -
+      primeIdealWindowDiscrepancy χ φ (u + d)
+    change E * -C ≤ E * primeIdealWindowDiscrepancy χ φ u at h₁
+    calc
+      -(E * C + C) = E * -C - C := by ring
+      _ ≤ _ := sub_le_sub h₁ h₂
+
 private theorem traceFormula_exteriorZeros_of_noPrimeWindowRightSite
     (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
     (hsite : ∀ χ : Normalized(τ), IsEmpty (PrimeWindowRightSite χ.val))
@@ -26981,6 +27018,76 @@ theorem primeWindow_gcdRange_le_eulerProduct
     _ ≤ ((M : ℝ) * ∏ p ∈ P.primeFactors, (1 + f p / (p : ℝ))) / (H : ℝ) :=
       div_le_div_of_nonneg_right hnumerator hHreal.le
     _ = _ := by ring
+
+private theorem primeWindow_mixedGeom_nonneg
+    {C c : ℝ} (hC : 0 ≤ C) (hc : |c| ≤ C) (n : ℕ) :
+    0 ≤ ∑ j ∈ Finset.range (n + 1), c ^ j * C ^ (n - j) := by
+  by_cases he : c = C
+  · subst c
+    exact Finset.sum_nonneg fun _ _ => mul_nonneg (pow_nonneg hC _) (pow_nonneg hC _)
+  have hlt : c < C := lt_of_le_of_ne ((le_abs_self c).trans hc) he
+  have hg := geom_sum₂_mul c C (n + 1)
+  simp only [Nat.add_sub_cancel_right] at hg
+  have hprod :
+      (∑ j ∈ Finset.range (n + 1), c ^ j * C ^ (n - j)) * (C - c) =
+        C ^ (n + 1) - c ^ (n + 1) := by
+    rw [show C - c = -(c - C) by ring, mul_neg, hg]
+    ring
+  have hpow : c ^ (n + 1) ≤ C ^ (n + 1) := by
+    calc
+      _ ≤ |c ^ (n + 1)| := le_abs_self _
+      _ = |c| ^ (n + 1) := abs_pow _ _
+      _ ≤ _ := pow_le_pow_left₀ (abs_nonneg _) hc _
+  exact nonneg_of_mul_nonneg_left (hprod.symm ▸ sub_nonneg.mpr hpow) (sub_pos.mpr hlt)
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: the inverse of the local gcd correction separates into
+its constant, linear, and geometric terms. -/
+theorem primeWindow_gcdLocalInverse_eq
+    {q u x : ℝ} (hq : 1 < q) (hx : 1 - u * q / (q + 1) * x ≠ 0) :
+    (1 - u * x + x ^ 2) / (1 - u * q / (q + 1) * x) =
+      1 - u / (q + 1) * x +
+        (1 - u ^ 2 * q / (q + 1)^2) * x ^ 2 / (1 - u * q / (q + 1) * x) := by
+  have hq' : q + 1 ≠ 0 := by linarith
+  apply (div_eq_iff hx).2
+  rw [add_mul, div_mul_cancel₀ _ hx]
+  field_simp
+  ring
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: a geometric common local factor gives nonnegative
+coefficients for the gcd correction of every unitary character. Its
+geometric rate squared is strictly below the prime norm. -/
+theorem primeWindow_gcdLocalGeometricCoefficients_nonneg
+    {q u : ℝ} (hq : 1 < q) (hu : |u| ≤ 2) :
+    let C := 2 * q / (q + 1)
+    let c := u * q / (q + 1)
+    let d := u / (q + 1)
+    let a := 1 - u ^ 2 * q / (q + 1) ^ 2
+    C ^ 2 < q ∧ 0 ≤ C - d ∧
+      ∀ n : ℕ, 0 ≤ (C - d) * C ^ (n + 1) +
+        a * (∑ j ∈ Finset.range (n + 1), c ^ j * C ^ (n - j)) := by
+  have hqp : 0 < q := by linarith
+  have hq1 : 0 < q + 1 := by linarith
+  have hC2 : (2 * q / (q + 1)) ^ 2 < q := by
+    rw [div_pow, div_lt_iff₀ (sq_pos_of_pos hq1)]
+    nlinarith [mul_pos hqp (sq_pos_of_pos (sub_pos.mpr hq))]
+  have ha : 0 ≤ 1 - u ^ 2 * q / (q + 1) ^ 2 := by
+    apply sub_nonneg.mpr
+    rw [div_le_iff₀ (sq_pos_of_pos hq1)]
+    have hu2 : u ^ 2 ≤ 2 ^ 2 := by
+      rw [← sq_abs u]
+      exact pow_le_pow_left₀ (abs_nonneg _) hu _
+    nlinarith [mul_le_mul_of_nonneg_right hu2 hqp.le]
+  have hcd : 0 ≤ 2 * q / (q + 1) - u / (q + 1) := by
+    rw [← sub_div]
+    exact div_nonneg (by linarith [(le_abs_self u).trans hu]) hq1.le
+  have hc : |u * q / (q + 1)| ≤ 2 * q / (q + 1) := by
+    rw [abs_div, abs_mul, abs_of_pos hqp, abs_of_pos hq1]
+    exact div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_right hu hqp.le) hq1.le
+  have hC : 0 ≤ 2 * q / (q + 1) := by positivity
+  exact ⟨hC2, hcd, fun n => add_nonneg (mul_nonneg hcd (pow_nonneg hC _))
+    (mul_nonneg ha (primeWindow_mixedGeom_nonneg hC hc n))⟩
 
 /-- Paper: Theorem 12.5.1.1, pp. 519–520.
 Reconstruction: three rightward receiver offsets with gaps of at least H
