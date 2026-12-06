@@ -24613,7 +24613,7 @@ def primeWindowLaplace (φ : ℝ → ℝ) (z : ℂ) : ℂ :=
 /-- The test has the fixed short support of the prime-window comparison.
 Its Laplace samples are retained at every strict right frequency. -/
 structure IsPrimeWindowTest (φ : ℝ → ℝ) : Prop where
-  smooth : ContDiff ℝ ⊤ φ
+  smooth : ContDiff ℝ (⊤ : ℕ∞) φ
   support : Function.support φ ⊆ Icc 0 (69 / 100)
   nonnegative : ∀ t, 0 ≤ φ t
   integral_eq_one : ∫ t, φ t = 1
