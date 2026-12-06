@@ -24616,17 +24616,22 @@ variable {F : Type*} [Field F] [NumberField F]
 
 local notation "U[" F "]" => PontryaginDual (IdeleClassGroup (𝓞 F) F)
 
-/-- The discrepancy in a log-weighted prime ideal window for two principal
-factors and the Hecke factors of `χ` and `χ⁻¹`. At a ramified prime the local
-value of `χ` is set to zero, using the convention of `finiteHeckeEulerFactor`. -/
-def primeIdealWindowDiscrepancy (χ : U[F]) (φ : ℝ → ℝ) (u : ℝ) : ℝ := by
+/-- The log-weighted prime ideal window for two principal factors and the Hecke
+factors of `χ` and `χ⁻¹`. At a ramified prime the local value of `χ` is set to
+zero, using the convention of `finiteHeckeEulerFactor`. -/
+def primeIdealWindowMass (χ : U[F]) (φ : ℝ → ℝ) (u : ℝ) : ℝ := by
   classical
   let ψ := ideleClassNormTwist χ 0
   exact
-    (∑ᶠ v : HeightOneSpectrum (𝓞 F),
+    ∑ᶠ v : HeightOneSpectrum (𝓞 F),
       let t := Real.log (v.asIdeal.absNorm : ℝ)
       let a : ℂ := if ψ.IsUnramifiedAt v then ψ.localValue v else 0
-      (2 + 2 * a.re) * t * Real.exp (-t / 2) * φ (u - t)) -
+      (2 + 2 * a.re) * t * Real.exp (-t / 2) * φ (u - t)
+
+/-- The prime ideal window with the principal continuum subtracted. -/
+def primeIdealWindowDiscrepancy (χ : U[F]) (φ : ℝ → ℝ) (u : ℝ) : ℝ := by
+  classical
+  exact primeIdealWindowMass χ φ u -
     (if χ = 1 then 4 else 2) *
       (∫ t in Ioi (Real.log 2), Real.exp (t / 2) * φ (u - t))
 
@@ -25163,7 +25168,7 @@ private theorem primeIdealWindowDiscrepancy_eq_zero_of_lt_log_two
         setIntegral_congr_fun measurableSet_Ioi fun t ht ↦ by
           rw [hzero (le_of_lt ht), mul_zero]
       _ = 0 := integral_zero _ _
-  unfold primeIdealWindowDiscrepancy
+  unfold primeIdealWindowDiscrepancy primeIdealWindowMass
   rw [hcont, mul_zero, sub_zero]
   refine finsum_eq_zero_of_forall_eq_zero fun v ↦ ?_
   simp only
@@ -25704,6 +25709,205 @@ theorem traceFormula_exteriorZeros_of_primeIdealWindowLowerBound
   traceFormula_exteriorZeros_of_primeIdealWindows τ hτ hψ
     (fun χ ↦ hasPrimeIdealWindowExpansion τ hτ χ.val χ.property hψ)
     hbound φ hφ hα
+
+private theorem primeWindowRightSite_re_lt_half (χ : U𝔽) (v : PrimeWindowRightSite χ) :
+    v.val.re < 1 / 2 := by
+  let z := v.val + (1 / 2 : ℂ)
+  let n (η : U𝔽) := (ord(η, z)).toNat
+  have hn : 0 < 2 * n 1 + n χ + n χ⁻¹ := v.property.2
+  have hz (η : U𝔽) (h : 0 < n η) : z.re < 1 := by
+    obtain ⟨hL, heq⟩ := continuedCompletedHeckeL_spec η
+    have hp : 0 < ord(η, z) := by
+      change 0 < (ord(η, z)).toNat at h
+      omega
+    rw [MeromorphicOn.divisor_apply hL.meromorphicOn (mem_univ _)] at hp
+    have ho : 0 < meromorphicOrderAt (continuedCompletedHeckeL η) z := by
+      cases he : meromorphicOrderAt (continuedCompletedHeckeL η) z with
+      | top => simp
+      | coe k =>
+        rw [he, WithTop.untop₀_coe] at hp
+        exact_mod_cast hp
+    exact completedHeckeL_continuation_zeros η _ hL heq
+      (by dsimp [z]; norm_num [Complex.add_re, Complex.div_re]; linarith [v.property.1]) ho
+  have hlt : z.re < 1 := by
+    by_contra h
+    have hz' (η : U𝔽) : n η = 0 :=
+      Nat.eq_zero_of_not_pos fun hp ↦ h (hz η hp)
+    rw [hz' 1, hz' χ, hz' χ⁻¹] at hn
+    simp at hn
+  dsimp [z] at hlt
+  norm_num [Complex.add_re, Complex.div_re] at hlt
+  linarith
+
+private theorem primeIdealWindowDiscrepancy_eq_mass_sub_exponential
+    (χ : U𝔽) {φ : ℝ → ℝ} (hφ : IsPrimeWindowTest φ) {u : ℝ} (hu : 2 ≤ u) :
+    primeIdealWindowDiscrepancy χ φ u =
+      primeIdealWindowMass χ φ u - (if χ = 1 then 4 else 2) *
+        (Real.exp (u / 2) * (primeWindowLaplace φ (1 / 2)).re) := by
+  unfold primeIdealWindowDiscrepancy
+  rw [← primeWindowContinuum_eq φ u]
+  congr 2
+  apply setIntegral_eq_integral_of_forall_compl_eq_zero
+  intro t ht
+  have hz : φ (u - t) = 0 := by
+    by_contra h
+    have hsupport := (hφ.support (mem_support.mpr h)).2
+    have ht' : t ≤ Real.log 2 := le_of_not_gt ht
+    linarith [Real.log_two_lt_d9]
+  rw [hz, mul_zero]
+
+private theorem isEmpty_primeWindowRightSite_of_massIncrement
+    (χ : U𝔽) {φ : ℝ → ℝ} (hφ : IsPrimeWindowTest φ)
+    (hexp : HasPrimeIdealWindowExpansion χ φ) {d : ℝ} (hd : 0 < d)
+    (hbound : ∃ B : ℝ, ∀ u ≥ 2, -B ≤
+      Real.exp (d / 2) * primeIdealWindowMass χ φ u -
+        primeIdealWindowMass χ φ (u + d)) :
+    IsEmpty (PrimeWindowRightSite χ) := by
+  let ι := PrimeWindowRightSite χ
+  let _ : Countable ι := hexp.countable
+  let c := primeWindowCoefficient χ φ
+  let S (t : ℝ) : ℂ := ∑' v : ι, c v * Complex.exp (v.val * (t : ℂ))
+  let E := Real.exp (d / 2)
+  let a (v : ι) : ℂ := c v * (Complex.exp (v.val * 2) *
+    ((E : ℂ) - Complex.exp (v.val * (d : ℂ))))
+  have hExp (v : ι) (t : ℝ) (ht : 0 ≤ t) :
+      ‖Complex.exp (v.val * (t : ℂ))‖ ≤ Real.exp (t / 2) := by
+    rw [Complex.norm_exp, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
+    apply Real.exp_le_exp.mpr
+    nlinarith [mul_le_mul_of_nonneg_right (hexp.re_le v) ht]
+  have hsum (t : ℝ) (ht : 0 ≤ t) :
+      Summable fun v : ι ↦ c v * Complex.exp (v.val * (t : ℂ)) := by
+    refine Summable.of_norm ((hexp.summable.mul_right (Real.exp (t / 2))).of_nonneg_of_le
+      (fun _ ↦ norm_nonneg _) fun v ↦ ?_)
+    rw [norm_mul]
+    exact mul_le_mul_of_nonneg_left (hExp v t ht) (norm_nonneg _)
+  have hmult (v : ι) :
+      ‖(E : ℂ) - Complex.exp (v.val * (d : ℂ))‖ ≤ 2 * E := by
+    calc
+      _ ≤ ‖(E : ℂ)‖ + ‖Complex.exp (v.val * (d : ℂ))‖ := norm_sub_le _ _
+      _ ≤ 2 * E := by
+        rw [Complex.norm_real, Real.norm_of_nonneg (Real.exp_nonneg _)]
+        dsimp [E]
+        linarith [hExp v d hd.le]
+  have ha : Summable fun v : ι ↦ ‖a v‖ := by
+    refine (hexp.summable.mul_right (Real.exp 1 * (2 * E))).of_nonneg_of_le
+      (fun _ ↦ norm_nonneg _) fun v ↦ ?_
+    rw [show ‖a v‖ = ‖c v‖ * (‖Complex.exp (v.val * 2)‖ *
+      ‖(E : ℂ) - Complex.exp (v.val * (d : ℂ))‖) by simp only [a, norm_mul]]
+    refine mul_le_mul_of_nonneg_left ?_ (norm_nonneg _)
+    exact mul_le_mul (by simpa using hExp v 2 (by norm_num)) (hmult v)
+      (norm_nonneg _) (Real.exp_nonneg _)
+  have hne (v : ι) : a v ≠ 0 := by
+    refine mul_ne_zero (primeWindowCoefficient_ne_zero χ hφ v)
+      (mul_ne_zero (Complex.exp_ne_zero _) (sub_ne_zero.mpr fun he ↦ ?_))
+    have hlt : ‖Complex.exp (v.val * (d : ℂ))‖ < E := by
+      rw [Complex.norm_exp, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
+      exact Real.exp_lt_exp.mpr (by nlinarith [primeWindowRightSite_re_lt_half χ v])
+    rw [← he, Complex.norm_real, Real.norm_of_nonneg (Real.exp_nonneg _)] at hlt
+    exact (lt_irrefl E) hlt
+  have hneg (v : ι) (hIm : v.val.im = 0) : (a v).re < 0 := by
+    have hv : v.val = (v.val.re : ℂ) := by
+      apply Complex.ext <;> simp [hIm]
+    have he (t : ℝ) : Complex.exp (v.val * (t : ℂ)) = (Real.exp (v.val.re * t) : ℂ) := by
+      nth_rw 1 [hv]
+      rw [← Complex.ofReal_mul, ← Complex.ofReal_exp]
+    have hE : 0 < E - Real.exp (v.val.re * d) := sub_pos.mpr
+      (Real.exp_lt_exp.mpr (by nlinarith [primeWindowRightSite_re_lt_half χ v]))
+    have hformula : (a v).re =
+        (c v).re * (Real.exp (v.val.re * 2) * (E - Real.exp (v.val.re * d))) := by
+      change (c v * (Complex.exp (v.val * (2 : ℂ)) *
+        ((E : ℂ) - Complex.exp (v.val * (d : ℂ))))).re = _
+      rw [show (2 : ℂ) = ((2 : ℝ) : ℂ) by norm_num, he 2, he d,
+        ← Complex.ofReal_sub, ← Complex.ofReal_mul, Complex.mul_re,
+        Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
+    rw [hformula]
+    exact mul_neg_of_neg_of_pos (primeWindowCoefficient_real_neg χ hφ v hIm)
+      (mul_pos (Real.exp_pos _) hE)
+  have hshift (t : ℝ) (ht : 0 ≤ t) :
+      (∑' v : ι, a v * Complex.exp (v.val * (t : ℂ))) =
+        (E : ℂ) * S (t + 2) - S (t + 2 + d) := by
+    have h₁ := (hsum (t + 2) (by linarith)).mul_left (E : ℂ)
+    have h₂ := hsum (t + 2 + d) (by linarith)
+    simp only [S, ← tsum_mul_left, ← h₁.tsum_sub h₂]
+    apply tsum_congr
+    intro v
+    simp only [a, Complex.ofReal_add, Complex.ofReal_ofNat, mul_add, Complex.exp_add]
+    ring
+  obtain ⟨B, hB⟩ := hbound
+  obtain ⟨C, hC⟩ := hexp.bounded_error
+  have hre (t : ℝ) (ht : 2 ≤ t) :
+      E * primeIdealWindowDiscrepancy χ φ t - primeIdealWindowDiscrepancy χ φ (t + d) =
+        E * primeIdealWindowMass χ φ t - primeIdealWindowMass χ φ (t + d) := by
+    rw [primeIdealWindowDiscrepancy_eq_mass_sub_exponential χ hφ ht,
+      primeIdealWindowDiscrepancy_eq_mass_sub_exponential χ hφ (by linarith : 2 ≤ t + d),
+      show (t + d) / 2 = t / 2 + d / 2 by ring, Real.exp_add]
+    dsimp [E]
+    ring
+  constructor
+  intro v
+  apply hne v
+  refine UpperGaussianAbel.coefficient_eq_zero_strict_of_observed_lower_bound
+    (fun j : ι ↦ j.val) a (1 / 2) Subtype.val_injective hexp.discrete ha hexp.re_le
+    (fun t ht ↦ ?_) hneg
+    (fun t ↦ E * primeIdealWindowMass χ φ (t + 2) -
+      primeIdealWindowMass χ φ (t + 2 + d)) (fun t ht ↦ hB _ (by linarith [mem_Ioi.mp ht]))
+    (C := E * C + C) (fun t ht ↦ ?_) v v.property.1
+  · have ht' : 0 < t := mem_Ioi.mp ht
+    rw [hshift t ht'.le]
+    simp only [Complex.sub_im, Complex.mul_im, Complex.ofReal_re, Complex.ofReal_im,
+      zero_mul, add_zero]
+    rw [show (S (t + 2)).im = 0 from hexp.real_series _ (mem_Ioi.mpr (by linarith)),
+      show (S (t + 2 + d)).im = 0 from hexp.real_series _ (mem_Ioi.mpr (by linarith))]
+    ring
+  · have ht' : 0 < t := mem_Ioi.mp ht
+    have h₁ : |(S (t + 2)).re - primeIdealWindowDiscrepancy χ φ (t + 2)| ≤ C :=
+      hC _ (mem_Ioi.mpr (by linarith))
+    have h₂ : |(S (t + 2 + d)).re - primeIdealWindowDiscrepancy χ φ (t + 2 + d)| ≤ C :=
+      hC _ (mem_Ioi.mpr (by linarith))
+    rw [hshift t ht'.le, Complex.sub_re, Complex.mul_re, Complex.ofReal_re,
+      Complex.ofReal_im, zero_mul, sub_zero, ← hre (t + 2) (by linarith)]
+    have hE : 0 ≤ E := Real.exp_nonneg _
+    have h₁low := mul_le_mul_of_nonneg_left (abs_le.mp h₁).1 hE
+    have h₁high := mul_le_mul_of_nonneg_left (abs_le.mp h₁).2 hE
+    rw [abs_le]
+    exact ⟨by linarith [(abs_le.mp h₂).2], by linarith [(abs_le.mp h₂).1]⟩
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: a bounded one-sided increase in two prime ideal windows
+suffices for exterior-zero cancellation. The exponential weighting cancels
+the principal continuum before the arithmetic estimate is stated. -/
+theorem traceFormula_exteriorZeros_of_primeIdealWindowMassIncrement
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    {ψ : ℝ → ℝ} (hψ : IsPrimeWindowTest ψ) {d : ℝ} (hd : 0 < d)
+    (hbound : ∀ χ : Normalized(τ), ∃ B : ℝ, ∀ u ≥ 2, -B ≤
+      Real.exp (d / 2) * primeIdealWindowMass χ.val ψ u -
+        primeIdealWindowMass χ.val ψ (u + d))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : C₁, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α) :
+    HasSum (fun z : Exterior(τ, α) ↦
+      (ord(z.val.1.val, z.val.2) : ℂ) *
+        modulatedFourierMellin m𝔽 univ hm𝔽 (ideleClassTamagawaMeasure F) φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ
+  intro χ hχ z hz
+  have hle : z.re ≤ 1 / 2 := by
+    by_contra hz'
+    let w := z - (1 / 2 : ℂ)
+    have hw : 0 < w.re := by
+      dsimp [w]
+      norm_num [Complex.sub_re, Complex.div_re]
+      linarith
+    have heq : w + 1 / 2 = z := by dsimp [w]; ring
+    have hm : 0 < primeWindowMultiplicity χ w := by
+      unfold primeWindowMultiplicity
+      rw [heq]
+      have hh : 0 < (ord(χ, z)).toNat := by omega
+      exact hh.trans_le ((le_add_of_nonneg_left (Nat.zero_le _)).trans
+        (le_add_of_nonneg_right (Nat.zero_le _)))
+    exact (isEmpty_primeWindowRightSite_of_massIncrement χ hψ
+      (hasPrimeIdealWindowExpansion τ hτ χ hχ hψ) hd
+      (hbound ⟨χ, hχ⟩)).false ⟨w, hw, hm⟩
+  linarith
 
 end
 
