@@ -43,6 +43,7 @@ import Mathlib.MeasureTheory.Integral.IntervalIntegral.IntegrationByParts
 import Mathlib.MeasureTheory.Integral.Pi
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 import Mathlib.MeasureTheory.Measure.Prokhorov
+public import Mathlib.NumberTheory.ArithmeticFunction.Liouville
 import Mathlib.NumberTheory.ArithmeticFunction.VonMangoldt
 import Mathlib.NumberTheory.SumPrimeReciprocals
 import Mathlib.Probability.Distributions.Bernoulli
@@ -26794,6 +26795,109 @@ theorem primeWindowFoldedCaps_eq_completedRow_add_vonMangoldt
         simp [hr, hu', hne]
     _ = _ := by
       rw [Finset.sum_add_distrib, ← ArithmeticFunction.mul_apply, one_mul]
+
+private theorem primeWindow_pmul_mul_of_multiplicativeMark
+    (f g m : ArithmeticFunction ℂ)
+    (hm : ∀ i j : ℕ, i ≠ 0 → j ≠ 0 → m (i * j) = m i * m j) :
+    (f * g).pmul m = (f.pmul m) * (g.pmul m) := by
+  ext n
+  rw [pmul_apply, ArithmeticFunction.mul_apply, ArithmeticFunction.mul_apply, Finset.sum_mul]
+  apply Finset.sum_congr rfl
+  intro p hp
+  rw [← (Nat.mem_divisorsAntidiagonal.mp hp).1,
+    hm _ _ (Nat.left_ne_zero_of_mem_divisorsAntidiagonal hp)
+      (Nat.right_ne_zero_of_mem_divisorsAntidiagonal hp), pmul_apply, pmul_apply]
+  exact mul_mul_mul_comm _ _ _ _
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: in the signed folded remainder, a multiplicative angular
+mark splits between the retained Möbius coordinate and the free logarithmic
+factor. Above the two Möbius cutoffs, the remaining free product lies below
+the short divisor bound. -/
+theorem primeWindow_markedMobiusBand_eq_shortDivisorSum
+    (g h m l : ArithmeticFunction ℂ)
+    (hm : ∀ i j : ℕ, i ≠ 0 → j ≠ 0 → m (i * j) = m i * m j)
+    {A B M n : ℕ} (hB : 0 < B) (hn : n ≤ A * B * M)
+    (hg : ∀ a : ℕ, 0 < a → a ≤ A → g a = 1)
+    (hh : ∀ b : ℕ, b < B → h b = 0) :
+    ((((μ : ArithmeticFunction ℂ).pmul g) * (ζ : ArithmeticFunction ℂ) - 1) *
+        ((((μ : ArithmeticFunction ℂ).pmul h) * l).pmul m)) n =
+      ∑ p ∈ n.divisorsAntidiagonal,
+        if p.2 ≤ M then
+          ((((μ : ArithmeticFunction ℂ).pmul g - (μ : ArithmeticFunction ℂ)) *
+            (((μ : ArithmeticFunction ℂ).pmul h).pmul m)) p.1) *
+              ∑ c ∈ p.2.divisors, l c * m c
+        else 0 := by
+  let a := (μ : ArithmeticFunction ℂ).pmul g - (μ : ArithmeticFunction ℂ)
+  let b := ((μ : ArithmeticFunction ℂ).pmul h).pmul m
+  have ha : (((μ : ArithmeticFunction ℂ).pmul g) * (ζ : ArithmeticFunction ℂ) - 1) =
+      a * (ζ : ArithmeticFunction ℂ) := by
+    change _ = (((μ : ArithmeticFunction ℂ).pmul g - (μ : ArithmeticFunction ℂ)) *
+      (ζ : ArithmeticFunction ℂ))
+    rw [sub_mul, coe_moebius_mul_coe_zeta]
+  rw [ha, primeWindow_pmul_mul_of_multiplicativeMark _ l m hm]
+  change ((a * (ζ : ArithmeticFunction ℂ)) * (b * l.pmul m)) n = _
+  rw [show (a * (ζ : ArithmeticFunction ℂ)) * (b * l.pmul m) =
+    (a * b) * ((ζ : ArithmeticFunction ℂ) * l.pmul m) by ac_rfl, ArithmeticFunction.mul_apply]
+  apply Finset.sum_congr rfl
+  intro p hp
+  change (a * b) p.1 * ((ζ : ArithmeticFunction ℂ) * l.pmul m) p.2 =
+    if p.2 ≤ M then (a * b) p.1 * (∑ c ∈ p.2.divisors, l c * m c) else 0
+  split_ifs with hr
+  · rw [coe_zeta_mul_apply]
+    rfl
+  · have hz : (a * b) p.1 = 0 := by
+      rw [ArithmeticFunction.mul_apply]
+      apply Finset.sum_eq_zero
+      intro q hq
+      by_cases hqa : q.1 ≤ A
+      · have hqa0 := Nat.pos_of_ne_zero (Nat.left_ne_zero_of_mem_divisorsAntidiagonal hq)
+        have hza : a q.1 = 0 := by
+          change (((μ : ArithmeticFunction ℂ).pmul g - (μ : ArithmeticFunction ℂ)) q.1) = 0
+          rw [sub_apply, pmul_apply, hg _ hqa0 hqa, mul_one, sub_self]
+        rw [hza, zero_mul]
+      · have hqb : q.2 < B := by
+          by_contra hb
+          have hab : A * B < q.1 * q.2 :=
+            (Nat.mul_le_mul_left A (Nat.le_of_not_gt hb)).trans_lt
+              (Nat.mul_lt_mul_of_pos_right (Nat.lt_of_not_ge hqa)
+                (hB.trans_le (Nat.le_of_not_gt hb)))
+          rw [(Nat.mem_divisorsAntidiagonal.mp hq).1] at hab
+          have hp2 : 0 < p.2 := Nat.pos_of_ne_zero (Nat.right_ne_zero_of_mem_divisorsAntidiagonal hp)
+          have hlt := (Nat.mul_le_mul_left (A * B) (Nat.le_of_not_ge hr)).trans_lt
+            (Nat.mul_lt_mul_of_pos_right hab hp2)
+          rw [(Nat.mem_divisorsAntidiagonal.mp hp).1] at hlt
+          exact hn.not_gt hlt
+        have hzb : b q.2 = 0 := by
+          change (((μ : ArithmeticFunction ℂ).pmul h).pmul m) q.2 = 0
+          rw [pmul_apply, pmul_apply, hh _ hqb, mul_zero, zero_mul]
+        rw [hzb, mul_zero]
+    rw [hz, zero_mul]
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: for the two Möbius coordinates at a fixed product, the
+nonzero terms share the Liouville sign of the product, even if their
+factors are not coprime. -/
+theorem primeWindow_pairedMoebius_eq_liouville
+    (f g : ArithmeticFunction ℂ) (n : ℕ) :
+    ((((μ : ArithmeticFunction ℂ).pmul f) * ((μ : ArithmeticFunction ℂ).pmul g)) n) =
+      (liouville n : ℂ) * ∑ p ∈ n.divisorsAntidiagonal,
+        if Squarefree p.1 ∧ Squarefree p.2 then f p.1 * g p.2 else 0 := by
+  rw [ArithmeticFunction.mul_apply, Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro p hp
+  simp only [pmul_apply, intCoe_apply]
+  by_cases ha : Squarefree p.1 <;> by_cases hb : Squarefree p.2
+  · have hprod : (μ p.1 : ℂ) * (μ p.2 : ℂ) = (liouville n : ℂ) := by
+      rw [← (Nat.mem_divisorsAntidiagonal.mp hp).1, liouville_apply_mul, Int.cast_mul,
+        moebius_apply_of_squarefree ha, moebius_apply_of_squarefree hb,
+        liouville_apply (Nat.left_ne_zero_of_mem_divisorsAntidiagonal hp),
+        liouville_apply (Nat.right_ne_zero_of_mem_divisorsAntidiagonal hp)]
+    rw [ite_eq_left ⟨ha, hb⟩, ← hprod]
+    exact mul_mul_mul_comm _ _ _ _
+  · simp [ha, hb]
+  · simp [ha, hb]
+  · simp [ha, hb]
 
 /-- Paper: Theorem 12.5.1.1, pp. 519–520.
 Reconstruction: three rightward receiver offsets with gaps of at least H
