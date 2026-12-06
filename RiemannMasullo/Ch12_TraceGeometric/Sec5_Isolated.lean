@@ -27370,6 +27370,57 @@ theorem apertureGram_integral_collarEnergy_le
 
 
 /-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: after averaging a shell step, the profile error is paid
+only on the two end strips. The remaining error is the phase change at
+the same aperture. Summing the bounds allows arbitrary shell weights. -/
+theorem apertureGram_weightedShellAverage_sub_profile_le
+    {ι : Type*} (s : Finset ι) {current previous profile : ι → ℝ → ℝ}
+    {a b d ε phase w : ι → ℝ}
+    (hcurrent : ∀ i ∈ s, Continuous (current i))
+    (hprevious : ∀ i ∈ s, Continuous (previous i))
+    (hprofile : ∀ i ∈ s, Continuous (profile i))
+    (hab : ∀ i ∈ s, a i ≤ b i) (hd : ∀ i ∈ s, 0 ≤ d i)
+    (hwindow : ∀ i ∈ s, ∀ x ∈ Icc (a i - d i) (b i),
+      |current i x - profile i x| ≤ ε i)
+    (hphase : ∀ i ∈ s,
+      (∫ x in a i..b i, |current i x - previous i x|) ≤ phase i) :
+    |∑ i ∈ s, w i * (∫ x in a i..b i, (current i (x - d i) - previous i x) -
+      (profile i (x - d i) - profile i x))| ≤
+      ∑ i ∈ s, |w i| * (2 * d i * ε i + phase i) := by
+  refine (Finset.abs_sum_le_sum_abs _ s).trans (Finset.sum_le_sum fun i hi => ?_)
+  rw [abs_mul]
+  apply mul_le_mul_of_nonneg_left _ (abs_nonneg _)
+  let err (x : ℝ) := current i x - profile i x
+  let step (x : ℝ) := err (x - d i) - err x
+  let move (x : ℝ) := current i x - previous i x
+  have herr : Continuous err := (hcurrent i hi).sub (hprofile i hi)
+  have hstep : Continuous step := (herr.comp (continuous_id.sub continuous_const)).sub herr
+  have hmove : Continuous move := (hcurrent i hi).sub (hprevious i hi)
+  have hsplit : (fun x : ℝ => (current i (x - d i) - previous i x) -
+      (profile i (x - d i) - profile i x)) = fun x => step x + move x := by
+    funext x
+    dsimp [err, step, move]
+    abel
+  rw [hsplit, intervalIntegral.integral_add (hstep.intervalIntegrable _ _)
+    (hmove.intervalIntegrable _ _)]
+  have step_pos : (∫ x in a i..b i, step x) ≤ 2 * d i * ε i :=
+    apertureGram_integral_collarEnergy_le herr hstep (hab i hi) (hd i hi)
+      (L := 0) (fun _ _ => le_rfl) (fun x hx => by simpa [err] using hwindow i hi x hx)
+  have step_neg : (∫ x in a i..b i, -step x) ≤ 2 * d i * ε i :=
+    apertureGram_integral_collarEnergy_le herr.neg hstep.neg (hab i hi) (hd i hi)
+      (L := 0) (fun x _ => by change -step x ≤ -err (x - d i) - -err x; dsimp [step]; linarith)
+      (fun x hx => by
+        change |-err x - 0| ≤ ε i
+        rw [sub_zero, abs_neg]
+        exact hwindow i hi x hx)
+  have step_abs : |∫ x in a i..b i, step x| ≤ 2 * d i * ε i := by
+    rw [intervalIntegral.integral_neg] at step_neg
+    exact abs_le.mpr ⟨by linarith, step_pos⟩
+  have move_abs : |∫ x in a i..b i, move x| ≤ phase i :=
+    (intervalIntegral.abs_integral_le_integral_abs (hab i hi)).trans (hphase i hi)
+  exact (abs_add_le _ _).trans (add_le_add step_abs move_abs)
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
 Reconstruction: finitely many collar energies admit a common aperture at
 which their sum is bounded by the average of their two end strips. -/
 theorem apertureGram_exists_commonAperture
