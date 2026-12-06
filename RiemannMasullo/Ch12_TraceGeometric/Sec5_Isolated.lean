@@ -27355,6 +27355,63 @@ theorem apertureGram_phasePolynomial_eq_boundary
   rw [hparity k hk, neg_mul, Matrix.smul_mul, Matrix.mul_smul, ← sub_eq_neg_add,
     ← smul_sub, apertureGram_tail_power_eq_boundary A T E hgreen k, smul_neg]
 
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: in the derivative of a mixed endpoint column, the aperture
+boundary cancels with the same term in Green's identity. In the derivative
+of its squared Gram norm, only the inward form remains. -/
+theorem apertureGram_mixedColumn_transport
+    {ι η : Type*} [Fintype ι] [DecidableEq ι] [Fintype η]
+    {G : Matrix ι ι ℂ} (hG : G.PosDef) {D E X : Matrix ι ι ℂ}
+    (hX : X.IsHermitian) (hgreen : Dᴴ * G + G * D = E - X)
+    (V : Matrix ι η ℂ) :
+    let K := G⁻¹ * V
+    let L := G⁻¹ * (Dᴴ * V - E * K)
+    L = -D * K - G⁻¹ * X * K ∧
+      Lᴴ * G * K + Kᴴ * E * K + Kᴴ * G * L = -(Kᴴ * X * K) := by
+  let K : Matrix ι η ℂ := G⁻¹ * V
+  let L : Matrix ι η ℂ := G⁻¹ * (Dᴴ * V - E * K)
+  change L = -D * K - G⁻¹ * X * K ∧ _
+  have hdet := (Matrix.isUnit_iff_isUnit_det G).mp hG.isUnit
+  have hleft : G⁻¹ * G = 1 := Matrix.nonsing_inv_mul G hdet
+  have hright : G * G⁻¹ = 1 := Matrix.mul_nonsing_inv G hdet
+  have hV : G * K = V := by
+    change G * (G⁻¹ * V) = V
+    rw [← Matrix.mul_assoc, hright, Matrix.one_mul]
+  have hD : Dᴴ * G - E = -(G * D) - X := by
+    have h := eq_sub_of_add_eq hgreen
+    rw [h]
+    abel
+  have hL : L = -D * K - G⁻¹ * X * K := by
+    change G⁻¹ * (Dᴴ * V - E * K) = _
+    rw [← hV, ← Matrix.mul_assoc Dᴴ G K, ← Matrix.sub_mul, hD]
+    simp only [Matrix.sub_mul, Matrix.mul_sub, Matrix.neg_mul, Matrix.mul_neg,
+      ← Matrix.mul_assoc, hleft, Matrix.one_mul]
+  refine ⟨hL, ?_⟩
+  change Lᴴ * G * K + Kᴴ * E * K + Kᴴ * G * L = -(Kᴴ * X * K)
+  have hXstar : Xᴴ = X := hX
+  have hGstar : (G⁻¹)ᴴ = G⁻¹ := hG.inv.1
+  have hLstar : Lᴴ = -(Kᴴ * Dᴴ) - Kᴴ * X * G⁻¹ := by
+    rw [hL]
+    simp only [Matrix.conjTranspose_sub, Matrix.conjTranspose_mul, Matrix.conjTranspose_neg,
+      hXstar, hGstar, Matrix.mul_neg, Matrix.mul_assoc]
+  have hLG : Lᴴ * G = -(Kᴴ * (Dᴴ * G)) - Kᴴ * X := by
+    rw [hLstar, Matrix.sub_mul, Matrix.neg_mul, Matrix.mul_assoc Kᴴ Dᴴ G,
+      Matrix.mul_assoc (Kᴴ * X) G⁻¹ G, hleft, Matrix.mul_one]
+  have hGL : G * L = -((G * D) * K) - X * K := by
+    rw [hL, Matrix.mul_sub, ← Matrix.mul_assoc G (-D) K, Matrix.mul_neg,
+      ← Matrix.mul_assoc G (G⁻¹ * X) K, ← Matrix.mul_assoc G G⁻¹ X, hright,
+      Matrix.one_mul, Matrix.neg_mul]
+  rw [hLG, Matrix.sub_mul, Matrix.neg_mul, Matrix.mul_assoc Kᴴ G L, hGL,
+    Matrix.mul_sub, Matrix.mul_neg, ← Matrix.mul_assoc Kᴴ (G * D) K,
+    ← Matrix.mul_assoc Kᴴ X K]
+  have hterms :
+      Kᴴ * (Dᴴ * G) * K + Kᴴ * (G * D) * K = Kᴴ * E * K - Kᴴ * X * K := by
+    rw [← Matrix.add_mul, ← Matrix.mul_add, hgreen, Matrix.mul_sub, Matrix.sub_mul]
+  calc
+    _ = -(Kᴴ * (Dᴴ * G) * K + Kᴴ * (G * D) * K) + Kᴴ * E * K -
+        Kᴴ * X * K - Kᴴ * X * K := by abel
+    _ = _ := by rw [hterms]; abel
+
 end ApertureGram
 
 end
