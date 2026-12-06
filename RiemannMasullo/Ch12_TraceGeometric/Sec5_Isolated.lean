@@ -26900,6 +26900,89 @@ theorem primeWindow_pairedMoebius_eq_liouville
   · simp [ha, hb]
 
 /-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: expand the nonnegative gcd weights over squarefree
+divisors. Counting the multiples of each divisor pays its reciprocal,
+giving an Euler product bound for the sum over a gcd interval. -/
+theorem primeWindow_gcdRange_le_eulerProduct
+    (f : ArithmeticFunction ℝ) (hf : f.IsMultiplicative)
+    (hpos : ∀ n : ℕ, 0 ≤ f n) (s : Finset ℕ)
+    {H M P : ℕ} (hH : 0 < H) (hP : Squarefree P)
+    (hs : ∀ g ∈ s, H ≤ g ∧ g ≤ M ∧ g ∣ P) :
+    (∑ g ∈ s, (∏ p ∈ g.primeFactors, (1 + f p)) / (g : ℝ)) ≤
+      (M : ℝ) / (H : ℝ) * ∏ p ∈ P.primeFactors, (1 + f p / (p : ℝ)) := by
+  let invNat : ArithmeticFunction ℝ := ⟨fun n => (n : ℝ)⁻¹, by simp⟩
+  have hinv : invNat.IsMultiplicative := by
+    constructor
+    · change ((1 : ℕ) : ℝ)⁻¹ = 1
+      simp
+    · intro a b _
+      change ((a * b : ℕ) : ℝ)⁻¹ = (a : ℝ)⁻¹ * (b : ℝ)⁻¹
+      rw [Nat.cast_mul, mul_inv]
+  have hpmul (n : ℕ) : (f.pmul invNat) n = f n / (n : ℝ) := by
+    rw [ArithmeticFunction.pmul_apply, div_eq_mul_inv]
+    rfl
+  have heuler :
+      (∑ d ∈ P.divisors, f d / (d : ℝ)) =
+        ∏ p ∈ P.primeFactors, (1 + f p / (p : ℝ)) := by
+    simpa only [hpmul] using
+      ((hf.pmul hinv).prodPrimeFactors_one_add_of_squarefree hP).symm
+  have hdiv (g : ℕ) (hg : g ∈ s) :
+      (∑ d ∈ g.divisors, f d) = ∑ d ∈ P.divisors, if d ∣ g then f d else 0 := by
+    have hfilter : P.divisors.filter (fun d => d ∣ g) = g.divisors := by
+      ext d
+      simp only [Finset.mem_filter, Nat.mem_divisors]
+      constructor
+      · intro hd
+        exact ⟨hd.2, ne_of_gt (hH.trans_le (hs g hg).1)⟩
+      · intro hd
+        exact ⟨⟨hd.1.trans (hs g hg).2.2, hP.ne_zero⟩, hd.1⟩
+    rw [← Finset.sum_filter, hfilter]
+  have hnumerator :
+      (∑ g ∈ s, ∑ d ∈ g.divisors, f d) ≤
+        (M : ℝ) * ∏ p ∈ P.primeFactors, (1 + f p / (p : ℝ)) := by
+    calc
+      _ = ∑ g ∈ s, ∑ d ∈ P.divisors, if d ∣ g then f d else 0 :=
+        Finset.sum_congr rfl hdiv
+      _ = ∑ d ∈ P.divisors, ((s.filter fun g => d ∣ g).card : ℝ) * f d := by
+        rw [Finset.sum_comm]
+        apply Finset.sum_congr rfl
+        intro d _
+        rw [← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul]
+      _ ≤ ∑ d ∈ P.divisors, (M : ℝ) * (f d / (d : ℝ)) := by
+        apply Finset.sum_le_sum
+        intro d _
+        have hcard : (s.filter fun g => d ∣ g).card ≤ M / d := by
+          rw [← Nat.card_multiples' M d]
+          apply Finset.card_le_card
+          intro g hg
+          obtain ⟨hgs, hdg⟩ := Finset.mem_filter.mp hg
+          exact Finset.mem_filter.mpr
+            ⟨Finset.mem_range.mpr (Nat.lt_succ_of_le (hs g hgs).2.1),
+              ne_of_gt (hH.trans_le (hs g hgs).1), hdg⟩
+        have hcast : ((s.filter fun g => d ∣ g).card : ℝ) ≤ (M : ℝ) / (d : ℝ) :=
+          (Nat.cast_le.mpr hcard).trans Nat.cast_div_le
+        calc
+          _ ≤ ((M : ℝ) / (d : ℝ)) * f d := mul_le_mul_of_nonneg_right hcast (hpos d)
+          _ = _ := by ring
+      _ = _ := by rw [← Finset.mul_sum, heuler]
+  have hHreal : 0 < (H : ℝ) := by exact_mod_cast hH
+  calc
+    _ = ∑ g ∈ s, (∑ d ∈ g.divisors, f d) / (g : ℝ) := by
+      apply Finset.sum_congr rfl
+      intro g hg
+      rw [hf.prodPrimeFactors_one_add_of_squarefree
+        (Squarefree.squarefree_of_dvd (hs g hg).2.2 hP)]
+    _ ≤ ∑ g ∈ s, (∑ d ∈ g.divisors, f d) / (H : ℝ) := by
+      apply Finset.sum_le_sum
+      intro g hg
+      exact div_le_div_of_nonneg_left (Finset.sum_nonneg fun d _ => hpos d) hHreal
+        (by exact_mod_cast (hs g hg).1)
+    _ = (∑ g ∈ s, ∑ d ∈ g.divisors, f d) / (H : ℝ) := by simp only [div_eq_mul_inv, Finset.sum_mul]
+    _ ≤ ((M : ℝ) * ∏ p ∈ P.primeFactors, (1 + f p / (p : ℝ))) / (H : ℝ) :=
+      div_le_div_of_nonneg_right hnumerator hHreal.le
+    _ = _ := by ring
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
 Reconstruction: three rightward receiver offsets with gaps of at least H
 admit alternating weights reproducing the first three moments of the source.
 The common upper bound on the weights allows averaging disjoint copies. -/
