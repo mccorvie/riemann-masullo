@@ -27036,6 +27036,66 @@ theorem primeWindow_exists_balancedFactorSplit
   exact (not_lt_of_ge hsize) hs
 
 /-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: a finite signed sum with positive logarithmic
+denominators can be replaced by its truncated Laplace integral.
+A common lower bound on the denominators gives an exponential
+error weighted by the absolute coefficients. -/
+theorem primeWindow_truncatedLaplaceSum_error
+    {ι : Type*} (s : Finset ι) (a lag : ι → ℝ) {t δ κ : ℝ}
+    (hδ : 0 < δ) (hκ : 0 ≤ κ) (hgap : ∀ i ∈ s, δ ≤ t - lag i) :
+    |(∑ i ∈ s, a i / (t - lag i)) -
+      ∫ u in 0..κ, Real.exp (-t * u) * ∑ i ∈ s, a i * Real.exp (lag i * u)| ≤
+      (Real.exp (-κ * δ) / δ) * ∑ i ∈ s, |a i| := by
+  let d (i : ι) := t - lag i
+  have hd (i) (hi : i ∈ s) : 0 < d i := hδ.trans_le (hgap i hi)
+  have hscalar {b : ℝ} (hb : 0 < b) :
+      (∫ u in 0..κ, Real.exp (-b * u)) = (1 - Real.exp (-b * κ)) / b := by
+    rw [intervalIntegral.integral_comp_mul_left _ (neg_ne_zero.mpr hb.ne'),
+      integral_exp, mul_zero, Real.exp_zero, smul_eq_mul]
+    field_simp
+    ring
+  have hint :
+      (∫ u in 0..κ, Real.exp (-t * u) * ∑ i ∈ s, a i * Real.exp (lag i * u)) =
+        ∑ i ∈ s, a i * ((1 - Real.exp (-d i * κ)) / d i) := by
+    calc
+      _ = ∫ u in 0..κ, ∑ i ∈ s, a i * Real.exp (-d i * u) := by
+        congr 1
+        funext u
+        rw [Finset.mul_sum]
+        refine Finset.sum_congr rfl fun i _ => ?_
+        rw [← mul_assoc, mul_comm (Real.exp (-t * u)) (a i), mul_assoc, ← Real.exp_add]
+        congr 2
+        dsimp [d]
+        ring
+      _ = ∑ i ∈ s, ∫ u in 0..κ, a i * Real.exp (-d i * u) :=
+        intervalIntegral.integral_finsetSum (fun i _ => by
+          apply Continuous.intervalIntegrable
+          fun_prop)
+      _ = _ := by
+        refine Finset.sum_congr rfl fun i hi => ?_
+        rw [intervalIntegral.integral_const_mul, hscalar (hd i hi)]
+  change |(∑ i ∈ s, a i / d i) -
+    ∫ u in 0..κ, Real.exp (-t * u) * ∑ i ∈ s, a i * Real.exp (lag i * u)| ≤ _
+  rw [hint, ← Finset.sum_sub_distrib]
+  calc
+    _ ≤ ∑ i ∈ s, |a i / d i - a i * ((1 - Real.exp (-d i * κ)) / d i)| :=
+      Finset.abs_sum_le_sum_abs _ _
+    _ ≤ ∑ i ∈ s, (Real.exp (-κ * δ) / δ) * |a i| := by
+      apply Finset.sum_le_sum
+      intro i hi
+      have harg : -d i * κ ≤ -κ * δ := by
+        have hmul := mul_le_mul_of_nonneg_left (hgap i hi) hκ
+        change κ * δ ≤ κ * d i at hmul
+        linarith
+      rw [show a i / d i - a i * ((1 - Real.exp (-d i * κ)) / d i) =
+        (Real.exp (-d i * κ) / d i) * a i by ring,
+        abs_mul, abs_of_nonneg (div_nonneg (Real.exp_nonneg _) (hd i hi).le)]
+      refine mul_le_mul_of_nonneg_right ?_ (abs_nonneg _)
+      exact (div_le_div_of_nonneg_right (Real.exp_le_exp.mpr harg) (hd i hi).le).trans
+        (div_le_div_of_nonneg_left (Real.exp_nonneg _) hδ (hgap i hi))
+    _ = _ := (Finset.mul_sum _ _ _).symm
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
 Reconstruction: expand the nonnegative gcd weights over squarefree
 divisors. Counting the multiples of each divisor pays its reciprocal,
 giving an Euler product bound for the sum over a gcd interval. -/
