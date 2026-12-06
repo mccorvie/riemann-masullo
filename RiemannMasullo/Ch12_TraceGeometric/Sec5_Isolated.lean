@@ -17,6 +17,7 @@ import Mathlib.Analysis.InnerProductSpace.NormDet
 import Mathlib.Analysis.InnerProductSpace.Positive
 import Mathlib.Analysis.InnerProductSpace.Projection.Reflection
 import Mathlib.Analysis.InnerProductSpace.Trace
+import Mathlib.Analysis.Matrix.PosDef
 import Mathlib.Analysis.Normed.Group.Tannery
 import Mathlib.Analysis.Normed.Operator.Extend
 import Mathlib.Analysis.Normed.Module.Connected
@@ -29,6 +30,7 @@ import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
 import Mathlib.Data.Finset.NatDivisors
 import Mathlib.Geometry.Manifold.PartitionOfUnity
+import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
 import Mathlib.MeasureTheory.Constructions.UnitInterval
 import Mathlib.MeasureTheory.Function.ContinuousMapDense
 public import Mathlib.MeasureTheory.Function.LpSeminorm.SMul
@@ -27168,6 +27170,137 @@ theorem primeWindow_logCofactorFold_eq_completedPair_sub_tail
     rw [mul_comm (μ : ArithmeticFunction ℝ) V, mul_assoc, moebius_mul_log_eq_vonMangoldt]
   rw [hfull]
   rfl
+
+section ApertureGram
+
+open Matrix
+open scoped ComplexOrder
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: the change of the inverse aperture Gram dominates the
+collar energy between two Grams. The difference is a positive congruence
+through the inverse of the smaller Gram. -/
+theorem apertureGram_collarEnergy_le_inverseChange
+    {ι : Type*} [Fintype ι] [DecidableEq ι] {A D : Matrix ι ι ℂ}
+    (hA : A.PosDef) (hsmall : (A - D).PosDef) :
+    ((A - D)⁻¹ - A⁻¹ - A⁻¹ * D * A⁻¹).PosSemidef := by
+  have hA_det := (Matrix.isUnit_iff_isUnit_det A).mp hA.isUnit
+  have hsmall_det := (Matrix.isUnit_iff_isUnit_det (A - D)).mp hsmall.isUnit
+  have hleft : A⁻¹ * D * (A - D)⁻¹ = (A - D)⁻¹ - A⁻¹ := by
+    calc
+      _ = A⁻¹ * A * (A - D)⁻¹ - A⁻¹ * ((A - D) * (A - D)⁻¹) := by
+        rw [← mul_assoc A⁻¹ (A - D) (A - D)⁻¹, mul_sub, sub_mul]
+        abel
+      _ = _ := by
+        rw [Matrix.nonsing_inv_mul _ hA_det, Matrix.mul_nonsing_inv _ hsmall_det, one_mul, mul_one]
+  have hright : (A - D)⁻¹ * D * A⁻¹ = (A - D)⁻¹ - A⁻¹ := by
+    calc
+      _ = (A - D)⁻¹ * (A * A⁻¹) - (A - D)⁻¹ * (A - D) * A⁻¹ := by
+        rw [← mul_assoc (A - D)⁻¹ A A⁻¹, mul_sub, sub_mul]
+        abel
+      _ = _ := by
+        rw [Matrix.mul_nonsing_inv _ hA_det, Matrix.nonsing_inv_mul _ hsmall_det, mul_one, one_mul]
+  have hD : D.IsHermitian := by
+    simpa only [sub_sub_cancel] using hA.1.sub hsmall.1
+  have hidentity :
+      (A - D)⁻¹ - A⁻¹ - A⁻¹ * D * A⁻¹ = (D * A⁻¹)ᴴ * (A - D)⁻¹ * (D * A⁻¹) := by
+    rw [Matrix.conjTranspose_mul, hD, hA.inv.1]
+    calc
+      _ = (A⁻¹ * D * (A - D)⁻¹) - (A⁻¹ * D) * A⁻¹ := by rw [hleft]
+      _ = (A⁻¹ * D) * ((A - D)⁻¹ - A⁻¹) := by rw [mul_sub]
+      _ = _ := by rw [← hright]; simp only [mul_assoc]
+  rw [hidentity]
+  exact hsmall.inv.posSemidef.conjTranspose_mul_mul_same (D * A⁻¹)
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: the average collar energy is controlled by the two aperture
+end strips. The same comparison applies to a sum of energies from several
+widths, with the sum of the corresponding observed inverse Gram profiles. -/
+theorem apertureGram_integral_collarEnergy_le
+    {F E : ℝ → ℝ} {a b d L ε : ℝ} (hF : Continuous F) (hE : Continuous E)
+    (hab : a ≤ b) (hd : 0 ≤ d)
+    (henergy : ∀ x ∈ Icc a b, E x ≤ F (x - d) - F x)
+    (hwindow : ∀ x ∈ Icc (a - d) b, |F x - L| ≤ ε) :
+    (∫ x in a..b, E x) ≤ 2 * d * ε := by
+  let f (x : ℝ) := F x - L
+  have hf : Continuous f := hF.sub continuous_const
+  have hmono :
+      (∫ x in a..b, E x) ≤ ∫ x in a..b, f (x - d) - f x := by
+    apply intervalIntegral.integral_mono_on hab (hE.intervalIntegrable a b)
+      (((hf.comp (continuous_id.sub continuous_const)).sub hf).intervalIntegrable a b)
+    intro x hx
+    change E x ≤ f (x - d) - f x
+    have he := henergy x hx
+    dsimp only [f]
+    linarith
+  have hboundary :
+      (∫ x in a..b, f (x - d) - f x) =
+        (∫ x in (a - d)..a, f x) - ∫ x in (b - d)..b, f x := by
+    have hs : IntervalIntegrable (fun x : ℝ => f (x - d)) volume a b :=
+      (hf.comp (continuous_id.sub continuous_const)).intervalIntegrable a b
+    rw [intervalIntegral.integral_sub hs (hf.intervalIntegrable a b),
+      intervalIntegral.integral_comp_sub_right]
+    have hinterval (x y : ℝ) : IntervalIntegrable f volume x y :=
+      hf.intervalIntegrable x y
+    have h₁ := intervalIntegral.integral_add_adjacent_intervals
+      (hinterval (a - d) (b - d)) (hinterval (b - d) b)
+    have h₂ := intervalIntegral.integral_add_adjacent_intervals
+      (hinterval (a - d) a) (hinterval a b)
+    linarith
+  have hbound (x y : ℝ) (hx : a - d ≤ x) (hxy : x ≤ y) (hy : y ≤ b) :
+      |∫ t in x..y, f t| ≤ (y - x) * ε := by
+    calc
+      _ ≤ ∫ t in x..y, |f t| := intervalIntegral.abs_integral_le_integral_abs hxy
+      _ ≤ ∫ _ in x..y, ε := by
+        apply intervalIntegral.integral_mono_on hxy (hf.abs.intervalIntegrable x y)
+          (continuous_const.intervalIntegrable x y)
+        intro t ht
+        exact hwindow t ⟨hx.trans ht.1, ht.2.trans hy⟩
+      _ = _ := by rw [intervalIntegral.integral_const, smul_eq_mul]
+  have ha := hbound (a - d) a le_rfl (by linarith) hab
+  have hb := hbound (b - d) b (by linarith) (by linarith) le_rfl
+  rw [hboundary] at hmono
+  have h1 := (abs_le.mp ha).2
+  have h2 := (abs_le.mp hb).1
+  nlinarith
+
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: finitely many collar energies admit a common aperture at
+which their sum is bounded by the average of their two end strips. -/
+theorem apertureGram_exists_commonAperture
+    {ι : Type*} (s : Finset ι) {F E : ι → ℝ → ℝ} {L ε : ι → ℝ} {a b d : ℝ}
+    (hF : ∀ i ∈ s, Continuous (F i)) (hE : ∀ i ∈ s, Continuous (E i))
+    (hab : a < b) (hd : 0 ≤ d)
+    (henergy : ∀ i ∈ s, ∀ x ∈ Icc a b, E i x ≤ F i (x - d) - F i x)
+    (hwindow : ∀ i ∈ s, ∀ x ∈ Icc (a - d) b, |F i x - L i| ≤ ε i) :
+    ∃ x ∈ Icc a b, (∑ i ∈ s, E i x) ≤ 2 * d * (∑ i ∈ s, ε i) / (b - a) := by
+  let e (x : ℝ) := ∑ i ∈ s, E i x
+  let f (x : ℝ) := ∑ i ∈ s, F i x
+  have he : Continuous e := continuous_finsetSum _ hE
+  have hf : Continuous f := continuous_finsetSum _ hF
+  have hint : (∫ x in a..b, e x) ≤ 2 * d * (∑ i ∈ s, ε i) := by
+    refine apertureGram_integral_collarEnergy_le hf he hab.le hd (L := ∑ i ∈ s, L i) ?_ ?_
+    · intro x hx
+      dsimp only [e, f]
+      rw [← Finset.sum_sub_distrib]
+      exact Finset.sum_le_sum fun i hi => henergy i hi x hx
+    · intro x hx
+      dsimp only [f]
+      rw [← Finset.sum_sub_distrib]
+      exact (Finset.abs_sum_le_sum_abs _ s).trans
+        (Finset.sum_le_sum fun i hi => hwindow i hi x hx)
+  obtain ⟨x, hx, hmin⟩ := isCompact_Icc.exists_isMinOn (nonempty_Icc.mpr hab.le) he.continuousOn
+  refine ⟨x, hx, (le_div_iff₀ (sub_pos.mpr hab)).2 ?_⟩
+  change e x * (b - a) ≤ _
+  have hconst : IntervalIntegrable (fun _ : ℝ => e x) volume a b :=
+    continuous_const.intervalIntegrable a b
+  have havg := intervalIntegral.integral_mono_on hab.le hconst
+    (he.intervalIntegrable a b) (fun t ht => hmin ht)
+  rw [intervalIntegral.integral_const, smul_eq_mul, mul_comm] at havg
+  exact havg.trans hint
+
+end ApertureGram
 
 end
 
