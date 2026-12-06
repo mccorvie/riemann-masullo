@@ -26388,6 +26388,225 @@ theorem traceFormula_exteriorZeros_of_iteratedPrimeWindowDifference_negIntegral
   exact isEmpty_primeWindowRightSite_of_iteratedNegIntegral χ.val hψ
     (hasPrimeIdealWindowExpansion τ hτ χ.val χ.property hψ) hd k (hbound χ)
 
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: on a balanced cell whose off-diagonal pairs are all retained,
+a negative rank-one approximation bounds the signed window by its error and the
+omitted diagonal terms. The omitted-diagonal cost is zero for the full cell. -/
+private theorem primeWindowBalancedCell_upper_of_negativeRankOne
+    {ι : Type*} (S : Finset ι) (admit : ι → ι → Prop) [DecidableRel admit]
+    (w v : ι → ℝ) (K : ι → ι → ℝ) {δ : ℝ} (hδ : 0 ≤ δ)
+    (hpair : ∀ a ∈ S, ∀ b ∈ S, a ≠ b → admit a b)
+    (hk : ∀ a ∈ S, ∀ b ∈ S, |K a b + v a * v b| ≤ δ) :
+    (∑ a ∈ S, ∑ b ∈ S, if admit a b then w a * w b * K a b else 0) ≤
+      (∑ a ∈ S, if admit a a then 0 else (w a * v a) ^ 2) +
+        δ * (∑ a ∈ S, |w a|) ^ 2 := by
+  classical
+  let z (a : ι) := w a * v a
+  let d (a : ι) := if admit a a then 0 else (z a) ^ 2
+  have hrow (a : ι) (ha : a ∈ S) (b : ι) (hb : b ∈ S) :
+      (if admit a b then w a * w b * K a b else 0) ≤
+        -(z a * z b) + (if a = b then d a else 0) + δ * (|w a| * |w b|) := by
+    by_cases hab : admit a b
+    · have hdiag : (if a = b then d a else 0) = 0 := by
+        split
+        · next he => subst b; simp [d, hab]
+        · rfl
+      rw [ite_eq_left hab, hdiag, add_zero]
+      have he : w a * w b * (K a b + v a * v b) ≤ δ * (|w a| * |w b|) :=
+        calc
+          _ ≤ |w a * w b * (K a b + v a * v b)| := le_abs_self _
+          _ = (|w a| * |w b|) * |K a b + v a * v b| := by rw [abs_mul, abs_mul]
+          _ ≤ (|w a| * |w b|) * δ :=
+            mul_le_mul_of_nonneg_left (hk a ha b hb)
+              (mul_nonneg (abs_nonneg _) (abs_nonneg _))
+          _ = _ := mul_comm _ _
+      dsimp [z]
+      linarith only [he]
+    · have he : a = b := by
+        by_contra hne
+        exact hab (hpair a ha b hb hne)
+      subst b
+      simp only [ite_eq_right hab, ite_true, d, pow_two, neg_add_cancel, zero_add]
+      exact mul_nonneg hδ (mul_nonneg (abs_nonneg _) (abs_nonneg _))
+  calc
+    _ ≤ ∑ a ∈ S, ∑ b ∈ S, (-(z a * z b) + (if a = b then d a else 0) +
+          δ * (|w a| * |w b|)) :=
+      Finset.sum_le_sum fun a ha ↦ Finset.sum_le_sum fun b hb ↦ hrow a ha b hb
+    _ = -(∑ a ∈ S, z a) ^ 2 + (∑ a ∈ S, d a) + δ * (∑ a ∈ S, |w a|) ^ 2 := by
+      simp only [Finset.sum_add_distrib, Finset.sum_neg_distrib, ← Finset.mul_sum,
+        ← Finset.sum_mul, pow_two]
+      congr 2
+      exact Finset.sum_congr rfl fun a ha ↦ by simp [Finset.sum_ite_eq, ha]
+    _ ≤ _ := by dsimp only [d, z]; linarith [sq_nonneg (∑ a ∈ S, w a * v a)]
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: a short cell of rough rational norms retains every distinct
+pair under the coprimality restriction. Its negative rank-one bound pays only
+the diagonal and the approximation error. -/
+theorem primeWindowCoprimeCell_upper_of_negativeRankOne
+    (S : Finset ℕ) (l H : ℕ) (w v : ℕ → ℝ) (K : ℕ → ℕ → ℝ) {δ : ℝ} (hδ : 0 ≤ δ)
+    (hcell : ∀ a ∈ S, l ≤ a ∧ a < l + H)
+    (hrough : ∀ a ∈ S, ∀ p : ℕ, Nat.Prime p → p ∣ a → H < p)
+    (hk : ∀ a ∈ S, ∀ b ∈ S, |K a b + v a * v b| ≤ δ) :
+    (∑ a ∈ S, ∑ b ∈ S, if a.Coprime b then w a * w b * K a b else 0) ≤
+      (∑ a ∈ S, (w a * v a) ^ 2) + δ * (∑ a ∈ S, |w a|) ^ 2 := by
+  have hpair (a : ℕ) (ha : a ∈ S) (b : ℕ) (hb : b ∈ S) (hne : a ≠ b) :
+      a.Coprime b := by
+    by_contra hc
+    obtain ⟨p, hp, hpa, hpb⟩ := Nat.Prime.not_coprime_iff_dvd.mp hc
+    have hpH := hrough a ha p hp hpa
+    obtain ⟨ha₁, ha₂⟩ := hcell a ha
+    obtain ⟨hb₁, hb₂⟩ := hcell b hb
+    rcases lt_or_gt_of_ne hne with hab | hba
+    · have h := Nat.le_of_dvd (show 0 < b - a by omega) (Nat.dvd_sub hpb hpa)
+      omega
+    · have h := Nat.le_of_dvd (show 0 < a - b by omega) (Nat.dvd_sub hpa hpb)
+      omega
+  refine (primeWindowBalancedCell_upper_of_negativeRankOne S Nat.Coprime w v K
+    hδ hpair hk).trans (add_le_add_left ?_ _)
+  exact Finset.sum_le_sum fun a _ ↦ by split <;> simp [sq_nonneg]
+
+private theorem card_tent_intervals (B H a b : ℕ) (ha : a ≤ B) (hb : b ≤ B) :
+    ((Finset.Icc (-(H : ℤ)) (B : ℤ)).filter
+      (fun j ↦ j ≤ (a : ℤ) ∧ (a : ℤ) < j + H ∧ j ≤ (b : ℤ) ∧ (b : ℤ) < j + H)).card =
+      H - (max a b - min a b) := by
+  have hfilter :
+      (Finset.Icc (-(H : ℤ)) (B : ℤ)).filter
+        (fun j ↦ j ≤ (a : ℤ) ∧ (a : ℤ) < j + H ∧ j ≤ (b : ℤ) ∧ (b : ℤ) < j + H) =
+        Finset.Icc ((max a b : ℕ) - (H : ℤ) + 1) ((min a b : ℕ) : ℤ) := by
+    ext j
+    simp only [Finset.mem_filter, Finset.mem_Icc]
+    omega
+  rw [hfilter, Int.card_Icc]
+  omega
+
+private theorem primeWindow_tent_quadratic_nonneg (J : Finset ℕ) (B H : ℕ)
+    (hJ : ∀ a ∈ J, a ≤ B) (z : ℕ → ℝ) :
+    0 ≤ ∑ a ∈ J, ∑ b ∈ J, ((H - (max a b - min a b) : ℕ) : ℝ) * (z a * z b) := by
+  let S := Finset.Icc (-(H : ℤ)) (B : ℤ)
+  let f (j : ℤ) (a : ℕ) : ℝ := if j ≤ (a : ℤ) ∧ (a : ℤ) < j + H then z a else 0
+  have hpair (a : ℕ) (ha : a ∈ J) (b : ℕ) (hb : b ∈ J) :
+      ((H - (max a b - min a b) : ℕ) : ℝ) * (z a * z b) =
+        ∑ j ∈ S, f j a * f j b := by
+    calc
+      _ = ∑ j ∈ S.filter (fun j ↦ j ≤ (a : ℤ) ∧ (a : ℤ) < j + H ∧
+          j ≤ (b : ℤ) ∧ (b : ℤ) < j + H), z a * z b := by
+        rw [Finset.sum_const, nsmul_eq_mul, show
+          (S.filter (fun j ↦ j ≤ (a : ℤ) ∧ (a : ℤ) < j + H ∧
+            j ≤ (b : ℤ) ∧ (b : ℤ) < j + H)).card = H - (max a b - min a b)
+          from card_tent_intervals B H a b (hJ a ha) (hJ b hb)]
+      _ = _ := by
+        rw [Finset.sum_filter]
+        apply Finset.sum_congr rfl
+        intro j hj
+        by_cases hj₁ : j ≤ (a : ℤ) ∧ (a : ℤ) < j + H <;>
+          by_cases hj₂ : j ≤ (b : ℤ) ∧ (b : ℤ) < j + H <;> simp [f, hj₁, hj₂]
+  have hsum : (∑ a ∈ J, ∑ b ∈ J, ((H - (max a b - min a b) : ℕ) : ℝ) * (z a * z b)) =
+      ∑ j ∈ S, (∑ a ∈ J, f j a) ^ 2 := by
+    calc
+      _ = ∑ a ∈ J, ∑ b ∈ J, ∑ j ∈ S, f j a * f j b :=
+        Finset.sum_congr rfl fun a ha ↦ Finset.sum_congr rfl fun b hb ↦ hpair a ha b hb
+      _ = ∑ a ∈ J, ∑ j ∈ S, ∑ b ∈ J, f j a * f j b :=
+        Finset.sum_congr rfl fun a _ ↦ Finset.sum_comm
+      _ = ∑ j ∈ S, ∑ a ∈ J, ∑ b ∈ J, f j a * f j b := Finset.sum_comm
+      _ = _ := by simp only [← Finset.mul_sum, ← Finset.sum_mul, pow_two]
+  rw [hsum]
+  exact Finset.sum_nonneg fun j _ ↦ sq_nonneg _
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: additive diagonal weights count common intervals of length H.
+In the unrestricted balanced square, the negative rank-one part contributes
+a nonpositive sum and the remaining upper bound is the weighted error. The
+weights here are the tent weights before division by H. -/
+private theorem primeWindowTentWeighted_upper_of_negativeRankOne
+    (J : Finset ℕ) (B H : ℕ) (hJ : ∀ a ∈ J, a ≤ B)
+    (w v : ℕ → ℝ) (K e : ℕ → ℕ → ℝ)
+    (hk : ∀ a ∈ J, ∀ b ∈ J, |K a b + v a * v b| ≤ e a b) :
+    (∑ a ∈ J, ∑ b ∈ J, ((H - (max a b - min a b) : ℕ) : ℝ) * (w a * w b * K a b)) ≤
+      ∑ a ∈ J, ∑ b ∈ J, ((H - (max a b - min a b) : ℕ) : ℝ) * (|w a| * |w b| * e a b) := by
+  let z (a : ℕ) := w a * v a
+  let weight (a b : ℕ) : ℝ := ((H - (max a b - min a b) : ℕ) : ℝ)
+  have hquad := primeWindow_tent_quadratic_nonneg J B H hJ z
+  calc
+    _ ≤ ∑ a ∈ J, ∑ b ∈ J, (-(weight a b * (z a * z b)) +
+        weight a b * (|w a| * |w b| * e a b)) := by
+      apply Finset.sum_le_sum
+      intro a ha
+      apply Finset.sum_le_sum
+      intro b hb
+      have hw : 0 ≤ weight a b := Nat.cast_nonneg _
+      have he : w a * w b * (K a b + v a * v b) ≤ |w a| * |w b| * e a b := by
+        calc
+          _ ≤ |w a * w b * (K a b + v a * v b)| := le_abs_self _
+          _ = (|w a| * |w b|) * |K a b + v a * v b| := by rw [abs_mul, abs_mul]
+          _ ≤ _ := mul_le_mul_of_nonneg_left (hk a ha b hb)
+            (mul_nonneg (abs_nonneg _) (abs_nonneg _))
+      have hh := mul_le_mul_of_nonneg_left he hw
+      change weight a b * (w a * w b * K a b) ≤ _
+      dsimp only [z]
+      linarith only [hh]
+    _ ≤ _ := by
+      simp only [Finset.sum_add_distrib, Finset.sum_neg_distrib]
+      exact add_le_of_nonpos_left (neg_nonpos.mpr hquad)
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: for bounded rational weights and a quadratic kernel error,
+only norms within distance H contribute. Dividing this bound by H gives
+the estimate for the normalized tent weights. -/
+theorem primeWindowTentWeighted_upper_of_quadraticError
+    (J : Finset ℕ) (B H : ℕ) (hJ : ∀ a ∈ J, a ≤ B)
+    (w v : ℕ → ℝ) (K : ℕ → ℕ → ℝ) {C : ℝ} (hC : 0 ≤ C)
+    (hw : ∀ a ∈ J, |w a| ≤ 1)
+    (hk : ∀ a ∈ J, ∀ b ∈ J, |K a b + v a * v b| ≤ C * ((max a b - min a b : ℕ) : ℝ) ^ 2) :
+    (∑ a ∈ J, ∑ b ∈ J, ((H - (max a b - min a b) : ℕ) : ℝ) * (w a * w b * K a b)) ≤
+      (J.card : ℝ) * (2 * (H : ℝ) + 1) * (C * (H : ℝ) ^ 3) := by
+  refine (primeWindowTentWeighted_upper_of_negativeRankOne J B H hJ w v K
+    (fun a b ↦ C * ((max a b - min a b : ℕ) : ℝ) ^ 2) hk).trans ?_
+  have hrow (a : ℕ) (ha : a ∈ J) :
+      (∑ b ∈ J, ((H - (max a b - min a b) : ℕ) : ℝ) *
+        (|w a| * |w b| * (C * ((max a b - min a b : ℕ) : ℝ) ^ 2))) ≤
+        (2 * (H : ℝ) + 1) * (C * (H : ℝ) ^ 3) := by
+    let S := J.filter fun b ↦ (max a b - min a b) < H
+    have hs : S ⊆ Finset.Icc (a - H) (a + H) := by
+      intro b hb
+      have hd : (max a b - min a b) < H := (Finset.mem_filter.mp hb).2
+      apply Finset.mem_Icc.mpr
+      omega
+    have hc : S.card ≤ 2 * H + 1 := (Finset.card_le_card hs).trans (by
+      rw [Nat.card_Icc]
+      omega)
+    calc
+      _ = ∑ b ∈ S, ((H - (max a b - min a b) : ℕ) : ℝ) *
+          (|w a| * |w b| * (C * ((max a b - min a b : ℕ) : ℝ) ^ 2)) := by
+        rw [Finset.sum_filter]
+        apply Finset.sum_congr rfl
+        intro b hb
+        by_cases hd : (max a b - min a b) < H
+        · simp [hd]
+        · simp [hd, Nat.sub_eq_zero_of_le (le_of_not_gt hd)]
+      _ ≤ ∑ _b ∈ S, C * (H : ℝ) ^ 3 := by
+        apply Finset.sum_le_sum
+        intro b hb
+        have hbJ : b ∈ J := (Finset.mem_filter.mp hb).1
+        have hd : ((max a b - min a b : ℕ) : ℝ) ≤ (H : ℝ) :=
+          Nat.cast_le.mpr (Finset.mem_filter.mp hb).2.le
+        have hd_sq := pow_le_pow_left₀ (Nat.cast_nonneg ((max a b - min a b))) hd 2
+        have hw_ab : |w a| * |w b| ≤ 1 := by
+          simpa using mul_le_mul (hw a ha) (hw b hbJ) (abs_nonneg (w b)) zero_le_one
+        have herror : |w a| * |w b| * (C * ((max a b - min a b : ℕ) : ℝ) ^ 2) ≤ C * (H : ℝ) ^ 2 := by
+          exact (mul_le_of_le_one_left (by positivity) hw_ab).trans
+            (mul_le_mul_of_nonneg_left hd_sq hC)
+        calc
+          _ ≤ (H : ℝ) * (C * (H : ℝ) ^ 2) :=
+            mul_le_mul (Nat.cast_le.mpr (Nat.sub_le H _)) herror (by positivity) (by positivity)
+          _ = _ := by ring
+      _ ≤ _ := by
+        simp only [Finset.sum_const, nsmul_eq_mul]
+        exact mul_le_mul_of_nonneg_right (by exact_mod_cast hc) (by positivity)
+  calc
+    _ ≤ ∑ _a ∈ J, (2 * (H : ℝ) + 1) * (C * (H : ℝ) ^ 3) := Finset.sum_le_sum hrow
+    _ = _ := by simp only [Finset.sum_const, nsmul_eq_mul]; ring
+
 end
 
 end RiemannMasullo.Isolated
