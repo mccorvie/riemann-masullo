@@ -7,6 +7,7 @@ import Mathlib.Analysis.Calculus.BumpFunction.Normed
 import Mathlib.Analysis.Calculus.ContDiff.Convolution
 import Mathlib.Analysis.Calculus.Deriv.Slope
 import Mathlib.Analysis.Calculus.ParametricIntegral
+import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.Complex.LocallyUniformLimit
 public import Mathlib.Analysis.Complex.Hadamard
 import Mathlib.Analysis.Distribution.SchwartzSpace.Fourier
@@ -53,6 +54,7 @@ import Mathlib.Topology.MetricSpace.Ultra.TotallySeparated
 import RiemannMasullo.AppA_AlgebraicNT.Sec2b
 import RiemannMasullo.AppA_AlgebraicNT.Sec3
 import RiemannMasullo.AppB_AnalyticNT.Sec4b
+import RiemannMasullo.AppB_AnalyticNT.Sec6
 import RiemannMasullo.AppC_LCTVS.Sec3a_DenseIntertwinerTrace
 import RiemannMasullo.AppC_LCTVS.Sec3a_part2
 import RiemannMasullo.AppC_LCTVS.Sec3b_HilbertSchmidtProduct
@@ -24728,6 +24730,879 @@ theorem traceFormula_exteriorZeros_of_primeIdealWindows
   have hr := completedHecke_re_le_half_of_primeIdealWindow χ hψ (hexp ⟨χ, hχ⟩)
     (hbound ⟨χ, hχ⟩) hz
   linarith
+
+open Classical
+
+local notation "U𝔽" => PontryaginDual C𝔽
+local notation "V𝔽" => HeightOneSpectrum (𝓞 F)
+
+private theorem idealVonMangoldt_nonneg_aux (I : Ideal (𝓞 F)) : 0 ≤ idealVonMangoldt I := by
+  unfold idealVonMangoldt
+  split_ifs
+  · exact Real.log_natCast_nonneg _
+  · exact le_rfl
+
+private theorem heckeIdealVonMangoldt_trivial_aux {I : Ideal (𝓞 F)} (hI : I ≠ ⊥) :
+    heckeIdealVonMangoldt (ideleClassNormTwist (1 : U𝔽) 0) I = (idealVonMangoldt I : ℂ) := by
+  classical
+  let χ := ideleClassNormTwist (1 : U𝔽) 0
+  have hone (g : IdeleClassGroup (𝓞 F) F) : χ g = 1 := by
+    change (1 : ℂ) * _ ^ (0 : ℂ) = 1
+    simp
+  have hres (w : HeightOneSpectrum (𝓞 F)) (x : w.adicCompletion F) (hx : x ≠ 0) :
+      χ.restrict w x = 1 := by
+    have hu : IsUnit x := isUnit_iff_ne_zero.mpr hx
+    rw [← hu.unit_spec, HeckeCharacter.restrict_apply]
+    simp [hone, hx]
+  have hun (w : HeightOneSpectrum (𝓞 F)) : χ.IsUnramifiedAt w :=
+    HeckeCharacter.isUnramifiedAt_iff.mpr fun x ↦ hres w _ (by simp)
+  have hloc (w : HeightOneSpectrum (𝓞 F)) : χ.localValue w = 1 := by
+    rw [HeckeCharacter.localValue]
+    apply hres
+    exact (Valued.v.exists_isUniformizer_of_isCyclic_of_nontrivial).choose_spec.ne_zero
+  change heckeIdealVonMangoldt χ I = _
+  rw [heckeIdealVonMangoldt, heckeIdealValue, ite_eq_right hI]
+  rw [finprod_eq_one_of_forall_eq_one (fun w ↦ by simp [hun w, hloc w]), one_mul]
+
+/-- The sum of log norms of any finite collection of prime ideals is bounded
+by the degree times Chebyshev's function at a common norm bound. -/
+private theorem sum_log_primeIdealNorm_le_chebyshev
+    (P : Finset (HeightOneSpectrum (𝓞 F))) {x : ℝ}
+    (hP : ∀ v ∈ P, (v.asIdeal.absNorm : ℝ) ≤ x) :
+    ∑ v ∈ P, Real.log (v.asIdeal.absNorm : ℝ) ≤ Module.finrank ℚ F * Chebyshev.psi x := by
+  classical
+  let S := P.image (fun v ↦ v.asIdeal)
+  have hφ : Set.InjOn (fun v : HeightOneSpectrum (𝓞 F) ↦ v.asIdeal) (↑P : Set _) :=
+    HeightOneSpectrum.asIdeal_injective.injOn
+  have hsum :
+      ∑ v ∈ P, Real.log (v.asIdeal.absNorm : ℝ) = ∑ I ∈ S, idealVonMangoldt I := by
+    rw [Finset.sum_image hφ]
+    exact Finset.sum_congr rfl fun v _ ↦ by simpa using
+      (idealVonMangoldt_prime_pow v (k := 1) (by decide)).symm
+  have hmem (I : Ideal (𝓞 F)) (hI : I ∈ S) : I ≠ ⊥ ∧ (I.absNorm : ℝ) ≤ x := by
+    obtain ⟨v, hv, rfl⟩ := Finset.mem_image.mp hI
+    exact ⟨v.ne_bot, hP v hv⟩
+  have hmaps (I : Ideal (𝓞 F)) (hI : I ∈ S) :
+      I.absNorm ∈ Finset.Icc 0 ⌊x⌋₊ :=
+    Finset.mem_Icc.mpr ⟨Nat.zero_le _, Nat.le_floor (hmem I hI).2⟩
+  rw [hsum, ← Finset.sum_fiberwise_of_maps_to hmaps idealVonMangoldt,
+    Chebyshev.psi_eq_sum_Icc, Finset.mul_sum]
+  apply Finset.sum_le_sum
+  intro n _
+  have hfin : {I : Ideal (𝓞 F) | I ≠ ⊥ ∧ I.absNorm = n}.Finite :=
+    (Ring.HasFiniteQuotients.finite_absNorm_eq (S := 𝓞 F) n).subset fun _ h ↦ h.2
+  let T := hfin.toFinset
+  have hcoef : heckeLogDerivCoefficient (ideleClassNormTwist (1 : U𝔽) 0) n =
+      (↑(∑ I ∈ T, idealVonMangoldt I) : ℂ) := by
+    unfold heckeLogDerivCoefficient
+    change ∑ᶠ I : ↥{I : Ideal (𝓞 F) | I ≠ ⊥ ∧ I.absNorm = n},
+      heckeIdealVonMangoldt (ideleClassNormTwist (1 : U𝔽) 0) I.val = _
+    rw [finsum_set_coe_eq_finsum_mem, finsum_mem_eq_finite_toFinset_sum _ hfin]
+    push_cast
+    exact Finset.sum_congr rfl fun I hI ↦
+      heckeIdealVonMangoldt_trivial_aux (hfin.mem_toFinset.mp hI).1
+  have hnorm := heckeLogDerivCoefficient_le_vonMangoldt (1 : U𝔽) n
+  rw [hcoef, Complex.norm_of_nonneg (Finset.sum_nonneg fun I _ ↦
+    idealVonMangoldt_nonneg_aux I)] at hnorm
+  refine le_trans (Finset.sum_le_sum_of_subset_of_nonneg ?_ fun I _ _ ↦
+    idealVonMangoldt_nonneg_aux I) hnorm
+  intro I hI
+  exact hfin.mem_toFinset.mpr ⟨(hmem I (Finset.mem_filter.mp hI).1).1,
+    (Finset.mem_filter.mp hI).2⟩
+
+/-- Log-weighted prime ideals below a logarithmic cutoff satisfy a uniform
+linear bound in the corresponding norm cutoff. -/
+private theorem sum_log_primeIdealNorm_le_mul_exp
+    (P : Finset (HeightOneSpectrum (𝓞 F))) (v : ℝ)
+    (hP : ∀ p ∈ P, Real.log (p.asIdeal.absNorm : ℝ) ≤ v) :
+    ∑ p ∈ P, Real.log (p.asIdeal.absNorm : ℝ) ≤
+      (Module.finrank ℚ F * (Real.log 4 + 4)) * Real.exp v := by
+  have hbound := sum_log_primeIdealNorm_le_chebyshev P fun p hp ↦ by
+    have hn : (0 : ℝ) < p.asIdeal.absNorm := by
+      exact_mod_cast Nat.pos_of_ne_zero (Ideal.absNorm_eq_zero_iff.not.mpr p.ne_bot)
+    exact (Real.log_le_iff_le_exp hn).mp (hP p hp)
+  calc
+    _ ≤ Module.finrank ℚ F * Chebyshev.psi (Real.exp v) := hbound
+    _ ≤ Module.finrank ℚ F * ((Real.log 4 + 4) * Real.exp v) := by
+      exact mul_le_mul_of_nonneg_left (Chebyshev.psi_le_const_mul_self (Real.exp_nonneg v))
+        (Nat.cast_nonneg _)
+    _ = _ := by rw [mul_assoc]
+
+/-- The higher-prime-power portion of the smooth short window is uniformly bounded. -/
+private theorem norm_forwardPrimePowerWindow_tail_le (χ : U𝔽) (φ : ℝ → ℝ)
+    (hφ : support φ ⊆ Icc 0 (69 / 100)) {M : ℝ} (hM : 0 ≤ M)
+    (hbound : ∀ x, ‖φ x‖ ≤ M) (u : ℝ) :
+    ‖∑' j : V𝔽 × ℕ, forwardPrimePowerWeight χ (j.1, j.2 + 1) *
+        (φ (u - forwardPrimePowerLog (j.1, j.2 + 1)) : ℂ)‖ ≤
+      M * (Module.finrank ℚ F * (Real.log 4 + 4)) * Real.exp ((69 / 100) / 2) := by
+  classical
+  let pLog (v : V𝔽) := Real.log (v.asIdeal.absNorm : ℝ)
+  let e (j : V𝔽 × ℕ) := (j.1, j.2 + 1)
+  let g (j : V𝔽 × ℕ) := forwardPrimePowerLog (e j)
+  have hlog (v : V𝔽) : Real.log 2 ≤ pLog v := by
+    apply Real.log_le_log (by norm_num)
+    exact_mod_cast (HeightOneSpectrum.one_lt_absNorm v)
+  have hlog0 (v : V𝔽) : 0 ≤ pLog v := (Real.log_nonneg (by norm_num)).trans (hlog v)
+  have hsmall : (69 / 100 : ℝ) < Real.log 2 := by
+    exact lt_trans (by norm_num) Real.log_two_gt_d9
+  have hge (j : V𝔽 × ℕ) : g j = ((j.2 : ℝ) + 2) * pLog j.1 := by
+    simp [g, e, forwardPrimePowerLog, pLog, Nat.cast_add, add_assoc]
+  have hfin : {j : V𝔽 × ℕ | u - g j ∈ Icc 0 (69 / 100)}.Finite := by
+    have he : Injective e := by
+      rintro ⟨v, k⟩ ⟨w, l⟩ h
+      change (v, k + 1) = (w, l + 1) at h
+      obtain ⟨hv, hk⟩ := Prod.mk.inj h
+      exact Prod.ext hv (Nat.succ.inj hk)
+    exact ((finite_forwardPrimePowerLog_le (F := F) u).preimage he.injOn).subset
+      (fun j hj ↦ sub_nonneg.mp hj.1)
+  let S := hfin.toFinset
+  have hS {j : V𝔽 × ℕ} (hj : j ∈ S) : u - g j ∈ Icc 0 (69 / 100) :=
+    hfin.mem_toFinset.mp hj
+  have hsep (p : V𝔽) {k l : ℕ} (hkl : k < l) (hk : (p, k) ∈ S) (hl : (p, l) ∈ S) :
+      False := by
+    have hcast : (k : ℝ) + 1 ≤ (l : ℝ) := by
+      exact_mod_cast (Nat.succ_le_iff.mpr hkl)
+    have hmul := mul_le_mul_of_nonneg_right hcast (hlog0 p)
+    have hk' := hS hk
+    have hl' := hS hl
+    rw [hge] at hk' hl'
+    linarith [hk'.2, hl'.1, hlog p]
+  have hinj : InjOn (Prod.fst : V𝔽 × ℕ → V𝔽) (S : Set (V𝔽 × ℕ)) := by
+    rintro ⟨p, k⟩ hp ⟨q, l⟩ hq hpq
+    change p = q at hpq
+    subst q
+    rcases lt_trichotomy k l with h | h | h
+    · exact (hsep p h hp hq).elim
+    · exact congrArg (Prod.mk p) h
+    · exact (hsep p h hq hp).elim
+  let P := S.image Prod.fst
+  have hP : ∀ v ∈ P, pLog v ≤ u / 2 := by
+    intro v hv
+    obtain ⟨j, hj, rfl⟩ := Finset.mem_image.mp hv
+    have hw := hS hj
+    rw [hge] at hw
+    have hk : (0 : ℝ) ≤ j.2 := Nat.cast_nonneg _
+    linarith [mul_nonneg hk (hlog0 j.1), hw.1]
+  let a (j : V𝔽 × ℕ) := forwardPrimePowerWeight χ (e j) * (φ (u - g j) : ℂ)
+  change ‖∑' j, a j‖ ≤ _
+  rw [tsum_eq_sum (s := S) fun j hj ↦ ?_]
+  swap
+  · have hzero : φ (u - g j) = 0 := by
+      by_contra hf
+      exact hj (hfin.mem_toFinset.mpr (hφ hf))
+    simp [a, hzero]
+  refine (norm_sum_le _ _).trans ?_
+  calc
+    _ ≤ ∑ v ∈ P, (M * Real.exp (((69 / 100) - u) / 2)) * pLog v := by
+      refine Finset.sum_le_sum_of_injOn Prod.fst hinj ?_ (fun j hj ↦ ?_)
+        (fun v _ _ ↦ mul_nonneg (mul_nonneg hM (Real.exp_nonneg _)) (hlog0 v))
+      · intro v hv
+        exact hv
+      have hnorm : ‖forwardPrimePowerWeight χ (e j)‖ ≤ pLog j.1 * Real.exp (-g j / 2) := by
+        unfold forwardPrimePowerWeight
+        split_ifs
+        · rw [norm_mul, norm_pow, norm_ideleClassNormTwist_zero_localValue, one_pow, mul_one]
+          exact Complex.norm_of_nonneg (mul_nonneg (hlog0 j.1) (Real.exp_nonneg _)) |>.le
+        · simpa only [norm_zero] using mul_nonneg (hlog0 j.1) (Real.exp_nonneg (-g j / 2))
+      have hexp : Real.exp (-g j / 2) ≤ Real.exp (((69 / 100) - u) / 2) := by
+        apply Real.exp_le_exp.mpr
+        linarith [(hS hj).2]
+      change ‖forwardPrimePowerWeight χ (e j) * (φ (u - g j) : ℂ)‖ ≤ _
+      rw [norm_mul, Complex.norm_real]
+      calc
+        _ ≤ (pLog j.1 * Real.exp (((69 / 100) - u) / 2)) * M :=
+          mul_le_mul (hnorm.trans (mul_le_mul_of_nonneg_left hexp (hlog0 j.1)))
+            (hbound _) (norm_nonneg _) (mul_nonneg (hlog0 j.1) (Real.exp_nonneg _))
+        _ = _ := by ring
+    _ ≤ (M * Real.exp (((69 / 100) - u) / 2)) *
+        ((Module.finrank ℚ F * (Real.log 4 + 4)) * Real.exp (u / 2)) := by
+      rw [← Finset.mul_sum]
+      exact mul_le_mul_of_nonneg_left (sum_log_primeIdealNorm_le_mul_exp P (u / 2) hP)
+        (mul_nonneg hM (Real.exp_nonneg _))
+    _ = _ := by
+      rw [show (M * Real.exp (((69 / 100) - u) / 2)) *
+          ((Module.finrank ℚ F * (Real.log 4 + 4)) * Real.exp (u / 2)) =
+          (M * (Module.finrank ℚ F * (Real.log 4 + 4))) *
+            (Real.exp (((69 / 100) - u) / 2) * Real.exp (u / 2)) by ring,
+          ← Real.exp_add]
+      congr 2
+      ring
+
+/-- Reversing a log profile and shifting it right multiplies the prime-window
+Laplace transform by the exponential translation factor. -/
+private theorem logMellin_primeWindow_reversed (φ : ℝ → ℝ) (d : ℝ) (z : ℂ) :
+    mellin (fun x ↦ (φ (d - Real.log x) : ℂ)) z =
+      Complex.exp (z * (d : ℂ)) * primeWindowLaplace φ z := by
+  let f (x : ℝ) := (φ (-x) : ℂ)
+  have hrev (x : ℝ) : (φ (d - Real.log x) : ℂ) = f (Real.log x - d) := by
+    dsimp [f]
+    rw [neg_sub]
+  simp only [hrev]
+  rw [logMellin_shift_mul_exp, logMellin_eq_integral_cexp, primeWindowLaplace]
+  congr 1
+  rw [← integral_neg_eq_self (fun x : ℝ ↦ Complex.exp (z * (x : ℂ)) * f x) volume]
+  refine integral_congr_ae (.of_forall fun x ↦ ?_)
+  simp [f, Complex.ofReal_neg, mul_neg, mul_comm]
+
+/-- The reversed smooth prime-window test is a compact Schwartz profile away
+from the origin, as required by the shifted explicit formula. -/
+private theorem exists_primeWindowSchwartzProfile {φ : ℝ → ℝ}
+    (hsmooth : ContDiff ℝ (⊤ : ℕ∞) φ) (hsupport : support φ ⊆ Icc 0 (69 / 100)) :
+    ∃ (W : _root_.SchwartzMap ℝ ℂ) (M : ℝ), 0 ≤ M ∧ HasCompactSupport (W : ℝ → ℂ) ∧
+      (∀ x, W x = (φ (691 / 1000 - x) : ℂ)) ∧
+      (∀ x ≤ (1 / 2000 : ℝ), W x = 0) ∧ (∀ x, ‖W x‖ ≤ M) := by
+  let W₀ (x : ℝ) := (φ (691 / 1000 - x) : ℂ)
+  have hW₀ {x : ℝ} (hx : x ∉ Icc (1 / 1000 : ℝ) (691 / 1000)) : W₀ x = 0 := by
+    by_contra hne
+    have hh : φ (691 / 1000 - x) ≠ 0 := by
+      intro h
+      simp [W₀, h] at hne
+    have hx' := hsupport hh
+    exact hx ⟨by linarith [hx'.2], by linarith [hx'.1]⟩
+  have hWc : HasCompactSupport W₀ :=
+    HasCompactSupport.intro (isCompact_Icc (a := (1 / 1000 : ℝ)) (b := 691 / 1000))
+      (fun _ hx ↦ hW₀ hx)
+  have hWs : ContDiff ℝ (⊤ : ℕ∞) W₀ :=
+    Complex.ofRealCLM.contDiff.comp (hsmooth.comp (contDiff_const.sub contDiff_id))
+  let W := hWc.toSchwartzMap hWs
+  have hc : IsCompact (Icc (1 / 1000 : ℝ) (691 / 1000)) := isCompact_Icc
+  obtain ⟨M, hM⟩ := hc.exists_bound_of_continuousOn hWs.continuous.continuousOn
+  refine ⟨W, max M 0, le_max_right _ _, hWc, fun _ ↦ rfl, ?_, ?_⟩
+  · intro x hx
+    exact hW₀ (fun h ↦ by linarith [h.1])
+  · intro x
+    by_cases hx : x ∈ Icc (1 / 1000 : ℝ) (691 / 1000)
+    · exact (hM x hx).trans (le_max_left _ _)
+    · change ‖W₀ x‖ ≤ max M 0
+      rw [hW₀ hx, norm_zero]
+      exact le_max_right _ _
+
+/-- The positive principal moment is the translated Laplace sample. -/
+private theorem primeWindowContinuum_eq (φ : ℝ → ℝ) (u : ℝ) :
+    (∫ t : ℝ, Real.exp (t / 2) * φ (u - t)) =
+      Real.exp (u / 2) * (primeWindowLaplace φ (1 / 2)).re := by
+  have he (t : ℝ) :
+      Complex.exp (-(1 / 2 : ℂ) * (t : ℂ)) = (Real.exp (-t / 2) : ℂ) := by
+    rw [Complex.ofReal_exp]
+    congr 1
+    push_cast
+    ring
+  have hLap : (primeWindowLaplace φ (1 / 2)).re =
+      ∫ t : ℝ, φ t * Real.exp (-t / 2) := by
+    simp only [primeWindowLaplace, he, ← Complex.ofReal_mul, integral_complex_ofReal,
+      Complex.ofReal_re]
+  let f (t : ℝ) := Real.exp (t / 2) * φ (u - t)
+  calc
+    (∫ t : ℝ, f t) = ∫ t : ℝ, f (t + u) :=
+      (integral_add_right_eq_self (μ := volume) f u).symm
+    _ = ∫ t : ℝ, f (-t + u) :=
+      (integral_neg_eq_self (fun t : ℝ ↦ f (t + u)) volume).symm
+    _ = Real.exp (u / 2) * (primeWindowLaplace φ (1 / 2)).re := by
+      rw [hLap, ← integral_const_mul]
+      refine integral_congr_ae (.of_forall fun t ↦ ?_)
+      dsimp [f]
+      rw [show u - (-t + u) = t by ring,
+        show (-t + u) / 2 = u / 2 + -t / 2 by ring, Real.exp_add]
+      ring
+
+/-- Cutting the positive principal moment at the smallest prime norm costs a
+uniform bounded error. -/
+private theorem abs_primeWindowContinuum_sub_setIntegral_le
+    {φ : ℝ → ℝ} (hφ : Continuous φ) (hs : support φ ⊆ Icc 0 (69 / 100)) {M : ℝ}
+    (hM : ∀ x, ‖φ x‖ ≤ M) (u : ℝ) :
+    |Real.exp (u / 2) * (primeWindowLaplace φ (1 / 2)).re -
+      ∫ t in Ioi (Real.log 2), Real.exp (t / 2) * φ (u - t)| ≤
+      2 * M * Real.exp (Real.log 2 / 2) := by
+  let f (t : ℝ) := Real.exp (t / 2) * φ (u - t)
+  have hfcont : Continuous f := by
+    exact (Real.continuous_exp.comp (continuous_id.div_const 2)).mul
+      (hφ.comp (continuous_const.sub continuous_id))
+  have hfsupp : HasCompactSupport f := by
+    refine HasCompactSupport.intro (isCompact_Icc (a := u - 69 / 100) (b := u))
+      fun t ht ↦ ?_
+    have hzero : φ (u - t) = 0 := by
+      by_contra h
+      have hx := hs (mem_support.mpr h)
+      exact ht ⟨by linarith [hx.2], by linarith [hx.1]⟩
+    simp [f, hzero]
+  have hf : Integrable f := hfcont.integrable_of_hasCompactSupport hfsupp
+  have hsplit : (∫ t in Iic (Real.log 2), f t) + (∫ t in Ioi (Real.log 2), f t) =
+      ∫ t, f t := by
+    simpa only [compl_Iic] using integral_add_compl measurableSet_Iic hf
+  have hb : IntegrableOn (fun t : ℝ ↦ M * Real.exp ((1 / 2 : ℝ) * t)) (Iic (Real.log 2)) :=
+    (integrableOn_exp_mul_Iic (by norm_num : (0 : ℝ) < 1 / 2) (Real.log 2)).const_mul M
+  rw [← primeWindowContinuum_eq φ u]
+  change |(∫ t, f t) - ∫ t in Ioi (Real.log 2), f t| ≤ _
+  rw [← hsplit, add_sub_cancel_right, ← Real.norm_eq_abs]
+  calc
+    _ ≤ ∫ t in Iic (Real.log 2), M * Real.exp ((1 / 2 : ℝ) * t) := by
+      refine norm_integral_le_of_norm_le hb (.of_forall fun t ↦ ?_)
+      change ‖Real.exp (t / 2) * φ (u - t)‖ ≤ _
+      rw [norm_mul, Real.norm_of_nonneg (Real.exp_nonneg _),
+        show (1 / 2 : ℝ) * t = t / 2 by ring, mul_comm M]
+      exact mul_le_mul_of_nonneg_left (hM _) (Real.exp_nonneg _)
+    _ = _ := by
+      rw [integral_const_mul, integral_exp_mul_Iic (by norm_num : (0 : ℝ) < 1 / 2),
+        show (1 / 2 : ℝ) * Real.log 2 = Real.log 2 / 2 by ring]
+      ring
+
+/-- Neither the prime sum nor the truncated principal term reaches a test
+centered below the first possible prime norm. -/
+private theorem primeIdealWindowDiscrepancy_eq_zero_of_lt_log_two
+    (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F))
+    {φ : ℝ → ℝ} (hs : support φ ⊆ Icc 0 (69 / 100)) {u : ℝ} (hu : u < Real.log 2) :
+    primeIdealWindowDiscrepancy χ φ u = 0 := by
+  have hzero {t : ℝ} (ht : Real.log 2 ≤ t) : φ (u - t) = 0 := by
+    by_contra h
+    have hx := hs (mem_support.mpr h)
+    linarith [hx.1]
+  have hcont : (∫ t in Ioi (Real.log 2), Real.exp (t / 2) * φ (u - t)) = 0 := by
+    calc
+      _ = ∫ _ : ℝ in Ioi (Real.log 2), (0 : ℝ) :=
+        setIntegral_congr_fun measurableSet_Ioi fun t ht ↦ by
+          rw [hzero (le_of_lt ht), mul_zero]
+      _ = 0 := integral_zero _ _
+  unfold primeIdealWindowDiscrepancy
+  rw [hcont, mul_zero, sub_zero]
+  refine finsum_eq_zero_of_forall_eq_zero fun v ↦ ?_
+  simp only
+  have hv : Real.log 2 ≤ Real.log (v.asIdeal.absNorm : ℝ) := by
+    apply Real.log_le_log (by norm_num)
+    exact_mod_cast HeightOneSpectrum.one_lt_absNorm v
+  rw [hzero hv, mul_zero]
+
+/-- Split the finite-support smooth window into the first prime powers and the tail. -/
+private theorem forwardPrimeWindow_split_first (χ : U𝔽) (φ : ℝ → ℝ)
+    (hφ : ∀ x < 0, φ x = 0) (u : ℝ) :
+    (∑' j : V𝔽 × ℕ, forwardPrimePowerWeight χ j *
+        (φ (u - forwardPrimePowerLog j) : ℂ)) =
+      (∑' v : V𝔽, forwardPrimePowerWeight χ (v, 0) *
+        (φ (u - forwardPrimePowerLog (v, 0)) : ℂ)) +
+      (∑' j : V𝔽 × ℕ, forwardPrimePowerWeight χ (j.1, j.2 + 1) *
+        (φ (u - forwardPrimePowerLog (j.1, j.2 + 1)) : ℂ)) := by
+  classical
+  let f (j : V𝔽 × ℕ) :=
+    forwardPrimePowerWeight χ j * (φ (u - forwardPrimePowerLog j) : ℂ)
+  have hf : Summable f := summable_of_ne_finset_zero
+    (s := (finite_forwardPrimePowerLog_le (F := F) u).toFinset) fun j hj ↦ by
+      have h : u < forwardPrimePowerLog j := lt_of_not_ge fun h ↦
+        hj ((finite_forwardPrimePowerLog_le (F := F) u).mem_toFinset.mpr h)
+      simp [f, hφ _ (sub_neg.mpr h)]
+  have hfirst : Summable (fun v : V𝔽 ↦ f (v, 0)) :=
+    hf.comp_injective (fun _ _ h ↦ congrArg Prod.fst h)
+  have hinj : Injective (fun j : V𝔽 × ℕ ↦ (j.1, j.2 + 1)) := by
+    intro j k h
+    change (j.1, j.2 + 1) = (k.1, k.2 + 1) at h
+    obtain ⟨h₁, h₂⟩ := Prod.mk.inj h
+    exact Prod.ext h₁ (Nat.succ.inj h₂)
+  have htail : Summable (fun j : V𝔽 × ℕ ↦ f (j.1, j.2 + 1)) := hf.comp_injective hinj
+  change (∑' j, f j) = (∑' v, f (v, 0)) + ∑' j : V𝔽 × ℕ, f (j.1, j.2 + 1)
+  rw [hf.tsum_prod, htail.tsum_prod, ← hfirst.tsum_add htail.prod]
+  exact tsum_congr fun v ↦ (hf.prod_factor v).tsum_eq_zero_add
+
+/-- The discrepancy is the real combination of the two first-power sums,
+with the principal continuum subtracted. -/
+private theorem primeIdealWindow_eq_firstPowers_sub_continuum (χ : U𝔽) (φ : ℝ → ℝ)
+    (hφ : Function.support φ ⊆ Icc 0 (69 / 100)) (u : ℝ) :
+    primeIdealWindowDiscrepancy χ φ u =
+      2 * (∑' v : V𝔽, forwardPrimePowerWeight 1 (v, 0) *
+        (φ (u - forwardPrimePowerLog (v, 0)) : ℂ)).re +
+      2 * (∑' v : V𝔽, forwardPrimePowerWeight χ (v, 0) *
+        (φ (u - forwardPrimePowerLog (v, 0)) : ℂ)).re -
+      (if χ = 1 then 4 else 2) * (∫ t in Ioi (Real.log 2), Real.exp (t / 2) * φ (u - t)) := by
+  classical
+  let f (η : U𝔽) (v : V𝔽) := forwardPrimePowerWeight η (v, 0) *
+    (φ (u - forwardPrimePowerLog (v, 0)) : ℂ)
+  let g (v : V𝔽) : ℝ :=
+    let t := Real.log (v.asIdeal.absNorm : ℝ)
+    let a : ℂ := if (ideleClassNormTwist χ 0).IsUnramifiedAt v then
+      (ideleClassNormTwist χ 0).localValue v else 0
+    (2 + 2 * a.re) * t * Real.exp (-t / 2) * φ (u - t)
+  have hfinite : {v : V𝔽 | forwardPrimePowerLog (v, 0) ≤ u}.Finite :=
+    (finite_forwardPrimePowerLog_le (F := F) u).preimage
+      (show Injective (fun v : V𝔽 ↦ (v, (0 : ℕ))) from
+        fun _ _ h ↦ congrArg Prod.fst h).injOn
+  let S := hfinite.toFinset
+  have hzero (v : V𝔽) (hv : v ∉ S) : φ (u - forwardPrimePowerLog (v, 0)) = 0 := by
+    by_contra h
+    exact hv (hfinite.mem_toFinset.mpr (sub_nonneg.mp (hφ (mem_support.mpr h)).1))
+  have hsum (η : U𝔽) : (∑' v, f η v) = ∑ v ∈ S, f η v :=
+    tsum_eq_sum fun v hv ↦ by simp [f, hzero v hv]
+  have hgsum : (∑ᶠ v, g v) = ∑ v ∈ S, g v := by
+    apply finsum_eq_sum_of_support_subset
+    intro v hv
+    by_contra h
+    have hz : φ (u - Real.log (v.asIdeal.absNorm : ℝ)) = 0 := by
+      simpa [forwardPrimePowerLog] using hzero v h
+    exact (mem_support.mp hv) (by simp [g, hz])
+  have hnon (x) : ideleClassNormTwist (1 : U𝔽) 0 x = 1 := by
+    change 1 * (_ : ℂ) ^ (0 : ℂ) = 1
+    simp
+  have hres (v : V𝔽) (x : v.adicCompletion F) (hx : x ≠ 0) :
+      (ideleClassNormTwist (1 : U𝔽) 0).restrict v x = 1 := by
+    have hunit := isUnit_iff_ne_zero.mpr hx
+    rw [← hunit.unit_spec, HeckeCharacter.restrict_apply]
+    simp [hnon, hx]
+  have hcomb (v : V𝔽) : g v = 2 * (f 1 v).re + 2 * (f χ v).re := by
+    have hu := HeckeCharacter.isUnramifiedAt_iff.mpr
+      (fun x ↦ hres v _ (by simp))
+    have hloc : (ideleClassNormTwist (1 : U𝔽) 0).localValue v = 1 := by
+      rw [HeckeCharacter.localValue]
+      exact hres _ _ (by simpa using
+        Valued.v.exists_isUniformizer_of_isCyclic_of_nontrivial.choose_spec.ne_zero)
+    by_cases hc : (ideleClassNormTwist χ 0).IsUnramifiedAt v <;>
+      simp only [g, f, forwardPrimePowerWeight, forwardPrimePowerLog, hu, hloc, hc,
+        ite_true, ite_false, Nat.cast_one, one_mul, pow_one, mul_one,
+        Complex.mul_re, Complex.mul_im, Complex.ofReal_re, Complex.ofReal_im, Complex.zero_re,
+        zero_mul, mul_zero, sub_zero, add_zero, zero_add] <;> ring
+  let B : ℝ := (if χ = 1 then 4 else 2) *
+    (∫ t in Ioi (Real.log 2), Real.exp (t / 2) * φ (u - t))
+  change (∑ᶠ v, g v) - B = 2 * (∑' v, f 1 v).re + 2 * (∑' v, f χ v).re - B
+  rw [hgsum, hsum, hsum]
+  congr 1
+  simp_rw [hcomb]
+  simp [Complex.re_sum, Finset.sum_add_distrib, Finset.mul_sum]
+
+set_option maxHeartbeats 800000 in
+/-- The principal and character right-annular series fit the short prime-only
+window with bounded error once the translated test lies to the right of zero. -/
+private theorem exists_primeWindowForwardFit
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ r : ℝ≥0ˣ, χ (τ r) = 1)
+    (φ : ℝ → ℝ) (hsmooth : ContDiff ℝ (⊤ : ℕ∞) φ)
+    (hsupp : support φ ⊆ Icc 0 (69 / 100)) :
+    ∃ K C : ℝ, 0 ≤ K ∧
+      (∀ w : ℂ, w.re ∈ Icc (0 : ℝ) 1 →
+        ‖Complex.exp (w * ((691 / 1000 : ℝ) : ℂ)) * primeWindowLaplace φ w‖ ≤
+          K / (1 + |w.im|) ^ 2) ∧
+      ∀ u ≥ (691 / 1000 : ℝ),
+      let H (w : ℂ) := Complex.exp (w * ((691 / 1000 : ℝ) : ℂ)) * primeWindowLaplace φ w
+      |2 * (UpperGaussianAbel.rightAnnularHeckeSeries (1 : U𝔽) 0 1 H (u - 691 / 1000)).re +
+        2 * (UpperGaussianAbel.rightAnnularHeckeSeries χ 0 1 H (u - 691 / 1000)).re -
+        primeIdealWindowDiscrepancy χ φ u| ≤ C := by
+  let d : ℝ := 691 / 1000
+  let H (w : ℂ) := Complex.exp (w * (d : ℂ)) * primeWindowLaplace φ w
+  let fullPrime (η : U𝔽) (u : ℝ) := ∑' j : V𝔽 × ℕ, forwardPrimePowerWeight η j *
+    (φ (u - forwardPrimePowerLog j) : ℂ)
+  let firstPrime (η : U𝔽) (u : ℝ) := (∑' v : V𝔽, forwardPrimePowerWeight η (v, 0) *
+    (φ (u - forwardPrimePowerLog (v, 0)) : ℂ)).re
+  let higherPrime (η : U𝔽) (u : ℝ) := ∑' j : V𝔽 × ℕ,
+    forwardPrimePowerWeight η (j.1, j.2 + 1) *
+      (φ (u - forwardPrimePowerLog (j.1, j.2 + 1)) : ℂ)
+  let annular (η : U𝔽) (u : ℝ) :=
+    (UpperGaussianAbel.rightAnnularHeckeSeries η 0 1 H (u - d)).re
+  let continuum (u : ℝ) := Real.exp (u / 2) * (primeWindowLaplace φ (1 / 2)).re
+  let principal (η : U𝔽) (u : ℝ) : ℝ := if η = 1 then continuum u else 0
+  obtain ⟨W, M, hM, hWc, hW, hWzero, hWbd⟩ := exists_primeWindowSchwartzProfile hsmooth hsupp
+  have hφbd (x : ℝ) : ‖φ x‖ ≤ M := by
+    simpa only [hW, d, sub_sub_cancel, Complex.norm_real] using hWbd (d - x)
+  have hφzero (x : ℝ) (hx : x < 0) : φ x = 0 := by
+    by_contra hne
+    exact (not_le_of_gt hx) (hsupp hne).1
+  have hHm (w : ℂ) : H w = mellin (fun x ↦ W (Real.log x)) w := by
+    simp_rw [hW]
+    exact (logMellin_primeWindow_reversed φ d w).symm
+  obtain ⟨K, hK, hHbd⟩ := exists_logMellin_inverseSquare_of_exponentialDecay W
+    (exponentialDecay_of_logProfile_compactSupport W hWc)
+  have hHright (w : ℂ) (hw : w.re ∈ Icc (0 : ℝ) 1) :
+      ‖H w‖ ≤ K / (1 + |w.im|) ^ 2 := by
+    rw [hHm]
+    exact hHbd w ⟨(by norm_num : (-1 : ℝ) ≤ 0).trans hw.1, hw.2⟩
+  have hpole (η : U𝔽) (u : ℝ) :
+      (if η = 1 then H (1 / 2) * Complex.exp ((1 / 2 : ℂ) * ((u - d : ℝ) : ℂ)) else 0).re =
+        principal η u := by
+    by_cases hη : η = 1
+    · simp only [ite_eq_left hη, principal, continuum, H]
+      have hprod : Complex.exp ((1 / 2 : ℂ) * (d : ℂ)) *
+          Complex.exp ((1 / 2 : ℂ) * ((u - d : ℝ) : ℂ)) =
+          (Real.exp (u / 2) : ℂ) := by
+        rw [← Complex.exp_add, Complex.ofReal_exp]
+        congr 1
+        push_cast
+        ring
+      rw [mul_right_comm, hprod]
+      simp only [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
+    · simp [principal, hη]
+  let T := M * (Module.finrank ℚ F * (Real.log 4 + 4)) * Real.exp ((69 / 100) / 2)
+  have hfit (η : U𝔽) (hη : ∀ r : ℝ≥0ˣ, η (τ r) = 1) :
+      ∃ B : ℝ, ∀ u ≥ d, |annular η u - (firstPrime η u - principal η u)| ≤ B := by
+    obtain ⟨B, hB⟩ := heckeExplicitFormula_shiftedRightAnnular_fits τ hτ η hη W
+      (show (0 : ℝ) < 1 / 2000 by norm_num) hWzero hWbd
+      (fun t _ ↦ compSubConstCLM_exponentialDecay_of_hasCompactSupport W hWc t)
+      H hHm (fun w hw ↦ by
+        rw [hHm]
+        exact hHbd w ⟨by linarith [hw.1], by linarith [hw.2]⟩)
+      (fun t ↦ fullPrime η (t + d)) (fun t ht ↦ by
+        apply tsum_congr
+        intro j
+        trans forwardPrimePowerWeight η j * W (forwardPrimePowerLog j - t)
+        · rw [hW]
+          congr 3
+          ring
+        · exact (forwardPositivePrimeTerm_eq η (fun x ↦ W (x - t))
+            (fun x hx ↦ hWzero _ (by linarith)) j).symm)
+    refine ⟨B + T, fun u hu ↦ ?_⟩
+    have hb := hB (u - d) (sub_nonneg.mpr hu)
+    rw [sub_add_cancel, Complex.sub_re, hpole] at hb
+    change |annular η u - ((fullPrime η u).re - principal η u)| ≤ B at hb
+    have hsplit : (fullPrime η u).re = firstPrime η u + (higherPrime η u).re := by
+      unfold fullPrime
+      rw [forwardPrimeWindow_split_first η φ hφzero, Complex.add_re]
+    rw [hsplit] at hb
+    have htail : |(higherPrime η u).re| ≤ T :=
+      (Complex.abs_re_le_norm _).trans (norm_forwardPrimePowerWindow_tail_le η φ hsupp hM hφbd u)
+    calc
+      _ = |(annular η u - (firstPrime η u + (higherPrime η u).re - principal η u)) +
+          (higherPrime η u).re| := by
+        congr 1
+        ring
+      _ ≤ _ := (abs_add_le ..).trans (add_le_add hb htail)
+  obtain ⟨A, hA⟩ := hfit 1 (fun _ ↦ rfl)
+  obtain ⟨B, hB⟩ := hfit χ hχ
+  let T₀ := 2 * M * Real.exp (Real.log 2 / 2)
+  refine ⟨K, 2 * A + 2 * B + 4 * T₀, hK, hHright, fun u hu ↦ ?_⟩
+  let contCut := ∫ t in Ioi (Real.log 2), Real.exp (t / 2) * φ (u - t)
+  let c : ℝ := if χ = 1 then 4 else 2
+  have hc : 0 ≤ c ∧ c ≤ 4 := by unfold c; split_ifs <;> norm_num
+  have hprinc : 2 * principal 1 u + 2 * principal χ u = c * continuum u := by
+    by_cases h : χ = 1
+    · simp [principal, c, h]
+      ring
+    · simp [principal, c, h]
+  have htrunc : |continuum u - contCut| ≤ T₀ :=
+    abs_primeWindowContinuum_sub_setIntegral_le hsmooth.continuous hsupp hφbd u
+  have hcut : |c * (contCut - continuum u)| ≤ 4 * T₀ := by
+    rw [abs_mul, abs_of_nonneg hc.1, abs_sub_comm]
+    exact mul_le_mul hc.2 htrunc (abs_nonneg _) (by norm_num)
+  have hA' : |2 * (annular 1 u - (firstPrime 1 u - principal 1 u))| ≤ 2 * A := by
+    rw [abs_mul, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 2)]
+    exact mul_le_mul_of_nonneg_left (hA u hu) (by norm_num)
+  have hB' : |2 * (annular χ u - (firstPrime χ u - principal χ u))| ≤ 2 * B := by
+    rw [abs_mul, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 2)]
+    exact mul_le_mul_of_nonneg_left (hB u hu) (by norm_num)
+  change |2 * annular 1 u + 2 * annular χ u - primeIdealWindowDiscrepancy χ φ u| ≤ _
+  rw [primeIdealWindow_eq_firstPowers_sub_continuum χ φ hsupp u]
+  change |2 * annular 1 u + 2 * annular χ u -
+    (2 * firstPrime 1 u + 2 * firstPrime χ u - c * contCut)| ≤ _
+  calc
+    _ = |(2 * (annular 1 u - (firstPrime 1 u - principal 1 u)) +
+        2 * (annular χ u - (firstPrime χ u - principal χ u))) +
+          c * (contCut - continuum u)| := by
+      congr 1
+      linear_combination -hprinc
+    _ ≤ _ := (abs_add_le ..).trans
+      (add_le_add ((abs_add_le ..).trans (add_le_add hA' hB')) hcut)
+
+namespace UpperGaussianAbel
+
+private theorem primeWindowLaplace_star (φ : ℝ → ℝ) (z : ℂ) :
+    primeWindowLaplace φ (star z) = star (primeWindowLaplace φ z) := by
+  unfold primeWindowLaplace
+  change _ = starRingEnd ℂ (∫ t : ℝ, (φ t : ℂ) * Complex.exp (-z * (t : ℂ)))
+  rw [← integral_conj]
+  refine integral_congr_ae (.of_forall fun t ↦ ?_)
+  change (φ t : ℂ) * Complex.exp (-(starRingEnd ℂ z) * (t : ℂ)) =
+    starRingEnd ℂ ((φ t : ℂ) * Complex.exp (-z * (t : ℂ)))
+  rw [map_mul, Complex.conj_ofReal, ← Complex.exp_conj, map_mul, map_neg, Complex.conj_ofReal]
+
+private theorem primeWindow_re_le_half_of_pos_order (η : U𝔽) (w : ℂ)
+    (h : 0 < (MeromorphicOn.divisor (continuedCompletedHeckeL η) univ (w + 1 / 2)).toNat) :
+    w.re ≤ 1 / 2 := by
+  have hp : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL η) univ (w + 1 / 2) := by
+    omega
+  have hb := (explicitFormulaCompletedHeckeL_zero_re_mem η hp).2
+  have hr : (w + (1 / 2 : ℂ)).re = w.re + 1 / 2 := by
+    norm_num [Complex.add_re, Complex.div_re]
+  rw [hr] at hb
+  linarith
+
+private theorem rightAnnularMultiplicity_eq_primeWindowOrder (η : U𝔽) (w : ℂ) :
+    rightAnnularMultiplicity η 0 1 w =
+      if 0 < w.re then
+        ((MeromorphicOn.divisor (continuedCompletedHeckeL η) univ (w + 1 / 2)).toNat : ℝ)
+      else 0 := by
+  let n := MeromorphicOn.divisor (continuedCompletedHeckeL η) univ (w + 1 / 2)
+  by_cases hw : 0 < w.re
+  · by_cases hn : 0 ≤ n
+    · have hcast : (n.toNat : ℝ) = (n : ℝ) := by
+        exact_mod_cast (Int.toNat_of_nonneg hn)
+      by_cases hzero : n = 0
+      · unfold rightAnnularMultiplicity
+        change (if 0 < w.re ∧ w.re < 1 then max (n : ℝ) 0 else 0) =
+          if 0 < w.re then (n.toNat : ℝ) else 0
+        simp [hzero, hw]
+      · have hp : 0 < n.toNat := by omega
+        have hb := primeWindow_re_le_half_of_pos_order η w hp
+        have hw' : w.re < 1 := by linarith
+        have hnR : 0 ≤ (n : ℝ) := by exact_mod_cast hn
+        unfold rightAnnularMultiplicity
+        change (if 0 < w.re ∧ w.re < 1 then max (n : ℝ) 0 else 0) =
+          if 0 < w.re then (n.toNat : ℝ) else 0
+        simp [hw, hw', hcast, max_eq_left hnR]
+    · have hzero : n.toNat = 0 := by omega
+      have hnR : (n : ℝ) ≤ 0 := by exact_mod_cast (le_of_not_ge hn)
+      unfold rightAnnularMultiplicity
+      change (if 0 < w.re ∧ w.re < 1 then max (n : ℝ) 0 else 0) =
+        if 0 < w.re then (n.toNat : ℝ) else 0
+      simp [hw, hzero, max_eq_right hnR]
+  · simp [rightAnnularMultiplicity, hw]
+
+private theorem primeWindow_re_le_half (χ : U𝔽) (w : PrimeWindowRightSite χ) :
+    w.val.re ≤ 1 / 2 := by
+  let z : ℂ := w.val
+  let ord (η : U𝔽) :=
+    (MeromorphicOn.divisor (continuedCompletedHeckeL η) univ (z + 1 / 2)).toNat
+  have hw : 0 < 2 * ord 1 + ord χ + ord χ⁻¹ := w.property.2
+  by_contra h
+  have hzero (η : U𝔽) : ord η = 0 := by
+    apply Nat.eq_zero_of_not_pos
+    exact fun hp ↦ h (primeWindow_re_le_half_of_pos_order η z hp)
+  rw [hzero 1, hzero χ, hzero χ⁻¹] at hw
+  simp at hw
+
+private theorem rightAnnularMultiplicity_inv (χ : U𝔽) (w : ℂ)
+    (hconjOrder : ∀ (η : U𝔽) (s : ℂ), 0 < s.re →
+      meromorphicOrderAt (continuedCompletedHeckeL η⁻¹) s =
+        meromorphicOrderAt (continuedCompletedHeckeL η) (star s)) :
+    rightAnnularMultiplicity χ⁻¹ 0 1 w = rightAnnularMultiplicity χ 0 1 (star w) := by
+  have hstar : (star w).re = w.re := by simp
+  unfold rightAnnularMultiplicity
+  rw [hstar]
+  split_ifs with hw
+  · have hs : 0 < (w + (1 / 2 : ℂ)).re := by
+      rw [Complex.add_re]
+      norm_num [Complex.div_re]
+      linarith [hw.1]
+    have ho := hconjOrder χ (w + 1 / 2) hs
+    rw [star_add, star_div₀, star_one, star_ofNat] at ho
+    rw [MeromorphicOn.divisor_apply (continuedCompletedHeckeL_spec χ⁻¹).1.meromorphicOn (mem_univ _),
+      MeromorphicOn.divisor_apply (continuedCompletedHeckeL_spec χ).1.meromorphicOn (mem_univ _),
+      ho]
+  · rfl
+
+private theorem twice_reflected_primeWindowCoefficient (χ : U𝔽) (φ : ℝ → ℝ) (w : ℂ)
+    (hconjOrder : ∀ (η : U𝔽) (s : ℂ), 0 < s.re →
+      meromorphicOrderAt (continuedCompletedHeckeL η⁻¹) s =
+        meromorphicOrderAt (continuedCompletedHeckeL η) (star s)) :
+    2 * reflectedCoefficient (rightAnnularHeckeCoefficient (1 : U𝔽) 0 1 (primeWindowLaplace φ)) w +
+      2 * reflectedCoefficient (rightAnnularHeckeCoefficient χ 0 1 (primeWindowLaplace φ)) w =
+      if 0 < w.re then -(primeWindowMultiplicity χ w : ℂ) * primeWindowLaplace φ w else 0 := by
+  have hsym (η : U𝔽) :
+      2 * reflectedCoefficient (rightAnnularHeckeCoefficient η 0 1 (primeWindowLaplace φ)) w =
+        -((rightAnnularMultiplicity η 0 1 w : ℂ) +
+          (rightAnnularMultiplicity η⁻¹ 0 1 w : ℂ)) * primeWindowLaplace φ w := by
+    rw [reflectedCoefficient, rightAnnularHeckeCoefficient, rightAnnularHeckeCoefficient,
+      star_mul, star_neg, show star (rightAnnularMultiplicity η 0 1 (star w) : ℂ) =
+        (rightAnnularMultiplicity η 0 1 (star w) : ℂ) by simp,
+      primeWindowLaplace_star, star_star, ← rightAnnularMultiplicity_inv η w hconjOrder]
+    ring
+  rw [hsym, hsym, inv_one]
+  simp only [rightAnnularMultiplicity_eq_primeWindowOrder]
+  by_cases hw : 0 < w.re
+  · simp only [ite_eq_left hw, primeWindowMultiplicity]
+    push_cast
+    ring
+  · simp [hw]
+
+/-- The strict aggregate series has the required summability, site properties,
+and agrees with the real annular sums of the principal and given characters. -/
+private theorem primeWindowSpectralData (χ : U𝔽) (φ : ℝ → ℝ)
+    (hφ : IsPrimeWindowTest φ) (K : ℝ)
+    (hdec : ∀ w : ℂ, 0 < w.re → w.re < 1 →
+      ‖primeWindowLaplace φ w‖ ≤ K / (1 + |w.im|) ^ 2)
+    (hconjOrder : ∀ (η : U𝔽) (s : ℂ), 0 < s.re →
+      meromorphicOrderAt (continuedCompletedHeckeL η⁻¹) s =
+        meromorphicOrderAt (continuedCompletedHeckeL η) (star s)) :
+    Countable (PrimeWindowRightSite χ) ∧
+    (∀ z : ℂ, ∀ᶠ v in 𝓝[≠] z, v ∉ range (fun w : PrimeWindowRightSite χ ↦ w.val)) ∧
+    Summable (fun w : PrimeWindowRightSite χ ↦ ‖primeWindowCoefficient χ φ w‖) ∧
+    (∀ w : PrimeWindowRightSite χ, w.val.re ≤ 1 / 2) ∧
+    (∀ u : ℝ, 0 ≤ u →
+      (∑' w : PrimeWindowRightSite χ,
+        primeWindowCoefficient χ φ w * Complex.exp (w.val * (u : ℂ))) =
+        ((2 * (rightAnnularHeckeSeries (1 : U𝔽) 0 1 (primeWindowLaplace φ) u).re +
+          2 * (rightAnnularHeckeSeries χ 0 1 (primeWindowLaplace φ) u).re : ℝ) : ℂ)) := by
+  let a (η : U𝔽) := rightAnnularHeckeCoefficient η 0 1 (primeWindowLaplace φ)
+  let b (w : ℂ) := 2 * reflectedCoefficient (a 1) w + 2 * reflectedCoefficient (a χ) w
+  have hb (w : ℂ) : b w =
+      if 0 < w.re then -(primeWindowMultiplicity χ w : ℂ) * primeWindowLaplace φ w else 0 :=
+    twice_reflected_primeWindowCoefficient χ φ w hconjOrder
+  have ha₀ (η : U𝔽) : Summable (fun w ↦ ‖a η w‖) :=
+    summable_rightAnnularHeckeCoefficient_norm η 0 1 _ K hdec
+  have ha (η : U𝔽) : Summable (fun w ↦ ‖reflectedCoefficient (a η) w‖) :=
+    summable_reflectedCoefficient (ha₀ η)
+  have hab (η : U𝔽) : Summable (fun w ↦ ‖2 * reflectedCoefficient (a η) w‖) := by
+    simpa only [norm_mul, show ‖(2 : ℂ)‖ = (2 : ℝ) by norm_num] using (ha η).mul_left (2 : ℝ)
+  have hbs : Summable (fun w ↦ ‖b w‖) :=
+    ((hab 1).add (hab χ)).of_nonneg_of_le (fun _ ↦ norm_nonneg _) fun w ↦ norm_add_le _ _
+  let S := {w : ℂ | 0 < w.re ∧ 0 < primeWindowMultiplicity χ w}
+  have hsite (w : ℂ) : w ∈ S ↔ b w ≠ 0 := by
+    change (0 < w.re ∧ 0 < primeWindowMultiplicity χ w) ↔ b w ≠ 0
+    rw [hb]
+    by_cases hw : 0 < w.re
+    · rw [ite_eq_left hw, mul_ne_zero_iff, neg_ne_zero, Nat.cast_ne_zero]
+      exact ⟨fun h ↦ ⟨h.2.ne', hφ.laplace_ne_zero w hw⟩,
+        fun h ↦ ⟨hw, Nat.pos_iff_ne_zero.mpr h.1⟩⟩
+    · simp [hw]
+  have hcount : S.Countable :=
+    hbs.countable_support.mono (fun w hw ↦ norm_ne_zero_iff.mpr ((hsite w).mp hw))
+  have hnear (η : U𝔽) (z : ℂ) : ∀ᶠ v in 𝓝[≠] z, a η v = 0 := by
+    filter_upwards [rightAnnularMultiplicity_discrete η 0 1 z] with v hv
+    simp [a, rightAnnularHeckeCoefficient, hv]
+  have hdisc (z : ℂ) : ∀ᶠ v in 𝓝[≠] z, v ∉ range (fun w : PrimeWindowRightSite χ ↦ w.val) := by
+    filter_upwards [reflectedCoefficient_no_accumulation (hnear 1) z,
+      reflectedCoefficient_no_accumulation (hnear χ) z] with v hv₁ hvχ
+    rintro ⟨w, rfl⟩
+    exact (hsite w.val).mp w.property (by simp [b, hv₁, hvχ])
+  have hcoeff (w : PrimeWindowRightSite χ) : b w.val = primeWindowCoefficient χ φ w := by
+    rw [hb, ite_eq_left w.property.1]
+    rfl
+  have hsum := (hbs.comp_injective (Subtype.val_injective (p := fun w : ℂ ↦ w ∈ S))).congr
+    fun w ↦ congrArg norm (hcoeff w)
+  refine ⟨hcount.to_subtype, hdisc, hsum, primeWindow_re_le_half χ, ?_⟩
+  intro u hu
+  have hbSeries :
+      (∑' w : PrimeWindowRightSite χ, primeWindowCoefficient χ φ w * Complex.exp (w.val * (u : ℂ))) =
+        ∑' w : ℂ, b w * Complex.exp (w * (u : ℂ)) := by
+    simp_rw [← hcoeff]
+    change (∑' w : S, b w.val * Complex.exp (w.val * (u : ℂ))) = _
+    rw [tsum_subtype S (fun w : ℂ ↦ b w * Complex.exp (w * (u : ℂ)))]
+    apply tsum_congr
+    intro w
+    by_cases hw : w ∈ S
+    · exact indicator_of_mem hw _
+    · have hbw : b w = 0 := not_ne_iff.mp (fun hz ↦ hw ((hsite w).mpr hz))
+      rw [indicator_of_notMem hw, hbw, zero_mul]
+  have hσ (η : U𝔽) (w : ℂ) (hw : a η w ≠ 0) : w.re ≤ 1 := by
+    by_contra hn
+    have h : ¬ (0 < w.re ∧ w.re < 1) := fun h' ↦ hn h'.2.le
+    exact hw (by simp [a, rightAnnularHeckeCoefficient, rightAnnularMultiplicity, h])
+  have hσr (η : U𝔽) (w : ℂ) (hw : (2 * reflectedCoefficient (a η) w : ℂ) ≠ 0) :
+      w.re ≤ 1 := by
+    contrapose! hw
+    have h₁ : a η w = 0 := by
+      by_contra hn
+      exact (not_le_of_gt hw) (hσ η w hn)
+    have h₂ : a η (star w) = 0 := by
+      by_contra hn
+      exact (not_le_of_gt hw) (by simpa using hσ η (star w) hn)
+    simp only [reflectedCoefficient, h₁, h₂, star_zero, zero_add, zero_div, mul_zero]
+  have hbTerms (η : U𝔽) :
+      Summable (fun w ↦ 2 * reflectedCoefficient (a η) w * Complex.exp (w * (u : ℂ))) :=
+    (summable_norm_exp_of_support_re_le (hab η) (hσr η) hu).of_norm
+  have hterm (η : U𝔽) : (∑' w : ℂ,
+      2 * reflectedCoefficient (a η) w * Complex.exp (w * (u : ℂ))) =
+      ((2 * (rightAnnularHeckeSeries η 0 1 (primeWindowLaplace φ) u).re : ℝ) : ℂ) := by
+    simp_rw [mul_assoc]
+    rw [tsum_mul_left, reflectedCoefficient_tsum (a η) (ha₀ η) (hσ η) hu]
+    rw [Complex.ofReal_mul, show ((2 : ℝ) : ℂ) = (2 : ℂ) by norm_num]
+    rfl
+  rw [hbSeries]
+  simp_rw [b, add_mul]
+  rw [(hbTerms 1).tsum_add (hbTerms χ), hterm, hterm, Complex.ofReal_add]
+
+private theorem rightAnnularHeckeSeries_primeWindow_shift
+    (η : U𝔽) (φ : ℝ → ℝ) (d u : ℝ) (H : ℂ → ℂ)
+    (hH : ∀ w, H w = Complex.exp (w * (d : ℂ)) * primeWindowLaplace φ w) :
+    rightAnnularHeckeSeries η 0 1 H (u - d) =
+      rightAnnularHeckeSeries η 0 1 (primeWindowLaplace φ) u := by
+  unfold rightAnnularHeckeSeries
+  apply tsum_congr
+  intro w
+  rw [hH]
+  push_cast
+  rw [show (w * (u : ℂ)) = w * (d : ℂ) + w * ((u : ℂ) - (d : ℂ)) by ring,
+    Complex.exp_add]
+  ring
+
+private theorem primeWindowLaplace_norm_le_shift
+    (φ : ℝ → ℝ) {d : ℝ} (hd : 0 ≤ d) (H : ℂ → ℂ)
+    (hH : ∀ w, H w = Complex.exp (w * (d : ℂ)) * primeWindowLaplace φ w)
+    (w : ℂ) (hw : 0 ≤ w.re) :
+    ‖primeWindowLaplace φ w‖ ≤ ‖H w‖ := by
+  have he : 1 ≤ Real.exp ((w * (d : ℂ)).re) := by
+    rw [← Real.exp_zero, Real.exp_le_exp, Complex.mul_re]
+    simpa only [Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero] using mul_nonneg hw hd
+  calc
+    _ ≤ Real.exp ((w * (d : ℂ)).re) * ‖primeWindowLaplace φ w‖ :=
+      le_mul_of_one_le_left (norm_nonneg _) he
+    _ = ‖H w‖ := by rw [hH, norm_mul, Complex.norm_exp]
+
+private theorem norm_primeWindowSeries_le (χ : U𝔽) (φ : ℝ → ℝ)
+    (ha : Summable (fun w : PrimeWindowRightSite χ ↦ ‖primeWindowCoefficient χ φ w‖))
+    {u d : ℝ} (hu : 0 ≤ u) (hud : u ≤ d) :
+    ‖∑' w : PrimeWindowRightSite χ,
+      primeWindowCoefficient χ φ w * Complex.exp (w.val * (u : ℂ))‖ ≤
+      (∑' w : PrimeWindowRightSite χ, ‖primeWindowCoefficient χ φ w‖) * Real.exp (d / 2) := by
+  refine tsum_of_norm_bounded (ha.hasSum.mul_right (Real.exp (d / 2))) fun w ↦ ?_
+  have h : w.val.re * u ≤ d / 2 :=
+    (mul_le_mul_of_nonneg_right (primeWindow_re_le_half χ w) hu).trans (by linarith)
+  rw [norm_mul, Complex.norm_exp, Complex.mul_re]
+  simp only [Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
+  exact mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr h) (norm_nonneg _)
+
+end UpperGaussianAbel
+
+/-- The localized explicit formula for the normalized prime-ideal window.
+Prime powers of exponent at least two and the cutoff of the continuum
+both contribute uniformly bounded errors. -/
+theorem hasPrimeIdealWindowExpansion
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual C𝔽) (hχ : ∀ r : ℝ≥0ˣ, χ (τ r) = 1)
+    {φ : ℝ → ℝ} (hφ : IsPrimeWindowTest φ) : HasPrimeIdealWindowExpansion χ φ := by
+  let d : ℝ := 691 / 1000
+  let H (w : ℂ) := Complex.exp (w * (d : ℂ)) * primeWindowLaplace φ w
+  obtain ⟨K, C, _, hHright, hfit⟩ := exists_primeWindowForwardFit τ hτ χ hχ φ hφ.smooth hφ.support
+  have hd : 0 ≤ d := by norm_num [d]
+  have hdlog : d < Real.log 2 := lt_trans (by norm_num [d]) Real.log_two_gt_d9
+  have hdec (w : ℂ) (h₀ : 0 < w.re) (h₁ : w.re < 1) :
+      ‖primeWindowLaplace φ w‖ ≤ K / (1 + |w.im|) ^ 2 :=
+    (UpperGaussianAbel.primeWindowLaplace_norm_le_shift φ hd H (fun _ ↦ rfl) w h₀.le).trans
+      (hHright w ⟨h₀.le, h₁.le⟩)
+  obtain ⟨hcount, hdiscrete, hsummable, hbound, hseries⟩ :=
+    UpperGaussianAbel.primeWindowSpectralData χ φ hφ K hdec
+      (fun η s hs ↦ completed_conj_order η s hs)
+  refine ⟨hcount, hdiscrete, hsummable, hbound, ?_, ?_⟩
+  · intro u hu
+    rw [hseries u (le_of_lt hu), Complex.ofReal_im]
+  · refine ⟨max C
+      ((∑' w : PrimeWindowRightSite χ, ‖primeWindowCoefficient χ φ w‖) * Real.exp (d / 2)),
+      fun u hu ↦ ?_⟩
+    by_cases hlarge : d ≤ u
+    · have hclose := hfit u hlarge
+      change |2 * (UpperGaussianAbel.rightAnnularHeckeSeries
+          (1 : PontryaginDual C𝔽) 0 1 H (u - d)).re +
+        2 * (UpperGaussianAbel.rightAnnularHeckeSeries χ 0 1 H (u - d)).re -
+        primeIdealWindowDiscrepancy χ φ u| ≤ C at hclose
+      rw [UpperGaussianAbel.rightAnnularHeckeSeries_primeWindow_shift _ φ d u H (fun _ ↦ rfl),
+        UpperGaussianAbel.rightAnnularHeckeSeries_primeWindow_shift _ φ d u H (fun _ ↦ rfl)]
+        at hclose
+      rw [hseries u (le_of_lt hu), Complex.ofReal_re]
+      exact hclose.trans (le_max_left _ _)
+    · rw [primeIdealWindowDiscrepancy_eq_zero_of_lt_log_two χ hφ.support
+        ((lt_of_not_ge hlarge).trans hdlog), sub_zero]
+      exact ((Complex.abs_re_le_norm _).trans
+        (UpperGaussianAbel.norm_primeWindowSeries_le χ φ hsummable
+          (le_of_lt hu) (le_of_lt (lt_of_not_ge hlarge)))).trans (le_max_right _ _)
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. A lower bound for each normalized
+prime-ideal window suffices for exterior-zero cancellation at every positive
+width. The localized expansion follows from the shifted Hecke explicit formula.
+Reconstruction: The one-sided inequality remains the arithmetic input. -/
+theorem traceFormula_exteriorZeros_of_primeIdealWindowLowerBound
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    {ψ : ℝ → ℝ} (hψ : IsPrimeWindowTest ψ)
+    (hbound : ∀ χ : Normalized(τ), ∃ B : ℝ, ∀ t ∈ Ioi (0 : ℝ),
+      -B ≤ primeIdealWindowDiscrepancy χ.val ψ t)
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : C₁, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α) :
+    HasSum (fun z : Exterior(τ, α) ↦
+      (ord(z.val.1.val, z.val.2) : ℂ) *
+        modulatedFourierMellin m𝔽 univ hm𝔽 (ideleClassTamagawaMeasure F) φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 :=
+  traceFormula_exteriorZeros_of_primeIdealWindows τ hτ hψ
+    (fun χ ↦ hasPrimeIdealWindowExpansion τ hτ χ.val χ.property hψ)
+    hbound φ hφ hα
 
 end
 
