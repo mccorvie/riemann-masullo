@@ -26937,6 +26937,57 @@ theorem primeWindow_pairedMoebius_eq_liouville
   · simp [ha, hb]
 
 /-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: a finite rough free sum can be reflected across the
+divisors of the squarefree product of removed primes. The weight may
+include the logarithm and the scaled prime-window test. -/
+theorem primeWindow_roughFreeSum_eq_complementaryDivisors
+    {R : Type*} [CommRing R] {Q : ℕ} (hQ : Squarefree Q) (s : Finset ℕ) (f : ℕ → R) :
+    (∑ r ∈ s with r.Coprime Q, f r) =
+      (μ Q : R) * ∑ k ∈ Q.divisors, (μ k : R) * ∑ r ∈ s with Q / k ∣ r, f r := by
+  have hQ0 : Q ≠ 0 := Squarefree.ne_zero hQ
+  have hdiv (r : ℕ) :
+      Q.divisors.filter (fun d => d ∣ r) = (r.gcd Q).divisors := by
+    have hg : r.gcd Q ≠ 0 := (Nat.gcd_pos_of_pos_right _ (Nat.pos_of_ne_zero hQ0)).ne'
+    ext d
+    simp only [Finset.mem_filter, Nat.mem_divisors, Nat.dvd_gcd_iff]
+    tauto
+  have hcop (r : ℕ) :
+      (∑ d ∈ Q.divisors with d ∣ r, (μ d : R)) = if r.Coprime Q then 1 else 0 := by
+    rw [hdiv, ← Int.cast_sum, ← coe_mul_zeta_apply, moebius_mul_coe_zeta,
+      ArithmeticFunction.one_apply]
+    change _ = if r.gcd Q = 1 then 1 else 0
+    split <;> simp
+  let row (d : ℕ) := ∑ r ∈ s with d ∣ r, f r
+  have hreflect (d : ℕ) (hd : d ∈ Q.divisors) :
+      μ (Q / d) = μ Q * μ d := by
+    have hdQ := Nat.dvd_of_mem_divisors hd
+    have hfac := Nat.div_mul_cancel hdQ
+    have hsf : Squarefree ((Q / d) * d) := by rwa [hfac]
+    have hrel := Nat.coprime_of_squarefree_mul hsf
+    have hm : μ Q = μ (Q / d) * μ d := calc
+      _ = μ ((Q / d) * d) := congrArg (fun n => μ n) hfac.symm
+      _ = _ := isMultiplicative_moebius.map_mul_of_coprime hrel
+    rw [hm, mul_assoc, ← pow_two, moebius_sq_eq_one_of_squarefree (hQ.squarefree_of_dvd hdQ),
+      mul_one]
+  calc
+    _ = ∑ r ∈ s, (∑ d ∈ Q.divisors with d ∣ r, (μ d : R)) * f r := by
+      rw [Finset.sum_filter]
+      refine Finset.sum_congr rfl fun r _ => ?_
+      rw [hcop]
+      split <;> simp
+    _ = ∑ d ∈ Q.divisors, (μ d : R) * row d := by
+      simp only [row, Finset.sum_filter, Finset.sum_mul, Finset.mul_sum]
+      rw [Finset.sum_comm]
+      refine Finset.sum_congr rfl fun d _ => Finset.sum_congr rfl fun r _ => ?_
+      split <;> simp
+    _ = ∑ k ∈ Q.divisors, (μ (Q / k) : R) * row (Q / k) :=
+      (Nat.sum_div_divisors _ _).symm
+    _ = _ := by
+      rw [Finset.mul_sum]
+      refine Finset.sum_congr rfl fun k hk => ?_
+      rw [hreflect k hk, Int.cast_mul, mul_assoc]
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
 Reconstruction: expand the nonnegative gcd weights over squarefree
 divisors. Counting the multiples of each divisor pays its reciprocal,
 giving an Euler product bound for the sum over a gcd interval. -/
