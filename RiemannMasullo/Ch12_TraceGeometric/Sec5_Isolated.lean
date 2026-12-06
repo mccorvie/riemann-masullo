@@ -26793,6 +26793,86 @@ theorem primeWindowFoldedCaps_eq_completedRow_add_vonMangoldt
     _ = _ := by
       rw [Finset.sum_add_distrib, ← ArithmeticFunction.mul_apply, one_mul]
 
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: three rightward receiver offsets with gaps of at least H
+admit alternating weights reproducing the first three moments of the source.
+The common upper bound on the weights allows averaging disjoint copies. -/
+theorem primeWindow_threeReceiverWeights
+    {r₁ r₂ r₃ H : ℝ} (hH : 0 < H) (h₁ : H ≤ r₁)
+    (h₁₂ : H ≤ r₂ - r₁) (h₂₃ : H ≤ r₃ - r₂) (h₃ : r₃ ≤ 6 * H) :
+    ∃ a b c : ℝ,
+      0 ≤ a ∧ a ≤ 36 ∧ 0 ≤ b ∧ b ≤ 36 ∧ 0 ≤ c ∧ c ≤ 36 ∧
+        a - b + c = 1 ∧
+        a * r₁ - b * r₂ + c * r₃ = 0 ∧
+        a * r₁ ^ 2 - b * r₂ ^ 2 + c * r₃ ^ 2 = 0 := by
+  have h₁₃ : H ≤ r₃ - r₁ := by linarith
+  have h₁_pos : 0 < r₁ := hH.trans_le h₁
+  have h₂_pos : 0 < r₂ := by linarith
+  have h₃_pos : 0 < r₃ := by linarith
+  have h₁_le : r₁ ≤ 6 * H := by linarith
+  have h₂_le : r₂ ≤ 6 * H := by linarith
+  have hd₁₂ : 0 < r₂ - r₁ := hH.trans_le h₁₂
+  have hd₂₃ : 0 < r₃ - r₂ := hH.trans_le h₂₃
+  have hd₁₃ : 0 < r₃ - r₁ := hH.trans_le h₁₃
+  have hratio {a b p q : ℝ} (ha : 0 ≤ a) (hb : 0 ≤ b)
+      (ha' : a ≤ 6 * H) (hb' : b ≤ 6 * H) (hp : H ≤ p) (hq : H ≤ q) :
+      0 ≤ a * b / (p * q) ∧ a * b / (p * q) ≤ 36 := by
+    have hp_pos := hH.trans_le hp
+    have hq_pos := hH.trans_le hq
+    refine ⟨div_nonneg (mul_nonneg ha hb) (mul_nonneg hp_pos.le hq_pos.le),
+      (div_le_iff₀ (mul_pos hp_pos hq_pos)).2 ?_⟩
+    have hn := mul_le_mul ha' hb' hb (by positivity : 0 ≤ 6 * H)
+    have hd := mul_le_mul hp hq hH.le hp_pos.le
+    nlinarith only [hn, hd]
+  let a := r₂ * r₃ / ((r₂ - r₁) * (r₃ - r₁))
+  let b := r₁ * r₃ / ((r₂ - r₁) * (r₃ - r₂))
+  let c := r₁ * r₂ / ((r₃ - r₁) * (r₃ - r₂))
+  obtain ⟨ha₀, ha⟩ : 0 ≤ a ∧ a ≤ 36 := hratio h₂_pos.le h₃_pos.le h₂_le h₃ h₁₂ h₁₃
+  obtain ⟨hb₀, hb⟩ : 0 ≤ b ∧ b ≤ 36 := hratio h₁_pos.le h₃_pos.le h₁_le h₃ h₁₂ h₂₃
+  obtain ⟨hc₀, hc⟩ : 0 ≤ c ∧ c ≤ 36 := hratio h₁_pos.le h₂_pos.le h₁_le h₂_le h₁₃ h₂₃
+  refine ⟨a, b, c, ha₀, ha, hb₀, hb, hc₀, hc, ?_, ?_, ?_⟩ <;>
+    dsimp only [a, b, c] <;>
+    field_simp [hd₁₂.ne', hd₂₃.ne', hd₁₃.ne'] <;> ring
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: if signed receiver weights reproduce the source moments,
+only the local polynomial approximation errors contribute to the difference. -/
+theorem primeWindow_receiverMomentCompensation
+    {ι : Type*} (J : Finset ι) (z w f : ι → ℝ) (a : ℕ → ℝ) (m : ℕ) {E : ℝ}
+    (hmom : ∀ j ∈ Finset.range (m + 1),
+      ∑ i ∈ J, w i * (z i) ^ j = if j = 0 then 1 else 0)
+    (herr : ∀ i ∈ J, |f i - ∑ j ∈ Finset.range (m + 1), a j * (z i) ^ j| ≤ E) :
+    |a 0 - ∑ i ∈ J, w i * f i| ≤ E * ∑ i ∈ J, |w i| := by
+  let P (x : ℝ) := ∑ j ∈ Finset.range (m + 1), a j * x ^ j
+  have hpoly : ∑ i ∈ J, w i * P (z i) = a 0 := calc
+    _ = ∑ j ∈ Finset.range (m + 1), a j * (∑ i ∈ J, w i * (z i) ^ j) := by
+      simp only [P, Finset.mul_sum]
+      rw [Finset.sum_comm]
+      apply Finset.sum_congr rfl
+      intro j _
+      apply Finset.sum_congr rfl
+      intro i _
+      ring
+    _ = a 0 := by
+      calc
+        _ = ∑ j ∈ Finset.range (m + 1), if j = 0 then a 0 else 0 := by
+          apply Finset.sum_congr rfl
+          intro j hj
+          rw [hmom j hj]
+          by_cases h : j = 0 <;> simp [h]
+        _ = a 0 := by
+          rw [Finset.sum_ite_eq']
+          simp
+  rw [← hpoly, ← Finset.sum_sub_distrib]
+  calc
+    _ ≤ ∑ i ∈ J, |w i * P (z i) - w i * f i| := Finset.abs_sum_le_sum_abs _ _
+    _ ≤ ∑ i ∈ J, E * |w i| := by
+      apply Finset.sum_le_sum
+      intro i hi
+      rw [← mul_sub, abs_mul, abs_sub_comm, mul_comm E]
+      exact mul_le_mul_of_nonneg_left (herr i hi) (abs_nonneg _)
+    _ = _ := (Finset.mul_sum ..).symm
+
 end
 
 end RiemannMasullo.Isolated
