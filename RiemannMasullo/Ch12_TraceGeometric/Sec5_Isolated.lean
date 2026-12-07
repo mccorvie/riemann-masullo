@@ -9,6 +9,7 @@ import Mathlib.Analysis.Calculus.Deriv.Slope
 import Mathlib.Analysis.Calculus.ParametricIntegral
 import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.Complex.LocallyUniformLimit
+import Mathlib.Analysis.Convex.Integral
 public import Mathlib.Analysis.Complex.Hadamard
 import Mathlib.Analysis.Distribution.SchwartzSpace.Fourier
 import Mathlib.Analysis.Fourier.Convolution
@@ -18,6 +19,7 @@ import Mathlib.Analysis.InnerProductSpace.Positive
 import Mathlib.Analysis.InnerProductSpace.Projection.Reflection
 import Mathlib.Analysis.InnerProductSpace.Trace
 import Mathlib.Analysis.Matrix.PosDef
+import Mathlib.Analysis.Meromorphic.IsolatedZeros
 import Mathlib.Analysis.Normed.Group.Tannery
 import Mathlib.Analysis.Normed.Operator.Extend
 import Mathlib.Analysis.Normed.Module.Connected
@@ -30999,9 +31001,8 @@ private theorem tendsto_quartic_mul_sq {t : ℕ → ℝ}
         ≤ 16 * (A * (1 + |t n|) ^ 2) * (1 + |t n|) ^ 2 := by gcongr
     _ = _ := by ring
 
-/-- Weighted log-modulus identity for a normalized Hecke type, with the
-principal pole and the completed zero multiplicities identified. -/
-theorem weightedLogModulus_finiteHeckeL_completed_zeros_of_sum
+/-- The weighted rectangle limit gives both the divisor sum and signed log integrability. -/
+private theorem weightedLogModulus_finiteHeckeL_completed_zeros_and_integrable_of_sum
     {F : Type*} [Field F] [NumberField F]
     (τ : ℝ≥0ˣ →ₜ* IdeleClassGroup (𝓞 F) F)
     (hτ : RightInverse τ (ideleClassNorm F))
@@ -31020,6 +31021,7 @@ theorem weightedLogModulus_finiteHeckeL_completed_zeros_of_sum
     HasSum (fun ρ : {z : ℂ // 0 < m z ∧ 1 / 2 < z.re} ↦ (m ρ.val : ℝ) * w ρ) d →
     Integrable (J 2) → Integrable V →
     (∫ y, J 2 y) = 0 → (∫ y, V y) = 0 →
+    Integrable (J (1 / 2)) ∧
     HasSum (fun ρ : {z : ℂ // 0 < m z ∧ 1 / 2 < z.re} ↦ (m ρ.val : ℝ) * w ρ)
       ((∫ y, J (1 / 2) y) / (2 * Real.pi) + if χ = 1 then w 1 else 0) := by
   classical
@@ -31080,8 +31082,36 @@ theorem weightedLogModulus_finiteHeckeL_completed_zeros_of_sum
   have heq : (∫ y, J (1 / 2) y) / (2 * Real.pi) = d - (if χ = 1 then w 1 else 0) := by
     apply (div_eq_iff (by positivity : 2 * Real.pi ≠ 0)).mpr
     simpa only [J, mul_comm] using hintegral.2
+  refine ⟨hintegral.1, ?_⟩
   rw [heq, sub_add_cancel]
   exact hsum
+
+/-- Weighted log-modulus identity for a normalized Hecke type, with the
+principal pole and the completed zero multiplicities identified. -/
+theorem weightedLogModulus_finiteHeckeL_completed_zeros_of_sum
+    {F : Type*} [Field F] [NumberField F]
+    (τ : ℝ≥0ˣ →ₜ* IdeleClassGroup (𝓞 F) F)
+    (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F)) (hχ : ∀ t, χ (τ t) = 1)
+    {g : ℂ → ℂ} (hg : Differentiable ℂ g)
+    (hreal : ∀ y : ℝ, (g (y : ℂ)).im = 0)
+    (hpos : ∀ y : ℝ, 0 ≤ (g (y : ℂ)).re)
+    (hNorm : ∀ z : ℂ, |z.im| ≤ 2 → ‖g z‖ ≤ 16 / (1 + |z.re|) ^ 4) {d : ℝ} :
+    let L := (finiteHeckeL_exists_continuation χ).choose
+    let J (x y : ℝ) := (g (y : ℂ)).re * Real.log ‖L (stripPoint x y)‖
+    let V (y : ℝ) :=
+      weightedHorizontalPrimitive g (1 / 2) (stripPoint 2 y) * logDeriv L (stripPoint 2 y)
+    let m := MeromorphicOn.divisor (explicitFormulaCompletedHeckeL χ) univ
+    let w : ℂ → ℝ := fun z ↦ ∫ u in 0..(z.re - 1 / 2),
+      (g ((z.im : ℂ) - (u : ℂ) * Complex.I)).re
+    HasSum (fun ρ : {z : ℂ // 0 < m z ∧ 1 / 2 < z.re} ↦ (m ρ.val : ℝ) * w ρ) d →
+    Integrable (J 2) → Integrable V →
+    (∫ y, J 2 y) = 0 → (∫ y, V y) = 0 →
+    HasSum (fun ρ : {z : ℂ // 0 < m z ∧ 1 / 2 < z.re} ↦ (m ρ.val : ℝ) * w ρ)
+      ((∫ y, J (1 / 2) y) / (2 * Real.pi) + if χ = 1 then w 1 else 0) := by
+  intro L J V m w hsum hIntJ hIntV hJ hV
+  exact (weightedLogModulus_finiteHeckeL_completed_zeros_and_integrable_of_sum τ hτ χ hχ hg hreal hpos hNorm
+    hsum hIntJ hIntV hJ hV).2
 
 end RiemannMasullo.Isolated
 
@@ -31116,15 +31146,17 @@ private theorem explicitEulerWeight_positive {z : ℂ} (hz : |z.im| ≤ 2) :
   exact explicitWeight_re_pos hz
 
 set_option maxHeartbeats 720000 in
-/-- The exact pole-corrected formula for the explicit positive weight and a
-normalized Hecke type, using convergence of the weighted right-zero sum. -/
-theorem explicitEulerWeight_hasSum_completedHeckeL_logModulusMean_of_sum
+/-- The explicit weight has both the exact divisor sum and signed log integrability. -/
+private theorem explicitEulerWeight_completedHeckeL_logModulusMean_and_integrable_of_sum
     (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
     (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1) {d : ℝ}
     (hsum : HasSum (fun z : {z : ℂ //
         0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ z ∧ 1 / 2 < z.re} ↦
       (MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ z.val : ℝ) *
         logModulusZeroWeight explicitEulerWeight (z.val.re - 1 / 2) z.val.im) d) :
+    Integrable (fun y : ℝ ↦ (explicitEulerWeight (y : ℂ)).re *
+      Real.log ‖(finiteHeckeL_exists_continuation χ).choose
+        ((1 / 2 : ℂ) + (y : ℂ) * Complex.I)‖) ∧
     HasSum (fun z : {z : ℂ //
         0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ z ∧ 1 / 2 < z.re} ↦
       (MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ z.val : ℝ) *
@@ -31152,13 +31184,43 @@ theorem explicitEulerWeight_hasSum_completedHeckeL_logModulusMean_of_sum
     unfold V
     simp_rw [hQ]
     exact hV
-  have h := weightedLogModulus_finiteHeckeL_completed_zeros_of_sum τ hτ χ hχ
+  have h := weightedLogModulus_finiteHeckeL_completed_zeros_and_integrable_of_sum τ hτ χ hχ
     (g := explicitEulerWeight) hg hreal hpos (fun _ hz ↦ explicitEulerWeight_norm_quartic hz)
     hsum hIntJ hIntV' hJ hV'
-  simpa [criticalLineLogModulusMean, logModulusZeroWeight,
-    explicitFormulaCompletedHeckeL, continuedCompletedHeckeL,
-    Complex.ofReal_div, show (1 : ℝ) - 1 / 2 = 1 / 2 by norm_num,
-    show (1 : ℝ) - (2 : ℝ)⁻¹ = (2 : ℝ)⁻¹ by norm_num] using h
+  refine ⟨?_, ?_⟩
+  · have hhalf : ((1 / 2 : ℝ) : ℂ) = (1 / 2 : ℂ) := by norm_num [Complex.ofReal_div]
+    simpa only [hhalf] using h.1
+  · simpa [criticalLineLogModulusMean, logModulusZeroWeight,
+      explicitFormulaCompletedHeckeL, continuedCompletedHeckeL,
+      Complex.ofReal_div, show (1 : ℝ) - 1 / 2 = 1 / 2 by norm_num,
+      show (1 : ℝ) - (2 : ℝ)⁻¹ = (2 : ℝ)⁻¹ by norm_num] using h.2
+
+/-- The exact pole-corrected formula for the explicit positive weight and a
+normalized Hecke type, using convergence of the weighted right-zero sum. -/
+theorem explicitEulerWeight_hasSum_completedHeckeL_logModulusMean_of_sum
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1) {d : ℝ}
+    (hsum : HasSum (fun z : {z : ℂ //
+        0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ z ∧ 1 / 2 < z.re} ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ z.val : ℝ) *
+        logModulusZeroWeight explicitEulerWeight (z.val.re - 1 / 2) z.val.im) d) :
+    HasSum (fun z : {z : ℂ //
+        0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ z ∧ 1 / 2 < z.re} ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ z.val : ℝ) *
+        logModulusZeroWeight explicitEulerWeight (z.val.re - 1 / 2) z.val.im)
+      (criticalLineLogModulusMean explicitEulerWeight χ) := by
+  exact (explicitEulerWeight_completedHeckeL_logModulusMean_and_integrable_of_sum τ hτ χ hχ hsum).2
+
+/-- The explicit weight makes the signed critical-line log modulus integrable. -/
+private theorem explicitEulerWeight_finiteHeckeL_criticalLine_integrable
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1) :
+    Integrable (fun y : ℝ ↦ (explicitEulerWeight (y : ℂ)).re *
+      Real.log ‖(finiteHeckeL_exists_continuation χ).choose
+        ((1 / 2 : ℂ) + (y : ℂ) * Complex.I)‖) := by
+  have hsum := summable_weighted_completed_strict_zeros χ
+    (g := explicitEulerWeight) (fun _ hz ↦ explicitEulerWeight_norm_quartic hz)
+  exact (explicitEulerWeight_completedHeckeL_logModulusMean_and_integrable_of_sum τ hτ χ hχ hsum.hasSum).1
 
 /-- Paper: Theorem 12.5.1.1, pp. 519–520.
 Reconstruction: the pole-corrected critical-line log modulus is the weighted
@@ -31178,6 +31240,605 @@ theorem explicitEulerWeight_hasSum_completedHeckeL_logModulusMean
 end RiemannMasullo.Isolated
 
 end ExplicitWeightedLogModulus
+
+section WeightedPoleCompensation
+
+open Complex Filter FourierTransform Function MeasureTheory Metric Set
+open scoped FourierTransform Interval Topology
+
+namespace PoleCompensationGeometry5571
+
+open PrimeGapFourierCancellation
+
+set_option maxHeartbeats 3300000 in
+private theorem differentiable_weight {ψ : ℝ → ℂ} (hψ : Integrable ψ)
+    (hψc : HasCompactSupport ψ) : Differentiable ℂ (weight ψ) := by
+  intro z
+  let A (t : ℝ) : ℂ := ((2 * Real.pi * t : ℝ) : ℂ) * Complex.I
+  let E (z : ℂ) (t : ℝ) := Complex.exp (A t * z)
+  let F (z : ℂ) (t : ℝ) := E z t * ψ t
+  let D (z : ℂ) (t : ℝ) := (E z t * A t) * ψ t
+  have hA : Continuous A := by unfold A; fun_prop
+  have hE : Continuous (fun p : ℂ × ℝ ↦ E p.1 p.2) := by unfold E; fun_prop
+  have hDE : Continuous (fun p : ℂ × ℝ ↦ E p.1 p.2 * A p.2) := by fun_prop
+  have hK : IsCompact (closedBall z 1 ×ˢ tsupport ψ) :=
+    (isCompact_closedBall z 1).prod hψc
+  obtain ⟨C, hC⟩ := (hK.image hDE.norm).bddAbove
+  have hCbound (x : ℂ) (hx : x ∈ closedBall z 1) (t : ℝ) (ht : t ∈ tsupport ψ) :
+      ‖E x t * A t‖ ≤ |C| :=
+    (hC (mem_image_of_mem _ (show (x, t) ∈ closedBall z 1 ×ˢ tsupport ψ from ⟨hx, ht⟩))).trans
+      (le_abs_self _)
+  have hpart (x : ℂ) : Continuous (E x) := by
+    change Continuous (fun t : ℝ ↦ Complex.exp (A t * x))
+    exact (hA.mul continuous_const).cexp
+  have hF (x : ℂ) : Integrable (F x) := by
+    obtain ⟨C', hC'⟩ := hψc.bddAbove_image (hpart x).norm.continuousOn
+    refine (hψ.norm.const_mul |C'|).mono' ((hpart x).aestronglyMeasurable.mul hψ.aestronglyMeasurable) ?_
+    filter_upwards with t
+    by_cases ht : t ∈ tsupport ψ
+    · change ‖E x t * ψ t‖ ≤ _
+      rw [norm_mul]
+      exact mul_le_mul_of_nonneg_right ((hC' (mem_image_of_mem _ ht)).trans (le_abs_self _))
+        (norm_nonneg _)
+    · simp [F, image_eq_zero_of_notMem_tsupport ht]
+  have hd (t : ℝ) (x : ℂ) : HasDerivAt (F · t) (D x t) x := by
+    have hlin : HasDerivAt (fun w : ℂ ↦ A t * w) (A t) x := by
+      simpa only [mul_one, id_eq] using (hasDerivAt_id x).const_mul (A t)
+    exact hlin.cexp.mul_const (ψ t)
+  have hDmem : AEStronglyMeasurable (D z) volume :=
+    ((hpart z).mul hA).aestronglyMeasurable.mul hψ.aestronglyMeasurable
+  have hD : ∀ᵐ t ∂volume, ∀ x ∈ closedBall z 1, ‖D x t‖ ≤ |C| * ‖ψ t‖ := by
+    filter_upwards with t x hx
+    by_cases ht : t ∈ tsupport ψ
+    · change ‖(E x t * A t) * ψ t‖ ≤ |C| * ‖ψ t‖
+      rw [norm_mul]
+      exact mul_le_mul_of_nonneg_right (hCbound x hx t ht) (norm_nonneg _)
+    · simp [D, image_eq_zero_of_notMem_tsupport ht]
+  have hz : closedBall z 1 ∈ 𝓝 z := closedBall_mem_nhds z one_pos
+  obtain ⟨-, hderiv⟩ := hasDerivAt_integral_of_dominated_loc_of_deriv_le hz
+    (Eventually.of_forall fun x ↦ (hF x).aestronglyMeasurable) (hF z) hDmem hD
+    (hψ.norm.const_mul |C|) (ae_of_all _ fun t x _ ↦ hd t x)
+  have hEq : weight ψ = fun w ↦ ∫ t : ℝ, F w t := by
+    funext w
+    unfold weight F E A
+    apply integral_congr_ae
+    filter_upwards with t
+    rw [mul_right_comm ((2 * Real.pi * t : ℝ) : ℂ) w Complex.I]
+  rw [hEq]
+  exact hderiv.differentiableAt
+
+set_option maxHeartbeats 1500000 in
+theorem entire_eq_weight_fourier {g : ℂ → ℂ} (hg : Differentiable ℂ g)
+    (hgi : Integrable (fun y : ℝ ↦ g (y : ℂ)))
+    (hgap : HasCompactSupport (𝓕 (fun y : ℝ ↦ g (y : ℂ)))) :
+    g = weight (𝓕 (fun y : ℝ ↦ g (y : ℂ))) := by
+  let q (y : ℝ) := g (y : ℂ)
+  let ψ := 𝓕 q
+  have hq : Continuous q := hg.continuous.comp Complex.continuous_ofReal
+  have hψcont : Continuous ψ := VectorFourier.fourierIntegral_continuous Real.continuous_fourierChar
+    (innerSL ℝ).continuous₂ hgi
+  have hψi : Integrable ψ := hψcont.integrable_of_hasCompactSupport hgap
+  have hEq (y : ℝ) : g (y : ℂ) = weight ψ (y : ℂ) := by
+    have h := weight_sub_mul_I_eq_fourierInv ψ 0 y
+    have ht : tilted ψ 0 = ψ := by ext t; simp [tilted]
+    rw [Complex.ofReal_zero, zero_mul, sub_zero, ht] at h
+    exact (h.trans (hgi.fourierInv_fourier_eq hψi hq.continuousAt)).symm
+  refine (Complex.analyticOnNhd_univ_iff_differentiable.mpr hg).eq_of_frequently_eq (z₀ := 0)
+    (Complex.analyticOnNhd_univ_iff_differentiable.mpr (differentiable_weight hψi hgap)) ?_
+  have hlim : Tendsto (fun y : ℝ ↦ (y : ℂ)) (𝓝[≠] (0 : ℝ)) (𝓝[≠] (0 : ℂ)) := by
+    apply tendsto_nhdsWithin_iff.2
+    constructor
+    · simpa only [Complex.ofReal_zero] using Complex.continuous_ofReal.tendsto (0 : ℝ)
+        |>.mono_left nhdsWithin_le_nhds
+    · filter_upwards [self_mem_nhdsWithin] with y hy
+      simpa only [mem_compl_iff, mem_singleton_iff, Complex.ofReal_eq_zero] using hy
+  exact hlim.frequently (Frequently.of_forall hEq)
+
+private theorem integral_fourier_pairing {q κ : ℝ → ℂ}
+    (hq : Integrable q) (hκ : Integrable κ) :
+    (∫ y : ℝ, q y * 𝓕 κ y) = ∫ t : ℝ, κ t * 𝓕 q t := by
+  have h := VectorFourier.integral_fourierIntegral_smul_eq_flip (L := innerₗ ℝ)
+    Real.continuous_fourierChar continuous_inner hκ hq
+  calc
+    _ = ∫ y : ℝ, 𝓕 κ y * q y := integral_congr_ae
+      (ae_of_all _ fun y ↦ mul_comm (q y) (𝓕 κ y))
+    _ = _ := by simpa using! h
+
+noncomputable def poleCompensationSpectrum (a d : ℝ) : ℝ → ℂ :=
+  (Icc (-d) d).indicator (fun t : ℝ ↦ ∫ u in 0..a, (Real.cosh (2 * Real.pi * t * u) : ℂ))
+
+/-- The logarithm of the boundary pole compensator, with angular cutoff (2πd). -/
+noncomputable def poleCompensation (a d t : ℝ) : ℝ :=
+  (2 * Real.pi) * (𝓕 (poleCompensationSpectrum a d) t).re
+
+private theorem integral_cosh_fourier_of_even {g : ℂ → ℂ} {ψ : ℝ → ℂ}
+    (hEq : g = weight ψ) (heven : ∀ z, g (-z) = g z)
+    (hψ : Integrable ψ) (hψc : HasCompactSupport ψ) (u : ℝ) :
+    (∫ t : ℝ, (Real.cosh (2 * Real.pi * t * u) : ℂ) * ψ t) =
+      g (-(u : ℂ) * Complex.I) := by
+  have hexp (v : ℝ) :
+      (∫ t : ℝ, Complex.exp ((2 * Real.pi * t * v : ℝ) : ℂ) * ψ t) =
+        g (-(v : ℂ) * Complex.I) := by
+    rw [hEq, weight]
+    apply integral_congr_ae
+    filter_upwards with t
+    congr 2
+    push_cast
+    linear_combination (2 * (Real.pi : ℂ) * t * v) * Complex.I_sq
+  have hpos : Integrable (fun t : ℝ ↦ Complex.exp ((2 * Real.pi * t * u : ℝ) : ℂ) * ψ t) := by
+    let E (t : ℝ) := Complex.exp ((2 * Real.pi * t * u : ℝ) : ℂ)
+    have hE : Continuous E := by unfold E; fun_prop
+    obtain ⟨M, hM⟩ := hψc.bddAbove_image hE.norm.continuousOn
+    apply (hψ.norm.const_mul |M|).mono' (hE.aestronglyMeasurable.mul hψ.aestronglyMeasurable)
+    filter_upwards with t
+    by_cases ht : t ∈ tsupport ψ
+    · change ‖E t * ψ t‖ ≤ _
+      rw [norm_mul]
+      exact mul_le_mul_of_nonneg_right ((hM (mem_image_of_mem _ ht)).trans (le_abs_self M))
+        (norm_nonneg _)
+    · simp [image_eq_zero_of_notMem_tsupport ht]
+  have hneg : Integrable (fun t : ℝ ↦ Complex.exp ((2 * Real.pi * t * (-u) : ℝ) : ℂ) * ψ t) := by
+    let E (t : ℝ) := Complex.exp ((2 * Real.pi * t * (-u) : ℝ) : ℂ)
+    have hE : Continuous E := by unfold E; fun_prop
+    obtain ⟨M, hM⟩ := hψc.bddAbove_image hE.norm.continuousOn
+    apply (hψ.norm.const_mul |M|).mono' (hE.aestronglyMeasurable.mul hψ.aestronglyMeasurable)
+    filter_upwards with t
+    by_cases ht : t ∈ tsupport ψ
+    · change ‖E t * ψ t‖ ≤ _
+      rw [norm_mul]
+      exact mul_le_mul_of_nonneg_right ((hM (mem_image_of_mem _ ht)).trans (le_abs_self M))
+        (norm_nonneg _)
+    · simp [image_eq_zero_of_notMem_tsupport ht]
+  have hsplit (t : ℝ) : (Real.cosh (2 * Real.pi * t * u) : ℂ) * ψ t =
+      (1 / 2 : ℂ) * (Complex.exp ((2 * Real.pi * t * u : ℝ) : ℂ) * ψ t +
+        Complex.exp ((2 * Real.pi * t * (-u) : ℝ) : ℂ) * ψ t) := by
+    rw [Real.cosh_eq]
+    push_cast
+    rw [mul_neg]
+    ring
+  simp_rw [hsplit]
+  rw [integral_const_mul, integral_add hpos hneg, hexp u, hexp (-u)]
+  push_cast
+  rw [neg_neg, show g ((u : ℂ) * Complex.I) = g (-(u : ℂ) * Complex.I) from
+    by simpa only [neg_mul] using (heven ((u : ℂ) * Complex.I)).symm]
+  ring
+
+set_option maxHeartbeats 1000000 in
+private theorem integral_band_cosh_swap {ψ : ℝ → ℂ} (hψ : Integrable ψ)
+    {a d : ℝ} (hband : support ψ ⊆ Icc (-d) d) :
+    (∫ t : ℝ, poleCompensationSpectrum a d t * ψ t) =
+      ∫ u in 0..a, ∫ t : ℝ, (Real.cosh (2 * Real.pi * t * u) : ℂ) * ψ t := by
+  let M := (volume : Measure ℝ).restrict (uIoc 0 a)
+  let f (u t : ℝ) := (Real.cosh (2 * Real.pi * t * u) : ℂ)
+  have hf : Continuous f.uncurry := by unfold f Function.uncurry; fun_prop
+  have hfinite : IsFiniteMeasure M :=
+    isFiniteMeasure_restrict.mpr <|
+      measure_ne_top_of_subset uIoc_subset_uIcc isCompact_uIcc.measure_ne_top
+  have hprod : Integrable (fun p : ℝ × ℝ ↦ (1 : ℝ) * ‖ψ p.2‖) (M.prod volume) :=
+    (integrable_const (μ := M) (1 : ℝ)).mul_prod hψ.norm
+  obtain ⟨C, hC⟩ := ((isCompact_uIcc.prod isCompact_Icc).image hf.norm).bddAbove
+  have h := (hprod.const_mul |C|)
+  have hint : Integrable (uncurry (fun u t ↦ f u t * ψ t)) (M.prod volume) := by
+    apply h.mono' (hf.aestronglyMeasurable.mul (hψ.aestronglyMeasurable.comp_quasiMeasurePreserving
+      (Measure.quasiMeasurePreserving_snd (μ := M) (ν := (volume : Measure ℝ)))))
+    filter_upwards [(Measure.quasiMeasurePreserving_fst (μ := M)
+      (ν := (volume : Measure ℝ))).ae (ae_restrict_mem measurableSet_uIoc)]
+      with p hp
+    by_cases ht : p.2 ∈ Icc (-d) d
+    · have hlt : ‖f p.1 p.2‖ ≤ |C| := (hC (mem_image_of_mem _
+        (show p ∈ uIcc 0 a ×ˢ Icc (-d) d from ⟨uIoc_subset_uIcc hp, ht⟩))).trans (le_abs_self _)
+      change ‖f p.1 p.2 * ψ p.2‖ ≤ |C| * (1 * ‖ψ p.2‖)
+      simpa only [norm_mul, one_mul] using
+        mul_le_mul_of_nonneg_right hlt (norm_nonneg (ψ p.2))
+    · have hz : ψ p.2 = 0 := notMem_support.mp (fun hc ↦ ht (hband hc))
+      simp [hz]
+  rw [intervalIntegral_integral_swap hint]
+  apply integral_congr_ae
+  filter_upwards with t
+  change (Icc (-d) d).indicator (fun x ↦ ∫ u in 0..a, f u x) t * ψ t = _
+  rw [intervalIntegral.integral_mul_const]
+  by_cases ht : t ∈ Icc (-d) d
+  · rw [indicator_of_mem ht]
+  · rw [notMem_support.mp (fun hc ↦ ht (hband hc)), mul_zero, mul_zero]
+
+private theorem integrable_poleCompensationSpectrum (a d : ℝ) :
+    Integrable (poleCompensationSpectrum a d) := by
+  have hc : Continuous (fun t : ℝ ↦ ∫ u in 0..a, (Real.cosh (2 * Real.pi * t * u) : ℂ)) := by
+    exact intervalIntegral.continuous_parametric_intervalIntegral_of_continuous'
+      (μ := volume) (f := fun t u : ℝ ↦ (Real.cosh (2 * Real.pi * t * u) : ℂ))
+      (by unfold Function.uncurry; fun_prop) _ _
+  exact (hc.integrableOn_Icc).integrable_indicator measurableSet_Icc
+
+set_option maxHeartbeats 2000000 in
+theorem weighted_poleCompensation_integral {g : ℂ → ℂ} {a d : ℝ}
+    (hg : Differentiable ℂ g) (heven : ∀ z, g (-z) = g z)
+    (hreal : ∀ y : ℝ, (g (y : ℂ)).im = 0)
+    (hgi : Integrable (fun y : ℝ ↦ g (y : ℂ)))
+    (hband : support (𝓕 (fun y : ℝ ↦ g (y : ℂ))) ⊆ Icc (-d) d) :
+    Integrable (fun y : ℝ ↦ (g (y : ℂ)).re * poleCompensation a d y) ∧
+    (∫ y : ℝ, (g (y : ℂ)).re * poleCompensation a d y) =
+      2 * Real.pi * ∫ u in 0..a, (g (-(u : ℂ) * Complex.I)).re := by
+  let q (y : ℝ) := g (y : ℂ)
+  let ψ := 𝓕 q
+  let κ := poleCompensationSpectrum a d
+  have hψc : HasCompactSupport ψ := HasCompactSupport.of_support_subset_isCompact
+    isCompact_Icc hband
+  have hψi : Integrable ψ := (VectorFourier.fourierIntegral_continuous
+    Real.continuous_fourierChar (innerSL ℝ).continuous₂ hgi).integrable_of_hasCompactSupport hψc
+  have hEq : g = weight ψ := entire_eq_weight_fourier hg hgi hψc
+  have hκi : Integrable κ := integrable_poleCompensationSpectrum a d
+  have hκc : Continuous (𝓕 κ) := VectorFourier.fourierIntegral_continuous
+    Real.continuous_fourierChar (innerSL ℝ).continuous₂ hκi
+  have hint : Integrable (fun y ↦ q y * 𝓕 κ y) := by
+    refine (hgi.norm.mul_const (∫ t : ℝ, ‖κ t‖)).mono'
+      (hgi.aestronglyMeasurable.mul hκc.aestronglyMeasurable) ?_
+    filter_upwards with y
+    rw [norm_mul]
+    exact mul_le_mul_of_nonneg_left (Real.norm_fourier_le_integral_norm κ y) (norm_nonneg _)
+  have hp : (∫ y : ℝ, q y * 𝓕 κ y) = ∫ u in 0..a, g (-(u : ℂ) * Complex.I) := by
+    rw [integral_fourier_pairing hgi hκi, integral_band_cosh_swap hψi hband]
+    apply intervalIntegral.integral_congr
+    intro u _
+    exact integral_cosh_fourier_of_even hEq heven hψi hψc u
+  have hre (y : ℝ) : (q y * 𝓕 κ y).re = (q y).re * (𝓕 κ y).re := by
+    rw [Complex.mul_re, hreal y, zero_mul, sub_zero]
+  have hgc := hg.continuous
+  have hiu : IntervalIntegrable (fun u : ℝ ↦ g (-(u : ℂ) * Complex.I)) volume 0 a :=
+    (by fun_prop : Continuous (fun u : ℝ ↦ g (-(u : ℂ) * Complex.I))).intervalIntegrable 0 a
+  have hrealInt : (∫ y : ℝ, q y * 𝓕 κ y).re = ∫ y : ℝ, (q y * 𝓕 κ y).re :=
+    (integral_re hint).symm
+  have hrealIntU : (∫ u in 0..a, g (-(u : ℂ) * Complex.I)).re =
+      ∫ u in 0..a, (g (-(u : ℂ) * Complex.I)).re :=
+    (intervalIntegral.intervalIntegral_re hiu).symm
+  refine ⟨?_, ?_⟩
+  · have hm := Complex.reCLM.integrable_comp hint
+    convert hm.const_mul (2 * Real.pi) using 1
+    funext y
+    change (q y).re * ((2 * Real.pi) * (𝓕 κ y).re) = 2 * Real.pi * (q y * 𝓕 κ y).re
+    rw [hre]
+    ring
+  · calc
+      _ = 2 * Real.pi * (∫ y : ℝ, q y * 𝓕 κ y).re := by
+        rw [hrealInt, ← integral_const_mul]
+        apply integral_congr_ae
+        filter_upwards with y
+        change (q y).re * (2 * Real.pi * (𝓕 κ y).re) = _
+        rw [hre]
+        ring
+      _ = _ := by rw [hp, hrealIntU]
+
+
+end PoleCompensationGeometry5571
+
+end WeightedPoleCompensation
+
+section CompensatedJensen
+
+open Filter Function MeasureTheory NumberField Set
+open scoped ENNReal NNReal
+
+namespace RiemannMasullo.Isolated
+
+private theorem exp_two_mul_integral_log_norm_le_integral_norm_sq
+    {α : Type*} [MeasurableSpace α] {μ : Measure α} [IsProbabilityMeasure μ] {f : α → ℂ}
+    (hne : ∀ᵐ x ∂μ, f x ≠ 0)
+    (hlog : Integrable (fun x ↦ Real.log ‖f x‖) μ)
+    (hsq : Integrable (fun x ↦ ‖f x‖ ^ 2) μ) :
+    Real.exp (2 * (∫ x, Real.log ‖f x‖ ∂μ)) ≤ ∫ x, ‖f x‖ ^ 2 ∂μ := by
+  have hexp : (Real.exp ∘ fun x ↦ 2 * Real.log ‖f x‖) =ᵐ[μ] (fun x ↦ ‖f x‖ ^ 2) := by
+    filter_upwards [hne] with x hx
+    simp only [Function.comp_apply]
+    calc
+      Real.exp (2 * Real.log ‖f x‖) = Real.exp (Real.log (‖f x‖ ^ 2)) := by
+        rw [Real.log_pow]
+        norm_num
+      _ = ‖f x‖ ^ 2 := Real.exp_log (pow_pos (norm_pos_iff.mpr hx) _)
+  have hj := convexOn_exp.map_integral_le Real.continuous_exp.continuousOn isClosed_univ
+    (ae_of_all _ fun _ ↦ mem_univ _) (hlog.const_mul 2) (hsq.congr hexp.symm)
+  rw [integral_const_mul] at hj
+  exact hj.trans_eq (integral_congr_ae hexp)
+
+private theorem finiteHeckeL_criticalLine_ae_ne_zero
+    {F : Type*} [Field F] [NumberField F]
+    (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F)) :
+    ∀ᵐ t : ℝ, (finiteHeckeL_exists_continuation χ).choose
+      ((1 / 2 : ℂ) + (t : ℂ) * Complex.I) ≠ 0 := by
+  let L := (finiteHeckeL_exists_continuation χ).choose
+  let z (t : ℝ) := (1 / 2 : ℂ) + (t : ℂ) * Complex.I
+  have hL : MeromorphicOn L univ :=
+    (finiteHeckeL_exists_continuation χ).choose_spec.1.meromorphicOn
+  have hz : Injective z := by
+    intro s t h
+    have hz_im (u : ℝ) : (z u).im = (1 / 2 : ℂ).im + u := by simp [z, Complex.mul_im]
+    have hIm := congrArg Complex.im h
+    rw [hz_im, hz_im] at hIm
+    exact add_left_cancel hIm
+  have hcod : {x : ℂ | L x ≠ 0} ∈ codiscreteWithin (univ : Set ℂ) :=
+    hL.codiscreteWithin_setOfPred_ne_zero (fun x _ ↦ LogModulusDivisor.finite_order_ne_top χ x)
+  let S := {x : ℂ | L x = 0}
+  have hS : S.Countable := (HereditarilyLindelofSpace.isLindelof _).countable_of_isDiscrete
+    (by simpa only [inter_univ] using isDiscrete_of_codiscreteWithin (U := univ) (s := S) hcod)
+  exact (hS.preimage hz).ae_notMem volume
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: a compensator with the prescribed weighted pole mean and
+finite delay polynomials with zero weighted log mean and near-unit squared
+moments suffice for the arithmetic upper bound for the explicit weight. -/
+theorem criticalLineLogModulusMean_le_zero_of_compensated_delay_polynomials
+    {F : Type*} [Field F] [NumberField F]
+    (τ : ℝ≥0ˣ →ₜ* IdeleClassGroup (𝓞 F) F) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F)) (hχ : ∀ t, χ (τ t) = 1)
+    (k : ℝ → ℂ) :
+    let L (t : ℝ) := (finiteHeckeL_exists_continuation χ).choose
+      ((1 / 2 : ℂ) + (t : ℂ) * Complex.I)
+    let w (t : ℝ) := (explicitEulerWeight (t : ℂ)).re
+    let pole : ℝ := by
+      classical
+      exact if χ = 1 then logModulusZeroWeight explicitEulerWeight (1 / 2) 0 else 0
+    (∀ᵐ t : ℝ, k t ≠ 0) →
+    Integrable (fun t ↦ w t * Real.log ‖k t‖) →
+    (∫ t, w t * Real.log ‖k t‖) = 2 * Real.pi * pole →
+    (∀ ε : ℝ, 0 < ε → ∃ (n : ℕ) (c : Fin n → ℂ) (u : Fin n → ℝ),
+      (∀ j, Real.log 2 ≤ u j) ∧
+      let p (t : ℝ) := 1 + ∑ j, c j * Complex.exp ((-u j * t : ℝ) * Complex.I)
+      (∀ᵐ t : ℝ, p t ≠ 0) ∧
+      Integrable (fun t ↦ w t * Real.log ‖p t‖) ∧
+      (∫ t, w t * Real.log ‖p t‖) = 0 ∧
+      Integrable (fun t ↦ w t * ‖L t * k t * p t‖ ^ 2) ∧
+      (∫ t, w t * ‖L t * k t * p t‖ ^ 2) ≤ (∫ t, w t) * (1 + ε)) →
+    criticalLineLogModulusMean explicitEulerWeight χ ≤ 0 := by
+  classical
+  intro L w pole hk hlogk hcomp hmoment
+  have hcont : Continuous (fun t : ℝ ↦ explicitEulerWeight (t : ℂ)) :=
+    differentiable_explicitEulerWeight.continuous.comp Complex.continuous_ofReal
+  have hpos (t : ℝ) : 0 < w t := explicitEulerWeight_positive (z := (t : ℂ)) (by simp)
+  have hwC : Integrable (fun t : ℝ ↦ explicitEulerWeight (t : ℂ)) :=
+    (integrable_inv_one_add_sq.const_mul 16).mono' hcont.aestronglyMeasurable
+      (ae_of_all _ fun t ↦ by
+        simpa using explicitEulerWeight_strip_bound (z := (t : ℂ)) (by simp))
+  have hw : Integrable w := Complex.reCLM.integrable_comp hwC
+  let m := ∫ t, w t
+  have hm : 0 < m := by
+    apply (integral_pos_iff_support_of_nonneg (fun t ↦ (hpos t).le) hw).mpr
+    have hs : support w = univ := by
+      ext t
+      simp [Function.mem_support, (hpos t).ne']
+    rw [hs]
+    exact isOpen_univ.measure_pos volume univ_nonempty
+  let ρ (t : ℝ) := ENNReal.ofReal (w t / m)
+  let ν := volume.withDensity ρ
+  have hρ : Measurable ρ := ((Complex.continuous_re.comp hcont).measurable.div_const m).ennreal_ofReal
+  have hρfin : ∀ᵐ t ∂(volume : Measure ℝ), ρ t < ∞ :=
+    ae_of_all _ fun _ ↦ ENNReal.ofReal_lt_top
+  have hρreal (t : ℝ) : (ρ t).toReal = w t / m :=
+    ENNReal.toReal_ofReal (div_nonneg (hpos t).le hm.le)
+  have : IsProbabilityMeasure ν := by
+    constructor
+    change volume.withDensity ρ univ = 1
+    rw [withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ]
+    change (∫⁻ t : ℝ, ENNReal.ofReal (w t / m)) = 1
+    rw [← ofReal_integral_eq_lintegral_ofReal (hw.div_const m)
+      (ae_of_all _ fun t ↦ div_nonneg (hpos t).le hm.le)]
+    rw [integral_div, div_self hm.ne', ENNReal.ofReal_one]
+  have hν : ν ≪ volume := withDensity_absolutelyContinuous _ _
+  have hintegral (g : ℝ → ℝ) : (∫ t, g t ∂ν) = (∫ t, w t * g t) / m := by
+    rw [integral_withDensity_eq_integral_toReal_smul hρ hρfin, ← integral_div]
+    congr 1
+    funext t
+    rw [hρreal, smul_eq_mul, div_mul_eq_mul_div]
+  have hintegrable {g : ℝ → ℝ} (hg : Integrable (fun t ↦ w t * g t)) : Integrable g ν := by
+    apply (integrable_withDensity_iff_integrable_smul' hρ hρfin).mpr
+    simpa only [hρreal, smul_eq_mul, div_mul_eq_mul_div] using hg.div_const m
+  have hL := hν.ae_le (finiteHeckeL_criticalLine_ae_ne_zero χ)
+  have hkν := hν.ae_le hk
+  have hlogL : Integrable (fun t ↦ Real.log ‖L t‖) ν :=
+    hintegrable (explicitEulerWeight_finiteHeckeL_criticalLine_integrable τ hτ χ hχ)
+  have hlogkν := hintegrable hlogk
+  let J := (∫ t, w t * Real.log ‖L t‖) + 2 * Real.pi * pole
+  have hj : Real.exp (2 * (J / m)) ≤ 1 := by
+    by_contra! h
+    let ε := (Real.exp (2 * (J / m)) - 1) / 2
+    obtain ⟨n, c, u, _, hp, hlogp, hpmean, hsq, hpbound⟩ := hmoment ε (by dsimp [ε]; linarith)
+    let p (t : ℝ) := 1 + ∑ j, c j * Complex.exp ((-u j * t : ℝ) * Complex.I)
+    have hpν : ∀ᵐ t ∂ν, p t ≠ 0 := hν.ae_le hp
+    have hlogpν : Integrable (fun t ↦ Real.log ‖p t‖) ν := hintegrable hlogp
+    change (∫ t, w t * Real.log ‖p t‖) = 0 at hpmean
+    have hne : ∀ᵐ t ∂ν, L t * k t * p t ≠ 0 := by
+      filter_upwards [hL, hkν, hpν] with t ht hkt hpt
+      exact mul_ne_zero (mul_ne_zero ht hkt) hpt
+    have hlogs : (fun t ↦ Real.log ‖L t * k t * p t‖) =ᵐ[ν]
+        (fun t ↦ Real.log ‖L t‖ + Real.log ‖k t‖ + Real.log ‖p t‖) := by
+      filter_upwards [hL, hkν, hpν] with t ht hkt hpt
+      rw [norm_mul, norm_mul, Real.log_mul (mul_ne_zero (norm_ne_zero_iff.mpr ht)
+        (norm_ne_zero_iff.mpr hkt)) (norm_ne_zero_iff.mpr hpt),
+        Real.log_mul (norm_ne_zero_iff.mpr ht) (norm_ne_zero_iff.mpr hkt)]
+    have hnorm := exp_two_mul_integral_log_norm_le_integral_norm_sq hne
+      (((hlogL.add hlogkν).add hlogpν).congr hlogs.symm) (hintegrable hsq)
+    have hadd := integral_add (hlogL.add hlogkν) hlogpν
+    simp only [Pi.add_apply] at hadd
+    rw [integral_congr_ae hlogs, hadd, integral_add hlogL hlogkν,
+      hintegral, hintegral, hintegral, hcomp, hpmean, zero_div, add_zero, ← add_div] at hnorm
+    have hpbound' : (∫ t, ‖L t * k t * p t‖ ^ 2 ∂ν) ≤ 1 + ε := by
+      rw [hintegral, div_le_iff₀ hm, mul_comm (1 + ε) m]
+      exact hpbound
+    dsimp [ε] at hpbound'
+    exact (not_le_of_gt h) (by linarith only [hnorm, hpbound'])
+  rw [← Real.exp_zero, Real.exp_le_exp] at hj
+  have hJ : J ≤ 0 := by
+    have hdiv : J / m ≤ 0 := by linarith only [hj]
+    simpa using (div_le_iff₀ hm).mp hdiv
+  change (∫ t, w t * Real.log ‖L t‖) / (2 * Real.pi) + pole ≤ 0
+  have hpi : 0 < 2 * Real.pi := by positivity
+  have hbound : (∫ t, w t * Real.log ‖L t‖) / (2 * Real.pi) ≤ -pole := by
+    apply (div_le_iff₀ hpi).mpr
+    rw [neg_mul, mul_comm pole]
+    dsimp [J] at hJ
+    linarith only [hJ]
+  linarith only [hbound]
+
+end RiemannMasullo.Isolated
+
+end CompensatedJensen
+
+section ExplicitPoleCompensationCriterion
+
+open Filter Function MeasureTheory NumberField Set
+open scoped FourierTransform Interval NNReal Topology
+
+namespace RiemannMasullo.Isolated
+
+private theorem explicitEulerWeight_boundary_integrable :
+    Integrable (fun t : ℝ ↦ explicitEulerWeight (t : ℂ)) :=
+  (integrable_inv_one_add_sq.const_mul 16).mono'
+    (differentiable_explicitEulerWeight.continuous.comp
+      Complex.continuous_ofReal).aestronglyMeasurable
+    (ae_of_all _ fun t ↦ by
+      simpa using explicitEulerWeight_strip_bound (z := (t : ℂ)) (by simp))
+
+private theorem explicitEulerWeight_fourier_support :
+    support (𝓕 (fun t : ℝ ↦ explicitEulerWeight (t : ℂ))) ⊆
+      Icc (-(2 * explicitBandwidth)) (2 * explicitBandwidth) := by
+  intro ξ hξ
+  by_contra hξ'
+  have hgap : 2 * explicitBandwidth < |ξ| :=
+    lt_of_not_ge fun h ↦ hξ' (abs_le.mp h)
+  have hscale : (ξ * (2 * Real.pi)) / (2 * Real.pi) = ξ :=
+    mul_div_cancel_right₀ ξ (by positivity)
+  have hweight (t : ℝ) :
+      (PrimeGapFourierCancellation.weight explicitSpectrum ((t : ℂ) - (0 : ℂ) * Complex.I) *
+        PrimeGapFourierCancellation.weight explicitSpectrum (-((t : ℂ) - (0 : ℂ) * Complex.I))) ^ 2 =
+        explicitEulerWeight (t : ℂ) := by
+    simp only [weight_explicitSpectrum, zero_mul, sub_zero, explicitEulerWeight]
+  have h := PrimeGapFourierCancellation.integral_weight_mul_weight_neg_sq_shift_mode_eq_zero
+    explicitSpectrum_integrable explicitSpectrum_compact (u := 0) (freq := ξ * (2 * Real.pi))
+    explicitSpectrum_support
+    (by simpa only [Complex.ofReal_zero, hweight] using explicitEulerWeight_boundary_integrable)
+    (by rwa [hscale])
+  simp only [Complex.ofReal_zero, hweight] at h
+  rw [PrimeGapFourierCancellation.integral_mul_mode_eq_fourier, hscale] at h
+  exact hξ h
+
+/-- The boundary factor whose weighted log norm supplies the principal pole
+correction. Its Fourier cutoff is the first possible nonconstant Euler delay. -/
+noncomputable def explicitEulerWeight_poleCompensator {F : Type*} [Field F] [NumberField F]
+    (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F)) (t : ℝ) : ℂ := by
+  classical
+  exact if χ = 1 then
+    (Real.exp (PoleCompensationGeometry5571.poleCompensation
+      (1 / 2) (Real.log 2 / (2 * Real.pi)) t) : ℂ)
+  else 1
+
+private theorem explicitEulerWeight_poleCompensator_spec {F : Type*} [Field F] [NumberField F]
+    (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F)) :
+    let w (t : ℝ) := (explicitEulerWeight (t : ℂ)).re
+    let k := explicitEulerWeight_poleCompensator χ
+    let pole : ℝ := by
+      classical
+      exact if χ = 1 then logModulusZeroWeight explicitEulerWeight (1 / 2) 0 else 0
+    (∀ t, k t ≠ 0) ∧
+      Integrable (fun t ↦ w t * Real.log ‖k t‖) ∧
+      (∫ t, w t * Real.log ‖k t‖) = 2 * Real.pi * pole := by
+  classical
+  intro w k pole
+  by_cases hχ : χ = 1
+  · let d := Real.log 2 / (2 * Real.pi)
+    have hband : support (𝓕 (fun t : ℝ ↦ explicitEulerWeight (t : ℂ))) ⊆ Icc (-d) d :=
+      explicitEulerWeight_fourier_support.trans
+        (Icc_subset_Icc (neg_le_neg explicitBandwidth_gap.le) explicitBandwidth_gap.le)
+    have heven (z : ℂ) : explicitEulerWeight (-z) = explicitEulerWeight z := by
+      rw [explicitEulerWeight, explicitEulerWeight, neg_neg, mul_comm]
+    obtain ⟨hInt, hMean⟩ :=
+      PoleCompensationGeometry5571.weighted_poleCompensation_integral (a := 1 / 2) (d := d)
+        differentiable_explicitEulerWeight heven
+        explicitWeight_expIntegral_im_eq_zero explicitEulerWeight_boundary_integrable hband
+    have hk (t : ℝ) :
+        k t = (Real.exp (PoleCompensationGeometry5571.poleCompensation (1 / 2) d t) : ℂ) := by
+      simp [k, explicitEulerWeight_poleCompensator, hχ, d]
+    have hlog (t : ℝ) :
+        Real.log ‖k t‖ = PoleCompensationGeometry5571.poleCompensation (1 / 2) d t := by
+      rw [hk, Complex.norm_real, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _), Real.log_exp]
+    refine ⟨fun t ↦ ?_, ?_, ?_⟩
+    · rw [hk, Complex.ofReal_ne_zero]
+      exact (Real.exp_pos _).ne'
+    · simpa only [hlog] using hInt
+    · have hpole : pole = logModulusZeroWeight explicitEulerWeight (1 / 2) 0 := by
+        simp [pole, hχ]
+      simpa only [hlog, hpole, logModulusZeroWeight, Complex.ofReal_zero, zero_sub, neg_mul]
+        using hMean
+  · simp [k, explicitEulerWeight_poleCompensator, pole, hχ]
+
+private theorem finiteDelayPolynomial_ae_ne_zero {n : ℕ}
+    (c : Fin n → ℂ) (u : Fin n → ℝ) (hu : ∀ j, Real.log 2 ≤ u j) :
+    ∀ᵐ t : ℝ, 1 + ∑ j, c j * Complex.exp ((-u j * t : ℝ) * Complex.I) ≠ 0 := by
+  let P (z : ℂ) := 1 + ∑ j, c j * Complex.exp (-(u j : ℂ) * z)
+  have hP : AnalyticOnNhd ℂ P univ := by
+    intro z _
+    unfold P
+    fun_prop
+  have hlim : Tendsto (fun x : ℝ ↦ P (x : ℂ)) atTop (𝓝 1) := by
+    have hsum : Tendsto (fun x : ℝ ↦ ∑ j, c j * Complex.exp (-(u j : ℂ) * (x : ℂ)))
+        atTop (𝓝 0) := by
+      suffices h : Tendsto (fun x : ℝ ↦ ∑ j, c j * Complex.exp (-(u j : ℂ) * (x : ℂ)))
+          atTop (𝓝 (∑ _ : Fin n, (0 : ℂ))) by simpa only [Finset.sum_const_zero] using h
+      refine tendsto_finsetSum _ fun j _ ↦ ?_
+      have hu' : 0 < u j := (Real.log_pos (by norm_num : (1 : ℝ) < 2)).trans_le (hu j)
+      have he : Tendsto (fun x : ℝ ↦ Real.exp (-u j * x)) atTop (𝓝 0) :=
+        Real.tendsto_exp_atBot.comp ((tendsto_const_mul_atBot_of_neg (neg_neg_of_pos hu')).mpr
+          tendsto_id)
+      have heC := (Complex.continuous_ofReal.tendsto (0 : ℝ)).comp he
+      simpa only [Function.comp_apply, Complex.ofReal_zero, Complex.ofReal_exp,
+        Complex.ofReal_mul, Complex.ofReal_neg, mul_zero] using heC.const_mul (c j)
+    simpa only [P, add_zero] using
+      (tendsto_const_nhds : Tendsto (fun _ : ℝ ↦ (1 : ℂ)) atTop (𝓝 1)).add hsum
+  obtain ⟨x, hx⟩ := (hlim.eventually_ne (one_ne_zero : (1 : ℂ) ≠ 0)).exists
+  have hxOrder : meromorphicOrderAt P (x : ℂ) = 0 :=
+    (hP _ (mem_univ _)).meromorphicNFAt.meromorphicOrderAt_eq_zero_iff.mpr hx
+  have hcod : {z : ℂ | P z ≠ 0} ∈ codiscreteWithin (univ : Set ℂ) := by
+    apply hP.meromorphicOn.codiscreteWithin_setOfPred_ne_zero
+    intro z hz
+    apply hP.meromorphicOn.meromorphicOrderAt_ne_top_of_isPreconnected
+      isPreconnected_univ (mem_univ (x : ℂ)) hz
+    rw [hxOrder]
+    exact WithTop.coe_ne_top
+  let S := {z : ℂ | P z = 0}
+  have hS : S.Countable := (HereditarilyLindelofSpace.isLindelof _).countable_of_isDiscrete
+    (by simpa only [inter_univ] using isDiscrete_of_codiscreteWithin (U := univ) (s := S) hcod)
+  let z (t : ℝ) := (t : ℂ) * Complex.I
+  have hz : Injective z := fun _ _ h ↦ Complex.ofReal_injective (mul_right_cancel₀ Complex.I_ne_zero h)
+  have hne : ∀ᵐ t : ℝ, P (z t) ≠ 0 := (hS.preimage hz).ae_notMem volume
+  simpa only [P, z, Complex.ofReal_mul, Complex.ofReal_neg, mul_assoc] using hne
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: for the explicit calibrated pole compensator, approximate
+unit second moments by finite delayed polynomials whose weighted log norm
+has integral zero. These approximants suffice for the arithmetic upper bound. -/
+theorem criticalLineLogModulusMean_le_zero_of_explicit_poleCompensated_delay_polynomials
+    {F : Type*} [Field F] [NumberField F]
+    (τ : ℝ≥0ˣ →ₜ* IdeleClassGroup (𝓞 F) F) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F)) (hχ : ∀ t, χ (τ t) = 1) :
+    let L (t : ℝ) := (finiteHeckeL_exists_continuation χ).choose
+      ((1 / 2 : ℂ) + (t : ℂ) * Complex.I)
+    let w (t : ℝ) := (explicitEulerWeight (t : ℂ)).re
+    let k := explicitEulerWeight_poleCompensator χ
+    (∀ ε : ℝ, 0 < ε → ∃ (n : ℕ) (c : Fin n → ℂ) (u : Fin n → ℝ),
+      (∀ j, Real.log 2 ≤ u j) ∧
+      let p (t : ℝ) := 1 + ∑ j, c j * Complex.exp ((-u j * t : ℝ) * Complex.I)
+      Integrable (fun t ↦ w t * Real.log ‖p t‖) ∧
+      (∫ t, w t * Real.log ‖p t‖) = 0 ∧
+      Integrable (fun t ↦ w t * ‖L t * k t * p t‖ ^ 2) ∧
+      (∫ t, w t * ‖L t * k t * p t‖ ^ 2) ≤ (∫ t, w t) * (1 + ε)) →
+    criticalLineLogModulusMean explicitEulerWeight χ ≤ 0 := by
+  intro L w k hmoment
+  obtain ⟨hne, hInt, hCal⟩ := explicitEulerWeight_poleCompensator_spec χ
+  apply criticalLineLogModulusMean_le_zero_of_compensated_delay_polynomials τ hτ χ hχ k
+    (ae_of_all _ hne) hInt hCal
+  intro ε hε
+  obtain ⟨n, c, u, hu, h⟩ := hmoment ε hε
+  exact ⟨n, c, u, hu, finiteDelayPolynomial_ae_ne_zero c u hu, h⟩
+
+end RiemannMasullo.Isolated
+
+end ExplicitPoleCompensationCriterion
 
 section ExteriorZerosArithmeticUpper
 
