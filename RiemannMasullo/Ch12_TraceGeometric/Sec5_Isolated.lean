@@ -26,6 +26,7 @@ import Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv
 import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 import Mathlib.Analysis.SpecialFunctions.Gamma.Basic
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
+import Mathlib.Analysis.SpecialFunctions.Integrability.Log
 import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
 import Mathlib.Data.Finset.NatDivisors
@@ -38,6 +39,7 @@ import Mathlib.MeasureTheory.Function.LpSeminorm.TriangleInequality
 import Mathlib.MeasureTheory.Group.Integral
 import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
+import Mathlib.MeasureTheory.Integral.IntegralEqImproper
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.IntegrationByParts
 import Mathlib.MeasureTheory.Integral.Pi
@@ -54,6 +56,7 @@ import Mathlib.Topology.Algebra.IsOpenUnits
 import Mathlib.Tactic.Abel
 import Mathlib.Tactic.NoncommRing
 import Mathlib.Topology.MetricSpace.Ultra.TotallySeparated
+import Mathlib.Topology.Order.ProjIcc
 import RiemannMasullo.AppA_AlgebraicNT.Sec2b
 import RiemannMasullo.AppA_AlgebraicNT.Sec3
 import RiemannMasullo.AppB_AnalyticNT.Sec4b
@@ -17236,6 +17239,573 @@ theorem weightedLogModulus_rectangle
     have hpoint : point ρ.re ρ.im = ρ := Complex.re_add_im ρ
     rw [← hRe ρ.re ρ.im, hpoint]
   linarith [hb', hm]
+
+namespace LogModulusBoundary
+
+/-- Real form of the logarithmic norm of a translated complex coordinate. -/
+private def logRadius (x y : ℝ) : ℝ :=
+  Real.log (Real.sqrt (x ^ 2 + y ^ 2))
+
+private theorem logRadius_eq_log_norm (x y : ℝ) :
+    logRadius x y = Real.log ‖(x : ℂ) + (y : ℂ) * Complex.I‖ := by
+  rw [logRadius, Complex.norm_def, Complex.normSq_apply]
+  simp [pow_two]
+
+private theorem continuousAt_logRadius_left (x y : ℝ) (hy : y ≠ 0) :
+    ContinuousAt (fun t ↦ logRadius t y) x := by
+  have h : 0 < x ^ 2 + y ^ 2 := by positivity
+  exact (by fun_prop : ContinuousAt (fun t : ℝ ↦ Real.sqrt (t ^ 2 + y ^ 2)) x).log
+    (Real.sqrt_pos.2 h).ne'
+
+private theorem continuous_logRadius_right (x γ : ℝ) (hx : x ≠ 0) :
+    Continuous (fun y ↦ logRadius x (y - γ)) := by
+  refine (by fun_prop : Continuous (fun y : ℝ ↦ Real.sqrt (x ^ 2 + (y - γ) ^ 2))).log ?_
+  intro y
+  exact (Real.sqrt_pos.2 (by positivity)).ne'
+
+private theorem logRadius_norm_le {x r y : ℝ} (hx : |x| ≤ r) (hy : y ≠ 0) :
+    ‖logRadius x y‖ ≤ |Real.log y| + |logRadius r y| := by
+  have hs : x ^ 2 ≤ r ^ 2 := by
+    calc
+      x ^ 2 = |x| ^ 2 := (sq_abs x).symm
+      _ ≤ r ^ 2 := pow_le_pow_left₀ (abs_nonneg x) hx 2
+  have hl : Real.log y ≤ logRadius x y := by
+    rw [← Real.log_abs y, logRadius, ← Real.sqrt_sq_eq_abs]
+    exact Real.log_le_log (by rw [Real.sqrt_sq_eq_abs]; exact abs_pos.2 hy)
+      (Real.sqrt_le_sqrt (le_add_of_nonneg_left (sq_nonneg x)))
+  have hu : logRadius x y ≤ logRadius r y :=
+    Real.log_le_log (Real.sqrt_pos.2 (by positivity))
+      (Real.sqrt_le_sqrt (add_le_add_left hs _))
+  rw [Real.norm_eq_abs, abs_le]
+  constructor
+  · linarith [neg_abs_le (Real.log y), abs_nonneg (logRadius r y)]
+  · linarith [le_abs_self (logRadius r y), abs_nonneg (Real.log y)]
+
+/-- A continuous weight can multiply the log norm on a fixed finite vertical
+interval, including at the real parameter whose line contains the zero. -/
+private theorem continuous_weighted_intervalIntegral_logRadius
+    (g : ℝ → ℝ) (a b β γ : ℝ) (hg : ContinuousOn g [[a, b]]) :
+    Continuous (fun x : ℝ ↦ ∫ y in a..b, g y * logRadius (x - β) (y - γ)) := by
+  rw [continuous_iff_continuousAt]
+  intro x₀
+  let r := |x₀ - β| + 1
+  have hr : 0 < r := by dsimp [r]; positivity
+  have hlog : IntervalIntegrable (fun y : ℝ ↦ Real.log (y - γ)) volume a b := by
+    simpa only [sub_add_cancel] using
+      (intervalIntegral.intervalIntegrable_log' (a := a - γ) (b := b - γ)).comp_sub_right γ
+  have hright : IntervalIntegrable (fun y : ℝ ↦ logRadius r (y - γ)) volume a b :=
+    (continuous_logRadius_right r γ hr.ne').intervalIntegrable a b
+  have hbound :
+      IntervalIntegrable
+        (fun y : ℝ ↦ ‖g y‖ * (|Real.log (y - γ)| + |logRadius r (y - γ)|)) volume a b :=
+    (hlog.abs.add hright.abs).continuousOn_mul hg.norm
+  refine intervalIntegral.continuousAt_of_dominated_interval (bound := _) ?_ ?_ hbound ?_
+  · filter_upwards with x
+    have hm : Measurable (fun y : ℝ ↦ logRadius (x - β) (y - γ)) := by
+      unfold logRadius
+      fun_prop
+    exact (hg.aestronglyMeasurable measurableSet_uIcc).mono_measure
+      (Measure.restrict_mono uIoc_subset_uIcc le_rfl) |>.mul hm.aestronglyMeasurable
+  · have hnear : ∀ᶠ x : ℝ in 𝓝 x₀, |x - x₀| < 1 := by
+      have hball : ∀ᶠ x in 𝓝 x₀, x ∈ Metric.ball x₀ 1 :=
+        Metric.ball_mem_nhds x₀ zero_lt_one
+      filter_upwards [hball] with x hx
+      simpa only [Metric.mem_ball, Real.dist_eq] using hx
+    filter_upwards [hnear] with x hx
+    filter_upwards [(volume : Measure ℝ).ae_ne γ] with y hy _
+    rw [norm_mul]
+    apply mul_le_mul_of_nonneg_left _ (norm_nonneg _)
+    apply logRadius_norm_le _ (sub_ne_zero.2 hy)
+    calc
+      |x - β| = |(x - x₀) + (x₀ - β)| := by ring_nf
+      _ ≤ |x - x₀| + |x₀ - β| := abs_add_le _ _
+      _ ≤ r := by dsimp [r]; linarith
+  · filter_upwards [(volume : Measure ℝ).ae_ne γ] with y hy _
+    have hsub : ContinuousAt (fun x : ℝ ↦ x - β) x₀ := by fun_prop
+    exact continuousAt_const.mul
+      ((continuousAt_logRadius_left (x₀ - β) (y - γ) (sub_ne_zero.2 hy)).comp (f := fun x : ℝ ↦ x - β) hsub)
+
+private theorem continuous_weighted_intervalIntegral_log_norm
+    (g : ℝ → ℝ) (a b β γ : ℝ) (hg : ContinuousOn g [[a, b]]) :
+    Continuous (fun x : ℝ ↦
+      ∫ y in a..b, g y * Real.log ‖((x - β : ℝ) : ℂ) + ((y - γ : ℝ) : ℂ) * Complex.I‖) := by
+  simpa only [logRadius_eq_log_norm] using
+    continuous_weighted_intervalIntegral_logRadius g a b β γ hg
+
+end LogModulusBoundary
+
+namespace LogModulusBoundary
+
+open Complex Function
+
+
+private theorem point_mem_box {a c l h x y : ℝ} (hx : x ∈ Icc a c) (hy : y ∈ Icc l h) :
+    point x y ∈ Icc a c ×ℂ Icc l h := by
+  rw [Complex.mem_reProdIm]
+  exact ⟨by simpa using hx, by simpa using hy⟩
+
+private theorem point_sub_eq (x y : ℝ) (ρ : ℂ) :
+    point x y - ρ = point (x - ρ.re) (y - ρ.im) := by
+  apply Complex.ext <;> simp [Complex.sub_re, Complex.sub_im]
+
+private theorem intervalIntegrable_weighted_logDistance
+    {w : ℝ → ℝ} {l h : ℝ} (hw : ContinuousOn w [[l, h]]) (x : ℝ) (ρ : ℂ) :
+    IntervalIntegrable (fun y : ℝ ↦ w y * Real.log ‖point x y - ρ‖) volume l h := by
+  have han : AnalyticOnNhd ℝ (fun y : ℝ ↦ point x y - ρ) [[l, h]] := by
+    exact (analyticOnNhd_const.add ((Complex.ofRealCLM.analyticOnNhd _).mul
+      analyticOnNhd_const)).sub analyticOnNhd_const
+  exact han.meromorphicOn.intervalIntegrable_log_norm.continuousOn_mul hw
+
+private theorem continuousOn_intervalIntegral_box {F : ℝ → ℝ → ℝ}
+    {a c l h : ℝ} (hac : a ≤ c) (hlh : l ≤ h)
+    (hF : ContinuousOn F.uncurry (Icc a c ×ˢ Icc l h)) :
+    ContinuousOn (fun x : ℝ ↦ ∫ y in l..h, F x y) (Icc a c) := by
+  let X := fun x : ℝ ↦ (projIcc a c hac x : ℝ)
+  let Y := fun y : ℝ ↦ (projIcc l h hlh y : ℝ)
+  let G := fun x y : ℝ ↦ F (X x) (Y y)
+  have hX : Continuous X := continuous_subtype_val.comp continuous_projIcc
+  have hY : Continuous Y := continuous_subtype_val.comp continuous_projIcc
+  have hXY : Continuous (fun p : ℝ × ℝ ↦ (X p.1, Y p.2)) := by fun_prop
+  have hG : Continuous G.uncurry := by
+    apply continuousOn_univ.mp
+    exact hF.comp hXY.continuousOn (fun p _ ↦ ⟨(projIcc a c hac p.1).2, (projIcc l h hlh p.2).2⟩)
+  have hint := intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' (μ := volume) hG l h
+  refine hint.continuousOn.congr fun x hx ↦ ?_
+  apply intervalIntegral.integral_congr
+  intro y hy
+  rw [uIcc_of_le hlh] at hy
+  simp [G, X, Y, projIcc_of_mem hac hx, projIcc_of_mem hlh hy]
+
+/-- The weighted vertical log-modulus integral is continuous on the full real
+span of a compact rectangle, including where a vertical slice meets a zero or pole. -/
+private theorem continuousOn_weighted_intervalIntegral_meromorphic_log_norm
+    {w : ℝ → ℝ} {L : ℂ → ℂ} {a c l h : ℝ} (hac : a ≤ c) (hlh : l ≤ h)
+    (hw : ContinuousOn w [[l, h]]) (hL : MeromorphicOn L (Icc a c ×ℂ Icc l h))
+    (hfiniteOrder : ∀ z ∈ Icc a c ×ℂ Icc l h, meromorphicOrderAt L z ≠ ⊤) :
+    ContinuousOn (fun x : ℝ ↦ ∫ y in l..h, w y * Real.log ‖L (point x y)‖) (Icc a c) := by
+  classical
+  let K := Icc a c ×ℂ Icc l h
+  let D := MeromorphicOn.divisor L K
+  have hK : IsCompact K := isCompact_Icc.reProdIm isCompact_Icc
+  have hD : D.support.Finite := D.finiteSupport hK
+  obtain ⟨g, hg, hg₀, hgL⟩ := hL.extract_zeros_poles (fun z ↦ hfiniteOrder z z.2) hD
+  have hlog := MeromorphicOn.extract_zeros_poles_log hg₀ hgL
+  let H := fun x y : ℝ ↦ w y * Real.log ‖g (point x y)‖
+  have hp : Continuous (fun p : ℝ × ℝ ↦ point p.1 p.2) := by fun_prop
+  have hpm : MapsTo (fun p : ℝ × ℝ ↦ point p.1 p.2) (Icc a c ×ˢ Icc l h) K :=
+    fun _ hp ↦ point_mem_box hp.1 hp.2
+  have hH : ContinuousOn H.uncurry (Icc a c ×ˢ Icc l h) := by
+    refine (hw.comp continuous_snd.continuousOn (fun p hp ↦ ?_)).mul
+      (((hg.continuousOn.comp hp.continuousOn hpm).norm).log (fun p hp ↦ ?_))
+    · rw [uIcc_of_le hlh]
+      exact hp.2
+    · exact norm_ne_zero_iff.mpr (hg₀ ⟨_, hpm hp⟩)
+  have hHi (x : ℝ) (hx : x ∈ Icc a c) : IntervalIntegrable (H x) volume l h := by
+    apply ContinuousOn.intervalIntegrable
+    apply hH.comp (by fun_prop : ContinuousOn (fun y : ℝ ↦ (x, y)) [[l, h]])
+    exact fun y hy ↦ ⟨hx, (uIcc_of_le hlh) ▸ hy⟩
+  let T := fun (ρ : ℂ) (x y : ℝ) ↦ (D ρ : ℝ) * (w y * Real.log ‖point x y - ρ‖)
+  have hTi (ρ : ℂ) (x : ℝ) : IntervalIntegrable (T ρ x) volume l h :=
+    (intervalIntegrable_weighted_logDistance hw x ρ).const_mul (D ρ : ℝ)
+  have hT (ρ : ℂ) : Continuous fun x : ℝ ↦ ∫ y in l..h, T ρ x y := by
+    simp_rw [T, intervalIntegral.integral_const_mul, point_sub_eq]
+    exact (continuous_weighted_intervalIntegral_log_norm w l h ρ.re ρ.im hw).const_mul (D ρ : ℝ)
+  have hs : Continuous (fun x : ℝ ↦ ∑ ρ ∈ hD.toFinset, ∫ y in l..h, T ρ x y) :=
+    continuous_finsetSum _ (fun ρ _ ↦ hT ρ)
+  refine (hs.continuousOn.add (continuousOn_intervalIntegral_box hac hlh hH)).congr ?_
+  intro x hx
+  have hbad := hK.finite_sdiff_of_mem_codiscreteWithin hlog
+  have hinj : Injective (point x) := by
+    intro y₁ y₂ hy
+    simpa using congrArg Complex.im hy
+  have hsum := finsum_eq_sum_of_support_subset
+    (s := hD.toFinset) (fun ρ z ↦ (D ρ : ℝ) * Real.log ‖z - ρ‖) (by
+      intro ρ hρ
+      change ρ ∈ hD.toFinset
+      rw [Finite.mem_toFinset, Function.mem_support]
+      intro he
+      apply hρ
+      funext z
+      simp [he])
+  change (∫ y in l..h, w y * Real.log ‖L (point x y)‖) =
+    (∑ ρ ∈ hD.toFinset, ∫ y in l..h, T ρ x y) + ∫ y in l..h, H x y
+  have hSi : IntervalIntegrable (fun y ↦ ∑ ρ ∈ hD.toFinset, T ρ x y) volume l h := by
+    simpa only [← Finset.sum_apply] using IntervalIntegrable.sum hD.toFinset (fun ρ _ ↦ hTi ρ x)
+  rw [← intervalIntegral.integral_finsetSum (fun ρ _ ↦ hTi ρ x),
+    ← intervalIntegral.integral_add hSi (hHi x hx)]
+  apply intervalIntegral.integral_congr_ae
+  filter_upwards [(hbad.preimage hinj.injOn).countable.ae_notMem volume] with y hy hyIoc
+  have hyIcc : y ∈ Icc l h := (uIcc_of_le hlh) ▸ uIoc_subset_uIcc hyIoc
+  have hxy : point x y ∈ K := point_mem_box hx hyIcc
+  have hxyEq : Real.log ‖L (point x y)‖ =
+      (∑ᶠ ρ, fun z ↦ (D ρ : ℝ) * Real.log ‖z - ρ‖) (point x y) +
+      Real.log ‖g (point x y)‖ := not_not.mp (fun hne ↦ hy ⟨hxy, hne⟩)
+  rw [hxyEq, hsum, Finset.sum_apply, mul_add, Finset.mul_sum]
+  congr 1
+  apply Finset.sum_congr rfl
+  intro ρ _
+  simp [T, mul_left_comm]
+
+end LogModulusBoundary
+
+/-- The horizontal integral of the weight starting at the left edge. -/
+def weightedHorizontalPrimitive (g : ℂ → ℂ) (b : ℝ) (z : ℂ) : ℂ :=
+  ∫ u in 0..(z.re - b), g ((z.im : ℂ) - (u : ℂ) * Complex.I)
+
+private theorem weightedPrimitive_horizontal_integral {g P : ℂ → ℂ} {a : ℝ}
+    (hg : Continuous g)
+    (hP : ∀ z, HasDerivAt P (g (-Complex.I * (z - (a : ℂ)))) z)
+    (x y : ℝ) :
+    P (point x y) - P (point a y) = weightedHorizontalPrimitive g a (point x y) := by
+  have hc : Continuous (fun t : ℝ ↦ g ((y : ℂ) - ((t - a : ℝ) : ℂ) * Complex.I)) := by
+    fun_prop
+  have hi := intervalIntegral.integral_eq_sub_of_hasDerivAt
+    (a := a) (b := x) (fun t _ ↦ weightedPrimitive_hasDerivAt_horizontal hP t y)
+    (hc.intervalIntegrable _ _)
+  rw [intervalIntegral.integral_comp_sub_right
+    (fun u : ℝ ↦ g ((y : ℂ) - (u : ℂ) * Complex.I)) a, sub_self] at hi
+  simpa [weightedHorizontalPrimitive] using hi.symm
+
+private theorem continuous_weightedHorizontalPrimitive {g : ℂ → ℂ} (hg : Continuous g) :
+    Continuous (fun p : ℝ × ℂ ↦ weightedHorizontalPrimitive g p.1 p.2) := by
+  unfold weightedHorizontalPrimitive
+  refine intervalIntegral.continuous_parametric_intervalIntegral_of_continuous
+    (μ := volume) (f := fun (p : ℝ × ℂ) (u : ℝ) ↦ g ((p.2.im : ℂ) - (u : ℂ) * Complex.I))
+    (a₀ := 0) ?_ ?_
+  · change Continuous (fun (p : (ℝ × ℂ) × ℝ) ↦
+      g ((p.1.2.im : ℂ) - (p.2 : ℂ) * Complex.I))
+    fun_prop
+  · fun_prop
+
+/-- The fixed endpoint and the moving endpoint stay on a regular edge. -/
+private theorem continuousOn_weighted_edge_integral {a c p q d : ℝ}
+    (hpq : p ≤ q) {W : ℝ → ℝ → ℂ} (hW : Continuous W.uncurry)
+    {f : ℝ → ℂ} (hf : ContinuousOn f (Icc p q))
+    {s : ℝ → ℝ} (hs : Continuous s) (hstart : MapsTo s (Icc a c) (Icc p q))
+    (hd : d ∈ Icc p q) :
+    ContinuousOn (fun b ↦ ∫ y in s b..d, W b y * f y) (Icc a c) := by
+  let clamp := fun y : ℝ ↦ max p (min q y)
+  have hclamp : Continuous clamp := by dsimp [clamp]; fun_prop
+  have hmap : MapsTo clamp univ (Icc p q) :=
+    fun y _ ↦ ⟨le_max_left _ _, max_le hpq (min_le_left _ _)⟩
+  have hclamp_id {y : ℝ} (hy : y ∈ Icc p q) : clamp y = y := by
+    simp [clamp, min_eq_right hy.2, max_eq_right hy.1]
+  have hcomp : Continuous (f ∘ clamp) :=
+    continuousOn_univ.mp (hf.comp hclamp.continuousOn hmap)
+  have hglob : Continuous (fun t : ℝ × ℝ ↦ W t.1 t.2 * f (clamp t.2)) :=
+    hW.mul (hcomp.comp continuous_snd)
+  have hcont := intervalIntegral.continuous_parametric_intervalIntegral_of_continuous
+    (μ := volume) (f := fun b y ↦ W b y * f (clamp y)) (a₀ := d) hglob hs
+  apply hcont.neg.continuousOn.congr
+  intro b hb
+  change (∫ y in s b..d, W b y * f y) = -(∫ y in d..s b, W b y * f (clamp y))
+  rw [← intervalIntegral.integral_symm]
+  apply intervalIntegral.integral_congr
+  intro y hy
+  change W b y * f y = W b y * f (clamp y)
+  rw [hclamp_id (uIcc_subset_Icc (hstart hb) hd hy)]
+
+private theorem weightedLogModulus_rectangle_horizontal
+    {a c l h : ℝ} (hac : a < c) (hlh : l < h) {g L : ℂ → ℂ}
+    (hg : Differentiable ℂ g) (hreal : ∀ y : ℝ, (g (y : ℂ)).im = 0)
+    (hL : MeromorphicNFOn L (Icc a c ×ℂ Icc l h))
+    (hfiniteOrder : ∀ z ∈ Icc a c ×ℂ Icc l h, meromorphicOrderAt L z ≠ ⊤)
+    (S : Finset ℂ) (hInside : ∀ ρ ∈ S, ρ ∈ Ioo a c ×ℂ Ioo l h)
+    (hOutside : ∀ ρ ∈ Icc a c ×ℂ Icc l h, ρ ∉ S → meromorphicOrderAt L ρ = 0) :
+    let Q := weightedHorizontalPrimitive g a
+    let q := logDeriv L
+    let J := fun x : ℝ ↦ ∫ y in l..h, (g (y : ℂ)).re * Real.log ‖L (point x y)‖
+    J a = J c -
+        (∫ y in l..h, Q (point c y) * q (point c y)).re -
+        ((∫ x in a..c, Q (point x l) * q (point x l)).im -
+          (∫ x in a..c, Q (point x h) * q (point x h)).im) +
+        2 * Real.pi * ∑ ρ ∈ S, ((meromorphicOrderAt L ρ).untop₀ : ℝ) *
+          (∫ u in 0..(ρ.re - a), (g ((ρ.im : ℂ) - (u : ℂ) * Complex.I)).re) := by
+  obtain ⟨P, -, hP, hidentity⟩ :=
+    weightedLogModulus_rectangle hac hlh hg hreal hL hfiniteOrder S hInside hOutside
+  intro Q q J
+  have hQ (z : ℂ) : P z - P (point a z.im) = Q z := by
+    have hz : point z.re z.im = z := Complex.re_add_im z
+    simpa only [hz] using weightedPrimitive_horizontal_integral hg.continuous hP z.re z.im
+  dsimp only at hidentity
+  simpa only [hQ] using hidentity
+
+set_option maxHeartbeats 800000 in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: extend the finite weighted log-modulus identity to a
+left edge that can contain divisor sites. Select regular left edges just
+to its right and pass to the limit. The strict interior divisor sum stays
+fixed, and the log-modulus integrals are continuous across the sites. -/
+theorem weightedLogModulus_rectangle_left_boundary
+    {a c l h : ℝ} (hac : a < c) (hlh : l < h) {g L : ℂ → ℂ}
+    (hg : Differentiable ℂ g) (hreal : ∀ y : ℝ, (g (y : ℂ)).im = 0)
+    (hL : MeromorphicNFOn L (Icc a c ×ℂ Icc l h))
+    (hfiniteOrder : ∀ z ∈ Icc a c ×ℂ Icc l h, meromorphicOrderAt L z ≠ ⊤)
+    (S : Finset ℂ) (hInside : ∀ ρ ∈ S, ρ ∈ Ioo a c ×ℂ Ioo l h)
+    (hOutside : ∀ ρ ∈ Icc a c ×ℂ Icc l h, a < ρ.re →
+      ρ ∉ S → meromorphicOrderAt L ρ = 0)
+    (hHorizontal : ∀ x ∈ Icc a c,
+      meromorphicOrderAt L (point x l) = 0 ∧ meromorphicOrderAt L (point x h) = 0) :
+    let Q := weightedHorizontalPrimitive g a
+    let q := logDeriv L
+    let J := fun x : ℝ ↦ ∫ y in l..h, (g (y : ℂ)).re * Real.log ‖L (point x y)‖
+    J a = J c -
+        (∫ y in l..h, Q (point c y) * q (point c y)).re -
+        ((∫ x in a..c, Q (point x l) * q (point x l)).im -
+          (∫ x in a..c, Q (point x h) * q (point x h)).im) +
+        2 * Real.pi * ∑ ρ ∈ S, ((meromorphicOrderAt L ρ).untop₀ : ℝ) *
+          (∫ u in 0..(ρ.re - a), (g ((ρ.im : ℂ) - (u : ℂ) * Complex.I)).re) := by
+  intro Q q J
+  let q0 := fun z : ℂ ↦ logDeriv L z
+  let qh := fun b y : ℝ ↦ ∫ x in b..c, weightedHorizontalPrimitive g b (point x y) * q0 (point x y)
+  let qv := fun b : ℝ ↦ ∫ y in l..h, weightedHorizontalPrimitive g b (point c y) * q0 (point c y)
+  let D := fun b : ℝ ↦ 2 * Real.pi * ∑ ρ ∈ S,
+    ((meromorphicOrderAt L ρ).untop₀ : ℝ) * (weightedHorizontalPrimitive g b ρ).re
+  have hRe (b : ℝ) (ρ : ℂ) : (weightedHorizontalPrimitive g b ρ).re =
+      (∫ u in 0..(ρ.re - b), (g ((ρ.im : ℂ) - (u : ℂ) * Complex.I)).re) := by
+    have hcont : Continuous (fun u : ℝ ↦ g ((ρ.im : ℂ) - (u : ℂ) * Complex.I)) := by
+      have hc := hg.continuous
+      fun_prop
+    exact (intervalIntegral.intervalIntegral_re (hcont.intervalIntegrable _ _)).symm
+  have hqcont {z : ℂ} (hz : z ∈ Icc a c ×ℂ Icc l h)
+      (ho : meromorphicOrderAt L z = 0) : ContinuousAt q0 z := by
+    have haL := (hL hz).meromorphicOrderAt_nonneg_iff_analyticAt.mp ho.ge
+    have hnL := (hL hz).meromorphicOrderAt_eq_zero_iff.mp ho
+    exact (haL.deriv.div haL hnL).continuousAt
+  have hH (y : ℝ) (hy : y = l ∨ y = h) : ContinuousOn (fun b ↦ qh b y) (Icc a c) := by
+    have hp : Continuous (fun x : ℝ ↦ point x y) := by fun_prop
+    have hW : Continuous (fun b x : ℝ ↦ weightedHorizontalPrimitive g b (point x y)).uncurry := by
+      have hp' : Continuous (fun r : ℝ × ℝ ↦ (r.1, point r.2 y)) :=
+        continuous_fst.prodMk (hp.comp continuous_snd)
+      simpa only [Function.comp_def, Function.uncurry_def] using
+        (continuous_weightedHorizontalPrimitive (g := g) hg.continuous).comp hp'
+    refine continuousOn_weighted_edge_integral hac.le hW ?_ continuous_id
+      (fun _ hx ↦ hx) (right_mem_Icc.mpr hac.le)
+    intro x hx
+    have hy' : y ∈ Icc l h := by
+      rcases hy with hy | hy
+      · exact hy.symm ▸ left_mem_Icc.mpr hlh.le
+      · exact hy.symm ▸ right_mem_Icc.mpr hlh.le
+    have hh : meromorphicOrderAt L (point x y) = 0 := by
+      rcases hy with hy | hy
+      · exact hy.symm ▸ (hHorizontal x hx).1
+      · exact hy.symm ▸ (hHorizontal x hx).2
+    have hz : point x y ∈ Icc a c ×ℂ Icc l h :=
+      Complex.mem_reProdIm.mpr (by simpa using And.intro hx hy')
+    exact (hqcont hz hh).comp_continuousWithinAt (g := q0) (f := fun t : ℝ ↦ point t y)
+      hp.continuousAt.continuousWithinAt
+  have hV : ContinuousOn qv (Icc a c) := by
+    have hp : Continuous (fun y : ℝ ↦ point c y) := by fun_prop
+    have hW : Continuous (fun b y : ℝ ↦ weightedHorizontalPrimitive g b (point c y)).uncurry := by
+      have hp' : Continuous (fun r : ℝ × ℝ ↦ (r.1, point c r.2)) :=
+        continuous_fst.prodMk (hp.comp continuous_snd)
+      simpa only [Function.comp_def, Function.uncurry_def] using
+        (continuous_weightedHorizontalPrimitive (g := g) hg.continuous).comp hp'
+    refine continuousOn_weighted_edge_integral hlh.le hW ?_ continuous_const
+      (fun _ _ ↦ left_mem_Icc.mpr hlh.le) (right_mem_Icc.mpr hlh.le)
+    intro y hy
+    have hz : point c y ∈ Icc a c ×ℂ Icc l h :=
+      Complex.mem_reProdIm.mpr (by simpa using And.intro (right_mem_Icc.mpr hac.le) hy)
+    have hgt : a < (point c y).re := by simpa using hac
+    have hns : point c y ∉ S := by
+      intro hs
+      have hn := (Complex.mem_reProdIm.mp (hInside _ hs)).1.2
+      simp at hn
+    exact (hqcont hz (hOutside _ hz hgt hns)).comp_continuousWithinAt
+      (g := q0) (f := fun t : ℝ ↦ point c t) hp.continuousAt.continuousWithinAt
+  have hD : Continuous D := by
+    dsimp only [D]
+    apply Continuous.const_mul
+    apply continuous_finsetSum
+    intro ρ _
+    have hp : Continuous (fun b : ℝ ↦ (b, ρ)) := continuous_id.prodMk continuous_const
+    have hQ : Continuous (fun b : ℝ ↦ weightedHorizontalPrimitive g b ρ) := by
+      simpa only [Function.comp_def] using
+        (continuous_weightedHorizontalPrimitive (g := g) hg.continuous).comp hp
+    exact (Complex.continuous_re.comp hQ).const_mul _
+  let E := fun b : ℝ ↦ J c - (qv b).re - ((qh b l).im - (qh b h).im) + D b
+  have hE : ContinuousOn E (Icc a c) :=
+    ((continuousOn_const.sub (Complex.continuous_re.comp_continuousOn hV)).sub
+      ((Complex.continuous_im.comp_continuousOn (hH l (Or.inl rfl))).sub
+        (Complex.continuous_im.comp_continuousOn (hH h (Or.inr rfl))))).add hD.continuousOn
+  have hJ : ContinuousOn J (Icc a c) :=
+    LogModulusBoundary.continuousOn_weighted_intervalIntegral_meromorphic_log_norm
+      hac.le hlh.le (Complex.continuous_re.comp (hg.continuous.comp Complex.continuous_ofReal)).continuousOn
+      hL.meromorphicOn hfiniteOrder
+  have hfilter : 𝓝[>] a ≤ 𝓝[Icc a c] a := by
+    apply nhdsWithin_le_of_mem
+    filter_upwards [Ioo_mem_nhdsGT hac] with b hb
+    exact ⟨hb.1.le, hb.2.le⟩
+  have hab : ∀ᶠ b : ℝ in 𝓝[>] a, J b = E b := by
+    have hsites : ∀ᶠ b : ℝ in 𝓝[>] a, ∀ ρ ∈ S, b < ρ.re := by
+      rw [Filter.eventually_all_finset]
+      intro ρ hρ
+      filter_upwards [Ioo_mem_nhdsGT (Complex.mem_reProdIm.mp (hInside ρ hρ)).1.1] with b hb
+      exact hb.2
+    filter_upwards [Ioo_mem_nhdsGT hac, hsites] with b hb hs
+    have hsub : (Icc b c ×ℂ Icc l h) ⊆ Icc a c ×ℂ Icc l h :=
+      fun _ hz ↦ ⟨⟨hb.1.le.trans hz.1.1, hz.1.2⟩, hz.2⟩
+    have hfin (z : ℂ) (hz : z ∈ Icc b c ×ℂ Icc l h) := hfiniteOrder z (hsub hz)
+    have hin (ρ : ℂ) (hρ : ρ ∈ S) : ρ ∈ Ioo b c ×ℂ Ioo l h :=
+      ⟨⟨hs ρ hρ, (hInside ρ hρ).1.2⟩, (hInside ρ hρ).2⟩
+    have hout (ρ : ℂ) (hρ : ρ ∈ Icc b c ×ℂ Icc l h) (hns : ρ ∉ S) :=
+      hOutside ρ (hsub hρ) (hb.1.trans_le hρ.1.1) hns
+    have hnfb : MeromorphicNFOn L (Icc b c ×ℂ Icc l h) := fun {_} hz ↦ hL (hsub hz)
+    have hi := weightedLogModulus_rectangle_horizontal hb.2 hlh hg hreal hnfb hfin S hin hout
+    simpa [J, E, qv, qh, q0, D, hRe] using hi
+  have ha : a ∈ Icc a c := left_mem_Icc.mpr hac.le
+  have hEq := tendsto_nhds_unique_of_eventuallyEq
+    ((hJ a ha).tendsto.mono_left hfilter) ((hE a ha).tendsto.mono_left hfilter) hab
+  simpa [E, qv, qh, q0, D, Q, q, hRe] using hEq
+
+/-- A finite signed limit along an almost-everywhere exhaustion determines the
+integral, provided the positive part is integrable. -/
+private theorem signedIntegral_eq_of_tendsto
+    {α ι : Type*} [MeasurableSpace α] {μ : Measure α}
+    {l : Filter ι} [l.NeBot] [l.IsCountablyGenerated]
+    {S : ι → Set α} (hS : AECover μ l S) {f : α → ℝ} {J : ℝ}
+    (hlocal : ∀ i, IntegrableOn f (S i) μ)
+    (hpos : Integrable (fun x ↦ max (f x) 0) μ)
+    (hJ : Tendsto (fun i ↦ ∫ x in S i, f x ∂μ) l (𝓝 J)) :
+    Integrable f μ ∧ (∫ x, f x ∂μ) = J := by
+  have hpart := hS.integral_tendsto_of_countably_generated hpos
+  have hnorm : Tendsto (fun i ↦ ∫ x in S i, ‖f x‖ ∂μ) l
+      (𝓝 (2 * (∫ x, max (f x) 0 ∂μ) - J)) := by
+    convert (hpart.const_mul 2).sub hJ using 1
+    funext i
+    simp only [Real.norm_eq_abs]
+    exact integral_abs_eq_two_mul_integral_posPart_sub_integral (hlocal i)
+  have hf := hS.integrable_of_integral_norm_tendsto _ hlocal hnorm
+  exact ⟨hf, hS.integral_eq_of_tendsto J hf hJ⟩
+
+/-- The positive-part criterion applies to arbitrary selected heights escaping
+to either infinity, including nonsymmetric valid contour heights. -/
+private theorem signedIntervalIntegral_eq_of_tendsto
+    {ι : Type*} {l : Filter ι} [l.NeBot] [l.IsCountablyGenerated]
+    {μ : Measure ℝ} {a b : ι → ℝ} (ha : Tendsto a l atBot) (hb : Tendsto b l atTop)
+    {f : ℝ → ℝ} {J : ℝ}
+    (hlocal : ∀ i, IntervalIntegrable f μ (a i) (b i))
+    (hpos : Integrable (fun x ↦ max (f x) 0) μ)
+    (hJ : Tendsto (fun i ↦ ∫ x in a i..b i, f x ∂μ) l (𝓝 J)) :
+    Integrable f μ ∧ (∫ x, f x ∂μ) = J := by
+  apply signedIntegral_eq_of_tendsto (aecover_Ioc ha hb) (fun i ↦ (hlocal i).1) hpos
+  apply hJ.congr'
+  filter_upwards [ha.eventually_le_atBot 0, hb.eventually_ge_atTop 0] with i hai hbi
+  exact intervalIntegral.integral_of_le (hai.trans hbi)
+
+/-- A continuous weight times the log norm of a complex meromorphic function
+is integrable over each finite segment of any vertical line. -/
+private theorem intervalIntegrable_weighted_log_norm_vertical {L : ℂ → ℂ} (hL : Meromorphic L)
+    {w : ℝ → ℝ} (hw : Continuous w) (σ a b : ℝ) :
+    IntervalIntegrable (fun y ↦ w y * Real.log ‖L ((σ : ℂ) + y * Complex.I)‖) volume a b := by
+  have hline (y : ℝ) : AnalyticAt ℝ (fun t : ℝ ↦ (σ : ℂ) + t * Complex.I) y :=
+    analyticAt_const.add ((Complex.ofRealCLM.analyticAt y).mul analyticAt_const)
+  have hmer : MeromorphicOn (fun y : ℝ ↦ L ((σ : ℂ) + y * Complex.I)) (uIcc a b) :=
+    fun y _ ↦ (hL _).comp_analyticAt (hline y)
+  exact hmer.intervalIntegrable_log_norm.continuousOn_mul hw.continuousOn
+
+/-- A uniform bound for the vertical translate, times a bound for the
+logarithmic derivative, controls the full horizontal edge correction. -/
+private theorem tendsto_weightedHorizontalPrimitive_edge_zero {ι : Type*} {l : Filter ι}
+    {a c : ℝ} (hac : a ≤ c) {g q : ℂ → ℂ}
+    (T B D : ι → ℝ)
+    (hG : ∀ᶠ i in l, ∀ u ∈ Icc 0 (c - a),
+      ‖g ((T i : ℂ) - (u : ℂ) * Complex.I)‖ ≤ B i)
+    (hq : ∀ᶠ i in l, ∀ x ∈ Icc a c, ‖q (point x (T i))‖ ≤ D i)
+    (hdecay : Tendsto (fun i ↦ B i * D i) l (𝓝 0)) :
+    Tendsto (fun i ↦ ∫ x in a..c, weightedHorizontalPrimitive g a (point x (T i)) *
+      q (point x (T i))) l (𝓝 0) := by
+  have hlim : Tendsto (fun i ↦ (c - a) ^ 2 * (B i * D i)) l (𝓝 0) := by
+    simpa only [mul_zero] using hdecay.const_mul ((c - a) ^ 2)
+  apply squeeze_zero_norm' _ hlim
+  filter_upwards [hG, hq] with i hGi hqi
+  have hBn : 0 ≤ B i := (norm_nonneg _).trans (hGi 0 ⟨le_rfl, sub_nonneg.mpr hac⟩)
+  have hDn : 0 ≤ D i := (norm_nonneg _).trans (hqi a ⟨le_rfl, hac⟩)
+  have hpoint (x : ℝ) (hx : x ∈ Icc a c) :
+      ‖weightedHorizontalPrimitive g a (point x (T i)) * q (point x (T i))‖ ≤
+        (c - a) * (B i * D i) := by
+    simp [weightedHorizontalPrimitive, Complex.mul_re, Complex.mul_im]
+    have hax : 0 ≤ x - a := sub_nonneg.mpr hx.1
+    have hi : ‖∫ u in 0..(x - a), g ((T i : ℂ) - (u : ℂ) * Complex.I)‖ ≤
+        B i * (x - a) := by
+      simpa only [sub_zero, abs_of_nonneg hax] using
+        (intervalIntegral.norm_integral_le_of_norm_le_const
+          (a := 0) (b := x - a) (f := fun u ↦ g ((T i : ℂ) - (u : ℂ) * Complex.I))
+          (fun u hu ↦ hGi u (by
+            rw [uIoc_of_le hax] at hu
+            exact ⟨hu.1.le, hu.2.trans (sub_le_sub_right hx.2 a)⟩)))
+    calc
+      _ ≤ (B i * (x - a)) * D i :=
+        mul_le_mul hi (hqi x hx) (norm_nonneg _) (mul_nonneg hBn hax)
+      _ ≤ (B i * (c - a)) * D i :=
+        mul_le_mul_of_nonneg_right
+          (mul_le_mul_of_nonneg_left (sub_le_sub_right hx.2 a) hBn) hDn
+      _ = (c - a) * (B i * D i) := by ring
+  have hi := intervalIntegral.norm_integral_le_of_norm_le_const
+    (a := a) (b := c) (fun x hx ↦ hpoint x (by
+      rw [uIoc_of_le hac] at hx
+      exact Ioc_subset_Icc_self hx))
+  calc
+    _ ≤ ((c - a) * (B i * D i)) * |c - a| := hi
+    _ = _ := by rw [abs_of_nonneg (sub_nonneg.mpr hac)]; ring
+
+/-- Pass from finite weighted rectangle identities to the full receiving-line
+integral along selected heights. The finite identities can allow divisor
+sites on the receiving edge. The two right-line terms have zero limits, and
+the horizontal terms vanish under the indicated uniform product bounds. -/
+theorem weightedLogModulus_selectedHeight_limit
+    {ι κ : Type*} {l : Filter ι} [l.NeBot] [l.IsCountablyGenerated]
+    {a c : ℝ} (hac : a ≤ c) {g L : ℂ → ℂ}
+    (hg : Differentiable ℂ g) (hL : Meromorphic L)
+    {lo hi : ι → ℝ} (hlo : Tendsto lo l atBot) (hhi : Tendsto hi l atTop)
+    {S : ι → Finset κ} {d : κ → ℝ} {D : ℝ}
+    (hDiv : Tendsto (fun i ↦ ∑ ρ ∈ S i, d ρ) l (𝓝 D))
+    (hpos : Integrable (fun y : ℝ ↦ max
+      ((g (y : ℂ)).re * Real.log ‖L (point a y)‖) 0))
+    {Blo Bhi Qlo Qhi : ι → ℝ}
+    (hWeightLo : ∀ᶠ i in l, ∀ u ∈ Icc 0 (c - a),
+      ‖g ((lo i : ℂ) - (u : ℂ) * Complex.I)‖ ≤ Blo i)
+    (hWeightHi : ∀ᶠ i in l, ∀ u ∈ Icc 0 (c - a),
+      ‖g ((hi i : ℂ) - (u : ℂ) * Complex.I)‖ ≤ Bhi i)
+    (hLogDerivLo : ∀ᶠ i in l, ∀ x ∈ Icc a c, ‖logDeriv L (point x (lo i))‖ ≤ Qlo i)
+    (hLogDerivHi : ∀ᶠ i in l, ∀ x ∈ Icc a c, ‖logDeriv L (point x (hi i))‖ ≤ Qhi i)
+    (hDecayLo : Tendsto (fun i ↦ Blo i * Qlo i) l (𝓝 0))
+    (hDecayHi : Tendsto (fun i ↦ Bhi i * Qhi i) l (𝓝 0)) :
+    let Q := weightedHorizontalPrimitive g a
+    let J (x : ℝ) (i : ι) :=
+      ∫ y in lo i..hi i, (g (y : ℂ)).re * Real.log ‖L (point x y)‖
+    let V (i : ι) := (∫ y in lo i..hi i, Q (point c y) * logDeriv L (point c y)).re
+    let H (t : ℝ) := (∫ x in a..c, Q (point x t) * logDeriv L (point x t)).im
+    Tendsto (J c) l (𝓝 0) →
+    Tendsto V l (𝓝 0) →
+    (∀ᶠ i in l, J a i = J c i - V i - (H (lo i) - H (hi i)) +
+      2 * Real.pi * ∑ ρ ∈ S i, d ρ) →
+    Integrable (fun y : ℝ ↦ (g (y : ℂ)).re * Real.log ‖L (point a y)‖) ∧
+      (∫ y : ℝ, (g (y : ℂ)).re * Real.log ‖L (point a y)‖) = 2 * Real.pi * D := by
+  intro Q J V H hRightLog hRightEuler hFinite
+  have hHorizontal (T B A : ι → ℝ)
+      (hB : ∀ᶠ i in l, ∀ u ∈ Icc 0 (c - a),
+        ‖g ((T i : ℂ) - (u : ℂ) * Complex.I)‖ ≤ B i)
+      (hA : ∀ᶠ i in l, ∀ x ∈ Icc a c, ‖logDeriv L (point x (T i))‖ ≤ A i)
+      (hBA : Tendsto (fun i ↦ B i * A i) l (𝓝 0)) :
+      Tendsto (fun i ↦ H (T i)) l (𝓝 0) := by
+    have hEdge := tendsto_weightedHorizontalPrimitive_edge_zero (g := g) (q := logDeriv L) hac
+      T B A hB hA hBA
+    have hIm := (Complex.continuous_im.tendsto (0 : ℂ)).comp hEdge
+    simpa only [Function.comp_def, Complex.zero_im, H, Q] using hIm
+  have hLower := hHorizontal lo Blo Qlo hWeightLo hLogDerivLo hDecayLo
+  have hUpper := hHorizontal hi Bhi Qhi hWeightHi hLogDerivHi hDecayHi
+  have hLimit : Tendsto (J a) l (𝓝 (2 * Real.pi * D)) := by
+    have hRhs := ((hRightLog.sub hRightEuler).sub (hLower.sub hUpper)).add
+      (hDiv.const_mul (2 * Real.pi))
+    have hRhs' : Tendsto (fun i ↦ J c i - V i - (H (lo i) - H (hi i)) +
+        2 * Real.pi * ∑ ρ ∈ S i, d ρ) l (𝓝 (2 * Real.pi * D)) := by
+      simpa only [sub_zero, zero_add] using hRhs
+    exact hRhs'.congr' (hFinite.mono fun _ h ↦ h.symm)
+  have hWeight : Continuous (fun y : ℝ ↦ (g (y : ℂ)).re) :=
+    Complex.continuous_re.comp (hg.continuous.comp Complex.continuous_ofReal)
+  exact signedIntervalIntegral_eq_of_tendsto hlo hhi
+    (fun i ↦ intervalIntegrable_weighted_log_norm_vertical hL hWeight a (lo i) (hi i)) hpos hLimit
 
 end WeightedLogModulusRectangle
 
