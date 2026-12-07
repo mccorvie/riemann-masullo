@@ -51,6 +51,7 @@ public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 import Mathlib.MeasureTheory.Measure.Prokhorov
 public import Mathlib.NumberTheory.ArithmeticFunction.Liouville
 import Mathlib.NumberTheory.ArithmeticFunction.VonMangoldt
+import Mathlib.NumberTheory.Harmonic.Bounds
 import Mathlib.NumberTheory.SumPrimeReciprocals
 import Mathlib.Probability.Distributions.Bernoulli
 public import Mathlib.Probability.Moments.ComplexMGF
@@ -36367,6 +36368,480 @@ private theorem rationalDelayedSeries_comp
       rw [hlog, ← sub_sub]
       simp [f, mul_assoc]
 
+section RationalLiouvilleTransport
+
+open ArithmeticFunction Finset Nat
+open scoped ArithmeticFunction.zeta ArithmeticFunction.Moebius
+
+/-- The arithmetic coefficient of the square Dirichlet series, with the zero coefficient
+omitted. -/
+noncomputable def positiveSquareIndicator : ArithmeticFunction ℤ := by
+  classical
+  exact ⟨fun n ↦ if n ≠ 0 ∧ IsSquare n then 1 else 0, by simp⟩
+
+private theorem isSquare_mul_iff_of_coprime_nat {m n : ℕ} (h : m.Coprime n) :
+    IsSquare (m * n) ↔ IsSquare m ∧ IsSquare n := by
+  simp only [Nat.isSquare_iff_even_factorization,
+    Nat.factorization_mul_apply_of_coprime h]
+  constructor
+  · intro hEven
+    constructor
+    · intro p hp
+      by_cases hd : p ∣ m
+      · have hn : ¬ p ∣ n := fun hd' ↦ hp.ne_one (Nat.eq_one_of_dvd_coprimes h hd hd')
+        simpa [Nat.factorization_eq_zero_of_not_dvd hn] using hEven p hp
+      · simp [Nat.factorization_eq_zero_of_not_dvd hd]
+    · intro p hp
+      by_cases hd : p ∣ n
+      · have hm : ¬ p ∣ m := fun hd' ↦ hp.ne_one (Nat.eq_one_of_dvd_coprimes h hd' hd)
+        simpa [Nat.factorization_eq_zero_of_not_dvd hm] using hEven p hp
+      · simp [Nat.factorization_eq_zero_of_not_dvd hd]
+  · rintro ⟨hm, hn⟩ p hp
+    exact (hm p hp).add (hn p hp)
+
+private theorem positiveSquareIndicator_multiplicative : positiveSquareIndicator.IsMultiplicative := by
+  classical
+  refine IsMultiplicative.iff_ne_zero.mpr ⟨?_, ?_⟩
+  · simp [positiveSquareIndicator, show IsSquare (1 : ℕ) from ⟨1, by simp⟩]
+  · intro m n hm hn hmnc
+    by_cases hsm : IsSquare m <;> by_cases hsn : IsSquare n <;>
+      simp [positiveSquareIndicator, hm, hn, hsm, hsn, isSquare_mul_iff_of_coprime_nat hmnc]
+
+private theorem isSquare_prime_pow_iff {p k : ℕ} (hp : p.Prime) :
+    IsSquare (p ^ k) ↔ Even k := by
+  rw [Nat.isSquare_iff_even_factorization, hp.factorization_pow]
+  constructor
+  · intro h
+    simpa using h p hp
+  · intro h q hq
+    by_cases heq : p = q
+    · subst q
+      simpa using h
+    · simp [heq]
+
+/-- Dirichlet convolution of Liouville with the constant positive coefficient counts
+whether the index is a positive square. -/
+theorem liouville_mul_zeta_eq_positiveSquareIndicator :
+    (liouville * ζ : ArithmeticFunction ℤ) = positiveSquareIndicator := by
+  classical
+  refine (IsMultiplicative.eq_iff_eq_on_prime_powers _
+    (isMultiplicative_liouville.mul isMultiplicative_zeta.natCast) _
+    positiveSquareIndicator_multiplicative).mpr ?_
+  intro p k hp
+  rw [coe_mul_zeta_apply, Nat.sum_divisors_prime_pow hp]
+  simp_rw [liouville_apply (pow_ne_zero _ hp.ne_zero), cardFactors_apply_prime_pow hp]
+  rw [neg_one_geom_sum]
+  by_cases h : Even k
+  · simp [positiveSquareIndicator, hp.ne_zero, isSquare_prime_pow_iff hp,
+      Nat.even_add_one, h]
+  · simp [positiveSquareIndicator, hp.ne_zero, isSquare_prime_pow_iff hp,
+      h, Nat.not_even_iff_odd.mp h]
+
+/-- The reciprocal zeta coefficients yield the actual Liouville coefficients after
+convolution with the positive-square indicator. -/
+theorem moebius_mul_positiveSquareIndicator_eq_liouville :
+    μ * positiveSquareIndicator = liouville := by
+  rw [← liouville_mul_zeta_eq_positiveSquareIndicator, mul_left_comm,
+    moebius_mul_coe_zeta, mul_one]
+
+/-- Place each arithmetic coefficient at the square of its index. -/
+noncomputable def squareDilation {R : Type*} [Zero R]
+    (a : ArithmeticFunction R) : ArithmeticFunction R := by
+  classical
+  exact ⟨fun n ↦ if IsSquare n then a n.sqrt else 0, by simp⟩
+
+@[simp]
+theorem squareDilation_apply_sq {R : Type*} [Zero R]
+    (a : ArithmeticFunction R) (n : ℕ) : squareDilation a (n * n) = a n := by
+  classical
+  simp [squareDilation, show IsSquare (n * n) from ⟨n, rfl⟩, Nat.sqrt_eq]
+
+private theorem squareDilation_apply_not_square {R : Type*} [Zero R]
+    (a : ArithmeticFunction R) {n : ℕ} (hn : ¬ IsSquare n) : squareDilation a n = 0 := by
+  classical
+  simp [squareDilation, hn]
+
+private theorem sum_squareDilation_divisorsAntidiagonal {R : Type*} [Semiring R]
+    (a b : ArithmeticFunction R) (n : ℕ) :
+    (∑ p ∈ (n * n).divisorsAntidiagonal, squareDilation a p.1 * squareDilation b p.2) =
+    ∑ p ∈ n.divisorsAntidiagonal, a p.1 * b p.2 := by
+  classical
+  let S := (n * n).divisorsAntidiagonal.filter (fun (p : ℕ × ℕ) ↦ IsSquare p.1 ∧ IsSquare p.2)
+  have hmap : ∀ p ∈ n.divisorsAntidiagonal, (p.1 * p.1, p.2 * p.2) ∈ S := by
+    intro p hp
+    obtain ⟨heq, hn⟩ := Nat.mem_divisorsAntidiagonal.mp hp
+    exact Finset.mem_filter.mpr
+      ⟨Nat.mem_divisorsAntidiagonal.mpr
+        ⟨by
+          change (p.1 * p.1) * (p.2 * p.2) = n * n
+          rw [← heq]
+          ac_rfl, mul_ne_zero hn hn⟩, ⟨p.1, rfl⟩, ⟨p.2, rfl⟩⟩
+  calc
+    _ = ∑ p ∈ S, squareDilation a p.1 * squareDilation b p.2 := by
+      symm
+      apply Finset.sum_subset (Finset.filter_subset _ _)
+      intro p hp hnot
+      have hnot' : ¬ (IsSquare p.1 ∧ IsSquare p.2) :=
+        fun hs ↦ hnot (Finset.mem_filter.mpr ⟨hp, hs⟩)
+      rcases not_and_or.mp hnot' with h | h
+      · simp [squareDilation_apply_not_square a h]
+      · simp [squareDilation_apply_not_square b h]
+    _ = _ := by
+      symm
+      refine Finset.sum_bij (fun p _ ↦ (p.1 * p.1, p.2 * p.2)) hmap ?_ ?_ ?_
+      · intro p hp q hq h
+        exact Prod.ext
+          (by simpa only [Nat.sqrt_eq] using congrArg (fun x : ℕ × ℕ ↦ x.1.sqrt) h)
+          (by simpa only [Nat.sqrt_eq] using congrArg (fun x : ℕ × ℕ ↦ x.2.sqrt) h)
+      · intro p hp
+        rcases Finset.mem_filter.mp hp with ⟨hp', ⟨r, hr⟩, ⟨s, hs⟩⟩
+        obtain ⟨heq, hn⟩ := Nat.mem_divisorsAntidiagonal.mp hp'
+        have hsq : (r * s) * (r * s) = n * n := by rw [← heq, hr, hs]; ac_rfl
+        have hrs : r * s = n := by simpa only [Nat.sqrt_eq] using congrArg Nat.sqrt hsq
+        exact ⟨(r, s), Nat.mem_divisorsAntidiagonal.mpr
+          ⟨hrs, fun h ↦ hn (by simp [h])⟩, Prod.ext hr.symm hs.symm⟩
+      · intro p hp
+        simp only [squareDilation_apply_sq]
+
+/-- Square dilation preserves Dirichlet convolution. -/
+theorem squareDilation_mul {R : Type*} [Semiring R] (a b : ArithmeticFunction R) :
+    squareDilation (a * b) = squareDilation a * squareDilation b := by
+  classical
+  ext n
+  by_cases hs : IsSquare n
+  · obtain ⟨r, rfl⟩ := hs
+    rw [squareDilation_apply_sq, ArithmeticFunction.mul_apply, ArithmeticFunction.mul_apply,
+      sum_squareDilation_divisorsAntidiagonal]
+  · rw [squareDilation_apply_not_square _ hs, ArithmeticFunction.mul_apply]
+    symm
+    apply Finset.sum_eq_zero
+    intro p hp
+    have hnot : ¬ (IsSquare p.1 ∧ IsSquare p.2) := by
+      rintro ⟨⟨r, hr⟩, ⟨s, hsq⟩⟩
+      apply hs
+      refine ⟨r * s, ?_⟩
+      rw [← (Nat.mem_divisorsAntidiagonal.mp hp).1, hr, hsq]
+      ac_rfl
+    rcases not_and_or.mp hnot with h | h
+    · simp [squareDilation_apply_not_square a h]
+    · simp [squareDilation_apply_not_square b h]
+
+theorem squareDilation_zeta_eq_positiveSquareIndicator :
+    squareDilation (ζ : ArithmeticFunction ℤ) = positiveSquareIndicator := by
+  classical
+  ext n
+  by_cases hn : IsSquare n
+  · obtain ⟨r, rfl⟩ := hn
+    rw [squareDilation_apply_sq]
+    by_cases hr : r = 0
+    · simp [hr]
+    · simp [positiveSquareIndicator, hr, show IsSquare (r * r) from ⟨r, rfl⟩]
+  · simp [squareDilation_apply_not_square _ hn, positiveSquareIndicator, hn]
+
+private theorem squareDilation_one : squareDilation (1 : ArithmeticFunction ℤ) = 1 := by
+  classical
+  ext n
+  by_cases h : IsSquare n
+  · obtain ⟨r, rfl⟩ := h
+    have hr : r * r = 1 ↔ r = 1 := by
+      constructor
+      · intro hr
+        simpa only [Nat.sqrt_eq, Nat.sqrt_one] using congrArg Nat.sqrt hr
+      · rintro rfl
+        rfl
+    simp only [squareDilation_apply_sq, ArithmeticFunction.one_apply, hr]
+  · rw [squareDilation_apply_not_square _ h, ArithmeticFunction.one_apply_ne]
+    intro h1
+    exact h (h1 ▸ (⟨1, rfl⟩ : IsSquare (1 : ℕ)))
+
+/-- The square-dilated Möbius function is the Dirichlet inverse of the square indicator. -/
+theorem squareDilation_moebius_mul_positiveSquareIndicator :
+    squareDilation μ * positiveSquareIndicator = 1 := by
+  rw [← squareDilation_zeta_eq_positiveSquareIndicator, ← squareDilation_mul,
+    moebius_mul_coe_zeta, squareDilation_one]
+
+/-- Invert the Liouville lift by the signed square-delay coefficients. -/
+theorem squareDilation_moebius_mul_liouville :
+    squareDilation μ * liouville = μ := by
+  rw [← moebius_mul_positiveSquareIndicator_eq_liouville, mul_left_comm,
+    squareDilation_moebius_mul_positiveSquareIndicator, mul_one]
+
+/-- On the centered line a square index gives twice the logarithmic delay and
+weight equal to the reciprocal of its square root. -/
+theorem rationalDelayedSeries_squareDilation
+    (a : ArithmeticFunction ℂ) (b : ℝ → ℂ) (v : ℝ) :
+    rationalDelayedSeries (squareDilation a) b v =
+      ∑' d : ℕ, (a d / (d : ℂ)) * b (v - 2 * Real.log d) := by
+  let f (n : ℕ) := LSeries.term (squareDilation a) (1 / 2) n * b (v - Real.log n)
+  have hi : Function.Injective (fun n : ℕ ↦ n * n) :=
+    fun x y h ↦ by simpa only [Nat.sqrt_eq] using congrArg Nat.sqrt h
+  have hs : Function.support f ⊆ Set.range (fun n : ℕ ↦ n * n) := by
+    intro n hn
+    by_contra h
+    have hns : ¬ IsSquare n := fun hs ↦ by
+      obtain ⟨d, hd⟩ := hs
+      exact h ⟨d, hd.symm⟩
+    rw [Function.mem_support] at hn
+    apply hn
+    rcases eq_or_ne n 0 with rfl | hn₀
+    · simp [f]
+    · simp [f, squareDilation_apply_not_square a hns, hn₀]
+  change (∑' n, f n) = _
+  rw [← hi.tsum_eq hs]
+  refine tsum_congr fun d ↦ ?_
+  rcases eq_or_ne d 0 with rfl | hd
+  · simp [f]
+  · dsimp [f]
+    rw [LSeries.term_of_ne_zero (mul_ne_zero hd hd), squareDilation_apply_sq,
+      Nat.cast_mul, Complex.natCast_mul_natCast_cpow, ← pow_two]
+    rw [← Complex.cpow_nat_mul (d : ℂ) 2 (1 / 2), Nat.cast_ofNat,
+      show (2 : ℂ) * (1 / 2) = 1 by norm_num, Complex.cpow_one]
+    rw [show ((d * d : ℕ) : ℝ) = (d : ℝ) * d from Nat.cast_mul d d,
+      Real.log_mul (by exact_mod_cast hd) (by exact_mod_cast hd), two_mul]
+
+private theorem squareDilation_intCast (a : ArithmeticFunction ℤ) :
+    squareDilation (a : ArithmeticFunction ℂ) =
+      ((squareDilation a : ArithmeticFunction ℤ) : ArithmeticFunction ℂ) := by
+  classical
+  ext n
+  by_cases h : IsSquare n
+  · obtain ⟨d, rfl⟩ := h
+    simp only [squareDilation_apply_sq, intCoe_apply]
+  · simp [squareDilation_apply_not_square, h]
+
+private theorem tsum_squareDelay_eq_sum_of_causal
+    (a : ℕ → ℂ) (M : ℝ → ℂ) (hM : ∀ u < 0, M u = 0) (v : ℝ) :
+    (∑' d : ℕ, a d / (d : ℂ) * M (v - 2 * Real.log d)) =
+      ∑ d ∈ Finset.Ioc 0 ⌊Real.exp (v / 2)⌋₊, a d / (d : ℂ) * M (v - 2 * Real.log d) := by
+  apply tsum_eq_sum
+  intro d hd
+  by_cases h₀ : d = 0
+  · simp [h₀]
+  have hpos : 0 < d := Nat.pos_of_ne_zero h₀
+  have hd' : ⌊Real.exp (v / 2)⌋₊ < d :=
+    lt_of_not_ge (fun h ↦ hd (Finset.mem_Ioc.mpr ⟨hpos, h⟩))
+  have hlog : v / 2 < Real.log (d : ℝ) :=
+    (Real.lt_log_iff_exp_lt (by exact_mod_cast hpos)).mpr (Nat.lt_of_floor_lt hd')
+  simp [hM _ (by linarith : v - 2 * Real.log d < 0)]
+
+/-- The triangular Liouville profile is the finite positive square-delay sum
+of the Möbius profile on the same causal probe. -/
+theorem rationalLiouvilleProbe_eq_square_delayed_moebius
+    (b : ℝ → ℂ) (hb : ∀ u < 0, b u = 0) (v : ℝ) :
+    rationalDelayedSeries (fun n ↦ (liouville n : ℂ)) b v =
+      ∑ d ∈ Finset.Ioc 0 ⌊Real.exp (v / 2)⌋₊, (1 / (d : ℂ)) *
+        rationalMobiusProbe b (v - 2 * Real.log d) := by
+  have hconv : squareDilation (ζ : ArithmeticFunction ℂ) *
+      (μ : ArithmeticFunction ℂ) = (liouville : ArithmeticFunction ℂ) := by
+    rw [show (ζ : ArithmeticFunction ℂ) = ((ζ : ArithmeticFunction ℤ) : ArithmeticFunction ℂ) from
+      coe_coe.symm]
+    rw [squareDilation_intCast, ← intCoe_mul, squareDilation_zeta_eq_positiveSquareIndicator,
+      mul_comm, moebius_mul_positiveSquareIndicator_eq_liouville]
+  calc
+    _ = rationalDelayedSeries (squareDilation (ζ : ArithmeticFunction ℂ))
+          (rationalMobiusProbe b) v := by
+      symm
+      change rationalDelayedSeries (squareDilation (ζ : ArithmeticFunction ℂ))
+        (rationalDelayedSeries (μ : ArithmeticFunction ℂ) b) v = _
+      rw [rationalDelayedSeries_comp _ _ _ hb, ArithmeticFunction.coe_mul, hconv]
+      rfl
+    _ = _ := by
+      rw [rationalDelayedSeries_squareDilation, tsum_squareDelay_eq_sum_of_causal]
+      · refine Finset.sum_congr rfl fun d hd ↦ ?_
+        rw [natCoe_apply, zeta_apply_ne (Finset.mem_Ioc.mp hd).1.ne', Nat.cast_one]
+      · exact fun u hu ↦ rationalDelayedSeries_causal _ _ hb hu
+
+/-- Signed square delays invert the Liouville lift on the same causal probe. -/
+theorem rationalMobiusProbe_eq_square_delayed_liouville
+    (b : ℝ → ℂ) (hb : ∀ u < 0, b u = 0) (v : ℝ) :
+    rationalMobiusProbe b v =
+      ∑ d ∈ Finset.Ioc 0 ⌊Real.exp (v / 2)⌋₊, ((μ d : ℂ) / (d : ℂ)) *
+        rationalDelayedSeries (fun n ↦ (liouville n : ℂ)) b (v - 2 * Real.log d) := by
+  have hconv : squareDilation (μ : ArithmeticFunction ℂ) *
+      (liouville : ArithmeticFunction ℂ) = (μ : ArithmeticFunction ℂ) := by
+    rw [squareDilation_intCast, ← intCoe_mul, squareDilation_moebius_mul_liouville]
+  calc
+    _ = rationalDelayedSeries (squareDilation (μ : ArithmeticFunction ℂ))
+          (rationalDelayedSeries (liouville : ArithmeticFunction ℂ) b) v := by
+      symm
+      rw [rationalDelayedSeries_comp _ _ _ hb, ArithmeticFunction.coe_mul, hconv]
+      rfl
+    _ = _ := by
+      rw [rationalDelayedSeries_squareDilation, tsum_squareDelay_eq_sum_of_causal]
+      · rfl
+      · exact fun u hu ↦ rationalDelayedSeries_causal _ _ hb hu
+
+/-- Group a rectangular Liouville pair sum by the argument product. The remaining
+inner sum is over all divisors consistent with the two individual bounds. -/
+theorem liouville_pair_sum_eq_divisor_sum (N : ℕ) (w : ℕ × ℕ → ℝ) :
+    (∑ m ∈ Finset.Ioc 0 N ×ˢ Finset.Ioc 0 N,
+      (liouville m.1 : ℝ) * (liouville m.2 : ℝ) * w m) =
+    ∑ k ∈ Finset.Ioc 0 (N * N), (liouville k : ℝ) *
+      ∑ a ∈ k.divisorsAntidiagonal with a.1 ≤ N ∧ a.2 ≤ N, w a := by
+  let S := Finset.Ioc (0 : ℕ) N ×ˢ Finset.Ioc 0 N
+  let T := Finset.Ioc (0 : ℕ) (N * N)
+  let P (a : ℕ × ℕ) := a.1 * a.2
+  have hmaps (a : ℕ × ℕ) (ha : a ∈ S) : P a ∈ T := by
+    obtain ⟨hm, hn⟩ := Finset.mem_product.mp ha
+    obtain ⟨hm₁, hm₂⟩ := Finset.mem_Ioc.mp hm
+    obtain ⟨hn₁, hn₂⟩ := Finset.mem_Ioc.mp hn
+    exact Finset.mem_Ioc.mpr ⟨Nat.mul_pos hm₁ hn₁, Nat.mul_le_mul hm₂ hn₂⟩
+  calc
+    _ = ∑ k ∈ T, ∑ a ∈ S with P a = k,
+        (liouville a.1 : ℝ) * (liouville a.2 : ℝ) * w a :=
+      (Finset.sum_fiberwise_of_maps_to hmaps _).symm
+    _ = _ := by
+      apply Finset.sum_congr rfl
+      intro k hk
+      have hk₀ := (Finset.mem_Ioc.mp hk).1.ne'
+      have hfiber : (S.filter fun a ↦ P a = k) =
+          k.divisorsAntidiagonal.filter fun a ↦ a.1 ≤ N ∧ a.2 ≤ N := by
+        ext ⟨m, n⟩
+        simp only [S, P, Finset.mem_filter, Finset.mem_product,
+          Finset.mem_Ioc, Nat.mem_divisorsAntidiagonal]
+        constructor
+        · rintro ⟨⟨⟨_, hm⟩, ⟨_, hn⟩⟩, hprod⟩
+          exact ⟨⟨hprod, hk₀⟩, hm, hn⟩
+        · rintro ⟨⟨hprod, hk_ne⟩, hm, hn⟩
+          have hp : m * n ≠ 0 := hprod ▸ hk_ne
+          exact ⟨⟨⟨Nat.pos_of_ne_zero (left_ne_zero_of_mul hp), hm⟩,
+            ⟨Nat.pos_of_ne_zero (right_ne_zero_of_mul hp), hn⟩⟩, hprod⟩
+      rw [hfiber, Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro a ha
+      rw [← Int.cast_mul, ← liouville_apply_mul,
+        (Nat.mem_divisorsAntidiagonal.mp (Finset.mem_filter.mp ha).1).1]
+
+end RationalLiouvilleTransport
+
+section RationalLiouvilleDivisorTests
+
+open ArithmeticFunction Finset Nat
+
+/-- Group the cumulative squared norm of a finite real Liouville profile
+into its signed divisor weight. The probe factors may depend on the cutoff. -/
+theorem liouville_integral_sq_eq_divisor_sum
+    (N : ℕ) (p : ℕ → ℝ → ℝ) (hp : ∀ n, Continuous (p n)) (U : ℝ) :
+    (∫ t in (0 : ℝ)..U, (∑ n ∈ Finset.Ioc 0 N, (liouville n : ℝ) * p n t) ^ 2) =
+      ∑ k ∈ Finset.Ioc 0 (N * N), (liouville k : ℝ) *
+        ∑ d ∈ k.divisorsAntidiagonal with d.1 ≤ N ∧ d.2 ≤ N,
+          ∫ t in (0 : ℝ)..U, p d.1 t * p d.2 t := by
+  let J := Finset.Ioc 0 N
+  let f (n : ℕ) (t : ℝ) := (liouville n : ℝ) * p n t
+  have hcont (n : ℕ) : Continuous (f n) := continuous_const.mul (hp n)
+  have hpt (t : ℝ) : (∑ n ∈ J, f n t) ^ 2 =
+      ∑ a ∈ J ×ˢ J, f a.1 t * f a.2 t := by
+    rw [pow_two, Finset.sum_mul, Finset.sum_product]
+    exact Finset.sum_congr rfl (fun n _ ↦ Finset.mul_sum _ _ _)
+  calc
+    _ = ∑ a ∈ J ×ˢ J, ∫ t in (0 : ℝ)..U, f a.1 t * f a.2 t := by
+      change (∫ t in (0 : ℝ)..U, (∑ n ∈ J, f n t) ^ 2) = _
+      simp_rw [hpt]
+      exact intervalIntegral.integral_finsetSum
+        (fun a _ ↦ ((hcont a.1).mul (hcont a.2)).intervalIntegrable 0 U)
+    _ = ∑ a ∈ J ×ˢ J, (liouville a.1 : ℝ) * (liouville a.2 : ℝ) *
+          ∫ t in (0 : ℝ)..U, p a.1 t * p a.2 t := by
+      refine Finset.sum_congr rfl fun a _ ↦ ?_
+      simp only [f]
+      rw [← intervalIntegral.integral_const_mul]
+      exact intervalIntegral.integral_congr fun _ _ ↦ by ring
+    _ = _ := liouville_pair_sum_eq_divisor_sum N
+      (fun a ↦ ∫ t in (0 : ℝ)..U, p a.1 t * p a.2 t)
+
+/-- If two log-delay windows cannot overlap, their integrated pair weight vanishes. -/
+theorem logDelay_integral_product_eq_zero_of_separated
+    (b : ℝ → ℝ) (D U : ℝ) (hb : ∀ u ∉ Set.Icc (0 : ℝ) D, b u = 0)
+    (a d : ℝ) (hsep : D < |a - d|) :
+    (∫ t in (0 : ℝ)..U, b (t - a) * b (t - d)) = 0 := by
+  have hz (t : ℝ) : b (t - a) * b (t - d) = 0 := by
+    by_cases ha : t - a ∈ Set.Icc (0 : ℝ) D
+    · have hd : t - d ∉ Set.Icc (0 : ℝ) D := by
+        intro hd
+        exact (not_le_of_gt hsep) (abs_le.mpr ⟨by linarith [ha.2, hd.1],
+          by linarith [ha.1, hd.2]⟩)
+      rw [hb _ hd, mul_zero]
+    · rw [hb _ ha, zero_mul]
+  simp_rw [hz]
+  exact intervalIntegral.integral_zero
+
+private theorem rationalDelayedSeries_liouville_real_eq_finite
+    (b : ℝ → ℝ) (hb₀ : ∀ u < 0, b u = 0)
+    {t U : ℝ} (ht : t ≤ U) :
+    rationalDelayedSeries (fun n ↦ (liouville n : ℂ)) (fun u ↦ (b u : ℂ)) t =
+      (↑(∑ n ∈ Finset.Ioc 0 ⌊Real.exp U⌋₊,
+        (liouville n : ℝ) * (b (t - Real.log n) / Real.sqrt n)) : ℂ) := by
+  unfold rationalDelayedSeries
+  rw [tsum_eq_sum (s := Finset.Ioc 0 ⌊Real.exp U⌋₊)]
+  · rw [Complex.ofReal_sum]
+    refine Finset.sum_congr rfl fun n hn ↦ ?_
+    have hn' : n ≠ 0 := (Finset.mem_Ioc.mp hn).1.ne'
+    have hs : (n : ℂ) ^ ((1 : ℂ) / 2) = (Real.sqrt (n : ℝ) : ℂ) := by
+      rw [Real.sqrt_eq_rpow, Complex.ofReal_cpow (Nat.cast_nonneg n)]
+      push_cast
+      rfl
+    rw [LSeries.term_of_ne_zero hn', hs]
+    push_cast
+    ring
+  · intro n hn
+    by_cases h₀ : n = 0
+    · simp [h₀]
+    have hnpos : 0 < n := Nat.pos_of_ne_zero h₀
+    have hn' : ⌊Real.exp U⌋₊ < n :=
+      lt_of_not_ge (fun h ↦ hn (Finset.mem_Ioc.mpr ⟨hnpos, h⟩))
+    have hlog : U < Real.log (n : ℝ) :=
+      (Real.lt_log_iff_exp_lt (by exact_mod_cast hnpos)).mpr (Nat.lt_of_floor_lt hn')
+    simp [hb₀ _ (sub_neg.mpr (ht.trans_lt hlog))]
+
+/-- The cumulative energy of the real Liouville probe is a single signed sum
+over the pair products, with the full divisor weight. -/
+theorem rationalLiouvilleProbe_cumulative_energy_eq_divisor_sum
+    (b : ℝ → ℝ) (hb : Continuous b) (hb₀ : ∀ u < 0, b u = 0)
+    {U : ℝ} (hU : 0 ≤ U) :
+    (∫ t in (0 : ℝ)..U,
+        ‖rationalDelayedSeries (fun n ↦ (liouville n : ℂ)) (fun u ↦ (b u : ℂ)) t‖ ^ 2) =
+      ∑ k ∈ Finset.Ioc 0 (⌊Real.exp U⌋₊ * ⌊Real.exp U⌋₊),
+        ((liouville k : ℝ) / Real.sqrt k) *
+          ∑ d ∈ k.divisorsAntidiagonal with d.1 ≤ ⌊Real.exp U⌋₊ ∧ d.2 ≤ ⌊Real.exp U⌋₊,
+            ∫ t in (0 : ℝ)..U, b (t - Real.log d.1) * b (t - Real.log d.2) := by
+  let N := ⌊Real.exp U⌋₊
+  let p (n : ℕ) (t : ℝ) := b (t - Real.log n) / Real.sqrt n
+  have hp (n : ℕ) : Continuous (p n) :=
+    (hb.comp (continuous_id.sub continuous_const)).div_const _
+  calc
+    _ = ∫ t in (0 : ℝ)..U, (∑ n ∈ Finset.Ioc 0 N, (liouville n : ℝ) * p n t) ^ 2 := by
+      apply intervalIntegral.integral_congr
+      intro t ht
+      rw [Set.uIcc_of_le hU] at ht
+      simp only [rationalDelayedSeries_liouville_real_eq_finite b hb₀ ht.2,
+        Complex.norm_real, Real.norm_eq_abs, sq_abs, N, p]
+    _ = ∑ k ∈ Finset.Ioc 0 (N * N), (liouville k : ℝ) *
+        ∑ d ∈ k.divisorsAntidiagonal with d.1 ≤ N ∧ d.2 ≤ N,
+          ∫ t in (0 : ℝ)..U, p d.1 t * p d.2 t :=
+      liouville_integral_sq_eq_divisor_sum N p hp U
+    _ = _ := by
+      change _ = ∑ k ∈ Finset.Ioc 0 (N * N), ((liouville k : ℝ) / Real.sqrt k) *
+          ∑ d ∈ k.divisorsAntidiagonal with d.1 ≤ N ∧ d.2 ≤ N,
+            ∫ t in (0 : ℝ)..U, b (t - Real.log d.1) * b (t - Real.log d.2)
+      apply Finset.sum_congr rfl
+      intro k hk
+      rw [Finset.mul_sum, Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro d hd
+      have heq : d.1 * d.2 = k := (Nat.mem_divisorsAntidiagonal.mp
+        (Finset.mem_filter.mp hd).1).1
+      have hsqrt : Real.sqrt (d.1 : ℝ) * Real.sqrt (d.2 : ℝ) = Real.sqrt (k : ℝ) := by
+        rw [← Real.sqrt_mul (Nat.cast_nonneg d.1), ← Nat.cast_mul, heq]
+      have hInt : (∫ t in (0 : ℝ)..U, p d.1 t * p d.2 t) =
+          (Real.sqrt (k : ℝ))⁻¹ * ∫ t in (0 : ℝ)..U, b (t - Real.log d.1) *
+            b (t - Real.log d.2) := by
+        rw [← intervalIntegral.integral_const_mul, ← hsqrt, mul_inv]
+        exact intervalIntegral.integral_congr fun _ _ ↦ by
+          simp only [p, div_eq_mul_inv]
+          ring
+      rw [hInt, ← mul_assoc, div_eq_mul_inv]
+
+end RationalLiouvilleDivisorTests
+
 /-- The genuine rational Möbius coefficient sequence is a pointwise inverse
 for the zeta companion after testing against any causal profile. -/
 theorem rationalMobiusProbe_rationalZetaCompanion
@@ -37906,6 +38381,49 @@ noncomputable def firstCellTriangularProbe (d u : ℝ) : ℂ :=
   firstCellPositiveRamp u - 2 * firstCellPositiveRamp (u - d) +
     firstCellPositiveRamp (u - 2 * d)
 
+private theorem triangularRefinement_telescope (f : ℕ → ℂ) (n : ℕ) :
+    (∑ k ∈ Finset.range n, (f k - f (k + 1))) = f 0 - f n := by
+  induction n with
+  | zero => simp
+  | succ n ihn =>
+    rw [Finset.sum_range_succ, ihn]
+    ring
+
+private theorem triangularRefinement_secondDifference_sum (f : ℝ → ℂ) (d u : ℝ) (n : ℕ) :
+    (∑ i ∈ Finset.range n, ∑ j ∈ Finset.range n,
+      (f (u - (i : ℝ) * d - (j : ℝ) * d) -
+        2 * f (u - (i : ℝ) * d - (j : ℝ) * d - d) +
+        f (u - (i : ℝ) * d - (j : ℝ) * d - 2 * d))) =
+      f u - 2 * f (u - (n : ℝ) * d) + f (u - 2 * ((n : ℝ) * d)) := by
+  let g (i j : ℕ) : ℂ := f (u - (i : ℝ) * d - (j : ℝ) * d)
+  have hstep (i j : ℕ) :
+      f (u - (i : ℝ) * d - (j : ℝ) * d) -
+        2 * f (u - (i : ℝ) * d - (j : ℝ) * d - d) +
+        f (u - (i : ℝ) * d - (j : ℝ) * d - 2 * d) =
+      (g i j - g (i + 1) j) - (g i (j + 1) - g (i + 1) (j + 1)) := by
+    simp only [g, Nat.cast_add, Nat.cast_one]
+    rw [show u - ((i : ℝ) + 1) * d - (j : ℝ) * d =
+      u - (i : ℝ) * d - (j : ℝ) * d - d by ring,
+      show u - (i : ℝ) * d - ((j : ℝ) + 1) * d =
+        u - (i : ℝ) * d - (j : ℝ) * d - d by ring,
+      show u - ((i : ℝ) + 1) * d - ((j : ℝ) + 1) * d =
+        u - (i : ℝ) * d - (j : ℝ) * d - 2 * d by ring]
+    ring
+  simp_rw [hstep, triangularRefinement_telescope]
+  rw [Finset.sum_sub_distrib]
+  simp_rw [triangularRefinement_telescope]
+  simp only [g, Nat.cast_zero, zero_mul, sub_zero]
+  rw [show u - (n : ℝ) * d - (n : ℝ) * d = u - 2 * ((n : ℝ) * d) by ring]
+  ring
+
+/-- Subdividing the compact triangular probe gives an exact positive sum of
+translated narrower probes. -/
+theorem firstCellTriangularProbe_eq_sum_subdivision (d u : ℝ) (n : ℕ) :
+    firstCellTriangularProbe ((n : ℝ) * d) u =
+      ∑ i ∈ Finset.range n, ∑ j ∈ Finset.range n,
+        firstCellTriangularProbe d (u - (i : ℝ) * d - (j : ℝ) * d) := by
+  exact (triangularRefinement_secondDifference_sum firstCellPositiveRamp d u n).symm
+
 theorem firstCellTriangularProbe_continuous (d : ℝ) :
     Continuous (firstCellTriangularProbe d) := by
   unfold firstCellTriangularProbe firstCellPositiveRamp
@@ -37915,6 +38433,52 @@ theorem firstCellTriangularProbe_eq_zero_of_nonpos {d u : ℝ}
     (hd : 0 < d) (hu : u ≤ 0) : firstCellTriangularProbe d u = 0 := by
   simp [firstCellTriangularProbe, firstCellPositiveRamp, max_eq_right hu,
     max_eq_right (by linarith : u - d ≤ 0), max_eq_right (by linarith : u - 2 * d ≤ 0)]
+
+/-- The same finite subdivision identity holds for a causal rational delayed profile. -/
+theorem rationalDelayedSeries_triangular_eq_sum_subdivision
+    (a : ℕ → ℂ) {d : ℝ} (hd : 0 < d) (u : ℝ) {n : ℕ} (hn : 0 < n) :
+    rationalDelayedSeries a (firstCellTriangularProbe ((n : ℝ) * d)) u =
+      ∑ i ∈ Finset.range n, ∑ j ∈ Finset.range n,
+        rationalDelayedSeries a (firstCellTriangularProbe d)
+          (u - (i : ℝ) * d - (j : ℝ) * d) := by
+  let N := ⌊Real.exp u⌋₊ + 1
+  have hcut (b v : ℝ) (hb : 0 < b) (hv : v ≤ u) :
+      rationalDelayedSeries a (firstCellTriangularProbe b) v =
+        ∑ m ∈ Finset.range N, LSeries.term a (1 / 2) m * firstCellTriangularProbe b (v - Real.log m) := by
+    unfold rationalDelayedSeries
+    apply tsum_eq_sum (s := Finset.range N)
+    intro m hm
+    have hNm : N ≤ m := Nat.le_of_not_gt (fun h ↦ hm (Finset.mem_range.mpr h))
+    have hpos : 0 < m := (Nat.succ_pos _).trans_le hNm
+    have hexp : Real.exp u < (m : ℝ) :=
+      (Nat.lt_floor_add_one (Real.exp u)).trans_le (by exact_mod_cast hNm)
+    have hlog : u < Real.log (m : ℝ) :=
+      (Real.lt_log_iff_exp_lt (by exact_mod_cast hpos)).mpr hexp
+    rw [firstCellTriangularProbe_eq_zero_of_nonpos hb (sub_nonpos.mpr (hv.trans hlog.le)),
+      mul_zero]
+  rw [hcut _ _ (by positivity) le_rfl]
+  have hfine (i j : ℕ) := hcut d (u - (i : ℝ) * d - (j : ℝ) * d) hd (by
+    exact (sub_le_self _ (by positivity)).trans (sub_le_self _ (by positivity)))
+  simp_rw [hfine]
+  calc
+    _ = ∑ m ∈ Finset.range N, ∑ i ∈ Finset.range n, ∑ j ∈ Finset.range n,
+          LSeries.term a (1 / 2) m *
+            firstCellTriangularProbe d (u - Real.log m - (i : ℝ) * d - (j : ℝ) * d) := by
+      apply Finset.sum_congr rfl
+      intro m hm
+      rw [firstCellTriangularProbe_eq_sum_subdivision d (u - Real.log m) n]
+      simp_rw [Finset.mul_sum]
+    _ = _ := by
+      rw [Finset.sum_comm]
+      apply Finset.sum_congr rfl
+      intro i hi
+      rw [Finset.sum_comm]
+      apply Finset.sum_congr rfl
+      intro j hj
+      apply Finset.sum_congr rfl
+      intro m hm
+      congr 2
+      ring
 
 theorem firstCellTriangularProbe_eq_zero_of_gt {d u : ℝ}
     (hd : 0 < d) (hu : 2 * d < u) : firstCellTriangularProbe d u = 0 := by
@@ -38256,6 +38820,280 @@ theorem rationalDelayedSeries_continuous (a : ℕ → ℂ) (b : ℝ → ℂ)
 end RiemannMasullo.Isolated
 
 end SignedCoprimeCumulative
+
+namespace RiemannMasullo.Isolated
+
+section RationalLiouvilleEnergy
+
+open ArithmeticFunction Finset Nat MeasureTheory Set intervalIntegral
+open scoped ArithmeticFunction.Moebius
+
+/-- A finite causal delay operator costs at most the square of the total absolute weight
+in cumulative energy. -/
+theorem integral_norm_sq_finset_causal_delays_le {ι : Type*}
+    (J : Finset ι) (w : ι → ℂ) (e : ι → ℝ) (M : ℝ → ℂ)
+    (hM : Continuous M) (hM₀ : ∀ t ≤ 0, M t = 0) {U : ℝ} (hU : 0 ≤ U)
+    (he : ∀ i ∈ J, 0 ≤ e i) :
+    (∫ t in (0 : ℝ)..U, ‖∑ i ∈ J, w i * M (t - e i)‖ ^ 2) ≤
+      (∑ i ∈ J, ‖w i‖) ^ 2 * ∫ t in (0 : ℝ)..U, ‖M t‖ ^ 2 := by
+  let p (i : ι) (t : ℝ) := ‖w i‖ * ‖M (t - e i)‖
+  let q (i j : ι) (t : ℝ) :=
+    (‖w i‖ * ‖w j‖) * (‖M (t - e i)‖ * ‖M (t - e j)‖)
+  have hq (i j : ι) : Continuous (q i j) := by unfold q; fun_prop
+  have hp (i : ι) : Continuous (p i) := by unfold p; fun_prop
+  have hraw (i : ι) : Continuous (fun t : ℝ ↦ w i * M (t - e i)) := by fun_prop
+  have hExpand (t : ℝ) :
+      (∑ i ∈ J, p i t) ^ 2 = ∑ i ∈ J, ∑ j ∈ J, q i j t := by
+    rw [pow_two, Finset.sum_mul]
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro j hj
+    simp only [p, q]
+    ring
+  have hqb : ∀ i ∈ J, ∀ j ∈ J, (∫ t in (0 : ℝ)..U, q i j t) ≤
+      (‖w i‖ * ‖w j‖) * ∫ t in (0 : ℝ)..U, ‖M t‖ ^ 2 := by
+    intro i hi j hj
+    unfold q
+    rw [intervalIntegral.integral_const_mul]
+    exact mul_le_mul_of_nonneg_left
+      (signedPrefix_integral_delayed_product_le M hM hM₀ hU (he i hi) (he j hj)) (by positivity)
+  calc
+    _ ≤ ∫ t in (0 : ℝ)..U, (∑ i ∈ J, p i t) ^ 2 := by
+      apply intervalIntegral.integral_mono hU
+        ((continuous_finsetSum J (fun i _ ↦ hraw i)).norm.pow 2 |>.intervalIntegrable 0 U)
+        ((continuous_finsetSum J (fun i _ ↦ hp i)).pow 2 |>.intervalIntegrable 0 U)
+      intro t
+      exact pow_le_pow_left₀ (norm_nonneg _) (by
+        simpa [p, norm_mul] using norm_sum_le J (fun i ↦ w i * M (t - e i))) 2
+    _ = ∑ i ∈ J, ∑ j ∈ J, ∫ t in (0 : ℝ)..U, q i j t := by
+      simp_rw [hExpand]
+      rw [integral_finsetSum (fun i _ ↦
+        (continuous_finsetSum J (fun j _ ↦ hq i j)).intervalIntegrable 0 U)]
+      exact Finset.sum_congr rfl (fun i _ ↦ integral_finsetSum
+        (fun j _ ↦ (hq i j).intervalIntegrable 0 U))
+    _ ≤ ∑ i ∈ J, ∑ j ∈ J, (‖w i‖ * ‖w j‖) * ∫ t in (0 : ℝ)..U, ‖M t‖ ^ 2 :=
+      Finset.sum_le_sum fun i hi ↦ Finset.sum_le_sum (hqb i hi)
+    _ = _ := by
+      let E := ∫ t in (0 : ℝ)..U, ‖M t‖ ^ 2
+      change (∑ i ∈ J, ∑ j ∈ J, (‖w i‖ * ‖w j‖) * E) =
+        (∑ i ∈ J, ‖w i‖) ^ 2 * E
+      calc
+        _ = (∑ i ∈ J, ∑ j ∈ J, ‖w i‖ * ‖w j‖) * E := by
+          simp only [Finset.sum_mul]
+        _ = _ := by
+          rw [pow_two]
+          congr 1
+          rw [Finset.sum_mul]
+          exact Finset.sum_congr rfl (fun i _ ↦ (Finset.mul_sum J (fun j ↦ ‖w j‖) ‖w i‖).symm)
+
+private theorem squareDelay_finite_sum_extend
+    (w : ℕ → ℂ) (M : ℝ → ℂ) (hM₀ : ∀ u < 0, M u = 0)
+    {t U : ℝ} (ht : t ≤ U) :
+    (∑ d ∈ Finset.Ioc 0 ⌊Real.exp (t / 2)⌋₊, w d * M (t - 2 * Real.log d)) =
+      ∑ d ∈ Finset.Ioc 0 ⌊Real.exp (U / 2)⌋₊, w d * M (t - 2 * Real.log d) := by
+  apply Finset.sum_subset
+  · exact Finset.Ioc_subset_Ioc_right
+      (Nat.floor_mono (Real.exp_le_exp.mpr (by linarith)))
+  · intro d hd hnot
+    have hpos : 0 < d := (Finset.mem_Ioc.mp hd).1
+    have hd' : ⌊Real.exp (t / 2)⌋₊ < d :=
+      lt_of_not_ge (fun hn ↦ hnot (Finset.mem_Ioc.mpr ⟨hpos, hn⟩))
+    have hlog : t / 2 < Real.log (d : ℝ) :=
+      (Real.lt_log_iff_exp_lt (by exact_mod_cast hpos)).mpr (Nat.lt_of_floor_lt hd')
+    simp [hM₀ _ (by linarith : t - 2 * Real.log d < 0)]
+
+private theorem rationalDelayedSeries_causal_nonpos
+    (a : ℕ → ℂ) (b : ℝ → ℂ) (hb₀ : ∀ t ≤ 0, b t = 0) {t : ℝ} (ht : t ≤ 0) :
+    rationalDelayedSeries a b t = 0 := by
+  simp only [rationalDelayedSeries,
+    hb₀ _ (sub_nonpos.mpr (ht.trans (rationalDelay_log_nonneg _))), mul_zero, tsum_zero]
+
+/-- A causal triangle subdivision costs at most the fourth power of its
+subdivision count in cumulative squared norm. -/
+theorem rationalDelayedSeries_triangular_cumulative_energy_le_subdivision
+    (a : ℕ → ℂ) {d : ℝ} (hd : 0 < d) {n : ℕ} (hn : 0 < n) {U : ℝ} (hU : 0 ≤ U) :
+    (∫ t in (0 : ℝ)..U,
+        ‖rationalDelayedSeries a (firstCellTriangularProbe ((n : ℝ) * d)) t‖ ^ 2) ≤
+      (n : ℝ) ^ 4 * ∫ t in (0 : ℝ)..U,
+        ‖rationalDelayedSeries a (firstCellTriangularProbe d) t‖ ^ 2 := by
+  let J := range n ×ˢ range n
+  let e (p : ℕ × ℕ) : ℝ := (p.1 : ℝ) * d + (p.2 : ℝ) * d
+  let M := rationalDelayedSeries a (firstCellTriangularProbe d)
+  have hM : Continuous M :=
+    rationalDelayedSeries_continuous _ _ (firstCellTriangularProbe_continuous d)
+      (fun _ ht ↦ firstCellTriangularProbe_eq_zero_of_nonpos hd ht.le)
+  have hM₀ : ∀ t ≤ 0, M t = 0 := fun _ ht ↦
+    rationalDelayedSeries_causal_nonpos _ _
+      (fun _ hx ↦ firstCellTriangularProbe_eq_zero_of_nonpos hd hx) ht
+  have hpoint (t : ℝ) :
+      rationalDelayedSeries a (firstCellTriangularProbe ((n : ℝ) * d)) t =
+        ∑ p ∈ J, (1 : ℂ) * M (t - e p) := by
+    rw [rationalDelayedSeries_triangular_eq_sum_subdivision a hd t hn]
+    simp only [one_mul, J, Finset.sum_product, e, M, ← sub_sub]
+  have hcard : (∑ _p ∈ J, ‖(1 : ℂ)‖) ^ 2 = (n : ℝ) ^ 4 := by
+    simp only [norm_one, sum_const, nsmul_eq_mul, mul_one, J, card_product,
+      card_range, Nat.cast_mul]
+    ring
+  simp_rw [hpoint]
+  rw [← hcard]
+  exact integral_norm_sq_finset_causal_delays_le J 1 e M hM hM₀ hU (fun p _ ↦ by dsimp [e]; positivity)
+
+private theorem sum_squareDelay_norm_bound
+    (w : ℕ → ℂ) (hw : ∀ d > 0, ‖w d‖ ≤ (d : ℝ)⁻¹) {U : ℝ} (hU : 0 ≤ U) :
+    (∑ d ∈ Finset.Ioc 0 ⌊Real.exp (U / 2)⌋₊, ‖w d‖) ≤ 1 + U / 2 := by
+  have hSet : Finset.Ioc 0 ⌊Real.exp (U / 2)⌋₊ =
+      Finset.Icc 1 ⌊Real.exp (U / 2)⌋₊ := by
+    ext d
+    simp only [Finset.mem_Ioc, Finset.mem_Icc]
+    omega
+  calc
+    _ ≤ ∑ d ∈ Finset.Ioc 0 ⌊Real.exp (U / 2)⌋₊, (d : ℝ)⁻¹ :=
+      Finset.sum_le_sum (fun d hd ↦ hw d (Finset.mem_Ioc.mp hd).1)
+    _ ≤ _ := by
+      rw [hSet]
+      simpa only [harmonic_eq_sum_Icc, Rat.cast_sum, Rat.cast_inv, Rat.cast_natCast,
+        Real.log_exp] using
+        harmonic_floor_le_one_add_log (Real.exp (U / 2))
+          (Real.one_le_exp_iff.mpr (by positivity))
+
+private theorem squareDelay_cumulative_energy_bound
+    (Q M : ℝ → ℂ) (hM : Continuous M) (hM₀ : ∀ t ≤ 0, M t = 0)
+    (w : ℕ → ℂ) (hw : ∀ d > 0, ‖w d‖ ≤ (d : ℝ)⁻¹)
+    (hPoint : ∀ t, Q t = ∑ d ∈ Finset.Ioc 0 ⌊Real.exp (t / 2)⌋₊,
+      w d * M (t - 2 * Real.log d)) {U : ℝ} (hU : 0 ≤ U) :
+    (∫ t in (0 : ℝ)..U, ‖Q t‖ ^ 2) ≤
+      (1 + U / 2) ^ 2 * ∫ t in (0 : ℝ)..U, ‖M t‖ ^ 2 := by
+  let J := Finset.Ioc 0 ⌊Real.exp (U / 2)⌋₊
+  have hnorm (t : ℝ) (ht : t ∈ Set.uIcc 0 U) :
+      ‖Q t‖ ^ 2 = ‖∑ d ∈ J, w d * M (t - 2 * Real.log d)‖ ^ 2 := by
+    rw [Set.uIcc_of_le hU] at ht
+    rw [hPoint, squareDelay_finite_sum_extend _ _ (fun u hu ↦ hM₀ u hu.le) ht.2]
+  rw [intervalIntegral.integral_congr hnorm]
+  apply (integral_norm_sq_finset_causal_delays_le J w (fun d ↦ 2 * Real.log d) M hM hM₀
+    hU (fun d _ ↦ mul_nonneg (by norm_num) (rationalDelay_log_nonneg d))).trans
+  exact mul_le_mul_of_nonneg_right
+    (pow_le_pow_left₀ (Finset.sum_nonneg (fun _ _ ↦ norm_nonneg _))
+      (sum_squareDelay_norm_bound w hw hU) 2)
+    (intervalIntegral.integral_nonneg_of_forall hU (fun _ ↦ sq_nonneg _))
+
+/-- The inverse square-delay transfer costs at most the squared harmonic factor
+on each cumulative horizon. -/
+theorem rationalMobiusProbe_cumulative_energy_le_liouville
+    (b : ℝ → ℂ) (hb : Continuous b) (hb₀ : ∀ t ≤ 0, b t = 0) {U : ℝ} (hU : 0 ≤ U) :
+    (∫ t in (0 : ℝ)..U, ‖rationalMobiusProbe b t‖ ^ 2) ≤
+      (1 + U / 2) ^ 2 * ∫ t in (0 : ℝ)..U,
+        ‖rationalDelayedSeries (fun n ↦ (liouville n : ℂ)) b t‖ ^ 2 := by
+  have hbneg (u : ℝ) (hu : u < 0) : b u = 0 := hb₀ u hu.le
+  apply squareDelay_cumulative_energy_bound _ _ (rationalDelayedSeries_continuous _ _ hb hbneg)
+    (fun _ ↦ rationalDelayedSeries_causal_nonpos _ b hb₀)
+    (fun d ↦ (μ d : ℂ) / (d : ℂ)) _ (rationalMobiusProbe_eq_square_delayed_liouville b hbneg) hU
+  intro d _
+  rw [norm_div, Complex.norm_intCast, Complex.norm_natCast, ← one_div]
+  exact div_le_div_of_nonneg_right (by exact_mod_cast (abs_moebius_le_one (n := d)))
+    (Nat.cast_nonneg _)
+
+/-- The positive square-delay lift obeys the same bound on each cumulative horizon. -/
+theorem rationalLiouvilleProbe_cumulative_energy_le_moebius
+    (b : ℝ → ℂ) (hb : Continuous b) (hb₀ : ∀ t ≤ 0, b t = 0) {U : ℝ} (hU : 0 ≤ U) :
+    (∫ t in (0 : ℝ)..U, ‖rationalDelayedSeries (fun n ↦ (liouville n : ℂ)) b t‖ ^ 2) ≤
+      (1 + U / 2) ^ 2 * ∫ t in (0 : ℝ)..U, ‖rationalMobiusProbe b t‖ ^ 2 := by
+  have hbneg (u : ℝ) (hu : u < 0) : b u = 0 := hb₀ u hu.le
+  apply squareDelay_cumulative_energy_bound _ _ (rationalDelayedSeries_continuous _ _ hb hbneg)
+    (fun _ ↦ rationalDelayedSeries_causal_nonpos _ b hb₀)
+    (fun d ↦ 1 / (d : ℂ)) _ (rationalLiouvilleProbe_eq_square_delayed_moebius b hbneg) hU
+  intro d _
+  rw [norm_div, norm_one, Complex.norm_natCast, one_div]
+
+end RationalLiouvilleEnergy
+
+section RationalLiouvilleSparseTransfer
+
+open ArithmeticFunction Filter
+
+private theorem frequently_subexponential_of_quadratic_factor
+    (f g : ℝ → ℝ) (hfg : ∀ U ≥ 0, f U ≤ (1 + U / 2) ^ 2 * g U)
+    (hg : ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∃ᶠ U in atTop, g U ≤ C * Real.exp (ε * U)) :
+    ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∃ᶠ U in atTop, f U ≤ C * Real.exp (ε * U) := by
+  intro ε hε
+  obtain ⟨C, hC, hfreq⟩ := hg (ε / 2) (half_pos hε)
+  have hpoly : ∀ᶠ U : ℝ in atTop, U ^ 2 ≤ Real.exp (ε / 2 * U) := by
+    filter_upwards [(isLittleO_pow_exp_pos_mul_atTop 2 (half_pos hε)).bound zero_lt_one]
+      with U hU
+    simpa only [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg U),
+      abs_of_nonneg (Real.exp_nonneg _), one_mul] using hU
+  refine ⟨C, hC, ?_⟩
+  refine (hfreq.and_eventually (hpoly.and (eventually_ge_atTop (2 : ℝ)))).mono ?_
+  rintro U ⟨hgU, hpolyU, hU⟩
+  have hfactor : (1 + U / 2) ^ 2 ≤ Real.exp (ε / 2 * U) :=
+    (pow_le_pow_left₀ (by linarith : 0 ≤ 1 + U / 2)
+      (by linarith : 1 + U / 2 ≤ U) 2).trans hpolyU
+  calc
+    f U ≤ (1 + U / 2) ^ 2 * g U := hfg U (by linarith)
+    _ ≤ (1 + U / 2) ^ 2 * (C * Real.exp (ε / 2 * U)) :=
+      mul_le_mul_of_nonneg_left hgU (sq_nonneg _)
+    _ ≤ Real.exp (ε / 2 * U) * (C * Real.exp (ε / 2 * U)) :=
+      mul_le_mul_of_nonneg_right hfactor (mul_nonneg hC (Real.exp_nonneg _))
+    _ = C * Real.exp (ε * U) := by
+      rw [mul_left_comm, ← Real.exp_add, show ε / 2 * U + ε / 2 * U = ε * U by ring]
+
+/-- Cumulative Möbius and Liouville energies admit the same sparse
+subexponential bounds. The square-delay comparison applies at each chosen
+horizon. -/
+theorem rationalMobiusProbe_sparse_cumulative_iff_liouville
+    (b : ℝ → ℂ) (hb : Continuous b) (hb₀ : ∀ t ≤ 0, b t = 0) :
+    (∀ ε > (0 : ℝ), ∃ C ≥ 0, ∃ᶠ U in atTop,
+      (∫ t in (0 : ℝ)..U, ‖rationalMobiusProbe b t‖ ^ 2) ≤ C * Real.exp (ε * U)) ↔
+    (∀ ε > (0 : ℝ), ∃ C ≥ 0, ∃ᶠ U in atTop,
+      (∫ t in (0 : ℝ)..U, ‖rationalDelayedSeries (fun n ↦ (liouville n : ℂ)) b t‖ ^ 2)
+        ≤ C * Real.exp (ε * U)) := by
+  constructor
+  · exact frequently_subexponential_of_quadratic_factor _ _
+      (fun _ hU ↦ rationalLiouvilleProbe_cumulative_energy_le_moebius b hb hb₀ hU)
+  · exact frequently_subexponential_of_quadratic_factor _ _
+      (fun _ hU ↦ rationalMobiusProbe_cumulative_energy_le_liouville b hb hb₀ hU)
+
+end RationalLiouvilleSparseTransfer
+
+section RationalLiouvilleSparseDivisors
+
+open ArithmeticFunction Filter Finset
+
+/-- The signed Liouville divisor sum tests sparse subexponential bounds for
+the cumulative Möbius energy on the same real probe. -/
+theorem rationalMobiusProbe_sparse_cumulative_iff_liouville_divisor_sum
+    (b : ℝ → ℝ) (hb : Continuous b) (hb₀ : ∀ t ≤ 0, b t = 0) :
+    (∀ ε > (0 : ℝ), ∃ C ≥ 0, ∃ᶠ U in atTop,
+      (∫ t in (0 : ℝ)..U, ‖rationalMobiusProbe (fun u ↦ (b u : ℂ)) t‖ ^ 2) ≤
+        C * Real.exp (ε * U)) ↔
+    (∀ ε > (0 : ℝ), ∃ C ≥ 0, ∃ᶠ U in atTop,
+      (∑ k ∈ Finset.Ioc 0 (⌊Real.exp U⌋₊ * ⌊Real.exp U⌋₊),
+        ((liouville k : ℝ) / Real.sqrt k) *
+          ∑ d ∈ k.divisorsAntidiagonal with d.1 ≤ ⌊Real.exp U⌋₊ ∧ d.2 ≤ ⌊Real.exp U⌋₊,
+            ∫ t in (0 : ℝ)..U, b (t - Real.log d.1) * b (t - Real.log d.2)) ≤
+        C * Real.exp (ε * U)) := by
+  rw [rationalMobiusProbe_sparse_cumulative_iff_liouville (fun u ↦ (b u : ℂ))
+    (Complex.continuous_ofReal.comp hb) (fun u hu ↦ by simp [hb₀ u hu])]
+  constructor
+  · intro h ε hε
+    obtain ⟨C, hC, hf⟩ := h ε hε
+    refine ⟨C, hC, (hf.and_eventually (eventually_ge_atTop (0 : ℝ))).mono ?_⟩
+    rintro U ⟨hEnergy, hU⟩
+    rw [rationalLiouvilleProbe_cumulative_energy_eq_divisor_sum b hb
+      (fun u hu ↦ hb₀ u hu.le) hU] at hEnergy
+    exact hEnergy
+  · intro h ε hε
+    obtain ⟨C, hC, hf⟩ := h ε hε
+    refine ⟨C, hC, (hf.and_eventually (eventually_ge_atTop (0 : ℝ))).mono ?_⟩
+    rintro U ⟨hSum, hU⟩
+    rw [rationalLiouvilleProbe_cumulative_energy_eq_divisor_sum b hb
+      (fun u hu ↦ hb₀ u hu.le) hU]
+    exact hSum
+
+end RationalLiouvilleSparseDivisors
+
+end RiemannMasullo.Isolated
 
 section FiniteHeckeHardWindow
 
