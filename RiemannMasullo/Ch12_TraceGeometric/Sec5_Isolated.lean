@@ -79,6 +79,7 @@ import RiemannMasullo.Ch12_TraceGeometric.Sec4
 import RiemannMasullo.Ch12_TraceGeometric.Sec5_SharpOrbitalDiagonal
 import RiemannMasullo.ForMathlib.Analysis.Complex.ExpSumUniqueness
 import RiemannMasullo.ForMathlib.Analysis.Complex.RectangleIntegral
+import RiemannMasullo.ForMathlib.Analysis.Complex.VerticalCauchyIntegral
 import RiemannMasullo.ForMathlib.Analysis.Meromorphic.VerticalStripZeros
 import RiemannMasullo.ForMathlib.NumberTheory.NumberField.Completion.FinitePlace
 import RiemannMasullo.ForMathlib.NumberTheory.NumberField.HeckeLFunction
@@ -32621,6 +32622,174 @@ theorem completedHeckeL_zero_re_le_half_of_bandlimited_exp_moments
     χ hg.continuous hpos hformula hz hright
   exact (hp.trans_le (hle.trans hupper)).false
 
+open scoped ComplexConjugate
+
+private theorem isDelayPolynomial_single_mode {a u : ℝ} (hu : a ≤ u) (c : ℂ) :
+    IsDelayPolynomial a (fun t ↦ c * mode u t) := by
+  simpa only [Fin.sum_univ_one] using
+    IsDelayPolynomial.of_sum (fun _ : Fin 1 ↦ c) (fun _ ↦ u) (fun _ ↦ hu)
+
+private theorem integral_mul_re_mode {g : ℝ → ℝ} (hg : Integrable g) (u : ℝ) (c : ℂ) :
+    Integrable (fun t ↦ g t * (c * mode u t).re) ∧
+    (∫ t, g t * (c * mode u t).re) = (c * ∫ t, (g t : ℂ) * mode u t).re := by
+  have hi := (isDelayPolynomial_single_mode (le_refl u) c).integrable_mul hg
+  have hIntRe : Integrable (fun t ↦ g t * (c * mode u t).re) := by
+    have h := Complex.reCLM.integrable_comp hi
+    simpa only [Function.comp_apply, Complex.reCLM_apply, Complex.mul_re, Complex.ofReal_re,
+      Complex.ofReal_im, zero_mul, sub_zero] using h
+  have hRe : (∫ t, g t * (c * mode u t).re) =
+      (c * ∫ t, (g t : ℂ) * mode u t).re := by
+    have h := integral_re hi
+    simp only [RCLike.re_eq_complex_re, Complex.mul_re ((g _ : ℝ) : ℂ),
+      Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero] at h
+    rw [h, ← integral_const_mul]
+    congr 1
+    apply integral_congr_ae
+    exact ae_of_all _ fun t ↦ by ring
+  exact ⟨hIntRe, hRe⟩
+
+/-- Multiplication by a single normalized delay factor gives an exact
+quadratic expression in its coefficient. -/
+theorem integral_mul_norm_sq_one_add_mode {g : ℝ → ℝ} (hg : Integrable g)
+    (u : ℝ) (c : ℂ) :
+    Integrable (fun t ↦ g t * ‖1 + c * mode u t‖ ^ 2) ∧
+    (∫ t, g t * ‖1 + c * mode u t‖ ^ 2) =
+      (∫ t, g t) * (1 + ‖c‖ ^ 2) +
+        2 * (c * ∫ t, (g t : ℂ) * mode u t).re := by
+  obtain ⟨hIntRe, hRe⟩ := integral_mul_re_mode hg u c
+  have hOne (z : ℂ) : ‖1 + z‖ ^ 2 = 1 + ‖z‖ ^ 2 + 2 * z.re := by
+    simp only [Complex.sq_norm, Complex.normSq_apply, Complex.add_re, Complex.add_im,
+      Complex.one_re, Complex.one_im]
+    ring
+  have hPoint (t : ℝ) : g t * ‖1 + c * mode u t‖ ^ 2 =
+      g t * (1 + ‖c‖ ^ 2) + 2 * (g t * (c * mode u t).re) := by
+    rw [hOne, norm_mul, norm_mode, mul_one]
+    ring
+  have hA := hg.mul_const (1 + ‖c‖ ^ 2)
+  have hB := hIntRe.const_mul (2 : ℝ)
+  refine ⟨?_, ?_⟩
+  · exact (hA.add hB).congr (ae_of_all _ fun t ↦ (hPoint t).symm)
+  · simp_rw [hPoint]
+    rw [integral_add hA hB, integral_mul_const, integral_const_mul, hRe]
+
+/-- The coefficient opposite to the conjugated delay correlation reduces the
+weighted moment by the squared correlation divided by the current moment. -/
+theorem integral_mul_norm_sq_greedy_mode {g : ℝ → ℝ} (hg : Integrable g) (u : ℝ) :
+    let M := ∫ t, g t
+    let K := ∫ t, (g t : ℂ) * mode u t
+    0 < M →
+    let c := -conj K / (M : ℂ)
+    Integrable (fun t ↦ g t * ‖1 + c * mode u t‖ ^ 2) ∧
+    (∫ t, g t * ‖1 + c * mode u t‖ ^ 2) = M - ‖K‖ ^ 2 / M := by
+  intro M K hM c
+  obtain ⟨hi, hm⟩ := integral_mul_norm_sq_one_add_mode hg u c
+  have hc : ‖c‖ = ‖K‖ / M := by
+    simp only [c, norm_div, norm_neg, Complex.norm_conj, Complex.norm_real, Real.norm_eq_abs,
+      abs_of_pos hM]
+  have hRe : (c * K).re = -(‖K‖ ^ 2 / M) := by
+    dsimp only [c]
+    rw [div_mul_eq_mul_div, neg_mul, Complex.conj_mul', neg_div, Complex.neg_re,
+      Complex.div_ofReal_re]
+    norm_cast
+  refine ⟨hi, ?_⟩
+  change (∫ t, g t * ‖1 + c * mode u t‖ ^ 2) =
+    M * (1 + ‖c‖ ^ 2) + 2 * (c * K).re at hm
+  rw [hm, hc, hRe]
+  field_simp [hM.ne']
+  ring
+
+/-- A strict correlation bound gives a single greedy delay factor with exact
+weighted log cancellation and the exact weighted moment decrease. -/
+theorem greedy_mode_factor {a : ℝ} {w : ℝ → ℝ} {G : ℝ → ℂ}
+    (ha : 0 ≤ a) (hw : Integrable w)
+    (hmode : ∀ v, a ≤ v → (∫ t : ℝ, (w t : ℂ) * mode v t) = 0)
+    (hG : Integrable (fun t ↦ w t * ‖G t‖ ^ 2)) {u : ℝ} (hu : a ≤ u) :
+    let g (t : ℝ) := w t * ‖G t‖ ^ 2
+    let M := ∫ t, g t
+    let K := ∫ t, (g t : ℂ) * mode u t
+    0 < M → ‖K‖ < M →
+    let c := -conj K / (M : ℂ)
+    (∀ t, 1 + c * mode u t ≠ 0) ∧
+      Integrable (fun t ↦ w t * Real.log ‖1 + c * mode u t‖) ∧
+      (∫ t, w t * Real.log ‖1 + c * mode u t‖) = 0 ∧
+      Integrable (fun t ↦ w t * ‖G t * (1 + c * mode u t)‖ ^ 2) ∧
+      (∫ t, w t * ‖G t * (1 + c * mode u t)‖ ^ 2) = M - ‖K‖ ^ 2 / M := by
+  intro g M K hM hK c
+  have hc : ‖c‖ < 1 := by
+    simp only [c, norm_div, norm_neg, Complex.norm_conj, Complex.norm_real, Real.norm_eq_abs,
+      abs_of_pos hM]
+    exact (div_lt_one hM).mpr hK
+  obtain ⟨hne, hIntLog, hLog⟩ := (isDelayPolynomial_single_mode hu c).log_one_add ha hw hmode
+    (norm_nonneg c) hc (fun t ↦ by rw [norm_mul, norm_mode, mul_one])
+  obtain ⟨hi, hm⟩ := integral_mul_norm_sq_greedy_mode hG u hM
+  exact ⟨hne, hIntLog, hLog,
+    by simpa only [g, norm_mul, mul_pow, mul_assoc] using hi,
+    by simpa only [g, norm_mul, mul_pow, mul_assoc] using hm⟩
+
+open Filter Set Function
+
+private theorem re_mode_ne_one_ae {c : ℂ} (hc : ‖c‖ = 1) {u : ℝ} (hu : u ≠ 0) :
+    ∀ᵐ t : ℝ, (c * mode u t).re ≠ 1 := by
+  have hc₀ : c ≠ 0 := by
+    intro h
+    simp [h] at hc
+  let v (t : ℝ) : ℂ := ((-u * t : ℝ) : ℂ) * Complex.I
+  have hv : Injective v := by
+    intro s t h
+    have h' : -u * s = -u * t :=
+      Complex.ofReal_injective (mul_right_cancel₀ Complex.I_ne_zero h)
+    exact mul_left_cancel₀ (neg_ne_zero.mpr hu) h'
+  have hcount := ((Set.countable_singleton (c⁻¹)).preimage_cexp).preimage hv
+  filter_upwards [hcount.ae_notMem volume] with t ht
+  intro hr
+  apply ht
+  have hnorm : ‖c * mode u t‖ = 1 := by rw [norm_mul, hc, norm_mode, one_mul]
+  have hi := Complex.sq_norm_sub_sq_re (c * mode u t)
+  rw [hnorm, hr] at hi
+  have hzero : (c * mode u t).im = 0 := by nlinarith
+  have heq : c * mode u t = 1 := Complex.ext (by simpa using hr) (by simpa using hzero)
+  have heq' : mode u t = c⁻¹ := by
+    simpa [← mul_assoc, hc₀] using congrArg (fun x : ℂ ↦ c⁻¹ * x) heq
+  exact heq'
+
+/-- A positive absolutely continuous mass has strictly smaller correlation
+with each nonconstant delay mode than its total mass. -/
+theorem norm_integral_mul_mode_lt {g : ℝ → ℝ} (hg : Integrable g) (hpos : 0 ≤ᵐ[volume] g)
+    (hM : 0 < ∫ t, g t) {u : ℝ} (hu : u ≠ 0) :
+    ‖∫ t, (g t : ℂ) * mode u t‖ < ∫ t, g t := by
+  let K := ∫ t, (g t : ℂ) * mode u t
+  change ‖K‖ < _
+  by_cases hK : K = 0
+  · simpa [hK] using hM
+  let c := conj K / (‖K‖ : ℂ)
+  have hKpos : 0 < ‖K‖ := norm_pos_iff.mpr hK
+  have hc : ‖c‖ = 1 := by
+    simp [c, hKpos.ne']
+  have hcK : (c * K).re = ‖K‖ := by
+    dsimp only [c]
+    rw [div_mul_eq_mul_div, Complex.conj_mul', Complex.div_ofReal_re]
+    rw [← Complex.ofReal_pow, Complex.ofReal_re]
+    field_simp [hKpos.ne']
+  let q (t : ℝ) := g t * (c * mode u t).re
+  obtain ⟨hq, hqIntegral⟩ := integral_mul_re_mode hg u c
+  have hInt : (∫ t, q t) = ‖K‖ := hqIntegral.trans hcK
+  have hle : q ≤ᵐ[volume] g := by
+    filter_upwards [hpos] with t ht
+    have hnorm : ‖c * mode u t‖ = 1 := by rw [norm_mul, hc, norm_mode, one_mul]
+    exact mul_le_of_le_one_right ht ((Complex.re_le_norm _).trans_eq hnorm)
+  rw [← hInt]
+  refine lt_of_le_of_ne (integral_mono_ae hq hg hle) ?_
+  intro h
+  have heq := (integral_eq_iff_of_ae_le hq hg hle).mp h
+  have hzero : g =ᵐ[volume] 0 := by
+    filter_upwards [heq, re_mode_ne_one_ae hc hu] with t ht hn
+    apply (mul_eq_zero.mp _).resolve_right (sub_ne_zero.mpr hn)
+    change g t * ((c * mode u t).re - 1) = 0
+    rw [mul_sub, mul_one]
+    exact sub_eq_zero.mpr ht
+  have hfalse : (∫ t, g t) = 0 := by simpa using integral_congr_ae hzero
+  exact hM.ne' hfalse
+
 end RiemannMasullo.Isolated.DelayMultiplier
 
 end ExponentialDelayMultipliers
@@ -33377,6 +33546,387 @@ theorem exists_integrable_poweredEulerWeight_poleCompensated_moment
 end RiemannMasullo.Isolated
 
 end PoweredHeckeMoments
+
+section CausalSecondMomentEvaluation
+
+open Complex Filter Function MeasureTheory Set
+open scoped ComplexConjugate ENNReal Interval Topology
+
+namespace RiemannMasullo.Isolated
+
+/-- The entire Laplace probe whose squared boundary norm gives the
+powered Euler weight. Its normalization matches that weight. -/
+noncomputable def poweredEulerLaplaceProbe (n : ℕ) (z : ℂ) : ℂ :=
+  let s : ℝ := 4 * (n : ℝ)
+  (explicitEulerFactor (z * Complex.I / (s : ℂ)) / ((2 * s : ℝ) : ℂ)) ^ (2 * n)
+
+theorem differentiable_poweredEulerLaplaceProbe (n : ℕ) :
+    Differentiable ℂ (poweredEulerLaplaceProbe n) := by
+  unfold poweredEulerLaplaceProbe
+  have h := differentiable_explicitEulerFactor
+  fun_prop
+
+theorem poweredEulerLaplaceProbe_ne_zero {n : ℕ} (hn : n ≠ 0) {z : ℂ} (hz : 0 ≤ z.re) :
+    poweredEulerLaplaceProbe n z ≠ 0 := by
+  let s : ℝ := 4 * (n : ℝ)
+  have hs : 0 < s := mul_pos (by norm_num) (by exact_mod_cast Nat.pos_of_ne_zero hn)
+  let A : ℂ := -64 - z / (s : ℂ)
+  have hAre : A.re ≠ 0 := by
+    change (-64 - z / (s : ℂ)).re ≠ 0
+    rw [Complex.sub_re, Complex.div_ofReal_re]
+    norm_num
+    have h := div_nonneg hz hs.le
+    linarith
+  have hfactor : explicitEulerFactor (z * Complex.I / (s : ℂ)) =
+      ∫ u in Ioc (0 : ℝ) (1 / 8), Complex.exp (A * (u : ℂ)) := by
+    rw [← intervalIntegral.integral_of_le (by norm_num : (0 : ℝ) ≤ 1 / 8)]
+    unfold explicitEulerFactor
+    apply intervalIntegral.integral_congr
+    intro u _
+    dsimp [A]
+    field_simp [Complex.ofReal_ne_zero.mpr hs.ne']
+    ring_nf
+    simp only [Complex.I_sq, mul_neg, mul_one]
+    ring
+  change (explicitEulerFactor (z * Complex.I / (s : ℂ)) / ((2 * s : ℝ) : ℂ)) ^ (2 * n) ≠ 0
+  rw [hfactor]
+  exact pow_ne_zero _ (div_ne_zero
+    (integral_cexp_mul_Ioc_ne_zero _ _ (by norm_num) _ hAre)
+    (Complex.ofReal_ne_zero.mpr (mul_pos (by norm_num) hs).ne'))
+
+private theorem explicitEulerFactor_neg_ofReal_eq_conj (t : ℝ) :
+    explicitEulerFactor (-(t : ℂ)) = conj (explicitEulerFactor (t : ℂ)) := by
+  unfold explicitEulerFactor
+  rw [← intervalIntegral.intervalIntegral_conj]
+  apply intervalIntegral.integral_congr
+  intro u _
+  change Complex.exp (-64 * (u : ℂ) + Complex.I * (u : ℂ) * (-(t : ℂ))) =
+    conj (Complex.exp (-64 * (u : ℂ) + Complex.I * (u : ℂ) * (t : ℂ)))
+  rw [← Complex.exp_conj]
+  congr 1
+  simp only [map_add, map_mul, map_neg, map_ofNat, Complex.conj_I, Complex.conj_ofReal]
+  ring
+
+theorem poweredEulerWeight_boundary_re_eq_probe_sq {n : ℕ} (hn : n ≠ 0) (t : ℝ) :
+    (poweredEulerWeight n (t : ℂ)).re =
+      ‖poweredEulerLaplaceProbe n ((t : ℂ) * Complex.I)‖ ^ 2 := by
+  let s : ℝ := 4 * (n : ℝ)
+  have hs : 0 < s := mul_pos (by norm_num) (by exact_mod_cast Nat.pos_of_ne_zero hn)
+  have harg : ((t : ℂ) * Complex.I) * Complex.I / (s : ℂ) = -((t / s : ℝ) : ℂ) := by
+    rw [mul_assoc, ← pow_two, Complex.I_sq, mul_neg_one, Complex.ofReal_div, neg_div]
+  have ha : (t : ℂ) / (s : ℂ) = ((t / s : ℝ) : ℂ) := Complex.ofReal_div _ _ |>.symm
+  have hcast : ((poweredEulerWeight n (t : ℂ)).re : ℂ) = poweredEulerWeight n (t : ℂ) := by
+    apply Complex.ext
+    · simp
+    · simp [poweredEulerWeight_real n t]
+  calc
+    _ = ‖poweredEulerWeight n (t : ℂ)‖ := by
+      conv_rhs => rw [← hcast]
+      rw [Complex.norm_real, Real.norm_eq_abs, abs_of_pos (poweredEulerWeight_positive hn (by simp))]
+    _ = _ := by
+      change ‖(explicitEulerWeight ((t : ℂ) / (s : ℂ)) / ((16 * s ^ 4 : ℝ) : ℂ)) ^ n‖ =
+        ‖(explicitEulerFactor (((t : ℂ) * Complex.I) * Complex.I / (s : ℂ)) /
+          ((2 * s : ℝ) : ℂ)) ^ (2 * n)‖ ^ 2
+      rw [ha, harg, explicitEulerWeight, explicitEulerFactor_neg_ofReal_eq_conj]
+      simp only [norm_pow, norm_div, norm_mul, Complex.norm_conj, Complex.norm_real, Real.norm_eq_abs]
+      rw [abs_of_pos hs, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 16),
+        abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 2)]
+      let v := ‖explicitEulerFactor ((t / s : ℝ) : ℂ)‖
+      have hbase : (v * v) ^ 2 / (16 * s ^ 4) = (v / (2 * s)) ^ 4 := by
+        field_simp [hs.ne']
+        ring
+      change ((v * v) ^ 2 / (16 * s ^ 4)) ^ n = ((v / (2 * s)) ^ (2 * n)) ^ 2
+      rw [hbase, ← pow_mul, ← pow_mul]
+      congr 1
+      omega
+
+/-- The normalized probe has a square-integrable boundary trace. -/
+theorem memLp_poweredEulerLaplaceProbe_boundary {n : ℕ} (hn : n ≠ 0) :
+    MemLp (fun t : ℝ ↦ poweredEulerLaplaceProbe n ((t : ℂ) * Complex.I)) 2 volume := by
+  have hprobe : Continuous (fun t : ℝ ↦ poweredEulerLaplaceProbe n ((t : ℂ) * Complex.I)) :=
+    (differentiable_poweredEulerLaplaceProbe n).continuous.comp (by fun_prop)
+  apply (memLp_two_iff_integrable_sq_norm hprobe.aestronglyMeasurable).2
+  have hg : Integrable (fun t : ℝ ↦ poweredEulerWeight n (t : ℂ)) := by
+    apply integrable_inv_one_add_sq.mono'
+      ((differentiable_poweredEulerWeight n).continuous.comp
+        Complex.continuous_ofReal).aestronglyMeasurable
+    exact ae_of_all _ fun t ↦ by
+      simpa only [Function.comp_apply, Complex.ofReal_zero, zero_mul, sub_zero] using
+        powered_strip_majorant hn t 0 (by simp)
+  have hw := Complex.reCLM.integrable_comp hg
+  simpa only [Function.comp_apply, Complex.reCLM_apply, poweredEulerWeight_boundary_re_eq_probe_sq hn]
+    using hw
+
+/-- Cauchy–Schwarz evaluation of a causal Laplace residual supported after `d`.
+A prescribed nonzero value at a right-half-plane zero thus gives a strictly
+positive lower bound for the residual energy. -/
+theorem causal_laplace_sq_evaluation_bound (r : ℝ → ℂ) (d : ℝ) (z : ℂ)
+    (hz : 0 < z.re) (hr : MemLp r 2 (volume.restrict (Ioi d))) :
+    2 * z.re * Real.exp (2 * z.re * d) *
+      ‖∫ t in Ioi d, r t * Complex.exp (-z * (t : ℂ))‖ ^ 2 ≤
+        ∫ t in Ioi d, ‖r t‖ ^ 2 := by
+  let μ := volume.restrict (Ioi d)
+  let e := fun t : ℝ ↦ Real.exp (-(z.re) * t)
+  have hz2 : -(2 * z.re) < 0 := by linarith
+  have he2 (t : ℝ) : e t ^ 2 = Real.exp (-(2 * z.re) * t) := by
+    dsimp [e]
+    rw [← Real.exp_nat_mul]
+    norm_num
+    ring_nf
+  have hem : MemLp e 2 μ := by
+    apply (memLp_two_iff_integrable_sq (by dsimp [e]; fun_prop)).mpr
+    simpa only [he2, μ, IntegrableOn] using integrableOn_exp_mul_Ioi hz2 d
+  have hcs := integral_mul_le_Lp_mul_Lq_of_nonneg (μ := μ)
+    Real.HolderConjugate.two_two
+    (f := fun t : ℝ ↦ ‖r t‖) (g := e)
+    (ae_of_all _ fun _ ↦ norm_nonneg _) (ae_of_all _ fun _ ↦ Real.exp_nonneg _)
+    (by simpa using hr.norm) (by simpa using hem)
+  simp only [Real.rpow_two, ← Real.sqrt_eq_rpow] at hcs
+  have hnorm (t : ℝ) : ‖r t * Complex.exp (-z * (t : ℂ))‖ = ‖r t‖ * e t := by
+    simp [e, Complex.norm_exp, Complex.mul_re]
+  simp_rw [← hnorm] at hcs
+  have hle := (norm_integral_le_integral_norm
+    (μ := μ) (f := fun t : ℝ ↦ r t * Complex.exp (-z * (t : ℂ)))).trans hcs
+  have hsq := pow_le_pow_left₀ (norm_nonneg _) hle 2
+  have ha : 0 ≤ ∫ t, ‖r t‖ ^ 2 ∂μ := integral_nonneg fun _ ↦ sq_nonneg _
+  have hb : 0 ≤ ∫ t, e t ^ 2 ∂μ := integral_nonneg fun _ ↦ sq_nonneg _
+  rw [mul_pow, Real.sq_sqrt ha, Real.sq_sqrt hb] at hsq
+  simp_rw [he2] at hsq
+  change ‖∫ t in Ioi d, r t * Complex.exp (-z * (t : ℂ))‖ ^ 2 ≤
+    (∫ t in Ioi d, ‖r t‖ ^ 2) * (∫ t in Ioi d, Real.exp (-(2 * z.re) * t)) at hsq
+  rw [integral_exp_mul_Ioi hz2, neg_div_neg_eq] at hsq
+  have hfac : 0 < 2 * z.re * Real.exp (2 * z.re * d) := by positivity
+  have hid : 2 * z.re * Real.exp (2 * z.re * d) * (Real.exp (-(2 * z.re) * d) / (2 * z.re)) = 1 := by
+    rw [neg_mul, Real.exp_neg]
+    field_simp
+  calc
+    _ ≤ (2 * z.re * Real.exp (2 * z.re * d)) *
+        ((∫ t in Ioi d, ‖r t‖ ^ 2) * (Real.exp (-(2 * z.re) * d) / (2 * z.re))) :=
+      mul_le_mul_of_nonneg_left hsq hfac.le
+    _ = (∫ t in Ioi d, ‖r t‖ ^ 2) *
+        (2 * z.re * Real.exp (2 * z.re * d) * (Real.exp (-(2 * z.re) * d) / (2 * z.re))) := by ring
+    _ = _ := by rw [hid, mul_one]
+
+/-- Arbitrarily small causal residuals for normalized multiplicative trials
+exclude right-half-plane zeros of the target wherever the probe is nonzero. -/
+theorem no_right_zero_of_small_causal_residuals (F H : ℂ → ℂ) (d : ℝ)
+    (hH : ∀ z : ℂ, 0 < z.re → H z ≠ 0)
+    (hsmall : ∀ ε : ℝ, 0 < ε →
+      ∃ (P : ℂ → ℂ) (r : ℝ → ℂ),
+        MemLp r 2 (volume.restrict (Ioi d)) ∧
+        (∫ t in Ioi d, ‖r t‖ ^ 2) < ε ∧
+        ∀ z : ℂ, 0 < z.re →
+          H z * F z * P z - H z =
+            ∫ t in Ioi d, r t * Complex.exp (-z * (t : ℂ))) :
+    ∀ z : ℂ, 0 < z.re → F z ≠ 0 := by
+  intro z hz hzero
+  let ε := 2 * z.re * Real.exp (2 * z.re * d) * ‖H z‖ ^ 2
+  have hpos : 0 < ε := by
+    have hnorm : 0 < ‖H z‖ := norm_pos_iff.mpr (hH z hz)
+    dsimp [ε]
+    positivity
+  obtain ⟨P, r, hr, henergy, hrepr⟩ := hsmall ε hpos
+  have hvalue := hrepr z hz
+  rw [hzero, mul_zero, zero_mul, zero_sub] at hvalue
+  have hbound := causal_laplace_sq_evaluation_bound r d z hz hr
+  rw [← hvalue, norm_neg] at hbound
+  exact (not_le_of_gt henergy) hbound
+
+local notation "verticalPoint" => (fun (x y : ℝ) ↦ (x : ℂ) + y * Complex.I)
+
+/-- A left-line \(L^2\) norm controls point evaluation in the right half-plane
+when the right-line \(L^2\) norms tend to zero. The constant depends only on
+the left line and the evaluation point. -/
+theorem exists_verticalCauchy_left_line_point_bound (a c : ℝ) (z : ℂ)
+    (ha : a < c) (hz : c < z.re) :
+    ∃ C ≥ (0 : ℝ), ∀ (Φ : ℂ → ℂ),
+      DifferentiableOn ℂ Φ (Complex.re ⁻¹' Ioi a) →
+      (∀ d > z.re, ∃ B ≥ (0 : ℝ), ∀ᶠ y : ℝ in comap abs atTop,
+        ∀ x ∈ Icc c d, ‖Φ (verticalPoint x y)‖ ≤ B / |y|) →
+      MemLp (fun y : ℝ ↦ Φ (verticalPoint c y)) 2 volume →
+      (∀ᶠ d : ℝ in atTop, MemLp (fun y : ℝ ↦ Φ (verticalPoint d y)) 2 volume) →
+      Tendsto (fun d : ℝ ↦ lpNorm (fun y : ℝ ↦ Φ (verticalPoint d y)) 2 volume) atTop (𝓝 0) →
+      2 * Real.pi * ‖Φ z‖ ≤ C * lpNorm (fun y : ℝ ↦ Φ (verticalPoint c y)) 2 volume := by
+  let δ := z.re - c
+  have hδ : 0 < δ := sub_pos.mpr hz
+  obtain ⟨C, hC, hbound⟩ := RiemannMasullo.verticalCauchy_lpBound 2 2
+    (by norm_num) (by norm_num) hδ
+  refine ⟨C, hC, ?_⟩
+  intro Φ hhol hdec hleft hright hlim
+  have hsep : δ ≤ |c - z.re| := by rw [abs_of_neg (sub_neg.mpr hz), neg_sub]
+  obtain ⟨hli, hlb⟩ := hbound hsep hleft
+  let K (d : ℝ) := ∫ y : ℝ, Φ (verticalPoint d y) / (verticalPoint d y - z)
+  have hright' : ∀ᶠ d : ℝ in atTop, ∀ (_ : δ + z.re ≤ d),
+      Complex.VerticalIntegrable (fun w ↦ Φ w / (w - z)) d ∧
+      ‖K d‖ ≤ C * lpNorm (fun y : ℝ ↦ Φ (verticalPoint d y)) 2 volume := by
+    filter_upwards [hright] with d hd hlarge
+    have hsep' : δ ≤ |d - z.re| := by
+      rw [abs_of_nonneg (by linarith)]
+      linarith
+    exact hbound hsep' hd
+  have hK0 : Tendsto K atTop (𝓝 0) := by
+    refine squeeze_zero_norm'
+      (a := fun d : ℝ ↦ C * lpNorm (fun y : ℝ ↦ Φ (verticalPoint d y)) 2 volume) ?_ ?_
+    · filter_upwards [hright', eventually_ge_atTop (δ + z.re)] with d hd hlarge
+      exact (hd hlarge).2
+    · simpa only [mul_zero] using hlim.const_mul C
+  have hke : K =ᶠ[atTop] (fun _ : ℝ ↦ K c + 2 * (Real.pi : ℂ) * Φ z) := by
+    filter_upwards [hright', eventually_ge_atTop (δ + z.re)] with d hd hlarge
+    have hzd : z.re < d := by linarith
+    obtain ⟨B, hB, hdB⟩ := hdec d hzd
+    have hh : DifferentiableOn ℂ Φ (Complex.re ⁻¹' Ioo a (d + 1)) :=
+      hhol.mono (preimage_mono Ioo_subset_Ioi_self)
+    have hA := RiemannMasullo.verticalCauchyIntegral_sub_eq hh ha
+      (show d < d + 1 by linarith) (show z.re ∈ Ioo c d from ⟨hz, hzd⟩) hB hdB hli
+      (hd hlarge).1
+    change K d - K c = _ at hA
+    linear_combination hA
+  have hKconst : Tendsto K atTop (𝓝 (K c + 2 * (Real.pi : ℂ) * Φ z)) :=
+    tendsto_const_nhds.congr' hke.symm
+  have heq := tendsto_nhds_unique hK0 hKconst
+  have hv : 2 * (Real.pi : ℂ) * Φ z = -K c := by linear_combination -heq
+  have hn := congrArg norm hv
+  simp only [norm_mul, Complex.norm_ofNat, Complex.norm_real,
+    Real.norm_of_nonneg Real.pi_pos.le, norm_neg] at hn
+  rw [hn]
+  exact hlb
+
+
+/-- The real cross term being equal to the probe mass turns a second moment
+excess into the squared \(L^2\) norm of the difference. -/
+theorem lpNorm_sub_sq_of_compensated_cross_term {f h : ℝ → ℂ}
+    (hf : MemLp f 2 volume) (hh : MemLp h 2 volume)
+    (hcross : (∫ t : ℝ, (f t * star (h t)).re) = ∫ t : ℝ, ‖h t‖ ^ 2) :
+    lpNorm (fun t : ℝ ↦ f t - h t) 2 volume ^ 2 =
+      (∫ t : ℝ, ‖f t‖ ^ 2) - ∫ t : ℝ, ‖h t‖ ^ 2 := by
+  have hfi := (memLp_two_iff_integrable_sq_norm hf.aestronglyMeasurable).mp hf
+  have hhi := (memLp_two_iff_integrable_sq_norm hh.aestronglyMeasurable).mp hh
+  have hprod : Integrable (fun t : ℝ ↦ (f t * star (h t)).re) volume :=
+    Complex.reCLM.integrable_comp (hf.integrable_mul hh.star)
+  have hdiff : MemLp (fun t : ℝ ↦ f t - h t) 2 volume := hf.sub hh
+  rw [lpNorm_eq_integral_norm_rpow_toReal (by norm_num) (by norm_num) hdiff.aestronglyMeasurable]
+  simp only [ENNReal.toReal_ofNat, Real.rpow_two]
+  rw [show (2 : ℝ)⁻¹ = 1 / 2 by norm_num, ← Real.sqrt_eq_rpow,
+    Real.sq_sqrt (integral_nonneg fun _ ↦ sq_nonneg _)]
+  simp_rw [Complex.sq_norm (f _ - h _), Complex.normSq_sub, Complex.normSq_eq_norm_sq]
+  change (∫ t : ℝ, ((fun x : ℝ ↦ ‖f x‖ ^ 2) + fun x : ℝ ↦ ‖h x‖ ^ 2) t -
+    2 * (f t * star (h t)).re) = _
+  rw [integral_sub (hfi.add hhi) (hprod.const_mul 2)]
+  simp only [Pi.add_apply]
+  rw [integral_add hfi hhi, integral_const_mul, hcross]
+  ring
+
+/-- A compensated second moment with an exact linear cross term excludes
+right-half-plane zeros using the vertical Cauchy point bound. -/
+theorem no_right_zero_of_near_unit_cross_term_moments (F H : ℂ → ℂ) (a c : ℝ) (ha : a < c)
+    (hH : ∀ z : ℂ, c < z.re → H z ≠ 0)
+    (hprobe : MemLp (fun y : ℝ ↦ H (verticalPoint c y)) 2 volume)
+    (hsmall : ∀ ε : ℝ, 0 < ε → ∃ P : ℂ → ℂ,
+      let G := fun z : ℂ ↦ H z * F z * P z
+      let R := fun z : ℂ ↦ G z - H z
+      MemLp (fun y : ℝ ↦ G (verticalPoint c y)) 2 volume ∧
+      (∫ y : ℝ, (G (verticalPoint c y) * star (H (verticalPoint c y))).re) =
+        (∫ y : ℝ, ‖H (verticalPoint c y)‖ ^ 2) ∧
+      (∫ y : ℝ, ‖G (verticalPoint c y)‖ ^ 2) <
+        (∫ y : ℝ, ‖H (verticalPoint c y)‖ ^ 2) + ε ∧
+      DifferentiableOn ℂ R (Complex.re ⁻¹' Ioi a) ∧
+      (∀ d > c, ∃ B ≥ (0 : ℝ), ∀ᶠ y : ℝ in comap abs atTop,
+        ∀ x ∈ Icc c d, ‖R (verticalPoint x y)‖ ≤ B / |y|) ∧
+      (∀ᶠ d : ℝ in atTop, MemLp (fun y : ℝ ↦ R (verticalPoint d y)) 2 volume) ∧
+      Tendsto (fun d : ℝ ↦ lpNorm (fun y : ℝ ↦ R (verticalPoint d y)) 2 volume) atTop (𝓝 0)) :
+    ∀ z : ℂ, c < z.re → F z ≠ 0 := by
+  intro z hz hzero
+  obtain ⟨C, hC, hpoint⟩ := exists_verticalCauchy_left_line_point_bound a c z ha hz
+  let Q := 2 * Real.pi * ‖H z‖
+  have hQ : 0 < Q :=
+    mul_pos (mul_pos (by norm_num) Real.pi_pos) (norm_pos_iff.mpr (hH z hz))
+  have hCplus : 0 < C + 1 := by linarith
+  have hΔ : 0 < Q / (C + 1) := div_pos hQ hCplus
+  obtain ⟨P, hf, hcross, hsmallP, hhol, hdec, hright, hlim⟩ :=
+    hsmall ((Q / (C + 1)) ^ 2) (sq_pos_of_pos hΔ)
+  let R := fun w : ℂ ↦ H w * F w * P w - H w
+  have hres : MemLp (fun y : ℝ ↦ R (verticalPoint c y)) 2 volume := hf.sub hprobe
+  have hsq := lpNorm_sub_sq_of_compensated_cross_term hf hprobe hcross
+  change lpNorm (fun y : ℝ ↦ R (verticalPoint c y)) 2 volume ^ 2 = _ at hsq
+  have henergy : lpNorm (fun y : ℝ ↦ R (verticalPoint c y)) 2 volume ^ 2 <
+      (Q / (C + 1)) ^ 2 := by rw [hsq]; linarith
+  have hnorm : lpNorm (fun y : ℝ ↦ R (verticalPoint c y)) 2 volume < Q / (C + 1) :=
+    (abs_lt_of_sq_lt_sq' henergy hΔ.le).2
+  have hb := hpoint R hhol (fun d hd ↦ hdec d (hz.trans hd)) hres hright hlim
+  have hrz : R z = -H z := by simp [R, hzero]
+  rw [hrz, norm_neg] at hb
+  exact (not_lt_of_ge hb) (calc
+    C * lpNorm (fun y : ℝ ↦ R (verticalPoint c y)) 2 volume ≤
+        (C + 1) * lpNorm (fun y : ℝ ↦ R (verticalPoint c y)) 2 volume :=
+      mul_le_mul_of_nonneg_right (by linarith) lpNorm_nonneg
+    _ < Q := by rw [mul_comm]; exact (lt_div_iff₀ hCplus).mp hnorm)
+
+
+/-- A holomorphic cross-term integrand with quadratic vertical decay has
+the same integral on both vertical sides of a strip. -/
+theorem vertical_integral_eq_of_cross_term_decay {G : ℂ → ℂ} {a c d B : ℝ}
+    (hG : DifferentiableOn ℂ G (Complex.re ⁻¹' Ioi a))
+    (ha : a < c) (hcd : c < d) (hB : 0 ≤ B)
+    (hdecay : ∀ᶠ y : ℝ in comap abs atTop,
+      ∀ x ∈ Icc c d, ‖G (verticalPoint x y)‖ ≤ B / |y| ^ 2)
+    (hc : Complex.VerticalIntegrable G c) (hd : Complex.VerticalIntegrable G d) :
+    (∫ y : ℝ, G (verticalPoint c y)) = ∫ y : ℝ, G (verticalPoint d y) := by
+  let m : ℝ := (c + d) / 2
+  let z : ℂ := (m : ℂ)
+  let Φ := fun w : ℂ ↦ (w - z) * G w
+  have hz : z.re ∈ Ioo c d := by
+    change c < m ∧ m < d
+    dsimp [m]
+    exact ⟨by linarith, by linarith⟩
+  have hhol : DifferentiableOn ℂ Φ (Complex.re ⁻¹' Ioo a (d + 1)) :=
+    ((differentiable_id.sub_const z).differentiableOn.mul hG).mono
+      (preimage_mono Ioo_subset_Ioi_self)
+  have hK (x : ℝ) (hx : x ≠ z.re) (y : ℝ) :
+      Φ (verticalPoint x y) / (verticalPoint x y - z) = G (verticalPoint x y) := by
+    have hne : verticalPoint x y - z ≠ 0 := sub_ne_zero.mpr fun h ↦
+      hx (by simpa using congrArg Complex.re h)
+    rw [show Φ (verticalPoint x y) = (verticalPoint x y - z) * G (verticalPoint x y) by rfl,
+      mul_comm, mul_div_cancel_right₀ _ hne]
+  have hVdec : ∀ᶠ y : ℝ in comap abs atTop, ∀ x ∈ Icc c d,
+      ‖Φ (verticalPoint x y)‖ ≤ ((d - c + 1) * B) / |y| := by
+    have hy : Tendsto (abs : ℝ → ℝ) (comap abs atTop) atTop := tendsto_comap
+    filter_upwards [hdecay, hy.eventually (eventually_ge_atTop 1)] with y hydec hy
+    intro x hx
+    have hdist : ‖verticalPoint x y - z‖ ≤ (d - c + 1) * |y| := by
+      have hxabs : |x - m| ≤ d - c := abs_le.mpr ⟨by dsimp [m]; linarith [hx.1], by
+        dsimp [m]; linarith [hx.2]⟩
+      have hsep : verticalPoint x y - z = ((x - m : ℝ) : ℂ) + y * Complex.I := by
+        dsimp [z]
+        push_cast
+        ring
+      rw [hsep]
+      refine (norm_add_le _ _).trans ?_
+      rw [norm_mul, Complex.norm_I, mul_one, Complex.norm_real, Complex.norm_real,
+        Real.norm_eq_abs, Real.norm_eq_abs]
+      nlinarith [mul_nonneg (sub_nonneg.mpr hcd.le) (sub_nonneg.mpr hy)]
+    rw [show Φ (verticalPoint x y) = (verticalPoint x y - z) * G (verticalPoint x y) by rfl,
+      norm_mul]
+    calc
+      _ ≤ ((d - c + 1) * |y|) * (B / |y| ^ 2) :=
+        mul_le_mul hdist (hydec x hx) (norm_nonneg _) (by positivity)
+      _ = _ := by
+        have hny : |y| ≠ 0 := by linarith
+        field_simp
+  have hcK : Complex.VerticalIntegrable (fun w ↦ Φ w / (w - z)) c := by
+    simpa only [Complex.VerticalIntegrable, hK c hz.1.ne] using hc
+  have hdK : Complex.VerticalIntegrable (fun w ↦ Φ w / (w - z)) d := by
+    simpa only [Complex.VerticalIntegrable, hK d hz.2.ne'] using hd
+  have h := RiemannMasullo.verticalCauchyIntegral_sub_eq hhol ha (by linarith : d < d + 1) hz
+    (mul_nonneg (by linarith) hB) hVdec hcK hdK
+  simp_rw [hK c hz.1.ne, hK d hz.2.ne'] at h
+  have hzero : Φ z = 0 := by simp [Φ]
+  rw [hzero, mul_zero] at h
+  exact (sub_eq_zero.mp h).symm
+
+end RiemannMasullo.Isolated
+
+end CausalSecondMomentEvaluation
+
 
 section ExteriorZerosArithmeticUpper
 
