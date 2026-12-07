@@ -71,6 +71,7 @@ import RiemannMasullo.Ch12_TraceGeometric.Sec1b
 import RiemannMasullo.Ch12_TraceGeometric.Sec4
 import RiemannMasullo.Ch12_TraceGeometric.Sec5_SharpOrbitalDiagonal
 import RiemannMasullo.ForMathlib.Analysis.Complex.ExpSumUniqueness
+import RiemannMasullo.ForMathlib.Analysis.Complex.RectangleIntegral
 import RiemannMasullo.ForMathlib.Analysis.Meromorphic.VerticalStripZeros
 import RiemannMasullo.ForMathlib.NumberTheory.NumberField.Completion.FinitePlace
 import RiemannMasullo.ForMathlib.Topology.Algebra.OpenSubgroup
@@ -16861,6 +16862,382 @@ theorem traceFormula_exteriorZeros_of_criticalLineLogModulusMean
   exact ((hterm w).trans_le (hle.trans (hupper χ hχ))).false
 
 end NormalizedRightExterior
+
+section WeightedLogModulusRectangle
+
+open Filter
+open scoped ComplexOrder Interval Topology
+
+private theorem logNorm_hasDerivAt_realPath {f : ℝ → ℂ} {x : ℝ} {d : ℂ}
+    (hf : HasDerivAt f d x) (hne : f x ≠ 0) :
+    HasDerivAt (fun t ↦ Real.log ‖f t‖) (d / f x).re x := by
+  have hre : HasDerivAt (fun t ↦ (f t).re) d.re x :=
+    Complex.reCLM.hasFDerivAt.comp_hasDerivAt x hf
+  have him : HasDerivAt (fun t ↦ (f t).im) d.im x :=
+    Complex.imCLM.hasFDerivAt.comp_hasDerivAt x hf
+  have hd : HasDerivAt (fun t ↦ Complex.normSq (f t))
+      (2 * (f x).re * d.re + 2 * (f x).im * d.im) x := by
+    convert (hre.pow 2).add (him.pow 2) using 1
+    · ext t
+      simp only [Complex.normSq_apply, Pi.add_apply, Pi.pow_apply]
+      ring
+    · ring
+  have hnorm : 0 < Complex.normSq (f x) := by
+    rw [Complex.normSq_eq_norm_sq]
+    exact pow_pos (norm_pos_iff.mpr hne) 2
+  have hlog := ((Real.hasDerivAt_log hnorm.ne').comp x hd).const_mul (1 / 2)
+  convert hlog using 1
+  · ext t
+    simp only [Function.comp_apply, Complex.normSq_eq_norm_sq, Real.log_pow]
+    ring
+  · simp only [Complex.div_re]
+    ring
+
+local notation "point" => (fun (x y : ℝ) ↦ (x : ℂ) + (y : ℂ) * Complex.I)
+
+private theorem logNorm_hasDerivAt_horizontal {L : ℂ → ℂ} {x y : ℝ}
+    (hL : DifferentiableAt ℂ L (point x y)) (hne : L (point x y) ≠ 0) :
+    HasDerivAt (fun t ↦ Real.log ‖L (point t y)‖) (logDeriv L (point x y)).re x := by
+  have hs : HasDerivAt (fun z : ℂ ↦ z + (y : ℂ) * Complex.I) 1 (x : ℂ) :=
+    (hasDerivAt_id (x : ℂ)).add_const _
+  have hh := (hL.hasDerivAt.comp (x : ℂ) hs).comp_ofReal
+  simpa [Function.comp_def, logDeriv_apply] using
+    logNorm_hasDerivAt_realPath hh hne
+
+private theorem logNorm_hasDerivAt_vertical {L : ℂ → ℂ} {x y : ℝ}
+    (hL : DifferentiableAt ℂ L (point x y)) (hne : L (point x y) ≠ 0) :
+    HasDerivAt (fun t ↦ Real.log ‖L (point x t)‖) (-(logDeriv L (point x y)).im) y := by
+  have hs : HasDerivAt (fun z : ℂ ↦ (x : ℂ) + z * Complex.I) Complex.I (y : ℂ) := by
+    simpa using ((hasDerivAt_id (y : ℂ)).mul_const Complex.I).const_add (x : ℂ)
+  have hh := (hL.hasDerivAt.comp (y : ℂ) hs).comp_ofReal
+  rw [logDeriv_apply, ← Complex.mul_I_re, ← mul_div_right_comm]
+  exact logNorm_hasDerivAt_realPath hh hne
+
+private theorem weightedPrimitive_hasDerivAt_horizontal {F g : ℂ → ℂ} {a : ℝ}
+    (hF : ∀ z, HasDerivAt F (g (-Complex.I * (z - (a : ℂ)))) z) (x y : ℝ) :
+    HasDerivAt (fun t ↦ F (point t y))
+      (g ((y : ℂ) - ((x - a : ℝ) : ℂ) * Complex.I)) x := by
+  have hs : HasDerivAt (fun z : ℂ ↦ z + (y : ℂ) * Complex.I) 1 (x : ℂ) :=
+    (hasDerivAt_id (x : ℂ)).add_const _
+  have harg : -Complex.I * (point x y - (a : ℂ)) =
+      (y : ℂ) - ((x - a : ℝ) : ℂ) * Complex.I := by
+    push_cast
+    linear_combination - (y : ℂ) * Complex.I_sq
+  simpa only [Function.comp_def, harg, mul_one] using ((hF _).comp (x : ℂ) hs).comp_ofReal
+
+private theorem weightedPrimitive_hasDerivAt_vertical {F g : ℂ → ℂ} {a : ℝ}
+    (hF : ∀ z, HasDerivAt F (g (-Complex.I * (z - (a : ℂ)))) z) (y : ℝ) :
+    HasDerivAt (fun t ↦ F (point a t)) (g (y : ℂ) * Complex.I) y := by
+  have hs : HasDerivAt (fun z : ℂ ↦ (a : ℂ) + z * Complex.I) Complex.I (y : ℂ) := by
+    simpa using ((hasDerivAt_id (y : ℂ)).mul_const Complex.I).const_add (a : ℂ)
+  have harg : -Complex.I * (point a y - (a : ℂ)) = (y : ℂ) := by
+    linear_combination - (y : ℂ) * Complex.I_sq
+  simpa only [Function.comp_def, harg, mul_one] using ((hF _).comp (y : ℂ) hs).comp_ofReal
+
+
+
+local notation "boundary" =>
+  (fun (a c l h : ℝ) ↦ (Icc a c ×ℂ Icc l h) \ (Ioo a c ×ℂ Ioo l h))
+
+private theorem weightedLogNorm_rectangle_boundary
+    {a c l h : ℝ} (hac : a < c) (hlh : l < h) {g P L : ℂ → ℂ}
+    (hg : Continuous g)
+    (hP : ∀ z, HasDerivAt P (g (-Complex.I * (z - (a : ℂ)))) z)
+    (hL : ∀ z ∈ boundary a c l h, AnalyticAt ℂ L z)
+    (hne : ∀ z ∈ boundary a c l h, L z ≠ 0) :
+    let q := logDeriv L
+    let Q := fun z ↦ P z - ((P (point a z.im)).im : ℂ) * Complex.I
+    let J := fun x : ℝ ↦ ∫ y in l..h, (g (y : ℂ)).re * Real.log ‖L (point x y)‖
+    (RiemannMasullo.rectangleIntegral (fun z ↦ P z * q z) ⟨a, l⟩ ⟨c, h⟩).im =
+      J a - J c +
+      (RiemannMasullo.rectangleIntegral (fun z ↦ Q z * q z) ⟨a, l⟩ ⟨c, h⟩).im := by
+  intro q Q J
+  let U := fun z ↦ Real.log ‖L z‖
+  let B := fun y : ℝ ↦ (P (point a y)).im
+  let R := fun z ↦ (B z.im : ℂ) * Complex.I * q z
+  have hB (y : ℝ) : HasDerivAt B (g (y : ℂ)).re y := by
+    have hd := Complex.imCLM.hasFDerivAt.comp_hasDerivAt y
+      (weightedPrimitive_hasDerivAt_vertical hP y)
+    change HasDerivAt B (g (y : ℂ) * Complex.I).im y at hd
+    simpa [Complex.mul_im] using hd
+  have hBcont : Continuous B := continuous_iff_continuousAt.mpr fun y ↦ (hB y).continuousAt
+  have hPcont : Continuous P := continuous_iff_continuousAt.mpr fun z ↦ (hP z).continuousAt
+  have hqcont : ContinuousOn q (boundary a c l h) := by
+    intro z hz
+    exact (((hL z hz).deriv.div (hL z hz) (hne z hz)).continuousAt.continuousWithinAt :
+      ContinuousWithinAt (fun w ↦ deriv L w / L w) _ z)
+  have hQcont : Continuous Q := hPcont.sub
+    ((Complex.continuous_ofReal.comp (hBcont.comp Complex.continuous_im)).mul continuous_const)
+  have hRcont : ContinuousOn R (boundary a c l h) :=
+    (((Complex.continuous_ofReal.comp
+      (hBcont.comp Complex.continuous_im)).mul continuous_const).continuousOn.mul hqcont)
+  have hsplit : RiemannMasullo.rectangleIntegral (fun z ↦ P z * q z) ⟨a, l⟩ ⟨c, h⟩ =
+      RiemannMasullo.rectangleIntegral (fun z ↦ Q z * q z) ⟨a, l⟩ ⟨c, h⟩ +
+        RiemannMasullo.rectangleIntegral R ⟨a, l⟩ ⟨c, h⟩ := by
+    have hadd := RiemannMasullo.rectangleIntegral_add
+      (f := fun z ↦ Q z * q z) (g := R) (z := ⟨a, l⟩) (w := ⟨c, h⟩)
+      hac.le hlh.le (hQcont.continuousOn.mul hqcont) hRcont
+    rw [← hadd]
+    congr 1
+    funext z
+    dsimp only [Q, R, B]
+    ring
+  have hHmem (y : ℝ) (hy : y = l ∨ y = h) (x : ℝ) (hx : x ∈ Icc a c) :
+      point x y ∈ boundary a c l h := by
+    have hyI : y ∈ Icc l h := by
+      rcases hy with hy | hy
+      · rw [hy]
+        exact ⟨le_rfl, hlh.le⟩
+      · rw [hy]
+        exact ⟨hlh.le, le_rfl⟩
+    refine ⟨Complex.mem_reProdIm.mpr (by simpa using And.intro hx hyI), ?_⟩
+    intro hm
+    have hi : y ∈ Ioo l h := by simpa using (Complex.mem_reProdIm.mp hm).2
+    rcases hy with hy | hy
+    · exact hi.1.ne hy.symm
+    · exact hi.2.ne hy
+  have hVmem (x : ℝ) (hx : x = a ∨ x = c) (y : ℝ) (hy : y ∈ Icc l h) :
+      point x y ∈ boundary a c l h := by
+    have hxI : x ∈ Icc a c := by
+      rcases hx with hx | hx
+      · rw [hx]
+        exact ⟨le_rfl, hac.le⟩
+      · rw [hx]
+        exact ⟨hac.le, le_rfl⟩
+    refine ⟨Complex.mem_reProdIm.mpr (by simpa using And.intro hxI hy), ?_⟩
+    intro hm
+    have hi : x ∈ Ioo a c := by simpa using (Complex.mem_reProdIm.mp hm).1
+    rcases hx with hx | hx
+    · exact hi.1.ne hx.symm
+    · exact hi.2.ne hx
+  have hH (y : ℝ) (hy : y = l ∨ y = h) :
+      (∫ x in a..c, R (point x y)).im = B y * (U (point c y) - U (point a y)) := by
+    have hmap : MapsTo (fun x ↦ point x y) (uIcc a c) (boundary a c l h) := by
+      rw [uIcc_of_le hac.le]
+      exact hHmem y hy
+    have hcont : Continuous (fun x : ℝ ↦ point x y) := by fun_prop
+    have hRi := (hRcont.comp hcont.continuousOn hmap).intervalIntegrable (μ := volume)
+    have hqi := (Complex.continuous_re.comp_continuousOn
+      (hqcont.comp hcont.continuousOn hmap)).intervalIntegrable (μ := volume)
+    have hUF : (∫ x in a..c, (q (point x y)).re) = U (point c y) - U (point a y) := by
+      apply intervalIntegral.integral_eq_sub_of_hasDerivAt _ hqi
+      intro x hx
+      exact logNorm_hasDerivAt_horizontal (hL _ (hmap hx)).differentiableAt (hne _ (hmap hx))
+    trans (∫ x in a..c, (R (point x y)).im)
+    · exact (Complex.imCLM.intervalIntegral_comp_comm hRi).symm
+    simp only [R, Complex.add_im, Complex.ofReal_im, Complex.mul_im, Complex.mul_re,
+      Complex.ofReal_re, Complex.I_re, Complex.I_im, mul_zero, zero_mul, sub_zero,
+      mul_one, zero_add, add_zero]
+    rw [intervalIntegral.integral_const_mul, hUF]
+  have hV (x : ℝ) (hx : x = a ∨ x = c) :
+      (∫ y in l..h, R (point x y)).re =
+        B h * U (point x h) - B l * U (point x l) - J x := by
+    have hmap : MapsTo (fun y ↦ point x y) (uIcc l h) (boundary a c l h) := by
+      rw [uIcc_of_le hlh.le]
+      exact hVmem x hx
+    have hcont : Continuous (fun y : ℝ ↦ point x y) := by fun_prop
+    have hRi := (hRcont.comp hcont.continuousOn hmap).intervalIntegrable (μ := volume)
+    have hqi := (Complex.continuous_im.comp_continuousOn
+      (hqcont.comp hcont.continuousOn hmap)).neg.intervalIntegrable (μ := volume)
+    have hU (y : ℝ) (hy : y ∈ uIcc l h) :
+        HasDerivAt (fun y ↦ U (point x y)) (-(q (point x y)).im) y :=
+      logNorm_hasDerivAt_vertical (hL _ (hmap hy)).differentiableAt (hne _ (hmap hy))
+    have hgi : IntervalIntegrable (fun y : ℝ ↦ (g (y : ℂ)).re) volume l h :=
+      (Complex.continuous_re.comp (hg.comp Complex.continuous_ofReal)).intervalIntegrable _ _
+    have hparts :=
+      intervalIntegral.integral_mul_deriv_eq_deriv_mul_of_hasDerivAt
+        hBcont.continuousOn (HasDerivAt.continuousOn hU)
+        (fun y _ ↦ hB y) (fun y hy ↦ hU y (mem_Icc_of_Ioo hy)) hgi hqi
+    trans (∫ y in l..h, (R (point x y)).re)
+    · exact (Complex.reCLM.intervalIntegral_comp_comm hRi).symm
+    simpa only [R, Complex.add_im, Complex.ofReal_im, Complex.mul_im, Complex.mul_re,
+      Complex.ofReal_re, Complex.I_re, Complex.I_im, mul_zero, zero_mul, sub_zero,
+      mul_one, zero_add, add_zero, zero_sub, mul_neg, J] using hparts
+  rw [hsplit, Complex.add_im, RiemannMasullo.rectangleIntegral_eq R]
+  simp only [Complex.sub_im, Complex.add_im, Complex.I_mul_im]
+  rw [hH l (Or.inl rfl), hH h (Or.inr rfl), hV c (Or.inr rfl), hV a (Or.inl rfl)]
+  ring
+
+private theorem weightedPrimitive_re_integral {g P : ℂ → ℂ} {a : ℝ}
+    (hg : Continuous g) (hreal : ∀ y : ℝ, (g (y : ℂ)).im = 0)
+    (hP : ∀ z, HasDerivAt P (g (-Complex.I * (z - (a : ℂ)))) z)
+    (hPa : P (a : ℂ) = 0) (x y : ℝ) :
+    (P (point x y)).re = ∫ u in 0..(x - a), (g ((y : ℂ) - (u : ℂ) * Complex.I)).re := by
+  have hleft : (P (point a y)).re = 0 := by
+    have hD (t : ℝ) : HasDerivAt (fun t ↦ (P (point a t)).re) 0 t := by
+      have hh := Complex.reCLM.hasFDerivAt.comp_hasDerivAt t
+        (weightedPrimitive_hasDerivAt_vertical hP t)
+      change HasDerivAt (fun t ↦ (P (point a t)).re) (g (t : ℂ) * Complex.I).re t at hh
+      simpa [Complex.mul_re, hreal t] using hh
+    have hf := intervalIntegral.integral_eq_sub_of_hasDerivAt
+      (a := (0 : ℝ)) (b := y) (fun t _ ↦ hD t) intervalIntegrable_const
+    simpa [hPa] using hf.symm
+  have hD (t : ℝ) : HasDerivAt (fun t ↦ (P (point t y)).re)
+      (g ((y : ℂ) - ((t - a : ℝ) : ℂ) * Complex.I)).re t := by
+    exact Complex.reCLM.hasFDerivAt.comp_hasDerivAt t
+      (weightedPrimitive_hasDerivAt_horizontal hP t y)
+  have hc : Continuous (fun t : ℝ ↦ (g ((y : ℂ) - ((t - a : ℝ) : ℂ) * Complex.I)).re) := by
+    fun_prop
+  have hf := intervalIntegral.integral_eq_sub_of_hasDerivAt
+    (a := a) (b := x) (fun t _ ↦ hD t) (hc.intervalIntegrable _ _)
+  rw [intervalIntegral.integral_comp_sub_right
+    (fun u : ℝ ↦ (g ((y : ℂ) - (u : ℂ) * Complex.I)).re) a, sub_self, hleft, sub_zero] at hf
+  exact hf.symm
+
+/-- The weighted log-derivative residue depends only on its punctured germ. -/
+private theorem logModulus_complexResidue_congr {f g : ℂ → ℂ} {ρ : ℂ}
+    (h : f =ᶠ[𝓝[≠] ρ] g) : complexResidue f ρ = complexResidue g ρ := by
+  obtain ⟨R, hR, hEq⟩ := Metric.nhdsWithin_basis_ball.eventually_iff.mp h
+  unfold complexResidue Filter.limUnder
+  apply congrArg Filter.lim
+  apply Filter.map_congr
+  filter_upwards [Ioo_mem_nhdsGT hR] with r hr
+  congr 1
+  apply circleIntegral.integral_congr hr.1.le
+  intro z hz
+  have hdist := Metric.mem_sphere.mp hz
+  refine hEq ⟨Metric.mem_ball.mpr (hdist.trans_lt hr.2), mem_compl_singleton_iff.mpr ?_⟩
+  rintro rfl
+  exact hr.1.ne (by simpa using hdist)
+
+/-- Multiply the weight at a point by the order of the meromorphic function there. -/
+private theorem logModulus_weighted_logDeriv_residue (Φ L : ℂ → ℂ) (ρ : ℂ)
+    (hΦ : AnalyticAt ℂ Φ ρ) (hL : MeromorphicAt L ρ) (hne : meromorphicOrderAt L ρ ≠ ⊤) :
+    complexResidue (fun z ↦ Φ z * logDeriv L z) ρ =
+      ((meromorphicOrderAt L ρ).untop₀ : ℂ) * Φ ρ := by
+  obtain ⟨g, hg, hgρ, hLg⟩ := (meromorphicOrderAt_ne_top_iff hL).mp hne
+  set n : ℤ := (meromorphicOrderAt L ρ).untop₀ with hn
+  have hgne : ∀ᶠ z in 𝓝 ρ, g z ≠ 0 := hg.continuousAt.eventually_ne hgρ
+  have hlog : ∀ᶠ z in 𝓝[≠] ρ, logDeriv L z = (n : ℂ) / (z - ρ) + logDeriv g z := by
+    filter_upwards [logDeriv_congr_nhdsNE hLg, hgne.filter_mono nhdsWithin_le_nhds,
+      hg.eventually_analyticAt.filter_mono nhdsWithin_le_nhds,
+      self_mem_nhdsWithin] with z hz hgz hgan hzρ
+    have hzρ' : z - ρ ≠ 0 := sub_ne_zero.mpr hzρ
+    simp only [smul_eq_mul] at hz
+    rw [hz]
+    have hpow : logDeriv (fun w : ℂ ↦ (w - ρ) ^ n) z = (n : ℂ) / (z - ρ) := by
+      have hcomp := logDeriv_comp (f := fun w : ℂ ↦ w ^ n) (g := fun w : ℂ ↦ w - ρ) (x := z)
+        (differentiableAt_zpow.mpr (Or.inl hzρ')) (differentiableAt_id.sub_const ρ)
+      simp only [Function.comp_def] at hcomp
+      rw [hcomp, logDeriv_zpow, deriv_sub_const, deriv_id'', mul_one]
+    rw [← hpow]
+    exact logDeriv_fun_mul z (zpow_ne_zero n hzρ') hgz
+      ((differentiableAt_id.sub_const ρ).zpow (Or.inl hzρ')) hgan.differentiableAt
+  have hH : (fun z ↦ Φ z * logDeriv L z) =ᶠ[𝓝[≠] ρ]
+      fun z ↦ (Φ z * ((n : ℂ) + (z - ρ) * logDeriv g z)) / (z - ρ) := by
+    filter_upwards [hlog, self_mem_nhdsWithin] with z hz hzρ
+    have hzρ' : z - ρ ≠ 0 := sub_ne_zero.mpr hzρ
+    rw [hz]
+    field_simp
+  rw [logModulus_complexResidue_congr hH,
+    complexResidue_div_sub (g := fun z ↦ Φ z * ((n : ℂ) + (z - ρ) * logDeriv g z)) ?_]
+  · simp [mul_comm]
+  · exact hΦ.mul (analyticAt_const.add ((analyticAt_id.sub analyticAt_const).mul
+      (hg.deriv.div hg hgρ)))
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: the finite weighted Littlewood identity in a rectangle with
+regular, nonzero boundary values. A single primitive in the residue integral
+gives the integrated right-zero weights. Integration by parts on the vertical
+edges cancels the corner terms. The signed order also handles poles. -/
+theorem weightedLogModulus_rectangle
+    {a c l h : ℝ} (hac : a < c) (hlh : l < h) {g L : ℂ → ℂ}
+    (hg : Differentiable ℂ g) (hreal : ∀ y : ℝ, (g (y : ℂ)).im = 0)
+    (hL : MeromorphicNFOn L (Icc a c ×ℂ Icc l h))
+    (hfiniteOrder : ∀ z ∈ Icc a c ×ℂ Icc l h, meromorphicOrderAt L z ≠ ⊤)
+    (S : Finset ℂ) (hInside : ∀ ρ ∈ S, ρ ∈ Ioo a c ×ℂ Ioo l h)
+    (hOutside : ∀ ρ ∈ Icc a c ×ℂ Icc l h, ρ ∉ S → meromorphicOrderAt L ρ = 0) :
+    ∃ P : ℂ → ℂ, P (a : ℂ) = 0 ∧
+      (∀ z, HasDerivAt P (g (-Complex.I * (z - (a : ℂ)))) z) ∧
+      let Q := fun z ↦ P z - P (point a z.im)
+      let q := logDeriv L
+      let J := fun x : ℝ ↦ ∫ y in l..h, (g (y : ℂ)).re * Real.log ‖L (point x y)‖
+      J a = J c -
+          (∫ y in l..h, Q (point c y) * q (point c y)).re -
+          ((∫ x in a..c, Q (point x l) * q (point x l)).im -
+            (∫ x in a..c, Q (point x h) * q (point x h)).im) +
+          2 * Real.pi * ∑ ρ ∈ S, ((meromorphicOrderAt L ρ).untop₀ : ℝ) *
+            (∫ u in 0..(ρ.re - a), (g ((ρ.im : ℂ) - (u : ℂ) * Complex.I)).re) := by
+  classical
+  have hd : Differentiable ℂ (fun z ↦ g (-Complex.I * (z - (a : ℂ)))) := by fun_prop
+  obtain ⟨P, hPa, hP⟩ := hd.isExactOn_univ.with_val_at (a : ℂ) 0
+  have hP' (z : ℂ) := hP z (mem_univ z)
+  refine ⟨P, hPa, hP', ?_⟩
+  intro Q q J
+  have hPd : Differentiable ℂ P := fun z ↦ (hP' z).differentiableAt
+  let twoPiI : ℂ := 2 * (Real.pi : ℂ) * Complex.I
+  have hMer : MeromorphicOn (fun z ↦ P z * q z) (Icc a c ×ℂ Icc l h) :=
+    fun z hz ↦ (hPd.analyticAt z).meromorphicAt.mul (hL.meromorphicOn.logDeriv z hz)
+  have hOrder (z : ℂ) (hz : z ∈ Icc a c ×ℂ Icc l h) (hn : z ∉ S) :
+      0 ≤ meromorphicOrderAt (fun z ↦ P z * q z) z := by
+    rw [show (fun z ↦ P z * q z) = P * q from rfl,
+      meromorphicOrderAt_mul (hPd.analyticAt z).meromorphicAt (hL.meromorphicOn.logDeriv z hz)]
+    exact add_nonneg (hPd.analyticAt z).meromorphicOrderAt_nonneg
+      (meromorphicOrderAt_logDeriv_nonneg (hL hz).meromorphicAt (hOutside z hz hn))
+  have hres := RiemannMasullo.rectangleIntegral_eq_sum_complexResidue hac hlh S
+    hMer hInside hOrder
+  have hcontour :
+      RiemannMasullo.rectangleIntegral (fun z ↦ P z * q z) ⟨a, l⟩ ⟨c, h⟩ =
+        twoPiI * ∑ ρ ∈ S, ((meromorphicOrderAt L ρ).untop₀ : ℂ) * P ρ := by
+    rw [RiemannMasullo.rectangleIntegral_eq]
+    calc
+      _ = twoPiI * ∑ ρ ∈ S, RiemannMasullo.complexResidue (fun z ↦ P z * q z) ρ := hres
+      _ = _ := by
+        congr 1
+        apply Finset.sum_congr rfl
+        intro ρ hρ
+        have hh := hInside ρ hρ
+        have hρc : ρ ∈ Icc a c ×ℂ Icc l h := ⟨Ioo_subset_Icc_self hh.1, Ioo_subset_Icc_self hh.2⟩
+        exact logModulus_weighted_logDeriv_residue P L ρ (hPd.analyticAt ρ)
+          (hL hρc).meromorphicAt (hfiniteOrder ρ hρc)
+  have hRe (x y : ℝ) := weightedPrimitive_re_integral hg.continuous hreal hP' hPa x y
+  have hLeft (y : ℝ) : (P (point a y)).re = 0 := by simpa using hRe a y
+  have hQ : (fun z ↦ P z - ((P (point a z.im)).im : ℂ) * Complex.I) = Q := by
+    funext z
+    have hh := Complex.re_add_im (P (point a z.im))
+    simp only [hLeft z.im, Complex.ofReal_zero, zero_add] at hh
+    change P z - ((P (point a z.im)).im : ℂ) * Complex.I = P z - P (point a z.im)
+    rw [hh]
+  have hRegular (z : ℂ) (hz : z ∈ boundary a c l h) :
+      meromorphicOrderAt L z = 0 := hOutside z hz.1 (fun hS ↦ hz.2 (hInside z hS))
+  have hb := weightedLogNorm_rectangle_boundary hac hlh hg.continuous hP'
+    (fun z hz ↦ (hL hz.1).meromorphicOrderAt_nonneg_iff_analyticAt.mp (hRegular z hz).ge)
+    (fun z hz ↦ (hL hz.1).meromorphicOrderAt_eq_zero_iff.mp (hRegular z hz))
+  have hQleft (y : ℝ) : Q (point a y) = 0 := by simp [Q]
+  have hb' : (RiemannMasullo.rectangleIntegral (fun z ↦ P z * q z) ⟨a, l⟩ ⟨c, h⟩).im =
+      J a - J c +
+      ((∫ x in a..c, Q (point x l) * q (point x l)).im -
+        (∫ x in a..c, Q (point x h) * q (point x h)).im +
+        (∫ y in l..h, Q (point c y) * q (point c y)).re) := by
+    have heq := congrArg (fun A : ℂ → ℂ ↦ fun z ↦ A z * q z) hQ
+    have hc : (RiemannMasullo.rectangleIntegral (fun z ↦ P z * q z) ⟨a, l⟩ ⟨c, h⟩).im =
+        J a - J c +
+          (RiemannMasullo.rectangleIntegral (fun z ↦ Q z * q z) ⟨a, l⟩ ⟨c, h⟩).im := by
+      rw [← heq]
+      exact hb
+    rw [hc, RiemannMasullo.rectangleIntegral_eq (fun z ↦ Q z * q z)]
+    simp only [Complex.add_im, Complex.sub_im, Complex.I_mul_im]
+    have hzero : (∫ y in l..h, Q (point a y) * q (point a y)) = 0 := by
+      simp [hQleft]
+    rw [hzero, Complex.zero_re, sub_zero]
+  have hm :
+      (RiemannMasullo.rectangleIntegral (fun z ↦ P z * q z) ⟨a, l⟩ ⟨c, h⟩).im =
+        2 * Real.pi * ∑ ρ ∈ S, ((meromorphicOrderAt L ρ).untop₀ : ℝ) *
+          (∫ u in 0..(ρ.re - a), (g ((ρ.im : ℂ) - (u : ℂ) * Complex.I)).re) := by
+    rw [hcontour]
+    have htwoRe : (2 : ℂ).re = 2 := by norm_num
+    have htwoIm : (2 : ℂ).im = 0 := by norm_num
+    simp only [twoPiI, Complex.mul_im, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im,
+      Complex.I_re, Complex.I_im, htwoRe, htwoIm, mul_zero, zero_mul,
+      mul_one, zero_add, add_zero, sub_zero, Complex.re_sum, Complex.intCast_re, Complex.intCast_im]
+    congr 1
+    apply Finset.sum_congr rfl
+    intro ρ _
+    have hpoint : point ρ.re ρ.im = ρ := Complex.re_add_im ρ
+    rw [← hRe ρ.re ρ.im, hpoint]
+  linarith [hb', hm]
+
+end WeightedLogModulusRectangle
 
 section ForwardBandAbel
 
