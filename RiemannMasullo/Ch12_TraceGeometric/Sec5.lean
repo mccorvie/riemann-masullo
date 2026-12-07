@@ -497,8 +497,9 @@ local notation "spectralDiagonal(" hp ", " hs ", " φ ", " hK ", " U ")" =>
   (fun x : C𝔽 ↦ dSequenceKernelSmoothening μ𝔽 U (globalStripSpectralKernel (F := F)
     (1 / 2) hp hs₁(hs) φ hK) (x, x))
 
-/-- The projective tensor gives nuclearity and equal traces for the ambient and quotient actions. -/
-private theorem stripDiagonal_projective_trace (φ : BruhatCompactSupport C𝔽) {α s : ℝ}
+/-- The prescribed projective tensor gives nuclear representatives for convolution
+after spectral projection and for the quotient convolution, with equal Hilbert traces. -/
+theorem stripDiagonal_projective_trace (φ : BruhatCompactSupport C𝔽) {α s : ℝ}
     (hα : 0 < α) (hs : 3 ≤ s)
     (hK : stripTensorExists(hα.le, hs, φ)) :
     ∃ (hn : IsNuclearOperator (AP(hα.le, hs, φ)))
@@ -1073,19 +1074,14 @@ private theorem grh_bump_mul_exp (b w : ℂ) : b * Complex.exp (-w) * Complex.ex
   rw [mul_assoc, ← Complex.exp_add, neg_add_cancel, Complex.exp_zero, mul_one]
 
 open Classical in
-/-- Paper: Theorem 12.5.1.1, pp. 519–520, and §1.4, p. 30. If, for one half-width α, the
-exterior zero terms of every test vanishing on the norm-one classes sum to zero, then no
-completed Hecke L-function of a character trivial on the norm section has a zero with
-|Re s − 1/2| ≥ α. The test χ̄₀ · h(log|·| − y) isolates one L-function and turns the hypothesis
-into the vanishing of an exponential sum on a half-line, whose coefficients must then vanish
-(`eq_zero_of_hasSum_exp_eq_zero`). -/
-theorem isEmpty_exteriorZeros_of_hasSum (τ : ℝ≥0ˣ →ₜ* C𝔽)
+/-- If a fixed weighting of the exterior labels gives zero on every admissible
+test, the character-localized translate test recovers zero at each label. -/
+theorem exteriorZeroWeight_eq_zero_of_hasSum (τ : ℝ≥0ˣ →ₜ* C𝔽)
     (hτ : RightInverse τ (ideleClassNorm F)) (α : ℝ)
+    (weight : exteriorZeros(τ, α) → ℂ)
     (hT : ∀ φ : BruhatCompactSupport C𝔽, (∀ g : C₁, φ.val g = 0) →
-      HasSum (fun z : exteriorZeros(τ, α) ↦ zeroTerm(φ, z)) 0) :
-    IsEmpty exteriorZeros(τ, α) := by
-  by_contra hne
-  obtain ⟨z₀⟩ := not_isEmpty_iff.mp hne
+      HasSum (fun z : exteriorZeros(τ, α) ↦ weight z * zeroTerm(φ, z)) 0)
+    (z₀ : exteriorZeros(τ, α)) : weight z₀ = 0 := by
   let χ₀ : PontryaginDual C𝔽 := z₀.val.1.val
   let w₀ : ℂ := z₀.val.2 - 1 / 2
   let β : ContDiffBump (1 / 2 : ℝ) := ⟨1 / 8, 1 / 4, by norm_num, by norm_num⟩
@@ -1123,19 +1119,20 @@ theorem isEmpty_exteriorZeros_of_hasSum (τ : ℝ≥0ˣ →ₜ* C𝔽)
   let ι := {z : exteriorZeros(τ, α) // z.val.1.val = χ₀}
   let w : ι → ℂ := fun i ↦ i.val.val.2 - 1 / 2
   let b : ι → ℂ := fun i ↦
-    ((ord(i.val.val.1.val, i.val.val.2) : ℤ) : ℂ) * (classVolume * K (w i))
+    weight i.val * (((ord(i.val.val.1.val, i.val.val.2) : ℤ) : ℂ) * (classVolume * K (w i)))
   have hsum (y : ℝ) (hy : 0 ≤ y) : HasSum (fun i : ι ↦ b i * Complex.exp (w i * y)) 0 := by
     have h := hT (φ y) (hvan y hy)
-    have hsupp : Function.support (fun z : exteriorZeros(τ, α) ↦ zeroTerm(φ y, z)) ⊆
+    have hsupp : Function.support (fun z : exteriorZeros(τ, α) ↦ weight z * zeroTerm(φ y, z)) ⊆
         {z | z.val.1.val = χ₀} := by
       intro z hz
       by_contra hχ
-      exact hz ((hzt y z).trans (ite_eq_right hχ))
+      exact hz ((congrArg (weight z * ·) ((hzt y z).trans (ite_eq_right hχ))).trans (mul_zero _))
     have h' := (hasSum_subtype_iff_of_support_subset hsupp).mpr h
     have hf : (fun i : ι ↦ b i * Complex.exp (w i * y)) =
-        (fun z : exteriorZeros(τ, α) ↦ zeroTerm(φ y, z)) ∘ (Subtype.val : ι → _) := by
+        (fun z : exteriorZeros(τ, α) ↦ weight z * zeroTerm(φ y, z)) ∘ (Subtype.val : ι → _) := by
       funext i
       rw [Function.comp_apply, hzt y i.val, ite_eq_left i.property]
+      exact mul_assoc ..
     rw [hf]
     exact h'
   have hw : Function.Injective w := fun i j hij ↦ by
@@ -1164,7 +1161,23 @@ theorem isEmpty_exteriorZeros_of_hasSum (τ : ℝ≥0ˣ →ₜ* C𝔽)
   have hord : ((ord(χ₀, z₀.val.2) : ℤ) : ℂ) ≠ 0 := Int.cast_ne_zero.mpr z₀.property.1.ne'
   have hKne : K w₀ ≠ 0 := by
     rw [hK]; exact Complex.ofReal_ne_zero.mpr β.integral_pos.ne'
-  exact mul_ne_zero hord (mul_ne_zero grh_classVolume_ne_zero hKne) h0
+  exact (mul_eq_zero.mp h0).resolve_right (mul_ne_zero hord (mul_ne_zero grh_classVolume_ne_zero hKne))
+
+open Classical in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520, and §1.4, p. 30. If, for one half-width α, the
+exterior zero terms of every test vanishing on the norm-one classes sum to zero, then no
+completed Hecke L-function of a character trivial on the norm section has a zero with
+|Re s − 1/2| ≥ α. The test χ̄₀ · h(log|·| − y) isolates one L-function and turns the hypothesis
+into the vanishing of an exponential sum on a half-line, whose coefficients must then vanish
+(`eq_zero_of_hasSum_exp_eq_zero`). -/
+theorem isEmpty_exteriorZeros_of_hasSum (τ : ℝ≥0ˣ →ₜ* C𝔽)
+    (hτ : RightInverse τ (ideleClassNorm F)) (α : ℝ)
+    (hT : ∀ φ : BruhatCompactSupport C𝔽, (∀ g : C₁, φ.val g = 0) →
+      HasSum (fun z : exteriorZeros(τ, α) ↦ zeroTerm(φ, z)) 0) :
+    IsEmpty exteriorZeros(τ, α) := by
+  refine ⟨fun z ↦ one_ne_zero (exteriorZeroWeight_eq_zero_of_hasSum τ hτ α (fun _ ↦ 1) ?_ z)⟩
+  intro φ hφ
+  simpa only [one_mul] using hT φ hφ
 
 /-- Paper: Theorem 12.5.1.1, pp. 519–520, and §1.4, p. 30. For each half-width α, the
 conclusion of `traceFormula_exteriorZeros` holds for every test vanishing on the norm-one classes
@@ -1308,11 +1321,9 @@ private theorem exteriorZeros_ord_pos_iff (χ : PontryaginDual C𝔽) (z : ℂ) 
   rw [← hk, WithTop.untop₀_coe]
   exact_mod_cast Iff.rfl
 
-/-- The lifted characters and their zeros are countable, so some width in (0, α] has no zero on
-either edge of its strip. -/
-private theorem exteriorZeros_exists_width (χ : PontryaginDual C₁ → PontryaginDual C𝔽) {α : ℝ}
-    (hα : 0 < α) :
-    ∃ β, 0 < β ∧ β ≤ α ∧ ∀ ω (z : ℂ), 0 < order(χ ω, z) → |z.re - 1 / 2| ≠ β := by
+/-- The occupied edge radii lie in a countable set in any fixed choice of charts. -/
+private theorem exteriorZeros_countable_edges (χ : PontryaginDual C₁ → PontryaginDual C𝔽) :
+    ∃ S : Set ℝ, S.Countable ∧ ∀ ω (z : ℂ), 0 < order(χ ω, z) → |z.re - 1/2| ∈ S := by
   have hK := IsModulation.isCompact_ker (m := m𝔽) hm𝔽
   let : CompactSpace C₁ := isCompact_iff_compactSpace.mp hK
   let : LocallyCompactSpace C₁ := hK.isClosed.locallyCompactSpace
@@ -1336,11 +1347,19 @@ private theorem exteriorZeros_exists_width (χ : PontryaginDual C₁ → Pontrya
     exact Set.countable_coe_iff.mp countable_of_Lindelof_of_discrete
   let S := ⋃ ω, (fun z : ℂ ↦ |z.re - 1 / 2|) '' zeros ω
   have hS : S.Countable := countable_iUnion fun ω ↦ (hc ω).image _
+  exact ⟨S, hS, fun ω z hz ↦ mem_iUnion.mpr ⟨ω, z, hz, rfl⟩⟩
+
+/-- The lifted characters and their zeros are countable, so some width in (0, α] has no zero on
+either edge of its strip. -/
+private theorem exteriorZeros_exists_width (χ : PontryaginDual C₁ → PontryaginDual C𝔽) {α : ℝ}
+    (hα : 0 < α) :
+    ∃ β, 0 < β ∧ β ≤ α ∧ ∀ ω (z : ℂ), 0 < order(χ ω, z) → |z.re - 1 / 2| ≠ β := by
+  obtain ⟨S, hS, hmem⟩ := exteriorZeros_countable_edges χ
   obtain ⟨β, hβI, hβS⟩ : (Ioo 0 α \ S).Nonempty := by
     apply MeasureTheory.nonempty_of_measure_ne_zero (μ := MeasureTheory.volume)
     rw [MeasureTheory.measure_sdiff_null (hS.measure_zero _)]
     simp [Real.volume_Ioo, hα]
-  exact ⟨β, hβI.1, hβI.2.le, fun ω z hz h ↦ hβS (mem_iUnion.mpr ⟨ω, z, hz, h⟩)⟩
+  exact ⟨β, hβI.1, hβI.2.le, fun ω z hz h ↦ hβS (h ▸ hmem ω z hz)⟩
 
 /-- With both edges free of zeros, the closed-strip sum of (12.5.1.4) for the lifts of a norm
 section is the sum over the zeros in the open strip, indexed as in `exteriorZeros`. -/
@@ -1421,11 +1440,11 @@ private theorem exteriorZeros_hasSum_interior (τ : ℝ≥0ˣ →ₜ* C𝔽)
     exact h
   exact ((Equiv.ofBijective e he).hasSum_iff).mp h'
 
-/-- Two sums with the same value over a set and a subset leave a sum of zero over the rest. -/
+/-- Subtract the sum over a subset from the full sum to evaluate the exterior. -/
 private theorem exteriorZeros_hasSum_diff {X : Type*} (G : X → ℂ) (A I E : Set X)
-    (hE : ∀ p, p ∈ E ↔ p ∈ A ∧ p ∉ I) (hIA : I ⊆ A) {T : ℂ}
-    (hA : HasSum (fun z : A ↦ G z) T) (hI : HasSum (fun z : I ↦ G z) T) :
-    HasSum (fun z : E ↦ G z) 0 := by
+    (hE : ∀ p, p ∈ E ↔ p ∈ A ∧ p ∉ I) (hIA : I ⊆ A) {T B : ℂ}
+    (hA : HasSum (fun z : A ↦ G z) T) (hI : HasSum (fun z : I ↦ G z) B) :
+    HasSum (fun z : E ↦ G z) (T - B) := by
   classical
   replace hA := (hasSum_subtype_iff_indicator (f := G) (s := A)).mp hA
   replace hI := (hasSum_subtype_iff_indicator (f := G) (s := I)).mp hI
@@ -1440,8 +1459,14 @@ private theorem exteriorZeros_hasSum_diff {X : Type*} (G : X → ℂ) (A I E : S
           Set.indicator_of_notMem hp]
       · simp [Set.indicator_of_notMem ha, Set.indicator_of_notMem hp,
           Set.indicator_of_notMem (fun h ↦ ha ((hE p).mp h).1)]
-  rw [h, ← sub_self T]
+  rw [h]
   exact hA.sub hI
+
+private theorem exteriorZeros_hasSum_diff_zero {X : Type*} (G : X → ℂ) (A I E : Set X)
+    (hE : ∀ p, p ∈ E ↔ p ∈ A ∧ p ∉ I) (hIA : I ⊆ A) {T : ℂ}
+    (hA : HasSum (fun z : A ↦ G z) T) (hI : HasSum (fun z : I ↦ G z) T) :
+    HasSum (fun z : E ↦ G z) 0 := by
+  simpa only [sub_self] using exteriorZeros_hasSum_diff G A I E hE hIA hA hI
 
 /-- The local tests of a test are unique, so the local terms do not depend on their choice. -/
 private theorem exteriorZeros_localTerms_congr (φ : BruhatCompactSupport C𝔽)
@@ -1465,6 +1490,43 @@ private theorem exteriorZeros_hasSum_stripTrace (τ : ℝ≥0ˣ →ₜ* C𝔽)
   have ht := (spectralStripConvolution_trace (F := F) (1 / 2) χ hχ hβ.le hs φ T hT).2
   exact exteriorZeros_hasSum_interior τ χ hχ hχτ hlift s
     (fun ω z hz ↦ hedge (χ ω) (hχτ ω) z ((exteriorZeros_ord_pos_iff _ _).mpr hz)) φ ht
+
+set_option maxHeartbeats 800000 in
+/-- At almost every positive width the actual exterior sum is the reference
+quotient trace minus the narrow quotient trace. The exceptional widths are
+confined to the absolute real offsets of zeros, including the edge orders. -/
+theorem exteriorZeros_ae_hasSum_trace_difference (τ : ℝ≥0ˣ →ₜ* C𝔽)
+    (hτ : RightInverse τ (ideleClassNorm F)) {s : ℝ} (hs : 1 < s)
+    (φ : BruhatCompactSupport C𝔽) :
+    let hhalf := (by norm_num : 0 < (1/2:ℝ))
+    ∀ᵐ β : ℝ ∂volume, ∀ (hβ : 0 < β)
+      (T : nuclearEndomorphisms stripQuot(hβ.le, hs)) (P : nuclearEndomorphisms stripQuot(hhalf.le, hs)),
+      T.val = stripConv(hβ.le, hs, φ) → P.val = stripConv(hhalf.le, hs, φ) →
+      HasSum (fun z : exteriorZeros(τ, β) ↦ zeroTerm(φ,z)) (hilbertTrace P - hilbertTrace T) := by
+  classical
+  intro hhalf
+  obtain ⟨χ, _, _, hlift⟩ := exteriorZeros_basepoint τ hτ
+  obtain ⟨S, hS, hmem⟩ := exteriorZeros_countable_edges χ
+  have hu (ψ : PontryaginDual C𝔽) (hψ : ∀ t, ψ (τ t) = 1) {z : ℂ} (hz : 0 < ord(ψ,z)) :
+      |z.re - 1/2| < 1/2 := lt_of_not_ge fun h ↦
+    (exteriorZeros_isEmpty_of_half_le τ (le_refl (1/2:ℝ))).false ⟨(⟨ψ,hψ⟩,z), hz,h⟩
+  filter_upwards [hS.ae_notMem volume] with β hb
+  intro hβ T P hT hP
+  have hedge (ψ : PontryaginDual C𝔽) (hψ : ∀ t, ψ (τ t) = 1) (z : ℂ) (hz : 0 < ord(ψ,z)) :
+      |z.re-1/2| ≠ β := by
+    have hz' := (exteriorZeros_ord_pos_iff ψ z).mp hz
+    rw [← hlift ψ hψ] at hz'
+    exact fun he ↦ hb (he ▸ hmem _ z hz')
+  have hwide := exteriorZeros_hasSum_stripTrace τ hτ hhalf hs (fun ψ hψ _ hz ↦ (hu ψ hψ hz).ne) φ P hP
+  have hn := exteriorZeros_hasSum_stripTrace τ hτ hβ hs hedge φ T hT
+  exact exteriorZeros_hasSum_diff (fun p : {ψ : PontryaginDual C𝔽 // ∀ t, ψ (τ t) = 1} × ℂ ↦
+    ((ord(p.1.val,p.2) : ℤ) : ℂ) * M(φ, twist(p.1.val, p.2-1/2)))
+    {p | 0 < ord(p.1.val,p.2) ∧ |p.2.re-1/2| < 1/2}
+    {p | 0 < ord(p.1.val,p.2) ∧ |p.2.re-1/2| < β}
+    {p | 0 < ord(p.1.val,p.2) ∧ β ≤ |p.2.re-1/2|}
+    (fun p ↦ ⟨fun h ↦ ⟨⟨h.1, hu _ p.1.property h.1⟩, fun h' ↦ h.2.not_gt h'.2⟩,
+      fun h ↦ ⟨h.1.1, le_of_not_gt fun hh ↦ h.2 ⟨h.1.1, hh⟩⟩⟩)
+    (fun p h ↦ ⟨h.1, hu _ p.1.property h.1⟩) hwide hn
 
 /-- A sum over a set is a sum over any set with the same members. -/
 private theorem exteriorZeros_hasSum_of_iff {X : Type*} (G : X → ℂ) (A B : Set X)
@@ -1492,7 +1554,7 @@ private theorem exteriorZeros_hasSum_of_width (τ : ℝ≥0ˣ →ₜ* C𝔽)
   have hhalf (p : {χ : PontryaginDual C𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ)
       (hp : 0 < ord(p.1.val, p.2)) : |p.2.re - 1 / 2| < 1 / 2 :=
     lt_of_not_ge fun h ↦ hempty.false ⟨p, hp, h⟩
-  exact exteriorZeros_hasSum_diff (fun p : {χ : PontryaginDual C𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ ↦
+  exact exteriorZeros_hasSum_diff_zero (fun p : {χ : PontryaginDual C𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ ↦
       ((ord(p.1.val, p.2) : ℤ) : ℂ) * M(φ, twist(p.1.val, p.2 - 1 / 2)))
     {p | 0 < ord(p.1.val, p.2) ∧ |p.2.re - 1 / 2| < 1 / 2}
     {p | 0 < ord(p.1.val, p.2) ∧ |p.2.re - 1 / 2| < β}
