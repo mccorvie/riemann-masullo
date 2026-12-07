@@ -16791,6 +16791,75 @@ theorem traceFormula_exteriorZeros_of_normalized_right_bound
   rw [Complex.sub_re, Complex.one_re] at hl
   exact (not_lt_of_ge hbound) (abs_lt.mpr ⟨by linarith, hr χ hχ z hz⟩)
 
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: integrate the real part of the vertical weight across the
+horizontal displacement of a zero to the right of the critical line. -/
+def logModulusZeroWeight (g : ℂ → ℂ) (offset height : ℝ) : ℝ :=
+  ∫ u in 0..offset, (g ((height : ℂ) - (u : ℂ) * Complex.I)).re
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: the fixed weighted log-modulus mean on the critical line,
+with the finite principal Hecke function's pole contribution added back. -/
+def criticalLineLogModulusMean (g : ℂ → ℂ) (χ : PontryaginDual C𝔽) : ℝ := by
+  classical
+  exact (∫ y : ℝ, (g (y : ℂ)).re *
+    Real.log ‖(finiteHeckeL_exists_continuation χ).choose ((1 / 2 : ℂ) + y * Complex.I)‖) /
+      (2 * Real.pi) + if χ = 1 then logModulusZeroWeight g (1 / 2) 0 else 0
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: an exact weighted Littlewood identity and a nonpositive
+pole-corrected mean, for one common weight, imply closed exterior cancellation.
+The formula uses only zeros strictly right of the critical line, so every
+positive-width edge is covered. The weighted identity and the arithmetic
+upper bound are inputs. Positivity of the real part of the vertical weight
+gives the strict positivity of each integrated zero weight. -/
+theorem traceFormula_exteriorZeros_of_criticalLineLogModulusMean
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α) {g : ℂ → ℂ} (hg : Continuous g)
+    (hpos : ∀ y u : ℝ, u ∈ Icc 0 (1 / 2 : ℝ) →
+      0 < (g ((y : ℂ) - (u : ℂ) * Complex.I)).re)
+    (hformula : ∀ χ : PontryaginDual C𝔽, (∀ t, χ (τ t) = 1) →
+      HasSum (fun z : {z : ℂ //
+          0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ z ∧ 1 / 2 < z.re} ↦
+        (MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ z.val : ℝ) *
+          logModulusZeroWeight g (z.val.re - 1 / 2) z.val.im)
+        (criticalLineLogModulusMean g χ))
+    (hupper : ∀ χ : PontryaginDual C𝔽, (∀ t, χ (τ t) = 1) →
+      criticalLineLogModulusMean g χ ≤ 0) :
+    let Z := {z : {χ : PontryaginDual C𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.1.val) univ z.2 ∧
+        α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.val.1.val) univ z.val.2 : ℂ) *
+        modulatedFourierMellin m𝔽 univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ μ𝔽 φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ
+  intro χ hχ z hz
+  by_contra! hright
+  let W := {w : ℂ //
+    0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ w ∧ 1 / 2 < w.re}
+  let w : W := ⟨z, hz, by linarith⟩
+  have hterm (v : W) : 0 <
+      (MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ v.val : ℝ) *
+        logModulusZeroWeight g (v.val.re - 1 / 2) v.val.im := by
+    have hv : 0 < v.val.re - 1 / 2 := sub_pos.mpr v.property.2
+    have hright : v.val.re ≤ 1 := (explicitFormulaCompletedHeckeL_zero_re_mem χ v.property.1).2
+    have hzero : 0 < logModulusZeroWeight g (v.val.re - 1 / 2) v.val.im := by
+      apply intervalIntegral.integral_pos hv
+      · have hc : Continuous (fun u : ℝ ↦ (g ((v.val.im : ℂ) - u * Complex.I)).re) := by
+          fun_prop
+        exact hc.continuousOn
+      · intro u hu
+        exact (hpos _ _ ⟨hu.1.le, by linarith [hu.2]⟩).le
+      · exact ⟨0, ⟨le_rfl, hv.le⟩, hpos _ 0 ⟨le_rfl, by norm_num⟩⟩
+    exact mul_pos (by exact_mod_cast v.property.1) hzero
+  have hsum := hformula χ hχ
+  have hle := hsum.summable.le_tsum w (fun v _ ↦ (hterm v).le)
+  rw [hsum.tsum_eq] at hle
+  exact ((hterm w).trans_le (hle.trans (hupper χ hχ))).false
+
 end NormalizedRightExterior
 
 section ForwardBandAbel
