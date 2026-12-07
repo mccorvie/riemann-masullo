@@ -35581,6 +35581,489 @@ end RiemannMasullo.Isolated
 end ExteriorZerosPoweredMoments
 
 
+section ExactPrefixCausalArithmetic
+
+open Complex Filter Function MeasureTheory NumberField Set
+open scoped BigOperators ENNReal NNReal Topology
+
+namespace RiemannMasullo.Isolated
+
+variable {ι : Type*}
+
+/-- The causal profile produced by a finite trial, minus its target profile. -/
+def exactPrefixKernelResidual (K B : ℝ → ℂ) (δ : ι → ℝ) (J : Finset ι)
+    (c : ι → ℂ) (v : ℝ) : ℂ :=
+  (∑ i ∈ J, c i * K (v - δ i)) - B v
+
+/-- Matching the reciprocal through the cutoff removes every earlier value
+of the trial residual. The identity holds pointwise, including the cutoff. -/
+theorem exactPrefixKernelResidual_eq_zero (K B : ℝ → ℂ) (δ : ι → ℝ) (a : ι → ℂ)
+    (J : Finset ι) (c : ι → ℂ) (d : ℝ)
+    (hK : ∀ u < 0, K u = 0)
+    (hB : ∀ v, B v = ∑' i, a i * K (v - δ i))
+    (hmatch : ∀ i, δ i ≤ d → i ∈ J ∧ c i = a i)
+    {v : ℝ} (hv : v ≤ d) :
+    exactPrefixKernelResidual K B δ J c v = 0 := by
+  unfold exactPrefixKernelResidual
+  rw [hB, tsum_eq_sum (s := J)]
+  · apply sub_eq_zero.mpr
+    apply Finset.sum_congr rfl
+    intro i _
+    by_cases hi : δ i ≤ d
+    · rw [(hmatch i hi).2]
+    · rw [hK _ (by linarith), mul_zero, mul_zero]
+  · intro i hi
+    have hd : d < δ i := lt_of_not_ge fun h ↦ hi (hmatch i h).1
+    rw [hK _ (by linarith), mul_zero]
+
+private theorem memLp_exactPrefixKernelResidual {K B : ℝ → ℂ}
+    (hK : MemLp K 2 volume) (hB : MemLp B 2 volume)
+    (δ : ι → ℝ) (J : Finset ι) (c : ι → ℂ) :
+    MemLp (exactPrefixKernelResidual K B δ J c) 2 volume := by
+  apply MemLp.sub _ hB
+  apply memLp_finsetSum
+  intro i _
+  have h := (hK.comp_measurePreserving (measurePreserving_sub_right volume (δ i))).const_smul (c i)
+  exact h
+
+private theorem integrable_laplace_mul_of_causal_memLp {f : ℝ → ℂ}
+    (hf : MemLp f 2 volume) {d : ℝ} (hd : ∀ u ≤ d, f u = 0)
+    {z : ℂ} (hz : 0 < z.re) :
+    Integrable (fun u : ℝ ↦ f u * Complex.exp (-z * (u : ℂ))) := by
+  let e : ℝ → ℂ := fun u ↦ Complex.exp (-z * (u : ℂ))
+  have heSq (u : ℝ) : ‖e u‖ ^ 2 = Real.exp ((-2 * z.re) * u) := by
+    dsimp [e]
+    rw [Complex.norm_exp, ← Real.exp_nat_mul]
+    simp only [neg_mul, Complex.neg_re, Complex.mul_re, Complex.ofReal_re,
+      Complex.ofReal_im, mul_zero, sub_zero, Nat.cast_ofNat]
+    ring_nf
+  have heCont : Continuous e := by dsimp [e]; fun_prop
+  have he : MemLp e 2 (volume.restrict (Ioi d)) := by
+    apply (memLp_two_iff_integrable_sq_norm heCont.aestronglyMeasurable).mpr
+    simpa only [heSq] using (show IntegrableOn _ (Ioi d) volume from
+      integrableOn_exp_mul_Ioi (by linarith : -2 * z.re < 0) d).integrable
+  have hi : IntegrableOn (fun u ↦ f u * e u) (Ioi d) :=
+    (hf.restrict (Ioi d)).integrable_mul he
+  have hIndicator :
+      (Ioi d).indicator (fun u ↦ f u * e u) = fun u ↦ f u * e u := by
+    funext u
+    by_cases hu : u ∈ Ioi d
+    · rw [indicator_of_mem hu]
+    · rw [indicator_of_notMem hu, hd u (le_of_not_gt hu), zero_mul]
+  have h := (integrable_indicator_iff measurableSet_Ioi).mpr hi
+  rwa [hIndicator] at h
+
+/-- The bilateral Laplace transform, used here only for causal L² profiles
+in the open right half-plane. -/
+noncomputable def exactPrefixLaplace (K : ℝ → ℂ) (z : ℂ) : ℂ :=
+  ∫ v : ℝ, K v * Complex.exp (-z * (v : ℂ))
+
+private theorem cexp_mul_translate (K : ℝ → ℂ) (δ : ℝ) (z c : ℂ) (u : ℝ) :
+    (c * K (u - δ)) * Complex.exp (-z * (u : ℂ)) =
+      (c * Complex.exp (-z * (δ : ℂ))) *
+        (K (u - δ) * Complex.exp (-z * ((u - δ : ℝ) : ℂ))) := by
+  rw [show -z * (u : ℂ) = -z * (δ : ℂ) + -z * ((u - δ : ℝ) : ℂ) by
+    rw [Complex.ofReal_sub]
+    ring, Complex.exp_add]
+  ac_rfl
+
+private theorem laplace_translate {K : ℝ → ℂ} (δ : ℝ) (z : ℂ) (c : ℂ) :
+    (∫ u : ℝ, (c * K (u - δ)) * Complex.exp (-z * (u : ℂ))) =
+      c * Complex.exp (-z * (δ : ℂ)) * exactPrefixLaplace K z := by
+  simp_rw [cexp_mul_translate K δ z c]
+  rw [integral_const_mul, integral_sub_right_eq_self
+    (fun u : ℝ ↦ K u * Complex.exp (-z * (u : ℂ))) δ]
+  rfl
+
+private theorem integrable_laplace_translate {K : ℝ → ℂ} {z : ℂ}
+    (hK : Integrable (fun u : ℝ ↦ K u * Complex.exp (-z * (u : ℂ))))
+    (δ : ℝ) (c : ℂ) :
+    Integrable (fun u : ℝ ↦ (c * K (u - δ)) * Complex.exp (-z * (u : ℂ))) := by
+  simp_rw [cexp_mul_translate K δ z c]
+  exact (hK.comp_sub_right δ).const_mul _
+
+private theorem integral_exactPrefixKernelResidual {K B : ℝ → ℂ}
+    (δ : ι → ℝ) (J : Finset ι) (c : ι → ℂ)
+    {z : ℂ} (hK : Integrable (fun u : ℝ ↦ K u * Complex.exp (-z * (u : ℂ))))
+    (hB : Integrable (fun u : ℝ ↦ B u * Complex.exp (-z * (u : ℂ)))) :
+    exactPrefixLaplace (exactPrefixKernelResidual K B δ J c) z =
+      (∑ i ∈ J, c i * Complex.exp (-z * (δ i : ℂ))) * exactPrefixLaplace K z -
+        exactPrefixLaplace B z := by
+  unfold exactPrefixLaplace
+  simp only [exactPrefixKernelResidual, sub_mul, Finset.sum_mul]
+  have hi (i : ι) : Integrable (fun u : ℝ ↦ (c i * K (u - δ i)) * Complex.exp (-z * (u : ℂ))) :=
+    integrable_laplace_translate hK (δ i) (c i)
+  rw [integral_sub (integrable_finsetSum J (fun i _ ↦ hi i)) hB,
+    integral_finsetSum J (fun i _ ↦ hi i)]
+  simp_rw [laplace_translate]
+  rfl
+
+/-- A finite exact-prefix trial has a supported causal Laplace residual.
+The coefficient condition is only needed through the chosen cutoff. -/
+theorem exactPrefixKernelResidual_laplace_Ioi {K B : ℝ → ℂ}
+    (hK : MemLp K 2 volume) (hB : MemLp B 2 volume)
+    (δ : ι → ℝ) (J : Finset ι) (a c : ι → ℂ) (d : ℝ)
+    (hKzero : ∀ u < 0, K u = 0) (hBzero : ∀ u < 0, B u = 0)
+    (hinv : ∀ v, B v = ∑' i, a i * K (v - δ i))
+    (hmatch : ∀ i, δ i ≤ d → i ∈ J ∧ c i = a i)
+    (z : ℂ) (hz : 0 < z.re) :
+    (∫ u in Ioi d, exactPrefixKernelResidual K B δ J c u *
+        Complex.exp (-z * (u : ℂ))) =
+      (∑ i ∈ J, c i * Complex.exp (-z * (δ i : ℂ))) * exactPrefixLaplace K z -
+        exactPrefixLaplace B z := by
+  rw [setIntegral_eq_integral_of_forall_compl_eq_zero]
+  swap
+  · intro u hu
+    rw [exactPrefixKernelResidual_eq_zero K B δ a J c d hKzero hinv hmatch
+      (le_of_not_gt hu), zero_mul]
+  exact integral_exactPrefixKernelResidual δ J c
+    (integrable_laplace_mul_of_causal_memLp hK (d := -1) (fun u hu ↦ hKzero u (by linarith)) hz)
+    (integrable_laplace_mul_of_causal_memLp hB (d := -1) (fun u hu ↦ hBzero u (by linarith)) hz)
+
+/-- Paper: (12.5.1.4), p. 520. Any cofinal energy bound on finite
+exact-prefix trials bounds the displacement of a zero of the kernel's
+Laplace transform where the reference probe is nonzero. -/
+theorem right_zero_re_le_of_exactPrefixKernel_energy
+    {κ : Type*} {l : Filter κ} (scale : κ → ℝ) (hscale : Tendsto scale l atTop)
+    {K B : ℝ → ℂ} (δ : ι → ℝ) (a : ι → ℂ) (J : κ → Finset ι) (c : κ → ι → ℂ)
+    (slope offset rate C : ℝ)
+    (hK : MemLp K 2 volume) (hB : MemLp B 2 volume)
+    (hKzero : ∀ u < 0, K u = 0) (hBzero : ∀ u < 0, B u = 0)
+    (hinv : ∀ v, B v = ∑' i, a i * K (v - δ i))
+    (hmatch : ∀ᶠ T in l, ∀ i, δ i ≤ slope * scale T - offset → i ∈ J T ∧ c T i = a i)
+    (henergy : ∃ᶠ T in l,
+      (∫ v, ‖exactPrefixKernelResidual K B δ (J T) (c T) v‖ ^ 2) ≤
+        C * Real.exp (rate * scale T))
+    (z : ℂ) (hz : 0 < z.re)
+    (hKL : exactPrefixLaplace K z = 0) (hBL : exactPrefixLaplace B z ≠ 0) :
+    2 * slope * z.re ≤ rate := by
+  by_contra! h
+  let ε := 2 * slope * z.re - rate
+  have hε : 0 < ε := sub_pos.mpr h
+  let A := 2 * z.re * Real.exp (-(2 * z.re * offset)) * ‖exactPrefixLaplace B z‖ ^ 2
+  have hA : 0 < A := by
+    have hnorm : 0 < ‖exactPrefixLaplace B z‖ := norm_pos_iff.mpr hBL
+    dsimp [A]
+    positivity
+  have hExp : Tendsto (fun T : ℝ ↦ A * Real.exp (ε * T)) atTop atTop :=
+    (Real.tendsto_exp_atTop.comp (tendsto_id.const_mul_atTop hε)).const_mul_atTop hA
+  have hlarge : ∀ᶠ T in l, C < A * Real.exp (ε * scale T) :=
+    (hExp.comp hscale).eventually (eventually_gt_atTop C)
+  obtain ⟨T, hT, hmatches, hC⟩ := (henergy.and_eventually (hmatch.and hlarge)).exists
+  let r := exactPrefixKernelResidual K B δ (J T) (c T)
+  let d := slope * scale T - offset
+  have hr := (memLp_exactPrefixKernelResidual hK hB δ (J T) (c T)).restrict (Ioi d)
+  have hvalue := exactPrefixKernelResidual_laplace_Ioi hK hB δ (J T) a (c T) d
+    hKzero hBzero hinv hmatches z hz
+  rw [hKL, mul_zero, zero_sub] at hvalue
+  have hbound := causal_laplace_sq_evaluation_bound r d z hz hr
+  change (∫ u in Ioi d, r u * Complex.exp (-z * (u : ℂ))) = -exactPrefixLaplace B z at hvalue
+  rw [hvalue, norm_neg, setIntegral_eq_integral_of_forall_compl_eq_zero] at hbound
+  swap
+  · intro u hu
+    change ‖exactPrefixKernelResidual K B δ (J T) (c T) u‖ ^ 2 = 0
+    rw [exactPrefixKernelResidual_eq_zero K B δ a (J T) (c T) d hKzero hinv hmatches
+      (le_of_not_gt hu), norm_zero]
+    norm_num
+  have hfactor : 2 * z.re * Real.exp (2 * z.re * d) * ‖exactPrefixLaplace B z‖ ^ 2 =
+      (A * Real.exp (ε * scale T)) * Real.exp (rate * scale T) := by
+    rw [show 2 * z.re * d = -(2 * z.re * offset) + ε * scale T + rate * scale T by
+      dsimp [ε, d]
+      ring, Real.exp_add, Real.exp_add]
+    dsimp [A]
+    ring
+  rw [hfactor] at hbound
+  exact (not_le_of_gt (mul_lt_mul_of_pos_right hC (Real.exp_pos _))) (hbound.trans hT)
+
+/-- Finite trials that match the reciprocal through a linearly growing cutoff
+and have subexponential residual energy along cofinal samples. Candidate right
+zeros need only annihilate the kernel and keep the probe nonzero. -/
+def HasSubexponentialExactPrefixTrials {ι κ : Type*} (F : ℂ → ℂ)
+    (δ : ι → ℝ) (l : Filter κ) (scale : κ → ℝ) : Prop :=
+  ∃ (K B : ℝ → ℂ) (a : ι → ℂ) (J : κ → Finset ι) (c : κ → ι → ℂ)
+    (slope offset : ℝ),
+    0 < slope ∧ MemLp K 2 volume ∧ MemLp B 2 volume ∧
+    (∀ u < 0, K u = 0) ∧ (∀ u < 0, B u = 0) ∧
+    (∀ v, B v = ∑' i, a i * K (v - δ i)) ∧
+    (∀ z : ℂ, 0 < z.re → F z = 0 → exactPrefixLaplace K z = 0 ∧ exactPrefixLaplace B z ≠ 0) ∧
+    (∀ᶠ T in l, ∀ i, δ i ≤ slope * scale T - offset → i ∈ J T ∧ c T i = a i) ∧
+    ∀ ε > (0 : ℝ), ∃ C : ℝ, ∃ᶠ T in l,
+      (∫ v, ‖exactPrefixKernelResidual K B δ (J T) (c T) v‖ ^ 2) ≤
+        C * Real.exp (ε * scale T)
+
+/-- Paper: (12.5.1.4), p. 520. Subexponential causal energy along
+arbitrarily large exact-prefix trials excludes strict-right zeros. -/
+theorem no_right_zero_of_subexponential_exactPrefix_trials
+    {κ : Type*} {l : Filter κ} {scale : κ → ℝ} (hscale : Tendsto scale l atTop)
+    {F : ℂ → ℂ} {δ : ι → ℝ}
+    (htrial : HasSubexponentialExactPrefixTrials F δ l scale) :
+    ∀ z : ℂ, 0 < z.re → F z ≠ 0 := by
+  intro z hz hzero
+  obtain ⟨K, B, a, J, c, slope, offset, hb, hK, hB, hKzero, hBzero, hinv, hL, hmatch, henergy⟩ :=
+    htrial
+  obtain ⟨hKL, hBL⟩ := hL z hz hzero
+  have hrate := mul_pos hb hz
+  obtain ⟨C, hupper⟩ := henergy (slope * z.re) hrate
+  have hle := right_zero_re_le_of_exactPrefixKernel_energy scale hscale δ a J c
+    slope offset (slope * z.re) C hK hB hKzero hBzero hinv hmatch hupper z hz hKL hBL
+  linarith
+
+section ExactPrefixWindow
+
+open scoped ComplexConjugate
+
+/-- Subtract the exact reciprocal before squaring the residual. The remaining
+finite coefficients are exactly the missing part of the trial. -/
+theorem exactPrefixKernelResidual_eq_neg_missing [DecidableEq ι]
+    (K B : ℝ → ℂ) (δ : ι → ℝ) (a : ι → ℂ) (J W : Finset ι) (c : ι → ℂ)
+    (hKzero : ∀ u < 0, K u = 0)
+    (hinv : ∀ v, B v = ∑' i, a i * K (v - δ i))
+    (v : ℝ) (hW : ∀ i, δ i ≤ v → a i - (if i ∈ J then c i else 0) ≠ 0 → i ∈ W) :
+    exactPrefixKernelResidual K B δ J c v =
+      -(∑ i ∈ W, (a i - (if i ∈ J then c i else 0)) * K (v - δ i)) := by
+  let U := W ∪ J
+  let w (i : ι) := if i ∈ J then c i else 0
+  have hsum : (∑ i ∈ J, c i * K (v - δ i)) = ∑ i ∈ U, w i * K (v - δ i) := by
+    calc
+      _ = ∑ i ∈ J, w i * K (v - δ i) := by
+        apply Finset.sum_congr rfl
+        intro i hi
+        simp [w, hi]
+      _ = _ := by
+        apply Finset.sum_subset Finset.subset_union_right
+        intro i _ hi
+        simp [w, hi]
+  have hb : B v = ∑ i ∈ U, a i * K (v - δ i) := by
+    rw [hinv]
+    apply tsum_eq_sum
+    intro i hi
+    by_cases hv : δ i ≤ v
+    · have hJ : i ∉ J := fun h ↦ hi (Finset.mem_union_right W h)
+      have ha : a i - w i = 0 := by
+        by_contra hn
+        exact hi (Finset.mem_union_left J (hW i hv hn))
+      have ha0 : a i = 0 := by simpa [w, hJ] using ha
+      rw [ha0, zero_mul]
+    · rw [hKzero _ (by linarith), mul_zero]
+  calc
+    _ = -(∑ i ∈ U, (a i - w i) * K (v - δ i)) := by
+      unfold exactPrefixKernelResidual
+      rw [hsum, hb]
+      simp_rw [sub_mul, Finset.sum_sub_distrib]
+      ring
+    _ = _ := by
+      congr 1
+      symm
+      apply Finset.sum_subset Finset.subset_union_left
+      intro i _ hi
+      by_cases hv : δ i ≤ v
+      · have ha : a i - w i = 0 := by
+          by_contra hn
+          exact hi (hW i hv hn)
+        rw [ha, zero_mul]
+      · rw [hKzero _ (by linarith), mul_zero]
+
+private theorem sq_norm_finsetSum_eq_diag_add_off [DecidableEq ι] (J : Finset ι) (f : ι → ℂ) :
+    ‖∑ i ∈ J, f i‖ ^ 2 =
+      (∑ i ∈ J, ‖f i‖ ^ 2) + ∑ i ∈ J, ∑ j ∈ J.erase i, (f i * conj (f j)).re := by
+  have hs (z : ℂ) : ‖z‖ ^ 2 = (z * conj z).re := by
+    rw [Complex.mul_conj, Complex.ofReal_re, Complex.sq_norm]
+  calc
+    _ = ∑ i ∈ J, ∑ j ∈ J, (f i * conj (f j)).re := by
+      have hre (g : ι → ℂ) : (∑ i ∈ J, g i).re = ∑ i ∈ J, (g i).re :=
+        map_sum Complex.reCLM.toLinearMap.toAddMonoidHom g J
+      rw [hs, map_sum, Finset.sum_mul, hre]
+      simp_rw [Finset.mul_sum, hre]
+    _ = ∑ i ∈ J, (‖f i‖ ^ 2 + ∑ j ∈ J.erase i, (f i * conj (f j)).re) := by
+      apply Finset.sum_congr rfl
+      intro i hi
+      rw [hs]
+      exact (Finset.add_sum_erase J (fun j ↦ (f i * conj (f j)).re) hi).symm
+    _ = _ := by rw [Finset.sum_add_distrib]
+
+/-- On any window, the diagonal energy of translated kernels is at most
+the full kernel energy times the squared coefficient sum. The signed
+off-diagonal contribution is retained exactly. -/
+private theorem integral_sq_norm_finsetSum_translates_le_diagonal_add_off
+    [DecidableEq ι] {K : ℝ → ℂ} (hK : MemLp K 2 volume)
+    (δ : ι → ℝ) (W : Finset ι) (b : ι → ℂ) (S : Set ℝ) :
+    (∫ v in S, ‖∑ i ∈ W, b i * K (v - δ i)‖ ^ 2) ≤
+      (∫ v, ‖K v‖ ^ 2) * (∑ i ∈ W, ‖b i‖ ^ 2) +
+        ∫ v in S, ∑ i ∈ W, ∑ j ∈ W.erase i,
+          (b i * K (v - δ i) * conj (b j * K (v - δ j))).re := by
+  let g (i : ι) (v : ℝ) := b i * K (v - δ i)
+  have hg (i : ι) : MemLp (g i) 2 volume :=
+    (hK.comp_measurePreserving (measurePreserving_sub_right volume (δ i))).const_smul (b i)
+  have hdiag (i : ι) : Integrable (fun v ↦ ‖g i v‖ ^ 2) :=
+    (memLp_two_iff_integrable_sq_norm (hg i).aestronglyMeasurable).mp (hg i)
+  have hoff (i j : ι) : Integrable (fun v ↦ (g i v * conj (g j v)).re) := by
+    exact Complex.reCLM.integrable_comp ((hg i).integrable_mul (hg j).star)
+  have hterm (i : ι) :
+      (∫ v in S, ‖g i v‖ ^ 2) ≤ ‖b i‖ ^ 2 * ∫ v, ‖K v‖ ^ 2 := by
+    calc
+      _ ≤ ∫ v, ‖g i v‖ ^ 2 := by
+        exact integral_mono_measure Measure.restrict_le_self
+          (ae_of_all _ (fun _ ↦ sq_nonneg _)) (hdiag i)
+      _ = _ := by
+        simp_rw [g, norm_mul, mul_pow, integral_const_mul]
+        rw [integral_sub_right_eq_self (fun u : ℝ ↦ ‖K u‖ ^ 2) (δ i)]
+  change (∫ v in S, ‖∑ i ∈ W, g i v‖ ^ 2) ≤
+    _ + ∫ v in S, ∑ i ∈ W, ∑ j ∈ W.erase i, (g i v * conj (g j v)).re
+  simp_rw [sq_norm_finsetSum_eq_diag_add_off]
+  rw [integral_add
+    (integrable_finsetSum W (fun i _ ↦ (hdiag i).integrableOn))
+    (integrable_finsetSum W (fun i _ ↦
+      integrable_finsetSum (W.erase i) (fun j _ ↦ (hoff i j).integrableOn))),
+    integral_finsetSum W (fun i _ ↦ (hdiag i).integrableOn)]
+  have hsum :
+      (∑ i ∈ W, ∫ v in S, ‖g i v‖ ^ 2) ≤ (∫ v, ‖K v‖ ^ 2) * ∑ i ∈ W, ‖b i‖ ^ 2 := by
+    rw [Finset.mul_sum]
+    exact Finset.sum_le_sum (fun i _ ↦ (hterm i).trans_eq (mul_comm _ _))
+  exact add_le_add_left hsum _
+
+/-- Match the reciprocal through the lower endpoint of a finite time window.
+The full energy is bounded by the tail, the squared-coefficient diagonal
+bound, and the actual signed off-diagonal integral on the window. -/
+theorem exactPrefixKernelResidual_energy_le_tail_add_diagonal_add_off
+    [DecidableEq ι] {K B : ℝ → ℂ}
+    (hK : MemLp K 2 volume) (hB : MemLp B 2 volume)
+    (δ : ι → ℝ) (a : ι → ℂ) (J W : Finset ι) (c : ι → ℂ) (d e : ℝ)
+    (hKzero : ∀ u < 0, K u = 0)
+    (hinv : ∀ v, B v = ∑' i, a i * K (v - δ i))
+    (hmatch : ∀ i, δ i ≤ d → i ∈ J ∧ c i = a i)
+    (hW : ∀ i, δ i ≤ e → a i - (if i ∈ J then c i else 0) ≠ 0 → i ∈ W) :
+    let r := exactPrefixKernelResidual K B δ J c
+    let b (i : ι) := a i - (if i ∈ J then c i else 0)
+    (∫ v, ‖r v‖ ^ 2) ≤
+      (∫ v in Ioi e, ‖r v‖ ^ 2) +
+        (∫ v, ‖K v‖ ^ 2) * (∑ i ∈ W, ‖b i‖ ^ 2) +
+        ∫ v in Ioc d e, ∑ i ∈ W, ∑ j ∈ W.erase i,
+          (b i * K (v - δ i) * conj (b j * K (v - δ j))).re := by
+  dsimp only
+  let r := exactPrefixKernelResidual K B δ J c
+  let b (i : ι) := a i - (if i ∈ J then c i else 0)
+  have hr := memLp_exactPrefixKernelResidual hK hB δ J c
+  have hrInt := (memLp_two_iff_integrable_sq_norm hr.aestronglyMeasurable).mp hr
+  have hSplit :=
+    integral_add_compl (f := fun v ↦ ‖r v‖ ^ 2) (s := Ioc d e) measurableSet_Ioc hrInt
+  rw [show (Ioc d e)ᶜ = Ioi e ∪ Iic d by
+      ext v
+      simp only [mem_compl_iff, mem_Ioc, mem_union, mem_Ioi, mem_Iic, not_and_or, not_lt, not_le]
+      exact or_comm,
+    integral_union_eq_left_of_forall measurableSet_Iic (fun v hv ↦ by
+      dsimp [r]
+      rw [exactPrefixKernelResidual_eq_zero K B δ a J c d hKzero hinv hmatch hv, norm_zero]
+      norm_num)] at hSplit
+  rw [← hSplit]
+  have hLocal : (∫ v in Ioc d e, ‖r v‖ ^ 2) =
+      ∫ v in Ioc d e, ‖∑ i ∈ W, b i * K (v - δ i)‖ ^ 2 := by
+    apply setIntegral_congr_fun measurableSet_Ioc
+    intro v hv
+    dsimp [r]
+    rw [exactPrefixKernelResidual_eq_neg_missing K B δ a J W c hKzero hinv v
+      (fun i hi ↦ hW i (hi.trans hv.2)), norm_neg]
+  rw [hLocal]
+  have hBound := integral_sq_norm_finsetSum_translates_le_diagonal_add_off hK δ W b (Ioc d e)
+  linarith
+
+private theorem sum_Ioc_nat_inv_le_log_sub {m n : ℕ} (hm : 0 < m) (hmn : m ≤ n) :
+    (∑ i ∈ Finset.Ioc m n, (i : ℝ)⁻¹) ≤ Real.log n - Real.log m := by
+  induction n, hmn using Nat.le_induction with
+  | base => simp
+  | succ n hmn ih =>
+    have hn : 0 < (n : ℝ) := by exact_mod_cast hm.trans_le hmn
+    have hn1 : 0 < ((n + 1 : ℕ) : ℝ) := by positivity
+    have h := Real.log_le_sub_one_of_pos (div_pos hn hn1)
+    rw [Real.log_div hn.ne' hn1.ne'] at h
+    have hx : (n : ℝ) / ((n + 1 : ℕ) : ℝ) - 1 = -(((n + 1 : ℕ) : ℝ)⁻¹) := by
+      field_simp
+      push_cast
+      ring
+    rw [hx] at h
+    rw [Finset.sum_Ioc_succ_top hmn]
+    linarith
+
+/-- Squared coefficients bounded by reciprocals have at most logarithmic
+energy on a multiplicative window. The bound depends on its log width. -/
+theorem sqCoefficient_sum_le_log_window (b : ℕ → ℂ) {d e : ℝ}
+    (hd : 0 ≤ d) (hde : d ≤ e)
+    (hb : ∀ i ∈ Finset.Ioc ⌊Real.exp d⌋₊ ⌊Real.exp e⌋₊, ‖b i‖ ^ 2 ≤ (i : ℝ)⁻¹) :
+    (∑ i ∈ Finset.Ioc ⌊Real.exp d⌋₊ ⌊Real.exp e⌋₊, ‖b i‖ ^ 2) ≤
+      e - d + Real.log 2 := by
+  have h1 : 1 ≤ Real.exp d := by simpa using Real.exp_le_exp.mpr hd
+  have hm : 0 < ⌊Real.exp d⌋₊ := Nat.floor_pos.mpr h1
+  have hmn : ⌊Real.exp d⌋₊ ≤ ⌊Real.exp e⌋₊ := Nat.floor_mono (Real.exp_le_exp.mpr hde)
+  have hmR : 1 ≤ (⌊Real.exp d⌋₊ : ℝ) := by exact_mod_cast hm
+  have hnR : 0 < (⌊Real.exp e⌋₊ : ℝ) := by exact_mod_cast hm.trans_le hmn
+  have hdFloor : Real.exp d ≤ 2 * (⌊Real.exp d⌋₊ : ℝ) := by
+    have ht := Nat.lt_floor_add_one (Real.exp d)
+    linarith
+  have hLower := Real.log_le_log (Real.exp_pos d) hdFloor
+  rw [Real.log_exp, Real.log_mul (by norm_num) (by linarith : (⌊Real.exp d⌋₊ : ℝ) ≠ 0)] at hLower
+  have hUpper := Real.log_le_log hnR (Nat.floor_le (Real.exp_pos e).le)
+  rw [Real.log_exp] at hUpper
+  exact (Finset.sum_le_sum hb).trans ((sum_Ioc_nat_inv_le_log_sub hm hmn).trans (by linarith))
+
+/-- This identifies the positive-integer part of a log-delay window with the
+finite interval used by the coefficient-energy bound. -/
+theorem mem_Ioc_floors_exp_iff {i : ℕ} (hi : 0 < i) (d e : ℝ) :
+    i ∈ Finset.Ioc ⌊Real.exp d⌋₊ ⌊Real.exp e⌋₊ ↔ d < Real.log i ∧ Real.log i ≤ e := by
+  have hip : 0 < (i : ℝ) := by exact_mod_cast hi
+  rw [Finset.mem_Ioc, ← not_le, Nat.le_floor_iff (Real.exp_pos d).le,
+    Nat.le_floor_iff (Real.exp_pos e).le, not_le, ← Real.exp_log hip,
+    Real.exp_lt_exp, Real.exp_le_exp, Real.log_exp]
+
+end ExactPrefixWindow
+
+section ExteriorZerosExactPrefix
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1
+
+variable {N : Type*} [Field N] [NumberField N]
+
+local notation "C𝔽" => IdeleClassGroup (𝓞 N) N
+local notation "m𝔽" => (continuousIdeleClassNorm N : C𝔽 →ₜ* ℝ≥0ˣ)
+local notation "μ𝔽" => ideleClassTamagawaMeasure N
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: exact-prefix sparse subexponential energy bounds for the actual
+normalized Hecke types imply closed exterior cancellation at every positive width. -/
+theorem traceFormula_exteriorZeros_of_subexponential_exactPrefix_trials
+    {κ : Type*} {l : Filter κ} {scale : κ → ℝ} (hscale : Tendsto scale l atTop)
+    (δ : ι → ℝ)
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm N))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : (ideleClassNorm N).ker, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α)
+    (htrials : ∀ χ : PontryaginDual C𝔽, (∀ t, χ (τ t) = 1) →
+      HasSubexponentialExactPrefixTrials (normalizedPoleCompensatedHeckeL χ) δ l scale) :
+    let Z := {z : {χ : PontryaginDual C𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := N) z.1.val) univ z.2 ∧
+        α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL (F := N) z.val.1.val) univ z.val.2 : ℂ) *
+        modulatedFourierMellin m𝔽 univ
+          ⟨isProperMap_ideleClassNorm N, ideleClassNorm_ne_one (F := N)⟩ μ𝔽 φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ
+  intro χ hχ z hz
+  by_contra! hr
+  have hright : (1 / 2 : ℝ) < z.re := by linarith
+  have hRe : 0 < (z - (1 / 2 : ℂ)).re := by
+    rw [Complex.sub_re]
+    norm_num
+    linarith
+  exact no_right_zero_of_subexponential_exactPrefix_trials hscale (htrials χ hχ) _
+    hRe (normalizedPoleCompensatedHeckeL_zero_of_completed_zero τ hτ χ hχ hright hz)
+
+end ExteriorZerosExactPrefix
+
+end RiemannMasullo.Isolated
+
+end ExactPrefixCausalArithmetic
+
+
 section ExteriorZerosArithmeticUpper
 
 open Function NumberField Set
