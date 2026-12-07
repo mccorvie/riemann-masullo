@@ -5,6 +5,7 @@ public import RiemannMasullo.Ch07_SchauderBasesZeta.Sec1a
 import Mathlib.Analysis.PSeries
 import Mathlib.RingTheory.RamificationInertia.Inertia
 import Mathlib.RingTheory.RamificationInertia.Ramification
+import RiemannMasullo.Ch05_ThetaZSpaces.Sec3b
 
 /-!
 # Isolated statements for the separate place sums in §7.1.2
@@ -21,6 +22,11 @@ of the assignment (including unconditionally over `ℚ`), prove uniform converge
 assignment under a summable majorant, establish uniform pole discreteness over any single
 rational prime, and prove the exact lattice arithmetic equivalence behind the Gaussian-field
 obstruction in #7279.
+
+At a left edge `Re z = -A` that carries a pole of the correcting factor, the parameterized
+expansion fails for every assignment (ERRATA F90). We prove this, state the repaired expansion
+with the nonpolar-edge hypothesis `SLocalNonpolarEdge`, and prove that its total does not depend
+on the assignment.
 -/
 
 @[expose] public noncomputable section
@@ -172,6 +178,350 @@ def sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor (χ : PontryaginDual 
     (∀ B : Set Tests, Bornology.IsVonNBounded ℂ B → ∃ C : ℝ, 0 ≤ C ∧
       ∀ f ∈ B, ∀ g, r g < 1 → ‖θ f g - ∑ v, L v f g‖ ≤ C * r g ^ A)
 
+/-- Paper: Theorem 7.1.2.3, p. 318, and its proof, p. 322. The left edge `Re z = -A` of the strip
+carries no pole of the correcting factor `sLocalRhoFactor (chart(χ) ·)`.
+Deviation: The paper takes every `A > 0`. At a polar edge the parameterized expansion fails for
+every assignment (`sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor_false_of_polarEdge`,
+ERRATA F90), so the repaired expansion assumes this. -/
+def SLocalNonpolarEdge (χ : PontryaginDual Jₛ) (A : ℝ) : Prop :=
+  ∀ z : ℂ, z.re = -A → 0 ≤ meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) z
+
+open Classical in
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323. `L` is a family of separate place limits of the
+expansion with pole assignment `assign` at a nonpolar left edge. The partial sums of each place
+converge to `L` uniformly on compact sets of points and, where `r g < 1`, on bounded sets of
+tests, and the theta function minus the sum of the limits obeys the two remainder bounds. The
+clauses are those of `sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor`, with `L` named.
+This is a proposition asserting nothing.
+Deviation: As in `sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor` (F87, F88, F89, I211);
+in addition the left edge is nonpolar (`SLocalNonpolarEdge`, F90).
+Reconstruction: As in `sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor`. -/
+def sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceLimits (χ : PontryaginDual Jₛ)
+    (A : ℝ) (_hA : 0 < A) (_hedge : SLocalNonpolarEdge χ A) (assign : ℂ → Places)
+    (L : Places → Tests → Jₛ → ℂ) : Prop :=
+  let Z (f : Tests) (z : ℂ) := sLocalIdelicZFunction f (chart(χ) z)
+  let r (g : Jₛ) : ℝ := (normₛ g).val
+  let ω := χ.comp (⟨(normₛ).ker.subtype, continuous_subtype_val⟩ : (normₛ).ker →ₜ* Jₛ)
+  let θ := sLocalHomogeneousAdelicTheta F S (sLocalNormOneQuotientMeasure F S) ω
+  let poles (h : ℝ × ℝ) := (finite_rectanglePoles
+    (f := fun z ↦ sLocalRhoFactor (chart(χ) z)) (a := -A - 1) (b := 2)
+    (σ₁ := -A) (σ₂ := 1) (t₁ := h.1) (t₂ := h.2)
+    (sLocalRhoFactor_meromorphic χ).meromorphicOn (by linarith) (by norm_num)).toFinset
+  let partialSum (v : Places) (h : ℝ × ℝ) (f : Tests) (g : Jₛ) :=
+    ∑ a ∈ (poles h).filter (assign · = v),
+      star (χ g : ℂ) * complexResidue (fun z ↦ (r g : ℂ) ^ (-z) * Z f z) a
+  (∀ v f (K : Set Jₛ), IsCompact K →
+    TendstoUniformlyOn (fun h g ↦ partialSum v h f g) (L v f) (atBot ×ˢ atTop) K) ∧
+  (∀ v (g : Jₛ), r g < 1 → ∀ B : Set Tests, Bornology.IsVonNBounded ℂ B →
+    TendstoUniformlyOn (fun h f ↦ partialSum v h f g) (fun f ↦ L v f g) (atBot ×ˢ atTop) B) ∧
+  (∀ f, Complex.VerticalIntegrable (Z f) (-A) ∧ ∀ g, r g < 1 →
+    ‖θ f g - ∑ v, L v f g‖ ≤
+      ((∫ y : ℝ, ‖Z f ((-A : ℝ) + (y : ℂ) * Complex.I)‖) / (2 * Real.pi)) * r g ^ A) ∧
+  (∀ B : Set Tests, Bornology.IsVonNBounded ℂ B → ∃ C : ℝ, 0 ≤ C ∧
+    ∀ f ∈ B, ∀ g, r g < 1 → ‖θ f g - ∑ v, L v f g‖ ≤ C * r g ^ A)
+
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323. The repaired separately summed expansion with pole
+assignment `assign`, at a left edge `Re z = -A` that carries no pole of the correcting factor
+(`hedge`): a family of separate place limits exists
+(`sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceLimits`). This is a proposition asserting
+nothing; #7279 asks for which valid assignments, if any, it holds. At a nonpolar edge it says the
+same as `sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor`
+(`sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff`).
+Deviation: The hypothesis `hedge` is added: without it the expansion fails at every polar edge,
+for every assignment (ERRATA F90). Otherwise as in
+`sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor`. -/
+def sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor (χ : PontryaginDual Jₛ)
+    (A : ℝ) (hA : 0 < A) (hedge : SLocalNonpolarEdge χ A) (assign : ℂ → Places) : Prop :=
+  ∃ L : Places → Tests → Jₛ → ℂ,
+    sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceLimits χ A hA hedge assign L
+
+/-! ## The left edge of the strip (F90) -/
+
+/-- Along a norm-twist chart, the restriction to an archimedean place is the restriction at
+exponent zero times the complex power of the local module. -/
+private theorem sLocalInfiniteRestriction_chart_apply (χ : PontryaginDual Jₛ)
+    (w : InfinitePlace F) (z : ℂ) (g : w.Completionˣ) :
+    sLocalInfiniteRestriction w (chart(χ) z) g =
+      sLocalInfiniteRestriction w (chart(χ) 0) g *
+        ((((Units.map nnNormHom.toMonoidHom ^ w.mult : w.Completionˣ →* ℝ≥0ˣ) g : ℝ≥0) : ℝ) :
+          ℂ) ^ z := by
+  obtain ⟨x, hx⟩ : ∃ x : Jₛ, ∀ c : QuasiCharacter Jₛ, sLocalInfiniteRestriction w c g = c x :=
+    ⟨_, fun _ ↦ rfl⟩
+  have hN : ((((normₛ) x : ℝ≥0) : ℝ) : ℂ) =
+      ((((Units.map nnNormHom.toMonoidHom ^ w.mult : w.Completionˣ →* ℝ≥0ˣ) g : ℝ≥0) : ℝ) :
+        ℂ) := by
+    have he := sLocalInfiniteRestriction_norm (S := S) w g
+    rw [hx] at he
+    change ((1 : PontryaginDual Jₛ) x : ℂ) * ((((normₛ) x : ℝ≥0) : ℝ) : ℂ) ^ (1 : ℂ) = _ at he
+    simpa only [PontryaginDual.one_apply, Circle.coe_one, one_mul, Complex.cpow_one] using he
+  rw [hx, hx, ← hN]
+  change (χ x : ℂ) * ((((normₛ) x : ℝ≥0) : ℝ) : ℂ) ^ z =
+    ((χ x : ℂ) * ((((normₛ) x : ℝ≥0) : ℝ) : ℂ) ^ (0 : ℂ)) * ((((normₛ) x : ℝ≥0) : ℝ) : ℂ) ^ z
+  rw [Complex.cpow_zero, mul_one]
+
+/-- Along a norm-twist chart, the Euler factor at a real place is the real Gamma factor
+translated by the parameters of the restriction at exponent zero. -/
+private theorem infiniteLocalEulerFactor_chart_real (χ : PontryaginDual Jₛ)
+    (w : InfinitePlace F) (hw : w.IsReal) (z : ℂ) :
+    let p := (realLocalEulerParameters w hw
+      (sLocalInfiniteRestriction w (chart(χ) 0))).exists.choose
+    infiniteLocalEulerFactor w (sLocalInfiniteRestriction w (chart(χ) z)) =
+      Complex.Gammaℝ (z + (p.1 + (p.2.val : ℂ))) := by
+  intro p
+  let e := (InfinitePlace.Completion.ringEquivRealOfIsReal hw).symm
+  have hp : ∀ x : ℝˣ, sLocalInfiniteRestriction w (chart(χ) 0) (Units.map e.toMonoidHom x) =
+      (‖(x : ℝ)‖ : ℂ) ^ p.1 * (if 0 < (x : ℝ) then 1 else (-1 : ℂ)) ^ p.2.val :=
+    (realLocalEulerParameters w hw (sLocalInfiniteRestriction w (chart(χ) 0))).exists.choose_spec
+  have hshape : ∀ x : ℝˣ, sLocalInfiniteRestriction w (chart(χ) z)
+      (Units.map e.toMonoidHom x) =
+        (‖(x : ℝ)‖ : ℂ) ^ (z + p.1) * (if 0 < (x : ℝ) then 1 else (-1 : ℂ)) ^ p.2.val := by
+    intro x
+    have hn : ‖(e (x : ℝ) : w.Completion)‖ = ‖(x : ℝ)‖ :=
+      (InfinitePlace.Completion.isometryEquivRealOfIsReal hw).symm.isometry.norm_map_of_map_zero
+        (map_zero e) (x : ℝ)
+    have hm : (((Units.map nnNormHom.toMonoidHom ^ w.mult : w.Completionˣ →* ℝ≥0ˣ)
+        (Units.map e.toMonoidHom x) : ℝ≥0) : ℝ) = ‖(x : ℝ)‖ := by
+      simp [InfinitePlace.mult, hw, hn]
+    rw [sLocalInfiniteRestriction_chart_apply, hp x, hm,
+      Complex.cpow_add _ _ (Complex.ofReal_ne_zero.mpr (norm_ne_zero_iff.mpr x.ne_zero))]
+    ring
+  have hq := (realLocalEulerParameters w hw (sLocalInfiniteRestriction w (chart(χ) z))).unique
+    (realLocalEulerParameters w hw (sLocalInfiniteRestriction w (chart(χ) z))).exists.choose_spec
+    (y₂ := (z + p.1, p.2)) hshape
+  simp only [infiniteLocalEulerFactor, hw, ↓reduceDIte, hq, add_assoc]
+
+/-- Along a norm-twist chart, the Euler factor at a complex place is half the complex Gamma
+factor translated by the parameters of the restriction at exponent zero. -/
+private theorem infiniteLocalEulerFactor_chart_complex (χ : PontryaginDual Jₛ)
+    (w : InfinitePlace F) (hw : w.IsComplex) (z : ℂ) :
+    let p := (complexLocalEulerParameters w hw
+      (sLocalInfiniteRestriction w (chart(χ) 0))).exists.choose
+    infiniteLocalEulerFactor w (sLocalInfiniteRestriction w (chart(χ) z)) =
+      Complex.Gammaℂ (z + (p.1 + (p.2.natAbs : ℂ) / 2)) / 2 := by
+  intro p
+  let e := (InfinitePlace.Completion.ringEquivComplexOfIsComplex hw).symm
+  have hp : ∀ x : ℂˣ, sLocalInfiniteRestriction w (chart(χ) 0) (Units.map e.toMonoidHom x) =
+      ((‖(x : ℂ)‖ ^ 2 : ℝ) : ℂ) ^ p.1 * ((x : ℂ) / (‖(x : ℂ)‖ : ℂ)) ^ p.2 :=
+    (complexLocalEulerParameters w hw
+      (sLocalInfiniteRestriction w (chart(χ) 0))).exists.choose_spec
+  have hshape : ∀ x : ℂˣ, sLocalInfiniteRestriction w (chart(χ) z)
+      (Units.map e.toMonoidHom x) =
+        ((‖(x : ℂ)‖ ^ 2 : ℝ) : ℂ) ^ (z + p.1) * ((x : ℂ) / (‖(x : ℂ)‖ : ℂ)) ^ p.2 := by
+    intro x
+    have hn : ‖(e (x : ℂ) : w.Completion)‖ = ‖(x : ℂ)‖ :=
+      (InfinitePlace.Completion.isometryEquivComplexOfIsComplex
+        hw).symm.isometry.norm_map_of_map_zero (map_zero e) (x : ℂ)
+    have hm : (((Units.map nnNormHom.toMonoidHom ^ w.mult : w.Completionˣ →* ℝ≥0ˣ)
+        (Units.map e.toMonoidHom x) : ℝ≥0) : ℝ) = ‖(x : ℂ)‖ ^ 2 := by
+      simp [InfinitePlace.mult, InfinitePlace.not_isReal_iff_isComplex.mpr hw, hn]
+    rw [sLocalInfiniteRestriction_chart_apply, hp x, hm,
+      Complex.cpow_add _ _ (Complex.ofReal_ne_zero.mpr
+        (pow_ne_zero _ (norm_ne_zero_iff.mpr x.ne_zero)))]
+    ring
+  have hq := (complexLocalEulerParameters w hw
+      (sLocalInfiniteRestriction w (chart(χ) z))).unique
+    (complexLocalEulerParameters w hw
+      (sLocalInfiniteRestriction w (chart(χ) z))).exists.choose_spec
+    (y₂ := (z + p.1, p.2)) hshape
+  simp only [infiniteLocalEulerFactor, InfinitePlace.not_isReal_iff_isComplex.mpr hw,
+    ↓reduceDIte, hq, add_assoc]
+
+/-- A function with a pole on the vertical line `Re z = z₀.re` is not integrable along it. -/
+private theorem not_verticalIntegrable_of_meromorphicOrderAt_neg {Z : ℂ → ℂ} {z₀ : ℂ}
+    (hZ : MeromorphicAt Z z₀) (hneg : meromorphicOrderAt Z z₀ < 0) :
+    ¬ Complex.VerticalIntegrable Z z₀.re := by
+  obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.mp hneg.ne_top
+  have hn1 : n ≤ -1 := by
+    have h : (n : WithTop ℤ) < 0 := hn ▸ hneg
+    have h' : n < 0 := by exact_mod_cast h
+    omega
+  obtain ⟨g, hg, hg₀, he⟩ := (meromorphicOrderAt_eq_int_iff hZ).mp hn.symm
+  set y₀ := z₀.im
+  let l (t : ℝ) : ℂ := (z₀.re : ℂ) + t * Complex.I
+  have hl₀ : l y₀ = z₀ := Complex.re_add_im z₀
+  have hsub (t : ℝ) : l t - z₀ = ((t - y₀ : ℝ) : ℂ) * Complex.I := by
+    rw [← hl₀]
+    simp only [l]
+    push_cast
+    ring
+  have hl : Tendsto l (𝓝 y₀) (𝓝 z₀) := by
+    have hc : Continuous l := by fun_prop
+    simpa [hl₀] using hc.tendsto y₀
+  have hle : Tendsto l (𝓝[≠] y₀) (𝓝[≠] z₀) := by
+    apply tendsto_nhdsWithin_iff.mpr
+    refine ⟨hl.mono_left nhdsWithin_le_nhds, ?_⟩
+    filter_upwards [self_mem_nhdsWithin (α := ℝ) (a := y₀) (s := {y₀}ᶜ)] with t ht
+    intro h
+    apply ht
+    have h' := congrArg Complex.im ((hsub t).symm.trans (sub_eq_zero.mpr h))
+    simp at h'
+    simpa [sub_eq_zero] using h'
+  have hpos : 0 < ‖g z₀‖ := norm_pos_iff.mpr hg₀
+  have hbound : ∀ᶠ t in 𝓝[≠] y₀, ‖g z₀‖ / 2 < ‖g (l t)‖ :=
+    ((hg.continuousAt.norm.tendsto.comp hl).eventually
+      (lt_mem_nhds (half_lt_self hpos))).filter_mono nhdsWithin_le_nhds
+  have hnear : ∀ᶠ t in 𝓝[≠] y₀, |t - y₀| ≤ 1 := by
+    have : ∀ᶠ t in 𝓝 y₀, |t - y₀| < 1 := by
+      have hc : Continuous fun t : ℝ ↦ |t - y₀| := by fun_prop
+      simpa using (hc.tendsto y₀).eventually (gt_mem_nhds (show |y₀ - y₀| < 1 by simp))
+    exact (this.filter_mono nhdsWithin_le_nhds).mono fun t ht ↦ ht.le
+  have hO : (fun t : ℝ ↦ (t - y₀)⁻¹) =O[𝓝[≠] y₀] (fun t ↦ Z (l t)) := by
+    refine Asymptotics.isBigO_iff''.mpr ⟨_, half_pos hpos, ?_⟩
+    filter_upwards [hbound, hle.eventually he, hnear, self_mem_nhdsWithin] with t ht heq hs hne
+    have hd : 0 < |t - y₀| := abs_pos.mpr (sub_ne_zero.mpr hne)
+    have hpow : |t - y₀| ^ (-1 : ℤ) ≤ |t - y₀| ^ n :=
+      zpow_le_zpow_right_of_le_one₀ hd hs hn1
+    rw [heq, norm_smul, norm_zpow, hsub, norm_mul, Complex.norm_I, mul_one, Complex.norm_real,
+      Real.norm_eq_abs, Real.norm_eq_abs, abs_inv, ← zpow_neg_one]
+    calc ‖g z₀‖ / 2 * |t - y₀| ^ (-1 : ℤ) ≤ ‖g (l t)‖ * |t - y₀| ^ n := by
+          gcongr
+      _ = |t - y₀| ^ n * ‖g (l t)‖ := mul_comm _ _
+  intro hi
+  exact not_intervalIntegrable_of_sub_inv_isBigO_punctured hO (b := y₀ + 1)
+    (by linarith : y₀ ≠ y₀ + 1) left_mem_uIcc (hi.intervalIntegrable (a := y₀) (b := y₀ + 1))
+
+/-- A function whose reciprocal is entire has a pole wherever the reciprocal vanishes, as soon
+as the reciprocal is not identically zero. -/
+private theorem meromorphicOrderAt_neg_of_differentiable_inv {f : ℂ → ℂ}
+    (hf : Differentiable ℂ fun z ↦ (f z)⁻¹) {x y : ℂ} (hx : f x = 0) (hy : f y ≠ 0) :
+    meromorphicOrderAt f x < 0 := by
+  let g : ℂ → ℂ := fun z ↦ (f z)⁻¹
+  have hg : AnalyticOnNhd ℂ g univ := fun z _ ↦ hf.analyticAt z
+  have htop : analyticOrderAt g x ≠ ⊤ := by
+    refine hg.analyticOrderAt_ne_top_of_isPreconnected isPreconnected_univ (mem_univ y)
+      (mem_univ x) ?_
+    have hy0 : analyticOrderAt g y = 0 :=
+      analyticOrderAt_eq_zero.mpr (Or.inr (inv_ne_zero hy))
+    rw [hy0]
+    exact ENat.zero_ne_top
+  have h0 : analyticOrderAt g x ≠ 0 := by
+    rw [Ne, analyticOrderAt_eq_zero]
+    push Not
+    exact ⟨hg x (mem_univ x), by simp [g, hx]⟩
+  obtain ⟨k, hk⟩ := ENat.ne_top_iff_exists.mp htop
+  have hk0 : k ≠ 0 := by
+    rintro rfl
+    exact h0 hk.symm
+  have hfg : f = g⁻¹ := funext fun z ↦ (inv_inv (f z)).symm
+  rw [hfg, meromorphicOrderAt_inv, (hg x (mem_univ x)).meromorphicOrderAt_eq, ← hk]
+  change -(((k : ℤ) : WithTop ℤ)) < 0
+  exact_mod_cast (by omega : -(k : ℤ) < 0)
+
+/-- An archimedean place that contributes a pole of the correcting factor gives a pole of its
+restricted Euler factor there. -/
+private theorem sLocalPoleContributes_archimedean_eulerFactor_neg (χ : PontryaginDual Jₛ)
+    (w : InfinitePlace F) {a : ℂ} (h : sLocalPoleContributes χ (Sum.inl w) a) :
+    meromorphicOrderAt (fun z ↦ infiniteLocalEulerFactor w
+      (sLocalInfiniteRestriction w (chart(χ) z))) a < 0 := by
+  rcases h with ⟨hw, n, hn⟩ | ⟨hw, n, hn⟩
+  · have he := infiniteLocalEulerFactor_chart_real χ w hw
+    dsimp only at hn he
+    generalize (realLocalEulerParameters w hw
+      (sLocalInfiniteRestriction w (chart(χ) 0))).exists.choose = p at hn he
+    simp_rw [he]
+    refine meromorphicOrderAt_neg_of_differentiable_inv
+      (Complex.differentiable_Gammaℝ_inv.comp (differentiable_id.add_const _))
+      (y := 1 - (p.1 + (p.2.val : ℂ))) ?_ ?_
+    · refine Complex.Gammaℝ_eq_zero_iff.mpr ⟨n, ?_⟩
+      rw [hn, id]
+      push_cast
+      ring
+    · simp [Complex.Gammaℝ_one]
+  · have he := infiniteLocalEulerFactor_chart_complex χ w hw
+    dsimp only at hn he
+    generalize (complexLocalEulerParameters w hw
+      (sLocalInfiniteRestriction w (chart(χ) 0))).exists.choose = p at hn he
+    simp_rw [he]
+    refine meromorphicOrderAt_neg_of_differentiable_inv ?_
+      (y := 1 - (p.1 + (p.2.natAbs : ℂ) / 2)) ?_ ?_
+    · have hfun : (fun z ↦ (Complex.Gammaℂ (z + (p.1 + (p.2.natAbs : ℂ) / 2)) / 2)⁻¹) =
+          fun z ↦ 2 * (Complex.Gammaℂ (z + (p.1 + (p.2.natAbs : ℂ) / 2)))⁻¹ := by
+        funext z
+        rw [inv_div, div_eq_mul_inv]
+      rw [hfun]
+      exact (Complex.differentiable_Gammaℂ_inv.comp (differentiable_id.add_const _)).const_mul 2
+    · have hz : a + (p.1 + (p.2.natAbs : ℂ) / 2) = -(n : ℂ) := by
+        rw [hn]
+        ring
+      rw [hz, Complex.Gammaℂ_def, Complex.Gamma_neg_nat_eq_zero, mul_zero, zero_div]
+    · simp [Complex.Gammaℂ_one, Real.pi_ne_zero]
+
+/-- At a polar edge some test has a Z-function that is not integrable on the edge: a full
+principal value of finite tests realizes the archimedean pole there. -/
+private theorem exists_sLocalIdelicZFunction_not_verticalIntegrable_of_polarEdge
+    (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A) (hpol : ¬ SLocalNonpolarEdge χ A) :
+    ∃ f : Tests, ¬ Complex.VerticalIntegrable
+      (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) (-A) := by
+  classical
+  simp only [SLocalNonpolarEdge, not_forall, not_le] at hpol
+  obtain ⟨z₀, hre, hord⟩ := hpol
+  obtain ⟨v, hv⟩ := (sLocalPoleContributes_exists_iff χ z₀).mp hord
+  cases v with
+  | inr v =>
+    obtain ⟨m, t, -, -, ha⟩ := hv
+    have h0 : z₀.re = 0 := by rw [ha, Complex.mul_I_re, Complex.ofReal_im, neg_zero]
+    linarith
+  | inl w =>
+    have hmult : 0 < sLocalArchimedeanPoleMultiplicity χ z₀ :=
+      (sLocalArchimedeanPoleMultiplicity_pos_iff χ z₀).mpr
+        ⟨w, sLocalPoleContributes_archimedean_eulerFactor_neg χ w hv⟩
+    obtain ⟨g, hg⟩ := exists_sLocalIdelicZFunction_principalValue_attaining_poles χ
+    refine ⟨sAdelePrincipalValue F (Finset.Subset.refl S) g, ?_⟩
+    have hneg : meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction
+        (sAdelePrincipalValue F (Finset.Subset.refl S) g) (chart(χ) z)) z₀ < 0 := by
+      rw [hg z₀]
+      exact_mod_cast (by omega : -(sLocalArchimedeanPoleMultiplicity χ z₀ : ℤ) < 0)
+    rw [← hre]
+    exact not_verticalIntegrable_of_meromorphicOrderAt_neg
+      ((sLocalIdelicZFunction_meromorphic _ χ).meromorphicOn z₀ (mem_univ z₀)) hneg
+
+/-- Paper: Theorem 7.1.2.3, p. 318, and its proof, p. 322. At a polar edge `Re z = -A` the
+parameterized expansion `sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor` fails for every
+assignment, valid or not. Its third clause asks the Z-function of every test to be integrable on
+that line. Let `z₀` be a pole of the correcting factor on it. Finite places contribute poles on
+`Re z = 0` only, so `z₀` is a pole of the restricted Euler factor of an archimedean place. The
+full principal value of a suitable test realizes every archimedean Euler pole
+(`exists_sLocalIdelicZFunction_principalValue_attaining_poles`, Proposition 5.3.4.5(2), p. 264),
+so its Z-function has a pole at `z₀`. Near `z₀` its norm on the line is at least a constant times
+`|Im z - Im z₀|⁻¹`, which is not integrable.
+Deviation: The refuted proposition is the parameterized expansion of #7458 (F87–F89), not the
+printed statement, whose integrability claim is refuted by
+`Printed.sLocalIdelicZFunction_verticalIntegrable_neg_false`. See ERRATA F90. -/
+theorem sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor_false_of_polarEdge
+    (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A) (hpol : ¬ SLocalNonpolarEdge χ A)
+    (assign : ℂ → Places) :
+    ¬ sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor χ A hA assign := by
+  intro h
+  obtain ⟨f, hf⟩ := exists_sLocalIdelicZFunction_not_verticalIntegrable_of_polarEdge χ A hA hpol
+  dsimp only [sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor] at h
+  obtain ⟨L, -, -, hrem, -⟩ := h
+  exact hf (hrem f).1
+
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323. At a nonpolar edge the repaired expansion says
+exactly what `sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor` says. -/
+theorem sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff
+    (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A) (hedge : SLocalNonpolarEdge χ A)
+    (assign : ℂ → Places) :
+    sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor χ A hA hedge assign ↔
+      sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor χ A hA assign :=
+  Iff.rfl
+
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323. The parameterized expansion of #7458 holds exactly
+when the left edge is nonpolar and the repaired expansion holds there: its third clause carries
+the hypothesis `SLocalNonpolarEdge` (ERRATA F90). -/
+theorem sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor_iff_exists_nonpolar
+    (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A) (assign : ℂ → Places) :
+    sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor χ A hA assign ↔
+      ∃ hedge : SLocalNonpolarEdge χ A,
+        sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor χ A hA hedge assign := by
+  refine ⟨fun h ↦ ?_, fun ⟨hedge, h⟩ ↦
+    (sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff χ A hA hedge assign).mp h⟩
+  by_cases hedge : SLocalNonpolarEdge χ A
+  · exact ⟨hedge,
+      (sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff χ A hA hedge assign).mpr h⟩
+  · exact absurd h
+      (sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor_false_of_polarEdge χ A hA hedge assign)
+
 /-! ## Joint limits, contour totals, and assignment invariance -/
 
 open Classical in
@@ -203,6 +553,29 @@ theorem sum_separatePlaceLimits_eq_of_assignments {ι₁ ι₂ : Type*} [Fintype
   exact tendsto_nhds_unique
     (tendsto_jointPoleSum_of_separatePlaceLimits poles assign₁ term L₁ hL₁ hlo hhi)
     (tendsto_jointPoleSum_of_separatePlaceLimits poles assign₂ term L₂ hL₂ hlo hhi)
+
+open Classical in
+/-- Paper: Theorem 7.1.2.3, p. 322. For the repaired expansion the total of the separate place
+limits does not depend on the assignment: two assignments, valid or not, with families of
+separate place limits give the same sum at every test and every point. -/
+theorem sum_nonpolarSeparatePlaceLimits_eq_of_assignments (χ : PontryaginDual Jₛ)
+    (A : ℝ) (hA : 0 < A) (hedge : SLocalNonpolarEdge χ A)
+    (assign₁ assign₂ : ℂ → Places) (L₁ L₂ : Places → Tests → Jₛ → ℂ)
+    (h₁ : sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceLimits χ A hA hedge assign₁ L₁)
+    (h₂ : sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceLimits χ A hA hedge assign₂ L₂)
+    (f : Tests) (g : Jₛ) :
+    ∑ v, L₁ v f g = ∑ v, L₂ v f g := by
+  let poles (h : ℝ × ℝ) := (finite_rectanglePoles
+    (f := fun z ↦ sLocalRhoFactor (chart(χ) z)) (a := -A - 1) (b := 2)
+    (σ₁ := -A) (σ₂ := 1) (t₁ := h.1) (t₂ := h.2)
+    (sLocalRhoFactor_meromorphic χ).meromorphicOn (by linarith) (by norm_num)).toFinset
+  let term (a : ℂ) : ℂ := star (χ g : ℂ) * complexResidue
+    (fun z ↦ (((normₛ g).val : ℝ) : ℂ) ^ (-z) * sLocalIdelicZFunction f (chart(χ) z)) a
+  exact sum_separatePlaceLimits_eq_of_assignments poles term
+    assign₁ (fun v ↦ L₁ v f g)
+    (fun v ↦ by convert (h₁.1 v f {g} isCompact_singleton).tendsto_at (mem_singleton g))
+    assign₂ (fun v ↦ L₂ v f g)
+    (fun v ↦ by convert (h₂.1 v f {g} isCompact_singleton).tendsto_at (mem_singleton g))
 
 open Classical in
 /-- Paper: Theorem B.3.2.1, p. 606. For the contour shift used on p. 322, if the separate
