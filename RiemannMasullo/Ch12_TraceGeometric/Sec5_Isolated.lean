@@ -36425,6 +36425,808 @@ end RiemannMasullo.Isolated
 end RationalFirstCell
 
 
+section RationalFirstCellAnalytic
+
+open Complex Filter Function MeasureTheory Set
+open scoped BigOperators ENNReal Topology
+
+namespace RiemannMasullo.Isolated
+
+private theorem analyticOnNhd_exactPrefixLaplace_of_all_exponential_damping
+    (f : ℝ → ℂ) (hf : Measurable f) (hf0 : ∀ u ≤ 0, f u = 0)
+    (hI : ∀ a : ℝ, 0 < a →
+      IntegrableOn (fun u ↦ Real.exp (-a * u) * ‖f u‖) (Ioi 0)) :
+    AnalyticOnNhd ℂ (exactPrefixLaplace f) {z : ℂ | 0 < z.re} := by
+  intro z hz
+  change 0 < z.re at hz
+  let a := z.re / 2
+  have ha : 0 < a := half_pos hz
+  have haz : a < z.re := by dsimp [a]; linarith
+  let fre (u : ℝ) := (f u).re
+  let fim (u : ℝ) := (f u).im
+  have haRe : IntegrableOn (fun u ↦ Real.exp (-a * u) * ‖fre u‖) (Ioi 0) := by
+    refine (hI a ha).mono' (by unfold fre; fun_prop) (Eventually.of_forall fun u ↦ ?_)
+    rw [Real.norm_of_nonneg (mul_nonneg (Real.exp_nonneg _) (norm_nonneg _))]
+    exact mul_le_mul_of_nonneg_left (Complex.abs_re_le_norm (f u)) (Real.exp_nonneg _)
+  have haIm : IntegrableOn (fun u ↦ Real.exp (-a * u) * ‖fim u‖) (Ioi 0) := by
+    refine (hI a ha).mono' (by unfold fim; fun_prop) (Eventually.of_forall fun u ↦ ?_)
+    rw [Real.norm_of_nonneg (mul_nonneg (Real.exp_nonneg _) (norm_nonneg _))]
+    exact mul_le_mul_of_nonneg_left (Complex.abs_im_le_norm (f u)) (Real.exp_nonneg _)
+  have hRe := (UpperGaussianAbel.hasFPowerSeriesAt_laplace fre
+    (by unfold fre; fun_prop) haz haRe).analyticAt
+  have hIm := (UpperGaussianAbel.hasFPowerSeriesAt_laplace fim
+    (by unfold fim; fun_prop) haz haIm).analyticAt
+  let U := {w : ℂ | a < w.re}
+  have hEq : (fun w ↦ UpperGaussianAbel.laplace fre w +
+        Complex.I * UpperGaussianAbel.laplace fim w) =ᶠ[𝓝 z] exactPrefixLaplace f := by
+    filter_upwards [(isOpen_lt continuous_const Complex.continuous_re :
+      IsOpen U).mem_nhds haz] with w hw
+    have hwi (r : ℝ → ℝ) (hm : Measurable r)
+        (hri : IntegrableOn (fun u ↦ Real.exp (-a * u) * ‖r u‖) (Ioi 0)) :
+        IntegrableOn (fun u : ℝ ↦ Complex.exp (-w * (u : ℂ)) * (r u : ℂ)) (Ioi (0 : ℝ)) := by
+      refine hri.mono' (by fun_prop) (ae_restrict_of_forall_mem measurableSet_Ioi fun t ht ↦ ?_)
+      rw [norm_mul, Complex.norm_exp, Complex.norm_real, neg_mul, Complex.neg_re]
+      simp only [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
+      apply mul_le_mul_of_nonneg_right (Real.exp_le_exp.mpr _) (norm_nonneg _)
+      nlinarith [mul_le_mul_of_nonneg_right (le_of_lt hw) (le_of_lt ht)]
+    rw [exactPrefixLaplace, ← setIntegral_eq_integral_of_forall_compl_eq_zero (s := Ioi 0)]
+    swap
+    · intro u hu
+      rw [hf0 u (le_of_not_gt hu), zero_mul]
+    unfold UpperGaussianAbel.laplace
+    rw [← integral_const_mul, ← integral_add
+      (hwi fre (by unfold fre; fun_prop) haRe)
+      ((hwi fim (by unfold fim; fun_prop) haIm).const_mul _)]
+    apply integral_congr_ae
+    filter_upwards with u
+    have hfu : (fre u : ℂ) + Complex.I * (fim u : ℂ) = f u := by
+      simpa [fre, fim, mul_comm] using Complex.re_add_im (f u)
+    rw [← hfu]
+    ring
+  have hI : AnalyticAt ℂ (fun _ : ℂ ↦ Complex.I) z := analyticAt_const
+  exact (hRe.add (hI.mul hIm)).congr hEq
+
+private theorem rationalDelayedSeries_measurable (a : ℕ → ℂ) (b : ℝ → ℂ)
+    (hb : Measurable b) (hb0 : ∀ u < 0, b u = 0) :
+    Measurable (rationalDelayedSeries a b) := by
+  apply measurable_of_tendsto_metrizable' (f := fun (N : ℕ) (u : ℝ) ↦
+    ∑ n ∈ Finset.range N, LSeries.term a (1 / 2) n * b (u - Real.log n)) atTop
+  · intro N
+    fun_prop
+  · rw [tendsto_pi_nhds]
+    intro u
+    exact (summable_rationalDelayedSeries a b u hb0).hasSum.tendsto_sum_nat
+
+private noncomputable def firstCellRegularZeta (s : ℂ) : ℂ :=
+  ((s - 1) * (completedRiemannZeta₀ s - 1 / s) + 1) * (Gammaℝ s)⁻¹
+
+private theorem firstCellRegularZeta_eq {s : ℂ} (hs : s ≠ 0) (hs1 : s ≠ 1) :
+    firstCellRegularZeta s = (s - 1) * riemannZeta s := by
+  rw [firstCellRegularZeta, riemannZeta_def_of_ne_zero hs, completedRiemannZeta_eq,
+    show ((completedRiemannZeta₀ s - 1 / s - 1 / (1 - s)) / Gammaℝ s) =
+      (completedRiemannZeta₀ s - 1 / s - 1 / (1 - s)) * (Gammaℝ s)⁻¹ from div_eq_mul_inv _ _,
+    ← mul_assoc]
+  congr 1
+  field_simp [sub_ne_zero.mpr (Ne.symm hs1)]
+  ring
+
+private theorem analyticAt_firstCellRegularZeta {s : ℂ} (hs : s ≠ 0) :
+    AnalyticAt ℂ firstCellRegularZeta s := by
+  have hΓ := differentiable_Gammaℝ_inv.analyticAt (z := s)
+  have hΛ := differentiable_completedZeta₀.analyticAt (z := s)
+  have hI : AnalyticAt ℂ (fun s : ℂ ↦ (1 : ℂ) / s) s :=
+    analyticAt_const.div analyticAt_id hs
+  have hlin : AnalyticAt ℂ (fun s : ℂ ↦ s - 1) s := analyticAt_id.sub analyticAt_const
+  have hunit : AnalyticAt ℂ (fun _ : ℂ ↦ (1 : ℂ)) s := analyticAt_const
+  exact ((hlin.mul (hΛ.sub hI)).add hunit).mul hΓ
+
+/-- An all-ordinate subexponential bound for the smoothed rational Möbius
+sum excludes every strict-right zero at which the probe transform is nonzero.
+The integrability premise is absolute integrability after every positive
+exponential damping. -/
+theorem riemannZeta_ne_zero_of_rationalMobiusProbe_all_exponential_damping
+    (b : ℝ → ℂ) (hb : Measurable b) (hb0 : ∀ v ≤ 0, b v = 0)
+    (hB : ∀ a : ℝ, 0 < a →
+      IntegrableOn (fun v ↦ Real.exp (-a * v) * ‖b v‖) (Ioi 0))
+    (hM : ∀ a : ℝ, 0 < a →
+      IntegrableOn (fun v ↦ Real.exp (-a * v) * ‖rationalMobiusProbe b v‖) (Ioi 0))
+    (z : ℂ) (hz : 0 < z.re) (hzp : (1 / 2 + z : ℂ) ≠ 1) (hprobe : exactPrefixLaplace b z ≠ 0) :
+    riemannZeta (1 / 2 + z) ≠ 0 := by
+  let M := rationalMobiusProbe b
+  let U : Set ℂ := {w | 0 < w.re}
+  let shift (w : ℂ) : ℂ := 1 / 2 + w
+  have hb' (v : ℝ) (hv : v < 0) := hb0 v hv.le
+  have hM0 (u : ℝ) (hu : u ≤ 0) : M u = 0 := by
+    unfold M rationalMobiusProbe rationalDelayedSeries
+    have h (n : ℕ) := hb0 (u - Real.log (n : ℝ))
+      (sub_nonpos.mpr (hu.trans (rationalDelay_log_nonneg n)))
+    simp [h]
+  have hM_an : AnalyticOnNhd ℂ (exactPrefixLaplace M) U :=
+    analyticOnNhd_exactPrefixLaplace_of_all_exponential_damping _
+      (rationalDelayedSeries_measurable _ b hb hb') hM0 hM
+  have hB_an : AnalyticOnNhd ℂ (exactPrefixLaplace b) U :=
+    analyticOnNhd_exactPrefixLaplace_of_all_exponential_damping _ hb hb0 hB
+  have hRe (w : ℂ) : (shift w).re = 1 / 2 + w.re := by
+    simp [shift, Complex.add_re]
+  have hZ_an : AnalyticOnNhd ℂ (fun w ↦ firstCellRegularZeta (shift w)) U := by
+    intro w hw
+    have hw0 : shift w ≠ 0 := fun h ↦ by
+      have hh := hRe w
+      rw [h, Complex.zero_re] at hh
+      change 0 < w.re at hw
+      linarith
+    exact (analyticAt_firstCellRegularZeta hw0).comp (by unfold shift; fun_prop)
+  have hlin : AnalyticOnNhd ℂ (fun w ↦ shift w - 1) U :=
+    fun _ _ ↦ by unfold shift; fun_prop
+  have hU : IsPreconnected U := by
+    exact ((convex_halfSpace_re_gt (0 : ℝ))).isPreconnected
+  have hRight {w : ℂ} (hw : 1 / 2 < w.re) :
+      exactPrefixLaplace M w * firstCellRegularZeta (shift w) =
+        exactPrefixLaplace b w * (shift w - 1) := by
+    have hs : 1 < (shift w).re := by rw [hRe]; linarith
+    have hs0 : shift w ≠ 0 := fun h ↦ by norm_num [h] at hs
+    have hs1 : shift w ≠ 1 := fun h ↦ by norm_num [h] at hs
+    have hBI : Integrable (fun u ↦ b u * Complex.exp (-w * (u : ℂ))) := by
+      have hi : IntegrableOn (fun u ↦ b u * Complex.exp (-w * (u : ℂ))) (Ioi 0) := by
+        refine (hB w.re (by linarith)).mono' (by fun_prop) (Eventually.of_forall fun u ↦ ?_)
+        rw [norm_mul, Complex.norm_exp, neg_mul, Complex.neg_re]
+        simp only [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
+        rw [neg_mul, mul_comm ‖b u‖]
+      have hind := (integrable_indicator_iff measurableSet_Ioi).mpr hi
+      have heq : (Ioi (0 : ℝ)).indicator (fun u ↦ b u * Complex.exp (-w * (u : ℂ))) =
+          (fun u ↦ b u * Complex.exp (-w * (u : ℂ))) := by
+        funext u
+        by_cases hu : u ∈ Ioi (0 : ℝ)
+        · exact indicator_of_mem hu _
+        · rw [indicator_of_notMem hu, hb0 u (le_of_not_gt hu), zero_mul]
+      rwa [heq] at hind
+    have hζ : riemannZeta (shift w) ≠ 0 := fun h ↦ by
+      have hh := LSeries_moebius_mul_riemannZeta_firstCell hs
+      rw [h, mul_zero] at hh
+      exact zero_ne_one hh
+    change exactPrefixLaplace (rationalMobiusProbe b) w * firstCellRegularZeta (shift w) = _
+    rw [exactPrefixLaplace_rationalMobiusProbe b w hw hb' hBI,
+      firstCellRegularZeta_eq hs0 hs1]
+    change exactPrefixLaplace b w / riemannZeta (shift w) *
+      ((shift w - 1) * riemannZeta (shift w)) = _
+    field_simp
+  have hNear : ∀ᶠ w : ℂ in 𝓝 (1 : ℂ), 1 / 2 < w.re :=
+    (isOpen_lt continuous_const Complex.continuous_re).mem_nhds (by norm_num)
+  have hEq := (hM_an.mul hZ_an).eqOn_of_preconnected_of_eventuallyEq (hB_an.mul hlin)
+    hU (z₀ := 1) (by norm_num [U]) (hNear.mono (fun _ hw ↦ hRight hw))
+  intro hzero
+  have hs0 : shift z ≠ 0 := fun h ↦ by
+    have hh := hRe z
+    rw [h, Complex.zero_re] at hh
+    linarith
+  have h := hEq (show z ∈ U from hz)
+  change exactPrefixLaplace M z * firstCellRegularZeta (shift z) =
+    exactPrefixLaplace b z * (shift z - 1) at h
+  rw [firstCellRegularZeta_eq hs0 hzp, show riemannZeta (shift z) = 0 from hzero,
+    mul_zero, mul_zero] at h
+  exact (mul_ne_zero hprobe (sub_ne_zero.mpr hzp)) h.symm
+
+
+/-- A subexponential bound for the actual smoothed Möbius sum suffices to
+exclude a strict-right zeta zero that the probe detects. -/
+theorem riemannZeta_ne_zero_of_rationalMobiusProbe_subexponential
+    (b : ℝ → ℂ) (hb : Continuous b) (hb0 : ∀ v ≤ 0, b v = 0)
+    (hBc : HasCompactSupport b)
+    (hM : ∀ ε : ℝ, 0 < ε → ∃ C ≥ (0 : ℝ), ∀ v > 0,
+      ‖rationalMobiusProbe b v‖ ≤ C * Real.exp (ε * v))
+    (z : ℂ) (hz : 0 < z.re) (hzp : (1 / 2 + z : ℂ) ≠ 1) (hprobe : exactPrefixLaplace b z ≠ 0) :
+    riemannZeta (1 / 2 + z) ≠ 0 := by
+  apply riemannZeta_ne_zero_of_rationalMobiusProbe_all_exponential_damping b hb.measurable hb0 _ _
+    z hz hzp hprobe
+  · intro a _
+    have hc : HasCompactSupport (fun u ↦ Real.exp (-a * u) * ‖b u‖) := by
+      apply HasCompactSupport.mul_left
+      exact hBc.norm
+    have hc' : Continuous (fun u ↦ Real.exp (-a * u) * ‖b u‖) := by fun_prop
+    exact (hc'.integrable_of_hasCompactSupport hc).integrableOn
+  · intro a ha
+    obtain ⟨C, hC, h⟩ := hM (a / 2) (half_pos ha)
+    refine ((integrableOn_exp_mul_Ioi (by linarith : -(a / 2) < 0) 0).const_mul C).mono' ?_ ?_
+    · have hm : Measurable (rationalMobiusProbe b) :=
+        rationalDelayedSeries_measurable _ b hb.measurable (fun u hu ↦ hb0 u hu.le)
+      fun_prop
+    · refine ae_restrict_of_forall_mem measurableSet_Ioi fun u hu ↦ ?_
+      rw [Real.norm_of_nonneg (mul_nonneg (Real.exp_nonneg _) (norm_nonneg _))]
+      calc
+        _ ≤ Real.exp (-a * u) * (C * Real.exp ((a / 2) * u)) :=
+          mul_le_mul_of_nonneg_left (h u hu) (Real.exp_nonneg _)
+        _ = C * Real.exp (-(a / 2) * u) := by
+          rw [mul_left_comm, ← Real.exp_add]
+          ring_nf
+
+/-- The causal affine ramp used to construct the compact triangular probe. -/
+noncomputable def firstCellLinearRamp (u : ℝ) : ℂ :=
+  if 0 < u then 1 - (u : ℂ) / 2 else 0
+
+/-- The derivative of a triangular box probe minus one-half times that probe.
+The endpoint values are chosen to make it identically zero on the nonpositive ray. -/
+noncomputable def rationalTriangularPoleKilledProbe (d u : ℝ) : ℂ :=
+  firstCellLinearRamp u - 2 * firstCellLinearRamp (u - d) +
+    firstCellLinearRamp (u - 2 * d)
+
+theorem rationalTriangularPoleKilledProbe_eq_zero_of_nonpos {d u : ℝ}
+    (hd : 0 < d) (hu : u ≤ 0) : rationalTriangularPoleKilledProbe d u = 0 := by
+  simp [rationalTriangularPoleKilledProbe, firstCellLinearRamp, not_lt_of_ge hu,
+    (by linarith : ¬ 0 < u - d), (by linarith : ¬ 0 < u - 2 * d)]
+
+theorem rationalTriangularPoleKilledProbe_eq_zero_of_gt {d u : ℝ}
+    (hd : 0 < d) (hu : 2 * d < u) : rationalTriangularPoleKilledProbe d u = 0 := by
+  simp only [rationalTriangularPoleKilledProbe, firstCellLinearRamp,
+    ite_eq_left (by linarith : 0 < u), ite_eq_left (by linarith : 0 < u - d),
+    ite_eq_left (by linarith : 0 < u - 2 * d), Complex.ofReal_sub, Complex.ofReal_mul]
+  norm_num
+  ring
+
+theorem rationalTriangularPoleKilledProbe_measurable (d : ℝ) :
+    Measurable (rationalTriangularPoleKilledProbe d) := by
+  have he : firstCellLinearRamp =
+      (Ioi (0 : ℝ)).indicator (fun u : ℝ ↦ 1 - (u : ℂ) / 2) := by
+    funext u
+    by_cases hu : 0 < u
+    · rw [indicator_of_mem (show u ∈ Ioi (0 : ℝ) from hu)]
+      simp [firstCellLinearRamp, hu]
+    · rw [indicator_of_notMem (show u ∉ Ioi (0 : ℝ) from hu)]
+      simp [firstCellLinearRamp, hu]
+  have hm : Measurable firstCellLinearRamp := by
+    rw [he]
+    exact (by fun_prop : Measurable (fun u : ℝ ↦ 1 - (u : ℂ) / 2)).indicator measurableSet_Ioi
+  unfold rationalTriangularPoleKilledProbe
+  fun_prop
+
+private theorem firstCellLinearRamp_mul_exp_integrable {z : ℂ} (hz : 0 < z.re) :
+    Integrable (fun u : ℝ ↦ firstCellLinearRamp u * Complex.exp (-z * (u : ℂ))) := by
+  have h0 := integrableOn_cexp_neg_mul_pow_Ioi hz 0
+  have h1 := (integrableOn_cexp_neg_mul_pow_Ioi hz 1).const_mul (1 / 2 : ℂ)
+  have hi := h0.sub h1
+  have hind := (integrable_indicator_iff measurableSet_Ioi).mpr hi
+  refine hind.congr (Eventually.of_forall fun u ↦ ?_)
+  by_cases hu : 0 < u
+  · rw [indicator_of_mem (show u ∈ Ioi (0 : ℝ) from hu)]
+    simp [firstCellLinearRamp, hu, neg_mul]
+    ring
+  · rw [indicator_of_notMem (show u ∉ Ioi (0 : ℝ) from hu)]
+    simp [firstCellLinearRamp, hu]
+
+private theorem exactPrefixLaplace_firstCellLinearRamp {z : ℂ} (hz : 0 < z.re) :
+    exactPrefixLaplace firstCellLinearRamp z = 1 / z - (1 / 2) / z ^ 2 := by
+  unfold exactPrefixLaplace
+  rw [← setIntegral_eq_integral_of_forall_compl_eq_zero (s := Ioi (0 : ℝ))]
+  swap
+  · intro u hu
+    simp [firstCellLinearRamp, show ¬ 0 < u from hu]
+  have h0 := integrableOn_cexp_neg_mul_pow_Ioi hz 0
+  have h1 := (integrableOn_cexp_neg_mul_pow_Ioi hz 1).const_mul (1 / 2 : ℂ)
+  calc
+    _ = ∫ u in Ioi (0 : ℝ), Complex.exp (-(z * (u : ℂ))) * (u : ℂ) ^ (0 : ℕ) -
+        (1 / 2 : ℂ) * (Complex.exp (-(z * (u : ℂ))) * (u : ℂ) ^ (1 : ℕ)) := by
+      apply setIntegral_congr_fun measurableSet_Ioi
+      intro u hu
+      simp [firstCellLinearRamp, (show 0 < u from hu), neg_mul]
+      ring
+    _ = _ := by
+      rw [integral_sub h0 h1, integral_const_mul, integral_cexp_neg_mul_pow_Ioi hz,
+        integral_cexp_neg_mul_pow_Ioi hz]
+      norm_num [div_eq_mul_inv]
+
+private theorem rationalTriangularPoleKilledProbe_integrable {d : ℝ} {z : ℂ}
+    (hz : 0 < z.re) :
+    Integrable (fun u : ℝ ↦ rationalTriangularPoleKilledProbe d u *
+      Complex.exp (-z * (u : ℂ))) := by
+  unfold rationalTriangularPoleKilledProbe
+  simp_rw [add_mul, sub_mul]
+  exact ((firstCellLinearRamp_mul_exp_integrable hz).sub
+    (integrable_laplace_translate (firstCellLinearRamp_mul_exp_integrable hz) d 2)).add
+      (by simpa using
+        integrable_laplace_translate (firstCellLinearRamp_mul_exp_integrable hz) (2 * d) 1)
+
+theorem exactPrefixLaplace_rationalTriangularPoleKilledProbe {d : ℝ} {z : ℂ}
+    (hz : 0 < z.re) :
+    exactPrefixLaplace (rationalTriangularPoleKilledProbe d) z =
+      (z - 1 / 2) * (1 - Complex.exp (-z * (d : ℂ))) ^ 2 / z ^ 2 := by
+  have hZ : z ≠ 0 := fun h ↦ by norm_num [h] at hz
+  have h0 := firstCellLinearRamp_mul_exp_integrable hz
+  have h1 := integrable_laplace_translate h0 d 2
+  have h2 : Integrable (fun u : ℝ ↦ firstCellLinearRamp (u - 2 * d) *
+      Complex.exp (-z * (u : ℂ))) := by
+    simpa using integrable_laplace_translate h0 (2 * d) 1
+  have h2eq := laplace_translate (K := firstCellLinearRamp) (2 * d) z 1
+  simp only [one_mul] at h2eq
+  unfold exactPrefixLaplace rationalTriangularPoleKilledProbe
+  simp_rw [add_mul, sub_mul]
+  have h01 : Integrable (fun u : ℝ ↦ firstCellLinearRamp u * Complex.exp (-z * (u : ℂ)) -
+      2 * firstCellLinearRamp (u - d) * Complex.exp (-z * (u : ℂ))) := h0.sub h1
+  rw [integral_add h01 h2, integral_sub h0 h1,
+    show (∫ u : ℝ, firstCellLinearRamp u * Complex.exp (-z * (u : ℂ))) =
+      exactPrefixLaplace firstCellLinearRamp z from rfl,
+    laplace_translate, h2eq]
+  rw [exactPrefixLaplace_firstCellLinearRamp hz]
+  rw [show -z * ((2 * d : ℝ) : ℂ) = -z * (d : ℂ) + -z * (d : ℂ) by push_cast; ring,
+    Complex.exp_add]
+  field_simp [hZ]
+  ring
+
+private theorem exactPrefixLaplace_rationalTriangularPoleKilledProbe_ne_zero {d : ℝ}
+    (hd : 0 < d) {z : ℂ} (hz : 0 < z.re) (hzp : (1 / 2 + z : ℂ) ≠ 1) :
+    exactPrefixLaplace (rationalTriangularPoleKilledProbe d) z ≠ 0 := by
+  rw [exactPrefixLaplace_rationalTriangularPoleKilledProbe hz]
+  apply div_ne_zero
+  · apply mul_ne_zero
+    · exact sub_ne_zero.mpr (fun h ↦ hzp (by rw [h]; norm_num))
+    · apply pow_ne_zero
+      apply sub_ne_zero.mpr
+      intro hn
+      have hh := congrArg norm hn
+      rw [norm_one, Complex.norm_exp] at hh
+      have hre : (-z * (d : ℂ)).re < 0 := by
+        simp [Complex.mul_re, Complex.neg_re, mul_pos hz hd]
+      exact (Real.exp_lt_one_iff.mpr hre).ne hh.symm
+  · exact pow_ne_zero _ (fun h ↦ by norm_num [h] at hz)
+
+private theorem integrableOn_damped_norm_rationalTriangularPoleKilledProbe (d : ℝ) {a : ℝ}
+    (ha : 0 < a) :
+    IntegrableOn (fun u ↦ Real.exp (-a * u) * ‖rationalTriangularPoleKilledProbe d u‖) (Ioi 0) := by
+  have h := (rationalTriangularPoleKilledProbe_integrable (d := d) (z := (a : ℂ))
+    (by simpa using ha)).norm
+  convert h.integrableOn using 1
+  funext u
+  rw [norm_mul, Complex.norm_exp, Complex.mul_re, Complex.neg_re]
+  norm_num
+  ring_nf
+
+/-- The explicit triangular pole-killed profile detects every non-pole zeta
+zero strictly to the right of the critical line. Only the smoothed arithmetic
+Möbius sum needs a subexponential bound. -/
+theorem riemannZeta_ne_zero_of_rationalTriangularPoleKilledProbe_all_exponential_damping
+    {d : ℝ} (hd : 0 < d)
+    (hM : ∀ a : ℝ, 0 < a → IntegrableOn (fun v ↦ Real.exp (-a * v) *
+      ‖rationalMobiusProbe (rationalTriangularPoleKilledProbe d) v‖) (Ioi 0))
+    (z : ℂ) (hz : 0 < z.re) (hzp : (1 / 2 + z : ℂ) ≠ 1) :
+    riemannZeta (1 / 2 + z) ≠ 0 := by
+  exact riemannZeta_ne_zero_of_rationalMobiusProbe_all_exponential_damping
+    (rationalTriangularPoleKilledProbe d) (rationalTriangularPoleKilledProbe_measurable d)
+    (fun _ hu ↦ rationalTriangularPoleKilledProbe_eq_zero_of_nonpos hd hu)
+    (fun _ ha ↦ integrableOn_damped_norm_rationalTriangularPoleKilledProbe d ha) hM
+    z hz hzp (exactPrefixLaplace_rationalTriangularPoleKilledProbe_ne_zero hd hz hzp)
+
+/-- The clipped affine cutoff at one logarithmic observation time. -/
+noncomputable def rationalClippedRamp (T x : ℝ) : ℝ := max 0 (min 1 (T - x))
+
+/-- The hard-ramp trial is finite with an explicit logarithmic cutoff. -/
+theorem rationalFirstCellResidual_clippedRamp_eq_finiteTrial
+    (b : ℝ → ℂ) (hb : ∀ u < 0, b u = 0) (T v : ℝ) :
+    rationalFirstCellResidual b (rationalClippedRamp T) v =
+      exactPrefixKernelResidual (rationalZetaCompanion b) b (fun n : ℕ ↦ Real.log n)
+        (Finset.range (⌊Real.exp T⌋₊ + 1))
+        (fun n ↦ LSeries.term (fun m ↦ (ArithmeticFunction.moebius m : ℂ)) (1 / 2) n *
+          (rationalClippedRamp T (Real.log n) : ℂ)) v := by
+  apply rationalFirstCellResidual_eq_exactPrefixKernelResidual b hb
+  intro n hn hn0
+  have hN : ⌊Real.exp T⌋₊ < n := by simpa [Finset.mem_range] using hn
+  have hx : T < Real.log (n : ℝ) :=
+    (Real.lt_log_iff_exp_lt (by exact_mod_cast Nat.pos_of_ne_zero hn0)).mpr (Nat.lt_of_floor_lt hN)
+  rw [rationalClippedRamp, min_eq_right (by linarith), max_eq_left (by linarith)]
+
+
+/-- The explicit probe criterion puts every zero in the open rational
+critical strip on its central line. -/
+theorem riemannZeta_re_eq_half_of_rationalTriangularPoleKilledProbe_all_exponential_damping
+    {d : ℝ} (hd : 0 < d)
+    (hM : ∀ a : ℝ, 0 < a → IntegrableOn (fun v ↦ Real.exp (-a * v) *
+      ‖rationalMobiusProbe (rationalTriangularPoleKilledProbe d) v‖) (Ioi 0))
+    {s : ℂ} (hs0 : 0 < s.re) (hs1 : s.re < 1) (hzero : riemannZeta s = 0) :
+    s.re = 1 / 2 := by
+  have hRight (x : ℂ) (hx : (1 / 2 : ℝ) < x.re) (hxp : x ≠ 1) :
+      riemannZeta x ≠ 0 := by
+    have hshift : (1 / 2 : ℂ) + (x - 1 / 2) = x := by ring
+    have hpos : 0 < (x - (1 / 2 : ℂ)).re := by
+      rw [Complex.sub_re, show (1 / 2 : ℂ).re = (1 / 2 : ℝ) by norm_num [Complex.div_re]]
+      exact sub_pos.mpr hx
+    have hx' : (1 / 2 : ℂ) + (x - 1 / 2) ≠ 1 := by rwa [hshift]
+    have hnot := riemannZeta_ne_zero_of_rationalTriangularPoleKilledProbe_all_exponential_damping
+      hd hM (x - 1 / 2) hpos hx'
+    simpa only [hshift] using hnot
+  rcases lt_trichotomy s.re (1 / 2 : ℝ) with hleft | heq | hright
+  · have hsneg (n : ℕ) : s ≠ -(n : ℂ) := by
+      intro hh
+      rw [hh, Complex.neg_re, Complex.natCast_re] at hs0
+      linarith [show 0 ≤ (n : ℝ) from by positivity]
+    have hsp : s ≠ 1 := fun heq ↦ by norm_num [heq] at hs1
+    have hmirror := riemannZeta_one_sub hsneg hsp
+    rw [hzero, mul_zero] at hmirror
+    have hr : (1 / 2 : ℝ) < (1 - s).re := by simp only [Complex.sub_re, Complex.one_re]; linarith
+    have hmp : (1 : ℂ) - s ≠ 1 := by
+      intro hh
+      have hh' := congrArg Complex.re hh
+      simp only [Complex.sub_re, Complex.one_re] at hh'
+      linarith
+    exact False.elim (hRight (1 - s) hr hmp hmirror)
+  · exact heq
+  · obtain hsp : s ≠ 1 := fun heq ↦ by norm_num [heq] at hs1
+    exact False.elim (hRight s hright hsp hzero)
+
+
+/-- The actual hard ramp reaches a half-unit farther than the moving-box
+prefix. Recenter the error formula and cancel the common constant error. -/
+theorem rationalFirstCellResidual_hardRamp_sub_eq_mobius
+    (b : ℝ → ℂ) {D T S v : ℝ}
+    (hb₀ : ∀ u < 0, b u = 0) (hbD : ∀ u > D, b u = 0)
+    (hvTlo : T + D - 1 ≤ v) (hvThi : v ≤ T)
+    (hvSlo : S + D - 1 ≤ v) (hvShi : v ≤ S)
+    (hvT : v - T < Real.log 2 - 1) (hvS : v - S < Real.log 2 - 1) :
+    rationalFirstCellResidual b (rationalClippedRamp S) v -
+      rationalFirstCellResidual b (rationalClippedRamp T) v =
+        ((S - T : ℝ) : ℂ) * rationalMobiusProbe b v := by
+  have hOne (t x : ℝ) (hx : x ≤ t + 1 / 2 - 3 / 2) :
+      rationalClippedRamp t x = 1 := by
+    rw [rationalClippedRamp, min_eq_left (by linarith), max_eq_right (by norm_num)]
+  have hErr {t : ℝ} (hlo : t + D - 1 ≤ v) (hhi : v ≤ t) :
+      (fun u ↦ ((rationalClippedRamp t (v - u) - (t + 1 / 2 - (v - u)) : ℝ) : ℂ) *
+        b u) = fun u ↦ (-1 / 2 : ℂ) * b u := by
+    funext u
+    by_cases hu₀ : u < 0
+    · rw [hb₀ u hu₀, mul_zero, mul_zero]
+    by_cases huD : D < u
+    · rw [hbD u huD, mul_zero, mul_zero]
+    rw [rationalClippedRamp, min_eq_right (by linarith), max_eq_right (by linarith)]
+    congr 1
+    push_cast
+    ring
+  rw [rationalFirstCellResidual_sub_eq_mobius_add_errors b _ _
+    (T := T + 1 / 2) (S := S + 1 / 2)
+    hb₀ (hOne T) (hOne S) (by linarith) (by linarith),
+    hErr hvSlo hvShi, hErr hvTlo hvThi, sub_self, add_zero]
+  congr 2
+  ring
+
+private theorem hardCell_grid_cover {d : ℝ} (hd : 0 < d) :
+    (⋃ n : ℕ, Ioc ((n : ℝ) * d) ((n + 1 : ℝ) * d)) = Ioi (0 : ℝ) := by
+  ext u
+  constructor
+  · intro hu
+    obtain ⟨n, hn⟩ := mem_iUnion.mp hu
+    exact (mul_nonneg (Nat.cast_nonneg n) hd.le).trans_lt hn.1
+  · intro hu
+    have hq : 0 < u / d := div_pos hu hd
+    let N : ℕ := ⌈u / d⌉₊
+    have hn0 : 0 < N := Nat.ceil_pos.mpr hq
+    have hnU : u / d ≤ (N : ℝ) := Nat.le_ceil _
+    have hnL : (N : ℝ) < u / d + 1 := Nat.ceil_lt_add_one hq.le
+    have hN : ((N - 1 : ℕ) : ℝ) + 1 = (N : ℝ) := by
+      exact_mod_cast Nat.sub_add_cancel (by omega : 1 ≤ N)
+    refine mem_iUnion.mpr ⟨N - 1, ?_⟩
+    exact ⟨(lt_div_iff₀ hd).mp (by linarith), (div_le_iff₀ hd).mp (by linarith)⟩
+
+private theorem hardCell_integral_consecutive_grid
+    (f : ℝ → ℝ) {d a C : ℝ} (hd : 0 < d) (ha : 0 < a)
+    (h : ∀ n : ℕ, IntegrableOn f (Ioc ((n : ℝ) * d) ((n + 1 : ℝ) * d)) ∧
+      (∫ u in Ioc ((n : ℝ) * d) ((n + 1 : ℝ) * d), ‖f u‖) ≤
+        C * (Real.exp (-a * d)) ^ n) :
+    IntegrableOn f (Ioi 0) := by
+  rw [← hardCell_grid_cover hd]
+  apply integrableOn_iUnion_of_summable_integral_norm (fun n ↦ (h n).1)
+  apply Summable.of_nonneg_of_le (fun _ ↦ integral_nonneg (fun _ ↦ norm_nonneg _))
+    (fun n ↦ (h n).2)
+  exact (summable_geometric_of_lt_one (Real.exp_nonneg _)
+    (Real.exp_lt_one_iff.mpr (by nlinarith))).mul_left C
+
+/-- Square-integrable first-window observations along a fixed-spacing cutoff
+grid control the damped absolute Möbius sum. Neighboring windows must overlap
+by at least one grid spacing. -/
+theorem rationalMobiusProbe_all_exponential_damping_of_hardWindow_grid
+    (b : ℝ → ℂ) (hb : Measurable b) (hb₀ : ∀ u < 0, b u = 0)
+    {D l r d : ℝ} (hbD : ∀ u > D, b u = 0)
+    (hl : D - 1 ≤ l) (hr : r < Real.log 2 - 1) (hr₀ : r ≤ 0)
+    (hd : 0 < d) (hwidth : 2 * d ≤ r - l)
+    (hE : ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ n : ℕ,
+      let T := (n : ℝ) * d - l - d
+      let R := fun u ↦ ‖rationalFirstCellResidual b (rationalClippedRamp T) u‖ ^ 2
+      IntegrableOn R (Ioc (T + l) (T + r)) ∧
+        (∫ u in Ioc (T + l) (T + r), R u) ≤ C * Real.exp (ε * (n : ℝ) * d)) :
+    ∀ a > (0 : ℝ), IntegrableOn
+      (fun u ↦ Real.exp (-a * u) * ‖rationalMobiusProbe b u‖) (Ioi 0) := by
+  intro a ha
+  obtain ⟨C, hC, hC'⟩ := hE (a / 2) (half_pos ha)
+  let f (u : ℝ) := Real.exp (-a * u) * ‖rationalMobiusProbe b u‖
+  have hf : Measurable f := by
+    have hm : Measurable (rationalMobiusProbe b) := rationalDelayedSeries_measurable _ b hb hb₀
+    unfold f
+    fun_prop
+  have f₀ (u : ℝ) : 0 ≤ f u := mul_nonneg (Real.exp_nonneg _) (norm_nonneg _)
+  let K := (2 * d + C * (1 + Real.exp (a / 2 * d))) / d
+  apply hardCell_integral_consecutive_grid f hd (half_pos ha)
+  intro n
+  let T := (n : ℝ) * d - l - d
+  let S := (n : ℝ) * d - l
+  let I := Ioc ((n : ℝ) * d) ((n + 1 : ℝ) * d)
+  let F := rationalFirstCellResidual b (rationalClippedRamp T)
+  let G := rationalFirstCellResidual b (rationalClippedRamp S)
+  let R (u : ℝ) := ‖F u‖ ^ 2
+  let R' (u : ℝ) := ‖G u‖ ^ 2
+  have hs (u : ℝ) (hu : u ∈ I) : u ∈ Ioc (S + l) (S + r) := by
+    have hu₀ := hu.1
+    have hu₁ := hu.2
+    exact ⟨by dsimp [S]; linarith, by dsimp [S]; linarith⟩
+  have ht (u : ℝ) (hu : u ∈ I) : u ∈ Ioc (T + l) (T + r) := by
+    have hu₀ := hu.1
+    have hu₁ := hu.2
+    exact ⟨by dsimp [T]; linarith, by dsimp [T]; linarith⟩
+  have hT : IntegrableOn R (Ioc (T + l) (T + r)) ∧
+      (∫ u in Ioc (T + l) (T + r), R u) ≤ C * Real.exp (a / 2 * (n : ℝ) * d) :=
+    hC' n
+  have hS : IntegrableOn R' (Ioc (S + l) (S + r)) ∧
+      (∫ u in Ioc (S + l) (S + r), R' u) ≤ C * Real.exp (a / 2 * (n + 1 : ℝ) * d) := by
+    have h := hC' (n + 1)
+    dsimp only at h
+    have hSdef : ((n + 1 : ℕ) : ℝ) * d - l - d = S := by
+      push_cast
+      dsimp [S]
+      ring
+    rw [hSdef, Nat.cast_add, Nat.cast_one] at h
+    exact h
+  have hR := hT.1.mono_set (fun u hu ↦ ht u hu)
+  have hR' := hS.1.mono_set (fun u hu ↦ hs u hu)
+  have h2 : IntegrableOn (fun _ : ℝ ↦ (2 : ℝ)) I :=
+    integrableOn_const (by dsimp [I]; rw [Real.volume_Ioc]; exact ENNReal.ofReal_lt_top.ne)
+  have hMeas : MeasurableSet I := measurableSet_Ioc
+  let L := Real.exp (-a * (n : ℝ) * d) / d
+  let g (u : ℝ) := L * ((2 + R u) + R' u)
+  have hg : IntegrableOn g I := ((h2.add hR).add hR').const_mul L
+  have hle (u : ℝ) (hu : u ∈ I) : f u ≤ g u := by
+    have huT := ht u hu
+    have huS := hs u hu
+    have hEq := rationalFirstCellResidual_hardRamp_sub_eq_mobius b hb₀ hbD
+      (show T + D - 1 ≤ u by linarith [huT.1])
+      (show u ≤ T by linarith [huT.2])
+      (show S + D - 1 ≤ u by linarith [huS.1])
+      (show u ≤ S by linarith [huS.2])
+      (show u - T < Real.log 2 - 1 by linarith [huT.2])
+      (show u - S < Real.log 2 - 1 by linarith [huS.2])
+    have hNorm := norm_sub_le (G u) (F u)
+    change ‖rationalFirstCellResidual b (rationalClippedRamp S) u -
+      rationalFirstCellResidual b (rationalClippedRamp T) u‖ ≤ ‖G u‖ + ‖F u‖ at hNorm
+    rw [hEq, norm_mul, Complex.norm_real, Real.norm_eq_abs,
+      show S - T = d by dsimp [S, T]; ring, abs_of_pos hd] at hNorm
+    have hm : ‖rationalMobiusProbe b u‖ ≤ ((2 + R u) + R' u) / d := by
+      apply (le_div_iff₀ hd).mpr
+      dsimp [R, R']
+      nlinarith [sq_nonneg (‖F u‖ - 1), sq_nonneg (‖G u‖ - 1)]
+    have hexp : Real.exp (-a * u) ≤ Real.exp (-a * (n : ℝ) * d) := by
+      apply Real.exp_le_exp.mpr
+      have hu₀ := hu.1
+      nlinarith [mul_le_mul_of_nonneg_left hu₀.le ha.le]
+    dsimp [f, g, L]
+    calc
+      _ ≤ Real.exp (-a * (n : ℝ) * d) * (((2 + R u) + R' u) / d) :=
+        mul_le_mul hexp hm (norm_nonneg _) (Real.exp_nonneg _)
+      _ = _ := by ring
+  have hi : IntegrableOn f I := hg.mono' hf.aestronglyMeasurable
+    (ae_restrict_of_forall_mem hMeas fun u hu ↦ by
+      rw [Real.norm_of_nonneg (f₀ u)]
+      exact hle u hu)
+  refine ⟨hi, ?_⟩
+  have hRI : (∫ u in I, R u) ≤ C * Real.exp (a / 2 * (n : ℝ) * d) :=
+    (setIntegral_mono_set hT.1 (Eventually.of_forall fun u ↦ sq_nonneg ‖F u‖)
+      (Eventually.of_forall fun u hu ↦ ht u hu)).trans hT.2
+  have hRI' : (∫ u in I, R' u) ≤ C * Real.exp (a / 2 * (n + 1 : ℝ) * d) :=
+    (setIntegral_mono_set hS.1 (Eventually.of_forall fun u ↦ sq_nonneg ‖G u‖)
+      (Eventually.of_forall fun u hu ↦ hs u hu)).trans hS.2
+  have hI2 : (∫ _ : ℝ in I, (2 : ℝ)) = 2 * d := by
+    rw [setIntegral_const, smul_eq_mul]
+    dsimp [I]
+    rw [Real.volume_real_Ioc_of_le (by linarith)]
+    ring
+  have hgI : (∫ u in I, g u) ≤ K * (Real.exp (-(a / 2) * d)) ^ n := by
+    have hsum : (∫ u in I, (2 + R u) + R' u) =
+        ((∫ _ : ℝ in I, (2 : ℝ)) + (∫ u in I, R u)) + (∫ u in I, R' u) := by
+      calc
+        _ = (∫ u in I, 2 + R u) + (∫ u in I, R' u) := integral_add (h2.add hR) hR'
+        _ = _ := congrArg (fun x ↦ x + (∫ u in I, R' u)) (integral_add h2 hR)
+    unfold g
+    rw [integral_const_mul, hsum, hI2]
+    have hL : 0 ≤ L := div_nonneg (Real.exp_nonneg _) hd.le
+    calc
+      _ ≤ L * ((2 * d + C * Real.exp (a / 2 * (n : ℝ) * d)) +
+          C * Real.exp (a / 2 * (n + 1 : ℝ) * d)) :=
+        mul_le_mul_of_nonneg_left (by linarith) hL
+      _ ≤ L * ((2 * d + C * (1 + Real.exp (a / 2 * d))) *
+          Real.exp (a / 2 * (n : ℝ) * d)) := by
+        apply mul_le_mul_of_nonneg_left _ hL
+        rw [show a / 2 * (n + 1 : ℝ) * d = a / 2 * (n : ℝ) * d + a / 2 * d by ring,
+          Real.exp_add]
+        have hone : 1 ≤ Real.exp (a / 2 * (n : ℝ) * d) :=
+          Real.one_le_exp_iff.mpr (by positivity)
+        nlinarith [mul_le_mul_of_nonneg_left hone (show 0 ≤ 2 * d by positivity)]
+      _ = _ := by
+        dsimp [L, K]
+        rw [show Real.exp (-a * (n : ℝ) * d) / d *
+            ((2 * d + C * (1 + Real.exp (a / 2 * d))) *
+              Real.exp (a / 2 * (n : ℝ) * d)) =
+            (2 * d + C * (1 + Real.exp (a / 2 * d))) / d *
+            (Real.exp (-a * (n : ℝ) * d) * Real.exp (a / 2 * (n : ℝ) * d)) by ring,
+          ← Real.exp_add, ← Real.exp_nat_mul]
+        congr 2
+        ring
+  change (∫ u in I, ‖f u‖) ≤ _
+  calc
+    _ = ∫ u in I, f u := by simp_rw [Real.norm_of_nonneg (f₀ _)]
+    _ ≤ ∫ u in I, g u := setIntegral_mono_on hi hg hMeas hle
+    _ ≤ _ := hgI
+
+/-- A grid of overlapping observations of a single explicit compact probe
+suffices for the rational central-line conclusion. -/
+theorem riemannZeta_re_eq_half_of_rationalTriangularPoleKilledProbe_hardWindow_grid
+    {h l r d : ℝ} (hh : 0 < h)
+    (hl : 2 * h - 1 ≤ l) (hr : r < Real.log 2 - 1)
+    (hd : 0 < d) (hwidth : 2 * d ≤ r - l)
+    (hE : ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ n : ℕ,
+      let T := (n : ℝ) * d - l - d
+      let R := fun u ↦ ‖rationalFirstCellResidual (rationalTriangularPoleKilledProbe h)
+        (rationalClippedRamp T) u‖ ^ 2
+      IntegrableOn R (Ioc (T + l) (T + r)) ∧
+        (∫ u in Ioc (T + l) (T + r), R u) ≤ C * Real.exp (ε * (n : ℝ) * d))
+    {s : ℂ} (hs₀ : 0 < s.re) (hs₁ : s.re < 1) (hz : riemannZeta s = 0) :
+    s.re = 1 / 2 := by
+  apply riemannZeta_re_eq_half_of_rationalTriangularPoleKilledProbe_all_exponential_damping
+    hh _ hs₀ hs₁ hz
+  exact rationalMobiusProbe_all_exponential_damping_of_hardWindow_grid
+    _ (rationalTriangularPoleKilledProbe_measurable h)
+    (fun _ hu ↦ rationalTriangularPoleKilledProbe_eq_zero_of_nonpos hh hu.le)
+    (fun _ hu ↦ rationalTriangularPoleKilledProbe_eq_zero_of_gt hh hu)
+    hl hr (by linarith [Real.log_lt_sub_one_of_pos (by norm_num : 0 < (2 : ℝ)) (by norm_num)]) hd
+    hwidth hE
+
+private theorem hardCell_triangular_bound (h : ℝ) (hh : 0 < h) (u : ℝ) :
+    ‖rationalTriangularPoleKilledProbe h u‖ ≤ 4 * (1 + h) := by
+  by_cases h₀ : u ≤ 0
+  · rw [rationalTriangularPoleKilledProbe_eq_zero_of_nonpos hh h₀, norm_zero]
+    positivity
+  by_cases hD : 2 * h < u
+  · rw [rationalTriangularPoleKilledProbe_eq_zero_of_gt hh hD, norm_zero]
+    positivity
+  have hramp (v : ℝ) (hv : v ≤ 2 * h) : ‖firstCellLinearRamp v‖ ≤ 1 + h := by
+    unfold firstCellLinearRamp
+    split_ifs with hv₀
+    · calc
+        _ ≤ ‖(1 : ℂ)‖ + ‖(v : ℂ) / 2‖ := norm_sub_le _ _
+        _ = 1 + |v| / 2 := by rw [norm_one, norm_div, Complex.norm_real]; norm_num
+        _ ≤ _ := by rw [abs_of_pos hv₀]; linarith
+    · rw [norm_zero]
+      positivity
+  unfold rationalTriangularPoleKilledProbe
+  calc
+    _ ≤ ‖firstCellLinearRamp u - 2 * firstCellLinearRamp (u - h)‖ +
+          ‖firstCellLinearRamp (u - 2 * h)‖ := norm_add_le _ _
+    _ ≤ (‖firstCellLinearRamp u‖ + ‖2 * firstCellLinearRamp (u - h)‖) +
+          ‖firstCellLinearRamp (u - 2 * h)‖ :=
+            add_le_add_left (norm_sub_le _ _) _
+    _ ≤ _ := by
+      rw [norm_mul, show ‖(2 : ℂ)‖ = 2 by norm_num]
+      linarith [hramp u (by linarith), hramp (u - h) (by linarith),
+        hramp (u - 2 * h) (by linarith)]
+
+private theorem hardCell_delayedSeries_bound
+    (a : ℕ → ℂ) (b : ℝ → ℂ) (hb₀ : ∀ u < 0, b u = 0)
+    (B : ℝ) (hb : ∀ u, ‖b u‖ ≤ B) (t : ℝ) :
+    ∃ C ≥ 0, ∀ u ≤ t, ‖rationalDelayedSeries a b u‖ ≤ C := by
+  let J := Finset.range (⌊Real.exp t⌋₊ + 1)
+  let C := ∑ n ∈ J, ‖LSeries.term a (1 / 2) n‖ * B
+  refine ⟨C, Finset.sum_nonneg fun n _ ↦ mul_nonneg (norm_nonneg _) ((norm_nonneg _).trans (hb 0)), ?_⟩
+  intro u hu
+  unfold rationalDelayedSeries
+  have hsmall (n : ℕ) (hn : n ∉ J) :
+      LSeries.term a (1 / 2) n * b (u - Real.log ↑n) = 0 := by
+    have hn' : ⌊Real.exp t⌋₊ < n := by simpa [J, Finset.mem_range] using hn
+    have hlog : t < Real.log (n : ℝ) :=
+      (Real.lt_log_iff_exp_lt (by exact_mod_cast Nat.zero_lt_of_lt hn')).mpr
+        (Nat.lt_of_floor_lt hn')
+    rw [hb₀ _ (sub_neg.mpr (hu.trans_lt hlog)), mul_zero]
+  rw [tsum_eq_sum hsmall]
+  refine (norm_sum_le _ _).trans (Finset.sum_le_sum fun n _ ↦ ?_)
+  rw [norm_mul]
+  exact mul_le_mul_of_nonneg_left (hb _) (norm_nonneg _)
+
+private theorem hardCell_triangular_hardWindow_integrable
+    {h : ℝ} (hh : 0 < h) (T l r : ℝ) :
+    IntegrableOn (fun u ↦ ‖rationalFirstCellResidual (rationalTriangularPoleKilledProbe h)
+      (rationalClippedRamp T) u‖ ^ 2) (Ioc l r) := by
+  let b := rationalTriangularPoleKilledProbe h
+  let K := rationalZetaCompanion b
+  let J := Finset.range (⌊Real.exp T⌋₊ + 1)
+  let c (n : ℕ) := LSeries.term (fun m ↦ (ArithmeticFunction.moebius m : ℂ)) (1 / 2) n *
+    (rationalClippedRamp T (Real.log n) : ℂ)
+  let f := exactPrefixKernelResidual K b (fun n : ℕ ↦ Real.log n) J c
+  have hb₀ (u : ℝ) (hu : u < 0) : b u = 0 :=
+    rationalTriangularPoleKilledProbe_eq_zero_of_nonpos hh hu.le
+  have hb : Measurable b := rationalTriangularPoleKilledProbe_measurable h
+  have hK : Measurable K := rationalDelayedSeries_measurable _ b hb hb₀
+  have hf : Measurable f := by
+    unfold f exactPrefixKernelResidual
+    fun_prop
+  change IntegrableOn (fun u ↦ ‖rationalFirstCellResidual b (rationalClippedRamp T) u‖ ^ 2)
+    (Ioc l r)
+  simp_rw [rationalFirstCellResidual_clippedRamp_eq_finiteTrial b hb₀ T]
+  change IntegrableOn (fun u ↦ ‖f u‖ ^ 2) (Ioc l r)
+  obtain ⟨C, hC, hKb⟩ := hardCell_delayedSeries_bound 1 b hb₀ _
+    (hardCell_triangular_bound h hh) r
+  let A := (∑ n ∈ J, ‖c n‖ * C) + 4 * (1 + h)
+  have hA : 0 ≤ A := add_nonneg (Finset.sum_nonneg fun n _ ↦ mul_nonneg (norm_nonneg _) hC)
+    (by positivity)
+  have hAc : IntegrableOn (fun _ : ℝ ↦ A ^ 2) (Ioc l r) :=
+    integrableOn_const (by rw [Real.volume_Ioc]; exact ENNReal.ofReal_lt_top.ne)
+  refine hAc.mono' (by fun_prop) (ae_restrict_of_forall_mem measurableSet_Ioc fun u hu ↦ ?_)
+  rw [Real.norm_of_nonneg (sq_nonneg _)]
+  apply pow_le_pow_left₀ (norm_nonneg _) _ 2
+  unfold f exactPrefixKernelResidual A
+  calc
+    _ ≤ ‖∑ n ∈ J, c n * K (u - Real.log ↑n)‖ + ‖b u‖ := norm_sub_le _ _
+    _ ≤ (∑ n ∈ J, ‖c n * K (u - Real.log ↑n)‖) + 4 * (1 + h) :=
+      add_le_add (norm_sum_le _ _) (hardCell_triangular_bound h hh u)
+    _ ≤ _ := by
+      apply add_le_add_left
+      apply Finset.sum_le_sum
+      intro n _
+      rw [norm_mul]
+      exact mul_le_mul_of_nonneg_left
+        (hKb _ (by linarith [hu.2, rationalDelay_log_nonneg n])) (norm_nonneg _)
+
+/-- A numerical first-window energy bound for one explicit triangular probe
+on a fixed-spacing grid implies the rational central-line conclusion. The
+finite-window integrability holds for this probe without a separate premise. -/
+theorem riemannZeta_re_eq_half_of_triangularFirstWindow_energy_grid
+    {h l r d : ℝ} (hh : 0 < h)
+    (hl : 2 * h - 1 ≤ l) (hr : r < Real.log 2 - 1)
+    (hd : 0 < d) (hwidth : 2 * d ≤ r - l)
+    (hE : ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ n : ℕ,
+      let T := (n : ℝ) * d - l - d
+      (∫ u in Ioc (T + l) (T + r), ‖rationalFirstCellResidual
+        (rationalTriangularPoleKilledProbe h) (rationalClippedRamp T) u‖ ^ 2) ≤
+          C * Real.exp (ε * (n : ℝ) * d))
+    {s : ℂ} (hs₀ : 0 < s.re) (hs₁ : s.re < 1) (hz : riemannZeta s = 0) :
+    s.re = 1 / 2 := by
+  apply riemannZeta_re_eq_half_of_rationalTriangularPoleKilledProbe_hardWindow_grid
+    hh hl hr hd hwidth _ hs₀ hs₁ hz
+  intro ε hε
+  obtain ⟨C, hC, hCe⟩ := hE ε hε
+  exact ⟨C, hC, fun n ↦ ⟨hardCell_triangular_hardWindow_integrable hh _ _ _, hCe n⟩⟩
+
+/-- The squared rational early-window observation on one numerical grid.
+The profile half-width is one sixteenth and the cutoff spacing is one eighth. -/
+noncomputable def rationalTriangularFirstWindowEnergy (n : ℕ) : ℝ :=
+  let T : ℝ := ((n : ℝ) + 6) / 8
+  ∫ u in Ioc (T - 7 / 8) (T - 1 / 2),
+    ‖rationalFirstCellResidual (rationalTriangularPoleKilledProbe (1 / 16))
+      (rationalClippedRamp T) u‖ ^ 2
+
+/-- A subexponential upper bound on the explicit rational first-window
+energies suffices for every zero in the open critical strip. -/
+theorem riemannZeta_re_eq_half_of_triangularFirstWindow_energy
+    (hE : ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ n : ℕ,
+      rationalTriangularFirstWindowEnergy n ≤ C * Real.exp (ε * (n : ℝ)))
+    {s : ℂ} (hs₀ : 0 < s.re) (hs₁ : s.re < 1) (hz : riemannZeta s = 0) :
+    s.re = 1 / 2 := by
+  apply riemannZeta_re_eq_half_of_triangularFirstWindow_energy_grid
+    (h := 1 / 16) (l := -(7 / 8)) (r := -(1 / 2)) (d := 1 / 8)
+    (by norm_num) (by norm_num) (by linarith [Real.log_two_gt_d9]) (by norm_num)
+    (by norm_num) _ hs₀ hs₁ hz
+  intro ε hε
+  obtain ⟨C, hC, hCe⟩ := hE (ε / 8) (by positivity)
+  refine ⟨C, hC, fun n ↦ ?_⟩
+  dsimp [rationalTriangularFirstWindowEnergy] at hCe ⊢
+  have hT : (n : ℝ) * (1 / 8) - -(7 / 8) - 1 / 8 = ((n : ℝ) + 6) / 8 := by ring
+  rw [hT, ← sub_eq_add_neg, ← sub_eq_add_neg]
+  convert hCe n using 3
+  ring
+
+end RiemannMasullo.Isolated
+
+end RationalFirstCellAnalytic
+
+
 section ExteriorZerosArithmeticUpper
 
 open Function NumberField Set
