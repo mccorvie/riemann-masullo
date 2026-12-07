@@ -39969,29 +39969,93 @@ private theorem not_cofinal_upper_of_cumulative_energy_exp_div_lower
       _ ≤ _ := (hlower T ((le_max_right _ _).trans hTS)).trans hbound
   linarith only [hlarge, hsmall]
 
-private theorem exp_mul_zero_probe_norm_le_cumulative_prefix_bound
+private theorem exp_half_growth_le_damped {x R T : ℝ}
+    (hx : 0 ≤ x) (hR : 0 ≤ R) (hT : 0 ≤ T) :
+    Real.exp (T * (x / 2)) ≤
+      Real.exp (-(2 * R * T) * (x / (4 * R + 1 + x))) * Real.exp (T * x) := by
+  rw [← Real.exp_add]
+  apply Real.exp_le_exp.mpr
+  have hden : 0 < 4 * R + 1 + x := by positivity
+  have hsmall : 2 * R * (x / (4 * R + 1 + x)) ≤ x / 2 := by
+    rw [← mul_div_assoc]
+    exact (div_le_iff₀ hden).mpr (by nlinarith [sq_nonneg x])
+  nlinarith only [mul_le_mul_of_nonneg_right hsmall hT]
+
+private theorem exp_damping_mul_growth_le {R T c I D : ℝ}
+    (hR : 0 ≤ R) (hT : 0 ≤ T) (hD : 0 ≤ D) :
+    Real.exp (-(2 * R * T) / 2) * (c * (Real.exp (R * T) * I) + D) ≤ c * I + D := by
+  have he : -(2 * R * T) / 2 = -(R * T) := by ring
+  rw [he, mul_add]
+  calc
+    _ = (Real.exp (-(R * T)) * Real.exp (R * T)) * (c * I) + Real.exp (-(R * T)) * D := by ring
+    _ = c * I + Real.exp (-(R * T)) * D := by
+      rw [← Real.exp_add, neg_add_cancel, Real.exp_zero, one_mul]
+    _ ≤ _ := add_le_add le_rfl
+      (mul_le_of_le_one_left hD (Real.exp_le_one_iff.mpr (neg_nonpos.mpr (mul_nonneg hR hT))))
+
+private theorem norm_timePrefixLaplace_le_exp_weighted_mass {M : ℝ → ℂ}
+    (hM : Continuous M) {R T : ℝ} (hR : 0 ≤ R)
+    (hI : IntegrableOn (fun u : ℝ ↦ Real.exp (-R * u) * ‖M u‖) (Ioi 0))
+    {z : ℂ} (hz : 0 ≤ z.re) :
+    ‖timePrefixLaplace M T z‖ ≤
+      Real.exp (R * T) * ∫ u in Ioi 0, Real.exp (-R * u) * ‖M u‖ := by
+  let f (u : ℝ) := M u * Complex.exp (-z * (u : ℂ))
+  let g (u : ℝ) := Real.exp (-R * u) * ‖M u‖
+  have hf : Continuous f := by unfold f; fun_prop
+  have hg (u : ℝ) : 0 ≤ g u := mul_nonneg (Real.exp_nonneg _) (norm_nonneg _)
+  have hdom (u : ℝ) (hu : u ∈ Ioc 0 T) : ‖f u‖ ≤ Real.exp (R * T) * g u := by
+    unfold f g
+    rw [norm_mul, Complex.norm_exp, Complex.mul_re, Complex.neg_re]
+    simp only [Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
+    rw [mul_comm ‖M u‖, ← mul_assoc, ← Real.exp_add]
+    apply mul_le_mul_of_nonneg_right (Real.exp_le_exp.mpr _) (norm_nonneg _)
+    nlinarith [mul_nonneg hz hu.1.le, mul_nonneg hR (sub_nonneg.mpr hu.2)]
+  calc
+    ‖timePrefixLaplace M T z‖ ≤ ∫ u in Ioc 0 T, ‖f u‖ := by
+      unfold timePrefixLaplace
+      exact norm_integral_le_integral_norm _
+    _ ≤ ∫ u in Ioc 0 T, Real.exp (R * T) * g u :=
+      setIntegral_mono_on hf.norm.integrableOn_Ioc
+        ((hI.mono_set Ioc_subset_Ioi_self).const_mul _) measurableSet_Ioc hdom
+    _ = Real.exp (R * T) * ∫ u in Ioc 0 T, g u := by rw [integral_const_mul]
+    _ ≤ _ := mul_le_mul_of_nonneg_left
+      (setIntegral_mono_set hI (Eventually.of_forall hg) (Eventually.of_forall Ioc_subset_Ioi_self))
+      (Real.exp_nonneg _)
+
+private noncomputable def regularizedTimePrefixLaplaceDefect (M : ℝ → ℂ)
+    (L Q B : ℂ → ℂ) (m : ℕ) (T : ℝ) (z : ℂ) : ℂ :=
+  Complex.exp ((T : ℂ) * z) *
+    (L z / (1 + z) ^ m * timePrefixLaplace M T z - Q z / (1 + z) ^ m * B z)
+
+private theorem regularizedTimePrefixLaplaceDefect_control
     {M : ℝ → ℂ} (hM : Continuous M) (hM₀ : ∀ u ≤ 0, M u = 0)
-    {L Q B : ℂ → ℂ} (a : ℝ) (ha : -1 < a) (ha₀ : a < 0)
+    {L Q B : ℂ → ℂ} (a : ℝ) (ha : -1 < a)
     (hL : DifferentiableOn ℂ L (Complex.re ⁻¹' Ioi a))
     (hQ : DifferentiableOn ℂ Q (Complex.re ⁻¹' Ioi a))
     (hB : DifferentiableOn ℂ B (Complex.re ⁻¹' Ioi a))
-    (m : ℕ) {Cₗ Cq Cb : ℝ} (hCₗ : 0 ≤ Cₗ) (hCq : 0 ≤ Cq) (hCb : 0 ≤ Cb)
+    (m : ℕ) {Cₗ Cq Cb : ℝ} (hCₗ : 0 ≤ Cₗ) (hCq : 0 ≤ Cq) (_hCb : 0 ≤ Cb)
     (hLbound : ∀ w : ℂ, 0 ≤ w.re → ‖L w‖ ≤ Cₗ * (1 + |w.im|) ^ m)
     (hQbound : ∀ w : ℂ, 0 ≤ w.re → ‖Q w‖ ≤ Cq * (1 + |w.im|) ^ m)
     (hBbound : ∀ w : ℂ, 0 ≤ w.re → ‖B w‖ ≤ Cb)
     {R : ℝ}
     (hI : IntegrableOn (fun u ↦ Real.exp (-R * u) * ‖M u‖) (Ioi 0))
     (hprod : ∀ w : ℂ, R ≤ w.re → L w * exactPrefixLaplace M w = Q w * B w)
-    {w : ℂ} (hw : 0 ≤ w.re) (hzero : L w = 0) {T E : ℝ} (hT : 0 ≤ T)
-    (hPrefix : ∀ z : ℂ, 0 ≤ z.re → ‖timePrefixLaplace M T z‖ ≤ E) :
-    Real.exp (T * w.re) * ‖Q w / (1 + w) ^ m * B w‖ ≤
-      Cₗ * 2 ^ m * E + Cq * 2 ^ m * Cb := by
+    {T : ℝ} (hT : 0 ≤ T) :
+    let f := regularizedTimePrefixLaplaceDefect M L Q B m T
+    DifferentiableOn ℂ f (Complex.re ⁻¹' Ioi a) ∧
+      (∃ K : ℝ, ∀ z : ℂ, 0 ≤ z.re → ‖f z‖ ≤ K) ∧
+      (∀ y : ℝ, ‖f ((y : ℂ) * Complex.I)‖ ≤
+        Cₗ * 2 ^ m * ‖timePrefixLaplace M T ((y : ℂ) * Complex.I)‖ + Cq * 2 ^ m * Cb) ∧
+      (∀ w : ℂ, L w = 0 → ‖f w‖ =
+        Real.exp (T * w.re) * ‖Q w / (1 + w) ^ m * B w‖) := by
   let l (z : ℂ) := L z / (1 + z) ^ m
   let q (z : ℂ) := Q z / (1 + z) ^ m
-  let f (z : ℂ) := Complex.exp ((T : ℂ) * z) *
-    (l z * timePrefixLaplace M T z - q z * B z)
-  let X : ℝ := Cₗ * 2 ^ m * E + Cq * 2 ^ m * Cb
-  have hE : 0 ≤ E := (norm_nonneg (timePrefixLaplace M T 0)).trans (hPrefix 0 (by simp))
+  let f := regularizedTimePrefixLaplaceDefect M L Q B m T
+  let E : ℝ := T + ∫ u in (0 : ℝ)..T, ‖M u‖ ^ 2
+  let C₀ : ℝ := Cₗ * 2 ^ m
+  let D₀ : ℝ := Cq * 2 ^ m * Cb
+  let X : ℝ := C₀ * E + D₀
+  have hC₀ : 0 ≤ C₀ := by unfold C₀; positivity
   have hden (z : ℂ) (hz : z ∈ Complex.re ⁻¹' Ioi a) : ((1 : ℂ) + z) ^ m ≠ 0 := by
     apply pow_ne_zero
     intro hz'
@@ -40011,14 +40075,14 @@ private theorem exp_mul_zero_probe_norm_le_cumulative_prefix_bound
   have hq (z : ℂ) (hz : 0 ≤ z.re) : ‖q z‖ ≤ Cq * 2 ^ m :=
     norm_regularized_ordinate_polynomial_le hCq m hQbound hz
   have hX (z : ℂ) (hz : 0 ≤ z.re) :
-      ‖l z * timePrefixLaplace M T z - q z * B z‖ ≤ X := by
+      ‖l z * timePrefixLaplace M T z - q z * B z‖ ≤
+        C₀ * ‖timePrefixLaplace M T z‖ + D₀ := by
     calc
       _ ≤ ‖l z‖ * ‖timePrefixLaplace M T z‖ + ‖q z‖ * ‖B z‖ := by
         simpa only [norm_mul] using norm_sub_le (l z * timePrefixLaplace M T z) (q z * B z)
-      _ ≤ X := add_le_add
-        (mul_le_mul (hl z hz) (hPrefix z hz) (norm_nonneg _) (by positivity))
+      _ ≤ _ := add_le_add
+        (mul_le_mul_of_nonneg_right (hl z hz) (norm_nonneg _))
         (mul_le_mul (hq z hz) (hBbound z hz) (norm_nonneg _) (by positivity))
-  have hX₀ : 0 ≤ X := by unfold X; positivity
   have hExp (z : ℂ) : ‖Complex.exp ((T : ℂ) * z)‖ = Real.exp (T * z.re) := by
     simp [Complex.norm_exp, Complex.mul_re]
   have hbound (z : ℂ) (hz : 0 ≤ z.re) :
@@ -40026,28 +40090,107 @@ private theorem exp_mul_zero_probe_norm_le_cumulative_prefix_bound
         (Cₗ * 2 ^ m * (Real.exp (R * T) * ∫ u in Ioi 0, Real.exp (-R * u) * ‖M u‖)) := by
     rcases le_total z.re R with hnear | hfar
     · apply le_max_of_le_left
-      unfold f
+      unfold f regularizedTimePrefixLaplaceDefect
       rw [norm_mul, hExp]
       exact mul_le_mul (Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left hnear hT))
-        (hX z hz) (norm_nonneg _) (Real.exp_nonneg _)
+        ((hX z hz).trans (add_le_add (mul_le_mul_of_nonneg_left
+          (norm_timePrefixLaplace_le M hM hT hz) hC₀) le_rfl))
+        (norm_nonneg _) (Real.exp_nonneg _)
     · apply le_max_of_le_right
       have hEq : f z = -l z * (Complex.exp ((T : ℂ) * z) *
           (exactPrefixLaplace M z - timePrefixLaplace M T z)) := by
-        unfold f l q
+        unfold f regularizedTimePrefixLaplaceDefect l
         rw [div_mul_eq_mul_div (Q z) _ (B z), ← hprod z hfar]
         ring
       rw [hEq, norm_mul, norm_neg]
       exact mul_le_mul (hl z hz) (norm_exp_mul_sub_timePrefixLaplace_le M hM hM₀ hT hI hfar)
         (norm_nonneg _) (by positivity)
-  have hboundary (y : ℝ) : ‖f ((y : ℂ) * Complex.I)‖ ≤ X := by
-    let z := (y : ℂ) * Complex.I
+  refine ⟨hdiff, ⟨_, hbound⟩, fun y ↦ ?_, fun w hzero ↦ ?_⟩
+  · let z := (y : ℂ) * Complex.I
     have hz : z.re = 0 := by simp [z, Complex.mul_re]
-    change ‖f z‖ ≤ X
-    unfold f
+    change ‖f z‖ ≤ _
+    unfold f regularizedTimePrefixLaplaceDefect
     rw [norm_mul, hExp, hz, mul_zero, Real.exp_zero, one_mul]
     exact hX z hz.ge
-  have hw' := norm_le_boundary_of_bounded_rightHalfPlane ha₀ hdiff hbound hboundary hw
-  simpa [f, l, q, X, hzero, hExp, norm_mul, norm_neg] using hw'
+  · simp [regularizedTimePrefixLaplaceDefect, hzero, hExp]
+
+private theorem exp_mul_zero_probe_norm_le_cumulative_prefix_bound
+    {M : ℝ → ℂ} (hM : Continuous M) (hM₀ : ∀ u ≤ 0, M u = 0)
+    {L Q B : ℂ → ℂ} (a : ℝ) (ha : -1 < a) (ha₀ : a < 0)
+    (hL : DifferentiableOn ℂ L (Complex.re ⁻¹' Ioi a))
+    (hQ : DifferentiableOn ℂ Q (Complex.re ⁻¹' Ioi a))
+    (hB : DifferentiableOn ℂ B (Complex.re ⁻¹' Ioi a))
+    (m : ℕ) {Cₗ Cq Cb : ℝ} (hCₗ : 0 ≤ Cₗ) (hCq : 0 ≤ Cq) (hCb : 0 ≤ Cb)
+    (hLbound : ∀ w : ℂ, 0 ≤ w.re → ‖L w‖ ≤ Cₗ * (1 + |w.im|) ^ m)
+    (hQbound : ∀ w : ℂ, 0 ≤ w.re → ‖Q w‖ ≤ Cq * (1 + |w.im|) ^ m)
+    (hBbound : ∀ w : ℂ, 0 ≤ w.re → ‖B w‖ ≤ Cb)
+    {R : ℝ}
+    (hI : IntegrableOn (fun u ↦ Real.exp (-R * u) * ‖M u‖) (Ioi 0))
+    (hprod : ∀ w : ℂ, R ≤ w.re → L w * exactPrefixLaplace M w = Q w * B w)
+    {w : ℂ} (hw : 0 ≤ w.re) (hzero : L w = 0) {T E : ℝ} (hT : 0 ≤ T)
+    (hPrefix : ∀ z : ℂ, 0 ≤ z.re → ‖timePrefixLaplace M T z‖ ≤ E) :
+    Real.exp (T * w.re) * ‖Q w / (1 + w) ^ m * B w‖ ≤
+      Cₗ * 2 ^ m * E + Cq * 2 ^ m * Cb := by
+  obtain ⟨hdiff, ⟨K, hK⟩, hboundary, hvalue⟩ :=
+    regularizedTimePrefixLaplaceDefect_control hM hM₀ a ha hL hQ hB m
+      hCₗ hCq hCb hLbound hQbound hBbound hI hprod hT
+  rw [← hvalue w hzero]
+  exact norm_le_boundary_of_bounded_rightHalfPlane ha₀ hdiff hK (fun y ↦
+    (hboundary y).trans (add_le_add (mul_le_mul_of_nonneg_left
+      (hPrefix _ (by simp [Complex.mul_re])) (by positivity)) le_rfl)) hw
+
+private theorem exp_mul_zero_probe_norm_le_fixed_band_bound
+    {M : ℝ → ℂ} (hM : Continuous M) (hM₀ : ∀ u ≤ 0, M u = 0)
+    {L Q B : ℂ → ℂ} (a : ℝ) (ha : -1 < a) (ha₀ : a < 0)
+    (hL : DifferentiableOn ℂ L (Complex.re ⁻¹' Ioi a))
+    (hQ : DifferentiableOn ℂ Q (Complex.re ⁻¹' Ioi a))
+    (hB : DifferentiableOn ℂ B (Complex.re ⁻¹' Ioi a))
+    (m : ℕ) {Cₗ Cq Cb : ℝ} (hCₗ : 0 ≤ Cₗ) (hCq : 0 ≤ Cq) (hCb : 0 ≤ Cb)
+    (hLbound : ∀ w : ℂ, 0 ≤ w.re → ‖L w‖ ≤ Cₗ * (1 + |w.im|) ^ m)
+    (hQbound : ∀ w : ℂ, 0 ≤ w.re → ‖Q w‖ ≤ Cq * (1 + |w.im|) ^ m)
+    (hBbound : ∀ w : ℂ, 0 ≤ w.re → ‖B w‖ ≤ Cb)
+    {R : ℝ}
+    (hI : IntegrableOn (fun u ↦ Real.exp (-R * u) * ‖M u‖) (Ioi 0))
+    (hprod : ∀ w : ℂ, R ≤ w.re → L w * exactPrefixLaplace M w = Q w * B w)
+    {R₀ : ℝ} (hR₀ : 0 ≤ R₀)
+    (hI₀ : IntegrableOn (fun u ↦ Real.exp (-R₀ * u) * ‖M u‖) (Ioi 0))
+    {w : ℂ} (hw : 0 ≤ w.re) (hzero : L w = 0) {T E : ℝ} (hT : 0 ≤ T)
+    (hPrefix : ∀ y : ℝ, |y - w.im| ≤ 4 * R₀ + 1 →
+      ‖timePrefixLaplace M T ((y : ℂ) * Complex.I)‖ ≤ E) :
+    Real.exp (T * (w.re / 2)) * ‖Q w / (1 + w) ^ m * B w‖ ≤
+      Cₗ * 2 ^ m * E +
+        (Cₗ * 2 ^ m * (∫ u in Ioi 0, Real.exp (-R₀ * u) * ‖M u‖) + Cq * 2 ^ m * Cb) := by
+  obtain ⟨hdiff, ⟨K, hK⟩, hboundary, hvalue⟩ :=
+    regularizedTimePrefixLaplaceDefect_control hM hM₀ a ha hL hQ hB m
+      hCₗ hCq hCb hLbound hQbound hBbound hI hprod hT
+  let f := regularizedTimePrefixLaplaceDefect M L Q B m T
+  let I₀ : ℝ := ∫ u in Ioi 0, Real.exp (-R₀ * u) * ‖M u‖
+  let D₀ : ℝ := Cq * 2 ^ m * Cb
+  let C₀ : ℝ := Cₗ * 2 ^ m
+  let P₀ : ℝ := Real.exp (R₀ * T) * I₀
+  let X : ℝ := C₀ * P₀ + D₀
+  have hD₀ : 0 ≤ D₀ := by unfold D₀; positivity
+  have hC₀ : 0 ≤ C₀ := by unfold C₀; positivity
+  have hI₀' : 0 ≤ I₀ := integral_nonneg (fun u ↦ by positivity)
+  have hE : 0 ≤ E := (norm_nonneg (timePrefixLaplace M T ((w.im : ℂ) * Complex.I))).trans
+    (hPrefix w.im (by simp [show 0 ≤ 4 * R₀ + 1 by positivity]))
+  have hy (y : ℝ) : ‖f ((y : ℂ) * Complex.I)‖ ≤ X :=
+    (hboundary y).trans (add_le_add (mul_le_mul_of_nonneg_left
+      (norm_timePrefixLaplace_le_exp_weighted_mass hM hR₀ hI₀
+        (z := (y : ℂ) * Complex.I) (by simp [Complex.mul_re])) hC₀) le_rfl)
+  have hw' := norm_at_le_fixed_band_of_bounded_rightHalfPlane ha₀ hdiff hK hw
+    (a := 4 * R₀ + 1) (e := 2 * R₀ * T) (X := C₀ * E + D₀) (Y := X) (by positivity)
+    (by positivity) (fun y hy' ↦ (hboundary y).trans
+      (add_le_add (mul_le_mul_of_nonneg_left (hPrefix y hy') hC₀) le_rfl)) hy
+  rw [hvalue w hzero, ← mul_assoc] at hw'
+  calc
+    _ ≤ _ := (mul_le_mul_of_nonneg_right
+        (exp_half_growth_le_damped hw hR₀ hT) (norm_nonneg _)).trans hw'
+    _ ≤ _ := max_le
+      (by change C₀ * E + D₀ ≤ C₀ * E + (C₀ * I₀ + D₀)
+          linarith only [mul_nonneg hC₀ hI₀'])
+      ((exp_damping_mul_growth_le hR₀ hT hD₀).trans
+        (le_add_of_nonneg_left (mul_nonneg hC₀ hE)))
 
 /-- The compensated defect from a finite time prefix has exponentially
 large boundary norm at every horizon if the reciprocal factor has a zero.
@@ -40152,18 +40295,27 @@ private theorem rawHeckeReciprocalCompensator_bound (χ : U𝔽) :
   · rw [rawHeckeReciprocalCompensator, ite_eq_right hc, norm_one]
     exact Real.one_le_exp (mul_nonneg (by positivity) (integral_nonneg fun v ↦ norm_nonneg _))
 
-private theorem reciprocalProbe_prefix_lower_of_right_zero_of_fourier_bound
+private theorem reciprocalProbe_prefix_bounds_of_right_zero
     (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
     (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1)
     (b : ℝ → ℂ) (W : ℝ) (hb : Continuous b) (hb₀ : ∀ u ≤ 0, b u = 0)
     (hbW : ∀ u > W, b u = 0)
-
     (s : ℂ) (hs : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s)
     (hsr : 1 / 2 < s.re) (hbne : exactPrefixLaplace b (s - (1 / 2 : ℂ)) ≠ 0) :
-    ∃ B > 0, ∃ C ≥ 0, ∃ D ≥ 0, ∀ T ≥ 0, ∀ E : ℝ,
-      (∀ y : ℝ, ‖timePrefixLaplace (rationalDelayedSeries (finiteHeckeHardWindowInverse χ) b)
-          T ((y : ℂ) * Complex.I)‖ ≤ E) →
-      Real.exp (T * (s.re - 1 / 2)) * B ≤ C * E + D := by
+    ∃ B > 0, ∃ C ≥ 0, ∃ D ≥ 0,
+      (∀ T ≥ 0, ∀ E : ℝ,
+        (∀ y : ℝ, ‖timePrefixLaplace (rationalDelayedSeries (finiteHeckeHardWindowInverse χ) b)
+            T ((y : ℂ) * Complex.I)‖ ≤ E) →
+        Real.exp (T * (s.re - 1 / 2)) * B ≤ C * E + D) ∧
+      (∀ R ≥ 0, IntegrableOn (fun u ↦ Real.exp (-R * u) *
+        ‖rationalDelayedSeries (finiteHeckeHardWindowInverse χ) b u‖) (Ioi 0) →
+        ∀ T ≥ 0, ∀ E : ℝ,
+        (∀ y : ℝ, |y - s.im| ≤ 4 * R + 1 →
+          ‖timePrefixLaplace (rationalDelayedSeries (finiteHeckeHardWindowInverse χ) b)
+            T ((y : ℂ) * Complex.I)‖ ≤ E) →
+        Real.exp (T * ((s.re - 1 / 2) / 2)) * B ≤ C * E +
+          (C * (∫ u in Ioi 0, Real.exp (-R * u) *
+            ‖rationalDelayedSeries (finiteHeckeHardWindowInverse χ) b u‖) + D)) := by
   let z := s - (1 / 2 : ℂ)
   have hz : 0 < z.re := by simpa [z, Complex.sub_re, sub_pos] using hsr
   let M := rationalDelayedSeries (finiteHeckeHardWindowInverse χ) b
@@ -40271,27 +40423,70 @@ private theorem reciprocalProbe_prefix_lower_of_right_zero_of_fourier_bound
     linarith
   have hBn : 0 < ‖Q z / (1 + z) ^ m * B z‖ :=
     norm_pos_iff.mpr (mul_ne_zero (div_ne_zero hqne (pow_ne_zero _ hzden)) hprobe)
-  refine ⟨_, hBn, Cₗ * 2 ^ m, by positivity, Cq * 2 ^ m * Cb, by positivity,
-    fun T hT E hE ↦ ?_⟩
-  have hPrefix (w : ℂ) (hw : 0 ≤ w.re) : ‖timePrefixLaplace M T w‖ ≤ E :=
-    norm_le_boundary_of_bounded_rightHalfPlane
-      (a := -(1 / 4 : ℝ)) (by norm_num)
-      (differentiable_timePrefixLaplace M hM T).differentiableOn
-      (fun w hw ↦ norm_timePrefixLaplace_le M hM hT hw) hE hw
   have hdB : DifferentiableOn ℂ B (Complex.re ⁻¹' Ioi (-(1 / 4 : ℝ))) := by
     rw [hBr]
     exact (differentiable_timePrefixLaplace b hb _).differentiableOn
-  have hlower := exp_mul_zero_probe_norm_le_cumulative_prefix_bound hM hM₀
-    (-(1 / 4 : ℝ)) (by norm_num) (by norm_num)
-    (normalizedPoleCompensatedHeckeL_differentiableOn τ hτ χ hχ)
-    (differentiableOn_rawHeckeReciprocalCompensator χ) hdB m hCₗ.le hCq.le hCb hLbound
-    (fun w hw ↦ (hQbound w hw).trans (le_mul_of_one_le_right hCq.le
-      (one_le_pow₀ (by linarith [abs_nonneg w.im]))))
-    hBbound hRI hprod hz.le hLzero hT
-    hPrefix
+  have hQpoly (w : ℂ) (hw : 0 ≤ w.re) : ‖Q w‖ ≤ Cq * (1 + |w.im|) ^ m :=
+    (hQbound w hw).trans (le_mul_of_one_le_right hCq.le
+      (one_le_pow₀ (by linarith [abs_nonneg w.im])))
   have hre : z.re = s.re - 1 / 2 := by simp [z, Complex.sub_re]
-  rw [hre] at hlower
-  exact hlower
+  have him : z.im = s.im := by simp [z, Complex.sub_im]
+  refine ⟨_, hBn, Cₗ * 2 ^ m, by positivity, Cq * 2 ^ m * Cb, by positivity, ?_, ?_⟩
+  · intro T hT E hE
+    have hPrefix (w : ℂ) (hw : 0 ≤ w.re) : ‖timePrefixLaplace M T w‖ ≤ E :=
+      norm_le_boundary_of_bounded_rightHalfPlane
+        (a := -(1 / 4 : ℝ)) (by norm_num)
+        (differentiable_timePrefixLaplace M hM T).differentiableOn
+        (fun w hw ↦ norm_timePrefixLaplace_le M hM hT hw) hE hw
+    have hlower := exp_mul_zero_probe_norm_le_cumulative_prefix_bound hM hM₀
+      (-(1 / 4 : ℝ)) (by norm_num) (by norm_num)
+      (normalizedPoleCompensatedHeckeL_differentiableOn τ hτ χ hχ)
+      (differentiableOn_rawHeckeReciprocalCompensator χ) hdB m hCₗ.le hCq.le hCb hLbound hQpoly
+      hBbound hRI hprod hz.le hLzero hT hPrefix
+    simpa only [hre] using hlower
+  · intro R₀ hR₀ hRI₀ T hT E hE
+    have hlower := exp_mul_zero_probe_norm_le_fixed_band_bound hM hM₀
+      (-(1 / 4 : ℝ)) (by norm_num) (by norm_num)
+      (normalizedPoleCompensatedHeckeL_differentiableOn τ hτ χ hχ)
+      (differentiableOn_rawHeckeReciprocalCompensator χ) hdB m hCₗ.le hCq.le hCb hLbound hQpoly
+      hBbound hRI hprod hR₀ hRI₀ hz.le hLzero hT (by simpa only [him] using hE)
+    simpa only [hre] using hlower
+
+private theorem reciprocalProbe_prefix_lower_of_right_zero_of_fourier_bound
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1)
+    (b : ℝ → ℂ) (W : ℝ) (hb : Continuous b) (hb₀ : ∀ u ≤ 0, b u = 0)
+    (hbW : ∀ u > W, b u = 0)
+    (s : ℂ) (hs : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s)
+    (hsr : 1 / 2 < s.re) (hbne : exactPrefixLaplace b (s - (1 / 2 : ℂ)) ≠ 0) :
+    ∃ B > 0, ∃ C ≥ 0, ∃ D ≥ 0, ∀ T ≥ 0, ∀ E : ℝ,
+      (∀ y : ℝ, ‖timePrefixLaplace (rationalDelayedSeries (finiteHeckeHardWindowInverse χ) b)
+          T ((y : ℂ) * Complex.I)‖ ≤ E) →
+      Real.exp (T * (s.re - 1 / 2)) * B ≤ C * E + D := by
+  obtain ⟨B, hB, C, hC, D, hD, hfull, _⟩ :=
+    reciprocalProbe_prefix_bounds_of_right_zero τ hτ χ hχ b W hb hb₀ hbW s hs hsr hbne
+  exact ⟨B, hB, C, hC, D, hD, hfull⟩
+
+private theorem reciprocalProbe_prefix_lower_of_right_zero_of_fixed_band_bound
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1)
+    (b : ℝ → ℂ) (W : ℝ) (hb : Continuous b) (hb₀ : ∀ u ≤ 0, b u = 0)
+    (hbW : ∀ u > W, b u = 0) {R₀ : ℝ} (hR₀ : 0 ≤ R₀)
+    (hRI₀ : IntegrableOn (fun u ↦ Real.exp (-R₀ * u) *
+      ‖rationalDelayedSeries (finiteHeckeHardWindowInverse χ) b u‖) (Ioi 0))
+    (s : ℂ) (hs : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s)
+    (hsr : 1 / 2 < s.re) (hbne : exactPrefixLaplace b (s - (1 / 2 : ℂ)) ≠ 0) :
+    ∃ B > 0, ∃ C ≥ 0, ∃ D ≥ 0, ∀ T ≥ 0, ∀ E : ℝ,
+      (∀ y : ℝ, |y - s.im| ≤ 4 * R₀ + 1 →
+        ‖timePrefixLaplace (rationalDelayedSeries (finiteHeckeHardWindowInverse χ) b)
+          T ((y : ℂ) * Complex.I)‖ ≤ E) →
+      Real.exp (T * ((s.re - 1 / 2) / 2)) * B ≤ C * E + D := by
+  obtain ⟨B, hB, C, hC, D, hD, _, hfixed⟩ :=
+    reciprocalProbe_prefix_bounds_of_right_zero τ hτ χ hχ b W hb hb₀ hbW s hs hsr hbne
+  let J : ℝ := ∫ u in Ioi 0, Real.exp (-R₀ * u) *
+    ‖rationalDelayedSeries (finiteHeckeHardWindowInverse χ) b u‖
+  have hJ : 0 ≤ J := integral_nonneg (fun u ↦ by positivity)
+  exact ⟨B, hB, C, hC, C * J + D, by positivity, hfixed R₀ hR₀ hRI₀⟩
 
 private theorem reciprocalProbe_prefix_lower_of_right_zero
     (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
@@ -40604,6 +40799,84 @@ theorem traceFormula_exteriorZeros_of_reciprocalProbe_sparse_fourier_prefix
   · obtain ⟨b, W, hb, hb₀, hbW, hbne, hU⟩ := hE χ hχ s hs hsr
     have h := completedHeckeL_right_bound_of_reciprocalProbe_sparse_fourier_prefix
       τ hτ χ hχ b W hb hb₀ hbW hU s hs hbne
+    linarith
+  · linarith
+
+/-- Subexponential Fourier prefix bounds on the band of radius `4 * R + 1`
+around a proposed zero exclude it when the compact probe detects it.
+The weighted mass on the line `R` bounds the complementary ordinates. -/
+theorem completedHeckeL_right_bound_of_reciprocalProbe_sparse_fixed_band
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1)
+    (b : ℝ → ℂ) (W : ℝ) (hb : Continuous b) (hb₀ : ∀ u ≤ 0, b u = 0)
+    (hbW : ∀ u > W, b u = 0) {R : ℝ} (hR : 0 ≤ R)
+    (hI : IntegrableOn (fun u ↦ Real.exp (-R * u) *
+      ‖rationalDelayedSeries (finiteHeckeHardWindowInverse χ) b u‖) (Ioi 0))
+    (s : ℂ) (hs : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s)
+    (hbne : exactPrefixLaplace b (s - (1 / 2 : ℂ)) ≠ 0)
+    (hE : ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ S ≥ 0, ∃ U ≥ S, ∀ y : ℝ,
+      |y - s.im| ≤ 4 * R + 1 →
+        ‖timePrefixLaplace (rationalDelayedSeries (finiteHeckeHardWindowInverse χ) b)
+          U ((y : ℂ) * Complex.I)‖ ≤ C * Real.exp (ε * U)) :
+    s.re ≤ 1 / 2 := by
+  by_contra! hsr
+  obtain ⟨B, hB, C, hC, D, hD, hlower⟩ :=
+    reciprocalProbe_prefix_lower_of_right_zero_of_fixed_band_bound τ hτ χ hχ b W hb hb₀ hbW
+      hR hI s hs hsr hbne
+  let Band := {y : ℝ // |y - s.im| ≤ 4 * R + 1}
+  let center : Band := ⟨s.im, by simp [show 0 ≤ 4 * R + 1 by positivity]⟩
+  let A (U : ℝ) : ℝ := sSup (Set.range fun y : Band ↦
+    ‖timePrefixLaplace (rationalDelayedSeries (finiteHeckeHardWindowInverse χ) b)
+      U ((y.val : ℂ) * Complex.I)‖)
+  have hA (U : ℝ) (hU : 0 ≤ U) (y : ℝ) (hy : |y - s.im| ≤ 4 * R + 1) :
+      ‖timePrefixLaplace (rationalDelayedSeries (finiteHeckeHardWindowInverse χ) b)
+        U ((y : ℂ) * Complex.I)‖ ≤ A U := by
+    refine le_csSup ?_ (Set.mem_range_self (⟨y, hy⟩ : Band))
+    refine ⟨(∫ u in (0 : ℝ)..U, ‖rationalDelayedSeries (finiteHeckeHardWindowInverse χ) b u‖), ?_⟩
+    rintro _ ⟨v, rfl⟩
+    exact norm_timePrefixLaplace_le_integral_norm _ hU v.val
+  apply not_sparse_exponential_upper_of_uniform_lower (half_pos (sub_pos.mpr hsr)) hB hC hD
+    (A := A) ?_ ?_
+  · intro T hT
+    exact (hlower T hT _ (hA T hT)).trans
+      (by nlinarith [mul_nonneg hC hT])
+  · intro ε hε
+    obtain ⟨K, hK, hu⟩ := hE ε hε
+    refine ⟨K, hK, fun S hS ↦ ?_⟩
+    obtain ⟨U, hU, hFourier⟩ := hu S hS
+    refine ⟨U, hU, csSup_le ⟨_, Set.mem_range_self center⟩ ?_⟩
+    rintro _ ⟨y, rfl⟩
+    exact hFourier y.val y.property
+
+/-- Paper: (12.5.1.4), p. 520. A compact reciprocal probe and a fixed
+ordinate band suffice at each proposed strict-right zero. -/
+theorem traceFormula_exteriorZeros_of_reciprocalProbe_sparse_fixed_band
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α)
+    (hE : ∀ χ : U𝔽, (∀ t, χ (τ t) = 1) → ∀ s : ℂ,
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s → 1 / 2 < s.re →
+        ∃ (b : ℝ → ℂ) (W R : ℝ), Continuous b ∧ (∀ u ≤ 0, b u = 0) ∧
+          (∀ u > W, b u = 0) ∧ exactPrefixLaplace b (s - (1 / 2 : ℂ)) ≠ 0 ∧ 0 ≤ R ∧
+          IntegrableOn (fun u ↦ Real.exp (-R * u) *
+            ‖rationalDelayedSeries (finiteHeckeHardWindowInverse χ) b u‖) (Ioi 0) ∧
+          ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ S ≥ 0, ∃ U ≥ S, ∀ y : ℝ, |y - s.im| ≤ 4 * R + 1 →
+            ‖timePrefixLaplace (rationalDelayedSeries (finiteHeckeHardWindowInverse χ) b)
+              U ((y : ℂ) * Complex.I)‖ ≤ C * Real.exp (ε * U)) :
+    let Z := {z : {χ : U𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.1.val) univ z.2 ∧
+        α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.val.1.val) univ z.val.2 : ℂ) *
+        modulatedFourierMellin m𝔽 univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ μ𝔽 φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ
+  intro χ hχ s hs
+  by_cases hsr : 1 / 2 < s.re
+  · obtain ⟨b, W, R, hb, hb₀, hbW, hbne, hR, hI, hU⟩ := hE χ hχ s hs hsr
+    have h := completedHeckeL_right_bound_of_reciprocalProbe_sparse_fixed_band
+      τ hτ χ hχ b W hb hb₀ hbW hR hI s hs hbne hU
     linarith
   · linarith
 
