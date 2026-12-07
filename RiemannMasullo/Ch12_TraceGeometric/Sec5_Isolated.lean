@@ -36064,6 +36064,367 @@ end RiemannMasullo.Isolated
 end ExactPrefixCausalArithmetic
 
 
+section RationalFirstCell
+
+open Complex Filter Function MeasureTheory Set
+open scoped BigOperators ENNReal
+
+namespace RiemannMasullo.Isolated
+
+/-- Apply a probe to the logarithmic delays of a Dirichlet series on its
+centered critical line. The zero term carries no coefficient. -/
+noncomputable def rationalDelayedSeries (a : ℕ → ℂ) (b : ℝ → ℂ) (v : ℝ) : ℂ :=
+  ∑' n, LSeries.term a (1 / 2) n * b (v - Real.log n)
+
+/-- The smoothed rational reciprocal sum of Masullo (12.5.1.4), p. 520. -/
+noncomputable def rationalMobiusProbe (b : ℝ → ℂ) : ℝ → ℂ :=
+  rationalDelayedSeries (fun n ↦ (ArithmeticFunction.moebius n : ℂ)) b
+
+/-- The profile obtained by summing over the companion index. -/
+noncomputable def rationalZetaCompanion (b : ℝ → ℂ) : ℝ → ℂ :=
+  rationalDelayedSeries 1 b
+
+/-- The missing-reciprocal expression for the rational cutoff residual. -/
+noncomputable def rationalFirstCellResidual (b : ℝ → ℂ) (φ : ℝ → ℝ) (v : ℝ) : ℂ :=
+  ∑' n, LSeries.term (fun n ↦ (ArithmeticFunction.moebius n : ℂ)) (1 / 2) n *
+    ((φ (Real.log n) : ℂ) - 1) * rationalZetaCompanion b (v - Real.log n)
+
+private theorem summable_rationalDelayedSeries (a : ℕ → ℂ) (b : ℝ → ℂ) (v : ℝ)
+    (hb : ∀ u < 0, b u = 0) :
+    Summable (fun n : ℕ ↦ LSeries.term a (1 / 2) n * b (v - Real.log n)) := by
+  classical
+  apply summable_of_ne_finset_zero (s := Finset.range (⌊Real.exp v⌋₊ + 1))
+  intro n hn
+  have hn' : ⌊Real.exp v⌋₊ + 1 ≤ n := le_of_not_gt (fun h ↦ hn (Finset.mem_range.mpr h))
+  have hnpos : 0 < n := by omega
+  have hexp : Real.exp v < (n : ℝ) :=
+    (Nat.lt_floor_add_one (Real.exp v)).trans_le (by exact_mod_cast hn')
+  have hlog : v < Real.log (n : ℝ) :=
+    (Real.lt_log_iff_exp_lt (by exact_mod_cast hnpos)).mpr hexp
+  simp [hb _ (sub_neg.mpr hlog)]
+
+/-- Before the logarithmic delay of two, the unit is the only possible
+companion index of the rational zeta profile. -/
+theorem rationalZetaCompanion_eq_probe_of_lt_log_two (b : ℝ → ℂ)
+    (hb : ∀ u < 0, b u = 0) {v : ℝ} (hv : v < Real.log 2) :
+    rationalZetaCompanion b v = b v := by
+  unfold rationalZetaCompanion rationalDelayedSeries
+  rw [tsum_eq_single 1]
+  · simp [LSeries.term]
+  intro n hn
+  by_cases hn0 : n = 0
+  · simp [hn0]
+  have hn2 : 2 ≤ n := by omega
+  have hlog : Real.log 2 ≤ Real.log (n : ℝ) :=
+    Real.log_le_log (by norm_num) (by exact_mod_cast hn2)
+  simp [hb _ (sub_neg.mpr (hv.trans_le hlog))]
+
+private theorem rationalMobiusProbe_add {b₁ b₂ : ℝ → ℂ} {v : ℝ}
+    (hb₁ : ∀ u < 0, b₁ u = 0) (hb₂ : ∀ u < 0, b₂ u = 0) :
+    rationalMobiusProbe (fun u ↦ b₁ u + b₂ u) v =
+      rationalMobiusProbe b₁ v + rationalMobiusProbe b₂ v := by
+  unfold rationalMobiusProbe rationalDelayedSeries
+  simp_rw [mul_add]
+  exact (summable_rationalDelayedSeries _ _ _ hb₁).tsum_add
+    (summable_rationalDelayedSeries _ _ _ hb₂)
+
+private theorem rationalMobiusProbe_const_mul (c : ℂ) (b : ℝ → ℂ) (v : ℝ) :
+    rationalMobiusProbe (fun u ↦ c * b u) v = c * rationalMobiusProbe b v := by
+  unfold rationalMobiusProbe rationalDelayedSeries
+  simp_rw [show ∀ i x : ℂ, i * (c * x) = c * (i * x) by intros; ring]
+  exact tsum_mul_left
+
+/-- Exact affine and moving-cutoff decomposition on the first observation
+window. The cutoff need only agree with one before the reciprocal-prefix edge. -/
+theorem rationalFirstCellResidual_eq_affine_add_error
+    (b : ℝ → ℂ) (φ : ℝ → ℝ) {T v : ℝ}
+    (hb : ∀ u < 0, b u = 0)
+    (hφ : ∀ x ≤ T - 3 / 2, φ x = 1) (hv : v - T < Real.log 2 - 3 / 2) :
+    rationalFirstCellResidual b φ v =
+      -((v - T + 1 : ℝ) : ℂ) * rationalMobiusProbe b v +
+      rationalMobiusProbe (fun u ↦ (u : ℂ) * b u) v +
+      rationalMobiusProbe (fun u ↦ ((φ (v - u) - (T - (v - u)) : ℝ) : ℂ) * b u) v := by
+  let err (u : ℝ) : ℂ := ((φ (v - u) - (T - (v - u)) : ℝ) : ℂ) * b u
+  let a : ℂ := -((v - T + 1 : ℝ) : ℂ)
+  have hsum :
+      rationalFirstCellResidual b φ v =
+        rationalMobiusProbe (fun u ↦ (a * b u + (u : ℂ) * b u) + err u) v := by
+    unfold rationalFirstCellResidual rationalMobiusProbe rationalDelayedSeries
+    apply tsum_congr
+    intro n
+    have hpoint : (φ (Real.log n) : ℂ) - 1 =
+        a + ((v - Real.log n : ℝ) : ℂ) +
+          ((φ (v - (v - Real.log n)) - (T - (v - (v - Real.log n))) : ℝ) : ℂ) := by
+      rw [show v - (v - Real.log n) = Real.log n by ring]
+      dsimp [a]
+      push_cast
+      ring
+    have hcoef (c : ℂ) : c * ((φ (Real.log n) : ℂ) - 1) * b (v - Real.log n) =
+        c * ((a * b (v - Real.log n) + ((v - Real.log n : ℝ) : ℂ) *
+          b (v - Real.log n)) + err (v - Real.log n)) := by
+      rw [hpoint]
+      dsimp [err]
+      ring
+    by_cases hn : Real.log (n : ℝ) ≤ T - 3 / 2
+    · rw [hφ _ hn, Complex.ofReal_one, sub_self, mul_zero, zero_mul]
+      symm
+      rw [← hcoef, hφ _ hn, Complex.ofReal_one, sub_self, mul_zero, zero_mul]
+    · rw [rationalZetaCompanion_eq_probe_of_lt_log_two b hb (by linarith)]
+      apply hcoef
+  rw [hsum, rationalMobiusProbe_add
+    (fun u hu ↦ by simp [hb _ hu]) (fun u hu ↦ by simp [err, hb _ hu]),
+    rationalMobiusProbe_add (fun u hu ↦ by simp [hb _ hu])
+      (fun u hu ↦ by simp [hb _ hu]),
+    rationalMobiusProbe_const_mul a]
+
+/-- Subtracting two observations at the same time cancels the common affine
+test and leaves a multiple of the smoothed Möbius sum plus the cutoff errors. -/
+theorem rationalFirstCellResidual_sub_eq_mobius_add_errors
+    (b : ℝ → ℂ) (φ ψ : ℝ → ℝ) {T S v : ℝ}
+    (hb : ∀ u < 0, b u = 0)
+    (hφ : ∀ x ≤ T - 3 / 2, φ x = 1) (hψ : ∀ x ≤ S - 3 / 2, ψ x = 1)
+    (hvT : v - T < Real.log 2 - 3 / 2) (hvS : v - S < Real.log 2 - 3 / 2) :
+    rationalFirstCellResidual b ψ v - rationalFirstCellResidual b φ v =
+      ((S - T : ℝ) : ℂ) * rationalMobiusProbe b v +
+        (rationalMobiusProbe (fun u ↦ ((ψ (v - u) - (S - (v - u)) : ℝ) : ℂ) * b u) v -
+         rationalMobiusProbe (fun u ↦ ((φ (v - u) - (T - (v - u)) : ℝ) : ℂ) * b u) v) := by
+  rw [rationalFirstCellResidual_eq_affine_add_error b ψ hb hψ hvS,
+    rationalFirstCellResidual_eq_affine_add_error b φ hb hφ hvT]
+  push_cast
+  ring
+
+private theorem rationalDelayedSeries_term_shift (a : ℕ → ℂ) (n : ℕ) (z : ℂ) :
+    LSeries.term a (1 / 2) n * Complex.exp (-z * (Real.log n : ℂ)) =
+      LSeries.term a (1 / 2 + z) n := by
+  by_cases hn : n = 0
+  · simp [hn]
+  have hnC : (n : ℂ) ≠ 0 := by exact_mod_cast hn
+  rw [LSeries.term_of_ne_zero hn, LSeries.term_of_ne_zero hn, Complex.cpow_add _ _ hnC,
+    Complex.cpow_def_of_ne_zero hnC z, Complex.natCast_log]
+  rw [show -z * Complex.log (n : ℂ) = -(Complex.log (n : ℂ) * z) by ring,
+    Complex.exp_neg]
+  simp only [div_eq_mul_inv, mul_inv_rev, mul_left_comm, mul_comm]
+
+/-- Absolute Dirichlet convergence allows the Laplace transform to pass
+through the actual logarithmic delay series. -/
+theorem exactPrefixLaplace_rationalDelayedSeries
+    (a : ℕ → ℂ) (b : ℝ → ℂ) (z : ℂ)
+    (hb : ∀ u < 0, b u = 0)
+    (hbI : Integrable (fun u ↦ b u * Complex.exp (-z * (u : ℂ))))
+    (ha : LSeriesSummable a (1 / 2 + z)) :
+    exactPrefixLaplace (rationalDelayedSeries a b) z =
+      LSeries a (1 / 2 + z) * exactPrefixLaplace b z := by
+  let f (n : ℕ) (u : ℝ) :=
+    (LSeries.term a (1 / 2) n * b (u - Real.log n)) * Complex.exp (-z * (u : ℂ))
+  let g (u : ℝ) := b u * Complex.exp (-z * (u : ℂ))
+  have hfg (n : ℕ) (u : ℝ) :
+      f n u = LSeries.term a (1 / 2 + z) n * g (u - Real.log n) := by
+    change _ = _ * (b (u - Real.log n) * Complex.exp (-z * ((u - Real.log n : ℝ) : ℂ)))
+    rw [← rationalDelayedSeries_term_shift, ← cexp_mul_translate]
+  have hInt (n : ℕ) : Integrable (f n) := by
+    change Integrable (fun u ↦ f n u)
+    simp_rw [hfg]
+    exact (hbI.comp_sub_right _).const_mul _
+  have hsum : Summable (fun n ↦ ∫ u : ℝ, ‖f n u‖) := by
+    simp_rw [hfg, norm_mul, integral_const_mul, integral_sub_right_eq_self (fun u ↦ ‖g u‖)]
+    exact ha.norm.mul_right _
+  unfold exactPrefixLaplace
+  simp_rw [rationalDelayedSeries, ← (summable_rationalDelayedSeries a b _ hb).tsum_mul_right]
+  change (∫ u : ℝ, ∑' n, f n u) = _
+  rw [← integral_tsum_of_summable_integral_norm hInt hsum]
+  simp_rw [hfg, integral_const_mul, integral_sub_right_eq_self g]
+  exact tsum_mul_right
+
+private theorem LSeries_one_eq_riemannZeta_firstCell {s : ℂ} (hs : 1 < s.re) :
+    LSeries (1 : ℕ → ℂ) s = riemannZeta s := by
+  have h0 : s ≠ 0 := fun h ↦ by norm_num [h] at hs
+  rw [zeta_eq_tsum_one_div_nat_cpow hs]
+  unfold LSeries
+  exact tsum_congr fun n ↦ by rw [LSeries.term_of_ne_zero' h0]; rfl
+
+private theorem summable_moebius_firstCell {s : ℂ} (hs : 1 < s.re) :
+    LSeriesSummable (fun n ↦ (ArithmeticFunction.moebius n : ℂ)) s := by
+  apply LSeriesSummable_of_bounded_of_one_lt_re (m := 1) _ hs
+  intro n hn
+  simpa using (show ((|ArithmeticFunction.moebius n| : ℤ) : ℝ) ≤ 1 by
+    exact_mod_cast ArithmeticFunction.abs_moebius_le_one (n := n))
+
+private theorem LSeries_moebius_mul_riemannZeta_firstCell {s : ℂ} (hs : 1 < s.re) :
+    LSeries (fun n ↦ (ArithmeticFunction.moebius n : ℂ)) s * riemannZeta s = 1 := by
+  let a : ArithmeticFunction ℂ := (ArithmeticFunction.moebius : ArithmeticFunction ℂ)
+  let b : ArithmeticFunction ℂ := (ArithmeticFunction.zeta : ArithmeticFunction ℂ)
+  have hb_eq : ∀ {n : ℕ}, n ≠ 0 → b n = (1 : ℕ → ℂ) n := by
+    intro n hn
+    simp [b, ArithmeticFunction.zeta_apply, hn]
+  have haS : LSeriesSummable (fun n ↦ a n) s := by
+    simpa [a] using summable_moebius_firstCell hs
+  have hbS : LSeriesSummable (fun n ↦ b n) s :=
+    LSeriesSummable_of_bounded_of_one_lt_re (m := 1)
+      (fun n hn ↦ by rw [hb_eq hn]; simp) hs
+  have h := (ArithmeticFunction.LSeries_mul' haS hbS).symm
+  have hab : a * b = 1 := ArithmeticFunction.coe_moebius_mul_coe_zeta
+  rw [hab] at h
+  have hδ : (fun n ↦ (1 : ArithmeticFunction ℂ) n) = LSeries.delta := by
+    funext n
+    simp [ArithmeticFunction.one_apply, LSeries.delta]
+  rw [hδ, LSeries_delta, LSeries_congr hb_eq s,
+    LSeries_one_eq_riemannZeta_firstCell hs] at h
+  simpa [a] using h
+
+/-- On the absolute Euler half-plane, the transform of the rational companion
+is the probe transform multiplied by the continued Riemann zeta function. -/
+theorem exactPrefixLaplace_rationalZetaCompanion
+    (b : ℝ → ℂ) (z : ℂ) (hz : 1 / 2 < z.re)
+    (hb : ∀ u < 0, b u = 0)
+    (hbI : Integrable (fun u ↦ b u * Complex.exp (-z * (u : ℂ)))) :
+    exactPrefixLaplace (rationalZetaCompanion b) z =
+      riemannZeta (1 / 2 + z) * exactPrefixLaplace b z := by
+  have hs : 1 < (1 / 2 + z : ℂ).re := by simp [Complex.add_re]; linarith
+  rw [rationalZetaCompanion, exactPrefixLaplace_rationalDelayedSeries 1 b z hb hbI
+    (LSeriesSummable_of_bounded_of_one_lt_re (m := 1) (fun _ _ ↦ by simp) hs),
+    LSeries_one_eq_riemannZeta_firstCell hs]
+
+/-- On the absolute Euler half-plane, the exact transform of the smoothed
+Möbius sum is the probe transform divided by the Riemann zeta function. -/
+theorem exactPrefixLaplace_rationalMobiusProbe
+    (b : ℝ → ℂ) (z : ℂ) (hz : 1 / 2 < z.re)
+    (hb : ∀ u < 0, b u = 0)
+    (hbI : Integrable (fun u ↦ b u * Complex.exp (-z * (u : ℂ)))) :
+    exactPrefixLaplace (rationalMobiusProbe b) z =
+      exactPrefixLaplace b z / riemannZeta (1 / 2 + z) := by
+  have hs : 1 < (1 / 2 + z : ℂ).re := by simp [Complex.add_re]; linarith
+  rw [rationalMobiusProbe, exactPrefixLaplace_rationalDelayedSeries _ b z hb hbI
+    (summable_moebius_firstCell hs)]
+  have h := LSeries_moebius_mul_riemannZeta_firstCell hs
+  have hζ : riemannZeta (1 / 2 + z) ≠ 0 := fun h0 ↦ by rw [h0, mul_zero] at h; exact zero_ne_one h
+  apply (eq_div_iff hζ).mpr
+  rw [mul_right_comm, h, one_mul]
+
+private theorem rationalDelay_log_nonneg (n : ℕ) : 0 ≤ Real.log (n : ℝ) := by
+  rcases eq_or_ne n 0 with rfl | hn
+  · simp
+  exact Real.log_nonneg (by exact_mod_cast Nat.one_le_iff_ne_zero.mpr hn)
+
+private theorem rationalDelayedSeries_causal (a : ℕ → ℂ) (b : ℝ → ℂ)
+    (hb : ∀ u < 0, b u = 0) {v : ℝ} (hv : v < 0) :
+    rationalDelayedSeries a b v = 0 := by
+  unfold rationalDelayedSeries
+  have hz (n : ℕ) : v - Real.log (n : ℝ) < 0 := by
+    linarith [rationalDelay_log_nonneg n]
+  simp [hb _ (hz _)]
+
+set_option maxHeartbeats 1000000 in
+/-- Composition of locally finite logarithmic delay sums gives the actual
+Dirichlet convolution even on the critical-line coefficient normalization. -/
+private theorem rationalDelayedSeries_comp
+    (a c : ℕ → ℂ) (b : ℝ → ℂ) (hb : ∀ u < 0, b u = 0) (v : ℝ) :
+    rationalDelayedSeries a (rationalDelayedSeries c b) v =
+      rationalDelayedSeries (LSeries.convolution a c) b v := by
+  classical
+  let f (p : ℕ × ℕ) : ℂ :=
+    LSeries.term a (1 / 2) p.1 *
+      (LSeries.term c (1 / 2) p.2 * b (v - Real.log p.1 - Real.log p.2))
+  let D := Finset.range (⌊Real.exp v⌋₊ + 1)
+  have hlarge (i : ℕ) (hi : i ∉ D) : v < Real.log (i : ℝ) := by
+    have hN : ⌊Real.exp v⌋₊ < i := by simpa [D, Finset.mem_range] using hi
+    exact (Real.lt_log_iff_exp_lt (by exact_mod_cast Nat.zero_lt_of_lt hN)).mpr
+      (Nat.lt_of_floor_lt hN)
+  have hfS : Summable f := by
+    apply summable_of_ne_finset_zero (s := D ×ˢ D)
+    intro p hp
+    rcases not_and_or.mp (fun h ↦ hp (Finset.mem_product.mpr h)) with h1 | h2
+    · have harg : v - Real.log (p.1 : ℝ) - Real.log (p.2 : ℝ) < 0 := by
+        linarith [hlarge _ h1, rationalDelay_log_nonneg p.2]
+      simp [f, hb _ harg]
+    · have harg : v - Real.log (p.1 : ℝ) - Real.log (p.2 : ℝ) < 0 := by
+        linarith [hlarge _ h2, rationalDelay_log_nonneg p.1]
+      simp [f, hb _ harg]
+  have hrow (i : ℕ) : Summable (fun j : ℕ ↦ f (i, j)) := by
+    simpa only [f] using
+      (summable_rationalDelayedSeries c b (v - Real.log i) hb).mul_left (LSeries.term a (1 / 2) i)
+  calc
+    rationalDelayedSeries a (rationalDelayedSeries c b) v = ∑' p, f p := by
+      rw [hfS.tsum_prod' hrow]
+      unfold rationalDelayedSeries
+      exact tsum_congr fun _ ↦ tsum_mul_left.symm
+    _ = ∑' n : ℕ, ∑' p : ((fun p : ℕ × ℕ ↦ p.1 * p.2) ⁻¹' {n}), f p.val :=
+      (hfS.hasSum.tsum_fiberwise _).tsum_eq.symm
+    _ = rationalDelayedSeries (LSeries.convolution a c) b v := by
+      unfold rationalDelayedSeries
+      refine tsum_congr fun n ↦ ?_
+      rw [LSeries.term_convolution', ← tsum_mul_right]
+      refine tsum_congr fun p ↦ ?_
+      have hp : p.val.1 * p.val.2 = n := p.property
+      rcases eq_or_ne p.val.1 0 with h1 | h1
+      · simp [f, h1]
+      rcases eq_or_ne p.val.2 0 with h2 | h2
+      · simp [f, h2]
+      have hlog : Real.log (n : ℝ) = Real.log (p.val.1 : ℝ) + Real.log (p.val.2 : ℝ) := by
+        calc
+          _ = Real.log ((p.val.1 * p.val.2 : ℕ) : ℝ) :=
+            congrArg (fun k : ℕ ↦ Real.log (k : ℝ)) hp.symm
+          _ = _ := by rw [Nat.cast_mul, Real.log_mul (by exact_mod_cast h1) (by exact_mod_cast h2)]
+      rw [hlog, ← sub_sub]
+      simp [f, mul_assoc]
+
+/-- The genuine rational Möbius coefficient sequence is a pointwise inverse
+for the zeta companion after testing against any causal profile. -/
+theorem rationalMobiusProbe_rationalZetaCompanion
+    (b : ℝ → ℂ) (hb : ∀ u < 0, b u = 0) (v : ℝ) :
+    rationalMobiusProbe (rationalZetaCompanion b) v = b v := by
+  unfold rationalMobiusProbe rationalZetaCompanion
+  rw [rationalDelayedSeries_comp _ _ b hb]
+  let a : ArithmeticFunction ℂ := (ArithmeticFunction.moebius : ArithmeticFunction ℂ)
+  let c : ArithmeticFunction ℂ := (ArithmeticFunction.zeta : ArithmeticFunction ℂ)
+  have hc : ∀ {n : ℕ}, n ≠ 0 → (1 : ℕ → ℂ) n = c n := by
+    intro n hn
+    simp [c, ArithmeticFunction.zeta_apply, hn]
+  change rationalDelayedSeries (LSeries.convolution (fun n ↦ a n) 1) b v = b v
+  rw [LSeries.convolution_congr (fun _ ↦ rfl) hc, ArithmeticFunction.coe_mul,
+    show a * c = 1 from ArithmeticFunction.coe_moebius_mul_coe_zeta]
+  unfold rationalDelayedSeries
+  rw [tsum_eq_single 1]
+  · simp [LSeries.term]
+  intro n hn
+  by_cases hn0 : n = 0
+  · simp [hn0]
+  simp [hn, hn0]
+
+/-- If a trial has finite support, its exact kernel residual is the missing
+rational reciprocal series used in the first-window calculation. -/
+theorem rationalFirstCellResidual_eq_exactPrefixKernelResidual
+    (b : ℝ → ℂ) (hb : ∀ u < 0, b u = 0) (φ : ℝ → ℝ) (J : Finset ℕ)
+    (hJ : ∀ n ∉ J, n ≠ 0 → φ (Real.log n) = 0) (v : ℝ) :
+    rationalFirstCellResidual b φ v =
+      exactPrefixKernelResidual (rationalZetaCompanion b) b (fun n : ℕ ↦ Real.log n) J
+        (fun n ↦ LSeries.term (fun m ↦ (ArithmeticFunction.moebius m : ℂ)) (1 / 2) n *
+          (φ (Real.log n) : ℂ)) v := by
+  let a (n : ℕ) := LSeries.term (fun m ↦ (ArithmeticFunction.moebius m : ℂ)) (1 / 2) n
+  let K := rationalZetaCompanion b
+  let G (n : ℕ) := a n * (φ (Real.log n) : ℂ) * K (v - Real.log n)
+  let U (n : ℕ) := a n * K (v - Real.log n)
+  have hG (n : ℕ) (hn : n ∉ J) : G n = 0 := by
+    rcases eq_or_ne n 0 with rfl | hn0
+    · simp [G, a]
+    · simp [G, hJ n hn hn0]
+  have hGS : Summable G := summable_of_ne_finset_zero hG
+  have hUS : Summable U :=
+    summable_rationalDelayedSeries _ K v (fun _ hx ↦ rationalDelayedSeries_causal _ b hb hx)
+  have hU : ∑' n, U n = b v := rationalMobiusProbe_rationalZetaCompanion b hb v
+  have heq (n : ℕ) : a n * ((φ (Real.log n) : ℂ) - 1) * K (v - Real.log n) = G n - U n := by
+    dsimp [G, U]
+    ring
+  unfold rationalFirstCellResidual exactPrefixKernelResidual
+  change (∑' n, a n * ((φ (Real.log n) : ℂ) - 1) * K (v - Real.log n)) = _
+  simp_rw [heq]
+  rw [hGS.tsum_sub hUS, hU, tsum_eq_sum hG]
+
+
+end RiemannMasullo.Isolated
+
+end RationalFirstCell
+
+
 section ExteriorZerosArithmeticUpper
 
 open Function NumberField Set
