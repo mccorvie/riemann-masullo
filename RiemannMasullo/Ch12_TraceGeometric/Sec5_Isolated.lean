@@ -33928,6 +33928,1659 @@ end RiemannMasullo.Isolated
 end CausalSecondMomentEvaluation
 
 
+section ActualHeckeGerm
+
+open Complex Filter Function MeasureTheory NumberField Set
+open scoped ComplexConjugate FourierTransform Interval NNReal Topology
+
+namespace RiemannMasullo.Isolated
+
+open PoleCompensationGeometry5571 PrimeGapFourierCancellation
+
+/-- The positive-angle half of the even principal-pole spectrum. -/
+noncomputable def positiveEulerPoleSpectrum : ℝ → ℂ :=
+  (Ioi (0 : ℝ)).indicator (fun v ↦
+    (2 : ℂ) * poleCompensationSpectrum (1 / 2) (Real.log 2 / (2 * Real.pi)) v)
+
+theorem positiveEulerPoleSpectrum_support :
+    support positiveEulerPoleSpectrum ⊆ Icc 0 (Real.log 2 / (2 * Real.pi)) := by
+  intro v hv
+  by_contra hn
+  have hz : positiveEulerPoleSpectrum v = 0 := by
+    by_cases hv' : 0 < v
+    · have hnot : v ∉ Icc (-(Real.log 2 / (2 * Real.pi))) (Real.log 2 / (2 * Real.pi)) :=
+        fun hh ↦ hn ⟨hv'.le, hh.2⟩
+      simp [positiveEulerPoleSpectrum, poleCompensationSpectrum, hv', hnot]
+    · simp [positiveEulerPoleSpectrum, hv']
+  exact hv hz
+
+theorem integrable_positiveEulerPoleSpectrum :
+    Integrable positiveEulerPoleSpectrum :=
+  ((integrable_poleCompensationSpectrum (1 / 2) (Real.log 2 / (2 * Real.pi))).const_mul 2).indicator
+    measurableSet_Ioi
+
+/-- The holomorphic principal-pole cutoff on the right half-plane. -/
+noncomputable def analyticPoleCompensation (x : ℂ) : ℂ :=
+  ((2 * Real.pi : ℝ) : ℂ) * weight positiveEulerPoleSpectrum (Complex.I * x)
+
+theorem analyticPoleCompensation_differentiable : Differentiable ℂ analyticPoleCompensation := by
+  have hc : HasCompactSupport positiveEulerPoleSpectrum :=
+    HasCompactSupport.of_support_subset_isCompact isCompact_Icc positiveEulerPoleSpectrum_support
+  have hDiff := differentiable_weight integrable_positiveEulerPoleSpectrum hc
+  exact (hDiff.comp (by fun_prop : Differentiable ℂ (fun x : ℂ ↦ Complex.I * x))).const_mul _
+
+private theorem poleCompensationSpectrum_neg (a d v : ℝ) :
+    poleCompensationSpectrum a d (-v) = poleCompensationSpectrum a d v := by
+  have hm : -v ∈ Icc (-d) d ↔ v ∈ Icc (-d) d := by
+    simp only [mem_Icc, neg_le_neg_iff, neg_le]
+    exact and_comm
+  have hf (u : ℝ) : Real.cosh (2 * Real.pi * (-v) * u) = Real.cosh (2 * Real.pi * v * u) := by
+    rw [mul_neg, neg_mul, Real.cosh_neg]
+  by_cases hv : v ∈ Icc (-d) d
+  · simp only [poleCompensationSpectrum, indicator_of_mem hv, indicator_of_mem (hm.mpr hv), hf]
+  · simp only [poleCompensationSpectrum, indicator_of_notMem hv, indicator_of_notMem (fun h ↦ hv (hm.mp h))]
+
+private theorem poleCompensationSpectrum_im (a d v : ℝ) :
+    (poleCompensationSpectrum a d v).im = 0 := by
+  by_cases hv : v ∈ Icc (-d) d
+  · simp only [poleCompensationSpectrum, indicator_of_mem hv]
+    change (∫ u in 0..a, Complex.ofRealCLM (Real.cosh (2 * Real.pi * v * u))).im = 0
+    have hj : IntervalIntegrable (fun u ↦ Complex.ofRealCLM (Real.cosh (2 * Real.pi * v * u))) volume 0 a :=
+      (Complex.ofRealCLM.continuous.comp (by fun_prop)).intervalIntegrable 0 a
+    change Complex.imCLM (∫ u in 0..a, Complex.ofRealCLM (Real.cosh (2 * Real.pi * v * u))) = 0
+    rw [← Complex.imCLM.intervalIntegral_comp_comm hj]
+    simp only [Complex.imCLM_apply, Complex.ofRealCLM_apply,
+      Complex.ofReal_im, intervalIntegral.integral_zero]
+  · simp [poleCompensationSpectrum, hv]
+
+theorem analyticPoleCompensation_boundary_re (t : ℝ) :
+    (analyticPoleCompensation ((t : ℂ) * I)).re =
+      poleCompensation (1 / 2) (Real.log 2 / (2 * Real.pi)) t := by
+  let κ := poleCompensationSpectrum (1 / 2) (Real.log 2 / (2 * Real.pi))
+  let E (v : ℝ) := Complex.exp (((-2 * Real.pi * v * t : ℝ) : ℂ) * I)
+  have hEn (v : ℝ) : ‖E v‖ = 1 := by simp [E, Complex.norm_exp, Complex.mul_re]
+  have hEi (φ : ℝ → ℂ) (hφ : Integrable φ) : Integrable (fun v ↦ E v * φ v) := by
+    have hEc : Continuous E := by unfold E; fun_prop
+    exact hφ.norm.mono' (hEc.aestronglyMeasurable.mul hφ.aestronglyMeasurable)
+      (ae_of_all _ fun v ↦ by simp [hEn])
+  have hFourier (φ : ℝ → ℂ) : 𝓕 φ t = ∫ v, E v * φ v := by
+    rw [Real.fourier_eq']
+    apply integral_congr_ae
+    filter_upwards with v
+    simp only [E, Real.inner_apply, smul_eq_mul]
+    congr 2
+    push_cast
+    ring
+  have hweight : weight positiveEulerPoleSpectrum (I * ((t : ℂ) * I)) = 𝓕 positiveEulerPoleSpectrum t := by
+    rw [hFourier]
+    unfold weight
+    apply integral_congr_ae
+    filter_upwards with v
+    congr 2
+    push_cast
+    rw [← mul_assoc I (t : ℂ) I, mul_comm I (t : ℂ), mul_assoc (t : ℂ) I I, ← pow_two I, I_sq]
+    ring
+  let W (v : ℝ) := (E v * κ v).re
+  have hEven : ∀ v : ℝ, W (-v) = W v := by
+    intro v
+    change (E (-v) * κ (-v)).re = (E v * κ v).re
+    rw [show κ (-v) = κ v from poleCompensationSpectrum_neg _ _ _]
+    have hk : (κ v).im = 0 := poleCompensationSpectrum_im _ _ _
+    simp only [Complex.mul_re, hk, mul_zero, sub_zero]
+    congr 1
+    simp [E, Complex.exp_re, Complex.mul_re, Complex.mul_im, Real.cos_neg]
+  have hWabs (v : ℝ) : W |v| = W v := by
+    rw [abs_eq_max_neg]
+    by_cases hv : 0 ≤ v
+    · rw [max_eq_left (by linarith)]
+    · rw [max_eq_right (by linarith), hEven v]
+  have hR (v : ℝ) : (E v * positiveEulerPoleSpectrum v).re =
+      (Ioi (0 : ℝ)).indicator (fun y ↦ 2 * W y) v := by
+    by_cases hv : v ∈ Ioi (0 : ℝ)
+    · simp only [positiveEulerPoleSpectrum, indicator_of_mem hv]
+      change (E v * (2 * κ v)).re = _
+      rw [← mul_assoc, mul_comm (E v) 2, mul_assoc]
+      simp [W, Complex.mul_re]
+    · simp [positiveEulerPoleSpectrum, hv]
+  unfold analyticPoleCompensation poleCompensation
+  rw [hweight, Complex.mul_re]
+  simp only [Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
+  congr 1
+  rw [hFourier, hFourier]
+  have h₁ := (Complex.reCLM.integral_comp_comm (hEi _ integrable_positiveEulerPoleSpectrum)).symm
+  have h₂ := (Complex.reCLM.integral_comp_comm (hEi κ (integrable_poleCompensationSpectrum _ _))).symm
+  change (∫ v, E v * positiveEulerPoleSpectrum v).re = (∫ v, E v * κ v).re
+  rw [show (∫ v, E v * positiveEulerPoleSpectrum v).re =
+      ∫ v, (E v * positiveEulerPoleSpectrum v).re by exact h₁,
+    show (∫ v, E v * κ v).re = ∫ v, (E v * κ v).re by exact h₂]
+  simp_rw [hR]
+  rw [integral_indicator measurableSet_Ioi, integral_const_mul]
+  change 2 * (∫ v in Ioi 0, W v) = ∫ v, W v
+  rw [← integral_comp_abs]
+  exact integral_congr_ae (ae_of_all _ hWabs)
+
+end RiemannMasullo.Isolated
+
+namespace RiemannMasullo.Isolated
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+local notation "U𝔽" => PontryaginDual C𝔽
+set_option quotPrecheck false
+local notation "finiteL(" χ ")" => (finiteHeckeL_exists_continuation χ).choose
+
+/-- The finite Hecke function in centered coordinates, with the principal
+pole multiplier and its bounded low-frequency correction. -/
+noncomputable def rawPoleCompensatedHeckeL (χ : U𝔽) (x : ℂ) : ℂ := by
+  classical
+  exact if χ = 1 then
+    ((x - 1 / 2) / (x + 1 / 2)) * finiteL(χ) (x + 1 / 2) *
+      Complex.exp (analyticPoleCompensation x)
+    else finiteL(χ) (x + 1 / 2)
+
+/-- Use the removable value at the canceled principal pole. -/
+noncomputable def normalizedPoleCompensatedHeckeL (χ : U𝔽) : ℂ → ℂ :=
+  toMeromorphicNFOn (rawPoleCompensatedHeckeL χ) univ
+
+private theorem meromorphic_finiteHeckeL_shift (χ : U𝔽) (x : ℂ) :
+    MeromorphicAt (fun y : ℂ ↦ finiteL(χ) (y + 1 / 2)) x := by
+  exact meromorphicAt_fun_comp_add_const_iff_meromorphicAt.mpr
+    ((finiteHeckeL_exists_continuation χ).choose_spec.1 (mem_univ _)).meromorphicAt
+
+private theorem analytic_finiteHeckeL_of_re_pos
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1) (s : ℂ) (hs : 0 < s.re)
+    (hp : ¬(χ = 1 ∧ s = 1)) :
+    AnalyticAt ℂ finiteL(χ) s := by
+  have hOrd := LogModulusDivisor.completed_order_nonneg τ hτ χ hχ s hs hp
+  rw [← LogModulusDivisor.finite_order_eq_completed χ s hs] at hOrd
+  have hNF := (finiteHeckeL_exists_continuation χ).choose_spec.1 (mem_univ s)
+  exact hNF.meromorphicOrderAt_nonneg_iff_analyticAt.mp hOrd
+
+private theorem rawPoleCompensatedHeckeL_meromorphic (χ : U𝔽) :
+    MeromorphicOn (rawPoleCompensatedHeckeL χ) univ := by
+  classical
+  intro x _
+  by_cases h : χ = 1
+  · have hA : AnalyticAt ℂ (fun z ↦ Complex.exp (analyticPoleCompensation z)) x :=
+      (analyticPoleCompensation_differentiable.cexp).analyticAt x
+    have hr : MeromorphicAt (fun z : ℂ ↦ (z - 1 / 2) / (z + 1 / 2)) x := by
+      exact ((by fun_prop : AnalyticAt ℂ (fun z : ℂ ↦ z - 1 / 2) x).meromorphicAt).div
+        ((by fun_prop : AnalyticAt ℂ (fun z : ℂ ↦ z + 1 / 2) x).meromorphicAt)
+    have he : rawPoleCompensatedHeckeL χ = ((fun z : ℂ ↦ (z - 1 / 2) / (z + 1 / 2)) *
+        (fun z : ℂ ↦ finiteL(χ) (z + 1 / 2))) * (fun z ↦ Complex.exp (analyticPoleCompensation z)) := by
+      funext z
+      rw [rawPoleCompensatedHeckeL, ite_eq_left h]
+      rfl
+    rw [he]
+    exact (hr.mul (meromorphic_finiteHeckeL_shift χ x)).mul hA.meromorphicAt
+  · have he : rawPoleCompensatedHeckeL χ = (fun z : ℂ ↦ finiteL(χ) (z + 1 / 2)) := by
+      funext z
+      rw [rawPoleCompensatedHeckeL, ite_eq_right h]
+    rw [he]
+    exact meromorphic_finiteHeckeL_shift χ x
+
+private theorem rawPoleCompensatedHeckeL_analyticAt
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1) {x : ℂ} (hx : -(1 / 4 : ℝ) < x.re)
+    (hp : ¬(χ = 1 ∧ x = 1 / 2)) :
+    AnalyticAt ℂ (rawPoleCompensatedHeckeL χ) x := by
+  classical
+  have hxpos : 0 < (x + (1 / 2 : ℂ)).re := by
+    rw [Complex.add_re]
+    norm_num
+    linarith
+  have hp' : ¬(χ = 1 ∧ x + (1 / 2 : ℂ) = 1) := by
+    rintro ⟨he, h⟩
+    exact hp ⟨he, by linear_combination h⟩
+  have hL : AnalyticAt ℂ (fun z : ℂ ↦ finiteL(χ) (z + 1 / 2)) x :=
+    (analytic_finiteHeckeL_of_re_pos τ hτ χ hχ _ hxpos hp').comp
+      (f := fun z : ℂ ↦ z + 1 / 2) (x := x)
+      (by fun_prop : AnalyticAt ℂ (fun z : ℂ ↦ z + 1 / 2) x)
+  by_cases h : χ = 1
+  · have hden : x + (1 / 2 : ℂ) ≠ 0 := fun hh ↦ by
+      rw [hh, Complex.zero_re] at hxpos
+      exact (lt_irrefl _) hxpos
+    have hr : AnalyticAt ℂ (fun z : ℂ ↦ (z - 1 / 2) / (z + 1 / 2)) x :=
+      (by fun_prop : AnalyticAt ℂ (fun z : ℂ ↦ z - 1 / 2) x).div
+        (by fun_prop : AnalyticAt ℂ (fun z : ℂ ↦ z + 1 / 2) x) hden
+    have hA : AnalyticAt ℂ (fun z ↦ Complex.exp (analyticPoleCompensation z)) x :=
+      (analyticPoleCompensation_differentiable.cexp).analyticAt x
+    have he : rawPoleCompensatedHeckeL χ = ((fun z : ℂ ↦ (z - 1 / 2) / (z + 1 / 2)) *
+        (fun z : ℂ ↦ finiteL(χ) (z + 1 / 2))) * (fun z ↦ Complex.exp (analyticPoleCompensation z)) := by
+      funext z
+      rw [rawPoleCompensatedHeckeL, ite_eq_left h]
+      rfl
+    rw [he]
+    exact (hr.mul hL).mul hA
+  · have he : rawPoleCompensatedHeckeL χ = (fun z : ℂ ↦ finiteL(χ) (z + 1 / 2)) := by
+      funext z
+      rw [rawPoleCompensatedHeckeL, ite_eq_right h]
+    rw [he]
+    exact hL
+
+theorem normalizedPoleCompensatedHeckeL_eq_of_re_gt
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1) {x : ℂ} (hx : -(1 / 4 : ℝ) < x.re)
+    (hp : ¬(χ = 1 ∧ x = 1 / 2)) :
+    normalizedPoleCompensatedHeckeL χ x = rawPoleCompensatedHeckeL χ x := by
+  rw [normalizedPoleCompensatedHeckeL,
+    toMeromorphicNFOn_eq_toMeromorphicNFAt (rawPoleCompensatedHeckeL_meromorphic _) (mem_univ x),
+    toMeromorphicNFAt_eq_self.mpr (rawPoleCompensatedHeckeL_analyticAt τ hτ χ hχ hx hp).meromorphicNFAt]
+
+private theorem rawPoleCompensatedHeckeL_principal_order :
+    meromorphicOrderAt (rawPoleCompensatedHeckeL (1 : U𝔽)) (1 / 2 : ℂ) = 0 := by
+  classical
+  let a : ℂ := 1 / 2
+  let L : ℂ → ℂ := fun z ↦ finiteL((1 : U𝔽)) (z + a)
+  let g : ℂ → ℂ := fun z ↦ (z + a)⁻¹ * Complex.exp (analyticPoleCompensation z)
+  have hg : AnalyticAt ℂ g a := by
+    refine ((by fun_prop : AnalyticAt ℂ (fun z : ℂ ↦ z + a) a).inv (by norm_num [a])).mul ?_
+    exact (analyticPoleCompensation_differentiable.cexp).analyticAt a
+  have hgn : g a ≠ 0 := mul_ne_zero (inv_ne_zero (by norm_num [a])) (Complex.exp_ne_zero _)
+  have hEq : rawPoleCompensatedHeckeL (1 : U𝔽) = g * ((· - a) * L) := by
+    funext z
+    simp [rawPoleCompensatedHeckeL, Pi.mul_apply, g, L, a, div_eq_mul_inv]
+    ring
+  have hL : MeromorphicAt L a := meromorphic_finiteHeckeL_shift _ _
+  have hLorder : meromorphicOrderAt L a = -1 := by
+    dsimp [L]
+    rw [meromorphicOrderAt_fun_comp_add_const_eq_meromorphicOrderAt, show a + a = 1 by norm_num [a],
+      LogModulusDivisor.finite_order_eq_completed _ _ (by norm_num),
+      LogModulusDivisor.completed_trivial_order_one]
+  rw [hEq, meromorphicOrderAt_mul_of_ne_zero hg hgn,
+    meromorphicOrderAt_mul ((by fun_prop : AnalyticAt ℂ (· - a) a).meromorphicAt) hL,
+    meromorphicOrderAt_id_sub_const, hLorder]
+  norm_num
+
+theorem normalizedPoleCompensatedHeckeL_differentiableOn
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1) :
+    DifferentiableOn ℂ (normalizedPoleCompensatedHeckeL χ)
+      (Complex.re ⁻¹' Ioi (-(1 / 4 : ℝ))) := by
+  intro x hx
+  have hNF : MeromorphicNFAt (normalizedPoleCompensatedHeckeL χ) x :=
+    meromorphicNFOn_toMeromorphicNFOn _ _ (mem_univ x)
+  apply (hNF.meromorphicOrderAt_nonneg_iff_analyticAt.mp ?_).differentiableAt.differentiableWithinAt
+  have heq := meromorphicOrderAt_toMeromorphicNFOn (rawPoleCompensatedHeckeL_meromorphic χ) (mem_univ x)
+  change meromorphicOrderAt (normalizedPoleCompensatedHeckeL χ) x = _ at heq
+  rw [heq]
+  by_cases hp : χ = 1 ∧ x = 1 / 2
+  · obtain ⟨rfl, rfl⟩ := hp
+    rw [rawPoleCompensatedHeckeL_principal_order]
+  · exact (rawPoleCompensatedHeckeL_analyticAt τ hτ χ hχ hx hp).meromorphicOrderAt_nonneg
+
+theorem normalizedPoleCompensatedHeckeL_boundary_norm
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1) (t : ℝ) :
+    ‖normalizedPoleCompensatedHeckeL χ ((t : ℂ) * I)‖ =
+      ‖finiteL(χ) ((1 / 2 : ℂ) + (t : ℂ) * I) * explicitEulerWeight_poleCompensator χ t‖ := by
+  classical
+  have hx : ((t : ℂ) * I).re = 0 := by simp [Complex.mul_re]
+  have hne : (t : ℂ) * I ≠ 1 / 2 := fun heq ↦ by
+    rw [heq] at hx
+    norm_num at hx
+  rw [normalizedPoleCompensatedHeckeL_eq_of_re_gt τ hτ χ hχ (by rw [hx]; norm_num)
+    (fun h ↦ hne h.2)]
+  by_cases h : χ = 1
+  · have hnorm : ‖(t : ℂ) * I - 1 / 2‖ = ‖(t : ℂ) * I + 1 / 2‖ := by
+      have he : -conj ((t : ℂ) * I + 1 / 2) = (t : ℂ) * I - 1 / 2 := by
+        simp [Complex.conj_ofReal, ← Complex.ofReal_ofNat]
+        ring
+      rw [← he, norm_neg, Complex.norm_conj]
+    have hden : (t : ℂ) * I + 1 / 2 ≠ 0 := fun he ↦ by
+      have h := congrArg Complex.re he
+      rw [Complex.add_re, hx] at h
+      norm_num at h
+    have hr : ‖((t : ℂ) * I - 1 / 2) / ((t : ℂ) * I + 1 / 2)‖ = 1 := by
+      rw [norm_div, hnorm, div_self (norm_ne_zero_iff.mpr hden)]
+    rw [rawPoleCompensatedHeckeL, ite_eq_left h, explicitEulerWeight_poleCompensator, ite_eq_left h]
+    simp only [norm_mul, hr, one_mul, Complex.norm_exp, analyticPoleCompensation_boundary_re,
+      Complex.norm_real, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)]
+    rw [add_comm ((t : ℂ) * I)]
+  · simp only [rawPoleCompensatedHeckeL, ite_eq_right h, explicitEulerWeight_poleCompensator, mul_one]
+    rw [add_comm ((t : ℂ) * I)]
+
+theorem normalizedPoleCompensatedHeckeL_zero_of_completed_zero
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1) {s : ℂ} (hs : (1 / 2 : ℝ) < s.re)
+    (hzero : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s) :
+    normalizedPoleCompensatedHeckeL χ (s - 1 / 2) = 0 := by
+  classical
+  have hspos : 0 < s.re := by linarith
+  have hd := MeromorphicOn.divisor_apply (continuedCompletedHeckeL_spec χ).1.meromorphicOn (mem_univ s)
+  rw [hd] at hzero
+  have hord : 0 < meromorphicOrderAt (continuedCompletedHeckeL χ) s := by
+    contrapose! hzero
+    simpa using WithTop.untop₀_le_untop₀ (by simp : (0 : WithTop ℤ) ≠ ⊤) hzero
+  have hp : ¬(χ = 1 ∧ s = 1) := by
+    rintro ⟨rfl, rfl⟩
+    change 0 < meromorphicOrderAt ((completedHeckeL_exists_continuation (1 : U𝔽)).choose) 1 at hord
+    rw [LogModulusDivisor.completed_trivial_order_one] at hord
+    change ((0 : ℤ) : WithTop ℤ) < ((-1 : ℤ) : WithTop ℤ) at hord
+    exact (by decide : ¬ (0 : ℤ) < -1) (WithTop.coe_lt_coe.mp hord)
+  have hfpos : 0 < meromorphicOrderAt finiteL(χ) s := by
+    rw [LogModulusDivisor.finite_order_eq_completed χ s hspos]
+    exact hord
+  have hfzero : finiteL(χ) s = 0 := by
+    by_contra hne
+    have hNF := (finiteHeckeL_exists_continuation χ).choose_spec.1 (mem_univ s)
+    exact (ne_of_gt hfpos) (hNF.meromorphicOrderAt_eq_zero_iff.mpr hne)
+  have hne : ¬(χ = 1 ∧ s - (1 / 2 : ℂ) = 1 / 2) := by
+    rintro ⟨he, hx⟩
+    exact hp ⟨he, by linear_combination hx⟩
+  rw [normalizedPoleCompensatedHeckeL_eq_of_re_gt τ hτ χ hχ
+    (by simp [Complex.sub_re]; linarith) hne, rawPoleCompensatedHeckeL]
+  simp [hfzero]
+
+end RiemannMasullo.Isolated
+
+namespace RiemannMasullo.Isolated
+
+open PoleCompensationGeometry5571 PrimeGapFourierCancellation
+
+private theorem integral_exp_symmetric_interval (x : ℂ) (u : ℝ) :
+    (∫ v in -(1 / 2 : ℝ)..(1 / 2), Complex.exp (((v : ℂ) - x) * (u : ℂ))) =
+       2 * (Complex.exp (-(u : ℂ) * x) * (∫ v in (0 : ℝ)..(1 / 2),
+         (Real.cosh (u * v) : ℂ))) := by
+  let f (v : ℝ) := Complex.exp (((v : ℂ) - x) * (u : ℂ))
+  have hf : Continuous f := by unfold f; fun_prop
+  have hi (a b : ℝ) : IntervalIntegrable f volume a b := hf.intervalIntegrable a b
+  have hn :
+      (∫ v in -(1 / 2 : ℝ)..0, f v) = ∫ v in (0 : ℝ)..(1 / 2), f (-v) := by
+    simpa only [neg_zero] using
+      (intervalIntegral.integral_comp_neg (a := (0 : ℝ)) (b := (1 / 2 : ℝ)) f).symm
+  have hpt (v : ℝ) : f (-v) + f v =
+      (2 * Complex.exp (-(u : ℂ) * x)) * (Real.cosh (u * v) : ℂ) := by
+    unfold f
+    rw [Real.cosh_eq]
+    push_cast
+    rw [show (-(v : ℂ) - x) * u = -(u : ℂ) * x - (u : ℂ) * v by ring,
+      show ((v : ℂ) - x) * u = -(u : ℂ) * x + (u : ℂ) * v by ring,
+      Complex.exp_sub, Complex.exp_add, Complex.exp_neg]
+    ring
+  change (∫ v in -(1 / 2 : ℝ)..(1 / 2), f v) = _
+  rw [← intervalIntegral.integral_add_adjacent_intervals (hi _ 0) (hi 0 _), hn]
+  have hin : IntervalIntegrable (fun v : ℝ ↦ f (-v)) volume 0 (1 / 2) :=
+    (hf.comp continuous_neg).intervalIntegrable _ _
+  rw [← intervalIntegral.integral_add hin (hi _ _)]
+  simp_rw [hpt]
+  rw [intervalIntegral.integral_const_mul, mul_assoc]
+
+/-- The angular cutoff admits the convolution-friendly double integral. -/
+theorem analyticPoleCompensation_eq_integral (x : ℂ) :
+    analyticPoleCompensation x =
+      ∫ u in (0 : ℝ)..Real.log 2,
+        (∫ v in -(1 / 2 : ℝ)..(1 / 2), Complex.exp (((v : ℂ) - x) * (u : ℂ))) := by
+  let p : ℝ := 2 * Real.pi
+  let d : ℝ := Real.log 2 / p
+  let G (u : ℝ) := ∫ v in -(1 / 2 : ℝ)..(1 / 2), Complex.exp (((v : ℂ) - x) * (u : ℂ))
+  have hp : 0 < p := by dsimp [p]; positivity
+  have hd : 0 ≤ d := div_nonneg (Real.log_nonneg (by norm_num)) hp.le
+  have hcoeff (v : ℝ) :
+      Complex.exp ((p * v : ℝ) * (I * x) * I) * positiveEulerPoleSpectrum v =
+        (Ioc (0 : ℝ) d).indicator (fun y ↦ G (p * y)) v := by
+    by_cases hv : v ∈ Ioc (0 : ℝ) d
+    · have hv₁ : v ∈ Ioi (0 : ℝ) := hv.1
+      have hv₂ : v ∈ Icc (-d) d := ⟨by linarith [hv.1], hv.2⟩
+      simp only [positiveEulerPoleSpectrum, indicator_of_mem hv₁, indicator_of_mem hv]
+      change Complex.exp ((p * v : ℝ) * (I * x) * I) *
+        (2 * poleCompensationSpectrum (1 / 2) d v) = _
+      rw [poleCompensationSpectrum, indicator_of_mem hv₂]
+      dsimp [G]
+      rw [integral_exp_symmetric_interval]
+      have harg : ((p * v : ℝ) : ℂ) * (I * x) * I = -((p * v : ℝ) : ℂ) * x := by
+        linear_combination (((p * v : ℝ) : ℂ) * x) * I_sq
+      rw [harg]
+      dsimp [p]
+      ring
+    · rw [indicator_of_notMem hv]
+      have hnot : v ∉ support positiveEulerPoleSpectrum := by
+        intro h
+        have h' := positiveEulerPoleSpectrum_support h
+        have h0 : v ≠ 0 := by
+          intro he
+          apply h
+          simp [he, positiveEulerPoleSpectrum]
+        exact hv ⟨lt_of_le_of_ne h'.1 (Ne.symm h0), h'.2⟩
+      rw [notMem_support.mp hnot, mul_zero]
+  change (p : ℂ) * weight positiveEulerPoleSpectrum (I * x) = ∫ u in (0 : ℝ)..Real.log 2, G u
+  change (p : ℂ) * (∫ v : ℝ, Complex.exp ((p * v : ℝ) * (I * x) * I) *
+      positiveEulerPoleSpectrum v) = ∫ u in (0 : ℝ)..Real.log 2, G u
+  simp_rw [hcoeff]
+  rw [integral_indicator measurableSet_Ioc, ← intervalIntegral.integral_of_le hd]
+  have hpd : p * d = Real.log 2 := by dsimp [d]; field_simp [hp.ne']
+  rw [← Complex.real_smul, intervalIntegral.smul_integral_comp_mul_left, mul_zero, hpd]
+
+end RiemannMasullo.Isolated
+
+end ActualHeckeGerm
+
+section ActualHeckeGermDivisor
+
+open Complex Function NumberField Set
+open scoped NNReal
+
+namespace RiemannMasullo.Isolated
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+local notation "U𝔽" => PontryaginDual C𝔽
+
+/-- The removable principal-pole value is nonzero. -/
+theorem normalizedPoleCompensatedHeckeL_principal_ne_zero :
+    normalizedPoleCompensatedHeckeL (1 : U𝔽) (1 / 2) ≠ 0 := by
+  have hNF : MeromorphicNFAt (normalizedPoleCompensatedHeckeL (1 : U𝔽)) (1 / 2) :=
+    meromorphicNFOn_toMeromorphicNFOn _ _ (mem_univ _)
+  apply hNF.meromorphicOrderAt_eq_zero_iff.mp
+  exact (meromorphicOrderAt_toMeromorphicNFOn (rawPoleCompensatedHeckeL_meromorphic _) (mem_univ _)).trans
+    rawPoleCompensatedHeckeL_principal_order
+
+/-- The compensated finite continuation has exactly the completed Hecke
+zeros in the open right half-plane. -/
+theorem normalizedPoleCompensatedHeckeL_zero_iff_completed_zero
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1) {s : ℂ} (hs : (1 / 2 : ℝ) < s.re) :
+    normalizedPoleCompensatedHeckeL χ (s - 1 / 2) = 0 ↔
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s := by
+  classical
+  refine ⟨fun hzero ↦ ?_, normalizedPoleCompensatedHeckeL_zero_of_completed_zero τ hτ χ hχ hs⟩
+  let L := (finiteHeckeL_exists_continuation χ).choose
+  have hspos : 0 < s.re := by linarith
+  have hp : ¬(χ = 1 ∧ s = 1) := by
+    rintro ⟨rfl, rfl⟩
+    have he : (1 : ℂ) - 1 / 2 = 1 / 2 := by norm_num
+    rw [he] at hzero
+    exact normalizedPoleCompensatedHeckeL_principal_ne_zero hzero
+  have hp' : ¬(χ = 1 ∧ s - (1 / 2 : ℂ) = 1 / 2) := by
+    rintro ⟨he, hx⟩
+    exact hp ⟨he, by linear_combination hx⟩
+  rw [normalizedPoleCompensatedHeckeL_eq_of_re_gt τ hτ χ hχ
+    (by simp [Complex.sub_re]; linarith) hp', rawPoleCompensatedHeckeL] at hzero
+  have hLzero : L s = 0 := by
+    by_cases h : χ = 1
+    · rw [ite_eq_left h] at hzero
+      have hn : s - (1 / 2 : ℂ) - 1 / 2 ≠ 0 := fun he ↦ hp ⟨h, by linear_combination he⟩
+      have hd : s - (1 / 2 : ℂ) + 1 / 2 ≠ 0 := by
+        rw [sub_add_cancel]
+        intro he
+        rw [he, Complex.zero_re] at hspos
+        exact (lt_irrefl 0) hspos
+      have he := (mul_eq_zero.mp hzero).resolve_right (Complex.exp_ne_zero _)
+      simpa only [sub_add_cancel] using (mul_eq_zero.mp he).resolve_left (div_ne_zero hn hd)
+    · rwa [ite_eq_right h, sub_add_cancel] at hzero
+  have hOrd : 0 < meromorphicOrderAt L s := by
+    have hnonneg := LogModulusDivisor.completed_order_nonneg τ hτ χ hχ s hspos hp
+    rw [← LogModulusDivisor.finite_order_eq_completed χ s hspos] at hnonneg
+    refine lt_of_le_of_ne hnonneg ?_
+    have hNF := (finiteHeckeL_exists_continuation χ).choose_spec.1 (mem_univ s)
+    exact fun h ↦ hNF.meromorphicOrderAt_eq_zero_iff.mp h.symm hLzero
+  have hTop : meromorphicOrderAt L s ≠ ⊤ := LogModulusDivisor.finite_order_ne_top χ s
+  have hd := MeromorphicOn.divisor_apply (continuedCompletedHeckeL_spec χ).1.meromorphicOn (mem_univ s)
+  rw [hd]
+  change 0 < (meromorphicOrderAt ((completedHeckeL_exists_continuation χ).choose) s).untop₀
+  rw [← LogModulusDivisor.finite_order_eq_completed χ s hspos]
+  apply WithTop.coe_lt_coe.mp (by
+    change (0 : WithTop ℤ) < _
+    rw [WithTop.coe_untop₀_of_ne_top hTop]
+    exact hOrd : ((0 : ℤ) : WithTop ℤ) < ((meromorphicOrderAt L s).untop₀ : WithTop ℤ))
+
+end RiemannMasullo.Isolated
+
+end ActualHeckeGermDivisor
+
+section ActualHeckeGermGrowth
+
+open Asymptotics Complex Filter Function MeasureTheory NumberField Set
+open scoped ComplexOrder NNReal Topology
+
+namespace RiemannMasullo.Isolated
+
+open PrimeGapFourierCancellation
+
+private theorem norm_exp_analyticPoleCompensation_le {z : ℂ} (hz : 0 ≤ z.re) :
+    ‖Complex.exp (analyticPoleCompensation z)‖ ≤
+      Real.exp ((2 * Real.pi) * ∫ v, ‖positiveEulerPoleSpectrum v‖) := by
+  let W (v : ℝ) := Complex.exp (((2 * Real.pi * v : ℝ) : ℂ) * (I * z) * I) *
+    positiveEulerPoleSpectrum v
+  have hpoint (v : ℝ) : ‖W v‖ ≤ ‖positiveEulerPoleSpectrum v‖ := by
+    by_cases hv : v ∈ Function.support positiveEulerPoleSpectrum
+    · have hv0 : 0 ≤ v := (positiveEulerPoleSpectrum_support hv).1
+      change ‖Complex.exp (((2 * Real.pi * v : ℝ) : ℂ) * (I * z) * I) *
+        positiveEulerPoleSpectrum v‖ ≤ _
+      rw [norm_mul, Complex.norm_exp]
+      have hRe : (((2 * Real.pi * v : ℝ) : ℂ) * (I * z) * I).re =
+          -(2 * Real.pi * v * z.re) := by simp [Complex.mul_re, Complex.mul_im]
+      rw [hRe]
+      exact mul_le_of_le_one_left (norm_nonneg _) (Real.exp_le_one_iff.mpr (neg_nonpos.mpr (by positivity)))
+    · simp [W, notMem_support.mp hv]
+  rw [Complex.norm_exp, Real.exp_le_exp]
+  refine (Complex.re_le_norm _).trans ?_
+  rw [analyticPoleCompensation, norm_mul, Complex.norm_real, Real.norm_eq_abs,
+    abs_of_nonneg (by positivity : 0 ≤ 2 * Real.pi)]
+  apply mul_le_mul_of_nonneg_left _ (by positivity)
+  change ‖∫ v, W v‖ ≤ ∫ v, ‖positiveEulerPoleSpectrum v‖
+  exact (norm_integral_le_integral_norm W).trans (integral_mono_of_nonneg
+    (ae_of_all _ fun v ↦ norm_nonneg (W v)) integrable_positiveEulerPoleSpectrum.norm
+    (ae_of_all _ hpoint))
+
+private theorem norm_poleRatio_le_one {z : ℂ} (hz : 0 ≤ z.re) :
+    ‖(z - 1 / 2) / (z + 1 / 2)‖ ≤ 1 := by
+  have hden : z + (1 / 2 : ℂ) ≠ 0 := fun h ↦ by
+    have he := congrArg Complex.re h
+    norm_num [Complex.add_re] at he
+    linarith
+  rw [norm_div, div_le_one (norm_pos_iff.mpr hden)]
+  apply (sq_le_sq₀ (norm_nonneg _) (norm_nonneg _)).mp
+  rw [Complex.sq_norm, Complex.sq_norm]
+  norm_num [Complex.normSq_apply, Complex.add_re, Complex.sub_re, Complex.add_im, Complex.sub_im]
+  linarith
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+local notation "U𝔽" => PontryaginDual C𝔽
+
+/-- The pole-cancelled Hecke continuation obeys one vertical polynomial bound
+on the whole closed right half-plane. -/
+theorem normalizedPoleCompensatedHeckeL_uniform_polynomial_growth
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1) :
+    ∃ C > (0 : ℝ), ∃ k : ℕ, ∀ z : ℂ, 0 ≤ z.re →
+      ‖normalizedPoleCompensatedHeckeL χ z‖ ≤ C * (1 + |z.im|) ^ k := by
+  classical
+  let L := (finiteHeckeL_exists_continuation χ).choose
+  let f := normalizedPoleCompensatedHeckeL χ
+  let A := Real.exp ((2 * Real.pi) * ∫ v, ‖positiveEulerPoleSpectrum v‖)
+  have hA : 1 ≤ A := Real.one_le_exp_iff.mpr
+    (mul_nonneg (by positivity) (integral_nonneg fun _ ↦ norm_nonneg _))
+  have hbound {z : ℂ} (hz : 0 ≤ z.re) (hreg : ¬(χ = 1 ∧ z = 1 / 2)) :
+      ‖f z‖ ≤ A * ‖L (z + 1 / 2)‖ := by
+    have hz' : -(1 / 4 : ℝ) < z.re := by linarith
+    change ‖normalizedPoleCompensatedHeckeL χ z‖ ≤ _
+    rw [normalizedPoleCompensatedHeckeL_eq_of_re_gt τ hτ χ hχ hz' hreg, rawPoleCompensatedHeckeL]
+    by_cases hχone : χ = 1
+    · rw [ite_eq_left hχone, norm_mul, norm_mul]
+      change ‖(z - 1 / 2) / (z + 1 / 2)‖ * ‖L (z + 1 / 2)‖ *
+        ‖Complex.exp (analyticPoleCompensation z)‖ ≤ A * ‖L (z + 1 / 2)‖
+      calc
+        _ ≤ (1 * ‖L (z + 1 / 2)‖) * A := by
+          gcongr
+          · exact norm_poleRatio_le_one hz
+          · exact norm_exp_analyticPoleCompensation_le hz
+        _ = _ := by rw [one_mul, mul_comm]
+    · rw [ite_eq_right hχone]
+      exact le_mul_of_one_le_left (norm_nonneg _) hA
+  have hU := (Metric.tendstoUniformly_iff.mp
+    (finiteHeckeL_continuation_tendstoUniformly_one χ) 1 zero_lt_one)
+  rw [eventually_atTop] at hU
+  obtain ⟨R, hR⟩ := hU
+  let X := max R 2
+  have hX : 2 ≤ X := le_max_right _ _
+  have hRight {s : ℂ} (hs : X ≤ s.re) : ‖L s‖ ≤ 2 := by
+    have hh := hR _ ((le_max_left _ _).trans hs) s.im
+    rw [Complex.re_add_im, dist_eq_norm, norm_sub_rev] at hh
+    change ‖L s - 1‖ < 1 at hh
+    calc
+      ‖L s‖ = ‖(L s - 1) + 1‖ := by rw [sub_add_cancel]
+      _ ≤ ‖L s - 1‖ + ‖(1 : ℂ)‖ := norm_add_le _ _
+      _ ≤ 2 := by rw [norm_one]; linarith
+  have hL := (finiteHeckeL_exists_continuation χ).choose_spec
+  obtain ⟨M, hM, hBigO⟩ := finiteHeckeL_continuation_isBigO_rpow χ L hL.1 hL.2 0
+    (X + 1) (by linarith)
+  obtain ⟨D, hD, hO⟩ := hBigO.exists_pos
+  have hd := hO.bound
+  simp only [eventually_inf_principal, eventually_comap, eventually_atTop] at hd
+  obtain ⟨T, hT⟩ := hd
+  let Y := max T 1
+  have hY : 1 ≤ Y := le_max_right _ _
+  obtain ⟨k, hk⟩ := exists_nat_gt M
+  have hVertical {s : ℂ} (hs : s.re ∈ Icc (0 : ℝ) (X + 1)) (ht : Y ≤ |s.im|) :
+      ‖L s‖ ≤ D * (1 + |s.im|) ^ k := by
+    have hr := hT |s.im| ((le_max_left _ _).trans ht) s rfl hs
+    simp only [Real.norm_of_nonneg (Real.rpow_nonneg (abs_nonneg _) _)] at hr
+    apply hr.trans (mul_le_mul_of_nonneg_left _ hD.le)
+    calc
+      |s.im| ^ M ≤ (1 + |s.im|) ^ M := Real.rpow_le_rpow (abs_nonneg _) (by linarith) hM.le
+      _ ≤ (1 + |s.im|) ^ k := by
+        rw [← Real.rpow_natCast]
+        exact Real.rpow_le_rpow_of_exponent_le (by linarith [abs_nonneg s.im]) hk.le
+  let K : Set ℂ := Icc 0 X ×ℂ Icc (-Y) Y
+  have hK : IsCompact K := isCompact_Icc.reProdIm isCompact_Icc
+  have hcont : ContinuousOn (fun z ↦ ‖f z‖) K := by
+    refine ((normalizedPoleCompensatedHeckeL_differentiableOn τ hτ χ hχ).continuousOn.mono ?_).norm
+    intro z hz
+    have hz' := (Complex.mem_reProdIm.mp hz).1.1
+    change -(1 / 4 : ℝ) < z.re
+    linarith
+  obtain ⟨B, hB⟩ := hK.bddAbove_image hcont
+  let C := max (2 * A) (max (A * D) B)
+  have hC : 0 < C := lt_of_lt_of_le (by positivity : 0 < 2 * A) (le_max_left _ _)
+  refine ⟨C, hC, k, fun z hz ↦ ?_⟩
+  have hrpow : 1 ≤ (1 + |z.im|) ^ k := one_le_pow₀ (by linarith [abs_nonneg z.im])
+  have hCmul : C ≤ C * (1 + |z.im|) ^ k := le_mul_of_one_le_right hC.le hrpow
+  by_cases hx : X ≤ z.re
+  · have hreg : ¬(χ = 1 ∧ z = 1 / 2) := by
+      rintro ⟨_, rfl⟩
+      norm_num at hx
+      linarith
+    have hs : X ≤ (z + (1 / 2 : ℂ)).re := by
+      simp only [Complex.add_re]
+      norm_num
+      linarith
+    calc
+      ‖f z‖ ≤ A * 2 := (hbound hz hreg).trans
+        (mul_le_mul_of_nonneg_left (hRight hs) (by positivity))
+      _ ≤ C := by rw [mul_comm]; exact le_max_left _ _
+      _ ≤ _ := hCmul
+  · by_cases ht : Y ≤ |z.im|
+    · have hpos : 0 < |z.im| := by linarith
+      have hreg : ¬(χ = 1 ∧ z = 1 / 2) := by
+        rintro ⟨_, rfl⟩
+        norm_num at hpos
+      have hs : (z + (1 / 2 : ℂ)).re ∈ Icc (0 : ℝ) (X + 1) := by
+        simp only [mem_Icc, Complex.add_re]
+        norm_num
+        constructor <;> linarith
+      have hti : Y ≤ |(z + (1 / 2 : ℂ)).im| := by simpa using ht
+      have hv := hVertical hs hti
+      simp only [Complex.add_im, show (1 / 2 : ℂ).im = 0 by norm_num, add_zero] at hv
+      calc
+        ‖f z‖ ≤ A * (D * (1 + |z.im|) ^ k) := (hbound hz hreg).trans
+          (mul_le_mul_of_nonneg_left hv (by positivity))
+        _ ≤ C * (1 + |z.im|) ^ k := by
+          rw [← mul_assoc]
+          exact mul_le_mul_of_nonneg_right ((le_max_left _ _).trans (le_max_right _ _))
+            (by positivity)
+    · have hm : z ∈ K := Complex.mem_reProdIm.mpr
+        ⟨⟨hz, le_of_not_ge hx⟩, abs_le.mp (le_of_not_ge ht)⟩
+      exact (hB (mem_image_of_mem _ hm)).trans
+        ((le_max_right _ _).trans ((le_max_right _ _).trans hCmul))
+
+end RiemannMasullo.Isolated
+
+end ActualHeckeGermGrowth
+
+section PrincipalEulerGap
+
+open Complex Filter Function MeasureTheory Set
+open scoped Interval Topology
+
+namespace RiemannMasullo.Isolated
+
+private theorem poleLogIntegral (z : ℂ) (hz : (1 / 2 : ℝ) < z.re) :
+    (∫ v in (-1 / 2 : ℝ)..(1 / 2), (z - (v : ℂ))⁻¹) =
+      Complex.log (z + 1 / 2) - Complex.log (z - 1 / 2) := by
+  have hpos (v : ℝ) (hv : v ∈ uIcc (-1 / 2 : ℝ) (1 / 2)) : 0 < (z - (v : ℂ)).re := by
+    rw [uIcc_of_le (by norm_num : (-1 / 2 : ℝ) ≤ 1 / 2)] at hv
+    simpa only [Complex.sub_re, Complex.ofReal_re] using sub_pos.mpr (hv.2.trans_lt hz)
+  have hderiv (v : ℝ) (hv : v ∈ uIcc (-1 / 2 : ℝ) (1 / 2)) :
+      HasDerivAt (fun t : ℝ ↦ -Complex.log (z - (t : ℂ))) (z - (v : ℂ))⁻¹ v := by
+    have hs : z - (v : ℂ) ∈ slitPlane := by
+      rw [Complex.mem_slitPlane_iff]
+      exact Or.inl (hpos v hv)
+    have hh := (((Complex.hasDerivAt_log hs).comp (v : ℂ)
+      ((hasDerivAt_const (v : ℂ) z).sub (hasDerivAt_id (v : ℂ)))).neg).comp_ofReal
+    simpa only [Function.comp_def, id_eq, zero_sub, mul_neg, mul_one, neg_neg, Pi.neg_apply] using hh
+  have hc : ContinuousOn (fun v : ℝ ↦ (z - (v : ℂ))⁻¹)
+      (uIcc (-1 / 2 : ℝ) (1 / 2)) :=
+    (continuousOn_const.sub Complex.continuous_ofReal.continuousOn).inv₀ fun v hv ↦
+      Complex.ne_zero_of_re_pos (hpos v hv)
+  have h := intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv hc.intervalIntegrable
+  convert h using 1
+  push_cast
+  ring_nf
+
+private theorem integral_double_poleCutoff (z : ℂ) (hz : (1 / 2 : ℝ) < z.re) (d : ℝ) :
+    (∫ u in (0 : ℝ)..d, ∫ v in (-1 / 2 : ℝ)..(1 / 2),
+      Complex.exp (((v : ℂ) - z) * (u : ℂ))) =
+    (∫ v in (-1 / 2 : ℝ)..(1 / 2), (z - (v : ℂ))⁻¹) -
+      ∫ v in (-1 / 2 : ℝ)..(1 / 2),
+        Complex.exp (- (z - (v : ℂ)) * (d : ℂ)) * (z - (v : ℂ))⁻¹ := by
+  have hpos (v : ℝ) (hv : v ∈ uIcc (-1 / 2 : ℝ) (1 / 2)) : 0 < (z - (v : ℂ)).re := by
+    rw [uIcc_of_le (by norm_num : (-1 / 2 : ℝ) ≤ 1 / 2)] at hv
+    simpa only [Complex.sub_re, Complex.ofReal_re] using sub_pos.mpr (hv.2.trans_lt hz)
+  have hcont : Continuous (fun p : ℝ × ℝ ↦ Complex.exp (((p.2 : ℂ) - z) * (p.1 : ℂ))) := by
+    fun_prop
+  have hrect : IntegrableOn (fun p : ℝ × ℝ ↦ Complex.exp (((p.2 : ℂ) - z) * (p.1 : ℂ)))
+      (uIcc (0 : ℝ) d ×ˢ uIcc (-1 / 2 : ℝ) (1 / 2)) volume :=
+    hcont.continuousOn.integrableOn_compact (isCompact_uIcc.prod isCompact_uIcc)
+  have hFub : IntegrableOn (Function.uncurry fun (u v : ℝ) ↦
+        Complex.exp (((v : ℂ) - z) * (u : ℂ)))
+      (uIoc (0 : ℝ) d ×ˢ uIoc (-1 / 2 : ℝ) (1 / 2)) volume :=
+    hrect.mono_set (Set.prod_mono uIoc_subset_uIcc uIoc_subset_uIcc)
+  rw [intervalIntegral_intervalIntegral_swap hFub]
+  have hbase : ContinuousOn (fun v : ℝ ↦ (z - (v : ℂ))⁻¹)
+      (uIcc (-1 / 2 : ℝ) (1 / 2)) :=
+    (continuousOn_const.sub Complex.continuous_ofReal.continuousOn).inv₀ fun v hv ↦
+      Complex.ne_zero_of_re_pos (hpos v hv)
+  have htail : ContinuousOn (fun v : ℝ ↦
+      Complex.exp (-(z - (v : ℂ)) * (d : ℂ)) * (z - (v : ℂ))⁻¹)
+      (uIcc (-1 / 2 : ℝ) (1 / 2)) :=
+    (by fun_prop : Continuous fun v : ℝ ↦ Complex.exp (-(z - (v : ℂ)) * (d : ℂ))).continuousOn.mul hbase
+  rw [← intervalIntegral.integral_sub hbase.intervalIntegrable htail.intervalIntegrable]
+  apply intervalIntegral.integral_congr
+  intro v hv
+  change (∫ u in (0 : ℝ)..d, Complex.exp (((v : ℂ) - z) * (u : ℂ))) =
+    (z - (v : ℂ))⁻¹ - Complex.exp (-(z - (v : ℂ)) * (d : ℂ)) * (z - (v : ℂ))⁻¹
+  have hn := Complex.ne_zero_of_re_pos (hpos v hv)
+  have he : (v : ℂ) - z = -(z - (v : ℂ)) := by ring
+  rw [integral_exp_mul_complex (he.symm ▸ neg_ne_zero.mpr hn), he, Complex.ofReal_zero, mul_zero,
+    Complex.exp_zero, div_neg, ← neg_div, neg_sub, div_eq_mul_inv, sub_mul, one_mul]
+
+/-- Cancelling the principal pole with its low-delay exponential leaves an
+exponent supported above the cutoff, expressed by an integral over a compact interval. -/
+theorem principal_cutoff_eq_exp_neg_tail (z : ℂ) (hz : (1 / 2 : ℝ) < z.re) (d : ℝ) :
+    ((z - 1 / 2) / (z + 1 / 2)) *
+      Complex.exp (∫ u in (0 : ℝ)..d, ∫ v in (-1 / 2 : ℝ)..(1 / 2),
+        Complex.exp (((v : ℂ) - z) * (u : ℂ))) =
+    Complex.exp (-(∫ v in (-1 / 2 : ℝ)..(1 / 2),
+        Complex.exp (-(z - (v : ℂ)) * (d : ℂ)) * (z - (v : ℂ))⁻¹)) := by
+  have hplus : z + 1 / 2 ≠ 0 := Complex.ne_zero_of_re_pos (by
+    rw [Complex.add_re]; have h := hz; norm_num at *; linarith)
+  have hminus : z - 1 / 2 ≠ 0 := Complex.ne_zero_of_re_pos (by
+    rw [Complex.sub_re]; have h := hz; norm_num at *; linarith)
+  rw [integral_double_poleCutoff z hz, poleLogIntegral z hz, sub_eq_add_neg _ (∫ _ in _.._, _),
+    Complex.exp_add, Complex.exp_sub, Complex.exp_log hplus, Complex.exp_log hminus]
+  rw [← mul_assoc, div_mul_div_comm, mul_comm (z - 1 / 2),
+    div_self (mul_ne_zero hplus hminus), one_mul]
+
+/-- The scalar correction has a right-half-plane remainder at the first
+Euler delay, uniformly in height. -/
+theorem principal_cutoff_sub_one_le (z : ℂ) (hz : (3 / 2 : ℝ) ≤ z.re) {d : ℝ} (hd : 0 ≤ d) :
+    ‖((z - 1 / 2) / (z + 1 / 2)) *
+      Complex.exp (∫ u in (0 : ℝ)..d, ∫ v in (-1 / 2 : ℝ)..(1 / 2),
+        Complex.exp (((v : ℂ) - z) * (u : ℂ))) - 1‖ ≤
+      2 * Real.exp (d / 2) * Real.exp (-d * z.re) := by
+  rw [principal_cutoff_eq_exp_neg_tail z (by linarith)]
+  let T := ∫ v in (-1 / 2 : ℝ)..(1 / 2), Complex.exp (-(z - (v : ℂ)) * (d : ℂ)) * (z - (v : ℂ))⁻¹
+  have hT : ‖T‖ ≤ Real.exp (-d * (z.re - 1 / 2)) := by
+    have h := intervalIntegral.norm_integral_le_of_norm_le_const
+      (a := (-1 / 2 : ℝ)) (b := (1 / 2 : ℝ))
+      (C := Real.exp (-d * (z.re - 1 / 2))) (f := fun v : ℝ ↦
+        Complex.exp (-(z - (v : ℂ)) * (d : ℂ)) * (z - (v : ℂ))⁻¹)
+    rw [show |(1 / 2 : ℝ) - (-1 / 2)| = 1 by norm_num, mul_one] at h
+    apply h
+    intro v hv
+    rw [uIoc_of_le (by norm_num : (-1 / 2 : ℝ) ≤ 1 / 2)] at hv
+    have hRe : 1 ≤ (z - (v : ℂ)).re := by
+      simp only [Complex.sub_re, Complex.ofReal_re]
+      linarith [hv.2]
+    have hn : 1 ≤ ‖z - (v : ℂ)‖ := hRe.trans (Complex.re_le_norm _)
+    have hi : ‖(z - (v : ℂ))⁻¹‖ ≤ 1 := by
+      rw [norm_inv]
+      exact inv_le_one_of_one_le₀ hn
+    rw [norm_mul, Complex.norm_exp]
+    refine (mul_le_mul_of_nonneg_left hi (Real.exp_nonneg _)).trans ?_
+    rw [mul_one]
+    apply Real.exp_le_exp.mpr
+    simp only [Complex.mul_re, Complex.neg_re, Complex.ofReal_re, Complex.ofReal_im,
+      mul_zero, sub_zero, Complex.sub_re]
+    nlinarith [mul_nonneg hd (sub_nonneg.mpr hv.2)]
+  have hT1 : ‖-T‖ ≤ 1 := by
+    rw [norm_neg]
+    exact hT.trans (Real.exp_le_one_iff.mpr (by nlinarith))
+  refine (Complex.norm_exp_sub_one_le hT1).trans ?_
+  rw [norm_neg]
+  refine (mul_le_mul_of_nonneg_left hT (by norm_num)).trans_eq ?_
+  rw [mul_assoc, ← Real.exp_add]
+  congr 2
+  ring
+
+end RiemannMasullo.Isolated
+
+end PrincipalEulerGap
+
+section PoweredProbeVerticalBounds
+open Complex Filter Function MeasureTheory Set
+open scoped ComplexConjugate ENNReal Interval NNReal Topology
+
+namespace RiemannMasullo.Isolated
+
+private theorem explicitEulerFactor_mul_I_div_interval {s : ℝ} (hs : 0 < s) (z : ℂ) :
+    explicitEulerFactor (z * Complex.I / (s : ℂ)) =
+      ∫ u in (0 : ℝ)..(1 / 8), Complex.exp ((-64 - z / (s : ℂ)) * (u : ℂ)) := by
+  unfold explicitEulerFactor
+  apply intervalIntegral.integral_congr
+  intro u _
+  apply congrArg Complex.exp
+  field_simp [Complex.ofReal_ne_zero.mpr hs.ne']
+  rw [Complex.I_sq]
+  ring
+
+private theorem norm_normalizedEulerFactor_le_div {s : ℝ} (hs : 0 < s) (z : ℂ)
+    (hD : ((64 * s : ℝ) : ℂ) + z ≠ 0) :
+    ‖explicitEulerFactor (z * Complex.I / (s : ℂ)) / ((2 * s : ℝ) : ℂ)‖ ≤
+      Real.exp (max 0 (-z.re) / (8 * s)) / ‖((64 * s : ℝ) : ℂ) + z‖ := by
+  let D : ℂ := ((64 * s : ℝ) : ℂ) + z
+  let A : ℂ := -64 - z / (s : ℂ)
+  let g : ℝ := max 0 (-z.re) / (8 * s)
+  have hA : A = -D / (s : ℂ) := by
+    dsimp [A, D]
+    push_cast
+    field_simp [Complex.ofReal_ne_zero.mpr hs.ne']
+    ring
+  have hA0 : A ≠ 0 := by
+    rw [hA]
+    exact div_ne_zero (neg_ne_zero.mpr hD) (Complex.ofReal_ne_zero.mpr hs.ne')
+  have hAexp : (A * (1 / 8)).re ≤ g := by
+    change ((-64 - z / (s : ℂ)) * (1 / 8)).re ≤ _
+    rw [show (1 / 8 : ℂ) = ((1 / 8 : ℝ) : ℂ) by norm_num, Complex.mul_re,
+      Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero, Complex.sub_re,
+      Complex.div_ofReal_re]
+    norm_num
+    unfold g
+    have hnum : -z.re ≤ max 0 (-z.re) := le_max_right _ _
+    have hscaled := div_le_div_of_nonneg_right hnum hs.le
+    rw [neg_div] at hscaled
+    rw [show max 0 (-z.re) / (8 * s) = (max 0 (-z.re) / s) / 8 by ring]
+    linarith
+  have hAint : explicitEulerFactor (z * Complex.I / (s : ℂ)) =
+      (Complex.exp (A * (1 / 8)) - 1) / A := by
+    rw [explicitEulerFactor_mul_I_div_interval hs]
+    change (∫ u in (0 : ℝ)..(1 / 8), Complex.exp (A * (u : ℂ))) = _
+    rw [integral_exp_mul_complex hA0, Complex.ofReal_zero, mul_zero, Complex.exp_zero]
+    norm_num
+  have hg : 0 ≤ g := div_nonneg (le_max_left _ _) (by positivity)
+  have hnum : ‖Complex.exp (A * (1 / 8)) - 1‖ ≤ 2 * Real.exp g := by
+    refine (norm_sub_le _ _).trans ?_
+    have h₁ : ‖Complex.exp (A * (1 / 8))‖ ≤ Real.exp g := by
+      rw [Complex.norm_exp]
+      exact Real.exp_le_exp.mpr hAexp
+    have h₂ : (1 : ℝ) ≤ Real.exp g := Real.one_le_exp hg
+    rw [norm_one]
+    linarith
+  have hd : 0 < ‖D‖ := norm_pos_iff.mpr hD
+  have hAnorm : ‖A‖ = ‖D‖ / s := by
+    rw [hA, norm_div, norm_neg, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hs]
+  rw [hAint, norm_div, norm_div, hAnorm, Complex.norm_real, Real.norm_eq_abs,
+    abs_of_pos (by positivity : 0 < 2 * s)]
+  change ‖Complex.exp (A * (1 / 8)) - 1‖ / (‖D‖ / s) / (2 * s) ≤ Real.exp g / ‖D‖
+  calc
+    _ ≤ (2 * Real.exp g) / (‖D‖ / s) / (2 * s) :=
+      div_le_div_of_nonneg_right
+        (div_le_div_of_nonneg_right hnum (by positivity)) (by positivity)
+    _ = _ := by field_simp [hs.ne', hd.ne']
+
+private theorem norm_normalizedEulerFactor_le_exp {s : ℝ} (hs : 1 ≤ s) (z : ℂ) :
+    ‖explicitEulerFactor (z * Complex.I / (s : ℂ)) / ((2 * s : ℝ) : ℂ)‖ ≤
+      Real.exp (max 0 (-z.re) / (8 * s)) := by
+  have hs' : 0 < s := by linarith
+  let A : ℂ := -64 - z / (s : ℂ)
+  let g : ℝ := max 0 (-z.re) / (8 * s)
+  have hnorm : ‖explicitEulerFactor (z * Complex.I / (s : ℂ))‖ ≤ Real.exp g * (1 / 8) := by
+    rw [explicitEulerFactor_mul_I_div_interval hs']
+    refine (intervalIntegral.norm_integral_le_of_norm_le_const
+      (C := Real.exp g) ?_).trans (by norm_num)
+    intro u hu
+    rw [Complex.norm_exp, Real.exp_le_exp]
+    have hu' : u ∈ Icc (0 : ℝ) (1 / 8) := by
+      have h := uIoc_subset_uIcc hu
+      simpa only [uIcc_of_le (by norm_num : (0 : ℝ) ≤ 1 / 8)] using h
+    change (A * (u : ℂ)).re ≤ g
+    rw [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero]
+    have hA : A.re ≤ max 0 (-z.re) / s := by
+      dsimp [A]
+      rw [Complex.div_ofReal_re]
+      norm_num
+      have hnum : -z.re ≤ max 0 (-z.re) := le_max_right _ _
+      have hscaled := div_le_div_of_nonneg_right hnum hs'.le
+      rw [neg_div] at hscaled
+      linarith
+    calc
+      _ ≤ (max 0 (-z.re) / s) * u := mul_le_mul_of_nonneg_right hA hu'.1
+      _ ≤ (max 0 (-z.re) / s) * (1 / 8) :=
+        mul_le_mul_of_nonneg_left hu'.2 (by positivity)
+      _ = _ := by dsimp [g]; ring
+  rw [norm_div, Complex.norm_real, Real.norm_eq_abs,
+    abs_of_pos (by positivity : 0 < 2 * s)]
+  refine (div_le_div_of_nonneg_right hnorm (by positivity : 0 ≤ 2 * s)).trans ?_
+  apply (div_le_iff₀ (by positivity : 0 < 2 * s)).mpr
+  have he : 0 ≤ Real.exp g := by positivity
+  nlinarith
+
+/-- The powered Laplace probe has order \(2n\) decay on vertical lines, with
+at most exponential type \(1/16\) on the reflected half-plane. -/
+theorem norm_poweredEulerLaplaceProbe_le_exp_div {n : ℕ} (hn : n ≠ 0) (z : ℂ) :
+    ‖poweredEulerLaplaceProbe n z‖ ≤
+      (2 : ℝ) ^ (2 * n) * Real.exp (max 0 (-z.re) / 16) / (1 + |z.im|) ^ (2 * n) := by
+  let s : ℝ := 4 * (n : ℝ)
+  have hs : 1 ≤ s := by
+    have hn' : (1 : ℝ) ≤ n := by exact_mod_cast Nat.one_le_of_lt (Nat.pos_of_ne_zero hn)
+    dsimp [s]
+    linarith
+  have hs' : 0 < s := by linarith
+  let g : ℝ := max 0 (-z.re) / (8 * s)
+  let D : ℂ := ((64 * s : ℝ) : ℂ) + z
+  have hIm : D.im = z.im := by simp [D]
+  have hbound : ‖explicitEulerFactor (z * Complex.I / (s : ℂ)) / ((2 * s : ℝ) : ℂ)‖ ≤
+      2 * Real.exp g / (1 + |z.im|) := by
+    by_cases hz : |z.im| ≤ 1
+    · refine (norm_normalizedEulerFactor_le_exp hs z).trans ?_
+      exact (le_div_iff₀ (by positivity)).mpr (calc
+        Real.exp g * (1 + |z.im|) ≤ Real.exp g * 2 :=
+          mul_le_mul_of_nonneg_left (by linarith) (by positivity)
+        _ = _ := mul_comm _ _)
+    · have hz' : 1 < |z.im| := lt_of_not_ge hz
+      have hD : D ≠ 0 := by
+        intro h
+        simp [h] at hIm
+        rw [← hIm, abs_zero] at hz'
+        linarith
+      refine (norm_normalizedEulerFactor_le_div hs' z hD).trans ?_
+      change Real.exp g / ‖D‖ ≤ _
+      have hCD : |z.im| ≤ ‖D‖ := by simpa only [hIm] using Complex.abs_im_le_norm D
+      apply (div_le_div_iff₀ (norm_pos_iff.mpr hD) (by positivity)).mpr
+      calc
+        Real.exp g * (1 + |z.im|) ≤ Real.exp g * (2 * |z.im|) :=
+          mul_le_mul_of_nonneg_left (by linarith) (by positivity)
+        _ = 2 * Real.exp g * |z.im| := by ring
+        _ ≤ _ := mul_le_mul_of_nonneg_left hCD (by positivity)
+  have hexp : Real.exp g ^ (2 * n) = Real.exp (max 0 (-z.re) / 16) := by
+    rw [← Real.exp_nat_mul]
+    congr 1
+    dsimp [g, s]
+    push_cast
+    have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn
+    field_simp [hn']
+    ring
+  unfold poweredEulerLaplaceProbe
+  change ‖(explicitEulerFactor (z * Complex.I / (s : ℂ)) / ((2 * s : ℝ) : ℂ)) ^ (2 * n)‖ ≤ _
+  rw [norm_pow]
+  exact (pow_le_pow_left₀ (norm_nonneg _) hbound _).trans_eq (by
+    rw [div_pow, mul_pow, hexp])
+
+/-- Right-ray square envelope with an integrable vertical factor. -/
+theorem norm_sq_poweredEulerLaplaceProbe_le_right {n : ℕ} (hn : n ≠ 0) (z : ℂ)
+    (hz : 0 ≤ z.re) :
+    ‖poweredEulerLaplaceProbe n z‖ ^ 2 ≤ ((1 + z.re) ^ 2)⁻¹ * (1 + z.im ^ 2)⁻¹ := by
+  let s : ℝ := 4 * (n : ℝ)
+  have hn1 : 1 ≤ n := Nat.one_le_of_lt (Nat.pos_of_ne_zero hn)
+  have hs : 1 ≤ s := by
+    have hn' : (1 : ℝ) ≤ n := by exact_mod_cast hn1
+    dsimp [s]
+    linarith
+  have hs' : 0 < s := by linarith
+  let D : ℂ := ((64 * s : ℝ) : ℂ) + z
+  have hRe : D.re = 64 * s + z.re := by simp [D]
+  have hIm : D.im = z.im := by simp [D]
+  have hreal : 1 + z.re ≤ D.re := by rw [hRe]; linarith
+  have hre₀ : 0 < D.re := by linarith
+  have hD : D ≠ 0 := by intro h; simp [h] at hre₀
+  have hnormSq : ‖D‖ ^ 2 = D.re ^ 2 + z.im ^ 2 := by
+    rw [Complex.sq_norm, Complex.normSq_apply, hIm]
+    ring
+  have hD₀ : 0 < ‖D‖ := norm_pos_iff.mpr hD
+  have h₁ : (1 + z.re) ^ 2 ≤ ‖D‖ ^ 2 := by
+    rw [hnormSq]
+    have hsq := pow_le_pow_left₀ (by linarith : 0 ≤ 1 + z.re) hreal 2
+    linarith [sq_nonneg z.im]
+  have h₂ : 1 + z.im ^ 2 ≤ ‖D‖ ^ 2 := by
+    rw [hnormSq]
+    have hre₁ : 1 ≤ D.re := by linarith
+    have hr := pow_le_pow_left₀ (show 0 ≤ (1 : ℝ) by norm_num) hre₁ 2
+    rw [one_pow] at hr
+    linarith only [hr]
+  have hInv : ‖D‖⁻¹ ≤ 1 :=
+    (inv_le_one₀ hD₀).mpr ((le_of_pow_le_pow_left₀ two_ne_zero (by norm_num))
+      (by linarith [sq_nonneg z.im]))
+  have hbound : ‖explicitEulerFactor (z * Complex.I / (s : ℂ)) / ((2 * s : ℝ) : ℂ)‖ ≤
+      ‖D‖⁻¹ := by
+    have h := norm_normalizedEulerFactor_le_div hs' z hD
+    simpa [D, max_eq_left (neg_nonpos.mpr hz), one_div] using h
+  unfold poweredEulerLaplaceProbe
+  rw [norm_pow, ← pow_mul]
+  have hPow : 4 ≤ 2 * n * 2 := by omega
+  have h₄ : (‖D‖⁻¹)^4 = ((‖D‖ ^ 2)⁻¹) * ((‖D‖ ^ 2)⁻¹) := by
+    rw [inv_pow, show (4 : ℕ) = 2 + 2 by norm_num, pow_add, mul_inv]
+  calc
+    _ ≤ (‖D‖⁻¹) ^ (2 * n * 2) := pow_le_pow_left₀ (norm_nonneg _) hbound _
+    _ ≤ (‖D‖⁻¹)^4 := pow_le_pow_of_le_one (by positivity) hInv hPow
+    _ = _ := h₄
+    _ ≤ _ := mul_le_mul (inv_anti₀ (by positivity) h₁) (inv_anti₀ (by positivity) h₂)
+      (by positivity) (by positivity)
+
+
+/-- The real causal profile gives reflection across the real axis. -/
+theorem poweredEulerLaplaceProbe_conj {n : ℕ} (hn : n ≠ 0) (z : ℂ) :
+    conj (poweredEulerLaplaceProbe n z) = poweredEulerLaplaceProbe n (conj z) := by
+  let s : ℝ := 4 * (n : ℝ)
+  have hs : 0 < s := mul_pos (by norm_num) (by exact_mod_cast Nat.pos_of_ne_zero hn)
+  have hconj : conj (explicitEulerFactor (z * Complex.I / (s : ℂ))) =
+      explicitEulerFactor (conj z * Complex.I / (s : ℂ)) := by
+    rw [explicitEulerFactor_mul_I_div_interval hs z,
+      explicitEulerFactor_mul_I_div_interval hs (conj z), ← intervalIntegral.intervalIntegral_conj]
+    apply intervalIntegral.integral_congr
+    intro u _
+    change conj (Complex.exp ((-64 - z / (s : ℂ)) * (u : ℂ))) =
+      Complex.exp ((-64 - conj z / (s : ℂ)) * (u : ℂ))
+    rw [← Complex.exp_conj]
+    congr 1
+    simp only [map_mul, map_sub, map_neg, map_div₀, map_ofNat, Complex.conj_ofReal]
+  change conj ((explicitEulerFactor (z * Complex.I / (s : ℂ)) / ((2 * s : ℝ) : ℂ)) ^ (2 * n)) =
+    (explicitEulerFactor (conj z * Complex.I / (s : ℂ)) / ((2 * s : ℝ) : ℂ)) ^ (2 * n)
+  rw [map_pow, map_div₀, hconj, Complex.conj_ofReal]
+
+
+/-- Multiplication by a bounded vertical factor preserves the probe's
+square-integrability and gives a right-edge norm bound decaying as \(1/(1+x)\). -/
+theorem lpNorm_poweredEulerLaplaceProbe_mul_le_right {n : ℕ} (hn : n ≠ 0)
+    {x C : ℝ} (hx : 0 ≤ x) (hC : 0 ≤ C) {f : ℝ → ℂ} (hf : AEStronglyMeasurable f volume)
+    (hfC : ∀ y, ‖f y‖ ≤ C) :
+    MemLp (fun y : ℝ ↦ poweredEulerLaplaceProbe n ((x : ℂ) + (y : ℂ) * Complex.I) * f y) 2 volume ∧
+      lpNorm (fun y : ℝ ↦ poweredEulerLaplaceProbe n ((x : ℂ) + (y : ℂ) * Complex.I) * f y) 2 volume ≤
+        (C / (1 + x)) * lpNorm (fun y : ℝ ↦ Real.sqrt ((1 + y ^ 2)⁻¹)) 2 volume := by
+  let e : ℝ → ℝ := fun y ↦ Real.sqrt ((1 + y ^ 2)⁻¹)
+  let s : ℝ := C / (1 + x)
+  have hs : 0 ≤ s := by positivity
+  have he : MemLp e 2 volume := by
+    apply (memLp_two_iff_integrable_sq (by unfold e; fun_prop)).mpr
+    convert integrable_inv_one_add_sq using 1
+    funext y
+    exact Real.sq_sqrt (by positivity)
+  have hme : MemLp (s • e) 2 volume := he.const_smul s
+  have hbound (y : ℝ) :
+      ‖poweredEulerLaplaceProbe n ((x : ℂ) + (y : ℂ) * Complex.I) * f y‖ ≤ (s • e) y := by
+    let z : ℂ := (x : ℂ) + (y : ℂ) * Complex.I
+    have hzre : z.re = x := by simp [z, Complex.mul_re]
+    have hzim : z.im = y := by simp [z, Complex.mul_im]
+    have hZ := norm_sq_poweredEulerLaplaceProbe_le_right hn z (by simpa only [hzre] using hx)
+    have hnonneg : 0 ≤ e y / (1 + x) := by unfold e; positivity
+    have hsq : ‖poweredEulerLaplaceProbe n z‖ ^ 2 ≤ (e y / (1 + x)) ^ 2 := by
+      rw [div_pow, show e y ^ 2 = (1 + y ^ 2)⁻¹ from Real.sq_sqrt (by positivity)]
+      rw [hzre, hzim] at hZ
+      simpa only [div_eq_mul_inv, mul_comm] using hZ
+    have h := (abs_le_of_sq_le_sq' hsq hnonneg).2
+    rw [norm_mul]
+    calc
+      _ ≤ (e y / (1 + x)) * C := mul_le_mul h (hfC y) (norm_nonneg _) hnonneg
+      _ = _ := by dsimp [s, Pi.smul_apply, smul_eq_mul]; ring
+  have hfm : AEStronglyMeasurable
+      (fun y : ℝ ↦ poweredEulerLaplaceProbe n ((x : ℂ) + (y : ℂ) * Complex.I) * f y) volume :=
+    ((differentiable_poweredEulerLaplaceProbe n).continuous.comp (by fun_prop)).aestronglyMeasurable.mul hf
+  refine ⟨hme.mono' hfm (ae_of_all _ hbound), ?_⟩
+  refine (lpNorm_mono_real hme hbound).trans_eq ?_
+  rw [lpNorm_const_smul]
+  change ‖s‖ * lpNorm e 2 volume = s * lpNorm e 2 volume
+  rw [Real.norm_eq_abs, abs_of_nonneg hs]
+
+/-- The probe times any eventually uniformly bounded right-edge multiplier
+has vertical \(L^2\) norm tending to zero. -/
+theorem tendsto_lpNorm_poweredEulerLaplaceProbe_mul_right {n : ℕ} (hn : n ≠ 0)
+    {f : ℝ → ℝ → ℂ}
+    (hfm : ∀ᶠ x in atTop, AEStronglyMeasurable (f x) volume)
+    {C : ℝ} (hC : 0 ≤ C) (hbound : ∀ᶠ x in atTop, ∀ y, ‖f x y‖ ≤ C) :
+    Tendsto (fun x : ℝ ↦
+      lpNorm (fun y : ℝ ↦ poweredEulerLaplaceProbe n ((x : ℂ) + (y : ℂ) * Complex.I) * f x y)
+        2 volume) atTop (𝓝 0) := by
+  refine squeeze_zero'
+    (g := fun x : ℝ ↦ C / (1 + x) * lpNorm (fun y : ℝ ↦ Real.sqrt ((1 + y ^ 2)⁻¹)) 2 volume)
+    (Filter.Eventually.of_forall fun _ ↦ lpNorm_nonneg) ?_ ?_
+  · filter_upwards [eventually_ge_atTop (0 : ℝ), hfm, hbound] with x hx hf hb
+    exact (lpNorm_poweredEulerLaplaceProbe_mul_le_right hn hx hC hf hb).2
+  · have htop : Tendsto (fun x : ℝ ↦ 1 + x) atTop atTop :=
+      tendsto_atTop_add_const_left _ _ tendsto_id
+    have h := tendsto_inv_atTop_zero.comp htop
+    simpa only [Function.comp_apply, div_eq_mul_inv, mul_zero, zero_mul] using
+      (h.const_mul C).mul_const (lpNorm (fun y : ℝ ↦ Real.sqrt ((1 + y ^ 2)⁻¹)) 2 volume)
+
+/-- The reflected product retains vertical decay and grows on the right
+at exponential type at most \(1/16\). -/
+theorem norm_poweredEulerLaplaceProbe_mul_reflect_le {n : ℕ} (hn : n ≠ 0) (z : ℂ)
+    (hz : 0 ≤ z.re) :
+    ‖poweredEulerLaplaceProbe n z * poweredEulerLaplaceProbe n (-z)‖ ≤
+      (2 : ℝ) ^ (4 * n) * Real.exp (z.re / 16) / (1 + |z.im|) ^ (4 * n) := by
+  have hpos := norm_poweredEulerLaplaceProbe_le_exp_div hn z
+  have hneg := norm_poweredEulerLaplaceProbe_le_exp_div hn (-z)
+  simp only [max_eq_left (neg_nonpos.mpr hz), zero_div, Real.exp_zero, mul_one] at hpos
+  simp only [Complex.neg_re, neg_neg, max_eq_right hz, Complex.neg_im, abs_neg] at hneg
+  rw [norm_mul]
+  refine (mul_le_mul hpos hneg (norm_nonneg _) (by positivity)).trans_eq ?_
+  rw [show 4 * n = 2 * n + 2 * n by omega, pow_add, pow_add]
+  ring
+
+
+
+/-- An integrable envelope for the reflected cross term on a right
+vertical line. The growth in the real coordinate is only \(e^{x/16}\). -/
+theorem norm_integral_poweredEulerLaplaceProbe_mul_reflect_mul_le_right {n : ℕ}
+    (hn : n ≠ 0) {x C : ℝ} (hx : 0 ≤ x) (hC : 0 ≤ C)
+    {f : ℝ → ℂ} (hf : AEStronglyMeasurable f volume) (hfC : ∀ y, ‖f y‖ ≤ C) :
+    let G := fun y : ℝ ↦
+      poweredEulerLaplaceProbe n ((x : ℂ) + (y : ℂ) * Complex.I) *
+        poweredEulerLaplaceProbe n (-((x : ℂ) + (y : ℂ) * Complex.I)) * f y
+    Integrable G ∧ ‖∫ y : ℝ, G y‖ ≤
+      ((2 : ℝ) ^ (4 * n) * Real.exp (x / 16) * C) * ∫ y : ℝ, (1 + y ^ 2)⁻¹ := by
+  dsimp only
+  let p := fun y : ℝ ↦
+    poweredEulerLaplaceProbe n ((x : ℂ) + (y : ℂ) * Complex.I) *
+      poweredEulerLaplaceProbe n (-((x : ℂ) + (y : ℂ) * Complex.I))
+  let B := (2 : ℝ) ^ (4 * n) * Real.exp (x / 16) * C
+  have hn' : 1 ≤ n := Nat.one_le_of_lt (Nat.pos_of_ne_zero hn)
+  have hB : Integrable (fun y : ℝ ↦ B * (1 + y ^ 2)⁻¹) :=
+    integrable_inv_one_add_sq.const_mul B
+  have hp (y : ℝ) : ‖p y * f y‖ ≤ B * (1 + y ^ 2)⁻¹ := by
+    let z : ℂ := (x : ℂ) + (y : ℂ) * Complex.I
+    have hRe : z.re = x := by simp [z, Complex.mul_re]
+    have hIm : z.im = y := by simp [z, Complex.mul_im]
+    have h := norm_poweredEulerLaplaceProbe_mul_reflect_le hn z
+      (by simpa only [hRe] using hx)
+    rw [hRe, hIm] at h
+    have hden : 1 + y ^ 2 ≤ (1 + |y|) ^ (4 * n) := by
+      calc
+        1 + y ^ 2 ≤ (1 + |y|) ^ 2 := by nlinarith [sq_abs y, abs_nonneg y]
+        _ ≤ _ := pow_le_pow_right₀ (by linarith [abs_nonneg y]) (by omega)
+    change ‖(poweredEulerLaplaceProbe n z * poweredEulerLaplaceProbe n (-z)) * f y‖ ≤ _
+    rw [norm_mul]
+    refine (mul_le_mul h (hfC y) (norm_nonneg _) (by positivity)).trans ?_
+    have hden' := div_le_div_of_nonneg_left
+      (show 0 ≤ B by positivity) (show 0 < 1 + y ^ 2 by positivity) hden
+    simpa only [B, div_eq_mul_inv, mul_right_comm] using hden'
+  have hc : Continuous p := by
+    unfold p
+    have h := (differentiable_poweredEulerLaplaceProbe n).continuous
+    fun_prop
+  change Integrable (fun y ↦ p y * f y) ∧ _
+  refine ⟨hB.mono' (hc.aestronglyMeasurable.mul hf) (ae_of_all _ hp), ?_⟩
+  change ‖∫ y : ℝ, p y * f y‖ ≤ _
+  simpa only [integral_const_mul] using norm_integral_le_of_norm_le hB (ae_of_all _ hp)
+
+/-- Exponential decay of the right-edge multiplier beats the probe's
+reflected growth and sends the vertical cross-term integral to zero. -/
+theorem tendsto_integral_poweredEulerLaplaceProbe_mul_reflect_mul_right {n : ℕ}
+    (hn : n ≠ 0) {b C : ℝ} (hb : (1 / 16 : ℝ) < b) (hC : 0 ≤ C)
+    {f : ℝ → ℝ → ℂ} (hf : ∀ᶠ x in atTop, AEStronglyMeasurable (f x) volume)
+    (hfC : ∀ᶠ x in atTop, ∀ y, ‖f x y‖ ≤ C * Real.exp (-b * x)) :
+    Tendsto (fun x : ℝ ↦ ∫ y : ℝ,
+      poweredEulerLaplaceProbe n ((x : ℂ) + (y : ℂ) * Complex.I) *
+        poweredEulerLaplaceProbe n (-((x : ℂ) + (y : ℂ) * Complex.I)) * f x y)
+      atTop (𝓝 0) := by
+  let B := (2 : ℝ) ^ (4 * n) * C * ∫ y : ℝ, (1 + y ^ 2)⁻¹
+  refine squeeze_zero_norm' (a := fun x : ℝ ↦ B * Real.exp ((1 / 16 - b) * x)) ?_ ?_
+  · filter_upwards [eventually_ge_atTop (0 : ℝ), hf, hfC] with x hx hxM hxf
+    refine (norm_integral_poweredEulerLaplaceProbe_mul_reflect_mul_le_right hn hx
+      (show 0 ≤ C * Real.exp (-b * x) by positivity) hxM hxf).2.trans_eq ?_
+    have he : Real.exp (x / 16) * Real.exp (-b * x) = Real.exp ((1 / 16 - b) * x) := by
+      rw [← Real.exp_add]
+      congr 1
+      ring
+    calc
+      _ = B * (Real.exp (x / 16) * Real.exp (-b * x)) := by dsimp [B]; ring
+      _ = _ := by rw [he]
+  · have he := Real.tendsto_exp_atBot.comp
+      (tendsto_id.const_mul_atTop_of_neg (show (1 / 16 : ℝ) - b < 0 by linarith))
+    simpa only [Function.comp_apply, id_eq, mul_zero] using he.const_mul B
+
+end RiemannMasullo.Isolated
+
+end PoweredProbeVerticalBounds
+
+section PoweredCausalTrialBounds
+
+open Complex Filter Function MeasureTheory Set NumberField
+open scoped ComplexConjugate ENNReal Interval NNReal Topology
+
+namespace RiemannMasullo.Isolated
+
+local notation "vp" => (fun (x y : ℝ) ↦ (x : ℂ) + (y : ℂ) * Complex.I)
+
+private theorem mul_div_mul_pow_le {A B q : ℝ} (hA : 0 ≤ A) (hB : 0 ≤ B)
+    (hq : 1 ≤ q) {k m : ℕ} (hkm : k + 2 ≤ m) :
+    (A / q ^ m) * (B * q ^ k) ≤ A * B / q ^ 2 := by
+  have hq0 : 0 < q := zero_lt_one.trans_le hq
+  have hp : q ^ k * q ^ 2 ≤ q ^ m := by
+    rw [← pow_add]
+    exact pow_le_pow_right₀ hq hkm
+  calc
+    _ = (A * B) * (q ^ k / q ^ m) := by ring
+    _ ≤ (A * B) * (1 / q ^ 2) := mul_le_mul_of_nonneg_left
+      ((div_le_div_iff₀ (pow_pos hq0 _) (pow_pos hq0 _)).mpr (by simpa only [one_mul] using hp))
+      (mul_nonneg hA hB)
+    _ = _ := by ring
+
+private theorem inv_sq_of_abs_add_le (y : ℝ) (C : ℝ) (hC : 0 ≤ C) :
+    C / (1 + |y|) ^ 2 ≤ C * (1 + y ^ 2)⁻¹ := by
+  rw [← div_eq_mul_inv]
+  apply div_le_div_of_nonneg_left hC (by positivity)
+  nlinarith [sq_abs y, abs_nonneg y]
+
+/-- A twice-decaying probe times the normalized Euler remainder has the exact
+cross term and the right-edge bounds for the log-free contour criterion. -/
+theorem poweredEulerLaplaceProbe_trial_conditions (W : ℂ → ℂ)
+    {a b C D : ℝ} (ha : a < 0) (hb : 1 / 16 < b)
+    (hC : 0 ≤ C) (hD : 0 ≤ D) {k n : ℕ} (hn : n ≠ 0) (hk : k + 2 ≤ 2 * n)
+    (hW : DifferentiableOn ℂ W (Complex.re ⁻¹' Ioi a))
+    (hWb : ∀ x ≥ 0, ∀ y : ℝ, ‖W (vp x y)‖ ≤ C * (1 + |y|) ^ k)
+    (hWr : ∀ᶠ x : ℝ in atTop, ∀ y : ℝ, ‖W (vp x y)‖ ≤ D * Real.exp (-b * x)) :
+    let H := poweredEulerLaplaceProbe n
+    let R := fun z : ℂ ↦ H z * W z
+    let G := fun z : ℂ ↦ R z + H z
+    MemLp (fun y : ℝ ↦ G (vp 0 y)) 2 volume ∧
+    (∫ y : ℝ, (G (vp 0 y) * star (H (vp 0 y))).re) = ∫ y : ℝ, ‖H (vp 0 y)‖ ^ 2 ∧
+    DifferentiableOn ℂ R (Complex.re ⁻¹' Ioi a) ∧
+    (∀ d > (0 : ℝ), ∃ B ≥ (0 : ℝ), ∀ᶠ y : ℝ in comap abs atTop,
+      ∀ x ∈ Icc (0 : ℝ) d, ‖R (vp x y)‖ ≤ B / |y|) ∧
+    (∀ᶠ d : ℝ in atTop, MemLp (fun y : ℝ ↦ R (vp d y)) 2 volume) ∧
+    Tendsto (fun d : ℝ ↦ lpNorm (fun y : ℝ ↦ R (vp d y)) 2 volume) atTop (𝓝 0) := by
+  intro H R G
+  let J (z : ℂ) := H z * H (-z) * W z
+  have hdH : Differentiable ℂ H := differentiable_poweredEulerLaplaceProbe n
+  have hdR : DifferentiableOn ℂ R (Complex.re ⁻¹' Ioi a) := hdH.differentiableOn.mul hW
+  have hdJ : DifferentiableOn ℂ J (Complex.re ⁻¹' Ioi a) :=
+    (hdH.mul (hdH.comp differentiable_neg)).differentiableOn.mul hW
+  have hRe (x y : ℝ) : (vp x y).re = x := by simp [Complex.mul_re]
+  have hIm (x y : ℝ) : (vp x y).im = y := by simp [Complex.mul_im]
+  have hv (x : ℝ) (hx : 0 ≤ x) : MapsTo (vp x) univ (Complex.re ⁻¹' Ioi a) := by
+    intro y _
+    simp only [mem_preimage, mem_Ioi, hRe]
+    exact ha.trans_le hx
+  have hcW (x : ℝ) (hx : 0 ≤ x) : Continuous (fun y : ℝ ↦ W (vp x y)) :=
+    continuousOn_univ.mp (hW.continuousOn.comp (by fun_prop) (hv x hx))
+  have hcR (x : ℝ) (hx : 0 ≤ x) : Continuous (fun y : ℝ ↦ R (vp x y)) :=
+    continuousOn_univ.mp (hdR.continuousOn.comp (by fun_prop) (hv x hx))
+  have hcJ (x : ℝ) (hx : 0 ≤ x) : Continuous (fun y : ℝ ↦ J (vp x y)) :=
+    continuousOn_univ.mp (hdJ.continuousOn.comp (by fun_prop) (hv x hx))
+  let CR : ℝ := (2 : ℝ) ^ (2 * n) * C
+  let CJ (x : ℝ) : ℝ := (2 : ℝ) ^ (4 * n) * Real.exp (x / 16) * C
+  have hCR : 0 ≤ CR := by dsimp [CR]; positivity
+  have hCJ (x : ℝ) : 0 ≤ CJ x := by dsimp [CJ]; positivity
+  have hRbound (x : ℝ) (hx : 0 ≤ x) (y : ℝ) :
+      ‖R (vp x y)‖ ≤ CR / (1 + |y|) ^ 2 := by
+    have h := norm_poweredEulerLaplaceProbe_le_exp_div hn (vp x y)
+    rw [hRe, hIm, max_eq_left (neg_nonpos.mpr hx), zero_div, Real.exp_zero, mul_one] at h
+    change ‖H (vp x y) * W (vp x y)‖ ≤ _
+    rw [norm_mul]
+    exact (mul_le_mul h (hWb x hx y) (norm_nonneg _) (by positivity)).trans
+      (mul_div_mul_pow_le (by positivity) hC (by linarith [abs_nonneg y]) hk)
+  have hk' : k + 2 ≤ 4 * n := by omega
+  have hJbound (x : ℝ) (hx : 0 ≤ x) (y : ℝ) :
+      ‖J (vp x y)‖ ≤ CJ x / (1 + |y|) ^ 2 := by
+    have h := norm_poweredEulerLaplaceProbe_mul_reflect_le hn (vp x y)
+      (by simpa only [hRe] using hx)
+    rw [hRe, hIm] at h
+    rw [show J (vp x y) = H (vp x y) * H (-(vp x y)) * W (vp x y) by rfl, norm_mul]
+    exact (mul_le_mul h (hWb x hx y) (norm_nonneg _) (by positivity)).trans
+      (mul_div_mul_pow_le (by positivity) hC (by linarith [abs_nonneg y]) hk')
+  have hJi (x : ℝ) (hx : 0 ≤ x) : Complex.VerticalIntegrable J x := by
+    apply (integrable_inv_one_add_sq.const_mul (CJ x)).mono' (hcJ x hx).aestronglyMeasurable
+    exact ae_of_all _ fun y ↦ (hJbound x hx y).trans (inv_sq_of_abs_add_le y _ (hCJ x))
+  have hJlim := tendsto_integral_poweredEulerLaplaceProbe_mul_reflect_mul_right hn hb hD
+    (f := fun x y ↦ W (vp x y))
+    ((eventually_ge_atTop (0 : ℝ)).mono fun x hx ↦ (hcW x hx).aestronglyMeasurable)
+    hWr
+  have hshift (x : ℝ) (hx : 0 < x) : (∫ y : ℝ, J (vp 0 y)) = ∫ y : ℝ, J (vp x y) := by
+    apply vertical_integral_eq_of_cross_term_decay hdJ ha hx (hCJ x) _ (hJi 0 le_rfl) (hJi x hx.le)
+    have habs : Tendsto (abs : ℝ → ℝ) (comap abs atTop) atTop := tendsto_comap
+    filter_upwards [habs.eventually (eventually_ge_atTop 1)] with y hy
+    intro s hs
+    refine (hJbound s hs.1 y).trans ?_
+    have hmon : CJ s ≤ CJ x := by
+      dsimp [CJ]
+      gcongr
+      exact hs.2
+    have hfirst := div_le_div_of_nonneg_right hmon (by positivity : 0 ≤ (1 + |y|) ^ 2)
+    exact hfirst.trans (div_le_div_of_nonneg_left (hCJ x) (pow_pos (by linarith : 0 < |y|) _)
+      (pow_le_pow_left₀ (abs_nonneg y) (by linarith) _))
+  have hJzero : (∫ y : ℝ, J (vp 0 y)) = 0 := by
+    apply tendsto_nhds_unique ?_ hJlim
+    apply tendsto_const_nhds.congr'
+    filter_upwards [eventually_gt_atTop (0 : ℝ)] with x hx
+    exact hshift x hx
+  have hRm : MemLp (fun y : ℝ ↦ R (vp 0 y)) 2 volume := by
+    apply (memLp_two_iff_integrable_sq_norm (hcR 0 le_rfl).aestronglyMeasurable).2
+    refine (integrable_inv_one_add_sq.const_mul (CR ^ 2)).mono'
+      ((hcR 0 le_rfl).norm.pow 2).aestronglyMeasurable (ae_of_all _ fun y ↦ ?_)
+    have h := (hRbound 0 le_rfl y).trans (inv_sq_of_abs_add_le y CR hCR)
+    have hv : 0 ≤ (1 + y ^ 2)⁻¹ := by positivity
+    have hv1 : (1 + y ^ 2)⁻¹ ≤ 1 := inv_le_one_of_one_le₀ (le_add_of_nonneg_right (sq_nonneg y))
+    rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _)]
+    calc
+      _ ≤ (CR * (1 + y ^ 2)⁻¹) ^ 2 := pow_le_pow_left₀ (norm_nonneg _) h _
+      _ = CR ^ 2 * ((1 + y ^ 2)⁻¹) ^ 2 := mul_pow _ _ _
+      _ ≤ _ := mul_le_mul_of_nonneg_left (by nlinarith [mul_nonneg hv (sub_nonneg.mpr hv1)]) (sq_nonneg _)
+  have hHm : MemLp (fun y : ℝ ↦ H (vp 0 y)) 2 volume := by
+    simpa only [Complex.ofReal_zero, zero_add] using memLp_poweredEulerLaplaceProbe_boundary hn
+  have hHsq := (memLp_two_iff_integrable_sq_norm hHm.aestronglyMeasurable).mp hHm
+  have hJreal : (∫ y : ℝ, (J (vp 0 y)).re) = 0 := by
+    have h := integral_re (hJi 0 le_rfl)
+    rw [hJzero] at h
+    simpa only [Complex.zero_re, RCLike.re_eq_complex_re] using h
+  have hcross :
+      (∫ y : ℝ, (G (vp 0 y) * star (H (vp 0 y))).re) = ∫ y : ℝ, ‖H (vp 0 y)‖ ^ 2 := by
+    have heq (y : ℝ) : (G (vp 0 y) * star (H (vp 0 y))).re =
+        (J (vp 0 y)).re + ‖H (vp 0 y)‖ ^ 2 := by
+      have hs : star (H (vp 0 y)) = H (-(vp 0 y)) := by
+        rw [Complex.star_def, poweredEulerLaplaceProbe_conj hn]
+        congr 1
+        simp [Complex.conj_I, mul_neg]
+      have hj : R (vp 0 y) * star (H (vp 0 y)) = J (vp 0 y) := by
+        rw [hs]
+        dsimp [R, J]
+        ring
+      change ((R (vp 0 y) + H (vp 0 y)) * star (H (vp 0 y))).re = _
+      rw [add_mul, Complex.add_re, hj, Complex.star_def, Complex.mul_conj,
+        Complex.ofReal_re, Complex.normSq_eq_norm_sq]
+    simp_rw [heq]
+    have hj : Integrable (fun y : ℝ ↦ (J (vp 0 y)).re) :=
+      Complex.reCLM.integrable_comp (hJi 0 le_rfl)
+    rw [integral_add hj hHsq, hJreal, zero_add]
+  have hbpos : 0 < b := by linarith
+  have hD' : ∀ᶠ x : ℝ in atTop, ∀ y : ℝ, ‖W (vp x y)‖ ≤ D := by
+    filter_upwards [eventually_ge_atTop (0 : ℝ), hWr] with x hx h
+    intro y
+    exact (h y).trans (by simpa only [mul_one] using
+      mul_le_mul_of_nonneg_left (Real.exp_le_one_iff.mpr (by nlinarith)) hD)
+  have hright : ∀ᶠ x : ℝ in atTop, MemLp (fun y : ℝ ↦ R (vp x y)) 2 volume := by
+    filter_upwards [eventually_ge_atTop (0 : ℝ), hD'] with x hx h
+    exact (lpNorm_poweredEulerLaplaceProbe_mul_le_right hn hx hD (hcW x hx).aestronglyMeasurable h).1
+  refine ⟨hRm.add hHm, hcross, hdR, ?_, hright, ?_⟩
+  · intro d hd
+    refine ⟨CR, hCR, ?_⟩
+    have hy : Tendsto (abs : ℝ → ℝ) (comap abs atTop) atTop := tendsto_comap
+    filter_upwards [hy.eventually (eventually_ge_atTop 1)] with y hy
+    intro x hx
+    exact (hRbound x hx.1 y).trans (div_le_div_of_nonneg_left hCR
+      (by linarith) (by nlinarith [sq_nonneg |y|, abs_nonneg y]))
+  · exact tendsto_lpNorm_poweredEulerLaplaceProbe_mul_right hn
+      (f := fun x y ↦ W (vp x y))
+      ((eventually_ge_atTop (0 : ℝ)).mono fun x hx ↦ (hcW x hx).aestronglyMeasurable) hD hD'
+
+end RiemannMasullo.Isolated
+
+end PoweredCausalTrialBounds
+
+section ActualHeckeNoLogMoments
+
+open Complex Filter Function MeasureTheory NumberField Set
+open scoped ComplexConjugate ENNReal Interval NNReal Topology
+
+namespace RiemannMasullo.Isolated
+
+variable {F : Type*} [Field F] [NumberField F]
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+local notation "U𝔽" => PontryaginDual C𝔽
+local notation "vp₀" => (fun (x y : ℝ) ↦ (x : ℂ) + (y : ℂ) * Complex.I)
+
+private theorem norm_finiteHecke_shift_sub_one_le (χ : U𝔽) (z : ℂ)
+    (hz : (3 / 2 : ℝ) ≤ z.re) :
+    ‖(finiteHeckeL_exists_continuation χ).choose (z + 1 / 2) - 1‖ ≤
+      ((∑' n, ‖LSeries.term (ideleClassNormTwist χ 0).LFunction 2 n‖) *
+        Real.exp (Real.log 2 * (3 / 2))) * Real.exp (-Real.log 2 * z.re) := by
+  let f := (ideleClassNormTwist χ 0).LFunction
+  have hS : LSeriesSummable f (2 : ℂ) := finiteHeckeL_seriesSummable χ ⟨2, by norm_num⟩
+  have hr : (z + 1 / 2 : ℂ).re = z.re + 1 / 2 := by
+    rw [Complex.add_re]
+    norm_num
+  have hrs : 2 ≤ (z + 1 / 2 : ℂ).re := by rw [hr]; linarith
+  have heq := (finiteHeckeL_exists_continuation χ).choose_spec.2
+    ⟨z + 1 / 2, one_lt_two.trans_le hrs⟩
+  change (finiteHeckeL_exists_continuation χ).choose (z + 1 / 2) = LSeries f (z + 1 / 2) at heq
+  have hfirst : f 1 = 1 := finiteHeckeEuler_first_coeff_one χ
+  rw [heq]
+  calc
+    _ = ‖LSeries f (z + 1 / 2) - f 1‖ := by rw [hfirst]
+    _ ≤ _ := (norm_LSeries_sub_first_le_exponential hS hrs).trans_eq (by
+      rw [hr, Real.rpow_def_of_pos (by norm_num : (0 : ℝ) < 2),
+        mul_comm _ (∑' n, ‖LSeries.term f 2 n‖), mul_assoc, ← Real.exp_add]
+      congr 2
+      ring)
+
+/-- The actual pole-compensated finite Hecke function tends to one at the
+first Euler delay, uniformly in the ordinate. -/
+theorem normalizedPoleCompensatedHeckeL_right_euler_gap
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1) :
+    ∃ D ≥ (0 : ℝ), ∀ z : ℂ, (3 / 2 : ℝ) ≤ z.re →
+      ‖normalizedPoleCompensatedHeckeL χ z - 1‖ ≤ D * Real.exp (-Real.log 2 * z.re) := by
+  classical
+  let A : ℝ := (∑' n, ‖LSeries.term (ideleClassNormTwist χ 0).LFunction 2 n‖) *
+    Real.exp (Real.log 2 * (3 / 2))
+  have hA : 0 ≤ A := mul_nonneg (tsum_nonneg fun _ ↦ norm_nonneg _) (Real.exp_nonneg _)
+  let B : ℝ := 2 * Real.exp (Real.log 2 / 2)
+  have hB : 0 ≤ B := by dsimp [B]; positivity
+  refine ⟨(1 + B) * A + B, by positivity, fun z hz ↦ ?_⟩
+  let L := (finiteHeckeL_exists_continuation χ).choose
+  have hL : ‖L (z + 1 / 2) - 1‖ ≤ A * Real.exp (-Real.log 2 * z.re) :=
+    norm_finiteHecke_shift_sub_one_le χ z hz
+  have heq := normalizedPoleCompensatedHeckeL_eq_of_re_gt τ hτ χ hχ
+    (by linarith : -(1 / 4 : ℝ) < z.re) (by
+      rintro ⟨_, h⟩
+      rw [h] at hz
+      norm_num at hz)
+  rw [heq, rawPoleCompensatedHeckeL]
+  by_cases hχ1 : χ = 1
+  · rw [ite_eq_left hχ1]
+    let U : ℂ := ((z - 1 / 2) / (z + 1 / 2)) * Complex.exp (analyticPoleCompensation z)
+    have hU : ‖U - 1‖ ≤ B * Real.exp (-Real.log 2 * z.re) := by
+      unfold U B
+      rw [analyticPoleCompensation_eq_integral]
+      simpa only [neg_div] using
+        principal_cutoff_sub_one_le z hz (d := Real.log 2) (Real.log_nonneg (by norm_num))
+    have hExp : Real.exp (-Real.log 2 * z.re) ≤ 1 :=
+      Real.exp_le_one_iff.mpr (by
+        rw [neg_mul]
+        exact neg_nonpos.mpr (mul_nonneg (Real.log_nonneg (by norm_num : (1 : ℝ) ≤ 2))
+          (by linarith)))
+    have hUnorm : ‖U‖ ≤ 1 + B := by
+      have h1 : ‖U‖ ≤ ‖U - 1‖ + 1 := by simpa only [sub_add_cancel, norm_one] using norm_add_le (U - 1) 1
+      linarith [hU.trans (by simpa using mul_le_mul_of_nonneg_left hExp hB)]
+    calc
+      _ = ‖U * (L (z + 1 / 2) - 1) + (U - 1)‖ := by
+        congr 1
+        dsimp [U, L]
+        ring
+      _ ≤ ‖U‖ * ‖L (z + 1 / 2) - 1‖ + ‖U - 1‖ := by
+        simpa only [norm_mul] using norm_add_le (U * (L (z + 1 / 2) - 1)) (U - 1)
+      _ ≤ (1 + B) * (A * Real.exp (-Real.log 2 * z.re)) +
+          B * Real.exp (-Real.log 2 * z.re) :=
+        add_le_add (mul_le_mul hUnorm hL (norm_nonneg _) (by positivity)) hU
+      _ = _ := by ring
+  · rw [ite_eq_right hχ1]
+    exact hL.trans (mul_le_mul_of_nonneg_right (by nlinarith [mul_nonneg hB hA]) (Real.exp_nonneg _))
+
+/-- A normalized finite delay trial on the right half-plane. -/
+noncomputable def heckeDelayTrial {m : ℕ} (c : Fin m → ℂ) (u : Fin m → ℝ) (z : ℂ) : ℂ :=
+  1 + ∑ j, c j * Complex.exp (-(u j : ℂ) * z)
+
+private theorem norm_heckeDelayTrial_sub_one {m : ℕ} (c : Fin m → ℂ) (u : Fin m → ℝ)
+    (hu : ∀ j, Real.log 2 ≤ u j) (z : ℂ) (hz : 0 ≤ z.re) :
+    ‖heckeDelayTrial c u z - 1‖ ≤ (∑ j, ‖c j‖) * Real.exp (-Real.log 2 * z.re) := by
+  rw [heckeDelayTrial, add_sub_cancel_left, Finset.sum_mul]
+  refine (norm_sum_le _ _).trans (Finset.sum_le_sum fun j _ ↦ ?_)
+  rw [norm_mul, Complex.norm_exp]
+  apply mul_le_mul_of_nonneg_left _ (norm_nonneg _)
+  apply Real.exp_le_exp.mpr
+  simp only [Complex.mul_re, Complex.neg_re, Complex.ofReal_re, Complex.ofReal_im,
+    Complex.neg_im, neg_zero, zero_mul, sub_zero]
+  nlinarith [mul_le_mul_of_nonneg_right (hu j) hz]
+
+/-- Finite first-Euler-delay trials with second moments approaching the mass
+of the powered probe weight on the critical line. The reduction uses powers
+large enough for the probe to make these moments integrable. -/
+def HasNearUnitPoweredHeckeMoments (χ : U𝔽) (n : ℕ) : Prop :=
+  ∀ ε : ℝ, 0 < ε → ∃ (m : ℕ) (c : Fin m → ℂ) (u : Fin m → ℝ),
+    (∀ j, Real.log 2 ≤ u j) ∧
+    let L (t : ℝ) := (finiteHeckeL_exists_continuation χ).choose
+      ((1 / 2 : ℂ) + (t : ℂ) * Complex.I)
+    let w (t : ℝ) := (poweredEulerWeight n (t : ℂ)).re
+    let p (t : ℝ) := heckeDelayTrial c u ((t : ℂ) * Complex.I)
+    (∫ t, w t * ‖L t * explicitEulerWeight_poleCompensator χ t * p t‖ ^ 2) <
+      (∫ t, w t) + ε
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: for the actual pole-compensated Hecke continuation and a
+probe with enough decay, near-unit finite second moments alone exclude
+right-half-plane zeros. The Euler gap gives the exact linear cross term. -/
+theorem completedHeckeL_zero_re_le_half_of_powered_second_moments
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1)
+    {k n : ℕ} (hn : n ≠ 0) (hk : k + 2 ≤ 2 * n)
+    (hGrowth : ∃ C ≥ (0 : ℝ), ∀ z : ℂ, 0 ≤ z.re →
+      ‖normalizedPoleCompensatedHeckeL χ z‖ ≤ C * (1 + |z.im|) ^ k)
+    (hmoments : HasNearUnitPoweredHeckeMoments χ n) :
+    ∀ s : ℂ, 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s → s.re ≤ 1 / 2 := by
+  let H := poweredEulerLaplaceProbe n
+  let Z := normalizedPoleCompensatedHeckeL χ
+  have hZ := normalizedPoleCompensatedHeckeL_differentiableOn τ hτ χ hχ
+  obtain ⟨C, hC, hgrowth⟩ := hGrowth
+  obtain ⟨D, hD, hgap⟩ := normalizedPoleCompensatedHeckeL_right_euler_gap τ hτ χ hχ
+  have hH (z : ℂ) (hz : 0 < z.re) : H z ≠ 0 := poweredEulerLaplaceProbe_ne_zero hn hz.le
+  have hHm : MemLp (fun y : ℝ ↦ H (vp₀ 0 y)) 2 volume := by
+    simpa only [Complex.ofReal_zero, zero_add] using memLp_poweredEulerLaplaceProbe_boundary hn
+  suffices h : ∀ z : ℂ, 0 < z.re → Z z ≠ 0 by
+    intro s hs
+    by_contra! hr
+    exact h (s - 1 / 2) (by simpa [Complex.sub_re] using sub_pos.mpr hr)
+      (normalizedPoleCompensatedHeckeL_zero_of_completed_zero τ hτ χ hχ hr hs)
+  apply no_right_zero_of_near_unit_cross_term_moments Z H (-1 / 4) 0 (by norm_num) hH hHm
+  intro ε hε
+  obtain ⟨m, c, u, hu, hm⟩ := hmoments ε hε
+  let P := heckeDelayTrial c u
+  let W : ℂ → ℂ := fun z ↦ Z z * P z - 1
+  let B : ℝ := ∑ j, ‖c j‖
+  have hB : 0 ≤ B := Finset.sum_nonneg fun _ _ ↦ norm_nonneg _
+  have hlog : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have hP : Differentiable ℂ P := by unfold P heckeDelayTrial; fun_prop
+  have hdW : DifferentiableOn ℂ W (Complex.re ⁻¹' Ioi (-(1 / 4 : ℝ))) := by
+    unfold W
+    exact (hZ.mul hP.differentiableOn).sub (differentiableOn_const 1)
+  have hExp (x : ℝ) (hx : 0 ≤ x) : Real.exp (-Real.log 2 * x) ≤ 1 :=
+    Real.exp_le_one_iff.mpr (by rw [neg_mul]; exact neg_nonpos.mpr (mul_nonneg hlog.le hx))
+  have hRe (x y : ℝ) : (vp₀ x y).re = x := by simp [Complex.mul_re]
+  have hIm (x y : ℝ) : (vp₀ x y).im = y := by simp [Complex.mul_im]
+  have hWb (x : ℝ) (hx : 0 ≤ x) (y : ℝ) :
+      ‖W (vp₀ x y)‖ ≤ (C * (B + 1) + 1) * (1 + |y|) ^ k := by
+    have hp := norm_heckeDelayTrial_sub_one c u hu (vp₀ x y) (by simpa only [hRe] using hx)
+    change ‖P (vp₀ x y) - 1‖ ≤ B * Real.exp (-Real.log 2 * (vp₀ x y).re) at hp
+    rw [hRe] at hp
+    have hp' : ‖P (vp₀ x y)‖ ≤ B + 1 := by
+      calc
+        _ ≤ ‖P (vp₀ x y) - 1‖ + 1 := by
+          simpa only [sub_add_cancel, norm_one] using norm_add_le (P (vp₀ x y) - 1) 1
+        _ ≤ _ := add_le_add_left (hp.trans (by simpa using mul_le_mul_of_nonneg_left (hExp x hx) hB)) _
+    have hZb := hgrowth (vp₀ x y) (by simpa only [hRe] using hx)
+    rw [hIm] at hZb
+    have hq : 1 ≤ (1 + |y|) ^ k := one_le_pow₀ (by linarith [abs_nonneg y])
+    calc
+      _ ≤ ‖Z (vp₀ x y)‖ * ‖P (vp₀ x y)‖ + 1 := by
+        simpa only [W, norm_mul, norm_one] using norm_sub_le (Z (vp₀ x y) * P (vp₀ x y)) 1
+      _ ≤ (C * (1 + |y|) ^ k) * (B + 1) + (1 + |y|) ^ k :=
+        add_le_add (mul_le_mul hZb hp' (norm_nonneg _) (by positivity)) hq
+      _ = _ := by ring
+  have hWr : ∀ᶠ x : ℝ in atTop, ∀ y : ℝ,
+      ‖W (vp₀ x y)‖ ≤ ((D + 1) * B + D) * Real.exp (-Real.log 2 * x) := by
+    filter_upwards [eventually_ge_atTop (3 / 2 : ℝ)] with x hx
+    intro y
+    have hZr := hgap (vp₀ x y) (by simpa only [hRe] using hx)
+    change ‖Z (vp₀ x y) - 1‖ ≤ D * Real.exp (-Real.log 2 * (vp₀ x y).re) at hZr
+    rw [hRe] at hZr
+    have hp := norm_heckeDelayTrial_sub_one c u hu (vp₀ x y) (by rw [hRe]; linarith)
+    change ‖P (vp₀ x y) - 1‖ ≤ B * Real.exp (-Real.log 2 * (vp₀ x y).re) at hp
+    rw [hRe] at hp
+    have hZ' : ‖Z (vp₀ x y)‖ ≤ D + 1 := by
+      calc
+        _ ≤ ‖Z (vp₀ x y) - 1‖ + 1 := by
+          simpa only [sub_add_cancel, norm_one] using norm_add_le (Z (vp₀ x y) - 1) 1
+        _ ≤ _ := add_le_add_left (hZr.trans (by
+          simpa using mul_le_mul_of_nonneg_left (hExp x (by linarith)) hD)) _
+    calc
+      _ = ‖Z (vp₀ x y) * (P (vp₀ x y) - 1) + (Z (vp₀ x y) - 1)‖ := by
+        congr 1
+        unfold W
+        ring
+      _ ≤ ‖Z (vp₀ x y)‖ * ‖P (vp₀ x y) - 1‖ + ‖Z (vp₀ x y) - 1‖ := by
+        simpa only [norm_mul] using norm_add_le (Z (vp₀ x y) * (P (vp₀ x y) - 1))
+          (Z (vp₀ x y) - 1)
+      _ ≤ (D + 1) * (B * Real.exp (-Real.log 2 * x)) + D * Real.exp (-Real.log 2 * x) :=
+        add_le_add (mul_le_mul hZ' hp (norm_nonneg _) (by positivity)) hZr
+      _ = _ := by ring
+  obtain ⟨hM, hcross, hhol, hdec, hright, hlim⟩ := poweredEulerLaplaceProbe_trial_conditions W
+    (by norm_num : (-1 / 4 : ℝ) < 0) (lt_trans (by norm_num) Real.log_two_gt_d9)
+    (show 0 ≤ C * (B + 1) + 1 by positivity) (show 0 ≤ (D + 1) * B + D by positivity)
+    hn hk (by simpa only [neg_div] using hdW) hWb hWr
+  have hmul (z : ℂ) : H z * W z + H z = H z * Z z * P z := by dsimp [W]; ring
+  have hsub (z : ℂ) : H z * W z = H z * Z z * P z - H z := by dsimp [W]; ring
+  simp_rw [show ∀ z, poweredEulerLaplaceProbe n z * W z + poweredEulerLaplaceProbe n z =
+    H z * Z z * P z from hmul] at hM hcross
+  simp_rw [show ∀ z, poweredEulerLaplaceProbe n z * W z =
+    H z * Z z * P z - H z from hsub] at hhol hdec hright hlim
+  refine ⟨P, hM, hcross, ?_, hhol, hdec, hright, hlim⟩
+  change (∫ t : ℝ, ‖H (vp₀ 0 t) * Z (vp₀ 0 t) * P (vp₀ 0 t)‖ ^ 2) <
+    (∫ t : ℝ, ‖H (vp₀ 0 t)‖ ^ 2) + ε
+  have hmoment (t : ℝ) : ‖H ((t : ℂ) * I) * Z ((t : ℂ) * I) * P ((t : ℂ) * I)‖ ^ 2 =
+      (poweredEulerWeight n (t : ℂ)).re *
+        ‖(finiteHeckeL_exists_continuation χ).choose ((1 / 2 : ℂ) + (t : ℂ) * I) *
+          explicitEulerWeight_poleCompensator χ t * P ((t : ℂ) * I)‖ ^ 2 := by
+    dsimp only [H, Z]
+    rw [mul_assoc, norm_mul, mul_pow, ← poweredEulerWeight_boundary_re_eq_probe_sq hn,
+      norm_mul, normalizedPoleCompensatedHeckeL_boundary_norm τ hτ χ hχ, ← norm_mul]
+  simp_rw [Complex.ofReal_zero, zero_add, hmoment, H, ← poweredEulerWeight_boundary_re_eq_probe_sq hn]
+  exact hm
+
+/-- Paper: (12.5.1.4), p. 520. For each character, near-unit second moments
+for unbounded powers suffice to exclude completed Hecke zeros on the right. -/
+theorem completedHeckeL_zero_re_le_half_of_cofinal_powered_second_moments
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1)
+    (hmoments : ∀ N : ℕ, ∃ n, N ≤ n ∧ HasNearUnitPoweredHeckeMoments χ n) :
+    ∀ s : ℂ, 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s → s.re ≤ 1 / 2 := by
+  obtain ⟨C, hC, k, hGrowth⟩ :=
+    normalizedPoleCompensatedHeckeL_uniform_polynomial_growth τ hτ χ hχ
+  obtain ⟨n, hn, hm⟩ := hmoments (k + 2)
+  exact completedHeckeL_zero_re_le_half_of_powered_second_moments τ hτ χ hχ
+    (by omega) (by omega) ⟨C, hC.le, hGrowth⟩ hm
+
+end RiemannMasullo.Isolated
+
+end ActualHeckeNoLogMoments
+
+section ExteriorZerosPoweredMoments
+
+open Function NumberField Set
+open scoped NNReal
+
+namespace RiemannMasullo.Isolated
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+local notation "m𝔽" => (continuousIdeleClassNorm F : C𝔽 →ₜ* ℝ≥0ˣ)
+local notation "μ𝔽" => ideleClassTamagawaMeasure F
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: near-unit powered second moments imply the closed exterior
+cancellation of (12.5.1.4) at every positive width. -/
+theorem traceFormula_exteriorZeros_of_cofinal_powered_second_moments
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α)
+    (hmoments : ∀ χ : PontryaginDual C𝔽, (∀ t, χ (τ t) = 1) →
+      ∀ N : ℕ, ∃ n, N ≤ n ∧ HasNearUnitPoweredHeckeMoments χ n) :
+    let Z := {z : {χ : PontryaginDual C𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.1.val) univ z.2 ∧
+        α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.val.1.val) univ z.val.2 : ℂ) *
+        modulatedFourierMellin m𝔽 univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ μ𝔽 φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ
+  intro χ hχ z hz
+  have hr := completedHeckeL_zero_re_le_half_of_cofinal_powered_second_moments
+    τ hτ χ hχ (hmoments χ hχ) z hz
+  linarith
+
+end RiemannMasullo.Isolated
+
+end ExteriorZerosPoweredMoments
+
+
 section ExteriorZerosArithmeticUpper
 
 open Function NumberField Set
