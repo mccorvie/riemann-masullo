@@ -24,6 +24,7 @@ import Mathlib.Analysis.Normed.Group.Tannery
 import Mathlib.Analysis.Normed.Operator.Extend
 import Mathlib.Analysis.Normed.Module.Connected
 import Mathlib.Analysis.Normed.Module.HahnBanach
+import Mathlib.Analysis.SpecialFunctions.Complex.LogBounds
 import Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv
 import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 import Mathlib.Analysis.SpecialFunctions.Gamma.Basic
@@ -31560,15 +31561,33 @@ private theorem finiteHeckeL_criticalLine_ae_ne_zero
     (by simpa only [inter_univ] using isDiscrete_of_codiscreteWithin (U := univ) (s := S) hcod)
   exact (hS.preimage hz).ae_notMem volume
 
-/-- Paper: Theorem 12.5.1.1, pp. 519–520.
-Reconstruction: a compensator with the prescribed weighted pole mean and
-finite delay polynomials with zero weighted log mean and near-unit squared
-moments suffice for the arithmetic upper bound for the explicit weight. -/
-theorem criticalLineLogModulusMean_le_zero_of_compensated_delay_polynomials
+private theorem explicitEulerWeight_boundary_integrable :
+    Integrable (fun t : ℝ ↦ explicitEulerWeight (t : ℂ)) :=
+  (integrable_inv_one_add_sq.const_mul 16).mono'
+    (differentiable_explicitEulerWeight.continuous.comp
+      Complex.continuous_ofReal).aestronglyMeasurable
+    (ae_of_all _ fun t ↦ by
+      simpa using explicitEulerWeight_strip_bound (z := (t : ℂ)) (by simp))
+
+private theorem explicitEulerWeight_boundary_mass_pos :
+    0 < ∫ t : ℝ, (explicitEulerWeight (t : ℂ)).re := by
+  let w (t : ℝ) := (explicitEulerWeight (t : ℂ)).re
+  have hpos (t : ℝ) : 0 < w t := explicitEulerWeight_positive (z := (t : ℂ)) (by simp)
+  have hw : Integrable w := Complex.reCLM.integrable_comp explicitEulerWeight_boundary_integrable
+  apply (integral_pos_iff_support_of_nonneg (fun t ↦ (hpos t).le) hw).mpr
+  have hs : support w = univ := by
+    ext t
+    simp [Function.mem_support, (hpos t).ne']
+  rw [hs]
+  exact isOpen_univ.measure_pos volume univ_nonempty
+
+/-- A calibrated pole factor and a single zero-log-mean cofactor bound the
+exponential of the weighted Hecke log modulus by their normalized second moment. -/
+private theorem criticalLineLogModulusMean_exp_le_of_compensated_moment
     {F : Type*} [Field F] [NumberField F]
     (τ : ℝ≥0ˣ →ₜ* IdeleClassGroup (𝓞 F) F) (hτ : RightInverse τ (ideleClassNorm F))
     (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F)) (hχ : ∀ t, χ (τ t) = 1)
-    (k : ℝ → ℂ) :
+    (k p : ℝ → ℂ) :
     let L (t : ℝ) := (finiteHeckeL_exists_continuation χ).choose
       ((1 / 2 : ℂ) + (t : ℂ) * Complex.I)
     let w (t : ℝ) := (explicitEulerWeight (t : ℂ)).re
@@ -31578,33 +31597,20 @@ theorem criticalLineLogModulusMean_le_zero_of_compensated_delay_polynomials
     (∀ᵐ t : ℝ, k t ≠ 0) →
     Integrable (fun t ↦ w t * Real.log ‖k t‖) →
     (∫ t, w t * Real.log ‖k t‖) = 2 * Real.pi * pole →
-    (∀ ε : ℝ, 0 < ε → ∃ (n : ℕ) (c : Fin n → ℂ) (u : Fin n → ℝ),
-      (∀ j, Real.log 2 ≤ u j) ∧
-      let p (t : ℝ) := 1 + ∑ j, c j * Complex.exp ((-u j * t : ℝ) * Complex.I)
-      (∀ᵐ t : ℝ, p t ≠ 0) ∧
-      Integrable (fun t ↦ w t * Real.log ‖p t‖) ∧
-      (∫ t, w t * Real.log ‖p t‖) = 0 ∧
-      Integrable (fun t ↦ w t * ‖L t * k t * p t‖ ^ 2) ∧
-      (∫ t, w t * ‖L t * k t * p t‖ ^ 2) ≤ (∫ t, w t) * (1 + ε)) →
-    criticalLineLogModulusMean explicitEulerWeight χ ≤ 0 := by
+    (∀ᵐ t : ℝ, p t ≠ 0) →
+    Integrable (fun t ↦ w t * Real.log ‖p t‖) →
+    (∫ t, w t * Real.log ‖p t‖) = 0 →
+    Integrable (fun t ↦ w t * ‖L t * k t * p t‖ ^ 2) →
+    Real.exp (4 * Real.pi * criticalLineLogModulusMean explicitEulerWeight χ / (∫ t, w t)) ≤
+      (∫ t, w t * ‖L t * k t * p t‖ ^ 2) / (∫ t, w t) := by
   classical
-  intro L w pole hk hlogk hcomp hmoment
+  intro L w pole hk hlogk hcomp hp hlogp hpmean hsq
   have hcont : Continuous (fun t : ℝ ↦ explicitEulerWeight (t : ℂ)) :=
     differentiable_explicitEulerWeight.continuous.comp Complex.continuous_ofReal
   have hpos (t : ℝ) : 0 < w t := explicitEulerWeight_positive (z := (t : ℂ)) (by simp)
-  have hwC : Integrable (fun t : ℝ ↦ explicitEulerWeight (t : ℂ)) :=
-    (integrable_inv_one_add_sq.const_mul 16).mono' hcont.aestronglyMeasurable
-      (ae_of_all _ fun t ↦ by
-        simpa using explicitEulerWeight_strip_bound (z := (t : ℂ)) (by simp))
-  have hw : Integrable w := Complex.reCLM.integrable_comp hwC
+  have hw : Integrable w := Complex.reCLM.integrable_comp explicitEulerWeight_boundary_integrable
   let m := ∫ t, w t
-  have hm : 0 < m := by
-    apply (integral_pos_iff_support_of_nonneg (fun t ↦ (hpos t).le) hw).mpr
-    have hs : support w = univ := by
-      ext t
-      simp [Function.mem_support, (hpos t).ne']
-    rw [hs]
-    exact isOpen_univ.measure_pos volume univ_nonempty
+  have hm : 0 < m := explicitEulerWeight_boundary_mass_pos
   let ρ (t : ℝ) := ENNReal.ofReal (w t / m)
   let ν := volume.withDensity ρ
   have hρ : Measurable ρ := ((Complex.continuous_re.comp hcont).measurable.div_const m).ennreal_ofReal
@@ -31635,46 +31641,76 @@ theorem criticalLineLogModulusMean_le_zero_of_compensated_delay_polynomials
     hintegrable (explicitEulerWeight_finiteHeckeL_criticalLine_integrable τ hτ χ hχ)
   have hlogkν := hintegrable hlogk
   let J := (∫ t, w t * Real.log ‖L t‖) + 2 * Real.pi * pole
-  have hj : Real.exp (2 * (J / m)) ≤ 1 := by
-    by_contra! h
-    let ε := (Real.exp (2 * (J / m)) - 1) / 2
-    obtain ⟨n, c, u, _, hp, hlogp, hpmean, hsq, hpbound⟩ := hmoment ε (by dsimp [ε]; linarith)
+  have hpν : ∀ᵐ t ∂ν, p t ≠ 0 := hν.ae_le hp
+  have hlogpν : Integrable (fun t ↦ Real.log ‖p t‖) ν := hintegrable hlogp
+  change (∫ t, w t * Real.log ‖p t‖) = 0 at hpmean
+  have hne : ∀ᵐ t ∂ν, L t * k t * p t ≠ 0 := by
+    filter_upwards [hL, hkν, hpν] with t ht hkt hpt
+    exact mul_ne_zero (mul_ne_zero ht hkt) hpt
+  have hlogs : (fun t ↦ Real.log ‖L t * k t * p t‖) =ᵐ[ν]
+      (fun t ↦ Real.log ‖L t‖ + Real.log ‖k t‖ + Real.log ‖p t‖) := by
+    filter_upwards [hL, hkν, hpν] with t ht hkt hpt
+    rw [norm_mul, norm_mul, Real.log_mul (mul_ne_zero (norm_ne_zero_iff.mpr ht)
+      (norm_ne_zero_iff.mpr hkt)) (norm_ne_zero_iff.mpr hpt),
+      Real.log_mul (norm_ne_zero_iff.mpr ht) (norm_ne_zero_iff.mpr hkt)]
+  have hnorm := exp_two_mul_integral_log_norm_le_integral_norm_sq hne
+    (((hlogL.add hlogkν).add hlogpν).congr hlogs.symm) (hintegrable hsq)
+  have hadd := integral_add (hlogL.add hlogkν) hlogpν
+  simp only [Pi.add_apply] at hadd
+  rw [integral_congr_ae hlogs, hadd, integral_add hlogL hlogkν,
+    hintegral, hintegral, hintegral, hcomp, hpmean, zero_div, add_zero, ← add_div] at hnorm
+  have harg : 4 * Real.pi * criticalLineLogModulusMean explicitEulerWeight χ / m =
+      2 * (J / m) := by
+    change 4 * Real.pi * ((∫ t, w t * Real.log ‖L t‖) / (2 * Real.pi) + pole) / m = _
+    unfold J
+    field_simp [Real.pi_ne_zero, hm.ne']
+    ring
+  rwa [hintegral, ← harg] at hnorm
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: a compensator with the prescribed weighted pole mean and
+finite delay polynomials with zero weighted log mean and near-unit squared
+moments suffice for the arithmetic upper bound for the explicit weight. -/
+theorem criticalLineLogModulusMean_le_zero_of_compensated_delay_polynomials
+    {F : Type*} [Field F] [NumberField F]
+    (τ : ℝ≥0ˣ →ₜ* IdeleClassGroup (𝓞 F) F) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F)) (hχ : ∀ t, χ (τ t) = 1)
+    (k : ℝ → ℂ) :
+    let L (t : ℝ) := (finiteHeckeL_exists_continuation χ).choose
+      ((1 / 2 : ℂ) + (t : ℂ) * Complex.I)
+    let w (t : ℝ) := (explicitEulerWeight (t : ℂ)).re
+    let pole : ℝ := by
+      classical
+      exact if χ = 1 then logModulusZeroWeight explicitEulerWeight (1 / 2) 0 else 0
+    (∀ᵐ t : ℝ, k t ≠ 0) →
+    Integrable (fun t ↦ w t * Real.log ‖k t‖) →
+    (∫ t, w t * Real.log ‖k t‖) = 2 * Real.pi * pole →
+    (∀ ε : ℝ, 0 < ε → ∃ (n : ℕ) (c : Fin n → ℂ) (u : Fin n → ℝ),
+      (∀ j, Real.log 2 ≤ u j) ∧
+      let p (t : ℝ) := 1 + ∑ j, c j * Complex.exp ((-u j * t : ℝ) * Complex.I)
+      (∀ᵐ t : ℝ, p t ≠ 0) ∧
+      Integrable (fun t ↦ w t * Real.log ‖p t‖) ∧
+      (∫ t, w t * Real.log ‖p t‖) = 0 ∧
+      Integrable (fun t ↦ w t * ‖L t * k t * p t‖ ^ 2) ∧
+      (∫ t, w t * ‖L t * k t * p t‖ ^ 2) ≤ (∫ t, w t) * (1 + ε)) →
+    criticalLineLogModulusMean explicitEulerWeight χ ≤ 0 := by
+  classical
+  intro L w pole hk hlogk hcomp hmoment
+  let m := ∫ t, w t
+  let J := criticalLineLogModulusMean explicitEulerWeight χ
+  have hm : 0 < m := explicitEulerWeight_boundary_mass_pos
+  have hj : Real.exp (4 * Real.pi * J / m) ≤ 1 := by
+    apply le_of_forall_pos_le_add
+    intro ε hε
+    obtain ⟨n, c, u, _, hp, hlogp, hpmean, hsq, hpbound⟩ := hmoment ε hε
     let p (t : ℝ) := 1 + ∑ j, c j * Complex.exp ((-u j * t : ℝ) * Complex.I)
-    have hpν : ∀ᵐ t ∂ν, p t ≠ 0 := hν.ae_le hp
-    have hlogpν : Integrable (fun t ↦ Real.log ‖p t‖) ν := hintegrable hlogp
-    change (∫ t, w t * Real.log ‖p t‖) = 0 at hpmean
-    have hne : ∀ᵐ t ∂ν, L t * k t * p t ≠ 0 := by
-      filter_upwards [hL, hkν, hpν] with t ht hkt hpt
-      exact mul_ne_zero (mul_ne_zero ht hkt) hpt
-    have hlogs : (fun t ↦ Real.log ‖L t * k t * p t‖) =ᵐ[ν]
-        (fun t ↦ Real.log ‖L t‖ + Real.log ‖k t‖ + Real.log ‖p t‖) := by
-      filter_upwards [hL, hkν, hpν] with t ht hkt hpt
-      rw [norm_mul, norm_mul, Real.log_mul (mul_ne_zero (norm_ne_zero_iff.mpr ht)
-        (norm_ne_zero_iff.mpr hkt)) (norm_ne_zero_iff.mpr hpt),
-        Real.log_mul (norm_ne_zero_iff.mpr ht) (norm_ne_zero_iff.mpr hkt)]
-    have hnorm := exp_two_mul_integral_log_norm_le_integral_norm_sq hne
-      (((hlogL.add hlogkν).add hlogpν).congr hlogs.symm) (hintegrable hsq)
-    have hadd := integral_add (hlogL.add hlogkν) hlogpν
-    simp only [Pi.add_apply] at hadd
-    rw [integral_congr_ae hlogs, hadd, integral_add hlogL hlogkν,
-      hintegral, hintegral, hintegral, hcomp, hpmean, zero_div, add_zero, ← add_div] at hnorm
-    have hpbound' : (∫ t, ‖L t * k t * p t‖ ^ 2 ∂ν) ≤ 1 + ε := by
-      rw [hintegral, div_le_iff₀ hm, mul_comm (1 + ε) m]
-      exact hpbound
-    dsimp [ε] at hpbound'
-    exact (not_le_of_gt h) (by linarith only [hnorm, hpbound'])
-  rw [← Real.exp_zero, Real.exp_le_exp] at hj
-  have hJ : J ≤ 0 := by
-    have hdiv : J / m ≤ 0 := by linarith only [hj]
-    simpa using (div_le_iff₀ hm).mp hdiv
-  change (∫ t, w t * Real.log ‖L t‖) / (2 * Real.pi) + pole ≤ 0
-  have hpi : 0 < 2 * Real.pi := by positivity
-  have hbound : (∫ t, w t * Real.log ‖L t‖) / (2 * Real.pi) ≤ -pole := by
-    apply (div_le_iff₀ hpi).mpr
-    rw [neg_mul, mul_comm pole]
-    dsimp [J] at hJ
-    linarith only [hJ]
-  linarith only [hbound]
+    have hnorm := criticalLineLogModulusMean_exp_le_of_compensated_moment
+      τ hτ χ hχ k p hk hlogk hcomp hp hlogp hpmean hsq
+    refine hnorm.trans ((div_le_iff₀ hm).mpr ?_)
+    simpa only [mul_comm (1 + ε) m] using hpbound
+  have harg : 4 * Real.pi * J / m ≤ 0 := Real.exp_le_exp.mp (hj.trans_eq Real.exp_zero.symm)
+  have hmul : 4 * Real.pi * J ≤ 0 := by simpa only [zero_mul] using (div_le_iff₀ hm).mp harg
+  exact nonpos_of_mul_nonpos_right hmul (by positivity)
 
 end RiemannMasullo.Isolated
 
@@ -31686,14 +31722,6 @@ open Filter Function MeasureTheory NumberField Set
 open scoped FourierTransform Interval NNReal Topology
 
 namespace RiemannMasullo.Isolated
-
-private theorem explicitEulerWeight_boundary_integrable :
-    Integrable (fun t : ℝ ↦ explicitEulerWeight (t : ℂ)) :=
-  (integrable_inv_one_add_sq.const_mul 16).mono'
-    (differentiable_explicitEulerWeight.continuous.comp
-      Complex.continuous_ofReal).aestronglyMeasurable
-    (ae_of_all _ fun t ↦ by
-      simpa using explicitEulerWeight_strip_bound (z := (t : ℂ)) (by simp))
 
 private theorem explicitEulerWeight_fourier_support :
     support (𝓕 (fun t : ℝ ↦ explicitEulerWeight (t : ℂ))) ⊆
@@ -31767,6 +31795,61 @@ private theorem explicitEulerWeight_poleCompensator_spec {F : Type*} [Field F] [
         using hMean
   · simp [k, explicitEulerWeight_poleCompensator, pole, hχ]
 
+/-- A normalized second-moment certificate for a single cofactor gives a
+quantitative upper bound for the calibrated weighted Hecke log modulus. -/
+theorem criticalLineLogModulusMean_le_of_explicit_poleCompensated_moment
+    {F : Type*} [Field F] [NumberField F]
+    (τ : ℝ≥0ˣ →ₜ* IdeleClassGroup (𝓞 F) F) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F)) (hχ : ∀ t, χ (τ t) = 1)
+    (p : ℝ → ℂ) {R : ℝ} (hR : 0 < R) :
+    let L (t : ℝ) := (finiteHeckeL_exists_continuation χ).choose
+      ((1 / 2 : ℂ) + (t : ℂ) * Complex.I)
+    let w (t : ℝ) := (explicitEulerWeight (t : ℂ)).re
+    let k := explicitEulerWeight_poleCompensator χ
+    (∀ᵐ t : ℝ, p t ≠ 0) →
+    Integrable (fun t ↦ w t * Real.log ‖p t‖) →
+    (∫ t, w t * Real.log ‖p t‖) = 0 →
+    Integrable (fun t ↦ w t * ‖L t * k t * p t‖ ^ 2) →
+    (∫ t, w t * ‖L t * k t * p t‖ ^ 2) ≤ (∫ t, w t) * R →
+    criticalLineLogModulusMean explicitEulerWeight χ ≤ (∫ t, w t) / (4 * Real.pi) * Real.log R := by
+  intro L w k hp hlogp hpmean hsq hpbound
+  let m := ∫ t, w t
+  have hm : 0 < m := explicitEulerWeight_boundary_mass_pos
+  obtain ⟨hk, hlogk, hcomp⟩ := explicitEulerWeight_poleCompensator_spec χ
+  have hnorm := criticalLineLogModulusMean_exp_le_of_compensated_moment
+    τ hτ χ hχ k p (ae_of_all _ hk) hlogk hcomp hp hlogp hpmean hsq
+  have hmoment : (∫ t, w t * ‖L t * k t * p t‖ ^ 2) / m ≤ R :=
+    (div_le_iff₀ hm).mpr (hpbound.trans_eq (mul_comm _ _))
+  have hlog := (Real.le_log_iff_exp_le hR).mpr (hnorm.trans hmoment)
+  have hscaled := (div_le_iff₀ hm).mp hlog
+  have hpi : 0 < 4 * Real.pi := by positivity
+  calc
+    _ ≤ (Real.log R * m) / (4 * Real.pi) :=
+      (le_div_iff₀ hpi).mpr (by rwa [mul_comm])
+    _ = _ := by ring
+
+/-- The unit cofactor gives the same quantitative bound from the second
+moment of the pole-compensated Hecke function itself. -/
+theorem criticalLineLogModulusMean_le_of_explicit_poleCompensated_unit_moment
+    {F : Type*} [Field F] [NumberField F]
+    (τ : ℝ≥0ˣ →ₜ* IdeleClassGroup (𝓞 F) F) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F)) (hχ : ∀ t, χ (τ t) = 1)
+    {R : ℝ} (hR : 0 < R) :
+    let L (t : ℝ) := (finiteHeckeL_exists_continuation χ).choose
+      ((1 / 2 : ℂ) + (t : ℂ) * Complex.I)
+    let w (t : ℝ) := (explicitEulerWeight (t : ℂ)).re
+    let k := explicitEulerWeight_poleCompensator χ
+    Integrable (fun t ↦ w t * ‖L t * k t‖ ^ 2) →
+    (∫ t, w t * ‖L t * k t‖ ^ 2) ≤ (∫ t, w t) * R →
+    criticalLineLogModulusMean explicitEulerWeight χ ≤ (∫ t, w t) / (4 * Real.pi) * Real.log R := by
+  intro L w k hsq hbound
+  apply criticalLineLogModulusMean_le_of_explicit_poleCompensated_moment τ hτ χ hχ (fun _ ↦ 1) hR
+  · exact ae_of_all _ (fun _ ↦ one_ne_zero)
+  · simp
+  · simp
+  · simpa only [mul_one] using hsq
+  · simpa only [mul_one] using hbound
+
 private theorem finiteDelayPolynomial_ae_ne_zero {n : ℕ}
     (c : Fin n → ℂ) (u : Fin n → ℝ) (hu : ∀ j, Real.log 2 ≤ u j) :
     ∀ᵐ t : ℝ, 1 + ∑ j, c j * Complex.exp ((-u j * t : ℝ) * Complex.I) ≠ 0 := by
@@ -31839,6 +31922,489 @@ theorem criticalLineLogModulusMean_le_zero_of_explicit_poleCompensated_delay_pol
 end RiemannMasullo.Isolated
 
 end ExplicitPoleCompensationCriterion
+
+section ExponentialDelayMultipliers
+
+open Filter Function MeasureTheory NumberField Set
+open scoped FourierTransform NNReal Topology
+
+namespace RiemannMasullo.Isolated.DelayMultiplier
+
+noncomputable def mode (u t : ℝ) : ℂ := Complex.exp ((-u * t : ℝ) * Complex.I)
+
+theorem mode_add (u v t : ℝ) : mode (u + v) t = mode u t * mode v t := by
+  unfold mode
+  rw [← Complex.exp_add]
+  congr 1
+  push_cast
+  ring
+
+theorem norm_mode (u t : ℝ) : ‖mode u t‖ = 1 := by
+  simp [mode, Complex.norm_exp, Complex.mul_re]
+
+def IsDelayPolynomial (a : ℝ) (f : ℝ → ℂ) : Prop :=
+  ∃ (n : ℕ) (c : Fin n → ℂ) (u : Fin n → ℝ),
+    (∀ j, a ≤ u j) ∧ f = fun t ↦ ∑ j, c j * mode (u j) t
+
+theorem IsDelayPolynomial.of_sum {ι : Type*} [Fintype ι] {a : ℝ}
+    (c : ι → ℂ) (u : ι → ℝ) (hu : ∀ j, a ≤ u j) :
+    IsDelayPolynomial a (fun t ↦ ∑ j, c j * mode (u j) t) := by
+  classical
+  let e := Fintype.equivFin ι
+  refine ⟨Fintype.card ι, c ∘ e.symm, u ∘ e.symm, fun j ↦ hu (e.symm j), ?_⟩
+  funext t
+  exact (e.symm.sum_comp (fun j ↦ c j * mode (u j) t)).symm
+
+theorem IsDelayPolynomial.zero (a : ℝ) : IsDelayPolynomial a (fun _ ↦ 0) := by
+  refine ⟨0, Fin.elim0, Fin.elim0, (fun j ↦ j.elim0), ?_⟩
+  funext t
+  simp
+
+theorem IsDelayPolynomial.const_mul {a : ℝ} {f : ℝ → ℂ}
+    (hf : IsDelayPolynomial a f) (d : ℂ) :
+    IsDelayPolynomial a (fun t ↦ d * f t) := by
+  obtain ⟨n, c, u, hu, rfl⟩ := hf
+  refine ⟨n, fun j ↦ d * c j, u, hu, ?_⟩
+  funext t
+  simp [Finset.mul_sum, mul_assoc]
+
+theorem IsDelayPolynomial.add {a : ℝ} {f g : ℝ → ℂ}
+    (hf : IsDelayPolynomial a f) (hg : IsDelayPolynomial a g) :
+    IsDelayPolynomial a (fun t ↦ f t + g t) := by
+  obtain ⟨n, c, u, hu, rfl⟩ := hf
+  obtain ⟨m, d, v, hv, rfl⟩ := hg
+  simpa [Fintype.sum_sum_type] using
+    IsDelayPolynomial.of_sum (Sum.elim c d) (Sum.elim u v) (Sum.rec hu hv)
+
+theorem IsDelayPolynomial.mul {a : ℝ} {f g : ℝ → ℂ} (ha : 0 ≤ a)
+    (hf : IsDelayPolynomial a f) (hg : IsDelayPolynomial a g) :
+    IsDelayPolynomial a (fun t ↦ f t * g t) := by
+  obtain ⟨n, c, u, hu, rfl⟩ := hf
+  obtain ⟨m, d, v, hv, rfl⟩ := hg
+  convert IsDelayPolynomial.of_sum (fun j : Fin n × Fin m ↦ c j.1 * d j.2)
+    (fun j ↦ u j.1 + v j.2) (fun j ↦ (hu j.1).trans (le_add_of_nonneg_right (ha.trans (hv j.2)))) using 1
+  funext t
+  simp only [Fintype.sum_prod_type, mode_add, Finset.sum_mul_sum]
+  exact Finset.sum_congr rfl (fun _ _ ↦ Finset.sum_congr rfl (fun _ _ ↦ mul_mul_mul_comm _ _ _ _))
+
+theorem IsDelayPolynomial.pow_succ {a : ℝ} {f : ℝ → ℂ} (ha : 0 ≤ a)
+    (hf : IsDelayPolynomial a f) (n : ℕ) :
+    IsDelayPolynomial a (fun t ↦ f t ^ (n + 1)) := by
+  induction n with
+  | zero => simpa using hf
+  | succ n ih => simpa only [_root_.pow_succ _ (n + 1)] using ih.mul ha hf
+
+theorem IsDelayPolynomial.continuous {a : ℝ} {f : ℝ → ℂ} (hf : IsDelayPolynomial a f) :
+    Continuous f := by
+  obtain ⟨n, c, u, _, rfl⟩ := hf
+  unfold mode
+  fun_prop
+
+theorem IsDelayPolynomial.exists_norm_le {a : ℝ} {f : ℝ → ℂ} (hf : IsDelayPolynomial a f) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ t, ‖f t‖ ≤ C := by
+  obtain ⟨n, c, u, _, rfl⟩ := hf
+  refine ⟨∑ j, ‖c j‖, Finset.sum_nonneg fun j _ ↦ norm_nonneg (c j), fun t ↦ ?_⟩
+  simpa only [norm_mul, norm_mode, mul_one] using
+    norm_sum_le (Finset.univ : Finset (Fin n)) (fun j ↦ c j * mode (u j) t)
+
+theorem IsDelayPolynomial.integrable_mul {a : ℝ} {f : ℝ → ℂ} {w : ℝ → ℝ}
+    (hf : IsDelayPolynomial a f) (hw : Integrable w) :
+    Integrable (fun t ↦ (w t : ℂ) * f t) := by
+  obtain ⟨C, _, hC⟩ := hf.exists_norm_le
+  refine (hw.norm.mul_const C).mono' (hw.ofReal.aestronglyMeasurable.mul
+    hf.continuous.aestronglyMeasurable) ?_
+  exact ae_of_all _ fun t ↦ by
+    rw [norm_mul, Complex.norm_real]
+    exact mul_le_mul_of_nonneg_left (hC t) (norm_nonneg _)
+
+theorem IsDelayPolynomial.integral_mul_eq_zero {a : ℝ} {f : ℝ → ℂ} {w : ℝ → ℝ}
+    (hf : IsDelayPolynomial a f) (hw : Integrable w)
+    (hmode : ∀ u, a ≤ u → (∫ t : ℝ, (w t : ℂ) * mode u t) = 0) :
+    (∫ t : ℝ, (w t : ℂ) * f t) = 0 := by
+  obtain ⟨n, c, u, hu, rfl⟩ := hf
+  simp only [Finset.mul_sum, mul_left_comm (↑(w _) : ℂ)]
+  rw [integral_finsetSum]
+  · simp only [integral_const_mul, hmode _ (hu _), mul_zero, Finset.sum_const_zero]
+  · intro j _
+    refine ((hw.norm.const_mul ‖c j‖).mono' ?_ ?_)
+    · have hc : Continuous (mode (u j)) := by unfold mode; fun_prop
+      exact (hw.ofReal.aestronglyMeasurable.mul hc.aestronglyMeasurable).const_mul _
+    · exact ae_of_all _ fun t ↦ by simp [norm_mode]
+
+theorem IsDelayPolynomial.integral_mul_re_eq_zero {a : ℝ} {f : ℝ → ℂ} {w : ℝ → ℝ}
+    (hf : IsDelayPolynomial a f) (hw : Integrable w)
+    (hmode : ∀ u, a ≤ u → (∫ t : ℝ, (w t : ℂ) * mode u t) = 0) :
+    (∫ t : ℝ, w t * (f t).re) = 0 := by
+  calc
+    _ = (∫ t : ℝ, (w t : ℂ) * f t).re := by
+      have hi := integral_re (hf.integrable_mul hw)
+      simpa only [RCLike.re_eq_complex_re, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im,
+        zero_mul, sub_zero]
+        using hi
+    _ = _ := by rw [hf.integral_mul_eq_zero hw hmode, Complex.zero_re]
+
+theorem IsDelayPolynomial.log_one_add {a : ℝ} {f : ℝ → ℂ} {w : ℝ → ℝ}
+    (ha : 0 ≤ a) (hf : IsDelayPolynomial a f) (hw : Integrable w)
+    (hmode : ∀ u, a ≤ u → (∫ t : ℝ, (w t : ℂ) * mode u t) = 0)
+    {r : ℝ} (hr₀ : 0 ≤ r) (hr : r < 1) (hb : ∀ t, ‖f t‖ ≤ r) :
+    (∀ t, 1 + f t ≠ 0) ∧
+    Integrable (fun t ↦ w t * Real.log ‖1 + f t‖) ∧
+    (∫ t : ℝ, w t * Real.log ‖1 + f t‖) = 0 := by
+  have hlt (t : ℝ) := (hb t).trans_lt hr
+  have hne (t : ℝ) : 1 + f t ≠ 0 := by
+    intro hz
+    have hneg : f t = -1 := eq_neg_of_add_eq_zero_right hz
+    simpa [hneg] using hlt t
+  let C := r ^ 2 * (1 - r)⁻¹ / 2 + r
+  have hlog (t : ℝ) : ‖Real.log ‖1 + f t‖‖ ≤ C := by
+    rw [← Complex.log_re, Real.norm_eq_abs]
+    refine (Complex.abs_re_le_norm _).trans ((Complex.norm_log_one_add_le (hlt t)).trans ?_)
+    dsimp [C]
+    have hInv : (1 - ‖f t‖)⁻¹ ≤ (1 - r)⁻¹ :=
+      inv_anti₀ (sub_pos.mpr hr) (sub_le_sub_left (hb t) 1)
+    apply add_le_add _ (hb t)
+    apply div_le_div_of_nonneg_right _ (by norm_num)
+    exact mul_le_mul (pow_le_pow_left₀ (norm_nonneg _) (hb t) 2) hInv
+      (inv_nonneg.mpr (sub_nonneg.mpr (hlt t).le)) (sq_nonneg _)
+  refine ⟨hne, ?_, ?_⟩
+  · have hcont : Continuous (fun t ↦ Real.log ‖1 + f t‖) :=
+      (continuous_const.add hf.continuous).norm.log (fun t ↦ norm_ne_zero_iff.mpr (hne t))
+    refine (hw.norm.mul_const C).mono' (hw.aestronglyMeasurable.mul hcont.aestronglyMeasurable) ?_
+    exact ae_of_all _ fun t ↦ by
+      rw [norm_mul]
+      exact mul_le_mul_of_nonneg_left (hlog t) (norm_nonneg _)
+  let g (n : ℕ) (t : ℝ) : ℂ := (-f t) ^ (n + 1) / (↑(n + 1 : ℕ) : ℂ)
+  have hg (n : ℕ) : IsDelayPolynomial a (g n) := by
+    simpa [g, div_eq_mul_inv, mul_comm] using
+      (((hf.const_mul (-1)).pow_succ ha n).const_mul (↑(n + 1 : ℕ) : ℂ)⁻¹)
+  let G (n : ℕ) (t : ℝ) := w t * (g n t).re
+  have hgb (n : ℕ) (t : ℝ) : ‖G n t‖ ≤ ‖w t‖ * r ^ (n + 1) := by
+    change ‖w t * (g n t).re‖ ≤ _
+    rw [norm_mul]
+    apply mul_le_mul_of_nonneg_left _ (norm_nonneg _)
+    rw [Real.norm_eq_abs]
+    refine (Complex.abs_re_le_norm _).trans ?_
+    dsimp [g]
+    rw [norm_div, norm_pow, norm_neg, Complex.norm_natCast]
+    have hn : 1 ≤ (↑(n + 1 : ℕ) : ℝ) := Nat.one_le_cast.mpr (Nat.succ_le_succ (Nat.zero_le n))
+    exact (div_le_self (pow_nonneg (norm_nonneg _) _) hn).trans
+      (pow_le_pow_left₀ (norm_nonneg _) (hb t) _)
+  have hGi (n : ℕ) : Integrable (G n) :=
+    (hw.norm.mul_const _).mono'
+      (hw.aestronglyMeasurable.mul (Complex.continuous_re.comp (hg n).continuous).aestronglyMeasurable)
+      (ae_of_all _ (hgb n))
+  have hGs : Summable (fun n ↦ ∫ t : ℝ, ‖G n t‖) := by
+    have hs := (summable_geometric_of_lt_one hr₀ hr).mul_left ((∫ t : ℝ, ‖w t‖) * r)
+    exact hs.of_nonneg_of_le (fun n ↦ integral_nonneg (fun _ ↦ norm_nonneg _)) (fun n ↦ by
+      calc
+        _ ≤ ∫ t : ℝ, ‖w t‖ * r ^ (n + 1) :=
+          integral_mono (hGi n).norm (hw.norm.mul_const _) (hgb n)
+        _ = ((∫ t : ℝ, ‖w t‖) * r) * r ^ n := by
+          rw [integral_mul_const, _root_.pow_succ]
+          ring)
+  have hGsum (t : ℝ) : (∑' n, G n t) = -(w t * Real.log ‖1 + f t‖) := by
+    have hseries := Complex.hasSum_taylorSeries_neg_log' (z := -f t) (by simpa using hlt t)
+    have hre := (hseries.map Complex.reCLM Complex.reCLM.continuous).mul_left (w t)
+    simpa [G, g, sub_neg_eq_add, Complex.log_re] using hre.tsum_eq
+  have hmean := integral_tsum_of_summable_integral_norm hGi hGs
+  simp only [show ∀ n, (∫ t : ℝ, G n t) = 0 from
+    fun n ↦ (hg n).integral_mul_re_eq_zero hw hmode, tsum_zero, hGsum, integral_neg] at hmean
+  exact neg_eq_zero.mp hmean.symm
+
+theorem IsDelayPolynomial.one_add_pow_sub_one {a : ℝ} {f : ℝ → ℂ} (ha : 0 ≤ a)
+    (hf : IsDelayPolynomial a f) (n : ℕ) :
+    IsDelayPolynomial a (fun t ↦ (1 + f t) ^ n - 1) := by
+  induction n with
+  | zero => simpa using IsDelayPolynomial.zero a
+  | succ n ih =>
+    convert (ih.add hf).add (ih.mul ha hf) using 1
+    funext t
+    rw [_root_.pow_succ]
+    ring
+
+theorem IsDelayPolynomial.binomial_log {a : ℝ} {f : ℝ → ℂ} {w : ℝ → ℝ}
+    (ha : 0 ≤ a) (hf : IsDelayPolynomial a f) (hw : Integrable w)
+    (hmode : ∀ u, a ≤ u → (∫ t : ℝ, (w t : ℂ) * mode u t) = 0)
+    {C : ℝ} (hC₀ : 0 ≤ C) (hC : ∀ t, ‖f t‖ ≤ C)
+    {n : ℕ} (hn : C < (n : ℝ)) :
+    let p (t : ℝ) := (1 + f t / (n : ℂ)) ^ n
+    IsDelayPolynomial a (fun t ↦ p t - 1) ∧
+    (∀ t, p t ≠ 0) ∧
+    Integrable (fun t ↦ w t * Real.log ‖p t‖) ∧
+    (∫ t : ℝ, w t * Real.log ‖p t‖) = 0 := by
+  intro p
+  have hn₀ : 0 < (n : ℝ) := hC₀.trans_lt hn
+  have hdiv : IsDelayPolynomial a (fun t ↦ f t / (n : ℂ)) := by
+    simpa only [div_eq_mul_inv, mul_comm] using hf.const_mul (n : ℂ)⁻¹
+  have hb (t : ℝ) : ‖f t / (n : ℂ)‖ ≤ C / n := by
+    rw [norm_div, Complex.norm_natCast]
+    exact div_le_div_of_nonneg_right (hC t) hn₀.le
+  obtain ⟨hne, hi, he⟩ := hdiv.log_one_add ha hw hmode (div_nonneg hC₀ hn₀.le)
+    ((div_lt_one hn₀).mpr hn) hb
+  have hpow (t : ℝ) : w t * Real.log ‖p t‖ =
+      (n : ℝ) * (w t * Real.log ‖1 + f t / (n : ℂ)‖) := by
+    change w t * Real.log ‖(1 + f t / (n : ℂ)) ^ n‖ = _
+    rw [norm_pow, Real.log_pow]
+    ring
+  refine ⟨hdiv.one_add_pow_sub_one ha n, fun t ↦ pow_ne_zero n (hne t), ?_, ?_⟩
+  · simpa only [hpow] using hi.const_mul (n : ℝ)
+  · simp only [hpow, integral_const_mul, he, mul_zero]
+
+theorem norm_one_add_div_pow_le_exp_norm (z : ℂ) (n : ℕ) :
+    ‖(1 + z / (n : ℂ)) ^ n‖ ≤ Real.exp ‖z‖ := by
+  by_cases hn : n = 0
+  · simp [hn]
+  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn
+  rw [norm_pow]
+  have hb : ‖1 + z / (n : ℂ)‖ ≤ Real.exp (‖z‖ / (n : ℝ)) := by
+    refine (norm_add_le _ _).trans ?_
+    rw [norm_one, norm_div, Complex.norm_natCast, add_comm]
+    exact Real.add_one_le_exp _
+  calc
+    _ ≤ (Real.exp (‖z‖ / (n : ℝ))) ^ n := pow_le_pow_left₀ (norm_nonneg _) hb _
+    _ = _ := by rw [← Real.exp_nat_mul, mul_comm, div_mul_cancel₀ _ hn']
+
+theorem binomial_moment_limit {f F : ℝ → ℂ} {w : ℝ → ℝ}
+    (hf : Continuous f) {C : ℝ} (hC : ∀ t, ‖f t‖ ≤ C)
+    (hF : Integrable (fun t ↦ w t * ‖F t‖ ^ 2)) :
+    (∀ n : ℕ, Integrable (fun t ↦ w t * ‖F t * (1 + f t / (n : ℂ)) ^ n‖ ^ 2)) ∧
+    Tendsto (fun n : ℕ ↦ ∫ t : ℝ, w t * ‖F t * (1 + f t / (n : ℂ)) ^ n‖ ^ 2) atTop
+      (𝓝 (∫ t : ℝ, w t * ‖F t * Complex.exp (f t)‖ ^ 2)) := by
+  let B (t : ℝ) := w t * ‖F t‖ ^ 2
+  let P (n : ℕ) (t : ℝ) := (1 + f t / (n : ℂ)) ^ n
+  have hP (n : ℕ) : Continuous (P n) := by
+    unfold P
+    fun_prop
+  have hmaj (n : ℕ) (t : ℝ) : ‖B t * ‖P n t‖ ^ 2‖ ≤ ‖B t‖ * (Real.exp C) ^ 2 := by
+    rw [norm_mul, norm_pow, norm_norm]
+    gcongr
+    exact (norm_one_add_div_pow_le_exp_norm (f t) n).trans (Real.exp_le_exp.mpr (hC t))
+  have hBi (n : ℕ) : Integrable (fun t ↦ B t * ‖P n t‖ ^ 2) :=
+    (hF.norm.mul_const _).mono'
+      (hF.aestronglyMeasurable.mul ((hP n).norm.pow 2).aestronglyMeasurable) (ae_of_all _ (hmaj n))
+  have lim :
+      Tendsto (fun n ↦ ∫ t, B t * ‖P n t‖ ^ 2) atTop
+        (𝓝 (∫ t, B t * ‖Complex.exp (f t)‖ ^ 2)) := by
+    refine tendsto_integral_of_dominated_convergence (fun t ↦ ‖B t‖ * (Real.exp C) ^ 2)
+      (fun n ↦ (hBi n).aestronglyMeasurable) (hF.norm.mul_const _) (fun n ↦ ae_of_all _ (hmaj n))
+      (ae_of_all _ fun t ↦ ?_)
+    exact ((Complex.tendsto_one_add_div_pow_exp (f t)).norm.pow 2).const_mul (B t)
+  refine ⟨fun n ↦ ?_, ?_⟩
+  · simpa only [B, P, norm_mul, mul_pow, mul_assoc] using hBi n
+  · simpa only [B, P, norm_mul, mul_pow, mul_assoc] using lim
+
+/-- A strict exponential moment bound can be certified by finite delay polynomials
+whose weighted logarithmic mean is exactly zero. -/
+theorem exists_delay_polynomial_of_exp_moment {a A : ℝ} {f F : ℝ → ℂ} {w : ℝ → ℝ}
+    (ha : 0 ≤ a) (hf : IsDelayPolynomial a f) (hw : Integrable w)
+    (hmode : ∀ u, a ≤ u → (∫ t : ℝ, (w t : ℂ) * mode u t) = 0)
+    (hF : Integrable (fun t ↦ w t * ‖F t‖ ^ 2))
+    (hstrict : (∫ t : ℝ, w t * ‖F t * Complex.exp (f t)‖ ^ 2) < A) :
+    ∃ (n : ℕ) (c : Fin n → ℂ) (u : Fin n → ℝ),
+      (∀ j, a ≤ u j) ∧
+      let p (t : ℝ) := 1 + ∑ j, c j * mode (u j) t
+      (∀ t, p t ≠ 0) ∧
+      Integrable (fun t ↦ w t * Real.log ‖p t‖) ∧
+      (∫ t : ℝ, w t * Real.log ‖p t‖) = 0 ∧
+      Integrable (fun t ↦ w t * ‖F t * p t‖ ^ 2) ∧
+      (∫ t : ℝ, w t * ‖F t * p t‖ ^ 2) < A := by
+  obtain ⟨C, hC₀, hC⟩ := hf.exists_norm_le
+  obtain ⟨hi, hlim⟩ := binomial_moment_limit hf.continuous hC hF
+  have hn : ∀ᶠ n : ℕ in atTop, C < (n : ℝ) :=
+    tendsto_natCast_atTop_atTop.eventually (eventually_gt_atTop C)
+  obtain ⟨n, hCn, hA⟩ := (hn.and (hlim.eventually_lt_const hstrict)).exists
+  obtain ⟨⟨m, c, u, hu, hrep⟩, hne, hlog, hmean⟩ := hf.binomial_log ha hw hmode hC₀ hC hCn
+  have hp (t : ℝ) : 1 + ∑ j, c j * mode (u j) t = (1 + f t / (n : ℂ)) ^ n := by
+    rw [← congrFun hrep t]
+    dsimp
+    ring
+  exact ⟨m, c, u, hu, by simpa only [hp] using hne, by simpa only [hp] using hlog,
+    by simpa only [hp] using hmean, by simpa only [hp] using hi n, by simpa only [hp] using hA⟩
+
+theorem integral_mul_mode_eq_zero_of_fourier_support {w : ℝ → ℝ} {a d : ℝ}
+    (hgap : d < a / (2 * Real.pi))
+    (hsupp : support (𝓕 (fun t : ℝ ↦ (w t : ℂ))) ⊆ Iic d)
+    (u : ℝ) (hu : a ≤ u) :
+    (∫ t : ℝ, (w t : ℂ) * mode u t) = 0 := by
+  have hphase (t : ℝ) : -2 * Real.pi * t * (u / (2 * Real.pi)) = -u * t := by
+    field_simp [Real.pi_ne_zero]
+  have hEq : (∫ t : ℝ, (w t : ℂ) * mode u t) =
+      𝓕 (fun t : ℝ ↦ (w t : ℂ)) (u / (2 * Real.pi)) := by
+    rw [Real.fourier_real_eq_integral_exp_smul]
+    apply integral_congr_ae
+    refine ae_of_all _ fun t ↦ ?_
+    change (w t : ℂ) * mode u t =
+      Complex.exp ((-2 * Real.pi * t * (u / (2 * Real.pi)) : ℝ) * Complex.I) • (w t : ℂ)
+    rw [mode, hphase t, smul_eq_mul, mul_comm]
+  rw [hEq]
+  apply notMem_support.mp
+  intro h
+  exact (not_le.mpr (hgap.trans_le (div_le_div_of_nonneg_right hu (by positivity)))) (hsupp h)
+
+theorem abs_log_norm_binomial_sub_re_le (z : ℂ) {n : ℕ} (hn : 0 < n)
+    (hz : ‖z‖ / (n : ℝ) ≤ 1 / 2) :
+    |Real.log ‖(1 + z / (n : ℂ)) ^ n‖ - z.re| ≤ ‖z‖ ^ 2 / n := by
+  let y := z / (n : ℂ)
+  have hnR : 0 < (n : ℝ) := by exact_mod_cast hn
+  have hyn : ‖y‖ = ‖z‖ / (n : ℝ) := by rw [show y = z / (n : ℂ) from rfl, norm_div, Complex.norm_natCast]
+  have hhy : ‖y‖ ≤ 1 / 2 := hyn.trans_le hz
+  have hInv : (1 - ‖y‖)⁻¹ ≤ 2 := by
+    rw [inv_eq_one_div, div_le_iff₀ (by linarith)]
+    linarith
+  have hlog : ‖Complex.log (1 + y) - y‖ ≤ ‖y‖ ^ 2 := by
+    refine (Complex.norm_log_one_add_sub_self_le (hhy.trans_lt (by norm_num))).trans ?_
+    calc
+      _ ≤ ‖y‖ ^ 2 * 2 / 2 := div_le_div_of_nonneg_right
+        (mul_le_mul_of_nonneg_left hInv (sq_nonneg _)) (by norm_num)
+      _ = _ := by ring
+  have hre : z.re = (n : ℝ) * y.re := by
+    change z.re = (n : ℝ) * (z / (n : ℂ)).re
+    rw [← Complex.ofReal_natCast, Complex.div_ofReal_re, mul_div_cancel₀ _ hnR.ne' ]
+  change |Real.log ‖(1 + y) ^ n‖ - z.re| ≤ _
+  rw [norm_pow, Real.log_pow, hre, ← mul_sub, abs_mul, abs_of_nonneg hnR.le,
+    ← Complex.log_re, ← Complex.sub_re]
+  calc
+    _ ≤ (n : ℝ) * ‖Complex.log (1 + y) - y‖ :=
+      mul_le_mul_of_nonneg_left (Complex.abs_re_le_norm _) hnR.le
+    _ ≤ (n : ℝ) * ‖y‖ ^ 2 := mul_le_mul_of_nonneg_left hlog hnR.le
+    _ = _ := by rw [hyn]; field_simp [hnR.ne']
+
+theorem IsDelayPolynomial.log_exp {a : ℝ} {f : ℝ → ℂ} {w : ℝ → ℝ}
+    (hf : IsDelayPolynomial a f) (hw : Integrable w)
+    (hmode : ∀ u, a ≤ u → (∫ t : ℝ, (w t : ℂ) * mode u t) = 0) :
+    Integrable (fun t ↦ w t * Real.log ‖Complex.exp (f t)‖) ∧
+    (∫ t : ℝ, w t * Real.log ‖Complex.exp (f t)‖) = 0 := by
+  simp only [Complex.norm_exp, Real.log_exp]
+  refine ⟨?_, hf.integral_mul_re_eq_zero hw hmode⟩
+  have h := Complex.reCLM.integrable_comp (hf.integrable_mul hw)
+  simpa only [Function.comp_apply, Complex.reCLM_apply, Complex.mul_re, Complex.ofReal_re,
+    Complex.ofReal_im, zero_mul, sub_zero] using h
+
+theorem IsDelayPolynomial.integrable_exp_moment_iff {a : ℝ} {f F : ℝ → ℂ} {w : ℝ → ℝ}
+    (hf : IsDelayPolynomial a f) :
+    Integrable (fun t ↦ w t * ‖F t * Complex.exp (f t)‖ ^ 2) ↔
+    Integrable (fun t ↦ w t * ‖F t‖ ^ 2) := by
+  obtain ⟨C, _, hC⟩ := hf.exists_norm_le
+  have hstep {g G : ℝ → ℂ} (hg : Continuous g) (hCb : ∀ t, ‖g t‖ ≤ C)
+      (hG : Integrable (fun t ↦ w t * ‖G t‖ ^ 2)) :
+      Integrable (fun t ↦ w t * ‖G t * Complex.exp (g t)‖ ^ 2) := by
+    simp_rw [norm_mul, mul_pow, ← mul_assoc]
+    refine (hG.norm.mul_const ((Real.exp C) ^ 2)).mono'
+      (hG.aestronglyMeasurable.mul ((Complex.continuous_exp.comp hg).norm.pow 2).aestronglyMeasurable)
+      (ae_of_all _ fun t ↦ ?_)
+    rw [norm_mul, norm_pow, norm_norm]
+    gcongr
+    exact (Complex.norm_exp_le_exp_norm (g t)).trans (Real.exp_le_exp.mpr (hCb t))
+  refine ⟨fun h ↦ ?_, hstep hf.continuous hC⟩
+  have h := hstep hf.continuous.neg (fun t ↦ by simpa only [Pi.neg_apply, norm_neg] using hC t) h
+  simpa only [mul_assoc (F _), ← Complex.exp_add, Pi.neg_apply, add_neg_cancel, Complex.exp_zero, mul_one] using h
+
+/-- When `C/n ≤ 1/2`, the finite binomial cofactor loses at most a factor
+`exp (2C²/n)` in its weighted second moment relative to the exponential. -/
+theorem binomial_moment_upper {a C : ℝ} {f F : ℝ → ℂ} {w : ℝ → ℝ}
+    (hf : IsDelayPolynomial a f) (hw : ∀ t, 0 ≤ w t)
+    (hC : ∀ t, ‖f t‖ ≤ C)
+    {n : ℕ} (hn : 0 < n) (hsmall : C / (n : ℝ) ≤ 1 / 2)
+    (hF : Integrable (fun t ↦ w t * ‖F t‖ ^ 2)) :
+    (∫ t : ℝ, w t * ‖F t * (1 + f t / (n : ℂ)) ^ n‖ ^ 2) ≤
+      Real.exp (2 * (C ^ 2 / (n : ℝ))) * (∫ t : ℝ, w t * ‖F t * Complex.exp (f t)‖ ^ 2) := by
+  have hnR : 0 < (n : ℝ) := by exact_mod_cast hn
+  have hi := (binomial_moment_limit hf.continuous hC hF).1 n
+  have he := hf.integrable_exp_moment_iff.mpr hF
+  rw [← integral_const_mul]
+  apply integral_mono hi (he.const_mul _)
+  intro t
+  let z := f t
+  let p := (1 + z / (n : ℂ)) ^ n
+  have hhalf : ‖z‖ / (n : ℝ) ≤ 1 / 2 :=
+    (div_le_div_of_nonneg_right (hC t) hnR.le).trans hsmall
+  have hlog := (abs_le.mp (abs_log_norm_binomial_sub_re_le z hn hhalf)).2
+  have hb : ‖z‖ ^ 2 / (n : ℝ) ≤ C ^ 2 / (n : ℝ) :=
+    div_le_div_of_nonneg_right (pow_le_pow_left₀ (norm_nonneg _) (hC t) 2) hnR.le
+  have hbase : 1 + z / (n : ℂ) ≠ 0 := by
+    intro hzero
+    have hneg : z / (n : ℂ) = -1 := eq_neg_of_add_eq_zero_right hzero
+    have hone : ‖z‖ / (n : ℝ) = 1 := by
+      rw [← Complex.norm_natCast, ← norm_div, hneg, norm_neg, norm_one]
+    linarith
+  have hnorm : ‖p‖ ≤ Real.exp (C ^ 2 / (n : ℝ)) * ‖Complex.exp z‖ := by
+    have hpos : 0 < ‖p‖ := norm_pos_iff.mpr (pow_ne_zero n hbase)
+    calc
+      _ = Real.exp (Real.log ‖p‖) := (Real.exp_log hpos).symm
+      _ ≤ Real.exp (C ^ 2 / (n : ℝ) + z.re) := Real.exp_le_exp.mpr (by
+        change Real.log ‖p‖ - z.re ≤ ‖z‖ ^ 2 / (n : ℝ) at hlog
+        linarith)
+      _ = _ := by rw [Real.exp_add, Complex.norm_exp]
+  change w t * ‖F t * p‖ ^ 2 ≤
+    Real.exp (2 * (C ^ 2 / (n : ℝ))) * (w t * ‖F t * Complex.exp z‖ ^ 2)
+  calc
+    _ ≤ w t * (‖F t‖ * (Real.exp (C ^ 2 / (n : ℝ)) * ‖Complex.exp z‖)) ^ 2 := by
+      rw [norm_mul]
+      exact mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (by positivity)
+        (mul_le_mul_of_nonneg_left hnorm (norm_nonneg _)) 2) (hw t)
+    _ = _ := by
+      rw [norm_mul, mul_pow, mul_pow, mul_pow, ← Real.exp_nat_mul]
+      push_cast
+      ring
+
+theorem explicitEulerWeight_mode_annihilation (u : ℝ) (hu : Real.log 2 ≤ u) :
+    (∫ t : ℝ, ((explicitEulerWeight (t : ℂ)).re : ℂ) * mode u t) = 0 := by
+  have hcast (t : ℝ) : ((explicitEulerWeight (t : ℂ)).re : ℂ) = explicitEulerWeight (t : ℂ) := by
+    apply Complex.ext
+    · simp
+    · exact (show (explicitEulerWeight (t : ℂ)).im = 0 from
+        explicitWeight_expIntegral_im_eq_zero t).symm
+  apply integral_mul_mode_eq_zero_of_fourier_support explicitBandwidth_gap _ u hu
+  simpa only [hcast] using explicitEulerWeight_fourier_support.trans Icc_subset_Iic_self
+
+/-- For the explicit bandlimited weight, near-unit exponential moments yield the
+nonpositive weighted Hecke log modulus through finite delay polynomials. -/
+theorem criticalLineLogModulusMean_le_zero_of_explicit_exp_moments
+    {F : Type*} [Field F] [NumberField F]
+    (τ : ℝ≥0ˣ →ₜ* IdeleClassGroup (𝓞 F) F) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F)) (hχ : ∀ t, χ (τ t) = 1) :
+    let L (t : ℝ) := (finiteHeckeL_exists_continuation χ).choose
+      ((1 / 2 : ℂ) + (t : ℂ) * Complex.I)
+    let w (t : ℝ) := (explicitEulerWeight (t : ℂ)).re
+    let k := explicitEulerWeight_poleCompensator χ
+    Integrable (fun t ↦ w t * ‖L t * k t‖ ^ 2) →
+    (∀ ε : ℝ, 0 < ε → ∃ q : ℝ → ℂ, IsDelayPolynomial (Real.log 2) q ∧
+      (∫ t, w t * ‖L t * k t * Complex.exp (q t)‖ ^ 2) < (∫ t, w t) * (1 + ε)) →
+    criticalLineLogModulusMean explicitEulerWeight χ ≤ 0 := by
+  intro L w k hF hmoment
+  have hw : Integrable w := Complex.reCLM.integrable_comp explicitEulerWeight_boundary_integrable
+  have ha : 0 ≤ Real.log 2 := Real.log_nonneg (by norm_num)
+  apply criticalLineLogModulusMean_le_zero_of_explicit_poleCompensated_delay_polynomials τ hτ χ hχ
+  intro ε hε
+  obtain ⟨q, hq, hqbound⟩ := hmoment ε hε
+  obtain ⟨n, c, u, hu, _, hlog, hmean, hi, hbound⟩ :=
+    exists_delay_polynomial_of_exp_moment ha hq hw explicitEulerWeight_mode_annihilation hF hqbound
+  exact ⟨n, c, u, hu, hlog, hmean, hi, hbound.le⟩
+
+/-- One admissible exponent with a certified normalized second moment gives a
+quantitative upper bound for the calibrated weighted Hecke log modulus. -/
+theorem criticalLineLogModulusMean_le_of_explicit_poleCompensated_exp_moment
+    {F : Type*} [Field F] [NumberField F]
+    (τ : ℝ≥0ˣ →ₜ* IdeleClassGroup (𝓞 F) F) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F)) (hχ : ∀ t, χ (τ t) = 1)
+    (q : ℝ → ℂ) (hq : IsDelayPolynomial (Real.log 2) q) {R : ℝ} (hR : 0 < R) :
+    let L (t : ℝ) := (finiteHeckeL_exists_continuation χ).choose
+      ((1 / 2 : ℂ) + (t : ℂ) * Complex.I)
+    let w (t : ℝ) := (explicitEulerWeight (t : ℂ)).re
+    let k := explicitEulerWeight_poleCompensator χ
+    Integrable (fun t ↦ w t * ‖L t * k t * Complex.exp (q t)‖ ^ 2) →
+    (∫ t, w t * ‖L t * k t * Complex.exp (q t)‖ ^ 2) ≤ (∫ t, w t) * R →
+    criticalLineLogModulusMean explicitEulerWeight χ ≤ (∫ t, w t) / (4 * Real.pi) * Real.log R := by
+  intro L w k hsq hbound
+  have hw : Integrable w := Complex.reCLM.integrable_comp explicitEulerWeight_boundary_integrable
+  obtain ⟨hlog, hmean⟩ := hq.log_exp hw explicitEulerWeight_mode_annihilation
+  exact criticalLineLogModulusMean_le_of_explicit_poleCompensated_moment
+    τ hτ χ hχ (fun t ↦ Complex.exp (q t)) hR
+    (ae_of_all _ fun t ↦ Complex.exp_ne_zero (q t)) hlog hmean hsq hbound
+
+end RiemannMasullo.Isolated.DelayMultiplier
+
+end ExponentialDelayMultipliers
 
 section ExteriorZerosArithmeticUpper
 
