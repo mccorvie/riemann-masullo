@@ -38140,15 +38140,6 @@ private theorem finiteHeckeHardWindowProbe_exp_integrable (χ : U𝔽) (z : ℂ)
       rationalTriangularPoleKilledProbe_integrable (d := 1 / 16) hz
   · simpa [finiteHeckeHardWindowProbe, h] using firstCellTriangularProbe_exp_integrable (d := 1 / 16) hz
 
-private theorem finiteHeckeHardWindowProbe_damped_norm_integrable (χ : U𝔽) (a : ℝ) (ha : 0 < a) :
-    IntegrableOn (fun u ↦ Real.exp (-a * u) * ‖finiteHeckeHardWindowProbe χ u‖) (Ioi 0) := by
-  have h := (finiteHeckeHardWindowProbe_exp_integrable χ (a : ℂ) (by simpa using ha)).norm
-  convert h.integrableOn using 1
-  funext u
-  rw [norm_mul, Complex.norm_exp, Complex.mul_re, Complex.neg_re]
-  norm_num
-  ring_nf
-
 private theorem finiteHeckeHardWindowProbe_detects_completed_zero
     (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
     (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1)
@@ -38173,6 +38164,61 @@ private theorem finiteHeckeHardWindowProbe_detects_completed_zero
   · rw [finiteHeckeHardWindowProbe_eq_of_ne_one χ h]
     exact exactPrefixLaplace_firstCellTriangularProbe_ne_zero (d := 1 / 16) (by norm_num) hz
 
+private noncomputable def finiteHeckeHardWindowEnergyWithProbe (χ : U𝔽)
+    (b : ℝ → ℂ) (n : ℕ) : ℝ :=
+  let T : ℝ := ((n : ℝ) + 6) / 8
+  ∫ u in Ioc (T - 7 / 8) (T - 1 / 2),
+    ‖normIndexedFirstCellResidual (ideleClassNormTwist χ 0).LFunction
+      (finiteHeckeHardWindowInverse χ) b (rationalClippedRamp T) u‖ ^ 2
+
+private theorem completedHeckeL_right_bound_of_hardWindowProbe_energy
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1)
+    (b : ℝ → ℂ) (hb : Measurable b) (hb₀ : ∀ u ≤ 0, b u = 0)
+    {B : ℝ} (hbB : ∀ u, ‖b u‖ ≤ B) (hbD : ∀ u > 1 / 8, b u = 0)
+    (hbI : ∀ z : ℂ, 0 < z.re → Integrable (fun u ↦ b u * Complex.exp (-z * (u : ℂ))))
+    (hDetect : ∀ s : ℂ, 1 / 2 < s.re →
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s →
+        exactPrefixLaplace b (s - 1 / 2) ≠ 0)
+    (hE : ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ n : ℕ,
+      finiteHeckeHardWindowEnergyWithProbe χ b n ≤ C * Real.exp (ε * (n : ℝ)))
+    (s : ℂ) (hs : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s) :
+    s.re ≤ 1 / 2 := by
+  let a := (ideleClassNormTwist χ 0).LFunction
+  let c := finiteHeckeHardWindowInverse χ
+  let M := rationalDelayedSeries c b
+  have hbneg (u : ℝ) (hu : u < 0) : b u = 0 := hb₀ u hu.le
+  have hM₀ (u : ℝ) (hu : u ≤ 0) : M u = 0 := by
+    unfold M rationalDelayedSeries
+    have h (n : ℕ) := hb₀ (u - Real.log (n : ℝ))
+      (sub_nonpos.mpr (hu.trans (rationalDelay_log_nonneg n)))
+    simp [h]
+  have hM : ∀ r > (0 : ℝ), IntegrableOn (fun u ↦ Real.exp (-r * u) * ‖M u‖) (Ioi 0) := by
+    apply normIndexedDelayedSeries_all_exponential_damping_of_hardWindow_grid a c
+      (finiteHeckeEuler_first_coeff_one χ) (finiteHeckeHardWindowInverse_mul χ) b hb hbneg
+      (B := B) (D := 1 / 8) (l := -(7 / 8)) (r := -(1 / 2)) (d := 1 / 8)
+      hbB hbD
+      (by norm_num) (by linarith [Real.log_two_gt_d9]) (by norm_num) (by norm_num) (by norm_num)
+    intro ε hε
+    obtain ⟨C, hC, hCe⟩ := hE (ε / 8) (by positivity)
+    refine ⟨C, hC, fun n ↦ ?_⟩
+    dsimp [finiteHeckeHardWindowEnergyWithProbe] at hCe ⊢
+    have hT : (n : ℝ) * (1 / 8) - -(7 / 8) - 1 / 8 = ((n : ℝ) + 6) / 8 := by ring
+    rw [hT, ← sub_eq_add_neg, ← sub_eq_add_neg]
+    convert hCe n using 3
+    ring
+  have hB (r : ℝ) (hr : 0 < r) :
+      IntegrableOn (fun u ↦ Real.exp (-r * u) * ‖b u‖) (Ioi 0) := by
+    have h := (hbI (r : ℂ) (by simpa using hr)).norm
+    convert h.integrableOn using 1
+    funext u
+    rw [norm_mul, Complex.norm_exp, Complex.mul_re, Complex.neg_re]
+    norm_num
+    ring_nf
+  obtain ⟨x, hrecip⟩ := exactPrefixLaplace_finiteHeckeHardWindowInverse χ b hbneg hbI
+  exact completedHeckeL_right_bound_of_raw_reciprocal_damping τ hτ χ hχ b M hb
+    (rationalDelayedSeries_measurable _ b hb hbneg) hb₀ hM₀ hB hM x hrecip hDetect s hs
+
 /-- The squared first-window residual for the actual finite Hecke coefficients,
 with the same cutoff grid as the rational criterion. -/
 noncomputable def finiteHeckeHardWindowEnergy (χ : U𝔽) (n : ℕ) : ℝ :=
@@ -38191,38 +38237,13 @@ theorem completedHeckeL_right_bound_of_hardWindow_energy
       finiteHeckeHardWindowEnergy χ n ≤ C * Real.exp (ε * (n : ℝ)))
     (s : ℂ) (hs : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s) :
     s.re ≤ 1 / 2 := by
-  let a := (ideleClassNormTwist χ 0).LFunction
-  let c := finiteHeckeHardWindowInverse χ
-  let b := finiteHeckeHardWindowProbe χ
-  let M := rationalDelayedSeries c b
-  have hb : Measurable b := finiteHeckeHardWindowProbe_measurable χ
-  have hb₀ : ∀ u ≤ 0, b u = 0 := fun _ ↦ finiteHeckeHardWindowProbe_eq_zero_of_nonpos χ
-  have hbneg (u : ℝ) (hu : u < 0) : b u = 0 := hb₀ u hu.le
-  have hM₀ (u : ℝ) (hu : u ≤ 0) : M u = 0 := by
-    unfold M rationalDelayedSeries
-    have h (n : ℕ) := hb₀ (u - Real.log (n : ℝ))
-      (sub_nonpos.mpr (hu.trans (rationalDelay_log_nonneg n)))
-    simp [h]
-  have hM : ∀ r > (0 : ℝ), IntegrableOn (fun u ↦ Real.exp (-r * u) * ‖M u‖) (Ioi 0) := by
-    apply normIndexedDelayedSeries_all_exponential_damping_of_hardWindow_grid a c
-      (finiteHeckeEuler_first_coeff_one χ) (finiteHeckeHardWindowInverse_mul χ) b hb hbneg
-      (B := 5) (D := 1 / 8) (l := -(7 / 8)) (r := -(1 / 2)) (d := 1 / 8)
-      (finiteHeckeHardWindowProbe_bound χ) (fun _ ↦ finiteHeckeHardWindowProbe_eq_zero_of_gt χ)
-      (by norm_num) (by linarith [Real.log_two_gt_d9]) (by norm_num) (by norm_num) (by norm_num)
-    intro ε hε
-    obtain ⟨C, hC, hCe⟩ := hE (ε / 8) (by positivity)
-    refine ⟨C, hC, fun n ↦ ?_⟩
-    dsimp [finiteHeckeHardWindowEnergy] at hCe ⊢
-    have hT : (n : ℝ) * (1 / 8) - -(7 / 8) - 1 / 8 = ((n : ℝ) + 6) / 8 := by ring
-    rw [hT, ← sub_eq_add_neg, ← sub_eq_add_neg]
-    convert hCe n using 3
-    ring
-  obtain ⟨x, hrecip⟩ := exactPrefixLaplace_finiteHeckeHardWindowInverse χ b hbneg
+  exact completedHeckeL_right_bound_of_hardWindowProbe_energy τ hτ χ hχ
+    (finiteHeckeHardWindowProbe χ) (finiteHeckeHardWindowProbe_measurable χ)
+    (fun _ hu ↦ finiteHeckeHardWindowProbe_eq_zero_of_nonpos χ hu)
+    (finiteHeckeHardWindowProbe_bound χ)
+    (fun _ hu ↦ finiteHeckeHardWindowProbe_eq_zero_of_gt χ hu)
     (finiteHeckeHardWindowProbe_exp_integrable χ)
-  exact completedHeckeL_right_bound_of_raw_reciprocal_damping τ hτ χ hχ b M hb
-    (rationalDelayedSeries_measurable _ b hb hbneg) hb₀ hM₀
-    (finiteHeckeHardWindowProbe_damped_norm_integrable χ) hM x hrecip
-    (finiteHeckeHardWindowProbe_detects_completed_zero τ hτ χ hχ) s hs
+    (finiteHeckeHardWindowProbe_detects_completed_zero τ hτ χ hχ) hE s hs
 
 /-- Masullo (12.5.1.4), p. 520. A first-window energy bound for each normalized
 type suffices for the closed exterior cancellation in every positive width. -/
@@ -38244,6 +38265,75 @@ theorem traceFormula_exteriorZeros_of_hardWindow_energy
   apply traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ
   intro χ hχ z hz
   have hr := completedHeckeL_right_bound_of_hardWindow_energy τ hτ χ hχ (hE χ hχ) z hz
+  linarith
+
+/-- The real-valued triangular probe is nonnegative. -/
+theorem firstCellTriangularProbe_re_nonneg {d : ℝ} (hd : 0 < d) (u : ℝ) :
+    0 ≤ (firstCellTriangularProbe d u).re := by
+  rcases le_or_gt u 0 with hu | hu
+  · rw [firstCellTriangularProbe_eq_zero_of_nonpos hd hu, Complex.zero_re]
+  rcases le_or_gt u d with hud | hud
+  · simp [firstCellTriangularProbe, firstCellPositiveRamp, max_eq_left hu.le,
+      max_eq_right (sub_nonpos.mpr hud),
+      max_eq_right (show u - 2 * d ≤ 0 by linarith)]
+    exact hu.le
+  rcases le_or_gt u (2 * d) with h2 | h2
+  · simp [firstCellTriangularProbe, firstCellPositiveRamp, Complex.sub_re,
+      Complex.mul_re, max_eq_left hu.le,
+      max_eq_left (sub_nonneg.mpr hud.le), max_eq_right (sub_nonpos.mpr h2)]
+    linarith
+  · rw [firstCellTriangularProbe_eq_zero_of_gt hd h2, Complex.zero_re]
+
+/-- Squared first-window energy using the same undifferentiated triangle for
+every type, including the principal type. -/
+noncomputable def finiteHeckeRawTriangularWindowEnergy (χ : U𝔽) (n : ℕ) : ℝ :=
+  let T : ℝ := ((n : ℝ) + 6) / 8
+  ∫ u in Ioc (T - 7 / 8) (T - 1 / 2),
+    ‖normIndexedFirstCellResidual (ideleClassNormTwist χ 0).LFunction
+      (finiteHeckeHardWindowInverse χ) (firstCellTriangularProbe (1 / 16))
+      (rationalClippedRamp T) u‖ ^ 2
+
+/-- Masullo (12.5.1.4), p. 520. Subexponential first-window energy for the
+undifferentiated triangle excludes strict-right completed zeros. The raw
+reciprocal continuation already accounts for the principal pole. -/
+theorem completedHeckeL_right_bound_of_rawTriangularWindow_energy
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1)
+    (hE : ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ n : ℕ,
+      finiteHeckeRawTriangularWindowEnergy χ n ≤ C * Real.exp (ε * (n : ℝ)))
+    (s : ℂ) (hs : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s) :
+    s.re ≤ 1 / 2 := by
+  have hh : 0 < (1 / 16 : ℝ) := by norm_num
+  refine completedHeckeL_right_bound_of_hardWindowProbe_energy τ hτ χ hχ
+    (firstCellTriangularProbe (1 / 16)) (firstCellTriangularProbe_continuous _).measurable
+    (fun _ hu ↦ firstCellTriangularProbe_eq_zero_of_nonpos hh hu)
+    (firstCellTriangularProbe_bound hh)
+    (fun _ hu ↦ firstCellTriangularProbe_eq_zero_of_gt hh (by linarith))
+    (fun _ hz ↦ firstCellTriangularProbe_exp_integrable hz) ?_ hE s hs
+  intro z hz _
+  exact exactPrefixLaplace_firstCellTriangularProbe_ne_zero hh
+    (by simp [Complex.sub_re]; linarith)
+
+/-- Masullo (12.5.1.4), p. 520. A single undifferentiated triangular probe
+gives a fixed-grid energy criterion for closed exterior cancellation. -/
+theorem traceFormula_exteriorZeros_of_rawTriangularWindow_energy
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α)
+    (hE : ∀ χ : U𝔽, (∀ t, χ (τ t) = 1) →
+      ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ n : ℕ,
+        finiteHeckeRawTriangularWindowEnergy χ n ≤ C * Real.exp (ε * (n : ℝ))) :
+    let Z := {z : {χ : U𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.1.val) univ z.2 ∧
+        α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.val.1.val) univ z.val.2 : ℂ) *
+        modulatedFourierMellin m𝔽 univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ μ𝔽 φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ
+  intro χ hχ z hz
+  have hr := completedHeckeL_right_bound_of_rawTriangularWindow_energy τ hτ χ hχ (hE χ hχ) z hz
   linarith
 
 end RiemannMasullo.Isolated
