@@ -38019,6 +38019,244 @@ end RiemannMasullo.Isolated
 
 end FirstCellTriangularBase
 
+section SignedCoprimeCumulative
+
+open Filter MeasureTheory Set
+open intervalIntegral
+open scoped BigOperators Topology
+
+namespace RiemannMasullo.Isolated
+
+/-- A positive delay changes the upper endpoint of a signed causal prefix integral. -/
+theorem signedPrefix_integral_translate (f : ℝ → ℝ) (hf : Continuous f)
+    (hf₀ : ∀ t ≤ 0, f t = 0) {U d : ℝ} (hU : 0 ≤ U) (hd : 0 ≤ d) :
+    (∫ t in (0 : ℝ)..U, f (t - d)) = ∫ t in (0 : ℝ)..max (U - d) 0, f t := by
+  rw [integral_comp_sub_right]
+  by_cases h : d ≤ U
+  · rw [zero_sub, max_eq_left (sub_nonneg.mpr h)]
+    have hzero : (∫ t in -d..(0 : ℝ), f t) = 0 := by
+      calc
+        _ = ∫ _t in -d..(0 : ℝ), (0 : ℝ) :=
+          integral_congr (fun _ ht => hf₀ _ ((mem_Icc.mp
+            (by rwa [uIcc_of_le (neg_nonpos.mpr hd)] at ht)).2))
+        _ = _ := integral_zero
+    simpa only [hzero, zero_add] using
+      (integral_add_adjacent_intervals (μ := volume) (hf.intervalIntegrable (-d) 0)
+        (hf.intervalIntegrable 0 (U - d))).symm
+  · rw [max_eq_right (sub_nonpos.mpr (le_of_not_ge h)), integral_same]
+    calc
+      _ = ∫ _t in (0 - d)..(U - d), (0 : ℝ) :=
+        integral_congr (fun _ ht => hf₀ _ ((mem_Icc.mp
+          (by rwa [uIcc_of_le (by linarith)] at ht)).2.trans (by linarith)))
+      _ = _ := integral_zero
+
+/-- The integral of a product of two delayed causal profiles is bounded by
+the undelayed squared energy on the same time horizon. -/
+theorem signedPrefix_integral_delayed_product_le (M : ℝ → ℂ) (hM : Continuous M)
+    (hM₀ : ∀ t ≤ 0, M t = 0) {U a d : ℝ} (hU : 0 ≤ U) (ha : 0 ≤ a) (hd : 0 ≤ d) :
+    (∫ t in (0 : ℝ)..U, ‖M (t - a)‖ * ‖M (t - d)‖) ≤
+      ∫ t in (0 : ℝ)..U, ‖M t‖ ^ 2 := by
+  have hE : Continuous (fun t : ℝ ↦ ‖M t‖ ^ 2) := hM.norm.pow 2
+  have hshift (v : ℝ) (hv : 0 ≤ v) :
+      (∫ t in (0 : ℝ)..U, ‖M (t - v)‖ ^ 2) ≤ ∫ t in (0 : ℝ)..U, ‖M t‖ ^ 2 := by
+    rw [signedPrefix_integral_translate _ hE (by intro t ht; simp [hM₀ t ht]) hU hv]
+    exact integral_mono_interval le_rfl (le_max_right _ _) (max_le (by linarith) hU)
+      (ae_of_all _ (fun _ => sq_nonneg _)) (hE.intervalIntegrable 0 U)
+  have hA : Continuous (fun t : ℝ ↦ ‖M (t - a)‖) := (hM.comp (continuous_id.sub
+    continuous_const)).norm
+  have hD : Continuous (fun t : ℝ ↦ ‖M (t - d)‖) := (hM.comp (continuous_id.sub
+    continuous_const)).norm
+  calc
+    _ ≤ ∫ t in (0 : ℝ)..U, (‖M (t - a)‖ ^ 2 + ‖M (t - d)‖ ^ 2) / 2 := by
+      exact integral_mono hU ((hA.mul hD).intervalIntegrable 0 U)
+        (((hA.pow 2).add (hD.pow 2)).div_const 2 |>.intervalIntegrable 0 U)
+        (fun t => by nlinarith [sq_nonneg (‖M (t - a)‖ - ‖M (t - d)‖)])
+    _ ≤ _ := by
+      have hA₂ : IntervalIntegrable (fun t : ℝ ↦ ‖M (t - a)‖ ^ 2) volume 0 U :=
+        (hA.pow 2).intervalIntegrable 0 U
+      have hD₂ : IntervalIntegrable (fun t : ℝ ↦ ‖M (t - d)‖ ^ 2) volume 0 U :=
+        (hD.pow 2).intervalIntegrable 0 U
+      rw [intervalIntegral.integral_div, intervalIntegral.integral_add hA₂ hD₂]
+      linarith [hshift a ha, hshift d hd]
+
+
+/-- Integrating the finite coprime correction preserves the signed prefix.
+The error is controlled by the total absolute weight of the mixed delays. -/
+theorem signedPrefix_abs_sub_energy_le_of_finite_delays
+    {ι κ : Type*} (J : Finset ι) (R : Finset κ)
+    (j e : ι → ℝ) (r : κ → ℂ) (a d : κ → ℝ)
+    (M : ℝ → ℂ) (H : ℝ → ℝ)
+    (hM : Continuous M) (hM₀ : ∀ t ≤ 0, M t = 0)
+    (hH : Continuous H) (hH₀ : ∀ t ≤ 0, H t = 0)
+    (he : ∀ i ∈ J, 0 ≤ e i) (ha : ∀ i ∈ R, 0 ≤ a i) (hd : ∀ i ∈ R, 0 ≤ d i)
+    {U : ℝ} (hU : 0 ≤ U)
+    (hidentity : ∀ t ∈ Icc 0 U,
+      (∑ i ∈ J, j i * H (t - e i)) =
+        ‖M t‖ ^ 2 + ∑ i ∈ R, (r i * M (t - a i) * star (M (t - d i))).re) :
+    |(∑ i ∈ J, j i * ∫ t in (0 : ℝ)..max (U - e i) 0, H t) -
+      ∫ t in (0 : ℝ)..U, ‖M t‖ ^ 2| ≤
+      (∑ i ∈ R, ‖r i‖) * ∫ t in (0 : ℝ)..U, ‖M t‖ ^ 2 := by
+  let q (i : κ) (t : ℝ) : ℝ := (r i * M (t - a i) * star (M (t - d i))).re
+  have hq (i : κ) : Continuous (q i) := by
+    dsimp [q]
+    fun_prop
+  have hleft (i : ι) : Continuous (fun t : ℝ ↦ j i * H (t - e i)) := by fun_prop
+  have hE : Continuous (fun t : ℝ ↦ ‖M t‖ ^ 2) := hM.norm.pow 2
+  have hterm (i : κ) (hi : i ∈ R) :
+      |∫ t in (0 : ℝ)..U, q i t| ≤ ‖r i‖ * ∫ t in (0 : ℝ)..U, ‖M t‖ ^ 2 := by
+    have hbound : Continuous (fun t : ℝ ↦ ‖r i‖ * (‖M (t - a i)‖ * ‖M (t - d i)‖)) := by
+      fun_prop
+    calc
+      _ ≤ ∫ t in (0 : ℝ)..U, |q i t| := abs_integral_le_integral_abs hU
+      _ ≤ ∫ t in (0 : ℝ)..U, ‖r i‖ * (‖M (t - a i)‖ * ‖M (t - d i)‖) := by
+        refine integral_mono hU ((hq i).abs.intervalIntegrable 0 U)
+          (hbound.intervalIntegrable 0 U) (fun t => ?_)
+        exact (Complex.abs_re_le_norm _).trans_eq (by simp [mul_assoc])
+      _ ≤ _ := by
+        rw [intervalIntegral.integral_const_mul]
+        exact mul_le_mul_of_nonneg_left
+          (signedPrefix_integral_delayed_product_le M hM hM₀ hU (ha i hi) (hd i hi))
+          (norm_nonneg _)
+  have hL :
+      (∫ t in (0 : ℝ)..U, ∑ i ∈ J, j i * H (t - e i)) =
+        ∑ i ∈ J, j i * ∫ t in (0 : ℝ)..max (U - e i) 0, H t := by
+    rw [integral_finsetSum (fun i _ => (hleft i).intervalIntegrable 0 U)]
+    exact Finset.sum_congr rfl (fun i hi => by
+      rw [intervalIntegral.integral_const_mul, signedPrefix_integral_translate H hH hH₀ hU (he i hi)])
+  have hR :
+      (∫ t in (0 : ℝ)..U, ‖M t‖ ^ 2 + ∑ i ∈ R, q i t) =
+        (∫ t in (0 : ℝ)..U, ‖M t‖ ^ 2) + ∑ i ∈ R, ∫ t in (0 : ℝ)..U, q i t := by
+    have hsum : Continuous (fun t : ℝ ↦ ∑ i ∈ R, q i t) :=
+      continuous_finsetSum R (fun i _ => hq i)
+    rw [intervalIntegral.integral_add (hE.intervalIntegrable 0 U)
+      (hsum.intervalIntegrable 0 U),
+      integral_finsetSum (fun i _ => (hq i).intervalIntegrable 0 U)]
+  have heq : (∑ i ∈ J, j i * ∫ t in (0 : ℝ)..max (U - e i) 0, H t) =
+      (∫ t in (0 : ℝ)..U, ‖M t‖ ^ 2) + ∑ i ∈ R, ∫ t in (0 : ℝ)..U, q i t := by
+    rw [← hL, ← hR]
+    apply integral_congr
+    intro t ht
+    exact hidentity t (by simpa only [uIcc_of_le hU] using ht)
+  rw [heq, add_sub_cancel_left]
+  calc
+    _ ≤ ∑ i ∈ R, |∫ t in (0 : ℝ)..U, q i t| := Finset.abs_sum_le_sum_abs _ _
+    _ ≤ ∑ i ∈ R, ‖r i‖ * ∫ t in (0 : ℝ)..U, ‖M t‖ ^ 2 :=
+      Finset.sum_le_sum hterm
+    _ = _ := (Finset.sum_mul _ _ _).symm
+
+/-- Positive diagonal delay weights transfer a one-sided signed prefix bound to
+the full integrated square, when the mixed-delay correction has weight ≤ 1/2. -/
+theorem signedPrefix_energy_le_of_finite_delays
+    {ι : Type*} (J : Finset ι) (j e : ι → ℝ) (A B U : ℝ)
+    (S : ℝ → ℝ) (hU : 0 ≤ U) (hj : ∀ i ∈ J, 0 ≤ j i)
+    (he : ∀ i ∈ J, 0 ≤ e i) (hS : ∀ V ∈ Icc 0 U, S V ≤ B)
+    (herror : |(∑ i ∈ J, j i * S (max (U - e i) 0)) - A| ≤ A / 2) :
+    A ≤ 2 * (∑ i ∈ J, j i) * B := by
+  have hupper : (∑ i ∈ J, j i * S (max (U - e i) 0)) ≤ (∑ i ∈ J, j i) * B := by
+    rw [Finset.sum_mul]
+    exact Finset.sum_le_sum (fun i hi =>
+      mul_le_mul_of_nonneg_left
+        (hS _ ⟨le_max_right _ _, max_le (by linarith [he i hi]) hU⟩) (hj i hi))
+  linarith [(abs_le.mp herror).1]
+
+
+/-- A one-sided subexponential bound on signed prefixes and a subexponential
+mass of positive delay weights yield the same growth bound on the square. -/
+theorem signedPrefix_energy_subexponential_of_finite_delays
+    {ι : Type*} (J : ℝ → Finset ι) (j e : ι → ℝ) (A S : ℝ → ℝ)
+    (hj : ∀ U ≥ 0, ∀ i ∈ J U, 0 ≤ j i)
+    (he : ∀ U ≥ 0, ∀ i ∈ J U, 0 ≤ e i)
+    (herror : ∀ U ≥ 0, |(∑ i ∈ J U, j i * S (max (U - e i) 0)) - A U| ≤ A U / 2)
+    (hJ : ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ U ≥ 0,
+      (∑ i ∈ J U, j i) ≤ C * Real.exp (ε * U))
+    (hS : ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ U ≥ 0, S U ≤ C * Real.exp (ε * U)) :
+    ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ U ≥ 0, A U ≤ C * Real.exp (ε * U) := by
+  intro ε hε
+  obtain ⟨B, hB, hBbound⟩ := hJ (ε / 2) (half_pos hε)
+  obtain ⟨C, hC, hCbound⟩ := hS (ε / 2) (half_pos hε)
+  refine ⟨2 * B * C, by positivity, fun U hU => ?_⟩
+  have hmono (V : ℝ) (hV : V ∈ Icc 0 U) : S V ≤ C * Real.exp (ε / 2 * U) :=
+    (hCbound V hV.1).trans (mul_le_mul_of_nonneg_left
+      (Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left hV.2 (half_pos hε).le)) hC)
+  calc
+    _ ≤ 2 * (∑ i ∈ J U, j i) * (C * Real.exp (ε / 2 * U)) :=
+      signedPrefix_energy_le_of_finite_delays (J U) j e (A U) _ U S hU
+        (hj U hU) (he U hU) hmono (herror U hU)
+    _ ≤ 2 * (B * Real.exp (ε / 2 * U)) * (C * Real.exp (ε / 2 * U)) :=
+      mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left (hBbound U hU) (by norm_num))
+        (by positivity)
+    _ = _ := by
+      rw [show ε * U = ε / 2 * U + ε / 2 * U by ring, Real.exp_add]
+      ring
+
+
+/-- A finite causal correction with positive diagonal weights and mixed weight at
+most one half transfers a signed cumulative upper bound to squared energy. -/
+theorem signedPrefix_integral_sq_subexponential_of_correction
+    {ι κ : Type*} (J : ℝ → Finset ι) (R : ℝ → Finset κ)
+    (j e : ι → ℝ) (r : κ → ℂ) (a d : κ → ℝ)
+    (M : ℝ → ℂ) (H : ℝ → ℝ)
+    (hM : Continuous M) (hM₀ : ∀ t ≤ 0, M t = 0)
+    (hH : Continuous H) (hH₀ : ∀ t ≤ 0, H t = 0)
+    (hj : ∀ U ≥ 0, ∀ i ∈ J U, 0 ≤ j i) (he : ∀ U ≥ 0, ∀ i ∈ J U, 0 ≤ e i)
+    (ha : ∀ U ≥ 0, ∀ i ∈ R U, 0 ≤ a i) (hd : ∀ U ≥ 0, ∀ i ∈ R U, 0 ≤ d i)
+    (hsmall : ∀ U ≥ 0, (∑ i ∈ R U, ‖r i‖) ≤ 1 / 2)
+    (hidentity : ∀ U ≥ 0, ∀ t ∈ Icc 0 U,
+      (∑ i ∈ J U, j i * H (t - e i)) =
+        ‖M t‖ ^ 2 + ∑ i ∈ R U, (r i * M (t - a i) * star (M (t - d i))).re)
+    (hJ : ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ U ≥ 0,
+      (∑ i ∈ J U, j i) ≤ C * Real.exp (ε * U))
+    (hS : ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ U ≥ 0,
+      (∫ t in (0 : ℝ)..U, H t) ≤ C * Real.exp (ε * U)) :
+    ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ U ≥ 0,
+      (∫ t in (0 : ℝ)..U, ‖M t‖ ^ 2) ≤ C * Real.exp (ε * U) := by
+  refine signedPrefix_energy_subexponential_of_finite_delays J j e
+    (fun U ↦ ∫ t in (0 : ℝ)..U, ‖M t‖ ^ 2)
+    (fun U ↦ ∫ t in (0 : ℝ)..U, H t) hj he ?_ hJ hS
+  intro U hU
+  have habs := signedPrefix_abs_sub_energy_le_of_finite_delays (J U) (R U) j e r a d
+    M H hM hM₀ hH hH₀ (he U hU) (ha U hU) (hd U hU) hU (hidentity U hU)
+  apply habs.trans
+  calc
+    _ ≤ (1 / 2 : ℝ) * ∫ t in (0 : ℝ)..U, ‖M t‖ ^ 2 :=
+      mul_le_mul_of_nonneg_right (hsmall U hU)
+        (intervalIntegral.integral_nonneg_of_forall hU (fun _ => sq_nonneg _))
+    _ = _ := by ring
+
+
+/-- A causal continuous probe gives a continuous delayed series,
+since each bounded time interval uses only finitely many indices. -/
+theorem rationalDelayedSeries_continuous (a : ℕ → ℂ) (b : ℝ → ℂ)
+    (hb : Continuous b) (hb₀ : ∀ u < 0, b u = 0) :
+    Continuous (rationalDelayedSeries a b) := by
+  classical
+  rw [continuous_iff_continuousAt]
+  intro v
+  let N := ⌊Real.exp (v + 1)⌋₊ + 1
+  let f (n : ℕ) (t : ℝ) : ℂ := LSeries.term a (1 / 2) n * b (t - Real.log n)
+  have hfin : Continuous (fun t : ℝ ↦ ∑ n ∈ Finset.range N, f n t) := by
+    refine continuous_finsetSum _ (fun n _ ↦ ?_)
+    exact continuous_const.mul (hb.comp (continuous_id.sub continuous_const))
+  apply hfin.continuousAt.congr
+  filter_upwards [Iio_mem_nhds (show v < v + 1 by linarith)] with t ht
+  have ht' : t < v + 1 := ht
+  unfold rationalDelayedSeries
+  symm
+  apply tsum_eq_sum (s := Finset.range N)
+  intro n hn
+  have hn' : N ≤ n := le_of_not_gt (fun h ↦ hn (Finset.mem_range.mpr h))
+  have hnpos : 0 < n := Nat.succ_pos _ |>.trans_le hn'
+  have hexp : Real.exp (v + 1) < (n : ℝ) :=
+    (Nat.lt_floor_add_one (Real.exp (v + 1))).trans_le (by exact_mod_cast hn')
+  have hlog : v + 1 < Real.log (n : ℝ) :=
+    (Real.lt_log_iff_exp_lt (by exact_mod_cast hnpos)).mpr hexp
+  simp [hb₀ _ (sub_neg.mpr (ht'.trans hlog))]
+
+
+end RiemannMasullo.Isolated
+
+end SignedCoprimeCumulative
+
 section FiniteHeckeHardWindow
 
 open Complex Filter Function MeasureTheory NumberField Set
@@ -38334,6 +38572,141 @@ theorem traceFormula_exteriorZeros_of_rawTriangularWindow_energy
   apply traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ
   intro χ hχ z hz
   have hr := completedHeckeL_right_bound_of_rawTriangularWindow_energy τ hτ χ hχ (hE χ hχ) z hz
+  linarith
+
+private theorem all_damping_of_cumulative_squared_norm (M : ℝ → ℂ) (hM : Continuous M)
+    (h : ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ U ≥ 0,
+      (∫ u in (0 : ℝ)..U, ‖M u‖ ^ 2) ≤ C * Real.exp (ε * U)) :
+    ∀ a > (0 : ℝ), IntegrableOn
+      (fun u ↦ Real.exp (-a * u) * ‖M u‖) (Ioi 0) := by
+  intro a ha
+  obtain ⟨C, hC, hbound⟩ := h (a / 2) (half_pos ha)
+  let f (u : ℝ) := Real.exp (-a * u) * ‖M u‖
+  let q (u : ℝ) := ‖M u‖ ^ 2
+  have hf : Continuous f := by unfold f; fun_prop
+  have hq : Continuous q := by unfold q; fun_prop
+  refine hardCell_integral_consecutive_grid f (d := 1) (a := a / 2)
+    (C := 1 + C * Real.exp (a / 2)) zero_lt_one (half_pos ha) ?_
+  intro n
+  simp only [mul_one]
+  let I := Ioc (n : ℝ) (n + 1 : ℝ)
+  let W := Real.exp (-a * (n : ℝ))
+  have hg : Continuous (fun u : ℝ ↦ W * (1 + q u)) := by fun_prop
+  refine ⟨hf.integrableOn_Ioc, ?_⟩
+  change (∫ u in I, ‖f u‖) ≤ (1 + C * Real.exp (a / 2)) * Real.exp (-(a / 2)) ^ n
+  have hn : (0 : ℝ) ≤ n := Nat.cast_nonneg n
+  have hqBound : (∫ u in I, q u) ≤ C * Real.exp (a / 2 * (n + 1 : ℝ)) := by
+    refine (setIntegral_mono_set (hq.integrableOn_Ioc (a := (0 : ℝ)) (b := (n : ℝ) + 1))
+      (Eventually.of_forall fun u ↦ sq_nonneg ‖M u‖)
+      (Eventually.of_forall (show I ⊆ Ioc (0 : ℝ) (n + 1) from Ioc_subset_Ioc_left hn))).trans ?_
+    rw [← intervalIntegral.integral_of_le (show (0 : ℝ) ≤ n + 1 by positivity)]
+    exact hbound _ (by positivity)
+  have hone : (∫ _u in I, (1 : ℝ)) = 1 := by
+    rw [setIntegral_const, smul_eq_mul, mul_one]
+    dsimp [I]
+    rw [Real.volume_real_Ioc_of_le (by linarith)]
+    ring
+  calc
+    _ ≤ ∫ u in I, W * (1 + q u) := by
+      refine setIntegral_mono_on hf.norm.integrableOn_Ioc hg.integrableOn_Ioc
+        measurableSet_Ioc fun u hu ↦ ?_
+      rw [show ‖f u‖ = f u by exact Real.norm_of_nonneg (by unfold f; positivity)]
+      exact mul_le_mul (Real.exp_le_exp.mpr
+        (mul_le_mul_of_nonpos_left hu.1.le (neg_nonpos.mpr ha.le)))
+        (by dsimp [q]; nlinarith [sq_nonneg (‖M u‖ - 1)]) (norm_nonneg _)
+        (Real.exp_nonneg _)
+    _ = W * (1 + ∫ u in I, q u) := by
+      rw [integral_const_mul, integral_add continuous_const.integrableOn_Ioc hq.integrableOn_Ioc,
+        hone]
+    _ ≤ W * (1 + C * Real.exp (a / 2 * (n + 1 : ℝ))) :=
+      mul_le_mul_of_nonneg_left (add_le_add_right hqBound 1) (Real.exp_nonneg _)
+    _ ≤ (1 + C * Real.exp (a / 2)) * Real.exp (-(a / 2)) ^ n := by
+      rw [← Real.exp_nat_mul]
+      dsimp [W]
+      rw [mul_add, mul_one, ← mul_assoc,
+        mul_right_comm (Real.exp (-a * (n : ℝ))) C, ← Real.exp_add]
+      have h₁ : Real.exp (-a * (n : ℝ)) ≤ Real.exp ((n : ℝ) * -(a / 2)) := by
+        exact Real.exp_le_exp.mpr (by nlinarith [mul_nonneg ha.le hn])
+      have h₂ : -a * (n : ℝ) + a / 2 * (n + 1 : ℝ) = a / 2 + (n : ℝ) * -(a / 2) := by ring
+      rw [h₂, Real.exp_add]
+      calc
+        _ ≤ Real.exp ((n : ℝ) * -(a / 2)) +
+            Real.exp (a / 2) * Real.exp ((n : ℝ) * -(a / 2)) * C := add_le_add_left h₁ _
+        _ = _ := by ring
+
+/-- The causal undifferentiated triangular probe applied to the actual
+finite Hecke reciprocal coefficients. -/
+noncomputable def finiteHeckeTriangularReciprocalProfile (χ : U𝔽) : ℝ → ℂ :=
+  rationalDelayedSeries (finiteHeckeHardWindowInverse χ) (firstCellTriangularProbe (1 / 16))
+
+/-- Masullo (12.5.1.4), p. 520. A subexponential upper bound on the
+cumulative squared norm of one reciprocal profile suffices to exclude
+strict-right completed zeros. -/
+theorem completedHeckeL_right_bound_of_triangularReciprocal_cumulative
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1)
+    (hE : ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ U ≥ 0,
+      (∫ u in (0 : ℝ)..U, ‖finiteHeckeTriangularReciprocalProfile χ u‖ ^ 2) ≤
+        C * Real.exp (ε * U))
+    (s : ℂ) (hs : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s) :
+    s.re ≤ 1 / 2 := by
+  let b := firstCellTriangularProbe (1 / 16)
+  let M := finiteHeckeTriangularReciprocalProfile χ
+  have hh : 0 < (1 / 16 : ℝ) := by norm_num
+  have hb : Continuous b := firstCellTriangularProbe_continuous _
+  have hb₀ (u : ℝ) (hu : u ≤ 0) : b u = 0 := firstCellTriangularProbe_eq_zero_of_nonpos hh hu
+  have hbneg (u : ℝ) (hu : u < 0) : b u = 0 := hb₀ u hu.le
+  have hM : Continuous M := rationalDelayedSeries_continuous _ _ hb hbneg
+  have hM₀ (u : ℝ) (hu : u ≤ 0) : M u = 0 := by
+    unfold M finiteHeckeTriangularReciprocalProfile rationalDelayedSeries
+    have hlog (n : ℕ) : 0 ≤ Real.log (n : ℝ) := by
+      rcases Nat.eq_zero_or_pos n with rfl | hn
+      · simp
+      · exact Real.log_nonneg (by exact_mod_cast hn)
+    have h (n : ℕ) := hb₀ (u - Real.log (n : ℝ)) (sub_nonpos.mpr (hu.trans (hlog n)))
+    change (∑' n, LSeries.term (finiteHeckeHardWindowInverse χ) (1 / 2) n *
+      b (u - Real.log (n : ℝ))) = 0
+    simp only [h, mul_zero, tsum_zero]
+  have hbI (z : ℂ) (hz : 0 < z.re) :
+      Integrable (fun u : ℝ ↦ b u * Complex.exp (-z * (u : ℂ))) :=
+    firstCellTriangularProbe_exp_integrable hz
+  have hbE (a : ℝ) (ha : 0 < a) :
+      IntegrableOn (fun u ↦ Real.exp (-a * u) * ‖b u‖) (Ioi 0) := by
+    have h := (hbI (a : ℂ) (by simpa using ha)).norm
+    convert h.integrableOn using 1
+    funext u
+    rw [norm_mul, Complex.norm_exp, Complex.mul_re, Complex.neg_re]
+    norm_num
+    ring_nf
+  obtain ⟨x, hrecip⟩ := exactPrefixLaplace_finiteHeckeHardWindowInverse χ b hbneg hbI
+  apply completedHeckeL_right_bound_of_raw_reciprocal_damping τ hτ χ hχ
+    b M hb.measurable hM.measurable hb₀ hM₀ hbE
+    (all_damping_of_cumulative_squared_norm M hM hE) x hrecip _ s hs
+  intro z hz _
+  exact exactPrefixLaplace_firstCellTriangularProbe_ne_zero hh
+    (by simp [Complex.sub_re]; linarith)
+
+/-- Masullo (12.5.1.4), p. 520. Cumulative squared reciprocal bounds for
+every normalized Hecke type imply closed exterior cancellation. -/
+theorem traceFormula_exteriorZeros_of_triangularReciprocal_cumulative
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α)
+    (hE : ∀ χ : U𝔽, (∀ t, χ (τ t) = 1) → ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ U ≥ 0,
+      (∫ u in (0 : ℝ)..U, ‖finiteHeckeTriangularReciprocalProfile χ u‖ ^ 2) ≤
+        C * Real.exp (ε * U)) :
+    let Z := {z : {χ : U𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.1.val) univ z.2 ∧
+        α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.val.1.val) univ z.val.2 : ℂ) *
+        modulatedFourierMellin m𝔽 univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ μ𝔽 φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ
+  intro χ hχ z hz
+  have hr := completedHeckeL_right_bound_of_triangularReciprocal_cumulative τ hτ χ hχ
+    (hE χ hχ) z hz
   linarith
 
 end RiemannMasullo.Isolated
