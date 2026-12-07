@@ -36914,26 +36914,24 @@ private theorem hardCell_integral_consecutive_grid
   exact (summable_geometric_of_lt_one (Real.exp_nonneg _)
     (Real.exp_lt_one_iff.mpr (by nlinarith))).mul_left C
 
-/-- Square-integrable first-window observations along a fixed-spacing cutoff
-grid control the damped absolute Möbius sum. Neighboring windows must overlap
-by at least one grid spacing. -/
-theorem rationalMobiusProbe_all_exponential_damping_of_hardWindow_grid
-    (b : ℝ → ℂ) (hb : Measurable b) (hb₀ : ∀ u < 0, b u = 0)
-    {D l r d : ℝ} (hbD : ∀ u > D, b u = 0)
-    (hl : D - 1 ≤ l) (hr : r < Real.log 2 - 1) (hr₀ : r ≤ 0)
-    (hd : 0 < d) (hwidth : 2 * d ≤ r - l)
+/-- Transport local squared residual estimates to the damped signal using
+adjacent observations, independent of the arithmetic coefficients. -/
+private theorem hardCell_damping_of_recovery_grid
+    (signal : ℝ → ℂ) (residual : ℝ → ℝ → ℂ) (hM : Measurable signal)
+    {l r d : ℝ} (hd : 0 < d) (hwidth : 2 * d ≤ r - l)
+    (hRecover : ∀ T S u : ℝ, u ∈ Ioc (T + l) (T + r) → u ∈ Ioc (S + l) (S + r) →
+        residual S u - residual T u = ((S - T : ℝ) : ℂ) * signal u)
     (hE : ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ n : ℕ,
       let T := (n : ℝ) * d - l - d
-      let R := fun u ↦ ‖rationalFirstCellResidual b (rationalClippedRamp T) u‖ ^ 2
+      let R := fun u ↦ ‖residual T u‖ ^ 2
       IntegrableOn R (Ioc (T + l) (T + r)) ∧
         (∫ u in Ioc (T + l) (T + r), R u) ≤ C * Real.exp (ε * (n : ℝ) * d)) :
     ∀ a > (0 : ℝ), IntegrableOn
-      (fun u ↦ Real.exp (-a * u) * ‖rationalMobiusProbe b u‖) (Ioi 0) := by
+      (fun u ↦ Real.exp (-a * u) * ‖signal u‖) (Ioi 0) := by
   intro a ha
   obtain ⟨C, hC, hC'⟩ := hE (a / 2) (half_pos ha)
-  let f (u : ℝ) := Real.exp (-a * u) * ‖rationalMobiusProbe b u‖
+  let f (u : ℝ) := Real.exp (-a * u) * ‖signal u‖
   have hf : Measurable f := by
-    have hm : Measurable (rationalMobiusProbe b) := rationalDelayedSeries_measurable _ b hb hb₀
     unfold f
     fun_prop
   have f₀ (u : ℝ) : 0 ≤ f u := mul_nonneg (Real.exp_nonneg _) (norm_nonneg _)
@@ -36943,8 +36941,8 @@ theorem rationalMobiusProbe_all_exponential_damping_of_hardWindow_grid
   let T := (n : ℝ) * d - l - d
   let S := (n : ℝ) * d - l
   let I := Ioc ((n : ℝ) * d) ((n + 1 : ℝ) * d)
-  let F := rationalFirstCellResidual b (rationalClippedRamp T)
-  let G := rationalFirstCellResidual b (rationalClippedRamp S)
+  let F := residual T
+  let G := residual S
   let R (u : ℝ) := ‖F u‖ ^ 2
   let R' (u : ℝ) := ‖G u‖ ^ 2
   have hs (u : ℝ) (hu : u ∈ I) : u ∈ Ioc (S + l) (S + r) := by
@@ -36979,19 +36977,13 @@ theorem rationalMobiusProbe_all_exponential_damping_of_hardWindow_grid
   have hle (u : ℝ) (hu : u ∈ I) : f u ≤ g u := by
     have huT := ht u hu
     have huS := hs u hu
-    have hEq := rationalFirstCellResidual_hardRamp_sub_eq_mobius b hb₀ hbD
-      (show T + D - 1 ≤ u by linarith [huT.1])
-      (show u ≤ T by linarith [huT.2])
-      (show S + D - 1 ≤ u by linarith [huS.1])
-      (show u ≤ S by linarith [huS.2])
-      (show u - T < Real.log 2 - 1 by linarith [huT.2])
-      (show u - S < Real.log 2 - 1 by linarith [huS.2])
+    have hEq := hRecover T S u huT huS
     have hNorm := norm_sub_le (G u) (F u)
-    change ‖rationalFirstCellResidual b (rationalClippedRamp S) u -
-      rationalFirstCellResidual b (rationalClippedRamp T) u‖ ≤ ‖G u‖ + ‖F u‖ at hNorm
+    change ‖residual S u -
+      residual T u‖ ≤ ‖G u‖ + ‖F u‖ at hNorm
     rw [hEq, norm_mul, Complex.norm_real, Real.norm_eq_abs,
       show S - T = d by dsimp [S, T]; ring, abs_of_pos hd] at hNorm
-    have hm : ‖rationalMobiusProbe b u‖ ≤ ((2 + R u) + R' u) / d := by
+    have hm : ‖signal u‖ ≤ ((2 + R u) + R' u) / d := by
       apply (le_div_iff₀ hd).mpr
       dsimp [R, R']
       nlinarith [sq_nonneg (‖F u‖ - 1), sq_nonneg (‖G u‖ - 1)]
@@ -37056,6 +37048,30 @@ theorem rationalMobiusProbe_all_exponential_damping_of_hardWindow_grid
     _ = ∫ u in I, f u := by simp_rw [Real.norm_of_nonneg (f₀ _)]
     _ ≤ ∫ u in I, g u := setIntegral_mono_on hi hg hMeas hle
     _ ≤ _ := hgI
+
+/-- Square-integrable first-window observations along a fixed-spacing cutoff
+grid control the damped absolute Möbius sum. Neighboring windows must overlap
+by at least one grid spacing. -/
+theorem rationalMobiusProbe_all_exponential_damping_of_hardWindow_grid
+    (b : ℝ → ℂ) (hb : Measurable b) (hb₀ : ∀ u < 0, b u = 0)
+    {D l r d : ℝ} (hbD : ∀ u > D, b u = 0)
+    (hl : D - 1 ≤ l) (hr : r < Real.log 2 - 1) (hr₀ : r ≤ 0)
+    (hd : 0 < d) (hwidth : 2 * d ≤ r - l)
+    (hE : ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ n : ℕ,
+      let T := (n : ℝ) * d - l - d
+      let R := fun u ↦ ‖rationalFirstCellResidual b (rationalClippedRamp T) u‖ ^ 2
+      IntegrableOn R (Ioc (T + l) (T + r)) ∧
+        (∫ u in Ioc (T + l) (T + r), R u) ≤ C * Real.exp (ε * (n : ℝ) * d)) :
+    ∀ a > (0 : ℝ), IntegrableOn
+      (fun u ↦ Real.exp (-a * u) * ‖rationalMobiusProbe b u‖) (Ioi 0) := by
+  apply hardCell_damping_of_recovery_grid (rationalMobiusProbe b)
+    (fun T ↦ rationalFirstCellResidual b (rationalClippedRamp T))
+    (rationalDelayedSeries_measurable _ b hb hb₀) hd hwidth _ hE
+  intro T S u huT huS
+  exact rationalFirstCellResidual_hardRamp_sub_eq_mobius b hb₀ hbD
+    (by linarith [huT.1]) (by linarith [huT.2])
+    (by linarith [huS.1]) (by linarith [huS.2])
+    (by linarith [huT.2]) (by linarith [huS.2])
 
 /-- A grid of overlapping observations of a single explicit compact probe
 suffices for the rational central-line conclusion. -/
@@ -37225,6 +37241,1014 @@ theorem riemannZeta_re_eq_half_of_triangularFirstWindow_energy
 end RiemannMasullo.Isolated
 
 end RationalFirstCellAnalytic
+
+
+section DirichletInversePolynomial
+
+open scoped BigOperators
+open Finset
+
+namespace RiemannMasullo.Isolated
+
+private theorem sum_properDivisor_quotient_inv_sq_le_one (n : ℕ) :
+    (∑ d ∈ n.properDivisors, 1 / ((n / d : ℕ) : ℝ) ^ 2) ≤ 1 := by
+  let p (i : ℕ) : ℝ := 1 / ((i : ℝ) + 1)
+  have hp (i : ℕ) : 0 ≤ p i - p (i + 1) := by
+    apply sub_nonneg.mpr
+    unfold p
+    push_cast
+    exact one_div_le_one_div_of_le (by positivity) (by linarith)
+  have htel (N : ℕ) : (∑ i ∈ range N, (p i - p (i + 1))) = p 0 - p N :=
+    sum_range_sub' p N
+  let g (d : ℕ) : ℕ := n / d - 2
+  have hq2 {d : ℕ} (hd : d ∈ n.properDivisors) : 2 ≤ n / d :=
+    Nat.one_lt_div_of_mem_properDivisors hd
+  have hsub : n.properDivisors.image g ⊆ range n := by
+    intro i hi
+    obtain ⟨d, hd, rfl⟩ := mem_image.mp hi
+    have hn : n / d ≤ n := Nat.div_le_self n d
+    have htwo := hq2 hd
+    exact mem_range.mpr (by dsimp [g]; omega)
+  have hinj : ∀ d ∈ n.properDivisors, ∀ e ∈ n.properDivisors, g d = g e → d = e := by
+    intro d hd e he h
+    dsimp [g] at h
+    have hqd := hq2 hd
+    have hqe := hq2 he
+    have hq : n / d = n / e := by omega
+    have hnd := Nat.div_mul_cancel (Nat.mem_properDivisors.mp hd).1
+    have hne := Nat.div_mul_cancel (Nat.mem_properDivisors.mp he).1
+    apply Nat.eq_of_mul_eq_mul_left (by omega : 0 < n / d)
+    rw [hnd, hq, hne]
+  have hterm (d : ℕ) (hd : d ∈ n.properDivisors) :
+      1 / (((n / d : ℕ) : ℝ) ^ 2) ≤ p (g d) - p (g d + 1) := by
+    let q : ℝ := (n / d : ℕ)
+    have hq : 2 ≤ q := by
+      dsimp [q]
+      exact_mod_cast hq2 hd
+    have hg : ((g d : ℕ) : ℝ) + 2 = q := by
+      dsimp [g, q]
+      exact_mod_cast Nat.sub_add_cancel (hq2 hd)
+    have he₁ : p (g d) = 1 / (q - 1) := by
+      unfold p
+      congr 1
+      linarith
+    have he₂ : p (g d + 1) = 1 / q := by
+      unfold p
+      push_cast
+      congr 1
+      linarith
+    rw [he₁, he₂]
+    change 1 / q ^ 2 ≤ 1 / (q - 1) - 1 / q
+    have hq₀ : 0 < q := by linarith
+    have hq₁ : 0 < q - 1 := by linarith
+    calc
+      _ ≤ 1 / (q * (q - 1)) := one_div_le_one_div_of_le (mul_pos hq₀ hq₁) (by nlinarith)
+      _ = _ := by field_simp; ring
+  calc
+    _ ≤ ∑ d ∈ n.properDivisors, (p (g d) - p (g d + 1)) := sum_le_sum hterm
+    _ = ∑ i ∈ n.properDivisors.image g, (p i - p (i + 1)) := (sum_image (f := fun i : ℕ ↦ p i - p (i + 1)) hinj).symm
+    _ ≤ ∑ i ∈ range n, (p i - p (i + 1)) :=
+      sum_le_sum_of_subset_of_nonneg hsub (fun i _ _ ↦ hp i)
+    _ = p 0 - p n := htel n
+    _ ≤ 1 := by
+      have hn : 0 ≤ p n := by unfold p; positivity
+      norm_num [p] at hn ⊢
+      linarith
+
+/-- A normalized Dirichlet series with coefficients bounded by a power has a
+Dirichlet inverse with at most two extra powers of coefficient growth. -/
+theorem norm_dirichletInverseFun_le_pow
+    (f : ℕ → ℂ) (hf : Invertible (f 1)) (h1 : f 1 = 1) (k : ℕ)
+    (hpow : ∀ n ≠ 0, ‖f n‖ ≤ (n : ℝ) ^ k) (n : ℕ) :
+    ‖ArithmeticFunction.dirichletInverseFun f hf n‖ ≤ (n : ℝ) ^ (k + 2) := by
+  have hinv := @invOf_eq_inv ℂ _ (f 1) hf
+  induction n using Nat.strong_induction_on with
+  | ind n ih =>
+    by_cases hn0 : n = 0
+    · simp [hn0]
+    by_cases hn1 : n = 1
+    · simp [hn1, h1]
+    rw [ArithmeticFunction.dirichletInverseFun_apply_ne _ _ hn0 hn1,
+      hinv, h1, inv_one, neg_one_mul, norm_neg]
+    calc
+      _ ≤ ∑ d ∈ n.properDivisors,
+          ‖f (n / d) * ArithmeticFunction.dirichletInverseFun f hf d‖ := norm_sum_le _ _
+      _ ≤ ∑ d ∈ n.properDivisors, (n : ℝ) ^ (k + 2) * (1 / (((n / d : ℕ) : ℝ) ^ 2)) := by
+        apply sum_le_sum
+        intro d hd
+        have hq : 1 < n / d := Nat.one_lt_div_of_mem_properDivisors hd
+        have hq₀ : (0 : ℝ) < ((n / d : ℕ) : ℝ) := by exact_mod_cast hq.pos
+        have he : (n : ℝ) = ((n / d : ℕ) : ℝ) * (d : ℝ) := by
+          exact_mod_cast (Nat.div_mul_cancel (Nat.mem_properDivisors.mp hd).1).symm
+        rw [norm_mul]
+        calc
+          _ ≤ (((n / d : ℕ) : ℝ) ^ k) * (d : ℝ) ^ (k + 2) := by
+            apply mul_le_mul (hpow _ (by omega)) (ih _ (Nat.mem_properDivisors.mp hd).2)
+              (norm_nonneg _) (by positivity)
+          _ = _ := by
+            rw [he, mul_pow, pow_add (((n / d : ℕ) : ℝ)) k 2]
+            field_simp
+      _ = (n : ℝ) ^ (k + 2) * (∑ d ∈ n.properDivisors, 1 / ((n / d : ℕ) : ℝ) ^ 2) :=
+        (mul_sum ..).symm
+      _ ≤ _ := by
+        simpa using mul_le_mul_of_nonneg_left (sum_properDivisor_quotient_inv_sq_le_one n)
+          (pow_nonneg (Nat.cast_nonneg n) (k + 2))
+
+/-- The normalized Dirichlet inverse converges absolutely sufficiently far
+to the right. -/
+theorem LSeriesSummable_dirichletInverseFun_of_pow
+    (f : ℕ → ℂ) (hf : Invertible (f 1)) (h1 : f 1 = 1) (k : ℕ)
+    (hpow : ∀ n ≠ 0, ‖f n‖ ≤ (n : ℝ) ^ k) {s : ℂ} (hs : (k : ℝ) + 3 < s.re) :
+    LSeriesSummable (ArithmeticFunction.dirichletInverseFun f hf) s := by
+  apply LSeriesSummable_of_le_const_mul_rpow (x := ((k + 2 : ℕ) : ℝ) + 1)
+  · push_cast
+    linarith
+  refine ⟨1, fun n _ ↦ ?_⟩
+  rw [one_mul, add_sub_cancel_right, Real.rpow_natCast]
+  exact norm_dirichletInverseFun_le_pow f hf h1 k hpow n
+
+/-- A constant in a polynomial coefficient bound can be absorbed into the
+exponent away from the normalized first coefficient. -/
+private theorem exists_normalized_coefficient_pow
+    (f : ℕ → ℂ) (h1 : f 1 = 1)
+    (hpoly : ∃ (C : ℝ) (k : ℕ), ∀ n ≠ 0, ‖f n‖ ≤ C * (n : ℝ) ^ k) :
+    ∃ k : ℕ, ∀ n ≠ 0, ‖f n‖ ≤ (n : ℝ) ^ k := by
+  obtain ⟨C, k, hC⟩ := hpoly
+  obtain ⟨m, hm⟩ := exists_nat_ge C
+  refine ⟨k + m, fun n hn ↦ ?_⟩
+  by_cases hn1 : n = 1
+  · simp [hn1, h1]
+  have hn2 : 2 ≤ n := by omega
+  have haux (j : ℕ) : j + 1 ≤ n ^ j := by
+    induction j with
+    | zero => simp
+    | succ j ih =>
+      rw [pow_succ]
+      have hmul := Nat.mul_le_mul ih hn2
+      omega
+  have hm' : (m : ℝ) ≤ (n : ℝ) ^ m := by
+    exact_mod_cast (Nat.le_succ m).trans (haux m)
+  calc
+    _ ≤ C * (n : ℝ) ^ k := hC n hn
+    _ ≤ (n : ℝ) ^ m * (n : ℝ) ^ k :=
+      mul_le_mul_of_nonneg_right (hm.trans hm') (by positivity)
+    _ = _ := by rw [pow_add, mul_comm]
+
+/-- A normalized Dirichlet inverse of polynomially bounded coefficients
+has polynomial growth and converges absolutely sufficiently far right. -/
+theorem dirichletInverseFun_exists_pow_and_absolute_halfPlane
+    (f : ℕ → ℂ) (hf : Invertible (f 1)) (h1 : f 1 = 1)
+    (hpoly : ∃ (C : ℝ) (k : ℕ), ∀ n ≠ 0, ‖f n‖ ≤ C * (n : ℝ) ^ k) :
+    ∃ k : ℕ, (∀ n : ℕ, ‖ArithmeticFunction.dirichletInverseFun f hf n‖ ≤ (n : ℝ) ^ k) ∧
+      ∀ s : ℂ, (k : ℝ) + 1 < s.re → LSeriesSummable (ArithmeticFunction.dirichletInverseFun f hf) s := by
+  obtain ⟨k, hk⟩ := exists_normalized_coefficient_pow f h1 hpoly
+  refine ⟨k + 2, norm_dirichletInverseFun_le_pow f hf h1 k hk, fun s hs ↦ ?_⟩
+  apply LSeriesSummable_dirichletInverseFun_of_pow f hf h1 k hk
+  push_cast at hs
+  linarith
+
+/-- Absolute summability at one point supplies the coefficient bound needed
+to obtain an absolute half-plane for the normalized inverse. -/
+theorem dirichletInverseFun_exists_pow_and_absolute_of_LSeriesSummable
+    (f : ℕ → ℂ) (hf : Invertible (f 1)) (h1 : f 1 = 1)
+    {s₀ : ℂ} (hS : LSeriesSummable f s₀) :
+    ∃ k : ℕ, (∀ n : ℕ, ‖ArithmeticFunction.dirichletInverseFun f hf n‖ ≤ (n : ℝ) ^ k) ∧
+      ∀ s : ℂ, (k : ℝ) + 1 < s.re → LSeriesSummable (ArithmeticFunction.dirichletInverseFun f hf) s := by
+  obtain ⟨C, hC⟩ := hS.le_const_mul_rpow
+  obtain ⟨k, hk⟩ := exists_nat_ge s₀.re
+  have hC₀ : 0 ≤ C := (norm_nonneg (f 1)).trans (by simpa using hC 1 one_ne_zero)
+  apply dirichletInverseFun_exists_pow_and_absolute_halfPlane f hf h1
+  refine ⟨C, k, fun n hn ↦ (hC n hn).trans ?_⟩
+  apply mul_le_mul_of_nonneg_left _ hC₀
+  rw [← Real.rpow_natCast]
+  exact Real.rpow_le_rpow_of_exponent_le (by exact_mod_cast Nat.one_le_iff_ne_zero.mpr hn) hk
+
+/-- The arithmetic inverse of an absolutely convergent normalized Dirichlet
+series represents its reciprocal on a right half-plane. -/
+theorem exists_dirichletInverse_absolute_reciprocal_halfPlane
+    (f : ArithmeticFunction ℂ) (hf : Invertible (f 1)) (h1 : f 1 = 1)
+    {s₀ : ℂ} (hS : LSeriesSummable (fun n ↦ f n) s₀) :
+    ∃ x : ℝ, ∀ s : ℂ, x < s.re →
+      LSeriesSummable (fun n ↦ ArithmeticFunction.dirichletInverse f hf n) s ∧
+      LSeries (fun n ↦ ArithmeticFunction.dirichletInverse f hf n) s *
+        LSeries (fun n ↦ f n) s = 1 := by
+  obtain ⟨k, _, hK⟩ :=
+    dirichletInverseFun_exists_pow_and_absolute_of_LSeriesSummable (fun n ↦ f n) hf h1 hS
+  refine ⟨max s₀.re ((k : ℝ) + 1), fun s hs ↦ ?_⟩
+  have hfS : LSeriesSummable (fun n ↦ f n) s :=
+    hS.of_re_le_re ((le_max_left _ _).trans hs.le)
+  have hgS : LSeriesSummable (fun n ↦ ArithmeticFunction.dirichletInverse f hf n) s :=
+    hK s ((le_max_right _ _).trans_lt hs)
+  refine ⟨hgS, ?_⟩
+  have h := (ArithmeticFunction.LSeries_mul' hgS hfS).symm
+  have hδ : (fun n ↦ (1 : ArithmeticFunction ℂ) n) = LSeries.delta := by
+    funext n
+    simp [ArithmeticFunction.one_apply, LSeries.delta]
+  rw [ArithmeticFunction.dirichletInverse_mul_self f hf, hδ, LSeries_delta] at h
+  exact h
+
+end RiemannMasullo.Isolated
+
+end DirichletInversePolynomial
+
+section ActualFiniteHeckeInverse
+
+open NumberField
+
+namespace RiemannMasullo.Isolated
+
+/-- The actual finite Hecke coefficients have an arithmetic inverse whose
+L-series equals the reciprocal of the finite Hecke continuation on some
+absolute right half-plane. -/
+theorem finiteHeckeL_exists_dirichletInverse_absolute_reciprocal_halfPlane
+    {F : Type*} [Field F] [NumberField F]
+    (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F)) :
+    let f := (ideleClassNormTwist χ 0).LFunction
+    ∃ (g : ArithmeticFunction ℂ) (x : ℝ), 2 ≤ x ∧ f * g = 1 ∧
+      ∀ s : ℂ, x < s.re →
+        LSeriesSummable (fun n ↦ g n) s ∧
+        LSeries (fun n ↦ g n) s * (finiteHeckeL_exists_continuation χ).choose s = 1 := by
+  intro f
+  have h1 : f 1 = 1 := finiteHeckeEuler_first_coeff_one χ
+  let hf : Invertible (f 1) := invertibleOfNonzero (by rw [h1]; exact one_ne_zero)
+  have hS : LSeriesSummable (fun n ↦ f n) (2 : ℂ) :=
+    finiteHeckeL_seriesSummable χ ⟨2, by norm_num⟩
+  obtain ⟨x, hx⟩ := exists_dirichletInverse_absolute_reciprocal_halfPlane f hf h1 hS
+  refine ⟨ArithmeticFunction.dirichletInverse f hf, max x 2, le_max_right _ _,
+    ArithmeticFunction.self_mul_dirichletInverse f hf, fun s hs ↦ ?_⟩
+  obtain ⟨hsummable, hprod⟩ := hx s ((le_max_left _ _).trans_lt hs)
+  refine ⟨hsummable, ?_⟩
+  have hRe : 1 < s.re := one_lt_two.trans ((le_max_right _ _).trans_lt hs)
+  have hL := (finiteHeckeL_exists_continuation χ).choose_spec.2 ⟨s, hRe⟩
+  change (finiteHeckeL_exists_continuation χ).choose s = LSeries (fun n ↦ f n) s at hL
+  rw [hL]
+  exact hprod
+
+end RiemannMasullo.Isolated
+
+end ActualFiniteHeckeInverse
+
+section NormIndexedFirstCell
+
+open Complex Filter Function MeasureTheory Set
+open scoped BigOperators ENNReal Topology
+
+namespace RiemannMasullo.Isolated
+
+/-- The first-window residual for a norm-indexed Euler sequence and its
+reciprocal, with the positive delays weighted on the centered critical line. -/
+noncomputable def normIndexedFirstCellResidual (a c : ArithmeticFunction ℂ)
+    (b : ℝ → ℂ) (φ : ℝ → ℝ) (v : ℝ) : ℂ :=
+  ∑' n, LSeries.term (⇑c) (1 / 2) n * ((φ (Real.log n) : ℂ) - 1) *
+    rationalDelayedSeries a b (v - Real.log n)
+
+private theorem normIndexedResidualTerm (c : ArithmeticFunction ℂ) (φ : ℝ → ℝ) (n : ℕ) :
+    LSeries.term (fun k ↦ c k * ((φ (Real.log k) : ℂ) - 1)) (1 / 2) n =
+      LSeries.term (⇑c) (1 / 2) n * ((φ (Real.log n) : ℂ) - 1) := by
+  by_cases hn : n = 0
+  · simp [hn]
+  rw [LSeries.term_of_ne_zero hn, LSeries.term_of_ne_zero hn]
+  ring
+
+private theorem summable_normIndexedResidual
+    (a c : ArithmeticFunction ℂ) (b : ℝ → ℂ) (hb : ∀ u < 0, b u = 0)
+    (φ : ℝ → ℝ) (v : ℝ) :
+    Summable (fun n : ℕ ↦ LSeries.term (⇑c) (1 / 2) n * ((φ (Real.log n) : ℂ) - 1) *
+      rationalDelayedSeries a b (v - Real.log n)) := by
+  simp_rw [← normIndexedResidualTerm]
+  exact summable_rationalDelayedSeries _ _ _ (fun u hu ↦ rationalDelayedSeries_causal _ _ hb hu)
+
+/-- Before delay \(\log 2\), only the Euler unit contributes. -/
+theorem normIndexedDelayedSeries_eq_probe_of_lt_log_two
+    (a : ArithmeticFunction ℂ) (ha₁ : a 1 = 1) (b : ℝ → ℂ)
+    (hb : ∀ u < 0, b u = 0) {v : ℝ} (hv : v < Real.log 2) :
+    rationalDelayedSeries a b v = b v := by
+  unfold rationalDelayedSeries
+  rw [tsum_eq_single 1]
+  · simp [LSeries.term, ha₁]
+  intro n hn
+  by_cases hn0 : n = 0
+  · simp [hn0]
+  have hn2 : 2 ≤ n := by omega
+  have hlog : Real.log 2 ≤ Real.log (n : ℝ) :=
+    Real.log_le_log (by norm_num) (by exact_mod_cast hn2)
+  simp [hb _ (sub_neg.mpr (hv.trans_le hlog))]
+
+/-- A Dirichlet convolution inverse recovers the original causal profile
+pointwise, since the logarithmic delay sums are locally finite. -/
+theorem normIndexedDelayedSeries_inverse (a c : ArithmeticFunction ℂ) (hInv : c * a = 1)
+    (b : ℝ → ℂ) (hb : ∀ u < 0, b u = 0) (v : ℝ) :
+    rationalDelayedSeries c (rationalDelayedSeries a b) v = b v := by
+  rw [rationalDelayedSeries_comp _ _ b hb, ArithmeticFunction.coe_mul, hInv]
+  unfold rationalDelayedSeries
+  rw [tsum_eq_single 1]
+  · simp [LSeries.term]
+  intro n hn
+  by_cases hn0 : n = 0
+  · simp [hn0]
+  simp [hn, hn0]
+
+/-- When the coefficients are reciprocal, the hard-ramp residual is the
+actual finite trial minus the original causal profile. -/
+theorem normIndexedFirstCellResidual_eq_finiteTrial
+    (a c : ArithmeticFunction ℂ) (hInv : c * a = 1)
+    (b : ℝ → ℂ) (hb : ∀ u < 0, b u = 0) (T v : ℝ) :
+    normIndexedFirstCellResidual a c b (rationalClippedRamp T) v =
+      exactPrefixKernelResidual (rationalDelayedSeries a b) b (fun n : ℕ ↦ Real.log n)
+        (Finset.range (⌊Real.exp T⌋₊ + 1))
+        (fun n ↦ LSeries.term (⇑c) (1 / 2) n *
+          (rationalClippedRamp T (Real.log n) : ℂ)) v := by
+  let J := Finset.range (⌊Real.exp T⌋₊ + 1)
+  let K := rationalDelayedSeries a b
+  let G (n : ℕ) := LSeries.term (⇑c) (1 / 2) n *
+    (rationalClippedRamp T (Real.log n) : ℂ) * K (v - Real.log n)
+  let U (n : ℕ) := LSeries.term (⇑c) (1 / 2) n * K (v - Real.log n)
+  have hG (n : ℕ) (hn : n ∉ J) : G n = 0 := by
+    have hN : ⌊Real.exp T⌋₊ < n := by simpa [J, Finset.mem_range] using hn
+    have hx : T < Real.log (n : ℝ) :=
+      (Real.lt_log_iff_exp_lt (by exact_mod_cast Nat.zero_lt_of_lt hN)).mpr (Nat.lt_of_floor_lt hN)
+    have hφ : rationalClippedRamp T (Real.log n) = 0 := by
+      rw [rationalClippedRamp, min_eq_right (by linarith), max_eq_left (by linarith)]
+    simp [G, hφ]
+  have hGS : Summable G := summable_of_ne_finset_zero hG
+  have hUS : Summable U :=
+    summable_rationalDelayedSeries _ K v (fun u hu ↦ rationalDelayedSeries_causal _ _ hb hu)
+  have hU : ∑' n, U n = b v := normIndexedDelayedSeries_inverse a c hInv b hb v
+  have heq (n : ℕ) :
+      LSeries.term (⇑c) (1 / 2) n * ((rationalClippedRamp T (Real.log n) : ℂ) - 1) *
+        K (v - Real.log n) = G n - U n := by
+    dsimp [G, U]
+    ring
+  unfold normIndexedFirstCellResidual exactPrefixKernelResidual
+  change (∑' n, LSeries.term (⇑c) (1 / 2) n *
+    ((rationalClippedRamp T (Real.log n) : ℂ) - 1) * K (v - Real.log n)) = _
+  simp_rw [heq]
+  rw [hGS.tsum_sub hUS, hU, tsum_eq_sum hG]
+
+/-- Adjacent hard ramps recover the smoothed reciprocal coefficient sum
+where both observation windows contain the support of the first profile. -/
+theorem normIndexedFirstCellResidual_hardRamp_sub_eq_inverse
+    (a c : ArithmeticFunction ℂ) (ha₁ : a 1 = 1) (b : ℝ → ℂ) {D T S v : ℝ}
+    (hb₀ : ∀ u < 0, b u = 0) (hbD : ∀ u > D, b u = 0)
+    (hvTlo : T + D - 1 ≤ v) (hvThi : v ≤ T)
+    (hvSlo : S + D - 1 ≤ v) (hvShi : v ≤ S)
+    (hvT : v - T < Real.log 2 - 1) (hvS : v - S < Real.log 2 - 1) :
+    normIndexedFirstCellResidual a c b (rationalClippedRamp S) v -
+      normIndexedFirstCellResidual a c b (rationalClippedRamp T) v =
+        ((S - T : ℝ) : ℂ) * rationalDelayedSeries c b v := by
+  unfold normIndexedFirstCellResidual
+  rw [← (summable_normIndexedResidual a c b hb₀ _ v).tsum_sub
+    (summable_normIndexedResidual a c b hb₀ _ v)]
+  change (∑' n : ℕ, _) = ((S - T : ℝ) : ℂ) *
+    ∑' n : ℕ, LSeries.term (⇑c) (1 / 2) n * b (v - Real.log n)
+  rw [← tsum_mul_left]
+  apply tsum_congr
+  intro n
+  by_cases hu : v - Real.log (n : ℝ) < Real.log 2
+  · rw [normIndexedDelayedSeries_eq_probe_of_lt_log_two a ha₁ b hb₀ hu]
+    by_cases hz : v - Real.log (n : ℝ) < 0
+    · simp [hb₀ _ hz]
+    by_cases hD : D < v - Real.log (n : ℝ)
+    · simp [hbD _ hD]
+    have hφ (t : ℝ) (htlo : t + D - 1 ≤ v) (hthi : v ≤ t) :
+        rationalClippedRamp t (Real.log n) = t - Real.log n := by
+      rw [rationalClippedRamp, min_eq_right (by linarith), max_eq_right (by linarith)]
+    rw [hφ _ hvSlo hvShi, hφ _ hvTlo hvThi]
+    push_cast
+    ring
+  · have hφ (t : ℝ) (ht : v - t < Real.log 2 - 1) :
+        rationalClippedRamp t (Real.log n) = 1 := by
+      rw [rationalClippedRamp, min_eq_left (by linarith), max_eq_right (by norm_num)]
+    have hD : D < v - Real.log (n : ℝ) := by linarith
+    simp [hφ _ hvS, hφ _ hvT, hbD _ hD]
+
+/-- The hard-ramp window energy is integrable for every bounded measurable
+causal profile, using the finite reciprocal trial and local boundedness. -/
+theorem normIndexedFirstCellResidual_hardRamp_integrable
+    (seq recip : ArithmeticFunction ℂ) (hInv : recip * seq = 1)
+    (b : ℝ → ℂ) (hb : Measurable b) (hb₀ : ∀ u < 0, b u = 0)
+    {B : ℝ} (hbB : ∀ u, ‖b u‖ ≤ B) (T l r : ℝ) :
+    IntegrableOn (fun u ↦ ‖normIndexedFirstCellResidual seq recip b
+      (rationalClippedRamp T) u‖ ^ 2) (Ioc l r) := by
+  let K := rationalDelayedSeries seq b
+  let J := Finset.range (⌊Real.exp T⌋₊ + 1)
+  let c (n : ℕ) := LSeries.term (⇑recip) (1 / 2) n *
+    (rationalClippedRamp T (Real.log n) : ℂ)
+  let f := exactPrefixKernelResidual K b (fun n : ℕ ↦ Real.log n) J c
+  have hK : Measurable K := rationalDelayedSeries_measurable _ b hb hb₀
+  have hf : Measurable f := by
+    unfold f exactPrefixKernelResidual
+    fun_prop
+  simp_rw [normIndexedFirstCellResidual_eq_finiteTrial seq recip hInv b hb₀ T]
+  change IntegrableOn (fun u ↦ ‖f u‖ ^ 2) (Ioc l r)
+  obtain ⟨C, hC, hKb⟩ := hardCell_delayedSeries_bound (⇑seq) b hb₀ B hbB r
+  let A := (∑ n ∈ J, ‖c n‖ * C) + B
+  have hB : 0 ≤ B := (norm_nonneg _).trans (hbB 0)
+  have hA : 0 ≤ A := add_nonneg
+    (Finset.sum_nonneg fun n _ ↦ mul_nonneg (norm_nonneg _) hC) hB
+  have hAc : IntegrableOn (fun _ : ℝ ↦ A ^ 2) (Ioc l r) :=
+    integrableOn_const (by rw [Real.volume_Ioc]; exact ENNReal.ofReal_lt_top.ne)
+  refine hAc.mono' (by fun_prop) (ae_restrict_of_forall_mem measurableSet_Ioc fun u hu ↦ ?_)
+  rw [Real.norm_of_nonneg (sq_nonneg _)]
+  apply pow_le_pow_left₀ (norm_nonneg _) _ 2
+  unfold f exactPrefixKernelResidual A
+  calc
+    _ ≤ ‖∑ n ∈ J, c n * K (u - Real.log ↑n)‖ + ‖b u‖ := norm_sub_le _ _
+    _ ≤ (∑ n ∈ J, ‖c n * K (u - Real.log ↑n)‖) + B :=
+      add_le_add (norm_sum_le _ _) (hbB u)
+    _ ≤ _ := by
+      apply add_le_add_left
+      apply Finset.sum_le_sum
+      intro n _
+      rw [norm_mul]
+      exact mul_le_mul_of_nonneg_left
+        (hKb _ (by linarith [hu.2, rationalDelay_log_nonneg n])) (norm_nonneg _)
+
+/-- Subexponential squared energy on overlapping hard-ramp windows implies
+integrability of the reciprocal signal after every positive exponential damping.
+The finite-window integrability is automatic for a bounded measurable profile. -/
+theorem normIndexedDelayedSeries_all_exponential_damping_of_hardWindow_grid
+    (seq recip : ArithmeticFunction ℂ) (ha₁ : seq 1 = 1) (hInv : recip * seq = 1)
+    (b : ℝ → ℂ) (hb : Measurable b) (hb₀ : ∀ u < 0, b u = 0)
+    {B D l r d : ℝ} (hbB : ∀ u, ‖b u‖ ≤ B) (hbD : ∀ u > D, b u = 0)
+    (hl : D - 1 ≤ l) (hr : r < Real.log 2 - 1) (hr₀ : r ≤ 0)
+    (hd : 0 < d) (hwidth : 2 * d ≤ r - l)
+    (hE : ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ n : ℕ,
+      let T := (n : ℝ) * d - l - d
+      (∫ u in Ioc (T + l) (T + r), ‖normIndexedFirstCellResidual seq recip b
+        (rationalClippedRamp T) u‖ ^ 2) ≤ C * Real.exp (ε * (n : ℝ) * d)) :
+    ∀ a > (0 : ℝ), IntegrableOn
+      (fun u ↦ Real.exp (-a * u) * ‖rationalDelayedSeries recip b u‖) (Ioi 0) := by
+  apply hardCell_damping_of_recovery_grid (rationalDelayedSeries recip b)
+    (fun T ↦ normIndexedFirstCellResidual seq recip b (rationalClippedRamp T))
+    (rationalDelayedSeries_measurable _ b hb hb₀) hd hwidth
+  · intro T S u huT huS
+    exact normIndexedFirstCellResidual_hardRamp_sub_eq_inverse seq recip ha₁ b hb₀ hbD
+      (by linarith [huT.1]) (by linarith [huT.2])
+      (by linarith [huS.1]) (by linarith [huS.2])
+      (by linarith [huT.2]) (by linarith [huS.2])
+  intro ε hε
+  obtain ⟨C, hC, hCe⟩ := hE ε hε
+  exact ⟨C, hC, fun n ↦ ⟨normIndexedFirstCellResidual_hardRamp_integrable
+    seq recip hInv b hb hb₀ hbB _ _ _, hCe n⟩⟩
+
+/-- For the explicit triangular pole-killed profile, only the scalar
+hard-window energy bound is needed to get damping on every positive line. -/
+theorem normIndexedDelayedSeries_all_exponential_damping_of_triangularFirstWindow_grid
+    (seq recip : ArithmeticFunction ℂ) (ha₁ : seq 1 = 1) (hInv : recip * seq = 1)
+    {h l r d : ℝ} (hh : 0 < h)
+    (hl : 2 * h - 1 ≤ l) (hr : r < Real.log 2 - 1)
+    (hd : 0 < d) (hwidth : 2 * d ≤ r - l)
+    (hE : ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ n : ℕ,
+      let T := (n : ℝ) * d - l - d
+      (∫ u in Ioc (T + l) (T + r), ‖normIndexedFirstCellResidual seq recip
+        (rationalTriangularPoleKilledProbe h) (rationalClippedRamp T) u‖ ^ 2) ≤
+          C * Real.exp (ε * (n : ℝ) * d)) :
+    ∀ a > (0 : ℝ), IntegrableOn (fun u ↦ Real.exp (-a * u) *
+      ‖rationalDelayedSeries recip (rationalTriangularPoleKilledProbe h) u‖) (Ioi 0) := by
+  exact normIndexedDelayedSeries_all_exponential_damping_of_hardWindow_grid
+    seq recip ha₁ hInv (rationalTriangularPoleKilledProbe h)
+    (rationalTriangularPoleKilledProbe_measurable h)
+    (fun _ hu ↦ rationalTriangularPoleKilledProbe_eq_zero_of_nonpos hh hu.le)
+    (hardCell_triangular_bound h hh)
+    (fun _ hu ↦ rationalTriangularPoleKilledProbe_eq_zero_of_gt hh hu)
+    hl hr (by linarith [Real.log_lt_sub_one_of_pos (by norm_num : 0 < (2 : ℝ)) (by norm_num)])
+    hd hwidth hE
+
+end RiemannMasullo.Isolated
+end NormIndexedFirstCell
+
+section ExactHeckeReciprocalDamping
+
+open Complex Filter Function MeasureTheory NumberField Set
+open scoped NNReal Topology
+
+namespace RiemannMasullo.Isolated
+
+variable {F : Type*} [Field F] [NumberField F]
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+local notation "U𝔽" => PontryaginDual C𝔽
+
+private noncomputable def rawHeckeReciprocalCompensator (χ : U𝔽) (z : ℂ) : ℂ := by
+  classical
+  exact if χ = 1 then
+    ((z - 1 / 2) / (z + 1 / 2)) * Complex.exp (analyticPoleCompensation z)
+  else 1
+
+private theorem analyticAt_rawHeckeReciprocalCompensator
+    (χ : U𝔽) {z : ℂ} (hz : 0 < z.re) :
+    AnalyticAt ℂ (rawHeckeReciprocalCompensator χ) z := by
+  classical
+  by_cases hχ : χ = 1
+  · have hden : z + (1 / 2 : ℂ) ≠ 0 := by
+      intro h
+      have h' := congrArg Complex.re h
+      simp [Complex.add_re] at h'
+      linarith
+    have hdiv : AnalyticAt ℂ (fun w : ℂ ↦ (w - 1 / 2) / (w + 1 / 2)) z := by
+      exact ((by fun_prop : AnalyticAt ℂ (fun w : ℂ ↦ w - 1 / 2) z).div
+        (by fun_prop : AnalyticAt ℂ (fun w : ℂ ↦ w + 1 / 2) z) hden)
+    have he :
+        rawHeckeReciprocalCompensator χ =
+          (fun w : ℂ ↦ (w - 1 / 2) / (w + 1 / 2)) *
+            (fun w ↦ Complex.exp (analyticPoleCompensation w)) := by
+      funext w
+      rw [rawHeckeReciprocalCompensator, ite_eq_left hχ]
+      rfl
+    rw [he]
+    exact hdiv.mul (analyticPoleCompensation_differentiable.cexp.analyticAt (z := z))
+  · have he : rawHeckeReciprocalCompensator χ = (fun _ : ℂ ↦ (1 : ℂ)) := by
+      funext w
+      rw [rawHeckeReciprocalCompensator, ite_eq_right hχ]
+    rw [he]
+    exact analyticAt_const
+
+private theorem rawHeckeReciprocalCompensator_ne_zero
+    (χ : U𝔽) {z : ℂ} (hz : 0 < z.re) (hp : ¬ (χ = 1 ∧ z = 1 / 2)) :
+    rawHeckeReciprocalCompensator χ z ≠ 0 := by
+  classical
+  by_cases hχ : χ = 1
+  · rw [rawHeckeReciprocalCompensator, ite_eq_left hχ]
+    have hden : z + (1 / 2 : ℂ) ≠ 0 := by
+      intro h
+      have h' := congrArg Complex.re h
+      simp [Complex.add_re] at h'
+      linarith
+    have hnum : z - (1 / 2 : ℂ) ≠ 0 := sub_ne_zero.mpr (fun h ↦ hp ⟨hχ, h⟩)
+    exact mul_ne_zero (div_ne_zero hnum hden) (Complex.exp_ne_zero _)
+  · simp [rawHeckeReciprocalCompensator, hχ]
+
+private theorem rawPoleCompensatedHeckeL_eq_compensator_mul (χ : U𝔽) (z : ℂ) :
+    rawPoleCompensatedHeckeL χ z = rawHeckeReciprocalCompensator χ z *
+      (finiteHeckeL_exists_continuation χ).choose (z + 1 / 2) := by
+  classical
+  by_cases hχ : χ = 1 <;>
+    simp [rawPoleCompensatedHeckeL, rawHeckeReciprocalCompensator, hχ, mul_right_comm]
+
+/-- A damped reciprocal profile excludes any strict-right zero detected by
+the probe. The far-right identity uses the uncompensated finite Hecke function,
+and the continuation absorbs the possible principal pole. -/
+theorem normalizedPoleCompensatedHeckeL_ne_zero_of_raw_reciprocal_damping
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1)
+    (b M : ℝ → ℂ) (hb : Measurable b) (hMb : Measurable M)
+    (hb0 : ∀ u ≤ 0, b u = 0) (hM0 : ∀ u ≤ 0, M u = 0)
+    (hB : ∀ a : ℝ, 0 < a →
+      IntegrableOn (fun u ↦ Real.exp (-a * u) * ‖b u‖) (Ioi 0))
+    (hM : ∀ a : ℝ, 0 < a →
+      IntegrableOn (fun u ↦ Real.exp (-a * u) * ‖M u‖) (Ioi 0))
+    (r : ℝ) (hrecip : ∀ w : ℂ, r < w.re →
+      exactPrefixLaplace M w =
+        exactPrefixLaplace b w / (finiteHeckeL_exists_continuation χ).choose (w + 1 / 2))
+    {z : ℂ} (hz : 0 < z.re) (hprobe : exactPrefixLaplace b z ≠ 0) :
+    normalizedPoleCompensatedHeckeL χ z ≠ 0 := by
+  let U : Set ℂ := {w | 0 < w.re}
+  have hUO : IsOpen U := isOpen_lt continuous_const Complex.continuous_re
+  have hU : IsPreconnected U := (convex_halfSpace_re_gt (0 : ℝ)).isPreconnected
+  have hM_an : AnalyticOnNhd ℂ (exactPrefixLaplace M) U :=
+    analyticOnNhd_exactPrefixLaplace_of_all_exponential_damping M hMb hM0 hM
+  have hB_an : AnalyticOnNhd ℂ (exactPrefixLaplace b) U :=
+    analyticOnNhd_exactPrefixLaplace_of_all_exponential_damping b hb hb0 hB
+  have hF_an : AnalyticOnNhd ℂ (normalizedPoleCompensatedHeckeL χ) U := by
+    apply DifferentiableOn.analyticOnNhd _ hUO
+    apply (normalizedPoleCompensatedHeckeL_differentiableOn τ hτ χ hχ).mono
+    intro w hw
+    change -(1 / 4 : ℝ) < w.re
+    exact (by norm_num : -(1 / 4 : ℝ) < 0).trans (show 0 < w.re from hw)
+  have hC_an : AnalyticOnNhd ℂ (rawHeckeReciprocalCompensator χ) U :=
+    fun _ hw ↦ analyticAt_rawHeckeReciprocalCompensator χ hw
+  let R : ℝ := max r 1
+  have hRight (w : ℂ) (hw : R < w.re) :
+      exactPrefixLaplace M w * normalizedPoleCompensatedHeckeL χ w =
+        exactPrefixLaplace b w * rawHeckeReciprocalCompensator χ w := by
+    have h1 : 1 < w.re := (le_max_right r 1).trans_lt hw
+    have hfar : r < w.re := (le_max_left r 1).trans_lt hw
+    have hreg : ¬ (χ = 1 ∧ w = 1 / 2) := by
+      rintro ⟨_, he⟩
+      norm_num [he] at h1
+    have hLre : 1 < (w + (1 / 2 : ℂ)).re := by
+      simp [Complex.add_re]
+      linarith
+    have hLne : (finiteHeckeL_exists_continuation χ).choose (w + 1 / 2) ≠ 0 := by
+      let v : Complex.re ⁻¹' Ioi (1 : ℝ) := ⟨w + 1 / 2, hLre⟩
+      change (finiteHeckeL_exists_continuation χ).choose v ≠ 0
+      rw [(finiteHeckeL_exists_continuation χ).choose_spec.2 v]
+      exact finiteHeckeL_ne_zero_of_one_lt_re χ v
+    rw [hrecip w hfar, normalizedPoleCompensatedHeckeL_eq_of_re_gt τ hτ χ hχ
+      (by linarith) hreg, rawPoleCompensatedHeckeL_eq_compensator_mul]
+    rw [mul_comm (rawHeckeReciprocalCompensator χ w), ← mul_assoc, div_mul_cancel₀ _ hLne]
+  let z₀ : ℂ := ((R + 1 : ℝ) : ℂ)
+  have hz₀re : z₀.re = R + 1 := Complex.ofReal_re _
+  have hNear : ∀ᶠ w : ℂ in 𝓝 z₀, R < w.re := by
+    apply (isOpen_lt continuous_const Complex.continuous_re).mem_nhds
+    change R < z₀.re
+    rw [hz₀re]
+    linarith
+  have hz₀ : z₀ ∈ U := by
+    change 0 < z₀.re
+    rw [hz₀re]
+    have h1 : 1 ≤ R := le_max_right r 1
+    linarith
+  have hEq := (hM_an.mul hF_an).eqOn_of_preconnected_of_eventuallyEq (hB_an.mul hC_an)
+    hU hz₀ (hNear.mono hRight)
+  intro hzero
+  have hreg : ¬ (χ = 1 ∧ z = 1 / 2) := by
+    rintro ⟨rfl, rfl⟩
+    exact normalizedPoleCompensatedHeckeL_principal_ne_zero hzero
+  have he := hEq (show z ∈ U from hz)
+  change exactPrefixLaplace M z * normalizedPoleCompensatedHeckeL χ z =
+    exactPrefixLaplace b z * rawHeckeReciprocalCompensator χ z at he
+  rw [hzero, mul_zero] at he
+  exact (mul_ne_zero hprobe (rawHeckeReciprocalCompensator_ne_zero χ hz hreg)) he.symm
+
+/-- All strict-right completed Hecke zeros are excluded when one probe sees
+them and the actual reciprocal profile has every positive exponential damping. -/
+theorem completedHeckeL_right_bound_of_raw_reciprocal_damping
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1)
+    (b M : ℝ → ℂ) (hb : Measurable b) (hMb : Measurable M)
+    (hb0 : ∀ u ≤ 0, b u = 0) (hM0 : ∀ u ≤ 0, M u = 0)
+    (hB : ∀ a : ℝ, 0 < a →
+      IntegrableOn (fun u ↦ Real.exp (-a * u) * ‖b u‖) (Ioi 0))
+    (hM : ∀ a : ℝ, 0 < a →
+      IntegrableOn (fun u ↦ Real.exp (-a * u) * ‖M u‖) (Ioi 0))
+    (r : ℝ) (hrecip : ∀ w : ℂ, r < w.re →
+      exactPrefixLaplace M w =
+        exactPrefixLaplace b w / (finiteHeckeL_exists_continuation χ).choose (w + 1 / 2))
+    (hprobe : ∀ s : ℂ, 1 / 2 < s.re →
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s →
+      exactPrefixLaplace b (s - 1 / 2) ≠ 0)
+    (s : ℂ) (hs : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s) :
+    s.re ≤ 1 / 2 := by
+  by_contra! hsr
+  have hpos : 0 < (s - (1 / 2 : ℂ)).re := by
+    simp [Complex.sub_re]
+    linarith
+  exact normalizedPoleCompensatedHeckeL_ne_zero_of_raw_reciprocal_damping τ hτ χ hχ
+    b M hb hMb hb0 hM0 hB hM r hrecip hpos (hprobe s hsr hs)
+    (normalizedPoleCompensatedHeckeL_zero_of_completed_zero τ hτ χ hχ hsr hs)
+
+end RiemannMasullo.Isolated
+
+end ExactHeckeReciprocalDamping
+
+section FirstCellTriangularBase
+
+open Complex Filter MeasureTheory Set
+
+namespace RiemannMasullo.Isolated
+
+/-- The causal positive-part ramp whose two finite differences are triangular. -/
+noncomputable def firstCellPositiveRamp (u : ℝ) : ℂ := (max u 0 : ℝ)
+
+/-- The compact triangular probe before applying the principal-pole derivative. -/
+noncomputable def firstCellTriangularProbe (d u : ℝ) : ℂ :=
+  firstCellPositiveRamp u - 2 * firstCellPositiveRamp (u - d) +
+    firstCellPositiveRamp (u - 2 * d)
+
+theorem firstCellTriangularProbe_continuous (d : ℝ) :
+    Continuous (firstCellTriangularProbe d) := by
+  unfold firstCellTriangularProbe firstCellPositiveRamp
+  fun_prop
+
+theorem firstCellTriangularProbe_eq_zero_of_nonpos {d u : ℝ}
+    (hd : 0 < d) (hu : u ≤ 0) : firstCellTriangularProbe d u = 0 := by
+  simp [firstCellTriangularProbe, firstCellPositiveRamp, max_eq_right hu,
+    max_eq_right (by linarith : u - d ≤ 0), max_eq_right (by linarith : u - 2 * d ≤ 0)]
+
+theorem firstCellTriangularProbe_eq_zero_of_gt {d u : ℝ}
+    (hd : 0 < d) (hu : 2 * d < u) : firstCellTriangularProbe d u = 0 := by
+  unfold firstCellTriangularProbe firstCellPositiveRamp
+  rw [max_eq_left (by linarith : 0 ≤ u),
+    max_eq_left (by linarith : 0 ≤ u - d), max_eq_left (by linarith : 0 ≤ u - 2 * d)]
+  push_cast
+  ring
+
+theorem firstCellTriangularProbe_bound {d : ℝ} (hd : 0 < d) (u : ℝ) :
+    ‖firstCellTriangularProbe d u‖ ≤ 8 * d := by
+  by_cases hu₀ : u ≤ 0
+  · rw [firstCellTriangularProbe_eq_zero_of_nonpos hd hu₀, norm_zero]
+    positivity
+  by_cases huD : 2 * d < u
+  · rw [firstCellTriangularProbe_eq_zero_of_gt hd huD, norm_zero]
+    positivity
+  have hr (v : ℝ) (hv : v ≤ 2 * d) : ‖firstCellPositiveRamp v‖ ≤ 2 * d := by
+    rw [firstCellPositiveRamp, Complex.norm_real, Real.norm_of_nonneg (le_max_right _ _)]
+    exact max_le hv (by positivity)
+  unfold firstCellTriangularProbe
+  calc
+    _ ≤ ‖firstCellPositiveRamp u - 2 * firstCellPositiveRamp (u - d)‖ +
+        ‖firstCellPositiveRamp (u - 2 * d)‖ := norm_add_le _ _
+    _ ≤ (‖firstCellPositiveRamp u‖ + ‖2 * firstCellPositiveRamp (u - d)‖) +
+        ‖firstCellPositiveRamp (u - 2 * d)‖ := add_le_add_left (norm_sub_le _ _) _
+    _ ≤ _ := by
+      rw [norm_mul, Complex.norm_ofNat]
+      linarith [hr u (by linarith), hr (u - d) (by linarith), hr (u - 2 * d) (by linarith)]
+
+private theorem firstCellPositiveRamp_mul_exp_integrable {z : ℂ} (hz : 0 < z.re) :
+    Integrable (fun u ↦ firstCellPositiveRamp u * Complex.exp (-z * (u : ℂ))) := by
+  have h := (integrable_indicator_iff measurableSet_Ioi).mpr
+    (integrableOn_cexp_neg_mul_pow_Ioi hz 1)
+  refine h.congr (Eventually.of_forall fun u ↦ ?_)
+  by_cases hu : u ∈ Ioi (0 : ℝ)
+  · rw [indicator_of_mem hu]
+    simp [firstCellPositiveRamp, max_eq_left (le_of_lt hu), mul_comm]
+  · rw [indicator_of_notMem hu]
+    simp [firstCellPositiveRamp, max_eq_right (le_of_not_gt hu)]
+
+private theorem exactPrefixLaplace_firstCellPositiveRamp {z : ℂ} (hz : 0 < z.re) :
+    exactPrefixLaplace firstCellPositiveRamp z = 1 / z ^ 2 := by
+  unfold exactPrefixLaplace
+  rw [← setIntegral_eq_integral_of_forall_compl_eq_zero (s := Ioi (0 : ℝ))]
+  swap
+  · intro u hu
+    simp [firstCellPositiveRamp, max_eq_right (le_of_not_gt hu)]
+  calc
+    _ = ∫ u in Ioi (0 : ℝ), Complex.exp (-(z * (u : ℂ))) * (u : ℂ) ^ (1 : ℕ) := by
+      apply setIntegral_congr_fun measurableSet_Ioi
+      intro u hu
+      simp [firstCellPositiveRamp, max_eq_left (le_of_lt hu), mul_comm]
+    _ = _ := by rw [integral_cexp_neg_mul_pow_Ioi hz]; norm_num
+
+theorem firstCellTriangularProbe_exp_integrable {d : ℝ} {z : ℂ} (hz : 0 < z.re) :
+    Integrable (fun u : ℝ ↦ firstCellTriangularProbe d u * Complex.exp (-z * (u : ℂ))) := by
+  unfold firstCellTriangularProbe
+  simp_rw [add_mul, sub_mul]
+  have h0 := firstCellPositiveRamp_mul_exp_integrable hz
+  exact (h0.sub (integrable_laplace_translate h0 d 2)).add
+    (by simpa using integrable_laplace_translate h0 (2 * d) 1)
+
+/-- The compact triangular probe has a zero-free transform in the open right half-plane. -/
+theorem exactPrefixLaplace_firstCellTriangularProbe {d : ℝ} {z : ℂ} (hz : 0 < z.re) :
+    exactPrefixLaplace (firstCellTriangularProbe d) z =
+      (1 - Complex.exp (-z * (d : ℂ))) ^ 2 / z ^ 2 := by
+  have hZ : z ≠ 0 := fun h ↦ by norm_num [h] at hz
+  have h0 := firstCellPositiveRamp_mul_exp_integrable hz
+  have h1 := integrable_laplace_translate h0 d 2
+  have h2 : Integrable (fun u : ℝ ↦ firstCellPositiveRamp (u - 2 * d) *
+      Complex.exp (-z * (u : ℂ))) := by
+    simpa using integrable_laplace_translate h0 (2 * d) 1
+  have h2eq := laplace_translate (K := firstCellPositiveRamp) (2 * d) z 1
+  simp only [one_mul] at h2eq
+  unfold exactPrefixLaplace firstCellTriangularProbe
+  simp_rw [add_mul, sub_mul]
+  have h01 : Integrable (fun u : ℝ ↦ firstCellPositiveRamp u * Complex.exp (-z * (u : ℂ)) -
+      2 * firstCellPositiveRamp (u - d) * Complex.exp (-z * (u : ℂ))) := h0.sub h1
+  rw [integral_add h01 h2, integral_sub h0 h1,
+    show (∫ u : ℝ, firstCellPositiveRamp u * Complex.exp (-z * (u : ℂ))) =
+      exactPrefixLaplace firstCellPositiveRamp z from rfl,
+    laplace_translate, h2eq, exactPrefixLaplace_firstCellPositiveRamp hz]
+  rw [show -z * ((2 * d : ℝ) : ℂ) = -z * (d : ℂ) + -z * (d : ℂ) by push_cast; ring,
+    Complex.exp_add]
+  ring
+
+theorem exactPrefixLaplace_firstCellTriangularProbe_ne_zero {d : ℝ}
+    (hd : 0 < d) {z : ℂ} (hz : 0 < z.re) :
+    exactPrefixLaplace (firstCellTriangularProbe d) z ≠ 0 := by
+  rw [exactPrefixLaplace_firstCellTriangularProbe hz]
+  refine div_ne_zero (pow_ne_zero _ (sub_ne_zero.mpr ?_))
+    (pow_ne_zero _ (fun h ↦ by norm_num [h] at hz))
+  intro hn
+  have hh := congrArg norm hn
+  rw [norm_one, Complex.norm_exp] at hh
+  have hre : (-z * (d : ℂ)).re < 0 := by
+    simp [Complex.mul_re, Complex.neg_re, mul_pos hz hd]
+  exact (Real.exp_lt_one_iff.mpr hre).ne hh.symm
+
+end RiemannMasullo.Isolated
+
+end FirstCellTriangularBase
+
+section FiniteHeckeHardWindow
+
+open Complex Filter Function MeasureTheory NumberField Set
+open scoped BigOperators ENNReal NNReal Topology
+
+namespace RiemannMasullo.Isolated
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1
+
+variable {F : Type*} [Field F] [NumberField F]
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+local notation "U𝔽" => PontryaginDual C𝔽
+local notation "m𝔽" => (continuousIdeleClassNorm F : C𝔽 →ₜ* ℝ≥0ˣ)
+local notation "μ𝔽" => ideleClassTamagawaMeasure F
+
+/-- The Dirichlet convolution inverse of the norm-indexed finite Hecke coefficients. -/
+noncomputable def finiteHeckeHardWindowInverse (χ : U𝔽) : ArithmeticFunction ℂ :=
+  (finiteHeckeL_exists_dirichletInverse_absolute_reciprocal_halfPlane χ).choose
+
+private theorem finiteHeckeHardWindowInverse_spec (χ : U𝔽) :
+    ∃ x : ℝ, 2 ≤ x ∧
+      (ideleClassNormTwist χ 0).LFunction * finiteHeckeHardWindowInverse χ = 1 ∧
+      ∀ s : ℂ, x < s.re →
+        LSeriesSummable (fun n ↦ finiteHeckeHardWindowInverse χ n) s ∧
+        LSeries (fun n ↦ finiteHeckeHardWindowInverse χ n) s *
+          (finiteHeckeL_exists_continuation χ).choose s = 1 :=
+  (finiteHeckeL_exists_dirichletInverse_absolute_reciprocal_halfPlane χ).choose_spec
+
+/-- The coefficient sequence used in the hard window is the unique arithmetic inverse. -/
+theorem finiteHeckeHardWindowInverse_mul (χ : U𝔽) :
+    finiteHeckeHardWindowInverse χ * (ideleClassNormTwist χ 0).LFunction = 1 := by
+  obtain ⟨_, _, h, _⟩ := finiteHeckeHardWindowInverse_spec χ
+  simpa only [mul_comm] using h
+
+/-- On an absolute half-plane the delayed inverse profile is the probe transform
+divided by the actual finite Hecke continuation. -/
+theorem exactPrefixLaplace_finiteHeckeHardWindowInverse
+    (χ : U𝔽) (b : ℝ → ℂ) (hb : ∀ u < 0, b u = 0)
+    (hbI : ∀ z : ℂ, 0 < z.re →
+      Integrable (fun u ↦ b u * Complex.exp (-z * (u : ℂ)))) :
+    ∃ x : ℝ, ∀ z : ℂ, x < z.re →
+      exactPrefixLaplace (rationalDelayedSeries (finiteHeckeHardWindowInverse χ) b) z =
+        exactPrefixLaplace b z / (finiteHeckeL_exists_continuation χ).choose (z + 1 / 2) := by
+  obtain ⟨x, hx, _, hinv⟩ := finiteHeckeHardWindowInverse_spec χ
+  refine ⟨x, fun z hz ↦ ?_⟩
+  have hs : x < (z + (1 / 2 : ℂ)).re := by simp [Complex.add_re]; linarith
+  obtain ⟨hS, hprod⟩ := hinv (z + 1 / 2) hs
+  have hne : (finiteHeckeL_exists_continuation χ).choose (z + 1 / 2) ≠ 0 := by
+    intro h
+    rw [h, mul_zero] at hprod
+    exact zero_ne_one hprod
+  have hz₀ : 0 < z.re := by linarith
+  rw [exactPrefixLaplace_rationalDelayedSeries _ b z hb (hbI z hz₀) (by simpa [add_comm] using hS)]
+  apply (eq_div_iff hne).mpr
+  rw [mul_right_comm, add_comm (1 / 2 : ℂ) z, hprod, one_mul]
+
+/-- All types use the same compact triangular support. The principal type
+uses its derivative correction to cancel the simple pole. -/
+noncomputable def finiteHeckeHardWindowProbe (χ : U𝔽) (u : ℝ) : ℂ := by
+  classical
+  exact if χ = 1 then rationalTriangularPoleKilledProbe (1 / 16) u
+    else firstCellTriangularProbe (1 / 16) u
+
+private theorem finiteHeckeHardWindowProbe_eq_of_eq_one (χ : U𝔽) (h : χ = 1) :
+    finiteHeckeHardWindowProbe χ = rationalTriangularPoleKilledProbe (1 / 16) := by
+  funext u
+  simp [finiteHeckeHardWindowProbe, h]
+
+private theorem finiteHeckeHardWindowProbe_eq_of_ne_one (χ : U𝔽) (h : χ ≠ 1) :
+    finiteHeckeHardWindowProbe χ = firstCellTriangularProbe (1 / 16) := by
+  funext u
+  simp [finiteHeckeHardWindowProbe, h]
+
+private theorem finiteHeckeHardWindowProbe_measurable (χ : U𝔽) :
+    Measurable (finiteHeckeHardWindowProbe χ) := by
+  classical
+  by_cases h : χ = 1
+  · rw [finiteHeckeHardWindowProbe_eq_of_eq_one χ h]
+    exact rationalTriangularPoleKilledProbe_measurable (1 / 16)
+  · rw [finiteHeckeHardWindowProbe_eq_of_ne_one χ h]
+    exact (firstCellTriangularProbe_continuous (1 / 16)).measurable
+
+private theorem finiteHeckeHardWindowProbe_eq_zero_of_nonpos (χ : U𝔽) {u : ℝ} (hu : u ≤ 0) :
+    finiteHeckeHardWindowProbe χ u = 0 := by
+  classical
+  by_cases h : χ = 1
+  · simpa [finiteHeckeHardWindowProbe, h] using
+      rationalTriangularPoleKilledProbe_eq_zero_of_nonpos (d := 1 / 16) (by norm_num) hu
+  · simpa [finiteHeckeHardWindowProbe, h] using
+      firstCellTriangularProbe_eq_zero_of_nonpos (d := 1 / 16) (by norm_num) hu
+
+private theorem finiteHeckeHardWindowProbe_eq_zero_of_gt (χ : U𝔽) {u : ℝ} (hu : 1 / 8 < u) :
+    finiteHeckeHardWindowProbe χ u = 0 := by
+  classical
+  have hu' : 2 * (1 / 16 : ℝ) < u := by linarith
+  by_cases h : χ = 1
+  · simpa [finiteHeckeHardWindowProbe, h] using
+      rationalTriangularPoleKilledProbe_eq_zero_of_gt (by norm_num) hu'
+  · simpa [finiteHeckeHardWindowProbe, h] using firstCellTriangularProbe_eq_zero_of_gt (by norm_num) hu'
+
+private theorem finiteHeckeHardWindowProbe_bound (χ : U𝔽) (u : ℝ) :
+    ‖finiteHeckeHardWindowProbe χ u‖ ≤ 5 := by
+  classical
+  by_cases h : χ = 1
+  · have hb := hardCell_triangular_bound (1 / 16) (by norm_num) u
+    rw [finiteHeckeHardWindowProbe, ite_eq_left h]
+    linarith
+  · have hb := firstCellTriangularProbe_bound (d := 1 / 16) (by norm_num) u
+    rw [finiteHeckeHardWindowProbe, ite_eq_right h]
+    linarith
+
+private theorem finiteHeckeHardWindowProbe_exp_integrable (χ : U𝔽) (z : ℂ) (hz : 0 < z.re) :
+    Integrable (fun u ↦ finiteHeckeHardWindowProbe χ u * Complex.exp (-z * (u : ℂ))) := by
+  classical
+  by_cases h : χ = 1
+  · simpa [finiteHeckeHardWindowProbe, h] using
+      rationalTriangularPoleKilledProbe_integrable (d := 1 / 16) hz
+  · simpa [finiteHeckeHardWindowProbe, h] using firstCellTriangularProbe_exp_integrable (d := 1 / 16) hz
+
+private theorem finiteHeckeHardWindowProbe_damped_norm_integrable (χ : U𝔽) (a : ℝ) (ha : 0 < a) :
+    IntegrableOn (fun u ↦ Real.exp (-a * u) * ‖finiteHeckeHardWindowProbe χ u‖) (Ioi 0) := by
+  have h := (finiteHeckeHardWindowProbe_exp_integrable χ (a : ℂ) (by simpa using ha)).norm
+  convert h.integrableOn using 1
+  funext u
+  rw [norm_mul, Complex.norm_exp, Complex.mul_re, Complex.neg_re]
+  norm_num
+  ring_nf
+
+private theorem finiteHeckeHardWindowProbe_detects_completed_zero
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1)
+    (s : ℂ) (hRight : 1 / 2 < s.re)
+    (hs : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s) :
+    exactPrefixLaplace (finiteHeckeHardWindowProbe χ) (s - 1 / 2) ≠ 0 := by
+  classical
+  have hz : 0 < (s - (1 / 2 : ℂ)).re := by
+    simp [Complex.sub_re]
+    linarith
+  by_cases h : χ = 1
+  · have hnp : (1 / 2 + (s - 1 / 2) : ℂ) ≠ 1 := by
+      intro heq
+      have hs1 : s = 1 := by linear_combination heq
+      subst χ
+      have hzero := normalizedPoleCompensatedHeckeL_zero_of_completed_zero τ hτ 1 hχ hRight hs
+      rw [hs1, show (1 : ℂ) - 1 / 2 = 1 / 2 by norm_num] at hzero
+      exact normalizedPoleCompensatedHeckeL_principal_ne_zero hzero
+    rw [finiteHeckeHardWindowProbe_eq_of_eq_one χ h]
+    exact exactPrefixLaplace_rationalTriangularPoleKilledProbe_ne_zero (d := 1 / 16)
+      (by norm_num) hz hnp
+  · rw [finiteHeckeHardWindowProbe_eq_of_ne_one χ h]
+    exact exactPrefixLaplace_firstCellTriangularProbe_ne_zero (d := 1 / 16) (by norm_num) hz
+
+/-- The squared first-window residual for the actual finite Hecke coefficients,
+with the same cutoff grid as the rational criterion. -/
+noncomputable def finiteHeckeHardWindowEnergy (χ : U𝔽) (n : ℕ) : ℝ :=
+  let T : ℝ := ((n : ℝ) + 6) / 8
+  ∫ u in Ioc (T - 7 / 8) (T - 1 / 2),
+    ‖normIndexedFirstCellResidual (ideleClassNormTwist χ 0).LFunction
+      (finiteHeckeHardWindowInverse χ) (finiteHeckeHardWindowProbe χ)
+      (rationalClippedRamp T) u‖ ^ 2
+
+/-- Masullo (12.5.1.4), p. 520. Subexponential first-window energy for one
+normalized Hecke type excludes its strict-right completed zeros. -/
+theorem completedHeckeL_right_bound_of_hardWindow_energy
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U𝔽) (hχ : ∀ t, χ (τ t) = 1)
+    (hE : ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ n : ℕ,
+      finiteHeckeHardWindowEnergy χ n ≤ C * Real.exp (ε * (n : ℝ)))
+    (s : ℂ) (hs : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ s) :
+    s.re ≤ 1 / 2 := by
+  let a := (ideleClassNormTwist χ 0).LFunction
+  let c := finiteHeckeHardWindowInverse χ
+  let b := finiteHeckeHardWindowProbe χ
+  let M := rationalDelayedSeries c b
+  have hb : Measurable b := finiteHeckeHardWindowProbe_measurable χ
+  have hb₀ : ∀ u ≤ 0, b u = 0 := fun _ ↦ finiteHeckeHardWindowProbe_eq_zero_of_nonpos χ
+  have hbneg (u : ℝ) (hu : u < 0) : b u = 0 := hb₀ u hu.le
+  have hM₀ (u : ℝ) (hu : u ≤ 0) : M u = 0 := by
+    unfold M rationalDelayedSeries
+    have h (n : ℕ) := hb₀ (u - Real.log (n : ℝ))
+      (sub_nonpos.mpr (hu.trans (rationalDelay_log_nonneg n)))
+    simp [h]
+  have hM : ∀ r > (0 : ℝ), IntegrableOn (fun u ↦ Real.exp (-r * u) * ‖M u‖) (Ioi 0) := by
+    apply normIndexedDelayedSeries_all_exponential_damping_of_hardWindow_grid a c
+      (finiteHeckeEuler_first_coeff_one χ) (finiteHeckeHardWindowInverse_mul χ) b hb hbneg
+      (B := 5) (D := 1 / 8) (l := -(7 / 8)) (r := -(1 / 2)) (d := 1 / 8)
+      (finiteHeckeHardWindowProbe_bound χ) (fun _ ↦ finiteHeckeHardWindowProbe_eq_zero_of_gt χ)
+      (by norm_num) (by linarith [Real.log_two_gt_d9]) (by norm_num) (by norm_num) (by norm_num)
+    intro ε hε
+    obtain ⟨C, hC, hCe⟩ := hE (ε / 8) (by positivity)
+    refine ⟨C, hC, fun n ↦ ?_⟩
+    dsimp [finiteHeckeHardWindowEnergy] at hCe ⊢
+    have hT : (n : ℝ) * (1 / 8) - -(7 / 8) - 1 / 8 = ((n : ℝ) + 6) / 8 := by ring
+    rw [hT, ← sub_eq_add_neg, ← sub_eq_add_neg]
+    convert hCe n using 3
+    ring
+  obtain ⟨x, hrecip⟩ := exactPrefixLaplace_finiteHeckeHardWindowInverse χ b hbneg
+    (finiteHeckeHardWindowProbe_exp_integrable χ)
+  exact completedHeckeL_right_bound_of_raw_reciprocal_damping τ hτ χ hχ b M hb
+    (rationalDelayedSeries_measurable _ b hb hbneg) hb₀ hM₀
+    (finiteHeckeHardWindowProbe_damped_norm_integrable χ) hM x hrecip
+    (finiteHeckeHardWindowProbe_detects_completed_zero τ hτ χ hχ) s hs
+
+/-- Masullo (12.5.1.4), p. 520. A first-window energy bound for each normalized
+type suffices for the closed exterior cancellation in every positive width. -/
+theorem traceFormula_exteriorZeros_of_hardWindow_energy
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α)
+    (hE : ∀ χ : U𝔽, (∀ t, χ (τ t) = 1) →
+      ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ n : ℕ,
+        finiteHeckeHardWindowEnergy χ n ≤ C * Real.exp (ε * (n : ℝ))) :
+    let Z := {z : {χ : U𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.1.val) univ z.2 ∧
+        α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.val.1.val) univ z.val.2 : ℂ) *
+        modulatedFourierMellin m𝔽 univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ μ𝔽 φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ
+  intro χ hχ z hz
+  have hr := completedHeckeL_right_bound_of_hardWindow_energy τ hτ χ hχ (hE χ hχ) z hz
+  linarith
+
+end RiemannMasullo.Isolated
+
+end FiniteHeckeHardWindow
 
 
 section ExteriorZerosArithmeticUpper
