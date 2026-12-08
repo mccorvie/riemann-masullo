@@ -41329,4 +41329,74 @@ theorem integral_orthogonalResidual_sq_lower_of_frame
     integral_const_mul] at h
   linarith
 
+/-- The positive-delay density of the fixed polar phase. The parameter `c`
+is zero for the symmetric phase and two for the reflected causal factor. -/
+def affineFrozenPoleDensity (a H c u : ℝ) : ℝ :=
+  if 0 < u then
+    if u ≤ H then Real.exp (a * u) + (1 - c) * Real.exp (-(a * u))
+    else -c * Real.exp (-(a * u))
+  else 0
+
+/-- Paper: (12.4.1.23–24), pp. 518–519, and the comparison on p. 520.
+Reconstruction: freezing the polar phase at the same rational-prime cutoff
+before and after a shell addition makes each saturated prime rail pair to
+zero against a short one-sided lag with both polar moments zero. -/
+theorem affineFrozenPoleDensity_pairing_primeRail_eq_zero
+    {a H L c : ℝ} (hL : L < H) {m : ℕ} (hm : 0 < m) (k : ℝ → ℝ)
+    (hiPos : IntegrableOn (fun r ↦ k r * Real.exp (a * r)) (Ioo 0 L))
+    (hiNeg : IntegrableOn (fun r ↦ k r * Real.exp (-(a * r))) (Ioo 0 L))
+    (hPos : ∫ r in Ioo 0 L, k r * Real.exp (a * r) = 0)
+    (hNeg : ∫ r in Ioo 0 L, k r * Real.exp (-(a * r)) = 0) :
+    (∫ r in Ioo 0 L, k r * affineFrozenPoleDensity a H c ((m : ℝ) * H - r)) = 0 ∧
+    (∫ r in Ioo 0 L, k r * affineFrozenPoleDensity a H c ((m : ℝ) * H + r)) = 0 := by
+  have hpair (u v : ℝ) :
+      ∫ r in Ioo 0 L, k r * (u * Real.exp (a * r) + v * Real.exp (-(a * r))) = 0 := by
+    have heq (r : ℝ) :
+        k r * (u * Real.exp (a * r) + v * Real.exp (-(a * r))) =
+          u * (k r * Real.exp (a * r)) + v * (k r * Real.exp (-(a * r))) := by
+      ring
+    simp only [heq]
+    rw [integral_add (hiPos.const_mul u) (hiNeg.const_mul v),
+      integral_const_mul, integral_const_mul, hPos, hNeg, mul_zero, mul_zero, add_zero]
+  by_cases hL₀ : 0 < L
+  · have hH : 0 < H := hL₀.trans hL
+    have hm₁ : (1 : ℝ) ≤ m := by exact_mod_cast hm
+    have hrail : H ≤ (m : ℝ) * H := by simpa only [one_mul] using mul_le_mul_of_nonneg_right hm₁ hH.le
+    have hplus :
+        ∫ r in Ioo 0 L, k r * affineFrozenPoleDensity a H c ((m : ℝ) * H + r) = 0 := by
+      refine (Eq.trans ?_ (hpair 0 (-c * Real.exp (-(a * ((m : ℝ) * H))))))
+      apply setIntegral_congr_fun measurableSet_Ioo
+      intro r hr
+      have hgt : H < (m : ℝ) * H + r := hrail.trans_lt (lt_add_of_pos_right _ hr.1)
+      have harg : -(a * ((m : ℝ) * H + r)) = -(a * ((m : ℝ) * H)) + -(a * r) := by ring
+      simp only [affineFrozenPoleDensity, ite_eq_left (hH.trans hgt), ite_eq_right hgt.not_ge, harg,
+        Real.exp_add, zero_mul, zero_add, mul_assoc]
+    refine ⟨?_, hplus⟩
+    by_cases hm_eq : m = 1
+    · subst m
+      refine (Eq.trans ?_ (hpair ((1 - c) * Real.exp (-(a * H))) (Real.exp (a * H))))
+      apply setIntegral_congr_fun measurableSet_Ioo
+      intro r hr
+      simp only [Nat.cast_one, one_mul]
+      have hpos : 0 < H - r := sub_pos.mpr (hr.2.trans hL)
+      have hle : H - r ≤ H := sub_le_self _ hr.1.le
+      have hargPos : a * (H - r) = a * H + -(a * r) := by ring
+      have hargNeg : -(a * H + -(a * r)) = -(a * H) + a * r := by ring
+      simp only [affineFrozenPoleDensity, ite_eq_left hpos, ite_eq_left hle, hargPos, hargNeg,
+        Real.exp_add]
+      ring
+    · have hm₂ : (2 : ℝ) ≤ m := by exact_mod_cast (show 2 ≤ m by omega)
+      have hrail₂ := mul_le_mul_of_nonneg_right hm₂ hH.le
+      refine (Eq.trans ?_ (hpair (-c * Real.exp (-(a * ((m : ℝ) * H)))) 0))
+      apply setIntegral_congr_fun measurableSet_Ioo
+      intro r hr
+      have hgt : H < (m : ℝ) * H - r := by
+        have hlt := hr.2.trans hL
+        linarith
+      have harg : -(a * ((m : ℝ) * H - r)) = -(a * ((m : ℝ) * H)) + a * r := by ring
+      simp only [affineFrozenPoleDensity, ite_eq_left (hH.trans hgt), ite_eq_right hgt.not_ge, harg,
+        Real.exp_add, zero_mul, add_zero, mul_assoc]
+  · rw [Ioo_eq_empty hL₀]
+    simp
+
 end RiemannMasullo.Isolated
