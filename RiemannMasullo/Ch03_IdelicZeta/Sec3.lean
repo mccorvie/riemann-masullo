@@ -695,6 +695,192 @@ theorem sLocalIdelicZetaIntegral_integrable (f : ℬ(Aₛ)) (c : Xₛ) (hc : c �
         (Finset.prod_nonneg fun _ _ ↦ by dsimp [a]; positivity)
         (Finset.prod_nonneg fun v _ ↦ Set.indicator_nonneg (fun _ _ ↦ by positivity) _))
 
+private theorem sqrt_div_one_add_inv {x : ℝ} (hx : 0 < x) :
+    Real.sqrt x⁻¹ / (1 + x⁻¹) = Real.sqrt x / (1 + x) := by
+  have hs := Real.sq_sqrt hx.le
+  have hsum : (1 + x : ℝ) ≠ 0 := by positivity
+  have hinvsum : (1 + x⁻¹ : ℝ) ≠ 0 := by positivity
+  have hs0 : Real.sqrt x ≠ 0 := (Real.sqrt_pos.mpr hx).ne'
+  rw [Real.sqrt_inv]
+  field_simp [hx.ne', hs0, hsum, hinvsum]
+  nlinarith
+
+/-- Inversion reduces the integrability of the symmetric local majorant to its unit ball. -/
+private theorem integrable_sqrt_div_one_add_of_inv {G : Type*} [Inv G] [MeasurableSpace G]
+    {μ : Measure G} {N : G → ℝ} (hN : Measurable N) (hpos : ∀ u, 0 < N u)
+    (hNinv : ∀ u, N u⁻¹ = (N u)⁻¹)
+    (hinv : MeasurePreserving (Inv.inv : G → G) μ μ)
+    (hsmall : Integrable ({u : G | N u ≤ 1}.indicator (fun u ↦ Real.sqrt (N u))) μ) :
+    Integrable (fun u ↦ Real.sqrt (N u) / (1 + N u)) μ := by
+  let g : G → ℝ := fun u ↦ Real.sqrt (N u) / (1 + N u)
+  let f : G → ℝ := {u : G | N u ≤ 1}.indicator (fun u ↦ Real.sqrt (N u))
+  have hg : Measurable g := hN.sqrt.div (measurable_const.add hN)
+  have hupper (u : G) : g u ≤ Real.sqrt (N u) :=
+    div_le_self (Real.sqrt_nonneg _) (by linarith [hpos u])
+  have hsymm (u : G) : g u⁻¹ = g u := by
+    change Real.sqrt (N u⁻¹) / (1 + N u⁻¹) = Real.sqrt (N u) / (1 + N u)
+    rw [hNinv, sqrt_div_one_add_inv (hpos u)]
+  have hfn (u : G) : 0 ≤ f u := indicator_nonneg (fun _ _ ↦ Real.sqrt_nonneg _) _
+  have hi : Integrable (fun u ↦ f u + f u⁻¹) μ :=
+    hsmall.add (hinv.integrable_comp_of_integrable hsmall)
+  refine hi.mono' hg.aestronglyMeasurable (ae_of_all _ fun u ↦ ?_)
+  rw [Real.norm_of_nonneg (show 0 ≤ g u from
+    div_nonneg (Real.sqrt_nonneg _) (by linarith [hpos u]))]
+  by_cases hu : N u ≤ 1
+  · have hfu : f u = Real.sqrt (N u) := indicator_of_mem hu _
+    rw [hfu]
+    exact (hupper u).trans (le_add_of_nonneg_right (hfn _))
+  · have hu' : N u⁻¹ ≤ 1 := by
+      rw [hNinv]
+      exact inv_le_one_of_one_le₀ (le_of_not_ge hu)
+    have hfu : f u⁻¹ = Real.sqrt (N u⁻¹) := indicator_of_mem hu' _
+    rw [hfu, ← hsymm u]
+    exact (hupper _).trans (le_add_of_nonneg_left (hfn _))
+
+private theorem finiteLocalTamagawa_integrable_sqrt_div_one_add (v : HeightOneSpectrum (𝓞 F)) :
+    Integrable (fun u : (v.adicCompletion F)ˣ ↦ Real.sqrt ‖u.val‖ / (1 + ‖u.val‖))
+      (finiteLocalMultiplicativeTamagawaMeasure F v) := by
+  let K := v.adicCompletion F
+  let μ := finiteLocalMultiplicativeTamagawaMeasure F v
+  let : ProperSpace K := properSpace_adicCompletion v
+  let : LocallyCompactSpace Kˣ :=
+    (IsOpenUnits.isOpenEmbedding_unitsVal (M := K)).locallyCompactSpace
+  let : SecondCountableTopology Kˣ :=
+    (Units.isEmbedding_val₀ (G₀ := K)).secondCountableTopology
+  let : μ.IsHaarMeasure := finiteLocalMultiplicativeTamagawaMeasure_haar F v
+  have hsmall := (finiteLocalTamagawa_integrable_norm_rpow v (σ := (1 / 2 : ℝ))
+    (by norm_num) 1).2
+  refine integrable_sqrt_div_one_add_of_inv (continuous_norm.comp Units.continuous_val).measurable
+    (fun u ↦ norm_pos_iff.mpr (Units.ne_zero u)) (fun u ↦ ?_)
+    (Measure.measurePreserving_inv μ) ?_
+  · simp only [Units.val_inv_eq_inv_val, norm_inv]
+  · simpa only [Real.sqrt_eq_rpow] using hsmall
+
+private theorem infiniteLocalTamagawa_integrable_sqrt_div_one_add (w : InfinitePlace F) :
+    Integrable (fun u : w.Completionˣ ↦
+      Real.sqrt (‖u.val‖ ^ w.mult) / (1 + ‖u.val‖ ^ w.mult))
+      (infiniteLocalMultiplicativeTamagawaMeasure F w) := by
+  let : SecondCountableTopology w.Completion :=
+    (InfinitePlace.Completion.isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
+  let : SecondCountableTopology w.Completionˣ :=
+    (Units.isEmbedding_val₀ (G₀ := w.Completion)).secondCountableTopology
+  have he := InfinitePlace.Completion.isometry_extensionEmbedding w
+  let : ProperSpace w.Completion :=
+    LipschitzWith.properSpace he.isClosedEmbedding.isProperMap he.lipschitzWith
+  let : LocallyCompactSpace w.Completionˣ :=
+    (IsOpenUnits.isOpenEmbedding_unitsVal (M := w.Completion)).locallyCompactSpace
+  let μ := infiniteLocalMultiplicativeTamagawaMeasure F w
+  let : μ.IsHaarMeasure := infiniteLocalMultiplicativeTamagawaMeasure_haar F w
+  have hmult : w.mult ≠ 0 := w.mult_ne_zero
+  have hk : (w.mult : ℝ) * (1 / 2 : ℝ) < (↑(w.mult + 1) : ℝ) := by
+    push_cast
+    linarith [Nat.cast_nonneg (α := ℝ) w.mult]
+  have hbase := (infiniteLocalTamagawa_integrable_norm_rpow w (σ := (1 / 2 : ℝ))
+    (by norm_num) (w.mult + 1) hk).2
+  let N : w.Completionˣ → ℝ := fun u ↦ ‖u.val‖ ^ w.mult
+  have hN : Measurable N := ((continuous_norm.comp Units.continuous_val).pow _).measurable
+  have hsmall : Integrable ({u : w.Completionˣ | N u ≤ 1}.indicator
+      (fun u ↦ Real.sqrt (N u))) μ := by
+    have hset : MeasurableSet {u : w.Completionˣ | N u ≤ 1} :=
+      measurableSet_le hN measurable_const
+    have hi := hbase.indicator hset
+    refine hi.congr (ae_of_all _ fun u ↦ ?_)
+    by_cases hu : N u ≤ 1
+    · have hnorm : ‖u.val‖ ≤ 1 :=
+        (pow_le_one_iff_of_nonneg (norm_nonneg _) hmult).mp hu
+      rw [indicator_of_mem hu, indicator_of_mem hu, max_eq_left hnorm, one_pow, div_one,
+        Real.sqrt_eq_rpow]
+      exact Real.rpow_natCast_mul (norm_nonneg _) _ _
+    · rw [indicator_of_notMem hu, indicator_of_notMem hu]
+  refine integrable_sqrt_div_one_add_of_inv hN (fun u ↦ pow_pos
+    (norm_pos_iff.mpr (Units.ne_zero u)) _) (fun u ↦ ?_)
+    (Measure.measurePreserving_inv μ) hsmall
+  simp only [Units.val_inv_eq_inv_val, norm_inv, inv_pow]
+
+section HalfDensityMajorant
+
+variable (S)
+
+/-- The product of symmetric local half-density majorants is integrable on the S-ideles. -/
+private theorem sLocalTamagawa_integrable_halfDensity_product :
+    Integrable (fun g : Iₛ ↦
+      (∏ w : InfinitePlace F,
+        Real.sqrt (‖g.val.1 w‖ ^ w.mult) / (1 + ‖g.val.1 w‖ ^ w.mult)) *
+      (∏ v : S, Real.sqrt ‖g.val.2 v‖ / (1 + ‖g.val.2 v‖)))
+      (sMultiplicativeTamagawaMeasure F S) := by
+  classical
+  let μa := infiniteLocalMultiplicativeTamagawaMeasure F
+  let μb := fun v : S ↦ finiteLocalMultiplicativeTamagawaMeasure F v.val
+  let (w : InfinitePlace F) : SigmaFinite (μa w) :=
+    (infiniteLocalTamagawa_integrable_norm_rpow w (σ := 1) zero_lt_one (w.mult + 1)
+      (by simp)).1
+  let (v : S) : SigmaFinite (μb v) :=
+    (finiteLocalTamagawa_integrable_norm_rpow v.val (σ := 1) zero_lt_one 1).1
+  have hmajor := (Integrable.fintype_prod_dep
+    (fun w : InfinitePlace F ↦ infiniteLocalTamagawa_integrable_sqrt_div_one_add w)).mul_prod
+      (Integrable.fintype_prod_dep (fun v : S ↦ finiteLocalTamagawa_integrable_sqrt_div_one_add v.val))
+  let e := ContinuousMulEquiv.prodUnits (InfiniteAdeleRing F)
+    ((v : S) → v.val.adicCompletion F)
+  let eArch := ContinuousMulEquiv.piUnits (M := fun w : InfinitePlace F ↦ w.Completion)
+  let eS := ContinuousMulEquiv.piUnits (M := fun v : S ↦ v.val.adicCompletion F)
+  let E := e.toHomeomorph.trans (eArch.toHomeomorph.prodCongr eS.toHomeomorph)
+  have hE : Measurable E := by
+    apply Measurable.prodMk
+    · exact Measurable.of_eval fun w ↦ measurable_comap_iff.mpr
+        ((measurable_pi_apply w).comp (measurable_fst.comp MeasurableSpace.le_map_comap))
+    · apply Measurable.of_eval
+      intro v
+      have hborel : borel (v.val.adicCompletion F)ˣ =
+          (borel (v.val.adicCompletion F)).comap Units.val := by
+        rw [(Units.isEmbedding_val₀ (G₀ := v.val.adicCompletion F)).eq_induced, borel_comap]
+      change @Measurable Iₛ _ _ (borel _) _
+      rw [hborel]
+      exact measurable_comap_iff.mpr
+        ((measurable_pi_apply v).comp (measurable_snd.comp MeasurableSpace.le_map_comap))
+  let (w : InfinitePlace F) : SecondCountableTopology w.Completion :=
+    (InfinitePlace.Completion.isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
+  let (w : InfinitePlace F) : SecondCountableTopology w.Completionˣ :=
+    (Units.isEmbedding_val₀ (G₀ := w.Completion)).secondCountableTopology
+  let (v : S) : ProperSpace (v.val.adicCompletion F) := properSpace_adicCompletion v.val
+  let (v : S) : SecondCountableTopology (v.val.adicCompletion F)ˣ :=
+    (Units.isEmbedding_val₀ (G₀ := v.val.adicCompletion F)).secondCountableTopology
+  let : BorelSpace (InfiniteAdeleRing F) :=
+    inferInstanceAs (BorelSpace ((w : InfinitePlace F) → w.Completion))
+  let : BorelSpace Aₛ :=
+    inferInstanceAs (BorelSpace (InfiniteAdeleRing F × ((v : S) → v.val.adicCompletion F)))
+  have hE' : Measurable E.symm :=
+    measurable_comap_iff.mpr
+      ((Units.continuous_val : Continuous (Units.val : Iₛ → Aₛ)).comp E.symm.continuous).measurable
+  let em : Iₛ ≃ᵐ _ := ⟨E.toEquiv, hE, hE'⟩
+  have hmap : sMultiplicativeTamagawaMeasure F S =
+      ((Measure.pi μa).prod (Measure.pi μb)).map em.symm := rfl
+  rw [hmap]
+  exact em.symm.measurableEmbedding.integrable_map_iff.mpr hmajor
+
+/-- In the product majorant the numerator is the square root of the S-idele module. -/
+theorem sLocalTamagawa_integrable_halfDensity_norm :
+    Integrable (fun g : Iₛ ↦ Real.sqrt (((sIdeleNorm F S g : ℝ≥0ˣ) : ℝ≥0) : ℝ) /
+      ((∏ w : InfinitePlace F, (1 + ‖g.val.1 w‖ ^ w.mult)) *
+        (∏ v : S, (1 + ‖g.val.2 v‖))))
+      (sMultiplicativeTamagawaMeasure F S) := by
+  refine (sLocalTamagawa_integrable_halfDensity_product (F := F) S).congr
+    (ae_of_all _ fun g ↦ ?_)
+  have hnorm : (((sIdeleNorm F S g : ℝ≥0ˣ) : ℝ≥0) : ℝ) =
+      (∏ w : InfinitePlace F, ‖g.val.1 w‖ ^ w.mult) * ∏ v : S, ‖g.val.2 v‖ := by
+    simp [sIdeleNorm, MonoidHom.mul_apply, MonoidHom.finsetProd_apply, MonoidHom.pow_apply,
+      Units.val_mul, Units.val_pow_eq_pow_val, Units.coe_map,
+      NNReal.coe_mul, NNReal.coe_prod, NNReal.coe_pow]
+  have ha : Real.sqrt (∏ w : InfinitePlace F, ‖g.val.1 w‖ ^ w.mult) =
+      ∏ w : InfinitePlace F, Real.sqrt (‖g.val.1 w‖ ^ w.mult) :=
+    Real.sqrt_prod Finset.univ (fun _ _ ↦ pow_nonneg (norm_nonneg _) _)
+  have hb : Real.sqrt (∏ v : S, ‖g.val.2 v‖) = ∏ v : S, Real.sqrt ‖g.val.2 v‖ :=
+    Real.sqrt_prod Finset.univ (fun _ _ ↦ norm_nonneg _)
+  dsimp only
+  rw [hnorm, Real.sqrt_mul (by positivity), ha, hb, Finset.prod_div_distrib,
+    Finset.prod_div_distrib, div_mul_div_comm]
+
+end HalfDensityMajorant
+
 end AbsoluteConvergence
 
 /-- Paper: Equation (3.3.1.1), p. 129. At the bare norm character the integrand
