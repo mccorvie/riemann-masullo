@@ -95,7 +95,10 @@ private theorem isDPrimeSequence_prod_self {G : Type*} [CommGroup G] [Topologica
     exact IsDPrimeSequence.prod hrect hU hU
   exact rectSeq BorelSpace.measurable_eq _ (fun s t _ _ ↦ Measure.prod_prod s t)
 
-private theorem locallyIntegrable_of_weighted_memLp_prod {G : Type*} [CommGroup G]
+/-- A kernel that is square-integrable for the product of `ν = μ.withDensity f` with itself, where
+`μ` is a Haar measure and `f` a continuous positive density, is locally integrable for the product
+Haar measure `μ.prod μ`. -/
+theorem locallyIntegrable_of_weighted_memLp_prod {G : Type*} [CommGroup G]
     [TopologicalSpace G] [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G]
     [SecondCountableTopology G] [MeasurableSpace G] [BorelSpace G]
     {μ ν : Measure G} [μ.IsHaarMeasure] [IsFiniteMeasureOnCompacts ν]
