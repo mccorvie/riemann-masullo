@@ -5,7 +5,9 @@ collaboratively by many contributors.
 
 ## Current Status as of December 7, 2026
 
-Alessandro Maria Masullo is working with the formalization project, providing updates, constructions and proofs for the parts identified as open in the Nov. 20, 2026 draft.  The document has been significantly revised in recent days, and in particular all the items listed as open prior to Chapter 11 in the Nov. 20, 2026 draft have been addressed, and the revisions have been formalized. The Lean and the errata listed on this website correspond to that earlier draft.  The ongoing formalization is now being carried out privately; updates on progress will be posted here.
+Alessandro Maria Masullo is working with the formalization project, providing updates, constructions and proofs for the parts identified as open in the Nov. 20, 2026 draft.  The document has been significantly revised in recent days, and in particular all the items listed as open prior to Chapter 11 in the Nov. 20, 2026 draft have been addressed, and the revisions have been formalized. The Lean and the errata listed on this website refers to that earlier draft, now outdated.  The ongoing formalization is now being carried out privately; updates on progress will be posted here.
+
+[Formalization Progress Tracker](https://claude.ai/artifact/CtQyX8qfYAF822bgHJHHE3)
 
 ## Contributing
 
