@@ -41399,4 +41399,40 @@ theorem affineFrozenPoleDensity_pairing_primeRail_eq_zero
   · rw [Ioo_eq_empty hL₀]
     simp
 
+/-- Paper: (12.4.1.23–24), pp. 518–519, and the comparison on p. 520.
+Reconstruction: the compact causal logarithmic derivative pairs to zero
+with either rail of a saturated prime step when the same terminal delay
+is used on both sides. Any short forward lag test is allowed. -/
+theorem affineCausalPhase_pairing_primeRail_eq_zero
+    {H L : ℝ} (hL : L ≤ H) {m : ℕ} (hm : 0 < m) (k g : ℝ → ℂ)
+    (hg : Function.support g ⊆ Icc (-H) 0) :
+    (∫ r in Ioo 0 L, k r * g (-(m : ℝ) * H - r)) = 0 ∧
+    (∫ r in Ioo 0 L, k r * g ((m : ℝ) * H - r)) = 0 := by
+  have hzero {u : ℝ} (hu : u ∉ Icc (-H) 0) : g u = 0 := by
+    by_contra hne
+    exact hu (hg hne)
+  have hrail {r : ℝ} (hr : r ∈ Ioo 0 L) : H ≤ (m : ℝ) * H := by
+    have hH : 0 ≤ H := ((hr.1.trans hr.2).le.trans hL)
+    have hm₁ : (1 : ℝ) ≤ m := by exact_mod_cast hm
+    simpa only [one_mul] using mul_le_mul_of_nonneg_right hm₁ hH
+  have hpair (u : ℝ → ℝ) (hu : ∀ r ∈ Ioo 0 L, u r ∉ Icc (-H) 0) :
+      (∫ r in Ioo 0 L, k r * g (u r)) = 0 := by
+    calc
+      _ = ∫ _ in Ioo 0 L, (0 : ℂ) := by
+        apply setIntegral_congr_fun measurableSet_Ioo
+        intro r hr
+        simp only [hzero (hu r hr), mul_zero]
+      _ = 0 := integral_zero _ _
+  constructor
+  · apply hpair
+    intro r hr hmem
+    have hr₀ := hr.1
+    have hw := hrail hr
+    have hlo := hmem.1
+    linarith
+  · apply hpair
+    intro r hr hmem
+    have hlt : r < (m : ℝ) * H := hr.2.trans_le (hL.trans (hrail hr))
+    exact (sub_pos.mpr hlt).not_ge hmem.2
+
 end RiemannMasullo.Isolated
