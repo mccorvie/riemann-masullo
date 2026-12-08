@@ -41435,4 +41435,70 @@ theorem affineCausalPhase_pairing_primeRail_eq_zero
     have hlt : r < (m : ℝ) * H := hr.2.trans_le (hL.trans (hrail hr))
     exact (sub_pos.mpr hlt).not_ge hmem.2
 
+open scoped Interval
+
+private theorem intervalIntegral_max_sub_mul_cos (a H q : ℝ) (ha : 0 ≤ a) (hH : a ≤ H)
+    (hq : q ≠ 0) :
+    (∫ t in 0..H, max (t - a) 0 * Real.cos (q * t)) =
+      (H - a) * Real.sin (q * H) / q +
+        (Real.cos (q * H) - Real.cos (q * a)) / q ^ 2 := by
+  have hcont : Continuous (fun t : ℝ ↦ max (t - a) 0 * Real.cos (q * t)) := by fun_prop
+  have hzero : (∫ t in 0..a, max (t - a) 0 * Real.cos (q * t)) = 0 := by
+    calc
+      _ = ∫ _ in 0..a, (0 : ℝ) := by
+        apply intervalIntegral.integral_congr
+        rw [uIcc_of_le ha]
+        intro t ht
+        change max (t - a) 0 * Real.cos (q * t) = 0
+        rw [max_eq_right (sub_nonpos.mpr ht.2), zero_mul]
+      _ = 0 := by simp
+  have hmax : (∫ t in 0..H, max (t - a) 0 * Real.cos (q * t)) =
+      ∫ t in a..H, (t - a) * Real.cos (q * t) := by
+    rw [← intervalIntegral.integral_add_adjacent_intervals
+      (hcont.intervalIntegrable 0 a) (hcont.intervalIntegrable a H), hzero, zero_add]
+    apply intervalIntegral.integral_congr
+    rw [uIcc_of_le hH]
+    intro t ht
+    change max (t - a) 0 * Real.cos (q * t) = (t - a) * Real.cos (q * t)
+    rw [max_eq_left (sub_nonneg.mpr ht.1)]
+  let F (t : ℝ) := (t - a) * Real.sin (q * t) / q + Real.cos (q * t) / q ^ 2
+  have hderiv (t : ℝ) : HasDerivAt F ((t - a) * Real.cos (q * t)) t := by
+    have ht := (hasDerivAt_id t).const_mul q
+    have hs := (Real.hasDerivAt_sin _).comp t ht
+    have hc := (Real.hasDerivAt_cos _).comp t ht
+    have h := ((((hasDerivAt_id t).sub_const a).mul hs).div_const q).add
+      (hc.div_const (q ^ 2))
+    convert h using 1
+    · rfl
+    · simp only [id_eq, Function.comp_apply, mul_one, one_mul]
+      field_simp [hq]
+      ring
+  rw [hmax, intervalIntegral.integral_eq_sub_of_hasDerivAt (fun t _ ↦ hderiv t)
+    (Continuous.intervalIntegrable (by fun_prop) a H)]
+  dsimp [F]
+  ring
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: express a finite signed cosine response as a multiple of
+the terminal first Riesz mean minus a weighted integral of earlier Riesz
+means. Taking `q = c / H` gives the shrinking-carrier test. -/
+theorem affineCarrierDifference_eq_rieszMean
+    {ι : Type*} (s : Finset ι) (u w : ι → ℝ) (H q : ℝ)
+    (hu : ∀ i ∈ s, u i ∈ Icc 0 H) :
+    (∑ i ∈ s, w i * (Real.cos (q * u i) - Real.cos (q * H))) =
+      q * Real.sin (q * H) * (∑ i ∈ s, w i * (H - u i)) -
+        q ^ 2 * (∫ t in 0..H, ∑ i ∈ s, w i * (max (t - u i) 0 * Real.cos (q * t))) := by
+  by_cases hq : q = 0
+  · simp [hq]
+  have hint (i : ι) : IntervalIntegrable
+      (fun t : ℝ ↦ w i * (max (t - u i) 0 * Real.cos (q * t))) MeasureTheory.volume 0 H :=
+    Continuous.intervalIntegrable (by fun_prop) _ _
+  rw [intervalIntegral.integral_finsetSum (fun i _ ↦ hint i), Finset.mul_sum,
+    Finset.mul_sum, ← Finset.sum_sub_distrib]
+  refine Finset.sum_congr rfl fun i hi ↦ ?_
+  rw [intervalIntegral.integral_const_mul,
+    intervalIntegral_max_sub_mul_cos (u i) H q (hu i hi).1 (hu i hi).2 hq]
+  field_simp [hq]
+  ring
+
 end RiemannMasullo.Isolated
