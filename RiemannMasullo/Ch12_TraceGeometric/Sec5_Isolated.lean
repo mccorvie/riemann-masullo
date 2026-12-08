@@ -41263,3 +41263,70 @@ theorem traceFormula_exteriorZeros_of_explicitEulerWeight_upper
 end RiemannMasullo.Isolated
 
 end ExteriorZerosArithmeticUpper
+
+
+namespace RiemannMasullo.Isolated
+
+open InnerProductSpace in
+/-- Paper: (12.4.1.24), p. 518, and footnote 2, p. 514.
+Reconstruction: a finite row removal leaves a lower bound on the integrated
+orthogonal residual after a bounded restriction. The restricted vectors have
+constant squared norm `L` and satisfy the upper frame inequality. In the Abel
+application, the restriction to a finite time interval also removes the exponential
+weight, and the upper frame inequality is Plancherel on the carrier set. -/
+theorem integral_orthogonalResidual_sq_lower_of_frame
+    {T H V : Type*} [MeasurableSpace T]
+    [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    [NormedAddCommGroup V] [InnerProductSpace ℂ V]
+    (μ : Measure T) [IsFiniteMeasure μ]
+    (M : Submodule ℂ H) [FiniteDimensional ℂ M] [M.HasOrthogonalProjection]
+    (B : H →L[ℂ] V) (u : T → H) (L : ℝ)
+    (hL : ∀ t, ‖B (u t)‖ ^ 2 = L)
+    (hres : Integrable (fun t ↦ ‖u t - M.starProjection (u t)‖ ^ 2) μ)
+    (hframe : ∀ w : V, Integrable (fun t ↦ ‖inner ℂ w (B (u t))‖ ^ 2) μ ∧
+      (∫ t, ‖inner ℂ w (B (u t))‖ ^ 2 ∂μ) ≤ ‖w‖ ^ 2) :
+    μ.real univ * L - (Module.finrank ℂ M : ℝ) ≤
+      ‖B‖ ^ 2 * ∫ t, ‖u t - M.starProjection (u t)‖ ^ 2 ∂μ := by
+  classical
+  let N := M.map B.toLinearMap
+  let : FiniteDimensional ℂ N := inferInstanceAs (FiniteDimensional ℂ (M.map B.toLinearMap))
+  let : CompleteSpace N := FiniteDimensional.completeSpace ℂ N
+  let b := stdOrthonormalBasis ℂ N
+  let g (j : Fin (Module.finrank ℂ N)) (t : T) := ‖inner ℂ (b j : V) (B (u t))‖ ^ 2
+  have hg (j : Fin (Module.finrank ℂ N)) : Integrable (g j) μ := (hframe (b j : V)).1
+  have hproj (t : T) : ‖N.starProjection (B (u t))‖ ^ 2 = ∑ j, g j t := by
+    rw [Submodule.starProjection_apply, Submodule.norm_coe, ← b.sum_sq_norm_inner_right]
+    simp only [g, Submodule.inner_orthogonalProjectionOnto_eq_of_mem_left]
+  have hpoint (t : T) :
+      L - ∑ j, g j t ≤ ‖B‖ ^ 2 * ‖u t - M.starProjection (u t)‖ ^ 2 := by
+    have hmem : B (M.starProjection (u t)) ∈ N :=
+      ⟨_, M.starProjection_apply_mem _, rfl⟩
+    have hmin : ‖B (u t) - N.starProjection (B (u t))‖ ≤
+        ‖B (u t) - B (M.starProjection (u t))‖ := by
+      rw [Submodule.starProjection_minimal]
+      exact ciInf_le (f := fun x : N ↦ ‖B (u t) - (x : V)‖)
+        ⟨0, by
+          rintro _ ⟨x, rfl⟩
+          exact norm_nonneg _⟩ ⟨_, hmem⟩
+    rw [← hL t, ← hproj]
+    rw [N.norm_sq_eq_add_norm_sq_starProjection (B (u t))]
+    have hop := B.le_opNorm (u t - M.starProjection (u t))
+    rw [map_sub] at hop
+    rw [add_sub_cancel_left, N.starProjection_orthogonal_val, ← mul_pow]
+    exact pow_le_pow_left₀ (norm_nonneg _) (hmin.trans hop) 2
+  have hint : Integrable (fun t ↦ L - ∑ j, g j t) μ :=
+    (integrable_const L).sub (integrable_finsetSum Finset.univ fun j _ ↦ hg j)
+  have hsum : (∑ j, ∫ t, g j t ∂μ) ≤ (Module.finrank ℂ M : ℝ) := by
+    calc
+      _ ≤ ∑ _j : Fin (Module.finrank ℂ N), (1 : ℝ) := by
+        refine Finset.sum_le_sum fun j _ ↦ ?_
+        simpa only [g, Submodule.norm_coe, b.orthonormal.norm_eq_one j, one_pow] using (hframe (b j : V)).2
+      _ = (Module.finrank ℂ N : ℝ) := by simp
+      _ ≤ _ := by exact_mod_cast Submodule.finrank_map_le B.toLinearMap M
+  have h := integral_mono hint (hres.const_mul (‖B‖ ^ 2)) hpoint
+  rw [integral_sub (integrable_const L) (integrable_finsetSum Finset.univ fun j _ ↦ hg j),
+    integral_const, smul_eq_mul, integral_finsetSum Finset.univ (fun j _ ↦ hg j),
+    integral_const_mul] at h
+  linarith
+
+end RiemannMasullo.Isolated
