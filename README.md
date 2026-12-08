@@ -3,9 +3,9 @@
 A Lean 4 formalization of Alessandro Maria Masullo's *The Music of the Primes* (940 pp.), built
 collaboratively by many contributors.
 
-## Current Status
+## Current Status as of December 7, 2026
 
-Alessandro Maria Masullo is working with the formalization project, providing updates and entering constructions and proofs for the parts identified as open in the draft of Nov. 20, 2026.  The document has been significantly revised in recent days, and in particular all the items prior to the old Chapter 11 listed as open from the Nov. 20, 2026 draft have been addressed and passed through Lean formalization. The Lean and the errata listed on this website refer to that earlier draft.  The ongoing formalization is now being carried out privately; updates on progress will be posted here.
+Alessandro Maria Masullo is working with the formalization project, providing updates, constructions and proofs for the parts identified as open in the Nov. 20, 2026 draft.  The document has been significantly revised in recent days, and in particular all the items listed as open prior to Chapter 11 in the Nov. 20, 2026 draft have been addressed, and the revisions have been formalized. The Lean and the errata listed on this website correspond to that earlier draft.  The ongoing formalization is now being carried out privately; updates on progress will be posted here.
 
 ## Contributing
 
@@ -37,7 +37,7 @@ not assume that it is wrong. Its result, whatever becomes of the main theorem, i
 machine-checked account of which parts of the paper hold, which hold after repair, and which do
 not.
 
-## Status as of 27 November 2026
+## Status as of November 27, 2026
 
 About 13,200 theorems and 1,800 definitions are stated in Lean. In the chapters the trace
 formula rests on (Chapters 2–7 and 9–13, with Appendices A–D) all but seven of the theorems
