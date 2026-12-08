@@ -14695,6 +14695,133 @@ theorem exists_normSection_invariant_indentation_sampled_shell_zero
     (diagonalIndentationLift_sLocal_eq_and_shell_zero_of_tsupport_subset S hSat hsupport
       K (canonicalIdeleNormSection F t) y (canonicalNormSection_mem_sLocalDivisorialStratum S t)).2 k⟩
 
+private theorem prescribedIndentationWeight_hasSum {b : I𝔽 → ℝ}
+    (hb : IsIndentation H𝔽 Measure.count b) (x y : I𝔽) :
+    HasSum (fun h : H𝔽 ↦ W(b) (x, (h : I𝔽) * y)) 1 := by
+  classical
+  let : T2Space I𝔽 := (ideleGroup_topology F).1
+  let : BorelSpace I𝔽 := ⟨rfl⟩
+  let : Countable F := Countable.of_moduleFinite (R := ℚ)
+  let : Countable Fˣ := Units.val_injective.countable
+  let : Countable H𝔽 := (IdeleGroup.unitEmbedding (𝓞 F) F).rangeRestrict_surjective.countable
+  let f (z : I𝔽) (h : H𝔽) := b ((h : I𝔽)⁻¹ * z)
+  have hf (z : I𝔽) : HasSum (f z) 1 := by
+    obtain ⟨hi, h1⟩ := hb.2.2.2 z
+    have hs := (integrable_count_iff.mp hi).of_norm
+    have ht : ∑' h : H𝔽, f z h = 1 := by
+      simpa [f, integral_countable hi] using h1
+    exact ht ▸ hs.hasSum
+  let e : H𝔽 × H𝔽 ≃ H𝔽 × H𝔽 :=
+    { toFun := fun p ↦ (p.2, p.1⁻¹ * p.2)
+      invFun := fun p ↦ (p.1 / p.2, p.1)
+      left_inv := fun p ↦ Prod.ext (by simp [div_eq_mul_inv, mul_comm]) rfl
+      right_inv := fun p ↦ Prod.ext rfl (by simp [div_eq_mul_inv, mul_comm]) }
+  let w (p : H𝔽 × H𝔽) := f x p.1 * f y p.2
+  have hw : Summable w := (hf x).summable.mul_of_nonneg (hf y).summable
+    (fun _ ↦ hb.2.1 _) (fun _ ↦ hb.2.1 _)
+  have he := e.summable_iff.mpr hw
+  have hW (h : H𝔽) : W(b) (x, (h : I𝔽) * y) = ∑' k : H𝔽, w (e (h, k)) := by
+    have hi : Integrable (fun k : H𝔽 ↦ w (e (h, k))) Measure.count :=
+      integrable_count_iff.mpr ((he.prod_factor h).congr fun k ↦
+        (Real.norm_of_nonneg (mul_nonneg (hb.2.1 _) (hb.2.1 _))).symm)
+    have hfun (k : H𝔽) :
+        b ((k : I𝔽)⁻¹ * x) * b ((k : I𝔽)⁻¹ * ((h : I𝔽) * y)) = w (e (h, k)) := by
+      simp only [w, e, f, Equiv.coe_fn_mk, Subgroup.coe_mul, Subgroup.coe_inv, mul_inv_rev, inv_inv,
+        mul_assoc]
+    simp only [diagonalIndentationWeight, hfun, integral_countable hi, count_real_singleton, one_smul]
+  have htot : (∑' h : H𝔽, ∑' k : H𝔽, (w ∘ e) (h, k)) = 1 := by
+    calc
+      _ = ∑' p : H𝔽 × H𝔽, (w ∘ e) p := he.tsum_prod.symm
+      _ = ∑' p : H𝔽 × H𝔽, w p := e.tsum_eq w
+      _ = 1 := by
+        rw [hw.tsum_prod]
+        simp only [w, tsum_mul_left, (hf y).tsum_eq, mul_one, (hf x).tsum_eq]
+  exact (htot ▸ he.prod.hasSum).congr_fun hW
+
+local instance instIdeleClassMeasurableSpacePrescribedIndentation : MeasurableSpace C𝔽 :=
+  borel _
+
+/-- Paper: (11.3.2.1–3), p. 495, and (12.2.2.1–2), p. 508.
+Reconstruction: With a normalized indentation supported in the prescribed base,
+the retained principal sum at the canonical section and a norm-one angular
+translate is the original quotient kernel. Assume the kernel transforms by the
+inverse character in its second variable at this section point. Its untwisted
+angular integral vanishes on a nontrivial isotype. Weighting by its character
+gives the diagonal times the norm-one volume. -/
+theorem sLocalRetainedIndentation_skew_isotype
+    (S : Finset V) (hSat : ∀ v ∈ S, ∀ w : V, w.under (𝓞 ℚ) = v.under (𝓞 ℚ) → w ∈ S)
+    {b : I𝔽 → ℝ} (hb : IsIndentation H𝔽 Measure.count b)
+    (hsupport : tsupport b ⊆ sLocalDivisorialStratum F S)
+    (t : ℝ≥0ˣ) (lift : ((ideleClassNorm F).ker) → (ideleNorm F).ker)
+    (hlift : ∀ u, π𝔽 (lift u : I𝔽) = (u : C𝔽))
+    (χ : PontryaginDual ((ideleClassNorm F).ker)) (hχ : ∃ u, (χ u : ℂ) ≠ 1) (K : C𝔽 × C𝔽 → ℂ)
+    (hK : ∀ u : ((ideleClassNorm F).ker), K (π𝔽 (canonicalIdeleNormSection F t),
+      (u : C𝔽) * π𝔽 (canonicalIdeleNormSection F t)) =
+      (χ u : ℂ)⁻¹ * K (π𝔽 (canonicalIdeleNormSection F t), π𝔽 (canonicalIdeleNormSection F t))) :
+    let x := canonicalIdeleNormSection F t
+    let retained (u : ((ideleClassNorm F).ker)) := ∑' ξ : Fˣ,
+      (sLocalDivisorialStratum F S).indicator
+        (fun z ↦ diagonalIndentationLift H𝔽 Measure.count b K (x, z))
+        (IdeleGroup.unitEmbedding (𝓞 F) F ξ * ((lift u : I𝔽) * x))
+    let μ := normOneIdeleClassTamagawaMeasure F
+    (∫ u, retained u ∂μ) = 0 ∧
+      (∫ u, (χ u : ℂ) * retained u ∂μ) = (μ.real univ : ℂ) * K (π𝔽 x, π𝔽 x) := by
+  classical
+  intro x retained μ
+  let k := K (π𝔽 x, π𝔽 x)
+  let c (u : ((ideleClassNorm F).ker)) := (χ u : ℂ)⁻¹
+  have hx : x ∈ sLocalDivisorialStratum F S := by
+    intro v _
+    rw [canonicalIdeleNormSection_finite]
+    exact map_one _
+  let e : Fˣ ≃ H𝔽 := (MonoidHom.ofInjective
+    (f := IdeleGroup.unitEmbedding (𝓞 F) F) (ideleGroup_quotient.{_, 0} F).1).toEquiv
+  have he (ξ : Fˣ) : ((e ξ : H𝔽) : I𝔽) = IdeleGroup.unitEmbedding (𝓞 F) F ξ :=
+    MonoidHom.ofInjective_apply (ideleGroup_quotient.{_, 0} F).1
+  have hsum (u : ((ideleClassNorm F).ker)) :
+      HasSum (fun ξ : Fˣ ↦ (sLocalDivisorialStratum F S).indicator
+        (fun z ↦ diagonalIndentationLift H𝔽 Measure.count b K (x, z))
+        (IdeleGroup.unitEmbedding (𝓞 F) F ξ * ((lift u : I𝔽) * x))) (c u * k) := by
+    have hw := Complex.hasSum_ofReal.mpr
+      (e.hasSum_iff.mpr (prescribedIndentationWeight_hasSum hb x ((lift u : I𝔽) * x)))
+    have hw₁ : HasSum (fun ξ : Fˣ ↦
+        (W(b) (x, ((e ξ : H𝔽) : I𝔽) * ((lift u : I𝔽) * x)) : ℂ) * (c u * k))
+        (c u * k) := by
+      simpa only [Complex.ofReal_one, one_mul, Function.comp_apply] using hw.mul_right (c u * k)
+    apply hw₁.congr_fun
+    intro ξ
+    have hξ : π𝔽 (IdeleGroup.unitEmbedding (𝓞 F) F ξ) = 1 :=
+      (QuotientGroup.eq_one_iff _).mpr ⟨ξ, rfl⟩
+    rw [(diagonalIndentationLift_sLocal_eq_and_shell_zero_of_tsupport_subset S hSat hsupport
+      K x _ hx).1]
+    simp only [diagonalIndentationLift, Prod.map_apply, map_mul, hξ, one_mul, hlift, hK,
+      he, c, k, x]
+  have hret (u : ((ideleClassNorm F).ker)) : retained u = c u * k := (hsum u).tsum_eq
+  simp_rw [hret]
+  let : μ.IsHaarMeasure :=
+    (multiplicativeTamagawaMeasures_existsUnique F).exists.choose_spec.2.2.2.1
+  let : BorelSpace C𝔽 := ⟨rfl⟩
+  let m : MeasurableSpace (ideleClassNorm F).ker := Subtype.instMeasurableSpace
+  have hBorel : @BorelSpace (ideleClassNorm F).ker _ m := Subtype.borelSpace _
+  have : @MeasurableMul (ideleClassNorm F).ker m _ :=
+    @ContinuousMul.measurableMul _ _ m hBorel _ _
+  obtain ⟨u₀, hu₀⟩ := hχ
+  have hmul (u : ((ideleClassNorm F).ker)) : c (u₀ * u) = c u₀ * c u := by
+    simp [c, map_mul, Circle.coe_mul, mul_comm]
+  have hshift := integral_mul_left_eq_self (μ := μ) c u₀
+  simp_rw [hmul, integral_const_mul] at hshift
+  have hnonzero : c u₀ - 1 ≠ 0 := sub_ne_zero.mpr (by simpa [c] using hu₀)
+  have hzero : (∫ u, c u ∂μ) = 0 :=
+    (mul_eq_zero.mp (show (c u₀ - 1) * (∫ u, c u ∂μ) = 0 by
+      rw [sub_mul, one_mul, hshift, sub_self])).resolve_left hnonzero
+  constructor
+  · rw [integral_mul_const, hzero, zero_mul]
+  · have hcancel (u : ((ideleClassNorm F).ker)) : (χ u : ℂ) * (c u * k) = k := by
+      change (χ u : ℂ) * ((χ u : ℂ)⁻¹ * k) = k
+      rw [← mul_assoc, mul_inv_cancel₀ (Circle.coe_ne_zero (χ u)), one_mul]
+    simp_rw [hcancel]
+    simp [integral_const, Complex.real_smul, k]
+
 end PrescribedStageIndentation
 
 
