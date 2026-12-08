@@ -3771,6 +3771,67 @@ theorem integrable_sLocalTraceCutoffKernel_test_and_eq_bounded
     _ = sLocalTraceDilationKernel f (sLocalTraceFourierCutoff b φ) x.val := by
       simp only [hLast, ω, sLocalTraceDilationKernel]
 
+/-- Paper: (12.4.1.22)–(12.4.1.24), p. 518, and footnote 2, p. 514.
+Reconstruction: With an independent lower spatial radius, the annular skew diagonal
+of the sharp kernel equals the difference of the two one-sided logarithmic masses
+with the same Fourier radius.
+Deviation: Use a half-open spatial annulus and a measurable S-unit fundamental domain. -/
+theorem sLocalTraceSharpMass_sub_eq_annularIntegral
+    (f : BruhatCompactSupport Iₛ) (ξ : Hₛ) (D : Set Iₛ)
+    (hD : IsFundamentalDomain Hₛ D μₛ) (hDm : MeasurableSet D)
+    (L₀ L₁ L' : ℝ) (hL₀ : 0 < L₀) (hL₀₁ : L₀ ≤ L₁) (hL' : 0 < L') :
+    let a := D ∩ {x : Iₛ | normS(x) ∈ Ioc L₀ L₁}
+    let K := sLocalTraceCutoffKernel f (indicator {x : Iₛ | normS(x) ≤ L₁} (fun _ ↦ 1))
+      (indicator (sLocalPWProductRegion (F := F) S L') (fun _ ↦ 1))
+    let diag := fun x : Iₛ ↦ K (ξ.val * x) x.val
+    IntegrableOn diag a ((νₛ).comap (Units.val : Iₛ → Aₛ)) ∧
+      (∫ x in a, diag x ∂((νₛ).comap (Units.val : Iₛ → Aₛ))) =
+        sLocalTraceSharpMass f ξ (L₁ * L') - sLocalTraceSharpMass f ξ (L₀ * L') := by
+  classical
+  intro a K diag
+  let d₀ := D ∩ {x : Iₛ | normS(x) ≤ L₀}
+  let d₁ := D ∩ {x : Iₛ | normS(x) ≤ L₁}
+  let K₀ := sLocalTraceCutoffKernel f (indicator {x : Iₛ | normS(x) ≤ L₀} (fun _ ↦ 1))
+    (indicator (sLocalPWProductRegion (F := F) S L') (fun _ ↦ 1))
+  let diag₀ := fun x : Iₛ ↦ K₀ (ξ.val * x) x.val
+  let ν := (νₛ).comap (Units.val : Iₛ → Aₛ)
+  obtain ⟨_, hInt₀⟩ :
+      IntegrableOn diag₀ d₀ ν ∧
+      (∫ x in d₀, diag₀ x ∂ν) = sLocalTraceSharpMass f ξ (L₀ * L') :=
+    sLocalTraceSharpMass_eq_integral f ξ D hD L₀ L' hL₀ hL'
+  obtain ⟨hi₁, hInt₁⟩ :
+      IntegrableOn diag d₁ ν ∧
+      (∫ x in d₁, diag x ∂ν) = sLocalTraceSharpMass f ξ (L₁ * L') :=
+    sLocalTraceSharpMass_eq_integral f ξ D hD L₁ L' (hL₀.trans_le hL₀₁) hL'
+  have heq : EqOn diag diag₀ d₀ := by
+    intro x hx
+    have hξ : sIdeleNorm F S ξ.val = 1 := by
+      obtain ⟨γ, hγ, he⟩ := Subgroup.mem_map.mp ξ.property
+      rw [← he]
+      exact (sIdeleNorm_spec F S).2 hγ
+    have hx₀ : normS(ξ.val * x) ≤ L₀ := by
+      rw [map_mul, hξ, one_mul]
+      exact hx.2
+    have hx₁ := hx₀.trans hL₀₁
+    simp only [diag, diag₀, K, K₀, sLocalTraceCutoffKernel,
+      indicator_of_mem (show ξ.val * x ∈ {y : Iₛ | normS(y) ≤ L₁} from hx₁),
+      indicator_of_mem (show ξ.val * x ∈ {y : Iₛ | normS(y) ≤ L₀} from hx₀)]
+  have : BorelSpace Iₛ := sIdeleGroup_borelSpace
+  have hm : Measurable fun x : Iₛ ↦ normS(x) := by
+    have h : Continuous fun x : Iₛ ↦ sIdeleQuotientNorm F S (QuotientGroup.mk x) :=
+      (isProperMap_sIdeleQuotientNorm F S).continuous.comp continuous_quot_mk
+    exact (NNReal.continuous_coe.comp (Units.continuous_val.comp h)).measurable
+  have hd₀ : MeasurableSet d₀ := hDm.inter (measurableSet_le hm measurable_const)
+  have hsub : d₀ ⊆ d₁ := fun _ hx ↦ ⟨hx.1, hx.2.trans hL₀₁⟩
+  have ha : a = d₁ \ d₀ := by
+    ext x
+    simp only [a, d₀, d₁, mem_inter_iff, mem_ofPred_eq, mem_Ioc, mem_sdiff]
+    exact ⟨fun h ↦ ⟨⟨h.1, h.2.2⟩, fun h₀ ↦ (not_le_of_gt h.2.1) h₀.2⟩,
+      fun h ↦ ⟨h.1.1, lt_of_not_ge (fun hx ↦ h.2 ⟨h.1.1, hx⟩), h.1.2⟩⟩
+  rw [ha]
+  refine ⟨hi₁.mono_set sdiff_subset, ?_⟩
+  rw [setIntegral_sdiff hd₀ hi₁ hsub, hInt₁, setIntegral_congr_fun hd₀ heq, hInt₀]
+
 end SemilocalCutoffTestAction
 
 section SeparatedCutoffConvergence
