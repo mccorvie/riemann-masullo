@@ -1,6 +1,7 @@
 module
 
 public import RiemannMasullo.Ch07_SchauderBasesZeta.Sec3b
+public import RiemannMasullo.Ch07_SchauderBasesZeta.Sec1a_Separation
 import RiemannMasullo.ForMathlib.NumberTheory.NumberField.Completion.FinitePlace
 import RiemannMasullo.ForMathlib.NumberTheory.LinearFormsInLogarithms
 import RiemannMasullo.ForMathlib.NumberTheory.Transcendental.BakerCoreBridge
@@ -10,6 +11,7 @@ public import Mathlib.NumberTheory.Real.Irrational
 public import Mathlib.NumberTheory.Transcendental.Liouville.Basic
 public import Mathlib.RingTheory.PicardGroup
 public import Mathlib.NumberTheory.Padics.PadicVal.Basic
+import Mathlib.Algebra.DualNumber
 import Mathlib.Analysis.Complex.IsIntegral
 import Mathlib.Analysis.Real.Pi.Bounds
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
@@ -34,6 +36,14 @@ Issue #7336 concerns the single-place estimate in the reconstruction of Theorem 
 the explicit phases and their pole-lattice behavior, and a necessary bound for
 squared-height records. The mixed two-place estimate uses the Baker–Wüstholz bound for
 three fixed logarithms, proved from the Baker core (`Baker.bakerCoreExists`).
+
+A later section proves the open statement of #7336 from cross-prime separation
+`SLocalCrossPrimeSeparation` (`Sec1a_Separation.lean`) for every character, which is also
+equivalent to the open half of #7279
+(`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima_of_separation`).
+The last section proves a converse at one instance: the open statement of #7336 over `ℚ(ζ₈)`
+alone gives `GaussianCrossPrimeBound`, the `ℚ(i)` instance of the open input of #7279
+(`gaussianCrossPrimeBound_of_shiftMinima`).
 -/
 
 @[expose] public noncomputable section
@@ -4217,5 +4227,2385 @@ theorem quarticBenchmark_orbitalExample :
     horder, hτ, hinf, hunb, hclear⟩
 
 end QuarticRealization
+
+/-! ## Cross-prime separation and the open statement of #7336
+
+The open statement of #7336 is the private
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima` of `Sec3b.lean`.
+Cross-prime separation of the τ-normalized lift of the character bounds its Euler factor at
+every primary pole (`otherPrime_bound_of_separation`), so separation for every character gives the
+open statement word for word
+(`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima_of_separation`).
+By `sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff_separation`
+(`Sec1a_Isolated.lean`) the same separation is the open half of #7279.
+
+Only one pair is used: separation of the pair `(w, v)` for the lift gives the conclusion for
+`χ`, `v`, `w` (`…_shift_minima_of_pairSeparation`). The hypothesis of #7336 that no common shift
+clears the phases holds exactly when the lift's phases at `w` and `v` are not roots of unity after
+one common shift (`otherPrime_commonShift_iff`), so the case Baker's theorem covers makes the
+statement vacuous (`…_shift_minima_of_rootOfUnityPair`). By the fibre relation
+`exists_fiberRelation` this case holds when some index of `A` is a pole of every place over `p` and
+`v` is alone above its rational prime (`…_shift_minima_of_fullFiber_of_uniqueAbove`). -/
+
+section CrossPrimeLink
+
+universe u
+
+section Lift
+
+open Function IsDedekindDomain
+
+variable {F : Type u} [Field F] [NumberField F] {T : Finset (HeightOneSpectrum (𝓞 F))}
+
+set_option quotPrecheck false
+
+local notation "Vℚ" => HeightOneSpectrum (𝓞 ℚ)
+local notation "J(" T ")" => SIdeleQuotient F T
+local notation "m(" T ")" => sIdeleQuotientNorm F T
+local notation "J₁(" T ")" => (m(T)).ker
+local notation "Iₚ(" p ", " ω ")" => SLocalOrbitalIndex (F := F) (S := T)
+  (sLocalPrimaryPlaces (F := F) T p) ω
+local notation "coeC" => (⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ)
+local notation "twist(" c ", " s ")" =>
+  quasiCharacterNormTwist (m(T)) (isProperMap_sIdeleQuotientNorm F T).continuous c s
+
+/-- Changing the center of the norm chart translates its argument. A copy of the private
+`normTwist_normTwist` of Ch05 §1. -/
+private theorem crossPrimeLink_twist_twist (c : QuasiCharacter J(T)) (s z : ℂ) :
+    twist(twist(c, s), z) = twist(c, z + s) := by
+  ext1 g
+  let N : ℂ := (((m(T) g : ℝ≥0) : ℝ) : ℂ)
+  change c g * N ^ s * N ^ z = c g * N ^ (z + s)
+  rw [add_comm, Complex.cpow_add _ _ (Complex.ofReal_ne_zero.mpr
+    (NNReal.coe_ne_zero.mpr (m(T) g).ne_zero)), mul_assoc]
+
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336).
+The lift of a character `χ` of the norm-one S-idele classes along a section `τ` of the norm:
+`χ' g = χ (g · τ(|g|)⁻¹)` is a unitary character of all S-idele classes that restricts to `χ` and
+is trivial on the image of `τ`. The centers of the primary orbital indices of #7336 are the chart
+points of this lift (`otherPrime_bound_of_separation`). -/
+theorem exists_normalizedLift (χ : PontryaginDual J₁(T)) (τ : ℝ≥0ˣ →ₜ* J(T))
+    (hτ : RightInverse τ (m(T))) :
+    ∃ χ' : PontryaginDual J(T), (∀ x : J₁(T), χ' x.val = χ x) ∧ ∀ t, χ' (τ t) = 1 := by
+  have hm : Continuous (m(T)) := (isProperMap_sIdeleQuotientNorm F T).continuous
+  have hmem (g : J(T)) : g * (τ (m(T) g))⁻¹ ∈ (m(T)).ker := by
+    rw [MonoidHom.mem_ker, _root_.map_mul, _root_.map_inv, hτ (m(T) g), mul_inv_cancel]
+  let k : J(T) →* J₁(T) :=
+    { toFun := fun g ↦ ⟨g * (τ (m(T) g))⁻¹, hmem g⟩
+      map_one' := by
+        apply Subtype.ext
+        simp
+      map_mul' := by
+        intro g h
+        apply Subtype.ext
+        simp only [_root_.map_mul, _root_.mul_inv, Subgroup.coe_mul]
+        rw [mul_mul_mul_comm] }
+  have hk : Continuous k :=
+    Continuous.subtype_mk (continuous_id.mul ((τ.continuous.comp hm).inv)) _
+  refine ⟨χ.comp ⟨k, hk⟩, fun x ↦ ?_, fun t ↦ ?_⟩
+  · have hx : k x.val = x := by
+      apply Subtype.ext
+      change x.val * (τ (m(T) x.val))⁻¹ = x.val
+      rw [MonoidHom.mem_ker.mp x.property, _root_.map_one, inv_one, _root_.mul_one]
+    change χ (k x.val) = χ x
+    rw [hx]
+  · have ht : k (τ t) = 1 := by
+      apply Subtype.ext
+      change τ t * (τ (m(T) (τ t)))⁻¹ = 1
+      rw [hτ t, mul_inv_cancel]
+    change χ (k (τ t)) = 1
+    rw [ht, _root_.map_one]
+
+/-- A character of `J(T)` trivial on the image of `τ` is determined by its restriction to the
+norm-one classes. -/
+private theorem crossPrimeLink_lift_apply (χ : PontryaginDual J₁(T)) (τ : ℝ≥0ˣ →ₜ* J(T))
+    (χ' : PontryaginDual J(T))
+    (hlift : ∀ x : J₁(T), χ' x.val = χ x) (hnorm : ∀ t, χ' (τ t) = 1) (g : J(T))
+    (hmem : g * (τ (m(T) g))⁻¹ ∈ (m(T)).ker) :
+    χ' g = χ ⟨_, hmem⟩ := by
+  rw [← hlift ⟨_, hmem⟩]
+  change χ' g = χ' (g * (τ (m(T) g))⁻¹)
+  rw [_root_.map_mul, _root_.map_inv, hnorm, inv_one, _root_.mul_one]
+
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336).
+The lift of `exists_normalizedLift` is unique: two characters of `J(T)` that restrict to `χ` on the
+norm-one classes and are trivial on the image of the section `τ` agree. So "the τ-normalized lift"
+of `χ` is well defined.
+Reconstruction: `g = (g · τ(|g|)⁻¹) · τ(|g|)`. -/
+theorem normalizedLift_unique (χ : PontryaginDual J₁(T)) (τ : ℝ≥0ˣ →ₜ* J(T))
+    (hτ : RightInverse τ (m(T))) (χ₁ χ₂ : PontryaginDual J(T))
+    (hlift₁ : ∀ x : J₁(T), χ₁ x.val = χ x) (hnorm₁ : ∀ t, χ₁ (τ t) = 1)
+    (hlift₂ : ∀ x : J₁(T), χ₂ x.val = χ x) (hnorm₂ : ∀ t, χ₂ (τ t) = 1) : χ₁ = χ₂ := by
+  ext1 g
+  have hmem : g * (τ (m(T) g))⁻¹ ∈ (m(T)).ker := by
+    rw [MonoidHom.mem_ker, _root_.map_mul, _root_.map_inv, hτ (m(T) g), mul_inv_cancel]
+  rw [crossPrimeLink_lift_apply χ τ χ₁ hlift₁ hnorm₁ g hmem,
+    crossPrimeLink_lift_apply χ τ χ₂ hlift₂ hnorm₂ g hmem]
+
+/-- The center of a primary index is the chart point, at the τ-height of the index, of the
+τ-normalized lift of the norm-one character. -/
+private theorem normalizedLift_chart (p : Vℚ) (χ : PontryaginDual J₁(T))
+    (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T))) (χ' : PontryaginDual J(T))
+    (hlift : ∀ x : J₁(T), χ' x.val = χ x) (hnorm : ∀ t, χ' (τ t) = 1) (j : Iₚ(p, χ)) :
+    j.val.1 = twist((coeC).comp χ', (existsUnique_complexPower (j.val.1.comp τ)).exists.choose) := by
+  have hs := (existsUnique_complexPower (j.val.1.comp τ)).exists.choose_spec
+  have hcomp := j.property.1
+  ext g
+  have hmem : g * (τ (m(T) g))⁻¹ ∈ (m(T)).ker := by
+    rw [MonoidHom.mem_ker, _root_.map_mul, _root_.map_inv, hτ (m(T) g), mul_inv_cancel]
+  have h1 : j.val.1 (g * (τ (m(T) g))⁻¹) = ((χ ⟨_, hmem⟩ : Circle) : ℂ) :=
+    DFunLike.congr_fun hcomp ⟨_, hmem⟩
+  change j.val.1 g = ((χ' g : Circle) : ℂ) *
+    ((((m(T) g : ℝ≥0) : ℝ) : ℂ)) ^ (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+  rw [crossPrimeLink_lift_apply χ τ χ' hlift hnorm g hmem, ← h1,
+    show ((((m(T) g : ℝ≥0) : ℝ) : ℂ)) ^ (existsUnique_complexPower (j.val.1.comp τ)).exists.choose =
+      j.val.1 (τ (m(T) g)) from (hs (m(T) g)).symm, ← _root_.map_mul, inv_mul_cancel_right]
+
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336).
+At a primary index `j` at which `w` has a pole and the Euler value at `v` exceeds one, both places
+are unramified for the τ-normalized lift `χ'`, the pole is the phase relation
+`χ'_w(π_w) q_w^{-s j} = 1`, and `z j = χ'_v(π_v) q_v^{-s j} ≠ 1`, where `s j` is the chart point of
+the center.
+Reconstruction: A center on the component of `χ` is the chart point `s j` of `χ'`; the pole of
+`w` there is read off with `sLocalPoleContributes_finite_iff_phase`, and `1 < ‖E j‖` forces `v` to
+be unramified with `z j ≠ 1`. -/
+theorem otherPrime_phaseData (p : Vℚ) (χ : PontryaginDual J₁(T))
+    (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T)))
+    (χ' : PontryaginDual J(T)) (hlift : ∀ x : J₁(T), χ' x.val = χ x)
+    (hnorm : ∀ t, χ' (τ t) = 1) (v w : T)
+    (u : (v.val.adicCompletion F)ˣ) (hu : ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹)
+    (j : Iₚ(p, χ)) (hj : w ∈ sLocalFinitePolePlaces j.val.1)
+    (hE : 1 < ‖finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)‖) :
+    let s := (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    SLocalUnramifiedAt χ' v ∧ SLocalUnramifiedAt χ' w ∧
+      sLocalUniformizerPhase χ' w * ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-s) = 1 ∧
+      sLocalFiniteRestriction v j.val.1 u =
+        sLocalUniformizerPhase χ' v * ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-s) ∧
+      sLocalFiniteRestriction v j.val.1 u ≠ 1 := by
+  intro s
+  -- the center is a chart point of the lift
+  have hchart : j.val.1 = twist((coeC).comp χ', s) :=
+    normalizedLift_chart p χ τ hτ χ' hlift hnorm j
+  -- `1 < ‖E j‖` forces `v` unramified and `z j ≠ 1`
+  have hUv : SLocalUnramifiedAt χ' v := by
+    simp only [finiteLocalEulerFactor] at hE
+    split_ifs at hE with hU
+    · exact fun u' ↦ by
+        rw [← sLocalFiniteRestriction_chart_unit χ' v s u', ← hchart]
+        exact hU u'
+    · rw [norm_one] at hE
+      exact absurd hE (lt_irrefl 1)
+  have hzj : sLocalFiniteRestriction v j.val.1 u =
+      sLocalUniformizerPhase χ' v * ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-s) := by
+    rw [hchart, sLocalFiniteRestriction_chart_apply χ' v s u, hu,
+      sLocalFiniteRestriction_eq_phase χ' v hUv u hu, ofReal_inv_natCast_cpow]
+  have hz1 : sLocalFiniteRestriction v j.val.1 u ≠ 1 := by
+    intro h1
+    simp only [finiteLocalEulerFactor] at hE
+    split_ifs at hE with hU
+    · have hval : sLocalFiniteRestriction v j.val.1 (sLocalUniformizer v) =
+          sLocalFiniteRestriction v j.val.1 u := by
+        rw [hchart, sLocalFiniteRestriction_chart_apply χ' v s,
+          sLocalFiniteRestriction_chart_apply χ' v s, norm_sLocalUniformizer, hu,
+          sLocalFiniteRestriction_eq_phase χ' v hUv u hu]
+        rfl
+      change 1 < ‖(1 - sLocalFiniteRestriction v j.val.1 (sLocalUniformizer v))⁻¹‖ at hE
+      rw [hval, h1, sub_self, inv_zero, norm_zero] at hE
+      exact absurd hE (by norm_num)
+    · rw [norm_one] at hE
+      exact absurd hE (lt_irrefl 1)
+  -- a pole of `w` at the center is the phase relation at `w`
+  have hpole : SLocalUnramifiedAt χ' w ∧
+      sLocalUniformizerPhase χ' w * ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-s) = 1 := by
+    refine (sLocalPoleContributes_finite_iff_phase χ' w s).mp ?_
+    refine (sLocalPoleContributes_finite_iff_tateFactor χ' w s).mpr ?_
+    refine (sLocalRhoPoleOrder_eq_card_polePlaces_finite χ' w s).mp ?_
+    have hmem := (Finset.mem_filter.mp hj).2
+    rw [hchart] at hmem
+    have e : (fun z : ℂ ↦ finiteLocalEulerFactor w.val
+          (sLocalFiniteRestriction w (twist(twist((coeC).comp χ', s), z)))) =
+        (fun z : ℂ ↦ finiteLocalEulerFactor w.val
+          (sLocalFiniteRestriction w (twist((coeC).comp χ', z)))) ∘ (· + s) := by
+      funext z
+      simp only [Function.comp_apply, crossPrimeLink_twist_twist]
+    rw [e, meromorphicOrderAt_comp_add_const_eq_meromorphicOrderAt, zero_add] at hmem
+    exact hmem
+  exact ⟨hUv, hpole.1, hpole.2, hzj, hz1⟩
+
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336), and
+Theorem 7.1.2.3, pp. 317–323 (#7279).
+Separation of the single ordered pair `(w, v)` for the τ-normalized lift `χ'` bounds `|1 - z j|⁻¹`
+polynomially in the height at every primary index `j` at which `w` has a pole and the Euler value
+at `v` exceeds one. Neither `v ∉ S_p` nor `w ∈ S_p` is needed.
+Reconstruction: `otherPrime_phaseData` and the Diophantine form
+`sLocalPairSeparation_iff_twoExponential` for the pair `(w, v)`. -/
+theorem otherPrime_bound_of_pairSeparation (p : Vℚ) (χ : PontryaginDual J₁(T))
+    (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T)))
+    (χ' : PontryaginDual J(T)) (hlift : ∀ x : J₁(T), χ' x.val = χ x)
+    (hnorm : ∀ t, χ' (τ t) = 1) (v w : T) (hsep : SLocalPairSeparation χ' w v)
+    (u : (v.val.adicCompletion F)ˣ) (hu : ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹) :
+    let s (j : Iₚ(p, χ)) := (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    let z (j : Iₚ(p, χ)) := sLocalFiniteRestriction v j.val.1 u
+    let E (j : Iₚ(p, χ)) := finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), w ∈ sLocalFinitePolePlaces j.val.1 → 1 < ‖E j‖ →
+      1 ≤ C * (1 + ‖s j‖) ^ d * ‖1 - z j‖ := by
+  intro s z E
+  by_cases hA : ∃ j : Iₚ(p, χ), w ∈ sLocalFinitePolePlaces j.val.1 ∧ 1 < ‖E j‖
+  swap
+  · exact ⟨0, 0, le_rfl, fun j hj hEj ↦ absurd ⟨j, hj, hEj⟩ hA⟩
+  obtain ⟨j₀, hj₀, hE₀⟩ := hA
+  obtain ⟨hUv, hUw, -, -, -⟩ := otherPrime_phaseData p χ τ hτ χ' hlift hnorm v w u hu j₀ hj₀ hE₀
+  obtain ⟨c, d, hc, hb⟩ := (sLocalPairSeparation_iff_twoExponential χ' w v).mp hsep hUw hUv
+  refine ⟨d, c⁻¹, inv_nonneg.mpr hc.le, fun j hj hEj ↦ ?_⟩
+  obtain ⟨-, -, hpole, hzj, hz1⟩ := otherPrime_phaseData p χ τ hτ χ' hlift hnorm v w u hu j hj hEj
+  have hne : 1 - sLocalUniformizerPhase χ' v *
+      ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-(s j)) ≠ 0 := by
+    rw [← hzj, sub_ne_zero]
+    exact fun h ↦ hz1 h.symm
+  have hbound := hb (s j) hpole hne
+  rw [← hzj] at hbound
+  have hpos : 0 < (1 + ‖s j‖) ^ d := by positivity
+  rw [div_le_iff₀ hpos] at hbound
+  calc (1 : ℝ) = c⁻¹ * c := (inv_mul_cancel₀ hc.ne').symm
+    _ ≤ c⁻¹ * (‖1 - z j‖ * (1 + ‖s j‖) ^ d) := by gcongr
+    _ = c⁻¹ * (1 + ‖s j‖) ^ d * ‖1 - z j‖ := by ring
+
+/-- The common-shift condition of #7336 at one primary pole of `w`, in terms of the phases:
+clearing both exponentials after the shift `σ` is the same as making both shifted phases
+`N`-th roots of unity. -/
+private theorem crossPrimeLink_commonShift_iff {qw qv : ℕ} (hqw : 0 < qw) (hqv : 0 < qv)
+    {β γ s z : ℂ} (hpole : β * (qw : ℂ) ^ (-s) = 1) (hz : z = γ * (qv : ℂ) ^ (-s))
+    (σ : ℂ) (N : ℕ) :
+    (Complex.exp (N * (-(Real.log qw : ℂ) * (s - σ))) = 1 ∧
+      z ^ N = Complex.exp (N * (-(Real.log qv : ℂ) * (s - σ)))) ↔
+    ((β * (qw : ℂ) ^ (-σ)) ^ N = 1 ∧ (γ * (qv : ℂ) ^ (-σ)) ^ N = 1) := by
+  rw [natCast_cpow_neg_eq_exp hqw] at hpole ⊢
+  rw [natCast_cpow_neg_eq_exp hqv] at hz ⊢
+  set Lw : ℂ := (Real.log qw : ℂ)
+  set Lv : ℂ := (Real.log qv : ℂ)
+  have hβ : β = Complex.exp (Lw * s) := by
+    rw [eq_inv_of_mul_eq_one_left hpole, ← Complex.exp_neg, neg_mul, neg_neg]
+  have h₁ : (β * Complex.exp (-Lw * σ)) ^ N =
+      (Complex.exp (N * (-Lw * (s - σ))))⁻¹ := by
+    rw [hβ, ← Complex.exp_add, ← Complex.exp_nat_mul, ← Complex.exp_neg]
+    congr 1
+    ring
+  have h₂ : (γ * Complex.exp (-Lv * σ)) ^ N =
+      z ^ N * (Complex.exp (N * (-Lv * (s - σ))))⁻¹ := by
+    rw [hz, mul_pow, mul_pow, ← Complex.exp_nat_mul, ← Complex.exp_nat_mul, mul_assoc,
+      ← Complex.exp_neg, ← Complex.exp_add]
+    congr 2
+    ring
+  rw [h₁, h₂, inv_eq_one, mul_inv_eq_one₀ (Complex.exp_ne_zero _)]
+
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336).
+The common-shift hypothesis of the open statement of #7336, on its index set `A`, holds exactly
+when the phases of the τ-normalized lift `χ'` at `w` and `v` become roots of unity after one common
+shift `q^{it}` (as soon as `A` is not empty). So the hypothesis "no common shift" of #7336 excludes
+exactly the pairs `(w, v)` to which Baker's theorem for two logarithms applies
+(`twoExponentialSeparation_of_shifted`, `twoExponentialSeparation_of_pow_eq_one`), and the
+pair-wise form of `SLocalRootOfUnityPhases` makes the statement vacuous
+(`…_shift_minima_of_rootOfUnityPair`).
+Reconstruction: At one index of `A` the pole relation and `z = χ'_v(π_v) q_v^{-s}`
+(`otherPrime_phaseData`) turn the two conditions into `(χ'_w(π_w) q_w^{-σ})^N = 1` and
+`(χ'_v(π_v) q_v^{-σ})^N = 1`; taking norms forces `Re σ = 0`. -/
+theorem otherPrime_commonShift_iff (p : Vℚ) (χ : PontryaginDual J₁(T))
+    (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T)))
+    (χ' : PontryaginDual J(T)) (hlift : ∀ x : J₁(T), χ' x.val = χ x)
+    (hnorm : ∀ t, χ' (τ t) = 1) (v w : T)
+    (u : (v.val.adicCompletion F)ˣ) (hu : ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹) :
+    let s (j : Iₚ(p, χ)) := (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    let z (j : Iₚ(p, χ)) := sLocalFiniteRestriction v j.val.1 u
+    let E (j : Iₚ(p, χ)) := finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+    let A := {j : Iₚ(p, χ) | j.val.2 ≠ 0 ∧ w ∈ sLocalFinitePolePlaces j.val.1 ∧ 1 < ‖E j‖}
+    A.Nonempty →
+    ((∃ σ : ℂ, ∃ N : ℕ, 0 < N ∧ ∀ j ∈ A,
+      Complex.exp (N * (-(Real.log w.val.asIdeal.absNorm : ℂ) * (s j - σ))) = 1 ∧
+      z j ^ N = Complex.exp (N * (-(Real.log v.val.asIdeal.absNorm : ℂ) * (s j - σ)))) ↔
+    ∃ t : ℝ, ∃ N : ℕ, 0 < N ∧
+      (sLocalUniformizerPhase χ' w *
+        ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((t : ℂ) * Complex.I)) ^ N = 1 ∧
+      (sLocalUniformizerPhase χ' v *
+        ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((t : ℂ) * Complex.I)) ^ N = 1) := by
+  intro s z E A hA
+  have hqw : 0 < w.val.asIdeal.absNorm := by
+    have := HeightOneSpectrum.one_lt_absNorm w.val
+    omega
+  have hqv : 0 < v.val.asIdeal.absNorm := by
+    have := HeightOneSpectrum.one_lt_absNorm v.val
+    omega
+  have hdata (j : Iₚ(p, χ)) (hj : j ∈ A) := otherPrime_phaseData p χ τ hτ χ' hlift hnorm v w u hu
+    j hj.2.1 hj.2.2
+  constructor
+  · rintro ⟨σ, N, hN, h⟩
+    obtain ⟨j₀, hj₀⟩ := hA
+    obtain ⟨-, -, hpole, hzj, -⟩ := hdata j₀ hj₀
+    obtain ⟨hw, hv⟩ := (crossPrimeLink_commonShift_iff hqw hqv hpole hzj σ N).mp (h j₀ hj₀)
+    -- the norm forces `Re σ = 0`
+    have hre : σ.re = 0 := by
+      have hn := congrArg norm hw
+      rw [norm_pow, norm_one, pow_eq_one_iff_of_nonneg (norm_nonneg _) hN.ne', norm_mul,
+        norm_sLocalUniformizerPhase, one_mul, Complex.norm_natCast_cpow_of_pos hqw,
+        Complex.neg_re] at hn
+      have hq1 : (1 : ℝ) < w.val.asIdeal.absNorm := by
+        exact_mod_cast HeightOneSpectrum.one_lt_absNorm w.val
+      rw [Real.rpow_def_of_pos (by linarith), Real.exp_eq_one_iff, mul_eq_zero] at hn
+      rcases hn with hn | hn
+      · exact absurd hn (Real.log_pos hq1).ne'
+      · linarith
+    have hσ : -σ = ((-σ.im : ℝ) : ℂ) * Complex.I := by
+      apply Complex.ext <;> simp [hre]
+    exact ⟨-σ.im, N, hN, hσ ▸ hw, hσ ▸ hv⟩
+  · rintro ⟨t, N, hN, hw, hv⟩
+    refine ⟨-((t : ℂ) * Complex.I), N, hN, fun j hj ↦ ?_⟩
+    obtain ⟨-, -, hpole, hzj, -⟩ := hdata j hj
+    rw [crossPrimeLink_commonShift_iff hqw hqv hpole hzj, neg_neg]
+    exact ⟨hw, hv⟩
+
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336), and
+Theorem 7.1.2.3, pp. 317–323 (#7279).
+Cross-prime separation of the τ-normalized lift `χ'` bounds `|1 - z j|⁻¹` polynomially in the
+height at every primary index `j` at which `w` has a pole and the Euler value at `v` exceeds one,
+repeated pole or not. The index set `A` of
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima` adds
+`j.val.2 ≠ 0`, and its record set is a subset of `A`, so its conclusion follows with the same
+`d, C`.
+Reconstruction: The paper states neither bound. Only the pair `(w, v)` of the separation is used
+(`otherPrime_bound_of_pairSeparation`). -/
+theorem otherPrime_bound_of_separation (p : Vℚ) (χ : PontryaginDual J₁(T))
+    (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T)))
+    (χ' : PontryaginDual J(T)) (hlift : ∀ x : J₁(T), χ' x.val = χ x)
+    (hnorm : ∀ t, χ' (τ t) = 1) (hsep : SLocalCrossPrimeSeparation χ')
+    (v w : T) (hv : v.val ∉ sLocalPrimaryPlaces T p) (hw : w.val ∈ sLocalPrimaryPlaces T p)
+    (u : (v.val.adicCompletion F)ˣ) (hu : ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹) :
+    let s (j : Iₚ(p, χ)) := (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    let z (j : Iₚ(p, χ)) := sLocalFiniteRestriction v j.val.1 u
+    let E (j : Iₚ(p, χ)) := finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), w ∈ sLocalFinitePolePlaces j.val.1 → 1 < ‖E j‖ →
+      1 ≤ C * (1 + ‖s j‖) ^ d * ‖1 - z j‖ := by
+  have hvw : w.val.under (𝓞 ℚ) ≠ v.val.under (𝓞 ℚ) := by
+    intro h
+    apply hv
+    rw [mem_sLocalPrimaryPlaces] at hw ⊢
+    exact ⟨v.property, h ▸ hw.2⟩
+  exact otherPrime_bound_of_pairSeparation p χ τ hτ χ' hlift hnorm v w
+    ((sLocalCrossPrimeSeparation_iff_forall_pairSeparation χ').mp hsep w v hvw) u hu
+
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336), and
+Theorem 7.1.2.3, pp. 317–323 (ERRATA I210, #7279).
+The bound of `otherPrime_bound_of_separation` from the open input `SLocalCrossPrimeOpenInput`, for
+a character whose τ-normalized lift has algebraic phases after one common shift. This covers the
+`ℚ(ζ₈)` instance over 3 and 5 on #7336 and the instance of `GaussianCrossPrimeBound`, but not lifts
+with transcendental phases such as the `ℚ(ζ₈)` instance over 3 and 17.
+Reconstruction: `sLocalCrossPrimeSeparation_of_openInput` and `otherPrime_bound_of_separation`. -/
+theorem otherPrime_bound_of_openInput (hin : SLocalCrossPrimeOpenInput)
+    (p : Vℚ) (χ : PontryaginDual J₁(T)) (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T)))
+    (χ' : PontryaginDual J(T)) (hlift : ∀ x : J₁(T), χ' x.val = χ x)
+    (hnorm : ∀ t, χ' (τ t) = 1) (halg : SLocalAlgebraicPhases χ')
+    (v w : T) (hv : v.val ∉ sLocalPrimaryPlaces T p) (hw : w.val ∈ sLocalPrimaryPlaces T p)
+    (u : (v.val.adicCompletion F)ˣ) (hu : ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹) :
+    let s (j : Iₚ(p, χ)) := (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    let z (j : Iₚ(p, χ)) := sLocalFiniteRestriction v j.val.1 u
+    let E (j : Iₚ(p, χ)) := finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), w ∈ sLocalFinitePolePlaces j.val.1 → 1 < ‖E j‖ →
+      1 ≤ C * (1 + ‖s j‖) ^ d * ‖1 - z j‖ :=
+  otherPrime_bound_of_separation p χ τ hτ χ' hlift hnorm
+    (sLocalCrossPrimeSeparation_of_openInput hin χ' halg) v w hv hw u hu
+
+end Lift
+
+open Function IsDedekindDomain in
+open Classical in
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336), and
+Theorem 7.1.2.3, pp. 317–323 (ERRATA I210, #7279).
+The open statement of #7336,
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima` (private in
+`Sec3b.lean`), restated word for word, follows from cross-prime separation
+`SLocalCrossPrimeSeparation` for every number field in the universe of `F`, every `S` and every
+unitary character. By `sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff_separation`
+the same separation is equivalent to the open half of #7279, the separately summed expansion of
+Theorem 7.1.2.3. Nothing in Lean uses either open statement: the expansion of #7279 is used only in
+`Sec1a_Isolated.lean`, and the statement of #7336 only through the chain in `Sec3b.lean` that ends
+in `sLocalPWOrbital_bases`, which nothing uses. So this implication lets one recorded gap,
+separation for every character, stand for both rows.
+Of the hypotheses only `hST`, `hu`, `χ`, `τ`, `_hτ`, `v`, `w`, `_hv`, `_hw`, `u`, `_hu` and the
+definition of `R` are used: separation of the τ-normalized lift (`exists_normalizedLift`) bounds
+the Euler factor at every primary pole of `w` (`otherPrime_bound_of_separation`).
+Reconstruction: The paper states neither open statement; both are the project's formulations, and
+so is this implication. -/
+theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima_of_separation
+    (hsep : ∀ (K : Type u) [Field K] [NumberField K] (S' : Finset (HeightOneSpectrum (𝓞 K)))
+      (ψ : PontryaginDual (SIdeleQuotient K S')), SLocalCrossPrimeSeparation ψ)
+    {F : Type u} [Field F] [NumberField F] {S T : Finset (HeightOneSpectrum (𝓞 F))}
+    {S₀ : Finset (HeightOneSpectrum (𝓞 F))} (hST : S ⊆ T) (_hT : T = S ∪ S₀)
+    (_hdis : Disjoint S S₀) (_hsat : IsSaturatedPlaceSet (F := F) S₀)
+    (_hPic : Subsingleton (CommRing.Pic (((S : Set (HeightOneSpectrum (𝓞 F)))).integer F)))
+    (p : HeightOneSpectrum (𝓞 ℚ)) (_hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
+    (ω : PontryaginDual (ideleClassNorm F).ker) (hu : NormOneCharacterUnramifiedOutside ω S)
+    (χ : PontryaginDual (sIdeleQuotientNorm F T).ker)
+    (_hχ : χ = sLocalNormOneCharacter (F := F) T ω
+      (NormOneCharacterUnramifiedOutside.mono (F := F) hu hST))
+    (_hinf : ¬ IsOfFinOrder ω)
+    (τ : ℝ≥0ˣ →ₜ* SIdeleQuotient F T) (_hτ : RightInverse τ (sIdeleQuotientNorm F T)) (v w : T)
+    (_hv : v.val ∉ sLocalPrimaryPlaces T p) (_hw : w.val ∈ sLocalPrimaryPlaces T p)
+    (u : (v.val.adicCompletion F)ˣ) (_hu : ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹)
+    (_hind : ¬ ∃ k l : ℕ, 0 < k ∧ 0 < l ∧
+      v.val.asIdeal.absNorm ^ k = w.val.asIdeal.absNorm ^ l) :
+    let s (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    let z (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      sLocalFiniteRestriction v j.val.1 u
+    let E (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+    let A := {j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ |
+      j.val.2 ≠ 0 ∧ w ∈ sLocalFinitePolePlaces j.val.1 ∧ 1 < ‖E j‖}
+    let H (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      2 + ‖s j‖
+    let R := {j ∈ A | ∀ k ∈ A, k.val.1 ≠ j.val.1 → H k ≤ H j ^ 2 → ‖1 - z j‖ < ‖1 - z k‖}
+    1 < (sLocalPrimaryPlaces (F := F) T p).card → ((fun j ↦ j.val.1) '' A).Infinite →
+    ¬ BddAbove ((fun j ↦ ‖E j‖) '' A) →
+    (¬ ∃ σ : ℂ, ∃ N : ℕ, 0 < N ∧ ∀ j ∈ A,
+      Complex.exp (N * (-(Real.log w.val.asIdeal.absNorm : ℂ) * (s j - σ))) = 1 ∧
+      z j ^ N = Complex.exp (N * (-(Real.log v.val.asIdeal.absNorm : ℂ) * (s j - σ)))) →
+    (∀ j ∈ R, ∀ k ∈ R, j.val.1 ≠ k.val.1 → H j ≤ H k → H j ^ 2 < H k ∧ ‖1 - z k‖ < ‖1 - z j‖) →
+    ((fun j ↦ j.val.1) '' R).Infinite → ¬ BddAbove ((fun j ↦ ‖1 - z j‖⁻¹) '' R) →
+    2 < Module.finrank ℚ F →
+    (¬ ∀ x : (sIdeleQuotientNorm F T).ker, χ x = 1 →
+      ∃ n : ℕ, 0 < n ∧ ∃ t : (SAdeleRing F T)ˣ, (∀ σ : InfinitePlace F, t.val.1 σ = 1) ∧
+        (∀ i : T, ‖t.val.2 i‖ = 1) ∧ x.val ^ n = QuotientGroup.mk t) →
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j ∈ R, 1 ≤ C * (1 + ‖s j‖) ^ d * ‖1 - z j‖ := by
+  intro s z E A H R _ _ _ _ _ _ _ _ _
+  obtain ⟨χ', hlift, hnorm⟩ := exists_normalizedLift χ τ _hτ
+  obtain ⟨d, C, hC, hb⟩ :=
+    otherPrime_bound_of_separation p χ τ _hτ χ' hlift hnorm (hsep F T χ') v w _hv _hw u _hu
+  exact ⟨d, C, hC, fun j hj ↦ hb j hj.1.2.1 hj.1.2.2⟩
+
+section PairStatements
+
+open Function IsDedekindDomain
+
+open Classical in
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336).
+The pointwise link: the conclusion of the open statement of #7336,
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima` (private in
+`Sec3b.lean`), for the character `χ` and the places `v`, `w`, under all its hypotheses, holds as
+soon as the τ-normalized lift `χ'` of `χ` (`exists_normalizedLift`, unique by
+`normalizedLift_unique`) separates the single ordered pair `(w, v)`: poles contributed by `w`
+against the local factor of `v` (`SLocalPairSeparation χ' w v`). Separation of the other pairs,
+and of other fields or characters, is not used.
+Of the hypotheses only `χ`, `τ`, `_hτ`, `v`, `w`, `u`, `_hu` and the definition of `R` are used.
+Reconstruction: `otherPrime_bound_of_pairSeparation`, restricted to the record set `R ⊆ A`. The
+statement of #7336 is the project's formulation; so is this link. -/
+theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima_of_pairSeparation
+    {F : Type*} [Field F] [NumberField F] {S T : Finset (HeightOneSpectrum (𝓞 F))}
+    {S₀ : Finset (HeightOneSpectrum (𝓞 F))} (hST : S ⊆ T) (_hT : T = S ∪ S₀)
+    (_hdis : Disjoint S S₀) (_hsat : IsSaturatedPlaceSet (F := F) S₀)
+    (_hPic : Subsingleton (CommRing.Pic (((S : Set (HeightOneSpectrum (𝓞 F)))).integer F)))
+    (p : HeightOneSpectrum (𝓞 ℚ)) (_hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
+    (ω : PontryaginDual (ideleClassNorm F).ker) (hu : NormOneCharacterUnramifiedOutside ω S)
+    (χ : PontryaginDual (sIdeleQuotientNorm F T).ker)
+    (_hχ : χ = sLocalNormOneCharacter (F := F) T ω
+      (NormOneCharacterUnramifiedOutside.mono (F := F) hu hST))
+    (_hinf : ¬ IsOfFinOrder ω)
+    (τ : ℝ≥0ˣ →ₜ* SIdeleQuotient F T) (_hτ : RightInverse τ (sIdeleQuotientNorm F T)) (v w : T)
+    (_hv : v.val ∉ sLocalPrimaryPlaces T p) (_hw : w.val ∈ sLocalPrimaryPlaces T p)
+    (u : (v.val.adicCompletion F)ˣ) (_hu : ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹)
+    (_hind : ¬ ∃ k l : ℕ, 0 < k ∧ 0 < l ∧
+      v.val.asIdeal.absNorm ^ k = w.val.asIdeal.absNorm ^ l)
+    (χ' : PontryaginDual (SIdeleQuotient F T)) (hlift : ∀ x, χ' x.val = χ x)
+    (hnorm : ∀ t, χ' (τ t) = 1) (hsep : SLocalPairSeparation χ' w v) :
+    let s (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    let z (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      sLocalFiniteRestriction v j.val.1 u
+    let E (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+    let A := {j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ |
+      j.val.2 ≠ 0 ∧ w ∈ sLocalFinitePolePlaces j.val.1 ∧ 1 < ‖E j‖}
+    let H (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      2 + ‖s j‖
+    let R := {j ∈ A | ∀ k ∈ A, k.val.1 ≠ j.val.1 → H k ≤ H j ^ 2 → ‖1 - z j‖ < ‖1 - z k‖}
+    1 < (sLocalPrimaryPlaces (F := F) T p).card → ((fun j ↦ j.val.1) '' A).Infinite →
+    ¬ BddAbove ((fun j ↦ ‖E j‖) '' A) →
+    (¬ ∃ σ : ℂ, ∃ N : ℕ, 0 < N ∧ ∀ j ∈ A,
+      Complex.exp (N * (-(Real.log w.val.asIdeal.absNorm : ℂ) * (s j - σ))) = 1 ∧
+      z j ^ N = Complex.exp (N * (-(Real.log v.val.asIdeal.absNorm : ℂ) * (s j - σ)))) →
+    (∀ j ∈ R, ∀ k ∈ R, j.val.1 ≠ k.val.1 → H j ≤ H k → H j ^ 2 < H k ∧ ‖1 - z k‖ < ‖1 - z j‖) →
+    ((fun j ↦ j.val.1) '' R).Infinite → ¬ BddAbove ((fun j ↦ ‖1 - z j‖⁻¹) '' R) →
+    2 < Module.finrank ℚ F →
+    (¬ ∀ x : (sIdeleQuotientNorm F T).ker, χ x = 1 →
+      ∃ n : ℕ, 0 < n ∧ ∃ t : (SAdeleRing F T)ˣ, (∀ σ : InfinitePlace F, t.val.1 σ = 1) ∧
+        (∀ i : T, ‖t.val.2 i‖ = 1) ∧ x.val ^ n = QuotientGroup.mk t) →
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j ∈ R, 1 ≤ C * (1 + ‖s j‖) ^ d * ‖1 - z j‖ := by
+  intro s z E A H R _ _ _ _ _ _ _ _ _
+  obtain ⟨d, C, hC, hb⟩ :=
+    otherPrime_bound_of_pairSeparation p χ τ _hτ χ' hlift hnorm v w hsep u _hu
+  exact ⟨d, C, hC, fun j hj ↦ hb j hj.1.2.1 hj.1.2.2⟩
+
+open Classical in
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336).
+The open statement of #7336 holds vacuously for `χ`, `v`, `w` when the phases of the τ-normalized
+lift `χ'` at `w` and `v` become roots of unity after one common shift `q^{it}`: by
+`otherPrime_commonShift_iff` this contradicts its hypothesis that no common shift clears the
+phases on the (infinite) index set `A`. This is the pair-wise form of `SLocalRootOfUnityPhases`,
+the case Baker's theorem covers; it holds for instance for characters whose norm-one part has
+finite order, which #7336 excludes separately.
+Reconstruction: `otherPrime_commonShift_iff`. -/
+theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima_of_rootOfUnityPair
+    {F : Type*} [Field F] [NumberField F] {S T : Finset (HeightOneSpectrum (𝓞 F))}
+    {S₀ : Finset (HeightOneSpectrum (𝓞 F))} (hST : S ⊆ T) (_hT : T = S ∪ S₀)
+    (_hdis : Disjoint S S₀) (_hsat : IsSaturatedPlaceSet (F := F) S₀)
+    (_hPic : Subsingleton (CommRing.Pic (((S : Set (HeightOneSpectrum (𝓞 F)))).integer F)))
+    (p : HeightOneSpectrum (𝓞 ℚ)) (_hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
+    (ω : PontryaginDual (ideleClassNorm F).ker) (hu : NormOneCharacterUnramifiedOutside ω S)
+    (χ : PontryaginDual (sIdeleQuotientNorm F T).ker)
+    (_hχ : χ = sLocalNormOneCharacter (F := F) T ω
+      (NormOneCharacterUnramifiedOutside.mono (F := F) hu hST))
+    (_hinf : ¬ IsOfFinOrder ω)
+    (τ : ℝ≥0ˣ →ₜ* SIdeleQuotient F T) (_hτ : RightInverse τ (sIdeleQuotientNorm F T)) (v w : T)
+    (_hv : v.val ∉ sLocalPrimaryPlaces T p) (_hw : w.val ∈ sLocalPrimaryPlaces T p)
+    (u : (v.val.adicCompletion F)ˣ) (_hu : ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹)
+    (_hind : ¬ ∃ k l : ℕ, 0 < k ∧ 0 < l ∧
+      v.val.asIdeal.absNorm ^ k = w.val.asIdeal.absNorm ^ l)
+    (χ' : PontryaginDual (SIdeleQuotient F T)) (hlift : ∀ x, χ' x.val = χ x)
+    (hnorm : ∀ t, χ' (τ t) = 1)
+    (hroot : ∃ t : ℝ, ∃ N : ℕ, 0 < N ∧
+      (sLocalUniformizerPhase χ' w *
+        ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((t : ℂ) * Complex.I)) ^ N = 1 ∧
+      (sLocalUniformizerPhase χ' v *
+        ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((t : ℂ) * Complex.I)) ^ N = 1) :
+    let s (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    let z (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      sLocalFiniteRestriction v j.val.1 u
+    let E (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+    let A := {j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ |
+      j.val.2 ≠ 0 ∧ w ∈ sLocalFinitePolePlaces j.val.1 ∧ 1 < ‖E j‖}
+    let H (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      2 + ‖s j‖
+    let R := {j ∈ A | ∀ k ∈ A, k.val.1 ≠ j.val.1 → H k ≤ H j ^ 2 → ‖1 - z j‖ < ‖1 - z k‖}
+    1 < (sLocalPrimaryPlaces (F := F) T p).card → ((fun j ↦ j.val.1) '' A).Infinite →
+    ¬ BddAbove ((fun j ↦ ‖E j‖) '' A) →
+    (¬ ∃ σ : ℂ, ∃ N : ℕ, 0 < N ∧ ∀ j ∈ A,
+      Complex.exp (N * (-(Real.log w.val.asIdeal.absNorm : ℂ) * (s j - σ))) = 1 ∧
+      z j ^ N = Complex.exp (N * (-(Real.log v.val.asIdeal.absNorm : ℂ) * (s j - σ)))) →
+    (∀ j ∈ R, ∀ k ∈ R, j.val.1 ≠ k.val.1 → H j ≤ H k → H j ^ 2 < H k ∧ ‖1 - z k‖ < ‖1 - z j‖) →
+    ((fun j ↦ j.val.1) '' R).Infinite → ¬ BddAbove ((fun j ↦ ‖1 - z j‖⁻¹) '' R) →
+    2 < Module.finrank ℚ F →
+    (¬ ∀ x : (sIdeleQuotientNorm F T).ker, χ x = 1 →
+      ∃ n : ℕ, 0 < n ∧ ∃ t : (SAdeleRing F T)ˣ, (∀ σ : InfinitePlace F, t.val.1 σ = 1) ∧
+        (∀ i : T, ‖t.val.2 i‖ = 1) ∧ x.val ^ n = QuotientGroup.mk t) →
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j ∈ R, 1 ≤ C * (1 + ‖s j‖) ^ d * ‖1 - z j‖ := by
+  intro s z E A H R _ hA _ hshift _ _ _ _ _
+  obtain ⟨_, j, hj, rfl⟩ := hA.nonempty
+  exact absurd ((otherPrime_commonShift_iff p χ τ _hτ χ' hlift hnorm v w u _hu ⟨j, hj⟩).mpr hroot)
+    hshift
+
+open Classical in
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336), and
+Theorem 7.1.2.3, pp. 317–323 (ERRATA I210, #7279).
+The open statement of #7336 holds vacuously for `χ`, `v`, `w` when some index of `A` is a pole of
+every place of `T` over `p` (`hfull`) and `v` is the only place of `F` over its rational prime
+(`huniq`). The first condition always holds when `p` has exactly two places in `F`: `S₀` is
+saturated, so `T` contains the whole fibre over `p`, and an index with `j.val.2 ≠ 0` is a repeated
+pole, of every place over `p`. Under both conditions the phases of the τ-normalized lift `χ'` at
+`w` and `v` are roots of unity after one common shift, which the hypothesis of #7336 that no
+common shift clears the phases excludes.
+Reconstruction: The fibre relation `exists_fiberRelation` at the prime of `v` and at `p`. The prime
+of `v` has the single place `v`, so its shifted phase `χ'_v(π_v) q_v^{iθ}` is a root of unity. At
+the full pole `j` every `t ∣ p` has `χ'_t(π_t) q_t^{-s} = 1` (`otherPrime_phaseData`), so its shifted
+phase is `q_t^σ` with `σ = s + iθ`; with `∏_{t ∣ p} q_t^{e_t} = p^{[F:ℚ]}`
+(`prod_absNorm_pow_ramificationIdx_eq_pow_finrank`) the relation makes `p^{σ[F:ℚ]}` a root of unity,
+and `q_w` is a power of `p`, so the shifted phase at `w` is one too. Then
+`…_shift_minima_of_rootOfUnityPair`. Frozen as F2 in the scope of #7336. -/
+theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima_of_fullFiber_of_uniqueAbove
+    {F : Type u} [Field F] [NumberField F] {S T : Finset (HeightOneSpectrum (𝓞 F))}
+    {S₀ : Finset (HeightOneSpectrum (𝓞 F))} (hST : S ⊆ T) (_hT : T = S ∪ S₀)
+    (_hdis : Disjoint S S₀) (_hsat : IsSaturatedPlaceSet (F := F) S₀)
+    (_hPic : Subsingleton (CommRing.Pic (((S : Set (HeightOneSpectrum (𝓞 F)))).integer F)))
+    (p : HeightOneSpectrum (𝓞 ℚ)) (_hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
+    (ω : PontryaginDual (ideleClassNorm F).ker) (hu : NormOneCharacterUnramifiedOutside ω S)
+    (χ : PontryaginDual (sIdeleQuotientNorm F T).ker)
+    (_hχ : χ = sLocalNormOneCharacter (F := F) T ω
+      (NormOneCharacterUnramifiedOutside.mono (F := F) hu hST))
+    (_hinf : ¬ IsOfFinOrder ω)
+    (τ : ℝ≥0ˣ →ₜ* SIdeleQuotient F T) (_hτ : RightInverse τ (sIdeleQuotientNorm F T)) (v w : T)
+    (_hv : v.val ∉ sLocalPrimaryPlaces T p) (_hw : w.val ∈ sLocalPrimaryPlaces T p)
+    (u : (v.val.adicCompletion F)ˣ) (_hu : ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹)
+    (_hind : ¬ ∃ k l : ℕ, 0 < k ∧ 0 < l ∧
+      v.val.asIdeal.absNorm ^ k = w.val.asIdeal.absNorm ^ l)
+    (χ' : PontryaginDual (SIdeleQuotient F T)) (hlift : ∀ x, χ' x.val = χ x)
+    (hnorm : ∀ t, χ' (τ t) = 1)
+    (hfull : ∃ j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ,
+      j.val.2 ≠ 0 ∧ w ∈ sLocalFinitePolePlaces j.val.1 ∧
+      1 < ‖finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)‖ ∧
+      ∀ t : T, t.val ∈ sLocalPrimaryPlaces T p → t ∈ sLocalFinitePolePlaces j.val.1)
+    (huniq : ∀ t : HeightOneSpectrum (𝓞 F), t.under (𝓞 ℚ) = v.val.under (𝓞 ℚ) → t = v.val) :
+    let s (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    let z (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      sLocalFiniteRestriction v j.val.1 u
+    let E (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+    let A := {j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ |
+      j.val.2 ≠ 0 ∧ w ∈ sLocalFinitePolePlaces j.val.1 ∧ 1 < ‖E j‖}
+    let H (j : SLocalOrbitalIndex (F := F) (S := T) (sLocalPrimaryPlaces (F := F) T p) χ) :=
+      2 + ‖s j‖
+    let R := {j ∈ A | ∀ k ∈ A, k.val.1 ≠ j.val.1 → H k ≤ H j ^ 2 → ‖1 - z j‖ < ‖1 - z k‖}
+    1 < (sLocalPrimaryPlaces (F := F) T p).card → ((fun j ↦ j.val.1) '' A).Infinite →
+    ¬ BddAbove ((fun j ↦ ‖E j‖) '' A) →
+    (¬ ∃ σ : ℂ, ∃ N : ℕ, 0 < N ∧ ∀ j ∈ A,
+      Complex.exp (N * (-(Real.log w.val.asIdeal.absNorm : ℂ) * (s j - σ))) = 1 ∧
+      z j ^ N = Complex.exp (N * (-(Real.log v.val.asIdeal.absNorm : ℂ) * (s j - σ)))) →
+    (∀ j ∈ R, ∀ k ∈ R, j.val.1 ≠ k.val.1 → H j ≤ H k → H j ^ 2 < H k ∧ ‖1 - z k‖ < ‖1 - z j‖) →
+    ((fun j ↦ j.val.1) '' R).Infinite → ¬ BddAbove ((fun j ↦ ‖1 - z j‖⁻¹) '' R) →
+    2 < Module.finrank ℚ F →
+    (¬ ∀ x : (sIdeleQuotientNorm F T).ker, χ x = 1 →
+      ∃ n : ℕ, 0 < n ∧ ∃ t : (SAdeleRing F T)ˣ, (∀ σ : InfinitePlace F, t.val.1 σ = 1) ∧
+        (∀ i : T, ‖t.val.2 i‖ = 1) ∧ x.val ^ n = QuotientGroup.mk t) →
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j ∈ R, 1 ≤ C * (1 + ‖s j‖) ^ d * ‖1 - z j‖ := by
+  have hroot : ∃ t : ℝ, ∃ N : ℕ, 0 < N ∧
+      (sLocalUniformizerPhase χ' w *
+        ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((t : ℂ) * Complex.I)) ^ N = 1 ∧
+      (sLocalUniformizerPhase χ' v *
+        ((v.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((t : ℂ) * Complex.I)) ^ N = 1 := by
+    obtain ⟨θ, hθ⟩ := exists_fiberRelation χ'
+    obtain ⟨j, -, -, hjE, hjfull⟩ := hfull
+    have hpw : w.val.under (𝓞 ℚ) = p := ((mem_sLocalPrimaryPlaces p w.val).mp _hw).2
+    have hq (t : T) : 0 < t.val.asIdeal.absNorm := by
+      have := HeightOneSpectrum.one_lt_absNorm t.val
+      omega
+    -- the place `v` is the whole fibre over its prime: its shifted phase is a root of unity
+    obtain ⟨Nv, hNv, hv⟩ := hθ (v.val.under (𝓞 ℚ)) fun t ht ↦ huniq t ht ▸ v.property
+    rw [Finset.prod_filter, Finset.prod_eq_single v
+      (fun t _ htv ↦ ite_eq_right fun ht ↦ htv (Subtype.ext (huniq t.val ht)))
+      (fun h ↦ absurd (Finset.mem_univ v) h), ite_eq_left rfl, ← pow_mul] at hv
+    have := v.val.isPrime
+    have hev : 0 < Ideal.ramificationIdx v.val.asIdeal (𝓞 ℚ) :=
+      Ideal.ramificationIdx_pos (𝓞 ℚ) v.val.asIdeal
+    -- the fibre over `p` lies in `T`, and at the full pole every shifted phase is `q_t ^ σ`
+    have hfib (t : HeightOneSpectrum (𝓞 F)) (ht : t.under (𝓞 ℚ) = p) : t ∈ T := by
+      rw [_hT]
+      exact Finset.mem_union_right _ (_hsat (_hp₀ _hw) (ht.trans hpw.symm))
+    set σ : ℂ := (existsUnique_complexPower (j.val.1.comp τ)).exists.choose + (θ : ℂ) * Complex.I
+      with hσ
+    have hγ (t : T) (ht : t.val.under (𝓞 ℚ) = p) :
+        sLocalUniformizerPhase χ' t * ((t.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((θ : ℂ) * Complex.I) =
+          Complex.exp ((Real.log t.val.asIdeal.absNorm : ℂ) * σ) := by
+      obtain ⟨-, -, hpole, -, -⟩ := otherPrime_phaseData p χ τ _hτ χ' hlift hnorm v t u _hu j
+        (hjfull t ((mem_sLocalPrimaryPlaces p t.val).mpr ⟨t.property, ht⟩)) hjE
+      rw [natCast_cpow_neg_eq_exp (hq t)] at hpole
+      rw [eq_inv_of_mul_eq_one_left hpole, ← Complex.exp_neg,
+        Complex.cpow_def_of_ne_zero (Nat.cast_ne_zero.mpr (hq t).ne'), ← Complex.natCast_log,
+        ← Complex.exp_add, hσ]
+      congr 1
+      ring
+    have hprodexp (Tp : Finset T) (hTp : ∀ t ∈ Tp, t.val.under (𝓞 ℚ) = p) :
+        ∏ t ∈ Tp, (sLocalUniformizerPhase χ' t *
+          ((t.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((θ : ℂ) * Complex.I)) ^
+            Ideal.ramificationIdx t.val.asIdeal (𝓞 ℚ) =
+          Complex.exp (σ * (Real.log ((∏ t ∈ Tp, t.val.asIdeal.absNorm ^
+            Ideal.ramificationIdx t.val.asIdeal (𝓞 ℚ) : ℕ) : ℝ) : ℂ)) := by
+      rw [Nat.cast_prod, Real.log_prod fun t _ ↦ Nat.cast_ne_zero.mpr (pow_ne_zero _ (hq t).ne'),
+        Complex.ofReal_sum, Finset.mul_sum, Complex.exp_sum]
+      refine Finset.prod_congr rfl fun t ht ↦ ?_
+      rw [hγ t (hTp t ht), ← Complex.exp_nat_mul, Nat.cast_pow, Real.log_pow]
+      congr 1
+      push_cast
+      ring
+    obtain ⟨Np, hNp, hp⟩ := hθ p hfib
+    have hnormp := prod_absNorm_pow_ramificationIdx_eq_pow_finrank (S := T) p hfib
+    rw [hprodexp _ fun t ht ↦ (Finset.mem_filter.mp ht).2, hnormp, Nat.cast_pow, Real.log_pow,
+      ← Complex.exp_nat_mul] at hp
+    -- `q_w` is a power of `p`
+    have := w.val.isPrime
+    have hew : 0 < Ideal.ramificationIdx w.val.asIdeal (𝓞 ℚ) :=
+      Ideal.ramificationIdx_pos (𝓞 ℚ) w.val.asIdeal
+    have hdvd : w.val.asIdeal.absNorm ∣
+        Rat.HeightOneSpectrum.natGenerator p ^ Module.finrank ℚ F := by
+      rw [← hnormp]
+      exact (dvd_pow_self _ hew.ne').trans
+        (Finset.dvd_prod_of_mem _ (Finset.mem_filter.mpr ⟨Finset.mem_univ w, hpw⟩))
+    obtain ⟨m, -, hm⟩ :=
+      (Nat.dvd_prime_pow (Rat.HeightOneSpectrum.prime_natGenerator p)).mp hdvd
+    have hw' : (sLocalUniformizerPhase χ' w *
+        ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ ((θ : ℂ) * Complex.I)) ^
+          (Module.finrank ℚ F * Np) = 1 := by
+      rw [hγ w hpw, hm, Nat.cast_pow, Real.log_pow, ← Complex.exp_nat_mul]
+      calc Complex.exp (((Module.finrank ℚ F * Np : ℕ) : ℂ) *
+            ((((m : ℝ) * Real.log (Rat.HeightOneSpectrum.natGenerator p) : ℝ) : ℂ) * σ))
+          = Complex.exp ((Np : ℂ) * (σ * ((((Module.finrank ℚ F : ℕ) : ℝ) *
+              Real.log (Rat.HeightOneSpectrum.natGenerator p) : ℝ) : ℂ))) ^ m := by
+            rw [← Complex.exp_nat_mul]
+            congr 1
+            push_cast
+            ring
+        _ = 1 := by rw [hp, one_pow]
+    refine ⟨θ, Module.finrank ℚ F * Np * (Ideal.ramificationIdx v.val.asIdeal (𝓞 ℚ) * Nv),
+      Nat.mul_pos (Nat.mul_pos Module.finrank_pos hNp) (Nat.mul_pos hev hNv), ?_, ?_⟩
+    · rw [pow_mul, hw', one_pow]
+    · rw [mul_comm (Module.finrank ℚ F * Np), pow_mul, hv, one_pow]
+  exact sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima_of_rootOfUnityPair
+    hST _hT _hdis _hsat _hPic p _hp₀ ω hu χ _hχ _hinf τ _hτ v w _hv _hw u _hu _hind χ' hlift hnorm
+    hroot
+
+end PairStatements
+
+
+end CrossPrimeLink
+
+/-! ## The offset-one Laurent ratio and the Euler sum
+
+At a primary index, the offset-one Laurent coefficient of `ρ_S` is the leading coefficient times
+`∑_v b_v log q_v`, with `b_v = 1 - E_v` for the Euler value `E_v` at the center (`0` where it is
+`0`), up to an error polynomially bounded in the height. So a polynomial bound on the Laurent
+ratio bounds the Euler sum polynomially.
+-/
+
+section PolarLaurentEuler
+
+open Function IsDedekindDomain
+
+variable {F : Type*} [Field F] [NumberField F] {T : Finset (HeightOneSpectrum (𝓞 F))}
+
+set_option quotPrecheck false
+
+local notation "Vℚ" => HeightOneSpectrum (𝓞 ℚ)
+local notation "J(" T ")" => SIdeleQuotient F T
+local notation "m(" T ")" => sIdeleQuotientNorm F T
+local notation "J₁(" T ")" => (m(T)).ker
+local notation "Iₚ(" p ", " ω ")" => SLocalOrbitalIndex (F := F) (S := T)
+  (sLocalPrimaryPlaces (F := F) T p) ω
+local notation "coeC" => (⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ)
+local notation "twist(" c ", " s ")" =>
+  quasiCharacterNormTwist (m(T)) (isProperMap_sIdeleQuotientNorm F T).continuous c s
+local notation "height(" j ", " τ ")" =>
+  (existsUnique_complexPower ((j).val.1.comp τ)).exists.choose
+local notation "coeff(" c ", " k ")" => complexResidue (fun z : ℂ ↦
+  sLocalRhoFactor (twist(c, z)) * z ^ ((sLocalRhoPoleOrder c : ℤ) - ((k : ℕ) : ℤ) - 1)) 0
+local notation "eulerB(" v ", " c ")" =>
+  (if finiteLocalEulerFactor (v).val (sLocalFiniteRestriction v c) = 0 then 0
+    else 1 - finiteLocalEulerFactor (v).val (sLocalFiniteRestriction v c))
+
+/-- At every primary index the leading Laurent coefficient of `ρ_S` is not zero, and the
+offset-one coefficient is the leading one times `∑_v b_v log q_v`, up to an error bounded by a
+polynomial in the τ-height times the leading coefficient. The germ `G` of
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_cleared` is `z^m ρ_S D` with `D` the product
+of the normalized Euler denominators, `D(0) = 1` and `D'(0) = -∑_v b_v log q_v`; so the
+offset-one coefficient of `z^m ρ_S = G / D` is `G'(0) + G(0) ∑_v b_v log q_v`, and Cauchy's
+estimate bounds `G'(0)` by the growth of `G / G(0)` on a fixed disk. -/
+private theorem rhoLaurent_offsetOne_eulerSum (p : Vℚ) (χ : PontryaginDual J₁(T))
+    (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T))) :
+    ∃ e : ℕ, ∃ K ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), coeff(j.val.1, 0) ≠ 0 ∧
+      ‖coeff(j.val.1, 1) - coeff(j.val.1, 0) *
+          ∑ v : T, eulerB(v, j.val.1) * (Real.log (v.val.asIdeal.absNorm : ℝ) : ℂ)‖ ≤
+        K * (1 + ‖height(j, τ)‖) ^ e * ‖coeff(j.val.1, 0)‖ := by
+  classical
+  obtain ⟨R, hR, e, A, hA, hcl⟩ :=
+    sLocalPWOrbital_bases_bounded_interpolation_laurent_cleared p χ τ hτ
+  refine ⟨e, A / R, by positivity, fun j ↦ ?_⟩
+  obtain ⟨G, hG, hGe, hGb⟩ := hcl j
+  let c := j.val.1
+  let m := sLocalRhoPoleOrder c
+  let b (v : T) : ℂ := eulerB(v, c)
+  let L (v : T) : ℂ := -(Real.log (v.val.asIdeal.absNorm : ℝ) : ℂ)
+  let D (z : ℂ) := ∏ v : T, (1 + b v * (Complex.exp (L v * z) - 1))
+  change G =ᶠ[𝓝[≠] (0 : ℂ)] fun z ↦ z ^ m * sLocalRhoFactor (twist(c, z)) * D z at hGe
+  have hD0 : D 0 = 1 := by simp [D]
+  have hD0' : D 0 ≠ 0 := by rw [hD0]; exact one_ne_zero
+  have hfac (v : T) : HasDerivAt (fun z ↦ 1 + b v * (Complex.exp (L v * z) - 1)) (b v * L v) 0 := by
+    have h := ((((hasDerivAt_id (0 : ℂ)).const_mul (L v)).cexp.sub_const 1).const_mul
+      (b v)).const_add 1
+    simpa using h
+  have hDd : HasDerivAt D (∑ v : T, b v * L v) 0 := by
+    have h := HasDerivAt.fun_finsetProd (u := Finset.univ) (fun v _ ↦ hfac v)
+    convert h using 1
+    refine Finset.sum_congr rfl fun v _ ↦ ?_
+    simp
+  have hG0 : AnalyticAt ℂ G 0 := hG 0 (Metric.mem_closedBall_self hR.le)
+  have hDan : AnalyticAt ℂ D 0 := Finset.univ.analyticAt_fun_prod (fun v _ ↦ by fun_prop)
+  have hH : AnalyticAt ℂ (fun z ↦ G z / D z) 0 := hG0.div hDan hD0'
+  have hcoeff (k : ℕ) : coeff(c, k) = iteratedDeriv k (fun z ↦ G z / D z) 0 / (k.factorial : ℂ) := by
+    refine (sLocalPrincipalPartCoeff_translate_congr
+      (h := fun z ↦ (G z / D z) / z ^ (k + 1)) ?_).trans
+      (sLocalPrincipalPartCoeff_lower_formula_cauchy hH k)
+    have hDne : ∀ᶠ z in 𝓝[≠] (0 : ℂ), D z ≠ 0 :=
+      (hDan.continuousAt.eventually_ne hD0').filter_mono nhdsWithin_le_nhds
+    filter_upwards [hGe, hDne, self_mem_nhdsWithin] with z hz hDz hne
+    have hz0 : z ≠ 0 := hne
+    rw [hz, show ((m : ℤ) - ((k : ℕ) : ℤ) - 1) = (m : ℤ) - ((k + 1 : ℕ) : ℤ) by push_cast; ring,
+      zpow_sub₀ hz0, zpow_natCast, zpow_natCast]
+    field_simp
+  have hlead : coeff(c, 0) ≠ 0 := by
+    simpa using (sLocalPWOrbital_bases_bounded_interpolation_leading p χ j 0).1
+  have ha0 : coeff(c, 0) = G 0 := by
+    rw [hcoeff 0]
+    simp [hD0]
+  have hG0ne : G 0 ≠ 0 := ha0 ▸ hlead
+  have hderH : HasDerivAt (fun z ↦ G z / D z)
+      ((deriv G 0 * D 0 - G 0 * ∑ v : T, b v * L v) / D 0 ^ 2) 0 :=
+    hG0.differentiableAt.hasDerivAt.div hDd hD0'
+  have ha1 : coeff(c, 1) = deriv G 0 - G 0 * ∑ v : T, b v * L v := by
+    rw [hcoeff 1, iteratedDeriv_one, hderH.deriv, hD0]
+    simp
+  have hdiff : DiffContOnCl ℂ (fun z ↦ G z / G 0) (Metric.ball 0 R) :=
+    (hG.differentiableOn.div_const _).diffContOnCl_ball Subset.rfl
+  have hcauchy := Complex.norm_deriv_le_of_forall_mem_sphere_norm_le hR hdiff
+    (fun z hz ↦ hGb z (Metric.sphere_subset_closedBall hz))
+  rw [deriv_div_const, norm_div, div_le_iff₀ (norm_pos_iff.mpr hG0ne)] at hcauchy
+  refine ⟨hlead, ?_⟩
+  have hsum : ∑ v : T, b v * L v =
+      -∑ v : T, eulerB(v, c) * (Real.log (v.val.asIdeal.absNorm : ℝ) : ℂ) := by
+    rw [← Finset.sum_neg_distrib]
+    exact Finset.sum_congr rfl fun v _ ↦ by simp only [b, L, mul_neg]
+  change ‖coeff(c, 1) - coeff(c, 0) *
+    ∑ v : T, eulerB(v, c) * (Real.log (v.val.asIdeal.absNorm : ℝ) : ℂ)‖ ≤ _
+  rw [ha1, ha0, hsum]
+  calc ‖deriv G 0 - G 0 * -∑ v : T, eulerB(v, c) * (Real.log (v.val.asIdeal.absNorm : ℝ) : ℂ) -
+        G 0 * ∑ v : T, eulerB(v, c) * (Real.log (v.val.asIdeal.absNorm : ℝ) : ℂ)‖ =
+        ‖deriv G 0‖ := by ring_nf
+    _ ≤ A * (1 + ‖height(j, τ)‖) ^ e / R * ‖G 0‖ := hcauchy
+    _ = A / R * (1 + ‖height(j, τ)‖) ^ e * ‖G 0‖ := by ring
+
+/-- A polynomial bound on the Laurent ratios at the primary indices, in the chart of every unitary
+character, bounds the Euler sum `∑_v b_v log q_v` of `rhoLaurent_offsetOne_eulerSum`
+polynomially in the τ-height at every primary index of offset one. The bound is used in the
+chart of the τ-normalized lift (`exists_normalizedLift`, `normalizedLift_chart`). -/
+private theorem eulerSum_bound_of_laurentBounds (p : Vℚ) (χ : PontryaginDual J₁(T))
+    (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T)))
+    (hbound : ∀ η : PontryaginDual J(T), ∃ d : ℕ, ∃ C : ℝ, 0 < C ∧
+      ∀ (j : Iₚ(p, χ)) (s : ℂ), j.val.2 ≠ 0 → j.val.1 = twist((coeC).comp η, s) →
+        ‖coeff(j.val.1, j.val.2)‖ ≤ C * (1 + ‖s‖) ^ d * ‖coeff(j.val.1, 0)‖) :
+    ∃ d : ℕ, ∃ K ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), j.val.2 = 1 →
+      ‖∑ v : T, eulerB(v, j.val.1) * (Real.log (v.val.asIdeal.absNorm : ℝ) : ℂ)‖ ≤
+        K * (1 + ‖height(j, τ)‖) ^ d := by
+  obtain ⟨χ', hlift, hnorm⟩ := exists_normalizedLift χ τ hτ
+  obtain ⟨d, C, hC, hb⟩ := hbound χ'
+  obtain ⟨e, K, hK, hrho⟩ := rhoLaurent_offsetOne_eulerSum p χ τ hτ
+  refine ⟨d + e, C + K, by positivity, fun j hj ↦ ?_⟩
+  obtain ⟨hlead, hdiff⟩ := hrho j
+  have h1 := hb j _ (by rw [hj]; exact one_ne_zero) (normalizedLift_chart p χ τ hτ χ' hlift hnorm j)
+  rw [hj] at h1
+  generalize hW : 1 + ‖height(j, τ)‖ = W at h1 hdiff ⊢
+  generalize ∑ v : T, eulerB(v, j.val.1) * (Real.log (v.val.asIdeal.absNorm : ℝ) : ℂ) = X at hdiff ⊢
+  generalize coeff(j.val.1, 1) = a₁ at h1 hdiff
+  generalize coeff(j.val.1, 0) = a₀ at h1 hdiff hlead
+  have hW1 : 1 ≤ W := hW ▸ le_add_of_nonneg_right (norm_nonneg _)
+  have ha0 : 0 < ‖a₀‖ := norm_pos_iff.mpr hlead
+  have hmul : ‖X‖ * ‖a₀‖ ≤ (C * W ^ d + K * W ^ e) * ‖a₀‖ := by
+    calc ‖X‖ * ‖a₀‖ = ‖a₁ - (a₁ - a₀ * X)‖ := by rw [sub_sub_cancel, norm_mul, mul_comm]
+      _ ≤ ‖a₁‖ + ‖a₁ - a₀ * X‖ := norm_sub_le _ _
+      _ ≤ C * W ^ d * ‖a₀‖ + K * W ^ e * ‖a₀‖ := add_le_add h1 hdiff
+      _ = (C * W ^ d + K * W ^ e) * ‖a₀‖ := by ring
+  have hX : ‖X‖ ≤ C * W ^ d + K * W ^ e := le_of_mul_le_mul_right hmul ha0
+  have hd : W ^ d ≤ W ^ (d + e) := pow_le_pow_right₀ hW1 (Nat.le_add_right _ _)
+  have he : W ^ e ≤ W ^ (d + e) := pow_le_pow_right₀ hW1 (Nat.le_add_left _ _)
+  calc ‖X‖ ≤ C * W ^ d + K * W ^ e := hX
+    _ ≤ C * W ^ (d + e) + K * W ^ (d + e) :=
+      add_le_add (mul_le_mul_of_nonneg_left hd hC.le) (mul_le_mul_of_nonneg_left he hK)
+    _ = (C + K) * W ^ (d + e) := by ring
+
+end PolarLaurentEuler
+
+/-! ## The polar half of Theorem 7.3.1.6 and the Laurent ratio bounds
+
+ERRATA I230: the printed polar basis claim of Theorem 7.3.1.6(2)–(3) (pp. 345, 349, used on
+p. 361) is, field by field, equivalent to polynomial bounds on the lower-to-leading Laurent
+ratios of `ρ_S` at the repeated primary poles (`polarOrbitalBasesStatement_iff_polarLaurentBounds`,
+from `sLocalPolarOrbital_bases_of_laurent_bounds` and its converse
+`sLocalPolarOrbital_laurent_bounds_of_schauderBasis`). Over `ℚ(ζ₈)` the ratio bounds imply the
+open Gaussian bound `GaussianCrossPrimeBound` (`gaussianCrossPrimeBound_of_polarLaurentBounds`).
+-/
+
+section PolarStatements
+
+open IsDedekindDomain
+
+set_option quotPrecheck false
+
+variable (F : Type*) [Field F] [NumberField F]
+
+local notation "Vℚ" => HeightOneSpectrum (𝓞 ℚ)
+
+/-- Paper: Theorem 7.3.1.6(2)–(3), pp. 345, 349–350 (ERRATA I230).
+The polynomial bounds on the lower-to-leading Laurent ratios of `ρ_S` at repeated primary
+poles, for every saturated stage of `F` with trivial class group, every rational prime with a
+place in it and every norm-one character: the hypothesis `_hcoeff` of
+`sLocalPolarOrbital_bases_of_laurent_bounds`, closed over its arguments. It asserts nothing.
+Reconstruction: The paper does not state the bounds; they are the hypothesis under which the
+project proves the polar half of Theorem 7.3.1.6 (#7336). -/
+def PolarLaurentBounds : Prop :=
+  ∀ (S : Finset (HeightOneSpectrum (𝓞 F))) (p : Vℚ)
+    (ω : PontryaginDual (sIdeleQuotientNorm F S).ker),
+    IsSaturatedPlaceSet S → (sLocalPrimaryPlaces (F := F) S p).Nonempty →
+    Subsingleton (CommRing.Pic ((S : Set (HeightOneSpectrum (𝓞 F))).integer F)) →
+    ∀ χ : PontryaginDual (SIdeleQuotient F S), ∃ d : ℕ, ∃ C : ℝ, 0 < C ∧
+      ∀ (j : SLocalOrbitalIndex (F := F) (S := S) (sLocalPrimaryPlaces (F := F) S p) ω) (s : ℂ),
+        j.val.2 ≠ 0 →
+        j.val.1 = quasiCharacterNormTwist (G := SIdeleQuotient F S) (sIdeleQuotientNorm F S)
+          (isProperMap_sIdeleQuotientNorm F S).continuous
+          ((⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ).comp χ) s →
+        ‖complexResidue (fun z : ℂ ↦ sLocalRhoFactor (quasiCharacterNormTwist
+            (G := SIdeleQuotient F S) (sIdeleQuotientNorm F S)
+            (isProperMap_sIdeleQuotientNorm F S).continuous j.val.1 z) *
+          z ^ ((sLocalRhoPoleOrder j.val.1 : ℤ) - ((j.val.2 : ℕ) : ℤ) - 1)) 0‖ ≤
+        C * (1 + ‖s‖) ^ d *
+          ‖complexResidue (fun z : ℂ ↦ sLocalRhoFactor (quasiCharacterNormTwist
+            (G := SIdeleQuotient F S) (sIdeleQuotientNorm F S)
+            (isProperMap_sIdeleQuotientNorm F S).continuous j.val.1 z) *
+          z ^ ((sLocalRhoPoleOrder j.val.1 : ℤ) - ((0 : ℕ) : ℤ) - 1)) 0‖
+
+/-- Paper: Theorem 7.3.1.6(2)–(3), pp. 345, 349 (ERRATA I230), used on p. 361.
+The polar half of Theorem 7.3.1.6 over `F` in its weakest form: for every saturated stage with
+trivial class group, every rational prime with a place in it, every norm-one character and every
+enumeration, the descended principal-part functionals and some family of vectors form a
+Schauder basis of the primary quotient. It asserts nothing.
+`sLocalPolarOrbital_bases_of_laurent_bounds` gives it, with unconditionality and absoluteness,
+from `PolarLaurentBounds F`.
+Deviation: Only the Schauder basis of the quotient; the paper also claims the dual basis and
+absoluteness, which follow here from the bounds. -/
+def PolarOrbitalBasesStatement : Prop :=
+  ∀ (S : Finset (HeightOneSpectrum (𝓞 F))) (p : Vℚ)
+    (ω : PontryaginDual (sIdeleQuotientNorm F S).ker),
+    IsSaturatedPlaceSet S → (sLocalPrimaryPlaces (F := F) S p).Nonempty →
+    Subsingleton (CommRing.Pic ((S : Set (HeightOneSpectrum (𝓞 F))).integer F)) →
+    ∀ σ : ℕ ≃ SLocalOrbitalIndex (F := F) (S := S) (sLocalPrimaryPlaces (F := F) S p) ω,
+      ∃ (D : SLocalOrbitalIndex (F := F) (S := S) (sLocalPrimaryPlaces (F := F) S p) ω →
+          StrongDual ℂ (SLocalPrimaryOrbitalQuotient (F := F) (S := S) p ω))
+        (ψ : SLocalOrbitalIndex (F := F) (S := S) (sLocalPrimaryPlaces (F := F) S p) ω →
+          SLocalPrimaryOrbitalQuotient (F := F) (S := S) p ω),
+        (∀ j (x : SLocalHomogeneousThetaSpace F S ω),
+          D j ((sLocalPrimaryOrbitalSubmodule (F := F) (S := S) p ω).mkQ x) =
+            sLocalOrbitalPrincipalPart (F := F) (S := S) (T := sLocalPrimaryPlaces (F := F) S p)
+              (ω := ω) j x) ∧
+        IsSchauderBasis (ψ ∘ σ) (D ∘ σ)
+
+/-- Paper: Theorem 7.3.1.6(2)–(3), pp. 345, 349–350 (ERRATA I230).
+The polar basis statement and the Laurent ratio bounds are equivalent, field by field: one
+direction is `sLocalPolarOrbital_bases_of_laurent_bounds`, the other
+`sLocalPolarOrbital_laurent_bounds_of_schauderBasis`, with
+`sLocalOrbitalIndex_enumerable_or_empty` for the empty index set.
+Reconstruction: Both sides are the project's formulations (#7336). -/
+theorem polarOrbitalBasesStatement_iff_polarLaurentBounds :
+    PolarOrbitalBasesStatement F ↔ PolarLaurentBounds F := by
+  refine ⟨fun h S p ω hS hp hPic ↦ ?_, fun h S p ω hS hp hPic σ ↦ ?_⟩
+  · rcases sLocalOrbitalIndex_enumerable_or_empty p ω hS hp hPic with ⟨σ⟩ | ⟨hE, -⟩
+    · obtain ⟨D, ψ, hD, hb⟩ := h S p ω hS hp hPic σ.some
+      exact sLocalPolarOrbital_laurent_bounds_of_schauderBasis p ω hS hp hPic σ.some D ψ hD hb
+    · exact fun χ ↦ ⟨0, 1, one_pos, fun j ↦ (hE.false j).elim⟩
+  · obtain ⟨D, ψ, ev, -, hD, -, -, hb, -⟩ :=
+      sLocalPolarOrbital_bases_of_laurent_bounds p ω hS hp hPic σ (h S p ω hS hp hPic)
+    exact ⟨D, ψ, hD, hb⟩
+
+end PolarStatements
+
+/-! ## The Gaussian bound from the open statement of #7336 over `ℚ(ζ₈)`
+
+The open statement of #7336 over the single field `F₈ = ℚ(ζ₈)`, `ShiftMinimaStatement F₈`, gives
+`GaussianCrossPrimeBound`, the `ℚ(i)` instance of the open input of #7279 (ERRATA I210):
+`gaussianCrossPrimeBound_of_shiftMinima`. So the two open rows are linked in both directions at
+this instance (the other direction is `…_shift_minima_of_separation`).
+
+* The angular character of `ℚ(ζ₈)` with weights `(a, b)` on the embeddings `ζ₈ ↦ ζ, ζ³`, for
+  `4 ∣ a + 3b` (`quarticBenchmark_global_character_of_weights`). That it is trivial on the units
+  uses that `u / ū` is a power of `i` for every unit `u` (the unit index of `ℚ(ζ₈)` over `ℚ(√2)`
+  is one).
+* The places over `3`, generated by `1 ± √-2`, of norm `9`, and the place `(2 + i)` over `5`, of
+  norm `25` (`quarticBenchmark_gaussianPlaceData`).
+* With weights `(2, -2)` the phase is `1` at both places over `3` and `ξ²` at `(2 + i)`. At the
+  repeated poles `s ∈ 2πiℤ / log 9` the Euler factor at `(2 + i)` is `(1 - y²)⁻¹` with
+  `y = ξ 5^{-s}`, the reduction of `Sec3b.lean` with the open statement as hypothesis
+  (`…_laurent_other_prime_of_shiftMinima`) bounds it, and `|1 - y²| ≤ 2 |1 - y|`.
+-/
+
+section GaussianConverse
+
+open IsDedekindDomain
+
+attribute [local instance] quarticRealization_cyclotomic
+
+local notation "ζ" => (IsCyclotomicExtension.zeta 8 ℚ F₈)
+local notation "ζint" => (IsPrimitiveRoot.toInteger (IsCyclotomicExtension.zeta_spec 8 ℚ F₈))
+local notation "V₈" => HeightOneSpectrum (𝓞 F₈)
+local notation "Vℚ" => HeightOneSpectrum (𝓞 ℚ)
+local notation "I₀" => (SAdeleRing F₈ ∅)ˣ
+local notation "J₀" => SIdeleQuotient F₈ ∅
+local notation "C₁" => MonoidHom.ker (ideleClassNorm F₈)
+
+/-! ### Units and the weighted angular character -/
+
+/-- The integral power basis `1, ζ₈, ζ₈², ζ₈³` of `𝓞 F₈`, with minimal polynomial `X⁴ + 1`. -/
+private theorem quarticGaussian_powerBasis :
+    ∃ pb : PowerBasis ℤ (𝓞 F₈), pb.gen = ζint ∧ minpoly ℤ pb.gen = Polynomial.X ^ 4 + 1 := by
+  have : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
+  have : IsCyclotomicExtension {2 ^ (2 + 1)} ℚ F₈ := CyclotomicField.isCyclotomicExtension 8 ℚ
+  have hζ' : IsPrimitiveRoot (algebraMap (𝓞 F₈) F₈ ζint) (2 ^ (2 + 1)) :=
+    (IsCyclotomicExtension.zeta_spec 8 ℚ F₈).toInteger_isPrimitiveRoot.map_of_injective
+      RingOfIntegers.coe_injective
+  let pb := hζ'.integralPowerBasisOfPrimePow
+  have hgen : pb.gen = ζint := by
+    dsimp [pb]
+    rw [IsPrimitiveRoot.integralPowerBasisOfPrimePow_gen]
+    exact IsPrimitiveRoot.toInteger_coe hζ'
+  refine ⟨pb, hgen, ?_⟩
+  have hc : Polynomial.cyclotomic (2 ^ (2 + 1)) ℤ = minpoly ℤ ζint :=
+    (Polynomial.cyclotomic_eq_minpoly hζ' (by decide)).trans
+      (minpoly.algebraMap_eq RingOfIntegers.coe_injective ζint)
+  rw [hgen, ← hc, Polynomial.cyclotomic_prime_pow_eq_geom_sum Nat.prime_two]
+  norm_num [Finset.sum_range_succ]
+  ring
+
+/-- Two ring homomorphisms out of `𝓞 F₈` that agree on `ζ₈` are equal. -/
+private theorem quarticGaussian_ringHom_ext {A : Type*} [Ring A] {f g : 𝓞 F₈ →+* A}
+    (h : f ζint = g ζint) : f = g := by
+  obtain ⟨pb, hgen, -⟩ := quarticGaussian_powerBasis
+  have hfg := pb.algHom_ext (f := f.toIntAlgHom) (g := g.toIntAlgHom) (by rw [hgen]; exact h)
+  ext x
+  exact DFunLike.congr_fun hfg x
+
+/-- For every unit `u` of `𝓞 F₈`, `u / ū` is a power of `ζ₈²`: the unit index of `ℚ(ζ₈)` over
+`ℚ(√2)` is one. If `u = ζ₈ᵏ ū` with `k` odd, then the reduction `𝓞 F₈ → 𝔽₂[ε]`,
+`ζ₈ ↦ 1 + ε`, which commutes with complex conjugation, gives `ε · u = 0` for a unit. So every
+embedding sends `u / ū` to a fourth root of unity. -/
+private theorem quarticGaussian_unit_angular_four (e : F₈ →+* ℂ) (u : (𝓞 F₈)ˣ) :
+    (e (u : F₈) / star (e (u : F₈))) ^ 4 = 1 := by
+  obtain ⟨c, hc⟩ := quarticBenchmark_complex_conjugation
+  have hζ : IsPrimitiveRoot ζ 8 := IsCyclotomicExtension.zeta_spec 8 ℚ F₈
+  have hcζ : c ζ = ζ ^ 7 := by
+    let e₀ := quarticEmbeddingOne.toRingHom
+    apply e₀.injective
+    have he := hζ.map_of_injective e₀.injective
+    rw [hc, map_pow]
+    symm
+    apply mul_left_cancel₀ (he.ne_zero (by decide))
+    rw [← pow_succ', he.pow_eq_one]
+    change (1 : ℂ) = e₀ ζ * (starRingEnd ℂ) (e₀ ζ)
+    rw [RCLike.mul_conj, he.norm'_eq_one (by decide)]
+    simp
+  let C := Units.map (RingOfIntegers.mapRingHom c).toMonoidHom
+  let v : (𝓞 F₈)ˣ := u / C u
+  have hv₁ (e : F₈ →+* ℂ) : e (v : F₈) = e (u : F₈) / star (e (u : F₈)) := by
+    have hC : (C u : F₈) = c (u : F₈) := rfl
+    have hv : (v : F₈) = (u : F₈) / (C u : F₈) := by
+      let D := (Units.coeHom F₈).comp (Units.map (algebraMap (𝓞 F₈) F₈).toMonoidHom)
+      exact map_div D u (C u)
+    rw [hv, hC, map_div₀, hc]
+  have hvT : v ∈ NumberField.Units.torsion F₈ := (NumberField.Units.mem_torsion F₈).2 fun w ↦ by
+    rw [← NumberField.InfinitePlace.norm_embedding_eq, hv₁, norm_div, norm_star,
+      div_self (norm_ne_zero_iff.mpr ((map_ne_zero w.embedding).mpr (NumberField.Units.coe_ne_zero u)))]
+  have hord : NumberField.Units.torsionOrder F₈ = 8 := by
+    rw [IsCyclotomicExtension.Rat.torsionOrder_eq (n := 8)]
+    decide
+  have hv8 := NumberField.Units.pow_torsionOrder_eq_one F₈ hvT
+  rw [hord] at hv8
+  have hv8' : (v : F₈) ^ 8 = 1 := by
+    simpa only [NumberField.Units.coe_pow, NumberField.Units.coe_one] using
+      congrArg (fun x : (𝓞 F₈)ˣ ↦ (x : F₈)) hv8
+  obtain ⟨k, _, hk⟩ := hζ.eq_pow_of_pow_eq_one hv8'
+  have heven : Even k := by
+    by_contra hodd
+    rw [Nat.not_even_iff_odd] at hodd
+    obtain ⟨pb, hgen, hmin⟩ := quarticGaussian_powerBasis
+    let t : DualNumber (ZMod 2) := 1 + DualNumber.eps
+    have h2 : (2 : DualNumber (ZMod 2)) = 0 := by
+      rw [← map_ofNat (algebraMap (ZMod 2) (DualNumber (ZMod 2))) 2,
+        show (OfNat.ofNat 2 : ZMod 2) = 0 by decide, map_zero]
+    have ht2 : t ^ 2 = 1 := by
+      linear_combination DualNumber.eps * h2 + DualNumber.eps_mul_eps (R := ZMod 2)
+    have hroot : Polynomial.aeval t (minpoly ℤ pb.gen) = 0 := by
+      rw [hmin]
+      simp only [map_add, map_pow, Polynomial.aeval_X, map_one]
+      linear_combination (t ^ 2 + 1) * ht2 + h2
+    let φ := (pb.lift t hroot).toRingHom
+    have hφζ : φ ζint = t := hgen ▸ pb.lift_gen t hroot
+    have hφC : φ.comp (RingOfIntegers.mapRingHom c) = φ := by
+      apply quarticGaussian_ringHom_ext
+      have hcint : RingOfIntegers.mapRingHom c ζint = ζint ^ 7 :=
+        RingOfIntegers.coe_injective (by simp only [map_pow]; exact hcζ)
+      rw [RingHom.comp_apply, hcint, map_pow, hφζ,
+        show (7 : ℕ) = 2 * 3 + 1 by decide, pow_succ, pow_mul, ht2, one_pow, one_mul]
+    have hu : (u : 𝓞 F₈) = ζint ^ k * (C u : 𝓞 F₈) := by
+      have h1 : (u : 𝓞 F₈) = (v : 𝓞 F₈) * (C u : 𝓞 F₈) := by
+        rw [← Units.val_mul, div_mul_cancel]
+      have h3 : (v : 𝓞 F₈) = ζint ^ k := RingOfIntegers.coe_injective (by
+        simp only [map_pow]
+        exact hk.symm)
+      rw [← h3]
+      exact h1
+    have hCu : φ (C u : 𝓞 F₈) = φ (u : 𝓞 F₈) := by
+      change (φ.comp (RingOfIntegers.mapRingHom c)) (u : 𝓞 F₈) = φ (u : 𝓞 F₈)
+      rw [hφC]
+    have key : φ (u : 𝓞 F₈) = t * φ (u : 𝓞 F₈) := by
+      conv_lhs => rw [hu]
+      rw [map_mul, map_pow, hφζ, hCu]
+      obtain ⟨m, rfl⟩ := hodd
+      rw [pow_succ, pow_mul, ht2, one_pow, one_mul]
+    have hε : DualNumber.eps * φ (u : 𝓞 F₈) = 0 := by linear_combination -key
+    have hunit : IsUnit (φ (u : 𝓞 F₈)) := u.isUnit.map φ
+    have h0 : (DualNumber.eps : DualNumber (ZMod 2)) = 0 := hunit.mul_left_eq_zero.mp hε
+    have := congrArg TrivSqZeroExt.snd h0
+    simp at this
+  obtain ⟨m, rfl⟩ := heven
+  rw [← hv₁ e, ← hk, map_pow, ← pow_mul, show (m + m) * 4 = 8 * m by ring, pow_mul,
+    (hζ.map_of_injective e.injective).pow_eq_one, one_pow]
+
+/-- With weights `(a, b)` and `4 ∣ a + 3b`, the angular value `(z₁/z̄₁)^a (z₂/z̄₂)^b` on the
+embeddings `ζ₈ ↦ ζ, ζ³` is one at every unit. -/
+private theorem quarticGaussian_unit_weights (a b : ℤ) (hab : (4 : ℤ) ∣ a + 3 * b)
+    (e₁ e₂ : F₈ →+* ℂ) (he : e₂ ζ = e₁ ζ ^ 3) (u : (𝓞 F₈)ˣ) :
+    (e₁ (u : F₈) / star (e₁ (u : F₈))) ^ a * (e₂ (u : F₈) / star (e₂ (u : F₈))) ^ b = 1 := by
+  have hz : e₁ (u : F₈) ≠ 0 := (map_ne_zero e₁).mpr (NumberField.Units.coe_ne_zero u)
+  have hr : e₁ (u : F₈) / star (e₁ (u : F₈)) ≠ 0 := div_ne_zero hz (star_ne_zero.mpr hz)
+  obtain ⟨k, hk⟩ := hab
+  rw [← quarticBenchmark_unit_angular_weights e₁ e₂ he u, ← zpow_natCast, ← zpow_mul,
+    ← zpow_add₀ hr, show a + ((3 : ℕ) : ℤ) * b = 4 * k by push_cast; linarith, zpow_mul,
+    show ((4 : ℤ)) = ((4 : ℕ) : ℤ) by norm_num, zpow_natCast,
+    quarticGaussian_unit_angular_four e₁ u, one_zpow]
+
+/-- A norm-one character whose value at the idèles concentrated at one complex place `w₁` is
+`(z/z̄)^k` with `k ≠ 0` has infinite order. -/
+private theorem quarticGaussian_angular_infinite_order {w₁ : InfinitePlace F₈}
+    (E₁ : w₁.Completion →+* ℂ) (hE₁ : Isometry E₁) (hEs₁ : Function.Surjective E₁)
+    (k : ℤ) (hk : k ≠ 0) (η : PontryaginDual C₁)
+    (hη : ∀ (u : (integralAdelesOutside F₈ ∅)ˣ) (x : C₁),
+      x.val = QuotientGroup.mk (integralIdeleInsertion F₈ ∅ u) →
+      (∀ w, w ≠ w₁ → u.val.val.1 w = 1) →
+      (η x : ℂ) = (E₁ (u.val.val.1 w₁) / star (E₁ (u.val.val.1 w₁))) ^ k) :
+    ¬ IsOfFinOrder η := by
+  classical
+  intro h
+  obtain ⟨n, hn, hpow⟩ := isOfFinOrder_iff_pow_eq_one.mp h
+  have hK : 0 < 4 * k.natAbs * n := by
+    have := Int.natAbs_pos.mpr hk
+    positivity
+  let z := Complex.exp (2 * Real.pi * Complex.I / (4 * k.natAbs * n : ℕ))
+  have hz : IsPrimitiveRoot z (4 * k.natAbs * n) := Complex.isPrimitiveRoot_exp _ hK.ne'
+  have hzNorm : ‖z‖ = 1 := hz.norm'_eq_one hK.ne'
+  have horder : ((z / star z) ^ k) ^ n ≠ 1 := by
+    change ((z / (starRingEnd ℂ) z) ^ k) ^ n ≠ 1
+    rw [← Complex.inv_eq_conj hzNorm, show z / z⁻¹ = z ^ 2 by simp [div_eq_mul_inv, pow_two],
+      ← zpow_natCast ((z ^ 2) ^ k) n, ← zpow_natCast z 2, ← zpow_mul, ← zpow_mul, Ne,
+      hz.zpow_eq_one_iff_dvd]
+    intro hdvd
+    have h0 := Int.eq_zero_of_dvd_of_natAbs_lt_natAbs hdvd (by
+      simp only [Int.natAbs_mul, Int.natAbs_natCast]
+      have := Int.natAbs_pos.mpr hk
+      nlinarith)
+    simp only [mul_eq_zero, Nat.cast_eq_zero] at h0
+    omega
+  obtain ⟨t, ht⟩ := hEs₁ z
+  have htNorm : ‖t‖ = 1 := by
+    rw [← dist_zero_right, ← hE₁.dist_eq t 0, map_zero, ht, dist_zero_right, hzNorm]
+  let tUnit := Units.mk0 t (norm_ne_zero_iff.mp (by simp [htNorm]))
+  let a := IdeleGroup.ofCompletion (𝓞 F₈) F₈ w₁ tUnit
+  have haNorm : ideleNorm F₈ a = 1 := by
+    apply Units.ext
+    apply NNReal.eq
+    rw [((ideleNorm_spec F₈).1 a).2]
+    change (∏ w : InfinitePlace F₈, ‖Pi.mulSingle w₁ t w‖ ^ w.mult) *
+      ∏ᶠ v : IsDedekindDomain.HeightOneSpectrum (𝓞 F₈), ‖(1 : v.adicCompletion F₈)‖ = 1
+    simp only [norm_one, finprod_one, mul_one]
+    apply Finset.prod_eq_one
+    intro w _
+    rcases eq_or_ne w w₁ with rfl | h
+    · rw [Pi.mulSingle_eq_same, htNorm, one_pow]
+    · rw [Pi.mulSingle_eq_of_ne h, norm_one, one_pow]
+  have haUnit : a ∈ Set.range (integralIdeleInsertion F₈ ∅) := by
+    apply (mem_range_integralIdeleInsertion F₈ ∅ a).2
+    intro v _
+    exact ⟨one_mem _, one_mem _⟩
+  obtain ⟨u, hu⟩ := haUnit
+  let x : C₁ := ⟨QuotientGroup.mk a, haNorm⟩
+  have hval (w : InfinitePlace F₈) : u.val.val.1 w = Pi.mulSingle w₁ t w :=
+    congrArg (fun g : IdeleGroup (𝓞 F₈) F₈ ↦ g.val.1 w) hu
+  have hx := hη u x (by change QuotientGroup.mk a = _; rw [hu])
+    (fun w hw ↦ by rw [hval w, Pi.mulSingle_eq_of_ne hw])
+  rw [hval w₁, Pi.mulSingle_eq_same, ht] at hx
+  have hEq' := DFunLike.congr_fun hpow x
+  change ((η : C₁ →ₜ* Circle) ^ n) x = 1 at hEq'
+  have hEq'' := (ContinuousMonoidHom.pow_apply (η : C₁ →ₜ* Circle) n x).symm.trans hEq'
+  have hEq : (η x : ℂ) ^ n = 1 :=
+    (Circle.coe_pow (η x) n).symm.trans
+      ((congrArg (fun s : Circle ↦ (s : ℂ)) hEq'').trans Circle.coe_one)
+  exact horder ((congrArg (fun s : ℂ ↦ s ^ n) hx).symm.trans hEq)
+
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323 (ERRATA I210), and Theorem 7.3.3.4, p. 360 (#7336).
+The angular character of `ℚ(ζ₈)` with weights `(a, b)` on the embeddings `e₁`, `e₂` with
+`e₂(ζ₈) = e₁(ζ₈)³`: when `4 ∣ a + 3b` the angular value `(z₁/z̄₁)^a (z₂/z̄₂)^b` is trivial on the
+units, so it extends to an idèle class character `c` unramified at every finite place, whose
+norm-one part `η` has infinite order when the weights are not both zero and the two places differ.
+`quarticBenchmark_global_character` is the case `(a, b) = (-3, 1)`, stated with a quotient.
+Reconstruction: The paper does not construct this character; it is the character used for the
+`ℚ(i)` instance of ERRATA I210 inside `ℚ(ζ₈)` (#7336). That the angular value is trivial on the
+units when only `4 ∣ a + 3b` uses that the unit index of `ℚ(ζ₈)` over `ℚ(√2)` is one. -/
+theorem quarticBenchmark_global_character_of_weights (a b : ℤ) (hab : (4 : ℤ) ∣ a + 3 * b)
+    (e₁ e₂ : F₈ →+* ℂ) (he : e₂ ζ = e₁ ζ ^ 3) :
+    let w₁ := InfinitePlace.mk e₁
+    let w₂ := InfinitePlace.mk e₂
+    ∃ (E₁ : w₁.Completion →+* ℂ) (E₂ : w₂.Completion →+* ℂ)
+      (c : unramifiedOutside F₈ ∅) (η : PontryaginDual C₁)
+      (_ : ∀ x : C₁, c.val x.val = (η x : ℂ)),
+      Isometry E₁ ∧ Isometry E₂ ∧
+      (∀ x : F₈, E₁ (algebraMap F₈ _ x) = e₁ x) ∧
+      (∀ x : F₈, E₂ (algebraMap F₈ _ x) = e₂ x) ∧
+      (∀ (u : (integralAdelesOutside F₈ ∅)ˣ),
+        let z₁ := E₁ (u.val.val.1 w₁)
+        let z₂ := E₂ (u.val.val.1 w₂)
+        c.val (QuotientGroup.mk (integralIdeleInsertion F₈ ∅ u)) =
+          (z₁ / star z₁) ^ a * (z₂ / star z₂) ^ b) ∧
+      ((a ≠ 0 ∨ b ≠ 0) → w₁ ≠ w₂ → ¬ IsOfFinOrder η) := by
+  let w₁ := InfinitePlace.mk e₁
+  let w₂ := InfinitePlace.mk e₂
+  obtain ⟨E₁, hE₁, hEs₁, hv₁⟩ := quarticBenchmark_extend_embedding e₁
+  obtain ⟨E₂, hE₂, hEs₂, hv₂⟩ := quarticBenchmark_extend_embedding e₂
+  let A₁ : SAdeleRing F₈ ∅ →+* ℂ :=
+    E₁.comp ((Pi.evalRingHom (fun w : InfinitePlace F₈ ↦ w.Completion) w₁).comp (RingHom.fst _ _))
+  let A₂ : SAdeleRing F₈ ∅ →+* ℂ :=
+    E₂.comp ((Pi.evalRingHom (fun w : InfinitePlace F₈ ↦ w.Completion) w₂).comp (RingHom.fst _ _))
+  obtain ⟨χ₁, hχ₁⟩ := quarticBenchmark_angular_map A₁
+    (hE₁.continuous.comp ((continuous_apply w₁).comp continuous_fst))
+  obtain ⟨χ₂, hχ₂⟩ := quarticBenchmark_angular_map A₂
+    (hE₂.continuous.comp ((continuous_apply w₂).comp continuous_fst))
+  let χ : PontryaginDual I₀ := χ₁ ^ a * χ₂ ^ b
+  have hχval (g : I₀) : (χ g : ℂ) =
+      (A₁ g.val / star (A₁ g.val)) ^ a * (A₂ g.val / star (A₂ g.val)) ^ b := by
+    have hev (f : PontryaginDual I₀) (n : ℤ) : (f ^ n) g = f g ^ n := by
+      let ev : PontryaginDual I₀ →* Circle :=
+        { toFun := fun f ↦ f g, map_one' := rfl, map_mul' := fun _ _ ↦ rfl }
+      exact map_zpow ev f n
+    change (((χ₁ ^ a) g * (χ₂ ^ b) g : Circle) : ℂ) = _
+    rw [hev, hev, Circle.coe_mul, Circle.coe_zpow, Circle.coe_zpow, hχ₁, hχ₂]
+  have hχ (g : I₀) (hg : (QuotientGroup.mk g : J₀) = 1) : χ g = 1 := by
+    obtain ⟨u, hu⟩ := (sIdeleQuotient_mk_eq_one F₈ ∅ g).mp hg
+    let S : Finset (IsDedekindDomain.HeightOneSpectrum (𝓞 F₈)) := ∅
+    let B := Set.integer (S : Set (IsDedekindDomain.HeightOneSpectrum (𝓞 F₈))) F₈
+    have hintegral (x : B) : IsIntegral ℤ (x : F₈) := by
+      have hx := x.property
+      simp only [B, S, Finset.coe_empty, IsDedekindDomain.integer_empty, Algebra.mem_bot] at hx
+      obtain ⟨b, hb⟩ := hx
+      rw [← hb]
+      exact b.isIntegral_coe
+    let D : B →+* (𝓞 F₈) :=
+      { toFun := fun x ↦ ⟨x.val, hintegral x⟩
+        map_one' := Subtype.ext rfl
+        map_mul' := fun _ _ ↦ Subtype.ext rfl
+        map_zero' := Subtype.ext rfl
+        map_add' := fun _ _ ↦ Subtype.ext rfl }
+    let u' : (𝓞 F₈)ˣ := Units.map D.toMonoidHom u
+    have hgval (w : InfinitePlace F₈) : g.val.1 w = algebraMap F₈ w.Completion (u' : F₈) :=
+      congrArg (fun x : I₀ ↦ x.val.1 w) hu
+    have hz₁ : A₁ g.val = e₁ (u' : F₈) := by
+      change E₁ (g.val.1 w₁) = _
+      rw [hgval, hv₁]
+    have hz₂ : A₂ g.val = e₂ (u' : F₈) := by
+      change E₂ (g.val.1 w₂) = _
+      rw [hgval, hv₂]
+    apply Circle.ext
+    rw [hχval, hz₁, hz₂, quarticGaussian_unit_weights a b hab e₁ e₂ he u', Circle.coe_one]
+  obtain ⟨c, η, hη, -, hcvalue⟩ := quarticBenchmark_descend χ hχ
+  have hcglobal (u : (integralAdelesOutside F₈ ∅)ˣ) :
+      let z₁ := E₁ (u.val.val.1 w₁)
+      let z₂ := E₂ (u.val.val.1 w₂)
+      c.val (QuotientGroup.mk (integralIdeleInsertion F₈ ∅ u)) =
+        (z₁ / star z₁) ^ a * (z₂ / star z₂) ^ b := by
+    let g := Units.map (adeleProjection F₈ ∅).toMonoidHom (integralIdeleInsertion F₈ ∅ u)
+    exact (hcvalue u).trans (hχval g)
+  refine ⟨E₁, E₂, c, η, hη, hE₁, hE₂, hv₁, hv₂, hcglobal, fun hab0 hw ↦ ?_⟩
+  have hηval (u : (integralAdelesOutside F₈ ∅)ˣ) (x : C₁)
+      (hx : x.val = QuotientGroup.mk (integralIdeleInsertion F₈ ∅ u)) :
+      (η x : ℂ) = (E₁ (u.val.val.1 w₁) / star (E₁ (u.val.val.1 w₁))) ^ a *
+        (E₂ (u.val.val.1 w₂) / star (E₂ (u.val.val.1 w₂))) ^ b := by
+    rw [← hη x, hx]
+    exact hcglobal u
+  by_cases ha : a = 0
+  · refine quarticGaussian_angular_infinite_order E₂ hE₂ hEs₂ b (hab0.resolve_left (not_not.mpr ha))
+      η fun u x hx hu ↦ ?_
+    rw [hηval u x hx, ha, zpow_zero, one_mul]
+  · refine quarticGaussian_angular_infinite_order E₁ hE₁ hEs₁ a ha η fun u x hx hu ↦ ?_
+    rw [hηval u x hx, hu w₂ (Ne.symm hw), map_one, star_one, div_one, one_zpow, mul_one]
+
+/-! ### The places over `3` and `5` -/
+
+private theorem quarticGaussian_zeta_four : ζ ^ 4 = -1 := by
+  apply quarticEmbeddingOne.injective
+  change quarticEmbeddingOne (ζ ^ 4) = quarticEmbeddingOne (-1)
+  rw [map_pow, quarticEmbeddingOne_zeta, complexEighthRoot_fourth, map_neg, map_one]
+
+private theorem quarticGaussian_zetaInt_four : ζint ^ 4 = -1 :=
+  RingOfIntegers.coe_injective (by simp only [map_pow, map_neg, map_one]; exact quarticGaussian_zeta_four)
+
+/-- `(1 + √-2)(1 - √-2) = 3` and `(2 + i)(2 - i) = 5` in `𝓞 F₈`, with `√-2 = ζ₈ + ζ₈³` and
+`i = ζ₈²`. -/
+private theorem quarticGaussian_products :
+    (1 + (ζint + ζint ^ 3)) * (1 - (ζint + ζint ^ 3)) = (3 : 𝓞 F₈) ∧
+      (2 + ζint ^ 2) * (2 - ζint ^ 2) = (5 : 𝓞 F₈) := by
+  have h4 := quarticGaussian_zetaInt_four
+  exact ⟨by linear_combination (-(2 + ζint ^ 2)) * h4, by linear_combination (-1 : 𝓞 F₈) * h4⟩
+
+/-- The automorphisms `ζ₈ ↦ ζ₈⁵` and `ζ₈ ↦ ζ₈³` exchange the conjugate generators. -/
+private theorem quarticGaussian_norms_eq :
+    Algebra.norm ℤ (1 + (ζint + ζint ^ 3)) = Algebra.norm ℤ (1 - (ζint + ζint ^ 3)) ∧
+      Algebra.norm ℤ (2 + ζint ^ 2) = Algebra.norm ℤ (2 - ζint ^ 2) := by
+  have h4 := quarticGaussian_zeta_four
+  let hirr := Polynomial.cyclotomic.irreducible_rat (n := 8) (by decide)
+  constructor
+  · apply Int.cast_injective (α := ℚ)
+    rw [Algebra.coe_norm_int, Algebra.coe_norm_int]
+    change Algebra.norm ℚ (1 + (ζ + ζ ^ 3)) = Algebra.norm ℚ (1 - (ζ + ζ ^ 3))
+    let t : (ZMod 8)ˣ := Units.mkOfMulEqOne 5 5 (by decide)
+    let e := (IsCyclotomicExtension.autEquivPow F₈ hirr).symm t
+    have hz : e ζ = ζ ^ 5 := IsCyclotomicExtension.autEquivPow_symm_apply_zeta F₈ hirr t
+    have he : e (1 + (ζ + ζ ^ 3)) = 1 - (ζ + ζ ^ 3) := by
+      rw [map_add, map_one, map_add, map_pow, hz]
+      linear_combination (ζ + ζ ^ 3 * (ζ ^ 8 - ζ ^ 4 + 1)) * h4
+    rw [← he, Algebra.norm_eq_of_algEquiv]
+  · apply Int.cast_injective (α := ℚ)
+    rw [Algebra.coe_norm_int, Algebra.coe_norm_int]
+    change Algebra.norm ℚ (2 + ζ ^ 2) = Algebra.norm ℚ (2 - ζ ^ 2)
+    let t : (ZMod 8)ˣ := Units.mkOfMulEqOne 3 3 (by decide)
+    let e := (IsCyclotomicExtension.autEquivPow F₈ hirr).symm t
+    have hz : e ζ = ζ ^ 3 := IsCyclotomicExtension.autEquivPow_symm_apply_zeta F₈ hirr t
+    have he : e (2 + ζ ^ 2) = 2 - ζ ^ 2 := by
+      rw [map_add, map_ofNat, map_pow, hz]
+      linear_combination ζ ^ 2 * h4
+    rw [← he, Algebra.norm_eq_of_algEquiv]
+
+/-- The generators `1 ± √-2` have norm `9` and `2 + i` has norm `25`. -/
+private theorem quarticGaussian_generator_norms :
+    (Ideal.span {1 + (ζint + ζint ^ 3)}).absNorm = 9 ∧
+      (Ideal.span {1 - (ζint + ζint ^ 3)}).absNorm = 9 ∧
+      (Ideal.span {2 + ζint ^ 2}).absNorm = 25 := by
+  have hrank : Module.finrank ℤ (𝓞 F₈) = 4 := by
+    rw [RingOfIntegers.rank, IsCyclotomicExtension.Rat.finrank 8 F₈]
+    decide
+  obtain ⟨h3, h5⟩ := quarticGaussian_products
+  obtain ⟨e3, e5⟩ := quarticGaussian_norms_eq
+  have hmul3 : Algebra.norm ℤ (1 + (ζint + ζint ^ 3)) *
+      Algebra.norm ℤ (1 - (ζint + ζint ^ 3)) = 81 := by
+    rw [← map_mul, h3]
+    simpa [hrank] using (Algebra.norm_natCast (R := ℤ) (S := 𝓞 F₈) 3)
+  have hmul5 : Algebra.norm ℤ (2 + ζint ^ 2) * Algebra.norm ℤ (2 - ζint ^ 2) = 625 := by
+    rw [← map_mul, h5]
+    simpa [hrank] using (Algebra.norm_natCast (R := ℤ) (S := 𝓞 F₈) 5)
+  have n3 : (Algebra.norm ℤ (1 + (ζint + ζint ^ 3))).natAbs = 9 := by
+    have h := congrArg Int.natAbs hmul3
+    rw [← e3, Int.natAbs_mul, ← pow_two] at h
+    exact Nat.pow_left_injective (by decide : (2 : ℕ) ≠ 0) h
+  have n5 : (Algebra.norm ℤ (2 + ζint ^ 2)).natAbs = 25 := by
+    have h := congrArg Int.natAbs hmul5
+    rw [← e5, Int.natAbs_mul, ← pow_two] at h
+    exact Nat.pow_left_injective (by decide : (2 : ℕ) ≠ 0) h
+  refine ⟨?_, ?_, ?_⟩
+  · rw [Ideal.absNorm_span_singleton]
+    exact n3
+  · rw [Ideal.absNorm_span_singleton, ← e3]
+    exact n3
+  · rw [Ideal.absNorm_span_singleton]
+    exact n5
+
+/-- A principal ideal of the norm of the places over `ℓ` that contains `ℓ` is one of them. -/
+private theorem quarticGaussian_span_mem_primesOver (ℓ N : ℕ) [Fact ℓ.Prime] (g : 𝓞 F₈)
+    (hN : 1 < N) (hnorm : (Ideal.span {g}).absNorm = N)
+    (hℓ : (ℓ : 𝓞 F₈) ∈ Ideal.span {g})
+    (hQnorm : ∀ Q ∈ (Ideal.span {(ℓ : ℤ)}).primesOver (𝓞 F₈), Q.absNorm = N) :
+    Ideal.span {g} ∈ (Ideal.span {(ℓ : ℤ)}).primesOver (𝓞 F₈) := by
+  let P : Ideal ℤ := Ideal.span {(ℓ : ℤ)}
+  let I : Ideal (𝓞 F₈) := Ideal.span {g}
+  have hproper : I ≠ ⊤ := by
+    intro h
+    change I.absNorm = N at hnorm
+    rw [h, Ideal.absNorm_top] at hnorm
+    omega
+  obtain ⟨M, hM, hIM⟩ := I.exists_le_maximal hproper
+  have hP : P.IsMaximal := Int.ideal_span_isMaximal_of_prime ℓ
+  have hPM : P ≤ M.comap (algebraMap ℤ (𝓞 F₈)) := by
+    apply (Ideal.span_singleton_le_iff_mem _).mpr
+    change (algebraMap ℤ (𝓞 F₈)) (ℓ : ℤ) ∈ M
+    rw [map_natCast]
+    exact hIM hℓ
+  have hcomap : P = M.comap (algebraMap ℤ (𝓞 F₈)) :=
+    ((IsCoatom.le_iff_eq hP.out (Ideal.comap_ne_top _ hM.ne_top)).mp hPM).symm
+  have hM' : M ∈ P.primesOver (𝓞 F₈) := ⟨hM.isPrime, ⟨hcomap⟩⟩
+  have hMnorm := hQnorm M hM'
+  obtain ⟨J, hJ⟩ := Ideal.dvd_iff_le.mpr hIM
+  have hJnorm : J.absNorm = 1 := by
+    have hx := congrArg Ideal.absNorm hJ
+    rw [map_mul, hMnorm] at hx
+    change I.absNorm = N at hnorm
+    rw [hnorm] at hx
+    exact (Nat.eq_of_mul_eq_mul_left (by omega : 0 < N) (hx.symm.trans (mul_one N).symm))
+  rw [Ideal.absNorm_eq_one_iff.mp hJnorm, Ideal.mul_top] at hJ
+  change I ∈ P.primesOver (𝓞 F₈)
+  rwa [hJ]
+
+/-- A rational prime of order two modulo `8` has two places in `F₈`, of norm `ℓ²`. -/
+private theorem quarticGaussian_primes_over (ℓ : ℕ) [Fact ℓ.Prime] (hℓ : ¬ ℓ ∣ 8)
+    (hord : orderOf (ℓ : ZMod 8) = 2) :
+    ((Ideal.span {(ℓ : ℤ)}).primesOver (𝓞 F₈)).ncard = 2 ∧
+      ∀ Q ∈ (Ideal.span {(ℓ : ℤ)}).primesOver (𝓞 F₈), Q.absNorm = ℓ ^ 2 := by
+  obtain ⟨hcard, hnorm⟩ := quarticBenchmark_primeSplitting ℓ 2 hℓ hord
+  exact ⟨by omega, hnorm⟩
+
+open scoped Classical in
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323 (ERRATA I210), and Theorem 7.3.3.4, p. 360 (#7336).
+The places of `ℚ(ζ₈)` for the Gaussian instance: the two places `w₁, w₂` over `3`, generated by
+`1 ± √-2` with `√-2 = ζ₈ + ζ₈³`, of norm `9`, and the place `v` over `5` generated by
+`2 + i` with `i = ζ₈²`, of norm `25` (`5` is inert from `ℚ(i)`). The stage is `T = S ∪ S₀` with
+`S₀ = {w₁, w₂}` the whole fibre over `3`, so saturated and the primary part of `T` at `3`, and
+`S = {v}`.
+Reconstruction: The paper does not give this instance; it is the stage on which the open
+statement of #7336 over `ℚ(ζ₈)` gives the Gaussian bound of ERRATA I210. -/
+theorem quarticBenchmark_gaussianPlaceData :
+    ∃ (S S₀ : Finset V₈) (p : Vℚ) (w₁ w₂ v : (S ∪ S₀ : Finset V₈)),
+      S = {v.val} ∧ S₀ = {w₁.val, w₂.val} ∧ Disjoint S S₀ ∧ IsSaturatedPlaceSet S₀ ∧
+      sLocalPrimaryPlaces (S ∪ S₀) p = S₀ ∧ w₁.val ∈ S₀ ∧ w₂.val ∈ S₀ ∧ v.val ∉ S₀ ∧ w₁ ≠ w₂ ∧
+      w₁.val.asIdeal = Ideal.span {1 + (ζint + ζint ^ 3)} ∧
+      w₂.val.asIdeal = Ideal.span {1 - (ζint + ζint ^ 3)} ∧
+      v.val.asIdeal = Ideal.span {2 + ζint ^ 2} ∧
+      w₁.val.asIdeal.absNorm = 9 ∧ w₂.val.asIdeal.absNorm = 9 ∧
+      v.val.asIdeal.absNorm = 25 := by
+  classical
+  obtain ⟨n₁, n₂, n₅⟩ := quarticGaussian_generator_norms
+  obtain ⟨h3, h5⟩ := quarticGaussian_products
+  have : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
+  have : Fact (Nat.Prime 3) := ⟨Nat.prime_three⟩
+  have : Fact (Nat.Prime 5) := ⟨by decide⟩
+  obtain ⟨hcard3, hQ3⟩ :=
+    quarticGaussian_primes_over 3 (by decide) (orderOf_eq_prime (by decide) (by decide))
+  obtain ⟨-, hQ5⟩ :=
+    quarticGaussian_primes_over 5 (by decide) (orderOf_eq_prime (by decide) (by decide))
+  let g₁ : 𝓞 F₈ := 1 + (ζint + ζint ^ 3)
+  let g₂ : 𝓞 F₈ := 1 - (ζint + ζint ^ 3)
+  let h : 𝓞 F₈ := 2 + ζint ^ 2
+  let P₃ : Ideal ℤ := Ideal.span {((3 : ℕ) : ℤ)}
+  let P₅ : Ideal ℤ := Ideal.span {((5 : ℕ) : ℤ)}
+  have h3₁ : ((3 : ℕ) : 𝓞 F₈) ∈ Ideal.span {g₁} :=
+    Ideal.mem_span_singleton.mpr ⟨g₂, by rw [Nat.cast_ofNat]; exact h3.symm⟩
+  have h3₂ : ((3 : ℕ) : 𝓞 F₈) ∈ Ideal.span {g₂} :=
+    Ideal.mem_span_singleton.mpr ⟨g₁, by rw [Nat.cast_ofNat, mul_comm]; exact h3.symm⟩
+  have h5v : ((5 : ℕ) : 𝓞 F₈) ∈ Ideal.span {h} :=
+    Ideal.mem_span_singleton.mpr ⟨2 - ζint ^ 2, by rw [Nat.cast_ofNat]; exact h5.symm⟩
+  have hI : Ideal.span {g₁} ∈ P₃.primesOver (𝓞 F₈) :=
+    quarticGaussian_span_mem_primesOver 3 9 g₁ (by norm_num) n₁ h3₁ (by simpa using hQ3)
+  have hJ : Ideal.span {g₂} ∈ P₃.primesOver (𝓞 F₈) :=
+    quarticGaussian_span_mem_primesOver 3 9 g₂ (by norm_num) n₂ h3₂ (by simpa using hQ3)
+  have hK : Ideal.span {h} ∈ P₅.primesOver (𝓞 F₈) :=
+    quarticGaussian_span_mem_primesOver 5 25 h (by norm_num) n₅ h5v (by simpa using hQ5)
+  have hIJ : Ideal.span {g₁} ≠ Ideal.span {g₂} := by
+    intro heq
+    have h2 : (2 : 𝓞 F₈) ∈ Ideal.span {g₁} := by
+      have hsum := (Ideal.span {g₁}).add_mem (Ideal.mem_span_singleton_self g₁)
+        (heq ▸ Ideal.mem_span_singleton_self g₂)
+      rwa [show g₁ + g₂ = 2 by dsimp [g₁, g₂]; ring] at hsum
+    have h1 : (1 : 𝓞 F₈) ∈ Ideal.span {g₁} := by
+      have hsub := (Ideal.span {g₁}).sub_mem h3₁ h2
+      rwa [Nat.cast_ofNat, show (3 : 𝓞 F₈) - 2 = 1 by norm_num] at hsub
+    exact hI.1.ne_top ((Ideal.eq_top_iff_one _).mpr h1)
+  have h3bot : P₃ ≠ ⊥ := by simp [P₃]
+  have h5bot : P₅ ≠ ⊥ := by simp [P₅]
+  let W₁ : V₈ := ⟨Ideal.span {g₁}, hI.1, Ideal.ne_bot_of_mem_primesOver h3bot hI⟩
+  let W₂ : V₈ := ⟨Ideal.span {g₂}, hJ.1, Ideal.ne_bot_of_mem_primesOver h3bot hJ⟩
+  let V : V₈ := ⟨Ideal.span {h}, hK.1, Ideal.ne_bot_of_mem_primesOver h5bot hK⟩
+  let p := W₁.under (𝓞 ℚ)
+  have hover (x : V₈) : x.asIdeal ∈ P₃.primesOver (𝓞 F₈) ↔ x.under (𝓞 ℚ) = p := by
+    rw [rationalPlace_under_int_eq_iff, hI.2.over.symm]
+    exact ⟨fun hx ↦ hx.2.over.symm, fun hx ↦ ⟨x.isPrime, ⟨hx.symm⟩⟩⟩
+  have hW₂ : W₂.under (𝓞 ℚ) = p := (hover W₂).mp hJ
+  have hV : V.under (𝓞 ℚ) ≠ p := by
+    intro hVp
+    have hV3 := (hover V).mpr hVp
+    have hEq : P₃ = P₅ := hV3.2.over.trans hK.2.over.symm
+    have hmem : ((3 : ℕ) : ℤ) ∈ P₅ := hEq ▸ Ideal.mem_span_singleton_self _
+    rw [Ideal.mem_span_singleton] at hmem
+    norm_num at hmem
+  have h3f : (P₃.primesOver (𝓞 F₈)).Finite := by
+    have : P₃.IsMaximal := Int.ideal_span_isMaximal_of_prime 3
+    exact IsDedekindDomain.primesOver_finite P₃ (𝓞 F₈)
+  have hfull : ({Ideal.span {g₁}, Ideal.span {g₂}} : Set (Ideal (𝓞 F₈))) =
+      P₃.primesOver (𝓞 F₈) := by
+    apply Set.eq_of_subset_of_ncard_le _ _ h3f
+    · intro M hM
+      rcases hM with h | h
+      · exact h ▸ hI
+      · have he : M = Ideal.span {g₂} := h
+        exact he ▸ hJ
+    · rw [Set.ncard_pair_eq_two_iff.mpr hIJ]
+      exact hcard3.le
+  let S₀ : Finset V₈ := {W₁, W₂}
+  let S : Finset V₈ := {V}
+  have hS₀ (x : V₈) : x ∈ S₀ ↔ x.under (𝓞 ℚ) = p := by
+    rw [← hover, ← hfull]
+    simp only [S₀, Finset.mem_insert, Finset.mem_singleton, Set.mem_insert_iff,
+      Set.mem_singleton_iff]
+    exact or_congr HeightOneSpectrum.ext_iff HeightOneSpectrum.ext_iff
+  let w₁ : (S ∪ S₀ : Finset V₈) := ⟨W₁, by simp [S₀]⟩
+  let w₂ : (S ∪ S₀ : Finset V₈) := ⟨W₂, by simp [S₀]⟩
+  let v : (S ∪ S₀ : Finset V₈) := ⟨V, by simp [S]⟩
+  have hVS₀ : V ∉ S₀ := fun hx ↦ hV ((hS₀ V).mp hx)
+  refine ⟨S, S₀, p, w₁, w₂, v, rfl, rfl, Finset.disjoint_singleton_left.mpr hVS₀, ?_, ?_,
+    by simp [S₀, w₁], by simp [S₀, w₂], hVS₀, ?_, rfl, rfl, rfl, n₁, n₂, n₅⟩
+  · intro x y hx hy
+    exact (hS₀ y).mpr (hy.trans ((hS₀ x).mp hx))
+  · ext x
+    rw [mem_sLocalPrimaryPlaces, hS₀]
+    refine ⟨And.right, fun hx ↦ ⟨Finset.mem_union_right _ ((hS₀ x).mpr hx), hx⟩⟩
+  · intro hw
+    exact hIJ (congrArg (fun y : (S ∪ S₀ : Finset V₈) ↦ y.val.asIdeal) hw)
+
+/-! ### The weighted character at a stage -/
+
+/-- `quarticBenchmark_uniformizer_phase` for the weights `(a, b)`: the value at a finite
+uniformizer is the inverse of the angular value of a global generator of that place. -/
+private theorem quarticGaussian_uniformizer_phase {w₁ w₂ : InfinitePlace F₈} (a b : ℤ)
+    (E₁ : w₁.Completion →+* ℂ) (E₂ : w₂.Completion →+* ℂ) (c : unramifiedOutside F₈ ∅)
+    (hc : ∀ (u : (integralAdelesOutside F₈ ∅)ˣ),
+      let z₁ := E₁ (u.val.val.1 w₁)
+      let z₂ := E₂ (u.val.val.1 w₂)
+      c.val (QuotientGroup.mk (integralIdeleInsertion F₈ ∅ u)) =
+        (z₁ / star z₁) ^ a * (z₂ / star z₂) ^ b)
+    (v : V₈) (t : (v.adicCompletion F₈)ˣ) (z : F₈ˣ)
+    (ht : Valued.v (t.val : v.adicCompletion F₈) = v.valuation F₈ (z : F₈))
+    (hz : ∀ w : V₈, w ≠ v → w.valuation F₈ (z : F₈) = 1) :
+    let z₁ := E₁ (algebraMap F₈ w₁.Completion (z : F₈))
+    let z₂ := E₂ (algebraMap F₈ w₂.Completion (z : F₈))
+    c.val.restrict v t.val = ((z₁ / star z₁) ^ a * (z₂ / star z₂) ^ b)⁻¹ := by
+  classical
+  let A := IdeleGroup.ofAdicCompletion (𝓞 F₈) F₈ v t
+  have hval (w : V₈) : Valued.v (A.val.2 w) = w.valuation F₈ (z : F₈) := by
+    change Valued.v (RestrictedProduct.mulSingle (fun x ↦ x.adicCompletionIntegers F₈)
+      v t.val w) = _
+    rcases eq_or_ne w v with rfl | hw
+    · rw [RestrictedProduct.mulSingle_eq_same]
+      exact ht
+    · rw [RestrictedProduct.mulSingle_eq_of_ne _ _ hw, map_one, hz w hw]
+  have hr (w : InfinitePlace F₈) (E : w.Completion →+* ℂ) :
+      star (E (A.val.1 w)) = E (A.val.1 w) := by
+    change star (E 1) = E 1
+    rw [map_one, star_one]
+  have hnonzero (w : InfinitePlace F₈) (E : w.Completion →+* ℂ) : E (A.val.1 w) ≠ 0 := by
+    change E 1 ≠ 0
+    rw [map_one]
+    exact one_ne_zero
+  have hznonzero (w : InfinitePlace F₈) (E : w.Completion →+* ℂ) :
+      E (algebraMap F₈ w.Completion (z : F₈)) ≠ 0 :=
+    (map_ne_zero (E.comp (algebraMap F₈ w.Completion))).mpr z.ne_zero
+  obtain ⟨u, hu, hcoord⟩ := quarticBenchmark_principal_quotient A z hval
+  have h := hc u
+  dsimp only at h
+  rw [hu, hcoord w₁, hcoord w₂, map_div₀, map_div₀,
+    quarticBenchmark_angular_real_div _ _ (hr w₁ E₁) (hnonzero w₁ E₁) (hznonzero w₁ E₁),
+    quarticBenchmark_angular_real_div _ _ (hr w₂ E₂) (hnonzero w₂ E₂) (hznonzero w₂ E₂),
+    inv_zpow, inv_zpow, ← mul_inv] at h
+  rw [HeckeCharacter.restrict, MulChar.ofUnitHom_coe]
+  exact h
+
+/-- `quarticBenchmark_normSection` for the weights `(a, b)`. -/
+private theorem quarticGaussian_normSection (T : Finset V₈) (c : unramifiedOutside F₈ T)
+    (w₁ w₂ : InfinitePlace F₈) (hw₁ : w₁.IsComplex) (hw₂ : w₂.IsComplex)
+    (E₁ : w₁.Completion →+* ℂ) (E₂ : w₂.Completion →+* ℂ)
+    (hE₁ : Isometry E₁) (hE₂ : Isometry E₂) (a b : ℤ)
+    (hc : ∀ u : (integralAdelesOutside F₈ ∅)ˣ,
+      let z₁ := E₁ (u.val.val.1 w₁)
+      let z₂ := E₂ (u.val.val.1 w₂)
+      c.val (QuotientGroup.mk (integralIdeleInsertion F₈ ∅ u)) =
+        (z₁ / star z₁) ^ a * (z₂ / star z₂) ^ b) :
+    ∃ τ : ℝ≥0ˣ →ₜ* SIdeleQuotient F₈ T,
+      Function.RightInverse τ (sIdeleQuotientNorm F₈ T) ∧
+      ∀ t, sIdeleRestriction F₈ T c (τ t) = 1 := by
+  let s := canonicalIdeleNormSection F₈
+  let p := Units.map (adeleProjection F₈ T).toMonoidHom
+  have hp : Continuous p := (continuous_fst.prodMk (continuous_pi fun v : T ↦
+    (RestrictedProduct.continuous_eval v.val).comp continuous_snd)).units_map _
+  let q : (SAdeleRing F₈ T)ˣ →* SIdeleQuotient F₈ T := QuotientGroup.mk' _
+  let τ : ℝ≥0ˣ →ₜ* SIdeleQuotient F₈ T :=
+    ⟨q.comp (p.comp s), QuotientGroup.continuous_mk.comp
+      (hp.comp (canonicalIdeleNormSection_continuous F₈))⟩
+  refine ⟨τ, ?_, ?_⟩
+  · intro t
+    change sIdeleQuotientNorm F₈ T (QuotientGroup.mk (p (s t))) = t
+    rw [sIdeleQuotientNorm_mk]
+    obtain ⟨u, hu⟩ : s t ∈ Set.range (integralIdeleInsertion F₈ T) := by
+      apply (mem_range_integralIdeleInsertion F₈ T _).2
+      intro v _
+      change (s t).val.2 v ∈ _ ∧ ((s t)⁻¹).val.2 v ∈ _
+      rw [← map_inv]
+      simp only [s, canonicalIdeleNormSection_finite]
+      exact ⟨one_mem _, one_mem _⟩
+    rw [← hu]
+    calc
+      _ = ideleNorm F₈ (integralIdeleInsertion F₈ T u) := ((sIdeleNorm_spec F₈ T).1 u).symm
+      _ = t := by rw [hu]; exact canonicalIdeleNormSection_rightInverse F₈ t
+  · intro t
+    change sIdeleRestriction F₈ T c (QuotientGroup.mk (p (s t))) = 1
+    rw [sIdeleRestriction_mk]
+    have hIns : sIdeleInsertion F₈ T (p (s t)) = s t := by
+      obtain ⟨ha, hf, hout⟩ := sIdeleInsertion_apply F₈ T (p (s t))
+      apply Units.ext
+      apply Prod.ext
+      · exact ha
+      · apply RestrictedProduct.ext
+        intro v
+        by_cases hv : v ∈ T
+        · exact hf ⟨v, hv⟩
+        · change (sIdeleInsertion F₈ T (p (s t))).val.2 v = (s t).val.2 v
+          rw [hout v hv, show (s t).val.2 = 1 from canonicalIdeleNormSection_finite F₈ t]
+          rfl
+    rw [hIns]
+    obtain ⟨u, hu⟩ : s t ∈ Set.range (integralIdeleInsertion F₈ ∅) := by
+      apply (mem_range_integralIdeleInsertion F₈ ∅ _).2
+      intro v _
+      change (s t).val.2 v ∈ _ ∧ ((s t)⁻¹).val.2 v ∈ _
+      rw [← map_inv]
+      simp only [s, canonicalIdeleNormSection_finite]
+      exact ⟨one_mem _, one_mem _⟩
+    have hval (w : InfinitePlace F₈) : u.val.val.1 w = (s t).val.1 w :=
+      congrArg (fun a : IdeleGroup (𝓞 F₈) F₈ ↦ a.val.1 w) hu
+    have hprob := hc u
+    rw [hu, hval w₁, hval w₂, canonicalNormSection_real hw₁ E₁ hE₁ t,
+      canonicalNormSection_real hw₂ E₂ hE₂ t] at hprob
+    have hpos : 0 < (t.val : ℝ) ^ (Module.finrank ℚ F₈ : ℝ)⁻¹ :=
+      Real.rpow_pos_of_pos (NNReal.coe_pos.mpr t.ne_zero.bot_lt) _
+    simpa [Complex.ofReal_ne_zero.mpr hpos.ne'] using hprob
+
+open scoped Classical in
+/-- `quarticLocalProfile` for the weights `(a, b)`. -/
+private theorem quarticGaussian_localProfile {T : Finset V₈}
+    {w₁ w₂ : InfinitePlace F₈} (E₁ : w₁.Completion →+* ℂ) (E₂ : w₂.Completion →+* ℂ) (a b : ℤ)
+    (c₀ : unramifiedOutside F₈ ∅) (c : unramifiedOutside F₈ T) (hc : c.val = c₀.val)
+    (harch : ∀ u : (integralAdelesOutside F₈ ∅)ˣ,
+      let z₁ := E₁ (u.val.val.1 w₁)
+      let z₂ := E₂ (u.val.val.1 w₂)
+      c₀.val (QuotientGroup.mk (integralIdeleInsertion F₈ ∅ u)) =
+        (z₁ / star z₁) ^ a * (z₂ / star z₂) ^ b)
+    (v : T) (x : 𝓞 F₈) (hx : v.val.asIdeal = Ideal.span {x}) :
+    quarticStageProfile (sIdeleRestriction F₈ T c) v
+      ((quarticAngularRatio (E₁ (algebraMap F₈ _ (x : F₈))) ^ a *
+        quarticAngularRatio (E₂ (algebraMap F₈ _ (x : F₈))) ^ b)⁻¹) := by
+  classical
+  intro s
+  have hx₀ : x ≠ 0 := by
+    intro h
+    exact v.val.ne_bot (by simpa [h] using hx)
+  let z : F₈ˣ := Units.mk0 (x : F₈) (RingOfIntegers.coe_ne_zero_iff.mpr hx₀)
+  let t : (v.val.adicCompletion F₈)ˣ :=
+    Units.map (algebraMap F₈ (v.val.adicCompletion F₈)).toMonoidHom z
+  have ht : Valued.v t.val = v.val.valuation F₈ (z : F₈) :=
+    HeightOneSpectrum.valuedAdicCompletion_eq_valuation' _ _
+  have hval (w : HeightOneSpectrum (𝓞 F₈)) :
+      w.valuation F₈ (z : F₈) = if w = v.val then WithZero.exp (-1 : ℤ) else 1 :=
+    valuation_prime_ideal_generator F₈ v.val x hx w
+  have hπ : Valued.v.IsUniformizer (t : v.val.adicCompletion F₈) := by
+    change Valued.v t.val = _
+    rw [ht, hval, ite_eq_left rfl]
+    exact (congrArg Units.val (Valuation.IsRankOneDiscrete.generator_eq_exp_neg_one_of_surjective
+      (v.val.valuedAdicCompletion_surjective F₈))).symm
+  have hphase := quarticGaussian_uniformizer_phase a b E₁ E₂ c₀ harch v.val t z ht
+    (fun w hw ↦ by rw [hval, ite_eq_right hw])
+  have htphase : sLocalFiniteRestriction v (sIdeleRestriction F₈ T c) t =
+      (quarticAngularRatio (E₁ (algebraMap F₈ _ (x : F₈))) ^ a *
+        quarticAngularRatio (E₂ (algebraMap F₈ _ (x : F₈))) ^ b)⁻¹ := by
+    rw [orbital_finiteRestriction_sIdeleRestriction, hc]
+    rw [HeckeCharacter.restrict, MulChar.ofUnitHom_coe] at hphase
+    exact hphase
+  have hunit (u : (v.val.adicCompletion F₈)ˣ) (hu : ‖u.val‖ = 1) :
+      sLocalFiniteRestriction v (sIdeleRestriction F₈ T c) u = 1 := by
+    rw [orbital_finiteRestriction_sIdeleRestriction, hc]
+    let R := v.val.adicCompletionIntegers F₈
+    let i := Units.map R.subtype.toMonoidHom
+    have hmem : u ∈ R.toSubmonoid.units :=
+      HeightOneSpectrum.adicCompletionIntegers.mem_units_iff_valued_eq_one.mpr
+        (Valued.toNormedField.norm_eq_one_iff.mp hu)
+    let u' : Rˣ := R.toSubmonoid.unitsEquivUnitsType ⟨u, hmem⟩
+    have hi : i u' = u := rfl
+    rw [← hi]
+    exact (mem_unramifiedOutside_iff F₈ ∅ c₀.val).mp c₀.property v.val (by simp) u'
+  exact orbital_localEulerProfile v _ t (norm_uniformizer_adicCompletion v.val _ hπ) _
+    htphase hunit s
+
+/-- The weight-`(a, b)` character at a stage `T`: its restriction, the norm-one part `ω`
+(unramified everywhere, of infinite order), a norm section on which it is trivial, and the
+Euler profile at every place with a global generator. -/
+private theorem quarticGaussian_stageCharacter (a b : ℤ) (hab : (4 : ℤ) ∣ a + 3 * b)
+    (hab0 : a ≠ 0 ∨ b ≠ 0) (T : Finset V₈) :
+    ∃ (ω : PontryaginDual C₁) (hω : NormOneCharacterUnramifiedOutside ω ∅)
+      (c : QuasiCharacter (SIdeleQuotient F₈ T)) (τ : ℝ≥0ˣ →ₜ* SIdeleQuotient F₈ T),
+      let χ := sLocalNormOneCharacter T ω (hω.mono (Finset.empty_subset T))
+      normOneRestriction (sIdeleQuotientNorm F₈ T) c =
+        (⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ).comp χ ∧
+      Function.RightInverse τ (sIdeleQuotientNorm F₈ T) ∧ (∀ t, c (τ t) = 1) ∧
+      ¬ IsOfFinOrder ω ∧
+      ∀ (v : T) (x : 𝓞 F₈), v.val.asIdeal = Ideal.span {x} →
+        quarticStageProfile c v
+          ((quarticAngularRatio (quarticEmbeddingOne (x : F₈)) ^ a *
+            quarticAngularRatio (quarticEmbeddingThree (x : F₈)) ^ b)⁻¹) := by
+  obtain ⟨E₁, E₂, c₀, ω, hc₀, hE₁, hE₂, he₁, he₂, harch, horder⟩ :=
+    quarticBenchmark_global_character_of_weights a b hab quarticEmbeddingOne.toRingHom
+      quarticEmbeddingThree.toRingHom
+      (quarticEmbeddingThree_zeta.trans
+        (congrArg (fun z : ℂ ↦ z ^ 3) quarticEmbeddingOne_zeta).symm)
+  let hω : NormOneCharacterUnramifiedOutside ω ∅ := ⟨c₀, hc₀⟩
+  let c : unramifiedOutside F₈ T := ⟨c₀.val, fun v _ ↦ c₀.property v (by simp)⟩
+  let χ := sLocalNormOneCharacter T ω (hω.mono (Finset.empty_subset T))
+  have hccomp : normOneRestriction (sIdeleQuotientNorm F₈ T) (sIdeleRestriction F₈ T c) =
+      (⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ).comp χ := by
+    ext1 y
+    exact (sLocalNormOneCharacter_eq_sIdeleRestriction ω c hc₀ y).symm
+  obtain ⟨τ, hτ, hcτ⟩ := quarticGaussian_normSection T c _ _
+    quarticEmbedding_places.1 quarticEmbedding_places.2.1 E₁ E₂ hE₁ hE₂ a b harch
+  refine ⟨ω, hω, sIdeleRestriction F₈ T c, τ, hccomp, hτ, hcτ,
+    horder hab0 quarticEmbedding_places.2.2, fun v x hx ↦ ?_⟩
+  have h := quarticGaussian_localProfile E₁ E₂ a b c₀ c rfl harch v x hx
+  rw [he₁, he₂] at h
+  exact h
+
+/-! ### The phases of the weight-`(2, -2)` character -/
+
+/-- The phase at both places over `3` is one: the generators `1 ± √-2` lie in `ℚ(√-2)`, on which
+the two embeddings agree, and the weights sum to zero. -/
+private theorem quarticGaussian_phase_three :
+    (quarticAngularRatio (quarticEmbeddingOne ((1 + (ζint + ζint ^ 3) : 𝓞 F₈) : F₈)) ^ (2 : ℤ) *
+      quarticAngularRatio (quarticEmbeddingThree ((1 + (ζint + ζint ^ 3) : 𝓞 F₈) : F₈)) ^
+        (-2 : ℤ))⁻¹ = 1 ∧
+    (quarticAngularRatio (quarticEmbeddingOne ((1 - (ζint + ζint ^ 3) : 𝓞 F₈) : F₈)) ^ (2 : ℤ) *
+      quarticAngularRatio (quarticEmbeddingThree ((1 - (ζint + ζint ^ 3) : 𝓞 F₈) : F₈)) ^
+        (-2 : ℤ))⁻¹ = 1 := by
+  have key (y : ℂ) (hy : y ≠ 0) :
+      (quarticAngularRatio y ^ (2 : ℤ) * quarticAngularRatio y ^ (-2 : ℤ))⁻¹ = 1 := by
+    have hr : quarticAngularRatio y ≠ 0 := div_ne_zero hy (star_ne_zero.mpr hy)
+    rw [← zpow_add₀ hr]
+    norm_num
+  have hre (s : ℝ) : (1 : ℂ) + s * ((Real.sqrt 2 : ℂ) * Complex.I) ≠ 0 := by
+    intro h
+    have := congrArg Complex.re h
+    simp at this
+  have hxp : ((1 + (ζint + ζint ^ 3) : 𝓞 F₈) : F₈) = 1 + (ζ + ζ ^ 3) := by
+    simp only [map_add, map_one, map_pow]
+    rfl
+  have hxm : ((1 - (ζint + ζint ^ 3) : 𝓞 F₈) : F₈) = 1 - (ζ + ζ ^ 3) := by
+    simp only [map_sub, map_add, map_one, map_pow]
+    rfl
+  constructor
+  · have h₁ : quarticEmbeddingOne ((1 + (ζint + ζint ^ 3) : 𝓞 F₈) : F₈) =
+        1 + (Real.sqrt 2 : ℂ) * Complex.I := by
+      rw [hxp, map_add, map_one, quarticEmbeddings_negativeTwo.1]
+    have h₃ : quarticEmbeddingThree ((1 + (ζint + ζint ^ 3) : 𝓞 F₈) : F₈) =
+        1 + (Real.sqrt 2 : ℂ) * Complex.I := by
+      rw [hxp, map_add, map_one, quarticEmbeddings_negativeTwo.2]
+    rw [h₁, h₃]
+    exact key _ (by simpa using hre 1)
+  · have h₁ : quarticEmbeddingOne ((1 - (ζint + ζint ^ 3) : 𝓞 F₈) : F₈) =
+        1 - (Real.sqrt 2 : ℂ) * Complex.I := by
+      rw [hxm, map_sub, map_one, quarticEmbeddings_negativeTwo.1]
+    have h₃ : quarticEmbeddingThree ((1 - (ζint + ζint ^ 3) : 𝓞 F₈) : F₈) =
+        1 - (Real.sqrt 2 : ℂ) * Complex.I := by
+      rw [hxm, map_sub, map_one, quarticEmbeddings_negativeTwo.2]
+    rw [h₁, h₃]
+    exact key _ (by simpa [sub_eq_add_neg] using hre (-1))
+
+/-- `((2 + i)/√5)² = (2 + i)/(2 - i)`. -/
+private theorem quarticGaussian_sq_two_add_I :
+    ((2 + Complex.I) / (Real.sqrt 5 : ℂ)) ^ 2 = (2 + Complex.I) / (2 - Complex.I) := by
+  have h5 : ((Real.sqrt 5 : ℝ) : ℂ) ^ 2 = 5 := by
+    rw [← Complex.ofReal_pow, Real.sq_sqrt (by norm_num)]
+    norm_num
+  have hm : (2 - Complex.I) ≠ 0 := by
+    intro h
+    have := congrArg Complex.re h
+    norm_num at this
+  rw [div_pow, h5, div_eq_div_iff (by norm_num) hm]
+  linear_combination (-(2 + Complex.I)) * Complex.I_sq
+
+/-- The phase at the place `(2 + i)` over `5` is `ξ²`, the square of the Gaussian phase of
+ERRATA I210. -/
+private theorem quarticGaussian_phase_five :
+    (quarticAngularRatio (quarticEmbeddingOne ((2 + ζint ^ 2 : 𝓞 F₈) : F₈)) ^ (2 : ℤ) *
+      quarticAngularRatio (quarticEmbeddingThree ((2 + ζint ^ 2 : 𝓞 F₈) : F₈)) ^ (-2 : ℤ))⁻¹ =
+      gaussianCrossPrimePhase ^ 2 := by
+  have hx : ((2 + ζint ^ 2 : 𝓞 F₈) : F₈) = 2 + ζ ^ 2 := by
+    simp only [map_add, map_ofNat, map_pow]
+    rfl
+  have h₁ : quarticEmbeddingOne ((2 + ζint ^ 2 : 𝓞 F₈) : F₈) = 2 + Complex.I := by
+    rw [hx, map_add, map_ofNat, quarticEmbeddings_gaussian.1]
+  have h₃ : quarticEmbeddingThree ((2 + ζint ^ 2 : 𝓞 F₈) : F₈) = 2 - Complex.I := by
+    rw [hx, map_add, map_ofNat, quarticEmbeddings_gaussian.2, ← sub_eq_add_neg]
+  have hp : (2 + Complex.I) ≠ 0 := by
+    intro h
+    have := congrArg Complex.re h
+    norm_num at this
+  have hm : (2 - Complex.I) ≠ 0 := by
+    intro h
+    have := congrArg Complex.re h
+    norm_num at this
+  have hstar : star (2 + Complex.I) = 2 - Complex.I := by
+    simp [sub_eq_add_neg]
+  have hr₁ : quarticAngularRatio (2 + Complex.I) = (2 + Complex.I) / (2 - Complex.I) := by
+    rw [quarticAngularRatio, hstar]
+  have hr₃ : quarticAngularRatio (2 - Complex.I) = ((2 + Complex.I) / (2 - Complex.I))⁻¹ := by
+    rw [quarticAngularRatio, inv_div, ← hstar, star_star]
+  have hρ : (2 + Complex.I) / (2 - Complex.I) ≠ 0 := div_ne_zero hp hm
+  rw [h₁, h₃, hr₁, hr₃, inv_zpow', neg_neg, ← zpow_add₀ hρ, ← zpow_neg,
+    ← quarticGaussian_sq_two_add_I, gaussianCrossPrimePhase, ← zpow_natCast _ 2, ← zpow_mul,
+    ← zpow_natCast _ 2, ← zpow_mul]
+  norm_num
+
+/-- The transfer from `y²` to `y`: on the lattice `9^{-s} = 1`, a polynomial bound for
+`(1 - ξ² 25^{-s})⁻¹` gives one for `1 / (1 - ξ 5^{-s})`, by `|1 - y²| ≤ 2 |1 - y|`. -/
+private theorem quarticGaussian_transfer {s : ℂ} {C : ℝ} {d : ℕ} (hC : 0 ≤ C)
+    (hexp : Complex.exp (-(Real.log 9 : ℂ) * s) = 1)
+    (hne : 1 - gaussianCrossPrimePhase * ((5 : ℕ) : ℂ) ^ (-s) ≠ 0)
+    (hb : ‖(1 - gaussianCrossPrimePhase ^ 2 * Complex.exp (-(Real.log 25 : ℂ) * s))⁻¹‖ ≤
+      C * (1 + ‖s‖) ^ d) :
+    1 / (2 * (C + 1)) / (1 + ‖s‖) ^ d ≤
+      ‖1 - gaussianCrossPrimePhase * ((5 : ℕ) : ℂ) ^ (-s)‖ := by
+  obtain ⟨y, hy⟩ : ∃ y, y = gaussianCrossPrimePhase * ((5 : ℕ) : ℂ) ^ (-s) := ⟨_, rfl⟩
+  have hre : s.re = 0 := by
+    have h := congrArg norm hexp
+    rw [Complex.norm_exp, norm_one, Real.exp_eq_one_iff] at h
+    have h9 : Real.log 9 ≠ 0 := (Real.log_pos (by norm_num : (1 : ℝ) < 9)).ne'
+    rw [neg_mul, Complex.neg_re, Complex.re_ofReal_mul, neg_eq_zero, mul_eq_zero] at h
+    exact h.resolve_left h9
+  have hynorm : ‖y‖ = 1 := by
+    rw [hy, norm_mul, norm_gaussianCrossPrimePhase, one_mul,
+      Complex.norm_natCast_cpow_of_pos (by norm_num), Complex.neg_re, hre, neg_zero,
+      Real.rpow_zero]
+  have hy2 : gaussianCrossPrimePhase ^ 2 * Complex.exp (-(Real.log 25 : ℂ) * s) = y ^ 2 := by
+    have h25' : -(Real.log 25 : ℂ) * s = ((2 : ℕ) : ℂ) * (-(Real.log ((5 : ℕ) : ℝ) : ℂ) * s) := by
+      rw [show (25 : ℝ) = 5 ^ 2 by norm_num, Real.log_pow]
+      push_cast
+      ring
+    rw [hy, mul_pow, natCast_cpow_neg_eq_exp (by norm_num), ← Complex.exp_nat_mul, h25']
+  rw [hy2] at hb
+  rw [← hy] at hne ⊢
+  have hy1 : y ≠ 1 := fun h ↦ hne (by rw [h, sub_self])
+  have hX : (1 : ℝ) ≤ (1 + ‖s‖) ^ d := one_le_pow₀ (le_add_of_nonneg_right (norm_nonneg _))
+  have hy0 : 0 < ‖1 - y‖ := norm_pos_iff.mpr (sub_ne_zero.mpr (Ne.symm hy1))
+  rw [div_div, div_le_iff₀ (by positivity)]
+  by_cases hsq : 1 - y ^ 2 = 0
+  · have hyneg : y = -1 := by
+      have hprod : (y - 1) * (y + 1) = 0 := by linear_combination -hsq
+      rcases mul_eq_zero.mp hprod with h | h
+      · exact absurd (sub_eq_zero.mp h) hy1
+      · linear_combination h
+    rw [hyneg, show (1 : ℂ) - -1 = 2 by norm_num, Complex.norm_two]
+    have hCX : 0 ≤ C * (1 + ‖s‖) ^ d := mul_nonneg hC (by positivity)
+    nlinarith
+  · have hpos : 0 < ‖1 - y ^ 2‖ := norm_pos_iff.mpr hsq
+    rw [norm_inv] at hb
+    have h1 : 1 ≤ C * (1 + ‖s‖) ^ d * ‖1 - y ^ 2‖ := by
+      have := (inv_le_iff_one_le_mul₀ hpos).mp hb
+      linarith
+    have h2 : ‖1 - y ^ 2‖ ≤ 2 * ‖1 - y‖ := by
+      rw [show (1 : ℂ) - y ^ 2 = (1 - y) * (1 + y) by ring, norm_mul]
+      have h12 : ‖1 + y‖ ≤ 2 := (norm_add_le _ _).trans (by rw [norm_one, hynorm]; norm_num)
+      nlinarith [norm_nonneg (1 - y)]
+    have hCX : 0 ≤ C * (1 + ‖s‖) ^ d := mul_nonneg hC (by positivity)
+    calc (1 : ℝ) ≤ C * (1 + ‖s‖) ^ d * ‖1 - y ^ 2‖ := h1
+      _ ≤ C * (1 + ‖s‖) ^ d * (2 * ‖1 - y‖) := mul_le_mul_of_nonneg_left h2 hCX
+      _ ≤ ‖1 - y‖ * (2 * (C + 1) * (1 + ‖s‖) ^ d) := by nlinarith
+
+/-! ### The restricted converse -/
+
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349 (#7336), and
+Theorem 7.1.2.3, pp. 317–323 (ERRATA I210, #7279).
+The open statement of #7336 over the single quartic field `ℚ(ζ₈)` gives the Gaussian bound
+`GaussianCrossPrimeBound`, the `ℚ(i)` instance of the open input of #7279. So proving #7336 even
+over one quartic field would prove an open bound.
+The stage is `quarticBenchmark_gaussianPlaceData`: the two places over `3`, of norm `9`, and the
+place `(2 + i)` over `5`, of norm `25`. The character is the angular character of weights
+`(2, -2)` (`quarticBenchmark_global_character_of_weights`); its phases are `1` over `3` and `ξ²`
+at `(2 + i)`. The poles `s_n = -2πin / log 9` are repeated primary poles
+(`orbitalIndices_of_localEulerProfiles`), at which the Euler factor of `(2 + i)` is
+`(1 - y_n²)⁻¹` with `y_n = ξ 5^{-s_n}`.
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_of_shiftMinima` bounds it
+polynomially, and `|1 - y²| ≤ 2 |1 - y|` gives the bound for `y`.
+Reconstruction: The paper states neither open statement; both are the project's formulations,
+and so is this implication. -/
+theorem gaussianCrossPrimeBound_of_shiftMinima (hmin : ShiftMinimaStatement F₈) :
+    GaussianCrossPrimeBound := by
+  classical
+  obtain ⟨S, S₀, p, w₁, w₂, v, -, -, hdis, hsat, hP, hw₁S₀, hw₂S₀, hvS₀, hwne, hg₁, hg₂, hgv,
+    h9₁, h9₂, h25⟩ := quarticBenchmark_gaussianPlaceData
+  obtain ⟨ω, hω, c, τ, hccomp, hτ, hcτ, horder, hprofile⟩ :=
+    quarticGaussian_stageCharacter 2 (-2) (by norm_num) (Or.inl two_ne_zero) (S ∪ S₀)
+  let χ := sLocalNormOneCharacter (S ∪ S₀) ω (hω.mono (Finset.empty_subset (S ∪ S₀)))
+  have hST : S ⊆ S ∪ S₀ := Finset.subset_union_left
+  have hu : NormOneCharacterUnramifiedOutside ω S := hω.mono (Finset.empty_subset S)
+  have hw₁ : w₁.val ∈ sLocalPrimaryPlaces (S ∪ S₀) p := by
+    rw [hP]
+    exact hw₁S₀
+  have hw₂ : w₂.val ∈ sLocalPrimaryPlaces (S ∪ S₀) p := by
+    rw [hP]
+    exact hw₂S₀
+  have hv : v.val ∉ sLocalPrimaryPlaces (S ∪ S₀) p := by
+    rw [hP]
+    exact hvS₀
+  have hω₁ : ω ≠ 1 := by
+    rintro rfl
+    exact horder IsOfFinOrder.one
+  obtain ⟨d, C, hC, hbound⟩ :=
+    sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_of_shiftMinima hmin hST rfl
+      hdis hsat (quarticBenchmark_sInteger_picard _) p ⟨w₁.val, hw₁⟩ hP.subset ω hu χ rfl hω₁
+      τ hτ v hv
+  have hL : (Real.log 9 : ℂ) ≠ 0 := by
+    exact_mod_cast (Real.log_pos (by norm_num : (1 : ℝ) < 9)).ne'
+  obtain ⟨j, hj⟩ := orbitalIndices_of_localEulerProfiles (sLocalPrimaryPlaces (S ∪ S₀) p) c χ
+    hccomp τ hτ hcτ w₁ w₂ v hw₁ hw₂ hwne
+    (fun n : ℤ ↦ -(n * (2 * Real.pi * Complex.I)) / (Real.log 9 : ℂ)) (Real.log 9 : ℂ)
+    (Real.log 25 : ℂ) (gaussianCrossPrimePhase ^ 2) hL
+    (fun n ↦ Complex.exp_eq_one_iff.mpr ⟨n, by field_simp⟩)
+    (fun w hw z ↦ by
+      rcases Set.mem_insert_iff.mp hw with rfl | hw
+      · have h := hprofile w _ hg₁ z
+        rw [quarticGaussian_phase_three.1, h9₁] at h
+        simpa only [one_mul, Nat.cast_ofNat] using h
+      · rw [Set.mem_singleton_iff.mp hw]
+        have h := hprofile w₂ _ hg₂ z
+        rw [quarticGaussian_phase_three.2, h9₂] at h
+        simpa only [one_mul, Nat.cast_ofNat] using h)
+    (fun z ↦ by
+      have h := hprofile v _ hgv z
+      rw [quarticGaussian_phase_five, h25] at h
+      simpa only [Nat.cast_ofNat] using h)
+  refine ⟨1 / (2 * (C + 1)), d, by positivity, fun s hs9 hne ↦ ?_⟩
+  have hexp : Complex.exp (-(Real.log 9 : ℂ) * s) = 1 := by
+    rw [one_mul, natCast_cpow_neg_eq_exp (by norm_num)] at hs9
+    simpa only [Nat.cast_ofNat] using hs9
+  obtain ⟨m, hm⟩ := Complex.exp_eq_one_iff.mp hexp
+  have hsm : -(m * (2 * Real.pi * Complex.I)) / (Real.log 9 : ℂ) = s := by
+    rw [div_eq_iff hL]
+    linear_combination hm
+  obtain ⟨hoff, -, -, ht, hE⟩ := hj m
+  have hb := hbound (j m) (by rw [hoff]; exact one_ne_zero)
+  rw [ht, hE, hsm] at hb
+  exact quarticGaussian_transfer hC hexp hne hb
+
+/-! ### The Gaussian bound from the Laurent ratio bounds over `ℚ(ζ₈)` -/
+
+/-- `ξ²` and `ξ⁻²` differ, that is `ξ⁴ ≠ 1`: `((2 + i)/√5)² = (3 + 4i)/5` and
+`(3 + 4i)⁸ ≠ 5⁸`, its imaginary part being `354144`. -/
+private theorem quarticGaussian_phase_sq_ne_inv :
+    gaussianCrossPrimePhase ^ 2 ≠ (gaussianCrossPrimePhase ^ 2)⁻¹ := by
+  intro h
+  have hξ0 : gaussianCrossPrimePhase ≠ 0 :=
+    norm_ne_zero_iff.mp (by rw [norm_gaussianCrossPrimePhase]; exact one_ne_zero)
+  have h4 : gaussianCrossPrimePhase ^ 4 = 1 := by
+    have h' := congrArg (· * gaussianCrossPrimePhase ^ 2) h
+    simp only [inv_mul_cancel₀ (pow_ne_zero 2 hξ0)] at h'
+    rw [← h']
+    ring
+  have hm : (2 - Complex.I) ≠ 0 := by
+    intro h0
+    have := congrArg Complex.re h0
+    norm_num at this
+  have h8 : ((2 + Complex.I) / (2 - Complex.I)) ^ 8 = 1 := by
+    rw [← quarticGaussian_sq_two_add_I, ← pow_mul]
+    rw [gaussianCrossPrimePhase, ← zpow_natCast, ← zpow_mul] at h4
+    have h16 : (((2 + Complex.I) / (Real.sqrt 5 : ℂ)) ^ (16 : ℕ))⁻¹ = 1 := by
+      rw [← zpow_natCast, ← zpow_neg]
+      exact h4
+    simpa using h16
+  have hq : (2 + Complex.I) / (2 - Complex.I) = (3 + 4 * Complex.I) / 5 := by
+    rw [div_eq_div_iff hm (by norm_num)]
+    linear_combination (4 : ℂ) * Complex.I_sq
+  rw [hq, div_pow, div_eq_one_iff_eq (by norm_num)] at h8
+  have him := congrArg Complex.im h8
+  norm_num [pow_succ, Complex.mul_im, Complex.mul_re] at him
+
+/-- The phase at the place `(2 - i)` over `5` is `ξ⁻²`: the two embeddings exchange `2 ± i`,
+so the angular values are those of `(2 + i)`, inverted. -/
+private theorem quarticGaussian_phase_five_conj :
+    (quarticAngularRatio (quarticEmbeddingOne ((2 - ζint ^ 2 : 𝓞 F₈) : F₈)) ^ (2 : ℤ) *
+      quarticAngularRatio (quarticEmbeddingThree ((2 - ζint ^ 2 : 𝓞 F₈) : F₈)) ^ (-2 : ℤ))⁻¹ =
+      (gaussianCrossPrimePhase ^ 2)⁻¹ := by
+  rw [← quarticGaussian_phase_five]
+  have hx : ((2 - ζint ^ 2 : 𝓞 F₈) : F₈) = 2 - ζ ^ 2 := by
+    simp only [map_sub, map_ofNat, map_pow]
+    rfl
+  have hy : ((2 + ζint ^ 2 : 𝓞 F₈) : F₈) = 2 + ζ ^ 2 := by
+    simp only [map_add, map_ofNat, map_pow]
+    rfl
+  have h₁ : quarticEmbeddingOne ((2 - ζint ^ 2 : 𝓞 F₈) : F₈) = 2 - Complex.I := by
+    rw [hx, map_sub, map_ofNat, quarticEmbeddings_gaussian.1]
+  have h₃ : quarticEmbeddingThree ((2 - ζint ^ 2 : 𝓞 F₈) : F₈) = 2 + Complex.I := by
+    rw [hx, map_sub, map_ofNat, quarticEmbeddings_gaussian.2, sub_neg_eq_add]
+  have g₁ : quarticEmbeddingOne ((2 + ζint ^ 2 : 𝓞 F₈) : F₈) = 2 + Complex.I := by
+    rw [hy, map_add, map_ofNat, quarticEmbeddings_gaussian.1]
+  have g₃ : quarticEmbeddingThree ((2 + ζint ^ 2 : 𝓞 F₈) : F₈) = 2 - Complex.I := by
+    rw [hy, map_add, map_ofNat, quarticEmbeddings_gaussian.2, ← sub_eq_add_neg]
+  have hp : (2 + Complex.I) ≠ 0 := by
+    intro h
+    have := congrArg Complex.re h
+    norm_num at this
+  have hm : (2 - Complex.I) ≠ 0 := by
+    intro h
+    have := congrArg Complex.re h
+    norm_num at this
+  have hr : quarticAngularRatio (2 - Complex.I) = (quarticAngularRatio (2 + Complex.I))⁻¹ := by
+    have hs₁ : star (2 + Complex.I) = 2 - Complex.I := by simp [sub_eq_add_neg]
+    have hs₂ : star (2 - Complex.I) = 2 + Complex.I := by rw [← hs₁, star_star]
+    rw [quarticAngularRatio, quarticAngularRatio, hs₁, hs₂, inv_div]
+  rw [h₁, h₃, g₁, g₃, hr, inv_zpow', inv_zpow', inv_inv, neg_neg, mul_comm, mul_inv,
+    ← zpow_neg, neg_neg]
+
+/-- `quarticBenchmark_gaussianPlaceData` with the whole fibre over `5`: the stage of the four places
+of `ℚ(ζ₈)` over `3` and `5`, generated by `1 ± √-2` (norm `9`) and `2 ± i` (norm `25`). It is
+saturated, and the places over `3` lie in its primary part at `p = 3`. -/
+private theorem quarticGaussian_fullPlaceData :
+    ∃ (S : Finset V₈) (p : Vℚ) (w₁ w₂ v v' : S),
+      IsSaturatedPlaceSet S ∧ w₁.val ∈ sLocalPrimaryPlaces S p ∧
+      w₂.val ∈ sLocalPrimaryPlaces S p ∧ w₁ ≠ w₂ ∧ v ≠ v' ∧
+      (∀ x : S, x = w₁ ∨ x = w₂ ∨ x = v ∨ x = v') ∧
+      w₁.val.asIdeal = Ideal.span {1 + (ζint + ζint ^ 3)} ∧
+      w₂.val.asIdeal = Ideal.span {1 - (ζint + ζint ^ 3)} ∧
+      v.val.asIdeal = Ideal.span {2 + ζint ^ 2} ∧
+      v'.val.asIdeal = Ideal.span {2 - ζint ^ 2} ∧
+      w₁.val.asIdeal.absNorm = 9 ∧ w₂.val.asIdeal.absNorm = 9 ∧
+      v.val.asIdeal.absNorm = 25 ∧ v'.val.asIdeal.absNorm = 25 := by
+  classical
+  obtain ⟨n₁, n₂, n₅⟩ := quarticGaussian_generator_norms
+  obtain ⟨h3, h5⟩ := quarticGaussian_products
+  have n₅' : (Ideal.span {2 - ζint ^ 2}).absNorm = 25 := by
+    rw [Ideal.absNorm_span_singleton, ← quarticGaussian_norms_eq.2, ← Ideal.absNorm_span_singleton]
+    exact n₅
+  have : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
+  have : Fact (Nat.Prime 3) := ⟨Nat.prime_three⟩
+  have : Fact (Nat.Prime 5) := ⟨by decide⟩
+  obtain ⟨hcard3, hQ3⟩ :=
+    quarticGaussian_primes_over 3 (by decide) (orderOf_eq_prime (by decide) (by decide))
+  obtain ⟨hcard5, hQ5⟩ :=
+    quarticGaussian_primes_over 5 (by decide) (orderOf_eq_prime (by decide) (by decide))
+  let g₁ : 𝓞 F₈ := 1 + (ζint + ζint ^ 3)
+  let g₂ : 𝓞 F₈ := 1 - (ζint + ζint ^ 3)
+  let h₁ : 𝓞 F₈ := 2 + ζint ^ 2
+  let h₂ : 𝓞 F₈ := 2 - ζint ^ 2
+  let P₃ : Ideal ℤ := Ideal.span {((3 : ℕ) : ℤ)}
+  let P₅ : Ideal ℤ := Ideal.span {((5 : ℕ) : ℤ)}
+  have h3₁ : ((3 : ℕ) : 𝓞 F₈) ∈ Ideal.span {g₁} :=
+    Ideal.mem_span_singleton.mpr ⟨g₂, by rw [Nat.cast_ofNat]; exact h3.symm⟩
+  have h3₂ : ((3 : ℕ) : 𝓞 F₈) ∈ Ideal.span {g₂} :=
+    Ideal.mem_span_singleton.mpr ⟨g₁, by rw [Nat.cast_ofNat, mul_comm]; exact h3.symm⟩
+  have h5₁ : ((5 : ℕ) : 𝓞 F₈) ∈ Ideal.span {h₁} :=
+    Ideal.mem_span_singleton.mpr ⟨h₂, by rw [Nat.cast_ofNat]; exact h5.symm⟩
+  have h5₂ : ((5 : ℕ) : 𝓞 F₈) ∈ Ideal.span {h₂} :=
+    Ideal.mem_span_singleton.mpr ⟨h₁, by rw [Nat.cast_ofNat, mul_comm]; exact h5.symm⟩
+  have hI : Ideal.span {g₁} ∈ P₃.primesOver (𝓞 F₈) :=
+    quarticGaussian_span_mem_primesOver 3 9 g₁ (by norm_num) n₁ h3₁ (by simpa using hQ3)
+  have hJ : Ideal.span {g₂} ∈ P₃.primesOver (𝓞 F₈) :=
+    quarticGaussian_span_mem_primesOver 3 9 g₂ (by norm_num) n₂ h3₂ (by simpa using hQ3)
+  have hK : Ideal.span {h₁} ∈ P₅.primesOver (𝓞 F₈) :=
+    quarticGaussian_span_mem_primesOver 5 25 h₁ (by norm_num) n₅ h5₁ (by simpa using hQ5)
+  have hK' : Ideal.span {h₂} ∈ P₅.primesOver (𝓞 F₈) :=
+    quarticGaussian_span_mem_primesOver 5 25 h₂ (by norm_num) n₅' h5₂ (by simpa using hQ5)
+  have hIJ : Ideal.span {g₁} ≠ Ideal.span {g₂} := by
+    intro heq
+    have h2 : (2 : 𝓞 F₈) ∈ Ideal.span {g₁} := by
+      have hsum := (Ideal.span {g₁}).add_mem (Ideal.mem_span_singleton_self g₁)
+        (heq ▸ Ideal.mem_span_singleton_self g₂)
+      rwa [show g₁ + g₂ = 2 by dsimp [g₁, g₂]; ring] at hsum
+    have h1 : (1 : 𝓞 F₈) ∈ Ideal.span {g₁} := by
+      have hsub := (Ideal.span {g₁}).sub_mem h3₁ h2
+      rwa [Nat.cast_ofNat, show (3 : 𝓞 F₈) - 2 = 1 by norm_num] at hsub
+    exact hI.1.ne_top ((Ideal.eq_top_iff_one _).mpr h1)
+  have hKK : Ideal.span {h₁} ≠ Ideal.span {h₂} := by
+    intro heq
+    have h4 : (4 : 𝓞 F₈) ∈ Ideal.span {h₁} := by
+      have hsum := (Ideal.span {h₁}).add_mem (Ideal.mem_span_singleton_self h₁)
+        (heq ▸ Ideal.mem_span_singleton_self h₂)
+      rwa [show h₁ + h₂ = 4 by dsimp [h₁, h₂]; ring] at hsum
+    have h1 : (1 : 𝓞 F₈) ∈ Ideal.span {h₁} := by
+      have hsub := (Ideal.span {h₁}).sub_mem h5₁ h4
+      rwa [Nat.cast_ofNat, show (5 : 𝓞 F₈) - 4 = 1 by norm_num] at hsub
+    exact hK.1.ne_top ((Ideal.eq_top_iff_one _).mpr h1)
+  have h3bot : P₃ ≠ ⊥ := by simp [P₃]
+  have h5bot : P₅ ≠ ⊥ := by simp [P₅]
+  let W₁ : V₈ := ⟨Ideal.span {g₁}, hI.1, Ideal.ne_bot_of_mem_primesOver h3bot hI⟩
+  let W₂ : V₈ := ⟨Ideal.span {g₂}, hJ.1, Ideal.ne_bot_of_mem_primesOver h3bot hJ⟩
+  let V : V₈ := ⟨Ideal.span {h₁}, hK.1, Ideal.ne_bot_of_mem_primesOver h5bot hK⟩
+  let V' : V₈ := ⟨Ideal.span {h₂}, hK'.1, Ideal.ne_bot_of_mem_primesOver h5bot hK'⟩
+  let p := W₁.under (𝓞 ℚ)
+  let q := V.under (𝓞 ℚ)
+  have hover3 (x : V₈) : x.asIdeal ∈ P₃.primesOver (𝓞 F₈) ↔ x.under (𝓞 ℚ) = p := by
+    rw [rationalPlace_under_int_eq_iff, hI.2.over.symm]
+    exact ⟨fun hx ↦ hx.2.over.symm, fun hx ↦ ⟨x.isPrime, ⟨hx.symm⟩⟩⟩
+  have hover5 (x : V₈) : x.asIdeal ∈ P₅.primesOver (𝓞 F₈) ↔ x.under (𝓞 ℚ) = q := by
+    rw [rationalPlace_under_int_eq_iff, hK.2.over.symm]
+    exact ⟨fun hx ↦ hx.2.over.symm, fun hx ↦ ⟨x.isPrime, ⟨hx.symm⟩⟩⟩
+  have h3f : (P₃.primesOver (𝓞 F₈)).Finite := by
+    have : P₃.IsMaximal := Int.ideal_span_isMaximal_of_prime 3
+    exact IsDedekindDomain.primesOver_finite P₃ (𝓞 F₈)
+  have h5f : (P₅.primesOver (𝓞 F₈)).Finite := by
+    have : P₅.IsMaximal := Int.ideal_span_isMaximal_of_prime 5
+    exact IsDedekindDomain.primesOver_finite P₅ (𝓞 F₈)
+  have hfull3 : ({Ideal.span {g₁}, Ideal.span {g₂}} : Set (Ideal (𝓞 F₈))) =
+      P₃.primesOver (𝓞 F₈) := by
+    apply Set.eq_of_subset_of_ncard_le _ _ h3f
+    · intro M hM
+      rcases hM with h | h
+      · exact h ▸ hI
+      · have he : M = Ideal.span {g₂} := h
+        exact he ▸ hJ
+    · rw [Set.ncard_pair_eq_two_iff.mpr hIJ]
+      exact hcard3.le
+  have hfull5 : ({Ideal.span {h₁}, Ideal.span {h₂}} : Set (Ideal (𝓞 F₈))) =
+      P₅.primesOver (𝓞 F₈) := by
+    apply Set.eq_of_subset_of_ncard_le _ _ h5f
+    · intro M hM
+      rcases hM with h | h
+      · exact h ▸ hK
+      · have he : M = Ideal.span {h₂} := h
+        exact he ▸ hK'
+    · rw [Set.ncard_pair_eq_two_iff.mpr hKK]
+      exact hcard5.le
+  have hS3 (x : V₈) (hx : x.under (𝓞 ℚ) = p) : x = W₁ ∨ x = W₂ := by
+    have hm := (hover3 x).mpr hx
+    rw [← hfull3] at hm
+    rcases hm with h | h
+    · exact Or.inl (HeightOneSpectrum.ext h)
+    · exact Or.inr (HeightOneSpectrum.ext h)
+  have hS5 (x : V₈) (hx : x.under (𝓞 ℚ) = q) : x = V ∨ x = V' := by
+    have hm := (hover5 x).mpr hx
+    rw [← hfull5] at hm
+    rcases hm with h | h
+    · exact Or.inl (HeightOneSpectrum.ext h)
+    · exact Or.inr (HeightOneSpectrum.ext h)
+  have hW₂p : W₂.under (𝓞 ℚ) = p := (hover3 W₂).mp hJ
+  have hV'q : V'.under (𝓞 ℚ) = q := (hover5 V').mp hK'
+  let S : Finset V₈ := {W₁, W₂, V, V'}
+  have hsat : IsSaturatedPlaceSet S := by
+    intro x y hx hy
+    simp only [S, Finset.mem_insert, Finset.mem_singleton] at hx ⊢
+    rcases hx with rfl | rfl | rfl | rfl
+    · rcases hS3 y hy with h | h <;> simp [h]
+    · rcases hS3 y (hy.trans hW₂p) with h | h <;> simp [h]
+    · rcases hS5 y hy with h | h <;> simp [h]
+    · rcases hS5 y (hy.trans hV'q) with h | h <;> simp [h]
+  let w₁ : S := ⟨W₁, by simp [S]⟩
+  let w₂ : S := ⟨W₂, by simp [S]⟩
+  let v : S := ⟨V, by simp [S]⟩
+  let v' : S := ⟨V', by simp [S]⟩
+  refine ⟨S, p, w₁, w₂, v, v', hsat, (mem_sLocalPrimaryPlaces p W₁).mpr ⟨by simp [S], rfl⟩,
+    (mem_sLocalPrimaryPlaces p W₂).mpr ⟨by simp [S], hW₂p⟩,
+    fun hw ↦ hIJ (congrArg (fun y : S ↦ y.val.asIdeal) hw),
+    fun hw ↦ hKK (congrArg (fun y : S ↦ y.val.asIdeal) hw), ?_, rfl, rfl, rfl, rfl,
+    n₁, n₂, n₅, n₅'⟩
+  rintro ⟨x, hx⟩
+  simp only [S, Finset.mem_insert, Finset.mem_singleton] at hx
+  rcases hx with rfl | rfl | rfl | rfl
+  · exact Or.inl rfl
+  · exact Or.inr (Or.inl rfl)
+  · exact Or.inr (Or.inr (Or.inl rfl))
+  · exact Or.inr (Or.inr (Or.inr rfl))
+
+/-- Paper: Theorem 7.3.1.6(2)–(3), pp. 345, 349 (ERRATA I230), and Theorem 7.1.2.3,
+pp. 318, 322–323 (ERRATA I210, #7279).
+Over `ℚ(ζ₈)` the Laurent ratio bounds imply the open Gaussian bound `GaussianCrossPrimeBound`.
+The stage is the four places over `3` and `5` (saturated, with trivial class group), `p = 3`,
+and the character is the angular character of weights `(2, -2)`
+(`quarticBenchmark_global_character_of_weights`): its phases are `1` at the two places over `3`
+(norm `9`), `ξ²` at `(2 + i)` and `ξ⁻²` at `(2 - i)` (norm `25`). At the repeated poles
+`s ∈ 2πiℤ / log 9` the offset-one Laurent ratio differs by a polynomially bounded amount from
+`log 25 · (b + b')` (`rhoLaurent_offsetOne_eulerSum`), where `b = 1 - (1 - y)⁻¹` with
+`y = ξ² 25^{-s}` and `b'` is the same with `ξ⁻²`. Since `|y - y'| = |ξ² - ξ⁻²| > 0`, the two
+Euler denominators are not small at the same pole, so the ratio bound bounds `|1 - y|⁻¹`
+polynomially, and `|1 - y| ≤ 2 |1 - ξ 5^{-s}|` gives the Gaussian bound.
+Reconstruction: The paper states neither side. The ratio bounds are the project's reconstruction
+of the hypothesis of the polar half of Theorem 7.3.1.6 (#7336), and the Gaussian bound is the
+`ℚ(i)` instance of the obstruction of ERRATA I210 (#7279). -/
+theorem gaussianCrossPrimeBound_of_polarLaurentBounds
+    (h : PolarLaurentBounds (CyclotomicField 8 ℚ)) : GaussianCrossPrimeBound := by
+  classical
+  obtain ⟨S, p, w₁, w₂, v, v', hsat, hw₁, hw₂, hwne, hvv', hall, hg₁, hg₂, hgv, hgv',
+    h9₁, h9₂, h25, h25'⟩ := quarticGaussian_fullPlaceData
+  obtain ⟨ω₀, hω₀, c, τ, hccomp, hτ, hcτ, -, hprofile⟩ :=
+    quarticGaussian_stageCharacter 2 (-2) (by norm_num) (Or.inl two_ne_zero) S
+  let χ := sLocalNormOneCharacter S ω₀ (hω₀.mono (Finset.empty_subset S))
+  obtain ⟨d, K, hK, hsum⟩ := eulerSum_bound_of_laurentBounds p χ τ hτ
+    (h S p χ hsat ⟨w₁.val, hw₁⟩ (quarticBenchmark_sInteger_picard _))
+  let shift := quasiCharacterNormTwist (sIdeleQuotientNorm F₈ S)
+    (isProperMap_sIdeleQuotientNorm F₈ S).continuous
+  obtain ⟨ξ2, hξ2def⟩ : ∃ ξ2, ξ2 = gaussianCrossPrimePhase ^ 2 := ⟨_, rfl⟩
+  have hE₁ (z : ℂ) : finiteLocalEulerFactor w₁.val (sLocalFiniteRestriction w₁ (shift c z)) =
+      (1 - Complex.exp (-(Real.log 9 : ℂ) * z))⁻¹ := by
+    have h := hprofile w₁ _ hg₁ z
+    rw [quarticGaussian_phase_three.1, h9₁] at h
+    simpa only [one_mul, Nat.cast_ofNat] using h
+  have hE₂ (z : ℂ) : finiteLocalEulerFactor w₂.val (sLocalFiniteRestriction w₂ (shift c z)) =
+      (1 - Complex.exp (-(Real.log 9 : ℂ) * z))⁻¹ := by
+    have h := hprofile w₂ _ hg₂ z
+    rw [quarticGaussian_phase_three.2, h9₂] at h
+    simpa only [one_mul, Nat.cast_ofNat] using h
+  have hEv (z : ℂ) : finiteLocalEulerFactor v.val (sLocalFiniteRestriction v (shift c z)) =
+      (1 - ξ2 * Complex.exp (-(Real.log 25 : ℂ) * z))⁻¹ := by
+    have h := hprofile v _ hgv z
+    rw [quarticGaussian_phase_five, h25, ← hξ2def] at h
+    simpa only [Nat.cast_ofNat] using h
+  have hEv' (z : ℂ) : finiteLocalEulerFactor v'.val (sLocalFiniteRestriction v' (shift c z)) =
+      (1 - ξ2⁻¹ * Complex.exp (-(Real.log 25 : ℂ) * z))⁻¹ := by
+    have h := hprofile v' _ hgv' z
+    rw [quarticGaussian_phase_five_conj, h25', ← hξ2def] at h
+    simpa only [Nat.cast_ofNat] using h
+  -- the repeated poles at `3` and their primary indices of offset one
+  have hL : (Real.log 9 : ℂ) ≠ 0 := by
+    exact_mod_cast (Real.log_pos (by norm_num : (1 : ℝ) < 9)).ne'
+  let s (n : ℤ) : ℂ := -(n * (2 * Real.pi * Complex.I)) / (Real.log 9 : ℂ)
+  have hs (n : ℤ) : Complex.exp (-(Real.log 9 : ℂ) * s n) = 1 :=
+    Complex.exp_eq_one_iff.mpr ⟨n, by simp only [s]; field_simp⟩
+  have hpole₁ (n : ℤ) : w₁ ∈ sLocalFinitePolePlaces (shift c (s n)) :=
+    quarticOrbital_mem_pole c w₁ _ hL (s n) (hs n) hE₁
+  have hpole₂ (n : ℤ) : w₂ ∈ sLocalFinitePolePlaces (shift c (s n)) :=
+    quarticOrbital_mem_pole c w₂ _ hL (s n) (hs n) hE₂
+  have hmul (n : ℤ) :
+      1 < sLocalFinitePoleMultiplicity (sLocalPrimaryPlaces S p) (shift c (s n)) :=
+    Finset.one_lt_card.mpr ⟨w₁, Finset.mem_filter.mpr ⟨hpole₁ n, hw₁⟩,
+      w₂, Finset.mem_filter.mpr ⟨hpole₂ n, hw₂⟩, hwne⟩
+  have hcomponent (z : ℂ) : normOneRestriction (sIdeleQuotientNorm F₈ S) (shift c z) =
+      normOneRestriction (sIdeleQuotientNorm F₈ S) c := by
+    ext1 g
+    change c g.val * (((sIdeleQuotientNorm F₈ S g.val).val : ℝ) : ℂ) ^ z = c g.val
+    rw [MonoidHom.mem_ker.mp g.property, Units.val_one, NNReal.coe_one, Complex.ofReal_one,
+      Complex.one_cpow, mul_one]
+  let j (n : ℤ) : SLocalOrbitalIndex (F := F₈) (S := S) (sLocalPrimaryPlaces S p) χ :=
+    ⟨(shift c (s n), 1), (hcomponent _).trans hccomp, hmul n⟩
+  have hheight (n : ℤ) : (existsUnique_complexPower ((j n).val.1.comp τ)).exists.choose = s n := by
+    let X := (shift c (s n)).comp τ
+    apply (existsUnique_complexPower X).unique (existsUnique_complexPower X).exists.choose_spec
+    intro x
+    change c (τ x) * (((sIdeleQuotientNorm F₈ S (τ x)).val : ℝ) : ℂ) ^ s n =
+      ((x.val : ℝ) : ℂ) ^ s n
+    rw [hcτ, hτ, one_mul]
+  -- the constants
+  have hξ2 : ‖ξ2‖ = 1 := by rw [hξ2def, norm_pow, norm_gaussianCrossPrimePhase, one_pow]
+  obtain ⟨κ, hκdef⟩ : ∃ κ, κ = ‖ξ2 - ξ2⁻¹‖ := ⟨_, rfl⟩
+  have hκ : 0 < κ := hκdef ▸ norm_pos_iff.mpr
+    (sub_ne_zero.mpr (hξ2def ▸ quarticGaussian_phase_sq_ne_inv))
+  have h25pos : 0 < Real.log 25 := Real.log_pos (by norm_num)
+  obtain ⟨C, hCdef⟩ : ∃ C : ℝ, C = K / Real.log 25 + 4 / κ := ⟨_, rfl⟩
+  have hC : 0 ≤ C := hCdef ▸ by positivity
+  refine ⟨1 / (2 * (C + 1)), d, by positivity, fun s0 hs9 hne ↦ ?_⟩
+  have hexp : Complex.exp (-(Real.log 9 : ℂ) * s0) = 1 := by
+    rw [one_mul, natCast_cpow_neg_eq_exp (by norm_num)] at hs9
+    simpa only [Nat.cast_ofNat] using hs9
+  obtain ⟨m, hm⟩ := Complex.exp_eq_one_iff.mp hexp
+  have hsm : s m = s0 := by
+    change -(m * (2 * Real.pi * Complex.I)) / (Real.log 9 : ℂ) = s0
+    rw [div_eq_iff hL]
+    linear_combination hm
+  refine quarticGaussian_transfer hC hexp hne ?_
+  rw [← hξ2def]
+  -- the Euler sum at the index `j m`
+  have hS := hsum (j m) rfl
+  rw [hheight m, hsm] at hS
+  have hre : s0.re = 0 := by
+    have h := congrArg norm hexp
+    rw [Complex.norm_exp, norm_one, Real.exp_eq_one_iff] at h
+    have h9 : Real.log 9 ≠ 0 := (Real.log_pos (by norm_num : (1 : ℝ) < 9)).ne'
+    rw [neg_mul, Complex.neg_re, Complex.re_ofReal_mul, neg_eq_zero, mul_eq_zero] at h
+    exact h.resolve_left h9
+  have hX : ‖Complex.exp (-(Real.log 25 : ℂ) * s0)‖ = 1 := by
+    rw [Complex.norm_exp, neg_mul, Complex.neg_re, Complex.re_ofReal_mul, hre, mul_zero, neg_zero,
+      Real.exp_zero]
+  obtain ⟨y, hydef⟩ : ∃ y, y = ξ2 * Complex.exp (-(Real.log 25 : ℂ) * s0) := ⟨_, rfl⟩
+  obtain ⟨y', hy'def⟩ : ∃ y', y' = ξ2⁻¹ * Complex.exp (-(Real.log 25 : ℂ) * s0) := ⟨_, rfl⟩
+  rw [← hydef]
+  have hy : ‖y‖ = 1 := by rw [hydef, norm_mul, hξ2, hX, one_mul]
+  have hy' : ‖y'‖ = 1 := by rw [hy'def, norm_mul, norm_inv, hξ2, hX, inv_one, one_mul]
+  have hyy' : ‖y - y'‖ = κ := by
+    rw [show y - y' = (ξ2 - ξ2⁻¹) * Complex.exp (-(Real.log 25 : ℂ) * s0) by
+      rw [hydef, hy'def]; ring, norm_mul, hX, mul_one, hκdef]
+  have hW : 1 ≤ (1 + ‖s0‖) ^ d := one_le_pow₀ (le_add_of_nonneg_right (norm_nonneg _))
+  by_cases hy1 : y = 1
+  · rw [hy1, sub_self, inv_zero, norm_zero]
+    positivity
+  have hy1' : 1 - y ≠ 0 := sub_ne_zero.mpr (Ne.symm hy1)
+  have hCκ : 2 / κ ≤ C := by
+    have : 2 / κ ≤ 4 / κ := div_le_div_of_nonneg_right (by norm_num) hκ.le
+    rw [hCdef]
+    linarith [div_nonneg hK h25pos.le]
+  by_cases hfar : κ / 2 ≤ ‖1 - y‖
+  · rw [norm_inv]
+    calc ‖1 - y‖⁻¹ ≤ (κ / 2)⁻¹ := inv_anti₀ (by positivity) hfar
+      _ = 2 / κ := by rw [inv_div]
+      _ ≤ C := hCκ
+      _ ≤ C * (1 + ‖s0‖) ^ d := le_mul_of_one_le_right hC hW
+  rw [not_le] at hfar
+  have hfar' : κ / 2 < ‖1 - y'‖ := by
+    have h1 : ‖y - y'‖ ≤ ‖1 - y'‖ + ‖1 - y‖ := by
+      rw [show y - y' = (1 - y') - (1 - y) by ring]
+      exact norm_sub_le _ _
+    linarith
+  have hy'1 : 1 - y' ≠ 0 := norm_pos_iff.mp (by linarith)
+  -- evaluate the Euler sum: only the two places over `5` contribute
+  have hzero (x : S) (hx : x = w₁ ∨ x = w₂) :
+      finiteLocalEulerFactor x.val (sLocalFiniteRestriction x (shift c (s m))) = 0 := by
+    rcases hx with rfl | rfl
+    · rw [hE₁, hs m, sub_self, inv_zero]
+    · rw [hE₂, hs m, sub_self, inv_zero]
+  let f (x : S) : ℂ :=
+    (if finiteLocalEulerFactor x.val (sLocalFiniteRestriction x (shift c (s m))) = 0 then 0
+      else 1 - finiteLocalEulerFactor x.val (sLocalFiniteRestriction x (shift c (s m)))) *
+      (Real.log (x.val.asIdeal.absNorm : ℝ) : ℂ)
+  have hS0 : ‖∑ x : S, f x‖ ≤ K * (1 + ‖s0‖) ^ d := hS
+  have hsumeq : ∑ x : S, f x = f v + f v' := by
+    refine Finset.sum_eq_add v v' hvv' (fun x _ hx ↦ ?_)
+      (fun h ↦ absurd (Finset.mem_univ v) h) (fun h ↦ absurd (Finset.mem_univ v') h)
+    rcases hall x with h | h | h | h
+    · simp only [f, hzero x (Or.inl h), ite_true, zero_mul]
+    · simp only [f, hzero x (Or.inr h), ite_true, zero_mul]
+    · exact absurd h hx.1
+    · exact absurd h hx.2
+  have hfv : f v = (1 - (1 - y)⁻¹) * (Real.log 25 : ℂ) := by
+    simp only [f]
+    rw [hEv, hsm, ← hydef, ite_eq_right (inv_ne_zero hy1'), h25]
+    norm_num
+  have hfv' : f v' = (1 - (1 - y')⁻¹) * (Real.log 25 : ℂ) := by
+    simp only [f]
+    rw [hEv', hsm, ← hy'def, ite_eq_right (inv_ne_zero hy'1), h25']
+    norm_num
+  rw [hsumeq, hfv, hfv'] at hS0
+  have hb : ‖1 - (1 - y)⁻¹‖ = ‖(1 - y)⁻¹‖ := by
+    rw [show 1 - (1 - y)⁻¹ = -y * (1 - y)⁻¹ by field_simp; ring, norm_mul, norm_neg, hy, one_mul]
+  have hb' : ‖1 - (1 - y')⁻¹‖ ≤ 2 / κ := by
+    rw [show 1 - (1 - y')⁻¹ = -y' * (1 - y')⁻¹ by field_simp; ring, norm_mul, norm_neg, hy',
+      one_mul, norm_inv]
+    calc ‖1 - y'‖⁻¹ ≤ (κ / 2)⁻¹ := inv_anti₀ (by positivity) hfar'.le
+      _ = 2 / κ := by rw [inv_div]
+  have hlog : ‖(Real.log 25 : ℂ)‖ = Real.log 25 := by
+    rw [Complex.norm_real, Real.norm_of_nonneg h25pos.le]
+  generalize (Real.log 25 : ℂ) = l at hS0 hlog
+  generalize (1 - (1 - y)⁻¹) = b at hS0 hb
+  generalize (1 - (1 - y')⁻¹) = b' at hS0 hb'
+  have key : ‖(1 - y)⁻¹‖ * Real.log 25 ≤ K * (1 + ‖s0‖) ^ d + 2 / κ * Real.log 25 := by
+    have h1 : ‖b * l‖ ≤ ‖b * l + b' * l‖ + ‖b' * l‖ := by
+      have := norm_sub_le (b * l + b' * l) (b' * l)
+      rwa [add_sub_cancel_right] at this
+    rw [norm_mul, norm_mul, hb, hlog] at h1
+    have h2 : ‖b'‖ * Real.log 25 ≤ 2 / κ * Real.log 25 := mul_le_mul_of_nonneg_right hb' h25pos.le
+    linarith
+  have hfinal : ‖(1 - y)⁻¹‖ ≤ K * (1 + ‖s0‖) ^ d / Real.log 25 + 2 / κ := by
+    rw [← sub_le_iff_le_add, le_div_iff₀ h25pos]
+    linarith
+  have h4 : 2 / κ ≤ 4 / κ * (1 + ‖s0‖) ^ d :=
+    (div_le_div_of_nonneg_right (by norm_num) hκ.le).trans
+      (le_mul_of_one_le_right (by positivity) hW)
+  calc ‖(1 - y)⁻¹‖ ≤ K * (1 + ‖s0‖) ^ d / Real.log 25 + 2 / κ := hfinal
+    _ ≤ K / Real.log 25 * (1 + ‖s0‖) ^ d + 4 / κ * (1 + ‖s0‖) ^ d := by
+      rw [mul_div_right_comm]
+      linarith
+    _ = C * (1 + ‖s0‖) ^ d := by rw [hCdef]; ring
+
+/-- Paper: Theorem 7.3.1.6(2)–(3), pp. 345, 349 (ERRATA I230), used on p. 361, and
+Theorem 7.1.2.3, pp. 318, 322–323 (ERRATA I210, #7279).
+The polar half of Theorem 7.3.1.6 over `ℚ(ζ₈)`, in its weakest form, already implies the open
+Gaussian bound: `polarOrbitalBasesStatement_iff_polarLaurentBounds` and
+`gaussianCrossPrimeBound_of_polarLaurentBounds`. So the printed polar basis claim over `ℚ(ζ₈)`
+is at least as hard as the `ℚ(i)` instance of the open input of #7279.
+Reconstruction: As for `gaussianCrossPrimeBound_of_polarLaurentBounds`. -/
+theorem gaussianCrossPrimeBound_of_polarOrbitalBasesStatement
+    (h : PolarOrbitalBasesStatement (CyclotomicField 8 ℚ)) : GaussianCrossPrimeBound :=
+  gaussianCrossPrimeBound_of_polarLaurentBounds
+    ((polarOrbitalBasesStatement_iff_polarLaurentBounds _).mp h)
+
+end GaussianConverse
 
 end RiemannMasullo.Isolated

@@ -1,10 +1,17 @@
 module
 
 public import RiemannMasullo.Ch07_SchauderBasesZeta.Sec1a
+public import RiemannMasullo.Ch07_SchauderBasesZeta.Sec1a_ClearedDecay
+public import RiemannMasullo.Ch07_SchauderBasesZeta.Sec1a_Separation
 
 import Mathlib.Analysis.PSeries
 import Mathlib.RingTheory.RamificationInertia.Inertia
 import Mathlib.RingTheory.RamificationInertia.Ramification
+import RiemannMasullo.Ch05_ThetaZSpaces.Sec3b
+import RiemannMasullo.Ch07_SchauderBasesZeta.Sec1a_Contour
+import RiemannMasullo.Ch07_SchauderBasesZeta.Sec1a_Converse
+import RiemannMasullo.ForMathlib.Analysis.Complex.GrowthBounds
+import RiemannMasullo.ForMathlib.Analysis.Normed.GlidingHump
 
 /-!
 # Isolated statements for the separate place sums in §7.1.2
@@ -21,6 +28,24 @@ of the assignment (including unconditionally over `ℚ`), prove uniform converge
 assignment under a summable majorant, establish uniform pole discreteness over any single
 rational prime, and prove the exact lattice arithmetic equivalence behind the Gaussian-field
 obstruction in #7279.
+
+At a left edge `Re z = -A` that carries a pole of the correcting factor, the parameterized
+expansion fails for every assignment (ERRATA F90). We prove this, state the repaired expansion
+with the nonpolar-edge hypothesis `SLocalNonpolarEdge`, and prove that its total does not depend
+on the assignment.
+
+At a nonpolar edge the repaired expansion holds for one valid assignment if and only if it holds
+for all of them, if and only if the pole lattices are cross-prime separated
+(`sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff_separation`). Separation is
+equivalent to a two-exponential lower bound for the local phases
+(`sLocalCrossPrimeSeparation_iff_twoExponential`). It is proved when the norm-one part of the
+character has finite order, when every finite place of `S` lies over one rational prime, over
+`ℚ`, and when every unramified finite place of `S` is the only place of `F` above its rational
+prime. It follows from the open input `SLocalCrossPrimeOpenInput` for characters with algebraic
+phases, which every character has when `F` has one archimedean place. Separation, its Diophantine form and these cases state nothing about the expansion; they
+are in `Sec1a_Separation.lean`, with the contributing places `sLocalPoleContributes`. The other
+helpers that use no declaration of this file are in `Sec1a_ClearedDecay.lean`,
+`Sec1a_Contour.lean`, `Sec1a_Converse.lean` and in `ForMathlib`.
 -/
 
 @[expose] public noncomputable section
@@ -47,77 +72,10 @@ local instance isolatedCh07Sec1aNormOneMeasurableSpace : MeasurableSpace (norm�
 local instance isolatedCh07Sec1aNormOneHaar : (sLocalNormOneQuotientMeasure F S).IsHaarMeasure :=
   (sLocalNormOneQuotientMeasure_normProduct (F := F) (S := S)).1
 
-/-! ## Contributing places and valid pole assignments -/
+/-! ## Valid pole assignments
 
-/-- Paper: Lemma 7.1.2.2, pp. 316–317. Explicit local-pole condition indicating that a place
-in `InfinitePlace F ⊕ S` contributes the pole `a` of `sLocalRhoFactor (chart(χ) ·)`.
-Deviation: Uses the repaired complex-place sign and shifted finite-place lattice of
-`sLocalRhoFactor_poles_iff`. -/
-def sLocalPoleContributes (χ : PontryaginDual Jₛ) : Places → ℂ → Prop :=
-  Sum.elim
-    (fun w a ↦
-      (∃ (hw : w.IsReal) (n : ℕ),
-        let p := (realLocalEulerParameters w hw
-          (sLocalInfiniteRestriction w (chart(χ) 0))).exists.choose
-        a = -p.1 - ((2 * n + p.2.val : ℕ) : ℂ)) ∨
-      (∃ (hw : w.IsComplex) (n : ℕ),
-        let p := (complexLocalEulerParameters w hw
-          (sLocalInfiniteRestriction w (chart(χ) 0))).exists.choose
-        a = -p.1 - (p.2.natAbs : ℂ) / 2 - (n : ℂ)))
-    (fun v a ↦
-      ∃ (m : ℤ) (t : ℝ),
-        let period := 2 * Real.pi / Real.log (v.val.asIdeal.absNorm : ℝ)
-        t ∈ Ico 0 period ∧
-          (∀ x : (v.val.adicCompletion F)ˣ,
-            sLocalFiniteRestriction v (chart(χ) 0) x =
-              ((‖(x : v.val.adicCompletion F)‖ : ℝ) : ℂ) ^ ((t : ℂ) * Complex.I)) ∧
-          a = (((m : ℝ) * period - t : ℝ) : ℂ) * Complex.I)
-
-/-- Paper: Lemma 7.1.2.2, pp. 316–317. A complex point is a pole of the S-local correcting
-factor if and only if at least one place in `InfinitePlace F ⊕ S` contributes it. -/
-theorem sLocalPoleContributes_exists_iff (χ : PontryaginDual Jₛ) (a : ℂ) :
-    meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) a < 0 ↔
-      ∃ v : Places, sLocalPoleContributes χ v a := by
-  refine (sLocalRhoFactor_poles_iff χ a).trans ?_
-  constructor
-  · rintro (⟨w, hw, n, h⟩ | ⟨w, hw, n, h⟩ | ⟨v, m, t, h⟩)
-    · exact ⟨Sum.inl w, Or.inl ⟨hw, n, h⟩⟩
-    · exact ⟨Sum.inl w, Or.inr ⟨hw, n, h⟩⟩
-    · exact ⟨Sum.inr v, m, t, h⟩
-  · rintro ⟨w | v, h⟩
-    · rcases h with ⟨hw, n, h⟩ | ⟨hw, n, h⟩
-      · exact Or.inl ⟨w, hw, n, h⟩
-      · exact Or.inr (Or.inl ⟨w, hw, n, h⟩)
-    · exact Or.inr (Or.inr ⟨v, h⟩)
-
-/-- Paper: Lemma 7.1.2.2(2), p. 317. At a finite place, the explicit lattice condition agrees
-with having a pole of the restricted finite local Tate factor. -/
-theorem sLocalPoleContributes_finite_iff_tateFactor (χ : PontryaginDual Jₛ) (v : S) (a : ℂ) :
-    sLocalPoleContributes χ (Sum.inr v) a ↔
-      meromorphicOrderAt
-        (fun z ↦ finiteLocalTateFactor v.val (sLocalFiniteRestriction v (chart(χ) z))) a < 0 := by
-  obtain ⟨π, hπ, h⟩ := sLocalRhoFactor_poles_iff_finite χ v
-  have hψ : ∀ x : (v.val.adicCompletion F)ˣ, ‖sLocalFiniteRestriction v (chart(χ) 0) x‖ = 1 := by
-    intro x
-    change ‖((χ _ : Circle) : ℂ) * _ ^ (0 : ℂ)‖ = 1
-    rw [Complex.cpow_zero, mul_one, Circle.norm_coe]
-  rw [(h a).2.1]
-  exact (sLocalRhoFactor_poles_iff_finite_explicit v.val _ hψ π hπ a).symm
-
-/-- Paper: Lemma 7.1.2.2(1), p. 317. At a real archimedean place, the explicit condition agrees
-with having a pole of the restricted infinite local Tate factor. -/
-theorem sLocalPoleContributes_real_iff_tateFactor (χ : PontryaginDual Jₛ)
-    (w : InfinitePlace F) (hw : w.IsReal) (a : ℂ) :
-    sLocalPoleContributes χ (Sum.inl w) a ↔
-      meromorphicOrderAt
-        (fun z ↦ infiniteLocalTateFactor w (sLocalInfiniteRestriction w (chart(χ) z))) a < 0 := by
-  rw [(sLocalRhoFactor_poles_iff_real χ w hw a).2.1]
-  constructor
-  · rintro (⟨_, n, h⟩ | ⟨hc, _⟩)
-    · exact ⟨n, h⟩
-    · exact absurd hw (InfinitePlace.not_isReal_iff_isComplex.mpr hc)
-  · rintro ⟨n, h⟩
-    exact Or.inl ⟨hw, n, h⟩
+The contributing places `sLocalPoleContributes` of Lemma 7.1.2.2 and their characterizations
+are in `Sec1a_Separation.lean`. -/
 
 /-- Reconstruction: To count each shared pole once (F88), an assignment chooses one contributing
 place in `InfinitePlace F ⊕ S` for every pole of `sLocalRhoFactor (chart(χ) ·)`. -/
@@ -172,6 +130,342 @@ def sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor (χ : PontryaginDual 
     (∀ B : Set Tests, Bornology.IsVonNBounded ℂ B → ∃ C : ℝ, 0 ≤ C ∧
       ∀ f ∈ B, ∀ g, r g < 1 → ‖θ f g - ∑ v, L v f g‖ ≤ C * r g ^ A)
 
+open Classical in
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323. `L` is a family of separate place limits of the
+expansion with pole assignment `assign` at a nonpolar left edge. The partial sums of each place
+converge to `L` uniformly on compact sets of points and, where `r g < 1`, on bounded sets of
+tests, and the theta function minus the sum of the limits obeys the two remainder bounds. The
+clauses are those of `sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor`, with `L` named.
+This is a proposition asserting nothing.
+Deviation: As in `sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor` (F87, F88, F89, I211);
+in addition the left edge is nonpolar (`SLocalNonpolarEdge`, F90).
+Reconstruction: As in `sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor`. -/
+def sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceLimits (χ : PontryaginDual Jₛ)
+    (A : ℝ) (_hA : 0 < A) (_hedge : SLocalNonpolarEdge χ A) (assign : ℂ → Places)
+    (L : Places → Tests → Jₛ → ℂ) : Prop :=
+  let Z (f : Tests) (z : ℂ) := sLocalIdelicZFunction f (chart(χ) z)
+  let r (g : Jₛ) : ℝ := (normₛ g).val
+  let ω := χ.comp (⟨(normₛ).ker.subtype, continuous_subtype_val⟩ : (normₛ).ker →ₜ* Jₛ)
+  let θ := sLocalHomogeneousAdelicTheta F S (sLocalNormOneQuotientMeasure F S) ω
+  let poles (h : ℝ × ℝ) := (finite_rectanglePoles
+    (f := fun z ↦ sLocalRhoFactor (chart(χ) z)) (a := -A - 1) (b := 2)
+    (σ₁ := -A) (σ₂ := 1) (t₁ := h.1) (t₂ := h.2)
+    (sLocalRhoFactor_meromorphic χ).meromorphicOn (by linarith) (by norm_num)).toFinset
+  let partialSum (v : Places) (h : ℝ × ℝ) (f : Tests) (g : Jₛ) :=
+    ∑ a ∈ (poles h).filter (assign · = v),
+      star (χ g : ℂ) * complexResidue (fun z ↦ (r g : ℂ) ^ (-z) * Z f z) a
+  (∀ v f (K : Set Jₛ), IsCompact K →
+    TendstoUniformlyOn (fun h g ↦ partialSum v h f g) (L v f) (atBot ×ˢ atTop) K) ∧
+  (∀ v (g : Jₛ), r g < 1 → ∀ B : Set Tests, Bornology.IsVonNBounded ℂ B →
+    TendstoUniformlyOn (fun h f ↦ partialSum v h f g) (fun f ↦ L v f g) (atBot ×ˢ atTop) B) ∧
+  (∀ f, Complex.VerticalIntegrable (Z f) (-A) ∧ ∀ g, r g < 1 →
+    ‖θ f g - ∑ v, L v f g‖ ≤
+      ((∫ y : ℝ, ‖Z f ((-A : ℝ) + (y : ℂ) * Complex.I)‖) / (2 * Real.pi)) * r g ^ A) ∧
+  (∀ B : Set Tests, Bornology.IsVonNBounded ℂ B → ∃ C : ℝ, 0 ≤ C ∧
+    ∀ f ∈ B, ∀ g, r g < 1 → ‖θ f g - ∑ v, L v f g‖ ≤ C * r g ^ A)
+
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323. The repaired separately summed expansion with pole
+assignment `assign`, at a left edge `Re z = -A` that carries no pole of the correcting factor
+(`hedge`): a family of separate place limits exists
+(`sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceLimits`). This is a proposition asserting
+nothing; #7279 asks for which valid assignments, if any, it holds. At a nonpolar edge it says the
+same as `sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor`
+(`sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff`).
+Deviation: The hypothesis `hedge` is added: without it the expansion fails at every polar edge,
+for every assignment (ERRATA F90). Otherwise as in
+`sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor`. -/
+def sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor (χ : PontryaginDual Jₛ)
+    (A : ℝ) (hA : 0 < A) (hedge : SLocalNonpolarEdge χ A) (assign : ℂ → Places) : Prop :=
+  ∃ L : Places → Tests → Jₛ → ℂ,
+    sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceLimits χ A hA hedge assign L
+
+/-! ## The left edge of the strip (F90) -/
+
+/-- Along a norm-twist chart, the restriction to an archimedean place is the restriction at
+exponent zero times the complex power of the local module. -/
+private theorem sLocalInfiniteRestriction_chart_apply (χ : PontryaginDual Jₛ)
+    (w : InfinitePlace F) (z : ℂ) (g : w.Completionˣ) :
+    sLocalInfiniteRestriction w (chart(χ) z) g =
+      sLocalInfiniteRestriction w (chart(χ) 0) g *
+        ((((Units.map nnNormHom.toMonoidHom ^ w.mult : w.Completionˣ →* ℝ≥0ˣ) g : ℝ≥0) : ℝ) :
+          ℂ) ^ z := by
+  obtain ⟨x, hx⟩ : ∃ x : Jₛ, ∀ c : QuasiCharacter Jₛ, sLocalInfiniteRestriction w c g = c x :=
+    ⟨_, fun _ ↦ rfl⟩
+  have hN : ((((normₛ) x : ℝ≥0) : ℝ) : ℂ) =
+      ((((Units.map nnNormHom.toMonoidHom ^ w.mult : w.Completionˣ →* ℝ≥0ˣ) g : ℝ≥0) : ℝ) :
+        ℂ) := by
+    have he := sLocalInfiniteRestriction_norm (S := S) w g
+    rw [hx] at he
+    change ((1 : PontryaginDual Jₛ) x : ℂ) * ((((normₛ) x : ℝ≥0) : ℝ) : ℂ) ^ (1 : ℂ) = _ at he
+    simpa only [PontryaginDual.one_apply, Circle.coe_one, one_mul, Complex.cpow_one] using he
+  rw [hx, hx, ← hN]
+  change (χ x : ℂ) * ((((normₛ) x : ℝ≥0) : ℝ) : ℂ) ^ z =
+    ((χ x : ℂ) * ((((normₛ) x : ℝ≥0) : ℝ) : ℂ) ^ (0 : ℂ)) * ((((normₛ) x : ℝ≥0) : ℝ) : ℂ) ^ z
+  rw [Complex.cpow_zero, mul_one]
+
+/-- Along a norm-twist chart, the Euler factor at a real place is the real Gamma factor
+translated by the parameters of the restriction at exponent zero. -/
+private theorem infiniteLocalEulerFactor_chart_real (χ : PontryaginDual Jₛ)
+    (w : InfinitePlace F) (hw : w.IsReal) (z : ℂ) :
+    let p := (realLocalEulerParameters w hw
+      (sLocalInfiniteRestriction w (chart(χ) 0))).exists.choose
+    infiniteLocalEulerFactor w (sLocalInfiniteRestriction w (chart(χ) z)) =
+      Complex.Gammaℝ (z + (p.1 + (p.2.val : ℂ))) := by
+  intro p
+  let e := (InfinitePlace.Completion.ringEquivRealOfIsReal hw).symm
+  have hp : ∀ x : ℝˣ, sLocalInfiniteRestriction w (chart(χ) 0) (Units.map e.toMonoidHom x) =
+      (‖(x : ℝ)‖ : ℂ) ^ p.1 * (if 0 < (x : ℝ) then 1 else (-1 : ℂ)) ^ p.2.val :=
+    (realLocalEulerParameters w hw (sLocalInfiniteRestriction w (chart(χ) 0))).exists.choose_spec
+  have hshape : ∀ x : ℝˣ, sLocalInfiniteRestriction w (chart(χ) z)
+      (Units.map e.toMonoidHom x) =
+        (‖(x : ℝ)‖ : ℂ) ^ (z + p.1) * (if 0 < (x : ℝ) then 1 else (-1 : ℂ)) ^ p.2.val := by
+    intro x
+    have hn : ‖(e (x : ℝ) : w.Completion)‖ = ‖(x : ℝ)‖ :=
+      (InfinitePlace.Completion.isometryEquivRealOfIsReal hw).symm.isometry.norm_map_of_map_zero
+        (map_zero e) (x : ℝ)
+    have hm : (((Units.map nnNormHom.toMonoidHom ^ w.mult : w.Completionˣ →* ℝ≥0ˣ)
+        (Units.map e.toMonoidHom x) : ℝ≥0) : ℝ) = ‖(x : ℝ)‖ := by
+      simp [InfinitePlace.mult, hw, hn]
+    rw [sLocalInfiniteRestriction_chart_apply, hp x, hm,
+      Complex.cpow_add _ _ (Complex.ofReal_ne_zero.mpr (norm_ne_zero_iff.mpr x.ne_zero))]
+    ring
+  have hq := (realLocalEulerParameters w hw (sLocalInfiniteRestriction w (chart(χ) z))).unique
+    (realLocalEulerParameters w hw (sLocalInfiniteRestriction w (chart(χ) z))).exists.choose_spec
+    (y₂ := (z + p.1, p.2)) hshape
+  simp only [infiniteLocalEulerFactor, hw, ↓reduceDIte, hq, add_assoc]
+
+/-- Along a norm-twist chart, the Euler factor at a complex place is half the complex Gamma
+factor translated by the parameters of the restriction at exponent zero. -/
+private theorem infiniteLocalEulerFactor_chart_complex (χ : PontryaginDual Jₛ)
+    (w : InfinitePlace F) (hw : w.IsComplex) (z : ℂ) :
+    let p := (complexLocalEulerParameters w hw
+      (sLocalInfiniteRestriction w (chart(χ) 0))).exists.choose
+    infiniteLocalEulerFactor w (sLocalInfiniteRestriction w (chart(χ) z)) =
+      Complex.Gammaℂ (z + (p.1 + (p.2.natAbs : ℂ) / 2)) / 2 := by
+  intro p
+  let e := (InfinitePlace.Completion.ringEquivComplexOfIsComplex hw).symm
+  have hp : ∀ x : ℂˣ, sLocalInfiniteRestriction w (chart(χ) 0) (Units.map e.toMonoidHom x) =
+      ((‖(x : ℂ)‖ ^ 2 : ℝ) : ℂ) ^ p.1 * ((x : ℂ) / (‖(x : ℂ)‖ : ℂ)) ^ p.2 :=
+    (complexLocalEulerParameters w hw
+      (sLocalInfiniteRestriction w (chart(χ) 0))).exists.choose_spec
+  have hshape : ∀ x : ℂˣ, sLocalInfiniteRestriction w (chart(χ) z)
+      (Units.map e.toMonoidHom x) =
+        ((‖(x : ℂ)‖ ^ 2 : ℝ) : ℂ) ^ (z + p.1) * ((x : ℂ) / (‖(x : ℂ)‖ : ℂ)) ^ p.2 := by
+    intro x
+    have hn : ‖(e (x : ℂ) : w.Completion)‖ = ‖(x : ℂ)‖ :=
+      (InfinitePlace.Completion.isometryEquivComplexOfIsComplex
+        hw).symm.isometry.norm_map_of_map_zero (map_zero e) (x : ℂ)
+    have hm : (((Units.map nnNormHom.toMonoidHom ^ w.mult : w.Completionˣ →* ℝ≥0ˣ)
+        (Units.map e.toMonoidHom x) : ℝ≥0) : ℝ) = ‖(x : ℂ)‖ ^ 2 := by
+      simp [InfinitePlace.mult, InfinitePlace.not_isReal_iff_isComplex.mpr hw, hn]
+    rw [sLocalInfiniteRestriction_chart_apply, hp x, hm,
+      Complex.cpow_add _ _ (Complex.ofReal_ne_zero.mpr
+        (pow_ne_zero _ (norm_ne_zero_iff.mpr x.ne_zero)))]
+    ring
+  have hq := (complexLocalEulerParameters w hw
+      (sLocalInfiniteRestriction w (chart(χ) z))).unique
+    (complexLocalEulerParameters w hw
+      (sLocalInfiniteRestriction w (chart(χ) z))).exists.choose_spec
+    (y₂ := (z + p.1, p.2)) hshape
+  simp only [infiniteLocalEulerFactor, InfinitePlace.not_isReal_iff_isComplex.mpr hw,
+    ↓reduceDIte, hq, add_assoc]
+
+/-- A function with a pole on the vertical line `Re z = z₀.re` is not integrable along it. -/
+private theorem not_verticalIntegrable_of_meromorphicOrderAt_neg {Z : ℂ → ℂ} {z₀ : ℂ}
+    (hZ : MeromorphicAt Z z₀) (hneg : meromorphicOrderAt Z z₀ < 0) :
+    ¬ Complex.VerticalIntegrable Z z₀.re := by
+  obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.mp hneg.ne_top
+  have hn1 : n ≤ -1 := by
+    have h : (n : WithTop ℤ) < 0 := hn ▸ hneg
+    have h' : n < 0 := by exact_mod_cast h
+    omega
+  obtain ⟨g, hg, hg₀, he⟩ := (meromorphicOrderAt_eq_int_iff hZ).mp hn.symm
+  set y₀ := z₀.im
+  let l (t : ℝ) : ℂ := (z₀.re : ℂ) + t * Complex.I
+  have hl₀ : l y₀ = z₀ := Complex.re_add_im z₀
+  have hsub (t : ℝ) : l t - z₀ = ((t - y₀ : ℝ) : ℂ) * Complex.I := by
+    rw [← hl₀]
+    simp only [l]
+    push_cast
+    ring
+  have hl : Tendsto l (𝓝 y₀) (𝓝 z₀) := by
+    have hc : Continuous l := by fun_prop
+    simpa [hl₀] using hc.tendsto y₀
+  have hle : Tendsto l (𝓝[≠] y₀) (𝓝[≠] z₀) := by
+    apply tendsto_nhdsWithin_iff.mpr
+    refine ⟨hl.mono_left nhdsWithin_le_nhds, ?_⟩
+    filter_upwards [self_mem_nhdsWithin (α := ℝ) (a := y₀) (s := {y₀}ᶜ)] with t ht
+    intro h
+    apply ht
+    have h' := congrArg Complex.im ((hsub t).symm.trans (sub_eq_zero.mpr h))
+    simp at h'
+    simpa [sub_eq_zero] using h'
+  have hpos : 0 < ‖g z₀‖ := norm_pos_iff.mpr hg₀
+  have hbound : ∀ᶠ t in 𝓝[≠] y₀, ‖g z₀‖ / 2 < ‖g (l t)‖ :=
+    ((hg.continuousAt.norm.tendsto.comp hl).eventually
+      (lt_mem_nhds (half_lt_self hpos))).filter_mono nhdsWithin_le_nhds
+  have hnear : ∀ᶠ t in 𝓝[≠] y₀, |t - y₀| ≤ 1 := by
+    have : ∀ᶠ t in 𝓝 y₀, |t - y₀| < 1 := by
+      have hc : Continuous fun t : ℝ ↦ |t - y₀| := by fun_prop
+      simpa using (hc.tendsto y₀).eventually (gt_mem_nhds (show |y₀ - y₀| < 1 by simp))
+    exact (this.filter_mono nhdsWithin_le_nhds).mono fun t ht ↦ ht.le
+  have hO : (fun t : ℝ ↦ (t - y₀)⁻¹) =O[𝓝[≠] y₀] (fun t ↦ Z (l t)) := by
+    refine Asymptotics.isBigO_iff''.mpr ⟨_, half_pos hpos, ?_⟩
+    filter_upwards [hbound, hle.eventually he, hnear, self_mem_nhdsWithin] with t ht heq hs hne
+    have hd : 0 < |t - y₀| := abs_pos.mpr (sub_ne_zero.mpr hne)
+    have hpow : |t - y₀| ^ (-1 : ℤ) ≤ |t - y₀| ^ n :=
+      zpow_le_zpow_right_of_le_one₀ hd hs hn1
+    rw [heq, norm_smul, norm_zpow, hsub, norm_mul, Complex.norm_I, mul_one, Complex.norm_real,
+      Real.norm_eq_abs, Real.norm_eq_abs, abs_inv, ← zpow_neg_one]
+    calc ‖g z₀‖ / 2 * |t - y₀| ^ (-1 : ℤ) ≤ ‖g (l t)‖ * |t - y₀| ^ n := by
+          gcongr
+      _ = |t - y₀| ^ n * ‖g (l t)‖ := mul_comm _ _
+  intro hi
+  exact not_intervalIntegrable_of_sub_inv_isBigO_punctured hO (b := y₀ + 1)
+    (by linarith : y₀ ≠ y₀ + 1) left_mem_uIcc (hi.intervalIntegrable (a := y₀) (b := y₀ + 1))
+
+/-- A function whose reciprocal is entire has a pole wherever the reciprocal vanishes, as soon
+as the reciprocal is not identically zero. -/
+private theorem meromorphicOrderAt_neg_of_differentiable_inv {f : ℂ → ℂ}
+    (hf : Differentiable ℂ fun z ↦ (f z)⁻¹) {x y : ℂ} (hx : f x = 0) (hy : f y ≠ 0) :
+    meromorphicOrderAt f x < 0 := by
+  let g : ℂ → ℂ := fun z ↦ (f z)⁻¹
+  have hg : AnalyticOnNhd ℂ g univ := fun z _ ↦ hf.analyticAt z
+  have htop : analyticOrderAt g x ≠ ⊤ := by
+    refine hg.analyticOrderAt_ne_top_of_isPreconnected isPreconnected_univ (mem_univ y)
+      (mem_univ x) ?_
+    have hy0 : analyticOrderAt g y = 0 :=
+      analyticOrderAt_eq_zero.mpr (Or.inr (inv_ne_zero hy))
+    rw [hy0]
+    exact ENat.zero_ne_top
+  have h0 : analyticOrderAt g x ≠ 0 := by
+    rw [Ne, analyticOrderAt_eq_zero]
+    push Not
+    exact ⟨hg x (mem_univ x), by simp [g, hx]⟩
+  obtain ⟨k, hk⟩ := ENat.ne_top_iff_exists.mp htop
+  have hk0 : k ≠ 0 := by
+    rintro rfl
+    exact h0 hk.symm
+  have hfg : f = g⁻¹ := funext fun z ↦ (inv_inv (f z)).symm
+  rw [hfg, meromorphicOrderAt_inv, (hg x (mem_univ x)).meromorphicOrderAt_eq, ← hk]
+  change -(((k : ℤ) : WithTop ℤ)) < 0
+  exact_mod_cast (by omega : -(k : ℤ) < 0)
+
+/-- An archimedean place that contributes a pole of the correcting factor gives a pole of its
+restricted Euler factor there. -/
+private theorem sLocalPoleContributes_archimedean_eulerFactor_neg (χ : PontryaginDual Jₛ)
+    (w : InfinitePlace F) {a : ℂ} (h : sLocalPoleContributes χ (Sum.inl w) a) :
+    meromorphicOrderAt (fun z ↦ infiniteLocalEulerFactor w
+      (sLocalInfiniteRestriction w (chart(χ) z))) a < 0 := by
+  rcases h with ⟨hw, n, hn⟩ | ⟨hw, n, hn⟩
+  · have he := infiniteLocalEulerFactor_chart_real χ w hw
+    dsimp only at hn he
+    generalize (realLocalEulerParameters w hw
+      (sLocalInfiniteRestriction w (chart(χ) 0))).exists.choose = p at hn he
+    simp_rw [he]
+    refine meromorphicOrderAt_neg_of_differentiable_inv
+      (Complex.differentiable_Gammaℝ_inv.comp (differentiable_id.add_const _))
+      (y := 1 - (p.1 + (p.2.val : ℂ))) ?_ ?_
+    · refine Complex.Gammaℝ_eq_zero_iff.mpr ⟨n, ?_⟩
+      rw [hn, id]
+      push_cast
+      ring
+    · simp [Complex.Gammaℝ_one]
+  · have he := infiniteLocalEulerFactor_chart_complex χ w hw
+    dsimp only at hn he
+    generalize (complexLocalEulerParameters w hw
+      (sLocalInfiniteRestriction w (chart(χ) 0))).exists.choose = p at hn he
+    simp_rw [he]
+    refine meromorphicOrderAt_neg_of_differentiable_inv ?_
+      (y := 1 - (p.1 + (p.2.natAbs : ℂ) / 2)) ?_ ?_
+    · have hfun : (fun z ↦ (Complex.Gammaℂ (z + (p.1 + (p.2.natAbs : ℂ) / 2)) / 2)⁻¹) =
+          fun z ↦ 2 * (Complex.Gammaℂ (z + (p.1 + (p.2.natAbs : ℂ) / 2)))⁻¹ := by
+        funext z
+        rw [inv_div, div_eq_mul_inv]
+      rw [hfun]
+      exact (Complex.differentiable_Gammaℂ_inv.comp (differentiable_id.add_const _)).const_mul 2
+    · have hz : a + (p.1 + (p.2.natAbs : ℂ) / 2) = -(n : ℂ) := by
+        rw [hn]
+        ring
+      rw [hz, Complex.Gammaℂ_def, Complex.Gamma_neg_nat_eq_zero, mul_zero, zero_div]
+    · simp [Complex.Gammaℂ_one, Real.pi_ne_zero]
+
+/-- At a polar edge some test has a Z-function that is not integrable on the edge: a full
+principal value of finite tests realizes the archimedean pole there. -/
+private theorem exists_sLocalIdelicZFunction_not_verticalIntegrable_of_polarEdge
+    (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A) (hpol : ¬ SLocalNonpolarEdge χ A) :
+    ∃ f : Tests, ¬ Complex.VerticalIntegrable
+      (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) (-A) := by
+  classical
+  simp only [SLocalNonpolarEdge, not_forall, not_le] at hpol
+  obtain ⟨z₀, hre, hord⟩ := hpol
+  obtain ⟨v, hv⟩ := (sLocalPoleContributes_exists_iff χ z₀).mp hord
+  cases v with
+  | inr v =>
+    obtain ⟨m, t, -, -, ha⟩ := hv
+    have h0 : z₀.re = 0 := by rw [ha, Complex.mul_I_re, Complex.ofReal_im, neg_zero]
+    linarith
+  | inl w =>
+    have hmult : 0 < sLocalArchimedeanPoleMultiplicity χ z₀ :=
+      (sLocalArchimedeanPoleMultiplicity_pos_iff χ z₀).mpr
+        ⟨w, sLocalPoleContributes_archimedean_eulerFactor_neg χ w hv⟩
+    obtain ⟨g, hg⟩ := exists_sLocalIdelicZFunction_principalValue_attaining_poles χ
+    refine ⟨sAdelePrincipalValue F (Finset.Subset.refl S) g, ?_⟩
+    have hneg : meromorphicOrderAt (fun z ↦ sLocalIdelicZFunction
+        (sAdelePrincipalValue F (Finset.Subset.refl S) g) (chart(χ) z)) z₀ < 0 := by
+      rw [hg z₀]
+      exact_mod_cast (by omega : -(sLocalArchimedeanPoleMultiplicity χ z₀ : ℤ) < 0)
+    rw [← hre]
+    exact not_verticalIntegrable_of_meromorphicOrderAt_neg
+      ((sLocalIdelicZFunction_meromorphic _ χ).meromorphicOn z₀ (mem_univ z₀)) hneg
+
+/-- Paper: Theorem 7.1.2.3, p. 318, and its proof, p. 322. At a polar edge `Re z = -A` the
+parameterized expansion `sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor` fails for every
+assignment, valid or not. Its third clause asks the Z-function of every test to be integrable on
+that line. Let `z₀` be a pole of the correcting factor on it. Finite places contribute poles on
+`Re z = 0` only, so `z₀` is a pole of the restricted Euler factor of an archimedean place. The
+full principal value of a suitable test realizes every archimedean Euler pole
+(`exists_sLocalIdelicZFunction_principalValue_attaining_poles`, Proposition 5.3.4.5(2), p. 264),
+so its Z-function has a pole at `z₀`. Near `z₀` its norm on the line is at least a constant times
+`|Im z - Im z₀|⁻¹`, which is not integrable.
+Deviation: The refuted proposition is the parameterized expansion of #7458 (F87–F89), not the
+printed statement, whose integrability claim is refuted by
+`Printed.sLocalIdelicZFunction_verticalIntegrable_neg_false`. See ERRATA F90. -/
+theorem sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor_false_of_polarEdge
+    (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A) (hpol : ¬ SLocalNonpolarEdge χ A)
+    (assign : ℂ → Places) :
+    ¬ sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor χ A hA assign := by
+  intro h
+  obtain ⟨f, hf⟩ := exists_sLocalIdelicZFunction_not_verticalIntegrable_of_polarEdge χ A hA hpol
+  dsimp only [sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor] at h
+  obtain ⟨L, -, -, hrem, -⟩ := h
+  exact hf (hrem f).1
+
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323. At a nonpolar edge the repaired expansion says
+exactly what `sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor` says. -/
+theorem sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff
+    (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A) (hedge : SLocalNonpolarEdge χ A)
+    (assign : ℂ → Places) :
+    sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor χ A hA hedge assign ↔
+      sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor χ A hA assign :=
+  Iff.rfl
+
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323. The parameterized expansion of #7458 holds exactly
+when the left edge is nonpolar and the repaired expansion holds there: its third clause carries
+the hypothesis `SLocalNonpolarEdge` (ERRATA F90). -/
+theorem sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor_iff_exists_nonpolar
+    (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A) (assign : ℂ → Places) :
+    sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor χ A hA assign ↔
+      ∃ hedge : SLocalNonpolarEdge χ A,
+        sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor χ A hA hedge assign := by
+  refine ⟨fun h ↦ ?_, fun ⟨hedge, h⟩ ↦
+    (sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff χ A hA hedge assign).mp h⟩
+  by_cases hedge : SLocalNonpolarEdge χ A
+  · exact ⟨hedge,
+      (sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff χ A hA hedge assign).mpr h⟩
+  · exact absurd h
+      (sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor_false_of_polarEdge χ A hA hedge assign)
+
 /-! ## Joint limits, contour totals, and assignment invariance -/
 
 open Classical in
@@ -203,6 +497,29 @@ theorem sum_separatePlaceLimits_eq_of_assignments {ι₁ ι₂ : Type*} [Fintype
   exact tendsto_nhds_unique
     (tendsto_jointPoleSum_of_separatePlaceLimits poles assign₁ term L₁ hL₁ hlo hhi)
     (tendsto_jointPoleSum_of_separatePlaceLimits poles assign₂ term L₂ hL₂ hlo hhi)
+
+open Classical in
+/-- Paper: Theorem 7.1.2.3, p. 322. For the repaired expansion the total of the separate place
+limits does not depend on the assignment: two assignments, valid or not, with families of
+separate place limits give the same sum at every test and every point. -/
+theorem sum_nonpolarSeparatePlaceLimits_eq_of_assignments (χ : PontryaginDual Jₛ)
+    (A : ℝ) (hA : 0 < A) (hedge : SLocalNonpolarEdge χ A)
+    (assign₁ assign₂ : ℂ → Places) (L₁ L₂ : Places → Tests → Jₛ → ℂ)
+    (h₁ : sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceLimits χ A hA hedge assign₁ L₁)
+    (h₂ : sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceLimits χ A hA hedge assign₂ L₂)
+    (f : Tests) (g : Jₛ) :
+    ∑ v, L₁ v f g = ∑ v, L₂ v f g := by
+  let poles (h : ℝ × ℝ) := (finite_rectanglePoles
+    (f := fun z ↦ sLocalRhoFactor (chart(χ) z)) (a := -A - 1) (b := 2)
+    (σ₁ := -A) (σ₂ := 1) (t₁ := h.1) (t₂ := h.2)
+    (sLocalRhoFactor_meromorphic χ).meromorphicOn (by linarith) (by norm_num)).toFinset
+  let term (a : ℂ) : ℂ := star (χ g : ℂ) * complexResidue
+    (fun z ↦ (((normₛ g).val : ℝ) : ℂ) ^ (-z) * sLocalIdelicZFunction f (chart(χ) z)) a
+  exact sum_separatePlaceLimits_eq_of_assignments poles term
+    assign₁ (fun v ↦ L₁ v f g)
+    (fun v ↦ by convert (h₁.1 v f {g} isCompact_singleton).tendsto_at (mem_singleton g))
+    assign₂ (fun v ↦ L₂ v f g)
+    (fun v ↦ by convert (h₂.1 v f {g} isCompact_singleton).tendsto_at (mem_singleton g))
 
 open Classical in
 /-- Paper: Theorem B.3.2.1, p. 606. For the contour shift used on p. 322, if the separate
@@ -1167,5 +1484,1355 @@ theorem rapidDecay_div_summable_iff_polyLowerBound (D : ℤ → ℂ) :
         _ = (C / c) * ((1 + |(m : ℝ)|) ^ 2)⁻¹ := by
             rw [pow_add]
             field_simp [hc.ne', hbase.ne']
+
+/-! # Theorem 7.1.2.3 under cross-prime separation (#7279)
+
+The rest of this file proves the separately summed expansion at a nonpolar edge under cross-prime
+separation, its converse, and the cases in which separation holds (see the module docstring).
+The helpers that use no declaration of this file are in `Sec1a_Separation.lean`,
+`Sec1a_ClearedDecay.lean`, `Sec1a_Contour.lean`, `Sec1a_Converse.lean` and five `ForMathlib`
+files. Only this file and those helper files import them. -/
+
+section SeparatePlace
+
+local notation "ρ(" χ ")" => fun z : ℂ ↦ sLocalRhoFactor (chart(χ) z)
+local notation "Z(" χ ", " f ")" => fun z : ℂ ↦ sLocalIdelicZFunction f (chart(χ) z)
+local notation "θ(" χ ")" => sLocalHomogeneousAdelicTheta F S (sLocalNormOneQuotientMeasure F S)
+  (ContinuousMonoidHom.comp χ (⟨(normₛ).ker.subtype, continuous_subtype_val⟩ : (normₛ).ker →ₜ* Jₛ))
+
+/-! Cross-prime separation `SLocalCrossPrimeSeparation`, its Diophantine form
+`sLocalCrossPrimeSeparation_iff_twoExponential` and the cases in which it holds are in
+`Sec1a_Separation.lean`. -/
+
+/-! ## The expansion written with the strip poles and residue terms -/
+
+open Classical in
+/-- The main proposition, written with `sLocalStripPoles` and `sLocalResidueTerm`. -/
+theorem sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor_iff_defs
+    (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A) (assign : ℂ → Places) :
+    sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor χ A hA assign ↔
+      ∃ L : Places → Tests → Jₛ → ℂ,
+        (∀ v f (K : Set Jₛ), IsCompact K →
+          TendstoUniformlyOn (fun h g ↦ ∑ a ∈ (sLocalStripPoles χ A hA h).filter (assign · = v),
+            sLocalResidueTerm χ f g a) (L v f) (atBot ×ˢ atTop) K) ∧
+        (∀ v (g : Jₛ), ((normₛ g).val : ℝ) < 1 → ∀ B : Set Tests, Bornology.IsVonNBounded ℂ B →
+          TendstoUniformlyOn (fun h f ↦ ∑ a ∈ (sLocalStripPoles χ A hA h).filter (assign · = v),
+            sLocalResidueTerm χ f g a) (fun f ↦ L v f g) (atBot ×ˢ atTop) B) ∧
+        (∀ f, Complex.VerticalIntegrable (Z(χ, f)) (-A) ∧ ∀ g, ((normₛ g).val : ℝ) < 1 →
+          ‖θ(χ) f g - ∑ v, L v f g‖ ≤
+            ((∫ y : ℝ, ‖sLocalIdelicZFunction f (chart(χ) ((-A : ℝ) + (y : ℂ) * Complex.I))‖) /
+              (2 * Real.pi)) * ((normₛ g).val : ℝ) ^ A) ∧
+        (∀ B : Set Tests, Bornology.IsVonNBounded ℂ B → ∃ C : ℝ, 0 ≤ C ∧
+          ∀ f ∈ B, ∀ g, ((normₛ g).val : ℝ) < 1 →
+            ‖θ(χ) f g - ∑ v, L v f g‖ ≤ C * ((normₛ g).val : ℝ) ^ A) :=
+  Iff.rfl
+
+/-! ## A summable residue majorant under separation -/
+
+section Majorant
+
+local notation "Zc(" f ", " χ ", " z ")" => sLocalIdelicZFunction f (chart(χ) z)
+local notation "qv(" v ")" => (((HeightOneSpectrum.asIdeal (Subtype.val v)).absNorm : ℕ) : ℂ)
+
+open Classical in
+/-- The local factor `1 - χ_v(π_v) q_v^{-w}` of the finite clearing factor (one if ramified). -/
+private def majorant_factor (χ : PontryaginDual Jₛ) (v : S) (w : ℂ) : ℂ :=
+  if SLocalUnramifiedAt χ v then 1 - sLocalUniformizerPhase χ v * qv(v) ^ (-w) else 1
+
+private theorem majorant_contributes_of_factor_eq_zero (χ : PontryaginDual Jₛ) (v : S) {w : ℂ}
+    (h : majorant_factor χ v w = 0) : sLocalPoleContributes χ (Sum.inr v) w := by
+  unfold majorant_factor at h
+  split_ifs at h with hu
+  · exact (sLocalPoleContributes_finite_iff_phase χ v w).mpr ⟨hu, (sub_eq_zero.mp h).symm⟩
+  · exact absurd h one_ne_zero
+
+/-- Every zero of the finite clearing factor is a pole of the correcting factor. -/
+theorem sLocalRhoFactor_pole_of_finiteEulerClearing_eq_zero (χ : PontryaginDual Jₛ) {w : ℂ}
+    (h : sLocalFiniteEulerClearing χ w = 0) :
+    meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) w < 0 := by
+  rw [sLocalFiniteEulerClearing_eq] at h
+  obtain ⟨v, -, hv⟩ := Finset.prod_eq_zero_iff.mp h
+  exact (sLocalPoleContributes_exists_iff χ w).mpr
+    ⟨Sum.inr v, majorant_contributes_of_factor_eq_zero χ v hv⟩
+
+/-- Poles contributed by a finite place lie on the imaginary axis. -/
+theorem sLocalPoleContributes_finite_re (χ : PontryaginDual Jₛ) (v : S) {a : ℂ}
+    (h : sLocalPoleContributes χ (Sum.inr v) a) : a.re = 0 := by
+  obtain ⟨m, t, -, -, ha⟩ := h
+  rw [ha, Complex.mul_I_re, Complex.ofReal_im, neg_zero]
+
+/-- Bound for the residue at `z` from data on a circle: the circle bounds a disc with no other
+pole of the correcting factor, `|P E|` is bounded below on it, and the cleared decay bound. -/
+private theorem majorant_residue_bound (χ : PontryaginDual Jₛ) (P : Polynomial ℂ) (f : Tests)
+    {r : ℝ} (hr : 0 < r) {z : ℂ} {δ m ℓ C K : ℝ} {N : ℕ} (hδ : 0 < δ) (hm : 0 < m)
+    (hℓ : 0 < ℓ)
+    (hpoles : ∀ w ∈ Metric.closedBall z δ, w ≠ z →
+      0 ≤ meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) w)
+    (hPE : ∀ w ∈ Metric.sphere z δ, m ≤ ‖P.eval w * sLocalFiniteEulerClearing χ w‖)
+    (hnorm : ∀ w ∈ Metric.sphere z δ, ℓ ^ N ≤ ‖w‖ ^ N)
+    (hdecay : ∀ w ∈ Metric.sphere z δ, 0 ≤ meromorphicOrderAt (fun z ↦ Zc(f,χ,z)) w →
+      ‖w‖ ^ N * ‖P.eval w * sLocalFiniteEulerClearing χ w * Zc(f,χ,w)‖ ≤ C)
+    (hrpow : ∀ w ∈ Metric.sphere z δ, ‖(r : ℂ) ^ (-w)‖ ≤ K) :
+    ‖complexResidue (fun s ↦ (r : ℂ) ^ (-s) * Zc(f,χ,s)) z‖ ≤ δ * (K * (C / (ℓ ^ N * m))) := by
+  have hreg (w : ℂ) (hw : w ∈ Metric.closedBall z δ) (hwz : w ≠ z) :
+      AnalyticAt ℂ (fun z ↦ Zc(f,χ,z)) w :=
+    sLocalIdelicZFunction_analyticAt_of_order_nonneg χ f
+      (sLocalIdelicZFunction_order_nonneg_of_rho χ f (hpoles w hw hwz))
+  have hr' : (r : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hr.ne'
+  apply norm_complexResidue_le_of_sphere hδ
+  · intro w hw hwz
+    exact ((differentiable_neg.const_cpow (Or.inl hr')) w).mul (hreg w hw hwz).differentiableAt
+  · intro w hw
+    have hwz : w ≠ z := by
+      rintro rfl
+      simp only [Metric.mem_sphere, dist_self] at hw
+      exact hδ.ne hw
+    have hwb : w ∈ Metric.closedBall z δ := Metric.sphere_subset_closedBall hw
+    have hd := hdecay w hw (hreg w hwb hwz).meromorphicOrderAt_nonneg
+    have hm' := hPE w hw
+    have hn := hnorm w hw
+    rw [norm_mul]
+    apply mul_le_mul (hrpow w hw) _ (norm_nonneg _) ((norm_nonneg _).trans (hrpow w hw))
+    rw [le_div_iff₀ (mul_pos (pow_pos hℓ N) hm)]
+    rw [norm_mul] at hd
+    calc ‖Zc(f,χ,w)‖ * (ℓ ^ N * m)
+        ≤ ‖Zc(f,χ,w)‖ * (‖w‖ ^ N * ‖P.eval w * sLocalFiniteEulerClearing χ w‖) :=
+          mul_le_mul_of_nonneg_left (mul_le_mul hn hm' hm.le (by positivity)) (norm_nonneg _)
+      _ = ‖w‖ ^ N * (‖P.eval w * sLocalFiniteEulerClearing χ w‖ * ‖Zc(f,χ,w)‖) := by ring
+      _ ≤ C := hd
+
+/-- Around every point there is a small circle bounding a disc free of other poles of the
+correcting factor, on which `P · E` is bounded below. -/
+private theorem majorant_circle_exists (χ : PontryaginDual Jₛ) (P : Polynomial ℂ)
+    (hProot : ∀ z : ℂ, P.IsRoot z →
+      meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) z < 0) (z : ℂ) :
+    ∃ δ m : ℝ, 0 < δ ∧ δ ≤ 1/2 ∧ 0 < m ∧
+      (∀ w ∈ Metric.closedBall z δ, w ≠ z →
+        0 ≤ meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) w) ∧
+      ∀ w ∈ Metric.sphere z δ, m ≤ ‖P.eval w * sLocalFiniteEulerClearing χ w‖ := by
+  have hev := (sLocalRhoFactor_meromorphic χ z).eventually_analyticAt
+  rw [eventually_nhdsWithin_iff, Metric.eventually_nhds_iff_ball] at hev
+  obtain ⟨ε, hε, hball⟩ := hev
+  set δ := min (ε / 2) (1/2) with hδdef
+  have hδ : 0 < δ := lt_min (half_pos hε) (by norm_num)
+  have hδε : δ < ε := (min_le_left _ _).trans_lt (half_lt_self hε)
+  have hreg : ∀ w ∈ Metric.closedBall z δ, w ≠ z →
+      AnalyticAt ℂ (fun z ↦ sLocalRhoFactor (chart(χ) z)) w := fun w hw hwz ↦
+    hball w (Metric.mem_ball.mpr ((Metric.mem_closedBall.mp hw).trans_lt hδε)) hwz
+  have hsph : ∀ w ∈ Metric.sphere z δ, w ≠ z := by
+    intro w hw hwz
+    rw [hwz, Metric.mem_sphere, dist_self] at hw
+    exact hδ.ne hw
+  have hne : ∀ w ∈ Metric.sphere z δ, P.eval w * sLocalFiniteEulerClearing χ w ≠ 0 := by
+    intro w hw h0
+    have ha := hreg w (Metric.sphere_subset_closedBall hw) (hsph w hw)
+    rcases mul_eq_zero.mp h0 with h | h
+    · exact (not_lt.mpr ha.meromorphicOrderAt_nonneg) (hProot w h)
+    · exact (not_lt.mpr ha.meromorphicOrderAt_nonneg)
+        (sLocalRhoFactor_pole_of_finiteEulerClearing_eq_zero χ h)
+  have hcont : Continuous (fun w ↦ ‖P.eval w * sLocalFiniteEulerClearing χ w‖) :=
+    (P.differentiable.continuous.mul (sLocalFiniteEulerClearing_differentiable χ).continuous).norm
+  have hK : IsCompact (Metric.sphere z δ) := isCompact_sphere z δ
+  have hnonempty : (Metric.sphere z δ).Nonempty := NormedSpace.sphere_nonempty.mpr hδ.le
+  obtain ⟨w₀, hw₀, hmin⟩ := hK.exists_isMinOn hnonempty hcont.continuousOn
+  exact ⟨δ, _, hδ, min_le_right _ _, norm_pos_iff.mpr (hne w₀ hw₀),
+    fun w hw hwz ↦ (hreg w hw hwz).meromorphicOrderAt_nonneg, fun w hw ↦ hmin hw⟩
+
+/-- `q^{-w} = q^{-z} e^{-(w - z) log q}` for a positive integer `q`. -/
+private theorem majorant_cpow_neg_eq (q : ℕ) (hq : 0 < q) (z w : ℂ) :
+    (q : ℂ) ^ (-w) = (q : ℂ) ^ (-z) * Complex.exp (-(w - z) * (Real.log q : ℂ)) := by
+  have hq0 : (q : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr hq.ne'
+  rw [Complex.cpow_def_of_ne_zero hq0, Complex.cpow_def_of_ne_zero hq0, ← Complex.exp_add,
+    ← Complex.natCast_log]
+  congr 1
+  ring
+
+/-- Near a zero of `1 - β q^{-s}` the factor grows at least linearly. -/
+private theorem majorant_factor_lower_near_zero {q : ℕ} (hq : 1 < q) {β z w : ℂ}
+    (hz : β * (q : ℂ) ^ (-z) = 1) (hw : ‖w - z‖ * Real.log q ≤ 1/2) :
+    ‖w - z‖ * Real.log q / 2 ≤ ‖1 - β * (q : ℂ) ^ (-w)‖ := by
+  have hL : 0 < Real.log q := Real.log_pos (by exact_mod_cast hq)
+  set x : ℂ := -(w - z) * (Real.log q : ℂ) with hxdef
+  have hx : ‖x‖ = ‖w - z‖ * Real.log q := by
+    rw [hxdef, norm_mul, norm_neg, Complex.norm_real, Real.norm_of_nonneg hL.le]
+  have heq : 1 - β * (q : ℂ) ^ (-w) = -(Complex.exp x - 1) := by
+    rw [majorant_cpow_neg_eq q (by omega) z w, ← mul_assoc, hz, one_mul]
+    ring
+  rw [heq, norm_neg, ← hx]
+  have h1 : ‖x‖ ≤ 1 := by rw [hx]; linarith
+  have h2 := Complex.norm_exp_sub_one_sub_id_le h1
+  have h3 : ‖x‖ ≤ ‖Complex.exp x - 1‖ + ‖x‖ ^ 2 := by
+    calc ‖x‖ = ‖(Complex.exp x - 1) - (Complex.exp x - 1 - x)‖ := by
+          rw [show (Complex.exp x - 1) - (Complex.exp x - 1 - x) = x by ring]
+      _ ≤ ‖Complex.exp x - 1‖ + ‖Complex.exp x - 1 - x‖ := norm_sub_le _ _
+      _ ≤ _ := by gcongr
+  have h4 : ‖x‖ ^ 2 ≤ ‖x‖ / 2 := by
+    have : ‖x‖ ≤ 1/2 := by rw [hx]; exact hw
+    nlinarith [norm_nonneg x]
+  linarith
+
+/-- On the imaginary axis the factor `1 - β q^{-s}` is Lipschitz with constant `2 log q`. -/
+private theorem majorant_factor_perturb {q : ℕ} (hq : 1 < q) {β z w : ℂ} (hβ : ‖β‖ = 1)
+    (hz : z.re = 0) (hw : ‖w - z‖ * Real.log q ≤ 1) :
+    ‖(1 - β * (q : ℂ) ^ (-w)) - (1 - β * (q : ℂ) ^ (-z))‖ ≤ 2 * (‖w - z‖ * Real.log q) := by
+  have hL : 0 < Real.log q := Real.log_pos (by exact_mod_cast hq)
+  set x : ℂ := -(w - z) * (Real.log q : ℂ) with hxdef
+  have hx : ‖x‖ = ‖w - z‖ * Real.log q := by
+    rw [hxdef, norm_mul, norm_neg, Complex.norm_real, Real.norm_of_nonneg hL.le]
+  have heq : (1 - β * (q : ℂ) ^ (-w)) - (1 - β * (q : ℂ) ^ (-z)) =
+      -(β * (q : ℂ) ^ (-z)) * (Complex.exp x - 1) := by
+    rw [majorant_cpow_neg_eq q (by omega) z w]
+    ring
+  rw [heq, norm_mul, norm_neg, norm_mul, hβ, Complex.norm_natCast_cpow_of_pos (by omega),
+    Complex.neg_re, hz, neg_zero, Real.rpow_zero, one_mul, one_mul, ← hx]
+  exact Complex.norm_exp_sub_one_le (hx ▸ hw)
+
+/-- Two finite places over the same rational prime have multiplicatively dependent norms. -/
+private theorem majorant_absNorm_pow_eq_of_under_eq (v u : HeightOneSpectrum (𝓞 F))
+    (h : v.under (𝓞 ℚ) = u.under (𝓞 ℚ)) :
+    ∃ a b : ℕ, 0 < a ∧ 0 < b ∧ u.asIdeal.absNorm ^ a = v.asIdeal.absNorm ^ b := by
+  obtain ⟨ℓ, -, hvP, f, hf, hvN⟩ := finitePlace_absNorm_eq_prime_pow v
+  obtain ⟨ℓ', -, huP, g, hg, huN⟩ := finitePlace_absNorm_eq_prime_pow u
+  have hunder : v.asIdeal.under ℤ = u.asIdeal.under ℤ := by
+    have h1 : (v.asIdeal.under (𝓞 ℚ)).under ℤ = (u.asIdeal.under (𝓞 ℚ)).under ℤ :=
+      congrArg (fun P : HeightOneSpectrum (𝓞 ℚ) ↦ P.asIdeal.under ℤ) h
+    rwa [Ideal.under_under, Ideal.under_under] at h1
+  rw [hvP, huP, Ideal.span_singleton_eq_span_singleton, Int.associated_iff_natAbs,
+    Int.natAbs_natCast, Int.natAbs_natCast] at hunder
+  subst hunder
+  exact ⟨f, g, hf, hg, by rw [hvN, huN, ← pow_mul, ← pow_mul, mul_comm]⟩
+
+/-- A finite set of complex numbers has its nonzero elements bounded away from zero. -/
+private theorem majorant_exists_pos_le_norm (s : Finset ℂ) :
+    ∃ m > (0 : ℝ), ∀ x ∈ s, x ≠ 0 → m ≤ ‖x‖ := by
+  classical
+  refine ⟨∏ x ∈ s.filter (· ≠ 0), min ‖x‖ 1, Finset.prod_pos fun x hx ↦
+    lt_min (norm_pos_iff.mpr (Finset.mem_filter.mp hx).2) one_pos, fun x hx hx0 ↦ ?_⟩
+  have hmem : x ∈ s.filter (· ≠ 0) := Finset.mem_filter.mpr ⟨hx, hx0⟩
+  rw [← Finset.mul_prod_erase _ _ hmem]
+  calc min ‖x‖ 1 * ∏ y ∈ (s.filter (· ≠ 0)).erase x, min ‖y‖ 1 ≤ min ‖x‖ 1 * 1 := by
+        apply mul_le_mul_of_nonneg_left _ (le_min (norm_nonneg _) zero_le_one)
+        exact Finset.prod_le_one₀ (fun y _ ↦ le_min (norm_nonneg _) zero_le_one)
+          (fun y _ ↦ min_le_right _ _)
+    _ ≤ ‖x‖ := by rw [mul_one]; exact min_le_left _ _
+
+/-- Places over one rational prime: at the poles of one, the factor of the other takes finitely
+many values, so it is zero or bounded away from zero. -/
+private theorem majorant_same_prime_bound (χ : PontryaginDual Jₛ) (v₀ u : S)
+    (hp : v₀.val.under (𝓞 ℚ) = u.val.under (𝓞 ℚ)) :
+    ∃ m > (0 : ℝ), ∀ z : ℂ, sLocalUniformizerPhase χ v₀ * qv(v₀) ^ (-z) = 1 →
+      1 - sLocalUniformizerPhase χ u * qv(u) ^ (-z) ≠ 0 →
+      m ≤ ‖1 - sLocalUniformizerPhase χ u * qv(u) ^ (-z)‖ := by
+  classical
+  obtain ⟨a, b, ha, hb, hab⟩ := majorant_absNorm_pow_eq_of_under_eq v₀.val u.val hp
+  set β₀ := sLocalUniformizerPhase χ v₀
+  set βu := sLocalUniformizerPhase χ u
+  set c := β₀⁻¹ ^ b
+  obtain ⟨m, hm, hmb⟩ := majorant_exists_pos_le_norm
+    ((Polynomial.nthRoots a c).toFinset.image (fun ζ ↦ 1 - βu * ζ))
+  refine ⟨m, hm, fun z hz hne ↦ hmb _ ?_ hne⟩
+  apply Finset.mem_image.mpr
+  refine ⟨qv(u) ^ (-z), ?_, rfl⟩
+  rw [Multiset.mem_toFinset, Polynomial.mem_nthRoots ha]
+  have hqv : qv(v₀) ^ (-z) = β₀⁻¹ := eq_inv_of_mul_eq_one_right hz
+  have hu0 : qv(u) ≠ 0 := Nat.cast_ne_zero.mpr
+    ((Ideal.absNorm_eq_zero_iff).not.mpr u.val.ne_bot)
+  have hv0 : qv(v₀) ≠ 0 := Nat.cast_ne_zero.mpr
+    ((Ideal.absNorm_eq_zero_iff).not.mpr v₀.val.ne_bot)
+  have key : (qv(u) ^ (-z)) ^ a = (qv(v₀) ^ (-z)) ^ b := by
+    rw [Complex.cpow_def_of_ne_zero hu0, Complex.cpow_def_of_ne_zero hv0, ← Complex.exp_nat_mul,
+      ← Complex.exp_nat_mul]
+    congr 1
+    have hr : (a : ℝ) * Real.log ((u.val.asIdeal.absNorm : ℕ) : ℝ) =
+        (b : ℝ) * Real.log ((v₀.val.asIdeal.absNorm : ℕ) : ℝ) := by
+      rw [← Real.log_pow, ← Real.log_pow]
+      congr 1
+      exact_mod_cast hab
+    have hc := congrArg (fun t : ℝ ↦ (t : ℂ)) hr
+    push_cast at hc
+    linear_combination (-z) * hc
+  rw [key, hqv]
+
+/-- For each ordered pair of finite places, the factor of the second is zero or polynomially
+bounded below at the poles of the first: by separation over distinct primes, and by finiteness
+over one prime. -/
+private theorem majorant_pair_bound (χ : PontryaginDual Jₛ) (hsep : SLocalCrossPrimeSeparation χ)
+    (v₀ u : S) :
+    ∃ c > (0 : ℝ), ∃ d : ℕ, ∀ z : ℂ, sLocalPoleContributes χ (Sum.inr v₀) z →
+      majorant_factor χ u z ≠ 0 → c / (1 + ‖z‖) ^ d ≤ ‖majorant_factor χ u z‖ := by
+  classical
+  by_cases hu : SLocalUnramifiedAt χ u
+  swap
+  · refine ⟨1, one_pos, 0, fun z _ _ ↦ ?_⟩
+    simp [majorant_factor, hu]
+  by_cases hv : SLocalUnramifiedAt χ v₀
+  swap
+  · exact ⟨1, one_pos, 0, fun z hz _ ↦
+      absurd ((sLocalPoleContributes_finite_iff_phase χ v₀ z).mp hz).1 hv⟩
+  have hfac (z : ℂ) :
+      majorant_factor χ u z = 1 - sLocalUniformizerPhase χ u * qv(u) ^ (-z) := by
+    simp [majorant_factor, hu]
+  by_cases hp : v₀.val.under (𝓞 ℚ) = u.val.under (𝓞 ℚ)
+  · obtain ⟨m, hm, hmb⟩ := majorant_same_prime_bound χ v₀ u hp
+    refine ⟨m, hm, 0, fun z hz hne ↦ ?_⟩
+    rw [pow_zero, div_one, hfac]
+    rw [hfac] at hne
+    exact hmb z ((sLocalPoleContributes_finite_iff_phase χ v₀ z).mp hz).2 hne
+  · obtain ⟨c, d, hc, h⟩ := (sLocalCrossPrimeSeparation_iff_twoExponential χ).mp hsep v₀ u hp hv hu
+    refine ⟨c, hc, d, fun z hz hne ↦ ?_⟩
+    rw [hfac] at hne ⊢
+    exact h z ((sLocalPoleContributes_finite_iff_phase χ v₀ z).mp hz).2 hne
+
+/-- Lower bounds for every local factor near a pole `z` contributed by a finite place: a factor
+vanishing at `z` grows linearly, and the others stay at least `(3/4) c / D` once `δ` is small. -/
+private theorem majorant_factor_bounds (χ : PontryaginDual Jₛ) {z : ℂ} (hre : z.re = 0)
+    {L c D δ : ℝ} (hL : ∀ u : S, Real.log ((u.val.asIdeal.absNorm : ℕ) : ℝ) ≤ L)
+    (hc1 : c ≤ 1) (hD : 1 ≤ D) (hδL : δ * L ≤ 1/4) (hδc : 2 * (δ * L) ≤ c / (4 * D))
+    (hbound : ∀ u : S, majorant_factor χ u z ≠ 0 → c / D ≤ ‖majorant_factor χ u z‖)
+    (w : ℂ) (hw : ‖w - z‖ ≤ δ) (u : S) :
+    (majorant_factor χ u z = 0 → ‖w - z‖ * Real.log 2 / 2 ≤ ‖majorant_factor χ u w‖) ∧
+      (majorant_factor χ u z ≠ 0 → 3/4 * (c / D) ≤ ‖majorant_factor χ u w‖) := by
+  classical
+  have hq : 1 < u.val.asIdeal.absNorm := HeightOneSpectrum.one_lt_absNorm u.val
+  have hlog2 : Real.log 2 ≤ Real.log ((u.val.asIdeal.absNorm : ℕ) : ℝ) :=
+    Real.log_le_log (by norm_num) (by exact_mod_cast hq)
+  have hlogpos : 0 < Real.log ((u.val.asIdeal.absNorm : ℕ) : ℝ) :=
+    Real.log_pos (by exact_mod_cast hq)
+  have hwL : ‖w - z‖ * Real.log ((u.val.asIdeal.absNorm : ℕ) : ℝ) ≤ δ * L :=
+    mul_le_mul hw (hL u) hlogpos.le ((norm_nonneg _).trans hw)
+  by_cases hu : SLocalUnramifiedAt χ u
+  · have hfac (s : ℂ) :
+        majorant_factor χ u s = 1 - sLocalUniformizerPhase χ u * qv(u) ^ (-s) := by
+      simp [majorant_factor, hu]
+    refine ⟨fun h0 ↦ ?_, fun h0 ↦ ?_⟩
+    · rw [hfac] at h0 ⊢
+      have hz1 : sLocalUniformizerPhase χ u * qv(u) ^ (-z) = 1 := (sub_eq_zero.mp h0).symm
+      refine le_trans ?_ (majorant_factor_lower_near_zero hq hz1 (by linarith))
+      have := mul_le_mul_of_nonneg_left hlog2 (norm_nonneg (w - z))
+      linarith
+    · have hb := hbound u h0
+      rw [hfac] at hb ⊢
+      have hp := majorant_factor_perturb hq (norm_sLocalUniformizerPhase χ u) hre (by linarith)
+      set ez := 1 - sLocalUniformizerPhase χ u * qv(u) ^ (-z)
+      set ew := 1 - sLocalUniformizerPhase χ u * qv(u) ^ (-w)
+      have htri : ‖ez‖ ≤ ‖ew‖ + ‖ew - ez‖ := by
+        calc ‖ez‖ = ‖ew - (ew - ez)‖ := by rw [sub_sub_cancel]
+          _ ≤ ‖ew‖ + ‖ew - ez‖ := norm_sub_le _ _
+      have h4 : c / (4 * D) = (c / D) / 4 := by ring
+      linarith
+  · have hfac (s : ℂ) : majorant_factor χ u s = 1 := by simp [majorant_factor, hu]
+    refine ⟨fun h0 ↦ absurd ((hfac z).symm.trans h0) one_ne_zero, fun _ ↦ ?_⟩
+    rw [hfac, norm_one]
+    have : c / D ≤ 1 := (div_le_one (by linarith)).mpr (hc1.trans hD)
+    linarith
+
+/-- Quantitative circles at the generic poles: away from a bounded set, every pole of the strip
+is contributed by finite places only, and a circle of radius `≥ c/(1+‖z‖)^K` around it bounds
+a disc free of other poles on which `|P E| ≥ c/(1+‖z‖)^K`. -/
+private theorem majorant_generic (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A)
+    (hsep : SLocalCrossPrimeSeparation χ) (P : Polynomial ℂ) (hP0 : P ≠ 0) :
+    ∃ (R c : ℝ) (K : ℕ), 2 ≤ R ∧ 0 < c ∧ ∀ z : ℂ, z.re ∈ Ioo (-A) 1 →
+      meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) z < 0 → R < ‖z‖ →
+      ∃ δ : ℝ, 0 < δ ∧ δ ≤ 1/2 ∧
+        (∀ w ∈ Metric.closedBall z δ, w ≠ z →
+          0 ≤ meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) w) ∧
+        ∀ w ∈ Metric.sphere z δ,
+          c / (1 + ‖z‖) ^ K ≤ ‖P.eval w * sLocalFiniteEulerClearing χ w‖ := by
+  classical
+  have hXa := sLocalPoleContributes_archimedean_finite_in_strip χ (A + 1)
+  obtain ⟨Ra, hRa⟩ := hXa.isBounded.subset_closedBall 0
+  obtain ⟨RP, cP, hcP, hPlow⟩ := polynomial_exists_norm_ge P hP0
+  choose cpair hcpair dpair hpair using fun p : S × S ↦ majorant_pair_bound χ hsep p.1 p.2
+  set cstar : ℝ := ∏ p : S × S, min (cpair p) 1 with hcstar_def
+  set dstar : ℕ := ∑ p : S × S, dpair p with hdstar_def
+  have hcstar : 0 < cstar := Finset.prod_pos fun p _ ↦ lt_min (hcpair p) one_pos
+  have hmin_nonneg (p : S × S) : 0 ≤ min (cpair p) 1 := le_min (hcpair p).le zero_le_one
+  have hcstar1 : cstar ≤ 1 :=
+    Finset.prod_le_one₀ (fun p _ ↦ hmin_nonneg p) (fun p _ ↦ min_le_right _ _)
+  have hcstar_le (p : S × S) : cstar ≤ cpair p := by
+    rw [hcstar_def, ← Finset.mul_prod_erase _ _ (Finset.mem_univ p)]
+    calc min (cpair p) 1 * ∏ x ∈ Finset.univ.erase p, min (cpair x) 1 ≤ min (cpair p) 1 * 1 :=
+          mul_le_mul_of_nonneg_left (Finset.prod_le_one₀ (fun x _ ↦ hmin_nonneg x)
+            (fun x _ ↦ min_le_right _ _)) (hmin_nonneg p)
+      _ ≤ cpair p := by rw [mul_one]; exact min_le_left _ _
+  have hdstar_le (p : S × S) : dpair p ≤ dstar :=
+    Finset.single_le_sum (fun x _ ↦ Nat.zero_le (dpair x)) (Finset.mem_univ p)
+  set L : ℝ := 1 + ∑ v : S, Real.log ((v.val.asIdeal.absNorm : ℕ) : ℝ) with hL_def
+  have hlog_nonneg (v : S) : 0 ≤ Real.log ((v.val.asIdeal.absNorm : ℕ) : ℝ) :=
+    Real.log_nonneg (by exact_mod_cast (HeightOneSpectrum.one_lt_absNorm v.val).le)
+  have hLv (v : S) : Real.log ((v.val.asIdeal.absNorm : ℕ) : ℝ) ≤ L := by
+    have := Finset.single_le_sum (fun x _ ↦ hlog_nonneg x) (Finset.mem_univ v)
+    linarith
+  have hL1 : 1 ≤ L := by
+    have := Finset.sum_nonneg (fun x (_ : x ∈ Finset.univ) ↦ hlog_nonneg x)
+    linarith
+  have hL0 : 0 < L := by linarith
+  set c₀ : ℝ := min (1 / (4 * L)) (cstar / (8 * L)) with hc₀_def
+  have hc₀ : 0 < c₀ := lt_min (by positivity) (by positivity)
+  have hlog2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  set c₁ : ℝ := min (c₀ * Real.log 2 / 2) (min (3 / 4 * cstar) 1) with hc₁_def
+  have hc₁ : 0 < c₁ := lt_min (by positivity) (lt_min (by positivity) one_pos)
+  have hc₁1 : c₁ ≤ 1 := (min_le_right _ _).trans (min_le_right _ _)
+  set K : ℕ := dstar * Fintype.card S
+  refine ⟨max (max Ra RP) 0 + 2, cP * c₁ ^ Fintype.card S, K,
+    by linarith [le_max_right (max Ra RP) 0], by positivity, fun z hz hpole hzR ↦ ?_⟩
+  have hRa' : Ra + 2 < ‖z‖ := by
+    linarith [le_max_left Ra RP, le_max_left (max Ra RP) 0]
+  have hRP' : RP + 2 < ‖z‖ := by
+    linarith [le_max_right Ra RP, le_max_left (max Ra RP) 0]
+  -- the pole is contributed by a finite place
+  have hnotarch : ∀ y : ℂ, Ra < ‖y‖ → y.re ∈ Icc (-(A + 1)) 1 →
+      ∀ w : InfinitePlace F, ¬ sLocalPoleContributes χ (Sum.inl w) y := by
+    intro y hy hyre w hw
+    have hmem := hRa ⟨hyre, w, hw⟩
+    rw [Metric.mem_closedBall, dist_zero_right] at hmem
+    linarith
+  obtain ⟨v₀, hv₀⟩ : ∃ v₀ : S, sLocalPoleContributes χ (Sum.inr v₀) z := by
+    obtain ⟨p, hp⟩ := (sLocalPoleContributes_exists_iff χ z).mp hpole
+    cases p with
+    | inl w =>
+      exact absurd hp (hnotarch z (by linarith) ⟨by linarith [hz.1], hz.2.le⟩ w)
+    | inr v => exact ⟨v, hp⟩
+  have hre : z.re = 0 := sLocalPoleContributes_finite_re χ v₀ hv₀
+  set D : ℝ := (1 + ‖z‖) ^ dstar with hD_def
+  have hz1 : 1 ≤ 1 + ‖z‖ := by linarith [norm_nonneg z]
+  have hD : 1 ≤ D := one_le_pow₀ hz1
+  have hD0 : 0 < D := by linarith
+  set δ : ℝ := min (1 / (4 * L)) (cstar / (8 * L * D)) with hδ_def
+  have hδ : 0 < δ := lt_min (by positivity) (by positivity)
+  have hδ1 : δ ≤ 1 / (4 * L) := min_le_left _ _
+  have hδ2' : δ ≤ cstar / (8 * L * D) := min_le_right _ _
+  have hδL : δ * L ≤ 1 / 4 := by
+    have h := mul_le_mul_of_nonneg_right hδ1 hL0.le
+    have he : 1 / (4 * L) * L = 1 / 4 := by field_simp
+    linarith
+  have hδ2 : δ ≤ 1 / 2 := by
+    have : 1 / (4 * L) ≤ 1 / 4 := one_div_le_one_div_of_le (by norm_num) (by linarith)
+    linarith
+  have hδc : 2 * (δ * L) ≤ cstar / (4 * D) := by
+    have h := mul_le_mul_of_nonneg_right hδ2' hL0.le
+    have he : cstar / (8 * L * D) * L = cstar / (8 * D) := by field_simp
+    have he2 : 2 * (cstar / (8 * D)) = cstar / (4 * D) := by field_simp; ring
+    linarith
+  have hδlow : c₀ / D ≤ δ := by
+    apply le_min
+    · calc c₀ / D ≤ c₀ := div_le_self hc₀.le hD
+        _ ≤ 1 / (4 * L) := min_le_left _ _
+    · calc c₀ / D ≤ (cstar / (8 * L)) / D :=
+            div_le_div_of_nonneg_right (min_le_right _ _) hD0.le
+        _ = cstar / (8 * L * D) := by rw [div_div]
+  -- the separation bound at `z`
+  have hbound : ∀ u : S, majorant_factor χ u z ≠ 0 → cstar / D ≤ ‖majorant_factor χ u z‖ := by
+    intro u hu
+    refine le_trans ?_ (hpair (v₀, u) z hv₀ hu)
+    apply div_le_div₀ (hcpair (v₀, u)).le (hcstar_le (v₀, u)) (by positivity)
+    exact pow_le_pow_right₀ hz1 (hdstar_le (v₀, u))
+  have hfb := majorant_factor_bounds χ hre hLv hcstar1 hD hδL hδc hbound
+  refine ⟨δ, hδ, hδ2, fun w hw hwz ↦ ?_, fun w hw ↦ ?_⟩
+  · -- no other pole in the punctured disc
+    by_contra hneg
+    push Not at hneg
+    have hwz' : ‖w - z‖ ≤ δ := by rw [← dist_eq_norm]; exact Metric.mem_closedBall.mp hw
+    have hw0 : 0 < ‖w - z‖ := norm_pos_iff.mpr (sub_ne_zero.mpr hwz)
+    obtain ⟨p, hp⟩ := (sLocalPoleContributes_exists_iff χ w).mp hneg
+    cases p with
+    | inl a =>
+      have hwn : Ra < ‖w‖ := by
+        have := norm_sub_norm_le z w
+        rw [norm_sub_rev] at this
+        linarith
+      have hwre : w.re ∈ Icc (-(A + 1)) 1 := by
+        have := (Complex.abs_re_le_norm (w - z)).trans hwz'
+        rw [Complex.sub_re, hre, sub_zero] at this
+        constructor <;> linarith [abs_le.mp this]
+      exact hnotarch w hwn hwre a hp
+    | inr u =>
+      have hzero : majorant_factor χ u w = 0 := by
+        obtain ⟨hu, h1⟩ := (sLocalPoleContributes_finite_iff_phase χ u w).mp hp
+        simp [majorant_factor, hu, h1]
+      by_cases hz0 : majorant_factor χ u z = 0
+      · have := (hfb w hwz' u).1 hz0
+        rw [hzero, norm_zero] at this
+        have : 0 < ‖w - z‖ * Real.log 2 / 2 := by positivity
+        linarith
+      · have := (hfb w hwz' u).2 hz0
+        rw [hzero, norm_zero] at this
+        have : 0 < 3 / 4 * (cstar / D) := by positivity
+        linarith
+  · -- the lower bound on the circle
+    have hwz' : ‖w - z‖ = δ := by rw [← dist_eq_norm]; exact Metric.mem_sphere.mp hw
+    have hwn : RP ≤ ‖w‖ := by
+      have := norm_sub_norm_le z w
+      rw [norm_sub_rev] at this
+      linarith
+    set μ : ℝ := c₁ / D
+    have hμ : 0 ≤ μ := by positivity
+    have hμ1 : μ ≤ 1 := (div_le_one hD0).mpr (hc₁1.trans hD)
+    have hfac (u : S) : μ ≤ ‖majorant_factor χ u w‖ := by
+      by_cases hz0 : majorant_factor χ u z = 0
+      · refine le_trans ?_ ((hfb w hwz'.le u).1 hz0)
+        rw [hwz']
+        calc μ ≤ (c₀ * Real.log 2 / 2) / D := div_le_div_of_nonneg_right (min_le_left _ _) hD0.le
+          _ = (c₀ / D) * Real.log 2 / 2 := by ring
+          _ ≤ δ * Real.log 2 / 2 := by gcongr
+      · refine le_trans ?_ ((hfb w hwz'.le u).2 hz0)
+        calc μ ≤ (3 / 4 * cstar) / D :=
+              div_le_div_of_nonneg_right ((min_le_right _ _).trans (min_le_left _ _)) hD0.le
+          _ = 3 / 4 * (cstar / D) := by ring
+    have hE : μ ^ Fintype.card S ≤ ‖sLocalFiniteEulerClearing χ w‖ := by
+      rw [sLocalFiniteEulerClearing_eq, norm_prod, ← Finset.card_univ, ← Finset.prod_const]
+      exact Finset.prod_le_prod₀ (fun _ _ ↦ hμ) (fun u _ ↦ hfac u)
+    have hμpow : μ ^ Fintype.card S = c₁ ^ Fintype.card S / (1 + ‖z‖) ^ K := by
+      rw [div_pow, ← pow_mul]
+    rw [norm_mul]
+    calc cP * c₁ ^ Fintype.card S / (1 + ‖z‖) ^ K = cP * μ ^ Fintype.card S := by
+          rw [hμpow]; ring
+      _ ≤ ‖P.eval w‖ * ‖sLocalFiniteEulerClearing χ w‖ :=
+          mul_le_mul (hPlow w hwn) hE (by positivity) (norm_nonneg _)
+
+/-- The poles contributed by one finite place are summable against `(1 + ‖a‖)⁻²`. -/
+private theorem majorant_summable_place (χ : PontryaginDual Jₛ) (v : S) :
+    Summable (fun a : {a : ℂ // sLocalPoleContributes χ (Sum.inr v) a} ↦
+      ((1 + ‖a.1‖) ^ 2)⁻¹) := by
+  by_cases hne : ∃ a₀, sLocalPoleContributes χ (Sum.inr v) a₀
+  swap
+  · push Not at hne
+    have : IsEmpty {a : ℂ // sLocalPoleContributes χ (Sum.inr v) a} := ⟨fun a ↦ hne a.1 a.2⟩
+    exact summable_empty
+  obtain ⟨a₀, h₀⟩ := hne
+  set p : ℝ := 2 * Real.pi / Real.log (v.val.asIdeal.absNorm : ℝ) with hp_def
+  have hp : 0 < p := div_pos (by positivity)
+    (Real.log_pos (by exact_mod_cast HeightOneSpectrum.one_lt_absNorm v.val))
+  choose k hk using fun a : {a : ℂ // sLocalPoleContributes χ (Sum.inr v) a} ↦
+    sLocalPoleContributes_finite_sub χ v h₀ a.2
+  have hinj : Function.Injective k := by
+    intro a b hab
+    apply Subtype.ext
+    have ha := hk a
+    have hb := hk b
+    rw [hab] at ha
+    linear_combination ha - hb
+  set g : ℤ → ℝ := fun m ↦ ((1 + ‖a₀ + (((m : ℝ) * p : ℝ) : ℂ) * Complex.I‖) ^ 2)⁻¹ with hg_def
+  have hg : Summable g := by
+    set κ : ℝ := ((1 + ‖a₀‖) / min p 1) ^ 2
+    refine Summable.of_nonneg_of_le (fun m ↦ by positivity) (fun m ↦ ?_)
+      (summable_inv_one_add_abs_sq_int.mul_left κ)
+    have hmin : 0 < min p 1 := lt_min hp one_pos
+    set y := ‖a₀ + (((m : ℝ) * p : ℝ) : ℂ) * Complex.I‖
+    have h1 : ‖(((m : ℝ) * p : ℝ) : ℂ) * Complex.I‖ = |(m : ℝ)| * p := by
+      rw [norm_mul, Complex.norm_I, mul_one, Complex.norm_real, Real.norm_eq_abs, abs_mul,
+        abs_of_pos hp]
+    have h2 : ‖(((m : ℝ) * p : ℝ) : ℂ) * Complex.I‖ ≤ ‖a₀‖ + y := by
+      calc ‖(((m : ℝ) * p : ℝ) : ℂ) * Complex.I‖
+          = ‖-a₀ + (a₀ + (((m : ℝ) * p : ℝ) : ℂ) * Complex.I)‖ := by ring_nf
+        _ ≤ ‖-a₀‖ + y := norm_add_le _ _
+        _ = ‖a₀‖ + y := by rw [norm_neg]
+    have h3 : min p 1 * (1 + |(m : ℝ)|) ≤ 1 + |(m : ℝ)| * p := by
+      have := min_le_left p 1
+      have := min_le_right p 1
+      nlinarith [abs_nonneg (m : ℝ)]
+    have hkey : min p 1 * (1 + |(m : ℝ)|) ≤ (1 + ‖a₀‖) * (1 + y) := by
+      nlinarith [norm_nonneg a₀, norm_nonneg (a₀ + (((m : ℝ) * p : ℝ) : ℂ) * Complex.I)]
+    have hy : 0 < 1 + y := by positivity
+    have hm : 0 < 1 + |(m : ℝ)| := by positivity
+    have ha : 0 < 1 + ‖a₀‖ := by positivity
+    have hsq : (min p 1 * (1 + |(m : ℝ)|)) ^ 2 ≤ ((1 + ‖a₀‖) * (1 + y)) ^ 2 :=
+      pow_le_pow_left₀ (by positivity) hkey 2
+    calc g m = ((1 + y) ^ 2)⁻¹ := rfl
+      _ = (1 + ‖a₀‖) ^ 2 / ((1 + ‖a₀‖) * (1 + y)) ^ 2 := by field_simp
+      _ ≤ (1 + ‖a₀‖) ^ 2 / (min p 1 * (1 + |(m : ℝ)|)) ^ 2 :=
+          div_le_div_of_nonneg_left (by positivity) (by positivity) hsq
+      _ = κ * ((1 + |(m : ℝ)|) ^ 2)⁻¹ := by
+          simp only [κ]
+          field_simp
+  refine (hg.comp_injective hinj).congr fun a ↦ ?_
+  have ha : a.1 = a₀ + (((k a : ℝ) * p : ℝ) : ℂ) * Complex.I := by
+    linear_combination hk a
+  simp only [Function.comp_apply, g, ha]
+
+/-- The poles of the correcting factor in the strip are summable against `(1 + ‖z‖)⁻²`. -/
+theorem sLocalRhoFactor_strip_poles_summable (χ : PontryaginDual Jₛ) (A : ℝ) :
+    Summable (fun z : {z : ℂ // z.re ∈ Ioo (-A) 1 ∧
+        meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) z < 0} ↦
+      ((1 + ‖z.1‖) ^ 2)⁻¹) := by
+  classical
+  set G : ℂ → ℝ := fun a ↦ ((1 + ‖a‖) ^ 2)⁻¹
+  set T := {z : ℂ | z.re ∈ Ioo (-A) 1 ∧
+    meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) z < 0}
+  set Xa := {a : ℂ | a.re ∈ Icc (-A) 1 ∧ ∃ w, sLocalPoleContributes χ (Sum.inl w) a}
+  have hXa : Xa.Finite := sLocalPoleContributes_archimedean_finite_in_strip χ A
+  set Λ : S → Set ℂ := fun v ↦ {a | sLocalPoleContributes χ (Sum.inr v) a}
+  have hG0 (a : ℂ) : 0 ≤ G a := by positivity
+  have hind (s : Set ℂ) (a : ℂ) : 0 ≤ s.indicator G a := Set.indicator_nonneg (fun a _ ↦ hG0 a) a
+  have hsXa : Summable (Xa.indicator G) := by
+    have : Finite Xa := hXa.to_subtype
+    exact summable_subtype_iff_indicator.mp (Summable.of_finite)
+  have hsΛ (v : S) : Summable ((Λ v).indicator G) :=
+    summable_subtype_iff_indicator.mp (majorant_summable_place χ v)
+  have hsum : Summable (fun a ↦ Xa.indicator G a + ∑ v, (Λ v).indicator G a) :=
+    hsXa.add (summable_sum fun v _ ↦ hsΛ v)
+  have hT : Summable (T.indicator G) := by
+    refine Summable.of_nonneg_of_le (fun a ↦ hind T a) (fun a ↦ ?_) hsum
+    have hsum0 : 0 ≤ ∑ v, (Λ v).indicator G a := Finset.sum_nonneg fun v _ ↦ hind (Λ v) a
+    by_cases ha : a ∈ T
+    · rw [Set.indicator_of_mem ha]
+      obtain ⟨p, hp⟩ := (sLocalPoleContributes_exists_iff χ a).mp ha.2
+      cases p with
+      | inl w =>
+        have hmem : a ∈ Xa := ⟨⟨ha.1.1.le, ha.1.2.le⟩, w, hp⟩
+        rw [Set.indicator_of_mem hmem]
+        linarith
+      | inr v =>
+        have hmem : a ∈ Λ v := hp
+        have h1 : (Λ v).indicator G a ≤ ∑ u, (Λ u).indicator G a :=
+          Finset.single_le_sum (fun u _ ↦ hind (Λ u) a) (Finset.mem_univ v)
+        rw [Set.indicator_of_mem hmem] at h1
+        linarith [hind Xa a]
+    · rw [Set.indicator_of_notMem ha]
+      linarith [hind Xa a]
+  exact summable_subtype_iff_indicator.mpr hT
+
+/-- Under cross-prime separation and uniform cleared decay of a set `B` of
+tests on `-A - 1 ≤ Re ≤ 2`, the residues of `r^{-z} Z(f, z)` at the strip poles have a summable
+majorant, uniform in `f ∈ B` and in `r` on a compact interval of positive reals.
+Paper: Theorem 7.1.2.3, proof, pp. 322–323.
+Reconstruction: Cauchy estimates on circles of radius `≍ (1 + ‖z‖)^{-d}` around the poles; the
+radius is controlled by `SLocalCrossPrimeSeparation` across rational primes and by finiteness
+over one prime, and the cleared decay beats the resulting polynomial loss. -/
+theorem sLocalResidue_summableMajorant (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A)
+    (hsep : SLocalCrossPrimeSeparation χ) (B : Set Tests) (hB : SLocalClearedDecay χ (-A - 1) 2 B)
+    (r₁ r₂ : ℝ) (hr₁ : 0 < r₁) :
+    ∃ M : {z : ℂ // z.re ∈ Ioo (-A) 1 ∧
+        meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) z < 0} → ℝ,
+      (∀ z, 0 ≤ M z) ∧ Summable M ∧ ∀ z, ∀ f ∈ B, ∀ r ∈ Icc r₁ r₂,
+        ‖complexResidue (fun s ↦ (r : ℂ) ^ (-s) * sLocalIdelicZFunction f (chart(χ) s)) z.val‖ ≤
+          M z := by
+  classical
+  obtain ⟨P, hP0, hProot, hdecay⟩ := hB
+  obtain ⟨R, c, K, hR2, hc, hgen⟩ := majorant_generic χ A hA hsep P hP0
+  set Kr : ℝ := Real.exp ((A + 2) * max |Real.log r₁| |Real.log r₂|) with hKr_def
+  have hKr : 0 < Kr := Real.exp_pos _
+  obtain ⟨CN, hCN⟩ := hdecay (K + 2)
+  obtain ⟨C0, hC0⟩ := hdecay 0
+  choose δe me hδe hδe2 hme hpe hsphe using fun z : {z : ℂ // z.re ∈ Ioo (-A) 1 ∧
+      meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) z < 0} ↦
+    majorant_circle_exists χ P hProot z.1
+  set Kgen : ℝ := Kr * (|CN| * 3 ^ (K + 2) / c) with hKgen_def
+  have hKgen : 0 ≤ Kgen := by positivity
+  set M : {z : ℂ // z.re ∈ Ioo (-A) 1 ∧
+      meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) z < 0} → ℝ := fun z ↦
+    if R < ‖z.1‖ then Kgen * ((1 + ‖z.1‖) ^ 2)⁻¹ else δe z * (Kr * (|C0| / (1 ^ 0 * me z)))
+    with hM_def
+  -- points of a circle of radius at most `1/2` around a strip point lie in the decay strip
+  have hre_w (z : ℂ) (hz : z.re ∈ Ioo (-A) 1) (δ : ℝ) (hδ2 : δ ≤ 1/2) (w : ℂ)
+      (hw : w ∈ Metric.sphere z δ) : w.re ∈ Icc (-A - 1) 2 ∧ |w.re| ≤ A + 2 := by
+    have hd : |w.re - z.re| ≤ 1/2 := by
+      have := Complex.abs_re_le_norm (w - z)
+      rw [Complex.sub_re, ← dist_eq_norm, Metric.mem_sphere.mp hw] at this
+      linarith
+    have h := abs_le.mp hd
+    refine ⟨⟨by linarith [hz.1], by linarith [hz.2]⟩, abs_le.mpr ⟨by linarith [hz.1],
+      by linarith [hz.2]⟩⟩
+  refine ⟨M, fun z ↦ ?_, ?_, fun z f hf r hr ↦ ?_⟩
+  · simp only [hM_def]
+    split_ifs
+    · positivity
+    · have := hδe z
+      have := hme z
+      positivity
+  · refine Summable.of_norm_bounded_eventually
+      ((sLocalRhoFactor_strip_poles_summable χ A).mul_left Kgen) ?_
+    have hfin : {w : ℂ | w ∈ Metric.closedBall (0 : ℂ) R ∧
+        meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) w < 0}.Finite :=
+      sLocalRhoFactor_poles_finite_of_isCompact χ (isCompact_closedBall 0 R)
+    refine Filter.eventually_cofinite.mpr ((hfin.preimage Subtype.val_injective.injOn).subset ?_)
+    intro z hz
+    simp only [Set.mem_ofPred_eq] at hz
+    refine ⟨?_, z.2.2⟩
+    rw [Metric.mem_closedBall, dist_zero_right]
+    by_contra hzR
+    push Not at hzR
+    apply hz
+    simp only [hM_def, hzR, ↓reduceIte]
+    rw [Real.norm_of_nonneg (by positivity)]
+  · have hr0 : 0 < r := hr₁.trans_le hr.1
+    by_cases hzR : R < ‖z.1‖
+    · obtain ⟨δ, hδ, hδ2, hpoles, hsph⟩ := hgen z.1 z.2.1 z.2.2 hzR
+      have hz1 : 0 < 1 + ‖z.1‖ := by positivity
+      obtain ⟨ℓ, hℓ_def⟩ : ∃ ℓ : ℝ, ℓ = (1 + ‖z.1‖) / 3 := ⟨_, rfl⟩
+      have hℓ : 0 < ℓ := by rw [hℓ_def]; positivity
+      have hbd := majorant_residue_bound χ P f hr0 (z := z.1) (δ := δ) (m := c / (1 + ‖z.1‖) ^ K)
+        (ℓ := ℓ) (C := |CN|) (K := Kr) (N := K + 2) hδ (by positivity) hℓ hpoles hsph
+        (fun w hw ↦ by
+          apply pow_le_pow_left₀ hℓ.le
+          have := norm_sub_norm_le z.1 w
+          rw [← dist_eq_norm, dist_comm, Metric.mem_sphere.mp hw] at this
+          rw [hℓ_def]
+          linarith)
+        (fun w hw hreg ↦ (hCN f hf w (hre_w z.1 z.2.1 δ hδ2 w hw).1 hreg).trans (le_abs_self _))
+        (fun w hw ↦ norm_ofReal_cpow_neg_le hr₁ hr (hre_w z.1 z.2.1 δ hδ2 w hw).2)
+      refine hbd.trans ?_
+      simp only [hM_def, hzR, ↓reduceIte]
+      have hX : 0 ≤ Kr * (|CN| / (ℓ ^ (K + 2) * (c / (1 + ‖z.1‖) ^ K))) := by positivity
+      calc δ * (Kr * (|CN| / (ℓ ^ (K + 2) * (c / (1 + ‖z.1‖) ^ K))))
+          ≤ 1 * (Kr * (|CN| / (ℓ ^ (K + 2) * (c / (1 + ‖z.1‖) ^ K)))) :=
+            mul_le_mul_of_nonneg_right (by linarith) hX
+        _ = Kgen * ((1 + ‖z.1‖) ^ 2)⁻¹ := by
+            have h1 : (1 + ‖z.1‖) ≠ 0 := hz1.ne'
+            have h2 : c ≠ 0 := hc.ne'
+            rw [hℓ_def, hKgen_def, div_pow]
+            simp only [pow_add]
+            field_simp
+    · have hbd := majorant_residue_bound χ P f hr0 (z := z.1) (δ := δe z) (m := me z) (ℓ := 1)
+        (C := |C0|) (K := Kr) (N := 0) (hδe z) (hme z) one_pos (hpe z) (hsphe z)
+        (fun w _ ↦ by simp)
+        (fun w hw hreg ↦ (hC0 f hf w (hre_w z.1 z.2.1 (δe z) (hδe2 z) w hw).1 hreg).trans
+          (le_abs_self _))
+        (fun w hw ↦ norm_ofReal_cpow_neg_le hr₁ hr (hre_w z.1 z.2.1 (δe z) (hδe2 z) w hw).2)
+      refine hbd.trans (le_of_eq ?_)
+      simp only [hM_def, hzR, ↓reduceIte]
+
+end Majorant
+
+/-! The contour shift (`sLocalHomogeneousAdelicTheta_tendsto_jointResidueSum`) and the jointly
+summed expansion are in `Sec1a_Contour.lean`. -/
+
+/-! ## The converse
+
+The proof of `sLocalCrossPrimeSeparation_of_tendsto_separatePlaceSums`. If separation fails for
+two places `v, w` over distinct primes, there are poles `s_j` of `v` at which
+`D(s_j) = 1 - χ_w(π_w) q_w^{-s_j}` is smaller than every inverse polynomial. A gliding hump
+chooses a sparse subsequence and coefficients `c_j` with `|c_j| ≥ |D(s_j)|`, and the product test
+`f = (Σ_j c_j φ |x|_∞^{-i Im s_j}) ⊗ 1_{O_v} ⊗ 1_{O_w} ⊗ 1_{H_u}` has residues at the `s_j`
+bounded below. The terms of a convergent separate place sum tend to zero; contradiction. -/
+
+section Converse
+
+/-! ### Terms of a convergent separate place sum tend to zero -/
+
+/-- A pole contributed by a finite place lies on the imaginary axis. -/
+private theorem re_eq_zero_of_finitePole (χ : PontryaginDual Jₛ) {u : S} {a : ℂ}
+    (ha : sLocalPoleContributes χ (Sum.inr u) a) : a.re = 0 := by
+  have h := ((sLocalPoleContributes_finite_iff_phase χ u a).mp ha).2
+  have hq : (1 : ℝ) < (u.val.asIdeal.absNorm : ℝ) := by
+    exact_mod_cast HeightOneSpectrum.one_lt_absNorm u.val
+  have hn := congrArg norm h
+  rw [norm_mul, norm_sLocalUniformizerPhase, one_mul, norm_one,
+    Complex.norm_natCast_cpow_of_pos (by exact_mod_cast (zero_lt_one.trans hq))] at hn
+  have hlog := congrArg Real.log hn
+  rw [Real.log_rpow (zero_lt_one.trans hq), Real.log_one] at hlog
+  have := (mul_eq_zero.mp hlog).resolve_right (Real.log_pos hq).ne'
+  simpa using this
+
+/-- Two poles contributed by one finite place `u` whose ordinates differ by less than the period
+`2π / log q_u` coincide. -/
+private theorem eq_of_finitePoles_of_abs_im_sub_lt (χ : PontryaginDual Jₛ) {u : S} {a b : ℂ}
+    (ha : sLocalPoleContributes χ (Sum.inr u) a) (hb : sLocalPoleContributes χ (Sum.inr u) b)
+    (hab : |b.im - a.im| < 2 * Real.pi / Real.log (u.val.asIdeal.absNorm : ℝ)) : b = a := by
+  have hq : (1 : ℝ) < (u.val.asIdeal.absNorm : ℝ) := by
+    exact_mod_cast HeightOneSpectrum.one_lt_absNorm u.val
+  have hlog : 0 < Real.log (u.val.asIdeal.absNorm : ℝ) := Real.log_pos hq
+  have hα : sLocalUniformizerPhase χ u ≠ 0 := by
+    intro h0; have := norm_sLocalUniformizerPhase χ u; rw [h0, norm_zero] at this; norm_num at this
+  have h1 := ((sLocalPoleContributes_finite_iff_phase χ u a).mp ha).2
+  have h2 := ((sLocalPoleContributes_finite_iff_phase χ u b).mp hb).2
+  have heq : ((u.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-a) = ((u.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-b) :=
+    mul_left_cancel₀ hα (h1.trans h2.symm)
+  have hq0 : ((u.val.asIdeal.absNorm : ℕ) : ℂ) ≠ 0 := by
+    exact_mod_cast (zero_lt_one.trans hq).ne'
+  rw [Complex.cpow_def_of_ne_zero hq0, Complex.cpow_def_of_ne_zero hq0,
+    Complex.exp_eq_exp_iff_exists_int] at heq
+  obtain ⟨n, hn⟩ := heq
+  have hlogc : Complex.log ((u.val.asIdeal.absNorm : ℕ) : ℂ) =
+      ((Real.log (u.val.asIdeal.absNorm : ℝ) : ℝ) : ℂ) := by
+    rw [← Complex.ofReal_natCast, Complex.ofReal_log (Nat.cast_nonneg _)]
+  rw [hlogc] at hn
+  have him := congrArg Complex.im hn
+  simp only [Complex.mul_im, Complex.ofReal_re, Complex.ofReal_im, Complex.neg_re,
+    Complex.neg_im, zero_mul, add_zero, Complex.add_im, Complex.intCast_re, Complex.intCast_im,
+    Complex.mul_re, Complex.I_re, Complex.I_im, mul_zero, sub_zero, mul_one, zero_add] at him
+  norm_num at him
+  have hn0 : n = 0 := by
+    have h2pi : 0 < 2 * Real.pi := by positivity
+    have hkey : (n : ℝ) * (2 * Real.pi) =
+        Real.log (u.val.asIdeal.absNorm : ℝ) * (b.im - a.im) := by
+      linarith
+    have habs : |(n : ℝ)| * (2 * Real.pi) < 2 * Real.pi := by
+      have := congrArg abs hkey
+      rw [abs_mul (n : ℝ) (2 * Real.pi), abs_mul (Real.log _) (b.im - a.im),
+        abs_of_pos h2pi, abs_of_pos hlog] at this
+      rw [this]
+      calc Real.log (u.val.asIdeal.absNorm : ℝ) * |b.im - a.im|
+          < Real.log (u.val.asIdeal.absNorm : ℝ) *
+              (2 * Real.pi / Real.log (u.val.asIdeal.absNorm : ℝ)) := by gcongr
+        _ = 2 * Real.pi := by field_simp
+    have h1' : |(n : ℝ)| < 1 := by nlinarith
+    have : |n| < 1 := by exact_mod_cast h1'
+    exact abs_lt.mp this |>.elim (fun h h' ↦ by omega)
+  rw [hn0] at hn
+  simp only [Int.cast_zero, zero_mul, add_zero] at hn
+  have hlog0 : ((Real.log (u.val.asIdeal.absNorm : ℝ) : ℝ) : ℂ) ≠ 0 :=
+    Complex.ofReal_ne_zero.mpr hlog.ne'
+  have := mul_left_cancel₀ hlog0 hn
+  exact (neg_inj.mp this).symm
+
+/-- Membership in the strip pole finset. -/
+private theorem mem_sLocalStripPoles {χ : PontryaginDual Jₛ} {A : ℝ} {hA : 0 < A} {h : ℝ × ℝ}
+    {a : ℂ} : a ∈ sLocalStripPoles χ A hA h ↔ a.re ∈ Ioo (-A) 1 ∧ a.im ∈ Ioo h.1 h.2 ∧
+      meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) a < 0 := by
+  unfold sLocalStripPoles
+  exact Set.Finite.mem_toFinset _
+
+open Classical in
+/-- In the fiber of a finite place `u`, if two windows differ by exactly one pole `a`, up to
+poles within one period of `a`, then the partial sums differ by the term at `a`. -/
+private theorem fiber_sum_sub_eq (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A)
+    (assign : ℂ → Places) (hassign : IsValidPoleAssignment χ assign) (u : S) (term : ℂ → ℂ)
+    (h₁ h₂ : ℝ × ℝ) (a : ℂ)
+    (ha : a ∈ (sLocalStripPoles χ A hA h₁).filter (assign · = Sum.inr u))
+    (ha' : a ∉ (sLocalStripPoles χ A hA h₂).filter (assign · = Sum.inr u))
+    (hsub : (sLocalStripPoles χ A hA h₂).filter (assign · = Sum.inr u) ⊆
+      (sLocalStripPoles χ A hA h₁).filter (assign · = Sum.inr u))
+    (hclose : ∀ b ∈ (sLocalStripPoles χ A hA h₁).filter (assign · = Sum.inr u),
+      b ∉ (sLocalStripPoles χ A hA h₂).filter (assign · = Sum.inr u) →
+      |b.im - a.im| < 2 * Real.pi / Real.log (u.val.asIdeal.absNorm : ℝ)) :
+    (∑ b ∈ (sLocalStripPoles χ A hA h₁).filter (assign · = Sum.inr u), term b) -
+      ∑ b ∈ (sLocalStripPoles χ A hA h₂).filter (assign · = Sum.inr u), term b = term a := by
+  have hpole (b : ℂ) (hb : b ∈ (sLocalStripPoles χ A hA h₁).filter (assign · = Sum.inr u)) :
+      sLocalPoleContributes χ (Sum.inr u) b := by
+    obtain ⟨hb1, hb2⟩ := Finset.mem_filter.mp hb
+    have := hassign b (mem_sLocalStripPoles.mp hb1).2.2
+    rwa [hb2] at this
+  have hdiff : (sLocalStripPoles χ A hA h₁).filter (assign · = Sum.inr u) \
+      (sLocalStripPoles χ A hA h₂).filter (assign · = Sum.inr u) = {a} := by
+    ext b
+    simp only [Finset.mem_sdiff, Finset.mem_singleton]
+    constructor
+    · rintro ⟨hb, hb'⟩
+      exact eq_of_finitePoles_of_abs_im_sub_lt χ (hpole a ha) (hpole b hb) (hclose b hb hb')
+    · rintro rfl
+      exact ⟨ha, ha'⟩
+  rw [← Finset.sum_sdiff hsub, hdiff, Finset.sum_singleton, add_sub_cancel_right]
+
+open Classical in
+/-- Enlarging the window of ordinates enlarges the fiber of the strip pole finset. -/
+private theorem fiber_subset_of_Ioo_subset {χ : PontryaginDual Jₛ} {A : ℝ} {hA : 0 < A}
+    {assign : ℂ → Places} {u : Places} {h₁ h₂ : ℝ × ℝ}
+    (hsub : Ioo h₂.1 h₂.2 ⊆ Ioo h₁.1 h₁.2) :
+    (sLocalStripPoles χ A hA h₂).filter (assign · = u) ⊆
+      (sLocalStripPoles χ A hA h₁).filter (assign · = u) := by
+  intro b hb
+  obtain ⟨hb1, hb2⟩ := Finset.mem_filter.mp hb
+  obtain ⟨r1, r2, r3⟩ := mem_sLocalStripPoles.mp hb1
+  exact Finset.mem_filter.mpr ⟨mem_sLocalStripPoles.mpr ⟨r1, hsub r2, r3⟩, hb2⟩
+
+/-- Two values within `ε/2` of `L` differ by less than `ε`. -/
+private theorem norm_sub_lt_of_dist_lt_half {x y L : ℂ} {ε : ℝ} (hx : dist x L < ε / 2)
+    (hy : dist y L < ε / 2) : ‖x - y‖ < ε := by
+  rw [dist_eq_norm] at hx hy
+  calc ‖x - y‖ = ‖(x - L) - (y - L)‖ := by ring_nf
+    _ ≤ ‖x - L‖ + ‖y - L‖ := norm_sub_le _ _
+    _ < ε / 2 + ε / 2 := add_lt_add hx hy
+    _ = ε := by ring
+
+open Classical in
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322 (the converse, #7279). The terms of a convergent
+separate place sum at a finite place tend to zero: beyond some height, every pole of the fiber
+has a small term. -/
+private theorem exists_height_term_small (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A)
+    (assign : ℂ → Places) (hassign : IsValidPoleAssignment χ assign) (u : S) (term : ℂ → ℂ)
+    {L : ℂ}
+    (hL : Tendsto (fun h : ℝ × ℝ ↦ ∑ a ∈ (sLocalStripPoles χ A hA h).filter
+      (assign · = Sum.inr u), term a) (atBot ×ˢ atTop) (𝓝 L))
+    {ε : ℝ} (hε : 0 < ε) :
+    ∃ T : ℝ, ∀ a : ℂ, a.re ∈ Ioo (-A) 1 →
+      meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) a < 0 →
+      assign a = Sum.inr u → T < |a.im| → ‖term a‖ < ε := by
+  set P : ℝ := 2 * Real.pi / Real.log (u.val.asIdeal.absNorm : ℝ) with hP
+  have hq : (1 : ℝ) < (u.val.asIdeal.absNorm : ℝ) := by
+    exact_mod_cast HeightOneSpectrum.one_lt_absNorm u.val
+  have hPpos : 0 < P := div_pos (by positivity) (Real.log_pos hq)
+  have hev := (Metric.tendsto_nhds.mp hL) (ε / 2) (half_pos hε)
+  obtain ⟨p, -, hp⟩ := (atBot_basis.prod atTop_basis).eventually_iff.mp hev
+  refine ⟨max |p.1| |p.2| + P, fun a hre hord hfib hT ↦ ?_⟩
+  set S' : ℝ × ℝ → ℂ := fun h ↦ ∑ a ∈ (sLocalStripPoles χ A hA h).filter
+    (assign · = Sum.inr u), term a
+  have hmem (h : ℝ × ℝ) (hh : a.im ∈ Ioo h.1 h.2) :
+      a ∈ (sLocalStripPoles χ A hA h).filter (assign · = Sum.inr u) :=
+    Finset.mem_filter.mpr ⟨mem_sLocalStripPoles.mpr ⟨hre, hh, hord⟩, hfib⟩
+  have hnotmem (h : ℝ × ℝ) (hh : a.im ∉ Ioo h.1 h.2) :
+      a ∉ (sLocalStripPoles χ A hA h).filter (assign · = Sum.inr u) := fun h' ↦
+    hh (mem_sLocalStripPoles.mp (Finset.mem_filter.mp h').1).2.1
+  have hwin (h₁ h₂ : ℝ × ℝ) (hsub : Ioo h₂.1 h₂.2 ⊆ Ioo h₁.1 h₁.2) :=
+    fiber_subset_of_Ioo_subset (χ := χ) (hA := hA) (assign := assign) (u := Sum.inr u) hsub
+  have hlt (h₁ h₂ : ℝ × ℝ) (hh₁ : h₁ ∈ Iic p.1 ×ˢ Ici p.2) (hh₂ : h₂ ∈ Iic p.1 ×ˢ Ici p.2)
+      (heq : S' h₁ - S' h₂ = term a) : ‖term a‖ < ε := by
+    rw [← heq]
+    exact norm_sub_lt_of_dist_lt_half (hp hh₁) (hp hh₂)
+  have hp1 := le_abs_self p.1
+  have hp1' := neg_abs_le p.1
+  have hp2 := le_abs_self p.2
+  have hp2' := neg_abs_le p.2
+  have hm1 := le_max_left |p.1| |p.2|
+  have hm2 := le_max_right |p.1| |p.2|
+  rcases le_or_gt 0 a.im with him | him
+  · rw [abs_of_nonneg him] at hT
+    refine hlt (p.1, a.im + P / 2) (p.1, a.im - P / 2) ⟨Set.mem_Iic.mpr le_rfl, by simp; linarith⟩
+      ⟨Set.mem_Iic.mpr le_rfl, by simp; linarith⟩ ?_
+    refine fiber_sum_sub_eq χ A hA assign hassign u term _ _ a
+      (hmem _ ⟨by simp; linarith, by simp; linarith⟩)
+      (hnotmem _ fun h ↦ by have := h.2; simp only at this; linarith)
+      (hwin _ _ (Ioo_subset_Ioo le_rfl (by linarith))) fun b hb hb' ↦ ?_
+    have hbim := (mem_sLocalStripPoles.mp (Finset.mem_filter.mp hb).1).2.1
+    have hbim' : b.im ∉ Ioo p.1 (a.im - P / 2) := fun h' ↦ hb' (Finset.mem_filter.mpr
+      ⟨mem_sLocalStripPoles.mpr ⟨(mem_sLocalStripPoles.mp (Finset.mem_filter.mp hb).1).1, h',
+        (mem_sLocalStripPoles.mp (Finset.mem_filter.mp hb).1).2.2⟩,
+        (Finset.mem_filter.mp hb).2⟩)
+    simp only [mem_Ioo, not_and, not_lt] at hbim hbim'
+    have := hbim' hbim.1
+    rw [abs_lt]; constructor <;> linarith [hbim.2]
+  · rw [abs_of_neg him] at hT
+    refine hlt (a.im - P / 2, p.2) (a.im + P / 2, p.2) ⟨by simp; linarith, Set.mem_Ici.mpr le_rfl⟩
+      ⟨by simp; linarith, Set.mem_Ici.mpr le_rfl⟩ ?_
+    refine fiber_sum_sub_eq χ A hA assign hassign u term _ _ a
+      (hmem _ ⟨by simp; linarith, by simp; linarith⟩)
+      (hnotmem _ fun h ↦ by have := h.1; simp only at this; linarith)
+      (hwin _ _ (Ioo_subset_Ioo (by linarith) le_rfl)) fun b hb hb' ↦ ?_
+    have hbim := (mem_sLocalStripPoles.mp (Finset.mem_filter.mp hb).1).2.1
+    have hbim' : b.im ∉ Ioo (a.im + P / 2) p.2 := fun h' ↦ hb' (Finset.mem_filter.mpr
+      ⟨mem_sLocalStripPoles.mpr ⟨(mem_sLocalStripPoles.mp (Finset.mem_filter.mp hb).1).1, h',
+        (mem_sLocalStripPoles.mp (Finset.mem_filter.mp hb).1).2.2⟩,
+        (Finset.mem_filter.mp hb).2⟩)
+    simp only [mem_Ioo, not_and, not_lt] at hbim hbim'
+    have : b.im ≤ a.im + P / 2 := by
+      by_contra hc; push Not at hc; linarith [hbim' hc, hbim.2]
+    rw [abs_lt]; constructor <;> linarith [hbim.1]
+
+/-- At the identity class the residue term is the residue of the Z-function itself. -/
+private theorem sLocalResidueTerm_one (χ : PontryaginDual Jₛ) (f : Tests) (a : ℂ) :
+    sLocalResidueTerm χ f 1 a =
+      complexResidue (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) a := by
+  simp [sLocalResidueTerm]
+
+/-- A point of the imaginary axis has norm `|Im|`. -/
+private theorem norm_eq_abs_im_of_re_eq_zero {z : ℂ} (hz : z.re = 0) : ‖z‖ = |z.im| := by
+  have : z = (z.im : ℂ) * Complex.I := Complex.ext (by simp [hz]) (by simp)
+  rw [this, norm_mul, Complex.norm_I, mul_one, Complex.norm_real, Real.norm_eq_abs]
+  simp
+
+open Classical in
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323 (the converse, #7279). If the separate place sums
+at the identity class converge for one test `f`, then `f` cannot have residues bounded below at
+an injective sequence of poles of a finite place whose norms grow at least linearly. -/
+private theorem false_of_large_residues (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A)
+    (assign : ℂ → Places) (hassign : IsValidPoleAssignment χ assign) (f : Tests)
+    (h : ∀ v : Places, ∃ L : ℂ,
+      Tendsto (fun h : ℝ × ℝ ↦ ∑ a ∈ (sLocalStripPoles χ A hA h).filter (assign · = v),
+        sLocalResidueTerm χ f 1 a) (atBot ×ˢ atTop) (𝓝 L))
+    (v : S) (s : ℕ → ℂ) (hs : ∀ j, sLocalPoleContributes χ (Sum.inr v) (s j))
+    (hinj : Injective s) (hlin : ∀ j : ℕ, (j : ℝ) ≤ ‖s j‖) {δ : ℝ} (hδ : 0 < δ)
+    (hres : ∀ j, δ ≤ ‖complexResidue (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) (s j)‖) :
+    False := by
+  have hre (j : ℕ) : (s j).re = 0 := re_eq_zero_of_finitePole χ (hs j)
+  have hord (j : ℕ) : meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) (s j) < 0 :=
+    (sLocalPoleContributes_exists_iff χ (s j)).mpr ⟨Sum.inr v, hs j⟩
+  have hstrip (j : ℕ) : (s j).re ∈ Ioo (-A) 1 := by rw [hre j]; exact ⟨by linarith, one_pos⟩
+  obtain ⟨y, hy⟩ := Finite.exists_infinite_fiber (fun j ↦ assign (s j))
+  have hI : (((fun j ↦ assign (s j)) ⁻¹' {y}) : Set ℕ).Infinite := Set.infinite_coe_iff.mp hy
+  rcases y with w | u
+  · apply ((hI.image hinj.injOn)).not_finite
+    refine (sLocalPoleContributes_archimedean_finite_in_strip χ A).subset ?_
+    rintro _ ⟨j, hj, rfl⟩
+    have hj' : assign (s j) = Sum.inl w := hj
+    have hc := hassign (s j) (hord j)
+    rw [hj'] at hc
+    exact ⟨⟨(hstrip j).1.le, (hstrip j).2.le⟩, w, hc⟩
+  · obtain ⟨L, hL⟩ := h (Sum.inr u)
+    obtain ⟨T, hT⟩ := exists_height_term_small χ A hA assign hassign u
+      (sLocalResidueTerm χ f 1) hL hδ
+    obtain ⟨j, hj, hjT⟩ := hI.exists_gt ⌈T⌉₊
+    have hj' : assign (s j) = Sum.inr u := hj
+    have hTj : T < |(s j).im| := by
+      rw [← norm_eq_abs_im_of_re_eq_zero (hre j)]
+      calc T ≤ ⌈T⌉₊ := Nat.le_ceil T
+        _ < j := by exact_mod_cast hjT
+        _ ≤ ‖s j‖ := hlin j
+    have := hT (s j) (hstrip j) (hord j) hj' hTj
+    rw [sLocalResidueTerm_one] at this
+    exact absurd (hres j) (not_le.mpr this)
+
+/-! ### Failure of separation gives poles of arbitrarily large height -/
+
+/-- The poles of a finite place `v` of norm at most `R` form a finite set. -/
+private theorem finite_finitePoles_norm_le (χ : PontryaginDual Jₛ) (v : S) (R : ℝ) :
+    {s : ℂ | sLocalPoleContributes χ (Sum.inr v) s ∧ ‖s‖ ≤ R}.Finite := by
+  set P : ℝ := 2 * Real.pi / Real.log (v.val.asIdeal.absNorm : ℝ) with hP
+  have hq : (1 : ℝ) < (v.val.asIdeal.absNorm : ℝ) := by
+    exact_mod_cast HeightOneSpectrum.one_lt_absNorm v.val
+  have hPpos : 0 < P := div_pos (by positivity) (Real.log_pos hq)
+  refine Set.Finite.of_finite_image (f := fun s : ℂ ↦ ⌊s.im / P⌋)
+    ((Set.finite_Icc (⌊-R / P⌋ - 1) (⌊R / P⌋ + 1)).subset ?_) ?_
+  · rintro _ ⟨s, ⟨-, hs⟩, rfl⟩
+    have h1 : |s.im| ≤ R := (Complex.abs_im_le_norm s).trans hs
+    have h2 : -R ≤ s.im := by linarith [neg_abs_le s.im]
+    have h3 : s.im ≤ R := (le_abs_self _).trans h1
+    refine ⟨?_, ?_⟩
+    · have : ⌊-R / P⌋ ≤ ⌊s.im / P⌋ := Int.floor_le_floor (div_le_div_of_nonneg_right h2 hPpos.le)
+      simp only; omega
+    · have : ⌊s.im / P⌋ ≤ ⌊R / P⌋ := Int.floor_le_floor (div_le_div_of_nonneg_right h3 hPpos.le)
+      simp only; omega
+  · intro a ha b hb hab
+    simp only at hab
+    refine eq_of_finitePoles_of_abs_im_sub_lt χ hb.1 ha.1 ?_
+    have h1 := Int.floor_le (a.im / P)
+    have h2 := Int.lt_floor_add_one (a.im / P)
+    have h3 := Int.floor_le (b.im / P)
+    have h4 := Int.lt_floor_add_one (b.im / P)
+    rw [hab] at h1 h2
+    have h5 : |a.im / P - b.im / P| < 1 := by rw [abs_lt]; constructor <;> linarith
+    rw [← sub_div, abs_div, abs_of_pos hPpos, div_lt_one hPpos] at h5
+    exact h5
+
+/-- Paper: Theorem 7.1.2.3 (the converse, #7279). If two-exponential separation fails for `v`
+and `w`, then for every `c > 0`, `d` and `R` there is a pole `s` of `v` with `Re s = 0`,
+`‖s‖ > R`, and `0 < |1 - χ_w(π_w) q_w^{-s}| < c (1 + ‖s‖)^{-d}`. -/
+private theorem exists_large_bad_pole (χ : PontryaginDual Jₛ) (v w : S)
+    (hv : SLocalUnramifiedAt χ v)
+    (hfail : ¬ TwoExponentialSeparation v.val.asIdeal.absNorm w.val.asIdeal.absNorm
+      (sLocalUniformizerPhase χ v) (sLocalUniformizerPhase χ w)) :
+    ∀ c : ℝ, 0 < c → ∀ (d : ℕ) (R : ℝ), ∃ s, sLocalPoleContributes χ (Sum.inr v) s ∧
+      s.re = 0 ∧ R < ‖s‖ ∧
+      1 - sLocalUniformizerPhase χ w * ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-s) ≠ 0 ∧
+      ‖1 - sLocalUniformizerPhase χ w * ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-s)‖ <
+        c / (1 + ‖s‖) ^ d := by
+  intro c hc d R
+  set D : ℂ → ℂ := fun s ↦ 1 - sLocalUniformizerPhase χ w * ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-s)
+  have hfin := (finite_finitePoles_norm_le χ v R).subset
+    (show {s : ℂ | (sLocalPoleContributes χ (Sum.inr v) s ∧ ‖s‖ ≤ R) ∧ D s ≠ 0} ⊆ _ from
+      fun s hs ↦ hs.1)
+  set E := hfin.toFinset
+  let m : ℝ := (insert 1 (E.image fun s ↦ ‖D s‖)).min' (Finset.insert_nonempty _ _)
+  have hm : 0 < m := by
+    rw [Finset.lt_min'_iff]
+    intro r hr
+    rcases Finset.mem_insert.mp hr with rfl | hr
+    · exact one_pos
+    · obtain ⟨s, hs, rfl⟩ := Finset.mem_image.mp hr
+      exact norm_pos_iff.mpr (hfin.mem_toFinset.mp hs).2
+  have hmD (s : ℂ) (hs : sLocalPoleContributes χ (Sum.inr v) s) (hR : ‖s‖ ≤ R) (hD : D s ≠ 0) :
+      m ≤ ‖D s‖ :=
+    Finset.min'_le _ _ (Finset.mem_insert_of_mem (Finset.mem_image_of_mem _
+      (hfin.mem_toFinset.mpr ⟨⟨hs, hR⟩, hD⟩)))
+  unfold TwoExponentialSeparation at hfail
+  push Not at hfail
+  obtain ⟨s, hP, hD, hlt⟩ := hfail (min c m) d (lt_min hc hm)
+  have hpole : sLocalPoleContributes χ (Sum.inr v) s :=
+    (sLocalPoleContributes_finite_iff_phase χ v s).mpr ⟨hv, hP⟩
+  have hpow : 1 ≤ (1 + ‖s‖) ^ d := one_le_pow₀ (by linarith [norm_nonneg s])
+  refine ⟨s, hpole, re_eq_zero_of_finitePole χ hpole, ?_, hD, ?_⟩
+  · by_contra hR
+    push Not at hR
+    have h1 := hmD s hpole hR hD
+    have h2 : min c m / (1 + ‖s‖) ^ d ≤ m :=
+      (div_le_self (lt_min hc hm).le hpow).trans (min_le_right _ _)
+    linarith
+  · exact hlt.trans_le (div_le_div_of_nonneg_right (min_le_left _ _) (by positivity))
+
+/-! ### Residues of the witnessing test -/
+
+section Residues
+
+open scoped Classical
+
+attribute [local instance] converseInfiniteMeasurableSpace
+
+local notation "mixed" => InfiniteAdeleRing.ringEquiv_mixedSpace F
+
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323 (the converse, #7279). If two-exponential separation
+fails for places `v ≠ w` with unramified `χ`, there is a test `f` and an injective sequence of
+poles `s_j` of `v`, with `‖s_j‖ ≥ j`, at which the residues of `Z(f, ·)` are bounded below. -/
+private theorem exists_test_large_residues (χ : PontryaginDual Jₛ) (v w : S) (hvw : v ≠ w)
+    (hv : SLocalUnramifiedAt χ v) (hw : SLocalUnramifiedAt χ w)
+    (hfail : ¬ TwoExponentialSeparation v.val.asIdeal.absNorm w.val.asIdeal.absNorm
+      (sLocalUniformizerPhase χ v) (sLocalUniformizerPhase χ w)) :
+    ∃ (f : Tests) (s : ℕ → ℂ) (δ : ℝ), 0 < δ ∧
+      (∀ j, sLocalPoleContributes χ (Sum.inr v) (s j)) ∧ Injective s ∧
+      (∀ j : ℕ, (j : ℝ) ≤ ‖s j‖) ∧
+      ∀ j, δ ≤ ‖complexResidue (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) (s j)‖ := by
+  obtain ⟨b, hbr, hbre⟩ := exists_archimedean_bump χ
+  have hK : ∀ u : ℝ, ‖(fun u : ℝ ↦ archBumpZeta χ b (u * Complex.I)) u‖ ≤ 4 ^ Fintype.card (InfinitePlace F) *
+      ∫ a, b (mixed (archUnitsVal a)) ∂(Measure.pi (infiniteLocalMultiplicativeTamagawaMeasure F)) :=
+    fun u ↦ norm_archBumpZeta_le χ b hbr (by simp)
+  have hK0 : (fun u : ℝ ↦ archBumpZeta χ b (u * Complex.I)) 0 ≠ 0 := by
+    simpa using archBumpZeta_zero_ne_zero χ b hbr hbre
+  obtain ⟨s, c, hsP, hsmono, hslin, hcsum, hhump⟩ := exists_glidingHump _ hK hK0
+    (fun s ↦ 1 - sLocalUniformizerPhase χ w * ((w.val.asIdeal.absNorm : ℕ) : ℂ) ^ (-s))
+    (sLocalPoleContributes χ (Sum.inr v)) (exists_large_bad_pole χ v w hv hfail)
+  have hcT : ∀ k : ℕ, Summable fun j ↦ ‖c j‖ * (1 + |(s j).im|) ^ k := fun k ↦
+    Summable.of_nonneg_of_le (fun j ↦ by positivity)
+      (fun j ↦ by gcongr; exact Complex.abs_im_le_norm _) (hcsum k)
+  obtain ⟨f, κ, hκ, hZ⟩ := exists_productTest_zeta_eq χ v w hvw hv hw b hbr c (fun j ↦ (s j).im) hcT
+  have hA := continuousOn_tsum_archBumpZeta χ b hbr c (fun j ↦ (s j).im)
+    ((hcsum 0).congr fun j ↦ by simp)
+  have hq : (1 : ℝ) < (v.val.asIdeal.absNorm : ℝ) := by
+    exact_mod_cast HeightOneSpectrum.one_lt_absNorm v.val
+  have hlog : 0 < Real.log (v.val.asIdeal.absNorm : ℝ) := Real.log_pos hq
+  refine ⟨f, s, ‖κ‖ * ‖archBumpZeta χ b 0‖ / (2 * Real.log (v.val.asIdeal.absNorm : ℝ)),
+    by have := norm_pos_iff.mpr hκ; have := norm_pos_iff.mpr (archBumpZeta_zero_ne_zero χ b hbr hbre)
+       positivity,
+    fun j ↦ (hsP j).1, fun i j h ↦ hsmono.injective (congrArg norm h), hslin, fun j ↦ ?_⟩
+  obtain ⟨hpole, hre, hD⟩ := hsP j
+  have hs := ((sLocalPoleContributes_finite_iff_phase χ v (s j)).mp hpole).2
+  rw [complexResidue_zFunction_eq_of_cleared χ v w f κ _ hA hZ hs hre hD]
+  have hAeq : (∑' k, c k * archBumpZeta χ b (s j - ((s k).im : ℂ) * Complex.I)) =
+      ∑' k, c k * archBumpZeta χ b ((((s j).im - (s k).im : ℝ) : ℂ) * Complex.I) :=
+    tsum_congr fun k ↦ by
+      rw [show s j - ((s k).im : ℂ) * Complex.I = (((s j).im - (s k).im : ℝ) : ℂ) * Complex.I from
+        Complex.ext (by simp [hre]) (by simp)]
+  rw [hAeq, norm_div, norm_mul, norm_mul, Complex.norm_real, Real.norm_eq_abs,
+    abs_of_pos hlog]
+  have hDpos := norm_pos_iff.mpr hD
+  have hh := hhump j
+  simp only [Complex.ofReal_zero, zero_mul] at hh
+  rw [div_le_div_iff₀ (by positivity) (by positivity)]
+  have hκ0 := norm_nonneg κ
+  have hmul := mul_le_mul_of_nonneg_left hh
+    (by positivity : 0 ≤ ‖κ‖ * (2 * Real.log (v.val.asIdeal.absNorm : ℝ)))
+  nlinarith [hmul]
+
+end Residues
+
+/-! ### The converse -/
+
+open Classical in
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323. If, for one valid assignment,
+every separate place sum at the identity class converges for every test, then the pole lattices
+are cross-prime separated. A failure of separation is witnessed by a product test whose
+archimedean factor is large on a sparse sequence of nearly shared poles. -/
+theorem sLocalCrossPrimeSeparation_of_tendsto_separatePlaceSums (χ : PontryaginDual Jₛ) (A : ℝ)
+    (hA : 0 < A) (assign : ℂ → Places) (hassign : IsValidPoleAssignment χ assign)
+    (h : ∀ (f : Tests) (v : Places), ∃ L : ℂ,
+      Tendsto (fun h : ℝ × ℝ ↦ ∑ a ∈ (sLocalStripPoles χ A hA h).filter (assign · = v),
+        sLocalResidueTerm χ f 1 a) (atBot ×ˢ atTop) (𝓝 L)) :
+    SLocalCrossPrimeSeparation χ := by
+  rw [sLocalCrossPrimeSeparation_iff_twoExponential]
+  intro v w hvw hv hw
+  by_contra hfail
+  have hne : v ≠ w := fun h ↦ hvw (h ▸ rfl)
+  obtain ⟨f, s, δ, hδ, hs, hinj, hlin, hres⟩ :=
+    exists_test_large_residues χ v w hne hv hw hfail
+  exact false_of_large_residues χ A hA assign hassign f (h f) v s hs hinj hlin hδ hres
+
+end Converse
+
+/-! ## Assembly and the final theorems -/
+
+/-- The residue term has the norm of the residue: the character is unitary. -/
+private theorem norm_sLocalResidueTerm (χ : PontryaginDual Jₛ) (f : Tests) (g : Jₛ) (a : ℂ) :
+    ‖sLocalResidueTerm χ f g a‖ = ‖complexResidue (fun z ↦ (((normₛ g).val : ℝ) : ℂ) ^ (-z) *
+      sLocalIdelicZFunction f (chart(χ) z)) a‖ := by
+  rw [sLocalResidueTerm, norm_mul, norm_star, Circle.norm_coe, one_mul]
+
+open Classical in
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322. A summable majorant of the residue terms on a set `K`
+gives uniform convergence on `K` of every separate place sum, to the sum over the fiber.
+This is `tendstoUniformlyOn_separatePlacePartialSum_of_summable_bound` for the strip of the
+expansion. -/
+private theorem tendstoUniformlyOn_stripPlaceSum_of_majorant {X : Type*}
+    (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A) (assign : ℂ → Places)
+    (term : ℂ → X → ℂ) (K : Set X)
+    (M : {z : ℂ // z.re ∈ Ioo (-A) 1 ∧
+      meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) z < 0} → ℝ)
+    (hM0 : ∀ z, 0 ≤ M z) (hM : Summable M) (hb : ∀ z, ∀ x ∈ K, ‖term z.val x‖ ≤ M z)
+    (v : Places) :
+    TendstoUniformlyOn
+      (fun h x ↦ ∑ a ∈ (sLocalStripPoles χ A hA h).filter (assign · = v), term a x)
+      (fun x ↦ ∑' z : {z : ℂ // z.re ∈ Ioo (-A) 1 ∧
+          meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) z < 0},
+        if assign z.val = v then term z.val x else 0) (atBot ×ˢ atTop) K := by
+  have h := tendstoUniformlyOn_separatePlacePartialSum_of_summable_bound (a := -A - 1) (b := 2)
+    (sLocalRhoFactor_meromorphic χ).meromorphicOn (by linarith) (by norm_num) assign term K M
+    hM0 hM hb v
+  simp only at h
+  convert h
+  rfl
+
+open Classical in
+/-- Paper: Theorem 7.1.2.3, proof, pp. 321–322. Separate limits that converge pointwise for every
+place add up, by the contour shift, to θ minus the normalized line integral on `Re = -A`. -/
+private theorem sum_separateLimits_eq_theta_sub (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A)
+    (hedge : SLocalNonpolarEdge χ A) (assign : ℂ → Places) (L : Places → Tests → Jₛ → ℂ)
+    (f : Tests) (g : Jₛ)
+    (hL : ∀ v, Tendsto (fun h ↦ ∑ a ∈ (sLocalStripPoles χ A hA h).filter (assign · = v),
+      sLocalResidueTerm χ f g a) (atBot ×ˢ atTop) (𝓝 (L v f g))) :
+    ∑ v, L v f g = θ(χ) f g - star (χ g : ℂ) *
+      (verticalLineIntegral (fun z ↦ (((normₛ g).val : ℝ) : ℂ) ^ (-z) *
+        sLocalIdelicZFunction f (chart(χ) z)) (-A) / (2 * (Real.pi : ℂ) * Complex.I)) := by
+  obtain ⟨lo, hi, hlo, hhi, hjoint⟩ :=
+    sLocalHomogeneousAdelicTheta_tendsto_jointResidueSum χ A hA hedge f
+  exact tendsto_nhds_unique
+    (tendsto_jointPoleSum_of_separatePlaceLimits (sLocalStripPoles χ A hA) assign
+      (sLocalResidueTerm χ f g) (fun v ↦ L v f g) (fun v ↦ by convert hL v) hlo hhi) (hjoint g)
+
+-- The validity of `assign` is part of the frozen statement, but (a) holds for every assignment.
+set_option linter.unusedVariables false in
+open Classical in
+/-- Paper: Theorem 7.1.2.3, pp. 317–323. Under cross-prime separation, the
+separately summed expansion holds at a nonpolar edge for every valid assignment. -/
+theorem sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_of_separation
+    (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A) (hedge : SLocalNonpolarEdge χ A)
+    (hsep : SLocalCrossPrimeSeparation χ)
+    (assign : ℂ → Places) (hassign : IsValidPoleAssignment χ assign) :
+    sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor χ A hA hedge assign := by
+  rw [sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff,
+    sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor_iff_defs]
+  let L : Places → Tests → Jₛ → ℂ := fun v f g ↦
+    ∑' z : {z : ℂ // z.re ∈ Ioo (-A) 1 ∧
+        meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chart(χ) z)) z < 0},
+      if assign z.val = v then sLocalResidueTerm χ f g z.val else 0
+  have hK : ∀ v f (K : Set Jₛ), IsCompact K →
+      TendstoUniformlyOn (fun h g ↦ ∑ a ∈ (sLocalStripPoles χ A hA h).filter (assign · = v),
+        sLocalResidueTerm χ f g a) (L v f) (atBot ×ˢ atTop) K := by
+    intro v f K hK
+    obtain ⟨r₁, r₂, hr₁, hr⟩ := exists_sIdeleQuotientNorm_mem_Icc_of_isCompact hK
+    obtain ⟨M, hM0, hM, hMb⟩ := sLocalResidue_summableMajorant χ A hA hsep {f}
+      (sLocalClearedDecay_singleton χ (-A - 1) 2 f) r₁ r₂ hr₁
+    refine tendstoUniformlyOn_stripPlaceSum_of_majorant χ A hA assign
+      (fun a g ↦ sLocalResidueTerm χ f g a) K M hM0 hM (fun z g hg ↦ ?_) v
+    rw [norm_sLocalResidueTerm]
+    exact hMb z f rfl _ (hr g hg)
+  have hB : ∀ v (g : Jₛ) (B : Set Tests), Bornology.IsVonNBounded ℂ B →
+      TendstoUniformlyOn (fun h f ↦ ∑ a ∈ (sLocalStripPoles χ A hA h).filter (assign · = v),
+        sLocalResidueTerm χ f g a) (fun f ↦ L v f g) (atBot ×ˢ atTop) B := by
+    intro v g B hBd
+    have hr : 0 < ((normₛ g).val : ℝ) := NNReal.coe_pos.mpr (Units.zero_lt _)
+    obtain ⟨M, hM0, hM, hMb⟩ := sLocalResidue_summableMajorant χ A hA hsep B
+      (sLocalClearedDecay_of_isVonNBounded χ (-A - 1) 2 B hBd) _ _ hr
+    refine tendstoUniformlyOn_stripPlaceSum_of_majorant χ A hA assign
+      (fun a f ↦ sLocalResidueTerm χ f g a) B M hM0 hM (fun z f hf ↦ ?_) v
+    rw [norm_sLocalResidueTerm]
+    exact hMb z f hf _ ⟨le_rfl, le_rfl⟩
+  have hsum (f : Tests) (g : Jₛ) := sum_separateLimits_eq_theta_sub χ A hA hedge assign L f g
+    (fun v ↦ (hK v f {g} isCompact_singleton).tendsto_at (mem_singleton g))
+  obtain ⟨hE₁, hE₂⟩ := sLocalIdelicZFunction_edgeIntegral_bounds χ A hA hedge
+  refine ⟨L, hK, fun v g _ B hBd ↦ hB v g B hBd, fun f ↦ ⟨(hE₁ f).1, fun g _ ↦ ?_⟩,
+    fun B hBd ↦ ?_⟩
+  · rw [hsum f g, sub_sub_cancel]
+    exact (hE₁ f).2 g
+  · obtain ⟨C, hC0, hC⟩ := hE₂ B hBd
+    refine ⟨C, hC0, fun f hf g _ ↦ ?_⟩
+    rw [hsum f g, sub_sub_cancel]
+    exact hC f hf g
+
+open Classical in
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323. The converse: if the repaired expansion holds for
+one valid assignment, separation holds. The proof needs neither `hedge` nor the remainder
+clauses. -/
+theorem sLocalCrossPrimeSeparation_of_nonpolarSeparatePlaceExpansionFor
+    (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A) (hedge : SLocalNonpolarEdge χ A)
+    (assign : ℂ → Places) (hassign : IsValidPoleAssignment χ assign)
+    (h : sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor χ A hA hedge assign) :
+    SLocalCrossPrimeSeparation χ := by
+  rw [sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff,
+    sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor_iff_defs] at h
+  obtain ⟨L, hK, -⟩ := h
+  exact sLocalCrossPrimeSeparation_of_tendsto_separatePlaceSums χ A hA assign hassign
+    fun f v ↦ ⟨L v f 1, (hK v f {1} isCompact_singleton).tendsto_at (mem_singleton 1)⟩
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323. At a nonpolar edge, the separately summed
+expansion holds for a valid assignment if and only if the pole lattices are cross-prime
+separated. The right side does not involve the assignment. -/
+theorem sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff_separation
+    (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A) (hedge : SLocalNonpolarEdge χ A)
+    (assign : ℂ → Places) (hassign : IsValidPoleAssignment χ assign) :
+    sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor χ A hA hedge assign ↔
+      SLocalCrossPrimeSeparation χ :=
+  ⟨sLocalCrossPrimeSeparation_of_nonpolarSeparatePlaceExpansionFor χ A hA hedge assign hassign,
+    fun hsep ↦ sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_of_separation
+      χ A hA hedge hsep assign hassign⟩
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323. All valid assignments or none: for every
+`A > 0`, either the expansion holds for every valid assignment or it fails for every one. At a
+polar edge it fails for all (F90); at a nonpolar edge separation decides. -/
+theorem sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor_allOrNone
+    (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A) :
+    (∀ assign : ℂ → Places, IsValidPoleAssignment χ assign →
+      sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor χ A hA assign) ∨
+    (∀ assign : ℂ → Places, IsValidPoleAssignment χ assign →
+      ¬ sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor χ A hA assign) := by
+  by_cases hedge : SLocalNonpolarEdge χ A
+  · by_cases hsep : SLocalCrossPrimeSeparation χ
+    · exact Or.inl fun assign hassign ↦
+        (sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff χ A hA hedge
+          assign).mp (sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_of_separation
+            χ A hA hedge hsep assign hassign)
+    · exact Or.inr fun assign hassign hexp ↦ hsep
+        (sLocalCrossPrimeSeparation_of_nonpolarSeparatePlaceExpansionFor χ A hA hedge assign
+          hassign ((sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_iff χ A hA
+            hedge assign).mpr hexp))
+  · exact Or.inr fun assign _ ↦
+      sLocalHomogeneousAdelicTheta_separatePlaceExpansionFor_false_of_polarEdge χ A hA hedge
+        assign
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323. The expansion holds at a nonpolar edge, for every valid
+assignment, when the norm-one part of `χ` has finite order (Baker). -/
+theorem sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_of_isOfFinOrder
+    (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A) (hedge : SLocalNonpolarEdge χ A)
+    (hχ : IsOfFinOrder (χ.comp (⟨(normₛ).ker.subtype, continuous_subtype_val⟩ :
+      (normₛ).ker →ₜ* Jₛ)))
+    (assign : ℂ → Places) (hassign : IsValidPoleAssignment χ assign) :
+    sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor χ A hA hedge assign :=
+  sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_of_separation χ A hA hedge
+    (sLocalCrossPrimeSeparation_of_isOfFinOrder χ hχ) assign hassign
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323. The expansion holds at a nonpolar edge, for every valid
+assignment, when every finite place of `S` lies over one rational prime. -/
+theorem sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_of_same_prime
+    (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A) (hedge : SLocalNonpolarEdge χ A)
+    (hsame : ∀ v w : S, v.val.under (𝓞 ℚ) = w.val.under (𝓞 ℚ))
+    (assign : ℂ → Places) (hassign : IsValidPoleAssignment χ assign) :
+    sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor χ A hA hedge assign :=
+  sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_of_separation χ A hA hedge
+    (sLocalCrossPrimeSeparation_of_same_prime χ hsame) assign hassign
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323. The expansion holds at a nonpolar edge, for every valid
+assignment, for a character with algebraic phases, under the open input
+`SLocalCrossPrimeOpenInput`. -/
+theorem sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_of_openInput
+    (hin : SLocalCrossPrimeOpenInput)
+    (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A) (hedge : SLocalNonpolarEdge χ A)
+    (hχ : SLocalAlgebraicPhases χ)
+    (assign : ℂ → Places) (hassign : IsValidPoleAssignment χ assign) :
+    sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor χ A hA hedge assign :=
+  sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_of_separation χ A hA hedge
+    (sLocalCrossPrimeSeparation_of_openInput hin χ hχ) assign hassign
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323. Over `ℚ` the separately summed
+expansion holds unconditionally at a nonpolar edge, for every valid assignment. -/
+theorem sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_rat
+    {S : Finset (HeightOneSpectrum (𝓞 ℚ))} (χ : PontryaginDual (SIdeleQuotient ℚ S))
+    (A : ℝ) (hA : 0 < A) (hedge : SLocalNonpolarEdge χ A)
+    (assign : ℂ → InfinitePlace ℚ ⊕ S) (hassign : IsValidPoleAssignment χ assign) :
+    sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor χ A hA hedge assign :=
+  sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_of_separation χ A hA hedge
+    (sLocalCrossPrimeSeparation_rat χ) assign hassign
+
+/-- Paper: Theorem 7.1.2.3, pp. 317–323. The separately summed expansion holds unconditionally at
+a nonpolar edge, for every valid assignment, when every unramified finite place of `S` is the
+only place of `F` above its rational prime: in a quadratic field, when each such place is inert
+or ramified. Any `F` and any character.
+Reconstruction: Separation in that case (`sLocalCrossPrimeSeparation_of_unique_above`, the
+S-unit relation at the rational primes and Baker's theorem) and the criterion
+`sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_of_separation` (#7279). -/
+theorem sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_of_unique_above
+    (χ : PontryaginDual Jₛ) (A : ℝ) (hA : 0 < A) (hedge : SLocalNonpolarEdge χ A)
+    (h : ∀ v : S, SLocalUnramifiedAt χ v → ∀ w : HeightOneSpectrum (𝓞 F),
+      w.under (𝓞 ℚ) = v.val.under (𝓞 ℚ) → w = v.val)
+    (assign : ℂ → Places) (hassign : IsValidPoleAssignment χ assign) :
+    sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor χ A hA hedge assign :=
+  sLocalHomogeneousAdelicTheta_nonpolarSeparatePlaceExpansionFor_of_separation χ A hA hedge
+    (sLocalCrossPrimeSeparation_of_unique_above χ h) assign hassign
+
+end SeparatePlace
 
 end RiemannMasullo.Isolated
