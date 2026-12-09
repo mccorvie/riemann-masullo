@@ -14,6 +14,7 @@ import Mathlib.Analysis.Calculus.ParametricIntegral
 import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.Complex.LocallyUniformLimit
 import Mathlib.Analysis.Convex.Integral
+import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Order
 public import Mathlib.Analysis.Complex.Hadamard
 import Mathlib.Analysis.Distribution.SchwartzSpace.Fourier
 import Mathlib.Analysis.Fourier.Convolution
@@ -10505,6 +10506,105 @@ theorem spectralWidthTransport_comp_adjoint (a : ℝ) {β γ s : ℝ}
       exact .of_forall fun g ↦ ENNReal.ofReal_le_ofReal
         (intervalDensity_symmetric_mono hβ hβγ s (logIdeleClassNorm F g))
     exact (hI _).trans (ae_mono hle (adjoint_widthTransport_apply_ae hβ hβγ I hI (iβ x)))
+
+private theorem gram_add_projected_gram {X Y Z : Type*}
+    [NormedAddCommGroup X] [InnerProductSpace ℂ X] [CompleteSpace X]
+    [NormedAddCommGroup Y] [InnerProductSpace ℂ Y] [CompleteSpace Y]
+    [NormedAddCommGroup Z] [InnerProductSpace ℂ Z] [CompleteSpace Z]
+    (L : X →L[ℂ] Y) (i : Z →L[ℂ] Y) (P : Y →L[ℂ] Y)
+    (hP : P.adjoint = P) (hPP : P.comp P = P) (hi : i.comp i.adjoint = 1 - P) :
+    (i.adjoint.comp L).adjoint.comp (i.adjoint.comp L) +
+      (P.comp L).adjoint.comp (P.comp L) = L.adjoint.comp L := by
+  rw [ContinuousLinearMap.adjoint_comp, ContinuousLinearMap.adjoint_adjoint,
+    ContinuousLinearMap.adjoint_comp, hP]
+  calc
+    _ = L.adjoint.comp ((i.comp i.adjoint).comp L) +
+        L.adjoint.comp ((P.comp P).comp L) := by simp only [ContinuousLinearMap.comp_assoc]
+    _ = _ := by
+      rw [hi, hPP, ← ContinuousLinearMap.comp_add, ← ContinuousLinearMap.add_comp,
+        sub_add_cancel]
+      rfl
+
+set_option maxHeartbeats 1800000 in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. The wide Gram of the
+representative-preserving inclusion splits into the quotient Gram and
+the Gram of its component in the narrow theta subspace. -/
+theorem spectralWidthTransport_adjoint_comp_add_thetaGram (a : ℝ) {β γ s : ℝ}
+    (hβ : 0 ≤ β) (hβγ : β ≤ γ) (hs : 0 ≤ s)
+    (I : W[F; γ, s] →L[ℂ] W[F; β, s])
+    (J : Q[F; a, hβ.trans hβγ, hs] →L[ℂ] Q[F; a, hβ, hs])
+    (hJ : ∀ x, J (Θ[F; a, hβ.trans hβγ, hs].mkQ x) = Θ[F; a, hβ, hs].mkQ (I x)) :
+    let L := I.comp (spectralWidthQuotientOrthogonalLift (F := F) a (hβ.trans hβγ) hs)
+    let D := (Θ[F; a, hβ, hs]).starProjection.comp L
+    J.adjoint.comp J + D.adjoint.comp D = L.adjoint.comp L := by
+  intro L D
+  let θ := Θ[F; a, hβ, hs]
+  let : CompleteSpace θ :=
+    (globalThetaSobolev_closed_complete_separable (F := F) a (neg_le_self hβ) hs).2.1
+  let iβ := spectralWidthQuotientOrthogonalLift (F := F) a hβ hs
+  let iγ := spectralWidthQuotientOrthogonalLift (F := F) a (hβ.trans hβγ) hs
+  have hqJ : J.comp iγ.adjoint = iβ.adjoint.comp I := by
+    rw [show iγ.adjoint = Θ[F; a, hβ.trans hβγ, hs].mkQL from
+      (spectralWidthQuotientOrthogonalLift_spec a (hβ.trans hβγ) hs).2,
+      show iβ.adjoint = θ.mkQL from (spectralWidthQuotientOrthogonalLift_spec a hβ hs).2]
+    exact ContinuousLinearMap.ext hJ
+  have hiγ : iγ.adjoint.comp iγ = 1 :=
+    (iγ.norm_map_iff_adjoint_comp_self).mp
+      (spectralWidthQuotientOrthogonalLift_spec a (hβ.trans hβγ) hs).1
+  have hJ' : J = iβ.adjoint.comp L := by
+    apply ContinuousLinearMap.ext
+    intro x
+    have hfix : iγ.adjoint (iγ x) = x := DFunLike.congr_fun hiγ x
+    have h : J (iγ.adjoint (iγ x)) = iβ.adjoint (I (iγ x)) :=
+      DFunLike.congr_fun hqJ (iγ x)
+    rw [hfix] at h
+    exact h
+  have hproj : θ.starProjection.adjoint = θ.starProjection :=
+    ContinuousLinearMap.isSelfAdjoint_iff'.mp (isSelfAdjoint_starProjection θ)
+  have hproj₂ : θ.starProjection.comp θ.starProjection = θ.starProjection := by
+    apply ContinuousLinearMap.ext
+    intro x
+    exact θ.starProjection_eq_self_iff.mpr (θ.starProjection_apply_mem x)
+  have hgram := gram_add_projected_gram L iβ θ.starProjection hproj hproj₂
+    (spectralWidthQuotientOrthogonalLift_comp_adjoint a hβ hs)
+  rw [← hJ'] at hgram
+  exact hgram
+
+set_option maxHeartbeats 1800000 in
+/-- The difference between the regularized inverses of the quotient and
+ambient Grams is positive and factors through the narrow theta component. -/
+theorem spectralWidthTransport_resolvent_sub_eq_theta (a : ℝ) {β γ s : ℝ}
+    (hβ : 0 ≤ β) (hβγ : β ≤ γ) (hs : 0 ≤ s)
+    (I : W[F; γ, s] →L[ℂ] W[F; β, s])
+    (J : Q[F; a, hβ.trans hβγ, hs] →L[ℂ] Q[F; a, hβ, hs])
+    (hJ : ∀ x, J (Θ[F; a, hβ.trans hβγ, hs].mkQ x) = Θ[F; a, hβ, hs].mkQ (I x)) (n : ℕ) :
+    let L := I.comp (spectralWidthQuotientOrthogonalLift (F := F) a (hβ.trans hβγ) hs)
+    let D := (Θ[F; a, hβ, hs]).starProjection.comp L
+    let X := 1 + n • J.adjoint.comp J
+    let Y := 1 + n • L.adjoint.comp L
+    Ring.inverse X - Ring.inverse Y =
+      Ring.inverse X * (n • D.adjoint.comp D) * Ring.inverse Y ∧
+      0 ≤ Ring.inverse X - Ring.inverse Y := by
+  intro L D X Y
+  have hsplit : J.adjoint.comp J + D.adjoint.comp D = L.adjoint.comp L :=
+    spectralWidthTransport_adjoint_comp_add_thetaGram a hβ hβγ hs I J hJ
+  have hA : 0 ≤ J.adjoint.comp J :=
+    ContinuousLinearMap.nonneg_iff_isPositive.mpr (ContinuousLinearMap.isPositive_adjoint_comp_self J)
+  have hS : 0 ≤ L.adjoint.comp L :=
+    ContinuousLinearMap.nonneg_iff_isPositive.mpr (ContinuousLinearMap.isPositive_adjoint_comp_self L)
+  have hD : 0 ≤ D.adjoint.comp D :=
+    ContinuousLinearMap.nonneg_iff_isPositive.mpr (ContinuousLinearMap.isPositive_adjoint_comp_self D)
+  have hX : IsStrictlyPositive X := isStrictlyPositive_one.add_nonneg (nsmul_nonneg hA n)
+  have hY : IsStrictlyPositive Y := isStrictlyPositive_one.add_nonneg (nsmul_nonneg hS n)
+  have hdiff : Y - X = n • D.adjoint.comp D := by
+    dsimp only [X, Y]
+    rw [← hsplit, nsmul_add]
+    abel
+  refine ⟨?_, sub_nonneg.mpr (CStarAlgebra.ringInverse_le_ringInverse ?_ hX)⟩
+  · rw [Ring.inverse_sub_inverse (iff_of_true hX.isUnit hY.isUnit), hdiff]
+  · apply sub_nonneg.mp
+    rw [hdiff]
+    exact nsmul_nonneg hD n
 
 end WidthTransportNormal
 
