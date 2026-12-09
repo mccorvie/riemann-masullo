@@ -5,6 +5,7 @@ public import RiemannMasullo.Ch03_IdelicZeta.RatEmptyFourier
 import Mathlib.Topology.Algebra.InfiniteSum.NatInt
 import Mathlib.MeasureTheory.Function.JacobianOneDim
 import Mathlib.Analysis.SpecialFunctions.SmoothTransition
+import Mathlib.Algebra.Order.Floor.Semifield
 import Mathlib.MeasureTheory.Function.Floor
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 
@@ -595,10 +596,34 @@ private def ratThetaSmoothRemainderSum (S : Finset ℕ) (a : ℕ → ℂ) (i : �
 private def ratThetaRemainderSum (S : Finset ℕ) (a : ℕ → ℂ) (r : ℝ) : ℂ :=
   ∑ k ∈ S, a k * ((⌊r⁻¹⌋₊ % k : ℕ) : ℂ)
 
-private theorem ratThetaSmoothRemainderSum_error_tendsto (S : Finset ℕ) (a : ℕ → ℂ) (hk : ∀ k ∈ S, 1 ≤ k)
-    (H : ℝ → ℂ) (hH : Measurable H) (M : ℝ) (hM : ∀ r ∈ Ioc (0 : ℝ) 1, ‖H r‖ ≤ M) :
-    Tendsto (fun i : ℕ ↦ ∫ r in Ioc (0 : ℝ) 1, ‖ratThetaSmoothRemainderSum S a i r - H r‖^2)
-      atTop (𝓝 (∫ r in Ioc (0 : ℝ) 1, ‖ratThetaRemainderSum S a r - H r‖^2)) := by
+private theorem ratThetaRemainderSum_measurable (S : Finset ℕ) (a : ℕ → ℂ) :
+    Measurable (ratThetaRemainderSum S a) := by
+  unfold ratThetaRemainderSum
+  apply Finset.measurable_sum
+  intro k _
+  exact measurable_const.mul ((measurable_of_countable (fun n : ℕ ↦ ((n % k : ℕ) : ℂ))).comp
+    measurable_id.inv.nat_floor)
+
+private theorem ratThetaRemainderSum_norm_le (S : Finset ℕ) (a : ℕ → ℂ)
+    (hk : ∀ k ∈ S, 1 ≤ k) (r : ℝ) :
+    ‖ratThetaRemainderSum S a r‖ ≤ ∑ k ∈ S, ‖a k‖ * (k : ℝ) := by
+  unfold ratThetaRemainderSum
+  apply (norm_sum_le ..).trans
+  apply Finset.sum_le_sum
+  intro k hmem
+  rw [norm_mul, Complex.norm_natCast]
+  exact mul_le_mul_of_nonneg_left (by exact_mod_cast (Nat.mod_lt _ (hk k hmem)).le) (norm_nonneg _)
+
+private theorem ratThetaSmoothRemainderSum_scaled_error_tendsto
+    (S : Finset ℕ) (a : ℕ → ℂ) (hk : ∀ k ∈ S, 1 ≤ k) (scale : ℝ) (hscale : 0 < scale)
+    (H : ℝ → ℂ) (hH : Measurable H) (M : ℝ)
+    (hM : ∀ r ∈ Ioc (0 : ℝ) 1, ‖H r‖ ≤ M) :
+    (∀ i : ℕ, IntegrableOn (fun r : ℝ ↦
+      ‖ratThetaSmoothRemainderSum S a i (r / scale) - H r‖ ^ 2)
+      (Ioc 0 1)) ∧
+    Tendsto (fun i : ℕ ↦ ∫ r in Ioc (0 : ℝ) 1,
+      ‖ratThetaSmoothRemainderSum S a i (r / scale) - H r‖ ^ 2)
+      atTop (𝓝 (∫ r in Ioc (0 : ℝ) 1, ‖ratThetaRemainderSum S a (r / scale) - H r‖ ^ 2)) := by
   let μ := volume.restrict (Ioc (0 : ℝ) 1)
   let B := ∑ k ∈ S, ‖a k‖ * (k : ℝ)
   have hm (i : ℕ) (k : ℕ) : Measurable (ratThetaDiscrepancy (ratThetaSmoothCutoff i) k) := by
@@ -622,21 +647,40 @@ private theorem ratThetaSmoothRemainderSum_error_tendsto (S : Finset ℕ) (a : �
     obtain ⟨hp, hq⟩ := hx r hr
     obtain ⟨hp', hq'⟩ := hx (r * ((i : ℝ) + 1)) (by positivity)
     exact abs_le.mpr ⟨by linarith, by linarith⟩
-  apply tendsto_integral_of_dominated_convergence (μ := μ) (fun _ ↦ (B + M) ^ 2)
-    (fun i ↦ (((hsm i).sub hH).norm.pow_const 2).aestronglyMeasurable) (integrable_const _)
-  · intro i
+  let E (i : ℕ) (r : ℝ) : ℝ :=
+    ‖ratThetaSmoothRemainderSum S a i (r / scale) - H r‖ ^ 2
+  have hE (i : ℕ) : AEStronglyMeasurable (E i) μ :=
+    ((((hsm i).comp (measurable_id.div_const scale)).sub hH).norm.pow_const 2).aestronglyMeasurable
+  have hEb (i : ℕ) : ∀ᵐ r ∂μ, ‖E i r‖ ≤ (B + M) ^ 2 := by
     filter_upwards [ae_restrict_mem (μ := volume) (s := Ioc (0 : ℝ) 1) measurableSet_Ioc] with r hr
+    dsimp only [E]
     rw [Real.norm_of_nonneg (sq_nonneg _)]
     apply pow_le_pow_left₀ (norm_nonneg _) _ 2
-    exact (norm_sub_le _ _).trans (add_le_add (hSM i r hr.1) (hM r hr))
-  · filter_upwards [ae_restrict_mem (μ := volume) (s := Ioc (0 : ℝ) 1) measurableSet_Ioc,
-      (countable_range (fun j : ℕ ↦ (j : ℝ)⁻¹)).ae_notMem μ] with r hr hn
-    apply Filter.EventuallyEq.tendsto
-    filter_upwards [ratThetaDiscrepancy_eventually_eq r hr.1 hn] with i hi
-    have he : ratThetaSmoothRemainderSum S a i r = ratThetaRemainderSum S a r := by
-      unfold ratThetaSmoothRemainderSum ratThetaRemainderSum
-      exact Finset.sum_congr rfl fun k hmem ↦ by rw [hi k (hk k hmem)]; norm_cast
-    simp [he]
+    exact (norm_sub_le _ _).trans (add_le_add (hSM i _ (div_pos hr.1 hscale)) (hM r hr))
+  refine ⟨fun i ↦ Integrable.of_bound (hE i) _ (hEb i), ?_⟩
+  apply tendsto_integral_of_dominated_convergence (μ := μ) (fun _ ↦ (B + M) ^ 2) hE
+    (integrable_const _) hEb
+  filter_upwards [ae_restrict_mem (μ := volume) (s := Ioc (0 : ℝ) 1) measurableSet_Ioc,
+    (countable_range (fun j : ℕ ↦ scale * (j : ℝ)⁻¹)).ae_notMem μ] with r hr hn
+  have hne : r / scale ∉ range (fun j : ℕ ↦ (j : ℝ)⁻¹) := by
+    rintro ⟨j, hj⟩
+    change (j : ℝ)⁻¹ = r / scale at hj
+    exact hn ⟨j, by
+      change scale * (j : ℝ)⁻¹ = r
+      rw [hj, mul_comm scale, div_mul_cancel₀ _ hscale.ne']⟩
+  apply Filter.EventuallyEq.tendsto
+  filter_upwards [ratThetaDiscrepancy_eventually_eq (r / scale) (div_pos hr.1 hscale) hne] with i hi
+  have he : ratThetaSmoothRemainderSum S a i (r / scale) = ratThetaRemainderSum S a (r / scale) := by
+    unfold ratThetaSmoothRemainderSum ratThetaRemainderSum
+    exact Finset.sum_congr rfl fun k hmem ↦ by rw [hi k (hk k hmem)]; norm_cast
+  simp [E, he]
+
+private theorem ratThetaSmoothRemainderSum_error_tendsto (S : Finset ℕ) (a : ℕ → ℂ) (hk : ∀ k ∈ S, 1 ≤ k)
+    (H : ℝ → ℂ) (hH : Measurable H) (M : ℝ) (hM : ∀ r ∈ Ioc (0 : ℝ) 1, ‖H r‖ ≤ M) :
+    Tendsto (fun i : ℕ ↦ ∫ r in Ioc (0 : ℝ) 1, ‖ratThetaSmoothRemainderSum S a i r - H r‖^2)
+      atTop (𝓝 (∫ r in Ioc (0 : ℝ) 1, ‖ratThetaRemainderSum S a r - H r‖^2)) := by
+  simpa only [div_one] using
+    (ratThetaSmoothRemainderSum_scaled_error_tendsto S a hk 1 zero_lt_one H hH M hM).2
 
 /-- Every finite combination of integer remainders transfers its squared error against a bounded
 measurable target to a polar-free rational theta lift, with arbitrarily small loss. The lift
@@ -687,20 +731,9 @@ theorem exists_ratTheta_approximate_remainders (S : Finset ℕ) (a : ℕ → ℂ
       ∀ g : ℝ → Cℚ, (∀ r > 0, ((ideleClassNorm ℚ (g r)).val : ℝ) = r) →
         (∫ r in Ioc (0 : ℝ) 1, ‖homogeneousAdelicTheta 1 f.val (g r) -
           ∑ k ∈ S, a k * ((⌊r⁻¹⌋₊ % k : ℕ) : ℂ)‖ ^ 2) < ε := by
-  have hm : Measurable (ratThetaRemainderSum S a) := by
-    unfold ratThetaRemainderSum
-    apply Finset.measurable_sum
-    intro k _
-    exact measurable_const.mul ((measurable_of_countable (fun n : ℕ ↦ ((n % k : ℕ) : ℂ))).comp
-      measurable_id.inv.nat_floor)
-  have hbound (r : ℝ) : ‖ratThetaRemainderSum S a r‖ ≤ ∑ k ∈ S, ‖a k‖ * (k : ℝ) := by
-    unfold ratThetaRemainderSum
-    apply (norm_sum_le ..).trans
-    apply Finset.sum_le_sum
-    intro k hmem
-    rw [norm_mul, Complex.norm_natCast]
-    exact mul_le_mul_of_nonneg_left (by exact_mod_cast (Nat.mod_lt _ (hk k hmem)).le) (norm_nonneg _)
-  obtain ⟨f, hs, hf⟩ := exists_ratTheta_lt_remainder_error_add S a hk _ hm _ (fun r _ ↦ hbound r) hε
+  obtain ⟨f, hs, hf⟩ := exists_ratTheta_lt_remainder_error_add S a hk _
+    (ratThetaRemainderSum_measurable S a) _
+    (fun r _ ↦ ratThetaRemainderSum_norm_le S a hk r) hε
   exact ⟨f, hs, fun g hg ↦ by simpa [ratThetaRemainderSum] using hf g hg⟩
 
 private theorem ratTheta_floor_integral_le (v : ℕ → ℝ) (M : ℝ) (hv : ∀ n, 0 ≤ v n ∧ v n ≤ M) (N : ℕ) :
@@ -821,5 +854,220 @@ theorem exists_ratTheta_halfLine_sqError_lt_one_div_twentyFive :
   simp only [Real.log_exp] at he
   rw [he]
   simpa only [E, norm_sub_rev (homogeneousAdelicTheta 1 _ _) 1] using hi
+
+private theorem exists_ratTheta_approximate_scaled_balanced_remainders
+    (S : Finset ℕ) (a : ℕ → ℂ) (hk : ∀ k ∈ S, 1 ≤ k) (ha : ∑ k ∈ S, a k = 0)
+    (scale : ℝ) (hscale : 0 < scale) (hsc : ∀ k ∈ S, scale ≤ (k : ℝ))
+    {ε : ℝ} (hε : 0 < ε) :
+    ∃ f : adelePolarSubspace ℚ,
+      (∀ x : Cℚ, 1 < ((ideleClassNorm ℚ x).val : ℝ) → homogeneousAdelicTheta 1 f.val x = 0) ∧
+      ∀ g : ℝ → Cℚ, (∀ r > 0, ((ideleClassNorm ℚ (g r)).val : ℝ) = r) →
+        IntegrableOn (fun r : ℝ ↦ ‖homogeneousAdelicTheta 1 f.val (g r) -
+            ratThetaRemainderSum S a (r / scale)‖ ^ 2) (Ioc 0 1) ∧
+        (∫ r in Ioc (0 : ℝ) 1, ‖homogeneousAdelicTheta 1 f.val (g r) -
+            ratThetaRemainderSum S a (r / scale)‖ ^ 2) < ε := by
+  let H (r : ℝ) := ratThetaRemainderSum S a (r / scale)
+  obtain ⟨hint, hlimit⟩ := ratThetaSmoothRemainderSum_scaled_error_tendsto S a hk scale hscale H
+    ((ratThetaRemainderSum_measurable S a).comp (measurable_id.div_const scale)) _
+    (fun r _ ↦ ratThetaRemainderSum_norm_le S a hk (r / scale))
+  have hlimit₀ : Tendsto (fun i : ℕ ↦ ∫ r in Ioc (0 : ℝ) 1,
+      ‖ratThetaSmoothRemainderSum S a i (r / scale) - H r‖ ^ 2) atTop (𝓝 0) := by
+    simpa [H] using hlimit
+  obtain ⟨i, hi⟩ := (hlimit₀.eventually_lt_const hε).exists
+  obtain ⟨_, _, hs, b, hb, he⟩ := ratThetaSmoothCutoff_properties i
+  let μ := normOneIdeleClassTamagawaMeasure ℚ
+  let : CompactSpace (ideleClassNorm ℚ).ker := (ideleClassGroup_finiteness ℚ).2.1
+  let : μ.IsHaarMeasure := (multiplicativeTamagawaMeasures_existsUnique ℚ).exists.choose_spec.2.2.2.1
+  let c : ℂ := (μ univ).toReal * 2
+  have hc : c ≠ 0 := mul_ne_zero (Complex.ofReal_ne_zero.mpr (measureReal_univ_pos (μ := μ)).ne') (by norm_num)
+  let m : ℝ := (i : ℝ) + 1
+  have hm : 1 ≤ m := by dsimp [m]; linarith [Nat.cast_nonneg (α := ℝ) i]
+  let a' (k : ℕ) := a k / c
+  have hasum : ∑ k ∈ S, a' k = 0 := by simp only [a', ← Finset.sum_div, ha, zero_div]
+  have hbs (r : ℝ) (hr : 1 < r) : b r = 0 := by rw [hb, hs _ hr]; simp
+  obtain ⟨h, hval, hEven, h0, _, hpol, _⟩ :=
+    exists_ratStandardAdelicTest_dilationDifferences b he hbs m hm S a' hk
+  let hscal := SchwartzMap.compCLMOfContinuousLinearEquiv ℂ
+    (ContinuousLinearEquiv.unitsEquivAut ℝ (Units.mk0 scale⁻¹ (inv_ne_zero hscale.ne'))) h
+  have hvalSc (t : ℝ) : hscal t = h (t * scale⁻¹) := rfl
+  have hEvenSc : Function.Even (hscal : ℝ → ℂ) := by
+    intro x
+    simp only [hvalSc, neg_mul, hEven _]
+  have h0Sc : hscal 0 = 0 := by simp [hvalSc, h0]
+  have hF := ((ratStandardAdelicTest_polar_iff h).mp hpol).2
+  have hFSc : 𝓕 hscal 0 = 0 := by
+    simp only [SchwartzMap.fourier_coe, Real.fourier_real_eq, mul_zero, neg_zero,
+      AddChar.map_zero_eq_one, one_smul] at hF ⊢
+    simp_rw [hvalSc]
+    rw [Measure.integral_comp_mul_right, hF, smul_zero]
+  -- Balance cancels the common cutoff terms, leaving only dilates supported below one.
+  have hsup (t : ℝ) (ht : 1 < t) : hscal t = 0 := by
+    let u := t * scale⁻¹
+    have hu : 0 < u := mul_pos (zero_lt_one.trans ht) (inv_pos.mpr hscale)
+    have hut : u * scale = t := by dsimp [u]; rw [mul_assoc, inv_mul_cancel₀ hscale.ne', mul_one]
+    rw [hvalSc, hval]
+    change (∑ k ∈ S, a' k * ((b u - (k : ℂ) * b (u * k)) -
+      (b (u * m) - (k : ℂ) * b (u * m * k)))) = 0
+    calc
+      _ = ∑ k ∈ S, a' k * (b u - b (u * m)) := by
+        apply Finset.sum_congr rfl
+        intro k hmem
+        have h1 : 1 < u * (k : ℝ) :=
+          ht.trans_le (hut ▸ mul_le_mul_of_nonneg_left (hsc k hmem) hu.le)
+        have h2 : 1 < u * m * (k : ℝ) := by
+          rw [mul_right_comm u]
+          exact h1.trans_le (le_mul_of_one_le_right (zero_lt_one.trans h1).le hm)
+        simp only [hbs _ h1, hbs _ h2, mul_zero, sub_zero]
+      _ = 0 := by rw [← Finset.sum_mul, hasum, zero_mul]
+  obtain ⟨hpolar, hout⟩ := ratStandardAdelicTest_polar_of_unit_support hscal hEvenSc h0Sc hFSc hsup
+  refine ⟨⟨ratStandardAdelicTest hscal, hpolar⟩, hout, fun g hg ↦ ?_⟩
+  have hid (r : ℝ) (hr : 0 < r) :
+      homogeneousAdelicTheta 1 (ratStandardAdelicTest hscal) (g r) =
+        ratThetaSmoothRemainderSum S a i (r / scale) := by
+    rw [ratStandardAdelicTest_homogeneousTheta hscal hEvenSc h0Sc, hg r hr]
+    simp_rw [hvalSc, mul_assoc, ← div_eq_mul_inv r scale]
+    rw [ratTheta_dilationDifference_tsum (ratThetaSmoothCutoff i) hs (r / scale) m
+      (div_pos hr hscale) (zero_lt_one.trans_le hm) S a' hk h
+      (by intro x; simpa only [hb] using hval x)]
+    change ((μ univ).toReal : ℂ) * (2 * _) = _
+    rw [← mul_assoc]
+    change c * _ = _
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro k _
+    dsimp only [a', m]
+    field_simp
+  exact ⟨(hint i).congr_fun (fun r hr ↦ by rw [hid r hr.1]) measurableSet_Ioc,
+    lt_of_eq_of_lt (setIntegral_congr_fun measurableSet_Ioc fun r hr ↦ by rw [hid r hr.1]) hi⟩
+
+private theorem balanced_reciprocal_floor_eq_remainder
+    (S : Finset ℕ) (c : ℕ → ℂ) (hk : ∀ k ∈ S, 0 < k)
+    (hc : ∑ k ∈ S, c k / (k : ℂ) = 0) (r : ℝ) :
+    (∑ k ∈ S, c k * (⌊r⁻¹ / (k : ℝ)⌋₊ : ℂ)) =
+      ∑ k ∈ S, -(c k / (k : ℂ)) * ((⌊r⁻¹⌋₊ % k : ℕ) : ℂ) := by
+  let n := ⌊r⁻¹⌋₊
+  have hquotient (k : ℕ) (hmem : k ∈ S) :
+      c k * (⌊r⁻¹ / (k : ℝ)⌋₊ : ℂ) =
+        (c k / (k : ℂ)) * (n : ℂ) -
+          (c k / (k : ℂ)) * (↑(n % k) : ℂ) := by
+    rw [Nat.floor_div_natCast]
+    change c k * (↑(n / k) : ℂ) = _
+    have hn : (↑(n % k) : ℂ) + ↑k * ↑(n / k) = ↑n := by
+      exact_mod_cast Nat.mod_add_div n k
+    rw [← hn]
+    have hnz : (k : ℂ) ≠ 0 := by exact_mod_cast (hk k hmem).ne'
+    field_simp; ring
+  rw [Finset.sum_congr rfl hquotient, Finset.sum_sub_distrib, ← Finset.sum_mul, hc,
+    zero_mul, zero_sub, ← Finset.sum_neg_distrib]
+  apply Finset.sum_congr rfl
+  intro k _
+  rw [neg_mul]
+
+private theorem ratTheta_weighted_error_le (E : ℝ → ℝ)
+    (hE : IntegrableOn E (Ioc 0 1)) (hE₀ : ∀ t, 0 ≤ E t)
+    {p : ℝ} (hp : 1 / 2 ≤ p) :
+    IntegrableOn (fun t ↦ E t * t ^ (2 * p - 1)) (Ioc 0 1) ∧
+      (∫ t in Ioc (0 : ℝ) 1, E t * t ^ (2 * p - 1)) ≤ ∫ t in Ioc (0 : ℝ) 1, E t := by
+  have hpow : 0 ≤ 2 * p - 1 := by linarith
+  have hm : Measurable (fun t : ℝ ↦ t ^ (2 * p - 1)) :=
+    (Real.continuous_rpow_const hpow).measurable
+  have hle (t : ℝ) (ht : t ∈ Ioc (0 : ℝ) 1) : E t * t ^ (2 * p - 1) ≤ E t :=
+    mul_le_of_le_one_right (hE₀ t) (Real.rpow_le_one ht.1.le ht.2 hpow)
+  have hi : IntegrableOn (fun t ↦ E t * t ^ (2 * p - 1)) (Ioc 0 1) := by
+    apply hE.mono' (hE.aestronglyMeasurable.mul hm.aestronglyMeasurable)
+    filter_upwards [ae_restrict_mem (μ := volume) measurableSet_Ioc] with t ht
+    change ‖E t * t ^ (2 * p - 1)‖ ≤ E t
+    rw [Real.norm_of_nonneg (mul_nonneg (hE₀ t) (Real.rpow_nonneg ht.1.le _))]
+    exact hle t ht
+  exact ⟨hi, setIntegral_mono_on hi hE measurableSet_Ioc hle⟩
+
+/-- Every balanced rational floor row with dilations `j / N` at most one is approximated by
+polar-free rational theta lifts supported at norms at most one. The same lift works in the
+physical weighted squared mean for every exponent `p ≥ 1 / 2`, including ordinary squared mean at
+`p = 1 / 2`. This extends `exists_ratTheta_approximate_remainders` to arbitrary rational grids,
+for the theta approximation approach to Theorem 12.5.1.1, pp. 519–520. -/
+theorem exists_ratTheta_approximate_balanced_rational_floor
+    (S : Finset ℕ) (c : ℕ → ℂ) (N : ℕ) (hN : 0 < N)
+    (hj : ∀ j ∈ S, 0 < j) (hjN : ∀ j ∈ S, j ≤ N)
+    (hc : ∑ j ∈ S, c j * (j : ℂ) = 0) {ε : ℝ} (hε : 0 < ε) :
+    ∃ f : adelePolarSubspace ℚ,
+      (∀ x : Cℚ, 1 < ((ideleClassNorm ℚ x).val : ℝ) → homogeneousAdelicTheta 1 f.val x = 0) ∧
+      ∀ g : ℝ → Cℚ, (∀ r > 0, ((ideleClassNorm ℚ (g r)).val : ℝ) = r) →
+        ∀ p : ℝ, 1 / 2 ≤ p →
+          IntegrableOn (fun r : ℝ ↦ ‖homogeneousAdelicTheta 1 f.val (g r) -
+            ∑ j ∈ S, c j * (⌊((j : ℝ) / (N : ℝ)) * r⁻¹⌋₊ : ℂ)‖ ^ 2 * r ^ (2 * p - 1))
+            (Ioc 0 1) ∧
+          (∫ r in Ioc (0 : ℝ) 1, ‖homogeneousAdelicTheta 1 f.val (g r) -
+            ∑ j ∈ S, c j * (⌊((j : ℝ) / (N : ℝ)) * r⁻¹⌋₊ : ℂ)‖ ^ 2 * r ^ (2 * p - 1)) < ε := by
+  classical
+  -- Use a common multiple to pass from the arbitrary grid to integer remainders.
+  let M : ℕ := ∏ j ∈ S, j
+  have hM : 0 < M := Finset.prod_pos fun j hmem ↦ hj j hmem
+  have hd (j : ℕ) (hmem : j ∈ S) : j ∣ M := Finset.dvd_prod_of_mem (fun j : ℕ ↦ j) hmem
+  have hNreal : 0 < (N : ℝ) := Nat.cast_pos.mpr hN
+  let scale : ℝ := (M : ℝ) / (N : ℝ)
+  have hscale : 0 < scale := div_pos (Nat.cast_pos.mpr hM) hNreal
+  let k (j : ℕ) := M / j
+  have hk (j : ℕ) (hmem : j ∈ S) : 0 < k j :=
+    Nat.div_pos (Nat.le_of_dvd hM (hd j hmem)) (hj j hmem)
+  have hfac (j : ℕ) (hmem : j ∈ S) : k j * j = M := Nat.div_mul_cancel (hd j hmem)
+  have hinv (j : ℕ) (hmem : j ∈ S) : M / k j = j := by
+    calc
+      M / k j = (k j * j) / k j := congrArg (fun x ↦ x / k j) (hfac j hmem).symm
+      _ = j := Nat.mul_div_cancel_left j (hk j hmem)
+  have kinj : Set.InjOn k S := by
+    intro a ha b hb hab
+    rw [← hinv a ha, ← hinv b hb, hab]
+  let S' := S.image k
+  let c' (k₀ : ℕ) := c (M / k₀)
+  let a (k₀ : ℕ) := -(c' k₀ / (k₀ : ℂ))
+  have hk' (k₀ : ℕ) (hmem : k₀ ∈ S') : 1 ≤ k₀ := by
+    obtain ⟨j, hj, rfl⟩ := Finset.mem_image.mp hmem
+    exact hk j hj
+  have hs' (k₀ : ℕ) (hmem : k₀ ∈ S') : scale ≤ (k₀ : ℝ) := by
+    obtain ⟨j, hjmem, rfl⟩ := Finset.mem_image.mp hmem
+    apply (div_le_iff₀ hNreal).2
+    have hfac' : (k j : ℝ) * (j : ℝ) = (M : ℝ) := by exact_mod_cast hfac j hjmem
+    rw [← hfac']
+    exact mul_le_mul_of_nonneg_left (Nat.cast_le.mpr (hjN j hjmem)) (Nat.cast_nonneg _)
+  have hc' : ∑ k₀ ∈ S', c' k₀ / (k₀ : ℂ) = 0 := by
+    rw [Finset.sum_image kinj]
+    calc
+      (∑ j ∈ S, c' (k j) / (k j : ℂ)) = ∑ j ∈ S, (c j * (j : ℂ)) / (M : ℂ) := by
+        apply Finset.sum_congr rfl
+        intro j hmem
+        rw [show c' (k j) = c j from congrArg c (hinv j hmem)]
+        have hfac' : (k j : ℂ) * (j : ℂ) = (M : ℂ) := by exact_mod_cast hfac j hmem
+        have hknz : (k j : ℂ) ≠ 0 := by exact_mod_cast (hk j hmem).ne'
+        have hMnz : (M : ℂ) ≠ 0 := by exact_mod_cast hM.ne'
+        field_simp
+        rw [← hfac']
+        ring
+      _ = 0 := by rw [← Finset.sum_div, hc, zero_div]
+  have ha : ∑ k₀ ∈ S', a k₀ = 0 := by simp only [a, Finset.sum_neg_distrib, hc', neg_zero]
+  have hfloor (r : ℝ) :
+      ratThetaRemainderSum S' a (r / scale) =
+        ∑ j ∈ S, c j * (⌊((j : ℝ) / (N : ℝ)) * r⁻¹⌋₊ : ℂ) := by
+    unfold ratThetaRemainderSum a
+    rw [← balanced_reciprocal_floor_eq_remainder S' c' hk' hc', Finset.sum_image kinj]
+    apply Finset.sum_congr rfl
+    intro j hmem
+    rw [show c' (k j) = c j from congrArg c (hinv j hmem)]
+    have hratio : scale / (k j : ℝ) = (j : ℝ) / (N : ℝ) := by
+      have hfac' : (k j : ℝ) * (j : ℝ) = (M : ℝ) := by exact_mod_cast hfac j hmem
+      have hknz : (k j : ℝ) ≠ 0 := by exact_mod_cast (hk j hmem).ne'
+      dsimp [scale]
+      rw [← hfac']
+      field_simp
+    have hf : (r / scale)⁻¹ / (k j : ℝ) = ((j : ℝ) / (N : ℝ)) * r⁻¹ := calc
+      _ = (scale / (k j : ℝ)) * r⁻¹ := by rw [inv_div]; simp only [div_eq_mul_inv]; ring
+      _ = _ := by rw [hratio]
+    rw [hf]
+  obtain ⟨f, hs, hl⟩ :=
+    exists_ratTheta_approximate_scaled_balanced_remainders S' a hk' ha scale hscale hs' hε
+  refine ⟨f, hs, fun g hg p hp ↦ ?_⟩
+  obtain ⟨hint, hlt⟩ := hl g hg
+  obtain ⟨hint', hle⟩ := ratTheta_weighted_error_le _ hint (fun _ ↦ sq_nonneg _) hp
+  exact ⟨by simpa only [hfloor] using hint', by simpa only [hfloor] using hle.trans_lt hlt⟩
 
 end RiemannMasullo

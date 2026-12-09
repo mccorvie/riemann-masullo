@@ -27,15 +27,20 @@ open scoped Topology BigOperators Asymptotics ComplexConjugate
 public noncomputable section
 namespace RiemannMasullo
 
-private theorem dirichletZero_partial_sum_bound {q : ℕ} [NeZero q] (χ : DirichletCharacter ℂ q) (hχ : χ ≠ 1) (n : ℕ) :
-    ‖∑ j ∈ Finset.Icc 1 n, χ (j : ZMod q)‖ ≤ (q : ℝ) / 2 := by
+private theorem dirichletZero_partial_sum_eq_sum_range {q : ℕ}
+    (χ : DirichletCharacter ℂ q) (n : ℕ) :
+    (∑ j ∈ Finset.Icc 1 n, χ (j : ZMod q)) =
+      ∑ j ∈ Finset.range n, χ ((j : ZMod q) + 1) := by
+  rw [← Finset.Ico_succ_right_eq_Icc, Finset.sum_Ico_eq_sum_range]
+  simp [add_comm]
+
+/-- The partial sums of a nonprincipal Dirichlet character have period its modulus. -/
+theorem dirichletCharacter_partialSum_periodic {q : ℕ} [NeZero q]
+    (χ : DirichletCharacter ℂ q) (hχ : χ ≠ 1) :
+    Periodic (fun n : ℕ ↦ ∑ j ∈ Finset.Icc 1 n, χ (j : ZMod q)) q := by
   let a (j : ℕ) := χ ((j : ZMod q) + 1)
-  let S (n : ℕ) := ∑ j ∈ Finset.range n, a j
-  have hs : ∑ j ∈ Finset.Icc 1 n, χ (j : ZMod q) = S n := by
-    rw [← Finset.Ico_succ_right_eq_Icc, Finset.sum_Ico_eq_sum_range]
-    simp [S, a, add_comm]
-  have hq : S q = 0 := by
-    rw [show S q = ∑ i : Fin q, a i from (Fin.sum_univ_eq_sum_range a q).symm]
+  have hq : ∑ i ∈ Finset.range q, a i = 0 := by
+    rw [show (∑ i ∈ Finset.range q, a i) = ∑ i : Fin q, a i from (Fin.sum_univ_eq_sum_range a q).symm]
     have hh (i : Fin q) : a i = χ (ZMod.finEquiv q i + 1) := by
       have he : ((ZMod.finEquiv q i).val : ℕ) = i.val := by
         cases q with
@@ -45,12 +50,22 @@ private theorem dirichletZero_partial_sum_bound {q : ℕ} [NeZero q] (χ : Diric
     simp only [hh]
     exact ((ZMod.finEquiv q).toEquiv.sum_comp (fun x ↦ χ (x + 1))).trans
       ((Equiv.sum_comp (Equiv.addRight (1 : ZMod q)) (fun z ↦ χ z)).trans (χ.sum_eq_zero_of_ne_one hχ))
-  have hper : Periodic S q := by
-    intro j
-    change (∑ i ∈ Finset.range (j + q), a i) = S j
-    rw [add_comm j q, Finset.sum_range_add]
-    change S q + _ = _
-    simp [hq, S, a]
+  intro n
+  simp only [dirichletZero_partial_sum_eq_sum_range]
+  change (∑ i ∈ Finset.range (n + q), a i) = ∑ i ∈ Finset.range n, a i
+  rw [add_comm n q, Finset.sum_range_add, hq, zero_add]
+  simp [a]
+
+private theorem dirichletZero_partial_sum_bound {q : ℕ} [NeZero q] (χ : DirichletCharacter ℂ q) (hχ : χ ≠ 1) (n : ℕ) :
+    ‖∑ j ∈ Finset.Icc 1 n, χ (j : ZMod q)‖ ≤ (q : ℝ) / 2 := by
+  let a (j : ℕ) := χ ((j : ZMod q) + 1)
+  let S (n : ℕ) := ∑ j ∈ Finset.range n, a j
+  have hs (t : ℕ) : ∑ j ∈ Finset.Icc 1 t, χ (j : ZMod q) = S t :=
+    dirichletZero_partial_sum_eq_sum_range χ t
+  have hper : Periodic S q := fun t ↦ by
+    rw [← hs (t + q), ← hs t]
+    exact dirichletCharacter_partialSum_periodic χ hχ t
+  have hq : S q = 0 := by simpa [S] using hper 0
   let r := n % q
   have hr : r < q := Nat.mod_lt _ (NeZero.pos q)
   have hSr : S n = S r := by
@@ -67,22 +82,37 @@ private theorem dirichletZero_partial_sum_bound {q : ℕ} [NeZero q] (χ : Diric
       conv_rhs => rw [← Nat.add_sub_of_le hr.le, Finset.sum_range_add]
     rw [eq_neg_of_add_eq_zero_left hsum, norm_neg]
     exact hbd _ _
-  rw [hs, hSr]
+  rw [hs n, hSr]
   rw [Nat.cast_sub hr.le] at hright
   linarith
 
-private theorem dirichletZero_abel_bound {q : ℕ} [NeZero q] (χ : DirichletCharacter ℂ q) (hχ : χ ≠ 1) {B : ℝ}
-    (hB : ∀ n : ℕ, ‖∑ j ∈ Finset.Icc 1 n, χ (j : ZMod q)‖ ≤ B)
-    {s : ℂ} (hs : 0 < s.re) : ‖χ.LFunction s / s‖ ≤ B / s.re := by
+private theorem dirichletZero_mellin_summatory_eq_integral {q : ℕ} [NeZero q]
+    (χ : DirichletCharacter ℂ q) (s : ℂ) :
+    mellin (fun x : ℝ ↦ ∑ j ∈ Finset.Icc 1 ⌊x⌋₊, χ (j : ZMod q)) (-s) =
+      ∫ x in Ioi (1 : ℝ), (∑ j ∈ Finset.Icc 1 ⌊x⌋₊, χ (j : ZMod q)) *
+        (x : ℂ) ^ (-(s + 1)) := by
   let P (n : ℕ) := ∑ j ∈ Finset.Icc 1 n, χ (j : ZMod q)
-  let A : ℝ → ℂ := (Ioi 1).indicator (fun x : ℝ ↦ P ⌊x⌋₊)
-  have hB₀ : 0 ≤ B := (norm_nonneg _).trans (hB 0)
-  have hbd (x : ℝ) : ‖A x‖ ≤ B := by
-    by_cases h : x ∈ Ioi (1 : ℝ)
-    · simpa [A, h, P] using hB ⌊x⌋₊
-    · simp [A, h, hB₀]
-  have hmeas : Measurable A :=
-    ((measurable_of_countable P).comp measurable_id.nat_floor).indicator measurableSet_Ioi
+  have he (x : ℝ) : (x : ℂ) ^ (-s - 1) • P ⌊x⌋₊ =
+      (Ici 1).indicator (fun y : ℝ ↦ P ⌊y⌋₊ * (y : ℂ) ^ (-(s + 1))) x := by
+    by_cases hx : x ∈ Ici (1 : ℝ)
+    · simp only [indicator_of_mem hx, smul_eq_mul]
+      rw [show -s - 1 = -(s + 1) by ring, mul_comm]
+    · have hfloor : ⌊x⌋₊ = 0 := Nat.floor_eq_zero.mpr (lt_of_not_ge hx)
+      simp [indicator_of_notMem hx, hfloor, P]
+  change (∫ x in Ioi (0 : ℝ), (x : ℂ) ^ (-s - 1) • P ⌊x⌋₊) = _
+  simp only [he, integral_indicator measurableSet_Ici]
+  rw [Measure.restrict_restrict_of_subset
+    (show Ici (1 : ℝ) ⊆ Ioi 0 from fun _ hx ↦ zero_lt_one.trans_le hx)]
+  exact integral_Ici_eq_integral_Ioi
+
+private theorem dirichletZero_abel_mellin {q : ℕ} [NeZero q] (χ : DirichletCharacter ℂ q) (hχ : χ ≠ 1) {B : ℝ}
+    (hB : ∀ n : ℕ, ‖∑ j ∈ Finset.Icc 1 n, χ (j : ZMod q)‖ ≤ B)
+    {s : ℂ} (hs : 0 < s.re) : HasMellin (fun x : ℝ ↦ ∑ j ∈ Finset.Icc 1 ⌊x⌋₊, χ (j : ZMod q)) (-s)
+      (χ.LFunction s / s) := by
+  let P (n : ℕ) := ∑ j ∈ Finset.Icc 1 n, χ (j : ZMod q)
+  let A : ℝ → ℂ := fun x ↦ P ⌊x⌋₊
+  have hbd (x : ℝ) : ‖A x‖ ≤ B := hB _
+  have hmeas : Measurable A := (measurable_of_countable P).comp measurable_id.nat_floor
   have hloc : LocallyIntegrableOn A (Ioi 0) :=
     (locallyIntegrableOn_const B).mono hmeas.aestronglyMeasurable
       (ae_of_all _ fun x ↦ (hbd x).trans (Real.le_norm_self _))
@@ -92,7 +122,7 @@ private theorem dirichletZero_abel_bound {q : ℕ} [NeZero q] (χ : DirichletCha
     apply Asymptotics.isBigO_iff.mpr
     refine ⟨0, ?_⟩
     filter_upwards [(eventually_lt_nhds (by norm_num : (0 : ℝ) < 1)).filter_mono nhdsWithin_le_nhds] with x hx
-    simp [A, not_lt.mpr (le_of_lt hx)]
+    simp [A, P, Nat.floor_eq_zero.mpr hx]
   let G (z : ℂ) := z * mellin A (-z)
   have hopen : IsOpen {z : ℂ | 0 < z.re} := isOpen_lt continuous_const Complex.continuous_re
   have hGa : AnalyticOnNhd ℂ G {z : ℂ | 0 < z.re} := by
@@ -101,16 +131,6 @@ private theorem dirichletZero_abel_bound {q : ℕ} [NeZero q] (χ : DirichletCha
     have hM := mellin_differentiableAt_of_isBigO_rpow hloc htop (by simpa using hz : (-z).re < 0)
       (hbot ((-z).re - 1)) (by linarith)
     exact (differentiableAt_id.fun_mul (hM.comp z differentiableAt_id.neg)).differentiableWithinAt
-  have hI (z : ℂ) : mellin A (-z) =
-      ∫ x in Ioi (1 : ℝ), P ⌊x⌋₊ * (x : ℂ) ^ (-(z + 1)) := by
-    have he (x : ℝ) : (x : ℂ) ^ (-z - 1) • A x =
-        (Ioi 1).indicator (fun y : ℝ ↦ P ⌊y⌋₊ * (y : ℂ) ^ (-(z+1))) x := by
-      by_cases hx : x ∈ Ioi (1 : ℝ)
-      · simp only [A, indicator_of_mem hx, smul_eq_mul]
-        rw [show -z - 1 = -(z+1) by ring, mul_comm]
-      · simp [A, hx]
-    simp only [mellin, he, integral_indicator measurableSet_Ioi]
-    rw [Measure.restrict_restrict_of_subset (Ioi_subset_Ioi (by norm_num : (0 : ℝ) ≤ 1))]
   have hO : (fun n : ℕ ↦ P n) =O[atTop] fun n ↦ (n : ℝ) ^ (0 : ℝ) := by
     exact Asymptotics.isBigO_iff.mpr ⟨B, Eventually.of_forall fun n ↦ by simpa using hB n⟩
   have hEq : χ.LFunction =ᶠ[𝓝 (2 : ℂ)] G := by
@@ -119,13 +139,120 @@ private theorem dirichletZero_abel_bound {q : ℕ} [NeZero q] (χ : DirichletCha
     change 1 < z.re at hz
     rw [χ.LFunction_eq_LSeries hz, LSeries_eq_mul_integral _ le_rfl (by linarith : 0 < z.re)
       (ZMod.LSeriesSummable_of_one_lt_re χ hz) hO]
-    exact congrArg (z * ·) (hI z).symm
+    exact congrArg (z * ·) (dirichletZero_mellin_summatory_eq_integral χ z).symm
   have hLa : AnalyticOnNhd ℂ χ.LFunction {z : ℂ | 0 < z.re} :=
     fun z _ ↦ (DirichletCharacter.differentiable_LFunction hχ).analyticAt z
   have hall := hLa.eqOn_of_preconnected_of_eventuallyEq
     hGa (convex_halfSpace_re_gt 0).isPreconnected (by norm_num : (2 : ℂ) ∈ {z : ℂ | 0 < z.re}) hEq
   have hz : s ≠ 0 := fun e ↦ by simp [e] at hs
-  rw [hall hs, show G s / s = mellin A (-s) by dsimp [G]; field_simp, hI]
+  refine ⟨mellinConvergent_of_isBigO_rpow hloc htop (by simpa using hs)
+    (hbot ((-s).re - 1)) (by linarith), ?_⟩
+  rw [hall hs, show G s / s = mellin A (-s) by dsimp [G]; field_simp]
+
+/-- The order-zero rational dilation column of a Dirichlet character. -/
+def dirichletFloorSum {q : ℕ} [NeZero q] (χ : DirichletCharacter ℂ q) (a x : ℝ) : ℂ :=
+  ∑ j ∈ Finset.Icc 1 ⌊a / x⌋₊, χ (j : ZMod q)
+
+/-- An order-zero column vanishes above its dilation scale. -/
+theorem dirichletFloorSum_eq_zero_of_lt {q : ℕ} [NeZero q]
+    (χ : DirichletCharacter ℂ q) {a x : ℝ} (ha : 0 < a) (hax : a < x) :
+    dirichletFloorSum χ a x = 0 := by
+  have hx : a / x < 1 := (div_lt_one (ha.trans hax)).mpr hax
+  simp [dirichletFloorSum, Nat.floor_eq_zero.mpr hx]
+
+/-- In the nonnegative reciprocal coordinate, a column of natural scale has the modulus
+as a period. This is the periodic tail used in the order-zero rational grid. -/
+theorem dirichletFloorSum_reciprocal_add_period {q : ℕ} [NeZero q]
+    (χ : DirichletCharacter ℂ q) (hχ : χ ≠ 1) (j : ℕ) {y : ℝ} (hy : 0 ≤ y) :
+    dirichletFloorSum χ j (y + q)⁻¹ = dirichletFloorSum χ j y⁻¹ := by
+  simp only [dirichletFloorSum, div_inv_eq_mul]
+  rw [mul_add, ← Nat.cast_mul,
+    Nat.floor_add_natCast (mul_nonneg (Nat.cast_nonneg j) hy)]
+  exact ((dirichletCharacter_partialSum_periodic χ hχ).nat_mul j) ⌊(j : ℝ) * y⌋₊
+
+/-- The summatory column at positive scale for a nonprincipal Dirichlet character
+has Mellin transform `a ^ s * (L(s, χ) / s)` on the open right half-plane.
+For Theorem 12.5.1.1, pp. 519–520, this identifies the character counts in the
+order-zero rational grid with their Mellin multiplier. -/
+theorem dirichletFloorSum_hasMellin {q : ℕ} [NeZero q] (χ : DirichletCharacter ℂ q)
+    (hχ : χ ≠ 1) {a : ℝ} (ha : 0 < a) {s : ℂ} (hs : 0 < s.re) :
+    HasMellin (dirichletFloorSum χ a) s
+      ((a : ℂ) ^ s * (χ.LFunction s / s)) := by
+  let P (x : ℝ) := ∑ j ∈ Finset.Icc 1 ⌊x⌋₊, χ (j : ZMod q)
+  obtain ⟨hc, hM⟩ := dirichletZero_abel_mellin χ hχ (dirichletZero_partial_sum_bound χ hχ) hs
+  have hinv : MellinConvergent (fun x : ℝ ↦ P x⁻¹) s := by
+    have he := MellinConvergent.comp_rpow (f := P) (s := s) (a := -1) (by norm_num)
+    simpa only [Real.rpow_neg_one, Complex.ofReal_neg, Complex.ofReal_one, div_neg, div_one]
+      using he.mpr (by simpa only [Complex.ofReal_neg, Complex.ofReal_one, div_neg, div_one, P]
+        using hc)
+  have hfun : (fun x : ℝ ↦ P (a / x)) = fun x ↦ P (a * x⁻¹) := by
+    funext x
+    rw [div_eq_mul_inv]
+  change HasMellin (fun x : ℝ ↦ P (a / x)) s _
+  rw [hfun]
+  refine ⟨?_, ?_⟩
+  · have h := (MellinConvergent.comp_mul_left (f := fun x : ℝ ↦ P x⁻¹)
+      (s := s) (a := a⁻¹) (inv_pos.mpr ha)).mpr hinv
+    simpa only [mul_inv, inv_inv, mul_comm] using h
+  · let Q (x : ℝ) := P (a * x)
+    change mellin (fun x : ℝ ↦ Q x⁻¹) s = _
+    rw [mellin_comp_inv, mellin_comp_mul_left P (-s) ha, neg_neg, hM, smul_eq_mul]
+
+/-- The Mellin transform of a finite row of nonprincipal character columns at positive
+scales factors through the Dirichlet L-function. -/
+theorem dirichletFloorGrid_hasMellin {ι : Type*} {q : ℕ} [NeZero q] (χ : DirichletCharacter ℂ q)
+    (hχ : χ ≠ 1) (S : Finset ι) (a : ι → ℝ) (c : ι → ℂ) (hpos : ∀ j ∈ S, 0 < a j)
+    {s : ℂ} (hs : 0 < s.re) :
+    HasMellin (fun x : ℝ ↦ ∑ j ∈ S, c j * dirichletFloorSum χ (a j) x) s
+      ((∑ j ∈ S, c j * (a j : ℂ) ^ s) * (χ.LFunction s / s)) := by
+  have hc (j : ι) (hj : j ∈ S) :
+      HasMellin (fun x : ℝ ↦ c j * dirichletFloorSum χ (a j) x) s
+        ((c j * (a j : ℂ) ^ s) * (χ.LFunction s / s)) := by
+    have h := dirichletFloorSum_hasMellin χ hχ (hpos j hj) hs
+    simpa only [smul_eq_mul, h.2, mul_assoc] using
+      hasMellin_const_smul h.1 (c j)
+  refine ⟨?_, ?_⟩
+  · simpa only [MellinConvergent, IntegrableOn, Finset.smul_sum] using
+      integrable_finsetSum S (fun j hj ↦ (hc j hj).1)
+  · simp only [mellin, Finset.smul_sum]
+    rw [integral_finsetSum S (fun j hj ↦ (hc j hj).1), Finset.sum_mul]
+    exact Finset.sum_congr rfl fun j hj ↦ (hc j hj).2
+
+/-- The Mellin transform of a nonprincipal floor row at positive scales vanishes to at least
+the order of its Dirichlet L-function on the open right half-plane. This gives the null moments for the
+order-zero comparison for Theorem 12.5.1.1, pp. 519–520. -/
+theorem dirichletFloorGrid_analyticOrderAt_ge {ι : Type*} {q : ℕ} [NeZero q]
+    (χ : DirichletCharacter ℂ q) (hχ : χ ≠ 1) (S : Finset ι) (a : ι → ℝ) (c : ι → ℂ)
+    (hpos : ∀ j ∈ S, 0 < a j) {ρ : ℂ} (hρ : 0 < ρ.re) :
+    analyticOrderAt χ.LFunction ρ ≤
+      analyticOrderAt (mellin (fun x : ℝ ↦ ∑ j ∈ S, c j * dirichletFloorSum χ (a j) x)) ρ := by
+  let P (s : ℂ) : ℂ := ∑ j ∈ S, c j * (a j : ℂ) ^ s
+  have hP : AnalyticAt ℂ P ρ := by
+    apply S.analyticAt_fun_sum
+    intro j hj
+    exact ((differentiable_id.const_cpow (.inl (Complex.ofReal_ne_zero.mpr (hpos j hj).ne'))).const_mul
+      (c j)).analyticAt ρ
+  have he : mellin (fun x : ℝ ↦ ∑ j ∈ S, c j * dirichletFloorSum χ (a j) x) =ᶠ[𝓝 ρ]
+      (fun s ↦ χ.LFunction s * (s⁻¹ * P s)) := by
+    have hopen : IsOpen {s : ℂ | (0 : ℝ) < s.re} :=
+      isOpen_lt continuous_const Complex.continuous_re
+    filter_upwards [hopen.mem_nhds hρ] with s hs
+    exact (dirichletFloorGrid_hasMellin χ hχ S a c hpos hs).2.trans (by
+      dsimp [P]
+      ring)
+  have hρ₀ : ρ ≠ 0 := fun e ↦ by simp [e] at hρ
+  have hL : AnalyticAt ℂ χ.LFunction ρ :=
+    (DirichletCharacter.differentiable_LFunction hχ).analyticAt ρ
+  have hunit : AnalyticAt ℂ (fun s : ℂ ↦ s⁻¹ * P s) ρ := (analyticAt_id.inv hρ₀).fun_mul hP
+  rw [analyticOrderAt_congr he, analyticOrderAt_fun_mul hL hunit]
+  exact le_self_add
+
+private theorem dirichletZero_abel_bound {q : ℕ} [NeZero q] (χ : DirichletCharacter ℂ q) (hχ : χ ≠ 1) {B : ℝ}
+    (hB : ∀ n : ℕ, ‖∑ j ∈ Finset.Icc 1 n, χ (j : ZMod q)‖ ≤ B)
+    {s : ℂ} (hs : 0 < s.re) : ‖χ.LFunction s / s‖ ≤ B / s.re := by
+  let P (n : ℕ) := ∑ j ∈ Finset.Icc 1 n, χ (j : ZMod q)
+  have hm := (dirichletZero_abel_mellin χ hχ hB hs).2
+  rw [← hm, dirichletZero_mellin_summatory_eq_integral]
   have hi := integrableOn_Ioi_rpow_of_lt (by linarith : -(s.re + 1) < -1) zero_lt_one
   calc
     _ ≤ ∫ x in Ioi (1 : ℝ), ‖P ⌊x⌋₊ * (x : ℂ) ^ (-(s + 1))‖ := norm_integral_le_integral_norm _
