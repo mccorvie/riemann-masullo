@@ -1,7 +1,10 @@
 module
 
 import Mathlib.Algebra.Star.Unitary
+import Mathlib.Analysis.Analytic.ChangeOrigin
 import Mathlib.Analysis.Analytic.Constructions
+import Mathlib.Analysis.Analytic.OfScalars
+import Mathlib.Analysis.Analytic.Uniqueness
 import Mathlib.Analysis.Asymptotics.Lemmas
 import Mathlib.Analysis.Calculus.BumpFunction.Normed
 import Mathlib.Analysis.Calculus.ContDiff.Convolution
@@ -41739,6 +41742,815 @@ theorem hasSum_poissonClock_lSeries (f : ℕ → ℂ) (s : ℂ) (lam : ℝ) (hla
     hR hz hmajor
   rw [LSeries]
   simpa only [term_mul_clockExp] using hgen
+
+/-! ### A cofinal criterion for exterior-zero cancellation -/
+
+open scoped NNReal ENNReal Topology
+open FormalMultilinearSeries Filter Set
+
+private theorem summable_of_summable_changeOrigin_of_nonneg
+    (a : ℕ → ℝ) (ha : ∀ n, 0 ≤ a n) {x y : ℝ} (hx : 0 ≤ x) (hy : 0 ≤ y)
+    (p : FormalMultilinearSeries ℂ ℂ ℂ)
+    (hp : p = ofScalars ℂ (fun n ↦ (a n : ℂ)))
+    (hxr : ‖(x : ℂ)‖ₑ < p.radius)
+    (h : Summable fun k ↦ p.changeOrigin (x : ℂ) k (fun _ ↦ (y : ℂ))) :
+    Summable fun n ↦ a n * (x + y) ^ n := by
+  let f : (Σ k l : ℕ, {s : Finset (Fin (k + l)) // s.card = l}) → ℂ := fun s ↦
+    p.changeOriginSeriesTerm s.1 s.2.1 s.2.2 s.2.2.2 (fun _ ↦ (x : ℂ)) fun _ ↦ (y : ℂ)
+  have hf_nonneg (s) : 0 ≤ (f s).re := by
+    rcases s with ⟨k, l, s, hs⟩
+    dsimp only [f]
+    rw [changeOriginSeriesTerm_apply, hp]
+    simp only [FormalMultilinearSeries.ofScalars, _root_.smul_apply,
+      ContinuousMultilinearMap.mkPiAlgebraFin_apply, List.prod_ofFn, smul_eq_mul]
+    have hprod : (∏ i, s.piecewise (fun _ ↦ (x : ℂ)) (fun _ ↦ (y : ℂ)) i) =
+        ((∏ i, s.piecewise (fun _ ↦ x) (fun _ ↦ y) i : ℝ) : ℂ) := by
+      rw [Complex.ofReal_prod]
+      congr 1
+      ext i
+      by_cases hi : i ∈ s <;> simp [Finset.piecewise, hi]
+    rw [hprod, ← Complex.ofReal_mul, Complex.ofReal_re]
+    refine mul_nonneg (ha _) (Finset.prod_nonneg fun i _ ↦ ?_)
+    by_cases hi : i ∈ s <;> simp [Finset.piecewise, hi, hx, hy]
+  have hrow (k : ℕ) : HasSum (fun s ↦ f ⟨k, s⟩)
+      (p.changeOrigin (x : ℂ) k (fun _ ↦ (y : ℂ))) := by
+    dsimp only [f]
+    refine ContinuousMultilinearMap.hasSum_eval ?_ _
+    have hs := (p.hasFPowerSeriesOnBall_changeOrigin k hxr.pos).hasSum
+      (mem_eball_zero_iff.2 hxr)
+    rw [zero_add] at hs
+    refine HasSum.sigma_of_hasSum hs (fun l ↦ ?_) ?_
+    · simp only [changeOriginSeries, sum_apply]
+      apply hasSum_fintype
+    · refine .of_nnNorm_bounded
+        (p.changeOriginSeries_summable_aux₂ hxr k) (fun s ↦ ?_)
+      change ‖p.changeOriginSeriesTerm k s.1 s.2.1 s.2.2 (fun _ ↦ (x : ℂ))‖₊ ≤ _
+      refine (ContinuousMultilinearMap.le_opNNNorm _ _).trans_eq ?_
+      simp
+  have hrow_re (k : ℕ) : HasSum (fun s ↦ (f ⟨k, s⟩).re)
+      (p.changeOrigin (x : ℂ) k (fun _ ↦ (y : ℂ))).re :=
+    Complex.reCLM.hasSum (hrow k)
+  have hs : Summable (fun s ↦ (f s).re) :=
+    (summable_sigma_of_nonneg hf_nonneg).2
+      ⟨fun k ↦ (hrow_re k).summable, by
+        simpa only [(hrow_re _).tsum_eq, Complex.reCLM_apply] using Complex.reCLM.summable h⟩
+  have hs' := changeOriginIndexEquiv.symm.summable_iff.2 hs
+  suffices Summable (fun n ↦ ∑' (s : Finset (Fin n)),
+      (f (changeOriginIndexEquiv.symm ⟨n, s⟩)).re) by
+    convert this using 1
+    ext n
+    rw [tsum_fintype]
+    change a n * (x + y) ^ n = ∑ s : Finset (Fin n), (f (changeOriginIndexEquiv.symm ⟨n, s⟩)).re
+    rw [← Complex.ofReal_re (a n * (x + y)^n), Complex.ofReal_mul, Complex.ofReal_pow,
+      Complex.ofReal_add, ← smul_eq_mul,
+      ← ofScalars_apply_eq (c := fun n ↦ (a n : ℂ)) ((x : ℂ) + (y : ℂ)) n,
+      ← hp, ← Pi.add_def,
+      (p n).map_add_univ (fun _ ↦ (x : ℂ)) (fun _ ↦ (y : ℂ))]
+    change Complex.reCLM (∑ s : Finset (Fin n), _) = _
+    rw [map_sum]
+    exact Finset.sum_congr rfl fun s _ ↦ by
+      rw [← p.changeOriginSeriesTerm_changeOriginIndexEquiv_symm n s]
+      rfl
+  exact hs'.sigma' (fun n ↦ (hasSum_fintype _).summable)
+
+/-- The positive real endpoint of the convergence disk of a nonnegative power
+series is a singularity if its radius is finite and positive. -/
+private theorem not_analytic_extension_of_nonnegative_powerSeries
+    (a : ℕ → ℝ) (ha : ∀ n, 0 ≤ a n) {R : ℝ} (hR : 0 < R)
+    (p : FormalMultilinearSeries ℂ ℂ ℂ)
+    (hp : p = ofScalars ℂ (fun n ↦ (a n : ℂ)))
+    (hradius : p.radius = ENNReal.ofReal R)
+    {g : ℂ → ℂ} (hg : AnalyticAt ℂ g (R : ℂ))
+    (heq : ∀ᶠ z in 𝓝 (R : ℂ), ‖z‖ < R → g z = p.sum z) : False := by
+  obtain ⟨q, r, hgr⟩ := hg
+  obtain ⟨T, _, hTpos, hTlt⟩ := ENNReal.lt_iff_exists_real_btwn.mp hgr.r_pos
+  have hT : 0 < T := ENNReal.ofReal_pos.mp hTpos
+  have hgT := hgr.mono hTpos hTlt.le
+  obtain ⟨t, ht, hsub⟩ := Metric.mem_nhds_iff.mp heq
+  let d : ℝ := min R (min T t) / 4
+  have hd : 0 < d := div_pos (lt_min hR (lt_min hT ht)) (by norm_num)
+  have hdR : d < R := by
+    dsimp [d]
+    linarith [min_le_left R (min T t)]
+  have hdT : 3 * d < T := by
+    dsimp [d]
+    linarith [(min_le_right R (min T t)).trans (min_le_left T t)]
+  have hdt : d < t := by
+    dsimp [d]
+    linarith [(min_le_right R (min T t)).trans (min_le_right T t)]
+  let b : ℝ := R - d
+  have hb : 0 < b := sub_pos.mpr hdR
+  have hbR : b < R := sub_lt_self R hd
+  have hdnorm : ‖-(d : ℂ)‖ₑ = ENNReal.ofReal d := by
+    rw [← ofReal_norm, norm_neg, Complex.norm_real, Real.norm_of_nonneg hd.le]
+  have hbnorm : ‖(b : ℂ)‖ₑ = ENNReal.ofReal b := by
+    rw [← ofReal_norm, Complex.norm_real, Real.norm_of_nonneg hb.le]
+  have hbp : ‖(b : ℂ)‖ₑ < p.radius := by
+    rw [hbnorm, hradius]
+    exact ENNReal.ofReal_lt_ofReal_iff_of_nonneg hb.le |>.mpr hbR
+  have hdT' : ‖-(d : ℂ)‖ₑ < ENNReal.ofReal T := by
+    rw [hdnorm]
+    exact ENNReal.ofReal_lt_ofReal_iff_of_nonneg hd.le |>.mpr (by linarith)
+  have hgshift := hgT.changeOrigin (y := -(d : ℂ)) hdT'
+  have hgshift' : HasFPowerSeriesOnBall g (q.changeOrigin (-(d : ℂ)))
+      (b : ℂ) (ENNReal.ofReal (T - d)) := by
+    have hdnorm' : (‖-(d : ℂ)‖₊ : ℝ≥0∞) = ENNReal.ofReal d := hdnorm
+    rw [hdnorm', ← ENNReal.ofReal_sub T hd.le, ← sub_eq_add_neg, ← Complex.ofReal_sub]
+      at hgshift
+    exact hgshift
+  have hbel : (b : ℂ) ∈ Metric.ball (R : ℂ) t := by
+    rw [Metric.mem_ball, dist_eq_norm, ← Complex.ofReal_sub, Complex.norm_real]
+    simpa [b, abs_of_pos hd] using hdt
+  have hinside : ∀ᶠ z : ℂ in 𝓝 (b : ℂ), ‖z‖ < R := by
+    exact (isOpen_lt continuous_norm continuous_const).mem_nhds (by
+      simpa [Complex.norm_real, Real.norm_of_nonneg hb.le] using hbR)
+  have heqInside : g =ᶠ[𝓝 (b : ℂ)] p.sum := by
+    filter_upwards [Metric.isOpen_ball.mem_nhds hbel, hinside] with z hz hz'
+    exact hsub hz hz'
+  have hpshift := (p.hasFPowerSeriesOnBall hbp.pos).changeOrigin (y := (b : ℂ)) hbp
+  rw [zero_add] at hpshift
+  have hcoeff := hgshift'.hasFPowerSeriesAt.eq_formalMultilinearSeries_of_eventually
+    hpshift.hasFPowerSeriesAt heqInside
+  have hxel : ((b + 2 * d : ℝ) : ℂ) ∈ Metric.eball (b : ℂ) (ENNReal.ofReal (T - d)) := by
+    rw [Metric.eball_ofReal, Metric.mem_ball, dist_eq_norm, ← Complex.ofReal_sub,
+      Complex.norm_real, Real.norm_eq_abs, add_sub_cancel_left, abs_of_nonneg (by positivity)]
+    linarith
+  have hsum := (hgshift'.hasSum_sub hxel).summable
+  rw [hcoeff, ← Complex.ofReal_sub, add_sub_cancel_left] at hsum
+  have hs := summable_of_summable_changeOrigin_of_nonneg a ha hb.le
+    (show 0 ≤ 2 * d by positivity) p hp hbp hsum
+  have hs' : Summable (fun n ↦ ‖p n‖ * ‖((b + 2 * d : ℝ) : ℂ)‖ ^ n) := by
+    simpa only [hp, ofScalars_norm, Complex.norm_real, Real.norm_of_nonneg (ha _),
+      Real.norm_of_nonneg (show 0 ≤ b + 2 * d by positivity)] using hs
+  refine p.not_summable_norm_of_radius_lt_nnNorm (x := ((b + 2 * d : ℝ) : ℂ)) ?_ hs'
+  change p.radius < ‖((b + 2 * d : ℝ) : ℂ)‖ₑ
+  rw [hradius, ← ofReal_norm,
+    Complex.norm_real, Real.norm_of_nonneg (by positivity)]
+  have hRb : R < b + 2 * d := by
+    dsimp only [b]
+    linarith
+  exact ENNReal.ofReal_lt_ofReal_iff_of_nonneg hR.le |>.mpr hRb
+
+/-- A meromorphic function that agrees near zero with a convergent Taylor
+series has the same germs as that series throughout the disk of convergence. -/
+private theorem meromorphicOrderAt_sub_sum_eq_top
+    {F : ℂ → ℂ} {p : FormalMultilinearSeries ℂ ℂ ℂ} {R : ℝ}
+    (hR : 0 < R) (hpr : ENNReal.ofReal R ≤ p.radius)
+    (hF : MeromorphicOn F (Metric.ball 0 R))
+    (hagree : F =ᶠ[𝓝 0] p.sum) {z : ℂ} (hz : z ∈ Metric.ball 0 R) :
+    meromorphicOrderAt (F - p.sum) z = ⊤ := by
+  have hp : MeromorphicOn p.sum (Metric.ball 0 R) :=
+    fun z hz ↦ p.analyticOnNhd.meromorphicOn z
+      (Metric.eball_subset_eball hpr (by simpa [Metric.eball_ofReal] using hz))
+  exact (hF.sub hp).meromorphicOrderAt_eq_top_of_isPreconnected
+    ((convex_ball (0 : ℂ) R).isPreconnected)
+    (Metric.mem_ball_self hR) hz
+    (meromorphicOrderAt_eq_top_iff.mpr
+      ((eventuallyEq_iff_sub.mp hagree).filter_mono nhdsWithin_le_nhds))
+
+private theorem eq_sum_of_analytic_of_meromorphicOrderAt_sub_eq_top
+    {F : ℂ → ℂ} {p : FormalMultilinearSeries ℂ ℂ ℂ} {z : ℂ}
+    (hF : AnalyticAt ℂ F z) (hp : z ∈ Metric.eball 0 p.radius)
+    (h : meromorphicOrderAt (F - p.sum) z = ⊤) :
+    F z = p.sum z :=
+  ((hF.continuousAt.eventuallyEq_nhds_iff_eventuallyEq_nhdsNE
+    ((p.analyticOnNhd z hp).continuousAt)).mp (by
+    filter_upwards [meromorphicOrderAt_eq_top_iff.mp h] with w hw
+    exact sub_eq_zero.mp hw)).eq_of_nhds
+
+/-- A nonnegative Taylor series of a meromorphic function converges on the
+open unit disk if every positive real singularity below one diverges to
+negative infinity on approach from the left. -/
+theorem one_le_radius_nonnegative_powerSeries_of_meromorphic
+    (a : ℕ → ℝ) (ha : ∀ n, 0 ≤ a n)
+    (p : FormalMultilinearSeries ℂ ℂ ℂ)
+    (hp : p = ofScalars ℂ (fun n ↦ (a n : ℂ)))
+    (hpr : 0 < p.radius)
+    {F : ℂ → ℂ} (hF : MeromorphicOn F (Metric.ball 0 1))
+    (hagree : F =ᶠ[𝓝 0] p.sum)
+    (hreal : ∀ r ∈ Ioo (0 : ℝ) 1,
+      (∃ G : ℂ → ℂ, AnalyticAt ℂ G (r : ℂ) ∧ F =ᶠ[𝓝[≠] (r : ℂ)] G) ∨
+      Tendsto (fun t : ℝ ↦ (F (t : ℂ)).re) (𝓝[<] r) atBot) :
+    1 ≤ p.radius := by
+  by_contra! h
+  have hfin : p.radius ≠ ⊤ := ne_of_lt (h.trans ENNReal.one_lt_top)
+  let R := p.radius.toReal
+  have hR : 0 < R := ENNReal.toReal_pos hpr.ne' hfin
+  have hradius : p.radius = ENNReal.ofReal R := (ENNReal.ofReal_toReal hfin).symm
+  have hR1 : R < 1 := by
+    simpa [R] using ENNReal.toReal_lt_toReal hfin ENNReal.one_ne_top |>.mpr h
+  have hRR : (R : ℂ) ∈ Metric.ball (0 : ℂ) 1 := by
+    simpa [Metric.mem_ball, dist_zero_right, Complex.norm_real, Real.norm_of_nonneg hR.le]
+      using hR1
+  have hFR := hF _ hRR
+  have hm : ∀ z ∈ Metric.ball (0 : ℂ) R,
+      meromorphicOrderAt (F - p.sum) z = ⊤ := fun z hz ↦
+    meromorphicOrderAt_sub_sum_eq_top hR hradius.ge
+      (fun w hw ↦ hF w (Metric.ball_subset_ball hR1.le hw)) hagree hz
+  have heq : ∀ᶠ z in 𝓝 (R : ℂ), ‖z‖ < R → F z = p.sum z := by
+    have hnear := hFR.eventually_analyticAt
+    rw [eventually_nhdsWithin_iff] at hnear
+    filter_upwards [hnear] with z hz hn
+    have hball : z ∈ Metric.ball (0 : ℂ) R := by simpa [Metric.mem_ball, dist_zero_right] using hn
+    have hne : z ≠ (R : ℂ) := fun he ↦ by
+      rw [he, Complex.norm_real, Real.norm_of_nonneg hR.le] at hn
+      exact (lt_irrefl R) hn
+    exact eq_sum_of_analytic_of_meromorphicOrderAt_sub_eq_top (hz (by simpa using hne))
+      (by simpa [hradius, Metric.eball_ofReal] using hball) (hm _ hball)
+  rcases hreal R ⟨hR, hR1⟩ with ⟨G, hG, hGe⟩ | hdiv
+  · apply not_analytic_extension_of_nonnegative_powerSeries a ha hR p hp hradius hG
+    change ∀ᶠ z in 𝓝[≠] (R : ℂ), F z = G z at hGe
+    rw [eventually_nhdsWithin_iff] at hGe
+    filter_upwards [heq, hGe] with z hz hzG hin
+    have hne : z ≠ (R : ℂ) := fun he ↦ by
+      rw [he, Complex.norm_real, Real.norm_of_nonneg hR.le] at hin
+      exact (lt_irrefl R) hin
+    exact (hzG (by simpa using hne)).symm.trans (hz hin)
+  have hcast : Tendsto (fun t : ℝ ↦ (t : ℂ)) (𝓝[<] R) (𝓝 (R : ℂ)) :=
+    (Complex.continuous_ofReal.continuousAt.tendsto).mono_left nhdsWithin_le_nhds
+  have htpos : Ioi (0 : ℝ) ∈ 𝓝[<] R :=
+    mem_nhdsWithin_of_mem_nhds (isOpen_Ioi.mem_nhds hR)
+  obtain ⟨t, hlt, ht0, hval⟩ : ∃ t : ℝ, t < R ∧ 0 < t ∧ (F (t : ℂ)).re < 0 ∧
+      (‖(t : ℂ)‖ < R → F (t : ℂ) = p.sum (t : ℂ)) :=
+    (show ∀ᶠ t : ℝ in 𝓝[<] R, t < R ∧ 0 < t ∧ (F (t : ℂ)).re < 0 ∧
+      (‖(t : ℂ)‖ < R → F (t : ℂ) = p.sum (t : ℂ)) by
+        filter_upwards [self_mem_nhdsWithin, htpos, hdiv.eventually_lt_atBot 0, hcast.eventually heq]
+        with t ht ht0 hneg hat using ⟨ht, ht0, hneg, hat⟩).exists
+  have htR : ‖(t : ℂ)‖ < R := by
+    simpa [Complex.norm_real, Real.norm_of_nonneg ht0.le] using hlt
+  have hsum : 0 ≤ (p.sum (t : ℂ)).re := by
+    rw [hp, ← ofScalarsSum, ofScalars_sum_eq]
+    simp only [smul_eq_mul, ← Complex.ofReal_pow, ← Complex.ofReal_mul, ← Complex.ofReal_tsum,
+      Complex.ofReal_re]
+    exact tsum_nonneg fun n ↦ mul_nonneg (ha n) (pow_nonneg ht0.le _)
+  rw [← hval.2 htR] at hsum
+  exact hval.1.not_ge hsum
+
+private theorem tendsto_re_atBot_of_negative_principalPart
+    {F G : ℂ → ℂ} {R : ℝ} {c : ℂ} (hc : c.re < 0)
+    (hG : ContinuousAt G (R : ℂ))
+    (he : F =ᶠ[𝓝[≠] (R : ℂ)] fun w ↦ c / ((R : ℂ) - w) + G w) :
+    Tendsto (fun t : ℝ ↦ (F (t : ℂ)).re) (𝓝[<] R) atBot := by
+  have ht : Tendsto (fun t : ℝ ↦ R - t) (𝓝[<] R) (𝓝[>] 0) := by
+    refine tendsto_nhdsWithin_of_tendsto_nhds_of_eventually_within _ ?_ ?_
+    · have h : ContinuousAt (fun t : ℝ ↦ R - t) R := by fun_prop
+      simpa using h.tendsto.mono_left nhdsWithin_le_nhds
+    · filter_upwards [self_mem_nhdsWithin] with t ht
+      exact sub_pos.mpr ht
+  have hi := (tendsto_inv_nhdsGT_zero.comp ht).const_mul_atTop_of_neg hc
+  have hh : ContinuousAt (fun t : ℝ ↦ (G (t : ℂ)).re) R :=
+    Complex.continuous_re.continuousAt.comp (hG.comp Complex.continuous_ofReal.continuousAt)
+  have hcast : Tendsto (fun t : ℝ ↦ (t : ℂ)) (𝓝[<] R) (𝓝[≠] (R : ℂ)) := by
+    refine tendsto_nhdsWithin_of_tendsto_nhds_of_eventually_within _
+      (Complex.continuous_ofReal.continuousAt.tendsto.mono_left nhdsWithin_le_nhds) ?_
+    filter_upwards [self_mem_nhdsWithin] with t ht
+    exact fun h ↦ (show t < R from ht).ne (Complex.ofReal_injective h)
+  refine (hi.atBot_add (hh.tendsto.mono_left nhdsWithin_le_nhds)).congr' ?_
+  filter_upwards [hcast.eventually he] with t h
+  change F (t : ℂ) = c / ((R : ℂ) - (t : ℂ)) + G (t : ℂ) at h
+  rw [h]
+  simp only [Function.comp_apply, ← Complex.ofReal_sub, Complex.add_re, Complex.div_ofReal_re]
+  rw [div_eq_mul_inv]
+
+private theorem logDeriv_eventuallyEq_principalPart_of_order_ne_top
+    {H : ℂ → ℂ} {z : ℂ} (hH : MeromorphicAt H z)
+    (hfin : meromorphicOrderAt H z ≠ ⊤) :
+    ∃ G : ℂ → ℂ, AnalyticAt ℂ G z ∧
+      logDeriv H =ᶠ[𝓝[≠] z] fun w ↦
+        ((meromorphicOrderAt H z).untop₀ : ℂ) / (w - z) + G w := by
+  obtain ⟨G, hG, hn, he⟩ := (meromorphicOrderAt_ne_top_iff hH).mp hfin
+  let m := (meromorphicOrderAt H z).untop₀
+  refine ⟨logDeriv G, hG.deriv.div hG hn, ?_⟩
+  filter_upwards [logDeriv_congr_nhdsNE he,
+    (hG.continuousAt.eventually_ne hn).filter_mono nhdsWithin_le_nhds,
+    hG.eventually_analyticAt.filter_mono nhdsWithin_le_nhds, self_mem_nhdsWithin]
+    with w hw hwG hGw hwz
+  have hd := sub_ne_zero.mpr hwz
+  have hpow := logDeriv_comp (f := fun w : ℂ ↦ w ^ m) (g := fun w : ℂ ↦ w - z) (x := w)
+    (differentiableAt_zpow.mpr (Or.inl hd)) (differentiableAt_id.sub_const z)
+  simp only [Function.comp_def, logDeriv_zpow, deriv_sub_const, deriv_id'', mul_one] at hpow
+  simp only [smul_eq_mul] at hw
+  rw [hw, ← hpow]
+  exact logDeriv_fun_mul w (zpow_ne_zero m hd) hwG
+    ((differentiableAt_id.sub_const z).zpow (Or.inl hd)) hGw.differentiableAt
+
+
+/-- A bounded lower tail for the real Taylor coefficients of a positive
+multiple of a logarithmic derivative rules out nonzero meromorphic orders in
+the open unit disk, provided those orders are finite and nonnegative. -/
+theorem meromorphicOrderAt_eq_zero_of_logDeriv_bddBelow
+    {H : ℂ → ℂ} (hH : MeromorphicOn H (Metric.ball 0 1))
+    (horders : ∀ z ∈ Metric.ball (0 : ℂ) 1,
+      0 ≤ meromorphicOrderAt H z ∧ meromorphicOrderAt H z ≠ ⊤)
+    (a : ℕ → ℝ) {κ : ℝ} (hκ : 0 < κ)
+    (hsmall : ∃ R : ℝ, 0 < R ∧ ∀ z ∈ Metric.ball (0 : ℂ) R,
+      HasSum (fun n ↦ (a n : ℂ) * z ^ n) ((κ : ℂ) * logDeriv H z))
+    (hbelow : BddBelow (Set.range a)) :
+    ∀ z ∈ Metric.ball (0 : ℂ) 1, meromorphicOrderAt H z = 0 := by
+  obtain ⟨m, hm⟩ := hbelow
+  let M : ℝ := -m
+  have hb (n : ℕ) : 0 ≤ a n + M :=
+    sub_nonneg.mpr (hm (Set.mem_range_self n))
+  let D : ℂ → ℂ := fun z ↦ (κ : ℂ) * logDeriv H z
+  let G : ℂ → ℂ := fun z ↦ (M : ℂ) * (1 - z)⁻¹
+  let P : ℂ → ℂ := D + G
+  let p := ofScalars ℂ (fun n ↦ ((a n + M : ℝ) : ℂ))
+  have hG (z : ℂ) (hz : ‖z‖ < 1) : AnalyticAt ℂ G z := by
+    have hne : 1 - z ≠ 0 := fun h ↦ by
+      rw [← sub_eq_zero.mp h, norm_one] at hz
+      exact (lt_irrefl _) hz
+    exact analyticAt_const.mul ((by fun_prop : AnalyticAt ℂ (fun z ↦ 1 - z) z).inv hne)
+  have hPm : MeromorphicOn P (Metric.ball 0 1) := fun z hz ↦
+    (MeromorphicAt.mul (analyticAt_const.meromorphicAt) ((hH z hz).logDeriv)).add
+      ((hG z (by simpa [Metric.mem_ball, dist_zero_right] using hz)).meromorphicAt)
+  obtain ⟨R, hR, hsum⟩ := hsmall
+  have hshift (z : ℂ) (hz : ‖z‖ < min R 1) : HasSum (fun n ↦ p n (fun _ ↦ z)) (P z) := by
+    have hz' := hsum z (by
+      simpa [Metric.mem_ball, dist_zero_right] using hz.trans_le (min_le_left R 1))
+    have hgeom := (hasSum_geometric_of_norm_lt_one (hz.trans_le (min_le_right R 1))).mul_left (M : ℂ)
+    simpa only [p, ofScalars_apply_eq, smul_eq_mul, Complex.ofReal_add, add_mul, P, Pi.add_apply]
+      using hz'.add hgeom
+  have hp0 : 0 < p.radius := by
+    let s : ℝ := min R 1 / 2
+    have hs : 0 < s := half_pos (lt_min hR zero_lt_one)
+    have hs' : ‖(s : ℂ)‖ < min R 1 := by
+      rw [Complex.norm_real, Real.norm_of_nonneg hs.le]
+      exact half_lt_self (lt_min hR zero_lt_one)
+    have h := Complex.reCLM.summable (hshift (s : ℂ) hs').summable
+    have h' : Summable (fun n ↦ ‖p n‖ * s ^ n) := by
+      simpa only [p, ofScalars_apply_eq, smul_eq_mul, ← Complex.ofReal_pow,
+        ← Complex.ofReal_mul, Complex.reCLM_apply, Complex.ofReal_re,
+        ofScalars_norm, Complex.norm_real, Real.norm_of_nonneg (hb _)] using h
+    exact (ENNReal.coe_pos.mpr (show (0 : ℝ≥0) < ⟨s, hs.le⟩ from hs)).trans_le
+      (p.le_radius_of_summable_norm (r := ⟨s, hs.le⟩) h')
+  have hlocal : P =ᶠ[𝓝 0] p.sum := by
+    filter_upwards [Metric.ball_mem_nhds (0 : ℂ) (lt_min hR zero_lt_one)] with z hz
+    exact (hshift z (by simpa [Metric.mem_ball, dist_zero_right] using hz)).tsum_eq.symm
+  have hreal (r : ℝ) (hr : r ∈ Ioo (0 : ℝ) 1) :
+      (∃ J : ℂ → ℂ, AnalyticAt ℂ J (r : ℂ) ∧ P =ᶠ[𝓝[≠] (r : ℂ)] J) ∨
+      Tendsto (fun t : ℝ ↦ (P (t : ℂ)).re) (𝓝[<] r) atBot := by
+    have hrn : ‖(r : ℂ)‖ < 1 := by simpa [Complex.norm_real, Real.norm_of_nonneg hr.1.le] using hr.2
+    have hrb : (r : ℂ) ∈ Metric.ball (0 : ℂ) 1 := by simpa [Metric.mem_ball, dist_zero_right] using hrn
+    obtain ⟨J, hJ, he⟩ := logDeriv_eventuallyEq_principalPart_of_order_ne_top
+      (hH (r : ℂ) hrb) (horders (r : ℂ) hrb).2
+    let n : ℤ := (meromorphicOrderAt H (r : ℂ)).untop₀
+    let c : ℂ := -((κ : ℂ) * (n : ℂ))
+    let K : ℂ → ℂ := fun w ↦ (κ : ℂ) * J w + G w
+    have hK : AnalyticAt ℂ K (r : ℂ) :=
+      (analyticAt_const.mul hJ).add (hG _ hrn)
+    have heK : P =ᶠ[𝓝[≠] (r : ℂ)] fun w ↦ c / ((r : ℂ) - w) + K w := by
+      filter_upwards [he] with w hw
+      change (κ : ℂ) * logDeriv H w + G w = _
+      rw [hw]
+      dsimp [c, n, K]
+      rw [← neg_sub w (r : ℂ), div_neg]
+      ring
+    have hn : 0 ≤ n := WithTop.untop₀_nonneg.mpr (horders (r : ℂ) hrb).1
+    rcases hn.eq_or_lt with h0 | hpos
+    · refine Or.inl ⟨K, hK, ?_⟩
+      have hc : c = 0 := by simp [c, ← h0]
+      simpa only [hc, zero_div, zero_add] using heK
+    · have hp' : 0 < (n : ℝ) := by exact_mod_cast hpos
+      have hc : c.re < 0 := by
+        simpa [c, Complex.mul_re] using neg_lt_zero.mpr (mul_pos hκ hp')
+      exact Or.inr (tendsto_re_atBot_of_negative_principalPart hc hK.continuousAt heK)
+  have hp1 := one_le_radius_nonnegative_powerSeries_of_meromorphic (fun n ↦ a n + M)
+    hb p rfl hp0 hPm hlocal hreal
+  intro z hz
+  have hzn : ‖z‖ < 1 := by simpa [Metric.mem_ball, dist_zero_right] using hz
+  have hzp : z ∈ Metric.eball (0 : ℂ) p.radius := Metric.eball_subset_eball hp1
+    (by simpa [← ENNReal.ofReal_one, Metric.eball_ofReal] using hz)
+  have ho := meromorphicOrderAt_sub_sum_eq_top zero_lt_one
+    (show ENNReal.ofReal 1 ≤ p.radius by simpa using hp1) hPm hlocal hz
+  have he : D =ᶠ[𝓝[≠] z] p.sum - G := by
+    filter_upwards [meromorphicOrderAt_eq_top_iff.mp ho] with w hw
+    change D w + G w - p.sum w = 0 at hw
+    change D w = p.sum w - G w
+    linear_combination hw
+  have hord : 0 ≤ meromorphicOrderAt D z :=
+    meromorphicOrderAt_congr he ▸ ((p.analyticOnNhd z hzp).sub (hG z hzn)).meromorphicOrderAt_nonneg
+  have hcn : (κ : ℂ) ≠ 0 := by exact_mod_cast hκ.ne'
+  change 0 ≤ meromorphicOrderAt ((fun _ : ℂ ↦ (κ : ℂ)) * logDeriv H) z at hord
+  rw [meromorphicOrderAt_mul_of_ne_zero analyticAt_const hcn] at hord
+  by_contra! hn
+  rw [meromorphicOrderAt_logDeriv_eq_neg_one hn (horders z hz).2] at hord
+  exact (WithTop.coe_lt_coe.mpr (show (-1 : ℤ) < 0 by decide)).not_ge hord
+
+open Filter Function NumberField Set
+open scoped ComplexConjugate Topology
+
+variable {F : Type*} [Field F] [NumberField F]
+
+/-- The ideal von Mangoldt term at the center of the affine Hecke clock. -/
+def heckePoissonClockSeed (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F))
+    (s : ℂ) (I : NonzeroHeckeIdeal F) : ℂ :=
+  heckeIdealVonMangoldt (ideleClassNormTwist χ 0) I.val / (I.val.absNorm : ℂ) ^ s
+
+private theorem heckePoissonClockSeed_mul_exp
+    (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F)) (s z : ℂ) (lam : ℝ)
+    (I : NonzeroHeckeIdeal F) :
+    heckePoissonClockSeed χ s I * Complex.exp
+        (((lam * Real.log I.val.absNorm : ℝ) : ℂ) * (z - 1)) =
+      heckePoissonClockSeed χ (s + (lam : ℂ) * (1 - z)) I := by
+  have hn : I.val.absNorm ≠ 0 := Ideal.absNorm_eq_zero_iff.not.mpr I.property
+  have hnc : (I.val.absNorm : ℂ) ≠ 0 := by exact_mod_cast hn
+  rw [Complex.ofReal_mul, Complex.natCast_log]
+  simp only [heckePoissonClockSeed, Complex.cpow_def_of_ne_zero hnc, div_eq_mul_inv,
+    ← Complex.exp_neg]
+  rw [mul_assoc, ← Complex.exp_add]
+  congr 2
+  ring
+
+/-- The ideal-indexed Poisson clock generates the negative logarithmic derivative of
+the finite Hecke L-function on every disk lying strictly to the right of one. -/
+theorem hasSum_heckePoissonClock_logDeriv
+    (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F)) (s : ℂ) (lam : ℝ)
+    (hlam : 0 ≤ lam) {R : ℝ} (hR : 0 < R) {z : ℂ} (hz : ‖z‖ ≤ R)
+    (hx : 1 < (s + (lam : ℂ) * (1 - (R : ℂ))).re) :
+    let L := (finiteHeckeL_exists_continuation χ).choose
+    HasSum (fun k ↦ poissonClockCoefficient (heckePoissonClockSeed χ s)
+      (fun I ↦ lam * Real.log I.val.absNorm) k * z ^ k)
+      (-logDeriv L (s + (lam : ℂ) * (1 - z))) := by
+  intro L
+  have hL := (finiteHeckeL_exists_continuation χ).choose_spec
+  have hright (w : ℂ) (hw : 1 < w.re) :
+      HasSum (heckePoissonClockSeed χ w) (-logDeriv L w) := by
+    change HasSum (fun I : {I : Ideal (𝓞 F) // I ≠ ⊥} ↦
+      heckeIdealVonMangoldt (ideleClassNormTwist χ 0) I.val / (I.val.absNorm : ℂ) ^ w)
+      (-logDeriv L w)
+    simpa only [neg_div, neg_neg] using
+      (finiteHeckeL_logDeriv_hasSum_ideals χ L hL.1 hL.2 ⟨w, hw⟩).2.2.neg
+  have hmajor : Summable fun I : NonzeroHeckeIdeal F ↦ ‖heckePoissonClockSeed χ s I‖ *
+      Real.exp ((lam * Real.log I.val.absNorm) * (R - 1)) := by
+    convert (hright (s + (lam : ℂ) * (1 - (R : ℂ))) hx).summable.norm using 1
+    ext I
+    have hsub : (R : ℂ) - 1 = ((R - 1 : ℝ) : ℂ) := by push_cast; rfl
+    rw [← heckePoissonClockSeed_mul_exp χ s (R : ℂ) lam I, norm_mul, Complex.norm_exp,
+      hsub, ← Complex.ofReal_mul, Complex.ofReal_re]
+  have hzw : 1 < (s + (lam : ℂ) * (1 - z)).re := by
+    simp only [Complex.add_re, Complex.mul_re, Complex.ofReal_re, Complex.sub_re,
+      Complex.one_re, Complex.ofReal_im, zero_mul, sub_zero] at hx ⊢
+    have hre := (Complex.re_le_norm z).trans hz
+    linarith [mul_nonneg hlam (sub_nonneg.mpr hre)]
+  have hgen := hasSum_poissonClockCoefficient_mul_pow (heckePoissonClockSeed χ s)
+    (fun I ↦ lam * Real.log I.val.absNorm)
+    (fun I ↦ mul_nonneg hlam (Real.log_natCast_nonneg I.val.absNorm)) hR hz hmajor
+  rw [show (∑' I, heckePoissonClockSeed χ s I *
+      Complex.exp (((lam * Real.log I.val.absNorm : ℝ) : ℂ) * (z - 1))) =
+      -logDeriv L (s + (lam : ℂ) * (1 - z)) by
+    simpa only [heckePoissonClockSeed_mul_exp] using
+      (hright (s + (lam : ℂ) * (1 - z)) hzw).tsum_eq] at hgen
+  exact hgen
+
+set_option quotPrecheck false
+
+local notation "U[" F "]" => PontryaginDual (IdeleClassGroup (𝓞 F) F)
+local notation "finiteL(" χ ")" => (finiteHeckeL_exists_continuation χ).choose
+
+/-- The principal finite Hecke function has a simple pole at one. -/
+noncomputable def heckePoissonPoleMultiplicity (χ : U[F]) : ℕ := by
+  classical
+  exact if χ = 1 then 1 else 0
+
+/-- The real ideal-clock coefficient with the principal pole subtracted. -/
+def centeredHeckePoissonCoefficient (χ : U[F]) (x lam : ℝ) (k : ℕ) : ℝ :=
+  (poissonClockCoefficient (heckePoissonClockSeed χ ((x : ℂ) - (lam : ℂ)))
+    (fun I ↦ lam * Real.log I.val.absNorm) k).re -
+      (heckePoissonPoleMultiplicity χ : ℝ) / (x - 1) * (lam / (x - 1)) ^ k
+
+/-- The reflected product of the finite Hecke function after removing the principal pole
+from both factors. Its logarithmic derivative pairs the conjugate series. -/
+def compensatedHeckeClockProduct (χ : U[F]) (w : ℂ) : ℂ :=
+  (w - 1) ^ (2 * heckePoissonPoleMultiplicity χ) *
+    finiteL(χ) w * conj (finiteL(χ) (conj w))
+
+private theorem hasSum_real_clock_terms {a : ℕ → ℂ} {z u v : ℂ}
+    (h : HasSum (fun n ↦ a n * z ^ n) u)
+    (hr : HasSum (fun n ↦ a n * (conj z) ^ n) v) :
+    HasSum (fun n ↦ ((a n).re : ℂ) * z ^ n) ((u + conj v) / 2) := by
+  have hc : HasSum (fun n ↦ conj (a n) * z ^ n) (conj v) := by
+    simpa only [map_mul, map_pow, Complex.conj_conj] using (Complex.hasSum_conj'.mpr hr)
+  convert (h.add hc).div_const (2 : ℂ) using 1
+  ext n
+  rw [← add_mul, Complex.add_conj]
+  push_cast
+  ring
+
+private theorem hasSum_heckeClockPole (x lam : ℝ) (hlam : 0 ≤ lam) {R : ℝ} {z : ℂ}
+    (hz : ‖z‖ ≤ R) (hx : 1 + lam * R < x) (m : ℕ) :
+    HasSum (fun k ↦ (((m : ℝ) / (x - 1) * (lam / (x - 1)) ^ k : ℝ) : ℂ) * z ^ k)
+      ((m : ℂ) / ((x : ℂ) - (lam : ℂ) * z - 1)) := by
+  let d : ℝ := x - 1
+  have hd : 0 < d := by
+    dsimp [d]
+    linarith [mul_nonneg hlam ((norm_nonneg z).trans hz)]
+  have hdC : (d : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hd.ne'
+  let q : ℂ := ((lam / d : ℝ) : ℂ) * z
+  have hq : ‖q‖ < 1 := by
+    rw [show q = ((lam / d : ℝ) : ℂ) * z from rfl, norm_mul, Complex.norm_real,
+      Real.norm_of_nonneg (div_nonneg hlam hd.le)]
+    rw [div_mul_eq_mul_div, div_lt_one hd]
+    linarith [mul_le_mul_of_nonneg_left hz hlam]
+  have hden : (x : ℂ) - (lam : ℂ) * z - 1 = (d : ℂ) * (1 - q) := by
+    dsimp [d, q]
+    push_cast
+    have hx0 : (x : ℂ) - 1 ≠ 0 := by simpa [d] using hdC
+    field_simp [hx0]
+    ring
+  convert (hasSum_geometric_of_norm_lt_one hq).mul_left ((m : ℂ) / (d : ℂ)) using 1
+  · ext k
+    simp only [q, d, Complex.ofReal_mul, Complex.ofReal_div, Complex.ofReal_pow,
+      Complex.ofReal_natCast, Complex.ofReal_sub, Complex.ofReal_one, mul_pow]
+    ring
+  · rw [hden]
+    simp only [div_eq_mul_inv, mul_inv_rev]
+    ring
+
+private theorem logDeriv_compensatedHeckeClockProduct
+    (χ : U[F]) (w : ℂ) (hw : 1 < w.re) :
+    logDeriv (compensatedHeckeClockProduct χ) w =
+      2 * ((heckePoissonPoleMultiplicity χ : ℕ) : ℂ) / (w - 1) +
+        logDeriv finiteL(χ) w + conj (logDeriv finiteL(χ) (conj w)) := by
+  let L := finiteL(χ)
+  let Lr := conj ∘ L ∘ conj
+  let P := fun u : ℂ ↦ (u - 1) ^ (2 * heckePoissonPoleMultiplicity χ)
+  have hL := (finiteHeckeL_exists_continuation χ).choose_spec
+  obtain ⟨ha, hn, _⟩ := finiteHeckeL_logDeriv_hasSum_ideals χ L hL.1 hL.2 ⟨w, hw⟩
+  obtain ⟨hra, hrn, _⟩ := finiteHeckeL_logDeriv_hasSum_ideals χ L hL.1 hL.2 ⟨conj w, hw⟩
+  have hrderiv : HasDerivAt Lr (conj (deriv L (conj w))) w := by
+    simpa only [Complex.conj_conj] using hra.differentiableAt.hasDerivAt.comp_ringHom conj conj
+  have hrne : Lr w ≠ 0 := (map_ne_zero_iff _ (starRingEnd ℂ).injective).mpr hrn
+  have hsub : w - 1 ≠ 0 := by
+    intro h
+    rw [sub_eq_zero.mp h, Complex.one_re] at hw
+    exact (lt_irrefl _) hw
+  have hPa : DifferentiableAt ℂ P w := by dsimp [P]; fun_prop
+  have hPn : P w ≠ 0 := pow_ne_zero _ hsub
+  have hPL : (P * L) w ≠ 0 := mul_ne_zero hPn hn
+  have hP : logDeriv P w = 2 * ((heckePoissonPoleMultiplicity χ : ℕ) : ℂ) / (w - 1) := by
+    have h := logDeriv_comp (f := fun u : ℂ ↦ u ^ (2 * heckePoissonPoleMultiplicity χ))
+      (g := fun u : ℂ ↦ u - 1) (x := w) (by fun_prop) (by fun_prop)
+    simpa [P, Function.comp_def] using h
+  change logDeriv ((P * L) * Lr) w = _
+  rw [logDeriv_mul w hPL hrne (hPa.mul ha.differentiableAt) hrderiv.differentiableAt,
+    logDeriv_mul w hPn hn hPa ha.differentiableAt, hP]
+  simp only [logDeriv_apply, hrderiv.deriv, map_div₀, Lr, comp_apply, L]
+
+private theorem hasDerivAt_heckeClockChart (x lam : ℝ) (z : ℂ) :
+    HasDerivAt (fun u : ℂ ↦ (x : ℂ) - (lam : ℂ) * u) (-(lam : ℂ)) z := by
+  convert (hasDerivAt_const z (x : ℂ)).sub ((hasDerivAt_id z).const_mul (lam : ℂ)) using 1
+  · rfl
+  · simp
+
+/-- The centered ideal-clock coefficients generate a positive multiple of the logarithmic
+derivative of the compensated Hecke product in the affine chart. -/
+theorem hasSum_centeredHeckePoissonCoefficient
+    (χ : U[F]) (x lam : ℝ) (hlam : 0 < lam) {R : ℝ} (hR : 0 < R) {z : ℂ}
+    (hz : ‖z‖ ≤ R) (hx : 1 + lam * R < x) :
+    HasSum (fun k ↦ (centeredHeckePoissonCoefficient χ x lam k : ℂ) * z ^ k)
+      ((((2 * lam)⁻¹ : ℝ) : ℂ) *
+        logDeriv (fun u : ℂ ↦ compensatedHeckeClockProduct χ ((x : ℂ) - (lam : ℂ) * u)) z) := by
+  let s : ℂ := (x : ℂ) - (lam : ℂ)
+  let φ : ℂ → ℂ := fun u ↦ (x : ℂ) - (lam : ℂ) * u
+  have hφ (u : ℂ) : s + (lam : ℂ) * (1 - u) = φ u := by dsimp [s, φ]; ring
+  have hR' : 1 < (s + (lam : ℂ) * (1 - (R : ℂ))).re := by
+    rw [hφ]
+    simpa [φ, Complex.sub_re, Complex.mul_re] using (show 1 < x - lam * R by linarith)
+  have hz' : 1 < (φ z).re := by
+    simp only [φ, Complex.sub_re, Complex.ofReal_re, Complex.mul_re, Complex.ofReal_im,
+      zero_mul, sub_zero]
+    have hr := (Complex.re_le_norm z).trans hz
+    linarith [mul_le_mul_of_nonneg_left hr hlam.le]
+  have hconj : φ (conj z) = conj (φ z) := by simp [φ, map_sub, map_mul]
+  have h := hasSum_heckePoissonClock_logDeriv χ s lam hlam.le hR hz hR'
+  have hr := hasSum_heckePoissonClock_logDeriv χ s lam hlam.le hR
+    (show ‖conj z‖ ≤ R by simpa using hz) hR'
+  simp only [hφ, hconj] at h hr
+  have hpool := hasSum_real_clock_terms h hr
+  have hp := hasSum_heckeClockPole x lam hlam.le hz hx (heckePoissonPoleMultiplicity χ)
+  have hsum := hpool.sub hp
+  have hcomp : DifferentiableAt ℂ (compensatedHeckeClockProduct χ) (φ z) := by
+    let L := finiteL(χ)
+    have hL := (finiteHeckeL_exists_continuation χ).choose_spec
+    have ha := (finiteHeckeL_logDeriv_hasSum_ideals χ L hL.1 hL.2 ⟨φ z, hz'⟩).1
+    have hr := (finiteHeckeL_logDeriv_hasSum_ideals χ L hL.1 hL.2 ⟨conj (φ z), hz'⟩).1
+    have hr' : DifferentiableAt ℂ (conj ∘ L ∘ conj) (φ z) := by
+      simpa only [Complex.conj_conj] using hr.differentiableAt.comp_ringHom conj conj
+    exact ((show DifferentiableAt ℂ (fun w : ℂ ↦ (w - 1) ^
+      (2 * heckePoissonPoleMultiplicity χ)) (φ z) by fun_prop).mul ha.differentiableAt).mul hr'
+  have hder : HasDerivAt φ (-(lam : ℂ)) z := hasDerivAt_heckeClockChart x lam z
+  change HasSum _ (_ * logDeriv (compensatedHeckeClockProduct χ ∘ φ) z)
+  rw [logDeriv_comp hcomp hder.differentiableAt, hder.deriv,
+    logDeriv_compensatedHeckeClockProduct χ _ hz']
+  convert hsum using 1
+  · ext k
+    simp only [centeredHeckePoissonCoefficient, s, Complex.ofReal_sub, sub_mul]
+  · have hne : (lam : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hlam.ne'
+    have hscale : (((2 * lam)⁻¹ : ℝ) : ℂ) * -(lam : ℂ) = -(2 : ℂ)⁻¹ := by
+      push_cast
+      field_simp
+    rw [← mul_assoc, mul_right_comm _ _ (-(lam : ℂ)), hscale, map_neg]
+    dsimp only [φ]
+    ring
+
+/-- The pole-compensated reflected product is meromorphic. -/
+theorem compensatedHeckeClockProduct_meromorphicAt (χ : U[F]) (w : ℂ) :
+    MeromorphicAt (compensatedHeckeClockProduct χ) w := by
+  let L := finiteL(χ)
+  have hL := (finiteHeckeL_exists_continuation χ).choose_spec.1
+  have hP : AnalyticAt ℂ (fun u : ℂ ↦ (u - 1) ^ (2 * heckePoissonPoleMultiplicity χ)) w := by
+    fun_prop
+  have hLr := (conjugate_germ_order L w (hL (mem_univ (conj w)))).1
+  exact (hP.meromorphicAt.mul (hL (mem_univ w)).meromorphicAt).mul hLr.meromorphicAt
+
+/-- On the positive half-plane the reflected product has finite nonnegative
+order and retains every zero of the normalized finite Hecke function. -/
+theorem compensatedHeckeClockProduct_order_at
+    (τ : ℝ≥0ˣ →ₜ* IdeleClassGroup (𝓞 F) F) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U[F]) (hχ : ∀ t, χ (τ t) = 1) (w : ℂ) (hw : 0 < w.re) :
+    0 ≤ meromorphicOrderAt (compensatedHeckeClockProduct χ) w ∧
+      meromorphicOrderAt (compensatedHeckeClockProduct χ) w ≠ ⊤ ∧
+      meromorphicOrderAt finiteL(χ) w ≤ meromorphicOrderAt (compensatedHeckeClockProduct χ) w := by
+  let L := finiteL(χ)
+  let Lr := conj ∘ L ∘ conj
+  let P : ℂ → ℂ := fun u ↦ (u - 1) ^ (2 * heckePoissonPoleMultiplicity χ)
+  have hL := (finiteHeckeL_exists_continuation χ).choose_spec.1
+  have hP : AnalyticAt ℂ P w := by dsimp [P]; fun_prop
+  have ⟨hLr, hr⟩ := conjugate_germ_order L w (hL (mem_univ (conj w)))
+  have hsum : meromorphicOrderAt (compensatedHeckeClockProduct χ) w =
+      meromorphicOrderAt P w + meromorphicOrderAt L w + meromorphicOrderAt L (conj w) := by
+    change meromorphicOrderAt ((P * L) * Lr) w = _
+    have hm := (hL (mem_univ w)).meromorphicAt
+    rw [meromorphicOrderAt_mul (hP.meromorphicAt.mul hm) hLr.meromorphicAt,
+      meromorphicOrderAt_mul hP.meromorphicAt hm, hr]
+  have hPo : meromorphicOrderAt P w =
+      if w = 1 then ((2 * heckePoissonPoleMultiplicity χ : ℕ) : WithTop ℤ) else 0 := by
+    by_cases h : w = 1
+    · subst w
+      rw [ite_eq_left (show (1 : ℂ) = 1 from rfl)]
+      change meromorphicOrderAt ((fun u : ℂ ↦ u - 1) ^
+        (2 * heckePoissonPoleMultiplicity χ)) (1 : ℂ) = _
+      exact meromorphicOrderAt_pow_id_sub_const
+    · rw [ite_eq_right h]
+      exact hP.meromorphicNFAt.meromorphicOrderAt_eq_zero_iff.mpr
+        (pow_ne_zero _ (sub_ne_zero.mpr h))
+  have hfin : meromorphicOrderAt (compensatedHeckeClockProduct χ) w ≠ ⊤ := by
+    rw [hsum, WithTop.add_ne_top, WithTop.add_ne_top]
+    refine ⟨⟨?_, LogModulusDivisor.finite_order_ne_top χ w⟩,
+      LogModulusDivisor.finite_order_ne_top χ (conj w)⟩
+    rw [hPo]
+    split_ifs <;> simp
+  suffices 0 ≤ meromorphicOrderAt (compensatedHeckeClockProduct χ) w ∧
+      meromorphicOrderAt finiteL(χ) w ≤ meromorphicOrderAt (compensatedHeckeClockProduct χ) w from
+    ⟨this.1, hfin, this.2⟩
+  by_cases hp : χ = 1 ∧ w = 1
+  · rcases hp with ⟨rfl, rfl⟩
+    have hL₁ : meromorphicOrderAt finiteL((1 : U[F])) (1 : ℂ) = -1 :=
+      (LogModulusDivisor.finite_order_eq_completed (1 : U[F]) 1 hw).trans
+        LogModulusDivisor.completed_trivial_order_one
+    have h2 : meromorphicOrderAt P (1 : ℂ) = 2 := by
+      simpa [heckePoissonPoleMultiplicity] using hPo
+    have hzero : meromorphicOrderAt (compensatedHeckeClockProduct (1 : U[F])) (1 : ℂ) = 0 := by
+      rw [hsum, h2]
+      simp only [L, map_one, hL₁]
+      change ((2 : ℤ) : WithTop ℤ) + ((-1 : ℤ) : WithTop ℤ) + ((-1 : ℤ) : WithTop ℤ) =
+        ((0 : ℤ) : WithTop ℤ)
+      rw [← WithTop.coe_add, ← WithTop.coe_add]
+      norm_num
+    rw [hzero, hL₁]
+    exact ⟨le_rfl, WithTop.coe_le_coe.mpr (by decide : (-1 : ℤ) ≤ 0)⟩
+  · have hf (s : ℂ) (hs : 0 < s.re) (h : ¬(χ = 1 ∧ s = 1)) :
+        0 ≤ meromorphicOrderAt L s := by
+      change 0 ≤ meromorphicOrderAt finiteL(χ) s
+      rw [LogModulusDivisor.finite_order_eq_completed χ s hs]
+      exact LogModulusDivisor.completed_order_nonneg τ hτ χ hχ s hs h
+    have hl := hf w hw hp
+    have hconj : ¬(χ = 1 ∧ conj w = 1) := by
+      rintro ⟨hχ₁, hw₁⟩
+      exact hp ⟨hχ₁, by simpa using congrArg conj hw₁⟩
+    have hr₀ := hf (conj w) hw hconj
+    have hP₀ := hP.meromorphicOrderAt_nonneg
+    rw [hsum]
+    exact ⟨add_nonneg (add_nonneg hP₀ hl) hr₀,
+      (le_add_of_nonneg_left hP₀).trans (le_add_of_nonneg_right hr₀)⟩
+
+private theorem eventually_heckeClockChart_mem_unitBall
+    {w : ℂ} (hw : (1 / 2 : ℝ) < w.re) :
+    ∃ M : ℝ, 1 ≤ M ∧ ∀ lam ≥ M,
+      (((lam + 1 / 2 : ℝ) : ℂ) - w) / (lam : ℂ) ∈ Metric.ball (0 : ℂ) 1 := by
+  let u : ℝ := w.re - 1 / 2
+  have hu : 0 < u := sub_pos.mpr hw
+  refine ⟨max 1 ((u ^ 2 + w.im ^ 2) / (2 * u) + 1), le_max_left _ _, ?_⟩
+  intro lam hlam
+  have hl : 0 < lam := zero_lt_one.trans_le ((le_max_left _ _).trans hlam)
+  have hq : (u ^ 2 + w.im ^ 2) / (2 * u) < lam :=
+    (lt_add_one _).trans_le ((le_max_right _ _).trans hlam)
+  have hineq := (div_lt_iff₀ (by positivity : 0 < 2 * u)).mp hq
+  rw [Metric.mem_ball, dist_zero_right, norm_div, Complex.norm_real, Real.norm_of_nonneg hl.le,
+    div_lt_one hl, ← sq_lt_sq₀ (norm_nonneg _) hl.le, Complex.sq_norm, Complex.normSq_apply]
+  simp only [Complex.sub_re, Complex.ofReal_re, Complex.sub_im, Complex.ofReal_im, zero_sub]
+  dsimp only [u] at hineq
+  nlinarith
+
+/-- Cofinal lower bounds on the centered ideal-clock coefficients rule out positive
+orders of the finite Hecke L-function strictly to the right of one half. -/
+theorem finiteHeckeL_order_nonpos_of_cofinal_centeredHeckePoisson_bddBelow
+    (τ : ℝ≥0ˣ →ₜ* IdeleClassGroup (𝓞 F) F) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U[F]) (hχ : ∀ t, χ (τ t) = 1)
+    (hclock : ∀ M : ℝ, ∃ lam ≥ M,
+      BddBelow (range (centeredHeckePoissonCoefficient χ (lam + 1 / 2) lam)))
+    {w : ℂ} (hw : (1 / 2 : ℝ) < w.re) :
+    meromorphicOrderAt finiteL(χ) w ≤ 0 := by
+  obtain ⟨M, hM, hcover⟩ := eventually_heckeClockChart_mem_unitBall hw
+  obtain ⟨lam, hlam, hbelow⟩ := hclock M
+  have hl : 0 < lam := zero_lt_one.trans_le (hM.trans hlam)
+  let x : ℝ := lam + 1 / 2
+  let φ : ℂ → ℂ := fun u ↦ (x : ℂ) - (lam : ℂ) * u
+  let H : ℂ → ℂ := compensatedHeckeClockProduct χ ∘ φ
+  have hφa (u : ℂ) : AnalyticAt ℂ φ u := by dsimp [φ]; fun_prop
+  have hφd (u : ℂ) : HasDerivAt φ (-(lam : ℂ)) u := hasDerivAt_heckeClockChart x lam u
+  have horder (u : ℂ) :
+      meromorphicOrderAt H u = meromorphicOrderAt (compensatedHeckeClockProduct χ) (φ u) :=
+    meromorphicOrderAt_comp_of_deriv_ne_zero (hφa u) (by
+      rw [(hφd u).deriv]
+      exact neg_ne_zero.mpr (Complex.ofReal_ne_zero.mpr hl.ne'))
+  have hH : MeromorphicOn H (Metric.ball 0 1) := fun u _ ↦
+    (compensatedHeckeClockProduct_meromorphicAt χ (φ u)).comp_analyticAt (hφa u)
+  have hpos (u : ℂ) (hu : u ∈ Metric.ball (0 : ℂ) 1) : 0 < (φ u).re := by
+    have hun : ‖u‖ < 1 := by simpa [Metric.mem_ball, dist_zero_right] using hu
+    have hre := (Complex.re_le_norm u).trans_lt hun
+    simp only [φ, x, Complex.sub_re, Complex.ofReal_re, Complex.mul_re, Complex.ofReal_im,
+      zero_mul, sub_zero]
+    nlinarith [mul_pos hl (sub_pos.mpr hre)]
+  have horders (u : ℂ) (hu : u ∈ Metric.ball (0 : ℂ) 1) :
+      0 ≤ meromorphicOrderAt H u ∧ meromorphicOrderAt H u ≠ ⊤ := by
+    rw [horder]
+    obtain ⟨hp, ht, _⟩ := compensatedHeckeClockProduct_order_at τ hτ χ hχ (φ u) (hpos u hu)
+    exact ⟨hp, ht⟩
+  have hx : 1 < x := by dsimp [x]; linarith [hM.trans hlam]
+  let R : ℝ := (x - 1) / (2 * lam)
+  have hR : 0 < R := div_pos (sub_pos.mpr hx) (by positivity)
+  have hxR : 1 + lam * R < x := by
+    have he : lam * R = (x - 1) / 2 := by
+      dsimp only [R]
+      field_simp
+    rw [he]
+    linarith
+  have hsmall : ∃ r : ℝ, 0 < r ∧ ∀ u ∈ Metric.ball (0 : ℂ) r,
+      HasSum (fun k ↦ (centeredHeckePoissonCoefficient χ x lam k : ℂ) * u ^ k)
+        ((((2 * lam)⁻¹ : ℝ) : ℂ) * logDeriv H u) := by
+    refine ⟨R, hR, fun u hu ↦ ?_⟩
+    have hb : ‖u‖ < R := by simpa [Metric.mem_ball, dist_zero_right] using hu
+    exact hasSum_centeredHeckePoissonCoefficient χ x lam hl hR hb.le hxR
+  have hzero := meromorphicOrderAt_eq_zero_of_logDeriv_bddBelow hH horders
+    (centeredHeckePoissonCoefficient χ x lam) (inv_pos.mpr (by positivity : 0 < 2 * lam))
+    hsmall hbelow
+  let z : ℂ := ((x : ℂ) - w) / (lam : ℂ)
+  have hz : z ∈ Metric.ball (0 : ℂ) 1 := hcover lam hlam
+  have hφz : φ z = w := by
+    dsimp [φ, z]
+    have hne : (lam : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hl.ne'
+    field_simp
+    ring
+  have ht := hzero z hz
+  rw [horder z, hφz] at ht
+  rw [← ht]
+  exact (compensatedHeckeClockProduct_order_at τ hτ χ hχ w (by linarith)).2.2
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. A cofinal family of lower bounds for the
+centered real ideal-clock coefficients implies the exterior-zero cancellation for
+every positive half-width.
+Reconstruction: The coefficient bound gives right-half-plane zero exclusion via
+Pringsheim's theorem. The functional equation then excludes the left offsets. -/
+theorem traceFormula_exteriorZeros_of_cofinal_centeredHeckePoisson_bddBelow
+    (τ : ℝ≥0ˣ →ₜ* IdeleClassGroup (𝓞 F) F) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport (IdeleClassGroup (𝓞 F) F))
+    (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0) {α : ℝ} (hα : 0 < α)
+    (hclock : ∀ χ : U[F], (∀ t, χ (τ t) = 1) → ∀ M : ℝ, ∃ lam ≥ M,
+      BddBelow (range (centeredHeckePoissonCoefficient χ (lam + 1 / 2) lam))) :
+    let Z := {z : {χ : U[F] // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.1.val) univ z.2 ∧
+        α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.val.1.val) univ z.val.2 : ℂ) *
+        modulatedFourierMellin (continuousIdeleClassNorm F) univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩
+          (ideleClassTamagawaMeasure F) φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ
+  intro χ hχ w hz
+  by_contra! hw
+  have hright : (1 / 2 : ℝ) < w.re := by linarith
+  have hle := finiteHeckeL_order_nonpos_of_cofinal_centeredHeckePoisson_bddBelow
+    τ hτ χ hχ (hclock χ hχ) hright
+  rw [LogModulusDivisor.finite_order_eq_completed χ w (by linarith)] at hle
+  rw [MeromorphicOn.divisor_apply (continuedCompletedHeckeL_spec χ).1.meromorphicOn (mem_univ w)]
+    at hz
+  exact (not_lt_of_ge (WithTop.untop₀_le_untop₀ (by simp : (0 : WithTop ℤ) ≠ ⊤) hle)) hz
 
 end PoissonClock
 
