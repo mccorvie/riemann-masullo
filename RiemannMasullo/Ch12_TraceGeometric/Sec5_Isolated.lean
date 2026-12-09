@@ -5849,6 +5849,79 @@ theorem roughCoprimePart_moebius_mul_zeta {R : Type*} [Ring R] (q : ℕ) :
   ext n
   by_cases h : n = 1 <;> simp [roughCoprimePart, ArithmeticFunction.one_apply, h]
 
+/-- A coprime-restricted Möbius divisor sum retains exactly the indices
+whose prime factors occur in the fixed restriction. -/
+theorem sum_coprime_divisors_moebius_eq_support {m k : ℕ}
+    (hm : m ≠ 0) (hk : k ≠ 0) :
+    (∑ q ∈ k.divisors, if q.Coprime m then μ q else 0) =
+      if k.primeFactors ⊆ m.primeFactors then 1 else 0 := by
+  classical
+  let f : ArithmeticFunction ℤ :=
+    ⟨fun n ↦ if n.Coprime m ∧ n ≠ 0 then 1 else 0, by simp⟩
+  have hf : f.IsMultiplicative := by
+    rw [IsMultiplicative.iff_ne_zero]
+    refine ⟨by simp [f], fun {a b} ha hb _ ↦ ?_⟩
+    change (if (a * b).Coprime m ∧ a * b ≠ 0 then 1 else 0) =
+      (if a.Coprime m ∧ a ≠ 0 then (1 : ℤ) else 0) *
+        (if b.Coprime m ∧ b ≠ 0 then 1 else 0)
+    have hc : (a * b).Coprime m ↔ a.Coprime m ∧ b.Coprime m := Nat.coprime_mul_iff_left
+    by_cases hma : a.Coprime m
+    · by_cases hmb : b.Coprime m
+      · rw [ite_eq_left ⟨hc.mpr ⟨hma, hmb⟩, mul_ne_zero ha hb⟩,
+          ite_eq_left ⟨hma, ha⟩, ite_eq_left ⟨hmb, hb⟩, one_mul]
+      · have hprod : ¬ ((a * b).Coprime m ∧ a * b ≠ 0) := fun h ↦ hmb (hc.mp h.1).2
+        have hright : ¬ (b.Coprime m ∧ b ≠ 0) := fun h ↦ hmb h.1
+        rw [ite_eq_right hprod, ite_eq_right hright, mul_zero]
+    · have hprod : ¬ ((a * b).Coprime m ∧ a * b ≠ 0) := fun h ↦ hma (hc.mp h.1).1
+      have hleft : ¬ (a.Coprime m ∧ a ≠ 0) := fun h ↦ hma h.1
+      rw [ite_eq_right hprod, ite_eq_right hleft, zero_mul]
+  have hp (p : ℕ) (hp : p ∈ k.primeFactors) :
+      1 - f p = if p ∈ m.primeFactors then 1 else 0 := by
+    have hprime := Nat.prime_of_mem_primeFactors hp
+    have hc : p.Coprime m ↔ p ∉ m.primeFactors := by
+      rw [Nat.mem_primeFactors_of_ne_zero hm, hprime.coprime_iff_not_dvd]
+      simp [hprime]
+    by_cases h : p ∈ m.primeFactors <;> simp [f, hc, h, hprime.ne_zero]
+  calc
+    (∑ q ∈ k.divisors, if q.Coprime m then μ q else 0) =
+        ∑ q ∈ k.divisors, μ q * f q := by
+      refine sum_congr rfl fun q hq ↦ ?_
+      have hq0 := (Nat.pos_of_mem_divisors hq).ne'
+      by_cases hc : q.Coprime m <;> simp [f, hc, hq0]
+    _ = ∏ p ∈ k.primeFactors, (1 - f p) := (hf.prodPrimeFactors_one_sub f hk).symm
+    _ = ∏ p ∈ k.primeFactors, if p ∈ m.primeFactors then (1 : ℤ) else 0 :=
+      prod_congr rfl hp
+    _ = if k.primeFactors ⊆ m.primeFactors then 1 else 0 := by
+      by_cases h : k.primeFactors ⊆ m.primeFactors
+      · rw [ite_eq_left h]
+        exact prod_eq_one fun p hp ↦ ite_eq_left (h hp)
+      · rw [ite_eq_right h]
+        obtain ⟨p, hp, hpm⟩ := Finset.not_subset.mp h
+        exact prod_eq_zero hp (ite_eq_right hpm)
+
+/-- Pairing two dilations through their combined index collapses the
+coprime Möbius divisor and retains the supported combined indices. -/
+theorem sum_dilation_coprime_moebius {M : Type*} [AddCommGroup M] {m X : ℕ}
+    (hm : m ≠ 0) (w : ℕ → M) :
+    (∑ k ∈ Icc 1 X, ∑ p ∈ k.divisorsAntidiagonal,
+      if p.2.Coprime m then μ p.2 • w (p.1 * p.2) else 0) =
+      ∑ k ∈ Icc 1 X with k.primeFactors ⊆ m.primeFactors, w k := by
+  classical
+  rw [sum_filter]
+  refine sum_congr rfl fun k hk ↦ ?_
+  have hk0 : k ≠ 0 := ((by decide : 0 < (1 : ℕ)).trans_le (mem_Icc.mp hk).1).ne'
+  calc
+    _ = ∑ p ∈ k.divisorsAntidiagonal, (if p.2.Coprime m then μ p.2 else 0) • w k := by
+      refine sum_congr rfl fun p hp ↦ ?_
+      rw [(Nat.mem_divisorsAntidiagonal.mp hp).1]
+      split <;> simp_all
+    _ = (∑ q ∈ k.divisors, if q.Coprime m then μ q else 0) • w k := by
+      rw [Nat.sum_divisorsAntidiagonal' (fun _ q ↦ (if q.Coprime m then μ q else 0) • w k),
+        sum_smul]
+    _ = _ := by
+      rw [sum_coprime_divisors_moebius_eq_support hm hk0]
+      split <;> simp
+
 /-- Two inverse prefixes give an exact mixed quadratic below the product of
 their first unmatched indices. -/
 theorem roughQuadratic_eq_on_prefix_of_mixed_inverse {R : Type*} [CommRing R]
