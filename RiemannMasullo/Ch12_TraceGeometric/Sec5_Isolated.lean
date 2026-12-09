@@ -37326,6 +37326,78 @@ theorem liouville_pair_sum_eq_divisor_sum (N : ℕ) (w : ℕ × ℕ → ℝ) :
 
 end RationalLiouvilleTransport
 
+section BalancedCutoffMoments
+
+open intervalIntegral
+
+/-- Once the two transition intervals are disjoint, their contributions
+to the balanced angular integral are twice the same fixed correction. -/
+theorem integral_balanced_cutoffs_eq_affine {l t : ℝ} (hl : 0 ≤ l) (ht : 2 * l ≤ t)
+    (f : ℝ → ℝ) (hf : Continuous f) (hone : ∀ x ≥ l, f x = 1) :
+    (∫ x in (0 : ℝ)..t, f x * f (t - x)) =
+      t - 2 * l + 2 * (∫ x in (0 : ℝ)..l, f x) := by
+  have hmid : l ≤ t - l := by linarith
+  have hright : t - l ≤ t := by linarith
+  have hcont : Continuous (fun x ↦ f x * f (t - x)) :=
+    hf.mul (hf.comp (continuous_const.sub continuous_id))
+  have h₁ : (∫ x in (0 : ℝ)..l, f x * f (t - x)) = ∫ x in (0 : ℝ)..l, f x := by
+    apply intervalIntegral.integral_congr
+    rw [uIcc_of_le hl]
+    intro x hx
+    dsimp only
+    rw [hone (t - x) (by linarith [hx.2]), mul_one]
+  have h₂ : (∫ x in l..t - l, f x * f (t - x)) = t - l - l := by
+    calc
+      _ = ∫ _ in l..t - l, (1 : ℝ) := by
+        apply intervalIntegral.integral_congr
+        rw [uIcc_of_le hmid]
+        intro x hx
+        dsimp only
+        rw [hone x hx.1, hone (t - x) (by linarith [hx.2]), one_mul]
+      _ = _ := by simp
+  have h₃ : (∫ x in t - l..t, f x * f (t - x)) = ∫ x in (0 : ℝ)..l, f x := by
+    calc
+      _ = ∫ x in t - l..t, f (t - x) := by
+        apply intervalIntegral.integral_congr
+        rw [uIcc_of_le hright]
+        intro x hx
+        dsimp only
+        rw [hone x (hmid.trans hx.1), one_mul]
+      _ = _ := by rw [intervalIntegral.integral_comp_sub_left, sub_self, sub_sub_cancel]
+  rw [← intervalIntegral.integral_add_adjacent_intervals (hcont.intervalIntegrable 0 (t - l))
+    (hcont.intervalIntegrable (t - l) t)]
+  rw [← intervalIntegral.integral_add_adjacent_intervals (hcont.intervalIntegrable 0 l)
+    (hcont.intervalIntegrable l (t - l)), h₁, h₂, h₃]
+  ring
+
+/-- Angular integration past the two transition intervals leaves a constant
+times the radial mass plus the first moment of the radial test. -/
+theorem integral_mul_balanced_cutoffs_eq_moments {a b c l : ℝ}
+    (hab : a ≤ b) (hl : 0 ≤ l) (hlarge : 2 * l ≤ c + a)
+    (f w : ℝ → ℝ) (hf : Continuous f) (hw : Continuous w)
+    (hone : ∀ x ≥ l, f x = 1) :
+    (∫ t in a..b, w t * (∫ x in (0 : ℝ)..c + t, f x * f (c + t - x))) =
+      (c - 2 * l + 2 * (∫ x in (0 : ℝ)..l, f x)) * (∫ t in a..b, w t) +
+        (∫ t in a..b, t * w t) := by
+  let k := c - 2 * l + 2 * (∫ x in (0 : ℝ)..l, f x)
+  have hk : IntervalIntegrable (fun t ↦ k * w t) volume a b :=
+    (continuous_const.mul hw).intervalIntegrable a b
+  have ht : IntervalIntegrable (fun t ↦ t * w t) volume a b :=
+    (continuous_id.mul hw).intervalIntegrable a b
+  calc
+    _ = ∫ t in a..b, k * w t + t * w t := by
+      apply intervalIntegral.integral_congr
+      rw [uIcc_of_le hab]
+      intro t ht
+      dsimp only
+      rw [integral_balanced_cutoffs_eq_affine hl (by linarith [ht.1]) f hf hone]
+      dsimp [k]
+      ring
+    _ = _ := by
+      rw [intervalIntegral.integral_add hk ht, intervalIntegral.integral_const_mul]
+
+end BalancedCutoffMoments
+
 section RationalLiouvilleDivisorTests
 
 open ArithmeticFunction Finset Nat
