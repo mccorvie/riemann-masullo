@@ -3,6 +3,14 @@ module
 public import Mathlib.NumberTheory.PrimeCounting
 public import RiemannMasullo.Ch11_ShellStructure.Sec2b
 
+import RiemannMasullo.Ch05_ThetaZSpaces.Sec2
+import RiemannMasullo.Ch07_SchauderBasesZeta.Sec3b
+
+import Mathlib.Topology.Algebra.Module.Equiv.Submodule
+import RiemannMasullo.Ch05_ThetaZSpaces.Sec1
+import RiemannMasullo.Ch05_ThetaZSpaces.Sec3a
+import RiemannMasullo.Ch09_HardySobolev.Sec3
+
 import RiemannMasullo.AppA_AlgebraicNT.Sec2
 import RiemannMasullo.Ch10_TraceSpectral.Sec1
 import RiemannMasullo.Ch11_ShellStructure.Sec1a
@@ -29,6 +37,7 @@ set_option quotPrecheck false
 
 attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
   instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleMeasurableSpaceSec1a
+  instIdeleClassHaarMeasureSec1 instIdeleClassSecondCountableSec1
 
 variable {F : Type*} [Field F] [NumberField F]
 
@@ -1103,6 +1112,320 @@ as in (11.3.1.1) and the absolute level on p. 487. -/
 def primaryDivisorialAbsolutePWTests (S : Finset V) (X : ℝ) : Submodule ℂ P :=
   (((sLocalPWTests (S := S) le_rfl (sLocalPWBox S X)).map
     (sAdeleSchwartzToGlobal F S)).comap (adelePolarSubspace F).subtype)
+
+private theorem mem_primaryPWGlobalTests (S : Finset V) (X : ℝ)
+    (f : SchwartzBruhat (Multiplicative (AdeleRing (𝓞 F) F))) :
+    f ∈ (primaryDivisorialAbsolutePWTests (F := F) S X).map (adelePolarSubspace F).subtype ↔
+      ∃ k ∈ sLocalPWTests le_rfl (sLocalPWBox S X) ⊓ sAdelePolarSubspace F S,
+        sAdeleSchwartzToGlobal F S k = f := by
+  constructor
+  · intro hf
+    obtain ⟨p, hp, rfl⟩ := Submodule.mem_map.mp hf
+    change p.val ∈ (sLocalPWTests le_rfl (sLocalPWBox S X)).map
+      (sAdeleSchwartzToGlobal F S) at hp
+    obtain ⟨k, hk, hkp⟩ := Submodule.mem_map.mp hp
+    have hpolar : sAdeleSchwartzToGlobal F S k ∈ adelePolarSubspace F := hkp.symm ▸ p.property
+    exact ⟨k, ⟨hk, (mem_sAdelePolarSubspace k).mpr
+      ((sAdeleSchwartzToGlobal_mem_polarSubspace_iff S k).mp hpolar)⟩, hkp⟩
+  · rintro ⟨k, ⟨hk, hpolar⟩, rfl⟩
+    let p : adelePolarSubspace F := ⟨_, (sAdeleSchwartzToGlobal_mem_polarSubspace_iff S k).mpr
+      ((mem_sAdelePolarSubspace k).mp hpolar)⟩
+    refine Submodule.mem_map.mpr ⟨p, ?_, rfl⟩
+    change p.val ∈ (sLocalPWTests le_rfl (sLocalPWBox S X)).map (sAdeleSchwartzToGlobal F S)
+    exact Submodule.mem_map.mpr ⟨k, hk, rfl⟩
+
+private theorem primaryPW_translate_inverse {R : Type*} [CommRing R]
+    [TopologicalSpace R] [IsTopologicalRing R] (a : Rˣ)
+    (f : SchwartzBruhat (Multiplicative R)) :
+    schwartzBruhatUnitTranslate a⁻¹ (schwartzBruhatUnitTranslate a f) = f := by
+  apply Subtype.ext
+  funext x
+  change f (Multiplicative.ofAdd (a.inv * (a.val * x.toAdd))) = f (Multiplicative.ofAdd x.toAdd)
+  simp only [← mul_assoc, a.inv_val, one_mul]
+
+/-- Paper: (11.3.1.3)–(11.3.1.4), p. 494. Translation by a single inserted idele
+identifies the global polar Paley–Wiener test spaces for any two positive widths.
+Reconstruction: Both boxes are imposed before taking the divisorial representative. -/
+theorem exists_primaryDivisorialAbsolutePWTests_unitTranslate (S : Finset V)
+    {X Y : ℝ} (hX : 0 < X) (hY : 0 < Y) :
+    ∃ u : (integralAdelesOutside F S)ˣ, ∀ f : SchwartzBruhat (Multiplicative (AdeleRing (𝓞 F) F)),
+      schwartzBruhatUnitTranslate (integralIdeleInsertion F S u) f ∈
+          (primaryDivisorialAbsolutePWTests (F := F) S X).map (adelePolarSubspace F).subtype ↔
+        f ∈ (primaryDivisorialAbsolutePWTests (F := F) S Y).map (adelePolarSubspace F).subtype := by
+  obtain ⟨u, h⟩ := exists_sLocalPolarPWTests_transition_unitTranslate (F := F) (S := S) hX hY
+  let g := integralIdeleInsertion F S u
+  let a := Units.map (adeleProjection F S).toMonoidHom g
+  have move (k : ℬₛ(S)) : sAdeleSchwartzToGlobal F S (schwartzBruhatUnitTranslate a k) =
+      schwartzBruhatUnitTranslate g (sAdeleSchwartzToGlobal F S k) :=
+    sAdeleSchwartzToGlobal_unitTranslate (T := S) (g := g) ⟨u, rfl⟩ k
+  refine ⟨u, fun f ↦ ?_⟩
+  rw [mem_primaryPWGlobalTests, mem_primaryPWGlobalTests]
+  constructor
+  · rintro ⟨k, hk, heq⟩
+    let j := schwartzBruhatUnitTranslate a⁻¹ k
+    have hj : schwartzBruhatUnitTranslate a j = k := by
+      simpa only [inv_inv] using primaryPW_translate_inverse a⁻¹ k
+    refine ⟨j, (h le_rfl j).mp (hj.symm ▸ hk), ?_⟩
+    have he := (move j).symm.trans ((congrArg (sAdeleSchwartzToGlobal F S) hj).trans heq)
+    exact (primaryPW_translate_inverse g _).symm.trans
+      ((congrArg (schwartzBruhatUnitTranslate g⁻¹) he).trans (primaryPW_translate_inverse g _))
+  · rintro ⟨k, hk, rfl⟩
+    exact ⟨schwartzBruhatUnitTranslate a k, (h le_rfl k).mpr hk, move k⟩
+
+private theorem primaryPW_homogeneous_translate (ω : PontryaginDual C₁)
+    (g : I𝔽) (f : SchwartzBruhat (Multiplicative (AdeleRing (𝓞 F) F))) (x : C𝔽) :
+    homogeneousAdelicTheta ω (schwartzBruhatUnitTranslate g f) x =
+      homogeneousAdelicTheta ω f ((QuotientGroup.mk g)⁻¹ * x) := by
+  apply congrArg (MeasureTheory.integral _)
+  funext h
+  exact congrArg (· * (ω h : ℂ)) ((adelicTheta_unitTranslate g f _).trans
+    (congrArg (fun y ↦ adelicTheta f y) (mul_left_comm _ _ _)))
+
+private theorem primaryPW_homogeneous_congr {f f' : SchwartzBruhat (Multiplicative
+    (AdeleRing (𝓞 F) F))} (ω : PontryaginDual C₁) (h : adelicTheta f = adelicTheta f') :
+    homogeneousAdelicTheta ω f = homogeneousAdelicTheta ω f' := by
+  apply ContinuousMap.ext
+  intro x
+  apply congrArg (MeasureTheory.integral _)
+  funext k
+  exact congrArg (fun θ : C(C𝔽, ℂ) ↦ θ (k.val * x) * (ω k : ℂ)) h
+
+private theorem primaryPW_principalValue_translate (ω : PontryaginDual C₁)
+    (T : Finset V) (g : I𝔽) (f f' : P) (h : f'.val = schwartzBruhatUnitTranslate g f.val) :
+    homogeneousAdelicTheta ω (polarPV(T) f').val =
+      homogeneousAdelicTheta ω (schwartzBruhatUnitTranslate g (polarPV(T) f).val) := by
+  by_cases hn : T.Nonempty
+  · apply primaryPW_homogeneous_congr
+    change adelicTheta (adelePrincipalValue F T f'.val) =
+      adelicTheta (schwartzBruhatUnitTranslate g (adelePrincipalValue F T f.val))
+    rw [h]
+    exact (globalAdelicThetaSpace_mk_eq_iff _ _).mp (globalThetaPrincipalValue_equivariant hn g f.val)
+  · have hT : T = ∅ := Finset.not_nonempty_iff_eq_empty.mp hn
+    subst T
+    change homogeneousAdelicTheta ω (adelePrincipalValue F ∅ f'.val) =
+      homogeneousAdelicTheta ω (schwartzBruhatUnitTranslate g (adelePrincipalValue F ∅ f.val))
+    rw [divisorialThetaStage_empty_PV, LinearMap.id_apply, LinearMap.id_apply, h]
+
+private theorem primaryPW_thetaClass_eq_iff (ω : PontryaginDual C₁) (f f' : P) :
+    (Submodule.Quotient.mk f : Θ(ω)) = Submodule.Quotient.mk f' ↔
+      homogeneousAdelicTheta ω f.val = homogeneousAdelicTheta ω f'.val := by
+  rw [Submodule.Quotient.eq, LinearMap.mem_ker, map_sub, sub_eq_zero]
+  rfl
+
+private theorem primaryPW_stage_translate {α s : ℝ} (hα : 0 ≤ α) (hs : 0 ≤ s)
+    (ω : PontryaginDual C₁) (R : Finset V) (g : I𝔽) (f f' : P)
+    (h : f'.val = schwartzBruhatUnitTranslate g f.val) :
+    (Submodule.Quotient.mk f : Θ(ω)) ∈ divisorialThetaStage ω R →
+      (Submodule.Quotient.mk f' : Θ(ω)) ∈ divisorialThetaStage ω R := by
+  intro hf
+  obtain ⟨k, hk⟩ := (divisorialThetaRepresentative_mem_stage ω R _).mp hf
+  obtain ⟨k', hk', -⟩ :=
+    (exists_globalThetaSobolevAction (F := F) (1 / 2) (neg_le_self hα) hs).choose_spec.2.2 g k
+  refine (divisorialThetaRepresentative_mem_stage ω R _).mpr ⟨k', ?_⟩
+  apply (primaryPW_thetaClass_eq_iff ω _ _).mpr
+  refine (primaryPW_principalValue_translate ω R g k k' hk').trans (ContinuousMap.ext fun x ↦ ?_)
+  rw [h, primaryPW_homogeneous_translate, primaryPW_homogeneous_translate,
+    (primaryPW_thetaClass_eq_iff ω _ _).mp hk]
+
+local notation "PWμ" => ideleClassTamagawaMeasure F
+local notation "PWm" => (continuousIdeleClassNorm F : C𝔽 →ₜ* ℝ≥0ˣ)
+local notation "PWStrip(" α ", " s ")" =>
+  CompactIntervalSobolev PWμ (logIdeleClassNorm F) (-α) α s
+local notation "PWτ(" hα ", " hs ")" =>
+  hardySobolevTranslation PWμ PWm _ _ _ (neg_le_self hα) hs
+
+private theorem primaryPW_weighted_translate (ω : PontryaginDual C₁) (a : ℝ) (g : I𝔽)
+    (f : SchwartzBruhat (Multiplicative (AdeleRing (𝓞 F) F))) (x : C𝔽) :
+    modulationWeight PWm a (homogeneousAdelicTheta ω f) ((QuotientGroup.mk g)⁻¹ * x) =
+      ((((PWm (QuotientGroup.mk g)).val : ℝ) ^ (-a) : ℝ) : ℂ) *
+        modulationWeight PWm a (homogeneousAdelicTheta ω (schwartzBruhatUnitTranslate g f)) x := by
+  change ((((PWm ((QuotientGroup.mk g)⁻¹ * x)).val : ℝ) ^ a : ℝ) : ℂ) *
+      homogeneousAdelicTheta ω f ((QuotientGroup.mk g)⁻¹ * x) =
+    _ * (((((PWm x).val : ℝ) ^ a : ℝ) : ℂ) *
+      homogeneousAdelicTheta ω (schwartzBruhatUnitTranslate g f) x)
+  have hg : (0 : ℝ) ≤ ((PWm (QuotientGroup.mk g)).val : ℝ) := NNReal.coe_nonneg _
+  have hx : (0 : ℝ) ≤ ((PWm x).val : ℝ) := NNReal.coe_nonneg _
+  rw [primaryPW_homogeneous_translate, map_mul, map_inv, Units.val_mul, Units.val_inv_eq_inv_val,
+    NNReal.coe_mul, NNReal.coe_inv, Real.mul_rpow (inv_nonneg.mpr hg) hx, Real.inv_rpow hg,
+    ← Real.rpow_neg hg]
+  push_cast
+  ring
+
+private theorem primaryPW_strip_principalValue_translate {α s : ℝ} (hα : 0 ≤ α) (hs : 0 ≤ s)
+    (ω : PontryaginDual C₁) (u : P →ₗ[ℂ] PWStrip(α, s))
+    (hu : ∀ b, (u b : C𝔽 → ℂ) =ᵐ[PWμ]
+      modulationWeight PWm (1 / 2) (homogeneousAdelicTheta ω b.val))
+    (T : Finset V) (g : I𝔽) (f f' : P) (h : f'.val = schwartzBruhatUnitTranslate g f.val) :
+    PWτ(hα, hs) (QuotientGroup.mk g) (u (polarPV(T) f)) =
+      (((PWm (QuotientGroup.mk g)).val : ℝ) ^ (-(1 / 2) : ℝ)) • u (polarPV(T) f') := by
+  have hτ := hardySobolevTranslation_apply PWμ PWm _ _ _ (neg_le_self hα) hs
+    (QuotientGroup.mk g) (u (polarPV(T) f))
+  have ht : QuasiMeasurePreserving (fun x : C𝔽 ↦ (QuotientGroup.mk g)⁻¹ * x) PWμ PWμ :=
+    (measurePreserving_mul_left PWμ (QuotientGroup.mk g)⁻¹).quasiMeasurePreserving
+  have hf := ht.ae_eq_comp (hu (polarPV(T) f))
+  have he := hu (polarPV(T) f')
+  have hpv := primaryPW_principalValue_translate ω T g f f' h
+  have hac : intervalSobolevMeasure PWμ (logIdeleClassNorm F) (-α) α s ≪ PWμ :=
+    withDensity_absolutelyContinuous PWμ _
+  refine Lp.ext ?_
+  filter_upwards [hac.ae_le hτ, hac.ae_le hf, hac.ae_le he,
+    Lp.coeFn_smul (((PWm (QuotientGroup.mk g)).val : ℝ) ^ (-(1 / 2) : ℝ)) (u (polarPV(T) f'))]
+    with x eτ ef ee es
+  simp only [Function.comp_apply] at ef
+  rw [eτ, ef, es, Pi.smul_apply, ee, Complex.real_smul, hpv]
+  exact primaryPW_weighted_translate ω (1 / 2) g (polarPV(T) f).val x
+
+private theorem primaryPW_closure_translate {H : Type*} [NormedAddCommGroup H] [NormedSpace ℂ H]
+    (L M : H →L[ℂ] H) (hLM : ∀ x, L (M x) = x) (hML : ∀ x, M (L x) = x)
+    (A B : Submodule ℂ H) (hL : A ≤ B.comap L.toLinearMap) (hM : B ≤ A.comap M.toLinearMap) :
+    A.topologicalClosure.map L.toLinearMap = B.topologicalClosure := by
+  have hL' := A.topologicalClosure_minimal (show A ≤ B.topologicalClosure.comap L.toLinearMap
+    from fun x hx ↦ B.le_topologicalClosure (hL hx))
+    (B.isClosed_topologicalClosure.preimage L.continuous)
+  have hM' := B.topologicalClosure_minimal (show B ≤ A.topologicalClosure.comap M.toLinearMap
+    from fun x hx ↦ A.le_topologicalClosure (hM hx))
+    (A.isClosed_topologicalClosure.preimage M.continuous)
+  apply le_antisymm
+  · exact Submodule.map_le_iff_le_comap.mpr hL'
+  · intro x hx
+    exact ⟨M x, hM' hx, hLM x⟩
+
+set_option maxHeartbeats 1000000 in
+/-- Paper: (11.3.1.3)–(11.3.1.4), p. 494. A single idele translation identifies the
+closed strip images of the two test boxes and their successive-stage denominators.
+Reconstruction: Use the half-twisted strip norm on principal-value representatives. -/
+theorem exists_primaryDivisorialAbsolutePW_stageClosures_translate (S : Finset V)
+    (ω : PontryaginDual C₁) (k : ℕ) {X Y α s : ℝ} (hX : 0 < X) (hY : 0 < Y)
+    (hα : 0 ≤ α) (hs : 0 ≤ s) (u : P →ₗ[ℂ] PWStrip(α, s))
+    (hu : ∀ b, (u b : C𝔽 → ℂ) =ᵐ[PWμ]
+      modulationWeight PWm (1 / 2) (homogeneousAdelicTheta ω b.val)) :
+    let T := primaryDivisorialPlaces F S k
+    let uk := u.comp (polarPV(T))
+    let W := primaryDivisorialAbsolutePWTests (F := F) S
+    let D (z : ℝ) := W z ⊓ (divisorialThetaStage ω (primaryDivisorialPlaces F S (k + 1))).comap
+      (divisorialThetaRepresentative ω T)
+    ∃ v : (integralAdelesOutside F S)ˣ,
+      let τ := (PWτ(hα, hs) (QuotientGroup.mk (integralIdeleInsertion F S v))).toLinearMap
+      ((W Y).map uk).topologicalClosure.map τ = ((W X).map uk).topologicalClosure ∧
+      ((D Y).map uk).topologicalClosure.map τ = ((D X).map uk).topologicalClosure := by
+  intro T uk W D
+  obtain ⟨v, h⟩ := exists_primaryDivisorialAbsolutePWTests_unitTranslate (F := F) S hX hY
+  let g := integralIdeleInsertion F S v
+  let q : C𝔽 := QuotientGroup.mk g
+  let τ := PWτ(hα, hs)
+  have hbox (f f' : P) (hf' : f'.val = schwartzBruhatUnitTranslate g f.val) :
+      f' ∈ W X ↔ f ∈ W Y := by
+    have he (z : ℝ) (b : P) : b.val ∈ (W z).map (adelePolarSubspace F).subtype ↔ b ∈ W z := by
+      constructor
+      · rintro ⟨c, hc, hcb⟩
+        exact (Subtype.ext hcb : c = b) ▸ hc
+      · exact fun hb ↦ ⟨b, hb, rfl⟩
+    rw [← he X f', ← he Y f, hf']
+    exact h f.val
+  have hbox_inv (f f' : P) (hf' : f'.val = schwartzBruhatUnitTranslate g⁻¹ f.val) :
+      f' ∈ W Y ↔ f ∈ W X := by
+    have hf : f.val = schwartzBruhatUnitTranslate g f'.val := by
+      rw [hf']
+      simpa only [inv_inv] using (primaryPW_translate_inverse g⁻¹ f.val).symm
+    exact (hbox f' f hf).symm
+  let nextStage := divisorialThetaStage ω (primaryDivisorialPlaces F S (k + 1))
+  have hDmem (c : ℝ) (f : P) : f ∈ D c ↔ f ∈ W c ∧
+      (Submodule.Quotient.mk (polarPV(T) f) : Θ(ω)) ∈ nextStage := by
+    change f ∈ W c ⊓ nextStage.comap (divisorialThetaRepresentative ω T) ↔ _
+    exact Submodule.mem_inf
+  have hden (a : I𝔽) (c : ℝ) (f f' : P)
+      (hf' : f'.val = schwartzBruhatUnitTranslate a f.val) (hf : f ∈ D c) :
+      divisorialThetaRepresentative ω T f' ∈
+        divisorialThetaStage ω (primaryDivisorialPlaces F S (k + 1)) := by
+    have hfStage := ((hDmem c f).mp hf).2
+    obtain ⟨b, hb, -⟩ := (exists_globalThetaSobolevAction (F := F) (1 / 2)
+      (neg_le_self hα) hs).choose_spec.2.2 a (polarPV(T) f)
+    have htranslated := primaryPW_stage_translate hα hs ω
+      (primaryDivisorialPlaces F S (k + 1)) a (polarPV(T) f) b hb hfStage
+    have heq : (Submodule.Quotient.mk (polarPV(T) f') : Θ(ω)) = Submodule.Quotient.mk b :=
+      (primaryPW_thetaClass_eq_iff ω _ _).mpr ((primaryPW_principalValue_translate ω T a f f' hf').trans
+        (congrArg (homogeneousAdelicTheta ω) hb.symm))
+    change (Submodule.Quotient.mk (polarPV(T) f') : Θ(ω)) ∈ nextStage
+    exact heq.symm ▸ htranslated
+  have part (a : I𝔽) (A B : Submodule ℂ P)
+      (ha : ∀ f f' : P, f'.val = schwartzBruhatUnitTranslate a f.val → f ∈ A → f' ∈ B) :
+      A.map uk ≤ (B.map uk).comap (τ (QuotientGroup.mk a)).toLinearMap := by
+    rintro _ ⟨f, hf, rfl⟩
+    obtain ⟨f', hf', -⟩ := (exists_globalThetaSobolevAction (F := F) (1 / 2)
+      (neg_le_self hα) hs).choose_spec.2.2 a f
+    change τ (QuotientGroup.mk a) (u (polarPV(T) f)) ∈ B.map uk
+    rw [primaryPW_strip_principalValue_translate hα hs ω u hu T a f f' hf']
+    apply Submodule.smul_of_tower_mem
+    exact ⟨f', ha f f' hf' hf, rfl⟩
+  have hLR (x : PWStrip(α, s)) : τ q (τ q⁻¹ x) = x := by
+    change ((τ q) * (τ q⁻¹)) x = x
+    rw [← map_mul, mul_inv_cancel, map_one]
+    rfl
+  have hRL (x : PWStrip(α, s)) : τ q⁻¹ (τ q x) = x := by
+    change ((τ q⁻¹) * (τ q)) x = x
+    rw [← map_mul, inv_mul_cancel, map_one]
+    rfl
+  have hpartInv (A B : Submodule ℂ P)
+      (ha : ∀ f f' : P, f'.val = schwartzBruhatUnitTranslate g⁻¹ f.val → f ∈ A → f' ∈ B) :
+      A.map uk ≤ (B.map uk).comap (τ q⁻¹).toLinearMap := by
+    simpa only [q, QuotientGroup.mk_inv] using part g⁻¹ A B ha
+  refine ⟨v, ?_, ?_⟩
+  · apply primaryPW_closure_translate (τ q) (τ q⁻¹) hLR hRL
+    · exact part g _ _ fun f f' h' hf ↦ (hbox f f' h').mpr hf
+    · exact hpartInv _ _ fun f f' h' hf ↦ (hbox_inv f f' h').mpr hf
+  · apply primaryPW_closure_translate (τ q) (τ q⁻¹) hLR hRL
+    · exact part g _ _ fun f f' h' hf ↦ (hDmem X f').mpr
+        ⟨(hbox f f' h').mpr ((hDmem Y f).mp hf).1, hden g Y f f' h' hf⟩
+    · exact hpartInv _ _ fun f f' h' hf ↦ (hDmem Y f').mpr
+        ⟨(hbox_inv f f' h').mpr ((hDmem X f).mp hf).1, hden g⁻¹ X f f' h' hf⟩
+
+private theorem primaryPW_quotient_translate {H : Type*} [NormedAddCommGroup H] [NormedSpace ℂ H]
+    (E : H ≃L[ℂ] H) (A B D N : Submodule ℂ H)
+    (hAB : A.map E.toLinearEquiv.toLinearMap = B)
+    (hDN : D.map E.toLinearEquiv.toLinearMap = N) :
+    let E' := E.ofSubmodules A B hAB
+    ∃ Q : (A ⧸ D.comap A.subtype) ≃L[ℂ] (B ⧸ N.comap B.subtype),
+      ∀ a : A, Q ((D.comap A.subtype).mkQ a) = (N.comap B.subtype).mkQ (E' a) := by
+  intro E'
+  have hD (x : A) : E' x ∈ N.comap B.subtype ↔ x ∈ D.comap A.subtype := by
+    change E x.val ∈ N ↔ x.val ∈ D
+    rw [← hDN]
+    constructor
+    · rintro ⟨y, hy, he⟩
+      exact E.injective he ▸ hy
+    · exact fun h ↦ ⟨x.val, h, rfl⟩
+  have hN (y : B) : E'.symm y ∈ D.comap A.subtype ↔ y ∈ N.comap B.subtype := by
+    simpa only [ContinuousLinearEquiv.apply_symm_apply] using (hD (E'.symm y)).symm
+  let leftDenominator := D.comap A.subtype
+  let rightDenominator := N.comap B.subtype
+  let C := leftDenominator.liftQL (rightDenominator.mkQL.comp E'.toContinuousLinearMap)
+    (fun x hx ↦ (Submodule.Quotient.mk_eq_zero rightDenominator).mpr ((hD x).mpr hx))
+  let C' := rightDenominator.liftQL (leftDenominator.mkQL.comp E'.symm.toContinuousLinearMap)
+    (fun y hy ↦ (Submodule.Quotient.mk_eq_zero leftDenominator).mpr ((hN y).mpr hy))
+  have hl : Function.LeftInverse C' C := by
+    intro x
+    obtain ⟨a, rfl⟩ := leftDenominator.mkQ_surjective x
+    change leftDenominator.mkQ (E'.symm (E' a)) = leftDenominator.mkQ a
+    rw [E'.symm_apply_apply]
+  have hr : Function.RightInverse C' C := by
+    intro y
+    obtain ⟨b, rfl⟩ := rightDenominator.mkQ_surjective y
+    change rightDenominator.mkQ (E' (E'.symm b)) = rightDenominator.mkQ b
+    rw [E'.apply_symm_apply]
+  exact ⟨ContinuousLinearEquiv.equivOfInverse C C' hl hr, fun _ ↦ rfl⟩
+
+/-- Paper: (11.3.1.3), p. 494. If a group action by continuous linear maps carries
+both a stage submodule and its denominator onto the corresponding submodules of
+another stage, it induces a continuous linear equivalence of the successive quotients.
+Reconstruction: Apply the two transport equalities to the quotient of each stage. -/
+theorem continuousLinearEquiv_quotient_of_submodule_transports {G H : Type*} [Group G]
+    [NormedAddCommGroup H] [NormedSpace ℂ H] (ρ : G →* (H →L[ℂ] H)) (g : G)
+    (A B D N : Submodule ℂ H) (hAB : A.map (ρ g).toLinearMap = B)
+    (hDN : D.map (ρ g).toLinearMap = N) :
+    Nonempty ((A ⧸ D.comap A.subtype) ≃L[ℂ] (B ⧸ N.comap B.subtype)) := by
+  let E := ContinuousLinearEquiv.ofUnit (ρ.toHomUnits g)
+  obtain ⟨Q, -⟩ := primaryPW_quotient_translate E A B D N hAB hDN
+  exact ⟨Q⟩
 
 private theorem primaryDivisorialAbsolutePW_equiv_of_kernel
     {E A B : Type*} [AddCommGroup E] [Module ℂ E] [AddCommGroup A] [Module ℂ A]

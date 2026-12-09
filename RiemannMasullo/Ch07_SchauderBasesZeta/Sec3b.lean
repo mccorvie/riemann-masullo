@@ -95,6 +95,75 @@ theorem isCompact_sLocalPWBox (X : ℝ) : IsCompact (sLocalPWBox S X) := by
   rw [hbox]
   exact (isCompact_univ_pi hA).prod (isCompact_univ_pi hD)
 
+private theorem exists_normPowerBall_dilation (K : Type*) [NontriviallyNormedField K]
+    [ProperSpace K] {m : ℕ} (hm : m ≠ 0) {X Y : ℝ} (hX : 0 < X) (hY : 0 < Y) :
+    ∃ a : Kˣ, ∀ z : K, ‖(a : K) * z‖ ^ m ≤ Y ↔ ‖z‖ ^ m ≤ X := by
+  have attained (r : ℝ) (hr : 0 < r) :
+      ∃ x : K, 0 < ‖x‖ ∧ ∀ z : K, ‖z‖ ^ m ≤ r ↔ ‖z‖ ≤ ‖x‖ := by
+    let B : Set K := {z | ‖z‖ ^ m ≤ r}
+    have hcompact : IsCompact B := by
+      refine (isCompact_closedBall (0 : K) (max 1 r)).of_isClosed_subset
+        (isClosed_le (continuous_norm.pow m) continuous_const) ?_
+      intro z hz
+      rw [Metric.mem_closedBall, dist_zero_right]
+      by_cases h : ‖z‖ ≤ 1
+      · exact h.trans (le_max_left _ _)
+      · exact ((le_self_pow₀ (le_of_not_ge h) hm).trans hz).trans (le_max_right _ _)
+    obtain ⟨w, hwpos, hw⟩ := NormedField.exists_norm_lt K (lt_min zero_lt_one hr)
+    have hwmem : w ∈ B := by
+      change ‖w‖ ^ m ≤ r
+      obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hm
+      rw [pow_succ]
+      exact (mul_le_of_le_one_left (norm_nonneg w)
+        (pow_le_one₀ (norm_nonneg w) ((lt_min_iff.mp hw).1.le))).trans (lt_min_iff.mp hw).2.le
+    obtain ⟨x, hx, hmax⟩ := hcompact.exists_isMaxOn ⟨w, hwmem⟩ continuous_norm.continuousOn
+    refine ⟨x, hwpos.trans_le ((isMaxOn_iff.mp hmax) w hwmem), fun z ↦ ?_⟩
+    exact ⟨(isMaxOn_iff.mp hmax) z, fun hz ↦ (pow_le_pow_left₀ (norm_nonneg z) hz m).trans hx⟩
+  obtain ⟨x, hx, hxbox⟩ := attained X hX
+  obtain ⟨y, hy, hybox⟩ := attained Y hY
+  refine ⟨Units.mk0 (y / x) (div_ne_zero (norm_pos_iff.mp hy) (norm_pos_iff.mp hx)), fun z ↦ ?_⟩
+  change ‖(y / x) * z‖ ^ m ≤ Y ↔ ‖z‖ ^ m ≤ X
+  rw [hybox, hxbox, norm_mul, norm_div, div_mul_eq_mul_div, div_le_iff₀ hx]
+  exact mul_le_mul_iff_right₀ hy
+
+/-- Paper: Definition 7.3.2.1(1), p. 351. A single S-local idele takes any positive
+Fourier box exactly to any other positive Fourier box under multiplication.
+Reconstruction: At a finite place use the largest attained norm inside each radius. -/
+theorem exists_sLocalPWBox_dilation {X Y : ℝ} (hX : 0 < X) (hY : 0 < Y) :
+    ∃ a : (SAdeleRing F S)ˣ, ∀ z : SAdeleRing F S,
+      a.val * z ∈ sLocalPWBox S Y ↔ z ∈ sLocalPWBox S X := by
+  classical
+  have arch (w : InfinitePlace F) : ∃ a : w.Completionˣ,
+      ∀ z : w.Completion, ‖(a : w.Completion) * z‖ ^ w.mult ≤ Y ↔ ‖z‖ ^ w.mult ≤ X := by
+    have he := InfinitePlace.Completion.isometry_extensionEmbedding w
+    let : ProperSpace w.Completion :=
+      LipschitzWith.properSpace he.isClosedEmbedding.isProperMap he.lipschitzWith
+    let : NontriviallyNormedField w.Completion := ⟨⟨2, by
+      rw [← he.norm_map_of_map_zero (map_zero _) (2 : w.Completion), map_ofNat]
+      norm_num⟩⟩
+    exact exists_normPowerBall_dilation w.Completion w.mult_ne_zero hX hY
+  have finite (v : S) : ∃ a : (v.val.adicCompletion F)ˣ,
+      ∀ z : v.val.adicCompletion F, ‖(a : v.val.adicCompletion F) * z‖ ≤ Y ↔ ‖z‖ ≤ X := by
+    let := properSpace_adicCompletion v.val (K := F)
+    let val : Valuation (v.val.adicCompletion F) (WithZero (Multiplicative ℤ)) := Valued.v
+    obtain ⟨p, hp⟩ := val.exists_isUniformizer_of_isCyclic_of_nontrivial
+    have hn : ‖(p : v.val.adicCompletion F)‖ < 1 := by
+      rw [norm_uniformizer_adicCompletion v.val (p : v.val.adicCompletion F) hp]
+      exact inv_lt_one_of_one_lt₀ (by exact_mod_cast HeightOneSpectrum.one_lt_absNorm v.val)
+    let : NontriviallyNormedField (v.val.adicCompletion F) :=
+      NontriviallyNormedField.ofNormNeOne ⟨(p : v.val.adicCompletion F), hp.ne_zero, hn.ne⟩
+    simpa only [pow_one] using
+      exists_normPowerBall_dilation (v.val.adicCompletion F) (m := 1) (by norm_num) hX hY
+  choose a ha using arch
+  choose b hb using finite
+  let u : (SAdeleRing F S)ˣ := MulEquiv.prodUnits.symm
+    (MulEquiv.piUnits.symm a, MulEquiv.piUnits.symm b)
+  refine ⟨u, fun z ↦ ?_⟩
+  change ((∀ w : InfinitePlace F, ‖(a w : w.Completion) * z.1 w‖ ^ w.mult ≤ Y) ∧
+      (∀ v : S, ‖(b v : v.val.adicCompletion F) * z.2 v‖ ≤ Y)) ↔
+    ((∀ w : InfinitePlace F, ‖z.1 w‖ ^ w.mult ≤ X) ∧ (∀ v : S, ‖z.2 v‖ ≤ X))
+  exact and_congr (forall_congr' fun w ↦ ha w (z.1 w)) (forall_congr' fun v ↦ hb v (z.2 v))
+
 local notation "inBand(" K ", " f ")" =>
   (HasCompactSupport (sAdeleSchwartzFourier f).val ∧
     tsupport (sAdeleSchwartzFourier f).val ⊆ Multiplicative.toAdd ⁻¹' K)
@@ -1268,12 +1337,11 @@ theorem sLocalAbsolutePW_localFourierSupport {S₀ : Finset (HeightOneSpectrum (
 
 end AbsoluteLevels
 
-/-- A dilate of a compactly supported function by a self-homeomorphism is compactly supported,
-and its support stays in a set whose preimage under the homeomorphism it contains. -/
-private theorem sLocalAbsolutePW_translate_support {G : Type*} [TopologicalSpace G]
-    (e : G ≃ₜ G) (b : ℂ) (φ ψ : G → ℂ) (hψ : ∀ x, ψ x = b * φ (e x)) (s : Set G)
-    (hs : e ⁻¹' s ⊆ s) (hc : HasCompactSupport φ) (hφ : tsupport φ ⊆ s) :
-    HasCompactSupport ψ ∧ tsupport ψ ⊆ s := by
+/-- Dilating a compactly supported function pulls its support back along the homeomorphism. -/
+private theorem sLocalAbsolutePW_translate_support_of_preimage_subset {G : Type*} [TopologicalSpace G]
+    (e : G ≃ₜ G) (b : ℂ) (φ ψ : G → ℂ) (hψ : ∀ x, ψ x = b * φ (e x)) (s t : Set G)
+    (hs : e ⁻¹' s ⊆ t) (hc : HasCompactSupport φ) (hφ : tsupport φ ⊆ s) :
+    HasCompactSupport ψ ∧ tsupport ψ ⊆ t := by
   have hsub : tsupport ψ ⊆ e ⁻¹' tsupport φ := by
     refine closure_minimal (fun x hx ↦ ?_) ((isClosed_tsupport φ).preimage e.continuous)
     refine subset_tsupport φ ?_
@@ -1282,6 +1350,14 @@ private theorem sLocalAbsolutePW_translate_support {G : Type*} [TopologicalSpace
   have hcomp : IsCompact (e ⁻¹' tsupport φ) := e.isCompact_preimage.mpr hc
   exact ⟨hcomp.of_isClosed_subset (isClosed_tsupport ψ) hsub,
     hsub.trans ((Set.preimage_mono hφ).trans hs)⟩
+
+/-- A dilate of a compactly supported function by a self-homeomorphism is compactly supported,
+and its support stays in a set whose preimage under the homeomorphism it contains. -/
+private theorem sLocalAbsolutePW_translate_support {G : Type*} [TopologicalSpace G]
+    (e : G ≃ₜ G) (b : ℂ) (φ ψ : G → ℂ) (hψ : ∀ x, ψ x = b * φ (e x)) (s : Set G)
+    (hs : e ⁻¹' s ⊆ s) (hc : HasCompactSupport φ) (hφ : tsupport φ ⊆ s) :
+    HasCompactSupport ψ ∧ tsupport ψ ⊆ s :=
+  sLocalAbsolutePW_translate_support_of_preimage_subset e b φ ψ hψ s s hs hc hφ
 
 /-- The S-adelic Fourier transform of a unit translate is a nonnegative multiple of the
 dilate of the Fourier transform by the same unit. -/
@@ -1340,6 +1416,173 @@ private theorem sLocalAbsolutePW_translate_fourier {F : Type*} [Field F] [Number
   change _ * star ((sAdeleStandardCharacter F T (x * y) : Circle) : ℂ) =
     _ * star ((sAdeleStandardCharacter F T (((↑u⁻¹ : A) * x) * ((u : A) * y)) : Circle) : ℂ)
   rw [mul_mul_mul_comm, Units.inv_mul, one_mul]
+
+/-- Paper: Definition 7.3.2.1(1), p. 351. If multiplication by an S-local idele
+identifies two Fourier boxes, inverse translation of the test identifies their
+Schwartz–Bruhat submodules.
+Reconstruction: The translating idele may scale the finite coordinates in S. -/
+theorem sLocalPWTests_unitTranslate_mem_iff_of_box {X Y : ℝ} (a : (SAdeleRing F S)ˣ)
+    (ha : ∀ z : SAdeleRing F S, a.val * z ∈ sLocalPWBox S Y ↔ z ∈ sLocalPWBox S X)
+    (f : B(S)) :
+    schwartzBruhatUnitTranslate a f ∈ sLocalPWTests (S := S) le_rfl (sLocalPWBox S X) ↔
+      f ∈ sLocalPWTests (S := S) le_rfl (sLocalPWBox S Y) := by
+  have move {small large : ℝ} (u : (SAdeleRing F S)ˣ)
+      (hu : ∀ z : SAdeleRing F S, u.val * z ∈ sLocalPWBox S large → z ∈ sLocalPWBox S small)
+      (g : B(S)) (hg : g ∈ sLocalPWTests (S := S) le_rfl (sLocalPWBox S large)) :
+      schwartzBruhatUnitTranslate u g ∈ sLocalPWTests (S := S) le_rfl (sLocalPWBox S small) := by
+    obtain ⟨g₀, hg₀, hc, hsupport⟩ := (mem_sLocalPWTests le_rfl (sLocalPWBox S large) g).mp hg
+    rw [sLocalAbsolutePW_transition_self] at hg₀
+    rw [← hg₀]
+    obtain ⟨b, hb⟩ := sLocalAbsolutePW_translate_fourier u
+    let e : Multiplicative (SAdeleRing F S) ≃ₜ Multiplicative (SAdeleRing F S) :=
+      { toFun := fun y ↦ Multiplicative.ofAdd ((u : SAdeleRing F S) * y.toAdd)
+        invFun := fun y ↦ Multiplicative.ofAdd ((↑u⁻¹ : SAdeleRing F S) * y.toAdd)
+        left_inv := fun y ↦ Multiplicative.ext (by simp [← mul_assoc])
+        right_inv := fun y ↦ Multiplicative.ext (by simp [← mul_assoc])
+        continuous_toFun := continuous_ofAdd.comp (continuous_const.mul continuous_toAdd)
+        continuous_invFun := continuous_ofAdd.comp (continuous_const.mul continuous_toAdd) }
+    refine (mem_sLocalPWTests le_rfl (sLocalPWBox S small) _).mpr
+      ⟨_, sLocalAbsolutePW_transition_self _, ?_⟩
+    exact sLocalAbsolutePW_translate_support_of_preimage_subset e ((b : ℝ) : ℂ)
+      (sAdeleSchwartzFourier g₀).val
+      (sAdeleSchwartzFourier (schwartzBruhatUnitTranslate u g₀)).val
+      (fun z ↦ hb g₀ z.toAdd) (Multiplicative.toAdd ⁻¹' sLocalPWBox S large)
+      (Multiplicative.toAdd ⁻¹' sLocalPWBox S small) (fun z hz ↦ hu z.toAdd hz) hc hsupport
+  constructor
+  · intro h
+    have haInv : ∀ z : SAdeleRing F S, (a⁻¹).val * z ∈ sLocalPWBox S X →
+        z ∈ sLocalPWBox S Y := by
+      intro z hz
+      have h := (ha ((a⁻¹).val * z)).mpr hz
+      change a.val * (a.inv * z) ∈ sLocalPWBox S Y at h
+      simpa only [← mul_assoc, a.val_inv, one_mul] using h
+    have hcancel : schwartzBruhatUnitTranslate a⁻¹ (schwartzBruhatUnitTranslate a f) = f := by
+      apply Subtype.ext
+      funext x
+      change f (Multiplicative.ofAdd (a.inv * (a.val * x.toAdd))) = f (Multiplicative.ofAdd x.toAdd)
+      simp only [← mul_assoc, a.inv_val, one_mul]
+    simpa only [hcancel] using move a⁻¹ haInv _ h
+  · exact move a (fun z ↦ (ha z).mp) f
+
+private theorem sLocalPW_unitTranslate_inv (a : (SAdeleRing F T)ˣ) (f : B(T)) :
+    schwartzBruhatUnitTranslate a⁻¹ (schwartzBruhatUnitTranslate a f) = f := by
+  apply Subtype.ext
+  funext x
+  change f (Multiplicative.ofAdd (a.inv * (a.val * x.toAdd))) = f (Multiplicative.ofAdd x.toAdd)
+  simp only [← mul_assoc, a.inv_val, one_mul]
+
+/-- Paper: Definition 7.3.2.1(1), p. 351. If translation changes one S-adelic
+Fourier box to another, the translation also identifies their images in any larger
+finite stage T.
+Reconstruction: Use the integer-indicator transition and translate by the same idele
+at both stages. -/
+theorem sLocalPWTests_transition_unitTranslate_mem_iff_of_box (hST : S ⊆ T)
+    {X Y : ℝ} (u : (integralAdelesOutside F S)ˣ) (f : B(T)) :
+    let g := integralIdeleInsertion F S u
+    let a := Units.map (adeleProjection F S).toMonoidHom g
+    let b := Units.map (adeleProjection F T).toMonoidHom g
+    (∀ z : SAdeleRing F S, a.val * z ∈ sLocalPWBox S Y ↔ z ∈ sLocalPWBox S X) →
+      (schwartzBruhatUnitTranslate b f ∈ sLocalPWTests hST (sLocalPWBox S X) ↔
+        f ∈ sLocalPWTests hST (sLocalPWBox S Y)) := by
+  intro g a b hbox
+  have move {small large : ℝ} (v : (integralAdelesOutside F S)ˣ) (k : B(T)) :
+      let d := integralIdeleInsertion F S v
+      let a' := Units.map (adeleProjection F S).toMonoidHom d
+      let b' := Units.map (adeleProjection F T).toMonoidHom d
+      (∀ z : SAdeleRing F S, a'.val * z ∈ sLocalPWBox S large ↔ z ∈ sLocalPWBox S small) →
+      k ∈ sLocalPWTests hST (sLocalPWBox S large) →
+        schwartzBruhatUnitTranslate b' k ∈ sLocalPWTests hST (sLocalPWBox S small) := by
+    intro d a' b' hchange hk
+    obtain ⟨j, rfl, hc, hsupport⟩ := (mem_sLocalPWTests hST (sLocalPWBox S large) k).mp hk
+    have hj : j ∈ sLocalPWTests (S := S) le_rfl (sLocalPWBox S large) :=
+      (mem_sLocalPWTests le_rfl (sLocalPWBox S large) j).mpr
+        ⟨j, sLocalAbsolutePW_transition_self j, hc, hsupport⟩
+    have ht := (sLocalPWTests_unitTranslate_mem_iff_of_box a' hchange j).mpr hj
+    obtain ⟨j', hj', hc', hsupport'⟩ :=
+      (mem_sLocalPWTests le_rfl (sLocalPWBox S small) _).mp ht
+    rw [sLocalAbsolutePW_transition_self] at hj'
+    refine (mem_sLocalPWTests hST (sLocalPWBox S small) _).mpr ⟨j', ?_, hc', hsupport'⟩
+    exact (congrArg (sAdeleSchwartzTransition F hST) hj').trans
+      (testTransition_translate_eq hST v j)
+  constructor
+  · intro hf
+    have hboxInv (z : SAdeleRing F S) :
+        (a⁻¹).val * z ∈ sLocalPWBox S X ↔ z ∈ sLocalPWBox S Y := by
+      change a.inv * z ∈ sLocalPWBox S X ↔ z ∈ sLocalPWBox S Y
+      have h := (hbox (a.inv * z)).symm
+      simpa only [← mul_assoc, a.val_inv, one_mul] using h
+    have haInv : Units.map (adeleProjection F S).toMonoidHom
+        (integralIdeleInsertion F S u⁻¹) = a⁻¹ := by
+      simp only [a, g, map_inv]
+    have hbInv : Units.map (adeleProjection F T).toMonoidHom
+        (integralIdeleInsertion F S u⁻¹) = b⁻¹ := by
+      simp only [b, g, map_inv]
+    have h := move u⁻¹ (schwartzBruhatUnitTranslate b f)
+      (by simpa only [haInv] using hboxInv) hf
+    simpa only [hbInv, sLocalPW_unitTranslate_inv] using h
+  · exact move u f hbox
+
+/-- Paper: Equation (7.2.2.3), p. 340. Translation by a local idele preserves
+and detects vanishing at zero before and after the additive Fourier transform. -/
+theorem sAdelePolarSubspace_unitTranslate_mem_iff (a : (SAdeleRing F T)ˣ) (f : B(T)) :
+    schwartzBruhatUnitTranslate a f ∈ sAdelePolarSubspace F T ↔
+      f ∈ sAdelePolarSubspace F T := by
+  have move (b : (SAdeleRing F T)ˣ) (k : B(T)) (hk : k ∈ sAdelePolarSubspace F T) :
+      schwartzBruhatUnitTranslate b k ∈ sAdelePolarSubspace F T := by
+    obtain ⟨h0, h1⟩ := (mem_sAdelePolarSubspace _).mp hk
+    obtain ⟨r, hr⟩ := sLocalAbsolutePW_translate_fourier b
+    refine (mem_sAdelePolarSubspace _).mpr ⟨?_, ?_⟩
+    · rw [schwartzBruhatUnitTranslate_apply, mul_zero]
+      exact h0
+    · rw [hr k 0, mul_zero, h1, mul_zero]
+  constructor
+  · intro h
+    simpa only [sLocalPW_unitTranslate_inv] using move a⁻¹ _ h
+  · exact move a f
+
+/-- Paper: (11.3.1.3)–(11.3.1.4), p. 494. Translation to a different S-adelic
+Fourier box intertwines the polar test spaces after insertion into any finite T-stage.
+Reconstruction: The S-idele acts through its image at T, with components one at new places. -/
+theorem sLocalPolarPWTests_transition_unitTranslate_mem_iff_of_box (hST : S ⊆ T)
+    {X Y : ℝ} (u : (integralAdelesOutside F S)ˣ) (f : B(T)) :
+    let g := integralIdeleInsertion F S u
+    let a := Units.map (adeleProjection F S).toMonoidHom g
+    let b := Units.map (adeleProjection F T).toMonoidHom g
+    (∀ z : SAdeleRing F S, a.val * z ∈ sLocalPWBox S Y ↔ z ∈ sLocalPWBox S X) →
+      (schwartzBruhatUnitTranslate b f ∈ sLocalPWTests hST (sLocalPWBox S X) ⊓
+          sAdelePolarSubspace F T ↔
+        f ∈ sLocalPWTests hST (sLocalPWBox S Y) ⊓ sAdelePolarSubspace F T) := by
+  intro g a b hbox
+  exact and_congr (sLocalPWTests_transition_unitTranslate_mem_iff_of_box hST u f hbox)
+    (sAdelePolarSubspace_unitTranslate_mem_iff b f)
+
+/-- Paper: (11.3.1.3)–(11.3.1.4), p. 494. Every two positive S-adelic Fourier
+widths give equivalent polar test spaces after transition to any finite T-stage.
+Reconstruction: One idele works for every T containing S. -/
+theorem exists_sLocalPolarPWTests_transition_unitTranslate {X Y : ℝ}
+    (hX : 0 < X) (hY : 0 < Y) :
+    ∃ u : (integralAdelesOutside F S)ˣ, ∀ {T : Finset V} (hST : S ⊆ T) (f : B(T)),
+      let b := Units.map (adeleProjection F T).toMonoidHom (integralIdeleInsertion F S u)
+      schwartzBruhatUnitTranslate b f ∈ sLocalPWTests hST (sLocalPWBox S X) ⊓
+          sAdelePolarSubspace F T ↔
+        f ∈ sLocalPWTests hST (sLocalPWBox S Y) ⊓ sAdelePolarSubspace F T := by
+  obtain ⟨a, hbox⟩ := exists_sLocalPWBox_dilation (F := F) (S := S) hX hY
+  let g := sIdeleInsertion F S a
+  have hg : g ∈ Set.range (integralIdeleInsertion F S) := by
+    apply (mem_range_integralIdeleInsertion F S g).mpr
+    intro v hv
+    have hinv : g⁻¹ = sIdeleInsertion F S a⁻¹ := (map_inv _ _).symm
+    change g.val.2 v ∈ _ ∧ (g⁻¹).val.2 v ∈ _
+    change (sIdeleInsertion F S a).val.2 v ∈ _ ∧ (g⁻¹).val.2 v ∈ _
+    rw [hinv, (sIdeleInsertion_apply F S a).2.2 v hv,
+      (sIdeleInsertion_apply F S a⁻¹).2.2 v hv]
+    exact ⟨one_mem _, one_mem _⟩
+  obtain ⟨u, hu⟩ := hg
+  have ha : Units.map (adeleProjection F S).toMonoidHom g = a :=
+    Units.ext (Prod.ext (sIdeleInsertion_apply F S a).1
+      (funext (sIdeleInsertion_apply F S a).2.1))
+  refine ⟨u, fun hST f ↦ sLocalPolarPWTests_transition_unitTranslate_mem_iff_of_box hST u f ?_⟩
+  simpa only [hu, ha] using hbox
 
 /-- A level built from a Fourier region that is stable under shrinking by ideles of absolute
 value at least one at the infinite places and one at the finite places is preserved by the
