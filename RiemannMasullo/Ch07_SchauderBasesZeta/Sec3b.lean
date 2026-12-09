@@ -1,5 +1,6 @@
 module
 
+import Mathlib.Algebra.Field.Periodic
 import RiemannMasullo.ForMathlib.Analysis.LocallyConvex.MittagLefflerLift
 import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 
@@ -6850,6 +6851,409 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation_masks {E Q : Type*}
   change D i (π x) = _
   rw [hx, show D i (M a) = b i * u i from hf a i]
   simp [u, mul_ite]
+
+private def commonPrimeEulerDenominator (u : ℂ) (k : ℕ) (t : ℝ) : ℂ :=
+  1 - u * Complex.exp (-(k : ℂ) * Complex.I * (t : ℂ))
+
+private theorem commonPrimeEulerDenominator_hasDerivAt (u : ℂ) (k : ℕ) (t : ℝ) :
+    HasDerivAt (commonPrimeEulerDenominator u k)
+      ((k : ℂ) * Complex.I * (u * Complex.exp (-(k : ℂ) * Complex.I * (t : ℂ)))) t := by
+  have hcoe : HasDerivAt (fun s : ℝ ↦ (s : ℂ)) 1 t := by
+    exact Complex.ofRealCLM.hasFDerivAt.hasDerivAt
+  convert (((hcoe.const_mul (-(k : ℂ) * Complex.I)).cexp.const_mul u).const_sub 1) using 1
+  · funext x
+    unfold commonPrimeEulerDenominator
+    rfl
+  · ring
+
+private theorem tendsto_mul_inv_commonPrimeEulerDenominator (u : ℂ) {k : ℕ} (hk : k ≠ 0)
+    (a : ℝ) :
+    Tendsto (fun t : ℝ ↦ ((t - a : ℝ) : ℂ) * (commonPrimeEulerDenominator u k t)⁻¹)
+      (𝓝[≠] a) (𝓝 (if commonPrimeEulerDenominator u k a = 0 then ((k : ℂ) * Complex.I)⁻¹ else 0)) := by
+  have hd := commonPrimeEulerDenominator_hasDerivAt u k a
+  by_cases ha : commonPrimeEulerDenominator u k a = 0
+  · rw [ite_eq_left ha]
+    have hp : u * Complex.exp (-(k : ℂ) * Complex.I * (a : ℂ)) = 1 :=
+      (sub_eq_zero.mp ha).symm
+    have hl := hd.tendsto_slope
+    simp only [hp, mul_one] at hl
+    have hn : (k : ℂ) * Complex.I ≠ 0 := mul_ne_zero (Nat.cast_ne_zero.mpr hk) Complex.I_ne_zero
+    refine (hl.inv₀ hn).congr' (Eventually.of_forall fun t ↦ ?_)
+    rw [slope_def_module, ha, sub_zero]
+    simp [Complex.real_smul, mul_inv_rev, mul_comm]
+  · rw [ite_eq_right ha]
+    have ht : Tendsto (fun t : ℝ ↦ ((t - a : ℝ) : ℂ)) (𝓝[≠] a) (𝓝 0) := by
+      have hc : Continuous (fun t : ℝ ↦ ((t - a : ℝ) : ℂ)) := by fun_prop
+      simpa using hc.continuousAt.tendsto.mono_left (nhdsWithin_le_nhds : 𝓝[≠] a ≤ 𝓝 a)
+    have hv := (hd.continuousAt.inv₀ ha).tendsto.mono_left (nhdsWithin_le_nhds : 𝓝[≠] a ≤ 𝓝 a)
+    simpa using ht.mul hv
+
+private theorem commonPrimeEulerDenominator_periodic (u : ℂ) (k : ℕ) :
+    Periodic (commonPrimeEulerDenominator u k) (2 * Real.pi) := by
+  intro t
+  unfold commonPrimeEulerDenominator
+  have he : Complex.exp (-(k : ℂ) * Complex.I * ((2 * Real.pi : ℝ) : ℂ)) = 1 := by
+    rw [show -(k : ℂ) * Complex.I * ((2 * Real.pi : ℝ) : ℂ) =
+      ((-(k : ℤ) : ℤ) : ℂ) * (2 * (Real.pi : ℂ) * Complex.I) by push_cast; ring,
+      Complex.exp_int_mul, Complex.exp_two_pi_mul_I, one_zpow]
+  rw [Complex.ofReal_add, mul_add, Complex.exp_add, he, mul_one]
+
+/-- Paper: Theorem 7.3.3.4, p. 360, and the change of coefficients on pp. 349–350.
+For finite Euler factors over a single rational prime, the normalized first logarithmic
+row controls each individual factor, uniformly at every ordinate. The positive integer
+`degree i` is the residue degree above that prime. Exact poles have the totalized value zero.
+Reconstruction: The angular coordinate is the ordinate multiplied by the logarithm of the
+underlying rational prime. The estimate concerns the finite row in the first Laurent ratio. -/
+theorem commonPrimeEuler_factors_le_firstLogarithmicRow {ι : Type*} [Fintype ι]
+    (phase : ι → ℂ) (degree : ι → ℕ) (hdegree : ∀ i, degree i ≠ 0) :
+    let E (i : ι) (t : ℝ) := (1 - phase i * Complex.exp (-(degree i : ℂ) * Complex.I * (t : ℂ)))⁻¹
+    ∃ C > (0 : ℝ), ∀ (i : ι) (t : ℝ), ‖E i t‖ ≤ C *
+      (1 + ‖∑ j, (degree j : ℂ) * (if E j t = 0 then 0 else E j t - 1)‖) := by
+  intro E
+  classical
+  let S (t : ℝ) := ∑ j : ι, (degree j : ℂ) * E j t
+  have hE (i : ι) (t : ℝ) : E i t = (commonPrimeEulerDenominator (phase i) (degree i) t)⁻¹ := rfl
+  have hlocal (i : ι) (a : ℝ) : ∃ C > (0 : ℝ), ∀ᶠ t in 𝓝 a,
+      ‖E i t‖ ≤ C * (1 + ‖S t‖) := by
+    let r (j : ι) : ℂ := if commonPrimeEulerDenominator (phase j) (degree j) a = 0 then
+      ((degree j : ℂ) * Complex.I)⁻¹ else 0
+    have hlim (j : ι) : Tendsto (fun t : ℝ ↦ ((t - a : ℝ) : ℂ) * E j t) (𝓝[≠] a) (𝓝 (r j)) :=
+      tendsto_mul_inv_commonPrimeEulerDenominator (phase j) (hdegree j) a
+    by_cases ha : commonPrimeEulerDenominator (phase i) (degree i) a = 0
+    · let R := ∑ j : ι, (degree j : ℂ) * r j
+      let poles := Finset.univ.filter fun j : ι ↦ commonPrimeEulerDenominator (phase j) (degree j) a = 0
+      have hpoles : poles.Nonempty := ⟨i, by simp [poles, ha]⟩
+      have hR : R = (poles.card : ℂ) * Complex.I⁻¹ := by
+        unfold R
+        rw [← nsmul_eq_mul, ← Finset.sum_const, Finset.sum_filter]
+        apply Finset.sum_congr rfl
+        intro j _
+        by_cases hj : commonPrimeEulerDenominator (phase j) (degree j) a = 0
+        · have hk : (degree j : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (hdegree j)
+          dsimp only [r]
+          rw [ite_eq_left hj, ite_eq_left hj, mul_inv_rev, mul_left_comm, mul_inv_cancel₀ hk, mul_one]
+        · simp [r, hj]
+      have hR0 : R ≠ 0 := by
+        rw [hR]
+        exact mul_ne_zero (Nat.cast_ne_zero.mpr hpoles.card_ne_zero) (inv_ne_zero Complex.I_ne_zero)
+      have hsum : Tendsto (fun t : ℝ ↦ ((t - a : ℝ) : ℂ) * S t) (𝓝[≠] a) (𝓝 R) := by
+        have hs := tendsto_finsetSum (s := (Finset.univ : Finset ι))
+          (fun j _ ↦ (tendsto_const_nhds (x := (degree j : ℂ))).mul (hlim j))
+        simpa only [R, S, Finset.mul_sum, mul_left_comm] using hs
+      let A := ‖r i‖ + 1
+      let B := ‖R‖ / 2
+      have hA : 0 < A := by dsimp [A]; positivity
+      have hB : 0 < B := half_pos (norm_pos_iff.mpr hR0)
+      have hlt : ∀ᶠ t in 𝓝[≠] a, ‖((t - a : ℝ) : ℂ) * E i t‖ < A :=
+        (hlim i).norm.eventually_lt_const (by dsimp [A]; linarith)
+      have hgt : ∀ᶠ t in 𝓝[≠] a, B < ‖((t - a : ℝ) : ℂ) * S t‖ :=
+        hsum.norm.eventually_const_lt (half_lt_self (norm_pos_iff.mpr hR0))
+      refine ⟨A / B, div_pos hA hB, ?_⟩
+      have hnear : ∀ᶠ t in 𝓝[≠] a, ‖E i t‖ ≤ A / B * (1 + ‖S t‖) := by
+        filter_upwards [hlt, hgt, self_mem_nhdsWithin] with t ht hs htne
+        have ht0 : 0 < ‖((t - a : ℝ) : ℂ)‖ :=
+          norm_pos_iff.mpr (Complex.ofReal_ne_zero.mpr (sub_ne_zero.mpr htne))
+        rw [norm_mul] at ht hs
+        have hinv := (div_mul_cancel₀ A hB.ne').symm
+        have hprod := mul_le_mul_of_nonneg_left hs.le (div_nonneg hA.le hB.le)
+        apply (mul_le_mul_iff_right₀ ht0).mp
+        calc
+          ‖((t - a : ℝ) : ℂ)‖ * ‖E i t‖ ≤ A := ht.le
+          _ ≤ A / B * (‖((t - a : ℝ) : ℂ)‖ * ‖S t‖) := hinv.trans_le hprod
+          _ ≤ ‖((t - a : ℝ) : ℂ)‖ * (A / B * (1 + ‖S t‖)) := by
+            rw [mul_left_comm]
+            gcongr
+            exact le_add_of_nonneg_left zero_le_one
+      rw [eventually_nhdsWithin_iff] at hnear
+      filter_upwards [hnear] with t ht
+      by_cases ht0 : t = a
+      · subst t
+        rw [hE, ha, inv_zero, norm_zero]
+        positivity
+      · exact ht ht0
+    · have hcont : ContinuousAt (E i) a :=
+        (commonPrimeEulerDenominator_hasDerivAt (phase i) (degree i) a).continuousAt.inv₀ ha
+      have hnear := hcont.tendsto.norm.eventually_lt_const
+        (show ‖E i a‖ < ‖E i a‖ + 1 by linarith)
+      refine ⟨‖E i a‖ + 1, by positivity, ?_⟩
+      filter_upwards [hnear] with t ht
+      exact ht.le.trans (le_mul_of_one_le_right (by positivity) (le_add_of_nonneg_right (norm_nonneg _)))
+  have hper (j : ι) : Periodic (E j) (2 * Real.pi) := fun t ↦ by
+    rw [hE, hE, commonPrimeEulerDenominator_periodic]
+  have hperS : Periodic S (2 * Real.pi) := fun t ↦ Finset.sum_congr rfl fun j _ ↦ by rw [hper j t]
+  have hglobal (i : ι) : ∃ C > (0 : ℝ), ∀ t : ℝ, ‖E i t‖ ≤ C * (1 + ‖S t‖) := by
+    choose C hC hnear using hlocal i
+    let U (a : ℝ) := {t : ℝ | ‖E i t‖ ≤ C a * (1 + ‖S t‖)}
+    obtain ⟨cover, hcover⟩ := isCompact_Icc.elim_nhds_subcover' (s := Icc 0 (2 * Real.pi))
+      (fun a _ ↦ U a) (fun a _ ↦ hnear a)
+    let M := 1 + ∑ a ∈ cover, C a
+    have hM : 0 < M := add_pos_of_pos_of_nonneg zero_lt_one
+      (Finset.sum_nonneg fun a _ ↦ (hC a).le)
+    refine ⟨M, hM, fun t ↦ ?_⟩
+    let a := toIcoMod (mul_pos (by norm_num : (0 : ℝ) < 2) Real.pi_pos) 0 t
+    let n := toIcoDiv (mul_pos (by norm_num : (0 : ℝ) < 2) Real.pi_pos) 0 t
+    have ha : a ∈ Icc 0 (2 * Real.pi) := Ico_subset_Icc_self (toIcoMod_mem_Ico' _ _)
+    have heq : a + n • (2 * Real.pi) = t := toIcoMod_add_toIcoDiv_zsmul _ _ _
+    rw [← heq, (hper i).zsmul n a, hperS.zsmul n a]
+    obtain ⟨b, hb, hab⟩ := mem_iUnion₂.mp (hcover ha)
+    have hbM : C b ≤ M := by
+      change C b ≤ 1 + ∑ b ∈ cover, C b
+      have hs : C b ≤ ∑ y ∈ cover, C y := Finset.single_le_sum
+        (fun y _ ↦ (hC (y : Icc (0 : ℝ) (2 * Real.pi))).le) hb
+      exact hs.trans (le_add_of_nonneg_left zero_le_one)
+    exact hab.trans (mul_le_mul_of_nonneg_right hbM (by positivity))
+  choose C hC hbound using hglobal
+  let M := 1 + ∑ i : ι, C i
+  let B := 1 + ∑ i : ι, (degree i : ℝ)
+  have hM : 0 < M := add_pos_of_pos_of_nonneg zero_lt_one (Finset.sum_nonneg fun i _ ↦ (hC i).le)
+  have hB : 0 < B := by dsimp [B]; positivity
+  refine ⟨M * B, mul_pos hM hB, fun i t ↦ ?_⟩
+  let U := ∑ j : ι, (degree j : ℂ) * (if E j t = 0 then 0 else E j t - 1)
+  have hsum : ‖S t - U‖ ≤ ∑ j : ι, (degree j : ℝ) := by
+    dsimp only [S, U]
+    rw [← Finset.sum_sub_distrib]
+    refine (norm_sum_le _ _).trans (Finset.sum_le_sum fun j _ ↦ ?_)
+    rw [← mul_sub]
+    by_cases hj : E j t = 0
+    · simp [hj]
+    · simp [hj]
+  have hSB : 1 + ‖S t‖ ≤ B * (1 + ‖U‖) := by
+    have hs := (norm_le_norm_sub_add (S t) U).trans (add_le_add_left hsum _)
+    have hdegrees : 0 ≤ ∑ j : ι, (degree j : ℝ) := Finset.sum_nonneg fun j _ ↦ Nat.cast_nonneg _
+    dsimp [B]
+    nlinarith [mul_nonneg hdegrees (norm_nonneg U)]
+  have hCM : C i ≤ M := (Finset.single_le_sum (fun j _ ↦ (hC j).le) (Finset.mem_univ i)).trans
+    (le_add_of_nonneg_left zero_le_one)
+  calc
+    ‖E i t‖ ≤ C i * (1 + ‖S t‖) := hbound i t
+    _ ≤ M * (B * (1 + ‖U‖)) := mul_le_mul hCM hSB (by positivity) hM.le
+    _ = (M * B) * (1 + ‖U‖) := (mul_assoc _ _ _).symm
+
+private theorem orbital_firstLaurentCoefficients_of_cleared (ρ A : ℂ → ℂ) (m k : ℕ)
+    (hA : AnalyticAt ℂ A 0)
+    (hρ : A =ᶠ[𝓝[≠] (0 : ℂ)] fun z ↦ z ^ m * ρ z) :
+    complexResidue (fun z ↦ ρ z * z ^ ((m : ℤ) - (k : ℤ) - 1)) 0 =
+      iteratedDeriv k A 0 / (k.factorial : ℂ) := by
+  refine (sLocalPrincipalPartCoeff_translate_congr (h := fun z ↦ A z / z ^ (k + 1)) ?_).trans
+    (sLocalPrincipalPartCoeff_lower_formula_cauchy hA k)
+  filter_upwards [hρ, self_mem_nhdsWithin] with z hz hne
+  have hn : z ≠ 0 := hne
+  rw [hz, ← zpow_natCast z m, ← zpow_natCast z (k + 1), mul_div_right_comm,
+    ← zpow_sub₀ hn, mul_comm]
+  push_cast
+  ring_nf
+
+private theorem orbital_firstLaurentRatio_finiteRow {ι : Type*} [Fintype ι]
+    (E : ι → ℂ) (l : ι → ℝ) :
+    logDeriv (fun z : ℂ ↦ ∏ v, (1 + (if E v = 0 then 0 else 1 - E v) *
+      (Complex.exp (-(l v : ℂ) * z) - 1))) 0 =
+      ∑ v, (l v : ℂ) * (if E v = 0 then 0 else E v - 1) := by
+  classical
+  let b (v : ι) := if E v = 0 then 0 else 1 - E v
+  let D (v : ι) (z : ℂ) := 1 + b v * (Complex.exp (-(l v : ℂ) * z) - 1)
+  have hD (v : ι) : HasDerivAt (D v) (b v * -(l v : ℂ)) 0 := by
+    have h := ((((hasDerivAt_id (0 : ℂ)).const_mul (-(l v : ℂ))).cexp.sub_const 1).const_mul
+      (b v)).const_add 1
+    simpa [D] using h
+  have hD0 (v : ι) : D v 0 = 1 := by simp [D]
+  change logDeriv (fun z : ℂ ↦ ∏ v, D v z) 0 = _
+  rw [logDeriv_fun_prod (fun v _ ↦ by simp [hD0]) (fun v _ ↦ (hD v).differentiableAt)]
+  apply Finset.sum_congr rfl
+  intro v _
+  rw [logDeriv_apply, hD0, div_one, (hD v).deriv]
+  by_cases hv : E v = 0
+  · simp [b, hv]
+  · simp only [b, ite_eq_right hv]
+    ring
+
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on pp. 349–350.
+When the finite stage lies over the primary prime `p` and at most one other rational
+prime `q`, a polynomial bound on the first Laurent ratio controls every finite Euler
+factor at the repeated primary poles. Several places can lie over `q`.
+Reconstruction: At a prime `q` the residues of the weighted finite row have the same
+phase at each common lattice site. A compact period gives a uniform comparison. -/
+theorem sLocalPWOrbital_eulerBounds_of_firstLaurentRatio_twoPrimes
+    (p q : Vℚ) (χ : PontryaginDual J₁(T)) (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T)))
+    (hplaces : ∀ v : T, v.val ∈ sLocalPrimaryPlaces T p ∨ v.val ∈ sLocalPrimaryPlaces T q) :
+    let twist := quasiCharacterNormTwist (m(T)) (isProperMap_sIdeleQuotientNorm F T).continuous
+    let coeff (c : QuasiCharacter J(T)) (k : ℕ) := complexResidue (fun z : ℂ ↦
+      sLocalRhoFactor (twist c z) * z ^ ((sLocalRhoPoleOrder c : ℤ) - (k : ℤ) - 1)) 0
+    let W (j : Iₚ(p, χ)) := 1 + ‖(existsUnique_complexPower (j.val.1.comp τ)).exists.choose‖
+    (∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), 1 < sLocalPrimaryPoleMultiplicity p j.val.1 →
+      ‖coeff j.val.1 1 / coeff j.val.1 0‖ ≤ C * W j ^ d) →
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), 1 < sLocalPrimaryPoleMultiplicity p j.val.1 →
+      ∀ v : T, ‖finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)‖ ≤ C * W j ^ d := by
+  intro twist coeff W hratio
+  classical
+  obtain ⟨d, C, hC, hcoeff⟩ := hratio
+  obtain ⟨r, hr, e, B, hB, hcleared⟩ :=
+    sLocalPWOrbital_bases_bounded_interpolation_laurent_cleared p χ τ hτ
+  obtain ⟨η, hchart⟩ := sLocalPWOrbital_bases_bounded_interpolation_laurent_chart p χ τ hτ
+  let E (j : Iₚ(p, χ)) (v : T) := finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+  let l (v : T) := Real.log (v.val.asIdeal.absNorm : ℝ)
+  let b (j : Iₚ(p, χ)) (v : T) := if E j v = 0 then 0 else 1 - E j v
+  let row (j : Iₚ(p, χ)) (v : T) := if E j v = 0 then 0 else E j v - 1
+  let D (j : Iₚ(p, χ)) (z : ℂ) := ∏ v : T, (1 + b j v * (Complex.exp (-(l v : ℂ) * z) - 1))
+  let s (j : Iₚ(p, χ)) := (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+  obtain ⟨hre, _⟩ := sLocalPWOrbital_bases_bounded_interpolation_laurent_centers p χ η s hchart
+  let Q := {v : T // v.val ∈ sLocalPrimaryPlaces T q}
+  let L : ℝ := Real.log (q.asIdeal.absNorm : ℝ)
+  have hL : 0 < L := Real.log_pos (by exact_mod_cast HeightOneSpectrum.one_lt_absNorm q)
+  let f (v : Q) := v.val.val.asIdeal.inertiaDeg (𝓞 ℚ)
+  have hf (v : Q) : f v ≠ 0 := by
+    let : v.val.val.asIdeal.IsPrime := v.val.val.isPrime
+    exact (Ideal.inertiaDeg_pos v.val.val.asIdeal (𝓞 ℚ)).ne'
+  have hl (v : Q) : l v.val = (f v : ℝ) * L := by
+    let : v.val.val.asIdeal.IsPrime := v.val.val.isPrime
+    let : v.val.val.asIdeal.LiesOver q.asIdeal :=
+      ⟨(congrArg HeightOneSpectrum.asIdeal ((mem_sLocalPrimaryPlaces q v.val.val).mp v.property).2).symm⟩
+    dsimp only [l, f, L]
+    rw [← Ideal.absNorm_pow_inertiaDeg q.asIdeal v.val.val.asIdeal, Nat.cast_pow, Real.log_pow]
+  let c := (⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ).comp η
+  choose a ha using fun v : Q ↦ sLocalPWOrbital_bases_bounded_interpolation_laurent_euler v.val c
+  let U (v : Q) (t : ℝ) := (1 - a v * Complex.exp (-(f v : ℂ) * Complex.I * (t : ℂ)))⁻¹
+  have hU (j : Iₚ(p, χ)) (v : Q) : E j v.val = U v (L * (s j).im) := by
+    have hs : s j = ((s j).im : ℂ) * Complex.I := by
+      apply Complex.ext <;> simp [hre j]
+    change finiteLocalEulerFactor v.val.val (sLocalFiniteRestriction v.val j.val.1) = _
+    rw [← hchart j, ha v (s j)]
+    dsimp only [U]
+    rw [show (Real.log (v.val.val.asIdeal.absNorm : ℝ) : ℂ) = (l v.val : ℂ) by rfl, hl]
+    have he : -(((f v : ℝ) * L : ℝ) : ℂ) * s j =
+      -(f v : ℂ) * Complex.I * ((L * (s j).im : ℝ) : ℂ) := by
+      conv_lhs => rw [hs]
+      push_cast
+      ring
+    rw [he]
+  obtain ⟨Cq, hCq, hbound⟩ := commonPrimeEuler_factors_le_firstLogarithmicRow a f hf
+  have hbase (v : T) : ∃ K ≥ (0 : ℝ), ∀ j : Iₚ(p, χ),
+      v.val ∉ sLocalPrimaryPlaces T q → ‖E j v‖ ≤ K := by
+    by_cases hv : v.val ∈ sLocalPrimaryPlaces T q
+    · exact ⟨0, le_rfl, fun _ h ↦ False.elim (h hv)⟩
+    · have hp := (hplaces v).resolve_right hv
+      obtain ⟨K, hK⟩ := sLocalPWOrbital_bases_bounded_interpolation_laurent_primary p χ v hp
+      exact ⟨max 0 K, le_max_left _ _, fun j _ ↦ (hK j).trans (le_max_right _ _)⟩
+  choose K hK hbase using hbase
+  let A := ∑ v : T, ‖(l v : ℂ)‖ * (K v + 1)
+  have hA : 0 ≤ A := Finset.sum_nonneg fun v _ ↦ mul_nonneg (norm_nonneg _) (by linarith [hK v])
+  let K' := C + B / r + A
+  have hK' : 0 ≤ K' := add_nonneg (add_nonneg hC (div_nonneg hB hr.le)) hA
+  let k := max d e
+  let M := (1 + ∑ v : T, K v) + Cq * (1 + K' / L)
+  have hM : 0 ≤ M := by
+    dsimp only [M]
+    exact add_nonneg (add_nonneg zero_le_one (Finset.sum_nonneg fun v _ ↦ hK v))
+      (mul_nonneg hCq.le (add_nonneg zero_le_one (div_nonneg hK' hL.le)))
+  refine ⟨k, M, hM, fun j hj v ↦ ?_⟩
+  have hW : 1 ≤ W j := le_add_of_nonneg_right (norm_nonneg _)
+  have hWk : 1 ≤ W j ^ k := one_le_pow₀ hW
+  have hrowBound : ‖∑ v : T, (l v : ℂ) * row j v‖ ≤ (C + B / r) * W j ^ k := by
+    obtain ⟨G, hG, hGe, hGb⟩ := hcleared j
+    change (G =ᶠ[𝓝[≠] (0 : ℂ)] fun z ↦ z ^ sLocalRhoPoleOrder j.val.1 *
+      sLocalRhoFactor (twist j.val.1 z) * D j z) at hGe
+    let ρ (z : ℂ) := sLocalRhoFactor (twist j.val.1 z)
+    let P (z : ℂ) := G z / D j z
+    have hD0 : D j 0 = 1 := by simp [D]
+    have hDa : AnalyticAt ℂ (D j) 0 := Finset.univ.analyticAt_fun_prod (fun i _ ↦ by fun_prop)
+    have hDne : D j 0 ≠ 0 := by simp [hD0]
+    have hGat := hG 0 (Metric.mem_closedBall_self hr.le)
+    have hP : AnalyticAt ℂ P 0 := hGat.fun_div hDa hDne
+    have hPe : P =ᶠ[𝓝[≠] (0 : ℂ)] fun z ↦ z ^ sLocalRhoPoleOrder j.val.1 * ρ z := by
+      filter_upwards [hGe, nhdsWithin_le_nhds (hDa.continuousAt.eventually_ne hDne)] with z hz hn
+      exact (congrArg (· / D j z) hz).trans (mul_div_cancel_right₀ _ hn)
+    have hc (i : ℕ) : coeff j.val.1 i = iteratedDeriv i P 0 / (i.factorial : ℂ) :=
+      orbital_firstLaurentCoefficients_of_cleared ρ P _ i hP hPe
+    have hc0 : coeff j.val.1 0 = P 0 := by simpa using hc 0
+    have hc1 : coeff j.val.1 1 = deriv P 0 := by simp [hc 1, iteratedDeriv_succ]
+    have hP0 : P 0 ≠ 0 := hc0 ▸ (sLocalPWOrbital_bases_bounded_interpolation_leading p χ j (0 : B(T))).1
+    have hG0 : G 0 ≠ 0 := by simpa [P, hD0] using hP0
+    have hlogP : logDeriv P 0 = coeff j.val.1 1 / coeff j.val.1 0 := by
+      rw [logDeriv_apply, hc0, hc1]
+    have hlogD : logDeriv (D j) 0 = deriv G 0 / G 0 - coeff j.val.1 1 / coeff j.val.1 0 := by
+      rw [← hlogP, logDeriv_fun_div 0 hG0 hDne hGat.differentiableAt hDa.differentiableAt,
+        logDeriv_apply G]
+      abel
+    have hdiff : DiffContOnCl ℂ (fun z ↦ G z / G 0) (Metric.ball 0 r) :=
+      (hG.differentiableOn.div_const _).diffContOnCl_ball Subset.rfl
+    have hG1 := Complex.norm_iteratedDeriv_le_of_forall_mem_sphere_norm_le 1 hr hdiff
+      (fun z hz ↦ hGb z (Metric.sphere_subset_closedBall hz))
+    rw [iteratedDeriv_div_const] at hG1
+    have hG' : ‖deriv G 0 / G 0‖ ≤ (B / r) * W j ^ e := by
+      simpa only [iteratedDeriv_succ, iteratedDeriv_zero, Nat.factorial_one, Nat.cast_one,
+        one_mul, pow_one, mul_div_right_comm] using hG1
+    have hrow : logDeriv (D j) 0 = ∑ v : T, (l v : ℂ) * row j v :=
+      orbital_firstLaurentRatio_finiteRow (E j) l
+    rw [← hrow, hlogD]
+    refine (norm_sub_le _ _).trans ?_
+    rw [add_mul]
+    have h₁ := (hcoeff j hj).trans (mul_le_mul_of_nonneg_left
+      (pow_le_pow_right₀ hW (le_max_left d e)) hC)
+    have h₂ := hG'.trans (mul_le_mul_of_nonneg_left (pow_le_pow_right₀ hW (le_max_right d e))
+      (div_nonneg hB hr.le))
+    exact (add_le_add h₂ h₁).trans_eq (add_comm _ _)
+  by_cases hv : v.val ∈ sLocalPrimaryPlaces T q
+  · let w : Q := ⟨v, hv⟩
+    let Rq := ∑ i : Q, (l i.val : ℂ) * row j i.val
+    let Rp := ∑ i ∈ (Finset.univ : Finset T).filter (fun i ↦ i.val ∉ sLocalPrimaryPlaces T q),
+      (l i : ℂ) * row j i
+    have hadd : Rq + Rp = ∑ i : T, (l i : ℂ) * row j i := by
+      let p (i : T) := i.val ∈ sLocalPrimaryPlaces T q
+      have heq : (∑ i ∈ (Finset.univ : Finset T).filter p, (l i : ℂ) * row j i) = Rq :=
+        Finset.sum_subtype (p := p) _ (by simp) (fun i : T ↦ (l i : ℂ) * row j i)
+      rw [← heq]
+      exact Finset.sum_filter_add_sum_filter_not _ _ _
+    have hRp : ‖Rp‖ ≤ A := by
+      let S' := (Finset.univ : Finset T).filter fun i ↦ i.val ∉ sLocalPrimaryPlaces T q
+      calc
+        ‖Rp‖ ≤ ∑ i ∈ S', ‖(l i : ℂ) * row j i‖ := norm_sum_le _ _
+        _ ≤ ∑ i ∈ S', ‖(l i : ℂ)‖ * (K i + 1) := Finset.sum_le_sum fun i hi ↦ ?_
+        _ ≤ A := Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ _) fun i _ _ ↦
+          mul_nonneg (norm_nonneg _) (by linarith [hK i])
+      rw [norm_mul]
+      apply mul_le_mul_of_nonneg_left _ (norm_nonneg _)
+      have hnorm := hbase i j (Finset.mem_filter.mp hi).2
+      by_cases hi0 : E j i = 0
+      · simpa [row, hi0] using (add_nonneg (hK i) zero_le_one)
+      · simpa [row, hi0] using (norm_sub_le (E j i) (1 : ℂ)).trans (add_le_add_left hnorm ‖(1 : ℂ)‖)
+    have hRq : ‖Rq‖ ≤ K' * W j ^ k := by
+      have heq : Rq = (∑ i : T, (l i : ℂ) * row j i) - Rp := by rw [← hadd, add_sub_cancel_right]
+      rw [heq]
+      calc
+        _ ≤ (C + B / r) * W j ^ k + A := (norm_sub_le _ _).trans (add_le_add hrowBound hRp)
+        _ ≤ (C + B / r) * W j ^ k + A * W j ^ k :=
+          add_le_add le_rfl (le_mul_of_one_le_right hA hWk)
+        _ = K' * W j ^ k := by dsimp only [K']; ring
+    let Y := ∑ i : Q, (f i : ℂ) * (if U i (L * (s j).im) = 0 then 0 else U i (L * (s j).im) - 1)
+    have hY : Rq = (L : ℂ) * Y := by
+      dsimp only [Rq, Y]
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro i _
+      dsimp only [row]
+      rw [hl, hU]
+      push_cast
+      ring
+    have hY' : ‖Y‖ ≤ (K' / L) * W j ^ k := by
+      rw [hY, norm_mul, Complex.norm_real, Real.norm_of_nonneg hL.le, mul_comm] at hRq
+      exact (le_div_iff₀ hL).mpr hRq |>.trans_eq (by ring)
+    have hu : ‖E j v‖ ≤ Cq * (1 + ‖Y‖) := by
+      change ‖E j w.val‖ ≤ _
+      rw [hU]
+      exact hbound w (L * (s j).im)
+    refine hu.trans ?_
+    dsimp only [M]
+    have h1 : 1 + ‖Y‖ ≤ (1 + K' / L) * W j ^ k := by
+      rw [add_mul, one_mul]
+      exact add_le_add hWk hY'
+    have hBase : 0 ≤ (1 + ∑ v : T, K v) * W j ^ k :=
+      mul_nonneg (add_nonneg zero_le_one (Finset.sum_nonneg fun v _ ↦ hK v)) (zero_le_one.trans hWk)
+    rw [add_mul, mul_assoc]
+    exact (mul_le_mul_of_nonneg_left h1 hCq.le).trans (le_add_of_nonneg_left hBase)
+  · have hKv : K v ≤ M := by
+      dsimp only [M]
+      have hsum : K v ≤ ∑ v : T, K v := Finset.single_le_sum (fun i _ ↦ hK i) (Finset.mem_univ v)
+      exact hsum.trans ((le_add_of_nonneg_left zero_le_one).trans (le_add_of_nonneg_right (by positivity)))
+    exact (hbase v j hv).trans (hKv.trans (le_mul_of_one_le_right hM hWk))
 
 /-- A unit triangular change of a bounded number of jet orders preserves the range of
 rapidly decreasing sequences if its entries grow polynomially and all rows in a block
