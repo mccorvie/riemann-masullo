@@ -36925,6 +36925,64 @@ theorem moebius_mul_positiveSquareIndicator_eq_liouville :
   rw [← liouville_mul_zeta_eq_positiveSquareIndicator, mul_left_comm,
     moebius_mul_coe_zeta, mul_one]
 
+/-- The squarefree indicator is the Dirichlet inverse of Liouville. -/
+theorem liouville_mul_moebius_pmul_self :
+    liouville * (pmul μ μ) = 1 := by
+  classical
+  refine (IsMultiplicative.eq_iff_eq_on_prime_powers _
+    (isMultiplicative_liouville.mul (isMultiplicative_moebius.pmul isMultiplicative_moebius))
+    _ isMultiplicative_one).mpr ?_
+  intro p k hp
+  cases k with
+  | zero => simp [liouville_apply_one, pmul_apply]
+  | succ k =>
+    rw [ArithmeticFunction.mul_apply,
+      Nat.sum_divisorsAntidiagonal' (fun a b ↦ liouville a * (pmul μ μ) b),
+      Nat.sum_divisors_prime_pow hp, ArithmeticFunction.one_apply_ne
+        (ne_of_gt (one_lt_pow₀ hp.one_lt (Nat.succ_ne_zero _)))]
+    rw [Finset.sum_range_succ', Finset.sum_range_succ']
+    have htail :
+        (∑ x ∈ Finset.range k,
+          liouville (p ^ (k + 1) / p ^ (x + 1 + 1)) *
+            (pmul μ μ) (p ^ (x + 1 + 1))) = 0 := by
+      refine Finset.sum_eq_zero fun x _ ↦ ?_
+      rw [pmul_apply, moebius_apply_prime_pow hp (Nat.succ_ne_zero _)]
+      simp
+    rw [htail]
+    simp only [pow_zero, Nat.div_one, pmul_apply, moebius_apply_one, mul_one, pow_one,
+      moebius_apply_prime hp, neg_mul_neg, zero_add]
+    rw [pow_succ, Nat.mul_div_cancel _ hp.pos, liouville_apply_mul]
+    simp [liouville_apply hp.ne_zero, cardFactors_apply_prime hp]
+
+/-- The Liouville quadratic uses the squarefree free factor and is exact
+below the product of the first unmatched indices. -/
+theorem liouville_eq_quadratic_on_prefix (P : ArithmeticFunction ℤ) {M b : ℕ}
+    (hP : ∀ n ≤ M, P n = liouville n) (hb : b ≤ (M + 1) ^ 2 - 1)
+    {n : ℕ} (hn : n ≤ b) :
+    liouville n = (2 * P - pmul μ μ * P * P) n :=
+  roughQuadratic_eq_on_prefix_of_inverse
+    ((mul_comm _ _).trans liouville_mul_moebius_pmul_self) hP hb hn
+
+/-- At a common-divisor row with sufficiently small coprime product, neither
+factor can meet the inverse cutoff. -/
+theorem commonDivisorFactors_le_div {Y R a b d : ℕ} (hR : 0 < R)
+    (ha : 0 < a) (hb : 0 < b)
+    (hprod : d ^ 2 * (a * b) ≤ Y) (hsmall : (a * b) * R ^ 2 ≤ Y) :
+    d * a ≤ Y / R ∧ d * b ≤ Y / R := by
+  have hleft {n m : ℕ} (hle : n ≤ m)
+      (h₁ : d ^ 2 * m ≤ Y) (h₂ : m * R ^ 2 ≤ Y) : d * n ≤ Y / R := by
+    apply (Nat.le_div_iff_mul_le hR).mpr
+    apply (Nat.pow_le_pow_iff_left two_ne_zero).mp
+    calc
+      (d * n * R) ^ 2 ≤ (d * m * R) ^ 2 :=
+        Nat.pow_le_pow_left (Nat.mul_le_mul_right R (Nat.mul_le_mul_left d hle)) _
+      _ = (d ^ 2 * m) * (m * R ^ 2) := by ring
+      _ ≤ Y ^ 2 := by simpa only [pow_two] using Nat.mul_le_mul h₁ h₂
+  exact ⟨hleft (by simpa using Nat.mul_le_mul_left a (Nat.one_le_iff_ne_zero.mpr hb.ne'))
+    hprod hsmall,
+    hleft (by simpa using Nat.mul_le_mul_right b (Nat.one_le_iff_ne_zero.mpr ha.ne'))
+    hprod hsmall⟩
+
 /-- Place each arithmetic coefficient at the square of its index. -/
 noncomputable def squareDilation {R : Type*} [Zero R]
     (a : ArithmeticFunction R) : ArithmeticFunction R := by
