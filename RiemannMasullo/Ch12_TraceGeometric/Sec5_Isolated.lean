@@ -5849,47 +5849,75 @@ theorem roughCoprimePart_moebius_mul_zeta {R : Type*} [Ring R] (q : ℕ) :
   ext n
   by_cases h : n = 1 <;> simp [roughCoprimePart, ArithmeticFunction.one_apply, h]
 
+/-- Two inverse prefixes give an exact mixed quadratic below the product of
+their first unmatched indices. -/
+theorem roughQuadratic_eq_on_prefix_of_mixed_inverse {R : Type*} [CommRing R]
+    {f g P Q : ArithmeticFunction R} (hinv : g * f = 1) {M N b : ℕ}
+    (hP : ∀ n ≤ M, P n = f n) (hQ : ∀ n ≤ N, Q n = f n)
+    (hb : b < (M + 1) * (N + 1)) {n : ℕ} (hn : n ≤ b) :
+    f n = (P + Q - g * P * Q) n := by
+  have hquad : f = P + Q - g * P * Q + g * ((f - P) * (f - Q)) := by
+    have htail : g * ((f - P) * (f - Q)) = f - P - Q + g * P * Q := by
+      calc
+        _ = (g * f) * f - (g * f) * P - (g * f) * Q + g * P * Q := by ring
+        _ = _ := by rw [hinv, one_mul, one_mul]; ring
+    rw [htail]
+    ring
+  have hprod (r : ℕ) (hr : r < (M + 1) * (N + 1)) :
+      ((f - P) * (f - Q)) r = 0 := by
+    rw [ArithmeticFunction.mul_apply]
+    refine Finset.sum_eq_zero fun p hp ↦ ?_
+    by_cases h₁ : p.1 ≤ M
+    · simp [hP _ h₁]
+    · have h₂ : p.2 ≤ N := by
+        by_contra! h₂
+        have hp₁ : M + 1 ≤ p.1 := Nat.succ_le_of_lt (lt_of_not_ge h₁)
+        have hp₂ : N + 1 ≤ p.2 := Nat.succ_le_of_lt h₂
+        exact (not_le_of_gt hr) (by
+          rw [← (Nat.mem_divisorsAntidiagonal.mp hp).1]
+          exact Nat.mul_le_mul hp₁ hp₂)
+      simp [hQ _ h₂]
+  have hzero : (g * ((f - P) * (f - Q))) n = 0 := by
+    rw [ArithmeticFunction.mul_apply]
+    refine Finset.sum_eq_zero fun p hp ↦ ?_
+    have hpn := Nat.mem_divisorsAntidiagonal.mp hp
+    have hp₂ : p.2 ≤ n := Nat.le_of_dvd (Nat.pos_of_ne_zero hpn.2)
+      ⟨p.1, by rw [Nat.mul_comm, hpn.1]⟩
+    rw [hprod _ (hp₂.trans_lt (hn.trans_lt hb)), mul_zero]
+  have heq := DFunLike.congr_fun hquad n
+  change f n = (P + Q - g * P * Q) n + (g * ((f - P) * (f - Q))) n at heq
+  rwa [hzero, add_zero] at heq
+
+/-- Two independently chosen real caps give an exact rough Möbius row up
+to their product. The first unmatched integer lies strictly above each cap. -/
+theorem roughMoebius_eq_mixedQuadratic_of_real_caps {R : Type*} [CommRing R]
+    (q : ℕ) (P Q : ArithmeticFunction R) {x y : ℝ} (hx : 0 < x) (hy : 0 < y)
+    (hP : ∀ n ≤ ⌊x⌋₊, P n = roughCoprimePart q (μ : ArithmeticFunction R) n)
+    (hQ : ∀ n ≤ ⌊y⌋₊, Q n = roughCoprimePart q (μ : ArithmeticFunction R) n)
+    {n : ℕ} (hn : (n : ℝ) ≤ x * y) :
+    roughCoprimePart q (μ : ArithmeticFunction R) n =
+      (P + Q - roughCoprimePart q (ζ : ArithmeticFunction R) * P * Q) n := by
+  have hxy : x * y < ((⌊x⌋₊ : ℝ) + 1) * ((⌊y⌋₊ : ℝ) + 1) := by
+    calc
+      x * y < ((⌊x⌋₊ : ℝ) + 1) * y :=
+        mul_lt_mul_of_pos_right (Nat.lt_floor_add_one x) hy
+      _ < _ := mul_lt_mul_of_pos_left (Nat.lt_floor_add_one y) (hx.trans (Nat.lt_floor_add_one x))
+  have hb : n < (⌊x⌋₊ + 1) * (⌊y⌋₊ + 1) := by
+    exact_mod_cast hn.trans_lt hxy
+  exact roughQuadratic_eq_on_prefix_of_mixed_inverse
+    ((mul_comm _ _).trans (roughCoprimePart_moebius_mul_zeta q)) hP hQ hb le_rfl
+
 /-- Matching an inverse through M makes its quadratic remainder vanish below
 the product of two indices larger than M. -/
 theorem roughQuadratic_eq_on_prefix_of_inverse {R : Type*} [CommRing R]
     {f g P : ArithmeticFunction R} (hinv : g * f = 1) {M b : ℕ}
     (hP : ∀ n ≤ M, P n = f n) (hb : b ≤ (M + 1) ^ 2 - 1) {n : ℕ} (hn : n ≤ b) :
     f n = (2 * P - g * P * P) n := by
-  have hquad : f = 2 * P - g * P * P + g * ((f - P) * (f - P)) := by
-    have htail : g * ((f - P) * (f - P)) = f - 2 * P + g * P * P := by
-      calc
-        _ = (g * f) * f - (g * f) * P - (g * f) * P + g * P * P := by ring
-        _ = _ := by rw [hinv, one_mul, one_mul]; ring
-    rw [htail]
-    ring
-  let e := f - P
-  have he (r : ℕ) (hr : r ≤ M) : e r = 0 := by simp [e, hP r hr]
-  have hsq (r : ℕ) (hr : r < (M + 1) ^ 2) : (e * e) r = 0 := by
-    rw [ArithmeticFunction.mul_apply]
-    refine Finset.sum_eq_zero fun p hp ↦ ?_
-    by_cases h₁ : p.1 ≤ M
-    · rw [he _ h₁, zero_mul]
-    · have h₂ : p.2 ≤ M := by
-        by_contra! h₂
-        have hp₁ : M + 1 ≤ p.1 := Nat.succ_le_of_lt (lt_of_not_ge h₁)
-        have hp₂ : M + 1 ≤ p.2 := Nat.succ_le_of_lt h₂
-        exact (not_le_of_gt hr) (by
-          rw [pow_two, ← (Nat.mem_divisorsAntidiagonal.mp hp).1]
-          exact Nat.mul_le_mul hp₁ hp₂)
-      rw [he _ h₂, mul_zero]
-  have hn' : n < (M + 1) ^ 2 := by
-    have hpos : 0 < (M + 1) ^ 2 := by positivity
+  have hM : 0 < (M + 1) ^ 2 := by positivity
+  have hb' : b < (M + 1) * (M + 1) := by
+    rw [← pow_two]
     omega
-  have hzero : (g * (e * e)) n = 0 := by
-    rw [ArithmeticFunction.mul_apply]
-    refine Finset.sum_eq_zero fun p hp ↦ ?_
-    have hpn := Nat.mem_divisorsAntidiagonal.mp hp
-    have hp₂ : p.2 ≤ n := Nat.le_of_dvd (Nat.pos_of_ne_zero hpn.2)
-      ⟨p.1, by rw [Nat.mul_comm, hpn.1]⟩
-    rw [hsq _ (hp₂.trans_lt hn'), mul_zero]
-  have heq := DFunLike.congr_fun hquad n
-  change f n = (2 * P - g * P * P) n + (g * (e * e)) n at heq
-  rwa [hzero, add_zero] at heq
+  simpa only [two_mul] using roughQuadratic_eq_on_prefix_of_mixed_inverse hinv hP hP hb' hn
 
 /-- The rough Möbius row is exactly the quadratic of any calibrated inverse
 prefix, throughout the range below the first two tail factors. -/
