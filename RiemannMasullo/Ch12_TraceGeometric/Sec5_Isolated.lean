@@ -39,6 +39,7 @@ import Mathlib.Analysis.SpecialFunctions.JapaneseBracket
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
 import Mathlib.Analysis.SpecificLimits.Normed
 import Mathlib.Data.Finset.NatDivisors
+import Mathlib.Data.Nat.Sqrt
 import Mathlib.Geometry.Manifold.PartitionOfUnity
 import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
 import Mathlib.MeasureTheory.Constructions.UnitInterval
@@ -5811,6 +5812,191 @@ theorem sum_coprime_moebius_harmonic_prefix (q U : ℕ) (η : ℕ → ℝ) :
     _ = _ := by
       rw [sum_ite_eq']
       simp [Nat.succ_le_iff]
+
+/-- Restrict an arithmetic function to indices coprime to the fixed small-prime product. -/
+def roughCoprimePart {R : Type*} [Zero R] (q : ℕ) (f : ArithmeticFunction R) :
+    ArithmeticFunction R :=
+  ⟨fun n ↦ if n.Coprime q then f n else 0, by simp⟩
+
+/-- Coprimality with the fixed small-prime product respects Dirichlet convolution. -/
+theorem roughCoprimePart_mul {R : Type*} [Semiring R]
+    (q : ℕ) (f g : ArithmeticFunction R) :
+    roughCoprimePart q (f * g) = roughCoprimePart q f * roughCoprimePart q g := by
+  ext n
+  change (if n.Coprime q then (f * g) n else 0) = _
+  rw [ArithmeticFunction.mul_apply, ArithmeticFunction.mul_apply]
+  calc
+    _ = ∑ p ∈ n.divisorsAntidiagonal, if n.Coprime q then f p.1 * g p.2 else 0 := by
+      by_cases h : n.Coprime q <;> simp [h]
+    _ = _ := by
+      refine Finset.sum_congr rfl fun p hp ↦ ?_
+      change (if n.Coprime q then f p.1 * g p.2 else 0) =
+        (if p.1.Coprime q then f p.1 else 0) * (if p.2.Coprime q then g p.2 else 0)
+      have hc : n.Coprime q ↔ p.1.Coprime q ∧ p.2.Coprime q := by
+        rw [← (Nat.mem_divisorsAntidiagonal.mp hp).1, Nat.coprime_mul_iff_left]
+      by_cases h₁ : p.1.Coprime q
+      · by_cases h₂ : p.2.Coprime q
+        · rw [ite_eq_left (hc.mpr ⟨h₁, h₂⟩), ite_eq_left h₁, ite_eq_left h₂]
+        · rw [ite_eq_right (fun h ↦ h₂ (hc.mp h).2), ite_eq_right h₂, mul_zero]
+      · rw [ite_eq_right (fun h ↦ h₁ (hc.mp h).1), ite_eq_right h₁, zero_mul]
+
+/-- The coprime-restricted Möbius coefficients invert the coprime-restricted
+zeta coefficients under Dirichlet convolution. -/
+theorem roughCoprimePart_moebius_mul_zeta {R : Type*} [Ring R] (q : ℕ) :
+    roughCoprimePart q (μ : ArithmeticFunction R) *
+      roughCoprimePart q (ζ : ArithmeticFunction R) = 1 := by
+  rw [← roughCoprimePart_mul, coe_moebius_mul_coe_zeta]
+  ext n
+  by_cases h : n = 1 <;> simp [roughCoprimePart, ArithmeticFunction.one_apply, h]
+
+/-- Matching an inverse through M makes its quadratic remainder vanish below
+the product of two indices larger than M. -/
+theorem roughQuadratic_eq_on_prefix_of_inverse {R : Type*} [CommRing R]
+    {f g P : ArithmeticFunction R} (hinv : g * f = 1) {M b : ℕ}
+    (hP : ∀ n ≤ M, P n = f n) (hb : b ≤ (M + 1) ^ 2 - 1) {n : ℕ} (hn : n ≤ b) :
+    f n = (2 * P - g * P * P) n := by
+  have hquad : f = 2 * P - g * P * P + g * ((f - P) * (f - P)) := by
+    have htail : g * ((f - P) * (f - P)) = f - 2 * P + g * P * P := by
+      calc
+        _ = (g * f) * f - (g * f) * P - (g * f) * P + g * P * P := by ring
+        _ = _ := by rw [hinv, one_mul, one_mul]; ring
+    rw [htail]
+    ring
+  let e := f - P
+  have he (r : ℕ) (hr : r ≤ M) : e r = 0 := by simp [e, hP r hr]
+  have hsq (r : ℕ) (hr : r < (M + 1) ^ 2) : (e * e) r = 0 := by
+    rw [ArithmeticFunction.mul_apply]
+    refine Finset.sum_eq_zero fun p hp ↦ ?_
+    by_cases h₁ : p.1 ≤ M
+    · rw [he _ h₁, zero_mul]
+    · have h₂ : p.2 ≤ M := by
+        by_contra! h₂
+        have hp₁ : M + 1 ≤ p.1 := Nat.succ_le_of_lt (lt_of_not_ge h₁)
+        have hp₂ : M + 1 ≤ p.2 := Nat.succ_le_of_lt h₂
+        exact (not_le_of_gt hr) (by
+          rw [pow_two, ← (Nat.mem_divisorsAntidiagonal.mp hp).1]
+          exact Nat.mul_le_mul hp₁ hp₂)
+      rw [he _ h₂, mul_zero]
+  have hn' : n < (M + 1) ^ 2 := by
+    have hpos : 0 < (M + 1) ^ 2 := by positivity
+    omega
+  have hzero : (g * (e * e)) n = 0 := by
+    rw [ArithmeticFunction.mul_apply]
+    refine Finset.sum_eq_zero fun p hp ↦ ?_
+    have hpn := Nat.mem_divisorsAntidiagonal.mp hp
+    have hp₂ : p.2 ≤ n := Nat.le_of_dvd (Nat.pos_of_ne_zero hpn.2)
+      ⟨p.1, by rw [Nat.mul_comm, hpn.1]⟩
+    rw [hsq _ (hp₂.trans_lt hn'), mul_zero]
+  have heq := DFunLike.congr_fun hquad n
+  change f n = (2 * P - g * P * P) n + (g * (e * e)) n at heq
+  rwa [hzero, add_zero] at heq
+
+/-- The rough Möbius row is exactly the quadratic of any calibrated inverse
+prefix, throughout the range below the first two tail factors. -/
+theorem roughMoebius_eq_quadratic_on_prefix {R : Type*} [CommRing R]
+    (q : ℕ) (P : ArithmeticFunction R) {M b : ℕ}
+    (hP : ∀ n ≤ M, P n = roughCoprimePart q (μ : ArithmeticFunction R) n)
+    (hb : b ≤ (M + 1) ^ 2 - 1) {n : ℕ} (hn : n ≤ b) :
+    roughCoprimePart q (μ : ArithmeticFunction R) n =
+      (2 * P - roughCoprimePart q (ζ : ArithmeticFunction R) * P * P) n :=
+  roughQuadratic_eq_on_prefix_of_inverse
+    ((mul_comm _ _).trans (roughCoprimePart_moebius_mul_zeta q)) hP hb hn
+
+/-- All pairs in the root square lie below the rough product cutoff. -/
+theorem roughQuadratic_rootSquare_mul_le {M T u v : ℕ}
+    (hu : u ≤ min M (Nat.sqrt T)) (hv : v ≤ min M (Nat.sqrt T)) :
+    u * v ≤ T :=
+  (Nat.mul_le_mul (hu.trans (min_le_right _ _)) (hv.trans (min_le_right _ _))).trans (Nat.sqrt_le T)
+
+/-- A monomial whose one-variable factors have been absorbed into the real
+coefficients contributes a nonpositive square on the whole root square. -/
+theorem roughQuadratic_rootSquare_signed (M T : ℕ) (a : ℕ → ℝ) (c : ℝ) (hc : 0 ≤ c) :
+    let m := min M (Nat.sqrt T)
+    (∑ u ∈ Finset.Icc 1 m, ∑ v ∈ Finset.Icc 1 m with u * v ≤ T, -c * a u * a v) =
+      -c * (∑ u ∈ Finset.Icc 1 m, a u) ^ 2 ∧
+      -c * (∑ u ∈ Finset.Icc 1 m, a u) ^ 2 ≤ 0 := by
+  intro m
+  refine ⟨?_, mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr hc) (sq_nonneg _)⟩
+  calc
+    _ = ∑ u ∈ Finset.Icc 1 m, ∑ v ∈ Finset.Icc 1 m, -c * a u * a v := by
+      refine Finset.sum_congr rfl fun u hu ↦ ?_
+      rw [Finset.filter_true_of_mem fun v hv ↦ roughQuadratic_rootSquare_mul_le
+        (Finset.mem_Icc.mp hu).2 (Finset.mem_Icc.mp hv).2]
+    _ = _ := by
+      simp_rw [← Finset.mul_sum]
+      rw [← Finset.sum_mul, ← Finset.mul_sum]
+      ring
+
+/-- Below the product cutoff the signed quadratic is exactly the root square
+plus twice the upper cross triangle. Only the cross term can raise the sum
+when the monomial coefficient is nonnegative. -/
+theorem roughQuadratic_rootSquare_cross (M T : ℕ) (a : ℕ → ℝ) (c : ℝ) :
+    let m := min M (Nat.sqrt T)
+    (∑ u ∈ Finset.Icc 1 M, ∑ v ∈ Finset.Icc 1 M with u * v ≤ T, -c * a u * a v) =
+      -c * (∑ u ∈ Finset.Icc 1 m, a u) ^ 2 +
+        2 * ∑ u ∈ Finset.Icc 1 m, ∑ v ∈ Finset.Ioc m (min M (T / u)), -c * a u * a v := by
+  intro m
+  let S := Finset.Icc 1 m
+  let R := Finset.Ioc m M
+  let K (u v : ℕ) := if u * v ≤ T then -c * a u * a v else 0
+  have hm : m ≤ M := min_le_left _ _
+  have hS : (Finset.Icc 1 M).filter (· ≤ m) = S := by
+    ext u
+    simp only [S, Finset.mem_filter, Finset.mem_Icc]
+    omega
+  have hR : (Finset.Icc 1 M).filter (fun u ↦ ¬ u ≤ m) = R := by
+    ext u
+    simp only [R, Finset.mem_filter, Finset.mem_Icc, Finset.mem_Ioc, not_le]
+    omega
+  have hsplit (f : ℕ → ℝ) : (∑ u ∈ Finset.Icc 1 M, f u) =
+      (∑ u ∈ S, f u) + ∑ u ∈ R, f u := by
+    rw [← hS, ← hR, Finset.sum_filter_add_sum_filter_not]
+  have hsym (u v : ℕ) : K u v = K v u := by
+    dsimp [K]
+    rw [Nat.mul_comm u v]
+    split_ifs <;> ring
+  have hlarge : (∑ u ∈ R, ∑ v ∈ R, K u v) = 0 := by
+    refine Finset.sum_eq_zero fun u hu ↦ Finset.sum_eq_zero fun v hv ↦ ?_
+    have hu' := Finset.mem_Ioc.mp hu
+    have hv' := Finset.mem_Ioc.mp hv
+    have hcut : ¬ u * v ≤ T := by
+      intro h
+      have hroot := Nat.sqrt_le_sqrt h
+      rcases Nat.le_sqrt_of_eq_mul (show u * v = u * v from rfl) with h₁ | h₂
+      · exact hu'.1.not_ge (le_min hu'.2 (h₁.trans hroot))
+      · exact hv'.1.not_ge (le_min hv'.2 (h₂.trans hroot))
+    exact ite_eq_right hcut
+  have hcross : (∑ u ∈ R, ∑ v ∈ S, K u v) = ∑ u ∈ S, ∑ v ∈ R, K u v := by
+    rw [Finset.sum_comm]
+    exact Finset.sum_congr rfl fun u _ ↦ Finset.sum_congr rfl fun v _ ↦ hsym _ _
+  have hsquare : (∑ u ∈ S, ∑ v ∈ S, K u v) = -c * (∑ u ∈ S, a u) ^ 2 := by
+    calc
+      _ = ∑ u ∈ S, ∑ v ∈ S, -c * a u * a v := by
+        refine Finset.sum_congr rfl fun u hu ↦ Finset.sum_congr rfl fun v hv ↦ ?_
+        exact ite_eq_left (roughQuadratic_rootSquare_mul_le
+          (Finset.mem_Icc.mp hu).2 (Finset.mem_Icc.mp hv).2)
+      _ = _ := by
+        simp_rw [← Finset.mul_sum]
+        rw [← Finset.sum_mul, ← Finset.mul_sum]
+        ring
+  have htriangle : (∑ u ∈ S, ∑ v ∈ R, K u v) =
+      ∑ u ∈ S, ∑ v ∈ Finset.Ioc m (min M (T / u)), -c * a u * a v := by
+    refine Finset.sum_congr rfl fun u hu ↦ ?_
+    have hup : 0 < u := Nat.succ_le_iff.mp (Finset.mem_Icc.mp hu).1
+    have hr : R.filter (fun v ↦ u * v ≤ T) = Finset.Ioc m (min M (T / u)) := by
+      ext v
+      simp only [R, Finset.mem_filter, Finset.mem_Ioc, le_min_iff,
+        Nat.le_div_iff_mul_le hup, Nat.mul_comm v u, and_assoc]
+    rw [← hr, Finset.sum_filter]
+  simp only [Finset.sum_filter]
+  change (∑ u ∈ Finset.Icc 1 M, ∑ v ∈ Finset.Icc 1 M, K u v) = _
+  calc
+    _ = ((∑ u ∈ S, ∑ v ∈ S, K u v) + ∑ u ∈ S, ∑ v ∈ R, K u v) +
+        ((∑ u ∈ R, ∑ v ∈ S, K u v) + ∑ u ∈ R, ∑ v ∈ R, K u v) := by
+      conv_lhs => rw [hsplit]
+      simp_rw [hsplit]
+      simp only [Finset.sum_add_distrib]
+    _ = _ := by rw [hcross, hsquare, hlarge, htriangle]; ring
 
 end CenteredPrimeCoefficients
 
