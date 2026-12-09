@@ -42554,4 +42554,640 @@ theorem traceFormula_exteriorZeros_of_cofinal_centeredHeckePoisson_bddBelow
 
 end PoissonClock
 
+section CompactTriangularPrimeWindow
+
+open Complex Filter Function MeasureTheory NumberField Set
+open scoped ComplexConjugate Convolution ENNReal NNReal Topology
+
+/-! ### The pole-centered compact triangular prime window -/
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "U[" F "]" => PontryaginDual (IdeleClassGroup (𝓞 F) F)
+
+private theorem heckeTent_seed_shift (χ : U[F]) (z : ℂ) (I : NonzeroHeckeIdeal F) :
+    heckePoissonClockSeed χ (1 / 2) I * Complex.exp (-z * (Real.log I.val.absNorm : ℂ)) =
+      heckePoissonClockSeed χ (1 / 2 + z) I := by
+  have hn : I.val.absNorm ≠ 0 := Ideal.absNorm_eq_zero_iff.not.mpr I.property
+  have hnc : (I.val.absNorm : ℂ) ≠ 0 := by exact_mod_cast hn
+  unfold heckePoissonClockSeed
+  rw [Complex.cpow_add _ _ hnc, Complex.cpow_def_of_ne_zero hnc z, Complex.natCast_log]
+  rw [show -z * Complex.log (I.val.absNorm : ℂ) =
+    -(Complex.log (I.val.absNorm : ℂ) * z) by ring, Complex.exp_neg]
+  simp only [div_eq_mul_inv, mul_inv_rev, mul_left_comm, mul_comm]
+
+private theorem hasSum_heckeTent_realTerms (χ : U[F]) (z : ℂ) (hz : 1 / 2 < z.re) :
+    let L := (finiteHeckeL_exists_continuation χ).choose
+    HasSum (fun I : NonzeroHeckeIdeal F ↦ ((heckePoissonClockSeed χ (1 / 2) I).re : ℂ) *
+      Complex.exp (-z * (Real.log I.val.absNorm : ℂ)))
+      ((-logDeriv L (1 / 2 + z) + conj (-logDeriv L (conj (1 / 2 + z)))) / 2) := by
+  intro L
+  have hL := (finiteHeckeL_exists_continuation χ).choose_spec
+  have hright (w : ℂ) (hw : 1 / 2 < w.re) :
+      HasSum (heckePoissonClockSeed χ (1 / 2 + w)) (-logDeriv L (1 / 2 + w)) := by
+    have h : 1 < (1 / 2 + w).re := by
+      have hhalf : (1 / 2 : ℂ).re = 1 / 2 := by norm_num [Complex.div_re]
+      rw [Complex.add_re, hhalf]
+      linarith
+    change HasSum (fun I : {I : Ideal (𝓞 F) // I ≠ ⊥} ↦
+      heckeIdealVonMangoldt (ideleClassNormTwist χ 0) I.val / (I.val.absNorm : ℂ) ^ (1 / 2 + w))
+      (-logDeriv L (1 / 2 + w))
+    simpa only [neg_div, neg_neg] using
+      (finiteHeckeL_logDeriv_hasSum_ideals χ L hL.1 hL.2 ⟨1 / 2 + w, h⟩).2.2.neg
+  have hc := Complex.hasSum_conj'.mpr (hright (conj z) hz)
+  have hh : conj (1 / 2 : ℂ) = 1 / 2 := by
+    simpa only [Complex.ofReal_div, Complex.ofReal_one, Complex.ofReal_ofNat]
+      using Complex.conj_ofReal (1 / 2 : ℝ)
+  have he : (1 / 2 : ℂ) + conj z = conj (1 / 2 + z) := by
+    rw [map_add, hh]
+  rw [← he]
+  convert ((hright z hz).add hc).div_const (2 : ℂ) using 1
+  ext I
+  rw [← heckeTent_seed_shift, ← heckeTent_seed_shift]
+  simp only [map_mul, ← Complex.exp_conj, map_neg, Complex.conj_conj, Complex.conj_ofReal]
+  rw [← add_mul, Complex.add_conj, Complex.ofReal_mul, Complex.ofReal_ofNat]
+  ring
+
+/-- The compact triangular window with the normalized real ideal von Mangoldt
+weights. The indexing and norm weights come from the absolutely convergent
+Hecke Euler product. -/
+def heckeCompactTentWindow (χ : U[F]) (d u : ℝ) : ℂ :=
+  ∑' I : NonzeroHeckeIdeal F, ((heckePoissonClockSeed χ (1 / 2) I).re : ℂ) *
+    firstCellTriangularProbe d (u - Real.log I.val.absNorm)
+
+private theorem heckeCompactTentWindow_laplace_and_integrable (χ : U[F]) (d : ℝ)
+    (z : ℂ) (hz : 1 / 2 < z.re) :
+    let L := (finiteHeckeL_exists_continuation χ).choose
+    Integrable (fun u ↦ heckeCompactTentWindow χ d u * Complex.exp (-z * (u : ℂ))) ∧
+      exactPrefixLaplace (heckeCompactTentWindow χ d) z =
+        ((-logDeriv L (1 / 2 + z) + conj (-logDeriv L (conj (1 / 2 + z)))) / 2) *
+          exactPrefixLaplace (firstCellTriangularProbe d) z := by
+  intro L
+  let : Countable (NonzeroHeckeIdeal F) := countable_nonzeroHeckeIdeal
+  let v (I : NonzeroHeckeIdeal F) := Real.log I.val.absNorm
+  let a (I : NonzeroHeckeIdeal F) := ((heckePoissonClockSeed χ (1 / 2) I).re : ℂ)
+  let c (I : NonzeroHeckeIdeal F) := a I * Complex.exp (-z * (v I : ℂ))
+  let g (u : ℝ) := firstCellTriangularProbe d u * Complex.exp (-z * (u : ℂ))
+  let f (I : NonzeroHeckeIdeal F) (u : ℝ) := c I * g (u - v I)
+  have hG : Integrable g := firstCellTriangularProbe_exp_integrable (by linarith)
+  have hI (I : NonzeroHeckeIdeal F) : Integrable (f I) := (hG.comp_sub_right _).const_mul _
+  have hC : HasSum c
+      ((-logDeriv L (1 / 2 + z) + conj (-logDeriv L (conj (1 / 2 + z)))) / 2) :=
+    hasSum_heckeTent_realTerms χ z hz
+  have hsum : Summable (fun I ↦ ∫ u : ℝ, ‖f I u‖) := by
+    simp_rw [f, norm_mul, integral_const_mul, integral_sub_right_eq_self (fun u ↦ ‖g u‖)]
+    exact hC.summable.norm.mul_right _
+  have hpoint (u : ℝ) : heckeCompactTentWindow χ d u * Complex.exp (-z * (u : ℂ)) =
+      ∑' I, f I u := by
+    unfold heckeCompactTentWindow
+    rw [← tsum_mul_right]
+    refine tsum_congr fun I ↦ ?_
+    dsimp only [f, c, g, a, v]
+    rw [show -z * (u : ℂ) = -z * (Real.log I.val.absNorm : ℂ) +
+        -z * ((u - Real.log I.val.absNorm : ℝ) : ℂ) by push_cast; ring, Complex.exp_add]
+    ring
+  refine ⟨?_, ?_⟩
+  · simp_rw [hpoint]
+    have hlt := hsum.tsum_ofReal_lt_top
+    simp_rw [ofReal_integral_norm_eq_lintegral_eNorm (hI _)] at hlt
+    refine ⟨.tsum (fun I ↦ (hI I).aestronglyMeasurable), hasFiniteIntegral_iff_eNorm.mpr ?_⟩
+    refine lt_of_le_of_lt (lintegral_mono fun u ↦ eNorm_tsum_le_tsum_eNorm) ?_
+    rw [lintegral_tsum (fun I ↦ (hI I).aestronglyMeasurable.eNorm)]
+    exact hlt
+  · unfold exactPrefixLaplace
+    simp_rw [hpoint]
+    rw [← integral_tsum_of_summable_integral_norm hI hsum]
+    simp_rw [f, integral_const_mul, integral_sub_right_eq_self g, tsum_mul_right, hC.tsum_eq]
+    rfl
+
+/-- The polar continuum starting at time zero, with the same triangular probe
+as the actual prime powers. -/
+def heckeCompactTentContinuum (d : ℝ) : ℝ → ℂ :=
+  (Ioi (0 : ℝ)).indicator (fun u : ℝ ↦ Complex.exp ((1 / 2 : ℂ) * (u : ℂ))) ⋆[
+    ContinuousLinearMap.mul ℝ ℂ, volume] firstCellTriangularProbe d
+
+private theorem heckeCompactTentContinuum_laplace_and_integrable (d : ℝ) (z : ℂ)
+    (hz : 1 / 2 < z.re) :
+    Integrable (fun u ↦ heckeCompactTentContinuum d u * Complex.exp (-z * (u : ℂ))) ∧
+      exactPrefixLaplace (heckeCompactTentContinuum d) z =
+        (z - 1 / 2)⁻¹ * exactPrefixLaplace (firstCellTriangularProbe d) z := by
+  let h := (Ioi (0 : ℝ)).indicator (fun u : ℝ ↦ Complex.exp ((1 / 2 : ℂ) * (u : ℂ)))
+  let k := firstCellTriangularProbe d
+  let W (u : ℝ) := Complex.exp (-z * (u : ℂ))
+  let f (u : ℝ) := W u * h u
+  let g (u : ℝ) := W u * k u
+  have hc : ((1 / 2 : ℂ) - z).re < 0 := by
+    have hhalf : (1 / 2 : ℂ).re = 1 / 2 := by norm_num [Complex.div_re]
+    rw [Complex.sub_re, hhalf]
+    exact sub_neg.mpr hz
+  have hfEq : f = (Ioi (0 : ℝ)).indicator (fun u : ℝ ↦
+      Complex.exp (((1 / 2 : ℂ) - z) * (u : ℂ))) := by
+    ext u
+    by_cases hu : u ∈ Ioi (0 : ℝ)
+    · simp only [f, W, h, indicator_of_mem hu, ← Complex.exp_add]
+      congr 1
+      ring
+    · simp [f, W, h, indicator_of_notMem hu]
+  have hf : Integrable f := hfEq ▸
+    ((integrable_indicator_iff measurableSet_Ioi).mpr (integrableOn_exp_mul_complex_Ioi hc 0))
+  have hg : Integrable g := by
+    simpa only [g, W, mul_comm] using firstCellTriangularProbe_exp_integrable (d := d) (z := z)
+      (by linarith)
+  have hw (u : ℝ) : heckeCompactTentContinuum d u * W u =
+      (f ⋆[ContinuousLinearMap.mul ℝ ℂ, volume] g) u := by
+    rw [mul_comm, heckeCompactTentContinuum, convolution, convolution, ← integral_const_mul]
+    refine integral_congr_ae (ae_of_all _ fun t ↦ ?_)
+    change W u * (h t * k (u - t)) = (W t * h t) * (W (u - t) * k (u - t))
+    have he : W t * W (u - t) = W u := by
+      dsimp [W]
+      rw [← Complex.exp_add]
+      push_cast
+      congr 1
+      ring
+    rw [show (W t * h t) * (W (u - t) * k (u - t)) =
+      (W t * W (u - t)) * (h t * k (u - t)) by ring, he]
+  have hfInt : (∫ u, f u) = (z - 1 / 2)⁻¹ := by
+    rw [hfEq, integral_indicator measurableSet_Ioi, integral_exp_mul_complex_Ioi hc]
+    simp only [Complex.ofReal_zero, mul_zero, Complex.exp_zero, neg_div, one_div]
+    rw [show (2 : ℂ)⁻¹ - z = -(z - (2 : ℂ)⁻¹) by ring, inv_neg, neg_neg]
+  refine ⟨?_, ?_⟩
+  · change Integrable (fun u ↦ heckeCompactTentContinuum d u * W u)
+    simp_rw [hw]
+    exact hf.integrable_convolution (ContinuousLinearMap.mul ℝ ℂ) hg
+  · unfold exactPrefixLaplace
+    change (∫ u, heckeCompactTentContinuum d u * W u) =
+      (z - 1 / 2)⁻¹ * ∫ u, k u * W u
+    simp_rw [hw]
+    rw [integral_convolution _ hf hg, hfInt]
+    simp only [ContinuousLinearMap.mul_apply', g, mul_comm]
+
+/-- The compact triangular weighted prime-ideal window after subtracting the
+principal continuum, with both terms formed using the identical probe. -/
+def poleCenteredHeckeCompactTentWindow (χ : U[F]) (d u : ℝ) : ℂ :=
+  heckeCompactTentWindow χ d u -
+    (heckePoissonPoleMultiplicity χ : ℂ) * heckeCompactTentContinuum d u
+
+/-- Absolute Euler multiplication identifies the exact compensated transform.
+The polynomial clearing the principal pole and the continuum subtraction
+therefore use the same multiplicity. -/
+theorem exactPrefixLaplace_poleCenteredHeckeCompactTentWindow
+    (χ : U[F]) (d : ℝ) (z : ℂ) (hz : 1 / 2 < z.re) :
+    exactPrefixLaplace (poleCenteredHeckeCompactTentWindow χ d) z =
+      -(exactPrefixLaplace (firstCellTriangularProbe d) z / 2) *
+        logDeriv (compensatedHeckeClockProduct χ) (1 / 2 + z) := by
+  obtain ⟨hwin, hWin⟩ := heckeCompactTentWindow_laplace_and_integrable χ d z hz
+  obtain ⟨hcon, hCon⟩ := heckeCompactTentContinuum_laplace_and_integrable d z hz
+  have hz' : 1 < (1 / 2 + z).re := by
+    have hhalf : (1 / 2 : ℂ).re = 1 / 2 := by norm_num [Complex.div_re]
+    rw [Complex.add_re, hhalf]
+    linarith
+  unfold exactPrefixLaplace poleCenteredHeckeCompactTentWindow
+  simp_rw [sub_mul, mul_assoc (heckePoissonPoleMultiplicity χ : ℂ)]
+  rw [integral_sub hwin (hcon.const_mul _), integral_const_mul]
+  change exactPrefixLaplace (heckeCompactTentWindow χ d) z -
+      (heckePoissonPoleMultiplicity χ : ℂ) * exactPrefixLaplace (heckeCompactTentContinuum d) z =
+    -(exactPrefixLaplace (firstCellTriangularProbe d) z / 2) *
+      logDeriv (compensatedHeckeClockProduct χ) (1 / 2 + z)
+  rw [hWin, hCon, logDeriv_compensatedHeckeClockProduct χ _ hz', map_neg]
+  rw [show 1 / 2 + z - (1 : ℂ) = z - 1 / 2 by ring]
+  simp only [div_eq_mul_inv]
+  ring
+
+/-- The tent multiplier has strictly positive real values on the positive ray. -/
+private theorem exactPrefixLaplace_firstCellTriangularProbe_re_pos
+    {d x : ℝ} (hd : 0 < d) (hx : 0 < x) :
+    0 < (exactPrefixLaplace (firstCellTriangularProbe d) (x : ℂ)).re := by
+  rw [exactPrefixLaplace_firstCellTriangularProbe (show 0 < (x : ℂ).re by simpa using hx)]
+  simp only [← Complex.ofReal_neg, ← Complex.ofReal_mul, ← Complex.ofReal_exp,
+    ← Complex.ofReal_one, ← Complex.ofReal_sub, ← Complex.ofReal_pow, ← Complex.ofReal_div,
+    Complex.ofReal_re]
+  have h : Real.exp (-x * d) < 1 := Real.exp_lt_one_iff.mpr (mul_neg_of_neg_of_pos (neg_neg_of_pos hx) hd)
+  positivity
+
+/-- On the right half-plane the triangular multiplier is holomorphic. -/
+private theorem exactPrefixLaplace_firstCellTriangularProbe_analyticAt
+    (d : ℝ) {z : ℂ} (hz : 0 < z.re) :
+    AnalyticAt ℂ (exactPrefixLaplace (firstCellTriangularProbe d)) z := by
+  have hn : z ≠ 0 := fun h ↦ by simp [h] at hz
+  let H (w : ℂ) := (1 - Complex.exp (-w * (d : ℂ))) ^ 2 / w ^ 2
+  have hH : AnalyticAt ℂ H z := by
+    dsimp [H]
+    fun_prop (disch := exact pow_ne_zero _ hn)
+  refine hH.congr ?_
+  have hRe : ∀ᶠ w : ℂ in 𝓝 z, 0 < w.re :=
+    (isOpen_lt continuous_const Complex.continuous_re).mem_nhds hz
+  filter_upwards [hRe] with w hw
+  exact (exactPrefixLaplace_firstCellTriangularProbe hw).symm
+
+/-- The meromorphic continuation of the pole-centered compact prime window. -/
+def poleCenteredHeckeCompactTentContinuation (χ : U[F]) (d : ℝ) (z : ℂ) : ℂ :=
+  -(exactPrefixLaplace (firstCellTriangularProbe d) z / 2) *
+    logDeriv (compensatedHeckeClockProduct χ) (1 / 2 + z)
+
+/-- The local principal coefficient of the genuine compensated tent transform.
+It combines the shifted reflected zero orders, with exactly the same tent
+multiplier that occurs in the arithmetic integral. -/
+private theorem poleCenteredHeckeCompactTentContinuation_principalPart
+    (τ : ℝ≥0ˣ →ₜ* IdeleClassGroup (𝓞 F) F) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U[F]) (hχ : ∀ t, χ (τ t) = 1) (d : ℝ) {z : ℂ} (hz : 0 < z.re) :
+    let m := (meromorphicOrderAt (compensatedHeckeClockProduct χ) (1 / 2 + z)).untop₀
+    let c := -(exactPrefixLaplace (firstCellTriangularProbe d) z / 2) * (m : ℂ)
+    ∃ G : ℂ → ℂ, AnalyticAt ℂ G z ∧
+      poleCenteredHeckeCompactTentContinuation χ d =ᶠ[𝓝[≠] z]
+        fun w ↦ c / (w - z) + G w := by
+  intro m c
+  let H := compensatedHeckeClockProduct χ
+  let A (w : ℂ) := -(exactPrefixLaplace (firstCellTriangularProbe d) w / 2)
+  let S (w : ℂ) := (1 / 2 : ℂ) + w
+  have hS : 0 < (S z).re := by
+    have hhalf : (1 / 2 : ℂ).re = 1 / 2 := by norm_num [Complex.div_re]
+    rw [show S z = (1 / 2 : ℂ) + z from rfl, Complex.add_re, hhalf]
+    linarith
+  have hfin := (compensatedHeckeClockProduct_order_at τ hτ χ hχ (S z) hS).2.1
+  obtain ⟨G, hG, he⟩ := logDeriv_eventuallyEq_principalPart_of_order_ne_top
+    (compensatedHeckeClockProduct_meromorphicAt χ (S z)) hfin
+  have hAn : AnalyticAt ℂ A z := by
+    dsimp [A]
+    exact ((exactPrefixLaplace_firstCellTriangularProbe_analyticAt d hz).div
+      analyticAt_const two_ne_zero).neg
+  let J (w : ℂ) := A w * G (S w) + (m : ℂ) * dslope A z w
+  have hJ : AnalyticAt ℂ J z :=
+    (hAn.mul (hG.comp (by dsimp [S]; fun_prop))).add (analyticAt_const.mul (hAn.dslope z))
+  refine ⟨J, hJ, ?_⟩
+  have ht : Tendsto S (𝓝[≠] z) (𝓝[≠] (S z)) := by
+    refine tendsto_nhdsWithin_of_tendsto_nhds_of_eventually_within _ ?_ ?_
+    · exact (show Continuous S by dsimp [S]; fun_prop).continuousAt.tendsto.mono_left nhdsWithin_le_nhds
+    · filter_upwards [self_mem_nhdsWithin] with w hw
+      exact fun heq ↦ hw (add_left_cancel heq)
+  filter_upwards [ht.eventually he, self_mem_nhdsWithin] with w hw hwz
+  change logDeriv H (S w) = (m : ℂ) / (S w - S z) + G (S w) at hw
+  change A w * logDeriv H (S w) = c / (w - z) + J w
+  rw [hw, show S w - S z = w - z by dsimp [S]; ring]
+  dsimp [J, c]
+  rw [dslope_of_ne A hwz, slope_def_field]
+  ring
+
+/-- Each positive real zero order gives a strictly negative residue for the
+genuine triangular arithmetic continuation. -/
+private theorem poleCenteredHeckeCompactTentContinuation_real_coefficient_neg
+    (τ : ℝ≥0ˣ →ₜ* IdeleClassGroup (𝓞 F) F) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U[F]) (hχ : ∀ t, χ (τ t) = 1) {d x : ℝ} (hd : 0 < d) (hx : 0 < x)
+    (hm : 0 < meromorphicOrderAt (compensatedHeckeClockProduct χ) (1 / 2 + (x : ℂ))) :
+    let m := (meromorphicOrderAt (compensatedHeckeClockProduct χ) (1 / 2 + (x : ℂ))).untop₀
+    (-(exactPrefixLaplace (firstCellTriangularProbe d) (x : ℂ) / 2) * (m : ℂ)).re < 0 := by
+  intro m
+  have hhalf : (1 / 2 : ℂ).re = 1 / 2 := by norm_num [Complex.div_re]
+  have hx' : 0 < (1 / 2 + (x : ℂ)).re := by
+    rw [Complex.add_re, hhalf, Complex.ofReal_re]
+    linarith
+  have hfin := (compensatedHeckeClockProduct_order_at τ hτ χ hχ _ hx').2.1
+  have hm' : 0 < m := by
+    have h : 0 < (m : WithTop ℤ) := by
+      dsimp [m]
+      rw [WithTop.coe_untop₀_of_ne_top hfin]
+      exact hm
+    exact_mod_cast h
+  have hpos := exactPrefixLaplace_firstCellTriangularProbe_re_pos hd hx
+  have hpos' : 0 < (exactPrefixLaplace (firstCellTriangularProbe d) (x : ℂ) / 2).re := by
+    have h := Complex.div_ofReal_re
+      (exactPrefixLaplace (firstCellTriangularProbe d) (x : ℂ)) (2 : ℝ)
+    simp only [Complex.ofReal_ofNat] at h
+    rw [h]
+    positivity
+  have hmr : 0 < (m : ℝ) := by exact_mod_cast hm'
+  simpa only [Complex.mul_re, Complex.neg_re, Complex.intCast_re, Complex.intCast_im,
+    mul_zero, sub_zero] using mul_neg_of_neg_of_pos (neg_lt_zero.mpr hpos') hmr
+
+private theorem firstCellTriangularProbe_real (d u : ℝ) :
+    firstCellTriangularProbe d u =
+      ((max u 0 - 2 * max (u - d) 0 + max (u - 2 * d) 0 : ℝ) : ℂ) := by
+  unfold firstCellTriangularProbe firstCellPositiveRamp
+  push_cast
+  ring
+
+private theorem poleCenteredHeckeCompactTentWindow_real (χ : U[F]) (d u : ℝ) :
+    ((poleCenteredHeckeCompactTentWindow χ d u).re : ℂ) =
+      poleCenteredHeckeCompactTentWindow χ d u := by
+  let b (t : ℝ) := max t 0 - 2 * max (t - d) 0 + max (t - 2 * d) 0
+  have hb (t : ℝ) : firstCellTriangularProbe d t = (b t : ℂ) :=
+    firstCellTriangularProbe_real d t
+  have hraw : heckeCompactTentWindow χ d u = ((∑' I : NonzeroHeckeIdeal F,
+      (heckePoissonClockSeed χ (1 / 2) I).re * b (u - Real.log I.val.absNorm)) : ℝ) := by
+    unfold heckeCompactTentWindow
+    simp only [Complex.ofReal_tsum, Complex.ofReal_mul, hb]
+  have hcon : heckeCompactTentContinuum d u =
+      ((∫ t : ℝ, (if 0 < t then Real.exp (t / 2) else 0) * b (u - t) : ℝ) : ℂ) := by
+    rw [heckeCompactTentContinuum, convolution, ← integral_complex_ofReal]
+    apply integral_congr_ae
+    filter_upwards with t
+    change _ * firstCellTriangularProbe d (u - t) = _
+    rw [hb, Complex.ofReal_mul]
+    by_cases ht : 0 < t
+    · rw [indicator_of_mem (show t ∈ Ioi (0 : ℝ) from ht), ite_eq_left ht, Complex.ofReal_exp]
+      push_cast
+      ring_nf
+    · rw [indicator_of_notMem (show t ∉ Ioi (0 : ℝ) from ht), ite_eq_right ht]
+      simp
+  rw [poleCenteredHeckeCompactTentWindow, hraw, hcon, ← Complex.ofReal_natCast,
+    ← Complex.ofReal_mul, ← Complex.ofReal_sub, Complex.ofReal_re]
+
+private theorem poleCenteredHeckeCompactTentWindow_causal
+    (χ : U[F]) {d u : ℝ} (hd : 0 < d) (hu : u ≤ 0) :
+    poleCenteredHeckeCompactTentWindow χ d u = 0 := by
+  have hraw : heckeCompactTentWindow χ d u = 0 := by
+    unfold heckeCompactTentWindow
+    have ha (I : NonzeroHeckeIdeal F) : 0 ≤ Real.log I.val.absNorm := Real.log_natCast_nonneg _
+    calc
+      _ = ∑' _I : NonzeroHeckeIdeal F, (0 : ℂ) := tsum_congr fun I ↦ by
+        rw [firstCellTriangularProbe_eq_zero_of_nonpos hd (sub_nonpos.mpr (hu.trans (ha I))),
+          mul_zero]
+      _ = 0 := tsum_zero
+  have hcon : heckeCompactTentContinuum d u = 0 := by
+    rw [heckeCompactTentContinuum, convolution]
+    apply integral_eq_zero_of_ae
+    filter_upwards with t
+    change _ * firstCellTriangularProbe d (u - t) = 0
+    by_cases ht : 0 < t
+    · rw [firstCellTriangularProbe_eq_zero_of_nonpos hd (sub_nonpos.mpr (hu.trans ht.le)), mul_zero]
+    · rw [indicator_of_notMem (show t ∉ Ioi (0 : ℝ) from ht), zero_mul]
+  simp only [poleCenteredHeckeCompactTentWindow, hraw, hcon, mul_zero, sub_zero]
+
+private theorem poleCenteredHeckeCompactTentWindow_measurable (χ : U[F]) (d : ℝ) :
+    Measurable (poleCenteredHeckeCompactTentWindow χ d) := by
+  let : Countable (NonzeroHeckeIdeal F) := countable_nonzeroHeckeIdeal
+  have hb : Measurable (firstCellTriangularProbe d) := by
+    unfold firstCellTriangularProbe firstCellPositiveRamp
+    fun_prop
+  have hraw : Measurable (heckeCompactTentWindow χ d) := by
+    unfold heckeCompactTentWindow
+    exact Measurable.tsum fun I ↦ (hb.comp (measurable_id.sub_const _)).const_mul _
+  have hcon : Measurable (heckeCompactTentContinuum d) := by
+    let h := (Ioi (0 : ℝ)).indicator (fun u : ℝ ↦ Complex.exp ((1 / 2 : ℂ) * (u : ℂ)))
+    have hh : Measurable h := (by fun_prop : Measurable
+      (fun u : ℝ ↦ Complex.exp ((1 / 2 : ℂ) * (u : ℂ)))).indicator measurableSet_Ioi
+    have hcomp : Measurable (fun p : ℝ × ℝ ↦ h p.2 * firstCellTriangularProbe d (p.1 - p.2)) :=
+      (hh.comp measurable_snd).mul (hb.comp (measurable_fst.sub measurable_snd))
+    change Measurable (fun u : ℝ ↦ ∫ t : ℝ, h t * firstCellTriangularProbe d (u - t))
+    exact hcomp.stronglyMeasurable.integral_prod_right'.measurable
+  exact hraw.sub (hcon.const_mul _)
+
+namespace UpperGaussianAbel
+
+/-- A compact triangular window rules out a zero strictly to the right of one half
+as soon as its negative part is integrable against every positive exponential
+damping. The argument uses the real abscissa of its positive part. -/
+theorem finiteHeckeL_order_nonpos_of_tent_negativePart_integrable
+    (τ : ℝ≥0ˣ →ₜ* IdeleClassGroup (𝓞 F) F) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : U[F]) (hχ : ∀ t, χ (τ t) = 1) {d : ℝ} (hd : 0 < d)
+    (hneg : ∀ x > (0 : ℝ), IntegrableOn (fun t ↦ Real.exp (-x * t) *
+      max (-(poleCenteredHeckeCompactTentWindow χ d t).re) 0) (Ioi 0))
+    {w : ℂ} (hw : 1 / 2 < w.re) :
+    meromorphicOrderAt (finiteHeckeL_exists_continuation χ).choose w ≤ 0 := by
+  let D := poleCenteredHeckeCompactTentWindow χ d
+  let C := poleCenteredHeckeCompactTentContinuation χ d
+  let f (t : ℝ) := (D t).re
+  let fp (t : ℝ) := max (f t) 0
+  let fm (t : ℝ) := max (-(f t)) 0
+  have hmeas : Measurable f := Complex.continuous_re.measurable.comp
+    (poleCenteredHeckeCompactTentWindow_measurable χ d)
+  have hmp : Measurable fp := hmeas.max measurable_const
+  have hmm : Measurable fm := hmeas.neg.max measurable_const
+  have hp0 (t : ℝ) (_ : t ∈ Ioi (0 : ℝ)) : 0 ≤ fp t := le_max_right _ _
+  have hm0 (t : ℝ) (_ : t ∈ Ioi (0 : ℝ)) : 0 ≤ fm t := le_max_right _ _
+  have hneg' : ∀ x > 0, IntegrableOn (fun t ↦ Real.exp (-x * t) * fm t) (Ioi 0) := hneg
+  have hman := laplace_analytic_halfplane fm hmm hm0 0 hneg'
+  have hpos (x : ℝ) (hx : 1 / 2 < x) :
+      IntegrableOn (fun t ↦ Real.exp (-x * t) * fp t) (Ioi 0) := by
+    obtain ⟨hW, _⟩ := heckeCompactTentWindow_laplace_and_integrable χ d (x : ℂ) hx
+    obtain ⟨hC, _⟩ := heckeCompactTentContinuum_laplace_and_integrable d (x : ℂ) hx
+    have hD : Integrable (fun t ↦ D t * cexp (-(x : ℂ) * (t : ℂ))) := by
+      convert hW.sub (hC.const_mul (heckePoissonPoleMultiplicity χ : ℂ)) using 1
+      ext t
+      change (heckeCompactTentWindow χ d t - (heckePoissonPoleMultiplicity χ : ℂ) *
+        heckeCompactTentContinuum d t) * cexp (-(x : ℂ) * (t : ℂ)) =
+        heckeCompactTentWindow χ d t * cexp (-(x : ℂ) * (t : ℂ)) -
+          (heckePoissonPoleMultiplicity χ : ℂ) *
+            (heckeCompactTentContinuum d t * cexp (-(x : ℂ) * (t : ℂ)))
+      rw [sub_mul, mul_assoc]
+    refine hD.norm.integrableOn.mono' (show AEStronglyMeasurable
+      (fun t ↦ Real.exp (-x * t) * fp t) (volume.restrict (Ioi 0)) from by fun_prop) ?_
+    filter_upwards with t
+    rw [Real.norm_of_nonneg (mul_nonneg (Real.exp_nonneg _) (le_max_right _ _)),
+      norm_mul, Complex.norm_exp]
+    simp only [Complex.mul_re, Complex.neg_re, Complex.ofReal_re, Complex.ofReal_im,
+      mul_zero, sub_zero]
+    rw [mul_comm (‖D t‖)]
+    exact mul_le_mul_of_nonneg_left (max_le (Complex.re_le_norm _) (norm_nonneg _))
+      (Real.exp_nonneg _)
+  have hOrig (z : ℂ) (hz : 1 / 2 < z.re) : laplace f z = C z := by
+    calc
+      laplace f z = ∫ t in Ioi (0 : ℝ), D t * cexp (-z * (t : ℂ)) := by
+        apply setIntegral_congr_fun measurableSet_Ioi
+        intro t _
+        change cexp (-z * (t : ℂ)) * ((D t).re : ℂ) = _
+        rw [show ((D t).re : ℂ) = D t from poleCenteredHeckeCompactTentWindow_real χ d t,
+          mul_comm]
+      _ = exactPrefixLaplace D z := by
+        apply setIntegral_eq_integral_of_forall_compl_eq_zero
+        intro t ht
+        rw [show D t = 0 from poleCenteredHeckeCompactTentWindow_causal χ hd (le_of_not_gt ht),
+          zero_mul]
+      _ = C z := exactPrefixLaplace_poleCenteredHeckeCompactTentWindow χ d z hz
+  let U : Set ℂ := {z | 0 < z.re}
+  let E : ℂ → ℂ := C + laplace fm
+  have hE : MeromorphicOn E U := fun z hz ↦ by
+    let S (v : ℂ) := (1 / 2 : ℂ) + v
+    have hH := (compensatedHeckeClockProduct_meromorphicAt χ (S z)).logDeriv
+    have hA := ((exactPrefixLaplace_firstCellTriangularProbe_analyticAt d hz).div
+      analyticAt_const two_ne_zero).neg
+    exact (hA.meromorphicAt.mul (hH.comp_analyticAt (by dsimp [S]; fun_prop))).add
+      (hman z hz).meromorphicAt
+  let N := toMeromorphicNFOn E U
+  have hN : MeromorphicNFOn N U := meromorphicNFOn_toMeromorphicNFOn E U
+  have hEq (p : ℝ) (hp : 0 ≤ p)
+      (hpInt : ∀ x > p, IntegrableOn (fun t ↦ Real.exp (-x * t) * fp t) (Ioi 0)) :
+      EqOn (laplace fp) N {z : ℂ | p < z.re} := by
+    let V : Set ℂ := {z | p < z.re}
+    have hVU : V ⊆ U := fun z hz ↦ hp.trans_lt hz
+    let y : ℂ := ((max p 1 + 1 : ℝ) : ℂ)
+    have hy : y ∈ V := by change p < ((max p 1 + 1 : ℝ) : ℂ).re; rw [Complex.ofReal_re]; linarith [le_max_left p 1]
+    have hy' : 1 / 2 < y.re := by dsimp [y]; linarith [le_max_right p 1]
+    have ha := laplace_analytic_halfplane fp hmp hp0 p hpInt
+    have heuler : E =ᶠ[𝓝 y] laplace fp := by
+      filter_upwards [(isOpen_lt continuous_const Complex.continuous_re).mem_nhds hy,
+        (isOpen_lt continuous_const Complex.continuous_re).mem_nhds hy'] with z hzp hzE
+      have hpW := laplace_integrable_complex fp hmp
+        (integrable_abs_of_nonneg fp hp0 _ (hpInt _ hzp))
+      have hmW := laplace_integrable_complex fm hmm
+        (integrable_abs_of_nonneg fm hm0 _ (hneg' _ (hp.trans_lt hzp)))
+      have hdiff : laplace fp z - laplace fm z = laplace f z := by
+        change (∫ t in Ioi (0 : ℝ), weight fp z t) -
+          (∫ t in Ioi (0 : ℝ), weight fm z t) = _
+        rw [← integral_sub hpW hmW]
+        apply setIntegral_congr_fun measurableSet_Ioi
+        intro t _
+        change cexp (-z * (t : ℂ)) * (fp t : ℂ) -
+          cexp (-z * (t : ℂ)) * (fm t : ℂ) = cexp (-z * (t : ℂ)) * (f t : ℂ)
+        rw [← mul_sub, ← Complex.ofReal_sub]
+        congr 2
+        rcases le_total (f t) 0 with h | h
+        · simp [fp, fm, max_eq_right h, max_eq_left (neg_nonneg.mpr h)]
+        · simp [fp, fm, max_eq_left h, max_eq_right (neg_nonpos.mpr h)]
+      rw [hOrig z hzE] at hdiff
+      change C z + laplace fm z = laplace fp z
+      exact (sub_eq_iff_eq_add.mp hdiff).symm
+    have hm : MeromorphicOn (N - laplace fp) V :=
+      fun z hz ↦ (hN (hVU hz)).meromorphicAt.sub (ha z hz).meromorphicAt
+    have hy0 : meromorphicOrderAt (N - laplace fp) y = ⊤ := by
+      apply meromorphicOrderAt_eq_top_iff.mpr
+      have he := (hE.toMeromorphicNFOn_eq_self_on_nhdsNE (hVU hy)).trans
+        (heuler.filter_mono nhdsWithin_le_nhds)
+      exact he.mono fun z hz ↦ sub_eq_zero.mpr hz
+    intro z hz
+    have hc : IsPreconnected V := (convex_halfSpace_re_gt p).isPreconnected
+    have htop := hm.meromorphicOrderAt_eq_top_of_isPreconnected hc hy hz hy0
+    have he : N =ᶠ[𝓝[≠] z] laplace fp :=
+      (meromorphicOrderAt_eq_top_iff.mp htop).mono fun v hv ↦ sub_eq_zero.mp hv
+    exact (((hN (hVU hz)).eventuallyEq_nhdsNE_iff_eventuallyEq_nhds
+      (ha z hz).meromorphicNFAt).mp he).eq_of_nhds.symm
+  have hpabove : ∀ x > (0 : ℝ), IntegrableOn (fun t ↦ Real.exp (-x * t) * fp t) (Ioi 0) := by
+    intro x hx
+    by_contra hn
+    obtain ⟨p, hp, hpInt, hpNo⟩ := exists_laplace_abscissa_of_not_integrable fp hmp hx hn
+      ⟨1, hpos 1 (by norm_num)⟩
+    have hEqp := hEq p hp.le hpInt
+    have hpU : (p : ℂ) ∈ U := hp
+    let n := meromorphicOrderAt (compensatedHeckeClockProduct χ) (1 / 2 + (p : ℂ))
+    let m := n.untop₀
+    let c := -(exactPrefixLaplace (firstCellTriangularProbe d) (p : ℂ) / 2) * (m : ℂ)
+    obtain ⟨G, hG, hpart⟩ :=
+      poleCenteredHeckeCompactTentContinuation_principalPart τ hτ χ hχ d hpU
+    let J := G + laplace fm
+    have hJ : AnalyticAt ℂ J (p : ℂ) := hG.add (hman _ hpU)
+    have hnear : N =ᶠ[𝓝[≠] (p : ℂ)] fun z ↦ c / (z - (p : ℂ)) + J z := by
+      filter_upwards [hE.toMeromorphicNFOn_eq_self_on_nhdsNE hpU, hpart] with z hz hc
+      change N z = E z at hz
+      change C z = c / (z - (p : ℂ)) + G z at hc
+      change _ = c / (z - (p : ℂ)) + (G z + laplace fm z)
+      rw [hz]
+      change C z + laplace fm z = _
+      rw [hc, add_assoc]
+    by_cases h₀ : n = 0
+    · have hc0 : c = 0 := by simp [c, m, h₀]
+      have hnear' : N =ᶠ[𝓝[≠] (p : ℂ)] J := by simpa only [hc0, zero_div, zero_add] using hnear
+      have hNAn : AnalyticAt ℂ N (p : ℂ) := hJ.congr
+        (((hN hpU).eventuallyEq_nhdsNE_iff_eventuallyEq_nhds hJ.meromorphicNFAt).mp hnear').symm
+      exact not_analytic_extension_of_laplace_abscissa fp hmp hp0 p hpInt hpNo N
+        (Filter.Eventually.of_forall fun z hz ↦ (hEqp hz).symm) hNAn
+    · have hp' : 0 < (1 / 2 + (p : ℂ)).re := by
+        have hh : (1 / 2 : ℂ).re = 1 / 2 := by norm_num [Complex.div_re]
+        rw [Complex.add_re, hh, Complex.ofReal_re]
+        linarith
+      have hnon := (compensatedHeckeClockProduct_order_at τ hτ χ hχ _ hp').1
+      have hc : c.re < 0 := poleCenteredHeckeCompactTentContinuation_real_coefficient_neg
+        τ hτ χ hχ hd hp (lt_of_le_of_ne hnon (Ne.symm h₀))
+      have hlim := tendsto_mul_analytic_on_positive_ray hJ
+      have hlim' : Tendsto (fun δ : ℝ ↦ (δ : ℂ) * laplace fp ((p : ℂ) + (δ : ℂ)))
+          (𝓝[>] (0 : ℝ)) (𝓝 c) := by
+        rw [← add_zero c]
+        refine (tendsto_const_nhds.add hlim).congr' ?_
+        filter_upwards [(tendsto_add_ofReal_nhdsNE (p : ℂ)).eventually hnear, self_mem_nhdsWithin]
+          with δ hδ hδpos
+        have hposδ : 0 < δ := hδpos
+        have hrp : p < ((p : ℂ) + (δ : ℂ)).re := by simpa using lt_add_of_pos_right p hposδ
+        change N ((p : ℂ) + (δ : ℂ)) =
+          c / ((p : ℂ) + (δ : ℂ) - (p : ℂ)) + J ((p : ℂ) + (δ : ℂ)) at hδ
+        rw [hEqp hrp, hδ, add_sub_cancel_left, mul_add, ← mul_div_assoc,
+          mul_div_cancel_left₀ _ (Complex.ofReal_ne_zero.mpr hposδ.ne')]
+      have hren := Complex.continuous_re.continuousAt.tendsto.comp hlim'
+      have hn : 0 ≤ c.re := by
+        apply ge_of_tendsto hren
+        filter_upwards [self_mem_nhdsWithin (s := Ioi (0 : ℝ))] with δ hδ
+        change 0 ≤ ((δ : ℂ) * laplace fp ((p : ℂ) + (δ : ℂ))).re
+        rw [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero,
+          ← Complex.ofReal_add]
+        exact mul_nonneg (le_of_lt (mem_Ioi.mp hδ)) (laplace_re_nonneg fp hp0 (x := p + δ))
+      exact hc.not_ge hn
+  let z : ℂ := w - 1 / 2
+  have hz : 0 < z.re := by
+    have hh : (1 / 2 : ℂ).re = 1 / 2 := by norm_num [Complex.div_re]
+    rw [show z = w - 1 / 2 from rfl, Complex.sub_re, hh]
+    linarith
+  have hzU : z ∈ U := hz
+  have hNaz : AnalyticAt ℂ N z := by
+    refine (laplace_analytic_halfplane fp hmp hp0 0 hpabove z hzU).congr ?_
+    filter_upwards [(isOpen_lt continuous_const Complex.continuous_re).mem_nhds hz]
+      with u hu using hEq 0 le_rfl hpabove hu
+  have hCorder : 0 ≤ meromorphicOrderAt C z := by
+    have he : C =ᶠ[𝓝[≠] z] N - laplace fm := by
+      filter_upwards [hE.toMeromorphicNFOn_eq_self_on_nhdsNE hzU] with v hv
+      change N v = C v + laplace fm v at hv
+      change C v = N v - laplace fm v
+      rw [hv, add_sub_cancel_right]
+    rw [meromorphicOrderAt_congr he]
+    exact (hNaz.sub (hman z hzU)).meromorphicOrderAt_nonneg
+  let A (v : ℂ) := -(exactPrefixLaplace (firstCellTriangularProbe d) v / 2)
+  let H := compensatedHeckeClockProduct χ
+  have hAa : AnalyticAt ℂ A z := by
+    exact ((exactPrefixLaplace_firstCellTriangularProbe_analyticAt d hz).div
+      analyticAt_const two_ne_zero).neg
+  have hAz : A z ≠ 0 :=
+    neg_ne_zero.mpr (div_ne_zero (exactPrefixLaplace_firstCellTriangularProbe_ne_zero hd hz) two_ne_zero)
+  have horder : 0 ≤ meromorphicOrderAt (logDeriv H) w := by
+    change 0 ≤ meromorphicOrderAt (A * (fun v : ℂ ↦ logDeriv H (1 / 2 + v))) z at hCorder
+    rw [meromorphicOrderAt_mul_of_ne_zero hAa hAz,
+      show (fun v : ℂ ↦ logDeriv H (1 / 2 + v)) = logDeriv H ∘ (· + 1 / 2) by
+        ext v
+        simp [add_comm],
+      meromorphicOrderAt_comp_add_const_eq_meromorphicOrderAt,
+      show z + 1 / 2 = w by dsimp [z]; ring] at hCorder
+    exact hCorder
+  obtain ⟨_, hfin, hle⟩ := compensatedHeckeClockProduct_order_at τ hτ χ hχ w (by linarith)
+  by_contra! hpositive
+  have hn : meromorphicOrderAt H w ≠ 0 := (hpositive.trans_le hle).ne'
+  rw [meromorphicOrderAt_logDeriv_eq_neg_one hn hfin] at horder
+  exact (WithTop.coe_lt_coe.mpr (show (-1 : ℤ) < 0 by decide)).not_ge horder
+
+end UpperGaussianAbel
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. Exponential integrability of the
+negative part of one compact triangular prime-ideal window for each normalized
+character implies exterior-zero cancellation for every positive half-width.
+Reconstruction: The exact compensated Euler transform and Landau's abscissa
+argument give right-half-plane zero exclusion. The functional equation gives
+the remaining zero exclusion. -/
+theorem traceFormula_exteriorZeros_of_tent_negativePart_integrable
+    (τ : ℝ≥0ˣ →ₜ* IdeleClassGroup (𝓞 F) F) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport (IdeleClassGroup (𝓞 F) F))
+    (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0) {α : ℝ} (hα : 0 < α)
+    (hwindow : ∀ χ : U[F], (∀ t, χ (τ t) = 1) → ∃ d > (0 : ℝ),
+      ∀ x > (0 : ℝ), IntegrableOn (fun t ↦ Real.exp (-x * t) *
+        max (-(poleCenteredHeckeCompactTentWindow χ d t).re) 0) (Ioi 0)) :
+    let Z := {z : {χ : U[F] // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.1.val) univ z.2 ∧
+        α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.val.1.val) univ z.val.2 : ℂ) *
+        modulatedFourierMellin (continuousIdeleClassNorm F) univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩
+          (ideleClassTamagawaMeasure F) φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ
+  intro χ hχ w hz
+  by_contra! hw
+  obtain ⟨d, hd, hneg⟩ := hwindow χ hχ
+  have hright : (1 / 2 : ℝ) < w.re := by linarith
+  have hle := UpperGaussianAbel.finiteHeckeL_order_nonpos_of_tent_negativePart_integrable
+    τ hτ χ hχ hd hneg hright
+  rw [LogModulusDivisor.finite_order_eq_completed χ w (by linarith)] at hle
+  rw [MeromorphicOn.divisor_apply (continuedCompletedHeckeL_spec χ).1.meromorphicOn (mem_univ w)]
+    at hz
+  exact (not_lt_of_ge (WithTop.untop₀_le_untop₀ (by simp : (0 : WithTop ℤ) ≠ ⊤) hle)) hz
+
+end CompactTriangularPrimeWindow
+
 end RiemannMasullo.Isolated
