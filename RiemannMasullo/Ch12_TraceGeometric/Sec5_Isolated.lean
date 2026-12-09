@@ -33,6 +33,7 @@ import Mathlib.Analysis.SpecialFunctions.Integrability.Log
 import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import Mathlib.Analysis.SpecialFunctions.JapaneseBracket
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
+import Mathlib.Analysis.SpecificLimits.Normed
 import Mathlib.Data.Finset.NatDivisors
 import Mathlib.Geometry.Manifold.PartitionOfUnity
 import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
@@ -41500,5 +41501,245 @@ theorem affineCarrierDifference_eq_rieszMean
     intervalIntegral_max_sub_mul_cos (u i) H q (hu i hi).1 (hu i hi).2 hq]
   field_simp [hq]
   ring
+
+/-! ### Poisson clocks for the omitted-zero terms
+
+The identities below express the signed Poisson coefficients of an L-series
+as an affine translate of that series. Binomial thinning transports lower
+bounds between fixed rates. The arithmetic lower bound for Theorem 12.5.1.1,
+pp. 519–520, remains a separate step.
+-/
+
+section PoissonClock
+
+variable {ι : Type*}
+
+/-- The coefficient of a signed mixture of Poisson clocks with rates `ν`. -/
+def poissonClockCoefficient (a : ι → ℂ) (ν : ι → ℝ) (k : ℕ) : ℂ :=
+  ∑' i, a i * ((Real.exp (-ν i) * (ν i) ^ k / (k.factorial : ℝ) : ℝ) : ℂ)
+
+private theorem hasSum_poissonClockExp (u : ℝ) (z : ℂ) :
+    HasSum (fun k : ℕ ↦
+      ((Real.exp (-u) * u^k / (k.factorial : ℝ) : ℝ) : ℂ) * z^k)
+      (Complex.exp ((u : ℂ) * (z - 1))) := by
+  have h := (NormedSpace.expSeries_div_hasSum_exp ((u : ℂ) * z)).mul_left
+    (Complex.exp (-(u : ℂ)))
+  rw [← Complex.exp_eq_exp_ℂ, ← Complex.exp_add] at h
+  convert h using 1
+  · ext k
+    push_cast
+    rw [mul_pow]
+    ring
+  · congr 1
+    ring
+
+/-- Absolute convergence of the exponential mixture justifies the generating
+identity for the Poisson clock, including for complex signed coefficients. -/
+theorem hasSum_poissonClockCoefficient_mul_pow (a : ι → ℂ) (ν : ι → ℝ)
+    (hν : ∀ i, 0 ≤ ν i) {R : ℝ} (hR : 0 < R) {z : ℂ} (hz : ‖z‖ ≤ R)
+    (ha : Summable fun i ↦ ‖a i‖ * Real.exp (ν i * (R - 1))) :
+    HasSum (fun k ↦ poissonClockCoefficient a ν k * z^k)
+      (∑' i, a i * Complex.exp ((ν i : ℂ) * (z - 1))) := by
+  let p (i : ι) (k : ℕ) : ℝ := Real.exp (-ν i) * (ν i)^k / (k.factorial : ℝ)
+  let major : ι × ℕ → ℝ := fun (i, k) ↦ ‖a i‖ * p i k * R^k
+  have hp (i : ι) (k : ℕ) : 0 ≤ p i k := by
+    dsimp [p]
+    exact div_nonneg (mul_nonneg (Real.exp_nonneg _) (pow_nonneg (hν i) k)) (Nat.cast_nonneg _)
+  have hrow (i : ι) : HasSum (fun k ↦ major (i, k))
+      (‖a i‖ * Real.exp (ν i * (R - 1))) := by
+    have h := ((NormedSpace.expSeries_div_hasSum_exp (ν i * R)).mul_left
+      (Real.exp (-ν i))).mul_left ‖a i‖
+    rw [← Real.exp_eq_exp_ℝ, ← Real.exp_add] at h
+    convert h using 1
+    · ext k
+      simp only [major, p, mul_pow]
+      ring
+    · congr 2
+      ring
+  have hmajor : Summable major :=
+    (summable_prod_of_nonneg (fun (i, k) ↦
+      mul_nonneg (mul_nonneg (norm_nonneg _) (hp i k)) (pow_nonneg hR.le k))).2
+      ⟨fun i ↦ (hrow i).summable, by simpa only [fun i ↦ (hrow i).tsum_eq] using ha⟩
+  let f : ι × ℕ → ℂ := fun (i, k) ↦ a i * (p i k : ℂ) * z^k
+  have hf : Summable f := hmajor.of_norm_bounded fun (i, k) ↦ by
+    simp only [f, major, norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (hp i k),
+      norm_pow]
+    exact mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (norm_nonneg z) hz k)
+      (mul_nonneg (norm_nonneg _) (hp i k))
+  have hfCol (k : ℕ) : Summable fun i ↦ f (i, k) :=
+    hf.prod_symm.prod_factor k
+  have hcol (k : ℕ) : (∑' i, f (i, k)) = poissonClockCoefficient a ν k * z^k := by
+    simp only [f, poissonClockCoefficient, p, tsum_mul_right]
+  have hcomm : (∑' k, ∑' i, f (i, k)) = ∑' i, ∑' k, f (i, k) :=
+    (show Summable (Function.uncurry (fun i k ↦ f (i, k))) from hf).tsum_comm
+  have hsum : (∑' k, ∑' i, f (i, k)) =
+      ∑' i, a i * Complex.exp ((ν i : ℂ) * (z - 1)) := by
+    rw [hcomm]
+    refine tsum_congr fun i ↦ ?_
+    simpa only [f, p, mul_assoc] using
+      ((hasSum_poissonClockExp (ν i) z).mul_left (a i)).tsum_eq
+  have hcols : Summable fun k ↦ ∑' i, f (i, k) := hf.prod_symm.prod
+  rw [← hsum]
+  simpa only [hcol] using hcols.hasSum
+
+/-- The mass at `k` of the Poisson law when `u ≥ 0`. -/
+def poissonClockMass (u : ℝ) (k : ℕ) : ℝ :=
+  Real.exp (-u) * u ^ k / (k.factorial : ℝ)
+
+/-- The binomial weight at `k` for a clock count of `k+j`. -/
+def poissonClockThinningWeight (p : ℝ) (k j : ℕ) : ℝ :=
+  ((k+j).choose k : ℝ) * p^k * (1-p)^j
+
+private theorem hasSum_poissonClockMass_thinning (u p : ℝ) (k : ℕ) :
+    HasSum (fun j ↦ poissonClockThinningWeight p k j * poissonClockMass u (k+j))
+      (poissonClockMass (p*u) k) := by
+  have h := ((NormedSpace.expSeries_div_hasSum_exp ((1-p)*u)).mul_left
+    (Real.exp (-u) * (p*u)^k / (k.factorial : ℝ)))
+  rw [← Real.exp_eq_exp_ℝ] at h
+  convert h using 1
+  · ext j
+    have hNat : (k+j).choose k * k.factorial * j.factorial = (k+j).factorial := by
+      simpa only [Nat.add_sub_cancel_left] using
+        (Nat.choose_mul_factorial_mul_factorial (Nat.le_add_right k j))
+    have hReal : ((k+j).choose k : ℝ) / ((k+j).factorial : ℝ) =
+        1 / ((k.factorial : ℝ) * (j.factorial : ℝ)) := by
+      apply (div_eq_div_iff (by positivity) (by positivity)).2
+      rw [one_mul, ← mul_assoc]
+      exact_mod_cast hNat
+    calc
+      _ = ((k+j).choose k : ℝ) / ((k+j).factorial : ℝ) *
+          (Real.exp (-u) * (p*u)^k * ((1-p)*u)^j) := by
+        simp only [poissonClockMass, poissonClockThinningWeight, mul_pow, pow_add]
+        ring
+      _ = _ := by rw [hReal]; ring
+  · have hexp : Real.exp (-u) * Real.exp ((1-p)*u) = Real.exp (-(p*u)) := by
+      rw [← Real.exp_add]
+      congr 1
+      ring
+    rw [poissonClockMass, ← hexp]
+    ring
+
+/-- Binomial thinning transports signed Poisson-clock coefficients to a smaller rate.
+The positive double majorant makes this valid for infinite signed mixtures. -/
+theorem hasSum_poissonClockCoefficient_thinning (a : ι → ℂ) (ν : ι → ℝ)
+    (hν : ∀ i, 0 ≤ ν i) (p : ℝ) (h₀ : 0 ≤ p) (h₁ : p ≤ 1) (k : ℕ)
+    (ha : Summable fun i ↦ ‖a i‖ * poissonClockMass (p*ν i) k) :
+    HasSum (fun j ↦ (poissonClockThinningWeight p k j : ℂ) *
+      poissonClockCoefficient a ν (k+j))
+      (poissonClockCoefficient a (fun i ↦ p*ν i) k) := by
+  let g : ι × ℕ → ℝ :=
+    fun (i, j) ↦ ‖a i‖ * (poissonClockThinningWeight p k j * poissonClockMass (ν i) (k+j))
+  have hg : Summable g := by
+    have hrow (i : ι) : HasSum (fun j ↦ g (i, j)) (‖a i‖ * poissonClockMass (p*ν i) k) :=
+      (hasSum_poissonClockMass_thinning (ν i) p k).mul_left ‖a i‖
+    refine (summable_prod_of_nonneg ?_).2 ⟨fun i ↦ (hrow i).summable, ?_⟩
+    · rintro ⟨i, j⟩
+      change 0 ≤ ‖a i‖ * (poissonClockThinningWeight p k j * poissonClockMass (ν i) (k+j))
+      unfold poissonClockThinningWeight poissonClockMass
+      have hu := hν i
+      have hp : 0 ≤ 1-p := sub_nonneg.mpr h₁
+      positivity
+    · simpa only [fun i ↦ (hrow i).tsum_eq] using ha
+  let f : ι × ℕ → ℂ :=
+    fun (i, j) ↦ a i * ((poissonClockThinningWeight p k j * poissonClockMass (ν i) (k+j) : ℝ) : ℂ)
+  have hf : Summable f := hg.of_norm_bounded fun (i, j) ↦ by
+    have h : 0 ≤ poissonClockThinningWeight p k j * poissonClockMass (ν i) (k+j) := by
+      unfold poissonClockThinningWeight poissonClockMass
+      have hu := hν i
+      have hp : 0 ≤ 1-p := sub_nonneg.mpr h₁
+      positivity
+    dsimp only [f, g]
+    rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg h]
+  have hcomm : (∑' j, ∑' i, f (i, j)) = ∑' i, ∑' j, f (i, j) :=
+    (show Summable (Function.uncurry (fun i j ↦ f (i, j))) from hf).tsum_comm
+  have hrow (i : ι) : (∑' j, f (i, j)) = a i * (poissonClockMass (p*ν i) k : ℂ) := by
+    have h := (RCLike.hasSum_ofReal ℂ).mpr (hasSum_poissonClockMass_thinning (ν i) p k)
+    exact (h.mul_left (a i)).tsum_eq
+  have hcol (j : ℕ) : (∑' i, f (i, j)) =
+      (poissonClockThinningWeight p k j : ℂ) * poissonClockCoefficient a ν (k+j) := by
+    simp only [f, poissonClockCoefficient, poissonClockMass, Complex.ofReal_mul, ← tsum_mul_left]
+    congr with i
+    ring
+  have hcols : Summable fun j ↦ ∑' i, f (i, j) := hf.prod_symm.prod
+  have htotal := hcols.hasSum
+  rw [hcomm] at htotal
+  simpa only [hcol, hrow, poissonClockCoefficient, poissonClockMass] using htotal
+
+/-- Multiplying the binomial thinning weights by the retention probability
+makes each row a probability distribution. -/
+theorem hasSum_normalized_poissonClockThinningWeight (p : ℝ) (h₀ : 0 < p) (h₁ : p ≤ 1)
+    (k : ℕ) : HasSum (fun j ↦ p * poissonClockThinningWeight p k j) 1 := by
+  have hp : ‖1-p‖ < 1 := by
+    rw [Real.norm_eq_abs, abs_of_nonneg (sub_nonneg.mpr h₁)]
+    linarith
+  have h := (hasSum_choose_mul_geometric_of_norm_lt_one k hp).mul_left (p^(k+1))
+  convert h using 1
+  · ext j
+    rw [poissonClockThinningWeight, Nat.add_comm j k, pow_succ]
+    ring
+  · rw [show 1 - (1 - p) = p by ring]
+    field_simp [h₀.ne']
+
+/-- Positive binomial transport preserves a uniform lower bound on the real
+parts of the normalized clock coefficients. -/
+theorem poissonClockCoefficient_thinning_lower (a : ι → ℂ) (ν : ι → ℝ)
+    (hν : ∀ i, 0 ≤ ν i) (p : ℝ) (h₀ : 0 < p) (h₁ : p ≤ 1) (k : ℕ) (c : ℝ)
+    (ha : Summable fun i ↦ ‖a i‖ * poissonClockMass (p*ν i) k)
+    (hc : ∀ j, c ≤ (poissonClockCoefficient a ν (k+j)).re) :
+    c ≤ p * (poissonClockCoefficient a (fun i ↦ p*ν i) k).re := by
+  have hcoef :
+      HasSum (fun j ↦ poissonClockThinningWeight p k j *
+        (poissonClockCoefficient a ν (k+j)).re)
+        (poissonClockCoefficient a (fun i ↦ p*ν i) k).re := by
+    simpa only [RCLike.re_to_complex, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im,
+      zero_mul, sub_zero] using
+      RCLike.hasSum_re ℂ (hasSum_poissonClockCoefficient_thinning a ν hν p h₀.le h₁ k ha)
+  have h := hasSum_le ?_ ((hasSum_normalized_poissonClockThinningWeight p h₀ h₁ k).mul_right c)
+    (hcoef.mul_left p)
+  · simpa only [one_mul] using h
+  · intro j
+    have hw : 0 ≤ poissonClockThinningWeight p k j := by
+      unfold poissonClockThinningWeight
+      have hp : 0 ≤ 1-p := sub_nonneg.mpr h₁
+      positivity
+    rw [← mul_assoc]
+    exact mul_le_mul_of_nonneg_left (hc j) (mul_nonneg h₀.le hw)
+
+private theorem term_mul_clockExp (f : ℕ → ℂ) (s z : ℂ) (lam : ℝ) (n : ℕ) :
+    LSeries.term f s n * Complex.exp (((lam * Real.log n : ℝ) : ℂ) * (z - 1)) =
+      LSeries.term f (s + (lam : ℂ) * (1 - z)) n := by
+  by_cases hn : n = 0
+  · simp [hn]
+  have hnc : (n : ℂ) ≠ 0 := by exact_mod_cast hn
+  rw [Complex.ofReal_mul, Complex.natCast_log]
+  simp only [LSeries.term_of_ne_zero hn, Complex.cpow_def_of_ne_zero hnc, div_eq_mul_inv,
+    ← Complex.exp_neg]
+  rw [mul_assoc, ← Complex.exp_add]
+  congr 2
+  ring
+
+/-- The Poisson clock on the logarithms of the integer indices generates
+the affine translate of an L-series throughout its disk of absolute convergence. -/
+theorem hasSum_poissonClock_lSeries (f : ℕ → ℂ) (s : ℂ) (lam : ℝ) (hlam : 0 ≤ lam)
+    {R : ℝ} (hR : 0 < R) {z : ℂ} (hz : ‖z‖ ≤ R)
+    (h : LSeriesSummable f (s + (lam : ℂ) * (1 - (R : ℂ)))) :
+    HasSum (fun k ↦ poissonClockCoefficient (LSeries.term f s)
+      (fun n : ℕ ↦ lam * Real.log n) k * z^k)
+      (LSeries f (s + (lam : ℂ) * (1 - z))) := by
+  rw [LSeriesSummable, ← summable_norm_iff] at h
+  have hmajor : Summable fun n : ℕ ↦ ‖LSeries.term f s n‖ *
+      Real.exp ((lam * Real.log n) * (R - 1)) := by
+    convert h using 1
+    ext n
+    have hsub : (R : ℂ) - 1 = ((R - 1 : ℝ) : ℂ) := by push_cast; rfl
+    rw [← term_mul_clockExp f s (R : ℂ) lam n, norm_mul, Complex.norm_exp, hsub,
+      ← Complex.ofReal_mul, Complex.ofReal_re]
+  have hgen := hasSum_poissonClockCoefficient_mul_pow (LSeries.term f s)
+    (fun n : ℕ ↦ lam * Real.log n) (fun n ↦ mul_nonneg hlam (Real.log_natCast_nonneg n))
+    hR hz hmajor
+  rw [LSeries]
+  simpa only [term_mul_clockExp] using hgen
+
+end PoissonClock
 
 end RiemannMasullo.Isolated
