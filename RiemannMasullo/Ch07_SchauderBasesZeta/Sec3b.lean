@@ -6812,6 +6812,288 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation_leading (p : Vℚ)
   simp only [sub_zero, smul_eq_mul, zpow_add₀ hn', zpow_one, zpow_neg, zpow_natCast]
   field_simp [hn']
 
+private theorem orbital_deriv_logDeriv_eq (f : ℂ → ℂ) {s : ℂ} (hf : AnalyticAt ℂ f s)
+    (h0 : f s ≠ 0) :
+    deriv (logDeriv f) s = deriv (deriv f) s / f s - (deriv f s / f s) ^ 2 := by
+  rw [show logDeriv f = fun z ↦ deriv f z / f z from rfl,
+    (hf.deriv.differentiableAt.hasDerivAt.fun_div hf.differentiableAt.hasDerivAt h0).deriv]
+  field_simp
+
+private theorem orbital_deriv_logDeriv_mul {f g : ℂ → ℂ} {s : ℂ}
+    (hf : AnalyticAt ℂ f s) (hg : AnalyticAt ℂ g s) (hf0 : f s ≠ 0) (hg0 : g s ≠ 0) :
+    deriv (logDeriv (fun z ↦ f z * g z)) s = deriv (logDeriv f) s + deriv (logDeriv g) s := by
+  have h : logDeriv (fun z ↦ f z * g z) =ᶠ[𝓝 s] fun z ↦ logDeriv f z + logDeriv g z := by
+    filter_upwards [hf.eventually_analyticAt, hg.eventually_analyticAt,
+      hf.continuousAt.eventually_ne hf0, hg.continuousAt.eventually_ne hg0] with z hfz hgz hfn hgn
+    exact logDeriv_fun_mul z hfn hgn hfz.differentiableAt hgz.differentiableAt
+  rw [h.deriv_eq]
+  exact deriv_fun_add (show DifferentiableAt ℂ (logDeriv f) s from
+    hf.deriv.differentiableAt.div hf.differentiableAt hf0)
+    (show DifferentiableAt ℂ (logDeriv g) s from hg.deriv.differentiableAt.div hg.differentiableAt hg0)
+
+private theorem orbital_cancellationFactor_logDeriv (b L : ℂ) :
+    deriv (logDeriv (fun z ↦ 1 + b * (Complex.exp (L * z) - 1))) 0 = L ^ 2 * b * (1 - b) := by
+  let E (z : ℂ) := 1 + b * (Complex.exp (L * z) - 1)
+  have hE : AnalyticAt ℂ E 0 := by unfold E; fun_prop
+  have hE0 : E 0 = 1 := by simp [E]
+  have hD (z : ℂ) : HasDerivAt E (b * L * Complex.exp (L * z)) z := by
+    convert (((((hasDerivAt_id z).const_mul L).cexp).sub_const 1).const_mul b).const_add 1 using 1
+    · rfl
+    · simp [mul_comm, mul_assoc]
+  have hD1 : deriv E = fun z ↦ b * L * Complex.exp (L * z) := funext fun z ↦ (hD z).deriv
+  have hD2 : deriv (deriv E) 0 = b * L ^ 2 := by
+    rw [hD1]
+    simpa [pow_two, mul_assoc] using (((hasDerivAt_id (0 : ℂ)).const_mul L).cexp.const_mul (b * L)).deriv
+  change deriv (logDeriv E) 0 = _
+  rw [orbital_deriv_logDeriv_eq E hE (by simp [hE0]), hD2, hE0, hD1]
+  simp
+  ring
+
+private theorem orbital_cancellationProduct_logDeriv {ι : Type*} (J : Finset ι) (b L : ι → ℂ) :
+    deriv (logDeriv (fun z ↦ ∏ v ∈ J, (1 + b v * (Complex.exp (L v * z) - 1)))) 0 =
+      ∑ v ∈ J, L v ^ 2 * b v * (1 - b v) := by
+  classical
+  induction J using Finset.induction_on with
+  | empty => simp
+  | @insert v J hv ih =>
+    simp only [Finset.prod_insert hv, Finset.sum_insert hv]
+    rw [orbital_deriv_logDeriv_mul, orbital_cancellationFactor_logDeriv, ih]
+    · fun_prop
+    · exact J.analyticAt_fun_prod (fun j _ ↦ by fun_prop)
+    · simp
+    · simp
+
+private theorem orbital_one_sub_inv_mul_inv (a : ℂ) (ha : ‖a‖ = 1) (hne : a ≠ 1) :
+    (1 - (1 - a)⁻¹) * (1 - a)⁻¹ = (‖(1 - a)⁻¹‖ ^ 2 : ℝ) := by
+  have hu : a * (starRingEnd ℂ) a = 1 := by
+    rw [Complex.mul_conj, Complex.normSq_eq_norm_sq, ha]
+    norm_num
+  have hsub : a * (starRingEnd ℂ) (1 - a) = -(1 - a) := by
+    rw [map_sub, map_one, mul_sub, mul_one, hu]
+    ring
+  have hprod : a * ((‖(1 : ℂ) - a‖ ^ 2 : ℝ) : ℂ) = -(1 - a) ^ 2 := by
+    rw [← Complex.normSq_eq_norm_sq, ← Complex.mul_conj, mul_left_comm, hsub]
+    ring
+  have hs : (1 : ℂ) - a ≠ 0 := sub_ne_zero.mpr hne.symm
+  have hn : ‖(1 : ℂ) - a‖ ≠ 0 := norm_ne_zero_iff.mpr hs
+  rw [norm_inv, inv_pow, Complex.ofReal_inv, Complex.ofReal_pow]
+  have hn' : (‖(1 : ℂ) - a‖ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hn
+  push_cast at hprod
+  field_simp
+  linear_combination -hprod
+
+private theorem orbital_cancellationProduct_controls_euler {ι : Type*}
+    (J : Finset ι) (E : ι → ℂ) (l : ι → ℝ)
+    (hE : ∀ v ∈ J, E v = 0 ∨ E v = 1 ∨ ∃ a : ℂ, ‖a‖ = 1 ∧ a ≠ 1 ∧ E v = (1 - a)⁻¹)
+    {v : ι} (hv : v ∈ J) (hv0 : E v ≠ 0) (hv1 : E v ≠ 1) :
+    let b (i : ι) := if E i = 0 then 0 else 1 - E i
+    let D (z : ℂ) := ∏ i ∈ J, (1 + b i * (Complex.exp (-(l i : ℂ) * z) - 1))
+    l v ^ 2 * ‖E v‖ ^ 2 ≤ ‖deriv (logDeriv D) 0‖ := by
+  intro b D
+  classical
+  let cost (i : ι) : ℝ := if E i = 0 ∨ E i = 1 then 0 else l i ^ 2 * ‖E i‖ ^ 2
+  have hcost0 (i : ι) : 0 ≤ cost i := by dsimp [cost]; split <;> positivity
+  have hcost (i : ι) (hi : i ∈ J) :
+      (-(l i : ℂ)) ^ 2 * b i * (1 - b i) = (cost i : ℂ) := by
+    rcases hE i hi with h0 | h1 | ⟨a, ha, hne, hval⟩
+    · simp [b, cost, h0]
+    · simp [b, cost, h1]
+    · have h0 : E i ≠ 0 := hval ▸ inv_ne_zero (sub_ne_zero.mpr hne.symm)
+      have h1 : E i ≠ 1 := by
+        intro h
+        have ha0 : a = 0 := by
+          rw [hval, inv_eq_one] at h
+          exact sub_eq_self.mp h
+        simp [ha0] at ha
+      have he := orbital_one_sub_inv_mul_inv a ha hne
+      rw [← hval] at he
+      simp only [b, cost, h0, h1, false_or, ite_false, sub_sub_cancel,
+        Complex.ofReal_mul, Complex.ofReal_pow, neg_sq, mul_assoc]
+      rw [he, Complex.ofReal_pow]
+  change l v ^ 2 * ‖E v‖ ^ 2 ≤ ‖deriv (logDeriv (fun z ↦
+    ∏ i ∈ J, (1 + b i * (Complex.exp (-(l i : ℂ) * z) - 1)))) 0‖
+  rw [orbital_cancellationProduct_logDeriv, Finset.sum_congr rfl hcost, ← Complex.ofReal_sum,
+    Complex.norm_real, Real.norm_of_nonneg (Finset.sum_nonneg fun i _ ↦ hcost0 i)]
+  simpa only [cost, hv0, hv1, false_or, ite_false] using
+    Finset.single_le_sum (fun i _ ↦ hcost0 i) hv
+
+private theorem orbital_derivatives_of_normalized_growth (G : ℂ → ℂ) {r K : ℝ} (hr : 0 < r)
+    (hG : AnalyticOnNhd ℂ G (Metric.closedBall 0 r))
+    (hb : ∀ z ∈ Metric.sphere 0 r, ‖G z / G 0‖ ≤ K) :
+    ‖deriv G 0 / G 0‖ ≤ K / r ∧ ‖deriv (deriv G) 0 / G 0‖ ≤ 2 * K / r ^ 2 := by
+  have hdiff : DiffContOnCl ℂ (fun z ↦ G z / G 0) (Metric.ball 0 r) :=
+    (hG.differentiableOn.div_const _).diffContOnCl_ball Subset.rfl
+  have h1 := Complex.norm_iteratedDeriv_le_of_forall_mem_sphere_norm_le 1 hr hdiff hb
+  have h2 := Complex.norm_iteratedDeriv_le_of_forall_mem_sphere_norm_le 2 hr hdiff hb
+  rw [iteratedDeriv_div_const] at h1 h2
+  refine ⟨?_, ?_⟩
+  · simpa only [iteratedDeriv_succ, iteratedDeriv_zero, Nat.factorial_one, Nat.cast_one, one_mul,
+      pow_one] using h1
+  · norm_num [Nat.factorial, iteratedDeriv_succ, iteratedDeriv_zero] at h2
+    simpa only [norm_div] using h2
+
+private theorem orbital_residue_eq_derivatives (ρ A : ℂ → ℂ) (m r : ℕ)
+    (hA : AnalyticAt ℂ A 0)
+    (hρ : A =ᶠ[𝓝[≠] (0 : ℂ)] fun z ↦ z ^ m * ρ z) :
+    complexResidue (fun z ↦ ρ z * z ^ ((m : ℤ) - (r : ℤ) - 1)) 0 =
+      iteratedDeriv r A 0 / (r.factorial : ℂ) := by
+  refine (sLocalPrincipalPartCoeff_translate_congr (h := fun z ↦ A z / z ^ (r + 1)) ?_).trans
+    (sLocalPrincipalPartCoeff_lower_formula_cauchy hA r)
+  filter_upwards [hρ, self_mem_nhdsWithin] with z hz hne
+  have hn : z ≠ 0 := hne
+  rw [hz, ← zpow_natCast z m, ← zpow_natCast z (r + 1), mul_div_right_comm,
+    ← zpow_sub₀ hn, mul_comm]
+  push_cast
+  ring_nf
+
+/-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349.
+At a primary center of multiplicity at least three, polynomial bounds for the first two
+lower-to-leading Laurent ratios of the correcting factor imply individual polynomial bounds
+for all the finite Euler factors of the stage, even when several distinct rational primes
+contribute. The second logarithmic derivatives of the normalized finite denominators all
+have the same sign at a unitary center.
+Reconstruction: This is a converse to the individual Euler input in the repeated-pole case. -/
+theorem sLocalPWOrbital_eulerBounds_of_firstTwoLaurentRatios
+    (p : Vℚ) (χ : PontryaginDual J₁(T)) (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T))) :
+    let twist := quasiCharacterNormTwist (m(T)) (isProperMap_sIdeleQuotientNorm F T).continuous
+    let coeff (c : QuasiCharacter J(T)) (k : ℕ) := complexResidue (fun z : ℂ ↦
+      sLocalRhoFactor (twist c z) * z ^ ((sLocalRhoPoleOrder c : ℤ) - (k : ℤ) - 1)) 0
+    let W (j : Iₚ(p, χ)) := 1 + ‖(existsUnique_complexPower (j.val.1.comp τ)).exists.choose‖
+    (∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), 2 < sLocalPrimaryPoleMultiplicity p j.val.1 →
+      ‖coeff j.val.1 1 / coeff j.val.1 0‖ ≤ C * W j ^ d ∧
+      ‖coeff j.val.1 2 / coeff j.val.1 0‖ ≤ C * W j ^ d) →
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), 2 < sLocalPrimaryPoleMultiplicity p j.val.1 →
+      ∀ v : T, ‖finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)‖ ≤ C * W j ^ d := by
+  intro twist coeff W hratio
+  classical
+  obtain ⟨d, C, hC, hcoeff⟩ := hratio
+  obtain ⟨r, hr, e, B, hB, hcleared⟩ :=
+    sLocalPWOrbital_bases_bounded_interpolation_laurent_cleared p χ τ hτ
+  obtain ⟨η, hchart⟩ := sLocalPWOrbital_bases_bounded_interpolation_laurent_chart p χ τ hτ
+  let E (j : Iₚ(p, χ)) (v : T) := finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+  let l (v : T) := Real.log (v.val.asIdeal.absNorm : ℝ)
+  let b (j : Iₚ(p, χ)) (v : T) := if E j v = 0 then 0 else 1 - E j v
+  let D (j : Iₚ(p, χ)) (z : ℂ) := ∏ v : T, (1 + b j v * (Complex.exp (-(l v : ℂ) * z) - 1))
+  let s (j : Iₚ(p, χ)) := (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+  obtain ⟨hre, _⟩ := sLocalPWOrbital_bases_bounded_interpolation_laurent_centers p χ η s hchart
+  let K := 1 + C + B / r + 2 * B / r ^ 2
+  let k := max d e
+  let C' := max 1 (3 * K / Real.log 2)
+  have hC' : 1 ≤ C' := le_max_left _ _
+  have hB₁ : 0 ≤ B / r := div_nonneg hB hr.le
+  have hB₂ : 0 ≤ 2 * B / r ^ 2 := by positivity
+  have hK : 1 ≤ K := by dsimp [K]; linarith
+  have hCr : C ≤ K := by dsimp [K]; linarith
+  have hBr : B / r ≤ K := by dsimp [K]; linarith
+  have hBrr : 2 * B / r ^ 2 ≤ K := by dsimp [K]; linarith
+  refine ⟨k, C', zero_le_one.trans hC', fun j hm v ↦ ?_⟩
+  have hW : 1 ≤ W j := le_add_of_nonneg_right (norm_nonneg _)
+  let M := K * W j ^ k
+  have hM : 1 ≤ M := one_le_mul_of_one_le_of_one_le hK (one_le_pow₀ hW)
+  have hpoly : 1 ≤ C' * W j ^ k := one_le_mul_of_one_le_of_one_le hC' (one_le_pow₀ hW)
+  by_cases hv0 : E j v = 0
+  · change ‖E j v‖ ≤ _
+    rw [hv0, norm_zero]
+    exact zero_le_one.trans hpoly
+  by_cases hv1 : E j v = 1
+  · change ‖E j v‖ ≤ _
+    simpa [hv1] using hpoly
+  obtain ⟨G, hG, hGe, hGb⟩ := hcleared j
+  change (G =ᶠ[𝓝[≠] (0 : ℂ)] fun z ↦ z ^ sLocalRhoPoleOrder j.val.1 *
+    sLocalRhoFactor (twist j.val.1 z) * D j z) at hGe
+  let ρ (z : ℂ) := sLocalRhoFactor (twist j.val.1 z)
+  let A (z : ℂ) := G z / D j z
+  have hD0 : D j 0 = 1 := by simp [D]
+  have hDa : AnalyticAt ℂ (D j) 0 := Finset.univ.analyticAt_fun_prod (fun i _ ↦ by fun_prop)
+  have hGat := hG 0 (Metric.mem_closedBall_self hr.le)
+  have hA : AnalyticAt ℂ A 0 := hGat.fun_div hDa (by rw [hD0]; norm_num)
+  have hAe : A =ᶠ[𝓝[≠] (0 : ℂ)] fun z ↦ z ^ sLocalRhoPoleOrder j.val.1 * ρ z := by
+    filter_upwards [hGe, nhdsWithin_le_nhds (hDa.continuousAt.eventually_ne (show D j 0 ≠ 0 by simp [hD0]))]
+      with z hz hn
+    exact (congrArg (· / D j z) hz).trans (mul_div_cancel_right₀ _ hn)
+  have hc (i : ℕ) : coeff j.val.1 i = iteratedDeriv i A 0 / (i.factorial : ℂ) :=
+    orbital_residue_eq_derivatives ρ A _ i hA hAe
+  have hc0 : coeff j.val.1 0 = A 0 := by simpa using hc 0
+  have hA0 : A 0 ≠ 0 := hc0 ▸ (sLocalPWOrbital_bases_bounded_interpolation_leading p χ j (0 : B(T))).1
+  have hG0 : G 0 ≠ 0 := by simpa [A, hD0] using hA0
+  have hEq : G =ᶠ[𝓝 (0 : ℂ)] fun z ↦ A z * D j z := by
+    filter_upwards [hDa.continuousAt.eventually_ne (show D j 0 ≠ 0 by simp [hD0])] with z hz
+    exact (div_mul_cancel₀ _ hz).symm
+  have hdiff : deriv (logDeriv G) 0 = deriv (logDeriv A) 0 + deriv (logDeriv (D j)) 0 :=
+    (logDeriv_congr_nhds hEq).deriv_eq.trans (orbital_deriv_logDeriv_mul hA hDa hA0 (by simp [hD0]))
+  have hL : deriv (logDeriv A) 0 =
+      2 * (coeff j.val.1 2 / coeff j.val.1 0) - (coeff j.val.1 1 / coeff j.val.1 0) ^ 2 := by
+    rw [orbital_deriv_logDeriv_eq A hA hA0, hc 1, hc 2, hc0]
+    simp only [iteratedDeriv_succ, iteratedDeriv_zero]
+    norm_num [Nat.factorial]
+    ring
+  have hPow (n : ℕ) (hn : n ≤ k) : W j ^ n ≤ W j ^ k := pow_le_pow_right₀ hW hn
+  have hMbound {x K' : ℝ} {n : ℕ} (hx : x ≤ K' * W j ^ n) (hK' : K' ≤ K) (hn : n ≤ k)
+      (h0 : 0 ≤ K') : x ≤ M :=
+    hx.trans (mul_le_mul hK' (hPow n hn) (by positivity) (h0.trans hK'))
+  have h1 := hMbound (hcoeff j hm).1 hCr (le_max_left _ _) hC
+  have h2 := hMbound (hcoeff j hm).2 hCr (le_max_left _ _) hC
+  obtain ⟨hG1, hG2⟩ := orbital_derivatives_of_normalized_growth G hr hG
+    (fun z hz ↦ hGb z (Metric.sphere_subset_closedBall hz))
+  have hG1' : ‖deriv G 0 / G 0‖ ≤ M := hMbound (by simpa only [mul_div_right_comm] using hG1)
+    hBr (le_max_right _ _) (div_nonneg hB hr.le)
+  have hG2' : ‖deriv (deriv G) 0 / G 0‖ ≤ M := hMbound
+    (by simpa only [mul_assoc, mul_div_right_comm] using hG2) hBrr (le_max_right _ _) (by positivity)
+  have hAbound : ‖deriv (logDeriv A) 0‖ ≤ 3 * M ^ 2 := by
+    rw [hL]
+    refine (norm_sub_le _ _).trans ?_
+    rw [norm_mul, norm_pow, Complex.norm_ofNat]
+    have hs := (sq_le_sq₀ (norm_nonneg _) (zero_le_one.trans hM)).mpr h1
+    nlinarith [mul_nonneg (sub_nonneg.mpr hM) (zero_le_one.trans hM)]
+  have hGbound : ‖deriv (logDeriv G) 0‖ ≤ 2 * M ^ 2 := by
+    rw [orbital_deriv_logDeriv_eq G hGat hG0]
+    refine (norm_sub_le _ _).trans ?_
+    rw [norm_pow]
+    have hs := (sq_le_sq₀ (norm_nonneg _) (zero_le_one.trans hM)).mpr hG1'
+    nlinarith [mul_nonneg (sub_nonneg.mpr hM) (zero_le_one.trans hM)]
+  have hE (u : T) : E j u = 0 ∨ E j u = 1 ∨
+      ∃ a : ℂ, ‖a‖ = 1 ∧ a ≠ 1 ∧ E j u = (1 - a)⁻¹ := by
+    dsimp only [E, finiteLocalEulerFactor]
+    split
+    · let hπ := (Valued.v : Valuation (u.val.adicCompletion F)
+        (WithZero (Multiplicative ℤ))).exists_isUniformizer_of_isCyclic_of_nontrivial
+      let π : (u.val.adicCompletion F)ˣ := Units.mk0 hπ.choose hπ.choose_spec.ne_zero
+      let a := sLocalFiniteRestriction u j.val.1 π
+      change (1 - a)⁻¹ = 0 ∨ (1 - a)⁻¹ = 1 ∨ _
+      by_cases ha : a = 1
+      · simp [ha]
+      · refine Or.inr (Or.inr ⟨a, ?_, ha, rfl⟩)
+        dsimp only [a]
+        rw [← hchart j]
+        obtain ⟨ξ, hξ, _⟩ := sLocalFiniteRestriction_exists_normTwistChart η u
+        rw [hξ]
+        change ‖((ξ π : Circle) : ℂ) * (‖π.val‖ : ℂ) ^ s j‖ = 1
+        rw [norm_mul, Circle.norm_coe, one_mul, Complex.norm_cpow_eq_rpow_re_of_pos
+          (norm_pos_iff.mpr π.ne_zero), hre j, Real.rpow_zero]
+    · exact Or.inr (Or.inl rfl)
+  have hsq := orbital_cancellationProduct_controls_euler Finset.univ (E j) l
+    (fun u _ ↦ hE u) (Finset.mem_univ v) hv0 hv1
+  change l v ^ 2 * ‖E j v‖ ^ 2 ≤ ‖deriv (logDeriv (D j)) 0‖ at hsq
+  have hDdiff : deriv (logDeriv (D j)) 0 = deriv (logDeriv G) 0 - deriv (logDeriv A) 0 := by
+    rw [hdiff, add_sub_cancel_left]
+  have hsq' : (l v * ‖E j v‖) ^ 2 ≤ (3 * M) ^ 2 := by
+    rw [mul_pow]
+    refine hsq.trans ?_
+    rw [hDdiff]
+    exact (norm_sub_le _ _).trans (by nlinarith [hAbound, hGbound, sq_nonneg M])
+  have hl : Real.log 2 ≤ l v := by
+    apply Real.log_le_log (by norm_num)
+    exact_mod_cast (NumberField.HeightOneSpectrum.two_le_absNorm_nnreal v.val)
+  have hl0 : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have hlin := (sq_le_sq₀ (mul_nonneg (hl0.le.trans hl) (norm_nonneg _)) (by positivity)).mp hsq'
+  change ‖E j v‖ ≤ C' * W j ^ k
+  calc
+    ‖E j v‖ ≤ 3 * M / Real.log 2 := (le_div_iff₀ hl0).mpr <| by
+      rw [mul_comm]
+      exact (mul_le_mul_of_nonneg_right hl (norm_nonneg _)).trans hlin
+    _ = (3 * K / Real.log 2) * W j ^ k := by dsimp only [M]; ring
+    _ ≤ C' * W j ^ k := mul_le_mul_of_nonneg_right (le_max_right _ _) (by positivity)
+
 /-- If every bounded scalar multiplier of a sequence is realized, the lifts of all
 its truncations are bounded in the quotient. The coordinate equations give the
 multiplier map a closed graph. -/
