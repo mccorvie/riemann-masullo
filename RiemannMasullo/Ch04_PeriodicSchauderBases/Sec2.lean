@@ -6,6 +6,7 @@ public import Mathlib.Analysis.Distribution.ContDiffMapSupportedIn
 import all RiemannMasullo.Ch04_PeriodicSchauderBases.Sec1
 import RiemannMasullo.AppC_LCTVS.Sec1
 import all RiemannMasullo.Ch02_AdelicTheta.Sec1
+import RiemannMasullo.ForMathlib.Analysis.Distribution.ContDiffMapSupportedIn
 import RiemannMasullo.ForMathlib.Analysis.Distribution.SchwartzSpace.ChangeVariables
 import RiemannMasullo.ForMathlib.Analysis.Distribution.SchwartzSpace.TranslationDifference
 import Mathlib.Analysis.Fourier.PoissonSummation
@@ -1010,6 +1011,356 @@ private theorem cyclic_eq_zero_of_lifts {L : ℝ} (hL : L ≠ 0) (u : S)
     exact AddCircle.coe_equivIco
   exact he ▸ h ((r : ℝ) * L)
 
+section PeriodicLaplace
+
+open Filter
+open scoped BoundedContinuousFunction
+
+private theorem continuous_supported_family_of_contDiff {K : TopologicalSpace.Compacts ℝ}
+    (f : ℂ → 𝓓_{K}(ℝ, ℂ))
+    (hf : ContDiff ℝ ∞ (fun p : ℂ × ℝ ↦ f p.1 p.2)) : Continuous f := by
+  rw [ContDiffMapSupportedIn.continuous_iff_comp]
+  intro j
+  let fderiv : ℂ → ℝ →ᵇ (ℝ [×j]→L[ℝ] ℂ) :=
+    ContDiffMapSupportedIn.structureMapCLM ℝ ⊤ j ∘ f
+  let ι : ℝ →L[ℝ] ℂ × ℝ :=
+    (0 : ℝ →L[ℝ] ℂ).prod (ContinuousLinearMap.id ℝ ℝ)
+  let restrict : ((ℂ × ℝ) [×j]→L[ℝ] ℂ) →L[ℝ] (ℝ [×j]→L[ℝ] ℂ) :=
+    ContinuousMultilinearMap.compContinuousLinearMapL (F := ℂ) (fun _ ↦ ι)
+  have he (z : ℂ) (x : ℝ) :
+      fderiv z x = restrict (iteratedFDeriv ℝ j (fun p : ℂ × ℝ ↦ f p.1 p.2) (z, x)) := by
+    change ContDiffMapSupportedIn.structureMapCLM ℝ ⊤ j (f z) x = _
+    rw [ContDiffMapSupportedIn.structureMapCLM_top_apply]
+    let F (p : ℂ × ℝ) := f p.1 p.2
+    have heq : (f z : ℝ → ℂ) = (fun p : ℂ × ℝ ↦ F ((z, 0) + p)) ∘ ι := by
+      funext a
+      simp [F, ι]
+    have hshift : ContDiff ℝ ∞ (fun p : ℂ × ℝ ↦ F ((z, 0) + p)) := by
+      exact hf.comp (show ContDiff ℝ ∞ (fun p : ℂ × ℝ ↦ (z, 0) + p) by fun_prop)
+    rw [heq, ι.iteratedFDeriv_comp_right hshift x
+      (by simp : (j : ℕ∞ω) ≤ ∞), iteratedFDeriv_comp_add_left]
+    simp [F, ι, restrict]
+  have hc : Continuous (fun p : ℂ × ℝ ↦ fderiv p.1 p.2) := by
+    simp_rw [he]
+    exact restrict.continuous.comp (hf.continuous_iteratedFDeriv (by simp))
+  change Continuous fderiv
+  apply continuous_iff_continuousAt.mpr
+  intro z₀
+  rw [ContinuousAt, Metric.tendsto_nhds]
+  intro ε hε
+  let U : Set (ℂ × ℝ) := {p | dist (fderiv p.1 p.2) (fderiv z₀ p.2) < ε / 2}
+  have hU : IsOpen U := isOpen_lt (hc.dist (hc.comp (continuous_const.prodMk continuous_snd)))
+    continuous_const
+  have hnhds : U ∈ (𝓝 z₀) ×ˢ (𝓝ˢ (K : Set ℝ)) := K.isCompact.mem_prod_nhdsSet_of_forall
+    fun x _ ↦ by
+      rw [← nhds_prod_eq]
+      exact hU.mem_nhds (show (z₀, x) ∈ U by simpa [U] using half_pos hε)
+  obtain ⟨V, hV, W, hW, hVW⟩ := Filter.mem_prod_iff.mp hnhds
+  filter_upwards [hV] with z hz
+  have hbound : ‖fderiv z - fderiv z₀‖ ≤ ε / 2 := by
+    apply (BoundedContinuousFunction.norm_le (half_pos hε).le).mpr
+    intro x
+    by_cases hx : x ∈ (K : Set ℝ)
+    · have hxW := mem_of_mem_nhds (mem_nhdsSet_iff_forall.mp hW x hx)
+      have hsmall := hVW (show (z, x) ∈ V ×ˢ W from ⟨hz, hxW⟩)
+      change dist (fderiv z x) (fderiv z₀ x) < ε / 2 at hsmall
+      simpa only [sub_apply, dist_eq_norm] using hsmall.le
+    · have hzero (w : ℂ) : fderiv w x = 0 := by
+        change ContDiffMapSupportedIn.structureMapCLM ℝ ⊤ j (f w) x = 0
+        rw [ContDiffMapSupportedIn.structureMapCLM_top_apply]
+        exact (f w).iteratedFDeriv_zero_on_compl hx
+      simp only [sub_apply, hzero, sub_self, norm_zero]
+      exact (half_pos hε).le
+  rw [dist_eq_norm]
+  exact hbound.trans_lt (half_lt_self hε)
+
+/-- A smooth cutoff rising from zero to one over one logarithmic period. -/
+@[no_expose] def cyclicLaplaceCutoff (γ x : ℝ) : ℂ :=
+  Real.smoothTransition (x / Real.log γ)
+
+private theorem cyclicLaplaceCutoff_contDiff (γ : ℝ) :
+    ContDiff ℝ ∞ (cyclicLaplaceCutoff γ) :=
+  Complex.ofRealCLM.contDiff.comp
+    (Real.smoothTransition.contDiff.comp (contDiff_id.div_const (Real.log γ)))
+
+include hγ in
+private theorem cyclicLaplaceCutoff_sub_hasCompactSupport :
+    HasCompactSupport (fun x ↦ cyclicLaplaceCutoff γ x -
+      cyclicLaplaceCutoff γ (x - Real.log γ)) := by
+  have hL : 0 < Real.log γ := Real.log_pos hγ
+  refine HasCompactSupport.intro (isCompact_Icc (a := 0) (b := 2 * Real.log γ)) ?_
+  intro x hx
+  by_cases hx₀ : 0 ≤ x
+  · have hx₁ : 2 * Real.log γ < x := lt_of_not_ge (fun hx₁ ↦ hx ⟨hx₀, hx₁⟩)
+    have ha : Real.smoothTransition (x / Real.log γ) = 1 :=
+      Real.smoothTransition.one_of_one_le ((le_div_iff₀ hL).mpr (by linarith))
+    have hb : Real.smoothTransition ((x - Real.log γ) / Real.log γ) = 1 :=
+      Real.smoothTransition.one_of_one_le ((le_div_iff₀ hL).mpr (by linarith))
+    simp [cyclicLaplaceCutoff, ha, hb]
+  · have ha : Real.smoothTransition (x / Real.log γ) = 0 :=
+      Real.smoothTransition.zero_of_nonpos (div_nonpos_of_nonpos_of_nonneg (le_of_not_ge hx₀) hL.le)
+    have hb : Real.smoothTransition ((x - Real.log γ) / Real.log γ) = 0 :=
+      Real.smoothTransition.zero_of_nonpos
+        (div_nonpos_of_nonpos_of_nonneg (by linarith [le_of_not_ge hx₀]) hL.le)
+    simp [cyclicLaplaceCutoff, ha, hb]
+
+/-- The Laplace test obtained by multiplying the compact difference of the cutoff
+and its period translate by an exponential. -/
+@[no_expose] def cyclicLaplaceWindow (z : ℂ) : 𝓢(ℝ, ℂ) := by
+  refine ((cyclicLaplaceCutoff_sub_hasCompactSupport γ hγ).mul_right
+    (f' := fun x : ℝ ↦ Complex.exp (-z * (x : ℂ)))).toSchwartzMap ?_
+  refine ((cyclicLaplaceCutoff_contDiff γ).sub ((cyclicLaplaceCutoff_contDiff γ).comp
+    (contDiff_id.sub contDiff_const))).mul ?_
+  exact ((contDiff_const.mul Complex.ofRealCLM.contDiff).cexp :
+    ContDiff ℝ ∞ (fun x : ℝ ↦ Complex.exp (-z * (x : ℂ))))
+
+@[simp] theorem cyclicLaplaceWindow_apply (z : ℂ) (x : ℝ) :
+    cyclicLaplaceWindow γ hγ z x =
+      (cyclicLaplaceCutoff γ x - cyclicLaplaceCutoff γ (x - Real.log γ)) *
+        Complex.exp (-z * (x : ℂ)) := by
+  unfold cyclicLaplaceWindow
+  rfl
+
+include hγ in
+private theorem cyclicLaplaceCutoff_sub_hasSum (x : ℝ) :
+    HasSum (fun k : ℤ ↦
+      cyclicLaplaceCutoff γ (x + (k : ℝ) * Real.log γ) -
+      cyclicLaplaceCutoff γ (x + (k : ℝ) * Real.log γ - Real.log γ)) (1 : ℂ) := by
+  have hL : Real.log γ ≠ 0 := (Real.log_pos hγ).ne'
+  have hs := Complex.hasSum_ofReal.mpr (hasSum_smoothTransition_sub (x / Real.log γ - 1))
+  rw [Complex.ofReal_one] at hs
+  refine hs.congr_fun fun k ↦ ?_
+  have h₁ : (x + (k : ℝ) * Real.log γ) / Real.log γ = x / Real.log γ - 1 + k + 1 := by
+    rw [add_div, mul_div_cancel_right₀ _ hL]
+    ring
+  have h₂ : (x + (k : ℝ) * Real.log γ - Real.log γ) / Real.log γ = x / Real.log γ - 1 + k := by
+    rw [sub_div, add_div, mul_div_cancel_right₀ _ hL, div_self hL]
+    ring
+  simp only [cyclicLaplaceCutoff, h₁, h₂, Complex.ofReal_sub]
+
+/-- On the lattice of the simple denominator zeros, the window periodizes to the
+Fourier monomial with the sign dictated by the Laplace transform. -/
+theorem cyclicSchwartzPeriodization_laplaceWindow_phase (n : ℤ) :
+    cyclicSchwartzPeriodization γ hγ (cyclicLaplaceWindow γ hγ (phase[γ, n])) =
+      cyclicExponential (-n) := by
+  have hL : Real.log γ ≠ 0 := (Real.log_pos hγ).ne'
+  have hLc : (Real.log γ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hL
+  let z : ℂ := phase[γ, n]
+  apply sub_eq_zero.mp
+  apply cyclic_eq_zero_of_lifts hL
+  intro x
+  change cyclicSchwartzPeriodization γ hγ (cyclicLaplaceWindow γ hγ z)
+    (point ((x / Real.log γ : ℝ) : T)) -
+      cyclicExponential (-n) (point ((x / Real.log γ : ℝ) : T)) = 0
+  apply sub_eq_zero.mpr
+  have hmode : cyclicExponential (-n) (point ((x / Real.log γ : ℝ) : T)) =
+      Complex.exp (-z * (x : ℂ)) := by
+    simpa only [z, Int.cast_neg, mul_neg, neg_div] using cyclicExponential_apply γ hγ (-n) x
+  refine Eq.trans ?_ hmode.symm
+  apply (cyclicSchwartzPeriodization_hasSum γ hγ (cyclicLaplaceWindow γ hγ z) x).unique
+  have hs := (cyclicLaplaceCutoff_sub_hasSum γ hγ x).mul_right (Complex.exp (-z * (x : ℂ)))
+  rw [one_mul] at hs
+  refine hs.congr_fun fun k ↦ ?_
+  have he : -z * ((k : ℤ) : ℂ) * (Real.log γ : ℂ) =
+      ((-(n * k) : ℤ) : ℂ) * (2 * (Real.pi : ℂ) * Complex.I) := by
+    dsimp only [z]
+    push_cast
+    field_simp [hLc]
+  have hshift : Complex.exp (-z * ((x + (k : ℝ) * Real.log γ : ℝ) : ℂ)) =
+      Complex.exp (-z * (x : ℂ)) := by
+    push_cast
+    rw [show -z * ((x : ℂ) + (k : ℂ) * (Real.log γ : ℂ)) =
+      -z * (x : ℂ) + -z * (k : ℂ) * (Real.log γ : ℂ) by ring,
+      Complex.exp_add, he, Complex.exp_int_mul, Complex.exp_two_pi_mul_I, one_zpow, mul_one]
+  rw [cyclicLaplaceWindow_apply, hshift]
+
+/-- Periodization of the ordinary Schwartz space is invariant under translation
+by one logarithmic period. -/
+theorem cyclicSchwartzPeriodization_compSubConstCLM (f : 𝓢(ℝ, ℂ)) :
+    cyclicSchwartzPeriodization γ hγ (f.compSubConstCLM ℂ (Real.log γ)) =
+      cyclicSchwartzPeriodization γ hγ f := by
+  apply sub_eq_zero.mp
+  apply cyclic_eq_zero_of_lifts (Real.log_pos hγ).ne'
+  intro x
+  change cyclicSchwartzPeriodization γ hγ (f.compSubConstCLM ℂ (Real.log γ))
+    (point ((x / Real.log γ : ℝ) : T)) -
+      cyclicSchwartzPeriodization γ hγ f (point ((x / Real.log γ : ℝ) : T)) = 0
+  apply sub_eq_zero.mpr
+  apply (cyclicSchwartzPeriodization_hasSum γ hγ (f.compSubConstCLM ℂ (Real.log γ)) x).unique
+  have hs := (Equiv.addRight (-1 : ℤ)).hasSum_iff.mpr (cyclicSchwartzPeriodization_hasSum γ hγ f x)
+  refine hs.congr_fun fun k ↦ ?_
+  change f ((x + (k : ℝ) * Real.log γ) - Real.log γ) =
+    f (x + (((k + (-1 : ℤ)) : ℤ) : ℝ) * Real.log γ)
+  congr 1
+  push_cast
+  ring
+
+/-- Periodizing the compact Laplace window multiplies the periodized half-line
+test by `1 - exp (-z * log γ)`. -/
+theorem cyclicSchwartzPeriodization_laplaceWindow_eq_smul (z : ℂ) (f : 𝓢(ℝ, ℂ))
+    (hf : ∀ x : ℝ, f x = cyclicLaplaceCutoff γ x * Complex.exp (-z * (x : ℂ))) :
+    cyclicSchwartzPeriodization γ hγ (cyclicLaplaceWindow γ hγ z) =
+      (1 - Complex.exp (-z * (Real.log γ : ℂ))) • cyclicSchwartzPeriodization γ hγ f := by
+  let q := Complex.exp (-z * (Real.log γ : ℂ))
+  have hwin : cyclicLaplaceWindow γ hγ z = f - q • f.compSubConstCLM ℂ (Real.log γ) := by
+    apply SchwartzMap.ext
+    intro x
+    change (cyclicLaplaceCutoff γ x - cyclicLaplaceCutoff γ (x - Real.log γ)) *
+      Complex.exp (-z * (x : ℂ)) = f x - q * f (x - Real.log γ)
+    rw [hf, hf, sub_mul]
+    have he : q * Complex.exp (-z * ((x - Real.log γ : ℝ) : ℂ)) =
+        Complex.exp (-z * (x : ℂ)) := by
+      rw [show q = Complex.exp (-z * (Real.log γ : ℂ)) from rfl, ← Complex.exp_add]
+      congr 1
+      push_cast
+      ring
+    rw [mul_left_comm q, he]
+  rw [hwin, map_sub, map_smul, cyclicSchwartzPeriodization_compSubConstCLM γ hγ,
+    sub_smul, one_smul]
+
+include hγ in
+/-- The exponentially damped right-half-line cutoff is a Schwartz test when the
+Laplace parameter has positive real part. -/
+theorem exists_cyclicLaplaceCutoff_schwartz (z : ℂ) (hz : 0 < z.re) :
+    ∃ f : 𝓢(ℝ, ℂ), ∀ x : ℝ,
+      f x = cyclicLaplaceCutoff γ x * Complex.exp (-z * (x : ℂ)) := by
+  let L := Real.log γ
+  have hL : 0 < L := Real.log_pos hγ
+  let a := z.re
+  let r := Real.exp (-a * L)
+  have hr : r < 1 := Real.exp_lt_one_iff.mpr (mul_neg_of_neg_of_pos (neg_lt_zero.mpr hz) hL)
+  obtain ⟨f, hf⟩ := schwartzGeometricTranslates (cyclicLaplaceWindow γ hγ (a : ℂ))
+    (-L) r (Real.exp_pos _) hr
+  have hfa (x : ℝ) : f x = cyclicLaplaceCutoff γ x * Complex.exp (-(a : ℂ) * (x : ℂ)) := by
+    let b (n : ℕ) := cyclicLaplaceCutoff γ (x - (n : ℝ) * L)
+    let c := Complex.exp (-(a : ℂ) * (x : ℂ))
+    have hterm (n : ℕ) :
+        r ^ n • cyclicLaplaceWindow γ hγ (a : ℂ) (x + (n : ℝ) * (-L)) =
+          (b n - b (n + 1)) * c := by
+      have he : ((r ^ n : ℝ) : ℂ) *
+          Complex.exp (-(a : ℂ) * ((x + (n : ℝ) * (-L) : ℝ) : ℂ)) = c := by
+        dsimp only [r, c]
+        rw [← Real.exp_nat_mul, Complex.ofReal_exp, ← Complex.exp_add]
+        congr 1
+        push_cast
+        ring
+      have hx : x + (n : ℝ) * (-L) = x - (n : ℝ) * L := by ring
+      have hx' : x + (n : ℝ) * (-L) - Real.log γ = x - ((n + 1 : ℕ) : ℝ) * L := by
+        change x + (n : ℝ) * (-L) - L = x - ((n + 1 : ℕ) : ℝ) * L
+        push_cast
+        ring
+      rw [cyclicLaplaceWindow_apply, Complex.real_smul, mul_left_comm ((r ^ n : ℝ) : ℂ),
+        he, hx', hx]
+    obtain ⟨N, hN⟩ := exists_nat_gt (x / L)
+    have hzero (n : ℕ) (hn : N ≤ n) : b n = 0 := by
+      have hle : x / L ≤ (n : ℝ) := hN.le.trans (by exact_mod_cast hn)
+      have hsub : x - (n : ℝ) * L ≤ 0 := sub_nonpos.mpr ((div_le_iff₀ hL).mp hle)
+      have hψ := Real.smoothTransition.zero_of_nonpos (div_nonpos_of_nonpos_of_nonneg hsub hL.le)
+      simp [b, cyclicLaplaceCutoff, show Real.log γ = L from rfl, hψ]
+    rw [hf]
+    simp_rw [hterm]
+    rw [tsum_eq_sum (s := Finset.range N)]
+    · rw [← Finset.sum_mul, Finset.sum_range_sub', hzero N le_rfl, sub_zero]
+      simp [b, c]
+    · intro n hn
+      have hNn : N ≤ n := Nat.not_lt.mp (by simpa only [Finset.mem_range] using hn)
+      rw [hzero n hNn, hzero (n + 1) (by omega), sub_self, zero_mul]
+  let θ (x : ℝ) : ℂ := Complex.exp (((-z.im * x : ℝ) : ℂ) * Complex.I)
+  have hθ : θ.HasTemperateGrowth := by
+    have hscale : (fun x : ℝ ↦ -z.im * x).HasTemperateGrowth :=
+      ((-z.im) • ContinuousLinearMap.id ℝ ℝ).hasTemperateGrowth
+    exact Complex.hasTemperateGrowth_exp_mul_I.comp hscale
+  refine ⟨SchwartzMap.smulLeftCLM ℂ θ f, fun x ↦ ?_⟩
+  rw [SchwartzMap.smulLeftCLM_apply_apply hθ, smul_eq_mul, hfa, mul_left_comm (θ x)]
+  congr 1
+  dsimp only [θ, a]
+  rw [← Complex.exp_add]
+  congr 1
+  calc
+    _ = -((z.re : ℂ) + (z.im : ℂ) * Complex.I) * (x : ℂ) := by push_cast; ring
+    _ = _ := by rw [Complex.re_add_im]
+
+private theorem cyclicLaplaceWindow_continuous : Continuous (cyclicLaplaceWindow γ hγ) := by
+  let b (x : ℝ) := cyclicLaplaceCutoff γ x - cyclicLaplaceCutoff γ (x - Real.log γ)
+  let K : Compacts ℝ := ⟨tsupport b, cyclicLaplaceCutoff_sub_hasCompactSupport γ hγ⟩
+  have hb : ContDiff ℝ ∞ b := (cyclicLaplaceCutoff_contDiff γ).sub
+    ((cyclicLaplaceCutoff_contDiff γ).comp (contDiff_id.sub contDiff_const))
+  let f (z : ℂ) : 𝓓_{K}(ℝ, ℂ) := ContDiffMapSupportedIn.of_support_subset
+    (f := fun x ↦ b x * Complex.exp (-z * (x : ℂ)))
+    (hb.mul (contDiff_const.mul Complex.ofRealCLM.contDiff).cexp)
+    (fun x hx ↦ subset_tsupport b (left_ne_zero_of_mul hx))
+  have hf : Continuous f := continuous_supported_family_of_contDiff f (by
+    change ContDiff ℝ ∞ (fun p : ℂ × ℝ ↦ b p.2 * Complex.exp (-p.1 * (p.2 : ℂ)))
+    exact (hb.comp contDiff_snd).mul
+      (contDiff_fst.neg.mul (Complex.ofRealCLM.contDiff.comp contDiff_snd)).cexp)
+  refine ((supportedToSchwartzCLM ℂ K).continuous.comp hf).congr fun z ↦ ?_
+  ext x
+  rfl
+
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323. The cutoff Laplace transform
+of a periodic distribution is expressed by applying it to the periodized compact window.
+Reconstruction: Use the quotient on the right half-plane and take scaled limits at lattice points. -/
+def cyclicDistributionLaplace (D : S →L[ℂ] ℂ) (z : ℂ) : ℂ :=
+  D (cyclicSchwartzPeriodization γ hγ (cyclicLaplaceWindow γ hγ z)) /
+    (1 - Complex.exp (-z * (Real.log γ : ℂ)))
+
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323. For positive real part, the
+compact-window formula agrees with the action of the periodic distribution on the
+exponentially damped half-line cutoff. -/
+theorem cyclicDistributionLaplace_eq_cutoff (D : S →L[ℂ] ℂ) (z : ℂ) (hz : 0 < z.re) :
+    ∃ f : 𝓢(ℝ, ℂ), (∀ x : ℝ, f x = cyclicLaplaceCutoff γ x * Complex.exp (-z * (x : ℂ))) ∧
+      cyclicDistributionLaplace γ hγ D z = D (cyclicSchwartzPeriodization γ hγ f) := by
+  obtain ⟨f, hf⟩ := exists_cyclicLaplaceCutoff_schwartz γ hγ z hz
+  refine ⟨f, hf, ?_⟩
+  have hn : 1 - Complex.exp (-z * (Real.log γ : ℂ)) ≠ 0 := by
+    apply sub_ne_zero.mpr
+    intro he
+    have he' : Real.exp (-z.re * Real.log γ) = 1 := by
+      simpa only [Complex.norm_exp, Complex.mul_re, Complex.neg_re, Complex.ofReal_re,
+        Complex.ofReal_im, mul_zero, sub_zero, norm_one] using (congrArg norm he).symm
+    exact (ne_of_lt (Real.exp_lt_one_iff.mpr
+      (mul_neg_of_neg_of_pos (neg_lt_zero.mpr hz) (Real.log_pos hγ)))) he'
+  rw [cyclicDistributionLaplace, cyclicSchwartzPeriodization_laplaceWindow_eq_smul γ hγ z f hf,
+    map_smul, smul_eq_mul, mul_div_cancel_left₀ _ hn]
+
+/-- Paper: Theorem 7.1.2.3, pp. 318, 322–323. At an imaginary lattice point,
+the scaled Laplace value tends to the corresponding Fourier mode divided by the period.
+Reconstruction: A punctured limit suffices to identify the residue in a comparison with an
+already meromorphic transform. -/
+theorem tendsto_cyclicDistributionLaplace_mul_sub_phase (D : S →L[ℂ] ℂ) (n : ℤ) :
+    Tendsto (fun z ↦ (z - phase[γ, n]) * cyclicDistributionLaplace γ hγ D z)
+      (𝓝[≠] phase[γ, n]) (𝓝 (D (cyclicExponential (-n)) / (Real.log γ : ℂ))) := by
+  let a : ℂ := phase[γ, n]
+  let L : ℂ := (Real.log γ : ℂ)
+  let d (z : ℂ) := 1 - Complex.exp (-z * L)
+  let N (z : ℂ) := D (cyclicSchwartzPeriodization γ hγ (cyclicLaplaceWindow γ hγ z))
+  have hL : L ≠ 0 := Complex.ofReal_ne_zero.mpr (Real.log_pos hγ).ne'
+  have he : Complex.exp (-(a * L)) = 1 := by
+    have ha : -a * L = ((-n : ℤ) : ℂ) * (2 * (Real.pi : ℂ) * Complex.I) := by
+      dsimp only [a]
+      change -(2 * (Real.pi : ℂ) * Complex.I * (n : ℂ) / L) * L = _
+      push_cast
+      field_simp [hL]
+    rw [← neg_mul, ha, Complex.exp_int_mul, Complex.exp_two_pi_mul_I, one_zpow]
+  have hd : HasDerivAt d L a := by
+    have h := ((hasDerivAt_neg' a).mul_const L).cexp.const_sub 1
+    simpa [d, he] using h
+  have hds : Tendsto (fun z ↦ d z / (z - a)) (𝓝[≠] a) (𝓝 L) := by
+    have hda : d a = 0 := by simp [d, he]
+    simpa only [slope_fun_def_field, hda, sub_zero] using hd.tendsto_slope
+  have hN : Continuous N := D.continuous.comp
+    ((cyclicSchwartzPeriodization γ hγ).continuous.comp (cyclicLaplaceWindow_continuous γ hγ))
+  have hlim := (hN.continuousAt.tendsto.mono_left (nhdsWithin_le_nhds : 𝓝[≠] a ≤ 𝓝 a)).div hds hL
+  have hNa : N a = D (cyclicExponential (-n)) := by
+    change D (cyclicSchwartzPeriodization γ hγ (cyclicLaplaceWindow γ hγ (phase[γ, n]))) = _
+    rw [cyclicSchwartzPeriodization_laplaceWindow_phase γ hγ n]
+  rw [hNa] at hlim
+  refine hlim.congr' (Eventually.of_forall fun z ↦ ?_)
+  change N z / (d z / (z - a)) = (z - a) * (N z / d z)
+  rw [div_div_eq_mul_div, mul_comm, mul_div_assoc]
+
+end PeriodicLaplace
+
 /-- Paper: Lemma 4.2.1.5(3), p. 165. The kernel is the closed linear span of
 the differences between a function and its translate by γ.
 Deviation: The difference is expressed in logarithmic coordinates. -/
@@ -1864,6 +2215,12 @@ private theorem rapidSeminorm_eq (a : RapidDecaySequence 1) (j : ℕ) :
   intro n
   exact ENNReal.toReal_ofReal (mul_nonneg (pow_nonneg (zero_le_one.trans (latticeWeight_bounds n).1) _)
     (norm_nonneg _))
+
+/-- In the rank-one enumeration, a defining seminorm is the weighted absolute sum. -/
+theorem rapidDecaySequenceSeminorm_rankOne_eq (a : RapidDecaySequence 1) (j : ℕ) :
+    rapidDecaySequenceSeminorm j a = ∑' n, latticeWeight n ^ j * ‖a (latticeIndex n)‖ :=
+  rapidSeminorm_eq a j
+
 /-- Each coordinate of a rapidly decaying sequence on the rank-one lattice is continuous. -/
 theorem rapidCoordinate_continuous (n : ℕ) :
     Continuous (fun a : RapidDecaySequence 1 ↦ a (latticeIndex n)) := by
@@ -1899,13 +2256,13 @@ variable {X : Type*} [AddCommGroup X] [Module ℂ X] [TopologicalSpace X]
   {ι : Type*} {p : ι → Seminorm ℂ X}
 
 /-- Synthesis from polynomially growing vectors with rapidly decreasing, separating coordinates. -/
-private theorem rapidSynthesisEquiv (hX : IsFrechetTVS X) (hp : WithSeminorms p)
+private theorem rapidSynthesisEquiv_with_coefficients (hX : IsFrechetTVS X) (hp : WithSeminorms p)
     (b : ℕ → X) (c : ℕ → StrongDual ℂ X)
     (hortho : ∀ n m, c n (b m) = if n = m then 1 else 0)
     (hsep : ∀ x, (∀ n, c n x = 0) → x = 0)
     (hgrowth : ∀ i, ∃ (C : ℝ) (k : ℕ), ∀ n, p i (b n) ≤ C * latticeWeight n ^ k)
     (hdecay : ∀ (j : ℕ) (x : X), ∃ C : ℝ, ∀ n, latticeWeight n ^ j * ‖c n x‖ ≤ C) :
-    Nonempty (X ≃L[ℂ] RapidDecaySequence 1) := by
+    ∃ e : X ≃L[ℂ] RapidDecaySequence 1, ∀ x n, e x (latticeIndex n) = c n x := by
   classical
   let : UniformSpace X := IsTopologicalAddGroup.rightUniformSpace X
   have : IsUniformAddGroup X := isUniformAddGroup_of_addCommGroup
@@ -1983,21 +2340,35 @@ private theorem rapidSynthesisEquiv (hX : IsFrechetTVS X) (hp : WithSeminorms p)
     (fun _ ↦ Subset.rfl) (fun a ↦ ⟨0, a, rfl⟩) A hsurj
   let d : R ≃L[ℂ] X :=
     { e with continuous_toFun := A.continuous, continuous_invFun := e.toEquiv.continuous_symm_iff.mpr hop }
-  exact ⟨d.symm⟩
+  refine ⟨d.symm, fun x n ↦ ?_⟩
+  have h := hc (d.symm x) n
+  change c n (d (d.symm x)) = d.symm x (latticeIndex n) at h
+  rw [d.apply_symm_apply] at h
+  exact h.symm
+
+private theorem rapidSynthesisEquiv (hX : IsFrechetTVS X) (hp : WithSeminorms p)
+    (b : ℕ → X) (c : ℕ → StrongDual ℂ X)
+    (hortho : ∀ n m, c n (b m) = if n = m then 1 else 0)
+    (hsep : ∀ x, (∀ n, c n x = 0) → x = 0)
+    (hgrowth : ∀ i, ∃ (C : ℝ) (k : ℕ), ∀ n, p i (b n) ≤ C * latticeWeight n ^ k)
+    (hdecay : ∀ (j : ℕ) (x : X), ∃ C : ℝ, ∀ n, latticeWeight n ^ j * ‖c n x‖ ≤ C) :
+    Nonempty (X ≃L[ℂ] RapidDecaySequence 1) :=
+  ⟨(rapidSynthesisEquiv_with_coefficients hX hp b c hortho hsep hgrowth hdecay).choose⟩
 
 end RapidSynthesis
 
-/-- Paper: Remark 4.2.2.6, p. 173. The circle Schwartz space is topologically
-and linearly isomorphic to the space of rapidly decreasing integer sequences. -/
-theorem cyclicSchwartz_equiv_rapidDecay :
-    Nonempty (S ≃L[ℂ] RapidDecaySequence 1) := by
+/-- Paper: Remark 4.2.2.6, p. 173. The topological linear isomorphism between the circle
+Schwartz space and the rapidly decreasing integer sequences is given by Fourier coefficients. -/
+theorem cyclicSchwartz_fourierEquiv_rapidDecay :
+    ∃ e : S ≃L[ℂ] RapidDecaySequence 1,
+      ∀ f n, e f (latticeIndex n) = cyclicFourierCoeff (freq n) f := by
   let : T2Space S := elementarySchwartz_t2
   let b := cyclicExponential ∘ freq
   let c := cyclicFourierCoeff ∘ freq
   have hb := cyclicExponential_absoluteBasis.1
   have hn (m : ℤ) : ‖cyclicFrequency m‖ = (2 * Real.pi) * |(m : ℝ)| := by
     simp [cyclicFrequency, abs_of_pos Real.pi_pos]
-  apply rapidSynthesisEquiv elementarySchwartz_isFrechet elementarySchwartz_withSeminorms b c hb.1
+  apply rapidSynthesisEquiv_with_coefficients elementarySchwartz_isFrechet elementarySchwartz_withSeminorms b c hb.1
   · intro f hf
     have h := hb.2 f
     change HasSum (fun n ↦ c n f • b n) f (SummationFilter.conditional ℕ) at h
@@ -2033,6 +2404,12 @@ theorem cyclicSchwartz_equiv_rapidDecay :
       refine (mul_le_mul_of_nonneg_right (pow_le_pow_left₀
         (zero_le_one.trans (latticeWeight_bounds n).1) hw j) (norm_nonneg _)).trans ?_
       exact h.trans (le_add_of_nonneg_left (norm_nonneg _))
+
+/-- Paper: Remark 4.2.2.6, p. 173. The circle Schwartz space is topologically
+and linearly isomorphic to the space of rapidly decreasing integer sequences. -/
+theorem cyclicSchwartz_equiv_rapidDecay :
+    Nonempty (S ≃L[ℂ] RapidDecaySequence 1) :=
+  ⟨cyclicSchwartz_fourierEquiv_rapidDecay.choose⟩
 
 /-- Paper: Remark 4.2.2.6, p. 173. The real Schwartz space is topologically
 and linearly isomorphic to the space of rapidly decreasing sequences. -/
