@@ -43188,6 +43188,234 @@ theorem traceFormula_exteriorZeros_of_tent_negativePart_integrable
     at hz
   exact (not_lt_of_ge (WithTop.untop₀_le_untop₀ (by simp : (0 : WithTop ℤ) ≠ ⊤) hle)) hz
 
+
+/-- The compact tent at a rational norm with the square-root normalization. -/
+def heckeTentRationalWeight (d u : ℝ) (n : ℕ) : ℂ :=
+  (Real.exp (-Real.log (n : ℝ) / 2) : ℂ) *
+    firstCellTriangularProbe d (u - Real.log (n : ℝ))
+
+private theorem heckeTentRationalWeight_zero_of_floor_lt {d u : ℝ} (hd : 0 < d)
+    {n : ℕ} (hn : ⌊Real.exp u⌋₊ < n) :
+    heckeTentRationalWeight d u n = 0 := by
+  have hnpos : (0 : ℝ) < n := by exact_mod_cast Nat.zero_lt_of_lt hn
+  have hlog : u < Real.log (n : ℝ) :=
+    (Real.lt_log_iff_exp_lt hnpos).mpr (Nat.lt_of_floor_lt hn)
+  rw [heckeTentRationalWeight, firstCellTriangularProbe_eq_zero_of_nonpos hd
+    (sub_nonpos.mpr hlog.le), mul_zero]
+
+private theorem firstCellTriangularProbe_sharp_bound {d : ℝ} (hd : 0 < d) (v : ℝ) :
+    ‖firstCellTriangularProbe d v‖ ≤ d := by
+  by_cases h0 : v ≤ 0
+  · simpa [firstCellTriangularProbe_eq_zero_of_nonpos hd h0] using hd.le
+  by_cases h2 : 2 * d < v
+  · simpa [firstCellTriangularProbe_eq_zero_of_gt hd h2] using hd.le
+  have hv0 : 0 ≤ v := le_of_not_ge h0
+  rw [firstCellTriangularProbe_real, Complex.norm_real, Real.norm_eq_abs]
+  rcases le_total v d with h | h
+  · rw [max_eq_left hv0, max_eq_right (by linarith : v - d ≤ 0),
+      max_eq_right (by linarith : v - 2 * d ≤ 0)]
+    simpa [abs_of_nonneg hv0] using h
+  · rw [max_eq_left hv0, max_eq_left (sub_nonneg.mpr h),
+      max_eq_right (by linarith : v - 2 * d ≤ 0), abs_of_nonneg (by linarith)]
+    linarith
+
+private theorem heckeTentRationalWeight_norm_le {d : ℝ} (hd : 0 < d) (u : ℝ) (n : ℕ) :
+    ‖heckeTentRationalWeight d u n‖ ≤ d * Real.exp (d - u / 2) := by
+  by_cases hn : 2 * d < u - Real.log (n : ℝ)
+  · unfold heckeTentRationalWeight
+    rw [firstCellTriangularProbe_eq_zero_of_gt hd hn, mul_zero, norm_zero]
+    positivity
+  rw [heckeTentRationalWeight, norm_mul, Complex.norm_of_nonneg (Real.exp_nonneg _)]
+  calc
+    _ ≤ Real.exp (d - u / 2) * d :=
+      mul_le_mul (Real.exp_le_exp.mpr (by linarith)) (firstCellTriangularProbe_sharp_bound hd _)
+        (norm_nonneg _) (Real.exp_nonneg _)
+    _ = _ := mul_comm _ _
+
+/-- The compact ideal window, grouped exactly by the rational integer norm. -/
+theorem heckeCompactTentWindow_eq_sum_norms (χ : U[F]) {d : ℝ} (hd : 0 < d) (u : ℝ) :
+    heckeCompactTentWindow χ d u =
+      (((∑ n ∈ Finset.Ioc 0 ⌊Real.exp u⌋₊,
+        heckeLogDerivCoefficient (ideleClassNormTwist χ 0) n * heckeTentRationalWeight d u n).re :
+        ℝ) : ℂ) := by
+  classical
+  let N (I : NonzeroHeckeIdeal F) := I.val.absNorm
+  let a := heckeLogDerivCoefficient (ideleClassNormTwist χ 0)
+  let b := heckeTentRationalWeight d u
+  let g (I : NonzeroHeckeIdeal F) :=
+    heckeIdealVonMangoldt (ideleClassNormTwist χ 0) I.val * b (N I)
+  have hg : Summable g := by
+    apply summable_of_hasFiniteSupport
+    have hfin : {I : NonzeroHeckeIdeal F | N I ≤ ⌊Real.exp u⌋₊}.Finite :=
+      (Ring.HasFiniteQuotients.finite_absNorm_le (S := 𝓞 F) _).preimage
+        Subtype.val_injective.injOn
+    refine hfin.subset fun I hI ↦ ?_
+    change N I ≤ ⌊Real.exp u⌋₊
+    apply le_of_not_gt
+    intro h
+    exact (Function.mem_support.mp hI) (by
+      change heckeIdealVonMangoldt (ideleClassNormTwist χ 0) I.val * b (N I) = 0
+      rw [show b (N I) = 0 from heckeTentRationalWeight_zero_of_floor_lt hd h, mul_zero])
+  have hterm (I : NonzeroHeckeIdeal F) :
+      ((heckePoissonClockSeed χ (1 / 2) I).re : ℂ) *
+          firstCellTriangularProbe d (u - Real.log I.val.absNorm) = ((g I).re : ℂ) := by
+    have hn : N I ≠ 0 := Ideal.absNorm_eq_zero_iff.not.mpr I.property
+    have hc : ((I.val.absNorm : ℂ) ^ (1 / 2 : ℂ))⁻¹ =
+        (Real.exp (-Real.log (I.val.absNorm : ℝ) / 2) : ℂ) := by
+      rw [← Complex.cpow_neg, Complex.cpow_def_of_ne_zero (by exact_mod_cast hn :
+        (I.val.absNorm : ℂ) ≠ 0), ← Complex.natCast_log, Complex.ofReal_exp]
+      push_cast
+      congr 1
+      ring
+    rw [heckePoissonClockSeed, div_eq_mul_inv, hc]
+    dsimp only [g, b, N, heckeTentRationalWeight]
+    rw [firstCellTriangularProbe_real]
+    simp only [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero,
+      ← Complex.ofReal_mul]
+    ring_nf
+  have hfiber (n : ℕ) :
+      (∑' I : (N ⁻¹' ({n} : Set ℕ)), g I.val) = a n * b n := by
+    let S := {I : Ideal (𝓞 F) // I ≠ ⊥ ∧ I.absNorm = n}
+    let e : (N ⁻¹' ({n} : Set ℕ) : Set (NonzeroHeckeIdeal F)) ≃ S :=
+      { toFun := fun I ↦ ⟨I.val.val, I.val.property,
+          show I.val.val.absNorm = n from I.property⟩
+        invFun := fun I ↦ ⟨⟨I.val, I.property.1⟩, I.property.2⟩
+        left_inv := fun _ ↦ rfl
+        right_inv := fun _ ↦ rfl }
+    let : Finite S := ((Ring.HasFiniteQuotients.finite_absNorm_eq (S := 𝓞 F) n).subset
+      (show {I : Ideal (𝓞 F) | I ≠ ⊥ ∧ I.absNorm = n} ⊆
+        {I : Ideal (𝓞 F) | I.absNorm = n} from fun _ h ↦ h.2)).to_subtype
+    rw [← e.symm.tsum_eq]
+    change (∑' I : S, heckeIdealVonMangoldt (ideleClassNormTwist χ 0) I.val *
+      b I.val.absNorm) = _
+    simp_rw [show ∀ I : S, I.val.absNorm = n from fun I ↦ I.property.2,
+      tsum_mul_right, tsum_eq_finsum (Set.toFinite _)]
+    rfl
+  have hgroup : (∑' I, g I) = ∑ n ∈ Finset.Ioc 0 ⌊Real.exp u⌋₊, a n * b n := by
+    calc
+      _ = ∑' n : ℕ, ∑' I : N ⁻¹' ({n} : Set ℕ), g I.val :=
+        (hg.hasSum.tsum_fiberwise N).tsum_eq.symm
+      _ = ∑' n : ℕ, a n * b n := tsum_congr hfiber
+      _ = _ := by
+        apply tsum_eq_sum
+        intro n hn
+        rcases eq_or_ne n 0 with rfl | hn0
+        · have hzero : a 0 = 0 := norm_le_zero_iff.mp (by
+            simpa using heckeLogDerivCoefficient_le_vonMangoldt χ 0)
+          rw [hzero, zero_mul]
+        · have hlarge : ⌊Real.exp u⌋₊ < n :=
+            lt_of_not_ge fun h ↦ hn (Finset.mem_Ioc.mpr ⟨Nat.pos_of_ne_zero hn0, h⟩)
+          rw [show b n = 0 from heckeTentRationalWeight_zero_of_floor_lt hd hlarge, mul_zero]
+  unfold heckeCompactTentWindow
+  simp_rw [hterm]
+  rw [← Complex.ofReal_tsum, ← Complex.re_tsum hg, hgroup]
+
+/-- The compact tent formed from the degree-one prime ideal terms. -/
+def heckeCompactTentPrimeNormWindow (χ : U[F]) (d u : ℝ) : ℂ :=
+  (((∑ n ∈ Finset.Ioc 0 ⌊Real.exp u⌋₊ with n.Prime,
+    heckeLogDerivCoefficient (ideleClassNormTwist χ 0) n * heckeTentRationalWeight d u n).re :
+    ℝ) : ℂ)
+
+/-- The composite-norm part of the compact tent is uniformly bounded in the log center.
+The same constant works for every character, width, and number field once the degree
+and the explicit tent factor are extracted. -/
+theorem heckeCompactTentWindow_sub_primeNorm_bounded :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ (F : Type*) [Field F] [NumberField F] (χ : U[F])
+      {d : ℝ}, 0 < d → ∀ u : ℝ,
+        ‖heckeCompactTentWindow χ d u - heckeCompactTentPrimeNormWindow χ d u‖ ≤
+          Module.finrank ℚ F * d * Real.exp d * C := by
+  obtain ⟨C, hC⟩ := heckeLogDerivCoefficient_sum_sub_sum_prime_le_mul_sqrt
+  refine ⟨max C 0, le_max_right _ _, fun F _ _ χ d hd u ↦ ?_⟩
+  classical
+  let a := heckeLogDerivCoefficient (ideleClassNormTwist χ 0)
+  let b := heckeTentRationalWeight d u
+  let Z := (∑ n ∈ Finset.Ioc 0 ⌊Real.exp u⌋₊, a n * b n) -
+    ∑ n ∈ Finset.Ioc 0 ⌊Real.exp u⌋₊ with n.Prime, a n * b n
+  have hZ : ‖Z‖ ≤ Module.finrank ℚ F * (d * Real.exp (d - u / 2)) * C *
+      Real.exp (u / 2) := by
+    have h := hC F χ (Real.exp u) b (d * Real.exp (d - u / 2))
+      (heckeTentRationalWeight_norm_le hd u)
+    have hs : Real.sqrt (Real.exp u) = Real.exp (u / 2) := by
+      rw [Real.sqrt_eq_rpow, ← Real.exp_mul]
+      congr 1
+      ring
+    rw [hs] at h
+    simpa only [mul_assoc] using h
+  have hbound : ‖Z‖ ≤ Module.finrank ℚ F * d * Real.exp d * C := by
+    refine hZ.trans_eq ?_
+    calc
+      _ = Module.finrank ℚ F * d * C * (Real.exp (d - u / 2) * Real.exp (u / 2)) := by ring
+      _ = _ := by rw [← Real.exp_add, sub_add_cancel]; ring
+  rw [heckeCompactTentWindow_eq_sum_norms χ hd, heckeCompactTentPrimeNormWindow,
+    ← Complex.ofReal_sub, Complex.norm_real, Real.norm_eq_abs]
+  change |Z.re| ≤ _
+  exact (Complex.abs_re_le_norm Z).trans (hbound.trans
+    (mul_le_mul_of_nonneg_left (le_max_left _ _) (by positivity)))
+
+/-- The degree-one prime-ideal tent with the same polar continuum subtracted. -/
+def poleCenteredHeckeCompactTentPrimeNormWindow (χ : U[F]) (d u : ℝ) : ℂ :=
+  heckeCompactTentPrimeNormWindow χ d u -
+    (heckePoissonPoleMultiplicity χ : ℂ) * heckeCompactTentContinuum d u
+
+/-- At any positive exponential damping, integrability of the negative part
+for the prime-norm tent suffices for the full ideal tent. -/
+theorem tent_negativePart_integrable_of_primeNorm (χ : U[F]) {d x : ℝ}
+    (hd : 0 < d) (hx : 0 < x)
+    (hprime : IntegrableOn (fun t ↦ Real.exp (-x * t) *
+      max (-(poleCenteredHeckeCompactTentPrimeNormWindow χ d t).re) 0) (Ioi 0)) :
+    IntegrableOn (fun t ↦ Real.exp (-x * t) *
+      max (-(poleCenteredHeckeCompactTentWindow χ d t).re) 0) (Ioi 0) := by
+  obtain ⟨C, hC, htail⟩ := heckeCompactTentWindow_sub_primeNorm_bounded
+  let K := Module.finrank ℚ F * d * Real.exp d * C
+  have hK : 0 ≤ K := by dsimp [K]; positivity
+  let P := poleCenteredHeckeCompactTentPrimeNormWindow χ d
+  let D := poleCenteredHeckeCompactTentWindow χ d
+  have hD : Measurable (fun t ↦ (D t).re) :=
+    Complex.continuous_re.measurable.comp (poleCenteredHeckeCompactTentWindow_measurable χ d)
+  have he : Measurable (fun t : ℝ ↦ Real.exp (-x * t)) := by fun_prop
+  have hmajor := hprime.add ((integrableOn_exp_mul_Ioi (neg_neg_of_pos hx) 0).const_mul K)
+  apply hmajor.mono_nonneg (he.mul (hD.neg.max measurable_const)).aestronglyMeasurable
+  · exact ae_of_all _ fun t ↦ mul_nonneg (Real.exp_nonneg _) (le_max_right _ _)
+  · filter_upwards with t
+    have heq : D t - P t = heckeCompactTentWindow χ d t -
+        heckeCompactTentPrimeNormWindow χ d t := by
+      dsimp [D, P, poleCenteredHeckeCompactTentWindow, poleCenteredHeckeCompactTentPrimeNormWindow]
+      ring
+    have hreal : |(D t - P t).re| ≤ K :=
+      (Complex.abs_re_le_norm (D t - P t)).trans (by rw [heq]; exact htail F χ hd t)
+    have hneg : max (-(D t).re) 0 ≤ max (-(P t).re) 0 + K := by
+      rw [Complex.sub_re, abs_le] at hreal
+      refine max_le ?_ (add_nonneg (le_max_right _ _) hK)
+      linarith [hreal.1, le_max_left (-(P t).re) (0 : ℝ)]
+    change Real.exp (-x * t) * max (-(D t).re) 0 ≤
+      Real.exp (-x * t) * max (-(P t).re) 0 + K * Real.exp (-x * t)
+    rw [mul_comm K, ← mul_add]
+    exact mul_le_mul_of_nonneg_left hneg (Real.exp_nonneg _)
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. It suffices to control the exponentially
+damped negative part of one pole-centered triangular window over degree-one prime
+ideals for each normalized character. -/
+theorem traceFormula_exteriorZeros_of_primeNormTent_negativePart_integrable
+    (τ : ℝ≥0ˣ →ₜ* IdeleClassGroup (𝓞 F) F) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport (IdeleClassGroup (𝓞 F) F))
+    (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0) {α : ℝ} (hα : 0 < α)
+    (hwindow : ∀ χ : U[F], (∀ t, χ (τ t) = 1) → ∃ d > (0 : ℝ),
+      ∀ x > (0 : ℝ), IntegrableOn (fun t ↦ Real.exp (-x * t) *
+        max (-(poleCenteredHeckeCompactTentPrimeNormWindow χ d t).re) 0) (Ioi 0)) :
+    let Z := {z : {χ : U[F] // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.1.val) univ z.2 ∧
+        α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.val.1.val) univ z.val.2 : ℂ) *
+        modulatedFourierMellin (continuousIdeleClassNorm F) univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩
+          (ideleClassTamagawaMeasure F) φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_tent_negativePart_integrable τ hτ φ hφ hα
+  intro χ hχ
+  obtain ⟨d, hd, hneg⟩ := hwindow χ hχ
+  exact ⟨d, hd, fun x hx ↦ tent_negativePart_integrable_of_primeNorm χ hd hx (hneg x hx)⟩
+
 end CompactTriangularPrimeWindow
 
 end RiemannMasullo.Isolated
