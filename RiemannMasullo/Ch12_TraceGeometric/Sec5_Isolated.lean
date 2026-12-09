@@ -3469,6 +3469,91 @@ theorem sLocalThetaToGlobal_cutoff_defect_eq_mask_commutators
 
 end SemilocalCutoffTransport
 
+section RationalThetaSpatialCutoff
+
+open ArithmeticFunction Finset
+open scoped ArithmeticFunction.Moebius ArithmeticFunction.zeta
+
+private theorem rationalThetaSpatialCutoff_moebius_coeff_of_le {x Y : ℝ} {k : ℕ}
+    (hx : 0 ≤ x) (hk : k ≠ 0) (hcut : (k : ℝ) * x ≤ Y) :
+    (∑ p ∈ k.divisorsAntidiagonal, if (p.1 : ℝ) * x ≤ Y then μ p.2 else 0) =
+      if k = 1 then 1 else 0 := by
+  classical
+  rw [← ArithmeticFunction.one_apply, ← coe_zeta_mul_moebius,
+    ArithmeticFunction.mul_apply]
+  refine sum_congr rfl fun p hp ↦ ?_
+  have hp₁ := Nat.fst_mem_divisors_of_mem_antidiagonal hp
+  have hle : (p.1 : ℝ) ≤ (k : ℝ) := by
+    exact_mod_cast Nat.le_of_dvd (Nat.pos_of_ne_zero hk) (Nat.dvd_of_mem_divisors hp₁)
+  rw [ite_eq_left ((mul_le_mul_of_nonneg_right hle hx).trans hcut)]
+  simp [ArithmeticFunction.zeta_apply, (Nat.pos_of_mem_divisors hp₁).ne']
+
+/-- For the comparison in §12.3, p. 514, and (12.4.1.8)–(12.4.1.10),
+pp. 516–517. In the finite rational theta transport of a spatial cutoff, the
+Möbius terms whose combined dilation stays inside the cutoff collapse to the
+unit term. The remaining terms sample only dilations across the cutoff.
+The weight `w` can restrict the sum to integers supported outside a fixed
+set of primes. -/
+theorem rationalThetaSpatialCutoff_moebius_split {M : Type*} [AddCommGroup M]
+    {x Y : ℝ} {N : ℕ} (hx : 0 ≤ x) (hN : 1 ≤ N) (w : ℕ → M) :
+    (∑ k ∈ Finset.Icc 1 N, ∑ p ∈ k.divisorsAntidiagonal,
+      if (p.1 : ℝ) * x ≤ Y then μ p.2 • w k else 0) =
+      (if x ≤ Y then w 1 else 0) +
+        ∑ k ∈ (Finset.Icc 1 N).filter (fun k : ℕ ↦ Y < (k : ℝ) * x),
+          ∑ p ∈ k.divisorsAntidiagonal, if (p.1 : ℝ) * x ≤ Y then μ p.2 • w k else 0 := by
+  classical
+  rw [sum_filter]
+  calc
+    _ = ∑ k ∈ Finset.Icc 1 N,
+          ((if k = 1 ∧ x ≤ Y then w 1 else 0) +
+            if Y < (k : ℝ) * x then
+              ∑ p ∈ k.divisorsAntidiagonal, if (p.1 : ℝ) * x ≤ Y then μ p.2 • w k else 0
+            else 0) := by
+        refine sum_congr rfl fun k hk ↦ ?_
+        have hk0 : k ≠ 0 :=
+          ((by decide : 0 < (1 : ℕ)).trans_le (Finset.mem_Icc.mp hk).1).ne'
+        by_cases hcut : (k : ℝ) * x ≤ Y
+        · rw [ite_eq_right (not_lt_of_ge hcut), add_zero]
+          have hsmul :
+              (∑ p ∈ k.divisorsAntidiagonal,
+                if (p.1 : ℝ) * x ≤ Y then μ p.2 • w k else 0) =
+                (∑ p ∈ k.divisorsAntidiagonal,
+                  if (p.1 : ℝ) * x ≤ Y then μ p.2 else 0) • w k := by
+            rw [sum_smul]
+            exact sum_congr rfl fun p _ ↦ by split <;> simp_all
+          rw [hsmul, rationalThetaSpatialCutoff_moebius_coeff_of_le hx hk0 hcut]
+          by_cases h1 : k = 1
+          · subst k
+            have hxy : x ≤ Y := by simpa using hcut
+            simp [hxy]
+          · simp [h1]
+        · rw [ite_eq_left (lt_of_not_ge hcut)]
+          have h1 : ¬ (k = 1 ∧ x ≤ Y) := by
+            rintro ⟨rfl, hxy⟩
+            exact hcut (by simpa using hxy)
+          rw [ite_eq_right h1, zero_add]
+    _ = _ := by
+      rw [sum_add_distrib]
+      congr 1
+      rw [sum_eq_single 1]
+      · simp
+      · intro k _ hk
+        simp [hk]
+      · intro h
+        exact (h (Finset.mem_Icc.mpr ⟨le_rfl, hN⟩)).elim
+
+/-- At a prime that carries the input across the spatial cutoff, the finite
+rational theta transport has Möbius coefficient `-1`. -/
+theorem rationalThetaSpatialCutoff_moebius_coeff_prime {x Y : ℝ} {p : ℕ}
+    (hp : p.Prime) (hx : x ≤ Y) (hpY : Y < (p : ℝ) * x) :
+    (∑ q ∈ p.divisorsAntidiagonal, if (q.1 : ℝ) * x ≤ Y then μ q.2 else 0) = -1 := by
+  classical
+  rw [Nat.sum_divisorsAntidiagonal' (fun a b ↦ if (a : ℝ) * x ≤ Y then μ b else 0),
+    hp.divisors, sum_insert (by simpa using hp.ne_one.symm), sum_singleton]
+  simp [Nat.div_self hp.pos, moebius_apply_prime hp, hx, not_le_of_gt hpY]
+
+end RationalThetaSpatialCutoff
+
 section SemilocalCutoffTestAction
 
 open Classical Function IsDedekindDomain MeasureTheory NumberField Set
