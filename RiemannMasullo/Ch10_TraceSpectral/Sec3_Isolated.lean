@@ -5,6 +5,7 @@ public import RiemannMasullo.Ch10_TraceSpectral.Sec3_LineGaps
 public import RiemannMasullo.ForMathlib.Analysis.InnerProductSpace.GramMatrix
 import RiemannMasullo.Ch10_TraceSpectral.Sec1
 import RiemannMasullo.ForMathlib.Analysis.MellinTransform.Holomorphic
+import RiemannMasullo.ForMathlib.Topology.Algebra.InfiniteSum.PolynomialCount
 
 /-! # The block series of Theorem 10.3.2.1(1): a sufficient majorant and a necessary separation
 
@@ -430,6 +431,170 @@ theorem spectralStripConvolution_finiteGram_bound_iff_trueGaps
       ⟨⟨w, hw, rfl⟩, fun _ ⟨q, hq, he⟩ ↦ he ▸ hmax hq⟩
     rw [hg.csSup_eq]
     exact hg
+
+private theorem sqrt_exponentialGramDiagonal_le_of_separation {I : Type*}
+    [LinearOrder I] [PredOrder I] [SuccOrder I] (t : I → ℝ) (ht : StrictMono t) (p : I)
+    {c W : ℝ} (hc : 0 < c) (hW : 1 ≤ W)
+    (hsep : ∀ q : I, q ≠ p → c ≤ |t q - t p| * W ^ 2) :
+    Real.sqrt (exponentialGramDiagonal t p) ≤ Real.sqrt (1 + c⁻¹) * W := by
+  have hterm {δ : ℝ} (hδ : 0 < δ) (h : c ≤ δ * W ^ 2) :
+      1 / (Real.exp (2 * δ) - 1) ≤ W ^ 2 / (2 * c) := by
+    have hexp : 2 * δ ≤ Real.exp (2 * δ) - 1 := by
+      linarith [Real.add_one_le_exp (2 * δ)]
+    calc
+      1 / (Real.exp (2 * δ) - 1) ≤ 1 / (2 * δ) :=
+        one_div_le_one_div_of_le (by positivity) hexp
+      _ ≤ W ^ 2 / (2 * c) := by
+        apply (div_le_div_iff₀ (by positivity) (by positivity)).2
+        nlinarith only [h]
+  have hleft : (if Order.pred p = p then 0 else
+      1 / (Real.exp (2 * (t p - t (Order.pred p))) - 1)) ≤ W ^ 2 / (2 * c) := by
+    split_ifs with hp
+    · positivity
+    · have hδ : 0 < t p - t (Order.pred p) :=
+        sub_pos.mpr (ht (lt_of_le_of_ne (Order.pred_le p) hp))
+      have hh := hsep (Order.pred p) hp
+      rw [abs_sub_comm, abs_of_pos hδ] at hh
+      exact hterm hδ hh
+  have hright : (if Order.succ p = p then 0 else
+      1 / (Real.exp (2 * (t (Order.succ p) - t p)) - 1)) ≤ W ^ 2 / (2 * c) := by
+    split_ifs with hp
+    · positivity
+    · have hδ : 0 < t (Order.succ p) - t p :=
+        sub_pos.mpr (ht (lt_of_le_of_ne (Order.le_succ p) (Ne.symm hp)))
+      have hh := hsep (Order.succ p) hp
+      rw [abs_of_pos hδ] at hh
+      exact hterm hδ hh
+  have hD : exponentialGramDiagonal t p ≤ 1 + W ^ 2 / (2 * c) + W ^ 2 / (2 * c) := by
+    unfold exponentialGramDiagonal
+    linarith only [hleft, hright]
+  apply Real.sqrt_le_iff.mpr
+  have hW₀ := zero_le_one.trans hW
+  refine ⟨by positivity, hD.trans ?_⟩
+  rw [mul_pow, Real.sq_sqrt (by positivity : 0 ≤ 1 + c⁻¹), show
+    1 + W ^ 2 / (2 * c) + W ^ 2 / (2 * c) = 1 + c⁻¹ * W ^ 2 by field_simp [hc.ne']; ring]
+  nlinarith only [one_le_pow₀ hW (n := 2)]
+
+/-- Paper: Theorem 10.3.2.1(1), pp. 453–455. At width zero and Sobolev order two,
+the actual nearest-neighbor Gram diagonal bounds the finite Gram sums. A weight
+whose inverse square bounds the gaps on each angular component seen by the test is
+enough if the product of that weight and the Mellin circle bound is summable. -/
+theorem spectralStripConvolution_finiteGram_bound_lineTwo_of_summable_spacing_majorant
+    (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (hχ : IsSpectralBasepointChoice χ)
+    (φ : BruhatCompactSupport C𝔽) (W M : Z(χ, (0 : ℝ)) → ℝ)
+    (hW : ∀ z, 1 ≤ W z) (hM : ∀ z, 0 ≤ M z)
+    (hMellin : ∀ z : Z(χ, (0 : ℝ)), ∀ w ∈ Metric.sphere (shift(z.val.2.1, z.val.2.2))
+      (2 * Real.exp ((4 * (0 : ℝ) + 2) / 2)),
+      ‖∫ g : C𝔽, φ.val g * ideleClassNormTwist (χ z.val.1) w g ∂μ𝔽‖ ≤ M z)
+    {c : ℝ} (hc : 0 < c)
+    (hsep : ∀ z : Z(χ, (0 : ℝ)),
+      (∃ w : ℂ, (∫ g : C𝔽, φ.val g * ideleClassNormTwist (χ z.val.1) w g ∂μ𝔽) ≠ 0) →
+      ∀ q : spectralLineZeroOrdinates (χ z.val.1) a, q.val ≠ z.val.2.2 →
+        c ≤ |q.val - z.val.2.2| * (W z) ^ 2)
+    (hsum : Summable (fun z ↦ M z * W z)) :
+    spectralStripConvolution_finiteGram_bound a (α := 0) (s := 2) le_rfl
+      (by norm_num) χ φ := by
+  classical
+  apply (spectralStripConvolution_finiteGram_bound_iff_trueGaps a χ hχ φ).2
+  let V (z : Z(χ, (0 : ℝ))) (w : ℂ) : ℝ :=
+    ‖∫ g : C𝔽, φ.val g * ideleClassNormTwist (χ z.val.1) w g ∂μ𝔽‖
+  let K (z : Z(χ, (0 : ℝ))) : Set ℂ :=
+    Metric.sphere (shift(z.val.2.1, z.val.2.2)) (2 * Real.exp ((4 * (0 : ℝ) + 2) / 2))
+  let B (z : Z(χ, (0 : ℝ))) : ℝ := sSup (V z '' K z)
+  change Summable (fun z : Z(χ, (0 : ℝ)) ↦
+    B z * Real.sqrt (spectralLineTrueGramDiagonal χ (spectralLineZeroJet χ z)))
+  have hlevels (z : Z(χ, (0 : ℝ))) : (K z).Nonempty :=
+    NormedSpace.sphere_nonempty.mpr (by positivity)
+  have hB_le (z : Z(χ, (0 : ℝ))) : B z ≤ M z :=
+    csSup_le ((hlevels z).image (V z)) (by rintro _ ⟨w, hw, rfl⟩; exact hMellin z w hw)
+  have hB₀ (z : Z(χ, (0 : ℝ))) : 0 ≤ B z := by
+    obtain ⟨w, hw⟩ := hlevels z
+    have hb : BddAbove (V z '' K z) :=
+      ⟨M z, by rintro _ ⟨y, hy, rfl⟩; exact hMellin z y hy⟩
+    exact (norm_nonneg _).trans (le_csSup hb ⟨w, hw, rfl⟩)
+  refine Summable.of_nonneg_of_le (fun z ↦ mul_nonneg (hB₀ z) (Real.sqrt_nonneg _))
+    (fun z ↦ ?_) (hsum.mul_left (Real.sqrt (1 + c⁻¹)))
+  by_cases hseen : ∃ w : ℂ, (∫ g : C𝔽, φ.val g *
+      ideleClassNormTwist (χ z.val.1) w g ∂μ𝔽) ≠ 0
+  · let j := spectralLineZeroJet χ z
+    let p : spectralLineZeroOrdinates (χ z.val.1) a :=
+      ⟨z.val.2.2, (spectralStripJet_data_line_two χ j).2.2⟩
+    have hG : Real.sqrt (spectralLineTrueGramDiagonal χ j) ≤ Real.sqrt (1 + c⁻¹) * W z := by
+      change Real.sqrt (exponentialGramDiagonal
+        (fun r : spectralLineZeroOrdinates (χ z.val.1) a ↦ r.val) p) ≤ _
+      refine sqrt_exponentialGramDiagonal_le_of_separation
+        (I := spectralLineZeroOrdinates (χ z.val.1) a) Subtype.val (fun _ _ h ↦ h) p hc (hW z) ?_
+      intro q hq
+      exact hsep z hseen q fun h ↦ hq (Subtype.ext h)
+    calc
+      B z * Real.sqrt (spectralLineTrueGramDiagonal χ j) ≤ M z * (Real.sqrt (1 + c⁻¹) * W z) :=
+        mul_le_mul (hB_le z) hG (Real.sqrt_nonneg _) (hM z)
+      _ = Real.sqrt (1 + c⁻¹) * (M z * W z) := by ring
+  · have hzero : B z = 0 := by
+      refine le_antisymm (csSup_le ((hlevels z).image (V z)) ?_) (hB₀ z)
+      rintro _ ⟨w, _, rfl⟩
+      have h := not_ne_iff.mp (fun hn ↦ hseen ⟨w, hn⟩)
+      simp [V, h]
+    rw [hzero, zero_mul]
+    have := hM z
+    have := hW z
+    positivity
+
+/-- Paper: Theorem 10.3.2.1(1), pp. 453–455. At width zero and Sobolev order two,
+polynomial separation at the zero sites seen by a fixed test gives the finite Gram
+bound when those sites obey a polynomial count and the test's Mellin transform
+decays on the prescribed circles. The required decay exponent is two more than
+the counting exponent plus half of the even spacing exponent. -/
+theorem spectralStripConvolution_finiteGram_bound_lineTwo_of_polynomialData
+    (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (hχ : IsSpectralBasepointChoice χ)
+    (φ : BruhatCompactSupport C𝔽) (size : Z(χ, (0 : ℝ)) → ℝ) (hsize : ∀ z, 0 ≤ size z)
+    (C d n : ℕ) {c K : ℝ} (hc : 0 < c) (hK : 0 ≤ K)
+    (hcount : ∀ T : ℕ, {z : Z(χ, (0 : ℝ)) |
+        (∃ w : ℂ, (∫ g : C𝔽, φ.val g * ideleClassNormTwist (χ z.val.1) w g ∂μ𝔽) ≠ 0) ∧
+        size z ≤ (T : ℝ)}.encard ≤ ((C * (T + 1) ^ d : ℕ) : ℕ∞))
+    (hsep : ∀ z : Z(χ, (0 : ℝ)),
+      (∃ w : ℂ, (∫ g : C𝔽, φ.val g * ideleClassNormTwist (χ z.val.1) w g ∂μ𝔽) ≠ 0) →
+      ∀ q : spectralLineZeroOrdinates (χ z.val.1) a, q.val ≠ z.val.2.2 →
+        c ≤ |q.val - z.val.2.2| * (1 + size z) ^ (2 * n))
+    (hdecay : ∀ z : Z(χ, (0 : ℝ)), ∀ w ∈ Metric.sphere (shift(z.val.2.1, z.val.2.2))
+      (2 * Real.exp ((4 * (0 : ℝ) + 2) / 2)),
+      ‖∫ g : C𝔽, φ.val g * ideleClassNormTwist (χ z.val.1) w g ∂μ𝔽‖ ≤
+        K / (1 + size z) ^ (d + 2 + n)) :
+    spectralStripConvolution_finiteGram_bound a (α := 0) (s := 2) le_rfl
+      (by norm_num) χ φ := by
+  classical
+  let S : Set (Z(χ, (0 : ℝ))) := {z |
+    ∃ w : ℂ, (∫ g : C𝔽, φ.val g * ideleClassNormTwist (χ z.val.1) w g ∂μ𝔽) ≠ 0}
+  let W (z : Z(χ, (0 : ℝ))) := (1 + size z) ^ n
+  let M (z : Z(χ, (0 : ℝ))) := if z ∈ S then K / (1 + size z) ^ (d + 2 + n) else 0
+  have hbase (z : Z(χ, (0 : ℝ))) : 0 < 1 + size z := by linarith [hsize z]
+  have hW (z : Z(χ, (0 : ℝ))) : 1 ≤ W z := one_le_pow₀ (by linarith [hsize z])
+  have hM (z : Z(χ, (0 : ℝ))) : 0 ≤ M z := by
+    dsimp only [M]
+    split_ifs
+    · exact div_nonneg hK (pow_nonneg (hbase z).le _)
+    · exact le_rfl
+  refine spectralStripConvolution_finiteGram_bound_lineTwo_of_summable_spacing_majorant
+    a χ hχ φ W M hW hM ?_ hc ?_ ?_
+  · intro z w hw
+    by_cases hz : z ∈ S
+    · simpa only [M, ite_eq_left hz] using hdecay z w hw
+    · have hzero : (∫ g : C𝔽, φ.val g * ideleClassNormTwist (χ z.val.1) w g ∂μ𝔽) = 0 :=
+        not_ne_iff.mp (fun h ↦ hz ⟨w, h⟩)
+      simp [M, hz, hzero]
+  · intro z hz q hq
+    dsimp only [W]
+    rw [← pow_mul, mul_comm n 2]
+    exact hsep z hz q hq
+  · refine summable_of_encard_le_of_norm_le S size (fun z _ ↦ hsize z) C d K
+      (fun z ↦ M z * W z) hcount ?_ ?_
+    · intro z hz
+      rw [Real.norm_of_nonneg (mul_nonneg (hM z) (zero_le_one.trans (hW z)))]
+      apply le_of_eq
+      simp only [M, ite_eq_left hz, W, pow_add (1 + size z) (d + 2) n]
+      field_simp [(hbase z).ne']
+    · intro z hz
+      simp [M, hz]
 
 /-- Paper: Theorem 10.3.2.1(1), pp. 453–455, the estimate of (10.3.2.7) on p. 455 in the
 actual norms. For a Markushevich basis realizing the strip jets, some bounds for the scalar
