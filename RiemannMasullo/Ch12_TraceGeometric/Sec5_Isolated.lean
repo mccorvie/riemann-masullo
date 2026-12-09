@@ -10364,6 +10364,150 @@ theorem spectralWidthQuotientOrthogonalLift_comp_adjoint (a : ℝ) {γ s : ℝ}
   intro x
   exact θ.starProjection_orthogonal_val x
 
+section WidthTransportNormal
+
+open scoped ENNReal InnerProductSpace
+
+private theorem adjoint_narrowing_l2_ae {X : Type*} [MeasurableSpace X] (μ ν : Measure X)
+    {d : X → ℝ≥0∞} (hd : Measurable d) (hpos : ∀ x, d x ≠ 0) (hle : ∀ x, d x ≤ 1)
+    (hν : ν = μ.withDensity d) (I : Lp ℂ 2 μ →L[ℂ] Lp ℂ 2 ν)
+    (hI : ∀ x, (I x : X → ℂ) =ᵐ[ν] (x : X → ℂ)) (y : Lp ℂ 2 ν) :
+    (I.adjoint y : X → ℂ) =ᵐ[μ] fun x ↦ (d x).toReal • y x := by
+  subst ν
+  have hfinite : ∀ᵐ x ∂μ, d x < ∞ := .of_forall fun x ↦ (hle x).trans_lt ENNReal.one_lt_top
+  have hbase : μ ≪ μ.withDensity d := withDensity_absolutelyContinuous' hd.aemeasurable
+    (.of_forall hpos)
+  have hy := (memLp_two_iff_integrable_sq_norm (Lp.aestronglyMeasurable y)).1 (Lp.memLp y)
+  have hy' := (integrable_withDensity_iff hd hfinite).1 hy
+  let g : X → ℂ := fun x ↦ (d x).toReal • y x
+  have hg : MemLp g 2 μ := by
+    apply (memLp_two_iff_integrable_sq_norm
+      (hd.ennreal_toReal.aestronglyMeasurable.smul
+        ((Lp.aestronglyMeasurable y).mono_ac hbase))).2
+    apply hy'.mono' (by fun_prop)
+    filter_upwards with x
+    have hdx : (d x).toReal ≤ 1 := by
+      simpa using ENNReal.toReal_mono ENNReal.one_ne_top (hle x)
+    rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _)]
+    change ‖(d x).toReal • y x‖ ^ 2 ≤ ‖y x‖ ^ 2 * (d x).toReal
+    rw [norm_smul, Real.norm_eq_abs,
+      abs_of_nonneg ENNReal.toReal_nonneg]
+    nlinarith [mul_nonneg (sq_nonneg (‖y x‖))
+      (mul_nonneg (sub_nonneg.mpr hdx) (ENNReal.toReal_nonneg (a := d x)))]
+  let z := hg.toLp g
+  have hz : (z : X → ℂ) =ᵐ[μ] g := hg.coeFn_toLp
+  have heq : I.adjoint y = z := by
+    apply ext_inner_right ℂ
+    intro x
+    rw [ContinuousLinearMap.adjoint_inner_left, L2.inner_def, L2.inner_def]
+    calc
+      _ = ∫ a, ⟪y a, x a⟫_ℂ ∂μ.withDensity d := by
+        apply integral_congr_ae
+        filter_upwards [hI x] with a ha
+        rw [ha]
+      _ = _ := by
+        rw [integral_withDensity_eq_integral_toReal_smul hd hfinite]
+        apply integral_congr_ae
+        filter_upwards [hz] with a ha
+        rw [ha]
+        exact (inner_smul_left_eq_smul _ _ _).symm
+  rw [heq]
+  exact hz
+
+private theorem symmetric_intervalSobolevDensity {b : ℝ} (hb : 0 ≤ b) (s t : ℝ) :
+    intervalSobolevDensity (-b) b s t = Real.exp (2 * b * |t|) * (1 + t ^ 2) ^ (s / 2) := by
+  unfold intervalSobolevDensity
+  rcases le_total t 0 with ht | ht
+  · have h := Real.exp_le_exp.mpr (show 2 * b * t ≤ 2 * (-b) * t by
+        nlinarith [mul_nonpos_of_nonneg_of_nonpos hb ht])
+    rw [abs_of_nonpos ht, max_eq_left h]
+    ring_nf
+  · rw [abs_of_nonneg ht, max_eq_right (Real.exp_le_exp.mpr (by nlinarith [mul_nonneg hb ht]))]
+
+/-- Keeping the same representative when narrowing the symmetric interval
+has adjoint given by multiplication by the ratio of the two weights. -/
+theorem adjoint_widthTransport_apply_ae {β γ s : ℝ} (hβ : 0 ≤ β) (hβγ : β ≤ γ)
+    (I : W[F; γ, s] →L[ℂ] W[F; β, s])
+    (hI : ∀ x, (I x : C[F] → ℂ) =ᵐ[ν[F; β, s]] (x : C[F] → ℂ)) (y : W[F; β, s]) :
+    (I.adjoint y : C[F] → ℂ) =ᵐ[ν[F; γ, s]] fun g ↦
+      Real.exp (2 * (β - γ) * |logIdeleClassNorm F g|) • y g := by
+  let d : C[F] → ℝ≥0∞ := fun g ↦
+    ENNReal.ofReal (Real.exp (2 * (β - γ) * |logIdeleClassNorm F g|))
+  have ht : Continuous (logIdeleClassNorm F) :=
+    ((NNReal.continuous_coe.comp (Units.continuous_val.comp
+      (isProperMap_ideleClassNorm F).continuous))).log fun g ↦
+        ne_of_gt (NNReal.coe_pos.mpr (Units.zero_lt _))
+  have hd : Measurable d := by
+    unfold d
+    exact (Real.continuous_exp.comp (ht.abs.const_mul _)).measurable.ennreal_ofReal
+  have hw := (continuous_widthDensity (F := F) γ s).measurable.ennreal_ofReal
+  have hmeasure : ν[F; β, s] = (ν[F; γ, s]).withDensity d := by
+    change μ[F].withDensity (fun g ↦ ENNReal.ofReal
+      (intervalSobolevDensity (-β) β s (logIdeleClassNorm F g))) =
+      (μ[F].withDensity fun g ↦ ENNReal.ofReal
+        (intervalSobolevDensity (-γ) γ s (logIdeleClassNorm F g))).withDensity d
+    rw [← withDensity_mul μ[F] hw hd]
+    congr 1
+    funext g
+    let t := logIdeleClassNorm F g
+    change ENNReal.ofReal (intervalSobolevDensity (-β) β s t) =
+      ENNReal.ofReal (intervalSobolevDensity (-γ) γ s t) *
+        ENNReal.ofReal (Real.exp (2 * (β - γ) * |t|))
+    rw [symmetric_intervalSobolevDensity hβ, symmetric_intervalSobolevDensity (hβ.trans hβγ),
+      ← ENNReal.ofReal_mul (by positivity), mul_right_comm (Real.exp (2 * γ * |t|)),
+      ← Real.exp_add]
+    congr 3
+    ring
+  have hpos (x : C[F]) : d x ≠ 0 := (ENNReal.ofReal_pos.mpr (Real.exp_pos _)).ne'
+  have hle (x : C[F]) : d x ≤ 1 := by
+    exact ENNReal.ofReal_le_one.mpr (Real.exp_le_one_iff.mpr
+      (mul_nonpos_of_nonpos_of_nonneg (by linarith) (abs_nonneg _)))
+  have h := adjoint_narrowing_l2_ae _ _ hd hpos hle hmeasure I hI y
+  simpa only [d, ENNReal.toReal_ofReal (Real.exp_pos _).le] using h
+
+set_option maxHeartbeats 1800000 in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. The normal operator of width
+transport is multiplication by the weight ratio compressed to the narrower
+spectral quotient via its orthogonal representatives. -/
+theorem spectralWidthTransport_comp_adjoint (a : ℝ) {β γ s : ℝ}
+    (hβ : 0 ≤ β) (hβγ : β ≤ γ) (hs : 0 ≤ s)
+    (I : W[F; γ, s] →L[ℂ] W[F; β, s])
+    (J : Q[F; a, hβ.trans hβγ, hs] →L[ℂ] Q[F; a, hβ, hs])
+    (hI : ∀ x, (I x : C[F] → ℂ) =ᵐ[ν[F; β, s]] (x : C[F] → ℂ))
+    (hJ : ∀ x, J (Θ[F; a, hβ.trans hβγ, hs].mkQ x) = Θ[F; a, hβ, hs].mkQ (I x)) :
+    let iβ := spectralWidthQuotientOrthogonalLift (F := F) a hβ hs
+    J.comp J.adjoint = iβ.adjoint.comp ((I.comp I.adjoint).comp iβ) ∧
+      ∀ x, (I (I.adjoint (iβ x)) : C[F] → ℂ) =ᵐ[ν[F; β, s]] fun g ↦
+        Real.exp (2 * (β - γ) * |logIdeleClassNorm F g|) • iβ x g := by
+  intro iβ
+  let iγ := spectralWidthQuotientOrthogonalLift (F := F) a (hβ.trans hβγ) hs
+  have hqJ : J.comp iγ.adjoint = iβ.adjoint.comp I := by
+    rw [show iγ.adjoint = Θ[F; a, hβ.trans hβγ, hs].mkQL from
+      (spectralWidthQuotientOrthogonalLift_spec a (hβ.trans hβγ) hs).2,
+      show iβ.adjoint = Θ[F; a, hβ, hs].mkQL from
+      (spectralWidthQuotientOrthogonalLift_spec a hβ hs).2]
+    exact ContinuousLinearMap.ext hJ
+  have hstar : iγ.comp J.adjoint = I.adjoint.comp iβ := by
+    simpa only [ContinuousLinearMap.adjoint_comp, ContinuousLinearMap.adjoint_adjoint] using
+      congrArg ContinuousLinearMap.adjoint hqJ
+  have hiγ : iγ.adjoint.comp iγ = 1 :=
+    (iγ.norm_map_iff_adjoint_comp_self).mp
+      (spectralWidthQuotientOrthogonalLift_spec a (hβ.trans hβγ) hs).1
+  refine ⟨?_, fun x ↦ ?_⟩
+  · apply ContinuousLinearMap.ext
+    intro x
+    change J (J.adjoint x) = iβ.adjoint (I (I.adjoint (iβ x)))
+    have hfix : iγ.adjoint (iγ (J.adjoint x)) = J.adjoint x := DFunLike.congr_fun hiγ _
+    rw [← hfix, show iγ (J.adjoint x) = I.adjoint (iβ x) from DFunLike.congr_fun hstar x]
+    exact DFunLike.congr_fun hqJ (I.adjoint (iβ x))
+  · have hle : ν[F; β, s] ≤ ν[F; γ, s] := by
+      apply withDensity_mono
+      exact .of_forall fun g ↦ ENNReal.ofReal_le_ofReal
+        (intervalDensity_symmetric_mono hβ hβγ s (logIdeleClassNorm F g))
+    exact (hI _).trans (ae_mono hle (adjoint_widthTransport_apply_ae hβ hβγ I hI (iβ x)))
+
+end WidthTransportNormal
+
 set_option maxHeartbeats 2000000 in
 /-- The same cutoff acting in the narrow and wide metrics is related by the
 bounded return of cut representatives. The discrepancy is exactly the part
