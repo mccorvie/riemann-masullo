@@ -44899,4 +44899,77 @@ end Converse
 
 end CompactTriangularPrimeWindow
 
+
+section SevenEighthsExterior
+
+open Function MeasureTheory NumberField Set
+open scoped NNReal
+
+set_option quotPrecheck false
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+local notation "m𝔽" => (continuousIdeleClassNorm F : C𝔽 →ₜ* ℝ≥0ˣ)
+local notation "sevenEighthsDivisor(" χ "," z ")" =>
+  MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) χ) univ z
+local notation "sevenEighthsExterior(" τ "," α ")" =>
+  {z : {χ : PontryaginDual C𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+    0 < sevenEighthsDivisor(z.1.val, z.2) ∧ α ≤ |z.2.re - 1 / 2|}
+local notation "sevenEighthsTerm(" φ "," z ")" =>
+  ((sevenEighthsDivisor((z).val.1.val, (z).val.2) : ℤ) : ℂ) *
+    modulatedFourierMellin m𝔽 univ
+      ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩
+      (ideleClassTamagawaMeasure F) (φ).val
+      (ideleClassNormTwist (z).val.1.val ((z).val.2 - 1 / 2))
+
+/-- Classical input: Boyang Hu, *A seven-eighths zero-free half-plane for unitary Weil
+L-functions*, version 1, October 13, 2026, Theorem 1.2, p. 2
+(https://hexagonmath.org/pdf/2610.00216v1#page=2). The finite Hecke function has no zero
+strictly to the right of seven eighths. Its allowed pole has nonpositive order. -/
+theorem finiteHeckeL_order_nonpos_of_seven_eighths_lt_re
+    (χ : PontryaginDual C𝔽) {z : ℂ} (hz : (7 / 8 : ℝ) < z.re) :
+    meromorphicOrderAt (finiteHeckeL_exists_continuation χ).choose z ≤ 0 := by
+  sorry
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: With the seven-eighths input, the right-side bound needed
+for exterior cancellation is confined to the closed
+real interval from one half plus the half-width to seven eighths. -/
+theorem traceFormula_exteriorZeros_of_rightSegment_sevenEighths
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0) {α : ℝ}
+    (hinner : ∀ χ : PontryaginDual C𝔽, (∀ t, χ (τ t) = 1) → ∀ z : ℂ,
+      1 / 2 + α ≤ z.re → z.re ≤ 7 / 8 → sevenEighthsDivisor(χ, z) ≤ 0) :
+    HasSum (fun z : sevenEighthsExterior(τ, α) ↦ sevenEighthsTerm(φ, z)) 0 := by
+  refine traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ (α := α) ?_
+  intro χ hχ z hz
+  by_contra! hfail
+  rcases le_or_gt z.re (7 / 8 : ℝ) with hle | hgt
+  · exact (not_lt_of_ge (hinner χ hχ z (by linarith) hle)) hz
+  · have horder := finiteHeckeL_order_nonpos_of_seven_eighths_lt_re χ hgt
+    rw [LogModulusDivisor.finite_order_eq_completed χ z (by linarith)] at horder
+    have hdiv : sevenEighthsDivisor(χ, z) ≤ 0 := by
+      rw [MeromorphicOn.divisor_apply
+        (continuedCompletedHeckeL_spec χ).1.meromorphicOn (mem_univ z)]
+      exact WithTop.untop₀_le_untop₀ (by simp : (0 : WithTop ℤ) ≠ ⊤) horder
+    exact (not_lt_of_ge hdiv) hz
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: The seven-eighths input gives exterior cancellation for
+half-widths strictly greater than three eighths. -/
+theorem traceFormula_exteriorZeros_of_three_eighths_lt
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0)
+    {α : ℝ} (hα : 3 / 8 < α) :
+    HasSum (fun z : sevenEighthsExterior(τ, α) ↦ sevenEighthsTerm(φ, z)) 0 :=
+  traceFormula_exteriorZeros_of_rightSegment_sevenEighths τ hτ φ hφ
+    (fun _ _ _ hz₁ hz₂ ↦ by linarith)
+
+end SevenEighthsExterior
+
 end RiemannMasullo.Isolated
