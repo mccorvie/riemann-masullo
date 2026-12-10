@@ -34543,6 +34543,323 @@ end RiemannMasullo.Isolated
 end PoweredLogModulusExterior
 
 
+section WeightedStripRegularity
+
+open Complex Filter Function MeasureTheory NumberField Set
+open scoped Interval NNReal NumberField.AdeleRing Topology
+
+namespace RiemannMasullo.Isolated
+namespace WeightedStrip
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+local notation "χType" => PontryaginDual C𝔽
+local notation "m𝔽" => (continuousIdeleClassNorm F : C𝔽 →ₜ* ℝ≥0ˣ)
+local notation "μ𝔽" => ideleClassTamagawaMeasure F
+local notation "m(" χ ", " z ")" => (MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ z)
+local notation "Zeros(" χ ")" => {z : ℂ // 0 < m(χ, z)}
+
+/-- Center a zero at the critical line and rotate it into the Fourier-weight strip. -/
+noncomputable def site (z : ℂ) : ℂ :=
+  (z.im : ℂ) - (↑(z.re - 1 / 2) : ℂ) * I
+
+private theorem site_im_bound (χ : χType) (z : Zeros(χ)) : |(site z.val).im| ≤ 2 := by
+  obtain ⟨hl, hr⟩ := explicitFormulaCompletedHeckeL_zero_re_mem χ z.property
+  simp only [site, sub_im, ofReal_im, mul_im, ofReal_re, I_im, mul_one, zero_sub,
+    abs_neg]
+  exact abs_le.mpr ⟨by linarith, by linarith⟩
+
+/-- The positive weight of one completed Hecke zero, including multiplicity. -/
+noncomputable def coeff (χ : χType) (z : Zeros(χ)) : ℝ :=
+  (m(χ, z.val) : ℝ) * (poweredEulerWeight 2 (site z.val)).re
+
+private theorem coeff_pos (χ : χType) (z : Zeros(χ)) : 0 < coeff χ z := by
+  exact mul_pos (by exact_mod_cast z.property)
+    (poweredEulerWeight_positive (by decide : (2 : ℕ) ≠ 0) (site_im_bound χ z))
+
+private theorem coeff_summable (χ : χType) : Summable (coeff χ) := by
+  have hsum := explicitFormulaCompletedHeckeL_summable_divisor_div_sq χ
+  refine Summable.of_norm_bounded hsum ?_
+  intro z
+  have hm0 : 0 ≤ (m(χ, z.val) : ℝ) := by exact_mod_cast z.property.le
+  have hbase : 1 ≤ 1 + |z.val.im| := le_add_of_nonneg_right (abs_nonneg _)
+  have hre : (site z.val).re = z.val.im := by simp [site, sub_re, mul_re]
+  have hdec := poweredEulerWeight_decay (by decide : (2 : ℕ) ≠ 0) (site_im_bound χ z)
+  rw [hre] at hdec
+  have hcut : (1 : ℝ) / (1 + |z.val.im|) ^ (4 * 2 : ℕ) ≤
+      1 / (1 + |z.val.im|) ^ 2 := by
+    exact div_le_div_of_nonneg_left (by norm_num) (by positivity)
+      (pow_le_pow_right₀ hbase (by norm_num))
+  change ‖coeff χ z‖ ≤ _
+  rw [coeff, norm_mul, Real.norm_of_nonneg hm0, Real.norm_eq_abs, div_eq_mul_one_div]
+  exact mul_le_mul_of_nonneg_left
+    ((Complex.abs_re_le_norm _).trans (hdec.trans hcut)) hm0
+
+/-- The positive Fourier weights of the strict interior of a centered strip.
+The weight is fixed as the strip varies. -/
+noncomputable def weightedInterior (χ : χType) (b : ℝ) : ℝ :=
+  ∑' z : Zeros(χ), if |z.val.re - 1 / 2| < b then coeff χ z else 0
+
+private theorem summable_interior (χ : χType) (b : ℝ) :
+    Summable (fun z : Zeros(χ) ↦ if |z.val.re - 1 / 2| < b then coeff χ z else 0) := by
+  refine Summable.of_norm_bounded (coeff_summable χ) ?_
+  intro z
+  split_ifs
+  · rw [Real.norm_of_nonneg (coeff_pos χ z).le]
+  · simpa using (coeff_pos χ z).le
+
+/-- A zero contributes its entire positive weight to every increment strictly
+to the right of its radial width. -/
+theorem weightedInterior_gap_at_zero (χ : χType) (z : Zeros(χ)) {b : ℝ}
+    (hb : |z.val.re - 1 / 2| < b) :
+    0 < coeff χ z ∧
+      coeff χ z ≤ weightedInterior χ b - weightedInterior χ |z.val.re - 1 / 2| := by
+  refine ⟨coeff_pos χ z, ?_⟩
+  unfold weightedInterior
+  rw [← (summable_interior χ b).tsum_sub
+    (summable_interior χ |z.val.re - 1 / 2|)]
+  have hnonneg (i : Zeros(χ)) :
+      0 ≤ (if |i.val.re - 1 / 2| < b then coeff χ i else 0) -
+        (if |i.val.re - 1 / 2| < |z.val.re - 1 / 2| then coeff χ i else 0) := by
+    apply sub_nonneg.mpr
+    by_cases h : |i.val.re - 1 / 2| < |z.val.re - 1 / 2|
+    · rw [ite_eq_left h, ite_eq_left (h.trans hb)]
+    · rw [ite_eq_right h]
+      split_ifs
+      · exact (coeff_pos χ i).le
+      · exact le_rfl
+  have hdrop := ((summable_interior χ b).sub
+    (summable_interior χ |z.val.re - 1 / 2|)).le_tsum z (fun i _ ↦ hnonneg i)
+  rw [ite_eq_left hb, ite_eq_right (lt_irrefl _), sub_zero] at hdrop
+  exact hdrop
+
+/-- The right limit includes all zero multiplicities on the edge. -/
+theorem tendsto_weightedInterior_right (χ : χType) (a : ℝ) :
+    Tendsto (weightedInterior χ) (𝓝[>] a)
+      (𝓝 (∑' z : Zeros(χ), if |z.val.re - 1 / 2| ≤ a then coeff χ z else 0)) := by
+  unfold weightedInterior
+  refine tendsto_tsum_of_dominated_convergence (coeff_summable χ) ?_ ?_
+  · intro z
+    split_ifs with hz
+    · refine tendsto_const_nhds.congr' ?_
+      filter_upwards [self_mem_nhdsWithin (s := Ioi a) (a := a)] with b hb
+      exact (ite_eq_left (hz.trans_lt hb)).symm
+    · refine tendsto_const_nhds.congr' ?_
+      filter_upwards [nhdsWithin_le_nhds
+        (Iio_mem_nhds (lt_of_not_ge hz))] with b hb
+      exact (ite_eq_right (not_lt.mpr (mem_Iio.mp hb).le)).symm
+  · exact Eventually.of_forall fun b z ↦ by
+      split_ifs
+      · rw [Real.norm_of_nonneg (coeff_pos χ z).le]
+      · simpa using (coeff_pos χ z).le
+
+/-- The left limit omits the edge, exactly as the strict width sum does. -/
+theorem tendsto_weightedInterior_left (χ : χType) (a : ℝ) :
+    Tendsto (weightedInterior χ) (𝓝[<] a) (𝓝 (weightedInterior χ a)) := by
+  unfold weightedInterior
+  refine tendsto_tsum_of_dominated_convergence (coeff_summable χ) ?_ ?_
+  · intro z
+    split_ifs with hz
+    · refine tendsto_const_nhds.congr' ?_
+      filter_upwards [nhdsWithin_le_nhds (Ioi_mem_nhds hz)] with b hb
+      exact (ite_eq_left (mem_Ioi.mp hb)).symm
+    · refine tendsto_const_nhds.congr' ?_
+      filter_upwards [self_mem_nhdsWithin (s := Iio a) (a := a)] with b hb
+      exact (ite_eq_right (not_lt.mpr ((mem_Iio.mp hb).le.trans (not_lt.mp hz)))).symm
+  · exact Eventually.of_forall fun b z ↦ by
+      split_ifs
+      · rw [Real.norm_of_nonneg (coeff_pos χ z).le]
+      · simpa using (coeff_pos χ z).le
+
+/-- A width is right-continuous for this fixed weighted strip sum exactly when
+no completed Hecke zero lies on either of its radial edges. -/
+theorem weightedInterior_rightContinuous_iff (χ : χType) (a : ℝ) :
+    ContinuousWithinAt (weightedInterior χ) (Ioi a) a ↔
+      ∀ z : Zeros(χ), |z.val.re - 1 / 2| ≠ a := by
+  constructor
+  · intro hc z hz
+    have hg : ∀ᶠ b in 𝓝[>] a,
+        coeff χ z ≤ weightedInterior χ b - weightedInterior χ a := by
+      filter_upwards [self_mem_nhdsWithin (s := Ioi a) (a := a)] with b hb
+      have hb' : |z.val.re - 1 / 2| < b := hz.symm ▸ hb
+      simpa only [hz] using (weightedInterior_gap_at_zero χ z hb').2
+    have ht : Tendsto (fun b : ℝ ↦ weightedInterior χ b - weightedInterior χ a)
+        (𝓝[>] a) (𝓝 0) := by
+      simpa using hc.tendsto.sub_const (weightedInterior χ a)
+    exact (coeff_pos χ z).not_ge (ge_of_tendsto ht hg)
+  · intro hno
+    have heq (z : Zeros(χ)) : (if |z.val.re - 1 / 2| ≤ a then coeff χ z else 0) =
+        (if |z.val.re - 1 / 2| < a then coeff χ z else 0) := by
+      by_cases h : |z.val.re - 1 / 2| ≤ a
+      · rw [ite_eq_left h, ite_eq_left (lt_of_le_of_ne h (hno z))]
+      · rw [ite_eq_right h, ite_eq_right (fun hs ↦ h hs.le)]
+    have hl := tendsto_weightedInterior_right χ a
+    rw [tsum_congr heq] at hl
+    exact hl
+
+/-- Right continuity of the strip sum for a single fixed positive weight at
+all positive widths would force every zero onto the critical line. -/
+theorem zero_re_eq_half_of_weightedInterior_rightContinuous (χ : χType)
+    (hc : ∀ b > 0, ContinuousWithinAt (weightedInterior χ) (Ioi b) b)
+    (z : Zeros(χ)) : z.val.re = 1 / 2 := by
+  by_contra hne
+  let a : ℝ := |z.val.re - 1 / 2|
+  have ha : 0 < a := abs_pos.mpr (sub_ne_zero.mpr hne)
+  exact (weightedInterior_rightContinuous_iff χ a).mp (hc a ha) z rfl
+
+/-- A single cofinal crossing of a given width suffices for right continuity
+if the weighted increment along that crossing tends to zero. -/
+theorem weightedInterior_rightContinuous_of_crossing (χ : χType) (a : ℝ)
+    (lower upper : ℕ → ℝ)
+    (hl : Tendsto lower atTop (𝓝[<] a)) (hu : Tendsto upper atTop (𝓝[>] a))
+    (hvanish : Tendsto (fun n ↦ weightedInterior χ (upper n) -
+      weightedInterior χ (lower n)) atTop (𝓝 0)) :
+    ContinuousWithinAt (weightedInterior χ) (Ioi a) a := by
+  have hr := tendsto_weightedInterior_right χ a
+  have hseq := (hr.comp hu).sub ((tendsto_weightedInterior_left χ a).comp hl)
+  have heq := sub_eq_zero.mp (tendsto_nhds_unique hseq hvanish)
+  rw [heq] at hr
+  exact hr
+
+/-- The strict strip sum is nondecreasing in its half-width. -/
+theorem weightedInterior_mono (χ : χType) : Monotone (weightedInterior χ) := by
+  intro a b hab
+  unfold weightedInterior
+  refine (summable_interior χ a).tsum_le_tsum ?_ (summable_interior χ b)
+  intro z
+  by_cases hz : |z.val.re - 1 / 2| < a
+  · rw [ite_eq_left hz, ite_eq_left (hz.trans_le hab)]
+  · rw [ite_eq_right hz]
+    split_ifs
+    · exact (coeff_pos χ z).le
+    · exact le_rfl
+
+private theorem weightedInterior_nonneg (χ : χType) (b : ℝ) :
+    0 ≤ weightedInterior χ b := by
+  apply tsum_nonneg
+  intro z
+  split_ifs
+  · exact (coeff_pos χ z).le
+  · exact le_rfl
+
+private theorem weightedInterior_le_total (χ : χType) (b : ℝ) :
+    weightedInterior χ b ≤ ∑' z, coeff χ z := by
+  refine (summable_interior χ b).tsum_le_tsum ?_ (coeff_summable χ)
+  intro z
+  split_ifs
+  · exact le_rfl
+  · exact (coeff_pos χ z).le
+
+/-- The mean squared increment across the interval immediately to the left of
+an occupied width is bounded below by the square of any zero's coefficient. -/
+theorem weightedInterior_widthEnergy_ge (χ : χType) (z : Zeros(χ))
+    {h : ℝ} (hh : 0 < h) :
+    let a := |z.val.re - 1 / 2|
+    (coeff χ z) ^ 2 ≤
+      (∫ b in (a - h)..a, (weightedInterior χ (b + h) - weightedInterior χ b) ^ 2) / h := by
+  intro a
+  let D (b : ℝ) := weightedInterior χ (b + h) - weightedInterior χ b
+  let M := ∑' w, coeff χ w
+  have hab : a - h ≤ a := sub_le_self a hh.le
+  have hlen : a - (a - h) = h := by ring
+  have hD0 (b : ℝ) : 0 ≤ D b :=
+    sub_nonneg.mpr (weightedInterior_mono χ (le_add_of_nonneg_right hh.le))
+  have hDM (b : ℝ) : D b ≤ M :=
+    (sub_le_self _ (weightedInterior_nonneg χ b)).trans (weightedInterior_le_total χ (b + h))
+  have hmeas : Measurable fun b : ℝ ↦ D b ^ 2 := by
+    have hc := (weightedInterior_mono χ).measurable
+    exact ((hc.comp (measurable_id.add_const h)).sub hc).pow_const 2
+  have hi : IntervalIntegrable (fun b : ℝ ↦ D b ^ 2) volume (a - h) a :=
+    (intervalIntegrable_const (c := M ^ 2)).mono_fun' hmeas.aestronglyMeasurable
+      (Eventually.of_forall fun b ↦ by
+        change ‖D b ^ 2‖ ≤ M ^ 2
+        rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _)]
+        exact pow_le_pow_left₀ (hD0 b) (hDM b) _)
+  have hlo (b : ℝ) (hb : b ∈ Ioo (a - h) a) : (coeff χ z) ^ 2 ≤ D b ^ 2 := by
+    have hright : a < b + h := by linarith [hb.1]
+    have hdrop := (weightedInterior_gap_at_zero χ z hright).2
+    have hmono := weightedInterior_mono χ hb.2.le
+    apply pow_le_pow_left₀ (coeff_pos χ z).le
+    exact hdrop.trans (sub_le_sub_left hmono _)
+  have hint := intervalIntegral.integral_mono_on_of_le_Ioo hab intervalIntegrable_const hi hlo
+  rw [intervalIntegral.integral_const, hlen, smul_eq_mul] at hint
+  exact (le_div_iff₀ hh).mpr (by simpa only [mul_comm] using hint)
+
+/-- Mean squared width increments over the interval immediately below a width. -/
+noncomputable def weightedInteriorWidthEnergy (χ : χType) (a h : ℝ) : ℝ :=
+  (∫ b in (a - h)..a, (weightedInterior χ (b + h) - weightedInterior χ b) ^ 2) / h
+
+/-- Vanishing local width energy detects the absence of all zeros on that
+width's edges. The sequence of crossing sizes is fixed and independent of the divisor. -/
+theorem weightedInterior_rightContinuous_of_widthEnergy (χ : χType) (a : ℝ)
+    (hvanish : Tendsto
+      (fun n : ℕ ↦ weightedInteriorWidthEnergy χ a ((n : ℝ) + 1)⁻¹) atTop (𝓝 0)) :
+    ContinuousWithinAt (weightedInterior χ) (Ioi a) a := by
+  apply (weightedInterior_rightContinuous_iff χ a).mpr
+  intro z hz
+  have hl (n : ℕ) : (coeff χ z) ^ 2 ≤
+      weightedInteriorWidthEnergy χ a ((n : ℝ) + 1)⁻¹ := by
+    have hh : 0 < ((n : ℝ) + 1)⁻¹ := by positivity
+    have hbound := weightedInterior_widthEnergy_ge χ z hh
+    dsimp only at hbound
+    simpa only [weightedInteriorWidthEnergy, hz] using hbound
+  have hsq : 0 < (coeff χ z) ^ 2 := pow_pos (coeff_pos χ z) _
+  exact hsq.not_ge (ge_of_tendsto hvanish (Eventually.of_forall hl))
+
+set_option maxHeartbeats 1000000 in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. Right continuity of the strict strip sum
+of one fixed positive Fourier weight per normalized character suffices for the
+full exterior cancellation, including the occupied edges. -/
+theorem traceFormula_exteriorZeros_of_weightedInterior_rightContinuous
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α)
+    (hc : ∀ χ : χType, (∀ t, χ (τ t) = 1) → ∀ b > 0,
+      ContinuousWithinAt (weightedInterior χ) (Ioi b) b) :
+    let Z := {z : {χ : χType // ∀ t, χ (τ t) = 1} × ℂ //
+      0 < m(z.1.val, z.2) ∧ α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (m(z.val.1.val, z.val.2) : ℂ) *
+        modulatedFourierMellin m𝔽 univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ μ𝔽 φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ
+  intro χ hχ z hz
+  have h := zero_re_eq_half_of_weightedInterior_rightContinuous χ (hc χ hχ) ⟨z, hz⟩
+  change z.re = 1 / 2 at h
+  simpa [h] using hα
+
+set_option maxHeartbeats 1000000 in
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+One local width-energy upper limit for the same fixed positive weight at each
+normalized Hecke type and positive width suffices for exterior cancellation. -/
+theorem traceFormula_exteriorZeros_of_weightedInterior_widthEnergy
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α)
+    (hc : ∀ χ : χType, (∀ t, χ (τ t) = 1) → ∀ a > 0, Tendsto
+      (fun n : ℕ ↦ weightedInteriorWidthEnergy χ a ((n : ℝ) + 1)⁻¹) atTop (𝓝 0)) :
+    let Z := {z : {χ : χType // ∀ t, χ (τ t) = 1} × ℂ //
+      0 < m(z.1.val, z.2) ∧ α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (m(z.val.1.val, z.val.2) : ℂ) *
+        modulatedFourierMellin m𝔽 univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ μ𝔽 φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 :=
+  traceFormula_exteriorZeros_of_weightedInterior_rightContinuous τ hτ φ hφ hα
+    (fun χ hχ a ha ↦ weightedInterior_rightContinuous_of_widthEnergy χ a (hc χ hχ a ha))
+
+end WeightedStrip
+end RiemannMasullo.Isolated
+
+end WeightedStripRegularity
+
+
 section PoweredHeckeMoments
 open Complex Filter Function MeasureTheory NumberField Set
 open scoped FourierTransform NNReal RealInnerProductSpace Topology
