@@ -5977,6 +5977,62 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_
     ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j ∈ R, 1 ≤ C * (1 + ‖s j‖) ^ d * ‖1 - z j‖ := by
   sorry
 
+/-- The open statement
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima` for one stage,
+one prime and one character, as a proposition: its implication, with all its hypotheses, for
+every norm section, every pair of places and every uniformizer.
+The lemmas from `sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift` to
+`sLocalPWOrbital_bases_bounded_interpolation` take it as a hypothesis. So a case in which it
+holds for another reason, as it does for characters of finite order and fields of degree at
+most two, does not pass through the open statement. -/
+private def SLocalPWShiftRecordBound (p : Vℚ) (ω : PontryaginDual C₁)
+    (χ : PontryaginDual J₁(T)) : Prop :=
+  ¬ IsOfFinOrder ω → ∀ (τ : ℝ≥0ˣ →ₜ* J(T)), RightInverse τ (m(T)) → ∀ v w : T,
+    v.val ∉ sLocalPrimaryPlaces T p → w.val ∈ sLocalPrimaryPlaces T p →
+    ∀ u : (v.val.adicCompletion F)ˣ, ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹ →
+    (¬ ∃ k l : ℕ, 0 < k ∧ 0 < l ∧ v.val.asIdeal.absNorm ^ k = w.val.asIdeal.absNorm ^ l) →
+    let s (j : Iₚ(p, χ)) := (existsUnique_complexPower (j.val.1.comp τ)).exists.choose
+    let z (j : Iₚ(p, χ)) := sLocalFiniteRestriction v j.val.1 u
+    let E (j : Iₚ(p, χ)) := finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)
+    let A := {j : Iₚ(p, χ) | j.val.2 ≠ 0 ∧ w ∈ sLocalFinitePolePlaces j.val.1 ∧ 1 < ‖E j‖}
+    let H (j : Iₚ(p, χ)) := 2 + ‖s j‖
+    let R := {j ∈ A | ∀ k ∈ A, k.val.1 ≠ j.val.1 → H k ≤ H j ^ 2 → ‖1 - z j‖ < ‖1 - z k‖}
+    1 < (sLocalPrimaryPlaces (F := F) T p).card → ((fun j ↦ j.val.1) '' A).Infinite →
+    ¬ BddAbove ((fun j ↦ ‖E j‖) '' A) →
+    (¬ ∃ σ : ℂ, ∃ N : ℕ, 0 < N ∧ ∀ j ∈ A,
+      Complex.exp (N * (-(Real.log w.val.asIdeal.absNorm : ℂ) * (s j - σ))) = 1 ∧
+      z j ^ N = Complex.exp (N * (-(Real.log v.val.asIdeal.absNorm : ℂ) * (s j - σ)))) →
+    (∀ j ∈ R, ∀ k ∈ R, j.val.1 ≠ k.val.1 → H j ≤ H k → H j ^ 2 < H k ∧ ‖1 - z k‖ < ‖1 - z j‖) →
+    ((fun j ↦ j.val.1) '' R).Infinite → ¬ BddAbove ((fun j ↦ ‖1 - z j‖⁻¹) '' R) →
+    2 < Module.finrank ℚ F →
+    (¬ ∀ x : J₁(T), χ x = 1 →
+      ∃ n : ℕ, 0 < n ∧ ∃ t : (SAdeleRing F T)ˣ, (∀ σ : InfinitePlace F, t.val.1 σ = 1) ∧
+        (∀ i : T, ‖t.val.2 i‖ = 1) ∧ x.val ^ n = QuotientGroup.mk t) →
+    ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j ∈ R, 1 ≤ C * (1 + ‖s j‖) ^ d * ‖1 - z j‖
+
+/-- The open statement gives `SLocalPWShiftRecordBound` for every stage it applies to. -/
+private theorem sLocalPWShiftRecordBound_of_minima {S₀ : Finset V} (hST : S ⊆ T)
+    (hT : T = S ∪ S₀) (hdis : Disjoint S S₀) (hsat : IsSaturatedPlaceSet (F := F) S₀)
+    (hPic : PicTrivial) (p : Vℚ) (hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
+    (ω : PontryaginDual C₁) (hu : NormOneCharacterUnramifiedOutside ω S)
+    (χ : PontryaginDual J₁(T)) (hχ : χ = descend(hST, ω, hu)) :
+    SLocalPWShiftRecordBound p ω χ :=
+  fun hinf τ hτ v w hv hw u hu' hind ↦
+    sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima hST hT hdis hsat
+      hPic p hp₀ ω hu χ hχ hinf τ hτ v w hv hw u hu' hind
+
+/-- For a character of finite order, or over a number field of degree at most two,
+`SLocalPWShiftRecordBound` holds without the open statement: its hypotheses ask for a character of
+infinite order and for a field of degree at least three. -/
+private theorem sLocalPWShiftRecordBound_of_isOfFinOrder_or_finrank_le_two (p : Vℚ)
+    (ω : PontryaginDual C₁) (χ : PontryaginDual J₁(T))
+    (h : IsOfFinOrder ω ∨ Module.finrank ℚ F ≤ 2) : SLocalPWShiftRecordBound p ω χ := by
+  intro hinf
+  rcases h with h | h
+  · exact absurd h hinf
+  · intro τ _ v w _ _ u _ _ s z E A H R _ _ _ _ _ _ _ h2
+    exact absurd h2 (not_lt.mpr h)
+
 /-- Paper: Theorem 7.3.3.4, p. 360, with the coefficient change on p. 349.
 At repeated primary centers where the Euler value has norm greater than one, write `z = c(π_v)`. The missing inhomogeneous Diophantine inequality is
 `1 ≤ C (1 + ‖s‖)^d |1 - z|`. In the section chart, the pole condition at
@@ -5988,8 +6044,9 @@ Reconstruction: The paper does not state this. It is the project's formulation o
 that the change of coefficients on p. 349 needs uniformly in the pole, and it is not known
 whether it is what the author intends.
 Proved here (#7413) from the open statement
-`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima` and Baker's
-theorem for two logarithms, `baker_two_logarithms_not_liouville_of_independent` (proved from
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima`, taken as the
+hypothesis `hgap : SLocalPWShiftRecordBound p ω χ`, and Baker's theorem for two logarithms,
+`baker_two_logarithms_not_liouville_of_independent` (proved from
 the port of HOL Light's `Baker/`, #7682). Baker's theorem covers
 the unshifted form only, and p. 349 supplies no bound for the shifted one. Comparing two
 centers cancels both shifts, so it suffices to bound the infinite sequence of strict closest
@@ -6001,6 +6058,7 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_
     (p : Vℚ) (_hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
     (ω : PontryaginDual C₁) (hu : NormOneCharacterUnramifiedOutside ω S)
     (χ : PontryaginDual J₁(T)) (_hχ : χ = descend(hST, ω, hu)) (_hinf : ¬ IsOfFinOrder ω)
+    (hgap : SLocalPWShiftRecordBound p ω χ)
     (τ : ℝ≥0ˣ →ₜ* J(T)) (_hτ : RightInverse τ (m(T))) (v w : T)
     (_hv : v.val ∉ sLocalPrimaryPlaces T p) (_hw : w.val ∈ sLocalPrimaryPlaces T p)
     (u : (v.val.adicCompletion F)ˣ) (_hu : ‖u.val‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹)
@@ -6042,9 +6100,7 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_
         apply (hf.image (fun c ↦ ‖1 - sLocalFiniteRestriction v c u‖⁻¹)).bddAbove.mono
         rintro _ ⟨j, hj, rfl⟩
         exact ⟨_, Set.mem_image_of_mem _ hj, rfl⟩
-      apply sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima
-        hST _hT _hdis _hsat _hPic p _hp₀ ω hu χ _hχ _hinf τ _hτ v w _hv _hw u _hu _hind
-        hcard hinf hbd hshift hsparse hi hb
+      apply hgap _hinf τ _hτ v w _hv _hw u _hu _hind hcard hinf hbd hshift hsparse hi hb
       · by_contra! hdegree
         have hF : Module.finrank ℚ F = 2 :=
           le_antisymm hdegree ((Nat.succ_le_of_lt hcard).trans (sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_primary_card (T := T) p))
@@ -6097,6 +6153,7 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime
     (hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
     (ω : PontryaginDual C₁) (hu : NormOneCharacterUnramifiedOutside ω S)
     (χ : PontryaginDual J₁(T)) (hχ : χ = descend(hST, ω, hu)) (hω : ω ≠ 1)
+    (hgap : SLocalPWShiftRecordBound p ω χ)
     (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T))) (v : T)
     (hv : v.val ∉ sLocalPrimaryPlaces T p) :
     ∃ d : ℕ, ∃ C ≥ (0 : ℝ), ∀ j : Iₚ(p, χ), j.val.2 ≠ 0 →
@@ -6179,7 +6236,7 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime
       p χ v (A w) (fun j hj ↦ hj.1)) hb
     obtain ⟨d, C, hC, hbound⟩ :=
       sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift hST hT hdis hsat hPic
-        p hp₀ ω hu χ hχ hinf τ hτ v w.val hv w.property (u v) (huNorm v) hpow
+        p hp₀ ω hu χ hχ hinf hgap τ hτ v w.val hv w.property (u v) (huNorm v) hpow
         (lt_of_not_ge (fun h ↦ hcenters (Or.inl h))) (fun h ↦ hcenters (Or.inr h)) hb ht
     refine ⟨d, C, hC, fun j hj ↦ ?_⟩
     have h := hbound j hj
@@ -6675,6 +6732,7 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_growth
     (hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
     (ω : PontryaginDual C₁) (hu : NormOneCharacterUnramifiedOutside ω S)
     (χ : PontryaginDual J₁(T)) (hχ : χ = descend(hST, ω, hu)) (hω : ω ≠ 1)
+    (hgap : SLocalPWShiftRecordBound p ω χ)
     (τ : ℝ≥0ˣ →ₜ* J(T)) (hτ : RightInverse τ (m(T))) :
     let coeff (c : QuasiCharacter J(T)) (k : ℕ) := complexResidue (fun z : ℂ ↦
       sLocalRhoFactor (quasiCharacterNormTwist (m(T)) (isProperMap_sIdeleQuotientNorm F T).continuous c z) *
@@ -6694,7 +6752,7 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation_laurent_growth
     · obtain ⟨C, hC⟩ := sLocalPWOrbital_bases_bounded_interpolation_laurent_primary p χ v hv
       exact ⟨0, max C 0, le_max_right _ _, fun j _ ↦ by simpa using (hC j).trans (le_max_left C 0)⟩
     · exact sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime hST hT hdis hsat hPic
-        p hp hp₀ ω hu χ hχ hω τ hτ v hv
+        p hp hp₀ ω hu χ hχ hω hgap τ hτ v hv
   choose d C hC hE using place
   let n := Finset.univ.sup d
   let B := 1 + ∑ v, C v
@@ -6934,6 +6992,7 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation {S₀ : Finset V} (h
     (_hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
     (ω : PontryaginDual C₁) (hu : NormOneCharacterUnramifiedOutside ω S)
     (χ : PontryaginDual J₁(T)) (_hχ : χ = descend(hST, ω, hu)) (_hω : ω ≠ 1)
+    (hgap : SLocalPWShiftRecordBound p ω χ)
     (L : Iₚ(p, χ) → StrongDual ℂ (Θ(T, χ)))
     (_hL : L = sLocalOrbitalPrincipalPart ∨ L = sLocalOrbitalFourierJet)
     (_hremaining : IsSaturatedPlaceSet T →
@@ -7005,7 +7064,7 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation {S₀ : Finset V} (h
             rw [jet_apply, hJ]
             exact mul_div_right_comm ..
       obtain ⟨d, C, hC, hg⟩ := sLocalPWOrbital_bases_bounded_interpolation_laurent_growth
-        hST _hT _hdis _hsat _hPic p _hp _hp₀ ω hu χ _hχ _hω τ hτ
+        hST _hT _hdis _hsat _hPic p _hp _hp₀ ω hu χ _hχ _hω hgap τ hτ
       refine ⟨fun j ↦ coeff j 0, hlead, fun a ↦ ?_⟩
       simp only [← hP]
       apply sLocalPWOrbital_bases_bounded_interpolation_triangular rank (Fintype.card T)
@@ -7104,20 +7163,17 @@ private theorem sLocalPWOrbital_bases_transfer {E Q : Type*}
   exact ⟨SchauderBasis.isShrinking_of_isAbsolute hFW.choose_spec.2.2 href hbW ha,
     SchauderBasis.strongDual_isUnconditional_of_isAbsolute hFW.choose_spec.2.2 href hbW ha, hbW, ha⟩
 
-/-- Paper: Theorem 7.3.3.4(1)–(2), pp. 360–361.
-For sufficiently large absolute or invariant levels, with the same enumeration
-as the ambient system, the restricted functionals are an unconditional dual basis
-and their biorthogonal lifts are an absolute quotient basis.
-Deviation: Uses the intersections from (7.3.3.18)–(7.3.3.19) and a nontrivial
-norm-one character. At the trivial character an ambient Fourier functional
-restricts to zero. The pole orders use the S′-local Mellin transform and order k selects
-Laurent exponent −k in the signed convention of Definition 7.1.2.1. -/
-theorem sLocalPWOrbital_bases {S₀ : Finset V} (hST : S ⊆ T) (_hT : T = S ∪ S₀)
-    (_hdis : Disjoint S S₀) (_hsat : IsSaturatedPlaceSet (F := F) S₀) (_hPic : PicTrivial)
+/-- The proof of `sLocalPWOrbital_bases`, with `SLocalPWShiftRecordBound` as a hypothesis in
+place of the open statement
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima`. -/
+private theorem sLocalPWOrbital_bases_of_shiftRecordBound {S₀ : Finset V} (hST : S ⊆ T)
+    (_hT : T = S ∪ S₀) (_hdis : Disjoint S S₀) (_hsat : IsSaturatedPlaceSet (F := F) S₀)
+    (_hPic : PicTrivial)
     (p : Vℚ) (_hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
     (_hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
     (ω : PontryaginDual C₁) (hu : NormOneCharacterUnramifiedOutside ω S)
-    (χ : PontryaginDual J₁(T)) (_hχ : χ = descend(hST, ω, hu)) (_hω : ω ≠ 1) :
+    (χ : PontryaginDual J₁(T)) (_hχ : χ = descend(hST, ω, hu)) (_hω : ω ≠ 1)
+    (hgap : SLocalPWShiftRecordBound p ω χ) :
     ∃ B : ℝ, 0 < B ∧ ∀ X Y : ℝ, B ≤ X → B ≤ Y → X ^ count(S) ≤ Y →
       ∀ (W : Submodule ℂ (Θ(T, χ))), (W = absPW(hST, X, χ) ∨ W = invPW(hST, Y, χ)) →
       ∀ (L : Iₚ(p, χ) → StrongDual ℂ (Θ(T, χ))),
@@ -7183,7 +7239,7 @@ theorem sLocalPWOrbital_bases {S₀ : Finset V} (hST : S ⊆ T) (_hT : T = S ∪
           obtain ⟨z, rfl⟩ := (Rₚ(p, χ)).mkQ_surjective x
           exact ⟨z, rfl⟩
         obtain ⟨K, hK, hfit⟩ := sLocalPWOrbital_bases_bounded_interpolation hST _hT _hdis
-          _hsat _hPic p _hp _hp₀ ω hu χ _hχ _hω L hL hremaining σ b hb'
+          _hsat _hPic p _hp _hp₀ ω hu χ _hχ _hω hgap L hL hremaining σ b hb'
         have hc := isCompact_closure_of_isNuclearTVS _ hN hK
         have hcont : Continuous (fun x : Qₚ(p, χ) ↦ fun n ↦ d n x) :=
           continuous_pi (fun n ↦ (d n).continuous)
@@ -7201,6 +7257,260 @@ theorem sLocalPWOrbital_bases {S₀ : Finset V} (hST : S ⊆ T) (_hT : T = S ∪
         exact ⟨D ∘ σ, e ∘ σ, fun n ↦ hd (σ n), hb⟩
       · obtain ⟨D, e, _, _, hd, _, _, hb, _⟩ := sLocalFourierOrbital_bases p χ hs _hp hPicT σ
         exact ⟨D ∘ σ, e ∘ σ, fun n ↦ hd (σ n), hb⟩
+  obtain ⟨d, e, hd, he⟩ := ambient
+  refine ⟨d, e, fun n ↦ (d n).comp A.toContinuousLinearMap, fun n ↦ A.symm (e n),
+    fun n ↦ ContinuousLinearMap.applyₗ ℂ (RingHom.id ℂ) (A.symm (e n)), hd, he, ?_, ?_,
+    fun _ _ ↦ rfl, sLocalPWOrbital_bases_transfer A hF hN e d he⟩
+  · intro n x
+    exact (congrArg (d n) (hA x)).trans (hd n x.val)
+  · intro n
+    obtain ⟨x, hx⟩ := ((Rₚ₀(p, χ)).comap W.subtype).mkQ_surjective (A.symm (e n))
+    exact ⟨x, hx, (hA x).symm.trans ((congrArg A hx).trans (A.apply_symm_apply _))⟩
+
+/-- Paper: Theorem 7.3.3.4(1)–(2), pp. 360–361.
+For sufficiently large absolute or invariant levels, with the same enumeration
+as the ambient system, the restricted functionals are an unconditional dual basis
+and their biorthogonal lifts are an absolute quotient basis.
+Deviation: Uses the intersections from (7.3.3.18)–(7.3.3.19) and a nontrivial
+norm-one character. At the trivial character an ambient Fourier functional
+restricts to zero. The pole orders use the S′-local Mellin transform and order k selects
+Laurent exponent −k in the signed convention of Definition 7.1.2.1. -/
+theorem sLocalPWOrbital_bases {S₀ : Finset V} (hST : S ⊆ T) (_hT : T = S ∪ S₀)
+    (_hdis : Disjoint S S₀) (_hsat : IsSaturatedPlaceSet (F := F) S₀) (_hPic : PicTrivial)
+    (p : Vℚ) (_hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (_hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
+    (ω : PontryaginDual C₁) (hu : NormOneCharacterUnramifiedOutside ω S)
+    (χ : PontryaginDual J₁(T)) (_hχ : χ = descend(hST, ω, hu)) (_hω : ω ≠ 1) :
+    ∃ B : ℝ, 0 < B ∧ ∀ X Y : ℝ, B ≤ X → B ≤ Y → X ^ count(S) ≤ Y →
+      ∀ (W : Submodule ℂ (Θ(T, χ))), (W = absPW(hST, X, χ) ∨ W = invPW(hST, Y, χ)) →
+      ∀ (L : Iₚ(p, χ) → StrongDual ℂ (Θ(T, χ))),
+        (L = sLocalOrbitalPrincipalPart (F := F) (S := T) ∨
+          L = sLocalOrbitalFourierJet (F := F) (S := T)) →
+        ∀ (σ : ℕ ≃ Iₚ(p, χ)),
+          ∃ (d : ℕ → StrongDual ℂ (Qₚ(p, χ))) (e : ℕ → Qₚ(p, χ))
+            (dW : ℕ → StrongDual ℂ (SLocalPWOrbitalQuotient χ p W))
+            (eW : ℕ → SLocalPWOrbitalQuotient χ p W)
+            (ev : ℕ → StrongDual ℂ (StrongDual ℂ (SLocalPWOrbitalQuotient χ p W))),
+            (∀ n x, d n ((Rₚ(p, χ)).mkQ x) = L (σ n) x) ∧ IsSchauderBasis e d ∧
+            (∀ n (x : W), dW n (((Rₚ₀(p, χ)).comap W.subtype).mkQ x) = L (σ n) x.val) ∧
+            (∀ n, ∃ x : W, ((Rₚ₀(p, χ)).comap W.subtype).mkQ x = eW n ∧
+              (Rₚ(p, χ)).mkQ x.val = e n) ∧
+            (∀ n ℓ, ev n ℓ = ℓ (eW n)) ∧
+            IsSchauderBasis dW ev ∧ SchauderBasis.IsUnconditional dW ev ∧
+            IsSchauderBasis eW dW ∧ SchauderBasis.IsAbsolute eW dW :=
+  sLocalPWOrbital_bases_of_shiftRecordBound hST _hT _hdis _hsat _hPic p _hp _hp₀ ω hu χ _hχ _hω
+    (sLocalPWShiftRecordBound_of_minima hST _hT _hdis _hsat _hPic p _hp₀ ω hu χ _hχ)
+
+/-- Paper: Theorem 7.3.3.4(1)–(2), pp. 360–361, for a norm-one character of finite order or
+over a number field of degree at most two. The conclusion of `sLocalPWOrbital_bases`, for both
+families of functionals, the principal parts (7.3.3.7) and the Fourier jets (7.3.3.8).
+Deviation: As in `sLocalPWOrbital_bases`, with the additional hypothesis that the character
+has finite order or that the field has degree at most two.
+Unlike `sLocalPWOrbital_bases`, this does not rest on the open statement
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima` (#7336). That
+statement assumes a character of infinite order and a field of degree at least three. For a
+character of finite order the estimate at repeated poles comes from Baker's theorem for two
+logarithms (#7682). Over a field of degree at most two the repeated poles that need it do not
+occur (#7413). -/
+theorem sLocalPWOrbital_bases_of_isOfFinOrder_or_finrank_le_two {S₀ : Finset V} (hST : S ⊆ T)
+    (_hT : T = S ∪ S₀) (_hdis : Disjoint S S₀) (_hsat : IsSaturatedPlaceSet (F := F) S₀)
+    (_hPic : PicTrivial)
+    (p : Vℚ) (_hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (_hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
+    (ω : PontryaginDual C₁) (hu : NormOneCharacterUnramifiedOutside ω S)
+    (χ : PontryaginDual J₁(T)) (_hχ : χ = descend(hST, ω, hu)) (_hω : ω ≠ 1)
+    (hfin : IsOfFinOrder ω ∨ Module.finrank ℚ F ≤ 2) :
+    ∃ B : ℝ, 0 < B ∧ ∀ X Y : ℝ, B ≤ X → B ≤ Y → X ^ count(S) ≤ Y →
+      ∀ (W : Submodule ℂ (Θ(T, χ))), (W = absPW(hST, X, χ) ∨ W = invPW(hST, Y, χ)) →
+      ∀ (L : Iₚ(p, χ) → StrongDual ℂ (Θ(T, χ))),
+        (L = sLocalOrbitalPrincipalPart (F := F) (S := T) ∨
+          L = sLocalOrbitalFourierJet (F := F) (S := T)) →
+        ∀ (σ : ℕ ≃ Iₚ(p, χ)),
+          ∃ (d : ℕ → StrongDual ℂ (Qₚ(p, χ))) (e : ℕ → Qₚ(p, χ))
+            (dW : ℕ → StrongDual ℂ (SLocalPWOrbitalQuotient χ p W))
+            (eW : ℕ → SLocalPWOrbitalQuotient χ p W)
+            (ev : ℕ → StrongDual ℂ (StrongDual ℂ (SLocalPWOrbitalQuotient χ p W))),
+            (∀ n x, d n ((Rₚ(p, χ)).mkQ x) = L (σ n) x) ∧ IsSchauderBasis e d ∧
+            (∀ n (x : W), dW n (((Rₚ₀(p, χ)).comap W.subtype).mkQ x) = L (σ n) x.val) ∧
+            (∀ n, ∃ x : W, ((Rₚ₀(p, χ)).comap W.subtype).mkQ x = eW n ∧
+              (Rₚ(p, χ)).mkQ x.val = e n) ∧
+            (∀ n ℓ, ev n ℓ = ℓ (eW n)) ∧
+            IsSchauderBasis dW ev ∧ SchauderBasis.IsUnconditional dW ev ∧
+            IsSchauderBasis eW dW ∧ SchauderBasis.IsAbsolute eW dW :=
+  sLocalPWOrbital_bases_of_shiftRecordBound hST _hT _hdis _hsat _hPic p _hp _hp₀ ω hu χ _hχ _hω
+    (sLocalPWShiftRecordBound_of_isOfFinOrder_or_finrank_le_two p ω χ hfin)
+
+/-- Paper: Theorems 7.3.1.6 and 7.3.3.4(1)–(2), pp. 345, 360–361, for the Fourier jets
+(7.3.3.8) alone. The bounded interpolation of `sLocalPWOrbital_bases_bounded_interpolation`
+when the functionals are the Fourier jets, on every stage, saturated or not. Fourier synthesis
+on the primary fibre realizes every rapidly decreasing sequence of jets, so no Laurent
+coefficient of the correcting factor enters, and the proof does not use
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_growth`. -/
+private theorem sLocalPWOrbital_bases_bounded_interpolation_fourierJet (hST : S ⊆ T)
+    (_hPic : PicTrivial) (p : Vℚ) (_hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (χ : PontryaginDual J₁(T)) (L : Iₚ(p, χ) → StrongDual ℂ (Θ(T, χ)))
+    (_hL : L = sLocalOrbitalFourierJet)
+    (σ : ℕ ≃ Iₚ(p, χ)) (b : ℕ → ℂ)
+    (_hb : b ∈ range (fun x : Θ(T, χ) ↦ fun i ↦ L (σ i) x) ∨ ∃ n, b = Pi.single n 1) :
+    ∃ K : Set (Θ(T, χ)), Bornology.IsVonNBounded ℂ ((Rₚ(p, χ)).mkQ '' K) ∧ ∀ k : ℕ,
+      (fun i ↦ if i < k then b i else 0) ∈ closure ((fun x : Θ(T, χ) ↦ fun i ↦ L (σ i) x) '' K) := by
+  classical
+  obtain ⟨τ, hτ⟩ := sIdeleQuotientNorm_exists_section F T
+  let I := Iₚ(p, χ)
+  let rank (j : I) := j.val.2
+  let w (j : I) := 1 + ‖(existsUnique_complexPower (j.val.1.comp τ)).exists.choose‖
+  have hw (j : I) : 0 ≤ w j := by dsimp [w]; positivity
+  let jet (j : I) : Θ(T, χ) →ₗ[ℂ] ℂ :=
+    ((rank j).factorial : ℂ)⁻¹ • (sLocalOrbitalFourierJet j).toLinearMap
+  have jet_apply (j : I) (x : Θ(T, χ)) :
+      jet j x = sLocalOrbitalFourierJet j x / ((rank j).factorial : ℂ) := by
+    exact (div_eq_inv_mul ..).symm
+  let rapid (a : I → ℂ) := ∀ N : ℕ, ∃ B : ℝ, ∀ j, ‖a j‖ * w j ^ N ≤ B
+  have hjet (a : I → ℂ) : (∃ x, ∀ j, jet j x = a j) ↔ rapid a := by
+    simp only [jet_apply]
+    refine ⟨fun ⟨x, hx⟩ N ↦ ?_, sLocalPWOrbital_bases_bounded_interpolation_fourier_synthesis p χ τ hτ a⟩
+    simpa only [← hx] using sLocalPWOrbital_bases_bounded_interpolation_decay p χ τ hτ x N
+  -- The Fourier jets are rescaled by factorials only; no polar change of coordinates occurs.
+  have hrange : ∃ scale : I → ℂ, (∀ j, scale j ≠ 0) ∧ ∀ a : I → ℂ,
+      (∃ x : Θ(T, χ), ∀ j, L j x / scale j = a j) ↔ rapid a := by
+    subst _hL
+    exact ⟨fun j ↦ ((rank j).factorial : ℂ), fun j ↦ Nat.cast_ne_zero.mpr (rank j).factorial_ne_zero,
+      fun a ↦ by simpa only [← jet_apply] using hjet a⟩
+  obtain ⟨s, hs, hfit⟩ := hrange
+  let v (j : I) := b (σ.symm j) / s j
+  have hv : rapid v := by
+    rcases _hb with ⟨x, rfl⟩ | ⟨n, rfl⟩
+    · exact (hfit v).mp ⟨x, fun j ↦ by simp [v]⟩
+    · intro N
+      refine ⟨‖(1 : ℂ) / s (σ n)‖ * w (σ n) ^ N, fun j ↦ ?_⟩
+      by_cases hj : j = σ n
+      · subst j
+        simp [v]
+      · have hne : σ.symm j ≠ n := fun he ↦ hj (σ.symm_apply_eq.mp he)
+        rw [show v j = 0 by simp [v, Pi.single_apply, hne], norm_zero, zero_mul]
+        exact mul_nonneg (norm_nonneg _) (pow_nonneg (hw _) _)
+  have hPicT : Subsingleton (CommRing.Pic ((T : Set V).integer F)) :=
+    (picard_localization_exact F S T hST).choose_spec.2.2.1.subsingleton
+  have hker (n : ℕ) : Rₚ(p, χ) ≤ (L (σ n)).ker := by
+    subst _hL
+    exact sLocalOrbitalFourierJet_range_le_ker p χ _
+  let D (n : ℕ) : (Θ(T, χ) ⧸ Rₚ(p, χ)) →L[ℂ] ℂ := (Rₚ(p, χ)).liftQL (L (σ n)) (hker n)
+  have hQ := isFrechetTVS_quotient (sLocalHomogeneousThetaSpace_frechet χ) (Rₚ(p, χ))
+    (sLocalHomogeneousThetaPrincipalValue_isClosedEmbedding (sLocalPrimaryPlaces_subset T p) χ).isClosed_range
+  apply sLocalPWOrbital_bases_bounded_interpolation_masks (Q := (Θ(T, χ) ⧸ Rₚ(p, χ))) hQ
+    (Rₚ(p, χ)).mkQ (Rₚ(p, χ)).mkQ_surjective D _ b
+  · intro a
+    obtain ⟨x, hx⟩ := (hfit (fun j ↦ v j * a (σ.symm j))).mpr (by
+      intro N
+      obtain ⟨B, hB⟩ := hv N
+      refine ⟨B * ‖a‖, fun j ↦ ?_⟩
+      rw [norm_mul, mul_right_comm]
+      exact mul_le_mul (hB j) (a.norm_coe_le_norm _) (norm_nonneg _)
+        ((mul_nonneg (norm_nonneg _) (pow_nonneg (hw j) _)).trans (hB j)))
+    refine ⟨(Rₚ(p, χ)).mkQ x, fun n ↦ ?_⟩
+    have he := hx (σ n)
+    simp only [v, σ.symm_apply_apply] at he
+    change L (σ n) x = _
+    field_simp [hs] at he
+    simpa [mul_comm, mul_assoc, mul_left_comm] using he
+  · intro x y h
+    obtain ⟨z, hz⟩ := (Rₚ(p, χ)).mkQ_surjective (x - y)
+    apply sub_eq_zero.mp
+    rw [← hz]
+    apply (Submodule.Quotient.mk_eq_zero _).mpr
+    apply sLocalPWOrbital_bases_kernel p _hp hPicT χ L (Or.inr _hL) z
+    intro j
+    obtain ⟨n, rfl⟩ := σ.surjective j
+    change D n ((Rₚ(p, χ)).mkQ z) = 0
+    rw [hz, map_sub]
+    exact sub_eq_zero.mpr (congrFun h n)
+
+/-- Paper: Theorem 7.3.3.4(1)–(2), pp. 360–361, for the Fourier jets (7.3.3.8).
+The conclusion of `sLocalPWOrbital_bases` for the family of Fourier jets: for sufficiently
+large absolute or invariant levels, with the same enumeration as the ambient system, the
+restricted Fourier functionals are an unconditional dual basis and their biorthogonal lifts
+are an absolute quotient basis.
+Deviation: As in `sLocalPWOrbital_bases`, with the Fourier jets (7.3.3.8) in place of the
+choice between them and the principal parts (7.3.3.7).
+Unlike `sLocalPWOrbital_bases`, this does not rest on the open statement
+`sLocalPWOrbital_bases_bounded_interpolation_laurent_other_prime_shift_minima` (#7336). The
+shifted lower bound enters only through the Laurent coefficients of the correcting factor at
+repeated poles, which only the principal parts see. -/
+theorem sLocalPWOrbital_bases_fourierJet {S₀ : Finset V} (hST : S ⊆ T) (_hT : T = S ∪ S₀)
+    (_hdis : Disjoint S S₀) (_hsat : IsSaturatedPlaceSet (F := F) S₀) (_hPic : PicTrivial)
+    (p : Vℚ) (_hp : (sLocalPrimaryPlaces (F := F) T p).Nonempty)
+    (_hp₀ : sLocalPrimaryPlaces (F := F) T p ⊆ S₀)
+    (ω : PontryaginDual C₁) (hu : NormOneCharacterUnramifiedOutside ω S)
+    (χ : PontryaginDual J₁(T)) (_hχ : χ = descend(hST, ω, hu)) (_hω : ω ≠ 1) :
+    ∃ B : ℝ, 0 < B ∧ ∀ X Y : ℝ, B ≤ X → B ≤ Y → X ^ count(S) ≤ Y →
+      ∀ (W : Submodule ℂ (Θ(T, χ))), (W = absPW(hST, X, χ) ∨ W = invPW(hST, Y, χ)) →
+      ∀ (L : Iₚ(p, χ) → StrongDual ℂ (Θ(T, χ))),
+        L = sLocalOrbitalFourierJet (F := F) (S := T) →
+        ∀ (σ : ℕ ≃ Iₚ(p, χ)),
+          ∃ (d : ℕ → StrongDual ℂ (Qₚ(p, χ))) (e : ℕ → Qₚ(p, χ))
+            (dW : ℕ → StrongDual ℂ (SLocalPWOrbitalQuotient χ p W))
+            (eW : ℕ → SLocalPWOrbitalQuotient χ p W)
+            (ev : ℕ → StrongDual ℂ (StrongDual ℂ (SLocalPWOrbitalQuotient χ p W))),
+            (∀ n x, d n ((Rₚ(p, χ)).mkQ x) = L (σ n) x) ∧ IsSchauderBasis e d ∧
+            (∀ n (x : W), dW n (((Rₚ₀(p, χ)).comap W.subtype).mkQ x) = L (σ n) x.val) ∧
+            (∀ n, ∃ x : W, ((Rₚ₀(p, χ)).comap W.subtype).mkQ x = eW n ∧
+              (Rₚ(p, χ)).mkQ x.val = e n) ∧
+            (∀ n ℓ, ev n ℓ = ℓ (eW n)) ∧
+            IsSchauderBasis dW ev ∧ SchauderBasis.IsUnconditional dW ev ∧
+            IsSchauderBasis eW dW ∧ SchauderBasis.IsAbsolute eW dW := by
+  obtain ⟨B, hB, hlevel⟩ := sLocalPWOrbital_eventually_equiv hST _hT _hdis _hsat _hPic
+    p _hp _hp₀ ω hu χ _hχ _hω
+  refine ⟨B, hB, ?_⟩
+  intro X Y hX hY hXY W hW L hL σ
+  obtain ⟨A, hA⟩ := hlevel X Y hX hY hXY W hW
+  have hPicT : Subsingleton (CommRing.Pic ((T : Set V).integer F)) := by
+    obtain ⟨_, _, _, hsurj, _⟩ := picard_localization_exact F S T hST
+    exact hsurj.subsingleton
+  have hF : IsFrechetTVS (Qₚ(p, χ)) := isFrechetTVS_quotient (sLocalHomogeneousThetaSpace_frechet χ)
+    (Rₚ(p, χ)) (sLocalHomogeneousThetaPrincipalValue_isClosedEmbedding
+      (sLocalPrimaryPlaces_subset (F := F) T p) χ).isClosed_range
+  let : TopologicalSpace.MetrizableSpace (Qₚ(p, χ)) := hF.choose_spec.2.1
+  have : T2Space (Θ(T, χ) ⧸ Rₚ(p, χ)) := (inferInstance : T2Space (Qₚ(p, χ)))
+  have hN : IsNuclearTVS.{0} (Qₚ(p, χ)) :=
+    isNuclearTVS_quotient (sLocalHomogeneousThetaSpace_nuclear χ) (Rₚ(p, χ))
+  have ambient : ∃ (d : ℕ → StrongDual ℂ (Qₚ(p, χ))) (e : ℕ → Qₚ(p, χ)),
+      (∀ n x, d n ((Rₚ(p, χ)).mkQ x) = L (σ n) x) ∧ IsSchauderBasis e d := by
+    have hker (n : ℕ) : Rₚ(p, χ) ≤ (L (σ n)).ker := by
+      subst hL
+      exact sLocalOrbitalFourierJet_range_le_ker p χ _
+    let d (n : ℕ) : StrongDual ℂ (Qₚ(p, χ)) := (Rₚ(p, χ)).liftQL (L (σ n)) (hker n)
+    have hd (n : ℕ) (x : Θ(T, χ)) : d n ((Rₚ(p, χ)).mkQ x) = L (σ n) x := rfl
+    have hsep : Injective (fun x : Qₚ(p, χ) ↦ fun n ↦ d n x) := by
+      intro x y heq
+      obtain ⟨z, hz⟩ := (Rₚ(p, χ)).mkQ_surjective (x - y)
+      apply sub_eq_zero.mp
+      rw [← hz]
+      apply (Submodule.Quotient.mk_eq_zero _).mpr
+      apply sLocalPWOrbital_bases_kernel p _hp hPicT χ L (Or.inr hL) z
+      intro j
+      obtain ⟨n, rfl⟩ := σ.surjective j
+      rw [← hd, hz, map_sub]
+      exact sub_eq_zero.mpr (congrFun heq n)
+    let : PolynormableSpace ℂ (Qₚ(p, χ)) := hF.choose_spec.1
+    let : UniformSpace (Qₚ(p, χ)) := IsTopologicalAddGroup.rightUniformSpace _
+    let : IsUniformAddGroup (Qₚ(p, χ)) := isUniformAddGroup_of_addCommGroup
+    let : CompleteSpace (Qₚ(p, χ)) := hF.choose_spec.2.2
+    obtain ⟨e, he⟩ := sLocalPWOrbital_bases_reconstruct d hsep (by
+      intro b hb
+      have hb' : b ∈ range (fun z : Θ(T, χ) ↦ fun i ↦ L (σ i) z) ∨ ∃ n, b = Pi.single n 1 := by
+        apply hb.imp _ id
+        rintro ⟨x, rfl⟩
+        obtain ⟨z, rfl⟩ := (Rₚ(p, χ)).mkQ_surjective x
+        exact ⟨z, rfl⟩
+      obtain ⟨K, hK, hfit⟩ := sLocalPWOrbital_bases_bounded_interpolation_fourierJet hST _hPic p
+        _hp χ L hL σ b hb'
+      have hc := isCompact_closure_of_isNuclearTVS _ hN hK
+      have hcont : Continuous (fun x : Qₚ(p, χ) ↦ fun n ↦ d n x) :=
+        continuous_pi (fun n ↦ (d n).continuous)
+      refine ⟨_, hc, fun k ↦ closure_minimal ?_ (hc.image hcont).isClosed (hfit k)⟩
+      rintro _ ⟨y, hy, rfl⟩
+      exact ⟨_, subset_closure ⟨y, hy, rfl⟩, rfl⟩)
+    exact ⟨d, e, hd, he⟩
   obtain ⟨d, e, hd, he⟩ := ambient
   refine ⟨d, e, fun n ↦ (d n).comp A.toContinuousLinearMap, fun n ↦ A.symm (e n),
     fun n ↦ ContinuousLinearMap.applyₗ ℂ (RingHom.id ℂ) (A.symm (e n)), hd, he, ?_, ?_,
