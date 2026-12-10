@@ -36604,6 +36604,67 @@ theorem exactPrefixKernelResidual_laplace_Ioi {K B : ℝ → ℂ}
     (integrable_laplace_mul_of_causal_memLp hK (d := -1) (fun u hu ↦ hKzero u (by linarith)) hz)
     (integrable_laplace_mul_of_causal_memLp hB (d := -1) (fun u hu ↦ hBzero u (by linarith)) hz)
 
+/-- Paper: (12.5.1.4), p. 520. The cofinal energy bound also applies to
+stage-dependent kernels when the reference Laplace value at the candidate zero
+has an eventually uniform positive lower bound. -/
+theorem right_zero_re_le_of_stageExactPrefixKernel_energy
+    {κ : Type*} {l : Filter κ} (scale : κ → ℝ) (hscale : Tendsto scale l atTop)
+    {K B : κ → ℝ → ℂ} (δ : ι → ℝ) (a : ι → ℂ) (J : κ → Finset ι) (c : κ → ι → ℂ)
+    (slope offset rate C : ℝ)
+    (hK : ∀ T, MemLp (K T) 2 volume) (hB : ∀ T, MemLp (B T) 2 volume)
+    (hKzero : ∀ T u, u < 0 → K T u = 0) (hBzero : ∀ T u, u < 0 → B T u = 0)
+    (hinv : ∀ T v, B T v = ∑' i, a i * K T (v - δ i))
+    (hmatch : ∀ᶠ T in l, ∀ i, δ i ≤ slope * scale T - offset → i ∈ J T ∧ c T i = a i)
+    (henergy : ∃ᶠ T in l,
+      (∫ v, ‖exactPrefixKernelResidual (K T) (B T) δ (J T) (c T) v‖ ^ 2) ≤
+        C * Real.exp (rate * scale T))
+    (z : ℂ) (hz : 0 < z.re)
+    (lower : ℝ) (hlower : 0 < lower)
+    (hLaplace : ∀ᶠ T in l,
+      exactPrefixLaplace (K T) z = 0 ∧ lower ≤ ‖exactPrefixLaplace (B T) z‖) :
+    2 * slope * z.re ≤ rate := by
+  by_contra! h
+  let ε := 2 * slope * z.re - rate
+  have hε : 0 < ε := sub_pos.mpr h
+  let A := 2 * z.re * Real.exp (-(2 * z.re * offset)) * lower ^ 2
+  have hA : 0 < A := by
+    dsimp [A]
+    positivity
+  have hExp : Tendsto (fun T : ℝ ↦ A * Real.exp (ε * T)) atTop atTop :=
+    (Real.tendsto_exp_atTop.comp (tendsto_id.const_mul_atTop hε)).const_mul_atTop hA
+  have hlarge : ∀ᶠ T in l, C < A * Real.exp (ε * scale T) :=
+    (hExp.comp hscale).eventually (eventually_gt_atTop C)
+  obtain ⟨T, hT, hmatches, ⟨hKL, hBL⟩, hC⟩ :=
+    (henergy.and_eventually (hmatch.and (hLaplace.and hlarge))).exists
+  let r := exactPrefixKernelResidual (K T) (B T) δ (J T) (c T)
+  let d := slope * scale T - offset
+  have hr := (memLp_exactPrefixKernelResidual (hK T) (hB T) δ (J T) (c T)).restrict (Ioi d)
+  have hvalue := exactPrefixKernelResidual_laplace_Ioi (hK T) (hB T) δ (J T) a (c T) d
+    (hKzero T) (hBzero T) (hinv T) hmatches z hz
+  rw [hKL, mul_zero, zero_sub] at hvalue
+  have hbound := causal_laplace_sq_evaluation_bound r d z hz hr
+  change (∫ u in Ioi d, r u * Complex.exp (-z * (u : ℂ))) =
+    -exactPrefixLaplace (B T) z at hvalue
+  rw [hvalue, norm_neg, setIntegral_eq_integral_of_forall_compl_eq_zero] at hbound
+  swap
+  · intro u hu
+    change ‖exactPrefixKernelResidual (K T) (B T) δ (J T) (c T) u‖ ^ 2 = 0
+    rw [exactPrefixKernelResidual_eq_zero (K T) (B T) δ a (J T) (c T) d (hKzero T)
+      (hinv T) hmatches (le_of_not_gt hu), norm_zero]
+    norm_num
+  have hprobe := mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hlower.le hBL 2)
+    (show 0 ≤ 2 * z.re * Real.exp (2 * z.re * d) by positivity)
+  have hfactor : 2 * z.re * Real.exp (2 * z.re * d) * lower ^ 2 =
+      (A * Real.exp (ε * scale T)) * Real.exp (rate * scale T) := by
+    rw [show 2 * z.re * d = -(2 * z.re * offset) + ε * scale T + rate * scale T by
+      dsimp [ε, d]
+      ring, Real.exp_add, Real.exp_add]
+    dsimp [A]
+    ring
+  rw [hfactor] at hprobe
+  exact (not_le_of_gt (mul_lt_mul_of_pos_right hC (Real.exp_pos _)))
+    (hprobe.trans (hbound.trans hT))
+
 /-- Paper: (12.5.1.4), p. 520. Any cofinal energy bound on finite
 exact-prefix trials bounds the displacement of a zero of the kernel's
 Laplace transform where the reference probe is nonzero. -/
@@ -36620,44 +36681,45 @@ theorem right_zero_re_le_of_exactPrefixKernel_energy
         C * Real.exp (rate * scale T))
     (z : ℂ) (hz : 0 < z.re)
     (hKL : exactPrefixLaplace K z = 0) (hBL : exactPrefixLaplace B z ≠ 0) :
-    2 * slope * z.re ≤ rate := by
-  by_contra! h
-  let ε := 2 * slope * z.re - rate
-  have hε : 0 < ε := sub_pos.mpr h
-  let A := 2 * z.re * Real.exp (-(2 * z.re * offset)) * ‖exactPrefixLaplace B z‖ ^ 2
-  have hA : 0 < A := by
-    have hnorm : 0 < ‖exactPrefixLaplace B z‖ := norm_pos_iff.mpr hBL
-    dsimp [A]
-    positivity
-  have hExp : Tendsto (fun T : ℝ ↦ A * Real.exp (ε * T)) atTop atTop :=
-    (Real.tendsto_exp_atTop.comp (tendsto_id.const_mul_atTop hε)).const_mul_atTop hA
-  have hlarge : ∀ᶠ T in l, C < A * Real.exp (ε * scale T) :=
-    (hExp.comp hscale).eventually (eventually_gt_atTop C)
-  obtain ⟨T, hT, hmatches, hC⟩ := (henergy.and_eventually (hmatch.and hlarge)).exists
-  let r := exactPrefixKernelResidual K B δ (J T) (c T)
-  let d := slope * scale T - offset
-  have hr := (memLp_exactPrefixKernelResidual hK hB δ (J T) (c T)).restrict (Ioi d)
-  have hvalue := exactPrefixKernelResidual_laplace_Ioi hK hB δ (J T) a (c T) d
-    hKzero hBzero hinv hmatches z hz
-  rw [hKL, mul_zero, zero_sub] at hvalue
-  have hbound := causal_laplace_sq_evaluation_bound r d z hz hr
-  change (∫ u in Ioi d, r u * Complex.exp (-z * (u : ℂ))) = -exactPrefixLaplace B z at hvalue
-  rw [hvalue, norm_neg, setIntegral_eq_integral_of_forall_compl_eq_zero] at hbound
-  swap
-  · intro u hu
-    change ‖exactPrefixKernelResidual K B δ (J T) (c T) u‖ ^ 2 = 0
-    rw [exactPrefixKernelResidual_eq_zero K B δ a (J T) (c T) d hKzero hinv hmatches
-      (le_of_not_gt hu), norm_zero]
-    norm_num
-  have hfactor : 2 * z.re * Real.exp (2 * z.re * d) * ‖exactPrefixLaplace B z‖ ^ 2 =
-      (A * Real.exp (ε * scale T)) * Real.exp (rate * scale T) := by
-    rw [show 2 * z.re * d = -(2 * z.re * offset) + ε * scale T + rate * scale T by
-      dsimp [ε, d]
-      ring, Real.exp_add, Real.exp_add]
-    dsimp [A]
-    ring
-  rw [hfactor] at hbound
-  exact (not_le_of_gt (mul_lt_mul_of_pos_right hC (Real.exp_pos _))) (hbound.trans hT)
+    2 * slope * z.re ≤ rate :=
+  right_zero_re_le_of_stageExactPrefixKernel_energy scale hscale
+    (K := fun _ => K) (B := fun _ => B) δ a J c slope offset rate C
+    (fun _ => hK) (fun _ => hB) (fun _ => hKzero) (fun _ => hBzero) (fun _ => hinv)
+    hmatch henergy z hz ‖exactPrefixLaplace B z‖ (norm_pos_iff.mpr hBL)
+    (Eventually.of_forall fun _ => ⟨hKL, le_rfl⟩)
+
+/-- Finite exact-prefix trials with stage-dependent causal kernels and reference
+probes. At each candidate right zero the kernel's transform eventually vanishes
+and the norm of the reference transform stays uniformly positive. -/
+def HasSubexponentialStageExactPrefixTrials {ι κ : Type*} (F : ℂ → ℂ)
+    (δ : ι → ℝ) (l : Filter κ) (scale : κ → ℝ) : Prop :=
+  ∃ (K B : κ → ℝ → ℂ) (a : ι → ℂ) (J : κ → Finset ι) (c : κ → ι → ℂ)
+    (slope offset : ℝ),
+    0 < slope ∧ (∀ T, MemLp (K T) 2 volume) ∧ (∀ T, MemLp (B T) 2 volume) ∧
+    (∀ T u, u < 0 → K T u = 0) ∧ (∀ T u, u < 0 → B T u = 0) ∧
+    (∀ T v, B T v = ∑' i, a i * K T (v - δ i)) ∧
+    (∀ z : ℂ, 0 < z.re → F z = 0 → ∃ lower > 0, ∀ᶠ T in l,
+      exactPrefixLaplace (K T) z = 0 ∧ lower ≤ ‖exactPrefixLaplace (B T) z‖) ∧
+    (∀ᶠ T in l, ∀ i, δ i ≤ slope * scale T - offset → i ∈ J T ∧ c T i = a i) ∧
+    ∀ ε > (0 : ℝ), ∃ C : ℝ, ∃ᶠ T in l,
+      (∫ v, ‖exactPrefixKernelResidual (K T) (B T) δ (J T) (c T) v‖ ^ 2) ≤
+        C * Real.exp (ε * scale T)
+
+/-- Subexponential causal energy along arbitrarily large stage-dependent
+exact-prefix trials excludes strict-right zeros. -/
+theorem no_right_zero_of_subexponential_stageExactPrefix_trials
+    {κ : Type*} {l : Filter κ} {scale : κ → ℝ} (hscale : Tendsto scale l atTop)
+    {F : ℂ → ℂ} {δ : ι → ℝ}
+    (htrial : HasSubexponentialStageExactPrefixTrials F δ l scale) :
+    ∀ z : ℂ, 0 < z.re → F z ≠ 0 := by
+  intro z hz hzero
+  obtain ⟨K, B, a, J, c, slope, offset, hb, hK, hB, hKzero, hBzero, hinv, hL, hmatch, henergy⟩ :=
+    htrial
+  obtain ⟨lower, hlower, hLaplace⟩ := hL z hz hzero
+  obtain ⟨C, hupper⟩ := henergy (slope * z.re) (mul_pos hb hz)
+  have hle := right_zero_re_le_of_stageExactPrefixKernel_energy scale hscale δ a J c
+    slope offset (slope * z.re) C hK hB hKzero hBzero hinv hmatch hupper z hz lower hlower hLaplace
+  linarith [mul_pos hb hz]
 
 /-- Finite trials that match the reciprocal through a linearly growing cutoff
 and have subexponential residual energy along cofinal samples. Candidate right
@@ -36939,6 +37001,37 @@ theorem traceFormula_exteriorZeros_of_subexponential_exactPrefix_trials
     norm_num
     linarith
   exact no_right_zero_of_subexponential_exactPrefix_trials hscale (htrials χ hχ) _
+    hRe (normalizedPoleCompensatedHeckeL_zero_of_completed_zero τ hτ χ hχ hright hz)
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Stage-dependent exact-prefix energy bounds imply exterior cancellation for the
+normalized Hecke types when the reference Mellin values stay uniformly positive
+in norm at each proposed right zero. -/
+theorem traceFormula_exteriorZeros_of_subexponential_stageExactPrefix_trials
+    {κ : Type*} {l : Filter κ} {scale : κ → ℝ} (hscale : Tendsto scale l atTop)
+    (δ : ι → ℝ)
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm N))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : (ideleClassNorm N).ker, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α)
+    (htrials : ∀ χ : PontryaginDual C𝔽, (∀ t, χ (τ t) = 1) →
+      HasSubexponentialStageExactPrefixTrials (normalizedPoleCompensatedHeckeL χ) δ l scale) :
+    let Z := {z : {χ : PontryaginDual C𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := N) z.1.val) univ z.2 ∧
+        α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL (F := N) z.val.1.val) univ z.val.2 : ℂ) *
+        modulatedFourierMellin m𝔽 univ
+          ⟨isProperMap_ideleClassNorm N, ideleClassNorm_ne_one (F := N)⟩ μ𝔽 φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ
+  intro χ hχ z hz
+  by_contra! hr
+  have hright : (1 / 2 : ℝ) < z.re := by linarith
+  have hRe : 0 < (z - (1 / 2 : ℂ)).re := by
+    rw [Complex.sub_re]
+    norm_num
+    linarith
+  exact no_right_zero_of_subexponential_stageExactPrefix_trials hscale (htrials χ hχ) _
     hRe (normalizedPoleCompensatedHeckeL_zero_of_completed_zero τ hτ χ hχ hright hz)
 
 end ExteriorZerosExactPrefix
