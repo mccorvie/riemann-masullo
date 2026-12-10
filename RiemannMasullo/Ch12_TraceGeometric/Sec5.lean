@@ -576,8 +576,10 @@ private theorem stripDiagonal_geometric_eq_neg (φ : BruhatCompactSupport C𝔽)
   let K := (globalStripSpectralKernel (F := F) (1 / 2) hα.le hs₁(hs) φ hK : C𝔽 × C𝔽 → ℂ)
   exact funext (stripDiagonal_convolution_sub (F := F) U hU hBorel φ hφ K)
 
-/-- Vanishing of the test on norm-one classes determines the Haar integral of the geometric diagonal. -/
-private theorem stripDiagonal_trace (φ : BruhatCompactSupport C𝔽)
+/-- Paper: (12.5.1.4), p. 520. The projective kernel supplies a nuclearity witness for
+the quotient convolution. When the test vanishes on norm-one classes, the Haar integral
+of the geometric diagonal equals the negative trace with this witness. -/
+theorem exists_nuclear_smoothenedStripGeometricKernel_diagonal_trace (φ : BruhatCompactSupport C𝔽)
     (_hφ : ∀ g : C₁, φ.val g = 0) {α s : ℝ} (hα : 0 < α) (hs : 3 ≤ s)
     (hK : stripTensorExists(hα.le, hs, φ))
     (U : ℕ → Set C𝔽) (_hU : IsDPrimeSequence μ𝔽 U) (_hBorel : ∀ n, MeasurableSet (U n)) :
@@ -632,7 +634,7 @@ theorem integral_smoothenedStripGeometricKernel_diagonal (φ : BruhatCompactSupp
     Integrable geomDiagonal(hα.le, hs, φ, hK, U) μ𝔽 ∧
       (∫ x, geomDiagonal(hα.le, hs, φ, hK, U) x ∂μ𝔽) = -quotientTrace(hα.le, hs, φ) := by
   -- Reuse the statement’s proof of 1 < 3 throughout the Sobolev operator types.
-  exact (stripDiagonal_trace (F := F)
+  exact (exists_nuclear_smoothenedStripGeometricKernel_diagonal_trace (F := F)
     (hone_lt_three := integral_smoothenedStripGeometricKernel_diagonal._proof_1)
     φ _hφ hα hs hK U _hU _hBorel).choose_spec
 
@@ -675,7 +677,7 @@ theorem hasSum_stripZeros_neg_integral_smoothenedDiagonal
     Integrable geomDiagonal(hα.le, hs, φ, hK, U) μ𝔽 ∧ Summable (fun z ↦ ‖term z‖) ∧
       HasSum term (-(∫ x, geomDiagonal(hα.le, hs, φ, hK, U) x ∂μ𝔽)) := by
   intro shift order Z term
-  obtain ⟨hn, hint, heq⟩ := stripDiagonal_trace (F := F) (hone_lt_three := oneLtThree)
+  obtain ⟨hn, hint, heq⟩ := exists_nuclear_smoothenedStripGeometricKernel_diagonal_trace (F := F) (hone_lt_three := oneLtThree)
     φ hφ hα hs hK U hU hBorel
   let T : nuclearEndomorphisms (spectralSobolevQuotient F (1 / 2) (hStrip(hα.le)) hs₀(hs)) := ⟨_, hn⟩
   obtain ⟨hsum, ht⟩ := spectralStripConvolution_trace (F := F) (1 / 2) χ hχ hα.le hs₁(hs) φ T rfl
