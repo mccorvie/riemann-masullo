@@ -38,6 +38,7 @@ import Mathlib.Analysis.SpecialFunctions.Integrability.Log
 import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import Mathlib.Analysis.SpecialFunctions.JapaneseBracket
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
 import Mathlib.Analysis.SpecificLimits.Normed
 import Mathlib.Data.Finset.NatDivisors
 import Mathlib.Data.Nat.Sqrt
@@ -44992,6 +44993,160 @@ end Converse
 
 end CompactTriangularPrimeWindow
 
+
+section ArithmeticPhaseEdgeCorrection
+
+/-- Weight of a divisor site on a shifted contour, using half its mass when
+the site lies on the contour. -/
+def arithmeticPhaseLineWeight (line offset : ℝ) : ℝ :=
+  if line < offset then 1 else if line = offset then 1 / 2 else 0
+
+/-- The real lag density of one ordinate-symmetrized site on a shifted line. -/
+def arithmeticPhaseSiteDensity (line offset lag : ℝ) : ℝ :=
+  arithmeticPhaseLineWeight line offset * Real.cosh ((offset - line) * lag)
+
+/-- The admitted weight for a reflected pair with nonnegative right offset.
+The density accounts for the shift from the site to its receiving edge. -/
+def arithmeticPhasePairCorrection (width rightOffset lag : ℝ) : ℝ :=
+  2 * (1 - arithmeticPhaseLineWeight width rightOffset) *
+    Real.cosh ((width - rightOffset) * lag)
+
+private theorem arithmeticPhaseLineWeight_reflect (a x : ℝ) :
+    arithmeticPhaseLineWeight (-a) (-x) = 1 - arithmeticPhaseLineWeight a x := by
+  rcases lt_trichotomy a x with h | h | h
+  · have hn : -x < -a := neg_lt_neg h
+    norm_num [arithmeticPhaseLineWeight, h, not_lt_of_ge hn.le, hn.ne.symm]
+  · subst x
+    norm_num [arithmeticPhaseLineWeight]
+  · have hn : -a < -x := neg_lt_neg h
+    norm_num [arithmeticPhaseLineWeight, hn, not_lt_of_ge h.le, h.ne.symm]
+
+/-- The reflected residue kernels at the two lines, with the admitted
+correction, give one signed lag contribution. -/
+theorem arithmeticPhase_reflectedPair_add_admitted {b x : ℝ} (hb : 0 < b) (hx : 0 ≤ x)
+    (t : ℝ) :
+    arithmeticPhaseSiteDensity b x t + arithmeticPhaseSiteDensity b (-x) t -
+        (arithmeticPhaseSiteDensity (-b) x t + arithmeticPhaseSiteDensity (-b) (-x) t) +
+        arithmeticPhasePairCorrection b x t = -2 * Real.sinh (b * t) * Real.sinh (x * t) := by
+  have hleft : -x < b := lt_of_le_of_lt (neg_nonpos.mpr hx) hb
+  have hright : -b < x := (neg_lt_zero.mpr hb).trans_le hx
+  have hpos : arithmeticPhaseLineWeight (-b) x = 1 := by
+    simp [arithmeticPhaseLineWeight, hright]
+  have hneg : arithmeticPhaseLineWeight b (-x) = 0 := by
+    simp [arithmeticPhaseLineWeight, hleft.not_gt, hleft.ne.symm]
+  have hcosh₁ : Real.cosh ((x - b) * t) = Real.cosh ((b - x) * t) := by
+    rw [show (x - b) * t = -((b - x) * t) by ring, Real.cosh_neg]
+  have hcosh₂ : Real.cosh ((-x - -b) * t) = Real.cosh ((b - x) * t) := by
+    congr 1
+    ring
+  calc
+    _ = Real.cosh ((b - x) * t) - Real.cosh ((b + x) * t) := by
+      unfold arithmeticPhaseSiteDensity arithmeticPhasePairCorrection
+      rw [hpos, hneg, arithmeticPhaseLineWeight_reflect, hcosh₁, hcosh₂,
+        show (x - -b) * t = (b + x) * t by ring]
+      ring
+    _ = _ := by
+      rw [sub_mul, add_mul, Real.cosh_sub, Real.cosh_add]
+      ring
+
+/-- A critical site is counted once. Its admitted density exactly cancels
+the branch difference. -/
+theorem arithmeticPhase_critical_add_admitted {b : ℝ} (hb : 0 < b) (t : ℝ) :
+    arithmeticPhaseSiteDensity b 0 t - arithmeticPhaseSiteDensity (-b) 0 t +
+        Real.cosh (b * t) = 0 := by
+  simp [arithmeticPhaseSiteDensity, arithmeticPhaseLineWeight, hb.not_gt, hb.ne',
+    neg_lt_zero.mpr hb]
+
+/-- The corrected residue kernel multiplied by the adapted lag factor. -/
+def arithmeticPhaseNormalizedPairDensity (b x t : ℝ) : ℝ :=
+    t / Real.sinh (b * t) *
+      (arithmeticPhaseSiteDensity b x t + arithmeticPhaseSiteDensity b (-x) t -
+        (arithmeticPhaseSiteDensity (-b) x t + arithmeticPhaseSiteDensity (-b) (-x) t) +
+        arithmeticPhasePairCorrection b x t)
+
+/-- The adapted lag factor cancels the strip-width dependence of the
+corrected reflected-pair kernel. -/
+theorem arithmeticPhase_widthNormalized_reflectedPair {b x : ℝ} (hb : 0 < b) (hx : 0 ≤ x)
+    (t : ℝ) :
+    arithmeticPhaseNormalizedPairDensity b x t = -2 * t * Real.sinh (x * t) := by
+  unfold arithmeticPhaseNormalizedPairDensity
+  rw [arithmeticPhase_reflectedPair_add_admitted hb hx]
+  by_cases ht : t = 0
+  · simp [ht]
+  · have hs : Real.sinh (b * t) ≠ 0 := by
+      simpa only [ne_eq, Real.sinh_eq_zero] using mul_ne_zero hb.ne' ht
+    field_simp [hs]
+private theorem isEmpty_of_arithmeticPhasePairSum_zero {ι : Type*}
+    {b t : ℝ} (hb : 0 < b) (ht : 0 < t) (offset weight : ι → ℝ)
+    (hx : ∀ i, 0 < offset i) (hw : ∀ i, 0 < weight i)
+    (hsum : HasSum (fun i ↦ weight i * (-arithmeticPhaseNormalizedPairDensity b (offset i) t)) 0) :
+    IsEmpty ι := by
+  refine ⟨fun i ↦ ?_⟩
+  have hpos (j : ι) : 0 < weight j * (-arithmeticPhaseNormalizedPairDensity b (offset j) t) := by
+    rw [arithmeticPhase_widthNormalized_reflectedPair hb (hx j).le]
+    apply mul_pos (hw j)
+    calc
+      0 < 2 * t * Real.sinh (offset j * t) :=
+        mul_pos (mul_pos zero_lt_two ht) (Real.sinh_pos_iff.mpr (mul_pos (hx j) ht))
+      _ = _ := by ring
+  have hle := hsum.summable.le_tsum i (fun j _ ↦ (hpos j).le)
+  rw [hsum.tsum_eq] at hle
+  exact (not_lt_of_ge hle) (hpos i)
+
+
+section
+
+open Function MeasureTheory NumberField Set
+open scoped NNReal
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+local notation "m𝔽" => (continuousIdeleClassNorm F : C𝔽 →ₜ* ℝ≥0ˣ)
+local notation "μ𝔽" => ideleClassTamagawaMeasure F
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: Vanishing of a positively weighted sum of the corrected
+phase kernels over the right exterior, including its edge, suffices for
+exterior cancellation. The signed comparison supplying that vanishing
+is a separate hypothesis. -/
+theorem traceFormula_exteriorZeros_of_arithmeticPhasePairSum_zero
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0)
+    {α b t : ℝ} (hα : 0 < α) (hb : 0 < b) (ht : 0 < t)
+    (weight : PontryaginDual C𝔽 → ℂ → ℝ) (hweight : ∀ χ z, 0 < weight χ z)
+    (hphase : ∀ χ : PontryaginDual C𝔽, (∀ r, χ (τ r) = 1) →
+      HasSum (fun z : {z : ℂ //
+        0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ z ∧
+        α ≤ z.re - 1 / 2} ↦
+        weight χ z.val * (-arithmeticPhaseNormalizedPairDensity b (z.val.re - 1 / 2) t)) 0) :
+    let Z := {z : {χ : PontryaginDual C𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.1.val) univ z.2 ∧
+        α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.val.1.val) univ z.val.2 : ℂ) *
+        modulatedFourierMellin m𝔽 univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ μ𝔽 φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ
+  intro χ hχ z hz
+  by_contra! hzα
+  let Z := {w : ℂ // 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ w ∧
+    α ≤ w.re - 1 / 2}
+  let i : Z := ⟨z, hz, hzα⟩
+  have hEmpty : IsEmpty Z :=
+    isEmpty_of_arithmeticPhasePairSum_zero hb ht (fun w : Z ↦ w.val.re - 1 / 2)
+      (fun w ↦ weight χ w.val) (fun w ↦ hα.trans_le w.property.2)
+      (fun w ↦ hweight χ w.val) (hphase χ hχ)
+  exact @IsEmpty.false Z hEmpty i
+
+end
+
+end ArithmeticPhaseEdgeCorrection
 
 section SevenEighthsExterior
 
