@@ -2008,7 +2008,7 @@ local notation "fourierZeta(" c ")" =>
     (dualₛ (twistₛ c z)))
 
 /-- A selected finite pole lies in the closed left half-plane of any unitary chart. -/
-private theorem sLocalOrbitalFourierZeta_chart {T : Finset V} {ω : PontryaginDual J₁}
+theorem sLocalOrbitalFourierZeta_chart {T : Finset V} {ω : PontryaginDual J₁}
     (j : I(T, ω)) : ∃ (χ : PontryaginDual Jₛ) (a : ℂ),
       j.val.1 = chart(χ) a ∧ a.re ≤ 0 := by
   classical
@@ -2030,7 +2030,7 @@ private theorem sLocalOrbitalFourierZeta_chart {T : Finset V} {ω : PontryaginDu
   simp [sLocalRhoPoleOrder, hb] at hm
 
 /-- On the reflected convergence half-plane, the continued zeta function is analytic. -/
-private theorem sLocalOrbitalFourierZeta_analyticOn (χ : PontryaginDual Jₛ) (a : ℂ)
+theorem sLocalOrbitalFourierZeta_analyticOn (χ : PontryaginDual Jₛ) (a : ℂ)
     (f : ℬₛ) : AnalyticOnNhd ℂ
       (fun z ↦ sLocalIdelicZFunction (sAdeleSchwartzFourier f) (chart(χ⁻¹) (1 - (z + a))))
       {z : ℂ | 0 < (1 - (z + a)).re} := by
@@ -2059,7 +2059,7 @@ section
 universe u
 
 /-- Difference quotients of continuous functionals give continuous jets on a barrelled space. -/
-private theorem orbitalFourierJet_exists_continuousLinear
+theorem orbitalFourierJet_exists_continuousLinear
     {E : Type u} [AddCommGroup E] [Module ℂ E] [UniformSpace E] [IsUniformAddGroup E]
     [ContinuousSMul ℂ E] [BarrelledSpace ℂ E] (Φ : E → ℂ → ℂ) {U : Set ℂ}
     (hU : IsOpen U) (hΦ : ∀ f, AnalyticOnNhd ℂ (Φ f) U)
@@ -2128,7 +2128,7 @@ local notation "fourierJet(" j ")" =>
     (sLocalOrbitalFourierJet_continuous_linear j).1⟩ : StrongDual ℂ ℬₛ)
 
 /-- A homogeneous theta-kernel test has zero zeta function throughout its component. -/
-private theorem orbitalFourierJet_kernel_zeta_zero (ω : PontryaginDual J₁) (c : Xₛ)
+theorem orbitalFourierJet_kernel_zeta_zero (ω : PontryaginDual J₁) (c : Xₛ)
     (hc : onComponent(c, ω)) (f : ℬₛ) (hf : f ∈ Kₛ(ω))
     (χ : PontryaginDual Jₛ) (a : ℂ) (ha : chart(χ) a = c) :
     (fun z : ℂ ↦ sLocalIdelicZFunction f (chart(χ) z)) = 0 := by
@@ -2145,7 +2145,7 @@ private theorem orbitalFourierJet_kernel_zeta_zero (ω : PontryaginDual J₁) (c
   exact (sLocalIdelicMellin_apply f d).symm.trans (hv d (hr z))
 
 /-- The functional equation transfers identically zero zeta functions to their reflected Fourier germs. -/
-private theorem orbitalFourierJet_kernel_reflected_zero (χ : PontryaginDual Jₛ) (f : ℬₛ)
+theorem orbitalFourierJet_kernel_reflected_zero (χ : PontryaginDual Jₛ) (f : ℬₛ)
     (hf : (fun z : ℂ ↦ sLocalIdelicZFunction f (chart(χ) z)) = 0) :
     (fun z : ℂ ↦ sLocalIdelicZFunction (sAdeleSchwartzFourier f) (chart(χ⁻¹) (1 - z)))
       =ᶠ[codiscrete ℂ] 0 := by
@@ -2228,7 +2228,7 @@ theorem sLocalOrbitalPrincipalPart_range_le_ker
     (sLocalOrbitalPrincipalPart_range_le_ker_test hₚ(p) ω j)
 
 /-- The Fourier functional equation extends meromorphically in each unitary chart. -/
-private theorem sLocalOrbitalFourierJet_functionalEquation
+theorem sLocalOrbitalFourierJet_functionalEquation
     (χ : PontryaginDual Jₛ) (f : ℬₛ) :
     (fun z ↦ sLocalIdelicZFunction f (chart(χ) z)) =ᶠ[codiscrete ℂ]
       (fun z ↦ sLocalRhoFactor (chart(χ) z) *
