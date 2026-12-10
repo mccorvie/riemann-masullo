@@ -4678,6 +4678,27 @@ private theorem sLocalMellinSchwartzBounds_meyer_degree_one_open_quotient (T : F
   exact ⟨g.val,rfl,(hL k g.val).mp hg⟩
 
 
+/-- In degree one, every continuous character of the S-idele quotient has open
+kernel on the norm-one group. A principal congruence level kills its angular part,
+and this level has open image in the norm-one group. -/
+theorem isOpen_ker_restrict_sIdeleQuotientNormOne_of_finrank_one (T : Finset V)
+    (hF : Module.finrank ℚ F = 1) (χ : PontryaginDual (SIdeleQuotient F T)) :
+    IsOpen (((χ.toMonoidHom.comp (sIdeleQuotientNorm F T).ker.subtype).ker) :
+      Set (sIdeleQuotientNorm F T).ker) := by
+  obtain ⟨τ, hτ⟩ := sIdeleQuotientNorm_exists_section F T
+  obtain ⟨η, _, _, _, hη⟩ :=
+    sLocalMellinSchwartzBounds_meyer_angular_normalization T τ hτ χ
+  let H := Subgroup.closure ({η} : Set (PontryaginDual.map τ).ker)
+  have hfg : H.FG := H.fg_iff.mpr ⟨_, rfl, Set.finite_singleton η⟩
+  obtain ⟨n, hn⟩ := sLocalMellinSchwartzBounds_meyer_common_angular_conductor T τ H hfg
+  obtain ⟨D, ho, hd⟩ := sLocalMellinSchwartzBounds_meyer_degree_one_open_quotient T hF n
+  apply Subgroup.isOpen_of_mem_nhds
+  filter_upwards [ho.mem_nhds D.one_mem] with d hdD
+  obtain ⟨g, hg, ha, hf⟩ := hd d hdD
+  change χ d.val = 1
+  rw [hη d.val d.property, ← hg]
+  exact hn g ha hf η (Subgroup.subset_closure (Set.mem_singleton η))
+
 /-- The angular characters trivial on an open subgroup of the compact norm-one
 group form a finite subgroup. Restriction embeds them in the character group of
 the finite quotient, since an angular character is already trivial on the section. -/

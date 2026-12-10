@@ -1249,6 +1249,12 @@ private theorem bruhatCompactSupport_mem_schwartz {f : G → ℂ} (hf : f ∈ br
   split_ifs with hx
   · exact he ⟨x, hx⟩
   · exact (image_eq_zero_of_notMem_tsupport fun ht ↦ hx (hH (Or.inl ht))).symm
+
+/-- The underlying function of a compact Bruhat test is Schwartz–Bruhat. -/
+theorem BruhatCompactSupport.mem_schwartz (f : BruhatCompactSupport G) :
+    f.val ∈ schwartzBruhatSubmodule G :=
+  bruhatCompactSupport_mem_schwartz f.property
+
 end FixedQuotient
 
 section StrictTestTopology
