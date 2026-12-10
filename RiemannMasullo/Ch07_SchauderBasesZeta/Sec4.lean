@@ -1084,9 +1084,14 @@ private theorem spectralNuclearity_trace_coset_profile (χ : PontryaginDual C�
         filter_upwards with h
         exact hP f₀ (σ₀(x) * h.val)
 
-/-- Disintegrate idèle-class Tamagawa measure over the norm-one classes and the real logarithmic
-norm. -/
-private theorem spectralNuclearity_trace_integral_log_norm (σ : ℝ≥0ˣ → C𝔽) (hσ : Continuous σ)
+/-- Paper: Lemma A.2.2.4, p. 547, and Definition A.3.2.2, p. 560. The idèle-class Tamagawa
+integral of a continuous integrable function disintegrates over the logarithmic norm and the
+norm-one classes: for a continuous section `σ` of the idèle-class norm,
+`∫ f = ∫_ℝ ∫_{C¹} f(σ(e^y) h) dh dy`.
+Reconstruction: Weil's formula for the norm-one subgroup with Haar measure on the quotient
+(`weilQuotientIntegral_L1`); `σ` identifies the quotient with `ℝ≥0ˣ`, and the exponential
+identifies its Haar measure with Lebesgue measure on `ℝ`. -/
+theorem integral_ideleClass_eq_integral_log_norm (σ : ℝ≥0ˣ → C𝔽) (hσ : Continuous σ)
     (hσnorm : RightInverse σ (ideleClassNorm F)) (f : C𝔽 → ℂ)
     (hfc : Continuous f) (hf : Integrable f (ideleClassTamagawaMeasure F)) :
     (∫ g, f g ∂ideleClassTamagawaMeasure F) = ∫ y : ℝ,
@@ -1133,9 +1138,13 @@ private theorem spectralNuclearity_trace_integral_log_norm (σ : ℝ≥0ˣ → C
   exact (hfc.comp (continuous_const.mul continuous_subtype_val)).integrable_of_hasCompactSupport
     (HasCompactSupport.of_compactSpace _)
 
-/-- The test Mellin transform is the ordinary Mellin transform of a compactly supported smooth
-logarithmic profile. -/
-private theorem spectralNuclearity_trace_mellin_profile (χ : PontryaginDual C𝔽) (φ : 𝒟) :
+/-- Paper: Equation (7.4.1.1), p. 366. The test Mellin transform of a compactly supported Bruhat
+test is the ordinary Mellin transform of a compactly supported smooth logarithmic profile `b`:
+`M_φ(s) = ∫₀^∞ b(log t) t^{s-1} dt`.
+Reconstruction: disintegrate along the canonical section and the norm-one classes
+(`integral_ideleClass_eq_integral_log_norm`); `b x` is the integral of `χ φ` over the norm-one
+coset at logarithmic norm `x`. -/
+theorem nuclearityTestMellin_eq_mellin_profile (χ : PontryaginDual C𝔽) (φ : 𝒟) :
     ∃ b : 𝓢(ℝ, ℂ), HasCompactSupport (b : ℝ → ℂ) ∧ ∀ s : ℂ,
       nuclearityTestMellin χ φ s = mellin (fun t : ℝ ↦ b (Real.log t)) s := by
   obtain ⟨b, hb⟩ := spectralNuclearity_trace_coset_profile χ φ
@@ -1162,7 +1171,7 @@ private theorem spectralNuclearity_trace_mellin_profile (χ : PontryaginDual C�
   have hσ : Continuous σ := QuotientGroup.continuous_mk.comp (canonicalIdeleNormSection_continuous F)
   have hφ : Continuous φ.val :=
     schwartzBruhat_continuous (⟨φ.val, bruhatCompactSupport_mem_schwartz φ.property⟩ : SchwartzBruhat C𝔽)
-  refine (spectralNuclearity_trace_integral_log_norm σ hσ (canonicalIdeleNormSection_rightInverse F)
+  refine (integral_ideleClass_eq_integral_log_norm σ hσ (canonicalIdeleNormSection_rightInverse F)
     (fun g ↦ φ.val g * ideleClassNormTwist χ s g) (hφ.mul (ideleClassNormTwist χ s).continuous)
     ((nuclearityTestMellin_integrable χ φ).1 s)).trans ?_
   rw [mellin, ← integral_comp_exp]
@@ -1186,7 +1195,7 @@ private theorem spectralNuclearity_trace_vertical_decay (χ : PontryaginDual C�
     (hab : a < b) (k : ℕ) (hk : 1 ≤ k) :
     ∃ C > (0 : ℝ), ∀ᶠ y : ℝ in comap abs atTop, ∀ σ ∈ Icc a b,
       ‖nuclearityTestMellin χ φ ((σ : ℂ) + y * Complex.I)‖ ≤ C / |y| ^ k := by
-  obtain ⟨f, hs, hf⟩ := spectralNuclearity_trace_mellin_profile χ φ
+  obtain ⟨f, hs, hf⟩ := nuclearityTestMellin_eq_mellin_profile χ φ
   have hwt (r : ℝ) (_ : r ∈ Icc a b) : ∃ g : 𝓢(ℝ, ℂ), ∀ x : ℝ, g x = (Real.exp (r * x) : ℂ) * f x := by
     let v := fun x : ℝ ↦ (Real.exp (r * x) : ℂ) * f x
     have hv : ContDiff (ℝ) (∞) v :=
@@ -4997,6 +5006,41 @@ private theorem finiteNuclearity_trace_orders (p : HeightOneSpectrum (𝓞 ℚ))
     · simp [h]
     · simp [disjoint z (pos_iff_ne_zero.mpr h)]
 
+/-- Paper: Equation (7.4.0.2), p. 366, and Theorem 7.4.2.1, p. 367. The theta class of a polar
+test lies in the finite denominator of the packet over `p` exactly when the derivatives of its
+global Z-function vanish at every zero of the reciprocal Euler product of the packet, to its
+order.
+Reconstruction: smooth division by the Euler factors in the Schwartz–Bergman space; the zeros of
+the Euler product avoid those of the regularized completed L-function, and the jets of the
+latter vanish on every polar class. -/
+theorem mem_finiteNuclearityDenominator_iff_iteratedDeriv (p : HeightOneSpectrum (𝓞 ℚ))
+    (f : P) :
+    (Π(χ)).mkQ f ∈ finiteNuclearityDenominator χ p ↔
+      ∀ (z : ℂ) (k : ℕ),
+        (k : ℕ∞) < analyticOrderAt (reciprocalPartialHeckeEulerProduct χ (Sₚ(p))) z →
+          iteratedDeriv k (fun w ↦ globalIdelicZFunction f.val (ideleClassNormTwist χ w)) z = 0 := by
+  let τ : ℝ≥0ˣ →ₜ* IdeleGroup (𝓞 F) F :=
+    ⟨canonicalIdeleNormSection F, canonicalIdeleNormSection_continuous F⟩
+  have hτ : RightInverse τ (ideleNorm F) := canonicalIdeleNormSection_rightInverse F
+  let G := regularizedCompletedHeckeL χ τ hτ (continuedCompletedHeckeL χ)
+    (continuedCompletedHeckeL_spec χ).1 (continuedCompletedHeckeL_spec χ).2
+  obtain ⟨-, -, hmax⟩ := finiteNuclearity_trace_orders χ τ hτ p
+  have hZ : ((Z(χ, τ, hτ)) ((Π(χ)).mkQ f)).val =
+      fun w ↦ globalIdelicZFunction f.val (ideleClassNormTwist χ w) :=
+    funext fun s ↦ ((exists_globalPolarThetaMellin χ τ hτ).choose_spec f s).2
+  rw [finiteNuclearity_mellin_mem χ τ hτ p, finiteNuclearity_trace_divisible, hZ]
+  constructor
+  · intro h z k hk
+    exact h z k (hk.trans_le ((le_max_right _ _).trans_eq (hmax z).symm))
+  · intro h z k hk
+    rw [hmax, lt_max_iff] at hk
+    rcases hk with hk | hk
+    · -- The jets of the regularized completed L-function vanish on every polar class.
+      rw [← hZ]
+      exact ((specDenom_range_mem χ τ hτ _).trans ((specDenom_mem_div G _).symm.trans
+        (finiteNuclearity_trace_divisible G _))).mp ⟨_, rfl⟩ z k hk
+    · exact h z k hk
+
 open Classical in
 /-- The Mellin jets up to the full local Euler order separate the polar quotient.
 The comparison vectors of §7.1 lift to polar classes because all their completed
@@ -5033,20 +5077,19 @@ private theorem finiteNuclearity_trace_jets (p : HeightOneSpectrum (𝓞 ℚ)) :
     apply lt_of_lt_of_eq ?_ (hfinite j.1.val)
     exact_mod_cast j.2.isLt
   have den (x : Θ₀(χ)) : x ∈ D ↔ ∀ j, jet j x = 0 := by
-    rw [finiteNuclearity_mellin_mem χ τ hτ p, finiteNuclearity_trace_divisible]
-    constructor
-    · intro h j
-      rw [eval]
-      exact h _ _ ((jk j).trans_le ((le_max_right _ _).trans_eq (hmax _).symm))
-    · intro h z k hk
-      rw [hmax, lt_max_iff] at hk
-      rcases hk with hk | hk
-      · exact (range_iff _).mp ⟨x, rfl⟩ z k hk
-      · let z' : Zeros := ⟨z, zero_le.trans_lt hk⟩
-        have hk' : k < (analyticOrderAt R z).toNat := by
-          rw [← hfinite] at hk
-          exact_mod_cast hk
-        exact (eval ⟨z', k, hk'⟩ x).symm.trans (h ⟨z', k, hk'⟩)
+    obtain ⟨f, rfl⟩ := Submodule.Quotient.mk_surjective (Π(χ)) x
+    have hZ : ((Z(χ, τ, hτ)) mkΘ(χ, f)).val =
+        fun w ↦ globalIdelicZFunction f.val (ideleClassNormTwist χ w) :=
+      funext fun s ↦ ((exists_globalPolarThetaMellin χ τ hτ).choose_spec f s).2
+    refine (mem_finiteNuclearityDenominator_iff_iteratedDeriv χ p f).trans
+      ⟨fun h j ↦ ?_, fun h z k hk ↦ ?_⟩
+    · rw [eval, hZ]
+      exact h _ _ (jk j)
+    · let z' : Zeros := ⟨z, zero_le.trans_lt hk⟩
+      have hk' : k < (analyticOrderAt R z).toNat := by
+        rw [← hfinite] at hk
+        exact_mod_cast hk
+      exact hZ ▸ (eval ⟨z', k, hk'⟩ _).symm.trans (h ⟨z', k, hk'⟩)
   let d (j : J) := D.liftQL (jet j) (fun x hx ↦ (den x).mp hx j)
   let I := {i : ℂ × ℕ // (i.2 : ℕ∞) < ord H i.1}
   let i (j : J) : I := ⟨(j.1.val, j.2.val), (jk j).trans_le
