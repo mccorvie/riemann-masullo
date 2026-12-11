@@ -1,5 +1,6 @@
 module
 
+import Mathlib.Algebra.Order.Floor.Semifield
 import Mathlib.Algebra.Star.Unitary
 import Mathlib.Analysis.Analytic.ChangeOrigin
 import Mathlib.Analysis.Analytic.Constructions
@@ -42688,6 +42689,226 @@ theorem riemannHypothesis_of_triangularLiouville_sparse_divisor_sum
 end RiemannMasullo.Isolated
 
 end RationalLiouvilleSparseRiemannHypothesis
+
+
+section RationalLiouvilleCoprimeEnergy
+
+open ArithmeticFunction Finset Nat
+
+namespace RiemannMasullo.Isolated
+
+private theorem pair_sum_eq_gcd_sum (N : ℕ) (w : ℕ × ℕ → ℝ) :
+    (∑ p ∈ Finset.Ioc 0 N ×ˢ Finset.Ioc 0 N, w p) =
+      ∑ d ∈ Finset.Ioc 0 N, ∑ p ∈ (Finset.Ioc 0 (N / d) ×ˢ Finset.Ioc 0 (N / d)).filter
+        (fun p ↦ p.1.Coprime p.2), w (d * p.1, d * p.2) := by
+  classical
+  rw [Finset.sum_sigma']
+  symm
+  refine Finset.sum_bij (fun p _ ↦ (p.1 * p.2.1, p.1 * p.2.2)) ?_ ?_ ?_ ?_
+  · intro p hp
+    obtain ⟨hd, hab⟩ := Finset.mem_sigma.mp hp
+    obtain ⟨ha, hb⟩ := Finset.mem_product.mp (Finset.mem_filter.mp hab).1
+    obtain ⟨hdpos, _⟩ := Finset.mem_Ioc.mp hd
+    obtain ⟨hapos, hale⟩ := Finset.mem_Ioc.mp ha
+    obtain ⟨hbpos, hble⟩ := Finset.mem_Ioc.mp hb
+    exact Finset.mem_product.mpr ⟨
+      Finset.mem_Ioc.mpr ⟨Nat.mul_pos hdpos hapos,
+        by simpa only [Nat.mul_comm p.1] using (Nat.le_div_iff_mul_le hdpos).mp hale⟩,
+      Finset.mem_Ioc.mpr ⟨Nat.mul_pos hdpos hbpos,
+        by simpa only [Nat.mul_comm p.1] using (Nat.le_div_iff_mul_le hdpos).mp hble⟩⟩
+  · intro p hp q hq he
+    obtain ⟨hp1, hp2⟩ := Finset.mem_sigma.mp hp
+    obtain ⟨hq1, hq2⟩ := Finset.mem_sigma.mp hq
+    have hpG : (p.1 * p.2.1).gcd (p.1 * p.2.2) = p.1 := by
+      rw [Nat.gcd_mul_left, (Finset.mem_filter.mp hp2).2.gcd_eq_one, mul_one]
+    have hqG : (q.1 * q.2.1).gcd (q.1 * q.2.2) = q.1 := by
+      rw [Nat.gcd_mul_left, (Finset.mem_filter.mp hq2).2.gcd_eq_one, mul_one]
+    have hpq : p.1 = q.1 := hpG.symm.trans
+      ((congrArg (fun a : ℕ × ℕ ↦ a.1.gcd a.2) he).trans hqG)
+    have hd : 0 < p.1 := (Finset.mem_Ioc.mp hp1).1
+    have ha : p.2.1 = q.2.1 := Nat.eq_of_mul_eq_mul_left hd <| by
+      simpa only [← hpq] using congrArg Prod.fst he
+    have hb : p.2.2 = q.2.2 := Nat.eq_of_mul_eq_mul_left hd <| by
+      simpa only [← hpq] using congrArg Prod.snd he
+    cases p
+    cases q
+    cases hpq
+    congr
+    exact Prod.ext ha hb
+  · rintro ⟨m, n⟩ hmn
+    obtain ⟨hm, hn⟩ := Finset.mem_product.mp hmn
+    obtain ⟨hmpos, hmN⟩ := Finset.mem_Ioc.mp hm
+    obtain ⟨hnpos, hnN⟩ := Finset.mem_Ioc.mp hn
+    let d := m.gcd n
+    have hd : 0 < d := Nat.gcd_pos_of_pos_left n hmpos
+    have hdm : d ∣ m := Nat.gcd_dvd_left m n
+    have hdn : d ∣ n := Nat.gcd_dvd_right m n
+    have hdN : d ≤ N := (Nat.le_of_dvd hmpos hdm).trans hmN
+    refine ⟨⟨d, (m / d, n / d)⟩, Finset.mem_sigma.mpr ⟨Finset.mem_Ioc.mpr ⟨hd, hdN⟩,
+      Finset.mem_filter.mpr ⟨Finset.mem_product.mpr ⟨
+        Finset.mem_Ioc.mpr ⟨Nat.div_pos (Nat.le_of_dvd hmpos hdm) hd, Nat.div_le_div_right hmN⟩,
+        Finset.mem_Ioc.mpr ⟨Nat.div_pos (Nat.le_of_dvd hnpos hdn) hd, Nat.div_le_div_right hnN⟩⟩,
+        Nat.coprime_div_gcd_div_gcd hd⟩⟩, ?_⟩
+    exact Prod.ext (Nat.mul_div_cancel' hdm) (Nat.mul_div_cancel' hdn)
+  · intro p hp
+    rfl
+
+private def liouvillePairIntegral (b : ℝ → ℝ) (U : ℝ) (p : ℕ × ℕ) : ℝ :=
+  ((liouville (p.1 * p.2) : ℝ) / Real.sqrt (↑(p.1 * p.2) : ℝ)) *
+    ∫ t in (0 : ℝ)..U, b (t - Real.log p.1) * b (t - Real.log p.2)
+
+/-- The signed cumulative Liouville energy restricted to coprime source indices. -/
+@[no_expose] def rationalLiouvilleCoprimeEnergy (b : ℝ → ℝ) (U : ℝ) : ℝ :=
+  ∑ p ∈ (Finset.Ioc 0 ⌊Real.exp U⌋₊ ×ˢ Finset.Ioc 0 ⌊Real.exp U⌋₊).filter
+    (fun p ↦ p.1.Coprime p.2), liouvillePairIntegral b U p
+
+private theorem liouvillePairIntegral_mul (b : ℝ → ℝ) (hb : Continuous b)
+    (hb₀ : ∀ t ≤ 0, b t = 0) (U : ℝ) {d : ℕ} (hd : 0 < d)
+    (p : ℕ × ℕ) (hpa : 0 < p.1) (hpb : 0 < p.2) :
+    liouvillePairIntegral b U (d * p.1, d * p.2) =
+      (1 / (d : ℝ)) * liouvillePairIntegral b (U - Real.log d) p := by
+  have hdR : 0 < (d : ℝ) := by exact_mod_cast hd
+  have hpaR : 0 < (p.1 : ℝ) := by exact_mod_cast hpa
+  have hpbR : 0 < (p.2 : ℝ) := by exact_mod_cast hpb
+  have hprod : d * p.1 * (d * p.2) = d * d * (p.1 * p.2) := by ring
+  have hdUnit : liouville d * liouville d = 1 := by
+    rw [liouville_apply hd.ne', ← pow_add, ← two_mul, pow_mul]
+    norm_num
+  have hcoeff : liouville (d * p.1 * (d * p.2)) = liouville (p.1 * p.2) := by
+    rw [hprod, liouville_apply_mul, liouville_apply_mul d d, hdUnit, one_mul]
+  have hsqrt : Real.sqrt ((d * p.1 * (d * p.2) : ℕ) : ℝ) =
+      (d : ℝ) * Real.sqrt ((p.1 * p.2 : ℕ) : ℝ) := by
+    rw [hprod, Nat.cast_mul, Nat.cast_mul d d, Real.sqrt_mul (mul_nonneg hdR.le hdR.le),
+      Real.sqrt_mul_self hdR.le]
+  let f (t : ℝ) := b (t - Real.log p.1) * b (t - Real.log p.2)
+  have hcont : Continuous f := (hb.comp (continuous_id.sub continuous_const)).mul
+    (hb.comp (continuous_id.sub continuous_const))
+  have hf₀ (t : ℝ) (ht : t ≤ 0) : f t = 0 := by
+    dsimp [f]
+    rw [hb₀ _ (sub_nonpos.mpr (ht.trans (Real.log_natCast_nonneg p.1))), zero_mul]
+  have hz : (∫ t in -Real.log d..(0 : ℝ), f t) = 0 := by
+    have hlog : 0 ≤ Real.log (d : ℝ) := Real.log_natCast_nonneg d
+    have hinterval : -Real.log (d : ℝ) ≤ 0 := neg_nonpos.mpr hlog
+    calc
+      _ = ∫ t in -Real.log d..(0 : ℝ), (0 : ℝ) := by
+        apply intervalIntegral.integral_congr
+        intro t ht
+        rw [Set.uIcc_of_le hinterval] at ht
+        exact hf₀ t ht.2
+      _ = 0 := intervalIntegral.integral_zero
+  have hInt : (∫ t in (0 : ℝ)..U, b (t - Real.log ↑(d * p.1)) *
+      b (t - Real.log ↑(d * p.2))) = ∫ t in (0 : ℝ)..(U - Real.log d), f t := by
+    simp_rw [Nat.cast_mul, Real.log_mul hdR.ne' hpaR.ne', Real.log_mul hdR.ne' hpbR.ne', ← sub_sub]
+    change (∫ t in (0 : ℝ)..U, f (t - Real.log d)) = _
+    rw [intervalIntegral.integral_comp_sub_right, zero_sub]
+    have hadd : (∫ t in -Real.log d..(0 : ℝ), f t) +
+        (∫ t in (0 : ℝ)..(U - Real.log d), f t) =
+        ∫ t in -Real.log d..(U - Real.log d), f t :=
+      intervalIntegral.integral_add_adjacent_intervals
+        (hcont.intervalIntegrable (-Real.log d) 0)
+        (hcont.intervalIntegrable 0 (U - Real.log d))
+    simpa only [hz, zero_add] using hadd.symm
+  simp only [liouvillePairIntegral, hcoeff, hsqrt, hInt, div_eq_mul_inv, mul_inv]
+  ring
+
+/-- The unrestricted rational Liouville energy is a nonnegative weighted sum of
+log translates of its signed coprime energy. -/
+theorem rationalLiouvilleProbe_cumulative_energy_eq_coprime_sum
+    (b : ℝ → ℝ) (hb : Continuous b) (hb₀ : ∀ t ≤ 0, b t = 0)
+    {U : ℝ} (hU : 0 ≤ U) :
+    (∫ t in (0 : ℝ)..U,
+      ‖rationalDelayedSeries (fun n ↦ (liouville n : ℂ)) (fun u ↦ (b u : ℂ)) t‖ ^ 2) =
+      ∑ d ∈ Finset.Ioc 0 ⌊Real.exp U⌋₊, (1 / (d : ℝ)) *
+        rationalLiouvilleCoprimeEnergy b (U - Real.log d) := by
+  let N := ⌊Real.exp U⌋₊
+  have hUnpack : (∫ t in (0 : ℝ)..U,
+        ‖rationalDelayedSeries (fun n ↦ (liouville n : ℂ)) (fun u ↦ (b u : ℂ)) t‖ ^ 2) =
+      ∑ p ∈ Finset.Ioc 0 N ×ˢ Finset.Ioc 0 N, liouvillePairIntegral b U p := by
+    rw [rationalLiouvilleProbe_cumulative_energy_eq_divisor_sum b hb
+      (fun t ht ↦ hb₀ t ht.le) hU]
+    simp_rw [liouvillePairIntegral, liouville_apply_mul, Int.cast_mul, div_eq_mul_inv, mul_assoc]
+    have h := liouville_pair_sum_eq_divisor_sum N (fun p ↦
+      (Real.sqrt (↑(p.1 * p.2) : ℝ))⁻¹ *
+        ∫ t in (0 : ℝ)..U, b (t - Real.log p.1) * b (t - Real.log p.2))
+    simp only [mul_assoc] at h
+    rw [h]
+    refine Finset.sum_congr rfl fun k _ ↦ ?_
+    simp only [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun p hp ↦ ?_
+    rw [(Nat.mem_divisorsAntidiagonal.mp (Finset.mem_filter.mp hp).1).1]
+  rw [hUnpack, pair_sum_eq_gcd_sum]
+  apply Finset.sum_congr rfl
+  intro d hd
+  have hdpos := (Finset.mem_Ioc.mp hd).1
+  have hexp : ⌊Real.exp (U - Real.log (d : ℝ))⌋₊ = N / d := by
+    rw [Real.exp_sub, Real.exp_log (by exact_mod_cast hdpos), Nat.floor_div_natCast]
+  rw [rationalLiouvilleCoprimeEnergy, hexp, Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro p hp
+  obtain ⟨ha, hb'⟩ := Finset.mem_product.mp (Finset.mem_filter.mp hp).1
+  exact liouvillePairIntegral_mul b hb hb₀ U hdpos p (Finset.mem_Ioc.mp ha).1
+    (Finset.mem_Ioc.mp hb').1
+
+/-- Masullo (12.5.1.4), p. 520. For the rational principal type, a one-sided
+subexponential upper bound on the coprime pairs of the fixed triangular probe
+suffices for the Riemann hypothesis. The bound on the signed pairs is the
+remaining arithmetic input. -/
+theorem riemannHypothesis_of_triangularLiouville_coprime_energy
+    (h : ∀ ε > (0 : ℝ), ∃ C ≥ 0, ∀ U ≥ 0,
+      rationalLiouvilleCoprimeEnergy (fun u ↦ (firstCellTriangularProbe (1 / 16) u).re) U ≤
+        C * Real.exp (ε * U)) : RiemannHypothesis := by
+  let b (u : ℝ) := (firstCellTriangularProbe (1 / 16) u).re
+  have hb : Continuous b := Complex.continuous_re.comp (firstCellTriangularProbe_continuous _)
+  have hb₀ (u : ℝ) (hu : u ≤ 0) : b u = 0 := by
+    rw [show b u = (firstCellTriangularProbe (1 / 16) u).re from rfl,
+      firstCellTriangularProbe_eq_zero_of_nonpos (by norm_num) hu, Complex.zero_re]
+  apply riemannHypothesis_of_triangularLiouville_sparse_divisor_sum
+  intro ε hε
+  obtain ⟨C, hC, hbound⟩ := h ε hε
+  let w (n : ℕ) : ℝ := (n : ℝ) ^ (-(1 + ε))
+  have hws : Summable w := Real.summable_nat_rpow.mpr (by linarith)
+  have hw₀ (n : ℕ) : 0 ≤ w n := Real.rpow_nonneg (Nat.cast_nonneg _) _
+  refine ⟨C * ∑' n, w n, mul_nonneg hC (tsum_nonneg hw₀), ?_⟩
+  apply Filter.Eventually.frequently
+  filter_upwards [Filter.eventually_ge_atTop (0 : ℝ)] with U hU
+  change (∑ k ∈ Finset.Ioc 0 (⌊Real.exp U⌋₊ * ⌊Real.exp U⌋₊),
+        ((liouville k : ℝ) / Real.sqrt k) *
+          ∑ d ∈ k.divisorsAntidiagonal with d.1 ≤ ⌊Real.exp U⌋₊ ∧ d.2 ≤ ⌊Real.exp U⌋₊,
+            ∫ t in (0 : ℝ)..U, b (t - Real.log d.1) * b (t - Real.log d.2)) ≤ _
+  rw [← rationalLiouvilleProbe_cumulative_energy_eq_divisor_sum b hb
+    (fun t ht ↦ hb₀ t ht.le) hU,
+    rationalLiouvilleProbe_cumulative_energy_eq_coprime_sum b hb hb₀ hU]
+  calc
+    _ ≤ ∑ d ∈ Finset.Ioc 0 ⌊Real.exp U⌋₊, (1 / (d : ℝ)) *
+        (C * Real.exp (ε * (U - Real.log d))) := by
+      apply Finset.sum_le_sum
+      intro d hd
+      have hdpos : 0 < (d : ℝ) := by exact_mod_cast (Finset.mem_Ioc.mp hd).1
+      have hdle : (d : ℝ) ≤ Real.exp U :=
+        (Nat.cast_le.mpr (Finset.mem_Ioc.mp hd).2).trans (Nat.floor_le (Real.exp_nonneg _))
+      have hdu : 0 ≤ U - Real.log d :=
+        sub_nonneg.mpr ((Real.log_le_iff_le_exp hdpos).mpr hdle)
+      exact mul_le_mul_of_nonneg_left (hbound _ hdu) (by positivity)
+    _ = (C * Real.exp (ε * U)) * ∑ d ∈ Finset.Ioc 0 ⌊Real.exp U⌋₊, w d := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro d hd
+      have hdpos : 0 < (d : ℝ) := by exact_mod_cast (Finset.mem_Ioc.mp hd).1
+      change 1 / (d : ℝ) * (C * Real.exp (ε * (U - Real.log (d : ℝ)))) =
+        C * Real.exp (ε * U) * (d : ℝ) ^ (-(1 + ε))
+      rw [Real.rpow_def_of_pos hdpos,
+        show Real.log (d : ℝ) * (-(1 + ε)) = -Real.log (d : ℝ) + (-ε * Real.log (d : ℝ)) by ring,
+        Real.exp_add, Real.exp_neg, Real.exp_log hdpos,
+        show ε * (U - Real.log (d : ℝ)) = ε * U + (-ε * Real.log (d : ℝ)) by ring,
+        Real.exp_add]
+      ring
+    _ ≤ (C * Real.exp (ε * U)) * ∑' n, w n := by
+      exact mul_le_mul_of_nonneg_left (hws.sum_le_tsum _ (fun n _ ↦ hw₀ n)) (by positivity)
+    _ = _ := by ring
+
+end RiemannMasullo.Isolated
+
+end RationalLiouvilleCoprimeEnergy
 
 
 section ExteriorZerosArithmeticUpper
