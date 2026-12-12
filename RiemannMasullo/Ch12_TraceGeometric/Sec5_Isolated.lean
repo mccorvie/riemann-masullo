@@ -26580,6 +26580,33 @@ theorem sourceFrontDefect_eq_metric_penalties {E H : Type*}
   rw [hpair]
   linarith
 
+/-- In the separated-source Woodbury comparison, the loss on the original
+source is dominated by the square of its coupling to the escaped inputs.
+The square on the escaped space uses the receiver contraction defect. -/
+theorem separatedSource_oldLoss_bound {A : Type*} [Ring A] [StarRing A]
+    [PartialOrder A] [StarOrderedRing A]
+    (G R K H : A) (hR : star R = R) (hInv : R * (1 + G * star G) = 1)
+    (hH : 0 ≤ H) (hHone : H ≤ 1) :
+    let V := star G * R * K
+    0 ≤ V * H * star V ∧ V * H * star V ≤ V * star V ∧
+      star V * V = star K * (R - R * R) * K := by
+  intro V
+  have hRdefect : R * (G * star G) = 1 - R := by
+    apply eq_sub_of_add_eq
+    calc
+      R * (G * star G) + R = R * (1 + G * star G) := by noncomm_ring
+      _ = 1 := hInv
+  refine ⟨star_right_conjugate_nonneg hH V, ?_, ?_⟩
+  · simpa only [mul_one] using star_right_conjugate_le_conjugate hHone V
+  · have hstar : star V = star K * R * G := by
+      simp only [V, star_mul, hR, star_star, mul_assoc]
+    calc
+      star V * V = star K * ((R * (G * star G)) * R) * K := by
+        rw [hstar]
+        dsimp only [V]
+        noncomm_ring
+      _ = star K * (R - R * R) * K := by rw [hRdefect, sub_mul, one_mul]
+
 end RelativeEdgeResolvent
 
 section SupportedSlabScattering
