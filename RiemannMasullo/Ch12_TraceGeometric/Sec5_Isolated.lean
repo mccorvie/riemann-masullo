@@ -5270,6 +5270,214 @@ theorem integral_mul_smoothenedProjectiveGeometricKernel_diagonal
 
 end GlobalStripTransport
 
+section ReflectedOrderZeroLag
+
+open scoped Interval
+
+private theorem orderZeroRankOne_intervalIntegral_exp {c : ℝ} (hc : c ≠ 0) (a b : ℝ) :
+    (∫ x in a..b, Real.exp (c * x)) = (Real.exp (c * b) - Real.exp (c * a)) / c := by
+  rw [intervalIntegral.integral_comp_mul_left (f := Real.exp) hc, integral_exp]
+  simp [smul_eq_mul, div_eq_mul_inv, mul_comm]
+
+private theorem orderZeroRankOne_density_left (b β : ℝ) {u : ℝ} (hu : u ≤ 0) :
+    Real.exp (-2 * b * |u| + 2 * β * u) = Real.exp ((2 * (b + β)) * u) := by
+  rw [abs_of_nonpos hu]
+  congr 1
+  ring
+
+private theorem orderZeroRankOne_density_right (b β : ℝ) {u : ℝ} (hu : 0 ≤ u) :
+    Real.exp (-2 * b * |u| + 2 * β * u) = Real.exp ((-2 * (b - β)) * u) := by
+  rw [abs_of_nonneg hu]
+  congr 1
+  ring
+
+/-- The mass of the flattened simple-jet density in a translated bounded gate. -/
+theorem integral_orderZeroRankOne_shiftedInterval
+    (b β A r : ℝ) (hleft : 0 < b + β) (hright : 0 < b - β) (hr : |r| ≤ A) :
+    (∫ u in (-A - r)..(A - r), Real.exp (-2 * b * |u| + 2 * β * u)) =
+    (1 - Real.exp (-2 * (b + β) * (A + r))) / (2 * (b + β)) +
+      (1 - Real.exp (-2 * (b - β) * (A - r))) / (2 * (b - β)) := by
+  have hr' := abs_le.mp hr
+  have hneg : -A - r ≤ 0 := by linarith [hr'.1]
+  have hpos : 0 ≤ A - r := by linarith [hr'.2]
+  have hc : Continuous (fun u : ℝ => Real.exp (-2 * b * |u| + 2 * β * u)) := by
+    fun_prop
+  rw [← intervalIntegral.integral_add_adjacent_intervals
+    (hc.intervalIntegrable (-A - r) 0) (hc.intervalIntegrable 0 (A - r))]
+  congr 1
+  · calc
+      _ = ∫ u in (-A - r)..0, Real.exp ((2 * (b + β)) * u) := by
+        apply intervalIntegral.integral_congr_Ioo_of_le hneg
+        intro u hu
+        exact orderZeroRankOne_density_left b β hu.2.le
+      _ = _ := by
+        rw [orderZeroRankOne_intervalIntegral_exp (by positivity)]
+        rw [show (2 * (b + β)) * (-A - r) = -2 * (b + β) * (A + r) by ring]
+        simp
+  · calc
+      _ = ∫ u in (0 : ℝ)..(A - r), Real.exp ((-2 * (b - β)) * u) := by
+        apply intervalIntegral.integral_congr_Ioo_of_le hpos
+        intro u hu
+        exact orderZeroRankOne_density_right b β hu.1.le
+      _ = _ := by
+        have hd : -2 * (b - β) ≠ 0 := by linarith
+        rw [orderZeroRankOne_intervalIntegral_exp hd]
+        simp only [mul_zero, Real.exp_zero]
+        rw [show -2 * (b - β) = -(2 * (b - β)) by ring]
+        rw [div_neg, ← neg_div, neg_sub]
+
+/-- The full mass of the flattened simple-jet density. -/
+theorem integral_orderZeroRankOne_full
+    (b β : ℝ) (hleft : 0 < b + β) (hright : 0 < b - β) :
+    (∫ u : ℝ, Real.exp (-2 * b * |u| + 2 * β * u)) =
+    1 / (2 * (b + β)) + 1 / (2 * (b - β)) := by
+  let f (u : ℝ) := Real.exp (-2 * b * |u| + 2 * β * u)
+  change (∫ u, f u) = _
+  have hp : 0 < 2 * (b + β) := by positivity
+  have hn : -2 * (b - β) < 0 := by linarith
+  have hl : (Iic (0 : ℝ)).EqOn f (fun u => Real.exp ((2 * (b + β)) * u)) :=
+    fun _ hu => orderZeroRankOne_density_left b β hu
+  have hr : (Ioi (0 : ℝ)).EqOn f (fun u => Real.exp ((-2 * (b - β)) * u)) :=
+    fun _ hu => orderZeroRankOne_density_right b β (le_of_lt hu)
+  have hIic := (integrableOn_exp_mul_Iic hp 0).congr_fun hl.symm measurableSet_Iic
+  have hIoi := (integrableOn_exp_mul_Ioi hn 0).congr_fun hr.symm measurableSet_Ioi
+  have hf : Integrable f := by
+    simpa only [Iic_union_Ioi, integrableOn_univ] using hIic.union hIoi
+  rw [← integral_add_compl (measurableSet_Iic (a := (0 : ℝ))) hf, compl_Iic]
+  rw [setIntegral_congr_fun measurableSet_Iic hl, integral_exp_mul_Iic hp,
+    setIntegral_congr_fun measurableSet_Ioi hr, integral_exp_mul_Ioi hn]
+  simp only [mul_zero, Real.exp_zero, neg_div]
+  rw [show -2 * (b - β) = -(2 * (b - β)) by ring, div_neg, neg_neg]
+
+private theorem orderZeroRankOne_shiftedInterval_div
+    (b β A r : ℝ) (hleft : 0 < b + β) (hright : 0 < b - β) (hr : |r| ≤ A) :
+    (∫ u in (-A - r)..(A - r), Real.exp (-2 * b * |u| + 2 * β * u)) /
+      (∫ u : ℝ, Real.exp (-2 * b * |u| + 2 * β * u)) =
+    1 - ((b + β) / (2 * b)) * Real.exp (-2 * (b - β) * (A - r)) -
+      ((b - β) / (2 * b)) * Real.exp (-2 * (b + β) * (A + r)) := by
+  rw [integral_orderZeroRankOne_shiftedInterval b β A r hleft hright hr,
+    integral_orderZeroRankOne_full b β hleft hright]
+  have hb : 0 < b := by linarith
+  have hnorm : 0 < 1 / (2 * (b + β)) + 1 / (2 * (b - β)) := by positivity
+  field_simp [ne_of_gt hb, ne_of_gt hleft, ne_of_gt hright, ne_of_gt hnorm]
+  ring
+
+/-- For Masullo (12.5.1.4), p. 520, the normalized scalar contribution of a
+simple order-zero jet to a bounded log gate is its full Mellin sample
+minus the two reflected samples. The scalar integral is written after
+flattening the order-zero log density and translating by the lag. -/
+theorem integral_orderZeroRankOne_reflected
+    (k : ℝ → ℂ) (hk : Continuous k) (hkc : HasCompactSupport k)
+    (b A : ℝ) (z : ℂ) (hleft : 0 < b + z.re) (hright : 0 < b - z.re)
+    (hs : ∀ r : ℝ, A < |r| → k r = 0) :
+    let K := fun w : ℂ ↦ ∫ r : ℝ, k r * Complex.exp (w * r)
+    (∫ r : ℝ, k r * Complex.exp (z * r) *
+      (((∫ u in (-A - r)..(A - r), Real.exp (-2 * b * |u| + 2 * z.re * u)) /
+        (∫ u : ℝ, Real.exp (-2 * b * |u| + 2 * z.re * u)) : ℝ) : ℂ)) =
+    K z - (((b + z.re) / (2 * b) * Real.exp (-2 * (b - z.re) * A) : ℝ) : ℂ) *
+      K (2 * (b : ℂ) - star z) -
+      (((b - z.re) / (2 * b) * Real.exp (-2 * (b + z.re) * A) : ℝ) : ℂ) *
+        K (-2 * (b : ℂ) - star z) := by
+  dsimp
+  let rightSite : ℂ := 2 * (b : ℂ) - star z
+  let leftSite : ℂ := -2 * (b : ℂ) - star z
+  let rightWeight : ℂ := (((b + z.re) / (2 * b) * Real.exp (-2 * (b - z.re) * A) : ℝ) : ℂ)
+  let leftWeight : ℂ := (((b - z.re) / (2 * b) * Real.exp (-2 * (b + z.re) * A) : ℝ) : ℂ)
+  let f (w : ℂ) (r : ℝ) := k r * Complex.exp (w * r)
+  have hf (w : ℂ) : Integrable (f w) :=
+    (hk.mul (by fun_prop)).integrable_of_hasCompactSupport
+      (hkc.mul_right)
+  change _ =
+    (∫ r, f z r) - rightWeight * (∫ r, f rightSite r) - leftWeight * (∫ r, f leftSite r)
+  have hfsub : Integrable (fun r ↦ f z r - rightWeight * f rightSite r) :=
+    (hf z).sub ((hf rightSite).const_mul rightWeight)
+  have hsplit : (∫ r, f z r - rightWeight * f rightSite r - leftWeight * f leftSite r) =
+      (∫ r, f z r) - rightWeight * (∫ r, f rightSite r) - leftWeight * (∫ r, f leftSite r) := by
+    rw [integral_sub hfsub ((hf leftSite).const_mul leftWeight),
+      integral_sub (hf z) ((hf rightSite).const_mul rightWeight),
+      integral_const_mul, integral_const_mul]
+  rw [← hsplit]
+  apply integral_congr_ae
+  filter_upwards [] with r
+  by_cases hr : |r| ≤ A
+  · rw [orderZeroRankOne_shiftedInterval_div b z.re A r hleft hright hr]
+    dsimp [f, rightWeight, leftWeight, rightSite, leftSite]
+    push_cast
+    have hu : (2 * (b : ℂ) - (starRingEnd ℂ) z) * (r : ℂ) =
+        z * r + 2 * ((b : ℂ) - z.re) * r := by
+      apply Complex.ext <;> simp [Complex.mul_re, Complex.mul_im, Complex.sub_re,
+        Complex.sub_im]; ring
+    have hv : (-2 * (b : ℂ) - (starRingEnd ℂ) z) * (r : ℂ) =
+        z * r + -2 * ((b : ℂ) + z.re) * r := by
+      apply Complex.ext <;> simp [Complex.mul_re, Complex.mul_im, Complex.sub_re,
+        Complex.sub_im]; ring
+    rw [hu, hv,
+      show (-2 : ℂ) * ((b : ℂ) - z.re) * ((A : ℂ) - r) =
+        -2 * ((b : ℂ) - z.re) * A + 2 * ((b : ℂ) - z.re) * r by ring,
+      show (-2 : ℂ) * ((b : ℂ) + z.re) * ((A : ℂ) + r) =
+        -2 * ((b : ℂ) + z.re) * A + -2 * ((b : ℂ) + z.re) * r by ring]
+    simp only [Complex.exp_add]
+    ring
+  · simp [f, hs r (lt_of_not_ge hr)]
+
+open Filter in
+open scoped Topology in
+/-- At aperture a/d for an inward clearance d, a simple right-edge jet
+contributes the fraction `1 - exp (-2 * a)` in the scalar bounded trace. -/
+theorem tendsto_orderZeroRankOne_reflected_edge
+    (K : ℂ → ℂ) (hK : Continuous K) (z : ℂ) (hz : 0 < z.re)
+    (a : ℝ) (ha : 0 < a) :
+    Tendsto (fun d : ℝ ↦
+      K z - (↑((2 * z.re + d) / (2 * (z.re + d)) * Real.exp (-2 * a)) : ℂ) *
+        K (z + (2 * d : ℝ)) -
+      (↑(d / (2 * (z.re + d)) * Real.exp (-2 * (2 * z.re + d) * (a / d))) : ℂ) *
+        K (-2 * ((z.re + d : ℝ) : ℂ) - star z))
+      (𝓝[>] 0) (𝓝 ((↑(1 - Real.exp (-2 * a)) : ℂ) * K z)) := by
+  have hd : Tendsto (fun d : ℝ ↦ d) (𝓝[>] 0) (𝓝 0) :=
+    nhdsWithin_le_nhds
+  have hden : Tendsto (fun d : ℝ ↦ 2 * (z.re + d)) (𝓝[>] 0) (𝓝 (2 * z.re)) := by
+    simpa using (tendsto_const_nhds (x := 2)).mul
+      ((tendsto_const_nhds (x := z.re)).add hd)
+  have hrightWeight :
+      Tendsto (fun d : ℝ ↦ (2 * z.re + d) / (2 * (z.re + d)) * Real.exp (-2 * a))
+        (𝓝[>] 0) (𝓝 (Real.exp (-2 * a))) := by
+    have hnum : Tendsto (fun d : ℝ ↦ 2 * z.re + d) (𝓝[>] 0) (𝓝 (2 * z.re)) := by
+      simpa using (tendsto_const_nhds (x := 2 * z.re)).add hd
+    have hne : 2 * z.re ≠ 0 := by positivity
+    simpa [div_self hne] using (hnum.div hden hne).mul
+      (tendsto_const_nhds (x := Real.exp (-2 * a)))
+  have hleftExp :
+      Tendsto (fun d : ℝ ↦ Real.exp (-2 * (2 * z.re + d) * (a / d))) (𝓝[>] 0) (𝓝 0) := by
+    have hbase : Tendsto (fun d : ℝ ↦ (-4 * z.re * a) * d⁻¹)
+        (𝓝[>] 0) atBot :=
+      tendsto_inv_nhdsGT_zero.const_mul_atTop_of_neg (by nlinarith [mul_pos hz ha])
+    have htemp : Tendsto (fun d : ℝ ↦ (-4 * z.re * a) * d⁻¹ - 2 * a)
+        (𝓝[>] 0) atBot := by
+      simpa [sub_eq_add_neg] using tendsto_atBot_add_const_right _ _ hbase
+    apply Real.tendsto_exp_atBot.comp
+    apply htemp.congr'
+    filter_upwards [(self_mem_nhdsWithin : Ioi (0 : ℝ) ∈ 𝓝[>] 0)] with d hd'
+    have hn : d ≠ 0 := ne_of_gt hd'
+    field_simp [hn]
+    ring
+  have hleftWeight :
+      Tendsto (fun d : ℝ ↦ d / (2 * (z.re + d)) * Real.exp (-2 * (2 * z.re + d) * (a / d)))
+        (𝓝[>] 0) (𝓝 0) := by
+    simpa using (hd.div hden (by positivity)).mul hleftExp
+  have hrightSite : Continuous (fun d : ℝ ↦ z + (2 * d : ℝ)) := by fun_prop
+  have hleftSite : Continuous (fun d : ℝ ↦ -2 * ((z.re + d : ℝ) : ℂ) - star z) := by fun_prop
+  have hR := (Filter.tendsto_ofReal_iff.mpr hrightWeight).mul
+    ((hK.comp hrightSite).continuousAt.continuousWithinAt)
+  have hL := (Filter.tendsto_ofReal_iff.mpr hleftWeight).mul
+    ((hK.comp hleftSite).continuousAt.continuousWithinAt)
+  rw [Complex.ofReal_sub, Complex.ofReal_one, sub_mul, one_mul]
+  simpa only [Function.comp_apply, mul_zero, Complex.ofReal_zero,
+    Complex.ofReal_mul, Complex.ofReal_ofNat, add_zero, zero_mul, sub_zero] using
+    ((tendsto_const_nhds (x := K z)).sub hR).sub hL
+
+
+end ReflectedOrderZeroLag
+
 section SharpTwoGateTrace
 
 open Filter Function
