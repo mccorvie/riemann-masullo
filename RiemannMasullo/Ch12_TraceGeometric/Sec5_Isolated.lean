@@ -26543,6 +26543,43 @@ theorem regularizedSourceTrial_energy {E H : Type*}
   rw [hresidual, norm_sub_sq (𝕜 := ℂ), hcross, hform, hsource]
   ring
 
+open scoped InnerProductSpace in
+/-- A trial from the homogeneous source front gives two metric penalties
+and a receiver resolvent pairing for the actual two-wing map. Here `x - v`
+is the receiver resolvent applied to the displayed normal residual. -/
+theorem sourceFrontDefect_eq_metric_penalties {E H : Type*}
+    [NormedAddCommGroup E] [InnerProductSpace ℂ E] [CompleteSpace E]
+    [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (D : E →L[ℂ] H) (S : E →L[ℂ] E) (φ w q : E) (u v x : H)
+    (hS : S.adjoint = S) (hfix : S φ = φ)
+    (htrial : D.adjoint v = S w) (hresidual : φ - D.adjoint x = q)
+    (hmin : D q = x) :
+    ‖φ - w‖ ^ 2 + ‖u‖ ^ 2 - RCLike.re ⟪q, φ⟫_ℂ =
+      (‖w‖ ^ 2 - ‖S w‖ ^ 2) + (‖u‖ ^ 2 - ‖v‖ ^ 2) +
+        RCLike.re ⟪x - v, D (φ - D.adjoint v) - v⟫_ℂ := by
+  have hcross : ⟪φ, S w⟫_ℂ = ⟪φ, w⟫_ℂ := by
+    rw [← S.adjoint_inner_left, hS, hfix]
+  have hpenalty : ‖φ - w‖ ^ 2 - ‖φ - D.adjoint v‖ ^ 2 =
+      ‖w‖ ^ 2 - ‖S w‖ ^ 2 := by
+    rw [htrial, norm_sub_sq (𝕜 := ℂ), norm_sub_sq (𝕜 := ℂ), hcross]
+    ring
+  have hnormal : D.adjoint.adjoint q = (↑(1 : ℝ) : ℂ) • x := by
+    simpa using hmin
+  have henergy := regularizedSourceTrial_energy D.adjoint 1 φ q x v hresidual hnormal
+  have hdiff : D (φ - D.adjoint v) - v =
+      (x - v) + D (D.adjoint (x - v)) := by
+    have hsum : φ = q + D.adjoint x := by rw [← hresidual]; abel
+    simp only [hsum, map_sub, map_add, hmin]
+    abel
+  have hpair : RCLike.re ⟪x - v, D (φ - D.adjoint v) - v⟫_ℂ =
+      ‖v - x‖ ^ 2 + ‖D.adjoint (v - x)‖ ^ 2 := by
+    rw [hdiff, inner_add_right, ← D.adjoint_inner_left, map_add,
+      ← norm_sq_eq_re_inner (𝕜 := ℂ), ← norm_sq_eq_re_inner (𝕜 := ℂ)]
+    have hrev : x - v = -(v - x) := by abel
+    rw [hrev, map_neg, norm_neg, norm_neg]
+  rw [hpair]
+  linarith
+
 end RelativeEdgeResolvent
 
 section SupportedSlabScattering
