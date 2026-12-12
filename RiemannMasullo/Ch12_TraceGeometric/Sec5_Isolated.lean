@@ -26978,6 +26978,58 @@ theorem norm_starProjection_sub_ge_of_normalized_test
   have htriangle := norm_sub_norm_le (G.starProjection x) (L.starProjection x)
   exact (sub_le_sub_right hpair _).trans htriangle
 
+private theorem projected_transport_lag_defect {R : Type*} [Ring R]
+    (P B D T : R) (hP : P * P = P) :
+    P * D * T * B * P - (P * D * B * P) * (P * T * P) =
+      P * (D * B) * (1 - P) * T * P + P * D * (T * B - B * T) * P := by
+  have hPP : (P * D * B * P) * (P * T * P) = P * D * B * P * T * P := by
+    calc
+      _ = P * D * B * (P * P) * T * P := by noncomm_ring
+      _ = _ := by rw [hP]
+  rw [hPP]
+  noncomm_ring
+
+/-- The one-prime compression used in the two-wing Sonin comparison
+for Masullo §12.3, p. 514, and (12.5.1.4), p. 520. Here `P` is the old
+projection and `V` is the adjoint left inverse of the causal shift `U`.
+The numerator of the normalized lag change splits into a bulk term
+and the linear and quadratic terms of the lag-shift commutator. -/
+theorem causalShift_projected_lag_defect {R : Type*} [Ring R] [Algebra ℝ R]
+    (P U V T : R) (a : ℝ) (hP : P * P = P) (hU : V * U = 1) :
+    let B : R := 1 - a • U
+    let D : R := 1 - a • V
+    P * D * T * B * P - (P * D * B * P) * (P * T * P) =
+      -(a • (P * (U + V) * (1 - P) * T * P))
+        - a • (P * (T * U - U * T) * P)
+        + (a ^ 2) • (P * V * (T * U - U * T) * P) := by
+  dsimp
+  rw [projected_transport_lag_defect _ _ _ _ hP]
+  have hdb : (1 - a • V) * (1 - a • U) = (1 + a ^ 2) • (1 : R) - a • (U + V) := by
+    rw [sub_mul, one_mul, smul_mul_assoc, mul_sub, mul_one, mul_smul_comm, hU,
+      smul_sub, smul_smul, ← pow_two, add_smul, one_smul, smul_add]
+    abel
+  have hcomm : T * (1 - a • U) - (1 - a • U) * T = -(a • (T * U - U * T)) := by
+    rw [mul_sub, sub_mul, mul_one, one_mul, mul_smul_comm, smul_mul_assoc, smul_sub]
+    abel
+  have hvanish : P * (1 - P) = 0 := by rw [mul_sub, mul_one, hP, sub_self]
+  have hbulk : P * ((1 + a ^ 2) • (1 : R) - a • (U + V)) * (1 - P) * T * P =
+      -(a • (P * (U + V) * (1 - P) * T * P)) := by
+    calc
+      _ = (1 + a ^ 2) • (P * (1 - P) * T * P) -
+          a • (P * (U + V) * (1 - P) * T * P) := by
+        simp only [mul_sub, mul_smul_comm, mul_one, sub_mul, smul_mul_assoc, smul_sub]
+        abel
+      _ = _ := by rw [hvanish, zero_mul, zero_mul, smul_zero, zero_sub]
+  let K := T * U - U * T
+  have hseam : P * (1 - a • V) * (-(a • K)) * P =
+      -(a • (P * K * P)) + a ^ 2 • (P * V * K * P) := by
+    simp only [mul_sub, mul_smul_comm, mul_one, sub_mul, smul_mul_assoc, mul_neg, neg_mul,
+      smul_sub, smul_smul, pow_two]
+    abel
+  rw [hdb, hcomm, hbulk]
+  rw [hseam]
+  abel
+
 end SoninProjectionComparison
 
 section RelativeEdgeResolvent
