@@ -42911,6 +42911,293 @@ end RiemannMasullo.Isolated
 end RationalLiouvilleCoprimeEnergy
 
 
+section RationalLiouvilleDyadicEnergy
+
+open ArithmeticFunction Filter Topology
+
+namespace RiemannMasullo.Isolated
+
+/-- A forward-shift upper inequality absorbs its shifted term if its coefficient
+beats the known geometric growth of the sequence. -/
+private theorem le_of_shifted_geometric_absorption
+    {f : ℕ → ℝ} {B C a r : ℝ} {d : ℕ}
+    (hB : 0 ≤ B) (ha : 0 ≤ a) (ha₁ : a < 1) (hr : 0 ≤ r)
+    (hsmall : a * r ^ d < 1)
+    (hstep : ∀ n, f n ≤ B + a * f (n + d))
+    (hgrowth : ∀ n, f n ≤ C * r ^ n) (n : ℕ) :
+    f n ≤ B / (1 - a) := by
+  let c := B / (1 - a)
+  have hc : 0 ≤ c := div_nonneg hB (by linarith)
+  have hc_eq : (1 - a) * c = B := by
+    dsimp [c]
+    field_simp
+  have hsubtract (m : ℕ) : f m - c ≤ a * (f (m + d) - c) := by
+    nlinarith [hstep m]
+  have hiter (k : ℕ) : f n - c ≤ a ^ k * (f (n + k * d) - c) := by
+    induction k with
+    | zero => simp
+    | succ k ih =>
+      calc
+        f n - c ≤ a ^ k * (f (n + k * d) - c) := ih
+        _ ≤ a ^ k * (a * (f ((n + k * d) + d) - c)) :=
+          mul_le_mul_of_nonneg_left (hsubtract _) (pow_nonneg ha _)
+        _ = a ^ (k + 1) * (f (n + (k + 1) * d) - c) := by
+          rw [pow_succ, mul_assoc]
+          rw [Nat.add_mul, one_mul, Nat.add_assoc]
+  have hbnd (k : ℕ) : f n - c ≤ (C * r ^ n) * (a * r ^ d) ^ k := by
+    calc
+      f n - c ≤ a ^ k * (f (n + k * d) - c) := hiter k
+      _ ≤ a ^ k * (C * r ^ (n + k * d)) :=
+        mul_le_mul_of_nonneg_left (by linarith [hgrowth (n + k * d)]) (pow_nonneg ha _)
+      _ = (C * r ^ n) * (a * r ^ d) ^ k := by
+        rw [pow_add, Nat.mul_comm k d, pow_mul, mul_pow]
+        ring
+  have hlim : Tendsto (fun k : ℕ ↦ (C * r ^ n) * (a * r ^ d) ^ k) atTop (𝓝 0) := by
+    simpa only [mul_zero] using
+      (tendsto_pow_atTop_nhds_zero_of_lt_one (mul_nonneg ha (pow_nonneg hr _)) hsmall).const_mul
+        (C * r ^ n)
+  exact sub_nonpos.mp (ge_of_tendsto' hlim hbnd)
+
+
+/-- Compare a finite portion of a first-order recurrence to a geometric
+supersolution. -/
+private theorem geometric_bound_of_step
+    {f : ℕ → ℝ} {r q W : ℝ} {N n : ℕ}
+    (hr : 0 < r) (hq : 0 ≤ q) (hqr : q < r) (hW : 0 ≤ W)
+    (hstep : ∀ m < N, f (m + 1) ≤ q * f m + W * r ^ m) (hn : n ≤ N) :
+    f n ≤ (max (f 0) 0 + W / (r - q)) * r ^ n := by
+  let c := max (f 0) 0 + W / (r - q)
+  have hs : 0 < r - q := sub_pos.mpr hqr
+  have hcancel : (r - q) * (W / (r - q)) = W := by
+    field_simp
+  have hc : W ≤ (r - q) * c := by
+    change W ≤ (r - q) * (max (f 0) 0 + W / (r - q))
+    rw [mul_add, hcancel]
+    exact le_add_of_nonneg_left (mul_nonneg hs.le (le_max_right _ _))
+  change f n ≤ c * r ^ n
+  induction n with
+  | zero =>
+    simpa [c] using
+      (le_max_left (f 0) 0).trans (le_add_of_nonneg_right (div_nonneg hW hs.le))
+  | succ n ih =>
+    have hnlt : n < N := Nat.lt_of_succ_le hn
+    calc
+      f (n + 1) ≤ q * f n + W * r ^ n := hstep n hnlt
+      _ ≤ q * (c * r ^ n) + W * r ^ n :=
+        add_le_add (mul_le_mul_of_nonneg_left (ih hnlt.le) hq) le_rfl
+      _ ≤ c * r ^ (n + 1) := by
+        rw [pow_succ]
+        have hmul := mul_le_mul_of_nonneg_right hc (pow_nonneg hr.le n)
+        nlinarith only [hmul]
+
+/-- A one-sided bound for the signed dyadic energy difference bounds the
+positive cumulative, retaining the monotone envelope at the final shifted scale. -/
+private theorem dyadic_prefix_le_of_signed_energy
+    {energy pref envelope : ℕ → ℝ} {r q B a : ℝ} {d : ℕ}
+    (hr : 1 < r) (hq₀ : 0 ≤ q) (hq₁ : q < 1) (hB : 0 ≤ B) (ha : 0 ≤ a)
+    (henvelope : Monotone envelope) (henvelope₀ : ∀ n, 0 ≤ envelope n)
+    (hprefix : ∀ n, pref (n + 1) ≤ pref n + energy n)
+    (hsigned : ∀ n,
+      energy (n + 2) - (1 + q) * energy (n + 1) + q * energy n ≤
+        (B + a * envelope (n + d)) * r ^ n)
+    (n : ℕ) :
+    pref n ≤
+      (max (pref 0) 0 +
+        (max (energy 0) 0 +
+          (max (energy 1 - q * energy 0) 0 +
+            (B + a * envelope (n + d)) / (r - 1)) / (r - q)) / (r - 1)) * r ^ n := by
+  let C := B + a * envelope (n + d)
+  let f (m : ℕ) := energy (m + 1) - q * energy m
+  let F := max (f 0) 0 + C / (r - 1)
+  let E := max (energy 0) 0 + F / (r - q)
+  have hr₀ : 0 < r := zero_lt_one.trans hr
+  have hqr : q < r := hq₁.trans hr
+  have hC : 0 ≤ C := add_nonneg hB (mul_nonneg ha (henvelope₀ _))
+  have hF : 0 ≤ F := add_nonneg (le_max_right _ _) (div_nonneg hC (sub_nonneg.mpr hr.le))
+  have hE : 0 ≤ E := add_nonneg (le_max_right _ _) (div_nonneg hF (sub_nonneg.mpr hqr.le))
+  have hfstep (m : ℕ) (hm : m < n) : f (m + 1) ≤ 1 * f m + C * r ^ m := by
+    have henv := henvelope (Nat.add_le_add_right hm.le d)
+    have hforcing : (B + a * envelope (m + d)) * r ^ m ≤ C * r ^ m :=
+      mul_le_mul_of_nonneg_right
+        (add_le_add le_rfl (mul_le_mul_of_nonneg_left henv ha)) (pow_nonneg hr₀.le _)
+    have hw := (hsigned m).trans hforcing
+    simp only [f, Nat.add_assoc, one_mul]
+    nlinarith only [hw]
+  have hf (m : ℕ) (hm : m ≤ n) : f m ≤ F * r ^ m :=
+    geometric_bound_of_step hr₀ zero_le_one hr hC hfstep hm
+  have hestep (m : ℕ) (hm : m < n) : energy (m + 1) ≤ q * energy m + F * r ^ m := by
+    have h := hf m hm.le
+    dsimp [f] at h
+    linarith only [h]
+  have he (m : ℕ) (hm : m ≤ n) : energy m ≤ E * r ^ m :=
+    geometric_bound_of_step hr₀ hq₀ hqr hF hestep hm
+  have hpstep (m : ℕ) (hm : m < n) : pref (m + 1) ≤ 1 * pref m + E * r ^ m := by
+    simpa only [one_mul] using (hprefix m).trans (add_le_add le_rfl (he m hm.le))
+  simpa [E, F, f, C] using
+    (geometric_bound_of_step hr₀ zero_le_one hr hE hpstep (le_refl n))
+
+/-- The cumulative triangular Liouville energy at the logarithm of a dyadic norm. -/
+@[no_expose] noncomputable def rationalTriangularLiouvilleDyadicEnergy (n : ℕ) : ℝ :=
+  ∫ t in (0 : ℝ)..(n : ℝ) * Real.log 2,
+    ‖rationalDelayedSeries (fun m ↦ (liouville m : ℂ))
+      (fun u ↦ ((firstCellTriangularProbe (1 / 16) u).re : ℂ)) t‖ ^ 2
+
+/-- A subexponential bound along dyadic norms on the cumulative rational triangular
+Liouville energy suffices for RH. This is a speculative route related to Masullo
+(12.5.1.4), p. 520. Its connection to the paper's Lean proof is unknown. -/
+theorem riemannHypothesis_of_triangularLiouville_dyadic_energy
+    (h : ∀ r : ℝ, 1 < r → ∃ C ≥ 0, ∀ n,
+      rationalTriangularLiouvilleDyadicEnergy n ≤ C * r ^ n) :
+    RiemannHypothesis := by
+  let b (u : ℝ) := (firstCellTriangularProbe (1 / 16) u).re
+  have hb : Continuous b := Complex.continuous_re.comp (firstCellTriangularProbe_continuous _)
+  have hb₀ (u : ℝ) (hu : u < 0) : b u = 0 := by
+    unfold b
+    rw [firstCellTriangularProbe_eq_zero_of_nonpos (by norm_num) hu.le, Complex.zero_re]
+  have hlog : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  apply riemannHypothesis_of_triangularLiouville_sparse_divisor_sum
+  intro ε hε
+  let r := Real.exp (ε * Real.log 2)
+  have hr : 1 < r := Real.one_lt_exp_iff.mpr (mul_pos hε hlog)
+  obtain ⟨C, hC, hbound⟩ := h r hr
+  refine ⟨C, hC, frequently_atTop.mpr ?_⟩
+  intro U
+  obtain ⟨n, hn⟩ := exists_nat_gt (U / Real.log 2)
+  let u := (n : ℝ) * Real.log 2
+  have hu : 0 ≤ u := mul_nonneg (Nat.cast_nonneg _) hlog.le
+  have hUu : U ≤ u := (div_lt_iff₀ hlog).mp hn |>.le
+  refine ⟨u, hUu, ?_⟩
+  rw [← rationalLiouvilleProbe_cumulative_energy_eq_divisor_sum b hb hb₀ hu]
+  change rationalTriangularLiouvilleDyadicEnergy n ≤ C * Real.exp (ε * u)
+  have heq : r ^ n = Real.exp (ε * u) := by
+    rw [show r = Real.exp (ε * Real.log 2) from rfl, ← Real.exp_nat_mul]
+    congr 1
+    dsimp [u]
+    ring
+  rw [← heq]
+  exact hbound n
+
+
+/-- The nonnegative running envelope of a dyadic cumulative after geometric normalization. -/
+@[no_expose] noncomputable def dyadicPrefixEnvelope (cumulative : ℕ → ℝ) (r : ℝ) (n : ℕ) : ℝ :=
+  max 0 ((Finset.range (n + 1)).sup' ⟨0, by simp⟩ (fun j ↦ cumulative j / r ^ j))
+
+private theorem dyadicPrefixEnvelope_nonneg (cumulative : ℕ → ℝ) (r : ℝ) (n : ℕ) :
+    0 ≤ dyadicPrefixEnvelope cumulative r n :=
+  le_max_left _ _
+
+private theorem dyadicPrefixEnvelope_le
+    {cumulative : ℕ → ℝ} {r y : ℝ} {n : ℕ} (hy : 0 ≤ y)
+    (h : ∀ j ≤ n, cumulative j / r ^ j ≤ y) :
+    dyadicPrefixEnvelope cumulative r n ≤ y := by
+  unfold dyadicPrefixEnvelope
+  exact max_le hy (Finset.sup'_le _ _ fun j hj ↦ h j (Nat.le_of_lt_succ (Finset.mem_range.mp hj)))
+
+private theorem le_dyadicPrefixEnvelope
+    {cumulative : ℕ → ℝ} {r : ℝ} {j n : ℕ} (hj : j ≤ n) :
+    cumulative j / r ^ j ≤ dyadicPrefixEnvelope cumulative r n := by
+  unfold dyadicPrefixEnvelope
+  exact (Finset.le_sup' (fun i ↦ cumulative i / r ^ i)
+    (Finset.mem_range.mpr (Nat.lt_succ_of_le hj))).trans (le_max_right _ _)
+
+private theorem monotone_dyadicPrefixEnvelope (cumulative : ℕ → ℝ) (r : ℝ) :
+    Monotone (dyadicPrefixEnvelope cumulative r) := by
+  intro n m hnm
+  exact dyadicPrefixEnvelope_le (dyadicPrefixEnvelope_nonneg _ _ _) fun j hj ↦
+    le_dyadicPrefixEnvelope (hj.trans hnm)
+
+/-- A signed second-difference bound with shifted feedback gives a geometric
+cumulative bound when the feedback is small relative to the initial growth rate. -/
+private theorem exists_dyadic_prefix_bound_of_signed_feedback
+    {energy cumulative : ℕ → ℝ} {r q B a C s : ℝ} {d : ℕ}
+    (hr : 1 < r) (hrs : r ≤ s) (hq₀ : 0 ≤ q) (hq₁ : q < 1)
+    (hB : 0 ≤ B) (ha : 0 ≤ a) (hC : 0 ≤ C)
+    (hsmall : a * (s / r) ^ d < (r - 1) * (r - q) * (r - 1))
+    (hgrowth : ∀ n, cumulative n ≤ C * s ^ n)
+    (hprefix : ∀ n, cumulative (n + 1) ≤ cumulative n + energy n)
+    (hsigned : ∀ n,
+      energy (n + 2) - (1 + q) * energy (n + 1) + q * energy n ≤
+        (B + a * dyadicPrefixEnvelope cumulative r (n + d)) * r ^ n) :
+    ∃ D ≥ 0, ∀ n, cumulative n ≤ D * r ^ n := by
+  let env := dyadicPrefixEnvelope cumulative r
+  let denominator := (r - 1) * (r - q) * (r - 1)
+  let coefficient := a / denominator
+  let A := max (cumulative 0) 0 +
+    (max (energy 0) 0 +
+      (max (energy 1 - q * energy 0) 0 + B / (r - 1)) / (r - q)) / (r - 1)
+  have hr₀ : 0 < r := zero_lt_one.trans hr
+  have hqdiff : 0 < r - q := sub_pos.mpr (hq₁.trans hr)
+  have hrdiff : 0 < r - 1 := sub_pos.mpr hr
+  have hden : 0 < denominator := mul_pos (mul_pos hrdiff hqdiff) hrdiff
+  have hcoef : 0 ≤ coefficient := div_nonneg ha hden.le
+  have hA : 0 ≤ A := by dsimp [A]; positivity
+  have hratio : 1 ≤ s / r := (le_div_iff₀ hr₀).mpr (by simpa using hrs)
+  have hsmall' : coefficient * (s / r) ^ d < 1 := by
+    rw [show coefficient = a / denominator from rfl, div_mul_eq_mul_div]
+    exact (div_lt_one hden).mpr hsmall
+  have ha₁ : coefficient < 1 := by
+    exact (le_mul_of_one_le_right hcoef (one_le_pow₀ hratio)).trans_lt hsmall'
+  have hgrow (n : ℕ) : env n ≤ C * (s / r) ^ n := by
+    apply dyadicPrefixEnvelope_le (mul_nonneg hC (pow_nonneg (zero_le_one.trans hratio) _))
+    intro j hj
+    calc
+      cumulative j / r ^ j ≤ (C * s ^ j) / r ^ j :=
+        div_le_div_of_nonneg_right (hgrowth j) (pow_nonneg hr₀.le _)
+      _ = C * (s / r) ^ j := by rw [mul_div_assoc, div_pow]
+      _ ≤ C * (s / r) ^ n := mul_le_mul_of_nonneg_left (pow_le_pow_right₀ hratio hj) hC
+  have hbound (n : ℕ) : cumulative n / r ^ n ≤ A + coefficient * env (n + d) := by
+    apply (div_le_iff₀ (pow_pos hr₀ _)).mpr
+    have hestimate := dyadic_prefix_le_of_signed_energy hr hq₀ hq₁ hB ha
+      (monotone_dyadicPrefixEnvelope cumulative r) (dyadicPrefixEnvelope_nonneg cumulative r)
+      hprefix hsigned n
+    convert hestimate using 1
+    dsimp [A, coefficient, denominator, env]
+    field_simp [ne_of_gt hrdiff, ne_of_gt hqdiff]
+    ring
+  have hstep (n : ℕ) : env n ≤ A + coefficient * env (n + d) := by
+    apply dyadicPrefixEnvelope_le (add_nonneg hA (mul_nonneg hcoef
+      (dyadicPrefixEnvelope_nonneg _ _ _)))
+    intro j hj
+    exact (hbound j).trans (add_le_add le_rfl
+      (mul_le_mul_of_nonneg_left
+        (monotone_dyadicPrefixEnvelope cumulative r (Nat.add_le_add_right hj d)) hcoef))
+  have hfinal (n : ℕ) : env n ≤ A / (1 - coefficient) :=
+    le_of_shifted_geometric_absorption hA hcoef ha₁
+      (zero_le_one.trans hratio) hsmall' hstep hgrow n
+  refine ⟨A / (1 - coefficient), div_nonneg hA (sub_nonneg.mpr ha₁.le), fun n ↦ ?_⟩
+  exact (div_le_iff₀ (pow_pos hr₀ _)).mp
+    ((le_dyadicPrefixEnvelope (cumulative := cumulative) (r := r) (le_refl n)).trans (hfinal n))
+
+/-- A signed dyadic comparison for a sequence controlling the increments of the
+rational triangular energy suffices for RH. At a fixed shift `d`, the feedback
+coefficient must be smaller than `(r - 1)² * (r - q) * (r / s)^d`.
+This is a speculative route related to Masullo (12.5.1.4), p. 520.
+Its connection to the paper's Lean proof is unknown. -/
+theorem riemannHypothesis_of_triangularLiouville_dyadic_signed_feedback
+    (energy : ℕ → ℝ) {q C s : ℝ} {d : ℕ}
+    (hq₀ : 0 ≤ q) (hq₁ : q < 1) (hC : 0 ≤ C) (hs : 0 ≤ s)
+    (hgrowth : ∀ n, rationalTriangularLiouvilleDyadicEnergy n ≤ C * s ^ n)
+    (hprefix : ∀ n, rationalTriangularLiouvilleDyadicEnergy (n + 1) ≤
+      rationalTriangularLiouvilleDyadicEnergy n + energy n)
+    (hcompare : ∀ r : ℝ, 1 < r → r < s → ∃ B a : ℝ,
+      0 ≤ B ∧ 0 ≤ a ∧ a * (s / r) ^ d < (r - 1) * (r - q) * (r - 1) ∧
+      ∀ n, energy (n + 2) - (1 + q) * energy (n + 1) + q * energy n ≤
+        (B + a * dyadicPrefixEnvelope rationalTriangularLiouvilleDyadicEnergy r (n + d)) * r ^ n) :
+    RiemannHypothesis := by
+  apply riemannHypothesis_of_triangularLiouville_dyadic_energy
+  intro r hr
+  by_cases hrs : r < s
+  · obtain ⟨B, a, hB, ha, hsmall, hstep⟩ := hcompare r hr hrs
+    exact exists_dyadic_prefix_bound_of_signed_feedback hr hrs.le hq₀ hq₁
+      hB ha hC hsmall hgrowth hprefix hstep
+  · exact ⟨C, hC, fun n ↦ (hgrowth n).trans
+      (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hs (le_of_not_gt hrs) _) hC)⟩
+
+end RiemannMasullo.Isolated
+
+end RationalLiouvilleDyadicEnergy
+
+
 section ExteriorZerosArithmeticUpper
 
 open Function NumberField Set
