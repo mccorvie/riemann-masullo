@@ -26628,6 +26628,140 @@ theorem integral_rightEdgeJet_moment (n : ℕ) {gap : ℝ} (hgap : 0 < gap) :
     rw [he, Real.rpow_natCast]
     simp only [div_eq_mul_inv, one_mul, inv_pow, mul_comm]
 
+/-- Rescale a pair of polynomial jet rows on the translated positive annulus.
+The lag enters the rescaled Gram entry only through its product with the
+edge clearance. -/
+theorem integral_rightEdgeJet_scaledAnnularMoment
+    (i j : ℕ) {d : ℝ} (hd : d ≠ 0) (a b r : ℝ) :
+    d ^ (i + j + 1) *
+        (∫ u in (a / d - r)..(b / d - r),
+          u ^ i * (u + r) ^ j * Real.exp (-2 * d * u)) =
+      ∫ x in a..b, (x - d * r) ^ i * x ^ j * Real.exp (-2 * (x - d * r)) := by
+  let F (x : ℝ) := (x - d * r) ^ i * x ^ j * Real.exp (-2 * (x - d * r))
+  have hf (u : ℝ) : F (d * u + d * r) =
+      d ^ (i + j) * (u ^ i * (u + r) ^ j * Real.exp (-2 * d * u)) := by
+    dsimp [F]
+    rw [show d * u + d * r - d * r = d * u by ring,
+      show d * u + d * r = d * (u + r) by ring,
+      show -2 * (d * u) = -2 * d * u by ring, mul_pow, mul_pow, pow_add]
+    ring
+  have hend (x : ℝ) : d * (x / d - r) + d * r = x := by
+    field_simp [hd]
+    ring
+  change _ = ∫ x in a..b, F x
+  calc
+    _ = d * (∫ u in (a / d - r)..(b / d - r), F (d * u + d * r)) := by
+      simp_rw [hf, intervalIntegral.integral_const_mul, pow_succ]
+      ring
+    _ = _ := by
+      rw [← smul_eq_mul, intervalIntegral.smul_integral_comp_mul_add, hend, hend]
+
+/-- Entrywise convergence for any fixed finite jet order and an arbitrary
+varying lag whose rescaled size tends to zero. -/
+theorem tendsto_rightEdgeJet_scaledAnnularMoment {ι : Type*} (l : Filter ι)
+    (i j : ℕ) (a b : ℝ) (d r : ι → ℝ)
+    (hd : ∀ᶠ h in l, d h ≠ 0)
+    (hr : Tendsto (fun h ↦ d h * r h) l (𝓝 0)) :
+    Tendsto (fun h ↦ d h ^ (i + j + 1) *
+      (∫ u in (a / d h - r h)..(b / d h - r h),
+        u ^ i * (u + r h) ^ j * Real.exp (-2 * d h * u))) l
+      (𝓝 (∫ x in a..b, x ^ (i + j) * Real.exp (-2 * x))) := by
+  let f (q x : ℝ) := (x - q) ^ i * x ^ j * Real.exp (-2 * (x - q))
+  have hf : Continuous (Function.uncurry f) := by
+    dsimp [f, Function.uncurry]
+    fun_prop
+  have hc : Continuous (fun q : ℝ ↦ ∫ x in a..b, f q x) :=
+    intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' hf a b
+  have hcont : Tendsto (fun q : ℝ ↦ ∫ x in a..b, f q x) (𝓝 0)
+      (𝓝 (∫ x in a..b, f 0 x)) := hc.continuousAt
+  have hlim := hcont.comp hr
+  simp only [f, sub_zero, ← pow_add] at hlim
+  apply hlim.congr'
+  filter_upwards [hd] with h hdh
+  exact (integral_rightEdgeJet_scaledAnnularMoment i j hdh a b (r h)).symm
+
+open Matrix Polynomial in
+/-- Every nonempty bounded annulus has positive definite Gram for the
+rescaled polynomial jet rows. -/
+theorem posDef_rightEdgeJet_annularGram (m : ℕ) {a b : ℝ} (hab : a < b) :
+    Matrix.PosDef (Matrix.of (fun i j : Fin m =>
+      ∫ x in a..b, x ^ (i.val + j.val) * Real.exp (-2 * x))) := by
+  apply Matrix.PosDef.of_dotProduct_mulVec_pos
+  · apply Matrix.IsHermitian.ext
+    intro i j
+    simp only [Matrix.of_apply, star_trivial, Nat.add_comm j.val i.val]
+  · intro c hc
+    let p : ℝ[X] := ∑ i : Fin m, Polynomial.monomial i.val (c i)
+    have hcoeff (i : Fin m) : p.coeff i.val = c i := by
+      simp [p, Polynomial.coeff_monomial, Finsupp.single_apply, Fin.val_inj]
+    have hp : p ≠ 0 := by
+      intro hz
+      apply hc
+      funext i
+      rw [← hcoeff i, hz, Polynomial.coeff_zero]
+      rfl
+    have hpoint : ∃ x ∈ Ioo a b, p.eval x ≠ 0 := by
+      by_contra! h
+      apply hp
+      apply Polynomial.eq_zero_of_infinite_isRoot
+      exact (Set.Ioo_infinite hab).mono (fun x hx ↦ h x hx)
+    have hpeval (x : ℝ) : p.eval x = ∑ i : Fin m, c i * x ^ i.val := by
+      simp [p, Polynomial.eval_finsetSum]
+    let F (i j : Fin m) (x : ℝ) :=
+      c i * (x ^ (i.val + j.val) * Real.exp (-2 * x)) * c j
+    have hF (i j : Fin m) : Continuous (F i j) := by
+      dsimp [F]
+      fun_prop
+    have hentries (i j : Fin m) :
+        c i * (∫ x in a..b, x ^ (i.val + j.val) * Real.exp (-2 * x)) * c j =
+          ∫ x in a..b, F i j x := by
+      simp only [F, intervalIntegral.integral_mul_const, intervalIntegral.integral_const_mul]
+    have hinner (i : Fin m) : (∑ j : Fin m, ∫ x in a..b, F i j x) =
+        ∫ x in a..b, ∑ j : Fin m, F i j x :=
+      (intervalIntegral.integral_finsetSum (fun j _ ↦ (hF i j).intervalIntegrable a b)).symm
+    have houter (i : Fin m) : Continuous (fun x ↦ ∑ j : Fin m, F i j x) := by fun_prop
+    simp only [dotProduct, Matrix.mulVec, Matrix.of_apply, Pi.star_apply, star_trivial,
+      Finset.mul_sum, ← mul_assoc, hentries, hinner]
+    rw [← intervalIntegral.integral_finsetSum (fun i _ ↦ (houter i).intervalIntegrable a b)]
+    have hsquare (x : ℝ) :
+        (∑ i : Fin m, ∑ j : Fin m, F i j x) = (p.eval x) ^ 2 * Real.exp (-2 * x) := by
+      simp only [F, hpeval, pow_add, pow_two, Finset.sum_mul, Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro i hi
+      apply Finset.sum_congr rfl
+      intro j hj
+      ring
+    simp_rw [hsquare]
+    have hcontinuous : Continuous (fun x : ℝ ↦ (p.eval x) ^ 2 * Real.exp (-2 * x)) := by
+      simp_rw [hpeval]
+      fun_prop
+    refine intervalIntegral.integral_pos hab hcontinuous.continuousOn
+      (fun x _ ↦ by positivity) ?_
+    obtain ⟨x, hx, hxp⟩ := hpoint
+    exact ⟨x, Ioo_subset_Icc_self hx, by positivity⟩
+
+open Matrix in
+/-- The observed annular profile of a nonempty jet block is strictly
+positive for a positive definite normalization Gram. -/
+theorem integral_rightEdgeJet_annularProfile_pos (m : ℕ) (hm : 0 < m)
+    (G : Matrix (Fin m) (Fin m) ℝ) (hG : G.PosDef) {a b : ℝ} (hab : a < b) :
+    0 < ∫ x in a..b,
+      ((fun i : Fin m ↦ x ^ i.val) ⬝ᵥ (G⁻¹ *ᵥ fun j ↦ x ^ j.val)) *
+        Real.exp (-2 * x) := by
+  let v (x : ℝ) (i : Fin m) := x ^ i.val
+  have hv (x : ℝ) : v x ≠ 0 := by
+    intro hx
+    have hzero := congrFun hx ⟨0, hm⟩
+    norm_num [v] at hzero
+  have hp (x : ℝ) : 0 < (v x ⬝ᵥ (G⁻¹ *ᵥ v x)) * Real.exp (-2 * x) := by
+    refine mul_pos ?_ (Real.exp_pos _)
+    simpa only [star_trivial] using hG.inv.dotProduct_mulVec_pos (hv x)
+  have hc : Continuous (fun x ↦ (v x ⬝ᵥ (G⁻¹ *ᵥ v x)) * Real.exp (-2 * x)) := by
+    simp only [v, dotProduct, Matrix.mulVec]
+    fun_prop
+  exact intervalIntegral.integral_pos hab hc.continuousOn (fun x _ ↦ (hp x).le)
+    ⟨a, left_mem_Icc.mpr hab.le, hp a⟩
+
 end RightEdgeBulkMass
 
 section RelativeEdgeResolvent
