@@ -1,6 +1,7 @@
 module
 
 import Mathlib.Algebra.Order.Floor.Semifield
+import Mathlib.Algebra.Polynomial.Degree.IsMonicOfDegree
 import Mathlib.Algebra.Star.Unitary
 import Mathlib.Analysis.Analytic.ChangeOrigin
 import Mathlib.Analysis.Analytic.Constructions
@@ -27121,6 +27122,191 @@ theorem existsUnique_rooted_polynomial_lowCoeff_weights {K : ℕ}
       smul_eq_mul, hb, v] using hc j
 
 end RootedJetColumns
+
+section PositiveNodeInterpolation
+
+open Polynomial
+open scoped Polynomial
+
+/-- Interpolation of the first omitted monomial at zero and positive real
+nodes has error of size `∏ x, (1 + x)` at minus one. Setting the positive
+evaluation rows to zero can therefore amplify the first remaining degree. -/
+theorem abs_eval_neg_one_first_omitted_interpolation
+    (s : Finset ℝ) (p : ℝ[X]) (hp : p.natDegree ≤ s.card)
+    (hpos : ∀ x ∈ s, 0 < x) (hzero : p.eval 0 = 0)
+    (hinterp : ∀ x ∈ s, p.eval x = x ^ (s.card + 1)) :
+    |(-1 : ℝ) ^ (s.card + 1) - p.eval (-1)| = ∏ x ∈ s, (1 + x) := by
+  classical
+  have hz : (0 : ℝ) ∉ s := fun hz ↦ (lt_irrefl (0 : ℝ)) (hpos _ hz)
+  let u := insert (0 : ℝ) s
+  let q : ℝ[X] := ∏ x ∈ u, (X - C x)
+  let e : ℝ[X] := X ^ (s.card + 1) - p
+  have hcard : u.card = s.card + 1 := Finset.card_insert_of_notMem hz
+  have hq : q.IsMonicOfDegree (s.card + 1) := by
+    refine ⟨?_, monic_prod_X_sub_C id u⟩
+    change (∏ x ∈ u, (X - C x : ℝ[X])).natDegree = s.card + 1
+    rw [natDegree_prod_of_monic u (fun x ↦ (X - C x : ℝ[X])) (fun x _ ↦ monic_X_sub_C x)]
+    simpa only [natDegree_X_sub_C, Finset.sum_const, smul_eq_mul, mul_one] using hcard
+  have he : e.IsMonicOfDegree (s.card + 1) :=
+    (isMonicOfDegree_X_pow (R := ℝ) _).sub (Nat.lt_succ_of_le hp)
+  have hdiff : e - q = 0 := by
+    apply eq_zero_of_natDegree_lt_card_of_eval_eq_zero' _ u
+    · intro x hx
+      have hqzero : q.eval x = 0 := by
+        change (evalRingHom x) (∏ y ∈ u, (X - C y)) = 0
+        rw [map_prod]
+        apply Finset.prod_eq_zero hx
+        simp
+      have hezero : e.eval x = 0 := by
+        rcases Finset.mem_insert.mp hx with (rfl | hx)
+        · simp [e, hzero]
+        · simp [e, hinterp x hx]
+      simp [hezero, hqzero]
+    · rw [hcard]
+      exact he.natDegree_sub_lt (Nat.succ_ne_zero _) hq
+  have h : e = q := sub_eq_zero.mp hdiff
+  have heval : (-1 : ℝ) ^ (s.card + 1) - p.eval (-1) =
+      (∏ x ∈ u, (-1 - x)) := by
+    simpa [e, q, eval_prod] using congrArg (Polynomial.eval (-1 : ℝ)) h
+  rw [heval, Finset.abs_prod]
+  change (∏ x ∈ insert (0 : ℝ) s, |(-1 : ℝ) - x|) = _
+  rw [Finset.prod_insert hz]
+  simp only [sub_zero, abs_neg, abs_one, one_mul]
+  apply Finset.prod_congr rfl
+  intro x hx
+  rw [abs_of_neg (by linarith [hpos x hx])]
+  ring
+
+/-- At the positive half-integer nodes used by the integral-order Euler
+residues, the first omitted degree has a factorial-sized interpolation error. -/
+theorem abs_eval_neg_one_first_omitted_halfInteger_interpolation
+    (K : ℕ) (p : ℝ[X]) (hp : p.natDegree ≤ K) (hzero : p.eval 0 = 0)
+    (hinterp : ∀ j < K, p.eval (((j : ℝ) + 2) / 2) = (((j : ℝ) + 2) / 2) ^ (K + 1)) :
+    |(-1 : ℝ) ^ (K + 1) - p.eval (-1)| = ((K + 3).factorial : ℝ) / (6 * 2 ^ K) := by
+  let a (j : ℕ) : ℝ := ((j : ℝ) + 2) / 2
+  have ha : Function.Injective a := by
+    intro i j h
+    have hcast : (i : ℝ) = j := by dsimp [a] at h; linarith
+    exact_mod_cast hcast
+  let s := (Finset.range K).image a
+  have hcard : s.card = K := by simp [s, Finset.card_image_of_injective _ ha]
+  have hs : ∀ x ∈ s, 0 < x := by
+    intro x hx
+    obtain ⟨j, _, rfl⟩ := Finset.mem_image.mp hx
+    dsimp [a]
+    positivity
+  have hnodes : ∀ x ∈ s, p.eval x = x ^ (s.card + 1) := by
+    intro x hx
+    obtain ⟨j, hj, rfl⟩ := Finset.mem_image.mp hx
+    simpa only [hcard, a] using hinterp j (Finset.mem_range.mp hj)
+  have he := abs_eval_neg_one_first_omitted_interpolation
+    s p (by simpa only [hcard] using hp) hs hzero hnodes
+  rw [hcard] at he
+  rw [he, show s = (Finset.range K).image a from rfl,
+    Finset.prod_image (fun _ _ _ _ h ↦ ha h)]
+  have hmul (n : ℕ) : (∏ j ∈ Finset.range n, (1 + a j)) * (6 * 2 ^ n) =
+      ((n + 3).factorial : ℝ) := by
+    induction n with
+    | zero => norm_num [Nat.factorial]
+    | succ n ih =>
+      rw [Finset.prod_range_succ, pow_succ, show n + 1 + 3 = (n + 3) + 1 by omega,
+        Nat.factorial_succ, Nat.cast_mul, Nat.cast_add, Nat.cast_one, ← ih]
+      dsimp [a]
+      push_cast
+      ring
+  exact (eq_div_iff (by positivity)).mpr (hmul K)
+
+end PositiveNodeInterpolation
+
+section ClosedWidthBridge
+
+open Function
+open scoped ContDiff
+
+set_option quotPrecheck false
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1
+
+variable {F : Type*} [Field F] [NumberField F]
+
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+local notation "D(" χ ", " z ")" =>
+  MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) χ) univ z
+local notation "Z(" χ ")" => {z : ℂ // 0 < D(χ, z)}
+local notation "R(" z ")" => |Complex.re z - 1 / 2|
+local notation "M(" χ ", " H ", " z ")" =>
+  (D(χ, z) : ℂ) * ∫ x : ℝ, H x * Complex.exp ((z - 1 / 2) * (x : ℂ))
+
+/-- Above-one radial tests detect any strict exterior site if the closed-strip
+and full zero sums agree. No assumption about zeros on the two edges is needed. -/
+theorem isEmpty_fixedCharacterStrictExterior_of_closedStrip_radial_hasSum
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual C𝔽) (hχ : ∀ t, χ (τ t) = 1)
+    (b : ℝ)
+    (hT : ∀ H : ℝ → ℂ, ContDiff ℝ (∞) H → HasCompactSupport H →
+      (∀ x : ℝ, x ≤ 1 / 4 → H x = 0) →
+      ∃ S : ℂ,
+        HasSum (fun z : Z(χ) ↦ M(χ, H, z.val)) S ∧
+        HasSum (fun z : Z(χ) ↦ if R(z.val) ≤ b then M(χ, H, z.val) else 0) S) :
+    IsEmpty {z : ℂ // 0 < D(χ, z) ∧ b < R(z)} := by
+  classical
+  refine isEmpty_fixedCharacterSelectedZeros_of_aboveOne_weighted_radial_hasSum
+    τ hτ χ hχ (fun z ↦ b < R(z)) (fun z ↦ (D(χ, z.val) : ℂ))
+    (fun z ↦ Int.cast_ne_zero.mpr z.property.1.ne') ?_
+  intro H hH hs hleft
+  obtain ⟨S, hfull, hclosed⟩ := hT H hH hs hleft
+  let outside : Set Z(χ) := {z | b < R(z.val)}
+  let f (z : Z(χ)) := M(χ, H, z.val)
+  have hout : HasSum (outside.indicator f) 0 := by
+    have h := hfull.sub hclosed
+    rw [sub_self] at h
+    refine h.congr_fun fun z ↦ ?_
+    change (if b < R(z.val) then f z else 0) =
+      f z - (if R(z.val) ≤ b then f z else 0)
+    by_cases hz : R(z.val) ≤ b
+    · rw [ite_eq_right (not_lt_of_ge hz), ite_eq_left hz, sub_self]
+    · rw [ite_eq_left (lt_of_not_ge hz), ite_eq_right hz, sub_zero]
+  let e : {z : ℂ // 0 < D(χ, z) ∧ b < R(z)} ≃ outside :=
+    ⟨fun z ↦ ⟨⟨z.val, z.property.1⟩, z.property.2⟩,
+      fun z ↦ ⟨z.val.val, z.val.property, z.property⟩,
+      fun _ ↦ rfl, fun _ ↦ rfl⟩
+  exact e.hasSum_iff.mpr ((hasSum_subtype_iff_indicator (f := f) (s := outside)).mpr hout)
+
+/-- The closed-strip identity for all positive widths on above-one radial tests
+implies the original open-strip exterior cancellation. Use a smaller closed
+strip to exclude the two edges of the requested open strip as well. -/
+theorem traceFormula_exteriorZeros_of_closedStrip_radial_hasSum
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0)
+    {a : ℝ} (ha : 0 < a)
+    (hT : ∀ χ : PontryaginDual C𝔽, (∀ t, χ (τ t) = 1) → ∀ b : ℝ, 0 < b →
+      ∀ H : ℝ → ℂ, ContDiff ℝ (∞) H → HasCompactSupport H →
+        (∀ x : ℝ, x ≤ 1 / 4 → H x = 0) →
+        ∃ S : ℂ,
+          HasSum (fun z : Z(χ) ↦ M(χ, H, z.val)) S ∧
+          HasSum (fun z : Z(χ) ↦ if R(z.val) ≤ b then M(χ, H, z.val) else 0) S) :
+    let Zext := {z : {χ : PontryaginDual C𝔽 // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} × ℂ //
+      0 < D(z.1.val, z.2) ∧ a ≤ R(z.2)}
+    HasSum (fun z : Zext ↦
+      (D(z.val.1.val, z.val.2) : ℂ) *
+        modulatedFourierMellin (continuousIdeleClassNorm F) univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩
+          (ideleClassTamagawaMeasure F) φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ
+  intro χ hχ z hz
+  have hnone := isEmpty_fixedCharacterStrictExterior_of_closedStrip_radial_hasSum
+    τ hτ χ hχ (a / 2) (hT χ hχ (a / 2) (by positivity))
+  have hza : R(z) ≤ a / 2 := by
+    apply le_of_not_gt
+    intro h
+    exact hnone.false ⟨z, hz, h⟩
+  have hlo := le_abs_self (z.re - 1 / 2)
+  linarith
+
+end ClosedWidthBridge
 
 section SupportedReturnFactors
 
