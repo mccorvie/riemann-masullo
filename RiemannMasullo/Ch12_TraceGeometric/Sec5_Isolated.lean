@@ -6101,10 +6101,10 @@ theorem roughCoprimePart_moebius_mul_vonMangoldt (q : ℕ) :
   change roughCoprimePart q M * roughCoprimePart q V = -roughCoprimePart q (M.pmul T)
   rw [← roughCoprimePart_mul, hfull]
   ext n
-  rw [ArithmeticFunction.neg_apply]
+  rw [neg_apply]
   change (if n.Coprime q then (-(M.pmul T)) n else 0) =
     -(if n.Coprime q then (M.pmul T) n else 0)
-  rw [ArithmeticFunction.neg_apply]
+  rw [neg_apply]
   split <;> simp
 
 /-- The length of the hyperbolic cutoff window with both cutoffs at least one
@@ -6167,7 +6167,7 @@ theorem sum_hyperbolicCutoff_rough_moebius_vonMangoldt (q n : ℕ)
       have h : A * B =
           -roughCoprimePart q ((μ : ArithmeticFunction ℝ).pmul ArithmeticFunction.log) :=
         roughCoprimePart_moebius_mul_vonMangoldt q
-      rw [h, ArithmeticFunction.neg_apply]
+      rw [h, neg_apply]
 
 /-- A coprime-restricted Möbius divisor sum retains exactly the indices
 whose prime factors occur in the fixed restriction. -/
@@ -26420,6 +26420,72 @@ theorem integral_rightEdgeJet_moment (n : ℕ) {gap : ℝ} (hgap : 0 < gap) :
     simp only [div_eq_mul_inv, one_mul, inv_pow, mul_comm]
 
 end RightEdgeBulkMass
+
+section RelativeEdgeResolvent
+
+/-- The resolvent difference for an edge projection factors through that
+projection when the old resolvent is recomputed on its complementary space.
+The second identity gives the correction wholly inside the old space. -/
+theorem relativeResolvent_eq_selected_and_old {A : Type*} [Ring A] [StarRing A]
+    (p H R D : A) (hpp : p * p = p) (hp : star p = p)
+    (hH : star H = H) (hD : star D = D) (hHR : H * R = 1) (hRH : R * H = 1)
+    (hDq : D * (1 - p) = D) (hDH : D * H * (1 - p) = 1 - p) :
+    let W := p - D * H * p
+    R - D = W * R * star W ∧
+      (1 - p) * R * (1 - p) - D = (D * H * p) * R * star (D * H * p) := by
+  intro W
+  have hqD : (1 - p) * D = D := by
+    have h := congrArg star hDq
+    simpa only [star_mul, star_sub, star_one, hp, hD] using h
+  have hDHD : D * H * D = D := by
+    calc
+      D * H * D = D * H * ((1 - p) * D) := by rw [hqD]
+      _ = D := by rw [← mul_assoc, hDH, hqD]
+  have hW : W = 1 - D * H := by
+    dsimp only [W]
+    calc
+      p - D * H * p = 1 - D * H + (D * H * (1 - p) - (1 - p)) := by noncomm_ring
+      _ = 1 - D * H := by rw [hDH, sub_self, add_zero]
+  have hWs : star W = 1 - H * D := by
+    rw [hW, star_sub, star_one, star_mul, hH, hD]
+  have hfull : R - D = W * R * star W := by
+    rw [hWs, hW]
+    calc
+      R - D = R - D * (H * R) - (R * H) * D + D * (H * R) * H * D := by
+        rw [hHR, hRH, mul_one, one_mul, hDHD]
+        noncomm_ring
+      _ = (1 - D * H) * R * (1 - H * D) := by noncomm_ring
+  have hpzero : (1 - p) * p = 0 := by rw [sub_mul, one_mul, hpp, sub_self]
+  have hleft : (1 - p) * W = -(D * H * p) := by
+    dsimp only [W]
+    calc
+      (1 - p) * (p - D * H * p) = (1 - p) * p - ((1 - p) * D) * H * p := by
+        noncomm_ring
+      _ = -(D * H * p) := by rw [hpzero, hqD, zero_sub]
+  have hright : star W * (1 - p) = -star (D * H * p) := by
+    have h := congrArg star hleft
+    simpa only [star_mul, star_sub, star_one, hp, star_neg] using h
+  refine ⟨hfull, ?_⟩
+  calc
+    (1 - p) * R * (1 - p) - D =
+        (1 - p) * R * (1 - p) - (1 - p) * D * (1 - p) := by rw [hqD, hDq]
+    _ = (1 - p) * (R - D) * (1 - p) := by noncomm_ring
+    _ = ((1 - p) * W) * R * (star W * (1 - p)) := by rw [hfull]; noncomm_ring
+    _ = (D * H * p) * R * star (D * H * p) := by rw [hleft, hright]; noncomm_ring
+
+/-- The full relative resolvent and the correction on the recomputed old
+space are positive for a positive full resolvent. -/
+theorem relativeResolvent_nonneg {A : Type*} [Ring A] [StarRing A]
+    [PartialOrder A] [StarOrderedRing A]
+    (p H R D : A) (hpp : p * p = p) (hp : star p = p)
+    (hH : star H = H) (hD : star D = D) (hHR : H * R = 1) (hRH : R * H = 1)
+    (hDq : D * (1 - p) = D) (hDH : D * H * (1 - p) = 1 - p) (hR : 0 ≤ R) :
+    0 ≤ R - D ∧ 0 ≤ (1 - p) * R * (1 - p) - D := by
+  obtain ⟨hfull, hold⟩ := relativeResolvent_eq_selected_and_old p H R D hpp hp hH hD hHR hRH hDq hDH
+  exact ⟨hfull.symm ▸ star_right_conjugate_nonneg hR _,
+    hold.symm ▸ star_right_conjugate_nonneg hR _⟩
+
+end RelativeEdgeResolvent
 
 section SupportedSlabScattering
 
