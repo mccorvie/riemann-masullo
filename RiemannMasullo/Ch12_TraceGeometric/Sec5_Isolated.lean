@@ -27135,6 +27135,15 @@ section CausalUpperWall
 open Filter
 open scoped Topology
 
+private theorem strictCausalCut_mul_pow_eq {R : Type*} [Monoid R]
+    (B : R) (cut : ℕ → R) (hzero : cut 0 = 1)
+    (hstep : ∀ n, cut (n + 1) * B * cut n = B * cut n) (k : ℕ) :
+    cut k * B ^ k = B ^ k := by
+  induction k with
+  | zero => simp [hzero]
+  | succ k hk =>
+    rw [pow_succ' B, ← hk, ← mul_assoc, ← mul_assoc, hstep, mul_assoc, hk]
+
 set_option maxHeartbeats 800000 in
 private theorem eq_zero_of_outputTail_eigenfunctional
     {𝕜 H : Type*} [NontriviallyNormedField 𝕜] [NormedAddCommGroup H] [NormedSpace 𝕜 H]
@@ -27197,15 +27206,83 @@ theorem eq_zero_of_strictCausalCut_eigenfunctional
     (ℓ : H →L[𝕜] 𝕜) (hℓ : ℓ ≠ 0) (eigen : 𝕜) (hrow : ℓ.comp T = eigen • ℓ) :
     eigen = 0 := by
   apply eq_zero_of_outputTail_eigenfunctional T cut _ hsmall ℓ hℓ eigen hrow
-  have hpower (n : ℕ) : cut n * T ^ n = T ^ n := by
-    induction n with
-    | zero => simp [hzero]
-    | succ n hn =>
-      rw [pow_succ' T, ← hn, ← mul_assoc, ← mul_assoc, hstep, mul_assoc, hn]
   intro n
   refine ⟨n, fun m hm ↦ ?_⟩
   obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hm
-  rw [pow_add, ← mul_assoc, hpower]
+  rw [pow_add, ← mul_assoc, strictCausalCut_mul_pow_eq T cut hzero hstep]
+
+private theorem summable_scaled_pow_of_strictCausalCut
+    {𝕜 R : Type*} [NontriviallyNormedField 𝕜] [NormedRing R]
+    [NormedAlgebra 𝕜 R] [CompleteSpace R]
+    (B : R) (cut : ℕ → R) (hzero : cut 0 = 1)
+    (hstep : ∀ n, cut (n + 1) * B * cut n = B * cut n)
+    (hsmall : Tendsto (fun n ↦ ‖cut n * B‖) atTop (𝓝 0)) (z : 𝕜) :
+    Summable (fun j : ℕ ↦ (z • B) ^ j) := by
+  have hz : Tendsto (fun n ↦ ‖z‖ * ‖cut n * B‖) atTop (𝓝 0) := by
+    simpa only [mul_zero] using tendsto_const_nhds.mul hsmall
+  obtain ⟨n, hn⟩ := (hz.eventually (eventually_lt_nhds zero_lt_one)).exists
+  let U := z • (cut n * B)
+  have hU : ‖U‖ < 1 := by simpa [U, norm_smul] using hn
+  have htail (j : ℕ) : cut n * (z • B) ^ (n + j) = (z • B) ^ (n + j) := by
+    rw [smul_pow, mul_smul_comm, pow_add B, ← mul_assoc,
+      strictCausalCut_mul_pow_eq B cut hzero hstep]
+  have hpow (j : ℕ) : U ^ j * (z • B) ^ n = (z • B) ^ (n + j) := by
+    induction j with
+    | zero => simp
+    | succ j hj =>
+      rw [pow_succ' U, mul_assoc, hj]
+      calc
+        U * (z • B) ^ (n + j) = cut n * (z • B) ^ (n + (j + 1)) := by
+          rw [← Nat.add_assoc, pow_succ' (z • B) (n + j), ← mul_assoc, mul_smul_comm]
+        _ = _ := htail (j + 1)
+  apply (summable_nat_add_iff n).mp
+  simpa only [hpow, Nat.add_comm] using
+    (summable_geometric_of_norm_lt_one hU).mul_right ((z • B) ^ n)
+
+private theorem isUnit_one_sub_smul_of_strictCausalCut_mul
+    {𝕜 R : Type*} [NontriviallyNormedField 𝕜] [NormedRing R]
+    [NormedAlgebra 𝕜 R] [CompleteSpace R]
+    (A B : R) (cut : ℕ → R) (hzero : cut 0 = 1)
+    (hstep : ∀ n, cut (n + 1) * B * cut n = B * cut n)
+    (hsmall : Tendsto (fun n ↦ ‖cut n * B‖) atTop (𝓝 0))
+    (hagree : A * A = B * A) (z : 𝕜) :
+    IsUnit (1 - z • A) := by
+  have hscaled : (z • A) * (z • A) = (z • B) * (z • A) := by
+    simp only [smul_mul_assoc, mul_smul_comm, hagree]
+  have hpow (n : ℕ) : (z • A) ^ (n + 1) = (z • B) ^ n * (z • A) := by
+    induction n with
+    | zero => simp
+    | succ n hn =>
+      rw [pow_succ (z • A), hn, mul_assoc, hscaled, ← mul_assoc, ← pow_succ]
+  have hs : Summable (fun n : ℕ ↦ (z • A) ^ n) := by
+    apply (summable_nat_add_iff 1).mp
+    simpa only [hpow] using
+      (summable_scaled_pow_of_strictCausalCut B cut hzero hstep hsmall z).mul_right (z • A)
+  exact ⟨⟨1 - z • A, ∑' n : ℕ, (z • A) ^ n,
+    hs.one_sub_mul_tsum_pow, hs.tsum_pow_mul_one_sub⟩, rfl⟩
+
+/-- Paper: (12.4.1.8–10), p. 517, and (12.5.1.4), p. 520.
+Reconstruction: A wall difference whose image is in a space where it agrees with
+a strictly causal comparison wall has no nonzero spectrum. The equation
+`A * A = B * A` records that agreement on the image of the difference. -/
+theorem spectrum_subset_singleton_of_strictCausalCut_mul
+    {𝕜 R : Type*} [NontriviallyNormedField 𝕜] [NormedRing R]
+    [NormedAlgebra 𝕜 R] [CompleteSpace R]
+    (A B : R) (cut : ℕ → R) (hzero : cut 0 = 1)
+    (hstep : ∀ n, cut (n + 1) * B * cut n = B * cut n)
+    (hsmall : Tendsto (fun n ↦ ‖cut n * B‖) atTop (𝓝 0))
+    (hagree : A * A = B * A) :
+    spectrum 𝕜 A ⊆ {0} := by
+  intro z hz
+  by_contra h
+  have hne : z ≠ 0 := by simpa using h
+  have hunit := isUnit_one_sub_smul_of_strictCausalCut_mul A B cut hzero hstep hsmall hagree z⁻¹
+  have hscaled : IsUnit (z • (1 - z⁻¹ • A)) := by
+    rw [Algebra.smul_def]
+    exact ((isUnit_iff_ne_zero.mpr hne).map (algebraMap 𝕜 R)).mul hunit
+  apply spectrum.mem_iff.mp hz
+  simpa only [smul_sub, smul_smul, mul_inv_cancel₀ hne, one_smul,
+    ← Algebra.algebraMap_eq_smul_one] using hscaled
 
 end CausalUpperWall
 
