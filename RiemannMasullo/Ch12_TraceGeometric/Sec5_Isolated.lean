@@ -6023,6 +6023,41 @@ theorem sum_rough_moebius_log_eq_first_prime_band {q Y U : ℕ}
       exact hc (hp.coprime_iff_not_dvd.mpr fun hd ↦ (not_le_of_gt hY) ((hq n hp).mp hd))
     simp [roughCoprimePart, hc, h]
 
+/-- Double centering moves the difference from the balanced rough convolution
+to the short correction and a logarithmic count column. This is the finite
+coefficient identity for the comparison on pp. 519–520. -/
+theorem roughCoprimePart_double_centered_vaughan (q : ℕ)
+    (shortMoebius shortMangoldt moebiusCenter mangoldtCenter : ArithmeticFunction ℝ) :
+    let Z := roughCoprimePart q (ζ : ArithmeticFunction ℝ)
+    let M := roughCoprimePart q (μ : ArithmeticFunction ℝ)
+    let V := roughCoprimePart q ArithmeticFunction.vonMangoldt
+    let T := roughCoprimePart q ArithmeticFunction.log
+    let J := shortMangoldt + mangoldtCenter
+    let E := shortMoebius + moebiusCenter
+    V - (M - E) * (V - J) * Z = J + E * (T - J * Z) := by
+  intro Z M V T J E
+  have hMZ : M * Z = 1 := roughCoprimePart_moebius_mul_zeta q
+  have hT : V * Z = T := by
+    dsimp [V, Z, T]
+    rw [← roughCoprimePart_mul, ArithmeticFunction.vonMangoldt_mul_zeta]
+  rw [← hT]
+  calc
+    _ = V - (V - J) * (M * Z) + E * (V * Z - J * Z) := by ring
+    _ = _ := by rw [hMZ, mul_one]; abel
+
+/-- If one prime exceeds the long-divisor cutoff and its complementary
+factor is below the cutoff, the complete long Möbius row is supported
+only at the unit complementary factor. -/
+theorem sum_large_moebius_divisors_prime_mul_eq_neg_unit {p c U : ℕ}
+    (hp : p.Prime) (hc : 0 < c) (hcU : c ≤ U) (hUp : U < p) :
+    (∑ a ∈ (p * c).divisors.filter (fun a ↦ U < a), μ a) =
+      if c = 1 then -1 else 0 := by
+  have h : ((∑ a ∈ (p * c).divisors.filter (fun a ↦ U < a), μ a : ℤ) : ℝ) =
+      if c = 1 then -1 else 0 := by
+    simpa only [Int.cast_sum, mul_zero, zero_sub, neg_neg, mul_one, sub_zero] using
+      sum_centered_moebius_large_prime_sector hp hc hcU hUp 0 (-1)
+  split_ifs at h ⊢ <;> exact_mod_cast h
+
 /-- A coprime-restricted Möbius divisor sum retains exactly the indices
 whose prime factors occur in the fixed restriction. -/
 theorem sum_coprime_divisors_moebius_eq_support {m k : ℕ}
