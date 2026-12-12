@@ -26515,6 +26515,34 @@ theorem relativeSourceCovariance_eq_selected {A : Type*} [Ring A] [StarRing A]
     _ = (star T * W) * R * (star W * T) := by rw [hfull]; noncomm_ring
     _ = _ := by rw [hleft, hright]
 
+open scoped InnerProductSpace in
+/-- For a source trial, the difference from the receiver resolvent form is the
+squared error in the regularized normal equation norm. The trial can have a
+smaller support than the exact source solution. -/
+theorem regularizedSourceTrial_energy {E H : Type*}
+    [NormedAddCommGroup E] [InnerProductSpace ℂ E] [CompleteSpace E]
+    [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (T : E →L[ℂ] H) (ε : ℝ) (f y : H) (x v : E)
+    (hy : f - T x = y) (hnormal : T.adjoint y = (ε : ℂ) • x) :
+    ‖f - T v‖ ^ 2 + ε * ‖v‖ ^ 2 =
+      RCLike.re ⟪y, f⟫_ℂ + ‖T (v - x)‖ ^ 2 + ε * ‖v - x‖ ^ 2 := by
+  have hresidual : f - T v = y - T (v - x) := by
+    rw [map_sub, ← hy]
+    abel
+  have hsource : ‖v‖ ^ 2 = ‖x‖ ^ 2 + 2 * RCLike.re ⟪x, v - x⟫_ℂ + ‖v - x‖ ^ 2 := by
+    have hadd : x + (v - x) = v := by abel
+    simpa only [hadd] using norm_add_sq (𝕜 := ℂ) x (v - x)
+  have hcross (w : E) : RCLike.re ⟪y, T w⟫_ℂ = ε * RCLike.re ⟪x, w⟫_ℂ := by
+    change (⟪y, T w⟫_ℂ).re = ε * (⟪x, w⟫_ℂ).re
+    rw [← T.adjoint_inner_left, hnormal, inner_smul_left]
+    simp
+  have hform : RCLike.re ⟪y, f⟫_ℂ = ‖y‖ ^ 2 + ε * ‖x‖ ^ 2 := by
+    have hsum : f = y + T x := by rw [← hy]; abel
+    rw [hsum, inner_add_right, map_add, hcross, ← norm_sq_eq_re_inner (𝕜 := ℂ),
+      ← norm_sq_eq_re_inner (𝕜 := ℂ)]
+  rw [hresidual, norm_sub_sq (𝕜 := ℂ), hcross, hform, hsource]
+  ring
+
 end RelativeEdgeResolvent
 
 section SupportedSlabScattering
