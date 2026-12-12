@@ -15803,6 +15803,104 @@ private theorem prescribedIndentationWeight_hasSum {b : I𝔽 → ℝ}
         simp only [w, tsum_mul_left, (hf y).tsum_eq, mul_one, (hf x).tsum_eq]
   exact (htot ▸ he.prod.hasSum).congr_fun hW
 
+private theorem hasSum_norm_divisorialKernelDifference (S : Finset V)
+    (hSat : ∀ v ∈ S, ∀ w : V, w.under (𝓞 ℚ) = v.under (𝓞 ℚ) → w ∈ S)
+    (D : I𝔽 × I𝔽 → ℂ) (xy : I𝔽 × I𝔽) :
+    HasSum (fun k ↦ ‖divisorialKernelDifference S k D xy‖)
+      ‖(sLocalDivisorialStratum F S).indicator (fun _ ↦ D xy) xy.2 - D xy‖ := by
+  classical
+  let N : I𝔽 × I𝔽 → ℂ := fun p ↦ ‖D p‖
+  have h := (Complex.reCLM.hasSum (hasSum_divisorialKernelDifference S hSat N xy)).neg
+  have hval : -(Complex.reCLM
+      ((sLocalDivisorialStratum F S).indicator (fun _ ↦ N xy) xy.2 - N xy)) =
+      ‖(sLocalDivisorialStratum F S).indicator (fun _ ↦ D xy) xy.2 - D xy‖ := by
+    by_cases hy : xy.2 ∈ sLocalDivisorialStratum F S <;> simp [hy, N]
+  rw [← hval]
+  apply h.congr_fun
+  intro k
+  by_cases hnext : xy.2 ∈ divisorialStratum F (primaryDivisorialPlaces F S (k + 1))
+  · have hold : xy.2 ∈ divisorialStratum F (primaryDivisorialPlaces F S k) :=
+      fun v hv ↦ hnext v (primaryDivisorialPlaces_mono S (Nat.le_succ k) hv)
+    simp [divisorialKernelDifference, divisorialIndicator_eq_indicator, hnext, hold]
+  · by_cases hold : xy.2 ∈ divisorialStratum F (primaryDivisorialPlaces F S k) <;>
+      simp [divisorialKernelDifference, divisorialIndicator_eq_indicator, hnext, hold, N]
+
+/-- Paper: (11.3.1.4), p. 494, and the series under the diagonal integral, p. 520.
+After normalizing a fixed indentation, the sum of the absolute shell sizes over both
+indices is bounded by the size of the original quotient kernel at the sampled pair. -/
+theorem summable_norm_divisorialIndentationShells (S : Finset V)
+    (hSat : ∀ v ∈ S, ∀ w : V, w.under (𝓞 ℚ) = v.under (𝓞 ℚ) → w ∈ S)
+    {b : I𝔽 → ℝ} (hb : IsIndentation H𝔽 Measure.count b)
+    (K : C𝔽 × C𝔽 → ℂ) (x y : I𝔽) :
+    let shell (i : H𝔽 × ℕ) : ℂ := divisorialKernelDifference S i.2
+      (diagonalIndentationLift H𝔽 Measure.count b K) (x, (i.1 : I𝔽) * y)
+    Summable (fun i ↦ ‖shell i‖) ∧ (∑' i, ‖shell i‖) ≤ ‖K (π𝔽 x, π𝔽 y)‖ := by
+  classical
+  intro shell
+  let D := diagonalIndentationLift H𝔽 Measure.count b K
+  have hD (h : H𝔽) : ‖D (x, (h : I𝔽) * y)‖ =
+      W(b) (x, (h : I𝔽) * y) * ‖K (π𝔽 x, π𝔽 y)‖ := by
+    have hπ : π𝔽 (h : I𝔽) = 1 := (QuotientGroup.eq_one_iff _).mpr h.property
+    have hpos : 0 ≤ W(b) (x, (h : I𝔽) * y) :=
+      integral_nonneg fun r ↦ mul_nonneg (hb.2.1 _) (hb.2.1 _)
+    change ‖(W(b) (x, (h : I𝔽) * y) : ℂ) * K (π𝔽 x, π𝔽 ((h : I𝔽) * y))‖ = _
+    have hy : π𝔽 ((h : I𝔽) * y) = π𝔽 y :=
+      ((π𝔽).map_mul (h : I𝔽) y).trans <|
+        (congrArg (fun z : I𝔽 ⧸ H𝔽 ↦ z * π𝔽 y) hπ).trans (one_mul (π𝔽 y))
+    rw [hy, norm_mul, Complex.norm_real, Real.norm_of_nonneg hpos]
+  have hsum (h : H𝔽) := hasSum_norm_divisorialKernelDifference S hSat D (x, (h : I𝔽) * y)
+  have hbound (h : H𝔽) : (∑' k, ‖shell (h, k)‖) ≤
+      W(b) (x, (h : I𝔽) * y) * ‖K (π𝔽 x, π𝔽 y)‖ := by
+    change (∑' k, ‖divisorialKernelDifference S k D (x, (h : I𝔽) * y)‖) ≤ _
+    rw [(hsum h).tsum_eq]
+    by_cases hmem : (h : I𝔽) * y ∈ sLocalDivisorialStratum F S
+    · rw [indicator_of_mem hmem, sub_self, norm_zero, ← hD]
+      exact norm_nonneg _
+    · rw [indicator_of_notMem hmem, zero_sub, norm_neg, hD]
+  have hweight := (prescribedIndentationWeight_hasSum hb x y).mul_right ‖K (π𝔽 x, π𝔽 y)‖
+  have hinner : Summable fun h ↦ ∑' k, ‖shell (h, k)‖ :=
+    .of_nonneg_of_le (fun h ↦ tsum_nonneg fun k ↦ norm_nonneg _) hbound hweight.summable
+  have hs : Summable fun i ↦ ‖shell i‖ :=
+    (summable_prod_of_nonneg (fun _ ↦ norm_nonneg _)).mpr ⟨fun h ↦ (hsum h).summable, hinner⟩
+  refine ⟨hs, ?_⟩
+  rw [hs.tsum_prod]
+  simpa only [hweight.tsum_eq, one_mul] using hinner.tsum_le_tsum hbound hweight.summable
+
+/-- Paper: (11.3.1.4), p. 494, and Theorem 12.5.1.1, p. 520.
+For a fixed normalized indentation of a quotient kernel with an integrable sampled
+slice, the absolute integrals of the shell terms are summable and bounded by the
+integral of the original slice. In particular, this shell sum can be integrated
+term by term. -/
+theorem hasSum_integral_divisorialIndentationShells {X : Type*} [MeasurableSpace X]
+    (μ : Measure X) (S : Finset V)
+    (hSat : ∀ v ∈ S, ∀ w : V, w.under (𝓞 ℚ) = v.under (𝓞 ℚ) → w ∈ S)
+    {b : I𝔽 → ℝ} (hb : IsIndentation H𝔽 Measure.count b)
+    (K : C𝔽 × C𝔽 → ℂ) (x y : X → I𝔽)
+    (hK : Integrable (fun t ↦ K (π𝔽 (x t), π𝔽 (y t))) μ)
+    (hMeas : ∀ i : H𝔽 × ℕ, AEStronglyMeasurable (fun t ↦ divisorialKernelDifference S i.2
+      (diagonalIndentationLift H𝔽 Measure.count b K) (x t, (i.1 : I𝔽) * y t)) μ) :
+    let shell (i : H𝔽 × ℕ) (t : X) : ℂ := divisorialKernelDifference S i.2
+      (diagonalIndentationLift H𝔽 Measure.count b K) (x t, (i.1 : I𝔽) * y t)
+    (∑' i, ∫ t, ‖shell i t‖ ∂μ) ≤ ∫ t, ‖K (π𝔽 (x t), π𝔽 (y t))‖ ∂μ ∧
+      HasSum (fun i ↦ ∫ t, shell i t ∂μ) (∫ t, (∑' i, shell i t) ∂μ) := by
+  classical
+  intro shell
+  let : Countable F := Countable.of_moduleFinite (R := ℚ)
+  let : Countable Fˣ := Units.val_injective.countable
+  let : Countable H𝔽 := (IdeleGroup.unitEmbedding (𝓞 F) F).rangeRestrict_surjective.countable
+  have hp (t : X) := summable_norm_divisorialIndentationShells S hSat hb K (x t) (y t)
+  have hterm (i : H𝔽 × ℕ) : Integrable (shell i) μ :=
+    hK.norm.mono' (hMeas i) (ae_of_all _ fun t ↦
+      ((hp t).1.le_tsum i fun j _ ↦ norm_nonneg (shell j t)).trans (hp t).2)
+  have hfinite (s : Finset (H𝔽 × ℕ)) :
+      (∑ i ∈ s, ∫ t, ‖shell i t‖ ∂μ) ≤ ∫ t, ‖K (π𝔽 (x t), π𝔽 (y t))‖ ∂μ := by
+    rw [← integral_finsetSum s fun i _ ↦ (hterm i).norm]
+    apply integral_mono (integrable_finsetSum s fun i _ ↦ (hterm i).norm) hK.norm
+    intro t
+    exact ((hp t).1.sum_le_tsum s fun i _ ↦ norm_nonneg (shell i t)).trans (hp t).2
+  have hs := summable_of_sum_le (fun i ↦ integral_nonneg fun t ↦ norm_nonneg (shell i t)) hfinite
+  exact ⟨hs.tsum_le_of_sum_le hfinite, hasSum_integral_of_summable_integral_norm hterm hs⟩
+
 local instance instIdeleClassMeasurableSpacePrescribedIndentation : MeasurableSpace C𝔽 :=
   borel _
 
