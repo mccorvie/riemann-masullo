@@ -26762,6 +26762,150 @@ theorem integral_rightEdgeJet_annularProfile_pos (m : ℕ) (hm : 0 < m)
   exact intervalIntegral.integral_pos hab hc.continuousOn (fun x _ ↦ (hp x).le)
     ⟨a, left_mem_Icc.mpr hab.le, hp a⟩
 
+section FactorialRightEdgeGram
+
+open Matrix Finset
+open scoped Matrix
+
+private theorem sum_fin_edgeJet_choose_mul {m : ℕ} (i j : Fin m) :
+    (∑ k : Fin m, i.val.choose k.val * j.val.choose k.val) =
+      (i.val + j.val).choose j.val := by
+  rw [Fin.sum_univ_eq_sum_range (fun k ↦ i.val.choose k * j.val.choose k)]
+  rw [Nat.add_choose_eq i.val j.val j.val, Nat.sum_antidiagonal_eq_sum_range_succ_mk]
+  calc
+    (∑ k ∈ range m, i.val.choose k * j.val.choose k) =
+        ∑ k ∈ range (j.val + 1), i.val.choose k * j.val.choose k := by
+      symm
+      apply Finset.sum_subset (range_subset_range.mpr (Nat.succ_le_of_lt j.isLt))
+      intro k hk hnot
+      have hlt : j.val < k := by
+        simpa only [Finset.mem_range, not_lt, Nat.succ_le_iff] using hnot
+      rw [Nat.choose_eq_zero_of_lt hlt, mul_zero]
+    _ = _ := by
+      refine Finset.sum_congr rfl fun k hk ↦ ?_
+      rw [Nat.choose_symm (Finset.mem_range_succ_iff.mp hk)]
+
+/-- The full rescaled polynomial-jet Gram factors through the lower
+triangular Pascal matrix with factorial row weights. -/
+theorem rightEdgeJet_factorialGram_eq_pascal (m : ℕ) {gap : ℝ} (hgap : gap ≠ 0) :
+    let L : Matrix (Fin m) (Fin m) ℝ := Matrix.of fun i k ↦
+      ((i.val.factorial : ℝ) / (2 * gap) ^ i.val) * (i.val.choose k.val : ℝ)
+    Matrix.of (fun i j : Fin m ↦ ((i.val + j.val).factorial : ℝ) /
+      (2 * gap) ^ (i.val + j.val + 1)) = (2 * gap)⁻¹ • (L * Lᵀ) := by
+  dsimp
+  ext i j
+  simp only [Matrix.of_apply, Matrix.smul_apply, smul_eq_mul, Matrix.mul_apply]
+  have hd : 2 * gap ≠ 0 := mul_ne_zero (by norm_num) hgap
+  have hchoose : (∑ k : Fin m, (i.val.choose k.val : ℝ) * (j.val.choose k.val : ℝ)) =
+      ((i.val + j.val).choose j.val : ℝ) := by
+    exact_mod_cast sum_fin_edgeJet_choose_mul i j
+  have hfact : ((i.val + j.val).choose j.val : ℝ) * (i.val.factorial : ℝ) *
+      (j.val.factorial : ℝ) = ((i.val + j.val).factorial : ℝ) := by
+    exact_mod_cast Nat.add_choose_mul_factorial_mul_factorial i.val j.val
+  calc
+    _ = (2 * gap)⁻¹ *
+        (((i.val.factorial : ℝ) / (2 * gap) ^ i.val) *
+        ((j.val.factorial : ℝ) / (2 * gap) ^ j.val) *
+        (∑ k : Fin m, (i.val.choose k.val : ℝ) * (j.val.choose k.val : ℝ))) := by
+      rw [hchoose, pow_succ, pow_add, ← hfact]
+      field_simp [hd]
+    _ = _ := by
+      rw [Finset.mul_sum]
+      congr 1
+      apply Finset.sum_congr rfl
+      intro k hk
+      ring
+
+/-- The actual full right-wing factorial normalization is positive
+definite at every finite jet order. -/
+theorem posDef_rightEdgeJet_factorialGram (m : ℕ) {gap : ℝ} (hgap : 0 < gap) :
+    (Matrix.of (fun i j : Fin m ↦ ((i.val + j.val).factorial : ℝ) /
+      (2 * gap) ^ (i.val + j.val + 1))).PosDef := by
+  let L : Matrix (Fin m) (Fin m) ℝ := Matrix.of fun i k ↦
+    ((i.val.factorial : ℝ) / (2 * gap) ^ i.val) * (i.val.choose k.val : ℝ)
+  have hL : L.IsLowerTriangular := by
+    intro i j hij
+    simp [L, Nat.choose_eq_zero_of_lt (show i.val < j.val from hij)]
+  have hdet : L.det ≠ 0 := hL.det_ne_zero_iff.mpr fun i ↦ by
+    simp [L, Matrix.diag, ne_of_gt hgap, Nat.factorial_ne_zero]
+  have hunit : IsUnit L := (Matrix.isUnit_iff_isUnit_det L).mpr (isUnit_iff_ne_zero.mpr hdet)
+  have hd : (Matrix.diagonal (fun _ : Fin m ↦ (2 * gap)⁻¹)).PosDef :=
+    Matrix.posDef_diagonal_iff.mpr (fun _ ↦ by positivity)
+  have hp := hd.mul_mul_conjTranspose_same
+    (B := L) (Matrix.vecMul_injective_iff_isUnit.mpr hunit)
+  rw [rightEdgeJet_factorialGram_eq_pascal m (ne_of_gt hgap)]
+  change ((2 * gap)⁻¹ • (L * Lᵀ)).PosDef
+  simpa only [← Matrix.smul_eq_mul_diagonal, Matrix.conjTranspose_eq_transpose_of_trivial,
+    Matrix.smul_mul] using hp
+
+/-- On the full rescaled right wing, the normalized polynomial-jet
+density has total mass equal to its multiplicity. -/
+theorem integral_rightEdgeJet_factorialProfile_mass (m : ℕ) :
+    let G : Matrix (Fin m) (Fin m) ℝ := Matrix.of fun i j ↦
+      ((i.val + j.val).factorial : ℝ) / 2 ^ (i.val + j.val + 1)
+    (∫ x in Ioi (0 : ℝ),
+      ((fun i : Fin m ↦ x ^ i.val) ⬝ᵥ (G⁻¹ *ᵥ fun j ↦ x ^ j.val)) *
+        Real.exp (-2 * x)) = (m : ℝ) := by
+  let G : Matrix (Fin m) (Fin m) ℝ := Matrix.of fun i j ↦
+    ((i.val + j.val).factorial : ℝ) / 2 ^ (i.val + j.val + 1)
+  change (∫ x in Ioi (0 : ℝ),
+    ((fun i : Fin m ↦ x ^ i.val) ⬝ᵥ (G⁻¹ *ᵥ fun j ↦ x ^ j.val)) *
+      Real.exp (-2 * x)) = (m : ℝ)
+  have hG : G.PosDef := by
+    simpa only [mul_one] using posDef_rightEdgeJet_factorialGram m (gap := 1) zero_lt_one
+  let f (i j : Fin m) (x : ℝ) :=
+    G⁻¹ i j * (x ^ (i.val + j.val) * Real.exp (-2 * x))
+  have hf (i j : Fin m) : IntegrableOn (f i j) (Ioi (0 : ℝ)) := by
+    have hs : (-1 : ℝ) < ((i.val + j.val : ℕ) : ℝ) :=
+      lt_of_lt_of_le (by norm_num) (Nat.cast_nonneg _)
+    have h := integrableOn_rpow_mul_exp_neg_mul_rpow
+      (p := 1) (b := 2) hs zero_lt_one (by norm_num)
+    exact (by simpa only [Real.rpow_natCast, Real.rpow_one] using h :
+      IntegrableOn (fun x : ℝ ↦ x ^ (i.val + j.val) * Real.exp (-2 * x)) (Ioi 0)).const_mul _
+  have hrow (i : Fin m) : IntegrableOn (fun x ↦ ∑ j : Fin m, f i j x) (Ioi (0 : ℝ)) :=
+    integrable_finsetSum _ (fun j _ ↦ hf i j)
+  have hentries (i j : Fin m) : (∫ x in Ioi (0 : ℝ), f i j x) = G⁻¹ i j * G j i := by
+    have hneg (x : ℝ) : -(2 * x) = -2 * x := by ring
+    have hmoment :
+        (∫ x in Ioi (0 : ℝ), x ^ (i.val + j.val) * Real.exp (-2 * x)) =
+          ((i.val + j.val).factorial : ℝ) / 2 ^ (i.val + j.val + 1) := by
+      simpa only [mul_one, hneg] using
+        integral_rightEdgeJet_moment (i.val + j.val) (gap := 1) zero_lt_one
+    simp only [f, integral_const_mul, G, Matrix.of_apply]
+    rw [hmoment, Nat.add_comm i.val j.val]
+  have hsum (x : ℝ) :
+      ((fun i : Fin m ↦ x ^ i.val) ⬝ᵥ (G⁻¹ *ᵥ fun j ↦ x ^ j.val)) *
+        Real.exp (-2 * x) = ∑ i : Fin m, ∑ j : Fin m, f i j x := by
+    simp only [f, dotProduct, Matrix.mulVec, Finset.sum_mul, Finset.mul_sum, pow_add]
+    apply Finset.sum_congr rfl
+    intro i hi
+    apply Finset.sum_congr rfl
+    intro j hj
+    ring
+  simp_rw [hsum]
+  rw [integral_finsetSum _ fun i _ ↦ hrow i]
+  simp_rw [integral_finsetSum _ fun j _ ↦ hf _ j, hentries]
+  change Matrix.trace (G⁻¹ * G) = _
+  rw [Matrix.nonsing_inv_mul G (G.isUnit_iff_isUnit_det.mp hG.isUnit), Matrix.trace_one]
+  simp
+
+/-- Every nonempty finite jet block has positive observed annular mass
+with the factorial Gram that normalizes its full rescaled right wing. -/
+theorem integral_rightEdgeJet_factorialProfile_pos (m : ℕ) (hm : 0 < m)
+    {a b : ℝ} (hab : a < b) :
+    let G : Matrix (Fin m) (Fin m) ℝ := Matrix.of fun i j ↦
+      ((i.val + j.val).factorial : ℝ) / 2 ^ (i.val + j.val + 1)
+    0 < ∫ x in a..b,
+      ((fun i : Fin m ↦ x ^ i.val) ⬝ᵥ (G⁻¹ *ᵥ fun j ↦ x ^ j.val)) *
+        Real.exp (-2 * x) := by
+  let G : Matrix (Fin m) (Fin m) ℝ := Matrix.of fun i j ↦
+    ((i.val + j.val).factorial : ℝ) / 2 ^ (i.val + j.val + 1)
+  have hG : G.PosDef := by
+    simpa only [mul_one] using posDef_rightEdgeJet_factorialGram m (gap := 1) zero_lt_one
+  exact integral_rightEdgeJet_annularProfile_pos m hm G hG hab
+
+end FactorialRightEdgeGram
+
 end RightEdgeBulkMass
 
 section RelativeEdgeResolvent
