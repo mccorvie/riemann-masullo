@@ -26908,6 +26908,78 @@ end FactorialRightEdgeGram
 
 end RightEdgeBulkMass
 
+section SoninProjectionComparison
+
+open scoped InnerProductSpace
+
+private theorem projection_range_norm_mul_le_adjoint
+    {E F : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E] [CompleteSpace E]
+    [NormedAddCommGroup F] [InnerProductSpace ℂ F] [CompleteSpace F]
+    (B : E →L[ℂ] F) [B.range.HasOrthogonalProjection]
+    {a : ℝ} (ha : ∀ y, a * ‖y‖ ≤ ‖B y‖) (x : F) :
+    a * ‖B.range.orthogonalProjectionOnto x‖ ≤ ‖B.adjoint x‖ := by
+  let v := B.range.orthogonalProjectionOnto x
+  obtain ⟨y, hy⟩ : ∃ y, B y = (v : F) := v.property
+  have hpair : inner ℂ (B.adjoint x) y = inner ℂ v v := by
+    rw [B.adjoint_inner_left, hy]
+    exact (B.range.inner_orthogonalProjectionOnto_eq_of_mem_right v x).symm
+  have hnorm : ‖v‖ ^ 2 ≤ ‖B.adjoint x‖ * ‖y‖ := by
+    have h := norm_inner_le_norm (𝕜 := ℂ) (B.adjoint x) y
+    rw [hpair, inner_self_eq_norm_sq_to_K, norm_pow, RCLike.norm_ofReal,
+      abs_of_nonneg (norm_nonneg _)] at h
+    exact h
+  by_cases h0 : ‖y‖ = 0
+  · have hzero := norm_eq_zero.mp h0
+    have hv : (v : F) = 0 := by rw [← hy, hzero, map_zero]
+    change a * ‖v‖ ≤ ‖B.adjoint x‖
+    change a * ‖(v : F)‖ ≤ ‖B.adjoint x‖
+    simp [hv]
+  · have hypos : 0 < ‖y‖ := lt_of_le_of_ne (norm_nonneg y) (Ne.symm h0)
+    have hlow : a * ‖y‖ ≤ ‖v‖ := by
+      change a * ‖y‖ ≤ ‖(v : F)‖
+      rw [← hy]
+      exact ha y
+    change a * ‖v‖ ≤ ‖B.adjoint x‖
+    apply le_of_mul_le_mul_right _ hypos
+    calc
+      (a * ‖v‖) * ‖y‖ = (a * ‖y‖) * ‖v‖ := by ring
+      _ ≤ ‖v‖ * ‖v‖ := mul_le_mul_of_nonneg_right hlow (norm_nonneg v)
+      _ ≤ _ := by simpa only [pow_two] using hnorm
+
+/-- Paper: §12.3, p. 514, and Theorem 12.5.1.1, pp. 519–520.
+The test norm on a transported closed subspace is bounded by the
+adjoint-transported test norm on the reference space, divided by a
+positive lower bound for the transport. This permits a bound on the
+actual orthogonal projection without an explicit Gram inverse. -/
+theorem transport_subspace_projection_norm_bound
+    {E F : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E] [CompleteSpace E]
+    [NormedAddCommGroup F] [InnerProductSpace ℂ F] [CompleteSpace F]
+    (K : Submodule ℂ E) [CompleteSpace K] (B : E →L[ℂ] F)
+    [(B.comp K.subtypeL).range.HasOrthogonalProjection]
+    {a : ℝ} (ha : ∀ y : K, a * ‖y‖ ≤ ‖B y‖) (x : F) :
+    a * ‖(B.comp K.subtypeL).range.orthogonalProjectionOnto x‖ ≤
+      ‖K.orthogonalProjectionOnto (B.adjoint x)‖ := by
+  simpa only [ContinuousLinearMap.adjoint_comp, Submodule.adjoint_subtypeL,
+    ContinuousLinearMap.comp_apply] using
+    projection_range_norm_mul_le_adjoint (B.comp K.subtypeL) ha x
+
+
+/-- For the local-to-global comparison of §12.3, p. 514, a normalized
+test in the global range gives a lower bound on the
+norm of a local-to-global projection difference. -/
+theorem norm_starProjection_sub_ge_of_normalized_test
+    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
+    (G L : Submodule ℂ E) [G.HasOrthogonalProjection] [L.HasOrthogonalProjection]
+    (r : G) (hr : ‖r‖ = 1) (x : E) :
+    ‖inner ℂ x (r : E)‖ - ‖L.orthogonalProjectionOnto x‖ ≤
+      ‖G.starProjection x - L.starProjection x‖ := by
+  have hpair := norm_inner_le_norm (𝕜 := ℂ) (G.orthogonalProjectionOnto x) r
+  rw [G.inner_orthogonalProjectionOnto_eq_of_mem_right, hr, mul_one] at hpair
+  have htriangle := norm_sub_norm_le (G.starProjection x) (L.starProjection x)
+  exact (sub_le_sub_right hpair _).trans htriangle
+
+end SoninProjectionComparison
+
 section RelativeEdgeResolvent
 
 /-- The resolvent difference for an edge projection factors through that
