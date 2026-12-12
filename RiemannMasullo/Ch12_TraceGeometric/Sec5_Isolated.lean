@@ -5937,6 +5937,92 @@ theorem roughCoprimePart_moebius_mul_zeta {R : Type*} [Ring R] (q : ℕ) :
   ext n
   by_cases h : n = 1 <;> simp [roughCoprimePart, ArithmeticFunction.one_apply, h]
 
+private theorem firstBand_dirichlet_mul_apply
+    {R : Type*} [CommRing R] {f g : ArithmeticFunction R} {P L n : ℕ}
+    (hf : ∀ k ≤ P, f k = (1 : ArithmeticFunction R) k)
+    (hg : ∀ k ≤ L, g k = 0)
+    (hn : n < (P + 1) * (L + 1)) : (f * g) n = g n := by
+  have hzero : ((f - 1) * g) n = 0 := by
+    rw [ArithmeticFunction.mul_apply]
+    apply Finset.sum_eq_zero
+    intro p hp
+    by_cases hp₁ : p.1 ≤ P
+    · simp [hf _ hp₁]
+    · have hp₂ : p.2 ≤ L := by
+        by_contra! hp₂
+        apply (not_le_of_gt hn)
+        rw [← (Nat.mem_divisorsAntidiagonal.mp hp).1]
+        exact Nat.mul_le_mul (Nat.succ_le_of_lt (lt_of_not_ge hp₁)) (Nat.succ_le_of_lt hp₂)
+      simp [hg _ hp₂]
+  have heq : f * g = (f - 1) * g + g := by rw [sub_mul, one_mul, sub_add_cancel]
+  rw [heq, add_apply, hzero, zero_add]
+
+/-- The normalized feedback of a calibrated direct reference agrees with the
+direct difference below the product of the first possible unmatched indices.
+The reciprocal difference in the same band has the opposite sign.
+This is a coefficient calculation for the comparison on pp. 519–520. -/
+theorem firstBand_calibrated_dirichlet_feedback
+    {R : Type*} [CommRing R] {a aRef b bRef : ArithmeticFunction R} {P L n : ℕ}
+    (hab : a * b = 1) (hRef : aRef * bRef = 1)
+    (ha : ∀ k ≤ P, a k = (1 : ArithmeticFunction R) k)
+    (haRef : ∀ k ≤ P, aRef k = (1 : ArithmeticFunction R) k)
+    (hb : ∀ k ≤ L, b k = bRef k)
+    (hn : n < (P + 1) * (L + 1)) :
+    (aRef * b - 1) n = (b - bRef) n ∧
+      (a - aRef) n = -(b - bRef) n := by
+  have hdiff (k : ℕ) (hk : k ≤ L) : (b - bRef) k = 0 := by simp [hb k hk]
+  have hnorm : aRef * b - 1 = aRef * (b - bRef) := by rw [mul_sub, hRef]
+  have hnormalized := firstBand_dirichlet_mul_apply haRef hdiff hn
+  have hprefix (k : ℕ) (hk : k ≤ L) : (aRef * (b - bRef)) k = 0 := by
+    rw [ArithmeticFunction.mul_apply]
+    apply Finset.sum_eq_zero
+    intro p hp
+    have hprod := Nat.mem_divisorsAntidiagonal.mp hp
+    have hdiv : p.2 ∣ k := ⟨p.1, by rw [Nat.mul_comm, hprod.1]⟩
+    rw [hdiff _ ((Nat.le_of_dvd (Nat.pos_of_ne_zero hprod.2) hdiv).trans hk), mul_zero]
+  have hrecip : a - aRef = -(a * (aRef * (b - bRef))) := by
+    have h : a * (aRef * (b - bRef)) = aRef * (a * b) - a * (aRef * bRef) := by ring
+    rw [h, hab, hRef, mul_one, mul_one, neg_sub]
+  constructor
+  · rw [hnorm, hnormalized]
+  · rw [hrecip, neg_apply,
+      firstBand_dirichlet_mul_apply ha hprefix hn, hnormalized]
+
+private theorem prime_of_coprime_below_first_product {q Y n : ℕ}
+    (hq : ∀ p, p.Prime → p ≤ Y → p ∣ q)
+    (hn₁ : 1 < n) (hn₂ : n < (Y + 1) ^ 2) (hcop : n.Coprime q) : n.Prime := by
+  by_contra h
+  have hp := Nat.minFac_prime (ne_of_gt hn₁)
+  have hpcop := hcop.of_dvd_left (Nat.minFac_dvd n)
+  have hy : Y < n.minFac := lt_of_not_ge fun hpY ↦
+    (hp.coprime_iff_not_dvd.mp hpcop) (hq _ hp hpY)
+  have hge : (Y + 1) ^ 2 ≤ n.minFac ^ 2 :=
+    Nat.pow_le_pow_left (Nat.succ_le_of_lt hy) _
+  exact (not_le_of_gt hn₂) (hge.trans (Nat.minFac_sq_le_self (zero_lt_one.trans hn₁) h))
+
+/-- The logarithmic convolution of the rough inverse with the rough count
+is the ordinary prime sum in the first product band. The arbitrary test
+weight can include the harmonic tilt and Gaussian translation. -/
+theorem sum_rough_moebius_log_eq_first_prime_band {q Y U : ℕ}
+    (hq : ∀ p, p.Prime → (p ∣ q ↔ p ≤ Y))
+    (hU : U < (Y + 1) ^ 2) (w : ℕ → ℝ) :
+    (∑ n ∈ Finset.Ioc 1 U, (roughCoprimePart q (μ : ArithmeticFunction ℝ) *
+      roughCoprimePart q ArithmeticFunction.log) n * w n) =
+      ∑ p ∈ (Finset.Ioc 1 U).filter (fun p ↦ p.Prime ∧ Y < p), Real.log p * w p := by
+  classical
+  rw [← roughCoprimePart_mul, moebius_mul_log_eq_vonMangoldt, sum_filter]
+  refine sum_congr rfl fun n hn ↦ ?_
+  have hn₁ := (Finset.mem_Ioc.mp hn).1
+  have hn₂ := (Finset.mem_Ioc.mp hn).2.trans_lt hU
+  by_cases hc : n.Coprime q
+  · have hp := prime_of_coprime_below_first_product (fun p hp hpY ↦ (hq p hp).mpr hpY) hn₁ hn₂ hc
+    have hY : Y < n := lt_of_not_ge fun hnY ↦ (hp.coprime_iff_not_dvd.mp hc) ((hq n hp).mpr hnY)
+    simp [roughCoprimePart, hc, hp, hY, vonMangoldt_apply_prime hp]
+  · have h : ¬ (n.Prime ∧ Y < n) := by
+      intro ⟨hp, hY⟩
+      exact hc (hp.coprime_iff_not_dvd.mpr fun hd ↦ (not_le_of_gt hY) ((hq n hp).mp hd))
+    simp [roughCoprimePart, hc, h]
+
 /-- A coprime-restricted Möbius divisor sum retains exactly the indices
 whose prime factors occur in the fixed restriction. -/
 theorem sum_coprime_divisors_moebius_eq_support {m k : ℕ}
