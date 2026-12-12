@@ -43193,6 +43193,197 @@ theorem riemannHypothesis_of_triangularLiouville_dyadic_signed_feedback
   · exact ⟨C, hC, fun n ↦ (hgrowth n).trans
       (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hs (le_of_not_gt hrs) _) hC)⟩
 
+/-- Sum a backward difference on a tail with a geometric bound on the
+reference ratios and a zero limiting boundary term. -/
+private theorem backward_arithmetic_bound
+    {f g : ℕ → ℝ} {a B : ℝ}
+    (ha : 0 ≤ a) (ha₁ : a < 1) (hB : 0 ≤ B)
+    (n : ℕ) (hgpos : ∀ m ≥ n, 0 < g m)
+    (hgshift : ∀ m ≥ n, g m ≤ a * g (m + 1))
+    (hstep : ∀ m ≥ n, f m - f (m + 1) ≤ B / g (m + 1))
+    (hlim : Tendsto f atTop (𝓝 0)) :
+    g n * f n ≤ B * a / (1 - a) := by
+  let C := B * a / (1 - a)
+  have hC : (1 - a) * C = B * a := by
+    dsimp [C]
+    field_simp
+  have hratio (k : ℕ) : g n ≤ a ^ k * g (n + k) := by
+    induction k with
+    | zero => simp
+    | succ k ih =>
+      calc
+        g n ≤ a ^ k * g (n + k) := ih
+        _ ≤ a ^ k * (a * g (n + k + 1)) :=
+          mul_le_mul_of_nonneg_left (hgshift _ (Nat.le_add_right n k)) (pow_nonneg ha _)
+        _ = a ^ (k + 1) * g (n + (k + 1)) := by rw [pow_succ, mul_assoc, Nat.add_assoc]
+  have hfinite (k : ℕ) : g n * (f n - f (n + k)) ≤ C * (1 - a ^ k) := by
+    induction k with
+    | zero => simp
+    | succ k ih =>
+      have hnext : g n * (f (n + k) - f (n + (k + 1))) ≤ B * a ^ (k + 1) := by
+        calc
+          g n * (f (n + k) - f (n + (k + 1))) ≤
+              g n * (B / g (n + (k + 1))) :=
+            mul_le_mul_of_nonneg_left (by simpa [Nat.add_assoc] using hstep (n + k) (Nat.le_add_right n k))
+              (hgpos n le_rfl).le
+          _ = B * (g n / g (n + (k + 1))) := by ring
+          _ ≤ B * a ^ (k + 1) := mul_le_mul_of_nonneg_left
+            ((div_le_iff₀ (hgpos _ (Nat.le_add_right n (k + 1)))).mpr (hratio (k + 1))) hB
+      calc
+        g n * (f n - f (n + (k + 1))) =
+            g n * (f n - f (n + k)) + g n * (f (n + k) - f (n + (k + 1))) := by ring
+        _ ≤ C * (1 - a ^ k) + B * a ^ (k + 1) := add_le_add ih hnext
+        _ = C * (1 - a ^ (k + 1)) := by
+          rw [pow_succ]
+          linear_combination -(a ^ k) * hC
+  have hshift : Tendsto (fun k : ℕ ↦ n + k) atTop atTop :=
+    tendsto_atTop_mono (fun k ↦ Nat.le_add_left k n) tendsto_id
+  have hleft : Tendsto (fun k : ℕ ↦ g n * (f n - f (n + k))) atTop (𝓝 (g n * f n)) := by
+    simpa only [sub_zero, Function.comp_apply] using
+      (tendsto_const_nhds.sub (hlim.comp hshift)).const_mul (g n)
+  have hright : Tendsto (fun k : ℕ ↦ C * (1 - a ^ k)) atTop (𝓝 C) := by
+    have hconst : Tendsto (fun _ : ℕ ↦ (1 : ℝ)) atTop (𝓝 1) := tendsto_const_nhds
+    simpa only [sub_zero, mul_one] using
+      (hconst.sub (tendsto_pow_atTop_nhds_zero_of_lt_one ha ha₁)).const_mul C
+  exact le_of_tendsto_of_tendsto' hleft hright hfinite
+
+/-- Backward estimate for a variable coefficient given by a reference quotient. -/
+private theorem firstDifference_le_of_backward_dyadic_comparison
+    {first reference : ℕ → ℝ} {B r q : ℝ}
+    (hB : 0 ≤ B) (hr : 0 < r) (hrq : r < q)
+    (n : ℕ) (href : ∀ m ≥ n, 0 < reference m)
+    (hgeom : ∀ m ≥ n, q * reference m ≤ reference (m + 1))
+    (hstep : ∀ m ≥ n, -(B * r ^ m) ≤ first (m + 1) -
+      (reference (m + 1) / reference m) * first m)
+    (hlim : Tendsto (fun m ↦ first m / reference m) atTop (𝓝 0)) : first n ≤ B / (q - r) * r ^ n := by
+  have hq : 0 < q := hr.trans hrq
+  have ha : 0 ≤ r / q := div_nonneg hr.le hq.le
+  have ha₁ : r / q < 1 := (div_lt_one hq).mpr hrq
+  have hBr : 0 ≤ B / r := div_nonneg hB hr.le
+  let f (n : ℕ) := first n / reference n
+  let g (n : ℕ) := reference n / r ^ n
+  have hgpos (m : ℕ) (hm : n ≤ m) : 0 < g m := div_pos (href m hm) (pow_pos hr m)
+  have hshift (m : ℕ) (hm : n ≤ m) : g m ≤ (r / q) * g (m + 1) := by
+    dsimp [g]
+    rw [pow_succ]
+    have hden : r ^ m ≠ 0 := (pow_pos hr m).ne'
+    have heq : (r / q) * (reference (m + 1) / (r ^ m * r)) =
+        (reference (m + 1) / q) / r ^ m := by
+      field_simp [hq.ne', hr.ne', hden]
+    rw [heq]
+    exact div_le_div_of_nonneg_right ((le_div_iff₀ hq).mpr (by simpa [mul_comm] using hgeom m hm))
+      (pow_pos hr m).le
+  have hnorm (m : ℕ) (hm : n ≤ m) : f m - f (m + 1) ≤ (B / r) / g (m + 1) := by
+    dsimp [f, g]
+    have hsub : first m / reference m - first (m + 1) / reference (m + 1) =
+        -(first (m + 1) - (reference (m + 1) / reference m) * first m) /
+            reference (m + 1) := by
+      field_simp [(href m hm).ne', (href (m + 1) (hm.trans (Nat.le_succ m))).ne']
+      ring
+    have htarget : (B / r) / (reference (m + 1) / r ^ (m + 1)) =
+        (B * r ^ m) / reference (m + 1) := by
+      rw [pow_succ]
+      field_simp [(href (m + 1) (hm.trans (Nat.le_succ m))).ne', hr.ne', (pow_pos hr m).ne']
+    rw [hsub, htarget]
+    exact div_le_div_of_nonneg_right (by linarith only [hstep m hm]) (href (m + 1) (hm.trans (Nat.le_succ m))).le
+  have hb := backward_arithmetic_bound ha ha₁ hBr n hgpos hshift hnorm hlim
+  have hleft : g n * f n = first n / r ^ n := by
+    dsimp [g, f]
+    field_simp [(href n le_rfl).ne', (pow_pos hr n).ne']
+  have hright : (B / r) * (r / q) / (1 - r / q) = B / (q - r) := by
+    have hden : 1 - r / q ≠ 0 := (sub_pos.mpr ha₁).ne'
+    field_simp [hr.ne', hq.ne', hden, (sub_pos.mpr hrq).ne']
+  rw [hleft, hright] at hb
+  exact (div_le_iff₀ (pow_pos hr n)).mp hb
+
+private theorem exists_dyadic_prefix_bound_of_backward_difference
+    {energy cumulative reference : ℕ → ℝ} {r : ℝ}
+    (hr : 1 < r) (hr₂ : r < 2)
+    (href : ∀ᶠ n in atTop, 0 < reference n)
+    (hratio : Tendsto (fun n ↦ reference (n + 1) / reference n) atTop (𝓝 2))
+    (hboundary : Tendsto (fun n ↦ (energy (n + 1) - energy n) / reference n) atTop (𝓝 0))
+    (hprefix : ∀ n, cumulative (n + 1) ≤ cumulative n + energy n)
+    {B : ℝ} (hB : 0 ≤ B)
+    (hstep : ∀ᶠ n in atTop,
+      -(B * r ^ n) ≤ energy (n + 2) - energy (n + 1) -
+        reference (n + 1) / reference n * (energy (n + 1) - energy n)) :
+    ∃ D ≥ 0, ∀ n, cumulative n ≤ D * r ^ n := by
+  let q : ℝ := (r + 2) / 2
+  let first (n : ℕ) := energy (n + 1) - energy n
+  have hr₀ : 0 < r := zero_lt_one.trans hr
+  have hrq : r < q := by
+    dsimp [q]
+    linarith
+  have hq₂ : q < 2 := by
+    dsimp [q]
+    linarith
+  have htail : ∀ᶠ n in atTop, 0 < reference n ∧
+      q * reference n ≤ reference (n + 1) ∧
+      -(B * r ^ n) ≤ first (n + 1) - reference (n + 1) / reference n * first n := by
+    filter_upwards [href, hratio.eventually (lt_mem_nhds hq₂), hstep] with n hn hqn hsn
+    exact ⟨hn, (le_div_iff₀ hn).mp hqn.le, hsn⟩
+  obtain ⟨N, hN⟩ := eventually_atTop.1 htail
+  let C := B / (q - r) + ∑ k ∈ Finset.range N, |first k| / r ^ k
+  have hC : 0 ≤ C := by
+    exact add_nonneg (div_nonneg hB (sub_pos.mpr hrq).le)
+      (Finset.sum_nonneg fun k _ ↦ div_nonneg (abs_nonneg _) (pow_nonneg hr₀.le _))
+  have hfirst (n : ℕ) : first n ≤ C * r ^ n := by
+    obtain hn | hn := lt_or_ge n N
+    · apply (div_le_iff₀ (pow_pos hr₀ _)).mp
+      refine ((div_le_div_of_nonneg_right (le_abs_self _) (pow_nonneg hr₀.le _)).trans ?_)
+      have hsum : |first n| / r ^ n ≤ ∑ k ∈ Finset.range N, |first k| / r ^ k :=
+        Finset.single_le_sum (fun k _ ↦
+          div_nonneg (abs_nonneg _) (pow_nonneg hr₀.le k)) (Finset.mem_range.mpr hn)
+      exact hsum.trans (le_add_of_nonneg_left (div_nonneg hB (sub_pos.mpr hrq).le))
+    · have hh := firstDifference_le_of_backward_dyadic_comparison hB hr₀ hrq n
+          (fun m hm ↦ (hN m (hn.trans hm)).1)
+          (fun m hm ↦ (hN m (hn.trans hm)).2.1)
+          (fun m hm ↦ (hN m (hn.trans hm)).2.2) hboundary
+      exact hh.trans (mul_le_mul_of_nonneg_right
+        (le_add_of_nonneg_right (Finset.sum_nonneg fun k _ ↦
+          div_nonneg (abs_nonneg _) (pow_nonneg hr₀.le k))) (pow_nonneg hr₀.le _))
+  let E := max (energy 0) 0 + C / (r - 1)
+  have hE : 0 ≤ E := add_nonneg (le_max_right _ _) (div_nonneg hC (sub_pos.mpr hr).le)
+  have henergy (n : ℕ) : energy n ≤ E * r ^ n := by
+    apply geometric_bound_of_step hr₀ zero_le_one hr hC _ (le_refl n)
+    intro m _
+    have hm := hfirst m
+    dsimp [first] at hm
+    simpa only [one_mul, add_comm] using sub_le_iff_le_add.mp hm
+  refine ⟨max (cumulative 0) 0 + E / (r - 1),
+    add_nonneg (le_max_right _ _) (div_nonneg hE (sub_pos.mpr hr).le), fun n ↦ ?_⟩
+  apply geometric_bound_of_step hr₀ zero_le_one hr hE _ (le_refl n)
+  intro m _
+  simpa only [one_mul] using (hprefix m).trans (add_le_add le_rfl (henergy m))
+
+
+/-- A lower bound on the backward dyadic difference, normalized by an eventually
+positive reference with ratio tending to two, suffices for RH when the normalized
+first difference tends to zero. This is a speculative route related to Masullo
+(12.5.1.4), p. 520. Its connection to the paper's Lean proof is unknown. -/
+theorem riemannHypothesis_of_triangularLiouville_dyadic_backward
+    (energy reference : ℕ → ℝ)
+    (href : ∀ᶠ n in atTop, 0 < reference n)
+    (hratio : Tendsto (fun n ↦ reference (n + 1) / reference n) atTop (𝓝 2))
+    (hboundary : Tendsto (fun n ↦ (energy (n + 1) - energy n) / reference n) atTop (𝓝 0))
+    (hprefix : ∀ n, rationalTriangularLiouvilleDyadicEnergy (n + 1) ≤
+      rationalTriangularLiouvilleDyadicEnergy n + energy n)
+    (hcompare : ∀ r : ℝ, 1 < r → r < 2 → ∃ B ≥ 0, ∀ᶠ n in atTop,
+      -(B * r ^ n) ≤ energy (n + 2) - energy (n + 1) -
+        reference (n + 1) / reference n * (energy (n + 1) - energy n)) :
+    RiemannHypothesis := by
+  apply riemannHypothesis_of_triangularLiouville_dyadic_energy
+  intro r hr
+  let s := min r (3 / 2 : ℝ)
+  have hs : 1 < s := lt_min hr (by norm_num)
+  have hs₂ : s < 2 := (min_le_right r (3 / 2 : ℝ)).trans_lt (by norm_num)
+  have hsr : s ≤ r := min_le_left _ _
+  obtain ⟨B, hB, hstep⟩ := hcompare s hs hs₂
+  obtain ⟨D, hD, hbound⟩ := exists_dyadic_prefix_bound_of_backward_difference
+    hs hs₂ href hratio hboundary hprefix hB hstep
+  exact ⟨D, hD, fun n ↦ (hbound n).trans
+    (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (zero_lt_one.trans hs).le hsr n) hD)⟩
+
 end RiemannMasullo.Isolated
 
 end RationalLiouvilleDyadicEnergy
