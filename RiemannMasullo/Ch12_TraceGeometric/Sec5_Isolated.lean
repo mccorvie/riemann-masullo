@@ -27130,6 +27130,85 @@ theorem causalShift_projected_lag_defect {R : Type*} [Ring R] [Algebra ℝ R]
 
 end SoninProjectionComparison
 
+section CausalUpperWall
+
+open Filter
+open scoped Topology
+
+set_option maxHeartbeats 800000 in
+private theorem eq_zero_of_outputTail_eigenfunctional
+    {𝕜 H : Type*} [NontriviallyNormedField 𝕜] [NormedAddCommGroup H] [NormedSpace 𝕜 H]
+    (T : H →L[𝕜] H) (cut : ℕ → H →L[𝕜] H)
+    (hsupport : ∀ n, ∃ N, ∀ m, N ≤ m → cut n * T ^ m = T ^ m)
+    (hsmall : Tendsto (fun n ↦ ‖cut n * T‖) atTop (𝓝 0))
+    (ℓ : H →L[𝕜] 𝕜) (hℓ : ℓ ≠ 0) (eigen : 𝕜) (hrow : ℓ.comp T = eigen • ℓ) :
+    eigen = 0 := by
+  by_contra heigen
+  obtain ⟨n, hn⟩ := (hsmall.eventually (eventually_lt_nhds (norm_pos_iff.mpr heigen))).exists
+  obtain ⟨N, hN⟩ := hsupport n
+  let U := eigen⁻¹ • (cut n * T)
+  have hU : ‖U‖ < 1 := by
+    rw [show ‖U‖ = ‖eigen‖⁻¹ * ‖cut n * T‖ by dsimp only [U]; rw [norm_smul, norm_inv], ← div_eq_inv_mul]
+    exact (div_lt_one (norm_pos_iff.mpr heigen)).mpr hn
+  have hpow (j : ℕ) : U ^ j * T ^ N = (eigen⁻¹)^j • T ^ (N + j) := by
+    induction j with
+    | zero => simp
+    | succ j hj =>
+      rw [pow_succ' U, mul_assoc, hj, mul_smul_comm]
+      have hs : (cut n * T) * T ^ (N + j) = T ^ (N + (j + 1)) := by
+        rw [mul_assoc, ← pow_succ' T, hN _ (by omega)]
+        simp [Nat.add_assoc]
+      dsimp only [U]
+      rw [smul_mul_assoc, hs, smul_smul, pow_succ]
+  have hrowpow (j : ℕ) : ℓ.comp (T ^ j) = eigen ^ j • ℓ := by
+    induction j with
+    | zero => rw [pow_zero, pow_zero, one_smul]; change ℓ.comp (ContinuousLinearMap.id 𝕜 H) = ℓ; simp
+    | succ j hj =>
+      rw [pow_succ' T]
+      change (ℓ.comp T).comp (T ^ j) = _
+      rw [hrow, ContinuousLinearMap.smul_comp, hj, smul_smul, pow_succ']
+  have heq (j : ℕ) : ℓ.comp (U ^ j * T ^ N) = eigen ^ N • ℓ := by
+    rw [hpow, ContinuousLinearMap.comp_smul, hrowpow, smul_smul, pow_add]
+    rw [mul_comm (eigen ^ N), ← mul_assoc, ← mul_pow, inv_mul_cancel₀ heigen, one_pow, one_mul]
+  have hz : Tendsto (fun j : ℕ ↦ U ^ j) atTop (𝓝 0) :=
+    tendsto_pow_atTop_nhds_zero_of_norm_lt_one hU
+  apply hℓ
+  ext x
+  have hlim : Tendsto (fun j : ℕ ↦ ℓ ((U ^ j * T ^ N) x)) atTop (𝓝 0) := by
+    simpa [mul_apply_eq_comp, Function.comp_def] using
+      ((ℓ.comp (ContinuousLinearMap.apply 𝕜 H ((T ^ N) x))).continuous.continuousAt.tendsto.comp hz)
+  have hconst (j : ℕ) : ℓ ((U ^ j * T ^ N) x) = eigen ^ N * ℓ x :=
+    DFunLike.congr_fun (heq j) x
+  simp_rw [hconst] at hlim
+  have hv := tendsto_nhds_unique tendsto_const_nhds hlim
+  exact (mul_eq_zero.mp hv).resolve_left (pow_ne_zero _ heigen)
+
+
+/-- Paper: (12.4.1.8–10), p. 517, and (12.5.1.4), p. 520.
+Reconstruction: A left-moving wall sends each output cutoff into the next one.
+If its far-output cut norms tend to zero, each nonzero continuous eigenfunctional
+has eigenvalue zero. In the wall comparison the rows are Mellin evaluations. -/
+theorem eq_zero_of_strictCausalCut_eigenfunctional
+    {𝕜 H : Type*} [NontriviallyNormedField 𝕜] [NormedAddCommGroup H] [NormedSpace 𝕜 H]
+    (T : H →L[𝕜] H) (cut : ℕ → H →L[𝕜] H)
+    (hzero : cut 0 = 1)
+    (hstep : ∀ n, cut (n + 1) * T * cut n = T * cut n)
+    (hsmall : Tendsto (fun n ↦ ‖cut n * T‖) atTop (𝓝 0))
+    (ℓ : H →L[𝕜] 𝕜) (hℓ : ℓ ≠ 0) (eigen : 𝕜) (hrow : ℓ.comp T = eigen • ℓ) :
+    eigen = 0 := by
+  apply eq_zero_of_outputTail_eigenfunctional T cut _ hsmall ℓ hℓ eigen hrow
+  have hpower (n : ℕ) : cut n * T ^ n = T ^ n := by
+    induction n with
+    | zero => simp [hzero]
+    | succ n hn =>
+      rw [pow_succ' T, ← hn, ← mul_assoc, ← mul_assoc, hstep, mul_assoc, hn]
+  intro n
+  refine ⟨n, fun m hm ↦ ?_⟩
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hm
+  rw [pow_add, ← mul_assoc, hpower]
+
+end CausalUpperWall
+
 section RelativeEdgeResolvent
 
 /-- The resolvent difference for an edge projection factors through that
