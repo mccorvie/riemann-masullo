@@ -26485,6 +26485,36 @@ theorem relativeResolvent_nonneg {A : Type*} [Ring A] [StarRing A]
   exact ⟨hfull.symm ▸ star_right_conjugate_nonneg hR _,
     hold.symm ▸ star_right_conjugate_nonneg hR _⟩
 
+/-- The source covariance change factors through the selected receiver space.
+The factor uses the source resolvent `1 - star T * D * T` of the recomputed
+old map. This permits testing the same edge removal with a source lag. -/
+theorem relativeSourceCovariance_eq_selected {A : Type*} [Ring A] [StarRing A]
+    (p T R D : A) (hpp : p * p = p) (hp : star p = p) (hD : star D = D)
+    (hHR : (1 + T * star T) * R = 1) (hRH : R * (1 + T * star T) = 1)
+    (hDq : D * (1 - p) = D) (hDH : D * (1 + T * star T) * (1 - p) = 1 - p) :
+    let L := (1 - star T * D * T) * star T * p
+    star T * R * T - star T * D * T = L * R * star L := by
+  intro L
+  let W := p - D * (1 + T * star T) * p
+  have hH : star (1 + T * star T) = 1 + T * star T := by simp [star_mul]
+  have hfull : R - D = W * R * star W :=
+    (relativeResolvent_eq_selected_and_old p (1 + T * star T) R D hpp hp hH
+      hD hHR hRH hDq hDH).1
+  have hDp : D * p = 0 := by
+    rw [mul_sub, mul_one, sub_eq_self] at hDq
+    exact hDq
+  have hleft : star T * W = L := by
+    dsimp only [W, L]
+    calc
+      _ = (1 - star T * D * T) * star T * p - star T * (D * p) := by noncomm_ring
+      _ = _ := by rw [hDp, mul_zero, sub_zero]
+  have hright : star W * T = star L := by
+    simpa only [star_mul, star_star] using congrArg star hleft
+  calc
+    _ = star T * (R - D) * T := by rw [mul_sub, sub_mul]
+    _ = (star T * W) * R * (star W * T) := by rw [hfull]; noncomm_ring
+    _ = _ := by rw [hleft, hright]
+
 end RelativeEdgeResolvent
 
 section SupportedSlabScattering
