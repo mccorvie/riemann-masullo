@@ -26817,6 +26817,104 @@ theorem integral_translatedHalfLineGate_increment (M : ℝ → ℝ) (c : ℝ) {r
     integral_translatedMask_increment M hM r, add_zero, integral_indicator_one measurableSet_Ioc,
     Real.volume_real_Ioc_of_le (by linarith), add_sub_cancel_left]
 
+private theorem halfLineDifference_integrals_of_le {a b : ℝ} (h : a ≤ b) :
+    let f := (Iic b).indicator (1 : ℝ → ℝ) - (Iic a).indicator 1
+    Integrable f ∧ (∫ t, f t) = b - a ∧ (∫ t, ‖f t‖) = b - a := by
+  intro f
+  have hf : f = (Ioc a b).indicator 1 := by
+    funext t
+    change (Iic b).indicator (1 : ℝ → ℝ) t -
+      (Iic a).indicator 1 t = (Ioc a b).indicator 1 t
+    by_cases hta : t ≤ a
+    · simp [hta, hta.trans h, not_lt_of_ge hta]
+    · by_cases htb : t ≤ b
+      · simp [hta, htb, lt_of_not_ge hta]
+      · simp [hta, htb]
+  rw [hf]
+  refine ⟨(integrable_indicator_iff measurableSet_Ioc).2 (integrableOn_const (by simp)),
+    ?_, ?_⟩
+  · rw [integral_indicator_one measurableSet_Ioc, Real.volume_real_Ioc_of_le h]
+  · have hnorm (t : ℝ) : ‖(Ioc a b).indicator (1 : ℝ → ℝ) t‖ =
+        (Ioc a b).indicator (1 : ℝ → ℝ) t := by
+      by_cases ht : t ∈ Ioc a b <;> simp [ht]
+    simp_rw [hnorm]
+    rw [integral_indicator_one measurableSet_Ioc, Real.volume_real_Ioc_of_le h]
+
+private theorem halfLineDifference_integrals (a b : ℝ) :
+    let f := (Iic b).indicator (1 : ℝ → ℝ) - (Iic a).indicator 1
+    Integrable f ∧ (∫ t, f t) = b - a ∧ (∫ t, ‖f t‖) = |b - a| := by
+  rcases le_total a b with h | h
+  · simpa [abs_of_nonneg (sub_nonneg.mpr h)] using halfLineDifference_integrals_of_le h
+  · let g : ℝ → ℝ := (Iic a).indicator 1 - (Iic b).indicator 1
+    have hi : Integrable g ∧ (∫ t, g t) = a - b ∧ (∫ t, ‖g t‖) = a - b :=
+      halfLineDifference_integrals_of_le h
+    dsimp only
+    rw [show (Iic b).indicator (1 : ℝ → ℝ) - (Iic a).indicator 1 = -g by
+      dsimp [g]
+      abel]
+    refine ⟨hi.1.neg, ?_, ?_⟩
+    · change (∫ t, -g t) = _
+      rw [integral_neg, hi.2.1, neg_sub]
+    · change (∫ t, ‖-g t‖) = _
+      simp only [norm_neg]
+      rw [hi.2.2, abs_of_nonpos (sub_nonpos.mpr h), neg_sub]
+
+/-- The paired half-line gates in either order integrate to the logarithmic
+Dirichlet moment plus the difference of the two aperture offsets. This
+uses absolute convergence only on the initial line. -/
+theorem integral_orderedDirichletGate_difference
+    (a : ℕ → ℂ) (q s : ℂ) (aperture lag : ℝ)
+    (hq : q.re < s.re) (haq : LSeriesSummable a q) :
+    (∫ t : ℝ, ∑' n : ℕ, LSeries.term a s n *
+      ((Iic 0).indicator (1 : ℝ → ℝ) t -
+        (Iic (aperture - Real.log n - lag)).indicator 1 t : ℝ)) =
+      -deriv (LSeries a) s + ((lag - aperture : ℝ) : ℂ) * LSeries a s := by
+  have hs : LSeries.abscissaOfAbsConv a < s.re :=
+    haq.abscissaOfAbsConv_le.trans_lt (EReal.coe_lt_coe_iff.mpr hq)
+  let F (n : ℕ) : ℝ → ℝ :=
+    (Iic 0).indicator 1 - (Iic (aperture - Real.log n - lag)).indicator 1
+  have hF (n : ℕ) := halfLineDifference_integrals (aperture - Real.log n - lag) 0
+  have hlog (n : ℕ) : LSeries.term (LSeries.logMul a) s n =
+      LSeries.term a s n * (Real.log n : ℂ) := by
+    by_cases hn : n = 0
+    · simp [hn]
+    rw [LSeries.term_of_ne_zero hn, LSeries.term_of_ne_zero hn, LSeries.logMul,
+      Complex.natCast_log]
+    ring
+  have ha : LSeriesSummable a s := LSeriesSummable_of_abscissaOfAbsConv_lt_re hs
+  have haLog := LSeriesSummable_logMul_of_lt_re hs
+  have hInt (n : ℕ) : Integrable (fun t ↦ LSeries.term a s n * (F n t : ℂ)) :=
+    ((hF n).1.ofReal).const_mul _
+  have hLogNorm : Summable (fun n ↦ ‖LSeries.term a s n‖ * |Real.log n|) := by
+    simpa only [hlog, norm_mul, Complex.norm_real, Real.norm_eq_abs] using haLog.norm
+  have hsum : Summable fun n ↦ ∫ t, ‖LSeries.term a s n * (F n t : ℂ)‖ := by
+    apply ((ha.norm.mul_right |lag - aperture|).add hLogNorm).of_nonneg_of_le
+    · exact fun _ ↦ integral_nonneg fun _ ↦ norm_nonneg _
+    intro n
+    simp_rw [norm_mul, Complex.norm_real, integral_const_mul]
+    rw [(hF n).2.2]
+    have hbound : |0 - (aperture - Real.log n - lag)| ≤ |lag - aperture| + |Real.log n| := by
+      rw [show 0 - (aperture - Real.log n - lag) = (lag - aperture) + Real.log n by ring]
+      exact abs_add_le _ _
+    simpa only [Pi.add_apply, mul_add] using
+      mul_le_mul_of_nonneg_left hbound (norm_nonneg (LSeries.term a s n))
+  change (∫ t, ∑' n, LSeries.term a s n * (F n t : ℂ)) = _
+  rw [← integral_tsum_of_summable_integral_norm hInt hsum, LSeries_deriv hs, neg_neg]
+  have hI (n : ℕ) : (∫ t, LSeries.term a s n * (F n t : ℂ)) =
+      LSeries.term a s n * ((0 - (aperture - Real.log n - lag) : ℝ) : ℂ) := by
+    rw [integral_const_mul, integral_complex_ofReal]
+    congr 1
+    exact_mod_cast (hF n).2.1
+  have hterm (n : ℕ) : LSeries.term a s n *
+      ((0 - (aperture - Real.log n - lag) : ℝ) : ℂ) =
+      LSeries.term (LSeries.logMul a) s n + ((lag - aperture : ℝ) : ℂ) * LSeries.term a s n := by
+    rw [hlog]
+    push_cast
+    ring
+  simp_rw [hI, hterm]
+  rw [haLog.tsum_add (ha.mul_left _), tsum_mul_left]
+  rfl
+
 end TranslatedGateIncrements
 
 section SupportedReturnFactors
