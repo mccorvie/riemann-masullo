@@ -6058,6 +6058,117 @@ theorem sum_large_moebius_divisors_prime_mul_eq_neg_unit {p c U : ℕ}
       sum_centered_moebius_large_prime_sector hp hc hcU hUp 0 (-1)
   split_ifs at h ⊢ <;> exact_mod_cast h
 
+private theorem pmul_log_mul (f g : ArithmeticFunction ℝ) :
+    (f * g).pmul ArithmeticFunction.log =
+      f.pmul ArithmeticFunction.log * g + f * g.pmul ArithmeticFunction.log := by
+  ext n
+  simp only [pmul_apply, ArithmeticFunction.mul_apply, add_apply,
+    Finset.sum_mul, ← Finset.sum_add_distrib, ArithmeticFunction.log_apply]
+  refine Finset.sum_congr rfl fun p hp ↦ ?_
+  obtain ⟨hprod, hn⟩ := Nat.mem_divisorsAntidiagonal.mp hp
+  have hab : p.1 * p.2 ≠ 0 := hprod ▸ hn
+  have hlog : Real.log (n : ℝ) = Real.log (p.1 : ℝ) + Real.log (p.2 : ℝ) := by
+    rw [← hprod, Nat.cast_mul, Real.log_mul (by exact_mod_cast left_ne_zero_of_mul hab)
+      (by exact_mod_cast right_ne_zero_of_mul hab)]
+  rw [hlog]
+  ring
+
+/-- After grouping by product in the hyperbolic cutoff comparison on pp. 519–520,
+the Möbius and prime-power factors give a single logarithmic Möbius coefficient. -/
+theorem roughCoprimePart_moebius_mul_vonMangoldt (q : ℕ) :
+    roughCoprimePart q (μ : ArithmeticFunction ℝ) *
+      roughCoprimePart q ArithmeticFunction.vonMangoldt =
+      -roughCoprimePart q ((μ : ArithmeticFunction ℝ).pmul ArithmeticFunction.log) := by
+  let M : ArithmeticFunction ℝ := μ
+  let Z : ArithmeticFunction ℝ := ζ
+  let T := ArithmeticFunction.log
+  let V := ArithmeticFunction.vonMangoldt
+  have hMZ : M * Z = 1 := coe_moebius_mul_coe_zeta
+  have hZT : Z.pmul T = T := zeta_pmul T
+  have hzero : (1 : ArithmeticFunction ℝ).pmul T = 0 := by
+    ext n
+    by_cases hn : n = 1 <;> simp [T, hn]
+  have hD : M.pmul T * Z = -V := by
+    have h := pmul_log_mul M Z
+    change (M * Z).pmul T = M.pmul T * Z + M * Z.pmul T at h
+    have hML : M * T = V := moebius_mul_log_eq_vonMangoldt
+    rw [hMZ, hzero, hZT, hML] at h
+    exact eq_neg_iff_add_eq_zero.mpr h.symm
+  have hfull : M * V = -(M.pmul T) := by
+    calc
+      M * V = -(M * (M.pmul T * Z)) := by rw [hD, mul_neg, neg_neg]
+      _ = -(M.pmul T) := by rw [mul_left_comm M, hMZ, mul_one]
+  change roughCoprimePart q M * roughCoprimePart q V = -roughCoprimePart q (M.pmul T)
+  rw [← roughCoprimePart_mul, hfull]
+  ext n
+  rw [ArithmeticFunction.neg_apply]
+  change (if n.Coprime q then (-(M.pmul T)) n else 0) =
+    -(if n.Coprime q then (M.pmul T) n else 0)
+  rw [ArithmeticFunction.neg_apply]
+  split <;> simp
+
+/-- The length of the hyperbolic cutoff window with both cutoffs at least one
+equals the full product length minus the two endpoint contributions. -/
+theorem hyperbolicCutoff_length (x y Q : ℝ) (hx₀ : 0 ≤ x) (hy₀ : 0 ≤ y) (hQ : 0 ≤ Q) :
+    max 0 (min x Q - max 0 (Q - y)) =
+      max 0 (x + y - Q) - max 0 (x - Q) - max 0 (y - Q) := by
+  by_cases hx : x ≤ Q <;> by_cases hy : y ≤ Q
+  · rw [min_eq_left hx, max_eq_right (sub_nonneg.mpr hy),
+      max_eq_left (sub_nonpos.mpr hx), max_eq_left (sub_nonpos.mpr hy)]
+    rw [show x - (Q - y) = x + y - Q by ring, sub_zero, sub_zero]
+  · have hy' := le_of_not_ge hy
+    rw [min_eq_left hx, max_eq_left (sub_nonpos.mpr hy'), sub_zero, max_eq_right hx₀,
+      max_eq_right (by linarith : 0 ≤ x + y - Q), max_eq_left (sub_nonpos.mpr hx),
+      max_eq_right (sub_nonneg.mpr hy')]
+    ring
+  · have hx' := le_of_not_ge hx
+    rw [min_eq_right hx', max_eq_right (sub_nonneg.mpr hy),
+      show Q - (Q - y) = y by ring, max_eq_right hy₀,
+      max_eq_right (by linarith : 0 ≤ x + y - Q), max_eq_right (sub_nonneg.mpr hx'),
+      max_eq_left (sub_nonpos.mpr hy)]
+    ring
+  · have hx' := le_of_not_ge hx
+    have hy' := le_of_not_ge hy
+    rw [min_eq_right hx', max_eq_left (sub_nonpos.mpr hy'), sub_zero, max_eq_right hQ,
+      max_eq_right (by linarith : 0 ≤ x + y - Q), max_eq_right (sub_nonneg.mpr hx'),
+      max_eq_right (sub_nonneg.mpr hy')]
+    ring
+
+/-- The finite average over logarithmic cutoff pairs with fixed product.
+The product coefficient is logarithmic Möbius and the two individual
+cutoff contributions are kept explicitly. -/
+theorem sum_hyperbolicCutoff_rough_moebius_vonMangoldt (q n : ℕ)
+    (Q : ℝ) (hQ : 0 ≤ Q) :
+    let A := roughCoprimePart q (μ : ArithmeticFunction ℝ)
+    let B := roughCoprimePart q ArithmeticFunction.vonMangoldt
+    (∑ p ∈ n.divisorsAntidiagonal, A p.1 * B p.2 *
+      max 0 (min (Real.log p.1) Q - max 0 (Q - Real.log p.2))) =
+      -(roughCoprimePart q ((μ : ArithmeticFunction ℝ).pmul ArithmeticFunction.log)) n *
+        max 0 (Real.log n - Q) -
+      (∑ p ∈ n.divisorsAntidiagonal, A p.1 * B p.2 * max 0 (Real.log p.1 - Q)) -
+      (∑ p ∈ n.divisorsAntidiagonal, A p.1 * B p.2 * max 0 (Real.log p.2 - Q)) := by
+  intro A B
+  calc
+    _ = ∑ p ∈ n.divisorsAntidiagonal, A p.1 * B p.2 *
+        (max 0 (Real.log n - Q) - max 0 (Real.log p.1 - Q) -
+          max 0 (Real.log p.2 - Q)) := by
+      refine Finset.sum_congr rfl fun p hp ↦ ?_
+      obtain ⟨hprod, hn⟩ := Nat.mem_divisorsAntidiagonal.mp hp
+      have hab : p.1 * p.2 ≠ 0 := hprod ▸ hn
+      have ha : p.1 ≠ 0 := left_ne_zero_of_mul hab
+      have hb : p.2 ≠ 0 := right_ne_zero_of_mul hab
+      rw [hyperbolicCutoff_length _ _ _ (Real.log_nonneg (by exact_mod_cast Nat.one_le_iff_ne_zero.mpr ha))
+        (Real.log_nonneg (by exact_mod_cast Nat.one_le_iff_ne_zero.mpr hb)) hQ,
+        ← Real.log_mul (by exact_mod_cast ha) (by exact_mod_cast hb), ← Nat.cast_mul, hprod]
+    _ = _ := by
+      simp_rw [mul_sub]
+      rw [Finset.sum_sub_distrib, Finset.sum_sub_distrib, ← Finset.sum_mul,
+        ← ArithmeticFunction.mul_apply]
+      have h : A * B =
+          -roughCoprimePart q ((μ : ArithmeticFunction ℝ).pmul ArithmeticFunction.log) :=
+        roughCoprimePart_moebius_mul_vonMangoldt q
+      rw [h, ArithmeticFunction.neg_apply]
+
 /-- A coprime-restricted Möbius divisor sum retains exactly the indices
 whose prime factors occur in the fixed restriction. -/
 theorem sum_coprime_divisors_moebius_eq_support {m k : ℕ}
