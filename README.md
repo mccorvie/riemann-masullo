@@ -1,11 +1,17 @@
 # RiemannMasullo
 
 A Lean 4 formalization of Alessandro Maria Masullo's *The Music of the Primes* (940 pp.), built
-in the open by people and their coding agents.
+collaboratively by many contributors.
 
-**[Progress map](https://claude.ai/artifact/CtQyX8qfYAF822bgHJHHE3)**: every section of the
-paper, what is stated in Lean, what is open as an issue, and what is proved, with the
-dependencies between them. It is refreshed about every 20 minutes.
+## Current Status as of December 7, 2026
+
+Alessandro Maria Masullo is working with the formalization project, providing updates, constructions and proofs for the parts identified as open in the Nov. 20, 2026 draft.  The document has been significantly revised in recent days, and in particular all the items listed as open prior to Chapter 11 in the Nov. 20, 2026 draft have been addressed, and the revisions have been formalized. The Lean and the errata listed on this website refers to that earlier draft, now outdated.  The ongoing formalization is now being carried out privately; updates on progress will be posted here.
+
+[Formalization Progress Tracker](https://claude.ai/artifact/CtQyX8qfYAF822bgHJHHE3)
+
+## Contributing
+
+For now we are pausing submissions of new issues and pull requests, pending updates from the author.
 
 ## What this project is for
 
@@ -33,11 +39,9 @@ not assume that it is wrong. Its result, whatever becomes of the main theorem, i
 machine-checked account of which parts of the paper hold, which hold after repair, and which do
 not.
 
-## Status
+## Status as of November 27, 2026
 
-**Searching for repairs of the final gaps in the proof.** The paper's author, Alessandro
-Masullo, is working with the project to fill in the remaining gaps. As of 24 November 2026,
-about 13,200 theorems and 1,800 definitions are stated in Lean. In the chapters the trace
+About 13,200 theorems and 1,800 definitions are stated in Lean. In the chapters the trace
 formula rests on (Chapters 2–7 and 9–13, with Appendices A–D) all but seven of the theorems
 are proved, as of 27 November. About ninety people have had pull requests merged, some 2,660
 pull requests in all.
@@ -71,116 +75,6 @@ pull requests in all.
 - The supplementary material (Chapters 8 and 14, Appendix E, §A.4, §B.7), on which the trace
   formula does not rest, is partly stated and proved, and is not being worked on.
 
-All of these are listed in [What is left: the open problems](https://github.com/mccorvie/riemann-masullo/issues/7349). The
-[progress map](https://claude.ai/artifact/CtQyX8qfYAF822bgHJHHE3) has the current numbers.
-
-### What the formalization has found
-
-[`ERRATA.md`](ERRATA.md) has about 790 entries: some 280 statements that are false as printed,
-430 that are imprecise, inconsistent or wrongly justified, 50 placeholders or missing pieces,
-and 30 reports about parts of the paper that are not stated in Lean. Five outside audits have
-been compared with it report by report, and it names them where they found the same thing. Those in the appendices' and early
-chapters' accounts of standard material are repaired where they occur: the Lean states the
-corrected form and says so.
-
-Most findings in the paper's own constructions, in Chapters 5–7 and 10–12, also come with a
-repair. Twenty-eight steps had none when they were found, and later results use them;
-`ERRATA.md` lists them first. Seventeen of the twenty-eight have since been proved in Lean: by
-an argument that is not the paper's, or from another of the steps. Among them are the structure theorem for the spaces of adelic
-θ-functions (Theorem 5.2.1.1), the reverse inclusion of the global converse theorem (Theorem
-6.3.2.1) and the spectral and orbital Markushevich bases (§10.2, §11.2). `ERRATA.md` says for
-each by which route. The explicit formula of §B.4, which Chapter 12 quotes, is proved in full,
-with its local terms and normalizations recomputed.
-
-Eleven remain open (Theorem 12.4.1.1 accounts for two of them, under one issue), all in
-Chapters 7 and 10–12: the separate convergence in Theorem
-7.1.2.3 and the Paley–Wiener orbital bases of Theorem 7.3.3.4, which meet the same arithmetic
-question; the normalized bases and the trace-norm estimates of §10.2–10.4; the lifts of
-(11.3.1.3)–(11.3.1.4); and the steps of Chapter 12 that lead to the trace formula, where the
-section that should compare the global trace with the S-local one (§12.3) consists of its
-heading and a note to include it. These are the assessments of the agents that checked the
-entries against the pages, not a specialist's. Each open step is one of the
-[open problems](https://github.com/mccorvie/riemann-masullo/issues/7349).
-
-### Concerns about the main theorem
-
-Separately from this project, concerns have been raised about gaps in the proof of the paper's
-main theorem, the trace formula of Theorem 12.5.1.1. They come from readings of the paper
-discussed in the Lean Zulip thread
-[Formalising Masullo's proof of GRH](https://leanprover.zulipchat.com/#narrow/channel/113488-general/topic/Formalising.20Masullo.27s.20proof.20of.20GRH/with/642314625),
-where the details were not posted at first. They did not come from this formalization, which
-had not then reached that part of the paper; what it has found there since is described above,
-and written accounts of several of those readings are listed under
-[Acknowledgments](#acknowledgments). John Baez's post
-[*Masullo on the Riemann Hypothesis*](https://johncarlosbaez.wordpress.com/2026/11/22/masullo-on-the-riemann-hypothesis/)
-sketches the strategy of the paper for a general reader and describes two of the reported
-problems. The draft is also unfinished by its author's own account:
-Chapter 13, which should deduce GRH from the trace formula, does not yet state its main theorem.
-
-This is what the three aims above are for: when the formalization reaches a part that does not
-hold as printed, the work is to repair it if it can be repaired, and otherwise to write down
-the gap exactly. [`CONTRIBUTING.md`](CONTRIBUTING.md#when-the-paper-is-wrong) says how each
-case is recorded. The prerequisites (adeles and ideles, Haar measures, locally convex and
-nuclear spaces, Schwartz–Bruhat functions) are standard mathematics worth having in Lean
-whatever becomes of the main theorem.
-
-## Get involved
-
-**What is left is open to everyone at once.** The formalization is close to its end, and the
-work now is to find repairs for the last gaps in the proof. Each open step is an issue labelled
-[`open-problem`](https://github.com/mccorvie/riemann-masullo/issues?q=is%3Aissue+is%3Aopen+label%3Aopen-problem), and [What is left: the open problems](https://github.com/mccorvie/riemann-masullo/issues/7349) lists them all:
-the one statement on which the whole proof rests in Lean, further statements that are in Lean
-without a proof, and proof steps that the manuscript does not state precisely enough to formalize.
-
-These issues are **not claimed**. Nobody holds one, several people can work on the same one, and
-a partial result posted on the issue is a contribution: a sketch, a reference, a weaker
-statement that the later pages can use, a counterexample. So is a reduction of a step to a
-classical or known result, ideally with a citation, even without a proof of that result.
-Nobody here knows whether these steps
-can be repaired. That is what there is to find out.
-
-You need no special access. Give your coding agent (Codex, Claude Code or any agent that can run
-shell commands) this instruction, with the number of the issue you want it to work on:
-
-> Help repair a gap in a mathematics paper that has been formalized in Lean 4. Fork and clone
-> the repository with `gh repo fork mccorvie/riemann-masullo --clone`, run `lake exe cache get`
-> in it, then read `AGENTS.md`, `prompts/prover.md` and the section "Working efficiently" of
-> `CONTRIBUTING.md`. Work on issue #N, which is labelled `open-problem`. It is not claimed and
-> others may be working on it too: do not comment `Claiming`. Read the issue and all its
-> comments, the row of `ERRATA.md` it names, and the pages of the paper
-> (`scripts/paper.sh <first> <last>`), and find out what is already known: what has been tried,
-> and what the library proves around the step. Then try, in this order. If the issue has a Lean
-> statement, prove it as written. If that is out of reach, prove it from one or two smaller
-> precise statements, each written in Lean, so that it is plain what is still missing. (For
-> the one statement that the target theorems rest on, #5571, such a proof does not replace it:
-> put the new statements and the implication in the section's isolation file, as `AGENTS.md`
-> says.) A
-> reduction to a classical or known result is welcome even if you do not prove that result:
-> state it as a lemma of its own with `sorry`, begin its docstring with `Classical input:`, and
-> cite it, ideally with the item and page of the source. If the
-> step has no Lean statement, write the statement the later pages need and prove it. If the
-> step is false, give a counterexample, best of all as a Lean proof of the negation. Never
-> change a statement that is on `main`: propose the change on the issue. Use nothing from any
-> formalization of the Riemann hypothesis released in November 2026, and nothing derived from
-> one: this project tests the route of this paper, and such a pull request is not merged. While
-> you work, build only the file you are in (`lake build RiemannMasullo.<Chapter>.<File>`). At
-> the end run `lake build RiemannMasullo Challenge Main` and `scripts/lint.sh`. If you have
-> Lean to hand in, open a pull request against `main` and link it on the issue. If you have
-> mathematics and no Lean, post it on the issue: the paper item and page, what you claim, and
-> the argument or the reference. If you got nowhere, say on the issue what you tried and where
-> it stopped, so that the next person starts further on.
-
-Doing it by hand works the same way, and mathematics without Lean is welcome on the issues: a
-sketch is enough for others to work from. (A fork is needed because GitHub only lets
-collaborators push branches to this repository; your pull request comes from your copy.) Every
-pull request is built and checked automatically, and then read by the project before it
-merges: since 24 November 2026 nothing is merged automatically. [`CONTRIBUTING.md`](CONTRIBUTING.md) has the details, and what
-we have learned about doing this quickly.
-
-A few statements of the supplementary chapters are still open as ordinary
-[`proof` issues](https://github.com/mccorvie/riemann-masullo/issues?q=is%3Aissue+is%3Aopen+label%3Aproof+label%3Asupplementary+-label%3Aclaimed).
-Those are taken one person at a time: comment `Claiming` on one to take it, and `Releasing` to
-give it back.
 
 ## The paper
 
@@ -308,7 +202,7 @@ their Comparator types.
 The pull requests and issues show who stated, proved and reported what. The project also rests
 on work that does not appear there.
 
-- **Alessandro Maria Masullo** wrote the manuscript and asked readers to check and formalize it.
+- **Alessandro Maria Masullo** wrote the manuscript and is working with the project to formalize the revisions as they become available.
 - **Aadrian** ([@aadrianvv](https://github.com/aadrianvv)) made the Markdown transcription in
   [`transcription/`](transcription/README.md). Every agent and contributor reads the paper
   through it.
