@@ -26917,6 +26917,123 @@ theorem integral_orderedDirichletGate_difference
 
 end TranslatedGateIncrements
 
+section AdditiveBoxInverse
+
+private theorem integral_additiveBox_shifted_deriv
+    (q q' : ℝ → ℝ) (hq : ∀ y, HasDerivAt q (q' y) y) (hc : Continuous q')
+    (H x a : ℝ) :
+    (∫ t in x - H..x, q' (t + a)) = q (x + a) - q (x - H + a) := by
+  apply intervalIntegral.integral_eq_sub_of_hasDerivAt
+  · intro t _
+    simpa [Function.comp_def] using
+      HasDerivAt.scomp (𝕜 := ℝ) t (hq (t + a)) ((hasDerivAt_id' t).add_const a)
+  · exact (hc.comp (continuous_id.add continuous_const)).intervalIntegrable _ _
+
+/-- The two finite sums of translates of the derivative are exact
+one-sided inverses of a box integral, up to their terminal values. -/
+theorem integral_additiveBox_shiftedDerivative_sums
+    (q q' : ℝ → ℝ) (hq : ∀ y, HasDerivAt q (q' y) y) (hc : Continuous q')
+    (H x : ℝ) (n : ℕ) :
+    (∫ t in x - H..x, ∑ j ∈ Finset.range n, q' (t - (j : ℝ) * H)) =
+        q x - q (x - (n : ℝ) * H) ∧
+      (∫ t in x - H..x, -(∑ j ∈ Finset.range n, q' (t + ((j : ℝ) + 1) * H))) =
+        q x - q (x + (n : ℝ) * H) := by
+  constructor
+  · rw [intervalIntegral.integral_finsetSum]
+    · calc
+        _ = ∑ j ∈ Finset.range n,
+            (q (x - (j : ℝ) * H) - q (x - ((j + 1 : ℕ) : ℝ) * H)) := by
+          apply Finset.sum_congr rfl
+          intro j _
+          have hshift := integral_additiveBox_shifted_deriv q q' hq hc H x (-((j : ℝ) * H))
+          rw [show x - H + -((j : ℝ) * H) = x - ((j + 1 : ℕ) : ℝ) * H by
+            push_cast
+            ring] at hshift
+          simpa only [sub_eq_add_neg] using hshift
+        _ = _ := by rw [Finset.sum_range_sub']; simp
+    · intro j _
+      exact (hc.comp (continuous_id.sub continuous_const)).intervalIntegrable _ _
+  · rw [intervalIntegral.integral_neg, intervalIntegral.integral_finsetSum]
+    · calc
+        _ = -(∑ j ∈ Finset.range n,
+            (q (x + ((j + 1 : ℕ) : ℝ) * H) - q (x + (j : ℝ) * H))) := by
+          congr 1
+          apply Finset.sum_congr rfl
+          intro j _
+          simpa only [Nat.cast_add, Nat.cast_one,
+            show x - H + ((j : ℝ) + 1) * H = x + (j : ℝ) * H by ring] using
+            integral_additiveBox_shifted_deriv q q' hq hc H x (((j : ℝ) + 1) * H)
+        _ = _ := by
+          rw [Finset.sum_range_sub (fun j : ℕ ↦ q (x + (j : ℝ) * H)), neg_sub]
+          simp
+    · intro j _
+      exact (hc.comp (continuous_id.add continuous_const)).intervalIntegrable _ _
+
+/-- Gluing the two derivative sums at a mode keeps the box test
+nonnegative. The error is bounded by the difference between the
+two choices on the averaging interval. -/
+theorem integral_additiveBox_gluedDerivative_error
+    (q q' : ℝ → ℝ) (hq : ∀ y, HasDerivAt q (q' y) y) (hc : Continuous q')
+    {H x mode ε : ℝ} (hH : 0 ≤ H) (n : ℕ)
+    (hleft : ∀ t ≤ mode, 0 ≤ q' t) (hright : ∀ t ≥ mode, q' t ≤ 0)
+    (htail : q (x - (n : ℝ) * H) = 0)
+    (hgap : ∀ t ∈ Icc (x - H) x,
+      |(∑ j ∈ Finset.range n, q' (t - (j : ℝ) * H)) +
+        ∑ j ∈ Finset.range n, q' (t + ((j : ℝ) + 1) * H)| ≤ ε) :
+    let u (t : ℝ) := if t ≤ mode then ∑ j ∈ Finset.range n, q' (t - (j : ℝ) * H)
+      else -(∑ j ∈ Finset.range n, q' (t + ((j : ℝ) + 1) * H))
+    (∀ t, 0 ≤ u t) ∧ |(∫ t in x - H..x, u t) - q x| ≤ ε * H := by
+  classical
+  intro u
+  let L (t : ℝ) := ∑ j ∈ Finset.range n, q' (t - (j : ℝ) * H)
+  let R (t : ℝ) := -(∑ j ∈ Finset.range n, q' (t + ((j : ℝ) + 1) * H))
+  have hab : x - H ≤ x := sub_le_self _ hH
+  have hLc : Continuous L := continuous_finsetSum _ fun _ _ ↦
+    hc.comp (continuous_id.sub continuous_const)
+  have hRc : Continuous R := (continuous_finsetSum _ fun _ _ ↦
+    hc.comp (continuous_id.add continuous_const)).neg
+  have hL := hLc.intervalIntegrable (μ := volume) (x - H) x
+  have hR := hRc.intervalIntegrable (μ := volume) (x - H) x
+  have hu : IntervalIntegrable u volume (x - H) x := by
+    rw [intervalIntegrable_iff_integrableOn_Ioc_of_le hab]
+    change Integrable ((Iic mode).piecewise L R) (volume.restrict (Ioc (x - H) x))
+    exact Integrable.piecewise measurableSet_Iic.nullMeasurableSet
+      hL.1.integrableOn hR.1.integrableOn
+  refine ⟨?_, ?_⟩
+  · intro t
+    by_cases ht : t ≤ mode
+    · simp only [u, ht, ite_true]
+      exact Finset.sum_nonneg fun j _ ↦
+        hleft _ ((sub_le_self _ (mul_nonneg (Nat.cast_nonneg j) hH)).trans ht)
+    · simp only [u, ht, ite_false, neg_nonneg]
+      exact Finset.sum_nonpos fun j _ ↦ hright _
+        ((le_of_not_ge ht).trans (le_add_of_nonneg_right
+          (mul_nonneg (by positivity) hH)))
+  · have hmass : (∫ t in x - H..x, L t) = q x := by
+      simpa only [L, htail, sub_zero] using
+        (integral_additiveBox_shiftedDerivative_sums q q' hq hc H x n).1
+    rw [← hmass, ← intervalIntegral.integral_sub hu hL, ← Real.norm_eq_abs]
+    have hb : ∀ t ∈ Set.uIoc (x - H) x, ‖u t - L t‖ ≤ ε := by
+      intro t ht
+      have ht' : t ∈ Set.Icc (x - H) x := by
+        rw [Set.uIoc_of_le hab] at ht
+        exact ⟨ht.1.le, ht.2⟩
+      have hi := hgap t ht'
+      by_cases hm : t ≤ mode
+      · simp only [u, hm, ite_true, L, sub_self, norm_zero]
+        exact (abs_nonneg _).trans hi
+      · have hneg : u t - L t =
+            -((∑ j ∈ Finset.range n, q' (t - (j : ℝ) * H)) +
+              ∑ j ∈ Finset.range n, q' (t + ((j : ℝ) + 1) * H)) := by
+          simp only [u, hm, ite_false, L]
+          ring
+        rw [hneg, norm_neg, Real.norm_eq_abs]
+        exact hi
+    simpa [show x - (x - H) = H by ring, abs_of_nonneg hH] using
+      intervalIntegral.norm_integral_le_of_norm_le_const hb
+
+end AdditiveBoxInverse
+
 section SupportedReturnFactors
 
 /-- A change of raw source factor preserves the supported range when both
