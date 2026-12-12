@@ -27034,6 +27034,94 @@ theorem integral_additiveBox_gluedDerivative_error
 
 end AdditiveBoxInverse
 
+section RootedJetColumns
+
+open Polynomial
+open scoped Polynomial
+
+private theorem rooted_polynomial_eq_zero_of_low_coeffs {K : ℕ} {q : ℂ[X]}
+    (hdeg : q.natDegree ≤ K) (hroot : q.eval 1 = 0)
+    (hcoeff : ∀ j < K, q.coeff j = 0) : q = 0 := by
+  have hq := q.as_sum_range_C_mul_X_pow' (Nat.lt_succ_of_le hdeg)
+  rw [Finset.sum_range_succ] at hq
+  have hlow : (∑ j ∈ Finset.range K, C (q.coeff j) * X ^ j) = 0 := by
+    apply Finset.sum_eq_zero
+    intro j hj
+    simp [hcoeff j (Finset.mem_range.mp hj)]
+  rw [hlow, zero_add] at hq
+  have htop : q.coeff K = 0 := by
+    simpa [hroot] using (congrArg (Polynomial.eval (1 : ℂ)) hq).symm
+  simpa [htop] using hq
+
+/-- The low coefficients of a monic polynomial family with successive
+positive degrees and a common root at one are linearly independent.
+These are the finite columns used to correct the iterated differences. -/
+private theorem linearIndependent_rooted_polynomial_lowCoeffs {K : ℕ} (p : Fin K → ℂ[X])
+    (hmonic : ∀ i, (p i).Monic) (hdeg : ∀ i, (p i).natDegree = i.val + 1)
+    (hroot : ∀ i, (p i).eval 1 = 0) :
+    LinearIndependent ℂ (fun i (j : Fin K) ↦ (p i).coeff j.val) := by
+  rw [Fintype.linearIndependent_iff]
+  intro g hg i
+  let q := ∑ k : Fin K, C (g k) * p k
+  have hqdeg : q.natDegree ≤ K := by
+    apply natDegree_sum_le_of_forall_le
+    intro k _
+    exact (natDegree_C_mul_le _ _).trans (by simp [hdeg])
+  have hqroot : q.eval 1 = 0 := by
+    change (evalRingHom (1 : ℂ)) (∑ k : Fin K, C (g k) * p k) = 0
+    simp [map_sum, hroot]
+  have hqcoeff (j : ℕ) (hj : j < K) : q.coeff j = 0 := by
+    simpa [q, finsetSum_coeff, coeff_C_mul] using congrFun hg ⟨j, hj⟩
+  have hqzero := rooted_polynomial_eq_zero_of_low_coeffs hqdeg hqroot hqcoeff
+  by_contra hi
+  let s := Finset.univ.filter fun k : Fin K ↦ g k ≠ 0
+  have hs : s.Nonempty := ⟨i, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hi⟩⟩
+  let k := s.max' hs
+  have hk : g k ≠ 0 := (Finset.mem_filter.mp (s.max'_mem hs)).2
+  have hqtop : q.coeff (k.val + 1) = g k := by
+    rw [show q = ∑ j : Fin K, C (g j) * p j from rfl, finsetSum_coeff]
+    rw [Finset.sum_eq_single k]
+    · rw [coeff_C_mul, ← hdeg k, coeff_natDegree, hmonic k, mul_one]
+    · intro j _ hj
+      rw [coeff_C_mul]
+      by_cases hgj : g j = 0
+      · simp [hgj]
+      · have hjs : j ∈ s := Finset.mem_filter.mpr ⟨Finset.mem_univ _, hgj⟩
+        have hjk := lt_of_le_of_ne (s.le_max' _ hjs) hj
+        have hz : (p j).coeff (k.val + 1) = 0 :=
+          coeff_eq_zero_of_natDegree_lt (by rw [hdeg]; exact Nat.succ_lt_succ hjk)
+        simp [hz]
+    · simp
+  exact hk (hqtop ▸ (by simp [hqzero] : q.coeff (k.val + 1) = 0))
+
+/-- A monic polynomial family of degrees one through `K`, all vanishing at one,
+gives unique weights for matching any first `K` Taylor coefficients at zero.
+This supplies the finite linear system for removing degree sectors by differences. -/
+theorem existsUnique_rooted_polynomial_lowCoeff_weights {K : ℕ}
+    (p : Fin K → ℂ[X]) (hmonic : ∀ i, (p i).Monic)
+    (hdeg : ∀ i, (p i).natDegree = i.val + 1) (hroot : ∀ i, (p i).eval 1 = 0)
+    (a : Fin K → ℂ) :
+    ∃! c : Fin K → ℂ, ∀ j : Fin K, (∑ i, c i * (p i).coeff j.val) = a j := by
+  let v : Fin K → Fin K → ℂ := fun i j ↦ (p i).coeff j.val
+  have hv : LinearIndependent ℂ v :=
+    linearIndependent_rooted_polynomial_lowCoeffs p hmonic hdeg hroot
+  have hspan : ⊤ ≤ Submodule.span ℂ (Set.range v) :=
+    (hv.span_eq_top_of_card_eq_finrank' (by rw [Module.finrank_pi])).ge
+  let b : Module.Basis (Fin K) ℂ (Fin K → ℂ) := Module.Basis.mk hv hspan
+  have hb : (b : Fin K → Fin K → ℂ) = v := Module.Basis.coe_mk _ _
+  refine ⟨b.equivFun a, ?_, ?_⟩
+  · intro j
+    simpa only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, hb, v] using
+      congrFun (b.sum_equivFun a) j
+  · intro c hc
+    apply b.equivFun.symm.injective
+    rw [b.equivFun.symm_apply_apply]
+    funext j
+    simpa only [Module.Basis.equivFun_symm_apply, Finset.sum_apply, Pi.smul_apply,
+      smul_eq_mul, hb, v] using hc j
+
+end RootedJetColumns
+
 section SupportedReturnFactors
 
 /-- A change of raw source factor preserves the supported range when both
