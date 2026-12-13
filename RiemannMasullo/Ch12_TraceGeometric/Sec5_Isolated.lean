@@ -25370,9 +25370,9 @@ theorem integral_rough_reciprocal_difference_eq_unit
     tsum_rough_reciprocal_eq_unit_of_support Q a f hu hky' hf hprimes, hzero]
   ring
 
-/-- The difference of the local factors (1-e^{wd-d}) removes the
-Cauchy denominator. The resulting integral is over the translated
-physical interval of length (d), including at the diagonal. -/
+/-- The difference of the local factors `1 - exp (w * d - d)` removes
+the Cauchy denominator. The resulting integral is over the translated
+physical interval of length `d`. -/
 theorem euler_factor_sub_eq_mul_integral_cutoff (d : ℝ) (w z : ℂ) :
     (1 - Complex.exp (z * d - d)) - (1 - Complex.exp (w * d - d)) =
       (w - z) * ∫ t in (0 : ℝ)..d, Complex.exp (w * t + z * (d - t) - d) := by
@@ -25393,6 +25393,114 @@ theorem euler_factor_sub_eq_mul_integral_cutoff (d : ℝ) (w z : ℂ) :
     _ = Complex.exp (z * d - d) * (Complex.exp ((w - z) * d) - 1) := by
       rw [mul_sub, mul_one, ← Complex.exp_add, heq]
     _ = _ := by field_simp
+
+/-- At an aperture where the lag operator cannot receive from the
+outside of the spatial cut, inserting that same cut on the input
+registers precisely a signed tail of the Fourier complement. -/
+theorem orderedCutoff_input_compression_sub {A : Type*} [Ring A]
+    (P B Q : A) (h : P * B * (1 - P) = 0) :
+    P * B * Q - P * B * Q * P = -(P * B * (1 - Q) * (1 - P)) := by
+  calc
+    _ = P * B * (1 - P) - P * B * (1 - Q) * (1 - P) := by noncomm_ring
+    _ = _ := by rw [h, zero_sub]
+
+/-- The absolute reciprocal with the real spatial cut has a gap
+above its rough-index tail. The unit sample is excluded by the lower
+support bound, and every other sample is past the upper support bound.
+This is the input of the Fourier-conjugated cutoff commutator in the
+rational comparison on p. 520. -/
+theorem tsum_rough_dilation_eq_zero_on_spatial_gap
+    (Q : ℕ) (a : ℕ → ℂ) (f : ℝ → ℂ) {p R x : ℝ}
+    (hx : 0 < x) (hx₁ : x ≤ 1) (hRx : R < p * x)
+    (hbelow : ∀ z ≤ 1, f z = 0) (habove : ∀ z, R < z → f z = 0)
+    (hprimes : ∀ r : ℕ, r.Prime → (r : ℝ) < p → r ∣ Q) :
+    (∑' n : ℕ, if 0 < n ∧ n.Coprime Q then a n * f (n * x) else 0) = 0 := by
+  classical
+  have hz (n : ℕ) :
+      (if 0 < n ∧ n.Coprime Q then a n * f (n * x) else 0) = 0 := by
+    by_cases hs : 0 < n ∧ n.Coprime Q
+    · rw [if_pos hs]
+      by_cases hn : n = 1
+      · subst n
+        simp [hbelow x hx₁]
+      obtain ⟨r, hr, hrn⟩ := Nat.exists_prime_and_dvd hn
+      have hrnQ : ¬ r ∣ Q :=
+        hr.coprime_iff_not_dvd.mp (hs.2.coprime_dvd_left hrn)
+      have hpr : p ≤ (r : ℝ) := le_of_not_gt fun h ↦ hrnQ (hprimes r hr h)
+      have hrn' : (r : ℝ) ≤ n := by exact_mod_cast Nat.le_of_dvd hs.1 hrn
+      rw [habove _ (hRx.trans_le (mul_le_mul_of_nonneg_right (hpr.trans hrn') hx.le)),
+        mul_zero]
+    · simp [hs]
+  simp only [hz, tsum_zero]
+
+/-- Partial fractions for a principal pole paired with an exterior jet.
+The first term is the principal row. The rest belong to the exterior
+jet at `d`. -/
+theorem principal_pole_mul_exterior_jet (z a d : ℂ) (n : ℕ)
+    (ha : z + a ≠ 0) (hd : z + d ≠ 0) (had : d - a ≠ 0) :
+    (z + a)⁻¹ * ((z + d)⁻¹)^n =
+      ((d - a)⁻¹)^n * (z + a)⁻¹ -
+        ∑ j ∈ Finset.range n, ((d - a)⁻¹)^(n - j) * ((z + d)⁻¹)^(j + 1) := by
+  let X := (z + a)⁻¹
+  let Y := (z + d)⁻¹
+  let D := (d - a)⁻¹
+  have hXY : X * Y = D * (X - Y) := by
+    dsimp [X, Y, D]
+    field_simp
+    ring
+  change X * Y^n = D^n * X - ∑ j ∈ Finset.range n, D^(n - j) * Y^(j + 1)
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have hsum :
+        (∑ j ∈ Finset.range n, D^(n + 1 - j) * Y^(j + 1)) =
+          D * ∑ j ∈ Finset.range n, D^(n - j) * Y^(j + 1) := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro j hj
+      have hj' := Finset.mem_range.mp hj
+      rw [show n + 1 - j = (n - j) + 1 by omega, pow_succ]
+      ring
+    rw [Finset.sum_range_succ, hsum, show n + 1 - n = 1 by omega, pow_one]
+    calc
+      X * Y^(n + 1) = (X * Y) * Y^n := by rw [pow_succ, mul_assoc, mul_comm Y (Y^n)]
+      _ = D * (X * Y^n) - D * Y^(n + 1) := by
+        rw [hXY, pow_succ]
+        ring
+      _ = _ := by rw [ih, pow_succ D n]; ring
+
+/-- A cut with a unit left plateau and a zero right plateau has exact
+integrated displacement. The observing interval covers the whole
+translated crossing, with either sign of the lag. -/
+theorem integral_translated_cutoff_sub_of_plateaus
+    (χ : ℝ → ℂ) (hχ : Continuous χ) {a b r l u : ℝ}
+    (hal : a ≤ l) (harl : a - r ≤ l) (hub : u ≤ b) (hubr : u ≤ b - r)
+    (hleft : ∀ x ≤ l, χ x = 1) (hright : ∀ x, u ≤ x → χ x = 0) :
+    (∫ x in a..b, χ (x - r) - χ x) = (r : ℂ) := by
+  have hshift : IntervalIntegrable (fun x : ℝ ↦ χ (x - r)) volume a b :=
+    (hχ.comp (continuous_id.sub (continuous_const (y := r)))).intervalIntegrable _ _
+  rw [intervalIntegral.integral_sub hshift (hχ.intervalIntegrable a b),
+    intervalIntegral.integral_comp_sub_right]
+  have h₁ :
+      (∫ x in a - r..a, χ x) + (∫ x in a..b, χ x) = ∫ x in a - r..b, χ x :=
+    intervalIntegral.integral_add_adjacent_intervals (hχ.intervalIntegrable _ _)
+      (hχ.intervalIntegrable _ _)
+  have h₂ :
+      (∫ x in a - r..b - r, χ x) + (∫ x in b - r..b, χ x) =
+        ∫ x in a - r..b, χ x :=
+    intervalIntegral.integral_add_adjacent_intervals (hχ.intervalIntegrable _ _)
+      (hχ.intervalIntegrable _ _)
+  have h₃ : (∫ x in a - r..a, χ x) = (r : ℂ) := calc
+    _ = ∫ _ in a - r..a, (1 : ℂ) := by
+      refine intervalIntegral.integral_congr fun x hx ↦ hleft x ?_
+      exact hx.2.trans (max_le harl hal)
+    _ = _ := by simp [sub_sub_cancel]
+  have h₄ : (∫ x in b - r..b, χ x) = 0 := calc
+    _ = ∫ _ in b - r..b, (0 : ℂ) := by
+      refine intervalIntegral.integral_congr fun x hx ↦ hright x ?_
+      exact (le_min hubr hub).trans hx.1
+    _ = _ := by simp
+  linear_combination h₂ - h₁ + h₃ - h₄
 
 end
 
