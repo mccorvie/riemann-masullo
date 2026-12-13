@@ -7214,6 +7214,61 @@ theorem prod_eulerBlaschke_eq_shiftedPhase {ι : Type*} (s : Finset ι)
     rw [mul_left_comm, ← Complex.exp_add, neg_mul, neg_add_cancel, Complex.exp_zero, mul_one]
   rw [h]
 
+/-- Paper: Theorem 11.3.2.1, pp. 495–496, and Theorem 12.5.1.1, p. 520.
+Reconstruction: for an isometric prime delay `S`, an observer on the
+first cell satisfies `M * S = 0`. The Blaschke insertion compresses this
+observer by the squared modulus of the prime coefficient. The clock
+projection applied to the observer is a multiple of the inverse Euler
+factor applied to the same observer. -/
+theorem eulerBlaschke_firstCell_compression {A : Type*} [Ring A] [StarRing A]
+    (S V M c : A) (hc : ∀ x : A, Commute c x)
+    (hS : star S * S = 1)
+    (hMs : star M = M) (hMS : M * S = 0) (hUV : (1 - c * S) * V = 1) :
+    let J := (S - star c) * V
+    star J * J = 1 ∧ star J * M * J = c * star c * M ∧
+      (1 - J * star J) * M = V * ((1 - c * star c) * M) := by
+  dsimp
+  have hsc (x : A) : Commute (star c) x := by
+    have h := congrArg star (hc (star x)).eq
+    simpa only [Commute, SemiconjBy, star_mul, star_star] using h.symm
+  have hcomm (x y : A) : x * (c * y) = c * (x * y) := by
+    rw [← mul_assoc, ← (hc x).eq, mul_assoc]
+  have hscomm (x y : A) : x * (star c * y) = star c * (x * y) := by
+    rw [← mul_assoc, ← (hsc x).eq, mul_assoc]
+  have hMU : M * (1 - c * S) = M := by
+    rw [mul_sub, mul_one, hcomm M S, hMS, mul_zero, sub_zero]
+  have hMV : M * V = M := by
+    calc
+      M * V = (M * (1 - c * S)) * V := by rw [hMU]
+      _ = M := by rw [mul_assoc, hUV, mul_one]
+  have hMJ : M * ((S - star c) * V) = -(star c * M) := by
+    rw [← mul_assoc, mul_sub, hMS, zero_sub, neg_mul, mul_assoc, hscomm M V, hMV]
+  have hJM : star ((S - star c) * V) * M = -(c * M) := by
+    have h := congrArg star hMJ
+    simpa only [star_mul, hMs, star_neg, star_star, (hc M).eq] using h
+  have hgram : star (1 - c * S) * (1 - c * S) = star (S - star c) * (S - star c) := by
+    simp only [star_sub, star_mul, star_one, star_star, sub_mul, mul_sub, one_mul, mul_one,
+      mul_assoc, hcomm (star S), hscomm (star S), hS]
+    rw [(hc (star c)).eq]
+    noncomm_ring
+  have hstarUV : star V * star (1 - c * S) = 1 := by
+    rw [← star_mul, hUV, star_one]
+  refine ⟨?_, ?_, ?_⟩
+  · calc
+      _ = star V * (star (S - star c) * (S - star c)) * V := by simp only [star_mul, mul_assoc]
+      _ = 1 := by rw [← hgram, ← mul_assoc (star V), hstarUV, one_mul, hUV]
+  · rw [hJM, neg_mul, mul_assoc, hMJ, mul_neg, neg_neg, ← mul_assoc]
+  · rw [sub_mul, one_mul, mul_assoc, hJM]
+    have h := congrArg (fun a : A ↦ a * M) hUV
+    simp only [sub_mul, mul_assoc, one_mul] at h
+    have hmul : (S - star c) * V * -(c * M) =
+        -(c * (S * (V * M)) - c * (star c * (V * M))) := by
+      rw [mul_neg, mul_assoc, hcomm V M, hcomm (S - star c) (V * M), sub_mul, mul_sub]
+    rw [hmul]
+    nth_rw 1 [← h]
+    rw [sub_mul, one_mul, mul_sub, mul_assoc c (star c) M, hcomm V (star c * M), hscomm V M]
+    noncomm_ring
+
 /-- A right receiver separated from an upper-supported input only sees shifts
 large enough to cross the separation. Their exponential moment bounds the
 received norm in the finite cutoff comparison on pp. 519–520. -/
