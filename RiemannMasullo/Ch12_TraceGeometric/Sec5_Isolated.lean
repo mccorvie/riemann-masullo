@@ -29,6 +29,7 @@ import Mathlib.Analysis.Matrix.PosDef
 import Mathlib.Analysis.Meromorphic.IsolatedZeros
 import Mathlib.Analysis.Normed.Group.Tannery
 import Mathlib.Analysis.Normed.Operator.Extend
+import Mathlib.Analysis.Real.Cardinality
 import Mathlib.Analysis.Normed.Module.Connected
 import Mathlib.Analysis.Normed.Module.HahnBanach
 import Mathlib.Analysis.SpecialFunctions.Complex.LogBounds
@@ -16400,6 +16401,52 @@ theorem coefficient_eq_zero_at_edge_of_observedNegativeAbel
 
 end UpperGaussianAbel
 
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. A cosine modulation of the lag
+can avoid real sites and higher harmonics of the resulting ordinates.
+This applies to a countable divisor, with no zero-density hypothesis. -/
+theorem exists_pos_cosine_shift_avoids_harmonics {ι : Type*} [Countable ι]
+    (ordinate : ι → ℝ) :
+    ∃ ω > 0,
+      (∀ i (ε : Bool), ordinate i + (if ε then ω else -ω) ≠ 0) ∧
+      (∀ i j (ε η : Bool) (k : ℕ), 2 ≤ k →
+        (k : ℝ) * (ordinate i + (if ε then ω else -ω)) ≠
+          ordinate j + (if η then ω else -ω)) := by
+  let sign : Bool → ℝ := fun ε ↦ if ε then 1 else -1
+  let badZero := Set.range (fun p : ι × Bool ↦ -ordinate p.1 / sign p.2)
+  let badHarmonic := Set.range (fun p : ι × ι × Bool × Bool × ℕ ↦
+    let (i, j, ε, η, k) := p
+    (ordinate j - (k : ℝ) * ordinate i) / ((k : ℝ) * sign ε - sign η))
+  have hcount : (Real.log '' (badZero ∪ badHarmonic)).Countable :=
+    ((Set.countable_range _).union (Set.countable_range _)).image _
+  obtain ⟨v, hv⟩ : ∃ v : ℝ, v ∉ Real.log '' (badZero ∪ badHarmonic) := by
+    by_contra! h
+    exact Cardinal.not_countable_real (hcount.mono fun x _ ↦ h x)
+  let ω := Real.exp v
+  have hω : ω ∉ badZero ∪ badHarmonic := by
+    intro h
+    exact hv ⟨ω, h, Real.log_exp v⟩
+  have hshift (ε : Bool) : (if ε then ω else -ω) = sign ε * ω := by
+    cases ε <;> simp [sign]
+  refine ⟨ω, Real.exp_pos v, ?_, ?_⟩
+  · intro i ε h
+    apply hω
+    refine Or.inl ⟨(i, ε), ?_⟩
+    have hne : sign ε ≠ 0 := by cases ε <;> norm_num [sign]
+    change -ordinate i / sign ε = ω
+    apply (div_eq_iff hne).mpr
+    rw [hshift] at h
+    linarith
+  · intro i j ε η k hk h
+    apply hω
+    refine Or.inr ⟨(i, j, ε, η, k), ?_⟩
+    have hk' : (2 : ℝ) ≤ k := by exact_mod_cast hk
+    have hne : (k : ℝ) * sign ε - sign η ≠ 0 := by
+      cases ε <;> cases η <;> dsimp [sign] <;> intro hzero <;> linarith
+    change (ordinate j - (k : ℝ) * ordinate i) /
+      ((k : ℝ) * sign ε - sign η) = ω
+    apply (div_eq_iff hne).mpr
+    rw [hshift, hshift] at h
+    linear_combination -h
 
 namespace UpperGaussianAbel
 
