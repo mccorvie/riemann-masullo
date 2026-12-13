@@ -39615,6 +39615,117 @@ theorem exactPrefixLaplace_rationalMobiusProbe
   apply (eq_div_iff hζ).mpr
   rw [mul_right_comm, h, one_mul]
 
+private noncomputable def matchedContinuumSeed : ℝ → ℂ :=
+  (Ioi (0 : ℝ)).indicator fun u ↦ Complex.exp (-(1 / 2 : ℂ) * (u : ℂ))
+
+private theorem matchedContinuumSeed_mul (z : ℂ) (u : ℝ) :
+    matchedContinuumSeed u * Complex.exp (-z * (u : ℂ)) =
+      (Ioi (0 : ℝ)).indicator (fun v ↦ Complex.exp (-(1 / 2 + z) * (v : ℂ))) u := by
+  by_cases hu : 0 < u
+  · have hu' : u ∈ Ioi (0 : ℝ) := hu
+    simp only [matchedContinuumSeed, indicator_of_mem hu', ← Complex.exp_add]
+    congr 1
+    ring
+  · simp [matchedContinuumSeed, hu]
+
+private theorem exactPrefixLaplace_matchedMobiusContinuum
+    (z : ℂ) (hz : 1 / 2 < z.re) :
+    exactPrefixLaplace (rationalMobiusProbe matchedContinuumSeed) z =
+      1 / ((1 / 2 + z) * riemannZeta (1 / 2 + z)) := by
+  have hneg : (-(1 / 2 + z : ℂ)).re < 0 := by simp; linarith
+  have hInt : Integrable (fun u ↦ matchedContinuumSeed u * Complex.exp (-z * (u : ℂ))) := by
+    simp_rw [matchedContinuumSeed_mul]
+    exact (integrable_indicator_iff measurableSet_Ioi).mpr
+      (integrableOn_exp_mul_complex_Ioi hneg 0)
+  rw [exactPrefixLaplace_rationalMobiusProbe _ _ hz (fun u hu ↦ by
+    simp [matchedContinuumSeed, not_lt_of_ge hu.le]) hInt]
+  unfold exactPrefixLaplace
+  simp_rw [matchedContinuumSeed_mul]
+  rw [integral_indicator measurableSet_Ioi, integral_exp_mul_complex_Ioi hneg]
+  simp only [Complex.ofReal_zero, mul_zero, Complex.exp_zero, neg_div_neg_eq, div_mul_eq_div_div]
+
+/-- Paper: (12.5.1.4), p. 520. The rational Möbius step profile in the
+logarithmic coordinate. Reconstruction: this is the candidate for the
+reflected divided continuum of the matched physical observer. -/
+noncomputable def rationalStrictMertensLog (u : ℝ) : ℂ :=
+  ∑' n : ℕ, if n ≠ 0 ∧ Real.log (n : ℝ) < u then
+    (ArithmeticFunction.moebius n : ℂ) else 0
+
+private theorem rationalMobiusProbe_matchedContinuumSeed_eq (u : ℝ) :
+    rationalMobiusProbe matchedContinuumSeed u =
+      Complex.exp (-(1 / 2 : ℂ) * (u : ℂ)) * rationalStrictMertensLog u := by
+  unfold rationalMobiusProbe rationalDelayedSeries rationalStrictMertensLog
+  rw [← tsum_mul_left]
+  refine tsum_congr fun n ↦ ?_
+  by_cases hn : n = 0
+  · simp [hn]
+  by_cases h : Real.log (n : ℝ) < u
+  · have hmem : u - Real.log (n : ℝ) ∈ Ioi 0 := sub_pos.mpr h
+    have hnC : (n : ℂ) ≠ 0 := by exact_mod_cast hn
+    rw [ite_eq_left ⟨hn, h⟩, LSeries.term_of_ne_zero hn]
+    simp only [matchedContinuumSeed, indicator_of_mem hmem, Complex.ofReal_sub]
+    rw [show -(1 / 2 : ℂ) * ((u : ℂ) - (Real.log (n : ℝ) : ℂ)) =
+      -(1 / 2 : ℂ) * (u : ℂ) + (Complex.log (n : ℂ)) * (1 / 2 : ℂ) by
+        rw [Complex.natCast_log]; ring, Complex.exp_add,
+      ← Complex.cpow_def_of_ne_zero hnC]
+    field_simp [Complex.cpow_ne_zero_iff, hnC]
+  · have hmem : u - Real.log (n : ℝ) ∉ Ioi (0 : ℝ) := by
+      change ¬ 0 < u - Real.log (n : ℝ)
+      linarith [not_lt.mp h]
+    simp [matchedContinuumSeed, hmem, h]
+
+/-- Paper: (12.5.1.4), p. 520. The Möbius step profile has transform
+`1 / (w * riemannZeta w)` on the absolute half-plane. Reconstruction:
+this is the multiplier for the reflected divided continuum. -/
+theorem exactPrefixLaplace_rationalStrictMertensLog
+    (w : ℂ) (hw : 1 < w.re) :
+    exactPrefixLaplace rationalStrictMertensLog w = 1 / (w * riemannZeta w) := by
+  let z : ℂ := w - 1 / 2
+  have hz : 1 / 2 < z.re := by
+    dsimp [z]
+    simp
+    linarith
+  have hwz : 1 / 2 + z = w := by dsimp [z]; ring
+  rw [← hwz, ← exactPrefixLaplace_matchedMobiusContinuum z hz]
+  unfold exactPrefixLaplace
+  refine integral_congr_ae (ae_of_all _ fun u ↦ ?_)
+  dsimp only
+  rw [rationalMobiusProbe_matchedContinuumSeed_eq]
+  rw [show -(1 / 2 + z) * (u : ℂ) =
+    -(1 / 2 : ℂ) * (u : ℂ) + -z * (u : ℂ) by ring, Complex.exp_add]
+  ring
+
+/-- The Möbius step is one before the first prime delay. -/
+theorem rationalStrictMertensLog_eq_one_of_pos_of_lt_log_two {u : ℝ}
+    (hu : 0 < u) (h₂ : u < Real.log 2) : rationalStrictMertensLog u = 1 := by
+  unfold rationalStrictMertensLog
+  rw [tsum_eq_single 1]
+  · simp [hu]
+  intro n hn
+  by_cases h₀ : n = 0
+  · simp [h₀]
+  have hn₂ : 2 ≤ n := by omega
+  have hlog : Real.log 2 ≤ Real.log (n : ℝ) :=
+    Real.log_le_log (by norm_num) (by exact_mod_cast hn₂)
+  simp [show ¬ Real.log (n : ℝ) < u from not_lt.mpr (h₂.le.trans hlog)]
+
+/-- The prime at two cancels the unit on the next open step. -/
+theorem rationalStrictMertensLog_eq_zero_of_log_two_lt_of_lt_log_three {u : ℝ}
+    (h₂ : Real.log 2 < u) (h₃ : u < Real.log 3) : rationalStrictMertensLog u = 0 := by
+  have hu : 0 < u := (Real.log_pos (by norm_num : (1 : ℝ) < 2)).trans h₂
+  unfold rationalStrictMertensLog
+  rw [tsum_eq_sum (s := ({1, 2} : Finset ℕ))]
+  · simp [hu, h₂, ArithmeticFunction.moebius_apply_prime Nat.prime_two]
+  intro n hn
+  by_cases h₀ : n = 0
+  · simp [h₀]
+  have hn₁ : n ≠ 1 := fun h ↦ hn (by simp [h])
+  have hn₂ : n ≠ 2 := fun h ↦ hn (by simp [h])
+  have hn₃ : 3 ≤ n := by omega
+  have hlog : Real.log 3 ≤ Real.log (n : ℝ) :=
+    Real.log_le_log (by norm_num) (by exact_mod_cast hn₃)
+  simp [show ¬ Real.log (n : ℝ) < u from not_lt.mpr (h₃.le.trans hlog)]
+
 private theorem rationalDelay_log_nonneg (n : ℕ) : 0 ≤ Real.log (n : ℝ) := by
   rcases eq_or_ne n 0 with rfl | hn
   · simp
