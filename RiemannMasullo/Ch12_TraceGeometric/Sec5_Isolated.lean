@@ -7269,6 +7269,55 @@ theorem eulerBlaschke_firstCell_compression {A : Type*} [Ring A] [StarRing A]
     rw [sub_mul, one_mul, mul_sub, mul_assoc c (star c) M, hcomm V (star c * M), hscomm V M]
     noncomm_ring
 
+/-- Paper: (11.3.1.4), p. 494, applied in Theorem 12.5.1.1, p. 520.
+Reconstruction: composing two finite dilation factors transports the
+first quotient return through the second factor. The mixed term is the
+second factor's physical observer commutator followed by the first
+factor's off-diagonal projection. Here `fi` and `gi` represent the
+inverses on the range of `p`. -/
+theorem projectedObserver_return_mul {A : Type*} [Ring A] (p f g m fi gi : A)
+    (hp : p * p = p) (hg : g * p = p * g * p) (hfi : fi * (p * f * p) = p) :
+    let q := 1 - p
+    gi * fi * p * f * g * q * m * p =
+      gi * p * g * q * m * p
+        + gi * (fi * p * f * q * m * p) * (p * g * p)
+        + gi * fi * p * f * q * (g * m - m * g) * p := by
+  let q := 1 - p
+  change gi * fi * p * f * g * q * m * p =
+    gi * p * g * q * m * p
+      + gi * (fi * p * f * q * m * p) * (p * g * p)
+      + gi * fi * p * f * q * (g * m - m * g) * p
+  have hqgp : q * g * p = 0 := by
+    dsimp [q]
+    rw [sub_mul, one_mul, sub_mul, hg, sub_self]
+  have hmove : q * m * (g * p) = (q * m * p) * (p * g * p) := calc
+    _ = q * m * (p * g * p) := congrArg (fun x : A ↦ q * m * x) hg
+    _ = q * m * (p * p) * (g * p) := by rw [hp]; noncomm_ring
+    _ = _ := by noncomm_ring
+  have hmiddle : q * g * q * m * p =
+      (q * m * p) * (p * g * p) + q * (g * m - m * g) * p := calc
+    _ = q * (g * m * p) - (q * g * p) * (m * p) := by dsimp [q]; noncomm_ring
+    _ = q * (g * m * p) := by simp only [hqgp, zero_mul, sub_zero]
+    _ = q * m * (g * p) + q * (g * m - m * g) * p := by noncomm_ring
+    _ = _ := by rw [hmove]
+  calc
+    _ = gi * (fi * (p * f * p)) * g * q * m * p
+          + (gi * fi * p * f) * (q * g * q * m * p) := by dsimp [q]; noncomm_ring
+    _ = _ := by rw [hfi, hmiddle]; noncomm_ring
+
+/-- Paper: (11.3.1.4), p. 494, applied in Theorem 12.5.1.1, p. 520.
+Reconstruction: the physical observer commutator and its quotient
+return together give the commutator of the compressed observer with
+the compressed dilation factor. -/
+theorem projectedObserver_slab_add_return {A : Type*} [Ring A] (p f m fi : A)
+    (hp : p * p = p) (hf : f * p = p * f * p) :
+    fi * p * (m * f - f * m) * p + fi * p * f * (1 - p) * m * p =
+      fi * ((p * m * p) * (p * f * p) - (p * f * p) * (p * m * p)) := by
+  calc
+    _ = fi * (p * m * (f * p) - p * f * p * m * p) := by noncomm_ring
+    _ = fi * (p * m * (p * f * p) - p * f * p * m * p) := by rw [hf]
+    _ = _ := by simp only [mul_assoc, ← mul_assoc p p, hp]
+
 /-- A right receiver separated from an upper-supported input only sees shifts
 large enough to cross the separation. Their exponential moment bounds the
 received norm in the finite cutoff comparison on pp. 519–520. -/
