@@ -1,7 +1,9 @@
 module
 
+import Mathlib.Algebra.BigOperators.Group.Finset.Powerset
 import Mathlib.Algebra.Order.Floor.Semifield
 import Mathlib.Algebra.Polynomial.Degree.IsMonicOfDegree
+import Mathlib.Algebra.Polynomial.Taylor
 import Mathlib.Algebra.Star.Unitary
 import Mathlib.Analysis.Analytic.ChangeOrigin
 import Mathlib.Analysis.Analytic.Constructions
@@ -16447,6 +16449,127 @@ theorem exists_pos_cosine_shift_avoids_harmonics {ι : Type*} [Countable ι]
     apply (div_eq_iff hne).mpr
     rw [hshift, hshift] at h
     linear_combination -h
+
+section CosineEdgeMoments
+
+open Filter MeasureTheory
+open scoped Topology
+
+private theorem alternatingToeplitz_sum (mom : ℤ → ℝ)
+    (hsymm : mom (-1) = mom 1)
+    (hoff : ∀ k : ℤ, k ≠ 0 → k ≠ 1 → k ≠ -1 → mom k = 0) (N : ℕ) :
+    (∑ i ∈ Finset.range (N + 1), ∑ j ∈ Finset.range (N + 1),
+      (-1 : ℝ)^i * (-1)^j * mom ((i : ℤ) - (j : ℤ))) =
+        (N + 1 : ℝ) * mom 0 - 2 * N * mom 1 := by
+  let A (i j : ℕ) := (-1 : ℝ)^i * (-1)^j * mom ((i : ℤ) - (j : ℤ))
+  have hsign (i : ℕ) : (-1 : ℝ)^i * (-1)^i = 1 := by
+    rw [← mul_pow]
+    norm_num
+  have hdiag (i : ℕ) : A i i = mom 0 := by simp [A, hsign]
+  have hnext (i : ℕ) : A i (i + 1) = -mom 1 := by
+    have h : (i : ℤ) - ((i + 1 : ℕ) : ℤ) = -1 := by omega
+    simp only [A, h, hsymm, pow_succ, ← mul_assoc, hsign, one_mul, neg_one_mul]
+  have hprev (i : ℕ) : A (i + 1) i = -mom 1 := by
+    have h : ((i + 1 : ℕ) : ℤ) - (i : ℤ) = 1 := by omega
+    simp only [A, h, pow_succ, mul_right_comm ((-1 : ℝ)^i) (-1) ((-1 : ℝ)^i),
+      hsign, one_mul, neg_one_mul]
+  have hcol (n : ℕ) : ∑ i ∈ Finset.range (n + 1), A i (n + 1) = -mom 1 := by
+    rw [Finset.sum_eq_single n]
+    · exact hnext n
+    · intro i hi hne
+      have hlt := Finset.mem_range.mp hi
+      have hz := hoff ((i : ℤ) - ((n + 1 : ℕ) : ℤ)) (by omega) (by omega) (by omega)
+      change (-1 : ℝ)^i * (-1)^(n + 1) * mom ((i : ℤ) - ((n + 1 : ℕ) : ℤ)) = 0
+      rw [hz, mul_zero]
+    · intro h
+      exact (h (Finset.mem_range.mpr (Nat.lt_succ_self n))).elim
+  have hrow (n : ℕ) : ∑ j ∈ Finset.range (n + 1), A (n + 1) j = -mom 1 := by
+    rw [Finset.sum_eq_single n]
+    · exact hprev n
+    · intro j hj hne
+      have hlt := Finset.mem_range.mp hj
+      have hz := hoff (((n + 1 : ℕ) : ℤ) - (j : ℤ)) (by omega) (by omega) (by omega)
+      change (-1 : ℝ)^(n + 1) * (-1)^j * mom (((n + 1 : ℕ) : ℤ) - (j : ℤ)) = 0
+      rw [hz, mul_zero]
+    · intro h
+      exact (h (Finset.mem_range.mpr (Nat.lt_succ_self n))).elim
+  change (∑ i ∈ Finset.range (N + 1), ∑ j ∈ Finset.range (N + 1), A i j) = _
+  induction N with
+  | zero => simp [hdiag]
+  | succ n ih =>
+    have hsplit :
+        (∑ i ∈ Finset.range (n + 1 + 1), ∑ j ∈ Finset.range (n + 1 + 1), A i j) =
+        (∑ i ∈ Finset.range (n + 1), ∑ j ∈ Finset.range (n + 1), A i j) +
+          (∑ i ∈ Finset.range (n + 1), A i (n + 1)) +
+          (∑ j ∈ Finset.range (n + 1), A (n + 1) j) + A (n + 1) (n + 1) := by
+      rw [Finset.sum_range_succ (f := fun i ↦ ∑ j ∈ Finset.range (n + 1 + 1), A i j)]
+      simp_rw [Finset.sum_range_succ (f := A _) (n := n + 1)]
+      rw [Finset.sum_add_distrib]
+      ring
+    rw [hsplit, ih, hcol, hrow, hdiag]
+    push_cast
+    ring
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. Reconstruction:
+a positive Abel limit with no higher harmonics must have mass at least
+twice its first cosine moment. This is the alternating Fejér test used
+at an occupied edge after a generic cosine shift. -/
+theorem two_mul_cosine_moment_le_of_tendsto_no_harmonics
+    (μ : ℕ → Measure ℝ) [∀ n, IsFiniteMeasure (μ n)] (ω : ℝ) (mom : ℤ → ℝ)
+    (hlim : ∀ k : ℤ,
+      Tendsto (fun n ↦ ∫ t : ℝ, Real.cos ((k : ℝ) * ω * t) ∂ μ n)
+        atTop (𝓝 (mom k)))
+    (hoff : ∀ k : ℤ, k ≠ 0 → k ≠ 1 → k ≠ -1 → mom k = 0) :
+    2 * mom 1 ≤ mom 0 := by
+  have hsymm : mom (-1) = mom 1 := by
+    apply tendsto_nhds_unique (hlim (-1))
+    simpa [Real.cos_neg, neg_mul] using hlim 1
+  let T (N : ℕ) := Finset.range (N + 1)
+  let b (i : ℕ) := (-1 : ℝ)^i
+  let F (i j : ℕ) (t : ℝ) := b i * b j * Real.cos (((i : ℤ) - (j : ℤ) : ℤ) * ω * t)
+  have hint (n i j : ℕ) : Integrable (F i j) (μ n) := by
+    apply Integrable.const_mul
+    apply (integrable_const (1 : ℝ)).mono' (by fun_prop)
+    exact ae_of_all _ (fun t ↦ by
+      simpa [Real.norm_eq_abs] using
+        (Real.abs_cos_le_one ((((i : ℤ) - (j : ℤ) : ℤ) : ℝ) * ω * t)))
+  have hpoint (N : ℕ) (t : ℝ) : 0 ≤ ∑ i ∈ T N, ∑ j ∈ T N, F i j t := by
+    let u (i : ℕ) := b i * Real.cos ((i : ℝ) * ω * t)
+    let v (i : ℕ) := b i * Real.sin ((i : ℝ) * ω * t)
+    have heq (i j : ℕ) : F i j t = u i * u j + v i * v j := by
+      dsimp [F, u, v]
+      push_cast
+      rw [show ((i : ℝ) - (j : ℝ)) * ω * t = (i : ℝ) * ω * t - (j : ℝ) * ω * t by ring,
+        Real.cos_sub]
+      ring
+    simp_rw [heq, Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.sum_mul, ← sq]
+    positivity
+  have hpos (N n : ℕ) : 0 ≤ ∑ i ∈ T N, ∑ j ∈ T N,
+      b i * b j * ∫ t : ℝ, Real.cos ((((i : ℤ) - (j : ℤ) : ℤ) : ℝ) * ω * t) ∂ μ n := by
+    have hI : 0 ≤ ∫ t : ℝ, ∑ i ∈ T N, ∑ j ∈ T N, F i j t ∂ μ n :=
+      integral_nonneg (hpoint N)
+    rw [integral_finsetSum _ (fun i _ ↦ integrable_finsetSum _ (fun j _ ↦ hint n i j))] at hI
+    simp_rw [integral_finsetSum _ (fun j _ ↦ hint n _ j), F, integral_const_mul] at hI
+    exact hI
+  have hnon (N : ℕ) :
+      0 ≤ ∑ i ∈ T N, ∑ j ∈ T N, b i * b j * mom ((i : ℤ) - (j : ℤ)) := by
+    have hlimN : Tendsto
+        (fun n : ℕ ↦ ∑ i ∈ T N, ∑ j ∈ T N,
+          b i * b j * ∫ t : ℝ, Real.cos ((((i : ℤ) - (j : ℤ) : ℤ) : ℝ) * ω * t) ∂ μ n)
+        atTop (𝓝 (∑ i ∈ T N, ∑ j ∈ T N, b i * b j * mom ((i : ℤ) - (j : ℤ)))) :=
+      tendsto_finsetSum (T N) (fun i _ ↦ tendsto_finsetSum (T N) (fun j _ ↦
+        (hlim ((i : ℤ) - (j : ℤ))).const_mul (b i * b j)))
+    exact ge_of_tendsto hlimN (Eventually.of_forall (hpos N))
+  by_contra! h
+  obtain ⟨N, hN⟩ := exists_lt_nsmul (sub_pos.mpr h) (mom 0)
+  rw [nsmul_eq_mul] at hN
+  have hNnon := hnon N
+  change 0 ≤ ∑ i ∈ Finset.range (N + 1), ∑ j ∈ Finset.range (N + 1),
+    (-1 : ℝ)^i * (-1)^j * mom ((i : ℤ) - (j : ℤ)) at hNnon
+  rw [alternatingToeplitz_sum mom hsymm hoff N] at hNnon
+  linarith
+
+end CosineEdgeMoments
 
 namespace UpperGaussianAbel
 
@@ -39661,6 +39784,48 @@ theorem exactPrefixLaplace_rationalMobiusProbe
   have hζ : riemannZeta (1 / 2 + z) ≠ 0 := fun h0 ↦ by rw [h0, mul_zero] at h; exact zero_ne_one h
   apply (eq_div_iff hζ).mpr
   rw [mul_right_comm, h, one_mul]
+
+/-- Paper: (12.5.1.4), p. 520. Reconstruction for the complete finite Euler
+packet in the rational mass correction. The signed sum of the translated
+polynomial over subsets of the prime set loses at least one degree for each
+prime. A mass polynomial of degree at most `S.card + 1` leaves an affine lag
+profile under the complete packet. -/
+theorem natDegree_signedSubsetTaylor_le {ι : Type*}
+    (S : Finset ι) (shift : ι → ℝ) (p : Polynomial ℝ) (r : ℕ)
+    (h : p.natDegree ≤ S.card + r) :
+    (∑ t ∈ S.powerset, ((-1 : ℝ) ^ t.card) •
+      Polynomial.taylor (∑ i ∈ t, shift i) p).natDegree ≤ r := by
+  classical
+  induction S using Finset.induction_on generalizing p with
+  | empty => simpa using h
+  | @insert i S hi ih =>
+    have hn : p.natDegree ≤ S.card + r + 1 := by
+      simpa [Finset.card_insert_of_notMem hi, Nat.add_assoc, Nat.add_left_comm,
+        Nat.add_comm] using h
+    have hdiff : (p - Polynomial.taylor (shift i) p).natDegree ≤ S.card + r := by
+      apply Polynomial.natDegree_le_of_degree_le
+      apply (Polynomial.degree_le_iff_coeff_zero _ _).mpr
+      intro k hk
+      have hk' : S.card + r < k := WithBot.coe_lt_coe.mp hk
+      rcases eq_or_ne k p.natDegree with heq | hne
+      · rw [heq, Polynomial.coeff_sub, Polynomial.coeff_taylor_natDegree,
+          Polynomial.coeff_natDegree, sub_self]
+      · have hlt : p.natDegree < k :=
+          lt_of_le_of_ne (hn.trans (Nat.succ_le_of_lt hk')) (Ne.symm hne)
+        rw [Polynomial.coeff_sub, Polynomial.coeff_eq_zero_of_natDegree_lt hlt,
+          Polynomial.coeff_eq_zero_of_natDegree_lt (by simpa using hlt), sub_self]
+    have hsum : (∑ t ∈ (insert i S).powerset, ((-1 : ℝ) ^ t.card) •
+        Polynomial.taylor (∑ j ∈ t, shift j) p) =
+        ∑ t ∈ S.powerset, ((-1 : ℝ) ^ t.card) •
+          Polynomial.taylor (∑ j ∈ t, shift j) (p - Polynomial.taylor (shift i) p) := by
+      rw [Finset.sum_powerset_insert hi, ← Finset.sum_add_distrib]
+      refine Finset.sum_congr rfl fun t ht ↦ ?_
+      have ht' : i ∉ t := fun hmem ↦ hi ((Finset.mem_powerset.mp ht) hmem)
+      rw [Finset.card_insert_of_notMem ht', Finset.sum_insert ht', pow_succ, mul_neg_one,
+        neg_smul, map_sub, smul_sub, Polynomial.taylor_taylor, add_comm (shift i),
+        sub_eq_add_neg]
+    rw [hsum]
+    exact ih _ hdiff
 
 private noncomputable def matchedContinuumSeed : ℝ → ℂ :=
   (Ioi (0 : ℝ)).indicator fun u ↦ Complex.exp (-(1 / 2 : ℂ) * (u : ℂ))
