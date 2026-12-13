@@ -13,7 +13,9 @@ import Mathlib.Analysis.Asymptotics.Lemmas
 import Mathlib.Analysis.Calculus.BumpFunction.Convolution
 import Mathlib.Analysis.Calculus.BumpFunction.Normed
 import Mathlib.Analysis.Calculus.ContDiff.Convolution
+import Mathlib.Analysis.Calculus.ContDiff.Deriv
 import Mathlib.Analysis.Calculus.Deriv.Slope
+import Mathlib.Analysis.Calculus.Deriv.Support
 import Mathlib.Analysis.Calculus.ParametricIntegral
 import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.Complex.LocallyUniformLimit
@@ -98,7 +100,7 @@ import RiemannMasullo.Ch13_ZerosHecke.Targets
 import RiemannMasullo.ForMathlib.Analysis.Complex.ExpSumUniqueness
 import RiemannMasullo.ForMathlib.Analysis.Complex.RectangleIntegral
 import RiemannMasullo.ForMathlib.Analysis.Complex.VerticalCauchyIntegral
-import RiemannMasullo.ForMathlib.Analysis.Fourier.StripLaplace
+public import RiemannMasullo.ForMathlib.Analysis.Fourier.StripLaplace
 import RiemannMasullo.ForMathlib.Analysis.Meromorphic.VerticalStripZeros
 import RiemannMasullo.ForMathlib.MeasureTheory.Function.ContinuousMapDense
 import RiemannMasullo.ForMathlib.NumberTheory.NumberField.Completion.FinitePlace
@@ -25627,6 +25629,274 @@ theorem integral_translation_crossing_in_window (a b v u : ℝ) :
     simp only [mem_inter_iff, mem_Ioc, max_lt_iff, le_min_iff]
     tauto
   rw [h, Real.volume_real_Ioc]
+
+private theorem bilateralLaplace_deriv_of_compact
+    {f : ℝ → ℂ} (hf : ContDiff ℝ (⊤ : ℕ∞) f) (hcs : HasCompactSupport f) (z : ℂ) :
+    bilateralLaplace (deriv f) z = -z * bilateralLaplace f z := by
+  let e : ℝ → ℂ := fun t ↦ Complex.exp (z * t)
+  let d : ℝ → ℂ := fun t ↦ z * e t
+  have he : Continuous e := by dsimp [e]; fun_prop
+  have hd (t : ℝ) : HasDerivAt e (d t) t := by
+    have hlin : HasDerivAt (fun t : ℝ ↦ z * ↑t) z t := by
+      simpa [mul_one] using ((hasDerivAt_id t).ofReal_comp.const_mul z)
+    simpa only [e, d, mul_comm] using hlin.cexp
+  have hfe : Integrable (f * e) :=
+    (hf.continuous.mul he).integrable_of_hasCompactSupport hcs.mul_right
+  have hf'e : Integrable (deriv f * e) :=
+    ((contDiff_infty_iff_deriv.mp hf).2.continuous.mul he).integrable_of_hasCompactSupport
+      hcs.deriv.mul_right
+  have hfd : f * d = fun t ↦ z * (f t * e t) := by
+    funext t
+    simp only [Pi.mul_apply, d, mul_left_comm]
+  have hparts := integral_mul_deriv_eq_deriv_mul_of_integrable
+    (u := f) (u' := deriv f) (v := e) (v' := d)
+    (fun t _ ↦ ((contDiff_infty_iff_deriv.mp hf).1 t).hasDerivAt)
+    (fun t _ ↦ hd t) (hfd ▸ hfe.const_mul z) hf'e hfe
+  have hparts' : z * bilateralLaplace f z = -bilateralLaplace (deriv f) z := by
+    have hpoint (t : ℝ) : f t * d t = z * (f t * e t) := congrFun hfd t
+    simp_rw [hpoint] at hparts
+    rw [integral_const_mul] at hparts
+    exact hparts
+  rw [neg_mul, hparts', neg_neg]
+
+/-- A finite differential filter keeps the lag support and multiplies its
+Mellin transform by the polynomial with the prescribed roots. This permits
+canceling finitely many rival samples in a local translation window. -/
+theorem exists_compactSupport_bilateralLaplace_product
+    (nodes : List ℂ) {f : ℝ → ℂ} (hf : ContDiff ℝ (⊤ : ℕ∞) f)
+    (hcs : HasCompactSupport f) :
+    ∃ g : ℝ → ℂ, ContDiff ℝ (⊤ : ℕ∞) g ∧ tsupport g ⊆ tsupport f ∧
+      ∀ z, bilateralLaplace g z = (nodes.map (fun a ↦ z - a)).prod * bilateralLaplace f z := by
+  induction nodes with
+  | nil => exact ⟨f, hf, Subset.rfl, fun z ↦ by simp⟩
+  | cons a nodes ih =>
+    obtain ⟨h, hh, hsub, hM⟩ := ih
+    have hhc : HasCompactSupport h := hcs.of_isClosed_subset isClosed_closure hsub
+    let g : ℝ → ℂ := fun t ↦ -deriv h t - a * h t
+    have hg : ContDiff ℝ (⊤ : ℕ∞) g :=
+      (contDiff_infty_iff_deriv.mp hh).2.neg.sub (contDiff_const.mul hh)
+    have hgs : tsupport g ⊆ tsupport h := by
+      refine closure_minimal (fun t ht ↦ ?_) isClosed_closure
+      by_contra hnot
+      have hh0 := image_eq_zero_of_notMem_tsupport hnot
+      have hdh0 := image_eq_zero_of_notMem_tsupport (fun ht ↦ hnot (tsupport_deriv_subset ht))
+      exact ht (by simp [g, hh0, hdh0])
+    refine ⟨g, hg, hgs.trans hsub, fun z ↦ ?_⟩
+    let e : ℝ → ℂ := fun t ↦ Complex.exp (z * t)
+    have he : Continuous e := by dsimp [e]; fun_prop
+    have h₁ : Integrable (fun t ↦ deriv h t * e t) :=
+      ((contDiff_infty_iff_deriv.mp hh).2.continuous.mul he).integrable_of_hasCompactSupport
+        hhc.deriv.mul_right
+    have h₂ : Integrable (fun t ↦ h t * e t) :=
+      (hh.continuous.mul he).integrable_of_hasCompactSupport hhc.mul_right
+    have hk : bilateralLaplace g z =
+        -bilateralLaplace (deriv h) z - a * bilateralLaplace h z := by
+      change (∫ t, (-deriv h t - a * h t) * e t) = _
+      simp_rw [sub_mul, neg_mul, mul_assoc]
+      have hn : Integrable (fun t ↦ -(deriv h t * e t)) := h₁.neg
+      rw [integral_sub hn (h₂.const_mul a), integral_neg, integral_const_mul]
+      rfl
+    rw [hk, bilateralLaplace_deriv_of_compact hh hhc, hM, List.map_cons, List.prod_cons]
+    ring
+
+/-- Normalizing the finite filter preserves the selected Mellin sample and
+annuls the prescribed rivals in the original lag window. -/
+theorem exists_compactSupport_bilateralLaplace_separate_samples
+    (nodes : List ℂ) (z₀ : ℂ) (hz₀ : z₀ ∉ nodes) {f : ℝ → ℂ}
+    (hf : ContDiff ℝ (⊤ : ℕ∞) f) (hcs : HasCompactSupport f) :
+    ∃ g : ℝ → ℂ, ContDiff ℝ (⊤ : ℕ∞) g ∧ tsupport g ⊆ tsupport f ∧
+      bilateralLaplace g z₀ = bilateralLaplace f z₀ ∧
+      ∀ a ∈ nodes, bilateralLaplace g a = 0 := by
+  obtain ⟨u, hu, hus, hM⟩ := exists_compactSupport_bilateralLaplace_product nodes hf hcs
+  let d := (nodes.map (fun a ↦ z₀ - a)).prod
+  have hd : d ≠ 0 := List.prod_ne_zero (by
+    rintro h
+    obtain ⟨a, ha, ha0⟩ := List.mem_map.mp h
+    exact hz₀ ((sub_eq_zero.mp ha0).symm ▸ ha))
+  let g : ℝ → ℂ := fun t ↦ d⁻¹ * u t
+  have hs : tsupport g ⊆ tsupport u := tsupport_mul_subset_right
+  have hG (z : ℂ) : bilateralLaplace g z = d⁻¹ * bilateralLaplace u z := by
+    change (∫ t, (d⁻¹ * u t) * Complex.exp (z * t)) = _
+    simp_rw [mul_assoc]
+    exact integral_const_mul d⁻¹ _
+  refine ⟨g, contDiff_const.mul hu, hs.trans hus, ?_, fun a ha ↦ ?_⟩
+  · rw [hG, hM, ← mul_assoc]
+    change (d⁻¹ * d) * bilateralLaplace f z₀ = bilateralLaplace f z₀
+    rw [inv_mul_cancel₀ hd, one_mul]
+  · have hzero : (nodes.map (fun w ↦ a - w)).prod = 0 :=
+      List.prod_eq_zero_iff.mpr (List.mem_map.mpr ⟨a, ha, sub_self a⟩)
+    rw [hG, hM, hzero, zero_mul, mul_zero]
+
+/-- The overlap integral of two opposed logarithmic cutoff profiles at separation `v`.
+For raw Hilbert–Schmidt squares the profiles are the squared cutoff masks. -/
+def smoothCutoffOverlap (χ ξ : ℝ → ℝ) (v : ℝ) : ℝ :=
+  ∫ t : ℝ, χ t * ξ (-v - t)
+
+private theorem intervalIntegrable_of_nonneg_le_one {f : ℝ → ℝ} (hf : Measurable f)
+    (h₀ : ∀ t, 0 ≤ f t) (h₁ : ∀ t, f t ≤ 1) (a b : ℝ) :
+    IntervalIntegrable f volume a b := by
+  have hc : IntervalIntegrable (fun _ : ℝ ↦ (1 : ℝ)) volume a b := intervalIntegrable_const
+  apply hc.mono_fun' hf.aestronglyMeasurable
+  exact Filter.Eventually.of_forall fun t ↦ by simpa [Real.norm_eq_abs, abs_of_nonneg (h₀ t)] using h₁ t
+
+private theorem smoothCutoffOverlap_abs_le (χ ξ : ℝ → ℝ) (d v : ℝ)
+    (hχ : Measurable χ) (hξ : Measurable ξ)
+    (hχ₀ : ∀ t, 0 ≤ χ t) (hχ₁ : ∀ t, χ t ≤ 1)
+    (hξ₀ : ∀ t, 0 ≤ ξ t) (hξ₁ : ∀ t, ξ t ≤ 1)
+    (hχoff : ∀ t, d ≤ t → χ t = 0) (hξoff : ∀ t, d ≤ t → ξ t = 0) :
+    |smoothCutoffOverlap χ ξ v| ≤ max 0 (v + 2 * d) := by
+  let f := fun t : ℝ ↦ χ t * ξ (-v - t)
+  have hf : Measurable f := hχ.mul (hξ.comp (by fun_prop))
+  have hf₀ (t : ℝ) : 0 ≤ f t := mul_nonneg (hχ₀ t) (hξ₀ _)
+  have hf₁ (t : ℝ) : f t ≤ 1 := by
+    dsimp [f]
+    exact (mul_le_of_le_one_right (hχ₀ t) (hξ₁ _)).trans (hχ₁ t)
+  have hsup (t : ℝ) (ht : t ∉ Ioc (-v - d) d) : f t = 0 := by
+    by_cases h : t ≤ -v - d
+    · simp [f, hξoff _ (by linarith : d ≤ -v - t)]
+    · have ht' : d < t := lt_of_not_ge fun h' ↦ ht ⟨lt_of_not_ge h, h'⟩
+      simp [f, hχoff _ ht'.le]
+  have heq : (∫ t in Ioc (-v - d) d, f t) = smoothCutoffOverlap χ ξ v :=
+    setIntegral_eq_integral_of_forall_compl_eq_zero hsup
+  by_cases hab : -v - d ≤ d
+  · rw [← heq, ← intervalIntegral.integral_of_le hab]
+    have hmon := intervalIntegral.integral_mono_on hab
+      (intervalIntegrable_of_nonneg_le_one hf hf₀ hf₁ _ _)
+      (intervalIntegrable_const (c := (1 : ℝ))) (fun t _ ↦ hf₁ t)
+    rw [intervalIntegral.integral_const, smul_eq_mul, mul_one] at hmon
+    rw [abs_of_nonneg (intervalIntegral.integral_nonneg_of_forall hab hf₀)]
+    rw [show d - (-v - d) = v + 2 * d by ring] at hmon
+    exact hmon.trans (le_max_right _ _)
+  · have hempty : Ioc (-v - d) d = ∅ := Ioc_eq_empty fun hlt ↦ hab hlt.le
+    rw [hempty, setIntegral_empty] at heq
+    rw [← heq, abs_zero]
+    exact le_max_left _ _
+
+private theorem smoothCutoffOverlap_affine (χ ξ : ℝ → ℝ) (d v : ℝ) (hd : 0 ≤ d)
+    (hχ : Measurable χ) (hξ : Measurable ξ)
+    (hχ₀ : ∀ t, 0 ≤ χ t) (hχ₁ : ∀ t, χ t ≤ 1)
+    (hξ₀ : ∀ t, 0 ≤ ξ t) (hξ₁ : ∀ t, ξ t ≤ 1)
+    (hχon : ∀ t, t ≤ -d → χ t = 1) (hξon : ∀ t, t ≤ -d → ξ t = 1)
+    (hχoff : ∀ t, d ≤ t → χ t = 0) (hξoff : ∀ t, d ≤ t → ξ t = 0)
+    (hv : 2 * d ≤ v) :
+    smoothCutoffOverlap χ ξ v = v + ((∫ t in (-d)..d, χ t) + (∫ t in (-d)..d, ξ t) - 2 * d) := by
+  let f := fun t : ℝ ↦ χ t * ξ (-v - t)
+  have hf : Measurable f := hχ.mul (hξ.comp (by fun_prop))
+  have hf₀ (t : ℝ) : 0 ≤ f t := mul_nonneg (hχ₀ t) (hξ₀ _)
+  have hf₁ (t : ℝ) : f t ≤ 1 := by
+    dsimp [f]
+    exact (mul_le_of_le_one_right (hχ₀ t) (hξ₁ _)).trans (hχ₁ t)
+  have hi (a b : ℝ) : IntervalIntegrable f volume a b :=
+    intervalIntegrable_of_nonneg_le_one hf hf₀ hf₁ a b
+  have hsup (t : ℝ) (ht : t ∉ Ioc (-v - d) d) : f t = 0 := by
+    by_cases h : t ≤ -v - d
+    · simp [f, hξoff _ (by linarith : d ≤ -v - t)]
+    · have ht' : d < t := lt_of_not_ge fun h' ↦ ht ⟨lt_of_not_ge h, h'⟩
+      simp [f, hχoff _ ht'.le]
+  have hleft : (∫ t in (-v - d)..(-v + d), f t) = ∫ t in (-d)..d, ξ t := by
+    calc
+      _ = ∫ t in (-v - d)..(-v + d), ξ (-v - t) := by
+        apply intervalIntegral.integral_congr
+        rw [uIcc_of_le (by linarith : -v - d ≤ -v + d)]
+        intro t ht
+        simp [f, hχon t (by linarith [ht.2] : t ≤ -d)]
+      _ = _ := by
+        rw [intervalIntegral.integral_comp_sub_left]
+        congr 1 <;> ring
+  have hmid : (∫ t in (-v + d)..(-d), f t) = v - 2 * d := by
+    calc
+      _ = ∫ _ : ℝ in (-v + d)..(-d), (1 : ℝ) := by
+        apply intervalIntegral.integral_congr
+        rw [uIcc_of_le (by linarith : -v + d ≤ -d)]
+        intro t ht
+        simp [f, hχon t ht.2, hξon _ (by linarith [ht.1] : -v - t ≤ -d)]
+      _ = _ := by rw [intervalIntegral.integral_const, smul_eq_mul, mul_one]; ring
+  have hright : (∫ t in (-d)..d, f t) = ∫ t in (-d)..d, χ t := by
+    apply intervalIntegral.integral_congr
+    rw [uIcc_of_le (by linarith : -d ≤ d)]
+    intro t ht
+    simp [f, hξon _ (by linarith [ht.1] : -v - t ≤ -d)]
+  have h : (∫ t in Ioc (-v - d) d, f t) = smoothCutoffOverlap χ ξ v :=
+    setIntegral_eq_integral_of_forall_compl_eq_zero hsup
+  rw [← h, ← intervalIntegral.integral_of_le (by linarith : -v - d ≤ d)]
+  rw [← intervalIntegral.integral_add_adjacent_intervals (hi (-v - d) (-d)) (hi (-d) d),
+    ← intervalIntegral.integral_add_adjacent_intervals (hi (-v - d) (-v + d)) (hi (-v + d) (-d)),
+    hleft, hmid, hright]
+  ring
+
+private theorem smoothCutoffOverlap_bilateral_error
+    (W ρ : ℝ → ℝ) (d c L R a : ℝ) (hd : 0 ≤ d) (hR : 0 ≤ R) (ha : 0 ≤ a)
+    (hW : ∀ v, |W v| ≤ max 0 (v + 2 * d)) (hWaff : ∀ v, 2 * d ≤ v → W v = v + c)
+    (hρ : ∀ s, 0 ≤ ρ s) (hρi : Integrable ρ)
+    (hplus : Integrable (fun s ↦ W (L + R - s) * ρ s))
+    (hminus : Integrable (fun s ↦ W (L - R - s) * ρ s))
+    (hexp : Integrable (fun s ↦ Real.exp (a * s) * ρ s)) :
+    |(∫ s, W (L + R - s) * ρ s) - (∫ s, W (L - R - s) * ρ s) - 2 * R * (∫ s, ρ s)| ≤
+      (4 * R + 8 * d) * Real.exp (-a * (L - R - 2 * d)) * ∫ s, Real.exp (a * s) * ρ s := by
+  let U := L - R - 2 * d
+  let C := 4 * R + 8 * d
+  have hC : 0 ≤ C := by dsimp [C]; linarith
+  have hdiff : ∀ s, |W (L + R - s) - W (L - R - s) - 2 * R| ≤
+      C * Real.exp (-a * U) * Real.exp (a * s) := by
+    intro s
+    by_cases hs : s ≤ U
+    · have hp : 2 * d ≤ L + R - s := by dsimp [U] at hs; linarith
+      have hm : 2 * d ≤ L - R - s := by dsimp [U] at hs; linarith
+      rw [hWaff _ hp, hWaff _ hm,
+        show L + R - s + c - (L - R - s + c) - 2 * R = 0 by ring, abs_zero]
+      positivity
+    · have hs' : U < s := lt_of_not_ge hs
+      have hp : |W (L + R - s)| ≤ 2 * R + 4 * d :=
+        (hW _).trans (max_le (by linarith) (by dsimp [U] at hs'; linarith))
+      have hm : |W (L - R - s)| ≤ 4 * d :=
+        (hW _).trans (max_le (by linarith) (by dsimp [U] at hs'; linarith))
+      have hb : |W (L + R - s) - W (L - R - s) - 2 * R| ≤ C := by
+        calc
+          _ ≤ |W (L + R - s) - W (L - R - s)| + |2 * R| := abs_sub _ _
+          _ ≤ (|W (L + R - s)| + |W (L - R - s)|) + |2 * R| := add_le_add (abs_sub _ _) le_rfl
+          _ ≤ C := by rw [abs_of_nonneg (by linarith : 0 ≤ 2 * R)]; dsimp [C]; linarith
+      apply hb.trans
+      calc
+        C = C * 1 := (mul_one C).symm
+        _ ≤ C * Real.exp (-a * U + a * s) := mul_le_mul_of_nonneg_left
+          (Real.one_le_exp (by nlinarith [mul_nonneg ha (sub_nonneg.mpr hs'.le)])) hC
+        _ = C * Real.exp (-a * U) * Real.exp (a * s) := by rw [Real.exp_add, mul_assoc]
+  have hcint : Integrable (fun s ↦ (2 * R) * ρ s) := hρi.const_mul _
+  have hsubi : Integrable (fun s ↦ W (L + R - s) * ρ s - W (L - R - s) * ρ s) := hplus.sub hminus
+  rw [← integral_const_mul (r := 2 * R), ← integral_sub hplus hminus, ← integral_sub hsubi hcint]
+  rw [← integral_const_mul]
+  have hm := (hexp.const_mul (C * Real.exp (-a * U)))
+  have hle : ∀ s, ‖W (L + R - s) * ρ s - W (L - R - s) * ρ s - (2 * R) * ρ s‖ ≤
+      (C * Real.exp (-a * U)) * (Real.exp (a * s) * ρ s) := by
+    intro s
+    rw [show W (L + R - s) * ρ s - W (L - R - s) * ρ s - (2 * R) * ρ s =
+      (W (L + R - s) - W (L - R - s) - 2 * R) * ρ s by ring,
+      Real.norm_eq_abs, abs_mul, abs_of_nonneg (hρ s), ← mul_assoc]
+    exact mul_le_mul_of_nonneg_right (hdiff s) (hρ s)
+  simpa only [Real.norm_eq_abs] using norm_integral_le_of_norm_le hm (Filter.Eventually.of_forall hle)
+
+/-- For the opposed cutoff profiles, taking the difference at shifts `R` and `-R`
+leaves twice the shift times the total mass. The error comes from the tail where
+the two transitions can overlap and is controlled by a one-sided exponential moment. -/
+theorem smoothCutoffOverlap_bilateral_error_of_plateaus
+    (χ ξ ρ : ℝ → ℝ) (d L R a : ℝ) (hd : 0 ≤ d) (hR : 0 ≤ R) (ha : 0 ≤ a)
+    (hχ : Measurable χ) (hξ : Measurable ξ)
+    (hχ₀ : ∀ t, 0 ≤ χ t) (hχ₁ : ∀ t, χ t ≤ 1)
+    (hξ₀ : ∀ t, 0 ≤ ξ t) (hξ₁ : ∀ t, ξ t ≤ 1)
+    (hχon : ∀ t, t ≤ -d → χ t = 1) (hξon : ∀ t, t ≤ -d → ξ t = 1)
+    (hχoff : ∀ t, d ≤ t → χ t = 0) (hξoff : ∀ t, d ≤ t → ξ t = 0)
+    (hρ : ∀ s, 0 ≤ ρ s) (hρi : Integrable ρ)
+    (hplus : Integrable (fun s ↦ smoothCutoffOverlap χ ξ (L + R - s) * ρ s))
+    (hminus : Integrable (fun s ↦ smoothCutoffOverlap χ ξ (L - R - s) * ρ s))
+    (hexp : Integrable (fun s ↦ Real.exp (a * s) * ρ s)) :
+    |(∫ s, smoothCutoffOverlap χ ξ (L + R - s) * ρ s) -
+      (∫ s, smoothCutoffOverlap χ ξ (L - R - s) * ρ s) - 2 * R * (∫ s, ρ s)| ≤
+      (4 * R + 8 * d) * Real.exp (-a * (L - R - 2 * d)) * ∫ s, Real.exp (a * s) * ρ s := by
+  apply smoothCutoffOverlap_bilateral_error (smoothCutoffOverlap χ ξ) ρ d
+    ((∫ t in (-d)..d, χ t) + (∫ t in (-d)..d, ξ t) - 2 * d) L R a hd hR ha
+    (fun v ↦ smoothCutoffOverlap_abs_le χ ξ d v hχ hξ hχ₀ hχ₁ hξ₀ hξ₁ hχoff hξoff)
+    (fun v ↦ smoothCutoffOverlap_affine χ ξ d v hd hχ hξ hχ₀ hχ₁ hξ₀ hξ₁
+      hχon hξon hχoff hξoff) hρ hρi hplus hminus hexp
 
 /-- When a causal Euler inverse brings an outward column into the
 inward half-line, the returned part satisfies the one-prime backward
