@@ -48,6 +48,7 @@ import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
 import Mathlib.Analysis.SpecificLimits.Normed
 import Mathlib.Data.Finset.NatDivisors
+import Mathlib.Data.Fintype.Sort
 import Mathlib.Data.Nat.Sqrt
 import Mathlib.Geometry.Manifold.PartitionOfUnity
 import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
@@ -8725,6 +8726,224 @@ theorem halfAdvance_upperJet_sub_diagonal_mem_span (m : G →ₜ* ℝ≥0ˣ) (b 
   rw [halfAdvance_upperJet_sub_diagonal_eq_lower μ m b s hb hs g hg z χ hχ k f hf]
   refine Submodule.sum_mem _ fun i hi ↦ Submodule.smul_mem _ _ ?_
   exact Submodule.subset_span ⟨⟨i, Finset.mem_range.mp hi⟩, rfl⟩
+
+/-- Order any finite family by rank, breaking ties arbitrarily. The native
+tail estimate only needs the advance to lower rank after removal of its diagonal. -/
+theorem norm_tailCutoff_apply_le_of_ranked_jets
+    (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ) (hb : 0 ≤ b) (hs : 0 ≤ s)
+    (g : G) (hg : 0 ≤ radialLog m g)
+    {ι : Type*} [Fintype ι] [Nonempty ι] (v : ι → NativeSpace μ m b s)
+    (rank : ι → ℕ) (d : ι → ℂ) {f : NativeSpace μ m b s} {r : ℝ} (hr : 0 < r)
+    (hf : f ∈ Submodule.span ℂ (Set.range v))
+    (htri : ∀ j, halfAdvance μ m b s hb hs g hg (v j) - d j • v j ∈
+      Submodule.span ℂ (Set.range fun i : {i // rank i < rank j} ↦ v i.val))
+    (hd : ∀ j, ‖d j‖ ≤ r) (n : ℕ) :
+    ‖tailCutoff μ m b s ((↑(n + 1) : ℝ) * radialLog m g) f‖ ≤
+      r ^ (n + 1) *
+        (1 + (↑(n + 1) : ℝ) * (‖halfAdvance μ m b s hb hs g hg‖ + r) / r) ^
+          (Fintype.card ι - 1) * ‖f‖ := by
+  classical
+  let e₀ := Fintype.equivFin ι
+  let key (i : ι) : ℕ ×ₗ Fin (Fintype.card ι) := toLex (rank i, e₀ i)
+  have hkey : Function.Injective key := by
+    intro i j hij
+    exact e₀.injective (congrArg Prod.snd (toLex.injective hij))
+  let : LinearOrder ι := LinearOrder.lift' key hkey
+  let e : Fin (Fintype.card ι) ≃o ι := monoEquivOfFin ι rfl
+  have hlt {i j : ι} (hij : rank i < rank j) : e.symm i < e.symm j := by
+    apply e.symm.strictMono
+    change key i < key j
+    exact Prod.Lex.toLex_lt_toLex.mpr (Or.inl hij)
+  refine norm_tailCutoff_apply_le_of_ordered_jets μ m b s hb hs g hg
+    (v ∘ e) (d ∘ e) Fintype.card_pos hr ?_ ?_ (fun j ↦ hd (e j)) n
+  · apply (Submodule.span_mono ?_) hf
+    rintro _ ⟨i, rfl⟩
+    exact ⟨e.symm i, by simp⟩
+  · intro j
+    apply (Submodule.span_mono ?_) (htri (e j))
+    rintro _ ⟨i, rfl⟩
+    have hij := hlt i.property
+    rw [e.symm_apply_apply] at hij
+    exact ⟨⟨e.symm i.val, hij⟩, by simp⟩
+
+/-- A finite family of positive-half-line jets with real parts at most `a`
+has native tail decay at rate `exp ((a - b) * radialLog m g)`, with a
+polynomial factor determined by the total number of jet rows. -/
+theorem norm_tailCutoff_apply_le_of_upper_jet_sites
+    (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ) (hb : 0 ≤ b) (hs : 0 ≤ s)
+    (g : G) (hg : 0 ≤ radialLog m g) {ι : Type*} [Fintype ι]
+    (len : ι → ℕ) [Nonempty (Σ i, Fin (len i))] (z : ι → ℂ) (χ : ι → G → ℂ)
+    (hχ : ∀ i x, χ i (g * x) = χ i x) (rows : ι → ℕ → NativeSpace μ m b s)
+    (hrows : ∀ i k, k < len i →
+      (rows i k : G → ℂ) =ᵐ[μ] upperJetRepresentative m b s (z i) (χ i) k)
+    (a : ℝ) (hz : ∀ i, (z i).re ≤ a) {f : NativeSpace μ m b s}
+    (hf : f ∈ Submodule.span ℂ
+      (Set.range fun j : Σ i, Fin (len i) ↦ rows j.1 j.2.val)) (n : ℕ) :
+    let r := Real.exp ((a - b) * radialLog m g)
+    ‖tailCutoff μ m b s ((↑(n + 1) : ℝ) * radialLog m g) f‖ ≤
+      r ^ (n + 1) *
+        (1 + (↑(n + 1) : ℝ) * (‖halfAdvance μ m b s hb hs g hg‖ + r) / r) ^
+          (Fintype.card (Σ i, Fin (len i)) - 1) * ‖f‖ := by
+  refine norm_tailCutoff_apply_le_of_ranked_jets μ m b s hb hs g hg
+    (fun j : Σ i, Fin (len i) ↦ rows j.1 j.2.val) (fun j ↦ j.2.val)
+    (fun j ↦ upperJetDiagonal b (radialLog m g) (z j.1))
+    (Real.exp_pos _) hf ?_ ?_ n
+  · intro j
+    apply (Submodule.span_mono ?_)
+      (halfAdvance_upperJet_sub_diagonal_mem_span μ m b s hb hs g hg
+        (z j.1) (χ j.1) (hχ j.1) j.2.val (rows j.1)
+        (fun k hk ↦ hrows j.1 k (hk.trans_lt j.2.isLt)))
+    rintro _ ⟨i, rfl⟩
+    exact ⟨⟨⟨j.1, ⟨i.val, i.isLt.trans j.2.isLt⟩⟩, i.isLt⟩, rfl⟩
+  · intro j
+    rw [norm_upperJetDiagonal]
+    exact Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_right (sub_le_sub_right (hz j.1) b) hg)
+
+end NativeObserverAdvance
+
+namespace NativeObserverAdvance
+
+open Filter InnerProductSpace MeasureTheory
+
+section WeightedRiesz
+
+variable {G : Type*} [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G]
+  [T2Space G] [LocallyCompactSpace G] [MeasurableSpace G] [BorelSpace G]
+  [SecondCountableTopology G]
+
+/-- The reciprocal weight defines the unweighted pairing with the native space. -/
+abbrev nativeReciprocalMeasure (μ : Measure G) (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ) :=
+  intervalSobolevMeasure μ (radialLog m) (-b) b s true
+
+omit [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G] [SecondCountableTopology G] in
+private theorem ac_nativeReciprocalMeasure (μ : Measure G) (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ) :
+    μ ≪ nativeReciprocalMeasure μ m b s := by
+  exact withDensity_absolutelyContinuous'
+    ((((density_measurable b s).comp (radialLog_measurable m)).inv).ennreal_ofReal.aemeasurable)
+    (ae_of_all _ fun x ↦
+      (ENNReal.ofReal_pos.mpr (inv_pos.mpr (density_pos b s (radialLog m x)))).ne')
+
+/-- The native Riesz vector of an unweighted row is its conjugate divided by the density. -/
+theorem nativeRiesz_ae_eq_conj_div (μ : Measure G) (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ)
+    (u : G → ℂ) (hu : MemLp u 2 (nativeReciprocalMeasure μ m b s))
+    (Λ : StrongDual ℂ (NativeSpace μ m b s))
+    (hΛ : ∀ f : NativeSpace μ m b s, Λ f = ∫ x, f x * u x ∂μ) :
+    ((toDual ℂ (NativeSpace μ m b s)).symm Λ : G → ℂ) =ᵐ[μ]
+      fun x ↦ star (u x) / (density b s (radialLog m x) : ℂ) := by
+  let ρ (x : G) := density b s (radialLog m x)
+  have hρ : Measurable ρ := (density_measurable b s).comp (radialLog_measurable m)
+  have hpos (x : G) : 0 < ρ x := density_pos b s (radialLog m x)
+  have hsq : Integrable (fun x ↦ ‖u x‖ ^ 2 * (ρ x)⁻¹) μ := by
+    have h := (memLp_two_iff_integrable_sq_norm hu.aestronglyMeasurable).1 hu
+    apply ((integrable_withDensity_iff hρ.inv.ennreal_ofReal
+      (ae_of_all _ fun _ ↦ ENNReal.ofReal_lt_top)).1 h).congr
+    filter_upwards with x
+    change ‖u x‖ ^ 2 * (ENNReal.ofReal ((ρ x)⁻¹)).toReal = _
+    rw [ENNReal.toReal_ofReal (inv_nonneg.mpr (hpos x).le)]
+  let v (x : G) := (((ρ x)⁻¹ : ℝ) : ℂ) * star (u x)
+  have hvmeas : AEStronglyMeasurable v (nativeMeasure μ m b s) :=
+    (Complex.measurable_ofReal.comp hρ.inv).aestronglyMeasurable.mul
+      (((hu.aestronglyMeasurable.mono_ac (ac_nativeReciprocalMeasure μ m b s)).mono_ac
+        (nativeMeasure_ac μ m b s)).star)
+  have hv : MemLp v 2 (nativeMeasure μ m b s) := by
+    apply (memLp_two_iff_integrable_sq_norm hvmeas).2
+    apply (integrable_withDensity_iff hρ.ennreal_ofReal
+      (ae_of_all _ fun _ ↦ ENNReal.ofReal_lt_top)).2
+    refine hsq.congr (ae_of_all _ fun x ↦ ?_)
+    change ‖u x‖ ^ 2 * (ρ x)⁻¹ = ‖v x‖ ^ 2 * (ENNReal.ofReal (ρ x)).toReal
+    dsimp only [v]
+    rw [ENNReal.toReal_ofReal (hpos x).le, norm_mul, norm_star, Complex.norm_real,
+      Real.norm_eq_abs, abs_of_pos (inv_pos.mpr (hpos x))]
+    calc
+      _ = ‖u x‖ ^ 2 * (ρ x)⁻¹ * ((ρ x)⁻¹ * ρ x) := by
+        rw [inv_mul_cancel₀ (hpos x).ne', mul_one]
+      _ = _ := by ring
+  let R : NativeSpace μ m b s := hv.toLp v
+  have hR : (R : G → ℂ) =ᵐ[μ] v := (ac_nativeMeasure μ m b s).ae_eq hv.coeFn_toLp
+  have hrow : (toDual ℂ (NativeSpace μ m b s)).symm Λ = R := by
+    apply ext_inner_right ℂ
+    intro f
+    rw [toDual_symm_apply, hΛ, L2.inner_def]
+    change (∫ x, f x * u x ∂μ) = ∫ x, inner ℂ (R x) (f x) ∂nativeMeasure μ m b s
+    rw [nativeMeasure_eq, integral_withDensity_eq_integral_toReal_smul hρ.ennreal_ofReal
+      (ae_of_all _ fun _ ↦ ENNReal.ofReal_lt_top)]
+    apply integral_congr_ae
+    filter_upwards [hR] with x hx
+    rw [hx, ENNReal.toReal_ofReal (hpos x).le, RCLike.inner_apply, starRingEnd_apply]
+    change f x * u x = ρ x • (f x * star ((((ρ x)⁻¹ : ℝ) : ℂ) * star (u x)))
+    have hstar : star ((((ρ x)⁻¹ : ℝ)) : ℂ) = (((ρ x)⁻¹ : ℝ) : ℂ) :=
+      Complex.conj_ofReal _
+    rw [star_mul', hstar, star_star, Complex.real_smul, Complex.ofReal_inv]
+    have hne : (ρ x : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (hpos x).ne'
+    field_simp [hne]
+  rw [hrow]
+  refine hR.trans (ae_of_all _ fun x ↦ ?_)
+  simp only [v, ρ, Complex.ofReal_inv, div_eq_mul_inv, mul_comm]
+
+end WeightedRiesz
+
+section HeckeRiesz
+
+set_option quotPrecheck false
+
+variable {F : Type*} [Field F] [NumberField F]
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1
+
+local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
+local notation "C₁" => (ideleClassNorm F).ker
+local notation "m𝔽" => (continuousIdeleClassNorm F : C𝔽 →ₜ* ℝ≥0ˣ)
+local notation "W(" b ", " s ")" => NativeSpace (ideleClassTamagawaMeasure F) m𝔽 b s
+local notation "raw(" χ ", " j ")" =>
+  spectralZeroJet (χ (j).val.1) (j).val.2.1 (j).val.2.2.1 (j).val.2.2.2
+
+/-- The ambient Mellin row associated to one admitted jet, via the repository's weighted dual. -/
+def nativeStripJetFunctional (χ : PontryaginDual C₁ → PontryaginDual C𝔽)
+    {a b s : ℝ} (hb : 0 ≤ b) (hs : 0 ≤ s) (j : SpectralStripJetIndex χ a b s) :
+    StrongDual ℂ W(b, s) :=
+  let T := (modulatedIntervalSobolev_dual m𝔽
+    ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩
+    (ideleClassTamagawaMeasure F) (-b) b s (neg_le_self hb) hs).exists.choose
+  T.symm ((spectralStripJet_memLp χ hb hs j).toLp (raw(χ, j)))
+
+set_option maxHeartbeats 800000 in
+/-- A quotient Mellin row with the given embedding pulls back to the ambient row. -/
+theorem nativeStripJetFunctional_eq_pullback (χ : PontryaginDual C₁ → PontryaginDual C𝔽)
+    {a b s : ℝ} (hb : 0 ≤ b) (hs : 0 ≤ s) (j : SpectralStripJetIndex χ a b s)
+    (L : StrongDual ℂ (spectralSobolevQuotient F a (neg_le_self hb) hs))
+    (hL : spectralSobolevDualEmbedding F a (neg_le_self hb) hs L =
+      (spectralStripJet_memLp χ hb hs j).toLp (raw(χ, j))) :
+    nativeStripJetFunctional χ hb hs j =
+      L.comp (globalThetaSobolev F a (neg_le_self hb) hs).mkQL := by
+  let T := (modulatedIntervalSobolev_dual m𝔽
+    ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩
+    (ideleClassTamagawaMeasure F) (-b) b s (neg_le_self hb) hs).exists.choose
+  let u := (spectralStripJet_memLp χ hb hs j).toLp (raw(χ, j))
+  let q := (globalThetaSobolev F a (neg_le_self hb) hs).mkQL
+  change T (L.comp q) = u at hL
+  change T.symm u = L.comp q
+  rw [← hL, LinearIsometryEquiv.symm_apply_apply]
+
+/-- The uncut native Riesz vector lies in the printed spectral projection range. -/
+theorem nativeHeckeRiesz_mem_orthogonal (χ : PontryaginDual C₁ → PontryaginDual C𝔽)
+    {a b s : ℝ} (hb : 0 ≤ b) (hs : 0 ≤ s) (j : SpectralStripJetIndex χ a b s) :
+    (toDual ℂ W(b, s)).symm (nativeStripJetFunctional χ hb hs j) ∈
+      (globalThetaSobolev F a (neg_le_self hb) hs)ᗮ := by
+  apply (Submodule.mem_orthogonal' _ _).2
+  intro f hf
+  rw [toDual_symm_apply]
+  let T := (modulatedIntervalSobolev_dual m𝔽
+    ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩
+    (ideleClassTamagawaMeasure F) (-b) b s (neg_le_self hb) hs).exists.choose
+  let u := (spectralStripJet_memLp χ hb hs j).toLp (raw(χ, j))
+  have hpair := (spectralSobolevPairing_dual (F := F) (neg_le_self hb) hs (T.symm u) f).2
+  change T.symm u f = spectralSobolevPairing f (T (T.symm u)) at hpair
+  rw [LinearIsometryEquiv.apply_symm_apply] at hpair
+  exact hpair.trans (spectralStripJet_commonKernel_forward χ hb hs f hf j)
+
+end HeckeRiesz
 
 end NativeObserverAdvance
 
