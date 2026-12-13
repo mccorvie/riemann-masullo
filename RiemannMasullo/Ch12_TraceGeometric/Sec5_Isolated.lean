@@ -7925,6 +7925,191 @@ theorem exists_dense_adjoint_flags_of_lower_rank_dual
       rank μ S hmono hcover htri
   exact ⟨E, hmonoE, hfinE, hDenseE, hE, fun n ↦ (hstage n).1⟩
 
+/-- A finite norm recurrence with decay rate `r` at every level and one
+coupling to the next level. The last level is zero. -/
+private theorem finiteHeightRecurrenceBound (u : ℕ → ℕ → ℝ)
+    {N : ℕ} {r C M : ℝ} (hr : 0 < r) (hC : 0 ≤ C) (hM : 0 ≤ M)
+    (hstep : ∀ n j, j < N → u (n + 1) j ≤ r * u n j + u n (j + 1))
+    (hinit : ∀ j, j < N → u 0 j ≤ C ^ j * M)
+    (hzero : ∀ n, u n N = 0) (n j : ℕ) (hj : j < N) :
+    u n j ≤ r ^ n * (C ^ j * M * (1 + (n : ℝ) * C / r) ^ (N - j - 1)) := by
+  let v (n j : ℕ) := u n j / r ^ n
+  have hnormalized (n j : ℕ) (hj : j < N) :
+      v (n + 1) j ≤ v n j + v n (j + 1) / r := by
+    change u (n + 1) j / r ^ (n + 1) ≤ _
+    apply (div_le_div_of_nonneg_right (hstep n j hj) (pow_pos hr _).le).trans_eq
+    dsimp [v]
+    rw [pow_succ]
+    field_simp [hr.ne']
+  have hiterate (n j : ℕ) (hj : j < N) (B : ℝ) (hB : ∀ i < n, v i (j + 1) ≤ B) :
+      v n j ≤ v 0 j + (n : ℝ) * (B / r) := by
+    induction n with
+    | zero => simp
+    | succ n ih =>
+        calc
+          v (n + 1) j ≤ v n j + v n (j + 1) / r := hnormalized n j hj
+          _ ≤ (v 0 j + (n : ℝ) * (B / r)) + B / r :=
+            add_le_add (ih fun i hi ↦ hB i (Nat.lt_succ_of_lt hi))
+              (div_le_div_of_nonneg_right (hB n (Nat.lt_succ_self n)) hr.le)
+          _ = v 0 j + (↑(n + 1) : ℝ) * (B / r) := by
+            rw [Nat.cast_add, Nat.cast_one]
+            ring
+  have hdescending (k j : ℕ) (hjk : j + k + 1 = N) (n : ℕ) :
+      v n j ≤ C ^ j * M * (1 + (n : ℝ) * C / r) ^ k := by
+    induction k generalizing j n with
+    | zero =>
+        have hj' : j < N := by omega
+        have hnext : j + 1 = N := by omega
+        have hB (i : ℕ) (_hi : i < n) : v i (j + 1) ≤ 0 := by
+          simp [hnext, v, hzero]
+        have hbase : v 0 j ≤ C ^ j * M := by simpa [v] using hinit j hj'
+        simpa using (hiterate n j hj' 0 hB).trans (by simpa using hbase)
+    | succ k ih =>
+        have hj' : j < N := by omega
+        let a : ℝ := 1 + (n : ℝ) * C / r
+        let B := C ^ (j + 1) * M * a ^ k
+        have hB (i : ℕ) (hi : i < n) : v i (j + 1) ≤ B := by
+          have hcast : (i : ℝ) ≤ (n : ℝ) := Nat.cast_le.mpr hi.le
+          have hmono : 1 + (i : ℝ) * C / r ≤ a :=
+            add_le_add le_rfl
+              (div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_right hcast hC) hr.le)
+          have hpow := pow_le_pow_left₀ (by positivity : 0 ≤ 1 + (i : ℝ) * C / r)
+            hmono k
+          exact (ih (j + 1) (by omega) i).trans
+            (mul_le_mul_of_nonneg_left hpow (by positivity))
+        have hbase : v 0 j ≤ C ^ j * M := by simpa [v] using hinit j hj'
+        have ha : 1 ≤ a := le_add_of_nonneg_right (by positivity)
+        have hak : 1 ≤ a ^ k := one_le_pow₀ ha
+        change v n j ≤ C ^ j * M * a ^ (k + 1)
+        calc
+          v n j ≤ v 0 j + (n : ℝ) * (B / r) := hiterate n j hj' B hB
+          _ ≤ C ^ j * M + (n : ℝ) * (B / r) := add_le_add hbase le_rfl
+          _ = C ^ j * M * (1 + ((n : ℝ) * C / r) * a ^ k) := by
+            dsimp only [B]
+            rw [pow_succ C j]
+            ring
+          _ ≤ C ^ j * M * a ^ (k + 1) := by
+            apply mul_le_mul_of_nonneg_left _ (by positivity)
+            calc
+              _ ≤ a ^ k + ((n : ℝ) * C / r) * a ^ k := add_le_add hak le_rfl
+              _ = a ^ (k + 1) := by rw [pow_succ]; dsimp only [a]; ring
+  have h := hdescending (N - j - 1) j (by omega) n
+  have h' := (div_le_iff₀ (pow_pos hr n)).mp h
+  exact h'.trans_eq (mul_comm _ _)
+
+/-- A bounded advance whose action on a vector differs from scalar
+multiplication by the next vector in a terminating flag. -/
+private theorem norm_pow_apply_le_of_vectorFlag
+    {𝕜 E : Type*} [NontriviallyNormedField 𝕜] [NormedAddCommGroup E] [NormedSpace 𝕜 E]
+    (A : E →L[𝕜] E) (v : ℕ → E) (d : ℕ → 𝕜) (x : E)
+    {N : ℕ} {r : ℝ} (hN : 0 < N) (hr : 0 < r) (hx : v 0 = x) (hzero : v N = 0)
+    (hflag : ∀ j, j < N → A (v j) = d j • v j + v (j + 1))
+    (hd : ∀ j, j < N → ‖d j‖ ≤ r) (n : ℕ) :
+    ‖(A ^ n) x‖ ≤ r ^ n * (1 + (n : ℝ) * (‖A‖ + r) / r) ^ (N - 1) * ‖x‖ := by
+  let C := ‖A‖ + r
+  have hC : 0 ≤ C := add_nonneg (norm_nonneg _) hr.le
+  have hinit (j : ℕ) (hj : j ≤ N) : ‖v j‖ ≤ C ^ j * ‖x‖ := by
+    induction j with
+    | zero => simp [hx]
+    | succ j ih =>
+        have hj' : j < N := hj
+        have hnext : v (j + 1) = A (v j) - d j • v j := by simp [hflag j hj']
+        calc
+          ‖v (j + 1)‖ = ‖A (v j) - d j • v j‖ := congrArg norm hnext
+          _ ≤ ‖A (v j)‖ + ‖d j • v j‖ := norm_sub_le _ _
+          _ ≤ ‖A‖ * ‖v j‖ + r * ‖v j‖ := by
+            refine add_le_add (A.le_opNorm _) ?_
+            rw [norm_smul]
+            exact mul_le_mul_of_nonneg_right (hd j hj') (norm_nonneg _)
+          _ = C * ‖v j‖ := (add_mul _ _ _).symm
+          _ ≤ C * (C ^ j * ‖x‖) :=
+            mul_le_mul_of_nonneg_left (ih (Nat.le_of_succ_le hj)) hC
+          _ = C ^ (j + 1) * ‖x‖ := by rw [pow_succ]; ring
+  let u (n j : ℕ) := ‖(A ^ n) (v j)‖
+  have hstep (n j : ℕ) (hj : j < N) : u (n + 1) j ≤ r * u n j + u n (j + 1) := by
+    have happ : (A ^ (n + 1)) (v j) = (A ^ n) (A (v j)) := by rw [pow_succ]; rfl
+    dsimp only [u]
+    rw [happ, hflag j hj, map_add, map_smul]
+    refine (norm_add_le _ _).trans (add_le_add ?_ le_rfl)
+    rw [norm_smul]
+    exact mul_le_mul_of_nonneg_right (hd j hj) (norm_nonneg _)
+  have hbound := finiteHeightRecurrenceBound u hr hC (norm_nonneg x)
+    hstep (fun j hj ↦ by simpa [u] using hinit j hj.le)
+    (fun n ↦ by simp [u, hzero]) n 0 hN
+  calc
+    ‖(A ^ n) x‖ ≤ r ^ n * (‖x‖ * (1 + (n : ℝ) * C / r) ^ (N - 1)) := by
+      simpa [u, hx] using hbound
+    _ = _ := by dsimp only [C]; ring
+
+/-- For the translated observer comparison in (12.5.1.4), p. 520, a finite
+flag with bounded diagonal rates controls the powers of the advance. The
+estimate uses the length of the flag and needs no bound on a choice of basis. -/
+theorem norm_pow_apply_le_of_submoduleFlag
+    {𝕜 E : Type*} [NontriviallyNormedField 𝕜] [NormedAddCommGroup E] [NormedSpace 𝕜 E]
+    (A : E →L[𝕜] E) (F : ℕ → Submodule 𝕜 E) (d : ℕ → 𝕜)
+    {x : E} {N : ℕ} {r : ℝ} (hN : 0 < N) (hr : 0 < r)
+    (hstart : F 0 = ⊥) (hx : x ∈ F N)
+    (hflag : ∀ j < N, ∀ y ∈ F (j + 1), A y - d j • y ∈ F j)
+    (hd : ∀ j < N, ‖d j‖ ≤ r) (n : ℕ) :
+    ‖(A ^ n) x‖ ≤ r ^ n * (1 + (n : ℝ) * (‖A‖ + r) / r) ^ (N - 1) * ‖x‖ := by
+  let v : ℕ → E := fun j ↦ Nat.rec x (fun i y ↦ A y - d (N - (i + 1)) • y) j
+  have hmem (j : ℕ) (hj : j ≤ N) : v j ∈ F (N - j) := by
+    induction j with
+    | zero => simpa [v] using hx
+    | succ j ih =>
+        have heq : N - (j + 1) + 1 = N - j := by omega
+        apply hflag _ (by omega)
+        simpa only [heq] using ih (by omega)
+  have hzero : v N = 0 := by
+    simpa [hstart] using hmem N le_rfl
+  refine norm_pow_apply_le_of_vectorFlag A v (fun j ↦ d (N - (j + 1))) x
+    hN hr rfl hzero ?_ (fun j hj ↦ hd _ (by omega)) n
+  intro j _
+  change A (v j) = d (N - (j + 1)) • v j + (A (v j) - d (N - (j + 1)) • v j)
+  abel
+
+open MeasureTheory Set in
+open scoped ENNReal in
+/-- The density-conjugated positive advance dominates the physical tail.
+The right side is the squared native norm after advancing by `l` and
+normalizing the exponential part by `exp (-b * l)`. -/
+theorem lintegral_polynomialWeight_Ioi_le_normalizedAdvance
+    (f : ℝ → ℝ≥0∞) (hf : Measurable f) (b s l : ℝ) (hs : 0 ≤ s) (hl : 0 ≤ l) :
+    (∫⁻ t in Ioi l, ENNReal.ofReal (Real.exp (2 * b * t) * (1 + t ^ 2) ^ s) * f t) ≤
+      ∫⁻ t in Ioi (0 : ℝ),
+        ENNReal.ofReal
+          (Real.exp (2 * b * (t + l)) * (((1 + (t + l) ^ 2) ^ s) ^ 2 / (1 + t ^ 2) ^ s)) *
+          f (t + l) := by
+  let p (t : ℝ) := (1 + t ^ 2) ^ s
+  let w (t : ℝ) := ENNReal.ofReal (Real.exp (2 * b * t) * p t) * f t
+  have hp (t : ℝ) : 0 < p t := Real.rpow_pos_of_pos (by positivity) _
+  have hpm : Measurable p := by dsimp [p]; fun_prop
+  have hw : Measurable w := (by fun_prop : Measurable
+    (fun t : ℝ ↦ ENNReal.ofReal (Real.exp (2 * b * t) * p t))).mul hf
+  let advance (t : ℝ) := t + l
+  have hpreimage : advance ⁻¹' Ioi l = Ioi (0 : ℝ) := by
+    ext t
+    simp [advance]
+  have hh := (measurePreserving_add_right volume l).restrict_preimage (s := Ioi l)
+    measurableSet_Ioi
+  have hres : MeasurePreserving advance (volume.restrict (Ioi (0 : ℝ)))
+      (volume.restrict (Ioi l)) := by
+    change MeasurePreserving advance (volume.restrict (advance ⁻¹' Ioi l))
+      (volume.restrict (Ioi l)) at hh
+    rwa [hpreimage] at hh
+  change (∫⁻ t in Ioi l, w t) ≤ _
+  rw [← hres.lintegral_comp hw]
+  apply setLIntegral_mono' measurableSet_Ioi
+  intro t ht
+  have ht' : 0 ≤ t := (mem_Ioi.mp ht).le
+  have hpp : p t ≤ p (t + l) :=
+    Real.rpow_le_rpow (by positivity) (by nlinarith) hs
+  have hratio : p (t + l) ≤ p (t + l) ^ 2 / p t := (le_div_iff₀ (hp t)).2 (by
+    simpa only [pow_two] using mul_le_mul_of_nonneg_left hpp (hp (t + l)).le)
+  change ENNReal.ofReal (Real.exp (2 * b * (t + l)) * p (t + l)) * f (t + l) ≤ _
+  exact mul_le_mul' (ENNReal.ofReal_le_ofReal
+    (mul_le_mul_of_nonneg_left hratio (Real.exp_pos _).le)) le_rfl
+
 /-- The real quadratic-form bound of an accretive resolvent also holds for
 its adjoint. The shift by twice the coefficient is a contraction, and
 taking the adjoint preserves that contraction bound. -/
