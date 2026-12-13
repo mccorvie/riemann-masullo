@@ -25198,6 +25198,119 @@ theorem sum_rough_cutoff_insert_prime_sub {A : Type*} [AddCommGroup A]
   rw [hretained, ← Finset.sum_filter_add_sum_filter_not S (p ∣ ·) f,
     add_comm, sub_add_eq_sub_sub, sub_self, zero_sub, hremoved]
 
+/-- Paper: Theorem 11.3.2.1, pp. 495–496, and (12.5.1.4), p. 520.
+Reconstruction: shifting the incoming logarithmic test by one prime
+delay selects precisely the eliminated prime multiples in the reflected
+cutoff numerator. The test changes and the physical mask `χ` is the
+same in both integrals. The tail hypothesis ensures the common finite
+range captures every term sampled by the shifted test. -/
+theorem integral_reflected_rough_cutoff_insert_prime
+    {p Q : ℕ} (hp : p.Prime) (hpQ : p.Coprime Q) (N : ℕ)
+    (a : ℕ → ℂ) (ha : ∀ n, a (p * n) = a p * a n)
+    (h χ : ℝ → ℂ) (hh : Continuous h) (hc : HasCompactSupport h) (hχ : Continuous χ)
+    (z : ℂ) (x : ℝ)
+    (htail : ∀ r n, N < p * n →
+      h r * χ (((p * n : ℕ) : ℝ) * x * Real.exp (-r)) = 0) :
+    let d := Real.log (p : ℝ)
+    let C (D : ℕ) (r : ℝ) := ∑ n ∈ (Finset.Icc 1 N).filter (D.Coprime ·),
+      a n * χ ((n : ℝ) * x * Real.exp (-r))
+    (∫ r : ℝ, (h r - a p * Complex.exp (z * (d : ℂ)) * h (r + d)) *
+        Complex.exp (z * (r : ℂ)) * C Q r) =
+      ∫ r : ℝ, h r * Complex.exp (z * (r : ℂ)) * C (p * Q) r := by
+  let d := Real.log (p : ℝ)
+  let C (D : ℕ) (r : ℝ) := ∑ n ∈ (Finset.Icc 1 N).filter (D.Coprime ·),
+    a n * χ ((n : ℝ) * x * Real.exp (-r))
+  let E (r : ℝ) := Complex.exp (z * (r : ℂ))
+  let H (r : ℝ) := h r * E r
+  change (∫ r : ℝ, (h r - a p * E d * h (r + d)) * E r * C Q r) =
+    ∫ r : ℝ, H r * C (p * Q) r
+  have hd : Real.exp d = (p : ℝ) := Real.exp_log (by exact_mod_cast hp.pos)
+  have hs (r : ℝ) : a p * C Q (r - d) =
+      ∑ n ∈ (Finset.Icc 1 N).filter (Q.Coprime ·),
+        a (p * n) * χ (((p * n : ℕ) : ℝ) * x * Real.exp (-r)) := by
+    dsimp [C]
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro n _
+    rw [ha]
+    have harg : (n : ℝ) * x * Real.exp (-(r - d)) =
+        ((p * n : ℕ) : ℝ) * x * Real.exp (-r) := by
+      rw [show -(r - d) = -r + d by ring, Real.exp_add, hd, Nat.cast_mul]
+      ring
+    rw [harg, mul_assoc (a p) (a n)]
+  have hpoint (r : ℝ) : H r * C Q r - a p * (H r * C Q (r - d)) =
+      H r * C (p * Q) r := by
+    let f (n : ℕ) := a n * χ ((n : ℝ) * x * Real.exp (-r))
+    have hcut : H r * (∑ n ∈ (Finset.Icc 1 (N / p)).filter (Q.Coprime ·), f (p * n)) =
+        H r * (∑ n ∈ (Finset.Icc 1 N).filter (Q.Coprime ·), f (p * n)) := by
+      simp only [Finset.mul_sum]
+      apply Finset.sum_subset
+      · intro n hn
+        obtain ⟨hnI, hnQ⟩ := Finset.mem_filter.mp hn
+        exact Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr
+          ⟨(Finset.mem_Icc.mp hnI).1, (Finset.mem_Icc.mp hnI).2.trans (Nat.div_le_self N p)⟩, hnQ⟩
+      · intro n hn hn'
+        obtain ⟨hnI, hnQ⟩ := Finset.mem_filter.mp hn
+        have hN : N < p * n := by
+          by_contra! hl
+          exact hn' (Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr
+            ⟨(Finset.mem_Icc.mp hnI).1, (Nat.le_div_iff_mul_le hp.pos).mpr
+              (by simpa only [Nat.mul_comm n p] using hl)⟩, hnQ⟩)
+        dsimp [H, f]
+        calc
+          _ = E r * a (p * n) * (h r * χ (((p * n : ℕ) : ℝ) * x * Real.exp (-r))) := by ring
+          _ = 0 := by rw [htail r n hN, mul_zero]
+    have hcutoff := sum_rough_cutoff_insert_prime_sub hp hpQ N f
+    change C (p * Q) r - C Q r =
+      -(∑ n ∈ (Finset.Icc 1 (N / p)).filter (Q.Coprime ·), f (p * n)) at hcutoff
+    calc
+      _ = H r * C Q r - H r * (a p * C Q (r - d)) := by ring
+      _ = H r * (C Q r - (∑ n ∈ (Finset.Icc 1 (N / p)).filter (Q.Coprime ·), f (p * n))) := by
+        rw [hs, ← hcut, mul_sub]
+      _ = _ := by rw [← neg_neg (∑ n ∈ (Finset.Icc 1 (N / p)).filter (Q.Coprime ·), f (p * n)),
+        ← hcutoff]; ring
+  have hC (D : ℕ) : Continuous (C D) := by
+    unfold C
+    fun_prop
+  have hE : Continuous E := by unfold E; fun_prop
+  have hi : Integrable (fun r ↦ H r * C Q r) :=
+    ((hh.mul hE).mul (hC Q)).integrable_of_hasCompactSupport (hc.mul_right.mul_right)
+  have hj : Integrable (fun r ↦ H r * C Q (r - d)) :=
+    ((hh.mul hE).mul ((hC Q).comp (by fun_prop))).integrable_of_hasCompactSupport
+      (hc.mul_right.mul_right)
+  let J (r : ℝ) := H r * C Q (r - d)
+  have hJ : Integrable (fun r ↦ a p * J (r + d)) :=
+    (hj.comp_add_right d).const_mul (a p)
+  have hfun : (fun r : ℝ ↦ (h r - a p * E d * h (r + d)) * E r * C Q r) =
+      fun r ↦ H r * C Q r - a p * J (r + d) := by
+    funext r
+    simp only [J, H, E, add_sub_cancel_right, Complex.ofReal_add, mul_add, Complex.exp_add]
+    ring
+  rw [hfun, integral_sub hi hJ, integral_const_mul, integral_add_right_eq_self,
+    ← integral_const_mul, ← integral_sub hi (hj.const_mul _)]
+  exact integral_congr_ae (.of_forall hpoint)
+
+/-- A bounded additive cutoff and a bounded logarithmic test admit
+a common finite truncation for the reflected prime insertion. -/
+theorem exists_reflected_rough_cutoff_truncation (p : ℕ) (h χ : ℝ → ℂ) {x R U : ℝ} (hx : 0 < x)
+    (hh : ∀ r, R < r → h r = 0) (hχ : ∀ u, U < u → χ u = 0) :
+    ∃ N : ℕ, ∀ r n, N < p * n →
+      h r * χ (((p * n : ℕ) : ℝ) * x * Real.exp (-r)) = 0 := by
+  have hscale : 0 < x * Real.exp (-R) := mul_pos hx (Real.exp_pos _)
+  obtain ⟨N, hN⟩ := exists_nat_ge (U / (x * Real.exp (-R)))
+  refine ⟨N, fun r n hn ↦ ?_⟩
+  rcases le_or_gt r R with hr | hr
+  · have hn' : (N : ℝ) < ((p * n : ℕ) : ℝ) := by exact_mod_cast hn
+    have hexp : Real.exp (-R) ≤ Real.exp (-r) := Real.exp_le_exp.mpr (neg_le_neg hr)
+    have hU : U < ((p * n : ℕ) : ℝ) * x * Real.exp (-r) := calc
+      U ≤ (N : ℝ) * (x * Real.exp (-R)) := (div_le_iff₀ hscale).mp hN
+      _ < ((p * n : ℕ) : ℝ) * (x * Real.exp (-R)) := mul_lt_mul_of_pos_right hn' hscale
+      _ ≤ _ := by
+        rw [← mul_assoc]
+        exact mul_le_mul_of_nonneg_left hexp (mul_nonneg (Nat.cast_nonneg _) hx.le)
+    rw [hχ _ hU, mul_zero]
+  · rw [hh _ hr, zero_mul]
+
 end
 
 end RiemannMasullo.Isolated
