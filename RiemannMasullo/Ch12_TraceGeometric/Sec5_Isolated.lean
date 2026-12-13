@@ -57,6 +57,7 @@ import Mathlib.MeasureTheory.Function.LpSeminorm.TriangleInequality
 import Mathlib.MeasureTheory.Group.Integral
 import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
+import Mathlib.MeasureTheory.Integral.ExpDecay
 import Mathlib.MeasureTheory.Integral.IntegralEqImproper
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.IntegrationByParts
@@ -26548,6 +26549,189 @@ theorem hardySobolevTestAction_compactObserver_trace_zero
     (hardySobolevTestAction_apply μ m a b s hab hs φ)
 
 end SignedObserver
+
+section DegreeThreeObserverWing
+
+open Filter Topology
+
+private noncomputable def jetWeight (t : ℝ) : ℝ := (1 + t ^ 2) * Real.sqrt (1 + t ^ 2)
+
+private theorem jetWeight_pos (t : ℝ) : 0 < jetWeight t := by
+  unfold jetWeight
+  positivity
+
+private theorem jetWeight_continuous : Continuous jetWeight := by
+  unfold jetWeight
+  fun_prop
+
+private theorem jetSecond_continuous (u : ℝ) :
+    Continuous (fun t : ℝ ↦ Real.exp (-(u * t)) * (t ^ 2 / jetWeight t)) :=
+  (by fun_prop : Continuous (fun t : ℝ ↦ Real.exp (-(u * t)))).mul
+    ((continuous_id.pow 2).div jetWeight_continuous (fun t ↦ (jetWeight_pos t).ne'))
+
+private theorem jet_secondMoment_integrable {u : ℝ} (hu : 0 < u) :
+    IntegrableOn (fun t : ℝ ↦ Real.exp (-(u * t)) * (t ^ 2 / jetWeight t)) (Ioi 0) := by
+  have hExp : IntegrableOn (fun t : ℝ ↦ Real.exp (-(u * t))) (Ioi 0) := by
+    simpa only [neg_mul] using exp_neg_integrableOn_Ioi 0 hu
+  refine hExp.mono' (jetSecond_continuous u).aestronglyMeasurable (ae_of_all _ fun t ↦ ?_)
+  have hs : 1 ≤ Real.sqrt (1 + t ^ 2) := by
+    have h : (1 : ℝ) ≤ 1 + t ^ 2 := by linarith [sq_nonneg t]
+    simpa using Real.sqrt_le_sqrt h
+  have htw : t ^ 2 ≤ jetWeight t := by
+    unfold jetWeight
+    exact (show t ^ 2 ≤ 1 + t ^ 2 by linarith).trans
+      (le_mul_of_one_le_right (by positivity) hs)
+  have hratio : t ^ 2 / jetWeight t ≤ 1 := (div_le_one (jetWeight_pos t)).mpr htw
+  rw [Real.norm_of_nonneg (mul_nonneg (Real.exp_nonneg _) (div_nonneg (sq_nonneg t)
+    (jetWeight_pos t).le))]
+  exact mul_le_of_le_one_right (Real.exp_nonneg _) hratio
+
+/-- The second moment diverges at the native value row's Laplace boundary. -/
+private theorem tendsto_degreeThreeValueJet_secondLaplaceMoment :
+    Tendsto (fun u : ℝ ↦ ∫ t in Ioi (0 : ℝ),
+      Real.exp (-(u * t)) * (t ^ 2 / ((1 + t ^ 2) * Real.sqrt (1 + t ^ 2))))
+      (𝓝[>] (0 : ℝ)) atTop := by
+  change Tendsto (fun u : ℝ ↦ ∫ t in Ioi (0 : ℝ),
+    Real.exp (-(u * t)) * (t ^ 2 / jetWeight t)) _ _
+  have h_lower {u : ℝ} (hu : 0 < u) (hu1 : u < 1) :
+      (Real.exp (-1) / 4) * (-Real.log u) ≤
+      ∫ t in Ioi (0 : ℝ), Real.exp (-(u * t)) * (t ^ 2 / jetWeight t) := by
+    have huinv : 1 ≤ u⁻¹ := (one_le_inv₀ hu).mpr hu1.le
+    have hdom {t : ℝ} (ht : t ∈ Icc 1 u⁻¹) :
+        (Real.exp (-1) / 4) * t⁻¹ ≤ Real.exp (-(u * t)) * (t ^ 2 / jetWeight t) := by
+      have htpos : 0 < t := zero_lt_one.trans_le ht.1
+      have hsq : 1 + t ^ 2 ≤ (2 * t) ^ 2 := by nlinarith [ht.1, sq_nonneg (t - 1)]
+      have hs : Real.sqrt (1 + t ^ 2) ≤ 2 * t := by
+        simpa [Real.sqrt_sq_eq_abs, abs_of_nonneg (by positivity : 0 ≤ 2 * t)] using
+          Real.sqrt_le_sqrt hsq
+      have hw : jetWeight t ≤ 4 * t ^ 3 := by
+        unfold jetWeight
+        calc
+          _ ≤ (2 * t ^ 2) * (2 * t) := by
+            gcongr
+            nlinarith [ht.1, sq_nonneg (t - 1)]
+          _ = _ := by ring
+      have hmul : u * t ≤ 1 := by
+        simpa [hu.ne'] using mul_le_mul_of_nonneg_left ht.2 hu.le
+      have hratio : 1 / (4 * t) ≤ t ^ 2 / jetWeight t := by
+        apply (div_le_div_iff₀ (by positivity) (jetWeight_pos t)).mpr
+        rw [one_mul]
+        exact hw.trans_eq (by ring)
+      calc
+        _ = Real.exp (-1) * (1 / (4 * t)) := by ring
+        _ ≤ _ := mul_le_mul (Real.exp_le_exp.mpr (by linarith)) hratio
+          (by positivity) (Real.exp_nonneg _)
+    have hf : ContinuousOn (fun t : ℝ ↦ (Real.exp (-1) / 4) * t⁻¹) (uIcc 1 u⁻¹) := by
+      rw [uIcc_of_le huinv]
+      apply continuousOn_const.mul (continuousOn_id.inv₀ ?_)
+      exact fun t ht ↦ (zero_lt_one.trans_le ht.1).ne'
+    calc
+      _ = ∫ t in 1..u⁻¹, (Real.exp (-1) / 4) * t⁻¹ := by
+        rw [intervalIntegral.integral_const_mul, integral_inv_of_pos zero_lt_one (inv_pos.mpr hu),
+          div_one, Real.log_inv]
+      _ ≤ ∫ t in 1..u⁻¹, Real.exp (-(u * t)) * (t ^ 2 / jetWeight t) :=
+        intervalIntegral.integral_mono_on huinv hf.intervalIntegrable ((jetSecond_continuous u).intervalIntegrable _ _)
+          (fun _ ht ↦ hdom ht)
+      _ ≤ _ := by
+        rw [intervalIntegral.integral_of_le huinv]
+        exact setIntegral_mono_set (jet_secondMoment_integrable hu)
+          (ae_of_all _ fun t ↦ mul_nonneg (Real.exp_nonneg _) (div_nonneg (sq_nonneg t)
+            (jetWeight_pos t).le))
+          (Filter.Eventually.of_forall (fun _ ht ↦ zero_lt_one.trans ht.1))
+  have ht : Tendsto (fun u : ℝ ↦ (Real.exp (-1) / 4) * (-Real.log u)) (𝓝[>] 0) atTop :=
+    (tendsto_neg_atBot_atTop.comp Real.tendsto_log_nhdsGT_zero).const_mul_atTop (by positivity)
+  refine tendsto_atTop_mono' _ ?_ ht
+  filter_upwards [self_mem_nhdsWithin, nhdsWithin_le_nhds (Iio_mem_nhds zero_lt_one)] with u hu hu1
+  exact h_lower hu hu1
+
+private noncomputable def valueJetMoment (n : ℕ) (u : ℝ) : ℝ :=
+  ∫ t in Ioi (0 : ℝ), Real.exp (u * (-t)) * ((-t) ^ n / jetWeight t)
+
+private theorem jetMoment_ratio_norm_le {n : ℕ} (hn : n ≤ 2) {t : ℝ} (ht : 0 ≤ t) :
+    ‖(-t) ^ n / jetWeight t‖ ≤ 1 := by
+  rw [norm_div, norm_pow, norm_neg, Real.norm_of_nonneg ht,
+    Real.norm_of_nonneg (jetWeight_pos t).le, div_le_one (jetWeight_pos t)]
+  have h1 : t ^ n ≤ 1 + t ^ 2 := by
+    interval_cases n <;> nlinarith [sq_nonneg (t - 1), sq_nonneg t]
+  have h2 : 1 ≤ Real.sqrt (1 + t ^ 2) := by
+    simpa using Real.sqrt_le_sqrt (show (1 : ℝ) ≤ 1 + t ^ 2 by linarith [sq_nonneg t])
+  exact h1.trans (le_mul_of_one_le_right (by positivity) h2)
+
+private theorem hasDerivAt_valueJetMoment {n : ℕ} (hn : n < 2) {u : ℝ} (hu : 0 < u) :
+    HasDerivAt (valueJetMoment n) (valueJetMoment (n + 1) u) u := by
+  let f (j : ℕ) (x t : ℝ) := Real.exp (x * (-t)) * ((-t) ^ j / jetWeight t)
+  let μ := volume.restrict (Ioi (0 : ℝ))
+  have hcont (j : ℕ) (x : ℝ) : Continuous (f j x) :=
+    (by fun_prop : Continuous (fun t : ℝ ↦ Real.exp (x * (-t)))).mul
+      ((continuous_id.neg.pow j).div jetWeight_continuous (fun t ↦ (jetWeight_pos t).ne'))
+  have hnrm (j : ℕ) (hj : j ≤ 2) (x : ℝ) {t : ℝ} (ht : 0 ≤ t) :
+      ‖f j x t‖ ≤ Real.exp (x * (-t)) := by
+    change ‖Real.exp (x * (-t)) * ((-t) ^ j / jetWeight t)‖ ≤ _
+    rw [norm_mul, Real.norm_of_nonneg (Real.exp_nonneg _)]
+    exact mul_le_of_le_one_right (Real.exp_nonneg _) (jetMoment_ratio_norm_le hj ht)
+  have hExp (x : ℝ) (hx : 0 < x) : Integrable (fun t : ℝ ↦ Real.exp (x * (-t))) μ := by
+    change IntegrableOn (fun t : ℝ ↦ Real.exp (x * (-t))) (Ioi 0)
+    simpa only [mul_neg, neg_mul] using exp_neg_integrableOn_Ioi 0 hx
+  have htpos : ∀ᵐ t : ℝ ∂μ, t ∈ Ioi (0 : ℝ) := ae_restrict_mem measurableSet_Ioi
+  refine (hasDerivAt_integral_of_dominated_loc_of_deriv_le
+    (F := f n) (F' := f (n + 1)) (s := Ioi (u / 2))
+    (Ioi_mem_nhds (by linarith)) (Filter.Eventually.of_forall fun x ↦
+      (hcont n x).aestronglyMeasurable)
+    ((hExp u hu).mono' (hcont n u).aestronglyMeasurable
+      (htpos.mono fun t ht ↦ hnrm n hn.le u ht.le))
+    (hcont (n + 1) u).aestronglyMeasurable ?_ (hExp (u / 2) (by positivity)) ?_).2
+  · exact htpos.mono fun t ht x hx ↦ (hnrm (n + 1) hn x ht.le).trans
+      (Real.exp_le_exp.mpr (mul_le_mul_of_nonpos_right hx.le (neg_nonpos.mpr ht.le)))
+  · exact Filter.Eventually.of_forall fun t x _ ↦ by
+      have h := (((hasDerivAt_id x).mul_const (-t)).exp).mul_const
+        ((-t) ^ n / jetWeight t)
+      have hd : f (n + 1) x t =
+          Real.exp (id x * (-t)) * (1 * (-t)) * ((-t) ^ n / jetWeight t) := by
+        dsimp only [f, id_eq]
+        rw [pow_succ, one_mul]
+        ring
+      rw [hd]
+      exact h
+
+private theorem jetWeight_eq_rpow (t : ℝ) :
+    jetWeight t = (1 + t ^ 2) ^ (3 / 2 : ℝ) := by
+  have h : (0 : ℝ) < 1 + t ^ 2 := by positivity
+  rw [show (3 / 2 : ℝ) = 1 + 1 / 2 by norm_num, Real.rpow_add h, Real.rpow_one,
+    ← Real.sqrt_eq_rpow]
+  rfl
+
+/-- Paper: (10.4.3.50), p. 473, and (12.5.1.4), p. 520.
+Reconstruction: The positive Laplace wing of a degree-three native value jet has no
+extension across its receiving boundary with a continuous second derivative. -/
+theorem not_exists_degreeThreeValueJet_c2_extension :
+    ¬ ∃ G : ℝ → ℝ, ContinuousAt (deriv (deriv G)) 0 ∧
+      ∀ᶠ u in 𝓝[>] (0 : ℝ), G u =
+        ∫ t in Ioi (0 : ℝ), Real.exp (-(u * t)) / (1 + t ^ 2) ^ (3 / 2 : ℝ) := by
+  rintro ⟨G, hG, hEq⟩
+  have heq : G =ᶠ[𝓝[>] (0 : ℝ)] valueJetMoment 0 := by
+    filter_upwards [hEq] with u hu
+    simpa only [valueJetMoment, pow_zero, mul_one_div, mul_neg, jetWeight_eq_rpow] using hu
+  have hder (u : ℝ) (hu : 0 < u) :
+      deriv (deriv (valueJetMoment 0)) u = valueJetMoment 2 u := by
+    have h₀ : deriv (valueJetMoment 0) =ᶠ[𝓝 u] valueJetMoment 1 := by
+      filter_upwards [Ioi_mem_nhds hu] with v hv
+      exact (hasDerivAt_valueJetMoment (by decide : 0 < 2) hv).deriv
+    exact h₀.deriv_eq.trans (hasDerivAt_valueJetMoment (by decide : 1 < 2) hu).deriv
+  have hEventually : deriv (deriv G) =ᶠ[𝓝[>] (0 : ℝ)] valueJetMoment 2 := by
+    obtain ⟨t, ht, hsub⟩ := mem_nhdsWithin_iff_exists_mem_nhds_inter.mp heq
+    obtain ⟨s, hst, hopen, h0⟩ := mem_nhds_iff.mp ht
+    filter_upwards [nhdsWithin_le_nhds (hopen.mem_nhds h0), self_mem_nhdsWithin] with u hu hu'
+    have hlocal : G =ᶠ[𝓝 u] valueJetMoment 0 :=
+      mem_of_superset ((hopen.inter isOpen_Ioi).mem_nhds ⟨hu, hu'⟩) (fun _ h ↦ hsub ⟨hst h.1, h.2⟩)
+    exact hlocal.deriv.deriv_eq.trans (hder u hu')
+  have hInfinity : Tendsto (valueJetMoment 2) (𝓝[>] (0 : ℝ)) atTop := by
+    change Tendsto (fun u : ℝ ↦ valueJetMoment 2 u) _ _
+    simpa only [valueJetMoment, jetWeight, mul_neg, even_two.neg_pow] using
+      tendsto_degreeThreeValueJet_secondLaplaceMoment
+  exact not_tendsto_nhds_of_tendsto_atTop hInfinity _
+    ((hG.tendsto.mono_left nhdsWithin_le_nhds).congr' hEventually)
+
+end DegreeThreeObserverWing
 
 /-- The centered full trace estimate for a factored forward operator keeps
 the trace of the same operator with the literal inclusion as its return. -/
