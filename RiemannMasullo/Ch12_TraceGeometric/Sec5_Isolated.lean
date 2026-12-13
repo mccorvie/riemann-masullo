@@ -25311,6 +25311,89 @@ theorem exists_reflected_rough_cutoff_truncation (p : ℕ) (h χ : ℝ → ℂ) 
     rw [hχ _ hU, mul_zero]
   · rw [hh _ hr, zero_mul]
 
+/-- The far-left reciprocal row of the reflected cap has only its unit
+term on or above the physical aperture once the sieve contains every
+prime up to the reciprocal of the lower support bound. -/
+theorem tsum_rough_reciprocal_eq_unit_of_support
+    (Q : ℕ) (a : ℕ → ℂ) (f : ℝ → ℂ) {u y : ℝ}
+    (hu : 0 < u) (hy : 1 ≤ y) (hf : ∀ x < u, f x = 0)
+    (hprimes : ∀ r : ℕ, r.Prime → (r : ℝ) ≤ u⁻¹ → r ∣ Q) :
+    (∑' n : ℕ, if 0 < n ∧ n.Coprime Q then a n * f ((n * y)⁻¹) else 0) =
+      a 1 * f y⁻¹ := by
+  classical
+  trans (if 0 < (1 : ℕ) ∧ Nat.Coprime 1 Q then a 1 * f (((1 : ℕ) * y)⁻¹) else 0)
+  · refine tsum_eq_single 1 fun n hn ↦ ?_
+    by_cases hs : 0 < n ∧ n.Coprime Q
+    · rw [if_pos hs]
+      obtain ⟨r, hr, hrn⟩ := Nat.exists_prime_and_dvd hn
+      have hrle : (r : ℝ) ≤ n := by exact_mod_cast Nat.le_of_dvd hs.1 hrn
+      have hrnQ : ¬ r ∣ Q :=
+        hr.coprime_iff_not_dvd.mp (hs.2.coprime_dvd_left hrn)
+      have hsmall : u⁻¹ < (r : ℝ) := lt_of_not_ge fun h ↦ hrnQ (hprimes r hr h)
+      have hnle : (n : ℝ) ≤ n * y := by
+        simpa using mul_le_mul_of_nonneg_left hy (Nat.cast_nonneg n : (0 : ℝ) ≤ n)
+      have hv : u⁻¹ < (n : ℝ) * y := hsmall.trans_le (hrle.trans hnle)
+      have hu' : ((n : ℝ) * y)⁻¹ < u := by
+        rwa [inv_lt_comm₀ (mul_pos (Nat.cast_pos.mpr hs.1) (by linarith)) hu]
+      rw [hf _ hu', mul_zero]
+    · simp [hs]
+  · simp
+
+/-- Paper: (11.3.2.1), pp. 495–496, and Theorem 12.5.1.1, p. 520.
+Reconstruction: on the far-left absolute contour, the Cauchy
+collar lies above the physical aperture. The unshifted reciprocal
+row reduces to its unit and the prime-translated row has empty
+support there. This identifies the compact spatial pairing before
+including the crossed Cauchy and zero residues. -/
+theorem integral_rough_reciprocal_difference_eq_unit
+    (Q : ℕ) (a : ℕ → ℂ) (f V W : ℝ → ℂ) {u k : ℝ}
+    (hu : 0 < u) (hk : max 1 u⁻¹ < k) (hf : ∀ x < u, f x = 0)
+    (hprimes : ∀ r : ℕ, r.Prime → (r : ℝ) ≤ u⁻¹ → r ∣ Q) :
+    let row (y : ℝ) := (y⁻¹ : ℝ) *
+      (∑' n : ℕ, if 0 < n ∧ n.Coprime Q then a n * f ((n * y)⁻¹) else 0)
+    (∫ y in Ici (1 : ℝ), row y * V y + (row (k * y) - row y) * W y) =
+      ∫ y in Ici (1 : ℝ), (y⁻¹ : ℝ) * (a 1 * f y⁻¹) * (V y - W y) := by
+  dsimp only
+  apply setIntegral_congr_fun measurableSet_Ici
+  intro y hy
+  dsimp only
+  have hy' : 1 ≤ y := hy
+  have hk' : 1 < k := (le_max_left (1 : ℝ) u⁻¹).trans_lt hk
+  have hky : k ≤ k * y := by
+    simpa using mul_le_mul_of_nonneg_left hy' (by linarith : 0 ≤ k)
+  have hky' : 1 ≤ k * y := hk'.le.trans hky
+  have hzero : f (k * y)⁻¹ = 0 := by
+    apply hf
+    rw [inv_lt_comm₀ (by linarith : 0 < k * y) hu]
+    exact ((le_max_right (1 : ℝ) u⁻¹).trans_lt hk).trans_le hky
+  rw [tsum_rough_reciprocal_eq_unit_of_support Q a f hu hy' hf hprimes,
+    tsum_rough_reciprocal_eq_unit_of_support Q a f hu hky' hf hprimes, hzero]
+  ring
+
+/-- The difference of the local factors (1-e^{wd-d}) removes the
+Cauchy denominator. The resulting integral is over the translated
+physical interval of length (d), including at the diagonal. -/
+theorem euler_factor_sub_eq_mul_integral_cutoff (d : ℝ) (w z : ℂ) :
+    (1 - Complex.exp (z * d - d)) - (1 - Complex.exp (w * d - d)) =
+      (w - z) * ∫ t in (0 : ℝ)..d, Complex.exp (w * t + z * (d - t) - d) := by
+  by_cases h : w = z
+  · simp [h]
+  have h' : w - z ≠ 0 := sub_ne_zero.mpr h
+  have hexp (t : ℝ) : Complex.exp (w * t + z * (d - t) - d) =
+      Complex.exp (z * d - d) * Complex.exp ((w - z) * t) := by
+    rw [← Complex.exp_add]
+    congr 1
+    ring
+  simp_rw [hexp]
+  rw [intervalIntegral.integral_const_mul, integral_exp_mul_complex h']
+  rw [Complex.ofReal_zero, mul_zero, Complex.exp_zero]
+  have heq : z * (d : ℂ) - d + (w - z) * d = w * d - d := by ring
+  calc
+    _ = Complex.exp (w * d - d) - Complex.exp (z * d - d) := by ring
+    _ = Complex.exp (z * d - d) * (Complex.exp ((w - z) * d) - 1) := by
+      rw [mul_sub, mul_one, ← Complex.exp_add, heq]
+    _ = _ := by field_simp
+
 end
 
 end RiemannMasullo.Isolated
