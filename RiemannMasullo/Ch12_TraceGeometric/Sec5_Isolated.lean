@@ -43022,6 +43022,194 @@ theorem rationalMobiusProbe_rationalZetaCompanion
   · simp [hn0]
   simp [hn, hn0]
 
+section AbelThetaDelay
+
+open ArithmeticFunction Complex Filter Function MeasureTheory NumberField Set
+open scoped Topology ArithmeticFunction.zeta ArithmeticFunction.Moebius
+
+/-- An exponential weight on the logarithmic delay translates the Dirichlet line. -/
+noncomputable def abelDelay (a : ArithmeticFunction ℂ) (ε : ℝ) : ArithmeticFunction ℂ :=
+  ⟨LSeries.term a (ε : ℂ), LSeries.term_zero _ _⟩
+
+private theorem lSeriesTerm_abelDelay (a : ArithmeticFunction ℂ) (ε : ℝ) (s : ℂ) :
+    LSeries.term (abelDelay a ε) s = LSeries.term a (s + (ε : ℂ)) := by
+  funext n
+  by_cases hn : n = 0
+  · simp [hn]
+  have hnC : (n : ℂ) ≠ 0 := by exact_mod_cast hn
+  rw [LSeries.term_of_ne_zero hn, LSeries.term_of_ne_zero hn, Complex.cpow_add _ _ hnC]
+  change LSeries.term a (ε : ℂ) n / (n : ℂ) ^ s = _
+  rw [LSeries.term_of_ne_zero hn, div_div, mul_comm ((n : ℂ) ^ (ε : ℂ))]
+
+private theorem abelDelay_mul (a c : ArithmeticFunction ℂ) (ε : ℝ) :
+    abelDelay (a * c) ε = abelDelay a ε * abelDelay c ε := by
+  ext n
+  change LSeries.term (↑(a * c)) (ε : ℂ) n = _
+  rw [← ArithmeticFunction.coe_mul, LSeries.term_convolution, ArithmeticFunction.mul_apply]
+  rfl
+
+private theorem abelDelay_one (ε : ℝ) : abelDelay (1 : ArithmeticFunction ℂ) ε = 1 := by
+  ext n
+  by_cases hn : n = 1
+  · subst n
+    simp [abelDelay, LSeries.term]
+  · simp [abelDelay, LSeries.term, hn]
+
+/-- Equal Abel weights on the forward and reciprocal factors preserve
+their inverse identity on the reflected causal theta core. -/
+theorem rationalDelayedSeries_roughAbel_cancel (q : ℕ) (ε : ℝ) (b : ℝ → ℂ)
+    (hb : ∀ u < 0, b u = 0) (v : ℝ) :
+    rationalDelayedSeries (abelDelay (roughCoprimePart q (μ : ArithmeticFunction ℂ)) ε)
+        (rationalDelayedSeries (abelDelay (roughCoprimePart q (ζ : ArithmeticFunction ℂ)) ε) b)
+        v = b v := by
+  rw [rationalDelayedSeries_comp _ _ _ hb, ArithmeticFunction.coe_mul, ← abelDelay_mul,
+    roughCoprimePart_moebius_mul_zeta, abelDelay_one]
+  unfold rationalDelayedSeries
+  rw [tsum_eq_single 1]
+  · simp [LSeries.term]
+  intro n hn
+  by_cases h0 : n = 0
+  · simp [h0]
+  simp [hn, h0]
+
+/-- On the absolute line, damping only the inverse coefficient leaves
+the unshifted forward Euler factor in the numerator. -/
+theorem lSeries_roughAbelThetaRatio (q : ℕ) (ε : ℝ) (s : ℂ)
+    (hζ : LSeriesSummable (roughCoprimePart q (ζ : ArithmeticFunction ℂ)) s)
+    (hζε : LSeriesSummable (roughCoprimePart q (ζ : ArithmeticFunction ℂ)) (s + (ε : ℂ)))
+    (hμε : LSeriesSummable (roughCoprimePart q (μ : ArithmeticFunction ℂ)) (s + (ε : ℂ))) :
+    LSeries (↑(abelDelay (roughCoprimePart q (μ : ArithmeticFunction ℂ)) ε *
+        roughCoprimePart q (ζ : ArithmeticFunction ℂ))) s =
+      LSeries (roughCoprimePart q (ζ : ArithmeticFunction ℂ)) s /
+        LSeries (roughCoprimePart q (ζ : ArithmeticFunction ℂ)) (s + (ε : ℂ)) := by
+  let Z := roughCoprimePart q (ζ : ArithmeticFunction ℂ)
+  let M := roughCoprimePart q (μ : ArithmeticFunction ℂ)
+  have hε : LSeriesSummable (abelDelay M ε) s := by
+    unfold LSeriesSummable
+    rwa [lSeriesTerm_abelDelay]
+  have hshift : LSeries (abelDelay M ε) s = LSeries M (s + (ε : ℂ)) := by
+    unfold LSeries
+    rw [lSeriesTerm_abelDelay]
+  have hprod : LSeries M (s + (ε : ℂ)) * LSeries Z (s + (ε : ℂ)) = 1 := by
+    rw [← ArithmeticFunction.LSeries_mul' hμε hζε]
+    change LSeries (↑(roughCoprimePart q (μ : ArithmeticFunction ℂ) *
+      roughCoprimePart q (ζ : ArithmeticFunction ℂ))) (s + (ε : ℂ)) = _
+    rw [roughCoprimePart_moebius_mul_zeta]
+    exact (congrArg (fun a : ℕ → ℂ ↦ LSeries a (s + (ε : ℂ)))
+      ArithmeticFunction.one_eq_delta).trans (congrFun LSeries_delta _)
+  have hn : LSeries Z (s + (ε : ℂ)) ≠ 0 := by
+    intro h
+    rw [h, mul_zero] at hprod
+    exact zero_ne_one hprod
+  change LSeries (↑(abelDelay M ε * Z)) s = LSeries Z s / LSeries Z (s + (ε : ℂ))
+  rw [ArithmeticFunction.LSeries_mul' hε hζ, hshift, eq_div_iff hn, mul_right_comm, hprod, one_mul]
+
+/-- Damping only the reciprocal coefficients moves their pole off the
+zero of the forward theta symbol. The pole persists for arbitrarily
+small positive damping at any interior finite-order zero. -/
+theorem eventually_order_abelThetaRatio
+    {L f : ℂ → ℂ} {ρ : ℂ} {m : ℤ} {U : Set ℂ}
+    (hL : AnalyticAt ℂ L ρ) (hf : AnalyticAt ℂ f ρ) (hfn : f ρ ≠ 0)
+    (hm : 0 < m) (horder : meromorphicOrderAt L ρ = (m : WithTop ℤ))
+    (hU : U ∈ 𝓝 ρ) :
+    ∀ᶠ ε : ℝ in 𝓝[>] 0,
+      ρ - (ε : ℂ) ∈ U ∧
+        meromorphicOrderAt (fun s ↦ L s * f s / L (s + (ε : ℂ))) (ρ - (ε : ℂ)) =
+          (-(m : ℤ) : WithTop ℤ) ∧
+        ¬AnalyticAt ℂ (fun s ↦ L s * f s / L (s + (ε : ℂ))) (ρ - (ε : ℂ)) := by
+  have ht : Tendsto (fun ε : ℝ ↦ ρ - (ε : ℂ)) (𝓝[>] (0 : ℝ)) (𝓝[≠] ρ) := by
+    refine tendsto_nhdsWithin_iff.mpr ⟨?_, ?_⟩
+    · have hc : ContinuousAt (fun ε : ℝ ↦ ρ - (ε : ℂ)) 0 :=
+        continuousAt_const.sub Complex.continuous_ofReal.continuousAt
+      simpa only [Complex.ofReal_zero, sub_zero] using hc.tendsto.mono_left nhdsWithin_le_nhds
+    · filter_upwards [self_mem_nhdsWithin (s := Ioi (0 : ℝ))] with ε hε
+      simp [sub_eq_self, Complex.ofReal_eq_zero, hε.ne']
+  have hLne := (meromorphicOrderAt_ne_top_iff_eventually_ne_zero hL.meromorphicAt).mp
+    (horder ▸ WithTop.coe_ne_top)
+  have hbase := ht.mono_right nhdsWithin_le_nhds
+  filter_upwards [hbase hU, hbase hL.eventually_analyticAt, hbase hf.eventually_analyticAt,
+    ht hLne, hbase (hf.continuousAt.eventually_ne hfn)]
+    with ε hmem hLa hfa hLn hfn'
+  have hshift : (ρ - (ε : ℂ)) + (ε : ℂ) = ρ := sub_add_cancel _ _
+  have hden' : AnalyticAt ℂ L ((ρ - (ε : ℂ)) + (ε : ℂ)) := by
+    rwa [hshift]
+  have hden : AnalyticAt ℂ (fun s : ℂ ↦ L (s + (ε : ℂ))) (ρ - (ε : ℂ)) :=
+    hden'.comp (f := fun s : ℂ ↦ s + (ε : ℂ)) (by fun_prop)
+  have hnum : AnalyticAt ℂ (fun s ↦ L s * f s) (ρ - (ε : ℂ)) := hLa.mul hfa
+  have hzero : meromorphicOrderAt (fun s ↦ L s * f s) (ρ - (ε : ℂ)) = 0 := by
+    rw [hnum.meromorphicOrderAt_eq, hnum.analyticOrderAt_eq_zero.mpr (mul_ne_zero hLn hfn')]
+    simp
+  have hresult : meromorphicOrderAt (fun s ↦ L s * f s / L (s + (ε : ℂ))) (ρ - (ε : ℂ)) =
+      (-(m : ℤ) : WithTop ℤ) := by
+    change meromorphicOrderAt ((fun s : ℂ ↦ L s * f s) / (fun s : ℂ ↦ L (s + (ε : ℂ))))
+      (ρ - (ε : ℂ)) = _
+    rw [meromorphicOrderAt_div hnum.meromorphicAt hden.meromorphicAt, hzero,
+      meromorphicOrderAt_fun_comp_add_const_eq_meromorphicOrderAt, hshift, horder]
+    simp
+  refine ⟨hmem, hresult, fun h ↦ ?_⟩
+  have hpole : (-(m : ℤ) : WithTop ℤ) < 0 := by
+    exact_mod_cast neg_lt_zero.mpr hm
+  exact (not_le_of_gt hpole) (hresult ▸ h.meromorphicOrderAt_nonneg)
+
+/-- Reconstruction for (12.5.1.4), p. 520. The Abel-damped inverse applied to the
+reflected causal rational
+theta core has the shifted reciprocal on its absolute Laplace line. -/
+theorem exactPrefixLaplace_roughAbelThetaCore (q : ℕ) (ε : ℝ) (b : ℝ → ℂ) (z : ℂ)
+    (hb : ∀ u < 0, b u = 0)
+    (hbI : Integrable (fun u ↦ b u * Complex.exp (-z * (u : ℂ))))
+    (hζ : LSeriesSummable (roughCoprimePart q (ζ : ArithmeticFunction ℂ)) (1 / 2 + z))
+    (hζε : LSeriesSummable (roughCoprimePart q (ζ : ArithmeticFunction ℂ))
+      (1 / 2 + z + (ε : ℂ)))
+    (hμε : LSeriesSummable (roughCoprimePart q (μ : ArithmeticFunction ℂ))
+      (1 / 2 + z + (ε : ℂ))) :
+    exactPrefixLaplace
+      (rationalDelayedSeries (abelDelay (roughCoprimePart q (μ : ArithmeticFunction ℂ)) ε)
+        (rationalDelayedSeries (roughCoprimePart q (ζ : ArithmeticFunction ℂ)) b)) z =
+      (LSeries (roughCoprimePart q (ζ : ArithmeticFunction ℂ)) (1 / 2 + z) /
+        LSeries (roughCoprimePart q (ζ : ArithmeticFunction ℂ)) (1 / 2 + z + (ε : ℂ))) *
+          exactPrefixLaplace b z := by
+  let M := abelDelay (roughCoprimePart q (μ : ArithmeticFunction ℂ)) ε
+  let Z := roughCoprimePart q (ζ : ArithmeticFunction ℂ)
+  have hM : LSeriesSummable M (1 / 2 + z) := by
+    unfold LSeriesSummable M
+    rwa [lSeriesTerm_abelDelay]
+  have hcompose : rationalDelayedSeries M (rationalDelayedSeries Z b) =
+      rationalDelayedSeries (↑(M * Z)) b := by
+    funext v
+    rw [rationalDelayedSeries_comp _ _ _ hb, ArithmeticFunction.coe_mul]
+  rw [hcompose, exactPrefixLaplace_rationalDelayedSeries _ _ _ hb hbI
+    (ArithmeticFunction.LSeriesSummable_mul hM hζ),
+    lSeries_roughAbelThetaRatio q ε _ hζ hζε hμε]
+
+/-- The one-sided Abel multiplier is singular at a shifted Hecke zero
+even if the point stays inside the original analytic strip.
+The factor `A` accounts for nonvanishing finite Euler factors. -/
+theorem eventually_order_abelFiniteHeckeThetaRatio {F : Type*} [Field F] [NumberField F]
+    (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F)) {ρ : ℂ} {m : ℤ} {U : Set ℂ}
+    {A f : ℂ → ℂ} (hA : AnalyticAt ℂ A ρ) (hAn : A ρ ≠ 0)
+    (hf : AnalyticAt ℂ f ρ) (hfn : f ρ ≠ 0) (hpos : 0 < ρ.re)
+    (hm : 0 < m)
+    (horder : meromorphicOrderAt (completedHeckeL_exists_continuation χ).choose ρ =
+      (m : WithTop ℤ)) (hU : U ∈ 𝓝 ρ) :
+    let L := A * (finiteHeckeL_exists_continuation χ).choose
+    ∀ᶠ ε : ℝ in 𝓝[>] 0,
+      ρ - (ε : ℂ) ∈ U ∧
+        meromorphicOrderAt (fun s ↦ L s * f s / L (s + (ε : ℂ))) (ρ - (ε : ℂ)) =
+          (-(m : ℤ) : WithTop ℤ) ∧
+        ¬AnalyticAt ℂ (fun s ↦ L s * f s / L (s + (ε : ℂ))) (ρ - (ε : ℂ)) := by
+  let G := (finiteHeckeL_exists_continuation χ).choose
+  have hG : meromorphicOrderAt G ρ = (m : WithTop ℤ) :=
+    (LogModulusDivisor.finite_order_eq_completed χ ρ hpos).trans horder
+  have hGa : AnalyticAt ℂ G ρ := by
+    have hNF := (finiteHeckeL_exists_continuation χ).choose_spec.1 (mem_univ ρ)
+    apply hNF.meromorphicOrderAt_nonneg_iff_analyticAt.mp
+    rw [hG]
+    exact_mod_cast hm.le
+  apply eventually_order_abelThetaRatio (hA.mul hGa) hf hfn hm
+    ((meromorphicOrderAt_mul_of_ne_zero hA hAn).trans hG) hU
+
+end AbelThetaDelay
+
 /-- If a trial has finite support, its exact kernel residual is the missing
 rational reciprocal series used in the first-window calculation. -/
 theorem rationalFirstCellResidual_eq_exactPrefixKernelResidual
