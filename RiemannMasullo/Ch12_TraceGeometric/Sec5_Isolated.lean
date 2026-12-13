@@ -8767,7 +8767,7 @@ theorem norm_tailCutoff_apply_le_of_ranked_jets
     exact ⟨⟨e.symm i.val, hij⟩, by simp⟩
 
 /-- A finite family of positive-half-line jets with real parts at most `a`
-has native tail decay at rate `exp ((a - b) * radialLog m g)`, with a
+has a native tail bound with rate `exp ((a - b) * radialLog m g)` and a
 polynomial factor determined by the total number of jet rows. -/
 theorem norm_tailCutoff_apply_le_of_upper_jet_sites
     (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ) (hb : 0 ≤ b) (hs : 0 ≤ s)
@@ -8880,7 +8880,126 @@ theorem nativeRiesz_ae_eq_conj_div (μ : Measure G) (m : G →ₜ* ℝ≥0ˣ) (b
   refine hR.trans (ae_of_all _ fun x ↦ ?_)
   simp only [v, ρ, Complex.ofReal_inv, div_eq_mul_inv, mul_comm]
 
+/-- The half-line crop of a native vector has the indicated Haar representative. -/
+theorem nativeTailCutoff_ae (μ : Measure G) (m : G →ₜ* ℝ≥0ˣ) (b s l : ℝ)
+    (f : NativeSpace μ m b s) :
+    (tailCutoff μ m b s l f : G → ℂ) =ᵐ[μ] fun x ↦
+      if l < radialLog m x then f x else 0 := by
+  unfold tailCutoff
+  filter_upwards [(ac_nativeMeasure μ m b s).ae_eq (lpCutoffMultiplier_apply _ _ _ _ f)]
+    with x hx
+  rw [hx]
+  by_cases h : l < radialLog m x <;> simp [h]
+
+/-- The function representative with its native weight fixed explicitly. -/
+def nativeLpRepresentative (μ : Measure G) (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ)
+    (f : NativeSpace μ m b s) : G → ℂ :=
+  f
+
+/-- The positive-half Riesz representative of an unweighted row. -/
+theorem nativeUpperRiesz_ae_of_pairing (μ : Measure G) (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ)
+    (u : G → ℂ) (hu : MemLp u 2 (nativeReciprocalMeasure μ m b s))
+    (Λ : StrongDual ℂ (NativeSpace μ m b s))
+    (hΛ : ∀ f : NativeSpace μ m b s, Λ f = ∫ x, f x * u x ∂μ) :
+    nativeLpRepresentative μ m b s
+        (tailCutoff μ m b s 0 ((toDual ℂ (NativeSpace μ m b s)).symm Λ)) =ᵐ[μ]
+      fun x ↦ if 0 < radialLog m x then star (u x) / (density b s (radialLog m x) : ℂ) else 0 := by
+  let v := (toDual ℂ (NativeSpace μ m b s)).symm Λ
+  have hcut := nativeTailCutoff_ae μ m b s 0 v
+  have hv := nativeRiesz_ae_eq_conj_div μ m b s u hu Λ hΛ
+  filter_upwards [hcut, hv] with x hx hy
+  change (tailCutoff μ m b s 0 v) x = _
+  rw [hx, hy]
+
 end WeightedRiesz
+
+section GenericTail
+
+variable {G : Type*} [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G]
+  [T2Space G] [LocallyCompactSpace G] [MeasurableSpace G] [BorelSpace G]
+  [SecondCountableTopology G]
+
+/-- A positive tail absorbs the initial half-line cutoff. -/
+theorem nativeTailCutoff_eq_crop (μ : Measure G) (m : G →ₜ* ℝ≥0ˣ)
+    (b s l : ℝ) (hl : 0 ≤ l) (f : NativeSpace μ m b s) :
+    (tailCutoff μ m b s l) ((tailCutoff μ m b s 0) f) = (tailCutoff μ m b s l) f := by
+  apply Lp.ext
+  apply (nativeMeasure_ac μ m b s).ae_eq
+  filter_upwards [nativeTailCutoff_ae μ m b s l (tailCutoff μ m b s 0 f),
+    nativeTailCutoff_ae μ m b s l f, nativeTailCutoff_ae μ m b s 0 f]
+    with x hcrop htail hzero
+  rw [hcrop, htail, hzero]
+  by_cases hx : l < radialLog m x
+  · simp [hx, hl.trans_lt hx]
+  · simp [hx]
+
+/-- The upper-tail norm of the orthogonal projection onto the given finite span. -/
+def nativeTailSpanNorm (μ : Measure G) (m : G →ₜ* ℝ≥0ˣ) (b s l : ℝ)
+    {κ : Type*} [Finite κ] (v : κ → NativeSpace μ m b s) : ℝ :=
+  let P := Submodule.span ℂ (Set.range v)
+  letI : FiniteDimensional ℂ P := FiniteDimensional.span_of_finite ℂ (Set.finite_range v)
+  ‖(tailCutoff μ m b s l).comp P.starProjection‖
+
+private theorem nativeTailSpanNorm_le (μ : Measure G) (m : G →ₜ* ℝ≥0ˣ) (b s l : ℝ)
+    {κ : Type*} [Finite κ] (v : κ → NativeSpace μ m b s) (C : ℝ) (hC : 0 ≤ C)
+    (h : ∀ u ∈ Submodule.span ℂ (Set.range v), ‖(tailCutoff μ m b s l) u‖ ≤ C * ‖u‖) :
+    nativeTailSpanNorm μ m b s l v ≤ C := by
+  let P := Submodule.span ℂ (Set.range v)
+  let : FiniteDimensional ℂ P := FiniteDimensional.span_of_finite ℂ (Set.finite_range v)
+  change ‖(tailCutoff μ m b s l).comp P.starProjection‖ ≤ C
+  apply ContinuousLinearMap.opNorm_le_bound _ hC
+  intro f
+  exact (h _ (P.starProjection_apply_mem f)).trans
+    (mul_le_mul_of_nonneg_left (P.norm_starProjection_apply_le f) hC)
+
+variable (μ : Measure G) [μ.IsHaarMeasure]
+
+/-- The finite-height advance factor for the stated radial abscissa bound. -/
+def nativeUpperAdvanceBound (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ) (hb : 0 ≤ b) (hs : 0 ≤ s)
+    (g : G) (hg : 0 ≤ radialLog m g) (a : ℝ) (N n : ℕ) : ℝ :=
+  let r := Real.exp ((a - b) * radialLog m g)
+  r ^ (n + 1) *
+    (1 + (↑(n + 1) : ℝ) * (‖halfAdvance μ m b s hb hs g hg‖ + r) / r) ^ (N - 1)
+
+set_option maxHeartbeats 350000 in
+/-- Upper profiles control the upper tail of the projection onto the full rows. -/
+theorem nativeTailSpanNorm_le_of_upper_jet_sites
+    (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ) (hb : 0 ≤ b) (hs : 0 ≤ s) (g : G)
+    (hg : 0 ≤ radialLog m g) {ι : Type*} [Fintype ι]
+    (len : ι → ℕ) [Nonempty (Σ i, Fin (len i))] (z : ι → ℂ) (χ : ι → G → ℂ)
+    (hχ : ∀ i x, χ i (g * x) = χ i x) (rows : ι → ℕ → NativeSpace μ m b s)
+    (hrows : ∀ i k, k < len i →
+      nativeLpRepresentative μ m b s (rows i k) =ᵐ[μ] upperJetRepresentative m b s (z i) (χ i) k)
+    (full : (Σ i, Fin (len i)) → NativeSpace μ m b s)
+    (hcut : ∀ q, (tailCutoff μ m b s 0).toLinearMap.toFun (full q) = rows q.1 q.2.val)
+    (a : ℝ) (hz : ∀ i, (z i).re ≤ a) (n : ℕ) :
+    nativeTailSpanNorm μ m b s ((↑(n + 1) : ℝ) * radialLog m g) full ≤
+      nativeUpperAdvanceBound μ m b s hb hs g hg a (Fintype.card (Σ i, Fin (len i))) n := by
+  let B := tailCutoff μ m b s 0
+  let l := (↑(n + 1) : ℝ) * radialLog m g
+  let C := nativeUpperAdvanceBound μ m b s hb hs g hg a (Fintype.card (Σ i, Fin (len i))) n
+  have hC : 0 ≤ C := by dsimp [C, nativeUpperAdvanceBound]; positivity
+  have hl : 0 ≤ l := by dsimp [l]; positivity
+  have hB : ‖B‖ ≤ 1 := by
+    dsimp only [B, tailCutoff]
+    exact norm_cutoff_le_one _ _ _ _
+  apply nativeTailSpanNorm_le μ m b s l full C hC
+  intro u hu
+  have hBspan : B u ∈ Submodule.span ℂ
+      (Set.range fun q : Σ i, Fin (len i) ↦ rows q.1 q.2.val) := by
+    have h := Submodule.mem_map_of_mem (f := B.toLinearMap) hu
+    rw [Submodule.map_span] at h
+    refine (Submodule.span_mono ?_) h
+    rintro _ ⟨_, ⟨q, rfl⟩, rfl⟩
+    exact ⟨q, (hcut q).symm⟩
+  have htail := norm_tailCutoff_apply_le_of_upper_jet_sites μ m b s hb hs g hg
+    len z χ hχ rows hrows a hz hBspan n
+  have hnorm : ‖B u‖ ≤ ‖u‖ := (B.le_opNorm u).trans
+    (mul_le_of_le_one_left (norm_nonneg _) hB)
+  rw [← nativeTailCutoff_eq_crop μ m b s l hl u]
+  exact htail.trans (mul_le_mul_of_nonneg_left hnorm hC)
+
+end GenericTail
 
 section HeckeRiesz
 
@@ -8894,6 +9013,7 @@ attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorel
 
 local notation "C𝔽" => IdeleClassGroup (𝓞 F) F
 local notation "C₁" => (ideleClassNorm F).ker
+local notation "μ𝔽" => ideleClassTamagawaMeasure F
 local notation "m𝔽" => (continuousIdeleClassNorm F : C𝔽 →ₜ* ℝ≥0ˣ)
 local notation "W(" b ", " s ")" => NativeSpace (ideleClassTamagawaMeasure F) m𝔽 b s
 local notation "raw(" χ ", " j ")" =>
@@ -8942,6 +9062,119 @@ theorem nativeHeckeRiesz_mem_orthogonal (χ : PontryaginDual C₁ → Pontryagin
   change T.symm u f = spectralSobolevPairing f (T (T.symm u)) at hpair
   rw [LinearIsometryEquiv.apply_symm_apply] at hpair
   exact hpair.trans (spectralStripJet_commonKernel_forward χ hb hs f hf j)
+
+local notation "offset(" j ")" => (((j).val.2.1 : ℝ) : ℂ) + ((j).val.2.2.1 : ℂ) * Complex.I
+
+private theorem nativeSpectralZeroJet_eq (ψ : PontryaginDual C𝔽) (u v : ℝ) (k : ℕ) (x : C𝔽) :
+    spectralZeroJet ψ u v k x = (ψ x : ℂ) *
+      Complex.exp (((u : ℂ) + (v : ℂ) * Complex.I) * (radialLog m𝔽 x : ℂ)) *
+      (radialLog m𝔽 x : ℂ) ^ k := by
+  let n : ℝ := ((ideleClassNorm F x).val : ℝ≥0)
+  have hn : 0 < n := NNReal.coe_pos.mpr (Units.zero_lt _)
+  let z : ℂ := (u : ℂ) + (v : ℂ) * Complex.I
+  change (ψ x : ℂ) * (n : ℂ) ^ z * (Real.log n : ℂ) ^ k = _
+  rw [Complex.cpow_def_of_ne_zero (Complex.ofReal_ne_zero.mpr hn.ne'),
+    ← Complex.ofReal_log hn.le, mul_comm (Real.log n : ℂ) z]
+  rfl
+
+/-- The finite upper flag uses the actual ambient Riesz rows cut at log norm zero. -/
+def nativeUpperHeckeJet (χ : PontryaginDual C₁ → PontryaginDual C𝔽)
+    {a b s : ℝ} (hb : 0 ≤ b) (hs : 0 ≤ s) (j : SpectralStripJetIndex χ a b s) : W(b, s) :=
+  (tailCutoff μ𝔽 m𝔽 b s 0).toLinearMap.toFun
+    ((toDual ℂ W(b, s)).symm (nativeStripJetFunctional χ hb hs j))
+
+set_option maxHeartbeats 450000 in
+/-- The positive crop of a Hecke Riesz row has the upper jet profile. -/
+theorem nativeUpperHeckeJet_apply (χ : PontryaginDual C₁ → PontryaginDual C𝔽)
+    {a b s : ℝ} (hb : 0 ≤ b) (hs : 0 ≤ s) (j : SpectralStripJetIndex χ a b s) :
+    nativeLpRepresentative μ𝔽 m𝔽 b s (nativeUpperHeckeJet χ hb hs j) =ᵐ[μ𝔽]
+      upperJetRepresentative m𝔽 b s (star (offset(j)))
+        (fun x ↦ star (χ j.val.1 x : ℂ)) j.val.2.2.2 := by
+  let T := (modulatedIntervalSobolev_dual m𝔽
+    ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩
+    μ𝔽 (-b) b s (neg_le_self hb) hs).exists.choose
+  let u : Lp ℂ 2 (nativeReciprocalMeasure μ𝔽 m𝔽 b s) :=
+    (spectralStripJet_memLp χ hb hs j).toLp (raw(χ, j))
+  have hp (f : W(b, s)) :=
+    (spectralSobolevPairing_dual (F := F) (neg_le_self hb) hs (T.symm u) f).2.trans
+      (congrArg (spectralSobolevPairing (F := F) f) (T.apply_symm_apply u))
+  have hr := nativeUpperRiesz_ae_of_pairing μ𝔽 m𝔽 b s (u : C𝔽 → ℂ) (Lp.memLp u) (T.symm u) hp
+  have hu : (u : C𝔽 → ℂ) =ᵐ[μ𝔽] raw(χ, j) :=
+    (ac_nativeReciprocalMeasure μ𝔽 m𝔽 b s).ae_eq
+      (spectralStripJet_memLp χ hb hs j).coeFn_toLp
+  filter_upwards [hr, hu] with x hrep hxraw
+  rw [show nativeLpRepresentative μ𝔽 m𝔽 b s (nativeUpperHeckeJet χ hb hs j) x = _
+    from hrep, hxraw]
+  unfold upperJetRepresentative upperJetProfile
+  by_cases hx : 0 < radialLog m𝔽 x
+  · simp only [ite_eq_left hx]
+    rw [nativeSpectralZeroJet_eq]
+    simp only [Complex.star_def, map_mul, map_pow, Complex.conj_ofReal, ← Complex.exp_conj]
+    simp only [div_eq_mul_inv]
+    ac_rfl
+  · simp [hx]
+
+/-- A character normalized at an advancing class has an invariant deck factor. -/
+theorem nativeHeckeDeck_invariant (ψ : PontryaginDual C𝔽) (g : C𝔽) (hg : ψ g = 1) :
+    ∀ x, star (ψ (g * x) : ℂ) = star (ψ x : ℂ) := by
+  intro x
+  rw [map_mul, hg, one_mul]
+
+local notation "shift(" b ", " t ")" => ((b : ℝ) : ℂ) + ((t : ℝ) : ℂ) * Complex.I
+
+/-- The supported jet multiplicity at one Hecke site. -/
+def nativeHeckeBlockLength (χ : PontryaginDual C₁ → PontryaginDual C𝔽)
+    (a b s : ℝ) (site : PontryaginDual C₁ × ℝ × ℝ) : ℕ :=
+  spectralStripMultiplicity b s site.2.1
+    (meromorphicOrderAt (continuedCompletedHeckeL (χ site.1))
+      (shift(a + site.2.1, site.2.2))).untop₀.toNat
+
+/-- An admitted block retains all of its members through the chosen length. -/
+def nativeHeckeBlockIndex (χ : PontryaginDual C₁ → PontryaginDual C𝔽)
+    (a b s : ℝ) (site : PontryaginDual C₁ × ℝ × ℝ) (len : ℕ)
+    (hlen : len ≤ nativeHeckeBlockLength χ a b s site)
+    (k : Fin len) : SpectralStripJetIndex χ a b s :=
+  ⟨(site.1, site.2.1, site.2.2, k.1), k.2.trans_le hlen⟩
+
+set_option maxHeartbeats 700000 in
+/-- The hard upper tail of the actual finite Hecke Riesz projection is bounded
+by the half-advance diagonal and the number of retained jet rows. -/
+theorem norm_nativeHeckeTail_comp_starProjection_le
+    (χ : PontryaginDual C₁ → PontryaginDual C𝔽)
+    (a b s : ℝ) (hb : 0 ≤ b) (hs : 0 ≤ s) (g : C𝔽) (hg : 0 ≤ radialLog m𝔽 g)
+    {ι : Type*} [Fintype ι] (site : ι → PontryaginDual C₁ × ℝ × ℝ)
+    (len : ι → ℕ) [Nonempty (Σ i, Fin (len i))]
+    (hlen : ∀ i, len i ≤ nativeHeckeBlockLength χ a b s (site i))
+    (hχg : ∀ i, χ (site i).1 g = 1) (c : ℝ) (hc : ∀ i, (site i).2.1 ≤ c) (n : ℕ) :
+    let j (q : Σ i, Fin (len i)) := nativeHeckeBlockIndex χ a b s (site q.1) (len q.1)
+      (hlen q.1) q.2
+    let full q : W(b, s) := (toDual ℂ W(b, s)).symm (nativeStripJetFunctional χ hb hs (j q))
+    Submodule.span ℂ (Set.range full) ≤ (globalThetaSobolev F a (neg_le_self hb) hs)ᗮ ∧
+      nativeTailSpanNorm μ𝔽 m𝔽 b s ((↑(n + 1) : ℝ) * radialLog m𝔽 g) full ≤
+        nativeUpperAdvanceBound μ𝔽 m𝔽 b s hb hs g hg c
+          (Fintype.card (Σ i, Fin (len i))) n := by
+  intro j full
+  let z i : ℂ := star (shift((site i).2.1, (site i).2.2))
+  let deck (i : ι) (x : C𝔽) : ℂ := star (χ (site i).1 x : ℂ)
+  let rows (i : ι) (k : ℕ) : W(b, s) :=
+    if hk : k < len i then nativeUpperHeckeJet χ hb hs (j ⟨i, ⟨k, hk⟩⟩) else 0
+  have hprofiles (i : ι) (k : ℕ) (hk : k < len i) :
+      nativeLpRepresentative μ𝔽 m𝔽 b s (rows i k) =ᵐ[μ𝔽]
+        upperJetRepresentative m𝔽 b s (z i) (deck i) k := by
+    rw [show rows i k = nativeUpperHeckeJet χ hb hs (j ⟨i, ⟨k, hk⟩⟩)
+      from dite_eq_left hk]
+    exact nativeUpperHeckeJet_apply χ hb hs (j ⟨i, ⟨k, hk⟩⟩)
+  have hz (i : ι) : (z i).re ≤ c := by
+    simpa [z, Complex.star_def, Complex.add_re, Complex.mul_re] using hc i
+  refine ⟨?_, nativeTailSpanNorm_le_of_upper_jet_sites μ𝔽 m𝔽 b s hb hs g hg
+    len z deck (fun i ↦ nativeHeckeDeck_invariant (χ (site i).1) g (hχg i))
+    rows hprofiles full ?_ c hz n⟩
+  · apply Submodule.span_le.2
+    rintro _ ⟨q, rfl⟩
+    exact nativeHeckeRiesz_mem_orthogonal χ hb hs (j q)
+  · rintro ⟨i, k⟩
+    simp only [rows, dite_eq_left k.isLt]
+    rfl
 
 end HeckeRiesz
 
