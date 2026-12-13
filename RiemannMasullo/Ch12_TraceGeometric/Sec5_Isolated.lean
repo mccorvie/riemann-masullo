@@ -25324,7 +25324,7 @@ theorem tsum_rough_reciprocal_eq_unit_of_support
   trans (if 0 < (1 : ℕ) ∧ Nat.Coprime 1 Q then a 1 * f (((1 : ℕ) * y)⁻¹) else 0)
   · refine tsum_eq_single 1 fun n hn ↦ ?_
     by_cases hs : 0 < n ∧ n.Coprime Q
-    · rw [if_pos hs]
+    · rw [ite_eq_left hs]
       obtain ⟨r, hr, hrn⟩ := Nat.exists_prime_and_dvd hn
       have hrle : (r : ℝ) ≤ n := by exact_mod_cast Nat.le_of_dvd hs.1 hrn
       have hrnQ : ¬ r ∣ Q :=
@@ -25419,7 +25419,7 @@ theorem tsum_rough_dilation_eq_zero_on_spatial_gap
   have hz (n : ℕ) :
       (if 0 < n ∧ n.Coprime Q then a n * f (n * x) else 0) = 0 := by
     by_cases hs : 0 < n ∧ n.Coprime Q
-    · rw [if_pos hs]
+    · rw [ite_eq_left hs]
       by_cases hn : n = 1
       · subst n
         simp [hbelow x hx₁]
@@ -25501,6 +25501,90 @@ theorem integral_translated_cutoff_sub_of_plateaus
       exact (le_min hubr hub).trans hx.1
     _ = _ := by simp
   linear_combination h₂ - h₁ + h₃ - h₄
+
+/-- Observation above `L` and an upper spatial gate at `X`
+give the actual finite translation window of the rough theta row.
+The two support conditions apply before any projection of that row. -/
+theorem tsum_translatedThetaGate_eq_zero_outside_window
+    (a : ℕ → ℂ) (d : ℕ → ℝ) (χ h : ℝ → ℂ)
+    {L X lo hi x u : ℝ} (hd : ∀ n, 0 ≤ d n) (hx : L ≤ x)
+    (hχ : ∀ y, X < y → χ y = 0)
+    (hlo : ∀ y, y < lo → h y = 0) (hhi : ∀ y, hi < y → h y = 0)
+    (hu : u < L - hi ∨ X - lo < u) :
+    (∑' n : ℕ, a n * χ (x + d n) * h (x + d n - u)) = 0 := by
+  have hz (n : ℕ) : a n * χ (x + d n) * h (x + d n - u) = 0 := by
+    rcases hu with hu | hu
+    · rw [hhi _ (by linarith [hd n]), mul_zero]
+    · by_cases hc : X < x + d n
+      · rw [hχ _ hc, mul_zero, zero_mul]
+      · rw [hlo _ (by linarith [le_of_not_gt hc]), mul_zero]
+  simp only [hz, tsum_zero]
+
+/-- When a whole translated pulse lies below the spatial plateau,
+the gate preserves its weighted polar moment up to the translate's
+exponential factor. In particular a polar-null pulse needs no repair. -/
+theorem integral_translatedThetaGate_polar_of_plateau
+    (χ h : ℝ → ℂ) (z : ℂ) {X hi u : ℝ}
+    (hχ : ∀ y ≤ X, χ y = 1) (hhi : ∀ y, hi < y → h y = 0)
+    (hu : u + hi ≤ X) :
+    (∫ x : ℝ, χ x * h (x - u) * Complex.exp (z * x)) =
+      Complex.exp (z * u) * ∫ x : ℝ, h x * Complex.exp (z * x) := by
+  have hc (x : ℝ) : χ x * h (x - u) = h (x - u) := by
+    by_cases hx : x ≤ X
+    · rw [hχ x hx, one_mul]
+    · rw [hhi _ (by linarith [lt_of_not_ge hx]), mul_zero]
+  simp_rw [hc]
+  have he (x : ℝ) :
+      h (x - u) * Complex.exp (z * x) =
+        Complex.exp (z * u) * (h (x - u) * Complex.exp (z * ((x - u : ℝ) : ℂ))) := by
+    rw [mul_left_comm, ← Complex.exp_add, Complex.ofReal_sub]
+    congr 2
+    ring
+  simp_rw [he]
+  rw [integral_const_mul]
+  exact congrArg (Complex.exp (z * u) * ·)
+    (integral_sub_right_eq_self (fun x : ℝ ↦ h x * Complex.exp (z * x)) u)
+
+/-- The common translation retained by two opposed cuts is further
+clipped by the physical observer. The integral is its actual overlap
+length, including empty or reversed windows. -/
+theorem integral_translation_crossing_in_window (a b v u : ℝ) :
+    (∫ s in Ioc a b, (Ioc v u).indicator (1 : ℝ → ℝ) s) =
+      max (min b u - max a v) 0 := by
+  rw [setIntegral_indicator measurableSet_Ioc]
+  change (∫ _ in Ioc a b ∩ Ioc v u, (1 : ℝ)) = _
+  rw [setIntegral_const, smul_eq_mul, mul_one]
+  have h : Ioc a b ∩ Ioc v u = Ioc (max a v) (min b u) := by
+    ext s
+    simp only [mem_inter_iff, mem_Ioc, max_lt_iff, le_min_iff]
+    tauto
+  rw [h, Real.volume_real_Ioc]
+
+/-- When a causal Euler inverse brings an outward column into the
+inward half-line, the returned part satisfies the one-prime backward
+delay equation. The input column vanishes on that half-line. -/
+theorem tsum_prime_reentry_add_delay (c : ℂ) (f : ℝ → ℂ) (d t : ℝ)
+    (hf : f t = 0) (hs : Summable (fun n : ℕ ↦ c ^ n * f (t - n * d))) :
+    (∑' n : ℕ, c ^ (n + 1) * f (t + d - (n + 1) * d)) =
+      c * ∑' n : ℕ, c ^ (n + 1) * f (t - (n + 1) * d) := by
+  have hshift (n : ℕ) : t + d - (n + 1) * d = t - (n : ℝ) * d := by
+    ring
+  have hpoint (n : ℕ) : c ^ (n + 1) * f (t + d - (n + 1) * d) =
+      c * (c ^ n * f (t - n * d)) := by rw [hshift, pow_succ', mul_assoc]
+  rw [show (∑' n : ℕ, c ^ (n + 1) * f (t + d - (n + 1) * d)) =
+    ∑' n : ℕ, c * (c ^ n * f (t - n * d)) by simp only [hpoint]]
+  rw [tsum_mul_left]
+  let g (n : ℕ) := c ^ n * f (t - (n : ℝ) * d)
+  have hg : Summable g := hs
+  have htail : Summable (fun n : ℕ ↦ g (n + 1)) :=
+    hg.comp_injective (fun _ _ h ↦ Nat.add_right_cancel h)
+  have hsum := (HasSum.zero_add htail.hasSum).tsum_eq
+  have hg₀ : g 0 = 0 := by simp [g, hf]
+  rw [hg₀, zero_add] at hsum
+  congr 1
+  change (∑' n : ℕ, g n) = ∑' n : ℕ, c ^ (n + 1) * f (t - (n + 1) * d)
+  rw [hsum]
+  simp only [g, Nat.cast_add, Nat.cast_one]
 
 end
 
