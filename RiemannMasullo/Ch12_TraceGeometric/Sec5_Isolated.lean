@@ -90,6 +90,7 @@ import RiemannMasullo.AppC_LCTVS.Sec3b_HilbertSchmidtProduct
 import RiemannMasullo.AppD_SchwartzBruhat.Sec1c
 import RiemannMasullo.AppD_SchwartzBruhat.Sec1d
 import RiemannMasullo.Ch03_IdelicZeta.Sec3
+public import RiemannMasullo.Ch09_HardySobolev.Sec3
 import RiemannMasullo.Ch10_TraceSpectral.Sec1
 import RiemannMasullo.Ch10_TraceSpectral.Sec4a
 import RiemannMasullo.Ch11_ShellStructure.Sec3_Indentation
@@ -8068,6 +8069,101 @@ theorem norm_pow_apply_le_of_submoduleFlag
   change A (v j) = d (N - (j + 1)) • v j + (A (v j) - d (N - (j + 1)) • v j)
   abel
 
+/-- An ordered family of jets need not be a basis. If the advance sends
+each vector to its diagonal scalar times that vector modulo earlier rows,
+the finite-height power estimate holds throughout the span. -/
+theorem norm_pow_apply_le_of_ordered_generators
+    {𝕜 E : Type*} [NontriviallyNormedField 𝕜] [NormedAddCommGroup E] [NormedSpace 𝕜 E]
+    (A : E →L[𝕜] E) {N : ℕ} (v : Fin N → E) (d : Fin N → 𝕜)
+    {x : E} {r : ℝ} (hN : 0 < N) (hr : 0 < r)
+    (hx : x ∈ Submodule.span 𝕜 (Set.range v))
+    (htri : ∀ j, A (v j) - d j • v j ∈
+      Submodule.span 𝕜 (Set.range fun i : {i : Fin N // i.val < j.val} ↦ v i.val))
+    (hd : ∀ j, ‖d j‖ ≤ r) (n : ℕ) :
+    ‖(A ^ n) x‖ ≤ r ^ n * (1 + (n : ℝ) * (‖A‖ + r) / r) ^ (N - 1) * ‖x‖ := by
+  classical
+  let F (j : ℕ) : Submodule 𝕜 E :=
+    Submodule.span 𝕜 (Set.range fun i : {i : Fin N // i.val < j} ↦ v i.val)
+  let eigen (j : ℕ) := if h : j < N then d ⟨j, h⟩ else 0
+  have hF0 : F 0 = ⊥ := by
+    apply le_antisymm _ bot_le
+    apply Submodule.span_le.2
+    rintro _ ⟨i, rfl⟩
+    exact (Nat.not_lt_zero _ i.property).elim
+  have hFN : x ∈ F N := by
+    apply Submodule.span_mono _ hx
+    rintro _ ⟨i, rfl⟩
+    exact ⟨⟨i, i.isLt⟩, rfl⟩
+  have hmono : Monotone F := by
+    intro j k hjk
+    apply Submodule.span_mono
+    rintro _ ⟨i, rfl⟩
+    exact ⟨⟨i.val, i.property.trans_le hjk⟩, rfl⟩
+  have hflag (j : ℕ) (hj : j < N) (y : E) (hy : y ∈ F (j + 1)) :
+      A y - eigen j • y ∈ F j := by
+    let T : E →ₗ[𝕜] E := A.toLinearMap - d ⟨j, hj⟩ • LinearMap.id
+    simp only [eigen, dite_eq_left hj]
+    change y ∈ (F j).comap T
+    apply (Submodule.span_le.2 ?_) hy
+    rintro _ ⟨i, rfl⟩
+    change A (v i.val) - d ⟨j, hj⟩ • v i.val ∈ F j
+    have hle : i.val.val ≤ j := by omega
+    have hi : A (v i.val) - d i.val • v i.val ∈ F j := hmono hle (htri i.val)
+    rcases lt_or_eq_of_le hle with hlt | heq
+    · have hv : v i.val ∈ F j := Submodule.subset_span ⟨⟨i.val, hlt⟩, rfl⟩
+      have hsplit :
+          A (v i.val) - d ⟨j, hj⟩ • v i.val =
+            (A (v i.val) - d i.val • v i.val) +
+              (d i.val - d ⟨j, hj⟩) • v i.val := by
+        rw [sub_smul]
+        abel
+      rw [hsplit]
+      exact (F j).add_mem hi ((F j).smul_mem _ hv)
+    · have hi' : i.val = ⟨j, hj⟩ := Fin.ext heq
+      simpa only [← hi'] using hi
+  exact norm_pow_apply_le_of_submoduleFlag A F eigen hN hr hF0 hFN hflag
+    (fun j hj ↦ by simpa [eigen, hj] using hd ⟨j, hj⟩) n
+
+open InnerProductSpace in
+/-- A triangular action on dual rows gives the finite-height power estimate
+on the span of their Riesz representatives, even with dependent rows. -/
+theorem norm_pow_adjoint_apply_le_of_ordered_dual
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (M : H →L[ℂ] H) {N : ℕ} (f : Fin N → H →L[ℂ] ℂ) (d : Fin N → ℂ)
+    {x : H} {r : ℝ} (hN : 0 < N) (hr : 0 < r)
+    (hx : x ∈ Submodule.span ℂ (Set.range fun j ↦ (toDual ℂ H).symm (f j)))
+    (htri : ∀ j, (f j).comp M - d j • f j ∈
+      Submodule.span ℂ (Set.range fun i : {i : Fin N // i.val < j.val} ↦ f i.val))
+    (hd : ∀ j, ‖d j‖ ≤ r) (n : ℕ) :
+    ‖(M.adjoint ^ n) x‖ ≤ r ^ n * (1 + (n : ℝ) * (‖M‖ + r) / r) ^ (N - 1) * ‖x‖ := by
+  let e := (toDual ℂ H).symm
+  let v (j : Fin N) := e (f j)
+  have hpre (j : Fin N) : (toDual ℂ H) (M.adjoint (v j)) = (f j).comp M := by
+    apply ContinuousLinearMap.ext
+    intro y
+    rw [toDual_apply_apply, ContinuousLinearMap.adjoint_inner_left]
+    dsimp only [v, e]
+    rw [toDual_symm_apply, ContinuousLinearMap.comp_apply]
+  have hrow (j : Fin N) :
+      M.adjoint (v j) - star (d j) • v j ∈
+        Submodule.span ℂ (Set.range fun i : {i : Fin N // i.val < j.val} ↦ v i.val) := by
+    let S := Set.range fun i : {i : Fin N // i.val < j.val} ↦ f i.val
+    let V := Submodule.span ℂ (Set.range fun i : {i : Fin N // i.val < j.val} ↦ v i.val)
+    have hmap : e '' Submodule.span ℂ S ⊆ V := by
+      apply (Submodule.image_span_subset e.toLinearEquiv.toLinearMap S V).2
+      rintro _ ⟨i, rfl⟩
+      exact Submodule.subset_span (Set.mem_range_self i)
+    have heq : e ((f j).comp M - d j • f j) =
+        M.adjoint (v j) - star (d j) • v j := by
+      rw [← hpre j, map_sub, map_smulₛₗ]
+      change (toDual ℂ H).symm ((toDual ℂ H) (M.adjoint (v j))) -
+        star (d j) • v j = _
+      rw [LinearIsometryEquiv.symm_apply_apply]
+    exact hmap ⟨_, htri j, heq⟩
+  have hbound := norm_pow_apply_le_of_ordered_generators M.adjoint v
+    (fun j ↦ star (d j)) hN hr hx hrow (fun j ↦ by simpa using hd j) n
+  simpa only [ContinuousLinearMap.adjoint.norm_map] using hbound
+
 open MeasureTheory Set in
 open scoped ENNReal in
 /-- The density-conjugated positive advance dominates the physical tail.
@@ -8109,6 +8205,528 @@ theorem lintegral_polynomialWeight_Ioi_le_normalizedAdvance
   change ENNReal.ofReal (Real.exp (2 * b * (t + l)) * p (t + l)) * f (t + l) ≤ _
   exact mul_le_mul' (ENNReal.ofReal_le_ofReal
     (mul_le_mul_of_nonneg_left hratio (Real.exp_pos _).le)) le_rfl
+
+namespace NativeObserverAdvance
+
+open Filter Function MeasureTheory Set Topology
+open scoped BigOperators ENNReal NNReal
+
+variable {G : Type*} [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G]
+  [T2Space G] [LocallyCompactSpace G] [MeasurableSpace G] [BorelSpace G]
+  [SecondCountableTopology G]
+
+abbrev radialLog (m : G →ₜ* ℝ≥0ˣ) (x : G) : ℝ := Real.log ((m x).val : ℝ)
+
+omit [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G] [MeasurableSpace G]
+  [BorelSpace G] [SecondCountableTopology G] in
+private theorem radialLog_mul (m : G →ₜ* ℝ≥0ˣ) (g x : G) :
+    radialLog m (g * x) = radialLog m g + radialLog m x := by
+  unfold radialLog
+  rw [map_mul, Units.val_mul, NNReal.coe_mul, Real.log_mul
+    (NNReal.coe_ne_zero.2 (m g).ne_zero) (NNReal.coe_ne_zero.2 (m x).ne_zero)]
+
+omit [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G]
+  [SecondCountableTopology G] in
+theorem radialLog_measurable (m : G →ₜ* ℝ≥0ˣ) : Measurable (radialLog m) :=
+  Real.measurable_log.comp
+    (NNReal.continuous_coe.comp (Units.continuous_val.comp m.continuous)).measurable
+
+abbrev NativeSpace (μ : Measure G) (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ) :=
+  CompactIntervalSobolev μ (radialLog m) (-b) b s
+
+abbrev nativeMeasure (μ : Measure G) (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ) :=
+  intervalSobolevMeasure μ (radialLog m) (-b) b s false
+
+def density (b s t : ℝ) : ℝ := intervalSobolevDensity (-b) b s t
+
+private theorem density_pos (b s t : ℝ) : 0 < density b s t := by
+  unfold density intervalSobolevDensity
+  exact mul_pos (lt_max_of_lt_left (Real.exp_pos _)) (Real.rpow_pos_of_pos (by positivity) _)
+
+private theorem density_measurable (b s : ℝ) : Measurable (density b s) := by
+  unfold density intervalSobolevDensity
+  fun_prop
+
+private theorem density_of_nonneg {b s t : ℝ} (hb : 0 ≤ b) (ht : 0 ≤ t) :
+    density b s t = Real.exp (2 * b * t) * (1 + t ^ 2) ^ (s / 2) := by
+  unfold density intervalSobolevDensity
+  rw [max_eq_right (Real.exp_le_exp.mpr (by nlinarith [mul_nonneg hb ht]))]
+
+omit [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G]
+  [BorelSpace G] [SecondCountableTopology G] in
+private theorem nativeMeasure_eq (μ : Measure G) (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ) :
+    nativeMeasure μ m b s = μ.withDensity (fun x ↦ ENNReal.ofReal (density b s (radialLog m x))) := rfl
+
+private theorem nativeMeasure_ac (μ : Measure G) (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ) :
+    nativeMeasure μ m b s ≪ μ := by
+  rw [nativeMeasure_eq]
+  exact withDensity_absolutelyContinuous _ _
+
+private theorem ac_nativeMeasure (μ : Measure G) (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ) :
+    μ ≪ nativeMeasure μ m b s := by
+  rw [nativeMeasure_eq]
+  exact withDensity_absolutelyContinuous'
+    (((density_measurable b s).comp (radialLog_measurable m)).ennreal_ofReal.aemeasurable)
+    (ae_of_all _ fun x ↦ (ENNReal.ofReal_pos.mpr (density_pos b s (radialLog m x))).ne')
+
+/-- The radial weight ratio for the positive density-conjugated advance. -/
+def advanceSymbol (b s l t : ℝ) : ℝ :=
+  if 0 < t then Real.exp (-b * l) * density b s (t + l) / density b s t else 0
+
+theorem advanceSymbol_measurable (b s l : ℝ) : Measurable (advanceSymbol b s l) := by
+  have hshift : Measurable (fun t : ℝ ↦ density b s (t + l)) :=
+    (density_measurable b s).comp (measurable_id.add_const l)
+  exact Measurable.ite measurableSet_Ioi
+    ((measurable_const.mul hshift).div (density_measurable b s)) measurable_const
+
+def advanceCap (b s l : ℝ) : ℝ := Real.exp (b * l) * (1 + l) ^ s
+
+theorem advanceCap_pos (b s l : ℝ) (hl : 0 ≤ l) : 0 < advanceCap b s l := by
+  unfold advanceCap
+  positivity
+
+theorem abs_advanceSymbol_le (b s l t : ℝ) (hb : 0 ≤ b) (hs : 0 ≤ s)
+    (hl : 0 ≤ l) : |advanceSymbol b s l t| ≤ advanceCap b s l := by
+  unfold advanceSymbol
+  split_ifs with ht
+  · have ht' : 0 ≤ t + l := add_nonneg ht.le hl
+    have hp : 0 < (1 + t ^ 2) ^ (s / 2) := by positivity
+    have hbase : 1 + (t + l) ^ 2 ≤ (1 + l) ^ 2 * (1 + t ^ 2) := by
+      nlinarith [mul_nonneg hl (sq_nonneg (t - 1)), mul_nonneg hl (sq_nonneg t),
+        sq_nonneg (l * t)]
+    have hp' : (1 + (t + l) ^ 2) ^ (s / 2) ≤
+        (1 + l) ^ s * (1 + t ^ 2) ^ (s / 2) := by
+      refine (Real.rpow_le_rpow (by positivity) hbase (by positivity)).trans_eq ?_
+      rw [Real.mul_rpow (by positivity) (by positivity), ← Real.rpow_natCast_mul (by positivity)]
+      rw [show (↑(2 : ℕ) : ℝ) * (s / 2) = s by push_cast; ring]
+    rw [density_of_nonneg hb ht', density_of_nonneg hb ht.le, abs_of_nonneg (by positivity)]
+    apply (div_le_iff₀ (mul_pos (Real.exp_pos _) hp)).2
+    have he : Real.exp (-b * l) * Real.exp (2 * b * (t + l)) =
+        Real.exp (b * l) * Real.exp (2 * b * t) := by
+      rw [← Real.exp_add, ← Real.exp_add]
+      congr 1
+      ring
+    calc
+      _ = (Real.exp (-b * l) * Real.exp (2 * b * (t + l))) *
+          (1 + (t + l) ^ 2) ^ (s / 2) := by ring
+      _ ≤ (Real.exp (b * l) * Real.exp (2 * b * t)) *
+          ((1 + l) ^ s * (1 + t ^ 2) ^ (s / 2)) := by
+        rw [he]
+        exact mul_le_mul_of_nonneg_left hp' (by positivity)
+      _ = _ := by unfold advanceCap; ring
+  · simpa using (advanceCap_pos b s l hl).le
+
+variable (μ : Measure G) [μ.IsHaarMeasure]
+
+/-- Actual positive advance on the native weighted L² chart. -/
+def halfAdvance (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ) (hb : 0 ≤ b) (hs : 0 ≤ s)
+    (g : G) (hg : 0 ≤ radialLog m g) : NativeSpace μ m b s →L[ℂ] NativeSpace μ m b s :=
+  let C := advanceCap b s (radialLog m g)
+  let q (x : G) := advanceSymbol b s (radialLog m g) (radialLog m x) / C
+  let hq : Measurable q :=
+    ((advanceSymbol_measurable b s (radialLog m g)).comp (radialLog_measurable m)).div_const _
+  let hqb (x : G) : |q x| ≤ 1 := by
+    dsimp only [q, C]
+    rw [abs_div, abs_of_pos (advanceCap_pos _ _ _ hg)]
+    exact (div_le_one (advanceCap_pos _ _ _ hg)).2
+      (abs_advanceSymbol_le _ _ _ _ hb hs hg)
+  (C : ℂ) • (lpCutoffMultiplier (nativeMeasure μ m b s) q hq hqb).comp
+    (hardySobolevTranslation μ m (-b) b s (neg_le_self hb) hs g⁻¹)
+
+private theorem norm_cutoff_le_one (ν : Measure G) (q : G → ℝ)
+    (hqm : Measurable q) (hqb : ∀ x, |q x| ≤ 1) :
+    ‖lpCutoffMultiplier ν q hqm hqb‖ ≤ 1 :=
+  (exists_lpCutoffMultiplier ν q hqm hqb).choose_spec.1
+
+/-- The density multiplier incurs only its explicit pointwise bound. -/
+theorem norm_halfAdvance_le (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ) (hb : 0 ≤ b) (hs : 0 ≤ s)
+    (g : G) (hg : 0 ≤ radialLog m g) :
+    ‖halfAdvance μ m b s hb hs g hg‖ ≤ advanceCap b s (radialLog m g) *
+      ‖hardySobolevTranslation μ m (-b) b s (neg_le_self hb) hs g⁻¹‖ := by
+  unfold halfAdvance
+  dsimp only
+  rw [norm_smul, Complex.norm_real, Real.norm_eq_abs,
+    abs_of_pos (advanceCap_pos b s _ hg)]
+  apply mul_le_mul_of_nonneg_left _ (advanceCap_pos b s _ hg).le
+  refine (ContinuousLinearMap.opNorm_comp_le _ _).trans ?_
+  refine (mul_le_mul_of_nonneg_right ?_ (norm_nonneg _)).trans_eq (one_mul _)
+  exact norm_cutoff_le_one _ _ _ _
+
+/-- The construction acts on Haar representatives by the true shifted density ratio. -/
+theorem halfAdvance_apply (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ) (hb : 0 ≤ b) (hs : 0 ≤ s)
+    (g : G) (hg : 0 ≤ radialLog m g) (f : NativeSpace μ m b s) :
+    (halfAdvance μ m b s hb hs g hg f : G → ℂ) =ᵐ[μ] fun x ↦
+      (advanceSymbol b s (radialLog m g) (radialLog m x) : ℂ) * f (g * x) := by
+  let C := advanceCap b s (radialLog m g)
+  let q (x : G) := advanceSymbol b s (radialLog m g) (radialLog m x) / C
+  have hqm : Measurable q :=
+    ((advanceSymbol_measurable b s (radialLog m g)).comp (radialLog_measurable m)).div_const _
+  have hqb (x : G) : |q x| ≤ 1 := by
+    dsimp only [q, C]
+    rw [abs_div, abs_of_pos (advanceCap_pos _ _ _ hg)]
+    exact (div_le_one (advanceCap_pos _ _ _ hg)).2
+      (abs_advanceSymbol_le _ _ _ _ hb hs hg)
+  let T := hardySobolevTranslation μ m (-b) b s (neg_le_self hb) hs g⁻¹
+  let P := lpCutoffMultiplier (nativeMeasure μ m b s) q hqm hqb
+  change ((C : ℂ) • P (T f) : NativeSpace μ m b s) =ᵐ[μ] _
+  filter_upwards [(ac_nativeMeasure μ m b s).ae_eq (Lp.coeFn_smul (C : ℂ) (P (T f))),
+    (ac_nativeMeasure μ m b s).ae_eq (lpCutoffMultiplier_apply _ _ hqm hqb (T f)),
+    hardySobolevTranslation_apply μ m (-b) b s (neg_le_self hb) hs g⁻¹ f] with x h₁ h₂ h₃
+  rw [h₁]
+  change (C : ℂ) * (P (T f)) x = _
+  change (P (T f)) x = (q x : ℂ) * (T f) x at h₂
+  change (T f) x = f (g⁻¹⁻¹ * x) at h₃
+  rw [h₂, h₃, inv_inv]
+  have hC : (C : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (advanceCap_pos _ _ _ hg).ne'
+  simp only [q, Complex.ofReal_div]
+  rw [← mul_assoc]
+  congr 1
+  field_simp [hC]
+
+private theorem advanceSymbol_add (b s l k t : ℝ) (hl : 0 ≤ l) :
+    advanceSymbol b s l t * advanceSymbol b s k (t + l) =
+      advanceSymbol b s (l + k) t := by
+  by_cases ht : 0 < t
+  · have htl : 0 < t + l := add_pos_of_pos_of_nonneg ht hl
+    simp only [advanceSymbol, ite_eq_left ht, ite_eq_left htl]
+    rw [show t + (l + k) = t + l + k by ring,
+      show -b * (l + k) = -b * l + -b * k by ring, Real.exp_add]
+    field_simp [(density_pos b s t).ne', (density_pos b s (t + l)).ne']
+  · simp [advanceSymbol, ht]
+
+/-- Advances compose in the physical upper chart with no additional cap. -/
+theorem halfAdvance_comp (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ) (hb : 0 ≤ b) (hs : 0 ≤ s)
+    (g h : G) (hg : 0 ≤ radialLog m g) (hh : 0 ≤ radialLog m h) :
+    (halfAdvance μ m b s hb hs g hg).comp (halfAdvance μ m b s hb hs h hh) =
+      halfAdvance μ m b s hb hs (g * h) (by rw [radialLog_mul]; positivity) := by
+  apply ContinuousLinearMap.ext
+  intro f
+  apply Lp.ext
+  apply (nativeMeasure_ac μ m b s).ae_eq
+  have houter := halfAdvance_apply μ m b s hb hs g hg (halfAdvance μ m b s hb hs h hh f)
+  have hinner := (measurePreserving_mul_left μ g).quasiMeasurePreserving.ae_eq_comp
+    (halfAdvance_apply μ m b s hb hs h hh f)
+  have hboth := halfAdvance_apply μ m b s hb hs (g * h) (by rw [radialLog_mul]; positivity) f
+  filter_upwards [houter, hinner, hboth] with x h₁ h₂ h₃
+  change (halfAdvance μ m b s hb hs g hg (halfAdvance μ m b s hb hs h hh f)) x =
+    (halfAdvance μ m b s hb hs (g * h) _ f) x
+  change (halfAdvance μ m b s hb hs h hh f) (g * x) =
+    (advanceSymbol b s (radialLog m h) (radialLog m (g * x)) : ℂ) * f (h * (g * x)) at h₂
+  rw [h₁, h₂, h₃, radialLog_mul m g x, radialLog_mul m g h,
+    ← mul_assoc, add_comm (radialLog m g) (radialLog m x), ← Complex.ofReal_mul,
+    advanceSymbol_add _ _ _ _ _ hg]
+  rw [← mul_assoc, mul_comm h g]
+
+private theorem radialLog_pow (m : G →ₜ* ℝ≥0ˣ) (g : G) (n : ℕ) :
+    radialLog m (g ^ n) = (n : ℝ) * radialLog m g := by
+  induction n with
+  | zero => simp [radialLog]
+  | succ n ih =>
+      rw [pow_succ, radialLog_mul, ih, Nat.cast_add, Nat.cast_one, add_mul, one_mul]
+
+/-- A positive integer power of the half-advance is the single advance
+at the sum of its log shifts. At power zero the identity acts before the cap. -/
+theorem halfAdvance_pow_succ (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ) (hb : 0 ≤ b) (hs : 0 ≤ s)
+    (g : G) (hg : 0 ≤ radialLog m g) (n : ℕ) :
+    (halfAdvance μ m b s hb hs g hg) ^ (n + 1) =
+      halfAdvance μ m b s hb hs (g ^ (n + 1)) (by rw [radialLog_pow]; positivity) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+      rw [pow_succ, ih]
+      change (halfAdvance μ m b s hb hs (g ^ (n + 1)) _).comp
+        (halfAdvance μ m b s hb hs g hg) = _
+      rw [halfAdvance_comp]
+      simp only [pow_succ]
+
+/-- The positive-power formula on physical representatives. -/
+theorem halfAdvance_pow_succ_apply (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ)
+    (hb : 0 ≤ b) (hs : 0 ≤ s) (g : G) (hg : 0 ≤ radialLog m g)
+    (n : ℕ) (f : NativeSpace μ m b s) :
+    (((halfAdvance μ m b s hb hs g hg) ^ (n + 1)) f : G → ℂ) =ᵐ[μ] fun x ↦
+      (advanceSymbol b s ((↑(n + 1) : ℝ) * radialLog m g) (radialLog m x) : ℂ) *
+        f (g ^ (n + 1) * x) := by
+  rw [halfAdvance_pow_succ]
+  exact (halfAdvance_apply μ m b s hb hs (g ^ (n + 1))
+    (by rw [radialLog_pow]; positivity) f).mono fun x hx ↦ by
+      rw [hx, radialLog_pow]
+
+private theorem density_le_advanceSq {b s l t : ℝ} (hb : 0 ≤ b) (hs : 0 ≤ s)
+    (hl : 0 ≤ l) (ht : 0 < t) :
+    density b s (t + l) ≤ density b s t * advanceSymbol b s l t ^ 2 := by
+  have hratio : Real.exp (2 * b * l) * density b s t ≤ density b s (t + l) := by
+    have hp : (1 + t ^ 2) ^ (s / 2) ≤ (1 + (t + l) ^ 2) ^ (s / 2) :=
+      Real.rpow_le_rpow (by positivity) (by nlinarith [mul_nonneg ht.le hl, sq_nonneg l])
+        (by positivity)
+    rw [density_of_nonneg hb ht.le, density_of_nonneg hb (add_nonneg ht.le hl), ← mul_assoc,
+      ← Real.exp_add, show 2 * b * l + 2 * b * t = 2 * b * (t + l) by ring]
+    exact mul_le_mul_of_nonneg_left hp (Real.exp_pos _).le
+  have he : Real.exp (-b * l) ^ 2 * Real.exp (2 * b * l) = 1 := by
+    rw [pow_two, ← Real.exp_add, ← Real.exp_add]
+    rw [show -b * l + -b * l + 2 * b * l = 0 by ring, Real.exp_zero]
+  have hsmall : density b s t ≤ Real.exp (-b * l) ^ 2 * density b s (t + l) := by
+    have h := mul_le_mul_of_nonneg_left hratio (sq_nonneg (Real.exp (-b * l)))
+    rwa [← mul_assoc, he, one_mul] at h
+  rw [advanceSymbol, ite_eq_left ht]
+  calc
+    density b s (t + l) ≤ Real.exp (-b * l) ^ 2 * density b s (t + l) ^ 2 /
+        density b s t := by
+      apply (le_div_iff₀ (density_pos b s t)).2
+      have h := mul_le_mul_of_nonneg_left hsmall (density_pos b s (t + l)).le
+      convert h using 1
+      ring
+    _ = _ := by field_simp [(density_pos b s t).ne']
+
+/-- The squared native norm of the density-conjugated advance dominates the
+actual physical tail at the translated log hypersurface. -/
+theorem lintegral_nativeTail_le_halfAdvance (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ)
+    (hb : 0 ≤ b) (hs : 0 ≤ s) (g : G) (hg : 0 ≤ radialLog m g)
+    (f : NativeSpace μ m b s) :
+    (∫⁻ x in {x | radialLog m g < radialLog m x},
+        ENNReal.ofReal (density b s (radialLog m x)) * ‖f x‖ₑ ^ (2 : ℕ) ∂μ) ≤
+      ∫⁻ x, ‖(halfAdvance μ m b s hb hs g hg f) x‖ₑ ^ (2 : ℕ)
+        ∂nativeMeasure μ m b s := by
+  let tail := radialLog m ⁻¹' Ioi (radialLog m g)
+  have htail : MeasurableSet tail := (radialLog_measurable m) measurableSet_Ioi
+  let w (x : G) := ENNReal.ofReal (density b s (radialLog m x))
+  have hw : Measurable w :=
+    ((density_measurable b s).comp (radialLog_measurable m)).ennreal_ofReal
+  change (∫⁻ x in tail, w x * ‖f x‖ₑ ^ (2 : ℕ) ∂μ) ≤ _
+  rw [← lintegral_indicator htail,
+    ← lintegral_mul_left_eq_self (tail.indicator (fun x ↦ w x * ‖f x‖ₑ ^ (2 : ℕ))) g,
+    nativeMeasure_eq, lintegral_withDensity_eq_lintegral_mul_non_measurable μ hw
+      (ae_of_all _ fun _ ↦ ENNReal.ofReal_lt_top)]
+  refine lintegral_mono_ae ?_
+  filter_upwards [halfAdvance_apply μ m b s hb hs g hg f] with x hx
+  change tail.indicator (fun y ↦ w y * ‖f y‖ₑ ^ (2 : ℕ)) (g * x) ≤
+    w x * ‖(halfAdvance μ m b s hb hs g hg f) x‖ₑ ^ (2 : ℕ)
+  rw [hx]
+  by_cases hpos : 0 < radialLog m x
+  · have hmem : g * x ∈ tail := by
+      change radialLog m g < radialLog m (g * x)
+      rw [radialLog_mul]
+      linarith
+    rw [Set.indicator_of_mem hmem, eNorm_mul, mul_pow, ← mul_assoc]
+    apply mul_le_mul' _ le_rfl
+    have hsym : 0 ≤ advanceSymbol b s (radialLog m g) (radialLog m x) := by
+      rw [advanceSymbol, ite_eq_left hpos]
+      unfold density intervalSobolevDensity
+      positivity
+    rw [← ofReal_norm, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg hsym,
+      ← ENNReal.ofReal_pow hsym]
+    change ENNReal.ofReal (density b s (radialLog m (g * x))) ≤
+      ENNReal.ofReal (density b s (radialLog m x)) *
+        ENNReal.ofReal (advanceSymbol b s (radialLog m g) (radialLog m x) ^ 2)
+    rw [← ENNReal.ofReal_mul (density_pos b s (radialLog m x)).le, radialLog_mul,
+      add_comm (radialLog m g) (radialLog m x)]
+    exact ENNReal.ofReal_le_ofReal (density_le_advanceSq hb hs hg hpos)
+  · have hnot : g * x ∉ tail := by
+      change ¬radialLog m g < radialLog m (g * x)
+      rw [radialLog_mul]
+      linarith
+    rw [Set.indicator_of_notMem hnot]
+    exact zero_le
+
+/-- The hard physical observation above the translated logarithmic norm. -/
+def tailCutoff (m : G →ₜ* ℝ≥0ˣ) (b s l : ℝ) :
+    NativeSpace μ m b s →L[ℂ] NativeSpace μ m b s :=
+  lpCutoffMultiplier (nativeMeasure μ m b s)
+    (fun x ↦ if l < radialLog m x then 1 else 0)
+    (Measurable.ite ((radialLog_measurable m) measurableSet_Ioi)
+      measurable_const measurable_const)
+    (fun x ↦ by split_ifs <;> norm_num)
+
+/-- The same tail comparison in the actual operator norm chart. -/
+theorem norm_tailCutoff_apply_le_halfAdvance (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ)
+    (hb : 0 ≤ b) (hs : 0 ≤ s) (g : G) (hg : 0 ≤ radialLog m g)
+    (f : NativeSpace μ m b s) :
+    ‖tailCutoff μ m b s (radialLog m g) f‖ ≤ ‖halfAdvance μ m b s hb hs g hg f‖ := by
+  let ν := nativeMeasure μ m b s
+  let t := tailCutoff μ m b s (radialLog m g) f
+  let u := halfAdvance μ m b s hb hs g hg f
+  let tail := radialLog m ⁻¹' Ioi (radialLog m g)
+  have htail : MeasurableSet tail := (radialLog_measurable m) measurableSet_Ioi
+  let w (x : G) := ENNReal.ofReal (density b s (radialLog m x))
+  have hw : Measurable w :=
+    ((density_measurable b s).comp (radialLog_measurable m)).ennreal_ofReal
+  have hrep : (t : G → ℂ) =ᵐ[μ] fun x ↦
+      ((if radialLog m g < radialLog m x then 1 else 0 : ℝ) : ℂ) * f x :=
+    (ac_nativeMeasure μ m b s).ae_eq (lpCutoffMultiplier_apply _ _ _ _ f)
+  have hchange : (∫⁻ x, ‖t x‖ₑ ^ (2 : ℕ) ∂ν) =
+      ∫⁻ x in tail, w x * ‖f x‖ₑ ^ (2 : ℕ) ∂μ := by
+    change (∫⁻ x, ‖t x‖ₑ ^ (2 : ℕ) ∂nativeMeasure μ m b s) = _
+    rw [nativeMeasure_eq, lintegral_withDensity_eq_lintegral_mul_non_measurable μ hw
+      (ae_of_all _ fun _ ↦ ENNReal.ofReal_lt_top), ← lintegral_indicator htail]
+    apply lintegral_congr_ae
+    filter_upwards [hrep] with x hx
+    change w x * ‖t x‖ₑ ^ (2 : ℕ) = tail.indicator (fun y ↦ w y * ‖f y‖ₑ ^ (2 : ℕ)) x
+    by_cases h : x ∈ tail
+    · have hp : radialLog m g < radialLog m x := h
+      simp [hx, hp, Set.indicator_of_mem h]
+    · have hp : ¬radialLog m g < radialLog m x := h
+      simp [hx, hp, Set.indicator_of_notMem h]
+  have h := lintegral_nativeTail_le_halfAdvance μ m b s hb hs g hg f
+  change (∫⁻ x in tail, w x * ‖f x‖ₑ ^ (2 : ℕ) ∂μ) ≤ ∫⁻ x, ‖u x‖ₑ ^ (2 : ℕ) ∂ν at h
+  rw [← hchange] at h
+  change ‖t‖ ≤ ‖u‖
+  rw [Lp.norm_def, Lp.norm_def]
+  apply ENNReal.toReal_mono (Lp.eLpNorm_ne_top u)
+  rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal two_ne_zero ENNReal.ofNat_ne_top
+      (Lp.aestronglyMeasurable t),
+    eLpNorm_eq_lintegral_rpow_eNorm_toReal two_ne_zero ENNReal.ofNat_ne_top
+      (Lp.aestronglyMeasurable u)]
+  norm_num only [ENNReal.toReal_ofNat, ENNReal.rpow_two]
+  exact ENNReal.rpow_le_rpow h (by norm_num)
+
+/-- On a finite ordered jet span, the actual native logarithmic observer
+has a basis-independent bound from the diagonal rates of the half-advance. -/
+theorem norm_tailCutoff_apply_le_of_ordered_jets
+    (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ) (hb : 0 ≤ b) (hs : 0 ≤ s)
+    (g : G) (hg : 0 ≤ radialLog m g)
+    {N : ℕ} (v : Fin N → NativeSpace μ m b s) (d : Fin N → ℂ)
+    {f : NativeSpace μ m b s} {r : ℝ} (hN : 0 < N) (hr : 0 < r)
+    (hf : f ∈ Submodule.span ℂ (Set.range v))
+    (htri : ∀ j, halfAdvance μ m b s hb hs g hg (v j) - d j • v j ∈
+      Submodule.span ℂ (Set.range fun i : {i : Fin N // i.val < j.val} ↦ v i.val))
+    (hd : ∀ j, ‖d j‖ ≤ r) (n : ℕ) :
+    ‖tailCutoff μ m b s ((↑(n + 1) : ℝ) * radialLog m g) f‖ ≤
+      r ^ (n + 1) *
+        (1 + (↑(n + 1) : ℝ) * (‖halfAdvance μ m b s hb hs g hg‖ + r) / r) ^ (N - 1) *
+        ‖f‖ := by
+  have hg' : 0 ≤ radialLog m (g ^ (n + 1)) := by
+    rw [radialLog_pow]
+    positivity
+  have htail := norm_tailCutoff_apply_le_halfAdvance μ m b s hb hs
+    (g ^ (n + 1)) hg' f
+  have htail' : ‖tailCutoff μ m b s ((↑(n + 1) : ℝ) * radialLog m g) f‖ ≤
+      ‖((halfAdvance μ m b s hb hs g hg) ^ (n + 1)) f‖ := by
+    rw [halfAdvance_pow_succ, ← radialLog_pow m g (n + 1)]
+    exact htail
+  exact htail'.trans
+    (norm_pow_apply_le_of_ordered_generators
+      (halfAdvance μ m b s hb hs g hg) v d hN hr hf htri hd (n + 1))
+
+/-- A polynomial-exponential jet on the positive half-line, conjugated by the native density. -/
+def upperJetProfile (b s : ℝ) (z : ℂ) (k : ℕ) (t : ℝ) : ℂ :=
+  if 0 < t then (t : ℂ) ^ k * Complex.exp (z * (t : ℂ)) / (density b s t : ℂ) else 0
+
+def upperJetDiagonal (b l : ℝ) (z : ℂ) : ℂ :=
+  Complex.exp ((z - (b : ℂ)) * (l : ℂ))
+
+def upperJetCoeff (b l : ℝ) (z : ℂ) (k i : ℕ) : ℂ :=
+  upperJetDiagonal b l z * (l : ℂ) ^ (k - i) * (k.choose i : ℂ)
+
+theorem norm_upperJetDiagonal (b l : ℝ) (z : ℂ) :
+    ‖upperJetDiagonal b l z‖ = Real.exp ((z.re - b) * l) := by
+  rw [upperJetDiagonal, Complex.norm_exp]
+  congr 1
+  simp [Complex.mul_re]
+
+/-- The cutoff is on the output coordinate, and the two density factors cancel there. -/
+private theorem advanceSymbol_mul_upperJetProfile (b s l t : ℝ) (hl : 0 ≤ l)
+    (z : ℂ) (k : ℕ) :
+    (advanceSymbol b s l t : ℂ) * upperJetProfile b s z k (t + l) =
+      ∑ i ∈ Finset.range (k + 1), upperJetCoeff b l z k i * upperJetProfile b s z i t := by
+  by_cases ht : 0 < t
+  · have htl := add_pos_of_pos_of_nonneg ht hl
+    have hW : (density b s t : ℂ) ≠ 0 :=
+      Complex.ofReal_ne_zero.mpr (density_pos b s t).ne'
+    have hW' : (density b s (t + l) : ℂ) ≠ 0 :=
+      Complex.ofReal_ne_zero.mpr (density_pos b s (t + l)).ne'
+    have hexp : (Real.exp (-b * l) : ℂ) * Complex.exp (z * ((t + l : ℝ) : ℂ)) =
+        upperJetDiagonal b l z * Complex.exp (z * (t : ℂ)) := by
+      unfold upperJetDiagonal
+      rw [Complex.ofReal_exp, ← Complex.exp_add, ← Complex.exp_add]
+      apply congrArg Complex.exp
+      push_cast
+      ring
+    simp only [advanceSymbol, upperJetProfile, ite_eq_left ht, ite_eq_left htl,
+      Complex.ofReal_div, Complex.ofReal_mul]
+    calc
+      _ = (((t + l : ℝ) : ℂ) ^ k *
+          ((Real.exp (-b * l) : ℂ) * Complex.exp (z * ((t + l : ℝ) : ℂ)))) /
+          (density b s t : ℂ) := by field_simp [hW, hW']
+      _ = _ := by
+        rw [hexp, Complex.ofReal_add, add_pow]
+        simp only [Finset.sum_mul, Finset.sum_div]
+        refine Finset.sum_congr rfl fun i _ ↦ ?_
+        unfold upperJetCoeff
+        ring
+  · simp [advanceSymbol, upperJetProfile, ht]
+
+def upperJetRepresentative (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ) (z : ℂ)
+    (χ : G → ℂ) (k : ℕ) (x : G) : ℂ :=
+  upperJetProfile b s z k (radialLog m x) * χ x
+
+private theorem jet_radialLog_mul (m : G →ₜ* ℝ≥0ˣ) (g x : G) :
+    radialLog m (g * x) = radialLog m x + radialLog m g := by
+  rw [radialLog_mul, add_comm]
+
+/-- Advancing a positive half-line jet lowers its degree within the same site.
+Only the representatives through degree \(k\) are required. -/
+theorem halfAdvance_upperJet_eq_sum (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ) (hb : 0 ≤ b)
+    (hs : 0 ≤ s) (g : G) (hg : 0 ≤ radialLog m g) (z : ℂ) (χ : G → ℂ)
+    (hχ : ∀ x, χ (g * x) = χ x) (k : ℕ) (f : ℕ → NativeSpace μ m b s)
+    (hf : ∀ i ≤ k, (f i : G → ℂ) =ᵐ[μ] upperJetRepresentative m b s z χ i) :
+    halfAdvance μ m b s hb hs g hg (f k) =
+      ∑ i ∈ Finset.range (k + 1), upperJetCoeff b (radialLog m g) z k i • f i := by
+  let c := upperJetCoeff b (radialLog m g) z k
+  have hcoef (i : ℕ) (hi : i ≤ k) :
+      (fun x ↦ (c i • f i : NativeSpace μ m b s) x) =ᵐ[μ]
+        fun x ↦ c i * upperJetRepresentative m b s z χ i x := by
+    filter_upwards [(ac_nativeMeasure μ m b s).ae_eq (Lp.coeFn_smul (c i) (f i)),
+      hf i hi] with x h₁ h₂
+    rw [h₁]
+    change c i * f i x = _
+    rw [h₂]
+  have hrows : ∀ᵐ x ∂μ, ∀ i : Fin (k + 1),
+      (c i.1 • f i.1 : NativeSpace μ m b s) x =
+        c i.1 * upperJetRepresentative m b s z χ i.1 x :=
+    ae_all_iff.mpr fun i ↦ hcoef i.1 (Nat.le_of_lt_succ i.2)
+  have hsum := (ac_nativeMeasure μ m b s).ae_eq
+    (Lp.coeFn_fun_finsetSum (Finset.range (k + 1)) (fun i ↦ c i • f i))
+  have hshift := (measurePreserving_mul_left μ g).quasiMeasurePreserving.ae_eq_comp
+    (hf k le_rfl)
+  apply Lp.ext
+  apply (nativeMeasure_ac μ m b s).ae_eq
+  change (halfAdvance μ m b s hb hs g hg (f k) : G → ℂ) =ᵐ[μ]
+    ((∑ i ∈ Finset.range (k + 1), c i • f i : NativeSpace μ m b s) : G → ℂ)
+  filter_upwards [halfAdvance_apply μ m b s hb hs g hg (f k), hshift, hsum, hrows]
+    with x hA hF hS hRows
+  change f k (g * x) = upperJetRepresentative m b s z χ k (g * x) at hF
+  have hrhs :
+      (∑ i ∈ Finset.range (k + 1), (c i • f i : NativeSpace μ m b s) x) =
+        ∑ i ∈ Finset.range (k + 1), c i * upperJetRepresentative m b s z χ i x :=
+    Finset.sum_congr rfl fun i hi ↦ hRows ⟨i, Finset.mem_range.mp hi⟩
+  rw [hA, hF, hS, hrhs]
+  unfold upperJetRepresentative c
+  rw [jet_radialLog_mul, hχ, ← mul_assoc, advanceSymbol_mul_upperJetProfile _ _ _ _ hg,
+    Finset.sum_mul]
+  refine Finset.sum_congr rfl fun i _ ↦ ?_
+  exact mul_assoc _ _ _
+
+/-- The degree-\(k\) contribution has the site multiplier as its diagonal. -/
+theorem halfAdvance_upperJet_sub_diagonal_eq_lower (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ)
+    (hb : 0 ≤ b) (hs : 0 ≤ s) (g : G) (hg : 0 ≤ radialLog m g) (z : ℂ) (χ : G → ℂ)
+    (hχ : ∀ x, χ (g * x) = χ x) (k : ℕ) (f : ℕ → NativeSpace μ m b s)
+    (hf : ∀ i ≤ k, (f i : G → ℂ) =ᵐ[μ] upperJetRepresentative m b s z χ i) :
+    halfAdvance μ m b s hb hs g hg (f k) - upperJetDiagonal b (radialLog m g) z • f k =
+      ∑ i ∈ Finset.range k, upperJetCoeff b (radialLog m g) z k i • f i := by
+  rw [halfAdvance_upperJet_eq_sum μ m b s hb hs g hg z χ hχ k f hf, Finset.sum_range_succ]
+  simp [upperJetCoeff]
+
+/-- The binomial formula supplies the previous-generator hypothesis for a single site. -/
+theorem halfAdvance_upperJet_sub_diagonal_mem_span (m : G →ₜ* ℝ≥0ˣ) (b s : ℝ)
+    (hb : 0 ≤ b) (hs : 0 ≤ s) (g : G) (hg : 0 ≤ radialLog m g) (z : ℂ) (χ : G → ℂ)
+    (hχ : ∀ x, χ (g * x) = χ x) (k : ℕ) (f : ℕ → NativeSpace μ m b s)
+    (hf : ∀ i ≤ k, (f i : G → ℂ) =ᵐ[μ] upperJetRepresentative m b s z χ i) :
+    halfAdvance μ m b s hb hs g hg (f k) - upperJetDiagonal b (radialLog m g) z • f k ∈
+      Submodule.span ℂ (Set.range fun i : Fin k ↦ f i.1) := by
+  rw [halfAdvance_upperJet_sub_diagonal_eq_lower μ m b s hb hs g hg z χ hχ k f hf]
+  refine Submodule.sum_mem _ fun i hi ↦ Submodule.smul_mem _ _ ?_
+  exact Submodule.subset_span ⟨⟨i, Finset.mem_range.mp hi⟩, rfl⟩
+
+end NativeObserverAdvance
 
 /-- The real quadratic-form bound of an accretive resolvent also holds for
 its adjoint. The shift by twice the coefficient is a contraction, and
