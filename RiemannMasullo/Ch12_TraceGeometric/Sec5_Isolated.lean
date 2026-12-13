@@ -16008,6 +16008,73 @@ theorem hasSum_integral_divisorialIndentationShells {X : Type*} [MeasurableSpace
   have hs := summable_of_sum_le (fun i ↦ integral_nonneg fun t ↦ norm_nonneg (shell i t)) hfinite
   exact ⟨hs.tsum_le_of_sum_le hfinite, hasSum_integral_of_summable_integral_norm hterm hs⟩
 
+/-- Paper: (11.3.1.4), p. 494, and the global diagonal on p. 520.
+A bounded physical observer escaping pointwise sends the absolute shell integrals to zero
+even when the saturated base and the normalized indentation vary.
+The original integrable quotient slice bounds the observed shell sum at every stage. -/
+theorem tendsto_tsum_integral_norm_observed_divisorialIndentationShells
+    {X : Type*} [MeasurableSpace X] (μ : Measure X) (S : ℕ → Finset V)
+    (hSat : ∀ n, ∀ v ∈ S n, ∀ w : V, w.under (𝓞 ℚ) = v.under (𝓞 ℚ) → w ∈ S n)
+    (b : ℕ → I𝔽 → ℝ) (hb : ∀ n, IsIndentation H𝔽 Measure.count (b n))
+    (K : C𝔽 × C𝔽 → ℂ) (x y : X → I𝔽)
+    (hK : Integrable (fun t ↦ K (π𝔽 (x t), π𝔽 (y t))) μ)
+    (hMeas : ∀ (n : ℕ) (i : H𝔽 × ℕ), AEStronglyMeasurable
+      (fun t ↦ divisorialKernelDifference (S n) i.2
+        (diagonalIndentationLift H𝔽 Measure.count (b n) K) (x t, (i.1 : I𝔽) * y t)) μ)
+    (M : ℕ → X → ℂ) (hM : ∀ n, AEStronglyMeasurable (M n) μ)
+    (hbound : ∀ n t, ‖M n t‖ ≤ 1) (hlim : ∀ t, Tendsto (fun n ↦ M n t) atTop (𝓝 0)) :
+    let shell (n : ℕ) (i : H𝔽 × ℕ) (t : X) : ℂ := divisorialKernelDifference (S n) i.2
+      (diagonalIndentationLift H𝔽 Measure.count (b n) K) (x t, (i.1 : I𝔽) * y t)
+    (∀ n, Summable (fun i ↦ ∫ t, ‖M n t * shell n i t‖ ∂μ) ∧
+      (∑' i, ∫ t, ‖M n t * shell n i t‖ ∂μ) ≤
+        ∫ t, ‖M n t‖ * ‖K (π𝔽 (x t), π𝔽 (y t))‖ ∂μ) ∧
+      Tendsto (fun n ↦ ∑' i, ∫ t, ‖M n t * shell n i t‖ ∂μ) atTop (𝓝 0) := by
+  classical
+  intro shell
+  let D (t : X) : ℂ := K (π𝔽 (x t), π𝔽 (y t))
+  let W (n : ℕ) (t : X) : ℝ := ‖M n t‖ * ‖D t‖
+  have hW_nonneg (n : ℕ) (t : X) : 0 ≤ W n t := mul_nonneg (norm_nonneg _) (norm_nonneg _)
+  have hW_bound (n : ℕ) (t : X) : ‖W n t‖ ≤ ‖D t‖ := by
+    rw [Real.norm_of_nonneg (hW_nonneg n t)]
+    exact mul_le_of_le_one_left (norm_nonneg _) (hbound n t)
+  have hW (n : ℕ) : Integrable (W n) μ := hK.norm.mono'
+    ((hM n).norm.mul hK.aestronglyMeasurable.norm) (ae_of_all _ (hW_bound n))
+  have hp (n : ℕ) (t : X) : Summable (fun i ↦ ‖shell n i t‖) ∧
+      (∑' i, ‖shell n i t‖) ≤ ‖D t‖ :=
+    summable_norm_divisorialIndentationShells (S n) (hSat n) (hb n) K (x t) (y t)
+  have hterm (n : ℕ) (i : H𝔽 × ℕ) : Integrable (fun t ↦ M n t * shell n i t) μ := by
+    apply (hW n).mono' ((hM n).mul (hMeas n i))
+    apply ae_of_all
+    intro t
+    change ‖M n t * shell n i t‖ ≤ W n t
+    rw [norm_mul]
+    exact mul_le_mul_of_nonneg_left
+      (((hp n t).1.le_tsum i fun j _ ↦ norm_nonneg (shell n j t)).trans (hp n t).2)
+      (norm_nonneg _)
+  have hfinite (n : ℕ) (s : Finset (H𝔽 × ℕ)) :
+      (∑ i ∈ s, ∫ t, ‖M n t * shell n i t‖ ∂μ) ≤ ∫ t, W n t ∂μ := by
+    rw [← integral_finsetSum s fun i _ ↦ (hterm n i).norm]
+    apply integral_mono (integrable_finsetSum s fun i _ ↦ (hterm n i).norm) (hW n)
+    intro t
+    simp only [norm_mul, ← Finset.mul_sum]
+    exact mul_le_mul_of_nonneg_left
+      (((hp n t).1.sum_le_tsum s fun i _ ↦ norm_nonneg (shell n i t)).trans (hp n t).2)
+      (norm_nonneg _)
+  have hs (n : ℕ) : Summable (fun i ↦ ∫ t, ‖M n t * shell n i t‖ ∂μ) :=
+    summable_of_sum_le (fun i ↦ integral_nonneg fun t ↦ norm_nonneg _) (hfinite n)
+  have hsum (n : ℕ) : (∑' i, ∫ t, ‖M n t * shell n i t‖ ∂μ) ≤ ∫ t, W n t ∂μ :=
+    (hs n).tsum_le_of_sum_le (hfinite n)
+  refine ⟨fun n ↦ ⟨hs n, hsum n⟩, ?_⟩
+  have hIntegral : Tendsto (fun n ↦ ∫ t, W n t ∂μ) atTop (𝓝 0) := by
+    have h := tendsto_integral_of_dominated_convergence (fun t ↦ ‖D t‖)
+      (fun n ↦ (hW n).aestronglyMeasurable) hK.norm
+      (fun n ↦ ae_of_all μ (hW_bound n))
+      (ae_of_all μ fun t ↦ ((hlim t).norm.mul_const ‖D t‖ :
+        Tendsto (fun n ↦ W n t) atTop (𝓝 (‖(0 : ℂ)‖ * ‖D t‖))))
+    simpa only [norm_zero, zero_mul, integral_zero] using h
+  exact squeeze_zero (fun n ↦ tsum_nonneg fun i ↦ integral_nonneg fun t ↦ norm_nonneg _)
+    hsum hIntegral
+
 local instance instIdeleClassMeasurableSpacePrescribedIndentation : MeasurableSpace C𝔽 :=
   borel _
 
