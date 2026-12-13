@@ -16576,6 +16576,128 @@ namespace UpperGaussianAbel
 open Complex ENNReal Filter
 open scoped ENNReal Topology
 
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. Reconstruction:
+For a real nonnegative centered exponential trace, the coefficient at
+zero bounds twice the norm of a coefficient whose higher harmonics
+are absent. The positive measures are obtained by normalizing the Abel
+weight and mapping the half-line into the target phase. -/
+theorem two_mul_norm_edge_coefficient_le_of_nonneg {ι : Type*} [Countable ι]
+    (w a : ι → ℂ) (ha : Summable (fun i ↦ ‖a i‖))
+    (hw : ∀ i, (w i).re ≤ 0)
+    (hreal : ∀ t : ℝ, 0 < t → (series w a t).im = 0)
+    (hpos : ∀ t : ℝ, 0 < t → 0 ≤ (series w a t).re)
+    (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (he0 : Tendsto e atTop (𝓝 0))
+    (ω : ℝ)
+    (hoff : ∀ k : ℤ, k ≠ 0 → k ≠ 1 → k ≠ -1 →
+      ∀ i, w i ≠ (k : ℂ) * (ω : ℂ) * Complex.I) :
+    2 * ‖∑' i, if w i = (ω : ℂ) * Complex.I then a i else 0‖ ≤
+      ((∑' i, if w i = 0 then a i else 0) : ℂ).re := by
+  classical
+  let freq (k : ℤ) := (k : ℂ) * (ω : ℂ) * Complex.I
+  let edge (k : ℤ) : ℂ := ∑' i, if w i = freq k then a i else 0
+  let θ := Complex.arg (edge 1)
+  let rotate (k : ℤ) := Complex.exp (-(k : ℂ) * (θ : ℂ) * Complex.I)
+  let d (n : ℕ) (t : ℝ) := e n * (series w a t).re * Real.exp (-(e n) * t)
+  let ν (n : ℕ) := (volume.restrict (Ioi (0 : ℝ))).withDensity
+    (fun t ↦ ENNReal.ofReal (d n t))
+  let μ (n : ℕ) := (ν n).map (fun t : ℝ ↦ ω * t + θ)
+  have hd (n : ℕ) : Measurable (d n) :=
+    (measurable_const.mul (Complex.continuous_re.measurable.comp (series_measurable w a))).mul
+      (by fun_prop)
+  have hdpos (n : ℕ) (t : ℝ) (ht : t ∈ Ioi (0 : ℝ)) : 0 ≤ d n t :=
+    mul_nonneg (mul_nonneg (he n).le (hpos t ht)) (Real.exp_nonneg _)
+  have hdint (n : ℕ) : IntegrableOn (d n) (Ioi (0 : ℝ)) := by
+    have h := ((integrable_transform w a ha hw (z := (e n : ℂ))
+      (by simpa using he n)).re).const_mul (e n)
+    have hd_eq : d n = (fun t : ℝ ↦
+        e n * (series w a t * Complex.exp (-(e n : ℂ) * (t : ℂ))).re) := by
+      funext t
+      have ht' : -(e n : ℂ) * (t : ℂ) = ((-(e n) * t : ℝ) : ℂ) := by push_cast; rfl
+      have hexp : Complex.exp (-(e n : ℂ) * (t : ℂ)) =
+          (Real.exp (-(e n) * t) : ℂ) := by rw [ht', Complex.ofReal_exp]
+      change d n t = e n * (series w a t * Complex.exp (-(e n : ℂ) * (t : ℂ))).re
+      rw [hexp]
+      simp only [d, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero,
+        mul_assoc]
+    rw [hd_eq]
+    exact h
+  have (n : ℕ) : IsFiniteMeasure (ν n) :=
+    isFiniteMeasure_withDensity_ofReal (hdint n).hasFiniteIntegral
+  have (n : ℕ) : IsFiniteMeasure (μ n) :=
+    (ν n).isFiniteMeasure_map (fun t : ℝ ↦ ω * t + θ)
+  have hfreq (k : ℤ) : (freq k).re = 0 := by simp [freq, Complex.mul_re, Complex.mul_im]
+  have hz (n : ℕ) (k : ℤ) : 0 < ((e n : ℂ) + freq k).re := by simpa [hfreq] using he n
+  have hmoment (n : ℕ) (k : ℤ) :
+      (∫ t : ℝ, Real.cos ((k : ℝ) * 1 * t) ∂ μ n) =
+        (rotate k * ((e n : ℂ) * transform w a ((e n : ℂ) + freq k))).re := by
+    change (∫ t : ℝ, Real.cos ((k : ℝ) * 1 * t) ∂
+      (ν n).map (fun t : ℝ ↦ ω * t + θ)) = _
+    rw [integral_map_of_stronglyMeasurable (by fun_prop) (by fun_prop)]
+    change (∫ t : ℝ, Real.cos ((k : ℝ) * 1 * (ω * t + θ)) ∂
+      (volume.restrict (Ioi (0 : ℝ))).withDensity (fun t ↦ ENNReal.ofReal (d n t))) = _
+    rw [integral_withDensity_eq_integral_toReal_smul
+      (μ := volume.restrict (Ioi (0 : ℝ))) (f := fun t : ℝ ↦ ENNReal.ofReal (d n t))
+      (ENNReal.measurable_ofReal.comp (hd n))
+      (ae_of_all _ fun _ ↦ ENNReal.ofReal_lt_top)]
+    let G (t : ℝ) : ℂ := series w a t * Complex.exp (-((e n : ℂ) + freq k) * (t : ℂ))
+    have hG : IntegrableOn G (Ioi (0 : ℝ)) := integrable_transform w a ha hw (hz n k)
+    calc
+      _ = ∫ t in Ioi (0 : ℝ), (rotate k * ((e n : ℂ) * G t)).re := by
+        apply integral_congr_ae
+        refine ae_restrict_of_forall_mem measurableSet_Ioi (fun t ht ↦ ?_)
+        change (ENNReal.ofReal (d n t)).toReal * Real.cos ((k : ℝ) * 1 * (ω * t + θ)) =
+          (rotate k * ((e n : ℂ) * G t)).re
+        rw [ENNReal.toReal_ofReal (hdpos n t ht)]
+        let z : ℂ := -(k : ℂ) * (θ : ℂ) * Complex.I - ((e n : ℂ) + freq k) * (t : ℂ)
+        have hprod : rotate k * ((e n : ℂ) * G t) =
+            ((e n : ℂ) * series w a t) * Complex.exp z := by
+          have hez : Complex.exp z = rotate k *
+              Complex.exp (-((e n : ℂ) + freq k) * (t : ℂ)) := by
+            simp only [z, rotate, sub_eq_add_neg, Complex.exp_add, neg_mul]
+          rw [hez]
+          dsimp [G]
+          ring
+        have hre : z.re = -(e n) * t := by
+          simp [z, freq, Complex.mul_re, Complex.mul_im]
+        have him : z.im = -((k : ℝ) * (ω * t + θ)) := by
+          simp [z, freq, Complex.mul_re, Complex.mul_im]
+          ring
+        rw [hprod]
+        simp only [Complex.mul_re, Complex.mul_im, Complex.ofReal_re, Complex.ofReal_im,
+          hreal t ht, zero_mul, sub_zero, add_zero, Complex.exp_re, hre, him,
+          Real.cos_neg, mul_one, d, mul_assoc]
+      _ = (∫ t in Ioi (0 : ℝ), rotate k * ((e n : ℂ) * G t)).re :=
+        integral_re ((hG.const_mul (e n : ℂ)).const_mul (rotate k))
+      _ = _ := by
+        rw [integral_const_mul, integral_const_mul]
+        rfl
+  let mom (k : ℤ) := (rotate k * edge k).re
+  have hlim (k : ℤ) :
+      Tendsto (fun n ↦ ∫ t : ℝ, Real.cos ((k : ℝ) * 1 * t) ∂ μ n)
+        atTop (𝓝 (mom k)) := by
+    simp_rw [hmoment]
+    exact Complex.continuous_re.continuousAt.tendsto.comp
+      ((edge_transform_limit w a ha hw e he he0 (freq k) (hfreq k)).const_mul (rotate k))
+  have hoff' (k : ℤ) (h₀ : k ≠ 0) (h₁ : k ≠ 1) (hm₁ : k ≠ -1) : mom k = 0 := by
+    simp [mom, edge, freq, hoff k h₀ h₁ hm₁]
+  have hmass : mom 0 = ((∑' i, if w i = 0 then a i else 0) : ℂ).re := by
+    simp [mom, edge, freq, rotate]
+  have hθ : Complex.exp ((θ : ℂ) * Complex.I) * (‖edge 1‖ : ℂ) = edge 1 := by
+    rw [mul_comm]
+    exact Complex.norm_mul_exp_arg_mul_I (edge 1)
+  have hone : mom 1 = ‖edge 1‖ := by
+    change (rotate 1 * edge 1).re = _
+    calc
+      _ = (rotate 1 * (Complex.exp ((θ : ℂ) * Complex.I) * (‖edge 1‖ : ℂ))).re :=
+        congrArg (fun z : ℂ ↦ (rotate 1 * z).re) hθ.symm
+      _ = _ := by
+        rw [← mul_assoc, show rotate 1 = Complex.exp (-(θ : ℂ) * Complex.I) by simp [rotate],
+          ← Complex.exp_add, neg_mul, neg_add_cancel, Complex.exp_zero, one_mul, Complex.ofReal_re]
+  have hbound := RiemannMasullo.Isolated.two_mul_cosine_moment_le_of_tendsto_no_harmonics
+    μ 1 mom hlim hoff'
+  rw [hone, hmass] at hbound
+  simpa [edge, freq] using hbound
+
 private def laplace (f : ℝ → ℝ) (z : ℂ) : ℂ :=
   ∫ t in Ioi (0 : ℝ), Complex.exp (-z * t) * (f t : ℂ)
 
