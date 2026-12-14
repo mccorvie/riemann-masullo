@@ -384,15 +384,15 @@ private theorem completedHeckeL_height_local {f : ℂ → ℂ} (k B : ℝ)
 
 /-- A normalized disc bound at large heights gives polynomial estimates at a
 monotone sequence within half a unit of each integer. -/
-private theorem completedHeckeL_heights_of_discs {f : ℂ → ℂ} (C : ℝ) (hC : 0 < C)
+private theorem completedHeckeL_heights_of_discs_sq {f : ℂ → ℂ} (C : ℝ) (hC : 0 < C)
     (h : ∀ᶠ k : ℝ in comap abs atTop,
       AnalyticOnNhd ℂ f (closedBall ⟨2, k⟩ 6) ∧ f ⟨2, k⟩ ≠ 0 ∧
         ∀ u ∈ closedBall (⟨2, k⟩ : ℂ) 6, ‖f u / f ⟨2, k⟩‖ ≤ Real.exp (C * (1 + |k|))) :
-    ∃ T : ℤ → ℝ, Monotone T ∧ ∃ A β : ℝ, 0 < A ∧ 0 < β ∧
+    ∃ T : ℤ → ℝ, Monotone T ∧ ∃ A : ℝ, 0 < A ∧
       ∀ᶠ k : ℤ in comap abs atTop, |T k - k| ≤ 1 ∧
         ∀ σ ∈ Icc (-1 : ℝ) 2,
           AnalyticAt ℂ (logDeriv f) ((σ : ℂ) + (T k : ℂ) * Complex.I) ∧
-            ‖logDeriv f ((σ : ℂ) + (T k : ℂ) * Complex.I)‖ ≤ A * |T k| ^ β := by
+            ‖logDeriv f ((σ : ℂ) + (T k : ℂ) * Complex.I)‖ ≤ A * |T k| ^ 2 := by
   classical
   let D := landauConstant 4 5 (11 / 2) 6
   let d := Real.log (6 / 5)
@@ -450,7 +450,7 @@ private theorem completedHeckeL_heights_of_discs {f : ℂ → ℂ} (C : ℝ) (hC
     · rfl
     have hcast : (i : ℝ) + 1 ≤ (j : ℝ) := by exact_mod_cast (show i + 1 ≤ j by omega)
     linarith [(hNear i).2, (hNear j).1]
-  refine ⟨T, hMono, A, 2, hA, by norm_num, ?_⟩
+  refine ⟨T, hMono, A, hA, ?_⟩
   filter_upwards [hGood] with k hk
   have hTk : Good k (T k) := by
     dsimp only [T]
@@ -459,8 +459,44 @@ private theorem completedHeckeL_heights_of_discs {f : ℂ → ℂ} (C : ℝ) (hC
   refine ⟨abs_le.mpr ⟨by linarith [hTk.1.1], by linarith [hTk.1.2]⟩, fun σ hσ ↦ ?_⟩
   have he : (σ : ℂ) + (T k : ℂ) * Complex.I = ⟨σ, T k⟩ := by
     apply Complex.ext <;> simp
-  rw [he, Real.rpow_two]
+  rw [he]
   exact hTk.2 σ hσ
+
+/-- A normalized disc bound at large heights gives polynomial estimates at a
+monotone sequence within half a unit of each integer. -/
+private theorem completedHeckeL_heights_of_discs {f : ℂ → ℂ} (C : ℝ) (hC : 0 < C)
+    (h : ∀ᶠ k : ℝ in comap abs atTop,
+      AnalyticOnNhd ℂ f (closedBall ⟨2, k⟩ 6) ∧ f ⟨2, k⟩ ≠ 0 ∧
+        ∀ u ∈ closedBall (⟨2, k⟩ : ℂ) 6, ‖f u / f ⟨2, k⟩‖ ≤ Real.exp (C * (1 + |k|))) :
+    ∃ T : ℤ → ℝ, Monotone T ∧ ∃ A β : ℝ, 0 < A ∧ 0 < β ∧
+      ∀ᶠ k : ℤ in comap abs atTop, |T k - k| ≤ 1 ∧
+        ∀ σ ∈ Icc (-1 : ℝ) 2,
+          AnalyticAt ℂ (logDeriv f) ((σ : ℂ) + (T k : ℂ) * Complex.I) ∧
+            ‖logDeriv f ((σ : ℂ) + (T k : ℂ) * Complex.I)‖ ≤ A * |T k| ^ β := by
+  obtain ⟨T, hT, A, hA, hGood⟩ := completedHeckeL_heights_of_discs_sq C hC h
+  exact ⟨T, hT, A, 2, hA, by norm_num, by simpa only [Real.rpow_two] using hGood⟩
+
+/-- A normalized disc bound yields selected heights with zero meromorphic
+order and a quadratic logarithmic-derivative bound across the strip. -/
+theorem exists_regular_horizontal_logDeriv_of_normalized_discs {f : ℂ → ℂ}
+    (hfinite : ∀ z, meromorphicOrderAt f z ≠ ⊤) {C : ℝ} (hC : 0 < C)
+    (hDisc : ∀ᶠ k : ℝ in comap abs atTop,
+      AnalyticOnNhd ℂ f (closedBall ⟨2, k⟩ 6) ∧ f ⟨2, k⟩ ≠ 0 ∧
+        ∀ u ∈ closedBall (⟨2, k⟩ : ℂ) 6, ‖f u / f ⟨2, k⟩‖ ≤ Real.exp (C * (1 + |k|))) :
+    ∃ T : ℤ → ℝ, Monotone T ∧ ∃ A : ℝ, 0 < A ∧
+      ∀ᶠ k : ℤ in comap abs atTop, |T k - k| ≤ 1 ∧
+        ∀ σ ∈ Icc (-1 : ℝ) 2,
+          meromorphicOrderAt f ((σ : ℂ) + (T k : ℂ) * Complex.I) = 0 ∧
+            ‖logDeriv f ((σ : ℂ) + (T k : ℂ) * Complex.I)‖ ≤ A * |T k| ^ 2 := by
+  obtain ⟨T, hT, A, hA, hGood⟩ := completedHeckeL_heights_of_discs_sq C hC hDisc
+  refine ⟨T, hT, A, hA, hGood.mono fun k hk ↦ ⟨hk.1, fun σ hσ ↦ ?_⟩⟩
+  obtain ⟨hAnalytic, hBound⟩ := hk.2 σ hσ
+  refine ⟨?_, hBound⟩
+  by_contra hne
+  have hOrder := meromorphicOrderAt_logDeriv_eq_neg_one hne (hfinite _)
+  have hnonneg := hAnalytic.meromorphicOrderAt_nonneg
+  rw [hOrder] at hnonneg
+  exact (by decide : ¬ (0 : WithTop ℤ) ≤ -1) hnonneg
 
 /-- The two possible poles are below a fixed absolute height. -/
 private theorem completedHeckeL_height_analytic (χ : U[F]) (L : ℂ → ℂ)
@@ -9284,6 +9320,13 @@ private theorem explicitZeroCount_line_two (χ : U[F]) (L : ℂ → ℂ)
     norm_num
   rw [hSeries ⟨_, h2⟩]
   exact completedHeckeL_logDeriv_finite_lower χ 2 (by norm_num) ⟨2, t⟩ rfl
+
+/-- The finite Hecke continuation is bounded away from zero on the line
+`Re s = 2` by its absolutely convergent Euler product. -/
+theorem finiteHeckeL_continuation_bounded_below_line_two (χ : U[F]) (L : ℂ → ℂ)
+    (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s) :
+    ∃ c > (0 : ℝ), ∀ t : ℝ, c ≤ ‖L ⟨2, t⟩‖ :=
+  explicitZeroCount_line_two χ L hSeries
 
 end ExplicitFormulaZeroCount
 
