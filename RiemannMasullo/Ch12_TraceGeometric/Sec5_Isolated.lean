@@ -10453,6 +10453,75 @@ theorem tendsto_starProjection_of_moving_range
   simp only [← map_add, add_sub_cancel, add_zero] at ht
   exact ht
 
+open scoped InnerProductSpace in
+/-- Paper: (11.2.1.8)–(11.2.1.10), pp. 488–489, and §12.3, p. 514.
+Convergence of a factorization on a dense range gives strong convergence of the
+contractive factors. Convergence of their final products then gives strong
+convergence of the adjoints. -/
+theorem tendsto_polarFactors_and_adjoint_of_denseRange
+    {H ι : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    {l : Filter ι} (V B : ι → H →L[ℂ] H) (V₀ B₀ : H →L[ℂ] H)
+    (hV : ∀ i, ‖V i‖ ≤ 1) (hV₀ : ‖V₀‖ ≤ 1) (hDense : DenseRange B₀)
+    (hB : ∀ x, Tendsto (fun i ↦ B i x) l (𝓝 (B₀ x)))
+    (hVB : ∀ x, Tendsto (fun i ↦ V i (B i x)) l (𝓝 (V₀ (B₀ x))))
+    (hFinal : ∀ x, Tendsto (fun i ↦ V i ((V i).adjoint x)) l (𝓝 (V₀ (V₀.adjoint x)))) :
+    (∀ x, Tendsto (fun i ↦ V i x) l (𝓝 (V₀ x))) ∧
+      ∀ x, Tendsto (fun i ↦ (V i).adjoint x) l (𝓝 (V₀.adjoint x)) := by
+  have hcontract (S : H →L[ℂ] H) (hS : ‖S‖ ≤ 1) (x : H) :
+      ‖S x‖ ≤ ‖x‖ := by
+    calc
+      _ ≤ ‖S‖ * ‖x‖ := S.le_opNorm x
+      _ ≤ 1 * ‖x‖ := mul_le_mul_of_nonneg_right hS (norm_nonneg x)
+      _ = _ := one_mul _
+  have hrange (x : H) : Tendsto (fun i ↦ V i (B₀ x)) l (𝓝 (V₀ (B₀ x))) := by
+    have hsmall : Tendsto (fun i ↦ V i (B₀ x - B i x)) l (𝓝 0) := by
+      apply tendsto_zero_iff_norm_tendsto_zero.mpr
+      exact squeeze_zero' (Eventually.of_forall fun _ ↦ norm_nonneg _)
+        (Eventually.of_forall fun i ↦ hcontract (V i) (hV i) _)
+        (by simpa only [sub_self, norm_zero] using
+          ((tendsto_const_nhds (x := B₀ x)).sub (hB x)).norm)
+    have ht := (hVB x).add hsmall
+    rw [add_zero] at ht
+    refine ht.congr fun i ↦ ?_
+    rw [← map_add]
+    congr 1
+    abel
+  have hstrong (x : H) : Tendsto (fun i ↦ V i x) l (𝓝 (V₀ x)) := by
+    refine Metric.tendsto_nhds.mpr fun ε hε ↦ ?_
+    obtain ⟨_, ⟨y, rfl⟩, hxy⟩ := Metric.mem_closure_iff.mp (hDense x) (ε / 3) (by linarith)
+    filter_upwards [Metric.tendsto_nhds.mp (hrange y) (ε / 3) (by linarith)] with i hi
+    have h₁ : dist (V i x) (V i (B₀ y)) ≤ dist x (B₀ y) := by
+      simpa only [dist_eq_norm, map_sub] using hcontract (V i) (hV i) (x - B₀ y)
+    have h₂ : dist (V₀ (B₀ y)) (V₀ x) ≤ dist (B₀ y) x := by
+      simpa only [dist_eq_norm, map_sub] using hcontract V₀ hV₀ (B₀ y - x)
+    change dist (V i (B₀ y)) (V₀ (B₀ y)) < ε / 3 at hi
+    linarith [dist_triangle (V i x) (V i (B₀ y)) (V₀ x),
+      dist_triangle (V i (B₀ y)) (V₀ (B₀ y)) (V₀ x), dist_comm (B₀ y) x]
+  refine ⟨hstrong, fun x ↦ ?_⟩
+  have henergy (S : H →L[ℂ] H) : (⟪x, S (S.adjoint x)⟫_ℂ).re = ‖S.adjoint x‖ ^ 2 := by
+    rw [← S.adjoint_inner_left]
+    exact inner_self_eq_norm_sq (𝕜 := ℂ) _
+  have hinner : Continuous (fun y : H ↦ (⟪x, y⟫_ℂ).re) :=
+    Complex.continuous_re.comp (continuous_const.inner continuous_id)
+  have hcross := (hinner.tendsto _).comp (hstrong (V₀.adjoint x))
+  have hgram := (hinner.tendsto _).comp (hFinal x)
+  have ht := (hgram.sub (hcross.const_mul (2 : ℝ))).add
+    (tendsto_const_nhds (x := ‖V₀.adjoint x‖ ^ 2))
+  have hz : (⟪x, V₀ (V₀.adjoint x)⟫_ℂ).re - 2 * (⟪x, V₀ (V₀.adjoint x)⟫_ℂ).re +
+      ‖V₀.adjoint x‖ ^ 2 = 0 := by rw [henergy]; ring
+  have hsq : Tendsto (fun i ↦ ‖(V i).adjoint x - V₀.adjoint x‖ ^ 2) l (𝓝 0) := by
+    change Tendsto (fun i ↦ (⟪x, V i ((V i).adjoint x)⟫_ℂ).re -
+      2 * (⟪x, V i (V₀.adjoint x)⟫_ℂ).re + ‖V₀.adjoint x‖ ^ 2) l (𝓝 _) at ht
+    rw [hz] at ht
+    refine ht.congr fun i ↦ ?_
+    rw [norm_sub_sq (𝕜 := ℂ), henergy, (V i).adjoint_inner_left]
+    rfl
+  have hnorm := (Real.continuous_sqrt.tendsto 0).comp hsq
+  change Tendsto (fun i ↦ Real.sqrt (‖(V i).adjoint x - V₀.adjoint x‖ ^ 2))
+    l (𝓝 (Real.sqrt 0)) at hnorm
+  apply tendsto_iff_norm_sub_tendsto_zero.mpr
+  simpa only [Real.sqrt_zero, Real.sqrt_sq_eq_abs, abs_of_nonneg (norm_nonneg _)] using hnorm
+
 open scoped TensorProduct in
 /-- Left multiplication by a uniformly bounded strongly null family converges
 to zero in trace norm on a nuclear endomorphism. -/
