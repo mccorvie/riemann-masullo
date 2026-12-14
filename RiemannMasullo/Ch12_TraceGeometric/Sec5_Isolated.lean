@@ -45135,6 +45135,79 @@ theorem receivingCapDefect_eq_relativeCommutator
   simp only [comp_sub, sub_comp, add_comp, comp_assoc, hout, comp_zero, sub_zero, hcancel]
   abel
 
+private theorem integral_Ioi_quadraticMellin_dilate
+    (f : ℝ → ℂ) (w : ℂ) {Z : ℝ} (hZ : 0 < Z) :
+    (∫ x in Ioi (0 : ℝ), (Z : ℂ) ^ w * f (Z * x) * (x : ℂ) ^ (w - 3)) =
+      (Z : ℂ) ^ (2 : ℕ) * ∫ x in Ioi (0 : ℝ), f x * (x : ℂ) ^ (w - 3) := by
+  let g (x : ℝ) := f x * (x : ℂ) ^ (w - 3)
+  have hz : (Z : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hZ.ne'
+  calc
+    _ = ∫ x in Ioi (0 : ℝ), (Z : ℂ) ^ (3 : ℕ) * g (Z * x) := by
+      apply setIntegral_congr_fun measurableSet_Ioi
+      intro x hx
+      have hx' : 0 < x := hx
+      dsimp only [g]
+      rw [Complex.ofReal_mul, Complex.mul_cpow_ofReal_nonneg hZ.le hx'.le]
+      have hpow : (Z : ℂ) ^ w = (Z : ℂ) ^ (3 : ℕ) * (Z : ℂ) ^ (w - 3) := by
+        rw [← Complex.cpow_natCast, ← Complex.cpow_add _ _ hz]
+        push_cast
+        congr 1
+        ring
+      rw [hpow]
+      ring
+    _ = _ := by
+      rw [integral_const_mul, integral_comp_mul_left_Ioi g 0 hZ, mul_zero,
+        Complex.real_smul, Complex.ofReal_inv]
+      dsimp only [g]
+      field_simp [hz]
+
+/-- Reconstruction for (12.5.1.4), p. 520. Separate the quadratic Mellin
+moment of the two capped homogeneous row into its squared Fourier
+aperture term, its spatial cap term, and the moment of the tail error.
+Subtract the value at zero before taking the Fourier term's integral. -/
+theorem integral_Ioi_cappedQuadraticMellin_eq
+    (h ψ : ℝ → ℂ) (w : ℂ) {Z : ℝ} (hZ : 0 < Z) :
+    let weight (x : ℝ) := (x : ℂ) ^ (w - 3)
+    let row (x : ℝ) := (Z : ℂ) ^ w * h (Z * x)
+    let scaled (x : ℝ) := (row x - (Z : ℂ) ^ w * h 0) * weight x
+    let edge (x : ℝ) := (ψ x - 1) * (x : ℂ) ^ (-3 : ℂ)
+    let remainder (x : ℝ) := (ψ x - 1) * (row x - (x : ℂ) ^ (-w)) * weight x
+    IntegrableOn scaled (Ioi 0) → IntegrableOn edge (Ioi 0) →
+      IntegrableOn remainder (Ioi 0) →
+      (∫ x in Ioi (0 : ℝ), (ψ x * row x - (Z : ℂ) ^ w * h 0) * weight x) =
+        (Z : ℂ) ^ (2 : ℕ) * (∫ x in Ioi (0 : ℝ), (h x - h 0) * weight x) +
+          (∫ x in Ioi (0 : ℝ), edge x) + (∫ x in Ioi (0 : ℝ), remainder x) := by
+  intro weight row scaled edge remainder hscaled hedge hrem
+  have hpoint (x : ℝ) (hx : x ∈ Ioi (0 : ℝ)) :
+      (ψ x * row x - (Z : ℂ) ^ w * h 0) * weight x =
+        scaled x + edge x + remainder x := by
+    have hx' : 0 < x := hx
+    have hx0 : (x : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hx'.ne'
+    have hpow : (x : ℂ) ^ (-3 : ℂ) = (x : ℂ) ^ (-w) * (x : ℂ) ^ (w - 3) := by
+      rw [← Complex.cpow_add _ _ hx0]
+      congr 1
+      ring
+    dsimp only [scaled, edge, remainder, weight]
+    rw [hpow]
+    ring
+  calc
+    _ = ∫ x in Ioi (0 : ℝ), scaled x + edge x + remainder x :=
+      setIntegral_congr_fun measurableSet_Ioi hpoint
+    _ = (∫ x in Ioi (0 : ℝ), scaled x) + (∫ x in Ioi (0 : ℝ), edge x) +
+        (∫ x in Ioi (0 : ℝ), remainder x) := by
+      calc
+        _ = (∫ x in Ioi (0 : ℝ), (scaled + edge) x) + (∫ x in Ioi (0 : ℝ), remainder x) := by
+          simpa only [Pi.add_apply] using integral_add (hscaled.add hedge) hrem
+        _ = _ := by
+          congr 1
+          exact integral_add hscaled hedge
+    _ = _ := by
+      have hscale : (∫ x in Ioi (0 : ℝ), scaled x) =
+          (Z : ℂ) ^ (2 : ℕ) * ∫ x in Ioi (0 : ℝ), (h x - h 0) * weight x := by
+        simpa [scaled, row, weight, mul_sub] using
+          integral_Ioi_quadraticMellin_dilate (fun x ↦ h x - h 0) w hZ
+      rw [hscale]
+
 private theorem integrate_exteriorCapPolynomial_bound {d : ℝ} (hd : 0 < d) :
     IntegrableOn (fun s : ℝ ↦ Real.exp (-d*s) * (2*(1+s^2))^2) (Ioi 0) := by
   have h (n : ℕ) : IntegrableOn (fun s : ℝ ↦ s^n * Real.exp (-d*s)) (Ioi 0) := by
