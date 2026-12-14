@@ -37,6 +37,7 @@ import Mathlib.Analysis.Normed.Operator.Extend
 import Mathlib.Analysis.Real.Cardinality
 import Mathlib.Analysis.Normed.Module.Connected
 import Mathlib.Analysis.Normed.Module.HahnBanach
+public import Mathlib.Analysis.SpecialFunctions.Arsinh
 import Mathlib.Analysis.SpecialFunctions.Complex.LogBounds
 import Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv
 import Mathlib.Analysis.SpecialFunctions.ExpDeriv
@@ -7031,6 +7032,151 @@ theorem gaussianPolarIntegral_normalized_ranks (a z : ℝ) (hz : 0 < z) :
   · rw [show 1 + a ^ 2 * z + z ^ 2 - a ^ 2 * z = 1 + z ^ 2 by ring]
   · rw [show a ^ 2 + z - a ^ 2 = z by ring, show 1 + z - 1 = z by ring,
       div_mul_div_comm, ← pow_two]
+
+/-- The softened inverse-distance kernel at the Gaussian dilation contact. -/
+def gaussianContactKernel (ε x : ℝ) : ℝ := (√(ε ^ 2 + x ^ 2))⁻¹
+
+private theorem continuous_gaussianContactKernel {ε : ℝ} (hε : 0 < ε) :
+    Continuous (gaussianContactKernel ε) := by
+  unfold gaussianContactKernel
+  apply Continuous.inv₀ (by fun_prop)
+  exact fun x ↦ (Real.sqrt_pos.2 (by positivity)).ne'
+
+/-- The contact mass on a symmetric real neighborhood. -/
+theorem integral_gaussianContactKernel (d ε : ℝ) (hd : 0 < d) (hε : 0 < ε) :
+    ∫ x in Icc (-d) d, gaussianContactKernel ε x = 2 * Real.arsinh (d / ε) := by
+  have hD (x : ℝ) : HasDerivAt (fun y ↦ Real.arsinh (y / ε))
+      (gaussianContactKernel ε x) x := by
+    have hb := (Real.hasDerivAt_arsinh (x / ε)).comp x ((hasDerivAt_id x).div_const ε)
+    have he : √(1 + (x / ε) ^ 2) = √(ε ^ 2 + x ^ 2) / ε := by
+      calc
+        _ = √((ε ^ 2 + x ^ 2) / ε ^ 2) := by
+          congr 1
+          field_simp
+        _ = _ := by rw [Real.sqrt_div (by positivity), Real.sqrt_sq hε.le]
+    have hc : (√(1 + (x / ε) ^ 2))⁻¹ * (1 / ε) = gaussianContactKernel ε x := by
+      rw [he, gaussianContactKernel, inv_div]
+      field_simp
+    rw [hc] at hb
+    simpa only [Function.comp_def, id_eq] using hb
+  have hG : IntervalIntegrable (gaussianContactKernel ε) volume (-d) d :=
+    (continuous_gaussianContactKernel hε).intervalIntegrable _ _
+  rw [integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le (by linarith),
+    intervalIntegral.integral_eq_sub_of_hasDerivAt (fun x _ ↦ hD x) hG,
+    neg_div, Real.arsinh_neg]
+  ring
+
+/-- Reconstruction for (12.5.1.4), p. 520. The Gaussian cutoff contact in
+an anti-causal pole row has a logarithmic mass. Its finite part on a
+symmetric neighborhood is the ordinary integral of the subtracted probe. -/
+theorem tendsto_gaussianContact_finite_part
+    {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+    (d : ℝ) (hd : 0 < d) (f : ℝ → E) (hf : Continuous f) {L : ℝ} (hL : 0 ≤ L)
+    (hlip : ∀ x ∈ Icc (-d) d, ‖f x - f 0‖ ≤ L * |x|) :
+    Tendsto (fun ε : ℝ ↦ (∫ x in Icc (-d) d, gaussianContactKernel ε x • f x) +
+      (2 * Real.log ε) • f 0) (𝓝[Set.Ioi 0] (0 : ℝ))
+      (𝓝 ((∫ x in Icc (-d) d, |x|⁻¹ • (f x - f 0)) + (2 * Real.log (2 * d)) • f 0)) := by
+  let μ : Measure ℝ := volume.restrict (Icc (-d) d)
+  have : IsFiniteMeasure μ := Real.isFiniteMeasure_restrict_Icc _ _
+  have hbound (ε : ℝ) (hε : 0 < ε) (x : ℝ) (hx : x ∈ Icc (-d) d) :
+      ‖gaussianContactKernel ε x • (f x - f 0)‖ ≤ L := by
+    have hpos : 0 < √(ε ^ 2 + x ^ 2) := Real.sqrt_pos.2 (by positivity)
+    have hs : |x| ≤ √(ε ^ 2 + x ^ 2) := by
+      rw [← Real.sqrt_sq_eq_abs]
+      apply Real.sqrt_le_sqrt
+      linarith [sq_nonneg ε]
+    rw [norm_smul, gaussianContactKernel, Real.norm_eq_abs, abs_of_nonneg (inv_nonneg.mpr hpos.le)]
+    calc
+      _ ≤ (√(ε ^ 2 + x ^ 2))⁻¹ * (L * |x|) :=
+        mul_le_mul_of_nonneg_left (hlip x hx) (inv_nonneg.mpr hpos.le)
+      _ = L * (|x| / √(ε ^ 2 + x ^ 2)) := by rw [div_eq_mul_inv]; ring
+      _ ≤ L := mul_le_of_le_one_right hL ((div_le_iff₀ hpos).2 (by simpa using hs))
+  have hpositive : ∀ᶠ ε : ℝ in 𝓝[Set.Ioi 0] (0 : ℝ), 0 < ε := self_mem_nhdsWithin
+  have hdiff : Tendsto (fun ε : ℝ ↦ ∫ x, gaussianContactKernel ε x • (f x - f 0) ∂μ)
+      (𝓝[Set.Ioi 0] (0 : ℝ)) (𝓝 (∫ x, |x|⁻¹ • (f x - f 0) ∂μ)) := by
+    apply tendsto_integral_filter_of_dominated_convergence (μ := μ) (fun _ ↦ L)
+    · exact hpositive.mono fun ε hε ↦
+        ((continuous_gaussianContactKernel hε).smul (hf.sub continuous_const)).aestronglyMeasurable
+    · exact hpositive.mono fun ε hε ↦ (ae_restrict_iff' measurableSet_Icc).2
+        (Eventually.of_forall fun x hx ↦ hbound ε hε x hx)
+    · exact integrable_const L
+    · refine Eventually.of_forall fun x ↦ ?_
+      by_cases hx : x = 0
+      · subst x
+        simpa only [sub_self, smul_zero] using
+          (tendsto_const_nhds (x := (0 : E)) (f := 𝓝[Set.Ioi 0] (0 : ℝ)))
+      · have hk : ContinuousAt (fun ε : ℝ ↦ gaussianContactKernel ε x) 0 := by
+          unfold gaussianContactKernel
+          exact (show ContinuousAt (fun ε : ℝ ↦ √(ε ^ 2 + x ^ 2)) 0 by fun_prop).inv₀ (by
+            simpa [Real.sqrt_sq_eq_abs] using hx)
+        have hk' : Tendsto (fun ε : ℝ ↦ gaussianContactKernel ε x) (𝓝[Set.Ioi 0] (0 : ℝ))
+            (𝓝 (gaussianContactKernel 0 x)) := hk.tendsto.mono_left nhdsWithin_le_nhds
+        have h := hk'.smul (tendsto_const_nhds (x := f x - f 0))
+        simpa only [gaussianContactKernel, zero_pow (by decide : (2 : ℕ) ≠ 0), zero_add,
+          Real.sqrt_sq_eq_abs] using h
+  have hmass : Tendsto (fun ε : ℝ ↦ (∫ x, gaussianContactKernel ε x ∂μ) + 2 * Real.log ε)
+      (𝓝[Set.Ioi 0] (0 : ℝ)) (𝓝 (2 * Real.log (2 * d))) := by
+    have heq : ∀ᶠ ε : ℝ in 𝓝[Set.Ioi 0] (0 : ℝ),
+        (∫ x, gaussianContactKernel ε x ∂μ) + 2 * Real.log ε =
+          2 * Real.log (d + √(ε ^ 2 + d ^ 2)) := hpositive.mono fun ε hε ↦ by
+      change (∫ x in Icc (-d) d, gaussianContactKernel ε x) + 2 * Real.log ε = _
+      rw [integral_gaussianContactKernel d ε hd hε, Real.arsinh, ← mul_add,
+        ← Real.log_mul (show d / ε + √(1 + (d / ε) ^ 2) ≠ 0 by positivity) hε.ne']
+      congr 2
+      have hscale : √(1 + (d / ε) ^ 2) = √(ε ^ 2 + d ^ 2) / ε := by
+        calc
+          _ = √((ε ^ 2 + d ^ 2) / ε ^ 2) := by
+            congr 1
+            field_simp
+          _ = _ := by rw [Real.sqrt_div (by positivity), Real.sqrt_sq hε.le]
+      have hs : √(1 + (d / ε) ^ 2) * ε = √(ε ^ 2 + d ^ 2) := by
+        rw [hscale, div_mul_cancel₀ _ hε.ne']
+      rw [add_mul, hs, div_mul_cancel₀ _ hε.ne']
+    apply (tendsto_congr' heq).2
+    have hc : ContinuousAt (fun ε : ℝ ↦ 2 * Real.log (d + √(ε ^ 2 + d ^ 2))) 0 := by
+      have hi : ContinuousAt (fun ε : ℝ ↦ d + √(ε ^ 2 + d ^ 2)) 0 := by fun_prop
+      exact continuousAt_const.mul (hi.log (by simpa [Real.sqrt_sq hd.le] using
+        (show d + d ≠ 0 by positivity)))
+    simpa [Real.sqrt_sq hd.le, two_mul] using hc.tendsto.mono_left nhdsWithin_le_nhds
+  apply (tendsto_congr' ?_).2 (hdiff.add (hmass.smul tendsto_const_nhds))
+  refine hpositive.mono fun ε hε ↦ ?_
+  have hk : Integrable (gaussianContactKernel ε) μ :=
+    (continuous_gaussianContactKernel hε).continuousOn.integrableOn_compact isCompact_Icc
+  have hdiffi : Integrable (fun x ↦ gaussianContactKernel ε x • (f x - f 0)) μ :=
+    (integrable_const L).mono'
+      (((continuous_gaussianContactKernel hε).smul (hf.sub continuous_const)).aestronglyMeasurable)
+      ((ae_restrict_iff' measurableSet_Icc).2 (Eventually.of_forall fun x hx ↦ hbound ε hε x hx))
+  have hfun : (fun x ↦ gaussianContactKernel ε x • f x) =
+      fun x ↦ gaussianContactKernel ε x • (f x - f 0) + gaussianContactKernel ε x • f 0 := by
+    funext x
+    rw [← smul_add, sub_add_cancel]
+  change (∫ x, gaussianContactKernel ε x • f x ∂μ) + (2 * Real.log ε) • f 0 = _
+  simp only [hfun, integral_add hdiffi (hk.smul_const _), integral_smul_const, add_smul, add_assoc]
+
+/-- The logarithmic coefficient of the cutoff contact evaluates the probe
+at the contact point. -/
+theorem tendsto_gaussianContact_log_coefficient
+    {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+    (d : ℝ) (hd : 0 < d) (f : ℝ → E) (hf : Continuous f) {L : ℝ} (hL : 0 ≤ L)
+    (hlip : ∀ x ∈ Icc (-d) d, ‖f x - f 0‖ ≤ L * |x|) :
+    Tendsto (fun ε : ℝ ↦ (-Real.log ε)⁻¹ • (∫ x in Icc (-d) d, gaussianContactKernel ε x • f x))
+      (𝓝[Set.Ioi 0] (0 : ℝ)) (𝓝 ((2 : ℝ) • f 0)) := by
+  have hfinite := tendsto_gaussianContact_finite_part d hd f hf hL hlip
+  have hinv : Tendsto (fun ε : ℝ ↦ (-Real.log ε)⁻¹) (𝓝[Set.Ioi 0] (0 : ℝ)) (𝓝 0) :=
+    tendsto_inv_atTop_zero.comp (tendsto_neg_atBot_atTop.comp Real.tendsto_log_nhdsGT_zero)
+  have hlim := (hinv.smul hfinite).add (tendsto_const_nhds (x := (2 : ℝ) • f 0))
+  simp only [zero_smul, zero_add] at hlim
+  apply (tendsto_congr' ?_).2 hlim
+  filter_upwards [self_mem_nhdsWithin,
+    (gt_mem_nhds (by norm_num : (0 : ℝ) < 1)).filter_mono nhdsWithin_le_nhds] with ε hε hε₁
+  have hlog : Real.log ε ≠ 0 := (Real.log_neg hε hε₁).ne
+  change _ = (-Real.log ε)⁻¹ • ((∫ x in Icc (-d) d, gaussianContactKernel ε x • f x) +
+    (2 * Real.log ε) • f 0) + (2 : ℝ) • f 0
+  rw [smul_add, smul_smul, add_assoc, ← add_smul]
+  have hcoef : (-Real.log ε)⁻¹ * (2 * Real.log ε) + 2 = 0 := by
+    field_simp
+    norm_num
+  rw [hcoef, zero_smul, add_zero]
 
 /-- A rescaled local profile with an integrable Gaussian bound contributes its Gaussian
 mass to the normalized integral. This is the local integration step for a zero on the
