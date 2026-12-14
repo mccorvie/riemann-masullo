@@ -1181,8 +1181,10 @@ theorem hasSum_exteriorZeros_iff_isEmpty (τ : ℝ≥0ˣ →ₜ* C𝔽)
     exact hasSum_empty⟩
 
 open Classical in
-/-- Paper: Theorem 12.5.1.1, pp. 519–520, and §1.4, p. 30. A growth form of
-`isEmpty_exteriorZeros_of_hasSum`. Fix half-widths β ≤ α. Take a test `ψ · g(log|·|)` and translate
+/-- Paper: Theorem 12.5.1.1, pp. 519–520, and §1.4, p. 30.
+Reconstruction: project-created growth form of `isEmpty_exteriorZeros_of_hasSum` reconstructed from
+the fixed-test trace formula on pp. 519–520 and its zero-free consequence; the manuscript does not
+state this translated-family `o(exp (α t))` hypothesis. Fix half-widths β ≤ α. Take a test `ψ · g(log|·|)` and translate
 it along the norm, in either direction (`e = 1` or `e = -1`), by `t ≥ 0`, so that every translate
 vanishes on the norm-one classes. Suppose that for every such family the zero terms over the zeros
 with |Re s − 1/2| ≥ β sum to a function of `t` that is `o(exp (α t))`: for every `ε > 0`,
@@ -1333,7 +1335,10 @@ theorem isEmpty_exteriorZeros_of_growth (τ : ℝ≥0ˣ →ₜ* C𝔽)
     rw [hK]; exact Complex.ofReal_ne_zero.mpr bump.integral_pos.ne'
   exact mul_ne_zero hord (mul_ne_zero grh_classVolume_ne_zero hKne) h0
 
-/-- Paper: Theorem 12.5.1.1, pp. 519–520, and §1.4, p. 30. For one half-width α: no completed
+/-- Paper: Theorem 12.5.1.1, pp. 519–520, and §1.4, p. 30.
+Reconstruction: project-created equivalence reconstructed from `isEmpty_exteriorZeros_of_growth`
+and `hasSum_exteriorZeros_iff_isEmpty`; the manuscript does not state this translated-family
+`o(exp (α t))` criterion. For one half-width α: no completed
 Hecke L-function of a character trivial on the norm section has a zero with |Re s − 1/2| ≥ α if and
 only if, for every family of translates of a test along the norm that vanish on the norm-one
 classes, the zero terms over the zeros with |Re s − 1/2| ≥ α sum to a function that is
@@ -1357,8 +1362,9 @@ theorem isEmpty_exteriorZeros_iff_growth (τ : ℝ≥0ˣ →ₜ* C𝔽)
       exact mul_nonneg hε.le (Real.exp_pos _).le⟩,
     isEmpty_exteriorZeros_of_growth τ hτ le_rfl⟩
 
-/-- Paper: Theorem 12.5.1.1, pp. 519–520, and §1.4, p. 30. The bounded form of
-`isEmpty_exteriorZeros_of_growth`. Fix half-widths β ≤ α with α > 0. If, for every family of
+/-- Paper: Theorem 12.5.1.1, pp. 519–520, and §1.4, p. 30.
+Reconstruction: project-created bounded specialization of `isEmpty_exteriorZeros_of_growth`; the
+manuscript does not state this translated-family boundedness criterion. Fix half-widths β ≤ α with α > 0. If, for every family of
 translates along the norm of a test that vanish on the norm-one classes, the zero terms over the
 zeros with |Re s − 1/2| ≥ β sum to a bounded function of the translation, then no completed Hecke
 L-function of a character trivial on the norm section has a zero with |Re s − 1/2| ≥ α. With
