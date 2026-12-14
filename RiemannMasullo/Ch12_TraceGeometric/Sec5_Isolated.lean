@@ -6790,6 +6790,138 @@ theorem sum_dilation_coprime_moebius {M : Type*} [AddCommGroup M] {m X : ℕ}
       rw [sum_coprime_divisors_moebius_eq_support hm hk0]
       split <;> simp
 
+/-- The finite log-norm translation sum on a compact receiving interval. -/
+def normDilationPrefix (a : ArithmeticFunction ℂ) (N : ℕ) (u : ℝ → ℂ) (t : ℝ) : ℂ :=
+  ∑ n ∈ Finset.Icc 1 N, a n * u (t + Real.log n)
+
+private theorem sum_prefix_pair_by_product (N : ℕ) (w : ℕ × ℕ → ℂ) :
+    (∑ i ∈ Finset.Icc 1 N, ∑ j ∈ Finset.Icc 1 N, if i * j ≤ N then w (i, j) else 0) =
+      ∑ n ∈ Finset.Icc 1 N, ∑ p ∈ n.divisorsAntidiagonal, w p := by
+  let P := ((Finset.Icc 1 N) ×ˢ (Finset.Icc 1 N)).filter (fun p ↦ p.1 * p.2 ≤ N)
+  have hmaps : ∀ p ∈ P, p.1 * p.2 ∈ Finset.Icc 1 N := by
+    intro p hp
+    obtain ⟨hp, hle⟩ := Finset.mem_filter.mp hp
+    obtain ⟨h₁, h₂⟩ := Finset.mem_product.mp hp
+    exact Finset.mem_Icc.mpr ⟨Nat.one_le_iff_ne_zero.mpr (mul_ne_zero
+      (by have := (Finset.mem_Icc.mp h₁).1; omega) (by have := (Finset.mem_Icc.mp h₂).1; omega)), hle⟩
+  have hfiber (n : ℕ) (hn : n ∈ Finset.Icc 1 N) :
+      P.filter (fun p ↦ p.1 * p.2 = n) = n.divisorsAntidiagonal := by
+    ext p
+    have hn0 : n ≠ 0 := by have := (Finset.mem_Icc.mp hn).1; omega
+    constructor
+    · intro hp
+      exact Nat.mem_divisorsAntidiagonal.mpr ⟨(Finset.mem_filter.mp hp).2, hn0⟩
+    · intro hp
+      have hprod := (Nat.mem_divisorsAntidiagonal.mp hp).1
+      have hp₁ : 0 < p.1 := by
+        apply Nat.pos_of_ne_zero
+        intro h
+        exact hn0 (by simpa [h] using hprod.symm)
+      have hp₂ : 0 < p.2 := by
+        apply Nat.pos_of_ne_zero
+        intro h
+        exact hn0 (by simpa [h] using hprod.symm)
+      have hle₁ : p.1 ≤ n := Nat.le_of_dvd (Nat.pos_of_ne_zero hn0) ⟨p.2, hprod.symm⟩
+      have hle₂ : p.2 ≤ n := Nat.le_of_dvd (Nat.pos_of_ne_zero hn0)
+        ⟨p.1, by rw [Nat.mul_comm, hprod]⟩
+      refine Finset.mem_filter.mpr ⟨Finset.mem_filter.mpr ⟨Finset.mem_product.mpr ⟨?_, ?_⟩, ?_⟩, hprod⟩
+      · exact Finset.mem_Icc.mpr ⟨hp₁, hle₁.trans (Finset.mem_Icc.mp hn).2⟩
+      · exact Finset.mem_Icc.mpr ⟨hp₂, hle₂.trans (Finset.mem_Icc.mp hn).2⟩
+      · exact hprod.le.trans (Finset.mem_Icc.mp hn).2
+  calc
+    _ = ∑ p ∈ P, w p := by rw [← sum_product', ← sum_filter]
+    _ = ∑ n ∈ Finset.Icc 1 N, ∑ p ∈ P with p.1 * p.2 = n, w p :=
+      (sum_fiberwise_of_maps_to hmaps w).symm
+    _ = _ := sum_congr rfl fun n hn ↦ by rw [hfiber n hn]
+
+/-- Paper: §12.3, p. 514, and (12.5.1.4), p. 520.
+Reconstruction: On a compact receiving window the two prefix
+translations group by the product norm, with a mask between them. -/
+theorem normDilationPrefix_mask_comp (a b : ArithmeticFunction ℂ)
+    (N : ℕ) (ρ u : ℝ → ℂ) (t : ℝ)
+    (hs : ∀ n : ℕ, N < n → u (t + Real.log n) = 0) :
+    normDilationPrefix a N (fun s ↦ ρ s * normDilationPrefix b N u s) t =
+      ∑ n ∈ Finset.Icc 1 N, ∑ p ∈ n.divisorsAntidiagonal,
+        a p.1 * b p.2 * ρ (t + Real.log p.1) * u (t + Real.log n) := by
+  let w (p : ℕ × ℕ) :=
+    a p.1 * b p.2 * ρ (t + Real.log p.1) * u (t + Real.log (p.1 * p.2 : ℕ))
+  calc
+    _ = ∑ i ∈ Finset.Icc 1 N, ∑ j ∈ Finset.Icc 1 N, if i * j ≤ N then w (i, j) else 0 := by
+      simp only [normDilationPrefix, mul_sum]
+      refine sum_congr rfl fun i hi ↦ sum_congr rfl fun j hj ↦ ?_
+      have hi0 : (i : ℝ) ≠ 0 := by
+        exact_mod_cast (show i ≠ 0 by have := (Finset.mem_Icc.mp hi).1; omega)
+      have hj0 : (j : ℝ) ≠ 0 := by
+        exact_mod_cast (show j ≠ 0 by have := (Finset.mem_Icc.mp hj).1; omega)
+      have ht : t + Real.log i + Real.log j = t + Real.log (i * j : ℕ) := by
+        rw [add_assoc, ← Real.log_mul hi0 hj0, Nat.cast_mul]
+      rw [ht]
+      by_cases h : i * j ≤ N
+      · simp only [ite_eq_left h, w]
+        ring
+      · rw [ite_eq_right h, hs _ (lt_of_not_ge h)]
+        ring
+    _ = _ := by
+      rw [sum_prefix_pair_by_product]
+      refine sum_congr rfl fun n _ ↦ sum_congr rfl fun p hp ↦ ?_
+      simp only [w, (Nat.mem_divisorsAntidiagonal.mp hp).1]
+
+/-- A convolution inverse in the Euler coefficients gives an exact
+right inverse for the return on the observed window. -/
+theorem normDilationPrefix_comp_inverse_on_window
+    (a b : ArithmeticFunction ℂ) (hab : a * b = 1) {N : ℕ} (hN : 1 ≤ N)
+    (u : ℝ → ℂ) (t : ℝ) (hs : ∀ n : ℕ, N < n → u (t + Real.log n) = 0) :
+    normDilationPrefix a N (normDilationPrefix b N u) t = u t := by
+  have hmask := normDilationPrefix_mask_comp a b N (fun _ ↦ 1) u t hs
+  simp only [one_mul, mul_one, ← sum_mul, ← ArithmeticFunction.mul_apply, hab] at hmask
+  rw [hmask]
+  simp [ArithmeticFunction.one_apply, hN, Finset.sum_ite_eq']
+
+/-- The compact-window conjugation changes a mask by its shifted
+differences along the nonunit norm delays. -/
+theorem normDilationPrefix_mask_comp_sub
+    (a b : ArithmeticFunction ℂ) (hab : a * b = 1) {N : ℕ} (hN : 1 ≤ N)
+    (ρ u : ℝ → ℂ) (t : ℝ) (hs : ∀ n : ℕ, N < n → u (t + Real.log n) = 0) :
+    normDilationPrefix a N (fun s ↦ ρ s * normDilationPrefix b N u s) t - ρ t * u t =
+      ∑ n ∈ Finset.Icc 1 N, ∑ p ∈ n.divisorsAntidiagonal,
+        a p.1 * b p.2 * (ρ (t + Real.log p.1) - ρ t) * u (t + Real.log n) := by
+  have hbase := normDilationPrefix_mask_comp a b N (fun _ ↦ ρ t) u t hs
+  have hmul :
+      normDilationPrefix a N (fun s ↦ ρ t * normDilationPrefix b N u s) t =
+        ρ t * normDilationPrefix a N (normDilationPrefix b N u) t := by
+    simp only [normDilationPrefix, mul_sum]
+    refine sum_congr rfl fun n hn ↦ ?_
+    refine sum_congr rfl fun p hp ↦ ?_
+    ring
+  rw [hmul, normDilationPrefix_comp_inverse_on_window a b hab hN u t hs] at hbase
+  rw [normDilationPrefix_mask_comp a b N ρ u t hs, hbase, ← sum_sub_distrib]
+  refine sum_congr rfl fun n hn ↦ ?_
+  rw [← sum_sub_distrib]
+  refine sum_congr rfl fun p hp ↦ ?_
+  ring
+
+/-- A mask conjugation cannot change a compact probe before the first
+nonunit norm in the return coefficients. -/
+theorem normDilationPrefix_mask_comp_eq_of_short_support
+    (a b : ArithmeticFunction ℂ) (hab : a * b = 1) {N : ℕ} (hN : 1 ≤ N)
+    (ρ u : ℝ → ℂ) (t : ℝ) (hs : ∀ n : ℕ, N < n → u (t + Real.log n) = 0)
+    (Q : ℕ) (ha : ∀ n : ℕ, 1 < n → n < Q → a n = 0)
+    (hu : ∀ n : ℕ, Q ≤ n → u (t + Real.log n) = 0) :
+    normDilationPrefix a N (fun s ↦ ρ s * normDilationPrefix b N u s) t = ρ t * u t := by
+  apply eq_of_sub_eq_zero
+  rw [normDilationPrefix_mask_comp_sub a b hab hN ρ u t hs]
+  refine sum_eq_zero fun n hn ↦ sum_eq_zero fun p hp ↦ ?_
+  by_cases hnQ : Q ≤ n
+  · rw [hu n hnQ, mul_zero]
+  · have hp₁n : p.1 ≤ n := Nat.le_of_dvd (by have := (Finset.mem_Icc.mp hn).1; omega)
+      ⟨p.2, (Nat.mem_divisorsAntidiagonal.mp hp).1.symm⟩
+    by_cases hp₁ : p.1 = 1
+    · simp [hp₁]
+    · have hp₁gt : 1 < p.1 := by
+        have := (Nat.ne_zero_of_mem_divisorsAntidiagonal hp).1
+        omega
+      rw [ha p.1 hp₁gt (hp₁n.trans_lt (lt_of_not_ge hnQ)), zero_mul, zero_mul, zero_mul]
+
 /-- Two inverse prefixes give an exact mixed quadratic below the product of
 their first unmatched indices. -/
 theorem roughQuadratic_eq_on_prefix_of_mixed_inverse {R : Type*} [CommRing R]
