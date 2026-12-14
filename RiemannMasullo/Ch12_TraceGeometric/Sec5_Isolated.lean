@@ -27651,6 +27651,248 @@ private theorem exists_completedHecke_distinct_zeros_window_bound
     refine ⟨X, C, hX, hC, fun t S hS ↦ (hcard S fun s hs ↦ (hS s hs).1).trans ?_⟩
     exact hcount χ hχ le_rfl X hX (harch χ hχτ) t S (hdisc t S hS)
 
+private theorem card_le_of_unit_windows {P : ℂ → Prop} {X C : ℝ} (hX : 1 ≤ X) (hC : 0 ≤ C)
+    (hcount : ∀ (t : ℝ) (s : Finset ℂ),
+      (∀ z ∈ s, P z ∧ |z.im - t| ≤ 1) → (s.card : ℝ) ≤ C * Real.log (X + |t| + 2))
+    (s : Finset ℂ) (R : ℕ) (hs : ∀ z ∈ s, P z ∧ |z.im| ≤ R) :
+    (s.card : ℝ) ≤ (2 * (R : ℝ) + 1) * (C * Real.log (X + R + 2)) := by
+  classical
+  let f (z : ℂ) : ℤ := ⌊z.im⌋
+  let J := Finset.Icc (-(R : ℤ)) (R : ℤ)
+  have hf : (s : Set ℂ).MapsTo f J := by
+    intro z hz
+    have hz' := abs_le.mp (hs z hz).2
+    refine Finset.mem_Icc.mpr ⟨?_, ?_⟩
+    · exact Int.le_floor.mpr (by push_cast; exact hz'.1)
+    · exact_mod_cast (Int.floor_le z.im).trans hz'.2
+  have hcard : (J.card : ℝ) = 2 * (R : ℝ) + 1 := by
+    have hi : (J.card : ℤ) = 2 * (R : ℤ) + 1 := by
+      unfold J
+      rw [Int.card_Icc_of_le (a := -(R : ℤ)) (b := (R : ℤ)) (by omega)]
+      omega
+    exact_mod_cast hi
+  calc
+    (s.card : ℝ) = ∑ t ∈ J, ((s.filter fun z ↦ f z = t).card : ℝ) := by
+      exact_mod_cast Finset.card_eq_sum_card_fiberwise hf
+    _ ≤ ∑ _t ∈ J, C * Real.log (X + R + 2) := by
+      refine Finset.sum_le_sum fun t ht ↦ ?_
+      apply (hcount t _ ?_).trans
+      · have ht' := Finset.mem_Icc.mp ht
+        have htr : |(t : ℝ)| ≤ R := by
+          refine abs_le.mpr ⟨?_, ?_⟩
+          · exact_mod_cast ht'.1
+          · exact_mod_cast ht'.2
+        exact mul_le_mul_of_nonneg_left (Real.log_le_log (by linarith [abs_nonneg (t : ℝ)])
+          (by linarith)) hC
+      · intro z hz
+        obtain ⟨hzs, heq⟩ := Finset.mem_filter.mp hz
+        have h1 : (t : ℝ) ≤ z.im := heq ▸ Int.floor_le z.im
+        have h2 : z.im < (t : ℝ) + 1 := heq ▸ Int.lt_floor_add_one z.im
+        exact ⟨(hs z hzs).1, abs_le.mpr ⟨by linarith, by linarith⟩⟩
+    _ = _ := by simp [hcard]
+
+private theorem exists_gaussian_terminal {P : ℂ → Prop} {X C : ℝ} (hX : 1 ≤ X) (hC : 0 ≤ C)
+    (hcount : ∀ (t : ℝ) (s : Finset ℂ),
+      (∀ z ∈ s, P z ∧ |z.im - t| ≤ 1) → (s.card : ℝ) ≤ C * Real.log (X + |t| + 2))
+    (hstrip : ∀ z, P z → 1 / 2 < z.re ∧ z.re ≤ 1) {v : ℝ} (hv : 0 < v)
+    {z₀ : ℂ} (hz₀ : P z₀) :
+    ∃ z, P z ∧ ∀ z', P z' → z.re < z'.re →
+      (z'.re - z.re) + v * ((z'.re - z.re) ^ 2 - (z'.im - z.im) ^ 2) < 0 := by
+  classical
+  by_contra! h
+  have hex (p : {z : ℂ // P z}) : ∃ q : {z : ℂ // P z},
+      p.val.re < q.val.re ∧
+        0 ≤ (q.val.re - p.val.re) +
+          v * ((q.val.re - p.val.re) ^ 2 - (q.val.im - p.val.im) ^ 2) := by
+    obtain ⟨q, hq, hpq, hcond⟩ := h p.val p.property
+    exact ⟨⟨q, hq⟩, hpq, hcond⟩
+  choose f hf using hex
+  let chain : ℕ → {z : ℂ // P z} := Nat.rec ⟨z₀, hz₀⟩ fun _ p ↦ f p
+  let z (n : ℕ) : ℂ := (chain n).val
+  have hp (n : ℕ) : P (z n) := (chain n).property
+  have hz0 : z 0 = z₀ := rfl
+  have hstep (n : ℕ) : (z n).re < (z (n + 1)).re ∧
+      0 ≤ ((z (n + 1)).re - (z n).re) + v *
+        (((z (n + 1)).re - (z n).re) ^ 2 - ((z (n + 1)).im - (z n).im) ^ 2) :=
+    hf (chain n)
+  have hmon : StrictMono (fun n ↦ (z n).re) := strictMono_nat_of_lt_succ fun n ↦ (hstep n).1
+  have hinj : Function.Injective z := fun a b hab ↦ hmon.injective (congrArg Complex.re hab)
+  let K := (1 + v) / v
+  have hK : 0 < K := by dsimp [K]; positivity
+  have hsqstep (n : ℕ) :
+      ((z (n + 1)).im - (z n).im) ^ 2 ≤ K * ((z (n + 1)).re - (z n).re) := by
+    let D := (z (n + 1)).re - (z n).re
+    have hD : 0 < D := sub_pos.mpr (hstep n).1
+    have hD1 : D ≤ 1 := by
+      dsimp [D]
+      linarith [(hstrip _ (hp n)).1, (hstrip _ (hp (n + 1))).2]
+    have hDsq : D ^ 2 ≤ D := by nlinarith
+    change ((z (n + 1)).im - (z n).im) ^ 2 ≤ K * D
+    have hrel := (hstep n).2
+    have hx : v * (((z (n + 1)).im - (z n).im) ^ 2) ≤ (1 + v) * D := by
+      change 0 ≤ D + v * (D ^ 2 - ((z (n + 1)).im - (z n).im) ^ 2) at hrel
+      nlinarith [mul_le_mul_of_nonneg_left hDsq hv.le]
+    dsimp [K]
+    rw [div_mul_eq_mul_div]
+    exact (le_div_iff₀ hv).2 (by simpa only [mul_comm] using hx)
+  have henergy (n : ℕ) : ∑ i ∈ Finset.range n,
+      ((z (i + 1)).im - (z i).im) ^ 2 ≤ K := by
+    calc
+      _ ≤ ∑ i ∈ Finset.range n, K * ((z (i + 1)).re - (z i).re) :=
+        Finset.sum_le_sum fun i _ ↦ hsqstep i
+      _ = K * ((z n).re - (z 0).re) := by
+        rw [← Finset.mul_sum, Finset.sum_range_sub (fun k : ℕ ↦ (z k).re)]
+      _ ≤ K := by
+        have hre : (z n).re - (z 0).re ≤ 1 := by
+          linarith [(hstrip _ (hp 0)).1, (hstrip _ (hp n)).2]
+        exact mul_le_of_le_one_right hK.le hre
+  have hheight (n : ℕ) : ((z n).im - z₀.im) ^ 2 ≤ n * K := by
+    have hschwarz := Finset.sum_mul_sq_le_sq_mul_sq (Finset.range n)
+      (fun _ ↦ (1 : ℝ)) (fun i ↦ (z (i + 1)).im - (z i).im)
+    simp only [one_mul, one_pow, Finset.sum_const, Finset.card_range, nsmul_eq_mul] at hschwarz
+    rw [Finset.sum_range_sub (fun k : ℕ ↦ (z k).im), hz0, mul_one] at hschwarz
+    exact hschwarz.trans (mul_le_mul_of_nonneg_left (henergy n) (Nat.cast_nonneg n))
+  obtain ⟨B, hB⟩ := exists_nat_gt (max (|z₀.im| + 1) (max (K + 1) (X + 2)))
+  have hBz : |z₀.im| + 1 ≤ (B : ℝ) := (le_max_left _ _).trans hB.le
+  have hBK : K + 1 ≤ (B : ℝ) := (le_max_left _ _).trans ((le_max_right _ _).trans hB.le)
+  have hBX : X + 2 ≤ (B : ℝ) := (le_max_right _ _).trans ((le_max_right _ _).trans hB.le)
+  have hB1 : 1 ≤ (B : ℝ) := by linarith [abs_nonneg z₀.im]
+  obtain ⟨N, hN⟩ := exists_nat_gt (max 1 (2 * C * (4 * (B : ℝ) + 1) * (2 * (B : ℝ) + 1)))
+  have hN1 : 1 ≤ (N : ℝ) := (le_max_left _ _).trans hN.le
+  have hNbig : 2 * C * (4 * (B : ℝ) + 1) * (2 * (B : ℝ) + 1) < (N : ℝ) :=
+    (le_max_right _ _).trans_lt hN
+  let R : ℕ := B * (N ^ 2 + 1)
+  let s : Finset ℂ := (Finset.range (N ^ 4)).map ⟨z, hinj⟩
+  have hR : (R : ℝ) = B * ((N : ℝ) ^ 2 + 1) := by simp [R]
+  have hs : ∀ p ∈ s, P p ∧ |p.im| ≤ R := by
+    intro p hp'
+    obtain ⟨i, hi, rfl⟩ := Finset.mem_map.mp hp'
+    have hi' : (i : ℝ) ≤ (N : ℝ) ^ 4 := by
+      exact_mod_cast (Finset.mem_range.mp hi).le
+    have hsq : ((z i).im - z₀.im) ^ 2 ≤ ((B : ℝ) * (N : ℝ)^2) ^ 2 := by
+      apply (hheight i).trans
+      have hK' : K ≤ (B : ℝ)^2 := by nlinarith
+      calc
+        (i : ℝ) * K ≤ (N : ℝ)^4 * (B : ℝ)^2 :=
+          mul_le_mul hi' hK' hK.le (by positivity)
+        _ = _ := by ring
+    have him : |(z i).im - z₀.im| ≤ (B : ℝ) * (N : ℝ)^2 := by
+      apply (sq_le_sq₀ (abs_nonneg _) (by positivity)).1
+      rwa [sq_abs]
+    refine ⟨hp i, ?_⟩
+    rw [hR]
+    calc
+      |(z i).im| ≤ |(z i).im - z₀.im| + |z₀.im| := by
+        simpa only [sub_add_cancel] using abs_add_le ((z i).im - z₀.im) z₀.im
+      _ ≤ _ := by linarith
+  have hbound := card_le_of_unit_windows hX hC hcount s R hs
+  have hsCard : (s.card : ℝ) = (N : ℝ)^4 := by simp [s]
+  rw [hsCard, hR] at hbound
+  let Z : ℝ := X + B * ((N : ℝ)^2 + 1) + 2
+  have hZ : 0 < Z := by dsimp [Z]; positivity
+  have hA : 2 * ((B : ℝ) * ((N : ℝ)^2 + 1)) + 1 ≤ (4 * (B : ℝ) + 1) * (N : ℝ)^2 := by
+    have hN2 : (1 : ℝ) ≤ (N : ℝ)^2 := by nlinarith
+    nlinarith [mul_le_mul_of_nonneg_left hN2 (show 0 ≤ 2 * (B : ℝ) + 1 by positivity)]
+  have hZle : Z ≤ ((2 * (B : ℝ) + 1) * N)^2 := by
+    have hN2 : (1 : ℝ) ≤ (N : ℝ)^2 := by nlinarith
+    have hmul := mul_le_mul_of_nonneg_left hN2 (show 0 ≤ 2 * (B : ℝ) by positivity)
+    have hB2 : 3 * (B : ℝ) ≤ (2 * (B : ℝ) + 1)^2 := by nlinarith
+    have hmul' := mul_le_mul_of_nonneg_right hB2 (sq_nonneg (N : ℝ))
+    dsimp [Z]
+    nlinarith
+  have hlog : Real.log Z ≤ 2 * ((2 * (B : ℝ) + 1) * N) := by
+    rw [← Real.sq_sqrt hZ.le, Real.log_pow]
+    change (2 : ℝ) * Real.log (Real.sqrt Z) ≤ 2 * ((2 * (B : ℝ) + 1) * N)
+    have hle := Real.log_le_sub_one_of_pos (Real.sqrt_pos.mpr hZ)
+    have hsqrt := Real.sqrt_le_iff.2 ⟨by positivity, hZle⟩
+    linarith
+  have hlog₀ : 0 ≤ Real.log Z := by
+    apply Real.log_nonneg
+    dsimp [Z]
+    linarith [show 0 ≤ (B : ℝ) * ((N : ℝ)^2+1) by positivity]
+  have hlim : (N : ℝ)^4 ≤ (2 * C * (4 * (B : ℝ) + 1) * (2 * (B : ℝ) + 1)) * (N : ℝ)^3 := by
+    refine hbound.trans ?_
+    change (2 * ((B : ℝ) * ((N : ℝ) ^ 2 + 1)) + 1) * (C * Real.log Z) ≤ _
+    calc
+      _ ≤ ((4 * (B : ℝ) + 1) * (N : ℝ)^2) * (C * (2 * ((2 * (B : ℝ) + 1) * N))) :=
+        mul_le_mul hA (mul_le_mul_of_nonneg_left hlog hC)
+          (mul_nonneg hC hlog₀) (by positivity)
+      _ = _ := by ring
+  exact (not_lt_of_ge hlim) (by
+    calc
+      _ < (N : ℝ) * (N : ℝ)^3 := mul_lt_mul_of_pos_right hNbig (by positivity)
+      _ = _ := by ring)
+
+section GaussianTerminal
+
+attribute [local instance] instIdeleClassMeasurableSpaceSec1 instIdeleClassBorelSpaceSec1
+  instIdeleClassT2Sec1 instIdeleClassLocallyCompactSec1 instIdeleClassSecondCountableSec1
+  instIdeleClassHaarMeasureSec1
+
+local notation "m𝔽" => (continuousIdeleClassNorm F : C𝔽 →ₜ* ℝ≥0ˣ)
+local notation "μ𝔽" => ideleClassTamagawaMeasure F
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: a right exterior zero can be chosen at or beyond any
+given right exterior zero so that the Gaussian Mellin kernel decays
+at every other zero strictly farther right. The variance parameter
+can be any positive real number. -/
+theorem exists_completedHecke_right_gaussian_terminal
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (χ : PontryaginDual C𝔽) (hχτ : ∀ r : ℝ≥0ˣ, χ (τ r) = 1)
+    {v : ℝ} (hv : 0 < v) {z : ℂ} (hz : 1 / 2 < z.re)
+    (hzero : 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ z) :
+    ∃ ρ : ℂ, z.re ≤ ρ.re ∧
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ ρ ∧
+      ∀ ρ' : ℂ, 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ ρ' →
+        ρ.re < ρ'.re →
+          (ρ'.re - ρ.re) + v * ((ρ'.re - ρ.re) ^ 2 - (ρ'.im - ρ.im) ^ 2) < 0 := by
+  obtain ⟨X, C, hX, hC, hcount⟩ :=
+    exists_completedHecke_distinct_zeros_window_bound τ hτ χ hχτ
+  let P (p : ℂ) : Prop :=
+    z.re ≤ p.re ∧ 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ p
+  have hcountP (t : ℝ) (s : Finset ℂ) (hs : ∀ p ∈ s, P p ∧ |p.im - t| ≤ 1) :
+      (s.card : ℝ) ≤ C * Real.log (X + |t| + 2) :=
+    hcount t s fun p hp ↦ ⟨(hs p hp).1.2, (hs p hp).2⟩
+  have hstrip (p : ℂ) (hp : P p) : 1 / 2 < p.re ∧ p.re ≤ 1 :=
+    ⟨hz.trans_le hp.1, (explicitFormulaCompletedHeckeL_zero_re_mem χ hp.2).2⟩
+  obtain ⟨ρ, hρ, hterm⟩ :=
+    exists_gaussian_terminal hX hC hcountP hstrip hv (z₀ := z) ⟨le_rfl, hzero⟩
+  exact ⟨ρ, hρ.1, hρ.2, fun ρ' hρ' hright ↦
+    hterm ρ' ⟨hρ.1.trans hright.le, hρ'⟩ hright⟩
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: to prove exterior cancellation at half-width `α`,
+it suffices to exclude right exterior zeros whose Gaussian kernel
+decays at every zero strictly farther right. -/
+theorem traceFormula_exteriorZeros_of_gaussian_terminal
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport C𝔽) (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α) {v : ℝ} (hv : 0 < v)
+    (hexclude : ∀ χ : PontryaginDual C𝔽, (∀ t, χ (τ t) = 1) → ∀ ρ : ℂ,
+      α ≤ ρ.re - 1 / 2 →
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ ρ →
+      (∀ ρ' : ℂ, 0 < MeromorphicOn.divisor (continuedCompletedHeckeL χ) univ ρ' →
+        ρ.re < ρ'.re →
+          (ρ'.re - ρ.re) + v * ((ρ'.re - ρ.re) ^ 2 - (ρ'.im - ρ.im) ^ 2) < 0) →
+      False) :
+    let Z := {z : {χ : PontryaginDual C𝔽 // ∀ t, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.1.val) univ z.2 ∧
+        α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.val.1.val) univ z.val.2 : ℂ) *
+        modulatedFourierMellin m𝔽 univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩ μ𝔽 φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ
+  intro χ hχ z hzero
+  by_contra! hright
+  obtain ⟨ρ, hle, hρ, hterminal⟩ :=
+    exists_completedHecke_right_gaussian_terminal τ hτ χ hχ hv (by linarith) hzero
+  exact hexclude χ hχ ρ (by linarith) hρ hterminal
+
+end GaussianTerminal
+
 /-- Distinct positive-divisor sites of a fixed normalized completed Hecke type have
 at most logarithmic cardinality in either unit ordinate shell about a target height. -/
 theorem exists_completedHecke_distinct_zeros_shell_bound
