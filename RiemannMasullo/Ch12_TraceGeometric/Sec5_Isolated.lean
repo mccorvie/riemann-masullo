@@ -75,6 +75,8 @@ import Mathlib.NumberTheory.LSeries.Injectivity
 import Mathlib.NumberTheory.SumPrimeReciprocals
 import Mathlib.Probability.Distributions.Bernoulli
 public import Mathlib.Probability.Moments.ComplexMGF
+public import Mathlib.RingTheory.PowerSeries.Inverse
+public import Mathlib.RingTheory.PowerSeries.WellKnown
 import Mathlib.Topology.Algebra.Group.OpenMapping
 import Mathlib.Topology.Algebra.Group.Units
 import Mathlib.Topology.Algebra.IsOpenUnits
@@ -44849,6 +44851,114 @@ theorem tendsto_orderZeroNativeValueRow_tail_reciprocal_width {a κ : ℝ} (ha :
 end RiemannMasullo.Isolated
 
 end PrimeDepthWindowComparisons
+
+
+section PrimeWindingWindows
+
+namespace RiemannMasullo.Isolated
+
+open PowerSeries
+
+private def primeEulerLinear {R : Type*} [CommRing R] (a : R) : PowerSeries R :=
+  1 - C a * X
+
+private def unitGeometricSeries (R : Type*) [CommRing R] : PowerSeries R :=
+  invUnitsSub (1 : Rˣ)
+
+private theorem unitGeometricSeries_mul_linear {R : Type*} [CommRing R] :
+    unitGeometricSeries R * primeEulerLinear (1 : R) = 1 := by
+  simpa [unitGeometricSeries, primeEulerLinear] using (invUnitsSub_mul_sub (1 : Rˣ))
+
+private theorem unitGeometricSeries_coeff {R : Type*} [CommRing R] (j : ℕ) :
+    coeff j (unitGeometricSeries R) = 1 := by
+  simp [unitGeometricSeries]
+
+private theorem primeEulerLinear_coeff_mul_succ {R : Type*} [CommRing R]
+    (a : R) (F : PowerSeries R) (n : ℕ) :
+    coeff (n + 1) (primeEulerLinear a * F) = coeff (n + 1) F - a * coeff n F := by
+  rw [primeEulerLinear, sub_mul, one_mul, map_sub, mul_assoc, coeff_C_mul,
+    show (X : PowerSeries R) = X ^ 1 by rw [pow_one], coeff_X_pow_mul]
+
+private theorem primeEulerLinear_prod_mul_geometric_coeff {R ι : Type*} [CommRing R]
+    (s : Finset ι) (a : ι → R) (n : ℕ) (hn : s.card ≤ n) :
+    coeff n ((∏ i ∈ s, primeEulerLinear (a i)) * unitGeometricSeries R) =
+      ∏ i ∈ s, (1 - a i) := by
+  classical
+  induction s using Finset.induction_on generalizing n with
+  | empty => simp [unitGeometricSeries_coeff]
+  | @insert i s hi ih =>
+    rw [Finset.card_insert_of_notMem hi] at hn
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+    have hs : s.card ≤ n := by omega
+    rw [Finset.prod_insert hi, Finset.prod_insert hi, mul_assoc,
+      primeEulerLinear_coeff_mul_succ, ih (n + 1) (by omega), ih n hs, sub_mul, one_mul]
+
+/-- Reconstruction for (12.5.1.4), p. 520. The weights combining cumulative
+windows are nonnegative when each reciprocal prime norm is at most one. -/
+theorem coeff_nonneg_primeWindingWindowWeights {ι : Type*} (s : Finset ι)
+    (r : ι → ℝ) (hr : ∀ i ∈ s, r i ≤ 1) (j : ℕ) :
+    0 ≤ coeff j (∏ i ∈ s, (1 - C (r i) * X) * invUnitsSub (1 : ℝˣ)) := by
+  change 0 ≤ coeff j (∏ i ∈ s, primeEulerLinear (r i) * unitGeometricSeries ℝ)
+  classical
+  have hfactor (i) (hi : i ∈ s) (n : ℕ) :
+      0 ≤ coeff n (primeEulerLinear (r i) * unitGeometricSeries ℝ) := by
+    cases n with
+    | zero => simp [coeff_zero_eq_constantCoeff, primeEulerLinear, unitGeometricSeries]
+    | succ n =>
+        rw [primeEulerLinear_coeff_mul_succ, unitGeometricSeries_coeff, unitGeometricSeries_coeff,
+          mul_one]
+        exact sub_nonneg.mpr (hr i hi)
+  clear hr
+  induction s using Finset.induction_on generalizing j with
+  | empty => by_cases hj : j = 0 <;> simp [coeff_one, hj]
+  | @insert i s hi ih =>
+    rw [Finset.prod_insert hi, coeff_mul]
+    exact Finset.sum_nonneg fun ab _ ↦ mul_nonneg (hfactor i (Finset.mem_insert_self _ _) _)
+      (ih _ (fun k hk ↦ hfactor k (Finset.mem_insert_of_mem hk)))
+
+/-- Reconstruction for (12.5.1.4), p. 520. After subtracting the constant depth
+profile, the weighted cumulative windows remove the local winding denominators. -/
+theorem sum_primeWindingWindows_eq_eulerNumerator {R ι : Type*} [CommRing R]
+    (s : Finset ι) (hs : s.Nonempty) (r y : ι → R) :
+    let A := ∏ i ∈ s, (1 - C (y i) * X) * invOfUnit (1 - C (r i) * X) 1
+    let W := ∏ i ∈ s, (1 - C (r i) * X) * invUnitsSub (1 : Rˣ)
+    ∑ ab ∈ Finset.antidiagonal s.card,
+        coeff ab.1 (A * (1 - X) ^ (s.card - 1)) * coeff ab.2 W =
+      ∏ i ∈ s, (1 - y i) := by
+  let A := ∏ i ∈ s, primeEulerLinear (y i) * invOfUnit (primeEulerLinear (r i)) 1
+  let W := ∏ i ∈ s, primeEulerLinear (r i) * unitGeometricSeries R
+  change (∑ ab ∈ Finset.antidiagonal s.card,
+    coeff ab.1 (A * (1 - X) ^ (s.card - 1)) * coeff ab.2 W) = _
+  have hlinear : primeEulerLinear (1 : R) = 1 - X := by simp [primeEulerLinear]
+  rw [← hlinear, ← coeff_mul]
+  have hA : A * W = (∏ i ∈ s, primeEulerLinear (y i)) *
+      unitGeometricSeries R ^ s.card := by
+    dsimp [A, W]
+    rw [← Finset.prod_mul_distrib, ← Finset.prod_const]
+    rw [← Finset.prod_mul_distrib]
+    apply Finset.prod_congr rfl
+    intro i _
+    have h := invOfUnit_mul (primeEulerLinear (r i)) (1 : Rˣ) (by simp [primeEulerLinear])
+    calc
+      _ = primeEulerLinear (y i) *
+          (invOfUnit (primeEulerLinear (r i)) 1 * primeEulerLinear (r i)) * unitGeometricSeries R := by
+            ac_rfl
+      _ = _ := by rw [h, mul_one]
+  have hgeom : unitGeometricSeries R * primeEulerLinear (1 : R) = 1 := by
+    exact unitGeometricSeries_mul_linear
+  have hpow : unitGeometricSeries R ^ s.card * primeEulerLinear (1 : R) ^ (s.card - 1) =
+      unitGeometricSeries R := by
+    calc
+      _ = unitGeometricSeries R *
+          (unitGeometricSeries R * primeEulerLinear (1 : R)) ^ (s.card - 1) := by
+        rw [mul_pow, ← mul_assoc, ← pow_succ', Nat.sub_add_cancel hs.card_pos]
+      _ = _ := by rw [hgeom, one_pow, mul_one]
+  rw [mul_right_comm, hA, mul_assoc, hpow]
+  exact primeEulerLinear_prod_mul_geometric_coeff s y s.card le_rfl
+
+end RiemannMasullo.Isolated
+
+end PrimeWindingWindows
 
 
 section DirichletInversePolynomial
