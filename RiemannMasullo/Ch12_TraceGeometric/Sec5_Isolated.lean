@@ -45102,6 +45102,39 @@ theorem norm_sq_exteriorCapLoss_eq {H : Type*}
   rw [hsplit', hsplit]
   abel
 
+open ContinuousLinearMap in
+/-- Reconstruction for (12.5.1.4), p. 520. For a left-causal old theta
+operator and cap word, the difference between the receiving composition
+and its finite causal conjugate is a relative commutator applied to the
+incoming block from beyond the cap. The block equations express that
+the receiving inverse is a right inverse of old theta. -/
+theorem receivingCapDefect_eq_relativeCommutator
+    {𝕜 H J : Type*} [NontriviallyNormedField 𝕜] [NormedAddCommGroup H] [NormedSpace 𝕜 H]
+    [NormedAddCommGroup J] [NormedSpace 𝕜 J]
+    (E C B R : H →L[𝕜] H) (Ecross Ccross : J →L[𝕜] H)
+    (Eout Cout : J →L[𝕜] J) (Bcross : H →L[𝕜] J)
+    (hER : E.comp R = ContinuousLinearMap.id 𝕜 H) (hRE : R.comp E = ContinuousLinearMap.id 𝕜 H)
+    (hEB : E.comp B + Ecross.comp Bcross = ContinuousLinearMap.id 𝕜 H)
+    (hout : Eout.comp Bcross = 0) :
+    let K := E.comp C - C.comp E
+    let Kcross := E.comp Ccross + Ecross.comp Cout - C.comp Ecross - Ccross.comp Eout
+    E.comp (C.comp B) + E.comp (Ccross.comp Bcross) +
+        Ecross.comp (Cout.comp Bcross) - E.comp (C.comp R) =
+      (Kcross - K.comp (R.comp Ecross)).comp Bcross := by
+  have hB : B = R - R.comp (Ecross.comp Bcross) := by
+    apply eq_sub_of_add_eq
+    calc
+      B + R.comp (Ecross.comp Bcross) = R.comp (E.comp B + Ecross.comp Bcross) := by
+        simp [comp_add, ← comp_assoc, hRE]
+      _ = R := by rw [hEB, comp_id]
+  have hcancel : C.comp (E.comp (R.comp (Ecross.comp Bcross))) =
+      C.comp (Ecross.comp Bcross) := by
+    rw [← comp_assoc E R, hER, id_comp]
+  dsimp only
+  rw [hB]
+  simp only [comp_sub, sub_comp, add_comp, comp_assoc, hout, comp_zero, sub_zero, hcancel]
+  abel
+
 private theorem integrate_exteriorCapPolynomial_bound {d : ℝ} (hd : 0 < d) :
     IntegrableOn (fun s : ℝ ↦ Real.exp (-d*s) * (2*(1+s^2))^2) (Ioi 0) := by
   have h (n : ℕ) : IntegrableOn (fun s : ℝ ↦ s^n * Real.exp (-d*s)) (Ioi 0) := by
