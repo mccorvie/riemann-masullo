@@ -44961,6 +44961,105 @@ end RiemannMasullo.Isolated
 end PrimeWindingWindows
 
 
+section TailoredPrimeResidue
+
+namespace RiemannMasullo.Isolated
+
+open Filter MeasureTheory Set Topology
+
+/-- Reconstruction for (12.5.1.4), p. 520. The order-four advance
+compensation splits into five lag moments,
+with nonnegative output coefficients on the positive chart. -/
+theorem quartic_nativeAdvanceWeight_lag_moments (u r : ℝ) (hu : 0 ≤ u) :
+    (1 + (u - r)^2)^2 =
+      (1 + u^2)^2 + (4 * u^3 + 4 * u) * (-r) +
+        (6 * u^2 + 2) * (-r)^2 + (4 * u) * (-r)^3 + (-r)^4 ∧
+      0 ≤ 4 * u^3 + 4 * u ∧ 0 ≤ 6 * u^2 + 2 ∧ 0 ≤ 4 * u := by
+  refine ⟨by ring, by positivity, by positivity, by positivity⟩
+
+/-- Reconstruction for (12.5.1.4), p. 520. On the positive receiving wing,
+translating the order-four weighted pairing moves the advance to its adjoint. -/
+theorem integral_Ioi_quartic_nativeAdvanceWeight {E : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] (f : ℝ → ℝ → E) (b T d : ℝ) :
+    (∫ t in Ioi T,
+      (Real.exp (2 * b * t) * (1 + t^2)^2 * (1 + (t+d)^2)^2) • f t (t+d)) =
+      Real.exp (-2 * b * d) • (∫ u in Ioi (T+d),
+        (Real.exp (2 * b * u) * (1 + (u-d)^2)^2 * (1 + u^2)^2) • f (u-d) u) := by
+  let g (u : ℝ) :=
+    (Real.exp (2 * b * u) * (1 + (u-d)^2)^2 * (1 + u^2)^2) • f (u-d) u
+  change _ = Real.exp (-2 * b * d) • ∫ u in Ioi (T+d), g u
+  rw [← integral_smul, ← integral_indicator measurableSet_Ioi, ← integral_indicator measurableSet_Ioi]
+  rw [← integral_add_right_eq_self (indicator (Ioi (T + d)) (fun u ↦ Real.exp (-2*b*d) • g u)) d]
+  apply integral_congr_ae
+  filter_upwards [] with t
+  by_cases ht : T < t
+  · have hs : T + d < t + d := by linarith
+    rw [indicator_of_mem ht, indicator_of_mem hs]
+    dsimp [g]
+    rw [add_sub_cancel_right, smul_smul]
+    have he : Real.exp (-2 * b * d) * Real.exp (2 * b * (t+d)) = Real.exp (2 * b * t) := by
+      rw [← Real.exp_add]
+      congr 1
+      ring
+    rw [← mul_assoc, ← mul_assoc, he]
+  · have hs : ¬ T + d < t + d := by linarith
+    rw [indicator_of_notMem ht, indicator_of_notMem hs]
+
+private def quarticPrimeResidue (m : ℕ) (u : ℝ) : ℝ :=
+  ∑ j ∈ Finset.range 5, (Nat.choose 4 j : ℝ) * (Nat.choose m (j+1) : ℝ) *
+    (-2 : ℝ)^j * u^(4-j)
+
+/-- The pole of multiplicity `m` contributes `m` to the normalized leading
+coefficient at either fixed displacement of the quartic observer. -/
+private theorem tendsto_quarticPrimeResidue_shift_div (m : ℕ) (a : ℝ) :
+    Tendsto (fun u ↦ quarticPrimeResidue m (u+a) / u^4) atTop (𝓝 (m : ℝ)) := by
+  let c (j : ℕ) : ℝ := (Nat.choose 4 j : ℝ) * (Nat.choose m (j+1) : ℝ) * (-2 : ℝ)^j
+  have hlim : ∀ j ∈ Finset.range 5,
+      Tendsto (fun u : ℝ ↦ c j * (u+a)^(4-j) / u^4) atTop
+        (𝓝 (if j = 0 then (m : ℝ) else 0)) := by
+    intro j hj
+    have hj' : j ≤ 4 := Nat.le_of_lt_succ (Finset.mem_range.mp hj)
+    have hbase : Tendsto (fun u : ℝ ↦ 1 + a * u⁻¹) atTop (𝓝 1) := by
+      simpa using (tendsto_const_nhds.add (tendsto_inv_atTop_zero.const_mul a) :
+        Tendsto (fun u : ℝ ↦ 1 + a * u⁻¹) atTop (𝓝 (1 + a * 0)))
+    have hp : Tendsto (fun u : ℝ ↦ c j * ((1 + a*u⁻¹)^(4-j) * (u⁻¹)^j))
+        atTop (𝓝 (if j = 0 then (m : ℝ) else 0)) := by
+      have h := ((hbase.pow (4-j)).mul (tendsto_inv_atTop_zero.pow j)).const_mul (c j)
+      by_cases h0 : j = 0
+      · subst j
+        simpa [c] using h
+      · simpa [h0, zero_pow h0] using h
+    apply hp.congr'
+    filter_upwards [eventually_gt_atTop (0 : ℝ)] with u hu
+    have hexp : u^(4-j) * u^j = u^4 := by rw [← pow_add, Nat.sub_add_cancel hj']
+    have heq : u + a = u * (1 + a * u⁻¹) := by
+      field_simp [hu.ne']
+    rw [heq, mul_pow, inv_pow, div_eq_mul_inv, ← hexp, mul_inv]
+    field_simp [hu.ne']
+  have h := tendsto_finsetSum (s := Finset.range 5) hlim
+  simpa [quarticPrimeResidue, c, Finset.sum_div] using h
+
+/-- Reconstruction for (12.5.1.4), p. 520. The two displaced pure-advance
+contributions of the quartic marks retain a nonzero leading exterior residue. -/
+theorem tendsto_quarticPrimeResidue_windowCombination (m : ℕ) :
+    Tendsto (fun u : ℝ ↦
+      let P (v : ℝ) := ∑ j ∈ Finset.range 5, (Nat.choose 4 j : ℝ) *
+        (Nat.choose m (j+1) : ℝ) * (-2 : ℝ)^j * v^(4-j)
+      (5 * P (u+2) - 6 * P (u+1)) / u^4) atTop (𝓝 (-(m : ℝ))) := by
+  have h₁ := (tendsto_quarticPrimeResidue_shift_div m 2).const_mul 5
+  have h₂ := (tendsto_quarticPrimeResidue_shift_div m 1).const_mul 6
+  convert h₁.sub h₂ using 1
+  · ext u
+    dsimp [quarticPrimeResidue]
+    ring
+  · congr 1
+    ring
+
+end RiemannMasullo.Isolated
+
+end TailoredPrimeResidue
+
+
 section DirichletInversePolynomial
 
 open scoped BigOperators
