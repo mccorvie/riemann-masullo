@@ -6971,6 +6971,18 @@ end CenteredPrimeCoefficients
 
 section LogWidthAnnulus
 
+/-- Paper: (12.4.1.23), p. 518, with the spatial lower radius of
+footnote 2 on p. 514.
+Reconstruction: Independently restricting the spatial and Fourier log
+radii inserts the length of the intersection of their shifted intervals.
+This length is a signed sum of four one-sided aperture ramps. -/
+theorem logAnnulus_overlap_eq_ramp_sub (a b c d v : ℝ) (hab : a ≤ b) (hcd : c ≤ d) :
+    max 0 (min b (v - c) - max a (v - d)) =
+      max 0 (b + d - v) - max 0 (a + d - v) -
+        max 0 (b + c - v) + max 0 (a + c - v) := by
+  simp only [min_def, max_def]
+  split_ifs <;> linarith
+
 /-- At the two faces of an input annulus, dilation subtracts the rescaled
 width profile. Integration with the logarithmic width measure leaves the
 profile on the interval between the two scales. -/
@@ -8000,6 +8012,87 @@ theorem prod_eulerBlaschke_eq_shiftedPhase {ι : Type*} (s : Finset ι)
       (star (a i) * Complex.exp (z * (delay i : ℂ))) = star (a i) := by
     rw [mul_left_comm, ← Complex.exp_add, neg_mul, neg_add_cancel, Complex.exp_zero, mul_one]
   rw [h]
+
+/-- With critical-line Euler parameter `b` and Mellin shift multiplier
+`c`, this is the increment of the finite Euler phase in the orbital
+aperture transform. -/
+def eulerAperturePhaseIncrement (b c : ℂ) : ℂ :=
+  ((1 - star b) * (1 - c * b)) / ((1 - b) * (1 - star b / c))
+
+private theorem norm_sub_inv_star {c : ℂ} (hc : 0 < ‖c‖) :
+    ‖c - (star c)⁻¹‖ = |‖c‖ - ‖c‖⁻¹| := by
+  have hc0 : c ≠ 0 := norm_ne_zero_iff.mp hc.ne'
+  have hs0 : star c ≠ 0 := by simpa using hc0
+  have heq : c - (star c)⁻¹ = (c * star c - 1) / star c := by
+    field_simp [hs0]
+  have hnum : c * star c - 1 = ((‖c‖ ^ 2 - 1 : ℝ) : ℂ) := by
+    rw [Complex.ofReal_sub, Complex.ofReal_one]
+    have hmul : c * star c = ((‖c‖ ^ 2 : ℝ) : ℂ) := by
+      simpa only [starRingEnd_apply, Complex.ofReal_pow] using (Complex.mul_conj' c)
+    rw [hmul]
+  rw [heq, hnum, norm_div, norm_star, Complex.norm_real, Real.norm_eq_abs]
+  calc
+    |‖c‖ ^ 2 - 1| / ‖c‖ = |(‖c‖ ^ 2 - 1) / ‖c‖| := by
+      rw [abs_div, abs_of_pos hc]
+    _ = _ := by
+      congr 1
+      field_simp [hc.ne']
+
+private theorem norm_eulerAperturePhaseIncrement_le_exp {b c : ℂ}
+    (hb : ‖b‖ < 1) (hc : ‖b‖ < ‖c‖) :
+    ‖eulerAperturePhaseIncrement b c‖ ≤
+      Real.exp (‖b‖ * |‖c‖ - ‖c‖⁻¹| / (1 - ‖b‖ / ‖c‖)) := by
+  have hcpos : 0 < ‖c‖ := (norm_nonneg b).trans_lt hc
+  have hdivlt : ‖b‖ / ‖c‖ < 1 := (div_lt_iff₀ hcpos).2 (by simpa using hc)
+  have hb₀ : 0 < ‖(1 : ℂ) - b‖ := by
+    have := norm_sub_norm_le (1 : ℂ) b
+    rw [norm_one] at this
+    exact (sub_pos.mpr hb).trans_le this
+  have hden : 1 - ‖b‖ / ‖c‖ ≤ ‖(1 : ℂ) - b / star c‖ := by
+    simpa only [norm_one, norm_div, norm_star] using norm_sub_norm_le (1 : ℂ) (b / star c)
+  have hden₀ : 0 < ‖(1 : ℂ) - b / star c‖ := (sub_pos.mpr hdivlt).trans_le hden
+  have hD₀ : 0 ≤ ‖b‖ * |‖c‖ - ‖c‖⁻¹| := by
+    rw [← norm_sub_inv_star hcpos]
+    positivity
+  have hconj₁ : ‖(1 : ℂ) - star b‖ = ‖(1 : ℂ) - b‖ := by
+    simpa only [star_sub, star_one] using (norm_star ((1 : ℂ) - b))
+  have hconj₂ : ‖(1 : ℂ) - star b / c‖ = ‖(1 : ℂ) - b / star c‖ := by
+    simpa only [star_sub, star_one, star_div₀, star_star] using
+      (norm_star ((1 : ℂ) - b / star c))
+  have hsum : ‖(1 : ℂ) - c * b‖ ≤ ‖(1 : ℂ) - b / star c‖ +
+      ‖b‖ * |‖c‖ - ‖c‖⁻¹| := by
+    have heq : (1 : ℂ) - c * b = (1 - b / star c) + b * ((star c)⁻¹ - c) := by
+      rw [div_eq_mul_inv]
+      ring
+    rw [heq]
+    apply (norm_add_le _ _).trans_eq
+    rw [norm_mul, norm_sub_rev (star c)⁻¹ c, norm_sub_inv_star hcpos]
+  calc
+    ‖eulerAperturePhaseIncrement b c‖ =
+        ‖(1 : ℂ) - c * b‖ / ‖(1 : ℂ) - b / star c‖ := by
+      rw [eulerAperturePhaseIncrement, norm_div, norm_mul, norm_mul, hconj₁, hconj₂,
+        mul_div_mul_left _ _ hb₀.ne']
+    _ ≤ 1 + ‖b‖ * |‖c‖ - ‖c‖⁻¹| / ‖(1 : ℂ) - b / star c‖ := by
+      convert div_le_div_of_nonneg_right hsum hden₀.le using 1
+      rw [add_div, div_self hden₀.ne']
+    _ ≤ 1 + ‖b‖ * |‖c‖ - ‖c‖⁻¹| / (1 - ‖b‖ / ‖c‖) :=
+      add_le_add_right (div_le_div_of_nonneg_left hD₀ (sub_pos.mpr hdivlt) hden) 1
+    _ ≤ _ := by
+      simpa only [add_comm] using
+        (Real.add_one_le_exp (‖b‖ * |‖c‖ - ‖c‖⁻¹| / (1 - ‖b‖ / ‖c‖)))
+
+/-- Paper: (12.4.1.23)–(12.4.1.27), pp. 518–519.
+Reconstruction: Bound the finite Euler part of the normalized aperture
+transform by the sum of the radial changes in the individual factors.
+The same bound applies on either side of the critical line. -/
+theorem norm_prod_eulerAperturePhaseIncrement_le_exp {ι : Type*}
+    (S : Finset ι) (b c : ι → ℂ) (hb : ∀ p ∈ S, ‖b p‖ < 1)
+    (hc : ∀ p ∈ S, ‖b p‖ < ‖c p‖) :
+    ‖∏ p ∈ S, eulerAperturePhaseIncrement (b p) (c p)‖ ≤
+      Real.exp (∑ p ∈ S, ‖b p‖ * |‖c p‖ - ‖c p‖⁻¹| / (1 - ‖b p‖ / ‖c p‖)) := by
+  rw [norm_prod, Real.exp_sum]
+  exact Finset.prod_le_prod₀ (fun p _ ↦ norm_nonneg _)
+    (fun p hp ↦ norm_eulerAperturePhaseIncrement_le_exp (hb p hp) (hc p hp))
 
 /-- Paper: Theorem 11.3.2.1, pp. 495–496, and Theorem 12.5.1.1, p. 520.
 Reconstruction: for an isometric prime delay `S`, an observer on the
