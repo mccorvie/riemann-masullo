@@ -3645,6 +3645,87 @@ theorem riemannZeta_removedEuler_mul_sLocalFourier (P : Finset ℕ)
   field_simp [hEuler, Complex.Gammaℝ_ne_zero_of_re_pos hs,
     Complex.Gammaℝ_ne_zero_of_re_pos hs₁]
 
+/-- The finite inverse Euler factor changes by a controlled amount under a
+nonnegative real shift. The estimate holds for arbitrary coefficients of norm at
+most one, so it also applies to the unitary finite factors in the Abel cutoff
+comparison at (12.5.1.4), p. 520. -/
+theorem norm_finiteEuler_shift_div_sub_one_le (P : Finset ℕ) (hP : ∀ p ∈ P, 1 < p)
+    (ω : ℕ → ℂ) (hω : ∀ p ∈ P, ‖ω p‖ ≤ 1) {s : ℂ} (hs : 0 < s.re)
+    {l : ℝ} (hl : 0 ≤ l) :
+    let F (z : ℂ) := ∏ p ∈ P, (1 - ω p * (p : ℂ) ^ (-z))
+    let C := ∑ p ∈ P, Real.log p * (p : ℝ) ^ (-s.re) / (1 - (p : ℝ) ^ (-s.re))
+    ‖F (s + (l : ℂ)) / F s - 1‖ ≤ l * C * Real.exp (l * C) := by
+  intro F C
+  let r (p : ℕ) := (p : ℝ) ^ (-s.re)
+  let u (p : ℕ) := ω p * (p : ℂ) ^ (-s)
+  let t (p : ℕ) := Real.exp (-l * Real.log p)
+  let d (p : ℕ) := u p * (1 - (t p : ℂ)) / (1 - u p)
+  have hr {p} (hp : p ∈ P) : r p < 1 :=
+    Real.rpow_lt_one_of_one_lt_of_neg (by exact_mod_cast hP p hp) (neg_lt_zero.mpr hs)
+  have hnorm {p} (hp : p ∈ P) : ‖u p‖ ≤ r p := by
+    have hp0 : 0 < p := zero_lt_one.trans (hP p hp)
+    dsimp only [u]
+    rw [norm_mul, Complex.norm_natCast_cpow_of_pos hp0, Complex.neg_re]
+    exact mul_le_of_le_one_left (by positivity) (hω p hp)
+  have hden {p} (hp : p ∈ P) : 1 - r p ≤ ‖1 - u p‖ := by
+    have hh := norm_sub_norm_le (1 : ℂ) (u p)
+    rw [norm_one] at hh
+    exact (sub_le_sub_left (hnorm hp) _).trans hh
+  have hnonzero {p} (hp : p ∈ P) : (1 - u p) ≠ 0 := by
+    exact norm_pos_iff.mp ((sub_pos.mpr (hr hp)).trans_le (hden hp))
+  have hfactor {p} (hp : p ∈ P) :
+      (1 - ω p * (p : ℂ) ^ (-(s + (l : ℂ)))) / (1 - u p) = 1 + d p := by
+    have hp0 : (0 : ℝ) < p := by exact_mod_cast zero_lt_one.trans (hP p hp)
+    have hpC : (p : ℂ) ≠ 0 := by exact_mod_cast hp0.ne'
+    have ht : (p : ℂ) ^ (-(l : ℂ)) = (t p : ℂ) := by
+      rw [← Complex.ofReal_natCast, ← Complex.ofReal_neg, ← Complex.ofReal_cpow hp0.le,
+        Real.rpow_def_of_pos hp0, mul_comm]
+    rw [neg_add, Complex.cpow_add _ _ hpC, ht, ← mul_assoc]
+    change (1 - u p * (t p : ℂ)) / (1 - u p) = 1 + d p
+    dsimp [d]
+    field_simp [hnonzero hp]
+    ring
+  have hd {p} (hp : p ∈ P) : ‖d p‖ ≤ l * (Real.log p * r p / (1 - r p)) := by
+    have hlog : 0 ≤ Real.log p := Real.log_nonneg (by exact_mod_cast (hP p hp).le)
+    have htl : t p ≤ 1 := by
+      dsimp [t]
+      exact Real.exp_le_one_iff.mpr (mul_nonpos_of_nonpos_of_nonneg (by linarith) hlog)
+    have hts : 1 - t p ≤ l * Real.log p := by
+      dsimp [t]
+      linarith [Real.add_one_le_exp (-l * Real.log p)]
+    have ht_norm : ‖(1 : ℂ) - (t p : ℂ)‖ = 1 - t p := by
+      rw [← Complex.ofReal_one, ← Complex.ofReal_sub, Complex.norm_real, Real.norm_eq_abs,
+        abs_of_nonneg (sub_nonneg.mpr htl)]
+    dsimp only [d]
+    rw [norm_div, norm_mul, ht_norm]
+    calc
+      _ ≤ ‖u p‖ * (1 - t p) / (1 - r p) :=
+        div_le_div_of_nonneg_left (mul_nonneg (norm_nonneg _) (sub_nonneg.mpr htl))
+          (sub_pos.mpr (hr hp)) (hden hp)
+      _ ≤ r p * (l * Real.log p) / (1 - r p) :=
+        div_le_div_of_nonneg_right
+          (mul_le_mul (hnorm hp) hts (sub_nonneg.mpr htl) (by positivity))
+          (sub_nonneg.mpr (hr hp).le)
+      _ = _ := by ring
+  have hprod : F (s + (l : ℂ)) / F s = ∏ p ∈ P, (1 + d p) := by
+    dsimp [F]
+    rw [← Finset.prod_div_distrib]
+    refine Finset.prod_congr rfl fun p hp ↦ ?_
+    exact hfactor hp
+  have hsumb : (∑ p ∈ P, ‖d p‖) ≤ l * C := by
+    dsimp only [C]
+    rw [Finset.mul_sum]
+    exact Finset.sum_le_sum (fun p hp ↦ hd hp)
+  rw [hprod]
+  calc
+    _ ≤ Real.exp (∑ p ∈ P, ‖d p‖) - 1 := P.norm_prod_one_add_sub_one_le d
+    _ ≤ Real.exp (l * C) - 1 := sub_le_sub_right (Real.exp_le_exp.mpr hsumb) _
+    _ ≤ _ := by
+      have h := mul_le_mul_of_nonneg_right (Real.add_one_le_exp (-(l * C)))
+        (Real.exp_pos (l * C)).le
+      rw [← Real.exp_add, neg_add_cancel, Real.exp_zero, add_mul, one_mul, neg_mul] at h
+      linarith only [h]
+
 /-- For the comparison in §12.3, p. 514, and (12.4.1.8)–(12.4.1.10), pp. 516–517.
 For an intertwining of the Fourier and convolution actions, only the two cutoff
 commutators remain in the transport of the composed semilocal action. -/
