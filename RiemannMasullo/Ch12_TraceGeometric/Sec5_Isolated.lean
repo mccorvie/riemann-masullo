@@ -79,6 +79,7 @@ import Mathlib.NumberTheory.LSeries.Injectivity
 import Mathlib.NumberTheory.SumPrimeReciprocals
 import Mathlib.Probability.Distributions.Bernoulli
 public import Mathlib.Probability.Moments.ComplexMGF
+public import Mathlib.RingTheory.PowerSeries.Exp
 public import Mathlib.RingTheory.PowerSeries.Inverse
 public import Mathlib.RingTheory.PowerSeries.WellKnown
 import Mathlib.Topology.Algebra.Group.OpenMapping
@@ -8087,6 +8088,87 @@ theorem integrableOn_and_integral_negativeAbel_le_of_forward_majorant
   exact (ENNReal.ofReal_le_ofReal_iff (mul_nonneg hK (integral_nonneg hF))).mp hmajor
 
 end ForwardAbel
+
+section ReflectedPairAperture
+
+private theorem reflectedPair_coeff_one_add_X_pow (n k : ℕ) :
+    PowerSeries.coeff k ((1 + PowerSeries.X : PowerSeries ℝ) ^ n) =
+      (n.choose k : ℝ) := by
+  simpa only [← Polynomial.coe_X, ← Polynomial.coe_one, ← Polynomial.coe_add,
+    ← Polynomial.coe_pow, Polynomial.coeff_coe] using Polynomial.coeff_one_add_X_pow ℝ n k
+
+/-- Paper: §12.3, p. 514, and (12.5.1.4), p. 520.
+Reconstruction: The scaled aperture weight for a reflected pair of
+order-`m` zeros in the ordered mixed Euler sum, before multiplication
+by the outside exponential. The index-one term uses only the
+constant coefficient. -/
+def reflectedPairApertureWeight (m : ℕ) (t : ℝ) : ℝ :=
+  ∑ j ∈ Finset.Icc 1 m,
+    (m.choose j : ℝ) * ((2 * j - 2).choose (j - 1) : ℝ) *
+      PowerSeries.coeff (2 * j - 2)
+        ((1 + PowerSeries.X : PowerSeries ℝ) ^ (j - 2) *
+          PowerSeries.rescale t (PowerSeries.exp ℝ))
+
+private theorem coeff_reflectedPair_pos_of_nonneg (t : ℝ) (ht : 0 ≤ t) (j : ℕ) :
+    0 ≤ PowerSeries.coeff (2 * j - 2)
+      ((1 + PowerSeries.X : PowerSeries ℝ) ^ (j - 2) *
+        PowerSeries.rescale t (PowerSeries.exp ℝ)) := by
+  rw [PowerSeries.coeff_mul]
+  refine Finset.sum_nonneg fun p _ ↦ mul_nonneg ?_ ?_
+  · rw [reflectedPair_coeff_one_add_X_pow]
+    positivity
+  · rw [PowerSeries.coeff_rescale, PowerSeries.coeff_exp]
+    apply mul_nonneg (pow_nonneg ht _)
+    change 0 ≤ ((1 / (p.2.factorial : ℚ) : ℚ) : ℝ)
+    exact Rat.cast_nonneg.mpr (by positivity)
+
+private theorem rescale_exp_zero :
+    PowerSeries.rescale (0 : ℝ) (PowerSeries.exp ℝ) = 1 := by
+  ext n
+  cases n <;> simp [PowerSeries.coeff_one]
+
+/-- At zero scaled aperture the normalized reflected-pair residue has
+exactly its original zero multiplicity. -/
+theorem reflectedPairApertureWeight_zero (m : ℕ) :
+    reflectedPairApertureWeight m 0 = m := by
+  by_cases hm : m = 0
+  · simp [hm, reflectedPairApertureWeight]
+  have hmem : 1 ∈ Finset.Icc 1 m := Finset.mem_Icc.mpr
+    ⟨le_rfl, Nat.one_le_iff_ne_zero.mpr hm⟩
+  rw [reflectedPairApertureWeight, Finset.sum_eq_single_of_mem 1 hmem]
+  · simp
+  · intro j hj hj1
+    have hjlo := (Finset.mem_Icc.mp hj).1
+    rw [rescale_exp_zero, mul_one, reflectedPair_coeff_one_add_X_pow,
+      Nat.choose_eq_zero_of_lt (by omega : j - 2 < 2 * j - 2)]
+    simp
+
+/-- Every nonnegative scaled aperture retains the reflected-pair
+residue weight from the first term of its expansion. -/
+theorem multiplicity_le_reflectedPairApertureWeight (m : ℕ) {t : ℝ} (ht : 0 ≤ t) :
+    (m : ℝ) ≤ reflectedPairApertureWeight m t := by
+  by_cases hm : m = 0
+  · simp [hm, reflectedPairApertureWeight]
+  have hmem : 1 ∈ Finset.Icc 1 m := Finset.mem_Icc.mpr
+    ⟨le_rfl, Nat.one_le_iff_ne_zero.mpr hm⟩
+  unfold reflectedPairApertureWeight
+  have hh : ∀ j ∈ Finset.Icc 1 m,
+      0 ≤ (m.choose j : ℝ) * ((2 * j - 2).choose (j - 1) : ℝ) *
+        PowerSeries.coeff (2 * j - 2)
+          ((1 + PowerSeries.X : PowerSeries ℝ) ^ (j - 2) *
+            PowerSeries.rescale t (PowerSeries.exp ℝ)) := by
+    intro j _
+    exact mul_nonneg (by positivity) (coeff_reflectedPair_pos_of_nonneg t ht j)
+  simpa [PowerSeries.coeff_rescale] using Finset.single_le_sum hh hmem
+
+theorem multiplicity_le_exp_mul_reflectedPairApertureWeight (m : ℕ)
+    {t : ℝ} (ht : 0 ≤ t) :
+    (m : ℝ) ≤ Real.exp t * reflectedPairApertureWeight m t := by
+  have h := multiplicity_le_reflectedPairApertureWeight m ht
+  exact h.trans (le_mul_of_one_le_left ((Nat.cast_nonneg m).trans h)
+    (Real.one_le_exp_iff.mpr ht))
+
+end ReflectedPairAperture
 
 section CausalPrefixNorm
 
