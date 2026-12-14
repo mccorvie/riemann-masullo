@@ -44063,6 +44063,125 @@ end RiemannMasullo.Isolated
 end RationalFirstCellAnalytic
 
 
+section CofinalStageAveraging
+
+open scoped BigOperators
+
+namespace RiemannMasullo.Isolated
+
+variable {ι : Type*} [DecidableEq ι]
+
+/-- The mean of a scalar stage observable under independent insertions.
+The complex parameter gives the polynomial extension of the mean. -/
+noncomputable def stageInsertionMean (P : ι → ℂ) (S : Finset ι)
+    (T : Finset ι → ℂ) (t : ℂ) : ℂ :=
+  ∑ J ∈ S.powerset, (∏ p ∈ S, if p ∈ J then t * P p else 1 - t * P p) * T J
+
+/-- The expected Euler multiplier of independent finite-prime insertions. -/
+theorem stageInsertionMean_euler (P D : ι → ℂ) (S : Finset ι) (t : ℂ) :
+    stageInsertionMean P S (fun J ↦ ∏ p ∈ J, D p) t =
+      ∏ p ∈ S, (1 + t * P p * (D p - 1)) := by
+  simp only [stageInsertionMean]
+  trans ∑ J ∈ S.powerset, (∏ p ∈ J, t * P p * D p) * ∏ p ∈ S \ J, (1 - t * P p)
+  · refine Finset.sum_congr rfl fun J hJ ↦ ?_
+    have hsub := Finset.mem_powerset.mp hJ
+    rw [← Finset.prod_sdiff (f := fun p ↦ if p ∈ J then t * P p else 1 - t * P p) hsub]
+    have h₁ : (∏ p ∈ J, if p ∈ J then t * P p else 1 - t * P p) =
+        ∏ p ∈ J, t * P p := Finset.prod_congr rfl fun p hp ↦ by simp [hp]
+    have h₂ : (∏ p ∈ S \ J, if p ∈ J then t * P p else 1 - t * P p) =
+        ∏ p ∈ S \ J, (1 - t * P p) :=
+      Finset.prod_congr rfl fun p hp ↦ by simp [(Finset.mem_sdiff.mp hp).2]
+    have hprod : (∏ p ∈ J, t * P p * D p) =
+        (∏ p ∈ J, t * P p) * ∏ p ∈ J, D p := Finset.prod_mul_distrib
+    rw [h₁, h₂, hprod]
+    ac_rfl
+  rw [← Finset.prod_add (fun p ↦ t * P p * D p) (fun p ↦ 1 - t * P p)]
+  refine Finset.prod_congr rfl fun p _ ↦ ?_
+  ring
+
+/-- Differentiating the average stage scalar gives the signed single-insertion
+average, without estimating either of the two stage traces individually. -/
+theorem hasDerivAt_stageInsertionMean (P : ι → ℂ) (S : Finset ι)
+    (T : Finset ι → ℂ) (t : ℂ) :
+    HasDerivAt (stageInsertionMean P S T)
+      (∑ p ∈ S, P p * stageInsertionMean P (S.erase p)
+        (fun J ↦ T (insert p J) - T J) t) t := by
+  let f (J : Finset ι) (p : ι) (z : ℂ) :=
+    if p ∈ J then z * P p else 1 - z * P p
+  let f' (J : Finset ι) (p : ι) := if p ∈ J then P p else -P p
+  have hf (J : Finset ι) (p : ι) : HasDerivAt (f J p) (f' J p) t := by
+    have h := (hasDerivAt_id t).mul_const (P p)
+    by_cases hp : p ∈ J
+    · simpa [f, f', hp] using h
+    · simpa [f, f', hp] using (h.const_sub 1)
+  have hprod (J : Finset ι) : HasDerivAt (fun z ↦ (∏ p ∈ S, f J p z) * T J)
+      ((∑ p ∈ S, (∏ q ∈ S.erase p, f J q t) * f' J p) * T J) t :=
+    (HasDerivAt.fun_finsetProd (fun p (_ : p ∈ S) ↦ hf J p)).mul_const (T J)
+  refine (HasDerivAt.fun_sum fun J (_ : J ∈ S.powerset) ↦ hprod J).congr_deriv ?_
+  simp_rw [Finset.sum_mul]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun p hp ↦ ?_
+  have hS := Finset.insert_erase hp
+  have hpe := Finset.notMem_erase p S
+  conv_lhs => rw [← hS, Finset.sum_powerset_insert hpe]
+  rw [stageInsertionMean, Finset.mul_sum, ← Finset.sum_add_distrib]
+  refine Finset.sum_congr rfl fun J hJ ↦ ?_
+  have hpJ : p ∉ J := fun h ↦ hpe (Finset.mem_powerset.mp hJ h)
+  have he (q : ι) (hq : q ∈ S.erase p) :
+      f (insert p J) q t = f J q t := by
+    simp [f, (Finset.mem_erase.mp hq).1]
+  simp only [hS]
+  rw [Finset.prod_congr rfl he]
+  simp only [f', hpJ, ite_false, Finset.mem_insert_self, ite_true]
+  change (∏ q ∈ S.erase p, f J q t) * -P p * T J +
+      (∏ q ∈ S.erase p, f J q t) * P p * T (insert p J) =
+    P p * ((∏ q ∈ S.erase p, f J q t) * (T (insert p J) - T J))
+  ring
+
+open MeasureTheory in
+/-- Reconstruction for (12.5.1.4), p. 520. On a common receiving line,
+averaging the ideal stage integrals inserts the averaged Euler factors. -/
+theorem stageInsertionMean_integral_euler {X : Type*} [MeasurableSpace X]
+    (μ : MeasureTheory.Measure X) (P : ι → ℂ) (D : ι → X → ℂ)
+    (S : Finset ι) (K : X → ℂ) (t : ℂ)
+    (hK : ∀ J ⊆ S, Integrable (fun x ↦ K x * ∏ p ∈ J, D p x) μ) :
+    stageInsertionMean P S (fun J ↦ ∫ x, K x * ∏ p ∈ J, D p x ∂μ) t =
+      ∫ x, K x * ∏ p ∈ S, (1 + t * P p * (D p x - 1)) ∂μ := by
+  simp only [stageInsertionMean, ← integral_const_mul]
+  rw [← integral_finsetSum]
+  · apply integral_congr_ae
+    filter_upwards [] with x
+    calc
+      _ = K x * stageInsertionMean P S (fun J ↦ ∏ p ∈ J, D p x) t := by
+        rw [stageInsertionMean, Finset.mul_sum]
+        refine Finset.sum_congr rfl fun J _ ↦ ?_
+        ring
+      _ = _ := by rw [stageInsertionMean_euler]
+  · intro J hJ
+    exact (hK J (Finset.mem_powerset.mp hJ)).const_mul _
+
+open MeasureTheory in
+/-- The derivative of the averaged receiving-line Euler integral is the
+weighted sum of signed one-prime insertions into the other random stages. -/
+theorem hasDerivAt_stageInsertionEulerIntegral {X : Type*} [MeasurableSpace X]
+    (μ : MeasureTheory.Measure X) (P : ι → ℂ) (D : ι → X → ℂ)
+    (S : Finset ι) (K : X → ℂ) (t : ℂ)
+    (hK : ∀ J ⊆ S, Integrable (fun x ↦ K x * ∏ p ∈ J, D p x) μ) :
+    HasDerivAt (fun z : ℂ ↦ ∫ x, K x * ∏ p ∈ S, (1 + z * P p * (D p x - 1)) ∂μ)
+      (∑ p ∈ S, P p * stageInsertionMean P (S.erase p)
+        (fun J ↦ (∫ x, K x * ∏ q ∈ insert p J, D q x ∂μ) -
+          ∫ x, K x * ∏ q ∈ J, D q x ∂μ) t) t := by
+  have he : (fun z : ℂ ↦ ∫ x, K x * ∏ p ∈ S, (1 + z * P p * (D p x - 1)) ∂μ) =
+      stageInsertionMean P S (fun J ↦ ∫ x, K x * ∏ p ∈ J, D p x ∂μ) :=
+    funext fun z ↦ (stageInsertionMean_integral_euler μ P D S K z hK).symm
+  rw [he]
+  exact hasDerivAt_stageInsertionMean P S _ t
+
+end RiemannMasullo.Isolated
+
+end CofinalStageAveraging
+
+
 section DirichletInversePolynomial
 
 open scoped BigOperators
