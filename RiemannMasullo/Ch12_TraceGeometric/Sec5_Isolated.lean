@@ -10305,6 +10305,64 @@ theorem comp_shift_inverse_sub_diagonal_mem_lower_rank_span
   rw [heq]
   exact L.sub_mem (L.add_mem (hpresV _ (htri j)) (L.smul_mem _ hVrow)) (htri j)
 
+open scoped InnerProductSpace in
+/-- Paper: (11.2.1.8)–(11.2.1.10), pp. 488–489, and (12.5.1.4), p. 520.
+The difference between the ordered masked trace and the masked quotient
+trace is bounded by the energy of the two outer commutator factors. -/
+theorem norm_hilbertTrace_masked_sub_compressed_le
+    {H ι : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (M A E L D : H →L[ℂ] H) (hE : E * E = E) (hInv : E * A * E = E * A)
+    (hfactor : E * (M * A - A * M) * E = L.adjoint * D * L)
+    (b : HilbertBasis ι ℂ H) (hL : Summable (fun i ↦ ‖L (b i)‖ ^ 2))
+    (hO : IsNuclearOperator (M * A * E)) (hG : IsNuclearOperator (E * A * E)) :
+    let O : nuclearEndomorphisms H := ⟨_, hO⟩
+    let G : nuclearEndomorphisms H := ⟨_, hG⟩
+    ‖hilbertTrace O - hilbertTrace ⟨M * G.val, mul_mem_nuclearEndomorphisms_left M G⟩‖ ≤
+      ‖D‖ * ∑' i, ‖L (b i)‖ ^ 2 := by
+  intro O G
+  let left (B : H →L[ℂ] H) (T : nuclearEndomorphisms H) : nuclearEndomorphisms H :=
+    ⟨B * T.val, mul_mem_nuclearEndomorphisms_left B T⟩
+  let right (B : H →L[ℂ] H) (T : nuclearEndomorphisms H) : nuclearEndomorphisms H :=
+    ⟨T.val * B, mul_mem_nuclearEndomorphisms_right B T⟩
+  let C := left E O - right (M * E) G
+  have hC : C.val = L.adjoint * D * L := by
+    change E * (M * A * E) - (E * A * E) * (M * E) = _
+    rw [← hfactor, hInv]
+    noncomm_ring
+  have h₁ : hilbertTrace (left E O) = hilbertTrace O := by
+    have h : right E O = O := Subtype.ext (by
+      change M * A * E * E = M * A * E
+      rw [mul_assoc, hE])
+    exact (spectralRestriction_cyclic E O).trans (congrArg hilbertTrace h)
+  have h₂ : hilbertTrace (right (M * E) G) = hilbertTrace (left M G) := by
+    have h : left (M * E) G = left M G := Subtype.ext (by
+      change (M * E) * (E * A * E) = M * (E * A * E)
+      calc
+        _ = M * ((E * E) * A * E) := by noncomm_ring
+        _ = _ := by rw [hE])
+    exact (spectralRestriction_cyclic (M * E) G).symm.trans (congrArg hilbertTrace h)
+  have htrace : hilbertTrace C = hilbertTrace O - hilbertTrace (left M G) := by
+    obtain ⟨f, hf⟩ := hilbertTrace_linear (H := H)
+    change hilbertTrace (left E O - right (M * E) G) = _
+    rw [← hf, map_sub, hf, hf, h₁, h₂]
+  change ‖hilbertTrace O - hilbertTrace (left M G)‖ ≤ _
+  rw [← htrace]
+  let c := (exists_hilbertBasis (𝕜 := ℂ) (E := H)).choose_spec.choose
+  change ‖∑' i, ⟪c i, C.val (c i)⟫_ℂ‖ ≤ _
+  rw [tsum_hilbertDiagonal_eq c b C.val C.property]
+  have hdiag (i : ι) : ‖⟪b i, C.val (b i)⟫_ℂ‖ ≤ ‖D‖ * ‖L (b i)‖ ^ 2 := by
+    rw [hC]
+    change ‖⟪b i, L.adjoint (D (L (b i)))⟫_ℂ‖ ≤ _
+    rw [ContinuousLinearMap.adjoint_inner_right]
+    calc
+      _ ≤ ‖L (b i)‖ * ‖D (L (b i))‖ := norm_inner_le_norm _ _
+      _ ≤ ‖L (b i)‖ * (‖D‖ * ‖L (b i)‖) :=
+        mul_le_mul_of_nonneg_left (D.le_opNorm _) (norm_nonneg _)
+      _ = _ := by ring
+  exact (norm_tsum_le_tsum_norm (summable_norm_hilbertDiagonal b C.val C.property)).trans
+    (by simpa only [tsum_mul_left] using
+      (summable_norm_hilbertDiagonal b C.val C.property).tsum_le_tsum hdiag (hL.mul_left ‖D‖))
+
 section StrongProjectionConvergence
 
 open Filter
