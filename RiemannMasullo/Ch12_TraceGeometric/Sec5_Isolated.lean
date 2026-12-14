@@ -3781,6 +3781,34 @@ theorem sLocalThetaToGlobal_cutoff_defect_eq_mask_commutators
   intro x
   exact (sLocalThetaFourier_toGlobal hgood x).symm
 
+/-- Paper: Definition 10.4.3.7, p. 473, and (12.5.1.4), p. 520.
+A finite-rank repair of a source cap cannot identify the inserted operator with
+the uncut geometric operator. The omitted subspace consists of source inputs
+whose smoothed profile (Jx) is killed by the cap. -/
+theorem exists_insertedCutoff_apply_ne_uncut_of_not_finiteDimensional
+    {𝕜 H : Type*} [Field 𝕜] [AddCommGroup H] [Module 𝕜 H]
+    (U V J P A C R : H →ₗ[𝕜] H)
+    (hVU : V.comp U = J) (hPU : P.comp U = U)
+    (hOmitted : ¬ FiniteDimensional 𝕜 (C.comp J).ker)
+    [FiniteDimensional 𝕜 R.range] (hAJU : Function.Injective (A.comp (J.comp U))) :
+    ∃ x ∈ U.range, A (U ((C + R) (V x))) ≠ A (J (P x)) := by
+  let L : (C.comp J).ker →ₗ[𝕜] R.range :=
+    R.rangeRestrict.comp (J.comp (C.comp J).ker.subtype)
+  have hL : L.ker ≠ ⊥ := fun h ↦
+    hOmitted (FiniteDimensional.of_injective L (LinearMap.ker_eq_bot.mp h))
+  obtain ⟨x, hx, hx0⟩ := (Submodule.ne_bot_iff L.ker).mp hL
+  have hRx : R (J x.val) = 0 := by
+    exact congrArg Subtype.val (LinearMap.mem_ker.mp hx)
+  have hCx : C (J x.val) = 0 := LinearMap.mem_ker.mp x.property
+  have hVx : V (U x.val) = J x.val := DFunLike.congr_fun hVU x.val
+  have hPx : P (U x.val) = U x.val := DFunLike.congr_fun hPU x.val
+  refine ⟨U x.val, ⟨x.val, rfl⟩, ?_⟩
+  rw [hVx, hPx, LinearMap.add_apply, hCx, hRx, add_zero, map_zero, map_zero]
+  intro hz
+  have hzero : (A.comp (J.comp U)) x.val = (A.comp (J.comp U)) 0 := by
+    simpa only [LinearMap.comp_apply, map_zero] using hz.symm
+  exact hx0 (Subtype.ext (hAJU hzero))
+
 end SemilocalCutoffTransport
 
 section RationalThetaSpatialCutoff
