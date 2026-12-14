@@ -44531,6 +44531,105 @@ end RiemannMasullo.Isolated
 end ReflectedStageSampling
 
 
+section PrimeInsertionDepthMoment
+
+open MeasureTheory Set
+open scoped Interval
+
+namespace RiemannMasullo.Isolated
+
+/-- The regular value of the bilateral Laplace factor of a finite inward step. -/
+noncomputable def inwardDepthStep (d : ℝ) (u : ℂ) : ℂ :=
+  ∫ t in (0 : ℝ)..d, Complex.exp (-u * (t : ℂ))
+
+/-- At zero the depth transform is the length of the step. -/
+@[simp] theorem inwardDepthStep_zero (d : ℝ) : inwardDepthStep d 0 = (d : ℂ) := by
+  simp [inwardDepthStep]
+
+/-- Away from contact the transform is the usual finite-step quotient. -/
+theorem inwardDepthStep_of_ne_zero (d : ℝ) {u : ℂ} (hu : u ≠ 0) :
+    inwardDepthStep d u = (1 - Complex.exp (-u * (d : ℂ))) / u := by
+  rw [inwardDepthStep, integral_exp_mul_complex (neg_ne_zero.mpr hu)]
+  simp only [neg_mul, Complex.ofReal_zero, mul_zero, Complex.exp_zero, div_neg]
+  ring
+
+private theorem hasDerivAt_inwardDepthStep_zero {d : ℝ} (hd : 0 ≤ d) :
+    HasDerivAt (inwardDepthStep d) (-(d : ℂ)^2 / 2) 0 := by
+  have hdiff (u : ℂ) (t : ℝ) : HasDerivAt
+      (fun v : ℂ ↦ Complex.exp (-v * (t : ℂ)))
+      (-(t : ℂ) * Complex.exp (-u * (t : ℂ))) u := by
+    simpa [mul_comm] using (((hasDerivAt_id u).neg).mul_const (t : ℂ)).cexp
+  have hdom : ∀ᵐ t ∂volume, t ∈ Ι (0 : ℝ) d → ∀ u ∈ Metric.ball (0 : ℂ) 1,
+      ‖(-(t : ℂ)) * Complex.exp (-u * (t : ℂ))‖ ≤ d * Real.exp d := by
+    filter_upwards [] with t ht u hu
+    rw [uIoc_of_le hd] at ht
+    have ht0 : 0 ≤ t := ht.1.le
+    have hu1 : ‖u‖ ≤ 1 := (by simpa [Metric.mem_ball, dist_zero_right] using hu : ‖u‖ < 1).le
+    have hre : (-u * (t : ℂ)).re ≤ d := by
+      calc
+        _ ≤ ‖-u * (t : ℂ)‖ := Complex.re_le_norm _
+        _ = ‖u‖ * t := by simp [Real.norm_eq_abs, abs_of_nonneg ht0]
+        _ ≤ 1 * d := mul_le_mul hu1 ht.2 ht0 zero_le_one
+        _ = d := one_mul d
+    rw [norm_mul, norm_neg, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg ht0,
+      Complex.norm_exp]
+    exact mul_le_mul ht.2 (Real.exp_le_exp.mpr hre) (Real.exp_nonneg _) hd
+  have h := (intervalIntegral.hasDerivAt_integral_of_dominated_loc_of_deriv_le
+    (μ := volume) (a := (0 : ℝ)) (b := d) (F := fun u t ↦ Complex.exp (-u * (t : ℂ)))
+    (F' := fun u t ↦ -(t : ℂ) * Complex.exp (-u * (t : ℂ)))
+    (Metric.ball_mem_nhds (0 : ℂ) zero_lt_one)
+    (Filter.Eventually.of_forall fun _ ↦ (by fun_prop : Continuous _).aestronglyMeasurable)
+    (by apply Continuous.intervalIntegrable; fun_prop)
+    ((by fun_prop : Continuous _).aestronglyMeasurable)
+    hdom intervalIntegrable_const (Filter.Eventually.of_forall fun t _ u _ ↦ hdiff u t)).2
+  have hval : (∫ t in (0 : ℝ)..d, -(t : ℂ) * Complex.exp (-(0 : ℂ) * (t : ℂ))) =
+      -(d : ℂ)^2 / 2 := by
+    simp only [neg_zero, zero_mul, Complex.exp_zero, mul_one, intervalIntegral.integral_neg]
+    rw [intervalIntegral.integral_ofReal, integral_id]
+    push_cast
+    ring
+  rw [← hval]
+  exact h
+
+/-- The change in the shifted ratio when one Euler factor is removed. -/
+theorem stageInsertion_depthRatio {x w : ℂ} (Z : ℂ → ℂ) (d : ℝ) (u : ℂ)
+    (hx : 1 - x ≠ 0) (hZw : Z w ≠ 0) :
+    ((1 - x * Complex.exp (-u * (d : ℂ))) * Z (w + u)) / ((1 - x) * Z w) -
+        Z (w + u) / Z w =
+      (x / (1 - x)) * (1 - Complex.exp (-u * (d : ℂ))) * (Z (w + u) / Z w) := by
+  field_simp
+  ring
+
+/-- Reconstruction for (12.5.1.4), p. 520. The derivative of the depth transform
+for one prime insertion includes the logarithmic derivative of the original
+receiver, the radius average, the lag derivative, and the principal repair. -/
+theorem hasDerivAt_stageInsertion_depthMoment {d : ℝ} (hd : 0 ≤ d) {x w : ℂ}
+    {Z A L R : ℂ → ℂ} (hZ : DifferentiableAt ℂ Z w) (hZw : Z w ≠ 0)
+    {a l : ℂ} (hA : HasDerivAt A a 0) (hA0 : A 0 = 1)
+    (hL : HasDerivAt L l 0) (hR : DifferentiableAt ℂ R 0) :
+    HasDerivAt (fun u ↦ x / (1 - x) * A u * (Z (w + u) / Z w) *
+      inwardDepthStep d u * (L u - u * R u))
+      (x / (1 - x) * ((d : ℂ) * ((a + logDeriv Z w) * L 0 + l - R 0) -
+        (d : ℂ)^2 / 2 * L 0)) 0 := by
+  have hshift : HasDerivAt (fun u ↦ Z (w + u) / Z w) (logDeriv Z w) 0 := by
+    have h₀ : HasDerivAt (fun u : ℂ ↦ w + u) 1 0 := (hasDerivAt_id 0).const_add w
+    have h₁ : HasDerivAt Z (deriv Z w) (w + 0) := by simpa using hZ.hasDerivAt
+    simpa [Function.comp_def, logDeriv_apply] using (h₁.comp 0 h₀).div_const (Z w)
+  have hlag : HasDerivAt (fun u : ℂ ↦ L u - u * R u) (l - R 0) 0 := by
+    simpa only [id_eq, zero_mul, one_mul, add_zero, zero_add]
+      using hL.fun_sub ((hasDerivAt_id (0 : ℂ)).fun_mul hR.hasDerivAt)
+  have h := ((((hA.const_mul (x / (1 - x))).mul hshift).mul
+    (hasDerivAt_inwardDepthStep_zero hd)).mul hlag)
+  simp only [Pi.mul_apply, hA0, mul_one, add_zero, div_self hZw, inwardDepthStep_zero, zero_mul,
+    sub_zero] at h
+  convert h using 1
+  ring
+
+end RiemannMasullo.Isolated
+
+end PrimeInsertionDepthMoment
+
+
 section DirichletInversePolynomial
 
 open scoped BigOperators
