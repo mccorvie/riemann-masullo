@@ -8170,6 +8170,110 @@ theorem multiplicity_le_exp_mul_reflectedPairApertureWeight (m : ℕ)
 
 end ReflectedPairAperture
 
+section NativeAbelEdge
+
+/-- On the scaled receiving line, the squared modulus of a half-plane
+Blaschke factor with inward gap `r`. -/
+def nativeEdgeRatio (r v : ℝ) : ℝ :=
+  (v ^ 2 + (r - 1) ^ 2) / (v ^ 2 + (r + 1) ^ 2)
+
+/-- Paper: §12.3, p. 514, and (12.5.1.4), p. 520.
+Reconstruction: The normalized Abel mass of a native strip edge in
+the two-width limit for a zero of order `m`. Here `r` is the inward
+gap divided by the Abel scale. -/
+def nativeEdgeAbelMass (m : ℕ) (r : ℝ) : ℝ :=
+  (∫ v : ℝ, 1 - nativeEdgeRatio r v ^ m) / (4 * Real.pi)
+
+private theorem nativeEdgeRatio_bounds {r : ℝ} (hr : 0 < r) (v : ℝ) :
+    0 ≤ nativeEdgeRatio r v ∧ nativeEdgeRatio r v ≤ 1 := by
+  unfold nativeEdgeRatio
+  have hd : 0 < v ^ 2 + (r + 1) ^ 2 := by positivity
+  exact ⟨by positivity, (div_le_one₀ hd).2 (by nlinarith)⟩
+
+private theorem one_sub_nativeEdgeRatio {r : ℝ} (hr : 0 < r) (v : ℝ) :
+    1 - nativeEdgeRatio r v = 4 * r / (v ^ 2 + (r + 1) ^ 2) := by
+  unfold nativeEdgeRatio
+  have hd : 0 < v ^ 2 + (r + 1) ^ 2 := by positivity
+  field_simp [hd.ne']
+  ring
+
+private theorem nativeEdge_cauchy_integrable_and_integral {r : ℝ} (hr : 0 < r) :
+    Integrable (fun v : ℝ ↦ 4 * r / (v ^ 2 + (r + 1) ^ 2)) ∧
+      (∫ v : ℝ, 4 * r / (v ^ 2 + (r + 1) ^ 2)) = 4 * Real.pi * r / (r + 1) := by
+  have h : 0 < r + 1 := by positivity
+  have heq : (fun v : ℝ ↦ 4 * r / (v ^ 2 + (r + 1) ^ 2)) =
+      fun v ↦ (4 * r / (r + 1) ^ 2) * (1 + ((r + 1)⁻¹ * v) ^ 2)⁻¹ := by
+    funext v
+    have hd : 0 < 1 + ((r + 1)⁻¹ * v) ^ 2 := by positivity
+    have hd' : 0 < v ^ 2 + (r + 1) ^ 2 := by positivity
+    field_simp [h.ne', hd.ne', hd'.ne']
+    ring
+  rw [heq]
+  refine ⟨(integrable_inv_one_add_mul_sq (inv_ne_zero h.ne')).const_mul _, ?_⟩
+  rw [integral_const_mul, integral_univ_inv_one_add_mul_sq, abs_of_pos (inv_pos.mpr h)]
+  field_simp [h.ne']
+
+private theorem nativeEdgeAbelMass_integrand_bounds {r : ℝ} (hr : 0 < r)
+    (m : ℕ) (v : ℝ) :
+    0 ≤ 1 - nativeEdgeRatio r v ^ m ∧
+      1 - nativeEdgeRatio r v ^ m ≤ (m : ℝ) * (4 * r / (v ^ 2 + (r + 1) ^ 2)) := by
+  obtain ⟨h0, h1⟩ := nativeEdgeRatio_bounds hr v
+  have hp (j : ℕ) : nativeEdgeRatio r v ^ j ≤ 1 := pow_le_one₀ h0 h1
+  refine ⟨sub_nonneg.mpr (hp m), ?_⟩
+  rw [← one_sub_nativeEdgeRatio hr v, ← geom_sum_mul_neg]
+  apply mul_le_mul_of_nonneg_right _ (sub_nonneg.mpr h1)
+  exact (Finset.sum_le_card_nsmul _ _ 1 (fun j _ ↦ hp j)).trans_eq (by simp)
+
+theorem integrable_nativeEdgeAbelMass_integrand (m : ℕ) {r : ℝ} (hr : 0 < r) :
+    Integrable (fun v : ℝ ↦ 1 - nativeEdgeRatio r v ^ m) := by
+  have hmaj := (nativeEdge_cauchy_integrable_and_integral hr).1.const_mul (m : ℝ)
+  refine hmaj.mono' ?_ (ae_of_all _ fun v ↦ ?_)
+  · have hc : Continuous (nativeEdgeRatio r) := by
+      unfold nativeEdgeRatio
+      exact (by fun_prop : Continuous (fun v : ℝ ↦ v ^ 2 + (r - 1) ^ 2)).div
+        (by fun_prop) (fun v ↦ (by positivity : 0 < v ^ 2 + (r + 1) ^ 2).ne')
+    exact (continuous_const.sub (hc.pow m)).aestronglyMeasurable
+  · rw [Real.norm_of_nonneg (nativeEdgeAbelMass_integrand_bounds hr m v).1]
+    exact (nativeEdgeAbelMass_integrand_bounds hr m v).2
+
+/-- The order-one native edge carries the fraction `r / (r + 1)`
+of its total residue mass. -/
+theorem nativeEdgeAbelMass_one {r : ℝ} (hr : 0 < r) :
+    nativeEdgeAbelMass 1 r = r / (r + 1) := by
+  unfold nativeEdgeAbelMass
+  simp_rw [pow_one, one_sub_nativeEdgeRatio hr]
+  rw [(nativeEdge_cauchy_integrable_and_integral hr).2]
+  field_simp [Real.pi_ne_zero, show r + 1 ≠ 0 by positivity]
+
+/-- The native edge loses a positive amount of the full multiplicity
+at each finite positive gap scale. -/
+theorem nativeEdgeAbelMass_le (m : ℕ) {r : ℝ} (hr : 0 < r) :
+    nativeEdgeAbelMass m r ≤ (m : ℝ) * (r / (r + 1)) := by
+  have hI := integral_mono (integrable_nativeEdgeAbelMass_integrand m hr)
+    ((nativeEdge_cauchy_integrable_and_integral hr).1.const_mul (m : ℝ))
+    (fun v ↦ (nativeEdgeAbelMass_integrand_bounds hr m v).2)
+  rw [integral_const_mul, (nativeEdge_cauchy_integrable_and_integral hr).2] at hI
+  unfold nativeEdgeAbelMass
+  apply (div_le_iff₀ (by positivity : 0 < 4 * Real.pi)).2
+  convert hI using 1
+  ring
+
+theorem nativeEdgeAbelMass_lt_multiplicity {m : ℕ} (hm : 0 < m) {r : ℝ} (hr : 0 < r) :
+    nativeEdgeAbelMass m r < (m : ℝ) := by
+  have hf : r / (r + 1) < 1 := (div_lt_one₀ (by positivity)).2 (by linarith)
+  have h := mul_lt_mul_of_pos_left hf (show (0 : ℝ) < m from Nat.cast_pos.mpr hm)
+  exact (nativeEdgeAbelMass_le m hr).trans_lt (by rwa [mul_one] at h)
+
+/-- The native two-width edge cannot equal the isolated arithmetic
+reflected-pair weight at finite positive gap scale. -/
+theorem nativeEdgeAbelMass_lt_reflectedPairApertureWeight {m : ℕ} (hm : 0 < m)
+    {r t : ℝ} (hr : 0 < r) (ht : 0 ≤ t) :
+    nativeEdgeAbelMass m r < reflectedPairApertureWeight m t :=
+  (nativeEdgeAbelMass_lt_multiplicity hm hr).trans_le
+    (multiplicity_le_reflectedPairApertureWeight m ht)
+
+end NativeAbelEdge
+
 section CausalPrefixNorm
 
 open scoped ENNReal
