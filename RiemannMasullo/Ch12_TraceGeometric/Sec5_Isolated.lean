@@ -6892,6 +6892,87 @@ theorem integral_div_dilation_sub_eq_integral_Ioc (f : ℝ → ℝ)
     _ = _ := by
       rw [integral_sub hf (hcInt.const_mul c), hscale, hsplit, add_sub_cancel_right]
 
+/-- If a shell defect is not bounded at a positive exponential rate, one can cancel it
+with two neighboring shells without scaling up the test or changing its total weight.
+This isolates the projected pole in the signed shell comparison on p. 520. -/
+theorem exists_bounded_twoShell_cancel (A : ℝ → ℂ) (hA : Continuous A) {ε : ℝ}
+    (hε : 0 < ε) (hg : ∀ M : ℝ, ∃ x : ℝ, 0 ≤ x ∧ M * Real.exp (ε * x) < ‖A x‖)
+    (L : ℝ) : ∃ t : ℝ, L ≤ t ∧ ∃ u v : ℂ, u + v = 1 ∧
+      u * A t + v * A (t + 1) = 0 ∧
+      ‖u‖ + ‖v‖ ≤ (Real.exp ε + 1) / (Real.exp ε - 1) := by
+  let E := Real.exp ε
+  let δ := (E - 1) / (E + 1)
+  have hE : 1 < E := Real.one_lt_exp_iff.2 hε
+  have hEplus : 0 < E + 1 := by linarith
+  have hδ : 0 < δ := div_pos (sub_pos.mpr hE) hEplus
+  have hδlt : δ < 1 := (div_lt_one hEplus).2 (by linarith)
+  have hδeq : 1 + δ = E * (1 - δ) := by
+    dsimp [δ]
+    field_simp
+    ring
+  let B := max L 0
+  have hB : 0 ≤ B := le_max_right _ _
+  have hBL : L ≤ B := le_max_left _ _
+  have hsep : ∃ t : ℝ, B ≤ t ∧
+      δ * (‖A (t + 1)‖ + ‖A t‖) < ‖A (t + 1) - A t‖ := by
+    by_contra! h
+    have hstep (t : ℝ) (ht : B ≤ t) : ‖A (t + 1)‖ ≤ E * ‖A t‖ := by
+      have htri := norm_sub_norm_le (A (t + 1)) (A t)
+      have hmul : (1 - δ) * ‖A (t + 1)‖ ≤ (1 + δ) * ‖A t‖ := by
+        linarith [h t ht]
+      rw [hδeq, mul_comm E (1 - δ), mul_assoc] at hmul
+      exact le_of_mul_le_mul_left hmul (sub_pos.mpr hδlt)
+    have hbdd : BddAbove ((fun x ↦ ‖A x‖) '' Icc 0 (B + 1)) :=
+      (isCompact_Icc.image hA.norm).bddAbove
+    obtain ⟨M, hM⟩ := hbdd
+    have hM0 : 0 ≤ M := (norm_nonneg _).trans
+      (hM (mem_image_of_mem _ (show (0 : ℝ) ∈ Icc 0 (B + 1) from ⟨le_rfl, by linarith⟩)))
+    have hind (x : ℝ) (hx : x ∈ Icc B (B + 1)) (n : ℕ) :
+        ‖A (x + (n : ℝ))‖ ≤ M * E ^ n := by
+      induction n with
+      | zero =>
+        simpa using hM (mem_image_of_mem _ (show x ∈ Icc (0 : ℝ) (B + 1) from
+          ⟨hB.trans hx.1, hx.2⟩))
+      | succ n ih =>
+        rw [Nat.cast_succ, ← add_assoc, pow_succ]
+        calc
+          _ ≤ E * ‖A (x + (n : ℝ))‖ := hstep _ (by linarith [hx.1, Nat.cast_nonneg (α := ℝ) n])
+          _ ≤ E * (M * E ^ n) := mul_le_mul_of_nonneg_left ih (Real.exp_pos _).le
+          _ = M * (E ^ n * E) := by ring
+    have hall (x : ℝ) (hx : 0 ≤ x) : ‖A x‖ ≤ M * Real.exp (ε * x) := by
+      by_cases hBx : B ≤ x
+      · let n := ⌊x - B⌋₊
+        have hn : (n : ℝ) ≤ x - B := Nat.floor_le (sub_nonneg.mpr hBx)
+        have hnx : x - B < (n : ℝ) + 1 := Nat.lt_floor_add_one _
+        have hbase : x - (n : ℝ) ∈ Icc B (B + 1) := ⟨by linarith, by linarith⟩
+        have hh := hind _ hbase n
+        rw [sub_add_cancel, show E ^ n = Real.exp (ε * (n : ℝ)) by
+          rw [mul_comm, Real.exp_nat_mul]] at hh
+        exact hh.trans (mul_le_mul_of_nonneg_left
+          (Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left (by linarith) hε.le)) hM0)
+      · exact (hM (mem_image_of_mem _ (show x ∈ Icc (0 : ℝ) (B + 1) from
+          ⟨hx, by linarith [lt_of_not_ge hBx]⟩))).trans
+          (le_mul_of_one_le_right hM0 (Real.one_le_exp_iff.mpr (mul_nonneg hε.le hx)))
+    obtain ⟨x, hx, hgx⟩ := hg M
+    exact (hall x hx).not_gt hgx
+  obtain ⟨t, ht, hsep⟩ := hsep
+  let a := A t
+  let d := A (t + 1)
+  change δ * (‖d‖ + ‖a‖) < ‖d - a‖ at hsep
+  have hd : 0 < ‖d - a‖ := (mul_nonneg hδ.le (add_nonneg (norm_nonneg _) (norm_nonneg _))).trans_lt hsep
+  have hne : d - a ≠ 0 := norm_pos_iff.mp hd
+  refine ⟨t, hBL.trans ht, d / (d - a), -a / (d - a), ?_, ?_, ?_⟩
+  · field_simp
+    ring
+  · change d / (d - a) * a + -a / (d - a) * d = 0
+    field_simp
+    ring
+  · rw [norm_div, norm_div, norm_neg, ← add_div]
+    have hinv : δ⁻¹ = (Real.exp ε + 1) / (Real.exp ε - 1) := by
+      rw [show δ = (Real.exp ε - 1) / (Real.exp ε + 1) by rfl, inv_div]
+    rw [← hinv, inv_eq_one_div, div_le_div_iff₀ hd hδ]
+    linarith
+
 end LogWidthAnnulus
 
 section VerticalBoundaryDecay
