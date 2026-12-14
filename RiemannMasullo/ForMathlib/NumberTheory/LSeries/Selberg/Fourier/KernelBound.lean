@@ -58,7 +58,7 @@ private theorem kernel_bound_of_cos_pos (z : ℂ) (hc : 0 < Real.cos (2 * z.im))
 
 /-- Card 16. On the strip |Im z| < π/4, the kernel decays as exp(−|Re z|/2) with a uniform factor
 bounded by a constant times 1 + 1/√cos(2 Im z).
-Titchmarsh, §10.10, p. 269, domination for rotation and inversion. -/
+Titchmarsh, the draft's §10.10, p. 269, domination for rotation and inversion. -/
 theorem kernel_bound : ∃ C > (0 : ℝ), ∀ z : ℂ, |z.im| < Real.pi/4 →
     ‖K z‖ ≤ C * (1 + (Real.sqrt (Real.cos (2*z.im)))⁻¹) * Real.exp (-|z.re|/2) := by
   refine ⟨1/2, by norm_num, fun z hz ↦ ?_⟩

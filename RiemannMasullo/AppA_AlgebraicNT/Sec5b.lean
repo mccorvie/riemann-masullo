@@ -1,6 +1,7 @@
 module
 
 public import RiemannMasullo.AppA_AlgebraicNT.Sec5a
+public import Mathlib.Basic.Real.Sign
 public import Mathlib.MeasureTheory.Integral.Average
 import Mathlib.MeasureTheory.Covering.Vitali
 import Mathlib.MeasureTheory.Function.ContinuousMapDense
@@ -12,7 +13,7 @@ import RiemannMasullo.ForMathlib.Analysis.SpecialFunctions.Pow.Integral
 /-!
 # Maximal theorems and Lebesgue differentiation on locally compact abelian groups
 
-Masullo, §§A.5.3–A.5.4, pp. 578–586.
+Masullo, §§A.5.3–A.5.4, pp. 699–708.
 -/
 
 @[expose] public noncomputable section
@@ -26,21 +27,21 @@ variable {G : Type*} [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G]
   [T2Space G] [LocallyCompactSpace G] [MeasurableSpace G] [BorelSpace G]
   {μ : Measure G} {U : ℕ → Set G} {C : ℝ}
 
--- TODO(paper-gap): Theorem A.5.3.1 claims strictness even for B = ∅, when both sides are zero.
+/-- A D-sequence admits a single strict upper bound for all its doubling ratios. -/
+private theorem IsDSequence.exists_doubling_bound (hU : IsDSequence μ U) :
+    ∃ C : ℝ, 0 < C ∧ ∀ k, μ (U k * (U k)⁻¹) < ENNReal.ofReal C * μ (U k) := by
+  obtain ⟨C, hC, hdiff⟩ := hU.2.2
+  exact ⟨C, hC, fun k ↦ (hdiff k).2.2⟩
 
--- Retain the existing hypotheses. The argument uses outer measure on the center set
--- and considers only the members of F given by the covering hypothesis.
 set_option linter.unusedSectionVars false in
 set_option linter.unusedVariables false in
-/-- Paper: Theorem A.5.3.1, p. 578. If each point of `B` centers an allowed translate,
-one can select finitely many disjoint translates centered in `B` whose total mass
-exceeds the mass of `B` divided by the structural constant.
-Deviation: The strict comparison requires `B` to be nonempty. The finiteness condition
-on `B * U 0` uses outer measure, as in Remark A.5.3.2. -/
-theorem exists_disjoint_dSequence_translates [μ.IsHaarMeasure] (hU : IsDSequence μ U)
+/-- Paper: Remark A.5.3.2, p. 700. For any nonempty set of centers whose enlargement
+has finite Haar outer measure, a finite disjoint selection of allowed translates
+has total mass greater than the outer measure of the centers divided by `C`. -/
+theorem exists_disjoint_dSequence_translates_outer [μ.IsHaarMeasure] (hU : IsDSequence μ U)
     (hC : 0 < C) (hbound : ∀ k, μ (U k * (U k)⁻¹) < ENNReal.ofReal C * μ (U k))
     {F : Set (Set G)} (hF : F ⊆ {V | ∃ (x : G) (k : ℕ), V = x • U k})
-    {s : Set G} (hs : NullMeasurableSet s μ) (hsne : s.Nonempty) (hsU : μ (s * U 0) < ∞)
+    {s : Set G} (hsne : s.Nonempty) (hsU : μ (s * U 0) < ∞)
     (hcover : ∀ x ∈ s, ∃ k, x • U k ∈ F) :
     ∃ (n : ℕ) (x : Fin n → G) (k : Fin n → ℕ),
       (∀ i, x i ∈ s ∧ x i • U (k i) ∈ F) ∧
@@ -126,11 +127,221 @@ theorem exists_disjoint_dSequence_translates [μ.IsHaarMeasure] (hU : IsDSequenc
     rw [← Fintype.sum_equiv e.symm (fun a ↦ mass a.val) _ (by simp)]
     rwa [← Finset.sum_attach, Finset.attach_eq_univ] at hv
 
+set_option linter.unusedSectionVars false in
+set_option linter.unusedVariables false in
+/-- Paper: Theorem A.5.3.1, p. 699. If each point of `B` centers an allowed translate,
+one can select finitely many disjoint translates centered in `B` whose total mass
+exceeds the mass of the nonempty set `B` divided by the structural constant. -/
+theorem exists_disjoint_dSequence_translates [μ.IsHaarMeasure] (hU : IsDSequence μ U)
+    (hC : 0 < C) (hbound : ∀ k, μ (U k * (U k)⁻¹) < ENNReal.ofReal C * μ (U k))
+    {F : Set (Set G)} (hF : F ⊆ {V | ∃ (x : G) (k : ℕ), V = x • U k})
+    {s : Set G} (hs : NullMeasurableSet s μ) (hsne : s.Nonempty) (hsU : μ (s * U 0) < ∞)
+    (hcover : ∀ x ∈ s, ∃ k, x • U k ∈ F) :
+    ∃ (n : ℕ) (x : Fin n → G) (k : Fin n → ℕ),
+      (∀ i, x i ∈ s ∧ x i • U (k i) ∈ F) ∧
+      Pairwise (fun i j ↦ Disjoint (x i • U (k i)) (x j • U (k j))) ∧
+      μ s / ENNReal.ofReal C < ∑ i, μ (U (k i)) :=
+  exists_disjoint_dSequence_translates_outer hU hC hbound hF hsne hsU hcover
+
+/-- Paper: Theorem A.5.3.1, p. 699. The empty set of centers admits the empty
+selection, with total mass zero. -/
+theorem exists_disjoint_dSequence_translates_empty (μ : Measure G) (U : ℕ → Set G)
+    (F : Set (Set G)) :
+    ∃ (x : Fin 0 → G) (k : Fin 0 → ℕ),
+      (∀ i, x i ∈ (∅ : Set G) ∧ x i • U (k i) ∈ F) ∧
+      Pairwise (fun i j ↦ Disjoint (x i • U (k i)) (x j • U (k j))) ∧
+      ∑ i, μ (U (k i)) = 0 := by
+  refine ⟨Fin.elim0, Fin.elim0, fun i ↦ i.elim0, fun i ↦ i.elim0, ?_⟩
+  exact Finset.sum_empty
+
+/-- Paper: Remark A.5.3.2, p. 700. The enlargement of the null set `S × {0}` has
+finite outer measure. Its intersection with the strip at heights in `(3, 4)` is
+`S × (3, 4)`, so the enlargement is outside the Lebesgue completion. -/
+theorem not_nullMeasurableSet_add_dSequence_example {S : Set ℝ}
+    (hS : S ⊆ Icc 0 1) (hnon : ¬ NullMeasurableSet S volume) :
+    let B := S ×ˢ ({0} : Set ℝ)
+    let I := Ioo (-1 : ℝ) 1
+    let V := (I ×ˢ I) ∪ (({0} : Set ℝ) ×ˢ Icc 3 4)
+    volume B = 0 ∧ volume (B + V) < ∞ ∧
+      (B + V) ∩ (univ ×ˢ Ioo 3 4) = S ×ˢ Ioo 3 4 ∧ ¬ NullMeasurableSet (B + V) volume := by
+  intro B I V
+  have hB : volume B = 0 := by
+    change volume (S ×ˢ ({0} : Set ℝ)) = 0
+    rw [Measure.volume_eq_prod, Measure.prod_prod, measure_singleton, mul_zero]
+  have hbox : B + V ⊆ Icc (-1 : ℝ) 2 ×ˢ Icc (-1 : ℝ) 4 := by
+    rintro _ ⟨⟨x, y⟩, ⟨hx, hy⟩, ⟨u, v⟩, hv, rfl⟩
+    have hx' := hS hx
+    have hy' : y = 0 := hy
+    change (u ∈ I ∧ v ∈ I) ∨ (u = 0 ∧ v ∈ Icc (3 : ℝ) 4) at hv
+    change x + u ∈ Icc (-1 : ℝ) 2 ∧ y + v ∈ Icc (-1 : ℝ) 4
+    rcases hv with ⟨hu, hv⟩ | ⟨rfl, hv⟩
+    · exact ⟨⟨by linarith [hx'.1, hu.1], by linarith [hx'.2, hu.2]⟩,
+        ⟨by linarith [hv.1], by linarith [hv.2]⟩⟩
+    · exact ⟨⟨by linarith [hx'.1], by linarith [hx'.2]⟩,
+        ⟨by linarith [hv.1], by linarith [hv.2]⟩⟩
+  have hstrip : (B + V) ∩ (univ ×ˢ Ioo 3 4) = S ×ˢ Ioo 3 4 := by
+    apply Subset.antisymm
+    · rintro _ ⟨⟨⟨x, y⟩, ⟨hx, hy⟩, ⟨u, v⟩, hv, rfl⟩, _, hs⟩
+      have hy' : y = 0 := hy
+      have hs' : y + v ∈ Ioo (3 : ℝ) 4 := hs
+      change (u ∈ I ∧ v ∈ I) ∨ (u = 0 ∧ v ∈ Icc (3 : ℝ) 4) at hv
+      rcases hv with ⟨_, hv⟩ | ⟨rfl, _⟩
+      · exact (show False by linarith [hs'.1, hv.2]).elim
+      · exact ⟨by simpa only [Prod.fst_add, add_zero] using hx, hs⟩
+    · rintro ⟨x, y⟩ ⟨hx, hy⟩
+      exact ⟨⟨(x, 0), ⟨hx, rfl⟩, (0, y), Or.inr ⟨rfl, Ioo_subset_Icc_self hy⟩,
+        by simp⟩, mem_univ _, hy⟩
+  refine ⟨hB, (measure_mono hbox).trans_lt (isCompact_Icc.prod isCompact_Icc).measure_lt_top,
+    hstrip, fun h ↦ hnon ?_⟩
+  have hprod : NullMeasurableSet (S ×ˢ Ioo (3 : ℝ) 4) (volume : Measure (ℝ × ℝ)) :=
+    hstrip ▸ h.inter (MeasurableSet.univ.prod measurableSet_Ioo).nullMeasurableSet
+  rw [Measure.volume_eq_prod] at hprod
+  exact hprod.left_of_prod (by rw [Real.volume_Ioo]; norm_num)
+
+/-- Paper: Remark A.5.3.2, p. 700. The square with the vertical segment adjoined
+starts a Borel D′-sequence whose later members are shrinking open squares. -/
+theorem isDPrimeSequence_square_segment :
+    let square := fun r : ℝ ↦ Ioo (-r) r ×ˢ Ioo (-r) r
+    let V : ℕ → Set (ℝ × ℝ) := fun k ↦
+      if k = 0 then square 1 ∪ (({0} : Set ℝ) ×ˢ Icc 3 4) else square ((1 / 2) ^ k)
+    let U := fun k ↦ Multiplicative.ofAdd '' V k
+    IsDPrimeSequence (Measure.map MeasurableEquiv.multiplicative (volume : Measure (ℝ × ℝ))) U ∧
+      ∀ k, MeasurableSet (U k) := by
+  intro square V U
+  let e : (ℝ × ℝ) ≃ᵐ Multiplicative (ℝ × ℝ) := MeasurableEquiv.multiplicative
+  let μ := Measure.map e (volume : Measure (ℝ × ℝ))
+  let r (k : ℕ) : ℝ := (1 / 2) ^ k
+  let segment := ({0} : Set ℝ) ×ˢ Icc (3 : ℝ) 4
+  have hr (k : ℕ) : 0 < r k := by dsimp [r]; positivity
+  have hranti : Antitone r := fun _ _ h ↦ pow_le_pow_of_le_one (by norm_num) (by norm_num) h
+  have hsopen (a : ℝ) : IsOpen (square a) := isOpen_Ioo.prod isOpen_Ioo
+  have hsmono : Monotone square := fun _ _ h ↦
+    Set.prod_mono (Ioo_subset_Ioo (neg_le_neg h) h) (Ioo_subset_Ioo (neg_le_neg h) h)
+  have hseg : IsCompact segment := isCompact_singleton.prod isCompact_Icc
+  have hzero : V 0 = square 1 ∪ segment := ite_eq_left rfl
+  have hsucc {k : ℕ} (hk : k ≠ 0) : V k = square (r k) := ite_eq_right hk
+  have hsub (k : ℕ) : square (r k) ⊆ V k := by
+    by_cases hk : k = 0
+    · subst k
+      rw [hzero, show r 0 = 1 from pow_zero _]
+      exact subset_union_left
+    · rw [hsucc hk]
+  have hanti : Antitone V := by
+    intro k l hkl
+    by_cases hl : l = 0
+    · have hk : k = 0 := Nat.eq_zero_of_le_zero (hl ▸ hkl)
+      rw [hl, hk]
+    · rw [hsucc hl]
+      exact (hsmono (hranti hkl)).trans (hsub k)
+  have hVm (k : ℕ) : MeasurableSet (V k) := by
+    by_cases hk : k = 0
+    · rw [hk, hzero]
+      exact (hsopen 1).measurableSet.union hseg.measurableSet
+    · rw [hsucc hk]
+      exact (hsopen _).measurableSet
+  have hdiffm (k : ℕ) : MeasurableSet (V k - V k) := by
+    by_cases hk : k = 0
+    · rw [hk, hzero, sub_eq_add_neg, Set.union_neg, Set.union_add, Set.add_union, Set.add_union]
+      exact (((hsopen 1).add_right.measurableSet.union
+        (hsopen 1).add_right.measurableSet).union
+        ((hsopen 1).neg.add_left.measurableSet.union (hseg.add hseg.neg).measurableSet))
+    · rw [hsucc hk, sub_eq_add_neg]
+      exact (hsopen _).add_right.measurableSet
+  have hmass (s : Set (ℝ × ℝ)) : μ (Multiplicative.ofAdd '' s) = volume s := by
+    change (Measure.map e volume) (e '' s) = volume s
+    rw [e.map_apply, Set.preimage_image_eq _ e.injective]
+  have hdiff (k : ℕ) : U k * (U k)⁻¹ = Multiplicative.ofAdd '' (V k - V k) := by
+    have hneg : Multiplicative.ofAdd '' (-V k) = (U k)⁻¹ := by
+      rw [← Set.image_neg_eq_neg, ← Set.image_inv_eq_inv, Set.image_image, Set.image_image]
+      rfl
+    rw [sub_eq_add_neg, ← hneg]
+    exact (Set.image_image2_distrib
+      (g := (Multiplicative.ofAdd : ℝ × ℝ → Multiplicative (ℝ × ℝ)))
+      (g₁ := Multiplicative.ofAdd) (g₂ := Multiplicative.ofAdd)
+      (f := (· + ·)) (f' := (· * ·)) (fun _ _ ↦ rfl)).symm
+  have hsqvol (a : ℝ) (ha : 0 ≤ a) : volume (square a) = ENNReal.ofReal ((2 * a) ^ 2) := by
+    change volume (Ioo (-a) a ×ˢ Ioo (-a) a) = _
+    rw [Measure.volume_eq_prod, Measure.prod_prod, Real.volume_Ioo,
+      ← ENNReal.ofReal_mul (sub_nonneg.mpr (by linarith)), pow_two]
+    congr 1
+    ring
+  have hbox : ∀ k, V k ⊆ Icc (-4 : ℝ) 4 ×ˢ Icc (-4 : ℝ) 4 := by
+    intro k
+    apply (hanti (Nat.zero_le k)).trans
+    rw [hzero]
+    rintro ⟨x, y⟩ (⟨hx, hy⟩ | ⟨hx, hy⟩)
+    · exact ⟨⟨by linarith [hx.1], by linarith [hx.2]⟩, ⟨by linarith [hy.1], by linarith [hy.2]⟩⟩
+    · change x = 0 at hx
+      exact ⟨⟨by linarith, by linarith⟩, ⟨by linarith [hy.1], hy.2⟩⟩
+  have hUone (k : ℕ) : (1 : Multiplicative (ℝ × ℝ)) ∈ U k :=
+    ⟨(0, 0), hsub k ⟨⟨neg_lt_zero.mpr (hr k), hr k⟩, ⟨neg_lt_zero.mpr (hr k), hr k⟩⟩, rfl⟩
+  have hUm (k : ℕ) : MeasurableSet (U k) := e.measurableSet_image.mpr (hVm k)
+  have hUpos (k : ℕ) : 0 < μ (U k) := by
+    rw [hmass]
+    refine lt_of_lt_of_le ?_ (measure_mono (hsub k))
+    rw [hsqvol _ (hr k).le]
+    exact ENNReal.ofReal_pos.mpr (by positivity)
+  refine ⟨⟨⟨fun k ↦ ⟨hUone k, (hUm k).nullMeasurableSet, hUpos k, ?_⟩,
+    fun k l hkl ↦ Set.image_mono (hanti hkl), 100, by norm_num, fun k ↦ ?_⟩, ?_⟩, hUm⟩
+  · rw [hmass]
+    exact (measure_mono (hbox k)).trans_lt (isCompact_Icc.prod isCompact_Icc).measure_lt_top
+  · refine ⟨(hdiff k ▸ e.measurableSet_image.mpr (hdiffm k)).nullMeasurableSet,
+      (hUpos k).trans_le (measure_mono (Set.subset_mul_left _ (by simpa only [Set.mem_inv, inv_one] using hUone k))), ?_⟩
+    rw [hdiff, hmass, hmass]
+    by_cases hk : k = 0
+    · subst k
+      have hdiffbox : V 0 - V 0 ⊆ Icc (-8 : ℝ) 8 ×ˢ Icc (-8 : ℝ) 8 := by
+        rintro _ ⟨⟨x, y⟩, hx, ⟨u, v⟩, hu, rfl⟩
+        obtain ⟨hx₁, hx₂⟩ := hbox 0 hx
+        obtain ⟨hu₁, hu₂⟩ := hbox 0 hu
+        change x - u ∈ Icc (-8 : ℝ) 8 ∧ y - v ∈ Icc (-8 : ℝ) 8
+        exact ⟨⟨by linarith [hx₁.1, hu₁.2], by linarith [hx₁.2, hu₁.1]⟩,
+          ⟨by linarith [hx₂.1, hu₂.2], by linarith [hx₂.2, hu₂.1]⟩⟩
+      refine (measure_mono hdiffbox).trans_lt (?_ : _ < ENNReal.ofReal 100 * volume (square 1))
+        |>.trans_le (mul_le_mul' le_rfl (measure_mono (by rw [hzero]; exact subset_union_left)))
+      rw [hsqvol 1 zero_le_one, Measure.volume_eq_prod, Measure.prod_prod,
+        Real.volume_Icc, ← ENNReal.ofReal_mul (by norm_num : (0 : ℝ) ≤ 100),
+        ← ENNReal.ofReal_mul (by norm_num : (0 : ℝ) ≤ 8 - -8)]
+      exact (ENNReal.ofReal_lt_ofReal_iff (by norm_num)).mpr (by norm_num)
+    · rw [hsucc hk]
+      have hdiffsub : square (r k) - square (r k) ⊆ square (2 * r k) := by
+        rintro _ ⟨⟨x, y⟩, ⟨hx, hy⟩, ⟨u, v⟩, ⟨hu, hv⟩, rfl⟩
+        change x - u ∈ Ioo (-(2 * r k)) (2 * r k) ∧ y - v ∈ Ioo (-(2 * r k)) (2 * r k)
+        exact ⟨⟨by linarith [hx.1, hu.2], by linarith [hx.2, hu.1]⟩,
+          ⟨by linarith [hy.1, hv.2], by linarith [hy.2, hv.1]⟩⟩
+      refine (measure_mono hdiffsub).trans_lt ?_
+      rw [hsqvol _ (by positivity : 0 ≤ 2 * r k), hsqvol _ (hr k).le,
+        ← ENNReal.ofReal_mul (by norm_num : (0 : ℝ) ≤ 100)]
+      apply (ENNReal.ofReal_lt_ofReal_iff (by positivity)).mpr
+      nlinarith [sq_pos_of_pos (hr k)]
+  · intro W hW
+    have he : Continuous e := continuous_id
+    have hWpre : e ⁻¹' W ∈ 𝓝 (0 : ℝ × ℝ) :=
+      he.continuousAt.preimage_mem_nhds hW
+    obtain ⟨ε, hε, hεW⟩ := Metric.mem_nhds_iff.mp hWpre
+    have htend : Tendsto r atTop (𝓝 0) :=
+      tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num) (by norm_num)
+    obtain ⟨k, hk, hk₀⟩ := ((htend.eventually (gt_mem_nhds hε)).and
+      (eventually_gt_atTop (0 : ℕ))).exists
+    refine ⟨k, ?_⟩
+    rintro _ ⟨⟨x, y⟩, hxy, rfl⟩
+    rw [hsucc hk₀.ne'] at hxy
+    apply hεW
+    change (x, y) ∈ Metric.ball (0 : ℝ × ℝ) ε
+    rw [Metric.mem_ball, Prod.dist_eq, max_lt_iff]
+    exact ⟨by simpa [Real.dist_eq] using (abs_lt.mpr hxy.1).trans hk,
+      by simpa [Real.dist_eq] using (abs_lt.mpr hxy.2).trans hk⟩
+
+/-- Paper: Remark A.5.3.2, p. 700. The product of a set of centers with an open
+averaging set is open. -/
+theorem isOpen_dSequence_enlargement (B : Set G) {V : Set G} (hV : IsOpen V) :
+    IsOpen (B * V) := hV.mul_left
+
 variable [SecondCountableTopology G]
 
 -- Retain the original hypotheses for the countable-subcover argument.
 set_option linter.unusedSectionVars false in
-/-- Paper: Lemma A.5.3.3, p. 579. A set that is negligible on a neighborhood of
+/-- Paper: Lemma A.5.3.3, p. 700. A set that is negligible on a neighborhood of
 every point is negligible and measurable for the completed Haar measure. -/
 theorem measure_zero_of_locally_negligible [μ.IsHaarMeasure] {A : Set G}
     (hA : ∀ x : G, ∃ V ∈ 𝓝 x, μ (A ∩ V) = 0) :
@@ -143,25 +354,123 @@ theorem measure_zero_of_locally_negligible [μ.IsHaarMeasure] {A : Set G}
     exact (measure_biUnion_null_iff ht).2 fun x _ ↦ hnull x
   exact ⟨hzero, NullMeasurableSet.of_null hzero⟩
 
-/-- Paper: (A.5.3.2), p. 579. Take the limit superior of the masses of the
+/-- Paper: (A.5.3.2), p. 701. Take the supremum over all indices of the masses of the
 translates under `ν`, normalized by the Haar masses of the sequence members. -/
 def dSequenceMeasureMaximal (μ ν : Measure G) (U : ℕ → Set G) (x : G) : ℝ≥0∞ :=
-  limsup (fun k ↦ ν (x • U k) / μ (U k)) atTop
+  ⨆ k, ν (x • U k) / μ (U k)
 
 -- Preserve the existing section hypotheses.
 set_option linter.unusedSectionVars false in
-/-- Paper: (A.5.3.2), p. 579. Taking the same Haar measure in both positions
+/-- Paper: (A.5.3.2), p. 701. Taking the same Haar measure in both positions
 gives the constant maximal function one. -/
 theorem dSequenceMeasureMaximal_haar [μ.IsHaarMeasure] (hU : IsDSequence μ U) (x : G) :
     dSequenceMeasureMaximal μ μ U x = 1 := by
   have hratio (k : ℕ) : μ (x • U k) / μ (U k) = 1 := by
     obtain ⟨_, _, hpos, hfin⟩ := hU.1 k
     rw [measure_smul, ENNReal.div_self hpos.ne' hfin.ne]
-  simp only [dSequenceMeasureMaximal, hratio, limsup_const]
+  simp only [dSequenceMeasureMaximal, hratio, iSup_const]
 
-/-- Paper: Theorem A.5.3.4(1), p. 579. The localized weak bound is strict whenever
-the strict level set meets `B`.
-Deviation: Products of sets are measured by outer measure. -/
+/-- Paper: Theorem A.5.3.4, p. 700. Every member of a D-sequence has compact
+closure by the finite doubling bound. -/
+theorem IsDSequence.isCompact_closure [μ.IsHaarMeasure] (hU : IsDSequence μ U) (k : ℕ) :
+    IsCompact (closure (U k)) := by
+  classical
+  obtain ⟨B, hBU, hBm, hBae⟩ := (hU.1 k).2.1.exists_measurable_subset_ae_eq
+  have hBpos : 0 < μ B := (measure_congr hBae).symm ▸ (hU.1 k).2.2.1
+  have hBfin : μ B ≠ ∞ := (measure_congr hBae).symm ▸ (hU.1 k).2.2.2.ne
+  obtain ⟨P, hPB, hP, hPpos⟩ := hBm.exists_lt_isCompact_of_ne_top hBfin hBpos
+  have hPU := hPB.trans hBU
+  have hdiff := (IsDSequence.exists_doubling_bound hU).choose_spec.2 k
+  have hfin : μ (U k * (U k)⁻¹) < ∞ :=
+    hdiff.trans (ENNReal.mul_lt_top ENNReal.ofReal_lt_top (hU.1 k).2.2.2)
+  let T (x : G) := x • P⁻¹
+  have hT (x : G) : (T x).Nonempty :=
+    (nonempty_of_measure_ne_zero hPpos.ne').inv.image _
+  obtain ⟨A, hAU, hAdisj, hAcover⟩ :=
+    Vitali.exists_disjoint_subfamily_covering_enlargement T (U k) (fun _ ↦ 1) 2
+      (by norm_num) (fun _ _ ↦ zero_le_one) 1 (fun _ _ ↦ le_rfl) (fun x _ ↦ hT x)
+  have hsum : (∑' _ : A, μ P) < ∞ := by
+    calc
+      (∑' _ : A, μ P) = ∑' a : A, μ (T a) := by
+        simp only [T, measure_smul, Measure.measure_inv]
+      _ ≤ μ (⋃ a : A, T a) :=
+        tsum_meas_le_meas_iUnion_of_disjoint₀ μ
+          (fun a ↦ (hP.inv.smul a.val).measurableSet.nullMeasurableSet)
+          (fun i j hij ↦ (hAdisj i.property j.property (Subtype.val_injective.ne hij)).aedisjoint)
+      _ ≤ μ (U k * (U k)⁻¹) := by
+        apply measure_mono (iUnion_subset fun a ↦ ?_)
+        rintro _ ⟨p, hp, rfl⟩
+        exact Set.mul_mem_mul (hAU a.property) (Set.inv_subset_inv.mpr hPU hp)
+      _ < ∞ := hfin
+  have : Finite A := not_infinite_iff_finite.mp fun h ↦ by
+    let _ : Infinite A := h
+    rw [ENNReal.tsum_const_eq_top_of_ne_zero hPpos.ne'] at hsum
+    exact lt_irrefl _ hsum
+  let K := ⋃ a : A, a.val • (P⁻¹ * P)
+  have hK : IsCompact K := isCompact_iUnion fun a ↦ (hP.inv.mul hP).smul a.val
+  refine hK.of_isClosed_subset isClosed_closure (closure_minimal ?_ hK.isClosed)
+  intro x hx
+  obtain ⟨a, ha, ⟨y, hyx, hya⟩, _⟩ := hAcover x hx
+  obtain ⟨u, hu, hu'⟩ := Set.mem_smul_set.mp hyx
+  obtain ⟨v, hv, hv'⟩ := Set.mem_smul_set.mp hya
+  refine mem_iUnion.mpr ⟨⟨a, ha⟩, Set.mem_smul_set.mpr ⟨v * u⁻¹, ?_, ?_⟩⟩
+  · exact Set.mul_mem_mul hv (Set.mem_inv.mp hu)
+  · change a * (v * u⁻¹) = x
+    rw [← mul_assoc, show a * v = y from hv', ← (show x * u = y from hu'),
+      mul_assoc, mul_inv_cancel, mul_one]
+
+set_option linter.unusedVariables false in
+/-- Paper: Theorem A.5.3.4, p. 700. A positive Radon measure gives finite mass to
+each translated member of a Borel D-sequence. -/
+theorem measure_dSequenceTranslate_lt_top [μ.IsHaarMeasure] {ν : Measure G} [ν.Regular]
+    (hU : IsDSequence μ U) (hBorel : ∀ k, MeasurableSet (U k)) (x : G) (k : ℕ) :
+    ν (x • U k) < ∞ := by
+  exact (measure_mono (smul_set_mono subset_closure)).trans_lt
+    (((hU.isCompact_closure k).smul x).measure_lt_top)
+
+/-- Paper: Theorem A.5.3.4, p. 700. A point mass at the origin has infinite
+maximal function there along shrinking symmetric intervals of the real line. -/
+theorem dSequenceMeasureMaximal_dirac_origin :
+    let μ := Measure.map MeasurableEquiv.multiplicative (volume : Measure ℝ)
+    let U (k : ℕ) := Multiplicative.ofAdd '' Ioo (-((1 / 2 : ℝ) ^ k)) ((1 / 2 : ℝ) ^ k)
+    dSequenceMeasureMaximal μ (Measure.dirac 1) U 1 = ∞ := by
+  intro μ U
+  let r (k : ℕ) : ℝ := (1 / 2) ^ k
+  let e : ℝ ≃ᵐ Multiplicative ℝ := MeasurableEquiv.multiplicative
+  have hr (k : ℕ) : 0 < r k := by dsimp [r]; positivity
+  have hmass (k : ℕ) : μ (U k) = ENNReal.ofReal (2 * r k) := by
+    change (Measure.map e volume) (e '' Ioo (-(r k)) (r k)) = _
+    rw [e.map_apply, Set.preimage_image_eq _ e.injective, Real.volume_Ioo]
+    congr 1
+    ring
+  have hdirac (k : ℕ) : (Measure.dirac 1) (U k) = 1 :=
+    Measure.dirac_apply_of_mem ⟨0, ⟨neg_lt_zero.mpr (hr k), hr k⟩, rfl⟩
+  have hr₀ : Tendsto r atTop (𝓝 0) :=
+    tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num) (by norm_num)
+  have hlim : Tendsto (fun k ↦ μ (U k)) atTop (𝓝 0) := by
+    simpa only [hmass, mul_zero, ENNReal.ofReal_zero] using
+      ENNReal.tendsto_ofReal (hr₀.const_mul 2)
+  have hinf : (⨅ k, μ (U k)) = 0 :=
+    le_antisymm (ge_of_tendsto hlim (.of_forall fun k ↦ iInf_le _ k)) bot_le
+  simp only [dSequenceMeasureMaximal, one_smul, hdirac, one_div, ← ENNReal.inv_iInf, hinf,
+    ENNReal.inv_zero]
+
+/-- Paper: Theorem A.5.3.4, p. 700. The supremum of the normalized translated
+masses of a Radon measure along a Borel D-sequence is Borel measurable. -/
+theorem measurable_dSequenceMeasureMaximal [μ.IsHaarMeasure] {ν : Measure G} [ν.Regular]
+    (_hU : IsDSequence μ U) (hBorel : ∀ k, MeasurableSet (U k)) :
+    Measurable (dSequenceMeasureMaximal μ ν U) := by
+  apply Measurable.iSup
+  intro k
+  have htranslate (x : G) : x • U k = (fun y : G ↦ y * x⁻¹) ⁻¹' U k := by
+    ext y
+    rw [Set.mem_smul_set_iff_inv_smul_mem, Set.mem_preimage]
+    simp only [smul_eq_mul, mul_comm]
+  simp only [htranslate]
+  exact ((measurable_measure_mul_right ν (hBorel k)).comp measurable_inv).div_const _
+
+/-- Paper: Theorem A.5.3.4(1), p. 700. The localized weak bound is strict whenever
+the strict level set meets `B`. -/
 private theorem dSequenceMeasureMaximal_weak_strict [μ.IsHaarMeasure] {ν : Measure G} [ν.Regular]
     (hU : IsDSequence μ U) (hBorel : ∀ k, MeasurableSet (U k))
     (hC : 0 < C) (hbound : ∀ k, μ (U k * (U k)⁻¹) < ENNReal.ofReal C * μ (U k))
@@ -176,11 +485,7 @@ private theorem dSequenceMeasureMaximal_weak_strict [μ.IsHaarMeasure] {ν : Mea
     ext y
     rw [Set.mem_smul_set_iff_inv_smul_mem, Set.mem_preimage]
     simp only [smul_eq_mul, mul_comm]
-  have hmax : Measurable (dSequenceMeasureMaximal μ ν U) := by
-    apply Measurable.limsup
-    intro k
-    simp only [htranslate]
-    exact ((measurable_measure_mul_right ν (hBorel k)).comp measurable_inv).div_const _
+  have hmax := measurable_dSequenceMeasureMaximal (ν := ν) hU hBorel
   have hEm : NullMeasurableSet E μ :=
     hB.inter (measurableSet_lt measurable_const hmax).nullMeasurableSet
   have hEsub : E ⊆ B := inter_subset_left
@@ -188,7 +493,7 @@ private theorem dSequenceMeasureMaximal_weak_strict [μ.IsHaarMeasure] {ν : Mea
     {V | (∃ (x : G) (k : ℕ), V = x • U k) ∧ ENNReal.ofReal α * μ V < ν V}
   have hcover (x : G) (hx : x ∈ E) : ∃ k, x • U k ∈ F := by
     have hlevel : ENNReal.ofReal α < dSequenceMeasureMaximal μ ν U x := hx.2
-    obtain ⟨k, hk⟩ := (frequently_lt_of_lt_limsup (h := hlevel)).exists
+    obtain ⟨k, hk⟩ := lt_iSup_iff.mp hlevel
     refine ⟨k, ⟨⟨x, k, rfl⟩, ?_⟩⟩
     rw [measure_smul]
     exact lt_of_not_ge fun h ↦ hk.not_ge
@@ -224,9 +529,8 @@ private theorem dSequenceMeasureMaximal_weak_strict [μ.IsHaarMeasure] {ν : Mea
     _ = ENNReal.ofReal (C / α) * ν (E * U 0) := by
       rw [ENNReal.ofReal_div_of_pos hα, ENNReal.div_eq_inv_mul, ← mul_assoc, div_eq_mul_inv]
 
-/-- Paper: Theorem A.5.3.4(1), p. 579. On `B` the measure maximal function satisfies
-the localized weak bound, with the mass on the right measured by `ν`.
-Deviation: Products of sets are measured by outer measure. -/
+/-- Paper: Theorem A.5.3.4(1), p. 700. On `B` the measure maximal function satisfies
+the localized weak bound, with the mass on the right measured by `ν`. -/
 theorem dSequenceMeasureMaximal_weak [μ.IsHaarMeasure] {ν : Measure G} [ν.Regular]
     (hU : IsDSequence μ U) (hBorel : ∀ k, MeasurableSet (U k))
     (hC : 0 < C) (hbound : ∀ k, μ (U k * (U k)⁻¹) < ENNReal.ofReal C * μ (U k))
@@ -239,9 +543,8 @@ theorem dSequenceMeasureMaximal_weak [μ.IsHaarMeasure] {ν : Measure G} [ν.Reg
   · simp [hE]
   · exact (dSequenceMeasureMaximal_weak_strict hU hBorel hC hbound hB hBU hα hE).le
 
-/-- Paper: Theorem A.5.3.4(1), p. 579. Equality in the localized weak bound
-holds exactly when the part of the strict level set in `B` is empty.
-Deviation: Products of sets are measured by outer measure. -/
+/-- Paper: Theorem A.5.3.4(1), p. 700. Equality in the localized weak bound
+holds exactly when the part of the strict level set in `B` is empty. -/
 theorem dSequenceMeasureMaximal_weak_eq_iff [μ.IsHaarMeasure] {ν : Measure G} [ν.Regular]
     (hU : IsDSequence μ U) (hBorel : ∀ k, MeasurableSet (U k))
     (hC : 0 < C) (hbound : ∀ k, μ (U k * (U k)⁻¹) < ENNReal.ofReal C * μ (U k))
@@ -255,7 +558,7 @@ theorem dSequenceMeasureMaximal_weak_eq_iff [μ.IsHaarMeasure] {ν : Measure G} 
   · exact iff_of_false (dSequenceMeasureMaximal_weak_strict hU hBorel hC hbound hB hBU hα hE).ne
       hE.ne_empty
 
-/-- Paper: Theorem A.5.3.4(2), p. 580. A Borel D-sequence with relatively
+/-- Paper: Theorem A.5.3.4(2), p. 700. A Borel D-sequence with relatively
 compact first member gives an almost everywhere finite measure maximal function. -/
 theorem ae_dSequenceMeasureMaximal_lt_top [μ.IsHaarMeasure] {ν : Measure G} [ν.Regular]
     (hU : IsDSequence μ U) (hBorel : ∀ k, MeasurableSet (U k))
@@ -265,7 +568,7 @@ theorem ae_dSequenceMeasureMaximal_lt_top [μ.IsHaarMeasure] {ν : Measure G} [�
   simp only [not_lt, top_le_iff]
   let A : Set G := {x | dSequenceMeasureMaximal μ ν U x = ∞}
   change μ A = 0
-  obtain ⟨C, hC, hbound⟩ := hU.2.2
+  obtain ⟨C, hC, hbound⟩ := IsDSequence.exists_doubling_bound hU
   have hnull {K : Set G} (hK : IsCompact K) : μ (K ∩ A) = 0 := by
     have hprod := hK.mul hcompact
     have hμ : μ (K * U 0) < ∞ :=
@@ -285,7 +588,7 @@ theorem ae_dSequenceMeasureMaximal_lt_top [μ.IsHaarMeasure] {ν : Measure G} [�
           rw [mem_ofPred_eq, show dSequenceMeasureMaximal μ ν U x = ∞ from hx.2]
           exact ENNReal.ofReal_lt_top⟩
       _ ≤ ENNReal.ofReal (C / n) * ν (E * U 0) :=
-        dSequenceMeasureMaximal_weak hU hBorel hC (fun k ↦ (hbound k).2)
+        dSequenceMeasureMaximal_weak hU hBorel hC hbound
           hK.isClosed.measurableSet.nullMeasurableSet hμ (Nat.cast_pos.mpr hn)
       _ ≤ ENNReal.ofReal (C / n) * ν (K * closure (U 0)) :=
         mul_le_mul' le_rfl (measure_mono (Set.mul_subset_mul inter_subset_left subset_closure))
@@ -390,11 +693,8 @@ lemma exists_mem_nhds_one_mul_subset {K V : Set G} (hK : IsCompact K) (hV : IsOp
     rw [← image_subset_iff, image_mul_prod] at hTW
     exact ⟨t, mem_nhdsWithin_of_mem_nhds ht, W, hW, hTW⟩
 
-/-- Paper: Theorem A.5.3.4(1), p. 579, without a Borel hypothesis on the sequence.
-The level set is null-measurable because translates of a Haar null-measurable set
-agree almost everywhere with translates of a measurable hull, and the selected
-Vitali centers can be taken outside the remaining null set so that `ν` sees them
-as null-measurable. -/
+/-- A version of the localized supremum estimate for Haar-measurable members.
+Both measures evaluate arbitrary translates and products by outer measure. -/
 theorem dSequenceMeasureMaximal_weak_null [μ.IsHaarMeasure] {ν : Measure G} [ν.Regular]
     {U : ℕ → Set G} (hU : IsDSequence μ U)
     (hC : 0 < C) (hbound : ∀ k, μ (U k * (U k)⁻¹) < ENNReal.ofReal C * μ (U k))
@@ -441,15 +741,15 @@ theorem dSequenceMeasureMaximal_weak_null [μ.IsHaarMeasure] {ν : Measure G} [�
       ν (x • Bk k) ≤ ν (x • U k ∪ x • Z k) := measure_mono hincl
       _ ≤ ν (x • U k) + ν (x • Z k) := measure_union_le _ _
       _ = ν (x • U k) := by simp [hx k]
-  let MB : G → ℝ≥0∞ := fun x ↦ limsup (fun k ↦ ν (x • Bk k) / μ (U k)) atTop
+  let MB : G → ℝ≥0∞ := fun x ↦ ⨆ k, ν (x • Bk k) / μ (U k)
   have hMB : Measurable MB := by
-    apply Measurable.limsup
+    apply Measurable.iSup
     intro k
     exact (hmeasB k).div_const _
   have haeM : (fun x ↦ dSequenceMeasureMaximal μ ν U x) =ᵐ[μ] MB := by
     filter_upwards [hae_ratio] with x hx
     simp only [dSequenceMeasureMaximal, MB]
-    exact limsup_congr (Eventually.of_forall fun k ↦ by simp [hx k])
+    simp only [hx]
   have hlevel : NullMeasurableSet {x | ENNReal.ofReal α < dSequenceMeasureMaximal μ ν U x} μ := by
     have hset :
         {x | ENNReal.ofReal α < dSequenceMeasureMaximal μ ν U x} =ᵐ[μ]
@@ -479,7 +779,7 @@ theorem dSequenceMeasureMaximal_weak_null [μ.IsHaarMeasure] {ν : Measure G} [�
     {V | (∃ (x : G) (k : ℕ), V = x • U k) ∧ ENNReal.ofReal α * μ V < ν V}
   have hcover (x : G) (hx : x ∈ E') : ∃ k, x • U k ∈ F := by
     have hlevelx : ENNReal.ofReal α < dSequenceMeasureMaximal μ ν U x := hx.1.2
-    obtain ⟨k, hk⟩ := (frequently_lt_of_lt_limsup (h := hlevelx)).exists
+    obtain ⟨k, hk⟩ := lt_iSup_iff.mp hlevelx
     refine ⟨k, ⟨⟨x, k, rfl⟩, ?_⟩⟩
     rw [measure_smul]
     exact lt_of_not_ge fun h ↦ hk.not_ge
@@ -537,17 +837,43 @@ theorem dSequenceMeasureMaximal_weak_null [μ.IsHaarMeasure] {ν : Measure G} [�
     _ ≤ ENNReal.ofReal (C / α) * ν (E * U 0) :=
       mul_le_mul' le_rfl (measure_mono (Set.mul_subset_mul inter_subset_left Subset.rfl))
 
-/-- Paper: Theorem A.5.3.5, p. 580. For a D′-sequence the weak bound on a
-compact set can use the `ν`-mass of that compact set itself.
-Deviation: Formula (A.5.3.5) is identical to (A.5.3.2) and uses the same operator. -/
-theorem dSequenceMeasureMaximal_weak_compact [μ.IsHaarMeasure] {ν : Measure G} [ν.Regular]
-    (hU : IsDPrimeSequence μ U)
+/-- Paper: (A.5.3.5), p. 702. The upper derivative of a measure is the limit
+superior of the normalized translated masses. -/
+def dSequenceMeasureUpperDerivative (μ ν : Measure G) (U : ℕ → Set G) (x : G) : ℝ≥0∞ :=
+  limsup (fun k ↦ ν (x • U k) / μ (U k)) atTop
+
+/-- Paper: Theorem A.5.3.5, p. 702. The upper derivative is the infimum of the
+maximal functions of the tails. -/
+theorem dSequenceMeasureUpperDerivative_eq_iInf (μ ν : Measure G) (U : ℕ → Set G) (x : G) :
+    dSequenceMeasureUpperDerivative μ ν U x =
+      ⨅ N : ℕ, dSequenceMeasureMaximal μ ν (fun k ↦ U (k + N)) x := by
+  rw [dSequenceMeasureUpperDerivative, limsup_eq_iInf_iSup_of_nat']
+  rfl
+
+/-- Paper: Theorem A.5.3.5, p. 702. The upper derivative of a Radon measure
+along a Borel D′-sequence is Borel measurable. -/
+theorem measurable_dSequenceMeasureUpperDerivative [μ.IsHaarMeasure] {ν : Measure G} [ν.Regular]
+    (_hU : IsDPrimeSequence μ U) (hBorel : ∀ k, MeasurableSet (U k)) :
+    Measurable (dSequenceMeasureUpperDerivative μ ν U) := by
+  apply Measurable.limsup
+  intro k
+  have htranslate (x : G) : x • U k = (fun y : G ↦ y * x⁻¹) ⁻¹' U k := by
+    ext y
+    rw [Set.mem_smul_set_iff_inv_smul_mem, Set.mem_preimage]
+    simp only [smul_eq_mul, mul_comm]
+  simp only [htranslate]
+  exact ((measurable_measure_mul_right ν (hBorel k)).comp measurable_inv).div_const _
+
+/-- The compact weak estimate extends to D′-sequence members measurable for completed
+Haar measure. Each numerator is the outer measure of a translate under `ν`. -/
+theorem dSequenceMeasureUpperDerivative_weak_compact_null [μ.IsHaarMeasure] {ν : Measure G}
+    [ν.Regular] (hU : IsDPrimeSequence μ U)
     (hC : 0 < C) (hbound : ∀ k, μ (U k * (U k)⁻¹) < ENNReal.ofReal C * μ (U k))
     {K : Set G} (hK : IsCompact K) {α : ℝ} (hα : 0 < α) :
-    μ (K ∩ {x | ENNReal.ofReal α < dSequenceMeasureMaximal μ ν U x}) ≤
+    μ (K ∩ {x | ENNReal.ofReal α < dSequenceMeasureUpperDerivative μ ν U x}) ≤
       ENNReal.ofReal (C / α) * ν K := by
   classical
-  set E := K ∩ {x | ENNReal.ofReal α < dSequenceMeasureMaximal μ ν U x}
+  set E := K ∩ {x | ENNReal.ofReal α < dSequenceMeasureUpperDerivative μ ν U x}
   let c := ENNReal.ofReal (C / α)
   have hc0 : c ≠ 0 := (ENNReal.ofReal_pos.mpr (div_pos hC hα)).ne'
   refine ENNReal.le_of_forall_pos_le_add fun ε hε hcb ↦ ?_
@@ -572,18 +898,19 @@ theorem dSequenceMeasureMaximal_weak_compact [μ.IsHaarMeasure] {ν : Measure G}
         lt_of_le_of_lt (measure_mono (Set.mul_subset_mul Subset.rfl hUNS))
           (hK.mul hScomp).measure_lt_top
     have htail : IsDSequence μ (fun k ↦ U (k + N)) := hU.1.tail N
-    have hM (x : G) :
-        dSequenceMeasureMaximal μ ν (fun k ↦ U (k + N)) x =
-          dSequenceMeasureMaximal μ ν U x := by
-      unfold dSequenceMeasureMaximal
-      rw [show (fun k ↦ ν (x • U (k + N)) / μ (U (k + N))) =
-          (fun k ↦ ν (x • U k) / μ (U k)) ∘ (fun k ↦ k + N) by ext; rfl,
-        limsup, limsup, ← map_map, map_add_atTop_eq_nat]
-    have hweak := dSequenceMeasureMaximal_weak_null (ν := ν) (U := fun k ↦ U (k + N)) htail hC
+    let T := fun k ↦ U (k + N)
+    let E' := K ∩ {x | ENNReal.ofReal α < dSequenceMeasureMaximal μ ν T x}
+    have hsub : E ⊆ E' := by
+      intro x hx
+      have hlt : ENNReal.ofReal α < dSequenceMeasureUpperDerivative μ ν U x := hx.2
+      refine ⟨hx.1, hlt.trans_le ?_⟩
+      rw [dSequenceMeasureUpperDerivative, limsup_eq_iInf_iSup_of_nat']
+      exact iInf_le _ N
+    have hweak := dSequenceMeasureMaximal_weak_null (ν := ν) htail hC
       (fun k ↦ hbound (k + N)) (hK.isClosed.measurableSet.nullMeasurableSet (μ := μ)) hfin hα
-    simp only [hM, Nat.zero_add] at hweak
     calc
-      μ E ≤ c * ν (E * U N) := hweak
+      μ E ≤ μ E' := measure_mono hsub
+      _ ≤ c * ν (E' * U N) := by simpa only [T, E', Nat.zero_add] using hweak
       _ ≤ c * ν (K * U N) :=
         mul_le_mul' le_rfl (measure_mono (Set.mul_subset_mul inter_subset_left Subset.rfl))
       _ ≤ c * ν V :=
@@ -604,24 +931,52 @@ theorem dSequenceMeasureMaximal_weak_compact [μ.IsHaarMeasure] {ν : Measure G}
     _ = c * ν K + c * η := by rw [mul_add]
     _ = c * ν K + ε := by rw [hprod]
 
-/-- Paper: (A.5.3.8), p. 581. Take the limit superior of the averages of the
-absolute value over the translates of the sequence members. The averages and
-the limit superior take values in the extended nonnegative reals. -/
+set_option linter.unusedVariables false in
+/-- Paper: Theorem A.5.3.5, p. 702. On a compact set the level set of the
+upper derivative of a Radon measure along a Borel D′-sequence is bounded using
+the mass of the compact set itself. -/
+theorem dSequenceMeasureUpperDerivative_weak_compact [μ.IsHaarMeasure] {ν : Measure G} [ν.Regular]
+    (hU : IsDPrimeSequence μ U) (hBorel : ∀ k, MeasurableSet (U k))
+    (hC : 0 < C) (hbound : ∀ k, μ (U k * (U k)⁻¹) < ENNReal.ofReal C * μ (U k))
+    {K : Set G} (hK : IsCompact K) {α : ℝ} (hα : 0 < α) :
+    μ (K ∩ {x | ENNReal.ofReal α < dSequenceMeasureUpperDerivative μ ν U x}) ≤
+      ENNReal.ofReal (C / α) * ν K :=
+  dSequenceMeasureUpperDerivative_weak_compact_null hU hC hbound hK hα
+
+/-- Paper: (A.5.3.8), p. 702. The maximal function is the supremum of the
+normalized absolute averages over all translated members. -/
 def dSequenceMaximal (μ : Measure G) (U : ℕ → Set G) (f : G → ℂ) (x : G) : ℝ≥0∞ :=
+  ⨆ k, ⨍⁻ y in x • U k, ‖f y‖ₑ ∂μ
+
+/-- Paper: (A.5.3.8), p. 702. The maximal function of a constant equals its
+norm at every center. -/
+theorem dSequenceMaximal_const [μ.IsHaarMeasure] (hU : IsDSequence μ U) (c : ℂ) (x : G) :
+    dSequenceMaximal μ U (fun _ ↦ c) x = ‖c‖ₑ := by
+  have havg (k : ℕ) : (⨍⁻ _y in x • U k, ‖c‖ₑ ∂μ) = ‖c‖ₑ := by
+    apply setLAverage_const
+    · rw [measure_smul]
+      exact (hU.1 k).2.2.1.ne'
+    · rw [measure_smul]
+      exact (hU.1 k).2.2.2.ne
+  simp only [dSequenceMaximal, havg, iSup_const]
+
+/-- Paper: Theorem A.5.3.6, p. 702. The upper limit of the normalized absolute
+averages is denoted by an overlined maximal function. -/
+def dSequenceUpperDerivative (μ : Measure G) (U : ℕ → Set G) (f : G → ℂ) (x : G) : ℝ≥0∞ :=
   limsup (fun k ↦ ⨍⁻ y in x • U k, ‖f y‖ₑ ∂μ) atTop
 
-/-- Paper: (A.5.3.8), p. 581. When the sequence is eventually the identity
-singleton of positive finite mass, the maximal function is the pointwise norm. -/
-theorem dSequenceMaximal_eventually_singleton [μ.IsHaarMeasure]
+/-- If the sets are eventually the identity singleton of positive finite Haar
+mass, the upper limit of the absolute averages is the pointwise norm. -/
+theorem dSequenceUpperDerivative_eventually_singleton [μ.IsHaarMeasure]
     (h₀ : 0 < μ {1}) (hfin : μ {1} < ∞) (hU : ∀ᶠ k in atTop, U k = {1})
-    (f : G → ℂ) (x : G) : dSequenceMaximal μ U f x = ‖f x‖ₑ := by
+    (f : G → ℂ) (x : G) : dSequenceUpperDerivative μ U f x = ‖f x‖ₑ := by
   have hx : μ {x} = μ {1} := by
     rw [← measure_smul μ x ({1} : Set G), Set.smul_set_singleton, smul_eq_mul, mul_one]
   have hev : ∀ᶠ k in atTop, ⨍⁻ y in x • U k, ‖f y‖ₑ ∂μ = ‖f x‖ₑ := by
     filter_upwards [hU] with k hk
     rw [hk, Set.smul_set_singleton, smul_eq_mul, mul_one, setLAverage_eq, lintegral_singleton,
       hx, ENNReal.mul_div_cancel_right h₀.ne' hfin.ne]
-  rw [dSequenceMaximal, limsup_congr hev, limsup_const]
+  rw [dSequenceUpperDerivative, limsup_congr hev, limsup_const]
 
 set_option linter.unusedSectionVars false in
 /-- Multiplication on the left by a fixed element preserves equality of sets
@@ -636,11 +991,11 @@ private theorem smul_ae_eq_mul_left [μ.IsHaarMeasure] (x : G) {s t : Set G}
 
 -- The proof only needs measurability, so some automatic section variables stay unused.
 set_option linter.unusedSectionVars false in
-/-- Paper: Theorem A.5.3.6, p. 581. The local function maximal operator gives
-a function measurable for the completed Haar measure. -/
-theorem dSequenceMaximal_aemeasurable [μ.IsHaarMeasure] (hU : IsDSequence μ U)
-    (hcompact : IsCompact (closure (U 0))) {f : G → ℂ} (hf : LocallyIntegrable f μ) :
-    AEMeasurable (dSequenceMaximal μ U f) μ := by
+/-- Paper: Theorem A.5.3.6, p. 702. The local function maximal operator gives
+a Borel measurable function by replacing the input and the averaging sets by Borel representatives. -/
+theorem measurable_dSequenceMaximal [μ.IsHaarMeasure] (hU : IsDSequence μ U)
+    (_hcompact : IsCompact (closure (U 0))) {f : G → ℂ} (hf : LocallyIntegrable f μ) :
+    Measurable (dSequenceMaximal μ U f) := by
   classical
   -- A measurable representative of the norm of `f`.
   obtain ⟨g, hg, hfg⟩ := hf.aestronglyMeasurable.aemeasurable
@@ -692,7 +1047,7 @@ theorem dSequenceMaximal_aemeasurable [μ.IsHaarMeasure] (hU : IsDSequence μ U)
         ← lintegral_indicator ((hVmeas k).preimage (measurable_mul_const (x⁻¹))), hfun]
     rw [funext hint]
     exact hW.lintegral_prod_right.div_const _
-  -- The maximal function coincides with the measurable limsup everywhere.
+  -- The averages agree at every center.
   have hterm : ∀ (k : ℕ) (x : G),
       ⨍⁻ y in x • U k, ‖f y‖ₑ ∂μ
         = ⨍⁻ y in x • toMeasurable μ (U k), ‖g y‖ₑ ∂μ := by
@@ -705,50 +1060,92 @@ theorem dSequenceMaximal_aemeasurable [μ.IsHaarMeasure] (hU : IsDSequence μ U)
     rw [setLAverage_congr (smul_ae_eq_mul_left x (hVae k)).symm, hpre]
     exact setLAverage_congr_fun_ae ((hVmeas k).preimage (measurable_mul_const (x⁻¹)))
       (by filter_upwards [hnorm] with y hy _; exact hy)
-  refine ⟨fun x ↦ limsup (fun k ↦ ⨍⁻ y in x • toMeasurable μ (U k), ‖g y‖ₑ ∂μ) atTop,
-    Measurable.limsup (fun k ↦ hmeas k), ?_⟩
-  filter_upwards with x
-  simp only [dSequenceMaximal]
-  exact limsup_congr (Filter.eventually_atTop.mpr ⟨0, fun k _ ↦ hterm k x⟩)
+  change Measurable (fun x ↦ ⨆ k, ⨍⁻ y in x • U k, ‖f y‖ₑ ∂μ)
+  simp only [hterm]
+  exact Measurable.iSup hmeas
 
--- TODO(paper-gap): The auxiliary bound (A.5.3.11) fails for f = 1 on any compact
--- set of positive Haar mass, since the log term vanishes and the left side is μ(K).
+/-- Paper: Theorem A.5.3.6, p. 702. The maximal function is measurable for
+completed Haar measure. -/
+theorem dSequenceMaximal_aemeasurable [μ.IsHaarMeasure] (hU : IsDSequence μ U)
+    (hcompact : IsCompact (closure (U 0))) {f : G → ℂ} (hf : LocallyIntegrable f μ) :
+    AEMeasurable (dSequenceMaximal μ U f) μ :=
+  (measurable_dSequenceMaximal hU hcompact hf).aemeasurable
 
-omit [IsTopologicalGroup G] [LocallyCompactSpace G] in
-/-- Every D-sequence has a Borel D-sequence contained in it and agreeing with it
-almost everywhere at each index. -/
+/-- Paper: Theorem A.5.3.6, p. 702. The upper limit of the absolute averages of a
+locally integrable function along the same D-sequence is Haar measurable. -/
+theorem dSequenceUpperDerivative_aemeasurable [μ.IsHaarMeasure] (hU : IsDSequence μ U)
+    (hcompact : IsCompact (closure (U 0))) {f : G → ℂ} (hf : LocallyIntegrable f μ) :
+    AEMeasurable (dSequenceUpperDerivative μ U f) μ := by
+  have htail (N : ℕ) : Measurable (dSequenceMaximal μ (fun k ↦ U (k + N)) f) :=
+    measurable_dSequenceMaximal (hU.tail N)
+      (hcompact.of_isClosed_subset isClosed_closure
+        (closure_mono (hU.2.1 (Nat.zero_le (0 + N))))) hf
+  have heq : dSequenceUpperDerivative μ U f =
+      fun x ↦ ⨅ N : ℕ, dSequenceMaximal μ (fun k ↦ U (k + N)) f x := by
+    funext x
+    rw [dSequenceUpperDerivative, limsup_eq_iInf_iSup_of_nat']
+    rfl
+  rw [heq]
+  exact (Measurable.iInf htail).aemeasurable
+
+/-- Paper: Theorem A.5.3.6, p. 702. Each member of a D-sequence contains a
+full-measure σ-compact subset. The subsets form a Borel D-sequence with Borel difference sets. -/
 private theorem exists_borel_dSequence [μ.IsHaarMeasure] (hU : IsDSequence μ U) :
     ∃ V : ℕ → Set G, IsDSequence μ V ∧
-      (∀ k, MeasurableSet (V k)) ∧ (∀ k, V k ⊆ U k) ∧ (∀ k, V k =ᵐ[μ] U k) := by
-  choose W hsub hmeas hae using fun k ↦ ((hU.1 k).2.1).exists_measurable_subset_ae_eq
-  let V (k : ℕ) := ⋂ i ≤ k, ({1} ∪ W i)
-  have hVone (k : ℕ) : (1 : G) ∈ V k :=
-    mem_iInter.mpr fun i ↦ mem_iInter.mpr fun _ ↦ Or.inl rfl
+      (∀ k, MeasurableSet (V k)) ∧ (∀ k, V k ⊆ U k) ∧ (∀ k, V k =ᵐ[μ] U k) ∧
+      (∀ k, MeasurableSet (V k * (V k)⁻¹)) ∧ (∀ k, IsSigmaCompact (V k)) := by
+  choose B hBU hBm hBae using fun k ↦ (hU.1 k).2.1.exists_measurable_subset_ae_eq
+  have hBfin (k : ℕ) : μ (B k) ≠ ∞ := by
+    rw [measure_congr (hBae k)]
+    exact (hU.1 k).2.2.2.ne
+  choose K hKB hKc herr using fun k (n : ℕ) ↦
+    (hBm k).exists_isCompact_sdiff_lt (hBfin k) (ε := (n : ℝ≥0∞)⁻¹) (by simp)
+  let P (i : ℕ × ℕ) := insert (1 : G) (K i.1 i.2)
+  have hPc (i : ℕ × ℕ) : IsCompact (P i) := (hKc i.1 i.2).insert 1
+  let V (k : ℕ) := ⋃ i : {i : ℕ × ℕ // k ≤ i.1}, P i.val
+  have hPV (k n : ℕ) : P (k, n) ⊆ V k :=
+    subset_iUnion (fun i : {i : ℕ × ℕ // k ≤ i.1} ↦ P i.val) ⟨(k, n), le_rfl⟩
+  have hVone (k : ℕ) : (1 : G) ∈ V k := hPV k 0 (mem_insert _ _)
+  have hVsigma (k : ℕ) : IsSigmaCompact (V k) :=
+    isSigmaCompact_iUnion_of_isCompact _ fun i ↦ hPc i.val
   have hVmeas (k : ℕ) : MeasurableSet (V k) :=
-    MeasurableSet.iInter fun i ↦ MeasurableSet.iInter fun _ ↦
-      (measurableSet_singleton (1 : G)).union (hmeas i)
+    MeasurableSet.iUnion fun i ↦ (hPc i.val).measurableSet
+  have hVdiff (k : ℕ) : MeasurableSet (V k * (V k)⁻¹) := by
+    simp only [V, iUnion_inv, iUnion_mul, mul_iUnion]
+    exact MeasurableSet.iUnion fun i ↦ MeasurableSet.iUnion fun j ↦
+      ((hPc j.val).mul (hPc i.val).inv).measurableSet
   have hVsub (k : ℕ) : V k ⊆ U k := by
-    intro x hx
-    have hx' := mem_iInter.mp (mem_iInter.mp hx k) le_rfl
-    exact hx'.elim (fun hx₁ ↦ (mem_singleton_iff.mp hx₁).symm ▸ (hU.1 k).1) (fun h ↦ hsub k h)
+    apply iUnion_subset
+    intro i
+    exact insert_subset ((hU.1 k).1)
+      ((hKB i.val.1 i.val.2).trans ((hBU i.val.1).trans (hU.2.1 i.property)))
   have hVae (k : ℕ) : V k =ᵐ[μ] U k := by
-    filter_upwards [ae_all_iff.mpr hae] with x hx
-    refine ⟨fun h ↦ hVsub k h, fun hxU ↦ ?_⟩
-    exact mem_iInter.mpr fun i ↦ mem_iInter.mpr fun hi ↦ Or.inr ((hx i).mpr (hU.2.1 hi hxU))
-  refine ⟨V, ⟨fun k ↦ ⟨hVone k, (hVmeas k).nullMeasurableSet, ?_⟩, ?_, ?_⟩, hVmeas, hVsub, hVae⟩
+    have hBV : B k ≤ᵐ[μ] V k := by
+      apply ae_subset.mpr
+      by_contra hn
+      obtain ⟨n, hn'⟩ := ENNReal.exists_inv_nat_lt hn
+      have hKV : K k n ⊆ V k := (subset_insert _ _).trans (hPV k n)
+      exact (measure_mono (sdiff_subset_sdiff_right hKV)).not_gt ((herr k n).trans hn')
+    exact eventuallySubset_antisymm_iff.mpr
+      ⟨.of_subset (hVsub k), (eventuallySubset_antisymm_iff.mp (hBae k)).2.trans hBV⟩
+  obtain ⟨C, hC, hbound⟩ := IsDSequence.exists_doubling_bound hU
+  refine ⟨V, ⟨fun k ↦ ⟨hVone k, (hVmeas k).nullMeasurableSet, ?_⟩,
+    ?_, C, hC, fun k ↦ ?_⟩, hVmeas, hVsub, hVae, hVdiff, hVsigma⟩
   · rw [measure_congr (hVae k)]
     exact (hU.1 k).2.2
-  · intro j k hjk x hx
-    exact mem_iInter.mpr fun i ↦ mem_iInter.mpr fun hi ↦
-      mem_iInter.mp (mem_iInter.mp hx i) (hi.trans hjk)
-  · obtain ⟨C, hC, hbound⟩ := hU.2.2
-    refine ⟨C, hC, fun k ↦ ⟨?_, ?_⟩⟩
-    · calc
-        0 < μ (V k) := by simpa only [measure_congr (hVae k)] using (hU.1 k).2.2.1
-        _ ≤ μ (V k * (V k)⁻¹) := measure_mono (Set.subset_mul_left _ (by simpa using hVone k))
-    · rw [measure_congr (hVae k)]
+  · intro k l hkl
+    apply iUnion_subset
+    intro i
+    exact subset_iUnion (fun j : {j : ℕ × ℕ // k ≤ j.1} ↦ P j.val)
+      ⟨i.val, hkl.trans i.property⟩
+  · have hpos : 0 < μ (V k * (V k)⁻¹) := calc
+      0 < μ (V k) := by simpa only [measure_congr (hVae k)] using (hU.1 k).2.2.1
+      _ ≤ μ (V k * (V k)⁻¹) := measure_mono (Set.subset_mul_left _ (by simpa using hVone k))
+    have hlt : μ (V k * (V k)⁻¹) < ENNReal.ofReal C * μ (V k) := by
+      rw [measure_congr (hVae k)]
       exact (measure_mono (Set.mul_subset_mul (hVsub k) (Set.inv_subset_inv.mpr (hVsub k)))).trans_lt
-        (hbound k).2
+        (hbound k)
+    exact ⟨(hVdiff k).nullMeasurableSet, hpos, hlt⟩
 
 omit [T2Space G] in
 /-- For Borel D-sequence members the function maximal operator is Borel measurable. -/
@@ -756,7 +1153,7 @@ private theorem measurable_dSequenceMaximal_of_borel [μ.IsHaarMeasure]
     (hBorel : ∀ k, MeasurableSet (U k)) (f : G → ℂ) :
     Measurable (dSequenceMaximal μ U f) := by
   let ν := μ.withDensity (fun x ↦ ‖f x‖ₑ)
-  apply Measurable.limsup
+  apply Measurable.iSup
   intro k
   have htranslate (x : G) : x • U k = (fun y : G ↦ y * x⁻¹) ⁻¹' U k := by
     simpa only [smul_eq_mul, mul_comm x⁻¹] using (Set.preimage_smul_inv x (U k)).symm
@@ -765,27 +1162,22 @@ private theorem measurable_dSequenceMaximal_of_borel [μ.IsHaarMeasure]
   simp_rw [heq, htranslate]
   exact ((measurable_measure_mul_right ν (hBorel k)).comp measurable_inv).div_const _
 
-/-- Paper: Theorem A.5.3.6, p. 582. A truncation at level `t` controls the
-maximal function above `3 * t` on a compact set by the weighted mass of the input
-above `t` on the compact enlargement.
-Deviation: This uses the input level set as in (A.5.3.15), with a margin between
-the maximal function threshold and the cutoff. -/
-private theorem dSequenceMaximal_tail_bound [μ.IsHaarMeasure] (hU : IsDSequence μ U)
-    (hBorel : ∀ k, MeasurableSet (U k)) (hcompact : IsCompact (closure (U 0)))
+/-- On a compact set, the maximal function above level `2 * t` is controlled by
+the mass of the input above level `t` in any compact enlargement containing the translates. -/
+private theorem dSequenceMaximal_tail_bound_on [μ.IsHaarMeasure] (hU : IsDSequence μ U)
+    (hBorel : ∀ k, MeasurableSet (U k))
     (hC : 0 < C) (hbound : ∀ k, μ (U k * (U k)⁻¹) < ENNReal.ofReal C * μ (U k))
-    {K : Set G} (hK : IsCompact K) {f : G → ℂ} (hfm : Measurable f)
-    (hf : IntegrableOn f (K * closure (U 0)) μ) {t : ℝ} (ht : 0 < t) :
-    let ν := (μ.restrict (K * closure (U 0))).withDensity (fun x ↦ ‖f x‖ₑ)
-    μ (K ∩ {x | ENNReal.ofReal (3 * t) < dSequenceMaximal μ U f x}) ≤
+    {K L : Set G} (hK : IsCompact K) (hL : IsCompact L) (hKL : K * U 0 ⊆ L)
+    {f : G → ℂ} (hfm : Measurable f) (hf : IntegrableOn f L μ) {t : ℝ} (ht : 0 < t) :
+    let ν := (μ.restrict L).withDensity (fun x ↦ ‖f x‖ₑ)
+    μ (K ∩ {x | ENNReal.ofReal (2 * t) < dSequenceMaximal μ U f x}) ≤
       ENNReal.ofReal (C / t) * ν {x | t < ‖f x‖} := by
-  let L := K * closure (U 0)
   let ν := (μ.restrict L).withDensity (fun x ↦ ‖f x‖ₑ)
   let A : Set G := {x | t < ‖f x‖}
   let νt := ν.restrict A
-  have hL : IsCompact L := hK.mul hcompact
   have hAm : MeasurableSet A := measurableSet_lt measurable_const hfm.norm
   have : IsFiniteMeasure ν := isFiniteMeasure_withDensity hf.hasFiniteIntegral.ne
-  have hsub : K ∩ {x | ENNReal.ofReal (3 * t) < dSequenceMaximal μ U f x} ⊆
+  have hsub : K ∩ {x | ENNReal.ofReal (2 * t) < dSequenceMaximal μ U f x} ⊆
       K ∩ {x | ENNReal.ofReal t < dSequenceMeasureMaximal μ νt U x} := by
     rintro x ⟨hxK, hx⟩
     refine ⟨hxK, ?_⟩
@@ -795,7 +1187,7 @@ private theorem dSequenceMaximal_tail_bound [μ.IsHaarMeasure] (hU : IsDSequence
       have hSm : MeasurableSet S := MeasurableSet.const_smul (hBorel k) x
       have hSL : S ⊆ L := by
         rintro y ⟨z, hz, rfl⟩
-        exact Set.mul_mem_mul hxK (subset_closure (hU.2.1 (Nat.zero_le _) hz))
+        exact hKL (Set.mul_mem_mul hxK (hU.2.1 (Nat.zero_le _) hz))
       have hνt : νt S = ∫⁻ y in S, A.indicator (fun y ↦ ‖f y‖ₑ) y ∂μ := by
         rw [Measure.restrict_apply hSm, withDensity_apply _ (hSm.inter hAm),
           Measure.restrict_restrict (hSm.inter hAm), inter_eq_left.mpr (inter_subset_left.trans hSL),
@@ -816,37 +1208,171 @@ private theorem dSequenceMaximal_tail_bound [μ.IsHaarMeasure] (hU : IsDSequence
           rw [lintegral_add_left measurable_const, lintegral_const, Measure.restrict_apply_univ,
             hνt.symm, show μ S = μ (U k) from measure_smul _ _ _, ENNReal.add_div,
             ENNReal.mul_div_cancel_right (hU.1 k).2.2.1.ne' (hU.1 k).2.2.2.ne]
-    change ENNReal.ofReal (3 * t) < limsup (fun k ↦ ⨍⁻ y in x • U k, ‖f y‖ₑ ∂μ) atTop at hx
-    have hfreq := frequently_lt_of_lt_limsup (h := hx)
-    have hlim : ENNReal.ofReal (2 * t) ≤ dSequenceMeasureMaximal μ νt U x := by
-      refine le_limsup_of_frequently_le ?_ (isBoundedUnder_of ⟨⊤, fun _ ↦ le_top⟩)
-      apply hfreq.mono
-      intro k hk
-      have hsum : ENNReal.ofReal t + ENNReal.ofReal (2 * t) = ENNReal.ofReal (3 * t) := by
-        rw [← ENNReal.ofReal_add ht.le (by positivity)]
-        congr 1
-        ring
-      have hlt := hk.trans_le (havg k)
-      rw [← hsum, ENNReal.add_lt_add_iff_left ENNReal.ofReal_ne_top] at hlt
-      exact hlt.le
-    exact ((ENNReal.ofReal_lt_ofReal_iff (by positivity)).mpr (by linarith : t < 2 * t)).trans_le hlim
-  have hBU : μ (K * U 0) < ∞ :=
-    (measure_mono (Set.mul_subset_mul Subset.rfl subset_closure)).trans_lt hL.measure_lt_top
+    change ENNReal.ofReal (2 * t) < ⨆ k, ⨍⁻ y in x • U k, ‖f y‖ₑ ∂μ at hx
+    obtain ⟨k, hk⟩ := lt_iSup_iff.mp hx
+    have hlt := hk.trans_le (havg k)
+    have hsum : ENNReal.ofReal (2 * t) = ENNReal.ofReal t + ENNReal.ofReal t := by
+      rw [two_mul, ENNReal.ofReal_add ht.le ht.le]
+    rw [hsum, ENNReal.add_lt_add_iff_left ENNReal.ofReal_ne_top] at hlt
+    exact hlt.trans_le (le_iSup (fun j ↦ νt (x • U j) / μ (U j)) k)
+  have hBU : μ (K * U 0) < ∞ := (measure_mono hKL).trans_lt hL.measure_lt_top
   refine (measure_mono hsub).trans ((dSequenceMeasureMaximal_weak hU hBorel hC hbound
     hK.isClosed.measurableSet.nullMeasurableSet hBU ht).trans ?_)
   exact mul_le_mul' le_rfl ((measure_mono (subset_univ _)).trans_eq (Measure.restrict_apply_univ A))
 
-/-- Paper: Theorem A.5.3.6, p. 581. If `f log⁺ |f|` is also locally
+/-- Paper: Theorem A.5.3.6, p. 702. A truncation at level `t` controls the
+maximal function above `3 * t` on a compact set by the weighted mass of the input
+above `t` on the compact enlargement.
+Deviation: This helper for the moment estimates uses Borel inputs and bounds the level
+`3 * t` with cutoff `t`. The proof on p. 703 bounds level `t > 2` with cutoff `t / 2`. -/
+private theorem dSequenceMaximal_tail_bound [μ.IsHaarMeasure] (hU : IsDSequence μ U)
+    (hBorel : ∀ k, MeasurableSet (U k)) (hcompact : IsCompact (closure (U 0)))
+    (hC : 0 < C) (hbound : ∀ k, μ (U k * (U k)⁻¹) < ENNReal.ofReal C * μ (U k))
+    {K : Set G} (hK : IsCompact K) {f : G → ℂ} (hfm : Measurable f)
+    (hf : IntegrableOn f (K * closure (U 0)) μ) {t : ℝ} (ht : 0 < t) :
+    let ν := (μ.restrict (K * closure (U 0))).withDensity (fun x ↦ ‖f x‖ₑ)
+    μ (K ∩ {x | ENNReal.ofReal (3 * t) < dSequenceMaximal μ U f x}) ≤
+      ENNReal.ofReal (C / t) * ν {x | t < ‖f x‖} := by
+  have htail := dSequenceMaximal_tail_bound_on hU hBorel hC hbound hK (hK.mul hcompact)
+    (Set.mul_subset_mul Subset.rfl subset_closure) hfm hf ht
+  refine (measure_mono ?_).trans htail
+  exact fun _ hx ↦ ⟨hx.1, (ENNReal.ofReal_le_ofReal (by linarith)).trans_lt hx.2⟩
+
+/-- Haar-almost-everywhere changes to the input and the averaging sets preserve
+every translated absolute average and hence the maximal function. -/
+private theorem dSequenceMaximal_congr_ae [μ.IsHaarMeasure] {V : ℕ → Set G} {f g : G → ℂ}
+    (hUV : ∀ k, U k =ᵐ[μ] V k) (hfg : f =ᵐ[μ] g) :
+    dSequenceMaximal μ U f = dSequenceMaximal μ V g := by
+  funext x
+  unfold dSequenceMaximal
+  congr 1
+  funext k
+  have htranslate := (smul_set_ae_eq x).mpr (hUV k)
+  have hnorm : (fun y ↦ ‖f y‖ₑ) =ᵐ[μ.restrict (x • U k)] (fun y ↦ ‖g y‖ₑ) :=
+    ae_restrict_of_ae (hfg.fun_comp (fun z : ℂ ↦ ‖z‖ₑ))
+  rw [setLAverage_eq, setLAverage_eq, lintegral_congr_ae hnorm,
+    Measure.restrict_congr_set htranslate, measure_congr htranslate]
+
+-- The extended integral estimate also holds when the logarithmic moment is infinite.
+set_option linter.unusedVariables false in
+/-- Paper: (A.5.3.11), p. 703. The integral of the maximal function on a compact
+set is bounded by twice its Haar mass plus the logarithmic moment on its compact enlargement. -/
+theorem dSequenceMaximal_integral_le_log [μ.IsHaarMeasure] (hU : IsDSequence μ U)
+    (hcompact : IsCompact (closure (U 0))) (hC : 0 < C)
+    (hbound : ∀ k, μ (U k * (U k)⁻¹) < ENNReal.ofReal C * μ (U k))
+    {f : G → ℂ} (hf : LocallyIntegrable f μ)
+    (hlog : LocallyIntegrable (fun x ↦ ‖f x‖ * max (Real.log ‖f x‖) 0) μ)
+    {K : Set G} (hK : IsCompact K) :
+    (∫⁻ x in K, dSequenceMaximal μ U f x ∂μ) ≤ 2 * μ K + ENNReal.ofReal (2 * C) *
+      ∫⁻ x in K * closure (U 0), ENNReal.ofReal (‖f x‖ * max (Real.log ‖f x‖) 0) ∂μ := by
+  obtain ⟨V, hV, hVm, hVU, hVae, _⟩ := exists_borel_dSequence hU
+  obtain ⟨g, hgm, hfg⟩ := hf.aestronglyMeasurable.aemeasurable
+  have hfglog : (fun x ↦ ENNReal.ofReal (‖f x‖ * max (Real.log ‖f x‖) 0))
+      =ᵐ[μ.restrict (K * closure (U 0))]
+      (fun x ↦ ENNReal.ofReal (‖g x‖ * max (Real.log ‖g x‖) 0)) :=
+    ae_restrict_of_ae (hfg.fun_comp (fun z : ℂ ↦ ENNReal.ofReal (‖z‖ * max (Real.log ‖z‖) 0)))
+  rw [dSequenceMaximal_congr_ae (fun k ↦ (hVae k).symm) hfg, lintegral_congr_ae hfglog]
+  have hVbound (k : ℕ) : μ (V k * (V k)⁻¹) < ENNReal.ofReal C * μ (V k) := by
+    rw [measure_congr (hVae k)]
+    exact (measure_mono (Set.mul_subset_mul (hVU k) (Set.inv_subset_inv.mpr (hVU k)))).trans_lt
+      (hbound k)
+  let L := K * closure (U 0)
+  have hL : IsCompact L := hK.mul hcompact
+  have hKL : K * V 0 ⊆ L := Set.mul_subset_mul Subset.rfl ((hVU 0).trans subset_closure)
+  have hg := (hf.congr hfg).integrableOn_isCompact hL
+  let ν := (μ.restrict L).withDensity (fun x ↦ ‖g x‖ₑ)
+  let tail (x : G) := max (‖g x‖ - 1) 0
+  let weight (t : ℝ) := (t + 1)⁻¹
+  have hweight (b : ℝ) (hb : 0 < b) : IntervalIntegrable weight volume 0 b := by
+    apply ContinuousOn.intervalIntegrable
+    rw [uIcc_of_le hb.le]
+    refine (continuous_id.add continuous_const).continuousOn.inv₀ fun t ht ↦ ?_
+    exact (show 0 < t + 1 by linarith [ht.1]).ne'
+  have hweight_nonneg : ∀ᵐ t ∂volume.restrict (Ioi (0 : ℝ)), 0 ≤ weight t := by
+    filter_upwards [ae_restrict_mem measurableSet_Ioi] with t ht
+    exact inv_nonneg.mpr (by linarith [show 0 < t from ht])
+  have hlog_eq (x : G) :
+      (∫ t in 0..tail x, weight t) = max (Real.log ‖g x‖) 0 := by
+    change (∫ t in 0..tail x, (t + 1)⁻¹) = _
+    rw [intervalIntegral.integral_comp_add_right (f := fun t : ℝ ↦ t⁻¹), zero_add,
+      integral_inv_of_pos zero_lt_one (by dsimp [tail]; positivity), div_one]
+    rcases le_or_gt ‖g x‖ 1 with hx | hx
+    · simp [tail, max_eq_right (sub_nonpos.mpr hx), max_eq_right (Real.log_nonpos (norm_nonneg _) hx)]
+    · rw [max_eq_left (Real.log_nonneg hx.le)]
+      have htail : tail x + 1 = ‖g x‖ := by
+        dsimp [tail]
+        rw [max_eq_left (sub_nonneg.mpr hx.le), sub_add_cancel]
+      rw [htail]
+  let J := ∫⁻ x in L, ENNReal.ofReal (‖g x‖ * max (Real.log ‖g x‖) 0) ∂μ
+  have hJ :
+      (∫⁻ t in Ioi (0 : ℝ), ν {x | t < tail x} * ENNReal.ofReal (weight t)) = J := by
+    have htailm : Measurable tail := (hgm.norm.sub_const 1).max measurable_const
+    rw [← lintegral_comp_eq_lintegral_meas_lt_mul ν (f := tail)
+      (.of_forall fun x ↦ le_max_right _ _) htailm.aemeasurable hweight hweight_nonneg]
+    simp_rw [hlog_eq]
+    rw [lintegral_withDensity_eq_lintegral_mul _ hgm.eNorm (by fun_prop)]
+    apply lintegral_congr
+    intro x
+    dsimp only [Pi.mul_apply]
+    rw [← ofReal_norm, ← ENNReal.ofReal_mul (norm_nonneg _)]
+  let M := dSequenceMaximal μ V g
+  let Q (x : G) := M x / 2 - 1
+  have hQ : Measurable Q := ((measurable_dSequenceMaximal_of_borel hVm g).div_const 2).sub_const 1
+  have hQlayer : (∫⁻ x in K, Q x ∂μ) =
+      ∫⁻ t in Ioi (0 : ℝ), μ.restrict K {x | ENNReal.ofReal t < Q x} := by
+    simpa only [ENNReal.rpow_one, ENNReal.ofReal_one, sub_self, Real.rpow_zero, mul_one, one_mul]
+      using lintegral_ennreal_rpow_eq_lintegral_meas_lt_mul (μ.restrict K) hQ.aemeasurable
+        (p := 1) zero_lt_one
+  have hQbound : (∫⁻ x in K, Q x ∂μ) ≤ ENNReal.ofReal C * J := by
+    rw [hQlayer, ← hJ, ← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+    apply setLIntegral_mono' measurableSet_Ioi
+    intro t (ht : 0 < t)
+    have ht₁ : 0 < t + 1 := by positivity
+    have hlevel : {x | ENNReal.ofReal t < Q x} = {x | ENNReal.ofReal (2 * (t + 1)) < M x} := by
+      ext x
+      change ENNReal.ofReal t < M x / 2 - 1 ↔ ENNReal.ofReal (2 * (t + 1)) < M x
+      rw [(ENNReal.cancel_of_ne ENNReal.one_ne_top).lt_tsub_iff_right,
+        ← ENNReal.ofReal_one, ← ENNReal.ofReal_add ht.le zero_le_one,
+        ENNReal.lt_div_iff_mul_lt (Or.inl (by norm_num)) (Or.inl (by norm_num)), mul_comm,
+        ← ENNReal.ofReal_ofNat, ← ENNReal.ofReal_mul (by norm_num : (0 : ℝ) ≤ 2)]
+    rw [Measure.restrict_apply (measurableSet_lt measurable_const hQ), inter_comm, hlevel]
+    calc
+      _ ≤ ENNReal.ofReal (C / (t + 1)) * ν {x | t + 1 < ‖g x‖} :=
+        dSequenceMaximal_tail_bound_on hV hVm hC hVbound hK hL hKL hgm hg ht₁
+      _ = _ := by
+        have heq : {x | t + 1 < ‖g x‖} = {x | t < tail x} := by
+          ext x
+          simp only [mem_ofPred_eq, tail, lt_max_iff, ht.not_gt, or_false]
+          exact lt_sub_iff_add_lt.symm
+        rw [heq, ENNReal.ofReal_div_of_pos ht₁, div_eq_mul_inv,
+          show weight t = (t + 1)⁻¹ from rfl, ENNReal.ofReal_inv_of_pos ht₁]
+        ac_rfl
+  have hpoint (x : G) : M x ≤ 2 * (1 + Q x) := by
+    calc
+      M x = 2 * (M x / 2) := by
+        rw [mul_comm, ENNReal.div_mul_cancel (by norm_num) (by norm_num)]
+      _ ≤ _ := mul_le_mul' le_rfl (by rw [add_comm]; exact le_tsub_add)
+  calc
+    _ ≤ ∫⁻ x in K, 2 * (1 + Q x) ∂μ := lintegral_mono hpoint
+    _ = 2 * (μ K + ∫⁻ x in K, Q x ∂μ) := by
+      rw [lintegral_const_mul' _ _ (by norm_num : (2 : ℝ≥0∞) ≠ ∞),
+        lintegral_add_left measurable_const, lintegral_const, one_mul, Measure.restrict_apply_univ]
+    _ ≤ 2 * (μ K + ENNReal.ofReal C * J) :=
+      mul_le_mul' le_rfl (add_le_add_right hQbound _)
+    _ = _ := by
+      rw [mul_add, ← mul_assoc, ENNReal.ofReal_mul (by norm_num : (0 : ℝ) ≤ 2), ENNReal.ofReal_ofNat]
+
+/-- Paper: Theorem A.5.3.6, p. 702. If `|f| log⁺ |f|` is also locally
 integrable, the extended-valued maximal function is locally integrable. -/
 theorem dSequenceMaximal_locallyIntegrable [μ.IsHaarMeasure] (hU : IsDSequence μ U)
     (hcompact : IsCompact (closure (U 0))) {f : G → ℂ} (hf : LocallyIntegrable f μ)
-    (hlog : LocallyIntegrable (fun x ↦ max (Real.log ‖f x‖) 0 • f x) μ) :
+    (hlog : LocallyIntegrable (fun x ↦ ‖f x‖ * max (Real.log ‖f x‖) 0) μ) :
     LocallyIntegrable (dSequenceMaximal μ U f) μ := by
-  obtain ⟨V, hV, hVm, hVU, hVae⟩ := exists_borel_dSequence hU
+  obtain ⟨V, hV, hVm, hVU, hVae, _⟩ := exists_borel_dSequence hU
   obtain ⟨g, hgm, hfg⟩ := hf.aestronglyMeasurable.aemeasurable
   have hg := hf.congr hfg
-  have hglog : LocallyIntegrable (fun x ↦ max (Real.log ‖g x‖) 0 • g x) μ :=
-    hlog.congr (hfg.fun_comp fun z : ℂ ↦ max (Real.log ‖z‖) 0 • z)
+  have hglog : LocallyIntegrable (fun x ↦ ‖g x‖ * max (Real.log ‖g x‖) 0) μ :=
+    hlog.congr (hfg.fun_comp fun z : ℂ ↦ ‖z‖ * max (Real.log ‖z‖) 0)
   have hmax : dSequenceMaximal μ U f = dSequenceMaximal μ V g := by
     funext x
     unfold dSequenceMaximal
@@ -860,7 +1386,7 @@ theorem dSequenceMaximal_locallyIntegrable [μ.IsHaarMeasure] (hU : IsDSequence 
       measure_congr htranslate, lintegral_congr_ae hnorm]
   have hVcompact : IsCompact (closure (V 0)) :=
     hcompact.of_isClosed_subset isClosed_closure (closure_mono (hVU 0))
-  obtain ⟨C, hC, hbound⟩ := hV.2.2
+  obtain ⟨C, hC, hbound⟩ := IsDSequence.exists_doubling_bound hV
   rw [hmax, locallyIntegrable_iff]
   intro K hK
   let M := dSequenceMaximal μ V g
@@ -900,8 +1426,8 @@ theorem dSequenceMaximal_locallyIntegrable [μ.IsHaarMeasure] (hU : IsDSequence 
     simp_rw [hlog_eq]
     rw [lintegral_withDensity_eq_lintegral_mul _ hgm.eNorm (by fun_prop)]
     have hfin := (hglog.integrableOn_isCompact hL).hasFiniteIntegral
-    change (∫⁻ x in L, ‖max (Real.log ‖g x‖) 0 • g x‖ₑ ∂μ) < ∞ at hfin
-    simpa only [Pi.mul_apply, eNorm_smul, Real.eNorm_eq_ofReal (le_max_right _ _), mul_comm]
+    change (∫⁻ x in L, ‖‖g x‖ * max (Real.log ‖g x‖) 0‖ₑ ∂μ) < ∞ at hfin
+    simpa only [Pi.mul_apply, eNorm_mul, eNorm_norm, Real.eNorm_eq_ofReal (le_max_right _ _)]
       using hfin
   -- Subtracting one from the scaled maximal function leaves the small levels
   -- bounded by a constant and lets the weighted layer-cake formula start at zero.
@@ -937,7 +1463,7 @@ theorem dSequenceMaximal_locallyIntegrable [μ.IsHaarMeasure] (hU : IsDSequence 
             exact ((ENNReal.ofReal_lt_ofReal_iff (by positivity)).mpr
               (by linarith : 3 * (t + 1) < 4 * (t + 1))).trans_le hscale
           _ ≤ ENNReal.ofReal (C / (t + 1)) * ν {x | t + 1 < ‖g x‖} :=
-            dSequenceMaximal_tail_bound hV hVm hVcompact hC (fun k ↦ (hbound k).2) hK hgm
+            dSequenceMaximal_tail_bound hV hVm hVcompact hC hbound hK hgm
               (hg.integrableOn_isCompact hL) ht₁
           _ = _ := by
             have heq : {x | t + 1 < ‖g x‖} = {x | t < tail x} := by
@@ -962,140 +1488,47 @@ theorem dSequenceMaximal_locallyIntegrable [μ.IsHaarMeasure] (hU : IsDSequence 
         lintegral_const, one_mul, Measure.restrict_apply_univ]
       exact ENNReal.mul_lt_top (by norm_num) (ENNReal.add_lt_top.mpr ⟨hQfin, hK.measure_lt_top⟩)
 
-/-- Paper: Theorem A.5.3.6, p. 581. Under the local `L log L` hypothesis,
-the function maximal operator is finite almost everywhere. -/
+/-- Paper: Theorem A.5.3.6, p. 702. The maximal function of every locally
+integrable input is finite almost everywhere. -/
 theorem ae_dSequenceMaximal_lt_top [μ.IsHaarMeasure] (hU : IsDSequence μ U)
-    (hcompact : IsCompact (closure (U 0))) {f : G → ℂ} (hf : LocallyIntegrable f μ)
-    (hlog : LocallyIntegrable (fun x ↦ max (Real.log ‖f x‖) 0 • f x) μ) :
+    (hcompact : IsCompact (closure (U 0))) {f : G → ℂ} (hf : LocallyIntegrable f μ) :
     ∀ᵐ x ∂μ, dSequenceMaximal μ U f x < ∞ := by
-  have hloc := dSequenceMaximal_locallyIntegrable hU hcompact hf hlog
-  suffices h : ∀ᵐ x ∂μ.restrict (⋃ n, compactCovering G n), dSequenceMaximal μ U f x < ∞ by
+  obtain ⟨V, hV, hVm, hVU, hVae, _⟩ := exists_borel_dSequence hU
+  obtain ⟨g, _, hfg⟩ := hf.aestronglyMeasurable.aemeasurable
+  have hVcompact : IsCompact (closure (V 0)) :=
+    hcompact.of_isClosed_subset isClosed_closure (closure_mono (hVU 0))
+  rw [dSequenceMaximal_congr_ae (fun k ↦ (hVae k).symm) hfg]
+  suffices h : ∀ᵐ x ∂μ.restrict (⋃ n, compactCovering G n), dSequenceMaximal μ V g x < ∞ by
     simpa only [iUnion_compactCovering, Measure.restrict_univ] using h
   rw [ae_restrict_iUnion_iff]
   intro n
-  have hint := hloc.integrableOn_isCompact (isCompact_compactCovering G n)
-  refine ae_lt_top' hint.aestronglyMeasurable.aemeasurable ?_
-  exact hint.hasFiniteIntegral.ne
-
-/-- A compact set on which the input norm uniformly exceeds the maximal function
-by a positive gap has zero mass. The weak measure bound controls the part of
-small translates outside the compact set by the mass of an open enlargement. -/
-private theorem measure_compact_zero_of_dSequenceMaximal_gap [μ.IsHaarMeasure]
-    (hU : IsDPrimeSequence μ U) (hBorel : ∀ k, MeasurableSet (U k))
-    (hcompact : IsCompact (closure (U 0))) {K : Set G} (hK : IsCompact K)
-    {f : G → ℂ} {t s : ℝ} (ht : 0 ≤ t) (hts : t < s)
-    (hmax : ∀ x ∈ K, dSequenceMaximal μ U f x ≤ ENNReal.ofReal t)
-    (hnorm : ∀ x ∈ K, ENNReal.ofReal s ≤ ‖f x‖ₑ) : μ K = 0 := by
-  obtain ⟨C, hC, hbound⟩ := hU.1.2.2
-  let m := (t + s) / 2
-  let p := (s - m) / s
-  let q := p / 2
-  have hs : 0 < s := ht.trans_lt hts
-  have htm : t < m := by dsimp [m]; linarith
-  have hms : m < s := by dsimp [m]; linarith
-  have hp : 0 < p := div_pos (sub_pos.mpr hms) hs
-  have hq : 0 < q := half_pos hp
-  have hsplit : ENNReal.ofReal m + ENNReal.ofReal s * ENNReal.ofReal p = ENNReal.ofReal s := by
-    rw [← ENNReal.ofReal_mul hs.le, ← ENNReal.ofReal_add (ht.trans htm.le) (mul_nonneg hs.le hp.le)]
+  let K := compactCovering G n
+  have hK : IsCompact K := isCompact_compactCovering G n
+  let L := K * closure (V 0)
+  have hL : IsCompact L := hK.mul hVcompact
+  let ν := (μ.restrict L).withDensity (fun x ↦ ‖g x‖ₑ)
+  have : IsFiniteMeasure ν :=
+    isFiniteMeasure_withDensity ((hf.congr hfg).integrableOn_isCompact hL).hasFiniteIntegral.ne
+  have hae := ae_dSequenceMeasureMaximal_lt_top (ν := ν) hV hVm hVcompact
+  filter_upwards [ae_restrict_of_ae hae, ae_restrict_mem hK.measurableSet] with x hx hxK
+  have heq : dSequenceMaximal μ V g x = dSequenceMeasureMaximal μ ν V x := by
+    unfold dSequenceMaximal dSequenceMeasureMaximal
     congr 1
-    dsimp only [p]
-    rw [mul_div_cancel₀ _ hs.ne', add_sub_cancel]
-  by_contra hnull
-  let c := ENNReal.ofReal (C / q)
-  have hc : c ≠ 0 := (ENNReal.ofReal_pos.mpr (div_pos hC hq)).ne'
-  have hcfin : c ≠ ∞ := ENNReal.ofReal_ne_top
-  obtain ⟨O, hKO, hO, _, hsmall⟩ := hK.isClosed.measurableSet.exists_isOpen_sdiff_lt
-    (μ := μ) hK.measure_lt_top.ne (ENNReal.div_ne_zero.mpr ⟨hnull, hcfin⟩)
-  let ν := μ.restrict (O \ K)
-  have hsub : K ⊆ K ∩ {x | ENNReal.ofReal q < dSequenceMeasureMaximal μ ν U x} := by
-    intro x hx
-    have hnear : ∀ᶠ k in atTop, x • U k ⊆ O := by
-      obtain ⟨n, hn⟩ := hU.2 ((fun z ↦ x * z) ⁻¹' O)
-        ((hO.preimage (continuous_const.mul continuous_id)).mem_nhds
-          (show x * 1 ∈ O by simpa using hKO hx))
-      filter_upwards [eventually_ge_atTop n] with k hk
-      rintro y ⟨z, hz, rfl⟩
-      exact hn (hU.1.2.1 hk hz)
-    have havg : ∀ᶠ k in atTop, (⨍⁻ y in x • U k, ‖f y‖ₑ ∂μ) < ENNReal.ofReal m :=
-      eventually_lt_of_limsup_lt ((hmax x hx).trans_lt
-        ((ENNReal.ofReal_lt_ofReal_iff (ht.trans_lt htm)).mpr htm))
-    have hlarge : ∀ᶠ k in atTop, ENNReal.ofReal p ≤ ν (x • U k) / μ (U k) := by
-      filter_upwards [hnear, havg] with k hk hlt
-      let S := x • U k
-      have hSm : MeasurableSet S := (hBorel k).const_smul x
-      have hν : ν S = μ (S \ K) := by
-        rw [Measure.restrict_apply hSm, ← inter_sdiff_assoc, inter_eq_left.mpr hk]
-      have hpart : ENNReal.ofReal s * μ (S ∩ K) ≤ ∫⁻ y in S, ‖f y‖ₑ ∂μ := by
-        rw [← setLIntegral_const]
-        exact (setLIntegral_mono' (hSm.inter hK.isClosed.measurableSet)
-          (fun y hy ↦ hnorm y hy.2)).trans
-          (lintegral_mono' (Measure.restrict_mono inter_subset_left le_rfl) le_rfl)
-      have hmass : μ S = μ (U k) := measure_smul _ _ _
-      have hsum : ENNReal.ofReal s ≤ (⨍⁻ y in S, ‖f y‖ₑ ∂μ) +
-          ENNReal.ofReal s * (ν S / μ (U k)) := by
-        rw [setLAverage_eq, hmass, hν, ← mul_div_assoc, ← ENNReal.add_div]
-        apply le_trans ?_ (ENNReal.div_le_div_right (add_le_add_left hpart _) _)
-        rw [← mul_add, measure_inter_add_sdiff S hK.isClosed.measurableSet, hmass,
-          ENNReal.mul_div_cancel_right (hU.1.1 k).2.2.1.ne' (hU.1.1 k).2.2.2.ne]
-      refine le_of_not_gt fun h ↦ (not_lt_of_ge hsum) ?_
-      have hmul : ENNReal.ofReal s * (ν S / μ (U k)) < ENNReal.ofReal s * ENNReal.ofReal p := by
-        simpa only [mul_comm (ENNReal.ofReal s)] using
-          ENNReal.mul_lt_mul_left (ENNReal.ofReal_pos.mpr hs).ne' ENNReal.ofReal_ne_top h
-      calc
-        _ ≤ ENNReal.ofReal m + ENNReal.ofReal s * (ν S / μ (U k)) := add_le_add_left hlt.le _
-        _ < ENNReal.ofReal m + ENNReal.ofReal s * ENNReal.ofReal p :=
-          (ENNReal.add_lt_add_iff_left ENNReal.ofReal_ne_top).mpr hmul
-        _ = ENNReal.ofReal s := hsplit
-    refine ⟨hx, ?_⟩
-    exact ((ENNReal.ofReal_lt_ofReal_iff hp).mpr (half_lt_self hp)).trans_le
-      (le_limsup_of_frequently_le hlarge.frequently)
-  have hfin : μ (K * U 0) < ∞ :=
-    (measure_mono (Set.mul_subset_mul Subset.rfl subset_closure)).trans_lt
-      (hK.mul hcompact).measure_lt_top
-  have hweak := dSequenceMeasureMaximal_weak (ν := ν) hU.1 hBorel hC
-    (fun k ↦ (hbound k).2) hK.isClosed.measurableSet.nullMeasurableSet hfin hq
-  have hmass : μ K ≤ c * μ (O \ K) :=
-    (measure_mono hsub).trans (hweak.trans (mul_le_mul' le_rfl
-      ((measure_mono (subset_univ _)).trans_eq (Measure.restrict_apply_univ _))))
-  exact (not_lt_of_ge hmass) (by
-    simpa only [mul_comm c, ENNReal.div_mul_cancel hc hcfin] using
-      ENNReal.mul_lt_mul_left hc hcfin hsmall)
+    funext k
+    have hSm : MeasurableSet (x • V k) := (hVm k).const_smul x
+    have hSL : x • V k ⊆ L := by
+      rintro _ ⟨y, hy, rfl⟩
+      exact Set.mul_mem_mul hxK (subset_closure (hV.2.1 (Nat.zero_le _) hy))
+    rw [setLAverage_eq, measure_smul, withDensity_apply _ hSm,
+      Measure.restrict_restrict hSm, inter_eq_left.mpr hSL]
+  exact heq ▸ hx
 
-/-- On a Borel D′-sequence the strict input level set is contained almost
-everywhere in the corresponding strict maximal-function level set. -/
-private theorem ae_dSequenceMaximal_level_of_borel [μ.IsHaarMeasure]
-    (hU : IsDPrimeSequence μ U) (hBorel : ∀ k, MeasurableSet (U k))
-    (hcompact : IsCompact (closure (U 0))) {f : G → ℂ} (hf : Measurable f)
-    {t : ℝ} (ht : 0 ≤ t) :
-    ∀ᵐ x ∂μ, ENNReal.ofReal t < ‖f x‖ₑ → ENNReal.ofReal t < dSequenceMaximal μ U f x := by
-  have hnull (q : ℚ) (htq : t < (q : ℝ)) :
-      μ {x | dSequenceMaximal μ U f x ≤ ENNReal.ofReal t ∧ ENNReal.ofReal (q : ℝ) ≤ ‖f x‖ₑ} = 0 := by
-    have hm : MeasurableSet
-        {x | dSequenceMaximal μ U f x ≤ ENNReal.ofReal t ∧ ENNReal.ofReal (q : ℝ) ≤ ‖f x‖ₑ} :=
-      (measurableSet_le (measurable_dSequenceMaximal_of_borel hBorel f) measurable_const).inter
-        (measurableSet_le measurable_const hf.eNorm)
-    rw [hm.measure_eq_iSup_isCompact μ]
-    refine le_antisymm (iSup_le fun K ↦ iSup_le fun hsub ↦ iSup_le fun hK ↦ ?_) bot_le
-    exact
-      (measure_compact_zero_of_dSequenceMaximal_gap hU hBorel hcompact hK ht htq
-        (fun x hx ↦ (hsub hx).1) (fun x hx ↦ (hsub hx).2)).le
-  have hae (q : ℚ) : ∀ᵐ x ∂μ, t < (q : ℝ) →
-      ¬(dSequenceMaximal μ U f x ≤ ENNReal.ofReal t ∧ ENNReal.ofReal (q : ℝ) ≤ ‖f x‖ₑ) := by
-    by_cases h : t < (q : ℝ)
-    · simp only [h, true_implies, ae_iff, not_not]
-      exact hnull q h
-    · simp [h]
-  filter_upwards [ae_all_iff.mpr hae] with x hx hnorm
-  obtain ⟨q, _, hq₁, hq₂⟩ := ENNReal.lt_iff_exists_rat_btwn.mp hnorm
-  change ENNReal.ofReal t < ENNReal.ofReal (q : ℝ) at hq₁
-  change ENNReal.ofReal (q : ℝ) < ‖f x‖ₑ at hq₂
-  exact lt_of_not_ge fun h ↦ hx q (lt_of_not_ge fun htq ↦
-    hq₁.not_ge (ENNReal.ofReal_le_ofReal htq)) ⟨h, hq₂.le⟩
-
-/-- Paper: Theorem A.5.3.6(1), p. 581. The mass of the strict level set on `B`
-is bounded by the integral of `|f|` over the lower maximal-function level set in `B * U 0`,
+-- The covering estimate only needs finite mass of the enlargement.
+set_option linter.unusedVariables false in
+/-- Paper: Theorem A.5.3.6(1), p. 702. The mass of the strict level set on `B`
+is bounded by the integral of `|f|` over the lower input level set in `B * U 0`,
 with the factor in (A.5.3.9). -/
-theorem dSequenceMaximal_weak_local [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
+theorem dSequenceMaximal_weak_local [μ.IsHaarMeasure] (hU : IsDSequence μ U)
     (hcompact : IsCompact (closure (U 0)))
     (hC : 0 < C) (hbound : ∀ k, μ (U k * (U k)⁻¹) < ENNReal.ofReal C * μ (U k))
     {f : G → ℂ} (hf : LocallyIntegrable f μ) {B : Set G} (hB : NullMeasurableSet B μ)
@@ -1103,91 +1536,171 @@ theorem dSequenceMaximal_weak_local [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ
     {α δ : ℝ} (hα : 0 < α) (hδ₀ : 0 < δ) (hδ₁ : δ < 1) :
     μ (B ∩ {x | ENNReal.ofReal α < dSequenceMaximal μ U f x}) ≤
       ENNReal.ofReal (C / ((1 - δ) * α)) *
-        ∫⁻ x in (B * U 0) ∩ {x | ENNReal.ofReal (δ * α) < dSequenceMaximal μ U f x},
+        ∫⁻ x in (B * U 0) ∩ {x | δ * α < ‖f x‖},
           ‖f x‖ₑ ∂μ := by
-  obtain ⟨V, hV, hVm, hVU, hVae⟩ := exists_borel_dSequence hU.1
-  obtain ⟨g, hgm, hfg⟩ := hf.aestronglyMeasurable.aemeasurable
-  have hg := hf.congr hfg
-  have hnorm : (fun y ↦ ‖f y‖ₑ) =ᵐ[μ] (fun y ↦ ‖g y‖ₑ) :=
-    hfg.fun_comp (fun z : ℂ ↦ ‖z‖ₑ)
-  have hmax : dSequenceMaximal μ U f = dSequenceMaximal μ V g := by
-    funext x
-    unfold dSequenceMaximal
-    congr 1
-    funext k
-    have htranslate := (smul_set_ae_eq x).mpr (hVae k)
-    rw [setLAverage_eq, setLAverage_eq, Measure.restrict_congr_set htranslate,
-      measure_congr htranslate, lintegral_congr_ae (ae_restrict_of_ae hnorm)]
-  rw [hmax, lintegral_congr_ae (ae_restrict_of_ae hnorm)]
-  have hV' : IsDPrimeSequence μ V := ⟨hV, fun W hW ↦ by
-    obtain ⟨k, hk⟩ := hU.2 W hW
-    exact ⟨k, (hVU k).trans hk⟩⟩
-  have hVcompact := hcompact.of_isClosed_subset isClosed_closure (closure_mono (hVU 0))
-  have hVbound (k : ℕ) : μ (V k * (V k)⁻¹) < ENNReal.ofReal C * μ (V k) := by
-    rw [measure_congr (hVae k)]
-    exact (measure_mono (Set.mul_subset_mul (hVU k) (Set.inv_subset_inv.mpr (hVU k)))).trans_lt
-      (hbound k)
   let t := δ * α
   let a := (1 - δ) * α
+  let A : Set G := {x | t < ‖f x‖}
+  let w := A.indicator (fun x ↦ ‖f x‖ₑ)
+  let ν := μ.withDensity w
   have ht : 0 ≤ t := mul_nonneg hδ₀.le hα.le
   have ha : 0 < a := mul_pos (sub_pos.mpr hδ₁) hα
+  have hA : NullMeasurableSet A μ :=
+    nullMeasurableSet_lt aemeasurable_const hf.aestronglyMeasurable.norm.aemeasurable
+  have : IsFiniteMeasureOnCompacts ν := ⟨fun K hK ↦ by
+    rw [withDensity_apply w hK.measurableSet]
+    exact (lintegral_mono (indicator_le_self' (fun _ _ ↦ zero_le) (s := A))).trans_lt
+      (hf.integrableOn_isCompact hK).hasFiniteIntegral⟩
+  have hpoint (y : G) : ‖f y‖ₑ ≤ ENNReal.ofReal t + w y := by
+    by_cases hy : y ∈ A
+    · rw [show w y = ‖f y‖ₑ from indicator_of_mem hy _]
+      exact le_add_self
+    · exact (ofReal_norm (f y) ▸ ENNReal.ofReal_le_ofReal (le_of_not_gt hy)).trans le_self_add
+  have hcompare (x : G) :
+      dSequenceMaximal μ U f x ≤ ENNReal.ofReal t + dSequenceMeasureMaximal μ ν U x := by
+    refine iSup_le fun k ↦ le_trans ?_ (add_le_add le_rfl (le_iSup
+      (fun j ↦ ν (x • U j) / μ (U j)) k))
+    rw [setLAverage_eq, measure_smul]
+    calc
+      _ ≤ (∫⁻ y in x • U k, ENNReal.ofReal t + w y ∂μ) / μ (U k) :=
+        ENNReal.div_le_div_right (lintegral_mono hpoint) _
+      _ = _ := by
+        rw [lintegral_add_left measurable_const, setLIntegral_const,
+          ← withDensity_apply₀ w ((hU.1 k).2.1.smul x), measure_smul, ENNReal.add_div,
+          ENNReal.mul_div_cancel_right (hU.1 k).2.2.1.ne' (hU.1 k).2.2.2.ne]
   have hsum : ENNReal.ofReal t + ENNReal.ofReal a = ENNReal.ofReal α := by
     rw [← ENNReal.ofReal_add ht ha.le]
     congr 1
     dsimp [t, a]
     ring
-  let A := {x | ENNReal.ofReal t < dSequenceMaximal μ V g x}
-  have hAm : MeasurableSet A :=
-    measurableSet_lt measurable_const (measurable_dSequenceMaximal_of_borel hVm g)
-  let w := A.indicator (fun x ↦ ‖g x‖ₑ)
-  let ν := μ.withDensity w
-  have hpoint : ∀ᵐ x ∂μ, ‖g x‖ₑ ≤ ENNReal.ofReal t + w x := by
-    filter_upwards [ae_dSequenceMaximal_level_of_borel hV' hVm hVcompact hgm ht] with x hx
-    by_cases h : x ∈ A
-    · rw [show w x = ‖g x‖ₑ from indicator_of_mem h _]
-      exact le_add_self
-    · exact (le_of_not_gt fun hlt ↦ h (hx hlt)).trans le_self_add
-  have : IsFiniteMeasureOnCompacts ν := ⟨fun K hK ↦ by
-    rw [withDensity_apply w hK.isClosed.measurableSet]
-    exact (lintegral_mono (indicator_le_self' (fun _ _ ↦ zero_le) (s := A))).trans_lt
-      (hg.integrableOn_isCompact hK).hasFiniteIntegral⟩
-  have hcompare (x : G) :
-      dSequenceMaximal μ V g x ≤ ENNReal.ofReal t + dSequenceMeasureMaximal μ ν V x := by
-    have havg (k : ℕ) : (⨍⁻ y in x • V k, ‖g y‖ₑ ∂μ) ≤
-        ENNReal.ofReal t + ν (x • V k) / μ (V k) := by
-      rw [setLAverage_eq, measure_smul]
-      calc
-        _ ≤ (∫⁻ y in x • V k, ENNReal.ofReal t + w y ∂μ) / μ (V k) :=
-          ENNReal.div_le_div_right (lintegral_mono_ae (ae_restrict_of_ae hpoint)) _
-        _ = _ := by
-          rw [lintegral_add_left measurable_const, setLIntegral_const,
-            ← withDensity_apply w ((hVm k).const_smul x), measure_smul, ENNReal.add_div,
-            ENNReal.mul_div_cancel_right (hV.1 k).2.2.1.ne' (hV.1 k).2.2.2.ne]
-    rw [add_comm, ← tsub_le_iff_right, dSequenceMaximal, ← ENNReal.limsup_sub_const,
-      dSequenceMeasureMaximal]
-    exact limsup_le_limsup (Eventually.of_forall fun k ↦ tsub_le_iff_right.mpr (by
-      simpa only [add_comm] using havg k))
-  have hsub : B ∩ {x | ENNReal.ofReal α < dSequenceMaximal μ V g x} ⊆
-      B ∩ {x | ENNReal.ofReal a < dSequenceMeasureMaximal μ ν V x} := by
+  let E := B ∩ {x | ENNReal.ofReal a < dSequenceMeasureMaximal μ ν U x}
+  have hsub : B ∩ {x | ENNReal.ofReal α < dSequenceMaximal μ U f x} ⊆ E := by
     rintro x ⟨hxB, hx⟩
     have hlt := hx.trans_le (hcompare x)
     rw [← hsum] at hlt
     exact ⟨hxB, (ENNReal.add_lt_add_iff_left ENNReal.ofReal_ne_top).mp hlt⟩
-  have hprod : B * V 0 ⊆ B * U 0 := Set.mul_subset_mul Subset.rfl (hVU 0)
-  have hweak := dSequenceMeasureMaximal_weak (ν := ν) hV hVm hC hVbound hB
-    ((measure_mono hprod).trans_lt hfin) ha
-  refine (measure_mono hsub).trans (hweak.trans (mul_le_mul' le_rfl ?_))
-  refine (measure_mono ((Set.mul_subset_mul inter_subset_left Subset.rfl).trans hprod)).trans_eq ?_
-  rw [withDensity_apply₀ w hBU, lintegral_indicator hAm, Measure.restrict_restrict hAm, inter_comm]
+  refine (measure_mono hsub).trans ((dSequenceMeasureMaximal_weak_null (ν := ν) hU
+    hC hbound hB hfin ha).trans (mul_le_mul' le_rfl ?_))
+  refine (measure_mono (Set.mul_subset_mul (show E ⊆ B from inter_subset_left)
+    Subset.rfl)).trans_eq ?_
+  rw [withDensity_apply₀ w hBU, lintegral_indicator₀ (hA.mono Measure.restrict_le_self),
+    Measure.restrict_restrict₀ (hA.mono Measure.restrict_le_self), inter_comm]
 
-/-- Paper: Theorem A.5.3.7(1), p. 582. The mass of the global strict level
-set is bounded by the `L¹` norm times `2 * C / α`. -/
-theorem dSequenceMaximal_weak_global [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
+/-- Paper: Theorem A.5.3.6(2), p. 702. The `p`-th moment on `B` of the maximal
+function is bounded by the `p`-th moment of `|f|` on `B * U 0`, with the factor in (A.5.3.10). -/
+theorem dSequenceMaximal_strong_local [μ.IsHaarMeasure] (hU : IsDSequence μ U)
+    (hcompact : IsCompact (closure (U 0)))
+    (hC : 0 < C) (hbound : ∀ k, μ (U k * (U k)⁻¹) < ENNReal.ofReal C * μ (U k))
+    {f : G → ℂ} (hf : LocallyIntegrable f μ) {B : Set G} (hB : NullMeasurableSet B μ)
+    (hBU : NullMeasurableSet (B * U 0) μ) (hfin : μ (B * U 0) < ∞)
+    {p : ℝ} (hp : 1 < p) :
+    (∫⁻ x in B, dSequenceMaximal μ U f x ^ p ∂μ) ≤
+      ENNReal.ofReal (C * p ^ (p + 1) / (p - 1) ^ p) *
+        ∫⁻ x in B * U 0, ‖f x‖ₑ ^ p ∂μ := by
+  have hp₀ : 0 < p := zero_lt_one.trans hp
+  let q := p - 1
+  have hq : 0 < q := sub_pos.mpr hp
+  let d := p / q
+  have hd : 0 < d := div_pos hp₀ hq
+  let M (x : G) := dSequenceMaximal μ U f x / ENNReal.ofReal d
+  have hM : AEMeasurable M μ := (dSequenceMaximal_aemeasurable hU hcompact hf).div_const _
+  let ν := (μ.restrict (B * U 0)).withDensity (fun x ↦ ‖f x‖ₑ)
+  let δ := q / p
+  have hδ₀ : 0 < δ := div_pos hq hp₀
+  have hδ₁ : δ < 1 := (div_lt_one hp₀).2 (by dsimp [q]; linarith)
+  have htail (t : ℝ) (ht : 0 < t) :
+      μ.restrict B {x | ENNReal.ofReal t < M x} ≤
+        ENNReal.ofReal (C / (t / q)) * ν {x | ENNReal.ofReal t < ‖f x‖ₑ} := by
+    have hlevel : {x | ENNReal.ofReal t < M x} =
+        {x | ENNReal.ofReal (t * d) < dSequenceMaximal μ U f x} := by
+      ext x
+      simp only [mem_ofPred_eq, M, ENNReal.lt_div_iff_mul_lt
+        (Or.inl (ENNReal.ofReal_pos.mpr hd).ne') (Or.inl ENNReal.ofReal_ne_top),
+        ← ENNReal.ofReal_mul ht.le]
+    have hcut : δ * (t * d) = t := by
+      dsimp [δ, d]
+      field_simp [hp₀.ne', hq.ne']
+    have hgap : (1 - δ) * (t * d) = t / q := by
+      dsimp [δ, d, q]
+      field_simp [sub_ne_zero.mpr hp.ne']
+      ring
+    have hnorm := hf.aestronglyMeasurable.norm.aemeasurable
+    have hinput : {x | ENNReal.ofReal t < ‖f x‖ₑ} = {x | t < ‖f x‖} := by
+      ext x
+      simp only [mem_ofPred_eq, ← ofReal_norm, ENNReal.ofReal_lt_ofReal_iff_of_nonneg ht.le]
+    rw [hlevel, Measure.restrict_apply₀' hB, inter_comm, hinput,
+      withDensity_apply₀ _ ((nullMeasurableSet_lt aemeasurable_const hnorm).mono
+        Measure.restrict_le_self),
+      Measure.restrict_restrict₀' hBU, inter_comm {x | t < ‖f x‖}]
+    simpa only [hcut, hgap] using
+      dSequenceMaximal_weak_local hU hcompact hC hbound hf hB hBU hfin (mul_pos ht hd) hδ₀ hδ₁
+  have hfNorm := hf.aestronglyMeasurable.eNorm.mono_measure
+    (μ := μ) (ν := μ.restrict (B * U 0)) Measure.restrict_le_self
+  -- The density contributes one power of the norm to the `q`-th moment.
+  have hweighted :
+      ENNReal.ofReal q * (∫⁻ t in Ioi (0 : ℝ), ν {x | ENNReal.ofReal t < ‖f x‖ₑ} *
+        ENNReal.ofReal (t ^ (q - 1))) = ∫⁻ x in B * U 0, ‖f x‖ₑ ^ p ∂μ := by
+    rw [← lintegral_ennreal_rpow_eq_lintegral_meas_lt_mul ν
+      (hfNorm.mono_ac (withDensity_absolutelyContinuous _ _)) hq,
+      lintegral_withDensity_eq_lintegral_mul₀ hfNorm (hfNorm.pow_const _)]
+    refine lintegral_congr fun x ↦ ?_
+    rw [Pi.mul_apply]
+    calc
+      ‖f x‖ₑ * ‖f x‖ₑ ^ q = ‖f x‖ₑ ^ (1 : ℝ) * ‖f x‖ₑ ^ q := by rw [ENNReal.rpow_one]
+      _ = ‖f x‖ₑ ^ p := by
+        rw [← ENNReal.rpow_add_of_nonneg 1 q zero_le_one hq.le, show 1 + q = p by dsimp [q]; ring]
+  have hrescale (x : G) : dSequenceMaximal μ U f x ^ p =
+      ENNReal.ofReal (d ^ p) * M x ^ p := by
+    have heq : M x * ENNReal.ofReal d = dSequenceMaximal μ U f x :=
+      ENNReal.div_mul_cancel (ENNReal.ofReal_pos.mpr hd).ne' ENNReal.ofReal_ne_top
+    rw [← heq, ENNReal.mul_rpow_of_nonneg _ _ hp₀.le,
+      ← ENNReal.ofReal_rpow_of_nonneg hd.le hp₀.le, mul_comm]
+  simp_rw [hrescale]
+  rw [lintegral_const_mul' _ _ ENNReal.ofReal_ne_top,
+    lintegral_ennreal_rpow_eq_lintegral_meas_lt_mul (μ.restrict B)
+      (hM.mono_measure Measure.restrict_le_self) hp₀]
+  calc
+    _ ≤ ENNReal.ofReal (d ^ p) * (ENNReal.ofReal p *
+          (ENNReal.ofReal C * (ENNReal.ofReal q * ∫⁻ t in Ioi (0 : ℝ),
+            ν {x | ENNReal.ofReal t < ‖f x‖ₑ} * ENNReal.ofReal (t ^ (q - 1))))) := by
+      refine mul_le_mul' le_rfl (mul_le_mul' le_rfl ?_)
+      rw [← mul_assoc, ← lintegral_const_mul' _ _ (ENNReal.mul_ne_top ENNReal.ofReal_ne_top
+        ENNReal.ofReal_ne_top)]
+      apply setLIntegral_mono' measurableSet_Ioi
+      intro t ht
+      have ht₀ : 0 < t := ht
+      have hweight : ENNReal.ofReal (C / (t / q)) * ENNReal.ofReal (t ^ (p - 1)) =
+          ENNReal.ofReal C * ENNReal.ofReal q * ENNReal.ofReal (t ^ (q - 1)) := by
+        rw [← ENNReal.ofReal_mul hC.le, ← ENNReal.ofReal_mul (mul_nonneg hC.le hq.le),
+          ← ENNReal.ofReal_mul (div_nonneg hC.le (div_nonneg ht₀.le hq.le))]
+        congr 1
+        change C / (t / q) * t ^ q = C * q * t ^ (q - 1)
+        calc
+          _ = C * q * (t ^ q / t) := by rw [div_div_eq_mul_div]; ring
+          _ = _ := by rw [Real.rpow_sub ht₀ q 1, Real.rpow_one]
+      calc
+        _ ≤ (ENNReal.ofReal (C / (t / q)) * ν {x | ENNReal.ofReal t < ‖f x‖ₑ}) *
+            ENNReal.ofReal (t ^ (p - 1)) := mul_le_mul' (htail t ht₀) le_rfl
+        _ = _ := by rw [mul_right_comm, hweight]; ac_rfl
+    _ = _ := by
+      rw [hweighted]
+      have hconstant : d ^ p * (p * C) = C * p ^ (p + 1) / (p - 1) ^ p := by
+        rw [show d = p / q from rfl, Real.div_rpow hp₀.le hq.le, Real.rpow_add hp₀,
+          Real.rpow_one]
+        change p ^ p / q ^ p * (p * C) = C * (p ^ p * p) / q ^ p
+        ring
+      rw [← hconstant, ENNReal.ofReal_mul (Real.rpow_nonneg hd.le _),
+        ENNReal.ofReal_mul hp₀.le]
+      ac_rfl
+
+/-- Paper: Theorem A.5.3.7(1), p. 704. The mass of the global strict level
+set is bounded by the `L¹` norm times `C / α`. -/
+theorem dSequenceMaximal_weak_global_of_covering [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
     (hcompact : IsCompact (closure (U 0)))
     (hC : 0 < C) (hbound : ∀ k, μ (U k * (U k)⁻¹) < ENNReal.ofReal C * μ (U k))
     {f : G → ℂ} (hf : Integrable f μ) {α : ℝ} (hα : 0 < α) :
     μ {x | ENNReal.ofReal α < dSequenceMaximal μ U f x} ≤
-      ENNReal.ofReal (2 * C / α) * eLpNorm f 1 μ := by
+      ENNReal.ofReal (C / α) * eLpNorm f 1 μ := by
   let ν := μ.withDensity (fun y ↦ ‖f y‖ₑ)
   have : IsFiniteMeasure ν := isFiniteMeasure_withDensity hf.hasFiniteIntegral.ne
   have hν : ν univ = eLpNorm f 1 μ := by
@@ -1215,11 +1728,21 @@ theorem dSequenceMaximal_weak_global [μ.IsHaarMeasure] (hU : IsDPrimeSequence �
     exact (dSequenceMeasureMaximal_weak_null (ν := ν) hU.1 hC hbound
       hK.isClosed.measurableSet.nullMeasurableSet hfin hα).trans
         (mul_le_mul' le_rfl (measure_mono (subset_univ _)))
-  rw [hν] at hweak
+  simpa only [hν] using hweak
+
+/-- Paper: Theorem A.5.3.7(1), p. 704. The mass of the global strict level
+set is bounded by the `L¹` norm times `2 * C / α`. -/
+theorem dSequenceMaximal_weak_global [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
+    (hcompact : IsCompact (closure (U 0)))
+    (hC : 0 < C) (hbound : ∀ k, μ (U k * (U k)⁻¹) < ENNReal.ofReal C * μ (U k))
+    {f : G → ℂ} (hf : Integrable f μ) {α : ℝ} (hα : 0 < α) :
+    μ {x | ENNReal.ofReal α < dSequenceMaximal μ U f x} ≤
+      ENNReal.ofReal (2 * C / α) * eLpNorm f 1 μ := by
+  have hweak := dSequenceMaximal_weak_global_of_covering hU hcompact hC hbound hf hα
   refine hweak.trans (mul_le_mul' (ENNReal.ofReal_le_ofReal ?_) le_rfl)
   exact div_le_div_of_nonneg_right (by linarith) hα.le
 
-/-- Paper: Theorem A.5.3.7(2), p. 582. An `Lᵖ` input with `p > 1`
+/-- Paper: Theorem A.5.3.7(2), p. 704. An `Lᵖ` input with `p > 1`
 has an `Lᵖ` maximal function. -/
 theorem dSequenceMaximal_memLp [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
     (hcompact : IsCompact (closure (U 0)))
@@ -1229,11 +1752,11 @@ theorem dSequenceMaximal_memLp [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
   have hp₁ : 0 < p - 1 := sub_pos.mpr hp
   have hpne := (ENNReal.ofReal_pos.mpr hp₀).ne'
   have hpge : 1 ≤ ENNReal.ofReal p := by simpa using ENNReal.ofReal_le_ofReal hp.le
-  obtain ⟨V, hV, hVm, hVU, hVae⟩ := exists_borel_dSequence hU.1
+  obtain ⟨V, hV, hVm, hVU, hVae, _⟩ := exists_borel_dSequence hU.1
   obtain ⟨g, hgm, hfg⟩ := hf.aestronglyMeasurable.aemeasurable
   have hg := hf.ae_eq hfg
   have hVcompact := hcompact.of_isClosed_subset isClosed_closure (closure_mono (hVU 0))
-  obtain ⟨C, hC, hbound⟩ := hV.2.2
+  obtain ⟨C, hC, hbound⟩ := IsDSequence.exists_doubling_bound hV
   have hmax : dSequenceMaximal μ U f = dSequenceMaximal μ V g := by
     funext x
     unfold dSequenceMaximal
@@ -1265,7 +1788,7 @@ theorem dSequenceMaximal_memLp [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
     rw [(measurableSet_lt measurable_const hM).measure_eq_iSup_isCompact μ]
     refine iSup_le fun K ↦ iSup_le fun hsub ↦ iSup_le fun hK ↦ ?_
     rw [hlevel] at hsub
-    have htrunc := dSequenceMaximal_tail_bound hV hVm hVcompact hC (fun k ↦ (hbound k).2)
+    have htrunc := dSequenceMaximal_tail_bound hV hVm hVcompact hC hbound
       hK hgm ((hg.locallyIntegrable hpge).integrableOn_isCompact (hK.mul hVcompact)) ht
     rw [inter_eq_left.mpr hsub] at htrunc
     refine htrunc.trans (mul_le_mul' le_rfl ?_)
@@ -1327,11 +1850,11 @@ theorem dSequenceMaximal_memLp [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
   rw [lintegral_const_mul _ (hM.pow_const p)]
   exact ENNReal.mul_lt_top (ENNReal.rpow_lt_top_of_nonneg hp₀.le ENNReal.ofNat_ne_top) hMfin
 
-/-- Paper: (A.5.3.15), p. 582. Above level `t + a`, the global maximal
+/-- Paper: (A.5.3.15), p. 704. Above level `t + a`, the global maximal
 function is controlled by the weighted mass of the part of the input above `t`.
-Deviation: The estimate is global, obtained by applying the compact weak bound for the
-truncated density on a compact exhaustion. -/
-private theorem dSequenceMaximal_weak_truncation [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
+Deviation: This global variant is used in the proof of the global moment bound. -/
+private theorem dSequenceMaximal_weak_truncation [μ.IsHaarMeasure] (hU : IsDSequence μ U)
+    (hcompact : IsCompact (closure (U 0)))
     (hC : 0 < C) (hbound : ∀ k, μ (U k * (U k)⁻¹) < ENNReal.ofReal C * μ (U k))
     {f : G → ℂ} (hf : LocallyIntegrable f μ) {t a : ℝ} (ht : 0 ≤ t) (ha : 0 < a) :
     μ {x | ENNReal.ofReal (t + a) < dSequenceMaximal μ U f x} ≤
@@ -1361,12 +1884,10 @@ private theorem dSequenceMaximal_weak_truncation [μ.IsHaarMeasure] (hU : IsDPri
           ENNReal.div_le_div_right (lintegral_mono hpoint) _
         _ = _ := by
           rw [lintegral_add_left measurable_const, setLIntegral_const,
-            ← withDensity_apply₀ w ((hU.1.1 k).2.1.smul x), measure_smul, ENNReal.add_div,
-            ENNReal.mul_div_cancel_right (hU.1.1 k).2.2.1.ne' (hU.1.1 k).2.2.2.ne]
-    rw [add_comm, ← tsub_le_iff_right, dSequenceMaximal, ← ENNReal.limsup_sub_const,
-      dSequenceMeasureMaximal]
-    exact limsup_le_limsup (Eventually.of_forall fun k ↦ tsub_le_iff_right.mpr (by
-      simpa only [add_comm] using havg k))
+            ← withDensity_apply₀ w ((hU.1 k).2.1.smul x), measure_smul, ENNReal.add_div,
+            ENNReal.mul_div_cancel_right (hU.1 k).2.2.1.ne' (hU.1 k).2.2.2.ne]
+    exact iSup_le fun k ↦ (havg k).trans
+      (add_le_add le_rfl (le_iSup (fun j ↦ ν (x • U j) / μ (U j)) k))
   let E : Set G := {x | ENNReal.ofReal a < dSequenceMeasureMaximal μ ν U x}
   have hsub : {x | ENNReal.ofReal (t + a) < dSequenceMaximal μ U f x} ⊆ E := by
     intro x hx
@@ -1383,12 +1904,16 @@ private theorem dSequenceMaximal_weak_truncation [μ.IsHaarMeasure] (hU : IsDPri
   have hcover : (⋃ n, compactCovering G n ∩ E) = E := by
     rw [← iUnion_inter, iUnion_compactCovering, univ_inter]
   rw [← hcover, hmono.measure_iUnion]
-  exact iSup_le fun n ↦
-    (dSequenceMeasureMaximal_weak_compact (ν := ν) hU hC hbound
-      (isCompact_compactCovering G n) ha).trans
+  refine iSup_le fun n ↦ ?_
+  have hK := isCompact_compactCovering G n
+  have hfin : μ (compactCovering G n * U 0) < ∞ :=
+    (measure_mono (Set.mul_subset_mul Subset.rfl subset_closure)).trans_lt
+      (hK.mul hcompact).measure_lt_top
+  exact (dSequenceMeasureMaximal_weak_null (ν := ν) hU hC hbound
+    hK.measurableSet.nullMeasurableSet hfin ha).trans
       (mul_le_mul' le_rfl (measure_mono (subset_univ _)))
 
-/-- Paper: Theorem A.5.3.7(2), p. 582. On the entire group the `p`-th moment
+/-- Paper: Theorem A.5.3.7(2), p. 704. On the entire group the `p`-th moment
 of the maximal function is bounded by the `p`-th power of the `Lᵖ` norm times the printed factor. -/
 theorem dSequenceMaximal_strong_global [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
     (hcompact : IsCompact (closure (U 0)))
@@ -1421,7 +1946,7 @@ theorem dSequenceMaximal_strong_global [μ.IsHaarMeasure] (hU : IsDPrimeSequence
         (Or.inl (ENNReal.ofReal_pos.mpr hd).ne') (Or.inl ENNReal.ofReal_ne_top),
         ← ENNReal.ofReal_mul ht.le, hscale]
     rw [hlevel]
-    exact dSequenceMaximal_weak_truncation hU hC hbound hloc ht.le (div_pos ht hq)
+    exact dSequenceMaximal_weak_truncation hU.1 hcompact hC hbound hloc ht.le (div_pos ht hq)
   have hfNorm := hf.aestronglyMeasurable.eNorm
   -- The density contributes one power of the norm to the `q`-th moment.
   have hweighted :
@@ -1481,61 +2006,7 @@ theorem dSequenceMaximal_strong_global [μ.IsHaarMeasure] (hU : IsDPrimeSequence
         ENNReal.ofReal_mul hp₀.le]
       ac_rfl
 
--- Keep the stated finiteness hypothesis on B * U 0. The localization only needs a finite moment.
-set_option linter.unusedVariables false in
-/-- Paper: Theorem A.5.3.6(2), p. 581. The `p`-th moment on `B` of the maximal
-function is bounded by the `p`-th moment of `|f|` on `B * U 0`, with the factor in (A.5.3.10).
-Deviation: The conditions on `B` from part (1) are read as applying to part (2) as well. -/
-theorem dSequenceMaximal_strong_local [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
-    (hcompact : IsCompact (closure (U 0)))
-    (hC : 0 < C) (hbound : ∀ k, μ (U k * (U k)⁻¹) < ENNReal.ofReal C * μ (U k))
-    {f : G → ℂ} (hf : LocallyIntegrable f μ) {B : Set G} (hB : NullMeasurableSet B μ)
-    (hBU : NullMeasurableSet (B * U 0) μ) (hfin : μ (B * U 0) < ∞)
-    {p : ℝ} (hp : 1 < p) :
-    (∫⁻ x in B, dSequenceMaximal μ U f x ^ p ∂μ) ≤
-      ENNReal.ofReal (C * p ^ (p + 1) / (p - 1) ^ p) *
-        ∫⁻ x in B * U 0, ‖f x‖ₑ ^ p ∂μ := by
-  have hp₀ : 0 < p := zero_lt_one.trans hp
-  let S := B * U 0
-  by_cases htop : (∫⁻ x in S, ‖f x‖ₑ ^ p ∂μ) = ∞
-  · have hconst : 0 < C * p ^ (p + 1) / (p - 1) ^ p :=
-      div_pos (mul_pos hC (Real.rpow_pos_of_pos hp₀ _)) (Real.rpow_pos_of_pos (sub_pos.mpr hp) _)
-    change _ ≤ ENNReal.ofReal _ * ∫⁻ x in S, ‖f x‖ₑ ^ p ∂μ
-    rw [htop, ENNReal.mul_top (ENNReal.ofReal_pos.mpr hconst).ne']
-    exact le_top
-  -- Localize the input before applying the global bound.
-  let g := S.indicator f
-  have hfm : AEStronglyMeasurable f (μ.restrict S) :=
-    hf.aestronglyMeasurable.mono_measure Measure.restrict_le_self
-  have hpne : ENNReal.ofReal p ≠ 0 := (ENNReal.ofReal_pos.mpr hp₀).ne'
-  have hg : MemLp g (ENNReal.ofReal p) μ := by
-    rw [memLp_indicator_iff_restrict hBU, memLp_iff,
-      eLpNorm_lt_top_iff_lintegral_rpow_eNorm_lt_top hpne ENNReal.ofReal_ne_top hfm,
-      ENNReal.toReal_ofReal hp₀.le]
-    exact lt_top_iff_ne_top.mpr htop
-  have hlocal (x : G) (hx : x ∈ B) :
-      dSequenceMaximal μ U f x = dSequenceMaximal μ U g x := by
-    unfold dSequenceMaximal
-    congr 1
-    funext k
-    rw [setLAverage_eq, setLAverage_eq]
-    congr 1
-    refine setLIntegral_congr_fun₀ ((hU.1.1 k).2.1.smul x) fun y hy ↦ ?_
-    obtain ⟨z, hz, rfl⟩ := Set.mem_smul_set.mp hy
-    have hS : x * z ∈ S := Set.mul_mem_mul hx (hU.1.2.1 (Nat.zero_le k) hz)
-    change ‖f (x * z)‖ₑ = ‖g (x * z)‖ₑ
-    rw [show g (x * z) = f (x * z) from indicator_of_mem hS f]
-  have hglobal := dSequenceMaximal_strong_global hU hcompact hC hbound hp hg
-  rw [eLpNorm_indicator_eq_eLpNorm_restrict hBU, eLpNorm_eq_eLpNorm' hpne ENNReal.ofReal_ne_top hfm,
-    ENNReal.toReal_ofReal hp₀.le, ← lintegral_rpow_eNorm_eq_rpow_eLpNorm' hp₀] at hglobal
-  calc
-    _ = ∫⁻ x in B, dSequenceMaximal μ U g x ^ p ∂μ :=
-      setLIntegral_congr_fun₀ hB fun x hx ↦ by rw [hlocal x hx]
-    _ ≤ ∫⁻ x, dSequenceMaximal μ U g x ^ p ∂μ :=
-      setLIntegral_le_lintegral B _
-    _ ≤ _ := hglobal
-
-/-- Paper: (A.5.4.1), p. 582. Average a complex-valued function over the
+/-- Paper: (A.5.4.1), p. 705. Average a complex-valued function over the
 left translate of a sequence member. Haar invariance equates the mass of the
 translate used by the set average with the mass of the original member. -/
 def dSequenceAverage (μ : Measure G) (V : Set G) (f : G → ℂ) (x : G) : ℂ :=
@@ -1543,7 +2014,7 @@ def dSequenceAverage (μ : Measure G) (V : Set G) (f : G → ℂ) (x : G) : ℂ 
 
 -- Retain the stated hypotheses; the proof needs only Haar invariance.
 set_option linter.unusedSectionVars false in
-/-- Paper: (A.5.4.1), p. 582. Averaging a constant over any sequence member
+/-- Paper: (A.5.4.1), p. 705. Averaging a constant over any sequence member
 recovers the constant at every point. -/
 theorem dSequenceAverage_const [μ.IsHaarMeasure] (hU : IsDSequence μ U)
     (c : ℂ) (k : ℕ) (x : G) : dSequenceAverage μ (U k) (fun _ ↦ c) x = c := by
@@ -1552,23 +2023,103 @@ theorem dSequenceAverage_const [μ.IsHaarMeasure] (hU : IsDSequence μ U)
   rw [dSequenceAverage, setAverage_const] <;> rw [measure_smul]
   exacts [hpos.ne', hfin.ne]
 
--- TODO(paper-gap): The uniform continuity in Theorem A.5.4.1(1) fails for f(t) = t²
--- on the additive real line with U k = [−2⁻ᵏ, 2⁻ᵏ]. The average is x² + 2⁻²ᵏ / 3.
+/-- A fixed translate average of an integrable input is uniformly continuous. -/
+private theorem uniformContinuous_dSequenceAverage_of_integrable [μ.IsHaarMeasure]
+    {V : Set G} (hV : μ V < ∞) {f : G → ℂ} (hf : Integrable f μ) :
+    letI : UniformSpace G := IsTopologicalGroup.rightUniformSpace G
+    UniformContinuous (dSequenceAverage μ V f) := by
+  let : UniformSpace G := IsTopologicalGroup.rightUniformSpace G
+  change UniformContinuous (dSequenceAverage μ V f)
+  have : IsUniformGroup G := isUniformGroup_of_commGroup
+  have hchange (g : G → ℂ) (x : G) :
+      (∫ z in x • V, g z ∂μ) = ∫ z in V, g (x * z) ∂μ := by
+    rw [← Set.image_smul (a := x) (t := V)]
+    exact (measurePreserving_mul_left μ x).setIntegral_image_emb
+      (MeasurableEquiv.mulLeft x).measurableEmbedding g V
+  have hunif : UniformContinuous (fun x : G ↦ ∫ z in x • V, f z ∂μ) := by
+    refine Metric.uniformity_basis_dist.tendsto_right_iff.mpr fun ε hε ↦ ?_
+    obtain ⟨g, hgs, hfg, hgc, hgi⟩ := hf.exists_hasCompactSupport_integral_sub_le
+      (show 0 < ε / 4 by positivity)
+    have happ (x : G) : dist (∫ z in x • V, f z ∂μ) (∫ z in x • V, g z ∂μ) ≤ ε / 4 := by
+      rw [dist_eq_norm, ← integral_sub hf.integrableOn hgi.integrableOn]
+      exact (norm_integral_le_integral_norm _).trans
+        ((integral_mono_measure Measure.restrict_le_self
+          (Eventually.of_forall fun _ ↦ norm_nonneg _) (hf.sub hgi).norm).trans hfg)
+    let δ := ε / (2 * (μ.real V + 1))
+    have hδ : 0 < δ := div_pos hε (by have := measureReal_nonneg (μ := μ) (s := V); positivity)
+    have hnear := Metric.uniformity_basis_dist.tendsto_right_iff.mp
+      (hgs.uniformContinuous_of_continuous hgc) δ hδ
+    rw [uniformity_eq_comap_mul_inv_nhds_one, eventually_comap] at hnear ⊢
+    filter_upwards [hnear] with a ha p hp
+    have hgg : dist (∫ z in p.1 • V, g z ∂μ) (∫ z in p.2 • V, g z ∂μ) < ε / 2 := by
+      rw [hchange, hchange, dist_eq_norm]
+      have hgi' (x : G) : Integrable (fun z ↦ g (x * z)) μ :=
+        (measurePreserving_mul_left μ x).integrable_comp_of_integrable hgi
+      rw [← integral_sub (hgi' p.1).integrableOn (hgi' p.2).integrableOn]
+      refine (norm_setIntegral_le_of_norm_le_const (C := δ) hV (fun z _ ↦ ?_)).trans_lt ?_
+      · rw [← dist_eq_norm]
+        exact (ha (p.1 * z, p.2 * z) (by simpa [mul_inv_rev, mul_assoc] using hp)).le
+      · have hmass : 0 < μ.real V + 1 := by
+          have := measureReal_nonneg (μ := μ) (s := V)
+          positivity
+        dsimp [δ]
+        rw [div_mul_eq_mul_div, div_lt_iff₀ (by positivity : 0 < 2 * (μ.real V + 1))]
+        nlinarith
+    change dist (∫ z in p.1 • V, f z ∂μ) (∫ z in p.2 • V, f z ∂μ) < ε
+    refine (dist_triangle4 _ (∫ z in p.1 • V, g z ∂μ) (∫ z in p.2 • V, g z ∂μ) _).trans_lt ?_
+    have hlast := happ p.2
+    rw [dist_comm] at hlast
+    linarith [happ p.1]
+  have havg (x : G) : dSequenceAverage μ V f x =
+      (μ.real V)⁻¹ • ∫ z in x • V, f z ∂μ := by
+    rw [dSequenceAverage, setAverage_eq, Measure.real, measure_smul]
+    rfl
+  rw [funext havg]
+  exact hunif.const_smul (μ.real V)⁻¹
 
-/-- Paper: Theorem A.5.4.1(3), p. 582. A point is regular when the sequence of
+/-- Paper: Theorem A.5.4.1(1), p. 705. Each fixed average of a locally integrable
+function is continuous in its center. -/
+theorem continuous_dSequenceAverage [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
+    {f : G → ℂ} (hf : LocallyIntegrable f μ) (k : ℕ) :
+    Continuous (dSequenceAverage μ (U k) f) := by
+  rw [continuous_iff_continuousAt]
+  intro x
+  obtain ⟨K, hK, hxK⟩ := exists_compact_mem_nhds x
+  let L := K * closure (U k)
+  have hL : IsCompact L := hK.mul (hU.1.isCompact_closure k)
+  let g := L.indicator f
+  have hg : Integrable g μ :=
+    (hf.integrableOn_isCompact hL).integrable_indicator hL.measurableSet
+  let : UniformSpace G := IsTopologicalGroup.rightUniformSpace G
+  have hc : Continuous (dSequenceAverage μ (U k) g) :=
+    (uniformContinuous_dSequenceAverage_of_integrable (hU.1.1 k).2.2.2 hg).continuous
+  have heq : dSequenceAverage μ (U k) g =ᶠ[𝓝 x] dSequenceAverage μ (U k) f := by
+    filter_upwards [hxK] with y hy
+    simp only [dSequenceAverage, setAverage_eq]
+    rw [setIntegral_congr_fun₀ ((hU.1.1 k).2.1.smul y) (g := f) (fun z hz ↦ ?_)]
+    obtain ⟨w, hw, rfl⟩ := Set.mem_smul_set.mp hz
+    exact indicator_of_mem (Set.mul_mem_mul hy (subset_closure hw)) _
+  exact hc.continuousAt.congr heq
+
+/-- Paper: Theorem A.5.4.1(1), p. 705. Each fixed average of a globally integrable
+function is uniformly continuous for the group uniformity. -/
+theorem uniformContinuous_dSequenceAverage [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
+    {f : G → ℂ} (hf : Integrable f μ) (k : ℕ) :
+    letI : UniformSpace G := IsTopologicalGroup.rightUniformSpace G
+    UniformContinuous (dSequenceAverage μ (U k) f) := by
+  exact uniformContinuous_dSequenceAverage_of_integrable (hU.1.1 k).2.2.2 hf
+
+/-- Paper: Theorem A.5.4.1(3), p. 705. A point is regular when the sequence of
 averages at that point has a complex limit. -/
 def dSequenceRegularSet (μ : Measure G) (U : ℕ → Set G) (f : G → ℂ) : Set G :=
   {x | ∃ l : ℂ, Tendsto (fun k ↦ dSequenceAverage μ (U k) f x) atTop (𝓝 l)}
 
-/-- Paper: Theorem A.5.4.1(3), p. 582. Every point is regular for a constant
+/-- Paper: Theorem A.5.4.1(3), p. 705. Every point is regular for a constant
 function. -/
 theorem dSequenceRegularSet_const [μ.IsHaarMeasure] (hU : IsDSequence μ U) (c : ℂ) :
     dSequenceRegularSet μ U (fun _ ↦ c) = univ := by
   refine eq_univ_of_forall fun x ↦ ⟨c, ?_⟩
   simp only [dSequenceAverage_const hU, tendsto_const_nhds]
-
--- TODO(paper-gap): In the proof of Theorem A.5.4.1(2), the boundary of a relatively compact
--- open set can have positive Haar mass, and an indicator's averages can diverge at a point.
 
 omit [T2Space G] [LocallyCompactSpace G] [BorelSpace G] [SecondCountableTopology G] in
 /-- Translates of a D′-sequence eventually lie in every neighborhood of their center. -/
@@ -1619,7 +2170,7 @@ private theorem ae_cauchySeq_dSequenceAverage_of_integrable [μ.IsHaarMeasure]
     (hU : IsDPrimeSequence μ U) (hcompact : IsCompact (closure (U 0)))
     {f : G → ℂ} (hf : Integrable f μ) :
     ∀ᵐ x ∂μ, CauchySeq (fun k ↦ dSequenceAverage μ (U k) f x) := by
-  obtain ⟨C, hC, hbound⟩ := hU.1.2.2
+  obtain ⟨C, hC, hbound⟩ := IsDSequence.exists_doubling_bound hU.1
   have htail (t : ℝ) (ht : 0 < t) :
       ∀ᵐ x ∂μ, ∃ N : ℕ, ∀ i ≥ N, ∀ j ≥ N,
         dist (dSequenceAverage μ (U i) f x) (dSequenceAverage μ (U j) f x) < 6 * t := by
@@ -1633,7 +2184,7 @@ private theorem ae_cauchySeq_dSequenceAverage_of_integrable [μ.IsHaarMeasure]
     have hδ : (ε : ℝ≥0∞) / c ≠ 0 := (ENNReal.div_pos (by exact_mod_cast hε.ne') hcfin).ne'
     obtain ⟨g, hfg, hg⟩ := hf.exists_boundedContinuous_lintegral_sub_le hδ
     have herror := hf.sub hg
-    have hweak := dSequenceMaximal_weak_global hU hcompact hC (fun k ↦ (hbound k).2)
+    have hweak := dSequenceMaximal_weak_global hU hcompact hC hbound
       herror ht
     rw [eLpNorm_one_eq_lintegral_eNorm herror.aestronglyMeasurable] at hweak
     refine (measure_mono ?_).trans (hweak.trans ?_)
@@ -1643,7 +2194,8 @@ private theorem ae_cauchySeq_dSequenceAverage_of_integrable [μ.IsHaarMeasure]
       have hmax : dSequenceMaximal μ U (f - g) x < ENNReal.ofReal (2 * t) :=
         (le_of_not_gt hxmax).trans_lt ((ENNReal.ofReal_lt_ofReal_iff (by positivity)).mpr
           (by linarith))
-      have herr := eventually_lt_of_limsup_lt hmax
+      have herr : ∀ᶠ k : ℕ in atTop, (⨍⁻ y in x • U k, ‖(f - g) y‖ₑ ∂μ) <
+          ENNReal.ofReal (2 * t) := .of_forall fun k ↦ (le_iSup _ k).trans_lt hmax
       have hgavg := Metric.tendsto_nhds.mp
         (tendsto_dSequenceAverage_of_continuous hU g.continuous hg x) t ht
       have havg : ∀ᶠ k in atTop, dist (dSequenceAverage μ (U k) f x) (g x) < 3 * t := by
@@ -1674,7 +2226,7 @@ private theorem ae_cauchySeq_dSequenceAverage_of_integrable [μ.IsHaarMeasure]
   obtain ⟨N, hN⟩ := hx n
   exact ⟨N, fun i hi j hj ↦ (hN i hi j hj).trans (by linarith)⟩
 
-/-- Paper: Theorem A.5.4.1(2)–(3), p. 582. The complement of the regular set
+/-- Paper: Theorem A.5.4.1(2)–(3), p. 705. The complement of the regular set
 is negligible, equivalently the averages converge almost everywhere. -/
 theorem measure_compl_dSequenceRegularSet [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
     {f : G → ℂ} (hf : LocallyIntegrable f μ) :
@@ -1709,9 +2261,6 @@ theorem measure_compl_dSequenceRegularSet [μ.IsHaarMeasure] (hU : IsDPrimeSeque
       (fun _ hz ↦ indicator_of_mem (hk hz) _)]
   rwa [ae_iff, Measure.restrict_apply' isOpen_interior.measurableSet] at hregular
 
--- TODO(paper-gap): In the proof of Theorem A.5.4.1(3), compact support does not imply Lᵖ
--- integrability, and the Lᑫ norm of the normalized kernel is μ(U k)^(1/q - 1).
-
 /-- For a Borel D′-sequence and a measurable, locally integrable function, almost every
 point whose value is within `r` of `c` eventually has averages within `3 * r` of `c`. -/
 private theorem ae_dSequenceAverage_close_of_borel [μ.IsHaarMeasure]
@@ -1735,13 +2284,15 @@ private theorem ae_dSequenceAverage_close_of_borel [μ.IsHaarMeasure]
   have hratio (x : G) (k : ℕ) :
       (⨍⁻ y in x • U k, ‖g y‖ₑ ∂μ) = ν (x • U k) / μ (U k) := by
     rw [setLAverage_eq, measure_smul, withDensity_apply _ ((hBorel k).const_smul x)]
-  have hmax (x : G) : dSequenceMaximal μ U g x = dSequenceMeasureMaximal μ ν U x := by
-    simp only [dSequenceMaximal, dSequenceMeasureMaximal, hratio]
+  have hmax (x : G) : dSequenceUpperDerivative μ U g x = dSequenceMeasureUpperDerivative μ ν U x := by
+    simp only [dSequenceUpperDerivative, dSequenceMeasureUpperDerivative, hratio]
   -- The truncation vanishes on s, so the compact maximal inequality makes its
   -- large maximal values a null set inside s.
-  let E := s ∩ {x | ENNReal.ofReal r < dSequenceMaximal μ U g x}
-  have hE : MeasurableSet E :=
-    hs.inter (measurableSet_lt measurable_const (measurable_dSequenceMaximal_of_borel hBorel g))
+  let E := s ∩ {x | ENNReal.ofReal r < dSequenceUpperDerivative μ U g x}
+  have hE : MeasurableSet E := by
+    simp only [E, hmax]
+    exact hs.inter (measurableSet_lt measurable_const
+      (measurable_dSequenceMeasureUpperDerivative (ν := ν) hU hBorel))
   have hnull : μ E = 0 := by
     rw [hE.measure_eq_iSup_isCompact μ]
     refine le_antisymm (iSup_le fun K ↦ iSup_le fun hsub ↦ iSup_le fun hK ↦ ?_) bot_le
@@ -1749,14 +2300,14 @@ private theorem ae_dSequenceAverage_close_of_borel [μ.IsHaarMeasure]
       rw [withDensity_apply _ hK.isClosed.measurableSet]
       exact setLIntegral_eq_zero hK.isClosed.measurableSet fun y hy ↦ by
         simp [g, (hsub hy).1]
-    obtain ⟨C, hC, hbound⟩ := hU.1.2.2
-    have hweak := dSequenceMeasureMaximal_weak_compact (ν := ν) hU hC
-      (fun k ↦ (hbound k).2) hK hr
+    obtain ⟨C, hC, hbound⟩ := IsDSequence.exists_doubling_bound hU.1
+    have hweak := dSequenceMeasureUpperDerivative_weak_compact (ν := ν) hU hBorel hC
+      hbound hK hr
     rw [hνK, mul_zero] at hweak
-    have hKsub : K ⊆ K ∩ {y | ENNReal.ofReal r < dSequenceMeasureMaximal μ ν U y} := by
+    have hKsub : K ⊆ K ∩ {y | ENNReal.ofReal r < dSequenceMeasureUpperDerivative μ ν U y} := by
       intro y hy
       refine ⟨hy, ?_⟩
-      change ENNReal.ofReal r < dSequenceMeasureMaximal μ ν U y
+      change ENNReal.ofReal r < dSequenceMeasureUpperDerivative μ ν U y
       rw [← hmax]
       exact (hsub hy).2
     exact (measure_mono hKsub).trans hweak
@@ -1764,7 +2315,7 @@ private theorem ae_dSequenceAverage_close_of_borel [μ.IsHaarMeasure]
     rw [ae_iff]
     simpa only [not_not, ofPred_mem_eq] using hnull
   filter_upwards [hae] with x hx hxs
-  have hlim : dSequenceMaximal μ U g x ≤ ENNReal.ofReal r :=
+  have hlim : dSequenceUpperDerivative μ U g x ≤ ENNReal.ofReal r :=
     le_of_not_gt fun h ↦ hx ⟨hxs, h⟩
   have hsmall : ∀ᶠ k in atTop, (⨍⁻ y in x • U k, ‖g y‖ₑ ∂μ) < ENNReal.ofReal (2 * r) :=
     eventually_lt_of_limsup_lt
@@ -1803,12 +2354,12 @@ private theorem ae_dSequenceAverage_close_of_borel [μ.IsHaarMeasure]
     show r + 2 * r = 3 * r by ring] at hlt
   exact (ENNReal.ofReal_lt_ofReal_iff (by positivity)).1 hlt
 
-/-- Paper: Theorem A.5.4.1(3), p. 583. The averages tend to the value of the
+/-- Paper: Theorem A.5.4.1(3), p. 705. The averages tend to the value of the
 function almost everywhere, which also gives the identity almost everywhere on the regular set. -/
 theorem ae_tendsto_dSequenceAverage [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
     {f : G → ℂ} (hf : LocallyIntegrable f μ) :
     ∀ᵐ x ∂μ, Tendsto (fun k ↦ dSequenceAverage μ (U k) f x) atTop (𝓝 (f x)) := by
-  obtain ⟨V, hV, hVm, hVU, hVae⟩ := exists_borel_dSequence hU.1
+  obtain ⟨V, hV, hVm, hVU, hVae, _⟩ := exists_borel_dSequence hU.1
   have hV' : IsDPrimeSequence μ V := ⟨hV, fun W hW ↦ by
     obtain ⟨k, hk⟩ := hU.2 W hW
     exact ⟨k, (hVU k).trans hk⟩⟩
@@ -1835,13 +2386,13 @@ theorem ae_tendsto_dSequenceAverage [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ
   rw [dist_comm (c n), dist_eq_norm, dist_eq_norm]
   linarith
 
-/-- Paper: Terminology A.5.4.1, p. 583. The smoothening at a regular point
+/-- Paper: Terminology A.5.4.1, p. 705. The smoothening at a regular point
 is the complex limit of the sequence of averages. -/
 def dSequenceSmoothening (μ : Measure G) (U : ℕ → Set G) (f : G → ℂ)
     (x : dSequenceRegularSet μ U f) : ℂ :=
   limUnder atTop (fun k ↦ dSequenceAverage μ (U k) f x)
 
-/-- Paper: Terminology A.5.4.1, p. 583. A constant function smoothens to that
+/-- Paper: Terminology A.5.4.1, p. 705. A constant function smoothens to that
 same constant on its regular set. -/
 theorem dSequenceSmoothening_const [μ.IsHaarMeasure] (hU : IsDSequence μ U) (c : ℂ)
     (x : dSequenceRegularSet μ U (fun _ ↦ c)) :
@@ -1849,10 +2400,277 @@ theorem dSequenceSmoothening_const [μ.IsHaarMeasure] (hU : IsDSequence μ U) (c
   simp only [dSequenceSmoothening, dSequenceAverage_const hU]
   exact tendsto_const_nhds.limUnder_eq
 
--- TODO(paper-gap): Remark A.5.4.2 refers to D_f without specifying it.
+/-- Paper: Remark A.5.4.2, p. 705. Intersect the regular set with the domain where
+the chosen representative is defined and finite. The function `f` supplies its total
+extension for integration. Its values are specified on the conull domain `D`. -/
+def dSequenceComparisonSet (μ : Measure G) (U : ℕ → Set G) (f : G → ℂ)
+    (D : {s : Set G // s ∈ ae μ}) : Set G :=
+  dSequenceRegularSet μ U f ∩ D.val
 
--- TODO(paper-gap): Corollary A.5.4.3 fails at x = 0 for symmetric intervals on ℝ.
--- Use f(t) = sgn(t) |t|⁻¹ᐟ² and a compactly supported continuous φ with
--- φ(t) = sgn(t) |t|¹ᐟ⁴ near zero. The averages of f vanish, while those of φ · f diverge.
+omit [TopologicalSpace G] [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G]
+  [BorelSpace G] [SecondCountableTopology G] in
+/-- Paper: Remark A.5.4.2, p. 705. For a representative defined everywhere, the
+comparison set is the entire regular set. -/
+theorem dSequenceComparisonSet_univ (μ : Measure G) (U : ℕ → Set G) (f : G → ℂ) :
+    dSequenceComparisonSet μ U f ⟨univ, univ_mem⟩ = dSequenceRegularSet μ U f := inter_univ _
+
+omit [TopologicalSpace G] [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G]
+  [BorelSpace G] [SecondCountableTopology G] in
+/-- The comparison set depends only on the values specified on the representative's domain. -/
+theorem dSequenceComparisonSet_congr (μ : Measure G) (U : ℕ → Set G)
+    (D : {s : Set G // s ∈ ae μ}) {f g : G → ℂ} (h : EqOn f g D.val) :
+    dSequenceComparisonSet μ U f D = dSequenceComparisonSet μ U g D := by
+  have hD : ∀ᵐ x ∂μ, x ∈ D.val := D.property
+  have hfg : f =ᵐ[μ] g := hD.mono fun _ hx ↦ h hx
+  have havg (k : ℕ) (x : G) : dSequenceAverage μ (U k) f x = dSequenceAverage μ (U k) g x := by
+    simp only [dSequenceAverage, setAverage_eq, integral_congr_ae (ae_restrict_of_ae hfg)]
+  simp only [dSequenceComparisonSet, dSequenceRegularSet, havg]
+
+/-- Paper: Remark A.5.4.2, p. 705. For a constant representative with domain `D`,
+the smoothening can be compared with its specified value at every point of `D`. -/
+theorem dSequenceComparisonSet_const [μ.IsHaarMeasure] (hU : IsDSequence μ U) (c : ℂ)
+    (D : {s : Set G // s ∈ ae μ}) :
+    dSequenceComparisonSet μ U (fun _ ↦ c) D = D.val := by
+  simp [dSequenceComparisonSet, dSequenceRegularSet_const hU]
+
+/-- Paper: Remark A.5.4.2, p. 705. The representative equal to the reciprocal
+square root of the absolute value on the punctured unit interval and zero elsewhere
+has interval averages at zero tending to positive infinity. -/
+theorem tendsto_centeredAverage_inv_sqrt_at_zero :
+    let f : ℝ → ℝ := fun y ↦ if 0 < |y| ∧ |y| < 1 then (Real.sqrt |y|)⁻¹ else 0
+    Tendsto (fun r : ℝ ↦ ⨍ y in Ioo (-r) r, f y) (𝓝[>] 0) atTop := by
+  intro f
+  have hsqrt : Tendsto Real.sqrt (𝓝[>] (0 : ℝ)) (𝓝[>] (0 : ℝ)) := by
+    refine tendsto_nhdsWithin_iff.mpr ⟨?_, ?_⟩
+    · simpa only [Real.sqrt_zero] using
+        (Real.continuous_sqrt.continuousAt (x := (0 : ℝ))).tendsto.mono_left nhdsWithin_le_nhds
+    · filter_upwards [self_mem_nhdsWithin (s := Ioi (0 : ℝ))] with r hr
+      exact Real.sqrt_pos.2 hr
+  refine tendsto_atTop_mono' _ ?_ (tendsto_inv_nhdsGT_zero.comp hsqrt)
+  filter_upwards [self_mem_nhdsWithin (s := Ioi (0 : ℝ)),
+    mem_nhdsWithin_of_mem_nhds (Iio_mem_nhds (show (0 : ℝ) < 1 by norm_num))] with r hr hr₁
+  have hr₀ : 0 < r := hr
+  let S := Ioo (-r) r
+  let g : ℝ → ℝ := fun y ↦ (Real.sqrt |y|)⁻¹
+  have hab : -r < r := by linarith
+  have hgi : IntervalIntegrable g volume (-r) r := by
+    refine intervalIntegrable_of_even (fun y ↦ by simp [g]) fun t ht ↦ ?_
+    refine (intervalIntegral.intervalIntegrable_rpow' (r := -(1 / 2 : ℝ))
+      (by norm_num : -1 < -(1 / 2 : ℝ))).congr_uIoo ?_
+    rw [uIoo_of_lt ht]
+    intro y hy
+    change y ^ (-(1 / 2 : ℝ)) = (Real.sqrt |y|)⁻¹
+    rw [abs_of_pos hy.1, Real.sqrt_eq_rpow, Real.rpow_neg hy.1.le]
+  have hfg : EqOn f g S := by
+    intro y hy
+    by_cases hy₀ : y = 0
+    · simp [hy₀, f, g]
+    · exact ite_eq_left ⟨abs_pos.mpr hy₀, ((abs_lt.mpr hy : |y| < r)).trans hr₁⟩
+  have hfi : IntegrableOn f S volume := by
+    have hgS := hgi.1
+    simp only [IntegrableOn, ← restrict_Ioo_eq_restrict_Ioc] at hgS
+    exact hgS.congr ((ae_restrict_mem measurableSet_Ioo).mono fun _ hy ↦ (hfg hy).symm)
+  have hfin : volume S ≠ ∞ := by simp [S, Real.volume_Ioo]
+  have hpos : volume S ≠ 0 := by
+    change volume (Ioo (-r) r) ≠ 0
+    rw [Real.volume_Ioo]
+    exact (ENNReal.ofReal_pos.mpr (sub_pos.mpr hab)).ne'
+  change (Real.sqrt r)⁻¹ ≤ ⨍ y in S, f y
+  rw [← setAverage_const hpos hfin ((Real.sqrt r)⁻¹), setAverage_eq, setAverage_eq, smul_eq_mul,
+    smul_eq_mul]
+  refine mul_le_mul_of_nonneg_left (integral_mono_ae (integrableOn_const hfin) hfi ?_)
+    (inv_nonneg.mpr measureReal_nonneg)
+  filter_upwards [ae_restrict_mem measurableSet_Ioo, ae_restrict_of_ae (volume.ae_ne (0 : ℝ))]
+    with y hy hy₀
+  rw [hfg hy]
+  exact inv_anti₀ (Real.sqrt_pos.mpr (abs_pos.mpr hy₀))
+    (Real.sqrt_le_sqrt (abs_lt.mpr hy).le)
+
+/-- Paper: Remark A.5.4.2, p. 705. Almost everywhere on the comparison set, the
+smoothening equals the chosen representative. -/
+theorem ae_dSequenceSmoothening_eq [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
+    {f : G → ℂ} (hf : LocallyIntegrable f μ) (D : {s : Set G // s ∈ ae μ}) :
+    ∀ᵐ x ∂μ, ∀ hx : x ∈ dSequenceComparisonSet μ U f D,
+      dSequenceSmoothening μ U f ⟨x, hx.1⟩ = f x := by
+  filter_upwards [ae_tendsto_dSequenceAverage hU hf] with x hx _
+  exact hx.limUnder_eq
+
+/-- Paper: Remark A.5.4.2, p. 705. For the chosen D′-sequence the normalized
+mean absolute deviation from the value at the center tends to zero almost everywhere. -/
+theorem ae_tendsto_dSequenceAverage_abs_sub [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
+    {f : G → ℂ} (hf : LocallyIntegrable f μ) :
+    ∀ᵐ x ∂μ, Tendsto (fun k ↦ ⨍⁻ y in x • U k, ‖f y - f x‖ₑ ∂μ) atTop (𝓝 0) := by
+  obtain ⟨c, hc⟩ := TopologicalSpace.exists_dense_seq ℂ
+  have hdist (n : ℕ) : ∀ᵐ x ∂μ, Tendsto
+      (fun k ↦ ⨍⁻ y in x • U k, ‖f y - c n‖ₑ ∂μ) atTop (𝓝 ‖f x - c n‖ₑ) := by
+    let g : G → ℂ := fun y ↦ (‖f y - c n‖ : ℂ)
+    have hsub : LocallyIntegrable (fun y ↦ f y - c n) μ :=
+      hf.sub (locallyIntegrable_const (c n))
+    have hg : LocallyIntegrable g μ :=
+      hsub.mono (Complex.continuous_ofReal.comp_aestronglyMeasurable
+        hsub.aestronglyMeasurable.norm) (Eventually.of_forall fun y ↦ by simp [g])
+    have havg (x : G) (k : ℕ) : ENNReal.ofReal (dSequenceAverage μ (U k) g x).re =
+        ⨍⁻ y in x • U k, ‖f y - c n‖ₑ ∂μ := by
+      have hcomp := (hU.1.isCompact_closure k).smul x
+      have hi := (hsub.integrableOn_isCompact hcomp).mono_set (smul_set_mono subset_closure)
+      simp only [dSequenceAverage, setAverage_eq', g, integral_complex_ofReal, Complex.ofReal_re]
+      rw [← setAverage_eq', ofReal_setAverage hi.norm (Eventually.of_forall fun _ ↦ norm_nonneg _),
+        setLAverage_eq]
+      simp only [ofReal_norm]
+    filter_upwards [ae_tendsto_dSequenceAverage hU hg] with x hx
+    have hcont := (ENNReal.continuous_ofReal.comp Complex.continuous_re).continuousAt (x := g x)
+    simpa only [Function.comp_def, havg, g, Complex.ofReal_re, ofReal_norm] using
+      hcont.tendsto.comp hx
+  filter_upwards [ae_all_iff.mpr hdist] with x hx
+  refine ENNReal.nhds_zero_basis.tendsto_right_iff.2 fun ε hε ↦ ?_
+  obtain ⟨e, he₀, heε⟩ := exists_between hε
+  have he_top := (heε.trans_le le_top).ne
+  let δ := e.toReal / 2
+  have hδ : 0 < δ := half_pos (ENNReal.toReal_pos he₀.ne' he_top)
+  have hsum : ENNReal.ofReal δ + ENNReal.ofReal δ = e := by
+    rw [← ENNReal.ofReal_add hδ.le hδ.le, show δ + δ = e.toReal by dsimp [δ]; ring,
+      ENNReal.ofReal_toReal he_top]
+  obtain ⟨n, hn⟩ := hc.exists_dist_lt (f x) hδ
+  have hn' : ‖f x - c n‖ₑ < ENNReal.ofReal δ := by
+    rw [← ofReal_norm, ENNReal.ofReal_lt_ofReal_iff hδ, ← dist_eq_norm]
+    exact hn
+  filter_upwards [(tendsto_order.1 (hx n)).2 _ hn'] with k hk
+  have hpoint (y : G) : ‖f y - f x‖ₑ ≤ ENNReal.ofReal δ + ‖f y - c n‖ₑ := by
+    have htri := dist_triangle (f y) (c n) (f x)
+    simp only [dist_eq_norm] at htri
+    have h := ENNReal.ofReal_le_ofReal htri
+    rw [ENNReal.ofReal_add (norm_nonneg _) (norm_nonneg _), ofReal_norm, ofReal_norm,
+      norm_sub_rev (c n) (f x), ofReal_norm, add_comm] at h
+    exact h.trans (add_le_add hn'.le le_rfl)
+  change (⨍⁻ y in x • U k, ‖f y - f x‖ₑ ∂μ) < ε
+  calc
+    _ ≤ ⨍⁻ y in x • U k, ENNReal.ofReal δ + ‖f y - c n‖ₑ ∂μ :=
+      setLAverage_mono_ae _ (Eventually.of_forall hpoint)
+    _ = ENNReal.ofReal δ + (⨍⁻ y in x • U k, ‖f y - c n‖ₑ ∂μ) := by
+      rw [setLAverage_eq, setLAverage_eq, lintegral_add_left measurable_const, setLIntegral_const,
+        measure_smul, ENNReal.add_div,
+        ENNReal.mul_div_cancel_right (hU.1.1 k).2.2.1.ne' (hU.1.1 k).2.2.2.ne]
+    _ < e := hsum ▸ (ENNReal.add_lt_add_iff_left ENNReal.ofReal_ne_top).2 hk
+    _ < ε := heε
+
+/-- Paper: Remark A.5.4.2, p. 705. Every symmetric interval centered at zero
+has signed average zero for the sign function and absolute average one. -/
+theorem centeredAverage_sign_at_zero {r : ℝ} (hr : 0 < r) :
+    (⨍ y in Ioo (-r) r, Real.sign y) = 0 ∧ (⨍ y in Ioo (-r) r, |Real.sign y|) = 1 := by
+  have hab : -r < r := by linarith
+  constructor
+  · have hneg := intervalIntegral.integral_comp_neg (a := -r) (b := r) Real.sign
+    simp only [Real.sign_neg, intervalIntegral.integral_neg, neg_neg] at hneg
+    have hzero : (∫ y in -r..r, Real.sign y) = 0 := by linarith
+    rw [setAverage_eq, ← integral_Ioc_eq_integral_Ioo, ← intervalIntegral.integral_of_le hab.le,
+      hzero, smul_zero]
+  · have hae : (fun y : ℝ ↦ |Real.sign y|) =ᵐ[volume] fun _ ↦ (1 : ℝ) := by
+      filter_upwards [volume.ae_ne (0 : ℝ)] with y hy
+      rcases lt_or_gt_of_ne hy with h | h
+      · simp [Real.sign_of_neg h]
+      · simp [Real.sign_of_pos h]
+    rw [setAverage_eq, integral_congr_ae (ae_restrict_of_ae hae), ← setAverage_eq]
+    apply setAverage_const <;> rw [Real.volume_Ioo]
+    · exact (ENNReal.ofReal_pos.mpr (sub_pos.mpr hab)).ne'
+    · exact ENNReal.ofReal_ne_top
+
+/-- The average of the product differs from the center value times the original
+average by an error tending to zero, provided the absolute averages are eventually bounded. -/
+private theorem tendsto_dSequenceAverage_mul_sub [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
+    {f : G → ℂ} (hf : LocallyIntegrable f μ) (φ : CompactlySupportedContinuousMap G ℂ)
+    {x : G} (habs : dSequenceUpperDerivative μ U f x < ∞) :
+    Tendsto (fun k ↦ dSequenceAverage μ (U k) (fun y ↦ φ y * f y) x -
+      φ x * dSequenceAverage μ (U k) f x) atTop (𝓝 0) := by
+  obtain ⟨B, hB, hBfin⟩ := exists_between habs
+  have hB₀ : 0 < B := bot_le.trans_lt hB
+  have hBt : 0 < B.toReal := ENNReal.toReal_pos hB₀.ne' hBfin.ne
+  have htail : ∀ᶠ k in atTop, (⨍⁻ y in x • U k, ‖f y‖ₑ ∂μ) < B :=
+    eventually_lt_of_limsup_lt hB
+  have hprod : Integrable (fun y ↦ φ y * f y) μ :=
+    hf.integrable_smul_left_of_hasCompactSupport φ.continuous φ.hasCompactSupport
+  refine Metric.tendsto_nhds.2 fun ε hε ↦ ?_
+  let δ := ε / (2 * B.toReal)
+  have hδ : 0 < δ := div_pos hε (by positivity)
+  have hW : φ ⁻¹' Metric.ball (φ x) δ ∈ 𝓝 x :=
+    φ.continuous.continuousAt.preimage_mem_nhds (Metric.ball_mem_nhds _ hδ)
+  filter_upwards [htail, eventually_dSequenceTranslate_subset hU hW] with k hk hkW
+  let S := x • U k
+  have hS := (hU.1.1 k).2.1.smul x
+  have hi : IntegrableOn f S μ :=
+    (hf.integrableOn_isCompact ((hU.1.isCompact_closure k).smul x)).mono_set
+      (smul_set_mono subset_closure)
+  have herror : dSequenceAverage μ (U k) (fun y ↦ φ y * f y) x -
+      φ x * dSequenceAverage μ (U k) f x = ⨍ y in S, (φ y - φ x) * f y ∂μ := by
+    simp_rw [sub_mul]
+    rw [setAverage_fun_sub hprod.integrableOn (hi.const_mul (φ x))]
+    congr 1
+    rw [dSequenceAverage, setAverage_eq', setAverage_eq', integral_const_mul]
+  rw [dist_zero_right, ← ENNReal.ofReal_lt_ofReal_iff hε, ofReal_norm, herror]
+  calc
+    _ ≤ ⨍⁻ y in S, ‖(φ y - φ x) * f y‖ₑ ∂μ := by
+      rw [setAverage_eq', setLAverage_eq']
+      exact eNorm_integral_le_lintegral_eNorm _
+    _ ≤ ⨍⁻ y in S, ENNReal.ofReal δ * ‖f y‖ₑ ∂μ := by
+      rw [setLAverage_eq', setLAverage_eq']
+      apply lintegral_mono_ae
+      filter_upwards [(ae_restrict_mem₀ hS).filter_mono (Measure.ae_smul_measure_le (μ S)⁻¹)]
+        with y hy
+      have hdist : dist (φ y) (φ x) < δ := hkW hy
+      rw [eNorm_mul, ← ofReal_norm (φ y - φ x), ← dist_eq_norm]
+      exact mul_le_mul' (ENNReal.ofReal_le_ofReal hdist.le) le_rfl
+    _ = ENNReal.ofReal δ * (⨍⁻ y in S, ‖f y‖ₑ ∂μ) := by
+      simp only [setLAverage_eq']
+      exact lintegral_const_mul' _ _ ENNReal.ofReal_ne_top
+    _ ≤ ENNReal.ofReal δ * B := mul_le_mul' le_rfl hk.le
+    _ < ENNReal.ofReal ε := by
+      rw [← ENNReal.ofReal_toReal hBfin.ne, ← ENNReal.ofReal_mul hδ.le,
+        show δ * B.toReal = ε / 2 by dsimp [δ]; field_simp,
+        ENNReal.ofReal_lt_ofReal_iff hε]
+      exact half_lt_self hε
+
+/-- Paper: Corollary A.5.4.3, p. 709. At a point of convergence with finite upper
+limit of the absolute averages, multiplication by a compactly supported continuous
+function multiplies the limit by its value at the center. -/
+theorem tendsto_dSequenceAverage_mul [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
+    {f : G → ℂ} (hf : LocallyIntegrable f μ) (φ : CompactlySupportedContinuousMap G ℂ)
+    {x : G} {l : ℂ} (hl : Tendsto (fun k ↦ dSequenceAverage μ (U k) f x) atTop (𝓝 l))
+    (habs : dSequenceUpperDerivative μ U f x < ∞) :
+    Tendsto (fun k ↦ dSequenceAverage μ (U k) (fun y ↦ φ y * f y) x) atTop (𝓝 (φ x * l)) := by
+  have herror := tendsto_dSequenceAverage_mul_sub hU hf φ habs
+  have hprod := herror.add (tendsto_const_nhds.mul hl : Tendsto
+    (fun k ↦ φ x * dSequenceAverage μ (U k) f x) atTop (𝓝 (φ x * l)))
+  simpa only [sub_add_cancel, zero_add] using hprod
+
+/-- Paper: Corollary A.5.4.3, p. 709. Almost every center meets both pointwise
+hypotheses of the multiplier identity. -/
+theorem ae_dSequenceAverage_mul_hypotheses [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
+    {f : G → ℂ} (hf : LocallyIntegrable f μ) :
+    ∀ᵐ x ∂μ, x ∈ dSequenceRegularSet μ U f ∧ dSequenceUpperDerivative μ U f x < ∞ := by
+  filter_upwards [ae_tendsto_dSequenceAverage hU hf,
+    ae_dSequenceMaximal_lt_top hU.1 (hU.1.isCompact_closure 0) hf] with x hx hfin
+  exact ⟨⟨f x, hx⟩, lt_of_le_of_lt limsup_le_iSup hfin⟩
+
+/-- Paper: Corollary A.5.4.3, p. 709. With bounded absolute averages, convergence
+of the product averages implies convergence of the original averages at a center
+where the continuous multiplier is nonzero. -/
+theorem mem_dSequenceRegularSet_of_mul [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
+    {f : G → ℂ} (hf : LocallyIntegrable f μ) (φ : CompactlySupportedContinuousMap G ℂ)
+    {x : G} (hφ : φ x ≠ 0) (habs : dSequenceUpperDerivative μ U f x < ∞)
+    (hprod : x ∈ dSequenceRegularSet μ U (fun y ↦ φ y * f y)) :
+    x ∈ dSequenceRegularSet μ U f := by
+  obtain ⟨l, hl⟩ := hprod
+  have herror := tendsto_dSequenceAverage_mul_sub hU hf φ habs
+  have hscaled := hl.sub herror
+  refine ⟨l / φ x, ?_⟩
+  have hquot := hscaled.div_const (φ x)
+  simpa only [sub_sub_cancel, sub_zero, mul_comm (φ x), mul_div_cancel_right₀ _ hφ] using hquot
+
+/-- Paper: Corollary A.5.4.3, p. 709. If the continuous multiplier vanishes at the
+center and the absolute averages have finite upper limit, the product averages tend to zero. -/
+theorem tendsto_dSequenceAverage_mul_of_eq_zero [μ.IsHaarMeasure] (hU : IsDPrimeSequence μ U)
+    {f : G → ℂ} (hf : LocallyIntegrable f μ) (φ : CompactlySupportedContinuousMap G ℂ)
+    {x : G} (hφ : φ x = 0) (habs : dSequenceUpperDerivative μ U f x < ∞) :
+    Tendsto (fun k ↦ dSequenceAverage μ (U k) (fun y ↦ φ y * f y) x) atTop (𝓝 0) := by
+  simpa only [hφ, zero_mul, sub_zero] using tendsto_dSequenceAverage_mul_sub hU hf φ habs
 
 end RiemannMasullo

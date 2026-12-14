@@ -344,6 +344,15 @@ theorem rectangleIntegral_div_sub {Φ : ℂ → ℂ} (hΦ : Differentiable ℂ �
 noncomputable def rectInterpolant (Φ θ : ℂ → ℂ) (x₁ x₂ y₁ y₂ : ℝ) (u : ℂ) : ℂ :=
   (2 * π * I)⁻¹ * rectangleIntegral (fun w ↦ Φ w * dslope θ w u / θ w) ⟨x₁, y₁⟩ ⟨x₂, y₂⟩
 
+/-- The defining formula of the interpolation multiplier, for use where the definition is not
+unfolded. -/
+theorem rectInterpolant_apply (Φ θ : ℂ → ℂ) (x₁ x₂ y₁ y₂ : ℝ) (u : ℂ) :
+    rectInterpolant Φ θ x₁ x₂ y₁ y₂ u =
+      (2 * π * I)⁻¹ *
+        rectangleIntegral (fun w ↦ Φ w * dslope θ w u / θ w) ⟨x₁, y₁⟩ ⟨x₂, y₂⟩ := by
+  unfold rectInterpolant
+  rfl
+
 /-- The Cauchy-type integral in the remainder of the interpolation multiplier:
 `(2πi)⁻¹ ∮ Φ w / (θ w (w - u)) dw`. -/
 noncomputable def rectCauchyRemainder (Φ θ : ℂ → ℂ) (x₁ x₂ y₁ y₂ : ℝ) (u : ℂ) : ℂ :=

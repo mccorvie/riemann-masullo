@@ -8,7 +8,7 @@ import RiemannMasullo.ForMathlib.Analysis.Complex.RectangleIntegral
 /-!
 # Logarithmic derivatives and Perron's formula on the 1-line
 
-Masullo, §B.7.1, pp. 643–648. The finite Hecke L-function on the boundary is
+Masullo, §B.7.1, p. 794. The finite Hecke L-function on the boundary is
 represented by a meromorphic continuation in normal form, as in §B.6.
 -/
 
@@ -25,7 +25,7 @@ local notation "U[" F "]" => PontryaginDual (IdeleClassGroup (𝓞 F) F)
 local notation "halfPlane" => Complex.re ⁻¹' Ioi (1 : ℝ)
 local notation "oneLine" => Complex.re ⁻¹' ({1} : Set ℝ)
 
-/-- Paper: Equation (B.7.1.1), p. 643. The twisted ideal von Mangoldt series
+/-- Paper: Equation (B.7.1.1), p. 795. The twisted ideal von Mangoldt series
 converges absolutely to the negative logarithmic derivative to the right of one. -/
 theorem finiteHeckeL_negLogDeriv_hasSum_ideals (χ : U[F]) (L : ℂ → ℂ)
     (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
@@ -35,14 +35,14 @@ theorem finiteHeckeL_negLogDeriv_hasSum_ideals (χ : U[F]) (L : ℂ → ℂ)
         (I.val.absNorm : ℂ) ^ (s : ℂ)) (-logDeriv L s) := by
   simpa only [neg_div, neg_neg] using (finiteHeckeL_logDeriv_hasSum_ideals χ L hL hSeries s).2.2.neg
 
-/-- Paper: Equations (B.7.1.4)–(B.7.1.5), p. 644. This is the normalized integral
+/-- Paper: Equations (B.7.1.4)–(B.7.1.5), p. 795. This is the normalized integral
 of `f(s+w) x^w / w` up the segment from `c - iT` to `c + iT`. The factor
 `i` in the path derivative cancels the `i` in the normalization. -/
 def truncatedPerronIntegral (f : ℂ → ℂ) (s : ℂ) (x c T : ℝ) : ℂ :=
   (∫ t in -T..T, f (s + ⟨c, t⟩) * (x : ℂ) ^ (⟨c, t⟩ : ℂ) / (⟨c, t⟩ : ℂ)) /
     (2 * (Real.pi : ℂ))
 
-/-- Paper: Equation (B.7.1.7), p. 645. At the endpoint, the integral of the
+/-- Paper: Equation (B.7.1.7), p. 797. At the endpoint, the integral of the
 constant series at cutoff one gives the arctangent factor. -/
 theorem truncatedPerronIntegral_one (s : ℂ) {c T : ℝ} (hc : 0 < c) :
     truncatedPerronIntegral (fun _ ↦ 1) s 1 c T = (Real.arctan (T / c) / Real.pi : ℝ) := by
@@ -85,13 +85,13 @@ theorem truncatedPerronIntegral_one (s : ℂ) {c T : ℝ} (hc : 0 < c) :
   field_simp
   ring
 
-/-- Paper: Lemma B.7.1.1, pp. 644–645. This sums the Dirichlet terms for positive
+/-- Paper: Lemma B.7.1.1, pp. 795–796. This sums the Dirichlet terms for positive
 integers up to the real cutoff, with half weight when the cutoff is an integer. -/
 def perronHalfWeightedSum (a : ℕ → ℂ) (s : ℂ) (x : ℝ) : ℂ :=
   ∑ n ∈ Finset.Icc 1 ⌊x⌋₊,
     if (n : ℝ) = x then LSeries.term a s n / 2 else LSeries.term a s n
 
-/-- Paper: Equation (B.7.1.5), p. 644. At a positive integer cutoff, the terms
+/-- Paper: Equation (B.7.1.5), p. 795. At a positive integer cutoff, the terms
 strictly below the cutoff have full weight and the last term has half weight. -/
 theorem perronHalfWeightedSum_nat (a : ℕ → ℂ) (s : ℂ) {m : ℕ} (hm : 0 < m) :
     perronHalfWeightedSum a s m =
@@ -581,7 +581,7 @@ private theorem truncatedPerron_error_summable (a : ℕ → ℂ) (s : ℂ) {x c 
   · rw [Real.norm_of_nonneg (div_nonneg (norm_nonneg _) (abs_nonneg _))]
     exact div_le_self (norm_nonneg _) habs
 
-/-- Paper: Equations (B.7.1.6)–(B.7.1.7), pp. 644–645. The truncated Perron
+/-- Paper: Equations (B.7.1.6)–(B.7.1.7), pp. 795–797. The truncated Perron
 error is bounded by a sum weighted by the inverse logarithmic distance from
 the cutoff. An exact endpoint contributes the separate arctangent error.
 Deviation: This includes both endpoint cases and assumes absolute convergence
@@ -633,58 +633,6 @@ theorem truncatedPerron_error (a : ℕ → ℂ) (s : ℂ) {x c T : ℝ}
             (‖LSeries.term a (s + (c : ℂ)) n‖ / |Real.log (x / n)|) := by
             rw [truncatedPerron_error_norm_term a s hx n]
             ring
-
-/-- A big-O bound along the natural numbers by a positive majorant holds at every index. -/
-private theorem truncatedPerron_error_noninteger_coeff (a : ℕ → ℂ) (ψ : ℕ → ℝ)
-    (hψ : ∀ n, 0 < ψ n) (hcoeff : a =O[atTop] ψ) :
-    ∃ C : ℝ, 0 < C ∧ ∀ n, ‖a n‖ ≤ C * ψ n := by
-  obtain ⟨C, hC⟩ :=
-    (Asymptotics.isBigO_nat_atTop_iff fun n h ↦ absurd h (hψ n).ne').mp hcoeff
-  refine ⟨max C 1, lt_max_of_lt_right one_pos, fun n ↦ (hC n).trans ?_⟩
-  rw [Real.norm_of_nonneg (hψ n).le]
-  exact mul_le_mul_of_nonneg_right (le_max_left _ _) (hψ n).le
-
-/-- The absolute series is `O((σ - 1)^(-α))` on the whole interval `(1, 2]`. -/
-private theorem truncatedPerron_error_noninteger_abs (a : ℕ → ℂ) (α : ℝ) (hα : 0 < α)
-    (ha : ∀ s : ℂ, 1 < s.re → LSeriesSummable a s)
-    (habs : (fun σ : ℝ ↦ ∑' n : ℕ, ‖LSeries.term a (σ : ℂ) n‖) =O[𝓝[>] 1]
-      (fun σ : ℝ ↦ ((σ - 1) ^ α)⁻¹)) :
-    ∃ C : ℝ, 0 < C ∧ ∀ σ : ℝ, σ ∈ Ioc 1 2 →
-      ∑' n : ℕ, ‖LSeries.term a (σ : ℂ) n‖ ≤ C / (σ - 1) ^ α := by
-  obtain ⟨c, hc⟩ := habs.bound
-  obtain ⟨u, hu1, hu⟩ := mem_nhdsGT_iff_exists_Ioo_subset.mp hc
-  have hu1' : (1 : ℝ) < u := hu1
-  have hσ₁ : (1 : ℝ) < (1 + u) / 2 := by linarith
-  have hA0 : ∀ σ : ℝ, 0 ≤ ∑' n : ℕ, ‖LSeries.term a (σ : ℂ) n‖ := fun σ ↦
-    tsum_nonneg fun n ↦ norm_nonneg _
-  refine ⟨max c 0 + (∑' n : ℕ, ‖LSeries.term a (((1 + u) / 2 : ℝ) : ℂ) n‖) + 1,
-    by linarith [le_max_right c 0, hA0 ((1 + u) / 2)], fun σ hσ ↦ ?_⟩
-  have hpos : 0 < (σ - 1) ^ α := Real.rpow_pos_of_pos (by linarith [hσ.1]) α
-  have hle1 : (σ - 1) ^ α ≤ 1 :=
-    Real.rpow_le_one (by linarith [hσ.1]) (by linarith [hσ.2]) hα.le
-  have hinv : 1 ≤ ((σ - 1) ^ α)⁻¹ := (one_le_inv₀ hpos).mpr hle1
-  rw [div_eq_mul_inv]
-  by_cases hσu : σ < u
-  · have h := hu ⟨hσ.1, hσu⟩
-    change ‖∑' n : ℕ, ‖LSeries.term a (σ : ℂ) n‖‖ ≤ c * ‖((σ - 1) ^ α)⁻¹‖ at h
-    rw [Real.norm_of_nonneg (hA0 σ), Real.norm_of_nonneg (inv_nonneg.mpr hpos.le)] at h
-    refine h.trans (mul_le_mul_of_nonneg_right ?_ (inv_nonneg.mpr hpos.le))
-    linarith [le_max_left c 0, hA0 ((1 + u) / 2)]
-  · have hle : ((1 + u) / 2 : ℝ) ≤ σ := by linarith [not_lt.mp hσu]
-    have hmono : ∑' n : ℕ, ‖LSeries.term a (σ : ℂ) n‖ ≤
-        ∑' n : ℕ, ‖LSeries.term a (((1 + u) / 2 : ℝ) : ℂ) n‖ :=
-      Summable.tsum_le_tsum
-        (fun n ↦ LSeries.norm_term_le_of_re_le_re a
-          (by rw [Complex.ofReal_re, Complex.ofReal_re]; exact hle) n)
-        (ha _ (by rw [Complex.ofReal_re]; exact hσ.1)).norm
-        (ha _ (by rw [Complex.ofReal_re]; exact hσ₁)).norm
-    have h0 := hA0 ((1 + u) / 2)
-    have hC : 0 ≤ max c 0 + (∑' n : ℕ, ‖LSeries.term a (((1 + u) / 2 : ℝ) : ℂ) n‖) + 1 := by
-      linarith [le_max_right c 0]
-    calc ∑' n : ℕ, ‖LSeries.term a (σ : ℂ) n‖
-        ≤ (max c 0 + (∑' n : ℕ, ‖LSeries.term a (((1 + u) / 2 : ℝ) : ℂ) n‖) + 1) * 1 := by
-          linarith [le_max_right c 0]
-      _ ≤ _ := mul_le_mul_of_nonneg_left hinv hC
 
 /-- The harmonic sum below `m` is at most `2 log m`. -/
 private theorem truncatedPerron_error_noninteger_harmonic (m : ℕ) :
@@ -788,155 +736,50 @@ private theorem truncatedPerron_error_noninteger_log {x y : ℝ} (hx : 0 < x) (h
       nlinarith [sub_nonneg.mpr hxy]
     exact h4.trans h1
 
-/-- The scalar inequality that assembles the bound at a noninteger cutoff. -/
-private theorem truncatedPerron_error_noninteger_scalar
-    {C₁ C₂ P Q D L L₂ T p ψ₁ ψ₂ X d ρ W E : ℝ}
-    (hC₁ : 0 < C₁) (hC₂ : 0 < C₂) (hP : 0 < P) (hQ : 0 < Q) (hD : 0 < D) (hL : 0 ≤ L)
-    (hL₂ : 0 < L₂) (hT : 0 < T) (hp : 0 < p) (hψ₁ : 0 < ψ₁) (hψ₂ : 0 < ψ₂) (hX : 0 < X)
-    (hd : 0 < d) (hρ : 0 < ρ)
-    (hW : ψ₂ * W ≤ 10 * ψ₂ * L + 8 * ρ * (ψ₁ / d))
-    (hE : E ≤ C₂ / D / L₂ + (4 * (C₁ * ψ₁) / Q * (2 * X) / d +
-      4 * (C₁ * ψ₂) / Q * (2 * X) * 2 * W)) :
-    P / (p * T) * E + 0 ≤
-      (C₂ / (p * L₂) + 160 * (C₁ / p) + (8 + 128 * ρ) * (C₁ / p)) *
-        (P / (T * D) + ψ₂ * (X * P / Q) * L / T + ψ₁ * (X * P / Q) / (T * d)) := by
-  have h1 : P / (p * T) * E ≤ P / (p * T) * (C₂ / D / L₂ +
-      (4 * (C₁ * ψ₁) / Q * (2 * X) / d + 4 * (C₁ * ψ₂) / Q * (2 * X) * 2 * W)) :=
-    mul_le_mul_of_nonneg_left hE (by positivity)
-  have e1 : P / (p * T) * (C₂ / D / L₂ +
-      (4 * (C₁ * ψ₁) / Q * (2 * X) / d + 4 * (C₁ * ψ₂) / Q * (2 * X) * 2 * W)) =
-      C₂ / (p * L₂) * (P / (T * D)) + 8 * (C₁ / p) * (ψ₁ * (X * P / Q) / (T * d)) +
-        16 * (C₁ / p) * (X * P / Q / T) * (ψ₂ * W) := by
-    field_simp
-    ring
-  have h2 : 16 * (C₁ / p) * (X * P / Q / T) * (ψ₂ * W) ≤
-      16 * (C₁ / p) * (X * P / Q / T) * (10 * ψ₂ * L + 8 * ρ * (ψ₁ / d)) :=
-    mul_le_mul_of_nonneg_left hW (by positivity)
-  have e2 : 16 * (C₁ / p) * (X * P / Q / T) * (10 * ψ₂ * L + 8 * ρ * (ψ₁ / d)) =
-      160 * (C₁ / p) * (ψ₂ * (X * P / Q) * L / T) +
-        128 * ρ * (C₁ / p) * (ψ₁ * (X * P / Q) / (T * d)) := by
-    field_simp
-    ring
-  have hU : 0 ≤ P / (T * D) := by positivity
-  have hV : 0 ≤ ψ₂ * (X * P / Q) * L / T := by positivity
-  have hZ : 0 ≤ ψ₁ * (X * P / Q) / (T * d) := by positivity
-  have hA : 0 ≤ C₂ / (p * L₂) := by positivity
-  have hB : 0 ≤ C₁ / p := by positivity
-  have key : ∀ A B U V Z r : ℝ, 0 ≤ A → 0 ≤ B → 0 ≤ U → 0 ≤ V → 0 ≤ Z → 0 ≤ r →
-      A * U + 8 * B * Z + (160 * B * V + 128 * r * B * Z) ≤
-        (A + 160 * B + (8 + 128 * r) * B) * (U + V + Z) := by
-    intro A B U V Z r hA hB hU hV hZ hr
-    nlinarith [mul_nonneg hA hV, mul_nonneg hA hZ, mul_nonneg hB hU, mul_nonneg hB hZ,
-      mul_nonneg hB hV, mul_nonneg (mul_nonneg hr hB) hU, mul_nonneg (mul_nonneg hr hB) hV]
-  have h3 := key _ _ _ _ _ _ hA hB hU hV hZ hρ.le
-  rw [e1] at h1
-  rw [e2] at h2
-  linarith
-
-/-- The harmonic weights at a noninteger cutoff are absorbed by the logarithm of the cutoff
-when it is at least two, and by the term of the nearest integer otherwise. -/
-private theorem truncatedPerron_error_noninteger_weight (ψ : ℕ → ℝ) (hψ : ∀ n, 0 < ψ n)
-    (hmono : Monotone ψ) {x : ℝ} (hx : 0 < x) (N : ℕ) (hd : 0 < |x - (N : ℝ)|)
-    (hN : |x - (N : ℝ)| ≤ 1 / 2) :
-    ψ ⌊2 * x⌋₊ * (2 * Real.log N + 2 * Real.log (⌊2 * x⌋₊ + 1 : ℕ)) ≤
-      10 * ψ ⌊2 * x⌋₊ * |Real.log x| + 8 * (ψ 3 / ψ 0) * (ψ N / |x - (N : ℝ)|) := by
-  have hψ₂ : 0 < ψ ⌊2 * x⌋₊ := hψ _
-  have hψN : 0 < ψ N := hψ _
-  have hρ : 0 < ψ 3 / ψ 0 := div_pos (hψ 3) (hψ 0)
-  have hNle : (N : ℝ) ≤ x + 1 / 2 := by linarith [(abs_le.mp hN).1]
-  have hKle : ((⌊2 * x⌋₊ + 1 : ℕ) : ℝ) ≤ 2 * x + 1 := by
-    push_cast
-    linarith [Nat.floor_le (by positivity : (0 : ℝ) ≤ 2 * x)]
-  have hr0 : 0 ≤ 8 * (ψ 3 / ψ 0) * (ψ N / |x - (N : ℝ)|) := by positivity
-  have hl0 : 0 ≤ 10 * ψ ⌊2 * x⌋₊ * |Real.log x| := by positivity
-  rcases le_or_gt 2 x with hx2 | hx2
-  · have hlx : 0 ≤ Real.log x := Real.log_nonneg (by linarith)
-    have h2x : 2 * x ≤ x * x := mul_le_mul_of_nonneg_right hx2 hx.le
-    have h3x : 2 * x * x ≤ x * x * x := mul_le_mul_of_nonneg_right h2x hx.le
-    have h1 : Real.log N ≤ 2 * Real.log x := by
-      rcases Nat.eq_zero_or_pos N with rfl | hNpos
-      · rw [Nat.cast_zero, Real.log_zero]
-        linarith
-      · have h5 : (N : ℝ) ≤ x ^ 2 := by
-          rw [sq]
-          linarith
-        have h6 := Real.log_le_log (Nat.cast_pos.mpr hNpos) h5
-        rwa [Real.log_pow, Nat.cast_ofNat] at h6
-    have h2 : Real.log (⌊2 * x⌋₊ + 1 : ℕ) ≤ 3 * Real.log x := by
-      have h5 : ((⌊2 * x⌋₊ + 1 : ℕ) : ℝ) ≤ x ^ 3 := by
-        have h7 : x ^ 3 = x * x * x := by ring
-        rw [h7]
-        linarith
-      have h6 := Real.log_le_log (Nat.cast_pos.mpr (Nat.succ_pos _)) h5
-      rwa [Real.log_pow, Nat.cast_ofNat] at h6
-    rw [abs_of_nonneg hlx]
-    have h3 : ψ ⌊2 * x⌋₊ * (2 * Real.log N + 2 * Real.log (⌊2 * x⌋₊ + 1 : ℕ)) ≤
-        ψ ⌊2 * x⌋₊ * (10 * Real.log x) :=
-      mul_le_mul_of_nonneg_left (by linarith) hψ₂.le
-    linarith
-  · have h1 : Real.log N ≤ 5 / 2 :=
-      (Real.log_le_self (Nat.cast_nonneg N)).trans (by linarith)
-    have h2 : Real.log (⌊2 * x⌋₊ + 1 : ℕ) ≤ 5 :=
-      (Real.log_le_self (Nat.cast_nonneg _)).trans (by linarith)
-    have hfl : ⌊2 * x⌋₊ ≤ 3 := by
-      have h5 : ⌊2 * x⌋₊ < 4 := (Nat.floor_lt (by positivity)).mpr (by push_cast; linarith)
-      omega
-    have h3 : ψ ⌊2 * x⌋₊ * 15 ≤ ψ 3 / ψ 0 * ψ N * 15 := by
-      have h5 : ψ 3 = ψ 3 / ψ 0 * ψ 0 := (div_mul_cancel₀ (ψ 3) (hψ 0).ne').symm
-      have h6 : ψ ⌊2 * x⌋₊ ≤ ψ 3 / ψ 0 * ψ N := by
-        calc ψ ⌊2 * x⌋₊ ≤ ψ 3 := hmono hfl
-          _ = ψ 3 / ψ 0 * ψ 0 := h5
-          _ ≤ ψ 3 / ψ 0 * ψ N := mul_le_mul_of_nonneg_left (hmono (Nat.zero_le N)) hρ.le
-      linarith
-    have h4 : ψ ⌊2 * x⌋₊ * (2 * Real.log N + 2 * Real.log (⌊2 * x⌋₊ + 1 : ℕ)) ≤
-        ψ ⌊2 * x⌋₊ * 15 := mul_le_mul_of_nonneg_left (by linarith) hψ₂.le
-    have hd2 : 2 * ψ N ≤ ψ N / |x - (N : ℝ)| := by
-      rw [le_div_iff₀ hd]
-      have h7 : ψ N * |x - (N : ℝ)| ≤ ψ N * (1 / 2) := mul_le_mul_of_nonneg_left hN hψN.le
-      linarith
-    have h5 : ψ 3 / ψ 0 * (2 * ψ N) ≤ ψ 3 / ψ 0 * (ψ N / |x - (N : ℝ)|) :=
-      mul_le_mul_of_nonneg_left hd2 hρ.le
-    linarith
-
 /-- The pointwise comparison of the error series with a far part, the term of the nearest
 integer and reciprocal distances to it. -/
-private theorem truncatedPerron_error_noninteger_pointwise (a : ℕ → ℂ) (ψ : ℕ → ℝ)
-    (hψ : ∀ n, 0 < ψ n) (hmono : Monotone ψ) {C₁ : ℝ} (hC₁ : 0 < C₁)
-    (hcoef : ∀ n, ‖a n‖ ≤ C₁ * ψ n) (s : ℂ) {x c : ℝ} (N : ℕ) (hx : 0 < x)
-    (hσ : s.re + c ∈ Ioc 1 2) (hN : |x - (N : ℝ)| ≤ 1 / 2) (n : ℕ) :
+private theorem truncatedPerron_error_pointwise (a : ℕ → ℂ) (ψ : ℕ → ℝ)
+    (hψ : ∀ n ≥ 1, 0 < ψ n) (hmono : MonotoneOn ψ (Ici 1)) {A D : ℝ} (hA : 0 < A)
+    (hcoef : ∀ n ≥ 1, ‖a n‖ ≤ A * ψ n) (s : ℂ) {x c : ℝ} (N : ℕ) (hx : 2 ≤ x)
+    (hσ : s.re + c ∈ Ioc 1 D) (hN : |x - (N : ℝ)| ≤ 1 / 2) (n : ℕ) :
     (if n = 0 ∨ (n : ℝ) = x then 0
         else ‖LSeries.term a (s + (c : ℂ)) n‖ / |Real.log (x / n)|) ≤
       ‖LSeries.term a (s + (c : ℂ)) n‖ / Real.log 2 +
-        ((if n = N then 4 * (C₁ * ψ N) / x ^ (s.re + c) * (2 * x) / |x - (N : ℝ)| else 0) +
+        ((if n = N then (2 : ℝ) ^ D * (A * ψ N) / x ^ (s.re + c) * (2 * x) / |x - (N : ℝ)| else 0) +
           ((if n ∈ Finset.Ico 1 N then
-              4 * (C₁ * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) * 2 / ((N - n : ℕ) : ℝ)
+              (2 : ℝ) ^ D * (A * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) * 2 / ((N - n : ℕ) : ℝ)
             else 0) +
             (if n ∈ Finset.Ico (1 + N) (⌊2 * x⌋₊ + 1 + N) then
-              4 * (C₁ * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) * 2 / ((n - N : ℕ) : ℝ)
+              (2 : ℝ) ^ D * (A * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) * 2 / ((n - N : ℕ) : ℝ)
             else 0))) := by
   have hlog2 : 0 < Real.log 2 := Real.log_pos one_lt_two
   have hσre : (s + (c : ℂ)).re = s.re + c := by
     rw [Complex.add_re, Complex.ofReal_re]
-  have hψ₂ : 0 < ψ ⌊2 * x⌋₊ := hψ _
-  have hψN : 0 < ψ N := hψ _
-  have hQ : 0 < x ^ (s.re + c) := Real.rpow_pos_of_pos hx _
-  have hK0 : 0 ≤ 4 * (C₁ * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) := by positivity
-  have hB0 : 0 ≤ 4 * (C₁ * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) * 2 := by positivity
-  have hBN : 0 ≤ 4 * (C₁ * ψ N) / x ^ (s.re + c) * (2 * x) / |x - (N : ℝ)| := by positivity
+  have hx0 : 0 < x := by linarith
+  have hfloor : 1 ≤ ⌊2 * x⌋₊ := Nat.le_floor (by norm_num; linarith)
+  have hN1 : 1 ≤ N := by
+    have h : (1 : ℝ) ≤ N := by linarith [(abs_le.mp hN).2]
+    exact_mod_cast h
+  have hψ₂ : 0 < ψ ⌊2 * x⌋₊ := hψ _ hfloor
+  have hψN : 0 < ψ N := hψ _ hN1
+  have hQ : 0 < x ^ (s.re + c) := Real.rpow_pos_of_pos hx0 _
+  have hK0 : 0 ≤ (2 : ℝ) ^ D * (A * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) := by positivity
+  have hB0 : 0 ≤ (2 : ℝ) ^ D * (A * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) * 2 := by positivity
+  have hBN : 0 ≤ (2 : ℝ) ^ D * (A * ψ N) / x ^ (s.re + c) * (2 * x) / |x - (N : ℝ)| := by positivity
   have ht : 0 ≤ ‖LSeries.term a (s + (c : ℂ)) n‖ := norm_nonneg _
   have hgn : 0 ≤ ‖LSeries.term a (s + (c : ℂ)) n‖ / Real.log 2 := div_nonneg ht hlog2.le
   have h0n : 0 ≤ (if n = N then
-      4 * (C₁ * ψ N) / x ^ (s.re + c) * (2 * x) / |x - (N : ℝ)| else 0) := by
+      (2 : ℝ) ^ D * (A * ψ N) / x ^ (s.re + c) * (2 * x) / |x - (N : ℝ)| else 0) := by
     split_ifs
     · exact hBN
     · exact le_rfl
   have h1n : 0 ≤ (if n ∈ Finset.Ico 1 N then
-      4 * (C₁ * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) * 2 / ((N - n : ℕ) : ℝ) else 0) := by
+      (2 : ℝ) ^ D * (A * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) * 2 / ((N - n : ℕ) : ℝ) else 0) := by
     split_ifs
     · exact div_nonneg hB0 (Nat.cast_nonneg _)
     · exact le_rfl
   have h2n : 0 ≤ (if n ∈ Finset.Ico (1 + N) (⌊2 * x⌋₊ + 1 + N) then
-      4 * (C₁ * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) * 2 / ((n - N : ℕ) : ℝ) else 0) := by
+      (2 : ℝ) ^ D * (A * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) * 2 / ((n - N : ℕ) : ℝ) else 0) := by
     split_ifs
     · exact div_nonneg hB0 (Nat.cast_nonneg _)
     · exact le_rfl
@@ -948,7 +791,7 @@ private theorem truncatedPerron_error_noninteger_pointwise (a : ℕ → ℂ) (ψ
   have hnpos : (0 : ℝ) < n := Nat.cast_pos.mpr (Nat.pos_of_ne_zero hn0)
   by_cases hfar : 2 * (n : ℝ) ≤ x ∨ 2 * x ≤ n
   · have hl : Real.log 2 ≤ |Real.log (x / n)| :=
-      truncatedPerron_error_noninteger_far hx hnpos hfar
+      truncatedPerron_error_noninteger_far hx0 hnpos hfar
     have hle : ‖LSeries.term a (s + (c : ℂ)) n‖ / |Real.log (x / n)| ≤
         ‖LSeries.term a (s + (c : ℂ)) n‖ / Real.log 2 :=
       div_le_div_of_nonneg_left ht hlog2 hl
@@ -956,35 +799,31 @@ private theorem truncatedPerron_error_noninteger_pointwise (a : ℕ → ℂ) (ψ
   · obtain ⟨hl1, hl2⟩ := not_or.mp hfar
     have hn2 : (n : ℝ) < 2 * x := not_le.mp hl2
     have hx2 : x < 2 * n := not_le.mp hl1
-    have hlogb := truncatedPerron_error_noninteger_log hx hnpos hn2
+    have hlogb := truncatedPerron_error_noninteger_log hx0 hnpos hn2
     have hdist : 0 < |x - n| := abs_pos.mpr (sub_ne_zero.mpr (Ne.symm hnx))
-    have h4 : x ^ (s.re + c) / 4 ≤ (n : ℝ) ^ (s.re + c) := by
+    have h4 : x ^ (s.re + c) / (2 : ℝ) ^ D ≤ (n : ℝ) ^ (s.re + c) := by
       have h1 : (x / 2) ^ (s.re + c) ≤ (n : ℝ) ^ (s.re + c) :=
         Real.rpow_le_rpow (by positivity) (by linarith) (by linarith [hσ.1])
-      have h2 : (2 : ℝ) ^ (s.re + c) ≤ 4 := by
-        calc (2 : ℝ) ^ (s.re + c) ≤ (2 : ℝ) ^ (2 : ℝ) :=
-              Real.rpow_le_rpow_of_exponent_le one_le_two hσ.2
-          _ = 4 := by
-              rw [Real.rpow_two]
-              norm_num
-      rw [Real.div_rpow hx.le zero_le_two] at h1
+      have h2 : (2 : ℝ) ^ (s.re + c) ≤ (2 : ℝ) ^ D :=
+        Real.rpow_le_rpow_of_exponent_le one_le_two hσ.2
+      rw [Real.div_rpow hx0.le zero_le_two] at h1
       have h3 : 0 < (2 : ℝ) ^ (s.re + c) := by positivity
       exact (div_le_div_of_nonneg_left hQ.le h3 h2).trans h1
     have hterm_le : ∀ ψ' : ℝ, ψ n ≤ ψ' →
         ‖LSeries.term a (s + (c : ℂ)) n‖ / |Real.log (x / n)| ≤
-          4 * (C₁ * ψ') / x ^ (s.re + c) * (2 * x) / |x - n| := by
+          (2 : ℝ) ^ D * (A * ψ') / x ^ (s.re + c) * (2 * x) / |x - n| := by
       intro ψ' hψ'
-      have han : ‖a n‖ ≤ C₁ * ψ' :=
-        (hcoef n).trans (mul_le_mul_of_nonneg_left hψ' hC₁.le)
-      have hψ'0 : 0 ≤ C₁ * ψ' := (norm_nonneg _).trans han
-      have htK : ‖LSeries.term a (s + (c : ℂ)) n‖ ≤ 4 * (C₁ * ψ') / x ^ (s.re + c) := by
+      have han : ‖a n‖ ≤ A * ψ' :=
+        (hcoef n (Nat.one_le_iff_ne_zero.mpr hn0)).trans (mul_le_mul_of_nonneg_left hψ' hA.le)
+      have hψ'0 : 0 ≤ A * ψ' := (norm_nonneg _).trans han
+      have htK : ‖LSeries.term a (s + (c : ℂ)) n‖ ≤ (2 : ℝ) ^ D * (A * ψ') / x ^ (s.re + c) := by
         rw [LSeries.norm_term_eq, ite_eq_right hn0, hσre]
         calc ‖a n‖ / (n : ℝ) ^ (s.re + c)
-            ≤ C₁ * ψ' / (x ^ (s.re + c) / 4) := div_le_div₀ hψ'0 han (by positivity) h4
-          _ = 4 * (C₁ * ψ') / x ^ (s.re + c) := by
+            ≤ A * ψ' / (x ^ (s.re + c) / (2 : ℝ) ^ D) := div_le_div₀ hψ'0 han (by positivity) h4
+          _ = (2 : ℝ) ^ D * (A * ψ') / x ^ (s.re + c) := by
               field_simp
       calc ‖LSeries.term a (s + (c : ℂ)) n‖ / |Real.log (x / n)|
-          ≤ 4 * (C₁ * ψ') / x ^ (s.re + c) / (|x - n| / (2 * x)) :=
+          ≤ (2 : ℝ) ^ D * (A * ψ') / x ^ (s.re + c) / (|x - n| / (2 * x)) :=
             div_le_div₀ (by positivity) htK (by positivity) hlogb
         _ = _ := by
             field_simp
@@ -995,7 +834,7 @@ private theorem truncatedPerron_error_noninteger_pointwise (a : ℕ → ℂ) (ψ
       rw [ite_eq_left hnN]
       linarith
     · have hfl : n ≤ ⌊2 * x⌋₊ := Nat.le_floor hn2.le
-      have h1 := hterm_le (ψ ⌊2 * x⌋₊) (hmono hfl)
+      have h1 := hterm_le (ψ ⌊2 * x⌋₊) (hmono (Nat.one_le_iff_ne_zero.mpr hn0) hfloor hfl)
       have hNn : (1 : ℝ) ≤ |(n : ℝ) - N| := by
         have h5 : (1 : ℤ) ≤ |(n : ℤ) - N| :=
           Int.one_le_abs (sub_ne_zero.mpr (by exact_mod_cast hnN))
@@ -1006,10 +845,10 @@ private theorem truncatedPerron_error_noninteger_pointwise (a : ℕ → ℂ) (ψ
           rw [h5]
           exact abs_sub _ _
         linarith
-      have h2 : 4 * (C₁ * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) / |x - n| ≤
-          4 * (C₁ * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) * 2 / |(n : ℝ) - N| := by
-        calc 4 * (C₁ * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) / |x - n|
-            ≤ 4 * (C₁ * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) / (|(n : ℝ) - N| / 2) :=
+      have h2 : (2 : ℝ) ^ D * (A * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) / |x - n| ≤
+          (2 : ℝ) ^ D * (A * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) * 2 / |(n : ℝ) - N| := by
+        calc (2 : ℝ) ^ D * (A * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) / |x - n|
+            ≤ (2 : ℝ) ^ D * (A * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) / (|(n : ℝ) - N| / 2) :=
               div_le_div_of_nonneg_left hK0 (by positivity) hxn
           _ = _ := by
               field_simp
@@ -1030,256 +869,166 @@ private theorem truncatedPerron_error_noninteger_pointwise (a : ℕ → ℂ) (ψ
         rw [e]
         linarith
 
-/-- Paper: Lemma B.7.1.1, Equation (B.7.1.4), p. 644.
-The truncated Perron error at a noninteger cutoff has a far contribution,
-a near contribution and a contribution from a nearest integer.
-Deviation: The simplified estimate is uniform for `1 < s.re + c ≤ 2`.
-Its constant may depend on the coefficient sequence and majorant.
-The imaginary part of `s` is independent of the integration height.
-The expression `ψ(2x)` is evaluated at the natural floor of `2x`. -/
-theorem truncatedPerron_error_noninteger (a : ℕ → ℂ) (ψ : ℕ → ℝ)
-    (hψ : ∀ n, 0 < ψ n) (hmono : Monotone ψ) (α : ℝ) (hα : 0 < α)
-    (ha : ∀ s : ℂ, 1 < s.re → LSeriesSummable a s)
-    (hcoeff : a =O[atTop] ψ)
-    (habs : (fun σ : ℝ ↦ ∑' n : ℕ, ‖LSeries.term a (σ : ℂ) n‖) =O[𝓝[>] 1]
-      (fun σ : ℝ ↦ ((σ - 1) ^ α)⁻¹)) :
-    ∃ C : ℝ, 0 < C ∧ ∀ (s : ℂ) (x c T : ℝ) (N : ℕ),
-      0 < x → 0 < c → 1 ≤ T → s.re + c ∈ Ioc 1 2 →
+/-- For cutoffs at least two, both harmonic sums are bounded by a multiple of `log x`. -/
+private theorem truncatedPerron_error_harmonic_weight {x : ℝ} {N : ℕ}
+    (hx : 2 ≤ x) (hN : |x - (N : ℝ)| ≤ 1 / 2) :
+    2 * Real.log N + 2 * Real.log (⌊2 * x⌋₊ + 1 : ℕ) ≤ 10 * Real.log x := by
+  have hx0 : 0 ≤ x := by linarith
+  have hNle : (N : ℝ) ≤ x + 1 / 2 := by linarith [(abs_le.mp hN).1]
+  have hKle : ((⌊2 * x⌋₊ + 1 : ℕ) : ℝ) ≤ 2 * x + 1 := by
+    push_cast
+    exact add_le_add_left (Nat.floor_le (by positivity : 0 ≤ 2 * x)) 1
+  have h2x : 2 * x ≤ x * x := mul_le_mul_of_nonneg_right hx hx0
+  have h3x : 2 * x * x ≤ x * x * x := mul_le_mul_of_nonneg_right h2x hx0
+  have h1 : Real.log N ≤ 2 * Real.log x := by
+    rcases Nat.eq_zero_or_pos N with rfl | hNpos
+    · simpa using (mul_nonneg zero_le_two (Real.log_nonneg (by linarith : 1 ≤ x)))
+    · have h := Real.log_le_log (Nat.cast_pos.mpr hNpos) (show (N : ℝ) ≤ x ^ 2 by
+        rw [sq]
+        linarith)
+      rwa [Real.log_pow, Nat.cast_ofNat] at h
+  have h2 : Real.log (⌊2 * x⌋₊ + 1 : ℕ) ≤ 3 * Real.log x := by
+    have h := Real.log_le_log (Nat.cast_pos.mpr (Nat.succ_pos _))
+      (show ((⌊2 * x⌋₊ + 1 : ℕ) : ℝ) ≤ x ^ 3 by
+        rw [pow_succ, sq]
+        nlinarith [mul_le_mul_of_nonneg_right hx (show 0 ≤ 2 * x by positivity)])
+    rwa [Real.log_pow, Nat.cast_ofNat] at h
+  linarith
+
+/-- The off-endpoint part of the Perron bound, valid also when the nearest integer is
+the cutoff itself. In that case the nearest term is zero. -/
+private theorem truncatedPerron_error_off_endpoint (a : ℕ → ℂ) (ψ : ℕ → ℝ)
+    {D α A B : ℝ} (hA : 0 < A)
+    (hψ : ∀ n ≥ 1, 0 < ψ n) (hmono : MonotoneOn ψ (Ici 1))
+    (hcoeff : ∀ n ≥ 1, ‖a n‖ ≤ A * ψ n) (s : ℂ) {x c T : ℝ} (N : ℕ)
+    (hx : 2 ≤ x) (hT : 0 < T) (hσ : s.re + c ∈ Ioc 1 D)
+    (hN : |x - (N : ℝ)| ≤ 1 / 2) (hsum : LSeriesSummable a (s + (c : ℂ)))
+    (habs : (∑' n : ℕ, ‖LSeries.term a ((s.re + c : ℝ) : ℂ) n‖) ≤
+      B / (s.re + c - 1) ^ α) :
+    x ^ c / (Real.pi * T) *
+      (∑' n : ℕ, if n = 0 ∨ (n : ℝ) = x then 0
+        else ‖LSeries.term a (s + (c : ℂ)) n‖ / |Real.log (x / n)|) ≤
+      B / (Real.pi * Real.log 2) * (x ^ c / (T * (s.re + c - 1) ^ α)) +
+      (40 * (2 : ℝ) ^ D * A / Real.pi) * (ψ ⌊2 * x⌋₊ * x ^ (1 - s.re) * Real.log x / T) +
+      (2 * (2 : ℝ) ^ D * A / Real.pi) * (ψ N * x ^ (1 - s.re) / (T * |x - (N : ℝ)|)) := by
+  have hx0 : 0 < x := by linarith
+  have hψ₂ : 0 < ψ ⌊2 * x⌋₊ := hψ _ (Nat.le_floor (by norm_num; linarith))
+  have hlog2 : 0 < Real.log 2 := Real.log_pos one_lt_two
+  let near := (2 : ℝ) ^ D * (A * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) * 2
+  let closest := (2 : ℝ) ^ D * (A * ψ N) / x ^ (s.re + c) * (2 * x) / |x - (N : ℝ)|
+  have hnear : 0 ≤ near := by dsimp [near]; positivity
+  obtain ⟨S, hS, hSsum⟩ := truncatedPerron_error_noninteger_near N (⌊2 * x⌋₊ + 1) near hnear
+  have hE := hasSum_le (truncatedPerron_error_pointwise a ψ hψ hmono hA hcoeff s N hx hσ hN)
+    (truncatedPerron_error_summable a s hx0 hsum).hasSum
+    ((hsum.norm.hasSum.div_const (Real.log 2)).add ((hasSum_ite_eq N closest).add hSsum))
+  have hterm (n : ℕ) : ‖LSeries.term a (s + (c : ℂ)) n‖ =
+      ‖LSeries.term a ((s.re + c : ℝ) : ℂ) n‖ := by
+    rw [LSeries.norm_term_eq, LSeries.norm_term_eq, Complex.add_re, Complex.ofReal_re,
+      Complex.ofReal_re]
+  rw [← tsum_congr hterm] at habs
+  have hS' := hS.trans (mul_le_mul_of_nonneg_left (truncatedPerron_error_harmonic_weight hx hN) hnear)
+  have hE' := hE.trans (add_le_add (div_le_div_of_nonneg_right habs hlog2.le)
+    (add_le_add_right hS' closest))
+  refine (mul_le_mul_of_nonneg_left hE' (by positivity)).trans_eq ?_
+  rw [show x ^ (1 - s.re) = x * x ^ c / x ^ (s.re + c) by
+    rw [show 1 - s.re = 1 + c - (s.re + c) by ring, Real.rpow_sub hx0, Real.rpow_add hx0,
+      Real.rpow_one]]
+  dsimp [near, closest]
+  simp only [div_eq_mul_inv, mul_inv_rev]
+  ring
+
+/-- Paper: Lemma B.7.1.1, Equation (B.7.1.4), p. 795. At a noninteger cutoff the
+three error terms account for the far terms, the near terms and either nearest integer.
+The constant is uniform for sequences with the same two bounds on the strip. -/
+theorem truncatedPerron_error_noninteger (D α A B : ℝ) (hD : 1 < D) (hα : 0 < α)
+    (hA : 0 < A) (hB : 0 < B) :
+    ∃ C : ℝ, 0 < C ∧ ∀ (a : ℕ → ℂ) (ψ : ℕ → ℝ),
+      (∀ n ≥ 1, 0 < ψ n) → MonotoneOn ψ (Ici 1) →
+      (∀ s : ℂ, 1 < s.re → LSeriesSummable a s) →
+      (∀ n ≥ 1, ‖a n‖ ≤ A * ψ n) →
+      (∀ σ ∈ Ioc 1 D, (∑' n : ℕ, ‖LSeries.term a (σ : ℂ) n‖) ≤ B / (σ - 1) ^ α) →
+      ∀ (s : ℂ) (x c T : ℝ) (N : ℕ), 2 ≤ x → 0 < c → 1 ≤ T → s.re + c ∈ Ioc 1 D →
       x ∉ Set.range (Int.cast : ℤ → ℝ) → |x - (N : ℝ)| ≤ 1 / 2 →
       ‖perronHalfWeightedSum a s x - truncatedPerronIntegral (LSeries a) s x c T‖ ≤
         C * (x ^ c / (T * (s.re + c - 1) ^ α) +
-          ψ ⌊2 * x⌋₊ * x ^ (1 - s.re) * |Real.log x| / T +
+          ψ ⌊2 * x⌋₊ * x ^ (1 - s.re) * Real.log x / T +
           ψ N * x ^ (1 - s.re) / (T * |x - (N : ℝ)|)) := by
-  obtain ⟨C₁, hC₁, hcoef⟩ := truncatedPerron_error_noninteger_coeff a ψ hψ hcoeff
-  obtain ⟨C₂, hC₂, hA⟩ := truncatedPerron_error_noninteger_abs a α hα ha habs
-  have hlog2 : 0 < Real.log 2 := Real.log_pos one_lt_two
-  have hρ : 0 < ψ 3 / ψ 0 := div_pos (hψ 3) (hψ 0)
-  refine ⟨C₂ / (Real.pi * Real.log 2) + 160 * (C₁ / Real.pi) +
-    (8 + 128 * (ψ 3 / ψ 0)) * (C₁ / Real.pi), by positivity, ?_⟩
-  intro s x c T N hx hc hT hσ hxint hN
-  have hT0 : 0 < T := zero_lt_one.trans_le hT
-  have hσre : (s + (c : ℂ)).re = s.re + c := by
-    rw [Complex.add_re, Complex.ofReal_re]
-  have hsum : LSeriesSummable a (s + (c : ℂ)) := ha _ (by rw [hσre]; exact hσ.1)
-  have hQ : 0 < x ^ (s.re + c) := Real.rpow_pos_of_pos hx _
-  have hD : 0 < (s.re + c - 1) ^ α := Real.rpow_pos_of_pos (by linarith [hσ.1]) α
-  have hxN : x ≠ (N : ℝ) := fun h ↦ hxint ⟨(N : ℤ), by rw [Int.cast_natCast, h]⟩
-  have hd : 0 < |x - (N : ℝ)| := abs_pos.mpr (sub_ne_zero.mpr hxN)
-  have h := truncatedPerron_error a s hx hc hT hsum
-  rw [ite_eq_right (fun h' ↦ hxint ⟨(⌊x⌋₊ : ℤ), by rw [Int.cast_natCast]; exact h'⟩)] at h
-  refine h.trans ?_
-  have hB0 : 0 ≤ 4 * (C₁ * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) * 2 := by
-    have hψ₂ : 0 < ψ ⌊2 * x⌋₊ := hψ _
-    positivity
-  obtain ⟨S, hS, hSsum⟩ := truncatedPerron_error_noninteger_near N (⌊2 * x⌋₊ + 1)
-    (4 * (C₁ * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) * 2) hB0
-  have hg := hsum.norm.hasSum.div_const (Real.log 2)
-  have hf := (truncatedPerron_error_summable a s hx hsum).hasSum
-  have hNsum := hasSum_ite_eq N (4 * (C₁ * ψ N) / x ^ (s.re + c) * (2 * x) / |x - (N : ℝ)|)
-  have hE := hasSum_le
-    (truncatedPerron_error_noninteger_pointwise a ψ hψ hmono hC₁ hcoef s N hx hσ hN)
-    hf (hg.add (hNsum.add hSsum))
-  have hterm : ∀ n, ‖LSeries.term a (s + (c : ℂ)) n‖ =
-      ‖LSeries.term a ((s.re + c : ℝ) : ℂ) n‖ := fun n ↦ by
-    rw [LSeries.norm_term_eq, LSeries.norm_term_eq, Complex.ofReal_re, hσre]
-  have hA' := hA (s.re + c) hσ
-  rw [← tsum_congr hterm] at hA'
-  have hE' : (∑' n : ℕ, if n = 0 ∨ (n : ℝ) = x then 0
-      else ‖LSeries.term a (s + (c : ℂ)) n‖ / |Real.log (x / n)|) ≤
-      C₂ / (s.re + c - 1) ^ α / Real.log 2 +
-        (4 * (C₁ * ψ N) / x ^ (s.re + c) * (2 * x) / |x - (N : ℝ)| +
-          4 * (C₁ * ψ ⌊2 * x⌋₊) / x ^ (s.re + c) * (2 * x) * 2 *
-            (2 * Real.log N + 2 * Real.log (⌊2 * x⌋₊ + 1 : ℕ))) := by
-    have h5 := div_le_div_of_nonneg_right hA' hlog2.le
-    linarith only [h5, hE, hS]
-  have e1 : x ^ (1 - s.re) = x * x ^ c / x ^ (s.re + c) := by
-    rw [show 1 - s.re = 1 + c - (s.re + c) by ring, Real.rpow_sub hx, Real.rpow_add hx,
-      Real.rpow_one]
-  rw [e1]
-  exact truncatedPerron_error_noninteger_scalar hC₁ hC₂ (Real.rpow_pos_of_pos hx c) hQ hD
-    (abs_nonneg _) hlog2 hT0 Real.pi_pos (hψ N) (hψ _) hx hd hρ
-    (truncatedPerron_error_noninteger_weight ψ hψ hmono hx N hd hN) hE'
+  refine ⟨B / (Real.pi * Real.log 2) + 42 * (2 : ℝ) ^ D * A / Real.pi,
+    by positivity [Real.log_pos (show (1 : ℝ) < 2 by norm_num)], ?_⟩
+  intro a ψ hψ hmono ha hcoeff habs s x c T N hx hc hT hσ hxint hN
+  have hx0 : 0 < x := by linarith
+  have hsum : LSeriesSummable a (s + (c : ℂ)) := ha _ (by simpa using hσ.1)
+  have h := truncatedPerron_error a s hx0 hc hT hsum
+  rw [ite_eq_right (fun h' ↦ hxint ⟨(⌊x⌋₊ : ℤ), by rwa [Int.cast_natCast]⟩),
+    add_zero] at h
+  refine h.trans ((truncatedPerron_error_off_endpoint a ψ hA hψ hmono hcoeff s N hx
+    (by linarith) hσ hN hsum (habs _ hσ)).trans ?_)
+  have hψ₂ : 0 < ψ ⌊2 * x⌋₊ := hψ _ (Nat.le_floor (by norm_num; linarith))
+  have hψN : 0 < ψ N := hψ _ (by
+    have h' : (1 : ℝ) ≤ N := by linarith [(abs_le.mp hN).2]
+    exact_mod_cast h')
+  have hlogx := Real.log_pos (show 1 < x by linarith)
+  have hlog2 := Real.log_pos (show (1 : ℝ) < 2 by norm_num)
+  have hσ0 : 0 < s.re + c - 1 := sub_pos.mpr hσ.1
+  have hC : 0 ≤ (2 : ℝ) ^ D * (A / Real.pi) := by positivity
+  have hB' : 0 ≤ B / (Real.pi * Real.log 2) := by positivity
+  rw [mul_add, mul_add]
+  gcongr <;> simp only [mul_div_assoc, mul_assoc] <;> linarith only [hC, hB']
 
-/-- The scalar inequality that assembles the bound at an integer cutoff. -/
-private theorem truncatedPerron_error_integer_scalar {C₁ C₂ P Q R D L L₂ T c p ψ₁ ψ₂ M E t : ℝ}
-    (hC₁ : 0 < C₁) (hC₂ : 0 < C₂) (hP : 0 < P) (hQ : 0 < Q) (hR : 0 < R) (hD : 0 < D)
-    (hL : 0 ≤ L) (hL₂ : 0 < L₂) (hT : 0 < T) (hc : 0 < c) (hp : 0 < p) (hψ₁ : 0 < ψ₁)
-    (hψ₂ : 0 < ψ₂) (hM : 0 < M)
-    (hE : E ≤ C₂ / D / L₂ + 4 * (C₁ * ψ₂) / Q * (2 * M) * (4 * L))
-    (ht : t ≤ C₁ * ψ₁ / R) :
-    P / (p * T) * E + c * t / (p * T) ≤
-      (C₂ / (p * L₂) + 32 * C₁ / p) *
-        (P / (T * D) + ψ₂ * (M * P / Q) * L / T + ψ₁ * c * R⁻¹ / T) := by
-  have h1 : P / (p * T) * E ≤
-      P / (p * T) * (C₂ / D / L₂ + 4 * (C₁ * ψ₂) / Q * (2 * M) * (4 * L)) :=
-    mul_le_mul_of_nonneg_left hE (by positivity)
-  have h2 : c * t / (p * T) ≤ c * (C₁ * ψ₁ / R) / (p * T) :=
-    div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left ht hc.le) (by positivity)
-  have e1 : P / (p * T) * (C₂ / D / L₂ + 4 * (C₁ * ψ₂) / Q * (2 * M) * (4 * L)) =
-      C₂ / (p * L₂) * (P / (T * D)) + 32 * C₁ / p * (ψ₂ * (M * P / Q) * L / T) := by
-    field_simp
-    ring
-  have e2 : c * (C₁ * ψ₁ / R) / (p * T) = C₁ / p * (ψ₁ * c * R⁻¹ / T) := by
-    field_simp
-  have hX : 0 ≤ P / (T * D) := by positivity
-  have hY : 0 ≤ ψ₂ * (M * P / Q) * L / T := by positivity
-  have hZ : 0 ≤ ψ₁ * c * R⁻¹ / T := by positivity
-  have hA : 0 ≤ C₂ / (p * L₂) := by positivity
-  have hB : 0 ≤ C₁ / p := by positivity
-  have e3 : 32 * C₁ / p = 32 * (C₁ / p) := by ring
-  rw [e3]
-  rw [e1, e3] at h1
-  rw [e2] at h2
-  nlinarith [mul_nonneg hA hY, mul_nonneg hA hZ, mul_nonneg hB hX, mul_nonneg hB hZ,
-    mul_nonneg hB hY]
-
-/-- Paper: Lemma B.7.1.1, Equation (B.7.1.5), p. 644. The truncated
-Perron error at an integer cutoff includes the half-weight endpoint error.
-Deviation: The simplified estimate is uniform for `1 < s.re + c ≤ 2`.
-Its constant may depend on the coefficient
-sequence and majorant. The imaginary part of `s` is independent of the
-integration height. -/
-theorem truncatedPerron_error_integer (a : ℕ → ℂ) (ψ : ℕ → ℝ)
-    (hψ : ∀ n, 0 < ψ n) (hmono : Monotone ψ) (α : ℝ) (hα : 0 < α)
-    (ha : ∀ s : ℂ, 1 < s.re → LSeriesSummable a s)
-    (hcoeff : a =O[atTop] ψ)
-    (habs : (fun σ : ℝ ↦ ∑' n : ℕ, ‖LSeries.term a (σ : ℂ) n‖) =O[𝓝[>] 1]
-      (fun σ : ℝ ↦ ((σ - 1) ^ α)⁻¹)) :
-    ∃ C : ℝ, 0 < C ∧ ∀ (s : ℂ) (m : ℕ) (c T : ℝ),
-      0 < m → 0 < c → 1 ≤ T → s.re + c ∈ Ioc 1 2 →
+/-- Paper: Lemma B.7.1.1, Equation (B.7.1.5), p. 795. At an integer cutoff the
+last coefficient has half weight and contributes an error of order `c ψ(m) m^(-σ) / T`.
+The constant is uniform for sequences with the same two bounds on the strip. -/
+theorem truncatedPerron_error_integer (D α A B : ℝ) (hD : 1 < D) (hα : 0 < α)
+    (hA : 0 < A) (hB : 0 < B) :
+    ∃ C : ℝ, 0 < C ∧ ∀ (a : ℕ → ℂ) (ψ : ℕ → ℝ),
+      (∀ n ≥ 1, 0 < ψ n) → MonotoneOn ψ (Ici 1) →
+      (∀ s : ℂ, 1 < s.re → LSeriesSummable a s) →
+      (∀ n ≥ 1, ‖a n‖ ≤ A * ψ n) →
+      (∀ σ ∈ Ioc 1 D, (∑' n : ℕ, ‖LSeries.term a (σ : ℂ) n‖) ≤ B / (σ - 1) ^ α) →
+      ∀ (s : ℂ) (m : ℕ) (c T : ℝ), 2 ≤ m → 0 < c → 1 ≤ T → s.re + c ∈ Ioc 1 D →
       ‖perronHalfWeightedSum a s m - truncatedPerronIntegral (LSeries a) s m c T‖ ≤
         C * ((m : ℝ) ^ c / (T * (s.re + c - 1) ^ α) +
           ψ (2 * m) * (m : ℝ) ^ (1 - s.re) * Real.log m / T +
           ψ m * c * (m : ℝ) ^ (-s.re) / T) := by
-  obtain ⟨C₁, hC₁, hcoef⟩ := truncatedPerron_error_noninteger_coeff a ψ hψ hcoeff
-  obtain ⟨C₂, hC₂, hA⟩ := truncatedPerron_error_noninteger_abs a α hα ha habs
   have hlog2 : 0 < Real.log 2 := Real.log_pos one_lt_two
-  refine ⟨C₂ / (Real.pi * Real.log 2) + 32 * C₁ / Real.pi, by positivity, ?_⟩
-  intro s m c T hm hc hT hσ
-  have hm0 : (0 : ℝ) < m := Nat.cast_pos.mpr hm
-  have hT0 : 0 < T := zero_lt_one.trans_le hT
-  have hσre : (s + (c : ℂ)).re = s.re + c := by
-    rw [Complex.add_re, Complex.ofReal_re]
-  have hsum : LSeriesSummable a (s + (c : ℂ)) := ha _ (by rw [hσre]; exact hσ.1)
-  have hψ₂ : 0 < ψ (2 * m) := hψ _
-  have hQ : 0 < (m : ℝ) ^ (s.re + c) := Real.rpow_pos_of_pos hm0 _
-  have hD : 0 < (s.re + c - 1) ^ α := Real.rpow_pos_of_pos (by linarith [hσ.1]) α
+  refine ⟨B / (Real.pi * Real.log 2) + 40 * (2 : ℝ) ^ D * A / Real.pi + A / Real.pi,
+    by positivity, ?_⟩
+  intro a ψ hψ hmono ha hcoeff habs s m c T hm hc hT hσ
+  have hm2 : (2 : ℝ) ≤ m := by exact_mod_cast hm
+  have hm0 : (0 : ℝ) < m := by linarith
+  have hm1 : 1 ≤ m := by omega
+  have hsum : LSeriesSummable a (s + (c : ℂ)) := ha _ (by simpa using hσ.1)
   have h := truncatedPerron_error a s hm0 hc hT hsum
   rw [Nat.floor_natCast, ite_eq_left rfl] at h
-  refine h.trans ?_
-  -- the error series
-  have hK0 : 0 ≤ 4 * (C₁ * ψ (2 * m)) / (m : ℝ) ^ (s.re + c) := by positivity
-  have hB0 : 0 ≤ 4 * (C₁ * ψ (2 * m)) / (m : ℝ) ^ (s.re + c) * (2 * m) := by positivity
-  obtain ⟨S, hS0, hSsum⟩ := truncatedPerron_error_noninteger_near m m
-    (4 * (C₁ * ψ (2 * m)) / (m : ℝ) ^ (s.re + c) * (2 * m)) hB0
-  have hS : S ≤ 4 * (C₁ * ψ (2 * m)) / (m : ℝ) ^ (s.re + c) * (2 * m) * (4 * Real.log m) :=
-    hS0.trans_eq (by ring)
-  have hg := hsum.norm.hasSum.div_const (Real.log 2)
-  have hf := (truncatedPerron_error_summable a s hm0 hsum).hasSum
-  have hE := hasSum_le (fun n ↦ ?_) hf (hg.add hSsum)
-  · have hterm : ∀ n, ‖LSeries.term a (s + (c : ℂ)) n‖ =
-        ‖LSeries.term a ((s.re + c : ℝ) : ℂ) n‖ := fun n ↦ by
-      rw [LSeries.norm_term_eq, LSeries.norm_term_eq, Complex.ofReal_re, hσre]
-    have hA' := hA (s.re + c) hσ
-    rw [← tsum_congr hterm] at hA'
-    have hE' : (∑' n : ℕ, if n = 0 ∨ (n : ℝ) = (m : ℝ) then 0
-        else ‖LSeries.term a (s + (c : ℂ)) n‖ / |Real.log ((m : ℝ) / n)|) ≤
-        C₂ / (s.re + c - 1) ^ α / Real.log 2 +
-          4 * (C₁ * ψ (2 * m)) / (m : ℝ) ^ (s.re + c) * (2 * m) * (4 * Real.log m) := by
-      have := div_le_div_of_nonneg_right hA' hlog2.le
-      linarith
-    have ht : ‖LSeries.term a s m‖ ≤ C₁ * ψ m / (m : ℝ) ^ s.re := by
-      rw [LSeries.norm_term_eq, ite_eq_right hm.ne']
-      exact div_le_div_of_nonneg_right (hcoef m) (Real.rpow_pos_of_pos hm0 _).le
-    have e1 : (m : ℝ) ^ (1 - s.re) = (m : ℝ) * (m : ℝ) ^ c / (m : ℝ) ^ (s.re + c) := by
-      rw [show 1 - s.re = 1 + c - (s.re + c) by ring, Real.rpow_sub hm0, Real.rpow_add hm0,
-        Real.rpow_one]
-    have e2 : (m : ℝ) ^ (-s.re) = ((m : ℝ) ^ s.re)⁻¹ := Real.rpow_neg hm0.le _
-    rw [e1, e2]
-    exact truncatedPerron_error_integer_scalar hC₁ hC₂ (Real.rpow_pos_of_pos hm0 c) hQ
-      (Real.rpow_pos_of_pos hm0 s.re) hD (Real.log_natCast_nonneg m) hlog2 hT0 hc Real.pi_pos
-      (hψ m) hψ₂ hm0 hE' ht
-  · -- the pointwise comparison
-    have ht : 0 ≤ ‖LSeries.term a (s + (c : ℂ)) n‖ := norm_nonneg _
-    have hgn : 0 ≤ ‖LSeries.term a (s + (c : ℂ)) n‖ / Real.log 2 := div_nonneg ht hlog2.le
-    have h1n : 0 ≤ (if n ∈ Finset.Ico 1 m then
-        4 * (C₁ * ψ (2 * m)) / (m : ℝ) ^ (s.re + c) * (2 * m) / ((m - n : ℕ) : ℝ) else 0) := by
-      split_ifs
-      · exact div_nonneg hB0 (Nat.cast_nonneg _)
-      · exact le_rfl
-    have h2n : 0 ≤ (if n ∈ Finset.Ico (1 + m) (m + m) then
-        4 * (C₁ * ψ (2 * m)) / (m : ℝ) ^ (s.re + c) * (2 * m) / ((n - m : ℕ) : ℝ) else 0) := by
-      split_ifs
-      · exact div_nonneg hB0 (Nat.cast_nonneg _)
-      · exact le_rfl
-    by_cases h0 : n = 0 ∨ (n : ℝ) = (m : ℝ)
-    · rw [ite_eq_left h0]
-      linarith
-    rw [ite_eq_right h0]
-    obtain ⟨hn0, hnm⟩ := not_or.mp h0
-    have hnm' : n ≠ m := fun h ↦ hnm (by rw [h])
-    have hnpos : (0 : ℝ) < n := Nat.cast_pos.mpr (Nat.pos_of_ne_zero hn0)
-    by_cases hfar : 2 * n ≤ m ∨ 2 * m ≤ n
-    · have hl : Real.log 2 ≤ |Real.log ((m : ℝ) / n)| :=
-        truncatedPerron_error_noninteger_far hm0 hnpos (by exact_mod_cast hfar)
-      have hle : ‖LSeries.term a (s + (c : ℂ)) n‖ / |Real.log ((m : ℝ) / n)| ≤
-          ‖LSeries.term a (s + (c : ℂ)) n‖ / Real.log 2 :=
-        div_le_div_of_nonneg_left ht hlog2 hl
-      linarith
-    · obtain ⟨hl1, hl2⟩ := not_or.mp hfar
-      have hn2 : (n : ℝ) < 2 * m := by exact_mod_cast not_le.mp hl2
-      have hm2 : (m : ℝ) < 2 * n := by exact_mod_cast not_le.mp hl1
-      have hlogb := truncatedPerron_error_noninteger_log hm0 hnpos hn2
-      have hdist : 0 < |(m : ℝ) - n| := abs_pos.mpr (sub_ne_zero.mpr (Ne.symm hnm))
-      have h4 : (m : ℝ) ^ (s.re + c) / 4 ≤ (n : ℝ) ^ (s.re + c) := by
-        have h1 : ((m : ℝ) / 2) ^ (s.re + c) ≤ (n : ℝ) ^ (s.re + c) :=
-          Real.rpow_le_rpow (by positivity) (by linarith) (by linarith [hσ.1])
-        have h2 : (2 : ℝ) ^ (s.re + c) ≤ 4 := by
-          calc (2 : ℝ) ^ (s.re + c) ≤ (2 : ℝ) ^ (2 : ℝ) :=
-                Real.rpow_le_rpow_of_exponent_le one_le_two hσ.2
-            _ = 4 := by
-                rw [Real.rpow_two]
-                norm_num
-        rw [Real.div_rpow hm0.le zero_le_two] at h1
-        have h3 : 0 < (2 : ℝ) ^ (s.re + c) := by positivity
-        exact (div_le_div_of_nonneg_left hQ.le h3 h2).trans h1
-      have htK : ‖LSeries.term a (s + (c : ℂ)) n‖ ≤
-          4 * (C₁ * ψ (2 * m)) / (m : ℝ) ^ (s.re + c) := by
-        rw [LSeries.norm_term_eq, ite_eq_right hn0, hσre]
-        have han : ‖a n‖ ≤ C₁ * ψ (2 * m) :=
-          (hcoef n).trans (mul_le_mul_of_nonneg_left (hmono (by omega)) hC₁.le)
-        calc ‖a n‖ / (n : ℝ) ^ (s.re + c)
-            ≤ C₁ * ψ (2 * m) / ((m : ℝ) ^ (s.re + c) / 4) :=
-              div_le_div₀ (mul_pos hC₁ hψ₂).le han (by positivity) h4
-          _ = 4 * (C₁ * ψ (2 * m)) / (m : ℝ) ^ (s.re + c) := by
-              field_simp
-      have hmain : ‖LSeries.term a (s + (c : ℂ)) n‖ / |Real.log ((m : ℝ) / n)| ≤
-          4 * (C₁ * ψ (2 * m)) / (m : ℝ) ^ (s.re + c) * (2 * m) / |(m : ℝ) - n| := by
-        calc ‖LSeries.term a (s + (c : ℂ)) n‖ / |Real.log ((m : ℝ) / n)|
-            ≤ 4 * (C₁ * ψ (2 * m)) / (m : ℝ) ^ (s.re + c) / (|(m : ℝ) - n| / (2 * m)) :=
-              div_le_div₀ hK0 htK (by positivity) hlogb
-          _ = _ := by
-              field_simp
-      rcases lt_or_gt_of_ne hnm' with hlt | hgt
-      · rw [ite_eq_left (Finset.mem_Ico.mpr ⟨Nat.one_le_iff_ne_zero.mpr hn0, hlt⟩)]
-        have e : ((m - n : ℕ) : ℝ) = |(m : ℝ) - n| := by
-          rw [Nat.cast_sub hlt.le, abs_of_pos (sub_pos.mpr (Nat.cast_lt.mpr hlt))]
-        rw [e]
-        linarith
-      · have hmem : n ∈ Finset.Ico (1 + m) (m + m) := Finset.mem_Ico.mpr ⟨by omega, by omega⟩
-        rw [ite_eq_left hmem]
-        have e : ((n - m : ℕ) : ℝ) = |(m : ℝ) - n| := by
-          rw [Nat.cast_sub hgt.le, abs_sub_comm, abs_of_pos (sub_pos.mpr (Nat.cast_lt.mpr hgt))]
-        rw [e]
-        linarith
+  have hoff := truncatedPerron_error_off_endpoint a ψ hA hψ hmono hcoeff s (T := T) m hm2
+    (by linarith) hσ (by simp) hsum (habs _ hσ)
+  rw [show (2 : ℝ) * m = ((2 * m : ℕ) : ℝ) by simp only [Nat.cast_mul, Nat.cast_ofNat], Nat.floor_natCast] at hoff
+  simp only [sub_self, abs_zero, mul_zero, div_zero, add_zero] at hoff
+  have hψm : 0 < ψ m := hψ _ hm1
+  have hψ₂ : 0 < ψ (2 * m) := hψ _ (by omega)
+  have ht : ‖LSeries.term a s m‖ ≤ A * ψ m * (m : ℝ) ^ (-s.re) := by
+    rw [LSeries.norm_term_eq, ite_eq_right (by omega : m ≠ 0), Real.rpow_neg hm0.le, ← div_eq_mul_inv]
+    exact div_le_div_of_nonneg_right (hcoeff m hm1) (by positivity)
+  have hend : c * ‖LSeries.term a s m‖ / (Real.pi * T) ≤
+      (A / Real.pi) * (ψ m * c * (m : ℝ) ^ (-s.re) / T) := by
+    refine (div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left ht hc.le) (by positivity)).trans_eq ?_
+    simp only [div_eq_mul_inv, mul_inv_rev]
+    ring
+  refine h.trans ((add_le_add hoff hend).trans ?_)
+  have hlogm := Real.log_pos (show (1 : ℝ) < m by linarith)
+  have h₁ : 0 ≤ B / (Real.pi * Real.log 2) := by positivity
+  have h₂ : 0 ≤ 40 * (2 : ℝ) ^ D * A / Real.pi := by positivity
+  have h₃ : 0 ≤ A / Real.pi := by positivity
+  have hσ0 : 0 < s.re + c - 1 := sub_pos.mpr hσ.1
+  rw [mul_add, mul_add]
+  gcongr <;> linarith only [h₁, h₂, h₃]
 
-/-- Paper: Equation (B.7.1.8), p. 645, and the coefficient choice on p. 646.
-The cutoff polynomial sums the twisted von Mangoldt coefficients, grouped by
-the norm of the ideal, through the last integer norm at most `x`. -/
+/-- Paper: Equation (B.7.1.8), p. 798. The proof on p. 798 groups the coefficients by norm.
+The cutoff polynomial sums the twisted von Mangoldt coefficients through the last norm at most `x`. -/
 def heckeLogDerivPolynomial (χ : U[F]) (x : ℝ) (s : ℂ) : ℂ :=
   ∑ n ∈ Finset.Icc 1 ⌊x⌋₊, LSeries.term (heckeLogDerivCoefficient (ideleClassNormTwist χ 0)) s n
 
-/-- Paper: Equation (B.7.1.8), p. 645. The polynomial grouped by norm equals
+/-- Paper: Equation (B.7.1.8), p. 798. The polynomial grouped by norm equals
 the sum over all nonzero integral ideals whose norms are at most the cutoff. -/
 theorem heckeLogDerivPolynomial_eq_sum_ideals (χ : U[F]) (x : ℝ) (s : ℂ) :
     heckeLogDerivPolynomial χ x s =
@@ -1324,12 +1073,12 @@ theorem heckeLogDerivPolynomial_eq_sum_ideals (χ : U[F]) (x : ℝ) (s : ℂ) :
   exact Finset.mem_Icc.mpr
     ⟨Nat.one_le_iff_ne_zero.mpr (Ideal.absNorm_eq_zero_iff.not.mpr hI.1), Nat.le_floor hI.2⟩
 
-/-- Paper: Theorem B.7.1.2(1), p. 645. The set `J_b` consists of the integer
+/-- Paper: Theorem B.7.1.2, p. 798. The set `J_b` consists of the integer
 cuts and the real cuts at distance at least `b` from the integers. -/
 def perronCutoffSet (b : ℝ) : Set ℝ :=
   Set.range (Int.cast : ℤ → ℝ) ∪ {x : ℝ | b ≤ |x - (round x : ℝ)|}
 
-/-- Paper: Theorem B.7.1.2(1), p. 645. For positive `b`, integer cuts are always
+/-- Paper: Theorem B.7.1.2, p. 798. For positive `b`, integer cuts are always
 allowed and half-integer cuts are allowed precisely when `b ≤ 1/2`. -/
 theorem perronCutoffSet_integer_half_integer {b : ℝ} (hb : 0 < b) (n : ℤ) :
     (n : ℝ) ∈ perronCutoffSet b ∧
@@ -2384,14 +2133,13 @@ private theorem heckeLogDerivPolynomial_perron_error_final {x c T C₁ K S E₀ 
 /-- Perron's estimate for the cutoff polynomial of any Hecke character whose coefficient
 Dirichlet series sums to `G` to the right of one, given the domination of its coefficients
 by the untwisted ones. -/
-private theorem heckeLogDerivPolynomial_perron_error_generic (χ : U[F]) (G : ℂ → ℂ)
-    (hG : ∀ w : ℂ, 1 < w.re →
-      LSeriesHasSum (heckeLogDerivCoefficient (ideleClassNormTwist χ 0)) w (G w))
-    (hcoef : ∀ n : ℕ, ‖heckeLogDerivCoefficient (ideleClassNormTwist χ 0) n‖ ≤
-      ‖heckeLogDerivCoefficient (ideleClassNormTwist (1 : U[F]) 0) n‖)
-    (Z : ℂ → ℂ) (hZ : MeromorphicNFOn Z univ)
-    (hSeries : ∀ s : halfPlane, Z s = dedekindZeta F s) :
-    ∃ C : ℝ, 0 < C ∧ ∀ (s : ℂ) (x c T : ℝ), s ∈ oneLine → 1 < x → 0 < c → 1 ≤ T →
+private theorem heckeLogDerivPolynomial_perron_error_generic (F : Type*) [Field F] [NumberField F] :
+    ∃ C : ℝ, 0 < C ∧ ∀ (χ : U[F]) (G : ℂ → ℂ),
+      (∀ w : ℂ, 1 < w.re →
+        LSeriesHasSum (heckeLogDerivCoefficient (ideleClassNormTwist χ 0)) w (G w)) →
+      (∀ n : ℕ, ‖heckeLogDerivCoefficient (ideleClassNormTwist χ 0) n‖ ≤
+        ‖heckeLogDerivCoefficient (ideleClassNormTwist (1 : U[F]) 0) n‖) →
+      ∀ (s : ℂ) (x c T : ℝ), s ∈ oneLine → 1 < x → 0 < c → 1 ≤ T →
       ‖heckeLogDerivPolynomial χ x s -
         truncatedPerronIntegral G s x c T -
         (if (⌊x⌋₊ : ℝ) = x then
@@ -2402,8 +2150,10 @@ private theorem heckeLogDerivPolynomial_perron_error_generic (χ : U[F]) (G : �
            else Real.log x / (T * |x - (round x : ℝ)|))) := by
   classical
   obtain ⟨C₁, hC₁, hlogb⟩ := heckeLogDerivPolynomial_perron_error_coeff_log (F := F)
-  obtain ⟨K, hK, hser⟩ := heckeLogDerivPolynomial_perron_error_series Z hZ hSeries
-  refine ⟨48 * C₁ + K + C₁, by positivity, fun s x c T hs hx hc hT ↦ ?_⟩
+  obtain ⟨Z, hZ, hS⟩ := finiteHeckeL_exists_continuation (1 : U[F])
+  obtain ⟨K, hK, hser⟩ := heckeLogDerivPolynomial_perron_error_series Z hZ
+    (fun s ↦ (hS s).trans (heckeLogDerivPolynomial_perron_error_zeta s))
+  refine ⟨48 * C₁ + K + C₁, by positivity, fun χ G hG hcoef s x c T hs hx hc hT ↦ ?_⟩
   set a := heckeLogDerivCoefficient (ideleClassNormTwist χ 0) with ha
   have hsre : s.re = 1 := hs
   have hx0 : 0 < x := by linarith
@@ -2463,17 +2213,15 @@ private theorem heckeLogDerivPolynomial_perron_error_generic (χ : U[F]) (G : �
   rw [h] at h1
   exact div_le_div_of_nonneg_right h1 hx0.le
 
-/-- Paper: Equation (B.7.1.11), p. 646. Perron's estimate for the full Hecke
-cutoff includes a correction for the remaining half of the last coefficient
-at an integer cutoff.
-Deviation: Adds the half-endpoint correction. For `c ≥ 1` the absence of
-a norm-one coefficient gives exponential decay to the right. The initial contour lies
-strictly to the right of the pole, so the estimate also holds at the pole ordinate. -/
-theorem heckeLogDerivPolynomial_perron_error (χ : U[F]) (t₀ : ℝ)
-    (hχ : ideleClassNormTwist χ 0 = ideleClassNormTwist (1 : U[F]) (-Complex.I * t₀))
-    (Z : ℂ → ℂ) (hZ : MeromorphicNFOn Z univ)
-    (hSeries : ∀ s : halfPlane, Z s = dedekindZeta F s) :
-    ∃ C : ℝ, 0 < C ∧ ∀ (s : ℂ) (x c T : ℝ), s ∈ oneLine → 1 < x → 0 < c → 1 ≤ T →
+/-- Paper: Equation (B.7.1.11), p. 798. The full Hecke cutoff off the pole equals
+the truncated integral plus half the last coefficient at an integer cutoff, up to
+an error with a constant depending only on the number field. -/
+theorem heckeLogDerivPolynomial_perron_error (F : Type*) [Field F] [NumberField F] :
+    ∃ C : ℝ, 0 < C ∧ ∀ (χ : U[F]) (t₀ : ℝ),
+      ideleClassNormTwist χ 0 = ideleClassNormTwist (1 : U[F]) (-Complex.I * t₀) →
+      ∀ (Z : ℂ → ℂ), MeromorphicNFOn Z univ → (∀ s : halfPlane, Z s = dedekindZeta F s) →
+      ∀ (s : ℂ) (x c T : ℝ), s ∈ oneLine → s ≠ 1 + Complex.I * t₀ →
+      2 ≤ x → c ∈ Ioc 0 1 → 1 ≤ T →
       ‖heckeLogDerivPolynomial χ x s -
         truncatedPerronIntegral (fun w ↦ -logDeriv Z (w - Complex.I * t₀)) s x c T -
         (if (⌊x⌋₊ : ℝ) = x then
@@ -2481,10 +2229,12 @@ theorem heckeLogDerivPolynomial_perron_error (χ : U[F]) (t₀ : ℝ)
          else 0)‖ ≤
         C * (x ^ c / (T * c) + (Real.log x) ^ 2 / T +
           (if (⌊x⌋₊ : ℝ) = x then c * Real.log x / (T * x)
-           else Real.log x / (T * |x - (round x : ℝ)|))) :=
-  heckeLogDerivPolynomial_perron_error_generic χ _
-    (fun w hw ↦ heckeLogDerivPolynomial_perron_error_hasSum χ t₀ hχ Z hZ hSeries w hw)
-    (heckeLogDerivPolynomial_perron_error_coeff_le χ t₀ hχ) Z hZ hSeries
+           else Real.log x / (T * |x - (round x : ℝ)|))) := by
+  obtain ⟨C, hC, h⟩ := heckeLogDerivPolynomial_perron_error_generic F
+  refine ⟨C, hC, fun χ t₀ hχ Z hZ hSeries s x c T hs _ hx hc hT ↦ ?_⟩
+  exact h χ _ (heckeLogDerivPolynomial_perron_error_hasSum χ t₀ hχ Z hZ hSeries)
+    (heckeLogDerivPolynomial_perron_error_coeff_le χ t₀ hχ) s x c T hs
+    (one_lt_two.trans_le hx) hc.1 hT
 
 /-- On the half-plane of absolute convergence the finite L-function of the trivial
 character is the Dedekind zeta function. -/
@@ -2582,18 +2332,20 @@ private theorem dedekindZeta_perron_left_bound_logDeriv {F : Type*} [Field F]
       ‖logDeriv Z z‖ ≤ C * (Real.log |z.im|) ^ 2 := by
   have hS1 : ∀ s : halfPlane, Z s = finiteHeckeL (1 : U[F]) s := fun s ↦
     (hSeries s).trans (dedekindZeta_perron_left_bound_zeta s).symm
-  obtain ⟨C, hC, hmain⟩ := finiteHeckeL_logDeriv_isBigO_of_zeroFree (1 : U[F]) Z Z hZ hS1
-    hZ hSeries α hα.1 hα.2 hdisc
   obtain ⟨hmaps, hdiff, hanti, hderiv, hO⟩ :=
     dedekindZeta_perron_left_bound_width A B hA hB hwidth
-  obtain ⟨-, hbig⟩ := hmain (fun t : ℝ ↦ A / Real.log (B * (t + 3))) hmaps hdiff hanti hderiv
-    hO hzero
+  obtain ⟨-, hmain⟩ := finiteHeckeL_logDeriv_isBigO_of_zeroFree (1 : U[F]) Z hZ hS1 α hα.1 hα.2
+    (fun t : ℝ ↦ A / Real.log (B * (t + 3))) hmaps hdiff hanti hderiv hO hzero
+  have hshift : (fun x : ℝ ↦ 2 + x) ~[atTop] id :=
+    Asymptotics.IsEquivalent.refl.const_add_of_norm_tendsto_atTop tendsto_norm_atTop_atTop
+  obtain ⟨C, hC, hbig⟩ := (hmain.trans (((hshift.log tendsto_id).pow 2).isBigO.comp_tendsto
+    ((tendsto_comap (f := abs ∘ Complex.im)).mono_left inf_le_left))).exists_pos
   rw [Asymptotics.isBigOWith_iff, eventually_inf_principal, eventually_comap,
     eventually_atTop] at hbig
   obtain ⟨T₁, hT₁⟩ := hbig
   refine ⟨C, T₁, hC, fun z hz hre ↦ ?_⟩
   have h := hT₁ |z.im| hz z rfl hre
-  rwa [Real.norm_of_nonneg (sq_nonneg _)] at h
+  simpa only [Function.comp_apply, Pi.pow_apply, id_eq, Real.norm_of_nonneg (sq_nonneg _)] using h
 
 /-- Near a point where it is in normal form, the logarithmic derivative of a meromorphic
 function is at most a constant times the inverse distance to that point. -/
@@ -2802,10 +2554,6 @@ private theorem dedekindZeta_perron_left_bound_scalar {M C₁ K₁ δ T h : ℝ}
         mul_le_mul_of_nonneg_right hbL hK2L
     _ = 2 * (Real.log (2 * K₁ + 1) + 2) * (M * K₁ + C₁) * (Real.log h) ^ 3 := by ring
 
--- TODO(paper-gap): The proof of (B.7.1.12) bounds the raw logarithmic derivative
--- on a region containing its pole. Subtract the principal part before using
--- compactness, and use the maximum absolute shifted height on the rectangle.
-
 /-- The estimate (B.7.1.12) for any function in normal form whose logarithmic
 derivative obeys the squared-logarithm bound in the narrowed zero-free region. -/
 private theorem dedekindZeta_perron_left_bound_generic (Z : ℂ → ℂ)
@@ -2959,13 +2707,9 @@ private theorem dedekindZeta_perron_left_bound_generic (Z : ℂ → ℂ)
     _ = 2 * (Real.log (2 * K₁ + 1) + 2) * (M * K₁ + C₁) * x ^ (-δ) *
         (Real.log height) ^ 3 := by ring
 
-/-- Paper: Equation (B.7.1.12), p. 647. The integral along the left edge is
-bounded by the cutoff to the power `-δ` times a cubed logarithm.
-Deviation: The width `δ` uses the maximum absolute shifted height. The
-estimate allows the unregularized logarithmic derivative to contribute a
-term of order `1 / δ` near its pole. The punctured disc is the hypothesis
-on `α` in Theorem B.6.1.3. Both constants may depend on the chosen width. -/
-theorem dedekindZeta_perron_left_bound (Z : ℂ → ℂ) (hZ : MeromorphicNFOn Z univ)
+/-- The residue calculation `heckeLogDerivPolynomial_normTwist_core` in Sec7a uses this
+large-height bound with a punctured disc and a logarithm at `T + |s.im - t₀| + 3`. -/
+theorem dedekindZeta_perron_left_bound_prev (Z : ℂ → ℂ) (hZ : MeromorphicNFOn Z univ)
     (hSeries : ∀ s : halfPlane, Z s = dedekindZeta F s)
     {A B α : ℝ} (hA : 0 < A) (hB : 1 / 3 < B) (hα : α ∈ Ioo 0 1)
     (hwidth : A ≤ Real.log (B * 3) / 2)
@@ -2982,6 +2726,364 @@ theorem dedekindZeta_perron_left_bound (Z : ℂ → ℂ) (hZ : MeromorphicNFOn Z
   obtain ⟨C₁, T₁, hC₁, hbound⟩ := dedekindZeta_perron_left_bound_logDeriv Z hZ hSeries
     hA hB hα hwidth hdisc hzero
   exact dedekindZeta_perron_left_bound_generic Z hZ hA hB hα hC₁ hbound
+
+/-- The Dedekind zeta continuation has a simple pole at one and no other pole to the right of
+the imaginary axis. -/
+private theorem heckeLogDerivPolynomial_normTwist_zeta (Z : ℂ → ℂ) (hZ : MeromorphicNFOn Z univ)
+    (hSeries : ∀ s : halfPlane, Z s = dedekindZeta F s) :
+    meromorphicOrderAt Z 1 = -1 ∧ ∀ v : ℂ, 0 < v.re → v ≠ 1 → AnalyticAt ℂ Z v := by
+  have hS₀ : ∀ s : halfPlane, Z s = finiteHeckeL (1 : U[F]) s :=
+    fun s ↦ (hSeries s).trans (heckeLogDerivPolynomial_perron_error_zeta s).symm
+  have hΓ (s : ℂ) (hs : 0 < s.re) : AnalyticAt ℂ (heckeGammaFactor (1 : U[F])) s :=
+    DifferentiableOn.analyticAt (s := Complex.re ⁻¹' Ioi 0)
+      (fun w hw ↦ (differentiableAt_heckeGammaFactor_of_re_pos (1 : U[F]) hw).differentiableWithinAt)
+      ((isOpen_Ioi.preimage Complex.continuous_re).mem_nhds hs)
+  let M : ℂ → ℂ := fun w ↦ heckeGammaFactor (1 : U[F]) w * Z w
+  have hM : MeromorphicOn M univ := fun x _ ↦
+    (meromorphic_heckeGammaFactor (1 : U[F]) x).mul (hZ (mem_univ x)).meromorphicAt
+  have hΛs : ∀ s : halfPlane, toMeromorphicNFOn M univ s = completedHeckeL (1 : U[F]) s := by
+    intro s
+    have hs : 0 < (s : ℂ).re := zero_lt_one.trans s.property
+    have hMan : AnalyticAt ℂ M s :=
+      (hΓ s hs).mul (finiteHeckeL_logDeriv_hasSum_ideals (1 : U[F]) Z hZ hS₀ s).1
+    rw [toMeromorphicNFOn_eq_toMeromorphicNFAt hM (mem_univ _),
+      toMeromorphicNFAt_eq_self.mpr hMan.meromorphicNFAt]
+    simp [M, hS₀ s, completedHeckeL, finiteHeckeL]
+  have hord (s : ℂ) (hs : 0 < s.re) :
+      meromorphicOrderAt (toMeromorphicNFOn M univ) s = meromorphicOrderAt Z s := by
+    rw [meromorphicOrderAt_toMeromorphicNFOn hM (mem_univ _)]
+    exact meromorphicOrderAt_mul_of_ne_zero (hΓ s hs)
+      (heckeGammaFactor_ne_zero_of_re_pos (1 : U[F]) hs)
+  obtain ⟨t, ⟨-, -, h1, han⟩, -⟩ := completedHeckeL_continuation_simplePoles (1 : U[F])
+    (toMeromorphicNFOn M univ) (meromorphicNFOn_toMeromorphicNFOn _ _) hΛs (by ext x; rfl)
+  have hanZ (v : ℂ) (hv : 0 < v.re) (hv1 : v ≠ 1 + Complex.I * t) : AnalyticAt ℂ Z v := by
+    have hvI : v ≠ Complex.I * t := fun h ↦ by
+      rw [h] at hv
+      simp at hv
+    have h0 : 0 ≤ meromorphicOrderAt Z v := by
+      rw [← hord v hv]
+      exact (han v (by simp [hvI, hv1])).meromorphicOrderAt_nonneg
+    exact (hZ (mem_univ v)).meromorphicOrderAt_nonneg_iff_analyticAt.mp h0
+  -- The pole is at one, by the residue of Dedekind zeta.
+  have ht : (t : ℂ) = 0 := by
+    by_contra ht0
+    have hne1 : (1 : ℂ) ≠ 1 + Complex.I * t := by
+      intro h
+      apply ht0
+      have := congrArg Complex.im h
+      simpa using this.symm
+    have hA := hanZ 1 (by simp) hne1
+    have hreal : Tendsto (fun r : ℝ ↦ (r : ℂ)) (𝓝[>] (1 : ℝ)) (𝓝 (1 : ℂ)) := by
+      simpa using (Complex.continuous_ofReal.continuousAt (x := (1 : ℝ))).tendsto.mono_left
+        nhdsWithin_le_nhds
+    have hlimZ : Tendsto (fun σ : ℝ ↦ ((σ : ℂ) - 1) * Z σ) (𝓝[>] 1)
+        (𝓝 (dedekindZeta_residue F : ℂ)) := by
+      refine (tendsto_sub_one_mul_dedekindZeta_nhdsGT F).congr' ?_
+      filter_upwards [self_mem_nhdsWithin] with σ hσ
+      rw [show Z σ = dedekindZeta F σ from
+        hSeries ⟨(σ : ℂ), show 1 < (σ : ℂ).re by simpa using hσ⟩]
+    have hlim0 : Tendsto (fun σ : ℝ ↦ ((σ : ℂ) - 1) * Z σ) (𝓝[>] 1) (𝓝 ((1 - 1) * Z 1)) :=
+      ((continuous_id.sub continuous_const).continuousAt.mul hA.continuousAt).tendsto.comp hreal
+    have := tendsto_nhds_unique hlimZ hlim0
+    rw [sub_self, zero_mul, Complex.ofReal_eq_zero] at this
+    exact dedekindZeta_residue_ne_zero F this
+  have hp : 1 + Complex.I * (t : ℂ) = 1 := by rw [ht, mul_zero, add_zero]
+  refine ⟨?_, fun v hv hv1 ↦ hanZ v hv (by rwa [hp])⟩
+  rw [← hord 1 (by simp), ← hp]
+  exact h1
+
+/-- Removing the pole of Dedekind zeta: `W(v) = (v - 1) Z(v)` in normal form. -/
+private theorem heckeLogDerivPolynomial_normTwist_W (Z : ℂ → ℂ) (hZ : MeromorphicNFOn Z univ)
+    (hord : meromorphicOrderAt Z 1 = -1)
+    (han : ∀ v : ℂ, 0 < v.re → v ≠ 1 → AnalyticAt ℂ Z v) :
+    (∀ v : ℂ, 0 < v.re → AnalyticAt ℂ (toMeromorphicNFOn (fun v ↦ (v - 1) * Z v) univ) v) ∧
+      toMeromorphicNFOn (fun v ↦ (v - 1) * Z v) univ 1 ≠ 0 ∧
+      ∀ v : ℂ, 0 < v.re → v ≠ 1 → Z v ≠ 0 →
+        toMeromorphicNFOn (fun v ↦ (v - 1) * Z v) univ v ≠ 0 ∧
+        logDeriv Z v = logDeriv (toMeromorphicNFOn (fun v ↦ (v - 1) * Z v) univ) v -
+          (v - 1)⁻¹ := by
+  set f : ℂ → ℂ := fun v ↦ (v - 1) * Z v with hf
+  set W := toMeromorphicNFOn f univ with hW
+  have hm : MeromorphicOn f univ := fun x _ ↦
+    ((analyticAt_id.sub analyticAt_const).meromorphicAt).mul (hZ (mem_univ x)).meromorphicAt
+  have hWNF : MeromorphicNFOn W univ := meromorphicNFOn_toMeromorphicNFOn _ _
+  have hOpen : IsOpen {v : ℂ | 0 < v.re ∧ v ≠ 1} := by
+    have h1 : IsOpen {v : ℂ | 0 < v.re} := isOpen_lt continuous_const Complex.continuous_re
+    exact h1.inter isOpen_ne
+  have heq (v : ℂ) (hv : 0 < v.re) (hv1 : v ≠ 1) : W v = f v := by
+    have hfa : AnalyticAt ℂ f v := (analyticAt_id.sub analyticAt_const).mul (han v hv hv1)
+    rw [hW, toMeromorphicNFOn_eq_toMeromorphicNFAt hm (mem_univ _),
+      toMeromorphicNFAt_eq_self.mpr hfa.meromorphicNFAt]
+  have hevent (v : ℂ) (hv : 0 < v.re) (hv1 : v ≠ 1) : W =ᶠ[𝓝 v] f := by
+    filter_upwards [hOpen.mem_nhds ⟨hv, hv1⟩] with u hu
+    exact heq u hu.1 hu.2
+  have hord1 : meromorphicOrderAt W 1 = 0 := by
+    rw [hW, meromorphicOrderAt_toMeromorphicNFOn hm (mem_univ _)]
+    have := meromorphicOrderAt_mul (f := fun v : ℂ ↦ v - 1) (g := Z) (x := 1)
+      (analyticAt_id.sub analyticAt_const).meromorphicAt (hZ (mem_univ 1)).meromorphicAt
+    change meromorphicOrderAt ((fun v : ℂ ↦ v - 1) * Z) 1 = 0
+    rw [this, meromorphicOrderAt_id_sub_const, hord]
+    rfl
+  have hW1 : AnalyticAt ℂ W 1 :=
+    (hWNF (mem_univ 1)).meromorphicOrderAt_nonneg_iff_analyticAt.mp hord1.ge
+  refine ⟨fun v hv ↦ ?_, (hWNF (mem_univ 1)).meromorphicOrderAt_eq_zero_iff.mp hord1,
+    fun v hv hv1 hZv ↦ ?_⟩
+  · rcases eq_or_ne v 1 with rfl | hv1
+    · exact hW1
+    · exact ((analyticAt_id.sub analyticAt_const).mul (han v hv hv1)).congr
+        (hevent v hv hv1).symm
+  · have hsub : v - 1 ≠ 0 := sub_ne_zero.mpr hv1
+    refine ⟨by rw [heq v hv hv1]; exact mul_ne_zero hsub hZv, ?_⟩
+    have hZW : Z =ᶠ[𝓝 v] fun u ↦ W u * (u - 1)⁻¹ := by
+      filter_upwards [hevent v hv hv1, hOpen.mem_nhds ⟨hv, hv1⟩] with u hu hu'
+      rw [hu, hf]
+      field_simp [sub_ne_zero.mpr hu'.2]
+    have hWa : AnalyticAt ℂ W v :=
+      ((analyticAt_id.sub analyticAt_const).mul (han v hv hv1)).congr (hevent v hv hv1).symm
+    have hWv : W v ≠ 0 := by rw [heq v hv hv1]; exact mul_ne_zero hsub hZv
+    rw [(logDeriv_congr_nhds hZW).eq_of_nhds]
+    have hmul := logDeriv_mul (f := W) (g := fun u : ℂ ↦ (u - 1)⁻¹) v hWv (inv_ne_zero hsub)
+      hWa.differentiableAt ((differentiableAt_id.sub_const 1).inv hsub)
+    change logDeriv (W * fun u : ℂ ↦ (u - 1)⁻¹) v = _
+    rw [hmul, sub_eq_add_neg]
+    congr 1
+    have hd : HasDerivAt (fun u : ℂ ↦ (u - 1)⁻¹) (-1 / (v - 1) ^ 2) v := by
+      have h := (hasDerivAt_inv hsub).comp v ((hasDerivAt_id v).sub_const 1)
+      convert h using 1
+      · rfl
+      · ring
+    rw [logDeriv_apply (f := fun u : ℂ ↦ (u - 1)⁻¹), hd.deriv]
+    field_simp
+
+/-- At bounded heights the pole is removed before using compactness. At large heights
+the squared-logarithm estimate applies directly. -/
+private theorem dedekindZeta_perron_logDeriv_bound (F : Type*) [Field F] [NumberField F]
+    {A B α : ℝ} (hA : 0 < A) (hB : 2 ≤ B) (hwidth : A ≤ Real.log (B * 3) / 2)
+    (hα : α ∈ Ioo 0 1) :
+    ∃ C : ℝ, 0 < C ∧ ∀ (Z : ℂ → ℂ), MeromorphicNFOn Z univ →
+      (∀ s : halfPlane, Z s = dedekindZeta F s) →
+      (∀ z : ℂ, 1 - A / Real.log (B * (|z.im| + 3)) < z.re → meromorphicOrderAt Z z ≤ 0) →
+      ∀ z : ℂ, 1 - α * (A / Real.log (B * (|z.im| + 3))) ≤ z.re →
+        z.re ≤ 2 → z ≠ 1 →
+        ‖logDeriv Z z‖ ≤ C * (Real.log (2 + |z.im|)) ^ 2 + ‖z - 1‖⁻¹ := by
+  have hB' : 1 / 3 < B := by linarith
+  have hB0 : 0 < B := by linarith
+  let edge (z : ℂ) : ℝ := 1 - α * (A / Real.log (B * (|z.im| + 3)))
+  obtain ⟨hmaps, hdiff, hanti, hderiv, hO⟩ := dedekindZeta_perron_left_bound_width A B hA hB' hwidth
+  have hη (z : ℂ) : A / Real.log (B * (|z.im| + 3)) ∈ Ioc 0 (1 / 2) :=
+    hmaps (abs_nonneg _)
+  have hlog (z : ℂ) : 0 < Real.log (B * (|z.im| + 3)) :=
+    Real.log_pos (by nlinarith [abs_nonneg z.im])
+  have hleft (z : ℂ) : 1 / 2 ≤ edge z := by
+    have h := mul_lt_of_lt_one_left (hη z).1 hα.2
+    change 1 / 2 ≤ 1 - α * (A / Real.log (B * (|z.im| + 3)))
+    linarith [(hη z).2]
+  have hstrict (z : ℂ) : 1 - A / Real.log (B * (|z.im| + 3)) < edge z :=
+    sub_lt_sub_left (mul_lt_of_lt_one_left (hη z).1 hα.2) 1
+  by_cases hex : ∃ Z : ℂ → ℂ, MeromorphicNFOn Z univ ∧
+      (∀ s : halfPlane, Z s = dedekindZeta F s) ∧
+      (∀ z : ℂ, 1 - A / Real.log (B * (|z.im| + 3)) < z.re → meromorphicOrderAt Z z ≤ 0)
+  · obtain ⟨Z, hZ, hSeries, hzero⟩ := hex
+    obtain ⟨hord, han⟩ := heckeLogDerivPolynomial_normTwist_zeta Z hZ hSeries
+    obtain ⟨hWan, hWone, hWlog⟩ := heckeLogDerivPolynomial_normTwist_W Z hZ hord han
+    let W := toMeromorphicNFOn (fun v ↦ (v - 1) * Z v) univ
+    have hresult (z : ℂ) (hz : edge z ≤ z.re) (hne : z ≠ 1) :
+        W z ≠ 0 ∧ logDeriv Z z = logDeriv W z - (z - 1)⁻¹ := by
+      have hr : 0 < z.re := by linarith [hleft z]
+      have ho := hzero z ((hstrict z).trans_le hz)
+      have hnz : Z z ≠ 0 := (hZ (mem_univ z)).meromorphicOrderAt_eq_zero_iff.mp
+        (le_antisymm ho ((han z hr hne).meromorphicOrderAt_nonneg))
+      exact hWlog z hr hne hnz
+    have hS₁ : ∀ s : halfPlane, Z s = finiteHeckeL (1 : U[F]) s := fun s ↦
+      (hSeries s).trans (dedekindZeta_perron_left_bound_zeta s).symm
+    obtain ⟨-, hbig⟩ := finiteHeckeL_logDeriv_isBigO_of_zeroFree (1 : U[F]) Z hZ hS₁ α
+      hα.1 hα.2 (fun t : ℝ ↦ A / Real.log (B * (t + 3))) hmaps hdiff hanti hderiv hO hzero
+    obtain ⟨C₁, hC₁, hlarge⟩ := hbig.exists_pos
+    rw [Asymptotics.isBigOWith_iff, eventually_inf_principal, eventually_comap,
+      eventually_atTop] at hlarge
+    obtain ⟨T₁, hT₁⟩ := hlarge
+    let K := (Icc (1 / 2 : ℝ) 2 ×ℂ Icc (-T₁) T₁) ∩ {z : ℂ | edge z ≤ z.re}
+    have hecont : Continuous edge := by
+      refine continuous_iff_continuousAt.mpr fun z ↦ ?_
+      have harg : ContinuousAt (fun z : ℂ ↦ B * (|z.im| + 3)) z := by fun_prop
+      have hlg := harg.log (mul_ne_zero hB0.ne' (by positivity))
+      exact continuousAt_const.sub (continuousAt_const.mul (continuousAt_const.div hlg (hlog z).ne'))
+    have hK : IsCompact K :=
+      (isCompact_Icc.reProdIm isCompact_Icc).inter_right (isClosed_le hecont Complex.continuous_re)
+    have hcont : ContinuousOn (logDeriv W) K := by
+      intro z hz
+      have hzleft : edge z ≤ z.re := hz.2
+      have hr : 0 < z.re := by linarith [hleft z]
+      have hn : W z ≠ 0 := by
+        rcases eq_or_ne z 1 with rfl | hne
+        · exact hWone
+        · exact (hresult z hz.2 hne).1
+      have ha := hWan z hr
+      exact (ha.deriv.div ha hn).continuousAt.continuousWithinAt
+    obtain ⟨C₀, hC₀⟩ := hK.exists_bound_of_continuousOn hcont
+    have hlog2 : 0 < Real.log 2 := Real.log_pos one_lt_two
+    refine ⟨C₁ + max C₀ 0 / Real.log 2 ^ 2, by positivity, ?_⟩
+    intro Z' hZ' hSeries' _ z hz hz₂ hne
+    have hZeq : Z' = Z := by
+      have hnear : ∀ᶠ v : ℂ in 𝓝 (2 : ℂ), 1 < v.re :=
+        (isOpen_lt continuous_const Complex.continuous_re).mem_nhds (by norm_num)
+      have ho : meromorphicOrderAt (Z' - Z) 2 = ⊤ :=
+        meromorphicOrderAt_eq_top_iff.mpr ((hnear.filter_mono nhdsWithin_le_nhds).mono
+          fun v hv ↦ sub_eq_zero.mpr ((hSeries' ⟨v, hv⟩).trans (hSeries ⟨v, hv⟩).symm))
+      funext v
+      have hv := (hZ'.meromorphicOn.sub hZ.meromorphicOn).meromorphicOrderAt_eq_top_of_isPreconnected
+        isPreconnected_univ (mem_univ (2 : ℂ)) (mem_univ v) ho
+      exact (((hZ' (mem_univ v)).eventuallyEq_nhdsNE_iff_eventuallyEq_nhds
+        (hZ (mem_univ v))).mp (eventuallyEq_iff_sub.mpr
+          (meromorphicOrderAt_eq_top_iff.mp hv))).eq_of_nhds
+    subst Z'
+    have hC₀' : 0 ≤ max C₀ 0 / Real.log 2 ^ 2 := by positivity
+    have hsq : Real.log 2 ^ 2 ≤ (Real.log (2 + |z.im|)) ^ 2 :=
+      pow_le_pow_left₀ hlog2.le (Real.log_le_log two_pos (by linarith [abs_nonneg z.im])) 2
+    by_cases ht : T₁ ≤ |z.im|
+    · have h := hT₁ |z.im| ht z rfl hz
+      rw [Real.norm_of_nonneg (sq_nonneg _)] at h
+      exact h.trans ((mul_le_mul_of_nonneg_right (le_add_of_nonneg_right hC₀') (sq_nonneg _)).trans
+        (le_add_of_nonneg_right (inv_nonneg.mpr (norm_nonneg _))))
+    · have hzK : z ∈ K :=
+        ⟨⟨⟨(hleft z).trans hz, hz₂⟩, abs_le.mp (le_of_not_ge ht)⟩, hz⟩
+      have hc := (hC₀ z hzK).trans (le_max_left C₀ 0)
+      have hc' : max C₀ 0 ≤ (C₁ + max C₀ 0 / Real.log 2 ^ 2) *
+          (Real.log (2 + |z.im|)) ^ 2 := by
+        calc max C₀ 0 = max C₀ 0 / Real.log 2 ^ 2 * Real.log 2 ^ 2 := by
+              rw [div_mul_cancel₀ _ (pow_ne_zero _ hlog2.ne')]
+          _ ≤ _ := by gcongr; linarith
+      rw [(hresult z hz hne).2]
+      exact (norm_sub_le _ _).trans (by rw [norm_inv]; gcongr; exact hc.trans hc')
+  · exact ⟨1, one_pos, fun Z hZ hSeries hzero ↦ (hex ⟨Z, hZ, hSeries, hzero⟩).elim⟩
+
+/-- The contour width is positive and fits in the narrower zero-free region at every
+ordinate whose absolute value is at most the chosen height. -/
+private theorem dedekindZeta_perron_width {A B α H : ℝ} (hA : 0 < A) (hB : 2 ≤ B)
+    (hα : 0 < α) (hH : 0 ≤ H) :
+    let δ := α * A / Real.log (B * (H + 3))
+    0 < δ ∧ ∀ y : ℝ, |y| ≤ H → δ ≤ α * (A / Real.log (B * (|y| + 3))) := by
+  have hB0 : 0 < B := by linarith
+  have hlog : ∀ t : ℝ, 0 ≤ t → 0 < Real.log (B * (t + 3)) :=
+    fun t ht ↦ Real.log_pos (by nlinarith)
+  refine ⟨div_pos (mul_pos hα hA) (hlog H hH), fun y hy ↦ ?_⟩
+  rw [← mul_div_assoc]
+  exact div_le_div_of_nonneg_left (mul_pos hα hA).le (hlog _ (abs_nonneg y))
+    (Real.log_le_log (by positivity) (by nlinarith))
+
+/-- At heights at least four the squared logarithm can absorb constants. -/
+private theorem dedekindZeta_perron_one_le_log {H : ℝ} (hH : 4 ≤ H) : 1 ≤ Real.log H := by
+  have hlog2 := Real.one_sub_inv_le_log_of_pos (show (0 : ℝ) < 2 by norm_num)
+  have h := Real.log_le_log (show (0 : ℝ) < 4 by norm_num) hH
+  rw [show (4 : ℝ) = 2 ^ (2 : ℕ) by norm_num, Real.log_pow] at h
+  norm_num at hlog2 h
+  linarith
+
+/-- Paper: Equation (B.7.1.12), p. 800. For each narrowing factor in `(0, 1)` the left-edge
+integral is bounded by a constant times `x ^ (-δ) * log(T + |t| + |t₀|) ^ 3` whenever
+`T ≥ 2 + |t₀| + |t|`. -/
+theorem dedekindZeta_perron_left_bound (F : Type*) [Field F] [NumberField F]
+    {A B α : ℝ} (hA : 0 < A) (hB : 2 ≤ B) (hwidth : A ≤ Real.log (B * 3) / 2)
+    (hα : α ∈ Ioo 0 1) :
+    ∃ M : ℝ, 0 < M ∧ ∀ (Z : ℂ → ℂ), MeromorphicNFOn Z univ →
+      (∀ s : halfPlane, Z s = dedekindZeta F s) →
+      (∀ z : ℂ, 1 - A / Real.log (B * (|z.im| + 3)) < z.re → meromorphicOrderAt Z z ≤ 0) →
+      ∀ (s : ℂ) (t₀ x T : ℝ), s ∈ oneLine → s ≠ 1 + Complex.I * t₀ →
+        1 ≤ x → 2 + |t₀| + |s.im| ≤ T →
+        let δ := α * A / Real.log (B * (T + |s.im - t₀| + 3))
+        ‖∫ y in -T..T, logDeriv Z (s - Complex.I * t₀ + ⟨-δ, y⟩) *
+          (x : ℂ) ^ (⟨-δ, y⟩ : ℂ) / (⟨-δ, y⟩ : ℂ)‖ ≤
+          M * x ^ (-δ) * (Real.log (T + |s.im| + |t₀|)) ^ 3 := by
+  obtain ⟨C, hC, hbound⟩ := dedekindZeta_perron_logDeriv_bound F hA hB hwidth hα
+  let k := (Real.log B + 1) / (α * A)
+  let C' := 2 * (Real.log (2 * k + 1) + 2) * (k + C)
+  have hB0 : 0 < B := by linarith
+  have hlogB : 0 ≤ Real.log B := Real.log_nonneg (by linarith)
+  have hk : 0 < k := div_pos (by linarith) (mul_pos hα.1 hA)
+  have hlogk : 0 ≤ Real.log (2 * k + 1) := Real.log_nonneg (by linarith)
+  refine ⟨27 * C', by dsimp [C']; positivity, ?_⟩
+  intro Z hZ hSeries hzero s t₀ x T hs _ hx hT δ
+  have hs1 : s.re = 1 := hs
+  have hT2 : 2 ≤ T := by linarith [abs_nonneg t₀, abs_nonneg s.im]
+  have hT0 : 0 < T := by linarith
+  let H := T + |s.im - t₀| + 3
+  let R := T + |s.im| + |t₀|
+  have hshift := abs_sub s.im t₀
+  have hH : T + 3 ≤ H := by dsimp [H]; linarith [abs_nonneg (s.im - t₀)]
+  have hH0 : 0 < H := by linarith
+  have hR : 2 ≤ R := by dsimp [R]; linarith [abs_nonneg s.im, abs_nonneg t₀]
+  have hlogH := dedekindZeta_perron_one_le_log (show 4 ≤ H by linarith)
+  obtain ⟨hδ, hδle⟩ := dedekindZeta_perron_width hA hB hα.1
+    (show 0 ≤ T + |s.im - t₀| by positivity)
+  have hδpos : 0 < δ := hδ
+  have hinv : 1 / δ ≤ k * Real.log H := by
+    change 1 / (α * A / Real.log (B * H)) ≤ k * Real.log H
+    rw [one_div_div, Real.log_mul hB0.ne' hH0.ne']
+    have hb : Real.log B + Real.log H ≤ (Real.log B + 1) * Real.log H := by
+      nlinarith [mul_nonneg hlogB (sub_nonneg.mpr hlogH)]
+    dsimp only [k]
+    rw [div_mul_eq_mul_div]
+    exact div_le_div_of_nonneg_right hb (mul_pos hα.1 hA).le
+  have hx0 : 0 < x := zero_lt_one.trans_le hx
+  have hweight : 0 ≤ (1 / δ + C * Real.log H ^ 2) * x ^ (-δ) := by positivity
+  have hpt (y : ℝ) (hy : y ∈ Ioc (-T) T) :
+      ‖logDeriv Z (s - Complex.I * t₀ + ⟨-δ, y⟩) * (x : ℂ) ^ (⟨-δ, y⟩ : ℂ) /
+        (⟨-δ, y⟩ : ℂ)‖ ≤ (1 / δ + C * Real.log H ^ 2) * x ^ (-δ) *
+          (1 / √(δ ^ 2 + y ^ 2)) := by
+    let z := s - Complex.I * t₀ + (⟨-δ, y⟩ : ℂ)
+    have hre : z.re = 1 - δ := by simp [z, hs1, sub_eq_add_neg]
+    have him : z.im = s.im - t₀ + y := by simp [z]
+    have hyT : |y| ≤ T := abs_le.mpr ⟨hy.1.le, hy.2⟩
+    have habs : |z.im| ≤ T + |s.im - t₀| := by
+      rw [him]
+      linarith [abs_add_le (s.im - t₀) y]
+    have hn : δ ≤ ‖z - 1‖ := by
+      have h := Complex.abs_re_le_norm (z - 1)
+      rwa [Complex.sub_re, Complex.one_re, hre, sub_right_comm, sub_self, zero_sub,
+        abs_neg, abs_of_pos hδpos] at h
+    have hne : z ≠ 1 := by
+      intro he
+      simp [he, hδpos.not_ge] at hn
+    have hb := hbound Z hZ hSeries hzero z (by rw [hre]; exact sub_le_sub_left (hδle _ habs) 1)
+      (by rw [hre]; linarith) hne
+    have hsquare : Real.log (2 + |z.im|) ^ 2 ≤ Real.log H ^ 2 :=
+      pow_le_pow_left₀ (Real.log_nonneg (by linarith [abs_nonneg z.im]))
+        (Real.log_le_log (by positivity) (by dsimp [H]; linarith)) 2
+    have hb' : ‖logDeriv Z z‖ ≤ 1 / δ + C * Real.log H ^ 2 := by
+      have hinv' : ‖z - 1‖⁻¹ ≤ 1 / δ := by simpa only [one_div] using inv_anti₀ hδpos hn
+      exact hb.trans ((add_le_add (mul_le_mul_of_nonneg_left hsquare hC.le) hinv').trans_eq
+        (add_comm _ _))
+    have hnorm : ‖(⟨-δ, y⟩ : ℂ)‖ = √(δ ^ 2 + y ^ 2) := by
+      rw [Complex.norm_eq_sqrt_sq_add_sq]
+      change √((-δ) ^ 2 + y ^ 2) = _
+      rw [neg_sq]
+    rw [norm_div, norm_mul, Complex.norm_cpow_eq_rpow_re_of_pos hx0,
+      show (⟨-δ, y⟩ : ℂ).re = -δ from rfl, hnorm, div_eq_mul_one_div]
+    exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right hb' (by positivity))
+      (by positivity)
+  obtain ⟨hcont, hI⟩ := dedekindZeta_perron_left_bound_integral hδpos hT0
+  refine (intervalIntegral.norm_integral_le_of_norm_le (by linarith : -T ≤ T)
+    (Eventually.of_forall hpt) ((continuous_const.mul hcont).intervalIntegrable _ _)).trans ?_
+  rw [intervalIntegral.integral_const_mul]
+  refine (mul_le_mul_of_nonneg_left hI hweight).trans ?_
+  have hscalar := dedekindZeta_perron_left_bound_scalar (M := 1) zero_le_one hC hk hδpos hT0
+    (show T ≤ H by linarith) hlogH hinv
+  simp only [one_mul] at hscalar
+  rw [mul_right_comm (1 / δ + C * Real.log H ^ 2) (x ^ (-δ))]
+  refine (mul_le_mul_of_nonneg_right hscalar (by positivity)).trans ?_
+  have hHle : H ≤ R ^ 3 := by
+    have h : H ≤ 3 * R := by dsimp [H, R]; linarith
+    calc H ≤ 3 * R := h
+      _ ≤ R ^ 2 * R := mul_le_mul_of_nonneg_right (by nlinarith) (by linarith)
+      _ = R ^ 3 := by ring
+  have hlogle : Real.log H ≤ 3 * Real.log R := by
+    have h := Real.log_le_log hH0 hHle
+    rwa [Real.log_pow, Nat.cast_ofNat] at h
+  calc C' * Real.log H ^ 3 * x ^ (-δ) ≤ C' * (3 * Real.log R) ^ 3 * x ^ (-δ) := by
+        exact mul_le_mul_of_nonneg_right
+          (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (by linarith) hlogle 3)
+            (by dsimp [C']; positivity)) (by positivity)
+    _ = 27 * C' * x ^ (-δ) * Real.log R ^ 3 := by ring
 
 /-- The estimates (B.7.1.13)–(B.7.1.14) for any function whose logarithmic derivative
 obeys the squared-logarithm bound in the narrowed zero-free region. -/
@@ -3085,13 +3187,9 @@ private theorem dedekindZeta_perron_horizontal_bound_generic (Z : ℂ → ℂ)
         div_le_div_of_nonneg_right
           (mul_le_mul_of_nonneg_left hsq (mul_nonneg hC.le hxc)) (mul_pos hT0 hlogx).le
 
-/-- Paper: Equations (B.7.1.13)–(B.7.1.14), p. 647. On either horizontal
-edge the squared logarithm of its shifted height controls the integral.
-Deviation: Each edge uses its own absolute shifted height. The contour
-width uses the maximum of both heights, and the estimate starts at a
-sufficiently large height for the logarithmic-derivative estimate of §B.6.
-The punctured disc is its hypothesis on `α`. Both constants may depend on the width. -/
-theorem dedekindZeta_perron_horizontal_bound (Z : ℂ → ℂ) (hZ : MeromorphicNFOn Z univ)
+/-- The residue calculation `heckeLogDerivPolynomial_normTwist_core` in Sec7a uses this
+large-height bound with a punctured disc, arbitrary positive `c` and each edge's shifted height. -/
+theorem dedekindZeta_perron_horizontal_bound_prev (Z : ℂ → ℂ) (hZ : MeromorphicNFOn Z univ)
     (hSeries : ∀ s : halfPlane, Z s = dedekindZeta F s)
     {A B α : ℝ} (hA : 0 < A) (hB : 1 / 3 < B) (hα : α ∈ Ioo 0 1)
     (hwidth : A ≤ Real.log (B * 3) / 2)
@@ -3107,6 +3205,94 @@ theorem dedekindZeta_perron_horizontal_bound (Z : ℂ → ℂ) (hZ : Meromorphic
   obtain ⟨C, T₁, hC, hbound⟩ := dedekindZeta_perron_left_bound_logDeriv Z hZ hSeries
     hA hB hα hwidth hdisc hzero
   exact dedekindZeta_perron_horizontal_bound_generic Z hA hB hα hC hbound
+
+/-- Paper: Equations (B.7.1.13)–(B.7.1.14), p. 800. The same squared logarithm bounds
+both horizontal edges after multiplication by the integral of `x ^ u` from `-δ` to `c`
+and division by `T`. This real integral is at most `x ^ c / log x` for `x > 1`. -/
+theorem dedekindZeta_perron_horizontal_bound (F : Type*) [Field F] [NumberField F]
+    {A B α : ℝ} (hA : 0 < A) (hB : 2 ≤ B) (hwidth : A ≤ Real.log (B * 3) / 2)
+    (hα : α ∈ Ioo 0 1) :
+    ∃ M : ℝ, 0 < M ∧ ∀ (Z : ℂ → ℂ), MeromorphicNFOn Z univ →
+      (∀ s : halfPlane, Z s = dedekindZeta F s) →
+      (∀ z : ℂ, 1 - A / Real.log (B * (|z.im| + 3)) < z.re → meromorphicOrderAt Z z ≤ 0) →
+      ∀ (s : ℂ) (t₀ x c T y : ℝ), s ∈ oneLine → s ≠ 1 + Complex.I * t₀ →
+        1 < x → c ∈ Ioc 0 1 → 2 + |t₀| + |s.im| ≤ T → (y = -T ∨ y = T) →
+        let δ := α * A / Real.log (B * (T + |s.im - t₀| + 3))
+        let factor := M * (Real.log (2 + T + |s.im - t₀|)) ^ 2 / T
+        ‖∫ u in -δ..c, logDeriv Z (s - Complex.I * t₀ + ⟨u, y⟩) *
+          (x : ℂ) ^ (⟨u, y⟩ : ℂ) / (⟨u, y⟩ : ℂ)‖ ≤
+          factor * (∫ u in -δ..c, x ^ u) ∧
+        factor * (∫ u in -δ..c, x ^ u) ≤ factor * x ^ c / Real.log x := by
+  obtain ⟨C, hC, hbound⟩ := dedekindZeta_perron_logDeriv_bound F hA hB hwidth hα
+  refine ⟨C + 1, by positivity, ?_⟩
+  intro Z hZ hSeries hzero s t₀ x c T y hs _ hx hc hT hy δ factor
+  have hs1 : s.re = 1 := hs
+  have hshift := abs_sub s.im t₀
+  have hTshift : 2 + |s.im - t₀| ≤ T := by linarith
+  have hT0 : 0 < T := by linarith [abs_nonneg (s.im - t₀)]
+  have hyT : |y| = T := by
+    rcases hy with rfl | rfl <;> simp [abs_of_pos hT0]
+  have hlo : 2 ≤ |s.im - t₀ + y| := by
+    have habs := abs_sub_abs_le_abs_sub y (-(s.im - t₀))
+    rw [abs_neg, sub_neg_eq_add, hyT, add_comm y] at habs
+    linarith
+  have hhi : |s.im - t₀ + y| ≤ T + |s.im - t₀| := by
+    simpa only [hyT, add_comm T] using abs_add_le (s.im - t₀) y
+  obtain ⟨hδ, hδle⟩ := dedekindZeta_perron_width hA hB hα.1
+    (show 0 ≤ T + |s.im - t₀| by positivity)
+  have hδpos : 0 < δ := hδ
+  have hδc : -δ ≤ c := by linarith [hc.1]
+  have hx0 : 0 < x := zero_lt_one.trans hx
+  have hlogx : 0 < Real.log x := Real.log_pos hx
+  let H := 2 + T + |s.im - t₀|
+  have hH : 4 ≤ H := by dsimp [H]; linarith [abs_nonneg (s.im - t₀)]
+  have hlogH := dedekindZeta_perron_one_le_log hH
+  have hfactor : 0 ≤ factor := by dsimp [factor]; positivity
+  have hpt (u : ℝ) (hu : u ∈ Ioc (-δ) c) :
+      ‖logDeriv Z (s - Complex.I * t₀ + ⟨u, y⟩) * (x : ℂ) ^ (⟨u, y⟩ : ℂ) /
+        (⟨u, y⟩ : ℂ)‖ ≤ factor * x ^ u := by
+    let z := s - Complex.I * t₀ + (⟨u, y⟩ : ℂ)
+    have hre : z.re = 1 + u := by simp [z, hs1]
+    have him : z.im = s.im - t₀ + y := by simp [z]
+    have hn : 2 ≤ ‖z - 1‖ := by
+      have habs := Complex.abs_im_le_norm (z - 1)
+      simpa only [Complex.sub_im, Complex.one_im, sub_zero, him] using hlo.trans
+        (show |s.im - t₀ + y| ≤ ‖z - 1‖ by simpa [him] using habs)
+    have hne : z ≠ 1 := by
+      intro he
+      norm_num [he] at hn
+    have hb := hbound Z hZ hSeries hzero z
+      (by rw [hre, him]; linarith [hu.1, hδle _ hhi])
+      (by rw [hre]; linarith [hu.2, hc.2]) hne
+    rw [him] at hb
+    have hsq : Real.log (2 + |s.im - t₀ + y|) ^ 2 ≤ Real.log H ^ 2 :=
+      pow_le_pow_left₀ (Real.log_nonneg (by linarith))
+        (Real.log_le_log (by positivity) (by dsimp [H]; linarith)) 2
+    have hinv : ‖z - 1‖⁻¹ ≤ Real.log H ^ 2 := by
+      have h := inv_anti₀ (show (0 : ℝ) < 2 by norm_num) hn
+      exact h.trans (by nlinarith [sq_nonneg (Real.log H - 1)])
+    have hb' : ‖logDeriv Z z‖ ≤ (C + 1) * Real.log H ^ 2 :=
+      hb.trans ((add_le_add (mul_le_mul_of_nonneg_left hsq hC.le) hinv).trans_eq (by ring))
+    have hyNorm : T ≤ ‖(⟨u, y⟩ : ℂ)‖ := by
+      have h := Complex.abs_im_le_norm (⟨u, y⟩ : ℂ)
+      change |y| ≤ _ at h
+      simpa only [hyT] using h
+    rw [norm_div, norm_mul, Complex.norm_cpow_eq_rpow_re_of_pos hx0,
+      show (⟨u, y⟩ : ℂ).re = u from rfl, mul_div_right_comm]
+    exact mul_le_mul_of_nonneg_right (div_le_div₀ (by positivity) hb' hT0 hyNorm)
+      (by positivity)
+  have hcont : Continuous (fun u : ℝ ↦ x ^ u) := Real.continuous_const_rpow hx0.ne'
+  constructor
+  · rw [← intervalIntegral.integral_const_mul]
+    exact intervalIntegral.norm_integral_le_of_norm_le hδc (Eventually.of_forall hpt)
+      ((continuous_const.mul hcont).intervalIntegrable _ _)
+  · have hderiv (u : ℝ) (_ : u ∈ uIcc (-δ) c) :
+        HasDerivAt (fun u : ℝ ↦ x ^ u / Real.log x) (x ^ u) u := by
+      simpa only [mul_div_cancel_right₀ _ hlogx.ne'] using
+        (Real.hasStrictDerivAt_const_rpow hx0 u).hasDerivAt.div_const (Real.log x)
+    rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv (hcont.intervalIntegrable _ _),
+      mul_div_assoc]
+    exact mul_le_mul_of_nonneg_left (sub_le_self _ (by positivity)) hfactor
 
 /-- Cauchy's formula on a rectangle for a function differentiable on the closed rectangle. -/
 private theorem heckeLogDerivPolynomial_normTwist_cauchy {g : ℂ → ℂ} {z w a : ℂ} (hzw : z.re ≤ w.re) (hzw' : z.im ≤ w.im)
@@ -3262,135 +3448,6 @@ private theorem heckeLogDerivPolynomial_normTwist_residue {φ Λ : ℂ → ℂ} 
     ring
 
 
-/-- The Dedekind zeta continuation has a simple pole at one and no other pole to the right of
-the imaginary axis. -/
-private theorem heckeLogDerivPolynomial_normTwist_zeta (Z : ℂ → ℂ) (hZ : MeromorphicNFOn Z univ)
-    (hSeries : ∀ s : halfPlane, Z s = dedekindZeta F s) :
-    meromorphicOrderAt Z 1 = -1 ∧ ∀ v : ℂ, 0 < v.re → v ≠ 1 → AnalyticAt ℂ Z v := by
-  have hS₀ : ∀ s : halfPlane, Z s = finiteHeckeL (1 : U[F]) s :=
-    fun s ↦ (hSeries s).trans (heckeLogDerivPolynomial_perron_error_zeta s).symm
-  have hΓ (s : ℂ) (hs : 0 < s.re) : AnalyticAt ℂ (heckeGammaFactor (1 : U[F])) s :=
-    DifferentiableOn.analyticAt (s := Complex.re ⁻¹' Ioi 0)
-      (fun w hw ↦ (differentiableAt_heckeGammaFactor_of_re_pos (1 : U[F]) hw).differentiableWithinAt)
-      ((isOpen_Ioi.preimage Complex.continuous_re).mem_nhds hs)
-  let M : ℂ → ℂ := fun w ↦ heckeGammaFactor (1 : U[F]) w * Z w
-  have hM : MeromorphicOn M univ := fun x _ ↦
-    (meromorphic_heckeGammaFactor (1 : U[F]) x).mul (hZ (mem_univ x)).meromorphicAt
-  have hΛs : ∀ s : halfPlane, toMeromorphicNFOn M univ s = completedHeckeL (1 : U[F]) s := by
-    intro s
-    have hs : 0 < (s : ℂ).re := zero_lt_one.trans s.property
-    have hMan : AnalyticAt ℂ M s :=
-      (hΓ s hs).mul (finiteHeckeL_logDeriv_hasSum_ideals (1 : U[F]) Z hZ hS₀ s).1
-    rw [toMeromorphicNFOn_eq_toMeromorphicNFAt hM (mem_univ _),
-      toMeromorphicNFAt_eq_self.mpr hMan.meromorphicNFAt]
-    simp [M, hS₀ s, completedHeckeL, finiteHeckeL]
-  have hord (s : ℂ) (hs : 0 < s.re) :
-      meromorphicOrderAt (toMeromorphicNFOn M univ) s = meromorphicOrderAt Z s := by
-    rw [meromorphicOrderAt_toMeromorphicNFOn hM (mem_univ _)]
-    exact meromorphicOrderAt_mul_of_ne_zero (hΓ s hs)
-      (heckeGammaFactor_ne_zero_of_re_pos (1 : U[F]) hs)
-  obtain ⟨t, ⟨-, -, h1, han⟩, -⟩ := completedHeckeL_continuation_simplePoles (1 : U[F])
-    (toMeromorphicNFOn M univ) (meromorphicNFOn_toMeromorphicNFOn _ _) hΛs (by ext x; rfl)
-  have hanZ (v : ℂ) (hv : 0 < v.re) (hv1 : v ≠ 1 + Complex.I * t) : AnalyticAt ℂ Z v := by
-    have hvI : v ≠ Complex.I * t := fun h ↦ by
-      rw [h] at hv
-      simp at hv
-    have h0 : 0 ≤ meromorphicOrderAt Z v := by
-      rw [← hord v hv]
-      exact (han v (by simp [hvI, hv1])).meromorphicOrderAt_nonneg
-    exact (hZ (mem_univ v)).meromorphicOrderAt_nonneg_iff_analyticAt.mp h0
-  -- The pole is at one, by the residue of Dedekind zeta.
-  have ht : (t : ℂ) = 0 := by
-    by_contra ht0
-    have hne1 : (1 : ℂ) ≠ 1 + Complex.I * t := by
-      intro h
-      apply ht0
-      have := congrArg Complex.im h
-      simpa using this.symm
-    have hA := hanZ 1 (by simp) hne1
-    have hreal : Tendsto (fun r : ℝ ↦ (r : ℂ)) (𝓝[>] (1 : ℝ)) (𝓝 (1 : ℂ)) := by
-      simpa using (Complex.continuous_ofReal.continuousAt (x := (1 : ℝ))).tendsto.mono_left
-        nhdsWithin_le_nhds
-    have hlimZ : Tendsto (fun σ : ℝ ↦ ((σ : ℂ) - 1) * Z σ) (𝓝[>] 1)
-        (𝓝 (dedekindZeta_residue F : ℂ)) := by
-      refine (tendsto_sub_one_mul_dedekindZeta_nhdsGT F).congr' ?_
-      filter_upwards [self_mem_nhdsWithin] with σ hσ
-      rw [show Z σ = dedekindZeta F σ from
-        hSeries ⟨(σ : ℂ), show 1 < (σ : ℂ).re by simpa using hσ⟩]
-    have hlim0 : Tendsto (fun σ : ℝ ↦ ((σ : ℂ) - 1) * Z σ) (𝓝[>] 1) (𝓝 ((1 - 1) * Z 1)) :=
-      ((continuous_id.sub continuous_const).continuousAt.mul hA.continuousAt).tendsto.comp hreal
-    have := tendsto_nhds_unique hlimZ hlim0
-    rw [sub_self, zero_mul, Complex.ofReal_eq_zero] at this
-    exact dedekindZeta_residue_ne_zero F this
-  have hp : 1 + Complex.I * (t : ℂ) = 1 := by rw [ht, mul_zero, add_zero]
-  refine ⟨?_, fun v hv hv1 ↦ hanZ v hv (by rwa [hp])⟩
-  rw [← hord 1 (by simp), ← hp]
-  exact h1
-
-/-- Removing the pole of Dedekind zeta: `W(v) = (v - 1) Z(v)` in normal form. -/
-private theorem heckeLogDerivPolynomial_normTwist_W (Z : ℂ → ℂ) (hZ : MeromorphicNFOn Z univ)
-    (hord : meromorphicOrderAt Z 1 = -1)
-    (han : ∀ v : ℂ, 0 < v.re → v ≠ 1 → AnalyticAt ℂ Z v) :
-    (∀ v : ℂ, 0 < v.re → AnalyticAt ℂ (toMeromorphicNFOn (fun v ↦ (v - 1) * Z v) univ) v) ∧
-      toMeromorphicNFOn (fun v ↦ (v - 1) * Z v) univ 1 ≠ 0 ∧
-      ∀ v : ℂ, 0 < v.re → v ≠ 1 → Z v ≠ 0 →
-        toMeromorphicNFOn (fun v ↦ (v - 1) * Z v) univ v ≠ 0 ∧
-        logDeriv Z v = logDeriv (toMeromorphicNFOn (fun v ↦ (v - 1) * Z v) univ) v -
-          (v - 1)⁻¹ := by
-  set f : ℂ → ℂ := fun v ↦ (v - 1) * Z v with hf
-  set W := toMeromorphicNFOn f univ with hW
-  have hm : MeromorphicOn f univ := fun x _ ↦
-    ((analyticAt_id.sub analyticAt_const).meromorphicAt).mul (hZ (mem_univ x)).meromorphicAt
-  have hWNF : MeromorphicNFOn W univ := meromorphicNFOn_toMeromorphicNFOn _ _
-  have hOpen : IsOpen {v : ℂ | 0 < v.re ∧ v ≠ 1} := by
-    have h1 : IsOpen {v : ℂ | 0 < v.re} := isOpen_lt continuous_const Complex.continuous_re
-    exact h1.inter isOpen_ne
-  have heq (v : ℂ) (hv : 0 < v.re) (hv1 : v ≠ 1) : W v = f v := by
-    have hfa : AnalyticAt ℂ f v := (analyticAt_id.sub analyticAt_const).mul (han v hv hv1)
-    rw [hW, toMeromorphicNFOn_eq_toMeromorphicNFAt hm (mem_univ _),
-      toMeromorphicNFAt_eq_self.mpr hfa.meromorphicNFAt]
-  have hevent (v : ℂ) (hv : 0 < v.re) (hv1 : v ≠ 1) : W =ᶠ[𝓝 v] f := by
-    filter_upwards [hOpen.mem_nhds ⟨hv, hv1⟩] with u hu
-    exact heq u hu.1 hu.2
-  have hord1 : meromorphicOrderAt W 1 = 0 := by
-    rw [hW, meromorphicOrderAt_toMeromorphicNFOn hm (mem_univ _)]
-    have := meromorphicOrderAt_mul (f := fun v : ℂ ↦ v - 1) (g := Z) (x := 1)
-      (analyticAt_id.sub analyticAt_const).meromorphicAt (hZ (mem_univ 1)).meromorphicAt
-    change meromorphicOrderAt ((fun v : ℂ ↦ v - 1) * Z) 1 = 0
-    rw [this, meromorphicOrderAt_id_sub_const, hord]
-    rfl
-  have hW1 : AnalyticAt ℂ W 1 :=
-    (hWNF (mem_univ 1)).meromorphicOrderAt_nonneg_iff_analyticAt.mp hord1.ge
-  refine ⟨fun v hv ↦ ?_, (hWNF (mem_univ 1)).meromorphicOrderAt_eq_zero_iff.mp hord1,
-    fun v hv hv1 hZv ↦ ?_⟩
-  · rcases eq_or_ne v 1 with rfl | hv1
-    · exact hW1
-    · exact ((analyticAt_id.sub analyticAt_const).mul (han v hv hv1)).congr
-        (hevent v hv hv1).symm
-  · have hsub : v - 1 ≠ 0 := sub_ne_zero.mpr hv1
-    refine ⟨by rw [heq v hv hv1]; exact mul_ne_zero hsub hZv, ?_⟩
-    have hZW : Z =ᶠ[𝓝 v] fun u ↦ W u * (u - 1)⁻¹ := by
-      filter_upwards [hevent v hv hv1, hOpen.mem_nhds ⟨hv, hv1⟩] with u hu hu'
-      rw [hu, hf]
-      field_simp [sub_ne_zero.mpr hu'.2]
-    have hWa : AnalyticAt ℂ W v :=
-      ((analyticAt_id.sub analyticAt_const).mul (han v hv hv1)).congr (hevent v hv hv1).symm
-    have hWv : W v ≠ 0 := by rw [heq v hv hv1]; exact mul_ne_zero hsub hZv
-    rw [(logDeriv_congr_nhds hZW).eq_of_nhds]
-    have hmul := logDeriv_mul (f := W) (g := fun u : ℂ ↦ (u - 1)⁻¹) v hWv (inv_ne_zero hsub)
-      hWa.differentiableAt ((differentiableAt_id.sub_const 1).inv hsub)
-    change logDeriv (W * fun u : ℂ ↦ (u - 1)⁻¹) v = _
-    rw [hmul, sub_eq_add_neg]
-    congr 1
-    have hd : HasDerivAt (fun u : ℂ ↦ (u - 1)⁻¹) (-1 / (v - 1) ^ 2) v := by
-      have h := (hasDerivAt_inv hsub).comp v ((hasDerivAt_id v).sub_const 1)
-      convert h using 1
-      · rfl
-      · ring
-    rw [logDeriv_apply (f := fun u : ℂ ↦ (u - 1)⁻¹), hd.deriv]
-    field_simp
-
-
 /-- Admissible constants for the zero-free region of Dedekind zeta, in the form used by the
 contour estimates of (B.7.1.12)–(B.7.1.14). -/
 private theorem heckeLogDerivPolynomial_normTwist_region (Z : ℂ → ℂ) (hZ : MeromorphicNFOn Z univ)
@@ -3446,7 +3503,7 @@ private theorem heckeLogDerivPolynomial_normTwist_region (Z : ℂ → ℂ) (hZ :
     div_le_div_of_nonneg_left hA.le hlz hle
   linarith
 
-/-- Paper: the residue computation and (B.7.1.12)–(B.7.1.14), pp. 646–647. The truncated Perron
+/-- Paper: the residue computation and (B.7.1.12)–(B.7.1.14), p. 800. The truncated Perron
 integral of the shifted Dedekind zeta logarithmic derivative is the sum of the residues at `0`
 and at the pole, up to the integrals over the left and horizontal edges of the rectangle. -/
 private theorem heckeLogDerivPolynomial_normTwist_core (Z : ℂ → ℂ) (hZ : MeromorphicNFOn Z univ)
@@ -3463,9 +3520,9 @@ private theorem heckeLogDerivPolynomial_normTwist_core (Z : ℂ → ℂ) (hZ : M
   obtain ⟨hWan, hW1, hWlog⟩ := heckeLogDerivPolynomial_normTwist_W Z hZ hord hanZ
   obtain ⟨A, B, α, hA, hB, hα, hwidth, hdisc, hzero⟩ := heckeLogDerivPolynomial_normTwist_region Z hZ hSeries
   obtain ⟨Cl, Tl, hCl, hTl, hleft⟩ :=
-    dedekindZeta_perron_left_bound Z hZ hSeries hA hB hα hwidth hdisc hzero
+    dedekindZeta_perron_left_bound_prev Z hZ hSeries hA hB hα hwidth hdisc hzero
   obtain ⟨Ch, Th, hCh, hTh, hhor⟩ :=
-    dedekindZeta_perron_horizontal_bound Z hZ hSeries hA hB hα hwidth hdisc hzero
+    dedekindZeta_perron_horizontal_bound_prev Z hZ hSeries hA hB hα hwidth hdisc hzero
   refine ⟨A, B, α, 2 * Ch + Cl, max Tl Th, hA, hB, hα, hwidth, by positivity,
     le_max_of_le_left hTl, fun s t₀ x c T hs hx hc hT ↦ ?_⟩
   set W := toMeromorphicNFOn (fun v ↦ (v - 1) * Z v) univ with hW
@@ -3837,8 +3894,8 @@ private theorem heckeLogDerivPolynomial_normTwist_contourTerm {x σ T h B α A :
           mul_le_mul h1 h2 (by positivity) (Real.exp_pos _).le
       _ = σ ^ 3 * Real.exp (-(α * A / 2 * σ)) := mul_comm _ _
 
-/-- Paper: (B.7.1.11)–(B.7.1.15), pp. 646–648, with `c = 1 / log x` and the height
-`T = e^σ - M - 3`, `σ = √(log x)`. Given Perron's estimate for an integrand `G` and the contour
+/-- A convergence bound used in both cases of Theorem B.7.1.2, with
+`c = 1 / log x`, `T = e^σ - M - 3` and `σ = √(log x)`. Given Perron's estimate for an integrand `G` and the contour
 estimate comparing its truncated integral with `R`, the cutoff polynomial minus `R` is bounded,
 uniformly for `|Im s - t₀| ≤ M` on the 1-line and for cuts in `J_b`, by a function of `x`
 tending to zero. -/
@@ -3962,7 +4019,9 @@ private theorem heckeLogDerivPolynomial_normTwist_main (χ : U[F]) (t₀ : ℝ)
         ‖heckeLogDerivPolynomial χ x s +
           logDeriv (toMeromorphicNFOn (fun v ↦ (v - 1) * Z v) univ) (s - Complex.I * t₀) -
           dslope (fun u : ℂ ↦ (x : ℂ) ^ u) 0 (1 + Complex.I * t₀ - s)‖ ≤ g x := by
-  obtain ⟨C₁, hC₁, hper⟩ := heckeLogDerivPolynomial_perron_error χ t₀ hχ Z hZ hSeries
+  obtain ⟨C₁, hC₁, h⟩ := heckeLogDerivPolynomial_perron_error_generic F
+  have hper := h χ _ (heckeLogDerivPolynomial_perron_error_hasSum χ t₀ hχ Z hZ hSeries)
+    (heckeLogDerivPolynomial_perron_error_coeff_le χ t₀ hχ)
   obtain ⟨A, B, α, C₂, T₀, hA, hB, hα, -, hC₂, hT₀, hcore⟩ :=
     heckeLogDerivPolynomial_normTwist_core Z hZ hSeries
   obtain ⟨C₃, hC₃, hlog⟩ := heckeLogDerivPolynomial_perron_error_coeff_log (F := F)
@@ -3981,7 +4040,7 @@ private theorem heckeLogDerivPolynomial_normTwist_main (χ : U[F]) (t₀ : ℝ)
         dslope (fun u : ℂ ↦ (x : ℂ) ^ u) 0 (1 + Complex.I * t₀ - s) by ring] at h
   exact h
 
-/-- Paper: Theorem B.7.1.2(1), Equation (B.7.1.8), p. 645. For the character
+/-- Paper: Theorem B.7.1.2(1), Equation (B.7.1.8), p. 798. For the character
 `|·|^(-it₀)`, the cutoff polynomial on the 1-line is the negative shifted
 Dedekind zeta logarithmic derivative plus the oscillatory pole term and an
 analytic remainder. The remainder tends uniformly to zero on compact subsets
@@ -4048,50 +4107,140 @@ theorem heckeLogDerivPolynomial_normTwist (χ : U[F]) (t₀ : ℝ)
     have h3 := abs_sub (s.im) t₀
     exact le_max_of_le_right (by linarith)
 
-/-- Paper: Theorem B.7.1.2(1), Equation (B.7.1.9), p. 645. At the pole
-ordinate, the cutoff polynomial differs from the logarithm of the cutoff by
-a bounded quantity as the real cutoff tends to infinity.
-Deviation: The implied constant is for the fixed number field. The double-pole
-residue on p. 648 involves the field's Euler–Kronecker constant. -/
-theorem heckeLogDerivPolynomial_at_pole (χ : U[F]) (t₀ : ℝ)
-    (hχ : ideleClassNormTwist χ 0 = ideleClassNormTwist (1 : U[F]) (-Complex.I * t₀)) :
-    (fun x : ℝ ↦ heckeLogDerivPolynomial χ x (1 + Complex.I * t₀) - (Real.log x : ℂ))
-      =O[atTop] (fun _ ↦ (1 : ℝ)) := by
+/-- At a positive real cutoff the divided difference at zero is the real logarithm. -/
+private theorem heckeLogDerivPolynomial_dslope_zero {x : ℝ} (hx : 0 < x) :
+    dslope (fun u : ℂ ↦ (x : ℂ) ^ u) 0 0 = (Real.log x : ℂ) := by
+  have hx0 : (x : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hx.ne'
+  rw [dslope_same, (Complex.hasStrictDerivAt_const_cpow (Or.inl hx0)).hasDerivAt.deriv,
+    Complex.cpow_zero, one_mul, Complex.ofReal_log hx.le]
+
+/-- On the imaginary axis the divided difference varies with the real cutoff at a rate
+bounded by the reciprocal of the smaller cutoff. -/
+private theorem heckeLogDerivPolynomial_dslope_cutoff {a x : ℝ} (ha : 0 < a) (hax : a ≤ x)
+    {z : ℂ} (hz : z.re = 0) :
+    ‖dslope (fun u : ℂ ↦ (x : ℂ) ^ u) 0 z -
+      dslope (fun u : ℂ ↦ (a : ℂ) ^ u) 0 z‖ ≤ a⁻¹ * (x - a) := by
+  have hx : 0 < x := ha.trans_le hax
+  rcases eq_or_ne z 0 with rfl | hne
+  · rw [heckeLogDerivPolynomial_dslope_zero hx, heckeLogDerivPolynomial_dslope_zero ha,
+      ← Complex.ofReal_sub, Complex.norm_real, Real.norm_of_nonneg
+        (sub_nonneg.mpr (Real.log_le_log ha hax)), ← Real.log_div hx.ne' ha.ne']
+    exact (Real.log_le_sub_one_of_pos (div_pos hx ha)).trans_eq (by
+      rw [mul_sub, inv_mul_cancel₀ ha.ne', div_eq_mul_inv, mul_comm x])
+  · have hd (u : ℝ) (hu : u ∈ Icc a x) :
+        HasDerivWithinAt (fun v : ℝ ↦ (v : ℂ) ^ z / z) ((u : ℂ) ^ (z - 1)) (Icc a x) u := by
+      have h := hasDerivAt_ofReal_cpow_const' (ha.trans_le hu.1).ne'
+        (r := z - 1) (by rwa [ne_eq, sub_eq_neg_self])
+      simpa only [sub_add_cancel] using h.hasDerivWithinAt
+    have hbound (u : ℝ) (hu : u ∈ Ico a x) : ‖(u : ℂ) ^ (z - 1)‖ ≤ a⁻¹ := by
+      rw [Complex.norm_cpow_eq_rpow_re_of_pos (ha.trans_le hu.1), Complex.sub_re, Complex.one_re,
+        hz, zero_sub, Real.rpow_neg_one]
+      exact inv_anti₀ ha hu.1
+    have h := norm_image_sub_le_of_norm_deriv_le_segment' hd hbound x ⟨hax, le_rfl⟩
+    simpa only [dslope_of_ne _ hne, slope_def_field, sub_zero, Complex.cpow_zero, sub_div,
+      sub_sub_sub_cancel_right] using h
+
+/-- Rounding down preserves the Dirichlet polynomial. -/
+private theorem heckeLogDerivPolynomial_floor (χ : U[F]) (x : ℝ) (s : ℂ) :
+    heckeLogDerivPolynomial χ x s = heckeLogDerivPolynomial χ (⌊x⌋₊ : ℝ) s := by
+  unfold heckeLogDerivPolynomial
+  rw [Nat.floor_natCast]
+
+/-- The natural floor cutoff tends to infinity within every Perron cutoff set. -/
+private theorem heckeLogDerivPolynomial_floor_tendsto {b : ℝ} (hb : 0 < b) :
+    Tendsto (fun x : ℝ ↦ (⌊x⌋₊ : ℝ)) atTop (atTop ⊓ 𝓟 (perronCutoffSet b)) := by
+  refine tendsto_inf.mpr ⟨tendsto_natCast_atTop_atTop.comp tendsto_nat_floor_atTop,
+    tendsto_principal.mpr (Eventually.of_forall fun x ↦ ?_)⟩
+  simpa using (perronCutoffSet_integer_half_integer hb (⌊x⌋₊ : ℤ)).1
+
+/-- Paper: Theorem B.7.1.2(1), proof of (B.7.1.8), p. 801. At all real cutoffs tending
+to infinity, the remainder tends uniformly to zero on compact subsets of the full line.
+The regularized zeta function and the divided difference evaluate both removable terms. -/
+theorem heckeLogDerivPolynomial_normTwist_remainder_tendstoUniformlyOn
+    (χ : U[F]) (t₀ : ℝ)
+    (hχ : ideleClassNormTwist χ 0 = ideleClassNormTwist (1 : U[F]) (-Complex.I * t₀))
+    (Z : ℂ → ℂ) (hZ : MeromorphicNFOn Z univ)
+    (hSeries : ∀ s : halfPlane, Z s = dedekindZeta F s)
+    (K : Set ℂ) (hK : IsCompact K) (hKline : K ⊆ oneLine) :
+    TendstoUniformlyOn (fun (x : ℝ) (s : ℂ) ↦ heckeLogDerivPolynomial χ x s +
+      logDeriv (toMeromorphicNFOn (fun z ↦ (z - 1) * Z z) univ) (s - Complex.I * t₀) -
+      dslope (fun u : ℂ ↦ (x : ℂ) ^ u) 0 (1 + Complex.I * t₀ - s))
+      (fun _ ↦ 0) atTop K := by
+  obtain ⟨R, hR⟩ := hK.isBounded.exists_norm_le
+  obtain ⟨g, hg, hbound⟩ := heckeLogDerivPolynomial_normTwist_main χ t₀ hχ Z hZ hSeries
+    (le_max_left 0 (R + |t₀|)) (b := 1 / 2) (by norm_num)
+  have hf := heckeLogDerivPolynomial_floor_tendsto (b := 1 / 2) (by norm_num)
+  have hf' := hf.mono_right inf_le_left
+  rw [← eventually_inf_principal] at hbound
+  have hbound' := hf.eventually hbound
+  rw [Metric.tendstoUniformlyOn_iff]
+  intro ε hε
+  have hhalf : 0 < ε / 2 := half_pos hε
+  have hinv := tendsto_inv_atTop_zero.comp hf'
+  filter_upwards [hbound', (hg.comp hf').eventually (gt_mem_nhds hhalf),
+    hinv.eventually (gt_mem_nhds hhalf), hf'.eventually_ge_atTop 1,
+    eventually_ge_atTop (0 : ℝ)] with x hx hgx hix hn hx0 s hsK
+  have hs := hKline hsK
+  have hs1 : s.re = 1 := hs
+  have hM : |s.im - t₀| ≤ max 0 (R + |t₀|) :=
+    le_max_of_le_right (by linarith [Complex.abs_im_le_norm s, hR s hsK, abs_sub s.im t₀])
+  let n : ℝ := ⌊x⌋₊
+  have hn0 : 0 < n := zero_lt_one.trans_le hn
+  have hnx : n ≤ x := Nat.floor_le hx0
+  have hdiff := heckeLogDerivPolynomial_dslope_cutoff hn0 hnx
+    (z := 1 + Complex.I * t₀ - s) (by simp [hs1])
+  have hdiff' : _ ≤ n⁻¹ := hdiff.trans
+    ((mul_le_mul_of_nonneg_left (by linarith [Nat.lt_floor_add_one x] : x - n ≤ 1)
+      (inv_nonneg.mpr hn0.le)).trans_eq (mul_one _))
+  rw [dist_zero_left, heckeLogDerivPolynomial_floor χ x s, ← sub_add_sub_cancel
+    (heckeLogDerivPolynomial χ n s +
+      logDeriv (toMeromorphicNFOn (fun v ↦ (v - 1) * Z v) univ) (s - Complex.I * t₀))
+    (dslope (fun u : ℂ ↦ (n : ℂ) ^ u) 0 (1 + Complex.I * t₀ - s))]
+  refine (norm_add_le _ _).trans_lt ?_
+  rw [norm_sub_rev (dslope (fun u : ℂ ↦ (n : ℂ) ^ u) 0 (1 + Complex.I * t₀ - s))]
+  have hsum := add_lt_add ((hx s hs hM).trans_lt hgx) (hdiff'.trans_lt hix)
+  linarith only [hsum]
+
+/-- Paper: Theorem B.7.1.2(1), Equation (B.7.1.9), p. 798. At the pole the cutoff polynomial
+differs from the logarithm by a bounded quantity. The bound and the threshold depend only
+on the number field. -/
+theorem heckeLogDerivPolynomial_at_pole (F : Type*) [Field F] [NumberField F] :
+    ∃ C : ℝ, 0 < C ∧ ∀ᶠ x : ℝ in atTop, ∀ (χ : U[F]) (t₀ : ℝ),
+      ideleClassNormTwist χ 0 = ideleClassNormTwist (1 : U[F]) (-Complex.I * t₀) →
+      ‖heckeLogDerivPolynomial χ x (1 + Complex.I * t₀) - (Real.log x : ℂ)‖ ≤ C := by
   classical
   obtain ⟨Z₀, hZ, hS⟩ := finiteHeckeL_exists_continuation (1 : U[F])
   have hSeries : ∀ s : halfPlane, Z₀ s = dedekindZeta F s :=
     fun s ↦ (hS s).trans (heckeLogDerivPolynomial_perron_error_zeta s)
   set W := toMeromorphicNFOn (fun v ↦ (v - 1) * Z₀ v) univ with hW
-  obtain ⟨g, hg, hbound⟩ := heckeLogDerivPolynomial_normTwist_main χ t₀ hχ Z₀ hZ hSeries (M := 0) le_rfl
+  obtain ⟨g, hg, hbound⟩ := heckeLogDerivPolynomial_normTwist_main (1 : U[F]) 0 (by simp)
+    Z₀ hZ hSeries (M := 0) le_rfl
     (b := 1 / 2) (by norm_num)
-  set p : ℂ := 1 + Complex.I * t₀ with hp
-  have hpl : p ∈ oneLine := by simp [hp]
+  have hpl : (1 : ℂ) ∈ oneLine := rfl
   -- At integers the remainder at the pole ordinate is bounded.
   obtain ⟨N, hN⟩ := eventually_atTop.mp (hbound.and (hg.eventually (gt_mem_nhds one_pos)))
   have hint (n : ℕ) (hn : N ≤ (n : ℝ)) (hn1 : 1 < n) :
-      ‖heckeLogDerivPolynomial χ n p - (Real.log n : ℂ)‖ ≤ 1 + ‖logDeriv W 1‖ := by
+      ‖heckeLogDerivPolynomial (1 : U[F]) n 1 - (Real.log n : ℂ)‖ ≤ 1 + ‖logDeriv W 1‖ := by
     obtain ⟨hb, hg1⟩ := hN n hn
     have hJ : (n : ℝ) ∈ perronCutoffSet (1 / 2) := by
       have := (perronCutoffSet_integer_half_integer (b := 1 / 2) (by norm_num) (n : ℤ)).1
       simpa using this
-    have h := hb hJ p hpl (by simp [hp])
+    have h := hb hJ 1 hpl (by simp)
     have hn0 : (0 : ℝ) < n := by exact_mod_cast (show 0 < n by omega)
     have hx0 : ((n : ℝ) : ℂ) ≠ 0 := by exact_mod_cast hn0.ne'
-    have hv : p - Complex.I * t₀ = 1 := by rw [hp]; ring
-    have hρ : 1 + Complex.I * t₀ - p = 0 := by rw [hp]; ring
     have hder : dslope (fun u : ℂ ↦ ((n : ℝ) : ℂ) ^ u) 0 0 = (Real.log n : ℂ) := by
       rw [dslope_same, (Complex.hasStrictDerivAt_const_cpow (Or.inl hx0)).hasDerivAt.deriv,
         Complex.cpow_zero, one_mul, Complex.ofReal_log hn0.le]
-    rw [hv, hρ, hder] at h
-    have hsplit : heckeLogDerivPolynomial χ n p - (Real.log n : ℂ) =
-        (heckeLogDerivPolynomial χ n p + logDeriv W 1 - (Real.log n : ℂ)) - logDeriv W 1 := by
+    simp only [Complex.ofReal_zero, mul_zero, add_zero, sub_zero, sub_self, hder] at h
+    have hsplit : heckeLogDerivPolynomial (1 : U[F]) n 1 - (Real.log n : ℂ) =
+        (heckeLogDerivPolynomial (1 : U[F]) n 1 + logDeriv W 1 - (Real.log n : ℂ)) - logDeriv W 1 := by
       ring
     rw [hsplit]
     refine (norm_sub_le _ _).trans ?_
     linarith
   -- Real cuts reduce to the integer below.
-  refine Asymptotics.IsBigO.of_bound (1 + ‖logDeriv W 1‖ + Real.log 2) ?_
-  filter_upwards [eventually_ge_atTop (max N 0 + 2)] with x hx
+  refine ⟨1 + ‖logDeriv W 1‖ + Real.log 2, by positivity, ?_⟩
+  filter_upwards [eventually_ge_atTop (max N 0 + 2)] with x hx χ t₀ hχ
   set n := ⌊x⌋₊ with hn
   have hN0 := le_max_left N 0
   have hN1 := le_max_right N 0
@@ -4103,9 +4252,24 @@ theorem heckeLogDerivPolynomial_at_pole (χ : U[F]) (t₀ : ℝ)
     have : (1 : ℝ) < n := by linarith
     exact_mod_cast this
   have hn0 : (0 : ℝ) < n := by exact_mod_cast (show 0 < n by omega)
-  have hpoly : heckeLogDerivPolynomial χ x p = heckeLogDerivPolynomial χ n p := by
-    unfold heckeLogDerivPolynomial
-    rw [Nat.floor_natCast]
+  have hpoly : heckeLogDerivPolynomial χ x (1 + Complex.I * t₀) =
+      heckeLogDerivPolynomial (1 : U[F]) n 1 := by
+    calc
+      _ = heckeLogDerivPolynomial (1 : U[F]) x 1 := by
+        rw [heckeLogDerivPolynomial_eq_sum_ideals, heckeLogDerivPolynomial_eq_sum_ideals]
+        apply finsum_congr
+        intro I
+        have hN : (I.val.absNorm : ℂ) ≠ 0 :=
+          Nat.cast_ne_zero.mpr (Ideal.absNorm_eq_zero_iff.not.mpr I.property.1)
+        rw [hχ, heckeLogDerivPolynomial_perron_error_vonMangoldt,
+          heckeLogDerivPolynomial_perron_error_vonMangoldt, neg_zero, Complex.cpow_zero, one_mul,
+          neg_mul, neg_neg, Complex.cpow_add _ _ hN, Complex.cpow_one]
+        have hpow : (I.val.absNorm : ℂ) ^ (Complex.I * t₀) ≠ 0 :=
+          fun h ↦ hN ((Complex.cpow_eq_zero_iff _ _).mp h).1
+        field_simp [hpow]
+      _ = _ := by
+        unfold heckeLogDerivPolynomial
+        rw [Nat.floor_natCast]
   have hlog : |Real.log x - Real.log n| ≤ Real.log 2 := by
     have h1 : Real.log n ≤ Real.log x := Real.log_le_log hn0 hnx
     have h2 : Real.log x ≤ Real.log 2 + Real.log n := by
@@ -4114,14 +4278,57 @@ theorem heckeLogDerivPolynomial_at_pole (χ : U[F]) (t₀ : ℝ)
         (1 : ℝ) ≤ n)])
     rw [abs_of_nonneg (by linarith)]
     linarith
-  have hsplit : heckeLogDerivPolynomial χ x p - (Real.log x : ℂ) =
-      (heckeLogDerivPolynomial χ n p - (Real.log n : ℂ)) -
+  have hsplit : heckeLogDerivPolynomial χ x (1 + Complex.I * t₀) - (Real.log x : ℂ) =
+      (heckeLogDerivPolynomial (1 : U[F]) n 1 - (Real.log n : ℂ)) -
         ((Real.log x - Real.log n : ℝ) : ℂ) := by
     rw [hpoly]; push_cast; ring
-  rw [hsplit, norm_one, mul_one]
+  rw [hsplit]
   refine (norm_sub_le _ _).trans ?_
   rw [Complex.norm_real, Real.norm_eq_abs]
   linarith [hint n hNn hn1]
+
+/-- Paper: Theorem B.7.1.2(1), proof of (B.7.1.9), p. 801. At the pole the cutoff
+polynomial minus `log x` tends to the negative of the finite part of the Dedekind zeta
+logarithmic derivative at one. The same finite part works for every norm twist. -/
+theorem heckeLogDerivPolynomial_at_pole_tendsto (Z : ℂ → ℂ) (hZ : MeromorphicNFOn Z univ)
+    (hSeries : ∀ s : halfPlane, Z s = dedekindZeta F s) :
+    ∃ cF : ℂ, Tendsto (fun z : ℂ ↦ logDeriv Z z + 1 / (z - 1)) (𝓝[≠] 1) (𝓝 cF) ∧
+      ∀ (χ : U[F]) (t₀ : ℝ),
+        ideleClassNormTwist χ 0 = ideleClassNormTwist (1 : U[F]) (-Complex.I * t₀) →
+        Tendsto (fun x : ℝ ↦ heckeLogDerivPolynomial χ x (1 + Complex.I * t₀) - (Real.log x : ℂ))
+          atTop (𝓝 (-cF)) := by
+  obtain ⟨hord, han⟩ := heckeLogDerivPolynomial_normTwist_zeta Z hZ hSeries
+  obtain ⟨hWan, hWone, hWlog⟩ := heckeLogDerivPolynomial_normTwist_W Z hZ hord han
+  let W := toMeromorphicNFOn (fun z ↦ (z - 1) * Z z) univ
+  have hWa : AnalyticAt ℂ W 1 := hWan 1 (by simp)
+  refine ⟨logDeriv W 1, ?_, ?_⟩
+  · have hZne : ∀ᶠ z : ℂ in 𝓝[≠] 1, Z z ≠ 0 :=
+      (meromorphicOrderAt_ne_top_iff_eventually_ne_zero (hZ (mem_univ 1)).meromorphicAt).mp
+        (by rw [hord]; simp)
+    have hre : ∀ᶠ z : ℂ in 𝓝 1, 0 < z.re :=
+      (isOpen_lt continuous_const Complex.continuous_re).mem_nhds (by simp)
+    have hc : ContinuousAt (logDeriv W) 1 := (hWa.deriv.div hWa hWone).continuousAt
+    refine (hc.tendsto.mono_left nhdsWithin_le_nhds).congr' ?_
+    filter_upwards [hZne, hre.filter_mono nhdsWithin_le_nhds, self_mem_nhdsWithin] with z hz hr hne
+    have h := (hWlog z hr hne hz).2
+    change logDeriv Z z = logDeriv W z - (z - 1)⁻¹ at h
+    rw [h, one_div, sub_add_cancel]
+  · intro χ t₀ hχ
+    let p : ℂ := 1 + Complex.I * t₀
+    have hp : p ∈ oneLine := by change p.re = 1; simp [p]
+    have hKline : ({p} : Set ℂ) ⊆ oneLine := singleton_subset_iff.mpr hp
+    have h := (heckeLogDerivPolynomial_normTwist_remainder_tendstoUniformlyOn χ t₀ hχ Z hZ
+      hSeries {p} isCompact_singleton hKline).tendsto_at (mem_singleton p)
+    have h' := h.sub (tendsto_const_nhds (x := logDeriv W 1) (f := atTop))
+    rw [zero_sub] at h'
+    refine h'.congr' ?_
+    filter_upwards [eventually_gt_atTop (0 : ℝ)] with x hx
+    change heckeLogDerivPolynomial χ x p + logDeriv W (p - Complex.I * t₀) -
+      dslope (fun u : ℂ ↦ (x : ℂ) ^ u) 0 (1 + Complex.I * t₀ - p) - logDeriv W 1 =
+      heckeLogDerivPolynomial χ x p - (Real.log x : ℂ)
+    rw [show p - Complex.I * t₀ = 1 by dsimp [p]; ring,
+      show 1 + Complex.I * t₀ - p = 0 from sub_self p, heckeLogDerivPolynomial_dslope_zero hx]
+    ring
 
 /-- A unitary character does not increase the coefficients in norm. -/
 private theorem heckeLogDerivPolynomial_of_nontrivial_on_normOne_coeff_le (χ : U[F]) (n : ℕ) :
@@ -4259,20 +4466,22 @@ private theorem heckeLogDerivPolynomial_of_nontrivial_on_normOne_logDeriv (χ : 
     ∃ C T₁ : ℝ, 0 < C ∧ ∀ z : ℂ, T₁ ≤ |z.im| →
       1 - α * (A / Real.log (B * (|z.im| + 3))) ≤ z.re →
       ‖logDeriv L z‖ ≤ C * (Real.log |z.im|) ^ 2 := by
-  obtain ⟨C, hC, hmain⟩ := finiteHeckeL_logDeriv_isBigO_of_zeroFree χ L Z hL hSeries
-    hZ hZSeries α hα.1 hα.2 hdisc
   obtain ⟨hmaps, hdiff, hanti, hderiv, hO⟩ :=
     dedekindZeta_perron_left_bound_width A B hA hB hwidth
-  obtain ⟨-, hbig⟩ := hmain (fun t : ℝ ↦ A / Real.log (B * (t + 3))) hmaps hdiff hanti hderiv
-    hO hzero
+  obtain ⟨-, hmain⟩ := finiteHeckeL_logDeriv_isBigO_of_zeroFree χ L hL hSeries α hα.1 hα.2
+    (fun t : ℝ ↦ A / Real.log (B * (t + 3))) hmaps hdiff hanti hderiv hO hzero
+  have hshift : (fun x : ℝ ↦ 2 + x) ~[atTop] id :=
+    Asymptotics.IsEquivalent.refl.const_add_of_norm_tendsto_atTop tendsto_norm_atTop_atTop
+  obtain ⟨C, hC, hbig⟩ := (hmain.trans (((hshift.log tendsto_id).pow 2).isBigO.comp_tendsto
+    ((tendsto_comap (f := abs ∘ Complex.im)).mono_left inf_le_left))).exists_pos
   rw [Asymptotics.isBigOWith_iff, eventually_inf_principal, eventually_comap,
     eventually_atTop] at hbig
   obtain ⟨T₁, hT₁⟩ := hbig
   refine ⟨C, T₁, hC, fun z hz hre ↦ ?_⟩
   have h := hT₁ |z.im| hz z rfl hre
-  rwa [Real.norm_of_nonneg (sq_nonneg _)] at h
+  simpa only [Function.comp_apply, Pi.pow_apply, id_eq, Real.norm_of_nonneg (sq_nonneg _)] using h
 
-/-- Paper: (B.7.1.17), p. 648, and the estimates (B.7.1.12)–(B.7.1.14). The integrand has only
+/-- Paper: (B.7.1.17), p. 801, and the estimates (B.7.1.12)–(B.7.1.14). The integrand has only
 the pole at `0`, so the truncated Perron integral of `-L'/L` is `-L'/L(s)` up to the integrals
 over the left and horizontal edges of the rectangle. -/
 private theorem heckeLogDerivPolynomial_of_nontrivial_on_normOne_core (χ : U[F])
@@ -4447,11 +4656,10 @@ private theorem heckeLogDerivPolynomial_of_nontrivial_on_normOne_core (χ : U[F]
       x ^ (-δ) * Real.log h ^ 3) := by positivity
   nlinarith [mul_nonneg hCh.le hY, mul_nonneg hCl.le hX]
 
-/-- Paper: Theorem B.7.1.2(2), Equation (B.7.1.10), p. 646. For a character
+/-- Paper: Theorem B.7.1.2(2), Equation (B.7.1.10), p. 798. For a character
 nontrivial on the norm-one subgroup, the cutoff polynomial on the 1-line is the
 negative logarithmic derivative plus an analytic remainder that tends uniformly
-to zero on compact subsets along `J_b`.
-Deviation: The positive parameter `b` occurring in part (1) is made explicit. -/
+to zero on compact subsets along `J_b` for each `b > 0`. -/
 theorem heckeLogDerivPolynomial_of_nontrivial_on_normOne (χ : U[F])
     (hχ : χ.toMonoidHom.comp (ideleClassNorm F).ker.subtype ≠ 1)
     (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
@@ -4474,8 +4682,9 @@ theorem heckeLogDerivPolynomial_of_nontrivial_on_normOne (χ : U[F])
       (le_antisymm (hzero v (by rw [hv]; linarith [div_pos hA₀ hlz]))
         hLa.meromorphicOrderAt_nonneg)⟩
   obtain ⟨R, hR⟩ := hK.isBounded.exists_norm_le
-  obtain ⟨C₁, hC₁, hper⟩ := heckeLogDerivPolynomial_perron_error_generic χ
-    (fun w ↦ -logDeriv L w) (heckeLogDerivPolynomial_of_nontrivial_on_normOne_hasSum χ L hL hSeries) (heckeLogDerivPolynomial_of_nontrivial_on_normOne_coeff_le χ) Z hZ hZSeries
+  obtain ⟨C₁, hC₁, h⟩ := heckeLogDerivPolynomial_perron_error_generic F
+  have hper := h χ _ (heckeLogDerivPolynomial_of_nontrivial_on_normOne_hasSum χ L hL hSeries)
+    (heckeLogDerivPolynomial_of_nontrivial_on_normOne_coeff_le χ)
   obtain ⟨A, B, α, C₂, T₀, hA, hB, hα, hC₂, hT₀, hcore⟩ :=
     heckeLogDerivPolynomial_of_nontrivial_on_normOne_core χ hχ L hL hSeries Z hZ hZSeries
   obtain ⟨C₃, hC₃, hlog⟩ := heckeLogDerivPolynomial_perron_error_coeff_log (F := F)
@@ -4499,7 +4708,26 @@ theorem heckeLogDerivPolynomial_of_nontrivial_on_normOne (χ : U[F])
     rw [sub_neg_eq_add] at h
     exact h.trans_lt hgx
 
--- TODO(paper-gap): The uniform limit away from the pole does not justify taking
--- the limit at the pole in (B.7.1.9). The contour there has a double pole.
+/-- Paper: Theorem B.7.1.2(2), proof of (B.7.1.10), pp. 801–802. For a character nontrivial on
+the norm-one subgroup, the remainder tends uniformly to zero on each compact set of the
+line as the real cutoff tends to infinity. -/
+theorem heckeLogDerivPolynomial_of_nontrivial_on_normOne_remainder_tendstoUniformlyOn
+    (χ : U[F]) (hχ : χ.toMonoidHom.comp (ideleClassNorm F).ker.subtype ≠ 1)
+    (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
+    (K : Set ℂ) (hK : IsCompact K) (hKline : K ⊆ oneLine) :
+    TendstoUniformlyOn (fun x s ↦ heckeLogDerivPolynomial χ x s + logDeriv L s)
+      (fun _ ↦ 0) atTop K := by
+  obtain ⟨error, herr, hlim⟩ := heckeLogDerivPolynomial_of_nontrivial_on_normOne χ hχ L hL hSeries
+    K hK hKline (b := 1 / 2) (by norm_num)
+  have hf := heckeLogDerivPolynomial_floor_tendsto (b := 1 / 2) (by norm_num)
+  rw [Metric.tendstoUniformlyOn_iff] at hlim ⊢
+  intro ε hε
+  filter_upwards [hf.eventually (hlim ε hε), (hf.mono_right inf_le_left).eventually_gt_atTop 1]
+    with x hx hx₁ s hs
+  have he := (herr _ hx₁).2 s (hKline hs)
+  have hcancel : -logDeriv L s + error (⌊x⌋₊ : ℝ) s + logDeriv L s =
+      error (⌊x⌋₊ : ℝ) s := by ring
+  rw [heckeLogDerivPolynomial_floor χ x s, he, hcancel]
+  exact hx s hs
 
 end RiemannMasullo

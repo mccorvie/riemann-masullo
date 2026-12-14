@@ -3,6 +3,7 @@ module
 public import RiemannMasullo.Ch03_IdelicZeta.Sec3b
 public import RiemannMasullo.AppC_LCTVS.Sec5b
 public import RiemannMasullo.ForMathlib.Analysis.SpecialFunctions.Pow.Complex
+import RiemannMasullo.Ch03_IdelicZeta.Sec4_Imports
 import all RiemannMasullo.Ch03_IdelicZeta.Sec3
 import RiemannMasullo.ForMathlib.NumberTheory.NumberField.Completion.FinitePlace
 import RiemannMasullo.ForMathlib.Analysis.MellinTransform.Holomorphic
@@ -29,9 +30,10 @@ import RiemannMasullo.ForMathlib.MeasureTheory.Group.Arithmetic
 /-!
 # Eigendistributions and Weil's identity
 
-Masullo, §3.4, pp. 141–153. Page 154 is blank. The zeta integrals use the
-Tamagawa measures from Appendix A. The local factorization recalled in
-Notation 3.4.1.1 is `heckeCharacter_eq_prod_restrictions` from §3.1.
+Masullo, §3.4, pp. 117–134. The zeta integrals use the
+Tamagawa measures from Appendix A. Notation 3.4.1.1 recalls the local factorization
+`heckeCharacter_eq_prod_restrictions` and the component coordinates given by
+`quasiCharacterParametrization_of_split` in §3.1.
 -/
 
 @[expose] public noncomputable section
@@ -74,13 +76,13 @@ local notation "positive" => (relativeRightHalfPlane (G := C_F) (ideleClassNorm 
 local instance instMeasurableSpaceUnitsAdicCompletionSec4 (v : V) :
     MeasurableSpace (v.adicCompletion F)ˣ := borel _
 
-/-- Paper: Equation (3.4.1.2), p. 143. The archimedean integral uses the
+/-- Paper: Equation (3.4.1.2), p. 118. The archimedean integral uses the
 restriction of the quasi-character along insertion of the archimedean ideles. -/
 def weilArchimedeanIntegral (fArch : ℬ(AArch)) (c : X) : ℂ :=
   ∫ g : AArchˣ, fArch (Multiplicative.ofAdd g.val) *
     c (classOf (sIdeleInsertion F ∅ g)) ∂μArch
 
-/-- Paper: Equation (3.4.1.2), p. 143. The integral at the bare norm is the
+/-- Paper: Equation (3.4.1.2), p. 118. The integral at the bare norm is the
 integral of the test function weighted by the archimedean module. -/
 theorem weilArchimedeanIntegral_norm (fArch : ℬ(AArch)) :
     weilArchimedeanIntegral fArch (ideleClassNormTwist 1 1) =
@@ -92,7 +94,7 @@ theorem weilArchimedeanIntegral_norm (fArch : ℬ(AArch)) :
   change _ * (((ideleNorm F (sIdeleInsertion F ∅ g) : ℝ≥0) : ℝ) : ℂ) = _
   rw [ideleNorm_sIdeleInsertion]
 
-/-- Paper: Theorem 3.4.1.1, p. 143. The archimedean integrand is absolutely
+/-- Paper: Theorem 3.4.1.1, p. 118. The archimedean integrand is absolutely
 integrable at each quasi-character of positive abscissa. -/
 theorem weilArchimedeanIntegral_integrable (fArch : ℬ(AArch)) (c : X) (hc : c ∈ positive) :
     Integrable (fun g : AArchˣ ↦ fArch (Multiplicative.ofAdd g.val) *
@@ -134,7 +136,7 @@ theorem weilArchimedeanIntegral_integrable (fArch : ℬ(AArch)) (c : X) (hc : c 
   rw [norm_mul, norm_mul, hnorm]
 
 open Classical in
-/-- Paper: Equations (3.4.1.3)–(3.4.1.4), p. 143. At an unramified place,
+/-- Paper: Equations (3.4.1.3)–(3.4.1.4), pp. 118–119. At an unramified place,
 subtract the test function pulled back by inverse uniformizer multiplication
 before integrating. At a ramified place, integrate the original test function. -/
 def weilModifiedFiniteIntegral (v : V) (π : (v.adicCompletion F)ˣ)
@@ -144,7 +146,7 @@ def weilModifiedFiniteIntegral (v : V) (π : (v.adicCompletion F)ˣ)
     (finitePlaceRestriction F v c)
 
 open Classical in
-/-- Paper: Theorem 3.4.1.1, pp. 143–144. The finite-place integrals of the
+/-- Paper: Theorem 3.4.1.1, pp. 118–120. The finite-place integrals of the
 modified compact-open indicators are absolutely convergent at positive abscissa. -/
 theorem weilModifiedFiniteIntegral_integrable (v : V) (π : (v.adicCompletion F)ˣ)
     (hπ : (valuation(v)).IsUniformizer π.val) (K : Set (v.adicCompletion F))
@@ -301,7 +303,7 @@ private theorem integerRing_difference_eq_integerUnits (v : V) (π : (v.adicComp
       rw [indicator_of_notMem hx, indicator_of_notMem hx', indicator_of_notMem hU, sub_zero]
   exact htest
 
-/-- Paper: Theorem 3.4.1.1, p. 144. At an unramified place the modified
+/-- Paper: Theorem 3.4.1.1, p. 118. At an unramified place the modified
 integer-ring indicator integrates to the Tamagawa mass of the integer units. -/
 theorem weilModifiedFiniteIntegral_integerRing (v : V) (π : (v.adicCompletion F)ˣ)
     (hπ : (valuation(v)).IsUniformizer π.val) (c : X)
@@ -341,14 +343,14 @@ theorem weilModifiedFiniteIntegral_integerRing (v : V) (π : (v.adicCompletion F
   rw [htest]
   exact localIdelicZetaIntegral_indicator (μv v) _ U hUo.measurableSet hUc.measure_ne_top hcU
 
-/-- Paper: Equation (3.4.1.1), p. 143. The modified zeta function is the
+/-- Paper: Equation (3.4.1.1), p. 118. The modified zeta function is the
 archimedean integral times the product of the modified finite integrals. -/
 def weilModifiedZeta (fArch : ℬ(AArch)) (K : (v : V) → Set (v.adicCompletion F))
     (uniformizer : (v : V) → (v.adicCompletion F)ˣ) (c : X) : ℂ :=
   weilArchimedeanIntegral fArch c *
     (∏' v : V, weilModifiedFiniteIntegral v (uniformizer v) ((K v).indicator (fun _ ↦ 1)) c)
 
-/-- Paper: Theorem 3.4.1.1, pp. 143–144. When the character is unramified
+/-- Paper: Theorem 3.4.1.1, pp. 118–120. When the character is unramified
 at every finite place and every local test is the integer-ring indicator,
 the finite product contributes the product of integer-unit masses. -/
 theorem weilModifiedZeta_integerRings (fArch : ℬ(AArch))
@@ -392,7 +394,7 @@ private theorem weilModifiedFiniteIntegral_eventually_one
   rw [hv, weilModifiedFiniteIntegral_integerRing v _ (hπ v) c (hcS v hvS), hm]
   simp
 
-/-- Paper: Theorem 3.4.1.1, p. 143. The finite-place factors of the modified
+/-- Paper: Theorem 3.4.1.1, p. 118. The finite-place factors of the modified
 zeta product differ from one by an absolutely summable family. -/
 theorem weilModifiedZeta_summable
     (K : (v : V) → Set (v.adicCompletion F))
@@ -408,7 +410,7 @@ theorem weilModifiedZeta_summable
   filter_upwards [h] with v hv
   simp [hv c (mem_singleton c)]
 
-/-- Paper: Theorem 3.4.1.1, p. 143. The net of partial modified products
+/-- Paper: Theorem 3.4.1.1, p. 118. The net of partial modified products
 converges uniformly on compact sets of quasi-characters of positive abscissa. -/
 theorem weilModifiedZeta_tendstoUniformlyOn (fArch : ℬ(AArch))
     (K : (v : V) → Set (v.adicCompletion F))
@@ -476,7 +478,7 @@ private theorem analyticOnNhd_integral_normTwist {G : Type*} [TopologicalSpace G
 
 end
 
-/-- Paper: Theorem 3.4.1.1, p. 143. The modified zeta product is holomorphic
+/-- Paper: Theorem 3.4.1.1, p. 118. The modified zeta product is holomorphic
 on the positive half-plane in each unitary norm-twist coordinate. -/
 theorem weilModifiedZeta_analyticOn (fArch : ℬ(AArch))
     (K : (v : V) → Set (v.adicCompletion F))
@@ -538,7 +540,8 @@ theorem weilModifiedZeta_analyticOn (fArch : ℬ(AArch))
 
 section
 
-private def quasiCharacterPhase {G : Type*} [Group G] [TopologicalSpace G]
+/-- The unitary phase of a quasi-character is its value divided by its modulus. -/
+def quasiCharacterPhase {G : Type*} [Group G] [TopologicalSpace G]
     (d : QuasiCharacter G) : PontryaginDual G := by
   have hn (x : G) : (‖d x‖ : ℂ) ≠ 0 :=
     Complex.ofReal_ne_zero.mpr (norm_ne_zero_iff.mpr ((Group.isUnit x).map d).ne_zero)
@@ -555,7 +558,7 @@ private def quasiCharacterPhase {G : Type*} [Group G] [TopologicalSpace G]
 
 end
 
-/-- Paper: Proof of Theorem 3.4.1.1, p. 144. For a character of positive abscissa
+/-- Paper: Proof of Theorem 3.4.1.1, p. 118. For a character of positive abscissa
 unramified at every finite place, the archimedean integral equals the continued
 S-idelic Z-function with no finite places. -/
 theorem weilArchimedeanIntegral_eq_sLocal (fArch : ℬ(AArch)) (c : X)
@@ -580,10 +583,6 @@ theorem weilArchimedeanIntegral_eq_sLocal (fArch : ℬ(AArch)) (c : X)
   rw [← ideleNorm_sIdeleInsertion, ← Complex.ofReal_cpow (by positivity)]
   change c y = c y / (‖c y‖ : ℂ) * (((normℝ y) ^ a : ℝ) : ℂ)
   rw [← hnorm, div_mul_cancel₀ _ (Complex.ofReal_ne_zero.mpr (norm_ne_zero_iff.mpr ((Group.isUnit y).map c).ne_zero))]
-
--- TODO(paper-gap): Equations (3.4.1.5)–(3.4.1.6) omit the outside integer-unit masses.
--- In (3.4.1.6) the ramified finite Euler factors are one, and the continuation
--- on the positive half-plane can have a pole. Footnote 3 asks for the product comparison.
 
 section
 
@@ -685,11 +684,8 @@ private theorem sLocalIntegral_arch_mul_prod (S : Finset V) (fS : ℬ(SAdeleRing
 end
 
 open Classical in
-/-- Paper: Equation (3.4.1.5), p. 143. The modified product factors through the
-S₀-idelic integral over the archimedean and ramified places, with modified factors at
-the remaining exceptional places in S.
-Deviation: The Tamagawa masses of the integer units outside S are included. The finite
-sets S₀ and S index only finite places, since all archimedean places are implicit. -/
+/-- Paper: Equation (3.4.1.5), p. 119. The outside unit masses multiply the integral
+over the archimedean and ramified places and the remaining modified factors in S. -/
 theorem weilModifiedZeta_eq_sLocal (S₀ S : Finset V) (hS : S₀ ⊆ S)
     (fArch : ℬ(AArch)) (fS₀ : ℬ(SAdeleRing F S₀))
     (K : (v : V) → Set (v.adicCompletion F))
@@ -1031,10 +1027,8 @@ private theorem localIntegerRingIntegral_eq_mass_mul_euler (v : V) (χ : Pontrya
   rw [he]
   field_simp [finiteHeckeEulerFactor_ne_zero_of_one_lt χ v s hs]
 
-/-- Paper: Equation (3.4.1.6), p. 143, in the form used on p. 231. The zeta integral
-of a test extended from S is its S-idelic zeta integral times the outside Euler product.
-Deviation: The Tamagawa masses of the integer units outside S are included. This is the
-absolute-convergence form of the identity, with an arbitrary S-adelic test function. -/
+/-- Paper: Theorem 3.4.1.1, p. 120. For a test extended from S by integer-ring indicators,
+the outside factors give the product of the unit masses and the outside Euler factors. -/
 theorem weilIdentity_unramifiedOutside (S : Finset V) (fS : ℬ(SAdeleRing F S))
     (χ : PontryaginDual C_F) (s : ℂ) (hs : 1 < s.re)
     (hc : ideleClassNormTwist χ s ∈ unramifiedOutside F S) :
@@ -1140,10 +1134,37 @@ private theorem meromorphic_eq_of_eq_on_right (U : Set ℂ) (hU : IsPreconnected
   have hz' := (hf.sub hg).meromorphicOrderAt_eq_top_of_isPreconnected hU h₂ hz he
   exact (meromorphicOrderAt_eq_top_iff.mp hz').mono fun w hw _ ↦ sub_eq_zero.mp hw
 
-/-- Paper: Equation (3.4.1.6), pp. 143–144, as applied on p. 231. For a test extended
-from S, the global Z-function is the S-local Z-function times the continued outside
-Euler product and the outside integer-unit masses.
-Deviation: The continuation is expressed away from a discrete set of exponents. -/
+private theorem sIdeleRestriction_zero_phase (S : Finset V) (χ : PontryaginDual C_F)
+    (hc : ideleClassNormTwist χ 0 ∈ unramifiedOutside F S) :
+    let cS := sIdeleRestriction F S ⟨ideleClassNormTwist χ 0, hc⟩
+    cS = (circleToComplex).comp (quasiCharacterPhase cS) := by
+  intro cS
+  have hnorm (x : SIdeleQuotient F S) : ‖cS x‖ = 1 := by
+    obtain ⟨g, rfl⟩ := QuotientGroup.mk_surjective x
+    change ‖(χ (classOf (sIdeleInsertion F S g)) : ℂ) * _ ^ (0 : ℂ)‖ = 1
+    simp
+  ext1 x
+  change cS x = cS x / (‖cS x‖ : ℂ)
+  rw [hnorm, Complex.ofReal_one, div_one]
+
+private theorem sIdeleRestriction_twist (S : Finset V) (χ : PontryaginDual C_F)
+    (hc : ideleClassNormTwist χ 0 ∈ unramifiedOutside F S) (z : ℂ)
+    (hu : ideleClassNormTwist χ z ∈ unramifiedOutside F S) :
+    sIdeleRestriction F S ⟨ideleClassNormTwist χ z, hu⟩ =
+      quasiCharacterNormTwist (sIdeleQuotientNorm F S)
+        (isProperMap_sIdeleQuotientNorm F S).continuous
+        (sIdeleRestriction F S ⟨ideleClassNormTwist χ 0, hc⟩) z := by
+  ext1 x
+  obtain ⟨g, rfl⟩ := QuotientGroup.mk_surjective x
+  rw [sIdeleRestriction_mk]
+  let y : C_F := classOf (sIdeleInsertion F S g)
+  change (χ y : ℂ) * (normℝ y : ℂ) ^ z =
+    ((χ y : ℂ) * (normℝ y : ℂ) ^ (0 : ℂ)) * (((sIdeleQuotientNorm F S (QuotientGroup.mk g) : ℝ≥0) : ℝ) : ℂ) ^ z
+  simp only [Complex.cpow_zero, mul_one, sIdeleQuotientNorm_mk, ← ideleNorm_sIdeleInsertion]
+  rfl
+
+/-- Paper: Equation (3.4.1.6), p. 119. The outside-S factorization for a test extended
+from S continues across the plane when the finite Hecke L-function does. -/
 theorem weilIdentity_unramifiedOutside_meromorphic (S : Finset V) (fS : ℬ(SAdeleRing F S))
     (χ : PontryaginDual C_F) (hc : ideleClassNormTwist χ 0 ∈ unramifiedOutside F S)
     (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ)
@@ -1160,26 +1181,12 @@ theorem weilIdentity_unramifiedOutside_meromorphic (S : Finset V) (fS : ℬ(SAde
   let m := sIdeleQuotientNorm F S
   let hm := (isProperMap_sIdeleQuotientNorm F S).continuous
   let ψ := quasiCharacterPhase cS
-  have hnorm (x : SIdeleQuotient F S) : ‖cS x‖ = 1 := by
-    obtain ⟨g, rfl⟩ := QuotientGroup.mk_surjective x
-    change ‖(χ (classOf (sIdeleInsertion F S g)) : ℂ) * _ ^ (0 : ℂ)‖ = 1
-    simp
-  have hbase : cS = (circleToComplex).comp ψ := by
-    ext1 x
-    change cS x = cS x / (‖cS x‖ : ℂ)
-    rw [hnorm, Complex.ofReal_one, div_one]
+  have hbase : cS = (circleToComplex).comp ψ := sIdeleRestriction_zero_phase S χ hc
   have hu (z : ℂ) : ideleClassNormTwist χ z ∈ unramifiedOutside F S := fun v hv ↦
     (ideleClassNormTwist_unramified_iff χ z v).mpr (hc v hv)
   have htwist (z : ℂ) : sIdeleRestriction F S ⟨ideleClassNormTwist χ z, hu z⟩ =
       quasiCharacterNormTwist m hm cS z := by
-    ext1 x
-    obtain ⟨g, rfl⟩ := QuotientGroup.mk_surjective x
-    rw [sIdeleRestriction_mk]
-    let y : C_F := classOf (sIdeleInsertion F S g)
-    change (χ y : ℂ) * (normℝ y : ℂ) ^ z =
-      ((χ y : ℂ) * (normℝ y : ℂ) ^ (0 : ℂ)) * (((m (QuotientGroup.mk g) : ℝ≥0) : ℝ) : ℂ) ^ z
-    simp only [Complex.cpow_zero, mul_one, m, sIdeleQuotientNorm_mk, ← ideleNorm_sIdeleInsertion]
-    rfl
+    exact sIdeleRestriction_twist S χ hc z (hu z)
   let A := ∏ᶠ v : {v : V // v ∉ S}, (((μv v.val) (v.val.adicCompletionIntegers F).units).toReal : ℂ)
   let Z (z : ℂ) := sLocalIdelicZFunction fS (quasiCharacterNormTwist m hm cS z)
   have hZ : MeromorphicOn Z univ := by
@@ -1210,10 +1217,8 @@ theorem weilIdentity_unramifiedOutside_meromorphic (S : Finset V) (fS : ℬ(SAde
       exact sLocalIdelicZFunction_eq_integral fS ⟨ψ, z, zero_lt_one.trans hz, by rw [hbase]⟩
     rw [he, mul_assoc (A * _)]
 
-/-- Paper: Equation (3.4.1.6), p. 143. For a pure tensor the zeta integral is the
-modified zeta product times the finite Hecke L-function on the absolute-convergence half-plane.
-Deviation: The modified product already contains the outside Tamagawa masses. The
-finite Hecke L-function has Euler factor one at every ramified place, as in §3.2. -/
+/-- Paper: Equation (3.4.1.6), p. 119. On the half-plane of absolute convergence,
+the zeta integral equals the modified product times the finite Hecke L-function. -/
 theorem weilIdentity_modifiedZeta (f : ℬ(𝔸[F])) (fArch : ℬ(AArch))
     (K : (v : V) → Set (v.adicCompletion F))
     (uniformizer : (v : V) → (v.adicCompletion F)ˣ)
@@ -1294,10 +1299,8 @@ theorem weilIdentity_modifiedZeta (f : ℬ(𝔸[F])) (fArch : ℬ(AArch))
   rw [Finset.prod_mul_distrib]
   ring
 
-/-- Paper: Equation (3.4.1.6), pp. 143–144. The pure-tensor identity extends to the
-positive half-plane for the continued zeta function and finite Hecke L-function.
-Deviation: The same normalization as in `weilIdentity_modifiedZeta` is used. The
-continuation is meromorphic, with equality expressed off a discrete set. -/
+/-- Paper: Equation (3.4.1.6), p. 119. The modified-product identity holds
+meromorphically on the positive half-plane. -/
 theorem weilIdentity_modifiedZeta_meromorphic (f : ℬ(𝔸[F])) (fArch : ℬ(AArch))
     (K : (v : V) → Set (v.adicCompletion F))
     (uniformizer : (v : V) → (v.adicCompletion F)ˣ)
@@ -1327,57 +1330,679 @@ end UnramifiedIdentity
 
 section Applications
 
--- TODO(paper-gap): Proposition 3.4.2.1 asserts Lebesgue integrability on the
--- relative one-line. The standard test function over ℚ gives absolute divergence.
+/-- Paper: Proposition 3.4.2.1, p. 121. The relative one-line keeps every nontrivial
+norm-one component. On the trivial component it keeps heights of absolute value at least A. -/
+def weilBoundaryLine (A : ℝ) : Set X :=
+  {c | quasiCharacterAbscissa (ideleClassNorm F) (isProperMap_ideleClassNorm F)
+          (ideleClassNorm_ne_one (F := F)) c = 1 ∧ normOneRestriction (ideleClassNorm F) c ≠ 1} ∪
+    {c | ∃ x : ℝ, A ≤ |x| ∧ c = ideleClassNormTwist 1 (1 + x * Complex.I)}
+
+private theorem normOneRestriction_pureNorm (s : ℂ) :
+    normOneRestriction (ideleClassNorm F) (ideleClassNormTwist (1 : PontryaginDual C_F) s) = 1 := by
+  ext1 u
+  change (1 : ℂ) * (normℝ u.val : ℂ) ^ s = 1
+  dsimp only
+  rw [show ideleClassNorm F u.val = 1 from u.property]
+  simp
+
+/-- Paper: Proposition 3.4.2.1, p. 121. On the norm-power chart both endpoints
+of the excluded open height interval belong to the boundary set. -/
+theorem mem_weilBoundaryLine_normTwist (A x : ℝ) (hA : 0 < A) :
+    ideleClassNormTwist (1 : PontryaginDual C_F) (1 + x * Complex.I) ∈ weilBoundaryLine A ↔
+      A ≤ |x| := by
+  constructor
+  · rintro (⟨_, hn⟩ | ⟨y, hy, he⟩)
+    · exact (hn (normOneRestriction_pureNorm _)).elim
+    · have h := trivial_normTwist_injective he
+      have hxy : x = y := by simpa using congrArg Complex.im h
+      rwa [hxy]
+  · exact fun hx ↦ Or.inr ⟨x, hx, rfl⟩
+
+private theorem boundary_abscissa {A : ℝ} {c : X} (hc : c ∈ weilBoundaryLine A) :
+    quasiCharacterAbscissa (ideleClassNorm F) (isProperMap_ideleClassNorm F)
+      (ideleClassNorm_ne_one (F := F)) c = 1 := by
+  rcases hc with h | ⟨x, _, rfl⟩
+  · exact h.1
+  · rw [ideleClassNormTwist_abscissa]
+    simp
+
+private theorem globalIdelicZFunction_continuousAt_boundary (f : ℬ(𝔸[F])) {A : ℝ}
+    (hA : 0 < A) {c : X} (hc : c ∈ weilBoundaryLine A) :
+    ContinuousAt (globalIdelicZFunction f) c := by
+  have hone : c ≠ 1 := by
+    intro h
+    have hσ := boundary_abscissa hc
+    rw [h] at hσ
+    simp [quasiCharacterAbscissa] at hσ
+  have hnorm : c ≠ ideleClassNormTwist (1 : PontryaginDual C_F) 1 := by
+    intro h
+    have h' : ideleClassNormTwist (1 : PontryaginDual C_F)
+        (1 + (0 : ℝ) * Complex.I) ∈ weilBoundaryLine A := by simpa [h] using hc
+    have := (mem_weilBoundaryLine_normTwist A 0 hA).mp h'
+    simp at this
+    exact hA.not_ge this
+  obtain ⟨χ, s, hs, _⟩ := tate_exists_normalized_twist c
+  obtain ⟨e, he, he₀, het⟩ := ideleClass_hasNormTwistCharts F c
+  have ha : AnalyticAt ℂ (fun z ↦ globalIdelicZFunction f (ideleClassNormTwist χ z)) s :=
+    (globalIdelicZFunction_poles f χ).1 s ⟨hs ▸ hone, hs ▸ hnorm⟩
+  have harg : ContinuousAt (fun d : X ↦ s + e d) c := continuousAt_const.add (e.continuousAt he)
+  have hz : ContinuousAt (fun z ↦ globalIdelicZFunction f (ideleClassNormTwist χ z)) (s + e c) := by
+    simpa only [he₀, add_zero] using ha.continuousAt
+  have hcomp := hz.comp (f := fun d : X ↦ s + e d) (x := c) harg
+  apply hcomp.congr_of_eventuallyEq
+  filter_upwards [e.open_source.mem_nhds he] with d hd
+  congr 1
+  ext1 u
+  have hu := het (e d) (e.map_source hd) u
+  rw [e.left_inv hd, hs] at hu
+  rw [hu]
+  change (χ u : ℂ) * (normℝ u : ℂ) ^ s * (normℝ u : ℂ) ^ (e d) =
+    (χ u : ℂ) * (normℝ u : ℂ) ^ (s + e d)
+  rw [Complex.cpow_add _ _ (Complex.ofReal_ne_zero.mpr (NNReal.coe_ne_zero.mpr (Units.ne_zero _))),
+    mul_assoc]
+
+/-- Paper: Proposition 3.4.2.1, p. 121. The continued zeta function is continuous
+on the relative one-line away from the specified interval. -/
+theorem globalIdelicZFunction_continuousOn_boundary (f : ℬ(𝔸[F])) (A : ℝ) (hA : 0 < A) :
+    ContinuousOn (globalIdelicZFunction f) (weilBoundaryLine A) := by
+  exact fun _ hc ↦ (globalIdelicZFunction_continuousAt_boundary f hA hc).continuousWithinAt
+
+private theorem ideleClassNormTwist_mul_pureNorm (χ : PontryaginDual C_F) (s z : ℂ) :
+    ideleClassNormTwist χ s * ideleClassNormTwist (1 : PontryaginDual C_F) z =
+      ideleClassNormTwist χ (s + z) := by
+  ext1 g
+  let b : ℂ := (normℝ g : ℂ)
+  change ((χ g : ℂ) * b ^ s) * (1 * b ^ z) = (χ g : ℂ) * b ^ (s + z)
+  rw [one_mul, mul_assoc, Complex.cpow_add _ _
+    (Complex.ofReal_ne_zero.mpr (NNReal.coe_ne_zero.mpr (Units.ne_zero _)))]
+
+private theorem continuous_boundaryTwist :
+    Continuous (fun p : ℝ × X ↦
+      p.2 * ideleClassNormTwist (1 : PontryaginDual C_F) (p.1 : ℂ)) := by
+  let : LocallyCompactSpace C_F := (ideleGroup_quotient.{_, 0} F).2.2.2.2.2.2.1
+  apply ContinuousMonoidHom.continuous_of_continuous_uncurry
+  change Continuous (fun p : (ℝ × X) × C_F ↦
+    p.1.2 p.2 * (1 * (normℝ p.2 : ℂ) ^ (p.1.1 : ℂ)))
+  simp only [one_mul]
+  have hb : Continuous (fun p : (ℝ × X) × C_F ↦ (normℝ p.2 : ℂ)) :=
+    (Complex.continuous_ofReal.comp (NNReal.continuous_coe.comp
+      (Units.continuous_val.comp (isProperMap_ideleClassNorm F).continuous))).comp continuous_snd
+  exact (continuous_eval.comp ((continuous_snd.comp continuous_fst).prodMk continuous_snd)).mul
+    (hb.cpow (Complex.continuous_ofReal.comp (continuous_fst.comp continuous_fst)) fun p ↦
+      Complex.ofReal_mem_slitPlane.mpr (NNReal.coe_pos.mpr (Units.zero_lt _)))
+
+private theorem boundaryTwist_zero (c : X) :
+    c * ideleClassNormTwist (1 : PontryaginDual C_F) 0 = c := by
+  ext1 g
+  change c g * (1 * (normℝ g : ℂ) ^ (0 : ℂ)) = c g
+  rw [Complex.cpow_zero, mul_one, mul_one]
+
+private theorem boundaryTwist_mem_rightHalf {A : ℝ} {c : X} (hc : c ∈ weilBoundaryLine A)
+    {δ : ℝ} (hδ : 0 < δ) :
+    c * ideleClassNormTwist (1 : PontryaginDual C_F) (δ : ℂ) ∈
+      relativeRightHalfPlane (ideleClassNorm F) (isProperMap_ideleClassNorm F)
+        (ideleClassNorm_ne_one (F := F)) 1 := by
+  obtain ⟨χ, s, rfl, _⟩ := tate_exists_normalized_twist c
+  have hs := boundary_abscissa hc
+  rw [ideleClassNormTwist_abscissa] at hs
+  rw [ideleClassNormTwist_mul_pureNorm]
+  change 1 < quasiCharacterAbscissa (ideleClassNorm F) (isProperMap_ideleClassNorm F)
+    (ideleClassNorm_ne_one (F := F)) (ideleClassNormTwist χ (s + δ))
+  rwa [ideleClassNormTwist_abscissa, Complex.add_re, Complex.ofReal_re, hs, lt_add_iff_pos_right]
+
+/-- Paper: Proposition 3.4.2.1, p. 121. Positive real norm twists of the integral
+tend to the continued boundary value uniformly on each compact subset. -/
+theorem globalIdelicZFunction_boundary_abel (f : ℬ(𝔸[F])) (A : ℝ) (hA : 0 < A)
+    (K : Set X) (hK : IsCompact K) (hKA : K ⊆ weilBoundaryLine A) :
+    TendstoUniformlyOn (fun δ : ℝ ↦ fun c ↦
+      globalIdelicZetaIntegral f (c * ideleClassNormTwist 1 (δ : ℂ)))
+      (globalIdelicZFunction f) (𝓝[>] 0) K := by
+  let T (p : ℝ × X) := p.2 * ideleClassNormTwist (1 : PontryaginDual C_F) (p.1 : ℂ)
+  let Z := globalIdelicZFunction f
+  apply Metric.tendstoUniformlyOn_iff.mpr
+  intro ε hε
+  let U : Set (ℝ × X) := {p | dist (Z p.2) (Z (T p)) < ε}
+  have hU : ({0} : Set ℝ) ×ˢ K ⊆ interior U := by
+    rintro ⟨δ, c⟩ ⟨hδ, hc⟩
+    have he : δ = 0 := hδ
+    subst δ
+    have hT : T (0, c) = c := by
+      dsimp only [T, Complex.ofReal_zero]
+      exact boundaryTwist_zero c
+    have hZ := globalIdelicZFunction_continuousAt_boundary f hA (hKA hc)
+    have hZT : ContinuousAt (Z ∘ T) (0, c) :=
+      hZ.comp_of_eq (continuous_boundaryTwist (F := F)).continuousAt hT
+    have hd : ContinuousAt (fun p : ℝ × X ↦ dist (Z p.2) (Z (T p))) (0, c) :=
+      (hZ.comp continuous_snd.continuousAt).dist hZT
+    exact mem_interior_iff_mem_nhds.mpr (hd (Iio_mem_nhds (by simpa [hT] using hε)))
+  obtain ⟨D, W, hD, _, h0, hW, hDW⟩ :=
+    generalized_tube_lemma isCompact_singleton hK isOpen_interior hU
+  filter_upwards [mem_nhdsWithin_of_mem_nhds (hD.mem_nhds (h0 rfl)), self_mem_nhdsWithin] with δ hδD hδ
+  intro c hc
+  rw [← globalIdelicZFunction_eq_integral f (boundaryTwist_mem_rightHalf (hKA hc) hδ)]
+  exact interior_subset (hDW (show (δ, c) ∈ D ×ˢ W from ⟨hδD, hW hc⟩))
+
+attribute [local instance] globalZetaIdeleMeasurableSpace
+
+/-- Paper: Proposition 3.4.2.1, p. 121. The norm cutoff restricts the idele to
+integer units wherever the residue cardinality is at least X. -/
+def weilPrimeNormCutoff (R : ℝ) : Set I_F :=
+  {g | ∀ v : V, R ≤ (v.asIdeal.absNorm : ℝ) →
+    g.val.2 v ∈ v.adicCompletionIntegers F ∧ g.inv.2 v ∈ v.adicCompletionIntegers F}
+
+private theorem exists_weilCutoffStage (f : ℬ(𝔸[F])) (c : X) (R : ℝ) :
+    ∃ (S : Finset V) (fS : ℬ(SAdeleRing F S)),
+      sAdeleSchwartzToGlobal F S fS = f ∧ c ∈ unramifiedOutside F S ∧
+        (∀ v ∉ S, finiteLocalMultiplicativeTamagawaMeasure F v
+          (v.adicCompletionIntegers F).units = 1) ∧
+        weilPrimeNormCutoff R ⊆ outsideUnitIdeles S := by
+  classical
+  obtain ⟨T, fT, rfl⟩ := sAdeleSchwartzToGlobal_exhaustive F f
+  obtain ⟨U, hU⟩ : ∃ U : Finset V, c ∈ unramifiedOutside F U :=
+    mem_iUnion.mp ((iUnion_unramifiedOutside F).symm ▸ mem_univ c)
+  have hm : ∀ᶠ v : V in cofinite, finiteLocalMultiplicativeTamagawaMeasure F v
+      (v.adicCompletionIntegers F).units = 1 := by
+    simpa only [finiteLocalMultiplicativeTamagawaMeasure_integerUnits, eventually_cofinite]
+      using finiteLocalTamagawaMass_finite F
+  let D := (eventually_cofinite.mp hm).toFinset
+  obtain ⟨n, hn⟩ := exists_nat_gt R
+  let P := (Ring.HasFiniteQuotients.finite_absNorm_heightOneSpectrum_le (S := 𝓞 F) n).toFinset
+  let S := T ∪ (U ∪ (D ∪ P))
+  have hTS : T ⊆ S := Finset.subset_union_left
+  refine ⟨S, sAdeleSchwartzTransition F hTS fT,
+    LinearMap.congr_fun (sAdeleSchwartzToGlobal_comp F hTS) fT, ?_, ?_, ?_⟩
+  · exact fun v hv ↦ hU v (fun h ↦ hv (Finset.mem_union_right _ (Finset.mem_union_left _ h)))
+  · intro v hv
+    have hvD : v ∉ D := fun h ↦ hv (by simp [S, h])
+    simpa [D] using hvD
+  · intro g hg v hv
+    change g.val.2 v ∈ v.adicCompletionIntegers F ∧ g.inv.2 v ∈ v.adicCompletionIntegers F
+    apply hg v
+    have hvP : v ∉ P := fun h ↦ hv (by simp [S, h])
+    have hp : n < v.asIdeal.absNorm := Nat.lt_of_not_ge (by simpa [P] using hvP)
+    exact (hn.trans (by exact_mod_cast hp)).le
+
+private theorem sIdeleRestriction_positive_of_boundary (S : Finset V) {A : ℝ} (c : X)
+    (hc : c ∈ weilBoundaryLine A) (hu : c ∈ unramifiedOutside F S) :
+    ∃ (ψ : PontryaginDual (SIdeleQuotient F S)) (s : ℂ), 0 < s.re ∧
+      sIdeleRestriction F S ⟨c, hu⟩ =
+        quasiCharacterNormTwist (sIdeleQuotientNorm F S)
+          (isProperMap_sIdeleQuotientNorm F S).continuous ((circleToComplex).comp ψ) s := by
+  obtain ⟨χ, s, rfl, _⟩ := tate_exists_normalized_twist c
+  have hs := boundary_abscissa hc
+  rw [ideleClassNormTwist_abscissa] at hs
+  have hu₀ : ideleClassNormTwist χ 0 ∈ unramifiedOutside F S := fun v hv ↦
+    (ideleClassNormTwist_unramified_iff χ s v).mp (hu v hv)
+  let c₀ := sIdeleRestriction F S ⟨ideleClassNormTwist χ 0, hu₀⟩
+  refine ⟨quasiCharacterPhase c₀, s, by rw [hs]; exact zero_lt_one, ?_⟩
+  ext1 x
+  obtain ⟨g, rfl⟩ := QuotientGroup.mk_surjective x
+  rw [sIdeleRestriction_mk]
+  let y : C_F := classOf (sIdeleInsertion F S g)
+  have h₀ : c₀ (QuotientGroup.mk g) = (χ y : ℂ) := by
+    rw [sIdeleRestriction_mk]
+    change (χ y : ℂ) * _ ^ (0 : ℂ) = _
+    rw [Complex.cpow_zero, mul_one]
+  change (χ y : ℂ) * (normℝ y : ℂ) ^ s =
+    (c₀ (QuotientGroup.mk g) / (‖c₀ (QuotientGroup.mk g)‖ : ℂ)) *
+      ((((sIdeleQuotientNorm F S (QuotientGroup.mk g) : ℝ≥0) : ℝ) : ℂ) ^ s)
+  rw [h₀, Circle.norm_coe, Complex.ofReal_one, div_one, sIdeleQuotientNorm_mk, ← ideleNorm_sIdeleInsertion]
+  rfl
+
+private theorem integrableOn_outsideUnitIdeles (S : Finset V) (fS : ℬ(SAdeleRing F S)) {A : ℝ}
+    (c : X) (hc : c ∈ weilBoundaryLine A) (hu : c ∈ unramifiedOutside F S)
+    (hm : ∀ v ∉ S, finiteLocalMultiplicativeTamagawaMeasure F v (v.adicCompletionIntegers F).units = 1) :
+    IntegrableOn (fun g : I_F ↦ sAdeleSchwartzToGlobal F S fS (Multiplicative.ofAdd g.val) *
+      c (classOf g)) (outsideUnitIdeles S) (multiplicativeTamagawaMeasure F) := by
+  classical
+  let : BorelSpace I_F := ⟨rfl⟩
+  let := (fun {m} (_ : @Measure (SAdeleRing F S)ˣ m) ↦ m) (sMultiplicativeTamagawaMeasure F S)
+  let : BorelSpace (SAdeleRing F S)ˣ := sIdeleGroup_borelSpace
+  let (w : InfinitePlace F) : MeasurableSpace w.Completion := borel _
+  let (w : InfinitePlace F) : BorelSpace w.Completion := ⟨rfl⟩
+  let (w : InfinitePlace F) : BorelSpace w.Completionˣ := borelSpace_units_of_continuousInv₀ _
+  let (v : V) : MeasurableSpace (v.adicCompletion F)ˣ := borel _
+  let (v : V) : BorelSpace (v.adicCompletion F)ˣ := ⟨rfl⟩
+  let (v : V) : ProperSpace (v.adicCompletion F) := properSpace_adicCompletion v
+  let (w : InfinitePlace F) : SecondCountableTopology w.Completion :=
+    (InfinitePlace.Completion.isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
+  let (w : InfinitePlace F) : SecondCountableTopology w.Completionˣ :=
+    Units.isEmbedding_val₀.secondCountableTopology
+  let (v : S) : SecondCountableTopology (v.val.adicCompletion F)ˣ :=
+    Units.isEmbedding_val₀.secondCountableTopology
+  let Φ := sCoordinateIntegrand S fS c
+  let H (g : (SAdeleRing F S)ˣ) :=
+    fS (Multiplicative.ofAdd g.val) * sIdeleRestriction F S ⟨c, hu⟩ (QuotientGroup.mk g)
+  have hH : Integrable H (sMultiplicativeTamagawaMeasure F S) :=
+    sLocalIdelicZetaIntegral_integrable fS _ (sIdeleRestriction_positive_of_boundary S c hc hu)
+  have hΦ : H ∘ sUnitsOfCoordinates S = Φ := by
+    funext p
+    dsimp only [H, Φ, Function.comp_apply, sCoordinateIntegrand]
+    rw [sIdeleRestriction_mk]
+    apply congrArg (_ * ·)
+    let d : I_F →* ℂ := c.toMonoidHom.comp (QuotientGroup.mk' _)
+    change d (sIdeleInsertion F S _) = _
+    simp only [sIdeleInsertion, MonoidHom.mul_apply, MonoidHom.finsetProd_apply, MonoidHom.comp_apply,
+      map_mul, map_prod]
+    rfl
+  have hproj := (sUnitsOfCoordinates S).toMeasurableEquiv.measurableEmbedding.integrable_map_iff.mp hH
+  change Integrable (H ∘ sUnitsOfCoordinates S)
+    ((Measure.pi (infiniteLocalMultiplicativeTamagawaMeasure F)).prod
+      (Measure.pi fun v : S ↦ finiteLocalMultiplicativeTamagawaMeasure F v.val)) at hproj
+  rw [hΦ, ← map_outsideUnitIdeles S hm] at hproj
+  refine (hproj.comp_measurable (continuous_idelicCoordinates S).measurable).congr ?_
+  filter_upwards [ae_restrict_mem (measurableSet_outsideUnitIdeles S)] with g hg
+  let L (v : V) := finitePlaceRestriction F v c (Units.map ((RestrictedProduct.evalRingHom (fun w : V ↦ w.adicCompletion F) v).comp
+      (RingHom.snd _ _)).toMonoidHom g)
+  have hL (v : V) (hv : v ∉ S) : L v = 1 :=
+    (mem_unramifiedOutside_iff F S c).mp hu v hv
+      ((v.adicCompletionIntegers F).unitsEquivUnitsType ⟨_, hg v hv⟩)
+  have hd := (heckeCharacter_eq_prod_restrictions F c g).2
+  change c (classOf g) = _ * ∏ᶠ v, L v at hd
+  rw [finprod_eq_prod_of_mulSupport_subset (s := S) _ (mulSupport_subset_iff'.mpr hL),
+    Finset.prod_subtype S (fun _ ↦ Iff.rfl)] at hd
+  have hi (v : V) (hv : v ∉ S) : g.val.2 v ∈ v.adicCompletionIntegers F := (hg v hv).1
+  rw [sAdeleSchwartzToGlobal_apply, ite_eq_left hi, hd]
+  rfl
+
+/-- Paper: Proposition 3.4.2.1, p. 121. The boundary integrand is absolutely
+integrable on each prime-norm cutoff. -/
+theorem globalIdelicZetaIntegral_integrableOn_cutoff (f : ℬ(𝔸[F])) (A R : ℝ) (hA : 0 < A)
+    (c : HeckeCharacter (𝓞 F) F) (hc : c ∈ weilBoundaryLine A) :
+    IntegrableOn (fun g : I_F ↦ f (Multiplicative.ofAdd g.val) * c (classOf g))
+      (weilPrimeNormCutoff R) (multiplicativeTamagawaMeasure F) := by
+  obtain ⟨S, fS, h, hu, hm, hsub⟩ := exists_weilCutoffStage f c R
+  rw [← h]
+  exact (integrableOn_outsideUnitIdeles S fS c hc hu hm).mono_set hsub
+
+/-- Weil's identity at a finite stage with unit mass outside it. At a regular point of the
+Euler multiplier the identity of meromorphic germs gives the values themselves. -/
+private theorem globalIdelicZFunction_boundary_primeNorm_stage (S : Finset V)
+    (fS : ℬ(SAdeleRing F S)) (χ : PontryaginDual C_F)
+    (hu : ideleClassNormTwist χ 0 ∈ unramifiedOutside F S)
+    (hm : ∀ v ∉ S, finiteLocalMultiplicativeTamagawaMeasure F v
+      (v.adicCompletionIntegers F).units = 1)
+    (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ)
+    (hSeries : ∀ (z : ℂ) (hz : 1 < z.re), L z = finiteHeckeL χ ⟨z, hz⟩)
+    (s : ℂ) (hs : 0 < s.re) (hn : reciprocalPartialHeckeEulerProduct χ S s * L s ≠ 0) :
+    let f := sAdeleSchwartzToGlobal F S fS
+    let c := ideleClassNormTwist χ s
+    globalIdelicZFunction f c =
+      (∫ g : I_F in outsideUnitIdeles S, f (Multiplicative.ofAdd g.val) * c (classOf g)
+        ∂multiplicativeTamagawaMeasure F) * (reciprocalPartialHeckeEulerProduct χ S s * L s) := by
+  classical
+  intro f c
+  let cS := sIdeleRestriction F S ⟨ideleClassNormTwist χ 0, hu⟩
+  let T := quasiCharacterNormTwist (sIdeleQuotientNorm F S)
+    (isProperMap_sIdeleQuotientNorm F S).continuous cS
+  let Z (z : ℂ) := sLocalIdelicZFunction fS (T z)
+  let E := reciprocalPartialHeckeEulerProduct χ S
+  have hbase := sIdeleRestriction_zero_phase S χ hu
+  have hZ : MeromorphicNFAt Z s := by
+    dsimp only [Z, T]
+    rw [show cS = _ from hbase]
+    exact sLocalIdelicZFunction_meromorphic fS _ (mem_univ s)
+  have hE : AnalyticAt ℂ E s := by
+    apply S.analyticAt_fun_prod
+    intro v _
+    unfold finiteHeckeEulerFactor
+    split_ifs
+    · simp only [inv_inv]
+      have hq : (v.asIdeal.absNorm : ℂ) ≠ 0 := by
+        exact_mod_cast (zero_lt_one.trans (HeightOneSpectrum.one_lt_absNorm v)).ne'
+      apply Differentiable.analyticAt
+      fun_prop (disch := simp [hq])
+    · exact analyticAt_const
+  have hLs : L s ≠ 0 := right_ne_zero_of_mul hn
+  have hLa := (hL (mem_univ s)).meromorphicOrderAt_nonneg_iff_analyticAt.mp
+    ((hL (mem_univ s)).meromorphicOrderAt_eq_zero_iff.mpr hLs).ge
+  have hNF : MeromorphicNFAt (Z * (E * L)) s :=
+    (meromorphicNFAt_mul_iff_left (hE.mul hLa) hn).mpr hZ
+  have hmass : (∏ᶠ v : {v : V // v ∉ S}, (((finiteLocalMultiplicativeTamagawaMeasure F v.val)
+      (v.val.adicCompletionIntegers F).units).toReal : ℂ)) = 1 :=
+    finprod_eq_one_of_forall_eq_one fun v ↦ by simp [hm v.val v.property]
+  have he := (weilIdentity_unramifiedOutside_meromorphic S fS χ hu L hL hSeries).filter_mono
+    (nhdsNE_le_codiscrete s)
+  have hg : (fun z ↦ globalIdelicZFunction f (ideleClassNormTwist χ z)) =ᶠ[𝓝[≠] s]
+      Z * (E * L) := by
+    filter_upwards [he] with z hz
+    rw [hmass, one_mul, mul_assoc] at hz
+    exact hz
+  have hv := (((globalIdelicZFunction_meromorphic f χ (mem_univ s)).eventuallyEq_nhdsNE_iff_eventuallyEq_nhds
+    hNF).mp hg).eq_of_nhds
+  change globalIdelicZFunction f c = Z s * (E s * L s) at hv
+  rw [hv]
+  apply congrArg (· * (E s * L s))
+  have hc : c ∈ unramifiedOutside F S := fun v hv ↦
+    (ideleClassNormTwist_unramified_iff χ s v).mpr (hu v hv)
+  have hpos : Z s = sLocalIdelicZetaIntegral fS (sIdeleRestriction F S ⟨c, hc⟩) := by
+    rw [sIdeleRestriction_twist S χ hu s hc]
+    exact sLocalIdelicZFunction_eq_integral fS ⟨quasiCharacterPhase cS, s, hs, by
+      change T s = _
+      exact congrArg (fun d ↦ quasiCharacterNormTwist (sIdeleQuotientNorm F S)
+        (isProperMap_sIdeleQuotientNorm F S).continuous d s) hbase⟩
+  rw [hpos]
+  simpa only [Finset.union_empty, Finset.prod_empty, Fintype.prod_empty, mul_one]
+    using (setIntegral_outsideUnitIdeles S ∅ (Finset.disjoint_empty_right _) (by simpa using hm)
+      fS c hc).symm
+
+/-- Beyond the finitely many places of the test, character and exceptional unit masses,
+the entire strict prime-norm cutoff is an admissible stage of Weil's identity. -/
+private theorem globalIdelicZFunction_boundary_primeNorm_factor (f : ℬ(𝔸[F])) (χ : PontryaginDual C_F)
+    (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ)
+    (hSeries : ∀ (z : ℂ) (hz : 1 < z.re), L z = finiteHeckeL χ ⟨z, hz⟩) :
+    ∀ᶠ R : ℝ in atTop, ∀ s : ℂ, 0 < s.re → reciprocalHeckeEulerProductBelow χ R s * L s ≠ 0 →
+      let c := ideleClassNormTwist χ s
+      globalIdelicZFunction f c =
+        (∫ g : I_F in weilPrimeNormCutoff R, f (Multiplicative.ofAdd g.val) * c (classOf g)
+          ∂multiplicativeTamagawaMeasure F) * (reciprocalHeckeEulerProductBelow χ R s * L s) := by
+  classical
+  obtain ⟨S, fS, hf, hu, hm, -⟩ := exists_weilCutoffStage f (ideleClassNormTwist χ 0) 0
+  have hlarge : ∀ᶠ R : ℝ in atTop, S ⊆ heckePrimesBelow F R :=
+    (eventually_all_finset S).mpr fun v _ ↦
+      (eventually_gt_atTop (v.asIdeal.absNorm : ℝ)).mono fun R h ↦ (heckePrimesBelow_mem_iff v R).mpr h
+  filter_upwards [hlarge] with R hR
+  let P := heckePrimesBelow F R
+  let fP := sAdeleSchwartzTransition F hR fS
+  have hfP : sAdeleSchwartzToGlobal F P fP = f :=
+    (LinearMap.congr_fun (sAdeleSchwartzToGlobal_comp F hR) fS).trans hf
+  have hcut : weilPrimeNormCutoff R = outsideUnitIdeles (F := F) P := by
+    ext g
+    change (∀ v : V, _ ≤ _ → _) ↔ (∀ v : V, v ∉ P → _)
+    simp only [P, heckePrimesBelow_mem_iff, not_lt]
+    rfl
+  intro s hs hn
+  rw [← hfP, hcut]
+  exact globalIdelicZFunction_boundary_primeNorm_stage P fP χ (fun v hv ↦ hu v (mt (@hR v) hv))
+    (fun v hv ↦ hm v (mt (@hR v) hv)) L hL hSeries s hs hn
+
+/-- Around a boundary character, nearby boundary characters have a continuous ordinate in
+one normalized norm-twist chart. The chart with trivial base avoids ordinate zero. -/
+private theorem globalIdelicZFunction_boundary_primeNorm_chart {A : ℝ} (hA : 0 < A)
+    (c : X) (hc : c ∈ weilBoundaryLine A) :
+    ∃ (χ : PontryaginDual C_F) (t : X → ℝ), ContinuousAt t c ∧
+      ((χ = 1 ∧ t c ≠ 0) ∨ χ.toMonoidHom.comp (ideleClassNorm F).ker.subtype ≠ 1) ∧
+      ∀ᶠ d in 𝓝[weilBoundaryLine A] c, d = ideleClassNormTwist χ ⟨1, t d⟩ := by
+  obtain ⟨χ, s, hs, hχ⟩ := tate_exists_normalized_twist c
+  obtain ⟨e, he, he₀, het⟩ := ideleClass_hasNormTwistCharts F c
+  let z (d : X) := s + e d
+  have hz : ContinuousAt z c := continuousAt_const.add (e.continuousAt he)
+  refine ⟨χ, fun d ↦ (z d).im, Complex.continuous_im.continuousAt.comp hz, ?_, ?_⟩
+  · rcases hχ with rfl | ⟨u, hu, hne⟩
+    · refine Or.inl ⟨rfl, ?_⟩
+      intro hzero
+      have hr := boundary_abscissa hc
+      rw [hs, ideleClassNormTwist_abscissa] at hr
+      have hi : s.im = 0 := by simpa [z, he₀] using hzero
+      have hone : s = 1 + (0 : ℝ) * Complex.I := by apply Complex.ext <;> simp [hr, hi]
+      rw [hs, hone] at hc
+      have := (mem_weilBoundaryLine_normTwist A 0 hA).mp hc
+      simp [hA.not_ge] at this
+    · exact Or.inr fun h ↦ hne (DFunLike.congr_fun h (⟨u, hu⟩ : C₁))
+  · filter_upwards [mem_nhdsWithin_of_mem_nhds (e.open_source.mem_nhds he), self_mem_nhdsWithin]
+      with d hd hbd
+    have hdχ : d = ideleClassNormTwist χ (z d) := by
+      ext1 u
+      have h := het (e d) (e.map_source hd) u
+      rw [e.left_inv hd, hs] at h
+      rw [h]
+      change (χ u : ℂ) * (normℝ u : ℂ) ^ s * (normℝ u : ℂ) ^ (e d) =
+        (χ u : ℂ) * (normℝ u : ℂ) ^ (s + e d)
+      rw [Complex.cpow_add _ _ (Complex.ofReal_ne_zero.mpr
+        (NNReal.coe_ne_zero.mpr (Units.ne_zero _))), mul_assoc]
+    have hr := boundary_abscissa hbd
+    rw [hdχ, ideleClassNormTwist_abscissa] at hr
+    exact hdχ.trans (congrArg (ideleClassNormTwist χ) (Complex.ext hr rfl))
+
+/-- The reciprocal partial product times the continued finite L-function tends to one
+uniformly in a compact neighborhood of a regular boundary ordinate. -/
+private theorem globalIdelicZFunction_boundary_primeNorm_product (χ : PontryaginDual C_F)
+    (b : ℝ) (hb : (χ = 1 ∧ b ≠ 0) ∨ χ.toMonoidHom.comp (ideleClassNorm F).ker.subtype ≠ 1)
+    (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ)
+    (hSeries : ∀ s : {s : ℂ // 1 < s.re}, L s = finiteHeckeL χ s) :
+    ∃ J ∈ 𝓝 b, TendstoUniformlyOn
+      (fun R : ℝ ↦ fun t : ℝ ↦ reciprocalHeckeEulerProductBelow χ R ⟨1, t⟩ * L ⟨1, t⟩)
+      (fun _ ↦ 1) atTop J := by
+  rcases hb with ⟨rfl, hb⟩ | hχ
+  · obtain ⟨J, hJ, hmem, hsub⟩ := exists_compact_subset isOpen_compl_singleton
+      (show b ∈ ({0}ᶜ : Set ℝ) from hb)
+    exact ⟨J, mem_interior_iff_mem_nhds.mp hmem,
+      reciprocalHeckeEulerProductBelow_mul_tendstoUniformlyOn_normTwist _ 0 (by simp) L hL hSeries
+        J hJ (fun h ↦ hsub h rfl)⟩
+  · obtain ⟨J, hJ, hmem⟩ := exists_compact_mem_nhds b
+    exact ⟨J, hmem, reciprocalHeckeEulerProductBelow_mul_tendstoUniformlyOn_of_nontrivial_on_normOne
+      χ hχ L hL hSeries J hJ⟩
+
+/-- Paper: Proposition 3.4.2.1, p. 121. Integrating over the prime-norm cutoffs
+gives the same boundary values uniformly on compact sets as the cutoff tends to infinity. -/
+theorem globalIdelicZFunction_boundary_primeNorm (f : ℬ(𝔸[F])) (A : ℝ) (hA : 0 < A)
+    (K : Set X) (hK : IsCompact K) (hKA : K ⊆ weilBoundaryLine A) :
+    TendstoUniformlyOn (fun R : ℝ ↦ fun c : X ↦
+      ∫ g : I_F in weilPrimeNormCutoff R, f (Multiplicative.ofAdd g.val) * c (classOf g)
+        ∂multiplicativeTamagawaMeasure F) (globalIdelicZFunction f) atTop K := by
+  apply (tendstoLocallyUniformlyOn_iff_tendstoUniformlyOn_of_compact hK).mp
+  apply tendstoLocallyUniformlyOn_iff_forall_tendsto.mpr
+  intro c hc
+  obtain ⟨χ, t, ht, hreg, hchart⟩ := globalIdelicZFunction_boundary_primeNorm_chart hA c (hKA hc)
+  obtain ⟨L, hL, hSeries⟩ := finiteHeckeL_exists_continuation χ
+  obtain ⟨J, hJ, hprod⟩ := globalIdelicZFunction_boundary_primeNorm_product χ (t c) hreg L hL hSeries
+  let p := (atTop : Filter ℝ) ×ˢ 𝓝[K] c
+  let H (q : ℝ × X) := reciprocalHeckeEulerProductBelow χ q.1 ⟨1, t q.2⟩ * L ⟨1, t q.2⟩
+  have ht' : Tendsto (fun q : ℝ × X ↦ t q.2) p (𝓝 (t c)) :=
+    ht.continuousWithinAt.tendsto.comp tendsto_snd
+  have hH : Tendsto H p (𝓝 1) := by
+    apply Metric.tendsto_nhds.mpr
+    intro ε hε
+    filter_upwards [tendsto_fst.eventually (Metric.tendstoUniformlyOn_iff.mp hprod ε hε),
+      ht'.eventually hJ] with q hq htq
+    exact (dist_comm ..).trans_lt (hq _ htq)
+  have hZ : Tendsto (fun q : ℝ × X ↦ globalIdelicZFunction f q.2) p (𝓝 (globalIdelicZFunction f c)) :=
+    (globalIdelicZFunction_continuousAt_boundary f hA (hKA hc)).continuousWithinAt.tendsto.comp tendsto_snd
+  refine (hZ.prodMk_nhds ?_).mono_right (nhds_le_uniformity _)
+  have hquot := hZ.div hH one_ne_zero
+  rw [div_one] at hquot
+  apply hquot.congr'
+  have hfactor := globalIdelicZFunction_boundary_primeNorm_factor f χ L hL (fun z hz ↦ hSeries ⟨z, hz⟩)
+  filter_upwards [tendsto_fst.eventually hfactor, hH.eventually_ne one_ne_zero,
+    tendsto_snd.eventually (hchart.filter_mono (nhdsWithin_mono c hKA))] with q hq hn hd
+  apply (div_eq_iff hn).mpr
+  simpa only [← hd] using hq ⟨1, t q.2⟩ one_pos hn
+
+/-- A unitary modulation preserves the absolute value of a test and can move
+a nonzero Fourier coefficient to frequency zero. -/
+private theorem exists_modulated_test_fourier_zero_ne_zero (f : ℬ(𝔸[F])) (hf : f ≠ 0) :
+    ∃ h : ℬ(𝔸[F]), (∀ x, ‖h x‖ = ‖f x‖) ∧
+      adeleSchwartzFourier h (Multiplicative.ofAdd (0 : 𝔸[F])) ≠ 0 := by
+  let G := Multiplicative 𝔸[F]
+  let : LocallyCompactSpace G := adeleGroupLocallyCompact F
+  let : T2Space G := adeleGroupT2 F
+  let : SecondCountableTopology G := adeleGroupSecondCountable F
+  let : MeasurableSpace G := borel _
+  let μ : Measure G := additiveTamagawaMeasure F
+  let : BorelSpace G := ⟨rfl⟩
+  let : μ.IsHaarMeasure := additiveTamagawaMeasure_isHaar F
+  let : μ.Regular := (additiveTamagawaMeasure_existsUnique F).exists.choose_spec.2.1
+  obtain ⟨T, hT⟩ := schwartzBruhat_fourier_equiv μ
+  have hn : T f ≠ 0 := fun h ↦ hf (T.injective (h.trans (map_zero T).symm))
+  obtain ⟨η, hη⟩ : ∃ η, T f η ≠ 0 := by
+    by_contra! hz
+    exact hn (Subtype.ext (funext hz))
+  obtain ⟨M, hM⟩ := schwartzBruhat_mul_unitaryCharacter η⁻¹
+  refine ⟨M f, fun x ↦ ?_, ?_⟩
+  · rw [hM, norm_mul, Circle.norm_coe, one_mul]
+  · rw [(adeleSchwartzFourier_apply_zero (M f)).2]
+    have he : (∫ x : 𝔸[F], M f (Multiplicative.ofAdd x) ∂additiveTamagawaMeasure F) =
+        lcaFourier μ f η := by
+      change (∫ x : G, M f x ∂μ) = _
+      unfold lcaFourier
+      apply integral_congr_ae
+      exact .of_forall fun x ↦ by
+        rw [hM]
+        change (((η x)⁻¹ : Circle) : ℂ) * f x = f x * star (η x : ℂ)
+        rw [Circle.coe_inv_eq_conj, Complex.star_def, mul_comm]
+    rwa [he, ← (hT f).2]
+
+private theorem norm_globalTwist (χ : PontryaginDual C_F) (s : ℂ) (g : C_F) :
+    ‖ideleClassNormTwist χ s g‖ = (normℝ g) ^ s.re := by
+  change ‖(χ g : ℂ) * (normℝ g : ℂ) ^ s‖ = _
+  rw [norm_mul, Circle.norm_coe, one_mul,
+    Complex.norm_cpow_eq_rpow_re_of_pos (NNReal.coe_pos.mpr (Units.zero_lt _))]
+
+private theorem bounded_right_integrals_at_one (h : ℬ(𝔸[F]))
+    (hh : Integrable (fun g : I_F ↦ h (Multiplicative.ofAdd g.val) *
+      ideleClassNormTwist (1 : PontryaginDual C_F) 1 (classOf g)) (multiplicativeTamagawaMeasure F)) :
+    ∃ C : ℝ, ∀ δ ∈ Ioo (0 : ℝ) 1,
+      ‖globalIdelicZFunction h (ideleClassNormTwist (1 : PontryaginDual C_F) (1 + (δ : ℂ)))‖ ≤ C := by
+  let μ := multiplicativeTamagawaMeasure F
+  let L (s : ℂ) (g : I_F) := h (Multiplicative.ofAdd g.val) *
+    ideleClassNormTwist (1 : PontryaginDual C_F) s (classOf g)
+  have ht (s : ℂ) (hs : 1 < s.re) :
+      ideleClassNormTwist (1 : PontryaginDual C_F) s ∈
+        relativeRightHalfPlane (ideleClassNorm F) (isProperMap_ideleClassNorm F)
+          (ideleClassNorm_ne_one (F := F)) 1 :=
+    hs.trans_eq (ideleClassNormTwist_abscissa _ _).symm
+  have h₂ : Integrable (L 2) μ := globalIdelicZetaIntegral_integrable h _ (ht 2 (by norm_num))
+  refine ⟨∫ g, (‖L 1 g‖ + ‖L 2 g‖) ∂μ, fun δ hδ ↦ ?_⟩
+  have hδ' : 1 < (1 + (δ : ℂ)).re := by simpa using hδ.1
+  have hi := globalIdelicZetaIntegral_integrable h _ (ht _ hδ')
+  rw [globalIdelicZFunction_eq_integral h (ht _ hδ')]
+  change ‖∫ g, L (1 + δ) g ∂μ‖ ≤ _
+  apply (norm_integral_le_integral_norm _).trans
+  refine integral_mono hi.norm (hh.norm.add h₂.norm) fun g ↦ ?_
+  let t := normℝ (classOf g)
+  have ht₀ : 0 < t := NNReal.coe_pos.mpr (Units.zero_lt _)
+  have hp : t ^ (1 + δ) ≤ t ^ (1 : ℝ) + t ^ (2 : ℝ) := by
+    by_cases hlarge : 1 ≤ t
+    · exact (Real.rpow_le_rpow_of_exponent_le hlarge (by linarith [hδ.2])).trans
+        (le_add_of_nonneg_left (Real.rpow_nonneg ht₀.le _))
+    · exact (Real.rpow_le_rpow_of_exponent_ge ht₀ (le_of_not_ge hlarge) (by linarith [hδ.1])).trans
+        (le_add_of_nonneg_right (Real.rpow_nonneg ht₀.le _))
+  simp only [L, norm_mul, norm_globalTwist, Complex.add_re, Complex.one_re, Complex.ofReal_re,
+    Complex.re_ofNat, ← mul_add]
+  exact mul_le_mul_of_nonneg_left hp (norm_nonneg _)
+
+/-- Paper: Proposition 3.4.2.1, p. 121. For a nonzero test, the undamped boundary
+integrand fails to be Lebesgue integrable at every character in the boundary set. -/
+theorem globalIdelicZetaIntegral_not_integrable_boundary (f : ℬ(𝔸[F])) (hf : f ≠ 0)
+    (A : ℝ) (hA : 0 < A) (c : X) (hc : c ∈ weilBoundaryLine A) :
+    ¬ Integrable (fun g : I_F ↦ f (Multiplicative.ofAdd g.val) * c (classOf g))
+      (multiplicativeTamagawaMeasure F) := by
+  intro hi
+  obtain ⟨h, hh, hFourier⟩ := exists_modulated_test_fourier_zero_ne_zero f hf
+  let μ := multiplicativeTamagawaMeasure F
+  let : BorelSpace I_F := ⟨rfl⟩
+  let : T2Space C_F := (ideleGroup_quotient.{_, 0} F).2.2.2.2.2.1
+  let : LocallyCompactSpace C_F := (ideleGroup_quotient.{_, 0} F).2.2.2.2.2.2.1
+  let H (g : I_F) := h (Multiplicative.ofAdd g.val) *
+    ideleClassNormTwist (1 : PontryaginDual C_F) 1 (classOf g)
+  have hH : Continuous H :=
+    ((schwartzBruhat_continuous h).comp (continuous_ofAdd.comp
+      Units.continuous_val)).mul ((ideleClassNormTwist _ _).continuous.comp
+      QuotientGroup.continuous_mk)
+  have hiH : Integrable H μ := hi.congr' hH.aestronglyMeasurable (.of_forall fun g ↦ by
+    have hm := norm_quasiCharacter_eq_rpow_abscissa (ideleClassNorm F)
+      (isProperMap_ideleClassNorm F) (ideleClassNorm_ne_one (F := F)) c (classOf g)
+    rw [boundary_abscissa hc] at hm
+    simp only [H, norm_mul, norm_globalTwist, Complex.one_re, hh]
+    rw [hm])
+  obtain ⟨C, hC⟩ := bounded_right_integrals_at_one h hiH
+  let s (δ : ℝ) : ℂ := 1 + (δ : ℂ)
+  have hs : Tendsto s (𝓝[>] (0 : ℝ)) (𝓝[≠] (1 : ℂ)) := by
+    apply tendsto_nhdsWithin_iff.mpr
+    refine ⟨?_, ?_⟩
+    · have hcont : Continuous s := continuous_const.add Complex.continuous_ofReal
+      simpa only [s, Complex.ofReal_zero, add_zero] using
+        (hcont.tendsto 0).mono_left nhdsWithin_le_nhds
+    · filter_upwards [self_mem_nhdsWithin] with δ hδ
+      change 1 + (δ : ℂ) ≠ 1
+      intro he
+      have hz : δ = 0 := by simpa using congrArg Complex.re he
+      exact (ne_of_gt hδ) hz
+  have hres := ((globalIdelicZFunction_residue_one h).comp hs).norm
+  have hlim : Tendsto (fun δ : ℝ ↦ δ * C) (𝓝[>] (0 : ℝ)) (𝓝 0) := by
+    simpa only [id_eq, zero_mul] using
+      ((continuous_id.mul_const C).tendsto (0 : ℝ)).mono_left nhdsWithin_le_nhds
+  have hle := le_of_tendsto_of_tendsto hres hlim (by
+    filter_upwards [Ioo_mem_nhdsGT zero_lt_one] with δ hδ
+    change ‖(1 + (δ : ℂ) - 1) * globalIdelicZFunction h (ideleClassNormTwist 1 (s δ))‖ ≤ δ * C
+    rw [add_sub_cancel_left, norm_mul, Complex.norm_real, Real.norm_of_nonneg hδ.1.le]
+    exact mul_le_mul_of_nonneg_left (hC δ hδ) hδ.1.le)
+  have hzero := norm_le_zero_iff.mp hle
+  let : MeasurableSpace C_F := borel _
+  let ν := normOneIdeleClassTamagawaMeasure F
+  let : CompactSpace C₁ := (ideleClassGroup_finiteness F).2.1
+  let : ν.IsHaarMeasure := (multiplicativeTamagawaMeasures_existsUnique F).exists.choose_spec.2.2.2.1
+  have hν : ((ν univ).toReal : ℂ) ≠ 0 :=
+    Complex.ofReal_ne_zero.mpr (ENNReal.toReal_ne_zero.mpr
+      ⟨(isOpen_univ.measure_pos ν ⟨1, mem_univ _⟩).ne', measure_ne_top ν univ⟩)
+  exact (mul_ne_zero hν hFourier) hzero
 
 open Classical in
-/-- Paper: Equation (3.4.2.6), p. 146. For the trivial norm-one character
+/-- Paper: Equation (3.4.2.6), p. 123. For the trivial norm-one character
 the cutoff is the indicator of norm at most one. For other characters it vanishes. -/
 def thetaPolarCutoff (ω : PontryaginDual C₁) (g : C_F) : ℂ :=
   if ω = 1 ∧ normℝ g ≤ 1 then 1 else 0
 
-/-- Paper: Equation (3.4.2.6), p. 146. The trivial-character cutoff equals
+/-- Paper: Equation (3.4.2.6), p. 123. The trivial-character cutoff equals
 one at the identity class. -/
 theorem thetaPolarCutoff_one : thetaPolarCutoff (1 : PontryaginDual C₁) 1 = 1 := by
   simp [thetaPolarCutoff]
 
-/-- Paper: Theorem 3.4.2.2(1), p. 146. At large norm homogeneous theta
+/-- Paper: Theorem 3.4.2.2(1), p. 123. At large norm homogeneous theta
 decays to every inverse power, uniformly over a bounded set of test functions.
-This restates the large-norm bound in `homogeneousAdelicTheta_decay_bounded`. -/
+One constant works for every norm-one character, including at norm one (p. 127). -/
+theorem weilTheta_decay_large_uniform
+    (B : Set ℬ(𝔸[F])) (hB : IsVonNBounded ℂ B) (N : ℕ) :
+    ∃ C : ℝ, 0 < C ∧ ∀ ω : PontryaginDual C₁, ∀ f ∈ B, ∀ g : C_F, 1 ≤ normℝ g →
+      ‖homogeneousAdelicTheta ω f g‖ ≤ C * ((normℝ g) ^ N)⁻¹ := by
+  obtain ⟨C, hC, h⟩ := homogeneousAdelicTheta_decay_bounded_threshold_one B hB N
+  exact ⟨C, hC, fun ω f hf g hg ↦ (h f hf ω g).1 hg⟩
+
+/-- Paper: Theorem 3.4.2.2(1), p. 123. At large norm homogeneous theta
+decays to every inverse power, uniformly over a bounded set of test functions.
+The bound includes norm one. -/
 theorem weilTheta_decay_large (ω : PontryaginDual C₁)
     (B : Set ℬ(𝔸[F])) (hB : IsVonNBounded ℂ B) (N : ℕ) :
-    ∃ C T : ℝ, 0 < C ∧ 0 < T ∧ ∀ f ∈ B, ∀ g : C_F, T < normℝ g →
+    ∃ C : ℝ, 0 < C ∧ ∀ f ∈ B, ∀ g : C_F, 1 ≤ normℝ g →
       ‖homogeneousAdelicTheta ω f g‖ ≤ C * ((normℝ g) ^ N)⁻¹ := by
-  obtain ⟨C, T, hC, -, h⟩ := homogeneousAdelicTheta_decay_bounded ω B hB N
-  refine ⟨C, Real.exp T, hC, Real.exp_pos T, fun f hf g hg ↦ (h f hf g).1 ?_⟩
-  have hpos : (0 : ℝ) < normℝ g := (Real.exp_pos T).trans hg
-  exact (Real.lt_log_iff_exp_lt hpos).2 hg
+  obtain ⟨C, hC, h⟩ := weilTheta_decay_large_uniform B hB N
+  exact ⟨C, hC, h ω⟩
 
--- TODO(paper-gap): Equation (3.4.2.4) drops the norm-one class volume
--- included in Theorem 2.2.5.4 and in Equations (3.4.2.9)–(3.4.2.10).
-
-/-- Paper: Theorem 3.4.2.2(2), p. 146. At small norm homogeneous theta
-minus the cutoff polar term decays to every power, uniformly over bounded sets.
-Deviation: The polar coefficient includes the norm-one Tamagawa volume as in
-Equation (3.4.2.10) and `homogeneousAdelicTheta_decay_bounded`. -/
-theorem weilTheta_decay_small (ω : PontryaginDual C₁)
+/-- Paper: Theorem 3.4.2.2(2), p. 123. On the full positive norm-at-most-one
+range the homogeneous theta average minus its volume-scaled polar term decays
+to every power. One constant works on the bounded family for every norm-one character (p. 127). -/
+theorem weilTheta_decay_small_uniform
     (B : Set ℬ(𝔸[F])) (hB : IsVonNBounded ℂ B) (N : ℕ) :
-    ∃ C T : ℝ, 0 < C ∧ 0 < T ∧ ∀ f ∈ B, ∀ g : C_F, normℝ g < T →
+    ∃ C : ℝ, 0 < C ∧ ∀ ω : PontryaginDual C₁, ∀ f ∈ B, ∀ g : C_F, 0 < normℝ g → normℝ g ≤ 1 →
       let zeroAdele := Multiplicative.ofAdd (0 : 𝔸[F])
       let polar := (normℝ g)⁻¹ • adeleSchwartzFourier f zeroAdele - f zeroAdele
       ‖homogeneousAdelicTheta ω f g -
         (normOneIdeleClassTamagawaMeasure F univ).toReal • (thetaPolarCutoff ω g * polar)‖ ≤
         C * (normℝ g) ^ N := by
-  obtain ⟨C, T, hC, hT, h⟩ := homogeneousAdelicTheta_decay_bounded ω B hB N
-  refine ⟨C, Real.exp (-T), hC, Real.exp_pos _, fun f hf g hg ↦ ?_⟩
-  have hp : 0 < normℝ g := NNReal.coe_pos.mpr (Units.zero_lt _)
-  have hlog : Real.log (normℝ g) < -T := (Real.log_lt_iff_lt_exp hp).2 hg
-  have hg₁ : normℝ g ≤ 1 := hg.le.trans (Real.exp_le_one_iff.mpr (neg_nonpos.mpr hT.le))
-  have hsmall := (h f hf g).2.1 (by linarith)
-  by_cases hω : ω = 1 <;>
-    simpa [thetaPolarCutoff, homogeneousAdelicTheta_polarTerm, hω, hg₁] using hsmall
+  obtain ⟨C, hC, h⟩ := homogeneousAdelicTheta_decay_bounded_threshold_one B hB N
+  refine ⟨C, hC, fun ω f hf g _ hg ↦ ?_⟩
+  have hsmall := (h f hf ω g).2.1 hg
+  by_cases hω : ω = 1
+  · simpa only [thetaPolarCutoff, homogeneousAdelicTheta_polarTerm, hg, hω, true_and,
+      ite_true, one_mul] using hsmall
+  · simpa only [thetaPolarCutoff, homogeneousAdelicTheta_polarTerm, hω, false_and,
+      ite_false, zero_mul, smul_zero] using hsmall
 
-/-- Paper: Theorem 3.4.2.2(2), p. 146. For norm at most one, the volume-scaled
+/-- Paper: Theorem 3.4.2.2(2), p. 123. On the full positive norm-at-most-one
+range the homogeneous theta average minus its volume-scaled polar term decays
+to every power, uniformly on bounded sets. -/
+theorem weilTheta_decay_small (ω : PontryaginDual C₁)
+    (B : Set ℬ(𝔸[F])) (hB : IsVonNBounded ℂ B) (N : ℕ) :
+    ∃ C : ℝ, 0 < C ∧ ∀ f ∈ B, ∀ g : C_F, 0 < normℝ g → normℝ g ≤ 1 →
+      let zeroAdele := Multiplicative.ofAdd (0 : 𝔸[F])
+      let polar := (normℝ g)⁻¹ • adeleSchwartzFourier f zeroAdele - f zeroAdele
+      ‖homogeneousAdelicTheta ω f g -
+        (normOneIdeleClassTamagawaMeasure F univ).toReal • (thetaPolarCutoff ω g * polar)‖ ≤
+        C * (normℝ g) ^ N := by
+  obtain ⟨C, hC, h⟩ := weilTheta_decay_small_uniform B hB N
+  exact ⟨C, hC, h ω⟩
+
+/-- Paper: Theorem 3.4.2.2(2), p. 123. For norm at most one, the volume-scaled
 cutoff polar term equals the polar term of Theorem 2.2.5.4. -/
 theorem thetaPolarCutoff_polarTerm (ω : PontryaginDual C₁) (f : ℬ(𝔸[F])) (g : C_F)
     (hg : normℝ g ≤ 1) :
@@ -1391,14 +2016,924 @@ theorem thetaPolarCutoff_polarTerm (ω : PontryaginDual C₁) (f : ℬ(𝔸[F]))
   · rw [ite_eq_left ⟨hω, hg⟩, ite_eq_left hω, one_mul]
   · rw [ite_eq_right fun h ↦ hω h.1, ite_eq_right hω, zero_mul, smul_zero]
 
--- TODO(paper-gap): Equation (3.4.2.7) counts each modified finite factor
--- twice. The line below it also divides by the local Euler denominator,
--- while the definition (3.4.1.3) multiplies by that denominator.
--- TODO(paper-gap): Remarks 3.4.2.3–3.4.2.4 assert attainment of maxima on
--- arbitrary bounded sets. The compact closure gives a bound. The small-norm
--- estimate (3.4.2.17) also omits the polar subtraction for the full theta sum.
+/-- Paper: Remark 3.4.2.3, p. 124. The fixed-character constant on a right
+integration line of abscissa greater than one is its Mellin L¹ norm in height divided by two pi.
+The radial section is the degree-normalized archimedean section. -/
+def weilMellinLineNorm (ω : PontryaginDual C₁) (a : Set.Ioi (1 : ℝ)) (f : ℬ(𝔸[F])) : ℝ :=
+  (∫ x : ℝ, ‖homogeneousThetaMellinIntegral
+    ⟨canonicalIdeleNormSection F, canonicalIdeleNormSection_continuous F⟩ ω f
+    (ideleClassNormTwist 1 ((a : ℝ) + x * Complex.I))‖) / (2 * Real.pi)
+
+open scoped SchwartzMap FourierTransform
+
+local notation "τ₀" => (⟨canonicalIdeleNormSection F, canonicalIdeleNormSection_continuous F⟩ :
+  ℝ≥0ˣ →ₜ* I_F)
+
+local notation "weilExpUnit" =>
+  (Real.expOrderIso.toHomeomorph.trans (Nonneg.unitsHomeomorphPos ℝ).symm : ℝ ≃ₜ ℝ≥0ˣ)
+
+private theorem weilExpUnit_val (x : ℝ) : ((weilExpUnit x).val : ℝ) = Real.exp x := rfl
+
+local notation "weilRadialProfile" => fun (ω : PontryaginDual C₁) (a : ℝ) (f : ℬ(𝔸[F])) (u : ℝ) ↦
+  (Real.exp (a * u) : ℂ) * homogeneousAdelicTheta ω f (classOf (τ₀ (weilExpUnit u)))
+
+private theorem hasDerivAt_weilRadialProfile (ω : PontryaginDual C₁) (a : ℝ) (f : ℬ(𝔸[F]))
+    (u : ℝ) :
+    HasDerivAt (weilRadialProfile ω a f)
+      (weilRadialProfile ω a ((a : ℂ) • f + adeleDirectionalDeriv τ₀ f) u) u := by
+  let q : ℝ≥0ˣ →* C_F := (QuotientGroup.mk' _).comp (τ₀).toMonoidHom
+  have hθ := unit_orbit_hasDerivAt q (homogeneousAdelicTheta ω f)
+    (homogeneousAdelicTheta ω (adeleDirectionalDeriv τ₀ f))
+    (homogeneousAdelicTheta_directionalDeriv τ₀ ω f) 1 u
+  simp only [mul_one] at hθ
+  have he := (((hasDerivAt_id u).const_mul a).exp).ofReal_comp
+  refine (he.mul hθ).congr_deriv ?_
+  change ((Real.exp (a * u) * (a * 1) : ℝ) : ℂ) * homogeneousAdelicTheta ω f (q (weilExpUnit u)) +
+    (Real.exp (a * u) : ℂ) * homogeneousAdelicTheta ω (adeleDirectionalDeriv τ₀ f) (q (weilExpUnit u)) =
+    (Real.exp (a * u) : ℂ) *
+      homogeneousAdelicTheta ω ((a : ℂ) • f + adeleDirectionalDeriv τ₀ f) (q (weilExpUnit u))
+  rw [(homogeneousAdelicTheta_isLinear ω).map_add,
+    (homogeneousAdelicTheta_isLinear ω).map_smul, ContinuousMap.add_apply, ContinuousMap.smul_apply]
+  push_cast
+  simp only [smul_eq_mul]
+  ring
+
+private theorem weilRadialProfile_derivatives (ω : PontryaginDual C₁) (a : ℝ) (f : ℬ(𝔸[F])) (k : ℕ) :
+    iteratedDeriv k (weilRadialProfile ω a f) =
+      weilRadialProfile ω a ((fun v : ℬ(𝔸[F]) ↦ (a : ℂ) • v + adeleDirectionalDeriv τ₀ v)^[k] f) := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    rw [iteratedDeriv_succ, ih, Function.iterate_succ_apply']
+    exact funext fun x ↦ (hasDerivAt_weilRadialProfile ω a _ x).deriv
+
+/-- Above abscissa one, the positive half of the weighted log profile is controlled
+by the large-norm estimate and the negative half by the small-norm estimate and the polar terms. -/
+private theorem weilRadialProfile_bound (ω : PontryaginDual C₁) {a : ℝ} (ha : 1 < a)
+    (B : Set ℬ(𝔸[F])) (hB : IsVonNBounded ℂ B) :
+    ∃ C > (0 : ℝ), ∃ d > (0 : ℝ), ∀ f ∈ B, ∀ u : ℝ,
+      ‖weilRadialProfile ω a f u‖ ≤ C * Real.exp (-d * |u|) := by
+  obtain ⟨N, hN⟩ := exists_nat_gt a
+  obtain ⟨C, hC, hLarge⟩ := weilTheta_decay_large_uniform B hB N
+  obtain ⟨D, hD, hSmall⟩ := weilTheta_decay_small_uniform B hB 0
+  let z := Multiplicative.ofAdd (0 : 𝔸[F])
+  let V₀ := (normOneIdeleClassTamagawaMeasure F univ).toReal
+  have hV : 0 ≤ V₀ := ENNReal.toReal_nonneg
+  have hpolcont : Continuous (fun f : ℬ(𝔸[F]) ↦ adelePolarValues f) := adelePolarValues_continuous
+  have hbdd := (NormedSpace.isVonNBounded_iff ℂ).mp
+    (hB.image (show ℬ(𝔸[F]) →L[ℂ] (ℂ × ℂ) from ⟨adelePolarValues, hpolcont⟩))
+  obtain ⟨P, hP⟩ := hbdd.bddAbove_norm
+  let d := min ((N : ℝ) - a) (a - 1)
+  have hd : 0 < d := lt_min (sub_pos.mpr hN) (sub_pos.mpr ha)
+  refine ⟨C + D + 2 * V₀ * max 0 P, by positivity, d, hd, fun f hf u ↦ ?_⟩
+  let g : C_F := classOf (τ₀ (weilExpUnit u))
+  have hg : normℝ g = Real.exp u := by
+    change (((ideleNorm F (canonicalIdeleNormSection F (weilExpUnit u)) : ℝ≥0) : ℝ)) = _
+    rw [canonicalIdeleNormSection_rightInverse F]
+    exact weilExpUnit_val u
+  have hn : ‖weilRadialProfile ω a f u‖ = Real.exp (a * u) * ‖homogeneousAdelicTheta ω f g‖ := by
+    change ‖(Real.exp (a * u) : ℂ) * homogeneousAdelicTheta ω f g‖ = _
+    rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_nonneg _)]
+  rcases le_total 0 u with hu | hu
+  · have hC' : C ≤ C + D + 2 * V₀ * max 0 P :=
+      (le_add_of_nonneg_right hD.le).trans (le_add_of_nonneg_right (by positivity))
+    have h := hLarge ω f hf g (by rw [hg]; exact Real.one_le_exp_iff.mpr hu)
+    rw [hg, ← Real.exp_nat_mul, ← Real.exp_neg] at h
+    rw [hn, abs_of_nonneg hu]
+    calc
+      _ ≤ Real.exp (a * u) * (C * Real.exp (-((N : ℝ) * u))) :=
+        mul_le_mul_of_nonneg_left h (Real.exp_nonneg _)
+      _ = C * Real.exp (-(N - a) * u) := by
+        rw [mul_left_comm, ← Real.exp_add, show a * u + -((N : ℝ) * u) = -(N - a) * u by ring]
+      _ ≤ (C + D + 2 * V₀ * max 0 P) * Real.exp (-d * u) :=
+        mul_le_mul hC' (Real.exp_le_exp.mpr
+          (mul_le_mul_of_nonneg_right (neg_le_neg (min_le_left _ _)) hu))
+          (Real.exp_nonneg _) (by positivity)
+  · have hg₁ : normℝ g ≤ 1 := by rw [hg]; exact Real.exp_le_one_iff.mpr hu
+    have h := hSmall ω f hf g (by rw [hg]; exact Real.exp_pos u) hg₁
+    dsimp only at h
+    rw [thetaPolarCutoff_polarTerm ω f g hg₁, pow_zero, mul_one] at h
+    have hpair : ‖adelePolarValues f‖ ≤ P := hP ⟨adelePolarValues f, ⟨f, hf, rfl⟩, rfl⟩
+    have hf₁ : ‖f z‖ ≤ max 0 P := (le_max_left _ _).trans (hpair.trans (le_max_right _ _))
+    have hf₂ : ‖adeleSchwartzFourier f z‖ ≤ max 0 P :=
+      (le_max_right _ _).trans (hpair.trans (le_max_right _ _))
+    have hpol : ‖homogeneousAdelicTheta_polarTerm ω f g‖ ≤
+        V₀ * (Real.exp (-u) * max 0 P + max 0 P) := by
+      unfold homogeneousAdelicTheta_polarTerm
+      split_ifs
+      · rw [norm_smul, Real.norm_of_nonneg hV, hg, ← Real.exp_neg]
+        exact mul_le_mul_of_nonneg_left
+          ((norm_sub_le _ _).trans (add_le_add
+            (by rw [norm_smul, Real.norm_of_nonneg (Real.exp_nonneg _)]
+                exact mul_le_mul_of_nonneg_left hf₂ (Real.exp_nonneg _)) hf₁)) hV
+      · rw [norm_zero]
+        positivity
+    have hb := (norm_le_norm_sub_add
+      (homogeneousAdelicTheta ω f g) (homogeneousAdelicTheta_polarTerm ω f g)).trans (add_le_add h hpol)
+    have he (t : ℝ) (ht : d ≤ t) : Real.exp (t * u) ≤ Real.exp (d * u) :=
+      Real.exp_le_exp.mpr (mul_le_mul_of_nonpos_right ht hu)
+    have hda : d ≤ a := (min_le_right _ _).trans (by linarith)
+    rw [hn, abs_of_nonpos hu, neg_mul_neg]
+    calc
+      _ ≤ Real.exp (a * u) * (D + V₀ * (Real.exp (-u) * max 0 P + max 0 P)) :=
+        mul_le_mul_of_nonneg_left hb (Real.exp_nonneg _)
+      _ = D * Real.exp (a * u) + V₀ * max 0 P * Real.exp ((a - 1) * u) +
+          V₀ * max 0 P * Real.exp (a * u) := by
+        rw [show (a - 1) * u = a * u + -u by ring, Real.exp_add]
+        ring
+      _ ≤ D * Real.exp (d * u) + V₀ * max 0 P * Real.exp (d * u) +
+          V₀ * max 0 P * Real.exp (d * u) :=
+        add_le_add (add_le_add (mul_le_mul_of_nonneg_left (he a hda) hD.le)
+          (mul_le_mul_of_nonneg_left (he (a - 1) (min_le_right _ _)) (by positivity)))
+          (mul_le_mul_of_nonneg_left (he a hda) (by positivity))
+      _ ≤ _ := by nlinarith [mul_nonneg hC.le (Real.exp_nonneg (d * u))]
+
+private theorem weilRadialProfile_schwartz_bound (ω : PontryaginDual C₁) {a : ℝ} (ha : 1 < a)
+    (B : Set ℬ(𝔸[F])) (hB : IsVonNBounded ℂ B) (k j : ℕ) :
+    ∃ M ≥ (0 : ℝ), ∀ f ∈ B, ∀ u : ℝ,
+      ‖u‖ ^ k * ‖iteratedDeriv j (weilRadialProfile ω a f) u‖ ≤ M := by
+  let D : ℬ(𝔸[F]) →L[ℂ] ℬ(𝔸[F]) :=
+    ⟨(a : ℂ) • LinearMap.id + adeleDirectionalDeriv τ₀,
+      (continuous_id.const_smul (a : ℂ)).add (adeleDirectionalDeriv_continuous τ₀)⟩
+  let T : ℬ(𝔸[F]) →L[ℂ] ℬ(𝔸[F]) := D ^ j
+  have hT (f : ℬ(𝔸[F])) : T f = D^[j] f := pow_apply_eq_iterate D j f
+  obtain ⟨C, hC, d, hd, h⟩ := weilRadialProfile_bound ω ha (T '' B) (hB.image T)
+  refine ⟨C * (k.factorial / d ^ k), by positivity, fun f hf u ↦ ?_⟩
+  have hpow := (div_le_iff₀ (by positivity : 0 < (k.factorial : ℝ))).mp
+    (Real.pow_div_factorial_le_exp (d * |u|) (mul_nonneg hd.le (abs_nonneg u)) k)
+  have hu : |u| ^ k * Real.exp (-d * |u|) ≤ (k.factorial : ℝ) / d ^ k := by
+    apply (le_div_iff₀ (pow_pos hd k)).mpr
+    calc
+      _ = (d * |u|) ^ k * Real.exp (-(d * |u|)) := by rw [mul_pow]; ring
+      _ ≤ (Real.exp (d * |u|) * k.factorial) * Real.exp (-(d * |u|)) :=
+        mul_le_mul_of_nonneg_right hpow (Real.exp_nonneg _)
+      _ = k.factorial := by rw [mul_comm _ (k.factorial : ℝ), mul_assoc, ← Real.exp_add,
+        add_neg_cancel, Real.exp_zero, mul_one]
+  rw [weilRadialProfile_derivatives]
+  change ‖u‖ ^ k * ‖weilRadialProfile ω a (D^[j] f) u‖ ≤ _
+  rw [← hT, Real.norm_eq_abs]
+  calc
+    _ ≤ |u| ^ k * (C * Real.exp (-d * |u|)) :=
+      mul_le_mul_of_nonneg_left (h _ ⟨f, hf, rfl⟩ u) (by positivity)
+    _ = C * (|u| ^ k * Real.exp (-d * |u|)) := mul_left_comm _ _ _
+    _ ≤ _ := mul_le_mul_of_nonneg_left hu hC.le
+
+private theorem exists_schwartz_weilRadialProfile (ω : PontryaginDual C₁) {a : ℝ} (ha : 1 < a)
+    (f : ℬ(𝔸[F])) :
+    ∃ W : 𝓢(ℝ, ℂ), ∀ u, W u = weilRadialProfile ω a f u := by
+  have hs : ContDiff ℝ ((⊤ : ℕ∞) : WithTop ℕ∞) (weilRadialProfile ω a f) := by
+    apply contDiff_of_differentiable_iteratedDeriv
+    intro j _
+    rw [weilRadialProfile_derivatives]
+    exact fun u ↦ (hasDerivAt_weilRadialProfile ω a _ u).differentiableAt
+  refine ⟨⟨_, hs, ?_⟩, fun u ↦ rfl⟩
+  intro k j
+  obtain ⟨M, _, hM⟩ := weilRadialProfile_schwartz_bound ω ha {f} (isVonNBounded_singleton f) k j
+  refine ⟨M, fun u ↦ ?_⟩
+  rw [norm_iteratedFDeriv_eq_norm_iteratedDeriv]
+  exact hM f rfl u
+
+/-- The right-hand Mellin trace is the Fourier transform of the weighted log
+profile at frequency `-x / (2π)`. -/
+private theorem weilMellinLine_eq_fourier (ω : PontryaginDual C₁) (a : ℝ) (f : ℬ(𝔸[F]))
+    (W : 𝓢(ℝ, ℂ)) (hW : ∀ u, W u = weilRadialProfile ω a f u) (x : ℝ) :
+    homogeneousThetaMellinIntegral τ₀ ω f (ideleClassNormTwist 1 ((a : ℂ) + x * Complex.I)) =
+      (𝓕 W : 𝓢(ℝ, ℂ)) (-(2 * Real.pi)⁻¹ * x) := by
+  let : BorelSpace ℝ≥0ˣ := borelSpace_units_of_continuousInv₀ _
+  have hmeasure : positiveRealHaar = volume.map weilExpUnit := by
+    apply congrArg (fun h : ℝ → ℝ≥0ˣ ↦ volume.map h)
+    funext u
+    exact Units.ext (NNReal.coe_injective
+      ((Real.coe_toNNReal _ (Real.exp_pos u).le).trans (weilExpUnit_val u).symm))
+  have hE : MeasurableEmbedding (weilExpUnit : ℝ → ℝ≥0ˣ) := (weilExpUnit).measurableEmbedding
+  rw [homogeneousThetaMellinIntegral, hmeasure, hE.integral_map,
+    SchwartzMap.fourier_coe, Real.fourier_real_eq_integral_exp_smul]
+  apply integral_congr_ae
+  refine .of_forall fun u ↦ ?_
+  dsimp only
+  rw [hW u, smul_eq_mul]
+  let t := weilExpUnit u
+  let g : C_F := classOf (τ₀ t)
+  have ht : normℝ g = Real.exp u := by
+    change (((ideleNorm F (canonicalIdeleNormSection F t)) : ℝ≥0) : ℝ) = _
+    rw [canonicalIdeleNormSection_rightInverse F]
+    exact weilExpUnit_val u
+  change homogeneousAdelicTheta ω f g * (1 * (normℝ g : ℂ) ^ ((a : ℂ) + x * Complex.I)) =
+    Complex.exp (↑(-2 * Real.pi * u * (-(2 * Real.pi)⁻¹ * x)) * Complex.I) *
+      ((Real.exp (a * u) : ℂ) * homogeneousAdelicTheta ω f g)
+  rw [ht, one_mul, Complex.cpow_def_of_ne_zero (Complex.ofReal_ne_zero.mpr (Real.exp_pos u).ne'),
+    ← Complex.ofReal_log (Real.exp_pos u).le, Real.log_exp, Complex.ofReal_exp]
+  have hπ : (2 * Real.pi) ≠ 0 := by positivity
+  have he : -2 * Real.pi * u * (-(2 * Real.pi)⁻¹ * x) = x * u := by
+    field_simp [hπ]
+  rw [he, show (u : ℂ) * ((a : ℂ) + x * Complex.I) =
+      (↑(x * u) * Complex.I) + ↑(a * u) by push_cast; ring,
+    Complex.exp_add]
+  ring
+
+/-- Paper: Remark 3.4.2.3, p. 124. On each right integration line the Mellin
+transform of the radial theta average is integrable in height. -/
+theorem weilMellinLine_integrable (ω : PontryaginDual C₁) (a : Set.Ioi (1 : ℝ)) (f : ℬ(𝔸[F])) :
+    Integrable (fun x : ℝ ↦ homogeneousThetaMellinIntegral
+      ⟨canonicalIdeleNormSection F, canonicalIdeleNormSection_continuous F⟩ ω f
+      (ideleClassNormTwist 1 ((a : ℝ) + x * Complex.I))) := by
+  obtain ⟨W, hW⟩ := exists_schwartz_weilRadialProfile ω a.property f
+  have hπ : (-(2 * Real.pi)⁻¹ : ℝ) ≠ 0 := neg_ne_zero.mpr (inv_ne_zero (by positivity))
+  exact ((𝓕 W : 𝓢(ℝ, ℂ)).integrable.comp_mul_left' hπ).congr
+    (.of_forall fun x ↦ (weilMellinLine_eq_fourier ω a f W hW x).symm)
+
+/-- Paper: Remark 3.4.2.3, p. 124. The fixed-character line norm is a continuous
+seminorm. On each nonempty bounded family its supremum is attained in the closure. -/
+theorem weilMellinLineNorm_seminorm (ω : PontryaginDual C₁) (a : Set.Ioi (1 : ℝ)) :
+    ∃ p : Seminorm ℂ ℬ(𝔸[F]), (∀ f, p f = weilMellinLineNorm ω a f) ∧ Continuous p ∧
+      ∀ B : Set ℬ(𝔸[F]), B.Nonempty → IsVonNBounded ℂ B →
+        ∃ f ∈ closure B, IsMaxOn p (closure B) f := by
+  let W (f : ℬ(𝔸[F])) := (exists_schwartz_weilRadialProfile ω a.property f).choose
+  have hW (f : ℬ(𝔸[F])) (u : ℝ) : W f u = weilRadialProfile ω a f u :=
+    (exists_schwartz_weilRadialProfile ω a.property f).choose_spec u
+  let T : ℬ(𝔸[F]) →ₗ[ℂ] 𝓢(ℝ, ℂ) :=
+    { toFun := W
+      map_add' := fun f g ↦ by
+        ext u
+        simp only [add_apply, hW,
+          (homogeneousAdelicTheta_isLinear ω).map_add, ContinuousMap.add_apply, mul_add]
+      map_smul' := fun c f ↦ by
+        ext u
+        simp only [smul_apply, RingHom.id_apply, hW,
+          (homogeneousAdelicTheta_isLinear ω).map_smul, ContinuousMap.smul_apply, smul_eq_mul]
+        ring }
+  have hT : Continuous T := by
+    apply (schwartz_withSeminorms ℂ ℝ ℂ).continuous_of_continuous_comp T
+    rintro ⟨k, j⟩
+    let p := (SchwartzMap.seminorm ℂ k j).comp T
+    apply adeleSchwartz_bornological F p
+    intro B hB
+    obtain ⟨M, hM, h⟩ := weilRadialProfile_schwartz_bound ω a.property B hB k j
+    refine ⟨M, ?_⟩
+    rintro _ ⟨f, hf, rfl⟩
+    apply SchwartzMap.seminorm_le_bound' ℂ k j (W f) hM
+    intro u
+    have hfun : (W f : ℝ → ℂ) = weilRadialProfile ω a f := funext (hW f)
+    rw [hfun]
+    simpa only [Real.norm_eq_abs] using h f hf u
+  let A : ℬ(𝔸[F]) →L[ℂ] (ℝ →₁[(volume : Measure ℝ)] ℂ) :=
+    (SchwartzMap.toLpCLM ℂ ℂ 1 volume).comp
+      ((SchwartzMap.fourierTransformCLM ℂ).comp ⟨T, hT⟩)
+  let p := (normSeminorm ℂ (ℝ →₁[(volume : Measure ℝ)] ℂ)).comp A.toLinearMap
+  have hp : Continuous p := A.continuous.norm
+  refine ⟨p, ?_, hp, ?_⟩
+  · intro f
+    change ‖(𝓕 (W f) : 𝓢(ℝ, ℂ)).toLp 1 volume‖ = weilMellinLineNorm ω a f
+    rw [SchwartzMap.norm_toLp_one, weilMellinLineNorm]
+    simp_rw [weilMellinLine_eq_fourier ω a f (W f) (hW f)]
+    rw [Measure.integral_comp_mul_left (fun x : ℝ ↦ ‖(𝓕 (W f) : 𝓢(ℝ, ℂ)) x‖),
+      inv_neg, inv_inv, abs_neg, abs_of_pos (show 0 < 2 * Real.pi by positivity), smul_eq_mul]
+    field_simp
+  · intro B hne hB
+    let : MontelSpace ℂ ℬ(𝔸[F]) := (adeleSchwartz_montel (F := F)).2.2
+    let : T2Space ℬ(𝔸[F]) := schwartzBruhat_t2_of_stages
+    have hcompact : IsCompact (closure B) :=
+      MontelSpace.isCompact_of_isClosed_of_isVonNBounded ℂ isClosed_closure hB.closure
+    exact hcompact.exists_isMaxOn (hne.mono subset_closure) hp.continuousOn
+
+/-- Paper: Equation (3.4.2.13), p. 127. On the large-norm range the line norm at N
+is an admissible constant for the homogeneous theta bound. -/
+theorem weilTheta_decay_large_lineNorm (ω : PontryaginDual C₁) (f : ℬ(𝔸[F]))
+    (N : ℕ) (hN : 1 < N) (g : C_F) (hg : 1 ≤ normℝ g) :
+    ‖homogeneousAdelicTheta ω f g‖ ≤
+      weilMellinLineNorm ω ⟨N, Nat.one_lt_cast.mpr hN⟩ f *
+        ((normℝ g) ^ N)⁻¹ := by
+  have ha : (1 : ℝ) < (N : ℝ) := Nat.one_lt_cast.mpr hN
+  obtain ⟨W, hW⟩ := exists_schwartz_weilRadialProfile ω ha f
+  have hgpos : 0 < normℝ g := NNReal.coe_pos.mpr (Units.zero_lt _)
+  let u := Real.log (normℝ g)
+  let x₀ : C_F := classOf (τ₀ (weilExpUnit u))
+  have hx₀ : normℝ x₀ = normℝ g := by
+    change (((ideleNorm F (canonicalIdeleNormSection F (weilExpUnit u)) : ℝ≥0) : ℝ)) = _
+    rw [canonicalIdeleNormSection_rightInverse F, weilExpUnit_val, Real.exp_log hgpos]
+  let h : C₁ := ⟨x₀ * g⁻¹, by
+    rw [MonoidHom.mem_ker, map_mul, map_inv,
+      show ideleClassNorm F x₀ = ideleClassNorm F g from Units.ext (NNReal.coe_injective hx₀),
+      mul_inv_cancel]⟩
+  have hgx : h.val⁻¹ * x₀ = g := by
+    change (x₀ * g⁻¹)⁻¹ * x₀ = g
+    rw [mul_inv, inv_inv, mul_comm (x₀⁻¹), mul_assoc, inv_mul_cancel, mul_one]
+  have hθ : ‖homogeneousAdelicTheta ω f g‖ = ‖homogeneousAdelicTheta ω f x₀‖ := by
+    have hhom := congrArg norm (homogeneousAdelicTheta_homogeneous ω f h x₀)
+    rwa [hgx, norm_mul, Circle.norm_coe, one_mul] at hhom
+  have hWu : ‖W u‖ = (normℝ g) ^ N * ‖homogeneousAdelicTheta ω f g‖ := by
+    rw [hW u]
+    change ‖(Real.exp ((N : ℝ) * u) : ℂ) * homogeneousAdelicTheta ω f x₀‖ = _
+    rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_nonneg _),
+      Real.exp_nat_mul, Real.exp_log hgpos, hθ]
+  have hinv : ‖W u‖ ≤ ∫ ξ : ℝ, ‖(𝓕 W : 𝓢(ℝ, ℂ)) ξ‖ := by
+    have he : W u = (𝓕⁻ (𝓕 W) : 𝓢(ℝ, ℂ)) u := by rw [FourierTransform.fourierInv_fourier_eq]
+    rw [he, SchwartzMap.fourierInv_coe, Real.fourierInv_eq_fourier_neg,
+      Real.fourier_real_eq_integral_exp_smul]
+    refine (norm_integral_le_integral_norm _).trans_eq ?_
+    refine integral_congr_ae (.of_forall fun ξ ↦ ?_)
+    dsimp only
+    rw [norm_smul, Complex.norm_exp_ofReal_mul_I, one_mul]
+  have hline : (∫ ξ : ℝ, ‖(𝓕 W : 𝓢(ℝ, ℂ)) ξ‖) =
+      weilMellinLineNorm ω ⟨N, ha⟩ f := by
+    rw [weilMellinLineNorm]
+    simp_rw [weilMellinLine_eq_fourier ω (N : ℝ) f W hW]
+    rw [Measure.integral_comp_mul_left (fun x : ℝ ↦ ‖(𝓕 W : 𝓢(ℝ, ℂ)) x‖),
+      inv_neg, inv_inv, abs_neg, abs_of_pos (show 0 < 2 * Real.pi by positivity), smul_eq_mul]
+    field_simp
+  have hpowpos : 0 < (normℝ g) ^ N := pow_pos hgpos N
+  calc
+    ‖homogeneousAdelicTheta ω f g‖ = ‖W u‖ * ((normℝ g) ^ N)⁻¹ := by
+      rw [hWu, mul_right_comm, mul_inv_cancel₀ hpowpos.ne', one_mul]
+    _ ≤ weilMellinLineNorm ω ⟨N, ha⟩ f * ((normℝ g) ^ N)⁻¹ :=
+      mul_le_mul_of_nonneg_right (hinv.trans_eq hline) (by positivity)
+
+/-- Paper: Equations (3.4.2.10) and (3.4.2.14), pp. 126–128. The reflected line
+for the Fourier test and inverse character bounds the polar-subtracted average at small norm. -/
+theorem weilTheta_decay_small_lineNorm (ω : PontryaginDual C₁) (f : ℬ(𝔸[F]))
+    (N : ℕ) (hN : 0 < N) (g : C_F) (hg : normℝ g ≤ 1) :
+    ‖homogeneousAdelicTheta ω f g - homogeneousAdelicTheta_polarTerm ω f g‖ ≤
+      weilMellinLineNorm ω⁻¹
+        ⟨1 + (N : ℝ), lt_add_of_pos_right _ (Nat.cast_pos.mpr hN)⟩
+        (adeleSchwartzFourier f) * (normℝ g) ^ N := by
+  let μ₁ := normOneIdeleClassTamagawaMeasure F
+  let : MeasurableSpace C_F := borel _
+  let : BorelSpace C_F := ⟨rfl⟩
+  let : CompactSpace C₁ := (ideleClassGroup_finiteness F).2.1
+  let : μ₁.IsHaarMeasure := (multiplicativeTamagawaMeasures_existsUnique F).exists.choose_spec.2.2.2.1
+  let P : ℂ := (normℝ g)⁻¹ • adeleSchwartzFourier f (Multiplicative.ofAdd 0) -
+    f (Multiplicative.ofAdd 0)
+  have hωint : Integrable (fun h : C₁ ↦ (ω h : ℂ)) μ₁ :=
+    (continuous_subtype_val.comp ω.continuous).integrable_of_hasCompactSupport
+      (HasCompactSupport.of_compactSpace _)
+  have hpol : homogeneousAdelicTheta_polarTerm ω f g = ∫ h : C₁, P * (ω h : ℂ) ∂μ₁ := by
+    rw [integral_const_mul, integral_normOneCharacter, homogeneousAdelicTheta_polarTerm]
+    split_ifs
+    · rw [Complex.real_smul, mul_comm]
+    · rw [mul_zero]
+  have hrr : homogeneousAdelicTheta ω f g - homogeneousAdelicTheta_polarTerm ω f g =
+      (normℝ g)⁻¹ • homogeneousAdelicTheta ω⁻¹ (adeleSchwartzFourier f) g⁻¹ := by
+    have hΦ : homogeneousAdelicTheta ω f g =
+        ∫ h : C₁, adelicTheta f (h.val * g) * (ω h : ℂ) ∂μ₁ := rfl
+    rw [hΦ, hpol, ← integral_sub (homogeneousAdelicTheta_integrable ω f g) (hωint.const_mul P)]
+    have hpt (h : C₁) :
+        adelicTheta f (h.val * g) * (ω h : ℂ) - P * (ω h : ℂ) =
+          (normℝ g)⁻¹ • (adelicTheta (adeleSchwartzFourier f) (h.val⁻¹ * g⁻¹) * (ω h : ℂ)) := by
+      have hnorm : normℝ (h.val * g) = normℝ g := by
+        simp only [map_mul, MonoidHom.mem_ker.mp h.property, one_mul]
+      rw [← sub_mul, adelicTheta_riemannRoch f (h.val * g), hnorm, mul_inv]
+      dsimp only [P]
+      rw [add_sub_assoc, add_sub_cancel_right, smul_mul_assoc]
+    simp_rw [hpt, integral_smul]
+    congr 1
+    rw [← integral_inv_eq_self (fun h : C₁ ↦
+      adelicTheta (adeleSchwartzFourier f) (h.val⁻¹ * g⁻¹) * (ω h : ℂ)) μ₁]
+    refine integral_congr_ae (.of_forall fun h ↦ ?_)
+    simp only [Subgroup.coe_inv, inv_inv, map_inv]
+    rfl
+  have hgpos : 0 < normℝ g := NNReal.coe_pos.mpr (Units.zero_lt _)
+  have hginv : normℝ g⁻¹ = (normℝ g)⁻¹ := by
+    change (((ideleClassNorm F g⁻¹ : ℝ≥0ˣ) : ℝ≥0) : ℝ) = _
+    rw [map_inv, Units.val_inv_eq_inv_val, NNReal.coe_inv]
+  have hge : 1 ≤ normℝ g⁻¹ := by
+    rw [hginv]
+    exact (one_le_inv₀ hgpos).mpr hg
+  have hbound := weilTheta_decay_large_lineNorm ω⁻¹ (adeleSchwartzFourier f) (1 + N)
+    (by omega) g⁻¹ hge
+  have haeq : (⟨((1 + N : ℕ) : ℝ), Nat.one_lt_cast.mpr (by omega)⟩ : Set.Ioi (1 : ℝ)) =
+      ⟨1 + (N : ℝ), lt_add_of_pos_right _ (Nat.cast_pos.mpr hN)⟩ :=
+    Subtype.ext (by push_cast; ring)
+  rw [haeq, hginv, inv_pow, inv_inv] at hbound
+  rw [hrr, norm_smul, Real.norm_of_nonneg (inv_nonneg.mpr hgpos.le)]
+  calc
+    (normℝ g)⁻¹ * ‖homogeneousAdelicTheta ω⁻¹ (adeleSchwartzFourier f) g⁻¹‖ ≤
+        (normℝ g)⁻¹ * (weilMellinLineNorm ω⁻¹
+          ⟨1 + (N : ℝ), lt_add_of_pos_right _ (Nat.cast_pos.mpr hN)⟩
+          (adeleSchwartzFourier f) * (normℝ g) ^ (1 + N)) :=
+      mul_le_mul_of_nonneg_left hbound (inv_nonneg.mpr hgpos.le)
+    _ = weilMellinLineNorm ω⁻¹
+          ⟨1 + (N : ℝ), lt_add_of_pos_right _ (Nat.cast_pos.mpr hN)⟩
+          (adeleSchwartzFourier f) * (normℝ g) ^ N := by
+      rw [pow_add, pow_one]
+      field_simp [hgpos.ne']
+
+/-- A character of the norm-one classes and a real Mellin height give a unitary
+idele class character, with the canonical radial section fixing its phase. -/
+private theorem weilMellinLineNorm_summable_chart :
+    ∃ e : (PontryaginDual C₁ × Multiplicative ℝ) ≃ₜ* PontryaginDual C_F,
+      ∀ (ω : PontryaginDual C₁) (x : ℝ),
+        (∀ k : C₁, e (ω, Multiplicative.ofAdd x) k.val = ω k) ∧
+        ∀ t : ℝ≥0ˣ, e (ω, Multiplicative.ofAdd x) (classOf (τ₀ t)) =
+          Circle.exp (x * Real.log (t.val : ℝ)) := by
+  let m : C_F →ₜ* ℝ≥0ˣ := ⟨ideleClassNorm F, (isProperMap_ideleClassNorm F).continuous⟩
+  let σ : ℝ≥0ˣ →ₜ* C_F :=
+    (⟨QuotientGroup.mk' _, continuous_quotient_mk'⟩ : I_F →ₜ* C_F).comp τ₀
+  have hσ (t : ℝ≥0ˣ) : m (σ t) = t := canonicalIdeleNormSection_rightInverse F t
+  let i : C₁ →ₜ* C_F := ⟨(ideleClassNorm F).ker.subtype, continuous_subtype_val⟩
+  have hr (g : C_F) : g / σ (m g) ∈ (ideleClassNorm F).ker := by
+    change m (g / σ (m g)) = 1
+    rw [map_div, hσ, div_self']
+  let r : C_F →ₜ* C₁ :=
+    { toFun := fun g ↦ ⟨_, hr g⟩
+      map_one' := Subtype.ext (by simp)
+      map_mul' := fun g h ↦ Subtype.ext (by simp [div_mul_div_comm])
+      continuous_toFun := (continuous_id.div' (σ.continuous.comp m.continuous)).subtype_mk hr }
+  have hri (k : C₁) : r (i k) = k := Subtype.ext (by
+    change k.val / σ (m k.val) = k.val
+    rw [show m k.val = 1 from k.property, map_one, div_one])
+  have hrσ (t : ℝ≥0ˣ) : r (σ t) = 1 := Subtype.ext (by
+    change σ t / σ (m (σ t)) = 1
+    rw [hσ, div_self'])
+  obtain ⟨R, hR⟩ := exists_realPontryaginDualEquiv
+  let c := 2 * Real.pi
+  have hc : c ≠ 0 := mul_ne_zero two_ne_zero Real.pi_ne_zero
+  let scale : Multiplicative ℝ ≃ₜ* Multiplicative ℝ :=
+    ContinuousMulEquiv.mk' (show ℝ ≃ₜ ℝ from Homeomorph.mulLeft₀ c⁻¹ (inv_ne_zero hc))
+      fun x y ↦ mul_add _ x.toAdd y.toAdd
+  let d := scale.trans R
+  let ℓ := (positiveRealLogEquiv : ℝ≥0ˣ →ₜ* Multiplicative ℝ).comp m
+  let s := σ.comp (positiveRealLogEquiv.symm : Multiplicative ℝ →ₜ* ℝ≥0ˣ)
+  have hℓs (t : Multiplicative ℝ) : ℓ (s t) = t := by
+    change positiveRealLogEquiv (m (σ _)) = t
+    rw [hσ]
+    exact positiveRealLogEquiv.apply_symm_apply t
+  let A := PontryaginDual.map r
+  let B := (PontryaginDual.map ℓ).comp (d : Multiplicative ℝ →ₜ* _)
+  let e : (PontryaginDual C₁ × Multiplicative ℝ) ≃ₜ* PontryaginDual C_F :=
+    { toFun := fun p ↦ A p.1 * B p.2
+      invFun := fun χ ↦ (PontryaginDual.map i χ, d.symm (PontryaginDual.map s χ))
+      map_mul' := fun p q ↦ by
+        change A (p.1 * q.1) * B (p.2 * q.2) = _
+        rw [map_mul, map_mul, mul_mul_mul_comm]
+      left_inv := fun p ↦ Prod.ext (PontryaginDual.ext fun k ↦ by
+        change p.1 (r (i k)) * d p.2 (positiveRealLogEquiv (m k.val)) = p.1 k
+        rw [hri, show m k.val = 1 from k.property, map_one, map_one, mul_one]) (by
+          apply d.injective
+          rw [d.apply_symm_apply]
+          exact PontryaginDual.ext fun t ↦ by
+            change p.1 (r (σ _)) * d p.2 (ℓ (s t)) = d p.2 t
+            rw [hrσ, map_one, hℓs, one_mul])
+      right_inv := fun χ ↦ PontryaginDual.ext fun g ↦ by
+        change χ (i (r g)) * d (d.symm (PontryaginDual.map s χ)) (ℓ g) = χ g
+        rw [d.apply_symm_apply]
+        change χ (g / σ (m g)) * χ (σ (positiveRealLogEquiv.symm (positiveRealLogEquiv (m g)))) = χ g
+        rw [positiveRealLogEquiv.symm_apply_apply, ← map_mul, div_mul_cancel]
+      continuous_toFun := (A.continuous.comp continuous_fst).mul (B.continuous.comp continuous_snd)
+      continuous_invFun := (PontryaginDual.map i).continuous.prodMk
+        (d.symm.continuous.comp (PontryaginDual.map s).continuous) }
+  refine ⟨e, fun ω x ↦ ⟨fun k ↦ ?_, fun t ↦ ?_⟩⟩
+  · change ω (r (i k)) * d _ (positiveRealLogEquiv (m k.val)) = _
+    rw [hri, show m k.val = 1 from k.property, map_one, map_one, mul_one]
+  · change ω (r (σ t)) * R (Multiplicative.ofAdd (c⁻¹ * x)) (positiveRealLogEquiv (m (σ t))) = _
+    rw [hrσ, map_one, one_mul, hσ, show positiveRealLogEquiv t =
+      Multiplicative.ofAdd (Real.log (t.val : ℝ)) from
+        congrArg Multiplicative.ofAdd (positiveRealLogEquiv_apply t), hR]
+    congr 1
+    change c * (c⁻¹ * x * _) = _
+    rw [mul_assoc c⁻¹, mul_inv_cancel_left₀ hc]
+
+/-- The Fourier transform of weighted theta at the inverse character is the
+homogeneous Mellin integral on the corresponding vertical line. -/
+private theorem weilMellinLineNorm_summable_fourier (a : Set.Ioi (1 : ℝ))
+    (f : ℬ(𝔸[F])) (w : SchwartzBruhat C_F)
+    (hw : ∀ g, w g = ((normℝ g ^ (a : ℝ) : ℝ) : ℂ) * adelicTheta f g)
+    (ω : PontryaginDual C₁) (x : ℝ) (χ : PontryaginDual C_F)
+    (hk : ∀ k : C₁, χ k.val = ω k)
+    (hσ : ∀ t : ℝ≥0ˣ, χ (classOf (τ₀ t)) = Circle.exp (x * Real.log (t.val : ℝ))) :
+    letI : MeasurableSpace C_F := borel _
+    lcaFourier (ideleClassTamagawaMeasure F) w χ⁻¹ =
+      homogeneousThetaMellinIntegral τ₀ ω f (ideleClassNormTwist 1 ((a : ℂ) + x * Complex.I)) := by
+  let : MeasurableSpace C_F := borel _
+  let c := ideleClassNormTwist χ (a : ℂ)
+  have hc (k : C₁) : c k.val = (ω k : ℂ) := by
+    change (χ k.val : ℂ) * (((ideleClassNorm F k.val).val : ℝ) : ℂ) ^ (a : ℂ) = _
+    rw [hk, show ideleClassNorm F k.val = 1 from k.property]
+    simp
+  have hr : 1 < quasiCharacterAbscissa (ideleClassNorm F) (isProperMap_ideleClassNorm F)
+      (ideleClassNorm_ne_one (F := F)) c := by
+    rw [ideleClassNormTwist_abscissa χ (a : ℂ)]
+    exact a.property
+  have he := (globalThetaMellinIntegral_eq_homogeneous_of_integrable τ₀ ω f
+    (canonicalIdeleNormSection_rightInverse F) c hc (globalThetaMellinIntegral_integrable f c hr)).2
+  calc
+    _ = globalThetaMellinIntegral f c := by
+      apply integral_congr_ae (.of_forall fun g ↦ ?_)
+      change w g * star (((χ g)⁻¹ : Circle) : ℂ) =
+        adelicTheta f g * ((χ g : ℂ) * (normℝ g : ℂ) ^ (a : ℂ))
+      rw [hw, Circle.coe_inv_eq_conj, ← Complex.star_def, star_star,
+        Complex.ofReal_cpow (NNReal.coe_nonneg _) (a : ℝ)]
+      ring
+    _ = homogeneousThetaMellinIntegral τ₀ ω f c := he
+    _ = _ := by
+      refine integral_congr_ae (.of_forall fun t ↦ congrArg (_ * ·) ?_)
+      let g : C_F := classOf (τ₀ t)
+      have ht : normℝ g = (t.val : ℝ) :=
+        congrArg (fun z : ℝ≥0ˣ ↦ (z.val : ℝ)) (canonicalIdeleNormSection_rightInverse F t)
+      change (χ g : ℂ) * (normℝ g : ℂ) ^ (a : ℂ) =
+        1 * (normℝ g : ℂ) ^ ((a : ℂ) + x * Complex.I)
+      have hp : 0 < (t.val : ℝ) := NNReal.coe_pos.mpr (Units.zero_lt _)
+      rw [ht, hσ t, one_mul, Complex.cpow_add _ _ (Complex.ofReal_ne_zero.mpr hp.ne'),
+        Circle.coe_exp, Complex.cpow_def_of_ne_zero (Complex.ofReal_ne_zero.mpr hp.ne')
+          ((x : ℂ) * Complex.I), ← Complex.ofReal_log hp.le, Complex.ofReal_mul]
+      ring_nf
+
+/-- Paper: Remark 3.4.2.4, p. 128. The line norms are summable over the discrete
+dual of the norm-one idele classes. -/
+theorem weilMellinLineNorm_summable (a : Set.Ioi (1 : ℝ)) (f : ℬ(𝔸[F])) :
+    Summable (fun ω : PontryaginDual C₁ ↦ weilMellinLineNorm ω a f) := by
+  let : SecondCountableTopology I_F := idele_secondCountable F
+  let : SecondCountableTopology C_F := inferInstanceAs
+    (SecondCountableTopology (I_F ⧸ IdeleGroup.principalSubgroup (𝓞 F) F))
+  let : T2Space C_F := (ideleGroup_quotient.{_, 0} F).2.2.2.2.2.1
+  let : LocallyCompactSpace C_F := (ideleGroup_quotient.{_, 0} F).2.2.2.2.2.2.1
+  let : CompactSpace C₁ := (ideleClassGroup_finiteness F).2.1
+  let : SecondCountableTopology C₁ := TopologicalSpace.Subtype.secondCountableTopology _
+  let : SecondCountableTopology Circle :=
+    inferInstanceAs (SecondCountableTopology (Metric.sphere (0 : ℂ) 1))
+  let : SecondCountableTopology (PontryaginDual C₁) :=
+    (ContinuousMonoidHom.isEmbedding_toContinuousMap C₁ Circle).secondCountableTopology
+  let : Countable (PontryaginDual C₁) := countable_of_Lindelof_of_discrete
+  let : MeasurableSpace C_F := borel _
+  let : BorelSpace C_F := ⟨rfl⟩
+  let : MeasurableSpace (PontryaginDual C₁) := borel _
+  let : BorelSpace (PontryaginDual C₁) := ⟨rfl⟩
+  let : MeasurableSpace (PontryaginDual C_F) := borel _
+  let : BorelSpace (PontryaginDual C_F) := ⟨rfl⟩
+  let μ := ideleClassTamagawaMeasure F
+  let : μ.IsHaarMeasure := (ideleClassTamagawaMeasure_isWeil F).1
+  let : μ.Regular := (ideleClassTamagawaMeasure_isWeil F).2.1
+  let ν : Measure (Multiplicative ℝ) := (volume : Measure ℝ)
+  let : ν.IsHaarMeasure := by
+    have : IsFiniteMeasureOnCompacts ν :=
+      inferInstanceAs (IsFiniteMeasureOnCompacts (volume : Measure ℝ))
+    have : Measure.IsOpenPosMeasure ν :=
+      inferInstanceAs (Measure.IsOpenPosMeasure (volume : Measure ℝ))
+    have : ν.IsMulLeftInvariant :=
+      ⟨fun t ↦ (measurePreserving_add_left (volume : Measure ℝ) t.toAdd).map_eq⟩
+    constructor
+  let : (Measure.count : Measure (PontryaginDual C₁)).IsHaarMeasure :=
+    count_isHaarMeasure_of_discreteTopology
+  let m : C_F →ₜ* ℝ≥0ˣ := ⟨ideleClassNorm F, (isProperMap_ideleClassNorm F).continuous⟩
+  obtain ⟨T, hT⟩ := adelicTheta_continuous_weighted (F := F) (Set.Ioi 1) isOpen_Ioi
+    inferInstance Set.nonempty_Ioi Subset.rfl
+  let w := modulatedExponentialDecayTwist m (Set.Ioi 1) a (T f)
+  have hw (g : C_F) : w g = ((normℝ g ^ (a : ℝ) : ℝ) : ℂ) * adelicTheta f g := by
+    rw [show w g = _ from modulatedExponentialDecayTwist_apply m _ a (T f) g, hT]
+    rfl
+  obtain ⟨e, he⟩ := weilMellinLineNorm_summable_chart (F := F)
+  let ρ : Measure (PontryaginDual C₁ × Multiplicative ℝ) := Measure.count.prod ν
+  let invChar : PontryaginDual C_F ≃ₜ* PontryaginDual C_F :=
+    { MulEquiv.inv _ with continuous_toFun := continuous_inv, continuous_invFun := continuous_inv }
+  let j := e.trans invChar
+  let : (ρ.map j).IsHaarMeasure := j.isHaarMeasure_map ρ
+  obtain ⟨U, hU⟩ := schwartzBruhat_fourier_equiv μ
+  have hi := SchwartzBruhat.integrable (ρ.map j) (U w)
+  have hp := (integrable_map_measure hi.aestronglyMeasurable j.continuous.measurable.aemeasurable).mp hi
+  have hs := integrable_count_iff.mp hp.norm.integral_prod_left
+  refine (hs.mul_right (2 * Real.pi)⁻¹).congr fun ω ↦ ?_
+  change ‖∫ x : ℝ, ‖U w (e (ω, Multiplicative.ofAdd x))⁻¹‖‖ * _ = _
+  rw [Real.norm_eq_abs, abs_of_nonneg (integral_nonneg fun _ ↦ norm_nonneg _),
+    weilMellinLineNorm, div_eq_mul_inv]
+  congr 1
+  refine integral_congr_ae (.of_forall fun x ↦ congrArg norm ?_)
+  exact ((hU w).2 _).trans (weilMellinLineNorm_summable_fourier a f w hw ω x _
+    (he ω x).1 (he ω x).2)
+
+/-- Paper: Remark 3.4.2.4, p. 130. Each character has dual Haar mass one over
+the norm-one class volume, so integrating the right-line norms at abscissa greater than one
+gives this weighted sum. -/
+def weilJointMellinNorm (a : Set.Ioi (1 : ℝ)) (f : ℬ(𝔸[F])) : ℝ :=
+  (∑' ω : PontryaginDual C₁, weilMellinLineNorm ω a f) /
+    (normOneIdeleClassTamagawaMeasure F univ).toReal
+
+/-- Paper: Remark 3.4.2.4, p. 130. The joint line norm is a continuous seminorm
+whose maximum on the closure of any nonempty bounded set gives a uniform bound. -/
+theorem weilJointMellinNorm_seminorm (a : Set.Ioi (1 : ℝ)) :
+    ∃ p : Seminorm ℂ ℬ(𝔸[F]), (∀ f, p f = weilJointMellinNorm a f) ∧ Continuous p ∧
+      ∀ B : Set ℬ(𝔸[F]), B.Nonempty → IsVonNBounded ℂ B →
+        ∃ f ∈ closure B, IsMaxOn p (closure B) f := by
+  classical
+  choose p hp hcont _ using fun ω : PontryaginDual C₁ ↦ weilMellinLineNorm_seminorm ω a
+  let q (S : Finset (PontryaginDual C₁)) : Seminorm ℂ ℬ(𝔸[F]) := ∑ ω ∈ S, p ω
+  have hq (S : Finset (PontryaginDual C₁)) (f : ℬ(𝔸[F])) :
+      q S f = ∑ ω ∈ S, weilMellinLineNorm ω a f := by
+    change FunLike.coeAddMonoidHom _ _ _ (∑ ω ∈ S, p ω) f = _
+    rw [map_sum, Finset.sum_apply]
+    exact Finset.sum_congr rfl fun ω _ ↦ hp ω f
+  have hnonneg (ω : PontryaginDual C₁) (f : ℬ(𝔸[F])) :
+      0 ≤ weilMellinLineNorm ω a f := (hp ω f) ▸ apply_nonneg (p ω) f
+  have hsum (f : ℬ(𝔸[F])) (S : Finset (PontryaginDual C₁)) :
+      q S f ≤ ∑' ω, weilMellinLineNorm ω a f := by
+    rw [hq]
+    exact (weilMellinLineNorm_summable a f).sum_le_tsum S fun ω _ ↦ hnonneg ω f
+  have hb : BddAbove (range q) := Seminorm.bddAbove_range_iff.mpr fun f ↦
+    ⟨_, forall_mem_range.mpr (hsum f)⟩
+  let : BarrelledSpace ℂ ℬ(𝔸[F]) := (adeleSchwartz_montel (F := F)).2.1
+  let Q := ⨆ S, q S
+  have hQ : Continuous Q :=
+    (congrArg Continuous (Seminorm.coe_iSup_eq hb)).mpr
+      (Seminorm.continuous_iSup q (fun S ↦ Seminorm.continuous_finsetSum fun ω _ ↦ hcont ω) hb)
+  have hQ_apply (f : ℬ(𝔸[F])) : Q f = ∑' ω, weilMellinLineNorm ω a f := by
+    rw [Seminorm.iSup_apply hb]
+    refine le_antisymm (ciSup_le (hsum f)) ?_
+    apply (weilMellinLineNorm_summable a f).tsum_le_of_sum_le
+    intro S
+    rw [← hq]
+    exact le_ciSup ((Seminorm.bddAbove_range_iff.mp hb) f) S
+  let V₀ : ℝ≥0 := ⟨(normOneIdeleClassTamagawaMeasure F univ).toReal, ENNReal.toReal_nonneg⟩
+  let P := V₀⁻¹ • Q
+  have hP : Continuous P := continuous_const.mul hQ
+  refine ⟨P, fun f ↦ ?_, hP, fun B hne hB ↦ ?_⟩
+  · change (V₀⁻¹ : ℝ≥0) • Q f = _
+    rw [NNReal.smul_def, NNReal.coe_inv, smul_eq_mul, mul_comm, hQ_apply]
+    rfl
+  · let : MontelSpace ℂ ℬ(𝔸[F]) := (adeleSchwartz_montel (F := F)).2.2
+    let : T2Space ℬ(𝔸[F]) := schwartzBruhat_t2_of_stages
+    have hcompact : IsCompact (closure B) :=
+      MontelSpace.isCompact_of_isClosed_of_isVonNBounded ℂ isClosed_closure hB.closure
+    exact hcompact.exists_isMaxOn (hne.mono subset_closure) hP.continuousOn
+
+/-- Paper: Remark 3.4.2.4, p. 128. The norm cutoff has zero Fourier coefficient
+at every nontrivial norm-one character, on each coset of the norm-one subgroup. -/
+theorem thetaPolarCutoff_nontrivial_coefficient (ω : PontryaginDual C₁) (hω : ω ≠ 1) (g : C_F) :
+    (∫ h : C₁, thetaPolarCutoff 1 (h.val * g) * (ω h : ℂ)
+      ∂normOneIdeleClassTamagawaMeasure F) = 0 := by
+  have he (h : C₁) : thetaPolarCutoff 1 (h.val * g) = thetaPolarCutoff 1 g := by
+    have hnorm : normℝ (h.val * g) = normℝ g := by
+      simp only [map_mul, MonoidHom.mem_ker.mp h.property, one_mul]
+    simp only [thetaPolarCutoff, hnorm]
+  simp_rw [he, integral_const_mul, integral_normOneCharacter, ite_eq_right hω, mul_zero]
+
+/-- Absolute convergence of the norm-one coefficients bounds the function at the identity. -/
+private theorem norm_le_sum_normOneCoefficients (u : C(C₁, ℂ))
+    (hs : Summable fun ω : PontryaginDual C₁ ↦
+      ‖∫ h : C₁, u h * (ω h : ℂ) ∂normOneIdeleClassTamagawaMeasure F‖) :
+    ‖u 1‖ ≤ (∑' ω : PontryaginDual C₁,
+      ‖∫ h : C₁, u h * (ω h : ℂ) ∂normOneIdeleClassTamagawaMeasure F‖) /
+        (normOneIdeleClassTamagawaMeasure F univ).toReal := by
+  classical
+  let : MeasurableSpace C_F := borel _
+  let : BorelSpace C_F := ⟨rfl⟩
+  let : CompactSpace C₁ := (ideleClassGroup_finiteness F).2.1
+  let : T2Space C_F := (ideleGroup_quotient.{_, 0} F).2.2.2.2.2.1
+  let μ := normOneIdeleClassTamagawaMeasure F
+  let : μ.IsHaarMeasure := (multiplicativeTamagawaMeasures_existsUnique F).exists.choose_spec.2.2.2.1
+  let V₀ := (μ univ).toReal
+  have hV : 0 < V₀ := ENNReal.toReal_pos
+    (isOpen_univ.measure_pos μ ⟨1, mem_univ _⟩).ne' (measure_ne_top μ _)
+  let r (ω : PontryaginDual C₁) : C(C₁, ℂ) :=
+    ⟨fun h ↦ (ω h : ℂ), continuous_subtype_val.comp ω.continuous⟩
+  let J := ContinuousMap.toLp (E := ℂ) 2 μ ℂ
+  let L (v : C(C₁, ℂ)) : C(C₁, ℂ) →L[ℂ] ℂ := (innerSL ℂ (J (star v))).comp J
+  have hL (v p : C(C₁, ℂ)) : L v p = ∫ h, p h * v h ∂μ := by
+    change inner ℂ (J (star v)) (J p) = _
+    rw [ContinuousMap.inner_toLp]
+    refine integral_congr_ae (.of_forall fun h ↦ ?_)
+    change p h * star (star (v h)) = p h * v h
+    rw [star_star]
+  let a (ω : PontryaginDual C₁) := ∫ h, u h * (ω h : ℂ) ∂μ
+  let e (ω : PontryaginDual C₁) := a ω • r ω⁻¹
+  have henorm (ω : PontryaginDual C₁) : ‖e ω‖ ≤ ‖a ω‖ := by
+    rw [norm_smul]
+    exact mul_le_of_le_one_right (norm_nonneg _) ((ContinuousMap.norm_le _ zero_le_one).mpr
+      fun h ↦ (Circle.norm_coe (ω⁻¹ h)).le)
+  have he : Summable fun ω ↦ ‖e ω‖ :=
+    hs.of_nonneg_of_le (fun _ ↦ norm_nonneg _) henorm
+  let g := ∑' ω, e ω
+  have hg (ω : PontryaginDual C₁) : L (r ω) g = a ω * (V₀ : ℂ) := by
+    have heval (ψ : PontryaginDual C₁) :
+        L (r ω) (e ψ) = if ψ = ω then a ω * (V₀ : ℂ) else 0 := by
+      rw [hL]
+      change (∫ h : C₁, (a ψ * (ψ⁻¹ h : ℂ)) * (ω h : ℂ) ∂μ) = _
+      simp_rw [mul_assoc, integral_const_mul]
+      change a ψ * (∫ h : C₁, ((ψ⁻¹ * ω) h : ℂ) ∂μ) = _
+      rw [integral_normOneCharacter, inv_mul_eq_one]
+      split_ifs with h
+      · subst h
+        rfl
+      · rw [mul_zero]
+    have hh := (he.of_norm.hasSum : HasSum e g).mapL (L (r ω))
+    simp_rw [heval] at hh
+    exact hh.unique (hasSum_ite_eq ω _)
+  let v : C(C₁, ℂ) := (V₀ : ℂ) • u - g
+  have hcoef (ω : PontryaginDual C₁) : L (r ω) v = 0 := by
+    change L (r ω) ((V₀ : ℂ) • u - g) = 0
+    rw [map_sub, map_smul, hg, hL (r ω) u]
+    change (V₀ : ℂ) * a ω - a ω * (V₀ : ℂ) = 0
+    rw [mul_comm (V₀ : ℂ), sub_self]
+  have hint : Integrable v μ :=
+    v.continuous.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
+  have hzero : (v : C₁ → ℂ) =ᵐ[μ] 0 := by
+    apply ae_eq_zero_of_lcaFourier_eq_zero μ hint
+    intro ω
+    rw [lcaFourier, ← hcoef ω⁻¹, hL]
+    refine integral_congr_ae (.of_forall fun h ↦ ?_)
+    change v h * star (ω h : ℂ) = v h * ((ω h)⁻¹ : Circle)
+    rw [Circle.coe_inv_eq_conj, Complex.star_def]
+  have hv : v = 0 := ContinuousMap.ext (congrFun
+    ((v.continuous.ae_eq_iff_eq μ continuous_const).mp hzero))
+  have hu : (V₀ : ℂ) * u 1 = g 1 := by
+    have h := congrArg (fun z : C(C₁, ℂ) ↦ z 1) (sub_eq_zero.mp hv)
+    exact h
+  apply (le_div_iff₀ hV).mpr
+  rw [mul_comm, ← Real.norm_of_nonneg hV.le, ← Complex.norm_real, ← norm_mul, hu]
+  refine ((ContinuousMap.norm_coe_le_norm g 1).trans (norm_tsum_le_tsum_norm he)).trans ?_
+  exact he.tsum_le_tsum henorm hs
+
+/-- Paper: Equation (3.4.2.17), p. 129. The reflected joint line norm bounds the
+polar-subtracted unaveraged theta sum throughout the small-norm range. -/
+theorem adelicTheta_decay_small_jointNorm (f : ℬ(𝔸[F])) (N : ℕ) (hN : 1 < N)
+    (g : C_F) (hg : normℝ g ≤ 1) :
+    let zeroAdele := Multiplicative.ofAdd (0 : 𝔸[F])
+    let polar := (normℝ g)⁻¹ • adeleSchwartzFourier f zeroAdele - f zeroAdele
+    ‖adelicTheta f g - polar * thetaPolarCutoff 1 g‖ ≤
+      weilJointMellinNorm
+        ⟨1 + (N : ℝ), lt_add_of_pos_right _ (Nat.cast_pos.mpr (Nat.zero_lt_of_lt hN))⟩
+        (adeleSchwartzFourier f) * (normℝ g) ^ N := by
+  classical
+  dsimp only
+  let P : ℂ := (normℝ g)⁻¹ • adeleSchwartzFourier f (Multiplicative.ofAdd 0) -
+    f (Multiplicative.ofAdd 0)
+  let μ := normOneIdeleClassTamagawaMeasure F
+  let : MeasurableSpace C_F := borel _
+  let : BorelSpace C_F := ⟨rfl⟩
+  let : CompactSpace C₁ := (ideleClassGroup_finiteness F).2.1
+  let : μ.IsHaarMeasure := (multiplicativeTamagawaMeasures_existsUnique F).exists.choose_spec.2.2.2.1
+  let u : C(C₁, ℂ) := ⟨fun h ↦ adelicTheta f (h.val * g) - P,
+    ((adelicTheta f).continuous.comp (continuous_subtype_val.mul continuous_const)).sub
+      continuous_const⟩
+  have hcoef (ω : PontryaginDual C₁) :
+      (∫ h : C₁, u h * (ω h : ℂ) ∂μ) =
+        homogeneousAdelicTheta ω f g - homogeneousAdelicTheta_polarTerm ω f g := by
+    have hω : Integrable (fun h : C₁ ↦ (ω h : ℂ)) μ :=
+      (continuous_subtype_val.comp ω.continuous).integrable_of_hasCompactSupport
+        (HasCompactSupport.of_compactSpace _)
+    change (∫ h : C₁, (adelicTheta f (h.val * g) - P) * (ω h : ℂ) ∂μ) = _
+    simp_rw [sub_mul]
+    rw [integral_sub (homogeneousAdelicTheta_integrable ω f g) (hω.const_mul P),
+      integral_const_mul, integral_normOneCharacter, homogeneousAdelicTheta_polarTerm]
+    split_ifs
+    · rw [Complex.real_smul, mul_comm P]
+      rfl
+    · rw [mul_zero]
+      rfl
+  let a : Set.Ioi (1 : ℝ) :=
+    ⟨1 + (N : ℝ), lt_add_of_pos_right _ (Nat.cast_pos.mpr (Nat.zero_lt_of_lt hN))⟩
+  let B := fun ω : PontryaginDual C₁ ↦ weilMellinLineNorm ω a (adeleSchwartzFourier f)
+  have hB : Summable B := weilMellinLineNorm_summable a _
+  have hB' : Summable fun ω : PontryaginDual C₁ ↦ B ω⁻¹ * (normℝ g) ^ N :=
+    (((Equiv.inv (PontryaginDual C₁)).summable_iff.mpr hB).mul_right _)
+  have hle (ω : PontryaginDual C₁) :
+      ‖∫ h : C₁, u h * (ω h : ℂ) ∂μ‖ ≤ B ω⁻¹ * (normℝ g) ^ N := by
+    rw [hcoef]
+    exact weilTheta_decay_small_lineNorm ω f N (Nat.zero_lt_of_lt hN) g hg
+  have hs := hB'.of_nonneg_of_le (fun _ ↦ norm_nonneg _) hle
+  have hu : u 1 = adelicTheta f g - P * thetaPolarCutoff 1 g := by
+    change adelicTheta f ((1 : C_F) * g) - P = _
+    rw [one_mul, thetaPolarCutoff, ite_eq_left ⟨rfl, hg⟩, mul_one]
+  rw [← hu]
+  refine (norm_le_sum_normOneCoefficients u hs).trans ?_
+  refine (div_le_div_of_nonneg_right (hs.tsum_le_tsum hle hB') ENNReal.toReal_nonneg).trans_eq ?_
+  have hinv : (∑' ω, B ω⁻¹) = ∑' ω, B ω := (Equiv.inv (PontryaginDual C₁)).tsum_eq B
+  rw [tsum_mul_right, hinv, weilJointMellinNorm, mul_div_right_comm]
+
+/-- Paper: Equation (3.4.2.18), p. 129. The joint line norm at N bounds the
+unaveraged theta sum throughout the large-norm range. -/
+theorem adelicTheta_decay_large_jointNorm (f : ℬ(𝔸[F])) (N : ℕ) (hN : 1 < N)
+    (g : C_F) (hg : 1 ≤ normℝ g) :
+    ‖adelicTheta f g‖ ≤
+      weilJointMellinNorm ⟨N, Nat.one_lt_cast.mpr hN⟩ f *
+        ((normℝ g) ^ N)⁻¹ := by
+  let u : C(C₁, ℂ) := ⟨fun h ↦ adelicTheta f (h.val * g),
+    (adelicTheta f).continuous.comp (continuous_subtype_val.mul continuous_const)⟩
+  let a : Set.Ioi (1 : ℝ) := ⟨N, Nat.one_lt_cast.mpr hN⟩
+  let B := fun ω : PontryaginDual C₁ ↦ weilMellinLineNorm ω a f
+  have hB : Summable fun ω ↦ B ω * ((normℝ g) ^ N)⁻¹ :=
+    (weilMellinLineNorm_summable a f).mul_right _
+  have hle (ω : PontryaginDual C₁) :
+      ‖∫ h : C₁, u h * (ω h : ℂ) ∂normOneIdeleClassTamagawaMeasure F‖ ≤
+        B ω * ((normℝ g) ^ N)⁻¹ :=
+    weilTheta_decay_large_lineNorm ω f N hN g hg
+  have hs := hB.of_nonneg_of_le (fun _ ↦ norm_nonneg _) hle
+  have hu : u 1 = adelicTheta f g := by
+    change adelicTheta f ((1 : C_F) * g) = _
+    rw [one_mul]
+  rw [← hu]
+  refine (norm_le_sum_normOneCoefficients u hs).trans ?_
+  refine (div_le_div_of_nonneg_right (hs.tsum_le_tsum hle hB) ENNReal.toReal_nonneg).trans_eq ?_
+  rw [tsum_mul_right, weilJointMellinNorm, mul_div_right_comm]
 
 end Applications
+
+/-- Paper: §3.4.3, p. 130. A character ramified outside the set of a test extended
+by integer-ring indicators gives zero throughout its component. -/
+theorem globalIdelicZFunction_zero_of_ramifiedOutside (S : Finset V) (f : ℬ(SAdeleRing F S))
+    (χ : PontryaginDual C_F) (hχ : ideleClassNormTwist χ 0 ∉ unramifiedOutside F S) :
+    ∀ s : ℂ, globalIdelicZFunction (sAdeleSchwartzToGlobal F S f) (ideleClassNormTwist χ s) = 0 := by
+  classical
+  rw [mem_unramifiedOutside_iff] at hχ
+  push Not at hχ
+  obtain ⟨v, hv, u₀, hu₀⟩ := hχ
+  let u : (v.adicCompletion F)ˣ := Units.map (v.adicCompletionIntegers F).subtype.toMonoidHom u₀
+  let g : I_F := IdeleGroup.ofAdicCompletion (𝓞 F) F v u
+  have hnorm_u : ‖(u : v.adicCompletion F)‖ = 1 :=
+    Valued.toNormedField.norm_eq_one_iff.mpr
+      (HeightOneSpectrum.adicCompletionIntegers.mem_units_iff_valued_eq_one.mp
+        (show u ∈ (v.adicCompletionIntegers F).units from ⟨u₀.val.property, u₀.inv.property⟩))
+  have hclass_norm : normℝ (classOf g) = 1 := by
+    change (((ideleClassNorm F (IdeleClassGroup.ofAdicCompletion (𝓞 F) F v u) : ℝ≥0) : ℝ)) = 1
+    rw [ideleClassNorm_ofAdicCompletion]
+    exact hnorm_u
+  have hchar_ne (z : ℂ) : ideleClassNormTwist χ z (classOf g) ≠ 1 := by
+    have he : ideleClassNormTwist χ z (classOf g) =
+        finitePlaceRestriction F v (ideleClassNormTwist χ 0) u := by
+      change (χ (classOf g) : ℂ) * (normℝ (classOf g) : ℂ) ^ z =
+        (χ (classOf g) : ℂ) * (normℝ (classOf g) : ℂ) ^ (0 : ℂ)
+      rw [hclass_norm, Complex.ofReal_one, Complex.one_cpow, Complex.one_cpow]
+    rw [he]
+    exact hu₀
+  have hfix (x : 𝔸[F]) :
+      sAdeleSchwartzToGlobal F S f (Multiplicative.ofAdd (g.inv * x)) =
+        sAdeleSchwartzToGlobal F S f (Multiplicative.ofAdd x) := by
+    have hginv : g.inv = (IdeleGroup.ofAdicCompletion (𝓞 F) F v u⁻¹).val := by
+      change (g⁻¹).val = _
+      rw [← map_inv]
+    have harch : (g.inv * x).1 = x.1 := by
+      rw [hginv]
+      change (1 : InfiniteAdeleRing F) * x.1 = x.1
+      exact one_mul _
+    have hfin_eq : (g.inv * x).2 v = (u⁻¹ : (v.adicCompletion F)ˣ).val * x.2 v := by
+      rw [hginv]
+      change RestrictedProduct.mulSingle (fun t : V ↦ t.adicCompletionIntegers F) v
+        (u⁻¹ : (v.adicCompletion F)ˣ).val v * x.2 v = _
+      rw [RestrictedProduct.mulSingle_eq_same]
+    have hfin_ne (w : V) (hw : w ≠ v) : (g.inv * x).2 w = x.2 w := by
+      rw [hginv]
+      change RestrictedProduct.mulSingle (fun t : V ↦ t.adicCompletionIntegers F) v
+        (u⁻¹ : (v.adicCompletion F)ˣ).val w * x.2 w = _
+      rw [RestrictedProduct.mulSingle_eq_of_ne _ _ hw, one_mul]
+    have hproj : adeleProjection F S (g.inv * x) = adeleProjection F S x := by
+      refine Prod.ext harch (funext fun w ↦ ?_)
+      change (g.inv * x).2 w.val = x.2 w.val
+      exact hfin_ne w.val (fun he ↦ hv (he ▸ w.property))
+    have hiff : (∀ w ∉ S, (g.inv * x).2 w ∈ w.adicCompletionIntegers F) ↔
+        (∀ w ∉ S, x.2 w ∈ w.adicCompletionIntegers F) := by
+      refine forall₂_congr fun w _ ↦ ?_
+      by_cases hw : w = v
+      · subst hw
+        rw [hfin_eq]
+        constructor
+        · intro hm
+          have : x.2 w = u.val * ((u⁻¹ : (w.adicCompletion F)ˣ).val * x.2 w) := by
+            rw [← mul_assoc, Units.mul_inv, one_mul]
+          rw [this]
+          exact (w.adicCompletionIntegers F).toSubring.mul_mem u₀.val.property hm
+        · intro hm
+          exact (w.adicCompletionIntegers F).toSubring.mul_mem u₀.inv.property hm
+      · rw [hfin_ne w hw]
+    rw [sAdeleSchwartzToGlobal_apply, sAdeleSchwartzToGlobal_apply, hproj]
+    by_cases hx : ∀ w ∉ S, x.2 w ∈ w.adicCompletionIntegers F
+    · rw [ite_eq_left (hiff.mpr hx), ite_eq_left hx]
+    · rw [ite_eq_right (mt hiff.mp hx), ite_eq_right hx]
+  have hright (z : ℂ) (hz : 1 < z.re) :
+      globalIdelicZFunction (sAdeleSchwartzToGlobal F S f) (ideleClassNormTwist χ z) = 0 := by
+    have hmem : ideleClassNormTwist χ z ∈
+        relativeRightHalfPlane (ideleClassNorm F) (isProperMap_ideleClassNorm F)
+          (ideleClassNorm_ne_one (F := F)) 1 :=
+      hz.trans_eq (ideleClassNormTwist_abscissa χ z).symm
+    rw [globalIdelicZFunction_eq_integral _ hmem]
+    let μ := multiplicativeTamagawaMeasure F
+    let : MeasurableSpace I_F := borel _
+    let : BorelSpace I_F := ⟨rfl⟩
+    let : μ.IsHaarMeasure := (multiplicativeTamagawaMeasures_existsUnique F).exists.choose_spec.1
+    let c := ideleClassNormTwist χ z
+    let Fg := sAdeleSchwartzToGlobal F S f
+    have htr : c (classOf g) * (∫ y : I_F, Fg (Multiplicative.ofAdd y.val) * c (classOf y) ∂μ) =
+        ∫ y : I_F, Fg (Multiplicative.ofAdd y.val) * c (classOf y) ∂μ := by
+      rw [← integral_const_mul, ← integral_mul_left_eq_self (μ := μ)
+        (fun y : I_F ↦ c (classOf g) * (Fg (Multiplicative.ofAdd y.val) * c (classOf y))) g⁻¹]
+      refine integral_congr_ae (.of_forall fun y ↦ ?_)
+      have hc : c (classOf g) * c (classOf (g⁻¹ * y)) = c (classOf y) := by
+        rw [← map_mul, ← QuotientGroup.mk_mul, mul_inv_cancel_left]
+      change c (classOf g) * (Fg (Multiplicative.ofAdd (g.inv * y.val)) * c (classOf (g⁻¹ * y))) =
+        Fg (Multiplicative.ofAdd y.val) * c (classOf y)
+      rw [hfix y.val, mul_left_comm, hc]
+    have hzero : (c (classOf g) - 1) * globalIdelicZetaIntegral Fg c = 0 := by
+      rw [sub_mul, one_mul]
+      exact sub_eq_zero.mpr htr
+    exact (mul_eq_zero.mp hzero).resolve_left (sub_ne_zero.mpr (hchar_ne z))
+  have hZ : MeromorphicNFOn
+      (fun z ↦ globalIdelicZFunction (sAdeleSchwartzToGlobal F S f) (ideleClassNormTwist χ z))
+      univ := globalIdelicZFunction_meromorphic (sAdeleSchwartzToGlobal F S f) χ
+  have he := meromorphic_eq_of_eq_on_right univ isPreconnected_univ (mem_univ 2)
+    hZ.meromorphicOn (analyticOnNhd_const (v := (0 : ℂ))).meromorphicOn hright
+  intro s
+  have hnear : (fun z ↦ globalIdelicZFunction (sAdeleSchwartzToGlobal F S f)
+      (ideleClassNormTwist χ z)) =ᶠ[𝓝[≠] s] (fun _ ↦ (0 : ℂ)) :=
+    ((eventuallyEq_codiscreteWithin_iff_forall_eventually_nhdsNE.mp he) s (mem_univ s)).mono
+      fun z h ↦ h (mem_univ z)
+  exact (((hZ (mem_univ s)).eventuallyEq_nhdsNE_iff_eventuallyEq_nhds
+    analyticAt_const.meromorphicNFAt).mp hnear).eq_of_nhds
 
 section Eigendistributions
 
@@ -1407,7 +2942,7 @@ variable {R : Type*} [CommRing R] [TopologicalSpace R] [IsTopologicalRing R]
 local notation "isEigen(" c "," T ")" =>
   (∀ g : Rˣ, ∀ f : ℬ(R), (T) (schwartzBruhatUnitTranslate g f) = (c) g * (T) f)
 
-/-- Paper: Definition 3.4.3.1, p. 151. The weight condition is preserved
+/-- Paper: Definition 3.4.3.1, p. 130. The weight condition is preserved
 by zero, addition and complex scalar multiplication. -/
 theorem schwartzBruhatEigen_submodule (c : QuasiCharacter Rˣ) :
     isEigen(c, (0 : StrongDual ℂ ℬ(R))) ∧
@@ -1418,13 +2953,8 @@ theorem schwartzBruhatEigen_submodule (c : QuasiCharacter Rˣ) :
   · simp only [ContinuousLinearMap.smul_apply, hT g f, smul_eq_mul]
     ring
 
--- TODO(paper-gap): The right-translation gloss in Definition 3.4.3.1 reverses
--- the action of (2.1.2.2) and the weight condition recalled in Definition 5.5.1.1.
-
-/-- Paper: Definition 3.4.3.1(1)–(2), p. 151. The eigendistributions are the
-continuous functionals that take translation by a unit to multiplication by its weight.
-Deviation: The action on test functions is `ρ(g, f)(x) = f(g⁻¹x)`, as in
-Equation (2.1.2.2) and Definition 5.5.1.1. -/
+/-- Paper: Definition 3.4.3.1, p. 130. A weight-c functional takes the test
+with argument multiplied by the inverse unit to c of the unit times its original value. -/
 def schwartzBruhatEigendistributions (c : QuasiCharacter Rˣ) : Submodule ℂ (StrongDual ℂ ℬ(R)) where
   carrier := {T | isEigen(c, T)}
   zero_mem' := (schwartzBruhatEigen_submodule c).1
@@ -1470,7 +3000,7 @@ private theorem continuous_schwartzBruhat_eval' {G : Type*} [CommGroup G] [Topol
   exact (norm_withSeminorms ℂ ℂ).continuous_of_continuous_comp L fun _ ↦
     (withGeneratingSeminorms_spec _ Subtype.val).continuous_seminorm i
 
-/-- Paper: Definition 3.4.3.1(1)–(2), p. 151. Evaluation at zero belongs
+/-- Paper: Definition 3.4.3.1(1)–(2), pp. 130–131. Evaluation at zero belongs
 to the weight-one subspace, since unit multiplication fixes zero. -/
 theorem schwartzBruhatEigendistributions_zeroEval :
     ∃ T : StrongDual ℂ ℬ(R), T ∈ schwartzBruhatEigendistributions (1 : QuasiCharacter Rˣ) ∧
@@ -1482,7 +3012,7 @@ theorem schwartzBruhatEigendistributions_zeroEval :
   rw [schwartzBruhatUnitTranslate_apply, mul_zero]
   exact (one_mul _).symm
 
-/-- Paper: Definition 3.4.3.1(1)–(2), p. 151. The weight subspace is
+/-- Paper: Definition 3.4.3.1(1)–(2), pp. 130–131. The weight subspace is
 closed in the strong topology of the continuous dual. -/
 theorem schwartzBruhatEigendistributions_isClosed (c : QuasiCharacter Rˣ) :
     IsClosed (schwartzBruhatEigendistributions c : Set (StrongDual ℂ ℬ(R))) := by
@@ -1498,13 +3028,13 @@ theorem schwartzBruhatEigendistributions_isClosed (c : QuasiCharacter Rˣ) :
 
 end Eigendistributions
 
-/-- Paper: Definition 3.4.3.1(2), p. 151. The global weight subspace uses the
+/-- Paper: Definition 3.4.3.1(2), p. 131. The global weight subspace uses the
 pullback of the quasi-character from the idele classes to the ideles. -/
 def adelicEigendistributions (c : X) : Submodule ℂ (StrongDual ℂ ℬ(𝔸[F])) :=
   schwartzBruhatEigendistributions
     (c.comp ⟨QuotientGroup.mk' _, continuous_quotient_mk'⟩ : QuasiCharacter I_F)
 
-/-- Paper: Definition 3.4.3.1(2), p. 151. At global weight one,
+/-- Paper: Definition 3.4.3.1(2), p. 131. At global weight one,
 evaluation at the zero adele is an eigendistribution. -/
 theorem adelicEigendistributions_zeroEval :
     ∃ T : StrongDual ℂ ℬ(𝔸[F]), T ∈ adelicEigendistributions (1 : X) ∧
@@ -1526,15 +3056,9 @@ section Gaussians
 local notation "realCoord(" h ")" => InfinitePlace.Completion.ringEquivRealOfIsReal h
 local notation "complexCoord(" h ")" => InfinitePlace.Completion.ringEquivComplexOfIsComplex h
 
--- TODO(paper-gap): The complex monomials in (3.4.3.5)–(3.4.3.6) have the same
--- angular weight as the character, so their local zeta integrals vanish at nonzero weight.
-
 open Classical in
-/-- Paper: Definition 3.4.3.2(1)–(2), p. 152. The local real Gaussian is
-even or odd according to the character on signs. The complex Gaussian
-has angular exponent opposite to the character.
-Deviation: The monomials in (3.4.3.5)–(3.4.3.6) are conjugated so that the
-angular factors cancel in the local zeta integral. -/
+/-- Paper: Definition 3.4.3.2(1)–(2), p. 131. The real Gaussian has the parity of
+the sign character. The complex Gaussian has the inverse angular character. -/
 def infiniteStandardGaussianValue (w : InfinitePlace F)
     (χ : PontryaginDual w.Completionˣ) (x : w.Completion) : ℂ :=
   if h : w.IsReal then
@@ -1574,7 +3098,7 @@ private theorem schwartzBruhat_mem_of_schwartz_coordinates {A E : Type*} [AddCom
   rfl
 end
 
-/-- Paper: Definition 3.4.3.2(1)–(2), p. 152. The real and complex
+/-- Paper: Definition 3.4.3.2(1)–(2), p. 131. The real and complex
 Gaussian formulas give Schwartz–Bruhat test functions on the completion. -/
 theorem infiniteStandardGaussian_mem (w : InfinitePlace F) (χ : PontryaginDual w.Completionˣ) :
     (fun x : Multiplicative w.Completion ↦ infiniteStandardGaussianValue w χ x.toAdd) ∈
@@ -1629,12 +3153,83 @@ theorem infiniteStandardGaussian_mem (w : InfinitePlace F) (χ : PontryaginDual 
       SchwartzMap.postcompCLM_apply, Complex.ofRealCLM_apply, SchwartzMap.gaussian_apply, he, Complex.ofReal_exp]
     ring
 
-/-- Paper: Definition 3.4.3.2(1)–(2), p. 152. The standard infinite-place
-test function is the Gaussian of the sign or angular weight.
-Deviation: The complex Gaussian uses the conjugated monomials of `infiniteStandardGaussianValue`. -/
+/-- Paper: Definition 3.4.3.2(1)–(2), p. 131. The real and complex weight
+Gaussians define bundled local test functions. -/
 def infiniteStandardGaussian (w : InfinitePlace F) (χ : PontryaginDual w.Completionˣ) :
     ℬ(w.Completion) :=
   ⟨fun x ↦ infiniteStandardGaussianValue w χ x.toAdd, infiniteStandardGaussian_mem w χ⟩
+
+/-- Paper: Definition 3.4.3.2, p. 131. The phase of any local quasi-character
+gives its sign or angular weight on the kernel of the local module. -/
+def infiniteStandardGaussianOfQuasiCharacter (w : InfinitePlace F)
+    (c : QuasiCharacter w.Completionˣ) : ℬ(w.Completion) :=
+  infiniteStandardGaussian w (quasiCharacterPhase c)
+
+/-- Paper: Definition 3.4.3.2, pp. 131–132. A norm twist preserves the
+archimedean Gaussian, so the local definition agrees with the unitary chart test. -/
+theorem infiniteStandardGaussianOfQuasiCharacter_normTwist (w : InfinitePlace F)
+    (χ : PontryaginDual w.Completionˣ) (s : ℂ) :
+    infiniteStandardGaussianOfQuasiCharacter w
+      (quasiCharacterNormTwist (infiniteNorm(w)) (continuous_infiniteLocalModule w)
+        ((circleToComplex).comp χ) s) = infiniteStandardGaussian w χ := by
+  classical
+  let c := quasiCharacterNormTwist (infiniteNorm(w)) (continuous_infiniteLocalModule w)
+    ((circleToComplex).comp χ) s
+  have hphase (g : w.Completionˣ) (hg : ‖(g : w.Completion)‖ = 1) :
+      quasiCharacterPhase c g = χ g := by
+    have hm : ((infiniteNorm(w) g : ℝ≥0) : ℝ) = 1 := by
+      change ‖(g : w.Completion)‖ ^ w.mult = 1
+      rw [hg, one_pow]
+    have hcg : c g = (χ g : ℂ) := by
+      change (χ g : ℂ) * (((infiniteNorm(w) g : ℝ≥0) : ℝ) : ℂ) ^ s = _
+      rw [hm, Complex.ofReal_one, Complex.one_cpow, mul_one]
+    apply Circle.ext
+    change c g / (‖c g‖ : ℂ) = (χ g : ℂ)
+    rw [hcg, Circle.norm_coe, Complex.ofReal_one, div_one]
+  apply Subtype.ext
+  funext x
+  change infiniteStandardGaussianValue w (quasiCharacterPhase c) x.toAdd =
+    infiniteStandardGaussianValue w χ x.toAdd
+  unfold infiniteStandardGaussianValue
+  by_cases hw : w.IsReal
+  · simp only [dite_eq_left hw]
+    congr 4
+    exact hphase (-1) (by rw [Units.val_neg, Units.val_one, norm_neg, norm_one])
+  · have hc := InfinitePlace.not_isReal_iff_isComplex.mp hw
+    let e := complexCoord(hc)
+    let c₁ : ℂˣ →ₜ* ℂ := (circleToComplex).comp ((quasiCharacterPhase c).comp
+      ⟨Units.map e.symm.toMonoidHom,
+        (InfinitePlace.Completion.isometryEquivComplexOfIsComplex hc).symm.continuous.units_map _⟩)
+    let c₂ : ℂˣ →ₜ* ℂ := (circleToComplex).comp (χ.comp
+      ⟨Units.map e.symm.toMonoidHom,
+        (InfinitePlace.Completion.isometryEquivComplexOfIsComplex hc).symm.continuous.units_map _⟩)
+    have hP := (existsUnique_complexUnits_character_parameters c₁ (fun _ ↦ Circle.norm_coe _))
+    have hQ := (existsUnique_complexUnits_character_parameters c₂ (fun _ ↦ Circle.norm_coe _))
+    have heq_unit (u : ℂˣ) (hu : ‖(u : ℂ)‖ = 1) : c₁ u = c₂ u :=
+      congrArg (fun z : Circle ↦ (z : ℂ))
+        (hphase (Units.map e.symm.toMonoidHom u)
+          (((InfinitePlace.Completion.isometryEquivComplexOfIsComplex
+            hc).symm.isometry.norm_map_of_map_zero (map_zero e.symm) (u : ℂ)).trans hu))
+    have hkey (u : ℂˣ) : ((u : ℂ) / (‖(u : ℂ)‖ : ℂ)) ^ hP.exists.choose.2 =
+        ((u : ℂ) / (‖(u : ℂ)‖ : ℂ)) ^ hQ.exists.choose.2 := by
+      have hr : ‖(u : ℂ)‖ ≠ 0 := norm_ne_zero_iff.mpr u.ne_zero
+      let v : ℂˣ := Units.mk0 ((u : ℂ) / (‖(u : ℂ)‖ : ℂ))
+        (div_ne_zero u.ne_zero (Complex.ofReal_ne_zero.mpr hr))
+      have hv : ‖(v : ℂ)‖ = 1 := by
+        change ‖(u : ℂ) / (‖(u : ℂ)‖ : ℂ)‖ = 1
+        rw [norm_div, Complex.norm_of_nonneg (norm_nonneg _), div_self hr]
+      have h1 := hP.exists.choose_spec.2 v
+      have h2 := hQ.exists.choose_spec.2 v
+      rw [hv, one_pow, Complex.ofReal_one, Complex.one_cpow, one_mul, div_one] at h1 h2
+      exact h1.symm.trans ((heq_unit v hv).trans h2)
+    have hpair := hP.unique hP.exists.choose_spec
+      (y₂ := (hP.exists.choose.1, hQ.exists.choose.2))
+      ⟨hP.exists.choose_spec.1, fun u ↦ by rw [hP.exists.choose_spec.2 u, hkey u]⟩
+    have hm : hP.exists.choose.2 = hQ.exists.choose.2 := (congrArg Prod.snd hpair :)
+    simp only [dite_eq_right hw]
+    change (if 0 ≤ hP.exists.choose.2 then _ else _) * _ / _ =
+      (if 0 ≤ hQ.exists.choose.2 then _ else _) * _ / _
+    rw [hm]
 
 /-- The angular exponent of the trivial unitary character of the complex units is zero. -/
 theorem complexUnits_character_parameter_snd_trivial (c : ℂˣ →ₜ* ℂ) (hc : ∀ x, ‖c x‖ = 1)
@@ -1646,7 +3241,7 @@ theorem complexUnits_character_parameter_snd_trivial (c : ℂˣ →ₜ* ℂ) (hc
   exact congrArg Prod.snd h
 
 open Classical in
-/-- Paper: Equations (3.4.3.3) and (3.4.3.5), p. 152. At zero and weight
+/-- Paper: Equations (3.4.3.3) and (3.4.3.5), p. 131. At zero and weight
 one, the real Gaussian equals one and the complex Gaussian equals one over two pi. -/
 theorem infiniteStandardGaussian_trivial_zero (w : InfinitePlace F) :
     infiniteStandardGaussian w 1 (Multiplicative.ofAdd 0) =
@@ -1664,19 +3259,26 @@ theorem infiniteStandardGaussian_trivial_zero (w : InfinitePlace F) :
       rfl
 
 local notation "integerUnits(" v ")" => ((HeightOneSpectrum.adicCompletionIntegers F v).units)
+local notation "unitMass(" v ")" =>
+  (((finiteLocalMultiplicativeTamagawaMeasure F (v)) integerUnits(v)).toReal : ℂ)
 local notation "unramified(" v "," c ")" => (∀ u ∈ integerUnits(v), c u = (1 : ℂ))
 
 open Classical in
-/-- Paper: Definition 3.4.3.2(3), p. 152. The finite Gaussian is the
-integer-ring indicator for unramified weights. For ramified weights it
-is the inverse quasi-character on the integer units, extended by zero. -/
-def finiteStandardGaussianValue (v : V) (c : QuasiCharacter (v.adicCompletion F)ˣ)
+/-- The finite reference function with value one at the identity used in Theorem 5.2.2.1
+and in the proof of the unscaled Gaussian integral for Chapter 14. -/
+def finiteStandardGaussianValue_prev (v : V) (c : QuasiCharacter (v.adicCompletion F)ˣ)
     (x : v.adicCompletion F) : ℂ :=
   if unramified(v, c) then
     (v.adicCompletionIntegers F : Set (v.adicCompletion F)).indicator (fun _ ↦ 1) x
   else
     (Units.val '' integerUnits(v)).indicator
       (fun y ↦ if hy : y ≠ 0 then (c (Units.mk0 y hy))⁻¹ else 0) x
+
+/-- Paper: Definition 3.4.3.2(3), p. 131. Divide the integer-ring indicator or the
+inverse unit character extended by zero by the multiplicative mass of the integer units. -/
+def finiteStandardGaussianValue (v : V) (c : QuasiCharacter (v.adicCompletion F)ˣ)
+    (x : v.adicCompletion F) : ℂ :=
+  unitMass(v)⁻¹ * finiteStandardGaussianValue_prev v c x
 
 /-- A complex number all of whose powers lie within `r < 1` of one is one. Otherwise the real
 parts of the geometric sums `∑ n < N, z ^ n` would grow linearly in `N`, while the sums
@@ -1756,10 +3358,10 @@ private theorem mem_integerUnits_iff_norm_eq_one (v : V) (x : v.adicCompletion F
     exact ⟨Units.mk0 x hx0,
       HeightOneSpectrum.adicCompletionIntegers.mem_units_iff_valued_eq_one.mpr hx, rfl⟩
 
-/-- Paper: Definition 3.4.3.2(3), p. 152. Both finite Gaussian formulas
-give Schwartz–Bruhat test functions on the completion. -/
-theorem finiteStandardGaussian_mem (v : V) (c : QuasiCharacter (v.adicCompletion F)ˣ) :
-    (fun x : Multiplicative (v.adicCompletion F) ↦ finiteStandardGaussianValue v c x.toAdd) ∈
+/-- The unscaled finite test is Schwartz–Bruhat. This supplies membership for
+`finiteStandardGaussian_prev`. -/
+theorem finiteStandardGaussian_mem_prev (v : V) (c : QuasiCharacter (v.adicCompletion F)ˣ) :
+    (fun x : Multiplicative (v.adicCompletion F) ↦ finiteStandardGaussianValue_prev v c x.toAdd) ∈
       schwartzBruhatSubmodule (Multiplicative (v.adicCompletion F)) := by
   -- At a finite place, Schwartz–Bruhat means locally constant with compact support.
   classical
@@ -1768,13 +3370,13 @@ theorem finiteStandardGaussian_mem (v : V) (c : QuasiCharacter (v.adicCompletion
     isCompact_iff_compactSpace.mpr (compactSpace_adicCompletionIntegers (K := F) v)
   have hOo : IsOpen O := Valued.isOpen_valuationSubring _
   have hOcl : IsClosed O := Valued.isClosed_valuationSubring _
-  have hlc : IsLocallyConstant (finiteStandardGaussianValue v c) ∧
-      HasCompactSupport (finiteStandardGaussianValue v c) := by
+  have hlc : IsLocallyConstant (finiteStandardGaussianValue_prev v c) ∧
+      HasCompactSupport (finiteStandardGaussianValue_prev v c) := by
     by_cases hu : unramified(v, c)
     · -- Unramified: the indicator of the compact open integer ring.
-      have hf : finiteStandardGaussianValue v c = O.indicator (fun _ ↦ 1) := by
+      have hf : finiteStandardGaussianValue_prev v c = O.indicator (fun _ ↦ 1) := by
         funext x
-        unfold finiteStandardGaussianValue
+        unfold finiteStandardGaussianValue_prev
         rw [ite_eq_left hu]
       rw [hf]
       refine ⟨(IsLocallyConstant.iff_exists_open _).mpr fun x ↦ ?_,
@@ -1788,10 +3390,10 @@ theorem finiteStandardGaussian_mem (v : V) (c : QuasiCharacter (v.adicCompletion
       have hU₀O : U₀ ⊆ O := by
         rintro _ ⟨a, ha, rfl⟩
         exact (HeightOneSpectrum.adicCompletionIntegers.mem_units_iff_valued_eq_one.mp ha).le
-      have hf : finiteStandardGaussianValue v c = U₀.indicator
+      have hf : finiteStandardGaussianValue_prev v c = U₀.indicator
           (fun y ↦ if hy : y ≠ 0 then (c (Units.mk0 y hy))⁻¹ else 0) := by
         funext x
-        unfold finiteStandardGaussianValue
+        unfold finiteStandardGaussianValue_prev
         rw [ite_eq_right hu]
       rw [hf]
       refine ⟨(IsLocallyConstant.iff_exists_open _).mpr fun x ↦ ?_,
@@ -1827,41 +3429,73 @@ theorem finiteStandardGaussian_mem (v : V) (c : QuasiCharacter (v.adicCompletion
           exact mem_integerUnits_iff_norm_eq_one v y
         rw [hsphere]
         exact Metric.isClosed_sphere.isOpen_compl
-  obtain ⟨g, hg⟩ := (mem_finitePlaceSchwartz_iff F v (finiteStandardGaussianValue v c)).mpr hlc
+  obtain ⟨g, hg⟩ := (mem_finitePlaceSchwartz_iff F v (finiteStandardGaussianValue_prev v c)).mpr hlc
   have heq : (fun x : Multiplicative (v.adicCompletion F) ↦
-      finiteStandardGaussianValue v c x.toAdd) = (g : Multiplicative (v.adicCompletion F) → ℂ) :=
+      finiteStandardGaussianValue_prev v c x.toAdd) = (g : Multiplicative (v.adicCompletion F) → ℂ) :=
     funext fun x ↦ (hg x.toAdd).symm
   rw [heq]
   exact g.property
 
-/-- Paper: Definition 3.4.3.2(3), p. 152. The finite-place standard
-Gaussian is the bundled test function given by the local indicator formula. -/
+/-- The bundled test with value one at the identity used for the finite tensor of
+Chapter 5 §2 and the integer-ring insertions in Chapters 4 and 8. -/
+def finiteStandardGaussian_prev (v : V) (c : QuasiCharacter (v.adicCompletion F)ˣ) :
+    ℬ(v.adicCompletion F) :=
+  ⟨fun x ↦ finiteStandardGaussianValue_prev v c x.toAdd, finiteStandardGaussian_mem_prev v c⟩
+
+/-- Paper: Definition 3.4.3.2(3), p. 131. The finite Gaussian is the local test
+divided by the multiplicative mass of the integer units. -/
 def finiteStandardGaussian (v : V) (c : QuasiCharacter (v.adicCompletion F)ˣ) :
     ℬ(v.adicCompletion F) :=
-  ⟨fun x ↦ finiteStandardGaussianValue v c x.toAdd, finiteStandardGaussian_mem v c⟩
+  unitMass(v)⁻¹ • finiteStandardGaussian_prev v c
 
-/-- Paper: Equations (3.4.3.7)–(3.4.3.8), p. 152. On an integer unit,
-the local Gaussian takes the reciprocal of the character value. -/
-theorem finiteStandardGaussian_integerUnit (v : V) (c : QuasiCharacter (v.adicCompletion F)ˣ)
+/-- The pointwise mass-normalized finite test is Schwartz–Bruhat. -/
+theorem finiteStandardGaussian_mem (v : V) (c : QuasiCharacter (v.adicCompletion F)ˣ) :
+    (fun x : Multiplicative (v.adicCompletion F) ↦ finiteStandardGaussianValue v c x.toAdd) ∈
+      schwartzBruhatSubmodule (Multiplicative (v.adicCompletion F)) :=
+  (finiteStandardGaussian v c).property
+
+/-- Evaluation on the unscaled test omits the inverse unit mass. Chapters 4 §3
+and 5 §2 use this value. -/
+theorem finiteStandardGaussian_integerUnit_prev (v : V) (c : QuasiCharacter (v.adicCompletion F)ˣ)
     (u : (v.adicCompletion F)ˣ) (hu : u ∈ integerUnits(v)) :
-    finiteStandardGaussian v c (Multiplicative.ofAdd u.val) = (c u)⁻¹ := by
+    finiteStandardGaussian_prev v c (Multiplicative.ofAdd u.val) = (c u)⁻¹ := by
   classical
-  change finiteStandardGaussianValue v c u.val = (c u)⁻¹
-  unfold finiteStandardGaussianValue
+  change finiteStandardGaussianValue_prev v c u.val = (c u)⁻¹
+  unfold finiteStandardGaussianValue_prev
   split_ifs with hc
   · rw [indicator_of_mem (show u.val ∈ (v.adicCompletionIntegers F : Set _) from hu.1),
       hc u hu, inv_one]
   · rw [indicator_of_mem (mem_image_of_mem _ hu)]
     simp [u.ne_zero]
 
+open Classical in
+/-- Paper: Equations (3.4.3.7)–(3.4.3.8), pp. 131–132. The unramified test is the
+scaled integer-ring indicator. The ramified test is the scaled inverse character
+on the integer units, extended by zero. -/
+theorem normalizedFiniteGaussian_apply (v : V) (c : QuasiCharacter (v.adicCompletion F)ˣ)
+    (x : v.adicCompletion F) :
+    (finiteStandardGaussian v c) (Multiplicative.ofAdd x) =
+      unitMass(v)⁻¹ * (if unramified(v,c) then
+        (v.adicCompletionIntegers F : Set _).indicator (fun _ ↦ 1) x
+      else (Units.val '' integerUnits(v)).indicator
+        (fun y ↦ if hy : y ≠ 0 then (c (Units.mk0 y hy))⁻¹ else 0) x) := by
+  rfl
+
+/-- Paper: Equations (3.4.3.7)–(3.4.3.8), pp. 131–132. At each integer unit the
+normalized finite test has value the inverse unit mass times the inverse character. -/
+theorem finiteStandardGaussian_integerUnit (v : V) (c : QuasiCharacter (v.adicCompletion F)ˣ)
+    (u : (v.adicCompletion F)ˣ) (hu : u ∈ integerUnits(v)) :
+    (finiteStandardGaussian v c) (Multiplicative.ofAdd u.val) = unitMass(v)⁻¹ * (c u)⁻¹ := by
+  exact congrArg (unitMass(v)⁻¹ * ·) (finiteStandardGaussian_integerUnit_prev v c u hu)
+
 local notation "infiniteUnitaryRestriction(" χ "," w ")" =>
   ((χ).comp ⟨IdeleClassGroup.ofCompletion (𝓞 F) F w, continuous_ideleClass_ofCompletion F w⟩)
 
-local notation "globalGaussianTest(" χ ")" => fun x : Multiplicative 𝔸[F] ↦
+local notation "globalGaussianTestPrev(" χ ")" => fun x : Multiplicative 𝔸[F] ↦
   (∏ w : InfinitePlace F,
     infiniteStandardGaussian w (infiniteUnitaryRestriction(χ,w))
       (Multiplicative.ofAdd (x.toAdd.1 w))) *
-    ∏ᶠ v : V, finiteStandardGaussian v (finitePlaceRestriction F v (ideleClassNormTwist (χ) 0))
+    ∏ᶠ v : V, finiteStandardGaussian_prev v (finitePlaceRestriction F v (ideleClassNormTwist (χ) 0))
       (Multiplicative.ofAdd (x.toAdd.2 v))
 
 open scoped TensorProduct
@@ -1899,14 +3533,14 @@ decreasing_by
   exact Fintype.card_subtype_lt (x := i) (not_not_intro rfl)
 end
 
-/-- Paper: Equation (3.4.3.9), p. 152. The restricted product of local
-Gaussians is Schwartz–Bruhat on the adeles. -/
-theorem adelicStandardGaussian_mem (χ : PontryaginDual C_F) :
-    globalGaussianTest(χ) ∈ schwartzBruhatSubmodule (Multiplicative 𝔸[F]) := by
+/-- The product of the archimedean Gaussians and the unscaled finite tests
+is Schwartz–Bruhat. This supplies membership for `adelicStandardGaussian_prev`. -/
+theorem adelicStandardGaussian_mem_prev (χ : PontryaginDual C_F) :
+    globalGaussianTestPrev(χ) ∈ schwartzBruhatSubmodule (Multiplicative 𝔸[F]) := by
   classical
   let c := ideleClassNormTwist χ 0
   let a (w : InfinitePlace F) := infiniteStandardGaussian w (infiniteUnitaryRestriction(χ,w))
-  let g (v : V) := finiteStandardGaussian v (finitePlaceRestriction F v c)
+  let g (v : V) := finiteStandardGaussian_prev v (finitePlaceRestriction F v c)
   obtain ⟨S, hS⟩ : ∃ S : Finset V, c ∈ unramifiedOutside F S :=
     mem_iUnion.mp ((iUnion_unramifiedOutside F).symm ▸ mem_univ c)
   have htail (v : V) (hv : v ∉ S) (x : v.adicCompletion F) :
@@ -1935,7 +3569,7 @@ theorem adelicStandardGaussian_mem (χ : PontryaginDual C_F) :
   obtain ⟨t, ht⟩ := sAdeleSchwartz_inductiveTensor_equiv F S
   let fS := t (arch ⊗ₜ[ℂ] (⨂ₜ[ℂ] v : S, g v.val))
   let h := sAdeleSchwartzToGlobal F S fS
-  suffices he : globalGaussianTest(χ) = h.val by rw [he]; exact h.property
+  suffices he : globalGaussianTestPrev(χ) = h.val by rw [he]; exact h.property
   funext x
   let b (v : V) := g v (Multiplicative.ofAdd (x.toAdd.2 v))
   have hb : b.HasFiniteMulSupport := by
@@ -1958,17 +3592,15 @@ theorem adelicStandardGaussian_mem (χ : PontryaginDual C_F) :
     change _ * (∏ᶠ v, b v) = 0
     rw [finprod_eq_zero b v ((htail v hv _).trans (indicator_of_notMem hx _)) hb, mul_zero]
 
-/-- Paper: Equation (3.4.3.9), p. 152. The adelic Gaussian is the pointwise
-restricted product of the indicated local Gaussians.
-Deviation: The component is specified by a unitary representative, and the complex
-factors use the conjugated monomials of `infiniteStandardGaussianValue`. -/
-def adelicStandardGaussian (χ : PontryaginDual C_F) : ℬ(𝔸[F]) :=
-  ⟨globalGaussianTest(χ), adelicStandardGaussian_mem χ⟩
+/-- The restricted product of unscaled finite tests used for the convergence-half-plane
+comparison in Chapter 14 and the raw generator in Chapter 3. -/
+def adelicStandardGaussian_prev (χ : PontryaginDual C_F) : ℬ(𝔸[F]) :=
+  ⟨globalGaussianTestPrev(χ), adelicStandardGaussian_mem_prev χ⟩
 
-/-- Paper: Equation (3.4.3.9), p. 152. The trivial-character Gaussian
-at the zero adele has one factor of one over two pi per complex place. -/
-theorem adelicStandardGaussian_trivial_zero :
-    adelicStandardGaussian (1 : PontryaginDual C_F) (Multiplicative.ofAdd 0) =
+/-- The zero value of the unscaled adelic test omits the inverse product of unit
+masses. This calculation supplies the value at zero of the normalized tensor. -/
+theorem adelicStandardGaussian_trivial_zero_prev :
+    adelicStandardGaussian_prev (1 : PontryaginDual C_F) (Multiplicative.ofAdd 0) =
       (2 * (Real.pi : ℂ))⁻¹ ^ InfinitePlace.nrComplexPlaces F := by
   classical
   have hInf (w : InfinitePlace F) :
@@ -1976,7 +3608,7 @@ theorem adelicStandardGaussian_trivial_zero :
         ⟨IdeleClassGroup.ofCompletion (𝓞 F) F w, continuous_ideleClass_ofCompletion F w⟩) = 1 :=
     ContinuousMonoidHom.ext fun _ ↦ rfl
   have hFin (v : HeightOneSpectrum (𝓞 F)) :
-      finiteStandardGaussian v (finitePlaceRestriction F v (ideleClassNormTwist 1 0))
+      finiteStandardGaussian_prev v (finitePlaceRestriction F v (ideleClassNormTwist 1 0))
         (Multiplicative.ofAdd 0) = 1 := by
     have hc : ∀ u, finitePlaceRestriction F v (ideleClassNormTwist 1 0) u = 1 := fun u ↦ by
       change (((1 : PontryaginDual (IdeleClassGroup (𝓞 F) F))
@@ -1984,12 +3616,12 @@ theorem adelicStandardGaussian_trivial_zero :
         (((ideleClassNorm F (IdeleClassGroup.ofAdicCompletion (𝓞 F) F v u) : NNReal) : ℝ) : ℂ) ^
           (0 : ℂ) = 1
       simp
-    change finiteStandardGaussianValue v _ 0 = 1
-    simp [finiteStandardGaussianValue, hc]
+    change finiteStandardGaussianValue_prev v _ 0 = 1
+    simp [finiteStandardGaussianValue_prev, hc]
   change (∏ w : InfinitePlace F,
       infiniteStandardGaussian w _ (Multiplicative.ofAdd ((0 : 𝔸[F]).1 w))) *
     ∏ᶠ v : HeightOneSpectrum (𝓞 F),
-      finiteStandardGaussian v _ (Multiplicative.ofAdd ((0 : 𝔸[F]).2 v)) = _
+      finiteStandardGaussian_prev v _ (Multiplicative.ofAdd ((0 : 𝔸[F]).2 v)) = _
   simp only [hInf]
   have h2 (v : HeightOneSpectrum (𝓞 F)) : (0 : 𝔸[F]).2 v = 0 := rfl
   have hI (w : InfinitePlace F) :
@@ -2006,6 +3638,86 @@ theorem adelicStandardGaussian_trivial_zero :
       (if w.1.IsReal then (1 : ℂ) else (2 * (Real.pi : ℂ))⁻¹) = (2 * (Real.pi : ℂ))⁻¹ :=
     fun w ↦ ite_eq_right_iff.mpr fun h ↦ absurd h (InfinitePlace.not_isReal_iff_isComplex.mpr w.2)
   simp only [hR, hC, Finset.prod_const_one, Finset.prod_const, Finset.card_univ, one_mul]
+
+local notation "finiteMassProduct" => (∏ᶠ v : V, unitMass(v))
+
+local notation "globalGaussianTest(" χ ")" => fun x : Multiplicative 𝔸[F] ↦
+  (∏ w : InfinitePlace F,
+    infiniteStandardGaussian w (infiniteUnitaryRestriction(χ,w))
+      (Multiplicative.ofAdd (x.toAdd.1 w))) *
+    ∏ᶠ v : V, finiteStandardGaussian v (finitePlaceRestriction F v (ideleClassNormTwist (χ) 0))
+      (Multiplicative.ofAdd (x.toAdd.2 v))
+
+/-- Paper: Definition 3.4.3.2(3), pp. 131–132. The product of the finite unit
+masses appearing in the Gaussian is the inverse square root of the absolute discriminant. -/
+theorem finiteGaussian_unitMassProduct :
+    finiteMassProduct = (Real.sqrt ((NumberField.discr F).natAbs : ℝ) : ℂ)⁻¹ := by
+  let φ := Complex.ofRealHom.toMonoidHom.comp ENNReal.toRealHom.toMonoidHom
+  have hφ (m : ENNReal) : φ m = (m.toReal : ℂ) := rfl
+  have h := (φ.map_finprod (finiteLocalTamagawaMass_finite F)).symm.trans
+    (congrArg φ (finiteLocalTamagawaMass_finprod F))
+  simpa only [hφ, finiteLocalMultiplicativeTamagawaMeasure_integerUnits,
+    ENNReal.toReal_inv, ENNReal.toReal_ofReal (Real.sqrt_nonneg _), Complex.ofReal_inv] using h
+
+private theorem globalGaussianTest_eq_smul_prev (χ : PontryaginDual C_F) :
+    globalGaussianTest(χ) = (finiteMassProduct⁻¹ • adelicStandardGaussian_prev χ).val := by
+  classical
+  funext x
+  let c := ideleClassNormTwist χ 0
+  let b (v : V) := finiteStandardGaussian_prev v (finitePlaceRestriction F v c)
+    (Multiplicative.ofAdd (x.toAdd.2 v))
+  have hm : HasFiniteMulSupport (fun v : V ↦ unitMass(v)) :=
+    (finiteLocalTamagawaMass_finite F).subset fun v hv h ↦ hv (by
+      change unitMass(v) = 1
+      rw [finiteLocalMultiplicativeTamagawaMeasure_integerUnits, h, ENNReal.toReal_one,
+        Complex.ofReal_one])
+  obtain ⟨S, hS⟩ : ∃ S : Finset V, c ∈ unramifiedOutside F S :=
+    mem_iUnion.mp ((iUnion_unramifiedOutside F).symm ▸ mem_univ c)
+  have hb : b.HasFiniteMulSupport := by
+    apply eventually_cofinite.mp
+    filter_upwards [S.eventually_cofinite_notMem, x.toAdd.2.property] with v hv hx
+    have hu (u : (v.adicCompletion F)ˣ) (h : u ∈ integerUnits(v)) : finitePlaceRestriction F v c u = 1 :=
+      (mem_unramifiedOutside_iff F S c).mp hS v hv ((v.adicCompletionIntegers F).unitsEquivUnitsType ⟨u, h⟩)
+    exact (ite_eq_left hu).trans (indicator_of_mem hx _)
+  change _ * (∏ᶠ v : V, unitMass(v)⁻¹ * b v) = finiteMassProduct⁻¹ * (_ * (∏ᶠ v, b v))
+  have hmi : HasFiniteMulSupport (fun v : V ↦ unitMass(v)⁻¹) :=
+    hm.subset fun v hv h ↦ hv (by change unitMass(v)⁻¹ = 1; rw [show unitMass(v) = 1 from h, inv_one])
+  rw [finprod_mul_distrib hmi hb, finprod_inv_distrib, mul_left_comm]
+
+/-- The restricted tensor of the mass-normalized local Gaussians is Schwartz–Bruhat. -/
+theorem adelicStandardGaussian_mem (χ : PontryaginDual C_F) :
+    globalGaussianTest(χ) ∈ schwartzBruhatSubmodule (Multiplicative 𝔸[F]) := by
+  rw [globalGaussianTest_eq_smul_prev]
+  exact (finiteMassProduct⁻¹ • adelicStandardGaussian_prev χ).property
+
+/-- Paper: Equation (3.4.3.9), p. 132. The restricted tensor of the local Gaussians
+includes the inverse unit mass at each finite place. -/
+def adelicStandardGaussian (χ : PontryaginDual C_F) : ℬ(𝔸[F]) :=
+  ⟨globalGaussianTest(χ), adelicStandardGaussian_mem χ⟩
+
+/-- Multiplying the unscaled tensor used by Chapter 14 by the inverse product of the
+finite unit masses gives the edition’s Gaussian. -/
+theorem adelicStandardGaussian_eq_smul_prev (χ : PontryaginDual C_F) :
+    adelicStandardGaussian χ = finiteMassProduct⁻¹ • adelicStandardGaussian_prev χ :=
+  Subtype.ext (globalGaussianTest_eq_smul_prev χ)
+
+/-- Paper: Equation (3.4.3.9), p. 132. The adelic Gaussian is the product
+of the archimedean tests and the mass-normalized finite tests. -/
+theorem normalizedAdelicGaussian_apply (χ : PontryaginDual C_F) (x : 𝔸[F]) :
+    (adelicStandardGaussian χ) (Multiplicative.ofAdd x) =
+      (∏ w : InfinitePlace F, infiniteStandardGaussian w (infiniteUnitaryRestriction(χ,w))
+        (Multiplicative.ofAdd (x.1 w))) *
+      ∏ᶠ v : V, (finiteStandardGaussian v (finitePlaceRestriction F v (ideleClassNormTwist χ 0)))
+        (Multiplicative.ofAdd (x.2 v)) := by
+  rfl
+
+/-- Paper: Equation (3.4.3.9), p. 132. At zero the trivial adelic Gaussian has
+the inverse product of the finite unit masses and one inverse two-pi per complex place. -/
+theorem adelicStandardGaussian_trivial_zero :
+    (adelicStandardGaussian (1 : PontryaginDual C_F)) (Multiplicative.ofAdd 0) =
+      finiteMassProduct⁻¹ * (2 * (Real.pi : ℂ))⁻¹ ^ InfinitePlace.nrComplexPlaces F := by
+  rw [adelicStandardGaussian_eq_smul_prev]
+  exact congrArg (finiteMassProduct⁻¹ * ·) adelicStandardGaussian_trivial_zero_prev
 
 /-- Unitary characters of the complex units that agree on the unit circle have the same
 angular exponent. -/
@@ -2034,12 +3746,12 @@ private theorem complexUnits_character_parameter_snd_congr (c d : ℂˣ →ₜ* 
       ⟨hP.choose_spec.1, fun x ↦ by rw [hP.choose_spec.2 x, key x]⟩)
   exact (congrArg Prod.snd hpair :)
 
-/-- Paper: Definition 3.4.3.2, p. 152. The adelic Gaussian depends only on
-the restriction of the unitary representative to the norm-one classes. -/
-theorem adelicStandardGaussian_eq_of_restriction (χ ψ : PontryaginDual C_F)
+/-- The chart comparison in Chapter 14 uses the unscaled tensor, which depends only
+on the restriction of the unitary representative to the norm-one classes. -/
+theorem adelicStandardGaussian_eq_of_restriction_prev (χ ψ : PontryaginDual C_F)
     (h : normOneRestriction (G := C_F) (ideleClassNorm F) (ideleClassNormTwist χ 0) =
       normOneRestriction (G := C_F) (ideleClassNorm F) (ideleClassNormTwist ψ 0)) :
-    adelicStandardGaussian χ = adelicStandardGaussian ψ := by
+    adelicStandardGaussian_prev χ = adelicStandardGaussian_prev ψ := by
   classical
   have hk : ∀ g : C_F, ideleClassNorm F g = 1 → χ g = ψ g := fun g hg ↦ by
     have hg' := DFunLike.congr_fun h ⟨g, hg⟩
@@ -2079,8 +3791,8 @@ theorem adelicStandardGaussian_eq_of_restriction (χ ψ : PontryaginDual C_F)
                 (map_zero complexCoord(hc).symm) (x : ℂ)).trans hx)))
       simp only [dite_eq_right hw, hm]
   have hFin (v : V) (x : v.adicCompletion F) :
-      finiteStandardGaussianValue v (finitePlaceRestriction F v (ideleClassNormTwist χ 0)) x =
-        finiteStandardGaussianValue v
+      finiteStandardGaussianValue_prev v (finitePlaceRestriction F v (ideleClassNormTwist χ 0)) x =
+        finiteStandardGaussianValue_prev v
           (finitePlaceRestriction F v (ideleClassNormTwist ψ 0)) x := by
     have hu : ∀ u ∈ integerUnits(v), finitePlaceRestriction F v (ideleClassNormTwist χ 0) u =
         finitePlaceRestriction F v (ideleClassNormTwist ψ 0) u := fun u hu ↦
@@ -2092,7 +3804,7 @@ theorem adelicStandardGaussian_eq_of_restriction (χ ψ : PontryaginDual C_F)
     have h1 : unramified(v, finitePlaceRestriction F v (ideleClassNormTwist χ 0)) ↔
         unramified(v, finitePlaceRestriction F v (ideleClassNormTwist ψ 0)) :=
       forall₂_congr fun u hu' ↦ by rw [hu u hu']
-    rw [finiteStandardGaussianValue, finiteStandardGaussianValue]
+    rw [finiteStandardGaussianValue_prev, finiteStandardGaussianValue_prev]
     by_cases h0 : unramified(v, finitePlaceRestriction F v (ideleClassNormTwist χ 0))
     · rw [ite_eq_left h0, ite_eq_left (h1.mp h0)]
     · rw [ite_eq_right h0, ite_eq_right (mt h1.mpr h0)]
@@ -2106,20 +3818,38 @@ theorem adelicStandardGaussian_eq_of_restriction (χ ψ : PontryaginDual C_F)
   exact congrArg₂ (· * ·) (Finset.prod_congr rfl fun w _ ↦ hInf w _)
     (finprod_congr fun v ↦ hFin v _)
 
--- TODO(paper-gap): Even with the corrected complex Gaussians, the Tamagawa
--- zeta integral has an extra factor of |d_F|^(-1/2) relative to the Euler product of §3.2.
+/-- Paper: Definition 3.4.3.2, p. 131. The adelic Gaussian depends only on
+the restriction of the unitary representative to the norm-one classes. -/
+theorem adelicStandardGaussian_eq_of_restriction (χ ψ : PontryaginDual C_F)
+    (h : normOneRestriction (G := C_F) (ideleClassNorm F) (ideleClassNormTwist χ 0) =
+      normOneRestriction (G := C_F) (ideleClassNorm F) (ideleClassNormTwist ψ 0)) :
+    adelicStandardGaussian χ = adelicStandardGaussian ψ := by
+  rw [adelicStandardGaussian_eq_smul_prev χ, adelicStandardGaussian_eq_smul_prev ψ]
+  exact congrArg (finiteMassProduct⁻¹ • ·) (adelicStandardGaussian_eq_of_restriction_prev χ ψ h)
 
-/-- Paper: Paragraph after Equation (3.4.3.9), p. 152.
-The completed function with the Gaussian normalization is the continued
-global zeta function of the standard Gaussian on the chosen component.
-Deviation: This uses the corrected complex Gaussian and the Tamagawa measures.
-The comparison with the completed Euler product of §3.2 includes the factor `|d_F|^(-1/2)`. -/
+/-- The continued zeta pairing on the unscaled Gaussian used in the Chapter 14 chart
+comparison, the integral quotient in this section and the strip bound in Appendix B. -/
+def gaussianCompletedHeckeL_prev (χ : PontryaginDual C_F) (s : ℂ) : ℂ :=
+  globalIdelicZFunction (adelicStandardGaussian_prev χ) (ideleClassNormTwist χ s)
+
+/-- On the convergence half-plane the continuation used by `gaussianCompletedHeckeL_prev`
+agrees with the integral of its unscaled test. -/
+theorem gaussianCompletedHeckeL_eq_integral_prev (χ : PontryaginDual C_F) (s : ℂ)
+    (hs : 1 < s.re) :
+    gaussianCompletedHeckeL_prev χ s =
+      globalIdelicZetaIntegral (adelicStandardGaussian_prev χ) (ideleClassNormTwist χ s) := by
+  refine globalIdelicZFunction_eq_integral (adelicStandardGaussian_prev χ) ?_
+  change 1 < quasiCharacterAbscissa (ideleClassNorm F) (isProperMap_ideleClassNorm F)
+    (ideleClassNorm_ne_one (F := F)) (ideleClassNormTwist χ s)
+  rwa [quasiCharacterAbscissa_ideleClassNormTwist]
+
+/-- Paper: Equation (3.4.3.9), p. 132. Evaluate the continued zeta function on
+the restricted tensor of the mass-normalized local Gaussians. -/
 def gaussianCompletedHeckeL (χ : PontryaginDual C_F) (s : ℂ) : ℂ :=
   globalIdelicZFunction (adelicStandardGaussian χ) (ideleClassNormTwist χ s)
 
-/-- Paper: Paragraph after Equation (3.4.3.9), p. 152.
-In the half-plane of absolute convergence, the Gaussian normalization
-is the global zeta integral of the Gaussian. -/
+/-- On the convergence half-plane the continuation used by `gaussianCompletedHeckeL`
+agrees with the integral of the standard Gaussian. -/
 theorem gaussianCompletedHeckeL_eq_integral (χ : PontryaginDual C_F) (s : ℂ)
     (hs : 1 < s.re) :
     gaussianCompletedHeckeL χ s =
@@ -2421,30 +4151,30 @@ private theorem finitePlaceRestriction_twist_unit (χ : PontryaginDual C_F) (v :
 private theorem finiteGaussian_factor (v : V) (χ : PontryaginDual C_F) (s : ℂ) (hs : 1 < s.re) :
     let c₀ := finitePlaceRestriction F v (ideleClassNormTwist χ 0)
     let c := finitePlaceRestriction F v (ideleClassNormTwist χ s)
-    localIdelicZetaIntegral (μv v) (fun y ↦ finiteStandardGaussian v c₀ (Multiplicative.ofAdd y)) c =
+    localIdelicZetaIntegral (μv v) (fun y ↦ finiteStandardGaussian_prev v c₀ (Multiplicative.ofAdd y)) c =
       ((μv v) integerUnits(v)).toReal * finiteHeckeEulerFactor χ v s := by
   classical
   let c₀ := finitePlaceRestriction F v (ideleClassNormTwist χ 0)
   let c := finitePlaceRestriction F v (ideleClassNormTwist χ s)
   by_cases hu : (ideleClassNormTwist χ 0).IsUnramifiedAt v
   · have hU := (unramifiedAt_iff_restriction _ _).mp hu
-    have he (y : v.adicCompletion F) : finiteStandardGaussian v c₀ (Multiplicative.ofAdd y) =
+    have he (y : v.adicCompletion F) : finiteStandardGaussian_prev v c₀ (Multiplicative.ofAdd y) =
         (O(v) : Set (v.adicCompletion F)).indicator (fun _ ↦ (1 : ℂ)) y := ite_eq_left hU
     exact (congrArg (fun f ↦ localIdelicZetaIntegral (μv v) f c) (funext he)).trans
       (localIntegerRingIntegral_eq_mass_mul_euler v χ s hs ((ideleClassNormTwist_unramified_iff χ s v).mpr hu))
   · have hU := mt (unramifiedAt_iff_restriction _ _).mpr hu
-    have he (g : (v.adicCompletion F)ˣ) : finiteStandardGaussian v c₀ (Multiplicative.ofAdd g.val) * c g =
+    have he (g : (v.adicCompletion F)ˣ) : finiteStandardGaussian_prev v c₀ (Multiplicative.ofAdd g.val) * c g =
         (integerUnits(v) : Set (v.adicCompletion F)ˣ).indicator (fun _ ↦ (1 : ℂ)) g := by
       by_cases hg : g ∈ integerUnits(v)
-      · rw [finiteStandardGaussian_integerUnit v c₀ g hg, indicator_of_mem hg]
+      · rw [finiteStandardGaussian_integerUnit_prev v c₀ g hg, indicator_of_mem hg]
         have ht : c g = c₀ g := (finitePlaceRestriction_twist_unit χ v g hg s).trans (finitePlaceRestriction_twist_unit χ v g hg 0).symm
         rw [ht, inv_mul_cancel₀ ((Group.isUnit g).map c₀).ne_zero]
       · have hv : g.val ∉ Units.val '' integerUnits(v) := by
           rintro ⟨u, hu, he⟩
           exact hg (Units.ext he ▸ hu)
-        change finiteStandardGaussianValue v c₀ g.val * _ = _
-        rw [finiteStandardGaussianValue, ite_eq_right hU, indicator_of_notMem hv, zero_mul, indicator_of_notMem hg]
-    change (∫ g : (v.adicCompletion F)ˣ, finiteStandardGaussian v c₀ (Multiplicative.ofAdd g.val) * c g ∂μv v) = _
+        change finiteStandardGaussianValue_prev v c₀ g.val * _ = _
+        rw [finiteStandardGaussianValue_prev, ite_eq_right hU, indicator_of_notMem hv, zero_mul, indicator_of_notMem hg]
+    change (∫ g : (v.adicCompletion F)ˣ, finiteStandardGaussian_prev v c₀ (Multiplicative.ofAdd g.val) * c g ∂μv v) = _
     simp_rw [he]
     have hopen : IsOpen (integerUnits(v) : Set (v.adicCompletion F)ˣ) := Submonoid.isOpen_units (Valued.isOpen_valuationSubring _)
     rw [integral_indicator hopen.measurableSet, setIntegral_const]
@@ -2462,20 +4192,18 @@ private theorem finiteGaussian_mass_prod (S : Finset V) (hm : ∀ v ∉ S, (μv 
   rw [← hm', hprod, ENNReal.toReal_inv, ENNReal.toReal_ofReal (Real.sqrt_nonneg _), Nat.cast_natAbs, Int.cast_abs]
 
 
-/-- Paper: Paragraph after Equation (3.4.3.9), p. 152. In the half-plane of
-absolute convergence the Gaussian zeta function gives the completed Euler product of §3.2
-scaled by the product of the finite integer-unit Tamagawa masses.
-Deviation: The scale is the inverse square root of the absolute discriminant. -/
-theorem gaussianCompletedHeckeL_eq_completedHeckeL (χ : PontryaginDual C_F) (s : ℂ)
+/-- The unscaled Gaussian contributes the discriminant factor on the convergence
+half-plane. Chapter 4 §5, the Chapter 14 chart comparison and Appendix B §1 use this formula. -/
+theorem gaussianCompletedHeckeL_eq_completedHeckeL_prev (χ : PontryaginDual C_F) (s : ℂ)
     (hs : 1 < s.re) :
-    gaussianCompletedHeckeL χ s =
+    gaussianCompletedHeckeL_prev χ s =
       ((Real.sqrt |(NumberField.discr F : ℝ)|)⁻¹ : ℝ) * completedHeckeL χ ⟨s, hs⟩ := by
   classical
   let a (w : InfinitePlace F) := infiniteStandardGaussian w (infiniteUnitaryRestriction(χ,w))
-  let b (v : V) := finiteStandardGaussian v (finitePlaceRestriction F v (ideleClassNormTwist χ 0))
+  let b (v : V) := finiteStandardGaussian_prev v (finitePlaceRestriction F v (ideleClassNormTwist χ 0))
   let c := ideleClassNormTwist χ s
   let M (v : V) := (μv v) integerUnits(v)
-  obtain ⟨T, fT, hT⟩ := sAdeleSchwartzToGlobal_exhaustive F (adelicStandardGaussian χ)
+  obtain ⟨T, fT, hT⟩ := sAdeleSchwartzToGlobal_exhaustive F (adelicStandardGaussian_prev χ)
   obtain ⟨R, hR⟩ : ∃ R : Finset V, c ∈ unramifiedOutside F R :=
     mem_iUnion.mp ((iUnion_unramifiedOutside F).symm ▸ mem_univ c)
   have hm : ∀ᶠ v : V in cofinite, M v = 1 := by
@@ -2486,7 +4214,7 @@ theorem gaussianCompletedHeckeL_eq_completedHeckeL (χ : PontryaginDual C_F) (s 
     by_contra hh
     exact hv (Finset.mem_union_right _ (Finset.mem_union_right _ ((eventually_cofinite.mp hm).mem_toFinset.mpr hh)))
   let fS := sAdeleSchwartzTransition F (show T ⊆ S from Finset.subset_union_left) fT
-  have hglob : sAdeleSchwartzToGlobal F S fS = adelicStandardGaussian χ :=
+  have hglob : sAdeleSchwartzToGlobal F S fS = adelicStandardGaussian_prev χ :=
     (LinearMap.congr_fun (sAdeleSchwartzToGlobal_comp F (show T ⊆ S from Finset.subset_union_left)) fT).trans hT
   have hb (v : V) (hv : v ∉ S) : b v (Multiplicative.ofAdd 0) = 1 := by
     have hU := (unramifiedAt_iff_restriction _ v).mp ((ideleClassNormTwist_unramified_iff χ s v).mp (hc v hv))
@@ -2510,16 +4238,51 @@ theorem gaussianCompletedHeckeL_eq_completedHeckeL (χ : PontryaginDual C_F) (s 
     finprod_eq_one_of_forall_eq_one fun v ↦ by rw [hM v.val v.property, ENNReal.toReal_one, Complex.ofReal_one]
   have hne : (∏ v ∈ S, finiteHeckeEulerFactor χ v s) ≠ 0 :=
     Finset.prod_ne_zero_iff.mpr fun v _ ↦ finiteHeckeEulerFactor_ne_zero_of_one_lt χ v s hs
-  rw [gaussianCompletedHeckeL_eq_integral χ s hs, ← hglob, weilIdentity_unramifiedOutside S fS χ s hs hc,
+  rw [gaussianCompletedHeckeL_eq_integral_prev χ s hs, ← hglob, weilIdentity_unramifiedOutside S fS χ s hs hc,
     hout, one_mul, hlocal, tprod_finiteHeckeEulerFactor_outside χ S s hs, Finset.prod_inv_distrib]
   change _ = _ * (heckeGammaFactor χ s * finiteHeckeL χ ⟨s, hs⟩)
   field_simp
 
+/-- Paper: Equation (3.4.3.9), p. 132. In the convergence half-plane the zeta
+integral of the normalized Gaussian is exactly the completed Euler product. -/
+theorem normalizedGaussian_integral_eq_completedHeckeL (χ : PontryaginDual C_F) (s : ℂ)
+    (hs : 1 < s.re) :
+    globalIdelicZetaIntegral (adelicStandardGaussian χ) (ideleClassNormTwist χ s) =
+      completedHeckeL χ ⟨s, hs⟩ := by
+  have hm : finiteMassProduct = (((Real.sqrt |(NumberField.discr F : ℝ)|)⁻¹ : ℝ) : ℂ) := by
+    simpa only [Nat.cast_natAbs, Int.cast_abs, Complex.ofReal_inv] using
+      finiteGaussian_unitMassProduct (F := F)
+  have hmne : finiteMassProduct ≠ 0 := by
+    rw [hm]
+    exact Complex.ofReal_ne_zero.mpr (inv_ne_zero (Real.sqrt_ne_zero'.mpr
+      (abs_pos.mpr (by exact_mod_cast NumberField.discr_ne_zero F))))
+  rw [adelicStandardGaussian_eq_smul_prev]
+  change (∫ g : I_F, (finiteMassProduct⁻¹ *
+      adelicStandardGaussian_prev χ (Multiplicative.ofAdd g.val)) *
+      ideleClassNormTwist χ s (classOf g) ∂multiplicativeTamagawaMeasure F) = _
+  simp_rw [mul_assoc, integral_const_mul]
+  change finiteMassProduct⁻¹ *
+      globalIdelicZetaIntegral (adelicStandardGaussian_prev χ) (ideleClassNormTwist χ s) = _
+  rw [← gaussianCompletedHeckeL_eq_integral_prev χ s hs,
+    gaussianCompletedHeckeL_eq_completedHeckeL_prev χ s hs, ← hm, inv_mul_cancel_left₀ hmne]
+
+/-- Paper: Equation (3.4.3.9), p. 132. The continued pairing on the normalized
+Gaussian is the meromorphic continuation of the completed Euler product. -/
+theorem gaussianCompletedHeckeL_eq_completedHeckeL (χ : PontryaginDual C_F) :
+    gaussianCompletedHeckeL χ =ᶠ[codiscrete ℂ] (completedHeckeL_exists_continuation χ).choose := by
+  have hG : MeromorphicNFOn (gaussianCompletedHeckeL χ) univ :=
+    globalIdelicZFunction_meromorphic (adelicStandardGaussian χ) χ
+  have hL : MeromorphicNFOn (completedHeckeL_exists_continuation χ).choose univ :=
+    (completedHeckeL_exists_continuation χ).choose_spec.1
+  change _ =ᶠ[codiscreteWithin (univ : Set ℂ)] _
+  exact meromorphic_eq_of_eq_on_right univ isPreconnected_univ (mem_univ 2)
+    hG.meromorphicOn hL.meromorphicOn fun z hz ↦
+      (gaussianCompletedHeckeL_eq_integral χ z hz).trans
+        ((normalizedGaussian_integral_eq_completedHeckeL χ z hz).trans
+          ((completedHeckeL_exists_continuation χ).choose_spec.2 ⟨z, hz⟩).symm)
+
 end
 
-
--- TODO(paper-gap): At a finite place (3.4.3.13) needs the Tamagawa mass of the
--- integer units with the normalized tests in (3.4.3.10)–(3.4.3.11).
 
 section
 local notation "O(" v ")" => HeightOneSpectrum.adicCompletionIntegers F v
@@ -2639,7 +4402,7 @@ private theorem finiteTest_integral_swap (v : V) (f h : ℬ(v.adicCompletion F))
     exact integral_swap_div (μ(v)) (fun g ↦ f (Multiplicative.ofAdd g.val)) (fun g ↦ h (Multiplicative.ofAdd g.val)) u
 
 open scoped Classical
-local notation "J(" v ")" => finiteStandardGaussian v (1 : QuasiCharacter (HeightOneSpectrum.adicCompletion F v)ˣ)
+local notation "J(" v ")" => finiteStandardGaussian_prev v (1 : QuasiCharacter (HeightOneSpectrum.adicCompletion F v)ˣ)
 local notation "m(" v ")" => (((finiteLocalMultiplicativeTamagawaMeasure F v) (O(v)).units).toReal : ℂ)
 local notation "ft(" χ "," v "," z ")" => quasiCharacterNormTwist (finiteNorm(v)) (continuous_finiteLocalModule v) ((circleToComplex).comp (χ)) z
 
@@ -2867,15 +4630,15 @@ private theorem unramifiedShell_integral (v : V) (c : QuasiCharacter (v.adicComp
       ((zero_mul _).trans (indicator_of_notMem h _).symm)
 
 private theorem ramifiedGaussian_integral (v : V) (c : QuasiCharacter (v.adicCompletion F)ˣ)
-    (hu : ¬∀ u ∈ (O(v)).units, c u = 1) : localIdelicZetaIntegral (μ(v)) fn(finiteStandardGaussian v c) c = m(v) := by
+    (hu : ¬∀ u ∈ (O(v)).units, c u = 1) : localIdelicZetaIntegral (μ(v)) fn(finiteStandardGaussian_prev v c) c = m(v) := by
   let U := (O(v)).units
   apply finiteTest_integral_eq_mass v c _
   intro u
   by_cases h : u ∈ U
-  · exact (congrArg (· * c u) (finiteStandardGaussian_integerUnit v c u h)).trans
+  · exact (congrArg (· * c u) (finiteStandardGaussian_integerUnit_prev v c u h)).trans
       ((inv_mul_cancel₀ ((Group.isUnit u).map c).ne_zero).trans (indicator_of_mem h (fun _ ↦ (1 : ℂ))).symm)
   · have hv : u.val ∉ Units.val '' U := fun ⟨j, hj, he⟩ ↦ h ((congrArg (· ∈ U) (Units.ext he)).mp hj)
-    have he : finiteStandardGaussian v c (Multiplicative.ofAdd u.val) = 0 :=
+    have he : finiteStandardGaussian_prev v c (Multiplicative.ofAdd u.val) = 0 :=
       (ite_eq_right hu).trans (indicator_of_notMem hv _)
     exact (congrArg (· * c u) he).trans ((zero_mul _).trans (indicator_of_notMem h _).symm)
 
@@ -2883,7 +4646,7 @@ private theorem finiteEigen_shell (v : V) (c : QuasiCharacter (v.adicCompletion 
     (T : ℬ(v.adicCompletion F) → ℂ)
     (hsub : ∀ f h, T (f - h) = T f - T h)
     (hT : ∀ (u : (v.adicCompletion F)ˣ) (f : ℬ(v.adicCompletion F)), T (schwartzBruhatUnitTranslate u f) = c u * T f) :
-    let G := finiteStandardGaussian v c
+    let G := finiteStandardGaussian_prev v c
     let θ : ℂ := if ∀ u ∈ (O(v)).units, c u = 1 then 1 else 0
     ∃ h : ℬ(v.adicCompletion F), h (Multiplicative.ofAdd 0) = 0 ∧
       localIdelicZetaIntegral (μ(v)) fn(h) c = m(v) ∧
@@ -2912,7 +4675,7 @@ private theorem finiteEigen_shell (v : V) (c : QuasiCharacter (v.adicCompletion 
       h0.trans ((congrArg (· * T G) hv).trans (zero_mul _)).symm⟩
 
 private theorem finiteGaussian_chart_const (v : V) (χ : PontryaginDual (v.adicCompletion F)ˣ) (z : ℂ) :
-    finiteStandardGaussian v (ft(χ,v,z)) = finiteStandardGaussian v (ft(χ,v,0)) := by
+    finiteStandardGaussian_prev v (ft(χ,v,z)) = finiteStandardGaussian_prev v (ft(χ,v,0)) := by
   let c (t : ℂ) := ft(χ,v,t)
   have he (g : (v.adicCompletion F)ˣ) (hg : g ∈ (O(v)).units) : c z g = c 0 g :=
     (finiteTwist_unit v χ z g hg).trans (finiteTwist_unit v χ 0 g hg).symm
@@ -2922,10 +4685,10 @@ private theorem finiteGaussian_chart_const (v : V) (χ : PontryaginDual (v.adicC
   funext x
   by_cases hx : x.toAdd ∈ Units.val '' (O(v)).units
   · obtain ⟨g, hg, hx⟩ := hx
-    change finiteStandardGaussian v (c z) (Multiplicative.ofAdd x.toAdd) = finiteStandardGaussian v (c 0) (Multiplicative.ofAdd x.toAdd)
-    rw [← hx, finiteStandardGaussian_integerUnit v _ g hg, finiteStandardGaussian_integerUnit v _ g hg, he g hg]
-  · change finiteStandardGaussianValue v (c z) x.toAdd = finiteStandardGaussianValue v (c 0) x.toAdd
-    simp only [finiteStandardGaussianValue, hu, indicator_of_notMem hx]
+    change finiteStandardGaussian_prev v (c z) (Multiplicative.ofAdd x.toAdd) = finiteStandardGaussian_prev v (c 0) (Multiplicative.ofAdd x.toAdd)
+    rw [← hx, finiteStandardGaussian_integerUnit_prev v _ g hg, finiteStandardGaussian_integerUnit_prev v _ g hg, he g hg]
+  · change finiteStandardGaussianValue_prev v (c z) x.toAdd = finiteStandardGaussianValue_prev v (c 0) x.toAdd
+    simp only [finiteStandardGaussianValue_prev, hu, indicator_of_notMem hx]
 
 private theorem finite_adjustment_of_cross {x g t I m d θ : ℂ} (hm : m ≠ 0)
     (h : I * (d * g) = m * (x - t * (θ * g))) : x = (θ * t + d / m * I) * g := by
@@ -2936,14 +4699,14 @@ private def FiniteGaussianEvaluation : Prop :=
   ∀ (v : V) (χ : PontryaginDual (v.adicCompletion F)ˣ) (z : ℂ)
     (T : ℬ(v.adicCompletion F) →ₗ[ℂ] ℂ) (hT : ∀ (u : (v.adicCompletion F)ˣ) (k : ℬ(v.adicCompletion F)),
       T (schwartzBruhatUnitTranslate u k) = ft(χ,v,z) u * T k) (f : ℬ(v.adicCompletion F)),
-    T f = finiteAdjustedDistribution v χ z f * T (finiteStandardGaussian v (ft(χ,v,z)))
+    T f = finiteAdjustedDistribution v χ z f * T (finiteStandardGaussian_prev v (ft(χ,v,z)))
 
 private theorem finiteEigen_apply_eq : FiniteGaussianEvaluation (F := F) := by
   intro v χ z T hT f
   classical
   let c := ft(χ,v,z)
   let θ := if ∀ u ∈ (O(v)).units, (χ u : ℂ) = 1 then (1 : ℂ) else 0
-  let G := finiteStandardGaussian v c
+  let G := finiteStandardGaussian_prev v c
   let t := f (Multiplicative.ofAdd 0)
   have hu : (∀ u ∈ (O(v)).units, c u = 1) ↔ ∀ u ∈ (O(v)).units, (χ u : ℂ) = 1 :=
     forall_congr' fun u ↦ forall_congr' fun hu ↦ by rw [show c u = _ from finiteTwist_unit v χ z u hu]
@@ -3025,7 +4788,7 @@ private def FiniteGaussianOnRight : Prop :=
     (z : ℂ) (_hz : 0 < z.re),
     let c := ft(χ,v,z)
     let D := finiteAdjustedDistribution v χ z
-    D ∈ schwartzBruhatEigendistributions c ∧ D (finiteStandardGaussian v c) = 1 ∧
+    D ∈ schwartzBruhatEigendistributions c ∧ D (finiteStandardGaussian_prev v c) = 1 ∧
       ∀ f : ℬ(v.adicCompletion F), localIdelicZetaIntegral (μ(v)) fn(f) c = m(v) * finiteLocalEulerFactor v c * D f
 
 private theorem finiteAdjusted_on_right : FiniteGaussianOnRight (F := F) := by
@@ -3033,7 +4796,7 @@ private theorem finiteAdjusted_on_right : FiniteGaussianOnRight (F := F) := by
   have cls := finiteEigen_apply_eq (F := F)
   let c := ft(χ,v,z)
   let D := finiteAdjustedDistribution v χ z
-  let G := finiteStandardGaussian v c
+  let G := finiteStandardGaussian_prev v c
   let I := finiteIntegralOnRight v χ z hz
   let d := finiteEulerDenominator v c
   have hi : I ∈ schwartzBruhatEigendistributions c := finiteIntegralOnRight_eigen v χ z hz
@@ -3121,18 +4884,15 @@ private theorem finiteAdjusted_matches_zeta (v : V) (χ : PontryaginDual (v.adic
 
 end
 
-/-- Paper: Theorem 3.4.3.3(1), p. 153. The holomorphic family at a finite place
-is normalized on the integer-ring indicator in the unramified case and on the inverse
-character supported on the integer units in the ramified case. Scaling by the Euler
-factor and the unit mass gives the zeta function away from the trivial quasi-character.
-Deviation: Equation (3.4.3.13) includes the integer-unit Tamagawa mass. -/
-theorem finiteEigendistribution_normalized (v : V) (χ : PontryaginDual (v.adicCompletion F)ˣ) :
+/-- The generator normalized on the unscaled test omits the unit mass of the
+edition’s generator. Chapter 4 §5 and the raw-product calculations in this file use this form. -/
+theorem finiteEigendistribution_normalized_prev (v : V) (χ : PontryaginDual (v.adicCompletion F)ˣ) :
     let twist := quasiCharacterNormTwist (finiteNorm(v)) (continuous_finiteLocalModule v)
       ((circleToComplex).comp χ)
     ∃ D : ℂ → StrongDual ℂ ℬ(v.adicCompletion F), VectorHolomorphicOn D univ ∧
       (∀ s : ℂ, ∀ T : StrongDual ℂ ℬ(v.adicCompletion F),
         T = D s ↔ T ∈ schwartzBruhatEigendistributions (twist s) ∧
-          T (finiteStandardGaussian v (twist s)) = 1) ∧
+          T (finiteStandardGaussian_prev v (twist s)) = 1) ∧
       ∀ s : ℂ, twist s ≠ 1 → ∀ f : ℬ(v.adicCompletion F),
         finiteLocalIdelicZFunction v f (twist s) =
           ((finiteLocalMultiplicativeTamagawaMeasure F v) integerUnits(v)).toReal *
@@ -3144,10 +4904,10 @@ theorem finiteEigendistribution_normalized (v : V) (χ : PontryaginDual (v.adicC
   let D := finiteAdjustedDistribution v χ
   refine ⟨D, finiteAdjustedDistribution_holomorphic v χ, ?_, fun s hs f ↦ finiteAdjusted_matches_zeta v χ s hs f⟩
   intro s T
-  let G := finiteStandardGaussian v (twist 0)
+  let G := finiteStandardGaussian_prev v (twist 0)
   have norm (t : ℂ) (ht : 0 < t.re) : D t G = 1 :=
     (congrArg (D t) (finiteGaussian_chart_const v χ t).symm).trans (right v χ t ht).2.1
-  have normAll : D s (finiteStandardGaussian v (twist s)) = 1 :=
+  have normAll : D s (finiteStandardGaussian_prev v (twist s)) = 1 :=
     (congrArg (D s) (finiteGaussian_chart_const v χ s)).trans
       (entire_eq_of_eq_on_right (finiteAdjustedDistribution_analytic v χ G) analyticOnNhd_const norm s)
   constructor
@@ -3160,6 +4920,175 @@ theorem finiteEigendistribution_normalized (v : V) (χ : PontryaginDual (v.adicC
     apply ContinuousLinearMap.ext
     intro f
     exact (cls v χ s T.toLinearMap (fun u k ↦ he u k) f).trans ((congrArg (D s f * ·) hG).trans (mul_one _))
+
+/-- Paper: Theorem 3.4.3.3(1), p. 132. The unique finite generator normalized on
+the scaled Gaussian is holomorphic. The local zeta distribution is its meromorphic
+product with the Euler factor. -/
+theorem finiteEigendistribution_normalized (v : V) (χ : PontryaginDual (v.adicCompletion F)ˣ) :
+    let twist := quasiCharacterNormTwist (finiteNorm(v)) (continuous_finiteLocalModule v)
+      ((circleToComplex).comp χ)
+    ∃ D : ℂ → StrongDual ℂ ℬ(v.adicCompletion F), VectorHolomorphicOn D univ ∧
+      (∀ s : ℂ, ∀ T : StrongDual ℂ ℬ(v.adicCompletion F),
+        T = D s ↔ T ∈ schwartzBruhatEigendistributions (twist s) ∧
+          T (finiteStandardGaussian v (twist s)) = 1) ∧
+      ∀ᶠ s : ℂ in codiscrete ℂ, ∀ f : ℬ(v.adicCompletion F),
+        finiteLocalIdelicZFunction v f (twist s) = finiteLocalEulerFactor v (twist s) * D s f := by
+  intro twist
+  obtain ⟨D₀, hhol, huniq, hzeta⟩ := finiteEigendistribution_normalized_prev v χ
+  let D (s : ℂ) : StrongDual ℂ ℬ(v.adicCompletion F) := unitMass(v) • D₀ s
+  have hm : unitMass(v) ≠ 0 := finiteEulerMass_ne_zero v
+  have hDhol : VectorHolomorphicOn D univ := by
+    rw [vectorHolomorphicOn_iff_tendsto isOpen_univ] at hhol ⊢
+    intro z hz
+    obtain ⟨w, hw⟩ := hhol z hz
+    refine ⟨unitMass(v) • w, (hw.const_smul unitMass(v)).congr fun s ↦ ?_⟩
+    dsimp only [D]
+    rw [← smul_sub, smul_comm]
+  have hcod : ∀ᶠ s : ℂ in codiscrete ℂ, twist s ≠ 1 := by
+    let π := finiteEulerUniformizer v
+    let g (s : ℂ) : ℂ := twist s π - 1
+    have hg : AnalyticOnNhd ℂ g univ := (finiteTwist_eval_analytic v χ π).sub analyticOnNhd_const
+    have hnormπ : ‖(π : v.adicCompletion F)‖ < 1 := by
+      rw [norm_uniformizer_adicCompletion v _ (finiteEulerUniformizer_spec v)]
+      have h1 : (1 : ℝ) < (v.asIdeal.absNorm : ℝ) := by
+        exact_mod_cast HeightOneSpectrum.one_lt_absNorm v
+      exact inv_lt_one_of_one_lt₀ h1
+    have hg1 : g 1 ≠ 0 := by
+      intro h0
+      have h1 : twist 1 π = 1 := sub_eq_zero.mp h0
+      have hn := congrArg norm h1
+      change ‖(χ π : ℂ) * (‖(π : v.adicCompletion F)‖ : ℂ) ^ (1 : ℂ)‖ = ‖(1 : ℂ)‖ at hn
+      rw [norm_mul, Circle.norm_coe, one_mul, Complex.cpow_one, Complex.norm_real,
+        Real.norm_of_nonneg (norm_nonneg _), norm_one] at hn
+      exact hnormπ.ne hn
+    have hne : ∀ᶠ s in codiscrete ℂ, g s ≠ 0 :=
+      (hg.eqOn_zero_or_eventually_ne_zero_of_preconnected isPreconnected_univ).resolve_left
+        fun h0 ↦ hg1 (h0 (mem_univ 1))
+    exact hne.mono fun s hs h1 ↦ hs (sub_eq_zero.mpr (congrArg (fun c : QuasiCharacter _ ↦ c π) h1))
+  refine ⟨D, hDhol, fun s T ↦ ?_, ?_⟩
+  · constructor
+    · rintro rfl
+      have h0 := (huniq s (D₀ s)).mp rfl
+      refine ⟨(schwartzBruhatEigendistributions _).smul_mem _ h0.1, ?_⟩
+      change unitMass(v) * D₀ s (unitMass(v)⁻¹ • finiteStandardGaussian_prev v (twist s)) = 1
+      rw [map_smul, smul_eq_mul, h0.2, mul_one, mul_inv_cancel₀ hm]
+    · rintro ⟨hT, hG⟩
+      have h0 : unitMass(v)⁻¹ • T = D₀ s := by
+        apply (huniq s _).mpr
+        refine ⟨(schwartzBruhatEigendistributions _).smul_mem _ hT, ?_⟩
+        change unitMass(v)⁻¹ * T (finiteStandardGaussian_prev v (twist s)) = 1
+        have he : T (finiteStandardGaussian v (twist s)) =
+            unitMass(v)⁻¹ * T (finiteStandardGaussian_prev v (twist s)) := by
+          change T (unitMass(v)⁻¹ • finiteStandardGaussian_prev v (twist s)) = _
+          rw [map_smul, smul_eq_mul]
+        exact he.symm.trans hG
+      calc
+        T = unitMass(v) • (unitMass(v)⁻¹ • T) := by rw [smul_smul, mul_inv_cancel₀ hm, one_smul]
+        _ = D s := by rw [h0]
+  · filter_upwards [hcod] with s hs f
+    rw [hzeta s hs f]
+    change _ = _ * (unitMass(v) * D₀ s f)
+    ring
+
+/-- The generator for the normalized finite test is the unit mass times the generator
+for the raw test used by the Chapter 4 compatibility lemmas. -/
+theorem finiteEigendistribution_normalized_eq_smul_prev (v : V)
+    (χ : PontryaginDual (v.adicCompletion F)ˣ) (s : ℂ) :
+    (finiteEigendistribution_normalized v χ).choose s =
+      unitMass(v) • (finiteEigendistribution_normalized_prev v χ).choose s := by
+  have h := ((finiteEigendistribution_normalized_prev v χ).choose_spec.2.1 s _).mp rfl
+  symm
+  apply ((finiteEigendistribution_normalized v χ).choose_spec.2.1 s _).mpr
+  refine ⟨(schwartzBruhatEigendistributions _).smul_mem _ h.1, ?_⟩
+  simp [finiteStandardGaussian, h.2, smul_eq_mul, finiteEulerMass_ne_zero v]
+
+open Classical in
+/-- Paper: Remark 3.4.3.4, p. 133. On the raw integer-ring indicator the
+normalized generator has value equal to the unit mass for an unramified character
+and zero for a ramified character. -/
+theorem finiteEigendistribution_integerRing (v : V) (c : QuasiCharacter (v.adicCompletion F)ˣ)
+    (T : StrongDual ℂ ℬ(v.adicCompletion F)) (hT : T ∈ schwartzBruhatEigendistributions c)
+    (hG : T (finiteStandardGaussian v c) = 1) (f : ℬ(v.adicCompletion F))
+    (hf : ∀ x : v.adicCompletion F, f (Multiplicative.ofAdd x) =
+      (v.adicCompletionIntegers F : Set _).indicator (fun _ ↦ (1 : ℂ)) x) :
+    T f = if unramified(v,c) then unitMass(v) else 0 := by
+  classical
+  by_cases hu : unramified(v, c)
+  · rw [ite_eq_left hu]
+    have hfG : f = finiteStandardGaussian_prev v c := by
+      apply Subtype.ext
+      funext x
+      rw [show f x = f (Multiplicative.ofAdd x.toAdd) from rfl, hf x.toAdd]
+      change _ = finiteStandardGaussianValue_prev v c x.toAdd
+      rw [finiteStandardGaussianValue_prev, ite_eq_left hu]
+    have h1 : unitMass(v)⁻¹ * T f = 1 := by
+      have : T (finiteStandardGaussian v c) = unitMass(v)⁻¹ * T f := by
+        rw [hfG]
+        change T (unitMass(v)⁻¹ • finiteStandardGaussian_prev v c) = _
+        rw [map_smul, smul_eq_mul]
+      exact this.symm.trans hG
+    calc
+      T f = unitMass(v) * (unitMass(v)⁻¹ * T f) :=
+        (mul_inv_cancel_left₀ (finiteEulerMass_ne_zero v) (T f)).symm
+      _ = unitMass(v) := by rw [h1, mul_one]
+  · rw [ite_eq_right hu]
+    push Not at hu
+    obtain ⟨u, hu_mem, hcu⟩ := hu
+    have hfix : schwartzBruhatUnitTranslate u f = f := by
+      apply Subtype.ext
+      funext x
+      change schwartzBruhatUnitTranslate u f (Multiplicative.ofAdd x.toAdd) =
+        f (Multiplicative.ofAdd x.toAdd)
+      rw [schwartzBruhatUnitTranslate_apply, hf, hf]
+      have hmem : (u⁻¹ : (v.adicCompletion F)ˣ).val * x.toAdd ∈ v.adicCompletionIntegers F ↔
+          x.toAdd ∈ v.adicCompletionIntegers F := by
+        constructor
+        · intro hm
+          have : x.toAdd = u.val * ((u⁻¹ : (v.adicCompletion F)ˣ).val * x.toAdd) := by
+            rw [← mul_assoc, Units.mul_inv, one_mul]
+          rw [this]
+          exact (v.adicCompletionIntegers F).toSubring.mul_mem hu_mem.1 hm
+        · intro hm
+          exact (v.adicCompletionIntegers F).toSubring.mul_mem hu_mem.2 hm
+      by_cases hx : x.toAdd ∈ (v.adicCompletionIntegers F : Set (v.adicCompletion F))
+      · rw [indicator_of_mem (hmem.mpr hx), indicator_of_mem hx]
+      · rw [indicator_of_notMem (mt hmem.mp hx), indicator_of_notMem hx]
+    have heig := hT u f
+    rw [hfix] at heig
+    have hzero : (c u - 1) * T f = 0 := by
+      rw [sub_mul, one_mul]
+      exact sub_eq_zero.mpr heig.symm
+    exact (mul_eq_zero.mp hzero).resolve_left (sub_ne_zero.mpr hcu)
+
+/-- Paper: Theorem 3.4.3.3(1), p. 134. At the unramified Euler pole the normalized
+generator is the unit mass times evaluation at zero. -/
+theorem finiteEigendistribution_trivial_apply (v : V) (T : StrongDual ℂ ℬ(v.adicCompletion F))
+    (hT : T ∈ schwartzBruhatEigendistributions (1 : QuasiCharacter (v.adicCompletion F)ˣ))
+    (hG : T (finiteStandardGaussian v 1) = 1) (f : ℬ(v.adicCompletion F)) :
+    T f = unitMass(v) * f (Multiplicative.ofAdd 0) := by
+  obtain ⟨δ₀, hδ_eigen, hδ_apply⟩ :=
+    schwartzBruhatEigendistributions_zeroEval (R := v.adicCompletion F)
+  let U : StrongDual ℂ ℬ(v.adicCompletion F) := unitMass(v) • δ₀
+  have hG0 : finiteStandardGaussian v (1 : QuasiCharacter (v.adicCompletion F)ˣ)
+      (Multiplicative.ofAdd 0) = unitMass(v)⁻¹ := by
+    rw [normalizedFiniteGaussian_apply]
+    have hu : unramified(v, (1 : QuasiCharacter (v.adicCompletion F)ˣ)) := fun _ _ ↦ rfl
+    rw [ite_eq_left hu, indicator_of_mem (v.adicCompletionIntegers F).zero_mem, mul_one]
+  have hU_eigen : U ∈ schwartzBruhatEigendistributions (1 : QuasiCharacter (v.adicCompletion F)ˣ) :=
+    (schwartzBruhatEigendistributions _).smul_mem _ hδ_eigen
+  have hU_G : U (finiteStandardGaussian v 1) = 1 := by
+    change unitMass(v) * δ₀ (finiteStandardGaussian v 1) = 1
+    rw [hδ_apply, hG0, mul_inv_cancel₀ (finiteEulerMass_ne_zero v)]
+  have htwist0 : quasiCharacterNormTwist (finiteNorm(v)) (continuous_finiteLocalModule v)
+      ((circleToComplex).comp (1 : PontryaginDual (v.adicCompletion F)ˣ)) 0 = 1 := by
+    ext g
+    change (1 : ℂ) * (((finiteNorm(v) g : ℝ≥0) : ℝ) : ℂ) ^ (0 : ℂ) = 1
+    rw [Complex.cpow_zero, mul_one]
+  have hD := (finiteEigendistribution_normalized v 1).choose_spec.2.1 0
+  rw [htwist0] at hD
+  have hTU : T = U := ((hD T).mpr ⟨hT, hG⟩).trans ((hD U).mpr ⟨hU_eigen, hU_G⟩).symm
+  rw [hTU]
+  exact congrArg (unitMass(v) * ·) (hδ_apply f)
 
 section
 
@@ -3193,7 +5122,7 @@ private theorem rank_one_of_unique_normalization {E : Type*} [AddCommGroup E] [M
 
 end
 
-/-- Paper: Theorem 3.4.3.3(1), pp. 152–153. At a finite place each
+/-- Paper: Theorem 3.4.3.3(1), pp. 132–133. At a finite place each
 quasi-character has a one-dimensional eigendistribution space. -/
 theorem finiteEigendistributions_rank (v : V) (c : QuasiCharacter (v.adicCompletion F)ˣ) :
     Module.rank ℂ (schwartzBruhatEigendistributions c) = 1 := by
@@ -3210,8 +5139,8 @@ theorem finiteEigendistributions_rank (v : V) (c : QuasiCharacter (v.adicComplet
   have hx : ∃ (χ : PontryaginDual (v.adicCompletion F)ˣ) (s : ℂ), quasiCharacterNormTwist (finiteNorm(v)) hp.continuous ((circleToComplex).comp χ) s = c := exists_unitary_normTwist (finiteNorm(v)) hp hne c
   refine hx.elim fun χ hχ ↦ hχ.elim fun s hs ↦ ?_
   exact (congrArg (fun d : QuasiCharacter (v.adicCompletion F)ˣ ↦ Module.rank ℂ (schwartzBruhatEigendistributions d)) hs.symm).trans
-    (rank_one_of_unique_normalization _ _ ((finiteEigendistribution_normalized v χ).choose s)
-      ((finiteEigendistribution_normalized v χ).choose_spec.2.1 s))
+    (rank_one_of_unique_normalization _ _ ((finiteEigendistribution_normalized_prev v χ).choose s)
+      ((finiteEigendistribution_normalized_prev v χ).choose_spec.2.1 s))
 
 section InfiniteEigendistributionHelpers
 
@@ -5848,7 +7777,7 @@ end Step3c
 
 end InfiniteEigendistributionHelpers
 
-/-- Paper: Theorem 3.4.3.3(1), p. 153. At an infinite place, an eigendistribution of
+/-- Paper: Theorem 3.4.3.3(1), p. 132. At an infinite place, an eigendistribution of
 weight `χ‖·‖^s` (in the norm-twist chart of the unitary character `χ`) that vanishes on the
 standard Gaussian of `χ` is zero. This is the uniqueness half of the one-dimensionality of the
 eigendistribution space, combined with the fact that its generator does not vanish on the
@@ -6120,7 +8049,7 @@ private theorem infiniteEigendistribution_entire_family_complex (w : InfinitePla
       Complex.Gammaℂ_def, Complex.Gamma_neg_nat_eq_zero]
     simp
 
-/-- Paper: Theorem 3.4.3.3(1), (3.4.3.13), p. 153, with Lemma 3.3.2.1, p. 138. At an
+/-- Paper: Theorem 3.4.3.3(1), (3.4.3.13), p. 133, with Lemma 3.3.2.1, p. 112. At an
 infinite place the quotient of the local zeta function by the local Euler factor extends to an
 entire family of distributions: there is `E : ℂ → StrongDual` with `s ↦ E s f` entire for every
 test function `f`, such that off a discrete set of exponents `s` (the same for all `f`) the
@@ -6350,10 +8279,8 @@ private theorem infiniteLocalIdelicZFunction_standardGaussian_complex (w : Infin
   push_cast
   ring
 
-/-- Paper: Definition 3.4.3.2 and the line after (3.4.3.9), p. 152. On the half-plane
-`0 < re s`, the local zeta function of the standard Gaussian of `χ` at `χ‖·‖^s` is the local
-Euler factor (the real or complex gamma factor).
-Deviation: The complex Gaussian uses the conjugated monomial of `infiniteStandardGaussianValue`. -/
+/-- Paper: Definition 3.4.3.2, p. 132. On the positive half-plane the local
+zeta function of the archimedean Gaussian equals the gamma factor. -/
 theorem infiniteLocalIdelicZFunction_standardGaussian (w : InfinitePlace F)
     (χ : PontryaginDual w.Completionˣ) (s : ℂ) (hs : 0 < s.re) :
     let twist := quasiCharacterNormTwist (infiniteNorm(w)) (continuous_infiniteLocalModule w)
@@ -6365,7 +8292,32 @@ theorem infiniteLocalIdelicZFunction_standardGaussian (w : InfinitePlace F)
   · exact infiniteLocalIdelicZFunction_standardGaussian_complex w
       (InfinitePlace.not_isReal_iff_isComplex.mp hw) χ s hs
 
-/-- Paper: Definition 3.4.3.1, p. 151, for the local zeta integral (3.3.2.1), p. 137. On the
+/-- Paper: Equation (3.4.3.13), p. 133. The archimedean Gaussian pairing
+continues to the gamma factor as a meromorphic identity on the full chart. -/
+theorem infiniteLocalIdelicZFunction_standardGaussian_meromorphic (w : InfinitePlace F)
+    (χ : PontryaginDual w.Completionˣ) :
+    let twist := quasiCharacterNormTwist (infiniteNorm(w)) (continuous_infiniteLocalModule w)
+      ((circleToComplex).comp χ)
+    (fun s ↦ infiniteLocalIdelicZFunction w (infiniteStandardGaussian w χ) (twist s))
+      =ᶠ[codiscrete ℂ] (fun s ↦ infiniteLocalEulerFactor w (twist s)) := by
+  intro twist
+  have hZ : MeromorphicNFOn
+      (fun s ↦ infiniteLocalIdelicZFunction w (infiniteStandardGaussian w χ) (twist s)) univ :=
+    ((infiniteLocalIdelicZFunction_existsUnique w (infiniteStandardGaussian w χ)).exists.choose_spec
+      χ).1
+  have hL_inv : AnalyticOnNhd ℂ (fun s ↦ (infiniteLocalEulerFactor w (twist s))⁻¹) univ := by
+    by_cases hw : w.IsReal
+    · exact (infiniteEigendistribution_entire_family_real w hw χ).1
+    · exact (infiniteEigendistribution_entire_family_complex w
+        (InfinitePlace.not_isReal_iff_isComplex.mp hw) χ).1
+  have hL : MeromorphicOn (fun s ↦ infiniteLocalEulerFactor w (twist s)) univ :=
+    (hL_inv.meromorphicOn.inv).congr (fun s _ ↦ inv_inv _) isOpen_univ
+  change _ =ᶠ[codiscreteWithin (univ : Set ℂ)] _
+  exact meromorphic_eq_of_eq_on_right univ isPreconnected_univ (mem_univ 2)
+    hZ.meromorphicOn hL fun z hz ↦
+      infiniteLocalIdelicZFunction_standardGaussian w χ z (zero_lt_one.trans hz)
+
+/-- Paper: Definition 3.4.3.1, p. 130, for the local zeta integral (3.3.2.1), p. 111. On the
 half-plane `0 < re s`, translating the test function by a unit `g` (`f ↦ f(g⁻¹ ·)`)
 multiplies the local zeta function at `c = χ‖·‖^s` by `c g`: by invariance of the
 multiplicative Haar measure. -/
@@ -6400,7 +8352,7 @@ theorem infiniteLocalIdelicZFunction_unitTranslate (w : InfinitePlace F)
     ((integral_const_mul (c g) _).trans (congrArg (c g * ·)
       (integral_mul_left_eq_self (μ := infiniteLocalMultiplicativeTamagawaMeasure F w) b (g⁻¹))))
 
-/-- Paper: Equation (3.3.1.25), p. 134. On the half-plane `0 < re s` the infinite local
+/-- Paper: Equation (3.3.1.21), p. 107. On the half-plane `0 < re s` the infinite local
 Euler factor at `χ‖·‖^s` does not vanish: it is a gamma factor evaluated at a point of
 positive real part. -/
 theorem infiniteLocalEulerFactor_twist_ne_zero (w : InfinitePlace F)
@@ -6569,11 +8521,8 @@ private theorem normalized_assembly {E : Type*} [AddCommGroup E] [Module ℂ E] 
   exact ⟨D, hHol D hA, fun s T ↦ iff_of_normalized_generator (W s) x (D s) (huniq s)
     (hmem D hA hQ s) (hone D hA hQ s) T, hQ⟩
 
-/-- Paper: Theorem 3.4.3.3(1), p. 153. At an infinite place the normalized
-eigendistribution evaluates to one on the Gaussian and varies holomorphically.
-Multiplication by the Euler factor recovers the local zeta function.
-Deviation: The complex Gaussian uses the corrected angular weight, and the meromorphic
-identity (3.4.3.13) is expressed off a discrete set of exponents. -/
+/-- Paper: Theorem 3.4.3.3(1), p. 132. The holomorphic archimedean generator takes
+value one on its Gaussian. The Euler factor times this family gives the meromorphic zeta distribution. -/
 theorem infiniteEigendistribution_normalized (w : InfinitePlace F)
     (χ : PontryaginDual w.Completionˣ) :
     let twist := quasiCharacterNormTwist (infiniteNorm(w)) (continuous_infiniteLocalModule w)
@@ -6596,7 +8545,7 @@ theorem infiniteEigendistribution_normalized (w : InfinitePlace F)
     (fun D hD hZ s ↦ infiniteFamily_gaussian w χ D hD hZ s)
     (fun s T hT h ↦ infiniteEigendistribution_eq_zero_of_gaussian w χ s T hT h)
 
-/-- Paper: Theorem 3.4.3.3(1), pp. 152–153. At an infinite place each
+/-- Paper: Theorem 3.4.3.3(1), pp. 132–133. At an infinite place each
 quasi-character has a one-dimensional eigendistribution space. -/
 theorem infiniteEigendistributions_rank (w : InfinitePlace F) (c : QuasiCharacter w.Completionˣ) :
     Module.rank ℂ (schwartzBruhatEigendistributions c) = 1 := by
@@ -6640,8 +8589,8 @@ private theorem finitePlaceRestriction_eq_twist (χ : PontryaginDual C_F) (v : V
   rfl
 
 private theorem finiteGaussian_twist_eq (χ : PontryaginDual C_F) (v : V) (z : ℂ) :
-    finiteStandardGaussian v (finitePlaceRestriction F v (ideleClassNormTwist χ z)) =
-      finiteStandardGaussian v (finitePlaceRestriction F v (ideleClassNormTwist χ 0)) := by
+    finiteStandardGaussian_prev v (finitePlaceRestriction F v (ideleClassNormTwist χ z)) =
+      finiteStandardGaussian_prev v (finitePlaceRestriction F v (ideleClassNormTwist χ 0)) := by
   let c (t : ℂ) := finitePlaceRestriction F v (ideleClassNormTwist χ t)
   have he (g : (v.adicCompletion F)ˣ) (hg : g ∈ integerUnits(v)) : c z g = c 0 g :=
     (finitePlaceRestriction_twist_unit χ v g hg z).trans (finitePlaceRestriction_twist_unit χ v g hg 0).symm
@@ -6651,10 +8600,10 @@ private theorem finiteGaussian_twist_eq (χ : PontryaginDual C_F) (v : V) (z : �
   funext x
   by_cases hx : x.toAdd ∈ Units.val '' integerUnits(v)
   · obtain ⟨g, hg, hx⟩ := hx
-    change finiteStandardGaussian v (c z) (Multiplicative.ofAdd x.toAdd) = finiteStandardGaussian v (c 0) (Multiplicative.ofAdd x.toAdd)
-    rw [← hx, finiteStandardGaussian_integerUnit v _ g hg, finiteStandardGaussian_integerUnit v _ g hg, he g hg]
-  · change finiteStandardGaussianValue v (c z) x.toAdd = finiteStandardGaussianValue v (c 0) x.toAdd
-    simp only [finiteStandardGaussianValue, hu, indicator_of_notMem hx]
+    change finiteStandardGaussian_prev v (c z) (Multiplicative.ofAdd x.toAdd) = finiteStandardGaussian_prev v (c 0) (Multiplicative.ofAdd x.toAdd)
+    rw [← hx, finiteStandardGaussian_integerUnit_prev v _ g hg, finiteStandardGaussian_integerUnit_prev v _ g hg, he g hg]
+  · change finiteStandardGaussianValue_prev v (c z) x.toAdd = finiteStandardGaussianValue_prev v (c 0) x.toAdd
+    simp only [finiteStandardGaussianValue_prev, hu, indicator_of_notMem hx]
 
 private theorem finite_twist_ne_one (χ : PontryaginDual C_F) (v : V) {z : ℂ} (hz : 0 < z.re) :
     fin(χ,v,z) ≠ 1 := by
@@ -6677,9 +8626,9 @@ theorem analytic_eval_normalized {E : Type*} [AddCommGroup E] [Module ℂ E] [To
   exact (vectorHolomorphicOn_weaklyHolomorphic isOpen_univ hD e).analyticOnNhd isOpen_univ
 
 local notation "DA(" χ "," w ")" => (infiniteEigendistribution_normalized w χ∞(χ,w)).choose
-local notation "DB(" χ "," v ")" => (finiteEigendistribution_normalized v χv(χ,v)).choose
+local notation "DB(" χ "," v ")" => (finiteEigendistribution_normalized_prev v χv(χ,v)).choose
 local notation "a₀(" χ "," w ")" => infiniteStandardGaussian w χ∞(χ,w)
-local notation "b₀(" χ "," v ")" => finiteStandardGaussian v (finitePlaceRestriction F v (ideleClassNormTwist χ 0))
+local notation "b₀(" χ "," v ")" => finiteStandardGaussian_prev v (finitePlaceRestriction F v (ideleClassNormTwist χ 0))
 local notation "ZA(" χ "," w "," z "," a ")" => localIdelicZetaIntegral (μ∞ w) (fun y ↦ (a) (Multiplicative.ofAdd y)) (infinitePlaceRestriction F w (ideleClassNormTwist χ z))
 local notation "ZB(" χ "," v "," z "," b ")" => localIdelicZetaIntegral (μv v) (fun y ↦ (b) (Multiplicative.ofAdd y)) (finitePlaceRestriction F v (ideleClassNormTwist χ z))
 
@@ -6703,16 +8652,16 @@ private theorem infiniteIntegral_normalized_ratio (χ : PontryaginDual C_F) (w :
 private theorem finiteIntegral_normalized_ratio (χ : PontryaginDual C_F) (v : V) {z : ℂ} (hz : 0 < z.re)
     (f : ℬ(v.adicCompletion F)) : ZB(χ,v,z,f) = ZB(χ,v,z,b₀(χ,v)) * DB(χ,v) z f := by
   let G := b₀(χ,v)
-  have heG : finiteStandardGaussian v (fin(χ,v,z)) = G :=
-    (congrArg (finiteStandardGaussian v) (finitePlaceRestriction_eq_twist χ v z).symm).trans (finiteGaussian_twist_eq χ v z)
+  have heG : finiteStandardGaussian_prev v (fin(χ,v,z)) = G :=
+    (congrArg (finiteStandardGaussian_prev v) (finitePlaceRestriction_eq_twist χ v z).symm).trans (finiteGaussian_twist_eq χ v z)
   have hG : DB(χ,v) z G = 1 := (congrArg (DB(χ,v) z) heG.symm).trans
-    ((((finiteEigendistribution_normalized v χv(χ,v)).choose_spec.2.1 z _).mp rfl).2)
+    ((((finiteEigendistribution_normalized_prev v χv(χ,v)).choose_spec.2.1 z _).mp rfl).2)
   let factor := (((μv v) integerUnits(v)).toReal : ℂ) * finiteLocalEulerFactor v (fin(χ,v,z))
   have he (k : ℬ(v.adicCompletion F)) : ZB(χ,v,z,k) = factor * DB(χ,v) z k :=
     (congrArg (localIdelicZetaIntegral (μv v) (fun y ↦ k (Multiplicative.ofAdd y)))
       (finitePlaceRestriction_eq_twist χ v z)).trans
       ((finiteLocalIdelicZFunction_eq_integral v k χv(χ,v) hz).symm.trans
-        ((finiteEigendistribution_normalized v χv(χ,v)).choose_spec.2.2 z (finite_twist_ne_one χ v hz) k))
+        ((finiteEigendistribution_normalized_prev v χv(χ,v)).choose_spec.2.2 z (finite_twist_ne_one χ v hz) k))
   exact (he f).trans (congrArg (· * _) ((he G).trans ((congrArg (factor * ·) hG).trans (mul_one _))).symm)
 
 private theorem prod_mul_of_eq_mul {ι : Type*} [Fintype ι] (a b d : ι → ℂ) (h : ∀ i, a i = b i * d i) :
@@ -6775,19 +8724,19 @@ private theorem exists_pair_sAdeleStage (f g : ℬ(𝔸[F])) (R : Finset V) :
 
 private theorem exists_normalized_stage (χ : PontryaginDual C_F) (s : ℂ)
     (f : ℬ(𝔸[F])) (b : (v : V) → ℬ(v.adicCompletion F))
-    (htail : ∀ᶠ v in cofinite, b v = finiteStandardGaussian v (finitePlaceRestriction F v (ideleClassNormTwist χ s))) :
+    (htail : ∀ᶠ v in cofinite, b v = finiteStandardGaussian_prev v (finitePlaceRestriction F v (ideleClassNormTwist χ s))) :
     ∃ S : Finset V, (∀ z : ℂ, ideleClassNormTwist χ z ∈ unramifiedOutside F S) ∧
-      (∀ v ∉ S, b v = finiteStandardGaussian v (finitePlaceRestriction F v (ideleClassNormTwist χ s))) ∧
+      (∀ v ∉ S, b v = finiteStandardGaussian_prev v (finitePlaceRestriction F v (ideleClassNormTwist χ s))) ∧
       ∃ (fS gS : ℬ(SAdeleRing F S)), sAdeleSchwartzToGlobal F S fS = f ∧
-        sAdeleSchwartzToGlobal F S gS = adelicStandardGaussian χ := by
+        sAdeleSchwartzToGlobal F S gS = adelicStandardGaussian_prev χ := by
   classical
   have hcov : ∃ R : Finset V, ideleClassNormTwist χ 0 ∈ unramifiedOutside F R :=
     mem_iUnion.mp (eq_univ_iff_forall.mp (iUnion_unramifiedOutside F) (ideleClassNormTwist χ 0))
   refine hcov.elim fun R hR ↦ ?_
-  let p (v : V) := b v = finiteStandardGaussian v (finitePlaceRestriction F v (ideleClassNormTwist χ s))
+  let p (v : V) := b v = finiteStandardGaussian_prev v (finitePlaceRestriction F v (ideleClassNormTwist χ s))
   have hfinite : {v : V | ¬p v}.Finite := eventually_cofinite.mp (show ∀ᶠ v in cofinite, p v from htail)
   let U := hfinite.toFinset
-  refine (exists_pair_sAdeleStage (F := F) f (adelicStandardGaussian χ) (R ∪ U)).elim fun S hstage ↦ ?_
+  refine (exists_pair_sAdeleStage (F := F) f (adelicStandardGaussian_prev χ) (R ∪ U)).elim fun S hstage ↦ ?_
   have hRS : R ∪ U ⊆ S := hstage.1
   refine ⟨S, fun z v hv ↦ (ideleClassNormTwist_unramified_iff χ z v).mpr
     (hR v fun h ↦ hv (hRS (Finset.mem_union_left U h))), ?_, hstage.2⟩
@@ -7150,7 +9099,7 @@ private theorem stageLocalDual_hol (χ : PontryaginDual C_F) (S : Finset V) (i :
     VectorHolomorphicOn (stageLocalDual χ S i) univ := by
   cases i with
   | inl w => exact (infiniteEigendistribution_normalized w χ∞(χ,w)).choose_spec.1
-  | inr v => exact (finiteEigendistribution_normalized v.val χv(χ,v.val)).choose_spec.1
+  | inr v => exact (finiteEigendistribution_normalized_prev v.val χv(χ,v.val)).choose_spec.1
 
 private def stagePure (S : Finset V) (a : ∀ i, SchwartzBruhat (stageCoordinateGroup S i))
     (f : ℬ(SAdeleRing F S)) : Prop :=
@@ -7186,24 +9135,45 @@ private theorem stageProducts (χ : PontryaginDual C_F) (S : Finset V) :
     exact ContinuousLinearMap.ext fun f ↦ (congrArg U (k.symm_apply_apply f).symm).trans
       ((DFunLike.congr_fun eq (k f)).trans (congrArg W (k.symm_apply_apply f)))
 
-/-- The completed Gaussian zeta factor does not vanish in the half-plane of absolute convergence. -/
-theorem normalizedGaussian_ne_zero (χ : PontryaginDual C_F) (z : ℂ) (hz : 1 < z.re) :
-    gaussianCompletedHeckeL χ z ≠ 0 := by
-  rw [gaussianCompletedHeckeL_eq_completedHeckeL χ z hz]
+/-- The unscaled Gaussian zeta factor used in the raw integral quotient is nonzero on the convergence half-plane. -/
+theorem normalizedGaussian_ne_zero_prev (χ : PontryaginDual C_F) (z : ℂ) (hz : 1 < z.re) :
+    gaussianCompletedHeckeL_prev χ z ≠ 0 := by
+  rw [gaussianCompletedHeckeL_eq_completedHeckeL_prev χ z hz]
   exact mul_ne_zero (Complex.ofReal_ne_zero.mpr (inv_ne_zero (Real.sqrt_ne_zero'.mpr
     (abs_pos.mpr (by exact_mod_cast NumberField.discr_ne_zero F))))) (mul_ne_zero
     (heckeGammaFactor_ne_zero_of_re_pos χ (zero_lt_one.trans hz)) (finiteHeckeL_ne_zero_of_one_lt_re χ ⟨z,hz⟩))
 
+/-- Paper: Equation (3.4.3.9), p. 132. On the half-plane of absolute convergence
+the finite unit masses cancel the discriminant factor in the unscaled integral. -/
+theorem gaussianCompletedHeckeL_eq_completedHeckeL_of_one_lt (χ : PontryaginDual C_F)
+    (z : ℂ) (hz : 1 < z.re) : gaussianCompletedHeckeL χ z = completedHeckeL χ ⟨z, hz⟩ := by
+  have hm : finiteMassProduct = (((Real.sqrt |(NumberField.discr F : ℝ)|)⁻¹ : ℝ) : ℂ) := by
+    simpa only [Nat.cast_natAbs, Int.cast_abs, Complex.ofReal_inv] using finiteGaussian_unitMassProduct (F := F)
+  rw [gaussianCompletedHeckeL_eq_integral χ z hz, adelicStandardGaussian_eq_smul_prev]
+  change globalIntegralDual χ z hz (finiteMassProduct⁻¹ • adelicStandardGaussian_prev χ) = _
+  rw [map_smul, smul_eq_mul]
+  change finiteMassProduct⁻¹ * globalIdelicZetaIntegral _ _ = _
+  rw [← gaussianCompletedHeckeL_eq_integral_prev χ z hz, gaussianCompletedHeckeL_eq_completedHeckeL_prev χ z hz,
+    ← hm, inv_mul_cancel_left₀ (finprod_ne_zero (fun v ↦ finiteEulerMass_ne_zero v))]
+
+/-- The zeta pairing on the standard Gaussian is nonzero on the half-plane
+of absolute convergence. -/
+theorem normalizedGaussian_ne_zero (χ : PontryaginDual C_F) (z : ℂ) (hz : 1 < z.re) :
+    gaussianCompletedHeckeL χ z ≠ 0 := by
+  rw [gaussianCompletedHeckeL_eq_completedHeckeL_of_one_lt χ z hz]
+  exact mul_ne_zero (heckeGammaFactor_ne_zero_of_re_pos χ (zero_lt_one.trans hz))
+    (finiteHeckeL_ne_zero_of_one_lt_re χ ⟨z, hz⟩)
+
 private def globalIntegralQuotient (χ : PontryaginDual C_F) (z : ℂ) : StrongDual ℂ ℬ(𝔸[F]) :=
-  if hz : 1 < z.re then (gaussianCompletedHeckeL χ z)⁻¹ • globalIntegralDual χ z hz else 0
+  if hz : 1 < z.re then (gaussianCompletedHeckeL_prev χ z)⁻¹ • globalIntegralDual χ z hz else 0
 
 private theorem globalIntegralQuotient_apply (χ : PontryaginDual C_F) (z : ℂ) (hz : 1 < z.re) (f : ℬ(𝔸[F])) :
-    globalIntegralQuotient χ z f = (gaussianCompletedHeckeL χ z)⁻¹ * globalIdelicZetaIntegral f (ideleClassNormTwist χ z) :=
+    globalIntegralQuotient χ z f = (gaussianCompletedHeckeL_prev χ z)⁻¹ * globalIdelicZetaIntegral f (ideleClassNormTwist χ z) :=
   congrArg (fun T : StrongDual ℂ ℬ(𝔸[F]) ↦ T f) (dite_eq_left hz)
 
 private theorem stageGerm (χ : PontryaginDual C_F) (S : Finset V)
     (hout : ∀ z : ℂ, ideleClassNormTwist χ z ∈ unramifiedOutside F S)
-    (gS : ℬ(SAdeleRing F S)) (hG : sAdeleSchwartzToGlobal F S gS = adelicStandardGaussian χ) :
+    (gS : ℬ(SAdeleRing F S)) (hG : sAdeleSchwartzToGlobal F S gS = adelicStandardGaussian_prev χ) :
     ∃ D : ℂ → StrongDual ℂ ℬ(SAdeleRing F S), (∀ f, AnalyticOnNhd ℂ (fun z ↦ D z f) univ) ∧
       ∀ f, (fun z ↦ D z f) =ᶠ[𝓝[≠] (2 : ℂ)] (fun z ↦ globalIntegralQuotient χ z (sAdeleSchwartzToGlobal F S f)) := by
   have hS := stageProducts χ S
@@ -7235,11 +9205,11 @@ private theorem stageGerm (χ : PontryaginDual C_F) (S : Finset V)
       (Fintype.prod_sum_type _).trans (congrArg (_ * ·) (Finset.prod_congr rfl fun v _ ↦ congrArg
         (DB(χ,v.val) z) (hb v).symm))
     have hGz : globalIdelicZetaIntegral (sAdeleSchwartzToGlobal F S gS) (ideleClassNormTwist χ z) =
-        gaussianCompletedHeckeL χ z := (congrArg (fun f ↦ globalIdelicZetaIntegral f (ideleClassNormTwist χ z)) hG).trans
-          (gaussianCompletedHeckeL_eq_integral χ z h.1).symm
+        gaussianCompletedHeckeL_prev χ z := (congrArg (fun f ↦ globalIdelicZetaIntegral f (ideleClassNormTwist χ z)) hG).trans
+          (gaussianCompletedHeckeL_eq_integral_prev χ z h.1).symm
     have hmul := hprod.trans (congrArg₂ (· * ·) hGz hs.symm)
-    exact (hh.2 z a k hk).trans (((inv_mul_cancel_left₀ (normalizedGaussian_ne_zero χ z h.1) A).symm.trans
-      (congrArg ((gaussianCompletedHeckeL χ z)⁻¹ * ·) hmul.symm)).trans (globalIntegralQuotient_apply χ z h.1 _).symm)
+    exact (hh.2 z a k hk).trans (((inv_mul_cancel_left₀ (normalizedGaussian_ne_zero_prev χ z h.1) A).symm.trans
+      (congrArg ((gaussianCompletedHeckeL_prev χ z)⁻¹ * ·) hmul.symm)).trans (globalIntegralQuotient_apply χ z h.1 _).symm)
   exact DFunLike.congr_fun eq f
 
 private theorem strongDual_of_stage_germs {κ E : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
@@ -7278,7 +9248,7 @@ private theorem globalFamily_germ (χ : PontryaginDual C_F) :
     ∃ D : ℂ → StrongDual ℂ ℬ(𝔸[F]), (∀ f, AnalyticOnNhd ℂ (fun z ↦ D z f) univ) ∧
       ∀ f, (fun z ↦ D z f) =ᶠ[𝓝[≠] (2 : ℂ)] (fun z ↦ globalIntegralQuotient χ z f) := by
   classical
-  have covered := exists_normalized_stage χ 0 (adelicStandardGaussian χ) (fun v ↦ b₀(χ,v)) (.of_forall fun _ ↦ rfl)
+  have covered := exists_normalized_stage χ 0 (adelicStandardGaussian_prev χ) (fun v ↦ b₀(χ,v)) (.of_forall fun _ ↦ rfl)
   refine covered.elim fun R hR ↦ ?_
   refine hR.2.2.elim fun _ h ↦ h.elim fun g hg ↦ ?_
   have stage (S : Finset V) : ∃ P : ℂ → StrongDual ℂ ℬ(SAdeleRing F S),
@@ -7317,24 +9287,24 @@ private theorem eventually_one_lt_re_at_two : ∀ᶠ z : ℂ in 𝓝[≠] 2, 1 <
 private theorem globalFamily_normalized (χ : PontryaginDual C_F)
     (D : ℂ → StrongDual ℂ ℬ(𝔸[F])) (hD : ∀ f, AnalyticOnNhd ℂ (fun z ↦ D z f) univ)
     (hQ : ∀ f, (fun z ↦ D z f) =ᶠ[𝓝[≠] (2 : ℂ)] (fun z ↦ globalIntegralQuotient χ z f)) :
-    ∀ s, D s (adelicStandardGaussian χ) = 1 := by
+    ∀ s, D s (adelicStandardGaussian_prev χ) = 1 := by
   intro s
-  apply (hD (adelicStandardGaussian χ)).eqOn_of_preconnected_of_frequently_eq analyticOnNhd_const
+  apply (hD (adelicStandardGaussian_prev χ)).eqOn_of_preconnected_of_frequently_eq analyticOnNhd_const
     isPreconnected_univ (mem_univ 2) _ (mem_univ s)
   apply Filter.Eventually.frequently
-  filter_upwards [eventually_one_lt_re_at_two, hQ (adelicStandardGaussian χ)] with z hz he
+  filter_upwards [eventually_one_lt_re_at_two, hQ (adelicStandardGaussian_prev χ)] with z hz he
   exact he.trans ((globalIntegralQuotient_apply χ z hz _).trans
-    ((congrArg ((gaussianCompletedHeckeL χ z)⁻¹ * ·) (gaussianCompletedHeckeL_eq_integral χ z hz).symm).trans
-    (inv_mul_cancel₀ (normalizedGaussian_ne_zero χ z hz))))
+    ((congrArg ((gaussianCompletedHeckeL_prev χ z)⁻¹ * ·) (gaussianCompletedHeckeL_eq_integral_prev χ z hz).symm).trans
+    (inv_mul_cancel₀ (normalizedGaussian_ne_zero_prev χ z hz))))
 
 private theorem globalFamily_matches_zeta (χ : PontryaginDual C_F)
     (D : ℂ → StrongDual ℂ ℬ(𝔸[F])) (hD : ∀ f, AnalyticOnNhd ℂ (fun z ↦ D z f) univ)
     (hQ : ∀ f, (fun z ↦ D z f) =ᶠ[𝓝[≠] (2 : ℂ)] (fun z ↦ globalIntegralQuotient χ z f)) :
     ∀ s, ideleClassNormTwist χ s ≠ 1 → ideleClassNormTwist χ s ≠ ideleClassNormTwist (1 : PontryaginDual C_F) 1 →
-      ∀ f, globalIdelicZFunction f (ideleClassNormTwist χ s) = gaussianCompletedHeckeL χ s * D s f := by
+      ∀ f, globalIdelicZFunction f (ideleClassNormTwist χ s) = gaussianCompletedHeckeL_prev χ s * D s f := by
   intro s hs hn f
   let Z (w : ℂ) := globalIdelicZFunction f (ideleClassNormTwist χ w)
-  let L := gaussianCompletedHeckeL χ
+  let L := gaussianCompletedHeckeL_prev χ
   let A (w : ℂ) := D w f
   have hz : MeromorphicNFOn Z univ := globalIdelicZFunction_meromorphic f χ
   have hl : MeromorphicNFOn L univ := globalIdelicZFunction_meromorphic _ χ
@@ -7344,20 +9314,20 @@ private theorem globalFamily_matches_zeta (χ : PontryaginDual C_F)
     filter_upwards [eventually_one_lt_re_at_two, hQ f] with w hw h
     have hab : 1 < quasiCharacterAbscissa (ideleClassNorm F) (isProperMap_ideleClassNorm F)
         (ideleClassNorm_ne_one (F := F)) (ideleClassNormTwist χ w) := hw.trans_eq (ideleClassNormTwist_abscissa χ w).symm
-    exact (globalIdelicZFunction_eq_integral f hab).trans ((mul_inv_cancel_left₀ (normalizedGaussian_ne_zero χ w hw) _).symm.trans
+    exact (globalIdelicZFunction_eq_integral f hab).trans ((mul_inv_cancel_left₀ (normalizedGaussian_ne_zero_prev χ w hw) _).symm.trans
       (congrArg (L w * ·) ((globalIntegralQuotient_apply χ w hw f).symm.trans h.symm)))
   have ho : meromorphicOrderAt (Z - L * A) 2 = ⊤ := meromorphicOrderAt_eq_top_iff.mpr (heq.mono fun w hw ↦ sub_eq_zero.mpr hw)
   have hs' := (hz.meromorphicOn.sub hla).meromorphicOrderAt_eq_top_of_isPreconnected
     isPreconnected_univ (mem_univ (2 : ℂ)) (mem_univ s) ho
   have hpun : Z =ᶠ[𝓝[≠] s] L * A := (meromorphicOrderAt_eq_top_iff.mp hs').mono fun w hw ↦ sub_eq_zero.mp hw
-  have hreg : AnalyticAt ℂ L s := (globalIdelicZFunction_poles (adelicStandardGaussian χ) χ).1 s ⟨hs,hn⟩
+  have hreg : AnalyticAt ℂ L s := (globalIdelicZFunction_poles (adelicStandardGaussian_prev χ) χ).1 s ⟨hs,hn⟩
   exact (((hz (mem_univ s)).eventuallyEq_nhdsNE_iff_eventuallyEq_nhds
     (hreg.mul (ha s (mem_univ s))).meromorphicNFAt).mp hpun).eq_of_nhds
 
 private theorem globalIntegralQuotient_eigen (χ : PontryaginDual C_F) (z : ℂ) (hz : 1 < z.re) :
     globalIntegralQuotient χ z ∈ adelicEigendistributions (ideleClassNormTwist χ z) :=
   (congrArg (fun T : StrongDual ℂ ℬ(𝔸[F]) ↦ T ∈ adelicEigendistributions (ideleClassNormTwist χ z))
-    (show globalIntegralQuotient χ z = (gaussianCompletedHeckeL χ z)⁻¹ • globalIntegralDual χ z hz from dite_eq_left hz)).mpr
+    (show globalIntegralQuotient χ z = (gaussianCompletedHeckeL_prev χ z)⁻¹ • globalIntegralDual χ z hz from dite_eq_left hz)).mpr
     ((adelicEigendistributions (ideleClassNormTwist χ z)).smul_mem _ (globalIntegralDual_eigen χ z hz))
 
 private theorem globalFamily_eigen (χ : PontryaginDual C_F)
@@ -7563,8 +9533,8 @@ private theorem stageLocal_ratio_fin (χ : PontryaginDual C_F) (S : Finset V) (z
     have e := sIdeleInsertion_finiteUnit (F := F) (S := S) v u
     have e' := congrArg (fun g : I_F ↦ ideleClassNormTwist χ z (classOf g)) e
     exact (hL u k).trans (congrArg (· * L k) (e'.trans (DFunLike.congr_fun (finitePlaceRestriction_eq_twist χ v.val z) u)))
-  have hG := (congrArg (finiteStandardGaussian v.val) (finitePlaceRestriction_eq_twist χ v.val z).symm).trans (finiteGaussian_twist_eq χ v.val z)
-  have h := eval_of_unique_eigen _ (DB(χ,v.val) z) L _ ((finiteEigendistribution_normalized v.val χv(χ,v.val)).choose_spec.2.1 z) hloc f
+  have hG := (congrArg (finiteStandardGaussian_prev v.val) (finitePlaceRestriction_eq_twist χ v.val z).symm).trans (finiteGaussian_twist_eq χ v.val z)
+  have h := eval_of_unique_eigen _ (DB(χ,v.val) z) L _ ((finiteEigendistribution_normalized_prev v.val χv(χ,v.val)).choose_spec.2.1 z) hloc f
   exact h.trans (congrArg (DB(χ,v.val) z f * ·) (congrArg L hG))
 
 private theorem stageLocal_ratio (χ : PontryaginDual C_F) (S : Finset V) (z : ℂ) (i : (InfinitePlace F ⊕ ↥S)) :
@@ -7671,7 +9641,7 @@ private theorem global_normalized_ext (χ : PontryaginDual C_F) (s : ℂ)
     (T U : StrongDual ℂ ℬ(𝔸[F]))
     (ht : T ∈ adelicEigendistributions (ideleClassNormTwist χ s))
     (hu : U ∈ adelicEigendistributions (ideleClassNormTwist χ s))
-    (hG : T (adelicStandardGaussian χ) = U (adelicStandardGaussian χ)) : T = U := by
+    (hG : T (adelicStandardGaussian_prev χ) = U (adelicStandardGaussian_prev χ)) : T = U := by
   classical
   apply ContinuousLinearMap.ext
   intro f
@@ -7698,20 +9668,17 @@ private theorem global_normalized_ext (χ : PontryaginDual C_F) (s : ℂ)
 
 end
 
-/-- Paper: Theorem 3.4.3.3(2), p. 153. The unique global eigendistribution normalized
-on the adelic Gaussian varies holomorphically. Multiplication by the Gaussian zeta
-function recovers the global zeta function away from its possible poles.
-Deviation: The scalar factor uses the Gaussian normalization of p. 152, including
-its Tamagawa scale relative to the completed Euler product in §3.2. -/
-theorem adelicEigendistribution_normalized (χ : PontryaginDual C_F) :
+/-- Normalizing on the unscaled test gives the raw Gaussian zeta factor used in
+the proof of the integral decomposition and the Chapter 4 descent. -/
+theorem adelicEigendistribution_normalized_prev (χ : PontryaginDual C_F) :
     ∃ D : ℂ → StrongDual ℂ ℬ(𝔸[F]), VectorHolomorphicOn D univ ∧
       (∀ s : ℂ, ∀ T : StrongDual ℂ ℬ(𝔸[F]),
         T = D s ↔ T ∈ adelicEigendistributions (ideleClassNormTwist χ s) ∧
-          T (adelicStandardGaussian χ) = 1) ∧
+          T (adelicStandardGaussian_prev χ) = 1) ∧
       ∀ s : ℂ, ideleClassNormTwist χ s ≠ 1 →
         ideleClassNormTwist χ s ≠ ideleClassNormTwist (1 : PontryaginDual C_F) 1 →
         ∀ f : ℬ(𝔸[F]), globalIdelicZFunction f (ideleClassNormTwist χ s) =
-          gaussianCompletedHeckeL χ s * D s f := by
+          gaussianCompletedHeckeL_prev χ s * D s f := by
   let germ := @globalFamily_germ F _ _
   let eigen := @globalFamily_eigen F _ _
   let normed := @globalFamily_normalized F _ _
@@ -7729,7 +9696,150 @@ theorem adelicEigendistribution_normalized (χ : PontryaginDual C_F) :
   · intro ht
     exact unique χ s T (D s) ht.1 (he s) (ht.2.trans (hn s).symm)
 
-/-- Paper: Theorem 3.4.3.3(2), p. 153. The global eigendistributions of
+/-- Paper: Theorem 3.4.3.3(2), p. 133. The generator takes value one on the
+normalized Gaussian throughout the component. Its product with the meromorphically
+continued completed Hecke L-function gives the zeta distribution. -/
+theorem adelicEigendistribution_normalized (χ : PontryaginDual C_F) :
+    ∃ D : ℂ → StrongDual ℂ ℬ(𝔸[F]), VectorHolomorphicOn D univ ∧
+      (∀ s : ℂ, ∀ T : StrongDual ℂ ℬ(𝔸[F]),
+        T = D s ↔ T ∈ adelicEigendistributions (ideleClassNormTwist χ s) ∧
+          T (adelicStandardGaussian χ) = 1) ∧
+      ∀ᶠ s : ℂ in codiscrete ℂ, ∀ f : ℬ(𝔸[F]),
+        globalIdelicZFunction f (ideleClassNormTwist χ s) =
+          (completedHeckeL_exists_continuation χ).choose s * D s f := by
+  obtain ⟨D₀, hhol, huniq, hzeta⟩ := adelicEigendistribution_normalized_prev χ
+  let D (s : ℂ) : StrongDual ℂ ℬ(𝔸[F]) := finiteMassProduct • D₀ s
+  have hm : finiteMassProduct ≠ 0 := finprod_ne_zero (fun v ↦ finiteEulerMass_ne_zero v)
+  have hDhol : VectorHolomorphicOn D univ := by
+    rw [vectorHolomorphicOn_iff_tendsto isOpen_univ] at hhol ⊢
+    intro z hz
+    obtain ⟨w, hw⟩ := hhol z hz
+    refine ⟨finiteMassProduct • w, (hw.const_smul finiteMassProduct).congr fun s ↦ ?_⟩
+    dsimp only [D]
+    rw [← smul_sub, smul_comm]
+  obtain ⟨g₀, hg₀⟩ := ideleClassNorm_ne_one (F := F)
+  have hg₀_pos : 0 < normℝ g₀ := NNReal.coe_pos.mpr (Units.zero_lt _)
+  have hg₀_ne : normℝ g₀ ≠ 1 := fun h ↦ hg₀ (Units.ext (NNReal.coe_injective h))
+  have heval_an : AnalyticOnNhd ℂ (fun s : ℂ ↦ ideleClassNormTwist χ s g₀) univ := by
+    apply DifferentiableOn.analyticOnNhd _ isOpen_univ
+    change DifferentiableOn ℂ (fun s : ℂ ↦ (χ g₀ : ℂ) * (normℝ g₀ : ℂ) ^ s) univ
+    have hn : (normℝ g₀ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hg₀_pos.ne'
+    fun_prop (disch := simp [hn])
+  have hne1 : ∀ᶠ s : ℂ in codiscrete ℂ, ideleClassNormTwist χ s ≠ 1 := by
+    have hsub : AnalyticOnNhd ℂ (fun s : ℂ ↦ ideleClassNormTwist χ s g₀ - 1) univ :=
+      heval_an.sub analyticOnNhd_const
+    have h2 : ideleClassNormTwist χ 2 g₀ - 1 ≠ 0 := by
+      intro h0
+      have hn := congrArg norm (sub_eq_zero.mp h0)
+      rw [norm_globalTwist, Complex.re_ofNat, norm_one] at hn
+      have hsq : (normℝ g₀) ^ 2 = 1 := by simpa using hn
+      have hfac : (normℝ g₀ - 1) * (normℝ g₀ + 1) = 0 := by linear_combination hsq
+      rcases mul_eq_zero.mp hfac with h | h
+      · exact hg₀_ne (sub_eq_zero.mp h)
+      · linarith
+    exact ((hsub.eqOn_zero_or_eventually_ne_zero_of_preconnected isPreconnected_univ).resolve_left
+      fun h0 ↦ h2 (h0 (mem_univ 2))).mono fun s hs h1 ↦
+        hs (sub_eq_zero.mpr (congrArg (fun c : X ↦ c g₀) h1))
+  have hne2 : ∀ᶠ s : ℂ in codiscrete ℂ,
+      ideleClassNormTwist χ s ≠ ideleClassNormTwist (1 : PontryaginDual C_F) 1 := by
+    have hsub : AnalyticOnNhd ℂ (fun s : ℂ ↦
+        ideleClassNormTwist χ s g₀ - ideleClassNormTwist (1 : PontryaginDual C_F) 1 g₀) univ :=
+      heval_an.sub analyticOnNhd_const
+    have h2 : ideleClassNormTwist χ 2 g₀ - ideleClassNormTwist (1 : PontryaginDual C_F) 1 g₀ ≠ 0 := by
+      intro h0
+      have hn := congrArg norm (sub_eq_zero.mp h0)
+      rw [norm_globalTwist, norm_globalTwist, Complex.re_ofNat, Complex.one_re, Real.rpow_one] at hn
+      have hsq : (normℝ g₀) ^ 2 = normℝ g₀ := by simpa using hn
+      have hfac : normℝ g₀ * (normℝ g₀ - 1) = 0 := by linear_combination hsq
+      rcases mul_eq_zero.mp hfac with h | h
+      · linarith
+      · exact hg₀_ne (sub_eq_zero.mp h)
+    exact ((hsub.eqOn_zero_or_eventually_ne_zero_of_preconnected isPreconnected_univ).resolve_left
+      fun h0 ↦ h2 (h0 (mem_univ 2))).mono fun s hs h1 ↦
+        hs (sub_eq_zero.mpr (congrArg (fun c : X ↦ c g₀) h1))
+  have hscale : gaussianCompletedHeckeL χ =ᶠ[codiscrete ℂ]
+      (fun s ↦ finiteMassProduct⁻¹ * gaussianCompletedHeckeL_prev χ s) := by
+    have hG1 : MeromorphicNFOn (gaussianCompletedHeckeL χ) univ :=
+      globalIdelicZFunction_meromorphic (adelicStandardGaussian χ) χ
+    have hG0 : MeromorphicNFOn (gaussianCompletedHeckeL_prev χ) univ :=
+      globalIdelicZFunction_meromorphic (adelicStandardGaussian_prev χ) χ
+    change _ =ᶠ[codiscreteWithin (univ : Set ℂ)] _
+    exact meromorphic_eq_of_eq_on_right univ isPreconnected_univ (mem_univ 2)
+      hG1.meromorphicOn ((MeromorphicOn.const finiteMassProduct⁻¹).mul hG0.meromorphicOn)
+      fun z hz ↦ by
+        rw [gaussianCompletedHeckeL_eq_integral χ z hz, adelicStandardGaussian_eq_smul_prev]
+        change (∫ g : I_F, (finiteMassProduct⁻¹ *
+            adelicStandardGaussian_prev χ (Multiplicative.ofAdd g.val)) *
+            ideleClassNormTwist χ z (classOf g) ∂multiplicativeTamagawaMeasure F) = _
+        simp_rw [mul_assoc, integral_const_mul]
+        exact congrArg (finiteMassProduct⁻¹ * ·)
+          (gaussianCompletedHeckeL_eq_integral_prev χ z hz).symm
+  refine ⟨D, hDhol, fun s T ↦ ?_, ?_⟩
+  · constructor
+    · rintro rfl
+      have h0 := (huniq s (D₀ s)).mp rfl
+      refine ⟨(adelicEigendistributions _).smul_mem _ h0.1, ?_⟩
+      change finiteMassProduct * D₀ s (adelicStandardGaussian χ) = 1
+      rw [adelicStandardGaussian_eq_smul_prev, map_smul, smul_eq_mul, h0.2, mul_one,
+        mul_inv_cancel₀ hm]
+    · rintro ⟨hT, hG⟩
+      have h0 : finiteMassProduct⁻¹ • T = D₀ s := by
+        apply (huniq s _).mpr
+        refine ⟨(adelicEigendistributions _).smul_mem _ hT, ?_⟩
+        change finiteMassProduct⁻¹ * T (adelicStandardGaussian_prev χ) = 1
+        have he : T (adelicStandardGaussian χ) =
+            finiteMassProduct⁻¹ * T (adelicStandardGaussian_prev χ) := by
+          rw [adelicStandardGaussian_eq_smul_prev, map_smul, smul_eq_mul]
+        exact he.symm.trans hG
+      calc
+        T = finiteMassProduct • (finiteMassProduct⁻¹ • T) := by
+          rw [smul_smul, mul_inv_cancel₀ hm, one_smul]
+        _ = D s := by rw [h0]
+  · filter_upwards [hne1, hne2, hscale, gaussianCompletedHeckeL_eq_completedHeckeL χ]
+      with s hs1 hs2 hsc hL f
+    rw [hzeta s hs1 hs2 f, ← hL]
+    change gaussianCompletedHeckeL_prev χ s * D₀ s f =
+      gaussianCompletedHeckeL χ s * (finiteMassProduct * D₀ s f)
+    rw [hsc]
+    field_simp [hm]
+
+/-- The generator for the normalized adelic Gaussian is the product of the finite unit
+masses times the generator for the raw Gaussian used in Chapter 4. -/
+theorem adelicEigendistribution_normalized_eq_smul_prev (χ : PontryaginDual C_F) (s : ℂ) :
+    (adelicEigendistribution_normalized χ).choose s =
+      finiteMassProduct • (adelicEigendistribution_normalized_prev χ).choose s := by
+  have h := ((adelicEigendistribution_normalized_prev χ).choose_spec.2.1 s _).mp rfl
+  have hm : (finiteMassProduct : ℂ) ≠ 0 :=
+    finprod_ne_zero (fun v ↦ finiteEulerMass_ne_zero v)
+  symm
+  apply ((adelicEigendistribution_normalized χ).choose_spec.2.1 s _).mpr
+  refine ⟨(adelicEigendistributions _).smul_mem _ h.1, ?_⟩
+  simp [adelicStandardGaussian_eq_smul_prev, h.2, smul_eq_mul, hm]
+
+/-- Paper: Theorem 3.4.3.3(2), p. 134. Among all adelic tests the fixed Gaussian
+attains the least meromorphic order, the order of the completed L-function itself. -/
+theorem isLeast_globalIdelicZFunction_orders (χ : PontryaginDual C_F) (w : ℂ) :
+    IsLeast (range fun f : ℬ(𝔸[F]) ↦
+      meromorphicOrderAt (fun s ↦ globalIdelicZFunction f (ideleClassNormTwist χ s)) w)
+      (meromorphicOrderAt ((completedHeckeL_exists_continuation χ).choose) w) := by
+  let L := (completedHeckeL_exists_continuation χ).choose
+  have hLmer : MeromorphicNFOn L univ := (completedHeckeL_exists_continuation χ).choose_spec.1
+  obtain ⟨D, hDhol, _, hDcod⟩ := adelicEigendistribution_normalized χ
+  refine ⟨⟨adelicStandardGaussian χ, ?_⟩, ?_⟩
+  · exact meromorphicOrderAt_congr
+      ((gaussianCompletedHeckeL_eq_completedHeckeL χ).filter_mono (nhdsNE_le_codiscrete w))
+  · rintro _ ⟨f, rfl⟩
+    have hfeq : (fun s ↦ globalIdelicZFunction f (ideleClassNormTwist χ s)) =ᶠ[𝓝[≠] w]
+        (fun s ↦ L s * D s f) :=
+      (hDcod.mono fun s hs ↦ hs f).filter_mono (nhdsNE_le_codiscrete w)
+    have hDf : AnalyticAt ℂ (fun s ↦ D s f) w := analytic_eval_normalized hDhol f w (mem_univ w)
+    dsimp only
+    rw [meromorphicOrderAt_congr hfeq]
+    change meromorphicOrderAt L w ≤ meromorphicOrderAt (L * fun s ↦ D s f) w
+    rw [meromorphicOrderAt_mul (hLmer (mem_univ w)).meromorphicAt hDf.meromorphicAt]
+    exact le_add_of_nonneg_right hDf.meromorphicOrderAt_nonneg
+
+/-- Paper: Theorem 3.4.3.3(2), p. 133. The global eigendistributions of
 each idelic weight form a one-dimensional space. -/
 theorem adelicEigendistributions_rank (c : X) :
     Module.rank ℂ (adelicEigendistributions c) = 1 := by
@@ -7739,15 +9849,15 @@ theorem adelicEigendistributions_rank (c : X) :
     ideleClassNorm_ne_one c
   refine hx.elim fun χ hχ ↦ hχ.elim fun s hs ↦ ?_
   exact (congrArg (fun d : X ↦ Module.rank ℂ (adelicEigendistributions d)) hs.symm).trans
-    (rank_one_of_unique_normalization _ _ ((adelicEigendistribution_normalized χ).choose s)
-      ((adelicEigendistribution_normalized χ).choose_spec.2.1 s))
+    (rank_one_of_unique_normalization _ _ ((adelicEigendistribution_normalized_prev χ).choose s)
+      ((adelicEigendistribution_normalized_prev χ).choose_spec.2.1 s))
 
-local notation "DG(" χ ")" => (adelicEigendistribution_normalized (χ)).choose
+local notation "DG(" χ ")" => (adelicEigendistribution_normalized_prev (χ)).choose
 
-/-- In the half-plane of convergence the global zeta integral is the Gaussian factor times the normalized eigendistribution. -/
-theorem globalIntegral_normalized_ratio (χ : PontryaginDual C_F) {z : ℂ} (hz : 1 < z.re)
+/-- In the half-plane of convergence the global zeta integral is the raw Gaussian factor times the generator normalized on the raw adelic test. -/
+theorem globalIntegral_normalized_ratio_prev (χ : PontryaginDual C_F) {z : ℂ} (hz : 1 < z.re)
     (f : ℬ(𝔸[F])) :
-    globalIdelicZetaIntegral f (ideleClassNormTwist χ z) = gaussianCompletedHeckeL χ z * DG(χ) z f := by
+    globalIdelicZetaIntegral f (ideleClassNormTwist χ z) = gaussianCompletedHeckeL_prev χ z * DG(χ) z f := by
   have ha := ideleClassNormTwist_abscissa χ z
   let σ := quasiCharacterAbscissa (ideleClassNorm F) (isProperMap_ideleClassNorm F) (ideleClassNorm_ne_one (F := F))
   have h₀ : σ 1 = 0 := by
@@ -7758,58 +9868,64 @@ theorem globalIntegral_normalized_ratio (χ : PontryaginDual C_F) {z : ℂ} (hz 
   have hn' : ideleClassNormTwist χ z ≠ ideleClassNormTwist (1 : PontryaginDual C_F) 1 :=
     fun h ↦ hz.ne' (ha.symm.trans ((congrArg σ h).trans h₁))
   exact (globalIdelicZFunction_eq_integral f (x := ideleClassNormTwist χ z) (hz.trans_eq ha.symm)).symm.trans
-    ((adelicEigendistribution_normalized χ).choose_spec.2.2 z hn hn' f)
+    ((adelicEigendistribution_normalized_prev χ).choose_spec.2.2 z hn hn' f)
 
-private theorem normalized_tensor_on_stage (χ : PontryaginDual C_F) (s : ℂ) (S : Finset V)
-    (houtside : ∀ z : ℂ, ideleClassNormTwist χ z ∈ unramifiedOutside F S)
-    (f : ℬ(𝔸[F])) (a : (w : InfinitePlace F) → ℬ(w.Completion)) (b : (v : V) → ℬ(v.adicCompletion F))
-    (fS gS : ℬ(SAdeleRing F S)) (hF : sAdeleSchwartzToGlobal F S fS = f)
-    (hG : sAdeleSchwartzToGlobal F S gS = adelicStandardGaussian χ)
-    (hb : ∀ v ∉ S, b v = finiteStandardGaussian v (finitePlaceRestriction F v (ideleClassNormTwist χ s)))
-    (hf : ∀ x : 𝔸[F], f (Multiplicative.ofAdd x) = (∏ w, a w (Multiplicative.ofAdd (x.1 w))) *
-      ∏ᶠ v : V, b v (Multiplicative.ofAdd (x.2 v))) :
-    DG(χ) s f = (∏ w, DA(χ,w) s (a w)) * ∏ v : S, DB(χ,v.val) s (b v.val) := by
+/-- Paper: Theorem 3.4.3.3(2), p. 133. On the convergence half-plane the global zeta
+integral is the Gaussian zeta factor times the generator normalized on the standard Gaussian. -/
+theorem globalIntegral_normalized_ratio (χ : PontryaginDual C_F) {z : ℂ} (hz : 1 < z.re)
+    (f : ℬ(𝔸[F])) :
+    globalIdelicZetaIntegral f (ideleClassNormTwist χ z) =
+      gaussianCompletedHeckeL χ z * (adelicEigendistribution_normalized χ).choose z f := by
+  rw [globalIntegral_normalized_ratio_prev χ hz f, gaussianCompletedHeckeL_eq_completedHeckeL_prev χ z hz,
+    gaussianCompletedHeckeL_eq_completedHeckeL_of_one_lt χ z hz, adelicEigendistribution_normalized_eq_smul_prev]
+  change _ * _ * _ = _ * (finiteMassProduct * _)
+  rw [finiteGaussian_unitMassProduct, Nat.cast_natAbs, Int.cast_abs, Complex.ofReal_inv,
+    mul_comm _ (completedHeckeL χ _), mul_assoc]
+  rfl
+
+private theorem finprod_eq_stage_prod (S : Finset V) (k : V → ℂ)
+    (hk : ∀ v ∉ S, k v = 1) : (∏ᶠ v, k v) = ∏ v : S, k v.val :=
+  (finprod_eq_prod_of_mulSupport_subset k (mulSupport_subset_iff'.mpr hk)).trans
+    (Finset.prod_subtype S (fun _ ↦ Iff.rfl) k)
+
+private theorem exists_rawTensorStage (χ : PontryaginDual C_F) (s : ℂ)
+    (f : ℬ(𝔸[F])) (b : (v : V) → ℬ(v.adicCompletion F))
+    (htail : ∀ᶠ v in cofinite, ∀ x : v.adicCompletion F,
+      b v (Multiplicative.ofAdd x) = (v.adicCompletionIntegers F : Set _).indicator (fun _ ↦ (1 : ℂ)) x) :
+    ∃ S : Finset V, (∀ v ∉ S, unitMass(v) = 1) ∧
+      (∀ v ∉ S, b v = finiteStandardGaussian_prev v (finitePlaceRestriction F v (ideleClassNormTwist χ s))) ∧
+      (∀ v ∉ S, b₀(χ,v) (Multiplicative.ofAdd 0) = 1) ∧
+      ∃ (fS gS : ℬ(SAdeleRing F S)), sAdeleSchwartzToGlobal F S fS = f ∧
+        sAdeleSchwartzToGlobal F S gS = adelicStandardGaussian_prev χ := by
   classical
-  have h0 (v : V) (hv : v ∉ S) : b₀(χ,v) (Multiplicative.ofAdd 0) = 1 := by
-    have hU := (unramifiedAt_iff_restriction _ v).mp (houtside 0 v hv)
-    exact (ite_eq_left hU).trans (indicator_of_mem (v.adicCompletionIntegers F).zero_mem _)
-  have hsF := sAdeleSchwartz_pureTensor_of_global S fS a b (fun v hv ↦ by
-    rw [hb v hv, finiteGaussian_twist_eq χ v s]; exact h0 v hv) (fun x ↦ by rw [hF]; exact hf x)
-  have hsG := sAdeleSchwartz_pureTensor_of_global S gS (fun w ↦ a₀(χ,w)) (fun v ↦ b₀(χ,v))
-    h0 (fun x ↦ by rw [hG]; rfl)
-  let A (z : ℂ) := ∏ w, DA(χ,w) z (a w)
-  let B (z : ℂ) := ∏ v : S, DB(χ,v.val) z (b v.val)
-  have hg := analytic_eval_normalized (adelicEigendistribution_normalized χ).choose_spec.1 f
-  have hpa : AnalyticOnNhd ℂ A univ := Finset.univ.analyticOnNhd_fun_prod fun w _ ↦
-    analytic_eval_normalized (infiniteEigendistribution_normalized w χ∞(χ,w)).choose_spec.1 (a w)
-  have hpb : AnalyticOnNhd ℂ B univ := Finset.univ.analyticOnNhd_fun_prod fun v _ ↦
-    analytic_eval_normalized (finiteEigendistribution_normalized v.val χv(χ,v.val)).choose_spec.1 (b v.val)
-  have hnear : ∀ᶠ z : ℂ in 𝓝[≠] 2, 1 < z.re :=
-    (Complex.continuous_re.continuousAt.eventually (lt_mem_nhds (by norm_num : 1 < (2 : ℂ).re))).filter_mono nhdsWithin_le_nhds
-  have he : ∀ᶠ z : ℂ in 𝓝[≠] 2, DG(χ) z f = A z * B z := by
-    refine (hnear.and (all_infiniteIntegral_normalized_ratio χ)).mono fun z hh ↦ ?_
-    have hz : 1 < z.re := hh.1
-    have h := globalIntegral_tensor_ratio χ z hz S (houtside z) fS gS a b hsF hsG (fun w ↦ hh.2 w (a w))
-    let Z (k : ℬ(𝔸[F])) := globalIdelicZetaIntegral k (ideleClassNormTwist χ z)
-    have eF : Z (sAdeleSchwartzToGlobal F S fS) = gaussianCompletedHeckeL χ z * DG(χ) z f := (congrArg Z hF).trans (globalIntegral_normalized_ratio χ hz f)
-    have eG : Z (sAdeleSchwartzToGlobal F S gS) = gaussianCompletedHeckeL χ z := (congrArg Z hG).trans (gaussianCompletedHeckeL_eq_integral χ z hz).symm
-    have hne : gaussianCompletedHeckeL χ z ≠ 0 := by
-      rw [gaussianCompletedHeckeL_eq_completedHeckeL χ z hz]
-      exact mul_ne_zero (Complex.ofReal_ne_zero.mpr (inv_ne_zero (Real.sqrt_ne_zero'.mpr
-        (abs_pos.mpr (by exact_mod_cast NumberField.discr_ne_zero F))))) (mul_ne_zero
-        (heckeGammaFactor_ne_zero_of_re_pos χ (zero_lt_one.trans hz)) (finiteHeckeL_ne_zero_of_one_lt_re χ ⟨z,hz⟩))
-    exact mul_left_cancel₀ hne (eF.symm.trans (h.trans (congrArg (· * (A z * B z)) eG)))
-  exact hg.eqOn_of_preconnected_of_frequently_eq (hpa.mul hpb) isPreconnected_univ (mem_univ 2) he.frequently (mem_univ s)
+  obtain ⟨R, hR⟩ : ∃ R : Finset V, ideleClassNormTwist χ 0 ∈ unramifiedOutside F R :=
+    mem_iUnion.mp ((iUnion_unramifiedOutside F).symm ▸ mem_univ _)
+  have hm : ∀ᶠ v : V in cofinite, unitMass(v) = 1 := by
+    have hh : ∀ᶠ v : V in cofinite, finiteLocalMultiplicativeTamagawaMeasure F v integerUnits(v) = 1 :=
+      eventually_cofinite.mpr (by simpa only [finiteLocalMultiplicativeTamagawaMeasure_integerUnits]
+        using (finiteLocalTamagawaMass_finite F))
+    exact hh.mono fun v hv ↦ by rw [hv, ENNReal.toReal_one, Complex.ofReal_one]
+  have hfinite := eventually_cofinite.mp (hm.and htail)
+  let E := hfinite.toFinset
+  obtain ⟨S, hRS, fS, gS, hf, hg⟩ :=
+    exists_pair_sAdeleStage f (adelicStandardGaussian_prev χ) (R ∪ E)
+  have hgood (v : V) (hv : v ∉ S) : unitMass(v) = 1 ∧ ∀ x : v.adicCompletion F,
+      b v (Multiplicative.ofAdd x) = (v.adicCompletionIntegers F : Set _).indicator (fun _ ↦ (1 : ℂ)) x := by
+    by_contra hn
+    exact hv (hRS (Finset.mem_union_right R (hfinite.mem_toFinset.mpr hn)))
+  have hu (v : V) (hv : v ∉ S) : unramified(v, finitePlaceRestriction F v (ideleClassNormTwist χ 0)) :=
+    (unramifiedAt_iff_restriction _ v).mp (hR v fun h ↦ hv (hRS (Finset.mem_union_left E h)))
+  refine ⟨S, fun v hv ↦ (hgood v hv).1, ?_, ?_, fS, gS, hf, hg⟩
+  · intro v hv
+    rw [finiteGaussian_twist_eq χ v s]
+    exact Subtype.ext (funext fun x ↦ ((hgood v hv).2 x.toAdd).trans (ite_eq_left (hu v hv)).symm)
+  · intro v hv
+    exact (ite_eq_left (hu v hv)).trans
+      (indicator_of_mem (v.adicCompletionIntegers F).zero_mem _)
 
-private theorem finprod_eq_subtype_prod_of_tail {ι : Type*} (S : Finset ι) (f : ι → ℂ)
-    (h : ∀ i ∉ S, f i = 1) : (∏ᶠ i, f i) = ∏ i : S, f i.val :=
-  (finprod_eq_prod_of_mulSupport_subset f (mulSupport_subset_iff'.mpr h)).trans
-    (Finset.prod_subtype S (fun _ ↦ Iff.rfl) f)
-
-/-- Paper: Equation (3.4.3.14), p. 153. The normalized global eigendistribution
-evaluates on a restricted pure tensor as the product of normalized local evaluations.
-Deviation: Pointwise factorization specifies the test tensor. The product of finite-place
-evaluations has finite support because the local factors are normalized on the standard Gaussians. -/
+/-- Paper: Equation (3.4.3.14), p. 133. On a product with raw integer-ring
+indicators almost everywhere the normalized generator pairs as the product of the local
+generators, each normalized on its own Gaussian. -/
 theorem adelicEigendistribution_apply_pureTensor (χ : PontryaginDual C_F) (s : ℂ) :
     let c := ideleClassNormTwist χ s
     ∀ (T : StrongDual ℂ ℬ(𝔸[F]))
@@ -7822,44 +9938,264 @@ theorem adelicEigendistribution_apply_pureTensor (χ : PontryaginDual C_F) (s : 
         TFin v (finiteStandardGaussian v (finitePlaceRestriction F v c)) = 1) →
       ∀ (f : ℬ(𝔸[F])) (fArch : (w : InfinitePlace F) → ℬ(w.Completion))
         (fFin : (v : V) → ℬ(v.adicCompletion F)),
-        (∀ᶠ v in cofinite, fFin v = finiteStandardGaussian v (finitePlaceRestriction F v c)) →
+        (∀ᶠ v in cofinite, ∀ x : v.adicCompletion F, fFin v (Multiplicative.ofAdd x) =
+          (v.adicCompletionIntegers F : Set _).indicator (fun _ ↦ (1 : ℂ)) x) →
         (∀ x : 𝔸[F], f (Multiplicative.ofAdd x) =
           (∏ w : InfinitePlace F, fArch w (Multiplicative.ofAdd (x.1 w))) *
             ∏ᶠ v : V, fFin v (Multiplicative.ofAdd (x.2 v))) →
         T f = (∏ w : InfinitePlace F, TArch w (fArch w)) * ∏ᶠ v : V, TFin v (fFin v) := by
   classical
   intro c T TArch TFin hT hTG hA hB f a b htail hf
-  have heT : T = DG(χ) s := ((adelicEigendistribution_normalized χ).choose_spec.2.1 s T).mpr ⟨hT, hTG⟩
   have heA (w : InfinitePlace F) : TArch w = DA(χ,w) s := by
     apply ((infiniteEigendistribution_normalized w χ∞(χ,w)).choose_spec.2.1 s _).mpr
     exact ⟨(congrArg (fun d : QuasiCharacter w.Completionˣ ↦ TArch w ∈ schwartzBruhatEigendistributions d)
       (infinitePlaceRestriction_eq_twist χ w s)).mp (hA w).1, (hA w).2⟩
-  have heB (v : V) : TFin v = DB(χ,v) s := by
-    apply ((finiteEigendistribution_normalized v χv(χ,v)).choose_spec.2.1 s _).mpr
-    exact (congrArg (fun d : QuasiCharacter (v.adicCompletion F)ˣ ↦ TFin v ∈ schwartzBruhatEigendistributions d ∧
-      TFin v (finiteStandardGaussian v d) = 1) (finitePlaceRestriction_eq_twist χ v s)).mp (hB v)
-  refine (exists_normalized_stage χ s f b htail).elim fun S h ↦ ?_
-  have hS := h.1
-  have hb := h.2.1
-  refine h.2.2.elim fun fS hstage ↦ hstage.elim fun gS hh ↦ ?_
-  have hF := hh.1
-  have hG := hh.2
-  have hall := normalized_tensor_on_stage χ s S hS f a b fS gS hF hG hb hf
-  have vprod (v : V) (hv : v ∉ S) : TFin v (b v) = 1 :=
-    (congrArg (TFin v) (hb v hv)).trans (hB v).2
-  have hfin := finprod_eq_subtype_prod_of_tail S (fun v : V ↦ TFin v (b v)) vprod
-  refine (congrArg (fun M : StrongDual ℂ ℬ(𝔸[F]) ↦ M f) heT).trans (hall.trans (congrArg₂ (· * ·) ?_ ?_))
-  · exact Finset.prod_congr rfl fun w _ ↦ congrArg (fun M : StrongDual ℂ ℬ(w.Completion) ↦ M (a w)) (heA w).symm
-  · refine Eq.trans (Finset.prod_congr rfl fun v _ ↦ ?_) hfin.symm
-    exact congrArg (fun M : StrongDual ℂ ℬ(v.val.adicCompletion F) ↦ M (b v.val)) (heB v.val).symm
+  have heB (v : V) : TFin v = unitMass(v) • DB(χ,v) s := by
+    have h : TFin v = (finiteEigendistribution_normalized v χv(χ,v)).choose s := by
+      apply ((finiteEigendistribution_normalized v χv(χ,v)).choose_spec.2.1 s _).mpr
+      exact (congrArg (fun d : QuasiCharacter (v.adicCompletion F)ˣ ↦
+        TFin v ∈ schwartzBruhatEigendistributions d ∧ TFin v (finiteStandardGaussian v d) = 1)
+        (finitePlaceRestriction_eq_twist χ v s)).mp (hB v)
+    exact h.trans (finiteEigendistribution_normalized_eq_smul_prev v χv(χ,v) s)
+  obtain ⟨S, hm, hb, hzero, fS, gS, hF, hG⟩ := exists_rawTensorStage χ s f b htail
+  have hf₀ (v : V) (hv : v ∉ S) : b v (Multiplicative.ofAdd 0) = 1 := by
+    rw [hb v hv, finiteGaussian_twist_eq χ v s]
+    exact hzero v hv
+  have hsF := sAdeleSchwartz_pureTensor_of_global S fS a b hf₀ (fun x ↦ by rw [hF]; exact hf x)
+  have hsG := sAdeleSchwartz_pureTensor_of_global S gS (fun w ↦ a₀(χ,w)) (fun v ↦ b₀(χ,v))
+    hzero (fun x ↦ by rw [hG]; rfl)
+  let (i : InfinitePlace F ⊕ S) : CommGroup (stageCoordinateGroup S i) := coordCommGroup S i
+  let (i : InfinitePlace F ⊕ S) : TopologicalSpace (stageCoordinateGroup S i) := coordTopology S i
+  let q : (i : InfinitePlace F ⊕ S) → SchwartzBruhat (stageCoordinateGroup S i) := fun
+    | .inl w => a w
+    | .inr v => b v.val
+  have hstageF : stagePure S q fS := fun x ↦
+    (hsF x.toAdd).trans (Fintype.prod_sum_type (fun i ↦ q i (sAdeleToProduct S x i))).symm
+  have hstageG : stagePure S (stageGaussian χ S) gS :=
+    fun x ↦ (hsG x.toAdd).trans
+      (Fintype.prod_sum_type (fun i ↦ stageGaussian χ S i (sAdeleToProduct S x i))).symm
+  have hraw : T (adelicStandardGaussian_prev χ) = finiteMassProduct := by
+    have he : adelicStandardGaussian_prev χ = finiteMassProduct • adelicStandardGaussian χ := by
+      rw [adelicStandardGaussian_eq_smul_prev, smul_smul,
+        mul_inv_cancel₀ (finprod_ne_zero (fun v ↦ finiteEulerMass_ne_zero v)), one_smul]
+    rw [he, map_smul, hTG, smul_eq_mul, mul_one]
+  have hstage := globalEigen_on_stage χ s S T hT q fS gS hstageF hstageG
+  rw [hF, hG, hraw, Fintype.prod_sum_type] at hstage
+  have htail_eval (v : V) (hv : v ∉ S) : TFin v (b v) = 1 := by
+    have htest : b v = finiteStandardGaussian v (finitePlaceRestriction F v c) := by
+      rw [finiteStandardGaussian, hm v hv, inv_one, one_smul]
+      exact hb v hv
+    rw [htest, (hB v).2]
+  have hprod :
+      (∏ v : S, TFin v.val (b v.val)) =
+        finiteMassProduct * ∏ v : S, DB(χ,v.val) s (b v.val) := by
+    simp_rw [heB, smul_apply, smul_eq_mul]
+    rw [Finset.prod_mul_distrib, finprod_eq_stage_prod S _ hm]
+  rw [finprod_eq_stage_prod S _ htail_eval, hprod]
+  have harch : (∏ w, TArch w (a w)) = ∏ w, DA(χ,w) s (a w) :=
+    Finset.prod_congr rfl fun w _ ↦ DFunLike.congr_fun (heA w) (a w)
+  change T f = ((∏ w, DA(χ,w) s (a w)) * ∏ v : S, DB(χ,v.val) s (b v.val)) *
+    finiteMassProduct at hstage
+  rw [harch, hstage, mul_assoc, mul_comm (∏ v : S, DB(χ,v.val) s (b v.val))]
+
+/-- Extension from a finite stage restores exactly the omitted integer-ring factors. -/
+private theorem sAdeleSchwartzToGlobal_tensor_apply (S : Finset V)
+    (h : InfiniteAdeleRing F → ℂ) (b : (v : V) → ℬ(v.adicCompletion F))
+    (fS : ℬ(SAdeleRing F S))
+    (hb : ∀ v ∉ S, ∀ x : v.adicCompletion F, b v (Multiplicative.ofAdd x) =
+      (v.adicCompletionIntegers F : Set _).indicator (fun _ ↦ (1 : ℂ)) x)
+    (hf : ∀ x : SAdeleRing F S, fS (Multiplicative.ofAdd x) =
+      h x.1 * ∏ v : S, b v.val (Multiplicative.ofAdd (x.2 v)))
+    (x : 𝔸[F]) :
+    sAdeleSchwartzToGlobal F S fS (Multiplicative.ofAdd x) =
+      h x.1 * ∏ᶠ v, b v (Multiplicative.ofAdd (x.2 v)) := by
+  classical
+  rw [sAdeleSchwartzToGlobal_apply]
+  by_cases hx : ∀ v : V, v ∉ S → x.2 v ∈ v.adicCompletionIntegers F
+  · rw [ite_eq_left hx, hf]
+    have ho (v : V) (hv : v ∉ S) : b v (Multiplicative.ofAdd (x.2 v)) = 1 :=
+      (hb v hv _).trans (indicator_of_mem (hx v hv) _)
+    rw [finprod_eq_stage_prod S _ ho]
+    rfl
+  · rw [ite_eq_right hx]
+    push Not at hx
+    obtain ⟨v, hv, hx⟩ := hx
+    have hz : b v (Multiplicative.ofAdd (x.2 v)) = 0 :=
+      (hb v hv _).trans (indicator_of_notMem hx _)
+    have hs : HasFiniteMulSupport (fun v : V ↦ b v (Multiplicative.ofAdd (x.2 v))) := by
+      apply eventually_cofinite.mp
+      filter_upwards [S.eventually_cofinite_notMem, x.2.property] with w hw hxw
+      exact (hb w hw _).trans (indicator_of_mem hxw _)
+    rw [finprod_eq_zero _ v hz hs, mul_zero]
+
+open scoped TensorProduct in
+/-- Holding the finite factors fixed gives a continuous insertion of the joint test. -/
+private theorem exists_restrictedTensorInsertion (S : Finset V)
+    (b : (v : V) → ℬ(v.adicCompletion F))
+    (hb : ∀ v ∉ S, ∀ x : v.adicCompletion F, b v (Multiplicative.ofAdd x) =
+      (v.adicCompletionIntegers F : Set _).indicator (fun _ ↦ (1 : ℂ)) x) :
+    ∃ j : ℬ(InfiniteAdeleRing F) →L[ℂ] ℬ(𝔸[F]), ∀ h x, j h (Multiplicative.ofAdd x) =
+      h (Multiplicative.ofAdd x.1) * ∏ᶠ v, b v (Multiplicative.ofAdd (x.2 v)) := by
+  let A := ℬ(InfiniteAdeleRing F)
+  let Z := FinestLocallyConvex (⨂[ℂ] v : S, ℬ(v.val.adicCompletion F))
+  let : T2Space A := schwartzBruhat_t2_of_stages
+  let : T2Space Z := finestLocallyConvex_t2 _
+  let z : Z := ⨂ₜ[ℂ] v : S, b v.val
+  obtain ⟨e, he⟩ := sAdeleSchwartz_inductiveTensor_equiv F S
+  let k : A →L[ℂ] InductiveTensor A Z :=
+    ⟨(TensorProduct.mk ℂ A Z).flip z,
+      ((continuous_inductiveTensor_iff (LinearMap.id : InductiveTensor A Z →ₗ[ℂ] _)).mp continuous_id).2 z⟩
+  let extS : ℬ(SAdeleRing F S) →L[ℂ] ℬ(𝔸[F]) :=
+    ⟨sAdeleSchwartzToGlobal F S, (sAdeleSchwartzToGlobal_isEmbedding F S).continuous⟩
+  exact ⟨extS.comp (e.toContinuousLinearMap.comp k), fun h x ↦
+    sAdeleSchwartzToGlobal_tensor_apply S (fun y ↦ h (Multiplicative.ofAdd y)) b (e (k h)) hb (he h (fun v ↦ b v.val)) x⟩
+
+/-- The completed archimedean tensor gives the product dual and determines it on pure tests. -/
+private theorem archimedeanProductDual (χ : PontryaginDual C_F) (s : ℂ) :
+    (∃ A : StrongDual ℂ ℬ(InfiniteAdeleRing F),
+      ∀ (a : (w : InfinitePlace F) → ℬ(w.Completion)) (h : ℬ(InfiniteAdeleRing F)),
+        (∀ x : InfiniteAdeleRing F, h (Multiplicative.ofAdd x) =
+          ∏ w, a w (Multiplicative.ofAdd (x w))) → A h = ∏ w, DA(χ,w) s (a w)) ∧
+    (∀ U W : StrongDual ℂ ℬ(InfiniteAdeleRing F),
+      (∀ (a : (w : InfinitePlace F) → ℬ(w.Completion)) (h : ℬ(InfiniteAdeleRing F)),
+        (∀ x : InfiniteAdeleRing F, h (Multiplicative.ofAdd x) =
+          ∏ w, a w (Multiplicative.ofAdd (x w))) → U h = W h) → U = W) := by
+  let G (w : InfinitePlace F) := Multiplicative w.Completion
+  let (w : InfinitePlace F) : T2Space (G w) := (inferInstance : T2Space w.Completion)
+  let (w : InfinitePlace F) : LocallyCompactSpace (G w) := (inferInstance : LocallyCompactSpace w.Completion)
+  let (w : InfinitePlace F) : SecondCountableTopology (G w) :=
+    (InfinitePlace.Completion.isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
+  let e : Multiplicative (InfiniteAdeleRing F) ≃ₜ* ((w : InfinitePlace F) → G w) :=
+    { toFun := fun x w ↦ Multiplicative.ofAdd (x.toAdd w)
+      invFun := fun x ↦ Multiplicative.ofAdd (fun w ↦ (x w).toAdd)
+      left_inv := fun _ ↦ rfl
+      right_inv := fun _ ↦ rfl
+      map_mul' := fun _ _ ↦ rfl
+      continuous_toFun := continuous_id
+      continuous_invFun := continuous_id }
+  let : T2Space (Multiplicative (InfiniteAdeleRing F)) := e.toHomeomorph.isEmbedding.t2Space
+  let : LocallyCompactSpace (Multiplicative (InfiniteAdeleRing F)) := e.toHomeomorph.isOpenEmbedding.locallyCompactSpace
+  with_reducible refine (schwartzBruhat_congr e).elim fun k hk ↦ ?_
+  have hall := schwartzBruhat_pi_families G (fun w ↦ DA(χ,w))
+    (fun w ↦ (infiniteEigendistribution_normalized w χ∞(χ,w)).choose_spec.1)
+  constructor
+  · obtain ⟨P, _, hp⟩ := hall.1
+    refine ⟨(P s).comp k.toContinuousLinearMap, fun a h hh ↦ hp s a (k h) ?_⟩
+    exact e.surjective.forall.mpr fun x ↦ (hk h x).trans (hh x.toAdd)
+  · intro U W he
+    let U' := U.comp k.symm.toContinuousLinearMap
+    let W' := W.comp k.symm.toContinuousLinearMap
+    have hUW : U' = W' := by
+      apply hall.2
+      intro a h hh
+      apply he a (k.symm h)
+      intro x
+      exact (hk (k.symm h) (Multiplicative.ofAdd x)).symm.trans
+        ((congrArg (fun f : SchwartzBruhat ((w : InfinitePlace F) → G w) ↦
+          f (e (Multiplicative.ofAdd x))) (k.apply_symm_apply h)).trans
+          (hh (e (Multiplicative.ofAdd x))))
+    exact ContinuousLinearMap.ext fun h ↦
+      (congrArg U (k.symm_apply_apply h).symm).trans
+        ((DFunLike.congr_fun hUW (k h)).trans (congrArg W (k.symm_apply_apply h)))
+
+/-- Paper: Remark 3.4.3.4, p. 133. The archimedean product extends to a continuous
+functional on the joint Schwartz space. On an adelic tensor with an arbitrary joint
+coefficient, the global pairing is this functional times the finite local pairings. -/
+theorem adelicEigendistribution_apply_jointTensor (χ : PontryaginDual C_F) (s : ℂ) :
+    let D := (adelicEigendistribution_normalized χ).choose s
+    let DFin := fun v : V ↦ (finiteEigendistribution_normalized v χv(χ,v)).choose s
+    ∃ A : StrongDual ℂ ℬ(InfiniteAdeleRing F),
+      (∀ (a : (w : InfinitePlace F) → ℬ(w.Completion)) (h : ℬ(InfiniteAdeleRing F)),
+        (∀ x : InfiniteAdeleRing F, h (Multiplicative.ofAdd x) =
+          ∏ w, a w (Multiplicative.ofAdd (x w))) →
+        A h = ∏ w, DA(χ,w) s (a w)) ∧
+      ∀ (h : ℬ(InfiniteAdeleRing F)) (b : (v : V) → ℬ(v.adicCompletion F)) (f : ℬ(𝔸[F])),
+        (∀ᶠ v in cofinite, ∀ x : v.adicCompletion F, b v (Multiplicative.ofAdd x) =
+          (v.adicCompletionIntegers F : Set _).indicator (fun _ ↦ (1 : ℂ)) x) →
+        (∀ x : 𝔸[F], f (Multiplicative.ofAdd x) = h (Multiplicative.ofAdd x.1) *
+          ∏ᶠ v : V, b v (Multiplicative.ofAdd (x.2 v))) →
+        D f = A h * ∏ᶠ v : V, DFin v (b v) := by
+  classical
+  intro D DFin
+  obtain ⟨⟨A, hA⟩, hext⟩ := archimedeanProductDual χ s
+  refine ⟨A, hA, fun h b f hb hf ↦ ?_⟩
+  have hfinite := eventually_cofinite.mp hb
+  let S := hfinite.toFinset
+  have ho (v : V) (hv : v ∉ S) : ∀ x : v.adicCompletion F, b v (Multiplicative.ofAdd x) =
+      (v.adicCompletionIntegers F : Set _).indicator (fun _ ↦ (1 : ℂ)) x := by
+    by_contra hn
+    exact hv (hfinite.mem_toFinset.mpr hn)
+  obtain ⟨j, hj⟩ := exists_restrictedTensorInsertion S b ho
+  let t := ∏ᶠ v, DFin v (b v)
+  have hT := ((adelicEigendistribution_normalized χ).choose_spec.2.1 s D).mp rfl
+  have hArch (w : InfinitePlace F) :
+      DA(χ,w) s ∈ schwartzBruhatEigendistributions
+        (infinitePlaceRestriction F w (ideleClassNormTwist χ s)) ∧
+        DA(χ,w) s (infiniteStandardGaussian w χ∞(χ,w)) = 1 := by
+    rw [infinitePlaceRestriction_eq_twist]
+    exact ((infiniteEigendistribution_normalized w χ∞(χ,w)).choose_spec.2.1 s _).mp rfl
+  have hFin (v : V) :
+      DFin v ∈ schwartzBruhatEigendistributions (finitePlaceRestriction F v (ideleClassNormTwist χ s)) ∧
+        DFin v (finiteStandardGaussian v (finitePlaceRestriction F v (ideleClassNormTwist χ s))) = 1 := by
+    rw [finitePlaceRestriction_eq_twist]
+    exact ((finiteEigendistribution_normalized v χv(χ,v)).choose_spec.2.1 s _).mp rfl
+  have hDj : D.comp j = t • A := by
+    apply hext
+    intro a k hk
+    change D (j k) = t * A k
+    rw [hA a k hk, mul_comm t]
+    apply adelicEigendistribution_apply_pureTensor χ s D (fun w ↦ DA(χ,w) s) DFin
+      hT.1 hT.2 hArch hFin (j k) a b hb
+    intro x
+    rw [hj, hk]
+  have he : f = j h := Subtype.ext (funext fun x ↦ (hf x.toAdd).trans (hj h x.toAdd).symm)
+  rw [he]
+  have hh := DFunLike.congr_fun hDj h
+  change D (j h) = t * A h at hh
+  exact hh.trans (mul_comm _ _)
+
+/-- Paper: Remark 3.4.3.4, p. 133. The evaluations on restricted product tests
+determine a continuous functional on the full adelic test space, including every
+joint archimedean coefficient at a finite stage. -/
+theorem adelicEigendistribution_restrictedTensor_ext (T U : StrongDual ℂ ℬ(𝔸[F]))
+    (h : ∀ (f : ℬ(𝔸[F])) (a : (w : InfinitePlace F) → ℬ(w.Completion))
+      (b : (v : V) → ℬ(v.adicCompletion F)),
+      (∀ᶠ v in cofinite, ∀ x : v.adicCompletion F, b v (Multiplicative.ofAdd x) =
+        (v.adicCompletionIntegers F : Set _).indicator (fun _ ↦ (1 : ℂ)) x) →
+      (∀ x : 𝔸[F], f (Multiplicative.ofAdd x) =
+        (∏ w, a w (Multiplicative.ofAdd (x.1 w))) *
+          ∏ᶠ v : V, b v (Multiplicative.ofAdd (x.2 v))) → T f = U f) :
+    T = U := by
+  classical
+  apply ContinuousLinearMap.ext
+  intro f
+  obtain ⟨S, fS, rfl⟩ := sAdeleSchwartzToGlobal_exhaustive F f
+  let extS : ℬ(SAdeleRing F S) →L[ℂ] ℬ(𝔸[F]) :=
+    ⟨sAdeleSchwartzToGlobal F S, (sAdeleSchwartzToGlobal_isEmbedding F S).continuous⟩
+  have he : T.comp extS = U.comp extS := by
+    apply (stageProducts (1 : PontryaginDual C_F) S).2
+    intro q k hk
+    let a (w : InfinitePlace F) := q (.inl w)
+    let b (v : V) : ℬ(v.adicCompletion F) := if hv : v ∈ S then q (.inr ⟨v, hv⟩)
+      else finiteStandardGaussian_prev v 1
+    have hb (v : V) (hv : v ∉ S) (x : v.adicCompletion F) :
+        b v (Multiplicative.ofAdd x) =
+          (v.adicCompletionIntegers F : Set _).indicator (fun _ ↦ (1 : ℂ)) x := by
+      rw [show b v = finiteStandardGaussian_prev v 1 from dite_eq_right hv]
+      exact ite_eq_left (fun _ _ ↦ rfl)
+    have hk' (x : SAdeleRing F S) : k (Multiplicative.ofAdd x) =
+        (∏ w, a w (Multiplicative.ofAdd (x.1 w))) *
+          ∏ v : S, b v.val (Multiplicative.ofAdd (x.2 v)) := by
+      refine (hk (Multiplicative.ofAdd x)).trans ((Fintype.prod_sum_type _).trans ?_)
+      exact congrArg (_ * ·) (Finset.prod_congr rfl fun v _ ↦
+        (congrArg (fun g : ℬ(v.val.adicCompletion F) ↦ g (Multiplicative.ofAdd (x.2 v)))
+          (dite_eq_left v.property : b v.val = q (.inr v))).symm)
+    have hglobal := sAdeleSchwartzToGlobal_tensor_apply S
+      (fun y ↦ ∏ w, a w (Multiplicative.ofAdd (y w))) b k hb hk'
+    exact h (sAdeleSchwartzToGlobal F S k) a b (S.eventually_cofinite_notMem.mono hb) hglobal
+  exact DFunLike.congr_fun he fS
 
 end
-
-
--- Remark 3.4.3.4, p. 153. The tensor acts on the full test space by continuity.
--- The completed archimedean product uses `schwartzBruhat_kernel_equiv`; the finite
--- stages and their passage to the adeles use `sAdeleSchwartz_inductiveTensor_equiv`
--- and `sAdeleSchwartzToGlobal_finalTopology`.
 
 end Gaussians
 

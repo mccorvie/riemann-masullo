@@ -16,6 +16,7 @@ import all RiemannMasullo.AppD_SchwartzBruhat.Sec1c
 public import RiemannMasullo.AppD_SchwartzBruhat.Sec2a
 public import RiemannMasullo.AppD_SchwartzBruhat.Sec3b
 public import RiemannMasullo.ForMathlib.MeasureTheory.Group.Arithmetic
+import RiemannMasullo.ForMathlib.MeasureTheory.Measure.Haar.Units
 public import RiemannMasullo.ForMathlib.NumberTheory.NumberField.Completion.FinitePlace
 public import Mathlib.Analysis.Meromorphic.Divisor
 public import Mathlib.NumberTheory.Harmonic.EulerMascheroni
@@ -27,12 +28,13 @@ import Mathlib.Analysis.SpecialFunctions.FrullaniIntegral
 import Mathlib.Topology.Algebra.IsOpenUnits
 import all RiemannMasullo.AppD_SchwartzBruhat.Sec3a
 import RiemannMasullo.External.Grh.Props.HeckeContourReflection
+import RiemannMasullo.External.HardyCriticalLine.DigammaFormula
 import Mathlib.Algebra.Order.Chebyshev
 
 /-!
 # Explicit formulas for Hecke L-functions
 
-Masullo, §§B.4.2–B.4.4, pp. 614–626. The Schwartz test on the positive
+Masullo, §§B.4.2–B.4.4, pp. 752–771. The Schwartz test on the positive
 real line is written in its logarithmic coordinate.
 -/
 
@@ -58,197 +60,18 @@ local notation "twoPiI" => (2 * (Real.pi : ℂ) * Complex.I)
 
 section MellinExplicitFormula
 
--- TODO(paper-gap): The unnumbered residue identity on p. 614 reverses the
--- signs in (B.4.2.2). Poles are present only for norm characters and may be shifted.
-
-/-- Helper for `hasSlowGrowthNearPoles_completedHeckeL_logDeriv`: a function analytic at
-every point of a closed horizontal segment is differentiable on a thin open strip around it. -/
-private theorem hasSlowGrowthNearPoles_completedHeckeL_logDeriv_tube {f : ℂ → ℂ} {a b t : ℝ}
-    (h : ∀ σ ∈ Icc a b, AnalyticAt ℂ f ((σ : ℂ) + (t : ℂ) * Complex.I)) :
-    ∃ δ > (0 : ℝ), DifferentiableOn ℂ f
-      (Complex.re ⁻¹' Ioo a b ∩ Complex.im ⁻¹' Ioo (t - δ) (t + δ)) := by
-  let K : Set ℂ := (fun σ : ℝ ↦ (σ : ℂ) + (t : ℂ) * Complex.I) '' Icc a b
-  have hK : IsCompact K := isCompact_Icc.image (by fun_prop)
-  have hKt : K ⊆ {z | AnalyticAt ℂ f z} := by
-    rintro _ ⟨σ, hσ, rfl⟩
-    exact h σ hσ
-  obtain ⟨δ, hδ, hsub⟩ := hK.exists_thickening_subset_open (isOpen_analyticAt ℂ f) hKt
-  refine ⟨δ, hδ, fun z hz ↦ ?_⟩
-  have hmem : z ∈ Metric.thickening δ K := by
-    rw [Metric.mem_thickening_iff]
-    refine ⟨(z.re : ℂ) + (t : ℂ) * Complex.I, ⟨z.re, Ioo_subset_Icc_self hz.1, rfl⟩, ?_⟩
-    rw [Complex.dist_eq]
-    have he : z - ((z.re : ℂ) + (t : ℂ) * Complex.I) = (((z.im - t : ℝ)) : ℂ) * Complex.I := by
-      apply Complex.ext <;> simp
-    rw [he, norm_mul, Complex.norm_I, mul_one, Complex.norm_real, Real.norm_eq_abs, abs_lt]
-    have := hz.2
-    simp only [mem_preimage, mem_Ioo] at this
-    constructor <;> linarith
-  exact (hsub hmem : AnalyticAt ℂ f z).differentiableAt.differentiableWithinAt
-
-/-- Helper for `hasSlowGrowthNearPoles_completedHeckeL_logDeriv`: good heights near the
-integers on both tails, together with the vertical-line clause, give a witness.
-The finitely many indices near zero are sent to good heights by a monotone clamp. -/
-private theorem hasSlowGrowthNearPoles_completedHeckeL_logDeriv_assemble {f : ℂ → ℂ} {a b : ℝ}
-    (hab : a < b) (hf : MeromorphicOn f (Complex.re ⁻¹' Ioo a b)) (T : ℤ → ℝ)
-    (hT : Monotone T) (A β : ℝ) (hA : 0 < A) (hβ : 0 < β)
-    (hgood : ∀ᶠ k : ℤ in comap abs atTop, |T k - k| ≤ 1 ∧
-      ∀ σ ∈ Icc a b, AnalyticAt ℂ f ((σ : ℂ) + (T k : ℂ) * Complex.I) ∧
-        ‖f ((σ : ℂ) + (T k : ℂ) * Complex.I)‖ ≤ A * |T k| ^ β)
-    (hvert : ∃ ε₁ ε₂ : ℝ, 0 < ε₁ ∧ ε₁ < ε₂ ∧ ε₂ < (b - a) / 2 ∧
-      ∀ σ ∈ ({a + ε₁, b - ε₂} : Set ℝ),
-        Continuous (fun y : ℝ ↦ f ((σ : ℂ) + (y : ℂ) * Complex.I)) ∧
-          ∃ γ > (0 : ℝ), (fun y : ℝ ↦ f ((σ : ℂ) + (y : ℂ) * Complex.I)) =O[comap abs atTop]
-            (fun y : ℝ ↦ |y| ^ γ)) :
-    HasSlowGrowthNearPoles f a b := by
-  obtain ⟨N₀, hN₀⟩ := (atTop_basis.comap (abs : ℤ → ℤ)).eventually_iff.mp hgood
-  simp only [mem_preimage, mem_Ici, true_and] at hN₀
-  set N : ℤ := max N₀ 1 with hNdef
-  have hN1 : 1 ≤ N := le_max_right _ _
-  have hP : ∀ k : ℤ, N ≤ |k| → _ := fun k hk ↦ hN₀ (le_trans (le_max_left _ _) hk)
-  let c : ℤ → ℤ := fun k ↦ if 0 ≤ k then max k N else min k (-(N + 2))
-  have hc_abs : ∀ k, N ≤ |c k| := by
-    intro k
-    simp only [c]
-    split_ifs with h
-    · rw [abs_of_nonneg (show 0 ≤ max k N by omega)]; omega
-    · rw [abs_of_neg (show min k (-(N + 2)) < 0 by omega)]; omega
-  have hc_ge : ∀ k, |k| ≤ |c k| := by
-    intro k
-    simp only [c]
-    split_ifs with h
-    · rw [abs_of_nonneg h, abs_of_nonneg (show 0 ≤ max k N by omega)]; omega
-    · rw [abs_of_neg (show k < 0 by omega),
-        abs_of_neg (show min k (-(N + 2)) < 0 by omega)]; omega
-  have hc_le : ∀ k, |c k| ≤ max |k| (N + 2) := by
-    intro k
-    simp only [c]
-    split_ifs with h
-    · rw [abs_of_nonneg h, abs_of_nonneg (show 0 ≤ max k N by omega)]; omega
-    · rw [abs_of_neg (show k < 0 by omega),
-        abs_of_neg (show min k (-(N + 2)) < 0 by omega)]; omega
-  have hc_mono : Monotone c := by
-    intro i j hij
-    simp only [c]
-    split_ifs <;> omega
-  have hc_eq : ∀ k, N + 2 ≤ |k| → c k = k := by
-    intro k hk
-    simp only [c]
-    split_ifs with h
-    · rw [abs_of_nonneg h] at hk; omega
-    · rw [abs_of_neg (by omega)] at hk; omega
-  set T' : ℤ → ℝ := fun k ↦ T (c k) with hT'
-  have hnear : ∀ k, |T' k - c k| ≤ 1 := fun k ↦ (hP (c k) (hc_abs k)).1
-  have hnear' : ∀ k, (c k : ℝ) - 1 ≤ T' k ∧ T' k ≤ c k + 1 := fun k ↦ by
-    have := abs_le.mp (hnear k); constructor <;> linarith [this.1, this.2]
-  have hT'mono : Monotone T' := hT.comp hc_mono
-  have hpos : ∀ n : ℕ, 0 ≤ T' n := by
-    intro n
-    have h1 : c n = max (n : ℤ) N := by simp [c]
-    have h2 : (N : ℝ) ≤ c n := by rw [h1]; exact_mod_cast le_max_right _ _
-    have h3 : (1 : ℝ) ≤ N := by exact_mod_cast hN1
-    linarith [(hnear' n).1]
-  have hneg : ∀ n : ℕ, 1 ≤ n → T' (-(n : ℤ)) ≤ -(N + 1) := by
-    intro n hn
-    have h1 : c (-(n : ℤ)) = min (-(n : ℤ)) (-(N + 2)) := by
-      simp only [c]; rw [ite_eq_right_iff.mpr (by omega)]
-    have h2 : (c (-(n : ℤ)) : ℝ) ≤ -(N + 2) := by
-      rw [h1]; exact_mod_cast min_le_right _ _
-    linarith [(hnear' (-(n : ℤ))).2]
-  refine ⟨T', hab, hf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hvert⟩
-  · -- positive tail
-    intro m n hmn
-    simp only
-    rw [abs_of_nonneg (hpos m), abs_of_nonneg (hpos n)]
-    exact hT'mono (by exact_mod_cast hmn)
-  · -- negative tail
-    intro m n hmn
-    simp only
-    rcases Nat.eq_zero_or_pos m with rfl | hm
-    · rcases Nat.eq_zero_or_pos n with rfl | hn
-      · exact le_rfl
-      · have h0 : T' (-((0 : ℕ) : ℤ)) ≤ N + 1 := by
-          have h1 : c (-((0 : ℕ) : ℤ)) = N := by simp [c]; omega
-          have := (hnear' (-((0 : ℕ) : ℤ))).2
-          rw [h1] at this; exact this
-        have h0' : 0 ≤ T' (-((0 : ℕ) : ℤ)) := by simpa using hpos 0
-        have hNr : (1 : ℝ) ≤ N := by exact_mod_cast hN1
-        rw [abs_of_nonneg h0', abs_of_neg (show T' (-(n : ℤ)) < 0 by linarith [hneg n hn])]
-        linarith [hneg n hn]
-    · have hn : 1 ≤ n := le_trans hm hmn
-      have hNr : (1 : ℝ) ≤ N := by exact_mod_cast hN1
-      rw [abs_of_neg (show T' (-(m : ℤ)) < 0 by linarith [hneg m hm]),
-        abs_of_neg (show T' (-(n : ℤ)) < 0 by linarith [hneg n hn])]
-      have : T' (-(n : ℤ)) ≤ T' (-(m : ℤ)) := hT'mono (by omega)
-      linarith
-  · -- divergence
-    have hlow : ∀ k : ℤ, |(k : ℝ)| - 1 ≤ |T' k| := fun k ↦ by
-      have h1 : |(k : ℝ)| ≤ |(c k : ℝ)| := by
-        rw [← Int.cast_abs, ← Int.cast_abs]; exact_mod_cast hc_ge k
-      have h3 := abs_sub_abs_le_abs_sub (c k : ℝ) (T' k)
-      rw [abs_sub_comm] at h3
-      linarith [hnear k]
-    have h1 : Tendsto (fun k : ℤ ↦ |(k : ℝ)| - 1) (comap abs atTop) atTop := by
-      have h0 := (tendsto_intCast_atTop_atTop (R := ℝ)).comp
-        (Filter.tendsto_comap (f := (abs : ℤ → ℤ)) (x := atTop))
-      have h2 : Tendsto (fun k : ℤ ↦ |(k : ℝ)|) (comap abs atTop) atTop :=
-        h0.congr fun k ↦ by simp
-      simpa [sub_eq_add_neg] using tendsto_atTop_add_const_right _ (-1 : ℝ) h2
-    exact tendsto_atTop_mono hlow h1
-  · refine ⟨1, one_pos, Asymptotics.IsBigO.of_bound 2 ?_⟩
-    filter_upwards [(atTop_basis.comap (abs : ℤ → ℤ)).eventually_iff.mpr
-      ⟨N + 2, trivial, fun k hk ↦ hk⟩] with k hk
-    simp only [mem_preimage, mem_Ici] at hk
-    rw [Real.rpow_one, Real.norm_eq_abs, Real.norm_eq_abs, abs_abs]
-    have hck := hc_eq k hk
-    have h := hnear k
-    rw [hck] at h
-    have hk1 : (1 : ℝ) ≤ |(k : ℝ)| := by
-      rw [← Int.cast_abs]; exact_mod_cast (by omega : (1 : ℤ) ≤ |k|)
-    have h3 := abs_sub_abs_le_abs_sub (T' k) (k : ℝ)
-    linarith
-  · refine ⟨1 / 2, 1, by norm_num, one_pos, ?_⟩
-    filter_upwards [(atTop_basis.comap (abs : ℤ → ℤ)).eventually_iff.mpr
-      ⟨N + 2, trivial, fun k hk ↦ hk⟩] with k hk
-    simp only [mem_preimage, mem_Ici] at hk
-    rw [Real.rpow_one]
-    have h := hnear k
-    rw [hc_eq k hk] at h
-    have hk1 : (2 : ℝ) ≤ |(k : ℝ)| := by
-      rw [← Int.cast_abs]; exact_mod_cast (by omega : (2 : ℤ) ≤ |k|)
-    have h3 := abs_sub_abs_le_abs_sub (k : ℝ) (T' k)
-    rw [abs_sub_comm] at h3
-    linarith
-  · intro k
-    exact hasSlowGrowthNearPoles_completedHeckeL_logDeriv_tube
-      (fun σ hσ ↦ ((hP (c k) (hc_abs k)).2 σ hσ).1)
-  · refine ⟨β, A * ((N : ℝ) + 3) ^ β, hβ, by positivity, fun k hk σ hσ ↦ ?_⟩
-    have h := ((hP (c k) (hc_abs k)).2 σ (Ioo_subset_Icc_self hσ)).2
-    refine h.trans ?_
-    have hk1 : (1 : ℝ) ≤ |(k : ℝ)| := by
-      rw [← Int.cast_abs]; exact_mod_cast Int.one_le_abs hk
-    have hcl : |(c k : ℝ)| ≤ max |(k : ℝ)| ((N : ℝ) + 2) := by
-      rw [← Int.cast_abs, ← Int.cast_abs]; exact_mod_cast hc_le k
-    have h3 := abs_sub_abs_le_abs_sub (T' k) (c k : ℝ)
-    have hT1 : |T' k| ≤ ((N : ℝ) + 3) * |(k : ℝ)| := by
-      have hN : (0 : ℝ) ≤ N := by exact_mod_cast (by omega : (0 : ℤ) ≤ N)
-      have : max |(k : ℝ)| ((N : ℝ) + 2) ≤ ((N : ℝ) + 2) * |(k : ℝ)| := by
-        apply max_le <;> nlinarith
-      nlinarith [hnear k]
-    rw [mul_assoc, ← Real.mul_rpow (by positivity) (abs_nonneg _)]
-    gcongr
-
 section HorizontalHeights
 
 open Metric
 
-/-- A unit interval contains a point separated from the imaginary parts of a finite set. -/
-private theorem completedHeckeL_height_avoid (S : Finset ℂ) (k W : ℝ)
+/-- An interval of radius `r` contains a point separated from the imaginary parts of a finite set. -/
+private theorem completedHeckeL_height_avoid_radius (S : Finset ℂ) (k W r : ℝ)
+    (hr : 0 < r)
     (hW : (S.card : ℝ) ≤ W) :
-    ∃ t ∈ Icc (k - 1 / 2) (k + 1 / 2), ∀ ρ ∈ S, 1 / (4 * (W + 1)) ≤ |t - ρ.im| := by
-  let δ := 1 / (4 * (W + 1))
+    ∃ t ∈ Icc (k - r) (k + r), ∀ ρ ∈ S, r / (2 * (W + 1)) ≤ |t - ρ.im| := by
+  let δ := r / (2 * (W + 1))
   let J (ρ : ℂ) := Ioo (ρ.im - δ) (ρ.im + δ)
-  let K := Icc (k - 1 / 2) (k + 1 / 2)
+  let K := Icc (k - r) (k + r)
   have hW₀ : 0 ≤ W := (Nat.cast_nonneg _).trans hW
   have hδ : 0 < δ := by positivity
   by_contra! h
@@ -265,36 +88,43 @@ private theorem completedHeckeL_height_avoid (S : Finset ℂ) (k W : ℝ)
     congr 1
     ring
   have h₁ := (measure_mono (μ := volume) hK).trans (measure_biUnion_finset_le S J)
-  have hKvol : volume K = ENNReal.ofReal 1 := by
-    change volume (Icc (k - 1 / 2) (k + 1 / 2)) = _
+  have hKvol : volume K = ENNReal.ofReal (2 * r) := by
+    change volume (Icc (k - r) (k + r)) = _
     rw [Real.volume_Icc]
     congr 1
     ring
   rw [hKvol, Finset.sum_congr rfl (fun ρ _ ↦ hvol ρ), Finset.sum_const,
     ← ENNReal.ofReal_nsmul, nsmul_eq_mul] at h₁
-  have h₂ : 1 ≤ (S.card : ℝ) * (2 * δ) :=
+  have h₂ : 2 * r ≤ (S.card : ℝ) * (2 * δ) :=
     (ENNReal.ofReal_le_ofReal_iff (by positivity)).mp h₁
   have h₃ := h₂.trans (mul_le_mul_of_nonneg_right hW (by positivity : 0 ≤ 2 * δ))
   dsimp [δ] at h₃
-  have h₄ : W * (2 * (1 / (4 * (W + 1)))) = W / (2 * (W + 1)) := by
+  have h₄ : W * (2 * (r / (2 * (W + 1)))) = W * r / (W + 1) := by
     have hp : W + 1 ≠ 0 := by positivity
     field_simp
-    ring
   rw [h₄, le_div_iff₀ (by positivity)] at h₃
-  linarith
+  nlinarith [mul_nonneg hW₀ hr.le]
+
+/-- A unit interval contains a point separated from the imaginary parts of a finite set. -/
+private theorem completedHeckeL_height_avoid (S : Finset ℂ) (k W : ℝ)
+    (hW : (S.card : ℝ) ≤ W) :
+    ∃ t ∈ Icc (k - 1 / 2) (k + 1 / 2), ∀ ρ ∈ S, 1 / (4 * (W + 1)) ≤ |t - ρ.im| := by
+  simpa only [show (1 / 2 : ℝ) / (2 * (W + 1)) = 1 / (4 * (W + 1)) by rw [div_div]; congr 1; ring]
+    using completedHeckeL_height_avoid_radius S k W (1 / 2) (by norm_num) hW
 
 /-- At the nearby heights, polynomial control of the normalized logarithmic maximum
 on discs gives a uniform bound across the closed strip. -/
-private theorem completedHeckeL_height_local {f : ℂ → ℂ} (k B : ℝ)
+private theorem completedHeckeL_height_local_radius {f : ℂ → ℂ} (k B r : ℝ)
+    (hr : 0 < r) (hrMax : r ≤ 1 / 2)
     (hB : 1 < B)
     (hf : AnalyticOnNhd ℂ f (closedBall ⟨2, k⟩ 6)) (hc : f ⟨2, k⟩ ≠ 0)
     (hbound : ∀ u ∈ closedBall ⟨2, k⟩ 6, ‖f u / f ⟨2, k⟩‖ ≤ B) :
-    ∃ t ∈ Icc (k - 1 / 2) (k + 1 / 2),
-      ∀ σ ∈ Icc (-1 : ℝ) 2,
+    ∃ t ∈ Icc (k - r) (k + r),
+      ∀ σ ∈ Icc (-5 / 4 : ℝ) (9 / 4),
         AnalyticAt ℂ (logDeriv f) ⟨σ, t⟩ ∧
           ‖logDeriv f ⟨σ, t⟩‖ ≤
             landauConstant 4 5 (11 / 2) 6 * Real.log B +
-              4 * (Real.log B / Real.log (6 / 5)) * (Real.log B / Real.log (6 / 5) + 1) := by
+              (2 / r) * (Real.log B / Real.log (6 / 5)) * (Real.log B / Real.log (6 / 5) + 1) := by
   classical
   let c : ℂ := ⟨2, k⟩
   have hf' : AnalyticOnNhd ℂ f (closedBall c 5) :=
@@ -336,8 +166,8 @@ private theorem completedHeckeL_height_local {f : ℂ → ℂ} (k B : ℝ)
     calc
       (S.card : ℝ) = ∑ _ρ ∈ S, (1 : ℝ) := by simp
       _ ≤ _ := Finset.sum_le_sum (fun ρ hρ ↦ by exact_mod_cast hpositive ρ hρ)
-  obtain ⟨t, ht, havoid⟩ := completedHeckeL_height_avoid S k W hcard
-  let δ := 1 / (4 * (W + 1))
+  obtain ⟨t, ht, havoid⟩ := completedHeckeL_height_avoid_radius S k W r hr hcard
+  let δ := r / (2 * (W + 1))
   have hW₀ : 0 ≤ W := (Nat.cast_nonneg _).trans hcard
   have hδ : 0 < δ := by positivity
   refine ⟨t, ht, fun σ hσ ↦ ?_⟩
@@ -350,9 +180,9 @@ private theorem completedHeckeL_height_local {f : ℂ → ℂ} (k B : ℝ)
     refine norm_add_le _ _ |>.trans ?_
     rw [norm_mul, Complex.norm_I, mul_one, Complex.norm_real, Complex.norm_real,
       Real.norm_eq_abs, Real.norm_eq_abs]
-    rw [abs_of_nonpos (sub_nonpos.mpr hσ.2)]
-    have ht' : |t - k| ≤ 1 / 2 := abs_le.mpr ⟨by linarith [ht.1], by linarith [ht.2]⟩
-    linarith [hσ.1]
+    have hσ' : |σ - 2| ≤ 13 / 4 := abs_le.mpr ⟨by linarith [hσ.1], by linarith [hσ.2]⟩
+    have ht' : |t - k| ≤ r := abs_le.mpr ⟨by linarith [ht.1], by linarith [ht.2]⟩
+    linarith
   have hz' : z ∈ closedBall c 5 := closedBall_subset_closedBall (by norm_num) hz
   have hsep (ρ : ℂ) (hρ : ρ ∈ S) : δ ≤ ‖z - ρ‖ :=
     (havoid ρ hρ).trans (by simpa [z] using Complex.abs_im_le_norm (z - ρ))
@@ -367,7 +197,7 @@ private theorem completedHeckeL_height_local {f : ℂ → ℂ} (k B : ℝ)
   let P (ρ : ℂ) := (analyticOrderNatAt f ρ : ℂ) / (z - ρ)
   rw [show (∑ᶠ ρ ∈ closedBall c 5, ((analyticOrderNatAt f ρ : ℂ) / (z - ρ))) =
       ∑ ρ ∈ S, P ρ from hsum P (fun ρ hρ ↦ by simp [P, hρ])] at hld
-  have hP : ‖∑ ρ ∈ S, P ρ‖ ≤ 4 * W * (W + 1) := by
+  have hP : ‖∑ ρ ∈ S, P ρ‖ ≤ (2 / r) * W * (W + 1) := by
     refine (norm_sum_le _ _).trans ?_
     calc
       _ ≤ ∑ ρ ∈ S, (analyticOrderNatAt f ρ : ℝ) / δ := by
@@ -377,10 +207,82 @@ private theorem completedHeckeL_height_local {f : ℂ → ℂ} (k B : ℝ)
         exact div_le_div_of_nonneg_left (Nat.cast_nonneg _) hδ (hsep ρ hρ)
       _ = (∑ ρ ∈ S, (analyticOrderNatAt f ρ : ℝ)) / δ := (Finset.sum_div _ _ _).symm
       _ ≤ W / δ := div_le_div_of_nonneg_right hW hδ.le
-      _ = _ := by rw [show δ = (4 * (W + 1))⁻¹ by simp [δ], div_inv_eq_mul]; ring
+      _ = _ := by dsimp only [δ]; field_simp
   have h := norm_add_le (logDeriv f z - ∑ ρ ∈ S, P ρ) (∑ ρ ∈ S, P ρ)
   rw [sub_add_cancel] at h
   exact h.trans (add_le_add hld hP)
+
+/-- At the nearby heights, polynomial control of the normalized logarithmic maximum
+on discs gives a uniform bound across the closed strip. -/
+private theorem completedHeckeL_height_local {f : ℂ → ℂ} (k B : ℝ)
+    (hB : 1 < B)
+    (hf : AnalyticOnNhd ℂ f (closedBall ⟨2, k⟩ 6)) (hc : f ⟨2, k⟩ ≠ 0)
+    (hbound : ∀ u ∈ closedBall ⟨2, k⟩ 6, ‖f u / f ⟨2, k⟩‖ ≤ B) :
+    ∃ t ∈ Icc (k - 1 / 2) (k + 1 / 2),
+      ∀ σ ∈ Icc (-1 : ℝ) 2,
+        AnalyticAt ℂ (logDeriv f) ⟨σ, t⟩ ∧
+          ‖logDeriv f ⟨σ, t⟩‖ ≤
+            landauConstant 4 5 (11 / 2) 6 * Real.log B +
+              4 * (Real.log B / Real.log (6 / 5)) * (Real.log B / Real.log (6 / 5) + 1) := by
+  obtain ⟨t, ht, h⟩ := completedHeckeL_height_local_radius k B (1 / 2) (by norm_num)
+    le_rfl hB hf hc hbound
+  exact ⟨t, ht, fun σ hσ ↦ by
+    simpa only [show (2 : ℝ) / (1 / 2) = 4 by norm_num] using
+      h σ ⟨by linarith [hσ.1], by linarith [hσ.2]⟩⟩
+
+/-- Choose large heights in the interior of the prescribed unit intervals. -/
+private theorem completedHeckeL_heights_of_discs_in_unit_intervals {f : ℂ → ℂ}
+    (C : ℝ) (hC : 0 < C)
+    (h : ∀ᶠ k : ℝ in comap abs atTop,
+      AnalyticOnNhd ℂ f (closedBall ⟨2, k⟩ 6) ∧ f ⟨2, k⟩ ≠ 0 ∧
+        ∀ u ∈ closedBall (⟨2, k⟩ : ℂ) 6, ‖f u / f ⟨2, k⟩‖ ≤ Real.exp (C * (1 + |k|))) :
+    ∃ N A : ℝ, 0 < A ∧ ∀ j : ℤ, N ≤ |(j : ℝ) + 1 / 2| →
+      ∃ t ∈ Ioo (j : ℝ) (j + 1), ∀ σ ∈ Icc (-5 / 4 : ℝ) (9 / 4),
+        AnalyticAt ℂ (logDeriv f) ((σ : ℂ) + (t : ℂ) * Complex.I) ∧
+          ‖logDeriv f ((σ : ℂ) + (t : ℂ) * Complex.I)‖ ≤ A * (1 + |t|) ^ (2 : ℕ) := by
+  obtain ⟨N, hN⟩ := (atTop_basis.comap (abs : ℝ → ℝ)).eventually_iff.mp h
+  simp only [true_and, mem_preimage, mem_Ici] at hN
+  let D := landauConstant 4 5 (11 / 2) 6
+  let d := Real.log (6 / 5)
+  have hD : 0 < D := landauConstant_pos (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+  have hd : 0 < d := Real.log_pos (by norm_num)
+  let Q := 2 * C / d
+  have hQ : 0 < Q := by positivity
+  refine ⟨N, D * (2 * C) + 8 * Q * (Q + 1), by positivity, fun j hj ↦ ?_⟩
+  let k : ℝ := (j : ℝ) + 1 / 2
+  let B := Real.exp (C * (1 + |k|))
+  have hB : 1 < B := Real.one_lt_exp_iff.mpr (by positivity)
+  obtain ⟨ha, hne, hb⟩ := hN hj
+  obtain ⟨t, ht, hlocal⟩ := completedHeckeL_height_local_radius k B (1 / 4)
+    (by norm_num) (by norm_num) hB ha hne hb
+  have hnear : |k - t| ≤ 1 / 4 := abs_le.mpr ⟨by linarith [ht.2], by linarith [ht.1]⟩
+  have hheight := (abs_sub_abs_le_abs_sub k t).trans hnear
+  have hlog : Real.log B ≤ (2 * C) * (1 + |t|) := by
+    rw [show Real.log B = C * (1 + |k|) by exact Real.log_exp _]
+    nlinarith [mul_nonneg hC.le (abs_nonneg t), mul_le_mul_of_nonneg_left hheight hC.le]
+  have hdiv : Real.log B / d ≤ Q * (1 + |t|) := by
+    exact (div_le_div_of_nonneg_right hlog hd.le).trans_eq (by dsimp [Q]; ring)
+  have hdiv₁ : Real.log B / d + 1 ≤ (Q + 1) * (1 + |t|) := by linarith [abs_nonneg t]
+  have ht' : t ∈ Ioo (j : ℝ) (j + 1) := by
+    dsimp only [k] at ht
+    exact ⟨by linarith [ht.1], by linarith [ht.2]⟩
+  refine ⟨t, ht', fun σ hσ ↦ ?_⟩
+  have he : (σ : ℂ) + (t : ℂ) * Complex.I = ⟨σ, t⟩ := by
+    apply Complex.ext <;> simp
+  rw [he]
+  refine ⟨(hlocal σ hσ).1, (hlocal σ hσ).2.trans ?_⟩
+  change D * Real.log B + (2 / (1 / 4)) * (Real.log B / d) * (Real.log B / d + 1) ≤ _
+  norm_num
+  calc
+    _ ≤ D * ((2 * C) * (1 + |t|)) + 8 * (Q * (1 + |t|)) * ((Q + 1) * (1 + |t|)) :=
+      add_le_add (mul_le_mul_of_nonneg_left hlog hD.le)
+        (mul_le_mul (mul_le_mul_of_nonneg_left hdiv (by norm_num)) hdiv₁
+          (by positivity [Real.log_nonneg hB.le]) (by positivity))
+    _ ≤ _ := by
+      have ht₁ : (1 : ℝ) ≤ 1 + |t| := le_add_of_nonneg_right (abs_nonneg t)
+      have hmul := mul_le_mul_of_nonneg_left ht₁
+        (show 0 ≤ D * (2 * C) * (1 + |t|) by positivity)
+      nlinarith
 
 /-- A normalized disc bound at large heights gives polynomial estimates at a
 monotone sequence within half a unit of each integer. -/
@@ -490,12 +392,10 @@ private theorem completedHeckeL_height_analytic (χ : U[F]) (L : ℂ → ℂ)
   · have h := completedHeckeL_continuation_entire χ L hL hAgree hχ
     exact Eventually.of_forall fun _ u _ ↦ h.differentiableOn.analyticOnNhd isOpen_univ u (mem_univ u)
 
-/-- Paper: §B.4.2.1, p. 614 (citing Lang, Ch. XVII, Prop. 2.3, Cor. 2.5, Prop. 2.7).
+/-- Paper: Equation (B.4.2.1), p. 752.
 The logarithmic derivative of the completed function is polynomially bounded on
 horizontal segments of the strip at a monotone sequence of heights, one within distance
-one of each large integer, and is analytic along those segments.
-Deviation: The heights are the horizontal part of Definition B.3.1.1, stated on both tails
-at once; the segments are closed and run from `1 - a` to `a`. -/
+one of each large integer, and is analytic along those segments. -/
 private theorem hasSlowGrowthNearPoles_completedHeckeL_logDeriv_heights (χ : U[F]) (L : ℂ → ℂ)
     (hL : MeromorphicNFOn L univ) (hAgree : ∀ s : halfPlane, L s = completedHeckeL χ s)
     (a : ℝ) (ha : 1 < a) (haMax : a ≤ 2) :
@@ -666,14 +566,89 @@ private theorem completedHeckeL_logDeriv_GammaR_regular (b s : ℂ) (h : 0 < (s 
   exact ⟨hn, (show DifferentiableAt ℂ Complex.Gammaℝ (s + b) from
     by simpa only [inv_inv] using hI).comp s (differentiableAt_id.add_const b)⟩
 
-private theorem completedHeckeL_logDeriv_GammaR_bound (σ : ℝ) (b : ℂ) (h : 0 < σ + b.re) :
+/-- Binet's formula bounds the digamma function by a logarithm on each right vertical line. -/
+private theorem completedHeckeL_logDeriv_digamma_log_bound (u : ℝ) (hu : 0 < u) :
+    ∃ C ≥ (0 : ℝ), ∀ v : ℝ,
+      ‖Complex.digamma ((u : ℂ) + (v : ℂ) * Complex.I)‖ ≤ C * Real.log (2 + |v|) := by
+  let D := Real.log (1 + u) + |Real.log u| + Real.pi + 1 / u
+  have hD : 0 ≤ D := by
+    have := Real.log_nonneg (show 1 ≤ 1 + u by linarith)
+    unfold D
+    positivity
+  have h2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  refine ⟨1 + D / Real.log 2, by positivity, fun v ↦ ?_⟩
+  let z : ℂ := (u : ℂ) + (v : ℂ) * Complex.I
+  have hre : z.re = u := by simp [z]
+  have hz : 0 < z.re := hre.symm ▸ hu
+  have hlow : u ≤ ‖z‖ := by
+    simpa only [hre, abs_of_pos hu] using Complex.abs_re_le_norm z
+  have hhigh : ‖z‖ ≤ (1 + u) * (2 + |v|) := by
+    refine (norm_add_le _ _).trans ?_
+    rw [norm_mul, Complex.norm_I, mul_one, Complex.norm_real, Complex.norm_real,
+      Real.norm_eq_abs, Real.norm_eq_abs, abs_of_pos hu]
+    nlinarith [mul_nonneg hu.le (abs_nonneg v)]
+  have hlog : |Real.log ‖z‖| ≤ Real.log (2 + |v|) + Real.log (1 + u) + |Real.log u| := by
+    have hu' := Real.log_le_log hu hlow
+    have hv := Real.log_le_log (hu.trans_le hlow) hhigh
+    rw [Real.log_mul (by positivity) (by positivity), add_comm (Real.log (1 + u))] at hv
+    have ha : -Real.log u ≤ |Real.log u| := neg_le_abs _
+    apply abs_le.mpr
+    constructor <;> linarith [Real.log_nonneg (show 1 ≤ 2 + |v| by linarith [abs_nonneg v]),
+      Real.log_nonneg (show 1 ≤ 1 + u by linarith), abs_nonneg (Real.log u)]
+  have hzlog : ‖Complex.log z‖ ≤ |Real.log ‖z‖| + Real.pi := by
+    have h := norm_add_le (((Complex.log z).re : ℝ) : ℂ) (((Complex.log z).im : ℂ) * Complex.I)
+    rw [Complex.re_add_im, norm_mul, Complex.norm_I, mul_one, Complex.norm_real,
+      Complex.norm_real, Real.norm_eq_abs, Real.norm_eq_abs, Complex.log_re, Complex.log_im] at h
+    exact h.trans (add_le_add le_rfl (Complex.abs_arg_le_pi z))
+  have hrec : ‖(1 : ℂ) / (2 * z)‖ ≤ 1 / (2 * u) := by
+    rw [norm_div, norm_one, norm_mul, Complex.norm_ofNat]
+    gcongr
+  have hrem : ‖HardyCriticalLine.bennettGammaBinetIntegral z‖ ≤ 1 / (2 * u) := by
+    have hi := (integrableOn_exp_mul_Ioi (a := -u) (neg_neg_of_pos hu) 0).const_mul (1 / 2 : ℝ)
+    calc
+      _ ≤ ∫ t in Ioi (0 : ℝ), (1 / 2 : ℝ) * Real.exp (-u * t) := by
+        apply norm_integral_le_of_norm_le hi
+        filter_upwards [ae_restrict_mem (μ := volume) measurableSet_Ioi] with t ht
+        rw [norm_mul, HardyCriticalLine.norm_bennettGammaBinetLaplaceFactor, hre,
+          show -(t * u) = -u * t by ring]
+        exact mul_le_mul_of_nonneg_right
+          (HardyCriticalLine.norm_bennettGammaBinetKernel_le_one_half_of_pos ht)
+          (Real.exp_pos _).le
+      _ = _ := by
+        rw [integral_const_mul, integral_exp_mul_Ioi (a := -u) (neg_neg_of_pos hu) 0,
+          mul_zero, Real.exp_zero]
+        field_simp
+  change ‖Complex.digamma z‖ ≤ _
+  rw [HardyCriticalLine.bennettGammaBinetDigamma_eqOn (show z ∈ {z : ℂ | 0 < z.re} from hz)]
+  calc
+    _ ≤ ‖Complex.log z‖ + ‖(1 : ℂ) / (2 * z)‖ + ‖HardyCriticalLine.bennettGammaBinetIntegral z‖ :=
+      (norm_sub_le _ _).trans (add_le_add (norm_sub_le _ _) le_rfl)
+    _ ≤ Real.log (2 + |v|) + D := by
+      have he : 1 / (2 * u) + 1 / (2 * u) = 1 / u := by ring
+      dsimp [D]
+      linarith
+    _ ≤ _ := by
+      rw [add_mul, one_mul]
+      apply add_le_add le_rfl
+      calc
+        D = D / Real.log 2 * Real.log 2 := (div_mul_cancel₀ _ h2.ne').symm
+        _ ≤ _ := mul_le_mul_of_nonneg_left
+          (Real.log_le_log (by norm_num) (le_add_of_nonneg_right (abs_nonneg v))) (by positivity)
+
+private theorem completedHeckeL_logDeriv_GammaR_log_bound (σ : ℝ) (b : ℂ) (h : 0 < σ + b.re) :
     ∃ C ≥ (0 : ℝ), ∀ y : ℝ,
       ‖logDeriv (fun z ↦ Complex.Gammaℝ (z + b)) ((σ : ℂ) + (y : ℂ) * Complex.I)‖ ≤
-        C * (1 + |y|) := by
+        C * Real.log (2 + |y|) := by
   let u := (σ + b.re) / 2
-  obtain ⟨A, hA, hD⟩ := completedHeckeL_logDeriv_digamma_bound u (half_pos h)
-  let C := A * (1 + |b.im|) + ‖(Real.log Real.pi : ℂ)‖
-  have hC : 0 ≤ C := by positivity
+  obtain ⟨A, hA, hD⟩ := completedHeckeL_logDeriv_digamma_log_bound u (half_pos h)
+  let C := A + (A * Real.log (2 + |b.im|) + ‖(Real.log Real.pi : ℂ)‖) / Real.log 2
+  have hlog (z : ℝ) : Real.log 2 ≤ Real.log (2 + |z|) :=
+    Real.log_le_log (by norm_num) (le_add_of_nonneg_right (abs_nonneg _))
+  have h2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have hC : 0 ≤ C := by
+    have := (hlog b.im).trans' h2.le
+    unfold C
+    positivity
   refine ⟨C, hC, fun y ↦ ?_⟩
   let s := (σ : ℂ) + (y : ℂ) * Complex.I
   have hs : (s + b) / 2 = (u : ℂ) + (((y + b.im) / 2 : ℝ) : ℂ) * Complex.I := by
@@ -688,12 +663,36 @@ private theorem completedHeckeL_logDeriv_GammaR_bound (σ : ℝ) (b : ℂ) (h : 
   rw [realHeckeArchimedean_mellinLogDeriv_gamma b s hpos, norm_div, hs, Complex.norm_ofNat]
   apply (div_le_self (norm_nonneg _) (by norm_num : (1 : ℝ) ≤ 2)).trans
   refine (norm_sub_le _ _).trans ?_
-  have hD' := (hD ((y + b.im) / 2)).trans (mul_le_mul_of_nonneg_left (add_le_add (le_refl 1) hv) hA)
-  refine (add_le_add hD' (le_refl _)).trans ?_
-  unfold C
-  have h₁ := mul_nonneg (mul_nonneg hA (abs_nonneg b.im)) (abs_nonneg y)
-  have h₂ := mul_nonneg (norm_nonneg (Real.log Real.pi : ℂ)) (abs_nonneg y)
-  nlinarith
+  have hlogshift : Real.log (2 + |(y + b.im) / 2|) ≤
+      Real.log (2 + |y|) + Real.log (2 + |b.im|) := by
+    rw [← Real.log_mul (by positivity : 2 + |y| ≠ 0) (by positivity : 2 + |b.im| ≠ 0)]
+    apply Real.log_le_log (by positivity)
+    nlinarith [abs_nonneg y, abs_nonneg b.im, mul_nonneg (abs_nonneg y) (abs_nonneg b.im)]
+  calc
+    _ ≤ A * (Real.log (2 + |y|) + Real.log (2 + |b.im|)) + ‖(Real.log Real.pi : ℂ)‖ :=
+      add_le_add ((hD _).trans (mul_le_mul_of_nonneg_left hlogshift hA)) le_rfl
+    _ ≤ _ := by
+      dsimp [C]
+      let D := A * Real.log (2 + |b.im|) + ‖(Real.log Real.pi : ℂ)‖
+      have hD₀ : 0 ≤ D := by
+        have := (hlog b.im).trans' h2.le
+        unfold D
+        positivity
+      have hDy : D ≤ D / Real.log 2 * Real.log (2 + |y|) :=
+        (div_mul_cancel₀ D h2.ne').ge.trans
+          (mul_le_mul_of_nonneg_left (hlog y) (div_nonneg hD₀ h2.le))
+      rw [add_mul, mul_add]
+      linarith only [hDy]
+
+
+private theorem completedHeckeL_logDeriv_GammaR_bound (σ : ℝ) (b : ℂ) (h : 0 < σ + b.re) :
+    ∃ C ≥ (0 : ℝ), ∀ y : ℝ,
+      ‖logDeriv (fun z ↦ Complex.Gammaℝ (z + b)) ((σ : ℂ) + (y : ℂ) * Complex.I)‖ ≤
+        C * (1 + |y|) := by
+  obtain ⟨C, hC, hG⟩ := completedHeckeL_logDeriv_GammaR_log_bound σ b h
+  refine ⟨C, hC, fun y ↦ (hG y).trans (mul_le_mul_of_nonneg_left ?_ hC)⟩
+  linarith [Real.log_le_sub_one_of_pos (show 0 < 2 + |y| by positivity)]
+
 private theorem completedHeckeL_logDeriv_GammaC_split (b s : ℂ) (h : 0 < (s + b).re) :
     (Complex.Gammaℂ (s + b) / 2 ≠ 0 ∧
       DifferentiableAt ℂ (fun z ↦ Complex.Gammaℂ (z + b) / 2) s) ∧
@@ -715,9 +714,9 @@ private theorem completedHeckeL_logDeriv_GammaC_split (b s : ℂ) (h : 0 < (s + 
   rw [logDeriv_mul_const _ _ (inv_ne_zero two_ne_zero)]
   exact logDeriv_fun_mul _ hR.1 hR₁.1 hR.2 hR₁.2
 
-private theorem completedHeckeL_logDeriv_gammaFactor_bound (χ : U[F]) (σ : ℝ) (hσ : 0 < σ) :
+private theorem completedHeckeL_logDeriv_gammaFactor_log_bound (χ : U[F]) (σ : ℝ) (hσ : 0 < σ) :
     ∃ C ≥ (0 : ℝ), ∀ y : ℝ,
-      ‖logDeriv (heckeGammaFactor χ) ((σ : ℂ) + (y : ℂ) * Complex.I)‖ ≤ C * (1 + |y|) := by
+      ‖logDeriv (heckeGammaFactor χ) ((σ : ℂ) + (y : ℂ) * Complex.I)‖ ≤ C * Real.log (2 + |y|) := by
   let G (v : InfinitePlace F) (s : ℂ) : ℂ :=
     if hv : v.IsReal then
       let a := (realHeckeCharacter_parameters χ v hv).exists.choose
@@ -729,7 +728,7 @@ private theorem completedHeckeL_logDeriv_gammaFactor_bound (χ : U[F]) (σ : ℝ
   let s (y : ℝ) : ℂ := (σ : ℂ) + (y : ℂ) * Complex.I
   have hh (v : InfinitePlace F) : ∃ C ≥ (0 : ℝ), ∀ y,
       G v (s y) ≠ 0 ∧ DifferentiableAt ℂ (G v) (s y) ∧
-        ‖logDeriv (G v) (s y)‖ ≤ C * (1 + |y|) := by
+        ‖logDeriv (G v) (s y)‖ ≤ C * Real.log (2 + |y|) := by
     by_cases hv : v.IsReal
     · let a := (realHeckeCharacter_parameters χ v hv).exists.choose
       let b := a.1 + (a.2.val : ℂ)
@@ -741,7 +740,7 @@ private theorem completedHeckeL_logDeriv_gammaFactor_bound (χ : U[F]) (σ : ℝ
       have he : G v = fun z ↦ Complex.Gammaℝ (z + b) := by
         funext z
         simp only [G, dite_eq_left hv, b, a, add_assoc]
-      obtain ⟨C, hC, hG⟩ := completedHeckeL_logDeriv_GammaR_bound σ b (add_pos_of_pos_of_nonneg hσ h0)
+      obtain ⟨C, hC, hG⟩ := completedHeckeL_logDeriv_GammaR_log_bound σ b (add_pos_of_pos_of_nonneg hσ h0)
       have hpos (y : ℝ) : 0 < (s y + b).re := by
         simpa [s] using add_pos_of_pos_of_nonneg hσ h0
       refine ⟨C, hC, fun y ↦ ?_⟩
@@ -759,8 +758,8 @@ private theorem completedHeckeL_logDeriv_gammaFactor_bound (χ : U[F]) (σ : ℝ
       have he : G v = fun z ↦ Complex.Gammaℂ (z + b) / 2 := by
         funext z
         simp only [G, dite_eq_right hv, b, a, add_assoc]
-      obtain ⟨C, hC, hG⟩ := completedHeckeL_logDeriv_GammaR_bound σ b (add_pos_of_pos_of_nonneg hσ h0)
-      obtain ⟨D, hD, hG'⟩ := completedHeckeL_logDeriv_GammaR_bound σ (b + 1) (by
+      obtain ⟨C, hC, hG⟩ := completedHeckeL_logDeriv_GammaR_log_bound σ b (add_pos_of_pos_of_nonneg hσ h0)
+      obtain ⟨D, hD, hG'⟩ := completedHeckeL_logDeriv_GammaR_log_bound σ (b + 1) (by
         rw [Complex.add_re, Complex.one_re]
         positivity)
       refine ⟨C + D, add_nonneg hC hD, fun y ↦ ?_⟩
@@ -775,6 +774,13 @@ private theorem completedHeckeL_logDeriv_gammaFactor_bound (χ : U[F]) (σ : ℝ
   change ‖logDeriv (fun z ↦ ∏ v, G v z) (s y)‖ ≤ _
   rw [logDeriv_fun_prod (fun v _ ↦ (hG v y).1) (fun v _ ↦ (hG v y).2.1), Finset.sum_mul]
   exact (norm_sum_le _ _).trans (Finset.sum_le_sum fun v _ ↦ (hG v y).2.2)
+
+private theorem completedHeckeL_logDeriv_gammaFactor_bound (χ : U[F]) (σ : ℝ) (hσ : 0 < σ) :
+    ∃ C ≥ (0 : ℝ), ∀ y : ℝ,
+      ‖logDeriv (heckeGammaFactor χ) ((σ : ℂ) + (y : ℂ) * Complex.I)‖ ≤ C * (1 + |y|) := by
+  obtain ⟨C, hC, hG⟩ := completedHeckeL_logDeriv_gammaFactor_log_bound χ σ hσ
+  refine ⟨C, hC, fun y ↦ (hG y).trans (mul_le_mul_of_nonneg_left ?_ hC)⟩
+  linarith [Real.log_le_sub_one_of_pos (show 0 < 2 + |y| by positivity)]
 
 /-- On the right half-plane the continuation agrees with its holomorphic product,
 whose two factors are nonzero. -/
@@ -799,10 +805,43 @@ private theorem completedHeckeL_logDeriv_right_local (χ : U[F]) (L : ℂ → �
   refine ⟨hA.deriv.div hA hL₀, ?_⟩
   exact (logDeriv_congr_nhds hEq).eq_of_nhds.trans (logDeriv_fun_mul _ hG₀ hF₀ hG hF)
 
-/-- Paper: §B.4.2.1, p. 614 (citing Lang, Ch. XVII). On a vertical line to the right
+/-- On the right, the bounded finite logarithmic derivative adds to the logarithmic gamma bound. -/
+private theorem completedHeckeL_logDeriv_right_log_bound (χ : U[F]) (L : ℂ → ℂ)
+    (hL : MeromorphicNFOn L univ) (hAgree : ∀ s : halfPlane, L s = completedHeckeL χ s)
+    (σ : ℝ) (hσ : 1 < σ) :
+    Continuous (fun y : ℝ ↦ logDeriv L ((σ : ℂ) + (y : ℂ) * Complex.I)) ∧
+      (fun y : ℝ ↦ logDeriv L ((σ : ℂ) + (y : ℂ) * Complex.I)) =O[comap abs atTop]
+        (fun y : ℝ ↦ Real.log (2 + |y|)) := by
+  let s (y : ℝ) := (σ : ℂ) + (y : ℂ) * Complex.I
+  have hs (y : ℝ) : (s y).re = σ := by simp [s]
+  have hloc (y : ℝ) := completedHeckeL_logDeriv_right_local χ L hL hAgree
+    (show 1 < (s y).re from (hs y).symm ▸ hσ)
+  refine ⟨continuous_iff_continuousAt.mpr fun y ↦ (hloc y).1.continuousAt.comp (by fun_prop), ?_⟩
+  obtain ⟨C, _, hG⟩ := completedHeckeL_logDeriv_gammaFactor_log_bound χ σ (zero_lt_one.trans hσ)
+  obtain ⟨D, hD, hF⟩ := completedHeckeL_logDeriv_finite_bound χ σ hσ
+  refine Asymptotics.IsBigO.of_bound (C + D / Real.log 2) (Eventually.of_forall fun y ↦ ?_)
+  change ‖logDeriv L (s y)‖ ≤ _
+  rw [(hloc y).2, Real.norm_of_nonneg (Real.log_nonneg (by linarith [abs_nonneg y]))]
+  refine (norm_add_le _ _).trans ((add_le_add (hG y) (hF (s y) (hs y))).trans ?_)
+  rw [add_mul]
+  apply add_le_add le_rfl
+  have h2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  calc
+    D = D / Real.log 2 * Real.log 2 := (div_mul_cancel₀ _ h2.ne').symm
+    _ ≤ _ := mul_le_mul_of_nonneg_left
+      (Real.log_le_log (by norm_num) (le_add_of_nonneg_right (abs_nonneg y))) (by positivity)
+
+private theorem completedHeckeL_log_height_isBigO :
+    (fun y : ℝ ↦ Real.log (2 + |y|)) =O[comap abs atTop] (fun y : ℝ ↦ |y| ^ (1 : ℝ)) := by
+  refine Asymptotics.IsBigO.of_bound 2 ?_
+  filter_upwards [(eventually_ge_atTop (1 : ℝ)).comap abs] with y hy
+  rw [Real.norm_of_nonneg (Real.log_nonneg (by linarith [abs_nonneg y])),
+    Real.rpow_one, Real.norm_of_nonneg (abs_nonneg y)]
+  linarith [Real.log_le_sub_one_of_pos (show 0 < 2 + |y| by positivity), show 1 ≤ |y| from hy]
+
+/-- Paper: Equation (B.4.2.1), p. 752. On a vertical line to the right
 of `Re(s) = 1` the logarithmic derivative of the completed function is continuous and
-grows at most polynomially in the height.
-Deviation: One of the two interior lines of Definition B.3.1.1, for `1 < σ ≤ 2`. -/
+grows at most polynomially in the height. -/
 private theorem hasSlowGrowthNearPoles_completedHeckeL_logDeriv_right (χ : U[F]) (L : ℂ → ℂ)
     (hL : MeromorphicNFOn L univ) (hAgree : ∀ s : halfPlane, L s = completedHeckeL χ s)
     (σ : ℝ) (hσ : 1 < σ) (hσ2 : σ ≤ 2) :
@@ -824,17 +863,13 @@ private theorem hasSlowGrowthNearPoles_completedHeckeL_logDeriv_right (χ : U[F]
   refine (norm_add_le _ _).trans ((add_le_add (hG y) (hF (s y) (hs y))).trans ?_)
   nlinarith [mul_nonneg hC (sub_nonneg.mpr hy), mul_nonneg hD (sub_nonneg.mpr hy)]
 
-/-- Paper: §B.4.2.1, p. 614 (citing Lang, Ch. XVII, and (B.4.2.3)). On a vertical line
-to the left of `Re(s) = 0` the logarithmic derivative of the completed function is
-continuous and grows at most polynomially in the height.
-Deviation: One of the two interior lines of Definition B.3.1.1, for `-1 ≤ σ < 0`.
-By the functional equation it reduces to the dual character on the line `1 - σ`. -/
-private theorem hasSlowGrowthNearPoles_completedHeckeL_logDeriv_left (χ : U[F]) (L : ℂ → ℂ)
+/-- Reflect the logarithmic vertical bound across the functional equation. -/
+private theorem completedHeckeL_logDeriv_left_log_bound (χ : U[F]) (L : ℂ → ℂ)
     (hL : MeromorphicNFOn L univ) (hAgree : ∀ s : halfPlane, L s = completedHeckeL χ s)
-    (σ : ℝ) (hσ : -1 ≤ σ) (hσ0 : σ < 0) :
+    (σ : ℝ) (_hσ : -1 ≤ σ) (hσ0 : σ < 0) :
     Continuous (fun y : ℝ ↦ logDeriv L ((σ : ℂ) + (y : ℂ) * Complex.I)) ∧
-      ∃ γ > (0 : ℝ), (fun y : ℝ ↦ logDeriv L ((σ : ℂ) + (y : ℂ) * Complex.I)) =O[comap abs atTop]
-        (fun y : ℝ ↦ |y| ^ γ) := by
+      (fun y : ℝ ↦ logDeriv L ((σ : ℂ) + (y : ℂ) * Complex.I)) =O[comap abs atTop]
+        (fun y : ℝ ↦ Real.log (2 + |y|)) := by
   obtain ⟨Ldual, hLdual, hDualAgree⟩ := completedHeckeL_exists_continuation χ⁻¹
   obtain ⟨fArch, fArchDual, c, hc, hFourier, hArch, hArchDual⟩ :=
     exists_archimedeanHeckeTest_fourier χ
@@ -919,9 +954,9 @@ private theorem hasSlowGrowthNearPoles_completedHeckeL_logDeriv_left (χ : U[F])
     congr 2
     push_cast
     ring
-  obtain ⟨hContR, γ, hγ, hBigOR⟩ := hasSlowGrowthNearPoles_completedHeckeL_logDeriv_right
-    χ⁻¹ Ldual hLdual hDualAgree (1 - σ) (by linarith) (by linarith)
-  refine ⟨?_, γ, hγ, ?_⟩
+  obtain ⟨hContR, hBigOR⟩ := completedHeckeL_logDeriv_right_log_bound
+    χ⁻¹ Ldual hLdual hDualAgree (1 - σ) (by linarith)
+  refine ⟨?_, ?_⟩
   · simp_rw [hLine_eq]
     exact continuous_const.sub (hContR.comp continuous_neg)
   · simp_rw [hLine_eq]
@@ -929,35 +964,136 @@ private theorem hasSlowGrowthNearPoles_completedHeckeL_logDeriv_left (χ : U[F])
       Filter.tendsto_comap_iff.mpr <|
         Filter.tendsto_comap.congr fun y ↦ (abs_neg y).symm
     have h1 : (fun y : ℝ ↦ logDeriv Ldual (((1 - σ : ℝ) : ℂ) + ((-y : ℝ) : ℂ) * Complex.I))
-        =O[comap abs atTop] (fun y : ℝ ↦ |y| ^ γ) := by
+        =O[comap abs atTop] (fun y : ℝ ↦ Real.log (2 + |y|)) := by
       simpa only [Function.comp_def, abs_neg] using hBigOR.comp_tendsto htend
-    have hconst : (fun _ : ℝ ↦ -Complex.log (q : ℂ)) =O[comap abs atTop] (fun y : ℝ ↦ |y| ^ γ) := by
-      refine Asymptotics.IsBigO.of_bound ‖Complex.log (q : ℂ)‖ ?_
-      filter_upwards [(atTop_basis.comap (abs : ℝ → ℝ)).eventually_iff.mpr ⟨1, trivial, fun y hy ↦ hy⟩]
-        with y hy
-      simp only [mem_preimage, mem_Ici] at hy
-      rw [norm_neg, Real.norm_of_nonneg (Real.rpow_nonneg (abs_nonneg y) _)]
-      exact le_mul_of_one_le_right (norm_nonneg _) (Real.one_le_rpow hy hγ.le)
+    have hconst : (fun _ : ℝ ↦ -Complex.log (q : ℂ)) =O[comap abs atTop]
+        (fun y : ℝ ↦ Real.log (2 + |y|)) := by
+      refine Asymptotics.IsBigO.of_bound (‖Complex.log (q : ℂ)‖ / Real.log 2) ?_
+      exact Eventually.of_forall fun y ↦ by
+        rw [norm_neg, Real.norm_of_nonneg (Real.log_nonneg (by linarith [abs_nonneg y]))]
+        have h2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
+        calc
+          _ = (‖Complex.log (q : ℂ)‖ / Real.log 2) * Real.log 2 :=
+            (div_mul_cancel₀ _ h2.ne').symm
+          _ ≤ _ := mul_le_mul_of_nonneg_left
+            (Real.log_le_log (by norm_num) (le_add_of_nonneg_right (abs_nonneg y))) (by positivity)
     exact hconst.sub h1
 
-/-- Paper: §B.4.2.1, p. 614. The logarithmic derivative of the completed
-function has slow growth near its poles on the strip used for the residue formula.
-Deviation: Uses the repaired height bounds of Definition B.3.1.1. -/
+/-- Paper: Equation (B.4.2.1), p. 752. On a vertical line
+to the left of `Re(s) = 0` the logarithmic derivative of the completed function is
+continuous and grows at most polynomially in the height. -/
+private theorem hasSlowGrowthNearPoles_completedHeckeL_logDeriv_left (χ : U[F]) (L : ℂ → ℂ)
+    (hL : MeromorphicNFOn L univ) (hAgree : ∀ s : halfPlane, L s = completedHeckeL χ s)
+    (σ : ℝ) (hσ : -1 ≤ σ) (hσ0 : σ < 0) :
+    Continuous (fun y : ℝ ↦ logDeriv L ((σ : ℂ) + (y : ℂ) * Complex.I)) ∧
+      ∃ γ > (0 : ℝ), (fun y : ℝ ↦ logDeriv L ((σ : ℂ) + (y : ℂ) * Complex.I)) =O[comap abs atTop]
+        (fun y : ℝ ↦ |y| ^ γ) := by
+  obtain ⟨hcont, hlog⟩ := completedHeckeL_logDeriv_left_log_bound χ L hL hAgree σ hσ hσ0
+  exact ⟨hcont, 1, one_pos, hlog.trans completedHeckeL_log_height_isBigO⟩
+
+/-- Helper for `hasSlowGrowthNearPoles_completedHeckeL_logDeriv`: a function analytic at
+every point of a closed horizontal segment is differentiable on a thin open strip around it. -/
+private theorem hasSlowGrowthNearPoles_completedHeckeL_logDeriv_tube {f : ℂ → ℂ} {a b t : ℝ}
+    (h : ∀ σ ∈ Icc a b, AnalyticAt ℂ f ((σ : ℂ) + (t : ℂ) * Complex.I)) :
+    ∃ δ > (0 : ℝ), DifferentiableOn ℂ f
+      (Complex.re ⁻¹' Ioo a b ∩ Complex.im ⁻¹' Ioo (t - δ) (t + δ)) := by
+  let K : Set ℂ := (fun σ : ℝ ↦ (σ : ℂ) + (t : ℂ) * Complex.I) '' Icc a b
+  have hK : IsCompact K := isCompact_Icc.image (by fun_prop)
+  have hKt : K ⊆ {z | AnalyticAt ℂ f z} := by
+    rintro _ ⟨σ, hσ, rfl⟩
+    exact h σ hσ
+  obtain ⟨δ, hδ, hsub⟩ := hK.exists_thickening_subset_open (isOpen_analyticAt ℂ f) hKt
+  refine ⟨δ, hδ, fun z hz ↦ ?_⟩
+  have hmem : z ∈ Metric.thickening δ K := by
+    rw [Metric.mem_thickening_iff]
+    refine ⟨(z.re : ℂ) + (t : ℂ) * Complex.I, ⟨z.re, Ioo_subset_Icc_self hz.1, rfl⟩, ?_⟩
+    rw [Complex.dist_eq]
+    have he : z - ((z.re : ℂ) + (t : ℂ) * Complex.I) = (((z.im - t : ℝ)) : ℂ) * Complex.I := by
+      apply Complex.ext <;> simp
+    rw [he, norm_mul, Complex.norm_I, mul_one, Complex.norm_real, Real.norm_eq_abs, abs_lt]
+    have := hz.2
+    simp only [mem_preimage, mem_Ioo] at this
+    constructor <;> linarith
+  exact (hsub hmem : AnalyticAt ℂ f z).differentiableAt.differentiableWithinAt
+
+/-- Paper: Equation (B.4.2.1), p. 752. On a wider strip the logarithmic derivative
+has pole-free horizontal neighborhoods at heights in `(j,j+1)` with a uniform polynomial
+bound in the height. The two chosen vertical traces at `1-a` and `a` grow logarithmically. -/
 theorem hasSlowGrowthNearPoles_completedHeckeL_logDeriv (χ : U[F]) (L : ℂ → ℂ)
     (_hL : MeromorphicNFOn L univ) (_hAgree : ∀ s : halfPlane, L s = completedHeckeL χ s)
     (a : ℝ) (_ha : 1 < a) (_haMax : a ≤ 2) :
-    HasSlowGrowthNearPoles (logDeriv L) (1 - a) a := by
-  obtain ⟨T, hT, A, β, hA, hβ, hgood⟩ :=
-    hasSlowGrowthNearPoles_completedHeckeL_logDeriv_heights χ L _hL _hAgree a _ha _haMax
-  refine hasSlowGrowthNearPoles_completedHeckeL_logDeriv_assemble (by linarith)
-    ((_hL.meromorphicOn.logDeriv).mono_set (subset_univ _)) T hT A β hA hβ hgood
-    ⟨(a - 1) / 3, (a - 1) / 2, by linarith, by linarith, by linarith, ?_⟩
-  intro σ hσ
-  rcases hσ with rfl | rfl
-  · exact hasSlowGrowthNearPoles_completedHeckeL_logDeriv_left χ L _hL _hAgree _
-      (by linarith) (by linarith)
-  · exact hasSlowGrowthNearPoles_completedHeckeL_logDeriv_right χ L _hL _hAgree _
-      (by linarith) (by linarith)
+    let f := logDeriv L
+    ∃ l r : ℝ, l < 1 - a ∧ a < r ∧
+      MeromorphicOn f (Complex.re ⁻¹' Ioo l r) ∧
+      (∃ T : ℤ → ℝ, (∀ j : ℤ, T j ∈ Ioo (j : ℝ) (j + 1)) ∧
+        (∀ j, ∃ δ > (0 : ℝ), DifferentiableOn ℂ f
+          (Complex.re ⁻¹' Ioo l r ∩ Complex.im ⁻¹' Ioo (T j - δ) (T j + δ))) ∧
+        ∃ A β : ℝ, 0 < A ∧ 0 < β ∧ ∀ j, ∀ σ ∈ Ioo l r,
+          ‖f ((σ : ℂ) + T j * Complex.I)‖ ≤ A * (1 + |T j|) ^ β) ∧
+      ∀ σ ∈ ({1 - a, a} : Set ℝ),
+        Continuous (fun t : ℝ ↦ f ((σ : ℂ) + t * Complex.I)) ∧
+          (fun t : ℝ ↦ f ((σ : ℂ) + t * Complex.I)) =O[comap abs atTop]
+            (fun t : ℝ ↦ Real.log (2 + |t|)) := by
+  let S := Icc (-5 / 4 : ℝ) (9 / 4)
+  have hf : MeromorphicOn (logDeriv L) univ := _hL.meromorphicOn.logDeriv
+  have hAny (j : ℤ) : ∃ t ∈ Ioo (j : ℝ) (j + 1), ∀ σ ∈ S,
+      AnalyticAt ℂ (logDeriv L) ((σ : ℂ) + (t : ℂ) * Complex.I) := by
+    let K := S ×ℂ Icc (j : ℝ) (j + 1)
+    have hK : IsCompact K := isCompact_Icc.reProdIm isCompact_Icc
+    have hfinite := hK.finite_sdiff_of_mem_codiscreteWithin
+      (hf.mono_set (subset_univ K)).analyticAt_mem_codiscreteWithin
+    obtain ⟨t, ht, ht'⟩ := (Ioo_infinite (show (j : ℝ) < j + 1 by linarith)).exists_notMem_finite
+      (hfinite.image Complex.im)
+    refine ⟨t, ht, fun σ hσ ↦ ?_⟩
+    by_contra hn
+    exact ht' ⟨(σ : ℂ) + (t : ℂ) * Complex.I,
+      ⟨by simpa [K, Complex.mem_reProdIm] using And.intro hσ (Ioo_subset_Icc_self ht), hn⟩,
+      by simp⟩
+  obtain ⟨C, hC, hDisc⟩ :=
+    completedHeckeL_continuation_disc_bound χ L _hL _hAgree 2 6 (by norm_num) (by norm_num)
+  obtain ⟨N, A, hA, hLarge⟩ := completedHeckeL_heights_of_discs_in_unit_intervals C hC
+    ((completedHeckeL_height_analytic χ L _hL _hAgree).and hDisc)
+  let P (j : ℤ) := N ≤ |(j : ℝ) + 1 / 2|
+  let T (j : ℤ) : ℝ := if hj : P j then (hLarge j hj).choose else (hAny j).choose
+  have hT (j : ℤ) : T j ∈ Ioo (j : ℝ) (j + 1) ∧
+      ∀ σ ∈ S, AnalyticAt ℂ (logDeriv L) ((σ : ℂ) + (T j : ℂ) * Complex.I) := by
+    dsimp only [T]
+    split_ifs with h
+    · exact ⟨(hLarge j h).choose_spec.1, fun σ hσ ↦ ((hLarge j h).choose_spec.2 σ hσ).1⟩
+    · exact (hAny j).choose_spec
+  have hBound (j : ℤ) : ∃ B : ℝ, ∀ σ ∈ S,
+      ‖logDeriv L ((σ : ℂ) + (T j : ℂ) * Complex.I)‖ ≤ B := by
+    refine isCompact_Icc.exists_bound_of_continuousOn ?_
+    intro σ hσ
+    have hline : ContinuousAt (fun x : ℝ ↦ (x : ℂ) + (T j : ℂ) * Complex.I) σ := by
+      fun_prop
+    exact (ContinuousAt.comp (f := fun x : ℝ ↦ (x : ℂ) + (T j : ℂ) * Complex.I)
+      ((hT j).2 σ hσ).continuousAt hline).continuousWithinAt
+  choose B hB using hBound
+  have hFinite : {j | ¬P j}.Finite := by
+    obtain ⟨n, hn⟩ := exists_nat_gt (N + 1)
+    refine (finite_Icc (-(n : ℤ)) n).subset fun j hj ↦ ?_
+    have h := abs_lt.mp (lt_of_not_ge (show ¬N ≤ |(j : ℝ) + 1 / 2| from hj))
+    exact ⟨by exact_mod_cast (show -(n : ℝ) ≤ (j : ℝ) by linarith [h.1]),
+      by exact_mod_cast (show (j : ℝ) ≤ (n : ℝ) by linarith [h.2])⟩
+  obtain ⟨Bmax, hmax⟩ := (hFinite.image B).bddAbove
+  refine ⟨-5 / 4, 9 / 4, by linarith, by linarith, hf.mono_set (subset_univ _),
+    ⟨T, fun j ↦ (hT j).1, fun j ↦ hasSlowGrowthNearPoles_completedHeckeL_logDeriv_tube (hT j).2,
+    max A Bmax, 2, hA.trans_le (le_max_left _ _), by norm_num, ?_⟩, ?_⟩
+  · intro j σ hσ
+    rw [Real.rpow_two]
+    have hσ' : σ ∈ S := Ioo_subset_Icc_self hσ
+    by_cases hj : P j
+    · exact (by simpa only [T, dite_eq_left hj] using ((hLarge j hj).choose_spec.2 σ hσ').2 :
+          ‖logDeriv L ((σ : ℂ) + (T j : ℂ) * Complex.I)‖ ≤ A * (1 + |T j|) ^ 2).trans
+        (mul_le_mul_of_nonneg_right (le_max_left _ _) (by positivity))
+    · refine (hB j σ hσ').trans ((hmax ⟨j, hj, rfl⟩).trans ((le_max_right A Bmax).trans ?_))
+      exact le_mul_of_one_le_right (hA.le.trans (le_max_left _ _))
+        (one_le_pow₀ (le_add_of_nonneg_right (abs_nonneg _)))
+  · intro σ hσ
+    rcases hσ with rfl | rfl
+    · exact completedHeckeL_logDeriv_left_log_bound χ L _hL _hAgree _ (by linarith) (by linarith)
+    · exact completedHeckeL_logDeriv_right_log_bound χ L _hL _hAgree _ _ha
 
 /-- Helper for `hasSum_heckeAsymptoticResidue`: the continuation has order zero to the
 right of `Re s = 1`: no poles there by Proposition 3.2.1.3(1)–(2), no zeros by (4). -/
@@ -1391,10 +1527,8 @@ private theorem hasSum_heckeAsymptoticResidue_summable_of_count (n : ℂ → ℤ
         gcongr
         exact hsum2.sum_le_tsum _ (fun j _ ↦ by positivity)
 
-/-- Paper: Equation (B.4.2.2), p. 614. The right vertical integral minus the
-left vertical integral is the signed divisor sum of Mellin values.
-Deviation: The meromorphic order includes the actual poles and zero multiplicities.
-The unordered sum strengthens the rectangular limit and uses zero counting for fixed χ. -/
+/-- Paper: Equation (B.4.2.2), p. 753. The right vertical integral minus the
+left vertical integral is the signed divisor sum of Mellin values. -/
 theorem hasSum_heckeAsymptoticResidue (χ : U[F]) (f : 𝓢(ℝ, ℂ)) (_hf : ExponentialDecay f)
     (L : ℂ → ℂ) (_hL : MeromorphicNFOn L univ)
     (_hAgree : ∀ s : halfPlane, L s = completedHeckeL χ s)
@@ -1769,18 +1903,13 @@ theorem hasSum_heckeAsymptoticResidue (χ : U[F]) (f : 𝓢(ℝ, ℂ)) (_hf : Ex
   rw [← heq]
   exact hsum.hasSum
 
--- TODO(paper-gap): (B.4.2.3) misses the chain-rule sign. The page specifies
--- Aχ, but the identification ε'/ε = log Aχ needs the conductor calculation.
--- The normalized integral of Φ in (B.4.2.4) gives the test value at one.
-
 local notation "conductorExponents(" χ ", " v ")" =>
   ({n : ℕ | ∀ u : (HeightOneSpectrum.adicCompletion F v)ˣ, ‖u.val‖ = 1 →
     ‖u.val - 1‖ ≤ q(v) ^ (-(n : ℤ)) →
       χ (IdeleClassGroup.ofAdicCompletion (𝓞 F) F v u) = 1} : Set ℕ)
 
-/-- Paper: Equation (B.4.2.3), p. 614. Each finite local character has
-a least conductor exponent, and only finitely many exponents are nonzero.
-Deviation: The exponent is given by the local unit filtration of §3.3.1. -/
+/-- Paper: Equation (B.4.2.3), p. 753. Each finite local character has
+a least conductor exponent, and only finitely many exponents are nonzero. -/
 theorem exists_heckeConductorExponents (χ : U[F]) :
     ∃ n : Primes(F) → ℕ, (Function.support n).Finite ∧
       ∀ v, IsLeast (conductorExponents(χ, v)) (n v) := by
@@ -1830,56 +1959,56 @@ theorem exists_heckeConductorExponents (χ : U[F]) :
     exact Subtype.ext h
   exact hv (Nat.eq_zero_of_le_zero (Nat.sInf_le hzero))
 
-/-- Paper: Equation (B.4.2.3), p. 614. The logarithm of the
-discriminant–conductor product adds the finite conductor exponents weighted by log prime norm.
-Deviation: The conductor exponent is given by the local unit filtration of §3.3.1. -/
+/-- Paper: Equation (B.4.2.3), p. 753. The logarithm of the
+discriminant–conductor product adds the finite conductor exponents weighted by log prime norm. -/
 def heckeLogDiscriminantConductor (χ : U[F]) : ℝ :=
   Real.log (Int.natAbs (NumberField.discr F)) +
     ∑ᶠ v : Primes(F), Real.log q(v) * (sInf (conductorExponents(χ, v)) : ℕ)
 
-/-- Paper: Equation (B.4.2.3), p. 614. The trivial character has only the
+/-- Paper: Equation (B.4.2.3), p. 753. The trivial character has only the
 discriminant contribution. -/
 theorem heckeLogDiscriminantConductor_one :
     heckeLogDiscriminantConductor (1 : U[F]) =
       Real.log (Int.natAbs (NumberField.discr F)) := by
   simp [heckeLogDiscriminantConductor]
 
-/-- Paper: Equation (B.4.2.3), p. 614, with Proposition 3.2.1.3(3), p. 123. The epsilon
-factor of the functional equation of the completed continuations is a nonzero constant times
-the exponential of the discriminant–conductor logarithm centred at `1/2`:
-`Λ(1 - s, χ⁻¹) = C · exp(log A_χ · (s - 1/2)) · Λ(s, χ)` for every `s`.
-Deviation: `completedHeckeL_continuation_functionalEquation` only gives an unspecified entire
-nowhere-vanishing factor; this identifies its exponent. The global test of
-`exists_globalHeckeTest_fourier` has Fourier-side scale `q = ∏ᵥ N(𝔭ᵥ)^(dᵥ + nᵥ)` over the
-finitely many places where the different exponent `dᵥ` or the conductor exponent `nᵥ` is
-nonzero: at an unramified place the Fourier transform of the integer indicator is the
-indicator of the inverse different, and at a ramified place the Fourier transform of the
-unit test is supported on the shell of norm `N(𝔭ᵥ)^(dᵥ + nᵥ)`. The norm of the different is
-`|disc F|` (`NumberField.absNorm_differentIdeal`), so `log q = heckeLogDiscriminantConductor χ`,
-and `a / (b q^(1-s)) = (a / (b √q)) · exp(log q · (s - 1/2))`. -/
-theorem completedHeckeL_functionalEquation_conductorScale (χ : U[F]) (L Ldual : ℂ → ℂ)
+/-- A nonzero multiplier suffices for logarithmic differentiation and zero counts here
+and for the paired functional equation in `Ch11_TraceSpectral/Sec3_HeckeMultipliers`. -/
+theorem completedHeckeL_functionalEquation_conductorScale_prev (χ : U[F]) (L Ldual : ℂ → ℂ)
     (hL : MeromorphicNFOn L univ) (hAgree : ∀ s : halfPlane, L s = completedHeckeL χ s)
     (hLdual : MeromorphicNFOn Ldual univ)
     (hDualAgree : ∀ s : halfPlane, Ldual s = completedHeckeL χ⁻¹ s) :
     ∃ C : ℂ, C ≠ 0 ∧ ∀ s : ℂ, Ldual (1 - s) =
       C * Complex.exp ((heckeLogDiscriminantConductor χ : ℂ) * (s - 1 / 2)) * L s := by
   obtain ⟨n, _, hn⟩ := exists_heckeConductorExponents χ
-  refine completedHeckeL_continuation_conductor_of_isLeast χ L Ldual hL hAgree hLdual hDualAgree
-    (fun v ↦ sInf (conductorExponents(χ, v))) (fun v ↦ ?_)
+  refine completedHeckeL_continuation_conductor_of_isLeast_prev χ L Ldual hL hAgree hLdual
+    hDualAgree (fun v ↦ sInf (conductorExponents(χ, v))) (fun v ↦ ?_)
   rw [(hn v).csInf_eq]
   exact hn v
 
-/-- Paper: Equation (B.4.2.3), p. 614. The reflected logarithmic derivative
-and the discriminant–conductor term give the logarithmic derivative of the continuation.
-Deviation: Both terms acquire the minus signs dictated by the functional equation
-in Proposition 3.2.1.3(3). The order hypothesis excludes zeros and poles. -/
+/-- Paper: Equation (B.4.2.3), p. 753. In the reflected functional equation the multiplier
+is the inverse root number, of norm one, times the conductor power centred at one half. -/
+theorem completedHeckeL_functionalEquation_conductorScale (χ : U[F]) (L Ldual : ℂ → ℂ)
+    (hL : MeromorphicNFOn L univ) (hAgree : ∀ s : halfPlane, L s = completedHeckeL χ s)
+    (hLdual : MeromorphicNFOn Ldual univ)
+    (hDualAgree : ∀ s : halfPlane, Ldual s = completedHeckeL χ⁻¹ s) :
+    ∃ C : ℂ, ‖C‖ = 1 ∧ ∀ s : ℂ, Ldual (1 - s) =
+      C * Complex.exp ((heckeLogDiscriminantConductor χ : ℂ) * (s - 1 / 2)) * L s := by
+  obtain ⟨n, _, hn⟩ := exists_heckeConductorExponents χ
+  refine completedHeckeL_continuation_conductor_of_isLeast χ L Ldual hL hAgree hLdual
+    hDualAgree (fun v ↦ sInf (conductorExponents(χ, v))) (fun v ↦ ?_)
+  rw [(hn v).csInf_eq]
+  exact hn v
+
+/-- Paper: Equation (B.4.2.3), p. 753. The reflected logarithmic derivative
+and the discriminant–conductor term give the logarithmic derivative of the continuation. -/
 theorem completedHeckeL_logDeriv_reflection (χ : U[F]) (L Ldual : ℂ → ℂ)
     (_hL : MeromorphicNFOn L univ) (_hAgree : ∀ s : halfPlane, L s = completedHeckeL χ s)
     (_hLdual : MeromorphicNFOn Ldual univ)
     (_hDualAgree : ∀ s : halfPlane, Ldual s = completedHeckeL χ⁻¹ s)
     (s : ℂ) (_hs : meromorphicOrderAt L s = 0) :
     logDeriv L s = -logDeriv Ldual (1 - s) - (heckeLogDiscriminantConductor χ : ℂ) := by
-  obtain ⟨C, hC, hFE⟩ := completedHeckeL_functionalEquation_conductorScale χ L Ldual _hL
+  obtain ⟨C, hC, hFE⟩ := completedHeckeL_functionalEquation_conductorScale_prev χ L Ldual _hL
     _hAgree _hLdual _hDualAgree
   have hNF : MeromorphicNFAt L s := _hL (mem_univ s)
   have hLs : L s ≠ 0 := hNF.meromorphicOrderAt_eq_zero_iff.mp _hs
@@ -1900,17 +2029,16 @@ theorem completedHeckeL_logDeriv_reflection (χ : U[F]) (L Ldual : ℂ → ℂ)
   exact External.Grh.completed_logDeriv_reflection hC hLan.differentiableAt
     hGdual.differentiableAt hLs (Eventually.of_forall hFE)
 
--- TODO(paper-gap): In (B.4.2.15) a compactly supported logarithmic profile
--- with f(0) = 1 leaves Nᵥ/x at infinity. The gamma arguments also omit
--- the sign parity or angular weight. With the printed negative αᵥ on p. 616,
--- the constant in (B.4.2.12) should be +αᵥ. The digamma integral below includes
--- the parity or angular weight and the gamma prefactor.
-
-/-- Paper: Proposition B.4.2.1, p. 616. The combined digamma integrand uses
+/-- Paper: Proposition B.4.2.1, p. 755. The combined digamma integrand uses
 the gamma arguments of the two local characters and the positive and negative
-samples of the logarithmic test.
-Deviation: The subtraction uses Euler's convergent digamma kernel. -/
+samples of the logarithmic test. -/
 def heckeArchimedeanDigammaKernel (k : ℝ) (zPlus zMinus : ℂ) (f : ℝ → ℂ) (t : ℝ) : ℂ :=
+  (k : ℂ) * (2 * (Real.exp (-t) : ℂ) * f 0 / (1 - (Real.exp (-t) : ℂ)) -
+    (f (k * t) * Complex.exp (-zPlus * (t : ℂ)) +
+      f (-(k * t)) * Complex.exp (-zMinus * (t : ℂ))) / (1 - (Real.exp (-t) : ℂ)))
+
+/-- Gauss’s integral form used in the local Fourier estimates for the idelic formula. -/
+def gaussSubtractedHeckeKernel (k : ℝ) (zPlus zMinus : ℂ) (f : ℝ → ℂ) (t : ℝ) : ℂ :=
   (k : ℂ) * (2 * (Real.exp (-t) : ℂ) * f 0 / (t : ℂ) -
     (f (k * t) * Complex.exp (-zPlus * (t : ℂ)) +
       f (-(k * t)) * Complex.exp (-zMinus * (t : ℂ))) / (1 - (Real.exp (-t) : ℂ)))
@@ -2095,17 +2223,47 @@ private lemma integral_gaussDigammaKernel :
 
 end GaussDigamma
 
-/-- Paper: Proposition B.4.2.1, p. 616. At unit scale and unit gamma
-arguments the integrable kernel for the constant test gives twice the digamma value at one.
-Deviation: This is a sanity check for the corrected kernel. -/
+/-- Paper: Proposition B.4.2.1, p. 755. For the constant unit test and unit arguments
+the two samples cancel the subtraction pointwise. -/
 theorem heckeArchimedeanDigammaKernel_one :
-    let K := heckeArchimedeanDigammaKernel 1 1 1 (fun _ ↦ 1)
+    heckeArchimedeanDigammaKernel 1 1 1 (fun _ ↦ 1) = 0 := by
+  funext t
+  simp [heckeArchimedeanDigammaKernel, Complex.ofReal_exp, Complex.ofReal_neg]
+  ring
+
+/-- Moving the Gauss subtraction outside the integral gives the Euler constant in
+(B.4.2.15). The integrability hypothesis is used when subtracting the reference integral. -/
+private theorem integral_heckeArchimedeanDigammaKernel (k : ℝ) (z₁ z₂ : ℂ) (f : ℝ → ℂ)
+    (h : IntegrableOn (gaussSubtractedHeckeKernel k z₁ z₂ f) (Ioi 0)) :
+    (∫ t in Ioi (0 : ℝ), heckeArchimedeanDigammaKernel k z₁ z₂ f t) -
+        2 * (k : ℂ) * (Real.eulerMascheroniConstant : ℂ) * f 0 =
+      ∫ t in Ioi (0 : ℝ), gaussSubtractedHeckeKernel k z₁ z₂ f t := by
+  let c := 2 * (k : ℂ) * f 0
+  have heq (t : ℝ) : heckeArchimedeanDigammaKernel k z₁ z₂ f t =
+      gaussSubtractedHeckeKernel k z₁ z₂ f t - c * (gaussDigammaKernel t : ℂ) := by
+    simp only [heckeArchimedeanDigammaKernel, gaussSubtractedHeckeKernel, gaussDigammaKernel, c]
+    push_cast
+    ring
+  simp_rw [heq]
+  have hG : IntegrableOn (fun t ↦ c * (gaussDigammaKernel t : ℂ)) (Ioi 0) :=
+    integrableOn_gaussDigammaKernel.ofReal.const_mul c
+  rw [integral_sub (f := gaussSubtractedHeckeKernel k z₁ z₂ f)
+    (g := fun t ↦ c * (gaussDigammaKernel t : ℂ)) h hG,
+    integral_const_mul, integral_complex_ofReal, integral_gaussDigammaKernel]
+  dsimp [c]
+  push_cast
+  ring
+
+/-- The unit-argument Gauss integral supplies the reference constant for the complex
+local Fourier calculation. -/
+private theorem gaussSubtractedHeckeKernel_one :
+    let K := gaussSubtractedHeckeKernel 1 1 1 (fun _ ↦ 1)
     IntegrableOn K (Ioi 0) ∧
       (∫ t in Ioi (0 : ℝ), K t) = -2 * (Real.eulerMascheroniConstant : ℂ) := by
   intro K
   have hK : K = fun t ↦ ((2 * gaussDigammaKernel t : ℝ) : ℂ) := by
     funext t
-    simp only [K, heckeArchimedeanDigammaKernel, gaussDigammaKernel]
+    simp only [K, gaussSubtractedHeckeKernel, gaussDigammaKernel]
     push_cast
     simp only [neg_mul, one_mul]
     ring
@@ -2221,8 +2379,9 @@ private theorem realHeckeArchimedean_mellinLogDeriv_trace (f : 𝓢(ℝ, ℂ)) (
     ∃ W : 𝓢(ℝ, ℂ), (∀ y, W y = logMellin f (s y)) ∧ ∀ x : ℝ,
       (∫ y : ℝ, W y * Complex.exp (-s y * (x : ℂ))) / (2 * (Real.pi : ℂ)) = f x := by
   intro s
-  obtain ⟨W, hW⟩ := exists_schwartz_verticalTrace_mellin_of_weighted_schwartz f (a - 1) (a + 1)
-    (by linarith) (fun c _ ↦ exponentialDecay_weighted_schwartz f hf c) a ⟨by linarith, by linarith⟩
+  obtain ⟨W, hW⟩ := exists_schwartz_verticalTrace_mellin_of_weighted_schwartz f (f.smooth _)
+    (a - 1) (a + 1) (by linarith) (exponentialDecay_weighted_schwartz f hf _)
+    (exponentialDecay_weighted_schwartz f hf _) a ⟨by linarith, by linarith⟩
   refine ⟨W, congrFun hW, fun x ↦ ?_⟩
   have hi : Complex.VerticalIntegrable (logMellin f) a :=
     W.integrable.congr (Eventually.of_forall (congrFun hW))
@@ -2346,9 +2505,8 @@ private theorem realHeckeArchimedean_mellinLogDeriv_leg (W : 𝓢(ℝ, ℂ)) (g 
   rw [← hsampleTotal, ← h0]
   ring
 
-/-- Paper: Proposition B.4.2.1, p. 616. The two real local contour terms equal
-the integral of the digamma kernel and the real gamma prefactor contribution.
-Deviation: The integral converges at both endpoints and includes sign parity. -/
+/-- Paper: Proposition B.4.2.1, p. 755. The two real local contour terms equal
+the integral of the digamma kernel and the real gamma prefactor contribution. -/
 theorem realHeckeArchimedean_mellinLogDeriv (w : InfinitePlace F) (hw : w.IsReal)
     (χ : PontryaginDual w.Completionˣ) (f : 𝓢(ℝ, ℂ)) (_hf : ExponentialDecay f)
     (a : ℝ) (_ha : 1 < a) :
@@ -2359,7 +2517,7 @@ theorem realHeckeArchimedean_mellinLogDeriv (w : InfinitePlace F) (hw : w.IsReal
       logMellin f (1 - s) * logDeriv (infiniteLocalEulerFactor w ∘ localChart(w, χ⁻¹)) s
     Complex.VerticalIntegrable H a ∧ IntegrableOn K (Ioi 0) ∧
       verticalLineIntegral H a / twoPiI =
-        (∫ t in Ioi (0 : ℝ), K t) - (Real.log Real.pi : ℂ) * f 0 := by
+        (∫ t in Ioi (0 : ℝ), K t) - ((Real.log Real.pi : ℂ) + Real.eulerMascheroniConstant) * f 0 := by
   intro p K H
   let b : ℂ := p.1 + p.2.val
   let b' : ℂ := -p.1 + p.2.val
@@ -2379,8 +2537,7 @@ theorem realHeckeArchimedean_mellinLogDeriv (w : InfinitePlace F) (hw : w.IsReal
         V y * logDeriv (fun z ↦ Complex.Gammaℝ (z + b')) (s y) := by
     rw [hW, hV]
     simp only [H, hχ, hχinv, b, b', p, s]
-  have hK (t : ℝ) : K t = (gaussDigammaKernel t : ℂ) * f 0 +
-      (gaussSample(b, f, t) + gaussSample(b', g, t)) / 2 := by
+  have hK (t : ℝ) : K t = (gaussSample(b, f, t) + gaussSample(b', g, t)) / 2 := by
     have hsample : g (t / 2) * Complex.exp (-b' * (t : ℂ) / 2) =
         f (-(t / 2)) * Complex.exp (-((1 - p.1 + p.2.val) / 2) * (t : ℂ)) := by
       dsimp only [g]
@@ -2389,24 +2546,21 @@ theorem realHeckeArchimedean_mellinLogDeriv (w : InfinitePlace F) (hw : w.IsReal
       dsimp [b']
       push_cast
       ring
-    simp only [K, heckeArchimedeanDigammaKernel, gaussDigammaKernel, hg0, hsample, b,
+    simp only [K, heckeArchimedeanDigammaKernel, hg0, hsample, b,
       one_div_mul_eq_div]
     push_cast
     ring_nf
-  have hbase : IntegrableOn (fun t ↦ (gaussDigammaKernel t : ℂ) * f 0) (Ioi 0) :=
-    integrableOn_gaussDigammaKernel.ofReal.mul_const _
   have hsum : IntegrableOn (fun t ↦ gaussSample(b, f, t) + gaussSample(b', g, t)) (Ioi 0) :=
     hKD.add hKR
   have hvi : Complex.VerticalIntegrable H a :=
     (hD.add hR).congr (Eventually.of_forall fun y ↦ (hline y).symm)
-  refine ⟨hvi, (hbase.add (hsum.div_const 2)).congr
+  refine ⟨hvi, (hsum.div_const 2).congr
     (Eventually.of_forall fun t ↦ (hK t).symm), ?_⟩
   change (Complex.I * ∫ y, H (s y)) / twoPiI = _
   rw [mul_comm (2 * (Real.pi : ℂ)) Complex.I, mul_div_mul_left _ _ Complex.I_ne_zero]
   simp_rw [hline, hK]
   rw [integral_add hD hR, add_div, hDval, hRval,
-    integral_add hbase (hsum.div_const 2), integral_div, integral_add hKD hKR,
-    integral_mul_const, integral_complex_ofReal, integral_gaussDigammaKernel, hg0]
+    integral_div, integral_add hKD hKR, hg0]
   push_cast
   ring
 
@@ -2418,8 +2572,9 @@ private theorem complexHeckeArchimedean_mellinLogDeriv_trace
     Continuous W ∧ Integrable (fun y ↦ ‖W y‖ * (1 + |y|)) ∧
       ∀ x : ℝ, (∫ y, W y * Complex.exp (-s y * x)) / (2 * (Real.pi : ℂ)) = f x := by
   intro s W
-  obtain ⟨g, hg⟩ := exists_schwartz_verticalTrace_mellin_of_weighted_schwartz f
-    (a - 1) (a + 1) (by linarith) (fun σ _ ↦ exponentialDecay_weighted_schwartz f hf σ)
+  obtain ⟨g, hg⟩ := exists_schwartz_verticalTrace_mellin_of_weighted_schwartz f (f.smooth _)
+    (a - 1) (a + 1) (by linarith) (exponentialDecay_weighted_schwartz f hf _)
+    (exponentialDecay_weighted_schwartz f hf _)
     a ⟨by linarith, by linarith⟩
   change (g : ℝ → ℂ) = W at hg
   refine ⟨hg ▸ g.continuous, ?_, fun x ↦ ?_⟩
@@ -2586,9 +2741,8 @@ private theorem complexHeckeArchimedean_mellinLogDeriv_reflect
     rw [integral_neg_eq_self (fun y : ℝ ↦ logMellin f (u y) *
       Complex.exp (-u y * ((-x : ℝ) : ℂ)))]
 
-/-- Paper: Proposition B.4.2.1, p. 616. The two complex local contour terms
-equal the digamma integral and the complex gamma prefactor contribution.
-Deviation: The integral converges at both endpoints and includes absolute angular weight. -/
+/-- Paper: Proposition B.4.2.1, p. 755. The two complex local contour terms
+equal the digamma integral and the complex gamma prefactor contribution. -/
 theorem complexHeckeArchimedean_mellinLogDeriv (w : InfinitePlace F) (hw : w.IsComplex)
     (χ : PontryaginDual w.Completionˣ) (f : 𝓢(ℝ, ℂ)) (_hf : ExponentialDecay f)
     (a : ℝ) (_ha : 1 < a) :
@@ -2599,7 +2753,7 @@ theorem complexHeckeArchimedean_mellinLogDeriv (w : InfinitePlace F) (hw : w.IsC
       logMellin f (1 - s) * logDeriv (infiniteLocalEulerFactor w ∘ localChart(w, χ⁻¹)) s
     Complex.VerticalIntegrable H a ∧ IntegrableOn K (Ioi 0) ∧
       verticalLineIntegral H a / twoPiI =
-        (∫ t in Ioi (0 : ℝ), K t) - 2 * (Real.log (2 * Real.pi) : ℂ) * f 0 := by
+        (∫ t in Ioi (0 : ℝ), K t) - 2 * ((Real.log (2 * Real.pi) : ℂ) + Real.eulerMascheroniConstant) * f 0 := by
   intro p K H
   let e := (InfinitePlace.Completion.ringEquivComplexOfIsComplex hw).symm
   let i : ℂˣ →ₜ* w.Completionˣ := ⟨Units.map e.toMonoidHom,
@@ -2654,43 +2808,30 @@ theorem complexHeckeArchimedean_mellinLogDeriv (w : InfinitePlace F) (hw : w.IsC
   change (∫ y, reflectedLine y) / _ = _ * reflectedTest 0 + ∫ x in Ioi 0, reflectedKernel x at reflectedEval
   have line_eq (y : ℝ) : H (s y) = directLine y + reflectedLine y := by simp only [H, hD, hR]; rfl
   have hzero : reflectedTest 0 = f 0 := by simp [reflectedTest]
-  -- The reference value of the subtracted Gauss integral is ψ(1) = -γ.
-  let gaussTerm := fun x : ℝ ↦ (2 * f 0) * (gaussDigammaKernel x : ℂ)
-  have kernel_eq (x : ℝ) : K x = gaussTerm x + (directKernel x + reflectedKernel x) := by
+  have kernel_eq (x : ℝ) : K x = directKernel x + reflectedKernel x := by
     have hphase : Complex.exp (-β' * (x : ℂ)) * Complex.exp (-(x : ℂ)) =
         Complex.exp (-(1 - p.1 + b) * (x : ℂ)) := by
       rw [← Complex.exp_add]; congr 1; dsimp [β']; ring
-    simp only [K, heckeArchimedeanDigammaKernel, Complex.ofReal_one, one_mul, gaussTerm,
-      directKernel, reflectedKernel, hzero, reflectedTest, ← mul_assoc (Complex.exp (-β' * (x : ℂ))), hphase, gaussDigammaKernel, decay]
+    simp only [K, heckeArchimedeanDigammaKernel, Complex.ofReal_one, one_mul,
+      directKernel, reflectedKernel, hzero, reflectedTest, ← mul_assoc (Complex.exp (-β' * (x : ℂ))), hphase, decay]
     push_cast
     simp only [β, b]
     ring
-  have hGaussInt : IntegrableOn gaussTerm (Ioi 0) := integrableOn_gaussDigammaKernel.ofReal.const_mul _
-  have hGauss : (∫ x in Ioi (0 : ℝ), gaussTerm x) =
-      (2 * f 0) * (-(Real.eulerMascheroniConstant : ℂ)) := by
-    simp [gaussTerm, integral_const_mul, integral_complex_ofReal, integral_gaussDigammaKernel]
   have hH : Complex.VerticalIntegrable H a := by
     change Integrable (fun y ↦ H (s y))
     simp_rw [line_eq]
     exact hDirectLine.add hReflectedLine
   refine ⟨hH, ?_, ?_⟩
   · rw [show K = _ from funext kernel_eq]
-    exact hGaussInt.add (hDirectKernel.add hReflectedKernel)
+    exact hDirectKernel.add hReflectedKernel
   · change (Complex.I * ∫ y, H (s y)) / twoPiI = _
     simp_rw [line_eq, kernel_eq]
     rw [integral_add hDirectLine hReflectedLine,
-      integral_add (f := gaussTerm) (g := fun x ↦ directKernel x + reflectedKernel x)
-        hGaussInt (hDirectKernel.add hReflectedKernel),
-      integral_add hDirectKernel hReflectedKernel, hGauss]
+      integral_add hDirectKernel hReflectedKernel]
     have hnorm (v : ℂ) : (Complex.I * v) / twoPiI = v / (2 * (Real.pi : ℂ)) := by
       rw [mul_comm Complex.I, mul_div_mul_right _ _ Complex.I_ne_zero]
     rw [hnorm, add_div, directEval, reflectedEval, hzero]
     ring
-
--- TODO(paper-gap): (B.4.2.10) needs dt/(2π). With upward ds/(2πi),
--- (B.4.2.11) gives +log(q) χ̄(π)^m q^(-m) φ(q^(-m)).
--- Theorem B.4.2.2 also subtracts two pole terms for every χ and uses the
--- divergent archimedean integral from (B.4.2.15).
 
 local notation "primeTerm(" χ ", " f ")" =>
   (fun j : Primes(F) × ℕ ↦
@@ -2701,9 +2842,8 @@ local notation "primeTerm(" χ ", " f ")" =>
           (χ₀(χ⁻¹).localValue j.1) ^ (j.2 + 1) * f (-x))
     else (0 : ℂ))
 
-/-- Paper: Theorem B.4.2.2, p. 616. The centered prime-power contributions
-are absolutely summable over the finite places and positive exponents.
-Deviation: Ramified Euler factors contribute zero. -/
+/-- Paper: Theorem B.4.2.2, p. 756. The centered prime-power contributions
+are absolutely summable over the finite places and positive exponents. -/
 theorem summable_heckeExplicitPrimeTerms (χ : U[F]) (f : 𝓢(ℝ, ℂ))
     (_hf : ExponentialDecay f) :
     Summable (fun j ↦ ‖primeTerm(χ, f) j‖) := by
@@ -2885,7 +3025,7 @@ private theorem heckeExplicitFormula_centeredLine_decompose
   simp_rw [he]
   rw [integral_add hiG hiF, mul_add]
 
-/-- Paper: Equation (B.4.2.7), p. 615.
+/-- Paper: Equation (B.4.2.7), p. 754.
 The finite logarithmic derivative is the negative prime-power series. On a fixed
 vertical line to the right of one, the moduli are bounded by the summable series
 obtained by taking the trivial local character at every place. -/
@@ -3088,7 +3228,7 @@ private theorem heckeExplicitFormula_centeredLine_finiteLeg
   rw [mul_comm Complex.I, mul_div_mul_right _ _ Complex.I_ne_zero]
   exact h
 
-/-- Paper: Theorem B.4.2.2, p. 616, and (B.4.2.5)–(B.4.2.11), p. 615.
+/-- Paper: Theorem B.4.2.2, p. 756, and (B.4.2.5)–(B.4.2.11), p. 754.
 The two finite logarithmic derivatives on the right-hand line give the sum
 over unramified prime powers. Both Mellin inversions have weight `q^(-m/2)`. -/
 private theorem heckeExplicitFormula_centeredLine_finite
@@ -3152,7 +3292,7 @@ private theorem heckeExplicitFormula_centeredLine_kernel
   have h₀ : g 0 = f 0 := by simp [hgf]
   simp only [heckeArchimedeanDigammaKernel, h₁, h₂, h₀]
 
-/-- Paper: Proposition B.4.2.1 and Theorem B.4.2.2, p. 616.
+/-- Paper: Proposition B.4.2.1 and Theorem B.4.2.2, p. 756.
 The gamma factors give the sum of the real and complex local digamma terms.
 Use the exponentially tilted test so that the two Mellin transforms are centred. -/
 private theorem heckeExplicitFormula_centeredLine_gamma
@@ -3164,14 +3304,14 @@ private theorem heckeExplicitFormula_centeredLine_gamma
           let p := (realHeckeCharacter_parameters χ w hw).exists.choose
           (∫ t in Ioi (0 : ℝ), heckeArchimedeanDigammaKernel (1 / 2)
             ((1 / 2 + p.1 + p.2.val) / 2) ((1 / 2 - p.1 + p.2.val) / 2) f t) -
-              (Real.log Real.pi : ℂ) * f 0
+              ((Real.log Real.pi : ℂ) + Real.eulerMascheroniConstant) * f 0
         else
           let p := (complexHeckeCharacter_parameters χ w
             (InfinitePlace.not_isReal_iff_isComplex.mp hw)).exists.choose
           (∫ t in Ioi (0 : ℝ), heckeArchimedeanDigammaKernel 1
             (1 / 2 + p.1 + (p.2.natAbs : ℂ) / 2)
             (1 / 2 - p.1 + (p.2.natAbs : ℂ) / 2) f t) -
-              2 * (Real.log (2 * Real.pi) : ℂ) * f 0 := by
+              2 * ((Real.log (2 * Real.pi) : ℂ) + Real.eulerMascheroniConstant) * f 0 := by
   obtain ⟨g, hg, hgf⟩ := hasSum_heckeExplicitFormula_centeredProfile f hf
   let G (ψ : U[F]) (w : InfinitePlace F) (s : ℂ) : ℂ :=
     if hw : w.IsReal then
@@ -3227,14 +3367,14 @@ private theorem heckeExplicitFormula_centeredLine_gamma
           let p := (realHeckeCharacter_parameters χ w hw).exists.choose
           (∫ t in Ioi (0 : ℝ), heckeArchimedeanDigammaKernel (1 / 2)
             ((1 / 2 + p.1 + p.2.val) / 2) ((1 / 2 - p.1 + p.2.val) / 2) f t) -
-              (Real.log Real.pi : ℂ) * f 0
+              ((Real.log Real.pi : ℂ) + Real.eulerMascheroniConstant) * f 0
         else
           let p := (complexHeckeCharacter_parameters χ w
             (InfinitePlace.not_isReal_iff_isComplex.mp hw)).exists.choose
           (∫ t in Ioi (0 : ℝ), heckeArchimedeanDigammaKernel 1
             (1 / 2 + p.1 + (p.2.natAbs : ℂ) / 2)
             (1 / 2 - p.1 + (p.2.natAbs : ℂ) / 2) f t) -
-              2 * (Real.log (2 * Real.pi) : ℂ) * f 0 := by
+              2 * ((Real.log (2 * Real.pi) : ℂ) + Real.eulerMascheroniConstant) * f 0 := by
     by_cases hw : w.IsReal
     · obtain ⟨hi, -, hv⟩ := realHeckeArchimedean_mellinLogDeriv w hw (ρ χ w) g hg a ha
       rw [hReal] at hv
@@ -3321,18 +3461,11 @@ private theorem heckeExplicitFormula_centeredLine_gamma
   rw [hSumInt, Finset.mul_sum, Finset.sum_div]
   exact Finset.sum_congr rfl fun w _ ↦ (hlocal w).2
 
-/-- Paper: Theorem B.4.2.2, p. 616, with (B.4.2.5)–(B.4.2.11) and Proposition B.4.2.1,
-pp. 615–616. On a line `Re s = a` with `1 < a ≤ 2`, the centred Mellin transform `Φ(s - 1/2)`
+/-- Paper: Theorem B.4.2.2, p. 756, with (B.4.2.5)–(B.4.2.11) and Proposition B.4.2.1,
+p. 755. On a line `Re s = a` with `1 < a ≤ 2`, the centred Mellin transform `Φ(s - 1/2)`
 paired with `L'/L`, plus the reflected centred transform `Φ(1/2 - s)` paired with the dual
 `L'/L`, divided by `2πi`, equals minus the prime-power series plus the archimedean digamma
-terms; the reflected product is integrable on the line.
-Deviation: The finite part is the Euler product expansion (B.4.2.5)–(B.4.2.7) integrated
-termwise by Mellin inversion, with the normalizations of F36 (both samples carry the centred
-weight `q^(-m/2) log q`). The archimedean part is `realHeckeArchimedean_mellinLogDeriv` and
-`complexHeckeArchimedean_mellinLogDeriv` applied to the centred profile `x ↦ exp(-x/2) f x`,
-whose twist moves into the digamma kernel parameters, with `realHeckeCharacter_parameters`
-and `complexHeckeCharacter_parameters` identified with the local Euler parameters of the
-restriction of `χ` to the place. -/
+terms; the reflected product is integrable on the line. -/
 theorem heckeExplicitFormula_centeredLine (χ : U[F]) (f : 𝓢(ℝ, ℂ)) (hf : ExponentialDecay f)
     (L Ldual : ℂ → ℂ) (hL : MeromorphicNFOn L univ)
     (hAgree : ∀ s : halfPlane, L s = completedHeckeL χ s)
@@ -3347,14 +3480,14 @@ theorem heckeExplicitFormula_centeredLine (χ : U[F]) (f : 𝓢(ℝ, ℂ)) (hf :
           let p := (realHeckeCharacter_parameters χ w hw).exists.choose
           (∫ t in Ioi (0 : ℝ), heckeArchimedeanDigammaKernel (1 / 2)
             ((1 / 2 + p.1 + p.2.val) / 2) ((1 / 2 - p.1 + p.2.val) / 2) f t) -
-              (Real.log Real.pi : ℂ) * f 0
+              ((Real.log Real.pi : ℂ) + Real.eulerMascheroniConstant) * f 0
         else
           let p := (complexHeckeCharacter_parameters χ w
             (InfinitePlace.not_isReal_iff_isComplex.mp hw)).exists.choose
           (∫ t in Ioi (0 : ℝ), heckeArchimedeanDigammaKernel 1
             (1 / 2 + p.1 + (p.2.natAbs : ℂ) / 2)
             (1 / 2 - p.1 + (p.2.natAbs : ℂ) / 2) f t) -
-              2 * (Real.log (2 * Real.pi) : ℂ) * f 0 := by
+              2 * ((Real.log (2 * Real.pi) : ℂ) + Real.eulerMascheroniConstant) * f 0 := by
   obtain ⟨g, hg, hgf⟩ := hasSum_heckeExplicitFormula_centeredProfile f hf
   have hshift := heckeExplicitFormula_centeredLine_mellin f g hgf
   obtain ⟨W, hW, -⟩ := realHeckeArchimedean_mellinLogDeriv_trace g hg a
@@ -3373,11 +3506,8 @@ theorem heckeExplicitFormula_centeredLine (χ : U[F]) (f : 𝓢(ℝ, ℂ)) (hf :
   rw [hd, hr, add_add_add_comm, add_div, heckeExplicitFormula_centeredLine_gamma χ f hf a ha,
     heckeExplicitFormula_centeredLine_finite χ f hf a ha, add_comm]
 
-/-- Paper: Theorem B.4.2.2, p. 616. The centered divisor sum equals the
-discriminant–conductor term, minus the prime-power series, plus the gamma terms.
-Deviation: Signed meromorphic orders count zeros and the actual poles of the
-norm twist. The archimedean terms use the convergent digamma kernel with the
-local sign parity or angular weight from §3.2. -/
+/-- Paper: Theorem B.4.2.2, p. 756. The centered divisor sum equals the
+discriminant–conductor term, minus the prime-power series, plus the gamma terms. -/
 theorem hasSum_heckeExplicitFormula (χ : U[F]) (f : 𝓢(ℝ, ℂ)) (_hf : ExponentialDecay f)
     (L : ℂ → ℂ) (_hL : MeromorphicNFOn L univ)
     (_hAgree : ∀ s : halfPlane, L s = completedHeckeL χ s) :
@@ -3387,14 +3517,14 @@ theorem hasSum_heckeExplicitFormula (χ : U[F]) (f : 𝓢(ℝ, ℂ)) (_hf : Expo
           let p := (realHeckeCharacter_parameters χ w hw).exists.choose
           (∫ t in Ioi (0 : ℝ), heckeArchimedeanDigammaKernel (1 / 2)
             ((1 / 2 + p.1 + p.2.val) / 2) ((1 / 2 - p.1 + p.2.val) / 2) f t) -
-              (Real.log Real.pi : ℂ) * f 0
+              ((Real.log Real.pi : ℂ) + Real.eulerMascheroniConstant) * f 0
         else
           let p := (complexHeckeCharacter_parameters χ w
             (InfinitePlace.not_isReal_iff_isComplex.mp hw)).exists.choose
           (∫ t in Ioi (0 : ℝ), heckeArchimedeanDigammaKernel 1
             (1 / 2 + p.1 + (p.2.natAbs : ℂ) / 2)
             (1 / 2 - p.1 + (p.2.natAbs : ℂ) / 2) f t) -
-              2 * (Real.log (2 * Real.pi) : ℂ) * f 0) := by
+              2 * ((Real.log (2 * Real.pi) : ℂ) + Real.eulerMascheroniConstant) * f 0) := by
   obtain ⟨g, hg, hgf⟩ := hasSum_heckeExplicitFormula_centeredProfile f _hf
   -- The Mellin transform of the centred profile is the shifted Mellin transform.
   have hshift (s : ℂ) : logMellin g s = logMellin f (s - 1 / 2) := by
@@ -3514,6 +3644,7 @@ local instance instNormOneIdeleClassMeasurableSec4b :
 
 local notation "J𝔭(" v ")" =>
   (fun y : HeightOneSpectrum.adicCompletion F v ↦ (Real.log ‖y‖ / Real.log q(v) : ℝ))
+local notation "archMass(" w ")" => (if (w : InfinitePlace F).IsReal then (2 : ℂ) else 2 * (Real.pi : ℂ))
 local notation "J∞(" w ")" =>
   (fun y : InfinitePlace.Completion w ↦ Real.log (‖y‖ ^ InfinitePlace.mult w))
 local notation "logFourierIntegrand(" ν ", " ψ ", " J ", " f ")" =>
@@ -3844,7 +3975,7 @@ end LocalScaling
 
 section LocalFourier
 
-/-- Paper: Proposition B.4.3.1(1), p. 617. Dilation of the additive test
+/-- Paper: Proposition B.4.3.1(1), p. 758. Dilation of the additive test
 changes the Fourier transform of the normalized logarithm by a multiple of evaluation at zero. -/
 theorem finiteLogFourier_dilate (v : Primes(F)) (f : 𝒮ₐ(v.adicCompletion F))
     (a : (v.adicCompletion F)ˣ) :
@@ -4296,7 +4427,7 @@ private theorem finiteLogFourier_eq_neg_haar_identity (v : Primes(F))
     _ = _ := by
         rw [integral_congr_ae (ae_of_all _ he), integral_neg]
 
-/-- Paper: Proposition B.4.3.1(2), p. 617. On additive tests vanishing at
+/-- Paper: Proposition B.4.3.1(2), p. 758. On additive tests vanishing at
 zero, the Fourier transform is minus multiplicative Haar measure divided by
 the mass of the integer units. -/
 theorem finiteLogFourier_eq_neg_haar (v : Primes(F)) (f : 𝒮ₐ(v.adicCompletion F))
@@ -4370,9 +4501,6 @@ theorem finiteLogFourier_eq_neg_haar (v : Primes(F)) (f : 𝒮ₐ(v.adicCompleti
   push_cast
   ring
 
--- TODO(paper-gap): Jᵥ is unbounded near zero and is not an additive
--- Schwartz–Bruhat test. The normalization at one is on its punctured-field representative.
-
 /-- Every additive test of a finite completion is the Fourier transform of an additive test. -/
 private theorem finiteLogFourier_unique_surjective (v : Primes(F))
     (g : 𝒮ₐ(v.adicCompletion F)) :
@@ -4422,9 +4550,8 @@ private theorem finiteLogFourier_unique_ballTest (v : Primes(F)) (x : v.adicComp
       HasCompactSupport.intro (isCompact_closedBall x r) fun y hy ↦ indicator_of_notMem hy _⟩
   exact ⟨g, hg⟩
 
-/-- Paper: Proposition B.4.3.1, p. 618. The restriction away from zero of the
-Fourier transform determines the normalized logarithm among continuous representatives off zero.
-Deviation: The representative acts by integration on Fourier-transformed tests. -/
+/-- Paper: Proposition B.4.3.1, p. 758. The restriction away from zero of the
+Fourier transform determines the normalized logarithm among continuous representatives off zero. -/
 theorem finiteLogFourier_unique (v : Primes(F)) (J : v.adicCompletion F → ℂ)
     (_hcont : ContinuousOn J ({0}ᶜ)) (_hOne : J 1 = 0)
     (_hInt : ∀ f : 𝒮ₐ(v.adicCompletion F),
@@ -4575,10 +4702,6 @@ theorem finiteLogFourier_unique (v : Primes(F)) (J : v.adicCompletion F → ℂ)
       _ = _ := by rw [Real.norm_of_nonneg hpos.le]; ring
   exact le_of_mul_le_mul_left hdist hpos
 
--- TODO(paper-gap): (B.4.3.13)–(B.4.3.14) multiply the Fourier distributions by
--- the local norm-one volumes 2 and 2π. Dilation gives the wrong delta term
--- with those factors (already visible on the real self-dual Gaussian).
-
 local notation "eulerLogConstant" => (Real.log (2 * Real.pi) + Real.eulerMascheroniConstant)
 
 /-- Express an additive Schwartz–Bruhat test in the real coordinate of the completion. -/
@@ -4596,9 +4719,8 @@ private theorem realLogFourier_finitePart_realTest (w : InfinitePlace F) (hw : w
   obtain ⟨u, rfl⟩ := E.surjective f
   exact ⟨u, fun x ↦ hE u (Multiplicative.ofAdd x)⟩
 
-/-- Paper: Proposition B.4.3.2(1), p. 619. The real Fourier pairing equals
-minus half the finite part and minus the logarithmic constant times evaluation at zero.
-Deviation: Divides the printed distribution by two. -/
+/-- Paper: Proposition B.4.3.2(1), p. 759. The real Fourier pairing equals
+minus half the finite part and minus the logarithmic constant times evaluation at zero. -/
 theorem realLogFourier_finitePart (w : InfinitePlace F) (_hw : w.IsReal)
     (f : 𝒮ₐ(w.Completion)) :
     let K : w.Completion → ℂ := logFourierIntegrand(ν∞(w), ψ∞(w), J∞(w), addTest(f))
@@ -5432,9 +5554,9 @@ private theorem complexLogFourier_finitePart_final (g : 𝓢(ℂ, ℂ)) :
   rw [h2v, Measure.restrict_add, integral_add_measure (hA ε hε) (hA ε hε)]
   push_cast; ring
 
-/-- Paper: Proposition B.4.3.2(2), p. 619. The complex Fourier pairing
-equals minus the finite part divided by 2π, with the squared module in the cutoff.
-Deviation: Divides the printed distribution by 2π. -/
+/-- Paper: Proposition B.4.3.2(2), p. 759. The complex Fourier pairing is minus the finite
+part divided by 2π minus twice the logarithmic constant times evaluation at zero. The
+cutoff uses the squared complex modulus. -/
 theorem complexLogFourier_finitePart (w : InfinitePlace F) (_hw : w.IsComplex)
     (f : 𝒮ₐ(w.Completion)) :
     let K : w.Completion → ℂ := logFourierIntegrand(ν∞(w), ψ∞(w), J∞(w), addTest(f))
@@ -5612,10 +5734,8 @@ private theorem exists_finiteConnesPrincipalValue_scale (v : Primes(F))
   push_cast
   ring
 
-/-- Paper: Definition B.4.4.1(1), p. 619. The scaled finite Fourier
-pairing defines a continuous linear functional on additive tests.
-Deviation: The additive character is allowed to be any translate of the standard character
-by a nonzero field multiplier, with the corresponding self-dual measure. -/
+/-- Paper: Definition B.4.4.1(1), p. 761. The scaled finite Fourier
+pairing defines a continuous linear functional on additive tests. -/
 theorem exists_finiteConnesPrincipalValue (v : Primes(F)) (a : (v.adicCompletion F)ˣ) :
     ∃ T : StrongDual ℂ (𝒮ₐ(v.adicCompletion F)),
       ∀ f : 𝒮ₐ(v.adicCompletion F),
@@ -5633,13 +5753,12 @@ theorem exists_finiteConnesPrincipalValue (v : Primes(F)) (a : (v.adicCompletion
         addTest(f)) y ∂scaledMeasure(v, a))
     (exists_finiteConnesPrincipalValue_scale v a)
 
-/-- Paper: Definition B.4.4.1(1), p. 619. Connes's finite additive
-principal value pairs the Fourier-transformed test with the normalized logarithm.
-Deviation: The nonzero multiplier specifies the character as in (B.4.4.12). -/
+/-- Paper: Definition B.4.4.1(1), p. 761. Connes's finite additive
+principal value pairs the Fourier-transformed test with the normalized logarithm. -/
 def finiteConnesPrincipalValue (v : Primes(F)) (a : (v.adicCompletion F)ˣ) :
     StrongDual ℂ (𝒮ₐ(v.adicCompletion F)) := (exists_finiteConnesPrincipalValue v a).choose
 
-/-- Paper: Definition B.4.4.1(1), p. 619. Outside the singularity, the finite
+/-- Paper: Definition B.4.4.1(1), p. 761. Outside the singularity, the finite
 additive principal value for the standard character is ordinary multiplicative integration. -/
 theorem finiteConnesPrincipalValue_one_of_apply_zero (v : Primes(F))
     (f : 𝒮ₐ(v.adicCompletion F)) (_hf : addTest(f) 0 = 0) :
@@ -5812,9 +5931,9 @@ private theorem exists_infiniteConnesPrincipalValue_ofModel (w : InfinitePlace F
   change -(Λ (Q f)) = -(∫ t, (K ∘ m) t ∂μ)
   rw [hKm, (hΛ (Q f)).2]
 
-/-- Paper: Definition B.4.4.1(1), p. 619. The archimedean Fourier pairing
-defines a continuous linear functional on additive tests. -/
-theorem exists_infiniteConnesPrincipalValue (w : InfinitePlace F) :
+/-- The unscaled standard Fourier pairing used by the canonical local term in
+`Ch14_ZerosHecke/Sec1` and by the local matching calculations in this file. -/
+theorem exists_infiniteConnesPrincipalValue_prev (w : InfinitePlace F) :
     ∃ T : StrongDual ℂ (𝒮ₐ(w.Completion)), ∀ f : 𝒮ₐ(w.Completion),
       let K : w.Completion → ℂ := logFourierIntegrand(ν∞(w), ψ∞(w), J∞(w), addTest(f))
       Integrable K ν∞(w) ∧ T f = -(∫ y, K y ∂ν∞(w)) := by
@@ -5900,20 +6019,421 @@ theorem exists_infiniteConnesPrincipalValue (w : InfinitePlace F) :
       rw [hA]
       ring
 
-/-- Paper: Definition B.4.4.1(1), p. 619. Connes's archimedean additive
-principal value is minus the Fourier transform of the logarithm distribution. -/
-def infiniteConnesPrincipalValue (w : InfinitePlace F) :
-    StrongDual ℂ (𝒮ₐ(w.Completion)) := (exists_infiniteConnesPrincipalValue w).choose
+/-- The canonical-scale standard pairing underlying the local term of `Ch14_ZerosHecke/Sec1`. -/
+def infiniteConnesPrincipalValue_prev (w : InfinitePlace F) :
+    StrongDual ℂ (𝒮ₐ(w.Completion)) := (exists_infiniteConnesPrincipalValue_prev w).choose
 
-/-- Paper: Definition B.4.4.1(1), p. 619. On real tests vanishing at
-zero, the additive principal value is integration against half of the weighted additive measure.
-Deviation: The factor one half is the real case of the correction to Proposition B.4.3.2. -/
-theorem realConnesPrincipalValue_of_apply_zero (w : InfinitePlace F) (_hw : w.IsReal)
+/-- Paper: Definition B.4.4.1(1), p. 761. The Tamagawa-scale additive principal value
+uses the standard Fourier pairing and its change by a multiple of evaluation at zero.
+`infiniteConnesPrincipalValue_apply` gives the integral for the scaled character. -/
+def infiniteConnesPrincipalValue (w : InfinitePlace F) (a : w.Completionˣ) :
+    StrongDual ℂ (𝒮ₐ(w.Completion)) :=
+  let δ : StrongDual ℂ (𝒮ₐ(w.Completion)) :=
+    ⟨(LinearMap.proj (Multiplicative.ofAdd (0 : w.Completion))).comp
+      (schwartzBruhatSubmodule _).subtype, continuous_schwartzBruhat_eval _⟩
+  archMass(w) • (infiniteConnesPrincipalValue_prev w + (J∞(w) a.val : ℂ) • δ)
+
+/-- Dilation of the additive Tamagawa measure has Jacobian the local absolute value. -/
+private theorem infiniteLocalAdditive_map_mul (w : InfinitePlace F) (a : w.Completionˣ) :
+    (ν∞(w)).map (a.val * ·) = ENNReal.ofReal ((‖a.val‖ ^ w.mult)⁻¹) • ν∞(w) := by
+  let : BorelSpace w.Completion := ⟨rfl⟩
+  have hcoeff : ((↑(‖a.val‖₊ ^ w.mult) : ENNReal))⁻¹ =
+      ENNReal.ofReal ((‖a.val‖ ^ w.mult)⁻¹) := by
+    rw [← ENNReal.ofReal_coe_nnreal, NNReal.coe_pow, coe_nnNorm,
+      ENNReal.ofReal_inv_of_pos (pow_pos (norm_pos_iff.mpr a.ne_zero) _)]
+  rw [← hcoeff]
+  by_cases h : w.IsReal
+  · rw [infiniteLocalAdditiveTamagawaMeasure, dite_eq_left h]
+    let e := (InfinitePlace.Completion.ringEquivRealOfIsReal h).symm
+    have he : Measurable e := (InfinitePlace.Completion.isometryEquivRealOfIsReal h).symm.continuous.measurable
+    rw [map_mul_left_map_ringEquiv e he volume _ real_map_mul_left_volume a.val a.ne_zero,
+      h.mult_eq_one]
+    have hn : ‖e.symm a.val‖₊ = ‖a.val‖₊ := NNReal.eq
+      ((InfinitePlace.Completion.isometryEquivRealOfIsReal h).isometry.norm_map_of_map_zero
+        (map_zero e.symm) a.val)
+    rw [hn]
+  · let hc := InfinitePlace.not_isReal_iff_isComplex.mp h
+    rw [infiniteLocalAdditiveTamagawaMeasure, dite_eq_right h]
+    let e := (InfinitePlace.Completion.ringEquivComplexOfIsComplex hc).symm
+    have he : Measurable e := (InfinitePlace.Completion.isometryEquivComplexOfIsComplex hc).symm.continuous.measurable
+    have hscale (b : ℂ) (hb : b ≠ 0) : ((2 : ℕ) • (volume : Measure ℂ)).map (b * ·) =
+        ((↑(‖b‖₊ ^ 2) : ENNReal))⁻¹ • ((2 : ℕ) • (volume : Measure ℂ)) := by
+      rw [Measure.map_smul, complex_map_mul_left_volume b hb, ← Nat.cast_smul_eq_nsmul ENNReal,
+        ← Nat.cast_smul_eq_nsmul ENNReal, smul_smul, smul_smul, mul_comm]
+      exact (measurable_const_mul b).aemeasurable
+    rw [map_mul_left_map_ringEquiv e he _ _ hscale a.val a.ne_zero, hc.mult_eq_two]
+    have hn : ‖e.symm a.val‖₊ = ‖a.val‖₊ := NNReal.eq
+      ((InfinitePlace.Completion.isometryEquivComplexOfIsComplex hc).isometry.norm_map_of_map_zero
+        (map_zero e.symm) a.val)
+    rw [hn]
+
+open scoped FourierTransform in
+/-- The standard Fourier transform is integrable and has integral the test value at zero. -/
+private theorem infiniteLocal_integral_tamagawaFourier (w : InfinitePlace F)
+    (f : 𝒮ₐ(w.Completion)) :
+    let φ := tamagawaFourier ν∞(w) ψ∞(w) addTest(f)
+    Integrable φ ν∞(w) ∧ (∫ y, φ y ∂ν∞(w)) = addTest(f) 0 := by
+  intro φ
+  let : BorelSpace w.Completion := ⟨rfl⟩
+  by_cases hw : w.IsReal
+  · let e := InfinitePlace.Completion.ringEquivRealOfIsReal hw
+    let m := (InfinitePlace.Completion.isometryEquivRealOfIsReal hw).symm.toHomeomorph.toMeasurableEquiv
+    have hμ : ν∞(w) = (volume : Measure ℝ).map m := dite_eq_left hw
+    obtain ⟨g, hg⟩ := realModelSchwartz w hw f
+    have hf : addTest(f) = fun x ↦ g (e x) := by
+      funext x
+      rw [hg]
+      exact congrArg (fun y ↦ addTest(f) y) (e.symm_apply_apply x).symm
+    have hφ : φ ∘ m = 𝓕 (g : ℝ → ℂ) := by
+      funext t
+      change tamagawaFourier ν∞(w) ψ∞(w) addTest(f) (m t) = _
+      rw [hf, realModelFourier w hw, show e (m t) = t from e.apply_symm_apply t]
+    rw [hμ, integrable_map_equiv, integral_map_equiv]
+    change Integrable (φ ∘ m) volume ∧ (∫ t, (φ ∘ m) t) = _
+    rw [hφ]
+    have hi : Integrable (𝓕 (g : ℝ → ℂ)) := by
+      simpa only [SchwartzMap.fourier_coe] using (𝓕 g).integrable
+    have hinv := congrFun (g.continuous.fourierInv_fourier_eq g.integrable hi) 0
+    rw [Real.fourierInv_eq'] at hinv
+    refine ⟨hi, ?_⟩
+    have hzero : addTest(f) 0 = g 0 :=
+      (congrFun hf 0).trans (congrArg (g : ℝ → ℂ) (map_zero e))
+    rw [hzero]
+    simpa using hinv
+  · have hc : w.IsComplex := InfinitePlace.not_isReal_iff_isComplex.mp hw
+    let e := InfinitePlace.Completion.ringEquivComplexOfIsComplex hc
+    let m := (InfinitePlace.Completion.isometryEquivComplexOfIsComplex hc).symm.toHomeomorph.toMeasurableEquiv
+    have hμ : ν∞(w) = (2 • (volume : Measure ℂ)).map m := dite_eq_right hw
+    obtain ⟨g, hg⟩ := complexModelSchwartz w hc f
+    have hf : addTest(f) = fun x ↦ g (e x) := by
+      funext x
+      rw [hg]
+      exact congrArg (fun y ↦ addTest(f) y) (e.symm_apply_apply x).symm
+    let G := 𝓕 (g : ℂ → ℂ)
+    have hi : Integrable G := by
+      simpa only [G, SchwartzMap.fourier_coe] using (𝓕 g).integrable
+    let H : ℂ → ℂ := fun t ↦ G ((2 : ℝ) • t)
+    have hφ : φ ∘ m = fun t ↦ 2 * H (Complex.conjLIE t) := by
+      funext t
+      change tamagawaFourier ν∞(w) ψ∞(w) addTest(f) (m t) = _
+      rw [hf, complexModelFourier w hc, show e (m t) = t from e.apply_symm_apply t]
+      rfl
+    have hcomp : Integrable (fun t ↦ 2 * H (Complex.conjLIE t)) :=
+      (((Complex.conjLIE.measurePreserving).integrable_comp_emb (g := H)
+        Complex.conjLIE.toHomeomorph.measurableEmbedding).mpr (hi.comp_smul two_ne_zero : Integrable H)).const_mul (2 : ℂ)
+    rw [hμ, integrable_map_equiv, integral_map_equiv]
+    change Integrable (φ ∘ m) (2 • volume) ∧ (∫ t, (φ ∘ m) t ∂(2 • volume)) = _
+    rw [hφ, two_smul]
+    refine ⟨hcomp.add_measure hcomp, ?_⟩
+    rw [integral_add_measure hcomp hcomp, integral_const_mul]
+    have hconj := (Complex.conjLIE.measurePreserving).integral_comp
+      Complex.conjLIE.toHomeomorph.measurableEmbedding H
+    have hzero : addTest(f) 0 = g 0 :=
+      (congrFun hf 0).trans (congrArg (g : ℂ → ℂ) (map_zero e))
+    rw [hconj, show (∫ t, H t) = _ from Measure.integral_comp_smul (volume : Measure ℂ) G 2,
+      Complex.finrank_real_complex, complexLogFourier_finitePart_mass, hzero]
+    norm_num [Complex.real_smul]
+    ring
+
+/-- Paper: Definition B.4.4.1(1), p. 761. The principal value is minus the angular mass
+times the Fourier pairing of the logarithm. The measure for the character with multiplier
+`a` occurs in both the Fourier transform and the outer integral. -/
+theorem infiniteConnesPrincipalValue_apply (w : InfinitePlace F) (a : w.Completionˣ)
+    (f : 𝒮ₐ(w.Completion)) :
+    let ν := ENNReal.ofReal (Real.sqrt (‖a.val‖ ^ w.mult)) • ν∞(w)
+    let ψ := fun x : w.Completion ↦ ψ∞(w) (a.val * x)
+    let K : w.Completion → ℂ := logFourierIntegrand(ν, ψ, J∞(w), addTest(f))
+    Integrable K ν ∧ infiniteConnesPrincipalValue w a f =
+      -archMass(w) * ∫ y, K y ∂ν := by
+  intro ν ψ K
+  let : BorelSpace w.Completion := ⟨rfl⟩
+  let b := ‖a.val‖ ^ w.mult
+  let c := Real.sqrt b
+  have hb : 0 < b := pow_pos (norm_pos_iff.mpr a.ne_zero) _
+  have hc : 0 < c := Real.sqrt_pos.mpr hb
+  let φ := tamagawaFourier ν∞(w) ψ∞(w) addTest(f)
+  obtain ⟨hφi, hφ0⟩ := infiniteLocal_integral_tamagawaFourier w f
+  have hstandard := (exists_infiniteConnesPrincipalValue_prev w).choose_spec f
+  change Integrable (fun y ↦ (J∞(w) y : ℂ) * φ y) ν∞(w) ∧
+    infiniteConnesPrincipalValue_prev w f = -(∫ y, (J∞(w) y : ℂ) * φ y ∂ν∞(w)) at hstandard
+  let H (z : w.Completion) := ((J∞(w) z : ℂ) - (J∞(w) a.val : ℂ)) * φ z
+  have hHi : Integrable H ν∞(w) := by
+    refine (hstandard.1.sub (hφi.const_mul (J∞(w) a.val : ℂ))).congr (ae_of_all _ fun z ↦ ?_)
+    change (J∞(w) z : ℂ) * φ z - (J∞(w) a.val : ℂ) * φ z = H z
+    exact (sub_mul _ _ _).symm
+  let e := (Homeomorph.mulLeft₀ a.val a.ne_zero).toMeasurableEquiv
+  have hmap : (ν∞(w)).map e = ENNReal.ofReal b⁻¹ • ν∞(w) := infiniteLocalAdditive_map_mul w a
+  have h0 : ∀ᵐ y ∂ν∞(w), y ≠ 0 := by
+    rw [ae_iff]
+    simp only [not_not, Set.ofPred_eq_eq_singleton]
+    have hpoint {E : Type} [Zero E] [MeasurableSpace E] (m : E ≃ᵐ w.Completion)
+        (hm : m 0 = 0) (μ : Measure E) (hμ : μ {0} = 0) :
+        (μ.map m) {(0 : w.Completion)} = 0 := by
+      have hpre : m ⁻¹' {(0 : w.Completion)} = {(0 : E)} := by
+        ext t
+        simp only [mem_preimage, mem_singleton_iff, ← hm, m.injective.eq_iff]
+      rw [Measure.map_apply m.measurable (measurableSet_singleton _), hpre, hμ]
+    by_cases hw : w.IsReal
+    · let m := (InfinitePlace.Completion.isometryEquivRealOfIsReal hw).symm.toHomeomorph.toMeasurableEquiv
+      have hμ : ν∞(w) = (volume : Measure ℝ).map m := dite_eq_left hw
+      rw [hμ]
+      exact hpoint m (map_zero (InfinitePlace.Completion.ringEquivRealOfIsReal hw).symm) _ (by simp)
+    · have hc := InfinitePlace.not_isReal_iff_isComplex.mp hw
+      let m := (InfinitePlace.Completion.isometryEquivComplexOfIsComplex hc).symm.toHomeomorph.toMeasurableEquiv
+      have hμ : ν∞(w) = (2 • (volume : Measure ℂ)).map m := dite_eq_right hw
+      rw [hμ, two_smul]
+      exact hpoint m (map_zero (InfinitePlace.Completion.ringEquivComplexOfIsComplex hc).symm) _
+        (by simp)
+  have hK : K =ᵐ[ν∞(w)] fun y ↦ (c : ℂ) * H (e y) := by
+    filter_upwards [h0] with y hy
+    have hFT : tamagawaFourier ν ψ addTest(f) y = (c : ℂ) * φ (e y) := by
+      unfold tamagawaFourier
+      change (∫ x, addTest(f) x * star (ψ∞(w) (a.val * (x * y)) : ℂ)
+        ∂(ENNReal.ofReal c • ν∞(w))) =
+        (c : ℂ) * ∫ x, addTest(f) x * star (ψ∞(w) (x * (a.val * y)) : ℂ) ∂ν∞(w)
+      simp only [mul_left_comm a.val, integral_smul_measure, ENNReal.toReal_ofReal hc.le,
+        Complex.real_smul]
+    have hJ : J∞(w) (e y) = J∞(w) a.val + J∞(w) y := by
+      change Real.log (‖a.val * y‖ ^ w.mult) = _
+      rw [norm_mul, mul_pow, Real.log_mul
+        (pow_ne_zero _ (norm_ne_zero_iff.mpr a.ne_zero)) (pow_ne_zero _ (norm_ne_zero_iff.mpr hy))]
+    change (J∞(w) y : ℂ) * tamagawaFourier ν ψ addTest(f) y = _
+    rw [hFT]
+    change (J∞(w) y : ℂ) * ((c : ℂ) * φ (e y)) =
+      (c : ℂ) * (((J∞(w) (e y) : ℂ) - (J∞(w) a.val : ℂ)) * φ (e y))
+    rw [hJ, Complex.ofReal_add]
+    ring
+  have hi : Integrable (fun y ↦ H (e y)) ν∞(w) := by
+    apply (integrable_map_equiv e H).mp
+    rw [hmap]
+    exact hHi.smul_measure ENNReal.ofReal_ne_top
+  refine ⟨((hi.const_mul (c : ℂ)).congr hK.symm).smul_measure ENNReal.ofReal_ne_top, ?_⟩
+  have hIntegral : (∫ y, K y ∂ν) = ∫ z, H z ∂ν∞(w) := by
+    change (∫ y, K y ∂(ENNReal.ofReal c • ν∞(w))) = _
+    rw [integral_smul_measure, ENNReal.toReal_ofReal hc.le, integral_congr_ae hK, integral_const_mul]
+    change c • ((c : ℂ) * ∫ y, H (e y) ∂ν∞(w)) = _
+    rw [← integral_map_equiv e H, hmap, integral_smul_measure,
+      ENNReal.toReal_ofReal (inv_nonneg.mpr hb.le), Complex.real_smul, Complex.real_smul]
+    have hcc : (c : ℂ) * (c : ℂ) = (b : ℂ) := by
+      rw [← Complex.ofReal_mul, Real.mul_self_sqrt hb.le]
+    rw [Complex.ofReal_inv, ← mul_assoc, hcc, ← mul_assoc,
+      mul_inv_cancel₀ (Complex.ofReal_ne_zero.mpr hb.ne'), one_mul]
+  rw [hIntegral]
+  change archMass(w) * (infiniteConnesPrincipalValue_prev w f +
+    (J∞(w) a.val : ℂ) * addTest(f) 0) = _
+  simp only [H, sub_mul]
+  rw [integral_sub hstandard.1 (hφi.const_mul _), integral_const_mul, hφ0, hstandard.2]
+  ring
+
+/-- Paper: Definition B.4.4.1(1), p. 761. The negative logarithmic Fourier pairing,
+multiplied by the angular mass, is continuous. Both integrations use the self-dual
+measure of the character with multiplier `a`. -/
+theorem exists_infiniteConnesPrincipalValue (w : InfinitePlace F) (a : w.Completionˣ) :
+    ∃ T : StrongDual ℂ (𝒮ₐ(w.Completion)), ∀ f : 𝒮ₐ(w.Completion),
+      let ν := ENNReal.ofReal (Real.sqrt (‖a.val‖ ^ w.mult)) • ν∞(w)
+      let ψ := fun x : w.Completion ↦ ψ∞(w) (a.val * x)
+      let K : w.Completion → ℂ := logFourierIntegrand(ν, ψ, J∞(w), addTest(f))
+      Integrable K ν ∧ T f = -archMass(w) * ∫ y, K y ∂ν :=
+  ⟨infiniteConnesPrincipalValue w a, infiniteConnesPrincipalValue_apply w a⟩
+
+/-- Paper: Lemma before Definition B.4.4.1, p. 761. Changing the character multiplier
+adds the value at zero times the angular mass and the logarithm of the local absolute value. -/
+theorem infiniteConnesPrincipalValue_changeCharacter (w : InfinitePlace F) (a : w.Completionˣ)
+    (f : 𝒮ₐ(w.Completion)) :
+    infiniteConnesPrincipalValue w a f = infiniteConnesPrincipalValue w 1 f +
+      archMass(w) * (Real.log (‖a.val‖ ^ w.mult) : ℂ) * addTest(f) 0 := by
+  change archMass(w) * (_ + (J∞(w) a.val : ℂ) * addTest(f) 0) =
+    archMass(w) * (_ + (J∞(w) (1 : w.Completionˣ).val : ℂ) * addTest(f) 0) + _
+  simp only [Units.val_one, norm_one, one_pow, Real.log_one, Complex.ofReal_zero, zero_mul, add_zero]
+  ring
+
+/-- A Schwartz test that vanishes at zero can be divided by the local norm. A first derivative
+cancels one power near zero, and the remaining inverse norm is integrable in dimension two. -/
+private theorem infiniteConnes_div_norm_integrable (w : InfinitePlace F) (f : 𝒮ₐ(w.Completion))
+    (hf : addTest(f) 0 = 0) :
+    Integrable (fun x : w.Completion ↦ addTest(f) x / ((‖x‖ ^ w.mult : ℝ) : ℂ)) ν∞(w) := by
+  let : BorelSpace w.Completion := ⟨rfl⟩
+  have hmodel {E : Type} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+      [MeasurableSpace E] [BorelSpace E] {μ : Measure E} [μ.IsAddHaarMeasure]
+      (g : 𝓢(E, ℂ)) (n : ℕ) (h0 : g 0 = 0)
+      (hk : IntegrableOn (fun x : E ↦ ‖x‖ / ‖x‖ ^ n) (Metric.ball 0 1) μ) :
+      Integrable (fun x : E ↦ g x / ((‖x‖ ^ n : ℝ) : ℂ)) μ := by
+    let C := SchwartzMap.seminorm ℝ 0 1 g
+    have hlip (x : E) : ‖g x‖ ≤ C * ‖x‖ := by
+      have h := Convex.norm_image_sub_le_of_norm_fderiv_le (𝕜 := ℝ) (f := g) (s := univ)
+        (C := C) (fun y _ ↦ g.differentiableAt)
+        (fun y _ ↦ by
+          rw [← norm_iteratedFDeriv_one]
+          exact g.norm_iteratedFDeriv_le_seminorm ℝ 1 y)
+        convex_univ (mem_univ 0) (mem_univ x)
+      simpa only [h0, sub_zero] using h
+    let B := Metric.ball (0 : E) 1
+    refine Integrable.mono'
+      ((IntegrableOn.integrable_indicator (hk.const_mul C) Metric.isOpen_ball.measurableSet).add
+        (g.integrable (μ := μ)).norm)
+      (g.continuous.measurable.div (Complex.measurable_ofReal.comp
+        (measurable_norm.pow_const n))).aestronglyMeasurable (Eventually.of_forall fun x ↦ ?_)
+    change ‖g x / ((‖x‖ ^ n : ℝ) : ℂ)‖ ≤
+      B.indicator (fun x ↦ C * (‖x‖ / ‖x‖ ^ n)) x + ‖g x‖
+    rw [norm_div, Complex.norm_real, Real.norm_of_nonneg (by positivity : 0 ≤ ‖x‖ ^ n)]
+    by_cases hx : x ∈ B
+    · rw [indicator_of_mem hx, ← mul_div_assoc]
+      exact (div_le_div_of_nonneg_right (hlip x) (by positivity)).trans
+        (le_add_of_nonneg_right (norm_nonneg _))
+    · rw [indicator_of_notMem hx, zero_add]
+      have hx' : 1 ≤ ‖x‖ := by simpa [B, Metric.mem_ball, dist_zero_right] using hx
+      exact div_le_self (norm_nonneg _) (one_le_pow₀ hx')
+  by_cases hw : w.IsReal
+  · let e := InfinitePlace.Completion.ringEquivRealOfIsReal hw
+    let j := InfinitePlace.Completion.isometryEquivRealOfIsReal hw
+    let m := j.symm.toHomeomorph.toMeasurableEquiv
+    have hμ : ν∞(w) = (volume : Measure ℝ).map m := dite_eq_left hw
+    have hm (x : ℝ) : ‖m x‖ = ‖x‖ := j.symm.isometry.norm_map_of_map_zero (map_zero e.symm) x
+    obtain ⟨g, hg⟩ := realModelSchwartz w hw f
+    have h0 : g 0 = 0 := by rw [hg, map_zero]; exact hf
+    rw [hμ, integrable_map_equiv, hw.mult_eq_one]
+    refine (hmodel g 1 h0 ?_).congr (ae_of_all _ fun x ↦ ?_)
+    · refine (integrableOn_const (C := (1 : ℝ)) (μ := volume) (s := Metric.ball 0 1)).congr ?_
+      filter_upwards [ae_restrict_of_ae (Measure.ae_ne volume (0 : ℝ))] with x hx
+      simp [abs_ne_zero.mpr hx]
+    · change g x / ((‖x‖ ^ 1 : ℝ) : ℂ) = addTest(f) (m x) / ((‖m x‖ ^ 1 : ℝ) : ℂ)
+      rw [hg, hm]
+      rfl
+  · have hc : w.IsComplex := InfinitePlace.not_isReal_iff_isComplex.mp hw
+    let e := InfinitePlace.Completion.ringEquivComplexOfIsComplex hc
+    let j := InfinitePlace.Completion.isometryEquivComplexOfIsComplex hc
+    let m := j.symm.toHomeomorph.toMeasurableEquiv
+    have hμ : ν∞(w) = (2 • (volume : Measure ℂ)).map m := dite_eq_right hw
+    have hm (x : ℂ) : ‖m x‖ = ‖x‖ := j.symm.isometry.norm_map_of_map_zero (map_zero e.symm) x
+    obtain ⟨g, hg⟩ := complexModelSchwartz w hc f
+    have h0 : g 0 = 0 := by
+      have h := congrFun hg 0
+      change g 0 = addTest(f) (e.symm 0) at h
+      rw [map_zero e.symm] at h
+      exact h.trans hf
+    have hk : IntegrableOn (fun x : ℂ ↦ ‖x‖ / ‖x‖ ^ 2) (Metric.ball 0 1) := by
+      refine complexLogFourier_finitePart_inv_norm_ball.congr_fun (fun x _ ↦ ?_)
+        Metric.isOpen_ball.measurableSet
+      by_cases hx : ‖x‖ = 0
+      · simp [hx]
+      · rw [pow_two, div_mul_eq_div_div, div_self hx, one_div]
+    have hi := hmodel g 2 h0 hk
+    rw [hμ, integrable_map_equiv, hc.mult_eq_two, two_smul]
+    refine (hi.add_measure hi).congr (ae_of_all _ fun x ↦ ?_)
+    change (g : ℂ → ℂ) x / ((‖x‖ ^ 2 : ℝ) : ℂ) =
+      addTest(f) (m x) / ((‖m x‖ ^ 2 : ℝ) : ℂ)
+    rw [hg, hm]
+    rfl
+
+/-- For tests vanishing at zero, the angular mass cancels the factor in the finite part. -/
+private theorem infiniteConnesPrincipalValue_of_apply_zero (w : InfinitePlace F)
+    (a : w.Completionˣ) (f : 𝒮ₐ(w.Completion)) (hf : addTest(f) 0 = 0) :
+    infiniteConnesPrincipalValue w a f =
+      ∫ x, addTest(f) x / ((‖x‖ ^ w.mult : ℝ) : ℂ) ∂ν∞(w) := by
+  let : BorelSpace w.Completion := ⟨rfl⟩
+  have hp := ((exists_infiniteConnesPrincipalValue_prev w).choose_spec f).2
+  change infiniteConnesPrincipalValue_prev w f = _ at hp
+  let G (x : w.Completion) := addTest(f) x / ((‖x‖ ^ w.mult : ℝ) : ℂ)
+  have hi : Integrable G ν∞(w) := infiniteConnes_div_norm_integrable w f hf
+  have hmeas (ε : ℝ) : MeasurableSet {x : w.Completion | ε ≤ ‖x‖ ^ w.mult} :=
+    measurableSet_le measurable_const (measurable_norm.pow_const _)
+  have hlim : Tendsto (fun ε : ℝ ↦ ∫ x in {x : w.Completion | ε ≤ ‖x‖ ^ w.mult}, G x ∂ν∞(w))
+      (𝓝[>] 0) (𝓝 (∫ x, G x ∂ν∞(w))) := by
+    simp_rw [← integral_indicator (hmeas _)]
+    refine tendsto_integral_filter_of_dominated_convergence (fun x ↦ ‖G x‖)
+      (Eventually.of_forall fun ε ↦ hi.aestronglyMeasurable.indicator (hmeas ε))
+      (Eventually.of_forall fun ε ↦ Eventually.of_forall fun x ↦ norm_indicator_le_norm_self _ _)
+      hi.norm (Eventually.of_forall fun x ↦ ?_)
+    rcases eq_or_ne x 0 with rfl | hx
+    · simp [G, Set.indicator_apply]
+    · refine tendsto_const_nhds.congr' ?_
+      have hn : 0 < ‖x‖ ^ w.mult := pow_pos (norm_pos_iff.mpr hx) _
+      filter_upwards [nhdsWithin_le_nhds (eventually_lt_nhds hn)] with ε hε
+      exact (indicator_of_mem (show ε ≤ ‖x‖ ^ w.mult from hε.le) G).symm
+  change archMass(w) * (infiniteConnesPrincipalValue_prev w f +
+    (J∞(w) a.val : ℂ) * addTest(f) 0) = ∫ x, G x ∂ν∞(w)
+  rw [hf, mul_zero, add_zero, hp]
+  by_cases hw : w.IsReal
+  · have h := (realLogFourier_finitePart w hw f).2.2
+    simp only [hf, mul_zero, zero_mul, add_zero] at h
+    simp only [G, hw.mult_eq_one, pow_one] at hlim
+    have hG : (∫ x, G x ∂ν∞(w)) = ∫ x, addTest(f) x / ((‖x‖ : ℝ) : ℂ) ∂ν∞(w) := by
+      simp only [G, hw.mult_eq_one, pow_one]
+    rw [ite_eq_left hw, hG, tendsto_nhds_unique hlim h]
+    ring
+  · have hc := InfinitePlace.not_isReal_iff_isComplex.mp hw
+    have h := (complexLogFourier_finitePart w hc f).2.2
+    simp only [hf, mul_zero, zero_mul, add_zero] at h
+    simp only [G, hc.mult_eq_two] at hlim
+    have hG : (∫ x, G x ∂ν∞(w)) = ∫ x, addTest(f) x / ((‖x‖ ^ 2 : ℝ) : ℂ) ∂ν∞(w) := by
+      simp only [G, hc.mult_eq_two]
+    rw [ite_eq_right hw, hG, tendsto_nhds_unique hlim h]
+    push_cast
+    ring
+
+/-- Passing from units to the additive field introduces the inverse local norm density. -/
+private theorem infiniteLocal_units_withDensity (w : InfinitePlace F) (g : w.Completion → ℂ) :
+    (Integrable (fun u : w.Completionˣ ↦ g u.val) (infiniteLocalMultiplicativeTamagawaMeasure F w) ↔
+      Integrable (fun x ↦ g x / ((‖x‖ ^ w.mult : ℝ) : ℂ)) ν∞(w)) ∧
+      (∫ u : w.Completionˣ, g u.val ∂(infiniteLocalMultiplicativeTamagawaMeasure F w)) =
+        ∫ x, g x / ((‖x‖ ^ w.mult : ℝ) : ℂ) ∂ν∞(w) := by
+  let K := w.Completion
+  let : BorelSpace K := ⟨rfl⟩
+  let : BorelSpace Kˣ := borelSpace_units_of_continuousInv₀ _
+  have hval := (IsOpenUnits.isOpenEmbedding_unitsVal (M := K)).measurableEmbedding
+  let d : K → ENNReal := fun x ↦ (↑(‖x‖₊ ^ w.mult) : ENNReal)⁻¹
+  have hd : Measurable d := by fun_prop
+  have hdt : ∀ᵐ y ∂(ν∞(w).restrict (range (Units.val : Kˣ → K))), d y < ⊤ := by
+    refine ae_restrict_of_forall_mem hval.measurableSet_range fun y ⟨u, hu⟩ ↦ ?_
+    change ((↑(‖y‖₊ ^ w.mult) : ENNReal)⁻¹) < ⊤
+    rw [← hu]
+    apply ENNReal.inv_lt_top.mpr
+    exact ENNReal.coe_pos.mpr (pow_pos (pos_iff_ne_zero.mpr (nnNorm_ne_zero_iff.mpr u.ne_zero)) _)
+  have hdy (y : K) : (d y).toReal • g y = g y / ((‖y‖ ^ w.mult : ℝ) : ℂ) := by
+    rw [ENNReal.toReal_inv, ENNReal.coe_toReal, NNReal.coe_pow, coe_nnNorm,
+      Complex.real_smul, Complex.ofReal_inv, div_eq_inv_mul]
+  have h0 (y : K) (hy : y ∉ range (Units.val : Kˣ → K)) :
+      g y / ((‖y‖ ^ w.mult : ℝ) : ℂ) = 0 := by
+    have hy0 : y = 0 := by
+      by_contra hn
+      exact hy ⟨Units.mk0 y hn, rfl⟩
+    have hm : w.mult ≠ 0 := (InfinitePlace.mult_ne_zero (w := w))
+    simp [hy0, zero_pow hm]
+  refine ⟨?_, ?_⟩
+  · change Integrable (g ∘ Units.val) ((ν∞(w).withDensity d).comap Units.val) ↔ _
+    rw [← hval.integrable_map_iff (g := g), hval.map_comap,
+      restrict_withDensity hval.measurableSet_range, integrable_withDensity_iff_integrable_smul' hd hdt]
+    simp_rw [hdy]
+    exact integrableOn_iff_integrable_of_support_subset (fun x hx ↦ by
+      by_contra hn
+      exact hx (h0 x hn))
+  · change (∫ u : Kˣ, g u.val ∂(ν∞(w).withDensity d).comap Units.val) = _
+    rw [← hval.integral_map (g := g), hval.map_comap,
+      setIntegral_withDensity_eq_setIntegral_toReal_smul hd hdt _ hval.measurableSet_range]
+    simp_rw [hdy]
+    exact setIntegral_eq_integral_of_forall_compl_eq_zero h0
+
+/-- Paper: Definition B.4.4.1(1), p. 761. At an infinite place, a test supported
+away from zero pairs with the ordinary multiplicative Tamagawa measure for every
+character multiplier. -/
+theorem infiniteConnesPrincipalValue_of_notMem_tsupport (w : InfinitePlace F)
+    (a : w.Completionˣ) (f : 𝒮ₐ(w.Completion)) (_hf : 0 ∉ tsupport (addTest(f))) :
+    infiniteConnesPrincipalValue w a f = ∫ u : w.Completionˣ, addTest(f) u.val
+      ∂(infiniteLocalMultiplicativeTamagawaMeasure F w) := by
+  have hf : addTest(f) 0 = 0 := by
+    by_contra hn
+    exact _hf (subset_closure hn)
+  exact (infiniteConnesPrincipalValue_of_apply_zero w a f hf).trans
+    (infiniteLocal_units_withDensity w addTest(f)).2.symm
+
+/-- The canonical-scale additive formula used for the real local term of
+`Ch14_ZerosHecke/Sec1` through its multiplicative counterpart. -/
+theorem realConnesPrincipalValue_of_apply_zero_prev (w : InfinitePlace F) (_hw : w.IsReal)
     (f : 𝒮ₐ(w.Completion)) (_hf : addTest(f) 0 = 0) :
-    infiniteConnesPrincipalValue w f =
+    infiniteConnesPrincipalValue_prev w f =
       (1 / 2 : ℂ) * ∫ x, addTest(f) x / ((‖x‖ : ℝ) : ℂ) ∂ν∞(w) := by
-  have hT := ((exists_infiniteConnesPrincipalValue w).choose_spec f).2
-  change infiniteConnesPrincipalValue w f = _ at hT
+  have hT := ((exists_infiniteConnesPrincipalValue_prev w).choose_spec f).2
+  change infiniteConnesPrincipalValue_prev w f = _ at hT
   have hL := (realLogFourier_finitePart w _hw f).2.2
   simp only [_hf, mul_zero, zero_mul, add_zero] at hL
   let : BorelSpace w.Completion := ⟨rfl⟩
@@ -5991,6 +6511,17 @@ theorem realConnesPrincipalValue_of_apply_zero (w : InfinitePlace F) (_hw : w.Is
       filter_upwards [nhdsWithin_le_nhds (eventually_lt_nhds (norm_pos_iff.mpr hx))] with ε hε
       rw [indicator_of_mem (show ε ≤ ‖x‖ from hε.le)]
   rw [hT, tendsto_nhds_unique hlim hL]
+  ring
+
+/-- Paper: Definition B.4.4.1(1), p. 761. At a real place the principal value on
+a test vanishing at zero equals its ordinary integral with weight `1/|x|`. -/
+theorem realConnesPrincipalValue_of_apply_zero (w : InfinitePlace F) (_hw : w.IsReal)
+    (a : w.Completionˣ) (f : 𝒮ₐ(w.Completion)) (_hf : addTest(f) 0 = 0) :
+    infiniteConnesPrincipalValue w a f =
+      ∫ x, addTest(f) x / ((‖x‖ : ℝ) : ℂ) ∂ν∞(w) := by
+  change archMass(w) * (infiniteConnesPrincipalValue_prev w f +
+    (J∞(w) a.val : ℂ) * addTest(f) 0) = _
+  rw [ite_eq_left _hw, _hf, mul_zero, add_zero, realConnesPrincipalValue_of_apply_zero_prev w _hw f _hf]
   ring
 
 /-- Good subgroups of the units of a finite completion are open, because the dual
@@ -6168,7 +6699,7 @@ private theorem finiteUnits_stage_finiteDimensional (v : Primes(F))
   bruhatCompactSupportStage_finiteDimensional_of_isOpen a e C
     (finiteUnits_goodSubgroup_isOpen v _ a.property.2.2.1)
 
-/-- Paper: Definition B.4.4.1(2), p. 620. Translation of the zero-extended
+/-- Paper: Definition B.4.4.1(2), p. 761. Translation of the zero-extended
 test after inverse square-root weighting gives a continuous linear map to additive tests. -/
 theorem exists_finiteWeilTestMap (v : Primes(F)) :
     ∃ A : 𝒟((v.adicCompletion F)ˣ) →L[ℂ] 𝒮ₐ(v.adicCompletion F),
@@ -6780,7 +7311,7 @@ private theorem weilTest_weight_contDiffAt {V : Type*} [NormedAddCommGroup V]
     (Real.contDiffAt_sqrt (pow_ne_zero m (norm_ne_zero_iff.mpr hz))).comp z h1
   exact Complex.ofRealCLM.contDiff.contDiffAt.comp z h2
 
-/-- Paper: Definition B.4.4.1(2), p. 620. The weighted translate of a
+/-- Paper: Definition B.4.4.1(2), p. 761. The weighted translate of a
 multiplicative test at an infinite place is an additive test, continuously in the original test. -/
 theorem exists_infiniteWeilTestMap (w : InfinitePlace F) :
     ∃ A : 𝒟(w.Completionˣ) →L[ℂ] 𝒮ₐ(w.Completion),
@@ -6813,25 +7344,151 @@ theorem exists_infiniteWeilTestMap (w : InfinitePlace F) :
       (Complex.contDiff_exp (𝕜 := ℝ)) hEd w.mult (weilTest_weight_contDiffAt w.mult)
     exact hex.elim fun A hA ↦ ⟨A, fun f x ↦ hA f x⟩
 
-/-- Paper: Definition B.4.4.1(2), p. 620. The finite multiplicative
-principal value applies Connes's functional to the weighted translated test.
-Deviation: The multiplier parametrizes the additive character used by Lemma B.4.4.4. -/
+/-- Paper: Definition B.4.4.1(2), p. 761. The finite multiplicative
+principal value applies Connes's functional to the weighted translated test. -/
 def finiteConnesWeilPrincipalValue (v : Primes(F)) (a : (v.adicCompletion F)ˣ) :
     StrongDual ℂ (𝒟((v.adicCompletion F)ˣ)) :=
   (finiteConnesPrincipalValue v a).comp (exists_finiteWeilTestMap v).choose
 
-/-- Paper: Definition B.4.4.1(2), p. 620. The infinite multiplicative
-principal value applies Connes's functional to the weighted translated test. -/
-def infiniteConnesWeilPrincipalValue (w : InfinitePlace F) :
+/-- Paper: Definition B.4.4.1(2), p. 761. For the character of multiplier
+`a`, the multiplicative principal value acts on the zero-extended weighted translate.
+Its normalization is the multiplicative Tamagawa measure at the place. -/
+def infiniteConnesWeilPrincipalValue (w : InfinitePlace F) (a : w.Completionˣ) :
     StrongDual ℂ (𝒟(w.Completionˣ)) :=
-  (infiniteConnesPrincipalValue w).comp (exists_infiniteWeilTestMap w).choose
+  (infiniteConnesPrincipalValue w a).comp (exists_infiniteWeilTestMap w).choose
 
-/-- Paper: Definition B.4.4.1(2), p. 620. At a real place a test vanishing
-at one has its principal value given by the canonical ordinary integral. -/
-theorem realConnesWeilPrincipalValue_of_apply_one_zero (w : InfinitePlace F)
+/-- Evaluation of the multiplicative principal value on its additive test. -/
+theorem infiniteConnesWeilPrincipalValue_apply (w : InfinitePlace F)
+    (a : w.Completionˣ) (f : 𝒟(w.Completionˣ)) :
+    infiniteConnesWeilPrincipalValue w a f =
+      infiniteConnesPrincipalValue w a ((exists_infiniteWeilTestMap w).choose f) := rfl
+
+/-- The earlier standard-character principal value uses canonical measure. The local
+matching proofs in this file and the integral proof in `Ch14_ZerosHecke/Sec1` use it. -/
+def infiniteConnesWeilPrincipalValue_prev (w : InfinitePlace F) :
+    StrongDual ℂ (𝒟(w.Completionˣ)) :=
+  (infiniteConnesPrincipalValue_prev w).comp (exists_infiniteWeilTestMap w).choose
+
+/-- At the standard character the Tamagawa principal value is the angular mass
+times the earlier canonical-measure principal value. -/
+theorem infiniteConnesWeilPrincipalValue_one (w : InfinitePlace F) (f : 𝒟(w.Completionˣ)) :
+    infiniteConnesWeilPrincipalValue w 1 f =
+      archMass(w) * infiniteConnesWeilPrincipalValue_prev w f := by
+  let h := (exists_infiniteWeilTestMap w).choose f
+  change archMass(w) * (infiniteConnesPrincipalValue_prev w h +
+    (J∞(w) (1 : w.Completionˣ).val : ℂ) * addTest(h) 0) =
+      archMass(w) * infiniteConnesPrincipalValue_prev w h
+  simp only [Units.val_one, norm_one, one_pow, Real.log_one, Complex.ofReal_zero, zero_mul, add_zero]
+
+/-- The translated additive test has value `f 1` at the origin. -/
+private theorem infiniteWeilTest_apply_zero (w : InfinitePlace F) (f : 𝒟(w.Completionˣ)) :
+    addTest((exists_infiniteWeilTestMap w).choose f) 0 = f.val 1 := by
+  rw [(exists_infiniteWeilTestMap w).choose_spec f]
+  simp only [add_zero, norm_one, one_pow, Real.sqrt_one, Complex.ofReal_one, div_one]
+  rw [← Units.val_one, Units.val_injective.extend_apply]
+
+/-- Translating back to the unit variable converts the additive kernel to the Weil
+integrand, with one local norm supplied by the Tamagawa density. -/
+private theorem infiniteWeilIntegrand_changeVariables (w : InfinitePlace F) (f : 𝒟(w.Completionˣ)) :
+    let g := (exists_infiniteWeilTestMap w).choose f
+    let G (x : w.Completion) := addTest(g) x / ((‖x‖ ^ w.mult : ℝ) : ℂ)
+    let H (u : w.Completionˣ) := f.val u * (Real.sqrt (‖u.val‖ ^ w.mult) : ℂ) /
+      ((‖1 - u.val‖ ^ w.mult : ℝ) : ℂ)
+    (Integrable H (infiniteLocalMultiplicativeTamagawaMeasure F w) ↔ Integrable G ν∞(w)) ∧
+      (∫ u, H u ∂(infiniteLocalMultiplicativeTamagawaMeasure F w)) = ∫ x, G x ∂ν∞(w) := by
+  intro g G H
+  let : BorelSpace w.Completion := ⟨rfl⟩
+  let : (ν∞(w)).IsAddHaarMeasure := infiniteLocalAdditiveTamagawaMeasure_haar F w
+  let D (y : w.Completion) := ((‖y‖ ^ w.mult : ℝ) : ℂ)
+  let P (y : w.Completion) := G (y - 1) * D y
+  have hP (u : w.Completionˣ) : P u.val = H u := by
+    have he : addTest(g) (u.val - 1) =
+        f.val u / (Real.sqrt (‖u.val‖ ^ w.mult) : ℂ) := by
+      rw [(exists_infiniteWeilTestMap w).choose_spec f]
+      change Function.extend Units.val f.val (fun _ ↦ 0) (1 + (u.val - 1)) /
+        (Real.sqrt (‖1 + (u.val - 1)‖ ^ w.mult) : ℂ) = _
+      rw [show 1 + (u.val - 1) = u.val by ring, Units.val_injective.extend_apply]
+    let b := Real.sqrt (‖u.val‖ ^ w.mult)
+    have hD : D u.val = (b : ℂ) * (b : ℂ) := by
+      rw [← Complex.ofReal_mul, Real.mul_self_sqrt (by positivity)]
+    have hb : (b : ℂ) ≠ 0 :=
+      Complex.ofReal_ne_zero.mpr (Real.sqrt_pos.mpr (pow_pos (norm_pos_iff.mpr u.ne_zero) _)).ne'
+    change addTest(g) (u.val - 1) / ((‖u.val - 1‖ ^ w.mult : ℝ) : ℂ) * D u.val = _
+    rw [he, norm_sub_rev u.val, hD]
+    change f.val u / (b : ℂ) / _ * ((b : ℂ) * (b : ℂ)) = f.val u * (b : ℂ) / _
+    rw [div_mul_eq_mul_div, ← mul_assoc (f.val u / (b : ℂ)), div_mul_cancel₀ _ hb]
+  have hQ (y : w.Completion) : P y / D y = G (y - 1) := by
+    by_cases hy : y = 0
+    · have h0 : addTest(g) (-1) = 0 := by
+        rw [(exists_infiniteWeilTestMap w).choose_spec f]
+        simp
+      subst y
+      change G ((0 : w.Completion) - 1) * D 0 / D 0 = G (0 - 1)
+      rw [zero_sub]
+      have hG : G (-1) = 0 := by
+        change addTest(g) (-1) / _ = 0
+        rw [h0, zero_div]
+      rw [hG, zero_mul, zero_div]
+    · exact mul_div_cancel_right₀ _ (Complex.ofReal_ne_zero.mpr
+        (pow_ne_zero _ (norm_ne_zero_iff.mpr hy)))
+  have hT := infiniteLocal_units_withDensity w P
+  let μ := infiniteLocalMultiplicativeTamagawaMeasure F w
+  change (Integrable (fun u : w.Completionˣ ↦ P u.val) μ ↔
+      Integrable (fun y ↦ P y / D y) ν∞(w)) ∧
+      (∫ u : w.Completionˣ, P u.val ∂μ) = ∫ y, P y / D y ∂ν∞(w) at hT
+  simp only [hP, hQ] at hT
+  let e := (Homeomorph.subRight (1 : w.Completion)).toMeasurableEquiv
+  have he : MeasurePreserving e ν∞(w) ν∞(w) := by
+    change MeasurePreserving (fun y : w.Completion ↦ y - 1) ν∞(w) ν∞(w)
+    simpa only [sub_eq_add_neg] using measurePreserving_add_right ν∞(w) (-1 : w.Completion)
+  have hi := he.integrable_comp_emb e.measurableEmbedding (g := G)
+  have hv := he.integral_comp e.measurableEmbedding G
+  change (Integrable H _ ↔ Integrable G ν∞(w)) ∧ _ = _
+  change (Integrable H _ ↔ Integrable (G ∘ e) ν∞(w)) ∧ _ = ∫ y, G (e y) ∂ν∞(w) at hT
+  exact ⟨hT.1.trans hi, hT.2.trans hv⟩
+
+/-- Paper: Definition B.4.4.1(2), p. 761. At either infinite place, vanishing at
+one makes the translated singular kernel absolutely integrable for Tamagawa measure. -/
+theorem integrable_infiniteWeilIntegrand_of_apply_one_zero (w : InfinitePlace F)
+    (f : 𝒟(w.Completionˣ)) (_hf : f.val 1 = 0) :
+    Integrable (fun u : w.Completionˣ ↦ f.val u * (Real.sqrt (‖u.val‖ ^ w.mult) : ℂ) /
+      ((‖1 - u.val‖ ^ w.mult : ℝ) : ℂ)) (infiniteLocalMultiplicativeTamagawaMeasure F w) := by
+  apply (infiniteWeilIntegrand_changeVariables w f).1.mpr
+  apply infiniteConnes_div_norm_integrable
+  rw [infiniteWeilTest_apply_zero, _hf]
+
+/-- Paper: Definition B.4.4.1(2), p. 761. At a complex place the same
+ordinary integral uses the squared complex modulus as the local absolute value. -/
+theorem complexConnesWeilPrincipalValue_of_apply_one_zero (w : InfinitePlace F)
+    (_hw : w.IsComplex) (a : w.Completionˣ) (f : 𝒟(w.Completionˣ)) (_hf : f.val 1 = 0) :
+    let μ := infiniteLocalMultiplicativeTamagawaMeasure F w
+    infiniteConnesWeilPrincipalValue w a f =
+      ∫ u : w.Completionˣ, f.val u * (Real.sqrt (‖u.val‖ ^ 2) : ℂ) /
+        ((‖1 - u.val‖ ^ 2 : ℝ) : ℂ) ∂μ := by
+  intro μ
+  rw [infiniteConnesWeilPrincipalValue_apply,
+    infiniteConnesPrincipalValue_of_apply_zero w a _ (by rw [infiniteWeilTest_apply_zero, _hf])]
+  simpa only [_hw.mult_eq_two] using (infiniteWeilIntegrand_changeVariables w f).2.symm
+
+/-- Dividing the standard-character Tamagawa principal value by the angular mass
+recovers the canonical local term used in `Ch14_ZerosHecke/Sec1`. -/
+theorem infiniteConnesPrincipalValue_one_div_angularMass (w : InfinitePlace F)
+    (f : 𝒟(w.Completionˣ)) :
+    infiniteConnesWeilPrincipalValue w 1 f / archMass(w) =
+      infiniteConnesWeilPrincipalValue_prev w f := by
+  rw [infiniteConnesWeilPrincipalValue_one]
+  have hM : archMass(w) ≠ 0 := by
+    split_ifs
+    · norm_num
+    · exact mul_ne_zero (by norm_num) (Complex.ofReal_ne_zero.mpr Real.pi_pos.ne')
+  exact mul_div_cancel_left₀ _ hM
+
+/-- The standard-character canonical-scale formula used in `Ch14_ZerosHecke/Sec1`
+has half the real multiplicative Tamagawa measure. -/
+theorem realConnesWeilPrincipalValue_of_apply_one_zero_prev (w : InfinitePlace F)
     (_hw : w.IsReal) (f : 𝒟(w.Completionˣ)) (_hf : f.val 1 = 0) :
     let μ := infiniteLocalMultiplicativeTamagawaMeasure F w
-    (infiniteConnesWeilPrincipalValue w) f =
+    (infiniteConnesWeilPrincipalValue_prev w) f =
       (1 / 2 : ℂ) * ∫ u : w.Completionˣ,
         f.val u * (Real.sqrt ‖u.val‖ : ℂ) / ((‖1 - u.val‖ : ℝ) : ℂ) ∂μ := by
   intro μ
@@ -6851,8 +7508,8 @@ theorem realConnesWeilPrincipalValue_of_apply_one_zero (w : InfinitePlace F)
     rw [hA]
     change Fz (1 + 0) / _ = 0
     rw [add_zero, ← Units.val_one, hFu, _hf, zero_div]
-  change infiniteConnesPrincipalValue w ((exists_infiniteWeilTestMap w).choose f) = _
-  rw [realConnesPrincipalValue_of_apply_zero w _hw _ h0]
+  change infiniteConnesPrincipalValue_prev w ((exists_infiniteWeilTestMap w).choose f) = _
+  rw [realConnesPrincipalValue_of_apply_zero_prev w _hw _ h0]
   congr 1
   let G : w.Completion → ℂ := fun y ↦ Fz y / (Real.sqrt ‖y‖ : ℂ) / ((‖y - 1‖ : ℝ) : ℂ)
   -- Translation invariance moves the singularity from zero to one.
@@ -6898,11 +7555,33 @@ theorem realConnesWeilPrincipalValue_of_apply_one_zero (w : InfinitePlace F)
     simp only [d, hmult, pow_one]
     exact ENNReal.inv_lt_top.mpr (by simp [← hu])
 
+/-- Paper: Definition B.4.4.1(2), p. 761. For any character multiplier the
+translated principal value at a real place agrees with the ordinary Tamagawa integral
+on tests vanishing at one. -/
+theorem realConnesWeilPrincipalValue_of_apply_one_zero (w : InfinitePlace F)
+    (_hw : w.IsReal) (a : w.Completionˣ) (f : 𝒟(w.Completionˣ)) (_hf : f.val 1 = 0) :
+    let μ := infiniteLocalMultiplicativeTamagawaMeasure F w
+    infiniteConnesWeilPrincipalValue w a f =
+      ∫ u : w.Completionˣ, f.val u * (Real.sqrt ‖u.val‖ : ℂ) /
+        ((‖1 - u.val‖ : ℝ) : ℂ) ∂μ := by
+  let h := (exists_infiniteWeilTestMap w).choose f
+  have h0 : addTest(h) 0 = 0 := by
+    rw [(exists_infiniteWeilTestMap w).choose_spec f]
+    simp only [add_zero, norm_one, one_pow, Real.sqrt_one, Complex.ofReal_one, div_one]
+    rw [← Units.val_one, Units.val_injective.extend_apply, _hf]
+  rw [infiniteConnesWeilPrincipalValue_apply, infiniteConnesPrincipalValue_changeCharacter]
+  change _ + _ * addTest(h) 0 = _
+  rw [h0, mul_zero, add_zero]
+  have hv := infiniteConnesPrincipalValue_one_div_angularMass w f
+  rw [infiniteConnesWeilPrincipalValue_apply, ite_eq_left _hw,
+    realConnesWeilPrincipalValue_of_apply_one_zero_prev w _hw f _hf] at hv
+  linear_combination 2 * hv
+
 local notation "finiteWeilIntegrand(" v ", " f ")" =>
   (fun u : (HeightOneSpectrum.adicCompletion F v)ˣ ↦
     f u * (Real.sqrt ‖u.val‖ : ℂ) / ((‖1 - u.val‖ : ℝ) : ℂ))
 
-/-- Paper: Remark B.4.4.2, p. 620. For the finite local norm the canonical
+/-- Paper: Remark B.4.4.2, p. 762. For the finite local norm the canonical
 multiplicative Haar measure gives an integer-unit shell mass equal to the log prime norm. -/
 theorem finiteCanonicalHaar_eq_smul_tamagawa (v : Primes(F)) :
     letI : ProperSpace (v.adicCompletion F) := properSpace_adicCompletion v
@@ -6964,7 +7643,7 @@ theorem finiteCanonicalHaar_eq_smul_tamagawa (v : Primes(F)) :
   have hqval : (q.val : ℝ) = q(v) := by simp [q]
   simpa only [hker, hqval] using haar_logGrowth_of_cyclic_range m hm hq hrange μ𝔭(v)
 
-/-- Paper: Remark B.4.4.2, p. 620. For the infinite local module, dividing
+/-- Paper: Remark B.4.4.2, p. 762. For the infinite local module, dividing
 Tamagawa measure by two at a real place or by two pi at a complex place gives canonical Haar measure. -/
 theorem infiniteCanonicalHaar_eq_smul_tamagawa (w : InfinitePlace F) :
     letI : SecondCountableTopology w.Completion :=
@@ -7066,7 +7745,7 @@ theorem infiniteCanonicalHaar_eq_smul_tamagawa (w : InfinitePlace F) :
   field_simp
   ring
 
-/-- Paper: Lemma B.4.4.3, p. 620. If the locally constant test vanishes
+/-- Paper: Lemma B.4.4.3, p. 762. If the locally constant test vanishes
 at one, the finite principal value is the ordinary integrable local term. -/
 theorem finiteConnesWeilPrincipalValue_of_apply_one_zero (v : Primes(F))
     (f : 𝒟((v.adicCompletion F)ˣ)) (_hf : f.val 1 = 0) :
@@ -7163,9 +7842,6 @@ theorem finiteConnesWeilPrincipalValue_of_apply_one_zero (v : Primes(F))
   have e3 : ∫ u : Kˣ, Q u.val ∂μ𝔭(v) = ∫ u, finiteWeilIntegrand(v, f.val) u ∂μ𝔭(v) :=
     integral_congr_ae (ae_of_all _ hQ)
   exact ⟨((key Q).1.mpr hHI).congr (ae_of_all _ hQ), e1.trans (e2.trans e3)⟩
-
--- TODO(paper-gap): Equation (B.4.4.6) gives the wrong sign and scale for
--- the restriction of T, and Fourier transformation requires an additive test space.
 
 /-- Connes's principal value for the standard character is minus the unit mass times the
 logarithmic Fourier pairing. -/
@@ -7326,12 +8002,9 @@ private theorem existsUnique_finiteWeilFourierDistribution_sphere_fourier_one (v
   exact_mod_cast (ENNReal.toReal_pos (hSo.measure_pos _ ⟨1, by simp [S]⟩).ne'
     hSc.measure_lt_top.ne).ne'
 
-/-- Paper: Lemma B.4.4.3, pp. 620–621. The translated Fourier
+/-- Paper: Lemma B.4.4.3, pp. 762–763. The translated Fourier
 distribution is normalized on the Fourier transform of the integer-unit indicator.
-It evaluates the finite multiplicative principal value on inverse square-root weighted tests.
-Deviation: The distribution is on the full additive test space. Its restriction away
-from one is minus the specified density divided by the mass of the integer units.
-The evaluation identity extends to all multiplicative tests by the weighted translation. -/
+It evaluates the finite multiplicative principal value on inverse square-root weighted tests. -/
 theorem existsUnique_finiteWeilFourierDistribution (v : Primes(F)) :
     let normalized := fun T : StrongDual ℂ (𝒮ₐ(v.adicCompletion F)) ↦
       (∀ f : 𝒮ₐ(v.adicCompletion F), addTest(f) 1 = 0 →
@@ -7470,7 +8143,7 @@ theorem existsUnique_finiteWeilFourierDistribution (v : Primes(F)) :
     _ = T (f - a • h) + a * T h := by rw [hSa _ hdec, hA _ hdec, hSh', hTh]
     _ = T f := by rw [map_sub, map_smul, smul_eq_mul]; ring
 
-/-- Paper: Lemma B.4.4.4(1), p. 622. Changing the finite additive
+/-- Paper: Lemma B.4.4.4(1), p. 764. Changing the finite additive
 character by a multiplier adds a multiple of evaluation at zero to Connes's principal value. -/
 theorem finiteConnesPrincipalValue_changeCharacter (v : Primes(F))
     (a : (v.adicCompletion F)ˣ) (f : 𝒮ₐ(v.adicCompletion F)) :
@@ -7508,7 +8181,7 @@ theorem finiteConnesPrincipalValue_changeCharacter (v : Primes(F))
   push_cast
   ring
 
-/-- Paper: Lemma B.4.4.4(2), p. 622. The same change of character
+/-- Paper: Lemma B.4.4.4(2), p. 764. The same change of character
 adds a multiple of evaluation at one to the multiplicative principal value. -/
 theorem finiteConnesWeilPrincipalValue_changeCharacter (v : Primes(F))
     (a : (v.adicCompletion F)ˣ) (f : 𝒟((v.adicCompletion F)ˣ)) :
@@ -7524,10 +8197,6 @@ theorem finiteConnesWeilPrincipalValue_changeCharacter (v : Primes(F))
   exact (finiteConnesPrincipalValue_changeCharacter v a (A f)).trans
     (congrArg (fun z : ℂ ↦ finiteConnesWeilPrincipalValue v 1 f +
       ((V𝔭(v) * Real.log ‖a.val‖ / Real.log q(v) : ℝ) : ℂ) * z) hzero)
-
--- TODO(paper-gap): In the proof on p. 623 (footnote 24), the annihilator of
--- the maximal ideal is the inverse maximal ideal times the inverse different.
--- The second indicator in the printed display uses the different itself.
 
 local notation "differentExp(" v ")" =>
   multiplicity (HeightOneSpectrum.asIdeal v) (differentIdeal ℤ (𝓞 F))
@@ -7685,15 +8354,8 @@ private theorem explicitFormula_closedBall_log_mul (v : Primes(F))
 
 end ExplicitFormulaUnitsIndicator
 
-/-- Paper: Lemma B.4.4.5, p. 622, in the one remaining case `f = 1_{O_v^×}`.
-The rescaled principal value of the integer-unit indicator is minus the local
-different contribution. The two integrals of the unit-subtracted finite part
-vanish on this test, so this is exactly the constant by which
-`finiteConnesWeilPrincipalValue_eq_finitePart` fails for a general test.
-It is the calculation of pp. 622--623: the Fourier transform of the indicator
-of `-1 + O_v^×` against the normalized logarithm, whose printed form carries the
-footnote "the right side should be double-checked"; see the `TODO(paper-gap)`
-note directly above. -/
+/-- Paper: Lemma B.4.4.5, pp. 765–766. On the indicator of the integer units the
+rescaled principal value is minus the different exponent times the logarithm of the prime norm. -/
 theorem finiteConnesWeilPrincipalValue_unitsIndicator (v : Primes(F)) :
     ∃ b : 𝒟((v.adicCompletion F)ˣ),
       b.val = indicator ((O(v)).units : Set (v.adicCompletion F)ˣ) (fun _ ↦ 1) ∧
@@ -7918,7 +8580,7 @@ theorem finiteConnesWeilPrincipalValue_unitsIndicator (v : Primes(F)) :
   rw [hM2n]
   ring
 
-/-- Paper: Lemma B.4.4.5, p. 622. The rescaled finite principal value is
+/-- Paper: Lemma B.4.4.5, p. 765. The rescaled finite principal value is
 the unit-subtracted finite part with the different correction. -/
 theorem finiteConnesWeilPrincipalValue_eq_finitePart (v : Primes(F))
     (f : 𝒟((v.adicCompletion F)ˣ)) :
@@ -8074,7 +8736,7 @@ private theorem finiteConnesWeilPrincipalValue_integerUnits_test
   rw [hOut, hIn, hfOne, add_zero, mul_zero, zero_sub, mul_one] at hValue
   exact hValue
 
-/-- Paper: Lemma B.4.4.5, p. 622. The integer-unit indicator detects
+/-- Paper: Lemma B.4.4.5, p. 765. The integer-unit indicator detects
 the different contribution to the Fourier-defined principal value. The
 unit-subtracted finite part is zero on this test. -/
 theorem finiteConnesWeilPrincipalValue_integerUnits (v : Primes(F)) :
@@ -8095,7 +8757,7 @@ theorem finiteConnesWeilPrincipalValue_integerUnits (v : Primes(F)) :
     finiteWeilScale(v) (((differentExp(v) : ℝ) * Real.log q(v) : ℝ) : ℂ)
     (fun f ↦ (finiteConnesWeilPrincipalValue_eq_finitePart v f).2.2)
 
-/-- Paper: Remark B.4.4.6, p. 623. A finite local test agrees with its value at
+/-- Paper: Remark B.4.4.6, p. 765. A finite local test agrees with its value at
 one on a neighborhood of one, so the unit-subtracted integrand vanishes there. -/
 theorem finiteWeilTest_eventually_eq_at_one (v : Primes(F)) (f : 𝒟((v.adicCompletion F)ˣ)) :
     ∀ᶠ u in 𝓝 (1 : (v.adicCompletion F)ˣ), f.val u = f.val 1 := by
@@ -8159,12 +8821,12 @@ end PrincipalValues
 
 section IdelicExplicitFormula
 
-/-- Paper: Theorem B.4.4.7, p. 623. Use the meromorphic continuation
+/-- Paper: Theorem B.4.4.7, p. 766. Use the meromorphic continuation
 from §3.2 to read off each zero's multiplicity in its norm-twist coordinate. -/
 def explicitFormulaCompletedHeckeL (χ : U[F]) : ℂ → ℂ :=
   (completedHeckeL_exists_continuation χ).choose
 
-/-- Paper: Theorem B.4.4.7, p. 623. The continued function is in
+/-- Paper: Theorem B.4.4.7, p. 766. The continued function is in
 meromorphic normal form and agrees with the completed Euler product on the right half-plane. -/
 theorem explicitFormulaCompletedHeckeL_spec (χ : U[F]) :
     MeromorphicNFOn (explicitFormulaCompletedHeckeL χ) univ ∧
@@ -8706,14 +9368,7 @@ private theorem explicitFormula_restrict_stage {G H : Type*} [CommGroup G] [Topo
 
 end ExplicitFormulaTestMaps
 
--- TODO(paper-gap): The printed sum omits zero multiplicity. In (B.4.4.16)
--- the corrected archimedean Fourier pairing is already canonically normalized.
--- The proof on p. 625 also needs the norm-one volume divisor in D(φ) and
--- a comparison of the Mellin local terms with the principal values (footnote 27).
--- For (B.4.4.22), compact norm support handles nonunit shells at large primes.
--- Invariance under the local units at almost every prime makes the unit-shell test constant.
-
-/-- Paper: Theorem B.4.4.7, p. 626. Restriction along the closed embedding of the
+/-- Paper: Theorem B.4.4.7, p. 766. Restriction along the closed embedding of the
 units of a finite completion into the idele classes is a continuous linear map of
 compactly supported test spaces. -/
 theorem idelicExplicitFormula_finiteTestMap (v : Primes(F)) :
@@ -8819,7 +9474,7 @@ private theorem explicitFormula_isBruhatContDiff_comp {G H : Type*} [CommGroup G
   change f₀ (j (e.equiv.symm _)) = f₀ (e'.equiv.symm (e'.equiv (j (e.equiv.symm _))))
   rw [e'.equiv.symm_apply_apply]
 
-/-- Paper: Theorem B.4.4.7, p. 626. Restriction of test functions along a continuous
+/-- Paper: Theorem B.4.4.7, p. 766. Restriction of test functions along a continuous
 homomorphism with compact preimages out of the units of an archimedean completion is
 continuous on every fixed-support stage `(a, e, C)` of `H`. The restricted functions are
 invariant under one good subgroup `k'` with `ι k' ≤ a.2`, vanish off the compact set
@@ -8838,7 +9493,7 @@ theorem bruhatCompactSupport_infiniteRestrict_stage (w : InfinitePlace F) {H : T
     Continuous (R ∘ bruhatCompactSupportStageInclusion a e C) :=
   explicitFormula_restrict_stage ⟨ι, _hι⟩ _hpre R _hR a e C
 
-/-- Paper: Theorem B.4.4.7, p. 626. Restriction along the closed embedding of the
+/-- Paper: Theorem B.4.4.7, p. 766. Restriction along the closed embedding of the
 units of an archimedean completion into the idele classes is a continuous linear map of
 compactly supported test spaces. -/
 theorem idelicExplicitFormula_infiniteTestMap (w : InfinitePlace F) :
@@ -8869,7 +9524,7 @@ theorem idelicExplicitFormula_infiniteTestMap (w : InfinitePlace F) :
         (⟨p.val.comp R, fun a e C ↦ p.property.comp (hstage a e C)⟩ : P)
   exact ⟨⟨R, hR⟩, fun _ _ ↦ rfl⟩
 
-/-- Paper: Theorem B.4.4.7, p. 626. Integration against a continuous function on the
+/-- Paper: Theorem B.4.4.7, p. 766. Integration against a continuous function on the
 idele classes is a continuous linear functional on the compactly supported test space. -/
 theorem idelicExplicitFormula_integralDistribution (c : C[F] → ℂ) (_hc : Continuous c) :
     ∃ D : StrongDual ℂ (𝒟(C[F])), ∀ f : 𝒟(C[F]), D f = ∫ g, f.val g * c g ∂classMeasure := by
@@ -8895,7 +9550,7 @@ theorem idelicExplicitFormula_integralDistribution (c : C[F] → ℂ) (_hc : Con
         (explicitStage_integral_continuous classMeasure c _hc a e C)⟩ : P)
   exact ⟨⟨D, hD⟩, fun _ ↦ rfl⟩
 
-/-- Paper: Lemma B.4.4.9, pp. 624–625. The zeros of the completed Hecke L-function of a
+/-- Paper: Lemma B.4.4.9, p. 767. The zeros of the completed Hecke L-function of a
 unitary character lie in the closed critical strip `0 ≤ Re s ≤ 1`: the Euler product does not
 vanish for `Re s > 1`, and the functional equation reflects this to `Re s < 0`. -/
 theorem explicitFormulaCompletedHeckeL_zero_re_mem (χ : U[F]) {s : ℂ}
@@ -9287,7 +9942,7 @@ private theorem explicitZeroCount_line_two (χ : U[F]) (L : ℂ → ℂ)
 
 end ExplicitFormulaZeroCount
 
-/-- Paper: Lemma B.4.4.9, pp. 624–625. The zeros of the completed Hecke L-function of a
+/-- Paper: Lemma B.4.4.9, p. 767. The zeros of the completed Hecke L-function of a
 fixed unitary character, counted with multiplicity, satisfy `∑ ord(ρ) / (1 + |Im ρ|)² < ∞`.
 This is the classical consequence of the zero count `N(T + 1) - N(T) = O(log T)`. -/
 theorem explicitFormulaCompletedHeckeL_summable_divisor_div_sq (χ : U[F]) :
@@ -9530,7 +10185,7 @@ private theorem explicitFormula_mellin_strip_bounded (f : 𝒟(C[F])) (χ : U[F]
 
 end ExplicitFormulaMellinDecay
 
-/-- Paper: Lemma B.4.4.9, pp. 624–625. For a fixed test and a fixed unitary character, the
+/-- Paper: Lemma B.4.4.9, p. 767. For a fixed test and a fixed unitary character, the
 centered idelic Mellin transform of the test decays like the inverse square of the height in
 the closed critical strip. The test is smooth and compactly supported along the norm, so this
 is the standard integration by parts in the radial variable. -/
@@ -9575,7 +10230,7 @@ theorem idelicExplicitFormula_mellin_decay (f : 𝒟(C[F])) (χ : U[F]) :
       _ ≤ 4 * B₂ := by linarith
       _ ≤ _ := le_add_of_nonneg_left (by positivity)
 
-/-- Paper: Lemma B.4.4.9, pp. 624–625, for one character. For a fixed unitary character `χ`,
+/-- Paper: Lemma B.4.4.9, p. 767, for one character. For a fixed unitary character `χ`,
 the spectral terms of the idelic explicit formula at the zeros of the completed Hecke
 L-function of `χ`, weighted by their multiplicities, are absolutely summable at every test. -/
 theorem idelicExplicitFormula_summable_spectral_fiber (f : 𝒟(C[F])) (χ : U[F]) :
@@ -9718,7 +10373,7 @@ private theorem idelicExplicitFormula_summable_spectral_characters_radial
     Complex.cpow_def_of_ne_zero (Complex.exp_ne_zero _),
     Complex.log_exp (by simp [Real.pi_pos]) (by simp [Real.pi_pos.le])]
 
-/-- Paper: Theorem B.4.4.7, p. 625, (B.4.4.22). For all but finitely many primes the
+/-- Paper: Theorem B.4.4.7, p. 766, (B.4.4.22). For all but finitely many primes the
 restricted test is a constant multiple of the integer-unit indicator at an unramified
 prime, so its finite principal value vanishes. -/
 theorem idelicExplicitFormula_finite_support (f : 𝒟(C[F]))
@@ -9817,14 +10472,14 @@ local notation "explicitArchTerm(" χ ", " w ", " f ")" =>
     let p := (realHeckeCharacter_parameters χ w hw).exists.choose
     (∫ t in Ioi (0 : ℝ), heckeArchimedeanDigammaKernel (1 / 2)
       ((1 / 2 + p.1 + p.2.val) / 2) ((1 / 2 - p.1 + p.2.val) / 2) f t) -
-        (Real.log Real.pi : ℂ) * f 0
+        ((Real.log Real.pi : ℂ) + Real.eulerMascheroniConstant) * f 0
   else
     let p := (complexHeckeCharacter_parameters χ w
       (InfinitePlace.not_isReal_iff_isComplex.mp hw)).exists.choose
     (∫ t in Ioi (0 : ℝ), heckeArchimedeanDigammaKernel 1
       (1 / 2 + p.1 + (p.2.natAbs : ℂ) / 2)
       (1 / 2 - p.1 + (p.2.natAbs : ℂ) / 2) f t) -
-        2 * (Real.log (2 * Real.pi) : ℂ) * f 0)
+        2 * ((Real.log (2 * Real.pi) : ℂ) + Real.eulerMascheroniConstant) * f 0)
 
 section ExplicitFormulaRadialProfile
 
@@ -9911,7 +10566,7 @@ private theorem explicitFormula_radial_contDiff (b : Multiplicative ℝ →ₜ* 
 
 end ExplicitFormulaRadialProfile
 
-/-- Paper: Theorem B.4.4.7, pp. 623–624 (the decomposition `C[F] = C¹ × ℝ_{>0}` and the
+/-- Paper: Theorem B.4.4.7, p. 766 (the decomposition `C[F] = C¹ × ℝ_{>0}` and the
 character expansion of the test). For a test `f` on the idele classes, a continuous section `τ`
 of the class norm and a unitary character `χ`, the radial profile
 `x ↦ c · ∫_{C¹} f(τ(eˣ) u) χ(u) du` (any constant `c`) is an exponentially decaying Schwartz
@@ -10076,7 +10731,7 @@ private theorem explicitFormula_mellin_radial (τ : ℝ≥0ˣ →ₜ* C[F])
 
 end ExplicitFormulaMellinMatching
 
-/-- Paper: Theorem B.4.4.7, pp. 623–624 (Fubini for `C[F] = C¹ × ℝ_{>0}`). For a character
+/-- Paper: Theorem B.4.4.7, p. 766 (Fubini for `C[F] = C¹ × ℝ_{>0}`). For a character
 `χ` trivial on the image of the norm section `τ`, the idelic Mellin integral of a test `f`
 against `χ |·|^(s - 1/2)`, divided by the volume of `C¹`, is the Mellin transform at
 `s - 1/2` of the radial profile `x ↦ c · ∫_{C¹} f(τ(eˣ) u) χ(u) du`, for one constant `c`
@@ -10139,7 +10794,7 @@ private theorem explicitFormula_divisor_nonneg_of_analyticAt {L : ℂ → ℂ} (
 
 end ExplicitFormulaPoles
 
-/-- Paper: Theorem B.4.4.7, p. 624, with Proposition 3.2.1.3, p. 123. For a character trivial
+/-- Paper: Theorem B.4.4.7, p. 766, with Proposition 3.2.1.3, p. 91. For a character trivial
 on the image of the norm section `τ`, the continued completed Hecke L-function has a pole only
 when the character is trivial, and then only at `0` and `1`. -/
 theorem idelicExplicitFormula_chart_poles (τ : ℝ≥0ˣ →ₜ* C[F])
@@ -10163,7 +10818,7 @@ theorem idelicExplicitFormula_chart_poles (τ : ℝ≥0ˣ →ₜ* C[F])
   · exact absurd _hρ (not_lt.mpr (explicitFormula_divisor_nonneg_of_analyticAt hL ρ
       ((completedHeckeL_continuation_entire χ _ hL hAgree hχ).analyticAt ρ)))
 
-/-- Paper: Theorem B.4.4.7, p. 624, with Proposition 3.2.1.3, p. 123. The continued completed
+/-- Paper: Theorem B.4.4.7, p. 766, with Proposition 3.2.1.3, p. 91. The continued completed
 Dedekind zeta function has simple poles at `0` and `1`. -/
 theorem idelicExplicitFormula_trivial_poles :
     MeromorphicOn.divisor (explicitFormulaCompletedHeckeL (1 : U[F])) univ 0 = -1 ∧
@@ -10453,7 +11108,7 @@ private theorem summable_bruhatMellin_of_polynomialCount_mul_inv_pow_le {K x t :
   calc K * t ^ (k + 1) ≤ K * x ^ (k + 1) := mul_le_mul_of_nonneg_left hmono hK
     _ = K * x ^ (k + 1) := rfl
 
-/-- Paper: Lemma B.4.4.8, p. 624. Counting the level sets of the height
+/-- Paper: Lemma B.4.4.8, p. 766. Counting the level sets of the height
 `max |Im s| (max_j |n_j|)` polynomially and having quadratic decay in that height
 forces summability. This is the combinatorial half of Lemma B.4.4.8. -/
 private theorem summable_bruhatMellin_of_polynomialCount_of_polyCount_decay
@@ -10723,7 +11378,7 @@ private theorem explicitFormula_normOne_coeff_bound (f : 𝒟(C[F])) :
   rw [norm_mul, Circle.norm_coe, mul_one]
   exact hC _
 
-/-- Paper: Lemma B.4.4.8, p. 624 (the decay half, on `C¹`). Along a one-parameter subgroup `b`
+/-- Paper: Lemma B.4.4.8, p. 766 (the decay half, on `C¹`). Along a one-parameter subgroup `b`
 of the idele classes with values in `C¹`, the Fourier coefficient of a test at `χ` decays faster
 than any power of the frequency `κ_b(χ)`, the derivative of `t ↦ χ(b(t))` at `0`: for each `N`,
 `|κ_b(χ)|^N |∫_{C¹} f χ|` is bounded independently of `χ`. -/
@@ -10859,8 +11514,8 @@ private theorem explicitFormula_count_flow_lift (K : Subgroup X) (hk : IsCompact
     simpa only [QuotientGroup.mk_one] using QuotientGroup.preimage_mk_one K
   let q : X →ₜ* X ⧸ K := ⟨QuotientGroup.mk' K, QuotientGroup.continuous_mk⟩
   obtain ⟨Z, hZ⟩ := lcaQuotientDual_equiv_annihilator K hk.isClosed
-  obtain ⟨ea, hea⟩ := lcaTopologicalLie_dual (G := X)
-  obtain ⟨eb, heb⟩ := lcaTopologicalLie_dual (G := X ⧸ K)
+  obtain ⟨ea, hea⟩ := lcaTopologicalLie_dual_prev (G := X)
+  obtain ⟨eb, heb⟩ := lcaTopologicalLie_dual_prev (G := X ⧸ K)
   let e := exists_realPontryaginDualEquiv.choose
   let g := (e.symm : PontryaginDual (Multiplicative ℝ) →ₜ* Multiplicative ℝ).comp
     ((eb a).comp (Z.symm : lcaAnnihilator K →ₜ* _))
@@ -11360,7 +12015,7 @@ private theorem explicitFormula_count_key (τ : ℝ≥0ˣ →ₜ* C[F])
 
 end ExplicitFormulaNormOneCount
 
-/-- Paper: Lemma B.4.4.9, pp. 624–625 (the counting step, through Lemma B.4.4.8, p. 624).
+/-- Paper: Lemma B.4.4.9, p. 767 (the counting step, through Lemma B.4.4.8, p. 766).
 For a good subgroup `k` of the idele classes there are finitely many one-parameter subgroups
 `b j` of the norm-one classes `C¹` such that the characters trivial on the image of the norm
 section `τ` (equivalently, the characters of `C¹`) that are trivial on `k ∩ C¹` and have all
@@ -11407,7 +12062,7 @@ theorem idelicExplicitFormula_normOneFourier_count (τ : ℝ≥0ˣ →ₜ* C[F])
     exact_mod_cast h2
   omega
 
-/-- Paper: Theorem B.4.4.7, pp. 625–626 (Fourier inversion on `C¹`, absolute convergence).
+/-- Paper: Theorem B.4.4.7, p. 766 (Fourier inversion on `C¹`, absolute convergence).
 The Fourier coefficients `∫_{C¹} f(u) χ(u) du` of a test `f` on the idele classes, indexed by
 the characters trivial on the image of the norm section `τ` (these restrict bijectively to the
 characters of `C¹`), are absolutely summable.
@@ -11426,7 +12081,7 @@ theorem idelicExplicitFormula_normOneFourier_summable (τ : ℝ≥0ˣ →ₜ* C[
   obtain ⟨r, b, hb, C, d, hcount⟩ := idelicExplicitFormula_normOneFourier_count τ _hτ k hk
   exact explicitFormula_normOneFourier_summable_of_count τ f k hinv r b hb C d hcount
 
-/-- Paper: Theorem B.4.4.7, pp. 625–626 (Fourier inversion on `C¹`). For a test `f` on the
+/-- Paper: Theorem B.4.4.7, p. 766 (Fourier inversion on `C¹`). For a test `f` on the
 idele classes and a norm-one class `c`, the Fourier series of `f` on the compact group `C¹`
 converges absolutely to `f(c)`: summed over the characters trivial on the image of the norm
 section `τ` (these restrict bijectively to the characters of `C¹`), the coefficients
@@ -11523,7 +12178,7 @@ theorem idelicExplicitFormula_normOneFourierInversion (τ : ℝ≥0ˣ →ₜ* C[
   refine h.congr_fun fun χ ↦ ?_
   rfl
 
-/-- Paper: Theorem B.4.4.7, pp. 625–626 (Fourier inversion on `C¹` at the identity). The
+/-- Paper: Theorem B.4.4.7, p. 766 (Fourier inversion on `C¹` at the identity). The
 values at `0` of the radial profiles `Φ_χ` of a test `f` (fixed by their Mellin transforms
 as in `idelicExplicitFormula_finiteMatching`) sum over the characters trivial on the image
 of the norm section to `f(1)`.
@@ -12068,7 +12723,7 @@ private theorem explicitFormula_conductor_partial (v : Primes(F)) (χ : U[F]) (a
 
 end ExplicitFormulaConductorCharacter
 
-/-- Paper: Theorem B.4.4.7, pp. 625–626, footnote 27 (conductor integral of one character).
+/-- Paper: Theorem B.4.4.7, pp. 770–771, alternative proof (conductor integral of one character).
 For a character `χ` of the idele classes and a finite place `v` where its conductor exponent is
 `a` (the least `n` with `χ` trivial on the image of `1 + 𝔭_v^n` in the norm-one units),
 `∫_{O_v^×} (χ(u)⁻¹ - 1) |u|^{1/2} / |1 - u| d^×u = -a · vol O_v^×`.
@@ -12131,7 +12786,7 @@ theorem idelicExplicitFormula_conductorLocal_character (v : Primes(F)) (χ : U[F
         linarith
       rw [max_eq_left h2, h1, Real.sqrt_one, Complex.ofReal_one, Complex.ofReal_inv, one_div]
 
-/-- Paper: Theorem B.4.4.7, pp. 625–626, footnote 27 (conductor terms at one place). Summed
+/-- Paper: Theorem B.4.4.7, pp. 770–771, alternative proof (conductor terms at one place). Summed
 over the characters trivial on the image of the norm section, `log q_v` times the conductor
 exponent at `v` times `Φ_χ(0)` gives minus
 `(log q_v / vol O_v^×) ∫_{O_v^×} (f_v(u) - f_v(1)) |u|^{1/2} / |1 - u| d^×u`.
@@ -12607,7 +13262,7 @@ private theorem explicitFormula_unramified_average (τ : ℝ≥0ˣ →ₜ* C[F])
 
 end ExplicitFormulaPrimePowersLocal
 
-/-- Paper: Theorem B.4.4.7, pp. 625–626, footnote 27 (prime-power terms at one place). Summed
+/-- Paper: Theorem B.4.4.7, pp. 770–771, alternative proof (prime-power terms at one place). Summed
 over the characters trivial on the image of the norm section, the prime-power terms at a
 finite place `v` of the explicit formula of Theorem B.4.2.2 for the radial profiles `Φ_χ` of
 `f` give `(log q_v / vol O_v^×) ∫_{|u| ≠ 1} f_v(u) |u|^{1/2} / |1 - u| d^×u`.
@@ -12952,7 +13607,7 @@ theorem idelicExplicitFormula_finiteMatching_primePowersLocal (τ : ℝ≥0ˣ �
   push_cast
   field_simp
 
-/-- Paper: Theorem B.4.4.7, pp. 625–626, footnote 27 (prime-power terms). Summed over the
+/-- Paper: Theorem B.4.4.7, pp. 770–771, alternative proof (prime-power terms). Summed over the
 characters trivial on the image of the norm section, the prime-power terms of the explicit
 formula of Theorem B.4.2.2 for the radial profiles `Φ_χ` of `f` give the sum over the finite
 places of `(log q_v / vol O_v^×) ∫_{|u| ≠ 1} f_v(u) |u|^{1/2} / |1 - u| d^×u`, a sum with only
@@ -13056,7 +13711,7 @@ theorem idelicExplicitFormula_finiteMatching_primePowers (τ : ℝ≥0ˣ →ₜ*
   funext χ
   exact hχsum χ
 
-/-- Paper: Theorem B.4.4.7, pp. 625–626, footnote 27 (conductor terms). Summed over the
+/-- Paper: Theorem B.4.4.7, pp. 770–771, alternative proof (conductor terms). Summed over the
 characters trivial on the image of the norm section, the conductor part of the
 discriminant–conductor term (Equation (B.4.2.3)) times `Φ_χ(0)` gives minus the sum over the
 finite places of `(log q_v / vol O_v^×) ∫_{O_v^×} (f_v(u) - f_v(1)) |u|^{1/2} / |1 - u| d^×u`,
@@ -13125,7 +13780,7 @@ theorem idelicExplicitFormula_finiteMatching_conductor (τ : ℝ≥0ˣ →ₜ* C
   funext χ
   exact hχsum χ
 
-/-- Paper: Theorem B.4.4.7, pp. 625–626, footnote 27 (finite places). Let `Φ_χ` be the
+/-- Paper: Theorem B.4.4.7, pp. 770–771, alternative proof (finite places). Let `Φ_χ` be the
 radial profiles of a test `f` (Mellin transforms matching the idelic Mellin integrals, as in
 `idelicExplicitFormula_mellinMatching`). Summed over the characters trivial on the image of
 the norm section, the discriminant–conductor terms minus the prime-power terms of the
@@ -13528,7 +14183,7 @@ private theorem idelicExplicitFormula_infiniteMatching_realDomination_bound
         mul_nonneg (mul_nonneg hB (show 0 ≤ 1 + t by linarith)) hZ.le]
     _ ≤ _ := by gcongr
 
-/-- Paper: Theorem B.4.4.7, pp. 625–626, footnote 27 (domination at a real place `w`). For
+/-- Paper: Theorem B.4.4.7, pp. 770–771, alternative proof (domination at a real place `w`). For
 the radial profiles `Φ_χ` of a test `f` (as in `idelicExplicitFormula_finiteMatching`), each
 real digamma kernel `t ↦ K_χ(t)` at `w` (with the radial exponent and sign parity of `χ` at
 `w`) is integrable on `(0, ∞)`, and `∑_χ ∫_0^∞ |K_χ(t)| dt < ∞`.
@@ -13548,7 +14203,7 @@ theorem idelicExplicitFormula_infiniteMatching_realDomination (τ : ℝ≥0ˣ �
       ∂classMeasure) / (classVolume : ℂ) = logMellin (Φ χ) (s - 1 / 2)) :
     let K : chartChars(τ) → ℝ → ℂ := fun χ t ↦
       let p := (realHeckeCharacter_parameters χ.val w hw).exists.choose
-      heckeArchimedeanDigammaKernel (1 / 2) ((1 / 2 + p.1 + p.2.val) / 2)
+      gaussSubtractedHeckeKernel (1 / 2) ((1 / 2 + p.1 + p.2.val) / 2)
         ((1 / 2 - p.1 + p.2.val) / 2) (Φ χ) t
     (∀ χ, IntegrableOn (K χ) (Ioi 0)) ∧
       Summable (fun χ ↦ ∫ t in Ioi (0 : ℝ), ‖K χ t‖) := by
@@ -13591,9 +14246,9 @@ theorem idelicExplicitFormula_infiniteMatching_realDomination (τ : ℝ≥0ˣ �
     have heq : K χ t = (1 / 2 : ℂ) * (2 * (Real.exp (-t) : ℂ) * G f χ 0 / t -
         (Real.exp (-c * t) : ℂ) * (G f χ (t / 2) + G f χ (-(t / 2))) /
           (1 - (Real.exp (-t) : ℂ))) := by
-      change heckeArchimedeanDigammaKernel _ ((1 / 2 + p.1 + p.2.val) / 2)
+      change gaussSubtractedHeckeKernel _ ((1 / 2 + p.1 + p.2.val) / 2)
         ((1 / 2 - p.1 + p.2.val) / 2) (Φ χ) t = _
-      simp only [heckeArchimedeanDigammaKernel, one_div_mul_eq_div, sub_eq_add_neg (1 / 2 : ℂ) p.1,
+      simp only [gaussSubtractedHeckeKernel, one_div_mul_eq_div, sub_eq_add_neg (1 / 2 : ℂ) p.1,
         he, show ∀ y, G f χ y = Φ χ y * Complex.exp (-p.1 * y) from hb χ,
         Complex.ofReal_zero, mul_zero, Complex.exp_zero, mul_one, neg_neg, Complex.ofReal_neg,
         neg_mul_neg, Complex.ofReal_div, Complex.ofReal_one, Complex.ofReal_ofNat]
@@ -13610,7 +14265,7 @@ theorem idelicExplicitFormula_infiniteMatching_realDomination (τ : ℝ≥0ˣ �
   have hKi (χ : chartChars(τ)) : IntegrableOn (K χ) (Ioi 0) := by
     refine (hi.const_mul _).mono' ?_ (hae χ)
     apply Measurable.aestronglyMeasurable
-    dsimp only [K, heckeArchimedeanDigammaKernel]
+    dsimp only [K, gaussSubtractedHeckeKernel]
     fun_prop
   refine ⟨hKi, Summable.of_nonneg_of_le (fun _ ↦ integral_nonneg fun _ ↦ norm_nonneg _) ?_
     (((hAs.mul_left 2).add hBs).mul_right (∫ t in Ioi (0 : ℝ), E t))⟩
@@ -13619,7 +14274,7 @@ theorem idelicExplicitFormula_infiniteMatching_realDomination (τ : ℝ≥0ˣ �
   exact integral_mono_ae (hKi χ).norm (hi.const_mul _) (hae χ)
 
 
-/-- Paper: Theorem B.4.4.7, pp. 625–626, footnote 27 (character sum at a real place `w`).
+/-- Paper: Theorem B.4.4.7, pp. 770–771, alternative proof (character sum at a real place `w`).
 Let `Φ_χ` be the radial profiles of a test `f`, as in `idelicExplicitFormula_finiteMatching`,
 and write `g₊(y) = f(e^y)`, `g₋(y) = f(-e^y)` for the test along the positive and negative
 half-lines of `F_w = ℝ`. Summed over the characters trivial on the image of the norm section,
@@ -13656,7 +14311,7 @@ theorem idelicExplicitFormula_infiniteMatching_realCharacterSum (τ : ℝ≥0ˣ 
   let P : chartChars(τ) → ℂ × Fin 2 := fun χ ↦
     (realHeckeCharacter_parameters χ.val w hw).exists.choose
   let K : chartChars(τ) → ℝ → ℂ := fun χ t ↦
-    heckeArchimedeanDigammaKernel (1 / 2) ((1 / 2 + (P χ).1 + (P χ).2.val) / 2)
+    gaussSubtractedHeckeKernel (1 / 2) ((1 / 2 + (P χ).1 + (P χ).2.val) / 2)
       ((1 / 2 - (P χ).1 + (P χ).2.val) / 2) (Φ χ) t
   have hKi : ∀ χ, IntegrableOn (K χ) (Ioi 0) := hdom.1
   have hKs : Summable (fun χ ↦ ∫ t in Ioi (0 : ℝ), ‖K χ t‖) := hdom.2
@@ -13683,7 +14338,7 @@ theorem idelicExplicitFormula_infiniteMatching_realCharacterSum (τ : ℝ≥0ˣ 
     have hp := explicitFormula_real_kernel_alg (P χ).1 (P χ).2 t
     have hm := explicitFormula_real_kernel_alg (-(P χ).1) (P χ).2 t
     have hcast : ((-(t / 2) : ℝ) : ℂ) = -((t / 2 : ℝ) : ℂ) := by push_cast; ring
-    simp only [K, heckeArchimedeanDigammaKernel]
+    simp only [K, gaussSubtractedHeckeKernel]
     rw [show (1 / 2 : ℝ) * t = t / 2 by ring,
       show (1 / 2 - (P χ).1 + ((P χ).2.val : ℂ)) / 2 = (1 / 2 + -(P χ).1 + ((P χ).2.val : ℂ)) / 2
         by ring, hp]
@@ -13696,7 +14351,7 @@ theorem idelicExplicitFormula_infiniteMatching_realCharacterSum (τ : ℝ≥0ˣ 
     have hΦ0 : (Φ χ : ℝ → ℂ) = 0 :=
       Continuous.ext_on Rat.denseRange_cast (Φ χ).continuous continuous_const
         (by rintro _ ⟨q, rfl⟩; exact hχ q)
-    simp only [K, heckeArchimedeanDigammaKernel, hΦ0, Pi.zero_apply]
+    simp only [K, gaussSubtractedHeckeKernel, hΦ0, Pi.zero_apply]
     ring
   let T : Set chartChars(τ) := ⋃ q : ℚ, Function.support (fun χ ↦ Φ χ q)
   have hT : T.Countable := by
@@ -13732,7 +14387,11 @@ theorem idelicExplicitFormula_infiniteMatching_realCharacterSum (τ : ℝ≥0ˣ 
   have htot := hI'.sub (h0.mul_left (Real.log Real.pi : ℂ))
   convert htot using 1
   funext χ
-  exact dite_eq_left hw
+  rw [dite_eq_left hw]
+  change (∫ t in Ioi (0 : ℝ), heckeArchimedeanDigammaKernel _ _ _ _ t) - _ = _
+  have h := integral_heckeArchimedeanDigammaKernel _ _ _ _ (hKi χ)
+  push_cast at h
+  linear_combination h
 
 /-- Cut off the comparison function at additive distance `ε` from zero. The negative
 half contributes `-log ε` and the positive half contributes `log (1+ε) - log ε`. -/
@@ -13922,7 +14581,7 @@ private theorem idelicExplicitFormula_infiniteMatching_realLocal_coordinate
       (∀ u : ℝˣ, f.val (e u) = (Real.sqrt |(u : ℝ)| : ℂ) * s ((u : ℝ) - 1)) ∧
       Tendsto (fun ε : ℝ ↦ (∫ x in {z : ℝ | ε ≤ |z|}, s x / ((|x| : ℝ) : ℂ)) +
         2 * s 0 * (Real.log ε : ℂ)) (𝓝[>] 0)
-        (𝓝 (2 * (infiniteConnesWeilPrincipalValue w f -
+        (𝓝 (2 * (infiniteConnesWeilPrincipalValue_prev w f -
           ((Real.log (2 * Real.pi) + Real.eulerMascheroniConstant : ℝ) : ℂ) * s 0))) := by
   intro e
   let : BorelSpace w.Completion := ⟨rfl⟩
@@ -13950,8 +14609,8 @@ private theorem idelicExplicitFormula_infiniteMatching_realLocal_coordinate
   have h0 : s 0 = f.val 1 := by simpa using (hval 1).symm
   refine ⟨s, h0, hval, ?_⟩
   have hlim := (realLogFourier_finitePart w hw A).2.2
-  have hv := ((exists_infiniteConnesPrincipalValue w).choose_spec A).2
-  change infiniteConnesWeilPrincipalValue w f = _ at hv
+  have hv := ((exists_infiniteConnesPrincipalValue_prev w).choose_spec A).2
+  change infiniteConnesWeilPrincipalValue_prev w f = _ at hv
   simp only [hμ, hs] at hv
   rw [hv]
   simp only [hμ, setIntegral_map_equiv, preimage_ofPred_eq, hn, hs,
@@ -14024,20 +14683,13 @@ private theorem idelicExplicitFormula_infiniteMatching_realLocal_kernel (s : ℝ
   push_cast
   ring
 
-/-- Paper: Theorem B.4.4.7, pp. 625–626, footnote 27 (local identity at a real place `w`).
+/-- Paper: Theorem B.4.4.7, pp. 770–771, alternative proof (local identity at a real place `w`).
 For a test `f` on `F_w^× = ℝ^×`, with `g₊(y) = f(e^y)`, `g₋(y) = f(-e^y)` and `Q` as in
 `idelicExplicitFormula_infiniteMatching_realCharacterSum`,
 `∫_0^∞ ½ (2 e^{-t} f(1) / t - e^{-t/4} (Q(t/2) + Q(-t/2)) / (1 - e^{-t})) dt - log π · f(1)`
-is minus the Connes–Weil principal value of `f` at `w`.
-
-Computation. With `u = ±e^{∓t/2}` the second part of the integrand is
-`½ f(u) |u|^{1/2} / |1 - u|` against `d^×u`, so the left side is
-`-½ ∫ f(u) |u|^{1/2} / |1 - u| d^×u`, regularized at `u = 1` by `e^{-t}/t`, minus `log π f(1)`.
-The principal value is `-∫ log|y| F̂(y) dy` with `F(x) = f(1 + x) / |1 + x|^{1/2}`, and
-`realLogFourier_finitePart` (`𝓕 log|x| = -½ Pf(1/|x|) - (γ + log 2π) δ`) turns it into
-`½ Pf∫ F(x) / |x| dx + (γ + log 2π) F(0)`, the same integral regularized by `2 F(0) log ε`.
-The difference of the two regularizations cancels the constants exactly, so the sum is
-zero (checked numerically to 30 digits on four tests with `f(1) ≠ 0`). -/
+equals minus one half of the standard-character Connes–Weil principal value in
+(B.4.4.2). Substituting the two signs and radii in the real finite-part formula
+(B.4.3.13) gives this canonical-scale local term. -/
 theorem idelicExplicitFormula_infiniteMatching_realLocal (w : InfinitePlace F) (hw : w.IsReal)
     (testI : 𝒟(w.Completionˣ)) :
     let e : ℝˣ →* w.Completionˣ :=
@@ -14050,7 +14702,7 @@ theorem idelicExplicitFormula_infiniteMatching_realLocal (w : InfinitePlace F) (
           (Real.exp (-(t / 4)) : ℂ) * (Q t (t / 2) + Q t (-(t / 2))) /
             (1 - (Real.exp (-t) : ℂ)))) -
         (Real.log Real.pi : ℂ) * testI.val 1 =
-      -infiniteConnesWeilPrincipalValue w testI := by
+      -infiniteConnesWeilPrincipalValue_prev w testI := by
   intro e gp gm Q
   obtain ⟨s, h0, hu, hPV⟩ := idelicExplicitFormula_infiniteMatching_realLocal_coordinate w hw testI
   let R (x : ℝ) := if 0 < x then (1 + x)⁻¹ else if -1 ≤ x then 1 else 0
@@ -14614,7 +15266,7 @@ private theorem idelicExplicitFormula_infiniteMatching_complexCharacterSum_domin
     (h0 : Summable (fun χ ↦ ‖Φ χ 0‖)) :
     let K := fun (χ : chartChars(τ)) t ↦
       let p := (complexHeckeCharacter_parameters χ.val w hw).exists.choose
-      heckeArchimedeanDigammaKernel 1 (1 / 2 + p.1 + (p.2.natAbs : ℂ) / 2)
+      gaussSubtractedHeckeKernel 1 (1 / 2 + p.1 + (p.2.natAbs : ℂ) / 2)
         (1 / 2 - p.1 + (p.2.natAbs : ℂ) / 2) (Φ χ) t
     (∀ χ, IntegrableOn (K χ) (Ioi 0)) ∧ Summable (fun χ ↦ ∫ t in Ioi (0 : ℝ), ‖K χ t‖) := by
   intro K
@@ -14640,7 +15292,7 @@ private theorem idelicExplicitFormula_infiniteMatching_complexCharacterSum_domin
       (by simpa only [abs_of_pos ht] using hQ t)
       (by simpa only [abs_neg, abs_of_pos ht] using hQ (-t)) hk
     convert hxy using 2
-    simp only [K, heckeArchimedeanDigammaKernel, Complex.ofReal_one, one_mul, Q,
+    simp only [K, gaussSubtractedHeckeKernel, Complex.ofReal_one, one_mul, Q,
       idelicExplicitFormula_infiniteMatching_complexCharacterSum_multiplier,
       show 1 / 2 - (p χ).1 = 1 / 2 + -(p χ).1 by ring, p, Complex.ofReal_neg, neg_neg,
       neg_mul_neg]
@@ -14649,14 +15301,14 @@ private theorem idelicExplicitFormula_infiniteMatching_complexCharacterSum_domin
     apply (hE.const_mul (C χ)).mono' ?_
       ((ae_restrict_iff' measurableSet_Ioi).mpr (.of_forall fun t ht ↦ hbound χ t ht))
     apply Measurable.aestronglyMeasurable
-    dsimp only [K, heckeArchimedeanDigammaKernel]
+    dsimp only [K, gaussSubtractedHeckeKernel]
     fun_prop
   refine ⟨hi, (hC.mul_right (∫ t in Ioi (0 : ℝ), E t)).of_norm_bounded fun χ ↦ ?_⟩
   rw [Real.norm_of_nonneg (integral_nonneg fun _ ↦ norm_nonneg _), ← integral_const_mul]
   exact integral_mono_ae (hi χ).norm (hE.const_mul _) <|
     (ae_restrict_iff' measurableSet_Ioi).mpr (.of_forall fun t ht ↦ hbound χ t ht)
 
-/-- Paper: Theorem B.4.4.7, pp. 625–626, footnote 27 (character sum at a complex place `w`).
+/-- Paper: Theorem B.4.4.7, pp. 770–771, alternative proof (character sum at a complex place `w`).
 Let `Φ_χ` be the radial profiles of a test `f`, as in `idelicExplicitFormula_finiteMatching`,
 and write `g(z) = f(e^z)` for the test in logarithmic coordinates on `F_w^× = ℂ^×` (so
 `|e^z|_w = e^{2 Re z}`). Summed over the characters trivial on the image of the norm section,
@@ -14689,7 +15341,7 @@ theorem idelicExplicitFormula_infiniteMatching_complexCharacterSum (τ : ℝ≥0
   intro e g A
   let := idelicExplicitFormula_infiniteMatching_complexCharacterSum_countable τ _hτ
   let p := fun (χ : chartChars(τ)) ↦ (complexHeckeCharacter_parameters χ.val w hw).exists.choose
-  let K := fun (χ : chartChars(τ)) ↦ heckeArchimedeanDigammaKernel 1
+  let K := fun (χ : chartChars(τ)) ↦ gaussSubtractedHeckeKernel 1
     (1 / 2 + (p χ).1 + ((p χ).2.natAbs : ℂ) / 2)
     (1 / 2 - (p χ).1 + ((p χ).2.natAbs : ℂ) / 2) (Φ χ)
   have h0 : HasSum (fun χ ↦ Φ χ 0) (f.val 1) := by
@@ -14727,7 +15379,7 @@ theorem idelicExplicitFormula_infiniteMatching_complexCharacterSum (τ : ℝ≥0
       rw [← Complex.ofReal_pow, sq, ← Real.exp_add]
       congr 2
       ring
-    simp only [K, heckeArchimedeanDigammaKernel, Complex.ofReal_one, one_mul,
+    simp only [K, gaussSubtractedHeckeKernel, Complex.ofReal_one, one_mul,
       idelicExplicitFormula_infiniteMatching_complexCharacterSum_multiplier (p χ).1,
       show 1 / 2 - (p χ).1 = 1 / 2 + -(p χ).1 by ring,
       idelicExplicitFormula_infiniteMatching_complexCharacterSum_multiplier (-(p χ).1),
@@ -14742,7 +15394,11 @@ theorem idelicExplicitFormula_infiniteMatching_complexCharacterSum (τ : ℝ≥0
   have hsum := hI.sub (h0.mul_left (2 * (Real.log (2 * Real.pi) : ℂ)))
   convert hsum using 1
   · funext χ
-    exact dite_eq_right (InfinitePlace.not_isReal_iff_isComplex.mpr hw)
+    rw [dite_eq_right (InfinitePlace.not_isReal_iff_isComplex.mpr hw)]
+    change (∫ t in Ioi (0 : ℝ), heckeArchimedeanDigammaKernel _ _ _ _ t) - _ = _
+    have h := integral_heckeArchimedeanDigammaKernel _ _ _ _ (hKi χ)
+    push_cast at h
+    linear_combination h
   · congr 1
     exact setIntegral_congr_fun measurableSet_Ioi (fun t ht ↦ (hpt t ht).tsum_eq.symm)
 
@@ -15182,21 +15838,14 @@ private theorem idelicExplicitFormula_infiniteMatching_complexLocal_angular
   change _ = (2 * Real.pi : ℂ)⁻¹ * ((∫ φ in (0 : ℝ)..2 * Real.pi, L R φ) + (∫ φ in (0 : ℝ)..2 * Real.pi, L r φ)) + _
   field_simp [hc]
 
-/-- Paper: Theorem B.4.4.7, pp. 625–626, footnote 27 (local identity at a complex place `w`).
+/-- Paper: Theorem B.4.4.7, pp. 770–771, alternative proof (local identity at a complex place `w`).
 For a test `f` on `F_w^× = ℂ^×`, with `g(z) = f(e^z)` and the Poisson average `A` as in
 `idelicExplicitFormula_infiniteMatching_complexCharacterSum`,
-`∫_0^∞ (2 e^{-t} f(1) / t - A(t)) dt - 2 log 2π · f(1)` is minus the Connes–Weil principal
-value of `f` at `w`.
-
-Computation. With `u = e^{∓t/2 + iφ}`, `A(t) dt` is `(2π)⁻¹ f(u) |u|_w^{1/2} / |1 - u|_w`
-against `d^×u = 2 dA / |u|²` (`|u|_w = |u|²`), so the left side is
-`-(2π)⁻¹ ∫ f(u) |u|_w^{1/2} / |1 - u|_w d^×u`, regularized at `u = 1` by `2 e^{-t}/t`, minus
-`2 log 2π f(1)`. The principal value is `-∫ log|y|_w F̂(y) dν(y)` with
-`F(x) = f(1 + x) / |1 + x|_w^{1/2}`, and `complexLogFourier_finitePart`
-(`𝓕 log|x|² = -(1/π) Pf(1/|x|²) - 2(γ + log π) δ` for the self-dual measure `2 dA`) turns it
-into `(2π)⁻¹ Pf∫ F(x) / |x|_w dν(x) + 2 (γ + log 2π) F(0)`. The two regularizations differ
-exactly by the constants (the strip-minus-disc integral `∫ dA / r² = 2π log(δ/ε)` near
-`u = 1`); checked numerically to 20 digits. -/
+`∫_0^∞ (2 e^{-t} f(1) / t - A(t)) dt - 2 log 2π · f(1)` equals minus the standard-character
+Connes–Weil principal value of (B.4.4.2) divided by `2π`. With self-dual measure `2 dA`
+and cutoff `|z|² ≥ ε`, `complexLogFourier_finitePart` gives (B.4.3.14) with coefficient
+`-1/(2π)` on the finite part and point mass term `-2 (log(2π) + γ) F(0)` for the
+translated additive test `F`. -/
 theorem idelicExplicitFormula_infiniteMatching_complexLocal (w : InfinitePlace F)
     (hw : w.IsComplex) (testI : 𝒟(w.Completionˣ)) :
     let e : ℂˣ →* w.Completionˣ :=
@@ -15208,7 +15857,7 @@ theorem idelicExplicitFormula_infiniteMatching_complexLocal (w : InfinitePlace F
         ((‖1 - Complex.exp (-(t / 2) + φ * Complex.I)‖ ^ 2 : ℝ) : ℂ)
     (∫ t in Ioi (0 : ℝ), (2 * (Real.exp (-t) : ℂ) * testI.val 1 / (t : ℂ) - A t)) -
         2 * (Real.log (2 * Real.pi) : ℂ) * testI.val 1 =
-      -infiniteConnesWeilPrincipalValue w testI := by
+      -infiniteConnesWeilPrincipalValue_prev w testI := by
   intro e g A
   let R := InfinitePlace.Completion.ringEquivComplexOfIsComplex hw
   let j := InfinitePlace.Completion.isometryEquivComplexOfIsComplex hw
@@ -15252,16 +15901,16 @@ theorem idelicExplicitFormula_infiniteMatching_complexLocal (w : InfinitePlace F
   have hval0 : W (Multiplicative.ofAdd 0) = S 0 := by
     rw [← hval, show m 0 = 0 from map_zero R.symm]
   have hF := (complexLogFourier_finitePart w hw W).2.2
-  have hPV := ((exists_infiniteConnesPrincipalValue w).choose_spec W).2
-  change infiniteConnesWeilPrincipalValue w testI = _ at hPV
+  have hPV := ((exists_infiniteConnesPrincipalValue_prev w).choose_spec W).2
+  change infiniteConnesWeilPrincipalValue_prev w testI = _ at hPV
   rw [← neg_eq_iff_eq_neg.mpr hPV] at hF
   dsimp only at hF
   rw [hval0, hμ] at hF
   simp only [setIntegral_map_equiv, preimage_ofPred_eq, hn, hval] at hF
   have hfinite := tendsto_nhds_unique hdisc hF
   -- The reference contribution is the unit-argument digamma integral.
-  have hD := heckeArchimedeanDigammaKernel_one
-  let D := heckeArchimedeanDigammaKernel 1 1 1 (fun _ ↦ 1)
+  have hD := gaussSubtractedHeckeKernel_one
+  let D := gaussSubtractedHeckeKernel 1 1 1 (fun _ ↦ 1)
   have hInt : (∫ t in Ioi (0 : ℝ), 2 * (Real.exp (-t) : ℂ) * testI.val 1 / (t : ℂ) - A t) =
       (∫ t in Ioi (0 : ℝ), D t * S 0 - c⁻¹ * (B (t / 2) + B (-(t / 2)))) := by
     apply setIntegral_congr_fun measurableSet_Ioi
@@ -15270,7 +15919,7 @@ theorem idelicExplicitFormula_infiniteMatching_complexLocal (w : InfinitePlace F
     change A t = c⁻¹ * (B (t / 2) + B (-(t / 2))) + _ at hA
     dsimp only
     rw [hA, ← h0]
-    simp only [D, heckeArchimedeanDigammaKernel, one_mul, neg_mul, ← Complex.ofReal_neg,
+    simp only [D, gaussSubtractedHeckeKernel, one_mul, neg_mul, ← Complex.ofReal_neg,
       ← Complex.ofReal_exp, Complex.ofReal_one]
     ring
   rw [hInt, integral_sub (hD.1.mul_const _) (hBi.const_mul _), integral_mul_const,
@@ -15283,21 +15932,12 @@ theorem idelicExplicitFormula_infiniteMatching_complexLocal (w : InfinitePlace F
   field_simp [hc]
   ring
 
-/-- Paper: Theorem B.4.4.7, pp. 625–626, footnote 27 (one infinite place `w`). Let `Φ_χ` be
+/-- Paper: Theorem B.4.4.7, pp. 770–771, alternative proof (one infinite place `w`). Let `Φ_χ` be
 the radial profiles of a test `f`, as in `idelicExplicitFormula_finiteMatching`. Summed over
 the characters trivial on the image of the norm section, the archimedean digamma terms at `w`
-of the explicit formula of Theorem B.4.2.2 for `Φ_χ` give minus the Connes–Weil principal
-value at `w` of the restriction of `f`.
-
-Computation. Write the radial characters as `χ_w(x) = |x|^{iθ} sgn(x)^ε` (real) or
-`(|x|²)^{iθ} (x/|x|)^n` (complex). Fourier inversion on `C¹` (as for the finite places) turns
-`e^{-εy}` into the sign average and `e^{-|n|t/2}` into the Poisson kernel, so the sum of the
-digamma integrals is `-c_w ∫ f_w(u) |u|_w^{1/2} / |1 - u|_w d^×u` with `c_w = 1/2` (real) or
-`1/(2π)` (complex), regularized at `u = 1` by the `e^{-t}/t` term. On the other side `infiniteConnesPrincipalValue`
-is `-∫ log|y|_w · f̂`, and `𝓕(log|y|) = -½ Pf(1/|x|) - (γ + log 2π) δ` on `ℝ`,
-`-(1/2π) Pf(1/|x|²) - (γ + log π) δ` on `ℝ²`. The constants `- log π` and `- 2 log 2π` cancel
-the difference of the two regularizations exactly; checked numerically to 20–30 digits on
-several tests with `f_w(1) ≠ 0` at a real and at a complex place. -/
+of Theorem B.4.2.2 for `Φ_χ` give the negative of the standard-character
+Connes–Weil principal value of the restriction of `f`, divided by the angular mass
+of `w` as in (B.4.4.16). -/
 theorem idelicExplicitFormula_infiniteMatching (τ : ℝ≥0ˣ →ₜ* C[F])
     (_hτ : RightInverse τ (ideleClassNorm F)) (f : 𝒟(C[F])) (w : InfinitePlace F)
     (testI : 𝒟(w.Completionˣ)) (_hI : ∀ u, testI.val u = f.val (infiniteClassMap(w) u))
@@ -15305,7 +15945,7 @@ theorem idelicExplicitFormula_infiniteMatching (τ : ℝ≥0ˣ →ₜ* C[F])
     (_hM : ∀ χ s, (∫ g, classMellinIntegrand(f, ideleClassNormTwist χ.val s, -1 / 2) g
       ∂classMeasure) / (classVolume : ℂ) = logMellin (Φ χ) (s - 1 / 2)) :
     HasSum (fun χ : chartChars(τ) ↦ explicitArchTerm(χ.val, w, Φ χ))
-      (-infiniteConnesWeilPrincipalValue w testI) := by
+      (-infiniteConnesWeilPrincipalValue_prev w testI) := by
   by_cases hw : w.IsReal
   · have h1 := idelicExplicitFormula_infiniteMatching_realCharacterSum τ _hτ f w hw Φ _hΦ _hM
     have h2 := idelicExplicitFormula_infiniteMatching_realLocal w hw testI
@@ -15727,7 +16367,7 @@ private theorem idelicExplicitFormula_summable_spectral_characters_discs (A : �
       · exact harch w
       · simpa only [realHecke_inverse_parameters, complexHecke_inverse_parameters,
           norm_neg, Int.natAbs_neg] using harch w
-    obtain ⟨ε, _, hfe⟩ := completedHeckeL_functionalEquation_conductorScale χ (Λ χ) (Λ χ⁻¹)
+    obtain ⟨ε, _, hfe⟩ := completedHeckeL_functionalEquation_conductorScale_prev χ (Λ χ) (Λ χ⁻¹)
       (explicitFormulaCompletedHeckeL_spec χ).1 (explicitFormulaCompletedHeckeL_spec χ).2
       (explicitFormulaCompletedHeckeL_spec χ⁻¹).1 (explicitFormulaCompletedHeckeL_spec χ⁻¹).2
     let a := heckeLogDiscriminantConductor χ
@@ -15853,7 +16493,7 @@ private theorem idelicExplicitFormula_summable_spectral_characters_window
         · exact le_max_right _ _
         · exact_mod_cast Real.rpow_le_rpow_of_exponent_le hX (by norm_num : (1 / 2 : ℝ) ≤ 2)
 
-/-- Paper: Lemma B.4.4.9, pp. 624–625. On a fixed Bruhat quotient, the total
+/-- Paper: Lemma B.4.4.9, p. 767. On a fixed Bruhat quotient, the total
 multiplicity of zeros with height and angular frequencies below `T+1` is
 polynomial in `T+1`. The finite-subsum formulation needs no local finiteness
 assumption. Compare Iwaniec–Kowalski, Proposition 5.7(1), and, for finite-order
@@ -15937,13 +16577,12 @@ theorem idelicExplicitFormula_summable_spectral_characters_polynomialCount
     _ = _ := by dsimp [X]; rw [mul_pow, pow_add]; ring
 
 
-/-- Paper: Lemma B.4.4.9, pp. 624–625, summed over characters. Over the unitary characters
+/-- Paper: Lemma B.4.4.9, p. 767, summed over characters. Over the unitary characters
 trivial on the image of the norm section `τ`, the per-character sums of the absolute spectral
 terms of the idelic explicit formula at a fixed test are summable. This is the uniform half of
 Lemma B.4.4.9: a test only sees the characters of a Lie quotient of the idele classes, and the
 zero count of their completed Hecke L-functions must be polynomial jointly in the height and in
-the archimedean frequency of the character (see the paper-gap note at
-`summable_ideleClassMellin_completedHeckeZeros`). -/
+the archimedean frequency of the character, as in the joint count on p. 767. -/
 theorem idelicExplicitFormula_summable_spectral_characters (τ : ℝ≥0ˣ →ₜ* C[F])
     (_hτ : RightInverse τ (ideleClassNorm F)) (f : 𝒟(C[F])) :
     Summable (fun χ : {χ : U[F] // ∀ t : ℝ≥0ˣ, χ (τ t) = 1} ↦
@@ -16035,7 +16674,7 @@ theorem idelicExplicitFormula_summable_spectral_characters (τ : ℝ≥0ˣ →�
   exact ((e.symm.hasSum_iff.mpr hflat.hasSum).sigma fun χ ↦
     (idelicExplicitFormula_summable_spectral_fiber f χ.val).hasSum).summable
 
-/-- Paper: Theorem B.4.4.7, pp. 623–626, and Lemma B.4.4.9, pp. 624–625. The spectral terms
+/-- Paper: Theorem B.4.4.7, p. 766, and Lemma B.4.4.9, p. 767. The spectral terms
 of the idelic explicit formula are absolutely summable at every test. -/
 theorem idelicExplicitFormula_summable_spectral (τ : ℝ≥0ˣ →ₜ* C[F])
     (_hτ : RightInverse τ (ideleClassNorm F)) (f : 𝒟(C[F])) :
@@ -16049,7 +16688,7 @@ theorem idelicExplicitFormula_summable_spectral (τ : ℝ≥0ˣ →ₜ* C[F])
     ⟨fun χ ↦ idelicExplicitFormula_summable_spectral_fiber f χ.val,
       idelicExplicitFormula_summable_spectral_characters τ _hτ f⟩
 
-/-- Paper: Theorem B.4.4.7, pp. 623–626. The pointwise idelic explicit formula: at every
+/-- Paper: Theorem B.4.4.7, p. 766. The pointwise idelic explicit formula: at every
 test, the multiplicity-weighted Mellin values at the completed Hecke zeros sum to the pole
 terms minus the archimedean and finite Connes–Weil principal values of the restricted tests. -/
 theorem idelicExplicitFormula_pointwise (τ : ℝ≥0ˣ →ₜ* C[F])
@@ -16062,8 +16701,9 @@ theorem idelicExplicitFormula_pointwise (τ : ℝ≥0ˣ →ₜ* C[F])
         ∫ g, classMellinIntegrand(f, zeroCharacter(z), -1 / 2) g ∂classMeasure)
       (((∫ g, f.val g * classWeight(g, -1 / 2) ∂classMeasure) +
           (∫ g, f.val g * classWeight(g, 1 / 2) ∂classMeasure)) / (classVolume : ℂ) -
-        (∑ w, infiniteConnesWeilPrincipalValue w (testI w)) -
+        (∑ w, infiniteConnesWeilPrincipalValue w 1 (testI w) / archMass(w)) -
         ∑' v, finiteWeilScale(v) * finiteConnesWeilPrincipalValue v 1 (testF v)) := by
+  simp_rw [infiniteConnesPrincipalValue_one_div_angularMass]
   classical
   set V : ℂ := (classVolume : ℂ) with hV
   -- (a), (b): radial profiles whose Mellin transforms are the idelic Mellin integrals.
@@ -16323,7 +16963,7 @@ private theorem idelicExplicitFormula_hasSum_strongDual_of_compact
   obtain ⟨K, hK, hBK⟩ := hc B hB
   exact (UniformOnFun.tendsto_iff_tendstoUniformlyOn.mp hu K hK).mono hBK
 
-/-- Paper: Theorem B.4.4.7, pp. 625–626, with Remark B.4.1.6. A family of distributions on
+/-- Paper: Theorem B.4.4.7, p. 766, with Remark B.4.1.6. A family of distributions on
 the idele class test space whose values are absolutely summable at every test has a
 continuous pointwise sum, and converges to it in the strong dual: the test space is
 barrelled and its bounded sets are precompact. -/
@@ -16350,12 +16990,9 @@ theorem idelicExplicitFormula_hasSum_strongDual {ι : Type*}
   exact idelicExplicitFormula_hasSum_strongDual_of_compact
     (idelicExplicitFormula_hasSum_strongDual_compact (F := F)) T _hT
 
-/-- Paper: Theorem B.4.4.7, pp. 623–626. The sum over completed Hecke zeros
+/-- Paper: Theorem B.4.4.7, p. 766. The sum over completed Hecke zeros
 equals the pole distributions minus the local principal value distributions.
-The zero and finite-place series converge in the strong dual of the test space.
-Deviation: A norm section indexes each quasi-character once, the signed formula
-counts zero multiplicity, and the archimedean pairing already uses canonical
-Haar normalization. -/
+The zero and finite-place series converge in the strong dual of the test space. -/
 theorem idelicExplicitFormula (τ : ℝ≥0ˣ →ₜ* C[F]) (_hτ : RightInverse τ (ideleClassNorm F)) :
     ∃ (spectral : chartZeros(τ) → StrongDual ℂ (𝒟(C[F])))
       (poles : StrongDual ℂ (𝒟(C[F])))
@@ -16368,7 +17005,7 @@ theorem idelicExplicitFormula (τ : ℝ≥0ˣ →ₜ* C[F]) (_hτ : RightInverse
           (∫ g, f.val g * classWeight(g, 1 / 2) ∂classMeasure)) / (classVolume : ℂ)) ∧
       (∀ w f, ∃ test : 𝒟(w.Completionˣ),
         (∀ u, test.val u = f.val (infiniteClassMap(w) u)) ∧
-        arch w f = infiniteConnesWeilPrincipalValue w test) ∧
+        arch w f = infiniteConnesWeilPrincipalValue w 1 test / archMass(w)) ∧
       (∀ v f, ∃ test : 𝒟((v.adicCompletion F)ˣ),
         (∀ u, test.val u = f.val (finiteClassMap(v) u)) ∧
         finite v f = finiteWeilScale(v) * finiteConnesWeilPrincipalValue v 1 test) ∧
@@ -16376,6 +17013,7 @@ theorem idelicExplicitFormula (τ : ℝ≥0ˣ →ₜ* C[F]) (_hτ : RightInverse
       (∀ f, (Function.support (fun v ↦ finite v f)).Finite) ∧
       Summable finite ∧
       HasSum spectral (poles - (∑ w, arch w) - (∑' v, finite v)) := by
+  simp_rw [infiniteConnesPrincipalValue_one_div_angularMass]
   choose RF hRF using fun v : Primes(F) ↦ idelicExplicitFormula_finiteTestMap (F := F) v
   choose RI hRI using fun w : InfinitePlace F ↦ idelicExplicitFormula_infiniteTestMap (F := F) w
   have hwc (a : ℂ) : Continuous fun g : C[F] ↦ classWeight(g, a) :=
@@ -16391,7 +17029,7 @@ theorem idelicExplicitFormula (τ : ℝ≥0ˣ →ₜ* C[F]) (_hτ : RightInverse
     fun z ↦ (zeroMultiplicity(z) / (classVolume : ℂ)) • Dz z
   let poles : StrongDual ℂ (𝒟(C[F])) := (classVolume : ℂ)⁻¹ • (D₁ + D₂)
   let arch : InfinitePlace F → StrongDual ℂ (𝒟(C[F])) :=
-    fun w ↦ (infiniteConnesWeilPrincipalValue w).comp (RI w)
+    fun w ↦ (infiniteConnesWeilPrincipalValue_prev w).comp (RI w)
   let finite : Primes(F) → StrongDual ℂ (𝒟(C[F])) :=
     fun v ↦ finiteWeilScale(v) • (finiteConnesWeilPrincipalValue v 1).comp (RF v)
   have hspec (z : chartZeros(τ)) (f : 𝒟(C[F])) : spectral z f = zeroMultiplicity(z) /
@@ -16431,9 +17069,10 @@ theorem idelicExplicitFormula (τ : ℝ≥0ˣ →ₜ* C[F]) (_hτ : RightInverse
     refine ContinuousLinearMap.ext fun f ↦ ?_
     have h := idelicExplicitFormula_pointwise τ _hτ f (fun w ↦ RI w f) (fun w u ↦ hRI w f u)
       (fun v ↦ RF v f) (fun v u ↦ hRF v f u)
+    simp_rw [infiniteConnesPrincipalValue_one_div_angularMass] at h
     have h' : HasSum (fun z ↦ spectral z f) (((∫ g, f.val g * classWeight(g, -1 / 2) ∂classMeasure) +
           (∫ g, f.val g * classWeight(g, 1 / 2) ∂classMeasure)) / (classVolume : ℂ) -
-        (∑ w, infiniteConnesWeilPrincipalValue w (RI w f)) -
+        (∑ w, infiniteConnesWeilPrincipalValue_prev w (RI w f)) -
         ∑' v, finiteWeilScale(v) * finiteConnesWeilPrincipalValue v 1 (RF v f)) := by
       refine h.congr_fun fun z ↦ ?_
       rw [hspec]
@@ -16441,10 +17080,6 @@ theorem idelicExplicitFormula (τ : ℝ≥0ˣ →ₜ* C[F]) (_hτ : RightInverse
     rfl
   refine ⟨spectral, poles, arch, finite, hspec, hpoles, fun w f ↦ ⟨RI w f, hRI w f, rfl⟩,
     fun v f ↦ ⟨RF v f, hRF v f, rfl⟩, hsummable, hsupp, hTfsum.summable, hTseq ▸ hTssum⟩
-
--- TODO(paper-gap): Discreteness in each component imposes no bound on
--- the number of points in consecutive height intervals, even for G = ℝ₊ˣ.
--- In (B.4.4.18), c(τ(t)) already equals t^s. Use this radial character once.
 
 section BruhatMellinPolynomialCount
 
@@ -16647,7 +17282,7 @@ private theorem bruhatMellin_coordinateDirections :
 
 end
 
-/-- Paper: Lemma B.4.4.8, p. 624. On a bounded vertical strip, the Mellin evaluation of
+/-- Paper: Lemma B.4.4.8, p. 766. On a bounded vertical strip, the Mellin evaluation of
 compactly supported Bruhat test is dominated by any inverse power of the joint height
 `max |Im s| (max_j |n_j|)`, with a constant that depends on the test and on the strip.
 This is the analytic half of Lemma B.4.4.8: it is the standard smoothing estimate for the
@@ -16729,75 +17364,40 @@ private theorem summable_bruhatMellin_of_polynomialCount_decay
 
 end BruhatMellinPolynomialCount
 
-/-- Paper: Lemma B.4.4.8, p. 624. Compactly supported Bruhat tests have
-absolutely summable Mellin evaluations on polynomially counted samples in
-a bounded strip of the quasi-character space of a real-modulated abelian Lie group.
-Deviation: The joint counting bound includes both vertical height and torus
-frequency, and uses a common strip. A product coordinate displays the compact
-kernel as a torus times a finite abelian group. -/
+/-- Paper: Lemma B.4.4.8, p. 766. In split coordinates, Mellin evaluations are
+absolutely summable on a multiset in a common bounded strip. Each index contributes
+once to the joint height and torus count and once to the sum, including repeated samples. -/
 theorem summable_bruhatMellin_of_polynomialCount
     {G A : Type*} [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G] [T2Space G]
     [LocallyCompactSpace G] [MeasurableSpace G] [BorelSpace G]
     [CommGroup A] [TopologicalSpace A] [DiscreteTopology A] [Finite A]
     {d : ℕ} (e : G ≃ₜ* (ℝ≥0ˣ × (Fin d → Circle) × A))
     (μ : Measure G) [μ.IsHaarMeasure]
-    (Z : Set (ℂ × (Fin d → ℤ) × PontryaginDual A))
-    (a b : ℝ) (_hStrip : ∀ z ∈ Z, z.1.re ∈ Icc a b)
+    {ι : Type*} (z : ι → ℂ × (Fin d → ℤ) × PontryaginDual A)
+    (a b : ℝ) (_hStrip : ∀ i, (z i).1.re ∈ Icc a b)
     (_hCount : ∃ C k : ℕ, ∀ T : ℕ,
-      {z ∈ Z | |z.1.im| ≤ T ∧ ∀ j, (z.2.1 j).natAbs ≤ T}.encard ≤
+      {i | |(z i).1.im| ≤ T ∧ ∀ j, ((z i).2.1 j).natAbs ≤ T}.encard ≤
         ((C * (T + 1) ^ k : ℕ) : ℕ∞))
     (f : 𝒟(G)) :
-    Summable (fun z : Z ↦ ‖∫ g, f.val g *
-      (((e g).1.val : ℝ) : ℂ) ^ z.val.1 *
-      (∏ j : Fin d, (((e g).2.1 j : Circle) : ℂ) ^ z.val.2.1 j) *
-      (z.val.2.2 (e g).2.2 : ℂ) ∂μ‖) := by
+    Summable (fun i ↦ ‖∫ g, f.val g *
+      (((e g).1.val : ℝ) : ℂ) ^ (z i).1 *
+      (∏ j : Fin d, (((e g).2.1 j : Circle) : ℂ) ^ (z i).2.1 j) *
+      ((z i).2.2 (e g).2.2 : ℂ) ∂μ‖) := by
   obtain ⟨C, k, hCount⟩ := _hCount
-  obtain ⟨K, hK, hDecay⟩ :=
-    summable_bruhatMellin_of_polynomialCount_decay e μ a b (k + 2) f
-  set m : Z → ℝ := fun z => max |z.val.1.im|
-    ((Finset.univ.sup (fun j : Fin d => (z.val.2.1 j).natAbs) : ℕ) : ℝ) with hmdef
-  have hm : ∀ z : Z, 0 ≤ m z := by
-    intro z
-    rw [hmdef]
-    exact (abs_nonneg _).trans (le_max_left _ _)
-  refine summable_bruhatMellin_of_polynomialCount_of_polyCount_decay
-    (g := fun z : Z => ‖∫ g, f.val g *
-      (((e g).1.val : ℝ) : ℂ) ^ z.val.1 *
-      (∏ j : Fin d, (((e g).2.1 j : Circle) : ℂ) ^ z.val.2.1 j) *
-      (z.val.2.2 (e g).2.2 : ℂ) ∂μ‖)
-    m hm C k K hK.le ?_ (hdecay := fun z => by
-      rw [hmdef]
-      simpa using hDecay z.val (_hStrip z.val z.2))
-  intro T
-  have hset : Subtype.val '' {z : Z | m z ≤ (T : ℝ)} =
-      {p : ℂ × (Fin d → ℤ) × PontryaginDual A |
-        p ∈ Z ∧ |p.1.im| ≤ (T : ℝ) ∧ ∀ j, (p.2.1 j).natAbs ≤ T} := by
-    ext p
-    constructor
-    · rintro ⟨z, hz, rfl⟩
-      refine ⟨z.2, (le_max_left _ _).trans hz, fun j => ?_⟩
-      have h2 : ((Finset.univ.sup (fun j : Fin d => (z.val.2.1 j).natAbs) : ℕ) : ℝ) ≤ (T : ℝ) :=
-        (le_max_right _ _).trans hz
-      have h3 : (Finset.univ.sup (fun j : Fin d => (z.val.2.1 j).natAbs) : ℕ) ≤ T :=
-        by exact_mod_cast h2
-      exact (Finset.le_sup (f := fun j : Fin d => (z.val.2.1 j).natAbs)
-        (Finset.mem_univ j)).trans h3
-    · rintro ⟨hpZ, him, hn⟩
-      refine ⟨⟨p, hpZ⟩, ?_, rfl⟩
-      change max |p.1.im| ((Finset.univ.sup (fun j : Fin d => (p.2.1 j).natAbs) : ℕ) : ℝ)
-        ≤ (T : ℝ)
-      rw [max_le_iff]
-      refine ⟨him, ?_⟩
-      have h3 : (Finset.univ.sup (fun j : Fin d => (p.2.1 j).natAbs) : ℕ) ≤ T :=
-        Finset.sup_le fun j _ => hn j
-      exact_mod_cast h3
-  calc {z : Z | m z ≤ (T : ℝ)}.encard
-      = (Subtype.val '' {z : Z | m z ≤ (T : ℝ)}).encard :=
-        (Subtype.val_injective.injOn.encard_image).symm
-    _ = {p : ℂ × (Fin d → ℤ) × PontryaginDual A |
-          p ∈ Z ∧ |p.1.im| ≤ (T : ℝ) ∧ ∀ j, (p.2.1 j).natAbs ≤ T}.encard := by rw [hset]
-    _ = {z ∈ Z | |z.1.im| ≤ T ∧ ∀ j, (z.2.1 j).natAbs ≤ T}.encard := by congr 1
-    _ ≤ _ := hCount T
+  obtain ⟨K, hK, hDecay⟩ := summable_bruhatMellin_of_polynomialCount_decay e μ a b (k + 2) f
+  let m (i : ι) := max |(z i).1.im|
+    ((Finset.univ.sup (fun j : Fin d ↦ ((z i).2.1 j).natAbs) : ℕ) : ℝ)
+  apply summable_bruhatMellin_of_polynomialCount_of_polyCount_decay m
+    (fun i ↦ (abs_nonneg _).trans (le_max_left ..)) C k K hK.le
+  · intro T
+    refine le_trans (Set.encard_le_encard fun i hi ↦ ?_) (hCount T)
+    have htorus : ((Finset.univ.sup (fun j : Fin d ↦ ((z i).2.1 j).natAbs) : ℕ) : ℝ) ≤ T :=
+      (le_max_right ..).trans hi
+    exact ⟨(le_max_left ..).trans hi, fun j ↦
+      (Finset.le_sup (f := fun j ↦ ((z i).2.1 j).natAbs) (Finset.mem_univ j)).trans
+        (by exact_mod_cast htorus)⟩
+  · intro i
+    simpa only [norm_norm] using hDecay (z i) (_hStrip i)
 
 private theorem summable_ideleClassMellin_completedHeckeZeros_weight
     {G : Type*} [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G] [T2Space G]
@@ -16813,26 +17413,23 @@ private theorem summable_ideleClassMellin_completedHeckeZeros_weight
   change ((((m g).val : ℝ) ^ b : ℝ) : ℂ) * f.val g = _
   rw [Complex.ofReal_cpow (m g).val.coe_nonneg]
 
--- TODO(paper-gap): On p. 625, passing to a Lie quotient eliminates other kernel
--- characters. The uniform multiplicity bound needed for the remaining characters
--- is proved in `idelicExplicitFormula_summable_spectral_characters_polynomialCount`.
-
-/-- Paper: Lemma B.4.4.9, pp. 624–625. Mellin evaluations on any subset
-of the completed Hecke zeros are absolutely summable after a real norm twist.
-Deviation: Norm-section coordinates list the zeros once, and the weight also
-counts their multiplicities as needed in the explicit formula. -/
+/-- Paper: Lemma B.4.4.9, p. 767. Each completed Hecke zero may be taken any number
+of times up to its order. The corresponding Mellin evaluations against the quotient
+Tamagawa measure are absolutely summable for every real norm twist. -/
 theorem summable_ideleClassMellin_completedHeckeZeros (τ : ℝ≥0ˣ →ₜ* C[F])
-    (_hτ : RightInverse τ (ideleClassNorm F)) (Z : Set (chartZeros(τ)))
+    (_hτ : RightInverse τ (ideleClassNorm F)) (m : chartZeros(τ) → ℕ)
+    (hm : ∀ z, (m z : ℤ) ≤ MeromorphicOn.divisor
+      (explicitFormulaCompletedHeckeL z.val.1.val) univ z.val.2)
     (f : 𝒟(C[F])) (a : ℝ) :
-    Summable (fun z : Z ↦ ‖zeroMultiplicity(z.val) *
-      ∫ g, classMellinIntegrand(f, zeroCharacter(z.val), (a : ℂ)) g ∂classMeasure‖) := by
+    Summable (fun z : chartZeros(τ) ↦ ‖(m z : ℂ) *
+      ∫ g, classMellinIntegrand(f, zeroCharacter(z), (a : ℂ)) g ∂classMeasure‖) := by
   -- Absorb the shift from the centered exponent of the idelic explicit formula into the test.
-  obtain ⟨m, hmNorm, hm, hms⟩ := exists_ideleClassModulation F
+  obtain ⟨modulus, hmNorm, hmod, hms⟩ := exists_ideleClassModulation F
   obtain ⟨f', h'⟩ := summable_ideleClassMellin_completedHeckeZeros_weight
-    (G := C[F]) m hm hms f (a + 1 / 2)
+    (G := C[F]) modulus hmod hms f (a + 1 / 2)
   have hw (g : C[F]) : f'.val g * classWeight(g, -1 / 2) = f.val g * classWeight(g, (a : ℂ)) := by
     have hx : 0 < ((ideleClassNorm F g).val : ℝ) := NNReal.coe_pos.mpr (Units.zero_lt _)
-    rw [h', show m g = ideleClassNorm F g from DFunLike.congr_fun hmNorm g, mul_comm _ (f.val g),
+    rw [h', show modulus g = ideleClassNorm F g from DFunLike.congr_fun hmNorm g, mul_comm _ (f.val g),
       mul_assoc, ← Complex.cpow_add _ _ (Complex.ofReal_ne_zero.mpr hx.ne')]
     push_cast
     ring_nf
@@ -16846,16 +17443,21 @@ theorem summable_ideleClassMellin_completedHeckeZeros (τ : ℝ≥0ˣ →ₜ* C[
     positivity
   -- Restrict the absolutely summable spectral family and undo its volume normalization.
   obtain ⟨S, _, _, _, hSval, _, _, _, hsum, _⟩ := idelicExplicitFormula τ _hτ
-  refine (((hsum f').subtype (fun z ↦ z ∈ Z)).mul_left ‖(classVolume : ℂ)‖).congr fun z ↦ ?_
-  change ‖(classVolume : ℂ)‖ * ‖S z.val f'‖ = _
-  rw [← norm_mul, hSval]
-  congr 1
-  rw [← mul_assoc, mul_div_assoc', mul_div_cancel_left₀ _ (Complex.ofReal_ne_zero.mpr hvol.ne')]
-  congr 1
-  apply integral_congr_ae
-  filter_upwards with g
-  calc _ = (f'.val g * classWeight(g, -1 / 2)) * zeroCharacter(z.val) g := by ring
-       _ = _ := by rw [hw]; ring
+  apply Summable.of_nonneg_of_le (fun _ ↦ norm_nonneg _) _
+    ((hsum f').mul_left ‖(classVolume : ℂ)‖)
+  intro z
+  rw [← norm_mul, hSval, ← mul_assoc, mul_div_assoc', mul_div_cancel_left₀ _
+    (Complex.ofReal_ne_zero.mpr hvol.ne')]
+  have hi : (∫ g, classMellinIntegrand(f', zeroCharacter(z), -1 / 2) g ∂classMeasure) =
+      ∫ g, classMellinIntegrand(f, zeroCharacter(z), (a : ℂ)) g ∂classMeasure := by
+    apply integral_congr_ae
+    filter_upwards with g
+    calc _ = (f'.val g * classWeight(g, -1 / 2)) * zeroCharacter(z) g := by ring
+         _ = _ := by rw [hw]; ring
+  rw [hi, norm_mul, norm_mul, Complex.norm_natCast, Complex.norm_intCast,
+    abs_of_nonneg (by exact_mod_cast z.property.le)]
+  gcongr
+  exact_mod_cast hm z
 
 end IdelicExplicitFormula
 
@@ -17007,7 +17609,7 @@ private theorem finite_conductor_of_generators (S : Finset (PontryaginDual C𝔽
 one finite conductor level for all of its nonzero angular Haar profiles, uniformly
 over the radial translate. At a finite place of residue cardinality `q`, every
 contributing character kills all units with `‖u - 1‖ ≤ q ^ (-N)`, and `N` vanishes
-outside a finite set of places. The filtration is the one in §3.3.1 and (B.4.2.3), p. 614. -/
+outside a finite set of places. The filtration is the one in §3.3.1 and (B.4.2.3), p. 753. -/
 theorem bruhatCompactSupport_angular_conductor_level (φ : BruhatCompactSupport C𝔽)
     (μ : Measure K𝔽) [μ.IsHaarMeasure] :
     ∃ N : V → ℕ, (Function.support N).Finite ∧

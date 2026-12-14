@@ -20,7 +20,7 @@ private theorem norm_gamma_critical_line (t : ℝ) :
 
 /-- Card 19. On the critical line the weighted Hardy function is π^(1/4) times the completed zeta
 function, the exponential weight, and the squared norm of the Dirichlet polynomial.
-Titchmarsh, §10.10, p. 269, definition of F, and §10.1, p. 254. -/
+Titchmarsh, the draft's §10.10, p. 269, definition of F, and §11.1, p. 550. -/
 theorem archimedean_normalization (T N : ℕ) (b : ℕ → ℝ) (t : ℝ) :
     ((spectralLineJet_selbergWeight T N b t * hardyZ t : ℝ) : ℂ) =
       ((Real.pi ^ (1/4 : ℝ) * Real.exp ((Real.pi/4-1/(2*(T : ℝ)))*t) : ℝ) : ℂ) *

@@ -33,7 +33,9 @@ theorem traceClassOperators_le_hilbertSchmidtOperators :
   rw [Real.norm_of_nonneg (Real.rpow_nonneg (hnn n) _)]
   exact Real.rpow_le_self_of_le_one (hnn n) hn one_le_two
 
-/-- Every nuclear Hilbert endomorphism is Hilbert–Schmidt. -/
+/-- Paper: §C.3.7, p. 918. A nuclear endomorphism is Hilbert–Schmidt.
+Deviation: The text specializes to an L² space. The inclusion above applies to any
+complex Hilbert space. -/
 theorem mem_hilbertSchmidtOperators_of_isNuclearOperator {T : E →L[ℂ] E}
     (hT : IsNuclearOperator T) : T ∈ hilbertSchmidtOperators E E :=
   traceClassOperators_le_hilbertSchmidtOperators

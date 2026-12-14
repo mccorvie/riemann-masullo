@@ -21,7 +21,7 @@ import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 import Mathlib.NumberTheory.LSeries.Deriv
 import Mathlib.NumberTheory.LSeries.Injectivity
 import Mathlib.Topology.Maps.Proper.CompactlyGenerated
-import RiemannMasullo.Ch03_IdelicZeta.Sec4
+import RiemannMasullo.AppB_AnalyticNT.Sec1_Imports
 import RiemannMasullo.ForMathlib.Analysis.Complex.Hadamard
 import RiemannMasullo.ForMathlib.Analysis.Complex.Liouville
 import RiemannMasullo.ForMathlib.Analysis.SpecialFunctions.Gamma.Bounds
@@ -30,7 +30,7 @@ import RiemannMasullo.ForMathlib.NumberTheory.NumberField.HeckeLFunction
 /-!
 # Convexity bounds for finite Hecke L-functions
 
-Masullo, §B.1, pp. 588–591. The estimates concern both directions on vertical
+Masullo, §B.1, p. 712. The estimates concern both directions on vertical
 lines and are uniform in the real part when stated on a strip.
 -/
 
@@ -43,17 +43,14 @@ namespace RiemannMasullo
 
 local notation "atHeight" => comap (abs ∘ Complex.im) atTop
 
--- TODO(paper-gap): If the introductory critical-line estimate refers to the
--- finite L-function, its exponent 1/4 + ε omits the degree in (B.1.1.12).
-
-/-- Paper: Equation (B.1.1.2), p. 589. The vertical growth order is the infimum
+/-- Paper: Equation (B.1.1.2), p. 714. The vertical growth order is the infimum
 of the nonnegative exponents that bound the function along `Re(s) = σ`.
 Deviation: The infimum takes values in `ℝ≥0∞`, with `⊤` when no polynomial bound exists. -/
 def verticalGrowthOrder (f : ℂ → ℂ) (σ : ℝ) : ℝ≥0∞ :=
   sInf ((fun k : ℝ≥0 ↦ (k : ℝ≥0∞)) ''
     {k : ℝ≥0 | f =O[atHeight ⊓ 𝓟 (Complex.re ⁻¹' {σ})] fun s ↦ |s.im| ^ (k : ℝ)})
 
-/-- Paper: Equation (B.1.1.2), p. 589. As a check on the definition, the identity
+/-- Paper: Equation (B.1.1.2), p. 714. As a check on the definition, the identity
 function has growth order one on every vertical line. -/
 theorem verticalGrowthOrder_id (σ : ℝ) : verticalGrowthOrder (id : ℂ → ℂ) σ = 1 := by
   let l := atHeight ⊓ 𝓟 (Complex.re ⁻¹' {σ})
@@ -656,29 +653,26 @@ variable {f : ℂ → ℂ} {a : ℝ}
 variable (hf : MeromorphicNFOn f (Complex.re ⁻¹' Ioi a))
   (hFinite : {s : ℂ | a < s.re ∧ meromorphicOrderAt f s < 0}.Finite)
   (hSimple : ∀ s : ℂ, a < s.re → meromorphicOrderAt f s < 0 → meromorphicOrderAt f s = -1)
-  (hGrowth : ∃ ξ : ℝ, 0 < ξ ∧
-    f =O[atHeight ⊓ 𝓟 (Complex.re ⁻¹' Ioi a)] fun s ↦ |s.im| ^ ξ)
+  (hGrowth : ∀ u v : ℝ, a < u → u < v → ∃ ξ : ℝ, 0 < ξ ∧
+    f =O[atHeight ⊓ 𝓟 (Complex.re ⁻¹' Icc u v)] fun s ↦ |s.im| ^ ξ)
 
 include hf hFinite hSimple hGrowth
 
 -- Retain the meromorphicity and pole hypotheses in the existing signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: Lemma B.1.1.1, p. 589. In the open half-plane the vertical growth
-order is finite under the uniform polynomial bound.
-Deviation: This and the other parts use meromorphic functions in normal form
-and omit the unused parameter `b > a`. -/
+/-- Paper: Lemma B.1.1.1, p. 713. In the open half-plane the vertical growth
+order is finite when each closed interior strip admits a polynomial bound.
+Deviation: This and the other parts represent meromorphic functions in normal form. -/
 theorem verticalGrowthOrder_ne_top {σ : ℝ} (hσ : a < σ) :
     verticalGrowthOrder f σ ≠ ⊤ := by
-  obtain ⟨ξ, hξ, hBound⟩ := hGrowth
+  obtain ⟨ξ, hξ, hBound⟩ := hGrowth σ (σ + 1) hσ (lt_add_one σ)
   let k : ℝ≥0 := ⟨ξ, hξ.le⟩
-  have hLine : ({σ} : Set ℝ) ⊆ Ioi a := singleton_subset_iff.mpr hσ
+  have hLine : ({σ} : Set ℝ) ⊆ Icc σ (σ + 1) :=
+    singleton_subset_iff.mpr (left_mem_Icc.mpr (lt_add_one σ).le)
   refine lt_top_iff_ne_top.mp (lt_of_le_of_lt ?_ (ENNReal.coe_lt_top (r := k)))
   unfold verticalGrowthOrder
   refine sInf_le ⟨k, ?_, rfl⟩
   exact hBound.mono (inf_le_inf_left _ (principal_mono.mpr (preimage_mono hLine)))
-
--- TODO(paper-gap): The proof's equality `μ_g = μ + N` fails for `f(s) = 1/s`
--- on `Re(s) > -1`. Clearing its one pole gives `g(s) = 1`, and both orders are zero.
 
 omit hf hFinite hSimple hGrowth in
 /-- Simple poles can be removed by factors tending to one at large absolute height.
@@ -784,23 +778,19 @@ private theorem exists_analyticOnNhd_isTheta_atHeight {f : ℂ → ℂ} {a : ℝ
     (Asymptotics.isTheta_refl f heightInU)
   exact hh.trans_eventuallyEq (Eventually.of_forall fun z ↦ one_mul (f z))
 
-/-- Paper: Lemma B.1.1.1, p. 589. The finite growth order is convex as a function
+/-- Paper: Lemma B.1.1.1, p. 713. The finite growth order is convex as a function
 of the real part in the open half-plane. -/
 theorem convexOn_verticalGrowthOrder :
     ConvexOn ℝ (Ioi a) (fun σ ↦ (verticalGrowthOrder f σ).toReal) := by
   obtain ⟨g, hg, hgf⟩ := exists_analyticOnNhd_isTheta_atHeight hf hFinite hSimple
-  obtain ⟨K, hK, hGrowth⟩ := hGrowth
   have line_le_halfPlane {x : ℝ} (hx : a < x) :
       atHeight ⊓ 𝓟 (Complex.re ⁻¹' {x}) ≤ atHeight ⊓ 𝓟 (Complex.re ⁻¹' Ioi a) :=
     inf_le_inf_left _ (Filter.principal_mono.mpr (preimage_mono (singleton_subset_iff.mpr hx)))
   have approx {x ε : ℝ} (hx : a < x) (hε : 0 < ε) :
       ∃ k : ℝ≥0, (k : ℝ) < (verticalGrowthOrder f x).toReal + ε ∧
         f =O[atHeight ⊓ 𝓟 (Complex.re ⁻¹' {x})] fun z ↦ |z.im| ^ (k : ℝ) := by
-    let k : ℝ≥0 := ⟨K, hK.le⟩
-    have hKBound : verticalGrowthOrder f x ≤ (k : ℝ≥0∞) :=
-      sInf_le ⟨k, hGrowth.mono (line_le_halfPlane hx), rfl⟩
     have htop : verticalGrowthOrder f x ≠ ⊤ :=
-      ne_top_of_le_ne_top ENNReal.coe_ne_top hKBound
+      verticalGrowthOrder_ne_top hf hFinite hSimple hGrowth hx
     have hlt : verticalGrowthOrder f x < ENNReal.ofReal ((verticalGrowthOrder f x).toReal + ε) :=
       (ENNReal.lt_ofReal_iff_toReal_lt htop).mpr (lt_add_of_pos_right _ hε)
     unfold verticalGrowthOrder at hlt
@@ -824,9 +814,10 @@ theorem convexOn_verticalGrowthOrder :
   intro ε hε
   obtain ⟨k₀, hk₀, h₀⟩ := approx hx hε
   obtain ⟨k₁, hk₁, h₁⟩ := approx hy hε
+  obtain ⟨K, hK, hPoly⟩ := hGrowth x y hx hxy
   have hInterp := isBigO_rpow_verticalStrip_interpolate hxy hK.le k₀.coe_nonneg k₁.coe_nonneg
     hp.le hq.le hpq (hg.differentiableOn.mono strip_sub)
-    ((hgf.mono hStrip).trans_isBigO (hGrowth.mono hStrip))
+    ((hgf.mono hStrip).trans_isBigO hPoly)
     ((hgf.mono (line_le_halfPlane hx)).trans_isBigO h₀)
     ((hgf.mono (line_le_halfPlane hy)).trans_isBigO h₁)
   have hBound := (hgf.symm.mono (line_le_halfPlane hInt)).trans_isBigO hInterp
@@ -840,25 +831,21 @@ theorem convexOn_verticalGrowthOrder :
       nlinarith [mul_le_mul_of_nonneg_left hk₀.le hp.le, mul_le_mul_of_nonneg_left hk₁.le hq.le,
         congrArg (fun t : ℝ ↦ t * ε) hpq]
 
-/-- The convexity inequality behind Lemma B.1.1.1: for `a < σ₁ < σ < σ₂`, the growth order at
-`σ` is at most the affine interpolation of the orders at `σ₁` and `σ₂`. -/
-theorem verticalGrowthOrder_toReal_le_interp {σ₁ σ σ₂ : ℝ} (h₁ : a < σ₁) (h₁σ : σ₁ < σ)
-    (hσ₂ : σ < σ₂) :
+/-- Paper: Equation (B.1.1.6), p. 714. Throughout a closed interior strip the growth
+order is at most the affine interpolation of its values at the two ends. -/
+theorem verticalGrowthOrder_toReal_le_interp {σ₁ σ σ₂ : ℝ} (h₁ : a < σ₁) (h₁₂ : σ₁ < σ₂)
+    (hσ : σ ∈ Icc σ₁ σ₂) :
     (verticalGrowthOrder f σ).toReal ≤
       ((σ₂ - σ) * (verticalGrowthOrder f σ₁).toReal +
         (σ - σ₁) * (verticalGrowthOrder f σ₂).toReal) / (σ₂ - σ₁) := by
-  obtain ⟨ξ, hξ, hO⟩ := hGrowth
-  have h₁₂ : σ₁ < σ₂ := h₁σ.trans hσ₂
+  obtain ⟨ξ, hξ, hO⟩ := hGrowth σ₁ σ₂ h₁ h₁₂
   have hw : 0 < σ₂ - σ₁ := sub_pos.2 h₁₂
   have hsub : ∀ K : Set ℝ, K ⊆ Icc σ₁ σ₂ →
       atHeight ⊓ 𝓟 (Complex.re ⁻¹' K) ≤ atHeight ⊓ 𝓟 (Complex.re ⁻¹' Icc σ₁ σ₂) :=
     fun K hK ↦ inf_le_inf_left _ (principal_mono.2 (preimage_mono hK))
-  have hIcc : atHeight ⊓ 𝓟 (Complex.re ⁻¹' Icc σ₁ σ₂) ≤
-      atHeight ⊓ 𝓟 (Complex.re ⁻¹' Ioi a) :=
-    inf_le_inf_left _ (principal_mono.2 (preimage_mono fun x hx ↦ lt_of_lt_of_le h₁ hx.1))
   have hne : ∀ x ∈ Icc σ₁ σ₂, verticalGrowthOrder f x ≠ ⊤ := fun x hx ↦
     verticalGrowthOrder_ne_top_of_isBigO hξ.le
-      ((hO.mono hIcc).mono (hsub {x} (singleton_subset_iff.2 hx)))
+      (hO.mono (hsub {x} (singleton_subset_iff.2 hx)))
   obtain ⟨g, P, N, hgd, hgeq, hPO, hPinv⟩ :=
     exists_clearPoles_verticalStrip hf hFinite hSimple (u := σ₂) h₁
   have htrans : ∀ K : Set ℝ, K ⊆ Icc σ₁ σ₂ → ∀ r : ℝ, 0 ≤ r →
@@ -880,22 +867,22 @@ theorem verticalGrowthOrder_toReal_le_interp {σ₁ σ σ₂ : ℝ} (h₁ : a < 
     (lt_add_of_pos_right (verticalGrowthOrder f σ₂).toReal hδ)
   have hgA := htrans {σ₁} (singleton_subset_iff.2 ⟨le_rfl, h₁₂.le⟩) _ (by positivity) hA
   have hgB := htrans {σ₂} (singleton_subset_iff.2 ⟨h₁₂.le, le_rfl⟩) _ (by positivity) hB
-  have hgpoly := htrans (Icc σ₁ σ₂) subset_rfl ξ hξ.le (hO.mono hIcc)
+  have hgpoly := htrans (Icc σ₁ σ₂) subset_rfl ξ hξ.le hO
   have hgσ := isBigO_rpow_of_verticalStrip h₁₂ hgd hgpoly (by positivity) (by positivity) hgA hgB
-    (σ := σ) ⟨h₁σ.le, hσ₂.le⟩
+    (σ := σ) hσ
   obtain ⟨e, he⟩ : ∃ e : ℝ, e = ((σ₂ - σ) * (verticalGrowthOrder f σ₁).toReal +
       (σ - σ₁) * (verticalGrowthOrder f σ₂).toReal) / (σ₂ - σ₁) + δ := ⟨_, rfl⟩
   have he0 : 0 ≤ e := by
     rw [he]
-    have := mul_nonneg (sub_pos.2 hσ₂).le hφ₁
-    have := mul_nonneg (sub_pos.2 h₁σ).le hφ₂
+    have := mul_nonneg (sub_nonneg.2 hσ.2) hφ₁
+    have := mul_nonneg (sub_nonneg.2 hσ.1) hφ₂
     positivity
   have hexp : ((σ₂ - σ) * ((N : ℝ) + ((verticalGrowthOrder f σ₁).toReal + δ)) +
       (σ - σ₁) * ((N : ℝ) + ((verticalGrowthOrder f σ₂).toReal + δ))) / (σ₂ - σ₁) =
       (N : ℝ) + e := by
     rw [he]; field_simp; ring
   rw [hexp] at hgσ
-  have hlσ := hsub {σ} (singleton_subset_iff.2 ⟨h₁σ.le, hσ₂.le⟩)
+  have hlσ := hsub {σ} (singleton_subset_iff.2 hσ)
   have hfσ : f =O[atHeight ⊓ 𝓟 (Complex.re ⁻¹' {σ})] fun s ↦ |s.im| ^ e := by
     refine Asymptotics.IsBigO.congr' (hgσ.mul (hPinv.mono hlσ)) ?_ ?_
     · filter_upwards [hgeq.filter_mono hlσ] with s hs
@@ -909,13 +896,14 @@ theorem verticalGrowthOrder_toReal_le_interp {σ₁ σ σ₂ : ℝ} (h₁ : a < 
   rw [← he]
   exact verticalGrowthOrder_toReal_le_of_isBigO he0 hfσ
 
-/-- Paper: Lemma B.1.1.1, p. 589. The finite growth order is continuous in the
+/-- Paper: Lemma B.1.1.1, p. 713. The finite growth order is continuous in the
 open half-plane. -/
 theorem continuousOn_verticalGrowthOrder :
     ContinuousOn (fun σ ↦ (verticalGrowthOrder f σ).toReal) (Ioi a) := by
   refine ConvexOn.continuousOn isOpen_Ioi (convexOn_of_slope_mono_adjacent (convex_Ioi a) ?_)
   intro x y z hx hz hxy hyz
-  have h := verticalGrowthOrder_toReal_le_interp hf hFinite hSimple hGrowth hx hxy hyz
+  have h := verticalGrowthOrder_toReal_le_interp hf hFinite hSimple hGrowth hx (hxy.trans hyz)
+    (σ := y) ⟨hxy.le, hyz.le⟩
   rw [div_le_div_iff₀ (sub_pos.2 hxy) (sub_pos.2 hyz)]
   rw [le_div_iff₀ (by linarith)] at h
   linarith
@@ -1081,7 +1069,7 @@ private theorem isBigO_height_affine {f : ℂ → ℂ} {u v ξ p q : ℝ} (huv :
 
 include hf hFinite hSimple hGrowth
 
-/-- Paper: Lemma B.1.1.1, p. 589. On each closed strip inside the half-plane,
+/-- Paper: Lemma B.1.1.1, p. 713. On each closed strip inside the half-plane,
 the growth order at the real part plus any positive ε gives a uniform exponent. -/
 theorem isBigO_verticalGrowthOrder_add (σ₁ σ₂ : ℝ) (h₁ : a < σ₁) (h₂ : σ₁ < σ₂)
     (ε : ℝ) (hε : 0 < ε) :
@@ -1099,7 +1087,6 @@ theorem isBigO_verticalGrowthOrder_add (σ₁ σ₂ : ℝ) (h₁ : a < σ₁) (h
     by_contra! hPole
     have := hT ⟨z, ⟨hz, hPole⟩, rfl⟩
     linarith
-  obtain ⟨ξ, hξ, hξBound⟩ := hGrowth
   have hLine {x k : ℝ} (hx : a < x) (hk : μ x < k) :
       f =O[atHeight ⊓ 𝓟 (Complex.re ⁻¹' {x})] fun z ↦ |z.im| ^ k := by
     let k' : ℝ≥0 := ⟨k, (lt_of_le_of_lt (hμ₀ x) hk).le⟩
@@ -1120,10 +1107,10 @@ theorem isBigO_verticalGrowthOrder_add (σ₁ σ₂ : ℝ) (h₁ : a < σ₁) (h
         fun z ↦ |z.im| ^ ((1 - (z.re - u) / (v - u)) * (μ u + δ) +
           (z.re - u) / (v - u) * (μ v + δ)) := by
     obtain ⟨T, hT⟩ := hAnalytic
-    refine isBigO_height_affine huv hξ.le (by linarith [hμ₀ u]) (by linarith [hμ₀ v])
-      ⟨T, fun z hz ↦ hT z (hu.trans_le hz.1)⟩ (hξBound.mono ?_)
+    obtain ⟨ξ, hξ, hξBound⟩ := hGrowth u v hu huv
+    exact isBigO_height_affine huv hξ.le (by linarith [hμ₀ u]) (by linarith [hμ₀ v])
+      ⟨T, fun z hz ↦ hT z (hu.trans_le hz.1)⟩ hξBound
       (hLine hu (lt_add_of_pos_right _ hδ)) (hLine (hu.trans huv) (lt_add_of_pos_right _ hδ))
-    exact inf_le_inf_left _ (principal_mono.mpr (preimage_mono fun _ hx ↦ hu.trans_le hx.1))
   -- Restrict the strip estimate to a single line and let the exponent slack tend to zero.
   have hChord {u v α β : ℝ} (hu : a < u) (huv : u < v) (hα : 0 < α) (hβ : 0 < β)
       (hab : α + β = 1) : μ (α * u + β * v) ≤ α * μ u + β * μ v := by
@@ -1226,9 +1213,6 @@ variable {F : Type*} [Field F] [NumberField F]
 
 local notation "U[" F "]" => PontryaginDual (IdeleClassGroup (𝓞 F) F)
 local notation "halfPlane" => Complex.re ⁻¹' Ioi (1 : ℝ)
-
--- TODO(paper-gap): In Lemma B.1.1.2 the exponent must be allowed to depend on
--- the strip. For ζ on each line σ < 0 the growth order is 1/2 - σ.
 
 /-- The finite Dirichlet series is bounded on every closed half-plane strictly to the right of
 one. The absolute series at the real endpoint majorizes the series throughout the half-plane. -/
@@ -1383,7 +1367,7 @@ private theorem norm_theta_twist (f : ℬ[F]) (χ : U[F]) (s : ℂ) (g : C[F]) :
   rw [norm_mul, norm_mul, Circle.norm_coe, one_mul,
     Complex.norm_cpow_eq_rpow_re_of_pos (NNReal.coe_pos.mpr (Units.zero_lt _))]
 
-/-- Paper: Equation (3.1.1.2), p. 119. A norm twist of a unitary character lies
+/-- Paper: Equation (3.1.1.2), p. 85. A norm twist of a unitary character lies
 in the absolute convergence half-plane when the real exponent is greater than one. -/
 private theorem twist_mem_rightHalfPlane (χ : U[F]) (s : ℂ) (hs : 1 < s.re) :
     ideleClassNormTwist χ s ∈
@@ -1404,12 +1388,12 @@ private theorem integrableOn_norm_theta_twist (f : ℬ[F]) (r : ℝ) (hr : 1 < r
   have h := (globalThetaMellinIntegral_integrable f c hc).norm.integrableOn (s := S)
   simpa only [c, norm_theta_twist, Complex.ofReal_re] using h
 
-/-- Paper: Equation (3.2.2.3), p. 124. The theta Mellin integral restricted to
+/-- Paper: Equation (3.2.2.3), p. 94. The theta Mellin integral restricted to
 a specified set of idele classes. -/
 private def thetaMellinOn (f : ℬ[F]) (χ : U[F]) (S : Set C[F]) (s : ℂ) : ℂ :=
   ∫ g in S, adelicTheta f g * ideleClassNormTwist χ s g ∂ideleClassTamagawaMeasure F
 
-/-- Paper: Equations (3.2.2.7)–(3.2.2.9), pp. 126–127. On a domain with norm at
+/-- Paper: Equations (3.2.2.7)–(3.2.2.9), p. 97. On a domain with norm at
 least one, the theta Mellin integral is bounded uniformly when the real exponent
 is bounded above. -/
 private theorem norm_thetaMellinOn_le (f : ℬ[F]) (χ : U[F]) {S : Set C[F]}
@@ -1672,7 +1656,7 @@ private theorem twist_inv_apply (χ : U[F]) (s : ℂ) (g : C[F]) :
   rw [Complex.ofReal_inv, Complex.inv_cpow_ofReal_nonneg (NNReal.coe_nonneg _),
     ← Complex.cpow_neg, neg_sub]
 
-/-- Paper: Theorems 2.2.3.2 and 3.2.2.1, pp. 82 and 124. Splitting the theta
+/-- Paper: Theorems 2.2.3.2 and 3.2.2.1, pp. 40, 93. Splitting the theta
 Mellin integral at norm one and applying adelic Riemann–Roch on the small-norm
 part gives the two large-norm integrals and the simple polar terms.
 Deviation: The boundary of norm one is assigned to the original test function.
@@ -1852,39 +1836,26 @@ private theorem completedHeckeL_continuation_isBigO_one (χ : U[F]) (Λ : ℂ �
     (hΛ : MeromorphicNFOn Λ univ) (hSeries : ∀ s : halfPlane, Λ s = completedHeckeL χ s)
     (a b : ℝ) (hab : a < b) :
     Λ =O[atHeight ⊓ 𝓟 (Complex.re ⁻¹' Icc a b)] fun _ ↦ (1 : ℝ) := by
-  let f := adelicStandardGaussian χ
-  let k : ℂ := ((Real.sqrt |(NumberField.discr F : ℝ)|)⁻¹ : ℝ)
+  obtain ⟨f, hf⟩ := exists_globalIdelicZetaIntegral_eq_completedHeckeL χ
   let Z (s : ℂ) := globalIdelicZFunction f (ideleClassNormTwist χ s)
-  let H (s : ℂ) := k * Λ s
-  have hk : k ≠ 0 := by
-    have hd : (NumberField.discr F : ℝ) ≠ 0 := by
-      exact_mod_cast NumberField.discr_ne_zero F
-    exact Complex.ofReal_ne_zero.mpr (inv_ne_zero (Real.sqrt_ne_zero'.mpr (abs_pos.mpr hd)))
   have hZ : MeromorphicNFOn Z univ := globalIdelicZFunction_meromorphic f χ
-  have hH : MeromorphicNFOn H univ := fun _ hs ↦ (meromorphicNFAt_fun_const_smul_iff_meromorphicNFAt hk).mpr (hΛ hs)
-  have hAgree : ∀ s : ℂ, 1 < s.re → Z s = H s := by
-    intro s hs
-    rw [show Z s = gaussianCompletedHeckeL χ s from rfl,
-      gaussianCompletedHeckeL_eq_completedHeckeL χ s hs, ← hSeries ⟨s, hs⟩]
+  have hAgree (s : ℂ) (hs : 1 < s.re) : Z s = Λ s :=
+    (globalIdelicZFunction_eq_integral f (twist_mem_rightHalfPlane χ s hs)).trans
+      ((hf ⟨s, hs⟩).trans (hSeries ⟨s, hs⟩).symm)
   have hNearTwo : ∀ᶠ s : ℂ in 𝓝 (2 : ℂ), 1 < s.re :=
     (isOpen_lt continuous_const Complex.continuous_re).mem_nhds (by norm_num)
-  have hOrd : meromorphicOrderAt (Z - H) (2 : ℂ) = ⊤ :=
+  have hOrd : meromorphicOrderAt (Z - Λ) (2 : ℂ) = ⊤ :=
     meromorphicOrderAt_eq_top_iff.mpr
       ((hNearTwo.filter_mono nhdsWithin_le_nhds).mono fun s hs ↦ sub_eq_zero.mpr (hAgree s hs))
-  have hEq (s : ℂ) : Z s = H s := by
-    have h := (hZ.meromorphicOn.sub hH.meromorphicOn).meromorphicOrderAt_eq_top_of_isPreconnected
+  have hEq (s : ℂ) : Z s = Λ s := by
+    have h := (hZ.meromorphicOn.sub hΛ.meromorphicOn).meromorphicOrderAt_eq_top_of_isPreconnected
       isPreconnected_univ (mem_univ (2 : ℂ)) (mem_univ s) hOrd
-    have hNear : Z =ᶠ[𝓝[≠] s] H :=
+    have hNear : Z =ᶠ[𝓝[≠] s] Λ :=
       (meromorphicOrderAt_eq_top_iff.mp h).mono fun _ hz ↦ sub_eq_zero.mp hz
-    have he := (hZ (mem_univ s)).eventuallyEq_nhdsNE_iff_eventuallyEq_nhds (hH (mem_univ s))
+    have he := (hZ (mem_univ s)).eventuallyEq_nhdsNE_iff_eventuallyEq_nhds (hΛ (mem_univ s))
     exact (he.mp hNear).eq_of_nhds
-  have hScale : Λ = fun s ↦ k⁻¹ * Z s := by
-    funext s
-    rw [hEq s]
-    change Λ s = k⁻¹ * (k * Λ s)
-    rw [← mul_assoc, inv_mul_cancel₀ hk, one_mul]
-  rw [hScale]
-  exact (globalIdelicZFunction_isBigO_one f χ a b).const_mul_left _
+  rw [← funext hEq]
+  exact globalIdelicZFunction_isBigO_one f χ a b
 
 end TateBound
 
@@ -2093,7 +2064,7 @@ private theorem finiteHeckeL_continuation_exists_ne_zero (χ : U[F]) (L : ℂ �
   exact one_ne_zero (tendsto_nhds_unique_of_eventuallyEq hLimit tendsto_const_nhds
     (Eventually.of_forall fun t ↦ h (t : ℂ)))
 
-/-- Paper: Equation (B.1.1.11), p. 590. The modulus of the completed functional equation's
+/-- Paper: Equation (B.1.1.11), p. 716. The modulus of the completed functional equation's
 epsilon factor is unchanged by imaginary translation. In Tate's local factorization the
 archimedean phases have constant modulus and the finite norm powers have positive real bases. -/
 private theorem completedHeckeL_continuation_epsilon_norm
@@ -2186,11 +2157,9 @@ private theorem completedHeckeL_continuation_epsilon_norm
   rw [← norm_div, ← norm_div, hNorm, hNorm]
   simp [Complex.add_re, Complex.mul_re]
 
-/-- Paper: Equation (B.1.1.11), p. 590. The finite functional equation has a
-multiplier given by the archimedean gamma ratio and a nonzero constant times a
-real-scale exponential. Deviation: The conductor and phase are absorbed into
-the real exponent coefficient and the nonzero constant. -/
-private theorem finiteHeckeL_functionalEquation_conductorScale (χ : U[F]) (L Ldual : ℂ → ℂ)
+/-- The strip estimates in AppB_AnalyticNT/Sec1 use this qualitative functional equation,
+which leaves the exponential scale and its nonzero coefficient unspecified. -/
+private theorem finiteHeckeL_functionalEquation_conductorScale_prev (χ : U[F]) (L Ldual : ℂ → ℂ)
     (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
     (hLdual : MeromorphicNFOn Ldual univ)
     (hDualSeries : ∀ s : halfPlane, Ldual s = finiteHeckeL χ⁻¹ s) :
@@ -2256,6 +2225,180 @@ private theorem finiteHeckeL_functionalEquation_conductorScale (χ : U[F]) (L Ld
   dsimp only [G]
   rw [div_eq_mul_inv]
   ac_rfl
+
+open IsDedekindDomain in
+/-- A continuous local unitary character is trivial on a sufficiently deep principal-unit group. -/
+private theorem finiteHeckeL_conductorLevels_nonempty (χ : U[F]) (v : HeightOneSpectrum (𝓞 F)) :
+    {j : ℕ | ∀ u : (v.adicCompletion F)ˣ, ‖u.val‖ = 1 →
+      ‖u.val - 1‖ ≤ (v.asIdeal.absNorm : ℝ) ^ (-(j : ℤ)) →
+        χ (IdeleClassGroup.ofAdicCompletion (𝓞 F) F v u) = 1}.Nonempty := by
+  let η : (v.adicCompletion F)ˣ →ₜ* Circle := χ.comp
+    ⟨IdeleClassGroup.ofAdicCompletion (𝓞 F) F v, continuous_ideleClass_ofAdicCompletion F v⟩
+  have harc : Circle.centeredArc (Real.pi / 2) ∈ 𝓝 (1 : Circle) := by
+    simpa using Circle.hasBasis_centeredArc_div_two_pow.mem_of_mem (i := 0) trivial
+  have hpre : η ⁻¹' Circle.centeredArc (Real.pi / 2) ∈ 𝓝 (1 : (v.adicCompletion F)ˣ) :=
+    η.continuous.continuousAt.preimage_mem_nhds (by
+      change Circle.centeredArc (Real.pi / 2) ∈ 𝓝 (η 1)
+      rwa [map_one])
+  rw [Units.isEmbedding_val₀.isInducing.nhds_eq_comap] at hpre
+  obtain ⟨W, hW, hsub⟩ := mem_comap.mp hpre
+  obtain ⟨r, hr, hball⟩ := Metric.mem_nhds_iff.mp hW
+  have hq : 1 < (v.asIdeal.absNorm : ℝ) := by
+    exact_mod_cast NumberField.HeightOneSpectrum.one_lt_absNorm v
+  obtain ⟨j, hj⟩ := exists_pow_lt_of_lt_one hr (inv_lt_one_of_one_lt₀ hq)
+  refine ⟨j, fun u hu hclose ↦ ?_⟩
+  change η u = 1
+  apply Circle.eq_one_of_forall_pow_mem_centeredArc_pi_div_two
+  intro k _
+  rw [← map_pow]
+  apply hsub
+  apply hball
+  change dist (u.val ^ k) 1 < r
+  rw [dist_eq_norm]
+  apply (local_unit_pow_bound u.val hu.le k).trans_lt
+  exact hclose.trans_lt (by simpa only [zpow_neg, zpow_natCast, inv_pow] using hj)
+
+/-- Reflection preserves the codiscrete filter. -/
+private theorem tendsto_one_sub_codiscrete :
+    Tendsto (fun s : ℂ ↦ 1 - s) (codiscrete ℂ) (codiscrete ℂ) := by
+  intro S hS
+  apply mem_codiscrete_iff_forall_mem_nhdsNE.mpr
+  intro z
+  have href : Tendsto (fun s : ℂ ↦ 1 - s) (𝓝[≠] z) (𝓝[≠] (1 - z)) := by
+    refine tendsto_nhdsWithin_iff.mpr ⟨?_, ?_⟩
+    · exact (continuous_const.sub continuous_id).continuousAt.tendsto.mono_left nhdsWithin_le_nhds
+    · filter_upwards [self_mem_nhdsWithin] with s hs
+      exact fun he ↦ hs (sub_right_inj.mp he)
+  exact href (nhdsNE_le_codiscrete _ hS)
+
+/-- The completed continuation can be represented by normalizing the product of the
+finite continuation and its gamma factor. -/
+private theorem completedHeckeL_normalized_product (χ : U[F]) (L : ℂ → ℂ)
+    (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s) :
+    ∀ s : halfPlane, toMeromorphicNFOn (heckeGammaFactor χ * L) univ s =
+      completedHeckeL χ s := by
+  intro s
+  have hm := (meromorphic_heckeGammaFactor χ).meromorphicOn.mul hL.meromorphicOn
+  have hs := zero_lt_one.trans s.property
+  have han : AnalyticAt ℂ (heckeGammaFactor χ) s :=
+    DifferentiableOn.analyticAt (s := {z : ℂ | 0 < z.re})
+      (fun z hz ↦ (differentiableAt_heckeGammaFactor_of_re_pos χ hz).differentiableWithinAt)
+      ((isOpen_lt continuous_const Complex.continuous_re).mem_nhds hs)
+  rw [toMeromorphicNFOn_eq_toMeromorphicNFAt hm (mem_univ _),
+    toMeromorphicNFAt_eq_self.mpr ((meromorphicNFAt_mul_iff_right han
+      (heckeGammaFactor_ne_zero_of_re_pos χ hs)).2 (hL (mem_univ _))), Pi.mul_apply, hSeries]
+  rfl
+
+open IsDedekindDomain in
+/-- Paper: Equation (B.1.1.11), p. 716. In the finite functional equation the reflected
+gamma quotient is multiplied by a unit phase times `Q ^ (1/2 - s)`, where `Q` is the
+absolute discriminant times the norm of the conductor ideal. -/
+theorem finiteHeckeL_functionalEquation_conductorScale (χ : U[F]) (L Ldual : ℂ → ℂ)
+    (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
+    (hLdual : MeromorphicNFOn Ldual univ)
+    (hDualSeries : ∀ s : halfPlane, Ldual s = finiteHeckeL χ⁻¹ s) :
+    let n (v : HeightOneSpectrum (𝓞 F)) := sInf {j : ℕ |
+      ∀ u : (v.adicCompletion F)ˣ, ‖u.val‖ = 1 →
+        ‖u.val - 1‖ ≤ (v.asIdeal.absNorm : ℝ) ^ (-(j : ℤ)) →
+          χ (IdeleClassGroup.ofAdicCompletion (𝓞 F) F v u) = 1}
+    let conductor := ∏ᶠ v : HeightOneSpectrum (𝓞 F), v.asIdeal ^ n v
+    let Q : ℝ := (NumberField.discr F).natAbs * (conductor.absNorm : ℝ)
+    ∃ w : Circle, L =ᶠ[codiscreteWithin univ] fun s ↦
+      ((w : ℂ) * (Q : ℂ) ^ (1 / 2 - s) *
+        toMeromorphicNFOn (fun z ↦ heckeGammaFactor χ⁻¹ (1 - z) / heckeGammaFactor χ z) univ s) *
+        Ldual (1 - s) := by
+  classical
+  intro n conductor Q
+  let levels (v : HeightOneSpectrum (𝓞 F)) := {j : ℕ |
+    ∀ u : (v.adicCompletion F)ˣ, ‖u.val‖ = 1 →
+      ‖u.val - 1‖ ≤ (v.asIdeal.absNorm : ℝ) ^ (-(j : ℤ)) →
+        χ (IdeleClassGroup.ofAdicCompletion (𝓞 F) F v u) = 1}
+  have hn (v : HeightOneSpectrum (𝓞 F)) : IsLeast (levels v) (n v) :=
+    ⟨Nat.sInf_mem (finiteHeckeL_conductorLevels_nonempty χ v), fun _ hj ↦ Nat.sInf_le hj⟩
+  let c := (⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ).comp χ
+  obtain ⟨T, hT⟩ : ∃ T, c ∈ unramifiedOutside F T :=
+    mem_iUnion.mp ((iUnion_unramifiedOutside F).symm ▸ mem_univ _)
+  have hn₀ (v : HeightOneSpectrum (𝓞 F)) (hv : v ∉ T) : n v = 0 := by
+    apply Nat.eq_zero_of_le_zero
+    apply (hn v).2
+    intro u hu _
+    have hunit : u ∈ (v.adicCompletionIntegers F).units :=
+      HeightOneSpectrum.adicCompletionIntegers.mem_units_iff_valued_eq_one.mpr
+        (Valued.toNormedField.norm_eq_one_iff.mp hu)
+    let u' := (v.adicCompletionIntegers F).toSubmonoid.unitsEquivUnitsType ⟨u, hunit⟩
+    exact Subtype.ext ((mem_unramifiedOutside_iff F T c).mp hT v hv u')
+  have hnorm (v : HeightOneSpectrum (𝓞 F)) : 0 < (v.asIdeal.absNorm : ℝ) := by
+    exact_mod_cast (NumberField.HeightOneSpectrum.one_lt_absNorm v).trans' Nat.zero_lt_one
+  have hconductor : (conductor.absNorm : ℝ) = ∏ v ∈ T, (v.asIdeal.absNorm : ℝ) ^ n v := by
+    change ((∏ᶠ v, v.asIdeal ^ n v : Ideal (𝓞 F)).absNorm : ℝ) = _
+    rw [finprod_eq_finsetProd_of_mulSupport_subset (s := T)]
+    · simp only [map_prod, map_pow, Nat.cast_prod, Nat.cast_pow]
+    · intro v hv
+      by_contra h
+      exact hv (by simp [hn₀ v h])
+  have hD : 0 < ((NumberField.discr F).natAbs : ℝ) := by
+    exact_mod_cast Int.natAbs_pos.mpr (NumberField.discr_ne_zero F)
+  have hC : 0 < (conductor.absNorm : ℝ) := by
+    rw [hconductor]
+    exact Finset.prod_pos fun v _ ↦ pow_pos (hnorm v) _
+  have hQ : 0 < Q := mul_pos hD hC
+  have hlog : Real.log Q = Real.log ((NumberField.discr F).natAbs : ℝ) +
+      ∑ᶠ v, Real.log (v.asIdeal.absNorm : ℝ) * (n v : ℝ) := by
+    change Real.log (((NumberField.discr F).natAbs : ℝ) * (conductor.absNorm : ℝ)) = _
+    rw [Real.log_mul hD.ne' hC.ne', hconductor, Real.log_prod (fun v _ ↦ pow_ne_zero _ (hnorm v).ne'),
+      finsum_eq_sum_of_support_subset _ (s := T)]
+    · congr 1
+      exact Finset.sum_congr rfl fun v _ ↦ by rw [Real.log_pow, mul_comm]
+    · intro v hv
+      by_contra h
+      exact hv (by simp [hn₀ v h])
+  let γ (ψ : U[F]) := heckeGammaFactor ψ
+  let A := γ χ * L
+  let B := γ χ⁻¹ * Ldual
+  have hA := (meromorphic_heckeGammaFactor χ).meromorphicOn.mul hL.meromorphicOn
+  have hB := (meromorphic_heckeGammaFactor χ⁻¹).meromorphicOn.mul hLdual.meromorphicOn
+  obtain ⟨C, hCnorm, hFE⟩ := completedHeckeL_continuation_conductor_of_isLeast χ
+    (toMeromorphicNFOn A univ) (toMeromorphicNFOn B univ)
+    (meromorphicNFOn_toMeromorphicNFOn _ _) (completedHeckeL_normalized_product χ L hL hSeries)
+    (meromorphicNFOn_toMeromorphicNFOn _ _) (completedHeckeL_normalized_product χ⁻¹ Ldual hLdual hDualSeries)
+    n hn
+  rw [← hlog] at hFE
+  let w : Circle := ⟨C, mem_sphere_zero_iff_norm.mpr hCnorm⟩
+  let G (z : ℂ) := γ χ⁻¹ (1 - z) / γ χ z
+  have hG : MeromorphicOn G univ := fun z _ ↦
+    (((meromorphic_heckeGammaFactor χ⁻¹) (1 - z)).comp_analyticAt
+      (analyticAt_const.sub analyticAt_id)).div ((meromorphic_heckeGammaFactor χ) z)
+  have hγ : ∀ᶠ z in codiscrete ℂ, γ χ z ≠ 0 := by
+    apply (meromorphic_heckeGammaFactor χ).meromorphicOn.eventually_codiscreteWithin_apply_ne_zero
+    intro z hz htop
+    have ho := (meromorphic_heckeGammaFactor χ).meromorphicOn.meromorphicOrderAt_eq_top_of_isPreconnected
+      isPreconnected_univ hz (mem_univ (2 : ℂ)) htop
+    have hp : ∀ᶠ z : ℂ in 𝓝 (2 : ℂ), 0 < z.re :=
+      (isOpen_lt continuous_const Complex.continuous_re).mem_nhds (by norm_num)
+    obtain ⟨z, hz, hz₀⟩ := ((hp.filter_mono nhdsWithin_le_nhds).and
+      (meromorphicOrderAt_eq_top_iff.mp ho)).exists
+    exact heckeGammaFactor_ne_zero_of_re_pos χ hz hz₀
+  refine ⟨w⁻¹, ?_⟩
+  filter_upwards [toMeromorphicNFOn_eqOn_codiscrete hA,
+    tendsto_one_sub_codiscrete.eventually (toMeromorphicNFOn_eqOn_codiscrete hB),
+    toMeromorphicNFOn_eqOn_codiscrete hG, hγ] with s hsA hsB hsG hsγ
+  have hs := hFE s
+  rw [← hsA, ← hsB, Complex.ofReal_log hQ.le,
+    ← Complex.cpow_def_of_ne_zero (Complex.ofReal_ne_zero.mpr hQ.ne')] at hs
+  have hQpow : (Q : ℂ) ^ (1 / 2 - s) * (Q : ℂ) ^ (s - 1 / 2) = 1 := by
+    rw [← Complex.cpow_add _ _ (Complex.ofReal_ne_zero.mpr hQ.ne'), show
+      1 / 2 - s + (s - 1 / 2) = (0 : ℂ) by ring, Complex.cpow_zero]
+  change L s = (C⁻¹ * (Q : ℂ) ^ (1 / 2 - s) * toMeromorphicNFOn G univ s) * Ldual (1 - s)
+  rw [← hsG]
+  change γ χ⁻¹ (1 - s) * Ldual (1 - s) = C * (Q : ℂ) ^ (s - 1 / 2) * (γ χ s * L s) at hs
+  have hC₀ : C ≠ 0 := by rw [← norm_ne_zero_iff, hCnorm]; exact one_ne_zero
+  have hScale : (C⁻¹ * (Q : ℂ) ^ (1 / 2 - s)) * (C * (Q : ℂ) ^ (s - 1 / 2)) = 1 := by
+    rw [mul_mul_mul_comm, inv_mul_cancel₀ hC₀, hQpow, one_mul]
+  calc
+    _ = ((C⁻¹ * (Q : ℂ) ^ (1 / 2 - s)) * (C * (Q : ℂ) ^ (s - 1 / 2))) *
+        (γ χ s * L s) / γ χ s := by
+      rw [hScale, one_mul, mul_comm, mul_div_cancel_right₀ _ hsγ]
+    _ = _ := by rw [mul_assoc, ← hs]; dsimp only [G]; ring
 
 /-- At twist zero, restriction of the inverse unitary character gives reciprocal values. -/
 private theorem infinitePlaceRestriction_inv_twist_zero (χ : U[F]) (v : InfinitePlace F)
@@ -2347,7 +2490,7 @@ private theorem gamma_shift_isBigO (G : ℂ → ℂ) (d : ℕ)
     simp only [hOld, hNew, hStep _ hne]
     ring
 
-/-- Paper: Equations (B.1.1.7)–(B.1.1.11), p. 590. On a negative half-integer line,
+/-- Paper: Equations (B.1.1.7)–(B.1.1.11), p. 716. On a negative half-integer line,
 the norm of each reflected gamma quotient is the norm of an integer-shift quotient
 by conjugation. Multiplying the recurrence bounds gives a polynomial bound. -/
 private theorem heckeGammaRatio_isBigO_on_neg_halfInteger_line (χ : U[F]) (k : ℕ) :
@@ -2423,7 +2566,7 @@ private theorem heckeGammaRatio_isBigO_on_neg_halfInteger_line (χ : U[F]) (k : 
   · funext s
     exact (Finset.prod_pow_eq_pow_sum _ _ _).symm
 
-/-- Paper: Equations (B.1.1.9)–(B.1.1.11), p. 590. On each negative half-integer line,
+/-- Paper: Equations (B.1.1.9)–(B.1.1.11), p. 716. On each negative half-integer line,
 the explicit functional equation bounds the finite continuation by a power of the height.
 The conductor factor has constant norm on that line, and the reflected series is absolutely
 convergent. After conjugation the two gamma arguments differ by `k + 1` at real places and
@@ -2443,7 +2586,7 @@ theorem finiteHeckeL_continuation_isBigO_pow_on_neg_halfInteger_line
     eventually_inf_principal.mpr (Eventually.of_forall fun _ hs ↦ hs)
   obtain ⟨Ldual, hDual, hDualSeries⟩ := finiteHeckeL_exists_continuation χ⁻¹
   obtain ⟨c, r, _, hEq⟩ :=
-    finiteHeckeL_functionalEquation_conductorScale χ L Ldual hL hSeries hDual hDualSeries
+    finiteHeckeL_functionalEquation_conductorScale_prev χ L Ldual hL hSeries hDual hDualSeries
   let E (s : ℂ) := c * Complex.exp ((r : ℂ) * s)
   have hReflection (s : ℂ) : AnalyticAt ℂ (fun z : ℂ ↦ 1 - z) s :=
     analyticAt_const.sub analyticAt_id
@@ -2505,9 +2648,8 @@ theorem finiteHeckeL_continuation_isBigO_pow_on_neg_halfInteger_line
     Real.norm_of_nonneg (pow_nonneg (abs_nonneg _) _), one_mul, pow_succ]
   exact le_mul_of_one_le_right (pow_nonneg (abs_nonneg _) _) hs
 
-/-- Paper: Lemma B.1.1.2, p. 590. The finite L-function of a unitary Hecke
-character grows at most polynomially on each fixed closed vertical strip.
-Deviation: `M` is chosen after the strip endpoints, as required even for ζ. -/
+/-- Paper: Lemma B.1.1.2, p. 715. The finite L-function of a unitary Hecke
+character admits a polynomial bound whose exponent and constant may depend on the strip. -/
 theorem finiteHeckeL_continuation_isBigO_rpow (χ : U[F]) (L : ℂ → ℂ)
     (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
     (a b : ℝ) (hab : a < b) :
@@ -2829,7 +2971,7 @@ private theorem heckeGammaFactor_shift_inv_isBigO (χ : U[F]) (K : ℕ) :
     rw [Finset.prod_inv_distrib, Finset.prod_pow_eq_pow_sum, ← Finset.sum_mul,
       InfinitePlace.sum_mult_eq]
 
-/-- Paper: Equations (B.1.1.7)–(B.1.1.11), p. 590. Uniform Stirling estimates
+/-- Paper: Equations (B.1.1.7)–(B.1.1.11), p. 716. Uniform Stirling estimates
 at the real and complex places bound the normal form of the archimedean gamma
 ratio by the height to the power `[F : ℚ] * (1 / 2 - Re(s))`. -/
 private theorem heckeGammaRatio_isBigO_on_strip (χ : U[F]) (a b : ℝ) (hab : a < b) :
@@ -2984,7 +3126,7 @@ private theorem heckeGammaRatio_isBigO_on_strip (χ : U[F]) (a b : ℝ) (hab : a
     (preimage_mono (Icc_subset_Icc hau hbv))))).congr' (hNF.filter_mono inf_le_left).symm
     EventuallyEq.rfl
 
-/-- Paper: Equation (B.1.1.10), p. 590. The reflection factor in the functional
+/-- Paper: Equation (B.1.1.10), p. 716. The reflection factor in the functional
 equation satisfies the stated power bound on every fixed closed vertical strip. -/
 theorem finiteHeckeReflectionFactor_isBigO_on_strip (χ : U[F]) (L Ldual ε : ℂ → ℂ)
     (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
@@ -3001,7 +3143,7 @@ theorem finiteHeckeReflectionFactor_isBigO_on_strip (χ : U[F]) (L Ldual ε : �
   let G := toMeromorphicNFOn
     (fun z ↦ heckeGammaFactor χ⁻¹ (1 - z) / heckeGammaFactor χ z) univ
   obtain ⟨c, r, hc, hExplicit⟩ :=
-    finiteHeckeL_functionalEquation_conductorScale χ L Ldual hL hSeries hLdual hDualSeries
+    finiteHeckeL_functionalEquation_conductorScale_prev χ L Ldual hL hSeries hLdual hDualSeries
   let E (s : ℂ) := c * Complex.exp ((r : ℂ) * s)
   let D (s : ℂ) := Ldual (1 - s)
   have hD : MeromorphicOn D univ := fun s _ ↦
@@ -3045,10 +3187,6 @@ theorem finiteHeckeReflectionFactor_isBigO_on_strip (χ : U[F]) (L Ldual ε : �
   rw [hEqW]
   change (fun s ↦ E s * G s) =O[_] _
   simpa only [one_mul] using hBound.mul (heckeGammaRatio_isBigO_on_strip χ a b hab)
-
--- TODO(paper-gap): After (B.1.1.11), the displayed multiplier is called entire
--- and zero-free. For F = ℚ and χ trivial, its gamma quotient has a pole at 1
--- and a zero at 0. The explicit conductor normalization also needs an ideal conductor API.
 
 /-- On a line to the left of zero, the reflected Dirichlet series is bounded,
 so the reflection factor determines the power of the height in the upper bound. -/
@@ -3102,15 +3240,13 @@ private theorem finiteHeckeL_isBigO_on_left_line (χ : U[F]) (L : ℂ → ℂ)
     dsimp [B]
     positivity
 
-/-- Paper: Proposition B.1.1.3, p. 591. On the closed critical strip the
-convexity bound has a common constant for all positive ε and all real parts.
-The height from which the estimate holds may depend on ε. -/
-theorem finiteHeckeL_continuation_convexity_bound (χ : U[F]) (L : ℂ → ℂ)
-    (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s) :
-    ∃ C : ℝ, 0 < C ∧ ∀ ε > (0 : ℝ),
-      Asymptotics.IsBigOWith C (atHeight ⊓ 𝓟 (Complex.re ⁻¹' Icc (0 : ℝ) 1)) L
-        (fun s ↦ |s.im| ^ ((Module.finrank ℚ F : ℝ) * ((1 - s.re) / 2) + ε)) := by
-  refine ⟨1, zero_lt_one, fun ε hε ↦ ?_⟩
+/-- Paper: Proposition B.1.1.3, p. 716. On the critical strip the finite L-function
+has exponent `[F : ℚ] * (1 - Re s) / 2 + ε`, uniformly in the real part. -/
+theorem finiteHeckeL_continuation_convexity_bound_criticalStrip (χ : U[F]) (L : ℂ → ℂ)
+    (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
+    (ε : ℝ) (hε : 0 < ε) :
+    L =O[atHeight ⊓ 𝓟 (Complex.re ⁻¹' Icc (0 : ℝ) 1)]
+      fun s ↦ |s.im| ^ ((Module.finrank ℚ F : ℝ) * ((1 - s.re) / 2) + ε) := by
   let d : ℝ := Module.finrank ℚ F
   have hd : 0 ≤ d := Nat.cast_nonneg _
   let δ := ε / (d + 1)
@@ -3153,105 +3289,247 @@ theorem finiteHeckeL_continuation_convexity_bound (χ : U[F]) (L : ℂ → ℂ)
     ring
   simp only [hExponent] at hInterp
   have hBound := (hθ.symm.isBigO.trans hInterp).mono (hFilter (Icc_subset_Icc hu.le hv.le))
-  obtain ⟨C, _, hC⟩ := Asymptotics.isBigO_iff'.mp hBound
+  refine hBound.trans (Asymptotics.IsBigO.of_bound 1 ?_)
   have hHeight : Tendsto (fun z : ℂ ↦ |z.im|) (heightIn (Icc 0 1)) atTop :=
     tendsto_inf_left tendsto_comap
-  -- The remaining ε / 2 absorbs the interpolation constant at sufficiently large height.
-  apply Asymptotics.IsBigOWith.of_bound
-  filter_upwards [hC, hHeight.eventually_ge_atTop 1,
-    ((tendsto_rpow_atTop (show 0 < ε / 2 by positivity)).comp hHeight).eventually_ge_atTop C]
-    with s hs ht hLarge
-  rw [Real.norm_of_nonneg (Real.rpow_nonneg (abs_nonneg _) _)] at hs ⊢
-  rw [one_mul]
-  calc
-    ‖L s‖ ≤ C * |s.im| ^ (d * ((1 + δ - s.re) / 2)) := hs
-    _ ≤ |s.im| ^ (d * ((1 + δ - s.re) / 2)) * |s.im| ^ (ε / 2) := by
-      rw [mul_comm C]
-      exact mul_le_mul_of_nonneg_left hLarge (Real.rpow_nonneg (abs_nonneg _) _)
-    _ ≤ _ := by
-      rw [← Real.rpow_add (zero_lt_one.trans_le ht)]
-      apply Real.rpow_le_rpow_of_exponent_le ht
-      change d * ((1 + δ - s.re) / 2) + ε / 2 ≤ d * ((1 - s.re) / 2) + ε
-      linarith only [hdδ]
+  filter_upwards [hHeight.eventually_ge_atTop 1] with s ht
+  simp only [Real.norm_of_nonneg (Real.rpow_nonneg (abs_nonneg _) _), one_mul]
+  apply Real.rpow_le_rpow_of_exponent_le ht
+  change d * ((1 + δ - s.re) / 2) ≤ d * ((1 - s.re) / 2) + ε
+  linarith only [hdδ, hε]
 
--- TODO(paper-gap): Footnote 2 asks for a bound on [-1, 2] without specifying
--- an exponent there. The exponent in (B.1.1.12) fails at σ = -1 even for ζ.
--- TODO(paper-gap): The bound on the dual L-factor gives an upper bound by
--- the reflection factor on fixed left-hand lines. The printed asymptotic
--- equivalence would require the dual L-factor to tend to one in absolute value.
--- TODO(paper-gap): In (B.1.1.14), the bounds on μ at 0 and 1 give an inequality
--- for the interpolation term. The printed equality needs a separate argument.
-
-/-- Paper: Remark B.1.1.4, p. 591. On each fixed vertical line the continued
-finite L-function is eventually holomorphic, and each of its holomorphic
-derivatives grows at most polynomially as the absolute height tends to infinity. -/
-theorem finiteHeckeL_continuation_iteratedDeriv_isBigO_rpow (χ : U[F]) (L : ℂ → ℂ)
+/-- Paper: Proposition B.1.1.3, p. 716. On every fixed closed strip the convexity
+exponent is `d(1/2 - σ)` to the left of zero, `d(1 - σ)/2` on the critical strip,
+and zero to the right of one, with any positive exponent loss. -/
+theorem finiteHeckeL_continuation_convexity_bound (χ : U[F]) (L : ℂ → ℂ)
     (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
-    (k : ℕ) (σ : ℝ) :
-    ∃ M C : ℝ, 0 < M ∧ 0 < C ∧
-      ∀ᶠ s in atHeight ⊓ 𝓟 (Complex.re ⁻¹' {σ}),
-        AnalyticAt ℂ L s ∧ ‖iteratedDeriv k L s‖ ≤ C * |s.im| ^ M := by
-  obtain ⟨M, hM, hGrowth⟩ := finiteHeckeL_continuation_isBigO_rpow χ L hL hSeries
-    (σ - 2) (σ + 2) (by linarith)
+    (a b : ℝ) (hab : a ≤ b) (ε : ℝ) (hε : 0 < ε) :
+    let d : ℝ := Module.finrank ℚ F
+    let E (σ : ℝ) := if σ < 0 then d * (1 / 2 - σ) else if σ ≤ 1 then d * ((1 - σ) / 2) else 0
+    L =O[atHeight ⊓ 𝓟 (Complex.re ⁻¹' Icc a b)] fun s ↦ |s.im| ^ (E s.re + ε) := by
+  intro d E
+  let strip (S : Set ℝ) := atHeight ⊓ 𝓟 (Complex.re ⁻¹' S)
+  have hFilter {S T : Set ℝ} (h : S ⊆ T) : strip S ≤ strip T :=
+    inf_le_inf_left _ (principal_mono.mpr (preimage_mono h))
+  obtain ⟨G, hG, hGL⟩ :=
+    exists_analyticOnNhd_isTheta_finiteHeckeL_continuation χ L hL hSeries (a - 1)
+  have hTheta {S : Set ℝ} (h : S ⊆ Ioi (a - 1)) : G =Θ[strip S] L :=
+    hGL.mono (hFilter h)
+  have hStripSub {u v : ℝ} (hu : a - 1 < u) : Icc u v ⊆ Ioi (a - 1) :=
+    fun _ hs ↦ hu.trans_le hs.1
+  have hGrowth (u v : ℝ) (hu : a - 1 < u) (huv : u < v) :
+      ∃ p : ℝ, 0 < p ∧ G =O[strip (Icc u v)] fun s ↦ |s.im| ^ p := by
+    obtain ⟨p, hp, hLpoly⟩ := finiteHeckeL_continuation_isBigO_rpow χ L hL hSeries u v huv
+    exact ⟨p, hp, (hTheta (hStripSub hu)).isBigO.trans hLpoly⟩
+  have hNoPoles {s : ℂ} (hs : a - 1 < s.re) : ¬ meromorphicOrderAt G s < 0 :=
+    not_lt_of_ge (hG s hs).meromorphicOrderAt_nonneg
+  have hFinite : {s : ℂ | a - 1 < s.re ∧ meromorphicOrderAt G s < 0}.Finite :=
+    finite_empty.subset fun s hs ↦ (hNoPoles hs.1 hs.2).elim
+  have hUniform := isBigO_verticalGrowthOrder_add hG.meromorphicNFOn hFinite
+    (fun _ hs h ↦ (hNoPoles hs h).elim) hGrowth a (b + 1)
+    (sub_lt_self a zero_lt_one) (hab.trans_lt (lt_add_one b)) ε hε
+  have hd : 0 ≤ d := Nat.cast_nonneg _
+  have hOrder {σ : ℝ} (hσ : a - 1 < σ) : (verticalGrowthOrder G σ).toReal ≤ E σ := by
+    have hLine := (hTheta (singleton_subset_iff.mpr hσ)).isBigO
+    by_cases hleft : σ < 0
+    · simp only [E, ite_eq_left hleft]
+      exact verticalGrowthOrder_toReal_le_of_isBigO (mul_nonneg hd (by linarith))
+        (hLine.trans (finiteHeckeL_isBigO_on_left_line χ L hL hSeries hleft))
+    by_cases hcentral : σ ≤ 1
+    · simp only [E, ite_eq_right hleft, ite_eq_left hcentral]
+      refine le_of_forall_pos_le_add fun δ hδ ↦ ?_
+      have hCrit := (finiteHeckeL_continuation_convexity_bound_criticalStrip χ L hL hSeries δ hδ).mono
+        (hFilter (singleton_subset_iff.mpr (mem_Icc.mpr ⟨le_of_not_gt hleft, hcentral⟩)))
+      have hBound : G =O[strip {σ}] fun s ↦ |s.im| ^ (d * ((1 - σ) / 2) + δ) := by
+        refine (hLine.trans hCrit).congr' EventuallyEq.rfl (eventually_inf_principal.mpr ?_)
+        refine Eventually.of_forall fun s (hs : s.re = σ) ↦ ?_
+        change |s.im| ^ (d * ((1 - s.re) / 2) + δ) = _
+        rw [hs]
+      exact verticalGrowthOrder_toReal_le_of_isBigO
+        (add_nonneg (mul_nonneg hd (by linarith)) hδ.le) hBound
+    · simp only [E, ite_eq_right hleft, ite_eq_right hcentral]
+      obtain ⟨C, hC⟩ := finiteHeckeL_continuation_boundedOn_right χ L hSeries (lt_of_not_ge hcentral)
+      apply verticalGrowthOrder_toReal_le_of_isBigO le_rfl
+      apply hLine.trans
+      refine (isBigO_height_iff (p := fun _ ↦ 0)).mpr ⟨max C 1, by positivity, 0, fun s hs _ ↦ ?_⟩
+      simpa only [Real.rpow_zero, mul_one] using
+        (hC s (le_of_eq (mem_singleton_iff.mp hs).symm)).trans (le_max_left C 1)
+  have hSub : Icc a b ⊆ Icc a (b + 1) := Icc_subset_Icc le_rfl (le_add_of_nonneg_right zero_le_one)
+  refine ((hTheta (hStripSub (sub_lt_self a zero_lt_one))).symm.isBigO.trans
+    (hUniform.mono (hFilter hSub))).trans (Asymptotics.IsBigO.of_bound 1 ?_)
+  filter_upwards [show ∀ᶠ s : ℂ in strip (Icc a b), s.re ∈ Icc a b from
+      eventually_inf_principal.mpr (Eventually.of_forall fun _ hs ↦ hs),
+    (tendsto_inf_left tendsto_comap : Tendsto (fun s : ℂ ↦ |s.im|) (strip (Icc a b)) atTop)
+      |>.eventually_ge_atTop 1] with s hs ht
+  simp only [Real.norm_of_nonneg (Real.rpow_nonneg (abs_nonneg _) _), one_mul]
+  exact Real.rpow_le_rpow_of_exponent_le ht
+    ((add_le_add_iff_right ε).mpr (hOrder ((sub_lt_self a zero_lt_one).trans_le hs.1)))
+
+/-- Paper: Remark B.1.1.4, p. 717. The Cauchy estimate carries a given real
+growth exponent on the enlarged strip to each derivative on the inner strip. -/
+theorem iteratedDeriv_isBigO_of_enlargedStrip {L : ℂ → ℂ} (hL : MeromorphicNFOn L univ)
+    {a b M : ℝ}
+    (hGrowth : L =O[atHeight ⊓ 𝓟 (Complex.re ⁻¹' Icc (a - 1) (b + 1))] fun s ↦ |s.im| ^ M)
+    (k : ℕ) :
+    ∃ C : ℝ, 0 < C ∧ ∀ᶠ s in atHeight ⊓ 𝓟 (Complex.re ⁻¹' Icc a b),
+      AnalyticAt ℂ L s ∧ ‖iteratedDeriv k L s‖ ≤ C * (1 + |s.im|) ^ M := by
   obtain ⟨D, hD, T, hT⟩ := (isBigO_height_iff (p := fun _ ↦ M)).mp hGrowth
   have hIm : Continuous (fun w : ℂ ↦ |w.im|) := Complex.continuous_im.abs
-  -- A pole would contradict the local bound in the interior of the strip.
-  have hAnalytic {w : ℂ} (hRe : w.re ∈ Ioo (σ - 2) (σ + 2)) (hHeight : T < |w.im|) :
+  have hAnalytic {w : ℂ} (hRe : w.re ∈ Ioo (a - 1) (b + 1)) (hHeight : max 1 T < |w.im|) :
       AnalyticAt ℂ L w := by
     apply (hL (mem_univ w)).meromorphicOrderAt_nonneg_iff_analyticAt.mp
     by_contra! hPole
-    have hNearRe : ∀ᶠ z : ℂ in 𝓝 w, z.re ∈ Ioo (σ - 2) (σ + 2) :=
-      (isOpen_Ioo.preimage Complex.continuous_re).mem_nhds hRe
-    have hNearIm : ∀ᶠ z : ℂ in 𝓝 w, |z.im| ∈ Ioo T (|w.im| + 1) :=
-      (isOpen_Ioo.preimage hIm).mem_nhds ⟨hHeight, lt_add_of_pos_right _ zero_lt_one⟩
-    have hBound : ∀ᶠ z in 𝓝 w, ‖L z‖ ≤ D * (|w.im| + 1) ^ M := by
-      filter_upwards [hNearRe, hNearIm] with z hzRe hzIm
-      exact (hT z (Ioo_subset_Icc_self hzRe) hzIm.1.le).trans
-        (mul_le_mul_of_nonneg_left (Real.rpow_le_rpow (abs_nonneg _) hzIm.2.le hM.le) hD.le)
+    have hNearRe := (isOpen_Ioo.preimage Complex.continuous_re).mem_nhds hRe
+    have hNearIm := hIm.continuousAt.eventually_const_lt ((le_max_right 1 T).trans_lt hHeight)
+    have hPos : 0 < |w.im| := zero_lt_one.trans_le ((le_max_left 1 T).trans hHeight.le)
+    have hc : ContinuousAt (fun z : ℂ ↦ D * |z.im| ^ M) w :=
+      continuousAt_const.mul (hIm.continuousAt.rpow_const (Or.inl hPos.ne'))
+    let B := D * |w.im| ^ M + 1
+    have hB := hc.eventually_lt_const (show D * |w.im| ^ M < B by dsimp [B]; linarith)
+    have hBound : ∀ᶠ z in 𝓝 w, ‖L z‖ ≤ B := by
+      filter_upwards [hNearRe, hNearIm, hB] with z hzRe hzIm hzB
+      exact (hT z (Ioo_subset_Icc_self hzRe) hzIm.le).trans hzB.le
     have hBlowup := (tendsto_norm_cobounded_atTop.comp
-      (tendsto_cobounded_of_meromorphicOrderAt_neg hPole)).eventually_gt_atTop
-        (D * (|w.im| + 1) ^ M)
+      (tendsto_cobounded_of_meromorphicOrderAt_neg hPole)).eventually_gt_atTop B
     obtain ⟨z, hz, h'z⟩ := ((hBound.filter_mono nhdsWithin_le_nhds).and hBlowup).exists
     exact h'z.not_ge hz
-  refine ⟨M, (k.factorial : ℝ) * (D * (2 : ℝ) ^ M), hM, by positivity, ?_⟩
-  have hLine : ∀ᶠ s in atHeight ⊓ 𝓟 (Complex.re ⁻¹' {σ}), s.re = σ :=
+  -- A bounded height shift preserves any real power uniformly on the circle.
+  have hc : ContinuousOn (fun x : ℝ ↦ x ^ M) (Icc (1 / 2 : ℝ) 1) :=
+    continuousOn_id.rpow_const fun x hx ↦ Or.inl (ne_of_gt (lt_of_lt_of_le (by norm_num) hx.1))
+  obtain ⟨B, hB⟩ := isCompact_Icc.bddAbove_image hc
+  have hBpos : 0 < B := by
+    have h := hB (mem_image_of_mem _ (right_mem_Icc.mpr (by norm_num : (1 / 2 : ℝ) ≤ 1)))
+    exact zero_lt_one.trans_le (by simpa using h : (1 : ℝ) ≤ B)
+  refine ⟨(k.factorial : ℝ) * (D * B) / (1 / 2 : ℝ) ^ k, by positivity, ?_⟩
+  have hStrip : ∀ᶠ s in atHeight ⊓ 𝓟 (Complex.re ⁻¹' Icc a b), s.re ∈ Icc a b :=
     eventually_inf_principal.mpr (Eventually.of_forall fun _ hs ↦ hs)
-  have hHeight : Tendsto (fun s : ℂ ↦ |s.im|) (atHeight ⊓ 𝓟 (Complex.re ⁻¹' {σ})) atTop :=
+  have hHeight : Tendsto (fun s : ℂ ↦ |s.im|) (atHeight ⊓ 𝓟 (Complex.re ⁻¹' Icc a b)) atTop :=
     tendsto_inf_left tendsto_comap
-  filter_upwards [hLine, hHeight.eventually_ge_atTop (max 1 (T + 2))] with s hs hts
-  have hOne : 1 ≤ |s.im| := (le_max_left _ _).trans hts
-  have hLarge : T + 2 ≤ |s.im| := (le_max_right _ _).trans hts
-  -- The unit disk stays inside the strip and its boundary heights are at most twice the center's.
-  have hDisk {w : ℂ} (hw : w ∈ Metric.closedBall s 1) :
-      w.re ∈ Ioo (σ - 2) (σ + 2) ∧ T < |w.im| ∧ |w.im| ≤ 2 * |s.im| := by
+  filter_upwards [hStrip, hHeight.eventually_ge_atTop (max 1 T + 2)] with s hs ht
+  have hDisk {w : ℂ} (hw : w ∈ Metric.closedBall s (1 / 2)) :
+      w.re ∈ Ioo (a - 1) (b + 1) ∧ max 1 T < |w.im| ∧ |w.im| / (1 + |s.im|) ∈ Icc (1 / 2 : ℝ) 1 := by
     have hdist := mem_closedBall_iff_norm.mp hw
     have hre := (Complex.abs_re_le_norm (w - s)).trans hdist
     have him := (Complex.abs_im_le_norm (w - s)).trans hdist
-    rw [Complex.sub_re, hs, abs_le] at hre
+    rw [Complex.sub_re, abs_le] at hre
     rw [Complex.sub_im] at him
-    refine ⟨⟨by linarith [hre.1], by linarith [hre.2]⟩, ?_, ?_⟩
-    · linarith [(abs_sub_abs_le_abs_sub s.im w.im).trans (by simpa [abs_sub_comm] using him)]
-    · linarith [(abs_sub_abs_le_abs_sub w.im s.im).trans him]
-  have hDiskAnalytic (w : ℂ) (hw : w ∈ Metric.closedBall s 1) : AnalyticAt ℂ L w :=
+    have hdiff := abs_sub_abs_le_abs_sub w.im s.im
+    have hdiff' := abs_sub_abs_le_abs_sub s.im w.im
+    rw [abs_sub_comm s.im w.im] at hdiff'
+    have hy : 0 < 1 + |s.im| := by positivity
+    refine ⟨⟨by linarith [hs.1, hre.1], by linarith [hs.2, hre.2]⟩, by linarith, ?_⟩
+    exact ⟨(le_div_iff₀ hy).mpr (by linarith [le_max_left (1 : ℝ) T]),
+      (div_le_iff₀ hy).mpr (by linarith)⟩
+  have hDiskAnalytic (w : ℂ) (hw : w ∈ Metric.closedBall s (1 / 2)) : AnalyticAt ℂ L w :=
     hAnalytic (hDisk hw).1 (hDisk hw).2.1
-  refine ⟨hDiskAnalytic s (Metric.mem_closedBall_self zero_le_one), ?_⟩
-  have hDiff : DiffContOnCl ℂ L (Metric.ball s 1) :=
-    (show DifferentiableOn ℂ L (Metric.closedBall s 1) from fun w hw ↦
+  refine ⟨hDiskAnalytic s (Metric.mem_closedBall_self (by norm_num)), ?_⟩
+  have hDiff : DiffContOnCl ℂ L (Metric.ball s (1 / 2)) :=
+    (show DifferentiableOn ℂ L (Metric.closedBall s (1 / 2)) from fun w hw ↦
       (hDiskAnalytic w hw).differentiableAt.differentiableWithinAt).diffContOnCl_ball subset_rfl
-  have hCircle (w : ℂ) (hw : w ∈ Metric.sphere s 1) :
-      ‖L w‖ ≤ (D * (2 : ℝ) ^ M) * |s.im| ^ M := by
-    obtain ⟨hRe, hLow, hHigh⟩ := hDisk (Metric.sphere_subset_closedBall hw)
-    calc
-      ‖L w‖ ≤ D * |w.im| ^ M := hT w (Ioo_subset_Icc_self hRe) hLow.le
-      _ ≤ D * (2 * |s.im|) ^ M :=
-        mul_le_mul_of_nonneg_left (Real.rpow_le_rpow (abs_nonneg _) hHigh hM.le) hD.le
-      _ = (D * (2 : ℝ) ^ M) * |s.im| ^ M := by
-        rw [Real.mul_rpow (by norm_num : 0 ≤ (2 : ℝ)) (abs_nonneg _), mul_assoc]
-  simpa only [one_pow, div_one, mul_assoc] using
-    Complex.norm_iteratedDeriv_le_of_forall_mem_sphere_norm_le k zero_lt_one hDiff hCircle
+  have hCircle (w : ℂ) (hw : w ∈ Metric.sphere s (1 / 2)) :
+      ‖L w‖ ≤ (D * B) * (1 + |s.im|) ^ M := by
+    obtain ⟨hre, him, hratio⟩ := hDisk (Metric.sphere_subset_closedBall hw)
+    have hb : (|w.im| / (1 + |s.im|)) ^ M ≤ B := hB (mem_image_of_mem _ hratio)
+    rw [Real.div_rpow (abs_nonneg _) (by positivity)] at hb
+    have hpow := (div_le_iff₀ (Real.rpow_pos_of_pos (by positivity) M)).mp hb
+    calc ‖L w‖ ≤ D * |w.im| ^ M := hT w (Ioo_subset_Icc_self hre) ((le_max_right 1 T).trans him.le)
+         _ ≤ D * (B * (1 + |s.im|) ^ M) := mul_le_mul_of_nonneg_left hpow hD.le
+         _ = _ := (mul_assoc _ _ _).symm
+  exact (Complex.norm_iteratedDeriv_le_of_forall_mem_sphere_norm_le k (by norm_num) hDiff hCircle).trans_eq
+    (by ring)
 
--- TODO(paper-gap): Footnotes 3 and 4 leave the intended uniform derivative
--- bounds on strips open. Proposition 3.3.1.5 is stated on fixed lines with σ > 0.
+/-- Paper: Remark B.1.1.4, p. 717. At large absolute height the finite L-function
+is holomorphic on the strip. A single exponent for the strip enlarged by one
+bounds every derivative on the original strip, with a constant for each order. -/
+theorem finiteHeckeL_continuation_iteratedDeriv_isBigO_rpow (χ : U[F]) (L : ℂ → ℂ)
+    (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
+    (a b : ℝ) (hab : a ≤ b) :
+    ∃ M : ℝ, 0 < M ∧
+      (L =O[atHeight ⊓ 𝓟 (Complex.re ⁻¹' Icc (a - 1) (b + 1))] fun s ↦ |s.im| ^ M) ∧
+      ∀ k : ℕ, ∃ C : ℝ, 0 < C ∧ ∀ᶠ s in atHeight ⊓ 𝓟 (Complex.re ⁻¹' Icc a b),
+        AnalyticAt ℂ L s ∧ ‖iteratedDeriv k L s‖ ≤ C * (1 + |s.im|) ^ M := by
+  obtain ⟨M, hM, hGrowth⟩ := finiteHeckeL_continuation_isBigO_rpow χ L hL hSeries
+    (a - 1) (b + 1) (by linarith)
+  exact ⟨M, hM, hGrowth, iteratedDeriv_isBigO_of_enlargedStrip hL hGrowth⟩
+
+/-- Paper: Equation (B.1.1.15), p. 717. Differentiating the finite functional equation
+as a meromorphic identity gives a binomial sum. Each derivative taken on the reflected
+L-function contributes a factor of `-1`. -/
+theorem finiteHeckeL_continuation_iteratedDeriv_functionalEquation (χ : U[F])
+    (L Ldual ε : ℂ → ℂ) (hL : MeromorphicNFOn L univ)
+    (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s) (hLdual : MeromorphicNFOn Ldual univ)
+    (hDualSeries : ∀ s : halfPlane, Ldual s = finiteHeckeL χ⁻¹ s)
+    (hε : Differentiable ℂ ε) (hεNe : ∀ s, ε s ≠ 0)
+    (hEq : L =ᶠ[codiscreteWithin univ] fun s ↦ finiteHeckeReflectionFactor χ ε s * Ldual (1 - s))
+    (k : ℕ) :
+    iteratedDeriv k L =ᶠ[codiscreteWithin univ] fun s ↦
+      ∑ m ∈ Finset.range (k + 1), (k.choose m : ℂ) *
+        iteratedDeriv m (finiteHeckeReflectionFactor χ ε) s * (-1 : ℂ) ^ (k - m) *
+        iteratedDeriv (k - m) Ldual (1 - s) := by
+  let W := finiteHeckeReflectionFactor χ ε
+  let D (s : ℂ) := Ldual (1 - s)
+  have hW : MeromorphicOn W univ := (meromorphicNFOn_toMeromorphicNFOn _ _).meromorphicOn
+  have hD : ∀ᶠ s in codiscrete ℂ, AnalyticAt ℂ Ldual (1 - s) :=
+    tendsto_one_sub_codiscrete.eventually
+      (hLdual.meromorphicOn.eventually_codiscreteWithin_analyticAt Ldual)
+  have hOpen : IsOpen {s : ℂ | L s = W s * D s} := (mem_codiscrete'.mp hEq).1
+  filter_upwards [hEq, hW.analyticAt_mem_codiscreteWithin, hD] with s hs hw hd
+  have hLocal : L =ᶠ[𝓝 s] fun z ↦ W z * D z := hOpen.mem_nhds hs
+  have hRef : AnalyticAt ℂ D s := hd.comp (analyticAt_const.sub analyticAt_id)
+  rw [hLocal.iteratedDeriv_eq k, iteratedDeriv_fun_mul hw.contDiffAt hRef.contDiffAt]
+  refine Finset.sum_congr rfl fun m _ ↦ ?_
+  simp only [D, W, iteratedDeriv_comp_const_sub, smul_eq_mul, mul_assoc]
+
+/-- Paper: Remark B.1.1.4, p. 717. On the right half-plane the differentiated
+Dirichlet series converges absolutely to the derivative. Coefficients are
+grouped by ideal norm, with the multiplier `(-log n)^k`. -/
+theorem finiteHeckeL_continuation_iteratedDeriv_hasSum (χ : U[F]) (L : ℂ → ℂ)
+    (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s) (k : ℕ) {s : ℂ} (hs : 1 < s.re) :
+    let c := (ideleClassNormTwist χ 0).LFunction
+    HasSum (fun n : ℕ ↦ (-Complex.log (n : ℂ)) ^ k * LSeries.term c s n)
+      (iteratedDeriv k L s) := by
+  let c := (ideleClassNormTwist χ 0).LFunction
+  have hAbs : LSeries.abscissaOfAbsConv c ≤ ((1 : ℝ) : EReal) :=
+    LSeries.abscissaOfAbsConv_le_of_forall_lt_LSeriesSummable fun r hr ↦
+      finiteHeckeL_seriesSummable χ ⟨(r : ℂ), by simpa using hr⟩
+  have hLt := hAbs.trans_lt (EReal.coe_lt_coe_iff.mpr hs)
+  have hNear : ∀ᶠ z : ℂ in 𝓝 s, 1 < z.re :=
+    (isOpen_lt continuous_const Complex.continuous_re).mem_nhds hs
+  have hEq : L =ᶠ[𝓝 s] LSeries c := hNear.mono fun z hz ↦ hSeries ⟨z, hz⟩
+  rw [Filter.EventuallyEq.iteratedDeriv_eq k hEq, LSeries_iteratedDeriv k hLt]
+  have hsum : LSeriesSummable (LSeries.logMul^[k] c) s :=
+    LSeriesSummable_of_abscissaOfAbsConv_lt_re (by simpa using hLt)
+  have hcoeff (n : ℕ) (j : ℕ) :
+      (LSeries.logMul^[j] c) n = Complex.log (n : ℂ) ^ j * c n := by
+    induction j with
+    | zero => simp
+    | succ j ih => rw [Function.iterate_succ_apply', LSeries.logMul, ih, pow_succ]; ring
+  apply (hsum.hasSum.mul_left ((-1 : ℂ) ^ k)).congr_fun
+  intro n
+  rcases eq_or_ne n 0 with rfl | hn
+  · simp
+  · simp only [LSeries.term_of_ne_zero hn, hcoeff, neg_eq_neg_one_mul (Complex.log (n : ℂ)), mul_pow]
+    ring
+
+/-- Paper: Remark B.1.1.4, p. 717. Each derivative is bounded at all heights
+on every closed half-plane strictly to the right of one. -/
+theorem finiteHeckeL_continuation_iteratedDeriv_boundedOn_right (χ : U[F]) (L : ℂ → ℂ)
+    (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s) (k : ℕ) {r : ℝ} (hr : 1 < r) :
+    ∃ C : ℝ, ∀ s : ℂ, r ≤ s.re → ‖iteratedDeriv k L s‖ ≤ C := by
+  let c := (ideleClassNormTwist χ 0).LFunction
+  let terms (s : ℂ) (n : ℕ) := (-Complex.log (n : ℂ)) ^ k * LSeries.term c s n
+  have hSum (s : ℂ) (hs : 1 < s.re) : HasSum (terms s) (iteratedDeriv k L s) :=
+    finiteHeckeL_continuation_iteratedDeriv_hasSum χ L hSeries k hs
+  have hrSum := (hSum (r : ℂ) (by simpa using hr)).summable.norm
+  refine ⟨∑' n, ‖terms (r : ℂ) n‖, fun s hs ↦ ?_⟩
+  have hsSum := hSum s (hr.trans_le hs)
+  rw [← hsSum.tsum_eq]
+  apply (norm_tsum_le_tsum_norm hsSum.summable.norm).trans
+  apply hsSum.summable.norm.tsum_le_tsum _ hrSum
+  intro n
+  simp only [terms, norm_mul]
+  exact mul_le_mul_of_nonneg_left (LSeries.norm_term_le_of_re_le_re c (by simpa using hs) n)
+    (norm_nonneg _)
 
 end Hecke
 

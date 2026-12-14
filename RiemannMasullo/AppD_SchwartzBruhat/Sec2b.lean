@@ -1,7 +1,7 @@
 module
 
 public import RiemannMasullo.AppD_SchwartzBruhat.Sec1d
-public import RiemannMasullo.Ch04_PeriodicSchauderBases.Sec3b
+public import RiemannMasullo.Ch07_PeriodicSchauderBases.Sec3b
 public import Mathlib.Topology.MetricSpace.ProperSpace.Real
 import RiemannMasullo.AppD_SchwartzBruhat.Sec1a
 import Mathlib.MeasureTheory.Measure.Haar.Unique
@@ -29,7 +29,7 @@ variable {G : Type*} [CommGroup G] [TopologicalSpace G] [hTop : IsTopologicalGro
 -- SchwartzBruhat. Scope the option to the expensive declarations.
 set_option linter.unusedSectionVars false in
 include hSC in
-/-- Paper: Proposition D.1.9.2, p. 781. The existing left translations
+/-- Paper: Proposition D.1.9.2, p. 1043. The existing left translations
 assemble into an action by continuous linear operators. -/
 theorem existsUnique_schwartzBruhatTranslationAction :
     ∃! ρ : G →* (SchwartzBruhat G →L[ℂ] SchwartzBruhat G),
@@ -52,14 +52,14 @@ theorem existsUnique_schwartzBruhatTranslationAction :
   intro τ hτ
   exact MonoidHom.ext fun g ↦ ContinuousLinearMap.ext (hτ g)
 
-/-- Paper: Proposition D.1.9.2, p. 781. Left translation gives a representation of
+/-- Paper: Proposition D.1.9.2, p. 1043. Left translation gives a representation of
 the group on Schwartz–Bruhat functions by continuous linear maps. The opening paragraph of
-§D.2.1, p. 792, recalls this action. -/
+§D.2.1, p. 1062, recalls this action. -/
 def schwartzBruhatTranslationAction : G →* (SchwartzBruhat G →L[ℂ] SchwartzBruhat G) :=
   Classical.choose (existsUnique_schwartzBruhatTranslationAction (G := G)).exists
 
 set_option linter.unusedSectionVars false in
-/-- Paper: Opening paragraph of §D.2.1, p. 792. The left translate by a group element
+/-- Paper: Opening paragraph of §D.2.1, p. 1062. The left translate by a group element
 evaluates the original function after multiplication by that element's inverse. -/
 theorem schwartzBruhatTranslationAction_apply (g x : G) (f : SchwartzBruhat G) :
     schwartzBruhatTranslationAction (G := G) g f x = f (g⁻¹ * x) := by
@@ -75,16 +75,16 @@ section Projector
 variable {G : Type*} [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G]
   [T2Space G] [LocallyCompactSpace G] [SecondCountableTopology G]
   [MeasurableSpace G] [BorelSpace G]
-  (m : G →ₜ* ℝ≥0ˣ) (hm : IsModulation m)
+  (m : G →ₜ* ℝ≥0ˣ) (hproper : IsProperMap m) (hm : IsModulation m)
   (μ₁ : Measure m.toMonoidHom.ker) [hμ₁ : μ₁.IsHaarMeasure]
 
-include hm hμ₁
+include hproper hμ₁
 
 local notation "K" => m.toMonoidHom.ker
 local notation "S" => SchwartzBruhat G
 local notation "ρS" => MonoidHom.comp (schwartzBruhatTranslationAction (G := G)) (Subgroup.subtype K)
 
-omit hm hμ₁ [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G]
+omit hproper hμ₁ [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G]
   [SecondCountableTopology G] [MeasurableSpace G] [BorelSpace G] in
 /-- Point evaluation on the Schwartz–Bruhat space is continuous because its
 absolute value pulls back to a continuous seminorm on every elementary stage. -/
@@ -123,7 +123,7 @@ private theorem continuous_schwartzBruhat_eval (x : G) : Continuous (fun f : S �
     (withGeneratingSeminorms_spec _ Subtype.val).continuous_seminorm i
 
 set_option linter.unusedSectionVars false in
-omit hm in
+omit hproper in
 /-- On a compact kernel the character-twisted orbits admit a continuous
 Schwartz–Bruhat Pettis average. -/
 private theorem exists_schwartzBruhatPettisIsotypicAverage (hcompact : CompactSpace K)
@@ -157,17 +157,18 @@ private theorem exists_schwartzBruhatPettisIsotypicAverage (hcompact : CompactSp
     filter_upwards [hu.eventually hW] with n hn k
     exact h (u n) hn k (mem_univ k)
   exact (existsUnique_compactActionIsotypicAverage (E := S) μ₁ τ hτ
-    schwartzBruhat_bornological (hseq (fun k f ↦ τ k f) hτ) ω).exists
+    (Or.inr ⟨schwartzBruhat_bornological, hseq (fun k f ↦ τ k f) hτ⟩) ω).exists
 
 set_option linter.unusedSectionVars false in
-/-- Paper: (D.2.1.1), pp. 792–793. The normalized Pettis average on the
+/-- Paper: (D.2.1.1), p. 1062. The normalized Pettis average on the
 Schwartz–Bruhat space satisfies the scalar integral formula at each point. -/
 private theorem exists_schwartzBruhatIsotypicProjector_average (ω : PontryaginDual K) :
     ∃ P : S →L[ℂ] S,
       (∀ (f : S) (x : G), P f x = (μ₁.real univ)⁻¹ •
         ∫ k : K, star (ω k : ℂ) * f ((k : G)⁻¹ * x) ∂μ₁) ∧
       IsPettisIsotypicAverageOn μ₁ univ ρS ω (μ₁.real univ • P) := by
-  letI hcompact : CompactSpace K := isCompact_iff_compactSpace.mp hm.isCompact_ker
+  letI hcompact : CompactSpace K :=
+    isCompact_iff_compactSpace.mp (hproper.isCompact_preimage (isCompact_singleton (x := 1)))
   have hex : ∃ A : S →L[ℂ] S, IsPettisIsotypicAverageOn μ₁ univ ρS ω A :=
     exists_schwartzBruhatPettisIsotypicAverage (G := G) m μ₁ hcompact ω
   obtain ⟨A, hA⟩ := hex
@@ -199,22 +200,23 @@ private theorem exists_schwartzBruhatIsotypicProjector_average (ω : PontryaginD
   exact ⟨P, hP, by simpa only [P, smul_inv_smul₀ hmass] using hA⟩
 
 set_option linter.unusedSectionVars false in
-/-- Paper: (D.2.1.1), pp. 792–793. The normalized character average exists
+/-- Paper: (D.2.1.1), p. 1062. The normalized character average exists
 as a continuous linear endomorphism of the Schwartz–Bruhat space. -/
 theorem existsUnique_schwartzBruhatIsotypicProjector (ω : PontryaginDual K) :
     ∃! P : S →L[ℂ] S, ∀ (f : S) (x : G),
       P f x = (μ₁.real univ)⁻¹ •
         ∫ k : K, star (ω k : ℂ) * f ((k : G)⁻¹ * x) ∂μ₁ := by
-  refine (exists_schwartzBruhatIsotypicProjector_average m hm μ₁ (hμ₁ := hμ₁) ω).elim
+  refine (exists_schwartzBruhatIsotypicProjector_average m hproper μ₁ (hμ₁ := hμ₁) ω).elim
     fun P hP ↦ ⟨P, hP.1, fun Q hQ ↦ ContinuousLinearMap.ext fun f ↦ ?_⟩
   exact Subtype.ext (funext fun x ↦ (hQ f x).trans (hP.1 f x).symm)
 
-/-- Paper: (D.2.1.2), p. 792. The Schwartz–Bruhat projector is the
-continuous linear operator given by the normalized fiber integral. -/
+/-- Paper: (D.2.1.2), p. 1062. For a proper continuous homomorphism, the Schwartz–Bruhat
+projector averages left translates over its kernel against the conjugate character,
+with Haar measure normalized to mass one. -/
 def schwartzBruhatIsotypicProjector (ω : PontryaginDual K) : S →L[ℂ] S :=
-  Classical.choose (existsUnique_schwartzBruhatIsotypicProjector m hm μ₁ ω).exists
+  Classical.choose (existsUnique_schwartzBruhatIsotypicProjector m hproper μ₁ ω).exists
 
-omit hm hμ₁ [T2Space G] [LocallyCompactSpace G] [SecondCountableTopology G]
+omit hproper hμ₁ [T2Space G] [LocallyCompactSpace G] [SecondCountableTopology G]
   [MeasurableSpace G] [BorelSpace G] in
 /-- Schwartz–Bruhat functions are continuous because every elementary stage realization is
 continuous. -/
@@ -259,93 +261,87 @@ private theorem continuous_schwartzBruhat (f : S) : Continuous (fun x ↦ f x) :
     rw [schwartzBruhatStageRealization_apply]
     exact dite_eq_right (show y ∉ a.val.1 from hy)
 
-/-- Paper: (D.2.1.2), p. 792. The kernel orbit is integrable at
+/-- Paper: (D.2.1.2), p. 1062. The kernel orbit is integrable at
 each evaluation point, where the projector agrees with the stated integral. -/
 theorem schwartzBruhatIsotypicProjector_apply (ω : PontryaginDual K) (f : S) (x : G) :
     Integrable (fun k : K ↦ star (ω k : ℂ) * f ((k : G)⁻¹ * x)) μ₁ ∧
-    schwartzBruhatIsotypicProjector m hm μ₁ ω f x = (μ₁.real univ)⁻¹ •
+    schwartzBruhatIsotypicProjector m hproper μ₁ ω f x = (μ₁.real univ)⁻¹ •
       ∫ k : K, star (ω k : ℂ) * f ((k : G)⁻¹ * x) ∂μ₁ := by
   refine ⟨?_, (Classical.choose_spec
-    (existsUnique_schwartzBruhatIsotypicProjector m hm μ₁ ω).exists) f x⟩
-  have : CompactSpace K := isCompact_iff_compactSpace.mp hm.isCompact_ker
+    (existsUnique_schwartzBruhatIsotypicProjector m hproper μ₁ ω).exists) f x⟩
+  have : CompactSpace K :=
+    isCompact_iff_compactSpace.mp (hproper.isCompact_preimage (isCompact_singleton (x := 1)))
   have hχ : Continuous (fun k : K ↦ star (ω k : ℂ)) := by fun_prop
   have hshift : Continuous (fun k : K ↦ (k : G)⁻¹ * x) :=
     continuous_subtype_val.inv.mul continuous_const
   exact (hχ.mul ((continuous_schwartzBruhat f).comp hshift)).integrable_of_hasCompactSupport
     (HasCompactSupport.of_compactSpace _)
 
+/-- Paper: (D.2.1.1), p. 1062. The kernel acts on each projected function
+by the character used in the average. -/
+theorem schwartzBruhatIsotypicProjector_mem (ω : PontryaginDual K) (f : S) :
+    schwartzBruhatIsotypicProjector m hproper μ₁ ω f ∈ actionIsotype ρS ω := by
+  let P := schwartzBruhatIsotypicProjector m hproper μ₁ ω
+  let integrand (f : S) (x : G) (k : K) : ℂ := star (ω k : ℂ) * f ((k : G)⁻¹ * x)
+  have hP (f : S) (x : G) : P f x = (μ₁.real univ)⁻¹ • ∫ k, integrand f x k ∂μ₁ :=
+    (schwartzBruhatIsotypicProjector_apply m hproper μ₁ ω f x).2
+  have hchar (k : K) : (ω k : ℂ) * star (ω k : ℂ) = 1 := by
+    have hconj : star (ω k : ℂ) = (ω k : ℂ)⁻¹ := (Circle.coe_inv_eq_conj (ω k)).symm
+    rw [hconj, mul_inv_cancel₀ (Circle.coe_ne_zero (ω k))]
+  apply (mem_actionIsotype ..).2
+  intro k
+  refine Subtype.ext (funext fun x ↦ ?_)
+  change schwartzBruhatTranslationAction (G := G) (k : G) (P f) x = (ω k : ℂ) • P f x
+  let shifted (g : K) : ℂ := (ω k : ℂ) * integrand f x g
+  have hshift : (∫ g, integrand f ((k : G)⁻¹ * x) g ∂μ₁) =
+      (ω k : ℂ) * (∫ g, integrand f x g ∂μ₁) := calc
+    _ = ∫ g, shifted (k * g) ∂μ₁ := by
+      refine integral_congr_ae (ae_of_all _ fun g ↦ ?_)
+      simp only [shifted, integrand, Subgroup.coe_mul, mul_inv_rev, mul_assoc, map_mul,
+        Circle.coe_mul, star_mul']
+      rw [← mul_assoc (ω k : ℂ), hchar k, one_mul]
+    _ = ∫ g, shifted g ∂μ₁ := integral_mul_left_eq_self shifted k
+    _ = _ := integral_const_mul (ω k : ℂ) (integrand f x)
+  calc
+    _ = P f ((k : G)⁻¹ * x) := schwartzBruhatTranslationAction_apply (k : G) x (P f)
+    _ = (μ₁.real univ)⁻¹ • (∫ g, integrand f ((k : G)⁻¹ * x) g ∂μ₁) := hP f _
+    _ = (μ₁.real univ)⁻¹ • ((ω k : ℂ) • ∫ g, integrand f x g ∂μ₁) :=
+      congrArg ((μ₁.real univ)⁻¹ • ·) hshift
+    _ = (ω k : ℂ) • ((μ₁.real univ)⁻¹ • ∫ g, integrand f x g ∂μ₁) := smul_comm _ _ _
+    _ = _ := congrArg ((ω k : ℂ) • ·) (hP f x).symm
+
 set_option linter.unusedSectionVars false in
-/-- Paper: (D.2.1.2), p. 792. On an isotypic vector, the normalized average
+/-- Paper: (D.2.1.2), p. 1062. On an isotypic vector, the normalized average
 recovers the vector. -/
 theorem schwartzBruhatIsotypicProjector_apply_isotype (ω : PontryaginDual K) (f : S)
     (hf : f ∈ actionIsotype ρS ω) :
-    schwartzBruhatIsotypicProjector m hm μ₁ ω f = f := by
-  have : CompactSpace K := isCompact_iff_compactSpace.mp hm.isCompact_ker
+    schwartzBruhatIsotypicProjector m hproper μ₁ ω f = f := by
+  have : CompactSpace K :=
+    isCompact_iff_compactSpace.mp (hproper.isCompact_preimage (isCompact_singleton (x := 1)))
   refine Subtype.ext (funext fun x ↦ ?_)
-  change schwartzBruhatIsotypicProjector m hm μ₁ ω f x = f x
+  change schwartzBruhatIsotypicProjector m hproper μ₁ ω f x = f x
   have hconstant (k : K) : star (ω k : ℂ) * f ((k : G)⁻¹ * x) = f x := by
     have h := congrArg (fun g : S ↦ g x) ((mem_actionIsotype ρS ω f).mp hf k)
     change schwartzBruhatTranslationAction (G := G) (k : G) f x = (ω k : ℂ) * f x at h
     rw [schwartzBruhatTranslationAction_apply (k : G) x f] at h
     rw [h, ← mul_assoc]
     simp [← Circle.coe_inv_eq_conj]
-  rw [(schwartzBruhatIsotypicProjector_apply m hm μ₁ ω f x).2,
+  rw [(schwartzBruhatIsotypicProjector_apply m hproper μ₁ ω f x).2,
     integral_congr_ae (ae_of_all μ₁ hconstant), integral_const]
   exact inv_smul_smul₀ (measureReal_univ_ne_zero (μ := μ₁)) (f x)
 
-/-- Paper: (D.2.2.1), p. 794. Averaging identifies the Hausdorff quotient
+omit hproper
+
+/-- Paper: (D.2.2.1), p. 1066. Averaging identifies the Hausdorff quotient
 with the corresponding subspace of homogeneous Schwartz–Bruhat functions. -/
 theorem schwartzBruhatIsotypicProjector_quotient_equiv (ω : PontryaginDual K) :
-    let P := schwartzBruhatIsotypicProjector m hm μ₁ ω
+    let P := schwartzBruhatIsotypicProjector m hm.1 μ₁ ω
     ∃ e : (S ⧸ P.ker) ≃L[ℂ] actionIsotype ρS ω,
       ∀ f : S, (e (P.ker.mkQ f) : S) = P f := by
-  let P := schwartzBruhatIsotypicProjector m hm μ₁ ω
+  let P := schwartzBruhatIsotypicProjector m hm.1 μ₁ ω
   let H := actionIsotype ρS ω
-  let integrand (f : S) (x : G) (k : K) : ℂ := star (ω k : ℂ) * f ((k : G)⁻¹ * x)
-  have hP (f : S) (x : G) : P f x = (μ₁.real univ)⁻¹ • ∫ k, integrand f x k ∂μ₁ :=
-    (schwartzBruhatIsotypicProjector_apply m hm μ₁ ω f x).2
-  have hchar (k : K) : (ω k : ℂ) * star (ω k : ℂ) = 1 := by
-    have hconj : star (ω k : ℂ) = (ω k : ℂ)⁻¹ := (Circle.coe_inv_eq_conj (ω k)).symm
-    rw [hconj, mul_inv_cancel₀ (Circle.coe_ne_zero (ω k))]
-  have hmem (f : S) : P f ∈ H := by
-    apply (mem_actionIsotype ..).2
-    intro k
-    refine Subtype.ext (funext fun x ↦ ?_)
-    change schwartzBruhatTranslationAction (G := G) (k : G) (P f) x = (ω k : ℂ) • P f x
-    let shifted (g : K) : ℂ := (ω k : ℂ) * integrand f x g
-    have hshift : (∫ g, integrand f ((k : G)⁻¹ * x) g ∂μ₁) =
-        (ω k : ℂ) * (∫ g, integrand f x g ∂μ₁) := calc
-      _ = ∫ g, shifted (k * g) ∂μ₁ := by
-        refine integral_congr_ae (ae_of_all _ fun g ↦ ?_)
-        simp only [shifted, integrand, Subgroup.coe_mul, mul_inv_rev, mul_assoc, map_mul,
-          Circle.coe_mul, star_mul']
-        rw [← mul_assoc (ω k : ℂ), hchar k, one_mul]
-      _ = ∫ g, shifted g ∂μ₁ := integral_mul_left_eq_self shifted k
-      _ = _ := integral_const_mul (ω k : ℂ) (integrand f x)
-    calc
-      _ = P f ((k : G)⁻¹ * x) := schwartzBruhatTranslationAction_apply (k : G) x (P f)
-      _ = (μ₁.real univ)⁻¹ • (∫ g, integrand f ((k : G)⁻¹ * x) g ∂μ₁) := hP f _
-      _ = (μ₁.real univ)⁻¹ • ((ω k : ℂ) • ∫ g, integrand f x g ∂μ₁) :=
-        congrArg ((μ₁.real univ)⁻¹ • ·) hshift
-      _ = (ω k : ℂ) • ((μ₁.real univ)⁻¹ • ∫ g, integrand f x g ∂μ₁) := smul_comm _ _ _
-      _ = _ := congrArg ((ω k : ℂ) • ·) (hP f x).symm
-  have hfix (f : S) (hf : f ∈ H) : P f = f := by
-    have : CompactSpace K := isCompact_iff_compactSpace.mp hm.isCompact_ker
-    have hmass : μ₁.real univ ≠ 0 := (measureReal_univ_pos (μ := μ₁)).ne'
-    refine Subtype.ext (funext fun x ↦ ?_)
-    change P f x = f x
-    refine (hP f x).trans ?_
-    have horbit (k : K) : f ((k : G)⁻¹ * x) = (ω k : ℂ) * f x := by
-      have hk := congrArg (fun g : S ↦ g x) ((mem_actionIsotype ..).1 hf k)
-      change schwartzBruhatTranslationAction (G := G) (k : G) f x = (ω k : ℂ) * f x at hk
-      exact (schwartzBruhatTranslationAction_apply (k : G) x f).symm.trans hk
-    have hintegrand (k : K) : integrand f x k = f x := by
-      change star (ω k : ℂ) * f ((k : G)⁻¹ * x) = f x
-      rw [horbit k, ← mul_assoc, mul_comm (star (ω k : ℂ)), hchar k, one_mul]
-    calc
-      _ = (μ₁.real univ)⁻¹ • (∫ _ : K, f x ∂μ₁) :=
-        congrArg ((μ₁.real univ)⁻¹ • ·) (integral_congr_ae (ae_of_all _ hintegrand))
-      _ = f x := by rw [integral_const, smul_smul, inv_mul_cancel₀ hmass, one_smul]
+  have hmem := schwartzBruhatIsotypicProjector_mem m hm.1 μ₁ ω
+  have hfix := schwartzBruhatIsotypicProjector_apply_isotype m hm.1 μ₁ ω
   let A := P.codRestrict H hmem
   let F := P.ker.liftQL A (fun _ hf ↦ Subtype.ext (show P _ = 0 from hf))
   let J := P.ker.mkQL.comp H.subtypeL
@@ -376,46 +372,28 @@ local notation "ρS" => MonoidHom.comp (schwartzBruhatTranslationAction (G := G)
 
 variable (ρ : G →* (E →L[ℂ] E))
   (hρ : Continuous (fun p : G × E ↦ ρ p.1 p.2))
-  (heq : EquicontinuousAt (fun g : G ↦ (ρ g : E → E)) 0)
   (i : SchwartzBruhat G →L[ℂ] E) (hi : Injective i)
   (hcomm : ∀ (g : G) (f : SchwartzBruhat G),
     i (schwartzBruhatTranslationAction (G := G) g f) = ρ g (i f))
 
 local notation "ρE" => MonoidHom.comp ρ (Subgroup.subtype K)
 
-include hE hμ₁ hρ heq hm in
-/-- Paper: (D.2.2.4), p. 794. The complete target admits a unique normalized
-Pettis projector for the action of the norm-one group with the chosen character.
-
-Deviation: The uniform zero-neighborhood condition on p. 794 controls the vector variable. We
-also assume joint continuity, as in Lemma 4.3.3.1, and average the action restricted to the
-norm-one subgroup.
--/
+include hE hμ₁ hρ hm in
+/-- Paper: (D.2.2.4), p. 1067. The complete target admits a unique normalized
+Pettis projector for the action of the norm-one group with the chosen character. -/
 theorem existsUnique_modulatedActionIsotypicProjector (ω : PontryaginDual K) :
     ∃! Q : E →L[ℂ] E, IsPettisIsotypicAverageOn μ₁ univ ρE ω (μ₁.real univ • Q) := by
   have : CompactSpace K := isCompact_iff_compactSpace.mp hm.isCompact_ker
-  let τ : K →* (E →L[ℂ] E) :=
-    { toFun := fun k ↦ star (ω k : ℂ) • ρE k
-      map_one' := by simp
-      map_mul' := fun k l ↦ by
-        simp only [map_mul, Circle.coe_mul, star_mul', smul_mul_smul_comm] }
-  have hτ_apply (k : K) (u : E) : τ k u = star (ω k : ℂ) • ρE k u := rfl
-  have hτ : Continuous (fun p : K × E ↦ τ p.1 p.2) :=
-    (show Continuous (fun p : K × E ↦ star (ω p.1 : ℂ)) from by fun_prop).smul
-      (hρ.comp ((continuous_subtype_val.comp continuous_fst).prodMk continuous_snd))
-  have hτeq : EquicontinuousAt (fun k : K ↦ (τ k : E → E)) 0 := by
-    have basis := (nhds_basis_balanced ℂ E).uniformity_of_nhds_zero
-    apply basis.equicontinuousAt_iff_right.mpr
+  have hρK : Continuous (fun p : K × E ↦ ρE p.1 p.2) :=
+    hρ.comp ((continuous_subtype_val.comp continuous_fst).prodMk continuous_snd)
+  have heqK : EquicontinuousAt (fun k : K ↦ (ρE k : E → E)) 0 := by
     intro U hU
-    filter_upwards [basis.equicontinuousAt_iff_right.mp heq U hU] with u hu k
-    have hk : ρ (k : G) u ∈ U := by simpa using hu (k : G)
-    change τ k u - τ k 0 ∈ U
-    rw [map_zero, sub_zero]
-    exact hU.2.smul_mem (by simp [← Circle.coe_inv_eq_conj]) hk
-  have hAvg : ∃! A : E →L[ℂ] E, IsPettisIsotypicAverageOn μ₁ univ ρE ω A := by
-    simpa only [IsPettisIsotypicAverageOn, PontryaginDual.one_apply, Circle.coe_one,
-      star_one, one_smul, hτ_apply]
-      using existsUnique_compactActionAverage μ₁ τ hτ (Or.inl hτeq)
+    obtain ⟨V, hV, h⟩ := (isCompact_univ (X := K)).mem_uniformity_of_prod
+      (f := fun u k ↦ ρE k u) (s := univ) (q := (0 : E))
+      (hρK.comp continuous_swap).continuousOn (mem_univ _) (symm_le_uniformity hU)
+    rw [nhdsWithin_univ] at hV
+    exact mem_of_superset hV fun u hu k ↦ h u hu k (mem_univ k)
+  have hAvg := existsUnique_compactActionIsotypicAverage μ₁ ρE hρK (Or.inl heqK) ω
   obtain ⟨A, hA, huniq⟩ := hAvg
   have hmass : μ₁.real univ ≠ 0 := measureReal_univ_ne_zero
   refine ⟨(μ₁.real univ)⁻¹ • A, ?_, ?_⟩
@@ -427,7 +405,7 @@ theorem existsUnique_modulatedActionIsotypicProjector (ω : PontryaginDual K) :
 variable (ω : PontryaginDual m.toMonoidHom.ker) (Q : E →L[ℂ] E)
   (hQ : IsPettisIsotypicAverageOn μ₁ univ (ρ.comp m.toMonoidHom.ker.subtype) ω (μ₁.real univ • Q))
 
-local notation "P" => schwartzBruhatIsotypicProjector m hm μ₁ ω
+local notation "P" => schwartzBruhatIsotypicProjector m (And.left hm) μ₁ ω
 
 /-- A continuous linear functional evaluates a Pettis integral over the whole
 space as a scalar integral. -/
@@ -443,15 +421,15 @@ private theorem pettisIntegral_univ_eval {X V : Type*} [MeasurableSpace X]
 
 set_option linter.unusedSectionVars false in
 include hcomm hQ in
-/-- Paper: Lemma D.2.2.1, p. 795. An equivariant continuous linear map
+/-- Paper: Lemma D.2.2.1, p. 1067. An equivariant continuous linear map
 from the Schwartz–Bruhat space intertwines the normalized Pettis averages. -/
 private theorem schwartzBruhatIsotypicProjector_intertwines (f : S) : i (P f) = Q (i f) := by
   have : CompactSpace K := isCompact_iff_compactSpace.mp hm.isCompact_ker
   have : SeparatingDual ℂ E := locallyConvexSpace_separatingDual ℂ E
   have hmass : μ₁.real univ ≠ 0 := measureReal_univ_ne_zero
-  refine (exists_schwartzBruhatIsotypicProjector_average m hm μ₁ (hμ₁ := hμ₁) ω).elim ?_
+  refine (exists_schwartzBruhatIsotypicProjector_average m hm.1 μ₁ (hμ₁ := hμ₁) ω).elim ?_
   intro A hA
-  have hUnique := existsUnique_schwartzBruhatIsotypicProjector m hm μ₁ (hμ₁ := hμ₁) ω
+  have hUnique := existsUnique_schwartzBruhatIsotypicProjector m hm.1 μ₁ (hμ₁ := hμ₁) ω
   have hproj : A = P := hUnique.unique hA.1 (Classical.choose_spec hUnique.exists)
   have havg : i ((μ₁.real univ • A) f) = (μ₁.real univ • Q) (i f) := by
     apply (SeparatingDual.eq_iff_forall_dual_eq (R := ℂ)).2
@@ -467,11 +445,11 @@ private theorem schwartzBruhatIsotypicProjector_intertwines (f : S) : i (P f) = 
   refine (congrArg (fun L : S →L[ℂ] S ↦ i (L f)) hproj.symm).trans ?_
   exact smul_right_injective E hmass ((i.map_smul_of_tower (μ₁.real univ) (A f)).symm.trans havg)
 
-include hE hρ heq hi hcomm hQ
+include hE hρ hi hcomm hQ
 
 -- Retain the existing section hypotheses in the theorem signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: Lemma D.2.2.1(1), p. 795. The kernel of averaging on the target
+/-- Paper: Lemma D.2.2.1(1), p. 1067. The kernel of averaging on the target
 pulls back to the kernel of averaging on the source. -/
 theorem schwartzBruhatIsotype_comap_ker : Q.ker.comap i.toLinearMap = (P).ker := by
   refine Submodule.ext fun f ↦ ?_
@@ -482,7 +460,7 @@ theorem schwartzBruhatIsotype_comap_ker : Q.ker.comap i.toLinearMap = (P).ker :=
     fun h ↦ hf.symm.trans ((congrArg i h).trans i.map_zero)⟩
 
 set_option linter.unusedSectionVars false in
-/-- Paper: Lemma D.2.2.1(1), p. 795. The injection gives a continuous
+/-- Paper: Lemma D.2.2.1(1), p. 1067. The injection gives a continuous
 linear injection on the quotients by the averaging kernels. -/
 theorem schwartzBruhatIsotype_quotient_map :
     ∃ j : (S ⧸ (P).ker) →L[ℂ] (E ⧸ Q.ker), Injective j ∧
@@ -490,7 +468,7 @@ theorem schwartzBruhatIsotype_quotient_map :
   let F := Q.ker.mkQL.comp i
   have hker : (P).ker = F.ker := calc
     (P).ker = Q.ker.comap i.toLinearMap :=
-      (schwartzBruhatIsotype_comap_ker m hm μ₁ ρ hρ heq i hi hcomm ω Q hQ).symm
+      (schwartzBruhatIsotype_comap_ker m hm μ₁ ρ hρ i hi hcomm ω Q hQ).symm
     _ = (Q.ker.mkQ.ker).comap i.toLinearMap :=
       congrArg (Submodule.comap i.toLinearMap) (Submodule.ker_mkQ Q.ker).symm
     _ = F.ker := (LinearMap.ker_comp i.toLinearMap Q.ker.mkQ).symm
@@ -499,7 +477,8 @@ theorem schwartzBruhatIsotype_quotient_map :
 
 -- Retain the existing section hypotheses in the theorem signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: Lemma D.2.2.1(1), p. 795. The injection restricts to a
+include hm in
+/-- Paper: Lemma D.2.2.1(1), p. 1067. The injection restricts to a
 continuous linear injection on the homogeneous subspaces. -/
 theorem schwartzBruhatIsotype_subspace_map :
     ∃ j : actionIsotype ρS ω →L[ℂ] actionIsotype ρE ω,
@@ -516,7 +495,7 @@ theorem schwartzBruhatIsotype_subspace_map :
   intro f g hfg
   exact Subtype.ext (hi (congrArg Subtype.val hfg))
 
-omit hE hρ heq hi hcomm hQ in
+omit hE hρ hi hcomm hQ in
 /-- An injective equivariant map pulls back each target isotype to the source isotype. -/
 private theorem actionIsotype_comap_of_injective {H X Y : Type*} [Monoid H] [TopologicalSpace H]
     [AddCommGroup X] [Module ℂ X] [TopologicalSpace X]
@@ -533,7 +512,8 @@ private theorem actionIsotype_comap_of_injective {H X Y : Type*} [Monoid H] [Top
 
 -- Retain the existing hypotheses from the averaging setup in the signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: Lemma D.2.2.1(2), p. 795. The inverse image of the target
+include hm in
+/-- Paper: Lemma D.2.2.1(2), p. 1067. The inverse image of the target
 isotype is the source isotype. -/
 theorem schwartzBruhatIsotype_comap : (actionIsotype ρE ω).comap i.toLinearMap =
     actionIsotype ρS ω := by
@@ -542,7 +522,7 @@ theorem schwartzBruhatIsotype_comap : (actionIsotype ρE ω).comap i.toLinearMap
   exact hcomm (k : G) f
 
 set_option linter.unusedSectionVars false in
-/-- Paper: Lemma D.2.2.1(3), p. 795. A dense injection induces a
+/-- Paper: Lemma D.2.2.1(3), p. 1067. A dense injection induces a
 dense map of isotypic quotients. -/
 theorem schwartzBruhatIsotype_quotient_map_dense (hd : DenseRange i)
     (j : (S ⧸ (P).ker) →L[ℂ] (E ⧸ Q.ker))
@@ -553,7 +533,7 @@ theorem schwartzBruhatIsotype_quotient_map_dense (hd : DenseRange i)
   rw [h]
   exact Q.ker.mkQ_surjective.denseRange.comp hd Q.ker.continuous_mkQ
 
-omit hE hρ heq hi hcomm hQ in
+omit hE hρ hi hcomm hQ in
 /-- Equivariant injections with dense range remain dense on the isotypes when the
 compact-group averages exist. For infinite Haar measure, weak integrability
 of the twisted target orbits forces the target isotype to vanish. -/
@@ -627,7 +607,8 @@ private theorem denseRange_isotype_of_pettisAverage
     exact (show Surjective j from fun u ↦ ⟨0, (j.map_zero).trans (hzero u).symm⟩).denseRange
 
 set_option linter.unusedSectionVars false in
-/-- Paper: Lemma D.2.2.1(3), p. 795. A dense injection induces a
+include hm in
+/-- Paper: Lemma D.2.2.1(3), p. 1067. A dense injection induces a
 dense map of isotypic subspaces. -/
 theorem schwartzBruhatIsotype_subspace_map_dense (hd : DenseRange i)
     (j : actionIsotype ρS ω →L[ℂ] actionIsotype ρE ω)
@@ -649,8 +630,8 @@ theorem schwartzBruhatIsotype_subspace_map_dense (hd : DenseRange i)
       (μ₁.real univ • Q) hQ hcompact havg i hi hintertwines hd j hj
 
 set_option linter.unusedSectionVars false in
-omit hQ hρ heq hcomm in
-/-- Paper: Lemma D.2.2.1(4), p. 795. An endomorphism continuous
+omit hQ hρ hcomm in
+/-- Paper: Lemma D.2.2.1(4), p. 1067. An endomorphism continuous
 for the topology induced by a dense injection extends uniquely to the
 complete target space. -/
 theorem schwartzBruhat_dense_extension (hd : DenseRange i) (T : S →L[ℂ] S)
@@ -685,8 +666,8 @@ theorem schwartzBruhat_dense_extension (hd : DenseRange i) (T : S →L[ℂ] S)
     obtain ⟨f, rfl⟩ := e.surjective x
     exact (hU f).trans (hF f).symm
 
-omit hE hρ heq hi hcomm hQ in
-/-- Paper: Lemma D.2.2.1(4), p. 795. Operators that intertwine the projectors
+omit hE hρ hi hcomm hQ in
+/-- Paper: Lemma D.2.2.1(4), p. 1067. Operators that intertwine the projectors
 descend uniquely to their kernel quotients. The descended maps agree on the
 image of the map relating the two operators. -/
 private theorem existsUnique_isotype_quotient_maps {X Y : Type*}
@@ -719,9 +700,8 @@ private theorem existsUnique_isotype_quotient_maps {X Y : Type*}
   · exact (Q₀.ker.mkQ_surjective.forall).2 fun u ↦ (hw.2.1 u).1
 
 -- Retain the existing section hypotheses in the theorem signature.
-set_option maxHeartbeats 400000 in
 set_option linter.unusedSectionVars false in
-/-- Paper: Lemma D.2.2.1(4), p. 795. The extension inherits the
+/-- Paper: Lemma D.2.2.1(4), p. 1067. The extension inherits the
 intertwining relation on the norm-one subgroup. The intertwiner and
 its extension induce unique maps on the isotypic quotients, with
 the same commuting relations on the homogeneous subspaces. The character
@@ -736,7 +716,7 @@ theorem schwartzBruhatIsotype_extension_intertwines (hd : DenseRange i)
     (Q' : E →L[ℂ] E)
     (hQ' : IsPettisIsotypicAverageOn μ₁ univ ρE χ (μ₁.real univ • Q')) :
     (∀ (k : K) (u : E), U (ρE k u) = ρ (α (k : G)) (U u)) ∧
-    let P' := schwartzBruhatIsotypicProjector m hm μ₁ χ
+    let P' := schwartzBruhatIsotypicProjector m hm.1 μ₁ χ
     ∃! w : ((S ⧸ (P).ker) →L[ℂ] (S ⧸ P'.ker)) × ((E ⧸ Q.ker) →L[ℂ] (E ⧸ Q'.ker)),
       (∀ f : S, w.1 ((P).ker.mkQ f) = P'.ker.mkQ (T f) ∧ T (P f) = P' (T f)) ∧
       (∀ u : E, w.2 (Q.ker.mkQ u) = Q'.ker.mkQ (U u) ∧ U (Q u) = Q' (U u)) ∧
@@ -759,7 +739,7 @@ theorem schwartzBruhatIsotype_extension_intertwines (hd : DenseRange i)
   have hmass : μ₁.real univ ≠ 0 := measureReal_univ_ne_zero
   have hi_average (ξ : PontryaginDual K) (B : E →L[ℂ] E)
       (hB : IsPettisIsotypicAverageOn μ₁ univ ρE ξ (μ₁.real univ • B)) (f : S) :
-      i (schwartzBruhatIsotypicProjector m hm μ₁ ξ f) = B (i f) :=
+      i (schwartzBruhatIsotypicProjector m hm.1 μ₁ ξ f) = B (i f) :=
     schwartzBruhatIsotypicProjector_intertwines m hm μ₁ ρ i hcomm ξ B hB f
   -- The restricted automorphism preserves Haar measure on the compact kernel.
   have hαker (k : K) : α (k : G) ∈ K :=
@@ -927,7 +907,6 @@ private theorem transportBruhatStage (d : A ≃ₜ* B) (a : BruhatStructuralPair
     rw [← hq, q.symm_apply_apply]
   · rw [dite_eq_right hx, dite_eq_right (hx ∘ hmem.mp)]
 
-set_option maxHeartbeats 400000 in
 /-- Pushing a function through a group isomorphism is continuous for the
 Schwartz–Bruhat topology because it carries each stage into a stage. -/
 private theorem schwartzBruhat_transport (d : A ≃ₜ* B) :
@@ -1096,7 +1075,7 @@ local notation "HS" => InductiveTensor (SchwartzBruhat K) SΓ
 
 include hm
 
-/-- Paper: Lemma D.2.2.2(1), p. 796. A section induces the Schwartz–Bruhat
+/-- Paper: Lemma D.2.2.2(1), p. 1069. A section induces the Schwartz–Bruhat
 tensor isomorphism. On pure tensors its evaluations are products in the
 split coordinates. It intertwines the two actions by left translation. -/
 theorem schwartzBruhat_modulation_tensor (τ : Γ →ₜ* G)
@@ -1446,31 +1425,25 @@ private theorem schwartzBruhat_modulation_source_projector
     [MeasurableSpace G] [BorelSpace G] (μ₁ : Measure K) [hμ₁ : μ₁.IsHaarMeasure]
     (ω : PontryaginDual K) :
     let ρS := (schwartzBruhatTranslationAction (G := G)).comp (Subgroup.subtype K)
-    let P := schwartzBruhatIsotypicProjector m hm μ₁ ω
+    let P := schwartzBruhatIsotypicProjector m hm.1 μ₁ ω
     IsPettisIsotypicAverageOn μ₁ univ ρS ω (μ₁.real univ • P) ∧
       (∀ f : S, P f ∈ actionIsotype ρS ω) ∧
       (∀ f : S, f ∈ actionIsotype ρS ω → P f = f) := by
   intro ρS P
-  have hQuotient : ∃ p : (S ⧸ P.ker) ≃L[ℂ] actionIsotype ρS ω,
-      ∀ f : S, (p (P.ker.mkQ f) : S) = P f := by
-    with_reducible exact schwartzBruhatIsotypicProjector_quotient_equiv m hm μ₁ ω
-  obtain ⟨p, hp⟩ := hQuotient
-  have hPmem (f : S) : P f ∈ actionIsotype ρS ω := by
-    exact Eq.mp (congrArg (fun u : S ↦ u ∈ actionIsotype ρS ω) (hp f))
-      (p (P.ker.mkQ f)).property
+  have hPmem := schwartzBruhatIsotypicProjector_mem m hm.1 μ₁ ω
   have hSourceAverage := @exists_schwartzBruhatIsotypicProjector_average G
     ‹CommGroup G› ‹TopologicalSpace G› ‹IsTopologicalGroup G› ‹T2Space G›
     ‹LocallyCompactSpace G› ‹SecondCountableTopology G› ‹MeasurableSpace G› ‹BorelSpace G›
-    m hm μ₁ hμ₁ ω
+    m hm.1 μ₁ hμ₁ ω
   rcases hSourceAverage with ⟨P', hP', hPavg'⟩
   have hPavg : IsPettisIsotypicAverageOn μ₁ univ ρS ω (μ₁.real univ • P) := by
-    have hUnique := existsUnique_schwartzBruhatIsotypicProjector m hm μ₁ ω
+    have hUnique := existsUnique_schwartzBruhatIsotypicProjector m hm.1 μ₁ ω
     have hP'P : P' = P := hUnique.unique hP' (Classical.choose_spec hUnique.exists)
     exact hP'P ▸ hPavg'
   have hPfix := @schwartzBruhatIsotypicProjector_apply_isotype G
     ‹CommGroup G› ‹TopologicalSpace G› ‹IsTopologicalGroup G› ‹T2Space G›
     ‹LocallyCompactSpace G› ‹SecondCountableTopology G› ‹MeasurableSpace G› ‹BorelSpace G›
-    m hm μ₁ hμ₁ ω
+    m hm.1 μ₁ hμ₁ ω
   exact ⟨hPavg, hPmem, hPfix⟩
 
 omit hm in
@@ -1508,7 +1481,7 @@ variable {E : Type*} [AddCommGroup E] [Module ℂ E] [UniformSpace E] [IsUniform
 include hE hμ₁ hρ hi hd hcomm
 
 set_option linter.unusedSectionVars false in
-/-- Paper: Lemma D.2.2.2(2), p. 796. The profile space with the
+/-- Paper: Lemma D.2.2.2(2), p. 1069. The profile space with the
 topology induced by its pullback to the dense subspace completes,
 via character multiplication, to the isotypic quotient of the target. -/
 theorem schwartzBruhat_modulation_isotype_completion
@@ -1516,7 +1489,7 @@ theorem schwartzBruhat_modulation_isotype_completion
     (hborn : ∀ p : Seminorm ℂ E, (∀ B : Set E, IsVonNBounded ℂ B → BddAbove (p '' B)) →
       Continuous p)
     (hseq : ∀ (u : ℕ → E) (v : E), Tendsto u atTop (𝓝 v) →
-      TendstoUniformly (fun n g ↦ ρ g (u n)) (fun g ↦ ρ g v) atTop)
+      TendstoUniformly (fun n (k : K) ↦ ρ (k : G) (u n)) (fun k ↦ ρ (k : G) v) atTop)
     (hmul : ∀ χ : PontryaginDual G, ∃ M : S →L[ℂ] S,
       (∀ (f : S) (x : G), M f x = (χ x : ℂ) * f x) ∧
       @Continuous S E (TopologicalSpace.induced i inferInstance) _ (fun f ↦ i (M f)))
@@ -1535,15 +1508,9 @@ theorem schwartzBruhat_modulation_isotype_completion
   let ρS := (schwartzBruhatTranslationAction (G := G)).comp (Subgroup.subtype K)
   have hρK : Continuous (fun p : K × E ↦ ρE p.1 p.2) :=
     hρ.comp ((continuous_subtype_val.comp continuous_fst).prodMk continuous_snd)
-  have hseqK (u : ℕ → E) (v : E) (hu : Tendsto u atTop (𝓝 v)) :
-      TendstoUniformly (fun n k ↦ ρE k (u n)) (fun k ↦ ρE k v) atTop := by
-    intro V hV
-    filter_upwards [hseq u v hu V hV] with n hn k
-    exact hn (k : G)
   let : LocallyCompactSpace K := hm.isCompact_ker.isClosed.locallyCompactSpace
-  have hAvg : ∃! A : E →L[ℂ] E, IsPettisIsotypicAverageOn μ₁ univ ρE ω A := by
-    with_reducible
-      exact existsUnique_compactActionIsotypicAverage (G := K) (E := E) μ₁ ρE hρK hborn hseqK ω
+  have hAvg := existsUnique_compactActionIsotypicAverage (G := K) (E := E) μ₁ ρE hρK
+    (Or.inr ⟨hborn, hseq⟩) ω
   obtain ⟨A, hA, _⟩ := hAvg
   let Q : E →L[ℂ] E := (μ₁.real univ)⁻¹ • A
   have hmass : μ₁.real univ ≠ 0 := measureReal_univ_ne_zero
@@ -1596,7 +1563,7 @@ theorem schwartzBruhat_modulation_isotype_completion
     with_reducible
       exact schwartzBruhat_modulation_weighted_profiles (G := G) m τ ω e he w r hw hr
   obtain ⟨hwMem, hwSurj⟩ := hWeighted
-  let P := schwartzBruhatIsotypicProjector m hm μ₁ ω
+  let P := schwartzBruhatIsotypicProjector m hm.1 μ₁ ω
   have hSource : IsPettisIsotypicAverageOn μ₁ univ ρS ω (μ₁.real univ • P) ∧
       (∀ f : S, P f ∈ actionIsotype ρS ω) ∧
       (∀ f : S, f ∈ actionIsotype ρS ω → P f = f) := by
@@ -1792,8 +1759,8 @@ Schwartz–Bruhat profiles, and evaluates the isotypic projector along the secti
 private theorem exists_schwartzBruhat_isotype_profile (τ : ℝ≥0ˣ →ₜ* G)
     (hτ : RightInverse τ m) (ω : PontryaginDual K) :
     ∃ R : S →L[ℂ] SchwartzBruhat ℝ≥0ˣ, IsQuotientMap R ∧
-      ∀ f t, R f t = schwartzBruhatIsotypicProjector m hm μ₁ ω f (τ t) := by
-  let P := schwartzBruhatIsotypicProjector m hm μ₁ ω
+      ∀ f t, R f t = schwartzBruhatIsotypicProjector m hm.1 μ₁ ω f (τ t) := by
+  let P := schwartzBruhatIsotypicProjector m hm.1 μ₁ ω
   let B := SchwartzBruhat ℝ≥0ˣ
   have hK : IsClosed (K : Set G) := hm.isCompact_ker.isClosed
   let : CompactSpace K := isCompact_iff_compactSpace.mp hm.isCompact_ker
@@ -1859,21 +1826,21 @@ private theorem exists_schwartzBruhat_isotype_profile (τ : ℝ≥0ˣ →ₜ* G)
       congrArg ((↑c : ℂ) * ·) (integral_congr_ae (ae_of_all _ hpoint))
     _ = (↑c : ℂ) * (∫ k : K, I k ∂μ₁) := congrArg ((↑c : ℂ) * ·) (integral_inv_eq_self I μ₁)
     _ = (μ₁.real univ)⁻¹ • (∫ k : K, I k ∂μ₁) := Complex.real_smul.symm
-    _ = P f (τ t) := (schwartzBruhatIsotypicProjector_apply m hm μ₁ ω f (τ t)).2.symm
+    _ = P f (τ t) := (schwartzBruhatIsotypicProjector_apply m hm.1 μ₁ ω f (τ t)).2.symm
 
 omit hE hρ hi hd hcomm in
-/-- Paper: Corollary D.2.2.3(1), p. 797. For a surjective module,
+/-- Paper: Corollary D.2.2.3(1), p. 1071. For a surjective module,
 the Schwartz–Bruhat space of the positive reals maps isomorphically
 to the isotypic quotient by pullback and character multiplication. -/
 theorem schwartzBruhat_positiveReal_isotype_equiv (τ : ℝ≥0ˣ →ₜ* G)
     (hτ : RightInverse τ m) (ω : PontryaginDual K) :
-    let P := schwartzBruhatIsotypicProjector m hm μ₁ ω
+    let P := schwartzBruhatIsotypicProjector m hm.1 μ₁ ω
     ∃ (w : SchwartzBruhat ℝ≥0ˣ →L[ℂ] S)
       (e : SchwartzBruhat ℝ≥0ˣ ≃L[ℂ] (S ⧸ P.ker)),
       (∀ (f : SchwartzBruhat ℝ≥0ˣ) (k : K) (t : ℝ≥0ˣ),
         w f ((k : G) * τ t) = star (ω k : ℂ) * f t) ∧
       ∀ f, e f = P.ker.mkQ (w f) := by
-  let P := schwartzBruhatIsotypicProjector m hm μ₁ ω
+  let P := schwartzBruhatIsotypicProjector m hm.1 μ₁ ω
   let ρ := MonoidHom.comp (schwartzBruhatTranslationAction (G := G)) (Subgroup.subtype K)
   let k₀ (g : G) : K := ⟨g / τ (m g), by
     change m (g / τ (m g)) = 1
@@ -1932,11 +1899,93 @@ theorem schwartzBruhat_positiveReal_isotype_equiv (τ : ℝ≥0ˣ →ₜ* G)
     apply Subtype.ext
     change w f = (J (P.ker.mkQ (w f)) : S)
     exact ((hJ (w f)).trans
-      (schwartzBruhatIsotypicProjector_apply_isotype m hm μ₁ ω (w f) (J (e f)).property)).symm
+      (schwartzBruhatIsotypicProjector_apply_isotype m hm.1 μ₁ ω (w f) (J (e f)).property)).symm
 
--- TODO(paper-gap): Corollary D.2.2.3(2) drops the density hypothesis.
--- For the trivial character, the injection into S(G) × ℂ with zero
--- second coordinate leaves the added trivial summand outside the closure.
+/-- Paper: Corollary D.2.2.3(2), p. 1071. Equip the positive-real profile space with
+the topology induced by its unweighted pullback into the complete target. Multiplication
+by the chosen character followed by passage to the isotypic quotient gives a dense
+topological embedding into that complete quotient. -/
+theorem schwartzBruhat_positiveReal_isotype_completion (τ : ℝ≥0ˣ →ₜ* G)
+    (hτ : RightInverse τ m) (ω : PontryaginDual K) (M : S ≃L[ℂ] S)
+    (hM : ∀ (f : S) (k : K) (t : ℝ≥0ˣ),
+      M f ((k : G) * τ t) = star (ω k : ℂ) * f ((k : G) * τ t))
+    (hMi : @IsHomeomorph S S (TopologicalSpace.induced i inferInstance)
+      (TopologicalSpace.induced i inferInstance) M) :
+    ∃ (Q : E →L[ℂ] E) (J : SchwartzBruhat ℝ≥0ˣ →L[ℂ] S),
+      IsPettisIsotypicAverageOn μ₁ univ (ρ.comp (Subgroup.subtype K)) ω (μ₁.real univ • Q) ∧
+      (∀ (f : SchwartzBruhat ℝ≥0ˣ) (g : G), J f g = f (m g)) ∧
+      let q := Q.ker.mkQL.comp (i.comp (M.toContinuousLinearMap.comp J))
+      @IsEmbedding _ _ (TopologicalSpace.induced (i.comp J) inferInstance) _ q ∧
+        DenseRange q ∧ @CompleteSpace (E ⧸ Q.ker) (IsTopologicalAddGroup.rightUniformSpace _) := by
+  let B := SchwartzBruhat ℝ≥0ˣ
+  let P := schwartzBruhatIsotypicProjector m hm.1 μ₁ ω
+  let ρS := (schwartzBruhatTranslationAction (G := G)).comp (Subgroup.subtype K)
+  let ρE := ρ.comp (Subgroup.subtype K)
+  obtain ⟨Q, hQ⟩ := (existsUnique_modulatedActionIsotypicProjector m hm μ₁ ρ hρ ω).exists
+  have : CompactSpace K := isCompact_iff_compactSpace.mp hm.isCompact_ker
+  have hρK : Continuous (fun p : K × E ↦ ρE p.1 p.2) :=
+    hρ.comp ((continuous_subtype_val.comp continuous_fst).prodMk continuous_snd)
+  have hIdempotent : Q.comp Q = Q := by
+    have h := compactActionAverage_idempotent μ₁ ρE hρK ω (μ₁.real univ • Q) hQ
+    simpa only [inv_smul_smul₀ (measureReal_univ_ne_zero (μ := μ₁))] using h
+  have hQQ (u : E) : Q (Q u) = Q u := DFunLike.congr_fun hIdempotent u
+  have hQP (f : S) : i (P f) = Q (i f) :=
+    schwartzBruhatIsotypicProjector_intertwines m hm μ₁ ρ i hcomm ω Q hQ f
+  have hSplit (x : G) : ∃ (k : K) (t : ℝ≥0ˣ), x = (k : G) * τ t := by
+    refine ⟨⟨x / τ (m x), ?_⟩, m x, (div_mul_cancel _ _).symm⟩
+    change m (x / τ (m x)) = 1
+    rw [map_div, hτ (m x), div_self']
+  obtain ⟨J, _, hJ, _⟩ := schwartzBruhat_positiveReal_isotype_equiv m hm μ₁ τ hτ 1
+  have hPullback (f : B) (x : G) : J f x = f (m x) := by
+    obtain ⟨k, t, rfl⟩ := hSplit x
+    rw [hJ, map_mul, show m (k : G) = 1 from k.property, hτ t, one_mul,
+      PontryaginDual.one_apply, Circle.coe_one, star_one, one_mul]
+  let w : B →L[ℂ] S := M.toContinuousLinearMap.comp J
+  have hw (f : B) (k : K) (t : ℝ≥0ˣ) :
+      w f ((k : G) * τ t) = star (ω k : ℂ) * f t := by
+    change M (J f) ((k : G) * τ t) = _
+    rw [hM, hJ, PontryaginDual.one_apply, Circle.coe_one, star_one, one_mul]
+  obtain ⟨R, hRq, hR⟩ := exists_schwartzBruhat_isotype_profile m hm μ₁ τ hτ ω
+  have hPprofile (f : S) : P f = w (R f) := by
+    apply SchwartzBruhat.ext
+    intro x
+    obtain ⟨k, t, rfl⟩ := hSplit x
+    have hmem : P f ∈ actionIsotype ρS ω := schwartzBruhatIsotypicProjector_mem m hm.1 μ₁ ω f
+    have h := congrArg (fun v : S ↦ v (τ t)) ((mem_actionIsotype ρS ω (P f)).mp hmem k⁻¹)
+    change schwartzBruhatTranslationAction (G := G) ((k⁻¹ : K) : G) (P f) (τ t) =
+      (ω k⁻¹ : ℂ) * P f (τ t) at h
+    rw [schwartzBruhatTranslationAction_apply, Subgroup.coe_inv, inv_inv, map_inv,
+      Circle.coe_inv_eq_conj, ← Complex.star_def, ← hR f t] at h
+    exact h.trans (hw (R f) k t).symm
+  have hwInj : Injective w := by
+    intro f g h
+    apply SchwartzBruhat.ext
+    intro t
+    have ht := congrArg (fun u : S ↦ u ((1 : K) * τ t)) h
+    simpa only [hw f 1 t, hw g 1 t, map_one, Circle.coe_one, star_one, one_mul] using ht
+  have hwFix (g : B) : Q (i (w g)) = i (w g) := by
+    obtain ⟨f, hf⟩ := hRq.surjective g
+    rw [← hf, ← hPprofile f, hQP f, hQQ]
+  have hwSurj (f : S) : ∃ g : B, i (w g) = Q (i f) :=
+    ⟨R f, (congrArg i (hPprofile f)).symm.trans (hQP f)⟩
+  have hCoarse := (@Equiv.isHomeomorph_iff S S (TopologicalSpace.induced i inferInstance)
+    (TopologicalSpace.induced i inferInstance) M.toLinearEquiv.toEquiv).mp hMi
+  have hMcont : @Continuous S E (TopologicalSpace.induced i inferInstance) _ (fun f ↦ i (M f)) :=
+    @Continuous.comp S S E (TopologicalSpace.induced i inferInstance)
+      (TopologicalSpace.induced i inferInstance) _ M i continuous_induced_dom hCoarse.1
+  have hNcont : @Continuous S E (TopologicalSpace.induced i inferInstance) _
+      (fun f ↦ i (M.symm f)) :=
+    @Continuous.comp S S E (TopologicalSpace.induced i inferInstance)
+      (TopologicalSpace.induced i inferInstance) _ M.symm i continuous_induced_dom hCoarse.2
+  have hCompletion := isotype_completion_of_projected_profiles (X := B) (Y := S) Q hQQ i hi hd J w
+    hwInj hwFix hwSurj M.toContinuousLinearMap M.symm.toContinuousLinearMap hMcont hNcont
+    (fun _ ↦ rfl) (fun f ↦ M.symm_apply_apply (J f))
+  obtain ⟨hqInj, hqDense, hqTop, hqComplete⟩ := hCompletion
+  refine ⟨Q, J, hQ, hPullback, ?_, hqDense, hqComplete⟩
+  exact @IsEmbedding.mk B (E ⧸ Q.ker) (TopologicalSpace.induced (i.comp J) inferInstance) _
+    (Q.ker.mkQL.comp (i.comp w))
+    (@IsInducing.mk B (E ⧸ Q.ker) (TopologicalSpace.induced (i.comp J) inferInstance) _ _ hqTop)
+    hqInj
 
 end SplitModule
 

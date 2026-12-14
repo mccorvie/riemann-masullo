@@ -42,14 +42,14 @@ section BanachOperators
 variable {E F : Type*} [SeminormedAddCommGroup E] [NormedSpace ℂ E]
   [SeminormedAddCommGroup F] [NormedSpace ℂ F]
 
-/-- Paper: §C.3.1, p. 693. The series criterion of (C.2.4.2) expresses nuclearity
+/-- Paper: §C.3.1, p. 892. The series criterion of (C.2.4.2) expresses nuclearity
 between Banach spaces using summable coefficients and two norm-null sequences. -/
 def IsBanachNuclear (A : E →L[ℂ] F) : Prop :=
   ∃ (c : ℕ → ℂ) (φ : ℕ → E →L[ℂ] ℂ) (y : ℕ → F),
     Summable (fun n ↦ ‖c n‖) ∧ Tendsto φ atTop (𝓝 0) ∧ Tendsto y atTop (𝓝 0) ∧
       ∀ x, HasSum (fun n ↦ (c n * φ n x) • y n) (A x)
 
-/-- Paper: §C.3.1, p. 693. A rank-one map has a nuclear series.
+/-- Paper: §C.3.1, p. 892. A rank-one map has a nuclear series.
 Deviation: This is a check of the series definition in the rank-one case. -/
 theorem isBanachNuclear_smulRight (φ : E →L[ℂ] ℂ) (y : F) :
     IsBanachNuclear (φ.smulRight y) := by
@@ -79,7 +79,7 @@ local notation:25 X " →Lᵦ " Y => X →Lᵤ[ℂ, Set.ofPred (fun s : Set X �
 -- Keep the section hypotheses in the existing signature.
 set_option linter.unusedSectionVars false in
 open scoped ComplexOrder in
-/-- Paper: (C.3.1.1), p. 693. The algebraic tensor-to-finite-rank map is continuous
+/-- Paper: (C.3.1.1), p. 892. The algebraic tensor-to-finite-rank map is continuous
 for the projective tensor topology and uniform convergence on bounded sets. -/
 theorem continuous_tensorToFiniteRank_bounded :
     Continuous (fun z : ProjectiveTensor (StrongDual ℂ E) F ↦
@@ -116,13 +116,13 @@ theorem continuous_tensorToFiniteRank_bounded :
     hProjective.continuous_seminorm ⟨_, ?_⟩
   exact (hOperators.continuous_seminorm i).continuousAt.comp hzero
 
-/-- Paper: (C.3.1.1), p. 693. The projective tensor of the strong dual and the
+/-- Paper: (C.3.1.1), p. 892. The projective tensor of the strong dual and the
 target maps continuously to operators with the bounded convergence topology. -/
 def projectiveTensorToOperators :
     ProjectiveTensor (StrongDual ℂ E) F →L[ℂ] (E →Lᵦ F) :=
   ⟨tensorToFiniteRank, continuous_tensorToFiniteRank_bounded⟩
 
-/-- Paper: (C.3.1.1), p. 693. On elementary tensors this map evaluates the functional
+/-- Paper: (C.3.1.1), p. 892. On elementary tensors this map evaluates the functional
 and scales the target vector. -/
 theorem projectiveTensorToOperators_tmul (φ : StrongDual ℂ E) (y : F) (x : E) :
     projectiveTensorToOperators (φ ⊗ₜ[ℂ] y) x = φ x • y := rfl
@@ -373,7 +373,7 @@ private theorem tensorToFiniteRank_transpose [PolynormableSpace ℂ (StrongDual 
   | add z w hz hw =>
     simp only [map_add, add_apply, hz, hw]
 
-/-- Paper: Remark C.3.1.1, p. 693. If the strong dual of a complete barrelled
+/-- Paper: Remark C.3.1.1, p. 893. If the strong dual of a complete barrelled
 space is complete and nuclear, finite-rank endomorphisms approximate the identity
 uniformly on bounded subsets of the source. -/
 theorem id_mem_closure_boundedFiniteRank_of_nuclearStrongDual [CompleteSpace E]
@@ -459,7 +459,7 @@ private theorem denseRange_projectiveTensorToOperators
   rw [← hA]
   exact closure_mono hsub (image_closure_subset_closure_image post.continuous (mem_image_of_mem _ h))
 
-/-- Paper: Remark C.3.1.1, p. 693. For complete spaces, with barrelled source
+/-- Paper: Remark C.3.1.1, p. 893. For complete spaces, with barrelled source
 and complete nuclear strong dual, the completed projective tensor is linearly
 homeomorphic to the bounded convergence operator space by the canonical map. -/
 theorem completedProjectiveTensorToOperators_equiv [CompleteSpace E] [CompleteSpace F]
@@ -487,7 +487,7 @@ theorem completedProjectiveTensorToOperators_equiv [CompleteSpace E] [CompleteSp
     (LinearEquiv.ofBijective T.fromCompletion.toLinearMap hhome.bijective) hhome,
     T.fromCompletion_apply_coe⟩
 
-/-- Paper: §C.3.1, p. 693. A Banach disc is a bounded balanced convex set whose
+/-- Paper: §C.3.1, p. 893. A Banach disc is a bounded balanced convex set whose
 linear span, equipped with the Minkowski seminorm of the disc, is separated and complete.
 In the paper's Hausdorff setting, boundedness implies the separation condition. -/
 structure IsBanachDisc (B : Set F) : Prop where
@@ -498,7 +498,7 @@ structure IsBanachDisc (B : Set F) : Prop where
   separated : T2Space (WithLocalSeminorm (gaugeSeminorm balanced convex absorbent))
   complete : CompleteSpace (WithLocalSeminorm (gaugeSeminorm balanced convex absorbent))
 
-/-- Paper: §C.3.1, p. 693. The closed unit ball of a Banach space is a Banach disc.
+/-- Paper: §C.3.1, p. 893. The closed unit ball of a Banach space is a Banach disc.
 Deviation: This is a check of the disc definition. -/
 theorem isBanachDisc_closedUnitBall {X : Type*} [NormedAddCommGroup X] [NormedSpace ℂ X]
     [CompleteSpace X] : IsBanachDisc (Metric.closedBall (0 : X) 1) := by
@@ -529,7 +529,7 @@ theorem isBanachDisc_closedUnitBall {X : Type*} [NormedAddCommGroup X] [NormedSp
     T2Space.of_injective_continuous (fun _ _ h ↦ Subtype.ext h) hf.continuous,
     (hf.isUniformInducing.completeSpace_congr hsurj).mpr inferInstance⟩
 
-/-- Paper: §C.3.1, p. 694. Nuclearity means that some balanced convex zero-neighborhood
+/-- Paper: §C.3.1, p. 893. Nuclearity means that some balanced convex zero-neighborhood
 maps into a Banach disc and that the induced operator from the local Banach space
 to the disc span, equipped with its Minkowski norm, has a nuclear series. -/
 def IsNuclearOperator (A : E →L[ℂ] F) : Prop :=
@@ -589,7 +589,7 @@ private theorem isBanachDisc_toSpanSingleton (y : F) :
   exact ⟨(NormedSpace.isVonNBounded_closedBall ℂ ℂ 1).image f, bB, cB, aB,
     inferInstance, FiniteDimensional.completeSpace ℂ (WithLocalSeminorm pB)⟩
 
-/-- Paper: §C.3.1, p. 694. A continuous rank-one operator is nuclear.
+/-- Paper: §C.3.1, p. 893. A continuous rank-one operator is nuclear.
 Deviation: This is a check of the local factorization definition. -/
 theorem isNuclearOperator_smulRight (φ : E →L[ℂ] ℂ) (y : F) :
     IsNuclearOperator (φ.smulRight y) := by
@@ -620,10 +620,9 @@ theorem isNuclearOperator_smulRight (φ : E →L[ℂ] ℂ) (y : F) :
     rw [ψ.fromCompletion_apply_coe]
     rfl
 
-/-- Paper: (C.3.1.3), p. 694. A nuclear presentation is a pointwise operator sum
+/-- Paper: (C.3.1.3), p. 894. A nuclear presentation is a pointwise operator sum
 of rank-one maps with summable coefficients, equicontinuous functionals and
-vectors in a common Banach disc.
-Deviation: All three families use the same summation index, starting at zero. -/
+vectors in a common Banach disc. -/
 structure NuclearPresentation (A : E →L[ℂ] F) where
   coeff : ℕ → ℂ
   functional : ℕ → E →L[ℂ] ℂ
@@ -637,7 +636,7 @@ structure NuclearPresentation (A : E →L[ℂ] F) where
 
 -- Keep the section hypotheses in the existing signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: (C.3.1.3), p. 694. A rank-one map can be presented with one term and
+/-- Paper: (C.3.1.3), p. 894. A rank-one map can be presented with one term and
 the given functional, with any prescribed nonzero coefficient for that term.
 Deviation: This is a check of the normalization in the presentation definition. -/
 theorem nuclearPresentation_smulRight (φ : E →L[ℂ] ℂ) (y : F) (c : ℂ) (hc : c ≠ 0) :
@@ -752,7 +751,7 @@ private theorem isBanachNuclear_of_bounded_series {X Y : Type*}
       _ = (c n / (d n * d n) * (d n * d n)) * φ n x := by ring
       _ = c n * φ n x := by rw [div_mul_cancel₀ _ (mul_ne_zero (hd_ne n) (hd_ne n))]
 
-/-- Paper: Lemma C.3.1.2, p. 694. A continuous linear operator is nuclear exactly
+/-- Paper: Lemma C.3.1.2, p. 894. A continuous linear operator is nuclear exactly
 when it has a nuclear presentation. -/
 theorem isNuclearOperator_iff_nonempty_presentation (A : E →L[ℂ] F) :
     IsNuclearOperator A ↔ Nonempty (NuclearPresentation A) := by
@@ -873,7 +872,7 @@ theorem isNuclearOperator_iff_nonempty_presentation (A : E →L[ℂ] F) :
       (mul_le_of_le_one_right (norm_nonneg _) (by simpa only [hi_norm] using
         (q.mem_ball_zero.mp hx).le))).trans_lt hT_one
 
-/-- Paper: Lemma C.3.1.2, p. 694. A nuclear operator admits a presentation with
+/-- Paper: Lemma C.3.1.2, p. 894. A nuclear operator admits a presentation with
 functionals tending to zero uniformly on one zero-neighborhood and vectors
 tending to zero for the gauge norm of their disc. -/
 theorem exists_nuclearPresentation_tendsto_zero (A : E →L[ℂ] F) (hA : IsNuclearOperator A) :
@@ -945,6 +944,92 @@ theorem exists_nuclearPresentation_tendsto_zero (A : E →L[ℂ] F) (hA : IsNucl
       ((mul_le_of_le_one_right (norm_nonneg _) hiU).trans_lt hn')
   · change Tendsto (fun n ↦ ‖(r⁻¹ • y n : G)‖) atTop (𝓝 0)
     simpa using (hy.const_smul r⁻¹).norm
+
+/-- Paper: §C.3.1, p. 894. The finite partial sums of a nuclear presentation
+converge to the operator uniformly on each bounded set. -/
+theorem NuclearPresentation.tendstoUniformlyOn_of_isVonNBounded {A : E →L[ℂ] F}
+    (r : NuclearPresentation A) {D : Set E} (hD : IsVonNBounded ℂ D) :
+    TendstoUniformlyOn
+      (fun N x ↦ ∑ n ∈ Finset.range N, (r.coeff n * r.functional n x) • (r.vector n : F))
+      A atTop D := by
+  have hseminorm := ((norm_withSeminorms ℂ ℂ).equicontinuous_tfae
+    (fun n ↦ (r.functional n).toLinearMap)).out 1 4
+  obtain ⟨p, hp, hφ⟩ := (hseminorm.mp r.equicontinuous) ()
+  obtain ⟨C, _, hpD⟩ := (PolynormableSpace.withSeminorms ℂ E).isVonNBounded_iff_seminorm_bounded.mp
+    hD ⟨p, hp⟩
+  let G := WithLocalSeminorm
+    (gaugeSeminorm r.isBanachDisc.balanced r.isBanachDisc.convex r.isBanachDisc.absorbent)
+  let : T2Space G := r.isBanachDisc.separated
+  let : NormedAddCommGroup G := NormedAddCommGroup.ofSeparation fun z hz ↦
+    (Metric.inseparable_iff.mpr (by simpa only [dist_zero_right] using hz)).eq
+  let : CompleteSpace G := r.isBanachDisc.complete
+  let j : G →L[ℂ] F := ⟨(Submodule.span ℂ r.disc).subtype,
+    continuous_banachDisc_subtype r.isBanachDisc⟩
+  let y (n : ℕ) : G := r.vector n
+  let term (n : ℕ) (x : E) : G := (r.coeff n * r.functional n x) • y n
+  have hj (n : ℕ) (x : E) : j (term n x) =
+      (r.coeff n * r.functional n x) • (r.vector n : F) := map_smul j _ _
+  have hbound (n : ℕ) (x : E) (hx : x ∈ D) : ‖term n x‖ ≤ ‖r.coeff n‖ * C := by
+    have hy : ‖y n‖ ≤ 1 := gauge_le_one_of_mem
+      (show r.vector n ∈ ((↑) ⁻¹' r.disc : Set (Submodule.span ℂ r.disc)) from r.vector_mem n)
+    dsimp only [term]
+    rw [norm_smul, norm_mul]
+    exact (mul_le_of_le_one_right (mul_nonneg (norm_nonneg _) (norm_nonneg _)) hy).trans
+      (mul_le_mul_of_nonneg_left ((hφ n x).trans (hpD x hx).le) (norm_nonneg _))
+  have hc := r.summable_coeff.mul_right C
+  have hu := tendstoUniformlyOn_tsum_nat hc hbound
+  refine ((j.uniformContinuous.comp_tendstoUniformlyOn hu).congr
+    (Eventually.of_forall fun N x _ ↦ ?_)).congr_right ?_
+  · simp only [Function.comp_apply, map_sum, hj]
+  · intro x hx
+    have hs := hc.of_norm_bounded (fun n ↦ hbound n x hx)
+    exact HasSum.unique ((j.hasSum hs.hasSum).congr_fun (fun n ↦ (hj n x).symm)) (r.hasSum x)
+
+/-- The finite partial sums of a nuclear series are compact and converge in operator norm. -/
+private theorem isCompactOperator_of_isBanachNuclear {X Y : Type*}
+    [SeminormedAddCommGroup X] [NormedSpace ℂ X] [SeminormedAddCommGroup Y] [NormedSpace ℂ Y]
+    [T2Space Y] [CompleteSpace Y] (T : X →L[ℂ] Y) (hT : IsBanachNuclear T) :
+    IsCompactOperator T := by
+  obtain ⟨c, φ, y, hc, hφ, hy, hT⟩ := hT
+  obtain ⟨C, hC, hφC⟩ := (Metric.isBounded_range_of_tendsto φ hφ).exists_pos_norm_le
+  obtain ⟨R, _, hyR⟩ := (Metric.isBounded_range_of_tendsto y hy).exists_pos_norm_le
+  let term (n : ℕ) : X →L[ℂ] Y := c n • (φ n).smulRight (y n)
+  have hs : Summable term := (hc.mul_right (C * R)).of_norm_bounded fun n ↦ by
+    change ‖c n • (φ n).smulRight (y n)‖ ≤ _
+    rw [norm_smul, ContinuousLinearMap.norm_smulRight_apply]
+    exact mul_le_mul_of_nonneg_left
+      (mul_le_mul (hφC _ (mem_range_self n)) (hyR _ (mem_range_self n)) (norm_nonneg _) hC.le)
+      (norm_nonneg _)
+  have hEq : (∑' n, term n) = T := by
+    ext x
+    refine ((ContinuousLinearMap.apply ℂ Y x).hasSum hs.hasSum).unique ?_
+    simpa only [ContinuousLinearMap.apply_apply, term, smul_apply,
+      ContinuousLinearMap.smulRight_apply, mul_smul] using hT x
+  have hsum : HasSum term T := hEq ▸ hs.hasSum
+  refine isCompactOperator_of_tendsto hsum.tendsto_sum_nat (Eventually.of_forall fun _ ↦ ?_)
+  refine (compactOperator (RingHom.id ℂ) X Y).sum_mem fun n _ ↦ ?_
+  exact ((isCompactOperator_of_locallyCompactSpace_rng
+    (ContinuousLinearMap.toSpanSingleton ℂ (y n))).comp_clm (φ n)).smul (c n)
+
+/-- Paper: §C.3.1, p. 894. The image of some zero-neighborhood under a nuclear
+operator has compact closure in the target. -/
+theorem IsNuclearOperator.exists_isCompact_closure_image {A : E →L[ℂ] F}
+    (hA : IsNuclearOperator A) : ∃ U ∈ 𝓝 (0 : E), IsCompact (closure (A '' U)) := by
+  obtain ⟨U, hU, bU, cU, B, hB, _, T, hT, hA⟩ := hA
+  let p := gaugeSeminorm bU cU (absorbent_nhds_zero hU)
+  let G := WithLocalSeminorm (gaugeSeminorm hB.balanced hB.convex hB.absorbent)
+  let j : G → F := fun z ↦ (show Submodule.span ℂ B from z).val
+  have hj : Continuous j := continuous_banachDisc_subtype hB
+  let : T2Space G := hB.separated
+  let : CompleteSpace G := hB.complete
+  have hK := (isCompactOperator_of_isBanachNuclear T hT).isCompact_closure_image_closedBall 1
+  refine ⟨U, hU, (hK.image hj).closure_of_subset ?_⟩
+  rintro _ ⟨x, hx, rfl⟩
+  let xU : WithLocalSeminorm p := x
+  refine ⟨T (xU : LocalBanach p), subset_closure ?_, hA x⟩
+  refine ⟨(xU : LocalBanach p), ?_, rfl⟩
+  rw [Metric.mem_closedBall, dist_zero_right, localBanach_norm_coe]
+  exact gauge_le_one_of_mem hx
 
 end LocallyConvexOperators
 
@@ -1191,7 +1276,7 @@ variable {E F : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E] [CompleteSpace
 
 -- Keep the completeness hypotheses in the existing signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: (C.3.1.1), p. 693. For Banach spaces the canonical map from the algebraic
+/-- Paper: (C.3.1.1), p. 892. For Banach spaces the canonical map from the algebraic
 tensor product with the projective topology is continuous for the operator norm on its target. -/
 theorem continuous_tensorToFiniteRank_opNorm :
     Continuous (fun z : ProjectiveTensor (StrongDual ℂ E) F ↦
@@ -1199,14 +1284,14 @@ theorem continuous_tensorToFiniteRank_opNorm :
   -- Mathlib's operator norm induces the existing bounded-convergence topology.
   exact continuous_tensorToFiniteRank_bounded
 
-/-- Paper: (C.3.1.2), p. 693. The canonical map extends to the completed
+/-- Paper: (C.3.1.2), p. 893. The canonical map extends to the completed
 projective tensor of the dual and the target Banach space. -/
 def completedProjectiveTensorToOperators :
     Completion (ProjectiveTensor (StrongDual ℂ E) F) →L[ℂ] (E →L[ℂ] F) :=
   (show ProjectiveTensor (StrongDual ℂ E) F →L[ℂ] (E →L[ℂ] F) from
     ⟨tensorToFiniteRank, continuous_tensorToFiniteRank_opNorm⟩).fromCompletion
 
-/-- Paper: (C.3.1.2), p. 693. On the image of an algebraic tensor the extended
+/-- Paper: (C.3.1.2), p. 893. On the image of an algebraic tensor the extended
 map agrees with the original finite-rank map. -/
 theorem completedProjectiveTensorToOperators_coe (z : ProjectiveTensor (StrongDual ℂ E) F) :
     completedProjectiveTensorToOperators z = tensorToFiniteRank z :=
@@ -1335,13 +1420,13 @@ private theorem isBanachNuclear_of_mem_range (A : E →L[ℂ] F)
   rw [ContinuousLinearMap.completion_apply_coe, completedProjectiveTensorToOperators_coe]
   exact tensorToFiniteRank_tmul φ y x
 
-/-- Paper: §C.3.1, p. 693. Nuclear operators between Banach spaces are the
+/-- Paper: §C.3.1, p. 892. Nuclear operators between Banach spaces are the
 image of the completed projective tensor. -/
 theorem isBanachNuclear_iff_mem_range (A : E →L[ℂ] F) :
     IsBanachNuclear A ↔ A ∈ range completedProjectiveTensorToOperators := by
   exact ⟨mem_range_of_isBanachNuclear A, isBanachNuclear_of_mem_range A⟩
 
-/-- Paper: §C.3.1, p. 694. The local and Banach-space definitions of a
+/-- Paper: §C.3.1, p. 893. The local and Banach-space definitions of a
 nuclear operator agree for Banach spaces. -/
 theorem isNuclearOperator_iff_isBanachNuclear (A : E →L[ℂ] F) :
     IsNuclearOperator A ↔ IsBanachNuclear A := by
@@ -1539,7 +1624,7 @@ private theorem NuclearPresentation.hasSum_tracePairing_tmul {A : E →L[ℂ] E}
   rw [tensorToFiniteRank_tmul, map_smul, map_smul, smul_eq_mul, smul_eq_mul]
   ring
 
-/-- Paper: Proposition C.3.2.1, p. 694. On a space with the approximation property,
+/-- Paper: Proposition C.3.2.1, p. 895. On a space with the approximation property,
 every presentation of the same nuclear endomorphism gives an absolutely convergent
 scalar series with the same sum. -/
 theorem exists_nuclearTrace_hasSum (hE : HasApproximationProperty E) (A : E →L[ℂ] E)
@@ -1568,12 +1653,12 @@ theorem exists_nuclearTrace_hasSum (hE : HasApproximationProperty E) (A : E →L
   rw [hLM]
   exact hM I
 
-/-- Paper: (C.3.2.2), p. 694. The nuclear trace is the sum of the scalar series
+/-- Paper: (C.3.2.2), p. 895. The nuclear trace is the sum of the scalar series
 from any nuclear presentation on a space with the approximation property. -/
 def nuclearTrace (hE : HasApproximationProperty E) (A : E →L[ℂ] E) (hA : IsNuclearOperator A) : ℂ :=
   (exists_nuclearTrace_hasSum hE A hA).exists.choose
 
-/-- Paper: (C.3.2.2), p. 694. The trace of a rank-one operator is the value
+/-- Paper: (C.3.2.2), p. 895. The trace of a rank-one operator is the value
 of its functional at its spanning vector.
 Deviation: This is a check of the trace formula on one term. -/
 theorem nuclearTrace_smulRight (hE : HasApproximationProperty E) (φ : E →L[ℂ] ℂ) (y : E) :
@@ -1821,14 +1906,14 @@ private theorem nuclearPresentation_conj (A : E →L[ℂ] E) (r : NuclearPresent
     exact congrArg (fun z => r.coeff n * (r.functional n) z)
       (T.apply_symm_apply (r.vector n : E))
 
-/-- Paper: Proposition C.3.2.1, p. 694. Nuclearity is preserved by
+/-- Paper: Proposition C.3.2.1, p. 895. Nuclearity is preserved by
 conjugation by a continuous linear automorphism. -/
 theorem isNuclearOperator_conj (A : E →L[ℂ] E) (hA : IsNuclearOperator A) (T : E ≃L[ℂ] E) :
     IsNuclearOperator (T.symm.toContinuousLinearMap.comp (A.comp T.toContinuousLinearMap)) :=
   isNuclearOperator_comp_comp hA T.toContinuousLinearMap T.symm.toContinuousLinearMap
     T.symm.injective
 
-/-- Paper: Proposition C.3.2.1, p. 694. The nuclear trace is invariant
+/-- Paper: Proposition C.3.2.1, p. 895. The nuclear trace is invariant
 under conjugation by a continuous linear automorphism. -/
 theorem nuclearTrace_conj (hE : HasApproximationProperty E) (A : E →L[ℂ] E) (hA : IsNuclearOperator A)
     (T : E ≃L[ℂ] E) :
@@ -1841,10 +1926,9 @@ theorem nuclearTrace_conj (hE : HasApproximationProperty E) (A : E →L[ℂ] E) 
     (isNuclearOperator_conj A hA T)).exists.choose_spec r').2
   exact HasSum.unique hAtr (hBtr.congr_fun fun n => (hr' n).symm)
 
-/-- Paper: Lemma C.3.2.2, p. 695. Both compositions of a nuclear map and
+/-- Paper: Lemma C.3.2.2, p. 896. Both compositions of a nuclear map and
 a continuous linear injection in the opposite direction are nuclear.
-Deviation: The right-hand composition's nuclearity is made explicit to type its trace.
-The two approximation-property hypotheses are needed for the trace assertion. -/
+Deviation: Only the trace equality below requires the approximation properties. -/
 theorem isNuclearOperator_factor_comps (T : E →L[ℂ] F) (hT : Injective T)
     (A₀ : F →L[ℂ] E) (hA₀ : IsNuclearOperator A₀) :
     IsNuclearOperator (A₀.comp T) ∧ IsNuclearOperator (T.comp A₀) := by
@@ -1854,7 +1938,7 @@ theorem isNuclearOperator_factor_comps (T : E →L[ℂ] F) (hT : Injective T)
   rw [ContinuousLinearMap.comp_id] at h₂
   exact ⟨h₁, h₂⟩
 
-/-- Paper: Lemma C.3.2.2, p. 695. A nuclear map followed by an injection has
+/-- Paper: Lemma C.3.2.2, p. 896. A nuclear map followed by an injection has
 the same trace as the reverse composition when both spaces have the approximation property.
 Deviation: The given endomorphism is written as its factorization. -/
 theorem nuclearTrace_factor_comps (hE : HasApproximationProperty E) (hF : HasApproximationProperty F)
@@ -1876,7 +1960,7 @@ section HilbertOperators
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
 
-/-- Paper: Lemma C.3.3.1(1), p. 697. Every subset bounded in the strong operator
+/-- Paper: Lemma C.3.3.1(1), p. 899. Every subset bounded in the strong operator
 topology on a separable Hilbert space is metrizable with its subspace topology. -/
 theorem metrizableSpace_bounded_pointwiseOperators [SeparableSpace H]
     (S : Set (H →Lₚₜ[ℂ] H)) (hS : IsVonNBounded ℂ S) : MetrizableSpace S := by
@@ -1911,7 +1995,7 @@ theorem metrizableSpace_bounded_pointwiseOperators [SeparableSpace H]
 -- Local convexity and quasi-completeness are already stated in Sec2a as
 -- pointwiseConvergenceCLM_withSeminorms and hilbert_pointwiseOperators_quasiComplete.
 
-/-- Paper: §C.3.4, p. 697. Hilbert spaces have the approximation property. -/
+/-- Paper: §C.3.4, p. 900. Hilbert spaces have the approximation property. -/
 theorem hilbert_approximationProperty : HasApproximationProperty H := by
   classical
   apply (id_mem_closure_finiteRank_iff_dense H).mp
@@ -1939,7 +2023,7 @@ theorem hilbert_approximationProperty : HasApproximationProperty H := by
     rw [dist_zero_right, ← dist_eq_norm, dist_comm, V.dist_starProjection_eq_infDist]
     exact (Metric.infDist_le_dist_of_mem (Submodule.subset_span hy : y ∈ V)).trans_lt hxy
 
-/-- Paper: §C.3.4, p. 697. On an infinite-dimensional Hilbert space finite-rank operators
+/-- Paper: §C.3.4, p. 900. On an infinite-dimensional Hilbert space finite-rank operators
 are not dense in operator norm.
 Deviation: This checks that operator-norm density is strictly stronger than the approximation property. -/
 theorem hilbert_not_denseRange_finiteRank_opNorm (hinf : ¬ FiniteDimensional ℂ H) :
@@ -1959,7 +2043,7 @@ theorem hilbert_not_denseRange_finiteRank_opNorm (hinf : ¬ FiniteDimensional �
     rw [map_add]
     exact hz.add hw
 
-/-- Paper: Lemma C.3.4.1(1), p. 697. The diagonal of a nuclear endomorphism
+/-- Paper: Lemma C.3.4.1(1), p. 901. The diagonal of a nuclear endomorphism
 is absolutely summable in any Hilbert basis, including an uncountable basis.
 Deviation: Mathlib's inner product is linear in the second argument. -/
 theorem summable_norm_hilbertDiagonal {ι : Type*} (b : HilbertBasis ι ℂ H)
@@ -2003,9 +2087,12 @@ theorem summable_norm_hilbertDiagonal {ι : Type*} (b : HilbertBasis ι ℂ H)
     (ha_swap.prod_factor i).hasSum (fun n ↦ ?_)
   simp only [a, innerSL_apply_apply, inner_smul_right, norm_mul, mul_assoc, le_refl]
 
--- TODO(paper-gap): Lemma C.3.4.1(2) is false. For diag(1, -1) on ℂ², the sum
--- of absolute diagonal entries is 2 in the coordinate basis and 0 in the
--- orthonormal basis formed by the normalized sum and difference of its vectors.
+/-- Paper: Lemma C.3.4.1(1), p. 901. In any Hilbert basis a nuclear operator
+has at most countably many nonzero diagonal entries. -/
+theorem countable_support_hilbertDiagonal {ι : Type*} (b : HilbertBasis ι ℂ H)
+    (T : H →L[ℂ] H) (hT : IsNuclearOperator T) :
+    (Function.support (fun i ↦ ⟪b i, T (b i)⟫_ℂ)).Countable := by
+  exact (summable_norm_hilbertDiagonal b T hT).of_norm.countable_support
 
 /-- Summing the diagonal of a nuclear series gives the sum of the functional values
 on the corresponding vectors, weighted by the coefficients. -/
@@ -2050,7 +2137,7 @@ private theorem tsum_hilbertDiagonal_eq_series {ι : Type*} (b : HilbertBasis ι
     _ = ∑' n, ∑' i, f n i := habs.of_norm.tsum_comm
     _ = _ := tsum_congr htrace
 
-/-- Paper: Lemma C.3.4.1(3), p. 697. The sum of the diagonal entries of a
+/-- Paper: Lemma C.3.4.1(3), p. 901. The sum of the diagonal entries of a
 nuclear endomorphism is independent of the Hilbert basis.
 Deviation: Mathlib's inner product is linear in the second argument. -/
 theorem tsum_hilbertDiagonal_eq {ι κ : Type*} (b : HilbertBasis ι ℂ H) (c : HilbertBasis κ ℂ H)
@@ -2068,7 +2155,7 @@ theorem tsum_hilbertDiagonal_eq {ι κ : Type*} (b : HilbertBasis ι ℂ H) (c :
   exact (tsum_hilbertDiagonal_eq_series b T a φ y hcost hseries).trans
     (tsum_hilbertDiagonal_eq_series c T a φ y hcost hseries).symm
 
-/-- Paper: Lemma C.3.4.4(1), p. 698. The nuclear endomorphisms of a Hilbert space
+/-- Paper: Lemma C.3.4.4(1), p. 903. The nuclear endomorphisms of a Hilbert space
 contain zero and are closed under addition and complex scalar multiplication. -/
 theorem nuclearEndomorphisms_submodule_axioms :
     IsNuclearOperator (0 : H →L[ℂ] H) ∧
@@ -2084,7 +2171,7 @@ theorem nuclearEndomorphisms_submodule_axioms :
     exact (hmem (c • A)).mpr (S.smul_mem c ((hmem A).mp hA))
 
 variable (H) in
-/-- Paper: Definition C.3.4.2, p. 697. The space of nuclear endomorphisms is
+/-- Paper: Definition C.3.4.2, p. 902. The space of nuclear endomorphisms is
 the complex submodule of bounded endomorphisms satisfying nuclearity. -/
 def nuclearEndomorphisms : Submodule ℂ (H →L[ℂ] H) where
   carrier := {T | IsNuclearOperator T}
@@ -2092,21 +2179,21 @@ def nuclearEndomorphisms : Submodule ℂ (H →L[ℂ] H) where
   add_mem' := nuclearEndomorphisms_submodule_axioms.2.1
   smul_mem' := nuclearEndomorphisms_submodule_axioms.2.2
 
-/-- Paper: Definition C.3.4.2, p. 697. The rank-one map from a functional
+/-- Paper: Definition C.3.4.2, p. 902. The rank-one map from a functional
 and a vector belongs to the submodule of nuclear endomorphisms.
 Deviation: This is a check of the submodule's carrier. -/
 theorem smulRight_mem_nuclearEndomorphisms (φ : H →L[ℂ] ℂ) (y : H) :
     φ.smulRight y ∈ nuclearEndomorphisms H :=
   isNuclearOperator_smulRight φ y
 
-/-- Paper: Definition C.3.4.2(1), p. 697. The Hilbert-space trace sums the
+/-- Paper: Definition C.3.4.2(1), p. 902. The Hilbert-space trace sums the
 diagonal entries of a nuclear operator using a choice of Hilbert basis.
 Deviation: Mathlib's inner product is linear in the second argument. -/
 def hilbertTrace (T : nuclearEndomorphisms H) : ℂ :=
   let b := (exists_hilbertBasis (𝕜 := ℂ) (E := H)).choose_spec.choose
   ∑' i, ⟪b i, T.val (b i)⟫_ℂ
 
-/-- Paper: Definition C.3.4.2(1), p. 697. The Hilbert-space trace of a rank-one
+/-- Paper: Definition C.3.4.2(1), p. 902. The Hilbert-space trace of a rank-one
 operator evaluates its functional at its spanning vector.
 Deviation: This is a check of the trace formula and inner-product convention. -/
 theorem hilbertTrace_smulRight (φ : H →L[ℂ] ℂ) (y : H) :
@@ -2118,7 +2205,7 @@ theorem hilbertTrace_smulRight (φ : H →L[ℂ] ℂ) (y : H) :
   refine (h.congr_fun fun i ↦ ?_).tsum_eq
   rw [ContinuousLinearMap.smulRight_apply, inner_smul_right, mul_comm]
 
-/-- Paper: Definition C.3.4.2(1), p. 697. The Hilbert-space trace is the
+/-- Paper: Definition C.3.4.2(1), p. 902. The Hilbert-space trace is the
 nuclear trace from Proposition C.3.2.1 on the same endomorphism. -/
 theorem hilbertTrace_eq_nuclearTrace (T : nuclearEndomorphisms H) :
     hilbertTrace T = nuclearTrace hilbert_approximationProperty T.val T.property := by
@@ -2138,7 +2225,7 @@ theorem hilbertTrace_eq_nuclearTrace (T : nuclearEndomorphisms H) :
   exact (tsum_hilbertDiagonal_eq_series b T.val r.coeff r.functional
     (fun n ↦ (r.vector n : H)) hcost r.hasSum).trans htrace.tsum_eq
 
-/-- Paper: Definition C.3.4.2(2), p. 697. The trace norm of a nuclear operator
+/-- Paper: Definition C.3.4.2(2), p. 902. The trace norm of a nuclear operator
 sums the real diagonal entries of the positive square root of its adjoint
 times itself, using a choice of Hilbert basis. -/
 def traceNorm (T : nuclearEndomorphisms H) : ℝ :=
@@ -2176,7 +2263,7 @@ private theorem isNuclearOperator_sqrt_adjoint_mul (A : H →L[ℂ] H)
   · simpa only [Function.comp_apply, ContinuousLinearMap.comp_apply, map_smul] using
       S.hasSum (hseries x)
 
-/-- Paper: Definition C.3.4.2(2), p. 697. The trace norm is the sum of the
+/-- Paper: Definition C.3.4.2(2), p. 902. The trace norm is the sum of the
 diagonal series for the positive square root in every Hilbert basis. -/
 theorem hasSum_traceNorm_diagonal {ι : Type*} (b : HilbertBasis ι ℂ H)
     (T : nuclearEndomorphisms H) :
@@ -2229,7 +2316,7 @@ private theorem exists_factors_sqrt_adjoint_mul (T : H →L[ℂ] H) :
   obtain ⟨V, hV⟩ := factor T S (fun x ↦ (hnorm x).symm)
   exact ⟨U, V, hU, hV⟩
 
-/-- Paper: Lemma C.3.4.4(1), p. 698. Postcomposition by a bounded endomorphism
+/-- Paper: Lemma C.3.4.4(1), p. 903. Postcomposition by a bounded endomorphism
 preserves nuclearity by applying the endomorphism to the vector sequence. -/
 private theorem isNuclearOperator_postcomp_hilbert {T : H →L[ℂ] H}
     (hT : IsNuclearOperator T) (U : H →L[ℂ] H) : IsNuclearOperator (U * T) := by
@@ -2287,7 +2374,7 @@ private theorem isNuclearOperator_square_of_summable_basis {ι : Type*}
         congr 1
         ring
 
-/-- Paper: Definition C.3.4.2(2), p. 697. Nuclearity is equivalent to finiteness
+/-- Paper: Definition C.3.4.2(2), p. 902. Nuclearity is equivalent to finiteness
 of the positive-square-root diagonal sum in any given Hilbert basis. -/
 theorem isNuclearOperator_iff_summable_traceNorm_diagonal {ι : Type*} (b : HilbertBasis ι ℂ H)
     (T : H →L[ℂ] H) :
@@ -2318,7 +2405,7 @@ theorem isNuclearOperator_iff_summable_traceNorm_diagonal {ι : Type*} (b : Hilb
     exact hU ▸ isNuclearOperator_postcomp_hilbert hSn U
 
 open InnerProductSpace in
-/-- Paper: Definition C.3.4.2(2), p. 697. A rank-one map has trace norm equal
+/-- Paper: Definition C.3.4.2(2), p. 902. A rank-one map has trace norm equal
 to the product of the functional and vector norms.
 Deviation: This is a check of the square root and trace norm normalization. -/
 theorem traceNorm_smulRight (φ : H →L[ℂ] ℂ) (y : H) :
@@ -2364,7 +2451,7 @@ theorem traceNorm_smulRight (φ : H →L[ℂ] ℂ) (y : H) :
   simp only [smul_apply, rankOne_apply, ← Complex.coe_smul, inner_smul_right,
     Complex.reCLM_apply, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
 
-/-- Paper: Lemma C.3.4.3, p. 698. Composing a strongly convergent sequence of
+/-- Paper: Lemma C.3.4.3, p. 902. Composing a strongly convergent sequence of
 endomorphisms on the right by a fixed compact operator gives convergence
 in operator norm. -/
 theorem tendsto_compact_comp_of_pointwise {A Q : H →L[ℂ] H} {Qm : ℕ → H →L[ℂ] H}
@@ -2391,13 +2478,13 @@ theorem tendsto_compact_comp_of_pointwise {A Q : H →L[ℂ] H} {Qm : ℕ → H 
   rw [← dist_eq_norm, dist_comm]
   exact (hm ⟨A x, hAx⟩).le
 
-/-- Paper: Lemma C.3.4.4(1), p. 698. Left multiplication by a bounded operator
+/-- Paper: Lemma C.3.4.4(1), p. 903. Left multiplication by a bounded operator
 preserves nuclearity. -/
 theorem mul_mem_nuclearEndomorphisms_left (A : H →L[ℂ] H) (T : nuclearEndomorphisms H) :
     A * T.val ∈ nuclearEndomorphisms H :=
   isNuclearOperator_postcomp_hilbert T.property A
 
-/-- Paper: Lemma C.3.4.4(1), p. 698. Right multiplication by a bounded operator
+/-- Paper: Lemma C.3.4.4(1), p. 903. Right multiplication by a bounded operator
 preserves nuclearity. -/
 theorem mul_mem_nuclearEndomorphisms_right (A : H →L[ℂ] H) (T : nuclearEndomorphisms H) :
     T.val * A ∈ nuclearEndomorphisms H := by
@@ -2432,12 +2519,50 @@ private theorem hasSum_norm_sq_traceNorm {ι : Type*} (b : HilbertBasis ι ℂ H
     CFC.sqrt_mul_sqrt_self _ (CFC.sqrt_nonneg _)]
   rfl
 
-set_option maxHeartbeats 800000 in
-/-- The real diagonal sum of a nuclear operator composed on the left by a contraction
-is bounded by its trace norm. -/
-private theorem exists_hasSum_re_hilbertDiagonal_mul_le_traceNorm {ι : Type*} (b : HilbertBasis ι ℂ H)
+/-- Parseval bounds the sum of squared norms of `B A.adjoint` on a Hilbert basis
+by that of `B` when `B` is self-adjoint and `A` is a contraction. -/
+private theorem tsum_norm_hilbertDiagonal_le_traceNorm_adjoint_bound {ι : Type*}
+    (b : HilbertBasis ι ℂ H) (B A : H →L[ℂ] H) (hB : B.adjoint = B) (hA : ‖A‖ ≤ 1)
+    (r : ℝ) (hBsum : HasSum (fun i ↦ ‖B (b i)‖ ^ 2) r) :
+    Summable (fun i ↦ ‖B (A.adjoint (b i))‖ ^ 2) ∧
+      (∑' i, ‖B (A.adjoint (b i))‖ ^ 2) ≤ r := by
+  have hparseval (x : H) : HasSum (fun i ↦ ‖⟪b i, x⟫_ℂ‖ ^ 2) (‖x‖ ^ 2) := by
+    simpa [b.repr_apply_apply] using
+      (lp.hasSum_norm (p := 2) (by norm_num) (b.repr x))
+  -- Summing the squared entries of A * B by columns gives the bound for its adjoint.
+  let a (j i : ι) := ‖⟪b i, A (B (b j))⟫_ℂ‖ ^ 2
+  have hcol (j : ι) : HasSum (a j) (‖A (B (b j))‖ ^ 2) := hparseval (A (B (b j)))
+  have hbound (j : ι) : ‖A (B (b j))‖ ^ 2 ≤ ‖B (b j)‖ ^ 2 := by
+    have h := (ContinuousLinearMap.opNorm_le_iff (show (0 : ℝ) ≤ 1 by norm_num)).mp hA (B (b j))
+    exact (sq_le_sq₀ (norm_nonneg _) (norm_nonneg _)).mpr (by simpa only [one_mul] using h)
+  have ha : Summable (Function.uncurry a) := by
+    refine (summable_prod_of_nonneg (fun p ↦ sq_nonneg _)).mpr ⟨fun j ↦ (hcol j).summable, ?_⟩
+    refine hBsum.summable.of_nonneg_of_le (fun j ↦ tsum_nonneg fun i ↦ sq_nonneg _) (fun j ↦ ?_)
+    rw [(hcol j).tsum_eq]
+    exact hbound j
+  have hrow (i : ι) : HasSum (fun j ↦ a j i) (‖B (A.adjoint (b i))‖ ^ 2) := by
+    refine (hparseval (B (A.adjoint (b i)))).congr_fun fun j ↦ ?_
+    change ‖⟪b i, A (B (b j))⟫_ℂ‖ ^ 2 = ‖⟪b j, B (A.adjoint (b i))⟫_ℂ‖ ^ 2
+    have hentry := B.adjoint_inner_right (b j) (A.adjoint (b i))
+    rw [hB] at hentry
+    rw [hentry, A.adjoint_inner_right]
+    exact congrArg (fun r : ℝ ↦ r ^ 2) (norm_inner_symm (𝕜 := ℂ) (b i) (A (B (b j))))
+  have hrow_sum : Summable (fun i ↦ ‖B (A.adjoint (b i))‖ ^ 2) :=
+    ha.prod_symm.prod.congr fun i ↦ (hrow i).tsum_eq
+  refine ⟨hrow_sum, ?_⟩
+  calc
+    _ = ∑' i, ∑' j, a j i := tsum_congr fun i ↦ (hrow i).tsum_eq.symm
+    _ = ∑' j, ∑' i, a j i := ha.tsum_comm
+    _ ≤ r := by
+      rw [← hBsum.tsum_eq]
+      exact ha.prod.tsum_le_tsum (fun j ↦ (hcol j).tsum_eq ▸ hbound j) hBsum.summable
+
+/-- Left composition by a contraction bounds the absolute diagonal sum by the original
+operator's trace norm. -/
+private theorem tsum_norm_hilbertDiagonal_le_traceNorm_of_contraction {ι : Type*}
+    (b : HilbertBasis ι ℂ H)
     (T : nuclearEndomorphisms H) (U : H →L[ℂ] H) (hU : ‖U‖ ≤ 1) :
-    ∃ r, HasSum (fun i ↦ (⟪b i, (U * T.val) (b i)⟫_ℂ).re) r ∧ r ≤ traceNorm T := by
+    (∑' i, ‖⟪b i, (U * T.val) (b i)⟫_ℂ‖) ≤ traceNorm T := by
   let S := CFC.sqrt (T.val.adjoint * T.val)
   let B := CFC.sqrt S
   have hB : B.adjoint = B :=
@@ -2456,46 +2581,45 @@ private theorem exists_hasSum_re_hilbertDiagonal_mul_le_traceNorm {ι : Type*} (
       _ = U * (W * S) := mul_assoc U W S
       _ = U * T.val := congrArg (U * ·) hWT'
   clear_value A B
-  have hparseval (x : H) : HasSum (fun i ↦ ‖⟪b i, x⟫_ℂ‖ ^ 2) (‖x‖ ^ 2) := by
-    simpa [b.repr_apply_apply] using
-      (lp.hasSum_norm (p := 2) (by norm_num) (b.repr x))
-  -- Summing the squared entries of A * B by columns gives the bound for its adjoint.
-  let a (j i : ι) := ‖⟪b i, A (B (b j))⟫_ℂ‖ ^ 2
-  have hcol (j : ι) : HasSum (a j) (‖A (B (b j))‖ ^ 2) := hparseval (A (B (b j)))
-  have hbound (j : ι) : ‖A (B (b j))‖ ^ 2 ≤ ‖B (b j)‖ ^ 2 := by
-    have h := (ContinuousLinearMap.opNorm_le_iff (show (0 : ℝ) ≤ 1 by norm_num)).mp hA (B (b j))
-    exact (sq_le_sq₀ (norm_nonneg _) (norm_nonneg _)).mpr (by simpa only [one_mul] using h)
-  have ha : Summable (Function.uncurry a) := by
-    refine (summable_prod_of_nonneg (fun p ↦ sq_nonneg _)).mpr ⟨fun j ↦ (hcol j).summable, ?_⟩
-    refine hT.summable.of_nonneg_of_le (fun j ↦ tsum_nonneg fun i ↦ sq_nonneg _) (fun j ↦ ?_)
-    rw [(hcol j).tsum_eq]
-    exact hbound j
-  have hrow (i : ι) : HasSum (fun j ↦ a j i) (‖B (A.adjoint (b i))‖ ^ 2) := by
-    refine (hparseval (B (A.adjoint (b i)))).congr_fun fun j ↦ ?_
-    change ‖⟪b i, A (B (b j))⟫_ℂ‖ ^ 2 = ‖⟪b j, B (A.adjoint (b i))⟫_ℂ‖ ^ 2
-    have hentry := B.adjoint_inner_right (b j) (A.adjoint (b i))
-    rw [hB] at hentry
-    rw [hentry, A.adjoint_inner_right]
-    exact congrArg (fun r : ℝ ↦ r ^ 2) (norm_inner_symm (𝕜 := ℂ) (b i) (A (B (b j))))
-  have hrow_sum : Summable (fun i ↦ ‖B (A.adjoint (b i))‖ ^ 2) :=
-    ha.prod_symm.prod.congr fun i ↦ (hrow i).tsum_eq
-  have hrow_bound : (∑' i, ‖B (A.adjoint (b i))‖ ^ 2) ≤ traceNorm T := by
-    calc
-      _ = ∑' i, ∑' j, a j i := tsum_congr fun i ↦ (hrow i).tsum_eq.symm
-      _ = ∑' j, ∑' i, a j i := ha.tsum_comm
-      _ ≤ traceNorm T := by
-        rw [hT.tsum_eq.symm]
-        exact ha.prod.tsum_le_tsum (fun j ↦ (hcol j).tsum_eq ▸ hbound j) hT.summable
-  have hdiag := (summable_norm_hilbertDiagonal b _ (mul_mem_nuclearEndomorphisms_left U T)).of_norm
-  have hreal := Complex.reCLM.hasSum hdiag.hasSum
+  obtain ⟨hrow_sum, hrow_bound⟩ :=
+    tsum_norm_hilbertDiagonal_le_traceNorm_adjoint_bound b B A hB hA (traceNorm T) hT
+  have hnonneg : 0 ≤ traceNorm T := hT.tsum_eq ▸ tsum_nonneg fun _ ↦ sq_nonneg _
+  refine Real.tsum_le_of_sum_le (fun _ ↦ norm_nonneg _) fun s ↦ ?_
+  calc
+    _ ≤ ∑ i ∈ s, ‖B (b i)‖ * ‖B (A.adjoint (b i))‖ := by
+      refine Finset.sum_le_sum fun i _ ↦ ?_
+      rw [← hfactor]
+      change ‖⟪b i, A (B (B (b i)))⟫_ℂ‖ ≤ _
+      rw [← A.adjoint_inner_left, ← B.adjoint_inner_left, hB, mul_comm]
+      exact norm_inner_le_norm _ _
+    _ ≤ √(∑ i ∈ s, ‖B (b i)‖ ^ 2) * √(∑ i ∈ s, ‖B (A.adjoint (b i))‖ ^ 2) :=
+      Real.sum_mul_le_sqrt_mul_sqrt s _ _
+    _ ≤ √(traceNorm T) * √(traceNorm T) := by
+      refine mul_le_mul (Real.sqrt_le_sqrt ?_) (Real.sqrt_le_sqrt ?_)
+        (Real.sqrt_nonneg _) (Real.sqrt_nonneg _)
+      · rw [← hT.tsum_eq]
+        exact hT.summable.sum_le_tsum _ (fun _ _ ↦ sq_nonneg _)
+      · exact (hrow_sum.sum_le_tsum _ (fun _ _ ↦ sq_nonneg _)).trans hrow_bound
+    _ = _ := Real.mul_self_sqrt hnonneg
+
+/-- Paper: Lemma C.3.4.1(2), p. 901. In any Hilbert basis the sum of the
+absolute diagonal entries of a nuclear operator is bounded by its trace norm. -/
+theorem tsum_norm_hilbertDiagonal_le_traceNorm {ι : Type*} (b : HilbertBasis ι ℂ H)
+    (T : nuclearEndomorphisms H) :
+    (∑' i, ‖⟪b i, T.val (b i)⟫_ℂ‖) ≤ traceNorm T := by
+  simpa only [one_mul] using
+    tsum_norm_hilbertDiagonal_le_traceNorm_of_contraction b T 1 ContinuousLinearMap.norm_id_le
+
+/-- The real diagonal sum of a nuclear operator composed on the left by a contraction
+is bounded by its trace norm. -/
+private theorem exists_hasSum_re_hilbertDiagonal_mul_le_traceNorm {ι : Type*} (b : HilbertBasis ι ℂ H)
+    (T : nuclearEndomorphisms H) (U : H →L[ℂ] H) (hU : ‖U‖ ≤ 1) :
+    ∃ r, HasSum (fun i ↦ (⟪b i, (U * T.val) (b i)⟫_ℂ).re) r ∧ r ≤ traceNorm T := by
+  have hdiag := summable_norm_hilbertDiagonal b _ (mul_mem_nuclearEndomorphisms_left U T)
+  have hreal := Complex.reCLM.hasSum hdiag.of_norm.hasSum
   simp only [Complex.reCLM_apply] at hreal
-  refine ⟨_, hreal, (hasSum_le (fun i ↦ ?_) hreal ((hT.add hrow_sum.hasSum).div_const 2)).trans ?_⟩
-  · rw [← hfactor]
-    change (⟪b i, A (B (B (b i)))⟫_ℂ).re ≤ _
-    rw [← A.adjoint_inner_left, ← B.adjoint_inner_left, hB]
-    exact (Complex.re_le_norm _).trans ((norm_inner_le_norm _ _).trans (by
-      nlinarith [sq_nonneg (‖B (b i)‖ - ‖B (A.adjoint (b i))‖)]))
-  · linarith
+  exact ⟨_, hreal, (hasSum_le (fun _ ↦ Complex.re_le_norm _) hreal hdiag.hasSum).trans
+    (tsum_norm_hilbertDiagonal_le_traceNorm_of_contraction b T U hU)⟩
 
 /-- The positive square root of the Gram operator scales by the absolute value of the scalar. -/
 private theorem sqrt_adjoint_mul_smul (c : ℂ) (T : H →L[ℂ] H) :
@@ -2512,7 +2636,7 @@ private theorem sqrt_adjoint_mul_smul (c : ℂ) (T : H →L[ℂ] H) :
     rw [Complex.mul_conj]
   · exact smul_nonneg (norm_nonneg _) (CFC.sqrt_nonneg _)
 
-/-- Paper: Lemma C.3.4.4(1), p. 698. The trace norm satisfies the normed-space
+/-- Paper: Lemma C.3.4.4(1), p. 903. The trace norm satisfies the normed-space
 axioms on the complex vector space of nuclear endomorphisms. -/
 theorem traceNorm_normedSpaceCore :
     letI : Norm (nuclearEndomorphisms H) := ⟨traceNorm⟩
@@ -2573,13 +2697,8 @@ theorem traceNorm_normedSpaceCore :
       exact (hasSum_traceNorm_diagonal b (0 : nuclearEndomorphisms H)).unique (by
         simp [CFC.sqrt_zero])
 
--- TODO(paper-gap): The equality in (C.3.4.3) is false. For A = diag(1, 0) and
--- T swapping the first coordinate into the second and killing the second, AT = 0
--- while TA = T has trace norm 1. The two separate upper bounds hold.
-
-/-- Paper: Lemma C.3.4.4(2), p. 698. The trace norm of a left product is at
-most the operator norm of the left factor times the trace norm of the right factor.
-Deviation: The invalid equality in (C.3.4.3) is recorded above. -/
+/-- Paper: Lemma C.3.4.4(2), p. 903. The trace norm of a left product is at
+most the operator norm of the left factor times the trace norm of the right factor. -/
 theorem traceNorm_mul_left_le (A : H →L[ℂ] H) (T : nuclearEndomorphisms H) :
     traceNorm ⟨A * T.val, mul_mem_nuclearEndomorphisms_left A T⟩ ≤ ‖A‖ * traceNorm T := by
   let S : H →L[ℂ] H := (‖A‖ : ℂ) • T.val
@@ -2635,9 +2754,8 @@ private theorem tsum_re_hilbertDiagonal_mul_comm {ι : Type*} (b : HilbertBasis 
   rw [← Complex.reCLM.map_tsum h₁, ← Complex.reCLM.map_tsum h₂, hright, hleft]
   rfl
 
-/-- Paper: Lemma C.3.4.4(2), p. 698. The trace norm of a right product is at
-most the operator norm of the right factor times the trace norm of the left factor.
-Deviation: The invalid equality in (C.3.4.3) is recorded above. -/
+/-- Paper: Lemma C.3.4.4(2), p. 903. The trace norm of a right product is at
+most the operator norm of the right factor times the trace norm of the left factor. -/
 theorem traceNorm_mul_right_le (A : H →L[ℂ] H) (T : nuclearEndomorphisms H) :
     traceNorm ⟨T.val * A, mul_mem_nuclearEndomorphisms_right A T⟩ ≤ ‖A‖ * traceNorm T := by
   let b := (exists_hilbertBasis (𝕜 := ℂ) (E := H)).choose_spec.choose
@@ -2676,7 +2794,7 @@ theorem traceNorm_mul_right_le (A : H →L[ℂ] H) (T : nuclearEndomorphisms H) 
   rw [← hS.tsum_eq, ← hSY, tsum_re_hilbertDiagonal_mul_comm b Y A, hsum.tsum_eq]
   exact mul_le_mul_of_nonneg_left hrle (norm_nonneg A)
 
-/-- Paper: Lemma C.3.4.4(3), p. 698. The trace is complex linear. -/
+/-- Paper: Lemma C.3.4.4(3), p. 903. The trace is complex linear. -/
 theorem hilbertTrace_linear :
     ∃ f : nuclearEndomorphisms H →ₗ[ℂ] ℂ, ∀ T, f T = hilbertTrace T := by
   let b := (exists_hilbertBasis (𝕜 := ℂ) (E := H)).choose_spec.choose
@@ -2697,12 +2815,8 @@ theorem hilbertTrace_linear :
     simp only [smul_apply, inner_smul_right, smul_eq_mul]
     exact (hs T).tsum_mul_left c
 
-/-- Paper: Lemma C.3.4.4(3), p. 698. The modulus of the trace is bounded by the trace
-norm, which gives continuity for the trace norm.
-
-Deviation: The inequality prints the undefined norm subscript r. The continuity assertion in
-the same sentence uses the trace norm defined in Definition C.3.4.2(2), which is the bound here.
--/
+/-- Paper: Lemma C.3.4.4(3), p. 903. The modulus of the trace is bounded by the trace
+norm, which gives continuity for the trace norm. -/
 theorem norm_hilbertTrace_le (T : nuclearEndomorphisms H) :
     ‖hilbertTrace T‖ ≤ traceNorm T := by
   let b := (exists_hilbertBasis (𝕜 := ℂ) (E := H)).choose_spec.choose
@@ -2733,7 +2847,7 @@ theorem norm_hilbertTrace_le (T : nuclearEndomorphisms H) :
   rw [← hcz, hreal.unique hr]
   exact hr_le
 
-/-- Paper: Lemma C.3.4.4(4), p. 698. The canonical image of the algebraic tensor
+/-- Paper: Lemma C.3.4.4(4), p. 903. The canonical image of the algebraic tensor
 of the dual and the Hilbert space consists of nuclear operators. -/
 theorem tensorToFiniteRank_mem_nuclearEndomorphisms (z : StrongDual ℂ H ⊗[ℂ] H) :
     tensorToFiniteRank z ∈ nuclearEndomorphisms H := by
@@ -2775,7 +2889,7 @@ private theorem traceNorm_le_tsum_rankOne_cost (T : nuclearEndomorphisms H)
   exact (Complex.re_le_norm _).trans
     ((hcost.of_norm_bounded hentry).hasSum.norm_le_of_bounded hcost.hasSum hentry)
 
-/-- Paper: Lemma C.3.4.4(4), p. 698. Finite-rank operators from the canonical
+/-- Paper: Lemma C.3.4.4(4), p. 903. Finite-rank operators from the canonical
 tensor map approximate every nuclear endomorphism in trace norm. -/
 theorem exists_tensorToFiniteRank_traceNorm_sub_lt (T : nuclearEndomorphisms H)
     {ε : ℝ} (hε : 0 < ε) :
@@ -2804,7 +2918,7 @@ theorem exists_tensorToFiniteRank_traceNorm_sub_lt (T : nuclearEndomorphisms H)
   simpa only [z, map_sum, sum_apply, map_smul, smul_apply, tensorToFiniteRank_tmul, mul_smul] using
     (hasSum_nat_add_iff' N).mpr (hseries x)
 
-/-- Paper: Lemma C.3.4.4(4), p. 698. On a separable Hilbert space there is a
+/-- Paper: Lemma C.3.4.4(4), p. 903. On a separable Hilbert space there is a
 countable trace-norm dense set of nuclear endomorphisms.
 Deviation: Density is expressed by approximation in every positive trace-norm radius. -/
 theorem exists_countable_traceNorm_dense [SeparableSpace H] :
@@ -2880,10 +2994,6 @@ theorem exists_countable_traceNorm_dense [SeparableSpace H] :
   rw [hdist] at hA
   exact ⟨A, hAS, hA⟩
 
--- TODO(paper-gap): The proof on p. 699 sums distinct eigenvalues to compute the
--- trace norm. Multiplicities are required, as shown by the identity on ℂ².
--- The argument below uses a rank-one expansion instead.
-
 /-- The trace norm is nonnegative. -/
 private theorem traceNorm_nonneg (T : nuclearEndomorphisms H) : 0 ≤ traceNorm T := by
   let : Norm (nuclearEndomorphisms H) := ⟨traceNorm⟩
@@ -2944,7 +3054,7 @@ private theorem exists_eq_sum_smulRight_of_finiteDimensional_range
     _ = (∑ i, (φ i).smulRight (y i)) x := by
       simp [ContinuousLinearMap.smulRight_apply, sum_apply]
 
-/-- Paper: Lemma C.3.4.4(5), p. 698. The products of a strongly null net and
+/-- Paper: Lemma C.3.4.4(5), p. 903. The products of a strongly null net and
 a fixed finite-rank right factor are nuclear and tend to zero in trace norm.
 Deviation: A net is indexed by a nonempty directed preorder. -/
 theorem tendsto_traceNorm_mul_finiteRank {ι : Type*} [Preorder ι] [IsDirectedOrder ι]

@@ -16,7 +16,7 @@ private theorem coprime_of_smooth {r d e : ℕ} (hd : smooth r d) (he : r.Coprim
 
 /-- Card 5. For r and n positive, restricting the half-Möbius coefficients to integers coprime to
 r is Dirichlet convolution with the r-supported positive half-zeta coefficients.
-Replacement for Euler factors in Titchmarsh (10.12.2), p. 272. -/
+Replacement for Euler factors in Titchmarsh (10.12.2), p. 272 of the draft. -/
 theorem remove_primes (r n : ℕ) (hr : 0 < r) (hn : 0 < n) :
     (if Nat.Coprime r n then alpha n else 0) =
       ∑ d ∈ n.divisors.filter (smooth r), posHalf d * alpha (n/d) := by

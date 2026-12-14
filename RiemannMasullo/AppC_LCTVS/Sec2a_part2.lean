@@ -1,20 +1,29 @@
 module
 
 public import RiemannMasullo.AppC_LCTVS.Sec2a
+public import Mathlib.Analysis.Distribution.SchwartzSpace.Basic
+public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.LinearAlgebra.Contraction
 public import Mathlib.LinearAlgebra.DirectSum.TensorProduct
 public import Mathlib.LinearAlgebra.TensorProduct.DirectLimit
+public import Mathlib.Probability.ProductMeasure
+public import Mathlib.Probability.UniformOn
 public import Mathlib.Topology.Algebra.LinearMapCompletion
+import Mathlib.Analysis.Calculus.ContDiff.Bounds
 import Mathlib.Analysis.LocallyConvex.WeakDual
 import Mathlib.Analysis.Normed.Module.HahnBanach
 import Mathlib.Analysis.Normed.Module.WeakDual
 import Mathlib.Analysis.Convex.Gauge
 import Mathlib.Analysis.RCLike.Lemmas
 import Mathlib.LinearAlgebra.TensorProduct.Pi
+import Mathlib.MeasureTheory.Function.LpSpace.ContinuousFunctions
 import Mathlib.Topology.Algebra.InfiniteSum.Real
 import Mathlib.Topology.Algebra.Module.Spaces.CompactConvergenceCLM
 import Mathlib.Topology.Baire.CompleteMetrizable
 import Mathlib.Topology.UniformSpace.Ascoli
+import RiemannMasullo.ForMathlib.Analysis.Distribution.SchwartzSpace.Complete
+import RiemannMasullo.ForMathlib.Analysis.Distribution.SchwartzSpace.Hermite
+import RiemannMasullo.ForMathlib.Analysis.LocallyConvex.BornologicalCompletion
 import RiemannMasullo.ForMathlib.Analysis.LocallyConvex.Completion
 import RiemannMasullo.ForMathlib.Analysis.LocallyConvex.HahnBanach
 import RiemannMasullo.ForMathlib.Analysis.LocallyConvex.SeparatingDual
@@ -22,6 +31,7 @@ import RiemannMasullo.ForMathlib.Analysis.LocallyConvex.WeakSpace
 import RiemannMasullo.ForMathlib.Analysis.LocallyConvex.WithSeminorms
 import RiemannMasullo.ForMathlib.Analysis.Normed.Module.Seminorm.DirectSum
 import RiemannMasullo.ForMathlib.Analysis.Normed.Module.Seminorm.Pi
+import RiemannMasullo.ForMathlib.Analysis.Normed.Module.WeakDual
 import RiemannMasullo.ForMathlib.LinearAlgebra.TensorProduct.DirectLimit
 import RiemannMasullo.ForMathlib.Topology.Algebra.GroupCompletion
 
@@ -46,7 +56,7 @@ section Seminorms
 
 variable (X : Type*) [AddCommGroup X] [Module ℂ X] {ι : Type*}
 
-/-- Paper: §C.2.3, p. 676. A type synonym distinguishes vector spaces equipped with
+/-- Paper: §C.2.3, p. 850. A type synonym distinguishes vector spaces equipped with
 different tensor topologies on the same algebraic carrier. -/
 def WithGeneratingSeminorms (_p : SeminormFamily ℂ X ι) := X
 
@@ -58,7 +68,7 @@ instance : Module ℂ (WithGeneratingSeminorms X p) := inferInstanceAs (Module �
 
 instance : TopologicalSpace (WithGeneratingSeminorms X p) := p.moduleFilterBasis.topology
 
-/-- Paper: §C.2.3, p. 676. The specified seminorms generate the topology on the synonym. -/
+/-- Paper: §C.2.3, p. 850. The specified seminorms generate the topology on the synonym. -/
 theorem withGeneratingSeminorms_spec :
     @WithSeminorms ℂ (WithGeneratingSeminorms X p) ι inferInstance inferInstance inferInstance p
       inferInstance := ⟨rfl⟩
@@ -82,12 +92,12 @@ section DualForms
 variable {E F : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
   [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]
 
-/-- Paper: (C.2.3.1)–(C.2.3.2), p. 676. The two dual variables determine the
+/-- Paper: (C.2.3.1)–(C.2.3.2), p. 851. The two dual variables determine the
 linear functional on tensors obtained by multiplying their evaluations. -/
 def tensorDualForm (φ : StrongDual ℂ E) (ψ : StrongDual ℂ F) : Module.Dual ℂ (E ⊗[ℂ] F) :=
   TensorProduct.dualDistrib ℂ E F (φ.toLinearMap ⊗ₜ[ℂ] ψ.toLinearMap)
 
-/-- Paper: (C.2.3.2), p. 676. Evaluation on a pure tensor is the product of its two evaluations. -/
+/-- Paper: (C.2.3.2), p. 851. Evaluation on a pure tensor is the product of its two evaluations. -/
 theorem tensorDualForm_tmul (φ : StrongDual ℂ E) (ψ : StrongDual ℂ F) (x : E) (y : F) :
     tensorDualForm φ ψ (x ⊗ₜ[ℂ] y) = φ x * ψ y :=
   TensorProduct.dualDistrib_apply φ.toLinearMap ψ.toLinearMap x y
@@ -225,7 +235,7 @@ variable [hE : PolynormableSpace ℂ E] [sE : T2Space E]
   [hF : PolynormableSpace ℂ F] [sF : T2Space F]
 
 include hE sE hF sF in
-/-- Paper: (C.2.3.1), p. 676. Jointly continuous bilinear forms on the two weak duals
+/-- Paper: (C.2.3.1), p. 850. Jointly continuous bilinear forms on the two weak duals
 are exactly the forms represented by a unique algebraic tensor. -/
 theorem tensorDualForm_represents_iff (B : WeakDual ℂ E →ₗ[ℂ] WeakDual ℂ F →ₗ[ℂ] ℂ) :
     Continuous (fun p : WeakDual ℂ E × WeakDual ℂ F ↦ B p.1 p.2) ↔
@@ -264,7 +274,7 @@ private theorem polarTopology_le_of_cofinal {X : Type*} [AddCommGroup X] [Module
     continuous_induced_dom
   exact (hc.comp hi).le_induced
 
-/-- Paper: Remark C.2.3.1, p. 676. If closed bounded sets are compact, the Mackey
+/-- Paper: Remark C.2.3.1, p. 851. If closed bounded sets are compact, the Mackey
 topology on the dual is the topology of precompact convergence. -/
 theorem mackeyDual_eq_precompact {X : Type*} [AddCommGroup X] [Module ℂ X]
     [UniformSpace X] [IsUniformAddGroup X] [PolynormableSpace ℂ X] [T2Space X]
@@ -486,7 +496,7 @@ private theorem exists_weakDual_slice_operator [SeparatingDual ℂ F]
   exact (DFunLike.congr_fun (repr.apply_symm_apply (slices φ)) ψ).symm
 
 include hE sE hF sF in
-/-- Paper: (C.2.3.3), p. 676. A separately continuous bilinear form on the weak duals
+/-- Paper: (C.2.3.3), p. 851. A separately continuous bilinear form on the weak duals
 corresponds to a unique continuous operator from the Mackey dual to F, by evaluation. -/
 theorem mackeyDual_represents_separatelyContinuous
     (B : WeakDual ℂ E →ₗ[ℂ] WeakDual ℂ F →ₗ[ℂ] ℂ) :
@@ -527,12 +537,80 @@ theorem mackeyDual_represents_separatelyContinuous
 
 end DualForms
 
+/-- Paper: §C.2.3.1, after (C.2.3.3), p. 851. On all continuous operators from the Mackey
+dual of E to F, uniform convergence on equicontinuous sets for the given topology of F
+agrees with uniform scalar convergence of the associated forms on equicontinuous rectangles. -/
+theorem mackeyDual_operatorTopology_eq_bilinearFormTopology (E F : Type*)
+    [AddCommGroup E] [Module ℂ E] [TopologicalSpace E] [PolynormableSpace ℂ E] [T2Space E]
+    [AddCommGroup F] [Module ℂ F] [UniformSpace F] [IsUniformAddGroup F]
+    [PolynormableSpace ℂ F] [T2Space F] :
+    let L := {T : StrongDual ℂ E →ₗ[ℂ] F //
+      @Continuous _ _ (mackeyTopology (topDualPairing ℂ E)) _ T}
+    let A := {s : Set (WeakDual ℂ E) | EquicontinuousAt (fun φ : s ↦ (φ.val : E → ℂ)) 0}
+    let B := {s : Set (WeakDual ℂ F) | EquicontinuousAt (fun ψ : s ↦ (ψ.val : F → ℂ)) 0}
+    let R := image2 Set.prod A B
+    TopologicalSpace.induced
+        (fun T : L ↦ UniformOnFun.ofFun A (fun φ : WeakDual ℂ E ↦ T.val φ.toStrongDual))
+        (UniformOnFun.topologicalSpace (WeakDual ℂ E) F A) =
+      TopologicalSpace.induced
+        (fun T : L ↦ UniformOnFun.ofFun R (fun p : WeakDual ℂ E × WeakDual ℂ F ↦
+          p.2 (T.val p.1.toStrongDual)))
+        (UniformOnFun.topologicalSpace (WeakDual ℂ E × WeakDual ℂ F) ℂ R) := by
+  intro L A B R
+  let op (T : L) := UniformOnFun.ofFun A (fun φ : WeakDual ℂ E ↦ T.val φ.toStrongDual)
+  let form (T : L) := UniformOnFun.ofFun R (fun p : WeakDual ℂ E × WeakDual ℂ F ↦
+    p.2 (T.val p.1.toStrongDual))
+  change TopologicalSpace.induced op _ = TopologicalSpace.induced form _
+  have hF : (uniformity F).HasBasis (fun U : Set F ↦ U ∈ 𝓝 (0 : F))
+      (fun U ↦ (fun p : F × F ↦ p.2 - p.1) ⁻¹' U) := by
+    rw [uniformity_eq_comap_nhds_zero F]
+    exact (𝓝 (0 : F)).basis_sets.comap _
+  have hℂ : (uniformity ℂ).HasBasis (fun V : Set ℂ ↦ V ∈ 𝓝 (0 : ℂ))
+      (fun V ↦ (fun p : ℂ × ℂ ↦ p.2 - p.1) ⁻¹' V) := by
+    rw [uniformity_eq_comap_nhds_zero ℂ]
+    exact (𝓝 (0 : ℂ)).basis_sets.comap _
+  apply TopologicalSpace.ext_nhds
+  intro T₀
+  rw [nhds_induced, nhds_induced]
+  refine le_antisymm ?_ ?_
+  · rw [UniformOnFun.nhds_eq_of_basis ℂ R hℂ (form T₀)]
+    simp only [Filter.comap_iInf, Filter.comap_principal, le_iInf_iff, Filter.le_principal_iff]
+    rintro _ ⟨D, hD, K, hK, rfl⟩ V hV
+    obtain ⟨U, hU, hmaps⟩ := eventually_iff_exists_mem.mp
+      (hℂ.equicontinuousAt_iff_right.mp hK V hV)
+    refine Filter.mem_comap.mpr ⟨_, UniformOnFun.gen_mem_nhds F A (op T₀) hD
+      (hF.mem_of_mem hU), ?_⟩
+    intro T hT p hp
+    have hdiff : T.val p.1.toStrongDual - T₀.val p.1.toStrongDual ∈ U := hT p.1 hp.1
+    have h := hmaps _ hdiff (⟨p.2, hp.2⟩ : K)
+    change p.2.toStrongDual (T.val p.1.toStrongDual) -
+      p.2.toStrongDual (T₀.val p.1.toStrongDual) ∈ V
+    rw [← map_sub]
+    simpa only [mem_preimage, map_zero, sub_zero, WeakDual.toStrongDual_apply] using h
+  · rw [UniformOnFun.nhds_eq_of_basis F A hF (op T₀)]
+    simp only [Filter.comap_iInf, Filter.comap_principal, le_iInf_iff, Filter.le_principal_iff]
+    intro D hD U hU
+    obtain ⟨K, hK, hKU⟩ := (nhds_zero_hasBasis_equicontinuousCompactology F).mem_iff.mp hU
+    have hrect : D ×ˢ K ∈ R := ⟨D, hD, K, hK.1, rfl⟩
+    refine Filter.mem_comap.mpr ⟨_, UniformOnFun.gen_mem_nhds ℂ R (form T₀) hrect
+      (hℂ.mem_of_mem (Metric.closedBall_mem_nhds 0 (zero_lt_one : (0 : ℝ) < 1))), ?_⟩
+    intro T hT φ hφ
+    change T.val φ.toStrongDual - T₀.val φ.toStrongDual ∈ U
+    apply hKU
+    rintro _ ⟨ψ, hψ, rfl⟩
+    have h := hT (φ, ψ) ⟨hφ, hψ⟩
+    change ψ.toStrongDual (T.val φ.toStrongDual) - ψ.toStrongDual (T₀.val φ.toStrongDual) ∈
+      Metric.closedBall 0 1 at h
+    change ‖ψ.toStrongDual (T.val φ.toStrongDual - T₀.val φ.toStrongDual)‖ ≤ 1
+    rw [map_sub]
+    exact mem_closedBall_zero_iff.mp h
+
 section Injective
 
 variable {E F : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
   [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]
 
-/-- Paper: (C.2.3.7), p. 677. The injective seminorm tests a tensor against pairs
+/-- Paper: (C.2.3.7), p. 855. The injective seminorm tests a tensor against pairs
 of functionals in the absolute polars of two zero-neighborhoods. -/
 def injectiveTensorSeminorm (U : {U : Set E // U ∈ 𝓝 0}) (V : {V : Set F // V ∈ 𝓝 0}) :
     Seminorm ℂ (E ⊗[ℂ] F) :=
@@ -540,7 +618,7 @@ def injectiveTensorSeminorm (U : {U : Set E // U ∈ 𝓝 0}) (V : {V : Set F //
     (normSeminorm ℂ ℂ).comp (tensorDualForm φ.val ψ.val)
 
 variable (E F) in
-/-- Paper: (C.2.3.4), p. 676. The injective tensor product has the topology of uniform
+/-- Paper: (C.2.3.4), p. 852. The injective tensor product has the topology of uniform
 convergence on products of equicontinuous sets in the two duals, expressed by (C.2.3.7). -/
 abbrev InjectiveTensor :=
   WithGeneratingSeminorms (E ⊗[ℂ] F)
@@ -553,7 +631,7 @@ variable [hE : PolynormableSpace ℂ E] [sE : T2Space E]
 open scoped Pointwise in
 include hE hF in
 omit sE sF in
-/-- Paper: (C.2.3.7), p. 677. The generating injective seminorm bounds each
+/-- Paper: (C.2.3.7), p. 855. The generating injective seminorm bounds each
 evaluation against a pair of functionals in the two polars. -/
 private theorem norm_tensorDualForm_le_injectiveTensorSeminorm
     (U : {U : Set E // U ∈ 𝓝 0}) (V : {V : Set F // V ∈ 𝓝 0})
@@ -589,7 +667,7 @@ private theorem norm_tensorDualForm_le_injectiveTensorSeminorm
   exact le_ciSup hb (φ, ψ) z
 
 include hE sE hF sF in
-/-- Paper: (C.2.3.4), p. 676. The injective tensor topology is Hausdorff. -/
+/-- Paper: (C.2.3.4), p. 852. The injective tensor topology is Hausdorff. -/
 @[instance]
 theorem injectiveTensor_t2 : T2Space (InjectiveTensor E F) := by
   classical
@@ -651,7 +729,7 @@ private theorem subset_polar_of_mem_compactology {X : Type*} [AddCommGroup X] [M
   simpa only [map_zero, dist_zero_left] using h.le
 
 include hE sE hF sF in
-/-- Paper: (C.2.3.4), p. 676. Evaluation realizes the injective topology as uniform
+/-- Paper: (C.2.3.4), p. 852. Evaluation realizes the injective topology as uniform
 convergence on products from the equicontinuous compactologies. -/
 theorem injectiveTensor_isEmbedding_dualForms :
     let S := image2 Set.prod (equicontinuousCompactology E) (equicontinuousCompactology F)
@@ -714,7 +792,7 @@ theorem injectiveTensor_isEmbedding_dualForms :
     rw [mem_ball_zero_iff, Real.norm_of_nonneg (apply_nonneg _ _)]
     exact hle.trans_lt (half_lt_self hr)
 
-/-- Paper: Remark C.2.3.2, p. 677. The topology μ tests the extensions of dual
+/-- Paper: Remark C.2.3.2, p. 853. The topology μ tests the extensions of dual
 functionals on compact subsets of the additive completion. -/
 @[instance_reducible]
 def completionCompactDualTopology (X : Type*) [AddCommGroup X] [Module ℂ X]
@@ -730,7 +808,7 @@ variable {X : Type*} [AddCommGroup X] [Module ℂ X] [UniformSpace X] [IsUniform
   [lc : PolynormableSpace ℂ X] [sep : T2Space X] [complete : CompleteSpace X]
 
 include sep complete in
-/-- Paper: Remark C.2.3.2, p. 677. For a complete space, μ equals precompact convergence. -/
+/-- Paper: Remark C.2.3.2, p. 853. For a complete space, μ equals precompact convergence. -/
 theorem completionCompactDualTopology_eq_precompact :
     completionCompactDualTopology X =
       polarTopology (topDualPairing ℂ X) {A | TotallyBounded A} := by
@@ -765,387 +843,643 @@ theorem completionCompactDualTopology_eq_precompact :
       · intro A hA
         exact ⟨A, hA.totallyBounded, Subset.rfl⟩
 
-include sep complete in
-open scoped CompactConvergenceCLM in
-/-- On a complete Hausdorff space, testing the extended functionals on compact sets
-gives the compact convergence topology on the original functionals. -/
-private theorem completionCompactDualTopology_eq_compact :
-    completionCompactDualTopology X = (inferInstance : TopologicalSpace (X →L_c[ℂ] ℂ)) := by
-  let e := (Completion.UniformCompletion.completeEquivSelf : Completion X ≃ᵤ X).symm.toHomeomorph
-  have he (x : X) : e x = (x : Completion X) := by
-    apply e.symm.injective
-    exact (e.symm_apply_apply x).trans (Completion.cPkg.compare_coe AbstractCompletion.ofComplete x).symm
-  let K : Set (Set X) := {A | IsCompact A}
-  let L : Set (Set (Completion X)) := {A | IsCompact A}
-  let E : (X →ᵤ[K] ℂ) ≃ᵤ (Completion X →ᵤ[L] ℂ) :=
-    UniformOnFun.congrLeft e.toEquiv (fun _ h ↦ h.image e.continuous)
-      (fun _ h ↦ e.isCompact_preimage.mpr h)
-  rw [UniformConvergenceCLM.topologicalSpace_eq (RingHom.id ℂ) ℂ K]
-  change induced (fun φ : StrongDual ℂ X ↦ UniformOnFun.ofFun L φ.fromCompletion)
-    inferInstance = induced (fun φ : StrongDual ℂ X ↦ UniformOnFun.ofFun K φ) inferInstance
-  have h : (fun φ : StrongDual ℂ X ↦ UniformOnFun.ofFun L φ.fromCompletion) =
-      E ∘ (fun φ : StrongDual ℂ X ↦ UniformOnFun.ofFun K φ) := by
-    funext φ
-    change φ.fromCompletion = (fun x ↦ φ (e.symm x))
-    funext x
-    obtain ⟨y, rfl⟩ := e.surjective x
-    rw [e.symm_apply_apply, he, ContinuousLinearMap.fromCompletion_apply_coe]
-  rw [h, ← induced_compose]
-  exact congrArg (induced (fun φ : StrongDual ℂ X ↦ UniformOnFun.ofFun K φ))
-    E.isUniformInducing.isInducing.eq_induced.symm
+/-- Compact convergence gives a seminorm topology on the extended functionals. -/
+private theorem completionCompactDualTopology_polynormable
+    {X : Type*} [AddCommGroup X] [Module ℂ X] [UniformSpace X] [IsUniformAddGroup X]
+    [PolynormableSpace ℂ X] :
+    @PolynormableSpace ℂ _ _ _ _ (completionCompactDualTopology X) := by
+  let K : Set (Set (Completion X)) := {A | IsCompact A}
+  let B := CompactConvergenceCLM (RingHom.id ℂ) (Completion X) ℂ
+  let e : StrongDual ℂ X →ₗ[ℂ] B :=
+    { toFun := ContinuousLinearMap.fromCompletion
+      map_add' := fun f g ↦
+        (f + g).fromCompletion_unique (f.fromCompletion + g.fromCompletion) fun x ↦ by
+          simp only [add_apply, ContinuousLinearMap.fromCompletion_apply_coe]
+      map_smul' := fun c f ↦
+        (c • f).fromCompletion_unique (c • f.fromCompletion) fun x ↦ by
+          simp only [smul_apply, ContinuousLinearMap.fromCompletion_apply_coe] }
+  let : PolynormableSpace ℂ (Completion X) := polynormableSpace_completion
+  let : ContinuousSMul ℂ (Completion X) :=
+    (PolynormableSpace.withSeminorms ℂ (Completion X)).continuousSMul
+  have hK : ⋃₀ K = univ := sUnion_isCompact_eq_univ
+  let : PolynormableSpace ℂ B :=
+    (uniformConvergenceCLM_withSeminorms K
+      (fun _ h ↦ (show IsCompact _ from h).isVonNBounded ℂ)
+      (by rw [hK, Submodule.span_univ, Submodule.top_coe]; exact dense_univ)
+      _ (PolynormableSpace.withSeminorms ℂ ℂ)).toPolynormableSpace
+  have he := (UniformConvergenceCLM.isEmbedding_coeFn (RingHom.id ℂ) ℂ K).isInducing
+  unfold completionCompactDualTopology
+  change @PolynormableSpace ℂ _ _ _ _
+    (TopologicalSpace.induced ((UniformOnFun.ofFun K ∘ fun g : B ↦ (g : Completion X → ℂ)) ∘ e)
+      inferInstance)
+  rw [← induced_compose, ← he.eq_induced]
+  exact PolynormableSpace.induced e
 
-omit lc sep complete in
-open scoped CompactConvergenceCLM in
-/-- Compact convergence induces pointwise convergence on an equicontinuous family. -/
-private theorem compactDualTopology_induced (A : Set (WeakDual ℂ X))
+/-- Equicontinuity extends across completion, and compact convergence agrees with
+pointwise convergence on the extended family. Density recovers the original evaluations. -/
+private theorem completionCompactDualTopology_induced
+    {X : Type*} [AddCommGroup X] [Module ℂ X] [UniformSpace X] [IsUniformAddGroup X]
+    [PolynormableSpace ℂ X] (A : Set (WeakDual ℂ X))
     (hA : EquicontinuousAt (fun φ : A ↦ (φ.val : X → ℂ)) 0) :
-    (inferInstance : TopologicalSpace (X →L_c[ℂ] ℂ)).induced
-      (fun φ : A ↦ WeakDual.toStrongDual φ.val) = (inferInstance : TopologicalSpace A) := by
+    (completionCompactDualTopology X).induced (fun φ : A ↦ WeakDual.toStrongDual φ.val) =
+      (inferInstance : TopologicalSpace A) := by
+  let K : Set (Set (Completion X)) := {K | IsCompact K}
+  let F (φ : A) : Completion X →L[ℂ] ℂ := φ.val.toStrongDual.fromCompletion
+  have hF : Equicontinuous (fun φ ↦ (F φ : Completion X → ℂ)) := by
+    apply equicontinuous_of_equicontinuousAt_zero (fun φ ↦ (F φ).toAddMonoidHom)
+    rw [Metric.equicontinuousAt_iff_right]
+    intro ε hε
+    let V : Set X := {x | ∀ φ : A, dist (φ.val 0) (φ.val x) < ε / 2}
+    have hV : V ∈ 𝓝 (0 : X) := Metric.equicontinuousAt_iff_right.mp hA _ (half_pos hε)
+    have hnear : closure (((↑) : X → Completion X) '' V) ∈ 𝓝 (0 : Completion X) := by
+      simpa only [Completion.coe_zero] using
+        (Completion.isDenseInducing_coe (α := X)).closure_image_mem_nhds hV
+    filter_upwards [hnear] with y hy φ
+    have hy' : y ∈ {z | ‖F φ z‖ ≤ ε / 2} :=
+      closure_minimal (by
+        rintro _ ⟨x, hx, rfl⟩
+        have h := hx φ
+        change dist (φ.val 0) (φ.val x) < ε / 2 at h
+        change ‖F φ (x : Completion X)‖ ≤ ε / 2
+        simpa only [F, ContinuousLinearMap.fromCompletion_apply_coe, WeakDual.toStrongDual_apply,
+          map_zero, dist_zero_left] using h.le)
+        (isClosed_le (F φ).continuous.norm continuous_const) hy
+    change dist (F φ 0) (F φ y) < ε
+    rw [map_zero, dist_zero_left]
+    exact hy'.trans_lt (half_lt_self hε)
+  have hpoint : IsInducing (fun φ ↦ (F φ : Completion X → ℂ)) := by
+    have horig : IsInducing (fun φ : A ↦ (φ.val : X → ℂ)) :=
+      (show IsInducing (fun φ : WeakDual ℂ X ↦ (φ : X → ℂ)) from ⟨rfl⟩).comp
+        IsInducing.subtypeVal
+    apply IsInducing.of_comp (g := fun f : Completion X → ℂ ↦ fun x : X ↦ f x)
+    · apply continuous_pi
+      intro y
+      let G (z : Completion X) : A →ᵤ ℂ := UniformFun.ofFun fun φ ↦ F φ z
+      have hG : Continuous G := equicontinuous_iff_continuous.mp hF
+      exact Completion.induction_on y
+        ((UniformFun.isClosed_setOfPred_continuous (α := A) (β := ℂ)).preimage hG)
+        (fun x ↦ by
+          change Continuous (fun φ ↦ F φ (x : Completion X))
+          simp only [F, ContinuousLinearMap.fromCompletion_apply_coe, WeakDual.toStrongDual_apply]
+          exact (WeakDual.eval_continuous x).comp continuous_subtype_val)
+    · apply continuous_pi
+      intro y
+      exact continuous_apply (y : Completion X)
+    · simpa only [Function.comp_def, F, ContinuousLinearMap.fromCompletion_apply_coe,
+        WeakDual.toStrongDual_apply] using horig
+  have hind : IsInducing (UniformOnFun.ofFun K ∘ fun φ ↦ (F φ : Completion X → ℂ)) :=
+    (EquicontinuousOn.isInducing_uniformOnFun_iff_pi sUnion_isCompact_eq_univ
+      (fun _ h ↦ h) (fun s _ ↦ hF.equicontinuousOn s)).mpr hpoint
+  rw [completionCompactDualTopology, induced_compose]
+  exact hind.eq_induced.symm
+
+/-- A functional dominated by a seminorm continuous on a weak-star polar can be
+approximated uniformly there by a finite linear combination of evaluations. -/
+private theorem completionCompactDualTopology_approximate
+    {X : Type*} [AddCommGroup X] [Module ℂ X] [TopologicalSpace X]
+    (p : Seminorm ℂ (StrongDual ℂ X)) (U : Set X)
+    (hp : Continuous (fun φ : WeakDual.polar ℂ U ↦ p φ.val.toStrongDual))
+    (L : Module.Dual ℂ (StrongDual ℂ X)) (hL : ∀ φ, ‖L φ‖ ≤ p φ)
+    {ε : ℝ} (hε : 0 < ε) :
+    ∃ x : X, ∀ φ ∈ WeakDual.polar ℂ U, ‖L φ.toStrongDual - φ x‖ < ε := by
+  classical
+  let D := StrongDual ℂ X
+  let A := WeakDual.polar ℂ U
+  let z : A := ⟨0, fun _ _ ↦ by simp⟩
   let f : A → X → ℂ := fun φ ↦ φ.val
-  have hEq : Equicontinuous f :=
-    equicontinuous_of_equicontinuousAt_zero
-      (fun φ : A ↦ φ.val.toStrongDual.toAddMonoidHom) hA
-  have hweak : IsInducing f :=
+  have hf : IsInducing f :=
     (show IsInducing (fun φ : WeakDual ℂ X ↦ (φ : X → ℂ)) from ⟨rfl⟩).comp
       IsInducing.subtypeVal
-  let K : Set (Set X) := {A | IsCompact A}
-  have hcompact : IsInducing (UniformOnFun.ofFun K ∘ f) :=
-    (EquicontinuousOn.isInducing_uniformOnFun_iff_pi sUnion_isCompact_eq_univ
-      (fun _ h ↦ h) (fun k _ ↦ hEq.equicontinuousOn k)).mpr hweak
-  let j : A → (X →L_c[ℂ] ℂ) := fun φ ↦ φ.val.toStrongDual
-  change induced j inferInstance = _
-  rw [UniformConvergenceCLM.topologicalSpace_eq (RingHom.id ℂ) ℂ K, induced_compose]
-  exact hcompact.eq_induced.symm
-
-omit lc sep complete in
-/-- A seminorm continuous on a weak-dual polar admits finite simultaneous evaluation
-approximations there for all algebraic functionals dominated by the seminorm. -/
-private theorem finite_approx_on_polar (p : Seminorm ℂ (StrongDual ℂ X))
-    (q : Seminorm ℂ X) (hq : Continuous q)
-    (hp : Continuous (fun φ : WeakDual.polar ℂ (q.closedBall 0 1) ↦ p φ.val.toStrongDual))
-    {ε : ℝ} (hε : 0 < ε) :
-    ∃ D : Set X, D.Finite ∧ ∀ l : Module.Dual ℂ (StrongDual ℂ X),
-      (∀ φ, ‖l φ‖ ≤ p φ) → ∃ x ∈ D, ∀ φ ∈ WeakDual.polar ℂ (q.closedBall 0 1),
-        ‖l φ.toStrongDual - φ x‖ ≤ ε := by
-  classical
-  let e : ULift.{0} X ≃ₗ[ℂ] X := ULift.moduleEquiv
-  let q' := q.comp e.toLinearMap
-  let : SeminormedAddCommGroup (ULift.{0} X) := q'.toSeminormedAddCommGroup
-  let : TopologicalSpace (ULift.{0} X) :=
-    q'.toSeminormedAddCommGroup.toUniformSpace.toTopologicalSpace
-  let : NormedSpace ℂ (ULift.{0} X) := ⟨fun c y ↦ (map_smul_eq_mul q' c y).le⟩
-  have he : Continuous e.symm := by
-    refine (Metric.continuous_iff' (f := fun y : X ↦ e.symm y)).mpr fun y r hr ↦ ?_
-    have hc : Continuous (fun x : X ↦ q (x - y)) := hq.comp (continuous_id.sub continuous_const)
-    filter_upwards [hc.continuousAt (x := y).eventually_lt continuousAt_const
-      (show q (y - y) < r by simpa)] with x hx
-    rw [dist_eq_norm, ← map_sub]
-    change q (e (e.symm (x - y))) < r
-    rwa [e.apply_symm_apply]
-  let Y := StrongDual ℂ (ULift.{0} X)
-  let : SeminormedAddCommGroup Y :=
-    inferInstanceAs (SeminormedAddCommGroup (StrongDual ℂ (ULift.{0} X)))
-  let : NormedAddCommGroup Y := NormedAddCommGroup.ofSeparation fun g hg ↦ by
-    apply ContinuousLinearMap.ext
-    intro y
-    exact norm_le_zero_iff.mp (by simpa [hg] using g.le_opNorm y)
-  let : NormedSpace ℂ Y := inferInstanceAs (NormedSpace ℂ (StrongDual ℂ (ULift.{0} X)))
-  let j : Y →ₗ[ℂ] StrongDual ℂ X :=
-    (ContinuousLinearMap.precomp ℂ (⟨e.symm.toLinearMap, he⟩ : X →L[ℂ] ULift.{0} X)).toLinearMap
-  let P := WeakDual.polar ℂ (q.closedBall 0 1)
-  have hunit (g : Y) (hg : ‖g‖ ≤ 1) : (j g).toWeakDual ∈ P := by
+  have hsmall : {φ : A | p φ.val.toStrongDual < ε / 2} ∈ 𝓝 z :=
+    (isOpen_lt hp continuous_const).mem_nhds (by
+      change p (0 : D) < ε / 2
+      rw [map_zero]
+      exact half_pos hε)
+  rw [hf.nhds_eq_comap, nhds_pi] at hsmall
+  obtain ⟨⟨s, V⟩, ⟨hs, hV⟩, hsV⟩ :=
+    ((Filter.hasBasis_pi fun x : X ↦ (𝓝 (f z x)).basis_sets).comap f).mem_iff.mp hsmall
+  have hfinite (φ : A) (hφ : ∀ x ∈ s, φ.val x = 0) : p φ.val.toStrongDual < ε / 2 := by
+    apply hsV
     intro x hx
-    change ‖g (e.symm x)‖ ≤ 1
-    calc
-      ‖g (e.symm x)‖ ≤ ‖g‖ * ‖e.symm x‖ := g.le_opNorm _
-      _ ≤ 1 * 1 := mul_le_mul hg (q.mem_closedBall_zero.mp hx) (norm_nonneg _) zero_le_one
-      _ = 1 := one_mul _
-  have hcover (φ : WeakDual ℂ X) (hφ : φ ∈ P) :
-      ∃ g : Y, ‖g‖ ≤ 1 ∧ j g = φ.toStrongDual := by
-    have hbound (x : X) : ‖φ x‖ ≤ q x := by
-      refine le_of_forall_gt_imp_ge_of_dense fun r hr ↦ ?_
-      have hr' := (apply_nonneg q x).trans_lt hr
-      have hu : (r : ℂ)⁻¹ • x ∈ q.closedBall 0 1 := by
-        apply q.mem_closedBall_zero.mpr
-        rw [map_smul_eq_mul, norm_inv, Complex.norm_of_nonneg hr'.le, ← div_eq_inv_mul,
-          div_le_iff₀ hr', one_mul]
-        exact hr.le
-      have h : ‖φ ((r : ℂ)⁻¹ • x)‖ ≤ 1 := hφ _ hu
-      rw [map_smul, norm_smul, norm_inv, Complex.norm_of_nonneg hr'.le, ← div_eq_inv_mul,
-        div_le_iff₀ hr', one_mul] at h
-      exact h
-    let f := φ.toStrongDual.toLinearMap.comp e.toLinearMap
-    have hf (z : ULift.{0} X) : ‖f z‖ ≤ 1 * ‖z‖ := by
-      change ‖φ (e z)‖ ≤ 1 * q (e z)
-      simpa only [one_mul] using hbound (e z)
-    refine ⟨f.mkContinuous 1 hf, f.mkContinuous_norm_le zero_le_one hf, ?_⟩
-    ext x
-    exact congrArg φ (e.apply_symm_apply x)
-  -- Restriction of the seminorm to the normed dual is continuous on its unit ball.
-  let B := Metric.closedBall (0 : Y) 1
-  let pull (g : B) : P :=
-    ⟨(j g.val).toWeakDual, hunit g.val (mem_closedBall_zero_iff.mp g.property)⟩
-  have hpull : Continuous pull := by
-    apply Continuous.subtype_mk
-    apply WeakDual.continuous_of_continuous_eval
-    intro x
-    exact (ContinuousLinearMap.apply ℂ ℂ (e.symm x)).continuous.comp continuous_subtype_val
-  have hpc : Continuous (fun g : B ↦ p (j g.val)) := hp.comp hpull
-  let pp := p.comp j
-  have hpp : Continuous pp := by
-    refine Seminorm.continuous' (r := 1) ?_
-    let z : B := ⟨0, Metric.mem_closedBall_self zero_le_one⟩
-    have hnear : {g : B | pp g.val < 1} ∈ 𝓝 z :=
-      hpc.continuousAt.preimage_mem_nhds (show Iio 1 ∈ 𝓝 (pp z.val) by
-        simp only [z, map_zero]; exact Iio_mem_nhds one_pos)
-    rw [nhds_subtype] at hnear
-    obtain ⟨W, hW, hsub⟩ := Filter.mem_comap.mp hnear
-    filter_upwards [hW, Metric.closedBall_mem_nhds (0 : Y) one_pos] with g hg hB
-    exact pp.mem_closedBall_zero.mpr (hsub (a := ⟨g, hB⟩) hg).le
-  obtain ⟨C, hC, hbound⟩ := pp.bound_of_continuous_normedSpace hpp
-  -- Continuity at zero on the polar gives finitely many evaluations whose joint
-  -- kernel has small seminorm on the unit ball.
-  let z : P := ⟨0, by intro x hx; simp⟩
-  have hnear : {φ : P | p φ.val.toStrongDual < ε / 2} ∈ 𝓝 z :=
-    hp.continuousAt.preimage_mem_nhds (show Iio (ε / 2) ∈ 𝓝 (p z.val.toStrongDual) by
-      simp only [z, map_zero]; exact Iio_mem_nhds (half_pos hε))
-  rw [nhds_subtype] at hnear
-  obtain ⟨W, hW, hsub⟩ := Filter.mem_comap.mp hnear
-  change W ∈ 𝓝 (0 : WeakBilin (topDualPairing ℂ X)) at hW
-  obtain ⟨⟨s, r⟩, hr, hs⟩ :=
-    (topDualPairing ℂ X).weakBilin_withSeminorms.hasBasis_zero_ball.mem_iff.mp hW
-  let ev : X →ₗ[ℂ] StrongDual ℂ Y :=
-    (ContinuousLinearMap.apply ℂ ℂ (E' := ULift.{0} X)).toLinearMap.comp e.symm.toLinearMap
-  let V : Submodule ℂ (StrongDual ℂ Y) := Submodule.span ℂ (ev '' (s : Set X))
-  let T : Submodule ℂ Y := ⨅ x : s, (ev x).toLinearMap.ker
-  have hsmall (g : T) (hg : ‖g‖ ≤ 1) : p (j g.val) ≤ ε / 2 := by
-    have hPg := hunit g.val hg
-    have hball : j g.val ∈ (s.sup (topDualPairing ℂ X).toSeminormFamily).ball 0 r := by
-      refine (s.sup (topDualPairing ℂ X).toSeminormFamily).mem_ball_zero.mpr
-        (Seminorm.finset_sup_apply_lt hr fun x hx ↦ ?_)
-      have hzero : (ev x) g.val = 0 :=
-        LinearMap.mem_ker.mp ((Submodule.mem_iInf _).mp g.property ⟨x, hx⟩)
-      change ‖(ev x) g.val‖ < r
-      simpa only [hzero, norm_zero] using hr
-    exact (hsub (a := ⟨(j g.val).toWeakDual, hPg⟩) (hs hball)).le
-  let R := C + ε / 2
-  let : FiniteDimensional ℂ V := FiniteDimensional.span_of_finite ℂ (s.finite_toSet.image ev)
-  let : ProperSpace V := FiniteDimensional.proper ℂ V
-  have hcompact : IsCompact (Metric.closedBall (0 : V) R) := isCompact_closedBall _ _
-  have hballs : Metric.closedBall (0 : V) R ⊆ ⋃ v : V, Metric.ball v (ε / 2) := by
-    intro v _
-    exact mem_iUnion.mpr ⟨v, Metric.mem_ball_self (half_pos hε)⟩
-  obtain ⟨F, hF⟩ := hcompact.elim_finite_subcover _ (fun _ ↦ Metric.isOpen_ball) hballs
-  have hV : V ≤ ev.range :=
-    Submodule.span_le.mpr (fun _ ⟨x, _, hx⟩ ↦ ⟨x, hx⟩)
-  choose x hx using fun v : V ↦ show ∃ x, ev x = v.val from hV v.property
-  refine ⟨x '' (F : Set V), F.finite_toSet.image x, fun l hl ↦ ?_⟩
-  let lj := l.comp j
-  let f := lj.mkContinuous C (fun g ↦ (hl (j g)).trans (hbound g))
-  let ft := lj.comp T.subtype
-  -- Extend the small restriction on the joint kernel. The remaining functional is
-  -- in the span of the finite set of evaluations.
-  have hft (g : T) : ‖ft g‖ ≤ (ε / 2) * ‖g‖ := by
-    by_cases hg : g = 0
-    · simp [hg]
-    have hg' : 0 < ‖g‖ := norm_pos_iff.mpr hg
-    have hnorm : ‖((‖g‖ : ℝ) : ℂ)⁻¹ • g‖ ≤ 1 := by
-      rw [norm_smul, norm_inv, Complex.norm_of_nonneg hg'.le, inv_mul_cancel₀ hg'.ne']
-    have hscale := (hl (j ((((‖g‖ : ℝ) : ℂ)⁻¹ • g : T)).val)).trans (hsmall _ hnorm)
-    change ‖ft (((‖g‖ : ℂ)⁻¹) • g)‖ ≤ ε / 2 at hscale
-    rw [map_smul, norm_smul, norm_inv, Complex.norm_of_nonneg hg'.le, ← div_eq_inv_mul,
-      div_le_iff₀ hg'] at hscale
-    exact hscale
-  obtain ⟨b, hb, hbnd⟩ := Module.Dual.exists_continuous_extension_of_le_seminorm T ft
-    (p := (Real.toNNReal (ε / 2)) • normSeminorm ℂ Y)
-    (continuous_norm.const_smul _) (fun g ↦ by
-      simpa [smul_apply, NNReal.smul_def, Real.toNNReal_of_nonneg (half_pos hε).le] using hft g)
-  have hbn : ‖b‖ ≤ ε / 2 := b.opNorm_le_bound (half_pos hε).le fun g ↦ by
-    simpa [smul_apply, NNReal.smul_def, Real.toNNReal_of_nonneg (half_pos hε).le] using hbnd g
-  have hker : T ≤ (f - b).toLinearMap.ker := fun g hg ↦ by
+    change φ.val x ∈ V x
+    rw [hφ x hx]
+    exact mem_of_mem_nhds (hV x hx)
+  -- The span of the polar consists of the functionals bounded on U.
+  let B : Submodule ℂ D :=
+    { carrier := {φ | ∃ c : ℝ, ∀ x ∈ U, ‖φ x‖ ≤ c}
+      zero_mem' := ⟨0, fun _ _ ↦ by simp⟩
+      add_mem' := by
+        rintro φ ψ ⟨a, ha⟩ ⟨b, hb⟩
+        exact ⟨a + b, fun x hx ↦ (norm_add_le (φ x) (ψ x)).trans (add_le_add (ha x hx) (hb x hx))⟩
+      smul_mem' := by
+        rintro c φ ⟨a, ha⟩
+        refine ⟨‖c‖ * a, fun x hx ↦ ?_⟩
+        change ‖c * φ x‖ ≤ ‖c‖ * a
+        rw [norm_mul]
+        exact mul_le_mul_of_nonneg_left (ha x hx) (norm_nonneg _) }
+  let eval (x : X) : B →ₗ[ℂ] ℂ := ((topDualPairing ℂ X).flip x).comp B.subtype
+  let qx (x : U) := (normSeminorm ℂ ℂ).comp (eval x.val)
+  have hqx : BddAbove (range qx) := Seminorm.bddAbove_range_iff.mpr fun φ ↦ by
+    obtain ⟨c, hc⟩ := φ.property
+    exact ⟨c, forall_mem_range.mpr fun x ↦ hc x.val x.property⟩
+  let q : Seminorm ℂ B := ⨆ x, qx x
+  have hq_apply (φ : B) : q φ = ⨆ x : U, ‖φ.val x.val‖ :=
+    Seminorm.iSup_apply hqx
+  have hq (φ : B) (x : U) : ‖φ.val x.val‖ ≤ q φ := by
+    change qx x φ ≤ q φ
+    exact (le_ciSup hqx x) φ
+  let N : Submodule ℂ B := ⨅ x : s, LinearMap.ker (eval x.val)
+  have hN (φ : N) : ‖L φ.val.val‖ ≤ (ε / 2) * q φ.val := by
+    have hvanish (x : X) (hx : x ∈ s) : φ.val.val x = 0 :=
+      LinearMap.mem_ker.mp ((Submodule.mem_iInf _).mp φ.property ⟨x, hx⟩)
+    have hscaled (r : ℝ) (hr : q φ.val < r) :
+        ‖L φ.val.val‖ ≤ (ε / 2) * r := by
+      have hr0 : 0 < r := (apply_nonneg q φ.val).trans_lt hr
+      let ψ : D := ((r : ℂ)⁻¹) • φ.val.val
+      have hψ : ψ.toWeakDual ∈ A := by
+        intro x hx
+        change ‖(r : ℂ)⁻¹ * φ.val.val x‖ ≤ 1
+        rw [norm_mul, norm_inv, Complex.norm_of_nonneg hr0.le, ← div_eq_inv_mul,
+          div_le_iff₀ hr0, one_mul]
+        exact (hq φ.val ⟨x, hx⟩).trans hr.le
+      have hψp := hfinite ⟨ψ.toWeakDual, hψ⟩ (fun x hx ↦ by
+        change (r : ℂ)⁻¹ * φ.val.val x = 0
+        rw [hvanish x hx, mul_zero])
+      have hb := (hL ψ).trans hψp.le
+      dsimp only [ψ] at hb
+      rwa [map_smul, smul_eq_mul, norm_mul, norm_inv, Complex.norm_of_nonneg hr0.le,
+        ← div_eq_inv_mul, div_le_iff₀ hr0] at hb
+    by_contra! h
+    have hε' : 0 < ε / 2 := half_pos hε
+    obtain ⟨r, hr, hr'⟩ := exists_between ((lt_div_iff₀ hε').mpr (by rwa [mul_comm]))
+    exact (hscaled r hr).not_gt (by rwa [mul_comm, ← lt_div_iff₀ hε'])
+  -- Extend the small restriction and factor the remainder through the evaluations.
+  let l : B →ₗ[ℂ] ℂ := L.comp B.subtype
+  let cε : NNReal := ⟨ε / 2, (half_pos hε).le⟩
+  obtain ⟨g, hg, hbound⟩ := Module.Dual.exists_extension_of_le_seminorm N
+    (l.comp N.subtype) (p := cε • q) (by
+      intro φ
+      rw [smul_apply, NNReal.smul_def, smul_eq_mul]
+      exact hN φ)
+  have hker : N ≤ LinearMap.ker (l - g) := by
+    intro φ hφ
     apply LinearMap.mem_ker.mpr
-    exact sub_eq_zero.mpr (hb ⟨g, hg⟩).symm
-  have hspan := mem_span_of_iInf_ker_le_ker hker
-  have hfb : f - b ∈ V := by
-    obtain ⟨c, hc⟩ := (Submodule.mem_span_range_iff_exists_fun ℂ).mp hspan
-    have heq : f - b = ∑ i : s, c i • ev i := by
-      apply ContinuousLinearMap.coe_injective
-      simpa using hc.symm
-    rw [heq]
-    exact V.sum_mem fun i _ ↦ V.smul_mem _ (Submodule.subset_span ⟨i, i.property, rfl⟩)
-  let v : V := ⟨f - b, hfb⟩
-  have hv : v ∈ Metric.closedBall (0 : V) R := by
-    change dist (f - b) (0 : StrongDual ℂ Y) ≤ R
-    rw [dist_zero_right]
-    exact (norm_sub_le _ _).trans (add_le_add (lj.mkContinuous_norm_le hC.le _) hbn)
-  obtain ⟨w, hw, hd⟩ := mem_iUnion₂.mp (hF hv)
-  refine ⟨x w, mem_image_of_mem x hw, fun φ hφ ↦ ?_⟩
-  obtain ⟨g, hg, hj⟩ := hcover φ hφ
-  have hnorm : ‖f - ev (x w)‖ ≤ ε := by
-    rw [hx w, show f - w.val = (f - b - w.val) + b by abel]
-    have hvw : ‖(f - b) - w.val‖ < ε / 2 := by
-      change dist (f - b) w.val < ε / 2 at hd
-      simpa only [dist_eq_norm] using hd
-    exact (norm_add_le _ _).trans (by linarith)
-  calc
-    ‖l φ.toStrongDual - φ (x w)‖ = ‖(f - ev (x w)) g‖ := by
-      change ‖l φ.toStrongDual - φ.toStrongDual (x w)‖ = ‖l (j g) - (j g) (x w)‖
-      rw [hj]
-    _ ≤ ‖f - ev (x w)‖ * ‖g‖ := (f - ev (x w)).le_opNorm _
-    _ ≤ ε := (mul_le_of_le_one_right (norm_nonneg (f - ev (x w))) hg).trans hnorm
+    exact sub_eq_zero.mpr (hg ⟨φ, hφ⟩).symm
+  let : Finite s := hs.to_subtype
+  let : Fintype s := Fintype.ofFinite s
+  obtain ⟨c, hc⟩ := (Submodule.mem_span_range_iff_exists_fun ℂ).mp
+    (mem_span_of_iInf_ker_le_ker (L := fun x : s ↦ eval x.val) hker)
+  refine ⟨∑ x : s, c x • x.val, ?_⟩
+  intro φ hφ
+  let ψ : B := ⟨φ.toStrongDual, 1, hφ⟩
+  have hqψ : q ψ ≤ 1 := by
+    rw [hq_apply]
+    exact Real.iSup_le (fun x ↦ hφ x.val x.property) zero_le_one
+  have heq : L φ.toStrongDual - φ (∑ x : s, c x • x.val) = g ψ := by
+    have hcψ := LinearMap.congr_fun hc ψ
+    change (∑ x : s, c x • eval x.val) ψ = (l - g) ψ at hcψ
+    simp only [LinearMap.sum_apply, LinearMap.smul_apply, map_sum, map_smul] at hcψ ⊢
+    change (∑ x : s, c x * φ x.val) = L φ.toStrongDual - g ψ at hcψ
+    change L φ.toStrongDual - (∑ x : s, c x * φ x.val) = g ψ
+    rw [hcψ, sub_sub_cancel]
+  rw [heq]
+  have hgψ := hbound ψ
+  rw [smul_apply, NNReal.smul_def, smul_eq_mul] at hgψ
+  exact (hgψ.trans (mul_le_of_le_one_right (half_pos hε).le hqψ)).trans_lt (half_lt_self hε)
 
-include complete in
-omit sep in
-open scoped NNReal Uniformity in
-/-- Finite evaluation approximations on each seminorm polar give a common compact set
-of representing vectors for the functionals dominated by the dual seminorm. -/
-private theorem compact_eval_of_finite_approx [MetrizableSpace X]
+/-- When the seminorm is weak-star continuous on every equicontinuous polar, the
+functionals it dominates are represented by points of a compact subset of the completion. -/
+private theorem completionCompactDualTopology_compact
+    {X : Type*} [AddCommGroup X] [Module ℂ X] [UniformSpace X] [IsUniformAddGroup X]
+    [PolynormableSpace ℂ X] [T2Space X]
     (p : Seminorm ℂ (StrongDual ℂ X))
-    (h : ∀ (q : Seminorm ℂ X), Continuous q → ∀ ε : ℝ, 0 < ε →
-      ∃ D : Set X, D.Finite ∧ ∀ l : Module.Dual ℂ (StrongDual ℂ X),
-        (∀ φ, ‖l φ‖ ≤ p φ) → ∃ x ∈ D, ∀ φ ∈ WeakDual.polar ℂ (q.closedBall 0 1),
-          ‖l φ.toStrongDual - φ x‖ ≤ ε) :
-    ∃ K : Set X, IsCompact K ∧ ∀ l : Module.Dual ℂ (StrongDual ℂ X),
-      (∀ φ, ‖l φ‖ ≤ p φ) → ∃ x ∈ K, ∀ φ : StrongDual ℂ X, l φ = φ x := by
+    (hp : ∀ U : Set X, U ∈ 𝓝 (0 : X) →
+      Continuous (fun φ : WeakDual.polar ℂ U ↦ p φ.val.toStrongDual)) :
+    ∃ K : Set (Completion X), IsCompact K ∧
+      ∀ L : Module.Dual ℂ (StrongDual ℂ X), (∀ φ, ‖L φ‖ ≤ p φ) →
+        ∃ z ∈ K, ∀ φ : StrongDual ℂ X, φ.fromCompletion z = L φ := by
   classical
-  have hbasis : (𝓝 (0 : X)).HasBasis (fun q : Seminorm ℂ X ↦ Continuous q)
-      (fun q ↦ q.closedBall 0 1) := by
-    apply (PolynormableSpace.hasBasis_zero_ball ℂ X).to_hasBasis
-    · intro q hq
-      refine ⟨(2 : ℝ≥0) • q, hq.const_smul _, fun x hx ↦ ?_⟩
-      rw [Seminorm.mem_closedBall_zero, smul_apply] at hx
-      change 2 * q x ≤ 1 at hx
-      exact q.mem_ball_zero.mpr (by linarith)
-    · intro q hq
-      exact ⟨q, hq, q.ball_subset_closedBall _ _⟩
-  obtain ⟨q, hq, hU⟩ := hbasis.exists_antitone_subbasis
-  let U (n : ℕ) := (q n).closedBall 0 1
-  let P (n : ℕ) := WeakDual.polar ℂ (U n)
-  have hP : Monotone P := fun _ _ hnm φ hφ x hx ↦ hφ x (hU.2 hnm hx)
-  let δ (n : ℕ) : ℝ := (1 / 2) ^ (n + 1)
-  have hδpos (n : ℕ) : 0 < δ n := by dsimp [δ]; positivity
-  have hδhalf (n : ℕ) : δ n ≤ 1 / 2 := by
-    simpa [δ] using pow_le_pow_of_le_one (by norm_num : 0 ≤ (1 / 2 : ℝ))
-      (by norm_num : (1 / 2 : ℝ) ≤ 1) (show 1 ≤ n + 1 by omega)
-  have hδzero : Tendsto δ atTop (𝓝 0) := by
-    simpa only [δ, pow_succ, zero_mul] using
-      (tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num : 0 ≤ (1 / 2 : ℝ))
-        (by norm_num)).mul_const (1 / 2)
-  choose D hD happrox using fun n ↦ h (q n) (hq n) (δ n) (hδpos n)
-  let S := {l : Module.Dual ℂ (StrongDual ℂ X) | ∀ φ, ‖l φ‖ ≤ p φ}
-  choose a ha herror using fun (l : S) n ↦ happrox n l.val l.property
-  have hdiff (l : S) (k m n : ℕ) (hm : k ≤ m) (hn : k ≤ n) :
-      a l m - a l n ∈ U k := by
-    obtain ⟨ψ, hψ, heq⟩ := exists_dual_norm_eq_seminorm (q k) (hq k) (a l m - a l n)
-    have hmem : ψ.toWeakDual ∈ P k := fun y hy ↦
-      (hψ y).trans ((q k).mem_closedBall_zero.mp hy)
-    apply (q k).mem_closedBall_zero.mpr
-    have hm' := herror l m ψ.toWeakDual (hP hm hmem)
-    have hn' := herror l n ψ.toWeakDual (hP hn hmem)
-    change ‖l.val ψ - ψ (a l m)‖ ≤ δ m at hm'
-    change ‖l.val ψ - ψ (a l n)‖ ≤ δ n at hn'
-    rw [← heq, map_sub]
-    calc
-      ‖ψ (a l m) - ψ (a l n)‖ ≤
-          ‖ψ (a l m) - l.val ψ‖ + ‖l.val ψ - ψ (a l n)‖ := norm_sub_le_norm_sub_add_norm_sub ..
-      _ ≤ δ m + δ n := add_le_add ((norm_sub_rev _ _).trans_le hm') hn'
-      _ ≤ 1 := by linarith [hδhalf m, hδhalf n]
-  have hUniform : (𝓤 X).HasBasis (fun _ : ℕ ↦ True)
-      (fun n ↦ {z : X × X | z.2 - z.1 ∈ U n}) := by
-    rw [uniformity_eq_comap_nhds_zero]
-    exact hU.1.comap _
-  have hcauchy (l : S) : CauchySeq (a l) :=
-    hUniform.cauchySeq_iff.mpr fun k _ ↦ ⟨k, fun _ hm _ hn ↦ hdiff l k _ _ hn hm⟩
-  choose x hx using fun l ↦ cauchySeq_tendsto_of_complete (hcauchy l)
-  have hclose (l : S) (n : ℕ) : a l n - x l ∈ U n := by
-    have hclosed : IsClosed (U n) := by
-      rw [show U n = {y | q n y ≤ 1} from (q n).closedBall_zero_eq]
-      exact isClosed_le (hq n) continuous_const
-    have hlim : Tendsto (fun m ↦ a l n - a l m) atTop (𝓝 (a l n - x l)) :=
-      tendsto_const_nhds.sub (hx l)
-    exact hclosed.mem_of_tendsto hlim
-      (eventually_atTop.mpr ⟨n, fun m hm ↦ hdiff l n n m le_rfl hm⟩)
-  have htot : TotallyBounded (range x) := by
-    refine hUniform.totallyBounded_iff.mpr fun n _ ↦ ⟨D n, hD n, ?_⟩
-    rintro _ ⟨l, rfl⟩
-    exact mem_iUnion₂.mpr ⟨a l n, ha l n, hclose l n⟩
-  refine ⟨closure (range x), htot.closure.isCompact_of_isClosed isClosed_closure, fun l hl ↦ ?_⟩
-  let s : S := ⟨l, hl⟩
-  refine ⟨x s, subset_closure (mem_range_self s), fun φ ↦ ?_⟩
-  have hφnear : φ ⁻¹' Metric.closedBall 0 1 ∈ 𝓝 (0 : X) :=
-    φ.continuous.continuousAt.preimage_mem_nhds (by simpa using Metric.closedBall_mem_nhds (0 : ℂ) one_pos)
-  obtain ⟨n, hn⟩ := hU.mem_iff.mp hφnear
-  have hφmem : φ.toWeakDual ∈ P n := fun y hy ↦ mem_closedBall_zero_iff.mp (hn hy)
-  have hlim : Tendsto (fun m ↦ ‖l φ - φ (a s m)‖) atTop (𝓝 ‖l φ - φ (x s)‖) :=
-    (tendsto_const_nhds.sub ((φ.continuous.tendsto (x s)).comp (hx s))).norm
-  have hz : ‖l φ - φ (x s)‖ ≤ 0 :=
-    le_of_tendsto_of_tendsto hlim hδzero
-      (eventually_atTop.mpr ⟨n, fun m hm ↦ herror s m φ.toWeakDual (hP hm hφmem)⟩)
-  exact sub_eq_zero.mp (norm_le_zero_iff.mp hz)
+  let W := WeakDual ℂ X
+  let S : Set (Set W) := {A | ∃ U : Set X, U ∈ 𝓝 (0 : X) ∧ A = WeakDual.polar ℂ U}
+  have hS (U : Set X) (hU : U ∈ 𝓝 (0 : X)) : WeakDual.polar ℂ U ∈ S := ⟨U, hU, rfl⟩
+  have hne : S.Nonempty := ⟨_, hS univ univ_mem⟩
+  have hdir : DirectedOn (· ⊆ ·) S := by
+    rintro _ ⟨U, hU, rfl⟩ _ ⟨V, hV, rfl⟩
+    exact ⟨_, hS (U ∩ V) (inter_mem hU hV),
+      fun _ hφ x hx ↦ hφ x hx.1, fun _ hφ x hx ↦ hφ x hx.2⟩
+  have hcover : ⋃₀ S = univ := by
+    apply eq_univ_of_forall
+    intro φ
+    let U := φ.toStrongDual ⁻¹' Metric.closedBall 0 1
+    have hU : U ∈ 𝓝 (0 : X) := φ.toStrongDual.continuous.continuousAt.preimage_mem_nhds
+      (by rw [map_zero]; exact Metric.closedBall_mem_nhds 0 one_pos)
+    exact mem_sUnion_of_mem (fun _ hx ↦ mem_closedBall_zero_iff.mp hx) (hS U hU)
+  let : T2Space (W →ᵤ[S] ℂ) := UniformOnFun.t2Space_of_covering hcover
+  let e : X →+ (W →ᵤ[S] ℂ) :=
+    { toFun := fun x ↦ UniformOnFun.ofFun S (fun φ ↦ φ x)
+      map_zero' := funext fun φ ↦ map_zero φ.toStrongDual
+      map_add' := fun x y ↦ funext fun φ ↦ map_add φ.toStrongDual x y }
+  have hb := UniformOnFun.hasBasis_nhds_zero_of_basis S hne hdir
+    (Metric.nhds_basis_ball (x := (0 : ℂ)))
+  have he : IsUniformInducing e := by
+    apply AddMonoidHom.isUniformInducing_of_isInducing
+    apply IsTopologicalAddGroup.isInducing_iff_nhds_zero.mpr
+    refine le_antisymm ((hb.comap e).ge_iff.mpr ?_) ?_
+    · rintro ⟨A, r⟩ ⟨⟨U, hU, rfl⟩, hr⟩
+      obtain ⟨c, hc, hcr⟩ := NormedField.exists_norm_lt ℂ hr
+      filter_upwards [(set_smul_mem_nhds_zero_iff (norm_pos_iff.mp hc)).mpr hU] with x hx φ hφ
+      obtain ⟨y, hy, rfl⟩ := hx
+      rw [Metric.mem_ball, dist_zero_right]
+      change ‖φ.toStrongDual (c • y)‖ < r
+      rw [map_smul, norm_smul]
+      exact (mul_le_of_le_one_right hc.le (hφ y hy)).trans_lt hcr
+    · intro V hV
+      obtain ⟨A, hA, hAV⟩ :=
+        (nhds_zero_hasBasis_equicontinuousCompactology X).mem_iff.mp hV
+      obtain ⟨U, hAU⟩ := subset_polar_of_mem_compactology hA
+      apply (hb.comap e).mem_iff.mpr
+      refine ⟨(WeakDual.polar ℂ U.val, 1), ⟨hS U.val U.property, one_pos⟩, ?_⟩
+      intro x hx
+      apply hAV
+      rintro _ ⟨φ, hφ, rfl⟩
+      exact (mem_ball_zero_iff.mp (hx φ (hAU hφ))).le
+  let E := Completion.extension e
+  have hE : IsUniformInducing E := Completion.isUniformInducing_extension he
+  have hEφ (z : Completion X) (φ : W) :
+      UniformOnFun.toFun S (E z) φ = φ.toStrongDual.fromCompletion z := by
+    have hc : Continuous (fun g : W →ᵤ[S] ℂ ↦ UniformOnFun.toFun S g φ) :=
+      (UniformOnFun.uniformContinuous_eval_of_mem_sUnion ℂ S
+        (hcover.symm ▸ mem_univ φ)).continuous
+    refine Completion.induction_on z
+      (isClosed_eq (hc.comp hE.uniformContinuous.continuous)
+        φ.toStrongDual.fromCompletion.continuous) fun x ↦ ?_
+    change UniformOnFun.toFun S (Completion.extension e (x : Completion X)) φ =
+      φ.toStrongDual.fromCompletion x
+    rw [Completion.extension_coe he.uniformContinuous, ContinuousLinearMap.fromCompletion_apply_coe]
+    rfl
+  -- In the product topology, the dominated algebraic functionals form a compact set.
+  let P : Set (W → ℂ) :=
+    range ((↑) : Module.Dual ℂ W → W → ℂ) ∩ univ.pi (fun φ ↦ Metric.closedBall 0 (p φ.toStrongDual))
+  have hP : IsCompact P :=
+    (isCompact_univ_pi fun φ : W ↦ isCompact_closedBall (0 : ℂ) (p φ.toStrongDual)).inter_left
+      (LinearMap.isClosed_range_coe W ℂ (RingHom.id ℂ))
+  have hPC : ∀ A ∈ S, IsCompact A := by
+    rintro _ ⟨U, hU, rfl⟩
+    exact isCompact_weakDual_polar hU
+  have hPeq : ∀ A ∈ S, EquicontinuousOn (Subtype.val : P → W → ℂ) A := by
+    rintro _ ⟨U, hU, rfl⟩
+    rw [← equicontinuous_restrict_iff]
+    intro φ
+    rw [Metric.equicontinuousAt_iff_right]
+    intro ε hε
+    let m (ψ : WeakDual.polar ℂ U) : W := (2 : ℂ)⁻¹ • (ψ.val - φ.val)
+    have hm (ψ : WeakDual.polar ℂ U) : m ψ ∈ WeakDual.polar ℂ U := by
+      intro x hx
+      change ‖(2 : ℂ)⁻¹ * (ψ.val x - φ.val x)‖ ≤ 1
+      rw [norm_mul, norm_inv, Complex.norm_two]
+      have hg := norm_sub_le (ψ.val x) (φ.val x)
+      have hψ : ‖ψ.val x‖ ≤ 1 := ψ.property x hx
+      have hφ : ‖φ.val x‖ ≤ 1 := φ.property x hx
+      linarith
+    have hmcont : Continuous m := by
+      exact ((continuous_subtype_val (p := (· ∈ WeakDual.polar ℂ U))).sub
+        (continuous_const (y := φ.val))).const_smul (2 : ℂ)⁻¹
+    have hmid : Continuous (fun ψ : WeakDual.polar ℂ U ↦ (⟨m ψ, hm ψ⟩ : WeakDual.polar ℂ U)) :=
+      hmcont.subtype_mk _
+    have hsmall : {ψ : WeakDual.polar ℂ U | p (m ψ).toStrongDual < ε / 2} ∈ 𝓝 φ :=
+      (isOpen_lt ((hp U hU).comp hmid) continuous_const).mem_nhds (by
+        change p ((2 : ℂ)⁻¹ • (φ.val - φ.val)).toStrongDual < ε / 2
+        rw [sub_self, smul_zero, map_zero, map_zero]
+        exact half_pos hε)
+    filter_upwards [hsmall] with ψ hψ f
+    obtain ⟨l, hl⟩ := f.property.1
+    have h := mem_closedBall_zero_iff.mp (f.property.2 (m ψ) (mem_univ (m ψ)))
+    change ‖f.val (m ψ)‖ ≤ _ at h
+    change dist (f.val φ.val) (f.val ψ.val) < ε
+    rw [← hl] at h ⊢
+    change p (m ψ).toStrongDual < ε / 2 at hψ
+    change ‖l ((2 : ℂ)⁻¹ • (ψ.val - φ.val))‖ ≤ p (m ψ).toStrongDual at h
+    rw [map_smul, map_sub, smul_eq_mul, norm_mul, norm_inv, Complex.norm_two] at h
+    rw [dist_comm, dist_eq_norm]
+    linarith
+  have hcompactP : IsCompact (UniformOnFun.ofFun S '' P) := by
+    have hind := (EquicontinuousOn.isInducing_uniformOnFun_iff_pi hcover hPC hPeq).mpr
+      IsInducing.subtypeVal
+    let : CompactSpace P := isCompact_iff_compactSpace.mp hP
+    have himage := isCompact_univ.image hind.continuous
+    rwa [image_comp, image_univ, Subtype.range_coe] at himage
+  -- The finite-evaluation approximation places this compact set in the completed image.
+  have hsubset : UniformOnFun.ofFun S '' P ⊆ range E := by
+    rintro _ ⟨f, ⟨⟨L, rfl⟩, hL⟩, rfl⟩
+    rw [← hE.isComplete_range.isClosed.closure_eq]
+    apply mem_closure_iff_nhds.mpr
+    intro V hV
+    obtain ⟨⟨A, ε⟩, ⟨hA, hε⟩, hAV⟩ :=
+      (UniformOnFun.hasBasis_nhds_of_basis W ℂ S (UniformOnFun.ofFun S L)
+        hne hdir Metric.uniformity_basis_dist).mem_iff.mp hV
+    obtain ⟨U, hU, rfl⟩ := hA
+    let M := L.comp StrongDual.toWeakDual.toLinearMap
+    have hM (φ : StrongDual ℂ X) : ‖M φ‖ ≤ p φ :=
+      mem_closedBall_zero_iff.mp (hL _ (mem_univ φ.toWeakDual))
+    obtain ⟨x, hx⟩ := completionCompactDualTopology_approximate p U (hp U hU) M hM hε
+    refine ⟨e x, hAV (fun φ hφ ↦ ?_), (x : Completion X),
+      Completion.extension_coe he.uniformContinuous x⟩
+    change dist (φ x) (L φ) < ε
+    rw [dist_comm, dist_eq_norm]
+    exact hx φ hφ
+  let K := E ⁻¹' (UniformOnFun.ofFun S '' P)
+  have hK : E '' K = UniformOnFun.ofFun S '' P := image_preimage_eq_of_subset hsubset
+  refine ⟨K, hE.isInducing.isCompact_iff.mpr (hK ▸ hcompactP), fun L hL ↦ ?_⟩
+  let M := L.comp WeakDual.toStrongDual.toLinearMap
+  have hM : UniformOnFun.ofFun S M ∈ E '' K := by
+    rw [hK]
+    exact ⟨M, ⟨⟨M, rfl⟩, fun φ _ ↦ mem_closedBall_zero_iff.mpr (hL φ.toStrongDual)⟩, rfl⟩
+  obtain ⟨z, hz, hzM⟩ := hM
+  exact ⟨z, hz, fun φ ↦ (hEφ z φ.toWeakDual).symm.trans (congrFun hzM φ.toWeakDual)⟩
 
-include sep complete in
-open scoped CompactConvergenceCLM in
-/-- Paper: Remark C.2.3.2, p. 677. For a complete metrizable space, μ is the finest
-locally convex topology agreeing with the weak dual topology on all equicontinuous sets. -/
-theorem completionCompactDualTopology_isLeast [met : MetrizableSpace X] :
+omit complete in
+include sep in
+/-- Paper: Remark C.2.3.2, p. 853. Uniform convergence on compact subsets of the
+completion is the finest locally convex topology on the dual inducing the weak-star
+topology on every equicontinuous set. -/
+theorem completionCompactDualTopology_isLeast :
     IsLeast {t : TopologicalSpace (StrongDual ℂ X) |
       @PolynormableSpace ℂ _ _ _ _ t ∧
       ∀ A : Set (WeakDual ℂ X), EquicontinuousAt (fun φ : A ↦ (φ.val : X → ℂ)) 0 →
         t.induced (fun φ : A ↦ WeakDual.toStrongDual φ.val) = (inferInstance : TopologicalSpace A)}
       (completionCompactDualTopology X) := by
-  rw [completionCompactDualTopology_eq_compact]
-  let K : Set (Set X) := {A | IsCompact A}
-  have hμ : PolynormableSpace ℂ (X →L_c[ℂ] ℂ) :=
-    (uniformConvergenceCLM_withSeminorms K (fun _ h ↦ h.isVonNBounded ℂ)
-      (by rw [show ⋃₀ K = univ from sUnion_isCompact_eq_univ, Submodule.span_univ]; simp)
-      (fun _ : Unit ↦ normSeminorm ℂ ℂ)
-      (norm_withSeminorms ℂ ℂ)).toPolynormableSpace
-  refine ⟨⟨hμ, compactDualTopology_induced⟩, ?_⟩
-  rintro t ⟨ht, hagree⟩
-  let : TopologicalSpace (StrongDual ℂ X) := t
-  let : PolynormableSpace ℂ (StrongDual ℂ X) := ht
-  change (inferInstance : TopologicalSpace (X →L_c[ℂ] ℂ)) ≤ t
-  rw [← induced_id (t := t)]
-  apply Continuous.le_induced
-  refine (PolynormableSpace.withSeminorms ℂ (StrongDual ℂ X)).continuous_of_continuous_comp
-    (show (X →L_c[ℂ] ℂ) →ₗ[ℂ] StrongDual ℂ X from LinearMap.id) ?_
-  rintro ⟨p, hp⟩
-  obtain ⟨C, hC, hrepr⟩ := compact_eval_of_finite_approx p fun q hq ε hε ↦ by
-    have hU : q.closedBall 0 1 ∈ 𝓝 (0 : X) :=
-      mem_of_superset (q.ball_mem_nhds hq one_pos) (q.ball_subset_closedBall _ _)
-    let P := WeakDual.polar ℂ (q.closedBall 0 1)
-    have hP : Continuous (fun φ : P ↦ φ.val.toStrongDual) :=
-      (show IsInducing (fun φ : P ↦ φ.val.toStrongDual) from
-        ⟨(hagree P (weakDual_polar_mem_compactology hU).1).symm⟩).continuous
-    exact finite_approx_on_polar p q hq (hp.comp hP) hε
-  change Continuous (fun φ : X →L_c[ℂ] ℂ ↦ p φ)
-  refine Seminorm.continuous' (p := (show Seminorm ℂ (X →L_c[ℂ] ℂ) from p)) (r := 1) ?_
-  have hnear := CompactConvergenceCLM.hasBasis_nhds_zero_of_basis
-    (Metric.nhds_basis_ball (x := (0 : ℂ))) (E := X) (σ := RingHom.id ℂ)
-  filter_upwards [hnear.mem_of_mem (i := (C, 1)) ⟨hC, one_pos⟩] with φ hφ
-  obtain ⟨l, hl, heq⟩ := exists_dual_norm_eq_seminorm p hp φ
-  obtain ⟨x, hx, hEval⟩ := hrepr l.toLinearMap hl
-  apply (show Seminorm ℂ (X →L_c[ℂ] ℂ) from p).mem_closedBall_zero.mpr
-  calc
-    p (show StrongDual ℂ X from φ) = ‖l φ‖ := heq.symm
-    _ = ‖φ x‖ := congrArg norm (hEval φ)
-    _ ≤ 1 := (mem_ball_zero_iff.mp (hφ x hx)).le
+  refine ⟨⟨completionCompactDualTopology_polynormable, completionCompactDualTopology_induced⟩, ?_⟩
+  intro t ht
+  let D := StrongDual ℂ X
+  let : TopologicalSpace D := t
+  let : PolynormableSpace ℂ D := ht.1
+  let : IsTopologicalAddGroup D := PolynormableSpace.isTopologicalAddGroup ℂ D
+  apply continuous_id_iff_le.mp
+  apply (@continuous_iff_continuousAt D D (completionCompactDualTopology X) t id).mpr
+  intro x
+  suffices hx : Tendsto (fun z : D ↦ z - x) (@nhds D (completionCompactDualTopology X) x) (𝓝 0) by
+    change Tendsto (fun z : D ↦ z) (@nhds D (completionCompactDualTopology X) x) (𝓝 x)
+    simpa only [sub_add_cancel, zero_add] using hx.add_const x
+  let Kc : Set (Set (Completion X)) := {K | IsCompact K}
+  let ev (φ : D) := UniformOnFun.ofFun Kc (φ.fromCompletion : Completion X → ℂ)
+  change Tendsto _ (@nhds D (TopologicalSpace.induced ev inferInstance) x) _
+  rw [nhds_induced]
+  refine (PolynormableSpace.hasBasis_zero_ball ℂ D).tendsto_right_iff.mpr fun p hp ↦ ?_
+  have hpA (U : Set X) (hU : U ∈ 𝓝 (0 : X)) :
+      Continuous (fun φ : WeakDual.polar ℂ U ↦ p φ.val.toStrongDual) := by
+    apply hp.comp
+    apply continuous_iff_le_induced.mpr
+    exact le_of_eq (ht.2 _ (weakDual_polar_mem_compactology hU).1).symm
+  obtain ⟨K, hK, hrep⟩ := completionCompactDualTopology_compact p hpA
+  have hnear := UniformOnFun.gen_mem_nhds ℂ Kc (ev x) (s := K) hK
+    (Metric.uniformity_basis_dist.mem_of_mem one_pos)
+  filter_upwards [preimage_mem_comap hnear] with z hz
+  obtain ⟨L, hL, hnorm⟩ := exists_dual_norm_eq_seminorm p hp (z - x)
+  obtain ⟨y, hy, hrepr⟩ := hrep L.toLinearMap hL
+  apply p.mem_ball_zero.mpr
+  have hlt : dist (x.fromCompletion y) (z.fromCompletion y) < 1 := hz y hy
+  have hsub : (z - x).fromCompletion = z.fromCompletion - x.fromCompletion :=
+    (z - x).fromCompletion_unique _ fun a ↦ by
+      simp only [ContinuousLinearMap.fromCompletion_apply_coe, sub_apply]
+  rw [dist_comm, dist_eq_norm, ← sub_apply, ← hsub, hrepr (z - x)] at hlt
+  exact hnorm ▸ (show ‖L (z - x)‖ < 1 from hlt)
+
+/-- Finite weak-star covers of successive neighborhood polars give one compact test
+whose polar lies in the prescribed relatively open set. -/
+private theorem completionCompactDualTopology_exists_compact_polar
+    {X : Type*} [AddCommGroup X] [Module ℂ X] [TopologicalSpace X]
+    [IsTopologicalAddGroup X] [ContinuousSMul ℂ X] [FirstCountableTopology X]
+    (O : Set (WeakDual ℂ X)) (hzero : 0 ∈ O)
+    (hO : ∀ U : Set X, U ∈ 𝓝 0 →
+      IsOpen ((Subtype.val : WeakDual.polar ℂ U → WeakDual ℂ X) ⁻¹' O)) :
+    ∃ K : Set X, IsCompact K ∧ WeakDual.polar ℂ K ⊆ O := by
+  classical
+  obtain ⟨W, hW⟩ := (𝓝 (0 : X)).exists_antitone_basis
+  -- Start with the polar of the whole space, which consists only of zero.
+  let U : ℕ → Set X
+    | 0 => univ
+    | n + 1 => W n
+  have hU (n : ℕ) : U n ∈ 𝓝 0 := by
+    cases n with
+    | zero => exact univ_mem
+    | succ n => exact hW.mem n
+  let A (n : ℕ) := WeakDual.polar ℂ (U n)
+  have hstep (n : ℕ) (F : Set X) (hF : A n ∩ WeakDual.polar ℂ F ⊆ O) :
+      ∃ H ⊆ U n, H.Finite ∧ A (n + 1) ∩ WeakDual.polar ℂ (F ∪ H) ⊆ O := by
+    let C := (A (n + 1) ∩ WeakDual.polar ℂ F) \ O
+    have hC : IsCompact C := by
+      let : CompactSpace (A (n + 1)) :=
+        isCompact_iff_compactSpace.mp (isCompact_weakDual_polar (hU (n + 1)))
+      let v : A (n + 1) → WeakDual ℂ X := Subtype.val
+      let D := v ⁻¹' WeakDual.polar ℂ F \ v ⁻¹' O
+      have hD : IsClosed D :=
+        ((WeakDual.isClosed_polar ℂ F).preimage continuous_subtype_val).inter
+          (hO _ (hU (n + 1))).isClosed_compl
+      have heq : v '' D = C := by
+        ext φ
+        constructor
+        · rintro ⟨ψ, hψ, rfl⟩
+          exact ⟨⟨ψ.property, hψ.1⟩, hψ.2⟩
+        · rintro ⟨⟨hφ, hφF⟩, hφO⟩
+          exact ⟨⟨φ, hφ⟩, ⟨hφF, hφO⟩, rfl⟩
+      rw [← heq]
+      exact hD.isCompact.image continuous_subtype_val
+    let V (x : X) : Set (WeakDual ℂ X) := {φ | 1 < ‖φ x‖}
+    have hcover : C ⊆ ⋃ x ∈ U n, V x := by
+      intro φ hφ
+      have hn : φ ∉ A n := fun h ↦ hφ.2 (hF ⟨h, hφ.1.2⟩)
+      change ¬ (∀ x ∈ U n, ‖φ x‖ ≤ 1) at hn
+      push Not at hn
+      obtain ⟨x, hx, hnorm⟩ := hn
+      exact mem_iUnion₂.mpr ⟨x, hx, hnorm⟩
+    obtain ⟨H, hHU, hHfin, hH⟩ := hC.elim_finite_subcover_image
+      (fun x _ ↦ isOpen_lt continuous_const (WeakDual.eval_continuous x).norm) hcover
+    refine ⟨H, hHU, hHfin, fun φ hφ ↦ ?_⟩
+    by_contra hφO
+    have hφF : φ ∈ WeakDual.polar ℂ F := fun x hx ↦ hφ.2 x (Or.inl hx)
+    obtain ⟨x, hx, hlt⟩ := mem_iUnion₂.mp (hH (show φ ∈ C from ⟨⟨hφ.1, hφF⟩, hφO⟩))
+    exact (not_lt_of_ge (hφ.2 x (Or.inr hx))) hlt
+  choose H hHU hHfin hHO using hstep
+  let stage := Nat.rec (motive := fun n ↦ {F : Set X // A n ∩ WeakDual.polar ℂ F ⊆ O})
+    ⟨∅, fun φ hφ ↦ by
+      have hp : φ.toStrongDual ∈ StrongDual.polar ℂ (univ : Set X) := hφ.1
+      rw [StrongDual.polar_univ] at hp
+      have hφ0 : φ = 0 := WeakDual.toStrongDual.injective (mem_singleton_iff.mp hp)
+      simpa only [hφ0] using hzero⟩
+    (fun n F ↦ ⟨F.val ∪ H n F.val F.property, hHO n F.val F.property⟩)
+  let tests (n : ℕ) := H n (stage n).val (stage n).property
+  let K : Set X := insert 0 (⋃ n, tests n)
+  have hstage (n : ℕ) : (stage n).val ⊆ K := by
+    induction n with
+    | zero => exact empty_subset _
+    | succ n ih =>
+      exact union_subset ih (fun x hx ↦ mem_insert_of_mem _ (mem_iUnion.mpr ⟨n, hx⟩))
+  refine ⟨K, ?_, ?_⟩
+  · -- The open set covering zero already covers all sufficiently late tests.
+    apply isCompact_of_finite_subcover
+    intro ι V hV hcover
+    obtain ⟨i, hi⟩ := mem_iUnion.mp (hcover (mem_insert 0 _))
+    obtain ⟨N, hN⟩ := hW.mem_iff.mp ((hV i).mem_nhds hi)
+    let head := ⋃ n ∈ Iic N, tests n
+    have hhead : head.Finite :=
+      (finite_le_nat N).biUnion fun n _ ↦ hHfin n (stage n).val (stage n).property
+    have hheadK : head ⊆ K := by
+      intro x hx
+      obtain ⟨n, _, hn⟩ := mem_iUnion₂.mp hx
+      exact mem_insert_of_mem _ (mem_iUnion.mpr ⟨n, hn⟩)
+    obtain ⟨s, hs⟩ := hhead.isCompact.elim_finite_subcover V hV (hheadK.trans hcover)
+    refine ⟨insert i s, ?_⟩
+    intro x hx
+    have hi' (hx : x ∈ V i) : x ∈ ⋃ j ∈ insert i s, V j :=
+      mem_iUnion₂.mpr ⟨i, Finset.mem_insert_self i s, hx⟩
+    obtain rfl | hx := mem_insert_iff.mp hx
+    · exact hi' hi
+    obtain ⟨n, hn⟩ := mem_iUnion.mp hx
+    by_cases h : n ≤ N
+    · obtain ⟨j, hj, hxj⟩ := mem_iUnion₂.mp (hs (mem_iUnion₂.mpr ⟨n, h, hn⟩))
+      exact mem_iUnion₂.mpr ⟨j, Finset.mem_insert_of_mem hj, hxj⟩
+    · cases n with
+      | zero => exact (h (Nat.zero_le _)).elim
+      | succ n =>
+        exact hi' (hN (hW.antitone (by omega) (hHU (n + 1) _ _ hn)))
+  · intro φ hφ
+    have hnear : {x : X | ‖φ x‖ < 1} ∈ 𝓝 0 := by
+      have hc := φ.toStrongDual.continuous.norm
+      apply hc.continuousAt.preimage_mem_nhds (t := Iio (1 : ℝ))
+      simpa only [map_zero, norm_zero] using (isOpen_Iio.mem_nhds zero_lt_one)
+    obtain ⟨n, hn⟩ := hW.mem_iff.mp hnear
+    have hφA : φ ∈ A (n + 1) := fun x hx ↦ (show ‖φ x‖ < 1 from hn hx).le
+    exact (stage (n + 1)).property ⟨hφA, fun x hx ↦ hφ x (hstage (n + 1) hx)⟩
+
+/-- Translating a weak-star equicontinuous family by one functional preserves
+equicontinuity at zero. -/
+private theorem completionCompactDualTopology_equicontinuous_translate
+    {X : Type*} [AddCommGroup X] [Module ℂ X] [TopologicalSpace X] [IsTopologicalAddGroup X]
+    (φ : WeakDual ℂ X) (A : Set (WeakDual ℂ X))
+    (hA : EquicontinuousAt (fun ψ : A ↦ (ψ.val : X → ℂ)) 0) :
+    EquicontinuousAt
+      (fun ψ : (fun η : WeakDual ℂ X ↦ φ + η) '' A ↦ (ψ.val : X → ℂ)) 0 := by
+  rw [Metric.equicontinuousAt_iff_right]
+  intro ε hε
+  have hφ : ∀ᶠ x in 𝓝 (0 : X), ‖φ x‖ < ε / 2 := by
+    have hc := φ.toStrongDual.continuous.continuousAt (x := 0)
+    rw [ContinuousAt, map_zero, Metric.tendsto_nhds] at hc
+    simpa only [dist_zero_right, WeakDual.toStrongDual_apply] using hc _ (half_pos hε)
+  filter_upwards [hφ, Metric.equicontinuousAt_iff_right.mp hA _ (half_pos hε)] with x hx hAx ψ
+  obtain ⟨η, hη, hψη⟩ := ψ.property
+  have hηx := hAx (⟨η, hη⟩ : A)
+  change dist (η 0) (η x) < _ at hηx
+  rw [map_zero, dist_zero_left] at hηx
+  change dist (ψ.val 0) (ψ.val x) < _
+  rw [map_zero, dist_zero_left, ← hψη]
+  change ‖φ x + η x‖ < ε
+  exact (norm_add_le _ _).trans_lt (by linarith)
+
+omit complete in
+include sep in
+/-- Paper: Remark C.2.3.2, p. 853. For metrizable X, μ is the finest of all
+topologies inducing the weak-star topology on each equicontinuous subset. -/
+theorem completionCompactDualTopology_isLeast_of_metrizable [MetrizableSpace X] :
+    IsLeast {t : TopologicalSpace (StrongDual ℂ X) |
+      ∀ A : Set (WeakDual ℂ X), EquicontinuousAt (fun φ : A ↦ (φ.val : X → ℂ)) 0 →
+        t.induced (fun φ : A ↦ WeakDual.toStrongDual φ.val) = (inferInstance : TopologicalSpace A)}
+      (completionCompactDualTopology X) := by
+  refine ⟨completionCompactDualTopology_induced, ?_⟩
+  intro t ht
+  apply TopologicalSpace.le_def.mpr
+  intro s hs
+  refine (@isOpen_iff_mem_nhds _ (completionCompactDualTopology X) s).mpr fun φ hφ ↦ ?_
+  let O : Set (WeakDual ℂ X) := {ψ | φ + ψ.toStrongDual ∈ s}
+  have hzero : 0 ∈ O := by
+    change φ + WeakDual.toStrongDual (0 : WeakDual ℂ X) ∈ s
+    simpa only [map_zero, add_zero] using hφ
+  have hO (U : Set X) (hU : U ∈ 𝓝 0) :
+      IsOpen ((Subtype.val : WeakDual.polar ℂ U → WeakDual ℂ X) ⁻¹' O) := by
+    let A := WeakDual.polar ℂ U
+    let B := (fun ψ : WeakDual ℂ X ↦ φ.toWeakDual + ψ) '' A
+    let f (ψ : A) : B := ⟨φ.toWeakDual + ψ.val, mem_image_of_mem _ ψ.property⟩
+    have hf : Continuous f :=
+      (continuous_const.add continuous_subtype_val).subtype_mk _
+    have hB := completionCompactDualTopology_equicontinuous_translate φ.toWeakDual A
+      (weakDual_polar_mem_compactology hU).1
+    have hg : @Continuous B (StrongDual ℂ X) _ t (fun ψ ↦ ψ.val.toStrongDual) :=
+      continuous_iff_le_induced.mpr (ht B hB).ge
+    have hopen := hs.preimage (hg.comp hf)
+    convert hopen using 1
+    ext ψ
+    change (φ + ψ.val.toStrongDual ∈ s) ↔ ((φ.toWeakDual + ψ.val).toStrongDual ∈ s)
+    rw [map_add, StrongDual.toStrongDual_toWeakDual]
+  obtain ⟨K, hK, hKO⟩ := completionCompactDualTopology_exists_compact_polar O hzero hO
+  let S : Set (Set (Completion X)) := {K | IsCompact K}
+  rw [completionCompactDualTopology, nhds_induced]
+  have hb := UniformOnFun.gen_mem_nhds ℂ S (UniformOnFun.ofFun S (φ.fromCompletion : Completion X → ℂ))
+    (hK.image (Completion.continuous_coe (α := X))) (Metric.dist_mem_uniformity zero_lt_one)
+  refine Filter.mem_comap.mpr ⟨_, hb, fun ψ hψ ↦ ?_⟩
+  have hψK : (ψ - φ).toWeakDual ∈ WeakDual.polar ℂ K := by
+    intro x hx
+    have h := hψ (x : Completion X) (mem_image_of_mem _ hx)
+    change dist (φ.fromCompletion (x : Completion X)) (ψ.fromCompletion (x : Completion X)) < 1 at h
+    simp only [ContinuousLinearMap.fromCompletion_apply_coe] at h
+    change ‖ψ x - φ x‖ ≤ 1
+    rw [← dist_eq_norm, dist_comm]
+    exact h.le
+  have hmem := hKO hψK
+  change φ + (ψ - φ).toWeakDual.toStrongDual ∈ s at hmem
+  simpa only [StrongDual.toStrongDual_toWeakDual, add_comm φ, sub_add_cancel] using hmem
+
+omit complete in
+include sep in
+/-- Paper: Remark C.2.3.2, p. 853. The μ-continuous linear functionals on the dual
+are precisely evaluations of extended functionals at points of the completion. -/
+theorem completionCompactDualTopology_continuous_iff (L : Module.Dual ℂ (StrongDual ℂ X)) :
+    @Continuous _ ℂ (completionCompactDualTopology X) _ L ↔
+      ∃! x : Completion X, ∀ φ : StrongDual ℂ X, L φ = φ.fromCompletion x := by
+  let : TopologicalSpace (StrongDual ℂ X) := completionCompactDualTopology X
+  constructor
+  · intro hL
+    let p := (normSeminorm ℂ ℂ).comp L
+    have hp (U : Set X) (hU : U ∈ 𝓝 (0 : X)) :
+        Continuous (fun φ : WeakDual.polar ℂ U ↦ p φ.val.toStrongDual) := by
+      have hind := completionCompactDualTopology_induced (WeakDual.polar ℂ U)
+        (weakDual_polar_mem_compactology hU).1
+      have hto : Continuous (fun φ : WeakDual.polar ℂ U ↦ φ.val.toStrongDual) :=
+        continuous_iff_le_induced.mpr (le_of_eq hind.symm)
+      exact (hL.comp hto).norm
+    obtain ⟨K, _, hK⟩ := completionCompactDualTopology_compact p hp
+    obtain ⟨x, _, hx⟩ := hK L (fun _ ↦ le_rfl)
+    refine ⟨x, fun φ ↦ (hx φ).symm, fun y hy ↦ ?_⟩
+    let : PolynormableSpace ℂ (Completion X) := polynormableSpace_completion
+    let : SeparatingDual ℂ (Completion X) := polynormableSpace_separatingDual ℂ (Completion X)
+    apply (SeparatingDual.eq_iff_forall_dual_eq (R := ℂ)).mpr
+    intro ψ
+    let φ : StrongDual ℂ X := ψ.comp Completion.toComplL
+    have hφ : φ.fromCompletion = ψ := φ.fromCompletion_unique ψ (fun _ ↦ rfl)
+    rw [← hφ]
+    exact (hy φ).symm.trans (hx φ).symm
+  · rintro ⟨x, hx, _⟩
+    let K : Set (Set (Completion X)) := {A | IsCompact A}
+    have hext : Continuous (fun φ : StrongDual ℂ X ↦
+        UniformOnFun.ofFun K (φ.fromCompletion : Completion X → ℂ)) := continuous_induced_dom
+    have hxK : ({x} : Set (Completion X)) ∈ K := isCompact_singleton
+    have heval := UniformOnFun.uniformContinuous_eval_of_mem (β := ℂ) K (mem_singleton x) hxK
+    exact (heval.continuous.comp hext).congr fun φ ↦ (hx φ).symm
+
 end Mu
 
-/-- Paper: (C.2.3.5)–(C.2.3.6), p. 677. Contracting a tensor against the first
+/-- Paper: (C.2.3.5)–(C.2.3.6), p. 853. Contracting a tensor against the first
 dual variable gives a finite-rank operator from the dual of E to F. -/
 def tensorDualOperator : E ⊗[ℂ] F →ₗ[ℂ] StrongDual ℂ E →ₗ[ℂ] F :=
   (dualTensorHom ℂ (StrongDual ℂ E) F).comp
     (TensorProduct.map (topDualPairing ℂ E).flip LinearMap.id)
 
-/-- Paper: (C.2.3.6), p. 677. A pure tensor sends a functional to its value at the
+/-- Paper: (C.2.3.6), p. 853. A pure tensor sends a functional to its value at the
 first factor times the second factor. -/
 theorem tensorDualOperator_tmul (x : E) (y : F) (φ : StrongDual ℂ E) :
     tensorDualOperator (x ⊗ₜ[ℂ] y) φ = φ x • y := by
   rfl
 
 include hE sE hF sF in
-/-- Paper: Remark C.2.3.2, p. 677. The canonical operator representation is injective. -/
+/-- Paper: Remark C.2.3.2, p. 853. The canonical operator representation is injective. -/
 theorem tensorDualOperator_injective : Function.Injective (tensorDualOperator (E := E) (F := F)) := by
   let := polynormableSpace_separatingDual ℂ E
   let := polynormableSpace_separatingDual ℂ F
@@ -1162,7 +1496,7 @@ theorem tensorDualOperator_injective : Function.Injective (tensorDualOperator (E
   change ψ (tensorDualOperator z φ) = ψ (tensorDualOperator w φ)
   rw [h]
 
-/-- Paper: Remark C.2.3.2, p. 677. The operator associated to each tensor has
+/-- Paper: Remark C.2.3.2, p. 853. The operator associated to each tensor has
 finite-dimensional image. -/
 theorem tensorDualOperator_finiteRank (z : E ⊗[ℂ] F) :
     FiniteDimensional ℂ (LinearMap.range (tensorDualOperator z)) := by
@@ -1240,7 +1574,7 @@ private theorem injectiveTensorSeminorm_le_iff
     fun h ↦ ciSup_le fun f ↦ h f.1.val f.1.property f.2.val f.2.property⟩
 
 include hE sE in
-/-- Paper: Remark C.2.3.2, p. 677. Testing the associated operators on the equicontinuous
+/-- Paper: Remark C.2.3.2, p. 853. Testing the associated operators on the equicontinuous
 compactology gives the injective topology. -/
 theorem tensorDualOperator_isEmbedding {Y : Type*} [AddCommGroup Y] [Module ℂ Y]
     [UniformSpace Y] [IsUniformAddGroup Y] [PolynormableSpace ℂ Y] [T2Space Y] :
@@ -1370,7 +1704,7 @@ theorem tensorDualOperator_isEmbedding {Y : Type*} [AddCommGroup Y] [Module ℂ 
     rw [Metric.mem_ball, dist_zero_right, Real.norm_of_nonneg (apply_nonneg _ _)]
     exact hle.trans_lt (half_lt_self hr)
 
-/-- Paper: Remark C.2.3.2, p. 677. Each represented operator is continuous for μ. -/
+/-- Paper: Remark C.2.3.2, p. 853. Each represented operator is continuous for μ. -/
 theorem tensorDualOperator_continuous_mu {X : Type*} [AddCommGroup X] [Module ℂ X]
     [UniformSpace X] [IsUniformAddGroup X] [PolynormableSpace ℂ X] [T2Space X]
     [IsTopologicalAddGroup F] [ContinuousSMul ℂ F] (z : X ⊗[ℂ] F) :
@@ -1394,13 +1728,411 @@ theorem tensorDualOperator_continuous_mu {X : Type*} [AddCommGroup X] [Module �
     rw [map_add, LinearMap.coe_add]
     exact hz.add hw
 
--- TODO(paper-gap): For incomplete E, evaluation at a point of its completion can be a
--- μ-continuous rank-one operator outside the image of (C.2.3.5).
--- TODO(paper-gap): Remark C.2.3.3 refers to a Pták open mapping theorem without stating
--- the map, the hypotheses on the target, or the conclusion in full.
+include hE sE hF sF in
+/-- Paper: Remark C.2.3.2, p. 853. An operator is represented by a tensor exactly when
+it has finite rank and is continuous from the weak-star dual to the weak target. -/
+theorem tensorDualOperator_represents_finiteRank (T : StrongDual ℂ E →ₗ[ℂ] F) :
+    T ∈ LinearMap.range tensorDualOperator ↔
+      FiniteDimensional ℂ (LinearMap.range T) ∧
+        Continuous (fun φ : WeakDual ℂ E ↦ toWeakSpace ℂ F (T φ.toStrongDual)) := by
+  constructor
+  · rintro ⟨z, rfl⟩
+    refine ⟨tensorDualOperator_finiteRank z, ?_⟩
+    induction z using TensorProduct.inductionOn with
+    | tmul x y =>
+      simp only [tensorDualOperator_tmul, map_smul, WeakDual.toStrongDual_apply]
+      exact (WeakDual.eval_continuous x).smul continuous_const
+    | add z w hz hw =>
+      simp only [map_add, LinearMap.add_apply]
+      exact hz.add hw
+  · rintro ⟨hfin, hT⟩
+    let : FiniteDimensional ℂ (LinearMap.range T) := hfin
+    let : IsTopologicalAddGroup F := PolynormableSpace.isTopologicalAddGroup ℂ F
+    let : ContinuousSMul ℂ F := PolynormableSpace.continuousSMul ℂ F
+    let b := Module.finBasis ℂ (LinearMap.range T)
+    -- Extend each coordinate to F and represent its pullback as a weak-star evaluation.
+    have heval (i : Fin (Module.finrank ℂ (LinearMap.range T))) :
+        ∃ x : E, ∀ φ : StrongDual ℂ E, φ x = b.coord i (T.rangeRestrict φ) := by
+      obtain ⟨ψ, hψ⟩ := StrongDual.exists_extension (LinearMap.range T)
+        (LinearMap.toContinuousLinearMap (b.coord i))
+      let L : WeakDual ℂ E →ₗ[ℂ] ℂ :=
+        ψ.toLinearMap.comp (T.comp WeakDual.toStrongDual.toLinearMap)
+      have hL : Continuous L :=
+        (WeakBilin.eval_continuous (topDualPairing ℂ F).flip ψ).comp hT
+      obtain ⟨x, hx⟩ := (topDualPairing ℂ E).dualEmbedding_surjective
+        (⟨L, hL⟩ : StrongDual ℂ (WeakDual ℂ E))
+      exact ⟨x, fun φ ↦ (DFunLike.congr_fun hx φ.toWeakDual).trans (hψ (T.rangeRestrict φ))⟩
+    choose x hx using heval
+    refine ⟨∑ i, x i ⊗ₜ[ℂ] (b i : F), LinearMap.ext fun φ ↦ ?_⟩
+    simp only [map_sum, LinearMap.sum_apply, tensorDualOperator_tmul, hx]
+    change _ = ((T.rangeRestrict φ : LinearMap.range T) : F)
+    simpa only [map_sum, map_smul, Submodule.subtype_apply, Module.Basis.coord_apply] using
+      congrArg (LinearMap.range T).subtype (b.sum_repr (T.rangeRestrict φ))
+
+include hF sF in
+/-- Paper: Remark C.2.3.2, p. 853. For a complete source the finite-rank image
+criterion uses μ on the dual and the weak topology on the target. -/
+theorem tensorDualOperator_represents_finiteRank_of_complete {X : Type*}
+    [AddCommGroup X] [Module ℂ X] [UniformSpace X] [IsUniformAddGroup X]
+    [PolynormableSpace ℂ X] [T2Space X] [CompleteSpace X] (T : StrongDual ℂ X →ₗ[ℂ] F) :
+    T ∈ LinearMap.range tensorDualOperator ↔
+      FiniteDimensional ℂ (LinearMap.range T) ∧
+        @Continuous _ (WeakSpace ℂ F) (completionCompactDualTopology X) _
+          (fun φ ↦ toWeakSpace ℂ F (T φ)) := by
+  classical
+  let : TopologicalSpace (StrongDual ℂ X) := completionCompactDualTopology X
+  let : IsTopologicalAddGroup F := PolynormableSpace.isTopologicalAddGroup ℂ F
+  constructor
+  · rintro ⟨z, rfl⟩
+    exact ⟨tensorDualOperator_finiteRank z,
+      (toWeakSpaceCLM ℂ F).continuous.comp (tensorDualOperator_continuous_mu z)⟩
+  · rintro ⟨hfinite, hT⟩
+    let : FiniteDimensional ℂ (LinearMap.range T) := hfinite
+    let b := Module.finBasis ℂ (LinearMap.range T)
+    have hcoe : Function.Surjective ((↑) : X → Completion X) := by
+      intro z
+      have hclosed := (Completion.isUniformInducing_coe X).isComplete_range.isClosed
+      change z ∈ range ((↑) : X → Completion X)
+      rw [← hclosed.closure_eq]
+      exact Completion.denseRange_coe z
+    have hcoord (i : Fin (Module.finrank ℂ (LinearMap.range T))) :
+        ∃ x : X, ∀ φ : StrongDual ℂ X, φ x = b.coord i (T.rangeRestrict φ) := by
+      let f : StrongDual ℂ (LinearMap.range T) :=
+        ⟨b.coord i, (b.coord i).continuous_of_finiteDimensional⟩
+      obtain ⟨ψ, hψ⟩ := StrongDual.exists_extension (LinearMap.range T) f
+      let L : Module.Dual ℂ (StrongDual ℂ X) := ψ.toLinearMap.comp T
+      have hL : Continuous L :=
+        (WeakBilin.eval_continuous (topDualPairing ℂ F).flip ψ).comp hT
+      let p := (normSeminorm ℂ ℂ).comp L
+      have hp (U : Set X) (hU : U ∈ 𝓝 (0 : X)) :
+          Continuous (fun φ : WeakDual.polar ℂ U ↦ p φ.val.toStrongDual) := by
+        apply hL.norm.comp
+        apply continuous_iff_le_induced.mpr
+        exact le_of_eq (completionCompactDualTopology_induced _
+          (weakDual_polar_mem_compactology hU).1).symm
+      obtain ⟨K, _, hrep⟩ := completionCompactDualTopology_compact p hp
+      obtain ⟨z, _, hz⟩ := hrep L (fun _ ↦ le_rfl)
+      obtain ⟨x, rfl⟩ := hcoe z
+      refine ⟨x, fun φ ↦ ?_⟩
+      rw [← ContinuousLinearMap.fromCompletion_apply_coe, hz]
+      exact hψ (T.rangeRestrict φ)
+    choose x hx using hcoord
+    refine ⟨∑ i, x i ⊗ₜ[ℂ] (b i : F), ?_⟩
+    apply LinearMap.ext
+    intro φ
+    simp only [map_sum, LinearMap.sum_apply, tensorDualOperator_tmul, hx]
+    calc
+      _ = T.range.subtype (T.rangeRestrict φ) := by
+        simpa only [Module.Basis.coord_apply, map_sum, map_smul, Submodule.subtype_apply] using
+          congrArg T.range.subtype (b.sum_repr (T.rangeRestrict φ))
+      _ = T φ := LinearMap.congr_fun T.subtype_comp_rangeRestrict φ
+
+/-- Paper: Remark C.2.3.2, p. 853. Evaluation at a completion point outside X is
+a scalar operator that no tensor in X ⊗ ℂ represents. -/
+theorem completion_eval_not_tensorDualOperator {X : Type*}
+    [AddCommGroup X] [Module ℂ X] [UniformSpace X] [IsUniformAddGroup X]
+    [PolynormableSpace ℂ X] [T2Space X] (z : Completion X) (hz : z ∉ range (Completion.coe' (α := X))) :
+    ¬ ∃ t : X ⊗[ℂ] ℂ, ∀ φ : StrongDual ℂ X, tensorDualOperator t φ = φ.fromCompletion z := by
+  rintro ⟨t, ht⟩
+  let x := TensorProduct.rid ℂ X t
+  have hx (φ : StrongDual ℂ X) : tensorDualOperator t φ = φ x := by
+    change tensorDualOperator t φ = φ (TensorProduct.rid ℂ X t)
+    clear x ht
+    induction t using TensorProduct.inductionOn with
+    | tmul v c => rw [tensorDualOperator_tmul, TensorProduct.rid_tmul, map_smul, smul_eq_mul,
+        smul_eq_mul, mul_comm]
+    | add u v hu hv => rw [map_add, LinearMap.add_apply, map_add, map_add, hu, hv]
+  have : PolynormableSpace ℂ (Completion X) := polynormableSpace_completion
+  have : SeparatingDual ℂ (Completion X) := polynormableSpace_separatingDual ℂ (Completion X)
+  have heq : (x : Completion X) = z := by
+    apply (SeparatingDual.eq_iff_forall_dual_eq (R := ℂ)).mpr
+    intro ψ
+    let φ : StrongDual ℂ X := ψ.comp Completion.toComplL
+    have hφ : φ.fromCompletion = ψ := φ.fromCompletion_unique ψ (fun _ ↦ rfl)
+    rw [← hφ, ContinuousLinearMap.fromCompletion_apply_coe, ← hx, ht]
+  exact hz ⟨x, heq⟩
+
+section Ptak
+
+/-- Paper: Remark C.2.3.3, p. 854. The equicontinuous weak-star topology is the final
+topology for the inclusions of equicontinuous subsets with their weak-star topologies. -/
+def equicontinuousWeakStarTopology (X : Type*) [AddCommGroup X] [Module ℂ X]
+    [TopologicalSpace X] : TopologicalSpace (StrongDual ℂ X) :=
+  ⨆ A : {A : Set (WeakDual ℂ X) // EquicontinuousAt (fun φ : A ↦ (φ.val : X → ℂ)) 0},
+    TopologicalSpace.coinduced (fun φ : A.val ↦ φ.val.toStrongDual) inferInstance
+
+/-- Paper: Remark C.2.3.3, p. 854. The equicontinuous weak-star topology induces the
+weak-star topology on every equicontinuous set and is finest with this property. -/
+theorem equicontinuousWeakStarTopology_isLeast :
+    IsLeast {t : TopologicalSpace (StrongDual ℂ E) |
+      ∀ A : Set (WeakDual ℂ E), EquicontinuousAt (fun φ : A ↦ (φ.val : E → ℂ)) 0 →
+        t.induced (fun φ : A ↦ φ.val.toStrongDual) = (inferInstance : TopologicalSpace A)}
+      (equicontinuousWeakStarTopology E) := by
+  let w : TopologicalSpace (StrongDual ℂ E) := .induced StrongDual.toWeakDual inferInstance
+  have hw (A : Set (WeakDual ℂ E)) : w.induced (fun φ : A ↦ φ.val.toStrongDual) =
+      (inferInstance : TopologicalSpace A) := by
+    change (TopologicalSpace.induced StrongDual.toWeakDual inferInstance).induced
+      (fun φ : A ↦ φ.val.toStrongDual) = _
+    rw [induced_compose]
+    simp only [Function.comp_def, WeakDual.toWeakDual_toStrongDual]
+    rfl
+  have hle (t : TopologicalSpace (StrongDual ℂ E))
+      (ht : ∀ A : Set (WeakDual ℂ E), EquicontinuousAt (fun φ : A ↦ (φ.val : E → ℂ)) 0 →
+        t.induced (fun φ : A ↦ φ.val.toStrongDual) = (inferInstance : TopologicalSpace A)) :
+      equicontinuousWeakStarTopology E ≤ t := by
+    refine iSup_le fun A ↦ coinduced_le_iff_le_induced.mpr ?_
+    exact (ht A.val A.property).ge
+  refine ⟨?_, fun t ht ↦ hle t ht⟩
+  intro A hA
+  apply le_antisymm
+  · exact (induced_mono (hle w fun B _ ↦ hw B)).trans (hw A).le
+  · apply coinduced_le_iff_le_induced.mp
+    exact le_iSup (fun B : {B : Set (WeakDual ℂ E) //
+        EquicontinuousAt (fun φ : B ↦ (φ.val : E → ℂ)) 0} ↦
+      TopologicalSpace.coinduced (fun φ : B.val ↦ φ.val.toStrongDual) inferInstance) ⟨A, hA⟩
+
+/-- Paper: Remark C.2.3.3, p. 854. For a complete metrizable locally convex space,
+the equicontinuous weak-star topology on the dual equals μ. -/
+theorem equicontinuousWeakStarTopology_eq_mu {X : Type*} [AddCommGroup X] [Module ℂ X]
+    [UniformSpace X] [IsUniformAddGroup X] [PolynormableSpace ℂ X]
+    [CompleteSpace X] [MetrizableSpace X] :
+    equicontinuousWeakStarTopology X = completionCompactDualTopology X := by
+  exact equicontinuousWeakStarTopology_isLeast.unique
+    (completionCompactDualTopology_isLeast_of_metrizable (X := X))
+
+/-- Paper: Remark C.2.3.3, p. 854. A space is B-complete when a linear subspace of
+its weak-star dual is closed if it is closed on each polar of a closed disk neighborhood. -/
+def IsBComplete (X : Type*) [AddCommGroup X] [Module ℂ X] [TopologicalSpace X] : Prop :=
+  ∀ M : Submodule ℂ (WeakDual ℂ X),
+    (∀ U ∈ 𝓝 (0 : X), IsClosed U → AbsConvex ℂ U →
+      IsClosed ((M : Set (WeakDual ℂ X)) ∩ (StrongDual.toWeakDual '' StrongDual.polar ℂ U))) →
+    IsClosed (M : Set (WeakDual ℂ X))
+
+/-- The canonical equivalence of dual carriers sends each strong-dual polar to the weak-dual polar. -/
+private theorem image_strongDual_polar_eq_weakDual_polar (U : Set E) :
+    StrongDual.toWeakDual '' StrongDual.polar ℂ U = WeakDual.polar ℂ U :=
+  StrongDual.toWeakDual.image_eq_preimage_symm _
+
+/-- Paper: Remark C.2.3.3, p. 854. A convex subset of a Fréchet dual is weak-star
+closed exactly when its intersections with all closed disk neighborhood polars are closed. -/
+theorem isClosed_weakDual_convex_iff (h : IsFrechetTVS E) (C : Set (WeakDual ℂ E))
+    (hC : Convex ℂ C) :
+    IsClosed C ↔ ∀ U ∈ 𝓝 (0 : E), IsClosed U → AbsConvex ℂ U → IsClosed (C ∩ (StrongDual.toWeakDual '' StrongDual.polar ℂ U)) := by
+  simp_rw [image_strongDual_polar_eq_weakDual_polar]
+  refine ⟨fun hc U _ _ _ ↦ hc.inter (WeakDual.isClosed_polar ℂ U), ?_⟩
+  intro hc
+  obtain ⟨hadd, hpoly, hmet, hcomplete⟩ := h
+  let : IsTopologicalAddGroup E := hadd
+  let : PolynormableSpace ℂ E := hpoly
+  let : MetrizableSpace E := hmet
+  let : UniformSpace E := IsTopologicalAddGroup.rightUniformSpace E
+  let : IsUniformAddGroup E := isUniformAddGroup_of_addCommGroup
+  let : CompleteSpace E := hcomplete
+  let D := StrongDual ℂ E
+  let μ := completionCompactDualTopology E
+  let : TopologicalSpace D := μ
+  let C' : Set D := StrongDual.toWeakDual ⁻¹' C
+  have hC' : IsClosed C' := by
+    change IsClosed[completionCompactDualTopology E] C'
+    rw [← equicontinuousWeakStarTopology_eq_mu, equicontinuousWeakStarTopology, isClosed_iSup_iff]
+    intro A
+    apply isClosed_coinduced.mpr
+    have hnear := Metric.equicontinuousAt_iff_right.mp A.property 1 one_pos
+    obtain ⟨p, hp, hsub⟩ := (PolynormableSpace.hasBasis_zero_ball ℂ E).mem_iff.mp hnear
+    let U := p.closedBall 0 (1 / 2)
+    have hU : U ∈ 𝓝 (0 : E) :=
+      mem_of_superset (p.ball_mem_nhds hp (by norm_num)) (p.ball_subset_closedBall _ _)
+    have hUclosed : IsClosed U := by
+      rw [show U = _ from p.closedBall_zero_eq]
+      exact isClosed_le hp continuous_const
+    have hUabs : AbsConvex ℂ U :=
+      ⟨p.balanced_closedBall_zero _, convex_RCLike_iff_convex_real.mpr (p.convex_closedBall _ _)⟩
+    have hAU : A.val ⊆ WeakDual.polar ℂ U := by
+      intro φ hφ x hx
+      have hx' := (p.mem_closedBall_zero.mp hx).trans_lt (by norm_num : (1 / 2 : ℝ) < 1)
+      have hbound := hsub (p.mem_ball_zero.mpr hx') (⟨φ, hφ⟩ : A.val)
+      change ‖φ x‖ ≤ 1
+      simpa only [map_zero, dist_zero_left] using hbound.le
+    have hclosed := (hc U hU hUclosed hUabs).preimage
+      (continuous_subtype_val (p := (· ∈ A.val)))
+    convert hclosed using 1
+    ext φ
+    change φ.val.toStrongDual.toWeakDual ∈ C ↔ φ.val ∈ C ∩ WeakDual.polar ℂ U
+    rw [WeakDual.toWeakDual_toStrongDual]
+    exact ⟨fun hφ ↦ ⟨hφ, hAU φ.property⟩, And.left⟩
+  let : PolynormableSpace ℂ D := completionCompactDualTopology_polynormable
+  let : Module ℝ D := Module.restrictScalars ℝ ℂ D
+  let : IsScalarTower ℝ ℂ D := IsScalarTower.restrictScalars ℝ ℂ D
+  let : IsTopologicalAddGroup D := PolynormableSpace.isTopologicalAddGroup ℂ D
+  let : ContinuousSMul ℂ D := PolynormableSpace.continuousSMul ℂ D
+  let : LocallyConvexSpace ℝ D := (PolynormableSpace.withSeminorms ℂ D).toLocallyConvexSpace
+  have hconv : Convex ℝ C' := (hC.linear_preimage StrongDual.toWeakDual.toLinearMap).lift ℝ
+  apply isClosed_of_closure_subset
+  intro φ hφ
+  by_contra hx
+  have hx' : φ.toStrongDual ∉ C' := by
+    simpa only [C', mem_preimage, WeakDual.toWeakDual_toStrongDual] using hx
+  obtain ⟨l, r, hlC, hrl⟩ :=
+    RCLike.geometric_hahn_banach_closed_point (𝕜 := ℂ) hconv hC' hx'
+  obtain ⟨z, hz, _⟩ := (completionCompactDualTopology_continuous_iff l.toLinearMap).mp l.continuous
+  have hcoe : Function.Surjective ((↑) : E → Completion E) := by
+    intro y
+    have hclosed := (Completion.isUniformInducing_coe E).isComplete_range.isClosed
+    change y ∈ range ((↑) : E → Completion E)
+    rw [← hclosed.closure_eq]
+    exact Completion.denseRange_coe y
+  obtain ⟨x, rfl⟩ := hcoe z
+  have heval (ψ : WeakDual ℂ E) : l ψ.toStrongDual = ψ x := by
+    change l.toLinearMap ψ.toStrongDual = ψ x
+    simpa only [ContinuousLinearMap.fromCompletion_apply_coe, WeakDual.toStrongDual_apply]
+      using hz ψ.toStrongDual
+  have hsub : C ⊆ {ψ : WeakDual ℂ E | (ψ x).re ≤ r} := by
+    intro ψ hψ
+    have hψ' : ψ.toStrongDual ∈ C' := by
+      simpa only [C', mem_preimage, WeakDual.toWeakDual_toStrongDual] using hψ
+    exact (heval ψ ▸ hlC ψ.toStrongDual hψ').le
+  have hh := closure_minimal hsub
+    (isClosed_le (Complex.continuous_re.comp (WeakDual.eval_continuous x)) continuous_const) hφ
+  exact (heval φ ▸ hrl).not_ge hh
+
+/-- Paper: Remark C.2.3.3, p. 854. Every Fréchet space is B-complete. -/
+theorem isBComplete_of_isFrechetTVS (h : IsFrechetTVS E) : IsBComplete E := by
+  intro M hM
+  exact (isClosed_weakDual_convex_iff h (M : Set (WeakDual ℂ E)) M.convex).mpr hM
+
+include hE sE hF sF in
+/-- Paper: Remark C.2.3.3, p. 854. A continuous linear surjection from a B-complete
+space to a barrelled Hausdorff locally convex space is open. -/
+theorem isOpenMap_of_isBComplete [BarrelledSpace ℂ F] (h : IsBComplete E)
+    (T : E →L[ℂ] F) (hT : Function.Surjective T) : IsOpenMap T := by
+  let : IsTopologicalAddGroup E := PolynormableSpace.isTopologicalAddGroup ℂ E
+  let : IsTopologicalAddGroup F := PolynormableSpace.isTopologicalAddGroup ℂ F
+  let : ContinuousSMul ℂ F := PolynormableSpace.continuousSMul ℂ F
+  let S : WeakDual ℂ F →ₗ[ℂ] WeakDual ℂ E :=
+    { toFun := fun φ ↦ StrongDual.toWeakDual (φ.toStrongDual.comp T)
+      map_add' := by intro φ ψ; exact DFunLike.ext _ _ (fun _ ↦ rfl)
+      map_smul' := by intro c φ; exact DFunLike.ext _ _ (fun _ ↦ rfl) }
+  have hS : Continuous S :=
+    WeakDual.continuous_of_continuous_eval fun x ↦ WeakDual.eval_continuous (E := F) (T x)
+  let M := LinearMap.range S
+  -- On each neighborhood polar the transpose image is the image of a compact polar.
+  have hMclosed : IsClosed (M : Set (WeakDual ℂ E)) := h M fun U hU _ hUa ↦ by
+    have hTa : AbsConvex ℂ (T '' U) :=
+      ⟨hUa.1.image T.toLinearMap, hUa.2.linear_image T.toLinearMap⟩
+    have hTabs : Absorbent ℂ (T '' U) :=
+      Absorbent.image_of_surjective (f := T.toLinearMap) hT (absorbent_nhds_zero hU)
+    have hnear := (barrelledSpace_iff_barrels_mem_nhds.mp inferInstance)
+      (closure (T '' U)) isClosed_closure hTa.closure (hTabs.mono subset_closure)
+    have hpolar (φ : WeakDual ℂ F) :
+        φ ∈ WeakDual.polar ℂ (closure (T '' U)) ↔ S φ ∈ WeakDual.polar ℂ U := by
+      refine ⟨fun hφ x hx ↦ hφ _ (subset_closure (mem_image_of_mem T hx)), ?_⟩
+      intro hφ
+      have hsub : T '' U ⊆ {y : F | ‖φ y‖ ≤ 1} := by
+        rintro _ ⟨x, hx, rfl⟩
+        exact hφ x hx
+      exact closure_minimal hsub (isClosed_le φ.toStrongDual.continuous.norm continuous_const)
+    have himage : S '' WeakDual.polar ℂ (closure (T '' U)) =
+        (M : Set (WeakDual ℂ E)) ∩ WeakDual.polar ℂ U := by
+      ext ψ
+      constructor
+      · rintro ⟨φ, hφ, rfl⟩
+        exact ⟨LinearMap.mem_range_self S φ, (hpolar φ).mp hφ⟩
+      · rintro ⟨⟨φ, rfl⟩, hφ⟩
+        exact ⟨φ, (hpolar φ).mpr hφ, rfl⟩
+    rw [image_strongDual_polar_eq_weakDual_polar, ← himage]
+    exact ((isCompact_weakDual_polar hnear).image hS).isClosed
+  -- A weak-star separation of a functional from the range would detect it on ker T.
+  have hfactor (g : StrongDual ℂ E) (hg : T.ker ≤ g.ker) :
+      ∃ φ : StrongDual ℂ F, φ.comp T = g := by
+    suffices hm : g.toWeakDual ∈ M by
+      obtain ⟨φ, hφ⟩ := hm
+      exact ⟨φ.toStrongDual, StrongDual.toWeakDual.injective hφ⟩
+    by_contra hnot
+    let : PolynormableSpace ℂ (WeakDual ℂ E) :=
+      (topDualPairing ℂ E).weakBilin_withSeminorms.toPolynormableSpace
+    have hMbal : Balanced ℂ (M : Set (WeakDual ℂ E)) :=
+      balanced_iff_smul_mem.mpr fun c _ _ hψ ↦ M.smul_mem c hψ
+    obtain ⟨l, hl, hlg⟩ := exists_dual_norm_le_one_lt_of_notMem hMclosed
+      ⟨hMbal, M.convex⟩ M.zero_mem hnot
+    have hlzero (ψ : WeakDual ℂ E) (hψ : ψ ∈ M) : l ψ = 0 := by
+      by_contra hn
+      have hbound := hl ((2 * (l ψ)⁻¹ : ℂ) • ψ) (M.smul_mem _ hψ)
+      rw [map_smul, smul_eq_mul, mul_assoc, inv_mul_cancel₀ hn, mul_one] at hbound
+      norm_num at hbound
+    obtain ⟨x, hx⟩ := (topDualPairing ℂ E).dualEmbedding_surjective l
+    have heval (ψ : WeakDual ℂ E) : l ψ = ψ x := (DFunLike.congr_fun hx ψ).symm
+    let : SeparatingDual ℂ F := polynormableSpace_separatingDual ℂ F
+    have hxT : T x = 0 := by
+      apply (SeparatingDual.eq_iff_forall_dual_eq (R := ℂ)).mpr
+      intro φ
+      have hz := hlzero (S φ.toWeakDual) (LinearMap.mem_range_self S _)
+      rw [heval] at hz
+      simpa only [map_zero] using (show φ (T x) = 0 from hz)
+    have hzero : g x = 0 := hg hxT
+    rw [heval, StrongDual.toWeakDual_apply, hzero, norm_zero] at hlg
+    exact (by norm_num : ¬ (1 : ℝ) < 0) hlg
+  let K := T.ker
+  let Q := E ⧸ K
+  let e : Q ≃ₗ[ℂ] F := T.toLinearMap.quotKerEquivOfSurjective hT
+  have he (x : E) : e (K.mkQ x) = T x :=
+    T.toLinearMap.quotKerEquivOfSurjective_apply_mk hT x
+  suffices heOpen : IsOpenMap e by
+    have hcomp : e ∘ K.mkQ = T := funext he
+    rw [← hcomp]
+    exact heOpen.comp K.isOpenQuotientMap_mkQ.isOpenMap
+  let : PolynormableSpace ℂ Q := polynormableSpace_quotient K
+  have hdual (g : StrongDual ℂ Q) : ∃ φ : StrongDual ℂ F, ∀ x, φ (e x) = g x := by
+    have hk : K ≤ (g.comp K.mkQL).ker := by
+      intro x hx
+      change g (K.mkQ x) = 0
+      rw [Submodule.mkQ_apply, (Submodule.Quotient.mk_eq_zero K).mpr hx, map_zero]
+    obtain ⟨φ, hφ⟩ := hfactor (g.comp K.mkQL) hk
+    refine ⟨φ, fun x ↦ ?_⟩
+    obtain ⟨y, rfl⟩ := K.mkQ_surjective x
+    rw [he]
+    exact DFunLike.congr_fun hφ y
+  -- Closed disk neighborhoods of the quotient have closed images by separation.
+  refine IsTopologicalAddGroup.isOpenMap_iff_nhds_zero.mpr fun V hV ↦ ?_
+  change e ⁻¹' V ∈ 𝓝 (0 : Q) at hV
+  obtain ⟨p, hp, hpV⟩ := (PolynormableSpace.hasBasis_zero_ball ℂ Q).mem_iff.mp hV
+  let U := p.closedBall 0 (1 / 2)
+  have hU : U ∈ 𝓝 (0 : Q) :=
+    mem_of_superset (p.ball_mem_nhds hp (by norm_num)) (p.ball_subset_closedBall _ _)
+  have hUclosed : IsClosed U := by
+    rw [show U = _ from p.closedBall_zero_eq]
+    exact isClosed_le hp continuous_const
+  have hUa : AbsConvex ℂ U :=
+    ⟨p.balanced_closedBall_zero _, convex_RCLike_iff_convex_real.mpr (p.convex_closedBall _ _)⟩
+  have himageClosed : IsClosed (e '' U) := by
+    apply isClosed_of_closure_subset
+    intro y hy
+    by_contra hnot
+    have hx : e.symm y ∉ U :=
+      fun hmem ↦ hnot ⟨e.symm y, hmem, e.apply_symm_apply y⟩
+    obtain ⟨g, hg, hgy⟩ :=
+      exists_dual_norm_le_one_lt_of_notMem hUclosed hUa (mem_of_mem_nhds hU) hx
+    obtain ⟨φ, hφ⟩ := hdual g
+    have hsub : e '' U ⊆ {z : F | ‖φ z‖ ≤ 1} := by
+      rintro _ ⟨x, hx, rfl⟩
+      change ‖φ (e x)‖ ≤ 1
+      rw [hφ x]
+      exact hg x hx
+    have hle : ‖φ y‖ ≤ 1 :=
+      closure_minimal hsub (isClosed_le φ.continuous.norm continuous_const) hy
+    apply hgy.not_ge
+    rwa [← hφ (e.symm y), e.apply_symm_apply]
+  have hIV : e '' U ∈ 𝓝 (0 : F) :=
+    (barrelledSpace_iff_barrels_mem_nhds.mp inferInstance) _ himageClosed
+      ⟨hUa.1.image e.toLinearMap, hUa.2.linear_image e.toLinearMap⟩
+      (Absorbent.image_of_surjective (f := e.toLinearMap) e.surjective (absorbent_nhds_zero hU))
+  refine mem_of_superset hIV ?_
+  rintro _ ⟨x, hx, rfl⟩
+  exact hpV (p.mem_ball_zero.mpr ((p.mem_closedBall_zero.mp hx).trans_lt (by norm_num)))
+
+end Ptak
 
 include hE hF in
-/-- Paper: (C.2.3.7), p. 677. On a given tensor the injective seminorm is the
+/-- Paper: (C.2.3.7), p. 855. On a given tensor the injective seminorm is the
 supremum of the absolute evaluations on the two polars. -/
 theorem injectiveTensorSeminorm_apply
     (U : {U : Set E // U ∈ 𝓝 0}) (V : {V : Set F // V ∈ 𝓝 0}) (z : E ⊗[ℂ] F) :
@@ -1421,14 +2153,14 @@ section Normed
 variable {E F : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E]
   [NormedAddCommGroup F] [NormedSpace ℂ F]
 
-/-- Paper: Example C.2.3.4, p. 677. For normed factors the injective norm is the
+/-- Paper: Example C.2.3.4, p. 855. For normed factors the injective norm is the
 injective seminorm for the two closed unit balls. -/
 abbrev injectiveTensorNorm (E F : Type*) [NormedAddCommGroup E] [NormedSpace ℂ E]
     [NormedAddCommGroup F] [NormedSpace ℂ F] : Seminorm ℂ (E ⊗[ℂ] F) :=
   injectiveTensorSeminorm ⟨Metric.closedBall 0 1, Metric.closedBall_mem_nhds 0 one_pos⟩
     ⟨Metric.closedBall 0 1, Metric.closedBall_mem_nhds 0 one_pos⟩
 
-/-- Paper: Example C.2.3.4, p. 677. The tensor operator is bounded on the normed dual,
+/-- Paper: Example C.2.3.4, p. 855. The tensor operator is bounded on the normed dual,
 and its operator norm is the injective norm of the tensor. -/
 theorem injectiveTensorNorm_eq_opNorm (z : E ⊗[ℂ] F) :
     ∃ T : StrongDual ℂ E →L[ℂ] F, T.toLinearMap = tensorDualOperator z ∧
@@ -1569,7 +2301,7 @@ private theorem hfinbound :
       _ ≤ (∑ UV ∈ s, (injectiveTensorSeminorm_le_const_mul UV.1 UV.2).choose) + 1 :=
           le_add_of_nonneg_right zero_le_one
 
-/-- Paper: Example C.2.3.4, p. 677. The unit-ball seminorm alone generates the ε-topology. -/
+/-- Paper: Example C.2.3.4, p. 855. The unit-ball seminorm alone generates the ε-topology. -/
 theorem injectiveTensorNorm_withSeminorms :
     WithSeminorms (E := InjectiveTensor E F) (fun _ : Unit ↦ injectiveTensorNorm E F) := by
   have htop := withGeneratingSeminorms_spec (E ⊗[ℂ] F)
@@ -1609,7 +2341,7 @@ theorem injectiveTensorNorm_withSeminorms :
 
 end Normed
 
-/-- Paper: (C.2.3.9), p. 678. This is Mathlib’s tensor map with its source and target
+/-- Paper: (C.2.3.9), p. 856. This is Mathlib’s tensor map with its source and target
 given the injective topologies. -/
 def injectiveTensorMap {E F G H : Type*}
     [AddCommGroup E] [Module ℂ E] [TopologicalSpace E] [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]
@@ -1628,7 +2360,7 @@ variable (f : E →L[ℂ] G) (g : F →L[ℂ] H)
 
 include lcE lcF lcG lcH sE sF sG sH
 
-/-- Paper: (C.2.3.9), p. 678. The injective tensor map applies its two factors
+/-- Paper: (C.2.3.9), p. 856. The injective tensor map applies its two factors
 to the corresponding entries of a pure tensor. -/
 theorem injectiveTensorMap_tmul (x : E) (y : F) :
     injectiveTensorMap f.toLinearMap g.toLinearMap (x ⊗ₜ[ℂ] y) = f x ⊗ₜ[ℂ] g y :=
@@ -1636,7 +2368,7 @@ theorem injectiveTensorMap_tmul (x : E) (y : F) :
 
 omit lcE lcF lcG lcH sE sF sG sH in
 open scoped Pointwise in
-/-- Paper: (C.2.3.7), p. 677. The evaluation seminorms from two zero-neighborhood
+/-- Paper: (C.2.3.7), p. 855. The evaluation seminorms from two zero-neighborhood
 polars form a bounded family in the pointwise order on seminorms. -/
 private theorem injectiveTensorSeminorm_bddAbove {X Y : Type*}
     [AddCommGroup X] [Module ℂ X] [TopologicalSpace X] [ContinuousSMul ℂ X]
@@ -1673,7 +2405,7 @@ private theorem injectiveTensorSeminorm_bddAbove {X Y : Type*}
 
 -- Retain the Hausdorff assumptions in the existing signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: (C.2.3.9), p. 678. Tensoring two continuous linear maps is continuous
+/-- Paper: (C.2.3.9), p. 856. Tensoring two continuous linear maps is continuous
 for the injective topologies. -/
 theorem injectiveTensorMap_continuous :
     Continuous (injectiveTensorMap f.toLinearMap g.toLinearMap) := by
@@ -1757,7 +2489,7 @@ private theorem exists_polar_extensions {X Y : Type*}
   change ψ (a x) = φ.val (e.symm (e x)) at heq
   simpa only [e.symm_apply_apply] using heq
 
-/-- Paper: Lemma C.2.3.5(1), p. 678. Tensoring two embeddings gives an embedding. -/
+/-- Paper: Lemma C.2.3.5(1), p. 856. Tensoring two embeddings gives an embedding. -/
 theorem injectiveTensorMap_isEmbedding (hf : IsEmbedding f) (hg : IsEmbedding g) :
     IsEmbedding (injectiveTensorMap f.toLinearMap g.toLinearMap) := by
   let M := injectiveTensorMap f.toLinearMap g.toLinearMap
@@ -1965,7 +2697,7 @@ private theorem injectiveTensorSeminorm_le_of_isEmbedding (hf : IsEmbedding f) (
     (DFunLike.congr_fun hform z).symm]
   exact norm_tensorDualForm_le_injectiveTensorSeminorm W Z ⟨α, hαmem⟩ ⟨β, hβmem⟩ (T z)
 
-/-- Paper: Lemma C.2.3.5(1), p. 678. The extension to the completions is an embedding:
+/-- Paper: Lemma C.2.3.5(1), p. 856. The extension to the completions is an embedding:
 a uniform embedding extends to an embedding of the completions. -/
 theorem completedInjectiveTensorMap_isEmbedding (hf : IsEmbedding f) (hg : IsEmbedding g) :
     IsEmbedding (Completion.map (injectiveTensorMap f.toLinearMap g.toLinearMap)) := by
@@ -2053,7 +2785,7 @@ private theorem injectiveTensor_tmul_separatelyContinuous :
 -- Retain the existing signature. Only density is needed for this conclusion.
 set_option linter.unusedSectionVars false in
 set_option linter.unusedVariables false in
-/-- Paper: Lemma C.2.3.5(2), p. 678. Tensoring dense embeddings gives a map with dense image. -/
+/-- Paper: Lemma C.2.3.5(2), p. 856. Tensoring dense embeddings gives a map with dense image. -/
 theorem injectiveTensorMap_denseRange (hf : IsEmbedding f) (hg : IsEmbedding g)
     (hfd : DenseRange f) (hgd : DenseRange g) :
     DenseRange (injectiveTensorMap f.toLinearMap g.toLinearMap) := by
@@ -2079,7 +2811,7 @@ section Isometries
 variable {E F G H : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E]
   [NormedAddCommGroup F] [NormedSpace ℂ F] [NormedAddCommGroup G] [NormedSpace ℂ G]
   [NormedAddCommGroup H] [NormedSpace ℂ H]
-/-- Paper: Example C.2.3.4, p. 677. The injective norm is bounded by a real number exactly
+/-- Paper: Example C.2.3.4, p. 855. The injective norm is bounded by a real number exactly
 when every evaluation on a pair of dual unit-ball functionals is bounded by that number. -/
 private theorem injectiveTensorNorm_le_iff (z : E ⊗[ℂ] F) (r : ℝ) :
     injectiveTensorNorm E F z ≤ r ↔
@@ -2092,7 +2824,7 @@ private theorem injectiveTensorNorm_le_iff (z : E ⊗[ℂ] F) (r : ℝ) :
 
 variable (f : E →ₗᵢ[ℂ] G) (g : F →ₗᵢ[ℂ] H)
 
-/-- Paper: Lemma C.2.3.5(1), p. 678. Tensoring isometric embeddings preserves the injective norm. -/
+/-- Paper: Lemma C.2.3.5(1), p. 856. Tensoring isometric embeddings preserves the injective norm. -/
 theorem injectiveTensorMap_isometry (z : E ⊗[ℂ] F) :
     injectiveTensorNorm G H (TensorProduct.map f.toLinearMap g.toLinearMap z) =
       injectiveTensorNorm E F z := by
@@ -2131,7 +2863,7 @@ theorem injectiveTensorMap_isometry (z : E ⊗[ℂ] F) :
       Ψ (Ψ.opNorm_le_bound zero_le_one (fun y ↦ by simpa using hΨbound y))
     rwa [eval_map, hΦcomp, hΨcomp] at h
 
-/-- Paper: Lemma C.2.3.5(1), p. 678. The induced map of the completions in the
+/-- Paper: Lemma C.2.3.5(1), p. 856. The induced map of the completions in the
 injective norms is an isometry. -/
 theorem completedInjectiveTensorMap_isometry :
     letI := (injectiveTensorNorm E F).toSeminormedAddCommGroup
@@ -2153,7 +2885,7 @@ variable (E F : Type*) [AddCommGroup E] [Module ℂ E] [UniformSpace E] [IsUnifo
   [lcF : PolynormableSpace ℂ F] [sF : T2Space F]
 
 include sE sF in
-/-- Paper: Lemma C.2.3.5(2), p. 678. Completing the factors induces an isomorphism
+/-- Paper: Lemma C.2.3.5(2), p. 856. Completing the factors induces an isomorphism
 on completed injective tensor products. -/
 theorem completedInjectiveTensor_completionFactors :
     IsHomeomorph (Completion.map (injectiveTensorMap
@@ -2282,7 +3014,7 @@ private theorem continuous_injectiveTensor_assoc :
 
 -- Retain the Hausdorff assumptions in the existing signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: Lemma C.2.3.5(3), p. 678. The algebraic associator is a homeomorphism
+/-- Paper: Lemma C.2.3.5(3), p. 856. The algebraic associator is a homeomorphism
 between the two iterated injective tensor products. -/
 theorem injectiveTensor_assoc :
     @IsHomeomorph (InjectiveTensor (InjectiveTensor E F) G) (InjectiveTensor E (InjectiveTensor F G))
@@ -2422,7 +3154,7 @@ private theorem injectiveTensor_products_isUniformInducing :
   exact fun z hz ↦ (S.sup p).mem_ball_zero.mpr
     (Seminorm.finset_sup_apply_lt hr fun UV hUV ↦ (mem_iInter₂.mp hz UV hUV : p UV z < r))
 
-/-- Paper: Lemma C.2.3.6(1), p. 678. The tensor products of coordinate projections identify
+/-- Paper: Lemma C.2.3.6(1), p. 857. The tensor products of coordinate projections identify
 the injective tensor product of finite products with the product of the pairwise tensors. -/
 theorem injectiveTensor_finiteProducts [Finite I] [Finite J] :
     IsHomeomorph (fun (z : InjectiveTensor (∀ i, E i) (∀ j, F j)) (ij : I × J) ↦
@@ -2491,7 +3223,7 @@ private theorem injectiveTensor_products_denseRange :
   rw [hmatch ij hij]
   exact hw
 
-/-- Paper: Lemma C.2.3.6(2), p. 678. On completed injective tensor products the
+/-- Paper: Lemma C.2.3.6(2), p. 857. On completed injective tensor products the
 coordinate map is a linear topological isomorphism for arbitrary products. -/
 theorem completedInjectiveTensor_products :
     IsHomeomorph (fun (z : Completion (InjectiveTensor (∀ i, E i) (∀ j, F j))) (ij : I × J) ↦
@@ -2534,9 +3266,10 @@ section Projective
 variable (E F : Type*) [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
   [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]
 
-/-- Paper: (C.2.3.14), p. 679. The projective tensor topology is generated by the seminorms
+/-- Paper: (C.2.3.14), p. 858. The projective tensor topology is generated by the seminorms
 whose pullbacks along the canonical bilinear map are jointly continuous at zero.
-Deviation: This seminorm construction realizes the stated universal property. -/
+Deviation: Lean uses all seminorms whose pullbacks are continuous at zero. The edition uses
+the projective seminorms obtained by taking infima over finite tensor decompositions. -/
 abbrev ProjectiveTensor :=
   WithGeneratingSeminorms (E ⊗[ℂ] F)
     (fun p : {p : Seminorm ℂ (E ⊗[ℂ] F) //
@@ -2568,6 +3301,167 @@ private theorem continuousAt_projectiveTensor_tmul_zero (X Y : Type*)
 
 variable {E F} [lcE : PolynormableSpace ℂ E] [sE : T2Space E]
   [lcF : PolynormableSpace ℂ F] [sF : T2Space F]
+
+/-- The infimum of the costs of finite presentations is the largest seminorm
+bounded by the product of the factor seminorms on pure tensors. -/
+private theorem projectiveTensor_exists_factorSeminorm (p : Seminorm ℂ E) (q : Seminorm ℂ F) :
+    ∃ π : Seminorm ℂ (E ⊗[ℂ] F),
+      (∀ z, π z = sInf {r : ℝ | ∃ l : List (E × F),
+        (l.map (fun xy ↦ xy.1 ⊗ₜ[ℂ] xy.2)).sum = z ∧
+        (l.map (fun xy ↦ p xy.1 * q xy.2)).sum = r}) ∧
+      (∀ x y, π (x ⊗ₜ[ℂ] y) ≤ p x * q y) ∧
+      ∀ r : Seminorm ℂ (E ⊗[ℂ] F), (∀ x y, r (x ⊗ₜ[ℂ] y) ≤ p x * q y) → r ≤ π := by
+  let value (l : List (E × F)) := (l.map (fun xy ↦ xy.1 ⊗ₜ[ℂ] xy.2)).sum
+  let cost (l : List (E × F)) := (l.map (fun xy ↦ p xy.1 * q xy.2)).sum
+  let Rep (z : E ⊗[ℂ] F) := {l : List (E × F) // value l = z}
+  let v (z : E ⊗[ℂ] F) := ⨅ l : Rep z, cost l.val
+  let (z : E ⊗[ℂ] F) : Nonempty (Rep z) := by
+    induction z using TensorProduct.inductionOn with
+    | tmul x y => exact ⟨⟨[(x, y)], by simp [value]⟩⟩
+    | add z w hz hw =>
+      obtain ⟨⟨l, hl⟩⟩ := hz
+      obtain ⟨⟨m, hm⟩⟩ := hw
+      refine ⟨⟨l ++ m, ?_⟩⟩
+      simp only [value, List.map_append, List.sum_append] at hl hm ⊢
+      rw [hl, hm]
+  have hn (l : List (E × F)) : 0 ≤ cost l := by
+    induction l with
+    | nil => exact le_rfl
+    | cons xy l ih =>
+      exact add_nonneg (mul_nonneg (apply_nonneg p xy.1) (apply_nonneg q xy.2)) ih
+  have hb (z : E ⊗[ℂ] F) : BddBelow (range (fun l : Rep z ↦ cost l.val)) :=
+    ⟨0, fun _ ⟨l, hl⟩ ↦ hl ▸ hn l.val⟩
+  have hv (z : E ⊗[ℂ] F) (l : Rep z) : v z ≤ cost l.val := ciInf_le (hb z) l
+  have hzero : v 0 = 0 :=
+    le_antisymm (hv 0 ⟨[], rfl⟩) (le_ciInf fun l ↦ hn l.val)
+  have hadd (z w : E ⊗[ℂ] F) : v (z + w) ≤ v z + v w := by
+    refine le_ciInf_add_ciInf fun l m ↦ ?_
+    have hrep : value (l.val ++ m.val) = z + w := by
+      simpa only [value, List.map_append, List.sum_append] using congrArg₂ (· + ·) l.property m.property
+    simpa only [cost, List.map_append, List.sum_append] using hv (z + w) ⟨l.val ++ m.val, hrep⟩
+  have hsmul (c : ℂ) (z : E ⊗[ℂ] F) : v (c • z) ≤ ‖c‖ * v z := by
+    by_cases hc : c = 0
+    · simp [hc, hzero]
+    have hpos := norm_pos_iff.mpr hc
+    rw [mul_comm, ← div_le_iff₀ hpos]
+    refine le_ciInf fun l ↦ (div_le_iff₀ hpos).mpr ?_
+    let m := l.val.map fun xy ↦ (c • xy.1, xy.2)
+    have hm : value m = c • z := by
+      rw [← l.property]
+      simp only [m, value, List.map_map, Function.comp_def, ← TensorProduct.smul_tmul',
+        List.smul_sum]
+    have hcost : cost m = ‖c‖ * cost l.val := by
+      simp only [m, cost, List.map_map, Function.comp_def, map_smul_eq_mul, mul_assoc,
+        List.sum_map_mul_left]
+    rw [mul_comm, ← hcost]
+    exact hv _ ⟨m, hm⟩
+  refine ⟨Seminorm.ofSMulLE v hzero hadd hsmul, ?_, ?_, ?_⟩
+  · intro z
+    change sInf (range (fun l : Rep z ↦ cost l.val)) = _
+    congr 1
+    ext r
+    exact ⟨fun ⟨l, hl⟩ ↦ ⟨l.val, l.property, hl⟩, fun ⟨l, hl, hc⟩ ↦ ⟨⟨l, hl⟩, hc⟩⟩
+  · intro x y
+    change v (x ⊗ₜ[ℂ] y) ≤ p x * q y
+    simpa only [cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
+      using hv (x ⊗ₜ[ℂ] y) ⟨[(x, y)], by simp [value]⟩
+  · intro r hr z
+    change r z ≤ v z
+    have hlist (m : List (E × F)) : r (value m) ≤ cost m := by
+      induction m with
+      | nil => simp [value, cost, map_zero]
+      | cons xy m ih =>
+        exact (map_add_le_add r _ _).trans (add_le_add (hr xy.1 xy.2) ih)
+    refine le_ciInf fun l ↦ ?_
+    exact (le_of_eq (congrArg (fun w ↦ r w) l.property.symm)).trans (hlist l.val)
+
+/-- Dividing by a real scalar larger than the seminorm of a vector puts it in the open unit ball. -/
+private theorem seminorm_inv_smul_mem_unitBall {X : Type*} [AddCommGroup X] [Module ℂ X]
+    (p : Seminorm ℂ X) (x : X) {a : ℝ} (ha : p x < a) : (a : ℂ)⁻¹ • x ∈ p.ball 0 1 := by
+  have hap := (apply_nonneg p x).trans_lt ha
+  apply p.mem_ball_zero.mpr
+  rwa [map_smul_eq_mul, norm_inv, Complex.norm_of_nonneg hap.le, inv_mul_eq_div, div_lt_one hap]
+
+/-- A seminorm with jointly continuous pullback to the factors is bounded on pure
+tensors by the product of two continuous factor seminorms. -/
+private theorem projectiveTensor_pure_le_mul
+    (r : Seminorm ℂ (E ⊗[ℂ] F))
+    (hr : ContinuousAt (fun v : E × F ↦ r (v.1 ⊗ₜ[ℂ] v.2)) 0) :
+    ∃ (p : Seminorm ℂ E) (q : Seminorm ℂ F), Continuous p ∧ Continuous q ∧
+      ∀ x y, r (x ⊗ₜ[ℂ] y) ≤ p x * q y := by
+  have ht : Tendsto (fun v : E × F ↦ r (v.1 ⊗ₜ[ℂ] v.2)) (𝓝 0) (𝓝 0) :=
+    by simpa only [Prod.fst_zero, TensorProduct.zero_tmul, map_zero] using hr.tendsto
+  have hnear := ht.eventually_lt_const one_pos
+  rw [show (0 : E × F) = (0, 0) from rfl, nhds_prod_eq] at hnear
+  obtain ⟨U, hU, V, hV, hsub⟩ := Filter.mem_prod_iff.mp hnear
+  obtain ⟨p, hp, hpU⟩ := (PolynormableSpace.hasBasis_zero_ball ℂ E).mem_iff.mp hU
+  obtain ⟨q, hq, hqV⟩ := (PolynormableSpace.hasBasis_zero_ball ℂ F).mem_iff.mp hV
+  refine ⟨p, q, hp, hq, fun x y ↦ ?_⟩
+  let S := {ab : ℝ × ℝ | r (x ⊗ₜ[ℂ] y) ≤ ab.1 * ab.2}
+  have hS : IsClosed S := isClosed_le continuous_const (continuous_fst.mul continuous_snd)
+  have hrect : Ioi (p x) ×ˢ Ioi (q y) ⊆ S := by
+    rintro ⟨a, b⟩ ⟨ha, hb⟩
+    have hap := (apply_nonneg p x).trans_lt ha
+    have hbp := (apply_nonneg q y).trans_lt hb
+    have haC : (a : ℂ) ≠ 0 := by exact_mod_cast hap.ne'
+    have hbC : (b : ℂ) ≠ 0 := by exact_mod_cast hbp.ne'
+    let u : E := (a : ℂ)⁻¹ • x
+    let v : F := (b : ℂ)⁻¹ • y
+    have huv : r (u ⊗ₜ[ℂ] v) < 1 :=
+      hsub (a := (u, v))
+        ⟨hpU (seminorm_inv_smul_mem_unitBall p x ha), hqV (seminorm_inv_smul_mem_unitBall q y hb)⟩
+    change r (x ⊗ₜ[ℂ] y) ≤ a * b
+    calc
+      r (x ⊗ₜ[ℂ] y) = ‖(a : ℂ) * (b : ℂ)‖ * r (u ⊗ₜ[ℂ] v) := by
+        rw [← map_smul_eq_mul, ← TensorProduct.smul_tmul_smul]
+        rw [show (a : ℂ) • u = x from smul_inv_smul₀ haC x,
+          show (b : ℂ) • v = y from smul_inv_smul₀ hbC y]
+      _ ≤ a * b := by
+        rw [norm_mul, Complex.norm_of_nonneg hap.le, Complex.norm_of_nonneg hbp.le]
+        exact mul_le_of_le_one_right (mul_nonneg hap.le hbp.le) huv.le
+  change (p x, q y) ∈ S
+  apply closure_minimal hrect hS
+  rw [closure_prod_eq, closure_Ioi, closure_Ioi]
+  exact ⟨le_rfl, le_rfl⟩
+
+include lcE sE lcF sF in
+/-- Paper: §C.2.3.2, p. 858. Each pair of continuous factor seminorms gives a projective
+seminorm by taking the infimum of the costs of all finite decompositions of a tensor.
+These seminorms generate the projective tensor topology. -/
+theorem projectiveTensor_has_factorSeminorms :
+    let P := {p : Seminorm ℂ E // Continuous p}
+    let Q := {q : Seminorm ℂ F // Continuous q}
+    ∃ π : SeminormFamily ℂ (ProjectiveTensor E F) (P × Q),
+      (∀ (pq : P × Q) (z : ProjectiveTensor E F), π pq z =
+        sInf {r : ℝ | ∃ l : List (E × F),
+          (l.map (fun xy ↦ xy.1 ⊗ₜ[ℂ] xy.2)).sum = z ∧
+          (l.map (fun xy ↦ pq.1.val xy.1 * pq.2.val xy.2)).sum = r}) ∧
+      WithSeminorms π := by
+  intro P Q
+  choose π hπ hpure hmax using
+    fun pq : P × Q ↦ projectiveTensor_exists_factorSeminorm pq.1.val pq.2.val
+  let π' : SeminormFamily ℂ (ProjectiveTensor E F) (P × Q) := π
+  refine ⟨π', hπ, (SeminormFamily.withSeminorms_iff_nhds_eq_iInf π').mpr ?_⟩
+  refine le_antisymm (le_iInf fun pq ↦ ?_) ?_
+  · have ht : Tendsto (fun v : E × F ↦ pq.1.val v.1 * pq.2.val v.2) (𝓝 0) (𝓝 0) :=
+      ((pq.1.property.comp continuous_fst).mul
+        (pq.2.property.comp continuous_snd)).tendsto' _ _ (by simp)
+    have hp : ContinuousAt (fun v : E × F ↦ π pq (v.1 ⊗ₜ[ℂ] v.2)) 0 := by
+      change Tendsto _ _ (𝓝 (π pq ((0 : E × F).1 ⊗ₜ[ℂ] (0 : E × F).2)))
+      rw [Prod.fst_zero, TensorProduct.zero_tmul, map_zero]
+      exact tendsto_const_nhds.squeeze ht (fun v ↦ apply_nonneg _ _) fun v ↦ hpure pq v.1 v.2
+    have hcont : Continuous (π' pq) :=
+      (projectiveTensor_withSeminorms E F).continuous_seminorm ⟨π pq, hp⟩
+    exact tendsto_iff_comap.mp (hcont.tendsto' 0 0 (map_zero _))
+  · rw [(SeminormFamily.withSeminorms_iff_nhds_eq_iInf _).mp (projectiveTensor_withSeminorms E F)]
+    refine le_iInf fun r ↦ ?_
+    obtain ⟨p, q, hp, hq, hr⟩ := projectiveTensor_pure_le_mul r.val r.property
+    let pq : P × Q := (⟨p, hp⟩, ⟨q, hq⟩)
+    refine (iInf_le (fun i ↦ (𝓝 0).comap (π' i)) pq).trans ?_
+    refine ((Metric.nhds_basis_ball (x := (0 : ℝ))).comap r.val).ge_iff.mpr fun ε hε ↦ ?_
+    refine mem_of_superset (((Metric.nhds_basis_ball (x := (0 : ℝ))).comap (π pq)).mem_of_mem hε) ?_
+    rw [← Seminorm.ball_zero_eq_preimage_ball, ← Seminorm.ball_zero_eq_preimage_ball]
+    exact Seminorm.ball_antitone (hmax pq r.val hr)
 
 omit sE sF in
 /-- The canonical bilinear map into the projective tensor product is jointly continuous. -/
@@ -2624,7 +3518,7 @@ private theorem continuous_projectiveTensor_tmul :
 
 -- Retain the Hausdorff assumptions in the existing signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: (C.2.3.14), p. 679. A linear map out of the projective tensor product is
+/-- Paper: (C.2.3.14), p. 858. A linear map out of the projective tensor product is
 continuous exactly when its associated bilinear map is jointly continuous. -/
 theorem continuous_projectiveTensor_iff {G : Type*} [AddCommGroup G] [Module ℂ G]
     [TopologicalSpace G] [PolynormableSpace ℂ G] (T : ProjectiveTensor E F →ₗ[ℂ] G) :
@@ -2699,7 +3593,7 @@ private theorem projectiveTensor_hull_mem_nhds [ContinuousSMul ℂ E] [Continuou
 
 -- Retain the Hausdorff assumptions in the existing signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: (C.2.3.15), p. 679. The convex circled hulls of pure tensors from pairs
+/-- Paper: (C.2.3.15), p. 858. The convex circled hulls of pure tensors from pairs
 of basic zero-neighborhoods form a zero-neighborhood basis. -/
 theorem projectiveTensor_zero_basis {I J : Type*} {a : I → Prop} {b : J → Prop}
     {U : I → Set E} {V : J → Set F} (hU : (𝓝 0).HasBasis a U) (hV : (𝓝 0).HasBasis b V) :
@@ -2967,7 +3861,7 @@ private theorem continuousAt_projective_assoc_symm_reassoc {G : Type*}
   refine subset_absConvexHull ⟨x ⊗ₜ[ℂ] y, ?_, g, hg, rfl⟩
   exact hUV (subset_absConvexHull ⟨x, hx, y, hy, rfl⟩)
 
-/-- Paper: §C.2.3.2, p. 679. Rebracketing the projective tensor product is a linear
+/-- Paper: §C.2.3.2, p. 858. Rebracketing the projective tensor product is a linear
 topological isomorphism. -/
 theorem projectiveTensor_assoc {G : Type*} [AddCommGroup G] [Module ℂ G] [TopologicalSpace G]
     [PolynormableSpace ℂ G] [T2Space G] :
@@ -2996,7 +3890,7 @@ theorem projectiveTensor_assoc {G : Type*} [AddCommGroup G] [Module ℂ G] [Topo
       (TensorProduct.assoc ℂ E F G).symm.toLinearMap
       continuousAt_projective_assoc_symm_reassoc
 
-/-- Paper: §C.2.3.2, p. 679. The projective tensor product of Hausdorff factors is Hausdorff. -/
+/-- Paper: §C.2.3.2, p. 859. The projective tensor product of Hausdorff factors is Hausdorff. -/
 @[instance]
 theorem projectiveTensor_t2 : T2Space (ProjectiveTensor E F) := by
   let : SeparatingDual ℂ E := polynormableSpace_separatingDual ℂ E
@@ -3009,9 +3903,6 @@ theorem projectiveTensor_t2 : T2Space (ProjectiveTensor E F) := by
     (tensorDualForm v.1 v.2 : ProjectiveTensor E F →ₗ[ℂ] ℂ)).2 ?_
   exact ((v.1.continuous.comp continuous_fst).mul (v.2.continuous.comp continuous_snd)).congr
     fun xy ↦ (tensorDualForm_tmul v.1 v.2 xy.1 xy.2).symm
-
--- TODO(paper-gap): The claimed projective analogue of Lemma C.2.3.5 on p. 679 fails
--- for embeddings. Even finite-dimensional isometric inclusions can lose isometry.
 
 omit lcE sE lcF sF [TopologicalSpace E] [TopologicalSpace F] in
 open scoped Pointwise in
@@ -3143,17 +4034,16 @@ private theorem completedProjectiveTensor_summable_cofinite {ι : Type*}
       rw [map_smul_eq_mul, mul_comm]
       exact mul_le_mul_of_nonneg_right ((hM (mem_range_self i)).trans (le_max_left _ _)) (norm_nonneg _)
 
-/-- Paper: (C.2.3.16), p. 679. Every member of the completed projective tensor of Fréchet
-spaces is an absolutely weighted sum of pure tensors from two null sequences.
+/-- Paper: (C.2.3.16), p. 860. Every element of the completed projective tensor product of
+metrizable Hausdorff locally convex spaces is an absolutely weighted sum of pure tensors
+from two null sequences in the factors.
 Deviation: The sequences are reindexed from zero. -/
-theorem completedProjectiveTensor_exists_series (hE : IsFrechetTVS E) (hF : IsFrechetTVS F)
+theorem completedProjectiveTensor_exists_series [MetrizableSpace E] [MetrizableSpace F]
     (z : Completion (ProjectiveTensor E F)) :
     ∃ (c : ℕ → ℂ) (x : ℕ → E) (y : ℕ → F), Summable (fun n ↦ ‖c n‖) ∧
       Tendsto x atTop (𝓝 0) ∧ Tendsto y atTop (𝓝 0) ∧
       HasSum (fun n ↦ (Completion.coe' (α := ProjectiveTensor E F) (c n • (x n ⊗ₜ[ℂ] y n)))) z := by
   classical
-  let : MetrizableSpace E := hE.2.2.1
-  let : MetrizableSpace F := hF.2.2.1
   obtain ⟨U, hU⟩ := (𝓝 (0 : E)).exists_antitone_basis
   obtain ⟨V, hV⟩ := (𝓝 (0 : F)).exists_antitone_basis
   let T := ProjectiveTensor E F
@@ -3283,82 +4173,574 @@ theorem completedProjectiveTensor_exists_series (hE : IsFrechetTVS E) (hF : IsFr
   · simp only [Function.comp_def, cn, xy, he.extend_apply]
     exact htotal
 
--- Fréchet completeness of the factors is not used: the completion is already complete.
-set_option linter.unusedVariables false in
-/-- Paper: (C.2.3.16), p. 679. Conversely, every series of the displayed form converges.
+/-- Paper: (C.2.3.16), p. 860. For metrizable Hausdorff locally convex spaces, every
+absolutely weighted series of pure tensors from two null sequences in the factors
+converges in their completed projective tensor product.
 Deviation: The sequences are reindexed from zero. -/
-theorem completedProjectiveTensor_summable_series (hE : IsFrechetTVS E) (hF : IsFrechetTVS F)
+theorem completedProjectiveTensor_summable_series [MetrizableSpace E] [MetrizableSpace F]
     (c : ℕ → ℂ) (x : ℕ → E) (y : ℕ → F) (hc : Summable (fun n ↦ ‖c n‖))
     (hx : Tendsto x atTop (𝓝 0)) (hy : Tendsto y atTop (𝓝 0)) :
     Summable (fun n ↦ (Completion.coe' (α := ProjectiveTensor E F) (c n • (x n ⊗ₜ[ℂ] y n)))) := by
-  let P := ProjectiveTensor E F
-  have : UniformContinuousConstSMul ℂ P :=
-    uniformContinuousConstSMul_of_continuousConstSMul ℂ P
-  have : PolynormableSpace ℂ (Completion P) := polynormableSpace_completion
-  let tmul : E × F → P := fun v ↦ v.1 ⊗ₜ[ℂ] v.2
-  let z (n : ℕ) : Completion P := Completion.coe' (c n • tmul (x n, y n))
-  change Summable z
-  -- Joint continuity of pure tensors at zero makes `xₙ ⊗ yₙ` a null sequence.
-  have htmul : Tendsto (fun n ↦ tmul (x n, y n)) atTop (𝓝 (0 : P)) := by
-    have h :=
-      ((continuousAt_projectiveTensor_tmul_zero E F).tendsto.comp (hx.prodMk_nhds hy))
-    have h0 : ((0 : E × F).1 ⊗ₜ[ℂ] (0 : E × F).2 : P) = 0 := by
-      simp [Prod.fst_zero, Prod.snd_zero, TensorProduct.zero_tmul]
-    rw [h0] at h
-    exact h.congr fun _ ↦ rfl
-  rw [summable_iff_vanishing]
-  intro U hU
-  obtain ⟨q, hq, hqU⟩ :=
-    (PolynormableSpace.hasBasis_zero_ball ℂ (Completion P)).mem_iff.mp hU
-  have hcoe : Tendsto (fun n ↦ (tmul (x n, y n) : Completion P)) atTop (𝓝 0) := by
-    have h := ((Completion.continuous_coe (α := P)).tendsto (0 : P)).comp htmul
-    simp only [Completion.coe_zero] at h
-    exact h.congr fun _ ↦ rfl
-  have hb : Tendsto (fun n ↦ q (tmul (x n, y n) : Completion P)) atTop (𝓝 0) := by
-    have h := (hq.tendsto (0 : Completion P)).comp hcoe
-    simp only [map_zero q] at h
-    exact h.congr fun _ ↦ rfl
-  obtain ⟨M, hMpos, hM⟩ := (Metric.isBounded_range_of_tendsto _ hb).exists_pos_norm_le
-  have hbound (n : ℕ) : q (tmul (x n, y n) : Completion P) ≤ M := by
-    have hle := hM _ (mem_range_self n)
-    rwa [Real.norm_of_nonneg (apply_nonneg q _)] at hle
-  have hqz (n : ℕ) : q (z n) ≤ M * ‖c n‖ := by
-    have hsmul : (z n) = c n • (tmul (x n, y n) : Completion P) := by
-      simp [z]
-    rw [hsmul, map_smul_eq_mul, mul_comm M]
-    exact mul_le_mul_of_nonneg_left (hbound n) (norm_nonneg (c n))
-  have htri (t : Finset ℕ) : q (∑ n ∈ t, z n) ≤ ∑ n ∈ t, q (z n) := by
-    induction t using Finset.cons_induction with
-    | empty => simp [map_zero]
-    | cons a s ha ih =>
-      rw [Finset.sum_cons ha, Finset.sum_cons ha]
-      exact (map_add_le_add q _ _).trans (add_le_add le_rfl ih)
-  obtain ⟨s, hs⟩ := summable_iff_vanishing.mp hc (Metric.ball (0 : ℝ) (1 / M))
-    (Metric.ball_mem_nhds 0 (one_div_pos.mpr hMpos))
-  refine ⟨s, fun t ht ↦ ?_⟩
-  have htail : ∑ n ∈ t, ‖c n‖ < 1 / M := by
-    have hmem := hs t ht
-    rw [Metric.mem_ball, dist_zero_right,
-      Real.norm_of_nonneg (Finset.sum_nonneg fun n _ ↦ norm_nonneg _)] at hmem
-    exact hmem
-  have hlt : q (∑ n ∈ t, z n) < 1 :=
-    calc
-      q (∑ n ∈ t, z n) ≤ ∑ n ∈ t, q (z n) := htri t
-      _ ≤ ∑ n ∈ t, M * ‖c n‖ := Finset.sum_le_sum fun n _ ↦ hqz n
-      _ = M * ∑ n ∈ t, ‖c n‖ := by rw [← Finset.mul_sum]
-      _ < M * (1 / M) := mul_lt_mul_of_pos_left htail hMpos
-      _ = 1 := mul_one_div_cancel hMpos.ne'
-  exact hqU (q.mem_ball_zero.mpr hlt)
+  apply completedProjectiveTensor_summable_cofinite c x y hc
+  rw [Nat.cofinite_eq_atTop]
+  exact hx.prodMk_nhds hy
 
 end Projective
 
-/-- Paper: Proposition C.2.3.7, p. 679. Tensoring linear maps gives the algebraic
+/-- Paper: Proposition C.2.3.7, p. 861. Tensoring linear maps gives the algebraic
 map underlying the projective tensor map. -/
 def projectiveTensorMap {E F G H : Type*}
     [AddCommGroup E] [Module ℂ E] [TopologicalSpace E] [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]
     [AddCommGroup G] [Module ℂ G] [TopologicalSpace G] [AddCommGroup H] [Module ℂ H] [TopologicalSpace H]
     (f : E →ₗ[ℂ] G) (g : F →ₗ[ℂ] H) : ProjectiveTensor E F →ₗ[ℂ] ProjectiveTensor G H :=
   TensorProduct.map f g
+
+section ProjectiveProducts
+
+/-- A continuous factor seminorm vanishes on the part discarded by a suitable
+finite coordinate truncation. -/
+private theorem product_seminorm_vanishes_on_truncation {K : Type*} (X : K → Type*)
+    [DecidableEq K] [∀ k, AddCommGroup (X k)] [∀ k, Module ℂ (X k)]
+    [∀ k, TopologicalSpace (X k)] (p : Seminorm ℂ (∀ k, X k)) (hp : Continuous p) :
+    ∃ s : Finset K, ∀ x : (∀ k, X k), p (x - ∑ k ∈ s, Pi.single k (x k)) = 0 := by
+  obtain ⟨s, hs⟩ := product_seminorm_tail p hp
+  refine ⟨s, fun x ↦ hs (x - ∑ k ∈ s, Pi.single k (x k)) fun k hk ↦ ?_⟩
+  simp only [Pi.sub_apply, Finset.sum_apply]
+  rw [Finset.sum_eq_single_of_mem k hk, Pi.single_eq_same, sub_self]
+  exact fun i _ hi ↦ Pi.single_eq_of_ne hi.symm _
+
+/-- The projective universal property gives continuity of the tensor map. -/
+private theorem projectiveTensorMap_continuous_of_clm {X Y Z W : Type*}
+    [AddCommGroup X] [Module ℂ X] [TopologicalSpace X]
+    [AddCommGroup Y] [Module ℂ Y] [TopologicalSpace Y]
+    [AddCommGroup Z] [Module ℂ Z] [TopologicalSpace Z]
+    [AddCommGroup W] [Module ℂ W] [TopologicalSpace W]
+    (f : X →L[ℂ] Z) (g : Y →L[ℂ] W) :
+    Continuous (projectiveTensorMap f.toLinearMap g.toLinearMap) := by
+  apply continuous_projectiveTensor_of_continuousAt_tmul (projectiveTensor_withSeminorms Z W)
+  have hfg : Continuous (fun v : X × Y ↦ (f v.1, g v.2)) :=
+    (f.continuous.comp continuous_fst).prodMk (g.continuous.comp continuous_snd)
+  have hzero : (f (0 : X), g (0 : Y)) = 0 := by simp
+  exact (continuousAt_projectiveTensor_tmul_zero Z W).comp_of_eq hfg.continuousAt hzero
+
+variable {I J : Type*} (E : I → Type*) (F : J → Type*)
+  [∀ i, AddCommGroup (E i)] [∀ i, Module ℂ (E i)] [∀ i, TopologicalSpace (E i)]
+  [∀ j, AddCommGroup (F j)] [∀ j, Module ℂ (F j)] [∀ j, TopologicalSpace (F j)]
+  [∀ i, PolynormableSpace ℂ (E i)] [∀ i, T2Space (E i)]
+  [∀ j, PolynormableSpace ℂ (F j)] [∀ j, T2Space (F j)]
+
+/-- Each defining projective seminorm can be tested after a finite coordinate
+truncation, so the pairwise projections induce the projective uniformity. -/
+private theorem projectiveTensor_products_isUniformInducing :
+    IsUniformInducing (fun (z : ProjectiveTensor (∀ i, E i) (∀ j, F j)) (ij : I × J) ↦
+      projectiveTensorMap (LinearMap.proj ij.1) (LinearMap.proj ij.2) z) := by
+  classical
+  let A := ProjectiveTensor (∀ i, E i) (∀ j, F j)
+  let B (ij : I × J) := ProjectiveTensor (E ij.1) (F ij.2)
+  let P : A →ₗ[ℂ] (∀ ij, B ij) := LinearMap.pi fun ij ↦
+    projectiveTensorMap (LinearMap.proj ij.1) (LinearMap.proj ij.2)
+  change IsUniformInducing P
+  apply AddMonoidHom.isUniformInducing_of_isInducing
+  rw [IsTopologicalAddGroup.isInducing_iff_nhds_zero]
+  have hP : Continuous P := by
+    apply continuous_pi
+    intro ij
+    exact projectiveTensorMap_continuous_of_clm
+      (ContinuousLinearMap.proj ij.1 : (∀ i, E i) →L[ℂ] E ij.1)
+      (ContinuousLinearMap.proj ij.2 : (∀ j, F j) →L[ℂ] F ij.2)
+  refine le_antisymm ((hP.tendsto' 0 0 (map_zero P)).le_comap) ?_
+  apply (PolynormableSpace.hasBasis_zero_ball ℂ A).ge_iff.mpr
+  intro r hr
+  obtain ⟨p, q, hp, hq, hbound⟩ := projectiveTensor_pure_le_mul r
+    (hr.continuousAt.comp (continuousAt_projectiveTensor_tmul_zero (∀ i, E i) (∀ j, F j)))
+  obtain ⟨s, hs⟩ := product_seminorm_vanishes_on_truncation E p hp
+  obtain ⟨t, ht⟩ := product_seminorm_vanishes_on_truncation F q hq
+  let insert (ij : I × J) : B ij →ₗ[ℂ] A :=
+    projectiveTensorMap (LinearMap.single ℂ E ij.1) (LinearMap.single ℂ F ij.2)
+  let L : (∀ ij, B ij) →ₗ[ℂ] A :=
+    ∑ ij ∈ s ×ˢ t, (insert ij).comp (LinearMap.proj ij)
+  have hL : Continuous L := by
+    change Continuous (fun w ↦ L w)
+    simp only [L, LinearMap.sum_apply, LinearMap.comp_apply, LinearMap.proj_apply]
+    exact continuous_finsetSum _ fun ij _ ↦ (projectiveTensorMap_continuous_of_clm
+      (ContinuousLinearMap.single ℂ E ij.1) (ContinuousLinearMap.single ℂ F ij.2)).comp
+        (continuous_apply ij)
+  let R (x : ∀ i, E i) : ∀ i, E i := ∑ i ∈ s, Pi.single i (x i)
+  let S (y : ∀ j, F j) : ∀ j, F j := ∑ j ∈ t, Pi.single j (y j)
+  have hLP (x : ∀ i, E i) (y : ∀ j, F j) :
+      L (P (x ⊗ₜ[ℂ] y)) = R x ⊗ₜ[ℂ] S y := by
+    simp only [L, LinearMap.sum_apply, LinearMap.comp_apply, LinearMap.proj_apply]
+    change (∑ ij ∈ s ×ˢ t,
+      (Pi.single ij.1 (x ij.1)) ⊗ₜ[ℂ] (Pi.single ij.2 (y ij.2))) = _
+    rw [Finset.sum_product]
+    simp_rw [← TensorProduct.tmul_sum]
+    exact (TensorProduct.sum_tmul s (fun i ↦ Pi.single i (x i)) (S y)).symm
+  let T := (∀ i, E i) ⊗[ℂ] (∀ j, F j)
+  let D : T →ₗ[ℂ] T := LinearMap.id - L.comp P
+  have hzero (z : A) : r (D z) = 0 := by
+    induction z using TensorProduct.inductionOn with
+    | tmul x y =>
+      change r (x ⊗ₜ[ℂ] y - (show T from L (P (x ⊗ₜ[ℂ] y)))) = 0
+      rw [hLP, show x ⊗ₜ[ℂ] y - R x ⊗ₜ[ℂ] S y =
+          (x - R x) ⊗ₜ[ℂ] y + R x ⊗ₜ[ℂ] (y - S y) by
+        rw [TensorProduct.sub_tmul, TensorProduct.tmul_sub, sub_add_sub_cancel]]
+      let a : A := (x - R x) ⊗ₜ[ℂ] y
+      let b : A := R x ⊗ₜ[ℂ] (y - S y)
+      change r (a + b) = 0
+      have hx : p (x - R x) = 0 := hs x
+      have hy : q (y - S y) = 0 := ht y
+      have ha : r a ≤ 0 := by
+        have h : r a ≤ p (x - R x) * q y := hbound (x - R x) y
+        rwa [hx, zero_mul] at h
+      have hb : r b ≤ 0 := by
+        have h : r b ≤ p (R x) * q (y - S y) := hbound (R x) (y - S y)
+        rwa [hy, mul_zero] at h
+      exact le_antisymm ((map_add_le_add r a b).trans (add_nonpos ha hb)) (apply_nonneg _ _)
+    | add z w hz hw =>
+      rw [map_add D]
+      exact le_antisymm ((map_add_le_add r _ _).trans (by rw [hz, hw, add_zero])) (apply_nonneg _ _)
+  have hle (z : A) : r z ≤ r (L (P z)) := by
+    let d : A := D z
+    have hd : d + L (P z) = z := sub_add_cancel _ _
+    have hd₀ : r d = 0 := hzero z
+    have h := map_add_le_add r d (L (P z))
+    rwa [hd, hd₀, zero_add] at h
+  refine mem_comap.mpr ⟨L ⁻¹' r.ball 0 1,
+    (hL.tendsto' 0 0 (map_zero L)).eventually (r.ball_mem_nhds hr one_pos), ?_⟩
+  exact fun z hz ↦ r.mem_ball_zero.mpr ((hle z).trans_lt (r.mem_ball_zero.mp hz))
+
+/-- Paper: §C.2.3.2, p. 859. Finite products commute with the algebraic projective
+tensor product by the tensor products of the coordinate projections. -/
+theorem projectiveTensor_finiteProducts [Finite I] [Finite J] :
+    IsHomeomorph (fun (z : ProjectiveTensor (∀ i, E i) (∀ j, F j)) (ij : I × J) ↦
+      projectiveTensorMap (LinearMap.proj ij.1) (LinearMap.proj ij.2) z) := by
+  have hbij : Function.Bijective (fun (z : ProjectiveTensor (∀ i, E i) (∀ j, F j)) (ij : I × J) ↦
+      projectiveTensorMap (LinearMap.proj ij.1) (LinearMap.proj ij.2) z) :=
+    (injectiveTensor_finiteProducts E F).bijective
+  exact isHomeomorph_iff_isEmbedding_surjective.mpr
+    ⟨⟨(projectiveTensor_products_isUniformInducing E F).isInducing, hbij.injective⟩, hbij.surjective⟩
+
+/-- Paper: §C.2.3.2, p. 859. The completed coordinate projections identify the
+completed projective tensor of arbitrary products with the product of the pairwise completions. -/
+theorem completedProjectiveTensor_products :
+    IsHomeomorph (fun (z : Completion (ProjectiveTensor (∀ i, E i) (∀ j, F j))) (ij : I × J) ↦
+      Completion.map (projectiveTensorMap (LinearMap.proj ij.1) (LinearMap.proj ij.2)) z) := by
+  classical
+  let A := ProjectiveTensor (∀ i, E i) (∀ j, F j)
+  let B (ij : I × J) := ProjectiveTensor (E ij.1) (F ij.2)
+  let P (ij : I × J) : A →ₗ[ℂ] B ij :=
+    projectiveTensorMap (LinearMap.proj ij.1) (LinearMap.proj ij.2)
+  let coord (z : A) (ij : I × J) := P ij z
+  have hind : IsUniformInducing coord := projectiveTensor_products_isUniformInducing E F
+  have hd : DenseRange coord := by
+    intro w
+    apply mem_closure_iff_nhds.mpr
+    intro U hU
+    rw [nhds_pi] at hU
+    obtain ⟨s, W, hW, hsub⟩ := Filter.mem_pi'.mp hU
+    let L (ij : I × J) : B ij →ₗ[ℂ] A :=
+      projectiveTensorMap (LinearMap.single ℂ E ij.1) (LinearMap.single ℂ F ij.2)
+    let z : A := ∑ ij ∈ s, L ij (w ij)
+    refine ⟨coord z, hsub (fun ij hij ↦ ?_), z, rfl⟩
+    suffices h : coord z ij = w ij by
+      rw [h]
+      exact mem_of_mem_nhds (hW ij)
+    have hcompose (ij kl : I × J) : P ij (L kl (w kl)) =
+        TensorProduct.map (LinearMap.proj ij.1 ∘ₗ LinearMap.single ℂ E kl.1)
+          (LinearMap.proj ij.2 ∘ₗ LinearMap.single ℂ F kl.2) (w kl) :=
+      TensorProduct.map_map (LinearMap.proj ij.1 : (∀ i, E i) →ₗ[ℂ] E ij.1)
+        (LinearMap.proj ij.2 : (∀ j, F j) →ₗ[ℂ] F ij.2)
+        (LinearMap.single ℂ E kl.1) (LinearMap.single ℂ F kl.2) (w kl)
+    change P ij z = w ij
+    simp only [z, map_sum, hcompose]
+    let w₀ (kl : I × J) : E kl.1 ⊗[ℂ] F kl.2 := w kl
+    change (∑ kl ∈ s, TensorProduct.map (LinearMap.proj ij.1 ∘ₗ LinearMap.single ℂ E kl.1)
+      (LinearMap.proj ij.2 ∘ₗ LinearMap.single ℂ F kl.2) (w₀ kl)) = w₀ ij
+    rw [Finset.sum_eq_single_of_mem ij hij]
+    · rw [LinearMap.proj_comp_single_same, LinearMap.proj_comp_single_same,
+        TensorProduct.map_id, LinearMap.id_apply]
+    · intro kl _ hne
+      rcases ne_or_eq ij.1 kl.1 with h | h
+      · rw [LinearMap.proj_comp_single_ne _ _ _ _ h, TensorProduct.map_zero_left,
+          LinearMap.zero_apply]
+      · have h' : ij.2 ≠ kl.2 := fun he ↦ hne (Prod.ext h.symm he.symm)
+        rw [LinearMap.proj_comp_single_ne _ _ _ _ h', TensorProduct.map_zero_right,
+          LinearMap.zero_apply]
+  let C (w : ∀ ij, B ij) (ij : I × J) := (w ij : Completion (B ij))
+  have hC : IsUniformInducing C := by
+    have h (ij : I × J) := (Completion.isUniformInducing_coe (α := B ij)).comap_uniformity
+    rw [isUniformInducing_iff, Pi.uniformity, Filter.comap_iInf, Pi.uniformity]
+    simp_rw [Filter.comap_comap, ← h, Filter.comap_comap]
+    rfl
+  let pkg : AbstractCompletion A := {
+    space := ∀ ij, Completion (B ij)
+    coe := C ∘ coord
+    uniformStruct := inferInstance
+    complete := inferInstance
+    separation := inferInstance
+    isUniformInducing := hC.comp hind
+    dense := (DenseRange.piMap fun _ ↦ Completion.denseRange_coe).comp hd
+      hC.uniformContinuous.continuous }
+  let e : Completion A ≃ᵤ (∀ ij, Completion (B ij)) := Completion.cPkg.compareEquiv pkg
+  have he : (fun (z : Completion A) ij ↦ Completion.map (P ij) z) = e := by
+    refine Completion.ext (continuous_pi fun _ ↦ Completion.continuous_map) e.continuous fun z ↦ ?_
+    change _ = Completion.cPkg.compare pkg (Completion.cPkg.coe z)
+    rw [AbstractCompletion.compare_coe]
+    funext ij
+    exact Completion.map_coe (uniformContinuous_pi.mp hind.uniformContinuous ij) z
+  change IsHomeomorph (fun (z : Completion A) ij ↦ Completion.map (P ij) z)
+  rw [he]
+  exact e.toHomeomorph.isHomeomorph
+
+end ProjectiveProducts
+
+section SchwartzProduct
+
+open scoped ContDiff
+
+variable {X Y : Type*}
+  [NormedAddCommGroup X] [NormedSpace ℝ X]
+  [NormedAddCommGroup Y] [NormedSpace ℝ Y]
+
+private theorem norm_iteratedFDeriv_comp_contraction (f : SchwartzMap Y ℂ)
+    (a : X →L[ℝ] Y) (ha : ‖a‖ ≤ 1) (n : ℕ) (x : X) :
+    ‖iteratedFDeriv ℝ n (f ∘ a) x‖ ≤ ‖iteratedFDeriv ℝ n f (a x)‖ := by
+  rw [a.iteratedFDeriv_comp_right (f.smooth ⊤) x (mod_cast le_top)]
+  calc
+    _ ≤ ‖iteratedFDeriv ℝ n f (a x)‖ * ‖a‖ ^ n := by
+      simpa only [Finset.prod_const, Finset.card_univ, Fintype.card_fin] using
+        (iteratedFDeriv ℝ n f (a x)).norm_compContinuousLinearMap_le (fun _ ↦ a)
+    _ ≤ _ := mul_le_of_le_one_right (norm_nonneg _) (pow_le_one₀ (norm_nonneg _) ha)
+
+private def schwartzProductSeminorm (X : Type*) [NormedAddCommGroup X] [NormedSpace ℝ X]
+    (k n : ℕ) : Seminorm ℂ (SchwartzMap X ℂ) :=
+  (Finset.Iic (k, n)).sup (schwartzSeminormFamily ℂ X ℂ)
+
+private theorem schwartzProductSeminorm_continuous (k n : ℕ) :
+    Continuous (schwartzProductSeminorm X k n) :=
+  (schwartz_withSeminorms ℂ X ℂ).continuous_finsetSup_seminorm _
+
+private theorem schwartzProductSeminorm_le (f : SchwartzMap X ℂ)
+    {k n i j : ℕ} (hi : i ≤ k) (hj : j ≤ n) (x : X) :
+    ‖x‖ ^ i * ‖iteratedFDeriv ℝ j f x‖ ≤ schwartzProductSeminorm X k n f :=
+  (SchwartzMap.le_seminorm ℂ i j f x).trans
+    (Seminorm.le_finset_sup_apply (p := schwartzSeminormFamily ℂ X ℂ)
+      (s := Finset.Iic (k, n)) (x := f) (i := (i, j)) (Finset.mem_Iic.mpr ⟨hi, hj⟩))
+
+private def schwartzProductConstant (n : ℕ) : ℝ :=
+  ‖ContinuousLinearMap.mul ℝ ℂ‖ * (∑ i ∈ Finset.range (n + 1), (n.choose i : ℝ))
+
+private theorem schwartzProduct_bound (f : SchwartzMap X ℂ) (g : SchwartzMap Y ℂ)
+    (k n : ℕ) (z : X × Y) :
+    ‖z‖ ^ k * ‖iteratedFDeriv ℝ n (fun w : X × Y ↦ f w.1 * g w.2) z‖ ≤
+      schwartzProductConstant n * (schwartzProductSeminorm X k n f *
+        schwartzProductSeminorm Y k n g) := by
+  let fst := ContinuousLinearMap.fst ℝ X Y
+  let snd := ContinuousLinearMap.snd ℝ X Y
+  let B := ContinuousLinearMap.mul ℝ ℂ
+  let pf := schwartzProductSeminorm X k n f
+  let pg := schwartzProductSeminorm Y k n g
+  let a (i : ℕ) := ‖iteratedFDeriv ℝ i (f ∘ fst) z‖
+  let b (i : ℕ) := ‖iteratedFDeriv ℝ i (g ∘ snd) z‖
+  have hB := B.norm_iteratedFDeriv_le_of_bilinear ((f.smooth ⊤).comp fst.contDiff)
+    ((g.smooth ⊤).comp snd.contDiff) z (n := n) (mod_cast le_top)
+  change ‖iteratedFDeriv ℝ n (fun w : X × Y ↦ f w.1 * g w.2) z‖ ≤
+    ‖B‖ * ∑ i ∈ Finset.range (n + 1), (n.choose i : ℝ) * a i * b (n - i) at hB
+  have ha (i : ℕ) : a i ≤ ‖iteratedFDeriv ℝ i f z.1‖ :=
+    norm_iteratedFDeriv_comp_contraction f fst (ContinuousLinearMap.norm_fst_le ..) i z
+  have hb (i : ℕ) : b i ≤ ‖iteratedFDeriv ℝ i g z.2‖ :=
+    norm_iteratedFDeriv_comp_contraction g snd (ContinuousLinearMap.norm_snd_le ..) i z
+  have hterm (i : ℕ) (hi : i ∈ Finset.range (n + 1)) :
+      ‖z‖ ^ k * (a i * b (n - i)) ≤ pf * pg := by
+    have hin := Finset.mem_range_succ_iff.mp hi
+    have hni := Nat.sub_le n i
+    have hfa (k' : ℕ) (hkk' : k' ≤ k) : ‖z.1‖ ^ k' * a i ≤ pf :=
+      (mul_le_mul_of_nonneg_left (ha i) (by positivity)).trans
+        (schwartzProductSeminorm_le f hkk' hin z.1)
+    have hgb (k' : ℕ) (hkk' : k' ≤ k) : ‖z.2‖ ^ k' * b (n - i) ≤ pg :=
+      (mul_le_mul_of_nonneg_left (hb (n - i)) (by positivity)).trans
+        (schwartzProductSeminorm_le g hkk' hni z.2)
+    rw [Prod.norm_def]
+    rcases le_total ‖z.1‖ ‖z.2‖ with h | h
+    · rw [max_eq_right h, mul_left_comm]
+      exact mul_le_mul (by simpa only [pow_zero, one_mul] using hfa 0 (Nat.zero_le k))
+        (hgb k le_rfl) (by positivity) (apply_nonneg _ _)
+    · rw [max_eq_left h, ← mul_assoc]
+      exact mul_le_mul (hfa k le_rfl)
+        (by simpa only [pow_zero, one_mul] using hgb 0 (Nat.zero_le k))
+        (by positivity) (apply_nonneg _ _)
+  change _ ≤ (‖B‖ * ∑ i ∈ Finset.range (n + 1), (n.choose i : ℝ)) * (pf * pg)
+  refine (mul_le_mul_of_nonneg_left hB (by positivity)).trans ?_
+  rw [← mul_assoc, mul_comm (‖z‖ ^ k) ‖B‖, mul_assoc, Finset.mul_sum, mul_assoc, Finset.sum_mul]
+  apply mul_le_mul_of_nonneg_left _ (norm_nonneg B)
+  refine Finset.sum_le_sum fun i hi ↦ ?_
+  calc
+    _ = (n.choose i : ℝ) * (‖z‖ ^ k * (a i * b (n - i))) := by ring
+    _ ≤ _ := mul_le_mul_of_nonneg_left (hterm i hi) (Nat.cast_nonneg _)
+
+private def schwartzProduct (f : SchwartzMap X ℂ) (g : SchwartzMap Y ℂ) :
+    SchwartzMap (X × Y) ℂ where
+  toFun z := f z.1 * g z.2
+  smooth' := ((f.smooth ⊤).comp contDiff_fst).mul ((g.smooth ⊤).comp contDiff_snd)
+  decay' := fun k n ↦ ⟨_, schwartzProduct_bound f g k n⟩
+
+private theorem schwartzProduct_apply (f : SchwartzMap X ℂ) (g : SchwartzMap Y ℂ) (x : X × Y) :
+    schwartzProduct f g x = f x.1 * g x.2 := rfl
+
+/-- The product of Schwartz functions in separate variables linearizes continuously
+on the projective tensor product. -/
+private theorem schwartzProjective_forward :
+    ∃ L : ProjectiveTensor (SchwartzMap X ℂ) (SchwartzMap Y ℂ) →L[ℂ] SchwartzMap (X × Y) ℂ,
+      ∀ f g z, L (f ⊗ₜ[ℂ] g) z = f z.1 * g z.2 := by
+  let B : SchwartzMap X ℂ →ₗ[ℂ] SchwartzMap Y ℂ →ₗ[ℂ] SchwartzMap (X × Y) ℂ :=
+    { toFun := fun f ↦
+        { toFun := schwartzProduct f
+          map_add' := fun g h ↦ SchwartzMap.ext fun z ↦ by simp [schwartzProduct_apply, mul_add]
+          map_smul' := fun c g ↦ SchwartzMap.ext fun z ↦ by
+            simp [schwartzProduct_apply, mul_left_comm] }
+      map_add' := fun f h ↦ LinearMap.ext fun g ↦ SchwartzMap.ext fun z ↦ by
+        change (f z.1 + h z.1) * g z.2 = _
+        rw [add_mul]
+        rfl
+      map_smul' := fun c f ↦ LinearMap.ext fun g ↦ SchwartzMap.ext fun z ↦ by
+        change (c * f z.1) * g z.2 = c * (f z.1 * g z.2)
+        exact mul_assoc _ _ _ }
+  let L : ProjectiveTensor (SchwartzMap X ℂ) (SchwartzMap Y ℂ) →ₗ[ℂ] SchwartzMap (X × Y) ℂ :=
+    TensorProduct.lift B
+  refine ⟨⟨L, ?_⟩, fun f g z ↦ rfl⟩
+  refine (schwartz_withSeminorms ℂ (X × Y) ℂ).continuous_of_continuous_comp L fun ⟨k, n⟩ ↦ ?_
+  let r : Seminorm ℂ (SchwartzMap X ℂ ⊗[ℂ] SchwartzMap Y ℂ) :=
+    (SchwartzMap.seminorm ℂ k n).comp L
+  have hr : ContinuousAt (fun v : SchwartzMap X ℂ × SchwartzMap Y ℂ ↦ r (v.1 ⊗ₜ[ℂ] v.2)) 0 := by
+    have hnonneg : 0 ≤ schwartzProductConstant n := by
+      unfold schwartzProductConstant
+      positivity
+    have hle (v : SchwartzMap X ℂ × SchwartzMap Y ℂ) :
+        r (v.1 ⊗ₜ[ℂ] v.2) ≤ schwartzProductConstant n * (schwartzProductSeminorm X k n v.1 *
+          schwartzProductSeminorm Y k n v.2) := by
+      change SchwartzMap.seminorm ℂ k n (schwartzProduct v.1 v.2) ≤ _
+      exact SchwartzMap.seminorm_le_bound ℂ k n _ (by positivity) (schwartzProduct_bound v.1 v.2 k n)
+    have hlim : Tendsto (fun v : SchwartzMap X ℂ × SchwartzMap Y ℂ ↦
+        schwartzProductConstant n * (schwartzProductSeminorm X k n v.1 *
+          schwartzProductSeminorm Y k n v.2)) (𝓝 0) (𝓝 0) := by
+      let hp := schwartzProductSeminorm_continuous (X := X) k n
+      let hq := schwartzProductSeminorm_continuous (X := Y) k n
+      exact (continuous_const.mul ((hp.comp continuous_fst).mul (hq.comp continuous_snd))).tendsto'
+        _ _ (by simp)
+    change Tendsto _ _ (𝓝 (r ((0 : SchwartzMap X ℂ) ⊗ₜ[ℂ] (0 : SchwartzMap Y ℂ))))
+    rw [TensorProduct.zero_tmul, map_zero r]
+    exact tendsto_const_nhds.squeeze hlim (fun v ↦ apply_nonneg r _) hle
+  let fam : SeminormFamily ℂ (SchwartzMap X ℂ ⊗[ℂ] SchwartzMap Y ℂ)
+      {q : Seminorm ℂ (SchwartzMap X ℂ ⊗[ℂ] SchwartzMap Y ℂ) //
+        ContinuousAt (fun v : SchwartzMap X ℂ × SchwartzMap Y ℂ ↦ q (v.1 ⊗ₜ[ℂ] v.2)) 0} :=
+    Subtype.val
+  exact (withGeneratingSeminorms_spec _ fam).continuous_seminorm ⟨r, hr⟩
+
+end SchwartzProduct
+
+section EuclideanSchwartzKernel
+
+local notation:max "D" n:arg => EuclideanSpace ℝ (Fin n)
+local notation:max "S" n:arg => SchwartzMap (D n) ℂ
+
+private def euclideanSplit (n m : ℕ) : D (n + m) ≃L[ℝ] D n × D m :=
+  LinearEquiv.toContinuousLinearEquiv
+    { toEquiv := (WithLp.equiv 2 (Fin (n + m) → ℝ)).trans
+        ((Fin.appendEquiv n m).symm.trans
+          (Equiv.prodCongr (WithLp.equiv 2 (Fin n → ℝ)).symm
+            (WithLp.equiv 2 (Fin m → ℝ)).symm))
+      map_add' := fun _ _ ↦ rfl
+      map_smul' := fun _ _ ↦ rfl }
+
+private theorem hermite_product (n m : ℕ) (a : Fin (n + m) → ℕ) (x : D (n + m)) :
+    let ab := (Fin.appendEquiv n m).symm a
+    let xy := euclideanSplit n m x
+    euclideanHermiteFunction a x =
+      euclideanHermiteFunction ab.1 xy.1 * euclideanHermiteFunction ab.2 xy.2 := by
+  simp only [euclideanHermiteFunction_apply_prod]
+  rw [Fin.prod_univ_add, Complex.ofReal_mul]
+  rfl
+
+private theorem euclideanHermiteWeight_split (n m : ℕ) (a : Fin (n + m) → ℕ) :
+    let ab := (Fin.appendEquiv n m).symm a
+    euclideanHermiteWeight ab.1 ≤ euclideanHermiteWeight a ∧ euclideanHermiteWeight ab.2 ≤ euclideanHermiteWeight a := by
+  intro ab
+  have hsum : (∑ i, a i) = (∑ i, ab.1 i) + ∑ i, ab.2 i := Fin.sum_univ_add a
+  simp only [euclideanHermiteWeight_def, hsum]
+  exact ⟨add_le_add le_rfl (Nat.cast_le.mpr (Nat.le_add_right _ _)),
+    add_le_add le_rfl (Nat.cast_le.mpr (Nat.le_add_left _ _))⟩
+
+/-- A projective seminorm of the tensor of two Hermite functions grows at most
+polynomially in the combined multi-index. -/
+private theorem hermiteTensor_growth (n m : ℕ)
+    (r : Seminorm ℂ (S n ⊗[ℂ] S m))
+    (hr : ContinuousAt (fun v : S n × S m ↦ r (v.1 ⊗ₜ[ℂ] v.2)) 0) :
+    ∃ (C : ℝ) (k : ℕ), 0 ≤ C ∧ ∀ a : Fin (n + m) → ℕ,
+      let b := (Fin.appendEquiv n m).symm a
+      r (euclideanHermiteFunction b.1 ⊗ₜ[ℂ] euclideanHermiteFunction b.2) ≤ C * euclideanHermiteWeight a ^ k := by
+  let : PolynormableSpace ℂ (S n) := (schwartz_withSeminorms ℂ (D n) ℂ).toPolynormableSpace
+  let : PolynormableSpace ℂ (S m) := (schwartz_withSeminorms ℂ (D m) ℂ).toPolynormableSpace
+  obtain ⟨p, q, hp, hq, hle⟩ := projectiveTensor_pure_le_mul r hr
+  obtain ⟨C, k, hC, hCp⟩ := euclideanHermiteFunction_seminorm_le p hp
+  obtain ⟨M, l, hM, hMq⟩ := euclideanHermiteFunction_seminorm_le q hq
+  refine ⟨C * M, k + l, mul_nonneg hC hM, fun a ↦ ?_⟩
+  let b := (Fin.appendEquiv n m).symm a
+  obtain ⟨h₁, h₂⟩ := euclideanHermiteWeight_split n m a
+  calc
+    _ ≤ p (euclideanHermiteFunction b.1) * q (euclideanHermiteFunction b.2) := hle _ _
+    _ ≤ (C * euclideanHermiteWeight a ^ k) * (M * euclideanHermiteWeight a ^ l) := by
+      have hp₀ := (hCp b.1).trans (mul_le_mul_of_nonneg_left
+        (pow_le_pow_left₀ (zero_le_one.trans (euclideanHermiteWeight_one_le b.1)) h₁ _) hC)
+      have hq₀ := (hMq b.2).trans (mul_le_mul_of_nonneg_left
+        (pow_le_pow_left₀ (zero_le_one.trans (euclideanHermiteWeight_one_le b.2)) h₂ _) hM)
+      exact mul_le_mul hp₀ hq₀ (apply_nonneg _ _) (mul_nonneg hC
+        (pow_nonneg (zero_le_one.trans (euclideanHermiteWeight_one_le a)) _))
+    _ = _ := by rw [pow_add]; ring
+
+/-- A continuous linear map on the projective tensor product is determined by
+its values on tensors of Hermite functions. -/
+private theorem continuousLinearMap_eq_zero_of_euclideanHermiteTensors {E : Type*} [AddCommGroup E]
+    [Module ℂ E] [TopologicalSpace E] [ContinuousAdd E] [T2Space E] (n m : ℕ)
+    (L : ProjectiveTensor (S n) (S m) →L[ℂ] E)
+    (hL : ∀ (a : Fin n → ℕ) (b : Fin m → ℕ),
+      L (euclideanHermiteFunction a ⊗ₜ[ℂ] euclideanHermiteFunction b) = 0)
+    (z : ProjectiveTensor (S n) (S m)) : L z = 0 := by
+  let X := S n
+  let Y := S m
+  let T := ProjectiveTensor X Y
+  let : PolynormableSpace ℂ X := (schwartz_withSeminorms ℂ (D n) ℂ).toPolynormableSpace
+  let : PolynormableSpace ℂ Y := (schwartz_withSeminorms ℂ (D m) ℂ).toPolynormableSpace
+  let tmul : X × Y → T := fun v ↦ v.1 ⊗ₜ[ℂ] v.2
+  have htmul : Continuous tmul :=
+    (continuous_projectiveTensor_iff (E := X) (F := Y) (LinearMap.id : T →ₗ[ℂ] T)).mp continuous_id
+  have h (f : X) (g : Y) : L (f ⊗ₜ[ℂ] g) = 0 := by
+    let Lx : X →ₗ[ℂ] E := L.toLinearMap.comp ((TensorProduct.mk ℂ X Y).flip g)
+    have hx : Continuous Lx := L.continuous.comp (htmul.comp
+      (continuous_id.prodMk continuous_const))
+    apply continuousLinearMap_eq_zero_of_euclideanHermite (⟨Lx, hx⟩ : X →L[ℂ] E) _ f
+    intro a
+    let Ly : Y →ₗ[ℂ] E := L.toLinearMap.comp (TensorProduct.mk ℂ X Y (euclideanHermiteFunction a))
+    have hy : Continuous Ly := L.continuous.comp
+      (htmul.comp (continuous_const.prodMk continuous_id))
+    exact continuousLinearMap_eq_zero_of_euclideanHermite (⟨Ly, hy⟩ : Y →L[ℂ] E) (hL a) g
+  induction z using TensorProduct.inductionOn with
+  | tmul f g => exact h f g
+  | add v w hv hw =>
+    let v₀ : T := v
+    let w₀ : T := w
+    change L (v₀ + w₀) = 0
+    rw [map_add L]
+    have hv₀ : L v₀ = 0 := hv
+    have hw₀ : L w₀ = 0 := hw
+    rw [hv₀, hw₀, add_zero]
+
+/-- Paper: §C.2.2.3, p. 849. The completed projective tensor product of two Euclidean
+Schwartz spaces is continuously linearly equivalent to the Schwartz space on the product.
+The equivalence sends each elementary tensor to the product of its two functions. -/
+theorem euclideanSchwartz_projectiveKernel (n m : ℕ) :
+    ∃ e : Completion (ProjectiveTensor (S n) (S m)) ≃L[ℂ] SchwartzMap (D n × D m) ℂ,
+      ∀ (f : S n) (g : S m) (x : D n) (y : D m),
+        e (Completion.coe' (α := ProjectiveTensor (S n) (S m)) (f ⊗ₜ[ℂ] g)) (x, y) =
+          f x * g y := by
+  classical
+  let X := S n
+  let Y := S m
+  let K := SchwartzMap (D n × D m) ℂ
+  let T := ProjectiveTensor X Y
+  let Q := Completion T
+  let D₀ := S (n + m)
+  let j : T →L[ℂ] Q := Completion.toComplL
+  let : PolynormableSpace ℂ X := (schwartz_withSeminorms ℂ (D n) ℂ).toPolynormableSpace
+  let : PolynormableSpace ℂ Y := (schwartz_withSeminorms ℂ (D m) ℂ).toPolynormableSpace
+  let : PolynormableSpace ℂ Q := polynormableSpace_completion
+  let : CompleteSpace K := completeSpace_schwartzMap
+  obtain ⟨P, hP⟩ := schwartzProjective_forward (X := D n) (Y := D m)
+  let F : Q →L[ℂ] K := P.fromCompletion
+  let V : K →L[ℂ] D₀ := SchwartzMap.compCLMOfContinuousLinearEquiv ℂ (euclideanSplit n m)
+  have hV : Function.Injective V := by
+    intro f g he
+    apply SchwartzMap.ext
+    intro x
+    obtain ⟨y, rfl⟩ := (euclideanSplit n m).surjective x
+    exact congrArg (fun h : D₀ ↦ h y) he
+  have hF (x : X) (y : Y) (z : D n × D m) : F (j (x ⊗ₜ[ℂ] y)) z = x z.1 * y z.2 := by
+    let t : T := x ⊗ₜ[ℂ] y
+    change P.fromCompletion (t : Completion T) z = _
+    rw [P.fromCompletion_apply_coe t]
+    exact hP x y z
+  let u (a : Fin (n + m) → ℕ) : Q :=
+    let b := (Fin.appendEquiv n m).symm a
+    j (euclideanHermiteFunction b.1 ⊗ₜ[ℂ] euclideanHermiteFunction b.2)
+  have huF (a : Fin (n + m) → ℕ) : V (F (u a)) = euclideanHermiteFunction a := by
+    apply SchwartzMap.ext
+    intro x
+    change F (u a) (euclideanSplit n m x) = _
+    exact (hF _ _ _).trans (hermite_product n m a x).symm
+  let tmul : X × Y → T := fun v ↦ v.1 ⊗ₜ[ℂ] v.2
+  have htmul : Continuous tmul :=
+    (continuous_projectiveTensor_iff (E := X) (F := Y) (LinearMap.id : T →ₗ[ℂ] T)).mp continuous_id
+  have hu (r : Seminorm ℂ Q) (hr : Continuous r) :
+      ∃ (C : ℝ) (k : ℕ), 0 ≤ C ∧ ∀ a, r (u a) ≤ C * euclideanHermiteWeight a ^ k := by
+    let r' : Seminorm ℂ (X ⊗[ℂ] Y) := r.comp j.toLinearMap
+    have hr' : ContinuousAt (fun v : X × Y ↦ r' (v.1 ⊗ₜ[ℂ] v.2)) 0 :=
+      ((hr.comp j.continuous).comp htmul).continuousAt
+    exact hermiteTensor_growth n m r' hr'
+  -- The weighted coefficient bounds give a continuous synthesis map into the completion.
+  obtain ⟨R, hR⟩ := exists_euclideanHermite_synthesis (n + m) u hu
+  let G := R.comp V
+  have hright (g : K) : F (G g) = g := by
+    apply hV
+    have ha := (hR (V g)).mapL (V.comp F)
+    have hb := euclideanHermite_hasSum (V g)
+    simp only [map_smul, ContinuousLinearMap.comp_apply, huF] at ha
+    exact ha.unique hb
+  have hGu (a : Fin (n + m) → ℕ) : G (F (u a)) = u a := by
+    change R (V (F (u a))) = u a
+    rw [huF]
+    have hs := hR (V (F (u a)))
+    rw [huF] at hs
+    simp_rw [euclideanHermiteCoefficient_hermite, ite_smul, one_smul, zero_smul] at hs
+    apply hs.unique
+    have he : (fun b ↦ if b = a then u b else 0) = (fun b ↦ if b = a then u a else 0) := by
+      funext b
+      split_ifs with h
+      · rw [h]
+      · rfl
+    rw [he]
+    exact hasSum_ite_eq _ _
+  let A : Q →L[ℂ] Q := G.comp F - ContinuousLinearMap.id ℂ Q
+  have hA (a : Fin n → ℕ) (b : Fin m → ℕ) :
+      A (j (euclideanHermiteFunction a ⊗ₜ[ℂ] euclideanHermiteFunction b)) = 0 := by
+    let c := Fin.appendEquiv n m (a, b)
+    have hc : u c = j (euclideanHermiteFunction a ⊗ₜ[ℂ] euclideanHermiteFunction b) := by
+      change j (_ ⊗ₜ[ℂ] _) = _
+      simp only [c, Equiv.symm_apply_apply]
+    rw [← hc]
+    change G (F (u c)) - u c = 0
+    rw [hGu, sub_self]
+  have hleft (z : Q) : G (F z) = z := by
+    suffices hh : A z = 0 by exact sub_eq_zero.mp hh
+    have hh : (A : Q → Q) = fun _ ↦ 0 := by
+      refine Completion.ext A.continuous continuous_const fun t ↦ ?_
+      exact continuousLinearMap_eq_zero_of_euclideanHermiteTensors n m (A.comp j) hA t
+    exact congrFun hh z
+  let e := ContinuousLinearEquiv.equivOfInverse F G hleft hright
+  exact ⟨e, fun f g x y ↦ hF f g (x, y)⟩
+
+/-- Paper: §C.2.2.3, p. 849. A family of algebraic tensors tends to zero along a filter
+in the projective topology exactly when its image tends to zero in the product Schwartz space. -/
+theorem euclideanSchwartz_projectiveKernel_tendsto_zero (n m : ℕ) {ι : Type*} (l : Filter ι)
+    (u : ι → ProjectiveTensor (S n) (S m)) :
+    let e := (euclideanSchwartz_projectiveKernel n m).choose
+    Tendsto (fun i ↦ e (Completion.coe' (α := ProjectiveTensor (S n) (S m)) (u i))) l (𝓝 0) ↔
+      Tendsto u l (𝓝 0) := by
+  intro e
+  let T := ProjectiveTensor (S n) (S m)
+  have h := e.toHomeomorph.isInducing.comp (Completion.isUniformInducing_coe T).isInducing
+  simpa only [Function.comp_def, ContinuousLinearEquiv.coe_toHomeomorph, Completion.coe_zero,
+    map_zero] using (h.tendsto_nhds_iff (f := u) (l := l) (y := (0 : T))).symm
+
+end EuclideanSchwartzKernel
 
 section ProjectiveCompletion
 
@@ -3417,7 +4799,7 @@ private theorem exists_completedProjectiveTensor_bilinear :
     · rw [← Completion.coe_smul c d]
       simp only [hcoe, map_smul]
 
-/-- Paper: §C.2.3.2, p. 679. Completing the two factors induces an isomorphism on
+/-- Paper: §C.2.3.2, p. 859. Completing the two factors induces an isomorphism on
 completed projective tensors. -/
 theorem completedProjectiveTensor_completionFactors :
     IsHomeomorph (Completion.map (projectiveTensorMap
@@ -3486,7 +4868,7 @@ variable {E F G H : Type*}
   [AddCommGroup H] [Module ℂ H] [TopologicalSpace H] [PolynormableSpace ℂ H] [T2Space H]
 variable (f : E →L[ℂ] G) (g : F →L[ℂ] H) (hf : IsQuotientMap f) (hg : IsQuotientMap g)
 
-/-- Paper: Proposition C.2.3.7, p. 679. The projective tensor map sends a pure tensor
+/-- Paper: Proposition C.2.3.7, p. 861. The projective tensor map sends a pure tensor
 to the tensor of the two images. -/
 theorem projectiveTensorMap_tmul (x : E) (y : F) :
     projectiveTensorMap f.toLinearMap g.toLinearMap (x ⊗ₜ[ℂ] y) = f x ⊗ₜ[ℂ] g y :=
@@ -3508,7 +4890,7 @@ private theorem continuous_withGeneratingSeminorms_of_comp {X Y : Type*} [AddCom
   rw [← hi]
   rfl
 
-/-- Paper: §C.2.3.2, p. 679. Tensoring continuous linear maps gives a continuous
+/-- Paper: §C.2.3.2, p. 858. Tensoring continuous linear maps gives a continuous
 projective tensor map, hence a map of additive completions. -/
 theorem projectiveTensorMap_continuous :
     Continuous (projectiveTensorMap f.toLinearMap g.toLinearMap) := by
@@ -3517,6 +4899,636 @@ theorem projectiveTensorMap_continuous :
   have hfg : Continuous (fun v : E × F ↦ (f v.1, g v.2)) := by fun_prop
   change ContinuousAt ((fun w : G × H ↦ q.val (w.1 ⊗ₜ[ℂ] w.2)) ∘ fun v : E × F ↦ (f v.1, g v.2)) 0
   exact ContinuousAt.comp_of_eq q.property hfg.continuousAt (by simp)
+
+/-- A dense additive embedding identifies the two uniform completions. -/
+private theorem completion_map_isHomeomorph_of_denseEmbedding {A B : Type*}
+    [AddCommGroup A] [UniformSpace A] [IsUniformAddGroup A]
+    [AddCommGroup B] [UniformSpace B] [IsUniformAddGroup B]
+    (L : A →+ B) (hL : IsDenseEmbedding L) : IsHomeomorph (Completion.map L) := by
+  have h := AddMonoidHom.isUniformInducing_of_isInducing hL.isInducing
+  have hmap : IsUniformInducing (Completion.map L) :=
+    Completion.isUniformInducing_extension ((Completion.isUniformInducing_coe B).comp h)
+  have hd : DenseRange (Completion.map L) := by
+    apply DenseRange.of_comp (g := Completion.coe' (α := A))
+    simpa only [Function.comp_def, Completion.map_coe h.uniformContinuous] using
+      Completion.denseRange_coe.comp hL.dense (Completion.continuous_coe B)
+  have hclosed := hmap.isComplete_range.isClosed
+  refine isHomeomorph_iff_isEmbedding_surjective.mpr ⟨hmap.isUniformEmbedding.isEmbedding, ?_⟩
+  intro z
+  change z ∈ range (Completion.map L)
+  rw [← hclosed.closure_eq]
+  exact hd z
+
+/-- For a dense linear embedding, the inverse on completions restricts to a continuous map
+from the target into the completion of the source. -/
+private theorem exists_completion_retraction {A B : Type*}
+    [AddCommGroup A] [Module ℂ A] [UniformSpace A] [IsUniformAddGroup A]
+    [ContinuousConstSMul ℂ A] [AddCommGroup B] [Module ℂ B] [UniformSpace B]
+    [IsUniformAddGroup B] [ContinuousConstSMul ℂ B]
+    (L : A →L[ℂ] B) (hL : IsDenseEmbedding L) :
+    ∃ l : B →L[ℂ] Completion A, ∀ a : A, l (L a) = (a : Completion A) := by
+  have h : IsHomeomorph L.completion :=
+    completion_map_isHomeomorph_of_denseEmbedding L.toAddMonoidHom hL
+  let e := ContinuousLinearEquiv.ofIsHomeomorph
+    (LinearEquiv.ofBijective L.completion.toLinearMap h.bijective) h
+  refine ⟨e.symm.toContinuousLinearMap.comp Completion.toComplL, fun a ↦ ?_⟩
+  change e.symm (Completion.coe' (α := B) (L a)) = _
+  rw [← L.completion_apply_coe]
+  exact e.symm_apply_apply (a : Completion A)
+
+/-- Paper: §C.2.3.2, p. 859. The projective tensor map of two dense topological
+embeddings is a topological embedding with dense image. -/
+theorem projectiveTensorMap_isDenseEmbedding (hf : IsDenseEmbedding f) (hg : IsDenseEmbedding g) :
+    IsDenseEmbedding (projectiveTensorMap f.toLinearMap g.toLinearMap) := by
+  let : IsTopologicalAddGroup E := PolynormableSpace.isTopologicalAddGroup ℂ E
+  let : IsTopologicalAddGroup F := PolynormableSpace.isTopologicalAddGroup ℂ F
+  let : UniformSpace E := IsTopologicalAddGroup.rightUniformSpace E
+  let : UniformSpace F := IsTopologicalAddGroup.rightUniformSpace F
+  let : ContinuousSMul ℂ E := PolynormableSpace.continuousSMul ℂ E
+  let : ContinuousSMul ℂ F := PolynormableSpace.continuousSMul ℂ F
+  let : IsTopologicalAddGroup G := PolynormableSpace.isTopologicalAddGroup ℂ G
+  let : IsTopologicalAddGroup H := PolynormableSpace.isTopologicalAddGroup ℂ H
+  let : UniformSpace G := IsTopologicalAddGroup.rightUniformSpace G
+  let : UniformSpace H := IsTopologicalAddGroup.rightUniformSpace H
+  let : IsUniformAddGroup E := isUniformAddGroup_of_addCommGroup
+  let : IsUniformAddGroup F := isUniformAddGroup_of_addCommGroup
+  let : IsUniformAddGroup G := isUniformAddGroup_of_addCommGroup
+  let : IsUniformAddGroup H := isUniformAddGroup_of_addCommGroup
+  let : ContinuousSMul ℂ G := PolynormableSpace.continuousSMul ℂ G
+  let : ContinuousSMul ℂ H := PolynormableSpace.continuousSMul ℂ H
+  obtain ⟨f', hf'⟩ := exists_completion_retraction f hf
+  obtain ⟨g', hg'⟩ := exists_completion_retraction g hg
+  obtain ⟨B, hB, hcoe⟩ := exists_completedProjectiveTensor_bilinear E F
+  let : PolynormableSpace ℂ (Completion (ProjectiveTensor E F)) := polynormableSpace_completion
+  let L : ProjectiveTensor G H →ₗ[ℂ] Completion (ProjectiveTensor E F) :=
+    TensorProduct.lift ((B.comp f'.toLinearMap).compl₂ g'.toLinearMap)
+  have hL : Continuous L := (continuous_projectiveTensor_iff L).2
+    (hB.comp (f'.continuous.prodMap g'.continuous))
+  let T := projectiveTensorMap f.toLinearMap g.toLinearMap
+  have hcomp : L.comp T = (Completion.toComplL :
+      ProjectiveTensor E F →L[ℂ] Completion (ProjectiveTensor E F)).toLinearMap := by
+    apply TensorProduct.ext'
+    intro x y
+    change L (T (x ⊗ₜ[ℂ] y)) = _
+    rw [projectiveTensorMap_tmul]
+    change B (f' (f x)) (g' (g y)) = _
+    rw [hf', hg']
+    exact hcoe x y
+  have hEmb : IsEmbedding T := by
+    refine IsEmbedding.of_comp (projectiveTensorMap_continuous f g) hL ?_
+    change IsEmbedding (L.comp T)
+    rw [hcomp]
+    exact (Completion.isUniformEmbedding_coe (ProjectiveTensor E F)).isEmbedding
+  refine { hEmb with dense := ?_ }
+  let S := T.range.topologicalClosure
+  intro z
+  change z ∈ S
+  change G ⊗[ℂ] H at z
+  induction z using TensorProduct.inductionOn with
+  | tmul x y =>
+    have hxy : (x, y) ∈ closure (range (Prod.map f g)) := (hf.dense.prodMap hg.dense) (x, y)
+    let tmul : G × H → ProjectiveTensor G H := fun w ↦ w.1 ⊗ₜ[ℂ] w.2
+    refine closure_minimal (t := tmul ⁻¹' (S : Set (ProjectiveTensor G H)))
+      ?_ (T.range.isClosed_topologicalClosure.preimage continuous_projectiveTensor_tmul) hxy
+    rintro _ ⟨⟨a, b⟩, rfl⟩
+    exact T.range.le_topologicalClosure ⟨a ⊗ₜ[ℂ] b, projectiveTensorMap_tmul f g a b⟩
+  | add x y hx hy => exact S.add_mem hx hy
+
+/-- Paper: §C.2.3.2, p. 859. Two dense topological embeddings induce an isomorphism
+of the completed projective tensor products. -/
+theorem completedProjectiveTensorMap_isHomeomorph (hf : IsDenseEmbedding f) (hg : IsDenseEmbedding g) :
+    IsHomeomorph (Completion.map (projectiveTensorMap f.toLinearMap g.toLinearMap)) := by
+  exact completion_map_isHomeomorph_of_denseEmbedding
+    (projectiveTensorMap f.toLinearMap g.toLinearMap).toAddMonoidHom
+    (projectiveTensorMap_isDenseEmbedding f g hf hg)
+
+section SignSpan
+
+open MeasureTheory
+open scoped ENNReal NNReal
+
+local notation "Coin" => (ℕ → Bool)
+private def coinMeasure : Measure Coin :=
+  Measure.infinitePi (fun _ : ℕ ↦ ProbabilityTheory.uniformOn (univ : Set Bool))
+
+private instance : IsProbabilityMeasure coinMeasure := by
+  unfold coinMeasure
+  infer_instance
+
+private def flipCoin (i : ℕ) : Coin → Coin :=
+  fun ω j ↦ if j = i then !(ω j) else ω j
+
+private theorem flipCoin_involutive (i : ℕ) : Function.Involutive (flipCoin i) := by
+  intro ω
+  funext j
+  by_cases h : j = i <;> simp [flipCoin, h]
+
+private theorem flipCoin_measurePreserving (i : ℕ) :
+    MeasurePreserving (flipCoin i) coinMeasure coinMeasure := by
+  let bit (j : ℕ) (b : Bool) := if j = i then !b else b
+  have hmeas (j : ℕ) : Measurable (bit j) := Measurable.of_discrete
+  refine ⟨measurable_pi_iff.mpr fun j ↦ ?_, ?_⟩
+  · exact (hmeas j).comp (measurable_pi_apply j)
+  · change Measure.map (fun ω j ↦ bit j (ω j)) (Measure.infinitePi _) = _
+    rw [Measure.infinitePi_map_pi _ hmeas]
+    unfold coinMeasure
+    congr 1
+    funext j
+    apply Measure.ext
+    intro A hA
+    rw [Measure.map_apply (hmeas j) hA, ProbabilityTheory.uniformOn_univ, ProbabilityTheory.uniformOn_univ,
+      Measure.count_apply (hA.preimage (hmeas j)), Measure.count_apply hA]
+    congr 1
+    have hb : Function.Bijective (bit j) := by
+      by_cases h : j = i
+      · simpa only [bit, ite_eq_left h] using Bool.involutive_not.bijective
+      · simp only [bit, ite_eq_right h]
+        exact Function.bijective_id
+    exact congrArg ENat.toENNReal (Set.encard_preimage_of_bijective hb A)
+
+private def coinSign (i : ℕ) : C(Coin, ℝ) :=
+  ⟨fun ω ↦ if ω i then 1 else -1,
+    (continuous_of_discreteTopology : Continuous (fun b : Bool ↦ if b then (1 : ℝ) else -1)).comp
+      (continuous_apply i)⟩
+
+private theorem coinSign_sq (i : ℕ) : coinSign i ^ 2 = 1 := by
+  ext ω
+  change (if ω i then (1 : ℝ) else -1) ^ 2 = 1
+  cases ω i <;> norm_num
+
+private theorem coinSign_flip (i j : ℕ) (ω : Coin) :
+    coinSign j (flipCoin i ω) = if j = i then -coinSign j ω else coinSign j ω := by
+  by_cases h : j = i
+  · subst j
+    cases hb : ω i <;> simp [coinSign, flipCoin, hb]
+  · simp [coinSign, flipCoin, h]
+
+private theorem coinIntegrable {𝕜 : Type*} [NormedAddCommGroup 𝕜] (F : C(Coin, 𝕜)) :
+    Integrable F coinMeasure :=
+  F.continuous.integrable_of_hasCompactSupport (.of_compactSpace _)
+
+private def coinMean : C(Coin, ℝ) →ₗ[ℝ] ℝ where
+  toFun F := ∫ ω, F ω ∂coinMeasure
+  map_add' F G := integral_add (coinIntegrable F) (coinIntegrable G)
+  map_smul' c F := integral_smul c F
+
+private theorem coinMean_const (r : ℝ) : coinMean (ContinuousMap.const Coin r) = r := by
+  change (∫ _ : Coin, r ∂coinMeasure) = _
+  simp
+
+private theorem coinMean_eq_zero_of_flip {F : C(Coin, ℝ)} (i : ℕ)
+    (hF : ∀ ω, F (flipCoin i ω) = -F ω) : coinMean F = 0 := by
+  let e : Coin ≃ᵐ Coin :=
+    { toEquiv := (flipCoin_involutive i).toPerm
+      measurable_toFun := (flipCoin_measurePreserving i).measurable
+      measurable_invFun := (flipCoin_measurePreserving i).measurable }
+  have he : MeasurePreserving e coinMeasure coinMeasure := flipCoin_measurePreserving i
+  have h := he.integral_comp' F
+  change (∫ ω, F (flipCoin i ω) ∂coinMeasure) = _ at h
+  simp_rw [hF, integral_neg] at h
+  change -(coinMean F) = coinMean F at h
+  linarith
+
+private def coinSum (a : ℕ → ℝ) (s : Finset ℕ) : C(Coin, ℝ) :=
+  ∑ j ∈ s, a j • coinSign j
+
+private theorem coinSum_flip {a : ℕ → ℝ} {s : Finset ℕ} {i : ℕ} (hi : i ∉ s) (ω : Coin) :
+    coinSum a s (flipCoin i ω) = coinSum a s ω := by
+  simp only [coinSum, ContinuousMap.sum_apply, ContinuousMap.smul_apply, coinSign_flip]
+  exact Finset.sum_congr rfl fun j hj ↦ by rw [ite_eq_right (ne_of_mem_of_not_mem hj hi)]
+
+/-- Flipping the newly inserted sign cancels the odd terms in the moment expansion. -/
+private theorem coinSum_moments (a : ℕ → ℝ) (s : Finset ℕ) :
+    coinMean (coinSum a s ^ 2) = ∑ j ∈ s, a j ^ 2 ∧
+      coinMean (coinSum a s ^ 4) ≤ 3 * (∑ j ∈ s, a j ^ 2) ^ 2 := by
+  induction s using Finset.induction_on with
+  | empty =>
+    simp [coinSum]
+  | @insert i s hi hs =>
+    let F := coinSum a s
+    let G := coinSign i
+    have hG : G ^ 2 = 1 := coinSign_sq i
+    have hG4 : G ^ 4 = 1 := by rw [show (4 : ℕ) = 2 * 2 by decide, pow_mul, hG, one_pow]
+    have hG3 : G ^ 3 = G := by rw [show (3 : ℕ) = 2 + 1 by decide, pow_add, hG, pow_one, one_mul]
+    have hF (n : ℕ) : coinMean (F ^ n * G) = 0 := by
+      apply coinMean_eq_zero_of_flip i
+      intro ω
+      simp [F, G, coinSum_flip hi, coinSign_flip]
+    have h1 : coinMean (ContinuousMap.const Coin (1 : ℝ)) = 1 := coinMean_const 1
+    have hinsert : coinSum a (insert i s) = F + a i • G := by
+      rw [coinSum, Finset.sum_insert hi, add_comm]
+      rfl
+    have h2 : (F + a i • G) ^ 2 = F ^ 2 + (2 * a i) • (F * G) + a i ^ 2 • 1 := by
+      ext ω
+      have h := congrArg (fun f : C(Coin, ℝ) ↦ f ω) hG
+      change G ω ^ 2 = 1 at h
+      change (F ω + a i * G ω) ^ 2 =
+        F ω ^ 2 + (2 * a i) * (F ω * G ω) + a i ^ 2 * 1
+      linear_combination (a i ^ 2) * h
+    have h4 : (F + a i • G) ^ 4 =
+        F ^ 4 + (4 * a i) • (F ^ 3 * G) + (6 * a i ^ 2) • (F ^ 2) +
+          (4 * a i ^ 3) • (F * G) + a i ^ 4 • 1 := by
+      ext ω
+      have h := congrArg (fun f : C(Coin, ℝ) ↦ f ω) hG
+      have h' := congrArg (fun f : C(Coin, ℝ) ↦ f ω) hG3
+      have h'' := congrArg (fun f : C(Coin, ℝ) ↦ f ω) hG4
+      change G ω ^ 2 = 1 at h
+      change G ω ^ 3 = G ω at h'
+      change G ω ^ 4 = 1 at h''
+      change (F ω + a i * G ω) ^ 4 =
+        F ω ^ 4 + (4 * a i) * (F ω ^ 3 * G ω) + (6 * a i ^ 2) * (F ω ^ 2) +
+          (4 * a i ^ 3) * (F ω * G ω) + a i ^ 4 * 1
+      linear_combination (6 * a i ^ 2 * F ω ^ 2) * h + (4 * a i ^ 3 * F ω) * h' + (a i ^ 4) * h''
+    have hFG : coinMean (F * G) = 0 := by simpa only [pow_one] using hF 1
+    rw [hinsert, h2, h4, Finset.sum_insert hi]
+    change coinMean (F ^ 2) = _ ∧ _ at hs
+    change _ ∧ coinMean (F ^ 4) ≤ _ at hs
+    have hmean1 : coinMean (1 : C(Coin, ℝ)) = 1 := h1
+    simp only [map_add, map_smul, smul_eq_mul, hFG, hF 3, mul_zero, add_zero, hmean1, mul_one, hs.1]
+    constructor
+    · exact add_comm _ _
+    · nlinarith [hs.2, sq_nonneg ((a i) ^ 2)]
+
+/-- A second-moment identity and a fourth-moment bound control the first absolute moment. -/
+private theorem absIntegral_lower_of_moments {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
+    (f : Ω → ℝ) (t : ℝ) (ht : 0 ≤ t) (habs : Integrable (fun x ↦ |f x|) μ)
+    (hsq : Integrable (fun x ↦ f x ^ 2) μ) (hfourth : Integrable (fun x ↦ f x ^ 4) μ)
+    (h2 : (∫ x, f x ^ 2 ∂μ) = t ^ 2) (h4 : (∫ x, f x ^ 4 ∂μ) ≤ 3 * t ^ 4) :
+    t ≤ 8 * ∫ x, |f x| ∂μ := by
+  rcases ht.eq_or_lt with rfl | ht
+  · exact mul_nonneg (by norm_num) (integral_nonneg fun _ ↦ abs_nonneg _)
+  let c := (4 * t ^ 2)⁻¹
+  have hc : 0 ≤ c := inv_nonneg.mpr (by positivity)
+  have hpoint (x : Ω) : f x ^ 2 ≤ (2 * t) * |f x| + c * f x ^ 4 := by
+    by_cases h : |f x| ≤ 2 * t
+    · have hm : |f x| ^ 2 ≤ (2 * t) * |f x| := by
+        simpa only [pow_two] using mul_le_mul_of_nonneg_right h (abs_nonneg _)
+      exact ((sq_abs (f x)).symm.le.trans hm).trans (le_add_of_nonneg_right (by positivity))
+    · have hs : 4 * t ^ 2 ≤ f x ^ 2 := by
+        nlinarith [mul_self_le_mul_self (by positivity : 0 ≤ 2 * t) (le_of_not_ge h), sq_abs (f x)]
+      have h' : f x ^ 2 ≤ c * f x ^ 4 := by
+        rw [show c * f x ^ 4 = f x ^ 4 / (4 * t ^ 2) by simp only [c, div_eq_mul_inv, mul_comm]]
+        exact (le_div_iff₀ (by positivity)).mpr (by
+          nlinarith [mul_le_mul_of_nonneg_left hs (sq_nonneg (f x))])
+      exact h'.trans (le_add_of_nonneg_left (by positivity))
+  have h := integral_mono hsq ((habs.const_mul (2 * t)).add (hfourth.const_mul c)) hpoint
+  change (∫ x, f x ^ 2 ∂μ) ≤ ∫ x, (2 * t) * |f x| + c * f x ^ 4 ∂μ at h
+  rw [integral_add (habs.const_mul (2 * t)) (hfourth.const_mul c),
+    integral_const_mul (2 * t), integral_const_mul c, h2] at h
+  have h' := mul_le_mul_of_nonneg_left h4 hc
+  have hc4 : c * (3 * t ^ 4) = 3 * t ^ 2 / 4 := by
+    dsimp only [c]
+    field_simp
+  rw [hc4] at h'
+  exact le_of_mul_le_mul_left (by linarith : t * t ≤ t * (8 * ∫ x, |f x| ∂μ)) ht
+
+/-- The second and fourth moments bound the Euclidean norm of a real coefficient vector. -/
+private theorem coinSum_l1_lower (a : ℕ → ℝ) (s : Finset ℕ) :
+    Real.sqrt (∑ i ∈ s, a i ^ 2) ≤ 8 * ∫ ω, |coinSum a s ω| ∂coinMeasure := by
+  let X := coinSum a s
+  let t := Real.sqrt (∑ i ∈ s, a i ^ 2)
+  have ht : t ^ 2 = ∑ i ∈ s, a i ^ 2 := Real.sq_sqrt (Finset.sum_nonneg fun _ _ ↦ sq_nonneg _)
+  have h2 : (∫ x, X x ^ 2 ∂coinMeasure) = t ^ 2 := (coinSum_moments a s).1.trans ht.symm
+  have h4 : (∫ x, X x ^ 4 ∂coinMeasure) ≤ 3 * t ^ 4 := by
+    rw [show t ^ 4 = (t ^ 2) ^ 2 by ring, ht]
+    exact (coinSum_moments a s).2
+  exact absIntegral_lower_of_moments X t (Real.sqrt_nonneg _) (coinIntegrable X).norm
+    (coinIntegrable (X ^ 2)) (coinIntegrable (X ^ 4)) h2 h4
+
+local notation "CoinL1" => (Lp ℂ 1 coinMeasure)
+local notation "SeqL2" => (lp (fun _ : ℕ ↦ ℂ) 2)
+
+private def coinSignC (i : ℕ) : C(Coin, ℂ) :=
+  ⟨fun ω ↦ (coinSign i ω : ℂ), Complex.continuous_ofReal.comp (coinSign i).continuous⟩
+
+private def coinL1 (i : ℕ) : CoinL1 := ContinuousMap.toLp 1 coinMeasure ℂ (coinSignC i)
+
+private theorem coinSignC_norm (i : ℕ) (ω : Coin) : ‖coinSignC i ω‖ = 1 := by
+  change ‖((if ω i then 1 else -1 : ℝ) : ℂ)‖ = 1
+  split <;> simp
+
+private theorem coinL1_signs :
+    {r : CoinL1 | ∃ j : ℕ, ∀ᵐ ω ∂coinMeasure, r ω = if ω j then 1 else -1} =
+      range coinL1 := by
+  ext r
+  change (∃ j : ℕ, ∀ᵐ ω ∂coinMeasure, r ω = if ω j then 1 else -1) ↔ _
+  have hs (j : ℕ) : ∀ᵐ ω ∂coinMeasure, coinL1 j ω = if ω j then 1 else -1 := by
+    filter_upwards [ContinuousMap.coeFn_toLp (μ := coinMeasure) (p := 1) (𝕜 := ℂ) (coinSignC j)] with ω h
+    rw [show coinL1 j ω = coinSignC j ω from h]
+    change ((if ω j then 1 else -1 : ℝ) : ℂ) = if ω j then 1 else -1
+    split <;> simp
+  constructor
+  · rintro ⟨j, hj⟩
+    refine ⟨j, Lp.ext ?_⟩
+    filter_upwards [hs j, hj] with ω h₁ h₂ using h₁.trans h₂.symm
+  · rintro ⟨j, rfl⟩
+    exact ⟨j, hs j⟩
+
+private theorem coinCoefficients_integrable (i : ℕ) (x : CoinL1) :
+    Integrable (fun ω ↦ coinSignC i ω * x ω) coinMeasure :=
+  (memLp_one_iff_integrable.mp (Lp.memLp x)).bdd_mul (coinIntegrable (coinSignC i)).aestronglyMeasurable
+    (Eventually.of_forall fun ω ↦ (coinSignC_norm i ω).le)
+
+private def coinCoefficient (i : ℕ) : CoinL1 →L[ℂ] ℂ :=
+  LinearMap.mkContinuous
+    { toFun := fun x ↦ ∫ ω, coinSignC i ω * x ω ∂coinMeasure
+      map_add' := fun x y ↦ by
+        rw [← integral_add (coinCoefficients_integrable i x) (coinCoefficients_integrable i y)]
+        exact integral_congr_ae (Lp.coeFn_add x y |>.mono fun ω h ↦ by
+          change coinSignC i ω * (x + y) ω = coinSignC i ω * x ω + coinSignC i ω * y ω
+          rw [h, Pi.add_apply, mul_add])
+      map_smul' := fun c x ↦ by
+        rw [RingHom.id_apply, ← integral_smul]
+        exact integral_congr_ae (Lp.coeFn_smul c x |>.mono fun ω h ↦ by
+          change coinSignC i ω * (c • x) ω = c * (coinSignC i ω * x ω)
+          rw [h, Pi.smul_apply, smul_eq_mul, mul_left_comm]) } 1 fun x ↦ by
+    change ‖∫ ω, coinSignC i ω * x ω ∂coinMeasure‖ ≤ 1 * ‖x‖
+    rw [one_mul, L1.norm_eq_integral_norm]
+    exact (norm_integral_le_integral_norm _).trans_eq
+      (integral_congr_ae (Eventually.of_forall fun ω ↦ by
+        simp only [norm_mul, coinSignC_norm, one_mul]))
+
+private theorem coinCoefficient_coinL1 (i j : ℕ) :
+    coinCoefficient i (coinL1 j) = if j = i then 1 else 0 := by
+  have h : coinCoefficient i (coinL1 j) = ∫ ω, coinSignC i ω * coinSignC j ω ∂coinMeasure := by
+    exact integral_congr_ae ((ContinuousMap.coeFn_toLp (μ := coinMeasure) (p := 1) (𝕜 := ℂ)
+      (coinSignC j)).mono fun ω h ↦ congrArg (coinSignC i ω * ·) h)
+  rw [h]
+  change (∫ ω, (coinSign i ω : ℂ) * (coinSign j ω : ℂ) ∂coinMeasure) = _
+  simp_rw [← Complex.ofReal_mul]
+  rw [integral_complex_ofReal]
+  by_cases hij : j = i
+  · subst j
+    rw [ite_eq_left rfl]
+    have h' (ω : Coin) : coinSign i ω * coinSign i ω = 1 := by
+      rw [← pow_two]
+      exact congrArg (fun f : C(Coin, ℝ) ↦ f ω) (coinSign_sq i)
+    simp [h']
+  · rw [ite_eq_right hij]
+    have hzero : coinMean (coinSign i * coinSign j) = 0 := by
+      apply coinMean_eq_zero_of_flip i
+      intro ω
+      change coinSign i (flipCoin i ω) * coinSign j (flipCoin i ω) = -(coinSign i ω * coinSign j ω)
+      simp [coinSign_flip, hij]
+    change (coinMean (coinSign i * coinSign j) : ℂ) = 0
+    rw [hzero, Complex.ofReal_zero]
+
+private theorem coinL1_coefficients_lower (a : ℕ → ℂ) (s : Finset ℕ) :
+    Real.sqrt (∑ i ∈ s, ‖a i‖ ^ 2) ≤ 16 * ‖∑ i ∈ s, a i • coinL1 i‖ := by
+  let X : C(Coin, ℂ) := ∑ i ∈ s, a i • coinSignC i
+  have hX : ‖∑ i ∈ s, a i • coinL1 i‖ = ∫ ω, ‖X ω‖ ∂coinMeasure := by
+    have hsum : ∑ i ∈ s, a i • coinL1 i = ContinuousMap.toLp 1 coinMeasure ℂ X := by
+      simp only [X, map_sum, map_smul, coinL1]
+    rw [hsum, L1.norm_eq_integral_norm]
+    exact integral_congr_ae ((ContinuousMap.coeFn_toLp (μ := coinMeasure) (p := 1) (𝕜 := ℂ) X).fun_comp norm)
+  have hre (ω : Coin) : coinSum (fun i ↦ (a i).re) s ω = (X ω).re := by
+    simp [coinSum, X, ContinuousMap.sum_apply, ContinuousMap.smul_apply, coinSignC, Complex.mul_re]
+  have him (ω : Coin) : coinSum (fun i ↦ (a i).im) s ω = (X ω).im := by
+    simp [coinSum, X, ContinuousMap.sum_apply, ContinuousMap.smul_apply, coinSignC, Complex.mul_im]
+  have hreal : (∫ ω, |coinSum (fun i ↦ (a i).re) s ω| ∂coinMeasure) ≤ ∫ ω, ‖X ω‖ ∂coinMeasure :=
+    integral_mono (coinIntegrable (coinSum _ _)).norm (coinIntegrable X).norm fun ω ↦ by
+      rw [hre]
+      exact Complex.abs_re_le_norm _
+  have himag : (∫ ω, |coinSum (fun i ↦ (a i).im) s ω| ∂coinMeasure) ≤ ∫ ω, ‖X ω‖ ∂coinMeasure :=
+    integral_mono (coinIntegrable (coinSum _ _)).norm (coinIntegrable X).norm fun ω ↦ by
+      rw [him]
+      exact Complex.abs_im_le_norm _
+  rw [hX, show ∑ i ∈ s, ‖a i‖ ^ 2 = (∑ i ∈ s, (a i).re ^ 2) + ∑ i ∈ s, (a i).im ^ 2 by
+    simp only [← Complex.normSq_eq_norm_sq, Complex.normSq_apply, ← pow_two, Finset.sum_add_distrib]]
+  have hroot (u v : ℝ) (hu : 0 ≤ u) (hv : 0 ≤ v) :
+      Real.sqrt (u + v) ≤ Real.sqrt u + Real.sqrt v := by
+    apply Real.sqrt_le_iff.mpr
+    refine ⟨by positivity, ?_⟩
+    nlinarith [Real.sq_sqrt hu, Real.sq_sqrt hv, mul_nonneg (Real.sqrt_nonneg u) (Real.sqrt_nonneg v)]
+  refine (hroot _ _ (Finset.sum_nonneg fun _ _ ↦ sq_nonneg _)
+    (Finset.sum_nonneg fun _ _ ↦ sq_nonneg _)).trans ?_
+  linarith [coinSum_l1_lower (fun i ↦ (a i).re) s, coinSum_l1_lower (fun i ↦ (a i).im) s]
+private def coinSpan : Submodule ℂ CoinL1 := (Submodule.span ℂ (range coinL1)).topologicalClosure
+
+private theorem coinL1_mem_coinSpan (i : ℕ) : coinL1 i ∈ coinSpan :=
+  Submodule.le_topologicalClosure _ (Submodule.subset_span (mem_range_self i))
+
+private def coinBilinear (s : Finset ℕ) : coinSpan →ₗ[ℂ] SeqL2 →ₗ[ℂ] ℂ :=
+  ∑ i ∈ s, (LinearMap.mul ℂ ℂ).compl₁₂ ((coinCoefficient i).toLinearMap.comp coinSpan.subtype)
+    (lp.evalCLM ℂ (fun _ : ℕ ↦ ℂ) 2 i).toLinearMap
+
+private theorem coinBilinear_apply (s : Finset ℕ) (x : coinSpan) (y : SeqL2) :
+    coinBilinear s x y = ∑ i ∈ s, coinCoefficient i x * y i := by
+  simp only [coinBilinear, LinearMap.sum_apply, LinearMap.compl₁₂_apply, LinearMap.comp_apply]
+  rfl
+
+private theorem coinL2_truncation (s : Finset ℕ) (y : SeqL2) :
+    Real.sqrt (∑ i ∈ s, ‖y i‖ ^ 2) ≤ ‖y‖ := by
+  let w : SeqL2 := ∑ i ∈ s, lp.single 2 i (y i)
+  have h : ‖w‖ ^ 2 = ∑ i ∈ s, ‖y i‖ ^ 2 := by
+    have h₂ := lp.norm_sum_single (p := (2 : ℝ≥0∞)) (by norm_num) (fun i ↦ y i) s
+    simpa only [show (2 : ℝ≥0∞).toReal = ((2 : ℕ) : ℝ) by norm_num, Real.rpow_natCast] using h₂
+  rw [← h, Real.sqrt_sq (norm_nonneg _)]
+  refine lp.norm_mono (p := 2) (by norm_num) fun i ↦ ?_
+  simp only [w, lp.coeFn_sum, lp.coeFn_single, Finset.sum_apply, Finset.sum_pi_single]
+  split
+  · exact le_rfl
+  · simpa only [norm_zero] using norm_nonneg (y i)
+
+private theorem coinBilinear_bound (s : Finset ℕ) (x : coinSpan) (y : SeqL2) :
+    ‖coinBilinear s x y‖ ≤ (16 * ‖x‖) * ‖y‖ := by
+  rw [coinBilinear_apply]
+  have hClosed : IsClosed {a : CoinL1 | ‖∑ i ∈ s, coinCoefficient i a * y i‖ ≤ (16 * ‖a‖) * ‖y‖} :=
+    isClosed_le ((continuous_finsetSum _ fun i _ ↦ (coinCoefficient i).continuous.mul continuous_const).norm)
+      ((continuous_const.mul continuous_norm).mul continuous_const)
+  refine closure_minimal ?_ hClosed x.property
+  intro z hz
+  obtain ⟨a, rfl⟩ := Finsupp.mem_span_range_iff_exists_finsupp.mp hz
+  let z : CoinL1 := ∑ i ∈ a.support, a i • coinL1 i
+  have hcoeff (i : ℕ) : coinCoefficient i z = a i := by
+    simp only [z, map_sum, map_smul, coinCoefficient_coinL1, smul_eq_mul]
+    rw [Finset.sum_eq_single i]
+    · simp
+    · intro j _ hj
+      simp [hj]
+    · intro hi
+      simp [Finsupp.notMem_support_iff.mp hi]
+  have hsum : ∑ i ∈ s, ‖a i‖ ^ 2 ≤ ∑ i ∈ a.support, ‖a i‖ ^ 2 := by
+    calc
+      _ ≤ ∑ i ∈ s ∪ a.support, ‖a i‖ ^ 2 :=
+        Finset.sum_le_sum_of_subset_of_nonneg Finset.subset_union_left fun _ _ _ ↦ sq_nonneg _
+      _ = _ := (Finset.sum_subset Finset.subset_union_right fun i _ hi ↦ by
+        simp [Finsupp.notMem_support_iff.mp hi]).symm
+  change ‖∑ i ∈ s, coinCoefficient i z * y i‖ ≤ (16 * ‖z‖) * ‖y‖
+  simp only [hcoeff]
+  calc
+    _ ≤ ∑ i ∈ s, ‖a i‖ * ‖y i‖ := by simpa only [norm_mul] using norm_sum_le s (fun i ↦ a i * y i)
+    _ ≤ Real.sqrt (∑ i ∈ s, ‖a i‖ ^ 2) * Real.sqrt (∑ i ∈ s, ‖y i‖ ^ 2) :=
+      Real.sum_mul_le_sqrt_mul_sqrt s _ _
+    _ ≤ _ := mul_le_mul ((Real.sqrt_le_sqrt hsum).trans (coinL1_coefficients_lower a a.support))
+      (coinL2_truncation s y) (Real.sqrt_nonneg _) (by positivity)
+
+private def coinTensor (s : Finset ℕ) : coinSpan ⊗[ℂ] SeqL2 :=
+  ∑ i ∈ s, (⟨coinL1 i, coinL1_mem_coinSpan i⟩ : coinSpan) ⊗ₜ[ℂ] lp.single 2 i 1
+
+private theorem coinTensor_eval (s : Finset ℕ) :
+    TensorProduct.lift (coinBilinear s) (coinTensor s) = (s.card : ℂ) := by
+  simp only [coinTensor, map_sum, TensorProduct.lift.tmul, coinBilinear_apply, coinCoefficient_coinL1]
+  simp
+
+private def coinPattern (s : Finset ℕ) (ω : Coin) : s → Bool := fun j ↦ ω j
+
+private def coinCylinder (s : Finset ℕ) (b : s → Bool) : C(Coin, ℂ) := by
+  classical
+  have h : Continuous (coinPattern s) :=
+    continuous_pi fun j : s ↦ continuous_apply j.val
+  exact ⟨fun ω ↦ if coinPattern s ω = b then 1 else 0,
+    (continuous_of_discreteTopology : Continuous (fun a : s → Bool ↦ if a = b then (1 : ℂ) else 0)).comp h⟩
+
+private def patternSign (s : Finset ℕ) (b : s → Bool) (i : ℕ) : ℂ :=
+  if h : i ∈ s then (if b ⟨i, h⟩ then 1 else -1) else 0
+
+private def cylinderL1 (s : Finset ℕ) (b : s → Bool) : CoinL1 :=
+  ContinuousMap.toLp 1 coinMeasure ℂ (coinCylinder s b)
+
+private theorem coinCylinder_norm_sum (s : Finset ℕ) :
+    ∑ b : s → Bool, ‖cylinderL1 s b‖ = 1 := by
+  classical
+  have hnorm b : ‖cylinderL1 s b‖ = ∫ ω, ‖coinCylinder s b ω‖ ∂coinMeasure := by
+    rw [L1.norm_eq_integral_norm]
+    exact integral_congr_ae ((ContinuousMap.coeFn_toLp (μ := coinMeasure) (p := 1)
+      (𝕜 := ℂ) (coinCylinder s b)).fun_comp norm)
+  simp_rw [hnorm]
+  rw [← integral_finsetSum]
+  · have h (ω : Coin) : (∑ b : s → Bool, ‖coinCylinder s b ω‖) = 1 := by
+      rw [Finset.sum_eq_single_of_mem (coinPattern s ω) (Finset.mem_univ _)]
+      · simp [coinCylinder]
+      · intro b _ hb
+        simp [coinCylinder, Ne.symm hb]
+    simp [h]
+  · exact fun b _ ↦ (coinIntegrable (coinCylinder s b)).norm
+
+private theorem coinL1_cylinders (s : Finset ℕ) {i : ℕ} (hi : i ∈ s) :
+    coinL1 i = ∑ b : s → Bool, patternSign s b i • cylinderL1 s b := by
+  classical
+  suffices h : coinSignC i = ∑ b : s → Bool, patternSign s b i • coinCylinder s b by
+    exact congrArg (ContinuousMap.toLp 1 coinMeasure ℂ) h |>.trans (by simp [cylinderL1])
+  ext ω
+  simp only [ContinuousMap.sum_apply, ContinuousMap.smul_apply]
+  rw [Finset.sum_eq_single_of_mem (coinPattern s ω) (Finset.mem_univ _)]
+  · cases hb : ω i <;> simp [coinCylinder, patternSign, hi, coinPattern, coinSignC, coinSign, hb]
+  · intro b _ hb
+    simp [coinCylinder, Ne.symm hb]
+
+private def coinCylinderVector (s : Finset ℕ) (b : s → Bool) : SeqL2 :=
+  ∑ i ∈ s, lp.single 2 i (patternSign s b i)
+
+private theorem coinCylinderVector_norm (s : Finset ℕ) (b : s → Bool) :
+    ‖coinCylinderVector s b‖ = Real.sqrt (s.card : ℝ) := by
+  have hnorm (i : ℕ) (hi : i ∈ s) : ‖patternSign s b i‖ = 1 := by
+    rw [patternSign, dite_eq_left hi]
+    split <;> simp
+  have h := lp.norm_sum_single (p := (2 : ℝ≥0∞)) (by norm_num) (patternSign s b) s
+  simp only [show (2 : ℝ≥0∞).toReal = ((2 : ℕ) : ℝ) by norm_num, Real.rpow_natCast] at h
+  have h' : ‖coinCylinderVector s b‖ ^ 2 = s.card := by
+    rw [coinCylinderVector, h]
+    calc
+      _ = ∑ i ∈ s, (1 : ℝ) := Finset.sum_congr rfl fun i hi ↦ by rw [hnorm i hi, one_pow]
+      _ = _ := by simp
+  rw [← h', Real.sqrt_sq (norm_nonneg _)]
+
+/-- Resolving the first factor by the finite partition into sign patterns gives
+the ambient tensor as a sum of indicators tensored with sign vectors. -/
+private theorem coinTensor_cylinder_decomp (s : Finset ℕ) :
+    projectiveTensorMap coinSpan.subtype (LinearMap.id (R := ℂ) (M := SeqL2)) (coinTensor s) =
+    ∑ b : s → Bool, cylinderL1 s b ⊗ₜ[ℂ] coinCylinderVector s b := by
+  classical
+  change TensorProduct.map coinSpan.subtype (LinearMap.id (R := ℂ) (M := SeqL2)) (coinTensor s) = _
+  rw [coinTensor, map_sum]
+  simp only [TensorProduct.map_tmul, Submodule.subtype_apply, LinearMap.id_apply]
+  calc
+    (∑ i ∈ s, coinL1 i ⊗ₜ[ℂ] lp.single 2 i (1 : ℂ)) =
+        ∑ i ∈ s, ∑ b : s → Bool, cylinderL1 s b ⊗ₜ[ℂ] lp.single 2 i (patternSign s b i) := by
+      refine Finset.sum_congr rfl fun i hi ↦ ?_
+      rw [coinL1_cylinders s hi, TensorProduct.sum_tmul]
+      refine Finset.sum_congr rfl fun b _ ↦ ?_
+      rw [← TensorProduct.smul_tmul', ← TensorProduct.tmul_smul,
+        ← lp.single_smul, smul_eq_mul, mul_one]
+    _ = _ := by
+      rw [Finset.sum_comm]
+      simp only [coinCylinderVector, TensorProduct.tmul_sum]
+
+/-- The growth of the diagonal tensors prevents the projective tensor map from inducing
+the sign span's projective topology. -/
+private theorem coinSpan_not_isInducing :
+    ¬ IsInducing (projectiveTensorMap coinSpan.subtype (LinearMap.id (R := ℂ) (M := SeqL2))) := by
+  let T := projectiveTensorMap coinSpan.subtype (LinearMap.id (R := ℂ) (M := SeqL2))
+  change ¬ IsInducing T
+  intro hT
+  let p₁ := (16 : ℝ≥0) • normSeminorm ℂ coinSpan
+  let p₂ := normSeminorm ℂ SeqL2
+  obtain ⟨π₀, -, hpure, hmax⟩ := projectiveTensor_exists_factorSeminorm p₁ p₂
+  let π : Seminorm ℂ (ProjectiveTensor coinSpan SeqL2) := π₀
+  have hπcont : Continuous π := by
+    have hp : ContinuousAt (fun xy : coinSpan × SeqL2 ↦ π₀ (xy.1 ⊗ₜ[ℂ] xy.2)) 0 := by
+      change Tendsto _ _ (𝓝 (π₀ ((0 : coinSpan × SeqL2).1 ⊗ₜ[ℂ] (0 : coinSpan × SeqL2).2)))
+      rw [Prod.fst_zero, TensorProduct.zero_tmul, map_zero]
+      have ht : Tendsto (fun xy : coinSpan × SeqL2 ↦ (16 * ‖xy.1‖) * ‖xy.2‖) (𝓝 0) (𝓝 0) :=
+        (((continuous_const.mul continuous_fst.norm).mul continuous_snd.norm).tendsto' _ _ (by simp))
+      exact tendsto_const_nhds.squeeze ht (fun _ ↦ apply_nonneg _ _) (fun v ↦ hpure v.1 v.2)
+    exact (projectiveTensor_withSeminorms coinSpan SeqL2).continuous_seminorm ⟨π₀, hp⟩
+  obtain ⟨q, hqc, hq⟩ := Seminorm.exists_le_comp_of_isInducing hπcont hT
+  obtain ⟨p, r, hpc, hrc, hqr⟩ := projectiveTensor_pure_le_mul
+    (E := CoinL1) (F := SeqL2) q (hqc.continuousAt.comp (continuousAt_projectiveTensor_tmul_zero CoinL1 SeqL2))
+  have hnorm {A : Type} [NormedAddCommGroup A] [NormedSpace ℂ A]
+      (p : Seminorm ℂ A) (hp : Continuous p) : ∃ c : ℝ, 0 ≤ c ∧ ∀ x, p x ≤ c * ‖x‖ := by
+    obtain ⟨s, c, -, hc⟩ := Seminorm.bound_of_continuous (norm_withSeminorms ℂ A) p hp
+    have hs : s.sup (fun _ : Unit ↦ normSeminorm ℂ A) ≤ normSeminorm ℂ A :=
+      Finset.sup_le fun _ _ ↦ le_rfl
+    exact ⟨c, c.coe_nonneg, fun x ↦ (hc x).trans (mul_le_mul_of_nonneg_left (hs x) c.coe_nonneg)⟩
+  obtain ⟨c, hc, hp⟩ := hnorm p hpc
+  obtain ⟨d, hd, hr⟩ := hnorm r hrc
+  let C := c * d
+  have hC : 0 ≤ C := mul_nonneg hc hd
+  have hq_tmul (x : CoinL1) (y : SeqL2) : q (x ⊗ₜ[ℂ] y) ≤ C * (‖x‖ * ‖y‖) :=
+    (hqr x y).trans ((mul_le_mul (hp x) (hr y) (apply_nonneg r _) (mul_nonneg hc (norm_nonneg _))).trans_eq
+      (by dsimp [C]; ring))
+  have hlower (s : Finset ℕ) : (s.card : ℝ) ≤ π (coinTensor s) := by
+    let P := (normSeminorm ℂ ℂ).comp (TensorProduct.lift (coinBilinear s))
+    have hle : P ≤ π₀ := hmax P (fun x y ↦ by
+      change ‖TensorProduct.lift (coinBilinear s) (x ⊗ₜ[ℂ] y)‖ ≤ _
+      rw [TensorProduct.lift.tmul]
+      exact coinBilinear_bound s x y)
+    have hle' : ‖TensorProduct.lift (coinBilinear s) (coinTensor s)‖ ≤ π (coinTensor s) :=
+      hle (coinTensor s)
+    rwa [coinTensor_eval, Complex.norm_natCast] at hle'
+  have hupper (s : Finset ℕ) : q (T (coinTensor s)) ≤ C * Real.sqrt (s.card : ℝ) := by
+    change q (projectiveTensorMap coinSpan.subtype
+      (LinearMap.id (R := ℂ) (M := SeqL2)) (coinTensor s)) ≤ _
+    rw [coinTensor_cylinder_decomp]
+    calc
+      _ ≤ ∑ b : s → Bool, q (cylinderL1 s b ⊗ₜ[ℂ] coinCylinderVector s b) :=
+        Finset.le_sum_of_subadditive q (map_zero q).le (map_add_le_add q) _ _
+      _ ≤ ∑ b : s → Bool, C * (‖cylinderL1 s b‖ * Real.sqrt (s.card : ℝ)) :=
+        Finset.sum_le_sum fun b _ ↦ (coinCylinderVector_norm s b) ▸ hq_tmul _ _
+      _ = _ := by rw [← Finset.mul_sum, ← Finset.sum_mul, coinCylinder_norm_sum, one_mul]
+  obtain ⟨n, hn⟩ := exists_nat_gt (C ^ 2)
+  have hlt : C < Real.sqrt (n : ℝ) := (Real.lt_sqrt hC).2 hn
+  have hContr := mul_lt_mul_of_pos_right hlt (hC.trans_lt hlt)
+  rw [← pow_two, Real.sq_sqrt (by positivity)] at hContr
+  have hle := (hlower (Finset.range n)).trans ((hq (coinTensor (Finset.range n))).trans (hupper (Finset.range n)))
+  rw [Finset.card_range] at hle
+  exact (not_lt_of_ge hle) hContr
+
+open MeasureTheory in
+/-- Paper: §C.2.3.2, p. 859. Let H be the closed span in L¹ of the independent coordinate
+signs on the countable fair-coin product. Tensoring its inclusion into L¹ with the identity
+on ℓ² fails to induce the projective topology on H ⊗ ℓ². -/
+theorem projectiveTensorMap_signSpan_not_isInducing :
+    let μ := Measure.infinitePi (fun _ : ℕ ↦ ProbabilityTheory.uniformOn (univ : Set Bool))
+    let signs := {r : Lp ℂ 1 μ | ∃ j : ℕ, ∀ᵐ ω ∂μ, r ω = if ω j then 1 else -1}
+    let H := (Submodule.span ℂ signs).topologicalClosure
+    ¬ IsInducing (projectiveTensorMap H.subtype (LinearMap.id (R := ℂ) (M := lp (fun _ : ℕ ↦ ℂ) 2))) := by
+  exact (congrArg (fun S : Set CoinL1 ↦ ¬ IsInducing (projectiveTensorMap
+    (Submodule.span ℂ S).topologicalClosure.subtype (LinearMap.id (R := ℂ) (M := SeqL2))))
+    coinL1_signs).mpr coinSpan_not_isInducing
+
+end SignSpan
 
 /-- A linear image of an absolutely convex set is absolutely convex. -/
 private theorem absConvex_linear_image {X Y : Type*}
@@ -3534,7 +5546,8 @@ private theorem absConvexHull_subset_linear_image {X Y : Type*}
 
 include hf hg
 
-/-- Paper: §C.2.3.2, p. 679. Tensoring quotient maps gives a projective quotient map. -/
+/-- Paper: §C.2.3.2, p. 860. Tensoring linear quotient maps gives a projective quotient map.
+Deviation: The rule on pure tensors requires the two quotient maps to be linear. -/
 theorem projectiveTensorMap_isQuotientMap :
     IsQuotientMap (projectiveTensorMap f.toLinearMap g.toLinearMap) := by
   let T := projectiveTensorMap f.toLinearMap g.toLinearMap
@@ -3573,8 +5586,9 @@ theorem projectiveTensorMap_isQuotientMap :
     exact (absConvexHull_subset_linear_image T _).trans (image_mono hUV)
   exact IsOpenMap.isQuotientMap hopen (projectiveTensorMap_continuous f g) hsurj
 
-/-- Paper: Proposition C.2.3.7, p. 679. The extension to completions is a quotient map
-onto its range with the subspace topology. -/
+/-- Paper: Proposition C.2.3.7, p. 861. The extension to completions is a quotient map
+onto its range with the subspace topology.
+Deviation: The tensor construction and kernel in the proof require linear quotient maps. -/
 theorem completedProjectiveTensorMap_isQuotientMap_range :
     IsQuotientMap (rangeFactorization (Completion.map
       (projectiveTensorMap f.toLinearMap g.toLinearMap))) := by
@@ -3582,7 +5596,22 @@ theorem completedProjectiveTensorMap_isQuotientMap_range :
     (projectiveTensorMap f.toLinearMap g.toLinearMap).toAddMonoidHom
     (projectiveTensorMap_isQuotientMap f g hf hg)
 
-/-- Paper: Proposition C.2.3.7, p. 679. If both domains are metrizable, the
+/-- Paper: Proposition C.2.3.7, p. 861. The completed projective tensor map of linear
+quotient maps has dense range in the completed target. -/
+theorem completedProjectiveTensorMap_denseRange :
+    DenseRange (Completion.map (projectiveTensorMap f.toLinearMap g.toLinearMap)) := by
+  let T := projectiveTensorMap f.toLinearMap g.toLinearMap
+  have hT := projectiveTensorMap_isQuotientMap f g hf hg
+  have hu : UniformContinuous T :=
+    T.toAddMonoidHom.uniformContinuous_of_continuousAt_zero hT.continuous.continuousAt
+  change DenseRange (Completion.map T)
+  apply DenseRange.of_comp (g := Completion.coe' (α := ProjectiveTensor E F))
+  have hcomp : Completion.map T ∘ Completion.coe' = Completion.coe' ∘ T :=
+    funext (Completion.map_coe hu)
+  rw [hcomp]
+  exact Completion.denseRange_coe.comp hT.surjective.denseRange (Completion.continuous_coe _)
+
+/-- Paper: Proposition C.2.3.7, p. 861. If both domains are metrizable, the
 completed projective tensor map is surjective. -/
 theorem completedProjectiveTensorMap_surjective [MetrizableSpace E] [MetrizableSpace F] :
     Function.Surjective (Completion.map (projectiveTensorMap f.toLinearMap g.toLinearMap)) := by
@@ -3601,13 +5630,88 @@ theorem completedProjectiveTensorMap_surjective [MetrizableSpace E] [MetrizableS
 
 end ProjectiveQuotients
 
+/-- The projective tensor with the scalar field has the original additive uniformity. -/
+private theorem projectiveTensor_rid_isUniformInducing (A : Type*) [AddCommGroup A]
+    [Module ℂ A] [UniformSpace A] [IsUniformAddGroup A] [PolynormableSpace ℂ A] [T2Space A] :
+    IsUniformInducing (fun z : ProjectiveTensor A ℂ ↦ TensorProduct.rid ℂ A z) := by
+  let : ContinuousSMul ℂ A := PolynormableSpace.continuousSMul ℂ A
+  let e : ProjectiveTensor A ℂ ≃ₗ[ℂ] A := TensorProduct.rid ℂ A
+  have hforward : Continuous (fun z : ProjectiveTensor A ℂ ↦ e z) := by
+    apply (continuous_projectiveTensor_iff e.toLinearMap).mpr
+    exact (continuous_snd.smul continuous_fst :
+      Continuous (fun z : A × ℂ ↦ z.2 • z.1)).congr fun z ↦ TensorProduct.rid_tmul z.1 z.2
+  have hback : Continuous (fun x : A ↦ (show ProjectiveTensor A ℂ from e.symm x)) :=
+    (continuous_projectiveTensor_tmul.comp
+      (continuous_id.prodMk continuous_const)).congr fun x ↦ TensorProduct.rid_symm_apply x
+  exact AddMonoidHom.isUniformInducing_of_isInducing (f := e.toLinearMap.toAddMonoidHom)
+    (Homeomorph.mk e.toEquiv hforward hback).isInducing
+
+/-- Paper: Proposition C.2.3.7, p. 861. For a closed subspace of a complete Hausdorff
+locally convex space with incomplete quotient, tensoring the quotient map with the scalar
+identity and passing to completions gives a map with proper dense image. -/
+theorem completedProjectiveTensorMap_mkQ_scalar_of_incomplete
+    {X : Type*} [AddCommGroup X] [Module ℂ X] [TopologicalSpace X]
+    [IsTopologicalAddGroup X] [PolynormableSpace ℂ X] [T2Space X]
+    (hX : @CompleteSpace X (IsTopologicalAddGroup.rightUniformSpace X))
+    (M : Submodule ℂ X) (hM : IsClosed (M : Set X))
+    (hQ : ¬ @CompleteSpace (X ⧸ M) (IsTopologicalAddGroup.rightUniformSpace (X ⧸ M))) :
+    let T := Completion.map (projectiveTensorMap M.mkQ (LinearMap.id (R := ℂ) (M := ℂ)))
+    DenseRange T ∧ ¬ Function.Surjective T := by
+  let Q := X ⧸ M
+  let : IsClosed (M : Set X) := hM
+  let : PolynormableSpace ℂ Q := polynormableSpace_quotient M
+  let : UniformSpace X := IsTopologicalAddGroup.rightUniformSpace X
+  let : UniformSpace Q := IsTopologicalAddGroup.rightUniformSpace Q
+  let : IsUniformAddGroup X := isUniformAddGroup_of_addCommGroup
+  let : IsUniformAddGroup Q := isUniformAddGroup_of_addCommGroup
+  let q : X →L[ℂ] Q := ⟨M.mkQ, M.continuous_mkQ⟩
+  let g : ℂ →L[ℂ] ℂ := ContinuousLinearMap.id ℂ ℂ
+  have hg : IsQuotientMap g := (Homeomorph.refl ℂ).isQuotientMap
+  let L := projectiveTensorMap q.toLinearMap g.toLinearMap
+  change DenseRange (Completion.map L) ∧ ¬ Function.Surjective (Completion.map L)
+  refine ⟨completedProjectiveTensorMap_denseRange q g M.isQuotientMap_mkQ hg, fun hsurj ↦ ?_⟩
+  let : CompleteSpace (ProjectiveTensor X ℂ) :=
+    (projectiveTensor_rid_isUniformInducing X).completeSpace_congr (TensorProduct.rid ℂ X).surjective
+      |>.mpr hX
+  have hclosed := (Completion.isUniformInducing_coe (ProjectiveTensor X ℂ)).isComplete_range.isClosed
+  have hcoe : Function.Surjective (Completion.coe' (α := ProjectiveTensor X ℂ)) := by
+    intro z
+    change z ∈ range (Completion.coe' (α := ProjectiveTensor X ℂ))
+    rw [← hclosed.closure_eq]
+    exact Completion.denseRange_coe z
+  have hu : UniformContinuous L :=
+    L.toAddMonoidHom.uniformContinuous_of_continuousAt_zero (projectiveTensorMap_continuous q g).continuousAt
+  have htarget : Function.Surjective (Completion.coe' (α := ProjectiveTensor Q ℂ)) := by
+    intro z
+    obtain ⟨w, rfl⟩ := hsurj z
+    obtain ⟨x, rfl⟩ := hcoe w
+    exact ⟨L x, (Completion.map_coe hu x).symm⟩
+  exact hQ ((projectiveTensor_rid_isUniformInducing Q).completeSpace_congr
+    (TensorProduct.rid ℂ Q).surjective |>.mp
+    ((Completion.isUniformInducing_coe (ProjectiveTensor Q ℂ)).completeSpace_congr htarget |>.mpr inferInstance))
+
+/-- Paper: Proposition C.2.3.7, p. 861. There is a closed subspace of a complete Hausdorff
+locally convex space whose quotient is incomplete. The completed projective tensor of its
+quotient map with the scalar identity has proper dense image. -/
+theorem exists_completedProjectiveTensorMap_dense_not_surjective :
+    ∃ (X : Type) (_ : AddCommGroup X) (_ : Module ℂ X) (_ : TopologicalSpace X)
+      (_ : IsTopologicalAddGroup X) (_ : PolynormableSpace ℂ X) (_ : T2Space X),
+      @CompleteSpace X (IsTopologicalAddGroup.rightUniformSpace X) ∧
+        ∃ M : Submodule ℂ X, IsClosed (M : Set X) ∧
+          ¬ @CompleteSpace (X ⧸ M) (IsTopologicalAddGroup.rightUniformSpace (X ⧸ M)) ∧
+          let T := Completion.map (projectiveTensorMap M.mkQ (LinearMap.id (R := ℂ) (M := ℂ)))
+          DenseRange T ∧ ¬ Function.Surjective T := by
+  obtain ⟨X, addX, modX, topX, grpX, lcX, sepX, hX, M, hM, hQ⟩ := exists_incomplete_quotient
+  exact ⟨X, addX, modX, topX, grpX, lcX, sepX, hX, M, hM, hQ,
+    completedProjectiveTensorMap_mkQ_scalar_of_incomplete hX M hM hQ⟩
+
 section Comparison
 
 variable (E F : Type*) [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
   [AddCommGroup F] [Module ℂ F] [TopologicalSpace F] [PolynormableSpace ℂ E] [T2Space E]
   [PolynormableSpace ℂ F] [T2Space F]
 
-/-- Paper: §C.2.3.2, p. 679. The identity from the projective to the injective
+/-- Paper: §C.2.3.2, p. 859. The identity from the projective to the injective
 tensor product is continuous. -/
 theorem continuous_projectiveTensor_to_injectiveTensor :
     @Continuous (ProjectiveTensor E F) (InjectiveTensor E F) _ _ id := by
@@ -3652,8 +5756,8 @@ theorem continuous_projectiveTensor_to_injectiveTensor :
 
 -- TODO(later): needs §C.2.4 for equality when either factor is nuclear.
 
-/-- Paper: Remark C.2.3.8, p. 679. The absolute polars of products of equicontinuous
-sets of functionals form a basis of zero-neighborhoods, as specified on p. 680. -/
+/-- Paper: Remark C.2.3.8, p. 861. The absolute polars of products of equicontinuous
+sets of functionals form a basis of zero-neighborhoods. -/
 theorem injectiveTensor_zero_basis :
     (𝓝 (0 : InjectiveTensor E F)).HasBasis
       (fun AB : Set (StrongDual ℂ E) × Set (StrongDual ℂ F) ↦
@@ -3714,9 +5818,9 @@ theorem injectiveTensor_zero_basis :
     · refine (StrongDual.mem_polar_iff ℂ _).mpr fun y hy ↦ ?_
       simpa only [map_zero, dist_zero_left] using (hy (⟨ψ, hψ⟩ : B)).le
 
-/-- Paper: Remark C.2.3.8, p. 679. An equicontinuous set in the ε-dual is exactly a subset
+/-- Paper: Remark C.2.3.8, p. 861. An equicontinuous set in the ε-dual is exactly a subset
 of the bipolar of the pure functionals from two equicontinuous sets in the factor duals.
-Deviation: The bipolar test on p. 680 is written out as two polar inequalities. -/
+Deviation: The bipolar test is written out as two polar inequalities. -/
 theorem injectiveTensor_equicontinuous_iff (D : Set (StrongDual ℂ (InjectiveTensor E F))) :
     EquicontinuousAt (fun l : D ↦ (l.val : InjectiveTensor E F → ℂ)) 0 ↔
       ∃ (A : Set (StrongDual ℂ E)) (B : Set (StrongDual ℂ F)),
@@ -3785,7 +5889,7 @@ variable {I : Type*} [DecidableEq I] (E : I → Type*) (F : Type*)
 
 -- Retain the Hausdorff assumptions in the existing signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: Proposition C.2.3.9(1), p. 680. With a normable fixed factor the canonical
+/-- Paper: Proposition C.2.3.9(1), p. 862. With a normable fixed factor the canonical
 distributivity map for an arbitrary locally convex direct sum is a homeomorphism. -/
 theorem projectiveTensor_directSum :
     letI := locallyConvexFinalTopology (DirectSum.lof ℂ I E)
@@ -3876,7 +5980,7 @@ theorem projectiveTensor_directSum :
       (hball.mono fun v hv ↦ htotal v.1 v.2 hv) hr0
 
 /-- The generating seminorms for the final locally convex topology are tested on each stage. -/
-private theorem finalTopology_withSeminorms {K Z : Type*} {V : K → Type*}
+theorem finalTopology_withSeminorms {K Z : Type*} {V : K → Type*}
     [AddCommGroup Z] [Module ℂ Z] [∀ k, AddCommGroup (V k)] [∀ k, Module ℂ (V k)]
     [∀ k, TopologicalSpace (V k)] (j : ∀ k, V k →ₗ[ℂ] Z) :
     letI := locallyConvexFinalTopology j
@@ -4081,7 +6185,7 @@ private theorem lcDirectSum_completion_equiv {K B : Type*} [DecidableEq K] (V : 
   simpa only [LinearMap.comp_apply, LinearEquiv.coe_coe, ContinuousLinearMap.coe_coe, Completion.coe_toComplL, e.apply_symm_apply] using
     DFunLike.congr_fun hright (e.symm b)
 
-/-- Paper: Proposition C.2.3.9(1), p. 680. The direct sum of the completed tensors is
+/-- Paper: Proposition C.2.3.9(1), p. 862. The direct sum of the completed tensors is
 isomorphic to the completed tensor of the direct sum. Its isomorphism extends the stage maps. -/
 theorem completedProjectiveTensor_directSum :
     letI := locallyConvexFinalTopology (DirectSum.lof ℂ I E)
@@ -4111,14 +6215,14 @@ section Limits
 variable {I : Type*} [Preorder I] [DecidableEq I] {X : I → Type*}
   [∀ i, AddCommGroup (X i)] [∀ i, Module ℂ (X i)] [∀ i, TopologicalSpace (X i)]
 
-/-- Paper: (C.2.3.19), p. 680. The algebraic direct limit is given the final locally
+/-- Paper: (C.2.3.19), p. 862. The algebraic direct limit is given the final locally
 convex topology of its canonical stage maps, as in §C.1.5. -/
 abbrev lcDirectLimitTopology (f : ∀ i j, i ≤ j → X i →ₗ[ℂ] X j) :=
   locallyConvexFinalTopology (Module.DirectLimit.of ℂ I X f)
 
-/-- Paper: §C.1.5, p. 663. The canonical map from the only stage of a singleton system
+/-- Paper: §C.1.5, p. 826. The canonical map from the only stage of a singleton system
 to its locally convex direct limit is a homeomorphism. This checks the direct-limit construction
-used in (C.2.3.19), p. 680, which is formalized by `projectiveTensor_directLimit`. -/
+used in (C.2.3.19), p. 862, which is formalized by `projectiveTensor_directLimit`. -/
 theorem lcDirectLimitTopology_singleton (V : Type*) [AddCommGroup V] [Module ℂ V]
     [TopologicalSpace V] [PolynormableSpace ℂ V] :
     let f : ∀ i j : Unit, i ≤ j → V →ₗ[ℂ] V := fun _ _ _ ↦ LinearMap.id
@@ -4180,7 +6284,7 @@ private theorem finalTopology_seminorm_majorant {K Z A : Type*} [Nonempty A] {V 
   exact ciSup_le (hc i x hx)
 
 include hf in
-/-- Paper: Proposition C.2.3.9(2), p. 680. A projective tensor product with a fixed
+/-- Paper: Proposition C.2.3.9(2), p. 862. A projective tensor product with a fixed
 normable factor commutes with filtered locally convex direct limits. -/
 theorem projectiveTensor_directLimit (F : Type*) [AddCommGroup F] [Module ℂ F]
     [TopologicalSpace F] [IsNormableSpace ℂ F] [T2Space F] :
@@ -4248,6 +6352,61 @@ theorem projectiveTensor_directLimit (F : Type*) [AddCommGroup F] [Module ℂ F]
 
 end Limits
 
+/-- Paper: §C.2.3.3, p. 864. The coordinate pairing of the locally convex direct sum of
+complex lines with their product is jointly continuous on each finite stage. Its norm
+is unbounded on every product of zero-neighborhoods in the two full spaces. -/
+theorem directSum_coordinatePairing_stageContinuous_unbounded :
+    let E := ⨁ _ : ℕ, ℂ
+    let incl := DirectSum.lof ℂ ℕ (fun _ ↦ ℂ)
+    letI := locallyConvexFinalTopology incl
+    let B (x : E) (y : ℕ → ℂ) := x.sum (fun j a ↦ a * y j)
+    (∀ k : ℕ, Continuous (fun z : (Fin k → ℂ) × (ℕ → ℂ) ↦
+      B (∑ i : Fin k, incl i.val (z.1 i)) z.2)) ∧
+      ∀ U ∈ 𝓝 (0 : E), ∀ V ∈ 𝓝 (0 : ℕ → ℂ), ∀ R : ℝ, ∃ x ∈ U, ∃ y ∈ V, R < ‖B x y‖ := by
+  classical
+  intro E incl B
+  let := locallyConvexFinalTopology incl
+  let M (y : ℕ → ℂ) (j : ℕ) : ℂ →+ ℂ :=
+    { toFun := fun a ↦ a * y j
+      map_zero' := zero_mul _
+      map_add' := fun a b ↦ add_mul a b (y j) }
+  let L (y : ℕ → ℂ) : E →+ ℂ := DFinsupp.sumAddHom (M y)
+  have hL (y : ℕ → ℂ) (x : E) : L y x = B x y := DFinsupp.sumAddHom_apply (M y) x
+  have hsingle (j : ℕ) (a : ℂ) (y : ℕ → ℂ) : L y (incl j a) = a * y j :=
+    DFinsupp.sumAddHom_single (M y) j a
+  constructor
+  · intro k
+    have hsum (x : Fin k → ℂ) (y : ℕ → ℂ) :
+        B (∑ i, incl i.val (x i)) y = ∑ i, x i * y i.val := by
+      rw [← hL, map_sum]
+      exact Finset.sum_congr rfl fun i _ ↦ hsingle i.val (x i) y
+    simp only [hsum]
+    exact continuous_finsetSum _ fun i _ ↦
+      ((continuous_apply i).comp continuous_fst).mul ((continuous_apply i.val).comp continuous_snd)
+  · intro U hU V hV R
+    rw [nhds_pi] at hV
+    obtain ⟨s, hs, W, hW, hWV⟩ := Filter.mem_pi.mp hV
+    obtain ⟨j, -, hj⟩ := Set.infinite_univ.exists_notMem_finset hs.toFinset
+    have hj' : j ∉ s := fun h ↦ hj (hs.mem_toFinset.mpr h)
+    have haU : incl j ⁻¹' U ∈ 𝓝 (0 : ℂ) :=
+      (continuous_finalTopology_stage incl j).continuousAt.preimage_mem_nhds
+        (by simpa only [map_zero] using hU)
+    obtain ⟨ε, hε, hεU⟩ := Metric.mem_nhds_iff.mp haU
+    obtain ⟨a, ha, haε⟩ := NormedField.exists_norm_lt ℂ hε
+    have ha₀ : a ≠ 0 := norm_pos_iff.mp ha
+    obtain ⟨r, hr⟩ := exists_gt (max R 0)
+    let y : ℕ → ℂ := Pi.single j ((r : ℂ) / a)
+    have hy : y ∈ V := by
+      apply hWV
+      intro i hi
+      have hij : i ≠ j := fun h ↦ hj' (h ▸ hi)
+      simpa only [y, Pi.single_eq_of_ne hij] using
+        (show (0 : ℂ) ∈ W i from mem_of_mem_nhds (hW i))
+    refine ⟨incl j a, hεU (by simpa only [Metric.mem_ball, dist_zero_right] using haε), y, hy, ?_⟩
+    rw [← hL, hsingle, show y j = (r : ℂ) / a from Pi.single_eq_same j _, mul_div_cancel₀ _ ha₀,
+      Complex.norm_real, Real.norm_eq_abs, abs_of_pos ((le_max_right R 0).trans_lt hr)]
+    exact (le_max_left R 0).trans_lt hr
+
 /-- Row and column weights dominate any countable matrix of nonnegative bounds. -/
 private theorem exists_row_column_weights (c : ℕ → ℕ → ℝ) (hc : ∀ i j, 0 ≤ c i j) :
     ∃ a b : ℕ → ℝ, (∀ i, 0 < a i) ∧ (∀ j, 0 < b j) ∧ ∀ i j, c i j ≤ a i * b j := by
@@ -4276,7 +6435,7 @@ variable {X Y : ℕ → Type*}
 
 -- The proof only uses continuity of the stage maps into the final topologies.
 set_option linter.unusedVariables false in
-/-- Paper: Proposition C.2.3.10, p. 681. For two countable systems of normable spaces,
+/-- Paper: Proposition C.2.3.10, p. 864. For two countable systems of normable spaces,
 the projective topology on the tensor of their limits is final for the pairwise tensor maps.
 Deviation: The two topologies are compared on the canonically identified algebraic colimit. -/
 theorem projectiveTensor_countableDirectLimits
@@ -4365,7 +6524,7 @@ variable {E F G : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
   [AddCommGroup F] [Module ℂ F] [TopologicalSpace F] [PolynormableSpace ℂ F] [T2Space F]
   [AddCommGroup G] [Module ℂ G] [TopologicalSpace G] [PolynormableSpace ℂ G] [T2Space G]
 
-/-- Paper: Proposition C.2.3.11, p. 681. A separately sequentially continuous bilinear
+/-- Paper: Proposition C.2.3.11, p. 865. A separately sequentially continuous bilinear
 map is jointly sequentially continuous if the first factor is Fréchet. -/
 theorem seqContinuous_bilinear_of_frechet (hE : IsFrechetTVS E) (A : E →ₗ[ℂ] F →ₗ[ℂ] G)
     (h₁ : ∀ y, SeqContinuous (A.flip y)) (h₂ : ∀ x, SeqContinuous (A x)) :
@@ -4397,23 +6556,15 @@ theorem seqContinuous_bilinear_of_frechet (hE : IsFrechetTVS E) (A : E →ₗ[�
     simpa [Function.comp_def] using hn n
   simpa [Function.comp_def, T, map_sub, LinearMap.flip_apply] using hzero.add (hpoint a.1)
 
--- The proof on p. 682 calls A(x, ·) continuous. The stated sequential continuity
--- already ensures that the image of the convergent sequence in that argument is bounded.
-
 end Sequential
-
--- TODO(paper-gap): The one-way property before (C.2.3.22) omits separate continuity of the
--- canonical pairing. Even the finest locally convex vector topology satisfies that implication.
 
 section Inductive
 
 variable (E F : Type*) [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
   [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]
 
-/-- Paper: (C.2.3.22), p. 682. The inductive tensor product has the finest locally convex
-topology for which the canonical bilinear map is separately continuous.
-Deviation: The seminorms impose separate continuity of the canonical pairing, as needed
-for the two-sided mapping property used in Corollary C.2.3.12. -/
+/-- Paper: (C.2.3.22), p. 866. The inductive tensor product has the finest locally convex
+topology for which the canonical bilinear map is separately continuous. -/
 abbrev InductiveTensor :=
   WithGeneratingSeminorms (E ⊗[ℂ] F)
     (fun p : {p : Seminorm ℂ (E ⊗[ℂ] F) //
@@ -4422,10 +6573,11 @@ abbrev InductiveTensor :=
 
 variable {E F} [PolynormableSpace ℂ E] [T2Space E] [PolynormableSpace ℂ F] [T2Space F]
 
-/-- Paper: (C.2.3.22), p. 682. A linear map on the inductive tensor product is continuous
-exactly when its associated bilinear map is continuous in each argument. -/
+/-- Paper: (C.2.3.22), p. 866. A linear map from the inductive tensor product into a locally
+convex space is continuous exactly when its associated bilinear map is separately continuous.
+Deviation: The target is not assumed Hausdorff. -/
 theorem continuous_inductiveTensor_iff {G : Type*} [AddCommGroup G] [Module ℂ G]
-    [TopologicalSpace G] [PolynormableSpace ℂ G] [T2Space G] (T : InductiveTensor E F →ₗ[ℂ] G) :
+    [TopologicalSpace G] [PolynormableSpace ℂ G] (T : InductiveTensor E F →ₗ[ℂ] G) :
     Continuous T ↔ (∀ x : E, Continuous (fun y : F ↦ T (x ⊗ₜ[ℂ] y))) ∧
       (∀ y : F, Continuous (fun x : E ↦ T (x ⊗ₜ[ℂ] y))) := by
   have hsp := withGeneratingSeminorms_spec (E ⊗[ℂ] F)
@@ -4486,20 +6638,20 @@ private theorem separatelyContinuous_of_continuousAt_tmul {q : Seminorm ℂ (E �
       TensorProduct.mk_apply, TensorProduct.tmul_smul, map_smul_eq_mul]
     exact mul_le_of_le_one_right (norm_nonneg c) h1.le
 
-/-- Paper: §C.2.3.4, p. 682. The identity from the inductive to the projective tensor
+/-- Paper: §C.2.3.4, p. 866. The identity from the inductive to the projective tensor
 product is continuous. -/
 theorem continuous_inductiveTensor_to_projectiveTensor :
     @Continuous (InductiveTensor E F) (ProjectiveTensor E F) _ _ id :=
   continuous_withGeneratingSeminorms_of_comp (LinearMap.id : E ⊗[ℂ] F →ₗ[ℂ] E ⊗[ℂ] F)
     fun q ↦ ⟨⟨q.val, separatelyContinuous_of_continuousAt_tmul q.property⟩, rfl⟩
 
-/-- Paper: (C.2.3.23), p. 682. The inductive tensor topology of Hausdorff factors is Hausdorff. -/
+/-- Paper: (C.2.3.23), p. 866. The inductive tensor topology of Hausdorff factors is Hausdorff. -/
 @[instance]
 theorem inductiveTensor_t2 : T2Space (InductiveTensor E F) :=
   T2Space.of_injective_continuous (X := InductiveTensor E F) (Y := ProjectiveTensor E F)
     (f := id) Function.injective_id continuous_inductiveTensor_to_projectiveTensor
 
-/-- Paper: Corollary C.2.3.12, p. 682. For Fréchet factors the identity from the inductive
+/-- Paper: Corollary C.2.3.12, p. 866. For Fréchet factors the identity from the inductive
 to the projective tensor product is a linear topological isomorphism. -/
 theorem inductiveTensor_to_projectiveTensor_of_frechet (hE : IsFrechetTVS E) (hF : IsFrechetTVS F) :
     @IsHomeomorph (InductiveTensor E F) (ProjectiveTensor E F) _ _ id := by
@@ -4514,7 +6666,7 @@ theorem inductiveTensor_to_projectiveTensor_of_frechet (hE : IsFrechetTVS E) (hF
   exact (seqContinuous_bilinear_of_frechet hE A
     (fun y ↦ (h.2 y).seqContinuous) (fun x ↦ (h.1 x).seqContinuous)).continuous
 
-/-- Paper: Corollary C.2.3.12, p. 682. The induced identity map on completions is
+/-- Paper: Corollary C.2.3.12, p. 866. The induced identity map on completions is
 also a linear topological isomorphism. -/
 theorem completedInductiveTensor_to_projectiveTensor_of_frechet
     (hE : IsFrechetTVS E) (hF : IsFrechetTVS F) :
@@ -4530,7 +6682,7 @@ theorem completedInductiveTensor_to_projectiveTensor_of_frechet
 
 end Inductive
 
-/-- Paper: (C.2.3.25)–(C.2.3.27), p. 683. The tensor map between inductive tensor products
+/-- Paper: (C.2.3.25)–(C.2.3.27), p. 867. The tensor map between inductive tensor products
 acts by the given linear maps on the two factors. -/
 def inductiveTensorMap {E F G H : Type*}
     [AddCommGroup E] [Module ℂ E] [TopologicalSpace E] [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]
@@ -4546,13 +6698,13 @@ variable {E F G H : Type*}
     [PolynormableSpace ℂ E] [PolynormableSpace ℂ F] [PolynormableSpace ℂ G] [PolynormableSpace ℂ H]
     [T2Space E] [T2Space F] [T2Space G] [T2Space H] (f : E →L[ℂ] G) (g : F →L[ℂ] H)
 
-/-- Paper: (C.2.3.25)–(C.2.3.27), p. 683. The inductive tensor map sends a pure
+/-- Paper: (C.2.3.25)–(C.2.3.27), p. 867. The inductive tensor map sends a pure
 tensor to the tensor of its images. -/
 theorem inductiveTensorMap_tmul (x : E) (y : F) :
     inductiveTensorMap f.toLinearMap g.toLinearMap (x ⊗ₜ[ℂ] y) = f x ⊗ₜ[ℂ] g y := by
   rfl
 
-/-- Paper: (C.2.3.25)–(C.2.3.27), p. 683. The inductive tensor map is continuous
+/-- Paper: (C.2.3.25)–(C.2.3.27), p. 867. The inductive tensor map is continuous
 whenever its two factors are, so it induces the indicated maps of completions. -/
 theorem inductiveTensorMap_continuous :
     Continuous (inductiveTensorMap f.toLinearMap g.toLinearMap) :=
@@ -4560,6 +6712,23 @@ theorem inductiveTensorMap_continuous :
     fun q ↦ ⟨⟨q.val.comp (TensorProduct.map f.toLinearMap g.toLinearMap),
       fun x ↦ (q.property.1 (f x)).comp g.continuous,
       fun y ↦ (q.property.2 (g y)).comp f.continuous⟩, rfl⟩
+
+/-- Paper: (C.2.3.27), p. 867. Two continuous linear maps induce a linear map on
+completed inductive tensor products by extension to the completions. -/
+def completedInductiveTensorMap :
+    Completion (InductiveTensor E F) →ₗ[ℂ] Completion (InductiveTensor G H) :=
+  let T : InductiveTensor E F →L[ℂ] InductiveTensor G H :=
+    ⟨inductiveTensorMap f.toLinearMap g.toLinearMap, inductiveTensorMap_continuous f g⟩
+  T.completion.toLinearMap
+
+/-- Paper: (C.2.3.27), p. 867. On elementary tensors the completed stage map applies
+the two factor maps. -/
+theorem completedInductiveTensorMap_tmul (x : E) (y : F) :
+    completedInductiveTensorMap f g (Completion.coe' (α := InductiveTensor E F) (x ⊗ₜ[ℂ] y)) =
+      Completion.coe' (α := InductiveTensor G H) (f x ⊗ₜ[ℂ] g y) := by
+  let T : InductiveTensor E F →L[ℂ] InductiveTensor G H :=
+    ⟨inductiveTensorMap f.toLinearMap g.toLinearMap, inductiveTensorMap_continuous f g⟩
+  exact T.completion_apply_coe (x ⊗ₜ[ℂ] y)
 
 end InductiveMaps
 
@@ -4701,9 +6870,8 @@ variable {I : Type*} (X : I → Type*) (F : Type*)
   [∀ i, PolynormableSpace ℂ (X i)] [∀ i, T2Space (X i)] [AddCommGroup F] [Module ℂ F]
   [TopologicalSpace F]
 
-/-- Paper: Proposition C.2.3.13(1), p. 683. Completed inductive tensoring with a Fréchet
-space commutes with arbitrary products via the coordinate projections.
-Deviation: The unused second index set and family in the printed hypotheses are omitted. -/
+/-- Paper: Proposition C.2.3.13(1), p. 867. Completed inductive tensoring with a Fréchet
+space commutes with arbitrary products via the coordinate projections. -/
 theorem completedInductiveTensor_product (hF : IsFrechetTVS F) :
     IsHomeomorph (fun (z : Completion (InductiveTensor (∀ i, X i) F)) i ↦
       Completion.map (inductiveTensorMap (LinearMap.proj i) (LinearMap.id (M := F))) z) := by
@@ -4810,7 +6978,7 @@ variable (f : ∀ i j, i ≤ j → X i →ₗ[ℂ] X j) [DirectedSystem X (f · 
 
 include hf hg hX hY
 
-/-- Paper: Proposition C.2.3.13(2), p. 683. The inductive tensor topology on two
+/-- Paper: Proposition C.2.3.13(2), p. 867. The inductive tensor topology on two
 Hausdorff limits is the locally convex final topology for the pairwise stages.
 Deviation: The canonical algebraic identification in (C.2.3.26) is used to compare topologies. -/
 theorem inductiveTensor_directLimits :
@@ -4858,10 +7026,9 @@ theorem inductiveTensor_directLimits :
       exact (finalTopology_withSeminorms u).continuous_seminorm
         ⟨p.comp ((TensorProduct.mk ℂ _ _).flip (v j b)), fun i ↦ (hp (i,j)).comp ((slices i j).2 b)⟩
 
-/-- Paper: Proposition C.2.3.13(2), p. 683. The subspace spanned by the images of the
-completed stages has the final locally convex topology of those stages.
-Deviation: The canonical map from their locally convex direct sum is a quotient onto
-its range. This expresses the subspace assertion preceding (C.2.3.27). -/
+/-- Paper: Proposition C.2.3.13(2), p. 867. The subspace spanned by the images of the
+completed stages has the final locally convex topology of those stages. The map
+from their locally convex direct sum is a quotient onto this subspace. -/
 theorem completedInductiveTensor_isQuotientMap_stageSpan :
     letI := lcDirectLimitTopology f
     letI := lcDirectLimitTopology g
@@ -4918,10 +7085,227 @@ theorem completedInductiveTensor_isQuotientMap_stageSpan :
     let transport := Homeomorph.setCongr eqRange.symm
     exact transport.isQuotientMap.comp (hQ.comp e.toHomeomorph.isQuotientMap)
 
--- TODO(paper-gap): In (C.2.3.27) the limit of the completed stages can have a nonzero
--- kernel even when both original limits are Hausdorff. See the tail spaces in the report.
+omit hf hg hX hY in
+/-- Descend a family of compatible maps from the tensor stages in the two variables. -/
+private theorem exists_pairwise_tensor_lift {D : Type*} [AddCommGroup D] [Module ℂ D]
+    (d : ∀ p : I × J, (X p.1 ⊗[ℂ] Y p.2) →ₗ[ℂ] D)
+    (hd : ∀ (p q : I × J) (h : p ≤ q) x y,
+      d q (f p.1 q.1 h.1 x ⊗ₜ[ℂ] g p.2 q.2 h.2 y) = d p (x ⊗ₜ[ℂ] y)) :
+    ∃ j : (Module.DirectLimit X f ⊗[ℂ] Module.DirectLimit Y g) →ₗ[ℂ] D,
+      ∀ p z, j (TensorProduct.map (Module.DirectLimit.of ℂ I X f p.1)
+        (Module.DirectLimit.of ℂ J Y g p.2) z) = d p z := by
+  let F := Module.DirectLimit Y g
+  let u := Module.DirectLimit.of ℂ I X f
+  let v := Module.DirectLimit.of ℂ J Y g
+  let dr (i : I) : F →ₗ[ℂ] X i →ₗ[ℂ] D :=
+    Module.DirectLimit.lift ℂ J Y g (fun j ↦ (TensorProduct.curry (d (i, j))).flip)
+      (fun j k h y ↦ by
+        apply LinearMap.ext
+        intro x
+        change d (i, k) (x ⊗ₜ[ℂ] g j k h y) = d (i, j) (x ⊗ₜ[ℂ] y)
+        simpa only [DirectedSystem.map_self'] using hd (i, j) (i, k) ⟨le_rfl, h⟩ x y)
+  have hdr (i : I) (j : J) (x : X i) (y : Y j) :
+      dr i (v j y) x = d (i, j) (x ⊗ₜ[ℂ] y) := by
+    exact DFunLike.congr_fun (Module.DirectLimit.lift_of (G := Y) (f := g) _ _ y) x
+  let dl : Module.DirectLimit X f →ₗ[ℂ] F →ₗ[ℂ] D :=
+    Module.DirectLimit.lift ℂ I X f (fun i ↦ (dr i).flip) (fun i k h x ↦ by
+      apply LinearMap.ext
+      intro y
+      obtain ⟨j, z, rfl⟩ := Module.DirectLimit.exists_of y
+      change dr k (v j z) (f i k h x) = dr i (v j z) x
+      rw [hdr, hdr]
+      simpa only [DirectedSystem.map_self'] using hd (i, j) (k, j) ⟨h, le_rfl⟩ x z)
+  let j := TensorProduct.lift dl
+  refine ⟨j, fun p ↦ DFunLike.congr_fun (show j.comp (TensorProduct.map (u p.1) (v p.2)) = d p from ?_)⟩
+  apply TensorProduct.ext'
+  intro x y
+  change dl (u p.1 x) (v p.2 y) = _
+  exact (DFunLike.congr_fun (Module.DirectLimit.lift_of (G := X) (f := f) _ _ x) (v p.2 y)).trans
+    (hdr p.1 p.2 x y)
 
-/-- Paper: Proposition C.2.3.13(2), p. 683. The images of the completed pairwise
+omit hf hg hX hY in
+/-- A continuous map into a completion induces the topology on a regular additive group
+if it agrees with the completion inclusion on a dense linear image of the original space. -/
+private theorem isInducing_of_dense_completion_comparison {A D : Type*}
+    [AddCommGroup A] [UniformSpace A] [IsUniformAddGroup A] [AddCommGroup D]
+    [TopologicalSpace D] [IsTopologicalAddGroup D]
+    (j : A →+ D) (a : D →+ Completion A) (hj : Continuous j) (hd : DenseRange j)
+    (ha : Continuous a) (h : ∀ z, a (j z) = (z : Completion A)) : IsInducing a := by
+  rw [IsTopologicalAddGroup.isInducing_iff_nhds_zero]
+  refine le_antisymm (ha.tendsto' 0 0 (map_zero a)).le_comap ?_
+  intro U hU
+  obtain ⟨C, hC, hCc, hCU⟩ := exists_mem_nhds_isClosed_subset hU
+  have hpre := (hj.tendsto' 0 0 (map_zero j)).eventually hC
+  rw [(Completion.isUniformInducing_coe A).isInducing.nhds_eq_comap (0 : A),
+    Completion.coe_zero] at hpre
+  obtain ⟨V, hV, hVC⟩ := mem_comap.mp hpre
+  obtain ⟨W, hWV, hWo, hW0⟩ := _root_.mem_nhds_iff.mp hV
+  refine mem_comap.mpr ⟨W, hWo.mem_nhds hW0, fun z hz ↦ hCU ?_⟩
+  by_contra hzc
+  obtain ⟨x, hx⟩ := hd.exists_mem_open ((hWo.preimage ha).sdiff hCc) ⟨z, hz, hzc⟩
+  have hxW : a (j x) ∈ W := hx.1
+  rw [h x] at hxW
+  exact hx.2 (hVC (hWV hxW))
+
+omit hf hg hX hY in
+/-- A dense inducing linear map to a Hausdorff space embeds the separation quotient. -/
+private theorem exists_denseEmbedding_separationQuotient {A B : Type*}
+    [AddCommGroup A] [Module ℂ A] [TopologicalSpace A] [IsTopologicalAddGroup A]
+    [ContinuousConstSMul ℂ A] [AddCommGroup B] [Module ℂ B] [TopologicalSpace B] [T2Space B]
+    (a : A →ₗ[ℂ] B) (ha : IsInducing a) (hd : DenseRange a) :
+    ∃ T : SeparationQuotient A →ₗ[ℂ] B,
+      (∀ z, T (SeparationQuotient.mk z) = a z) ∧ IsDenseEmbedding T := by
+  let T := SeparationQuotient.liftCLM (⟨a, ha.continuous⟩ : A →L[ℂ] B)
+    (fun _ _ h ↦ (h.map ha.continuous).eq)
+  have hT : IsInducing T := by
+    apply isInducing_iff_nhds.mpr
+    intro x
+    obtain ⟨z, rfl⟩ := SeparationQuotient.surjective_mk x
+    apply Filter.comap_injective SeparationQuotient.surjective_mk
+    rw [← SeparationQuotient.isInducing_mk.nhds_eq_comap, Filter.comap_comap]
+    exact ha.nhds_eq_comap z
+  have hdT : DenseRange (T ∘ (SeparationQuotient.mk : A → SeparationQuotient A)) := hd
+  exact ⟨T.toLinearMap, fun _ ↦ rfl, { hT.isEmbedding with dense := hdT.of_comp }⟩
+
+omit hf hg hX hY in
+/-- Compatible maps out of completed stages induce a dense embedding of their separated
+limit when the uncompleted stages present the topology and lift into the completed limit. -/
+private theorem completed_stages_separationEmbedding {K A : Type*} [Preorder K] [DecidableEq K]
+    [Nonempty K] [IsDirectedOrder K] {V : K → Type*}
+    [∀ k, AddCommGroup (V k)] [∀ k, Module ℂ (V k)] [∀ k, UniformSpace (V k)]
+    [∀ k, IsUniformAddGroup (V k)] [∀ k, UniformContinuousConstSMul ℂ (V k)]
+    [∀ k, PolynormableSpace ℂ (V k)] [AddCommGroup A] [Module ℂ A] [UniformSpace A]
+    [IsUniformAddGroup A] [UniformContinuousConstSMul ℂ A] [PolynormableSpace ℂ A]
+    (W : ∀ p q, p ≤ q → V p →L[ℂ] V q) (U : ∀ p, V p →L[ℂ] A)
+    (hcompat : ∀ p q h x, U q (W p q h x) = U p x)
+    (hfinal : (inferInstance : TopologicalSpace A) =
+      locallyConvexFinalTopology (fun p ↦ (U p).toLinearMap))
+    (hcover : ∀ z : A, ∃ p x, U p x = z)
+    (hlift :
+      let Z (p : K) := Completion (V p)
+      let transition (p q : K) (h : p ≤ q) : Z p →ₗ[ℂ] Z q := (W p q h).completion.toLinearMap
+      let stage := Module.DirectLimit.of ℂ K Z transition
+      ∃ j : A →ₗ[ℂ] Module.DirectLimit Z transition,
+        ∀ p (x : V p), j (U p x) = stage p (Completion.coe' (α := V p) x)) :
+    let Z (p : K) := Completion (V p)
+    let transition (p q : K) (h : p ≤ q) : Z p →ₗ[ℂ] Z q := (W p q h).completion.toLinearMap
+    let D := Module.DirectLimit Z transition
+    let stage := Module.DirectLimit.of ℂ K Z transition
+    letI := locallyConvexFinalTopology stage
+    letI : PolynormableSpace ℂ D := (finalTopology_withSeminorms stage).toPolynormableSpace
+    letI : IsTopologicalAddGroup D := PolynormableSpace.isTopologicalAddGroup ℂ D
+    ∃ T : SeparationQuotient D →ₗ[ℂ] Completion A,
+      (∀ p z, T (SeparationQuotient.mk (stage p z)) = (U p).completion z) ∧ IsDenseEmbedding T := by
+  intro Z transition D stage
+  let := locallyConvexFinalTopology stage
+  let : PolynormableSpace ℂ D := (finalTopology_withSeminorms stage).toPolynormableSpace
+  let : IsTopologicalAddGroup D := PolynormableSpace.isTopologicalAddGroup ℂ D
+  let : PolynormableSpace ℂ (Completion A) := polynormableSpace_completion
+  have hcomp (p q : K) (h : p ≤ q) (z : Z p) :
+      (U q).completion (transition p q h z) = (U p).completion z := by
+    refine Completion.ext' ((U q).completion.continuous.comp (W p q h).completion.continuous)
+      (U p).completion.continuous (fun x ↦ ?_) z
+    simp only [Function.comp_def, ContinuousLinearMap.completion_apply_coe, hcompat]
+  let a : D →ₗ[ℂ] Completion A :=
+    Module.DirectLimit.lift ℂ K Z transition (fun p ↦ (U p).completion.toLinearMap) hcomp
+  have ha_stage (p : K) (z : Z p) : a (stage p z) = (U p).completion z :=
+    Module.DirectLimit.lift_of _ _ z
+  have ha : Continuous a := continuous_finalTopology_lift stage a fun p ↦
+    (U p).completion.continuous.congr fun z ↦ (ha_stage p z).symm
+  obtain ⟨j, hj_stage⟩ := hlift
+  have hj : Continuous j := by
+    change @UniformSpace.toTopologicalSpace A ‹UniformSpace A› = _ at hfinal
+    change @Continuous A D _ _ j
+    rw [hfinal]
+    apply continuous_finalTopology_lift
+    intro p
+    exact ((continuous_finalTopology_stage stage p).comp
+      (Completion.continuous_coe (V p))).congr fun x ↦ (hj_stage p x).symm
+  have haj (z : A) : a (j z) = (z : Completion A) := by
+    obtain ⟨p, x, rfl⟩ := hcover z
+    rw [hj_stage, ha_stage]
+    exact (U p).completion_apply_coe x
+  have hdj : DenseRange j := by
+    intro z
+    obtain ⟨p, x, rfl⟩ := Module.DirectLimit.exists_of z
+    refine Completion.induction_on (p := fun x ↦ stage p x ∈ closure (range j)) x
+      ((isClosed_closure (s := range j)).preimage (continuous_finalTopology_stage stage p)) fun y ↦ ?_
+    exact subset_closure ⟨U p y, hj_stage p y⟩
+  have hai : IsInducing a := isInducing_of_dense_completion_comparison
+    j.toAddMonoidHom a.toAddMonoidHom hj hdj ha haj
+  have hda : DenseRange a := by
+    apply (Completion.denseRange_coe (α := A)).mono
+    rintro _ ⟨x, rfl⟩
+    exact ⟨j x, haj x⟩
+  obtain ⟨T, hT, hEmb⟩ := exists_denseEmbedding_separationQuotient a hai hda
+  exact ⟨T, fun p z ↦ (hT (stage p z)).trans (ha_stage p z), hEmb⟩
+
+/-- Paper: (C.2.3.27), p. 867. After taking the Hausdorff quotient of the locally
+convex limit of completed stages, the canonical stage maps induce a dense embedding. -/
+theorem completedInductiveTensor_directLimits_isEmbedding :
+    let u := Module.DirectLimit.of ℂ I X f
+    let v := Module.DirectLimit.of ℂ J Y g
+    letI := lcDirectLimitTopology f
+    letI := lcDirectLimitTopology g
+    let Z (p : I × J) := Completion (InductiveTensor (X p.1) (Y p.2))
+    let transition (p q : I × J) (h : p ≤ q) : Z p →ₗ[ℂ] Z q :=
+      completedInductiveTensorMap
+        ⟨f p.1 q.1 h.1, hf p.1 q.1 h.1⟩ ⟨g p.2 q.2 h.2, hg p.2 q.2 h.2⟩
+    letI := lcDirectLimitTopology transition
+    let D := Module.DirectLimit Z transition
+    let stage := Module.DirectLimit.of ℂ (I × J) Z transition
+    letI : PolynormableSpace ℂ D := (finalTopology_withSeminorms stage).toPolynormableSpace
+    letI : IsTopologicalAddGroup D := PolynormableSpace.isTopologicalAddGroup ℂ D
+    ∃ T : SeparationQuotient D →ₗ[ℂ]
+        Completion (InductiveTensor (Module.DirectLimit X f) (Module.DirectLimit Y g)),
+      (∀ p z, T (SeparationQuotient.mk (stage p z)) =
+        Completion.map (inductiveTensorMap (u p.1) (v p.2)) z) ∧ IsDenseEmbedding T := by
+  intro u v Z transition D stage
+  let := lcDirectLimitTopology f
+  let := lcDirectLimitTopology g
+  let B := InductiveTensor (Module.DirectLimit X f) (Module.DirectLimit Y g)
+  let V (p : I × J) := InductiveTensor (X p.1) (Y p.2)
+  let : ∀ p, UniformContinuousConstSMul ℂ (V p) :=
+    fun p ↦ uniformContinuousConstSMul_of_continuousConstSMul ℂ (V p)
+  let : UniformContinuousConstSMul ℂ B := uniformContinuousConstSMul_of_continuousConstSMul ℂ B
+  let W (p q : I × J) (h : p ≤ q) : V p →L[ℂ] V q :=
+    ⟨inductiveTensorMap (f p.1 q.1 h.1) (g p.2 q.2 h.2),
+      inductiveTensorMap_continuous ⟨_, hf p.1 q.1 h.1⟩ ⟨_, hg p.2 q.2 h.2⟩⟩
+  let : ∀ i, IsTopologicalAddGroup (X i) := fun i ↦ PolynormableSpace.isTopologicalAddGroup ℂ _
+  let : ∀ j, IsTopologicalAddGroup (Y j) := fun j ↦ PolynormableSpace.isTopologicalAddGroup ℂ _
+  let : PolynormableSpace ℂ (Module.DirectLimit X f) := (finalTopology_withSeminorms u).toPolynormableSpace
+  let : PolynormableSpace ℂ (Module.DirectLimit Y g) := (finalTopology_withSeminorms v).toPolynormableSpace
+  let U (p : I × J) : V p →L[ℂ] B :=
+    ⟨inductiveTensorMap (u p.1) (v p.2),
+      inductiveTensorMap_continuous ⟨_, continuous_finalTopology_stage u p.1⟩
+        ⟨_, continuous_finalTopology_stage v p.2⟩⟩
+  have hU (p q : I × J) (h : p ≤ q) :
+      (U q).toLinearMap.comp (W p q h).toLinearMap = (U p).toLinearMap := by
+    apply TensorProduct.ext'
+    intro x y
+    change u q.1 (f p.1 q.1 h.1 x) ⊗ₜ[ℂ] v q.2 (g p.2 q.2 h.2 y) = u p.1 x ⊗ₜ[ℂ] v p.2 y
+    rw [show u q.1 (f p.1 q.1 h.1 x) = u p.1 x from Module.DirectLimit.of_f,
+      show v q.2 (g p.2 q.2 h.2 y) = v p.2 y from Module.DirectLimit.of_f]
+  let : IsDirectedOrder (I × J) := ⟨fun p q ↦ by
+    obtain ⟨i, hpi, hqi⟩ := exists_ge_ge p.1 q.1
+    obtain ⟨k, hpk, hqk⟩ := exists_ge_ge p.2 q.2
+    exact ⟨(i, k), ⟨hpi, hpk⟩, ⟨hqi, hqk⟩⟩⟩
+  have hcover (z : B) : ∃ p x, U p x = z := by
+    obtain ⟨i, k, x, rfl⟩ := exists_pairwise_tensor_stage f g z
+    exact ⟨(i, k), x, rfl⟩
+  let d (p : I × J) : V p →ₗ[ℂ] D :=
+    (stage p).comp (Completion.toComplL : V p →L[ℂ] Z p).toLinearMap
+  have hd (p q : I × J) (h : p ≤ q) (x : X p.1) (y : Y p.2) :
+      d q (f p.1 q.1 h.1 x ⊗ₜ[ℂ] g p.2 q.2 h.2 y) = d p (x ⊗ₜ[ℂ] y) := by
+    change stage q (Completion.coe' (α := V q) (W p q h (x ⊗ₜ[ℂ] y))) =
+      stage p (Completion.coe' (α := V p) (x ⊗ₜ[ℂ] y))
+    exact (congrArg (stage q) ((W p q h).completion_apply_coe _).symm).trans
+      (Module.DirectLimit.of_f (f := transition) (hij := h))
+  exact completed_stages_separationEmbedding (V := V) (A := B) W U
+    (fun p q h ↦ DFunLike.congr_fun (hU p q h))
+    (inductiveTensor_directLimits f g hf hg hX hY) hcover (exists_pairwise_tensor_lift (D := D) f g d hd)
+
+/-- Paper: Proposition C.2.3.13(2), p. 867. The images of the completed pairwise
 stages have dense union in the completed inductive tensor of the limits. -/
 theorem completedInductiveTensor_stages_dense :
     letI := lcDirectLimitTopology f
@@ -4959,7 +7343,31 @@ variable (E F : Type*) [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
   [AddCommGroup F] [Module ℂ F] [TopologicalSpace F] [PolynormableSpace ℂ E] [T2Space E]
   [PolynormableSpace ℂ F] [T2Space F]
 
-/-- Paper: Proposition C.2.3.13(3), p. 683. The completed inductive tensor of two
+/-- Continuity of the two sets of slices suffices for a seminorm on the inductive tensor. -/
+private theorem continuous_inductiveTensor_seminorm (p : Seminorm ℂ (InductiveTensor E F))
+    (hx : ∀ x : E, Continuous (fun y : F ↦ p (x ⊗ₜ[ℂ] y)))
+    (hy : ∀ y : F, Continuous (fun x : E ↦ p (x ⊗ₜ[ℂ] y))) :
+    Continuous p := by
+  let P := {q : Seminorm ℂ (E ⊗[ℂ] F) //
+    (∀ x : E, Continuous (fun y : F ↦ q (x ⊗ₜ[ℂ] y))) ∧
+    (∀ y : F, Continuous (fun x : E ↦ q (x ⊗ₜ[ℂ] y)))}
+  exact (withGeneratingSeminorms_spec (E ⊗[ℂ] F) (fun q : P ↦ q.val)).continuous_seminorm ⟨p, hx, hy⟩
+
+/-- Paper: Proposition C.2.3.13(3), p. 867. The uncompleted inductive tensor product
+of two barrelled spaces is barrelled. -/
+theorem inductiveTensor_barrelled [BarrelledSpace ℂ E] [BarrelledSpace ℂ F] :
+    BarrelledSpace ℂ (InductiveTensor E F) := by
+  constructor
+  intro p hp
+  have hs := (continuous_inductiveTensor_iff
+    (LinearMap.id : InductiveTensor E F →ₗ[ℂ] InductiveTensor E F)).mp continuous_id
+  exact continuous_inductiveTensor_seminorm E F p
+    (fun x ↦ (p.comp (TensorProduct.mk ℂ E F x)).continuous_of_lowerSemicontinuous
+      (hp.comp (hs.1 x)))
+    (fun y ↦ (p.comp ((TensorProduct.mk ℂ E F).flip y)).continuous_of_lowerSemicontinuous
+      (hp.comp (hs.2 y)))
+
+/-- Paper: Proposition C.2.3.13(3), p. 867. The completed inductive tensor of two
 barrelled spaces is barrelled. -/
 theorem completedInductiveTensor_barrelled [BarrelledSpace ℂ E] [BarrelledSpace ℂ F] :
     BarrelledSpace ℂ (Completion (InductiveTensor E F)) := by
@@ -4994,14 +7402,137 @@ theorem completedInductiveTensor_barrelled [BarrelledSpace ℂ E] [BarrelledSpac
   · rw [Seminorm.closedBall_zero_eq]
     exact hp.isClosed_preimage 1
 
--- TODO(paper-gap): The bornological assertion of C.2.3.13(3), with scalar second factor,
--- would make the completion of every bornological space bornological. For a stationary,
--- costationary S in ω₁ containing the successors, C_c(ω₁) restricted to S is bornological
--- for compact convergence, but its completion C_k(S) has a bounded discontinuous tail functional.
+/-- Paper: Proposition C.2.3.13(3), p. 867. A locally convex space is bornological
+when every convex circled set that absorbs all bounded sets is a neighborhood of zero. -/
+def IsBornologicalTVS (X : Type*) [AddCommGroup X] [Module ℂ X] [TopologicalSpace X] : Prop :=
+  ∀ D : Set X, AbsConvex ℂ D → (∀ S : Set X, IsVonNBounded ℂ S → Absorbs ℂ D S) → D ∈ 𝓝 0
+
+/-- The disk criterion for bornologicity of a Hausdorff locally convex space agrees with
+the bounded-seminorm criterion used by `schwartzBruhat_bornological` in Appendix D. -/
+theorem isBornologicalTVS_iff_bounded_seminorms :
+    IsBornologicalTVS E ↔ ∀ p : Seminorm ℂ E,
+      (∀ B : Set E, IsVonNBounded ℂ B → BddAbove (p '' B)) → Continuous p := by
+  let : IsTopologicalAddGroup E := PolynormableSpace.isTopologicalAddGroup ℂ E
+  let : ContinuousSMul ℂ E := PolynormableSpace.continuousSMul ℂ E
+  let : Module ℝ E := Module.restrictScalars ℝ ℂ E
+  let : IsScalarTower ℝ ℂ E := IsScalarTower.restrictScalars ℝ ℂ E
+  constructor
+  · intro h p hp
+    apply Seminorm.continuous (r := 1)
+    refine h _ ⟨p.balanced_ball_zero 1, convex_RCLike_iff_convex_real.mpr (p.convex_ball 0 1)⟩ ?_
+    intro B hB
+    obtain ⟨R, hR⟩ := hp B hB
+    refine (p.ball_zero_absorbs_ball_zero (r₂ := R + 1) zero_lt_one).mono_right ?_
+    exact fun x hx ↦ p.mem_ball_zero.mpr ((hR (mem_image_of_mem p hx)).trans_lt (lt_add_one R))
+  · intro h D hD hB
+    have habs (B : Set E) (h' : IsVonNBounded ℂ B) : Absorbs ℝ D B := by
+      obtain ⟨r, hr⟩ := absorbs_iff_norm.mp (hB B h')
+      exact Absorbs.of_norm ⟨r, fun c hc ↦ hr (c : ℂ) (by rwa [Complex.norm_real])⟩
+    have hDabs : Absorbent ℝ D :=
+      absorbent_iff_forall_absorbs_singleton.mpr fun x ↦ habs _ (isVonNBounded_singleton x)
+    have hDc : Convex ℝ D := hD.2.lift ℝ
+    let p : Seminorm ℂ E := gaugeSeminorm hD.1 hDc hDabs
+    have hp : Continuous p := h p fun B hB ↦ by
+      obtain ⟨r, hr, hscale⟩ := (habs B hB).exists_pos
+      refine ⟨r, ?_⟩
+      rintro _ ⟨x, hx, rfl⟩
+      exact gauge_le_of_mem hr.le (hscale r (by simp [Real.norm_eq_abs, abs_of_pos hr]) hx)
+    refine mem_of_superset (p.ball_mem_nhds hp one_pos) ?_
+    exact fun x hx ↦ setOfPred_gauge_lt_one_subset_self hDc hDabs.zero_mem hDabs
+      (p.mem_ball_zero.mp hx)
+
+/-- Paper: Proposition C.2.3.13(3), p. 869. The scalar field used as the second
+factor in the completion example is bornological. -/
+theorem isBornologicalTVS_complex : IsBornologicalTVS ℂ := by
+  apply (isBornologicalTVS_iff_bounded_seminorms ℂ).mpr
+  intro p hp
+  obtain ⟨R, hR⟩ := hp (Metric.ball 0 1) (NormedSpace.isVonNBounded_ball ℂ ℂ 1)
+  refine p.continuous' (r := R) (mem_of_superset (Metric.ball_mem_nhds _ one_pos) fun x hx ↦ ?_)
+  exact p.mem_closedBall_zero.mpr (hR (mem_image_of_mem p hx))
+
+/-- A seminorm bounded on bounded sets pulls back continuously along a continuous
+linear map from a bornological space. -/
+private theorem continuous_bornological_seminorm_comp {A B : Type*} [AddCommGroup A] [Module ℂ A]
+    [TopologicalSpace A] [PolynormableSpace ℂ A] [T2Space A] [AddCommGroup B] [Module ℂ B]
+    [TopologicalSpace B] (hA : IsBornologicalTVS A) (p : Seminorm ℂ B)
+    (hp : ∀ S : Set B, IsVonNBounded ℂ S → BddAbove (p '' S)) (L : A →L[ℂ] B) :
+    Continuous (p.comp L.toLinearMap) :=
+  (isBornologicalTVS_iff_bounded_seminorms A).mp hA _ fun S hS ↦ by
+    obtain ⟨C, hC⟩ := hp (L '' S) (hS.image L)
+    refine ⟨C, ?_⟩
+    rintro _ ⟨x, hx, rfl⟩
+    exact hC ⟨L x, ⟨x, hx, rfl⟩, rfl⟩
+
+/-- Paper: Proposition C.2.3.13(3), p. 867. The uncompleted inductive tensor product
+of two bornological spaces is bornological. -/
+theorem inductiveTensor_bornological (hE : IsBornologicalTVS E) (hF : IsBornologicalTVS F) :
+    IsBornologicalTVS (InductiveTensor E F) := by
+  apply (isBornologicalTVS_iff_bounded_seminorms (InductiveTensor E F)).mpr
+  intro p hp
+  have hs := (continuous_inductiveTensor_iff
+    (LinearMap.id : InductiveTensor E F →ₗ[ℂ] InductiveTensor E F)).mp continuous_id
+  exact continuous_inductiveTensor_seminorm E F p
+    (fun x ↦ continuous_bornological_seminorm_comp hF p hp ⟨TensorProduct.mk ℂ E F x, hs.1 x⟩)
+    (fun y ↦ continuous_bornological_seminorm_comp hE p hp ⟨(TensorProduct.mk ℂ E F).flip y, hs.2 y⟩)
+
+/-- The completed inductive tensor with the scalar field is the completion of the first factor. -/
+private theorem completedInductiveTensor_scalar_equiv (X : Type*) [AddCommGroup X]
+    [Module ℂ X] [UniformSpace X] [IsUniformAddGroup X] [PolynormableSpace ℂ X] [T2Space X] :
+    Nonempty (Completion (InductiveTensor X ℂ) ≃L[ℂ] Completion X) := by
+  let : ContinuousSMul ℂ X := PolynormableSpace.continuousSMul ℂ X
+  let e : InductiveTensor X ℂ ≃ₗ[ℂ] X := TensorProduct.rid ℂ X
+  have hforward : Continuous (fun z : InductiveTensor X ℂ ↦ e z) := by
+    refine (continuous_inductiveTensor_iff e.toLinearMap).mpr ⟨fun x ↦ ?_, fun c ↦ ?_⟩
+    · exact (continuous_id.smul continuous_const).congr fun c ↦ (TensorProduct.rid_tmul x c).symm
+    · exact (continuous_const.smul continuous_id).congr fun x ↦ (TensorProduct.rid_tmul x c).symm
+  have hs := (continuous_inductiveTensor_iff
+    (LinearMap.id : InductiveTensor X ℂ →ₗ[ℂ] InductiveTensor X ℂ)).mp continuous_id
+  have hback : Continuous (fun x : X ↦ (show InductiveTensor X ℂ from e.symm x)) :=
+    (hs.2 1).congr fun x ↦ (TensorProduct.rid_symm_apply x).symm
+  let f : InductiveTensor X ℂ →L[ℂ] X := ⟨e.toLinearMap, hforward⟩
+  let g : X →L[ℂ] InductiveTensor X ℂ := ⟨e.symm.toLinearMap, hback⟩
+  refine ⟨ContinuousLinearEquiv.equivOfInverse f.completion g.completion ?_ ?_⟩
+  · exact Completion.ext' (g.completion.continuous.comp f.completion.continuous)
+      continuous_id fun z ↦ by
+        simp only [ContinuousLinearMap.completion_apply_coe]
+        exact congrArg (Completion.coe' (α := InductiveTensor X ℂ)) (e.symm_apply_apply z)
+  · exact Completion.ext' (f.completion.continuous.comp g.completion.continuous)
+      continuous_id fun z ↦ by
+        simp only [ContinuousLinearMap.completion_apply_coe]
+        exact congrArg (Completion.coe' (α := X)) (e.apply_symm_apply z)
+
+/-- Paper: Proposition C.2.3.13(3), p. 869. There is a Hausdorff bornological locally convex
+space whose completion and whose completed inductive tensor product with ℂ both fail to be
+bornological. The paper cites Valdivia, *On the completion of a bornological space* (1977). -/
+theorem exists_bornological_not_bornological_completion :
+    ∃ (X : Type) (_ : AddCommGroup X) (_ : Module ℂ X) (_ : UniformSpace X)
+      (_ : IsUniformAddGroup X) (_ : PolynormableSpace ℂ X) (_ : T2Space X),
+      IsBornologicalTVS X ∧ ¬ IsBornologicalTVS (Completion X) ∧
+        ¬ IsBornologicalTVS (Completion (InductiveTensor X ℂ)) := by
+  obtain ⟨X, addX, modX, unifX, grpX, lcX, sepX, hX, hbad⟩ :=
+    exists_bornological_completion_counterexample
+  let : AddCommGroup X := addX
+  let : Module ℂ X := modX
+  let : UniformSpace X := unifX
+  let : IsUniformAddGroup X := grpX
+  let : PolynormableSpace ℂ X := lcX
+  let : T2Space X := sepX
+  let : ContinuousSMul ℂ X := PolynormableSpace.continuousSMul ℂ X
+  let : PolynormableSpace ℂ (Completion X) := polynormableSpace_completion
+  let : PolynormableSpace ℂ (Completion (InductiveTensor X ℂ)) := polynormableSpace_completion
+  refine ⟨X, addX, modX, unifX, grpX, lcX, sepX, (isBornologicalTVS_iff_bounded_seminorms X).mpr hX,
+    fun h ↦ hbad ((isBornologicalTVS_iff_bounded_seminorms (Completion X)).mp h), ?_⟩
+  intro h
+  obtain ⟨e⟩ := completedInductiveTensor_scalar_equiv X
+  apply hbad
+  intro p hp
+  have hc := continuous_bornological_seminorm_comp h p hp e.toContinuousLinearMap
+  exact (hc.comp e.symm.continuous).congr fun x ↦ congrArg p (e.apply_symm_apply x)
 
 end Permanence
 
--- TODO(later): needs §C.2.4 for Proposition C.2.3.14 (pp. 684–685), including nuclearity
+-- TODO(later): needs §C.2.4 for the projective embedding on pp. 869–870 when one source factor is nuclear.
+-- TODO(later): needs §C.2.4 for Proposition C.2.3.14 (p. 870), including nuclearity
 -- of both Fréchet spaces in the embedding and of all the strict countable stages of F.
 
 end RiemannMasullo

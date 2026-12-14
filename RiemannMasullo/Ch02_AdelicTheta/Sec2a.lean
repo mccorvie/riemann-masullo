@@ -16,12 +16,13 @@ import Mathlib.MeasureTheory.Measure.Real
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
+import RiemannMasullo.ForMathlib.Analysis.Distribution.SchwartzSpace.Gaussian
 import RiemannMasullo.ForMathlib.NumberTheory.NumberField.Completion.FinitePlace
 
 /-!
 # Global adelic theta functions
 
-Masullo, §§2.2.1–2.2.3, pp. 74–86. The theta operator sums over nonzero field
+Masullo, §§2.2.1–2.2.3, pp. 33–44. The theta operator sums over nonzero field
 elements, with the additive Tamagawa measure used for its Fourier identity.
 -/
 
@@ -34,25 +35,25 @@ namespace RiemannMasullo
 
 section Lattice
 
-/-- Paper: Equation (2.2.1.1), p. 75. The shell consists of vectors with
+/-- Paper: Equation (2.2.1.1), p. 33. The shell consists of vectors with
 supremum norm in the half-open interval of width one starting at `r`. -/
 def euclideanSupNormShell (N : ℕ) (r : ℝ) : Set (Fin N → ℝ) :=
   {x | ‖x‖ ∈ Ico r (r + 1)}
 
-/-- Paper: Equation (2.2.1.1), p. 75. In dimension one the shell uses the
+/-- Paper: Equation (2.2.1.1), p. 33. In dimension one the shell uses the
 absolute value of the single coordinate, with the outer endpoint excluded. -/
 theorem mem_euclideanSupNormShell_one (x r : ℝ) :
     (fun _ : Fin 1 ↦ x) ∈ euclideanSupNormShell 1 r ↔ r ≤ |x| ∧ |x| < r + 1 := by
   simp [euclideanSupNormShell, Real.norm_eq_abs]
 
-/-- Paper: Lemma 2.2.1.1, p. 75. Each shell is bounded in the supremum norm. -/
+/-- Paper: Lemma 2.2.1.1, p. 33. Each shell is bounded in the supremum norm. -/
 theorem euclideanSupNormShell_bounded {N : ℕ} (_hN : 1 ≤ N) {r : ℝ} (_hr : 1 ≤ r) :
     IsBounded (euclideanSupNormShell N r) := by
   apply (Metric.isBounded_ball (x := (0 : Fin N → ℝ)) (r := r + 1)).subset
   intro x hx
   simpa only [Metric.mem_ball, dist_zero_right] using hx.2
 
-/-- Paper: Lemma 2.2.1.1, p. 75. Each shell is measurable for completed
+/-- Paper: Lemma 2.2.1.1, p. 33. Each shell is measurable for completed
 Lebesgue measure. -/
 theorem euclideanSupNormShell_lebesgueMeasurable {N : ℕ} (_hN : 1 ≤ N) {r : ℝ}
     (_hr : 1 ≤ r) :
@@ -164,7 +165,7 @@ private theorem shell_pow_diff_bound (N : ℕ) (hN : 1 ≤ N) (d : ℝ)
       mul_le_mul_of_nonneg_left (pow_le_pow_left₀ ha htop _) (by positivity)
     _ = _ := by rw [mul_pow]; ring
 
-/-- Paper: Lemma 2.2.1.1, p. 75. For large radii, the shell has finitely many
+/-- Paper: Lemma 2.2.1.1, p. 33. For large radii, the shell has finitely many
 lattice points and their number is at most a constant times `r ^ (N - 1)`. -/
 theorem euclideanSupNormShell_lattice_count {N : ℕ} (_hN : 1 ≤ N)
     (Γ : Submodule ℤ (Fin N → ℝ)) [DiscreteTopology Γ] [IsZLattice ℝ Γ] :
@@ -182,8 +183,128 @@ theorem euclideanSupNormShell_lattice_count {N : ℕ} (_hN : 1 ≤ N)
   rw [div_mul_eq_mul_div]
   exact (le_div_iff₀ hvol).mpr (hbound.trans (hpow r hr))
 
--- TODO(paper-gap): Proposition 2.2.1.3, p. 76, excludes Γ ∩ K from the sum,
--- but the term with ξ = -x can remain. Take Γ = ℤ, K = {1}, x = 1 and ξ = -1.
+open scoped Pointwise in
+/-- Paper: Proposition 2.2.1.2, p. 34. For a shift in a compact set and an
+exponent above the dimension, the shifted inverse powers are summable over
+the lattice points outside the negative of that set. -/
+theorem latticeShiftedPowerSum_converges {N : ℕ} (hN : 1 ≤ N)
+    (Γ : Submodule ℤ (Fin N → ℝ)) [DiscreteTopology Γ] [IsZLattice ℝ Γ]
+    (p : Seminorm ℝ (Fin N → ℝ)) (hp : ∀ y, p y = 0 → y = 0)
+    (htop : WithSeminorms (fun _ : Unit ↦ p)) (K : Set (Fin N → ℝ)) (hK : IsCompact K)
+    (σ : ℝ) (hσ : (N : ℝ) < σ) (x : Fin N → ℝ) (hx : x ∈ K) :
+    Summable (fun ξ : ↥((Γ : Set (Fin N → ℝ)) \ (-K)) ↦ p (ξ.val + x) ^ (-σ)) := by
+  obtain ⟨s, C, hC, hbound⟩ :=
+    Seminorm.bound_of_continuous htop (normSeminorm ℝ (Fin N → ℝ))
+      (by simpa only [coe_normSeminorm] using continuous_norm)
+  have hs : s.sup (fun _ : Unit ↦ p) ≤ p := Finset.sup_le (fun _ _ ↦ le_rfl)
+  have hnorm (y : Fin N → ℝ) : ‖y‖ ≤ (C : ℝ) * p y := by
+    calc
+      ‖y‖ ≤ (C : ℝ) * (s.sup (fun _ : Unit ↦ p)) y := hbound y
+      _ ≤ (C : ℝ) * p y := mul_le_mul_of_nonneg_left (hs y) C.coe_nonneg
+  have hCpos : (0 : ℝ) < C := NNReal.coe_pos.mpr (pos_iff_ne_zero.mpr hC)
+  have hrank : Module.finrank ℤ Γ = N := by
+    rw [ZLattice.rank ℝ Γ, Module.finrank_fintype_fun_eq_card, Fintype.card_fin]
+  have hr : -σ < -(Module.finrank ℤ Γ : ℝ) := by
+    rw [hrank]
+    exact neg_lt_neg hσ
+  have hsum : Summable (fun ξ : Γ ↦ ‖(ξ : Fin N → ℝ) + x‖ ^ (-σ)) := by
+    simpa only [sub_neg_eq_add] using ZLattice.summable_norm_sub_rpow Γ (-σ) hr (-x)
+  let toLattice : ↥((Γ : Set (Fin N → ℝ)) \ (-K)) → Γ :=
+    fun ξ ↦ ⟨ξ.val, ξ.property.1⟩
+  have hinj : Injective toLattice := by
+    intro a b hab
+    exact Subtype.ext (congrArg (fun z : Γ ↦ z.val) hab)
+  refine Summable.of_nonneg_of_le (fun ξ ↦ Real.rpow_nonneg (apply_nonneg p _) _) ?_
+    ((hsum.mul_left ((C : ℝ) ^ σ)).comp_injective hinj)
+  intro ξ
+  change p (ξ.val + x) ^ (-σ) ≤ (C : ℝ) ^ σ * ‖ξ.val + x‖ ^ (-σ)
+  have hξ : ξ.val + x ≠ 0 := by
+    intro h
+    apply ξ.property.2
+    rw [eq_neg_of_add_eq_zero_left h]
+    exact Set.neg_mem_neg.mpr hx
+  have hσpos : 0 < σ := (Nat.cast_pos.mpr hN).trans hσ
+  calc
+    p (ξ.val + x) ^ (-σ) ≤ (‖ξ.val + x‖ / (C : ℝ)) ^ (-σ) :=
+      Real.rpow_le_rpow_of_nonpos (div_pos (norm_pos_iff.mpr hξ) hCpos)
+        ((div_le_iff₀ hCpos).mpr (by simpa only [mul_comm] using hnorm (ξ.val + x)))
+        (neg_nonpos.mpr hσpos.le)
+    _ = _ := by
+      rw [Real.div_rpow (norm_nonneg _) C.coe_nonneg, Real.rpow_neg C.coe_nonneg,
+        div_inv_eq_mul, mul_comm]
+
+open scoped Pointwise in
+/-- Paper: Proposition 2.2.1.2, p. 34. The same series converges uniformly in the
+shift and in all exponents at least the dimension plus a fixed positive margin. -/
+theorem latticeShiftedPowerSum_summableUniformlyOn {N : ℕ} (hN : 1 ≤ N)
+    (Γ : Submodule ℤ (Fin N → ℝ)) [DiscreteTopology Γ] [IsZLattice ℝ Γ]
+    (p : Seminorm ℝ (Fin N → ℝ)) (hp : ∀ y, p y = 0 → y = 0)
+    (htop : WithSeminorms (fun _ : Unit ↦ p)) (K : Set (Fin N → ℝ)) (hK : IsCompact K)
+    (ε : ℝ) (hε : 0 < ε) :
+    SummableUniformlyOn (fun (ξ : ↥((Γ : Set (Fin N → ℝ)) \ (-K))) (q : ℝ × (Fin N → ℝ)) ↦
+      p (ξ.val + q.2) ^ (-q.1)) (Ici ((N : ℝ) + ε) ×ˢ K) := by
+  classical
+  obtain ⟨s, C, hC, hnorm⟩ :=
+    Seminorm.bound_of_continuous htop (normSeminorm ℝ (Fin N → ℝ)) continuous_norm
+  have hcompare (y : Fin N → ℝ) : ‖y‖ ≤ (C : ℝ) * p y := by
+    have hsup : s.sup (fun _ : Unit ↦ p) y ≤ p y :=
+      Seminorm.finset_sup_apply_le (apply_nonneg p y) fun _ _ ↦ le_rfl
+    exact (hnorm y).trans (mul_le_mul_of_nonneg_left hsup C.coe_nonneg)
+  obtain ⟨M, hM⟩ := (isBounded_iff_forall_norm_le (s := K)).mp hK.isBounded
+  let R := max (2 * M) (2 * (C : ℝ))
+  let I := ↥((Γ : Set (Fin N → ℝ)) \ (-K))
+  have hpos (ξ : I) {x : Fin N → ℝ} (hx : x ∈ K) : 0 < p (ξ.val + x) := by
+    refine (apply_nonneg p _).lt_of_ne ?_
+    intro hzero
+    apply ξ.property.2
+    rw [eq_neg_of_add_eq_zero_left (hp _ hzero.symm)]
+    exact Set.neg_mem_neg.mpr hx
+  let B : Set I := {ξ | ‖ξ.val‖ ≤ R}
+  have hclosed : IsClosed (Γ : Set (Fin N → ℝ)) :=
+    Γ.toAddSubgroup.isClosed_of_discreteTopology
+  have hfinite := Metric.finite_isBounded_inter_isClosed DiscreteTopology.isDiscrete
+    (Metric.isBounded_closedBall (x := (0 : Fin N → ℝ)) (r := R)) hclosed
+  have hB : B.Finite :=
+    (hfinite.preimage_embedding (Function.Embedding.subtype _)).subset fun ξ hξ ↦
+      ⟨mem_closedBall_zero_iff.mpr hξ, ξ.property.1⟩
+  -- The terms inside the cutoff form a finite sum of functions.
+  change Summable (UniformOnFun.ofFun {Ici ((N : ℝ) + ε) ×ˢ K} ∘ _)
+  apply hB.summable_compl_iff.mp
+  change SummableUniformlyOn (fun (ξ : ↥(Bᶜ)) (q : ℝ × (Fin N → ℝ)) ↦
+    p (ξ.val.val + q.2) ^ (-q.1)) (Ici ((N : ℝ) + ε) ×ˢ K)
+  let r := -((N : ℝ) + ε)
+  have hr : r < -Module.finrank ℤ Γ := by
+    rw [ZLattice.rank ℝ Γ, Module.finrank_fintype_fun_eq_card, Fintype.card_fin]
+    dsimp [r]
+    linarith
+  have hN' : (1 : ℝ) ≤ N := by exact_mod_cast hN
+  have hr₀ : r ≤ 0 := by dsimp [r]; linarith
+  let toLattice (ξ : ↥(Bᶜ)) : Γ := ⟨ξ.val.val, ξ.val.property.1⟩
+  have hinj : Injective toLattice :=
+    fun _ _ h ↦ Subtype.ext (Subtype.ext (congrArg (fun z : Γ ↦ z.val) h))
+  have hsum : Summable (fun ξ : ↥(Bᶜ) ↦ ‖ξ.val.val‖ ^ r) := by
+    change Summable ((fun z : Γ ↦ ‖z‖ ^ r) ∘ toLattice)
+    exact (ZLattice.summable_norm_rpow Γ r hr).comp_injective hinj
+  refine summableUniformlyOn_of_ge (hsum.mul_left ((2 * (C : ℝ))⁻¹ ^ r)) ?_
+  intro ξ q hq
+  rcases hq with ⟨hσ, hx⟩
+  have hfar : R < ‖ξ.val.val‖ := lt_of_not_ge ξ.property
+  have hC₂ : 0 < 2 * (C : ℝ) := mul_pos two_pos (NNReal.coe_pos.mpr (pos_of_ne_zero hC))
+  have htriangle : ‖ξ.val.val‖ ≤ ‖ξ.val.val + q.2‖ + ‖q.2‖ := by
+    simpa only [add_sub_cancel_right] using norm_sub_le (ξ.val.val + q.2) q.2
+  have hbase : ‖ξ.val.val‖ / (2 * (C : ℝ)) ≤ p (ξ.val.val + q.2) :=
+    (div_le_iff₀ hC₂).2 (by
+      have hlarge := (le_max_left (2 * M) (2 * (C : ℝ))).trans hfar.le
+      linarith [hcompare (ξ.val.val + q.2), hM q.2 hx])
+  have hone : 1 ≤ ‖ξ.val.val‖ / (2 * (C : ℝ)) :=
+    (le_div_iff₀ hC₂).2 (by simpa only [one_mul] using (le_max_right _ _).trans hfar.le)
+  rw [Real.norm_of_nonneg (Real.rpow_nonneg (hpos ξ.val hx).le _)]
+  calc
+    _ ≤ p (ξ.val.val + q.2) ^ r :=
+      Real.rpow_le_rpow_of_exponent_le (hone.trans hbase) (neg_le_neg hσ)
+    _ ≤ (‖ξ.val.val‖ / (2 * (C : ℝ))) ^ r :=
+      Real.rpow_le_rpow_of_nonpos (zero_lt_one.trans_le hone) hbase hr₀
+    _ = _ := by rw [div_eq_inv_mul, Real.mul_rpow (inv_nonneg.mpr hC₂.le) (norm_nonneg _)]
 
 end Lattice
 
@@ -198,7 +319,7 @@ local notation "normℝ" => fun (g : C[F]) ↦ ((ideleClassNorm F g : ℝ≥0) :
 local notation "classOf" => QuotientGroup.mk (s := IdeleGroup.principalSubgroup (𝓞 F) F)
 local notation "zeroAdele" => Multiplicative.ofAdd (0 : 𝔸[F])
 
-/-- Paper: Lemma 2.2.2.1, p. 77. The average sums the Schwartz–Bruhat function
+/-- Paper: Lemma 2.2.2.1, p. 36. The average sums the Schwartz–Bruhat function
 at the adeles `g * (ξ + x)` as `ξ` ranges over the nonzero field elements. -/
 def adelicAverage (f : ℬ[F]) (g : 𝕀[F]) (x : 𝔸[F]) : ℂ :=
   ∑' ξ : Fˣ, f (Multiplicative.ofAdd (g.val * (algebraMap F 𝔸[F] (ξ : F) + x)))
@@ -871,7 +992,7 @@ private theorem realization_exists_summable_bound (a : BruhatStructuralPair (Mul
 
 end AdelicAverageSummable
 
-/-- Paper: Lemma 2.2.2.1, p. 77. The series of absolute values of the summands
+/-- Paper: Lemma 2.2.2.1, p. 36. The series of absolute values of the summands
 in the adelic average converges uniformly on every compact set. -/
 theorem adelicAverage_summableUniformlyOn (f : ℬ[F])
     (K : Set (𝕀[F] × 𝔸[F])) (hK : IsCompact K) :
@@ -911,7 +1032,7 @@ theorem adelicAverage_summableUniformlyOn (f : ℬ[F])
   obtain ⟨u, hu, hle⟩ := key
   exact summableUniformlyOn_of_ge hu fun ξ p hp => by rw [norm_norm]; exact hle ξ p hp
 
-/-- Paper: Lemma 2.2.2.1, pp. 77–78. At a fixed idele and adele, the
+/-- Paper: Lemma 2.2.2.1, p. 36. At a fixed idele and adele, the
 realization of a single elementary Schwartz stage has an absolutely summable
 series over the nonzero diagonal field elements.
 Deviation: This isolates pointwise convergence on one stage of the defining submodule. -/
@@ -926,7 +1047,7 @@ theorem adelicAverage_stage_summable_norm
   have h := adelicAverage_summableUniformlyOn (F := F) f _ hK
   simpa only [f, schwartzBruhatStageInclusion_apply] using h.summable (Set.mem_singleton (g, x))
 
-/-- Paper: Lemma 2.2.2.1(1), p. 77. Adding the term at `ξ = 0` to the adelic
+/-- Paper: Lemma 2.2.2.1(1), p. 36. Adding the term at `ξ = 0` to the adelic
 average gives the sum over all field elements. -/
 theorem hasSum_adelicAverage_add_zeroTerm (f : ℬ[F]) (g : 𝕀[F]) (x : 𝔸[F]) :
     HasSum (fun ξ : F ↦ f (Multiplicative.ofAdd (g.val * (algebraMap F 𝔸[F] ξ + x))))
@@ -1050,13 +1171,13 @@ private theorem adelicAverage_continuous_of_summableUniformlyOn (f : ℬ[F])
   exact TendstoLocallyUniformly.continuous hsum
     (Eventually.of_forall fun s ↦ continuous_finsetSum s fun ξ _ ↦ hterm ξ).frequently
 
-/-- Paper: Lemma 2.2.2.1(1), p. 77. The adelic average is jointly continuous in
+/-- Paper: Lemma 2.2.2.1(1), p. 36. The adelic average is jointly continuous in
 the idele and adele arguments. -/
 theorem adelicAverage_continuous (f : ℬ[F]) :
     Continuous (uncurry (adelicAverage f)) :=
   adelicAverage_continuous_of_summableUniformlyOn f (adelicAverage_summableUniformlyOn f)
 
-/-- Paper: Lemma 2.2.2.1(1), p. 77. The sum with the zero term included is
+/-- Paper: Lemma 2.2.2.1(1), p. 36. The sum with the zero term included is
 invariant under addition of a diagonal field element to the adele argument. -/
 theorem adelicAverage_add_zeroTerm_add_principal (f : ℬ[F]) (g : 𝕀[F]) (x : 𝔸[F]) (a : F) :
     let y := algebraMap F 𝔸[F] a + x
@@ -1069,13 +1190,13 @@ theorem adelicAverage_add_zeroTerm_add_principal (f : ℬ[F]) (g : 𝕀[F]) (x :
     (Equiv.addRight a).tsum_eq
       (fun ξ : F ↦ f (Multiplicative.ofAdd (g.val * (algebraMap F 𝔸[F] ξ + x))))
 
-/-- Paper: Lemma 2.2.2.1(2), p. 77. The adelic average at `x = 0` is continuous
+/-- Paper: Lemma 2.2.2.1(2), p. 36. The adelic average at `x = 0` is continuous
 as a function of the idele. -/
 theorem adelicAverage_at_zero_continuous (f : ℬ[F]) :
     Continuous (fun g : 𝕀[F] ↦ adelicAverage f g 0) :=
   (adelicAverage_continuous f).comp (continuous_id.prodMk continuous_const)
 
-/-- Paper: Lemma 2.2.2.1(2), p. 77. The adelic average at `x = 0` is invariant
+/-- Paper: Lemma 2.2.2.1(2), p. 36. The adelic average at `x = 0` is invariant
 under multiplication by principal ideles.
 Deviation: Invariance is expressed as constancy on the fibers of the quotient map. -/
 theorem adelicAverage_at_zero_factorsThrough (f : ℬ[F]) :
@@ -1094,10 +1215,6 @@ theorem adelicAverage_at_zero_factorsThrough (f : ℬ[F]) :
     f (Multiplicative.ofAdd ((a.val * algebraMap F 𝔸[F] (u : F)) *
       algebraMap F 𝔸[F] (ξ : F)))
   rw [Units.val_mul, map_mul (algebraMap F 𝔸[F]), ← mul_assoc, mul_right_comm a.val]
-
--- ERRATA I65: With the Archimedean component fixed at one over ℚ, the
--- p-component p^m and test function 1_Ẑ give contributing rationals in
--- p^(-m) ℤ. The full domain below gives a uniform bound on the denominators.
 
 section ArchimedeanFractional
 
@@ -1316,7 +1433,6 @@ private theorem mul_algebraMap_mem_integers_of_idele (b0 : 𝓞 F) (g : 𝕀[F])
   rw [hcoe]
   exact mul_mem hB (hξ v)
 
-set_option maxHeartbeats 1800000 in
 /-- The norm of one infinite-adele stage, sampled on a fixed fractional ideal, is summable. -/
 private theorem summable_infinite_realization_on_fractional
     (a : BruhatStructuralPair (Multiplicative (InfiniteAdeleRing F)))
@@ -1328,7 +1444,8 @@ private theorem summable_infinite_realization_on_fractional
         (z.val * algebraMap F (InfiniteAdeleRing F) (ξ.val : F)))‖) := by
   let N := Module.finrank ℤ (mixedEmbedding.integerLattice F) + 1
   have hN : Module.finrank ℤ (mixedEmbedding.integerLattice F) < N := Nat.lt_succ_self _
-  obtain ⟨C₀, hC₀0, hC₀⟩ := infinite_realization_decay a e s N
+  have hDecay := infinite_realization_decay a e s N
+  obtain ⟨C₀, hC₀0, hC₀⟩ := hDecay
   let R := ‖InfiniteAdeleRing.ringEquiv_mixedSpace F (z⁻¹).val‖
   have hR0 : 0 ≤ R := norm_nonneg _
   let S := {ξ : Fˣ | algebraMap (𝓞 F) F b0 * (ξ : F) ∈ (algebraMap (𝓞 F) F).range}
@@ -1360,38 +1477,13 @@ private theorem summable_infinite_realization_on_fractional
             InfiniteAdeleRing.ringEquiv_mixedSpace F
               (z.val * algebraMap F (InfiniteAdeleRing F) (ξ.val : F)) :=
           map_mul _ _ _
-  set μ := ‖mixedEmbedding F (ξ.val : F)‖
-  set t := ‖InfiniteAdeleRing.ringEquiv_mixedSpace F (Multiplicative.toAdd y)‖
-  have hμ : μ ≤ R * t := by
-    dsimp [μ, t, y, R]
-    rw [hmul_inv]
-    exact norm_mul_le _ _
-  have ht0 : 0 ≤ t := by simpa only [t] using norm_nonneg _
-  have hμ0 : 0 ≤ μ := by simpa only [μ] using norm_nonneg _
-  have hlin : 1 + μ ≤ (1 + R) * (1 + t) := by nlinarith [hμ, ht0, hμ0, hR0]
-  have hbase : 0 ≤ 1 + μ := by linarith [hμ0]
-  have hpow : (1 + μ) ^ N ≤ ((1 + R) * (1 + t)) ^ N := pow_le_pow_left₀ hbase hlin N
-  have hdecay' : ‖schwartzBruhatStageRealization a e s y‖ * (1 + t) ^ N ≤ C₀ := by
-    simpa only [t, y] using hdecay
-  have hbound : ‖schwartzBruhatStageRealization a e s y‖ * (1 + μ) ^ N ≤ (1 + R) ^ N * C₀ := by
-    calc ‖schwartzBruhatStageRealization a e s y‖ * (1 + μ) ^ N
-        ≤ ‖schwartzBruhatStageRealization a e s y‖ * ((1 + R) * (1 + t)) ^ N :=
-          mul_le_mul_of_nonneg_left hpow (norm_nonneg _)
-      _ = (1 + R) ^ N * (‖schwartzBruhatStageRealization a e s y‖ * (1 + t) ^ N) := by
-          rw [mul_pow]; ring
-      _ ≤ (1 + R) ^ N * C₀ :=
-          mul_le_mul_of_nonneg_left hdecay' (by positivity)
-  have hpos : 0 < (1 + μ) ^ N := by
-    have : 0 < 1 + μ := by linarith [hμ0]
-    exact pow_pos this _
-  have hineq : ‖schwartzBruhatStageRealization a e s y‖ ≤
-      (1 + R) ^ N * C₀ * ((1 + μ) ^ N)⁻¹ := by
-    rw [← div_eq_mul_inv, le_div_iff₀ hpos]
-    exact hbound
-  dsimp only [y, μ]
-  exact hineq
+  let μ := ‖mixedEmbedding F (ξ.val : F)‖
+  let t := ‖InfiniteAdeleRing.ringEquiv_mixedSpace F (Multiplicative.toAdd y)‖
+  have hμ : μ ≤ R * t := (congrArg norm hmul_inv).le.trans (norm_mul_le _ _)
+  have h := mul_one_add_pow_le_of_le_mul_add₂ (norm_nonneg _) (norm_nonneg _)
+    (norm_nonneg _) hR0 (le_refl 0) hdecay (hμ.trans_eq (add_zero _).symm)
+  simpa only [add_zero] using h
 
-set_option maxHeartbeats 1800000 in
 /-- Sampling a Schwartz–Bruhat function of the infinite adeles along a fractional ideal is
 summable. -/
 private theorem summable_schwartz_infinite_on_integrality
@@ -1401,213 +1493,470 @@ private theorem summable_schwartz_infinite_on_integrality
         (algebraMap (𝓞 F) F).range} ↦
       ‖arch (Multiplicative.ofAdd
         (z.val * algebraMap F (InfiniteAdeleRing F) (ξ.val : F)))‖) := by
-  have hf := (show schwartzBruhatSubmodule (Multiplicative (InfiniteAdeleRing F)) from arch).2
-  have hzero : Summable (fun ξ : {ξ : Fˣ // algebraMap (𝓞 F) F b0 * (ξ.val : F) ∈
-      (algebraMap (𝓞 F) F).range} ↦
-      ‖(0 : Multiplicative (InfiniteAdeleRing F) → ℂ) (Multiplicative.ofAdd
-        (z.val * algebraMap F (InfiniteAdeleRing F) (ξ.val : F)))‖) := by
-    simp
-  have hadd (φ ψ : Multiplicative (InfiniteAdeleRing F) → ℂ)
-      (hφ : Summable (fun ξ : {ξ : Fˣ // algebraMap (𝓞 F) F b0 * (ξ.val : F) ∈
-        (algebraMap (𝓞 F) F).range} ↦ ‖φ (Multiplicative.ofAdd
-          (z.val * algebraMap F (InfiniteAdeleRing F) (ξ.val : F)))‖))
-      (hψ : Summable (fun ξ : {ξ : Fˣ // algebraMap (𝓞 F) F b0 * (ξ.val : F) ∈
-        (algebraMap (𝓞 F) F).range} ↦ ‖ψ (Multiplicative.ofAdd
-          (z.val * algebraMap F (InfiniteAdeleRing F) (ξ.val : F)))‖)) :
-      Summable (fun ξ : {ξ : Fˣ // algebraMap (𝓞 F) F b0 * (ξ.val : F) ∈
-        (algebraMap (𝓞 F) F).range} ↦ ‖(φ + ψ) (Multiplicative.ofAdd
-          (z.val * algebraMap F (InfiniteAdeleRing F) (ξ.val : F)))‖) := by
-    refine (hφ.add hψ).of_nonneg_of_le (fun _ ↦ norm_nonneg _) fun ξ ↦
-      norm_add_le _ _
-  refine Submodule.iSup_induction _
-    (motive := fun φ ↦ Summable (fun ξ : {ξ : Fˣ // algebraMap (𝓞 F) F b0 * (ξ.val : F) ∈
-        (algebraMap (𝓞 F) F).range} ↦ ‖φ (Multiplicative.ofAdd
-          (z.val * algebraMap F (InfiniteAdeleRing F) (ξ.val : F)))‖))
-    hf ?_ hzero hadd
+  let S := {ξ : Fˣ // algebraMap (𝓞 F) F b0 * (ξ : F) ∈ (algebraMap (𝓞 F) F).range}
+  let point (ξ : S) :=
+    Multiplicative.ofAdd (z.val * algebraMap F (InfiniteAdeleRing F) (ξ.val : F))
+  let P (φ : Multiplicative (InfiniteAdeleRing F) → ℂ) := Summable (fun ξ ↦ ‖φ (point ξ)‖)
+  have hzero : P 0 := by
+    change Summable (fun _ : S ↦ ‖(0 : ℂ)‖)
+    simp only [norm_zero, summable_zero]
+  have hadd (φ ψ : Multiplicative (InfiniteAdeleRing F) → ℂ) (hφ : P φ) (hψ : P ψ) :
+      P (φ + ψ) := (hφ.add hψ).of_nonneg_of_le (fun _ ↦ norm_nonneg _) fun ξ ↦ norm_add_le _ _
+  refine Submodule.iSup_induction _ (motive := P) arch.property ?_ hzero hadd
   intro a φ hφ
-  refine Submodule.iSup_induction _
-    (motive := fun φ ↦ Summable (fun ξ : {ξ : Fˣ // algebraMap (𝓞 F) F b0 * (ξ.val : F) ∈
-        (algebraMap (𝓞 F) F).range} ↦ ‖φ (Multiplicative.ofAdd
-          (z.val * algebraMap F (InfiniteAdeleRing F) (ξ.val : F)))‖))
-    hφ ?_ hzero hadd
+  refine Submodule.iSup_induction _ (motive := P) hφ ?_ hzero hadd
   intro e φ hφ
   obtain ⟨s, rfl⟩ := LinearMap.mem_range.mp hφ
   exact summable_infinite_realization_on_fractional a e s hb0 z
 
 end ArchimedeanFractional
 
-open scoped Pointwise nonZeroDivisors in
-/-- Paper: Lemma 2.2.2.1(3), p. 78. For a product of an Archimedean Schwartz
-function and local indicators as in (2.2.2.2), a single fractional ideal gives
-the summable Archimedean upper bound (2.2.2.3).
-Deviation: The whole idele varies over the canonical norm section times the
-norm-one fundamental domain used in the proof. -/
+section FractionalIdealBound
+
+local notation "finitePart" => Units.map (RingHom.toMonoidHom (RingHom.snd (InfiniteAdeleRing F) 𝔸ᶠ[F]))
+
+open scoped nonZeroDivisors Classical in
+/-- Translating the Archimedean test function gives summability of the shifted samples
+from the unshifted lattice estimate. -/
+private theorem adelicAverage_le_fractionalIdeal_summable
+    (b : 𝓞 F) (hb : b ≠ 0)
+    (arch : SchwartzBruhat (Multiplicative (InfiniteAdeleRing F))) (g : 𝕀[F]) (x : 𝔸[F]) :
+    Summable (fun ξ : {ξ : Fˣ // (ξ : F) ∈
+        FractionalIdeal.spanSingleton (𝓞 F)⁰ ((algebraMap (𝓞 F) F b)⁻¹)} ↦
+      ‖arch (Multiplicative.ofAdd
+        (g.val.1 * (algebraMap F (InfiniteAdeleRing F) (ξ.val : F) + x.1)))‖) := by
+  let : T2Space (Multiplicative (InfiniteAdeleRing F)) :=
+    inferInstanceAs (T2Space ((v : InfinitePlace F) → v.Completion))
+  let z := Units.map (RingHom.fst (InfiniteAdeleRing F) 𝔸ᶠ[F]).toMonoidHom g
+  let t := Multiplicative.ofAdd (-(z.val * x.1))
+  let e : {ξ : Fˣ // (ξ : F) ∈
+        FractionalIdeal.spanSingleton (𝓞 F)⁰ ((algebraMap (𝓞 F) F b)⁻¹)} ≃
+      {ξ : Fˣ // algebraMap (𝓞 F) F b * (ξ : F) ∈ (algebraMap (𝓞 F) F).range} :=
+    Equiv.subtypeEquivRight fun ξ ↦ mem_inv_spanSingleton_algebraMap hb (ξ : F)
+  have hs := summable_schwartz_infinite_on_integrality (schwartzBruhatTranslate t arch) hb z
+  refine (hs.comp_injective e.injective).congr fun ξ ↦ ?_
+  let a := algebraMap F (InfiniteAdeleRing F) (ξ.val : F)
+  change ‖schwartzBruhatTranslate t arch (Multiplicative.ofAdd (z.val * a))‖ =
+    ‖arch (Multiplicative.ofAdd (z.val * (a + x.1)))‖
+  have ht : t * Multiplicative.ofAdd (z.val * (a + x.1)) =
+      Multiplicative.ofAdd (z.val * a) := by
+    change -(z.val * x.1) + z.val * (a + x.1) = z.val * a
+    rw [mul_add, add_left_comm, neg_add_cancel, add_zero]
+  rw [← ht, schwartzBruhatTranslate_apply_mul]
+
+open scoped nonZeroDivisors Classical in
+/-- Paper: Equations (2.2.2.10)–(2.2.2.11), p. 38. Clearing denominators on
+`P⁻¹ H − X`, where `H` is the product of the finite supports, gives one nonzero
+fractional ideal containing every contributing index. The shifted Archimedean
+sum over its nonzero elements converges and bounds the absolute orbit sum. -/
+theorem adelicAverage_le_fractionalIdeal_of_compact_finiteParts
+    (P : Set (𝔸ᶠ[F])ˣ) (hP : IsCompact P)
+    (X : Set 𝔸ᶠ[F]) (hX : IsCompact X)
+    (K : (v : IsDedekindDomain.HeightOneSpectrum (𝓞 F)) → Set (v.adicCompletion F))
+    (hK : ∀ v, IsCompact (K v) ∧ IsOpen (K v))
+    (hKcofinite : ∀ᶠ v in cofinite, K v = (v.adicCompletionIntegers F : Set (v.adicCompletion F))) :
+    ∃ I : FractionalIdeal (𝓞 F)⁰ F, I ≠ 0 ∧
+      ∀ (arch : SchwartzBruhat (Multiplicative (InfiniteAdeleRing F))) (f : ℬ[F]),
+        (∀ x : 𝔸[F], f (Multiplicative.ofAdd x) = arch (Multiplicative.ofAdd x.1) *
+          Set.indicator {y : 𝔸ᶠ[F] | ∀ v, y v ∈ K v} (fun _ ↦ (1 : ℂ)) x.2) →
+        ∀ g : 𝕀[F], finitePart g ∈ P → ∀ x : 𝔸[F], x.2 ∈ X →
+          let term := fun ξ : {ξ : Fˣ // (ξ : F) ∈ I} ↦
+            ‖arch (Multiplicative.ofAdd
+              (g.val.1 * (algebraMap F (InfiniteAdeleRing F) (ξ.val : F) + x.1)))‖
+          (∀ ξ : F, f (Multiplicative.ofAdd (g.val * (algebraMap F 𝔸[F] ξ + x))) ≠ 0 → ξ ∈ I) ∧
+            Summable term ∧
+            (∑' ξ : Fˣ, ‖f (Multiplicative.ofAdd (g.val * (algebraMap F 𝔸[F] (ξ : F) + x)))‖) ≤
+              ∑' ξ, term ξ := by
+  let H : Set 𝔸ᶠ[F] := {y | ∀ v, y v ∈ K v}
+  have hH : IsCompact H := by
+    let (v : IsDedekindDomain.HeightOneSpectrum (𝓞 F)) : CompactSpace (K v) :=
+      isCompact_iff_compactSpace.mp (hK v).1
+    have hint : ∀ᶠ v in cofinite, ∀ y : ∀ w, K w, (y v).val ∈ v.adicCompletionIntegers F :=
+      hKcofinite.mono fun v hv y ↦ by
+        change (y v).val ∈ (v.adicCompletionIntegers F : Set (v.adicCompletion F))
+        rw [← hv]
+        exact (y v).property
+    let box (y : ∀ v, K v) : 𝔸ᶠ[F] := ⟨fun v ↦ y v, hint.mono fun _ hv ↦ hv y⟩
+    have hbox : Continuous box := continuous_restrictedProduct_of_uniform
+      (fun v ↦ continuous_subtype_val.comp (continuous_apply v)) hint
+    have hr : Set.range box = H := Set.ext fun y ↦
+      ⟨fun ⟨z, hz⟩ v ↦ hz ▸ (z v).property, fun hy ↦ ⟨fun v ↦ ⟨y v, hy v⟩, by
+        apply IsDedekindDomain.FiniteAdeleRing.ext
+        intro v
+        rfl⟩⟩
+    exact hr ▸ isCompact_range hbox
+  let Ω := (fun p : ((𝔸ᶠ[F])ˣ × 𝔸ᶠ[F]) × 𝔸ᶠ[F] ↦ p.1.1.inv * p.1.2 - p.2) ''
+    ((P ×ˢ H) ×ˢ X)
+  have hΩ : IsCompact Ω := ((hP.prod hH).prod hX).image
+    (((Units.continuous_coe_inv.comp continuous_fst.fst).mul continuous_fst.snd).sub continuous_snd)
+  obtain ⟨b, hb, hclear⟩ := exists_mul_mem_adicCompletionIntegers_of_isCompact hΩ
+  let I := FractionalIdeal.spanSingleton (𝓞 F)⁰ ((algebraMap (𝓞 F) F b)⁻¹)
+  have hbF : algebraMap (𝓞 F) F b ≠ 0 := (IsFractionRing.injective (𝓞 F) F).ne hb
+  refine ⟨I, FractionalIdeal.spanSingleton_ne_zero_iff.mpr (inv_ne_zero hbF), ?_⟩
+  intro arch f hf g hg x hx term
+  let y (ξ : F) := g.val * (algebraMap F 𝔸[F] ξ + x)
+  have hmem (ξ : F) (hξ : f (Multiplicative.ofAdd (y ξ)) ≠ 0) : ξ ∈ I := by
+    have hy : (y ξ).2 ∈ H := by
+      by_contra h
+      exact hξ (by rw [hf, Set.indicator_of_notMem h, mul_zero])
+    have hΩξ : algebraMap F 𝔸ᶠ[F] ξ ∈ Ω := by
+      refine ⟨((finitePart g, (y ξ).2), x.2), ⟨⟨hg, hy⟩, hx⟩, ?_⟩
+      change ((finitePart g)⁻¹).val *
+        ((finitePart g).val * (algebraMap F 𝔸ᶠ[F] ξ + x.2)) - x.2 = _
+      rw [← mul_assoc, Units.inv_mul, one_mul, add_sub_cancel_right]
+    apply (mem_inv_spanSingleton_algebraMap hb ξ).2
+    refine mem_integers_of_forall_mem_adicCompletionIntegers fun v ↦ ?_
+    rw [map_mul]
+    exact hclear _ hΩξ v
+  have hs : Summable term := adelicAverage_le_fractionalIdeal_summable b hb arch g x
+  refine ⟨hmem, hs, ?_⟩
+  let orbit (ξ : Fˣ) := ‖f (Multiplicative.ofAdd (y (ξ : F)))‖
+  let S : Set Fˣ := {ξ | (ξ : F) ∈ I}
+  have hsupp : Function.support orbit ⊆ S := by
+    intro ξ hξ
+    apply hmem (ξ : F)
+    intro he
+    apply hξ
+    change ‖f (Multiplicative.ofAdd (y (ξ : F)))‖ = 0
+    rw [he, norm_zero]
+  change (∑' ξ, orbit ξ) ≤ ∑' ξ, term ξ
+  rw [← tsum_subtype_eq_of_support_subset hsupp]
+  have hle (ξ : S) : orbit ξ.val ≤ term ξ := by
+    dsimp only [orbit]
+    rw [hf]
+    by_cases hy : (y (ξ.val : F)).2 ∈ H
+    · rw [Set.indicator_of_mem hy, mul_one]
+      exact le_rfl
+    · rw [Set.indicator_of_notMem hy, mul_zero, norm_zero]
+      exact norm_nonneg _
+  exact (hs.of_nonneg_of_le (fun _ ↦ norm_nonneg _) hle).tsum_le_tsum hle hs
+
+open scoped nonZeroDivisors Classical in
+/-- Paper: Lemma 2.2.2.1(3), p. 36. A compact set of finite ideles and the compact
+open local supports determine one nonzero fractional ideal for (2.2.2.3). The bound holds
+for every Archimedean test and every infinite component of the idele. -/
 theorem adelicAverage_at_zero_le_fractionalIdeal
+    (P : Set (𝔸ᶠ[F])ˣ) (hP : IsCompact P)
+    (K : (v : IsDedekindDomain.HeightOneSpectrum (𝓞 F)) → Set (v.adicCompletion F))
+    (hK : ∀ v, IsCompact (K v) ∧ IsOpen (K v))
+    (hKcofinite : ∀ᶠ v in cofinite, K v = (v.adicCompletionIntegers F : Set (v.adicCompletion F))) :
+    ∃ I : FractionalIdeal (𝓞 F)⁰ F, I ≠ 0 ∧
+      ∀ (arch : SchwartzBruhat (Multiplicative (InfiniteAdeleRing F))) (f : ℬ[F]),
+        (∀ x : 𝔸[F], f (Multiplicative.ofAdd x) = arch (Multiplicative.ofAdd x.1) *
+          Set.indicator {y : 𝔸ᶠ[F] | ∀ v, y v ∈ K v} (fun _ ↦ (1 : ℂ)) x.2) →
+        ∀ g : 𝕀[F], finitePart g ∈ P →
+          let term := fun ξ : {ξ : Fˣ // (ξ : F) ∈ I} ↦
+            ‖arch (Multiplicative.ofAdd (g.val.1 * algebraMap F (InfiniteAdeleRing F) (ξ.val : F)))‖
+          Summable term ∧
+            (∑' ξ : Fˣ, ‖f (Multiplicative.ofAdd (g.val * algebraMap F 𝔸[F] (ξ : F)))‖) ≤
+              ∑' ξ, term ξ := by
+  obtain ⟨I, hI, h⟩ := adelicAverage_le_fractionalIdeal_of_compact_finiteParts
+    P hP {0} isCompact_singleton K hK hKcofinite
+  refine ⟨I, hI, fun arch f hf g hg ↦ ?_⟩
+  simpa only [Prod.fst_zero, add_zero] using (h arch f hf g hg 0 rfl).2
+
+open IsDedekindDomain in
+open scoped IsDedekindDomain.FiniteAdeleRing RestrictedProduct Classical in
+/-- The real Gaussian times the integral finite-adelic indicator is a Schwartz–Bruhat test. -/
+private theorem exists_ratGaussian_test :
+    ∃ f : ℬ[ℚ], ∀ x : 𝔸[ℚ], f (Multiplicative.ofAdd x) =
+      (integralAdelesOutside ℚ ∅ : Set 𝔸[ℚ]).indicator
+        (fun a ↦ (Real.exp (-Real.pi * (ratRealPart a) ^ 2) : ℂ)) x := by
+  let O (w : HeightOneSpectrum (𝓞 ℚ)) := w.adicCompletionIntegers ℚ
+  let B : Set (FiniteAdeleRing (𝓞 ℚ) ℚ) := {y | ∀ w, y w ∈ O w}
+  have ho : IsOpen B :=
+    RestrictedProduct.isOpen_forall_mem (fun w ↦ Valued.isOpen_valuationSubring (w.adicCompletion ℚ))
+  let (w : HeightOneSpectrum (𝓞 ℚ)) : CompactSpace (O w) := compactSpace_adicCompletionIntegers w
+  let box (y : ∀ w, O w) : FiniteAdeleRing (𝓞 ℚ) ℚ :=
+    ⟨fun w ↦ y w, Eventually.of_forall fun w ↦ (y w).property⟩
+  have hbox : Continuous box :=
+    continuous_restrictedProduct_of_uniform
+      (fun w ↦ continuous_subtype_val.comp (continuous_apply w))
+      (Eventually.of_forall fun w y ↦ (y w).property)
+  have hr : Set.range box = B := by
+    ext y
+    exact ⟨fun ⟨z, hz⟩ w ↦ hz ▸ (z w).property, fun hy ↦ ⟨fun w ↦ ⟨y w, hy w⟩, rfl⟩⟩
+  have hc : IsCompact B := hr ▸ isCompact_range hbox
+  let : T2Space (FiniteAdeleRing (𝓞 ℚ) ℚ) :=
+    inferInstanceAs (T2Space (Πʳ w : HeightOneSpectrum (𝓞 ℚ),
+      [w.adicCompletion ℚ, w.adicCompletionIntegers ℚ]))
+  let χ := B.indicator (fun _ ↦ (1 : ℂ))
+  have hχ (y) : χ y = if y ∈ B then 1 else 0 := Set.indicator_apply _ _ _
+  have hl : IsLocallyConstant χ := by
+    rw [IsLocallyConstant.iff_eventually_eq]
+    intro y
+    by_cases hy : y ∈ B
+    · filter_upwards [ho.mem_nhds hy] with z hz
+      rw [hχ, hχ, ite_eq_left hz, ite_eq_left hy]
+    · filter_upwards [hc.isClosed.isOpen_compl.mem_nhds hy] with z hz
+      rw [hχ, hχ, ite_eq_right hz, ite_eq_right hy]
+  have hcs : HasCompactSupport χ := by
+    apply HasCompactSupport.of_support_subset_isCompact hc
+    intro y hy
+    by_contra h
+    exact hy (Set.indicator_of_notMem h _)
+  obtain ⟨b, hb⟩ := (mem_ratFiniteAdeleSchwartz_iff χ).2 ⟨hl, hcs⟩
+  obtain ⟨e, he⟩ := ratAdeleSchwartz_inductiveTensor_equiv
+  let a := (SchwartzMap.gaussian Real.pi Real.pi_pos : SchwartzMap ℝ ℝ).postcompCLM
+    Complex.ofRealCLM
+  refine ⟨e (a ⊗ₜ[ℂ] b), fun x ↦ ?_⟩
+  rw [he, hb]
+  have ha (t : ℝ) : a t = (Real.exp (-Real.pi * t ^ 2) : ℂ) := by
+    change ((SchwartzMap.gaussian Real.pi Real.pi_pos t : ℝ) : ℂ) = _
+    rw [SchwartzMap.gaussian_apply, Real.norm_eq_abs, sq_abs]
+  rw [ha]
+  have hi : x ∈ (integralAdelesOutside ℚ ∅ : Set 𝔸[ℚ]) ↔ x.2 ∈ B := by
+    simp only [SetLike.mem_coe, integralAdelesOutside, Subring.mem_iInf, Finset.notMem_empty,
+      not_false_eq_true, true_implies]
+    rfl
+  change (Real.exp (-Real.pi * (ratRealPart x) ^ 2) : ℂ) * χ x.2 = _
+  rw [hχ, Set.indicator_apply, hi]
+  split_ifs <;> simp only [mul_one, mul_zero]
+
+open IsDedekindDomain in
+/-- At a rational prime different from `p`, the valuation of `p` is one. -/
+private theorem rat_valuation_prime_eq_one (p : Nat.Primes)
+    (w : HeightOneSpectrum (𝓞 ℚ))
+    (hw : w ≠ (Rat.HeightOneSpectrum.primesEquiv (R := 𝓞 ℚ)).symm p) :
+    w.valuation ℚ (p.val : ℚ) = 1 := by
+  rw [← map_natCast (algebraMap (𝓞 ℚ) ℚ)]
+  apply w.valuation_eq_one_iff_notMem.mpr
+  intro hp
+  have hd : (Rat.HeightOneSpectrum.primesEquiv w).val ∣ p.val :=
+    (Rat.HeightOneSpectrum.natGenerator_dvd_iff w).mpr (by
+      rw [← map_natCast (Rat.IsIntegralClosure.intEquiv (𝓞 ℚ))]
+      exact Ideal.mem_map_of_mem _ hp)
+  have h := (Nat.dvd_prime p.property).mp hd
+  rcases h with h | h
+  · exact (Rat.HeightOneSpectrum.primesEquiv w).property.ne_one h
+  · apply hw
+    apply (Rat.HeightOneSpectrum.primesEquiv (R := 𝓞 ℚ)).injective
+    exact (Subtype.ext h).trans ((Rat.HeightOneSpectrum.primesEquiv (R := 𝓞 ℚ)).apply_symm_apply p).symm
+
+open IsDedekindDomain in
+open scoped IsDedekindDomain.FiniteAdeleRing Classical in
+/-- Inserting the factor `p ^ m` at its own place tests whether `p ^ m * q` is integral. -/
+private theorem rat_singlePrime_integral_iff (p : Nat.Primes) (m : ℕ) (q : ℚ) :
+    let v := (Rat.HeightOneSpectrum.primesEquiv (R := 𝓞 ℚ)).symm p
+    let u := Units.map (algebraMap ℚ (v.adicCompletion ℚ)).toMonoidHom
+      (Units.mk0 (p.val : ℚ) (by exact_mod_cast p.property.ne_zero))
+    (IdeleGroup.ofAdicCompletion (𝓞 ℚ) ℚ v (u ^ m)).val * algebraMap ℚ 𝔸[ℚ] q ∈
+        integralAdelesOutside ℚ ∅ ↔ ∃ k : ℤ, q = (k : ℚ) / (p.val : ℚ) ^ m := by
+  intro v u
+  simp only [integralAdelesOutside, Subring.mem_iInf, Finset.notMem_empty, not_false_eq_true,
+    true_implies]
+  have hvaluation (w : HeightOneSpectrum (𝓞 ℚ)) (r : ℚ) :
+      Valued.v (algebraMap ℚ (w.adicCompletion ℚ) r) = w.valuation ℚ r :=
+    w.valuedAdicCompletion_eq_valuation' r
+  have hlocal (w : HeightOneSpectrum (𝓞 ℚ)) :
+      ((IdeleGroup.ofAdicCompletion (𝓞 ℚ) ℚ v (u ^ m)).val * algebraMap ℚ 𝔸[ℚ] q).2 w ∈
+        w.adicCompletionIntegers ℚ ↔ w.valuation ℚ ((p.val : ℚ) ^ m * q) ≤ 1 := by
+    let ev : 𝔸[ℚ] →+* w.adicCompletion ℚ :=
+      (RestrictedProduct.evalRingHom (fun w : HeightOneSpectrum (𝓞 ℚ) ↦ w.adicCompletion ℚ) w).comp
+        (RingHom.snd (InfiniteAdeleRing ℚ) (FiniteAdeleRing (𝓞 ℚ) ℚ))
+    change ev ((IdeleGroup.ofAdicCompletion (𝓞 ℚ) ℚ v (u ^ m)).val * algebraMap ℚ 𝔸[ℚ] q) ∈
+      w.adicCompletionIntegers ℚ ↔ _
+    have h₁ : ev (IdeleGroup.ofAdicCompletion (𝓞 ℚ) ℚ v (u ^ m)).val =
+        Pi.mulSingle v (u ^ m).val w :=
+      FiniteAdeleRing.ofAdicCompletion_apply_coe ℚ v _ w
+    have h₂ : ev (algebraMap ℚ 𝔸[ℚ] q) = algebraMap ℚ (w.adicCompletion ℚ) q :=
+      AdeleRing.algebraMap_snd_apply (𝓞 ℚ) ℚ q w
+    rw [map_mul, h₁, h₂]
+    by_cases hw : w = v
+    · subst w
+      rw [Pi.mulSingle_eq_same]
+      have hval : (u ^ m).val = algebraMap ℚ (v.adicCompletion ℚ) ((p.val : ℚ) ^ m) :=
+        (map_pow (algebraMap ℚ (v.adicCompletion ℚ)) _ _).symm
+      rw [hval, ← map_mul, HeightOneSpectrum.mem_adicCompletionIntegers,
+        hvaluation]
+    · rw [Pi.mulSingle_eq_of_ne hw, one_mul,
+        HeightOneSpectrum.mem_adicCompletionIntegers,
+        hvaluation, map_mul, map_pow,
+        rat_valuation_prime_eq_one p w hw, one_pow, one_mul]
+  have hp0 : (p.val : ℚ) ≠ 0 := by exact_mod_cast p.property.ne_zero
+  change (∀ w, ((IdeleGroup.ofAdicCompletion (𝓞 ℚ) ℚ v (u ^ m)).val *
+    algebraMap ℚ 𝔸[ℚ] q).2 w ∈ w.adicCompletionIntegers ℚ) ↔ _
+  simp only [hlocal]
+  constructor
+  · intro h
+    obtain ⟨r, hr⟩ := HeightOneSpectrum.mem_integers_of_valuation_le_one ℚ _ h
+    refine ⟨Rat.ringOfIntegersEquiv r, (eq_div_iff (pow_ne_zero m hp0)).2 ?_⟩
+    rw [Rat.ringOfIntegersEquiv_apply_coe, hr, mul_comm]
+  · rintro ⟨k, hk⟩ w
+    have h : (p.val : ℚ) ^ m * q = algebraMap (𝓞 ℚ) ℚ (k : 𝓞 ℚ) := by
+      rw [hk, mul_div_cancel₀ _ (pow_ne_zero m hp0), map_intCast]
+    rw [h]
+    exact w.valuation_le_one (k : 𝓞 ℚ)
+
+open IsDedekindDomain in
+/-- A single finite-place insertion leaves the real coordinate of a diagonal rational unchanged. -/
+private theorem ratRealPart_mul_singlePrime
+    (v : HeightOneSpectrum (𝓞 ℚ)) (u : (v.adicCompletion ℚ)ˣ) (q : ℚ) :
+    ratRealPart ((IdeleGroup.ofAdicCompletion (𝓞 ℚ) ℚ v u).val * algebraMap ℚ 𝔸[ℚ] q) =
+      (q : ℝ) := by
+  change InfinitePlace.Completion.extensionEmbeddingOfIsReal Rat.isReal_infinitePlace
+    (1 * (algebraMap ℚ 𝔸[ℚ] q).1 Rat.infinitePlace) = _
+  rw [one_mul, AdeleRing.algebraMap_fst_apply]
+  rw [InfinitePlace.Completion.extensionEmbeddingOfIsReal_coe]
+  exact map_ratCast (InfinitePlace.embedding_of_isReal Rat.isReal_infinitePlace) q
+
+open scoped Classical in
+/-- Paper: Remark 2.2.2.2, p. 37. With component `p ^ m` at `p` and one elsewhere,
+the rational adelic Gaussian has contributing indices exactly `p⁻ᵐ ℤ ∖ {0}`.
+The `p ^ m` positive indices at most one each contribute at least `exp (-π)`,
+so the orbit sum grows without bound. -/
+theorem adelicAverage_ratGaussian_singlePrime (p : Nat.Primes) :
+    let v := (Rat.HeightOneSpectrum.primesEquiv (R := 𝓞 ℚ)).symm p
+    let u := Units.map (algebraMap ℚ (v.adicCompletion ℚ)).toMonoidHom
+      (Units.mk0 (p.val : ℚ) (by exact_mod_cast p.property.ne_zero))
+    let g := fun m : ℕ ↦ IdeleGroup.ofAdicCompletion (𝓞 ℚ) ℚ v (u ^ m)
+    ∃ f : ℬ[ℚ], (∀ x : 𝔸[ℚ], f (Multiplicative.ofAdd x) =
+        (integralAdelesOutside ℚ ∅ : Set 𝔸[ℚ]).indicator
+          (fun a ↦ (Real.exp (-Real.pi * (ratRealPart a) ^ 2) : ℂ)) x) ∧
+      (∀ (m : ℕ) (ξ : ℚˣ),
+        f (Multiplicative.ofAdd ((g m).val * algebraMap ℚ 𝔸[ℚ] (ξ : ℚ))) ≠ 0 ↔
+          ∃ k : ℤ, (ξ : ℚ) = (k : ℚ) / (p.val : ℚ) ^ m) ∧
+      (∀ m : ℕ, adelicAverage f (g m) 0 =
+        ∑' k : {k : ℤ // k ≠ 0},
+          (Real.exp (-Real.pi * ((k.val : ℝ) / (p.val : ℝ) ^ m) ^ 2) : ℂ)) ∧
+      (∀ m : ℕ, (p.val : ℝ) ^ m * Real.exp (-Real.pi) ≤ ‖adelicAverage f (g m) 0‖) ∧
+      Tendsto (fun m ↦ ‖adelicAverage f (g m) 0‖) atTop atTop := by
+  intro v u g
+  obtain ⟨f, hf⟩ := exists_ratGaussian_test
+  let y (m : ℕ) (q : ℚ) : 𝔸[ℚ] := (g m).val * algebraMap ℚ 𝔸[ℚ] q
+  have hi (m : ℕ) (q : ℚ) : y m q ∈ integralAdelesOutside ℚ ∅ ↔
+      ∃ k : ℤ, q = (k : ℚ) / (p.val : ℚ) ^ m :=
+    rat_singlePrime_integral_iff p m q
+  have hsupport (m : ℕ) (q : ℚ) : f (Multiplicative.ofAdd (y m q)) ≠ 0 ↔
+      ∃ k : ℤ, q = (k : ℚ) / (p.val : ℚ) ^ m := by
+    rw [← hi, hf]
+    by_cases h : y m q ∈ integralAdelesOutside ℚ ∅
+    · rw [Set.indicator_of_mem h]
+      exact iff_of_true (Complex.ofReal_ne_zero.mpr (Real.exp_pos _).ne') h
+    · rw [Set.indicator_of_notMem h]
+      exact iff_of_false (not_not.mpr rfl) h
+  let term (m : ℕ) (ξ : ℚˣ) := f (Multiplicative.ofAdd (y m (ξ : ℚ)))
+  let gauss (m : ℕ) (k : {k : ℤ // k ≠ 0}) :=
+    Real.exp (-Real.pi * ((k.val : ℝ) / (p.val : ℝ) ^ m) ^ 2)
+  have hseries (m : ℕ) : adelicAverage f (g m) 0 = ∑' k, (gauss m k : ℂ) ∧
+      Summable (gauss m) := by
+    let d : ℚ := (p.val : ℚ) ^ m
+    have hd : d ≠ 0 := pow_ne_zero _ (by exact_mod_cast p.property.ne_zero)
+    let K := {k : ℤ // k ≠ 0}
+    let S : Set ℚˣ := {ξ | ∃ k : ℤ, (ξ : ℚ) = (k : ℚ) / d}
+    let toUnit (k : K) := Units.mk0 ((k.val : ℚ) / d)
+      (div_ne_zero (by exact_mod_cast k.property) hd)
+    let toSupport (k : K) : S := ⟨toUnit k, k.val, rfl⟩
+    let e : K ≃ S := Equiv.ofBijective toSupport ⟨fun a b hab ↦ by
+      have h : (a.val : ℚ) / d = (b.val : ℚ) / d :=
+        congrArg (fun ξ : S ↦ (ξ.val : ℚ)) hab
+      exact Subtype.ext (by exact_mod_cast (div_left_inj₀ hd).mp h), by
+      rintro ⟨ξ, k, hk⟩
+      have hk₀ : k ≠ 0 := by
+        intro h
+        rw [h, Int.cast_zero, zero_div] at hk
+        exact ξ.ne_zero hk
+      exact ⟨⟨k, hk₀⟩, Subtype.ext (Units.ext hk.symm)⟩⟩
+    have heval (k : K) : term m (e k).val = (gauss m k : ℂ) := by
+      change f (Multiplicative.ofAdd (y m ((k.val : ℚ) / d))) = _
+      have hmem := (hi m ((k.val : ℚ) / d)).2 ⟨k.val, rfl⟩
+      rw [hf, Set.indicator_of_mem hmem]
+      have hreal := ratRealPart_mul_singlePrime v (u ^ m) ((k.val : ℚ) / d)
+      change ratRealPart (y m ((k.val : ℚ) / d)) = _ at hreal
+      rw [hreal]
+      simp only [gauss, d, Rat.cast_div, Rat.cast_intCast, Rat.cast_pow, Rat.cast_natCast]
+    have hsub : Function.support (term m) ⊆ S := fun ξ hξ ↦ (hsupport m ξ.val).1 hξ
+    constructor
+    · change (∑' ξ : ℚˣ, f (Multiplicative.ofAdd
+        ((g m).val * (algebraMap ℚ 𝔸[ℚ] (ξ : ℚ) + 0)))) = _
+      simp only [add_zero]
+      change (∑' ξ, term m ξ) = _
+      rw [← tsum_subtype_eq_of_support_subset hsub, ← e.tsum_eq]
+      exact tsum_congr heval
+    · have hs : Summable (fun ξ : ℚˣ ↦ ‖term m ξ‖) := by
+        simpa only [term, y, add_zero] using
+          (adelicAverage_summableUniformlyOn f {(g m, 0)} isCompact_singleton).summable
+            (mem_singleton (g m, 0))
+      refine (hs.comp_injective (Subtype.val_injective.comp e.injective)).congr fun k ↦ ?_
+      change ‖term m (e k).val‖ = gauss m k
+      rw [heval, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (Real.exp_pos _).le]
+  have hbound (m : ℕ) : (p.val : ℝ) ^ m * Real.exp (-Real.pi) ≤ ‖adelicAverage f (g m) 0‖ := by
+    rcases hseries m with ⟨hm, hs⟩
+    rw [hm, ← Complex.ofReal_tsum, Complex.norm_real, Real.norm_eq_abs,
+      abs_of_nonneg (tsum_nonneg (fun k ↦ (Real.exp_pos _).le))]
+    let n := p.val ^ m
+    have hn : (n : ℝ) = (p.val : ℝ) ^ m := Nat.cast_pow _ _
+    have hn₀ : 0 < (n : ℝ) := by rw [hn]; exact pow_pos (by exact_mod_cast p.property.pos) _
+    let idx : Fin n ↪ {k : ℤ // k ≠ 0} :=
+      ⟨fun i ↦ ⟨(i.val : ℤ) + 1, by omega⟩, fun i j hij ↦ by
+        have h := congrArg Subtype.val hij
+        exact Fin.ext (by dsimp at h; omega)⟩
+    calc
+      (p.val : ℝ) ^ m * Real.exp (-Real.pi) = ∑ _i : Fin n, Real.exp (-Real.pi) := by
+        rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, hn]
+      _ ≤ ∑ i : Fin n, gauss m (idx i) := by
+        apply Finset.sum_le_sum
+        intro i _
+        have hk₁ : 0 ≤ ((idx i).val : ℝ) := by
+          change (0 : ℝ) ≤ ((i.val : ℤ) + 1 : ℤ)
+          exact_mod_cast (show (0 : ℤ) ≤ (i.val : ℤ) + 1 by omega)
+        have hk₂ : ((idx i).val : ℝ) ≤ (n : ℝ) := by
+          change (((i.val : ℤ) + 1 : ℤ) : ℝ) ≤ (n : ℝ)
+          exact_mod_cast Nat.succ_le_of_lt i.isLt
+        have hq₁ : 0 ≤ ((idx i).val : ℝ) / (n : ℝ) := div_nonneg hk₁ hn₀.le
+        have hq₂ : ((idx i).val : ℝ) / (n : ℝ) ≤ 1 := (div_le_one hn₀).2 hk₂
+        apply Real.exp_le_exp.mpr
+        rw [← hn]
+        have hsquare := pow_le_pow_left₀ hq₁ hq₂ 2
+        rw [one_pow] at hsquare
+        simpa only [mul_one] using
+          mul_le_mul_of_nonpos_left hsquare (neg_nonpos.mpr Real.pi_pos.le)
+      _ ≤ ∑' k, gauss m k := by
+        rw [← Finset.sum_map]
+        exact hs.sum_le_tsum _ fun k _ ↦ (Real.exp_pos _).le
+  refine ⟨f, hf, fun m ξ ↦ hsupport m ξ.val, fun m ↦ (hseries m).1, hbound, ?_⟩
+  have hp : (1 : ℝ) < p.val := by exact_mod_cast p.property.one_lt
+  exact tendsto_atTop_mono hbound
+    (Filter.Tendsto.atTop_mul_const (Real.exp_pos _) (tendsto_pow_atTop_atTop_of_one_lt hp))
+
+open scoped nonZeroDivisors Classical in
+/-- Paper: Remark 2.2.2.3, p. 39. Take the finite projections of the closed
+norm-one idele and additive adele fundamental domains. One nonzero fractional
+ideal gives the support inclusion and shifted estimate on every norm interval
+of the chosen representatives, for every Archimedean test. -/
+theorem adelicAverage_at_zero_le_fractionalIdeal_fundamentalDomain
+    {ι : Type*} (a : Module.Basis ι ℤ (𝓞 F))
     (b : Module.Basis (Fin (Units.rank F)) ℤ (Additive ((𝓞 F)ˣ ⧸ Units.torsion F)))
     (v₀ : InfinitePlace F) (σ : ℂ ≃ₐ[ℝ] ℂ)
     (r : CommRing.Pic (𝓞 F) → (ideleNorm F).ker) (hr₁ : r 1 = 1)
     (hr : ∀ c, ideleIdealClass F (r c).val = c)
-    (f : ℬ[F]) (arch : SchwartzBruhat (Multiplicative (InfiniteAdeleRing F)))
     (K : (v : IsDedekindDomain.HeightOneSpectrum (𝓞 F)) → Set (v.adicCompletion F))
-    (hK : ∀ v, IsCompact (K v) ∧ IsOpen (K v) ∧
-      K v ⊆ (v.adicCompletionIntegers F : Set (v.adicCompletion F)))
-    (hKcofinite : ∀ᶠ v in cofinite, K v = (v.adicCompletionIntegers F : Set (v.adicCompletion F)))
-    (hf : ∀ x : 𝔸[F], f (Multiplicative.ofAdd x) = arch (Multiplicative.ofAdd x.1) *
-      Set.indicator {y : 𝔸ᶠ[F] | ∀ v, y v ∈ K v} (fun _ ↦ (1 : ℂ)) x.2) :
-    ∃ I : FractionalIdeal (𝓞 F)⁰ F,
-      ∀ g ∈ Set.range (canonicalIdeleNormSection F) *
-          ((ideleNorm F).ker.subtype '' ideleFundamentalDomain F b v₀ σ r),
-        let term := fun ξ : {ξ : Fˣ // (ξ : F) ∈ I} ↦
-          ‖arch (Multiplicative.ofAdd (g.val.1 * algebraMap F (InfiniteAdeleRing F) (ξ.val : F)))‖
-        Summable term ∧
-          (∑' ξ : Fˣ, ‖f (Multiplicative.ofAdd (g.val * algebraMap F 𝔸[F] (ξ : F)))‖) ≤
-            ∑' ξ, term ξ := by
-  classical
-  let E₁ := ideleFundamentalDomain F b v₀ σ r
-  have hcompact : IsCompact (closure E₁) :=
-    ideleFundamentalDomain_precompact F b v₀ σ r hr₁ hr
-  let finInv : (ideleNorm F).ker → IsDedekindDomain.FiniteAdeleRing (𝓞 F) F :=
-    fun x => ((x : 𝕀[F])⁻¹).val.2
-  have hcont : Continuous finInv :=
-    continuous_snd.comp (Units.continuous_val.comp
-      (continuous_inv.comp continuous_subtype_val))
-  obtain ⟨b0, hb0, hbΩ⟩ :=
-    exists_mul_mem_adicCompletionIntegers_of_isCompact (hcompact.image hcont)
-  refine ⟨FractionalIdeal.spanSingleton (𝓞 F)⁰ ((algebraMap (𝓞 F) F b0)⁻¹), ?_⟩
-  intro g hg
-  dsimp only
-  obtain ⟨s, hs, u, hu, rfl⟩ := Set.mem_mul.mp hg
-  obtain ⟨t, ht⟩ := hs
-  obtain ⟨x, hx, hxu⟩ := hu
-  rw [← ht, ← hxu]
-  set g0 : 𝕀[F] := canonicalIdeleNormSection F t * (ideleNorm F).ker.subtype x with hg0def
-  have hfin : (g0⁻¹).val.2 = ((x : 𝕀[F])⁻¹).val.2 := by
-    have hsinv : ((canonicalIdeleNormSection F t)⁻¹).val.2 = 1 := by
-      rw [← map_inv (canonicalIdeleNormSection F)]
-      simpa using canonicalIdeleNormSection_finite F (t⁻¹)
-    have hmul : (canonicalIdeleNormSection F t * (ideleNorm F).ker.subtype x)⁻¹ =
-        ((ideleNorm F).ker.subtype x)⁻¹ * (canonicalIdeleNormSection F t)⁻¹ := by
-      simp [mul_inv_rev]
-    rw [hg0def, hmul, Units.val_mul, Prod.snd_mul, hsinv, mul_one]
-    rfl
-  have hint : ∀ v : IsDedekindDomain.HeightOneSpectrum (𝓞 F),
-      (algebraMap (𝓞 F) (IsDedekindDomain.FiniteAdeleRing (𝓞 F) F) b0 * (g0⁻¹).val.2) v ∈
-        v.adicCompletionIntegers F := by
-    intro v
-    rw [hfin]
-    exact hbΩ (((x : 𝕀[F])⁻¹).val.2) ⟨x, subset_closure hx, rfl⟩ v
-  let z : (InfiniteAdeleRing F)ˣ := Units.map
-    (RingHom.fst (InfiniteAdeleRing F) (IsDedekindDomain.FiniteAdeleRing (𝓞 F) F)).toMonoidHom
-    g0
-  have hz : z.val = g0.val.1 := rfl
-  have hsumS := summable_schwartz_infinite_on_integrality (F := F) arch hb0 z
-  let termξ (ξ : Fˣ) : ℝ :=
-    ‖arch (Multiplicative.ofAdd (z.val * algebraMap F (InfiniteAdeleRing F) (ξ : F)))‖
-  have hmemξ (ξ : Fˣ) : (ξ : F) ∈ FractionalIdeal.spanSingleton (𝓞 F)⁰
-      ((algebraMap (𝓞 F) F b0)⁻¹) ↔
-      algebraMap (𝓞 F) F b0 * (ξ : F) ∈ (algebraMap (𝓞 F) F).range :=
-    mem_inv_spanSingleton_algebraMap hb0 (ξ : F)
-  have hIndS : Summable ({ξ : Fˣ | algebraMap (𝓞 F) F b0 * (ξ : F) ∈
-      (algebraMap (𝓞 F) F).range}.indicator termξ) :=
-    (summable_subtype_iff_indicator).mp hsumS
-  have hIndI : Summable ({ξ : Fˣ | (ξ : F) ∈ FractionalIdeal.spanSingleton (𝓞 F)⁰
-      ((algebraMap (𝓞 F) F b0)⁻¹)}.indicator termξ) := by
-    refine hIndS.congr fun ξ ↦ ?_
-    by_cases hξ : algebraMap (𝓞 F) F b0 * (ξ : F) ∈ (algebraMap (𝓞 F) F).range
-    · have hI : ξ ∈ {ξ : Fˣ | (ξ : F) ∈ FractionalIdeal.spanSingleton (𝓞 F)⁰
-          ((algebraMap (𝓞 F) F b0)⁻¹)} := (hmemξ ξ).2 hξ
-      have hSξ : ξ ∈ {ξ : Fˣ | algebraMap (𝓞 F) F b0 * (ξ : F) ∈
-          (algebraMap (𝓞 F) F).range} := hξ
-      rw [Set.indicator_of_mem hSξ, Set.indicator_of_mem hI]
-    · have hI : ξ ∉ {ξ : Fˣ | (ξ : F) ∈ FractionalIdeal.spanSingleton (𝓞 F)⁰
-          ((algebraMap (𝓞 F) F b0)⁻¹)} := fun h ↦ hξ ((hmemξ ξ).1 h)
-      have hSξ : ξ ∉ {ξ : Fˣ | algebraMap (𝓞 F) F b0 * (ξ : F) ∈
-          (algebraMap (𝓞 F) F).range} := hξ
-      rw [Set.indicator_of_notMem hSξ, Set.indicator_of_notMem hI]
-  have hsumTerm : Summable (fun ξ : {ξ : Fˣ // (ξ : F) ∈
-      FractionalIdeal.spanSingleton (𝓞 F)⁰ ((algebraMap (𝓞 F) F b0)⁻¹)} ↦ termξ ξ.val) :=
-    (summable_subtype_iff_indicator).mpr hIndI
-  refine ⟨?_, ?_⟩
-  · rw [← hz]
-    exact hsumTerm
-  · let S : Set Fˣ := {ξ | (ξ : F) ∈ FractionalIdeal.spanSingleton (𝓞 F)⁰
-      ((algebraMap (𝓞 F) F b0)⁻¹)}
-    have hvanish : ∀ ξ : Fˣ, ξ ∉ S →
-        ‖f (Multiplicative.ofAdd (g0.val * algebraMap F 𝔸[F] (ξ : F)))‖ = 0 := by
-      intro ξ hξ
-      have hnot : g0.val.2 * (algebraMap F 𝔸[F] (ξ : F)).2 ∉
-          {y : 𝔸ᶠ[F] | ∀ v, y v ∈ K v} := by
-        intro hy
-        apply hξ
-        change (ξ : F) ∈ FractionalIdeal.spanSingleton (𝓞 F)⁰ ((algebraMap (𝓞 F) F b0)⁻¹)
-        rw [mem_inv_spanSingleton_algebraMap hb0]
-        refine mul_algebraMap_mem_integers_of_idele b0 g0 (ξ : F) hint ?_
-        intro v
-        exact (hK v).2.2 (hy v)
-      have hfξ := hf (g0.val * algebraMap F 𝔸[F] (ξ : F))
-      rw [hfξ, Prod.snd_mul, Set.indicator_of_notMem hnot, mul_zero, norm_zero]
-    have key : ∀ ξ : Fˣ,
-        ‖f (Multiplicative.ofAdd (g0.val * algebraMap F 𝔸[F] (ξ : F)))‖ ≤
-          ‖arch (Multiplicative.ofAdd (g0.val.1 * algebraMap F (InfiniteAdeleRing F)
-            (ξ : F)))‖ := by
-      intro ξ
-      have hfξ := hf (g0.val * algebraMap F 𝔸[F] (ξ : F))
-      have hexp2 : Prod.fst (g0.val * algebraMap F 𝔸[F] (ξ : F)) =
-          g0.val.1 * (algebraMap F 𝔸[F] (ξ : F)).1 :=
-        Prod.fst_mul g0.val (algebraMap F 𝔸[F] (ξ : F))
-      have hexp : g0.val.1 * (algebraMap F 𝔸[F] (ξ : F)).1 =
-          g0.val.1 * algebraMap F (InfiniteAdeleRing F) (ξ : F) := by
-        rw [NumberField.AdeleRing.algebraMap_fst_def]
-      rw [hfξ, norm_mul, hexp2, hexp]
-      refine mul_le_of_le_one_right (norm_nonneg _) ?_
-      by_cases hy : (g0.val * algebraMap F 𝔸[F] (ξ : F)).2 ∈
-        {y : 𝔸ᶠ[F] | ∀ v, y v ∈ K v}
-      · simp only [Set.indicator_of_mem hy, norm_one, le_refl]
-      · rw [Set.indicator_of_notMem hy, norm_zero]
-        exact zero_le_one
-    have hintfun : (fun ξ : Fˣ ↦
-        ‖f (Multiplicative.ofAdd (g0.val * algebraMap F 𝔸[F] (ξ : F)))‖) =
-        S.indicator (fun ξ : Fˣ ↦
-          ‖f (Multiplicative.ofAdd (g0.val * algebraMap F 𝔸[F] (ξ : F)))‖) := by
-      funext ξ
-      by_cases hξ : ξ ∈ S
-      · simp [hξ]
-      · simp [hξ, hvanish ξ hξ]
-    have harchξ : ∀ ξ : Fˣ, termξ ξ = ‖arch (Multiplicative.ofAdd (g0.val.1 *
-        algebraMap F (InfiniteAdeleRing F) (ξ : F)))‖ := fun ξ => by rw [← hz]
-    have hIndG : Summable (S.indicator (fun ξ : Fˣ ↦
-        ‖arch (Multiplicative.ofAdd (g0.val.1 * algebraMap F (InfiniteAdeleRing F)
-          (ξ : F)))‖)) := by
-      refine hIndI.congr fun ξ => ?_
-      by_cases hξ : ξ ∈ S
-      · rw [Set.indicator_of_mem hξ, Set.indicator_of_mem hξ, harchξ ξ]
-      · rw [Set.indicator_of_notMem hξ, Set.indicator_of_notMem hξ]
-    have hdom : ∀ ξ : Fˣ,
-        S.indicator (fun ξ : Fˣ ↦
-          ‖f (Multiplicative.ofAdd (g0.val * algebraMap F 𝔸[F] (ξ : F)))‖) ξ ≤
-          S.indicator (fun ξ : Fˣ ↦
-            ‖arch (Multiplicative.ofAdd (g0.val.1 * algebraMap F (InfiniteAdeleRing F)
-              (ξ : F)))‖) ξ := by
-      intro ξ
-      by_cases hξ : ξ ∈ S
-      · rw [Set.indicator_of_mem hξ, Set.indicator_of_mem hξ]
-        exact key ξ
-      · rw [Set.indicator_of_notMem hξ, Set.indicator_of_notMem hξ]
-    have hsumIndF : Summable (S.indicator (fun ξ : Fˣ ↦
-        ‖f (Multiplicative.ofAdd (g0.val * algebraMap F 𝔸[F] (ξ : F)))‖)) :=
-      hIndG.of_nonneg_of_le
-        (fun ξ => Set.indicator_nonneg (fun _ _ => norm_nonneg _) ξ) hdom
-    calc (∑' ξ : Fˣ, ‖f (Multiplicative.ofAdd (g0.val * algebraMap F 𝔸[F] (ξ : F)))‖)
-        = ∑' ξ : Fˣ, S.indicator (fun ξ : Fˣ ↦
-            ‖f (Multiplicative.ofAdd (g0.val * algebraMap F 𝔸[F] (ξ : F)))‖) ξ :=
-          congrArg (fun g : Fˣ → ℝ => ∑' ξ : Fˣ, g ξ) hintfun
-      _ ≤ ∑' ξ : Fˣ, S.indicator (fun ξ : Fˣ ↦
-            ‖arch (Multiplicative.ofAdd (g0.val.1 * algebraMap F (InfiniteAdeleRing F)
-              (ξ : F)))‖) ξ := hsumIndF.tsum_le_tsum hdom hIndG
-      _ = ∑' ξ : {ξ : Fˣ // ξ ∈ S}, ‖arch (Multiplicative.ofAdd (g0.val.1 *
-            algebraMap F (InfiniteAdeleRing F) (ξ.val : F)))‖ := (tsum_subtype S _).symm
+    (hK : ∀ v, IsCompact (K v) ∧ IsOpen (K v))
+    (hKcofinite : ∀ᶠ v in cofinite, K v = (v.adicCompletionIntegers F : Set (v.adicCompletion F))) :
+    let P := (fun u : (ideleNorm F).ker ↦ finitePart u.val) ''
+      closure (ideleFundamentalDomain F b v₀ σ r)
+    let X := Prod.snd '' closure (adeleFundamentalDomain F a)
+    ∃ I : FractionalIdeal (𝓞 F)⁰ F, I ≠ 0 ∧
+      ∀ (arch : SchwartzBruhat (Multiplicative (InfiniteAdeleRing F))) (f : ℬ[F]),
+        (∀ x : 𝔸[F], f (Multiplicative.ofAdd x) = arch (Multiplicative.ofAdd x.1) *
+          Set.indicator {y : 𝔸ᶠ[F] | ∀ v, y v ∈ K v} (fun _ ↦ (1 : ℂ)) x.2) →
+        ∀ g : 𝕀[F], finitePart g ∈ P → ∀ x : 𝔸[F], x.2 ∈ X →
+          let term := fun ξ : {ξ : Fˣ // (ξ : F) ∈ I} ↦
+            ‖arch (Multiplicative.ofAdd
+              (g.val.1 * (algebraMap F (InfiniteAdeleRing F) (ξ.val : F) + x.1)))‖
+          (∀ ξ : F, f (Multiplicative.ofAdd (g.val * (algebraMap F 𝔸[F] ξ + x))) ≠ 0 → ξ ∈ I) ∧
+            Summable term ∧
+            (∑' ξ : Fˣ, ‖f (Multiplicative.ofAdd (g.val * (algebraMap F 𝔸[F] (ξ : F) + x)))‖) ≤
+              ∑' ξ, term ξ := by
+  intro P X
+  have hP : IsCompact P := (ideleFundamentalDomain_precompact F b v₀ σ r hr₁ hr).image
+    ((continuous_snd.units_map _).comp continuous_subtype_val)
+  have hX : IsCompact X := (adeleFundamentalDomain_precompact F a).image continuous_snd
+  exact adelicAverage_le_fractionalIdeal_of_compact_finiteParts P hP X hX K hK hKcofinite
 
-/-- Paper: Definition 2.2.3.1, p. 81. The global adelic theta function descends
+end FractionalIdealBound
+
+/-- Paper: Definition 2.2.3.1, p. 40. The global adelic theta function descends
 the average at `x = 0` to a continuous function on the idele class group. -/
 def adelicTheta (f : ℬ[F]) : C(C[F], ℂ) :=
   IsQuotientMap.lift (f := ⟨classOf, QuotientGroup.continuous_mk⟩)
@@ -1615,7 +1964,7 @@ def adelicTheta (f : ℬ[F]) : C(C[F], ℂ) :=
     ⟨fun g ↦ adelicAverage f g 0, adelicAverage_at_zero_continuous f⟩
     (adelicAverage_at_zero_factorsThrough f)
 
-/-- Paper: Definition 2.2.3.1, p. 81. At the class of an idele, theta sums
+/-- Paper: Definition 2.2.3.1, p. 40. At the class of an idele, theta sums
 the test function over its nonzero principal multiples. -/
 theorem adelicTheta_mk (f : ℬ[F]) (g : 𝕀[F]) :
     adelicTheta f (classOf g) =
@@ -1627,7 +1976,7 @@ theorem adelicTheta_mk (f : ℬ[F]) (g : 𝕀[F]) :
         (adelicAverage_at_zero_factorsThrough f)) g
     _ = _ := by simp only [adelicAverage, add_zero, mul_comm g.val]
 
-/-- Paper: Definition 2.2.3.1, p. 82. Formation of the global adelic theta
+/-- Paper: Definition 2.2.3.1, p. 40. Formation of the global adelic theta
 function is complex linear. -/
 theorem adelicTheta_isLinear : IsLinearMap ℂ (adelicTheta (F := F)) := by
   have htheta (f : ℬ[F]) (g : 𝕀[F]) : adelicTheta f (classOf g) = adelicAverage f g 0 :=
@@ -1824,9 +2173,9 @@ private theorem exists_adeleSchwartzFourierCLM :
       rw [mul_comm x y.toAdd]
       exact he.1 y.toAdd x)).symm
 
-/-- Paper: Lemma D.1.6.19(2), p. 773. The Fourier integral for the standard adelic
+/-- Paper: Lemma D.1.6.19(2), p. 1028. The Fourier integral for the standard adelic
 character and the additive Tamagawa measure gives a Schwartz–Bruhat function. This Fourier
-stability is used in Theorem 2.2.3.2, p. 82. -/
+stability is used in Theorem 2.2.3.2, p. 40. -/
 theorem adeleSchwartzFourier_mem (f : ℬ[F]) :
     (fun y : Multiplicative 𝔸[F] ↦ tamagawaFourier (additiveTamagawaMeasure F)
       (adeleStandardCharacter F) (fun x ↦ f (Multiplicative.ofAdd x)) y.toAdd) ∈
@@ -1834,13 +2183,12 @@ theorem adeleSchwartzFourier_mem (f : ℬ[F]) :
   refine (exists_adeleSchwartzFourierCLM (F := F)).elim fun T hT ↦ ?_
   exact Set.mem_of_eq_of_mem (funext (hT f)).symm (T f).property
 
-/-- Paper: Theorem 2.2.3.2, p. 82. The Fourier transform in the theta identity
+/-- Paper: Theorem 2.2.3.2, p. 40. The Fourier transform in the theta identity
 uses the trace character and the covolume-one measure of Appendix A. -/
 def adeleSchwartzFourier (f : ℬ[F]) : ℬ[F] :=
   ⟨fun y ↦ tamagawaFourier (additiveTamagawaMeasure F) (adeleStandardCharacter F)
     (fun x ↦ f (Multiplicative.ofAdd x)) y.toAdd, adeleSchwartzFourier_mem f⟩
 
-set_option maxSynthPendingDepth 8 in
 /-- The product measurable structure on an elementary group agrees with its Borel
 structure. -/
 private theorem elementaryLieGroup_borelSpace {m n r : ℕ} {Fk : Type*}
@@ -1851,7 +2199,6 @@ private theorem elementaryLieGroup_borelSpace {m n r : ℕ} {Fk : Type*}
   exact inferInstanceAs (BorelSpace (EuclideanSpace ℝ (Fin m) ×
     (Fin n → AddCircle (1 : ℝ)) × (Fin r → ℤ) × Fk))
 
-set_option maxSynthPendingDepth 8 in
 /-- Rapid decay in the real and lattice directions makes an elementary Schwartz function
 integrable for any Haar measure on its elementary group. -/
 private theorem elementarySchwartz_integrable {m n r : ℕ} {Fk : Type*} [AddCommGroup Fk]
@@ -1941,7 +2288,6 @@ private theorem elementarySchwartz_integrable {m n r : ℕ} {Fk : Type*} [AddCom
   rw [← div_eq_mul_inv]
   exact (le_div_iff₀ hD).2 ((mul_le_mul_of_nonneg_left hDt (norm_nonneg (f w))).trans (hC w))
 
-set_option maxSynthPendingDepth 8 in
 open scoped Pointwise in
 /-- A Schwartz–Bruhat stage is integrable after pullback along the quotient by its compact
 kernel and extension by zero from its open subgroup. -/
@@ -2021,9 +2367,9 @@ theorem schwartzBruhat_integrable {G : Type*} [CommGroup G] [TopologicalSpace G]
     (integrable_zero _ _ _) (fun _ _ hg hh ↦ hg.add hh)
 
 open scoped IsDedekindDomain.FiniteAdeleRing RestrictedProduct in
-/-- Paper: (D.1.1.4), p. 746. At zero the standard adelic character in the Fourier
+/-- Paper: (D.1.1.4), p. 981. At zero the standard adelic character in the Fourier
 integrand is trivial. The Schwartz–Bruhat function is integrable, and its Fourier transform
-at zero equals its integral, as used in Theorem 2.2.3.2, p. 82. -/
+at zero equals its integral, as used in Theorem 2.2.3.2, p. 40. -/
 theorem adeleSchwartzFourier_apply_zero (f : ℬ[F]) :
     Integrable (fun x ↦ f (Multiplicative.ofAdd x)) (additiveTamagawaMeasure F) ∧
     adeleSchwartzFourier f zeroAdele =
@@ -2215,7 +2561,7 @@ private theorem compact_plancherel_count {Q : Type*} [CommGroup Q] [TopologicalS
     simp
   exact hcount ▸ hν
 
-/-- Paper: Theorem 2.2.3.2, p. 82. Fourier transformation changes adelic dilation
+/-- Paper: Theorem 2.2.3.2, p. 40. Fourier transformation changes adelic dilation
 by an idele into inverse dilation and a factor equal to the reciprocal of its norm. -/
 theorem adeleSchwartzFourier_dilation (f : ℬ[F]) (g : 𝕀[F]) (y : 𝔸[F]) :
     tamagawaFourier (additiveTamagawaMeasure F) (adeleStandardCharacter F)
@@ -2251,8 +2597,7 @@ theorem adeleSchwartzFourier_dilation (f : ℬ[F]) (g : 𝕀[F]) (y : 𝔸[F]) :
   rfl
 
 open scoped IsDedekindDomain.FiniteAdeleRing in
-set_option maxSynthPendingDepth 8 in
-/-- Paper: Theorem 2.2.3.2, p. 82. Poisson summation over the diagonal field for the
+/-- Paper: Theorem 2.2.3.2, p. 40. Poisson summation over the diagonal field for the
 covolume-one additive Tamagawa measure and the standard adelic character. -/
 private theorem adeleSchwartz_poisson (f : ℬ[F]) :
     (∑' x : F, f (Multiplicative.ofAdd (algebraMap F 𝔸[F] x))) =
@@ -2330,7 +2675,7 @@ private theorem adeleSchwartz_poisson (f : ℬ[F]) :
   exact tamagawaFourier_eq_lcaFourier _ _ _ _ _
     (fun y ↦ by rw [he, mul_comm])
 
-/-- Paper: Theorem 2.2.3.2, p. 82. Adelic Riemann–Roch relates theta at an idele
+/-- Paper: Theorem 2.2.3.2, p. 40. Adelic Riemann–Roch relates theta at an idele
 class to the Fourier-transformed theta at its inverse, including the two zero terms. -/
 theorem adelicTheta_riemannRoch (f : ℬ[F]) (g : C[F]) :
     adelicTheta f g = (normℝ g)⁻¹ • adelicTheta (adeleSchwartzFourier f) g⁻¹ +
@@ -2357,6 +2702,23 @@ theorem adelicTheta_riemannRoch (f : ℬ[F]) (g : C[F]) :
     exact eq_sub_of_add_eq hPoisson
 
 end RiemannRoch
+
+/-- Paper: Remark 2.2.3.3, p. 40. The product of the local self-dual measures
+gives the S-integer lattice covolume one exactly when S contains every finite
+place dividing the different. Here S lists the finite places and the covolume
+is the mass of the standard additive fundamental domain. -/
+theorem sAdditiveTamagawaMeasure_fundamentalDomain_eq_one_iff
+    (S : Finset (IsDedekindDomain.HeightOneSpectrum (𝓞 F))) :
+    sAdditiveTamagawaMeasure F S (sAdeleFundamentalDomain F S (RingOfIntegers.basis F)) = 1 ↔
+      ∀ v : IsDedekindDomain.HeightOneSpectrum (𝓞 F),
+        v.asIdeal ∣ differentIdeal ℤ (𝓞 F) → v ∈ S := by
+  obtain ⟨c, -, hscale, hc⟩ := sAdditiveTamagawaMeasure_scale F S
+  obtain ⟨ν, hν, hvol⟩ := sAdditiveTamagawaMeasure_quotientVolume F S
+  rw [hscale]
+  change (c : ENNReal) *
+    sAdditiveCovolumeOneMeasure F S (sAdeleFundamentalDomain F S (RingOfIntegers.basis F)) = 1 ↔ _
+  rw [sAdditiveCovolumeOneMeasure_fundamentalDomain, mul_one, hc, ← hvol]
+  exact sAdditiveTamagawaMeasure_quotientVolume_eq_one_iff F S ν hν
 
 /-- Every norm-one idele class has a representative in a single compact set of ideles. -/
 private theorem exists_compact_idele_representatives :
@@ -2402,7 +2764,6 @@ theorem canonicalIdeleNormSection_smul_mixedSpace (t : ℝ≥0ˣ) (x : 𝔸[F]) 
   change E ((canonicalIdeleNormSection F t).val.1 * x.1) = r • E x.1
   rw [map_mul, h, Algebra.smul_def]
 
-set_option maxHeartbeats 1800000 in
 open scoped Classical in
 open IsDedekindDomain in
 /-- After multiplication by the requested power of the idelic norm, the summands of
@@ -2421,13 +2782,16 @@ private theorem realization_normSection_summable_bound
   let M := d * N + Module.finrank ℤ L + 1
   have HC := realization_decay (F := F) a e s M
   obtain ⟨C, hC⟩ := HC
-  obtain ⟨b₀, hb₀, h₀⟩ :=
+  have hSupport :=
     exists_mul_mem_adicCompletionIntegers_of_compactlyGenerated a.property.2.1
-  obtain ⟨b₁, hb₁, h₁⟩ := exists_mul_mem_adicCompletionIntegers_of_isCompact
+  obtain ⟨b₀, hb₀, h₀⟩ := hSupport
+  have hDenom := exists_mul_mem_adicCompletionIntegers_of_isCompact
     (hK.image (continuous_snd.comp Units.continuous_coe_inv))
-  obtain ⟨A₀, hA₀⟩ := hK.exists_bound_of_continuousOn
+  obtain ⟨b₁, hb₁, h₁⟩ := hDenom
+  have hArch := hK.exists_bound_of_continuousOn
     ((continuous_ringEquiv_mixedSpace.comp (continuous_fst.comp
       Units.continuous_coe_inv)).continuousOn)
+  obtain ⟨A₀, hA₀⟩ := hArch
   let A := max A₀ 0
   have hA : 0 ≤ A := le_max_right _ _
   let b := b₀ * b₁
@@ -2455,11 +2819,11 @@ private theorem realization_normSection_summable_bound
   let x : 𝔸[F] := k.val * algebraMap F 𝔸[F] (ξ : F)
   let y : 𝔸[F] := (canonicalIdeleNormSection F t).val * x
   let r := (t.val : ℝ) ^ (d : ℝ)⁻¹
-  change ‖schwartzBruhatStageRealization a e s
-    (Multiplicative.ofAdd ((canonicalIdeleNormSection F t).val * k.val *
-      algebraMap F 𝔸[F] (ξ : F)))‖ * (t.val : ℝ) ^ N ≤ _
-  rw [mul_assoc]
-  change ‖schwartzBruhatStageRealization a e s (Multiplicative.ofAdd y)‖ * (t.val : ℝ) ^ N ≤ _
+  have hpoint : (canonicalIdeleNormSection F t * k).val * algebraMap F 𝔸[F] (ξ : F) = y :=
+    mul_assoc _ _ _
+  refine (congrArg (fun v ↦
+    ‖schwartzBruhatStageRealization a e s (Multiplicative.ofAdd v)‖ * (t.val : ℝ) ^ N)
+    hpoint).le.trans ?_
   by_cases hy : Multiplicative.ofAdd y ∈ a.val.1
   · have hf : y.2 = x.2 := by
       change (canonicalIdeleNormSection F t).val.2 * x.2 = x.2
@@ -2532,10 +2896,10 @@ private theorem realization_normSection_summable_bound
   · rw [schwartzBruhatStageRealization_apply_dite, dite_eq_right hy, norm_zero, zero_mul]
     exact mul_nonneg hD (indicator_nonneg (fun _ _ => by positivity) _)
 
-/-- Paper: Theorem 2.2.3.4(1), p. 83. Theta decays faster than any inverse
-power of the idele class norm as that norm tends to infinity. -/
+/-- Paper: Theorem 2.2.3.4(1), p. 41. Theta decays faster than any inverse
+power of the idele class norm on the range of norms at least one. -/
 theorem adelicTheta_decay_large (f : ℬ[F]) (N : ℕ) :
-    ∃ C T : ℝ, 0 < C ∧ 0 < T ∧ ∀ g : C[F], T < normℝ g →
+    ∃ C : ℝ, 0 < C ∧ ∀ g : C[F], 1 ≤ normℝ g →
       ‖adelicTheta f g‖ ≤ C * ((normℝ g) ^ N)⁻¹ := by
   obtain ⟨K, hK, hRep⟩ := exists_compact_idele_representatives (F := F)
   let point (ξ : Fˣ) (t : ℝ≥0ˣ) (k : 𝕀[F]) :=
@@ -2560,7 +2924,7 @@ theorem adelicTheta_decay_large (f : ℬ[F]) (N : ℕ) :
     obtain ⟨s, rfl⟩ := LinearMap.mem_range.mp hψ
     exact realization_normSection_summable_bound a e s K hK N
   obtain ⟨u, hu, hbound⟩ := hP
-  refine ⟨max (∑' ξ, u ξ) 1, 1, zero_lt_one.trans_le (le_max_right _ _), zero_lt_one, ?_⟩
+  refine ⟨max (∑' ξ, u ξ) 1, zero_lt_one.trans_le (le_max_right _ _), ?_⟩
   intro g hg
   let t := ideleClassNorm F g
   let a := canonicalIdeleNormSection F t
@@ -2584,7 +2948,7 @@ theorem adelicTheta_decay_large (f : ℬ[F]) (N : ℕ) :
   rw [htheta]
   apply (norm_tsum_le_tsum_norm hs).trans
   change (∑' ξ, ‖f (point ξ t k)‖) ≤ max (∑' ξ, u ξ) 1 * ((t.val : ℝ) ^ N)⁻¹
-  have ht : 1 ≤ (t.val : ℝ) := hg.le
+  have ht : 1 ≤ (t.val : ℝ) := hg
   rw [← div_eq_mul_inv, le_div_iff₀ (pow_pos (zero_lt_one.trans_le ht) N)]
   rw [← tsum_mul_right]
   exact (Summable.tsum_le_tsum (fun ξ => hbound ξ t ht k hk)
@@ -2720,7 +3084,6 @@ private theorem zlattice_tsum_inv_one_add_mul_norm_pow_le {E : Type*} [NormedAdd
         linarith
     _ = _ := by ring
 
-set_option maxHeartbeats 4000000 in
 open scoped Classical in
 open IsDedekindDomain in
 /-- Along the norm-section rays from a compact set, below norm one, the sampled
@@ -2749,13 +3112,16 @@ private theorem realization_normSection_small_bound
   obtain ⟨CL, hCL, hlat⟩ := HL
   have HC := realization_decay (F := F) a e s M
   obtain ⟨C, hC⟩ := HC
-  obtain ⟨b₀, hb₀, h₀⟩ :=
+  have hSupport :=
     exists_mul_mem_adicCompletionIntegers_of_compactlyGenerated a.property.2.1
-  obtain ⟨b₁, hb₁, h₁⟩ := exists_mul_mem_adicCompletionIntegers_of_isCompact
+  obtain ⟨b₀, hb₀, h₀⟩ := hSupport
+  have hDenom := exists_mul_mem_adicCompletionIntegers_of_isCompact
     (hK.image (continuous_snd.comp Units.continuous_coe_inv))
-  obtain ⟨A₀, hA₀⟩ := hK.exists_bound_of_continuousOn
+  obtain ⟨b₁, hb₁, h₁⟩ := hDenom
+  have hArch := hK.exists_bound_of_continuousOn
     ((continuous_ringEquiv_mixedSpace.comp (continuous_fst.comp
       Units.continuous_coe_inv)).continuousOn)
+  obtain ⟨A₀, hA₀⟩ := hArch
   let A := max A₀ 1
   have hA : 1 ≤ A := le_max_right _ _
   let b := b₀ * b₁
@@ -2899,11 +3265,11 @@ private theorem normSum_mul_principal (f : ℬ[F]) (x : 𝕀[F]) (η : Fˣ) :
   simp only [Equiv.coe_mulLeft, Units.val_mul, map_mul, mul_assoc]
   rfl
 
-/-- Paper: Theorem 2.2.3.4(1), p. 83. The series of absolute values of the theta
+/-- Paper: Theorem 2.2.3.4(1), p. 41. The series of absolute values of the theta
 terms decays faster than any inverse power of the idelic norm as that norm tends to
 infinity.
 Deviation: The bound is for the series of absolute values, at every idele of norm at
-least one. Theorem 3.2.2.1(1), p. 124, needs it for absolute convergence. -/
+least one. Theorem 3.2.2.1(1), p. 93, needs it for absolute convergence. -/
 theorem adelicTheta_normSum_decay_large (f : ℬ[F]) (N : ℕ) :
     ∃ C : ℝ, 0 < C ∧ ∀ g : 𝕀[F], 1 ≤ ((ideleNorm F g : ℝ≥0) : ℝ) →
       ∑' ξ : Fˣ, ‖f (Multiplicative.ofAdd (g.val * algebraMap F 𝔸[F] (ξ : F)))‖ ≤
@@ -2960,10 +3326,10 @@ theorem adelicTheta_normSum_decay_large (f : ℬ[F]) (N : ℕ) :
   exact (Summable.tsum_le_tsum (fun ξ => hbound ξ t ht k hk)
     (hs.mul_right _) hu).trans (le_max_left _ _)
 
-/-- Paper: Theorem 2.2.3.4(2), p. 83. The series of absolute values of the theta
+/-- Paper: Theorem 2.2.3.4(2), p. 41. The series of absolute values of the theta
 terms grows at most like the inverse of the idelic norm as that norm tends to zero.
 Deviation: The paper bounds theta itself, through Poisson summation, and the proof of
-Theorem 3.2.2.1(1), p. 126, uses an Euler product. Here the bound is for the series
+Theorem 3.2.2.1(1), p. 93, uses an Euler product. Here the bound is for the series
 of absolute values, which Poisson summation does not control, at every idele of norm at
 most one. The proof counts the points of a fixed lattice in balls. -/
 theorem adelicTheta_normSum_le_small (f : ℬ[F]) :
@@ -3018,22 +3384,23 @@ theorem adelicTheta_normSum_le_small (f : ℬ[F]) :
   rw [hsum]
   exact (hbound t hg k hk).2
 
-/-- Paper: Theorem 2.2.3.4(2), p. 83. After subtracting the explicit polar
-terms, theta decays faster than any power of the norm as it tends to zero. -/
+/-- Paper: Theorem 2.2.3.4(2), p. 41. After subtracting the explicit polar
+terms, theta is bounded by a constant times any nonnegative integer power of the norm
+on the range of norms at most one. -/
 theorem adelicTheta_decay_small (f : ℬ[F]) (N : ℕ) :
-    ∃ C T : ℝ, 0 < C ∧ 0 < T ∧ ∀ g : C[F], normℝ g < T →
+    ∃ C : ℝ, 0 < C ∧ ∀ g : C[F], normℝ g ≤ 1 →
       ‖adelicTheta f g - (normℝ g)⁻¹ • adeleSchwartzFourier f zeroAdele + f zeroAdele‖ ≤
         C * (normℝ g) ^ N := by
-  obtain ⟨C, T, hC, hT, hlarge⟩ := adelicTheta_decay_large (adeleSchwartzFourier f) (N + 1)
-  refine ⟨C, T⁻¹, hC, inv_pos.mpr hT, ?_⟩
+  obtain ⟨C, hC, hlarge⟩ := adelicTheta_decay_large (adeleSchwartzFourier f) (N + 1)
+  refine ⟨C, hC, ?_⟩
   intro g hg
   have hnorm : 0 < normℝ g :=
     NNReal.coe_pos.mpr (pos_iff_ne_zero.mpr (Units.ne_zero (ideleClassNorm F g)))
   have hinv : normℝ (g⁻¹) = (normℝ g)⁻¹ := by
     simp only [map_inv, Units.val_inv_eq_inv_val, NNReal.coe_inv]
-  have hg' : T < normℝ (g⁻¹) := by
+  have hg' : 1 ≤ normℝ (g⁻¹) := by
     rw [hinv]
-    exact (lt_inv_comm₀ hnorm hT).mp hg
+    exact one_le_inv_iff₀.mpr ⟨hnorm, hg⟩
   have hbound : ‖adelicTheta (adeleSchwartzFourier f) g⁻¹‖ ≤ C * (normℝ g) ^ (N + 1) := by
     simpa only [hinv, inv_pow, inv_inv] using hlarge g⁻¹ hg'
   rw [adelicTheta_riemannRoch f g, sub_right_comm, sub_add_cancel, add_sub_cancel_right,
@@ -3046,25 +3413,18 @@ theorem adelicTheta_decay_small (f : ℬ[F]) (N : ℕ) :
       ac_rfl
     _ = _ := by rw [inv_mul_cancel_left₀ hnorm.ne']
 
-/-- Paper: Theorem 2.2.3.4(3), p. 83. If both zero terms vanish, theta
-decays at both ends at every exponential rate in the absolute logarithmic norm. -/
+/-- Paper: Theorem 2.2.3.4(3), p. 41. If both zero terms vanish, theta
+satisfies the exponential estimate in the absolute logarithmic norm at every class. -/
 theorem adelicTheta_decay_both (f : ℬ[F]) (hf : f zeroAdele = 0)
     (hFourier : adeleSchwartzFourier f zeroAdele = 0) (N : ℕ) :
-    ∃ C T : ℝ, 0 < C ∧ 0 < T ∧ ∀ g : C[F], T < |Real.log (normℝ g)| →
+    ∃ C : ℝ, 0 < C ∧ ∀ g : C[F],
       ‖adelicTheta f g‖ ≤ C * Real.exp (-(N : ℝ) * |Real.log (normℝ g)|) := by
-  obtain ⟨C₁, T₁, hC₁, hT₁, hlarge⟩ := adelicTheta_decay_large f N
-  -- The extra power absorbs the norm factor in Riemann–Roch.
-  obtain ⟨C₂, T₂, _, hT₂, hdual⟩ := adelicTheta_decay_large (adeleSchwartzFourier f) (N + 1)
-  let T := max 1 (max (Real.log T₁) (Real.log T₂))
-  refine ⟨max C₁ C₂, T, hC₁.trans_le (le_max_left _ _),
-    zero_lt_one.trans_le (le_max_left _ _), ?_⟩
-  intro g hg
+  obtain ⟨C₁, hC₁, hlarge⟩ := adelicTheta_decay_large f N
+  obtain ⟨C₂, _, hdual⟩ := adelicTheta_decay_large (adeleSchwartzFourier f) (N + 1)
+  refine ⟨max C₁ C₂, hC₁.trans_le (le_max_left _ _), fun g ↦ ?_⟩
   have hpos : 0 < normℝ g := NNReal.coe_pos.mpr (Units.zero_lt _)
   let r := Real.exp |Real.log (normℝ g)|
-  have hthreshold {t : ℝ} (ht : 0 < t) (hle : Real.log t ≤ T) : t < r := by
-    exact (Real.exp_log ht) ▸ Real.exp_lt_exp.mpr (hle.trans_lt hg)
-  have h₁ := hthreshold hT₁ ((le_max_left _ _).trans (le_max_right 1 _))
-  have h₂ := hthreshold hT₂ ((le_max_right _ _).trans (le_max_right 1 _))
+  have h₁ : 1 ≤ r := Real.one_le_exp (abs_nonneg _)
   rw [neg_mul, Real.exp_neg, Real.exp_nat_mul]
   change ‖adelicTheta f g‖ ≤ max C₁ C₂ * (r ^ N)⁻¹
   by_cases hlog : 0 ≤ Real.log (normℝ g)
@@ -3079,7 +3439,7 @@ theorem adelicTheta_decay_both (f : ℬ[F]) (hf : f zeroAdele = 0)
     have hinv : normℝ (g⁻¹) = r := by
       rw [hr]
       simp only [map_inv, Units.val_inv_eq_inv_val, NNReal.coe_inv]
-    have hbound := hdual g⁻¹ (hinv.symm ▸ h₂)
+    have hbound := hdual g⁻¹ (hinv.symm ▸ h₁)
     rw [hinv, ← div_eq_mul_inv, le_div_iff₀ (pow_pos (Real.exp_pos _) _)] at hbound
     have htheta : adelicTheta f g = r • adelicTheta (adeleSchwartzFourier f) g⁻¹ := by
       simpa only [hr, hf, hFourier, smul_zero, add_zero, sub_zero]
@@ -3124,7 +3484,6 @@ theorem schwartzBruhat_evalNorm_continuous {G : Type*} [CommGroup G]
   · rw [norm_zero]
     exact apply_nonneg q f
 
-set_option maxHeartbeats 1500000 in
 /-- Weighted partial sums along norm-section rays are dominated by a continuous seminorm. -/
 private theorem exists_adelicTheta_weighted_partialSum_seminorm
     (K : Set 𝕀[F]) (hK : IsCompact K) (hKne : K.Nonempty) (N : ℕ) :
@@ -3176,7 +3535,8 @@ private theorem exists_adelicTheta_weighted_partialSum_seminorm
       refine Submodule.iSup_induction (motive := P) _ hφ ?_ hzero hadd
       intro e ψ hψ
       obtain ⟨s, rfl⟩ := LinearMap.mem_range.mp hψ
-      obtain ⟨u, hu, hbound⟩ := realization_normSection_summable_bound a e s K hK N
+      have hMajorant := realization_normSection_summable_bound a e s K hK N
+      obtain ⟨u, hu, hbound⟩ := hMajorant
       have hnonneg (ξ : Fˣ) : 0 ≤ u ξ :=
         (by positivity : 0 ≤ ‖schwartzBruhatStageRealization a e s
           (point ⟨1, by simp⟩ ⟨k₀, hk₀⟩ ξ)‖ * ((1 : ℝ≥0ˣ).val : ℝ) ^ N).trans
@@ -3197,12 +3557,11 @@ private theorem exists_adelicTheta_weighted_partialSum_seminorm
   let i : T × K × Finset Fˣ := (⟨t, ht⟩, ⟨k, hk⟩, S)
   exact (hpartial i f).ge.trans ((le_ciSup hbdd i) f)
 
-set_option maxHeartbeats 1000000 in
-/-- Paper: Theorem 2.2.3.4(5), p. 83. The inverse-power bound at norm greater
-than one has a constant uniform over a bounded set of adelic test functions. -/
+/-- Paper: Theorem 2.2.3.4(5), p. 41. The inverse-power bound at norm at least
+one has a constant uniform over a bounded set of adelic test functions. -/
 theorem adelicTheta_decay_bounded_large_threshold_one (B : Set ℬ[F])
     (hB : IsVonNBounded ℂ B) (N : ℕ) :
-    ∃ C : ℝ, 0 < C ∧ ∀ f ∈ B, ∀ g : C[F], 1 < normℝ g →
+    ∃ C : ℝ, 0 < C ∧ ∀ f ∈ B, ∀ g : C[F], 1 ≤ normℝ g →
       ‖adelicTheta f g‖ ≤ C * ((normℝ g) ^ N)⁻¹ := by
   obtain ⟨K, hK, hRep⟩ := exists_compact_idele_representatives (F := F)
   have hKne : K.Nonempty := by
@@ -3237,15 +3596,15 @@ theorem adelicTheta_decay_bounded_large_threshold_one (B : Set ℬ[F])
       ∑' ξ : Fˣ, f (Multiplicative.ofAdd ((a * k).val * algebraMap F 𝔸[F] (ξ : F)))
     rw [adelicTheta_mk]
     simp only [mul_comm (a * k).val]
-  rw [htheta, ← div_eq_mul_inv, le_div_iff₀ (pow_pos (zero_lt_one.trans hg) _)]
+  rw [htheta, ← div_eq_mul_inv, le_div_iff₀ (pow_pos (zero_lt_one.trans_le hg) _)]
   calc
     _ ≤ (∑' ξ, ‖f (point ξ)‖) * (normℝ g) ^ N :=
       mul_le_mul_of_nonneg_right (norm_tsum_le_tsum_norm hs) (by positivity)
     _ = ∑' ξ, ‖f (point ξ)‖ * (normℝ g) ^ N := tsum_mul_right.symm
-    _ ≤ p f := (hs.mul_right _).tsum_le_of_sum_le (hpartial f t hg.le k hk)
+    _ ≤ p f := (hs.mul_right _).tsum_le_of_sum_le (hpartial f t hg k hk)
     _ ≤ max C 1 := (hC (mem_image_of_mem _ hf)).trans (le_max_left _ _)
 
-/-- Paper: Proof of Theorem 2.2.3.4(4), p. 85. The adelic Fourier transform sends
+/-- Paper: Proof of Theorem 2.2.3.4(4), p. 41. The adelic Fourier transform sends
 von Neumann bounded sets of Schwartz–Bruhat functions to bounded sets. -/
 theorem adeleSchwartzFourier_image_isVonNBounded (B : Set ℬ[F])
     (hB : IsVonNBounded ℂ B) :
@@ -3254,17 +3613,17 @@ theorem adeleSchwartzFourier_image_isVonNBounded (B : Set ℬ[F])
   apply (hB.image T).subset
   exact Set.image_subset_iff.mpr fun f hf ↦ ⟨f, hf, Subtype.ext (funext (hT f))⟩
 
-/-- Paper: Theorem 2.2.3.4(5), p. 83. The uniform estimates on a bounded set
-hold with threshold one and a common constant. -/
+/-- Paper: Theorem 2.2.3.4(5), p. 41. The uniform estimates on a bounded set
+include norm one and share a constant. The two-sided estimate holds at every
+class for tests whose two polar evaluations vanish. -/
 theorem adelicTheta_decay_bounded_threshold_one (B : Set ℬ[F])
     (hB : IsVonNBounded ℂ B) (N : ℕ) :
     ∃ C : ℝ, 0 < C ∧ ∀ f ∈ B, ∀ g : C[F],
-      (1 < normℝ g → ‖adelicTheta f g‖ ≤ C * ((normℝ g) ^ N)⁻¹) ∧
-      (normℝ g < 1 →
+      (1 ≤ normℝ g → ‖adelicTheta f g‖ ≤ C * ((normℝ g) ^ N)⁻¹) ∧
+      (normℝ g ≤ 1 →
         ‖adelicTheta f g - (normℝ g)⁻¹ • adeleSchwartzFourier f zeroAdele + f zeroAdele‖ ≤
           C * (normℝ g) ^ N) ∧
       (f zeroAdele = 0 → adeleSchwartzFourier f zeroAdele = 0 →
-        Real.exp (-|Real.log (normℝ g)|) < 1 →
         ‖adelicTheta f g‖ ≤ C * Real.exp (-(N : ℝ) * |Real.log (normℝ g)|)) := by
   let large := adelicTheta_decay_bounded_large_threshold_one (F := F)
   obtain ⟨C₁, hC₁, hlarge⟩ := large B hB N
@@ -3274,17 +3633,17 @@ theorem adelicTheta_decay_bounded_threshold_one (B : Set ℬ[F])
   refine ⟨max C₁ C₂, hC₁.trans_le (le_max_left _ _), ?_⟩
   intro f hf g
   have hpos : 0 < normℝ g := NNReal.coe_pos.mpr (Units.zero_lt _)
-  have hbig (hg : 1 < normℝ g) :
+  have hbig (hg : 1 ≤ normℝ g) :
       ‖adelicTheta f g‖ ≤ max C₁ C₂ * ((normℝ g) ^ N)⁻¹ :=
     (hlarge f hf g hg).trans (mul_le_mul_of_nonneg_right (le_max_left _ _) (by positivity))
-  have hsmall (hg : normℝ g < 1) :
+  have hsmall (hg : normℝ g ≤ 1) :
       ‖adelicTheta f g - (normℝ g)⁻¹ • adeleSchwartzFourier f zeroAdele + f zeroAdele‖ ≤
         max C₁ C₂ * (normℝ g) ^ N := by
     have hinv : normℝ (g⁻¹) = (normℝ g)⁻¹ := by
       simp only [map_inv, Units.val_inv_eq_inv_val, NNReal.coe_inv]
-    have hg' : 1 < normℝ (g⁻¹) := by
+    have hg' : 1 ≤ normℝ (g⁻¹) := by
       rw [hinv]
-      exact one_lt_inv_iff₀.mpr ⟨hpos, hg⟩
+      exact one_le_inv_iff₀.mpr ⟨hpos, hg⟩
     have hbound : ‖adelicTheta (adeleSchwartzFourier f) g⁻¹‖ ≤ C₂ * (normℝ g) ^ (N + 1) := by
       simpa only [Fourier, hinv, inv_pow, inv_inv] using hdual (Fourier f) ⟨f, hf, rfl⟩ g⁻¹ hg'
     rw [adelicTheta_riemannRoch f g, sub_right_comm, sub_add_cancel, add_sub_cancel_right,
@@ -3296,30 +3655,31 @@ theorem adelicTheta_decay_bounded_threshold_one (B : Set ℬ[F])
       _ ≤ _ := by
         rw [inv_mul_cancel_left₀ hpos.ne']
         exact mul_le_mul_of_nonneg_right (le_max_right _ _) (pow_nonneg hpos.le _)
-  refine ⟨hbig, hsmall, fun hf₀ hF₀ hg ↦ ?_⟩
+  refine ⟨hbig, hsmall, fun hf₀ hF₀ ↦ ?_⟩
   rw [neg_mul, Real.exp_neg, Real.exp_nat_mul]
-  rcases lt_trichotomy (normℝ g) 1 with hlt | heq | hgt
-  · rw [abs_of_neg (Real.log_neg hpos hlt), Real.exp_neg, Real.exp_log hpos, inv_pow, inv_inv]
-    simpa only [hf₀, hF₀, smul_zero, sub_zero, add_zero] using hsmall hlt
-  · simp [heq] at hg
+  rcases le_or_gt (normℝ g) 1 with hle | hgt
+  · rw [abs_of_nonpos (Real.log_nonpos hpos.le hle), Real.exp_neg, Real.exp_log hpos, inv_pow, inv_inv]
+    simpa only [hf₀, hF₀, smul_zero, sub_zero, add_zero] using hsmall hle
   · rw [abs_of_pos (Real.log_pos hgt), Real.exp_log hpos]
-    exact hbig hgt
+    exact hbig hgt.le
 
-/-- Paper: Theorem 2.2.3.4(4), p. 83. The three decay estimates admit a common
+/-- Paper: Theorem 2.2.3.4(4), p. 41. The three decay estimates admit a common
 constant and threshold uniform over a bounded set of Schwartz–Bruhat functions.
 The two-sided estimate applies to members whose two zero terms vanish. -/
 theorem adelicTheta_decay_bounded (B : Set ℬ[F]) (hB : IsVonNBounded ℂ B) (N : ℕ) :
-    ∃ C T : ℝ, 0 < C ∧ 0 < T ∧ ∀ f ∈ B, ∀ g : C[F],
-      (T < normℝ g → ‖adelicTheta f g‖ ≤ C * ((normℝ g) ^ N)⁻¹) ∧
-      (normℝ g < T →
+    ∃ C T : ℝ, 0 < C ∧ 1 ≤ T ∧ ∀ f ∈ B, ∀ g : C[F],
+      (T ≤ normℝ g → ‖adelicTheta f g‖ ≤ C * ((normℝ g) ^ N)⁻¹) ∧
+      (normℝ g ≤ T⁻¹ →
         ‖adelicTheta f g - (normℝ g)⁻¹ • adeleSchwartzFourier f zeroAdele + f zeroAdele‖ ≤
           C * (normℝ g) ^ N) ∧
       (f zeroAdele = 0 → adeleSchwartzFourier f zeroAdele = 0 →
-        Real.exp (-|Real.log (normℝ g)|) < T →
+        Real.exp (-|Real.log (normℝ g)|) ≤ T⁻¹ →
         ‖adelicTheta f g‖ ≤ C * Real.exp (-(N : ℝ) * |Real.log (normℝ g)|)) := by
   have hthreshold := adelicTheta_decay_bounded_threshold_one (F := F) B
   obtain ⟨C, hC, hbound⟩ := hthreshold hB N
-  exact ⟨C, 1, hC, zero_lt_one, hbound⟩
+  refine ⟨C, 1, hC, le_rfl, fun f hf g ↦ ?_⟩
+  obtain ⟨hlarge, hsmall, hboth⟩ := hbound f hf g
+  exact ⟨hlarge, by simpa only [inv_one] using hsmall, fun hf₀ hF₀ _ ↦ hboth hf₀ hF₀⟩
 
 end Adelic
 

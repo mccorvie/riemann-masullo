@@ -13,7 +13,7 @@ import RiemannMasullo.ForMathlib.NumberTheory.NumberField.Completion.FinitePlace
 /-!
 # Norm-ordered Euler products on the 1-line
 
-Masullo, §B.7.2, pp. 648–653. The logarithmic series is grouped by prime-power
+Masullo, §B.7.2, p. 802. The logarithmic series is grouped by prime-power
 norm. The Euler products and the prime sum use a strict cutoff on prime norm.
 -/
 
@@ -30,17 +30,14 @@ local notation "U[" F "]" => PontryaginDual (IdeleClassGroup (𝓞 F) F)
 local notation "V[" F "]" => HeightOneSpectrum (𝓞 F)
 local notation "halfPlane" => Complex.re ⁻¹' Ioi (1 : ℝ)
 
-/-- Paper: Equation (B.7.2.2), p. 649. The function `g_n` uses the
-oscillatory pole term with its constant term subtracted.
-Deviation: At the removable singularity we use the limiting value `log n`
-for positive `n`. -/
+/-- Paper: Equation (B.7.2.2), p. 802. For positive `n`, subtracting the constant
+term from the numerator gives the oscillatory term `g_n` with removable value `log n`. -/
 def heckePrimePowerTailOscillation (t₀ : ℝ) (n : ℕ) (s : ℂ) : ℂ :=
   if s = ⟨1, t₀⟩ then (Real.log n : ℂ)
   else ((n : ℂ) ^ ((⟨1, t₀⟩ : ℂ) - s) - 1) / ((⟨1, t₀⟩ : ℂ) - s)
 
-/-- Paper: Equations (B.7.2.2) and (B.7.2.12), pp. 649–650.
-For positive `n`, the oscillatory term tends to `log n` at the pole ordinate.
-Deviation: The printed proof gives the opposite sign for `g_n / log n`. -/
+/-- Paper: Equation (B.7.2.12), p. 804. For positive `n`, the oscillatory term tends to
+`log n` at the pole ordinate, giving the normalized value one for `n > 1`. -/
 theorem heckePrimePowerTailOscillation_tendsto_at_pole
     (t₀ : ℝ) {n : ℕ} (hn : 0 < n) :
     Tendsto (heckePrimePowerTailOscillation t₀ n)
@@ -64,27 +61,27 @@ theorem heckePrimePowerTailOscillation_tendsto_at_pole
   have hs' : s ≠ ⟨1, t₀⟩ := hs
   simp [heckePrimePowerTailOscillation, hs', slope_def_field]
 
-/-- Paper: Remark B.7.2.2, p. 649. Index `k` represents the positive
+/-- Paper: Remark B.7.2.2, p. 803. Index `k` represents the positive
 exponent `k + 1`. The ideal character is zero on ramified prime powers. -/
 def heckePrimePowerLogTerm (χ : U[F]) (v : V[F]) (k : ℕ) (s : ℂ) : ℂ :=
   heckeIdealValue (ideleClassNormTwist χ 0) (v.asIdeal ^ (k + 1)) /
     ((k + 1 : ℕ) * ((v.asIdeal ^ (k + 1)).absNorm : ℂ) ^ s)
 
-/-- Paper: Equation (B.7.2.15), p. 651. The exponent-one logarithmic term is
+/-- Paper: Equation (B.7.2.15), p. 805. The exponent-one logarithmic term is
 the ordinary prime term of the Hecke Dirichlet series. -/
 theorem heckePrimePowerLogTerm_zero (χ : U[F]) (v : V[F]) (s : ℂ) :
     heckePrimePowerLogTerm χ v 0 s =
       heckeIdealValue (ideleClassNormTwist χ 0) v.asIdeal / (v.asIdeal.absNorm : ℂ) ^ s := by
   simp [heckePrimePowerLogTerm]
 
-/-- Paper: Remark B.7.2.2 and Equation (B.7.2.4), p. 649. Dividing the
+/-- Paper: Remark B.7.2.2 and Equation (B.7.2.4), p. 803. Dividing the
 norm-grouped von Mangoldt coefficient by the logarithm of the norm gives
 the coefficient of the logarithmic Euler series. The norms zero and one
 have coefficient zero. -/
 def heckePrimePowerLogCoefficient (χ : U[F]) (n : ℕ) : ℂ :=
   heckeLogDerivCoefficient (ideleClassNormTwist χ 0) n / (Real.log n : ℂ)
 
-/-- Paper: Remark B.7.2.2, p. 649. The coefficient at `n` sums
+/-- Paper: Remark B.7.2.2, p. 803. The coefficient at `n` sums
 `χ(𝔭^m) / m` over the positive prime powers of norm exactly `n`. -/
 theorem heckePrimePowerLogCoefficient_eq_sum (χ : U[F]) (n : ℕ) :
     heckePrimePowerLogCoefficient χ n =
@@ -134,12 +131,12 @@ theorem heckePrimePowerLogCoefficient_eq_sum (χ : U[F]) (n : ℕ) :
     push_cast
     field_simp
 
-/-- Paper: Remark B.7.2.2, p. 649. This is the Dirichlet term for each
+/-- Paper: Remark B.7.2.2, p. 803. This is the Dirichlet term for each
 integer norm, with the terms below the cutoff replaced by zero. -/
 def heckePrimePowerLogTailTerm (χ : U[F]) (x : ℝ) (s : ℂ) (n : ℕ) : ℂ :=
   if x ≤ (n : ℝ) then LSeries.term (heckePrimePowerLogCoefficient χ) s n else 0
 
-/-- Paper: Remark B.7.2.2, p. 649. At a positive integer norm equal to the
+/-- Paper: Remark B.7.2.2, p. 803. At a positive integer norm equal to the
 cutoff, the tail includes the full Dirichlet term for that norm. -/
 theorem heckePrimePowerLogTailTerm_at_cutoff (χ : U[F]) (s : ℂ) {n : ℕ} (hn : 0 < n) :
     heckePrimePowerLogTailTerm χ n s n =
@@ -147,7 +144,7 @@ theorem heckePrimePowerLogTailTerm_at_cutoff (χ : U[F]) (s : ℂ) {n : ℕ} (hn
   simp only [heckePrimePowerLogTailTerm, le_refl, ↓reduceIte]
   rw [LSeries.term_of_ne_zero hn.ne']
 
-/-- Paper: Remark B.7.2.2, p. 649. The logarithmic tail sums the norm-grouped
+/-- Paper: Remark B.7.2.2, p. 803. The logarithmic tail sums the norm-grouped
 terms in increasing order of integer norm, starting at the first norm at least `x`. -/
 def heckePrimePowerLogTail (χ : U[F]) (x : ℝ) (s : ℂ) : ℂ :=
   tsum (heckePrimePowerLogTailTerm χ x s) (SummationFilter.conditional ℕ)
@@ -218,7 +215,7 @@ private theorem heckePrimePowerLogTail_fiber_finite (n : ℕ) :
         fun I hI ↦ hI.2)).to_subtype
   exact Finite.of_injective P hP
 
-/-- Paper: Remark B.7.2.2, p. 649, and the absolute convergence on p. 653.
+/-- Paper: Equation (B.7.2.23), p. 807.
 To the right of one the same tail is the absolute sum over prime powers
 whose norms are at least the cutoff. -/
 theorem heckePrimePowerLogTail_hasSum_of_one_lt_re (χ : U[F]) (x : ℝ) (s : halfPlane) :
@@ -291,7 +288,7 @@ theorem heckePrimePowerLogTail_hasSum_of_one_lt_re (χ : U[F]) (x : ℝ) (s : ha
 
 local notation "invLog(" n ")" => ((Real.log ((n : ℕ) : ℝ) : ℂ)⁻¹)
 
-/-- Paper: Equations (B.7.2.1) and (B.7.2.19), pp. 649 and 652. These
+/-- Paper: Equations (B.7.2.1) and (B.7.2.19), p. 806. These
 are the oscillatory summands weighted by the difference of reciprocal
 logarithms at successive norms at or above the cutoff. -/
 def heckePrimePowerTailOscillationTerm (t₀ x : ℝ) (s : ℂ) (n : ℕ) : ℂ :=
@@ -299,10 +296,8 @@ def heckePrimePowerTailOscillationTerm (t₀ x : ℝ) (s : ℂ) (n : ℕ) : ℂ 
     heckePrimePowerTailOscillation t₀ (n - 1) s * (invLog(n) - invLog(n - 1))
   else 0
 
-/-- Paper: Equations (B.7.2.1) and (B.7.2.19), pp. 649 and 652. The weighted
-oscillatory terms are summable on the 1-line away from the pole.
-Deviation: The cutoff is greater than two so the reciprocal logarithms
-in the tail have nonzero denominators. -/
+/-- Paper: Equations (B.7.2.1) and (B.7.2.19), p. 806. The weighted
+oscillatory terms are summable on the 1-line away from the pole. -/
 theorem summable_heckePrimePowerTailOscillationTerm (t₀ x t : ℝ) (hx : 2 < x) (ht : t ≠ t₀) :
     Summable (heckePrimePowerTailOscillationTerm t₀ x ⟨1, t⟩) := by
   have hz0 : 0 < |t₀ - t| := abs_pos.mpr (sub_ne_zero.mpr (Ne.symm ht))
@@ -601,16 +596,14 @@ private theorem heckePrimePowerLogTail_normTwist_cutoff_sub (u : ℕ → ℂ) (x
       ite_eq_left (hx.trans (by exact_mod_cast hm)), ite_eq_left (by exact_mod_cast hm)]
     ring
 
-/-- Paper: Theorem B.7.2.1(1), pp. 649–651. For a pure norm character,
+/-- Paper: Theorem B.7.2.1(1), p. 802. For a pure norm character,
 the grouped logarithmic tail converges uniformly on compact sets away from
 the pole. The oscillatory terms give the displayed main term and the continuous
-error is bounded uniformly by `2 ε / log x`.
-Deviation: The formula holds for all sufficiently large real cutoffs. Partial summation
-uses only integer endpoints, including `M - 1`. The threshold exceeds two. -/
+error is bounded uniformly by `2 ε / log x`. -/
 theorem heckePrimePowerLogTail_normTwist (χ : U[F]) (t₀ : ℝ)
     (hχ : ideleClassNormTwist χ 0 = ideleClassNormTwist (1 : U[F]) (-Complex.I * t₀))
     (K : Set ℝ) (hK : IsCompact K) (hpole : t₀ ∉ K) {ε : ℝ} (hε : 0 < ε) :
-    ∃ x₀ : ℝ, 2 < x₀ ∧ ∀ x ≥ x₀,
+    ∃ x₀ : ℝ, 4 ≤ x₀ ∧ ∀ x ≥ x₀,
       TendstoUniformlyOn
         (fun N : ℕ ↦ fun t : ℝ ↦
           ∑ n ∈ Finset.range N, heckePrimePowerLogTailTerm χ x ⟨1, t⟩ n)
@@ -621,7 +614,7 @@ theorem heckePrimePowerLogTail_normTwist (χ : U[F]) (t₀ : ℝ)
           -heckePrimePowerTailOscillation t₀ (⌈x⌉₊ - 1) ⟨1, t⟩ * invLog(⌈x⌉₊ - 1) +
             error t - ∑' n : ℕ, heckePrimePowerTailOscillationTerm t₀ x ⟨1, t⟩ n := by
   rcases K.eq_empty_or_nonempty with rfl | hKne
-  · exact ⟨3, by norm_num, fun x _ ↦ ⟨tendstoUniformlyOn_empty, fun _ ↦ 0,
+  · exact ⟨4, le_rfl, fun x _ ↦ ⟨tendstoUniformlyOn_empty, fun _ ↦ 0,
       continuousOn_empty _, fun t ht ↦ absurd ht (Set.notMem_empty t)⟩⟩
   obtain ⟨D, hD0, hg⟩ : ∃ D : ℝ, 0 ≤ D ∧ ∀ (m : ℕ), ∀ t ∈ K,
       ‖heckePrimePowerTailOscillation t₀ m ⟨1, t⟩‖ ≤ D := by
@@ -702,8 +695,8 @@ theorem heckePrimePowerLogTail_normTwist (χ : U[F]) (t₀ : ℝ)
       (hediff n k (by omega) (by omega) t ht))
     linarith [hg n t ht, hg k t ht]
   have hm₀0 : (0 : ℝ) ≤ m₀ := Nat.cast_nonneg m₀
-  refine ⟨(m₀ : ℝ) + 3, by linarith, fun x hx ↦ ?_⟩
-  have hx3 : (m₀ : ℝ) + 3 ≤ x := hx
+  refine ⟨(m₀ : ℝ) + 4, by linarith, fun x hx ↦ ?_⟩
+  have hx3 : (m₀ : ℝ) + 3 ≤ x := by linarith
   have hx2 : 2 < x := by linarith
   have hM : m₀ + 3 ≤ ⌈x⌉₊ := by
     have h : ((m₀ + 3 : ℕ) : ℝ) ≤ (⌈x⌉₊ : ℝ) := by
@@ -849,15 +842,13 @@ theorem heckePrimePowerLogTail_normTwist (χ : U[F]) (t₀ : ℝ)
           linarith
   · ring
 
-/-- Paper: Theorem B.7.2.1(2), pp. 649–651. For a character nontrivial on
+/-- Paper: Theorem B.7.2.1(2), p. 802. For a character nontrivial on
 the norm-one subgroup the grouped tail converges uniformly on each compact set
-on the 1-line. Its limit is continuous and uniformly smaller than `2 ε / log x`.
-Deviation: The compact set of ordinates refers to `1 + iK`, as in the
-equation and the convergence clause. -/
+on the 1-line. Its limit is continuous and uniformly smaller than `2 ε / log x`. -/
 theorem heckePrimePowerLogTail_of_nontrivial_on_normOne (χ : U[F])
     (hχ : χ.toMonoidHom.comp (ideleClassNorm F).ker.subtype ≠ 1)
     (K : Set ℝ) (hK : IsCompact K) {ε : ℝ} (hε : 0 < ε) :
-    ∃ x₀ : ℝ, 1 < x₀ ∧ ∀ x ≥ x₀,
+    ∃ x₀ : ℝ, 4 ≤ x₀ ∧ ∀ x ≥ x₀,
       TendstoUniformlyOn
         (fun N : ℕ ↦ fun t : ℝ ↦
           ∑ n ∈ Finset.range N, heckePrimePowerLogTailTerm χ x ⟨1, t⟩ n)
@@ -893,8 +884,8 @@ theorem heckePrimePowerLogTail_of_nontrivial_on_normOne (χ : U[F])
     refine (norm_sub_le _ _).trans ?_
     linarith [hm₀ n (by omega) t ht, hm₀ k (by omega) t ht]
   have hm₀0 : (0 : ℝ) ≤ m₀ := Nat.cast_nonneg m₀
-  refine ⟨(m₀ : ℝ) + 3, by linarith, fun x hx ↦ ?_⟩
-  have hx3 : (m₀ : ℝ) + 3 ≤ x := hx
+  refine ⟨(m₀ : ℝ) + 4, by linarith, fun x hx ↦ ?_⟩
+  have hx3 : (m₀ : ℝ) + 3 ≤ x := by linarith
   have hM : m₀ + 3 ≤ ⌈x⌉₊ := by
     have h : ((m₀ + 3 : ℕ) : ℝ) ≤ (⌈x⌉₊ : ℝ) := by
       push_cast
@@ -944,16 +935,13 @@ theorem heckePrimePowerLogTail_of_nontrivial_on_normOne (χ : U[F])
           rw [div_lt_div_iff_of_pos_right hlogx]
           linarith
 
--- TODO(paper-gap): The proof on p. 651 uses a uniform bound for the Perron error
--- on the entire 1-line. The compact-set estimates of §B.7.1 suffice here.
-
-/-- Paper: Equation (B.7.2.15), p. 651. This finite set contains the
+/-- Paper: Equation (B.7.2.15), p. 805. This finite set contains the
 finite places whose prime ideals have norm strictly below `x`. -/
 def heckePrimesBelow (F : Type*) [Field F] [NumberField F] (x : ℝ) : Finset (V[F]) :=
   (Ring.HasFiniteQuotients.finite_absNorm_heightOneSpectrum_le (S := 𝓞 F)
     (⌈x⌉₊ - 1)).toFinset
 
-/-- Paper: Equation (B.7.2.15), p. 651. The strict cutoff excludes primes of
+/-- Paper: Equation (B.7.2.15), p. 805. The strict cutoff excludes primes of
 norm exactly `x`, including when `x` is an integer. -/
 theorem heckePrimesBelow_mem_iff (v : V[F]) (x : ℝ) :
     v ∈ heckePrimesBelow F x ↔ (v.asIdeal.absNorm : ℝ) < x := by
@@ -1235,7 +1223,7 @@ private theorem heckePrimeSum_tendstoLocallyUniformly_of_nontrivial_on_normOne_o
   obtain ⟨fK, hfK⟩ := hK K hKc hKU
   exact hfK.congr_right fun t ht ↦ ((hfK.tendsto_at ht).limUnder_eq).symm
 
-/-- Paper: Corollary B.7.2.3, p. 651. For a character nontrivial on the
+/-- Paper: Corollary B.7.2.3, p. 805. For a character nontrivial on the
 norm-one subgroup, the prime sum converges locally uniformly on the 1-line. -/
 theorem heckePrimeSum_tendstoLocallyUniformly_of_nontrivial_on_normOne (χ : U[F])
     (hχ : χ.toMonoidHom.comp (ideleClassNorm F).ker.subtype ≠ 1) :
@@ -1251,7 +1239,7 @@ theorem heckePrimeSum_tendstoLocallyUniformly_of_nontrivial_on_normOne (χ : U[F
         exact ⟨x₀, (hx₀ x₀ le_rfl).1⟩
   exact ⟨limit, tendstoLocallyUniformlyOn_univ.mp hlim⟩
 
-/-- Paper: Corollary B.7.2.3, p. 651. For a pure norm character, the
+/-- Paper: Corollary B.7.2.3, p. 805. For a pure norm character, the
 prime sum converges locally uniformly on the 1-line away from the pole. -/
 theorem heckePrimeSum_tendstoLocallyUniformlyOn_normTwist (χ : U[F]) (t₀ : ℝ)
     (hχ : ideleClassNormTwist χ 0 = ideleClassNormTwist (1 : U[F]) (-Complex.I * t₀)) :
@@ -1265,13 +1253,12 @@ theorem heckePrimeSum_tendstoLocallyUniformlyOn_normTwist (χ : U[F]) (t₀ : �
     heckePrimePowerLogTail_normTwist χ t₀ hχ K hK (fun h ↦ hKU h rfl) one_pos
   exact ⟨x₀, (hx₀ x₀ le_rfl).1⟩
 
-/-- Paper: Equation (B.7.2.17), p. 652. The reciprocal partial Euler product
-uses the finite Euler factors with prime norm strictly below the cutoff.
-Deviation: The strict cutoff extends the definition to real `x`. -/
+/-- Paper: Equation (B.7.2.17), p. 806. The reciprocal partial Euler product
+uses the finite Euler factors with prime norm strictly below the cutoff. -/
 def reciprocalHeckeEulerProductBelow (χ : U[F]) (x : ℝ) (s : ℂ) : ℂ :=
   reciprocalPartialHeckeEulerProduct χ (heckePrimesBelow F x) s
 
-/-- Paper: Equation (B.7.2.17), p. 652. Each prime below the strict cutoff
+/-- Paper: Equation (B.7.2.17), p. 806. Each prime below the strict cutoff
 contributes its linear Euler polynomial, with coefficient zero at ramified primes. -/
 theorem reciprocalHeckeEulerProductBelow_eq_prod (χ : U[F]) (x : ℝ) (s : ℂ) :
     reciprocalHeckeEulerProductBelow χ x s =
@@ -1286,10 +1273,8 @@ theorem reciprocalHeckeEulerProductBelow_eq_prod (χ : U[F]) (x : ℝ) (s : ℂ)
   rw [h, finiteHeckeEulerFactor]
   by_cases hv : (ideleClassNormTwist χ 0).IsUnramifiedAt v <;> simp [hv]
 
-/-- Paper: Equation (B.7.2.19), p. 652. This is the oscillatory part of
-the logarithmic tail for a pure norm character, evaluated at ordinate `t`.
-Deviation: The first term uses `t₀ - t` in its denominator, as required by
-Equation (B.7.2.1). Its use is on the complement of the pole ordinate. -/
+/-- Paper: Equation (B.7.2.19), p. 806. This is the oscillatory part of
+the logarithmic tail for a pure norm character, evaluated at ordinate `t`. -/
 def heckeEulerProductOscillation (t₀ x t : ℝ) : ℂ :=
   -heckePrimePowerTailOscillation t₀ (⌈x⌉₊ - 1) ⟨1, t⟩ * invLog(⌈x⌉₊ - 1) -
     ∑' n : ℕ, heckePrimePowerTailOscillationTerm t₀ x ⟨1, t⟩ n
@@ -1365,9 +1350,8 @@ private theorem heckeEulerProductOscillation_tendstoUniformlyOn_majorant
   · rw [norm_zero]
     exact mul_nonneg hB (hu n)
 
-/-- Paper: Equation (B.7.2.19), p. 652. On compact sets away from the pole,
-the endpoint term minus the finite correction sums converges uniformly to `G_x`.
-Deviation: The cutoff is greater than two so `log (M - 1)` is nonzero. -/
+/-- Paper: Equation (B.7.2.19), p. 806. On compact sets away from the pole,
+the endpoint term minus the finite correction sums converges uniformly to `G_x`. -/
 theorem heckeEulerProductOscillation_tendstoUniformlyOn (t₀ x : ℝ) (hx : 2 < x)
     (K : Set ℝ) (hK : IsCompact K) (hpole : t₀ ∉ K) :
     TendstoUniformlyOn (fun N : ℕ ↦ fun t : ℝ ↦
@@ -1940,9 +1924,8 @@ private theorem heckeEulerProductOscillation_analyticOnNhd_core (x : ℝ) (hx : 
   filter_upwards [hin, self_mem_nhdsWithin] with δ hδ1 hδ2
   exact (hleft _ hδ1 (hpathre δ hδ2)).symm
 
-/-- Paper: Theorem B.7.2.4(1), Equation (B.7.2.19), p. 652. The oscillatory
-part is real analytic away from the pole ordinate.
-Deviation: The cutoff is greater than two so `log (M - 1)` is nonzero. -/
+/-- Paper: Theorem B.7.2.4(1), Equation (B.7.2.19), p. 806. The oscillatory
+part is real analytic away from the pole ordinate. -/
 theorem heckeEulerProductOscillation_analyticOnNhd (t₀ x : ℝ) (hx : 2 < x) :
     AnalyticOnNhd ℝ (heckeEulerProductOscillation t₀ x) ({t₀}ᶜ : Set ℝ) := by
   intro t₁ ht₁
@@ -1982,7 +1965,7 @@ theorem heckeEulerProductOscillation_analyticOnNhd (t₀ x : ℝ) (hx : 2 < x) :
   rw [tsum_congr hterm, tsum_div_const, ← hB]
   ring
 
-/-- Paper: Equation (B.7.2.19), p. 652. The oscillatory part is uniformly
+/-- Paper: Equation (B.7.2.19), p. 806. The oscillatory part is uniformly
 `O(1 / log x)` on any compact set of ordinates away from the pole. -/
 theorem heckeEulerProductOscillation_bound (t₀ : ℝ)
     (K : Set ℝ) (hK : IsCompact K) (hpole : t₀ ∉ K) :
@@ -2026,7 +2009,7 @@ theorem heckeEulerProductOscillation_bound (t₀ : ℝ)
       mul_le_mul_of_nonneg_left hcmp (by positivity)
     _ = _ := by field_simp; ring
 
-/-- Paper: Theorem B.7.2.4(1), p. 652. The correction `H_x` is minus
+/-- Paper: Theorem B.7.2.4(1), p. 806. The correction `H_x` is minus
 the logarithmic terms whose primes lie below the cutoff but whose powers
 have reached or exceeded it. Such powers have exponent at least two. -/
 def heckeEulerProductLogCorrection (χ : U[F]) (x : ℝ) (s : ℂ) : ℂ :=
@@ -2034,7 +2017,7 @@ def heckeEulerProductLogCorrection (χ : U[F]) (x : ℝ) (s : ℂ) : ℂ :=
       x ≤ ((a.1.asIdeal.absNorm ^ (a.2 + 2) : ℕ) : ℝ)},
       heckePrimePowerLogTerm χ a.val.1 (a.val.2 + 1) s)
 
-/-- Paper: Theorem B.7.2.4(1), p. 652. The positive majorant over prime powers
+/-- Paper: Theorem B.7.2.4(1), p. 806. The positive majorant over prime powers
 of exponent at least two is summable for an abscissa greater than one half. -/
 theorem summable_heckeHigherPrimePowerWeights (F : Type*) [Field F] [NumberField F]
     {σ : ℝ} (hσ : 1 / 2 < σ) :
@@ -2098,7 +2081,7 @@ private theorem heckeEulerProductLogCorrection_hasSumUniformlyOn_term_le (χ : U
     Complex.norm_natCast_cpow_of_pos (by positivity)]
   gcongr
 
-/-- Paper: Theorem B.7.2.4(1), p. 652. The series defining the correction
+/-- Paper: Theorem B.7.2.4(1), p. 806. The series defining the correction
 converges absolutely and uniformly on half-planes strictly to the right of one half.
 Its sum is the negative of `H_x`. -/
 theorem heckeEulerProductLogCorrection_hasSumUniformlyOn (χ : U[F]) (x : ℝ)
@@ -2130,9 +2113,8 @@ theorem heckeEulerProductLogCorrection_hasSumUniformlyOn (χ : U[F]) (x : ℝ)
   delta heckeEulerProductLogCorrection
   rw [neg_neg]
 
-/-- Paper: Theorem B.7.2.4(1), p. 652. The correction has norm at most
-the tail of the positive majorant with prime-power norm at least `x`.
-Deviation: The absolute majorant is evaluated at the real part of `s`. -/
+/-- Paper: Theorem B.7.2.4(1), p. 806. The correction has norm at most
+the tail of the positive majorant with prime-power norm at least `x`. -/
 theorem heckeEulerProductLogCorrection_norm_le (χ : U[F]) (x : ℝ) (s : ℂ)
     (hs : 1 / 2 < s.re) :
     ‖heckeEulerProductLogCorrection χ x s‖ ≤
@@ -2160,7 +2142,7 @@ theorem heckeEulerProductLogCorrection_norm_le (χ : U[F]) (x : ℝ) (s : ℂ)
           (hW.indicator _) (hW.indicator _)
     _ = ∑' a : S2, w a := (tsum_subtype S2 w).symm
 
-/-- Paper: Theorem B.7.2.4(1), p. 652. The correction tends to zero
+/-- Paper: Theorem B.7.2.4(1), p. 806. The correction tends to zero
 uniformly on the whole 1-line. -/
 theorem heckeEulerProductLogCorrection_tendstoUniformly (χ : U[F]) :
     TendstoUniformly (fun x : ℝ ↦ fun t : ℝ ↦ heckeEulerProductLogCorrection χ x ⟨1, t⟩)
@@ -2189,11 +2171,14 @@ theorem heckeEulerProductLogCorrection_tendstoUniformly (χ : U[F]) :
   exact (heckeEulerProductLogCorrection_norm_le χ x ⟨1, t⟩ (by norm_num)).trans_eq
     (tsum_subtype (S x) w)
 
-/-- For an abscissa greater than zero, the logarithmic terms of one prime sum to a
-logarithm of its Euler factor. -/
-private theorem reciprocalHeckeEulerProductBelow_mul_normTwist_factor (χ : U[F]) (v : V[F])
+/-- Paper: Theorem B.7.2.4, p. 806. On the positive half-plane the logarithmic terms at
+one prime sum to the branch `-log (1 - z)` vanishing at zero. Its exponential is the
+local Euler factor. -/
+theorem heckePrimePowerLogTerm_hasSum_neg_log (χ : U[F]) (v : V[F])
     (s : ℂ) (hs : 0 < s.re) :
-    ∃ ℓ : ℂ, HasSum (fun k : ℕ ↦ heckePrimePowerLogTerm χ v k s) ℓ ∧
+    let ℓ := -Complex.log (1 - heckeIdealValue (ideleClassNormTwist χ 0) v.asIdeal *
+      (v.asIdeal.absNorm : ℂ) ^ (-s))
+    HasSum (fun k : ℕ ↦ heckePrimePowerLogTerm χ v k s) ℓ ∧
       Complex.exp ℓ = finiteHeckeEulerFactor χ v s := by
   classical
   have hN1 : 1 < v.asIdeal.absNorm := HeightOneSpectrum.one_lt_absNorm v
@@ -2234,7 +2219,8 @@ private theorem reciprocalHeckeEulerProductBelow_mul_normTwist_factor (χ : U[F]
     intro h
     rw [← (sub_eq_zero.mp h), norm_one] at hz
     exact lt_irrefl _ hz
-  refine ⟨-Complex.log (1 - a * (v.asIdeal.absNorm : ℂ) ^ (-s)), ?_, ?_⟩
+  rw [← ha]
+  constructor
   · convert hshift using 1
     · funext k
       rw [hterm]
@@ -2410,8 +2396,7 @@ private theorem reciprocalHeckeEulerProductBelow_mul_normTwist_ne_zero (χ : U[F
     (s : ℂ) (hs : 0 < s.re) : reciprocalHeckeEulerProductBelow χ x s ≠ 0 := by
   delta reciprocalHeckeEulerProductBelow reciprocalPartialHeckeEulerProduct
   refine Finset.prod_ne_zero_iff.mpr fun v _ ↦ inv_ne_zero ?_
-  obtain ⟨ℓ, -, hℓ⟩ := reciprocalHeckeEulerProductBelow_mul_normTwist_factor χ v s hs
-  rw [← hℓ]
+  rw [← (heckePrimePowerLogTerm_hasSum_neg_log χ v s hs).2]
   exact Complex.exp_ne_zero _
 
 /-- To the right of one, the logarithmic terms of all powers of the primes of norm at
@@ -2477,15 +2462,15 @@ private theorem reciprocalHeckeEulerProductBelow_mul_normTwist_of_one_lt_re (χ 
       Complex.exp (heckePrimePowerLogTail χ x s + heckeEulerProductLogCorrection χ x s) := by
   classical
   have hs0 : 0 < (s : ℂ).re := zero_lt_one.trans s.property
-  choose ℓ hℓsum hℓexp using fun v : V[F] ↦
-    reciprocalHeckeEulerProductBelow_mul_normTwist_factor χ v s hs0
+  let ℓ (v : V[F]) := -Complex.log (1 - heckeIdealValue (ideleClassNormTwist χ 0) v.asIdeal *
+    (v.asIdeal.absNorm : ℂ) ^ (-(s : ℂ)))
   have hfib : HasSum (fun v : V[F] ↦ if x ≤ (v.asIdeal.absNorm : ℝ) then ℓ v else 0)
       (heckePrimePowerLogTail χ x s + heckeEulerProductLogCorrection χ x s) := by
     refine (reciprocalHeckeEulerProductBelow_mul_normTwist_hasSum_above χ x s).prod_fiberwise
       fun v ↦ ?_
     by_cases hv : x ≤ (v.asIdeal.absNorm : ℝ)
     · simp only [ite_eq_left hv]
-      exact hℓsum v
+      exact (heckePrimePowerLogTerm_hasSum_neg_log χ v s hs0).1
     · simp only [ite_eq_right hv]
       exact hasSum_zero
   have hP : HasProd (fun v : V[F] ↦
@@ -2503,12 +2488,13 @@ private theorem reciprocalHeckeEulerProductBelow_mul_normTwist_of_one_lt_re (χ 
   convert hfib.cexp using 1
   funext v
   have hne : finiteHeckeEulerFactor χ v s ≠ 0 := by
-    rw [← hℓexp v]
+    rw [← (heckePrimePowerLogTerm_hasSum_neg_log χ v s hs0).2]
     exact Complex.exp_ne_zero _
   by_cases hv : x ≤ (v.asIdeal.absNorm : ℝ)
   · have hmem : v ∉ heckePrimesBelow F x := fun h ↦
       absurd ((heckePrimesBelow_mem_iff v x).mp h) (not_lt.mpr hv)
-    rw [Function.comp_apply, ite_eq_right hmem, ite_eq_left hv, one_mul, hℓexp]
+    rw [Function.comp_apply, ite_eq_right hmem, ite_eq_left hv, one_mul]
+    exact (heckePrimePowerLogTerm_hasSum_neg_log χ v s hs0).2.symm
   · have hmem : v ∈ heckePrimesBelow F x := (heckePrimesBelow_mem_iff v x).mpr (not_le.mp hv)
     rw [Function.comp_apply, ite_eq_left hmem, ite_eq_right hv, Complex.exp_zero]
     exact inv_mul_cancel₀ hne
@@ -2602,17 +2588,14 @@ private theorem reciprocalHeckeEulerProductBelow_mul_normTwist_correction_contin
         (fun h0 ↦ hN ((Complex.cpow_eq_zero_iff _ _).mp h0).1))
   simpa using hc.neg
 
-/-- Paper: Theorem B.7.2.4(1), p. 652. Off the pole, multiplying the
+/-- Paper: Theorem B.7.2.4(1), p. 806. Off the pole, multiplying the
 reciprocal partial product by the continued finite L-function gives the
-exponential of the oscillation, the cutoff correction and a small continuous error.
-Deviation: Uses the sign-corrected oscillation from Equation (B.7.2.19).
-The cutoff threshold is greater than two. Real cutoffs have the same strict
-norm rule as integer cutoffs. -/
+exponential of the oscillation, the cutoff correction and a small continuous error. -/
 theorem reciprocalHeckeEulerProductBelow_mul_normTwist (χ : U[F]) (t₀ : ℝ)
     (hχ : ideleClassNormTwist χ 0 = ideleClassNormTwist (1 : U[F]) (-Complex.I * t₀))
     (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
     (K : Set ℝ) (hK : IsCompact K) (hpole : t₀ ∉ K) {ε : ℝ} (hε : 0 < ε) :
-    ∃ x₀ : ℝ, 2 < x₀ ∧ ∀ x ≥ x₀,
+    ∃ x₀ : ℝ, 4 ≤ x₀ ∧ ∀ x ≥ x₀,
       ∃ error : ℝ → ℂ, ContinuousOn error K ∧ ∀ t ∈ K,
         ‖error t‖ ≤ 2 * ε / Real.log x ∧
         reciprocalHeckeEulerProductBelow χ x ⟨1, t⟩ * L ⟨1, t⟩ =
@@ -2721,7 +2704,7 @@ private theorem reciprocalHeckeEulerProductBelow_mul_tendstoUniformlyOn_normTwis
   rw [hfz, dist_comm]
   exact hδε (by simpa using hz)
 
-/-- Paper: Theorem B.7.2.4(1), Equation (B.7.2.20), p. 652. The product
+/-- Paper: Theorem B.7.2.4(1), Equation (B.7.2.20), p. 806. The product
 with the finite L-function tends uniformly to one on compact sets away from the pole. -/
 theorem reciprocalHeckeEulerProductBelow_mul_tendstoUniformlyOn_normTwist
     (χ : U[F]) (t₀ : ℝ)
@@ -3405,11 +3388,9 @@ private theorem reciprocalHeckeEulerProductBelow_mul_of_nontrivial_on_normOne_ex
     rw [← hSeries ⟨s + δ, hre⟩] at h
     exact h
 
-/-- Paper: Theorem B.7.2.4(2), Equation (B.7.2.21), p. 652. For a
+/-- Paper: Theorem B.7.2.4(2), Equation (B.7.2.21), p. 806. For a
 character nontrivial on the norm-one subgroup the product with the finite
-L-function has an exponential comparison on every compact set of ordinates.
-Deviation: Uses `+ H_x` from the definition of the correction, in agreement
-with (B.7.2.18). Real cutoffs have the same strict norm rule as integer cutoffs. -/
+L-function has an exponential comparison on every compact set of ordinates. -/
 theorem reciprocalHeckeEulerProductBelow_mul_of_nontrivial_on_normOne (χ : U[F])
     (hχ : χ.toMonoidHom.comp (ideleClassNorm F).ker.subtype ≠ 1)
     (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
@@ -3420,15 +3401,16 @@ theorem reciprocalHeckeEulerProductBelow_mul_of_nontrivial_on_normOne (χ : U[F]
         reciprocalHeckeEulerProductBelow χ x ⟨1, t⟩ * L ⟨1, t⟩ =
           Complex.exp (error t + heckeEulerProductLogCorrection χ x ⟨1, t⟩) := by
   obtain ⟨x₀, hx₀, h⟩ := heckePrimePowerLogTail_of_nontrivial_on_normOne χ hχ K hK hε
-  refine ⟨x₀, hx₀, fun x hx ↦ ?_⟩
+  have hx₀' : 1 < x₀ := lt_of_lt_of_le (by norm_num) hx₀
+  refine ⟨x₀, hx₀', fun x hx ↦ ?_⟩
   obtain ⟨-, hcont, hbound⟩ := h x hx
   refine ⟨fun t ↦ heckePrimePowerLogTail χ x ⟨1, t⟩, hcont, fun t ht ↦ ⟨(hbound t ht).le, ?_⟩⟩
   exact (reciprocalHeckeEulerProductBelow_mul_of_nontrivial_on_normOne_exp_logTail χ
-    (hx₀.trans_le hx) L hL hSeries ⟨1, t⟩ le_rfl
+    (hx₀'.trans_le hx) L hL hSeries ⟨1, t⟩ le_rfl
     (reciprocalHeckeEulerProductBelow_mul_of_nontrivial_on_normOne_order χ hχ L hL hSeries
       ⟨1, t⟩ le_rfl)).2
 
-/-- Paper: Theorem B.7.2.4(2), Equation (B.7.2.22), p. 652. For a
+/-- Paper: Theorem B.7.2.4(2), Equation (B.7.2.22), p. 806. For a
 character nontrivial on the norm-one subgroup the product with the finite
 L-function tends uniformly to one on every compact set of ordinates. -/
 theorem reciprocalHeckeEulerProductBelow_mul_tendstoUniformlyOn_of_nontrivial_on_normOne
@@ -3457,11 +3439,9 @@ theorem reciprocalHeckeEulerProductBelow_mul_tendstoUniformlyOn_of_nontrivial_on
     _ < δ / 2 + δ / 2 := by linarith
     _ = δ := by ring
 
-/-- Paper: Equation (B.7.2.23), p. 653. At a regular nonzero point of the
+/-- Paper: Equation (B.7.2.23), p. 807. At a regular nonzero point of the
 continued L-function on or to the right of the 1-line, the norm-ordered
-logarithmic tail and its correction give the reciprocal product comparison.
-Deviation: Uses `+ H_x` and exponentiates to avoid selecting a logarithm branch.
-The convergence of the ordered sum is explicit. -/
+logarithmic tail converges and its sum plus the correction exponentiates to the product. -/
 theorem reciprocalHeckeEulerProductBelow_mul_eq_exp_logTail (χ : U[F]) {x : ℝ} (hx : 1 < x)
     (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
     (s : ℂ) (hs : 1 ≤ s.re) (hregular : meromorphicOrderAt L s = 0) :
@@ -3561,10 +3541,9 @@ private theorem heckePrimePowerLogTail_add_correction_split (χ : U[F]) (x : ℝ
         exact hx (e ▸ h)⟩
     simp [heckePrimePowerLogTailTerm, hx, finsum_of_isEmpty]
 
-/-- Paper: Equation (B.7.2.23), p. 653. The logarithmic tail restricted to
+/-- Paper: Equation (B.7.2.23), p. 807. The logarithmic tail restricted to
 primes of norm at least `x`, grouped by prime-power norm, is the full
-prime-power tail plus the cutoff correction.
-Deviation: Adds `H_x`, which already carries the minus sign. -/
+prime-power tail plus the cutoff correction. -/
 theorem heckePrimePowerLogTail_add_correction (χ : U[F]) (x : ℝ) (s : ℂ)
     (hs : 1 / 2 < s.re)
     (hsum : Summable (heckePrimePowerLogTailTerm χ x s) (SummationFilter.conditional ℕ)) :
@@ -3587,6 +3566,168 @@ theorem heckePrimePowerLogTail_add_correction (χ : U[F]) (x : ℝ) (s : ℂ)
   apply hsub.congr_fun
   intro n
   exact eq_sub_iff_add_eq.mpr (heckePrimePowerLogTail_add_correction_split χ x s n)
+
+/-- The full local logarithms at primes below the cutoff include precisely the
+additional higher powers counted with a minus sign in the cutoff correction. -/
+private theorem heckePrimePowerLogTail_primeCutoff_eq (χ : U[F]) (Y t : ℝ) :
+    (∑ v ∈ heckePrimesBelow F Y, ∑' k : ℕ, heckePrimePowerLogTerm χ v k ⟨1, t⟩) =
+      (∑ n ∈ Finset.range ⌈Y⌉₊, LSeries.term (heckePrimePowerLogCoefficient χ) ⟨1, t⟩ n) -
+        heckeEulerProductLogCorrection χ Y ⟨1, t⟩ := by
+  classical
+  let s : ℂ := ⟨1, t⟩
+  let P := heckePrimesBelow F Y
+  let N := ⌈Y⌉₊
+  have hP : heckePrimesBelow F (N : ℝ) = P := by
+    ext v
+    rw [heckePrimesBelow_mem_iff, heckePrimesBelow_mem_iff, Nat.cast_lt, Nat.lt_ceil]
+  let f (a : V[F] × ℕ) := heckePrimePowerLogTerm χ a.1 (a.2 + 1) s
+  let A := (P ×ˢ Finset.range N).filter (fun a : V[F] × ℕ ↦
+    a.1.asIdeal.absNorm ^ (a.2 + 2) < N)
+  have hA (a : V[F] × ℕ) : a ∈ A ↔ ((a.1.asIdeal.absNorm ^ (a.2 + 2) : ℕ) : ℝ) < Y := by
+    rw [← Nat.lt_ceil, Finset.mem_filter, Finset.mem_product, Finset.mem_range,
+      heckePrimesBelow_mem_iff, ← Nat.lt_ceil]
+    refine ⟨And.right, fun h ↦ ⟨⟨(Nat.le_self_pow (by omega) _).trans_lt h, ?_⟩, h⟩⟩
+    calc a.2 < 2 ^ a.2 := Nat.lt_two_pow_self
+      _ ≤ 2 ^ (a.2 + 2) := Nat.pow_le_pow_right (by norm_num) (by omega)
+      _ ≤ a.1.asIdeal.absNorm ^ (a.2 + 2) :=
+        Nat.pow_le_pow_left (HeightOneSpectrum.one_lt_absNorm a.1) _
+      _ < N := h
+  have hcorr := (hasSum_subtype_iff_indicator
+    (s := {a : V[F] × ℕ | (a.1.asIdeal.absNorm : ℝ) < Y ∧
+      Y ≤ ((a.1.asIdeal.absNorm ^ (a.2 + 2) : ℕ) : ℝ)}) (f := f)).mp
+    ((heckeEulerProductLogCorrection_hasSumUniformlyOn χ Y (σ := 1) (by norm_num)).hasSum
+      (show (1 : ℝ) ≤ s.re from le_rfl))
+  have hfin : HasSum (fun a ↦ if a ∈ A then f a else 0) (∑ a ∈ A, f a) := by
+    simpa only [Finset.sum_congr rfl (fun a ha ↦ ite_eq_left ha)] using
+      (hasSum_sum_of_ne_finset_zero (s := A) (L := SummationFilter.unconditional _)
+        (f := fun a ↦ if a ∈ A then f a else 0) (fun a ha ↦ ite_eq_right ha))
+  have hsum : HasSum (fun a : V[F] × ℕ ↦ if a.1 ∈ P then f a else 0)
+      ((∑ a ∈ A, f a) - heckeEulerProductLogCorrection χ Y s) := by
+    rw [sub_eq_add_neg]
+    refine (hfin.add hcorr).congr_fun fun a ↦ ?_
+    have hle : (a.1.asIdeal.absNorm : ℝ) ≤ ((a.1.asIdeal.absNorm ^ (a.2 + 2) : ℕ) : ℝ) := by
+      exact_mod_cast Nat.le_self_pow (by omega : a.2 + 2 ≠ 0) a.1.asIdeal.absNorm
+    by_cases h : ((a.1.asIdeal.absNorm ^ (a.2 + 2) : ℕ) : ℝ) < Y
+    · have hp : (a.1.asIdeal.absNorm : ℝ) < Y := hle.trans_lt h
+      simp only [hA, h, P, heckePrimesBelow_mem_iff, hp, Set.indicator,
+        Set.mem_ofPred_eq, not_le.mpr h, and_false, ite_true, ite_false, add_zero]
+    · simp only [hA, h, P, heckePrimesBelow_mem_iff, Set.indicator,
+        Set.mem_ofPred_eq, le_of_not_gt h, and_true, ite_false, zero_add]
+  have hsummable (v : V[F]) :
+      Summable (fun k : ℕ ↦ heckePrimePowerLogTerm χ v k s) :=
+    (heckePrimePowerLogTerm_hasSum_neg_log χ v s (show 0 < s.re from one_pos)).1.summable
+  have hgroup := hsum.prod_fiberwise (g := fun v ↦ if v ∈ P then ∑' k : ℕ, f (v, k) else 0)
+    (fun v ↦ by
+      by_cases hv : v ∈ P
+      · simp only [ite_eq_left hv]
+        have h : Summable (fun k : ℕ ↦ f (v, k)) :=
+          (hsummable v).comp_injective Nat.succ_injective
+        exact h.hasSum
+      · simp only [ite_eq_right hv]
+        exact hasSum_zero)
+  have hsum' : (∑ v ∈ P, ∑' k : ℕ, f (v, k)) =
+      (∑ a ∈ A, f a) - heckeEulerProductLogCorrection χ Y s := by
+    rw [← hgroup.tsum_eq, tsum_eq_sum (s := P) (fun v hv ↦ ite_eq_right hv)]
+    exact Finset.sum_congr rfl fun v hv ↦ (ite_eq_left hv).symm
+  change (∑ v ∈ P, ∑' k : ℕ, heckePrimePowerLogTerm χ v k s) = _
+  simp_rw [(hsummable _).tsum_eq_zero_add]
+  rw [Finset.sum_add_distrib]
+  rw [heckePrimeSum_tendstoLocallyUniformly_of_nontrivial_on_normOne_regroup χ s N, hP]
+  change (∑ v ∈ P, heckePrimePowerLogTerm χ v 0 s) + (∑ v ∈ P, ∑' k : ℕ, f (v, k)) =
+    (∑ v ∈ P, heckePrimePowerLogTerm χ v 0 s) + (∑ a ∈ A, f a) -
+      heckeEulerProductLogCorrection χ Y s
+  rw [hsum', add_sub_assoc]
+
+/-- Conditional summability of the regular boundary tail gives convergence of the
+partial sums indexed by integer prime-power norm. -/
+private theorem heckePrimePowerLogTail_tendsto_ordered (χ : U[F]) {x : ℝ} (hx : 1 < x)
+    (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
+    (t : ℝ) (hregular : meromorphicOrderAt L ⟨1, t⟩ = 0) :
+    Tendsto (fun N : ℕ ↦ ∑ n ∈ Finset.range N, heckePrimePowerLogTailTerm χ x ⟨1, t⟩ n)
+      atTop (𝓝 (heckePrimePowerLogTail χ x ⟨1, t⟩)) := by
+  have hsum := (reciprocalHeckeEulerProductBelow_mul_eq_exp_logTail χ hx L hL hSeries
+    ⟨1, t⟩ le_rfl hregular).1.hasSum
+  change Tendsto _ (SummationFilter.conditional ℕ).filter _ at hsum
+  rwa [SummationFilter.conditional_filter_eq_map_range, tendsto_map'_iff] at hsum
+
+/-- Paper: Equation (B.7.2.23), p. 807. At a regular nonzero point of the 1-line, summing
+the local Euler logarithms in increasing prime norm gives the norm-ordered prime-power
+tail plus the cutoff correction. -/
+theorem heckePrimePowerLogTail_tendsto_primeCutoff (χ : U[F]) {x : ℝ} (hx : 1 < x)
+    (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
+    (t : ℝ) (hregular : meromorphicOrderAt L ⟨1, t⟩ = 0) :
+    Tendsto (fun Y : ℝ ↦ ∑ v ∈ (heckePrimesBelow F Y).filter (fun v ↦ x ≤ (v.asIdeal.absNorm : ℝ)),
+      ∑' k : ℕ, heckePrimePowerLogTerm χ v k ⟨1, t⟩) atTop
+      (𝓝 (heckePrimePowerLogTail χ x ⟨1, t⟩ + heckeEulerProductLogCorrection χ x ⟨1, t⟩)) := by
+  classical
+  let s : ℂ := ⟨1, t⟩
+  have hnat := heckePrimePowerLogTail_tendsto_ordered χ hx L hL hSeries t hregular
+  have hH := (heckeEulerProductLogCorrection_tendstoUniformly χ).tendsto_at t
+  have hlim := ((hnat.comp (tendsto_nat_ceil_atTop (α := ℝ))).add
+    (tendsto_const_nhds (x := heckeEulerProductLogCorrection χ x s))).sub hH
+  rw [sub_zero] at hlim
+  refine hlim.congr' ?_
+  filter_upwards [eventually_ge_atTop x] with Y hY
+  have hsub : heckePrimesBelow F x ⊆ heckePrimesBelow F Y := fun v hv ↦
+    (heckePrimesBelow_mem_iff v Y).mpr (((heckePrimesBelow_mem_iff v x).mp hv).trans_le hY)
+  have hfilter : (heckePrimesBelow F Y).filter (fun v ↦ x ≤ (v.asIdeal.absNorm : ℝ)) =
+      heckePrimesBelow F Y \ heckePrimesBelow F x := by
+    ext v
+    simp only [Finset.mem_filter, Finset.mem_sdiff, heckePrimesBelow_mem_iff, not_lt]
+  rw [hfilter, Finset.sum_sdiff_eq_sub hsub, heckePrimePowerLogTail_primeCutoff_eq,
+    heckePrimePowerLogTail_primeCutoff_eq,
+    heckePrimeSum_tendstoLocallyUniformly_of_nontrivial_on_normOne_sum_term χ x s
+      ⌈Y⌉₊ (Nat.ceil_le_ceil hY)]
+  change (∑ n ∈ Finset.range ⌈Y⌉₊, heckePrimePowerLogTailTerm χ x s n) +
+    heckeEulerProductLogCorrection χ x s - heckeEulerProductLogCorrection χ Y s = _
+  ring
+
+/-- Paper: Equation (B.7.2.23), p. 807. The logarithm of the product at a regular nonzero
+point of the 1-line is the limit from the right of the absolutely convergent Euler
+logarithm over the primes of norm at least `x`. -/
+theorem heckePrimePowerLogTail_tendsto_fromRight (χ : U[F]) {x : ℝ} (hx : 1 < x)
+    (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
+    (t : ℝ) (hregular : meromorphicOrderAt L ⟨1, t⟩ = 0) :
+    Tendsto (fun h : ℝ ↦ ∑' v : {v : V[F] // x ≤ (v.asIdeal.absNorm : ℝ)},
+      ∑' k : ℕ, heckePrimePowerLogTerm χ v.1 k ⟨1 + h, t⟩) (𝓝[>] 0)
+      (𝓝 (heckePrimePowerLogTail χ x ⟨1, t⟩ + heckeEulerProductLogCorrection χ x ⟨1, t⟩)) := by
+  let s : ℂ := ⟨1, t⟩
+  have hnat := heckePrimePowerLogTail_tendsto_ordered χ hx L hL hSeries t hregular
+  have hmem (δ : ℝ) (hδ : 0 < δ) : (⟨1 + δ, t⟩ : ℂ) ∈ halfPlane := by
+    show (1 : ℝ) < 1 + δ
+    linarith
+  have hAbel : Tendsto (fun δ : ℝ ↦ heckePrimePowerLogTail χ x ⟨1 + δ, t⟩) (𝓝[>] 0)
+      (𝓝 (heckePrimePowerLogTail χ x s)) := by
+    refine reciprocalHeckeEulerProductBelow_mul_normTwist_abel _ _ _ ?_ hnat fun δ hδ ↦ ?_
+    · delta heckePrimePowerLogTailTerm
+      rw [LSeries.term_zero, ite_self]
+    · simpa only [reciprocalHeckeEulerProductBelow_mul_normTwist_term_shift] using
+        reciprocalHeckeEulerProductBelow_mul_normTwist_tail_tendsto χ x ⟨_, hmem δ hδ⟩
+  have hray : Tendsto (fun δ : ℝ ↦ (⟨1 + δ, t⟩ : ℂ)) (𝓝[>] 0) (𝓝 s) := by
+    have h : Tendsto (fun δ : ℝ ↦ s + (δ : ℂ)) (𝓝[>] 0) (𝓝 s) := by
+      have hc : Continuous (fun δ : ℝ ↦ s + (δ : ℂ)) := continuous_const.add Complex.continuous_ofReal
+      have h := hc.tendsto (0 : ℝ)
+      change Tendsto _ (𝓝 (0 : ℝ)) (𝓝 (s + ((0 : ℝ) : ℂ))) at h
+      rw [Complex.ofReal_zero, add_zero] at h
+      exact h.mono_left nhdsWithin_le_nhds
+    exact h.congr fun δ ↦ by apply Complex.ext <;> simp [s]
+  have hH := (reciprocalHeckeEulerProductBelow_mul_of_nontrivial_on_normOne_continuousAt
+    χ x (s := s) (by norm_num [s])).tendsto.comp hray
+  refine (hAbel.add hH).congr' ?_
+  filter_upwards [self_mem_nhdsWithin] with δ hδ
+  let z : halfPlane := ⟨⟨1 + δ, t⟩, hmem δ hδ⟩
+  have hpair := reciprocalHeckeEulerProductBelow_mul_normTwist_hasSum_above χ x z
+  change heckePrimePowerLogTail χ x z + heckeEulerProductLogCorrection χ x z =
+    ∑' v : {v : V[F] // x ≤ (v.asIdeal.absNorm : ℝ)}, ∑' k : ℕ, heckePrimePowerLogTerm χ v.1 k z
+  rw [← hpair.tsum_eq, hpair.summable.tsum_prod]
+  let S := {v : V[F] | x ≤ (v.asIdeal.absNorm : ℝ)}
+  let f (v : V[F]) := ∑' k : ℕ, heckePrimePowerLogTerm χ v k z
+  calc
+    _ = ∑' v : V[F], S.indicator f v := by
+      refine tsum_congr fun v ↦ ?_
+      by_cases hv : x ≤ (v.asIdeal.absNorm : ℝ) <;>
+        simp only [S, f, Set.indicator, Set.mem_ofPred_eq, hv, ite_true, ite_false, tsum_zero]
+    _ = _ := (tsum_subtype S f).symm
 
 /-- If continuous functions `P x` satisfy `P x * L → 1` uniformly on a compact set, then
 their reciprocals tend uniformly to `L` there. -/
@@ -3669,7 +3810,7 @@ private theorem heckeEulerProductBelow_tendstoLocallyUniformly_of_nontrivial_on_
   have h1 := HeightOneSpectrum.one_lt_absNorm v
   exact Nat.cast_ne_zero.mpr (by omega)
 
-/-- Paper: Corollary B.7.2.5, Equation (B.7.2.24), p. 653. For a character
+/-- Paper: Corollary B.7.2.5, Equation (B.7.2.24), p. 807. For a character
 nontrivial on the norm-one subgroup, the prime-norm-ordered Euler product
 converges locally uniformly to the continued finite L-function on the 1-line. -/
 theorem heckeEulerProductBelow_tendstoLocallyUniformly_of_nontrivial_on_normOne
@@ -3691,7 +3832,7 @@ theorem heckeEulerProductBelow_tendstoLocallyUniformly_of_nontrivial_on_normOne
   beta_reduce
   rw [Finset.prod_inv_distrib, inv_inv]
 
-/-- Paper: Corollary B.7.2.5, Equation (B.7.2.24), p. 653. For a pure
+/-- Paper: Corollary B.7.2.5, Equation (B.7.2.24), p. 807. For a pure
 norm character, the prime-norm-ordered Euler product converges locally uniformly
 to the continued finite L-function off the pole ordinate. -/
 theorem heckeEulerProductBelow_tendstoLocallyUniformlyOn_normTwist (χ : U[F]) (t₀ : ℝ)
@@ -3747,7 +3888,7 @@ private theorem reciprocalHeckeEulerProductBelow_at_pole_eq_prod_factor (χ : U[
     Complex.ofReal_inv, Complex.inv_cpow_ofReal_nonneg (Nat.cast_nonneg _) a,
     ← Complex.cpow_neg, Complex.ofReal_natCast, ← Complex.cpow_add _ _ hN, neg_add, add_comm (-a)]
 
-/-- Paper: Remark B.7.2.6, Equation (B.7.2.25), p. 653. At the pole
+/-- Paper: Remark B.7.2.6, Equation (B.7.2.25), p. 808. At the pole
 ordinate the reciprocal product for a pure norm character equals the untwisted
 Mertens product. -/
 theorem reciprocalHeckeEulerProductBelow_at_pole_eq_prod (χ : U[F]) (t₀ x : ℝ)
@@ -4362,7 +4503,7 @@ private theorem reciprocalHeckeEulerProductBelow_mertens_volume (F : Type*) [Fie
   rw [dedekindZeta_residue_def, Nat.cast_natAbs, Int.cast_abs]
   ring
 
-/-- Paper: Remark B.7.2.6, Equation (B.7.2.25), p. 653. Multiplying
+/-- Paper: Remark B.7.2.6, Equation (B.7.2.25), p. 808. Multiplying
 the Mertens product at the pole ordinate by the logarithm of the cutoff gives
 a limit of `exp (-γ)` divided by the norm-one class volume. -/
 theorem reciprocalHeckeEulerProductBelow_mertens (χ : U[F]) (t₀ : ℝ)
@@ -4798,10 +4939,9 @@ private theorem reciprocalHeckeEulerProductBelow_tendstoLocallyUniformly_normTwi
     _ < ε / 2 + ε / 2 := add_lt_add h3 h4
     _ = ε := by ring
 
-/-- Paper: Remark B.7.2.7, p. 653. For a pure norm character the reciprocal
+/-- Paper: Remark B.7.2.7, p. 808. For a pure norm character the reciprocal
 partial products tend locally uniformly on the 1-line to the reciprocal of the
-continued finite L-function. Its reciprocal takes the removable value zero at the pole.
-Deviation: Local uniform convergence holds across the pole ordinate as well (R27). -/
+continued finite L-function, with removable value zero at the pole. -/
 theorem reciprocalHeckeEulerProductBelow_tendstoLocallyUniformly_normTwist (χ : U[F]) (t₀ : ℝ)
     (hχ : ideleClassNormTwist χ 0 = ideleClassNormTwist (1 : U[F]) (-Complex.I * t₀))
     (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s) :
@@ -4839,5 +4979,384 @@ theorem reciprocalHeckeEulerProductBelow_tendstoLocallyUniformly_normTwist (χ :
       haway _ (isCompact_closedBall _ _)
         (reciprocalHeckeEulerProductBelow_mul_tendstoUniformlyOn_of_nontrivial_on_normOne χ htriv
           L hL hSeries _ (isCompact_closedBall _ _))⟩
+
+/-- The continuation for a norm character has a simple pole at its pole ordinate
+and is regular and nonzero on the rest of the 1-line. -/
+private theorem reciprocalHeckeEulerProductBelow_error_normTwist_orders (χ : U[F]) (t₀ : ℝ)
+    (hχ : ideleClassNormTwist χ 0 = ideleClassNormTwist (1 : U[F]) (-Complex.I * t₀))
+    (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s) :
+    meromorphicOrderAt L ⟨1, t₀⟩ = -1 ∧
+      ∀ t : ℝ, t ≠ t₀ → meromorphicOrderAt L ⟨1, t⟩ = 0 := by
+  have htriv : χ.toMonoidHom.comp (ideleClassNorm F).ker.subtype = 1 := by
+    ext u
+    have h := DFunLike.congr_fun hχ u.val
+    change (χ u.val : ℂ) * ((((ideleClassNorm F) u.val : NNReal) : ℝ) : ℂ) ^ (0 : ℂ) =
+      1 * ((((ideleClassNorm F) u.val : NNReal) : ℝ) : ℂ) ^ (-Complex.I * (t₀ : ℂ)) at h
+    rw [u.property] at h
+    change (χ u.val : ℂ) = (1 : ℂ)
+    simpa using h
+  obtain ⟨Λ, hΛ, hΛSeries, horders⟩ :=
+    reciprocalHeckeEulerProductBelow_mul_of_nontrivial_on_normOne_completed χ L hL hSeries
+  obtain ⟨t₁, ⟨ht₁, -, hpole, hΛan⟩, -⟩ :=
+    completedHeckeL_continuation_simplePoles χ Λ hΛ hΛSeries htriv
+  have ht : t₁ = t₀ :=
+    (heckeIdealSummatory_tendsto_of_trivial_on_normOne χ htriv).1.unique ht₁ hχ
+  subst t₁
+  have hp : (1 + Complex.I * (t₀ : ℂ) : ℂ) = ⟨1, t₀⟩ := by
+    apply Complex.ext <;> simp
+  rw [hp] at hpole hΛan
+  refine ⟨(horders _ one_pos).symm.trans hpole, fun t ht ↦ le_antisymm ?_ ?_⟩
+  · obtain ⟨A, hA, h⟩ := finiteHeckeL_zeroFreeRegion
+    obtain ⟨B, hB, hreg⟩ := h F χ
+    refine hreg L hL hSeries ⟨1, t⟩ ?_
+    change 1 - A / ((Module.finrank ℚ F : ℝ) ^ 4 * Real.log (B * (|t| + 3))) ≤ 1
+    have hlog : 0 ≤ Real.log (B * (|t| + 3)) :=
+      Real.log_nonneg (by nlinarith [abs_nonneg t])
+    exact sub_le_self _ (div_nonneg hA.le (mul_nonneg (by positivity) hlog))
+  · rw [← horders _ one_pos]
+    refine (hΛan _ ?_).meromorphicOrderAt_nonneg
+    simp only [mem_compl_iff, mem_insert_iff, mem_singleton_iff, not_or]
+    exact ⟨fun h ↦ by have := congrArg Complex.re h; simp at this,
+      fun h ↦ ht (congrArg Complex.im h)⟩
+
+/-- The simple zero of the reciprocal gives a linear bound on the compact segment
+and on a complex neighborhood of the pole. -/
+private theorem reciprocalHeckeEulerProductBelow_error_normTwist_inv_bound
+    (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (t₀ : ℝ)
+    (hpole : meromorphicOrderAt L ⟨1, t₀⟩ = -1) (K : Set ℂ) (hK : IsCompact K)
+    (hKline : K ⊆ Complex.re ⁻¹' ({1} : Set ℝ)) (hK₀ : (⟨1, t₀⟩ : ℂ) ∈ K)
+    (hregular : ∀ t : ℝ, t ≠ t₀ → meromorphicOrderAt L ⟨1, t⟩ = 0) :
+    ∃ C : ℝ, 0 ≤ C ∧
+      (∀ z ∈ K, ‖(L z)⁻¹‖ ≤ C * ‖z - (⟨1, t₀⟩ : ℂ)‖) ∧
+      ∀ᶠ z in 𝓝 (⟨1, t₀⟩ : ℂ), ‖(L z)⁻¹‖ ≤ C * ‖z - (⟨1, t₀⟩ : ℂ)‖ := by
+  let s₀ : ℂ := ⟨1, t₀⟩
+  let R (z : ℂ) := (L z)⁻¹
+  have hR₀ : R s₀ = 0 := by
+    have h : L s₀ = 0 := by
+      by_contra h
+      have horder := (hL (mem_univ s₀)).meromorphicOrderAt_eq_zero_iff.mpr h
+      rw [show meromorphicOrderAt L s₀ = -1 from hpole] at horder
+      exact (by decide : (-1 : WithTop ℤ) ≠ 0) horder
+    exact inv_eq_zero.mpr h
+  have hRan (z : ℂ) (hz : z ∈ K) : AnalyticAt ℂ R z := by
+    apply ((meromorphicNFOn_fun_inv.mpr hL) (mem_univ z)).meromorphicOrderAt_nonneg_iff_analyticAt.mp
+    change 0 ≤ meromorphicOrderAt L⁻¹ z
+    rw [meromorphicOrderAt_inv]
+    by_cases h : z = s₀
+    · rw [h, show meromorphicOrderAt L s₀ = -1 from hpole]
+      decide
+    · have hz' : z = ⟨1, z.im⟩ := Complex.ext (hKline hz) rfl
+      have ht : z.im ≠ t₀ := fun ht ↦ h (by rw [ht] at hz'; exact hz')
+      rw [show meromorphicOrderAt L z = 0 from hz'.symm ▸ hregular z.im ht, neg_zero]
+  let D := dslope R s₀
+  have hD₀ : ContinuousAt D s₀ := continuousAt_dslope_same.mpr (hRan s₀ hK₀).differentiableAt
+  have hD : ContinuousOn D K := by
+    intro z hz
+    rcases eq_or_ne z s₀ with rfl | hz₀
+    · exact hD₀.continuousWithinAt
+    · exact ((continuousAt_dslope_of_ne hz₀).mpr (hRan z hz).continuousAt).continuousWithinAt
+  obtain ⟨C, hC⟩ := (hK.image_of_continuousOn hD).isBounded.exists_norm_le
+  have hC₀ := (norm_nonneg (D s₀)).trans (hC _ (mem_image_of_mem D hK₀))
+  have hlocal : ∀ᶠ z in 𝓝 s₀, ‖D z‖ ≤ ‖D s₀‖ + 1 :=
+    (hD₀.norm.tendsto.eventually (gt_mem_nhds (lt_add_one _))).mono fun _ hz ↦ hz.le
+  have hnorm (z : ℂ) : ‖R z‖ = ‖z - s₀‖ * ‖D z‖ := by
+    have h := sub_smul_dslope R s₀ z
+    rw [hR₀, sub_zero, smul_eq_mul] at h
+    rw [← h, norm_mul]
+  refine ⟨C + 1, by positivity, fun z hz ↦ ?_, hlocal.mono fun z hz ↦ ?_⟩
+  · rw [hnorm, mul_comm (C + 1)]
+    exact mul_le_mul_of_nonneg_left ((hC _ (mem_image_of_mem D hz)).trans (le_add_of_nonneg_right zero_le_one))
+      (norm_nonneg _)
+  · rw [hnorm, mul_comm (C + 1)]
+    exact mul_le_mul_of_nonneg_left (hz.trans (add_le_add_left
+      (hC _ (mem_image_of_mem D hK₀)) 1)) (norm_nonneg _)
+
+/-- On the 1-line the higher-power correction is bounded by the summable
+three-quarter-abscissa majorant times `4 / log x`. -/
+private theorem heckeEulerProductLogCorrection_norm_le_div_log (χ : U[F]) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ x : ℝ, 1 < x → ∀ t : ℝ,
+      ‖heckeEulerProductLogCorrection χ x ⟨1, t⟩‖ ≤ C / Real.log x := by
+  let N (a : V[F] × ℕ) : ℝ := ((a.1.asIdeal.absNorm ^ (a.2 + 2) : ℕ) : ℝ)
+  let w (a : V[F] × ℕ) : ℝ := 1 / ((a.2 + 2 : ℕ) * N a ^ (3 / 4 : ℝ))
+  have hw : Summable w := summable_heckeHigherPrimePowerWeights F (by norm_num)
+  have hw₀ (a : V[F] × ℕ) : 0 ≤ w a := by dsimp [w, N]; positivity
+  refine ⟨4 * ∑' a, w a, mul_nonneg (by norm_num) (tsum_nonneg hw₀), fun x hx t ↦ ?_⟩
+  let S := {a : V[F] × ℕ | x ≤ N a}
+  have hlog := Real.log_pos hx
+  have hwS : Summable (fun a : S ↦ w a) := hw.comp_injective Subtype.val_injective
+  have hbound (a : S) : 1 / ((a.val.2 + 2 : ℕ) * N a.val) ≤ (4 / Real.log x) * w a.val := by
+    have hNx : x ≤ N a.val := a.property
+    have hN₀ : 0 < N a.val := (zero_lt_one.trans hx).trans_le hNx
+    have hlogN : Real.log x ≤ 4 * N a.val ^ (1 / 4 : ℝ) := by
+      have h := (Real.log_le_log (zero_lt_one.trans hx) hNx).trans
+        (Real.log_le_rpow_div hN₀.le (by norm_num : (0 : ℝ) < 1 / 4))
+      linarith
+    have hpow : N a.val ^ (1 / 4 : ℝ) * N a.val ^ (3 / 4 : ℝ) = N a.val := by
+      rw [← Real.rpow_add hN₀, show (1 / 4 + 3 / 4 : ℝ) = 1 by norm_num, Real.rpow_one]
+    have hden : (0 : ℝ) < ((a.val.2 + 2 : ℕ) : ℝ) := by positivity
+    dsimp only [w]
+    rw [div_mul_div_comm, mul_one, div_le_div_iff₀ (mul_pos hden hN₀)
+      (mul_pos hlog (mul_pos hden (Real.rpow_pos_of_pos hN₀ _))), one_mul]
+    calc _ ≤ (4 * N a.val ^ (1 / 4 : ℝ)) * ((a.val.2 + 2 : ℕ) * N a.val ^ (3 / 4 : ℝ)) :=
+          mul_le_mul_of_nonneg_right hlogN (by positivity)
+      _ = 4 * (((a.val.2 + 2 : ℕ) : ℝ) *
+          (N a.val ^ (1 / 4 : ℝ) * N a.val ^ (3 / 4 : ℝ))) := by ring
+      _ = _ := by rw [hpow]
+  have hs : Summable (fun a : S ↦ (1 : ℝ) / ((a.val.2 + 2 : ℕ) * N a.val)) :=
+    Summable.of_nonneg_of_le (fun a ↦ by dsimp [N]; positivity) hbound (hwS.mul_left _)
+  calc
+    ‖heckeEulerProductLogCorrection χ x ⟨1, t⟩‖ ≤
+        ∑' a : S, (1 : ℝ) / ((a.val.2 + 2 : ℕ) * N a.val) := by
+      have h := heckeEulerProductLogCorrection_norm_le χ x ⟨1, t⟩ (by norm_num)
+      change ‖heckeEulerProductLogCorrection χ x ⟨1, t⟩‖ ≤
+        ∑' a : S, (1 : ℝ) / ((a.val.2 + 2 : ℕ) * N a.val ^ (1 : ℝ)) at h
+      simpa only [Real.rpow_one] using h
+    _ ≤ ∑' a : S, (4 / Real.log x) * w a.val := hs.tsum_le_tsum hbound (hwS.mul_left _)
+    _ ≤ (4 / Real.log x) * ∑' a, w a := by
+      rw [tsum_mul_left, tsum_subtype S w]
+      exact mul_le_mul_of_nonneg_left
+        (Summable.tsum_le_tsum (fun a ↦ Set.indicator_le_self' (fun a _ ↦ hw₀ a) a)
+          (hw.indicator S) hw) (by positivity)
+    _ = _ := by ring
+
+/-- Summation by parts bounds the logarithmic tail by the sum of the uniform
+Perron remainder bound and the pointwise oscillation bound. -/
+private theorem heckePrimePowerLogTail_normTwist_nearPole_bound (χ : U[F]) (t₀ : ℝ)
+    (hχ : ideleClassNormTwist χ 0 = ideleClassNormTwist (1 : U[F]) (-Complex.I * t₀))
+    (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
+    (K : Set ℂ) (hK : IsCompact K) (hKline : K ⊆ Complex.re ⁻¹' ({1} : Set ℝ))
+    (hregular : ∀ t : ℝ, t ≠ t₀ → meromorphicOrderAt L ⟨1, t⟩ = 0) :
+    ∀ᶠ x : ℝ in atTop, ∀ t : ℝ, (⟨1, t⟩ : ℂ) ∈ K → t ≠ t₀ →
+      ‖heckePrimePowerLogTail χ x ⟨1, t⟩‖ ≤ (8 / |t - t₀| + 4) / Real.log x := by
+  obtain ⟨Z, hZ, hZS⟩ := finiteHeckeL_exists_continuation (1 : U[F])
+  have hZSeries : ∀ s : halfPlane, Z s = dedekindZeta F s := fun s ↦ by
+    have h := completedHeckeL_one_eq_dedekindZeta (F := F) s
+    rw [← heckeGammaFactor_one] at h
+    change heckeGammaFactor (1 : U[F]) s * finiteHeckeL (1 : U[F]) s = _ at h
+    rw [hZS s]
+    exact mul_left_cancel₀
+      (heckeGammaFactor_ne_zero_of_re_pos (1 : U[F]) (zero_lt_one.trans s.property)) h
+  let W := toMeromorphicNFOn (fun z ↦ (z - 1) * Z z) univ
+  let e (x : ℝ) (s : ℂ) := heckeLogDerivPolynomial χ x s +
+    logDeriv W (s - Complex.I * t₀) -
+      dslope (fun u : ℂ ↦ (x : ℂ) ^ u) 0 (1 + Complex.I * t₀ - s)
+  have he : TendstoUniformlyOn e (fun _ ↦ 0) atTop K :=
+    heckeLogDerivPolynomial_normTwist_remainder_tendstoUniformlyOn χ t₀ hχ Z hZ hZSeries K hK hKline
+  obtain ⟨y, hy⟩ := eventually_atTop.mp ((Metric.tendstoUniformlyOn_iff.mp he) 1 one_pos)
+  let n₀ := ⌈y⌉₊
+  have herr (n : ℕ) (hn : n₀ ≤ n) (s : ℂ) (hs : s ∈ K) : ‖e n s‖ ≤ 1 := by
+    have h := hy n (Nat.ceil_le.mp hn) s hs
+    rw [dist_zero_left] at h
+    exact h.le
+  filter_upwards [eventually_ge_atTop ((n₀ : ℝ) + 4)] with x hx t ht ht₀
+  let s : ℂ := ⟨1, t⟩
+  let m := ⌈x⌉₊ - 1
+  have hne : (⟨1, t₀⟩ : ℂ) - s ≠ 0 := sub_ne_zero.mpr fun h ↦ ht₀ (congrArg Complex.im h.symm)
+  have hp : (1 + Complex.I * (t₀ : ℂ) : ℂ) = ⟨1, t₀⟩ := by
+    apply Complex.ext <;> simp
+  have hD (n : ℕ) :
+      dslope (fun u : ℂ ↦ ((n : ℝ) : ℂ) ^ u) 0 (1 + Complex.I * t₀ - s) =
+        heckePrimePowerTailOscillation t₀ n s := by
+    rw [hp, dslope_of_ne _ hne, slope_def_field, sub_zero, Complex.cpow_zero, Complex.ofReal_natCast]
+    delta heckePrimePowerTailOscillation
+    rw [ite_eq_right (sub_ne_zero.mp hne).symm]
+  have hosc (n : ℕ) : ‖heckePrimePowerTailOscillation t₀ n s‖ ≤ 2 / |t - t₀| := by
+    rw [abs_sub_comm]
+    exact heckePrimePowerLogTail_normTwist_osc_norm_le t₀ t ht₀ n
+  have hm : n₀ ≤ m := by
+    have hcast : ((n₀ + 1 : ℕ) : ℝ) ≤ x := by
+      rw [Nat.cast_add, Nat.cast_one]
+      linarith only [hx]
+    have hceil : n₀ + 1 ≤ ⌈x⌉₊ := by
+      simpa only [Nat.ceil_natCast] using Nat.ceil_le_ceil hcast
+    dsimp only [m]
+    omega
+  have hdiff (n : ℕ) (hn : m ≤ n) :
+      ‖heckeLogDerivPolynomial χ n s - heckeLogDerivPolynomial χ m s‖ ≤ 4 / |t - t₀| + 2 := by
+    have hid : heckeLogDerivPolynomial χ n s - heckeLogDerivPolynomial χ m s =
+        (e n s - e m s) +
+          (heckePrimePowerTailOscillation t₀ n s - heckePrimePowerTailOscillation t₀ m s) := by
+      dsimp only [e]
+      rw [hD n, hD m]
+      ring
+    rw [hid]
+    refine (norm_add_le _ _).trans
+      (add_le_add (norm_sub_le _ _) (norm_sub_le _ _) |>.trans ?_)
+    rw [show (4 : ℝ) = 2 + 2 by norm_num, add_div]
+    linarith only [herr n (hm.trans hn) s ht, herr m hm s ht, hosc n, hosc m]
+  have hx₂ : 2 < x := by linarith [show (0 : ℝ) ≤ n₀ from Nat.cast_nonneg _]
+  have hx₁ : 1 < x := by linarith
+  have hlim := heckePrimePowerLogTail_tendsto_ordered χ hx₁ L hL hSeries t (hregular t ht₀)
+  calc
+    ‖heckePrimePowerLogTail χ x s‖ ≤ (4 / |t - t₀| + 2) * (Real.log (m : ℝ))⁻¹ :=
+      le_of_tendsto' hlim.norm fun N ↦
+        heckePrimePowerLogTail_normTwist_partial_le χ s x _ hx₂ hdiff N
+    _ ≤ (4 / |t - t₀| + 2) * (2 / Real.log x) := by
+      exact mul_le_mul_of_nonneg_left
+        (heckePrimePowerLogTail_normTwist_inv_log_le x (by linarith))
+        (by positivity)
+    _ = _ := by ring
+
+/-- At distance at most `1 / log x` from the pole, compare the finite product
+with the reciprocal L-value shifted to the right by `1 / log x`. -/
+private theorem reciprocalHeckeEulerProductBelow_error_normTwist_near (χ : U[F]) (t₀ : ℝ)
+    (hχ : ideleClassNormTwist χ 0 = ideleClassNormTwist (1 : U[F]) (-Complex.I * t₀))
+    (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
+    (hpole : meromorphicOrderAt L ⟨1, t₀⟩ = -1) {C : ℝ} (hC : 0 ≤ C)
+    (hR : ∀ᶠ z in 𝓝 (⟨1, t₀⟩ : ℂ), ‖(L z)⁻¹‖ ≤ C * ‖z - (⟨1, t₀⟩ : ℂ)‖) :
+    ∃ D : ℝ, 0 ≤ D ∧ ∀ᶠ x : ℝ in atTop, ∀ t : ℝ, |t - t₀| ≤ (Real.log x)⁻¹ →
+      ‖reciprocalHeckeEulerProductBelow χ x ⟨1, t⟩ - (L ⟨1, t⟩)⁻¹‖ ≤ D / Real.log x := by
+  let s₀ : ℂ := ⟨1, t₀⟩
+  obtain ⟨r, hr, hball⟩ := Metric.mem_nhds_iff.mp hR
+  obtain ⟨B, hB⟩ := reciprocalHeckeEulerProductBelow_tendstoLocallyUniformly_normTwist_ratio
+    L s₀ (hL (mem_univ s₀)).meromorphicAt (by rw [show meromorphicOrderAt L s₀ = -1 from hpole]; decide)
+  let b := max B 0
+  have hb : 0 ≤ b := le_max_right _ _
+  have hδlim : Tendsto (fun x : ℝ ↦ (Real.log x)⁻¹) atTop (𝓝[>] (0 : ℝ)) :=
+    tendsto_inv_atTop_nhdsGT_zero.comp Real.tendsto_log_atTop
+  refine ⟨C * (2 * b ^ 6 + 1), by positivity, ?_⟩
+  filter_upwards [eventually_gt_atTop (1 : ℝ), hδlim.eventually hB,
+    hδlim.mono_right nhdsWithin_le_nhds |>.eventually (gt_mem_nhds (half_pos hr))] with x hx hratio hrx t ht
+  let δ := (Real.log x)⁻¹
+  have hδ : 0 < δ := inv_pos.mpr (Real.log_pos hx)
+  have hδx : δ * Real.log x = 1 := inv_mul_cancel₀ (Real.log_pos hx).ne'
+  have hpoint (d : ℝ) (hd : 0 ≤ d) (hd' : d ≤ δ) : ‖(L ⟨1 + d, t⟩)⁻¹‖ ≤ C * (d + δ) := by
+    have hdist : ‖(⟨1 + d, t⟩ : ℂ) - s₀‖ ≤ d + δ := by
+      refine (Complex.norm_le_abs_re_add_abs_im _).trans ?_
+      change |1 + d - 1| + |t - t₀| ≤ d + δ
+      rw [show 1 + d - 1 = d by ring, abs_of_nonneg hd]
+      exact add_le_add_right ht _
+    have hmem : (⟨1 + d, t⟩ : ℂ) ∈ Metric.ball s₀ r := by
+      rw [Metric.mem_ball, dist_eq_norm]
+      exact hdist.trans_lt (by linarith [show δ < r / 2 from hrx])
+    exact (hball hmem).trans (mul_le_mul_of_nonneg_left hdist hC)
+  have hP := reciprocalHeckeEulerProductBelow_tendstoLocallyUniformly_normTwist_bound
+    χ t₀ hχ L hSeries hx hδ hδx t
+  have he (d : ℝ) : s₀ + (d : ℂ) = ⟨1 + d, t₀⟩ := by
+    apply Complex.ext <;> simp [s₀]
+  have hratio' : ‖L ⟨1 + δ / 2, t₀⟩‖ ≤ B * ‖L ⟨1 + δ, t₀⟩‖ := by
+    rw [← he, ← he]
+    exact hratio
+  have hLs : L ⟨1 + δ, t₀⟩ ≠ 0 := by
+    let s : halfPlane := ⟨⟨1 + δ, t₀⟩, show (1 : ℝ) < 1 + δ by linarith⟩
+    change L s ≠ 0
+    rw [hSeries s]
+    exact finiteHeckeL_ne_zero_of_one_lt_re χ s
+  have hq : ‖(L ⟨1 + δ, t₀⟩)⁻¹‖ / ‖(L ⟨1 + δ / 2, t₀⟩)⁻¹‖ ≤ b := by
+    rw [norm_inv, norm_inv, inv_div_inv, div_le_iff₀ (norm_pos_iff.mpr hLs)]
+    exact hratio'.trans (mul_le_mul_of_nonneg_right (le_max_left _ _) (norm_nonneg _))
+  have hq₆ := pow_le_pow_left₀ (by positivity : 0 ≤
+    ‖(L ⟨1 + δ, t₀⟩)⁻¹‖ / ‖(L ⟨1 + δ / 2, t₀⟩)⁻¹‖) hq 6
+  have hline : ‖(L ⟨1, t⟩)⁻¹‖ ≤ C * δ := by
+    simpa only [add_zero, zero_add] using hpoint 0 le_rfl hδ.le
+  calc
+    ‖reciprocalHeckeEulerProductBelow χ x ⟨1, t⟩ - (L ⟨1, t⟩)⁻¹‖
+        ≤ ‖reciprocalHeckeEulerProductBelow χ x ⟨1, t⟩‖ + ‖(L ⟨1, t⟩)⁻¹‖ := norm_sub_le _ _
+    _ ≤ C * (δ + δ) * b ^ 6 + C * δ := add_le_add
+        (hP.trans (mul_le_mul (hpoint δ hδ.le le_rfl) hq₆ (by positivity) (by positivity))) hline
+    _ = C * (2 * b ^ 6 + 1) / Real.log x := by
+      rw [div_eq_mul_inv]
+      change _ = C * (2 * b ^ 6 + 1) * δ
+      ring
+
+/-- Paper: Remark B.7.2.7, p. 808. On each compact interval containing the pole ordinate,
+the error of the reciprocal partial product is uniformly bounded by a constant divided
+by the logarithm of the real cutoff. -/
+theorem reciprocalHeckeEulerProductBelow_error_bound_normTwist (χ : U[F]) (t₀ : ℝ)
+    (hχ : ideleClassNormTwist χ 0 = ideleClassNormTwist (1 : U[F]) (-Complex.I * t₀))
+    (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
+    (a b : ℝ) (ht₀ : t₀ ∈ Icc a b) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ᶠ x : ℝ in atTop, ∀ t ∈ Icc a b,
+      ‖reciprocalHeckeEulerProductBelow χ x ⟨1, t⟩ - (L ⟨1, t⟩)⁻¹‖ ≤ C / Real.log x := by
+  let line (t : ℝ) : ℂ := ⟨1, t⟩
+  let K := line '' Icc a b
+  have hline : Continuous line := by
+    have h : line = fun t : ℝ ↦ 1 + (t : ℂ) * Complex.I := by
+      funext t
+      apply Complex.ext <;> simp [line]
+    rw [h]
+    fun_prop
+  have hK : IsCompact K := isCompact_Icc.image hline
+  have hKline : K ⊆ Complex.re ⁻¹' ({1} : Set ℝ) := by
+    rintro z ⟨t, -, rfl⟩
+    rfl
+  obtain ⟨hpole, hregular⟩ :=
+    reciprocalHeckeEulerProductBelow_error_normTwist_orders χ t₀ hχ L hL hSeries
+  obtain ⟨C, hC, hInv, hInvNear⟩ := reciprocalHeckeEulerProductBelow_error_normTwist_inv_bound
+    L hL t₀ hpole K hK hKline (mem_image_of_mem line ht₀) hregular
+  obtain ⟨D, hD, hNear⟩ := reciprocalHeckeEulerProductBelow_error_normTwist_near
+    χ t₀ hχ L hL hSeries hpole hC hInvNear
+  obtain ⟨E, hE, hH⟩ := heckeEulerProductLogCorrection_norm_le_div_log χ
+  have hTail := heckePrimePowerLogTail_normTwist_nearPole_bound χ t₀ hχ L hL hSeries
+    K hK hKline hregular
+  let A := 4 + E
+  let M := max |a - t₀| |b - t₀|
+  let B := C * Real.exp (8 + A) * (8 + A * M)
+  have hA : 0 ≤ A := by dsimp [A]; positivity
+  have hM : 0 ≤ M := (abs_nonneg _).trans (le_max_left _ _)
+  refine ⟨max D B, hD.trans (le_max_left _ _), ?_⟩
+  filter_upwards [hTail, hNear, eventually_gt_atTop (1 : ℝ),
+    Real.tendsto_log_atTop.eventually (eventually_ge_atTop (1 : ℝ))] with x hxTail hxNear hx hlog t ht
+  let s := line t
+  let d := |t - t₀|
+  let ℓ := Real.log x
+  have hℓ : 0 < ℓ := Real.log_pos hx
+  by_cases hnear : d ≤ ℓ⁻¹
+  · exact (hxNear t hnear).trans (div_le_div_of_nonneg_right (le_max_left _ _) hℓ.le)
+  have hd₁ : ℓ⁻¹ < d := lt_of_not_ge hnear
+  have hd : 0 < d := (inv_pos.mpr hℓ).trans hd₁
+  have hdt : t ≠ t₀ := sub_ne_zero.mp (abs_pos.mp hd)
+  have hs : s ∈ K := mem_image_of_mem line ht
+  have hdist : ‖s - (⟨1, t₀⟩ : ℂ)‖ = d := by
+    have h : s - (⟨1, t₀⟩ : ℂ) = ((t - t₀ : ℝ) : ℂ) * Complex.I := by
+      apply Complex.ext <;> simp [s, line]
+    rw [h, norm_mul, Complex.norm_I, mul_one, Complex.norm_real, Real.norm_eq_abs]
+  have hR : ‖(L s)⁻¹‖ ≤ C * d := (hInv s hs).trans_eq (congrArg (C * ·) hdist)
+  have hdM : d ≤ M := by
+    apply abs_le.mpr
+    exact ⟨(neg_le_neg (le_max_left _ _)).trans
+        ((neg_abs_le _).trans (sub_le_sub_right ht.1 _)),
+      (sub_le_sub_right ht.2 _).trans ((le_abs_self _).trans (le_max_right _ _))⟩
+  let w := heckePrimePowerLogTail χ x s + heckeEulerProductLogCorrection χ x s
+  have hw : ‖w‖ ≤ (8 / d + A) / ℓ := by
+    refine (norm_add_le _ _).trans ?_
+    calc _ ≤ (8 / d + 4) / ℓ + E / ℓ := add_le_add (hxTail t hs hdt) (hH x hx t)
+      _ = _ := by rw [← add_div, add_assoc]
+  have hdℓ : 1 ≤ d * ℓ :=
+    (div_le_iff₀ hℓ).mp (by simpa only [one_div] using hd₁.le)
+  have hwBound : ‖w‖ ≤ 8 + A := by
+    have h₁ : 8 / d / ℓ ≤ 8 := by
+      rw [div_div, div_le_iff₀ (mul_pos hd hℓ)]
+      linarith only [hdℓ]
+    have h₂ : A / ℓ ≤ A := (div_le_iff₀ hℓ).mpr (le_mul_of_one_le_right hA hlog)
+    exact hw.trans (by rw [add_div]; exact add_le_add h₁ h₂)
+  have hwScaled : ‖w‖ * d ≤ (8 + A * M) / ℓ := by
+    calc
+      _ ≤ (8 / d + A) / ℓ * d := mul_le_mul_of_nonneg_right hw hd.le
+      _ = (8 + A * d) / ℓ := by field_simp
+      _ ≤ _ := (div_le_div_iff_of_pos_right hℓ).mpr
+        (add_le_add_right (mul_le_mul_of_nonneg_left hdM hA) _)
+  have hExp : ‖Complex.exp w - 1‖ ≤ ‖w‖ * Real.exp (8 + A) := by
+    have h := Complex.norm_exp_sub_sum_le_norm_mul_exp w 1
+    refine (show ‖Complex.exp w - 1‖ ≤ ‖w‖ * Real.exp ‖w‖ by simpa using h).trans ?_
+    exact mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr hwBound) (norm_nonneg _)
+  have hreg : meromorphicOrderAt L s = 0 := hregular t hdt
+  have hLne : L s ≠ 0 := (hL (mem_univ s)).meromorphicOrderAt_eq_zero_iff.mp hreg
+  have hmul : reciprocalHeckeEulerProductBelow χ x s * L s = Complex.exp w :=
+    (reciprocalHeckeEulerProductBelow_mul_eq_exp_logTail χ hx L hL hSeries s le_rfl hreg).2
+  have hdiff : reciprocalHeckeEulerProductBelow χ x s - (L s)⁻¹ =
+      (Complex.exp w - 1) * (L s)⁻¹ := by
+    apply (eq_mul_inv_iff_mul_eq₀ hLne).mpr
+    rw [sub_mul, inv_mul_cancel₀ hLne, hmul]
+  change ‖reciprocalHeckeEulerProductBelow χ x s - (L s)⁻¹‖ ≤ max D B / ℓ
+  rw [hdiff, norm_mul]
+  calc
+    _ ≤ (‖w‖ * Real.exp (8 + A)) * (C * d) :=
+      mul_le_mul hExp hR (norm_nonneg _) (by positivity)
+    _ = (C * Real.exp (8 + A)) * (‖w‖ * d) := by ring
+    _ ≤ (C * Real.exp (8 + A)) * ((8 + A * M) / ℓ) :=
+      mul_le_mul_of_nonneg_left hwScaled (by positivity)
+    _ = B / ℓ := by dsimp [B]; ring
+    _ ≤ max D B / ℓ := div_le_div_of_nonneg_right (le_max_right _ _) hℓ.le
 
 end RiemannMasullo

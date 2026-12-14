@@ -9,13 +9,15 @@ import Mathlib.Analysis.Distribution.SchwartzSpace.CompactSupport
 import all RiemannMasullo.AppD_SchwartzBruhat.Sec3a
 import all RiemannMasullo.AppD_SchwartzBruhat.Sec2b
 import RiemannMasullo.AppD_SchwartzBruhat.Sec1b
+import RiemannMasullo.AppB_AnalyticNT.Sec4a
+import RiemannMasullo.ForMathlib.MeasureTheory.Group.Arithmetic
 import RiemannMasullo.ForMathlib.Topology.Covering.AddCircle
 import RiemannMasullo.ForMathlib.Topology.Algebra.PontryaginDual.Real
 
 /-!
 # Uniform Fourier–Mellin estimates, jump singularities and compactly supported tests
 
-Masullo, Appendix D, §§D.3.4–D.3.6, pp. 815–821.
+Masullo, Appendix D, §§D.3.4–D.3.6, pp. 1101–1110.
 -/
 
 @[expose] public noncomputable section
@@ -151,7 +153,7 @@ private theorem isBruhatContDiff_of_modulationWeight
       exact (Complex.ofRealCLM.contDiff.comp ((hLog.mul (contDiff_const (c := -a))).exp)).mul
         (hSmooth e z b)
 
-/-- Paper: Remark D.3.4.1, p. 815. A function of prescribed exponential decay
+/-- Paper: Remark D.3.4.1, p. 1102. A function of prescribed exponential decay
 is Bruhat smooth whenever the exponent interval is nonempty. -/
 theorem modulatedExponentialDecay_mem_bruhatSmooth (hne : I.Nonempty)
     (f : ModulatedExponentialDecay m I) :
@@ -208,10 +210,8 @@ private theorem modulationWeight_firstOrder (b : LCATopologicalLie G) (a : ℝ) 
   rw [h]
   ring
 
-/-- Paper: Remark D.3.4.1, p. 815. First-order differentiation preserves each
-exponential decay condition by the product rule for the modulation weight.
-Deviation: If the modulation along the subgroup is exp(rt), the derivative
-of the weight at exponent a has coefficient a * r. -/
+/-- Paper: Remark D.3.4.1, p. 1102. First-order differentiation preserves each
+exponential decay condition by the product rule for the modulation weight. -/
 private theorem bruhatFirstOrder_mem_modulatedExponentialDecay
     (b : LCATopologicalLie G) (f : bruhatSmoothSubmodule (G := G))
     (hf : f.val ∈ modulatedExponentialDecaySubmodule m I) :
@@ -229,7 +229,7 @@ private theorem bruhatFirstOrder_mem_modulatedExponentialDecay
   exact (schwartzBruhatSubmodule G).sub_mem hDF ((schwartzBruhatSubmodule G).smul_mem c hF)
 
 include hm hms in
-/-- Paper: Remark D.3.4.1, p. 815. Invariant differential operators preserve
+/-- Paper: Remark D.3.4.1, p. 1102. Invariant differential operators preserve
 the Schwartz–Bruhat space with decay exponents in the given interval. -/
 theorem modulatedExponentialDecay_invariantDiff (hInt : OrdConnected I) (hne : I.Nonempty)
     (D : bruhatDiffAlgebra G) (f : ModulatedExponentialDecay m I) :
@@ -265,7 +265,7 @@ private def quasiCharacterUnitaryPart (c : QuasiCharacter G) : PontryaginDual G 
       continuous_toFun := (c.continuous.div (Complex.continuous_ofReal.comp c.continuous.norm)
         (fun x ↦ Complex.ofReal_ne_zero.mpr (hne x))).subtype_mk _ }
 
-/-- Paper: Theorem D.3.4.2, p. 816. A continuous quasi-character is Bruhat smooth,
+/-- Paper: Theorem D.3.4.2, p. 1102. A continuous quasi-character is Bruhat smooth,
 so the operator in the symbol formula can act on it. -/
 theorem quasiCharacter_mem_bruhatSmooth (c : QuasiCharacter G) :
     (fun x : G ↦ c x) ∈ bruhatSmoothSubmodule := by
@@ -283,12 +283,12 @@ theorem quasiCharacter_mem_bruhatSmooth (c : QuasiCharacter G) :
   rw [hw]
   exact (mem_bruhatSmoothSubmodule_iff _).1 (pontryaginDual_mem_bruhatSmooth χ) p
 
-/-- Paper: (D.3.4.1), p. 816. The symbol at a quasi-character is the evaluation
+/-- Paper: (D.3.4.1), p. 1102. The symbol at a quasi-character is the evaluation
 at the identity of the differential operator applied to that quasi-character. -/
 def bruhatDiffQuasiCharacterSymbol (D : bruhatDiffAlgebra G) (c : QuasiCharacter G) : ℂ :=
   (D.val ⟨fun x : G ↦ c x, quasiCharacter_mem_bruhatSmooth c⟩).val 1
 
-/-- Paper: Theorem D.3.4.2, p. 816. The extended symbol agrees with the
+/-- Paper: Theorem D.3.4.2, p. 1102. The extended symbol agrees with the
 ordinary symbol on unitary characters. -/
 theorem bruhatDiffQuasiCharacterSymbol_unitary (D : bruhatDiffAlgebra G) (χ : PontryaginDual G) :
     let coeCircle : Circle →ₜ* ℂ := ⟨Circle.coeHom, continuous_subtype_val⟩
@@ -548,11 +548,13 @@ private theorem isVonNBounded_twist {B : Set (ModulatedExponentialDecay m I)}
 
 end StripEstimates
 
--- TODO(paper-gap): The proof of D.3.4.2 starts with a finite basis of the
--- space of one-parameter subgroups. For ℝ_{>0} × 𝕋^ℕ that space is infinite-dimensional.
+/-- Decay at every exponent in a set implies decay at every exponent in a subset. -/
+theorem modulatedExponentialDecaySubmodule_antitone : Antitone (modulatedExponentialDecaySubmodule m) :=
+  fun _ J h f hf ↦ (Submodule.mem_iInf _).mpr fun a ↦ Submodule.mem_comap.mpr
+    (modulationWeight_mem_schwartzBruhat m J ⟨a, h a.property⟩ ⟨f, hf⟩)
 
 include hSC hBorel hms in
-/-- Paper: Theorem D.3.4.2, p. 816. On a component of the open strip, the
+/-- Paper: Theorem D.3.4.2, p. 1102. On a component of the open strip, the
 Fourier–Mellin transform of a bounded family in the closed-interval decay space
 is bounded by a constant divided by the norm of the symbol above a positive threshold.
 The threshold may depend on the component. -/
@@ -562,9 +564,10 @@ theorem modulatedFourierMellin_uniform_riemannLebesgue (hInt : OrdConnected I)
     (B : Set (ModulatedExponentialDecay m (closure I))) (hB : IsVonNBounded ℂ B) :
     ∃ C : ℝ, 0 < C ∧ ∀ ω₀ : PontryaginDual m.toMonoidHom.ker,
       ∃ M : ℝ, 0 < M ∧
-        ∀ f ∈ B, ∀ c ∈ componentVerticalStrip m.toMonoidHom hm.1 hm.2 ω₀ I,
+        ∀ f ∈ B, ∀ (c : QuasiCharacter G) (hc : c ∈ componentVerticalStrip m.toMonoidHom hm.1 hm.2 ω₀ I),
           M ≤ ‖bruhatDiffQuasiCharacterSymbol D c‖ →
-          ‖modulatedFourierMellin m I hm μ f.val c‖ ≤
+          ‖modulatedFourierMellin m I hm μ
+            ⟨f.val, modulatedExponentialDecaySubmodule_antitone m subset_closure f.property⟩ ⟨c, hc.1⟩‖ ≤
             C / ‖bruhatDiffQuasiCharacterSymbol D c‖ := by
   have htw := isVonNBounded_twist m (closure I) hB
   obtain ⟨hl, hu⟩ := isBounded_iff_bddBelow_bddAbove.mp hBound
@@ -574,7 +577,7 @@ theorem modulatedFourierMellin_uniform_riemannLebesgue (hInt : OrdConnected I)
   refine ⟨max 1 hC.choose, lt_of_lt_of_le zero_lt_one (le_max_left _ _), fun _ ↦ ⟨1, zero_lt_one, ?_⟩⟩
   intro f hf c hc hnorm
   have hs : quasiCharacterAbscissa m.toMonoidHom hm.1 hm.2 c ∈ I := hc.1
-  rw [modulatedFourierMellin, indicator_of_mem hc.1]
+  unfold modulatedFourierMellin
   apply (le_div_iff₀ (zero_lt_one.trans_le hnorm)).mpr
   rw [mul_comm, ← norm_mul]
   exact (hC.choose_spec f hf c (subset_closure hs) ⟨csInf_le hl hs, le_csSup hu hs⟩).trans (le_max_right _ _)
@@ -585,8 +588,191 @@ section PoissonSummation
 
 local notation "K" => m.toMonoidHom.ker
 
+section JumpHypotheses
+
+variable (χ₀ : PontryaginDual G) (τ : ℝ≥0ˣ →ₜ* G) (f : G → ℂ) (S : Finset ℝ≥0ˣ)
+
+local notation "expRadius" => (fun s : ℝ ↦ positiveRealLogEquiv.symm (Multiplicative.ofAdd s))
+local notation "slice" => (fun (g : K) (s : ℝ) ↦ f (τ (expRadius s) * (g : G)))
+local notation "U" => (expRadius ⁻¹' (S : Set ℝ≥0ˣ)ᶜ)
+
+/-- Paper: Proposition D.3.5.1, p. 1106. The function is bounded, rapidly decaying and
+homogeneous under kernel translations. All radial log derivatives have finite one-sided
+limits at the exceptional radii. Off those radii the slices are smooth, their derivatives
+are jointly continuous, and the first derivative is uniformly bounded and rapidly decaying. -/
+structure ModulatedPoissonHypotheses : Prop where
+  bounded : ∃ C : ℝ, ∀ x : G, ‖f x‖ ≤ C
+  decay : ∀ N : ℕ, 1 ≤ N → ∃ T C : ℝ, 0 < T ∧ 0 < C ∧ ∀ x : G,
+    let s := Real.log ((m x).val : ℝ)
+    T < |s| → ‖f x‖ ≤ C * Real.exp (-(N : ℝ) * |s|)
+  smoothOn : ∀ g : K, ContDiffOn ℝ ∞ (slice g) U
+  continuousOn_deriv : ∀ k : ℕ,
+    ContinuousOn (fun p : ℝ × K ↦ iteratedDeriv k (slice p.2) p.1) (U ×ˢ (univ : Set K))
+  leftLimit : ∀ (t : S) (g : K), ∃ a, Tendsto (fun r ↦ f (τ r * g.val)) (𝓝[<] t.val) (𝓝 a)
+  rightLimit : ∀ (t : S) (g : K), ∃ b, Tendsto (fun r ↦ f (τ r * g.val)) (𝓝[>] t.val) (𝓝 b)
+  derivLimits : ∀ (k : ℕ) (t : S) (g : K),
+    let s := Real.log ((t.val).val : ℝ)
+    (∃ a, Tendsto (iteratedDeriv (k + 1) (slice g)) (𝓝[<] s) (𝓝 a)) ∧
+    (∃ b, Tendsto (iteratedDeriv (k + 1) (slice g)) (𝓝[>] s) (𝓝 b))
+  derivBounded : ∃ C : ℝ, ∀ (g : K) (s : ℝ), s ∈ U → ‖deriv (slice g) s‖ ≤ C
+  derivDecay : ∀ N : ℕ, 1 ≤ N → ∃ T C : ℝ, 0 < T ∧ 0 < C ∧
+    ∀ (g : K) (s : ℝ), s ∈ U → T < |s| → ‖deriv (slice g) s‖ ≤ C * Real.exp (-(N : ℝ) * |s|)
+  homogeneous : ∀ (g : K) (x : G), f (g.val⁻¹ * x) = (χ₀ g.val : ℂ) * f x
+
+end JumpHypotheses
+
+/-- Paper: Proposition D.3.5.1, p. 1106. For the identity modulation and trivial character,
+the indicator of an open radial interval with positive finite endpoints admits both jumps.
+Deviation: Sanity check of the radial hypotheses. -/
+theorem modulatedPoissonHypotheses_indicator_Ioo (a b : ℝ≥0ˣ) (hab : a < b) :
+    let idMod := ContinuousMonoidHom.id ℝ≥0ˣ
+    ModulatedPoissonHypotheses idMod 1 idMod ((Ioo a b).indicator (fun _ ↦ (1 : ℂ))) {a, b} := by
+  classical
+  let idMod := ContinuousMonoidHom.id ℝ≥0ˣ
+  let F := (Ioo a b).indicator (fun _ ↦ (1 : ℂ))
+  let radius (s : ℝ) := positiveRealLogEquiv.symm (Multiplicative.ofAdd s)
+  let A := Real.log (a.val : ℝ)
+  let B := Real.log (b.val : ℝ)
+  let P := (Ioo A B).indicator (fun _ ↦ (1 : ℂ))
+  let U := ({A, B} : Set ℝ)ᶜ
+  let e : ℝ≥0ˣ ≃ₜ Set.Ioi (0 : ℝ) := Nonneg.unitsHomeomorphPos ℝ
+  let : OrderTopology ℝ≥0ˣ := ⟨e.isInducing.eq_induced.trans
+    ((show StrictMono e from fun _ _ h ↦ h).induced_topology_eq_preorder
+      (e.surjective.range_eq ▸ ordConnected_univ))⟩
+  have hlog : StrictMono (fun t : ℝ≥0ˣ ↦ Real.log (t.val : ℝ)) :=
+    fun x y hxy ↦ Real.strictMonoOn_log (NNReal.coe_pos.mpr (Units.zero_lt x))
+      (NNReal.coe_pos.mpr (Units.zero_lt y)) (by exact_mod_cast hxy)
+  have hAB : A < B := hlog hab
+  have hrad (s : ℝ) : Real.log ((radius s).val : ℝ) = s := by
+    rw [← positiveRealLogEquiv_apply, positiveRealLogEquiv.apply_symm_apply]
+    rfl
+  have ha (s : ℝ) : radius s = a ↔ s = A := by
+    rw [← hlog.injective.eq_iff, hrad]
+  have hb (s : ℝ) : radius s = b ↔ s = B := by
+    rw [← hlog.injective.eq_iff, hrad]
+  have hU : radius ⁻¹' (↑({a, b} : Finset ℝ≥0ˣ) : Set ℝ≥0ˣ)ᶜ = U := by
+    ext s
+    simp [U, ha, hb]
+  have hker (g : idMod.toMonoidHom.ker) : g.val = 1 := g.property
+  have hF (g : idMod.toMonoidHom.ker) (r : ℝ≥0ˣ) : F (idMod r * g.val) = F r := by
+    rw [hker, mul_one]
+    rfl
+  have hP (g : idMod.toMonoidHom.ker) : (fun s ↦ F (idMod (radius s) * g.val)) = P := by
+    funext s
+    rw [hF]
+    have heq : radius s ∈ Ioo a b ↔ s ∈ Ioo A B := by
+      rw [mem_Ioo, mem_Ioo, ← hlog.lt_iff_lt, hrad, ← hlog.lt_iff_lt (a := radius s), hrad]
+    by_cases hs : s ∈ Ioo A B
+    · exact (indicator_of_mem (heq.mpr hs) _).trans (indicator_of_mem hs (fun _ ↦ (1 : ℂ))).symm
+    · exact (indicator_of_notMem (heq.not.mpr hs) _).trans (indicator_of_notMem hs (fun _ ↦ (1 : ℂ))).symm
+  have hlocal (s : ℝ) (hs : s ∈ U) : P =ᶠ[𝓝 s] fun _ ↦ P s := by
+    have hs' : s ≠ A ∧ s ≠ B := by simpa [U] using hs
+    have hconst {V : Set ℝ} {c : ℂ} (hV : V ∈ 𝓝 s) (h : EqOn P (fun _ ↦ c) V) :
+        P =ᶠ[𝓝 s] fun _ ↦ P s :=
+      (eventuallyEq_of_mem hV fun x hx ↦ (h hx).trans (h (mem_of_mem_nhds hV)).symm)
+    rcases lt_or_gt_of_ne hs'.1 with h | h
+    · exact hconst (gt_mem_nhds h) (fun _ hx ↦ indicator_of_notMem (fun (hy : _ ∈ Ioo A B) ↦
+        (not_lt_of_ge (le_of_lt hx)) hy.1) _)
+    rcases lt_or_gt_of_ne hs'.2 with h' | h'
+    · exact hconst (Ioo_mem_nhds h h') (fun _ hx ↦ indicator_of_mem hx _)
+    · exact hconst (lt_mem_nhds h') (fun _ hx ↦ indicator_of_notMem (fun (hy : _ ∈ Ioo A B) ↦
+        (not_lt_of_ge (le_of_lt hx)) hy.2) _)
+  have hsmooth : ContDiffOn ℝ ∞ P U := fun s hs ↦
+    (contDiffAt_const.congr_of_eventuallyEq (hlocal s hs)).contDiffWithinAt
+  have hderiv (k : ℕ) (s : ℝ) (hs : s ∈ U) : iteratedDeriv (k + 1) P s = 0 :=
+    ((hlocal s hs).iteratedDeriv_eq (k + 1)).trans (by simp [iteratedDeriv_const])
+  have hside {L : Filter ℝ≥0ˣ} {V : Set ℝ≥0ˣ} {c : ℂ}
+      (hV : V ∈ L) (hc : EqOn F (fun _ ↦ c) V) (g : idMod.toMonoidHom.ker) :
+      Tendsto (fun r ↦ F (idMod r * g.val)) L (𝓝 c) :=
+    tendsto_const_nhds.congr' (eventuallyEq_of_mem hV fun r hr ↦
+      ((hF g r).trans (hc hr)).symm)
+  change ModulatedPoissonHypotheses idMod 1 idMod F {a, b}
+  refine ⟨⟨1, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro x
+    by_cases hx : x ∈ Ioo a b <;> simp [F, hx]
+  · intro N _
+    refine ⟨|A| + |B| + 1, 1, by positivity, one_pos, fun x hx ↦ ?_⟩
+    have hx' : |A| + |B| + 1 < |Real.log (x.val : ℝ)| := hx
+    have hnot : x ∉ Ioo a b := by
+      intro hx
+      have h₁ : A < Real.log (x.val : ℝ) := hlog hx.1
+      have h₂ : Real.log (x.val : ℝ) < B := hlog hx.2
+      have hsmall : |Real.log (x.val : ℝ)| < |A| + |B| + 1 :=
+        abs_lt.mpr ⟨by linarith [neg_abs_le A, abs_nonneg B],
+          by linarith [le_abs_self B, abs_nonneg A]⟩
+      exact (not_lt_of_gt hsmall) hx'
+    rw [show F x = 0 from indicator_of_notMem hnot _, norm_zero]
+    positivity
+  · intro g
+    change ContDiffOn ℝ ∞ (fun s ↦ F (idMod (radius s) * g.val)) _
+    rw [hP, hU]
+    exact hsmooth
+  · intro k
+    change ContinuousOn _ ((radius ⁻¹' (↑({a, b} : Finset ℝ≥0ˣ) : Set ℝ≥0ˣ)ᶜ) ×ˢ univ)
+    rw [hU]
+    cases k with
+    | zero =>
+      have hfst : MapsTo Prod.fst (U ×ˢ (univ : Set idMod.toMonoidHom.ker)) U :=
+        fun _ hp ↦ hp.1
+      refine (hsmooth.continuousOn.comp continuous_fst.continuousOn hfst).congr ?_
+      intro p _
+      change iteratedDeriv 0 (fun s ↦ F (idMod (radius s) * p.2.val)) p.1 = _
+      rw [hP, iteratedDeriv_zero]
+      rfl
+    | succ k =>
+      refine (continuousOn_const (c := (0 : ℂ))).congr ?_
+      intro p hp
+      change iteratedDeriv (k + 1) (fun s ↦ F (idMod (radius s) * p.2.val)) p.1 = (0 : ℂ)
+      rw [hP, hderiv k p.1 hp.1]
+  · intro t g
+    rcases (Finset.mem_insert.mp t.property) with ht | ht
+    · rw [ht]
+      exact ⟨0, hside self_mem_nhdsWithin (fun _ hr ↦ indicator_of_notMem
+        (fun (hy : _ ∈ Ioo a b) ↦ (not_lt_of_ge (le_of_lt hr)) hy.1) _) g⟩
+    · rw [Finset.mem_singleton.mp ht]
+      exact ⟨1, hside (Ioo_mem_nhdsLT hab) (fun _ hr ↦ indicator_of_mem hr _) g⟩
+  · intro t g
+    rcases (Finset.mem_insert.mp t.property) with ht | ht
+    · rw [ht]
+      exact ⟨1, hside (Ioo_mem_nhdsGT hab) (fun _ hr ↦ indicator_of_mem hr _) g⟩
+    · rw [Finset.mem_singleton.mp ht]
+      exact ⟨0, hside self_mem_nhdsWithin (fun _ hr ↦ indicator_of_notMem
+        (fun (hy : _ ∈ Ioo a b) ↦ (not_lt_of_ge (le_of_lt hr)) hy.2) _) g⟩
+  · intro k t g
+    change (∃ a', Tendsto (iteratedDeriv (k + 1) (fun s ↦ F (idMod (radius s) * g.val)))
+      (𝓝[<] Real.log (t.val.val : ℝ)) (𝓝 a')) ∧
+      (∃ b', Tendsto (iteratedDeriv (k + 1) (fun s ↦ F (idMod (radius s) * g.val)))
+        (𝓝[>] Real.log (t.val.val : ℝ)) (𝓝 b'))
+    rw [hP]
+    have hlim {L : Filter ℝ} (hV : U ∈ L) :
+        Tendsto (iteratedDeriv (k + 1) P) L (𝓝 0) :=
+      tendsto_const_nhds.congr' (eventuallyEq_of_mem hV fun s hs ↦ (hderiv k s hs).symm)
+    have hbelow : Iio A ⊆ U := fun s hs ↦ by
+      simp [U, ne_of_lt hs, ne_of_lt (hs.trans hAB)]
+    have hbetween : Ioo A B ⊆ U := fun s hs ↦ by
+      simp [U, ne_of_gt hs.1, ne_of_lt hs.2]
+    have habove : Ioi B ⊆ U := fun s hs ↦ by
+      simp [U, ne_of_gt hs, ne_of_gt (hAB.trans hs)]
+    rcases (Finset.mem_insert.mp t.property) with ht | ht
+    · rw [ht]
+      exact ⟨⟨0, hlim (mem_of_superset self_mem_nhdsWithin hbelow)⟩,
+        ⟨0, hlim (mem_of_superset (Ioo_mem_nhdsGT hAB) hbetween)⟩⟩
+    · rw [Finset.mem_singleton.mp ht]
+      exact ⟨⟨0, hlim (mem_of_superset (Ioo_mem_nhdsLT hAB) hbetween)⟩,
+        ⟨0, hlim (mem_of_superset self_mem_nhdsWithin habove)⟩⟩
+  · refine ⟨0, fun g s hs ↦ ?_⟩
+    change ‖deriv (fun u ↦ F (idMod (radius u) * g.val)) s‖ ≤ 0
+    rw [hP, ← iteratedDeriv_one, hderiv 0 s (hU ▸ hs), norm_zero]
+  · refine fun N _ ↦ ⟨1, 1, one_pos, one_pos, fun g s hs _ ↦ ?_⟩
+    change ‖deriv (fun u ↦ F (idMod (radius u) * g.val)) s‖ ≤ _
+    rw [hP, ← iteratedDeriv_one, hderiv 0 s (hU ▸ hs), norm_zero]
+    positivity
+  · intro g x
+    rw [hker, inv_one, one_mul]
+    simp
+
 open Classical in
-/-- Paper: (D.3.5.2), p. 818. In the coordinates of the chosen section, the
+/-- Paper: (D.3.5.2), p. 1106. In the coordinates of the chosen section, the
 replacement equals the original function off the designated fibres and the
 arithmetic mean of the two one-sided limits on them. -/
 def modulatedJumpMidpointProfile (τ : ℝ≥0ˣ →ₜ* G) (f : G → ℂ) (S : Finset ℝ≥0ˣ)
@@ -598,7 +784,7 @@ def modulatedJumpMidpointProfile (τ : ℝ≥0ˣ →ₜ* G) (f : G → ℂ) (S :
   if ht : t ∈ S then ((hleft ⟨t, ht⟩ g).choose + (hright ⟨t, ht⟩ g).choose) / 2
   else f (τ t * g.val)
 
-/-- Paper: (D.3.5.2), p. 818. The replacement at a designated fibre is the
+/-- Paper: (D.3.5.2), p. 1106. The replacement at a designated fibre is the
 midpoint of its given left and right limits. -/
 theorem modulatedJumpMidpointProfile_eq_average (τ : ℝ≥0ˣ →ₜ* G) (f : G → ℂ)
     (S : Finset ℝ≥0ˣ)
@@ -620,15 +806,491 @@ theorem modulatedJumpMidpointProfile_eq_average (τ : ℝ≥0ˣ →ₜ* G) (f : 
   have h2 := tendsto_nhds_unique (hright t g).choose_spec hb
   rw [h1, h2]
 
--- TODO(paper-gap): Proposition D.3.5.1, (D.3.5.3), reverses the Fourier sign.
--- For γ = e, χ₀ = 1, and a bump in log coordinates supported in (1/8, 3/8)
--- with value 1 at 1/4, the left side at x = exp(1/4) is 1 and the right side
--- samples the periodization at -1/4, where it is 0. The t₀ shift is also spurious.
--- The reference to B.4.1.2 omits that proposition's derivative hypotheses.
--- TODO(paper-gap): The second equality of (D.3.5.5) is missing the factor
--- given by the log-coordinate integral.
+section JumpFormula
 
-/-- Paper: (D.3.5.4), p. 819. A unitary value at the lattice generator has a
+variable {m} {χ₀ : PontryaginDual G} {τ : ℝ≥0ˣ →ₜ* G} {f : G → ℂ} {S : Finset ℝ≥0ˣ}
+
+/-- Paper: (D.3.5.2), p. 1106. The midpoint representative on the group is obtained
+by reading the radial and kernel coordinates in the chosen splitting. -/
+def ModulatedPoissonHypotheses.midpoint (h : ModulatedPoissonHypotheses m χ₀ τ f S)
+    (hτ : RightInverse τ m) (x : G) : ℂ :=
+  modulatedJumpMidpointProfile m τ f S h.leftLimit h.rightLimit (m x)
+    ⟨(τ (m x))⁻¹ * x, by
+      change m ((τ (m x))⁻¹ * x) = 1
+      rw [map_mul, map_inv, hτ, inv_mul_cancel]⟩
+
+/-- Paper: (D.3.5.2), p. 1106. In split coordinates the midpoint representative
+agrees with the profile that averages the two one-sided values on each exceptional fibre. -/
+theorem ModulatedPoissonHypotheses.midpoint_apply_section (h : ModulatedPoissonHypotheses m χ₀ τ f S)
+    (hτ : RightInverse τ m) (t : ℝ≥0ˣ) (g : K) :
+    h.midpoint hτ (τ t * g.val) = modulatedJumpMidpointProfile m τ f S h.leftLimit h.rightLimit t g := by
+  have ht : m (τ t * g.val) = t := by
+    rw [map_mul, hτ, show m g.val = 1 from g.property, mul_one]
+  unfold midpoint
+  simp only [ht, inv_mul_cancel_left, Subtype.coe_eta]
+
+end JumpFormula
+
+/-- Paper: (D.3.5.3), p. 1106. The imaginary power of the module at angular frequency `r`. -/
+def modulationFrequency (r : ℝ) : PontryaginDual G where
+  toFun x := Circle.exp (r * Real.log ((m x).val : ℝ))
+  map_one' := by simp
+  map_mul' x y := by
+    rw [map_mul m, Units.val_mul, NNReal.coe_mul,
+      Real.log_mul (NNReal.coe_pos.mpr (Units.zero_lt (m x))).ne'
+        (NNReal.coe_pos.mpr (Units.zero_lt (m y))).ne',
+      mul_add, Circle.exp_add]
+  continuous_toFun := by
+    have h : Continuous (fun x : G ↦ ((m x).val : ℝ)) :=
+      NNReal.continuous_coe.comp (Units.continuous_val.comp m.continuous)
+    exact Circle.exp.continuous.comp
+      ((h.log fun x ↦ (NNReal.coe_pos.mpr (Units.zero_lt (m x))).ne').const_mul r)
+
+/-- Paper: (D.3.5.3), p. 1106. The character evaluates to the circle exponential of `r * log |x|`. -/
+theorem modulationFrequency_apply (r : ℝ) (x : G) :
+    modulationFrequency m r x = Circle.exp (r * Real.log ((m x).val : ℝ)) := by
+  rfl
+
+local notation "radialExp" => (fun s : ℝ ↦ positiveRealLogEquiv.symm (Multiplicative.ofAdd s))
+local notation "radialLog" => (fun t : ℝ≥0ˣ ↦ Real.log ((Units.val t : ℝ≥0) : ℝ))
+
+private theorem radialLog_exp (s : ℝ) : radialLog (radialExp s) = s := by
+  change Real.log ((positiveRealLogEquiv.symm (Multiplicative.ofAdd s)).val : ℝ) = s
+  rw [← positiveRealLogEquiv_apply, positiveRealLogEquiv.apply_symm_apply]
+  rfl
+
+private theorem radialExp_log (t : ℝ≥0ˣ) : radialExp (radialLog t) = t := by
+  change positiveRealLogEquiv.symm (Multiplicative.ofAdd (Real.log (t.val : ℝ))) = t
+  rw [← positiveRealLogEquiv_apply]
+  exact positiveRealLogEquiv.symm_apply_apply t
+
+private theorem radialExp_strictMono : StrictMono radialExp := by
+  have hlog : StrictMono radialLog :=
+    fun x y hxy ↦ Real.strictMonoOn_log (NNReal.coe_pos.mpr (Units.zero_lt x))
+      (NNReal.coe_pos.mpr (Units.zero_lt y)) (by exact_mod_cast hxy)
+  intro a b hab
+  apply hlog.lt_iff_lt.mp
+  simpa only [radialLog_exp] using hab
+
+private theorem radialExp_continuous : Continuous radialExp :=
+  positiveRealLogEquiv.symm.continuous.comp continuous_ofAdd
+
+/-- Multiplication by the character makes the midpoint representative constant on each fibre. -/
+private theorem modulatedPoisson_midpoint_twist_radial
+    {m : G →ₜ* ℝ≥0ˣ} {χ₀ : PontryaginDual G} {τ : ℝ≥0ˣ →ₜ* G} {f : G → ℂ}
+    {S : Finset ℝ≥0ˣ} (h : ModulatedPoissonHypotheses m χ₀ τ f S) (hτ : RightInverse τ m)
+    (y : G) :
+    (χ₀ y : ℂ) * h.midpoint hτ y = (χ₀ (τ (m y)) : ℂ) * h.midpoint hτ (τ (m y)) := by
+  classical
+  let P := modulatedJumpMidpointProfile m τ f S h.leftLimit h.rightLimit
+  have hsplit (t : ℝ≥0ˣ) (g : m.toMonoidHom.ker) : (χ₀ g.val : ℂ) * P t g = P t 1 := by
+    have hf (r : ℝ≥0ˣ) : (χ₀ g.val : ℂ) * f (τ r * g.val) = f (τ r * (1 : m.toMonoidHom.ker).val) := by
+      rw [Subgroup.coe_one, mul_one, ← h.homogeneous g (τ r * g.val),
+        mul_comm (τ r) g.val, inv_mul_cancel_left]
+    by_cases ht : t ∈ S
+    · let s : S := ⟨t, ht⟩
+      obtain ⟨a, ha⟩ := h.leftLimit s g
+      obtain ⟨b, hb⟩ := h.rightLimit s g
+      have ha' : Tendsto (fun r ↦ f (τ r * (1 : m.toMonoidHom.ker).val)) (𝓝[<] s.val)
+          (𝓝 ((χ₀ g.val : ℂ) * a)) := (ha.const_mul _).congr hf
+      have hb' : Tendsto (fun r ↦ f (τ r * (1 : m.toMonoidHom.ker).val)) (𝓝[>] s.val)
+          (𝓝 ((χ₀ g.val : ℂ) * b)) := (hb.const_mul _).congr hf
+      change (χ₀ g.val : ℂ) * P s.val g = P s.val 1
+      rw [show P s.val g = (a + b) / 2 from
+          modulatedJumpMidpointProfile_eq_average m τ f S _ _ s g a b ha hb,
+        show P s.val 1 = _ from
+          modulatedJumpMidpointProfile_eq_average m τ f S _ _ s 1 _ _ ha' hb']
+      ring
+    · simpa only [P, modulatedJumpMidpointProfile, dite_eq_right ht] using hf t
+  let g : m.toMonoidHom.ker := ⟨(τ (m y))⁻¹ * y, by
+    change m ((τ (m y))⁻¹ * y) = 1
+    rw [map_mul, map_inv, hτ, inv_mul_cancel]⟩
+  have hy : τ (m y) * g.val = y := mul_inv_cancel_left (τ (m y)) y
+  have hmid : h.midpoint hτ (τ (m y)) = P (m y) 1 := by
+    simpa only [Subgroup.coe_one, mul_one] using h.midpoint_apply_section hτ (m y) (1 : m.toMonoidHom.ker)
+  calc
+    (χ₀ y : ℂ) * h.midpoint hτ y =
+        (χ₀ (τ (m y) * g.val) : ℂ) * h.midpoint hτ (τ (m y) * g.val) :=
+      congrArg (fun q ↦ (χ₀ q : ℂ) * h.midpoint hτ q) hy.symm
+    _ = (χ₀ (τ (m y)) : ℂ) * h.midpoint hτ (τ (m y)) := by
+      rw [map_mul, Circle.coe_mul, h.midpoint_apply_section,
+        show modulatedJumpMidpointProfile m τ f S _ _ (m y) g = P (m y) g from rfl,
+        mul_assoc]
+      exact congrArg ((χ₀ (τ (m y)) : ℂ) * ·) ((hsplit _ g).trans hmid.symm)
+
+/-- The Fourier integral of a function constant on the fibres splits along the section. -/
+private theorem modulatedPoisson_fourier_radial [SecondCountableTopology G]
+    [MeasurableSpace G] [BorelSpace G]
+    (hm : IsModulation m) (τ : ℝ≥0ˣ →ₜ* G) (hτ : RightInverse τ m)
+    (ψ : G → ℂ) (hψ : ∀ x, ψ x = ψ (τ (m x)))
+    (μ₁ : Measure K) [μ₁.IsHaarMeasure] [IsProbabilityMeasure μ₁] (χ : PontryaginDual G) :
+    lcaFourier (canonicalModulatedHaar m hm) ψ χ =
+      (∫ t, ψ (τ t) * star (χ (τ t) : ℂ) ∂positiveRealHaar) *
+      ∫ g : m.toMonoidHom.ker, star (χ g.val : ℂ) ∂μ₁ := by
+  let : BorelSpace ℝ≥0ˣ := borelSpace_units_of_continuousInv₀ ℝ≥0
+  let : SecondCountableTopology ℝ≥0ˣ := Units.isEmbedding_val₀.secondCountableTopology
+  let : SFinite positiveRealHaar := by unfold positiveRealHaar; infer_instance
+  let e : K × ℝ≥0ˣ ≃ₜ G :=
+    { toFun := fun p ↦ p.1.val * τ p.2
+      invFun := fun x ↦ (⟨x / τ (m x), by
+        change m (x / τ (m x)) = 1
+        rw [map_div, hτ, div_self']⟩, m x)
+      left_inv := fun p ↦ by
+        have hm' : m (p.1.val * τ p.2) = p.2 := by
+          rw [map_mul, show m p.1.val = 1 from p.1.property, one_mul, hτ]
+        exact Prod.ext (Subtype.ext (by dsimp only; rw [hm', mul_div_cancel_right])) hm'
+      right_inv := fun x ↦ div_mul_cancel x (τ (m x))
+      continuous_toFun := by fun_prop
+      continuous_invFun := by fun_prop }
+  rw [lcaFourier, canonicalModulatedHaar_eq_map_prod m hm τ hτ μ₁ (measure_univ : μ₁ univ = 1)]
+  change (∫ x, ψ x * star (χ x : ℂ) ∂(μ₁.prod positiveRealHaar).map e.toMeasurableEquiv) = _
+  rw [integral_map_equiv e.toMeasurableEquiv]
+  calc
+    _ = ∫ p : K × ℝ≥0ˣ, star (χ p.1.val : ℂ) *
+          (ψ (τ p.2) * star (χ (τ p.2) : ℂ)) ∂μ₁.prod positiveRealHaar := by
+      apply integral_congr_ae
+      filter_upwards with p
+      change ψ (p.1.val * τ p.2) * star (χ (p.1.val * τ p.2) : ℂ) = _
+      rw [hψ (p.1.val * τ p.2), map_mul m, show m p.1.val = 1 from p.1.property, one_mul,
+        hτ, map_mul χ, Circle.coe_mul, star_mul]
+      ring
+    _ = _ := (integral_prod_mul (μ := μ₁) (ν := positiveRealHaar)
+      (fun g : K ↦ star (χ g.val : ℂ)) (fun t ↦ ψ (τ t) * star (χ (τ t) : ℂ))).trans
+        (mul_comm _ _)
+
+/-- The translated log slice is a scalar Mellin test with the prescribed midpoint values. -/
+private theorem modulatedPoisson_radial_test
+    {m : G →ₜ* ℝ≥0ˣ} {χ₀ : PontryaginDual G} {τ : ℝ≥0ˣ →ₜ* G} {f : G → ℂ}
+    {S : Finset ℝ≥0ˣ} (h : ModulatedPoissonHypotheses m χ₀ τ f S) (hτ : RightInverse τ m)
+    (v : ℝ) :
+    let F (s : ℝ) := f (τ (radialExp (s + v)))
+    IsPiecewiseSmoothMellinTest F ∧
+      ∀ s : ℝ, mellinJumpMidpoint F s = h.midpoint hτ (τ (radialExp (s + v))) := by
+  classical
+  dsimp only
+  let F₀ (s : ℝ) := f (τ (radialExp s))
+  let F (s : ℝ) := F₀ (s + v)
+  let J := S.image (fun t ↦ radialLog t - v)
+  have hJ (s : ℝ) : s ∈ J ↔ radialExp (s + v) ∈ S := by
+    constructor
+    · intro hs
+      obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hs
+      simpa only [sub_add_cancel, radialExp_log] using ht
+    · intro hs
+      exact Finset.mem_image.mpr ⟨_, hs, by rw [radialLog_exp, add_sub_cancel_right]⟩
+  have hF₀ : ContDiffOn ℝ ∞ F₀ (radialExp ⁻¹' (S : Set ℝ≥0ˣ)ᶜ) := by
+    simpa only [Subgroup.coe_one, mul_one] using h.smoothOn (1 : m.toMonoidHom.ker)
+  have hF : ContDiffOn ℝ ∞ F (J : Set ℝ)ᶜ :=
+    hF₀.comp (contDiff_id.add contDiff_const).contDiffOn (fun s hs ↦
+      fun ht ↦ hs ((hJ s).mpr ht))
+  let r (s : ℝ) := radialExp (s + v)
+  have hr : Continuous r := radialExp_continuous.comp (continuous_id.add continuous_const)
+  have hrmono : StrictMono r := fun _ _ hs ↦ radialExp_strictMono (add_lt_add_left hs v)
+  have hleft (s : ℝ) : Tendsto r (𝓝[<] s) (𝓝[<] r s) :=
+    tendsto_nhdsWithin_iff.mpr ⟨hr.continuousAt.tendsto.mono_left nhdsWithin_le_nhds,
+      eventually_nhdsWithin_of_forall fun _ ht ↦ hrmono ht⟩
+  have hright (s : ℝ) : Tendsto r (𝓝[>] s) (𝓝[>] r s) :=
+    tendsto_nhdsWithin_iff.mpr ⟨hr.continuousAt.tendsto.mono_left nhdsWithin_le_nhds,
+      eventually_nhdsWithin_of_forall fun _ ht ↦ hrmono ht⟩
+  have hlimits (s : ℝ) (hs : s ∈ J) :
+      ∃ a b, Tendsto F (𝓝[<] s) (𝓝 a) ∧ Tendsto F (𝓝[>] s) (𝓝 b) ∧
+        h.midpoint hτ (τ (r s)) = (a + b) / 2 := by
+    let t : S := ⟨r s, (hJ s).mp hs⟩
+    obtain ⟨a, ha⟩ := h.leftLimit t (1 : m.toMonoidHom.ker)
+    obtain ⟨b, hb⟩ := h.rightLimit t (1 : m.toMonoidHom.ker)
+    refine ⟨a, b, ?_, ?_, ?_⟩
+    · simpa only [F, F₀, Function.comp_def, Subgroup.coe_one, mul_one] using
+        ha.comp (hleft s)
+    · simpa only [F, F₀, Function.comp_def, Subgroup.coe_one, mul_one] using
+        hb.comp (hright s)
+    · have hmid := h.midpoint_apply_section hτ t.val (1 : m.toMonoidHom.ker)
+      rw [modulatedJumpMidpointProfile_eq_average m τ f S _ _ t _ a b ha hb] at hmid
+      simpa only [Subgroup.coe_one, mul_one] using hmid
+  refine ⟨⟨⟨J, hF, ?_⟩, ?_⟩, fun s ↦ ?_⟩
+  · intro k s hs
+    cases k with
+    | zero =>
+      obtain ⟨a, b, ha, hb, -⟩ := hlimits s hs
+      simpa only [iteratedDeriv_zero] using
+        (And.intro (Exists.intro a ha) (Exists.intro b hb))
+    | succ k =>
+      have hsl : Tendsto (fun u : ℝ ↦ u + v) (𝓝[<] s) (𝓝[<] (s + v)) :=
+        tendsto_nhdsWithin_iff.mpr
+          ⟨(continuous_id.add continuous_const).continuousAt.tendsto.mono_left nhdsWithin_le_nhds,
+            eventually_nhdsWithin_of_forall fun _ hu ↦ add_lt_add_left hu v⟩
+      have hsr : Tendsto (fun u : ℝ ↦ u + v) (𝓝[>] s) (𝓝[>] (s + v)) :=
+        tendsto_nhdsWithin_iff.mpr
+          ⟨(continuous_id.add continuous_const).continuousAt.tendsto.mono_left nhdsWithin_le_nhds,
+            eventually_nhdsWithin_of_forall fun _ hu ↦ add_lt_add_left hu v⟩
+      obtain ⟨⟨a, ha⟩, ⟨b, hb⟩⟩ := h.derivLimits k ⟨r s, (hJ s).mp hs⟩ (1 : m.toMonoidHom.ker)
+      simp only [Subgroup.coe_one, mul_one, r, radialLog_exp] at ha hb
+      have heq : iteratedDeriv (k + 1) F = fun s ↦ iteratedDeriv (k + 1) F₀ (s + v) :=
+        funext fun s ↦ by simp only [F, iteratedDeriv_comp_add_const]
+      rw [heq]
+      exact ⟨⟨a, ha.comp hsl⟩, ⟨b, hb.comp hsr⟩⟩
+  · intro N
+    let M := max 1 N
+    obtain ⟨T₁, C₁, hT₁, hC₁, h₁⟩ := h.decay M (le_max_left _ _)
+    obtain ⟨T₂, C₂, hT₂, hC₂, h₂⟩ := h.derivDecay M (le_max_left _ _)
+    let B := ∑ s ∈ J, |s|
+    have hB : 0 ≤ B := Finset.sum_nonneg fun _ _ ↦ abs_nonneg _
+    refine ⟨(C₁ + C₂) * Real.exp (N * |v|), by positivity,
+      T₁ + T₂ + |v| + B, by positivity, fun s hs ↦ ?_⟩
+    have hlim : |s| ≤ |s + v| + |v| := by
+      simpa only [add_sub_cancel_right] using abs_sub (s + v) v
+    have hsj : s ∉ J := fun hj ↦ by
+      have hle : |s| ≤ B := Finset.single_le_sum (fun z _ ↦ abs_nonneg z) hj
+      linarith [abs_nonneg v]
+    have hmain : ‖F s‖ ≤ C₁ * Real.exp (-(M : ℝ) * |s + v|) := by
+      have h' := h₁ (τ (r s))
+      rw [hτ] at h'
+      change T₁ < |Real.log ((r s).val : ℝ)| → _ at h'
+      rw [show Real.log ((r s).val : ℝ) = s + v from radialLog_exp (s + v)] at h'
+      exact h' (by linarith)
+    have hderiv : ‖deriv F s‖ ≤ C₂ * Real.exp (-(M : ℝ) * |s + v|) := by
+      have h' := h₂ (1 : m.toMonoidHom.ker) (s + v) (fun hh ↦ hsj ((hJ s).mpr hh))
+        (by linarith)
+      change ‖deriv (fun u ↦ F₀ (u + v)) s‖ ≤ _
+      rw [deriv_comp_add_const]
+      simpa only [F₀, Subgroup.coe_one, mul_one] using h'
+    have hM : (N : ℝ) ≤ M := by exact_mod_cast le_max_right 1 N
+    have hexp : Real.exp (-(M : ℝ) * |s + v|) ≤
+        Real.exp (N * |v|) * Real.exp (-(N : ℝ) * |s|) := by
+      rw [← Real.exp_add]
+      apply Real.exp_le_exp.mpr
+      nlinarith only [mul_le_mul_of_nonneg_left hlim (Nat.cast_nonneg (α := ℝ) N),
+        mul_le_mul_of_nonneg_right hM (abs_nonneg (s + v))]
+    have hbound {C : ℝ} (hC : 0 ≤ C) (hC' : C < C₁ + C₂) :
+        C * Real.exp (-(M : ℝ) * |s + v|) <
+          (C₁ + C₂) * Real.exp (N * |v|) * Real.exp (-(N : ℝ) * |s|) := by
+      rw [mul_assoc]
+      exact (mul_le_mul_of_nonneg_left hexp hC).trans_lt
+        (mul_lt_mul_of_pos_right hC' (by positivity))
+    exact ⟨hmain.trans_lt (hbound hC₁.le (by linarith)),
+      hderiv.trans_lt (hbound hC₂.le (by linarith))⟩
+  · by_cases hs : s ∈ J
+    · obtain ⟨a, b, ha, hb, havg⟩ := hlimits s hs
+      exact (mellinJumpMidpoint_eq_average ha hb).trans havg.symm
+    · have hcont := hF.continuousOn.continuousAt
+        (J.finite_toSet.isClosed.isOpen_compl.mem_nhds hs)
+      rw [mellinJumpMidpoint_eq_average (hcont.tendsto.mono_left nhdsWithin_le_nhds)
+        (hcont.tendsto.mono_left nhdsWithin_le_nhds), add_self_div_two]
+      have hmid := h.midpoint_apply_section hτ (r s) (1 : m.toMonoidHom.ker)
+      have hn : r s ∉ S := mt (hJ s).mpr hs
+      simpa only [F, F₀, modulatedJumpMidpointProfile, dite_eq_right hn,
+        Subgroup.coe_one, mul_one] using hmid.symm
+
+private theorem integral_positiveRealHaar_radialExp (P : ℝ≥0ˣ → ℂ) :
+    (∫ t, P t ∂positiveRealHaar) = ∫ s : ℝ, P (radialExp s) := by
+  let : BorelSpace ℝ≥0ˣ := borelSpace_units_of_continuousInv₀ ℝ≥0
+  let e : ℝ → ℝ≥0ˣ := fun s ↦ Units.mk0 (Real.exp s).toNNReal (by positivity)
+  have he : e = radialExp := by
+    funext s
+    have hlog : radialLog (e s) = s := by
+      change Real.log ((Real.exp s).toNNReal : ℝ) = s
+      rw [Real.coe_toNNReal _ (Real.exp_pos s).le, Real.log_exp]
+    exact (radialExp_log (e s)).symm.trans (congrArg radialExp hlog)
+  have hclosed : IsClosedEmbedding e := he ▸
+    positiveRealLogEquiv.symm.toHomeomorph.isClosedEmbedding
+  change (∫ t, P t ∂volume.map e) = _
+  rw [hclosed.integral_map, he]
+
+private theorem mellin_log_eq_integral_exp (F : ℝ → ℂ) (z : ℂ) :
+    mellin (fun t ↦ F (Real.log t)) z = ∫ s : ℝ, Complex.exp (z * s) * F s := by
+  rw [mellin, ← integral_comp_exp]
+  apply integral_congr_ae
+  filter_upwards with s
+  simp only [Real.log_exp, Complex.real_smul, smul_eq_mul]
+  rw [Complex.cpow_def_of_ne_zero (by exact_mod_cast (Real.exp_pos s).ne'),
+    ← Complex.ofReal_log (Real.exp_pos s).le, Real.log_exp]
+  simp only [Complex.ofReal_exp, ← mul_assoc, ← Complex.exp_add]
+  congr 2
+  ring
+
+/-- Recenter a radial Fourier coefficient, discarding the finite set of midpoint changes. -/
+private theorem modulatedPoisson_recenter_fourier [SecondCountableTopology G]
+    [MeasurableSpace G] [BorelSpace G] (hm : IsModulation m)
+    {χ₀ : PontryaginDual G} {τ : ℝ≥0ˣ →ₜ* G} {f : G → ℂ} {S : Finset ℝ≥0ˣ}
+    (h : ModulatedPoissonHypotheses m χ₀ τ f S) (hτ : RightInverse τ m)
+    (b v ω₀ : ℝ) (hphase : ∀ s, χ₀ (τ (radialExp s)) = Circle.exp (b * s)) :
+    lcaFourier (canonicalModulatedHaar m hm) (h.midpoint hτ) (χ₀⁻¹ * modulationFrequency m ω₀) *
+      (Circle.exp (ω₀ * v) : ℂ) =
+      (Circle.exp (b * v) : ℂ) * ∫ s : ℝ,
+        Complex.exp ((((b - ω₀) * s : ℝ) : ℂ) * Complex.I) * f (τ (radialExp (s + v))) := by
+  classical
+  let η := modulationFrequency m ω₀
+  let ψ (y : G) := (χ₀ y : ℂ) * h.midpoint hτ y
+  let : CompactSpace K := isCompact_iff_compactSpace.mp hm.isCompact_ker
+  let μ₁ : Measure K := Measure.haarMeasure ⊤
+  let : IsProbabilityMeasure μ₁ := ⟨Measure.haarMeasure_self⟩
+  have hstar (z : Circle) : star (z : ℂ) = (z⁻¹ : Circle) := (Circle.coe_inv_eq_conj z).symm
+  have htwist : lcaFourier (canonicalModulatedHaar m hm) (h.midpoint hτ) (χ₀⁻¹ * η) =
+      lcaFourier (canonicalModulatedHaar m hm) ψ η := by
+    apply integral_congr_ae
+    filter_upwards with y
+    change h.midpoint hτ y * star (((χ₀ y)⁻¹ * η y : Circle) : ℂ) =
+      ((χ₀ y : ℂ) * h.midpoint hτ y) * star (η y : ℂ)
+    simp only [Circle.coe_mul, star_mul, hstar, inv_inv]
+    ring
+  have hk (g : K) : η g.val = 1 := by
+    change modulationFrequency m ω₀ g.val = 1
+    rw [modulationFrequency_apply, show m g.val = 1 from g.property]
+    simp
+  have hkernel : (∫ g : K, star (η g.val : ℂ) ∂μ₁) = 1 := by
+    simp only [hk, Circle.coe_one, star_one, integral_const, probReal_univ, one_smul]
+  change lcaFourier (canonicalModulatedHaar m hm) (h.midpoint hτ) (χ₀⁻¹ * η) * _ = _
+  rw [htwist, modulatedPoisson_fourier_radial m hm τ hτ ψ
+    (modulatedPoisson_midpoint_twist_radial h hτ) μ₁ η, hkernel, mul_one,
+    integral_positiveRealHaar_radialExp, ← integral_add_right_eq_self _ v,
+    ← integral_mul_const, ← integral_const_mul]
+  have hae : ∀ᵐ s : ℝ ∂volume, radialExp (s + v) ∉ S := by
+    have hinj : Injective (fun s : ℝ ↦ radialExp (s + v)) :=
+      (radialExp_strictMono.comp (fun _ _ ht ↦ add_lt_add_left ht v)).injective
+    have hn := (S.finite_toSet.preimage hinj.injOn).measure_zero (volume : Measure ℝ)
+    apply ae_iff.mpr
+    have heq : {s : ℝ | ¬ radialExp (s + v) ∉ S} =
+        (fun s : ℝ ↦ radialExp (s + v)) ⁻¹' (S : Set ℝ≥0ˣ) := by
+      ext s
+      simp
+    rw [heq]
+    exact hn
+  apply integral_congr_ae
+  filter_upwards [hae] with s hs
+  let t := radialExp (s + v)
+  have hnot : t ∉ S := hs
+  have hmid : h.midpoint hτ (τ t) = f (τ t) := by
+    have h' := h.midpoint_apply_section hτ t (1 : K)
+    simpa only [modulatedJumpMidpointProfile, dite_eq_right hnot, Subgroup.coe_one, mul_one] using h'
+  have hη : η (τ t) = Circle.exp (ω₀ * (s + v)) := by
+    change modulationFrequency m ω₀ (τ t) = _
+    rw [modulationFrequency_apply, hτ]
+    exact congrArg (fun u : ℝ ↦ Circle.exp (ω₀ * u)) (radialLog_exp (s + v))
+  change (ψ (τ t) * star (η (τ t) : ℂ)) * (Circle.exp (ω₀ * v) : ℂ) = _
+  rw [show ψ (τ t) = (χ₀ (τ t) : ℂ) * f (τ t) from congrArg (_ * ·) hmid,
+    show χ₀ (τ t) = _ from hphase (s + v), hη, hstar, ← Circle.exp_neg, ← Circle.coe_exp]
+  change ((Circle.exp (b * (s + v)) : ℂ) * f (τ t) *
+      (Circle.exp (-(ω₀ * (s + v))) : ℂ)) * (Circle.exp (ω₀ * v) : ℂ) =
+    (Circle.exp (b * v) : ℂ) * ((Circle.exp ((b - ω₀) * s) : ℂ) * f (τ t))
+  rw [mul_right_comm _ (f (τ t)), mul_right_comm _ (f (τ t)), ← mul_assoc _ _ (f (τ t)),
+    ← Circle.coe_mul, ← Circle.coe_mul, ← Circle.coe_mul, ← Circle.exp_add, ← Circle.exp_add,
+    ← Circle.exp_add]
+  have harg : b * (s + v) + -(ω₀ * (s + v)) + ω₀ * v = b * v + (b - ω₀) * s := by ring
+  rw [harg]
+
+private theorem modulatedPoisson_sum_neg (A : ℤ → ℂ) (N : ℕ) :
+    ∑ n ∈ Finset.Icc (-(N : ℤ)) (N : ℤ), A (-n) =
+      ∑ n ∈ Finset.Icc (-(N : ℤ)) (N : ℤ), A n := by
+  refine Finset.sum_bij (fun n _ ↦ -n) ?_ ?_ ?_ (fun _ _ ↦ rfl)
+  · intro n hn
+    simp only [Finset.mem_Icc] at hn ⊢
+    omega
+  · intro a _ b _ h
+    omega
+  · intro n hn
+    simp only [Finset.mem_Icc] at hn
+    exact ⟨-n, Finset.mem_Icc.mpr (by omega), neg_neg n⟩
+
+/-- Paper: (D.3.5.3), p. 1106. After midpoint replacement, the twisted lattice sum at
+every point is the limit of symmetric Fourier sums with spacing `2π / log |γ|`. -/
+theorem modulatedPoissonSummation [SecondCountableTopology G] [MeasurableSpace G] [BorelSpace G]
+    (hm : IsModulation m) (γ : G) (hγ : 1 < (m γ).val) (χ₀ : PontryaginDual G)
+    (τ : ℝ≥0ˣ →ₜ* G) (hτ : RightInverse τ m) (f : G → ℂ) (S : Finset ℝ≥0ˣ)
+    (h : ModulatedPoissonHypotheses m χ₀ τ f S) (x : G) :
+    let L := Real.log ((m γ).val : ℝ)
+    let η (n : ℤ) := modulationFrequency m (2 * Real.pi * (n : ℝ) / L)
+    let fMid := h.midpoint hτ
+    ∃ periodized : ℂ,
+      HasSum (fun n : ℤ ↦ (χ₀ (γ ^ n * x) : ℂ) * fMid (γ ^ n * x)) periodized ∧
+      Tendsto (fun N : ℕ ↦ (L : ℂ)⁻¹ * ∑ n ∈ Finset.Icc (-(N : ℤ)) (N : ℤ),
+        lcaFourier (canonicalModulatedHaar m hm) fMid (χ₀⁻¹ * η n) * (η n x : ℂ))
+        atTop (𝓝 periodized) := by
+  classical
+  intro L η fMid
+  let θ : ℝ := (m γ).val
+  have hθ : 1 < θ := by exact_mod_cast hγ
+  have hL : 0 < L := Real.log_pos hθ
+  let v := radialLog (m x)
+  let F (s : ℝ) := f (τ (radialExp (s + v)))
+  obtain ⟨hF, hmid⟩ := modulatedPoisson_radial_test h hτ v
+  let q : Multiplicative ℝ →ₜ* ℝ≥0ˣ :=
+    ⟨positiveRealLogEquiv.symm.toMonoidHom, positiveRealLogEquiv.symm.continuous⟩
+  let ρ : PontryaginDual (Multiplicative ℝ) := χ₀.comp (τ.comp q)
+  have hρ (s : ℝ) : ρ (Multiplicative.ofAdd s) = χ₀ (τ (radialExp s)) := rfl
+  obtain ⟨e, he⟩ := exists_realPontryaginDualEquiv
+  obtain ⟨a, ha⟩ := e.surjective ρ
+  let b := 2 * Real.pi * a.toAdd
+  have hphase (s : ℝ) : χ₀ (τ (radialExp s)) = Circle.exp (b * s) := by
+    rw [← hρ, ← ha]
+    change e (Multiplicative.ofAdd a.toAdd) (Multiplicative.ofAdd s) = _
+    rw [he, show 2 * Real.pi * (a.toAdd * s) = b * s by unfold b; ring]
+  let c := ρ (Multiplicative.ofAdd L)
+  let ℓ : ℂ := ((b * L : ℝ) : ℂ) * Complex.I
+  have hℓ : Complex.exp ℓ = (c : ℂ) := by
+    rw [show c = χ₀ (τ (radialExp L)) from hρ L, hphase, Circle.coe_exp]
+  let C := (χ₀ (τ (radialExp v)) : ℂ)
+  let w (n : ℤ) : ℂ := (c : ℂ) ^ n * mellinJumpMidpoint F ((n : ℝ) * L)
+  have hw : Summable w := summable_mellinJumpMidpoint_lattice hF
+    (zero_lt_one.trans hθ) hθ.ne' c
+  have hspace (n : ℤ) : (χ₀ (γ ^ n * x) : ℂ) * fMid (γ ^ n * x) = C * w n := by
+    have hlog : radialLog (m (γ ^ n * x)) = (n : ℝ) * L + v := by
+      change Real.log ((m (γ ^ n * x)).val : ℝ) = _
+      rw [map_mul, Units.val_mul, NNReal.coe_mul,
+        Real.log_mul (NNReal.coe_pos.mpr (Units.zero_lt (m (γ ^ n)))).ne'
+          (NNReal.coe_pos.mpr (Units.zero_lt (m x))).ne',
+        map_zpow, Units.val_zpow_eq_zpow_val, NNReal.coe_zpow, Real.log_zpow]
+    have harg : m (γ ^ n * x) = radialExp ((n : ℝ) * L + v) :=
+      (radialExp_log _).symm.trans (congrArg radialExp hlog)
+    have hpow : χ₀ (τ (radialExp ((n : ℝ) * L + v))) =
+        c ^ n * χ₀ (τ (radialExp v)) := by
+      rw [← hρ, ← hρ, ofAdd_add, map_mul, ← zsmul_eq_mul, ofAdd_zsmul, map_zpow]
+    change (χ₀ (γ ^ n * x) : ℂ) * h.midpoint hτ (γ ^ n * x) = _
+    rw [modulatedPoisson_midpoint_twist_radial h hτ, harg, hpow, Circle.coe_mul,
+      ← hmid ((n : ℝ) * L)]
+    push_cast
+    simp only [C, w]
+    ring
+  refine ⟨C * ∑' n, w n, ?_, ?_⟩
+  · rw [funext hspace]
+    exact hw.hasSum.mul_left C
+  · have hlim := (tendsto_mellinPoissonSum_of_piecewiseSmooth hF
+      (zero_lt_one.trans hθ) hθ.ne' c ℓ hℓ).const_mul (C * (L : ℂ)⁻¹)
+    have hLc : (L : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hL.ne'
+    have htarget : (C * (L : ℂ)⁻¹) * (((|L| : ℝ) : ℂ) * ∑' n, w n) =
+        C * ∑' n, w n := by
+      rw [abs_of_pos hL, mul_assoc C, ← mul_assoc ((L : ℂ)⁻¹), inv_mul_cancel₀ hLc, one_mul]
+    change Tendsto _ atTop (𝓝 ((C * (L : ℂ)⁻¹) * (((|L| : ℝ) : ℂ) * ∑' n, w n))) at hlim
+    rw [htarget] at hlim
+    let A (n : ℤ) := mellin (fun t ↦ F (Real.log t))
+      ((ℓ + 2 * (Real.pi : ℂ) * Complex.I * (n : ℂ)) / (L : ℂ))
+    have hfourier (n : ℤ) :
+        lcaFourier (canonicalModulatedHaar m hm) fMid (χ₀⁻¹ * η n) * (η n x : ℂ) = C * A (-n) := by
+      let ω₀ := 2 * Real.pi * (n : ℝ) / L
+      have hη : η n x = Circle.exp (ω₀ * v) := modulationFrequency_apply m ω₀ x
+      have hC : C = (Circle.exp (b * v) : ℂ) := congrArg (fun c : Circle ↦ (c : ℂ)) (hphase v)
+      rw [hη, hC]
+      change lcaFourier (canonicalModulatedHaar m hm) (h.midpoint hτ)
+        (χ₀⁻¹ * modulationFrequency m ω₀) * (Circle.exp (ω₀ * v) : ℂ) = _
+      rw [modulatedPoisson_recenter_fourier m hm h hτ b v ω₀ hphase]
+      congr 1
+      let z := (ℓ + 2 * (Real.pi : ℂ) * Complex.I * ((-n : ℤ) : ℂ)) / (L : ℂ)
+      change (∫ s : ℝ, Complex.exp ((((b - ω₀) * s : ℝ) : ℂ) * Complex.I) * F s) =
+        mellin (fun t ↦ F (Real.log t)) z
+      rw [mellin_log_eq_integral_exp]
+      apply integral_congr_ae
+      filter_upwards with s
+      have he : (((b - ω₀) * s : ℝ) : ℂ) * Complex.I = z * s := by
+        dsimp only [z, ℓ, ω₀]
+        push_cast
+        field_simp
+        ring
+      rw [he]
+    refine hlim.congr fun N ↦ ?_
+    change (C * (L : ℂ)⁻¹) * (∑ n ∈ Finset.Icc (-(N : ℤ)) (N : ℤ), A n) = _
+    simp_rw [hfourier]
+    rw [← Finset.mul_sum, modulatedPoisson_sum_neg A N]
+    ring
+
+/-- Paper: (D.3.5.4), p. 1107. A unitary value at the lattice generator has a
 unique phase in the half-open interval of length two pi divided by its log-module. -/
 theorem existsUnique_modulatedCharacterPhase (γ : G) (hγ : 1 < (m γ).val)
     (χ : PontryaginDual G) :
@@ -645,7 +1307,7 @@ theorem existsUnique_modulatedCharacterPhase (γ : G) (hγ : 1 < (m γ).val)
     simp only [zsmul_eq_mul]
   exact ⟨_, (h _).2 rfl, fun t ht ↦ (h t).1 ht⟩
 
-/-- Paper: Remark D.3.5.2, p. 818. The cyclic subgroup generated by an element
+/-- Paper: Remark D.3.5.2, p. 1107. The cyclic subgroup generated by an element
 of module greater than one is discrete, hence closed in the Hausdorff group. -/
 theorem modulated_zpowers_discrete (γ : G) (hγ : 1 < (m γ).val) :
     DiscreteTopology (Subgroup.zpowers γ) := by
@@ -679,7 +1341,7 @@ theorem modulated_zpowers_discrete (γ : G) (hγ : 1 < (m γ).val) :
 variable (hm : IsModulation m) (hms : Surjective m)
 
 include hm hms in
-/-- Paper: Remark D.3.5.2, p. 818. After choosing a unitary lift for each
+/-- Paper: Remark D.3.5.2, p. 1107. After choosing a unitary lift for each
 norm-one character, a phase correction and an integer frequency parametrize
 exactly the unitary characters that are trivial on the cyclic subgroup. -/
 theorem modulatedCharacter_zpowers_annihilator (γ : G) (hγ : 1 < (m γ).val)
@@ -789,11 +1451,27 @@ theorem modulatedCharacter_zpowers_annihilator (γ : G) (hγ : 1 < (m γ).val)
       linarith only [hn, mul_comm (n : ℝ) (2 * Real.pi), add_mul a (t u) L]
     exact ⟨(u, n), Subtype.ext (show χ u * phase (r u n) = ψ.val by rw [hr, hψ])⟩
 
+/-- Paper: (D.3.5.5), p. 1107. The Fourier transform of the twisted midpoint function
+factors into its radial integral against `dt/t` and the conjugate character integral
+against Haar probability on the kernel. -/
+theorem modulatedPoisson_fourier_eq_radialIntegral_mul_kernelIntegral
+    [SecondCountableTopology G] [MeasurableSpace G] [BorelSpace G]
+    (χ₀ : PontryaginDual G) (τ : ℝ≥0ˣ →ₜ* G) (hτ : RightInverse τ m)
+    (f : G → ℂ) (S : Finset ℝ≥0ˣ) (h : ModulatedPoissonHypotheses m χ₀ τ f S)
+    (μ₁ : Measure K) [μ₁.IsHaarMeasure] [IsProbabilityMeasure μ₁] (χ : PontryaginDual G) :
+    let ψ (x : G) := (χ₀ x : ℂ) * h.midpoint hτ x
+    lcaFourier (canonicalModulatedHaar m hm) ψ χ =
+      (∫ t, ψ (τ t) * star (χ (τ t) : ℂ) ∂positiveRealHaar) *
+      ∫ g : K, star (χ g.val : ℂ) ∂μ₁ := by
+  intro ψ
+  exact modulatedPoisson_fourier_radial m hm τ hτ ψ
+    (modulatedPoisson_midpoint_twist_radial h hτ) μ₁ χ
+
 end PoissonSummation
 
 section CompactSupport
 
-/-- Paper: Lemma D.3.6.1, p. 819. The test function submodule consists of
+/-- Paper: Lemma D.3.6.1, p. 1108. The test function submodule consists of
 Bruhat smooth functions with compact support. -/
 def bruhatCompactSupportSubmodule (G : Type*) [CommGroup G] [TopologicalSpace G]
     [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G] : Submodule ℂ (G → ℂ) where
@@ -802,7 +1480,7 @@ def bruhatCompactSupportSubmodule (G : Type*) [CommGroup G] [TopologicalSpace G]
   add_mem' hf hg := ⟨Submodule.add_mem _ hf.1 hg.1, hf.2.add hg.2⟩
   smul_mem' z _ hf := ⟨Submodule.smul_mem _ z hf.1, hf.2.smul_left⟩
 
-/-- Paper: Lemma D.3.6.1, p. 819. For the additive real group the test
+/-- Paper: Lemma D.3.6.1, p. 1108. For the additive real group the test
 function submodule consists of ordinary smooth compactly supported functions.
 Deviation: Sanity check in the real-line model. -/
 theorem mem_bruhatCompactSupportSubmodule_real_iff (f : Multiplicative ℝ → ℂ) :
@@ -816,7 +1494,7 @@ theorem mem_bruhatCompactSupportSubmodule_real_iff (f : Multiplicative ℝ → �
       simpa [Function.comp_def] using h.comp_homeomorph (Homeomorph.ofAdd (X := ℝ)).symm⟩
   exact and_congr hsm hcs
 
-/-- Paper: Lemma D.3.6.1, p. 819. A fixed-support stage consists of
+/-- Paper: Lemma D.3.6.1, p. 1108. A fixed-support stage consists of
 Schwartz functions on an elementary quotient whose realizations vanish
 off the designated compact set. It carries the induced Schwartz topology. -/
 def bruhatCompactSupportStage (a : BruhatStructuralPair G)
@@ -826,7 +1504,7 @@ def bruhatCompactSupportStage (a : BruhatStructuralPair G)
     ((LinearMap.proj x.val).comp (schwartzBruhatStageRealization a e))
 
 include hT2 in
-/-- Paper: Lemma D.3.6.1, p. 819. An element of an elementary Schwartz
+/-- Paper: Lemma D.3.6.1, p. 1108. An element of an elementary Schwartz
 stage belongs to the fixed-support submodule exactly when the topological
 support of its realization is contained in the designated compact set. -/
 theorem mem_bruhatCompactSupportStage_iff (a : BruhatStructuralPair G)
@@ -844,7 +1522,7 @@ theorem mem_bruhatCompactSupportStage_iff (a : BruhatStructuralPair G)
     by_contra hne
     exact hx (h (subset_tsupport _ hne))
 
-/-- Paper: Lemma D.3.6.1, p. 819. A function from a fixed-support
+/-- Paper: Lemma D.3.6.1, p. 1108. A function from a fixed-support
 elementary stage realizes to a smooth compactly supported function on the group. -/
 theorem bruhatCompactSupportStage_realization_mem (a : BruhatStructuralPair G)
     (e : ElementaryLCAPresentation a.quotient) (C : Compacts G)
@@ -856,7 +1534,7 @@ theorem bruhatCompactSupportStage_realization_mem (a : BruhatStructuralPair G)
   exact schwartzBruhat_isBruhatSmooth
     (show SchwartzBruhat G from schwartzBruhatStageInclusion a e f.val)
 
-/-- Paper: Lemma D.3.6.1, p. 819. The stage inclusion is the Schwartz
+/-- Paper: Lemma D.3.6.1, p. 1108. The stage inclusion is the Schwartz
 realization by pullback and extension by zero, with values in the test space. -/
 def bruhatCompactSupportStageInclusion (a : BruhatStructuralPair G)
     (e : ElementaryLCAPresentation a.quotient) (C : Compacts G) :
@@ -864,7 +1542,7 @@ def bruhatCompactSupportStageInclusion (a : BruhatStructuralPair G)
   ((schwartzBruhatStageRealization a e).domRestrict (bruhatCompactSupportStage a e C)).codRestrict
     (bruhatCompactSupportSubmodule G) (bruhatCompactSupportStage_realization_mem a e C)
 
-/-- Paper: Lemma D.3.6.1, p. 819. A test function from a fixed-support stage
+/-- Paper: Lemma D.3.6.1, p. 1108. A test function from a fixed-support stage
 has the values of its Schwartz realization on the group. -/
 theorem bruhatCompactSupportStageInclusion_apply (a : BruhatStructuralPair G)
     (e : ElementaryLCAPresentation a.quotient) (C : Compacts G)
@@ -872,13 +1550,9 @@ theorem bruhatCompactSupportStageInclusion_apply (a : BruhatStructuralPair G)
     (bruhatCompactSupportStageInclusion a e C f).val x =
       schwartzBruhatStageRealization a e f.val x := rfl
 
-/-- Paper: Lemma D.3.6.1, p. 819. The topology of the test function space
-is final locally convex for the fixed-support stage inclusions.
-Deviation: We use all compact supports and elementary quotient stages
-in place of choosing a cofinal countable presentation.
-
-This is a `def` with its own instances, not an `abbrev`, so that instance terms over it do
-not spell out its seminorm family (#5398). -/
+/-- Paper: Lemma D.3.6.1, p. 1108. The topology of the test function space
+is final locally convex for the inclusions from all fixed-support elementary stages.
+On a second-countable modulated group these admit a cofinal countable presentation. -/
 def BruhatCompactSupport (G : Type*) [CommGroup G] [TopologicalSpace G]
     [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G] :=
   WithGeneratingSeminorms (bruhatCompactSupportSubmodule G)
@@ -1012,7 +1686,7 @@ private theorem realTests_from_fixedSupport (S : 𝓢(ℝ, ℂ) ≃L[ℂ] Schwar
     fun p ↦ p.property a d C
   exact (hj.comp hLift).congr fun f ↦ Subtype.ext (funext (hP f))
 
-/-- Paper: Lemma D.3.6.1, p. 819. The test space topology recovers the
+/-- Paper: Lemma D.3.6.1, p. 1108. The test space topology recovers the
 usual Mathlib topology of smooth compactly supported functions on the real line.
 Deviation: Sanity check in the real-line model. -/
 theorem bruhatCompactSupport_real_equiv :
@@ -1422,7 +2096,7 @@ private theorem testStageMap_transition (a b : Idx) (h : a.1 ≤ b.1) (hJ : a.2.
 
 end StrictTestTopology
 
-/-- Paper: Lemma D.3.6.1, p. 819. For a second-countable group the test
+/-- Paper: Lemma D.3.6.1, p. 1108. For a second-countable group the test
 function topology admits a countable strict presentation by Fréchet stages. -/
 theorem bruhatCompactSupport_strictLF [SecondCountableTopology G] :
     IsStrictLFSpace (BruhatCompactSupport G) := by
@@ -1446,7 +2120,7 @@ theorem bruhatCompactSupport_strictLF [SecondCountableTopology G] :
 variable (I : Set ℝ) (hm : IsModulation m) (hms : Surjective m)
 
 include hm hms in
-/-- Paper: Lemma D.3.6.1, p. 819. The compactly supported smooth test
+/-- Paper: Lemma D.3.6.1, p. 1108. The compactly supported smooth test
 functions form a subspace of the exponential-decay space. -/
 theorem bruhatCompactSupport_le_modulatedExponentialDecay :
     bruhatCompactSupportSubmodule G ≤ modulatedExponentialDecaySubmodule m I := by
@@ -1463,7 +2137,7 @@ theorem bruhatCompactSupport_le_modulatedExponentialDecay :
   rw [hcancel]
   exact (mem_bruhatSmoothSubmodule_iff _).mp hf.1 p
 
-/-- Paper: Lemma D.3.6.1, p. 819. The canonical inclusion into the
+/-- Paper: Lemma D.3.6.1, p. 1108. The canonical inclusion into the
 exponential-decay space is the identity on the underlying functions. -/
 def bruhatCompactSupportToModulatedExponentialDecay :
     BruhatCompactSupport G →ₗ[ℂ] ModulatedExponentialDecay m I :=
@@ -1471,7 +2145,7 @@ def bruhatCompactSupportToModulatedExponentialDecay :
 
 -- Avoid the unused-section-variable linter traversing the large seminorm-family types.
 set_option linter.unusedSectionVars false in
-/-- Paper: Lemma D.3.6.1, p. 819. Applying the inclusion preserves every
+/-- Paper: Lemma D.3.6.1, p. 1108. Applying the inclusion preserves every
 pointwise value of the test function. -/
 theorem bruhatCompactSupportToModulatedExponentialDecay_apply (f : BruhatCompactSupport G) (x : G) :
     (bruhatCompactSupportToModulatedExponentialDecay m I hm hms f).val x = f.val x := rfl
@@ -1560,7 +2234,7 @@ private theorem continuous_fixedSupport_to_decay (b : BruhatStructuralPair G)
 
 set_option linter.unusedSectionVars false in
 include hSC hInt hne in
-/-- Paper: Lemma D.3.6.1, p. 819. The inclusion of smooth compactly
+/-- Paper: Lemma D.3.6.1, p. 1108. The inclusion of smooth compactly
 supported functions is continuous from the test function topology. -/
 theorem bruhatCompactSupport_continuous_modulatedExponentialDecay :
     Continuous (bruhatCompactSupportToModulatedExponentialDecay m I hm hms) := by
@@ -1575,12 +2249,6 @@ theorem bruhatCompactSupport_continuous_modulatedExponentialDecay :
       Continuous (q ∘ bruhatCompactSupportStageInclusion b d C) :=
     p.property.comp (continuous_fixedSupport_to_decay m I hm hms b d C)
   exact (withGeneratingSeminorms_spec _ (Subtype.val : TestSeminorms → _)).continuous_seminorm ⟨q, hq⟩
-
--- TODO(paper-gap): The proof of continuity invokes the global projective topology
--- for arbitrary I. Theorem D.3.3.7(4) identifies it with the stage limit for compact I.
--- TODO(paper-gap): The seminorms ν_{a,k} in the proof omit polynomial weights.
--- In (D.3.6.2) the r = k term still has ψ(x/m) as a factor. The estimates
--- (D.3.6.3)–(D.3.6.4) omit the resulting cutoff tail even at k = 0.
 
 /-- Rescaling one smooth cutoff approximates a log profile in every Schwartz twist. -/
 private theorem dense_compactSupport_logProfiles (hI : I.Nonempty) :
@@ -1716,7 +2384,7 @@ private theorem dense_test_range_of_tensor_equiv (hI : I.Nonempty)
 
 set_option linter.unusedSectionVars false in
 include hSC hInt hne in
-/-- Paper: Lemma D.3.6.1, p. 819. Smooth compactly supported functions are
+/-- Paper: Lemma D.3.6.1, p. 1108. Smooth compactly supported functions are
 dense in the exponential-decay space with its locally convex topology. -/
 theorem bruhatCompactSupport_dense_modulatedExponentialDecay :
     DenseRange (bruhatCompactSupportToModulatedExponentialDecay m I hm hms) := by
@@ -1728,6 +2396,298 @@ theorem bruhatCompactSupport_dense_modulatedExponentialDecay :
   have hτ : RightInverse τ m := fun t ↦ hσ ⟨t, hms t⟩
   have htensor := modulatedExponentialDecay_tensor_equiv m I hm hInt hne τ hτ
   exact dense_test_range_of_tensor_equiv m I hm hms hne τ hτ htensor.choose htensor.choose_spec
+
+section RadialCutoff
+
+/-- A family of scalar multipliers with uniformly bounded derivatives preserves
+boundedness on a fixed elementary Schwartz function. -/
+private theorem elementarySchwartz_affineMultiplier_bounded
+    {d t r : ℕ} {A : Type*} [AddCommGroup A] [TopologicalSpace A] [DiscreteTopology A] [Finite A]
+    (s : ElementarySchwartz d t r A) (Λ : ElementaryLieGroup d t r A → ℝ)
+    (ℓ : EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin t) →L[ℝ] ℝ)
+    (hΛ : ∀ xt u b, Λ (elementaryCover xt u b) = ℓ xt + Λ (elementaryCover 0 u b))
+    (φ : ℕ → ℝ → ℂ) (hφ : ∀ n, ContDiff ℝ ∞ (φ n))
+    (hφb : ∀ k, ∃ C, ∀ n y, ‖iteratedFDeriv ℝ k (φ n) y‖ ≤ C)
+    (z : ℕ → ElementarySchwartz d t r A) (hz : ∀ n y, z n y = φ n (Λ y) * s y) :
+    IsVonNBounded ℂ (range z) := by
+  classical
+  apply elementarySchwartz_withSeminorms.isVonNBounded_iff_seminorm_bounded.mpr
+  rintro ⟨α, β, γ, δ⟩
+  let X := EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin t)
+  let D (β : Fin d → ℕ) (γ : Fin t → ℕ) : List X :=
+    (List.ofFn (fun i : Fin d ↦ List.replicate (β i)
+      ((EuclideanSpace.single i 1 : EuclideanSpace ℝ (Fin d)), (0 : EuclideanSpace ℝ (Fin t))))).flatten ++
+    (List.ofFn (fun i : Fin t ↦ List.replicate (γ i)
+      ((0 : EuclideanSpace ℝ (Fin d)), (EuclideanSpace.single i 1 : EuclideanSpace ℝ (Fin t))))).flatten
+  have hsub (L : List X) (h : L.Sublist (D β γ)) : ∃ β' γ', L = D β' γ' := by
+    obtain ⟨l₁, l₂, rfl, h₁, h₂⟩ := List.sublist_append_iff.mp h
+    obtain ⟨β', rfl⟩ := sublist_flatten_ofFn_replicate _ _ h₁
+    obtain ⟨γ', rfl⟩ := sublist_flatten_ofFn_replicate _ _ h₂
+    exact ⟨β', γ', rfl⟩
+  let mono (xt : X) (u : Fin r → ℤ) : ℂ :=
+    (∏ j, (xt.1 j : ℂ) ^ α j) * (∏ j, (u j : ℂ) ^ δ j)
+  let T (L : List X) : ℝ≥0∞ := ⨆ (xt : X) (u : Fin r → ℤ) (b : A),
+    (‖mono xt u * iteratedFDeriv ℝ L.length (fun v ↦ s (elementaryCover v u b)) xt L.get‖₊ : ℝ≥0∞)
+  have hT (L : List X) (h : L ∈ (D β γ).sublists) : T L < ⊤ := by
+    obtain ⟨β', γ', rfl⟩ := hsub L (List.mem_sublists.mp h)
+    exact s.property.2 (α, β', γ', δ)
+  have hTle (xt : X) (u : Fin r → ℤ) (b : A) (L : List X) (h : L ∈ (D β γ).sublists) :
+      ‖mono xt u * iteratedFDeriv ℝ L.length (fun v ↦ s (elementaryCover v u b)) xt L.get‖ ≤
+        (T L).toReal := by
+    have hle : (‖mono xt u *
+      iteratedFDeriv ℝ L.length (fun v ↦ s (elementaryCover v u b)) xt L.get‖₊ : ℝ≥0∞) ≤ T L :=
+      le_iSup_of_le xt (le_iSup_of_le u (le_iSup_of_le b le_rfl))
+    simpa using ENNReal.toReal_mono (hT L h).ne hle
+  let N := (D β γ).length
+  choose B hB using hφb
+  let C := ∑ k ∈ Finset.range (N + 1), B k * ‖ℓ‖ ^ k
+  have hB₀ (k : ℕ) : 0 ≤ B k := (norm_nonneg _).trans (hB k 0 0)
+  have hC₀ : 0 ≤ C := Finset.sum_nonneg fun j _ ↦ mul_nonneg (hB₀ j) (by positivity)
+  let R := ((D β γ).map fun v ↦ 1 + ‖v‖).prod
+  have hR : 0 ≤ R := List.prod_nonneg (by simp; intro a _; positivity)
+  let K₀ := C * R * ((D β γ).sublists.map fun L ↦ (T L).toReal).sum
+  have hK₀ : 0 ≤ K₀ := mul_nonneg (mul_nonneg hC₀ hR) (List.sum_nonneg (by simp))
+  refine ⟨K₀ + 1, by positivity, ?_⟩
+  rintro _ ⟨n, rfl⟩
+  apply lt_of_le_of_lt _ (lt_add_one K₀)
+  change (elementarySchwartzBound (z n).val (α, β, γ, δ)).toReal ≤ K₀
+  rw [← ENNReal.toReal_ofReal hK₀]
+  apply ENNReal.toReal_mono ENNReal.ofReal_ne_top
+  refine iSup_le fun xt ↦ iSup_le fun u ↦ iSup_le fun b ↦ ?_
+  rw [← ENNReal.ofReal_coe_nnreal, coe_nnNorm]
+  apply ENNReal.ofReal_le_ofReal
+  let P (x : X) := s (elementaryCover x u b)
+  let Q (x : X) := φ n (ℓ x + Λ (elementaryCover 0 u b))
+  have hpull : (fun v ↦ z n (elementaryCover v u b)) = fun x ↦ Q x * P x :=
+    funext fun x ↦ by rw [hz, hΛ]
+  change ‖mono xt u * iteratedFDeriv ℝ (D β γ).length
+    (fun v ↦ z n (elementaryCover v u b)) xt (D β γ).get‖ ≤ K₀
+  rw [hpull, norm_mul]
+  have hbound (k : ℕ) (hk : k ≤ N) : ‖iteratedFDeriv ℝ k Q xt‖ ≤ C :=
+    (norm_iteratedFDeriv_comp_affine_le (hφ n) ℓ _ k xt).trans
+      ((mul_le_mul_of_nonneg_right (hB k n _) (by positivity)).trans
+        (Finset.single_le_sum (f := fun k ↦ B k * ‖ℓ‖ ^ k)
+          (fun j _ ↦ mul_nonneg (hB₀ j) (by positivity)) (Finset.mem_range.mpr (by omega))))
+  have hprod := norm_iteratedFDeriv_list_mul_le (D β γ) Q P
+    ((hφ n).comp (ℓ.contDiff.add contDiff_const)) (s.property.1 u b) xt C hbound
+  calc
+    _ ≤ ‖mono xt u‖ * (C * R * ((D β γ).sublists.map fun L ↦
+        ‖iteratedFDeriv ℝ L.length P xt L.get‖).sum) :=
+      mul_le_mul_of_nonneg_left hprod (norm_nonneg _)
+    _ = C * R * ((D β γ).sublists.map fun L ↦
+        ‖mono xt u * iteratedFDeriv ℝ L.length P xt L.get‖).sum := by
+      rw [mul_left_comm, ← List.sum_map_mul_left]
+      simp only [norm_mul]
+    _ ≤ K₀ := mul_le_mul_of_nonneg_left
+      (List.sum_le_sum fun L hL ↦ hTle xt u b L hL) (mul_nonneg hC₀ hR)
+
+/-- The compact closure of a bounded family carries the pointwise topology. -/
+private theorem elementarySchwartz_tendsto_of_bounded_pointwise
+    {d t r : ℕ} {A : Type*} [AddCommGroup A] [TopologicalSpace A] [DiscreteTopology A] [Finite A]
+    (f : ElementarySchwartz d t r A) (z : ℕ → ElementarySchwartz d t r A)
+    (hb : IsVonNBounded ℂ (range z)) (ht : ∀ x, Tendsto (fun n ↦ z n x) atTop (𝓝 (f x))) :
+    Tendsto z atTop (𝓝 f) := by
+  let E := ElementarySchwartz d t r A
+  let : T2Space E := elementarySchwartz_t2
+  let : ContinuousSMul ℂ E := elementarySchwartz_withSeminorms.continuousSMul
+  let S := closure (insert f (range z))
+  have hb' : IsVonNBounded ℂ S := (hb.insert f).closure
+  have hc : IsCompact S := elementarySchwartz_isCompact_of_isClosed_isVonNBounded
+    isClosed_closure hb'
+  let : CompactSpace S := isCompact_iff_compactSpace.mp hc
+  let p : S → (ElementaryLieGroup d t r A → ℂ) := fun u x ↦ u.val x
+  have hp : Continuous p := continuous_pi fun x ↦ by
+    obtain ⟨L, hL⟩ := elementarySchwartz_eval x
+    exact (L.continuous.comp continuous_subtype_val).congr fun u ↦ hL u.val
+  have hi : Injective p := fun a b h ↦ Subtype.ext (Subtype.ext h)
+  let F : S := ⟨f, subset_closure (mem_insert f _)⟩
+  let Z (n : ℕ) : S := ⟨z n, subset_closure (mem_insert_of_mem _ (mem_range_self _))⟩
+  have hh : Tendsto Z atTop (𝓝 F) := (hp.isClosedEmbedding hi).isInducing.tendsto_nhds_iff.mpr
+    (tendsto_pi_nhds.mpr ht)
+  exact continuous_subtype_val.continuousAt.tendsto.comp hh
+
+/-- A continuous additive functional is affine on each elementary cover fibre. -/
+private theorem elementaryCover_log_affine {d t r : ℕ} {A : Type*}
+    [AddCommGroup A] [TopologicalSpace A] [DiscreteTopology A] [Finite A]
+    (Λ : ElementaryLieGroup d t r A →+ ℝ) (hΛ : Continuous Λ) :
+    ∃ ℓ : EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin t) →L[ℝ] ℝ,
+      ∀ xt u b, Λ (elementaryCover xt u b) = ℓ xt + Λ (elementaryCover 0 u b) := by
+  let cover : (EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin t)) →+
+      ElementaryLieGroup d t r A :=
+    { toFun := fun xt ↦ elementaryCover xt 0 0
+      map_zero' := by simp [elementaryCover, Pi.zero_def]
+      map_add' := fun x y ↦ by simp [elementaryCover, Pi.add_def, Pi.zero_def] }
+  have hc : Continuous cover := by
+    change Continuous (fun xt ↦ elementaryCover xt 0 0)
+    unfold elementaryCover
+    fun_prop
+  refine ⟨(Λ.comp cover).toRealLinearMap (hΛ.comp hc), fun xt u b ↦ ?_⟩
+  change Λ (elementaryCover xt u b) = Λ (elementaryCover xt 0 0) + Λ (elementaryCover 0 u b)
+  rw [← map_add]
+  congr 1
+  simp [elementaryCover, ← Pi.zero_def]
+
+/-- Uniform derivative bounds and pointwise convergence of scalar multipliers give
+convergence of their products with a fixed Schwartz–Bruhat function. -/
+private theorem schwartzBruhat_tendsto_logMultiplier
+    {H : Type*} [CommGroup H] [TopologicalSpace H] [IsTopologicalGroup H]
+    [T2Space H] [LocallyCompactSpace H] (n : H →ₜ* ℝ≥0ˣ)
+    (f : SchwartzBruhat H) (φ : ℕ → ℝ → ℂ) (hφ : ∀ j, ContDiff ℝ ∞ (φ j))
+    (hφb : ∀ k, ∃ C, ∀ j y, ‖iteratedFDeriv ℝ k (φ j) y‖ ≤ C)
+    (hφt : ∀ y, Tendsto (fun j ↦ φ j y) atTop (𝓝 1)) :
+    ∃ z : ℕ → SchwartzBruhat H, Tendsto z atTop (𝓝 f) ∧
+      ∀ j x, z j x = φ j (Real.log ((n x).val : ℝ)) * f x := by
+  obtain ⟨a, e, s, hs⟩ := (mem_schwartzBruhatSubmodule_iff (G := H) f.val).mp f.property
+  let _ := e.finiteGroup
+  let _ := e.finiteTopology
+  let _ := e.finiteDiscrete
+  let _ := e.finiteFintype
+  let N := (OrderDual.ofDual a.val.2).comap a.val.1.subtype
+  have hN : N ≤ (n.toMonoidHom.comp a.val.1.subtype).ker := by
+    intro x hx
+    exact compactSubgroup_le_ker_aux n _
+      (isCompact_of_isBruhatGoodSubgroup_aux _ a.property.2.2.1) hx
+  let nbar : a.quotient →* ℝ≥0ˣ :=
+    QuotientGroup.lift N (n.toMonoidHom.comp a.val.1.subtype) hN
+  have hnbar : Continuous nbar := continuous_coinduced_dom.2
+    (n.continuous.comp continuous_subtype_val)
+  let Λ : ElementaryLieGroup e.realDim e.torusDim e.latticeRank e.finiteFactor →+ ℝ :=
+    ((positiveRealLogEquiv.toMonoidHom.comp nbar).comp e.equiv.symm.toMonoidHom).toAdditive
+  have hΛ : Continuous Λ :=
+    continuous_toAdd.comp (positiveRealLogEquiv.continuous.comp
+      (hnbar.comp (e.equiv.symm.continuous.comp continuous_ofAdd)))
+  obtain ⟨ℓ, hℓ⟩ := elementaryCover_log_affine Λ hΛ
+  let v : ElementarySchwartz e.realDim e.torusDim e.latticeRank e.finiteFactor := s
+  let z (j : ℕ) : ElementarySchwartz e.realDim e.torusDim e.latticeRank e.finiteFactor :=
+    ⟨fun y ↦ φ j (Λ y) * v y,
+      elementarySchwartz_mul_affine_mem v.property Λ ℓ hℓ (hφ j)
+        (fun k ↦ (hφb k).imp fun _ h y ↦ h j y)⟩
+  have hz (j x) : z j x = φ j (Λ x) * v x := rfl
+  have hb := elementarySchwartz_affineMultiplier_bounded v Λ ℓ hℓ φ hφ hφb z hz
+  have ht := elementarySchwartz_tendsto_of_bounded_pointwise v z hb fun x ↦ by
+    simpa only [hz, one_mul] using (hφt (Λ x)).mul_const (v x)
+  let i : SchwartzBruhatStage e →ₗ[ℂ] SchwartzBruhat H := schwartzBruhatStageInclusion a e
+  have hf : i s = f := Subtype.ext hs
+  refine ⟨fun j ↦ i (z j), hf ▸ (continuous_schwartzBruhatStageInclusion a e).continuousAt.tendsto.comp ht,
+    fun j x ↦ ?_⟩
+  change schwartzBruhatStageRealization a e (z j) x =
+    φ j (Real.log ((n x).val : ℝ)) * f.val x
+  rw [← hs]
+  simp only [schwartzBruhatStageRealization_apply]
+  split_ifs with hx
+  · let y : a.quotient := QuotientGroup.mk ⟨x, hx⟩
+    change z j (e.equiv y).toAdd = φ j (Real.log ((n x).val : ℝ)) * v (e.equiv y).toAdd
+    have hlog : Λ (e.equiv y).toAdd = Real.log ((n x).val : ℝ) := by
+      change (positiveRealLogEquiv
+        (nbar (e.equiv.symm (Multiplicative.ofAdd (e.equiv y).toAdd)))).toAdd = _
+      rw [ofAdd_toAdd, ContinuousMulEquiv.symm_apply_apply, positiveRealLogEquiv_apply]
+      rfl
+    exact (hz j _).trans (congrArg (fun s ↦ φ j s * v (e.equiv y).toAdd) hlog)
+  · rw [mul_zero]
+
+end RadialCutoff
+
+include hm hms hSC hInt hne in
+/-- Paper: Lemma D.3.6.1, p. 1110. Cutting off the logarithmic radius gives compactly
+supported tests converging on the original quotient stage and in the full decay space.
+The same sequence preserves each kernel isotype to which the given function belongs. -/
+theorem modulatedExponentialDecayStage_compactSupport_approximation
+    (k : {k : Subgroup G // IsCompact (k : Set G) ∧ IsCompactlyGeneratedGroup (lcaAnnihilator k)})
+    (f : ModulatedExponentialDecayStage m I k) (ψ : ℝ → ℝ) (hψ : ContDiff ℝ ∞ ψ)
+    (hpos : ∀ s, 0 ≤ ψ s) (hone : EqOn ψ (fun _ ↦ 1) (Icc (-1) 1))
+    (hsupp : tsupport ψ ⊆ Icc (-2) 2) :
+    let j : ModulatedExponentialDecayStage m I k →ₗ[ℂ] ModulatedExponentialDecay m I :=
+      modulatedExponentialDecayStageInclusion m I k
+    let isotype (χ : PontryaginDual m.toMonoidHom.ker) (v : G → ℂ) :=
+      ∀ (a : m.toMonoidHom.ker) (x : G), v (a.val⁻¹ * x) = (χ a : ℂ) * v x
+    ∃ u : ℕ → ModulatedExponentialDecayStage m I k,
+      (∀ n x, (j (u n)).val x =
+        (ψ (Real.log ((m x).val : ℝ) / ((n : ℝ) + 1)) : ℂ) * (j f).val x) ∧
+      (∀ n, (j (u n)).val ∈ bruhatCompactSupportSubmodule G) ∧
+      Tendsto u atTop (𝓝 f) ∧ Tendsto (fun n ↦ j (u n)) atTop (𝓝 (j f)) ∧
+      ∀ χ, isotype χ (j f).val → ∀ n, isotype χ (j (u n)).val := by
+  classical
+  intro j isotype
+  let Q := G ⧸ k.val
+  let : IsClosed (k.val : Set G) := k.property.1.isClosed
+  let q : Q →ₜ* ℝ≥0ˣ := quotientModulation m k.val k.property.1
+  let ε (n : ℕ) : ℝ := ((n : ℝ) + 1)⁻¹
+  let ψC (x : ℝ) : ℂ := ψ x
+  let φ (n : ℕ) (x : ℝ) : ℂ := ψC (ε n • x)
+  have hψC : ContDiff ℝ ∞ ψC := Complex.ofRealCLM.contDiff.comp hψ
+  have hψsupp : HasCompactSupport ψ := isCompact_Icc.of_isClosed_subset isClosed_closure hsupp
+  have hcomp : HasCompactSupport ψC := hψsupp.comp_left Complex.ofReal_zero
+  have hε (n : ℕ) : ‖ε n‖ ≤ 1 := by
+    rw [Real.norm_eq_abs, abs_of_nonneg (by unfold ε; positivity)]
+    exact inv_le_one_of_one_le₀ (le_add_of_nonneg_left (Nat.cast_nonneg (α := ℝ) n))
+  have hφ (n : ℕ) : ContDiff ℝ ∞ (φ n) := hψC.comp (contDiff_const_smul (ε n))
+  have hφb (l : ℕ) : ∃ C, ∀ n x, ‖iteratedFDeriv ℝ l (φ n) x‖ ≤ C := by
+    obtain ⟨C, hC⟩ :=
+      (hψC.continuous_iteratedFDeriv (mod_cast le_top)).bounded_above_of_compact_support
+        (hcomp.iteratedFDeriv l)
+    refine ⟨C, fun n x ↦ ?_⟩
+    change ‖iteratedFDeriv ℝ l (fun x ↦ ψC (ε n • x)) x‖ ≤ C
+    rw [iteratedFDeriv_comp_const_smul (f := ψC) (ε n) (hψC.of_le (mod_cast le_top)),
+      norm_smul, norm_pow]
+    exact (mul_le_of_le_one_left (norm_nonneg _) (pow_le_one₀ (norm_nonneg _) (hε n))).trans (hC _)
+  have hεt : Tendsto ε atTop (𝓝 0) :=
+    tendsto_inv_atTop_zero.comp (tendsto_atTop_add_const_right _ (1 : ℝ) tendsto_natCast_atTop_atTop)
+  have hψ₀ : ψC 0 = 1 := by
+    change (ψ 0 : ℂ) = 1
+    have h := hone (show (0 : ℝ) ∈ Icc (-1) 1 by norm_num)
+    rw [show ψ 0 = 1 from h, Complex.ofReal_one]
+  have hφt (x : ℝ) : Tendsto (fun n ↦ φ n x) atTop (𝓝 1) := by
+    rw [← hψ₀]
+    apply hψC.continuous.continuousAt.tendsto.comp
+    simpa only [zero_smul] using hεt.smul_const x
+  choose z hzlim hz using fun a : I ↦ schwartzBruhat_tendsto_logMultiplier q
+    (modulatedExponentialDecayTwist q I a f) φ hφ hφb hφt
+  let F (n : ℕ) (x : Q) := φ n (Real.log ((q x).val : ℝ)) * f.val x
+  have htwist (n : ℕ) (a : I) : modulationWeight q a (F n) = (z a n).val := by
+    funext x
+    change (((q x).val : ℝ) ^ (a : ℝ) : ℝ) * F n x = z a n x
+    calc
+      _ = φ n (Real.log ((q x).val : ℝ)) * ((((q x).val : ℝ) ^ (a : ℝ) : ℝ) * f.val x) :=
+        mul_left_comm _ _ _
+      _ = z a n x := (congrArg (φ n (Real.log ((q x).val : ℝ)) * ·)
+        (modulatedExponentialDecayTwist_apply q I a f x).symm).trans (hz a n x).symm
+  let u (n : ℕ) : ModulatedExponentialDecayStage m I k :=
+    ⟨F n, (Submodule.mem_iInf _).mpr fun a ↦ Submodule.mem_comap.mpr
+      ((htwist n a).symm ▸ (z a n).property)⟩
+  have hpoint (n : ℕ) (x : G) :
+      (j (u n)).val x = (ψ (Real.log ((m x).val : ℝ) / ((n : ℝ) + 1)) : ℂ) * (j f).val x := by
+    change φ n (Real.log ((q (x : Q)).val : ℝ)) * f.val (x : Q) = _
+    rw [show q (x : Q) = m x from quotientModulation_apply m k.val k.property.1 x]
+    simp only [φ, ψC, ε, smul_eq_mul, inv_mul_eq_div]
+    rfl
+  have hcut (n : ℕ) : HasCompactSupport (φ n) :=
+    hcomp.comp_smul (by unfold ε; positivity : ε n ≠ 0)
+  let logM (x : G) := (positiveRealLogEquiv (m x)).toAdd
+  have hproper : IsProperMap logM :=
+    ((Homeomorph.ofAdd (X := ℝ)).symm.isProperMap.comp
+      positiveRealLogEquiv.toHomeomorph.isProperMap).comp hm.1
+  have hsupport (n : ℕ) : HasCompactSupport (j (u n)).val := by
+    apply HasCompactSupport.intro (hproper.isCompact_preimage (hcut n))
+    intro x hx
+    have hzero : φ n (Real.log ((m x).val : ℝ)) = 0 :=
+      image_eq_zero_of_notMem_tsupport (by simpa only [logM, positiveRealLogEquiv_apply,
+        mem_compl_iff, mem_preimage] using hx)
+    change φ n (Real.log ((q (x : Q)).val : ℝ)) * f.val (x : Q) = 0
+    rw [show q (x : Q) = m x from quotientModulation_apply m k.val k.property.1 x, hzero, zero_mul]
+  have hu : Tendsto u atTop (𝓝 f) := by
+    apply (modulatedDecayStage_twists_isInducing m I k).tendsto_nhds_iff.mpr
+    apply tendsto_pi_nhds.mpr
+    intro a
+    have heq (n : ℕ) : modulatedExponentialDecayTwist q I a (u n) = z a n :=
+      Subtype.ext (htwist n a)
+    exact (hzlim a).congr fun n ↦ (heq n).symm
+  have hj : Continuous j := (withGeneratingSeminorms_spec _ _).continuous_of_continuous_comp
+    j fun p ↦ p.property k
+  refine ⟨u, hpoint, fun n ↦ ⟨modulatedExponentialDecay_mem_bruhatSmooth m I hne (j (u n)),
+    hsupport n⟩, hu, hj.continuousAt.tendsto.comp hu, ?_⟩
+  intro χ hχ n a x
+  rw [hpoint, hpoint, map_mul, map_inv, show m a.val = 1 from a.property, inv_one, one_mul, hχ a x]
+  exact mul_left_comm _ _ _
 
 end CompactSupport
 

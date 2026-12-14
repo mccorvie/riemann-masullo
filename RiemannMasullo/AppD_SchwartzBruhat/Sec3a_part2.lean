@@ -2,8 +2,10 @@ module
 
 public import RiemannMasullo.AppD_SchwartzBruhat.Sec3a
 public import RiemannMasullo.Ch03_IdelicZeta.Sec1
+public import RiemannMasullo.AppB_AnalyticNT.Sec2
 import all RiemannMasullo.AppD_SchwartzBruhat.Sec3a
 import RiemannMasullo.AppC_LCTVS.Sec1
+import RiemannMasullo.Ch07_PeriodicSchauderBases.Sec2
 import all RiemannMasullo.AppC_LCTVS.Sec2a_part2
 import RiemannMasullo.AppD_SchwartzBruhat.Sec1a
 import RiemannMasullo.AppD_SchwartzBruhat.Sec1b
@@ -23,7 +25,7 @@ import Mathlib.Topology.ContinuousMap.SecondCountableSpace
 /-!
 # Structure and Fourier–Mellin transform of Schwartz–Bruhat decay spaces
 
-Masullo, Appendix D, §D.3.3, from the end of Example D.3.3.5.
+Masullo, Appendix D, §§D.3.2–D.3.3.
 -/
 
 @[expose] public noncomputable section
@@ -33,8 +35,224 @@ namespace RiemannMasullo
 open Bornology Function MeasureTheory Set Topology TopologicalSpace UniformSpace
 open scoped Manifold NNReal TensorProduct
 
--- TODO(later): needs §B.2
--- Lemma D.3.2.3(4)–(6) uses the three decay spaces in Definition B.2.1.1, p. 593.
+section PositiveRealProperties
+
+open scoped SchwartzMap
+
+/-- In log coordinates the ordinary Schwartz action is translation by minus the logarithm. -/
+private theorem exists_schwartzLogTranslate :
+    ∃ S : ℝ≥0ˣ → (𝓢(ℝ, ℂ) →L[ℂ] 𝓢(ℝ, ℂ)),
+      (∀ t f x, S t f x = f (x - Real.log (t.val : ℝ))) ∧
+      Continuous (fun p : ℝ≥0ˣ × 𝓢(ℝ, ℂ) ↦ S p.1 p.2) := by
+  let : SecondCountableTopology ℝ≥0ˣ := Units.isEmbedding_val₀.secondCountableTopology
+  obtain ⟨e, he⟩ := schwartzBruhat_realCoordinate_equiv positiveRealLogEquiv
+  let S (t : ℝ≥0ˣ) : 𝓢(ℝ, ℂ) →L[ℂ] 𝓢(ℝ, ℂ) :=
+    e.symm.toContinuousLinearMap.comp ((schwartzBruhatTranslationAction t).comp e.toContinuousLinearMap)
+  have hlog (t : ℝ≥0ˣ) (x : ℝ) :
+      (positiveRealLogEquiv (t⁻¹ * positiveRealLogEquiv.symm (Multiplicative.ofAdd x))).toAdd =
+        x - Real.log (t.val : ℝ) := by
+    rw [map_mul, map_inv, ContinuousMulEquiv.apply_symm_apply]
+    change -(positiveRealLogEquiv t).toAdd + x = _
+    rw [positiveRealLogEquiv_apply, sub_eq_add_neg, add_comm]
+  have hS (t : ℝ≥0ˣ) (f : 𝓢(ℝ, ℂ)) (x : ℝ) :
+      S t f x = f (x - Real.log (t.val : ℝ)) := by
+    let u := positiveRealLogEquiv.symm (Multiplicative.ofAdd x)
+    have hu : (positiveRealLogEquiv u).toAdd = x :=
+      congrArg Multiplicative.toAdd (positiveRealLogEquiv.apply_symm_apply _)
+    calc
+      S t f x = e (S t f) u := (congrArg (S t f) hu).symm.trans (he _ _).symm
+      _ = schwartzBruhatTranslationAction t (e f) u :=
+        congrArg (fun g : SchwartzBruhat ℝ≥0ˣ ↦ g u) (e.apply_symm_apply _)
+      _ = f (x - Real.log (t.val : ℝ)) :=
+        (schwartzBruhatTranslationAction_apply t u (e f)).trans
+          ((he f _).trans (congrArg f (hlog t x)))
+  refine ⟨S, hS, ?_⟩
+  refine (e.symm.continuous.comp (schwartzBruhatTranslate_continuous.comp
+      (continuous_fst.prodMk (e.continuous.comp continuous_snd)))).congr fun p ↦ ?_
+  apply congrArg e.symm
+  exact ((Classical.choose_spec
+      (existsUnique_schwartzBruhatTranslationAction (G := ℝ≥0ˣ)).exists) p.1 (e p.2)).symm
+
+/-- The weighted coordinates transfer joint continuity from the ordinary Schwartz action. -/
+private theorem exists_positiveRealDecay_jointTranslate (I : Set ℝ) (hne : I.Nonempty) :
+    let P := PositiveRealExponentialDecay I
+    ∃ A : ℝ≥0ˣ → P →ₗ[ℂ] P,
+      (∀ t f x, (A t f).val x = f.val (x - Real.log (t.val : ℝ))) ∧
+      Continuous (fun p : ℝ≥0ˣ × P ↦ A p.1 p.2) := by
+  let P := PositiveRealExponentialDecay I
+  obtain ⟨S, hS, hScont⟩ := exists_schwartzLogTranslate
+  let log (t : ℝ≥0ˣ) := Real.log (t.val : ℝ)
+  let weighted (a : I) (t : ℝ≥0ˣ) (f : P) :=
+    (Real.exp ((a : ℝ) * log t) : ℂ) • S t (logExponentialDecayTwist I a f)
+  have hw (a : I) (t : ℝ≥0ˣ) (f : P) (x : ℝ) :
+      weighted a t f x = (Real.exp ((a : ℝ) * x) : ℂ) * f.val (x - log t) := by
+    change (Real.exp ((a : ℝ) * log t) : ℂ) * S t (logExponentialDecayTwist I a f) x = _
+    have hexp : (a : ℝ) * log t + (a : ℝ) * (x - log t) = (a : ℝ) * x := by ring
+    rw [hS, logExponentialDecayTwist_apply I a f (x - log t),
+      ← mul_assoc, ← Complex.ofReal_mul, ← Real.exp_add, hexp]
+  let A (t : ℝ≥0ˣ) : P →ₗ[ℂ] P :=
+    ((LinearMap.pi fun x ↦ LinearMap.proj (x - log t)).comp
+      (logExponentialDecaySubmodule I).subtype).codRestrict (logExponentialDecaySubmodule I) (by
+        intro f
+        exact (Submodule.mem_iInf _).mpr fun a ↦
+          Submodule.mem_comap.mpr ⟨weighted a t f, funext (hw a t f)⟩)
+  have hInd := (positiveRealExponentialDecay_isEmbedding I hne).isInducing
+  refine ⟨A, fun _ _ _ ↦ rfl, ?_⟩
+  apply hInd.continuous_iff.mpr
+  apply continuous_pi
+  intro a
+  have ht := (continuous_apply a).comp hInd.continuous
+  have hl : Continuous log := by
+      change Continuous (fun t : ℝ≥0ˣ ↦ Real.log (t.val : ℝ))
+      rw [show (fun t : ℝ≥0ˣ ↦ Real.log (t.val : ℝ)) = fun t ↦
+        (positiveRealLogEquiv t).toAdd from funext (fun t ↦ (positiveRealLogEquiv_apply t).symm)]
+      exact positiveRealLogEquiv.continuous
+  have hc : Continuous (fun p : ℝ≥0ˣ × P ↦ weighted a p.1 p.2) :=
+      (Complex.continuous_ofReal.comp (Real.continuous_exp.comp
+        (continuous_const.mul (hl.comp continuous_fst)))).smul
+          (hScont.comp (continuous_fst.prodMk (ht.comp continuous_snd)))
+  exact hc.congr fun p ↦ SchwartzMap.ext fun x ↦
+      (hw a p.1 p.2 x).trans (logExponentialDecayTwist_apply I a (A p.1 p.2) x).symm
+
+/-- Paper: Remark D.3.2.2, p. 1077. Positive-real translations act jointly continuously,
+and translations from a compact set form an equicontinuous family. -/
+theorem positiveRealExponentialDecay_translationAction (I : Set ℝ) (hI : OrdConnected I)
+    (hne : I.Nonempty) :
+    let P := PositiveRealExponentialDecay I
+    ∃ L : ℝ≥0ˣ →* (P →L[ℂ] P),
+      (∀ t f x, (L t f).val x = f.val (x - Real.log (t.val : ℝ))) ∧
+      Continuous (fun p : ℝ≥0ˣ × P ↦ L p.1 p.2) ∧
+      ∀ C : Set ℝ≥0ˣ, IsCompact C → Equicontinuous (fun t : C ↦ (L t.val : P → P)) := by
+  let P := PositiveRealExponentialDecay I
+  obtain ⟨A, hAapply, hA⟩ := exists_positiveRealDecay_jointTranslate I hne
+  let log (t : ℝ≥0ˣ) := Real.log (t.val : ℝ)
+  let L : ℝ≥0ˣ →* (P →L[ℂ] P) :=
+    { toFun := fun t ↦ ⟨A t, hA.comp (continuous_const.prodMk continuous_id)⟩
+      map_one' := ContinuousLinearMap.ext fun f ↦ Subtype.ext (funext fun x ↦ by
+        change (A 1 f).val x = f.val x
+        rw [hAapply]
+        simp)
+      map_mul' := fun t u ↦ ContinuousLinearMap.ext fun f ↦ Subtype.ext (funext fun x ↦ by
+        change (A (t * u) f).val x = (A t (A u f)).val x
+        rw [hAapply, hAapply, hAapply]
+        apply congrArg (fun y : ℝ ↦ f.val y)
+        change x - log (t * u) = (x - log t) - log u
+        rw [show log (t * u) = log t + log u from by
+            simp only [log, Units.val_mul, NNReal.coe_mul,
+              Real.log_mul (NNReal.coe_pos.mpr (Units.zero_lt t)).ne'
+                (NNReal.coe_pos.mpr (Units.zero_lt u)).ne']]
+        ring) }
+  refine ⟨L, hAapply, hA, fun C hC f V hV ↦ ?_⟩
+  refine (hC.eventually_forall_of_forall_eventually
+    (P := fun g t ↦ (L t f, L t g) ∈ V) ?_).mono fun g hg t ↦ hg t.val t.property
+  intro t _
+  have hc : Continuous (fun p : P × ℝ≥0ˣ ↦ (L p.2 f, L p.2 p.1)) :=
+    (hA.comp (continuous_snd.prodMk continuous_const)).prodMk (hA.comp continuous_swap)
+  exact hc.continuousAt (x := (f, t)).preimage_mem_nhds
+    (Filter.mem_of_superset (IsOpen.mem_nhds isOpen_interior
+      (refl_mem_uniformity (interior_mem_uniformity hV))) interior_subset)
+
+private theorem mem_logExponentialDecay_iff_weighted (I : Set ℝ) (f : 𝓢(ℝ, ℂ)) :
+    (f : ℝ → ℂ) ∈ logExponentialDecaySubmodule I ↔ ∀ a ∈ I,
+      ∃ g : 𝓢(ℝ, ℂ), ∀ x : ℝ, g x = (Real.exp (a * x) : ℂ) * f x := by
+  rw [logExponentialDecaySubmodule, Submodule.mem_iInf, Subtype.forall]
+  simp only [Submodule.mem_comap, LinearMap.mem_range, funext_iff]
+  rfl
+
+/-- Paper: Lemma D.3.2.3(4), p. 1077. The nonnegative weights characterize forward
+semi-exponential decay for a Schwartz function in logarithmic coordinates. -/
+theorem mem_logExponentialDecay_Ici_iff (f : 𝓢(ℝ, ℂ)) :
+    (f : ℝ → ℂ) ∈ logExponentialDecaySubmodule (Ici 0) ↔ ForwardSemiExponentialDecay f := by
+  exact (mem_logExponentialDecay_iff_weighted _ f).trans
+    (forwardSemiExponentialDecay_iff_weighted_schwartz f).symm
+
+/-- Paper: Lemma D.3.2.3(5), p. 1077. The nonpositive weights characterize backward
+semi-exponential decay for a Schwartz function in logarithmic coordinates. -/
+theorem mem_logExponentialDecay_Iic_iff (f : 𝓢(ℝ, ℂ)) :
+    (f : ℝ → ℂ) ∈ logExponentialDecaySubmodule (Iic 0) ↔ BackwardSemiExponentialDecay f := by
+  obtain ⟨R, hR, _⟩ := exists_schwartzLogReflection
+  have hreflect : BackwardSemiExponentialDecay f ↔ ForwardSemiExponentialDecay (R f) :=
+    backwardSemiExponentialDecay_iff_forward_reflected (R f) f (fun x ↦ by rw [hR, neg_neg])
+  rw [mem_logExponentialDecay_iff_weighted, hreflect, forwardSemiExponentialDecay_iff_weighted_schwartz]
+  constructor
+  · intro h a ha
+    obtain ⟨g, hg⟩ := h (-a) (neg_nonpos.mpr ha)
+    exact ⟨R g, fun x ↦ by rw [hR, hg, hR, neg_mul_neg]⟩
+  · intro h a ha
+    obtain ⟨g, hg⟩ := h (-a) (neg_nonneg.mpr ha)
+    exact ⟨R g, fun x ↦ by simp only [hR, hg, neg_neg, neg_mul_neg]⟩
+
+/-- Paper: Lemma D.3.2.3(6), p. 1077. All real weights together characterize
+two-sided exponential decay for a Schwartz function in logarithmic coordinates. -/
+theorem mem_logExponentialDecay_univ_iff (f : 𝓢(ℝ, ℂ)) :
+    (f : ℝ → ℂ) ∈ logExponentialDecaySubmodule univ ↔ ExponentialDecay f := by
+  simpa only [mem_logExponentialDecay_iff_weighted, mem_univ, true_implies] using
+    (exponentialDecay_iff_weighted_schwartz f).symm
+
+/-- A sequence of weights chosen from both ends of the interval induces the decay topology. -/
+private theorem positiveRealDecay_countableTwists (I : Set ℝ) (hI : OrdConnected I)
+    (hne : I.Nonempty) :
+    ∃ d : ℕ → I, IsEmbedding (fun (f : PositiveRealExponentialDecay I) n ↦
+      logExponentialDecayTwist I (d n) f) := by
+  let : Nonempty I := hne.to_subtype
+  let : OrderTopology I := orderTopology_of_ordConnected (ht := hI)
+  obtain ⟨lo, _, hlo⟩ := Filter.exists_seq_antitone_tendsto_atTop_atBot I
+  obtain ⟨hi, _, hhi⟩ := Filter.exists_seq_monotone_tendsto_atTop_atTop I
+  let r := Equiv.natSumNatEquivNat
+  let d : ℕ → I := Sum.elim lo hi ∘ r.symm
+  let p (i : I × ℕ × ℕ) :=
+    (SchwartzMap.seminorm ℂ i.2.1 i.2.2).comp (logExponentialDecayTwist I i.1)
+  let q (i : ℕ × ℕ × ℕ) := p (d i.1, i.2)
+  let X := WithGeneratingSeminorms (logExponentialDecaySubmodule I) q
+  let P := PositiveRealExponentialDecay I
+  let T : X →ₗ[ℂ] (ℕ → 𝓢(ℝ, ℂ)) := LinearMap.pi (fun n ↦ logExponentialDecayTwist I (d n))
+  have hp := withGeneratingSeminorms_spec (logExponentialDecaySubmodule I) p
+  have hq := withGeneratingSeminorms_spec (logExponentialDecaySubmodule I) q
+  have hT : IsInducing T := by
+    refine ⟨hq.topologicalSpace_eq_iInf.trans ?_⟩
+    refine Eq.trans ?_ (WithSeminorms.topologicalSpace_eq_iInf
+      (t := induced T inferInstance)
+      (T.withSeminorms_induced (withSeminorms_pi fun _ : ℕ ↦ schwartz_withSeminorms ℂ ℝ ℂ))).symm
+    rw [iInf_sigma, iInf_prod]
+    rfl
+  let A : P →ₗ[ℂ] X := LinearMap.id
+  let B : X →ₗ[ℂ] P := LinearMap.id
+  have hA : Continuous A := hq.continuous_of_continuous_comp A fun i ↦ hp.continuous_seminorm (d i.1, i.2)
+  have hB : Continuous B := by
+    refine hp.continuous_of_continuous_comp B ?_
+    rintro ⟨a, k, j⟩
+    obtain ⟨l, hl⟩ := (hlo.eventually (Filter.eventually_le_atBot a)).exists
+    obtain ⟨u, hu⟩ := (hhi.eventually (Filter.eventually_ge_atTop a)).exists
+    have hc (n : ℕ ⊕ ℕ) : Continuous (fun f : X ↦ logExponentialDecayTwist I (Sum.elim lo hi n) f) := by
+      have h := (continuous_apply (r n)).comp hT.continuous
+      change Continuous (fun f : X ↦ logExponentialDecayTwist I (d (r n)) f) at h
+      simpa only [d, Function.comp_apply, Equiv.symm_apply_apply] using h
+    let Q : Seminorm ℂ X :=
+      (exponentialTwistBound (a - lo l : ℝ) k j).comp (logExponentialDecayTwist I (lo l)) +
+      (exponentialTwistBound (a - hi u : ℝ) k j).comp (logExponentialDecayTwist I (hi u))
+    have hQ : Continuous Q :=
+      ((exponentialTwistBound_continuous _ _ _).comp (hc (.inl l))).add
+        ((exponentialTwistBound_continuous _ _ _).comp (hc (.inr u)))
+    exact Seminorm.continuous_of_le hQ (fun f ↦ exponentialTwist_seminorm_le a _ _ hl hu k j f)
+  have hAB : LeftInverse B A := fun _ ↦ rfl
+  let : T2Space P := (positiveRealExponentialDecay_isEmbedding I hne).t2Space
+  exact ⟨d, (hT.comp (hAB.isEmbedding hB hA).isInducing).isEmbedding⟩
+
+/-- Paper: Remark D.3.2.4, p. 1079. The radial decay space embeds linearly and
+topologically into a countable product of rapidly decreasing sequence spaces. -/
+theorem positiveRealExponentialDecay_embeds_rapidDecay (I : Set ℝ) (hI : OrdConnected I)
+    (hne : I.Nonempty) :
+    ∃ j : PositiveRealExponentialDecay I →L[ℂ] (ℕ → RapidDecaySequence 1), IsEmbedding j := by
+  obtain ⟨d, hd⟩ := positiveRealDecay_countableTwists I hI hne
+  obtain ⟨e⟩ := realSchwartz_equiv_rapidDecay
+  let W (n : ℕ) : PositiveRealExponentialDecay I →L[ℂ] 𝓢(ℝ, ℂ) :=
+    ⟨logExponentialDecayTwist I (d n), (continuous_apply n).comp hd.continuous⟩
+  let j := ContinuousLinearMap.pi (fun n ↦ e.toContinuousLinearMap.comp (W n))
+  have he : IsEmbedding (Pi.map fun _ : ℕ ↦ (e : 𝓢(ℝ, ℂ) → RapidDecaySequence 1)) :=
+    IsEmbedding.piMap fun _ ↦ e.toHomeomorph.isEmbedding
+  exact ⟨j, he.comp hd⟩
+
+end PositiveRealProperties
 
 attribute [local instance] uniformContinuousConstSMul_of_continuousConstSMul
 
@@ -68,7 +286,7 @@ private theorem schwartzBruhat_compactQuotient_average [IsTopologicalGroup G] [T
     _ = f g := (integral_const _).trans <|
       (congrArg (fun r : ℝ ↦ r • f g) (probReal_univ (μ := μ))).trans (one_smul ℝ _)
 
-/-- Paper: Example D.3.3.5, p. 805. Pullback along the quotient map for nested
+/-- Paper: Example D.3.3.5, p. 1084. Pullback along the quotient map for nested
 compact subgroups with compactly generated annihilators is a topological embedding
 on the ordinary Schwartz–Bruhat spaces. -/
 theorem schwartzBruhat_compactQuotient_pullback [IsTopologicalGroup G] [T2Space G]
@@ -114,7 +332,7 @@ local notation "P" => PositiveRealExponentialDecay I
 
 section Stages
 
-/-- Paper: (D.3.3.2), p. 805. The topology of a decay stage is induced by the
+/-- Paper: (D.3.3.2), p. 1084. The topology of a decay stage is induced by the
 joint map to the product of its Schwartz–Bruhat twists. -/
 private theorem modulatedExponentialDecayStage_twists_isInducing (k : GoodCompact) :
     IsInducing (fun (f : ModulatedExponentialDecayStage m I k) (a : I) ↦
@@ -134,7 +352,7 @@ variable (hm : IsModulation m) (hms : Surjective m) (hInt : OrdConnected I) (hne
 
 set_option linter.unusedSectionVars false in
 include hm hms hInt hne in
-/-- Paper: Example D.3.3.5, p. 805. When k' is contained in k, pullback
+/-- Paper: Example D.3.3.5, p. 1084. When k' is contained in k, pullback
 from G/k to G/k' embeds the decay stage topologically in the larger stage. -/
 theorem modulatedExponentialDecayStage_transition (k k' : GoodCompact) (h : k'.val ≤ k.val) :
     ∃ j : ModulatedExponentialDecayStage m I k →L[ℂ] ModulatedExponentialDecayStage m I k',
@@ -186,12 +404,12 @@ theorem modulatedExponentialDecayStage_transition (k k' : GoodCompact) (h : k'.v
 
 variable [hSC : SecondCountableTopology G]
 
-/-- Paper: Example D.3.3.5, p. 805. The compact components of a cofinal sequence of
+/-- Paper: Example D.3.3.5, p. 1084. The compact components of a cofinal sequence of
 Bruhat structural pairs are cofinal among compact subgroups with compactly generated annihilator. -/
 private theorem exists_antitone_goodCompact :
     ∃ k : ℕ → GoodCompact, Antitone (fun n ↦ (k n).val) ∧
       ∀ k' : GoodCompact, ∃ n, (k n).val ≤ k'.val := by
-  obtain ⟨a, _, _, ha, hcof, _⟩ := schwartzBruhat_exists_topologicallyExact (G := G)
+  obtain ⟨a, ha, hcof⟩ := exists_cofinal_bruhatStructuralPairs (G := G)
   let subgroup (n : ℕ) := OrderDual.ofDual (a n).val.2
   have hgood (n : ℕ) : IsBruhatGoodSubgroup (subgroup n) := (a n).property.2.2.1
   have hcomp (n : ℕ) : IsCompact (subgroup n : Set G) := by
@@ -251,7 +469,7 @@ private theorem stageLimit_of_cofinal {ι : Type*} [Preorder ι]
 -- Checking unused section variables traverses the expanded seminorm families.
 set_option linter.unusedSectionVars false in
 include hSC hm hms hInt hne in
-/-- Paper: Example D.3.3.5, p. 805. A decreasing cofinal sequence of stages
+/-- Paper: Example D.3.3.5, p. 1084. A decreasing cofinal sequence of stages
 presents the decay space as a strict locally convex inductive limit. -/
 theorem modulatedExponentialDecay_stageLimit :
     ∃ k : ℕ → GoodCompact,
@@ -353,7 +571,7 @@ private theorem modulatedExponentialDecayTwists_closedRange {A : Type*} [CommGro
 
 set_option linter.unusedSectionVars false in
 include hSC hm hms hInt hne in
-/-- Paper: Example D.3.3.5, p. 806. Each compact-subgroup decay stage is complete. -/
+/-- Paper: Example D.3.3.5, p. 1084. Each compact-subgroup decay stage is complete. -/
 theorem modulatedExponentialDecayStage_complete (k : GoodCompact) :
     CompleteSpace (ModulatedExponentialDecayStage m I k) := by
   let n := quotientModulation m k.val k.property.1
@@ -370,7 +588,7 @@ theorem modulatedExponentialDecayStage_complete (k : GoodCompact) :
 
 set_option linter.unusedSectionVars false in
 include hm hms hInt hne in
-/-- Paper: Remark D.3.3.6, p. 806. Multiplying by the module to the power a
+/-- Paper: Remark D.3.3.6, p. 1085. Multiplying by the module to the power a
 moves the decay interval to its translate by -a and gives a topological isomorphism. -/
 theorem modulatedExponentialDecay_shift_equiv (a : ℝ) :
     ∃ e : E ≃L[ℂ] ModulatedExponentialDecay m ((fun b : ℝ ↦ b - a) '' I),
@@ -620,6 +838,26 @@ private theorem modulatedExponentialDecay_mul_unitaryCharacter (η : PontryaginD
     (p.property l).comp (hB.comp j.continuous)
   exact hstage.congr fun f ↦ congrArg p.val (hcomm f)
 
+/-- Normalizing a quasi-character by its pointwise modulus gives a unitary character. -/
+private theorem exists_phase_character {A : Type*} [CommGroup A] [TopologicalSpace A] (d : QuasiCharacter A) :
+    ∃ χ : PontryaginDual A, ∀ x, (χ x : ℂ) = d x / (‖d x‖ : ℂ) := by
+  have hz (x : A) : d x ≠ 0 := ((Group.isUnit x).map d).ne_zero
+  have hn (x : A) : (‖d x‖ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (norm_ne_zero_iff.mpr (hz x))
+  let v (x : A) : Circle := ⟨d x / (‖d x‖ : ℂ), by
+    apply mem_sphere_zero_iff_norm.mpr
+    rw [norm_div, Complex.norm_real, Real.norm_of_nonneg (norm_nonneg _), div_self (norm_ne_zero_iff.mpr (hz x))]⟩
+  let χ : PontryaginDual A := {
+    toFun := v
+    map_one' := by apply Circle.ext; change d 1 / (‖d 1‖ : ℂ) = 1; simp
+    map_mul' := by
+      intro x y
+      apply Circle.ext
+      change d (x*y) / (‖d (x*y)‖ : ℂ) = _ * _
+      rw [map_mul, norm_mul, Complex.ofReal_mul]
+      exact mul_div_mul_comm _ _ _ _
+    continuous_toFun := (d.continuous.div (Complex.continuous_ofReal.comp d.continuous.norm) hn).subtype_mk _ }
+  exact ⟨χ, fun _ ↦ rfl⟩
+
 set_option linter.unusedSectionVars false in
 include hm hms in
 /-- The quasi-character multiplier is the composition of its unitary multiplier and the
@@ -632,19 +870,7 @@ private theorem modulatedExponentialDecay_quasiCharacterMultiplier (d : QuasiCha
   let a := quasiCharacterAbscissa m hm.1 hm.2 d
   have habs (g : G) : ‖d g‖ = ((m g).val : ℝ) ^ a :=
     norm_quasiCharacter_eq_rpow_abscissa m hm.1 hm.2 d g
-  let unit (g : G) := d g / (‖d g‖ : ℂ)
-  have hnorm (g : G) : ‖unit g‖ = 1 := by
-    change ‖d g / (‖d g‖ : ℂ)‖ = 1
-    rw [norm_div, Complex.norm_real, Real.norm_of_nonneg (norm_nonneg _),
-      div_self (norm_ne_zero_iff.mpr (hnonzero g))]
-  let η : PontryaginDual G :=
-    { toFun := fun g ↦ ⟨unit g, mem_sphere_zero_iff_norm.mpr (hnorm g)⟩
-      map_one' := Circle.ext (by simp [unit])
-      map_mul' := fun g h ↦ Circle.ext (by
-        change unit (g * h) = unit g * unit h
-        simp only [unit, map_mul, norm_mul, Complex.ofReal_mul, mul_div_mul_comm])
-      continuous_toFun := (d.continuous.div (Complex.continuous_ofReal.comp d.continuous.norm)
-        (fun g ↦ Complex.ofReal_ne_zero.mpr (norm_ne_zero_iff.mpr (hnonzero g)))).subtype_mk _ }
+  obtain ⟨η, hη⟩ := exists_phase_character d
   have hMultiply := modulatedExponentialDecay_mul_unitaryCharacter m univ hm hms
     ordConnected_univ univ_nonempty η
   let U := hMultiply.choose
@@ -660,15 +886,15 @@ private theorem modulatedExponentialDecay_quasiCharacterMultiplier (d : QuasiCha
   refine ⟨U.comp S.toContinuousLinearMap, fun f g ↦ ?_⟩
   change (U (S f)).val g = _
   rw [hU (S f) g, hS f]
-  change (d g / (‖d g‖ : ℂ)) * (((((m g).val : ℝ) ^ a : ℝ) : ℂ) * f.val g) = _
-  rw [← habs g, ← mul_assoc, div_mul_cancel₀ _
+  change (η g : ℂ) * (((((m g).val : ℝ) ^ a : ℝ) : ℂ) * f.val g) = _
+  rw [hη, ← habs g, ← mul_assoc, div_mul_cancel₀ _
     (Complex.ofReal_ne_zero.mpr (norm_ne_zero_iff.mpr (hnonzero g)))]
 
 set_option linter.unusedSectionVars false in
 include hm hms in
-/-- Paper: Remark D.3.3.6, p. 806. Multiplication by a continuous quasi-character
-is a topological automorphism of the space with two-sided exponential decay. -/
-theorem modulatedExponentialDecay_mul_quasiCharacter (c : QuasiCharacter G) :
+/-- For decay at all real exponents, multiplication by a quasi-character gives the automorphism
+used by `realCoordinate_mul_allExponentialDecay` and `complexCoordinate_mul_allExponentialDecay`. -/
+theorem modulatedExponentialDecay_mul_quasiCharacter_prev (c : QuasiCharacter G) :
     ∃ e : ModulatedExponentialDecay m univ ≃L[ℂ] ModulatedExponentialDecay m univ,
       ∀ f g, (e f).val g = c g * f.val g := by
   let D := ModulatedExponentialDecay m univ
@@ -694,7 +920,141 @@ theorem modulatedExponentialDecay_mul_quasiCharacter (c : QuasiCharacter G) :
       (mul_comm _ _).trans (hcancel g)
   exact ⟨ContinuousLinearEquiv.equivOfInverse M N hleft hright, hM⟩
 
+include hms hInt hne in
+/-- Paper: Remark D.3.3.6, p. 1085. Multiplication by a quasi-character is a linear
+topological isomorphism onto the decay space shifted by minus its real abscissa. -/
+theorem modulatedExponentialDecay_mul_quasiCharacter (c : QuasiCharacter G) :
+    let a := quasiCharacterAbscissa m.toMonoidHom hm.1 hm.2 c
+    ∃ e : E ≃L[ℂ] ModulatedExponentialDecay m ((fun b : ℝ ↦ b - a) '' I),
+      ∀ f g, (e f).val g = c g * f.val g := by
+  let a := quasiCharacterAbscissa m.toMonoidHom hm.1 hm.2 c
+  obtain ⟨χ, hχ⟩ := exists_phase_character c
+  obtain ⟨U, hU⟩ := modulatedExponentialDecay_mul_unitaryCharacter m I hm hms hInt hne χ
+  obtain ⟨V, hV⟩ := modulatedExponentialDecay_mul_unitaryCharacter m I hm hms hInt hne χ⁻¹
+  have hleft : LeftInverse V U := by
+    intro f
+    apply Subtype.ext
+    funext g
+    rw [hV, hU, ← mul_assoc]
+    change ((χ g)⁻¹ : Circle).val * (χ g : ℂ) * f.val g = f.val g
+    rw [Circle.coe_inv, inv_mul_cancel₀ (Circle.coe_ne_zero (χ g)), one_mul]
+  have hright : RightInverse V U := by
+    intro f
+    apply Subtype.ext
+    funext g
+    rw [hU, hV, ← mul_assoc]
+    change (χ g : ℂ) * ((χ g)⁻¹ : Circle).val * f.val g = f.val g
+    rw [Circle.coe_inv, mul_inv_cancel₀ (Circle.coe_ne_zero (χ g)), one_mul]
+  let B := ContinuousLinearEquiv.equivOfInverse U V hleft hright
+  obtain ⟨S, hS⟩ := modulatedExponentialDecay_shift_equiv m I hm hms hInt hne a
+  refine ⟨B.trans S, fun f g ↦ ?_⟩
+  have habs := norm_quasiCharacter_eq_rpow_abscissa m.toMonoidHom hm.1 hm.2 c g
+  change ‖c g‖ = ((m g).val : ℝ) ^ a at habs
+  have hn : (‖c g‖ : ℂ) ≠ 0 :=
+    Complex.ofReal_ne_zero.mpr (norm_ne_zero_iff.mpr ((Group.isUnit g).map c).ne_zero)
+  change (S (U f)).val g = _
+  rw [hS (U f)]
+  change ((((m g).val : ℝ) ^ a : ℝ) : ℂ) * (U f).val g = _
+  rw [hU f g, hχ g, ← habs, ← mul_assoc, mul_comm (‖c g‖ : ℂ), div_mul_cancel₀ _ hn]
+
 end Stages
+
+section ModulatedTranslation
+
+variable [hSC : SecondCountableTopology G]
+variable (hm : IsModulation m) (hms : Surjective m) (hInt : OrdConnected I) (hne : I.Nonempty)
+
+/-- Translating a weighted profile introduces just the constant weight at the translating element. -/
+private theorem decay_weight_translate (g : G) (a : I) (f : modulatedExponentialDecaySubmodule m I) :
+    modulationWeight m a (fun x ↦ f.val (g⁻¹ * x)) =
+      (((((m g).val : ℝ) ^ a.val : ℝ) : ℂ) • schwartzBruhatTranslate g (modulatedExponentialDecayTwist m I a f)).val := by
+  let w (x : G) : ℂ := (((m x).val : ℝ) ^ a.val : ℝ)
+  funext x
+  have hx : (m x).val = (m g).val * (m (g⁻¹ * x)).val := by rw [← Units.val_mul, ← map_mul, mul_inv_cancel_left]
+  have hw : w x = w g * w (g⁻¹ * x) := by
+    unfold w
+    rw [hx, NNReal.coe_mul, Real.mul_rpow (NNReal.coe_nonneg _) (NNReal.coe_nonneg _), Complex.ofReal_mul]
+  change w x * f.val (g⁻¹ * x) = w g * (w (g⁻¹ * x) * f.val (g⁻¹ * x))
+  rw [hw, mul_assoc]
+
+private def decayTranslateLinear (g : G) : modulatedExponentialDecaySubmodule m I →ₗ[ℂ] modulatedExponentialDecaySubmodule m I where
+  toFun f := ⟨fun x ↦ f.val (g⁻¹ * x), (Submodule.mem_iInf _).mpr fun a ↦ Eq.mpr
+    (congrArg (fun v : G → ℂ ↦ v ∈ schwartzBruhatSubmodule G) (decay_weight_translate m I g a f))
+    (Submodule.smul_mem _ _ (schwartzBruhatTranslate g (modulatedExponentialDecayTwist m I a f)).property)⟩
+  map_add' _ _ := rfl
+  map_smul' _ _ := rfl
+
+private theorem continuous_decayTranslate_stage (k : GoodCompact) :
+    @Continuous (G × ModulatedExponentialDecayStage m I k) E _ _ (fun p ↦
+      (decayTranslateLinear m I p.1 (modulatedExponentialDecayStageInclusion m I k p.2) : E)) := by
+  let n := quotientModulation m k.val k.property.1
+  let X := ModulatedExponentialDecayStage m I k
+  let : IsClosed (k.val : Set G) := k.property.1.isClosed
+  let : SecondCountableTopology (G ⧸ k.val) := QuotientGroup.isOpenQuotientMap_mk.secondCountableTopology
+  let act (v : G × X) : X := decayTranslateLinear n I (v.1 : G ⧸ k.val) v.2
+  have hind := modulatedExponentialDecayStage_twists_isInducing m I k
+  have hc : Continuous act := by
+    apply hind.continuous_iff.mpr
+    apply continuous_pi
+    intro a
+    let tw (f : X) := modulatedExponentialDecayTwist n I a f
+    have htw : Continuous tw := (continuous_apply a).comp hind.continuous
+    have hq : Continuous (fun p : G × X ↦ (p.1 : G ⧸ k.val)) := QuotientGroup.continuous_mk.comp continuous_fst
+    have hw : Continuous (fun p : G × X ↦ (((((m p.1).val : ℝ) ^ a.val : ℝ) : ℂ))) :=
+      Complex.continuous_ofReal.comp (((NNReal.continuous_coe.comp (Units.continuous_val.comp m.continuous)).rpow
+        continuous_const fun g ↦ Or.inl (NNReal.coe_ne_zero.mpr (m g).ne_zero)).comp continuous_fst)
+    have ht := schwartzBruhatTranslate_continuous (G := G ⧸ k.val)
+    exact (hw.smul (ht.comp (hq.prodMk (htw.comp continuous_snd)))).congr fun p ↦
+      Subtype.ext (decay_weight_translate n I (p.1 : G ⧸ k.val) a p.2).symm
+  let i : X →ₗ[ℂ] E := modulatedExponentialDecayStageInclusion m I k
+  have hi : Continuous i := (withGeneratingSeminorms_spec _ _).continuous_of_continuous_comp i fun p ↦ p.property k
+  refine (hi.comp hc).congr fun p ↦ Subtype.ext (funext fun x ↦ ?_)
+  exact congrArg p.2.val (by change (p.1 : G ⧸ k.val)⁻¹ * (x : G ⧸ k.val) = ((p.1⁻¹ * x : G) : G ⧸ k.val); rfl)
+
+open scoped ComplexOrder in
+private theorem continuous_action_of_final_stages {A X : Type*} [TopologicalSpace A] [LocallyCompactSpace A]
+    [AddCommGroup X] [Module ℂ X] [TopologicalSpace X] [IsTopologicalAddGroup X] [PolynormableSpace ℂ X]
+    {J : Type*} {Y : J → Type*} [∀ j, AddCommGroup (Y j)] [∀ j, Module ℂ (Y j)] [∀ j, TopologicalSpace (Y j)]
+    (i : ∀ j, Y j →ₗ[ℂ] X) (cov : ∀ x, ∃ j, x ∈ (i j).range)
+    (hf : (inferInstance : TopologicalSpace X) = locallyConvexFinalTopology i) (L : A → X →ₗ[ℂ] X)
+    (hs : ∀ j, Continuous (fun p : A × Y j ↦ L p.1 (i j p.2))) : Continuous (fun p : A × X ↦ L p.1 p.2) := by
+  let : PolynormableSpace ℂ C(A, X) := polynormableSpace_continuousMap ℂ A X
+  have ho (x : X) : Continuous fun g ↦ L g x := by
+    obtain ⟨j, y, rfl⟩ := cov x
+    exact (hs j).comp (continuous_id.prodMk continuous_const)
+  let T : X →ₗ[ℂ] C(A, X) :=
+    { toFun := fun x ↦ ⟨_, ho x⟩
+      map_add' := fun x y ↦ ContinuousMap.ext fun g ↦ (L g).map_add x y
+      map_smul' := fun c x ↦ ContinuousMap.ext fun g ↦ (L g).map_smul c x }
+  have hT : Continuous T := by
+    have hps : WithSeminorms (Subtype.val : {q : Seminorm ℂ X // ∀ j, Continuous (q ∘ i j)} → _) := ⟨hf⟩
+    refine (PolynormableSpace.withSeminorms ℂ C(A, X)).continuous_of_continuous_comp T fun p ↦ ?_
+    exact hps.continuous_seminorm ⟨p.val.comp T, fun j ↦ p.property.comp
+      (ContinuousMap.continuous_of_continuous_uncurry (fun y ↦ T (i j y)) ((hs j).comp continuous_swap))⟩
+  exact continuous_eval.comp ((hT.comp continuous_snd).prodMk continuous_fst)
+
+include hSC hm hms hInt hne in
+/-- Paper: Proposition D.3.3.12, p. 1096. Left translation defines a jointly
+continuous action of G by continuous linear operators on the decay space. -/
+theorem exists_modulatedExponentialDecay_translationAction :
+    ∃ ρ : G →* (E →L[ℂ] E),
+      (∀ g f x, (ρ g f).val x = f.val (g⁻¹ * x)) ∧
+      Continuous (fun p : G × E ↦ ρ p.1 p.2) := by
+  let L (g : G) : E →ₗ[ℂ] E := decayTranslateLinear m I g
+  let i (k : GoodCompact) : ModulatedExponentialDecayStage m I k →ₗ[ℂ] E := modulatedExponentialDecayStageInclusion m I k
+  have hfinal : (inferInstance : TopologicalSpace E) = locallyConvexFinalTopology i := rfl
+  have hc := @continuous_action_of_final_stages G E inferInstance inferInstance inferInstance inferInstance
+    inferInstance inferInstance inferInstance GoodCompact (ModulatedExponentialDecayStage m I)
+    (fun _ ↦ inferInstance) (fun _ ↦ inferInstance) (fun _ ↦ inferInstance) i
+    (modulatedExponentialDecay_exists_stage m I hm hms hInt hne) hfinal L (continuous_decayTranslate_stage m I)
+  let ρ : G →* (E →L[ℂ] E) :=
+    { toFun := fun g ↦ ⟨L g, hc.comp (continuous_const.prodMk continuous_id)⟩
+      map_one' := ContinuousLinearMap.ext fun f ↦ Subtype.ext (funext fun x ↦ congrArg f.val (by simp))
+      map_mul' := fun g h ↦ ContinuousLinearMap.ext fun f ↦ Subtype.ext (funext fun x ↦
+        congrArg f.val (by simp [mul_assoc])) }
+  exact ⟨ρ, fun _ _ _ ↦ rfl, hc⟩
+
+end ModulatedTranslation
 
 section Structure
 
@@ -703,7 +1063,7 @@ variable (hm : IsModulation m) (hInt : OrdConnected I) (hne : I.Nonempty)
 variable (τ : ℝ≥0ˣ →ₜ* G) (hτ : RightInverse τ m)
 
 include hτ in
-/-- Paper: §D.3.3.1, p. 806. A splitting gives each quasi-character in the
+/-- Paper: §D.3.3.1, p. 1086. A splitting gives each quasi-character in the
 relative strip a unique pair of coordinates, a kernel character and an exponent in the strip. -/
 theorem modulatedExponentialDecay_strip_coordinates
     (c : relativeVerticalStrip m.toMonoidHom hm.1 hm.2 I) :
@@ -762,7 +1122,7 @@ private theorem bundle_inducing_surjection
       (LinearEquiv.ofBijective F.toLinearMap hh.bijective) hh, hF⟩
 
 open scoped SchwartzMap in
-/-- Paper: Remark D.3.2.2, p. 801. Translation in logarithmic coordinates acts on each
+/-- Paper: Remark D.3.2.2, p. 1077. Translation in logarithmic coordinates acts on each
 weighted Schwartz profile by Schwartz translation followed by multiplication by a constant. -/
 private theorem exists_positiveRealExponentialDecay_translate (c : ℝ) (hI : I.Nonempty) :
     ∃ L : P →L[ℂ] P, ∀ f x, (L f).val x = f.val (x - c) := by
@@ -943,10 +1303,54 @@ private theorem modulatedExponentialDecay_tensor_equivariant_coe
   have hResult := H hPure' x y z hy rfl
   with_reducible exact hResult
 
+include hne hτ in
+/-- Pointwise translation on the algebraic tensor extends to its completion by density. -/
+private theorem modulatedExponentialDecay_tensor_equivariant_apply
+    [CompactSpace K] [SecondCountableTopology K]
+    (e : Completion T ≃L[ℂ] E)
+    (he : ∀ (h : SchwartzBruhat K) (f : P) (u : K) (t : ℝ≥0ˣ),
+      (e (Completion.coe' (α := T) (h ⊗ₜ[ℂ] f))).val ((u : G) * τ t) =
+        h u * f.val (Real.log (t.val : ℝ)))
+    (u : K) (t : ℝ≥0ˣ) (L : P →L[ℂ] P)
+    (hL : ∀ f x, (L f).val x = f.val (x - Real.log (t.val : ℝ)))
+    (z : Completion T) (g : G) :
+    (e (Completion.map (inductiveTensorMap
+      ((schwartzBruhatTranslationAction (G := K)) u).toLinearMap L.toLinearMap : T → T) z)).val g =
+        (e z).val (((u : G) * τ t)⁻¹ * g) := by
+  let g' := ((u : G) * τ t)⁻¹ * g
+  induction z using Completion.induction_on with
+  | hp =>
+    exact isClosed_eq
+      ((continuous_modulatedExponentialDecay_eval m I hne g).comp
+        (e.continuous.comp Completion.continuous_map))
+      ((continuous_modulatedExponentialDecay_eval m I hne g').comp e.continuous)
+  | ih x =>
+    exact modulatedExponentialDecay_tensor_equivariant_coe m I τ hτ e he u t L hL x g
+
+include hSC hm hInt hne hτ in
+/-- Pointwise agreement with the translated decay function transfers joint continuity. -/
+private theorem continuous_split_decay_action {D : Type*} [TopologicalSpace D]
+    (j : D ≃ₜ E) (A : K × ℝ≥0ˣ → D → D)
+    (hA : ∀ p z g, (j (A p z)).val g = (j z).val (((p.1 : G) * τ p.2)⁻¹ * g)) :
+    Continuous (fun v : (K × ℝ≥0ˣ) × D ↦ A v.1 v.2) := by
+  obtain ⟨ρ, hρ, hcont⟩ :=
+    exists_modulatedExponentialDecay_translationAction m I hm hτ.surjective hInt hne
+  have hc : Continuous (fun v : (K × ℝ≥0ˣ) × D ↦ (((v.1.1 : G) * τ v.1.2), j v.2)) :=
+    (((continuous_subtype_val.comp continuous_fst).mul (τ.continuous.comp continuous_snd)).comp
+      continuous_fst).prodMk (j.continuous.comp continuous_snd)
+  refine (j.symm.continuous.comp (hcont.comp hc)).congr fun v ↦ ?_
+  apply j.injective
+  change j (j.symm (ρ ((v.1.1 : G) * τ v.1.2) (j v.2))) = j (A v.1 v.2)
+  rw [j.apply_symm_apply]
+  apply Subtype.ext
+  funext g
+  exact (hρ ((v.1.1 : G) * τ v.1.2) (j v.2) g).trans (hA v.1 v.2 g).symm
+
 set_option linter.unusedSectionVars false in
 include hm hInt hne hτ in
-/-- Paper: Theorem D.3.3.7(1), p. 806. The tensor isomorphism intertwines
-translation in each factor with translation on G. -/
+/-- Paper: Theorem D.3.3.7(1), p. 1086. The two factor translations act jointly
+continuously on the completed tensor, and the splitting intertwines this action
+with left translation on the decay space. -/
 theorem modulatedExponentialDecay_tensor_equivariant
     (e : Completion T ≃L[ℂ] E)
     (he : ∀ (h : SchwartzBruhat K) (f : P) (u : K) (t : ℝ≥0ˣ),
@@ -954,29 +1358,22 @@ theorem modulatedExponentialDecay_tensor_equivariant
         h u * f.val (Real.log (t.val : ℝ))) :
     letI : CompactSpace K := isCompact_iff_compactSpace.mp hm.isCompact_ker
     letI : SecondCountableTopology K := TopologicalSpace.Subtype.secondCountableTopology (K : Set G)
-    ∀ (u : K) (t : ℝ≥0ˣ), ∃ L : P →L[ℂ] P,
-      (∀ f x, (L f).val x = f.val (x - Real.log (t.val : ℝ))) ∧
-      ∀ z : Completion T, ∀ g : G,
-        (e (Completion.map (inductiveTensorMap
-          ((schwartzBruhatTranslationAction (G := K)) u).toLinearMap L.toLinearMap : T → T) z)
-          ).val g = (e z).val (((u : G) * τ t)⁻¹ * g) := by
-  intro u t
+    ∃ L : ℝ≥0ˣ →* (P →L[ℂ] P),
+      (∀ t f x, (L t f).val x = f.val (x - Real.log (t.val : ℝ))) ∧
+      let act (p : K × ℝ≥0ˣ) := Completion.map (inductiveTensorMap
+        ((schwartzBruhatTranslationAction (G := K)) p.1).toLinearMap (L p.2).toLinearMap : T → T)
+      Continuous (fun v : (K × ℝ≥0ˣ) × Completion T ↦ act v.1 v.2) ∧
+      ∀ p z g, (e (act p z)).val g = (e z).val (((p.1 : G) * τ p.2)⁻¹ * g) := by
   let : CompactSpace K := isCompact_iff_compactSpace.mp hm.isCompact_ker
   let : SecondCountableTopology K := TopologicalSpace.Subtype.secondCountableTopology (K : Set G)
-  have hTranslate := exists_positiveRealExponentialDecay_translate I (Real.log (t.val : ℝ)) hne
-  let L : P →L[ℂ] P := hTranslate.choose
-  have hL := hTranslate.choose_spec
-  refine ⟨L, hL, fun z g ↦ ?_⟩
-  let g' := ((u : G) * τ t)⁻¹ * g
-  induction z using Completion.induction_on with
-  | hp =>
-    apply isClosed_eq (X := ℂ)
-    · exact (continuous_modulatedExponentialDecay_eval m I hne g).comp
-        (e.continuous.comp Completion.continuous_map)
-    · exact (continuous_modulatedExponentialDecay_eval m I hne g').comp e.continuous
-  | ih x =>
-    apply modulatedExponentialDecay_tensor_equivariant_coe m I τ hτ e he u t L
-    exact hL
+  obtain ⟨L, hL, _, _⟩ := positiveRealExponentialDecay_translationAction I hInt hne
+  let act (p : K × ℝ≥0ˣ) := Completion.map (inductiveTensorMap
+    ((schwartzBruhatTranslationAction (G := K)) p.1).toLinearMap (L p.2).toLinearMap : T → T)
+  have hpoint (p : K × ℝ≥0ˣ) (z : Completion T) (g : G) :
+      (e (act p z)).val g = (e z).val (((p.1 : G) * τ p.2)⁻¹ * g) :=
+    modulatedExponentialDecay_tensor_equivariant_apply m I hne τ hτ e he p.1 p.2 (L p.2) (hL p.2) z g
+  have hc := continuous_split_decay_action m I hm hInt hne τ hτ e.toHomeomorph act hpoint
+  with_reducible exact ⟨L, hL, hc, hpoint⟩
 
 /-- Continuous linear maps out of the completed inductive tensor are determined on pure tensors. -/
 private theorem tensor_stage_ext {A B Y : Type*}
@@ -1130,7 +1527,7 @@ private theorem decay_tensor_stage_ext {F H : E}
   exact (congrArg F.val (hd p)).trans ((h p.1 p.2).trans (congrArg H.val (hd p)).symm)
 
 include hSC hm hInt hne hτ in
-/-- Paper: Theorem D.3.3.7(1), p. 806. The tensor isomorphism on a quotient
+/-- Paper: Theorem D.3.3.7(1), p. 1086. The tensor isomorphism on a quotient
 stage commutes with the two inclusions into the full spaces, and the inclusion of the stage is
 continuous for the locally convex topology of the full decay space. (The inclusion is declared
 with the bare submodule as its target, so the topology is named explicitly here: without that,
@@ -1264,7 +1661,7 @@ private theorem locallyEuclidean_of_injective_hom {X Y : Type*} [CommGroup X] [T
   exact hi ((hPow (i x) fun n ↦ map_pow i x n ▸ hx n).trans (map_one i).symm)
 
 include hSC hm hInt hne hτ in
-/-- Paper: Theorem D.3.3.7(1), p. 806. The comparison from the completed
+/-- Paper: Theorem D.3.3.7(1), p. 1086. The comparison from the completed
 inductive tensor product at a compact-subgroup stage to the completed
 projective tensor product is a topological isomorphism. -/
 theorem modulatedExponentialDecay_stage_tensor_comparison (k : GoodCompact) :
@@ -1352,7 +1749,7 @@ private theorem strictLF_of_embedded_stages {Y : Type*} [AddCommGroup Y] [Module
   ⟨hT, _, hm, fun n ↦ frechet_range_of_embedding _ (he n) (hF _), hc,
     ht.trans (finalTopology_range_stages _ he)⟩
 
-/-- Paper: Theorem D.3.3.7(2), p. 806. The decay space is a strict LF-space. -/
+/-- Paper: Theorem D.3.3.7(2), p. 1086. The decay space is a strict LF-space. -/
 theorem modulatedExponentialDecay_strictLF : IsStrictLFSpace E := by
   have hlim := modulatedExponentialDecay_stageLimit m I hm hτ.surjective hInt hne
   refine hlim.elim fun k hk ↦ ?_
@@ -1363,7 +1760,7 @@ theorem modulatedExponentialDecay_strictLF : IsStrictLFSpace E := by
     (decay_stage_ranges_mono m I hm hInt hne τ hτ k hk.1)
     (modulatedExponentialDecayStage_frechet m hm hτ.surjective I hInt hne) hk.2.2.1 hk.2.2.2.1 hk.2.2.2.2
 
-/-- Paper: Theorem D.3.3.7(2), p. 806. The decay space is complete. -/
+/-- Paper: Theorem D.3.3.7(2), p. 1086. The decay space is complete. -/
 theorem modulatedExponentialDecay_complete : CompleteSpace E := by
   rw [← IsUniformAddGroup.rightUniformSpace_eq (G := E)]
   exact (modulatedExponentialDecay_strictLF m I hm hInt hne τ hτ).completeSpace
@@ -1387,7 +1784,7 @@ private theorem nuclear_of_embedded_stages.{u,v} {Y : Type u} [AddCommGroup Y] [
   exact isNuclearTVS_of_linearEmbedding e.symm.toLinearMap
     (e.toEquiv.toHomeomorphOfIsInducing hi).symm.isEmbedding (hN _)
 
-/-- Paper: Theorem D.3.3.7(2), p. 806. The decay space is nuclear. -/
+/-- Paper: Theorem D.3.3.7(2), p. 1086. The decay space is nuclear. -/
 theorem modulatedExponentialDecay_nuclear : IsNuclearTVS E := by
   let : T2Space E := (modulatedExponentialDecay_strictLF m I hm hInt hne τ hτ).1
   refine (modulatedExponentialDecay_stageLimit m I hm hτ.surjective hInt hne).elim fun k hk ↦ ?_
@@ -1397,7 +1794,7 @@ theorem modulatedExponentialDecay_nuclear : IsNuclearTVS E := by
     (modulatedExponentialDecayStage_frechet m hm hτ.surjective I hInt hne)
     (modulatedExponentialDecayStage_nuclear m hm hτ.surjective I hInt hne) hk.2.2.1 hk.2.2.2.1 hk.2.2.2.2
 
-/-- Paper: Theorem D.3.3.7(2), p. 806. The decay space is Montel and barrelled. -/
+/-- Paper: Theorem D.3.3.7(2), p. 1086. The decay space is Montel and barrelled. -/
 theorem modulatedExponentialDecay_montel : BarrelledSpace ℂ E ∧ MontelSpace ℂ E := by
   have h := modulatedExponentialDecay_strictLF m I hm hInt hne τ hτ
   exact ⟨(lfSpace_quotient_properties.1 h).barrelled,
@@ -1437,7 +1834,7 @@ private theorem strictLF_bounded_seminorm_continuous {X : Type*} [AddCommGroup X
   obtain ⟨r, hr⟩ := hp ((S n).subtypeL '' B) (hB.image (S n).subtypeL)
   exact ⟨r, fun z ⟨v, hv, he⟩ ↦ he ▸ hr (mem_image_of_mem p (mem_image_of_mem (S n).subtypeL hv))⟩
 
-/-- Paper: Theorem D.3.3.7(2), p. 806. The decay space is bornological,
+/-- Paper: Theorem D.3.3.7(2), p. 1086. The decay space is bornological,
 expressed by continuity of seminorms bounded on every bounded set. -/
 theorem modulatedExponentialDecay_bornological :
     ∀ p : Seminorm ℂ E,
@@ -1473,7 +1870,7 @@ private theorem locallyEuclidean_of_modulation_kernel (hK : IsCompactlyGenerated
     exact he ▸ (hx n).1
   exact congrArg Subtype.val hk
 
-/-- Paper: Theorem D.3.3.7(2), p. 806. The decay space is Fréchet when
+/-- Paper: Theorem D.3.3.7(2), p. 1086. The decay space is Fréchet when
 the norm-one subgroup has compactly generated dual. -/
 theorem modulatedExponentialDecay_frechet
     (hK : IsCompactlyGeneratedGroup (PontryaginDual K)) : IsFrechetTVS E := by
@@ -1545,7 +1942,7 @@ private theorem strictLF_dual_complete {X : Type*} [AddCommGroup X] [Module ℂ 
   exact (AddMonoidHom.isUniformInducing_of_isInducing (f := R.toLinearMap.toAddMonoidHom)
     he.isInducing).completeSpace he.isClosed_range.isComplete
 
-/-- Paper: Theorem D.3.3.7(3), p. 807. The Hausdorff strong dual of the decay
+/-- Paper: Theorem D.3.3.7(3), p. 1086. The Hausdorff strong dual of the decay
 space is complete. -/
 theorem modulatedExponentialDecay_strongDual_complete :
     CompleteSpace (StrongDual ℂ E) := by
@@ -1568,7 +1965,7 @@ private theorem strictLF_dual_nuclear.{u,v} {X : Type u} [AddCommGroup X] [Modul
   exact isNuclearTVS_of_linearEmbedding R.toLinearMap he.isEmbedding
     (isNuclearTVS_pi fun n ↦ (isNuclearTVS_strongDual_iff (hF n)).mpr (isNuclearTVS_submodule hN (S n)))
 
-/-- Paper: Theorem D.3.3.7(3), p. 807. The strong dual is nuclear. -/
+/-- Paper: Theorem D.3.3.7(3), p. 1086. The strong dual is nuclear. -/
 theorem modulatedExponentialDecay_strongDual_nuclear :
     IsNuclearTVS (StrongDual ℂ E) := by
   exact strictLF_dual_nuclear (modulatedExponentialDecay_strictLF m I hm hInt hne τ hτ)
@@ -1622,7 +2019,7 @@ private theorem montel_strongDual_barrelled {X : Type*} [AddCommGroup X] [Module
   exact (not_lt_of_ge (mem_ball_zero_iff.mp (hφ hx)).le) hlt
 
 
-/-- Paper: Theorem D.3.3.7(3), p. 807. The strong dual is Montel and barrelled. -/
+/-- Paper: Theorem D.3.3.7(3), p. 1086. The strong dual is Montel and barrelled. -/
 theorem modulatedExponentialDecay_strongDual_montel :
     BarrelledSpace ℂ (StrongDual ℂ E) ∧ MontelSpace ℂ (StrongDual ℂ E) := by
   have H := modulatedExponentialDecay_montel m I hm hInt hne τ hτ
@@ -1666,7 +2063,7 @@ private theorem decay_twist_injective (a : I) :
   exact mul_left_cancel₀ (Complex.ofReal_ne_zero.mpr hw.ne')
     (congrArg (fun F : SchwartzBruhat G ↦ F x) h)
 
-/-- Paper: Theorem D.3.3.7(4), p. 807. If zero belongs to the interval,
+/-- Paper: Theorem D.3.3.7(4), p. 1086. If zero belongs to the interval,
 the decay space includes continuously into the ordinary Schwartz–Bruhat space. -/
 theorem modulatedExponentialDecay_continuous_inclusion (h0 : 0 ∈ I) :
     ∃ j : E →L[ℂ] SchwartzBruhat G, Injective j ∧ ∀ f g, j f g = f.val g := by
@@ -1732,7 +2129,7 @@ private theorem bounded_stage_of_twists (B : Set E)
       (hmatch v t)).mp (hb _ hmem)
   exact ⟨k, C', hstage, hcover⟩
 
-/-- Paper: Theorem D.3.3.7(1), p. 806. A bounded family in the full decay
+/-- Paper: Theorem D.3.3.7(1), p. 1086. A bounded family in the full decay
 space is the image of a bounded family in one compact-subgroup stage. -/
 theorem modulatedExponentialDecay_bounded_image_stage {B : Set E} (hB : IsVonNBounded ℂ B) :
     ∃ (k : GoodCompact) (C : Set (ModulatedExponentialDecayStage m I k)),
@@ -1802,7 +2199,7 @@ private theorem continuous_linear_of_bornological {X Y : Type*} [AddCommGroup X]
   exact ⟨r, fun z hz ↦ hz.elim fun x hx ↦
     (congrArg (fun t : ℝ ↦ t ≤ r) hx.2).mp (hr (mem_image_of_mem p.val (mem_image_of_mem f hx.1)))⟩
 
-/-- Paper: Theorem D.3.3.7(4), p. 807. For a compact interval,
+/-- Paper: Theorem D.3.3.7(4), p. 1086. For a compact interval,
 the topology is induced by the family of weighted Schwartz–Bruhat profiles. -/
 theorem modulatedExponentialDecay_compact_projective_topology (hI : IsCompact I) :
     IsEmbedding (fun (f : E) (a : I) ↦ modulatedExponentialDecayTwist m I a f) := by
@@ -1985,7 +2382,7 @@ private theorem finish_split_product (D : SchwartzBruhat K →ₗ[ℂ] P →ₗ[
       value kernel profile hw.2
 
 include hSC hm hInt hne hτ in
-/-- Paper: Theorem D.3.3.7(1), p. 806. Multiplication in split coordinates
+/-- Paper: Theorem D.3.3.7(1), p. 1086. Multiplication in split coordinates
 extends to a continuous linear map from the completed inductive tensor product
 to the decay space. -/
 private theorem modulatedExponentialDecay_completedTensor_mul :
@@ -2412,7 +2809,7 @@ private theorem tensor_comparison_schwartz_strictLF {H : Type*} [CommGroup H] [T
     i id schwartzBruhat_t2 hmono (fun _ ↦ elementarySchwartz_isFrechet)
     (fun n ↦ schwartzBruhatStage_isEmbedding (a n) (e n)) hlim.exhaustive hlim.topology_eq
 
-/-- Paper: Proposition D.3.3.10, p. 807. The continuous linear comparison from the
+/-- Paper: Proposition D.3.3.10, p. 1088. The continuous linear comparison from the
 completed inductive tensor product to the completed projective tensor product is bijective
 and identifies their bounded subsets. -/
 theorem modulatedExponentialDecay_tensor_comparison_bounded :
@@ -2661,7 +3058,7 @@ private theorem decay_projective_to_injective :
       inferInstance inferInstance inferInstance inferInstance inferInstance).isEmbedding.isInducing
 
 include hSC hm hInt hne hτ in
-/-- Paper: (D.3.3.3), p. 806. Pulling back the decay-space topology by
+/-- Paper: (D.3.3.3), p. 1087. Pulling back the decay-space topology by
 multiplication gives the topology of the completed inductive tensor product. -/
 private theorem modulatedExponentialDecay_completedTensor_mul_isInducing
     (L : Completion T →L[ℂ] E)
@@ -2706,7 +3103,7 @@ private theorem surjective_of_inducing_dense {X Y : Type*}
   fun y ↦ (AddMonoidHom.isUniformInducing_of_isInducing (f := L.toAddMonoidHom) hi).isComplete_range.isClosed.closure_eq.le (hd y)
 
 include hSC hm hInt hne hτ in
-/-- Paper: (D.3.3.3), p. 806. Multiplication from the completed tensor product
+/-- Paper: (D.3.3.3), p. 1087. Multiplication from the completed tensor product
 reaches every decay function. The quotient-stage isomorphisms give preimages
 for functions in the individual compact-subgroup stages. -/
 private theorem modulatedExponentialDecay_completedTensor_mul_surjective
@@ -2722,7 +3119,7 @@ private theorem modulatedExponentialDecay_completedTensor_mul_surjective
     exact surjective_of_inducing_dense (X := Completion T) (Y := E) L hi hd
 
 include hSC hm hInt hne hτ in
-/-- Paper: Theorem D.3.3.7(1), p. 806. The splitting of the modulation induces
+/-- Paper: Theorem D.3.3.7(1), p. 1086. The splitting of the modulation induces
 the completed inductive tensor isomorphism, given by multiplication in split coordinates. -/
 theorem modulatedExponentialDecay_tensor_equiv :
     ∃ e : Completion T ≃L[ℂ] E,
@@ -2745,8 +3142,106 @@ variable [hSC : SecondCountableTopology G]
 variable (hm : IsModulation m) (hInt : OrdConnected I) (hne : I.Nonempty)
 variable (τ : ℝ≥0ˣ →ₜ* G) (hτ : RightInverse τ m)
 
--- Remark D.3.3.8 is the cofinality assertion in modulatedExponentialDecay_stageLimit.
--- Remark D.3.3.9 applies schwartzBruhat_acyclic on the norm-one subgroup.
+private theorem compactlyGenerated_discrete_subgroup_iff_fg {A : Type*}
+    [Group A] [TopologicalSpace A] [DiscreteTopology A] (H : Subgroup A) :
+    IsCompactlyGeneratedGroup H ↔ H.FG := by
+  rw [← Group.fg_iff_subgroup_fg, Group.fg_iff]
+  constructor
+  · rintro ⟨U, _, hcompact, hgen⟩
+    exact ⟨U, hgen, isCompact_iff_finite.mp hcompact⟩
+  · rintro ⟨U, hgen, hfinite⟩
+    refine ⟨insert 1 U, (isOpen_discrete _).mem_nhds (mem_insert _ _), (hfinite.insert _).isCompact, ?_⟩
+    exact top_unique (hgen ▸ Subgroup.closure_mono (subset_insert 1 U))
+
+include hm hτ in
+/-- Quotienting a split modulation by a subgroup of its kernel quotients the kernel factor. -/
+private theorem split_modulation_quotient (k : Subgroup K) :
+    Nonempty ((G ⧸ k.map (Subgroup.subtype K)) ≃ₜ* (ℝ≥0ˣ × (K ⧸ k))) := by
+  obtain ⟨d, hd⟩ := hm.exists_sectionEquiv τ hτ
+  let q : K × ℝ≥0ˣ →* ℝ≥0ˣ × (K ⧸ k) :=
+    (MonoidHom.snd K ℝ≥0ˣ).prod ((QuotientGroup.mk' k).comp (MonoidHom.fst K ℝ≥0ˣ))
+  have hq : IsOpenQuotientMap q :=
+    (IsOpenQuotientMap.id.prodMap (QuotientGroup.isOpenQuotientMap_mk (N := k))).comp
+      (Homeomorph.prodComm K ℝ≥0ˣ).isOpenQuotientMap
+  let f := q.comp d.symm.toMonoidHom
+  have hf : IsOpenQuotientMap f := hq.comp d.symm.toHomeomorph.isOpenQuotientMap
+  let L := k.map (Subgroup.subtype K)
+  have hker : f.ker = L := by
+    ext g
+    obtain ⟨⟨u, t⟩, rfl⟩ := d.surjective g
+    change q (d.symm (d (u, t))) = 1 ↔ d (u, t) ∈ L
+    rw [d.symm_apply_apply]
+    constructor
+    · intro h
+      have ht : t = 1 := congrArg Prod.fst h
+      have hu : u ∈ k := (QuotientGroup.eq_one_iff u).mp (congrArg Prod.snd h)
+      exact ⟨u, hu, by
+        rw [hd, ht, map_one, mul_one]
+        rfl⟩
+    · rintro ⟨v, hv, he⟩
+      have hpair : (v, (1 : ℝ≥0ˣ)) = (u, t) := d.injective (by
+        rw [hd, map_one, mul_one]
+        exact he)
+      rw [← hpair]
+      exact Prod.ext rfl ((QuotientGroup.eq_one_iff _).mpr hv)
+  let e := (QuotientGroup.quotientMulEquivOfEq hker.symm).trans
+    (QuotientGroup.quotientKerEquivOfSurjective f hf.surjective)
+  refine ⟨e.toContinuousMulEquiv fun U ↦ ?_⟩
+  exact ((QuotientGroup.isQuotientMap_mk L).isOpen_preimage (s := e ⁻¹' U)).symm.trans
+    hf.isQuotientMap.isOpen_preimage
+
+include hm hτ in
+/-- The split quotient is elementary when the compact kernel quotient has compactly generated dual. -/
+private theorem split_modulation_quotient_elementary (k : Subgroup K) (hk : IsCompact (k : Set K))
+    (hgen : IsCompactlyGeneratedGroup (lcaAnnihilator k))
+    (e : (G ⧸ k.map (Subgroup.subtype K)) ≃ₜ* (ℝ≥0ˣ × (K ⧸ k))) :
+    Nonempty (ElementaryLCAPresentation (G ⧸ k.map (Subgroup.subtype K))) := by
+  let L := k.map (Subgroup.subtype K)
+  have hL : IsCompact (L : Set G) := hk.image continuous_subtype_val
+  let : IsClosed (L : Set G) := hL.isClosed
+  let : IsClosed (k : Set K) := hk.isClosed
+  let : CompactSpace K := isCompact_iff_compactSpace.mp hm.isCompact_ker
+  have hlocK : IsLocallyEuclidean (K ⧸ k) :=
+    ((isBruhatGoodSubgroup_iff_compact_locallyEuclidean k).mp
+      ⟨hk.isClosed, isOpen_lcaAnnihilator k hk, hgen⟩).2
+  let line : EuclideanSpace ℝ (Fin 1) ≃L[ℝ] ℝ := PiLp.equivOfUnique 2 ℝ _
+  let chart : EuclideanSpace ℝ (Fin 1) ≃ₜ ℝ≥0ˣ :=
+    line.toHomeomorph.trans positiveRealLogEquiv.symm.toHomeomorph
+  have haxis : IsLocallyEuclidean ℝ≥0ˣ := ⟨1, ⟨chart.chartedSpace⟩⟩
+  obtain ⟨U, hU, hu⟩ := exists_nhds_one_of_isLocallyEuclidean haxis
+  obtain ⟨V, hV, hv⟩ := exists_nhds_one_of_isLocallyEuclidean hlocK
+  have hprod : IsLocallyEuclidean (ℝ≥0ˣ × (K ⧸ k)) := by
+    refine isLocallyEuclidean_of_noSmallCyclicSubgroups (prod_mem_nhds hU hV) ?_
+    intro p hp
+    exact Prod.ext (hu p.1 fun n ↦ (hp n).1) (hv p.2 fun n ↦ (hp n).2)
+  have hloc : IsLocallyEuclidean (G ⧸ L) :=
+    locallyEuclidean_of_injective_hom ⟨e.toMonoidHom, e.continuous⟩ e.injective hprod
+  exact lca_elementary_iff.mp ⟨isCompactlyGeneratedGroup_quotient
+    (compactlyGenerated_of_surjective_modulation m hm hτ.surjective) L hL.isClosed, hloc⟩
+
+include hSC hm hτ in
+/-- Paper: Remark D.3.3.8, p. 1087. The compact kernel has a decreasing cofinal
+sequence of compact subgroups with finitely generated annihilator in the kernel dual.
+Their quotients in the full group are split elementary groups. -/
+theorem modulatedGroup_cofinal_elementary_quotients :
+    ∃ k : ℕ → Subgroup K, Antitone k ∧
+      (∀ n, IsCompact (k n : Set K) ∧ (lcaAnnihilator (k n)).FG ∧
+        Nonempty (ElementaryLCAPresentation (G ⧸ (k n).map (Subgroup.subtype K))) ∧
+        Nonempty ((G ⧸ (k n).map (Subgroup.subtype K)) ≃ₜ* (ℝ≥0ˣ × (K ⧸ k n)))) ∧
+      ∀ k' : Subgroup K, IsCompact (k' : Set K) → (lcaAnnihilator k').FG → ∃ n, k n ≤ k' := by
+  let : CompactSpace K := isCompact_iff_compactSpace.mp hm.isCompact_ker
+  let : SecondCountableTopology K := TopologicalSpace.Subtype.secondCountableTopology (K : Set G)
+  obtain ⟨b, hanti, hcof⟩ := exists_antitone_goodCompact (G := K)
+  refine ⟨fun n ↦ (b n).val, hanti, ?_, fun k' hk' hfg ↦ ?_⟩
+  · intro n
+    let k := (b n).val
+    have hk := (b n).property
+    obtain ⟨e⟩ := split_modulation_quotient m hm τ hτ k
+    exact ⟨hk.1, (compactlyGenerated_discrete_subgroup_iff_fg _).mp hk.2,
+      split_modulation_quotient_elementary m hm τ hτ k hk.1 hk.2 e, ⟨e⟩⟩
+  · exact hcof ⟨k', hk', (compactlyGenerated_discrete_subgroup_iff_fg _).mpr hfg⟩
+
+-- Remark D.3.3.9 cites schwartzBruhat_acyclic and schwartzBruhat_exists_topologicallyExact.
 
 local notation "TI" => InductiveTensor P (SchwartzBruhat K)
 local notation "TP" => ProjectiveTensor P (SchwartzBruhat K)
@@ -2772,7 +3267,7 @@ private theorem eval_trans_of_equal {A B C D : Type*} [AddCommGroup A] [Module �
     (hr : r x = y) (hv : ev (v y) = d) : ev ((r.trans v) x) = d :=
   (congrArg (fun q ↦ ev (v q)) hr).trans hv
 
-/-- Paper: Proposition D.3.3.10, p. 807. The reversed ordering of the completed
+/-- Paper: Proposition D.3.3.10, p. 1088. The reversed ordering of the completed
 inductive tensor factors gives the same quotient stage, with multiplication in split coordinates. -/
 theorem modulatedExponentialDecay_stage_tensor_equiv_swap (k : GoodCompact) :
     let k₁ := k.val.comap (Subgroup.subtype K)
@@ -2806,7 +3301,7 @@ private theorem separable_metrizable_subset_range {X Y : Type*}
   let : SecondCountableTopology B := hEmb.secondCountableTopology
   exact ⟨inferInstance, hEmb.metrizableSpace⟩
 
-/-- Paper: Proposition D.3.3.10(1), p. 807. A bounded subset of the inductive
+/-- Paper: Proposition D.3.3.10(1), p. 1088. A bounded subset of the inductive
 decay space is separable and metrizable in the subspace topology. -/
 theorem modulatedExponentialDecay_bounded_separable_metrizable
     (B : Set E) (hB : IsVonNBounded ℂ B) : SeparableSpace B ∧ MetrizableSpace B := by
@@ -2826,15 +3321,12 @@ theorem modulatedExponentialDecay_bounded_separable_metrizable
   intro g u
   exact ((modulatedExponentialDecayStageInclusion_range m I k).2 x).mp ⟨v, hv.2⟩ g ⟨u.val, hn u.property⟩
 
-/-- Paper: Proposition D.3.3.10(2), p. 807. The weighted profiles are
+/-- Paper: Proposition D.3.3.10(2), p. 1088. The weighted profiles are
 continuous for the inductive topology, which is therefore at least as fine
 as the topology induced by the family of twists. -/
 theorem modulatedExponentialDecay_twists_continuous :
     Continuous (fun (f : E) (a : I) ↦ modulatedExponentialDecayTwist m I a f) := by
   exact continuous_pi (continuous_decay_twist m I)
-
--- TODO(paper-gap): The author flags the proof of D.3.3.10(2) as incomplete
--- in footnote 21 on p. 810, including the missing contact with the decay stages.
 
 omit hSC hm hInt hne hτ in
 /-- For the induced topology, boundedness is precisely coordinatewise boundedness. -/
@@ -2851,7 +3343,7 @@ private theorem decay_induced_bounded_iff (B : Set E) :
     (isVonNBounded_pi_iff.trans (forall_congr' fun a ↦ (congrArg (IsVonNBounded ℂ)
       (image_image (Function.eval a) L B)).to_iff)))
 
-/-- Paper: Proposition D.3.3.10(2), p. 807. The inductive topology and the
+/-- Paper: Proposition D.3.3.10(2), p. 1088. The inductive topology and the
 topology induced by the product of the twists have the same bounded sets. -/
 theorem modulatedExponentialDecay_bounded_iff_projective (B : Set E) :
     IsVonNBounded ℂ B ↔
@@ -2862,16 +3354,13 @@ theorem modulatedExponentialDecay_bounded_iff_projective (B : Set E) :
     (⟨modulatedExponentialDecayTwist m I a, continuous_decay_twist m I a⟩ : E →L[ℂ] SchwartzBruhat G))
     (decay_bounded_of_twists m I hm hInt hne τ hτ B)).trans (decay_induced_bounded_iff m I B).symm
 
-/-- Paper: Proposition D.3.3.10(3), p. 807. A set of decay functions is
+/-- Paper: Proposition D.3.3.10(3), p. 1088. A set of decay functions is
 bounded exactly when every weighted image is Schwartz–Bruhat bounded. -/
 theorem modulatedExponentialDecay_bounded_iff_twists (B : Set E) :
     IsVonNBounded ℂ B ↔
       ∀ a : I, IsVonNBounded ℂ (modulatedExponentialDecayTwist m I a '' B) := by
   exact (modulatedExponentialDecay_bounded_iff_projective m I hm hInt hne τ hτ B).trans
     (decay_induced_bounded_iff m I B)
-
--- TODO(paper-gap): Accumulation at an included endpoint does not control
--- the twist at that endpoint. The countable testing statement includes it.
 
 omit hSC hm hInt hne hτ in
 /-- Applying a continuous linear map to two bounded families gives a bounded family. -/
@@ -2898,10 +3387,8 @@ private theorem bounded_coordinates_iff_test {A D X : Type*} [AddCommGroup X] [M
   exact (congrArg (fun f : D → X ↦ IsVonNBounded ℂ (f '' B)) (funext hF)).mp
     (bounded_image_pair (t b) (t c) (hb b hbj) (hb c hcj) F)
 
-/-- Paper: Proposition D.3.3.10(3), p. 807. Boundedness can be checked
-on a countable subset of exponents reaching both ends of the interval.
-Deviation: Every a in I must lie between two test exponents, allowing equality.
-This includes finite endpoints when they belong to I and handles unbounded intervals. -/
+/-- Paper: Proposition D.3.3.10(3), p. 1088. Boundedness can be checked
+on any countable subset that brackets each exponent of the interval, allowing equality. -/
 theorem modulatedExponentialDecay_bounded_iff_countable_twists
     (B : Set E) (J : Set I) (hJ : J.Countable)
     (hEnds : ∀ a : I, (∃ b ∈ J, (b : ℝ) ≤ a) ∧ ∃ c ∈ J, (a : ℝ) ≤ c) :
@@ -2964,7 +3451,7 @@ private theorem topology_eq_induced_bounded_seminorms {X Y : Type*}
     exact ⟨r, fun z ⟨y, hy, hz⟩ ↦ hz ▸ hr (mem_image_of_mem q.val (mem_image_of_mem g hy))⟩
   exact (Function.LeftInverse.isEmbedding (f := g) (g := f) e.symm_apply_apply hg hf).isInducing.eq_induced
 
-/-- Paper: Remark D.3.3.11, p. 811. Pullback along the comparison bijection
+/-- Paper: Remark D.3.3.11, p. 1095. Pullback along the comparison bijection
 identifies the topology generated by bounded seminorms on the projective completion
 with the completed inductive tensor topology. -/
 theorem modulatedExponentialDecay_tensor_bornologification :
@@ -3058,7 +3545,7 @@ private theorem tensor_diagonal_seminorm {X Y : Type*}
 omit hSC hm hInt hne hτ in
 /-- Joint continuity on pure tensors would bound a functional that was chosen to
 be unbounded on a member of the neighborhood basis of the first factor. -/
-private theorem tensor_diagonal_not_homeomorph {X Y : Type*}
+private theorem tensor_diagonal_not_continuous {X Y : Type*}
     [AddCommGroup X] [Module ℂ X] [TopologicalSpace X] [IsTopologicalAddGroup X]
     [ContinuousSMul ℂ X] [FirstCountableTopology X] [PolynormableSpace ℂ X] [T2Space X]
     [AddCommGroup Y] [Module ℂ Y] [TopologicalSpace Y] [IsTopologicalAddGroup Y]
@@ -3067,26 +3554,17 @@ private theorem tensor_diagonal_not_homeomorph {X Y : Type*}
     (hY : ∀ p : Seminorm ℂ Y, (∀ B : Set Y, IsVonNBounded ℂ B → BddAbove (p '' B)) → Continuous p)
     (w : ℕ → StrongDual ℂ Y) (hw : ∀ n, ∃ y, w n y ≠ 0)
     (hvan : ∀ B : Set Y, IsVonNBounded ℂ B → ∃ N, ∀ n ≥ N, ∀ y ∈ B, w n y = 0) :
-    ¬ IsHomeomorph (@Completion.map (InductiveTensor X Y) _ (ProjectiveTensor X Y) _ id) := by
-  intro h
+    ¬ @Continuous (X × Y) (InductiveTensor X Y) _ _ (fun z ↦ z.1 ⊗ₜ[ℂ] z.2) := by
+  intro ht
   obtain ⟨U, hU⟩ := (𝓝 (0 : X)).exists_antitone_basis
   have hv (n : ℕ) : ∃ v : StrongDual ℂ X, ¬IsBounded (v '' U n) := by
     simpa only [isVonNBounded_iff_dual_image, not_forall] using hX (U n) (hU.mem n)
   choose v hv using hv
   obtain ⟨p, hp, hle⟩ := tensor_diagonal_seminorm hY v w hvan
-  let A := InductiveTensor X Y
-  let B := ProjectiveTensor X Y
-  let C : A →L[ℂ] B := ⟨LinearMap.id, continuous_inductiveTensor_to_projectiveTensor⟩
-  have ht : @Continuous (X × Y) B _ _ (fun z ↦ z.1 ⊗ₜ[ℂ] z.2) :=
-    (continuous_projectiveTensor_iff (LinearMap.id : B →ₗ[ℂ] B)).mp continuous_id
-  have ht' : @Continuous (X × Y) A _ _ (fun z ↦ z.1 ⊗ₜ[ℂ] z.2) := by
-    apply (Completion.isDenseInducing_coe (α := A)).isInducing.continuous_iff.mpr
-    apply h.isInducing.continuous_iff.mpr
-    exact ((Completion.continuous_coe B).comp ht).congr fun z ↦ (C.completion_apply_coe _).symm
   have hz : p ((0 : X) ⊗ₜ[ℂ] (0 : Y)) < 1 := by
     rw [TensorProduct.zero_tmul]
     exact (map_zero p).trans_lt zero_lt_one
-  have hsmall := (hp.comp ht').continuousAt (x := ((0 : X), (0 : Y))) |>.preimage_mem_nhds
+  have hsmall := (hp.comp ht).continuousAt (x := ((0 : X), (0 : Y))) |>.preimage_mem_nhds
     (Iio_mem_nhds hz)
   obtain ⟨O, hO, V, hV, hOV⟩ := mem_nhds_prod_iff.mp hsmall
   obtain ⟨n, _, hn⟩ := hU.1.mem_iff.mp hO
@@ -3103,6 +3581,31 @@ private theorem tensor_diagonal_not_homeomorph {X Y : Type*}
   refine isBounded_iff_forall_norm_le.mpr ⟨1 / ‖w n (c • y)‖, forall_mem_image.mpr fun x hx ↦ ?_⟩
   exact (le_div_iff₀ hnz).mpr ((hle n x (c • y)).trans
     (show p (x ⊗ₜ[ℂ] (c • y)) < 1 from @hOV (x, c • y) ⟨hn hx, hcV⟩).le)
+
+omit hSC hm hInt hne hτ in
+/-- A homeomorphism on completions would transfer joint continuity of the
+pure tensor map from the projective to the inductive topology. -/
+private theorem tensor_diagonal_not_homeomorph {X Y : Type*}
+    [AddCommGroup X] [Module ℂ X] [TopologicalSpace X] [IsTopologicalAddGroup X]
+    [ContinuousSMul ℂ X] [FirstCountableTopology X] [PolynormableSpace ℂ X] [T2Space X]
+    [AddCommGroup Y] [Module ℂ Y] [TopologicalSpace Y] [IsTopologicalAddGroup Y]
+    [ContinuousSMul ℂ Y] [PolynormableSpace ℂ Y] [T2Space Y]
+    (hX : ∀ U ∈ 𝓝 (0 : X), ¬ IsVonNBounded ℂ U)
+    (hY : ∀ p : Seminorm ℂ Y, (∀ B : Set Y, IsVonNBounded ℂ B → BddAbove (p '' B)) → Continuous p)
+    (w : ℕ → StrongDual ℂ Y) (hw : ∀ n, ∃ y, w n y ≠ 0)
+    (hvan : ∀ B : Set Y, IsVonNBounded ℂ B → ∃ N, ∀ n ≥ N, ∀ y ∈ B, w n y = 0) :
+    ¬ IsHomeomorph (@Completion.map (InductiveTensor X Y) _ (ProjectiveTensor X Y) _ id) := by
+  intro h
+  let A := InductiveTensor X Y
+  let B := ProjectiveTensor X Y
+  let C : A →L[ℂ] B := ⟨LinearMap.id, continuous_inductiveTensor_to_projectiveTensor⟩
+  have ht : @Continuous (X × Y) B _ _ (fun z ↦ z.1 ⊗ₜ[ℂ] z.2) :=
+    (continuous_projectiveTensor_iff (LinearMap.id : B →ₗ[ℂ] B)).mp continuous_id
+  have ht' : @Continuous (X × Y) A _ _ (fun z ↦ z.1 ⊗ₜ[ℂ] z.2) := by
+    apply (Completion.isDenseInducing_coe (α := A)).isInducing.continuous_iff.mpr
+    apply h.isInducing.continuous_iff.mpr
+    exact ((Completion.continuous_coe B).comp ht).congr fun z ↦ (C.completion_apply_coe _).symm
+  exact tensor_diagonal_not_continuous hX hY w hw hvan ht'
 
 omit hSC hm hτ in
 /-- Translates of a bump with disjoint supports give an infinite independent family
@@ -3175,7 +3678,7 @@ private theorem compact_kernel_differences {A : Type*} [CommGroup A] [Topologica
     exact (congrArg g (mul_one (u n).val).symm).trans
       (stage_realization_mul_kernel b e s (hN (hanti hn (u n).property)) 1)
 
-/-- Paper: Remark D.3.3.11, p. 811. The comparison between the completed
+/-- Paper: Remark D.3.3.11, p. 1095. The comparison between the completed
 tensor products is a topological isomorphism exactly when the norm-one dual
 is compactly generated. -/
 theorem modulatedExponentialDecay_tensor_comparison_homeomorph_iff :
@@ -3196,106 +3699,156 @@ theorem modulatedExponentialDecay_tensor_comparison_homeomorph_iff :
       (isLocallyEuclidean_of_isCompactlyGeneratedGroup_dual hK)
     exact completedInductiveTensor_to_projectiveTensor_of_frechet hP hQ
 
+open scoped ComplexOrder in
+omit hSC hm hInt hne hτ in
+private theorem continuous_of_bornological_bounded_seminorm {X : Type*}
+    [AddCommGroup X] [Module ℂ X] [TopologicalSpace X] [IsTopologicalAddGroup X]
+    [ContinuousConstSMul ℂ X] (hX : IsBornologicalTVS X) (p : Seminorm ℂ X)
+    (hp : ∀ B : Set X, IsVonNBounded ℂ B → BddAbove (p '' B)) : Continuous p := by
+  let : Module ℝ X := Module.restrictScalars ℝ ℂ X
+  let : IsScalarTower ℝ ℂ X := IsScalarTower.restrictScalars ℝ ℂ X
+  apply Seminorm.continuous (r := 1)
+  refine hX _ ⟨p.balanced_ball_zero 1, convex_RCLike_iff_convex_real.mpr (p.convex_ball 0 1)⟩ ?_
+  intro B hB
+  obtain ⟨R, hR⟩ := hp B hB
+  refine (p.ball_zero_absorbs_ball_zero (r₂ := R + 1) zero_lt_one).mono_right ?_
+  exact fun x hx ↦ p.mem_ball_zero.mpr ((hR (mem_image_of_mem p hx)).trans_lt (lt_add_one R))
+
+/-- Paper: Remark D.3.3.11, p. 1095. If the norm-one dual is not compactly generated,
+the completed projective tensor of the radial and compact factors is not bornological. -/
+theorem modulatedExponentialDecay_projectiveTensor_not_bornological
+    (hK : ¬ IsCompactlyGeneratedGroup (PontryaginDual K)) :
+    ¬ IsBornologicalTVS (Completion TP) := by
+  intro hBorn
+  let Q := {p : Seminorm ℂ (Completion TP) //
+    ∀ B : Set (Completion TP), IsVonNBounded ℂ B → BddAbove (p '' B)}
+  let Y := WithGeneratingSeminorms (Completion TP) (Subtype.val : Q → _)
+  let J : Completion TP →ₗ[ℂ] Y := LinearMap.id
+  have hJ : Continuous J := (withGeneratingSeminorms_spec (Completion TP) (Subtype.val : Q → _))
+    |>.continuous_of_continuous_comp J fun p ↦
+      continuous_of_bornological_bounded_seminorm hBorn p.val p.property
+  obtain ⟨C, hC, hbij, _⟩ := modulatedExponentialDecay_tensor_comparison_bounded m I hm hInt hne τ hτ
+  have hcont : Continuous compareTensors := hC ▸ C.continuous
+  have hInd : IsInducing compareTensors := by
+    refine ⟨le_antisymm hcont.le_induced ?_⟩
+    have ht := modulatedExponentialDecay_tensor_bornologification m I hm hInt hne τ hτ
+    exact (induced_mono (continuous_id_iff_le.mp hJ)).trans_eq ht.symm
+  exact hK ((modulatedExponentialDecay_tensor_comparison_homeomorph_iff m I hm hInt hne τ hτ).mp
+    (isHomeomorph_iff_isEmbedding_surjective.mpr ⟨hInd.isEmbedding, hC ▸ hbij.surjective⟩))
+
+omit hSC hm hInt hne hτ in
+/-- At the singleton weight zero the radial decay space is ordinary Schwartz–Bruhat. -/
+private theorem positiveRealDecay_zero_schwartz :
+    Nonempty (PositiveRealExponentialDecay ({0} : Set ℝ) ≃L[ℂ] SchwartzBruhat ℝ≥0ˣ) := by
+  let n := ContinuousMonoidHom.id ℝ≥0ˣ
+  have hm : IsModulation n := ⟨isProperMap_id, ⟨Units.mk0 2 (by norm_num), by
+    intro h
+    have hv := congrArg (fun t : ℝ≥0ˣ ↦ (t.val : ℝ)) h
+    change (2 : ℝ) = 1 at hv
+    norm_num at hv⟩⟩
+  obtain ⟨a, _⟩ := identityModulationExponentialDecay_equiv {0} ordConnected_singleton (singleton_nonempty _)
+  obtain ⟨b, _⟩ := modulatedExponentialDecay_singleton_schwartz n hm surjective_id 0
+  exact ⟨a.trans b⟩
+
+omit hInt hne hτ in
+/-- The diagonal seminorm also detects failure of joint continuity on ordinary pure tensors. -/
+private theorem schwartzBruhat_radial_kernel_tmul_not_continuous
+    (hK : ¬ IsCompactlyGeneratedGroup (PontryaginDual K)) :
+    ¬ @Continuous (SchwartzBruhat ℝ≥0ˣ × SchwartzBruhat K)
+      (InductiveTensor (SchwartzBruhat ℝ≥0ˣ) (SchwartzBruhat K)) _ _
+      (fun z ↦ z.1 ⊗ₜ[ℂ] z.2) := by
+  let : CompactSpace K := isCompact_iff_compactSpace.mp hm.isCompact_ker
+  let : SecondCountableTopology K := TopologicalSpace.Subtype.secondCountableTopology (K : Set G)
+  let : SecondCountableTopology ℝ≥0ˣ := Units.isEmbedding_val₀.secondCountableTopology
+  let : T2Space (SchwartzBruhat K) := schwartzBruhat_t2
+  let A := SchwartzBruhat ℝ≥0ˣ
+  let : T2Space A := schwartzBruhat_t2
+  let P₀ := PositiveRealExponentialDecay ({0} : Set ℝ)
+  have hInt₀ : OrdConnected ({0} : Set ℝ) := ordConnected_singleton
+  have hne₀ : ({0} : Set ℝ).Nonempty := singleton_nonempty _
+  let : MetrizableSpace P₀ := (positiveRealExponentialDecay_frechet {0} hInt₀ hne₀).choose_spec.2.1
+  obtain ⟨e⟩ := positiveRealDecay_zero_schwartz
+  let : MetrizableSpace A := e.symm.toHomeomorph.isEmbedding.metrizableSpace
+  have hA (U : Set A) (hU : U ∈ 𝓝 0) : ¬ IsVonNBounded ℂ U := by
+    intro hB
+    apply decay_profile_unbounded_nhds {0} hInt₀ hne₀ (e ⁻¹' U)
+    · exact e.continuous.continuousAt.preimage_mem_nhds (by rwa [map_zero])
+    · have he : e.symm '' U = e ⁻¹' U := e.symm.toEquiv.image_eq_preimage_symm U
+      rw [← he]
+      exact hB.image e.symm.toContinuousLinearMap
+  obtain ⟨w, hnonzero, hvan⟩ := compact_kernel_differences hK
+  exact tensor_diagonal_not_continuous (X := A) (Y := SchwartzBruhat K) hA
+    (schwartzBruhat_bornological (G := K)) w hnonzero hvan
+
+omit hInt hne in
+/-- Paper: Remark D.3.3.11, p. 1095. For the positive reals and a compact kernel with
+non-finitely-generated dual, the product Schwartz–Bruhat space induces a strictly finer
+topology on the algebraic tensor than the projective tensor topology. -/
+theorem schwartzBruhat_radial_kernel_tensor_topology_lt
+    (hK : ¬ IsCompactlyGeneratedGroup (PontryaginDual K)) :
+    let X := ProjectiveTensor (SchwartzBruhat ℝ≥0ˣ) (SchwartzBruhat K)
+    ∃ j : X →ₗ[ℂ] SchwartzBruhat (ℝ≥0ˣ × K), Injective j ∧
+      (∀ (f : SchwartzBruhat ℝ≥0ˣ) (h : SchwartzBruhat K) t u,
+        j (f ⊗ₜ[ℂ] h) (t, u) = f t * h u) ∧
+      TopologicalSpace.induced j inferInstance < (inferInstance : TopologicalSpace X) := by
+  let : CompactSpace K := isCompact_iff_compactSpace.mp hm.isCompact_ker
+  let : SecondCountableTopology K := TopologicalSpace.Subtype.secondCountableTopology (K : Set G)
+  let : SecondCountableTopology ℝ≥0ˣ := Units.isEmbedding_val₀.secondCountableTopology
+  let A := SchwartzBruhat ℝ≥0ˣ
+  let B := SchwartzBruhat K
+  let X := ProjectiveTensor A B
+  let Y := InductiveTensor A B
+  let : T2Space A := schwartzBruhat_t2
+  let : T2Space B := schwartzBruhat_t2
+  obtain ⟨e, he⟩ := schwartzBruhat_kernel_equiv (G := ℝ≥0ˣ) (H := K)
+  let i : Y →L[ℂ] Completion Y := Completion.toComplL
+  let F : Y →ₗ[ℂ] SchwartzBruhat (ℝ≥0ˣ × K) := e.toLinearEquiv.toLinearMap.comp i.toLinearMap
+  let j : X →ₗ[ℂ] SchwartzBruhat (ℝ≥0ˣ × K) := F
+  have hF : IsEmbedding F := e.toHomeomorph.isEmbedding.comp
+    (Completion.isUniformEmbedding_coe (α := Y)).isEmbedding
+  refine ⟨j, hF.injective, he, ?_⟩
+  have hle : induced j inferInstance ≤ (inferInstance : TopologicalSpace X) := by
+    change induced F inferInstance ≤ _
+    rw [← hF.isInducing.eq_induced]
+    exact continuous_id_iff_le.mp
+      (show @Continuous Y X _ _ id from continuous_inductiveTensor_to_projectiveTensor)
+  refine lt_of_le_of_ne hle fun h ↦ ?_
+  have hj : IsInducing j := ⟨h.symm⟩
+  have htmul : @Continuous (A × B) X _ _ (fun z ↦ z.1 ⊗ₜ[ℂ] z.2) :=
+    (continuous_projectiveTensor_iff (LinearMap.id : X →ₗ[ℂ] X)).mp continuous_id
+  have htmul' : @Continuous (A × B) Y _ _ (fun z ↦ z.1 ⊗ₜ[ℂ] z.2) :=
+    hF.isInducing.continuous_iff.mpr (hj.continuous.comp htmul)
+  exact schwartzBruhat_radial_kernel_tmul_not_continuous m hm hK htmul'
+
 end BoundedSets
 
 section Isotypes
 
--- TODO(paper-gap): The proof on p. 812 invokes a closed embedding for the
--- product of twists, although the topology is defined by the inductive stages
--- and Theorem D.3.3.7(4) identifies it with the projective topology for compact I.
-
 variable [hSC : SecondCountableTopology G]
 variable (hm : IsModulation m) (hms : Surjective m) (hInt : OrdConnected I) (hne : I.Nonempty)
 
-/-- Translating a weighted profile introduces just the constant weight at the translating element. -/
-private theorem decay_weight_translate (g : G) (a : I) (f : modulatedExponentialDecaySubmodule m I) :
-    modulationWeight m a (fun x ↦ f.val (g⁻¹ * x)) =
-      (((((m g).val : ℝ) ^ a.val : ℝ) : ℂ) • schwartzBruhatTranslate g (modulatedExponentialDecayTwist m I a f)).val := by
-  let w (x : G) : ℂ := (((m x).val : ℝ) ^ a.val : ℝ)
-  funext x
-  have hx : (m x).val = (m g).val * (m (g⁻¹ * x)).val := by rw [← Units.val_mul, ← map_mul, mul_inv_cancel_left]
-  have hw : w x = w g * w (g⁻¹ * x) := by
-    unfold w
-    rw [hx, NNReal.coe_mul, Real.mul_rpow (NNReal.coe_nonneg _) (NNReal.coe_nonneg _), Complex.ofReal_mul]
-  change w x * f.val (g⁻¹ * x) = w g * (w (g⁻¹ * x) * f.val (g⁻¹ * x))
-  rw [hw, mul_assoc]
-
-private def decayTranslateLinear (g : G) : modulatedExponentialDecaySubmodule m I →ₗ[ℂ] modulatedExponentialDecaySubmodule m I where
-  toFun f := ⟨fun x ↦ f.val (g⁻¹ * x), (Submodule.mem_iInf _).mpr fun a ↦ Eq.mpr
-    (congrArg (fun v : G → ℂ ↦ v ∈ schwartzBruhatSubmodule G) (decay_weight_translate m I g a f))
-    (Submodule.smul_mem _ _ (schwartzBruhatTranslate g (modulatedExponentialDecayTwist m I a f)).property)⟩
-  map_add' _ _ := rfl
-  map_smul' _ _ := rfl
-
-private theorem continuous_decayTranslate_stage (k : GoodCompact) :
-    @Continuous (G × ModulatedExponentialDecayStage m I k) E _ _ (fun p ↦
-      (decayTranslateLinear m I p.1 (modulatedExponentialDecayStageInclusion m I k p.2) : E)) := by
-  let n := quotientModulation m k.val k.property.1
-  let X := ModulatedExponentialDecayStage m I k
-  let : IsClosed (k.val : Set G) := k.property.1.isClosed
-  let : SecondCountableTopology (G ⧸ k.val) := QuotientGroup.isOpenQuotientMap_mk.secondCountableTopology
-  let act (v : G × X) : X := decayTranslateLinear n I (v.1 : G ⧸ k.val) v.2
-  have hind := modulatedExponentialDecayStage_twists_isInducing m I k
-  have hc : Continuous act := by
-    apply hind.continuous_iff.mpr
-    apply continuous_pi
-    intro a
-    let tw (f : X) := modulatedExponentialDecayTwist n I a f
-    have htw : Continuous tw := (continuous_apply a).comp hind.continuous
-    have hq : Continuous (fun p : G × X ↦ (p.1 : G ⧸ k.val)) := QuotientGroup.continuous_mk.comp continuous_fst
-    have hw : Continuous (fun p : G × X ↦ (((((m p.1).val : ℝ) ^ a.val : ℝ) : ℂ))) :=
-      Complex.continuous_ofReal.comp (((NNReal.continuous_coe.comp (Units.continuous_val.comp m.continuous)).rpow
-        continuous_const fun g ↦ Or.inl (NNReal.coe_ne_zero.mpr (m g).ne_zero)).comp continuous_fst)
-    have ht := schwartzBruhatTranslate_continuous (G := G ⧸ k.val)
-    exact (hw.smul (ht.comp (hq.prodMk (htw.comp continuous_snd)))).congr fun p ↦
-      Subtype.ext (decay_weight_translate n I (p.1 : G ⧸ k.val) a p.2).symm
-  let i : X →ₗ[ℂ] E := modulatedExponentialDecayStageInclusion m I k
-  have hi : Continuous i := (withGeneratingSeminorms_spec _ _).continuous_of_continuous_comp i fun p ↦ p.property k
-  refine (hi.comp hc).congr fun p ↦ Subtype.ext (funext fun x ↦ ?_)
-  exact congrArg p.2.val (by change (p.1 : G ⧸ k.val)⁻¹ * (x : G ⧸ k.val) = ((p.1⁻¹ * x : G) : G ⧸ k.val); rfl)
-
-open scoped ComplexOrder in
-private theorem continuous_action_of_final_stages {A X : Type*} [TopologicalSpace A] [LocallyCompactSpace A]
-    [AddCommGroup X] [Module ℂ X] [TopologicalSpace X] [IsTopologicalAddGroup X] [PolynormableSpace ℂ X]
-    {J : Type*} {Y : J → Type*} [∀ j, AddCommGroup (Y j)] [∀ j, Module ℂ (Y j)] [∀ j, TopologicalSpace (Y j)]
-    (i : ∀ j, Y j →ₗ[ℂ] X) (cov : ∀ x, ∃ j, x ∈ (i j).range)
-    (hf : (inferInstance : TopologicalSpace X) = locallyConvexFinalTopology i) (L : A → X →ₗ[ℂ] X)
-    (hs : ∀ j, Continuous (fun p : A × Y j ↦ L p.1 (i j p.2))) : Continuous (fun p : A × X ↦ L p.1 p.2) := by
-  let : PolynormableSpace ℂ C(A, X) := polynormableSpace_continuousMap ℂ A X
-  have ho (x : X) : Continuous fun g ↦ L g x := by
-    obtain ⟨j, y, rfl⟩ := cov x
-    exact (hs j).comp (continuous_id.prodMk continuous_const)
-  let T : X →ₗ[ℂ] C(A, X) :=
-    { toFun := fun x ↦ ⟨_, ho x⟩
-      map_add' := fun x y ↦ ContinuousMap.ext fun g ↦ (L g).map_add x y
-      map_smul' := fun c x ↦ ContinuousMap.ext fun g ↦ (L g).map_smul c x }
-  have hT : Continuous T := by
-    have hps : WithSeminorms (Subtype.val : {q : Seminorm ℂ X // ∀ j, Continuous (q ∘ i j)} → _) := ⟨hf⟩
-    refine (PolynormableSpace.withSeminorms ℂ C(A, X)).continuous_of_continuous_comp T fun p ↦ ?_
-    exact hps.continuous_seminorm ⟨p.val.comp T, fun j ↦ p.property.comp
-      (ContinuousMap.continuous_of_continuous_uncurry (fun y ↦ T (i j y)) ((hs j).comp continuous_swap))⟩
-  exact continuous_eval.comp ((hT.comp continuous_snd).prodMk continuous_fst)
-
 include hSC hm hms hInt hne in
-/-- Paper: Proposition D.3.3.12, p. 811. Left translation defines a jointly
-continuous action of G by continuous linear operators on the decay space. -/
-theorem exists_modulatedExponentialDecay_translationAction :
-    ∃ ρ : G →* (E →L[ℂ] E),
-      (∀ g f x, (ρ g f).val x = f.val (g⁻¹ * x)) ∧
-      Continuous (fun p : G × E ↦ ρ p.1 p.2) := by
-  let L (g : G) : E →ₗ[ℂ] E := decayTranslateLinear m I g
-  let i (k : GoodCompact) : ModulatedExponentialDecayStage m I k →ₗ[ℂ] E := modulatedExponentialDecayStageInclusion m I k
-  have hfinal : (inferInstance : TopologicalSpace E) = locallyConvexFinalTopology i := rfl
-  have hc := @continuous_action_of_final_stages G E inferInstance inferInstance inferInstance inferInstance
-    inferInstance inferInstance inferInstance GoodCompact (ModulatedExponentialDecayStage m I)
-    (fun _ ↦ inferInstance) (fun _ ↦ inferInstance) (fun _ ↦ inferInstance) i
-    (modulatedExponentialDecay_exists_stage m I hm hms hInt hne) hfinal L (continuous_decayTranslate_stage m I)
-  let ρ : G →* (E →L[ℂ] E) :=
-    { toFun := fun g ↦ ⟨L g, hc.comp (continuous_const.prodMk continuous_id)⟩
-      map_one' := ContinuousLinearMap.ext fun f ↦ Subtype.ext (funext fun x ↦ congrArg f.val (by simp))
-      map_mul' := fun g h ↦ ContinuousLinearMap.ext fun f ↦ Subtype.ext (funext fun x ↦
-        congrArg f.val (by simp [mul_assoc])) }
-  exact ⟨ρ, fun _ _ _ ↦ rfl, hc⟩
+/-- Paper: §D.3.3.1, p. 1087. Left translation is jointly continuous also for the
+projective topology induced by all the weight maps on the decay space. -/
+theorem modulatedExponentialDecay_projective_translation_continuous :
+    letI t : TopologicalSpace E := TopologicalSpace.induced
+      (fun (f : E) (a : I) ↦ modulatedExponentialDecayTwist m I a f) inferInstance
+    @Continuous (G × E) E _ t (fun p ↦ (⟨fun x ↦ p.2.val (p.1⁻¹ * x),
+      modulatedExponentialDecaySubmodule_translate m I hm hms p.1 p.2⟩ : E)) := by
+  let profiles (f : E) (a : I) := modulatedExponentialDecayTwist m I a f
+  let : TopologicalSpace E := TopologicalSpace.induced profiles inferInstance
+  have hp : Continuous profiles := continuous_induced_dom
+  apply continuous_induced_rng.mpr
+  refine continuous_pi fun a ↦ ?_
+  have htw : Continuous (fun p : G × E ↦ profiles p.2 a) :=
+    (continuous_apply a).comp (hp.comp continuous_snd)
+  have hw : Continuous (fun p : G × E ↦ ((((m p.1).val : ℝ) ^ a.val : ℝ) : ℂ)) :=
+    Complex.continuous_ofReal.comp
+      (((NNReal.continuous_coe.comp (Units.continuous_val.comp m.continuous)).rpow
+        continuous_const fun g ↦ Or.inl (NNReal.coe_ne_zero.mpr (m g).ne_zero)).comp continuous_fst)
+  have htr := schwartzBruhatTranslate_continuous (G := G)
+  exact (hw.smul (htr.comp (continuous_fst.prodMk htw))).congr fun p ↦
+    Subtype.ext (decay_weight_translate m I p.1 a p.2).symm
 
 variable [MeasurableSpace G] [BorelSpace G]
 variable (μ₁ : Measure m.toMonoidHom.ker) [μ₁.IsHaarMeasure]
@@ -3304,7 +3857,7 @@ variable (hρ : ∀ g f x, (ρ g f).val x = f.val (g⁻¹ * x))
 variable (ω : PontryaginDual m.toMonoidHom.ker)
 
 local notation "Eω" => actionIsotype (ρ.comp (Subgroup.subtype K)) ω
-local notation "Φ" => schwartzBruhatIsotypicProjector m hm μ₁ ω
+local notation "Φ" => schwartzBruhatIsotypicProjector m (And.left hm) μ₁ ω
 
 include hm hms hInt hne hρ
 
@@ -3350,7 +3903,7 @@ private theorem decay_twist_mem_isotype (a : I) (f : E) :
   rw [htw, htw, hw, mul_left_comm]
   exact mul_right_inj' hn
 
-/-- Paper: Proposition D.3.3.12, p. 812. Twisting restricts to a continuous
+/-- Paper: Proposition D.3.3.12, p. 1096. Twisting restricts to a continuous
 linear map between the isotypes for the same compact-kernel character. -/
 theorem modulatedExponentialDecay_isotype_twist (a : I) :
     let Sω := actionIsotype
@@ -3377,11 +3930,11 @@ private theorem decay_projector_weighted_formula (a : I) (f : E) (x : G) :
     change _ * (((((m ((u : G)⁻¹ * x)).val : ℝ) ^ a.val : ℝ) : ℂ) * _) = _
     rw [map_mul, map_inv, hu, inv_one, one_mul, mul_left_comm]
     rfl
-  refine (schwartzBruhatIsotypicProjector_apply m hm μ₁ ω v x).2.trans ?_
+  refine (schwartzBruhatIsotypicProjector_apply m hm.1 μ₁ ω v x).2.trans ?_
   rw [integral_congr_ae (Filter.Eventually.of_forall he), integral_const_mul, Complex.real_smul, Complex.real_smul]
   exact mul_left_comm _ _ _
 
-/-- Paper: Proposition D.3.3.12, p. 812. The passage to the given isotype
+/-- Paper: Proposition D.3.3.12, p. 1096. The passage to the given isotype
 is the unique linear map that commutes with every twist and its ordinary
 Schwartz–Bruhat projector.
 Deviation: The commuting square is checked in the ambient Schwartz–Bruhat space. -/
@@ -3419,11 +3972,11 @@ variable (Q : ModulatedExponentialDecay m I →ₗ[ℂ]
   actionIsotype (ρ.comp m.toMonoidHom.ker.subtype) ω)
 variable (hQ : ∀ (f : ModulatedExponentialDecay m I) (a : I),
   modulatedExponentialDecayTwist m I a (Q f : ModulatedExponentialDecay m I) =
-    schwartzBruhatIsotypicProjector m hm μ₁ ω (modulatedExponentialDecayTwist m I a f))
+    schwartzBruhatIsotypicProjector m hm.1 μ₁ ω (modulatedExponentialDecayTwist m I a f))
 
 include hQ
 
-/-- Paper: Proposition D.3.3.12, p. 812. The passage to the isotype is continuous. -/
+/-- Paper: Proposition D.3.3.12, p. 1096. The passage to the isotype is continuous. -/
 theorem modulatedExponentialDecay_isotypicProjector_continuous : Continuous Q := by
   let σ := hm.exists_section.choose
   have hσ := hm.exists_section.choose_spec
@@ -3452,7 +4005,7 @@ theorem modulatedExponentialDecay_isotypicProjector_continuous : Continuous Q :=
   exact ⟨r, fun z hz ↦ hz.elim fun v hv ↦
     (congrArg (fun t : ℝ ↦ t ≤ r) hv.2).mp (hr (mem_image_of_mem p.val (mem_image_of_mem L hv.1)))⟩
 
-/-- Paper: Proposition D.3.3.12, p. 812. The passage to the isotype is a
+/-- Paper: Proposition D.3.3.12, p. 1096. The passage to the isotype is a
 retraction of its inclusion, hence a surjective projector. -/
 theorem modulatedExponentialDecay_isotypicProjector_retract (f : Eω) : Q (f : E) = f := by
   let a : I := ⟨hne.choose, hne.choose_spec⟩
@@ -3461,7 +4014,7 @@ theorem modulatedExponentialDecay_isotypicProjector_retract (f : Eω) : Q (f : E
   have he := ht.choose_spec f
   apply Subtype.ext
   apply decay_twist_injective m I a
-  exact (hQ f a).trans (schwartzBruhatIsotypicProjector_apply_isotype m hm μ₁ ω _
+  exact (hQ f a).trans (schwartzBruhatIsotypicProjector_apply_isotype m hm.1 μ₁ ω _
     (Eq.mp (congrArg (fun v : SchwartzBruhat G ↦ v ∈ actionIsotype
       ((schwartzBruhatTranslationAction (G := G)).comp (Subgroup.subtype K)) ω) he) hmem))
 
@@ -3476,7 +4029,7 @@ private theorem isOpenMap_of_linear_section {X : Type*} [AddCommGroup X] [Module
     by simp, fun y ↦ ?_⟩
   rw [map_add, map_sub, hs, hs, add_sub_cancel]
 
-/-- Paper: Proposition D.3.3.12, p. 812. The passage to the isotype is open
+/-- Paper: Proposition D.3.3.12, p. 1096. The passage to the isotype is open
 for the subspace topology on the isotype. -/
 theorem modulatedExponentialDecay_isotypicProjector_open : IsOpenMap Q := by
   exact isOpenMap_of_linear_section (X := E) (actionIsotype (ρ.comp (Subgroup.subtype K)) ω) Q
@@ -3496,26 +4049,44 @@ variable [MeasurableSpace G] [hBorel : BorelSpace G]
 variable (μ : Measure G) [hHaar : μ.IsHaarMeasure]
 variable (hOpen : IsOpen I) (hms : Surjective m)
 
-/-- Paper: Theorem D.3.3.13, p. 812. The Fourier–Mellin integral
-uses the quasi-character itself as the multiplier.
-Deviation: The formula takes an unbundled function and is extended by zero
-outside the relative strip. The convergence statement uses the decay space. -/
-def modulatedFourierMellin (f : G → ℂ) (c : QuasiCharacter G) : ℂ :=
+/-- Extension of the integral on arbitrary functions by zero outside the strip.
+Chapter 14 uses this form in the norm-test calculation for Theorem 14.1.0.1. -/
+def modulatedFourierMellin_prev (f : G → ℂ) (c : QuasiCharacter G) : ℂ :=
   Set.indicator ΩI (fun c ↦ ∫ g, f g * c g ∂μ) c
 
-/-- Paper: Theorem D.3.3.13, p. 812. At the trivial quasi-character the
-Fourier–Mellin integral gives the integral of the original function.
-Deviation: This is the sanity check at abscissa zero. -/
+/-- Paper: Theorem D.3.3.13, p. 1097. The Fourier–Mellin transform integrates a
+decay function against a quasi-character in its relative strip. -/
+def modulatedFourierMellin (f : E) (c : ΩI) : ℂ :=
+  ∫ g, f.val g * c.val g ∂μ
+
+/-- Paper: Theorem D.3.3.13, p. 1097. Evaluation of the transform is the integral
+against the strip character with respect to the given Haar measure. -/
+theorem modulatedFourierMellin_apply (f : E) (c : ΩI) :
+    modulatedFourierMellin m I hm μ f c = ∫ g, f.val g * c.val g ∂μ := rfl
+
+/-- Paper: Theorem D.3.3.13, p. 1097. Holomorphic functions on the open relative
+strip have the subspace topology from continuous functions with the compact-open topology. -/
+def relativeStripHolomorphic : Submodule ℂ C(ΩI, ℂ) :=
+  letI := quasiCharacterChartedSpace m.toMonoidHom
+    (hasNormTwistCharts_of_proper m.toMonoidHom hm.1 hm.2)
+  let U : Opens (QuasiCharacter G) :=
+    ⟨ΩI, hOpen.preimage (continuous_quasiCharacterAbscissa m.toMonoidHom hm.1 hm.2)⟩
+  { carrier := {f | MDifferentiable 𝓘(ℂ) 𝓘(ℂ) (fun c : U ↦ f c)}
+    zero_mem' := mdifferentiable_const
+    add_mem' := fun hf hg ↦ hf.add hg
+    smul_mem' := fun r _ hf ↦ hf.const_smul r }
+
+/-- Paper: Theorem D.3.3.13, p. 1097. At the trivial quasi-character the
+Fourier–Mellin integral gives the integral of the original function. -/
 theorem modulatedFourierMellin_one (f : E) (h0 : (1 : QuasiCharacter G) ∈ ΩI) :
-    modulatedFourierMellin m I hm μ f.val 1 = ∫ g, f.val g ∂μ := by
-  unfold modulatedFourierMellin
-  rw [Set.indicator_of_mem h0]
+    modulatedFourierMellin m I hm μ f ⟨1, h0⟩ = ∫ g, f.val g ∂μ := by
+  rw [modulatedFourierMellin_apply]
   simp
 
 include hSC hBorel hHaar hInt hne hOpen
 
 include hms in
-/-- Paper: Theorem D.3.3.13, p. 812. The Fourier–Mellin integrand is
+/-- Paper: Theorem D.3.3.13, p. 1097. The Fourier–Mellin integrand is
 absolutely integrable at every quasi-character in the strip. -/
 theorem modulatedFourierMellin_integrable (f : E) (c : ΩI) :
     Integrable (fun g ↦ f.val g * (c : QuasiCharacter G) g) μ := by
@@ -3585,15 +4156,13 @@ private theorem differentiableAt_weighted_exp_integral {X : Type*} [MeasurableSp
   · exact ae_of_all _ fun x z _ ↦ ((hasDerivAt_id z).mul_const (L x : ℂ)).cexp.const_mul (F x) |>.congr_deriv (by simp [D])
 
 include hms in
-/-- Paper: Theorem D.3.3.13, p. 812. The integral is holomorphic on the
-relative strip for the norm-twist atlas of §3.1.1. -/
-theorem modulatedFourierMellin_holomorphic (f : E) :
+/-- In a norm-twist chart about a strip character, the integral is complex differentiable. -/
+private theorem mdifferentiableAt_mellinIntegral (f : E) (c : QuasiCharacter G) (hc : c ∈ ΩI) :
     letI := quasiCharacterChartedSpace m.toMonoidHom
       (hasNormTwistCharts_of_proper m.toMonoidHom hm.1 hm.2)
-    MDifferentiableOn 𝓘(ℂ) 𝓘(ℂ) (modulatedFourierMellin m I hm μ f.val) ΩI := by
+    MDifferentiableAt 𝓘(ℂ) 𝓘(ℂ) (fun d : QuasiCharacter G ↦ ∫ x, f.val x * d x ∂μ) c := by
   let charts := hasNormTwistCharts_of_proper m.toMonoidHom hm.1 hm.2
   let := quasiCharacterChartedSpace m.toMonoidHom charts
-  intro c hc
   let σ := quasiCharacterAbscissa m.toMonoidHom hm.1 hm.2 c
   let L (x : G) := Real.log ((m x).val : ℝ)
   let F (x : G) := f.val x * c x
@@ -3624,14 +4193,9 @@ theorem modulatedFourierMellin_holomorphic (f : E) :
     (hw _ (hnear _ (by dsimp [d]; rw [abs_neg, abs_of_nonneg (by positivity)]; linarith)))
   let a := (charts c).choose
   have ha := (charts c).choose_spec
-  have hopen : IsOpen ΩI := hOpen.preimage (continuous_quasiCharacterAbscissa m.toMonoidHom hm.1 hm.2)
-  have hc' : a.symm (a c) ∈ ΩI := (a.left_inv ha.1).symm ▸ hc
-  have heq : modulatedFourierMellin m I hm μ f.val ∘ a.symm =ᶠ[𝓝 (a c)] M := by
-    filter_upwards [a.open_target.mem_nhds (a.map_source ha.1),
-      (a.continuousAt_symm (a.map_source ha.1)).preimage_mem_nhds (hopen.mem_nhds hc')] with z hz hstrip
-    change modulatedFourierMellin m I hm μ f.val (a.symm z) = M z
-    have hstrip' : a.symm z ∈ ΩI := hstrip
-    rw [modulatedFourierMellin, Set.indicator_of_mem hstrip']
+  let T (d : QuasiCharacter G) := ∫ x, f.val x * d x ∂μ
+  have heq : T ∘ a.symm =ᶠ[𝓝 (a c)] M := by
+    filter_upwards [a.open_target.mem_nhds (a.map_source ha.1)] with z hz
     refine integral_congr_ae (ae_of_all _ fun x ↦ ?_)
     have hp : 0 < ((m x).val : ℝ) := NNReal.coe_pos.mpr (Units.zero_lt (m x))
     have hchar : a.symm z x = c x * (((m x).val : ℝ) : ℂ) ^ z := ha.2.2 z hz x
@@ -3639,42 +4203,66 @@ theorem modulatedFourierMellin_holomorphic (f : E) :
       rw [Complex.cpow_def_of_ne_zero (Complex.ofReal_ne_zero.mpr hp.ne'), ← Complex.ofReal_log hp.le, mul_comm _ z]
     exact (congrArg (f.val x * ·) hchar).trans ((congrArg (fun v ↦ f.val x * (c x * v)) hpow).trans
       (mul_assoc (f.val x) (c x) _).symm)
-  have hd : DifferentiableAt ℂ (modulatedFourierMellin m I hm μ f.val ∘ a.symm) (a c) :=
+  have hd : DifferentiableAt ℂ (T ∘ a.symm) (a c) :=
     (show DifferentiableAt ℂ M (a c) from (ha.2.1.symm ▸ hM)).congr_of_eventuallyEq heq
-  apply MDifferentiableAt.mdifferentiableWithinAt
   apply (mdifferentiableAt_iff _ _).mpr
   exact ⟨(a.symm.continuousAt_iff_continuousAt_comp_right ha.1).mpr hd.continuousAt, hd.differentiableWithinAt⟩
 
 include hms in
-/-- Paper: Theorem D.3.3.13, p. 812. The values on the relative strip depend
-linearly on the test function.
-Deviation: Holomorphy of the range is stated in modulatedFourierMellin_holomorphic. -/
+/-- Paper: Theorem D.3.3.13, p. 1097. The transform is holomorphic on the
+open relative strip for the norm-twist atlas of §3.1.1. -/
+theorem modulatedFourierMellin_holomorphic (f : E) :
+    letI := quasiCharacterChartedSpace m.toMonoidHom
+      (hasNormTwistCharts_of_proper m.toMonoidHom hm.1 hm.2)
+    let U : Opens (QuasiCharacter G) :=
+      ⟨ΩI, hOpen.preimage (continuous_quasiCharacterAbscissa m.toMonoidHom hm.1 hm.2)⟩
+    MDifferentiable 𝓘(ℂ) 𝓘(ℂ) (fun c : U ↦ modulatedFourierMellin m I hm μ f c) := by
+  let := quasiCharacterChartedSpace m.toMonoidHom
+    (hasNormTwistCharts_of_proper m.toMonoidHom hm.1 hm.2)
+  intro U c
+  exact (mdifferentiableAt_mellinIntegral m I hm hInt hne μ hOpen hms f c c.property).comp c
+    (contMDiff_subtype_val (I := 𝓘(ℂ)) (U := U) (n := 1) c |>.mdifferentiableAt one_ne_zero)
+
+include hms in
+/-- Paper: Theorem D.3.3.13, p. 1097. The integral defines a complex-linear map
+from the decay space to holomorphic functions on the open relative strip. -/
 theorem modulatedFourierMellin_linear :
-    ∃ M : E →ₗ[ℂ] (ΩI → ℂ), ∀ f c, M f c = modulatedFourierMellin m I hm μ f.val c := by
-  let M (f : E) (c : ΩI) := ∫ x, f.val x * (c : QuasiCharacter G) x ∂μ
-  refine ⟨{ toFun := M, map_add' := ?_, map_smul' := ?_ },
-    fun f c ↦ (Set.indicator_of_mem c.property (fun d : QuasiCharacter G ↦ ∫ x, f.val x * d x ∂μ)).symm⟩
+    ∃ M : E →ₗ[ℂ] relativeStripHolomorphic m I hm hOpen,
+      ∀ f c, (M f).val c = modulatedFourierMellin m I hm μ f c := by
+  let M (f : E) := modulatedFourierMellin m I hm μ f
+  let := quasiCharacterChartedSpace m.toMonoidHom
+    (hasNormTwistCharts_of_proper m.toMonoidHom hm.1 hm.2)
+  let U : Opens (QuasiCharacter G) :=
+    ⟨ΩI, hOpen.preimage (continuous_quasiCharacterAbscissa m.toMonoidHom hm.1 hm.2)⟩
+  have hh (f : E) : MDifferentiable 𝓘(ℂ) 𝓘(ℂ) (fun c : U ↦ M f c) :=
+    modulatedFourierMellin_holomorphic m I hm hInt hne μ hOpen hms f
+  let T (f : E) : relativeStripHolomorphic m I hm hOpen :=
+    ⟨⟨M f, (hh f).continuous⟩, hh f⟩
+  refine ⟨{ toFun := T, map_add' := ?_, map_smul' := ?_ }, fun f c ↦ rfl⟩
   · intro f g
-    funext c
+    apply Subtype.ext
+    apply ContinuousMap.ext
+    intro c
     have hf := modulatedFourierMellin_integrable m I hm hInt hne μ hOpen hms f c
     have hg := modulatedFourierMellin_integrable m I hm hInt hne μ hOpen hms g c
     exact (integral_congr_ae (ae_of_all μ fun x ↦
-      add_mul (f.val x) (g.val x) ((c : QuasiCharacter G) x))).trans (integral_add hf hg)
+      add_mul (f.val x) (g.val x) (c.val x))).trans (integral_add hf hg)
   · intro r f
-    funext c
+    apply Subtype.ext
+    apply ContinuousMap.ext
+    intro c
     exact (integral_congr_ae (ae_of_all μ fun x ↦
-      mul_assoc r (f.val x) ((c : QuasiCharacter G) x))).trans (integral_const_mul _ _)
+      mul_assoc r (f.val x) (c.val x))).trans (integral_const_mul _ _)
 
-/-- Paper: Theorem D.3.3.13, p. 812. Left translating a test function
+/-- Paper: Theorem D.3.3.13, p. 1097. Left translating a test function
 multiplies its transform at c by c(g). -/
 theorem modulatedFourierMellin_equivariant (g : G) (f : E) (c : ΩI) :
     let f' : E := ⟨fun x ↦ f.val (g⁻¹ * x),
       modulatedExponentialDecaySubmodule_translate m I hm hms g f⟩
-    modulatedFourierMellin m I hm μ f'.val c =
-      (c : QuasiCharacter G) g * modulatedFourierMellin m I hm μ f.val c := by
+    modulatedFourierMellin m I hm μ f' c =
+      (c : QuasiCharacter G) g * modulatedFourierMellin m I hm μ f c := by
   intro f'
   unfold modulatedFourierMellin
-  rw [Set.indicator_of_mem c.property, Set.indicator_of_mem c.property]
   have h1 : ∀ x, f.val (g⁻¹ * x) * (c : QuasiCharacter G) x =
       (c : QuasiCharacter G) g * (f.val (g⁻¹ * x) * (c : QuasiCharacter G) (g⁻¹ * x)) := by
     intro x
@@ -3688,10 +4276,10 @@ theorem modulatedFourierMellin_equivariant (g : G) (f : E) (c : ΩI) :
   exact integral_mul_left_eq_self (fun x ↦ f.val x * (c : QuasiCharacter G) x) g⁻¹
 
 include hms in
-/-- Paper: Theorem D.3.3.13, p. 815. The values on the strip determine
+/-- Paper: Theorem D.3.3.13, p. 1097. The values on the strip determine
 the test function. -/
 theorem modulatedFourierMellin_injective :
-    Injective (fun (f : E) (c : ΩI) ↦ modulatedFourierMellin m I hm μ f.val c) := by
+    Injective (modulatedFourierMellin m I hm μ) := by
   let a : I := ⟨hne.choose, hne.choose_spec⟩
   let L := modulatedExponentialDecayTwist m I a
   have hFourier := schwartzBruhat_fourier_equiv (G := G) μ
@@ -3715,10 +4303,8 @@ theorem modulatedFourierMellin_injective :
       intro x
       exact congrArg ((ψ x : ℂ) * ·) (Complex.ofReal_cpow (NNReal.coe_nonneg _) (a : ℝ)))
     exact hs.symm ▸ a.property
-  have eval (v : E) : F (L v) χ = modulatedFourierMellin m I hm μ v.val c := by
+  have eval (v : E) : F (L v) χ = modulatedFourierMellin m I hm μ v ⟨c, hc⟩ := by
     refine ((hFourier.choose_spec (L v)).2 χ).trans ?_
-    refine Eq.trans ?_ (Set.indicator_of_mem hc
-      (fun d : QuasiCharacter G ↦ ∫ x, v.val x * d x ∂μ)).symm
     apply integral_congr_ae
     apply ae_of_all
     intro x
@@ -3726,11 +4312,6 @@ theorem modulatedFourierMellin_injective :
     rw [Circle.coe_inv_eq_conj]
     exact (mul_assoc _ _ _).trans (mul_rotate' (w x) (v.val x) (star (χ x : ℂ)))
   exact (eval f).trans ((congrFun h ⟨c, hc⟩).trans (eval g).symm)
-
--- TODO(paper-gap): The proof on pp. 813–814 evaluates the scalar profile at τ(t)
--- and later replaces the scalar decay factor with the ordinary Schwartz space.
--- TODO(paper-gap): The tensor formula with probability Haar on K and the scalar
--- Mellin transform requires compatible Haar normalization on G.
 
 omit hSC hBorel hHaar hInt hne hOpen in
 private theorem completion_tensor_congr {A B C D : Type*}
@@ -3857,24 +4438,24 @@ private theorem scalar_mellin_integral (f : ℝ → ℂ) (s : ℂ) :
 
 omit hHaar in
 include hτ in
-private theorem fourierMellin_product_evaluation (μ₁ : Measure K) [μ₁.IsHaarMeasure] (hprob : μ₁ univ = 1)
+private theorem fourierMellin_product_evaluation (μ₁ : Measure K) [μ₁.IsHaarMeasure]
     (hμ : μ = (μ₁.prod positiveRealHaar).map (fun z : K × ℝ≥0ˣ ↦ (z.1 : G) * τ z.2))
     (v : E) (h : SchwartzBruhat K) (f : P)
     (hv : ∀ (u : K) (t : ℝ≥0ˣ), v.val ((u : G) * τ t) = h u * f.val (Real.log (t.val : ℝ)))
     (c : ΩI) (ω : PontryaginDual K) (s : ℂ) (hs : s.re ∈ I)
     (hc : ∀ (u : K) (t : ℝ≥0ˣ), (c : QuasiCharacter G) ((u : G) * τ t) = (ω u : ℂ) * ((t.val : ℝ) : ℂ) ^ s) :
-    modulatedFourierMellin m I hm μ v.val c =
+    modulatedFourierMellin m I hm μ v c =
       lcaFourier μ₁ h ω⁻¹ * (positiveRealFourierMellin I hOpen hInt hne f).val s := by
   let : BorelSpace ℝ≥0ˣ := borelSpace_units_of_continuousInv₀ ℝ≥0
   let : SecondCountableTopology ℝ≥0ˣ := (Units.isEmbedding_val₀ (G₀ := ℝ≥0)).secondCountableTopology
   let : SecondCountableTopology K := TopologicalSpace.Subtype.secondCountableTopology (K : Set G)
-  let : IsProbabilityMeasure μ₁ := ⟨hprob⟩
+  let : CompactSpace K := isCompact_iff_compactSpace.mp hm.isCompact_ker
   let : SFinite positiveRealHaar := by unfold positiveRealHaar; infer_instance
   obtain ⟨d, hd⟩ := hm.exists_sectionEquiv τ hτ
   have his : IsClosedEmbedding (fun z : K × ℝ≥0ˣ ↦ (z.1 : G) * τ z.2) :=
     (congrArg IsClosedEmbedding (funext hd)).mp d.toHomeomorph.isClosedEmbedding
   unfold modulatedFourierMellin
-  rw [indicator_of_mem c.property, hμ, his.integral_map, positiveRealFourierMellin_apply _ _ _ _ _ _ hs]
+  rw [hμ, his.integral_map, positiveRealFourierMellin_apply _ _ _ _ _ _ hs]
   let a (u : K) := h u * (ω u : ℂ)
   let b (t : ℝ≥0ˣ) := f.val (Real.log (t.val : ℝ)) * ((t.val : ℝ) : ℂ) ^ s
   have hab (z : K × ℝ≥0ˣ) : v.val ((z.1 : G) * τ z.2) * (c : QuasiCharacter G) ((z.1 : G) * τ z.2) =
@@ -3908,30 +4489,10 @@ private theorem exists_fourier_inverted {A : Type*} [CommGroup A] [TopologicalSp
   have ht' := congrArg (fun q : SchwartzBruhat (PontryaginDual A) ↦ q ω) ht
   exact ht'.trans (hh.trans ((F.choose_spec h).2 _))
 
-omit hSC hBorel hHaar hInt hne hOpen in
-private theorem exists_phase_character {A : Type*} [CommGroup A] [TopologicalSpace A] (d : QuasiCharacter A) :
-    ∃ χ : PontryaginDual A, ∀ x, (χ x : ℂ) = d x / (‖d x‖ : ℂ) := by
-  have hz (x : A) : d x ≠ 0 := ((Group.isUnit x).map d).ne_zero
-  have hn (x : A) : (‖d x‖ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (norm_ne_zero_iff.mpr (hz x))
-  let v (x : A) : Circle := ⟨d x / (‖d x‖ : ℂ), by
-    apply mem_sphere_zero_iff_norm.mpr
-    rw [norm_div, Complex.norm_real, Real.norm_of_nonneg (norm_nonneg _), div_self (norm_ne_zero_iff.mpr (hz x))]⟩
-  let χ : PontryaginDual A := {
-    toFun := v
-    map_one' := by apply Circle.ext; change d 1 / (‖d 1‖ : ℂ) = 1; simp
-    map_mul' := by
-      intro x y
-      apply Circle.ext
-      change d (x*y) / (‖d (x*y)‖ : ℂ) = _ * _
-      rw [map_mul, norm_mul, Complex.ofReal_mul]
-      exact mul_div_mul_comm _ _ _ _
-    continuous_toFun := (d.continuous.div (Complex.continuous_ofReal.comp d.continuous.norm) hn).subtype_mk _ }
-  exact ⟨χ, fun _ ↦ rfl⟩
-
 omit hInt hne hOpen in
 include hSC hBorel hHaar in
 private theorem continuous_fourierMellin_at_character (c : ΩI) :
-    Continuous fun f : E ↦ modulatedFourierMellin m I hm μ f.val c := by
+    Continuous fun f : E ↦ modulatedFourierMellin m I hm μ f c := by
   let d : QuasiCharacter G := c
   let a : I := ⟨quasiCharacterAbscissa m.toMonoidHom hm.1 hm.2 d,c.property⟩
   let W := exists_phase_character d
@@ -3945,7 +4506,6 @@ private theorem continuous_fourierMellin_at_character (c : ΩI) :
   apply he.congr
   intro f
   refine ((F.choose_spec _).2 _).trans ?_
-  refine Eq.trans ?_ (Set.indicator_of_mem c.property (fun q : QuasiCharacter G ↦ ∫ x, f.val x * q x ∂μ)).symm
   apply integral_congr_ae
   filter_upwards with x
   change (((((m x).val : ℝ) ^ a.val : ℝ) : ℂ) * f.val x) * star (((χ x)⁻¹ : Circle) : ℂ) = f.val x * d x
@@ -4020,7 +4580,7 @@ private theorem tensor_coordinate_eval {X Y : Type*} (j : X → Y) (q : Y → �
 
 include hτ in
 private theorem decay_transform_tensor_value
-    (μ₁ : Measure K) [μ₁.IsHaarMeasure] (hμ₁ : μ₁ univ = 1)
+    (μ₁ : Measure K) [μ₁.IsHaarMeasure]
     (hμ : μ = (μ₁.prod positiveRealHaar).map (fun z : K × ℝ≥0ˣ ↦ (z.1 : G) * τ z.2))
     (e : Completion (InductiveTensor (SchwartzBruhat K) P) ≃L[ℂ] E)
     (he : ∀ (h : SchwartzBruhat K) (f : P) (u : K) (t : ℝ≥0ˣ),
@@ -4039,14 +4599,15 @@ private theorem decay_transform_tensor_value
       j (Completion.coe' (α := InductiveTensor (SchwartzBruhat (PontryaginDual K)) (SchwartzBergman I)) (H ⊗ₜ[ℂ] B)) ω = H ω • B)
     (z : Completion (InductiveTensor (SchwartzBruhat K) P)) (c : ΩI) (ω : PontryaginDual K) (s : Complex.re ⁻¹' I)
       (hc : ∀ (u : K) (t : ℝ≥0ˣ), (c : QuasiCharacter G) ((u : G) * τ t) = (ω u : ℂ) * ((t.val : ℝ) : ℂ) ^ (s : ℂ)) :
-      modulatedFourierMellin m I hm μ (e z).val c = (j (F z) ω).val s := by
+      modulatedFourierMellin m I hm μ (e z) c = (j (F z) ω).val s := by
   let T := InductiveTensor (SchwartzBruhat K) P
   let V := positiveRealFourierMellin I hOpen hInt hne
   let M := modulatedFourierMellin_linear m I hm hInt hne μ hOpen hτ.surjective
-  let L := (LinearMap.proj c).comp M.choose
-  have hL (f : E) : L f = modulatedFourierMellin m I hm μ f.val c := M.choose_spec _ _
+  let L := (LinearMap.proj c).comp ((ContinuousMap.coeFnLinearMap ℂ).comp
+    ((relativeStripHolomorphic m I hm hOpen).subtype.comp M.choose))
+  have hL (f : E) : L f = modulatedFourierMellin m I hm μ f c := M.choose_spec _ _
   let N : E →L[ℂ] ℂ := ⟨L, (continuous_fourierMellin_at_character m I hm μ c).congr fun x ↦ (hL x).symm⟩
-  let p (f : E) := modulatedFourierMellin m I hm μ f.val c
+  let p (f : E) := modulatedFourierMellin m I hm μ f c
   let q (v : SchwartzBergman I) := v.val s
   have hp : ∃ L' : E →L[ℂ] ℂ, ∀ x, L' x = p x := ⟨N, hL⟩
   have hq := bergman_eval_at I hOpen hInt s s.property
@@ -4054,7 +4615,7 @@ private theorem decay_transform_tensor_value
   with_reducible_and_instances refine extend ?_ z
   intro h f
   let x := Completion.coe' (α := T) (h ⊗ₜ[ℂ] f)
-  let W0 := fourierMellin_product_evaluation m I hm hInt hne τ hτ μ hOpen μ₁ hμ₁ hμ
+  let W0 := fourierMellin_product_evaluation m I hm hInt hne τ hτ μ hOpen μ₁ hμ
   let W1 := W0 (e (Completion.coe' (α := InductiveTensor (SchwartzBruhat K) P) (h ⊗ₜ[ℂ] f))) h f
   have hv := he h f
   have W2 := W1 (fun u t ↦ by
@@ -4084,14 +4645,214 @@ private theorem continuous_tensor_family_injective {A B X W S Z D J : Type*}
   obtain ⟨w, s, h⟩ := hr i
   exact ⟨fun y ↦ q (y w) s, fun a ↦ hv a i w s h⟩
 
+omit hInt hne hOpen in
+include hτ hm in
+/-- Paper: Theorem D.3.3.13, p. 1097. The chosen Haar measure on the group and
+the radial measure dt/t determine the compact Haar factor in the splitting. -/
+theorem existsUnique_modulatedFourierMellin_compactHaar :
+    ∃! μ₁ : Measure K, μ₁.IsHaarMeasure ∧
+      μ = (μ₁.prod positiveRealHaar).map (fun z : K × ℝ≥0ˣ ↦ (z.1 : G) * τ z.2) := by
+  let : CompactSpace K := isCompact_iff_compactSpace.mp hm.isCompact_ker
+  let : SecondCountableTopology K := TopologicalSpace.Subtype.secondCountableTopology (K : Set G)
+  let : BorelSpace ℝ≥0ˣ := borelSpace_units_of_continuousInv₀ ℝ≥0
+  let : SecondCountableTopology ℝ≥0ˣ := Units.isEmbedding_val₀.secondCountableTopology
+  let : LocallyCompactSpace ℝ≥0ˣ :=
+    positiveRealLogEquiv.toHomeomorph.isOpenEmbedding.locallyCompactSpace
+  let : positiveRealHaar.IsHaarMeasure := positiveRealHaar_isHaarMeasure_aux
+  obtain ⟨d, hd⟩ := hm.exists_sectionEquiv τ hτ
+  let ν : Measure K := Measure.haarMeasure ⊤
+  let M := (ν.prod positiveRealHaar).map d
+  let : M.IsHaarMeasure := d.isHaarMeasure_map (ν.prod positiveRealHaar)
+  let κ := Measure.haarScalarFactor μ M
+  have hκ : κ ≠ 0 := (Measure.haarScalarFactor_pos_of_isHaarMeasure μ M).ne'
+  have hμ : μ = κ • M := Measure.isMulLeftInvariant_eq_smul μ M
+  have hdmeas : Measurable (d : K × ℝ≥0ˣ → G) := d.continuous.measurable
+  rw [← funext hd]
+  have hprod : μ = ((κ • ν).prod positiveRealHaar).map d := by
+    rw [Measure.prod_smul_left, Measure.map_smul _ hdmeas.aemeasurable]
+    exact hμ
+  refine ⟨κ • ν, ⟨Measure.IsHaarMeasure.nnreal_smul ν hκ, hprod⟩, ?_⟩
+  intro ν' hν'
+  have hmap : (ν'.prod positiveRealHaar).map d =
+      ((κ • ν).prod positiveRealHaar).map d := hν'.2.symm.trans hprod
+  have hp := d.toHomeomorph.measurableEmbedding.map_injective hmap
+  obtain ⟨B, hBc, hB⟩ := exists_compact_mem_nhds (1 : ℝ≥0ˣ)
+  have hBpos : 0 < positiveRealHaar B := Measure.measure_pos_of_mem_nhds _ hB
+  have hBtop : positiveRealHaar B < ⊤ := hBc.measure_lt_top
+  refine Measure.ext fun S _ ↦ ?_
+  have h := congrArg (fun η : Measure (K × ℝ≥0ˣ) ↦ η (S ×ˢ B)) hp
+  rw [Measure.prod_prod, Measure.prod_prod] at h
+  exact (ENNReal.mul_left_inj hBpos.ne' hBtop.ne).mp h
+
+omit hSC hBorel hHaar hInt hne hOpen in
+/-- Evaluation on the open strip is jointly continuous in the function and the point. -/
+private theorem continuous_bergman_uncurry (hOpen : IsOpen I) (hInt : OrdConnected I) :
+    Continuous (fun p : SchwartzBergman I × (Complex.re ⁻¹' I) ↦ p.1.val p.2) := by
+  let B := SchwartzBergman I
+  let C := ↥(Complex.re ⁻¹' I)
+  have hf (f : B) : Continuous (fun s : C ↦ f.val s) := f.property.2.1.continuousOn.domRestrict
+  apply continuous_iff_continuousAt.mpr
+  rintro ⟨f, s⟩
+  obtain ⟨l, r, hl, hr⟩ := exists_bracketing_lines hOpen ⟨s.val.re, s.property⟩
+  let δ := min (s.val.re - l.val) (r.val - s.val.re) / 2
+  have hδ : 0 < δ := div_pos (lt_min (sub_pos.mpr hl) (sub_pos.mpr hr)) (by norm_num)
+  have hs : s.val.re ∈ Ioo (l.val + δ) (r.val - δ) := by
+    have hl' := min_le_left (s.val.re - l.val) (r.val - s.val.re)
+    have hr' := min_le_right (s.val.re - l.val) (r.val - s.val.re)
+    dsimp [δ] at hδ ⊢
+    exact ⟨by linarith, by linarith⟩
+  obtain ⟨D, _, hD⟩ := bergman_interior_lp_bound hOpen hInt l r 2 2
+    (by norm_num) (by norm_num) (by norm_num) (by norm_num) hδ
+  let bound (g : B) :=
+    D * (bergmanLpSeminorm hOpen hInt 2 l 0 g + bergmanLpSeminorm hOpen hInt 2 r 0 g)
+  have hbound : Continuous bound := (((bergman_with_l2 hOpen hInt).continuous_seminorm (l, 0)).add
+    ((bergman_with_l2 hOpen hInt).continuous_seminorm (r, 0))).const_mul D
+  have hb : Filter.Tendsto (fun p : B × C ↦ bound (p.1 - f)) (𝓝 (f, s)) (𝓝 0) := by
+    have hdiff : Continuous (fun p : B × C ↦ p.1 - f) := continuous_fst.sub continuous_const
+    have hzero : bound (f - f) = 0 := by
+      simp only [bound, sub_self, map_zero, add_zero, mul_zero]
+    rw [← hzero]
+    exact (hbound.comp hdiff).tendsto (f, s)
+  have hnear : ∀ᶠ p : B × C in 𝓝 (f, s), p.2.val.re ∈ Ioo (l.val + δ) (r.val - δ) :=
+    (Complex.continuous_re.comp (continuous_subtype_val.comp continuous_snd)).continuousAt
+      (isOpen_Ioo.mem_nhds hs)
+  have hz : Filter.Tendsto (fun p : B × C ↦ (p.1 - f).val p.2) (𝓝 (f, s)) (𝓝 0) := by
+    refine squeeze_zero_norm' ?_ hb
+    filter_upwards [hnear] with p hp
+    dsimp only [bound]
+    rw [bergmanLpSeminorm_apply, bergmanLpSeminorm_apply]
+    simpa only [pow_zero, one_mul] using hD 0 (p.1 - f) p.2 hp.1.le hp.2.le
+  have hadd := hz.add ((hf f).continuousAt.comp continuous_snd.continuousAt (x := (f, s)))
+  rw [zero_add] at hadd
+  refine hadd.congr' (Filter.Eventually.of_forall fun p ↦ ?_)
+  change p.1.val p.2 - f.val p.2 + f.val p.2 = p.1.val p.2
+  exact sub_add_cancel _ _
+
+omit hBorel hHaar in
 include hτ in
-/-- Paper: Theorem D.3.3.13, p. 812. In split coordinates the transform is the
+/-- Paper: Theorem D.3.3.13, p. 1097. Evaluating each Schwartz–Bergman function
+on its character component gives a continuous linear injection into holomorphic functions. -/
+theorem schwartzBergman_components_to_relativeStripHolomorphic :
+    ∃ i : (PontryaginDual K → SchwartzBergman I) →L[ℂ] relativeStripHolomorphic m I hm hOpen,
+      Injective i ∧ ∀ (v : PontryaginDual K → SchwartzBergman I) (c : ΩI)
+        (ω : PontryaginDual K) (s : Complex.re ⁻¹' I),
+        (∀ (u : K) (t : ℝ≥0ˣ), c.val ((u : G) * τ t) =
+          (ω u : ℂ) * ((t.val : ℝ) : ℂ) ^ (s : ℂ)) → (i v).val c = (v ω).val s := by
+  let : CompactSpace K := isCompact_iff_compactSpace.mp hm.isCompact_ker
+  obtain ⟨e, he⟩ := quasiCharacterParametrization_of_split m.toMonoidHom m.continuous τ hτ
+  let C := ↥(Complex.re ⁻¹' I)
+  let V := PontryaginDual K → SchwartzBergman I
+  let S := relativeStripHolomorphic m I hm hOpen
+  have hrad (c : QuasiCharacter G) (t : ℝ≥0ˣ) :
+      c (τ t) = ((t.val : ℝ) : ℂ) ^ (e c).1 := (he c).1 t
+  have hker (c : QuasiCharacter G) (u : K) : ((e c).2 u : ℂ) = c (u : G) := (he c).2 u
+  have hre (c : QuasiCharacter G) :
+      (e c).1.re = quasiCharacterAbscissa m.toMonoidHom hm.1 hm.2 c := by
+    let t : ℝ≥0ˣ := Units.mk0 2 (by norm_num)
+    have ht : (t.val : ℝ) = 2 := by norm_num [t]
+    have hn := norm_quasiCharacter_eq_rpow_abscissa m.toMonoidHom hm.1 hm.2 c (τ t)
+    change ‖c (τ t)‖ = ((m.toMonoidHom (τ t)).val : ℝ) ^ _ at hn
+    rw [hrad, show m.toMonoidHom (τ t) = t from hτ t, ht,
+      Complex.norm_cpow_eq_rpow_re_of_pos (by norm_num : (0 : ℝ) < 2)] at hn
+    exact (Real.rpow_right_inj (by norm_num : (0 : ℝ) < 2) (by norm_num)).mp hn
+  have hcoords (c : QuasiCharacter G) (u : K) (t : ℝ≥0ˣ) :
+      c ((u : G) * τ t) = ((e c).2 u : ℂ) * ((t.val : ℝ) : ℂ) ^ (e c).1 := by
+    rw [map_mul, hrad, hker]
+  have hstrip (c : QuasiCharacter G) (hc : c ∈ ΩI) : (e c).1 ∈ Complex.re ⁻¹' I := by
+    change (e c).1.re ∈ I
+    rw [hre]
+    exact hc
+  let F (v : V) (c : QuasiCharacter G) := (v (e c).2).val (e c).1
+  let charts := hasNormTwistCharts_of_proper m.toMonoidHom hm.1 hm.2
+  let := quasiCharacterChartedSpace m.toMonoidHom charts
+  have hHol (v : V) (c : QuasiCharacter G) (hc : c ∈ ΩI) :
+      MDifferentiableAt 𝓘(ℂ) 𝓘(ℂ) (F v) c := by
+    let a := (charts c).choose
+    have ha := (charts c).choose_spec
+    -- A norm twist keeps the kernel character fixed and adds to the radial exponent.
+    have heq : F v ∘ a.symm =ᶠ[𝓝 (a c)]
+        fun z ↦ (v (e c).2).val ((e c).1 + z) := by
+      filter_upwards [a.open_target.mem_nhds (a.map_source ha.1)] with z hz
+      have htw (g : G) : a.symm z g = c g * (((m g).val : ℝ) : ℂ) ^ z := ha.2.2 z hz g
+      have hω : (e (a.symm z)).2 = (e c).2 := by
+        apply ContinuousMonoidHom.ext
+        intro u
+        apply Circle.ext
+        calc
+          ((e (a.symm z)).2 u : ℂ) = a.symm z u := hker _ _
+          _ = c u := by rw [htw, show m (u : G) = 1 from u.property]; simp
+          _ = ((e c).2 u : ℂ) := (hker c u).symm
+      have hs : (e (a.symm z)).1 = (e c).1 + z := by
+        apply (existsUnique_complexPower ((a.symm z).comp τ)).unique (hrad (a.symm z))
+        intro t
+        change a.symm z (τ t) = ((t.val : ℝ) : ℂ) ^ ((e c).1 + z)
+        rw [htw, show m (τ t) = t from hτ t, hrad,
+          Complex.cpow_add _ _ (Complex.ofReal_ne_zero.mpr (NNReal.coe_ne_zero.mpr t.ne_zero))]
+      change (v (e (a.symm z)).2).val (e (a.symm z)).1 = _
+      rw [hω, hs]
+    have hD : DifferentiableAt ℂ (v (e c).2).val (e c).1 :=
+      ((v (e c).2).property.2.1 _ (hstrip c hc)).differentiableAt
+        ((hOpen.preimage Complex.continuous_re).mem_nhds (hstrip c hc))
+    have hD₀ : DifferentiableAt ℂ (fun z ↦ (v (e c).2).val ((e c).1 + z)) 0 := by
+      have hA : DifferentiableAt ℂ (fun z : ℂ ↦ (e c).1 + z) 0 := by fun_prop
+      have hD' : DifferentiableAt ℂ (v (e c).2).val ((e c).1 + 0) := by simpa only [add_zero] using hD
+      exact hD'.comp 0 hA
+    have hd : DifferentiableAt ℂ (F v ∘ a.symm) (a c) :=
+      (ha.2.1.symm ▸ hD₀).congr_of_eventuallyEq heq
+    exact (mdifferentiableAt_iff _ _).mpr
+      ⟨(a.symm.continuousAt_iff_continuousAt_comp_right ha.1).mpr hd.continuousAt,
+        hd.differentiableWithinAt⟩
+  let U : Opens (QuasiCharacter G) :=
+    ⟨ΩI, hOpen.preimage (continuous_quasiCharacterAbscissa m.toMonoidHom hm.1 hm.2)⟩
+  have hU (v : V) : MDifferentiable 𝓘(ℂ) 𝓘(ℂ) (fun c : U ↦ F v c) :=
+    fun c ↦ (hHol v c c.property).comp c
+      ((contMDiff_subtype_val (I := 𝓘(ℂ)) (U := U) (n := 1) c).mdifferentiableAt one_ne_zero)
+  let T (v : V) : S := ⟨⟨fun c ↦ F v c, (hU v).continuous⟩, hU v⟩
+  let L : V →ₗ[ℂ] S :=
+    { toFun := T
+      map_add' := fun v w ↦ Subtype.ext (ContinuousMap.ext fun c ↦ rfl)
+      map_smul' := fun a v ↦ Subtype.ext (ContinuousMap.ext fun c ↦ rfl) }
+  have hselect : Continuous (fun p : V × PontryaginDual K ↦ p.1 p.2) :=
+    continuous_prod_of_discrete_right.mpr fun ω ↦ continuous_apply ω
+  have hpoint : Continuous (fun c : ΩI ↦ (⟨(e c).1, hstrip c c.property⟩ : C)) :=
+    (e.continuous.fst.comp continuous_subtype_val).subtype_mk _
+  have hlabel : Continuous (fun c : ΩI ↦ (e c).2) :=
+    e.continuous.snd.comp continuous_subtype_val
+  have hcont : Continuous L := IsInducing.subtypeVal.continuous_iff.mpr
+    (ContinuousMap.continuous_of_continuous_uncurry (fun v ↦ (T v).val)
+      ((continuous_bergman_uncurry I hOpen hInt).comp
+        ((hselect.comp (continuous_fst.prodMk (hlabel.comp continuous_snd))).prodMk
+          (hpoint.comp continuous_snd))))
+  refine ⟨⟨L, hcont⟩, ?_, ?_⟩
+  · intro v w h
+    funext ω
+    apply Subtype.ext
+    funext s
+    by_cases hs : s.re ∈ I
+    · let c := e.symm (s, ω)
+      have hce : e c = (s, ω) := e.apply_symm_apply _
+      have hc : c ∈ ΩI := by
+        change quasiCharacterAbscissa m.toMonoidHom hm.1 hm.2 c ∈ I
+        rw [← hre c, hce]
+        exact hs
+      have hv := congrArg (fun f : S ↦ f.val ⟨c, hc⟩) h
+      change (v (e c).2).val (e c).1 = (w (e c).2).val (e c).1 at hv
+      rwa [hce] at hv
+    · exact ((v ω).property.1 hs).trans ((w ω).property.1 hs).symm
+  · intro v c ω s h
+    have huniq := modulatedExponentialDecay_strip_coordinates m I hm τ hτ c
+    have hpair : ((e c).2, (e c).1) = (ω, s.val) :=
+      huniq.unique ⟨hstrip c c.property, hcoords c⟩ ⟨s.property, h⟩
+    change (v (e c).2).val (e c).1 = (v ω).val s
+    exact congrArg (fun p : PontryaginDual K × ℂ ↦ (v p.1).val p.2) hpair
+
+include hτ in
+/-- Paper: Theorem D.3.3.13, p. 1097. In split coordinates the transform is the
 completed tensor of compact Fourier transform with frequency inversion and
-the scalar Fourier–Mellin transform, followed by the componentwise Schwartz–Bergman evaluations.
-Deviation: The tensor identity assumes the product normalization used on
-p. 813. -/
+the scalar Fourier–Mellin transform for the induced compact Haar measure. Component
+evaluation embeds the resulting tensor continuously into holomorphic functions on the strip. -/
 theorem modulatedFourierMellin_tensor
-    (μ₁ : Measure K) [μ₁.IsHaarMeasure] (hμ₁ : μ₁ univ = 1)
+    (μ₁ : Measure K) [μ₁.IsHaarMeasure]
     (hμ : μ = (μ₁.prod positiveRealHaar).map (fun z : K × ℝ≥0ˣ ↦ (z.1 : G) * τ z.2))
     (e : Completion (InductiveTensor (SchwartzBruhat K) P) ≃L[ℂ] E)
     (he : ∀ (h : SchwartzBruhat K) (f : P) (u : K) (t : ℝ≥0ˣ),
@@ -4110,10 +4871,13 @@ theorem modulatedFourierMellin_tensor
       Injective j ∧
       (∀ (H : SchwartzBruhat (PontryaginDual K)) (A : SchwartzBergman I) (ω : PontryaginDual K),
         j (Completion.coe' (α := U) (H ⊗ₜ[ℂ] A)) ω = H ω • A) ∧
-      ∀ (z : Completion T) (c : ΩI) (ω : PontryaginDual K) (s : C),
-        (∀ (u : K) (t : ℝ≥0ˣ),
-          (c : QuasiCharacter G) ((u : G) * τ t) = (ω u : ℂ) * ((t.val : ℝ) : ℂ) ^ (s : ℂ)) →
-        modulatedFourierMellin m I hm μ (e z).val c = (j (F z) ω).val s := by
+      ∃ i : (PontryaginDual K → SchwartzBergman I) →L[ℂ] relativeStripHolomorphic m I hm hOpen,
+        Injective i ∧
+        (∀ (v : PontryaginDual K → SchwartzBergman I) (c : ΩI) (ω : PontryaginDual K) (s : C),
+          (∀ (u : K) (t : ℝ≥0ˣ), c.val ((u : G) * τ t) =
+            (ω u : ℂ) * ((t.val : ℝ) : ℂ) ^ (s : ℂ)) → (i v).val c = (v ω).val s) ∧
+        ∀ (z : Completion T) (c : ΩI),
+          (i (j (F z))).val c = modulatedFourierMellin m I hm μ (e z) c := by
   intro T U C
   let : CompactSpace K := isCompact_iff_compactSpace.mp hm.isCompact_ker
   let : SecondCountableTopology K := TopologicalSpace.Subtype.secondCountableTopology (K : Set G)
@@ -4122,21 +4886,30 @@ theorem modulatedFourierMellin_tensor
   refine (exists_fourier_inverted μ₁).elim fun F₁ hF₁ ↦ ?_
   refine (decayTensor_congr m I hm hInt hne hOpen F₁).elim fun F hF ↦ ?_
   refine (decayTensor_evaluation m I hm hInt hne hOpen).elim fun j hj ↦ ?_
-  let H0 := decay_transform_tensor_value m I hm hInt hne τ hτ μ hOpen μ₁ hμ₁ hμ e he
+  let H0 := decay_transform_tensor_value m I hm hInt hne τ hτ μ hOpen μ₁ hμ e he
   let H1 := H0 F₁ hF₁
   let H2 := H1 F hF
   have hval := H2 j hj
-  with_reducible_and_instances refine ⟨F₁, F, j, hF₁, hF, ?_, hj, hval⟩
   let r (c : ΩI) (ω : PontryaginDual K) (s : C) := ∀ (u : K) (t : ℝ≥0ˣ),
     (c : QuasiCharacter G) ((u : G) * τ t) = (ω u : ℂ) * ((t.val : ℝ) : ℂ) ^ (s : ℂ)
   have hr (c : ΩI) : ∃ ω s, r c ω s := by
     have sc := modulatedExponentialDecay_strip_coordinates m I hm τ hτ c
     let pt := sc.exists.choose
     exact ⟨pt.1, ⟨pt.2, sc.exists.choose_spec.1⟩, sc.exists.choose_spec.2⟩
-  let p (f : E) (c : ΩI) := modulatedFourierMellin m I hm μ f.val c
+  let p (f : E) (c : ΩI) := modulatedFourierMellin m I hm μ f c
   let q (b : SchwartzBergman I) (s : C) := b.val s
   have hp := modulatedFourierMellin_injective m I hm hInt hne μ hOpen hτ.surjective
-  with_reducible_and_instances exact continuous_tensor_family_injective e F j p q r hp hr hval
+  let incl := schwartzBergman_components_to_relativeStripHolomorphic m I hm hInt hne τ hτ hOpen
+  let i := incl.choose
+  have heval := incl.choose_spec.2
+  have hjinj : Injective j := by
+    with_reducible_and_instances exact continuous_tensor_family_injective e F j p q r hp hr hval
+  have heq (z : Completion T) (c : ΩI) :
+      (i (j (F z))).val c = modulatedFourierMellin m I hm μ (e z) c := by
+    exact (hr c).elim fun ω hw ↦ hw.elim fun s hc ↦
+      (heval (j (F z)) c ω s hc).trans (hval z c ω s hc).symm
+  with_reducible_and_instances exact
+    ⟨F₁, F, j, hF₁, hF, hjinj, hj, i, incl.choose_spec.1, heval, heq⟩
 
 end FourierMellin
 

@@ -194,7 +194,7 @@ private lemma abs_sum_D_le {N : ℕ} {f : ℕ → ℝ} {B : ℝ} (hf : ∀ i ∈
 
 /-- Card 33. For every sequence bounded by one, the total contribution to J from unequal
 frequencies has absolute value at most a constant times N²², uniformly for q ≥ 0.
-Weaker power-saving substitute for Titchmarsh (10.16.1), pp. 274–275. -/
+Weaker power-saving substitute for Titchmarsh (10.16.1), pp. 274–275 of the draft. -/
 theorem off_diagonal : ∃ C > (0 : ℝ), ∀ N : ℕ, 2 ≤ N → ∀ b : ℕ → ℝ, bd N b →
     ∀ q : ℝ, 0 ≤ q → |J N b q - diag N b q| ≤ C*(N : ℝ)^22 := by
   obtain ⟨C, hC, hgauss⟩ := gaussian_harmonic

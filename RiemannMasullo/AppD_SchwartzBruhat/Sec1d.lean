@@ -24,7 +24,7 @@ import RiemannMasullo.ForMathlib.RingTheory.PicardGroup
 /-!
 # Schwartz–Bruhat topologies on elementary groups and idele class groups
 
-Masullo, §D.1.10, pp. 783–792.
+Masullo, §D.1.10, p. 1047.
 -/
 
 @[expose] public noncomputable section
@@ -44,20 +44,14 @@ variable (S : Finset (HeightOneSpectrum (𝓞 F)))
 
 local notation "SUnits" => (Set.integer (S : Set (HeightOneSpectrum (𝓞 F))) F)ˣ
 
--- TODO(paper-gap): The sentence before (D.1.10.1) includes the outside-S integer
--- factors in A_{F,S}, although the insertion formula and (A.1.5.1) separate them.
-
-/-- Paper: (D.1.10.1), p. 783. Take units of the subring of adeles integral
-outside S and include them into the global idele group.
-Deviation: Appendix A's integral-outside-S subring already includes the outside
-factors. The finite set records the finite part of S. -/
+/-- Paper: (D.1.10.1), p. 1047. Take units of the subring of adeles integral
+outside S and include them into the global idele group. The finite set records the finite
+places of S. -/
 def integralIdeleInsertion : (integralAdelesOutside F S)ˣ →* 𝕀[F] :=
   Units.map (integralAdelesOutside F S).subtype.toMonoidHom
 
-/-- Paper: (D.1.10.1), p. 783. An idele in the image is a unit at every finite place
-outside S, and every such idele occurs.
-Deviation: Sanity check on the domain of insertion, phrased using the integral
-coordinates of an idele and its inverse. -/
+/-- Paper: (D.1.10.1), p. 1047. An idele in the image is a unit at every finite place
+outside S, and every such idele occurs. -/
 theorem mem_range_integralIdeleInsertion (g : 𝕀[F]) :
     g ∈ range (integralIdeleInsertion F S) ↔
       ∀ v : HeightOneSpectrum (𝓞 F), v ∉ S →
@@ -78,7 +72,7 @@ theorem mem_range_integralIdeleInsertion (g : 𝕀[F]) :
         Subtype.ext g.val_inv, Subtype.ext g.inv_val⟩
     exact ⟨u, Units.ext rfl⟩
 
-/-- Paper: Lemma D.1.10.1(1), p. 784. Insertion from the full S-stage is a continuous
+/-- Paper: Lemma D.1.10.1(1), p. 1048. Insertion from the full S-stage is a continuous
 injective open map. -/
 theorem integralIdeleInsertion_isOpenEmbedding :
     IsOpenEmbedding (integralIdeleInsertion F S) := by
@@ -95,9 +89,8 @@ theorem integralIdeleInsertion_isOpenEmbedding :
     Units.isOpenMap_map h.injective h.isOpenMap
   exact ⟨he, ho.isOpen_range⟩
 
-/-- Paper: Lemma D.1.10.1(1), p. 784. The diagonal S-unit actions on the stage and
-on the global ideles are continuous, and insertion intertwines left translation.
-Deviation: The target diagonal is evaluated by mapping S-units to F-units. -/
+/-- Paper: Lemma D.1.10.1(1), p. 1048. The diagonal S-unit actions on the stage and
+on the global ideles are continuous, and insertion intertwines left translation. -/
 theorem integralIdeleInsertion_equivariant :
     letI : TopologicalSpace SUnits := ⊥
     let d := Units.map (integralAdeleDiagonal F S).toMonoidHom
@@ -118,13 +111,8 @@ theorem integralIdeleInsertion_equivariant :
   rw [map_mul]
   exact congrArg (· * integralIdeleInsertion F S g) (Units.ext rfl)
 
--- TODO(paper-gap): D.1.10.1(2) names only GL₁(A_{F,S}). With the finite-product
--- convention of (A.1.5.1), inserting 1 off S misses ideles with infinitely many
--- nonidentity unit coordinates. The colimit below uses the full stages of (D.1.10.1).
-
-/-- Paper: Lemma D.1.10.1(2), p. 784. Images of the full S-stages increase
-with S and exhaust the global ideles.
-Deviation: The source is the full stage in (D.1.10.1), with the outside local units. -/
+/-- Paper: Lemma D.1.10.1(2), p. 1048. Images of the full S-stages increase
+with S and exhaust the global ideles. -/
 theorem integralIdeleInsertion_exhaustive :
     Monotone (fun T : Finset (HeightOneSpectrum (𝓞 F)) ↦
       range (integralIdeleInsertion F T)) ∧
@@ -144,7 +132,7 @@ theorem integralIdeleInsertion_exhaustive :
 
 /- The insertion from the full stage into the ideles is continuous, injective and open
 onto its image, and its image is the open set of ideles integral outside `S` with
-integral inverse (helper for Lemma D.1.10.1(1), p. 784, and (2), p. 784). -/
+integral inverse (helper for Lemma D.1.10.1(1)–(2), p. 1048). -/
 private theorem integralIdeleInsertion_continuous_aux (S : Finset (HeightOneSpectrum (𝓞 F))) :
     Continuous (integralIdeleInsertion F S) :=
   Units.continuous_map continuous_subtype_val
@@ -182,7 +170,7 @@ private theorem isOpen_range_integralIdeleInsertion_aux
 
 /- Every idele is integral outside a finite set of finite places with integral inverse,
 so it lies in the image of the insertion from that stage (helper for the exhaustiveness
-part of Lemma D.1.10.1(2), p. 784). -/
+part of Lemma D.1.10.1(2), p. 1048). -/
 private theorem integralIdeleInsertion_exhaustive_aux (g : 𝕀[F]) :
     ∃ T : Finset (HeightOneSpectrum (𝓞 F)), g ∈ Set.range (integralIdeleInsertion F T) := by
   classical
@@ -198,9 +186,8 @@ private theorem integralIdeleInsertion_exhaustive_aux (g : 𝕀[F]) :
   simp only [mem_setOf_eq, not_not] at hv
   exact hv
 
-/-- Paper: Lemma D.1.10.1(2), p. 784. The topology on the union of the full S-stages
-is final for their insertions. Their transition maps are the inclusions of the images.
-Deviation: The source is the full stage in (D.1.10.1), with the outside local units. -/
+/-- Paper: Lemma D.1.10.1(2), p. 1048. The topology on the union of the full S-stages
+is final for their insertions. Their transition maps are the inclusions of the images. -/
 theorem integralIdeleInsertion_finalTopology (U : Set 𝕀[F]) :
     IsOpen U ↔ ∀ T : Finset (HeightOneSpectrum (𝓞 F)),
       IsOpen (integralIdeleInsertion F T ⁻¹' U) := by
@@ -224,7 +211,7 @@ theorem integralIdeleInsertion_finalTopology (U : Set 𝕀[F]) :
       IsOpenEmbedding.isOpenMap (integralIdeleInsertion_isOpenEmbedding_aux F T)
         (integralIdeleInsertion F T ⁻¹' U) (h T)
 
-/-- Paper: (D.1.10.2), p. 784. The composite of insertion with the global class map
+/-- Paper: (D.1.10.2), p. 1048. The composite of insertion with the global class map
 kills the diagonal S-units. -/
 theorem integralIdeleInsertion_descends :
     (Units.map (integralAdeleDiagonal F S).toMonoidHom).range ≤
@@ -235,16 +222,15 @@ theorem integralIdeleInsertion_descends :
   exact ⟨Units.map (Set.integer (S : Set (HeightOneSpectrum (𝓞 F))) F).val.toRingHom.toMonoidHom u,
     Units.ext rfl⟩
 
-/-- Paper: (D.1.10.2), p. 784. Insert an S-idele representative and take its global
+/-- Paper: (D.1.10.2), p. 1048. Insert an S-idele representative and take its global
 idele class. The source is Appendix A's S-idele class group. -/
 def sIdeleClassInsertion : SIdeleClassGroup F S →* C[F] :=
   QuotientGroup.lift _
     ((QuotientGroup.mk' (IdeleGroup.principalSubgroup (𝓞 F) F)).comp
       (integralIdeleInsertion F S)) (integralIdeleInsertion_descends F S)
 
-/-- Paper: (D.1.10.2), p. 784. The class insertion is determined by insertion on
-representatives.
-Deviation: Sanity check stated as the unique descent of the representative map. -/
+/-- Paper: (D.1.10.2), p. 1048. The class insertion is determined by insertion on
+representatives. -/
 theorem sIdeleClassInsertion_unique :
     (∀ u : (integralAdelesOutside F S)ˣ,
       sIdeleClassInsertion F S (QuotientGroup.mk u) =
@@ -255,7 +241,7 @@ theorem sIdeleClassInsertion_unique :
       j = sIdeleClassInsertion F S :=
   ⟨fun _ ↦ rfl, fun _ hj ↦ QuotientGroup.monoidHom_ext _ (MonoidHom.ext hj)⟩
 
-/-- Paper: Lemma D.1.10.1(3), p. 784. The induced map of class groups is
+/-- Paper: Lemma D.1.10.1(3), p. 1048. The induced map of class groups is
 continuous, injective and open. -/
 theorem sIdeleClassInsertion_isOpenEmbedding : IsOpenEmbedding (sIdeleClassInsertion F S) := by
   let D := (Units.map (integralAdeleDiagonal F S).toMonoidHom).range
@@ -349,7 +335,7 @@ private theorem map_range_integralIdeleInsertion (p : 𝕀[F] →* CommRing.Pic 
             he, CommRing.Pic.mapRingHom_id_apply]
         exact hleft.injective hz
 
-/-- Paper: Lemma D.1.10.1(3), p. 784. The quotient by the image of the S-idele
+/-- Paper: Lemma D.1.10.1(3), p. 1048. The quotient by the image of the S-idele
 classes is isomorphic to the finite Picard group of the S-integer ring. -/
 theorem sIdeleClassInsertion_cokernel :
     Nonempty ((C[F] ⧸ (sIdeleClassInsertion F S).range) ≃*
@@ -387,7 +373,7 @@ theorem sIdeleClassInsertion_cokernel :
   have : Finite (CommRing.Pic A) := (sIdeleClassGroup_finiteness F S).2.2.2.2.2
   exact ⟨⟨e⟩, Finite.of_injective e e.injective⟩
 
-/-- Paper: Lemma D.1.10.1(3), p. 784. Insertion restricts to a topological
+/-- Paper: Lemma D.1.10.1(3), p. 1048. Insertion restricts to a topological
 group isomorphism between the identity components. -/
 theorem sIdeleClassInsertion_connectedComponent :
     ∃ e : Subgroup.connectedComponentOfOne (SIdeleClassGroup F S) ≃ₜ*
@@ -419,7 +405,7 @@ theorem sIdeleClassInsertion_connectedComponent :
   let e := MulEquiv.ofBijective g ⟨hg.injective, hsurj⟩
   exact ⟨{ e, e.toEquiv.toHomeomorphOfIsInducing hg.isInducing with }, fun _ ↦ rfl⟩
 
-/-- Paper: Lemma D.1.10.1(3), p. 784. For all sufficiently large finite sets the
+/-- Paper: Lemma D.1.10.1(3), p. 1048. For all sufficiently large finite sets the
 insertion is surjective, and hence is an isomorphism by openness and injectivity. -/
 theorem sIdeleClassInsertion_eventually_surjective :
     ∃ T : Finset (HeightOneSpectrum (𝓞 F)), ∀ U, T ⊆ U →
@@ -469,14 +455,14 @@ end IdeleInsertion
 
 section SchwartzTopologies
 
-/-- Paper: Proposition D.1.10.2, p. 784. A family of extended values generates
+/-- Paper: Proposition D.1.10.2, p. 1049. A family of extended values generates
 the topology when its values are exactly those of real generating seminorms.
 Deviation: This common formulation also records finiteness of all the values. -/
 def GeneratesSeminormTopology {E ι : Type*} [AddCommGroup E] [Module ℂ E]
     [TopologicalSpace E] (v : ι → E → ℝ≥0∞) : Prop :=
   ∃ P : ι → Seminorm ℂ E, WithSeminorms P ∧ ∀ i f, ENNReal.ofReal (P i f) = v i f
 
-/-- Paper: Proposition D.1.10.2, p. 784. Boundedness is equivalent to an upper bound
+/-- Paper: Proposition D.1.10.2, p. 1049. Boundedness is equivalent to an upper bound
 for the values of each generating seminorm on the set.
 Deviation: Sanity check on the topology formulation, stated with finite bounds. -/
 theorem GeneratesSeminormTopology.isVonNBounded_iff
@@ -493,7 +479,7 @@ theorem GeneratesSeminormTopology.isVonNBounded_iff
     obtain ⟨C, hbound⟩ := h i
     exact ⟨(C : ℝ) + 1, by positivity, fun f hf ↦ lt_of_le_of_lt (hbound f hf) (lt_add_one _)⟩
 
-/-- Paper: Proposition D.1.10.2, p. 784. A family of function transforms gives a
+/-- Paper: Proposition D.1.10.2, p. 1049. A family of function transforms gives a
 generating Lᵖ family if the transforms belong to Lᵖ and their norms generate the topology.
 Deviation: Membership is explicit so the extended norm cannot hide a measurability
 or integrability condition. -/
@@ -503,7 +489,7 @@ def GeneratesLpSeminorms {E ι X : Type*} [AddCommGroup E] [Module ℂ E]
   (∀ i f, MemLp (u i f) p μ) ∧
     GeneratesSeminormTopology (fun i f ↦ eLpNorm (u i f) p μ)
 
-/-- Paper: Proposition D.1.10.2, p. 784. Bounds on each Lᵖ norm characterize
+/-- Paper: Proposition D.1.10.2, p. 1049. Bounds on each Lᵖ norm characterize
 bounded sets when the Lᵖ family generates.
 Deviation: Sanity check stated in terms of the actual extended norms. -/
 theorem GeneratesLpSeminorms.isVonNBounded_iff
@@ -514,12 +500,12 @@ theorem GeneratesLpSeminorms.isVonNBounded_iff
       ∀ i, ∃ C : ℝ≥0, ∀ f ∈ B, eLpNorm (u i f) p μ ≤ (C : ℝ≥0∞) := by
   exact h.2.isVonNBounded_iff B
 
-/-- Paper: (D.1.10.3), p. 784. Apply the nth derivative, Fourier transform,
+/-- Paper: (D.1.10.3), p. 1049. Apply the nth derivative, Fourier transform,
 and then apply the mth derivative. -/
 def realSchwartzFourierDeriv (m n : ℕ) (f : 𝓢(ℝ, ℂ)) : 𝓢(ℝ, ℂ) :=
   (SchwartzMap.derivCLM ℂ ℂ)^[m] (𝓕 ((SchwartzMap.derivCLM ℂ ℂ)^[n] f))
 
-/-- Paper: (D.1.10.3), p. 784. With both differentiation orders zero only
+/-- Paper: (D.1.10.3), p. 1049. With both differentiation orders zero only
 the Fourier transform remains.
 Deviation: Sanity check on the differential orders. -/
 theorem realSchwartzFourierDeriv_zero (f : 𝓢(ℝ, ℂ)) :
@@ -1128,7 +1114,7 @@ private theorem lpNorm_fourierDeriv_smul (i : ℕ × ℕ) (c : ℂ) (f : 𝓢(�
   rw [hcoe, lpNorm_const_smul]
   rfl
 
-/-- Paper: Proposition D.1.10.2, p. 784. L² norms of the differentiated real
+/-- Paper: Proposition D.1.10.2, p. 1049. L² norms of the differentiated real
 Fourier transforms in (D.1.10.3) generate the Schwartz topology. -/
 theorem realSchwartz_fourierLp_generates :
     GeneratesLpSeminorms (volume : Measure ℝ) 2
@@ -1217,7 +1203,7 @@ theorem realSchwartz_fourierLp_generates :
 end RealSchwartzFourierLp
 
 open scoped LineDeriv in
-/-- Paper: (D.1.10.4), p. 785. Differentiating the Fourier transform corresponds
+/-- Paper: (D.1.10.4), p. 1050. Differentiating the Fourier transform corresponds
 to taking the Fourier transform after multiplication by a power of the coordinate. -/
 private theorem realSchwartz_iterate_deriv_fourier (m : ℕ) (f : 𝓢(ℝ, ℂ)) :
     (SchwartzMap.derivCLM ℂ ℂ)^[m] (𝓕 f) =
@@ -1362,7 +1348,7 @@ private theorem realSchwartz_weightedDeriv_integral_bounded (B : Set (𝓢(ℝ, 
     _ ≤ (C : ℝ) := ENNReal.toReal_le_of_le_ofReal C.coe_nonneg
       (by simpa only [ENNReal.ofReal_coe_nnreal] using hnorm)
 
-/-- Paper: Proposition D.1.10.2, p. 784. A set of real Schwartz functions is bounded
+/-- Paper: Proposition D.1.10.2, p. 1049. A set of real Schwartz functions is bounded
 exactly when each Fourier L² seminorm is bounded on it. -/
 theorem realSchwartz_fourierLp_bounded_iff (B : Set (𝓢(ℝ, ℂ))) :
     IsVonNBounded ℂ B ↔ ∀ m n : ℕ, ∃ C : ℝ≥0, ∀ f ∈ B,
@@ -1408,10 +1394,7 @@ theorem realSchwartz_fourierLp_bounded_iff (B : Set (𝓢(ℝ, ℂ))) :
     refine ⟨𝓕 f, ⟨f, hf, rfl⟩, ?_⟩
     rw [FourierTransform.fourierInvCLM_apply, FourierTransform.fourierInv_fourier_eq]
 
--- TODO(paper-gap): The last sum in (D.1.10.5) omits the constant term k = 0.
--- For m = n = 0 and N = 1, bumps concentrated at 0 disprove that estimate.
-
-/-- Paper: (D.1.10.6)–(D.1.10.8), p. 785. Multiply the coordinate mixed partial
+/-- Paper: (D.1.10.6)–(D.1.10.8), p. 1051. Multiply the coordinate mixed partial
 of a Euclidean Schwartz function by the coordinate monomial. -/
 def euclideanSchwartzMonomialPartial {m : ℕ} (α β : Fin m → ℕ)
     (f : 𝓢(EuclideanSpace ℝ (Fin m), ℂ)) (x : EuclideanSpace ℝ (Fin m)) : ℂ :=
@@ -1419,7 +1402,7 @@ def euclideanSchwartzMonomialPartial {m : ℕ} (α β : Fin m → ℕ)
     elementaryPartial (fun g : ElementaryLieGroup m 0 0 PUnit.{1} ↦ f g.1)
       β 0 (x, 0) 0 PUnit.unit
 
-/-- Paper: (D.1.10.6)–(D.1.10.8), p. 785. At zero multi-indices the weighted
+/-- Paper: (D.1.10.6)–(D.1.10.8), p. 1051. At zero multi-indices the weighted
 partial is the original function.
 Deviation: Sanity check on the weight and derivative. -/
 theorem euclideanSchwartzMonomialPartial_zero {m : ℕ}
@@ -1493,7 +1476,7 @@ private theorem euclideanSchwartzWeightedDeriv_eq_norms {m : ℕ} (α β : Fin m
   simp [euclideanSchwartzWeightedDeriv, one_add_mul, ← Real.norm_eq_abs, norm_prod]
 
 open Filter in
-/-- Paper: Example D.1.10.3, p. 785. Supremum norms of the monomial-weighted
+/-- Paper: Example D.1.10.3, p. 1051. Supremum norms of the monomial-weighted
 Euclidean partials generate the usual Schwartz topology. -/
 theorem euclideanSchwartz_monomialSup_generates (m : ℕ) (hm : 1 ≤ m) :
     GeneratesSeminormTopology (fun i : (Fin m → ℕ) × (Fin m → ℕ) ↦
@@ -1933,7 +1916,7 @@ private theorem euclideanSchwartz_monomialPartial_le_unitCube_integrals {m : ℕ
   exact Finset.sum_le_sum fun t _ ↦ by
     simp [a, g, monomialPartialCLM_apply, norm_prod]
 
-/-- Paper: Example D.1.10.3(1)–(2), p. 785. For every real p at least one,
+/-- Paper: Example D.1.10.3(1)–(2), p. 1051. For every real p at least one,
 the Lᵖ norms of the monomial-weighted Euclidean partials generate the topology.
 Deviation: The same statement includes p = 1 and p > 1. -/
 theorem euclideanSchwartz_monomialLp_generates (m : ℕ) (hm : 1 ≤ m) (p : ℝ) (hp : 1 ≤ p) :
@@ -1998,7 +1981,7 @@ theorem euclideanSchwartz_monomialLp_generates (m : ℕ) (hm : 1 ≤ m) (p : ℝ
 
 end EuclideanSchwartzLp
 
-/-- Paper: (D.1.10.9)–(D.1.10.10), p. 785. On the torus take the mixed partial
+/-- Paper: (D.1.10.9)–(D.1.10.10), p. 1051. On the torus take the mixed partial
 by differentiating the periodic lift.
 Deviation: We evaluate the lifted partial at the representative in the unit cube. -/
 def torusSchwartzPartial {n : ℕ} (β : Fin n → ℕ)
@@ -2006,7 +1989,7 @@ def torusSchwartzPartial {n : ℕ} (β : Fin n → ℕ)
   elementaryPartial f 0 β
     (0, WithLp.toLp 2 (fun i ↦ (AddCircle.equivIco (1 : ℝ) 0 (z i)).val)) 0 PUnit.unit
 
-/-- Paper: (D.1.10.9)–(D.1.10.10), p. 785. The partial of order zero evaluates
+/-- Paper: (D.1.10.9)–(D.1.10.10), p. 1051. The partial of order zero evaluates
 the original function on the torus.
 Deviation: Sanity check for the chosen lift. -/
 theorem torusSchwartzPartial_zero {n : ℕ}
@@ -2018,7 +2001,7 @@ theorem torusSchwartzPartial_zero {n : ℕ}
   simp only [elementaryCover]
   rw [hz]
 
-/-- Paper: Example D.1.10.4, p. 785. Supremum norms of the torus partials
+/-- Paper: Example D.1.10.4, p. 1051. Supremum norms of the torus partials
 generate the smooth topology. -/
 theorem torusSchwartz_sup_generates (n : ℕ) (hn : 1 ≤ n) :
     GeneratesSeminormTopology (fun β : Fin n → ℕ ↦
@@ -2321,7 +2304,7 @@ private theorem torusSchwartzSeminorm_eq {n : ℕ}
     WithLp.toLp 2 (fun j ↦ (AddCircle.equivIco (1 : ℝ) 0 (z j)).val)
   exact ⟨(0, t), funext fun j ↦ (AddCircle.equivIco (1 : ℝ) 0).symm_apply_apply (z j)⟩
 
-/-- Paper: Example D.1.10.4, p. 785. With product probability Haar measure, the Lᵖ
+/-- Paper: Example D.1.10.4, p. 1051. With product probability Haar measure, the Lᵖ
 norms of torus partials generate the smooth topology for each finite real p ≥ 1.
 Deviation: The stage with only torus coordinates represents the smooth space. -/
 theorem torusSchwartz_lp_generates (n : ℕ) (hn : 1 ≤ n) (p : ℝ) (hp : 1 ≤ p) :
@@ -2401,13 +2384,13 @@ theorem torusSchwartz_lp_generates (n : ℕ) (hn : 1 ≤ n) (p : ℝ) (hp : 1 �
 
 end TorusLp
 
-/-- Paper: (D.1.10.12), p. 786. Multiply a rapidly decreasing sequence
+/-- Paper: (D.1.10.12), p. 1052. Multiply a rapidly decreasing sequence
 by the integer coordinate monomial. -/
 def latticeSchwartzMonomial {r : ℕ} (γ : Fin r → ℕ)
     (f : RapidDecaySequence r) (a : Fin r → ℤ) : ℂ :=
   (∏ i, (a i : ℂ) ^ γ i) * f a
 
-/-- Paper: (D.1.10.12), p. 786. The zero weight leaves the sequence unchanged.
+/-- Paper: (D.1.10.12), p. 1052. The zero weight leaves the sequence unchanged.
 Deviation: Sanity check on the weight. -/
 theorem latticeSchwartzMonomial_zero {r : ℕ} (f : RapidDecaySequence r) (a : Fin r → ℤ) :
     latticeSchwartzMonomial 0 f a = f a := by
@@ -2942,7 +2925,7 @@ private theorem latticeSchwartz_sup_generates_aux (r : ℕ) :
 
 end LatticeSchwartzSupAux
 
-/-- Paper: Example D.1.10.5, p. 786. The weighted sup norms generate the
+/-- Paper: Example D.1.10.5, p. 1052. The weighted sup norms generate the
 rapidly decreasing sequence topology on the integer lattice. -/
 theorem latticeSchwartz_sup_generates (r : ℕ) :
     GeneratesSeminormTopology (fun γ : Fin r → ℕ ↦ fun f : RapidDecaySequence r ↦
@@ -2951,45 +2934,51 @@ theorem latticeSchwartz_sup_generates (r : ℕ) :
 
 /-- For counting measure, bound the monomial Lᵖ norm by its absolute sum and then by
 the rapid-decay bound of the same total degree. -/
-private theorem latticeSchwartz_lp_le_bound {r : ℕ} (p : ℕ) (hp : 1 ≤ p)
+private theorem latticeSchwartz_lp_le_bound {r : ℕ} (p : ℝ) (hp : 1 ≤ p)
     (γ : Fin r → ℕ) (f : RapidDecaySequence r) :
-    eLpNorm (latticeSchwartzMonomial γ f) p Measure.count ≤
+    eLpNorm (latticeSchwartzMonomial γ f) (ENNReal.ofReal p) Measure.count ≤
       rapidDecaySequenceBound (∑ i, γ i) f.val := by
   let g := latticeSchwartzMonomial γ f
   let S := ∑' a, ‖g a‖ₑ
   have hS : S ≤ rapidDecaySequenceBound (∑ i, γ i) f.val :=
     tsum_le_tsum (latticeSchwartzMonomial_enorm_le γ f)
   refine le_trans ?_ hS
-  obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : p ≠ 0)
+  have hp₀ : 0 < p := zero_lt_one.trans_le hp
   have hm : AEStronglyMeasurable g Measure.count := (measurable_of_countable g).aestronglyMeasurable
-  rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal (by positivity) (by simp) hm, lintegral_count,
-    ENNReal.toReal_natCast, one_div, ENNReal.rpow_inv_le_iff (by positivity)]
-  simp only [ENNReal.rpow_natCast, pow_succ]
+  rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal (ENNReal.ofReal_ne_zero_iff.mpr hp₀)
+    ENNReal.ofReal_ne_top hm, lintegral_count, ENNReal.toReal_ofReal hp₀.le, one_div,
+    ENNReal.rpow_inv_le_iff hp₀]
+  have hpow (x : ℝ≥0∞) : x ^ p = x ^ (p - 1) * x := by
+    simpa only [sub_add_cancel, ENNReal.rpow_one] using
+      ENNReal.rpow_add_of_nonneg (x := x) (p - 1) 1 (sub_nonneg.mpr hp) zero_le_one
+  simp only [hpow]
   calc
-    ∑' a, ‖g a‖ₑ ^ n * ‖g a‖ₑ ≤ ∑' a, S ^ n * ‖g a‖ₑ := by
-      gcongr with a
-      exact le_tsum (fun b ↦ ‖g b‖ₑ) a
-    _ = S ^ n * S := ENNReal.tsum_mul_left
+    ∑' a, ‖g a‖ₑ ^ (p - 1) * ‖g a‖ₑ ≤ ∑' a, S ^ (p - 1) * ‖g a‖ₑ := by
+      exact tsum_le_tsum fun a ↦ mul_le_mul_left
+        (ENNReal.rpow_le_rpow (le_tsum (fun b ↦ ‖g b‖ₑ) a) (sub_nonneg.mpr hp)) _
+    _ = S ^ (p - 1) * S := ENNReal.tsum_mul_left
 
-/-- Paper: Example D.1.10.5, p. 786. The counting-measure Lᵖ seminorms of
-the monomial-weighted sequences generate the rapidly decreasing sequence topology. -/
-theorem latticeSchwartz_lp_generates (r p : ℕ) (hp : 1 ≤ p) :
-    GeneratesLpSeminorms (Measure.count : Measure (Fin r → ℤ)) (p : ℝ≥0∞)
+/-- Paper: Example D.1.10.5, p. 1052. For each real p at least one, the counting-measure
+Lᵖ norms of the monomial-weighted sequences generate the rapidly decreasing sequence topology. -/
+theorem latticeSchwartz_lp_generates (r : ℕ) (p : ℝ) (hp : 1 ≤ p) :
+    GeneratesLpSeminorms (Measure.count : Measure (Fin r → ℤ)) (ENNReal.ofReal p)
       (latticeSchwartzMonomial (r := r)) := by
   classical
-  let : Fact (1 ≤ (p : ℝ≥0∞)) := ⟨by exact_mod_cast hp⟩
+  let q := ENNReal.ofReal p
+  have hq : 1 ≤ q := by simpa only [ENNReal.ofReal_one] using ENNReal.ofReal_le_ofReal hp
+  let : Fact (1 ≤ q) := ⟨hq⟩
   let μ : Measure (Fin r → ℤ) := Measure.count
-  have hm (γ : Fin r → ℕ) (f : RapidDecaySequence r) : MemLp (latticeSchwartzMonomial γ f) p μ :=
+  have hm (γ : Fin r → ℕ) (f : RapidDecaySequence r) : MemLp (latticeSchwartzMonomial γ f) q μ :=
     (latticeSchwartz_lp_le_bound p hp γ f).trans_lt (f.property _)
-  let T (γ : Fin r → ℕ) : RapidDecaySequence r →ₗ[ℂ] Lp ℂ p μ :=
+  let T (γ : Fin r → ℕ) : RapidDecaySequence r →ₗ[ℂ] Lp ℂ q μ :=
     { toFun := fun f ↦ (hm γ f).toLp _
       map_add' := fun f g ↦ (hm γ (f + g)).toLp_congr ((hm γ f).add (hm γ g))
         (ae_of_all _ (latticeSchwartzMonomial_add γ f g))
       map_smul' := fun c f ↦ (hm γ (c • f)).toLp_congr ((hm γ f).const_smul c)
         (ae_of_all _ (latticeSchwartzMonomial_smul γ c f)) }
-  let Q (γ : Fin r → ℕ) := (normSeminorm ℂ (Lp ℂ p μ)).comp (T γ)
+  let Q (γ : Fin r → ℕ) := (normSeminorm ℂ (Lp ℂ q μ)).comp (T γ)
   have hQ (γ : Fin r → ℕ) (f : RapidDecaySequence r) :
-      ENNReal.ofReal (Q γ f) = eLpNorm (latticeSchwartzMonomial γ f) p μ := by
+      ENNReal.ofReal (Q γ f) = eLpNorm (latticeSchwartzMonomial γ f) q μ := by
     exact (congrArg ENNReal.ofReal (Lp.norm_toLp _ (hm γ f))).trans (ENNReal.ofReal_toReal (hm γ f).eLpNorm_ne_top)
   obtain ⟨P, hP, hval⟩ := latticeSchwartz_sup_generates r
   have hval' γ f := congrArg ENNReal.toReal (hval γ f)
@@ -2998,7 +2987,8 @@ theorem latticeSchwartz_lp_generates (r p : ℕ) (hp : 1 ≤ p) :
     intro f
     apply (ENNReal.ofReal_le_ofReal_iff (apply_nonneg _ _)).mp
     rw [hval, hQ]
-    exact iSup_le fun a ↦ eNorm_le_eLpNorm_count (p := (p : ℝ≥0∞)) (latticeSchwartzMonomial γ f) a (by exact_mod_cast (by omega : p ≠ 0))
+    exact iSup_le fun a ↦ eNorm_le_eLpNorm_count (p := q) (latticeSchwartzMonomial γ f) a
+      (zero_lt_one.trans_le hq).ne'
   refine ⟨hm, Q, hP.congr (Seminorm.IsBounded.of_real fun γ ↦ ?_)
     (Seminorm.IsBounded.of_real fun γ ↦ ?_), hQ⟩
   · obtain ⟨C, _, t, ht⟩ := rapidDecay_controlled_by_sup (∑ i, γ i) P hval'
@@ -3096,13 +3086,13 @@ section ElementaryOperators
 variable {G : Type*} [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G]
   [T2Space G] [LocallyCompactSpace G]
 
-/-- Paper: Proposition D.1.10.6(3)–(4), p. 787. Repeat the first-order operator
+/-- Paper: Proposition D.1.10.6(3)–(4), p. 1053. Repeat the first-order operator
 in each direction according to its multi-index and compose the resulting operators. -/
 def bruhatDiffMonomial {d : ℕ} (a : Fin d → LCATopologicalLie G) (α : Fin d → ℕ) :
     bruhatDiffAlgebra G :=
   bruhatDiffWord ((List.finRange d).flatMap fun j ↦ List.replicate (α j) (a j))
 
-/-- Paper: Proposition D.1.10.6(3)–(4), p. 787. The multi-index of weight one in
+/-- Paper: Proposition D.1.10.6(3)–(4), p. 1053. The multi-index of weight one in
 one direction gives the corresponding first-order operator.
 Deviation: Sanity check on repetition of directions. -/
 theorem bruhatDiffMonomial_single {d : ℕ} (a : Fin d → LCATopologicalLie G) (j : Fin d) :
@@ -3123,7 +3113,7 @@ theorem bruhatDiffMonomial_single {d : ℕ} (a : Fin d → LCATopologicalLie G) 
     subst hij
     exact List.eq_of_mem_replicate hi
 
-/-- Paper: Proposition D.1.10.6(1)–(2), p. 787. Differentiate a Schwartz–Bruhat
+/-- Paper: Proposition D.1.10.6(1)–(2), p. 1053. Differentiate a Schwartz–Bruhat
 function and multiply it by the symbol of the dual operator through biduality. -/
 def bruhatDiffSymbolWeightedApply (b : G ≃ₜ* PontryaginDual (PontryaginDual G))
     (D : bruhatDiffAlgebra G) (E : bruhatDiffAlgebra (PontryaginDual G))
@@ -3131,7 +3121,7 @@ def bruhatDiffSymbolWeightedApply (b : G ≃ₜ* PontryaginDual (PontryaginDual 
   bruhatDiffSymbol E (b x) *
     (D.val ⟨f, (mem_bruhatSmoothSubmodule_iff _).2 (schwartzBruhat_isBruhatSmooth f)⟩).val x
 
-/-- Paper: Proposition D.1.10.6(1)–(2), p. 787. Applying the pair of identity
+/-- Paper: Proposition D.1.10.6(1)–(2), p. 1053. Applying the pair of identity
 operators returns the original function.
 Deviation: Sanity check on the symbol and application conventions. -/
 theorem bruhatDiffSymbolWeightedApply_one
@@ -4116,7 +4106,7 @@ variable
 
 include ha hspan ha' hspan'
 
-/-- Paper: Proposition D.1.10.6(3), p. 787. The monomials in any pair of real
+/-- Paper: Proposition D.1.10.6(3), p. 1053. The monomials in any pair of real
 first-order bases suffice for the sup family. -/
 theorem elementarySchwartz_basisSup_generates :
     GeneratesSeminormTopology (fun i : (Fin d → ℕ) × (Fin d' → ℕ) ↦
@@ -4127,7 +4117,7 @@ theorem elementarySchwartz_basisSup_generates :
     (bruhatWeighted_sup_generates e b hb)
 
 omit ha hspan ha' hspan' in
-/-- Paper: Proposition D.1.10.6(1), p. 787. The sup norms of the symbol-weighted
+/-- Paper: Proposition D.1.10.6(1), p. 1053. The sup norms of the symbol-weighted
 derivatives for arbitrary pairs of invariant operators generate the Schwartz topology. -/
 theorem elementarySchwartz_operatorSup_generates :
     GeneratesSeminormTopology (fun i : bruhatDiffAlgebra G × bruhatDiffAlgebra (PontryaginDual G) ↦
@@ -4201,29 +4191,28 @@ private theorem elementarySchwartz_operatorLp_finite [MeasurableSpace G] [BorelS
     (continuous_const.mul (ρ.continuous.comp continuous_ofAdd)).measurable C (hC x) _ (hCts _ f).measurable
 
 omit ha hspan ha' hspan' in
-/-- Paper: Proposition D.1.10.6(2), p. 787. For each integer q at least one,
+/-- Paper: Proposition D.1.10.6(2), p. 1053. For each real q at least one,
 the Lᵠ norms of the symbol-weighted derivatives generate the Schwartz topology. -/
 theorem elementarySchwartz_operatorLp_generates [MeasurableSpace G] [BorelSpace G]
-    (μ : Measure G) [μ.IsHaarMeasure] (q : ℕ) (hq : 1 ≤ q) :
-    GeneratesLpSeminorms μ (q : ℝ≥0∞)
+    (μ : Measure G) [μ.IsHaarMeasure] (q : ℝ) (hq : 1 ≤ q) :
+    GeneratesLpSeminorms μ (ENNReal.ofReal q)
       (fun i : bruhatDiffAlgebra G × bruhatDiffAlgebra (PontryaginDual G) ↦
         bruhatDiffSymbolWeightedApply b i.1 i.2) := by
-  exact elementarySchwartz_operatorLp_finite e b hb μ q (by exact_mod_cast hq) (by simp)
+  exact elementarySchwartz_operatorLp_finite e b hb μ (ENNReal.ofReal q)
+    (by simpa only [ENNReal.ofReal_one] using ENNReal.ofReal_le_ofReal hq) ENNReal.ofReal_ne_top
 
-/-- Paper: Proposition D.1.10.6(4), p. 787. The monomials in any pair of real
-first-order bases suffice for each finite integer Lᵠ family. -/
+/-- Paper: Proposition D.1.10.6(4), p. 1053. The monomials in any pair of real
+first-order bases suffice for the Lᵠ family at each real q at least one. -/
 theorem elementarySchwartz_basisLp_generates [MeasurableSpace G] [BorelSpace G]
-    (μ : Measure G) [μ.IsHaarMeasure] (q : ℕ) (hq : 1 ≤ q) :
-    GeneratesLpSeminorms μ (q : ℝ≥0∞)
+    (μ : Measure G) [μ.IsHaarMeasure] (q : ℝ) (hq : 1 ≤ q) :
+    GeneratesLpSeminorms μ (ENNReal.ofReal q)
       (fun i : (Fin d → ℕ) × (Fin d' → ℕ) ↦
         bruhatDiffSymbolWeightedApply b (bruhatDiffMonomial a i.1)
           (bruhatDiffMonomial a' i.2)) := by
-  exact generatesLpSeminorms_of_span_eq (by exact_mod_cast hq) _ _
+  exact generatesLpSeminorms_of_span_eq
+    (by simpa only [ENNReal.ofReal_one] using ENNReal.ofReal_le_ofReal hq) _ _
     (bruhatWeightedLinear_monomial_span b a a' hspan hspan')
     (elementarySchwartz_operatorLp_generates e b hb μ q hq)
-
--- TODO(paper-gap): On p. 789 the proof uses convergence in the new seminorm
--- to identify its value at the limit before proving its continuity.
 
 end ElementaryOperators
 
@@ -4232,14 +4221,14 @@ section IdeleClassSeminorms
 variable {G : Type*} [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G]
   [T2Space G] [LocallyCompactSpace G]
 
-/-- Paper: Proposition D.1.10.7, p. 789. Realize the space of k-invariant
+/-- Paper: Proposition D.1.10.7, p. 1056. Realize the space of k-invariant
 Schwartz–Bruhat functions as a submodule with the inherited topology. -/
 def schwartzBruhatInvariantSubmodule (k : Subgroup G) : Submodule ℂ (SchwartzBruhat G) :=
   let ev (x : G) : SchwartzBruhat G →ₗ[ℂ] ℂ :=
     (LinearMap.proj x).comp (schwartzBruhatSubmodule G).subtype
   ⨅ (g : G) (u : k), (ev (g * u.val) - ev g).ker
 
-/-- Paper: Proposition D.1.10.7, p. 789. The fixed submodule consists exactly
+/-- Paper: Proposition D.1.10.7, p. 1056. The fixed submodule consists exactly
 of the functions invariant under translation by the subgroup.
 Deviation: Sanity check on the fixed subspace used for S(k,G). -/
 theorem mem_schwartzBruhatInvariantSubmodule_iff
@@ -4251,7 +4240,7 @@ theorem mem_schwartzBruhatInvariantSubmodule_iff
   rw [LinearMap.mem_ker]
   exact sub_eq_zero
 
-/-- Paper: (D.1.10.15), p. 789. The helper takes the compact-direction and norm-section
+/-- Paper: (D.1.10.15), p. 1056. The helper takes the compact-direction and norm-section
 derivatives at `x` and multiplies by a weight evaluated at the absolute logarithm of `t`.
 
 Deviation: The weight parameter is independent of `x`. Taking `t = n x` and
@@ -4277,7 +4266,7 @@ theorem bruhatDiffMonomial_zero {d : ℕ} (a : Fin d → LCATopologicalLie G) :
   rw [bruhatDiffMonomial, h]
   rfl
 
-/-- Paper: (D.1.10.15), p. 789. At zero differential orders the value at `x` is
+/-- Paper: (D.1.10.15), p. 1056. At zero differential orders the value at `x` is
 multiplied by the weight at the absolute logarithm of `t`. Taking `t = n x` gives the
 norm argument in the printed expression. -/
 theorem ideleClassWeightedDeriv_zero {d : ℕ} (n : G →* ℝ≥0ˣ) (τ : ℝ≥0ˣ →ₜ* G)
@@ -4308,7 +4297,7 @@ local instance : LocallyCompactSpace C₀[F] := isClosed_connectedComponent.loca
 local instance : LocallyCompactSpace C₁[F] :=
   (ideleClassGroup_finiteness F).1.locallyCompactSpace
 
-/-- Paper: Remark D.1.10.8, p. 789. Every continuous one-parameter subgroup
+/-- Paper: Remark D.1.10.8, p. 1056. Every continuous one-parameter subgroup
 of the norm-one idele classes has image in their identity component. -/
 theorem normOneIdeleClass_direction_mem_connectedComponent
     (γ : LCATopologicalLie C₁[F]) (t : ℝ) :
@@ -4317,20 +4306,14 @@ theorem normOneIdeleClass_direction_mem_connectedComponent
   exact (isPreconnected_range γ.continuous).subset_connectedComponent
     ⟨1, map_one γ⟩ ⟨_, rfl⟩
 
--- TODO(paper-gap): In D.1.10.9 the subgroup Γ is unbound. The stage S(k,C_F) in
--- the title and conclusion uses the full group, which is compactly generated.
--- TODO(paper-gap): On p. 791 the proof claims generation on the entire LF-space.
--- Over ℚ, fixed radial bumps times indicators of shrinking open subgroups of
--- the norm-one group tend to zero in the listed Lᵖ norms but retain their value at 1.
-
-/-- Paper: (D.1.10.17) and (D.1.10.20), pp. 790–791. Evaluate the weighted
+/-- Paper: (D.1.10.17) and (D.1.10.20), pp. 1060–1061. Evaluate the weighted
 directional derivative in the product chart of a norm section and its kernel. -/
 def ideleClassProductWeightedDeriv {d : ℕ} (n : G →* ℝ≥0ˣ) (τ : ℝ≥0ˣ →ₜ* G)
     (γ : Fin d → LCATopologicalLie n.ker) (m : ℕ) (α : Fin d → ℕ) (weight : ℝ → ℝ)
     (f : SchwartzBruhat G) (z : ℝ≥0ˣ × n.ker) : ℂ :=
   ideleClassWeightedDeriv n τ γ m α weight f z.1 (τ z.1 * z.2.val)
 
-/-- Paper: (D.1.10.17) and (D.1.10.20), pp. 790–791. At zero differential orders
+/-- Paper: (D.1.10.17) and (D.1.10.20), pp. 1060–1061. At zero differential orders
 and unit weight evaluation is at the idele class represented by the product chart.
 Deviation: Sanity check on the section and kernel factors. -/
 theorem ideleClassProductWeightedDeriv_zero {d : ℕ} (n : G →* ℝ≥0ˣ) (τ : ℝ≥0ˣ →ₜ* G)
@@ -4905,6 +4888,37 @@ private theorem openEmbedding_transport_basis {d : ℕ} (j : H →ₜ* G) (hj : 
   refine ⟨(hu.map' M.toLinearMap M.ker).map' R.subtype R.ker_subtype, ?_⟩
   rw [Set.range_comp, Set.range_comp, ← Submodule.map_span, ← Submodule.map_span, hv,
     Submodule.map_top, M.range, Submodule.map_top, Submodule.range_subtype]
+
+private theorem openEmbedding_lift_basis {d : ℕ} (j : H →ₜ* G) (hj : IsOpenEmbedding j)
+    (δ : Fin d → LCATopologicalLie G)
+    (hδ : LinearIndependent ℝ (fun i ↦ bruhatFirstOrder (δ i)))
+    (hspan : Submodule.span ℝ (range (fun i ↦ bruhatFirstOrder (δ i))) =
+      bruhatDiffDegreeOneReal (G := G)) :
+    ∃ γ : Fin d → LCATopologicalLie H, (∀ i, j.comp (γ i) = δ i) ∧
+      LinearIndependent ℝ (fun i ↦ bruhatFirstOrder (γ i)) ∧
+      Submodule.span ℝ (range (fun i ↦ bruhatFirstOrder (γ i))) =
+        bruhatDiffDegreeOneReal (G := H) := by
+  choose γ hγ using fun i ↦ (openEmbedding_lie_bijective j hj).surjective (δ i)
+  refine ⟨γ, hγ, ?_⟩
+  let U := bruhatDiffDegreeOneReal (G := H)
+  let V := bruhatDiffDegreeOneReal (G := G)
+  obtain ⟨A, hA⟩ := directionOperator_openEquiv j hj
+  let v (i : Fin d) := directionOperator (δ i)
+  have hv : LinearIndependent ℝ v := LinearIndependent.of_comp V.subtype hδ
+  have hs : Submodule.span ℝ (range v) = ⊤ := by
+    apply Submodule.map_injective_of_injective V.subtype_injective
+    rw [Submodule.map_top, Submodule.range_subtype, Submodule.map_span, ← Set.range_comp]
+    exact hspan
+  have he : (fun i ↦ bruhatFirstOrder (γ i)) = U.subtype ∘ A.symm.toLinearMap ∘ v := by
+    funext i
+    have hi : A (directionOperator (γ i)) = v i :=
+      (hA (γ i)).trans (congrArg directionOperator (hγ i))
+    exact congrArg U.subtype ((A.symm_apply_apply _).symm.trans (congrArg A.symm hi))
+  rw [he]
+  refine ⟨(hv.map' A.symm.toLinearMap A.symm.ker).map' U.subtype U.ker_subtype, ?_⟩
+  rw [Set.range_comp, Set.range_comp, ← Submodule.map_span, ← Submodule.map_span, hs,
+    Submodule.map_top, A.symm.range, Submodule.map_top, Submodule.range_subtype]
+
 end OpenLie
 
 section ExtensionDerivatives
@@ -4941,7 +4955,8 @@ private theorem extends_word (j : H →ₜ* G) (v : List (LCATopologicalLie H)) 
     simpa only [List.map_cons, bruhatDiffWord, List.reverse_cons, List.map_append, List.prod_append,
       List.map_cons, List.map_nil, List.prod_cons, List.prod_nil, mul_one] using! h'
 
-private def normKernelMap (j : H →ₜ* G) (n : H →* ℝ≥0ˣ) (m : G →* ℝ≥0ˣ) (hj : ∀ x, m (j x) = n x) :
+/-- A continuous homomorphism preserving the two norm maps restricts to their kernels. -/
+def normKernelMap (j : H →ₜ* G) (n : H →* ℝ≥0ˣ) (m : G →* ℝ≥0ˣ) (hj : ∀ x, m (j x) = n x) :
     n.ker →ₜ* m.ker :=
   ⟨(j.toMonoidHom.comp n.ker.subtype).codRestrict _ (fun x ↦ (hj x.val).trans x.property),
     (j.continuous.comp continuous_subtype_val).subtype_mk _⟩
@@ -5154,34 +5169,7 @@ private abbrev OneParameterSpace (G : Type*) [CommGroup G] [TopologicalSpace G] 
 variable {G H : Type*} [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G]
   [CommGroup H] [TopologicalSpace H] [IsTopologicalGroup H]
 
-private def timeScale (c : ℝ) : LCATopologicalLie (Multiplicative ℝ) :=
-  ⟨(c • LinearMap.id (R := ℝ) (M := ℝ)).toAddMonoidHom.toMultiplicative, continuous_const_mul c⟩
-
-private local instance : SMul ℝ (OneParameterSpace G) := ⟨fun c a ↦ Additive.ofMul (a.toMul.comp (timeScale c))⟩
-private local instance : Module ℝ (OneParameterSpace G) where
-  one_smul a := ContinuousMonoidHom.ext fun t ↦ congrArg a.toMul (one_mul t.toAdd)
-  mul_smul c d a := by
-    apply ContinuousMonoidHom.ext
-    intro t
-    apply congrArg a.toMul
-    change (c * d) * t.toAdd = d * (c * t.toAdd)
-    ring
-  smul_zero c := rfl
-  smul_add c a b := rfl
-  add_smul c d a := by
-    apply ContinuousMonoidHom.ext
-    intro t
-    have h : timeScale (c + d) t = timeScale c t * timeScale d t := by
-      change (c + d) * t.toAdd = c * t.toAdd + d * t.toAdd
-      exact add_mul ..
-    exact (congrArg a.toMul h).trans (map_mul a.toMul _ _)
-  zero_smul a := by
-    apply ContinuousMonoidHom.ext
-    intro t
-    have h : timeScale 0 t = 1 := by
-      change 0 * t.toAdd = 0
-      exact zero_mul _
-    exact (congrArg a.toMul h).trans (map_one a.toMul)
+attribute [local instance] oneParameterModule
 
 private def oneParameterMap (j : G →ₜ* H) : OneParameterSpace G →ₗ[ℝ] OneParameterSpace H where
   toFun a := Additive.ofMul (j.comp a.toMul)
@@ -5314,13 +5302,13 @@ private theorem radial_ker_decompose (n : X →* ℝ≥0ˣ) (hn : Continuous n)
     ∃ (c : ℝ) (b : OneParameterSpace n.ker), a = c • Additive.ofMul (τ.comp positiveRealExpHom) + oneParameterMap (kernelIncl n) b := by
   let c := (logNormHom n hn (a.toMul (Multiplicative.ofAdd 1))).toAdd
   let r : OneParameterSpace X := Additive.ofMul (τ.comp positiveRealExpHom)
-  have hn' (t) : n (a.toMul t) = positiveRealExpHom (timeScale c t) := by
+  have hn' (t) : n (a.toMul t) = positiveRealExpHom (lcaTimeScale c t) := by
     apply posExpEquiv.symm.injective
     exact (lcaTopologicalLie_real ((logNormHom n hn).comp a.toMul) t.toAdd).trans
-      ((mul_comm t.toAdd c).trans (posExpEquiv.symm_apply_apply (timeScale c t)).symm)
+      ((mul_comm t.toAdd c).trans (posExpEquiv.symm_apply_apply (lcaTimeScale c t)).symm)
   let v := (a - c • r).toMul
   have hv (t) : v t ∈ n.ker := by
-    change n (a.toMul t / τ (positiveRealExpHom (timeScale c t))) = 1
+    change n (a.toMul t / τ (positiveRealExpHom (lcaTimeScale c t))) = 1
     rw [map_div, hτ, hn', div_self']
   let b : OneParameterSpace n.ker := Additive.ofMul (⟨v.toMonoidHom.codRestrict _ hv, v.continuous.subtype_mk _⟩ : LCATopologicalLie n.ker)
   refine ⟨c, b, ?_⟩
@@ -5340,7 +5328,7 @@ private theorem kernel_rank_bound (n : X →* ℝ≥0ˣ) (τ : ℝ≥0ˣ →ₜ*
     apply eq_bot_iff.mpr
     rintro ⟨a, c⟩ ha
     have he : j a + c • r = 0 := ha
-    have h (t : Multiplicative ℝ) : (a.toMul t).val * τ (positiveRealExpHom (timeScale c t)) = 1 :=
+    have h (t : Multiplicative ℝ) : (a.toMul t).val * τ (positiveRealExpHom (lcaTimeScale c t)) = 1 :=
       congrArg (fun v : OneParameterSpace X ↦ v.toMul t) he
     have hc : c = 0 := by
       have h' := congrArg n (h (Multiplicative.ofAdd 1))
@@ -5401,8 +5389,8 @@ private theorem oneParameterMap_quotient_surjective (K : Subgroup X) (hk : IsCom
   have : T2Space (X ⧸ K) := quotient_t2_of_compact K hk
   let q : X →ₜ* X ⧸ K := ⟨QuotientGroup.mk' K, QuotientGroup.continuous_mk⟩
   obtain ⟨Z, hZ⟩ := lcaQuotientDual_equiv_annihilator K hk.isClosed
-  obtain ⟨ea, hea⟩ := lcaTopologicalLie_dual (G := X)
-  obtain ⟨eb, heb⟩ := lcaTopologicalLie_dual (G := X ⧸ K)
+  obtain ⟨ea, hea⟩ := lcaTopologicalLie_dual_prev (G := X)
+  obtain ⟨eb, heb⟩ := lcaTopologicalLie_dual_prev (G := X ⧸ K)
   let e := exists_realPontryaginDualEquiv.choose
   intro a
   let g := (e.symm : PontryaginDual (Multiplicative ℝ) →ₜ* Multiplicative ℝ).comp
@@ -6021,7 +6009,7 @@ private theorem component_stages_of_rank (n : X →* ℝ≥0ˣ) (hn : Continuous
 
 end ComponentStages
 
-/-- Paper: Proposition D.1.10.7, p. 789. On all sufficiently small compact
+/-- Paper: Proposition D.1.10.7, p. 1056. On all sufficiently small compact
 good-subgroup stages of the identity component, weighted sup norms of the radial
 and norm-one directional derivatives generate the Schwartz–Bruhat topology.
 Deviation: The section and directions take values directly in the identity
@@ -6046,10 +6034,190 @@ theorem ideleClassComponent_weightedSup_generates
   let : Module.Finite ℝ (OneParameterSpace C₀[F]) := h.1
   exact component_stages_of_rank n hn τ hτ hker (Module.finrank ℚ F) h.2
 
+/-- Exponentiating the archimedean coordinates gives independent directions in the identity
+component. A class direction determines its based lift through the principal idele quotient. -/
+private theorem ideleClassComponent_archimedeanRank (F : Type u) [Field F] [NumberField F]
+    [Module.Finite ℝ (OneParameterSpace C₀[F])] :
+    Module.finrank ℚ F ≤ Module.finrank ℝ (OneParameterSpace C₀[F]) := by
+  classical
+  let V := mixedEmbedding.mixedSpace F
+  let M := InfiniteAdeleRing.ringEquiv_mixedSpace F
+  have hM : Continuous (M.symm : V → InfiniteAdeleRing F) := by
+    apply continuous_pi
+    intro v
+    by_cases hv : v.IsReal
+    · apply (InfinitePlace.Completion.isometry_extensionEmbeddingOfIsReal hv).isEmbedding.continuous_iff.mpr
+      have hp : Continuous (fun x : V ↦ x.1 ⟨v, hv⟩) := (continuous_apply _).comp continuous_fst
+      exact hp.congr fun x ↦ (congrArg (fun y : V ↦ y.1 ⟨v, hv⟩) (M.apply_symm_apply x)).symm
+    · have hc := InfinitePlace.not_isReal_iff_isComplex.mp hv
+      apply (InfinitePlace.Completion.isometry_extensionEmbedding v).isEmbedding.continuous_iff.mpr
+      have hp : Continuous (fun x : V ↦ x.2 ⟨v, hc⟩) := (continuous_apply _).comp continuous_snd
+      exact hp.congr fun x ↦ (congrArg (fun y : V ↦ y.2 ⟨v, hc⟩) (M.apply_symm_apply x)).symm
+  let expU (x : V) : Vˣ :=
+    ⟨NormedSpace.exp x, NormedSpace.exp (-x),
+      by rw [← NormedSpace.exp_add, add_neg_cancel, NormedSpace.exp_zero],
+      by rw [← NormedSpace.exp_add, neg_add_cancel, NormedSpace.exp_zero]⟩
+  let expHom : Multiplicative V →ₜ* Vˣ :=
+    { toFun := fun x ↦ expU x.toAdd
+      map_one' := Units.ext NormedSpace.exp_zero
+      map_mul' := fun _ _ ↦ Units.ext NormedSpace.exp_add
+      continuous_toFun := Units.continuous_iff.mpr
+        ⟨NormedSpace.exp_continuous.comp continuous_toAdd,
+          NormedSpace.exp_continuous.comp continuous_toAdd.neg⟩ }
+  let fromArch : V →* 𝔸[F] :=
+    (MonoidHom.inl _ _).comp M.symm.toMonoidHom
+  have hArch : Continuous fromArch := hM.prodMk continuous_const
+  let e : Multiplicative V →ₜ* 𝕀[F] :=
+    (⟨Units.map fromArch, hArch.units_map fromArch⟩ : Vˣ →ₜ* 𝕀[F]).comp expHom
+  let curve (v : V) : LCATopologicalLie 𝕀[F] :=
+    e.comp ⟨(LinearMap.toSpanSingleton ℝ V v).toAddMonoidHom.toMultiplicative,
+      continuous_ofAdd.comp (continuous_toAdd.smul continuous_const)⟩
+  let N := IdeleGroup.principalSubgroup (𝓞 F) F
+  let q : 𝕀[F] →ₜ* C[F] := ⟨QuotientGroup.mk' N, QuotientGroup.continuous_mk⟩
+  have hcov : IsCoveringMap q :=
+    (N.isQuotientCoveringMap ((ideleGroup_quotient.{u, 0} F).2.2.1)).isCoveringMap
+  have : PreconnectedSpace (Multiplicative ℝ) := inferInstanceAs (PreconnectedSpace ℝ)
+  have hmem (v : V) (t : Multiplicative ℝ) : q (curve v t) ∈ C₀[F] :=
+    (isPreconnected_range (q.comp (curve v)).continuous).subset_connectedComponent
+      ⟨1, map_one (q.comp (curve v))⟩ ⟨t, rfl⟩
+  let L : V →ₗ[ℝ] OneParameterSpace C₀[F] :=
+    { toFun := fun v ↦ Additive.ofMul
+        (⟨(q.comp (curve v)).toMonoidHom.codRestrict _ (hmem v),
+          (q.comp (curve v)).continuous.subtype_mk _⟩ : LCATopologicalLie C₀[F])
+      map_add' := fun x y ↦ ContinuousMonoidHom.ext fun t ↦ Subtype.ext (by
+        change q (e (Multiplicative.ofAdd (t.toAdd • (x + y)))) =
+          q (e (Multiplicative.ofAdd (t.toAdd • x))) * q (e (Multiplicative.ofAdd (t.toAdd • y)))
+        rw [smul_add]
+        exact (q.comp e).map_mul (Multiplicative.ofAdd _) (Multiplicative.ofAdd _))
+      map_smul' := fun c x ↦ ContinuousMonoidHom.ext fun t ↦ Subtype.ext (by
+        change q (e (Multiplicative.ofAdd (t.toAdd • (c • x)))) =
+          q (e (Multiplicative.ofAdd ((c * t.toAdd) • x)))
+        rw [← smul_assoc, smul_eq_mul, mul_comm t.toAdd c]) }
+  have hL : Injective L := by
+    intro x y hxy
+    have he : q ∘ curve x = q ∘ curve y := funext fun t ↦
+      congrArg (fun a : OneParameterSpace C₀[F] ↦ (a.toMul t).val) hxy
+    have hcurve := hcov.eq_of_comp_eq (curve x).continuous (curve y).continuous he 1
+      ((map_one (curve x)).trans (map_one (curve y)).symm)
+    have hv : (fun t : ℝ ↦ NormedSpace.exp (t • x)) = fun t : ℝ ↦ NormedSpace.exp (t • y) := by
+      funext t
+      have ht := congrArg (fun a : 𝕀[F] ↦ M a.val.1)
+        (congrFun hcurve (Multiplicative.ofAdd t))
+      change M (M.symm (NormedSpace.exp (t • x))) = M (M.symm (NormedSpace.exp (t • y))) at ht
+      simpa only [M.apply_symm_apply] using ht
+    have hd : HasFDerivAt NormedSpace.exp (1 : V →L[ℝ] V) 0 := by
+      convert (NormedSpace.exp_hasFPowerSeriesAt_zero (𝕂 := ℝ) (𝔸 := V)).hasFDerivAt using 1
+      apply ContinuousLinearMap.ext
+      intro z
+      change z = NormedSpace.expSeries ℝ V 1 fun _ ↦ z
+      simp [NormedSpace.expSeries_apply_eq, Nat.factorial]
+    have hderiv (z : V) : deriv (fun t : ℝ ↦ NormedSpace.exp (t • z)) 0 = z := by
+      have hs : HasDerivAt (fun t : ℝ ↦ t • z) z 0 := by
+        simpa only [id_eq, one_smul] using (hasDerivAt_id (0 : ℝ)).smul_const z
+      exact (hd.comp_hasDerivAt_of_eq 0 hs (zero_smul ℝ z).symm).deriv
+    exact (hderiv x).symm.trans
+      ((congrArg (fun f : ℝ → V ↦ deriv f 0) hv).trans (hderiv y))
+  exact (mixedEmbedding.finrank F).symm.trans_le (LinearMap.finrank_le_finrank_of_injective hL)
+
+/-- The norm splitting removes exactly the radial direction from the full space of directions. -/
+private theorem ideleClassComponent_normKernelRank (F : Type u) [Field F] [NumberField F]
+    (τ : ℝ≥0ˣ →ₜ* C₀[F]) (hτ : RightInverse τ ((ideleClassNorm F).comp (C₀[F]).subtype))
+    (hn : Continuous ((ideleClassNorm F).comp (C₀[F]).subtype)) :
+    let n := (ideleClassNorm F).comp (C₀[F]).subtype
+    Module.Finite ℝ (OneParameterSpace n.ker) ∧
+      Module.finrank ℝ (OneParameterSpace n.ker) = d[F] := by
+  let n := (ideleClassNorm F).comp (C₀[F]).subtype
+  have hX := component_rank_bound F
+  let : Module.Finite ℝ (OneParameterSpace C₀[F]) := hX.1
+  have hK := kernel_rank_bound n τ hτ
+  let : Module.Finite ℝ (OneParameterSpace n.ker) := hK.1
+  let r : OneParameterSpace C₀[F] := Additive.ofMul (τ.comp positiveRealExpHom)
+  let L := (oneParameterMap (kernelIncl n)).coprod (LinearMap.toSpanSingleton ℝ _ r)
+  have hL : Surjective L := fun a ↦ by
+    obtain ⟨c, b, hb⟩ := radial_ker_decompose n hn τ hτ a
+    exact ⟨(b, c), (add_comm _ _).trans hb.symm⟩
+  have hle : Module.finrank ℝ (OneParameterSpace C₀[F]) ≤
+      Module.finrank ℝ (OneParameterSpace n.ker) + 1 := by
+    simpa only [Module.finrank_prod, Module.finrank_self] using LinearMap.finrank_le_finrank_of_surjective hL
+  have hlo := ideleClassComponent_archimedeanRank F
+  have hupper := hK.2.trans hX.2
+  have hlower := hlo.trans hle
+  refine ⟨hK.1, ?_⟩
+  change Module.finrank ℝ (OneParameterSpace n.ker) = Module.finrank ℚ F - 1
+  omega
+
+/-- Every norm-one class direction lies in the identity component of the full class group
+and thus lifts uniquely to the norm kernel on that component. -/
+private theorem ideleClassComponent_normKernel_lie_bijective (F : Type u) [Field F] [NumberField F] :
+    let n := (ideleClassNorm F).comp (C₀[F]).subtype
+    let j : C₀[F] →ₜ* C[F] := ⟨(C₀[F]).subtype, continuous_subtype_val⟩
+    Bijective (oneParameterMap (normKernelMap j n (ideleClassNorm F) (fun _ ↦ rfl))) := by
+  let n := (ideleClassNorm F).comp (C₀[F]).subtype
+  constructor
+  · intro a b hab
+    apply ContinuousMonoidHom.ext
+    intro t
+    apply Subtype.ext
+    apply Subtype.ext
+    exact congrArg (fun v : OneParameterSpace C₁[F] ↦ (v.toMul t).val) hab
+  · intro a
+    let v := (kernelIncl (ideleClassNorm F)).comp a.toMul
+    have : PreconnectedSpace (Multiplicative ℝ) := inferInstanceAs (PreconnectedSpace ℝ)
+    have hm (t : Multiplicative ℝ) : v t ∈ C₀[F] :=
+      (isPreconnected_range v.continuous).subset_connectedComponent ⟨1, map_one v⟩ ⟨t, rfl⟩
+    let b : LCATopologicalLie C₀[F] := ⟨v.toMonoidHom.codRestrict _ hm, v.continuous.subtype_mk _⟩
+    have hb (t : Multiplicative ℝ) : b t ∈ n.ker := (a.toMul t).property
+    let c : LCATopologicalLie n.ker := ⟨b.toMonoidHom.codRestrict _ hb, b.continuous.subtype_mk _⟩
+    exact ⟨Additive.ofMul c, ContinuousMonoidHom.ext fun _ ↦ Subtype.ext rfl⟩
+
+/-- Paper: Proposition D.1.10.7, p. 1056. The proof on p. 1056 chooses one family of
+component directions for all sufficiently small fixed stages. Their images in the global
+norm-one class group give the basis of first-order operators used in D.1.10.9 on p. 1059. -/
+theorem ideleClassComponent_exists_weightedSup_basis
+    (τ : ℝ≥0ˣ →ₜ* C₀[F]) (hτ : RightInverse τ ((ideleClassNorm F).comp (C₀[F]).subtype)) :
+    let n := (ideleClassNorm F).comp (C₀[F]).subtype
+    let j : C₀[F] →ₜ* C[F] := ⟨(C₀[F]).subtype, continuous_subtype_val⟩
+    let incl := normKernelMap j n (ideleClassNorm F) (fun _ ↦ rfl)
+    ∃ γ : Fin d[F] → LCATopologicalLie n.ker,
+      LinearIndependent ℝ (fun i ↦ bruhatFirstOrder (incl.comp (γ i))) ∧
+      Submodule.span ℝ (range (fun i ↦ bruhatFirstOrder (incl.comp (γ i)))) =
+        bruhatDiffDegreeOneReal (G := C₁[F]) ∧
+      ∃ k₀ : Subgroup C₀[F], IsCompact (k₀ : Set C₀[F]) ∧ IsBruhatGoodSubgroup k₀ ∧
+        ∀ k : Subgroup C₀[F], k ≤ k₀ → IsCompact (k : Set C₀[F]) → IsBruhatGoodSubgroup k →
+          GeneratesSeminormTopology
+            (fun i : ℕ × ℕ × (Fin d[F] → ℕ) ↦ fun f : schwartzBruhatInvariantSubmodule k ↦
+              ⨆ x : C₀[F], (‖ideleClassWeightedDeriv n τ γ i.2.1 i.2.2
+                (fun t ↦ 1 + t ^ i.1) f.val (n x) x‖₊ : ℝ≥0∞)) := by
+  let n := (ideleClassNorm F).comp (C₀[F]).subtype
+  let j : C₀[F] →ₜ* C[F] := ⟨(C₀[F]).subtype, continuous_subtype_val⟩
+  let incl := normKernelMap j n (ideleClassNorm F) (fun _ ↦ rfl)
+  have hn : Continuous n := (ideleGroup_quotient.{u, 0} F).2.2.2.2.2.2.2.2.1.comp continuous_subtype_val
+  have hker : IsCompact (n.ker : Set C₀[F]) :=
+    isClosed_connectedComponent.isClosedEmbedding_subtypeVal.isCompact_preimage
+      (isCompact_iff_compactSpace.mpr (ideleClassGroup_finiteness F).2.1)
+  obtain ⟨hfinite, hrank⟩ := ideleClassComponent_normKernelRank F τ hτ hn
+  let : Module.Finite ℝ (OneParameterSpace n.ker) := hfinite
+  let B := Module.finBasisOfFinrankEq ℝ (OneParameterSpace n.ker) hrank
+  let γ (i : Fin d[F]) := (B i).toMul
+  have hincl : Bijective (oneParameterMap incl) := ideleClassComponent_normKernel_lie_bijective F
+  let M := bruhatDiffDegreeOneReal (G := C₁[F])
+  let L := (M.subtype.comp firstOrderLinear).comp (oneParameterMap incl)
+  have hL : Injective L :=
+    (M.injective_subtype.comp directionOperator_bijective.1).comp hincl.1
+  let k₀ := (exists_bruhatGoodSubgroup (G := C₀[F])).choose
+  have hk₀ := (exists_bruhatGoodSubgroup (G := C₀[F])).choose_spec
+  have hkc : IsCompact (k₀ : Set C₀[F]) := by
+    rw [← lcaDualAnnihilator_annihilator k₀ hk₀.1]
+    exact isCompact_lcaDualAnnihilator _ hk₀.2.1
+  refine ⟨γ, ?_, image_firstOrder_span γ B.span_eq incl hincl.2, k₀, hkc, hk₀, ?_⟩
+  · exact B.linearIndependent.map' L (LinearMap.ker_eq_bot.mpr hL)
+  · exact fun k _ hk hg ↦ component_fixed_stage n hn τ hτ hker B B.span_eq k hk hg
+
 end ComponentDirections
 
-section Global
 local instance : MeasurableSpace C[F] := borel _
+
+section Global
 
 variable (τ : ℝ≥0ˣ →ₜ* C[F]) (hτ : RightInverse τ (ideleClassNorm F))
 variable (γ : Fin d[F] → LCATopologicalLie C₁[F])
@@ -6062,11 +6230,9 @@ include hτ hγ hspan
 
 local notation "μ₁[" F "]" => positiveRealHaar.prod (normOneIdeleClassTamagawaMeasure F)
 
-/-- Paper: Proposition D.1.10.9(1), p. 790. For sufficiently small compact
+/-- Paper: Proposition D.1.10.9(1), p. 1058. For sufficiently small compact
 good subgroups, the weighted Lᵖ norms using one plus powers of the absolute
-log norm generate the topology on the fixed subspace.
-Deviation: The norm-one directions are specified by their real basis property
-and the integration measure is the product in (D.1.10.17). -/
+log norm generate the topology on the fixed subspace. -/
 theorem ideleClass_weightedLp_generates :
     ∃ k₀ : Subgroup C[F], IsCompact (k₀ : Set C[F]) ∧ IsBruhatGoodSubgroup k₀ ∧
       ∀ k : Subgroup C[F], k ≤ k₀ → IsCompact (k : Set C[F]) → IsBruhatGoodSubgroup k →
@@ -6094,9 +6260,8 @@ theorem ideleClass_weightedLp_generates :
     (normOneIdeleClassTamagawaMeasure F) γ hspan k hk hg (ENNReal.ofReal p)
     (by simpa only [ENNReal.ofReal_one] using ENNReal.ofReal_le_ofReal hp) ENNReal.ofReal_ne_top⟩
 
-/-- Paper: Proposition D.1.10.9(2), p. 790. Powers of the absolute log norm
-alone give an Lᵖ seminorm family generating the same fixed-subspace topology.
-Deviation: The norm-one directions are specified by their real basis property. -/
+/-- Paper: Proposition D.1.10.9(2), p. 1058. Powers of the absolute log norm
+alone give an Lᵖ seminorm family generating the same fixed-subspace topology. -/
 theorem ideleClass_logPowerLp_generates :
     ∃ k₀ : Subgroup C[F], IsCompact (k₀ : Set C[F]) ∧ IsBruhatGoodSubgroup k₀ ∧
       ∀ k : Subgroup C[F], k ≤ k₀ → IsCompact (k : Set C[F]) → IsBruhatGoodSubgroup k →
@@ -6110,9 +6275,8 @@ theorem ideleClass_logPowerLp_generates :
       (by simpa only [ENNReal.ofReal_one] using ENNReal.ofReal_le_ofReal hp))
     (ideleClass_weightedLp_generates F τ hτ γ hγ hspan)
 
-/-- Paper: Proposition D.1.10.9(3), p. 790. Absolute values of arbitrary complex
-polynomials in the absolute log norm give a generating Lᵖ family on the fixed stage.
-Deviation: The norm-one directions are specified by their real basis property. -/
+/-- Paper: Proposition D.1.10.9(3), p. 1058. Absolute values of arbitrary complex
+polynomials in the absolute log norm give a generating Lᵖ family on the fixed stage. -/
 theorem ideleClass_logPolynomialLp_generates :
     ∃ k₀ : Subgroup C[F], IsCompact (k₀ : Set C[F]) ∧ IsBruhatGoodSubgroup k₀ ∧
       ∀ k : Subgroup C[F], k ≤ k₀ → IsCompact (k : Set C[F]) → IsBruhatGoodSubgroup k →
@@ -6137,9 +6301,86 @@ local notation "Cₛ₁[" F ", " S "]" => MonoidHom.ker (sIdeleClassNorm F S)
 
 local instance : T2Space Cₛ[F, S] := (sIdeleClassNorm_descent F S).1
 local instance : LocallyCompactSpace Cₛ[F, S] := (sIdeleClassNorm_descent F S).2.1
-local instance : LocallyCompactSpace Cₛ₁[F, S] :=
-  (sIdeleClassGroup_finiteness F S).1.locallyCompactSpace
 local instance : MeasurableSpace Cₛ₁[F, S] := borel _
+
+/-- Paper: Proposition D.1.10.10, p. 1061. Class insertion preserves the norm
+because the components outside S are local units. -/
+theorem sIdeleClassInsertion_norm (x : Cₛ[F, S]) :
+    ideleClassNorm F (sIdeleClassInsertion F S x) = sIdeleClassNorm F S x := by
+  obtain ⟨j, _, hjNorm, hjRep⟩ := sIdeleClassGroup_openEmbedding F S
+  exact (sIdeleClassInsertion_unique F S).2 j hjRep ▸ hjNorm x
+
+local notation "jₛ[" F ", " S "]" =>
+  ContinuousMonoidHom.mk (sIdeleClassInsertion F S)
+    (IsOpenEmbedding.continuous (sIdeleClassInsertion_isOpenEmbedding F S))
+
+/-- Paper: Proposition D.1.10.10, p. 1061. Insertion on idele classes restricts to
+a continuous homomorphism from the S-local norm-one classes to the global norm-one classes. -/
+def sNormOneIdeleClassInsertion : Cₛ₁[F, S] →ₜ* C₁[F] :=
+  normKernelMap jₛ[F, S] (sIdeleClassNorm F S) (ideleClassNorm F) (sIdeleClassInsertion_norm F S)
+
+/-- Paper: Proposition D.1.10.10, p. 1061. The norm-one class insertion is an open embedding. -/
+theorem sNormOneIdeleClassInsertion_isOpenEmbedding : IsOpenEmbedding (sNormOneIdeleClassInsertion F S) :=
+  normKernelMap_openEmbedding jₛ[F, S] (sIdeleClassInsertion_isOpenEmbedding F S)
+    (sIdeleClassNorm F S) (ideleClassNorm F) (sIdeleClassInsertion_norm F S)
+
+local instance instCompactSpaceSNormOneSec1d : CompactSpace Cₛ₁[F, S] := by
+  let : CompactSpace C₁[F] := (ideleClassGroup_finiteness F).2.1
+  let j := sNormOneIdeleClassInsertion F S
+  have hj := sNormOneIdeleClassInsertion_isOpenEmbedding F S
+  have hclosed : IsClosedEmbedding j :=
+    ⟨hj.isEmbedding, j.toMonoidHom.range.isClosed_of_isOpen hj.isOpen_range⟩
+  exact hclosed.compactSpace
+
+/-- Paper: Proposition D.1.10.10, p. 1061. The image of the S-local norm-one
+classes has finite index in the global norm-one classes. -/
+theorem sNormOneIdeleClassInsertion_finiteIndex :
+    (sNormOneIdeleClassInsertion F S).toMonoidHom.range.FiniteIndex := by
+  let j := sIdeleClassInsertion F S
+  have : Finite (C[F] ⧸ j.range) := (sIdeleClassInsertion_cokernel F S).2
+  have : j.range.FiniteIndex := Subgroup.finiteIndex_of_finite_quotient
+  have hrange : (sNormOneIdeleClassInsertion F S).toMonoidHom.range =
+      j.range.comap (ideleClassNorm F).ker.subtype := by
+    ext x
+    change (∃ y : Cₛ₁[F, S], sNormOneIdeleClassInsertion F S y = x) ↔
+      ∃ y : Cₛ[F, S], j y = x.val
+    constructor
+    · rintro ⟨y, rfl⟩
+      exact ⟨y.val, rfl⟩
+    · rintro ⟨y, hy⟩
+      have hn : sIdeleClassNorm F S y = 1 :=
+        (sIdeleClassInsertion_norm F S y).symm.trans
+          ((congrArg (ideleClassNorm F) hy).trans x.property)
+      exact ⟨⟨y, hn⟩, Subtype.ext hy⟩
+  rw [hrange]
+  infer_instance
+
+/-- Paper: Proposition D.1.10.10, p. 1061. The image of the S-local norm-one
+classes contains the identity component of the global norm-one classes. -/
+theorem sNormOneIdeleClassInsertion_range_contains_connectedComponent :
+    Subgroup.connectedComponentOfOne C₁[F] ≤ (sNormOneIdeleClassInsertion F S).toMonoidHom.range := by
+  let J := (sNormOneIdeleClassInsertion F S).toMonoidHom.range
+  have hOpen : IsOpen (J : Set C₁[F]) := (sNormOneIdeleClassInsertion_isOpenEmbedding F S).isOpen_range
+  have hJ : IsClopen (J : Set C₁[F]) := ⟨J.isClosed_of_isOpen hOpen, hOpen⟩
+  exact hJ.connectedComponent_subset J.one_mem
+
+/-- Paper: Proposition D.1.10.10, p. 1061. Each specified global basis of
+norm-one directions lifts to a local basis with the same parametrizations. -/
+theorem sNormOneIdeleClassInsertion_lift_basis
+    (δ : Fin d[F] → LCATopologicalLie C₁[F])
+    (hδ : LinearIndependent ℝ (fun i ↦ bruhatFirstOrder (δ i)))
+    (hspan : Submodule.span ℝ (range (fun i ↦ bruhatFirstOrder (δ i))) =
+      bruhatDiffDegreeOneReal (G := C₁[F])) :
+    ∃ γ : Fin d[F] → LCATopologicalLie Cₛ₁[F, S],
+      (∀ i, (sNormOneIdeleClassInsertion F S).comp (γ i) = δ i) ∧
+      LinearIndependent ℝ (fun i ↦ bruhatFirstOrder (γ i)) ∧
+      Submodule.span ℝ (range (fun i ↦ bruhatFirstOrder (γ i))) =
+        bruhatDiffDegreeOneReal (G := Cₛ₁[F, S]) := by
+  exact openEmbedding_lift_basis (sNormOneIdeleClassInsertion F S)
+    (sNormOneIdeleClassInsertion_isOpenEmbedding F S) δ hδ hspan
+
+local notation "μₛ₁[" F ", " S "]" =>
+  Measure.comap (sNormOneIdeleClassInsertion F S) (normOneIdeleClassTamagawaMeasure F)
 
 variable (τ : ℝ≥0ˣ →ₜ* Cₛ[F, S]) (hτ : RightInverse τ (sIdeleClassNorm F S))
 variable (γ : Fin d[F] → LCATopologicalLie Cₛ₁[F, S])
@@ -6147,76 +6388,192 @@ variable
   (hγ : LinearIndependent ℝ (fun j ↦ bruhatFirstOrder (γ j)))
   (hspan : Submodule.span ℝ (range (fun j ↦ bruhatFirstOrder (γ j))) =
     bruhatDiffDegreeOneReal (G := Cₛ₁[F, S]))
-variable (μ : Measure Cₛ₁[F, S]) [hμ : μ.IsHaarMeasure]
 
-include hτ hγ hspan hμ
+include hτ hγ hspan
 
--- TODO(paper-gap): The normalization of the measure in (D.1.10.20) refers
--- to (A.3.4.1)(3), which omits the outside-S unit factors from the numerator.
--- The topology assertions below hold for any Haar measure on the full kernel.
-
-/-- Paper: Proposition D.1.10.10(1), p. 791. For sufficiently small compact
+/-- Paper: Proposition D.1.10.10(1), p. 1061. For sufficiently small compact
 good subgroups, the Lᵖ family with weights one plus powers of the absolute log
-S-norm generates the fixed-subspace topology.
-Deviation: The norm-one directions are specified by their real basis property
-and the compact kernel carries any Haar measure. -/
+S-norm generates the fixed-subspace topology with global norm-one Haar measure
+restricted along insertion. -/
 theorem sIdeleClass_weightedLp_generates :
     ∃ k₀ : Subgroup Cₛ[F, S], IsCompact (k₀ : Set Cₛ[F, S]) ∧ IsBruhatGoodSubgroup k₀ ∧
       ∀ k : Subgroup Cₛ[F, S], k ≤ k₀ → IsCompact (k : Set Cₛ[F, S]) → IsBruhatGoodSubgroup k →
-        ∀ p : ℝ, 1 ≤ p → GeneratesLpSeminorms (positiveRealHaar.prod μ) (ENNReal.ofReal p)
+        ∀ p : ℝ, 1 ≤ p → GeneratesLpSeminorms (positiveRealHaar.prod μₛ₁[F, S]) (ENNReal.ofReal p)
           (fun i : ℕ × ℕ × (Fin d[F] → ℕ) ↦ fun f : schwartzBruhatInvariantSubmodule k ↦
             ideleClassProductWeightedDeriv (sIdeleClassNorm F S) τ γ i.2.1 i.2.2
               (fun t ↦ 1 + t ^ i.1) f.val) := by
-  let h := sIdeleClassGroup_openEmbedding F S
-  let j : Cₛ[F, S] →ₜ* C[F] := ⟨h.choose, h.choose_spec.1.continuous⟩
-  let : CompactSpace Cₛ₁[F, S] := (sIdeleClassGroup_finiteness F S).2.1
   let : CompactSpace C₁[F] := (ideleClassGroup_finiteness F).2.1
   let : BorelSpace Cₛ₁[F, S] := ⟨rfl⟩
-  let : MeasurableSpace C[F] := borel _
   let : BorelSpace C[F] := ⟨rfl⟩
   have : (normOneIdeleClassTamagawaMeasure F).IsHaarMeasure :=
     (multiplicativeTamagawaMeasures_existsUnique F).exists.choose_spec.2.2.2.1
-  exact openEmbedding_weightedStages j h.choose_spec.1 (sIdeleClassNorm F S) (ideleClassNorm F)
-    h.choose_spec.2.1 μ (normOneIdeleClassTamagawaMeasure F) τ hτ γ hγ hspan
+  have : μₛ₁[F, S].IsHaarMeasure := Measure.IsHaarMeasure.comap
+    (mH := (inferInstance : MeasurableMul C₁[F])) (normOneIdeleClassTamagawaMeasure F)
+    (f := (sNormOneIdeleClassInsertion F S).toMonoidHom) (sNormOneIdeleClassInsertion_isOpenEmbedding F S)
+  exact openEmbedding_weightedStages jₛ[F, S] (sIdeleClassInsertion_isOpenEmbedding F S)
+    (sIdeleClassNorm F S) (ideleClassNorm F) (sIdeleClassInsertion_norm F S)
+    μₛ₁[F, S] (normOneIdeleClassTamagawaMeasure F) τ hτ γ hγ hspan
     (fun τ' hτ' γ' hγ' hs' ↦ ideleClass_weightedLp_generates F τ' hτ' γ' hγ' hs')
 
-/-- Paper: Proposition D.1.10.10(2), p. 791. Powers of the absolute log S-norm
-give a generating family on the fixed subspace.
-Deviation: The directions satisfy the real basis property and the compact
-kernel carries any Haar measure. -/
+/-- Paper: Proposition D.1.10.10(2), p. 1061. Powers of the absolute log S-norm
+give a generating family on the fixed subspace. -/
 theorem sIdeleClass_logPowerLp_generates :
     ∃ k₀ : Subgroup Cₛ[F, S], IsCompact (k₀ : Set Cₛ[F, S]) ∧ IsBruhatGoodSubgroup k₀ ∧
       ∀ k : Subgroup Cₛ[F, S], k ≤ k₀ → IsCompact (k : Set Cₛ[F, S]) → IsBruhatGoodSubgroup k →
-        ∀ p : ℝ, 1 ≤ p → GeneratesLpSeminorms (positiveRealHaar.prod μ) (ENNReal.ofReal p)
+        ∀ p : ℝ, 1 ≤ p → GeneratesLpSeminorms (positiveRealHaar.prod μₛ₁[F, S]) (ENNReal.ofReal p)
           (fun i : ℕ × ℕ × (Fin d[F] → ℕ) ↦ fun f : schwartzBruhatInvariantSubmodule k ↦
             ideleClassProductWeightedDeriv (sIdeleClassNorm F S) τ γ i.2.1 i.2.2
               (fun t ↦ t ^ i.1) f.val) := by
   exact ideleClassStages_mono (G := Cₛ[F, S]) (fun k p hp ↦
     ideleClassStage_logPower (n := sIdeleClassNorm F S) (τ := τ) (γ := γ) (k := k)
-      (μ := positiveRealHaar.prod μ) (p := ENNReal.ofReal p)
+      (μ := positiveRealHaar.prod μₛ₁[F, S]) (p := ENNReal.ofReal p)
       (by simpa only [ENNReal.ofReal_one] using ENNReal.ofReal_le_ofReal hp))
-    (sIdeleClass_weightedLp_generates F S τ hτ γ hγ hspan μ)
+    (sIdeleClass_weightedLp_generates F S τ hτ γ hγ hspan)
 
-/-- Paper: Proposition D.1.10.10(3), p. 792. Absolute values of polynomials in
+/-- Paper: Proposition D.1.10.10(3), p. 1061. Absolute values of polynomials in
 the absolute log S-norm give a generating family on the fixed subspace.
-Deviation: The coefficients are complex as in D.1.10.9(3). The directions
-satisfy the real basis property and the compact kernel carries any Haar measure. -/
+Deviation: The coefficient field is complex as in D.1.10.9(3). -/
 theorem sIdeleClass_logPolynomialLp_generates :
     ∃ k₀ : Subgroup Cₛ[F, S], IsCompact (k₀ : Set Cₛ[F, S]) ∧ IsBruhatGoodSubgroup k₀ ∧
       ∀ k : Subgroup Cₛ[F, S], k ≤ k₀ → IsCompact (k : Set Cₛ[F, S]) → IsBruhatGoodSubgroup k →
-        ∀ p : ℝ, 1 ≤ p → GeneratesLpSeminorms (positiveRealHaar.prod μ) (ENNReal.ofReal p)
+        ∀ p : ℝ, 1 ≤ p → GeneratesLpSeminorms (positiveRealHaar.prod μₛ₁[F, S]) (ENNReal.ofReal p)
           (fun i : Polynomial ℂ × ℕ × (Fin d[F] → ℕ) ↦ fun f : schwartzBruhatInvariantSubmodule k ↦
             ideleClassProductWeightedDeriv (sIdeleClassNorm F S) τ γ i.2.1 i.2.2
               (fun t ↦ ‖i.1.eval (t : ℂ)‖) f.val) := by
   exact ideleClassStages_mono (G := Cₛ[F, S]) (fun k p hp ↦
     ideleClassStage_logPolynomial (n := sIdeleClassNorm F S) (τ := τ) (γ := γ) (k := k)
-      (μ := positiveRealHaar.prod μ) (p := ENNReal.ofReal p)
+      (μ := positiveRealHaar.prod μₛ₁[F, S]) (p := ENNReal.ofReal p)
       (by simpa only [ENNReal.ofReal_one] using ENNReal.ofReal_le_ofReal hp))
-    (sIdeleClass_logPowerLp_generates F S τ hτ γ hγ hspan μ)
+    (sIdeleClass_logPowerLp_generates F S τ hτ γ hγ hspan)
 
--- TODO(paper-gap): The equality after D.1.10.10(3) also requires compatible
--- section and Haar choices. Even for identical classes, Haar rescaling changes
--- the seminorms.
+section FixedStageRestriction
+
+variable {X Y : Type*} [CommGroup X] [TopologicalSpace X] [IsTopologicalGroup X]
+  [T2Space X] [LocallyCompactSpace X] [CommGroup Y] [TopologicalSpace Y]
+  [IsTopologicalGroup Y] [T2Space Y] [LocallyCompactSpace Y]
+
+omit hτ hγ hspan in
+/-- A topological group isomorphism identifies the two fixed spaces by restriction. -/
+private theorem fixedStage_restriction (J : X ≃ₜ* Y) (hc : IsCompactlyGeneratedGroup X)
+    (K : Subgroup X) (hk : IsCompact (K : Set X)) (hgood : IsBruhatGoodSubgroup K) :
+    ∃ R : schwartzBruhatInvariantSubmodule (K.map J.toMulEquiv.toMonoidHom) ≃L[ℂ]
+        schwartzBruhatInvariantSubmodule K,
+      ∀ g x, (R g).val x = g.val (J x) := by
+  let j : X →ₜ* Y := ⟨J.toMulEquiv.toMonoidHom, J.continuous⟩
+  let j' : Y →ₜ* X := ⟨J.symm.toMulEquiv.toMonoidHom, J.symm.continuous⟩
+  let N := K.map j.toMonoidHom
+  have hj : IsOpenEmbedding j := J.toHomeomorph.isOpenEmbedding
+  obtain ⟨E, hE, hEapp⟩ := fixedStage_extension j hj hc K hk hgood
+  have hN : IsCompact (N : Set Y) := hk.image j.continuous
+  have hgoodN : IsBruhatGoodSubgroup N := by
+    apply (openEmbedding_good_comap j hj N hN).mp
+    rwa [Subgroup.comap_map_eq_self_of_injective hj.injective]
+  obtain ⟨E', _, hE'app⟩ := fixedStage_extension j' J.symm.toHomeomorph.isOpenEmbedding
+    (isCompactlyGeneratedGroup_of_continuousMulEquiv J hc) N hN hgoodN
+  have hmap : N.map j'.toMonoidHom = K :=
+    (Subgroup.map_symm_eq_iff_map_eq (e := J.toMulEquiv) K).mpr rfl
+  have hinj : Injective E := by
+    intro f g hfg
+    apply Subtype.ext
+    apply SchwartzBruhat.ext
+    intro x
+    rw [← (hEapp f).1 x, ← (hEapp g).1 x, hfg]
+  have hsurj : Surjective E := by
+    intro g
+    let f : schwartzBruhatInvariantSubmodule K := ⟨(E' g).val, hmap ▸ (E' g).property⟩
+    refine ⟨f, Subtype.ext (SchwartzBruhat.ext ?_)⟩
+    intro y
+    obtain ⟨x, rfl⟩ := J.surjective y
+    refine ((hEapp f).1 x).trans ?_
+    have h := (hE'app g).1 (J x)
+    change (E' g).val (J.symm (J x)) = g.val (J x) at h
+    rw [J.symm_apply_apply] at h
+    exact h
+  let L := LinearEquiv.ofBijective E ⟨hinj, hsurj⟩
+  let A : schwartzBruhatInvariantSubmodule K ≃L[ℂ] schwartzBruhatInvariantSubmodule N :=
+    { L, L.toEquiv.toHomeomorphOfIsInducing hE with }
+  refine ⟨A.symm, fun g x ↦ ?_⟩
+  exact ((hEapp (A.symm g)).1 x).symm.trans
+    (congrArg (fun f : schwartzBruhatInvariantSubmodule N ↦ f.val (j x)) (A.apply_symm_apply g))
+
+end FixedStageRestriction
+
+omit hτ hγ hspan in
+/-- Paper: Proposition D.1.10.10, p. 1061. For all sufficiently large S, restriction along
+insertion identifies the fixed spaces for each compact good subgroup and its image. The
+seminorms (D.1.10.20) and (D.1.10.17) agree for corresponding functions when the section,
+directions, exponent and differentiation and weight indices are the same. -/
+theorem sIdeleClass_weightedLp_eventually_eq :
+    ∀ᶠ S : Finset (HeightOneSpectrum (𝓞 F)) in Filter.atTop,
+      ∀ k : Subgroup Cₛ[F, S], IsCompact (k : Set Cₛ[F, S]) → IsBruhatGoodSubgroup k →
+        ∃ R : schwartzBruhatInvariantSubmodule (k.map (sIdeleClassInsertion F S)) ≃L[ℂ]
+            schwartzBruhatInvariantSubmodule k,
+          (∀ g x, (R g).val x = g.val (sIdeleClassInsertion F S x)) ∧
+          ∀ g : schwartzBruhatInvariantSubmodule (k.map (sIdeleClassInsertion F S)),
+            ∀ (τ : ℝ≥0ˣ →ₜ* Cₛ[F, S]), RightInverse τ (sIdeleClassNorm F S) →
+            ∀ γ : Fin d[F] → LCATopologicalLie Cₛ₁[F, S],
+            LinearIndependent ℝ (fun j ↦ bruhatFirstOrder (γ j)) →
+            Submodule.span ℝ (range (fun j ↦ bruhatFirstOrder (γ j))) =
+              bruhatDiffDegreeOneReal (G := Cₛ₁[F, S]) →
+            ∀ p : ℝ, 1 ≤ p →
+            ∀ (r m : ℕ) (α : Fin d[F] → ℕ),
+              eLpNorm (ideleClassProductWeightedDeriv (sIdeleClassNorm F S) τ γ m α
+                (fun t ↦ 1 + t ^ r) (R g).val) (ENNReal.ofReal p) (positiveRealHaar.prod μₛ₁[F, S]) =
+              eLpNorm (ideleClassProductWeightedDeriv (ideleClassNorm F) (jₛ[F, S].comp τ)
+                (fun i ↦ (sNormOneIdeleClassInsertion F S).comp (γ i)) m α
+                (fun t ↦ 1 + t ^ r) g.val) (ENNReal.ofReal p)
+                (positiveRealHaar.prod (normOneIdeleClassTamagawaMeasure F)) := by
+  have hStages := sIdeleClassInsertion_eventually_surjective F
+  refine (Filter.eventually_ge_atTop hStages.choose).mono ?_
+  intro S hTS k hk hgood
+  let j := jₛ[F, S]
+  have hj := sIdeleClassInsertion_isOpenEmbedding F S
+  have hsurj : Surjective j := hStages.choose_spec S hTS
+  let e := MulEquiv.ofBijective j ⟨hj.injective, hsurj⟩
+  let J : Cₛ[F, S] ≃ₜ* C[F] := { e, e.toEquiv.toHomeomorphOfIsInducing hj.isInducing with }
+  let σ : ℝ≥0ˣ →ₜ* C[F] :=
+    ⟨(QuotientGroup.mk' _).comp (canonicalIdeleNormSection F),
+      QuotientGroup.continuous_mk.comp (canonicalIdeleNormSection_continuous F)⟩
+  let σS := (ContinuousMonoidHom.mk J.symm.toMulEquiv.toMonoidHom J.symm.continuous).comp σ
+  have hσS (t : ℝ≥0ˣ) : sIdeleClassNorm F S (σS t) = t :=
+    (sIdeleClassInsertion_norm F S (σS t)).symm.trans
+      ((congrArg (ideleClassNorm F) (J.apply_symm_apply (σ t))).trans
+        (canonicalIdeleNormSection_rightInverse F t))
+  have hker : IsCompact ((sIdeleClassNorm F S).ker : Set Cₛ[F, S]) :=
+    isCompact_iff_compactSpace.mpr (instCompactSpaceSNormOneSec1d F S)
+  have hFixed := fixedStage_restriction J
+    (compactlyGenerated_of_split (sIdeleClassNorm F S) σS hσS hker) k hk hgood
+  let R := hFixed.choose
+  have hR := hFixed.choose_spec
+  refine ⟨R, hR, ?_⟩
+  intro g τ' _ γ' _ _ p _ r m α
+  let j₁ := sNormOneIdeleClassInsertion F S
+  have hj₁ := sNormOneIdeleClassInsertion_isOpenEmbedding F S
+  have hsurj₁ : Surjective j₁ := by
+    intro y
+    obtain ⟨x, hx⟩ := hsurj y.val
+    have hx₁ : sIdeleClassNorm F S x = 1 :=
+      (sIdeleClassInsertion_norm F S x).symm.trans
+        ((congrArg (ideleClassNorm F) hx).trans y.property)
+    exact ⟨⟨x, hx₁⟩, Subtype.ext hx⟩
+  let : CompactSpace C₁[F] := (ideleClassGroup_finiteness F).2.1
+  let : BorelSpace Cₛ₁[F, S] := ⟨rfl⟩
+  let : BorelSpace C[F] := ⟨rfl⟩
+  have : (normOneIdeleClassTamagawaMeasure F).IsHaarMeasure :=
+    (multiplicativeTamagawaMeasures_existsUnique F).exists.choose_spec.2.2.2.1
+  have : SFinite positiveRealHaar := by unfold positiveRealHaar; infer_instance
+  let P := Prod.map (id : ℝ≥0ˣ → ℝ≥0ˣ) j₁
+  have hP : MeasurableEmbedding P := MeasurableEmbedding.id.prodMap hj₁.measurableEmbedding
+  have hrange : range P = univ := range_eq_univ.mpr (surjective_id.prodMap hsurj₁)
+  have hmap := prod_map_comap_open j₁ hj₁ positiveRealHaar (normOneIdeleClassTamagawaMeasure F)
+  change _ = (positiveRealHaar.prod (normOneIdeleClassTamagawaMeasure F)).restrict (range P) at hmap
+  rw [hrange, Measure.restrict_univ] at hmap
+  have hD := extends_productWeightedDeriv j (sIdeleClassNorm F S) (ideleClassNorm F)
+    (sIdeleClassInsertion_norm F S) τ' γ' m α (fun t ↦ 1 + t ^ r) (R g).val g.val
+    ⟨fun x ↦ (hR g x).symm, fun y hy ↦ (hy (hsurj y)).elim⟩
+  rw [← hmap, hP.eLpNorm_map_measure]
+  exact congrArg (fun f ↦ eLpNorm f (ENNReal.ofReal p) (positiveRealHaar.prod μₛ₁[F, S]))
+    (funext hD.1).symm
 
 end SLocal
 

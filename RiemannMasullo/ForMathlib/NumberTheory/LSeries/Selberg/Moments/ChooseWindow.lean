@@ -10,7 +10,7 @@ open Filter
 
 /-- Card 45. For any a, ε > 0 and any prescribed threshold, some integer N above the threshold and
 at least two gives 0 < 1/(a log N) ≤ 1/2 and 1/(a log N) < ε.
-Titchmarsh, §§10.15, 10.22, pp. 274, 279. -/
+Titchmarsh, the draft's §§10.15, 10.22, pp. 274, 279. -/
 theorem choose_window (a ε : ℝ) (ha : 0 < a) (he : 0 < ε) (N₀ : ℕ) :
     ∃ N ≥ max 2 N₀,
       let h := (a*Real.log N)⁻¹

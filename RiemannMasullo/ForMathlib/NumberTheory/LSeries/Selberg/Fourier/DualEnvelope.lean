@@ -68,7 +68,7 @@ private theorem translated_decay {k l n : ℝ} (hk : 1 ≤ k) (hkn : k ≤ n)
 
 /-- Card 22. For coefficients bounded by one and N ≥ 2, the dual is continuous and its norm is
 bounded by a constant times N⁵³ exp(−|y|/2).
-Titchmarsh, §§10.10, 10.18, pp. 269, 276–277, polynomial tail envelope. -/
+Titchmarsh, the draft's §§10.10, 10.18, pp. 269, 276–277, polynomial tail envelope. -/
 theorem dual_envelope : ∃ C > (0 : ℝ), ∀ N : ℕ, 2 ≤ N → ∀ b : ℕ → ℝ, bd N b →
     Continuous (dual N b) ∧ ∀ y : ℝ, ‖dual N b y‖ ≤ C*(N : ℝ)^53*Real.exp (-|y|/2) := by
   obtain ⟨C, hC, hK⟩ := kernel_bound

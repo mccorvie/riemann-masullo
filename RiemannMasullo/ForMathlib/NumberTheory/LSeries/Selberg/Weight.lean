@@ -8,7 +8,7 @@ import Mathlib.Analysis.SpecialFunctions.Gamma.Deriv
 namespace RiemannMasullo
 
 /-- The nonnegative weight multiplying Hardy's Z in Selberg's mollification.
-The gamma and exponential factors are Titchmarsh §10.10, p. 269, with δ=1/T,
+The gamma and exponential factors are Titchmarsh the draft's §10.10, p. 269, with δ=1/T,
 up to an absolute constant. The finite Dirichlet polynomial is evaluated on
 the critical line. -/
 def spectralLineJet_selbergWeight (T N : ℕ) (b : ℕ → ℝ) (t : ℝ) : ℝ :=

@@ -6,6 +6,14 @@ draft that its own author calls unfinished, so part of the job is finding where 
 up. A precise report that a statement in the paper is false, vague or missing is as useful as a
 proof.
 
+> **Since 14 December 2026 the Lean states the edition of 7 December 2026**
+> ([`paper/the-music-of-the-primes-2026-12-07.pdf`](paper/README.md)): its chapters, item
+> numbers and pages, and [`ERRATA.md`](ERRATA.md) records the findings about it. Chapter 9 and
+> Appendix E still state the draft of 20 November 2026. The process described below, through
+> issues and pull requests, belongs to the crowdsourced phase, which is closed. The rules for
+> Lean code and for false statements and gaps still describe how the Lean is written. Where
+> this guide names a chapter, a page or a file of the layout, it is the draft's.
+
 Work is organized with GitHub issues and pull requests. There is no blueprint.
 
 ## How work flows

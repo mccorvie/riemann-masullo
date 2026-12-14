@@ -401,7 +401,7 @@ theorem realGaussianFourier (n : Fin 2) (y : ℝ) :
 
 This and `complexTest` are explicit test functions used inside proofs of §3.2, which cannot
 import §3.4. They are not the formalization of an object of the paper: the paper's standard
-Gaussians, Equations (3.4.3.3)–(3.4.3.6), p. 152, are `infiniteStandardGaussian` in
+Gaussians, Equations (3.4.3.3)–(3.4.3.6), p. 131, are `infiniteStandardGaussian` in
 `Ch03_IdelicZeta/Sec4.lean`, and that definition is the one to compare with the print. -/
 def realTest (n : Fin 2) (x : ℝ) : ℂ :=
   (x : ℂ) ^ n.val * (Real.exp (-(Real.pi * ‖x‖ ^ 2)) : ℂ)

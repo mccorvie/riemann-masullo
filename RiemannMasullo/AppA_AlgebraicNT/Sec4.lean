@@ -6,7 +6,7 @@ import RiemannMasullo.ForMathlib.NumberTheory.NumberField.Completion.FinitePlace
 /-!
 # S-unit counting in the adelic unit box
 
-Appendix A.4, pp. 562–565. The finite set parameter lists the finite places of S.
+Appendix A.4, pp. 677–680. The finite set parameter lists the finite places of S.
 The archimedean places are included in `SAdeleRing`.
 -/
 
@@ -32,19 +32,19 @@ local notation "unitAtS" =>
   MonoidHom.comp projectS
     (MonoidHom.comp outsideInclusion (Units.map (RingHom.toMonoidHom (integralAdeleDiagonal F S))))
 
-/-- Paper: Theorem A.4.1.1(1), (A.4.1.1), p. 562. The archimedean unit box consists
-of adeles whose normalized absolute value at each infinite place is at most one. -/
+/-- Paper: Theorem A.4.1.1(1), (A.4.1.1), p. 677. The archimedean unit box is the
+product of the real intervals `[-1, 1]` and the complex closed unit disks. -/
 def infiniteAdeleUnitBox : Set (InfiniteAdeleRing F) :=
   {x | ∀ w : InfinitePlace F, ‖x w‖ ^ w.mult ≤ 1}
 
-/-- Paper: Theorem A.4.1.1(1), (A.4.1.1), p. 562. A point of the box has ordinary
+/-- Paper: Theorem A.4.1.1(1), (A.4.1.1), p. 677. A point of the box has ordinary
 completion norm at most one at every infinite place. -/
 theorem mem_infiniteAdeleUnitBox_iff (x : InfiniteAdeleRing F) :
     x ∈ infiniteAdeleUnitBox F ↔ ∀ w : InfinitePlace F, ‖x w‖ ≤ 1 := by
   change (∀ w : InfinitePlace F, ‖x w‖ ^ w.mult ≤ 1) ↔ _
   exact forall_congr' fun w ↦ pow_le_one_iff_of_nonneg (norm_nonneg _) w.mult_ne_zero
 
-/-- Paper: Theorem A.4.1.1(1), p. 562. The archimedean unit box is compact. -/
+/-- Paper: Theorem A.4.1.1(1), p. 677. The archimedean unit box is compact. -/
 theorem isCompact_infiniteAdeleUnitBox : IsCompact (infiniteAdeleUnitBox F) := by
   have hbox : infiniteAdeleUnitBox F =
       (Set.univ.pi fun w : InfinitePlace F ↦ Metric.closedBall (0 : w.Completion) 1 :
@@ -59,7 +59,7 @@ theorem isCompact_infiniteAdeleUnitBox : IsCompact (infiniteAdeleUnitBox F) := b
   simpa only [← he.preimage_closedBall] using
     he.isClosedEmbedding.isCompact_preimage (isCompact_closedBall (InfinitePlace.Completion.extensionEmbedding w 0) 1)
 
-/-- Paper: Theorem A.4.1.1(1), p. 562. The archimedean unit box has nonempty interior. -/
+/-- Paper: Theorem A.4.1.1(1), p. 677. The archimedean unit box has nonempty interior. -/
 theorem infiniteAdeleUnitBox_interior_nonempty : (interior (infiniteAdeleUnitBox F)).Nonempty := by
   let U : Set (InfiniteAdeleRing F) :=
     Set.univ.pi fun w : InfinitePlace F ↦ Metric.ball (0 : w.Completion) 1
@@ -71,14 +71,14 @@ theorem infiniteAdeleUnitBox_interior_nonempty : (interior (infiniteAdeleUnitBox
     exact hw.le
   · exact isOpen_set_pi Set.finite_univ fun w _ ↦ Metric.isOpen_ball
 
-/-- Paper: Theorem A.4.1.1(2), (A.4.1.2), p. 562. The test function is the indicator
+/-- Paper: Theorem A.4.1.1(2), (A.4.1.2), p. 677. The test function is the indicator
 of the archimedean unit box times the product of the finite-place integer-ring indicators. -/
 def sAdeleUnitBoxIndicator (x : SAdeleRing F S) : ℝ :=
   (infiniteAdeleUnitBox F).indicator (fun _ ↦ (1 : ℝ)) x.1 *
     ∏ v : S, (v.val.adicCompletionIntegers F : Set (v.val.adicCompletion F)).indicator
       (fun _ ↦ (1 : ℝ)) (x.2 v)
 
-/-- Paper: Theorem A.4.1.1(2), (A.4.1.2), p. 562. The product indicator is one when
+/-- Paper: Theorem A.4.1.1(2), (A.4.1.2), p. 677. The product indicator is one when
 all coordinates have norm at most one and zero elsewhere. -/
 theorem sAdeleUnitBoxIndicator_apply (x : SAdeleRing F S) :
     sAdeleUnitBoxIndicator F S x =
@@ -103,7 +103,7 @@ theorem sAdeleUnitBoxIndicator_apply (x : SAdeleRing F S) :
   · rw [ite_eq_right fun h ↦ h1 h.1, Set.indicator_of_notMem
       (fun h ↦ h1 ((mem_infiniteAdeleUnitBox_iff F x.1).1 h)), zero_mul]
 
-/-- Paper: Theorem A.4.1.1(2), p. 562. The product indicator has compact support. -/
+/-- Paper: Theorem A.4.1.1(2), p. 677. The product indicator has compact support. -/
 theorem hasCompactSupport_sAdeleUnitBoxIndicator :
     HasCompactSupport (sAdeleUnitBoxIndicator F S) := by
   let K : Set (SAdeleRing F S) := infiniteAdeleUnitBox F ×ˢ
@@ -119,7 +119,7 @@ theorem hasCompactSupport_sAdeleUnitBoxIndicator :
     ← Valued.toNormedField.norm_le_one_iff]
   exact h2 v
 
-/-- Paper: Theorem A.4.1.1(2), p. 562. The product indicator is continuous off the
+/-- Paper: Theorem A.4.1.1(2), p. 677. The product indicator is continuous off the
 boundary of the product box.
 Deviation: The continuity assertion specifies where the piecewise constant function is
 continuous by excluding the frontier of its support. -/
@@ -242,7 +242,7 @@ private theorem sUnit_unitBox_count_bound_finite :
     rw [mul_comm, ← le_div_iff₀ (lt_of_lt_of_le (by norm_num) hm)] at hlog
     exact hlog.trans (div_le_self hr hm)
 
-/-- Paper: Theorem A.4.1.1, (A.4.1.3), p. 562. Uniformly for S-ideles of sufficiently
+/-- Paper: Theorem A.4.1.1, (A.4.1.3), p. 677. Uniformly for S-ideles of sufficiently
 small S-idelic norm, the number of diagonal S-unit multiples in the unit box is bounded
 by a constant times the absolute log norm to the power `|S| - 1`.
 Deviation: The statement makes the finite support of the displayed sum explicit. -/
@@ -393,23 +393,8 @@ theorem sUnit_unitBox_count_bound :
     _ ≤ ((1 / δ + 1) ^ sRank * Nat.card T + 1) * L ^ sRank :=
         mul_le_mul_of_nonneg_right (le_add_of_nonneg_right zero_le_one) hLpow
 
--- TODO(paper-gap): Page 562, note 3, proposes a remark about Connes without a statement.
--- TODO(paper-gap): Page 563, the image following (A.4.1.4) has discrete finite coordinates.
--- TODO(paper-gap): Page 563, (A.4.1.6) omits the torsion-fibre factor in the count.
--- TODO(paper-gap): Page 563, (A.4.1.7) can fail as a set equality. In ℚ(√2) take
--- the inert prime (3), the S-unit basis 3(1 + √2), 3 modulo torsion, and g₁ = 1.
--- At parallelotope coefficients (1/2, 1/2) the finite valuation is 1. Every basic
--- idele has finite valuation 0. Compare the domains modulo diagonal S-units.
--- TODO(paper-gap): Page 564, (A.4.1.8) pairs the normalized Haar measure with a Euclidean covolume.
--- TODO(paper-gap): Page 565, the proof of (A.4.1.9) assumes planar slicing preserves the face angles.
--- TODO(paper-gap): Page 565, the final constant omits the covolume and the counting error.
-
-local notation "PicKernel" => MonoidHom.ker (CommRing.Pic.mapAlgebra (𝓞 F) Oₛ)
-local notation "OutsideNormOne" => MonoidHom.ker (MonoidHom.comp (ideleNorm F) outsideInclusion)
-local notation "Nₛ" => MonoidHom.ker (sIdeleNorm F S)
-
-/-- At an infinite place the diagonal section has S-logarithm `log t` divided by the
-number of infinite places. -/
+/-- Paper: Proof of Theorem A.4.1.1, p. 677. At an infinite place the diagonal section
+has S-logarithm `log t` divided by the number of infinite places. -/
 private theorem sIdeleLog_basic_slice_subset_closedBall_diagonal_inl (t : ℝ≥0ˣ)
     (w : InfinitePlace F) :
     sIdeleLog F S (projectS (diagonalIdeleNormSection F t)) (Sum.inl w) =
@@ -441,7 +426,8 @@ private theorem sIdeleLog_basic_slice_subset_closedBall_diagonal_inl (t : ℝ≥
   have hc : (Fintype.card (InfinitePlace F) : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
   field_simp
 
-/-- At a finite place of S the diagonal section has S-logarithm zero. -/
+/-- Paper: Proof of Theorem A.4.1.1, p. 677. At a finite place of S the diagonal
+section has S-logarithm zero. -/
 private theorem sIdeleLog_basic_slice_subset_closedBall_diagonal_inr (t : ℝ≥0ˣ) (v : S) :
     sIdeleLog F S (projectS (diagonalIdeleNormSection F t)) (Sum.inr v) = 0 := by
   have h1 : (diagonalIdeleNormSection F t).val.2 v.val = 1 := by
@@ -457,56 +443,63 @@ private theorem sIdeleLog_basic_slice_subset_closedBall_diagonal_inr (t : ℝ≥
   change Real.log ‖(diagonalIdeleNormSection F t).val.2 v.val‖ = 0
   rw [h1, norm_one, Real.log_one]
 
-/-- Paper: Claim A.4.1.2, p. 564. For fixed F and S there is a common radius multiplier
-for every choice of fundamental domains and class representatives. For sufficiently
-small basic ideles the translated slice lies in the ball of that radius times the
-absolute log norm, uniformly in the basic idele and the class.
-Deviation: The representatives project from global norm-one ideles that are units
-outside S. A basic idele is the diagonal section times an archimedean domain point
-with finite components in the local unit groups. -/
-theorem sIdeleLog_basic_slice_subset_closedBall :
-    ∃ C₀ : ℝ, 0 < C₀ ∧
-    ∀ (b : Module.Basis (Fin (Units.rank F)) ℤ (Additive ((𝓞 F)ˣ ⧸ Units.torsion F)))
-      (v₀ : InfinitePlace F) (σ : ℂ ≃ₐ[ℝ] ℂ)
-      (bₛ : Module.Basis (Fin sRank) ℤ (Additive (Oₛˣ ⧸ CommGroup.torsion Oₛˣ)))
-      (r : PicKernel → OutsideNormOne),
-      (∀ i, ideleIdealClass F (outsideInclusion (r i).val) = i.val ∧
-        projectS (outsideInclusion (r i).val) ∈
-          Subgroup.subtype Nₛ '' sLocalIdeleFundamentalDomain F v₀ σ S bₛ) →
-      ∃ ε : ℝ, 0 < ε ∧ ∀ (t : ℝ≥0ˣ) (g₀ : Iₛ),
-        Units.map (RingHom.fst _ _).toMonoidHom g₀ ∈
-          Subgroup.subtype (infiniteIdeleNorm F).ker '' infiniteIdeleFundamentalDomain F b v₀ σ →
-        (∀ v : S, g₀.val.2 v ∈ v.val.adicCompletionIntegers F ∧
-          g₀.inv.2 v ∈ v.val.adicCompletionIntegers F) →
-        let g := projectS (diagonalIdeleNormSection F t) * g₀
-        normℝ[g] < ε → ∀ i : PicKernel,
-          let gᵢ := projectS (outsideInclusion (r i).val)
-          {x : EuclideanSpace ℝ Vₛ | (∑ v, x v) = 0 ∧
-            ∀ v, x v + sIdeleLog F S (gᵢ * g) v ≤ 0} ⊆
-            Metric.closedBall 0 (C₀ * |Real.log (normℝ[g])|) := by
+/-- The finite valuation classes inject into the Picard group before localization. -/
+private theorem sIdeleLog_basic_slice_subset_closedBall_finite_classes :
+    Finite ((S → Multiplicative ℤ) ⧸ (sUnitOrders F S S).range) := by
   classical
-  let n : ℕ := Fintype.card Vₛ
-  have : Nonempty Vₛ := ⟨Sum.inl (Classical.arbitrary (InfinitePlace F))⟩
-  have hn : 0 < n := Fintype.card_pos
-  refine ⟨3 * n, by positivity, ?_⟩
-  intro b v₀ σ bₛ r hr
-  -- The S-logarithms of the class representatives lie in a bounded parallelotope.
-  let B₁ : ℝ := ∑ k, ‖sIdeleLog F S (unitAtS (bₛ k).toMul.out)‖
-  have hB₁ (i : PicKernel) :
-      (∀ v, |sIdeleLog F S (projectS (outsideInclusion (r i).val)) v| ≤ B₁) ∧
-      ∑ v, sIdeleLog F S (projectS (outsideInclusion (r i).val)) v = 0 := by
-    obtain ⟨h, hmem, hh⟩ := (hr i).2
-    have hh' : (h : Iₛ) = projectS (outsideInclusion (r i).val) := hh
-    rw [← hh']
-    obtain ⟨hpar, -⟩ := hmem
-    refine ⟨fun v ↦ ?_, sRegulatorParallelotope_sum_zero F S bₛ _ hpar⟩
-    obtain ⟨c, hc, hy⟩ := hpar
-    rw [hy, ← Real.norm_eq_abs]
-    refine (norm_le_pi_norm _ v).trans ((norm_sum_le _ _).trans (Finset.sum_le_sum fun k _ ↦ ?_))
-    rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg (hc k).1]
-    exact mul_le_of_le_one_left (norm_nonneg _) (hc k).2.le
-  have hB₁nn : 0 ≤ B₁ := Finset.sum_nonneg fun _ _ ↦ norm_nonneg _
-  -- The archimedean fundamental domain has bounded logarithms.
+  let := (sIdeleClassGroup_finiteness F ∅).2.2.2.2.2
+  have h := picard_localization_exact_orders F ∅ S (Finset.empty_subset S)
+  dsimp only at h
+  rw [Finset.sdiff_empty] at h
+  obtain ⟨j, hinj, -⟩ := h
+  exact Finite.of_injective j hinj
+
+/-- The Euclidean norm of an S-logarithmic vector is at most the sum of its absolute coordinates. -/
+private theorem sIdeleLog_basic_slice_subset_closedBall_norm_le_sum (x : EuclideanSpace ℝ Vₛ) :
+    ‖x‖ ≤ ∑ v, |x v| := by
+  classical
+  let e (v : Vₛ) : EuclideanSpace ℝ Vₛ := PiLp.single 2 v (x v)
+  have hx : ∑ v, e v = x := by
+    ext v
+    change (WithLp.ofLp (∑ w, e w)) v = x v
+    rw [WithLp.ofLp_sum, Finset.sum_apply]
+    simp only [e, PiLp.ofLp_single, Pi.single_apply, Finset.sum_ite_eq_of_mem, Finset.mem_univ]
+  calc
+    ‖x‖ = ‖∑ v, e v‖ := congrArg norm hx.symm
+    _ ≤ ∑ v, ‖e v‖ := norm_sum_le _ _
+    _ = ∑ v, |x v| := by simp only [e, PiLp.norm_single, Real.norm_eq_abs]
+
+/-- Paper: Claim A.4.1.2, p. 679. Fix the archimedean fundamental domain and a norm-one
+S-idele representing each finite valuation class modulo the orders of S-units. For all
+basic ideles of sufficiently small norm, the slice of the translated orthant by the
+hyperplane of coordinate sum zero lies in a Euclidean ball about zero. Its radius is
+a common constant times the absolute logarithm of the S-idelic norm of the basic idele. -/
+theorem sIdeleLog_basic_slice_subset_closedBall
+    (b : Module.Basis (Fin (Units.rank F)) ℤ (Additive ((𝓞 F)ˣ ⧸ Units.torsion F)))
+    (v₀ : InfinitePlace F) (σ : ℂ ≃ₐ[ℝ] ℂ)
+    (r : ((S → Multiplicative ℤ) ⧸ (sUnitOrders F S S).range) → (sIdeleNorm F S).ker)
+    (hr : ∀ i, QuotientGroup.mk (fun v : S ↦
+      Multiplicative.ofAdd (-WithZero.log (Valued.v ((r i).val.val.2 v)))) = i) :
+    ∃ C₀ ε : ℝ, 0 < C₀ ∧ 0 < ε ∧ ∀ (t : ℝ≥0ˣ) (g₀ : Iₛ),
+      Units.map (RingHom.fst _ _).toMonoidHom g₀ ∈
+        Subgroup.subtype (infiniteIdeleNorm F).ker '' infiniteIdeleFundamentalDomain F b v₀ σ →
+      (∀ v : S, g₀.val.2 v ∈ v.val.adicCompletionIntegers F ∧
+        g₀.inv.2 v ∈ v.val.adicCompletionIntegers F) →
+      let g := projectS (diagonalIdeleNormSection F t) * g₀
+      normℝ[g] < ε → ∀ i,
+        {x : EuclideanSpace ℝ Vₛ | (∑ v, x v) = 0 ∧
+          ∀ v, x v + sIdeleLog F S ((r i).val * g) v ≤ 0} ⊆
+          Metric.closedBall 0 (C₀ * |Real.log (normℝ[g])|) := by
+  classical
+  -- The bound applies to every norm-one family indexed by the finite quotient.
+  clear hr
+  let logVector (g : Iₛ) : EuclideanSpace ℝ Vₛ := WithLp.toLp 2 (sIdeleLog F S g)
+  have hlogMul (g h : Iₛ) : logVector (g * h) = logVector g + logVector h :=
+    congrArg (WithLp.toLp 2) (sUnit_unitBox_count_bound_log_mul F S g h)
+  have hnormLeSum (x : EuclideanSpace ℝ Vₛ) : ‖x‖ ≤ ∑ v, |x v| :=
+    sIdeleLog_basic_slice_subset_closedBall_norm_le_sum F S x
+  let := sIdeleLog_basic_slice_subset_closedBall_finite_classes F S
+  obtain ⟨B₁, hB₁⟩ := Finite.bddAbove_range (fun i ↦ ‖logVector (r i).val‖)
   obtain ⟨B₂, hB₂⟩ : ∃ B₂ : ℝ, ∀ h ∈ closure (infiniteIdeleFundamentalDomain F b v₀ σ),
       ‖infiniteIdeleLog F h.val‖ ≤ B₂ := by
     have hcont : Continuous fun h : (infiniteIdeleNorm F).ker ↦ ‖infiniteIdeleLog F h.val‖ :=
@@ -514,119 +507,101 @@ theorem sIdeleLog_basic_slice_subset_closedBall :
     obtain ⟨B, hB⟩ := (infiniteIdeleFundamentalDomain_precompact F b v₀ σ).bddAbove_image
       hcont.continuousOn
     exact ⟨B, fun h hh ↦ hB ⟨h, hh, rfl⟩⟩
-  let B : ℝ := B₁ + max B₂ 0
-  have hBnn : 0 ≤ B := add_nonneg hB₁nn (le_max_right _ _)
-  refine ⟨Real.exp (-(B + 1)), Real.exp_pos _, ?_⟩
-  intro t g₀ hg₀ hint g hg i gᵢ x hx
-  -- The basic idele `g₀` has bounded logarithm with coordinate sum zero.
-  obtain ⟨h₀, hh₀, hh₀'⟩ := hg₀
-  have hh₀'' : h₀.val = Units.map (RingHom.fst _ _).toMonoidHom g₀ := hh₀'
-  have hg₀fin (v : S) : sIdeleLog F S g₀ (Sum.inr v) = 0 := by
-    have h1 : ‖g₀.val.2 v‖ ≤ 1 := by
-      have h := (hint v).1
-      rwa [HeightOneSpectrum.mem_adicCompletionIntegers,
-        ← Valued.toNormedField.norm_le_one_iff] at h
-    have h2 : ‖g₀.inv.2 v‖ ≤ 1 := by
-      have h := (hint v).2
-      rwa [HeightOneSpectrum.mem_adicCompletionIntegers,
-        ← Valued.toNormedField.norm_le_one_iff] at h
-    have h3 : ‖g₀.val.2 v‖ * ‖g₀.inv.2 v‖ = 1 := by
-      rw [← norm_mul]
-      have h := congrArg (fun z : SAdeleRing F S ↦ z.2 v) g₀.val_inv
-      simp only [Prod.snd_mul, Pi.mul_apply, Prod.snd_one, Pi.one_apply] at h
-      rw [h, norm_one]
-    have h4 : ‖g₀.val.2 v‖ = 1 :=
-      le_antisymm h1 (by nlinarith [norm_nonneg (g₀.val.2 v), norm_nonneg (g₀.inv.2 v)])
+  let B : ℝ := max B₁ 0 + (Fintype.card Vₛ : ℝ) * max B₂ 0
+  have hB : 0 ≤ B := by
+    exact add_nonneg (le_max_right _ _) (mul_nonneg (Nat.cast_nonneg _) (le_max_right _ _))
+  refine ⟨3, Real.exp (-(B + 1)), by norm_num, Real.exp_pos _, ?_⟩
+  intro t g₀ hg₀ hint g hg i x hx
+  obtain ⟨hxsum, hxle⟩ := hx
+  -- The basic factor has bounded logarithm and coordinate sum zero.
+  obtain ⟨h₀, hh₀, hproj⟩ := hg₀
+  change h₀.val = Units.map (RingHom.fst _ _).toMonoidHom g₀ at hproj
+  have hg₀fin (v : S) : logVector g₀ (Sum.inr v) = 0 := by
     change Real.log ‖g₀.val.2 v‖ = 0
-    rw [h4, Real.log_one]
-  have hg₀log (v : Vₛ) : |sIdeleLog F S g₀ v| ≤ max B₂ 0 := by
+    let ev : SAdeleRing F S →+* v.val.adicCompletion F :=
+      (Pi.evalRingHom (fun w : S ↦ w.val.adicCompletion F) v).comp (RingHom.snd _ _)
+    have hv : ‖g₀.val.2 v‖ = 1 := by
+      apply Valued.toNormedField.norm_eq_one_iff.mpr
+      exact (HeightOneSpectrum.adicCompletionIntegers.mem_units_iff_valued_eq_one
+        (a := Units.map ev.toMonoidHom g₀)).mp (hint v)
+    rw [hv, Real.log_one]
+  have hg₀coord (v : Vₛ) : |logVector g₀ v| ≤ max B₂ 0 := by
     rcases v with w | v
     · change |infiniteIdeleLog F (Units.map (RingHom.fst _ _).toMonoidHom g₀) w| ≤ _
-      rw [← hh₀'', ← Real.norm_eq_abs]
-      exact ((norm_le_pi_norm _ w).trans (hB₂ h₀ (subset_closure hh₀))).trans
-        (le_max_left _ _)
+      rw [← hproj, ← Real.norm_eq_abs]
+      exact ((norm_le_pi_norm _ w).trans (hB₂ h₀ (subset_closure hh₀))).trans (le_max_left _ _)
     · rw [hg₀fin, abs_zero]
       exact le_max_right _ _
-  have hg₀sum : ∑ v, sIdeleLog F S g₀ v = 0 := by
+  have hg₀norm : ‖logVector g₀‖ ≤ (Fintype.card Vₛ : ℝ) * max B₂ 0 := by
+    refine (hnormLeSum _).trans ((Finset.sum_le_sum fun v _ ↦ hg₀coord v).trans_eq ?_)
+    rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+  have hg₀sum : ∑ v, logVector g₀ v = 0 := by
     rw [Fintype.sum_sum_type, Finset.sum_eq_zero fun v _ ↦ hg₀fin v, add_zero]
     have h := infiniteIdeleLog_sum_zero F h₀
-    rw [hh₀''] at h
+    rw [hproj] at h
     exact h
-  -- The diagonal factor has logarithm `log t` spread over the infinite places.
-  let lt : ℝ := Real.log (t.val : ℝ)
-  let d := sIdeleLog F S (projectS (diagonalIdeleNormSection F t))
-  have hcard : (1 : ℝ) ≤ Fintype.card (InfinitePlace F) := by
-    exact_mod_cast Fintype.card_pos
-  have hdlog (v : Vₛ) : |d v| ≤ |lt| := by
-    rcases v with w | v
-    · change |sIdeleLog F S (projectS (diagonalIdeleNormSection F t)) (Sum.inl w)| ≤ _
-      rw [sIdeleLog_basic_slice_subset_closedBall_diagonal_inl, abs_div, Nat.abs_cast]
-      exact div_le_self (abs_nonneg _) hcard
-    · change |sIdeleLog F S (projectS (diagonalIdeleNormSection F t)) (Sum.inr v)| ≤ _
-      rw [sIdeleLog_basic_slice_subset_closedBall_diagonal_inr, abs_zero]
-      exact abs_nonneg _
-  have hdsum : ∑ v, d v = lt := by
-    change ∑ v, sIdeleLog F S (projectS (diagonalIdeleNormSection F t)) v = Real.log (t.val : ℝ)
-    rw [Fintype.sum_sum_type]
-    simp only [sIdeleLog_basic_slice_subset_closedBall_diagonal_inl,
+  -- The diagonal factor splits the norm over the infinite places.
+  let d := projectS (diagonalIdeleNormSection F t)
+  have hcard : (Fintype.card (InfinitePlace F) : ℝ) ≠ 0 :=
+    Nat.cast_ne_zero.mpr Fintype.card_ne_zero
+  have hdsum : ∑ v, logVector d v = Real.log (t.val : ℝ) := by
+    change ∑ v, sIdeleLog F S (projectS (diagonalIdeleNormSection F t)) v = _
+    simp only [Fintype.sum_sum_type, sIdeleLog_basic_slice_subset_closedBall_diagonal_inl,
       sIdeleLog_basic_slice_subset_closedBall_diagonal_inr, Finset.sum_const_zero, add_zero,
-      Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-    field_simp
-  -- Logarithms of `g` and of `gᵢ * g`.
-  have hglog : sIdeleLog F S g = d + sIdeleLog F S g₀ :=
-    sUnit_unitBox_count_bound_log_mul F S _ _
-  have hlogg : Real.log normℝ[g] = lt := by
-    rw [← sIdeleLog_sum, hglog]
-    simp only [Pi.add_apply, Finset.sum_add_distrib, hdsum, hg₀sum, add_zero]
-  have hnorm : 0 < normℝ[g] := NNReal.coe_pos.mpr (pos_iff_ne_zero.mpr (Units.ne_zero _))
-  have hlt : lt < -(B + 1) := by
-    have h := Real.log_lt_log hnorm hg
-    rwa [Real.log_exp, hlogg] at h
-  obtain ⟨L, hL⟩ : ∃ L : ℝ, L = -lt := ⟨_, rfl⟩
-  have hLB : B + 1 < L := by linarith
-  have habs : |Real.log normℝ[g]| = L := by rw [hlogg, abs_of_neg (by linarith), hL]
-  have hlog_lt : |lt| = L := by rw [abs_of_neg (by linarith), hL]
-  obtain ⟨hci, hcsum⟩ := hB₁ i
-  have hℓ : sIdeleLog F S (gᵢ * g) = sIdeleLog F S gᵢ + (d + sIdeleLog F S g₀) := by
-    rw [sUnit_unitBox_count_bound_log_mul, hglog]
-  have hℓv (v : Vₛ) : |sIdeleLog F S (gᵢ * g) v| ≤ B + L := by
-    rw [hℓ, Pi.add_apply, Pi.add_apply]
-    have h1 := hci v
-    have h2 := hdlog v
-    have h3 := hg₀log v
-    rw [hlog_lt] at h2
-    calc |sIdeleLog F S gᵢ v + (d v + sIdeleLog F S g₀ v)|
-        ≤ |sIdeleLog F S gᵢ v| + (|d v| + |sIdeleLog F S g₀ v|) :=
-          (abs_add_le _ _).trans (add_le_add_right (abs_add_le _ _) _)
-      _ ≤ B₁ + (L + max B₂ 0) := add_le_add h1 (add_le_add h2 h3)
-      _ = B + L := by ring
-  have hℓsum : ∑ v, sIdeleLog F S (gᵢ * g) v = -L := by
-    rw [hℓ]
-    simp only [Pi.add_apply, Finset.sum_add_distrib, hdsum, hg₀sum, add_zero]
-    rw [show ∑ v, sIdeleLog F S gᵢ v = 0 from hcsum, zero_add, hL, neg_neg]
-  -- Every coordinate of a point of the slice is at most `3 L` in absolute value.
-  obtain ⟨hx0, hxle⟩ := hx
-  have hxv (v : Vₛ) : |x v| ≤ 3 * L := by
-    have hs : ∑ u, (x u + sIdeleLog F S (gᵢ * g) u) = -L := by
-      rw [Finset.sum_add_distrib, hx0, hℓsum, zero_add]
-    rw [Fintype.sum_eq_add_sum_subtype_ne _ v] at hs
-    have hrest : ∑ u : {u : Vₛ // u ≠ v}, (x u + sIdeleLog F S (gᵢ * g) u) ≤ 0 :=
-      Finset.sum_nonpos fun u _ ↦ hxle u
-    have h1 := hxle v
-    have h2 := abs_le.mp (hℓv v)
-    rw [abs_le]
-    constructor <;> linarith
-  rw [mem_closedBall_zero_iff, EuclideanSpace.norm_eq, habs]
-  have hL0 : 0 ≤ L := by linarith
-  have hsq : ∑ v, ‖x v‖ ^ 2 ≤ (3 * n * L) ^ 2 := by
-    have hn1 : (1 : ℝ) ≤ n := by exact_mod_cast hn
-    calc ∑ v, ‖x v‖ ^ 2 ≤ ∑ _v : Vₛ, (3 * L) ^ 2 := Finset.sum_le_sum fun v _ ↦
-          pow_le_pow_left₀ (norm_nonneg _) ((Real.norm_eq_abs _).trans_le (hxv v)) 2
-      _ = n * (3 * L) ^ 2 := by rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-      _ ≤ (n : ℝ) ^ 2 * (3 * L) ^ 2 :=
-          mul_le_mul_of_nonneg_right (by nlinarith) (sq_nonneg _)
-      _ = (3 * n * L) ^ 2 := by ring
-  calc √(∑ v, ‖x v‖ ^ 2) ≤ √((3 * n * L) ^ 2) := Real.sqrt_le_sqrt hsq
-    _ = 3 * n * L := Real.sqrt_sq (by positivity)
+      Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_div_cancel₀ _ hcard]
+  have hdnorm : ‖logVector d‖ ≤ |Real.log (t.val : ℝ)| := by
+    refine (hnormLeSum _).trans_eq ?_
+    change ∑ v, |sIdeleLog F S (projectS (diagonalIdeleNormSection F t)) v| = _
+    simp only [Fintype.sum_sum_type, sIdeleLog_basic_slice_subset_closedBall_diagonal_inl,
+      sIdeleLog_basic_slice_subset_closedBall_diagonal_inr, abs_zero, abs_div, Nat.abs_cast,
+      Finset.sum_const_zero, add_zero, Finset.sum_const, Finset.card_univ, nsmul_eq_mul,
+      mul_div_cancel₀ _ hcard]
+  have hglog : logVector g = logVector d + logVector g₀ := hlogMul d g₀
+  have hlogg : Real.log normℝ[g] = Real.log (t.val : ℝ) := by
+    rw [← sIdeleLog_sum F S g]
+    change ∑ v, logVector g v = _
+    rw [hglog]
+    simp only [PiLp.add_apply, Finset.sum_add_distrib, hdsum, hg₀sum, add_zero]
+  let L : ℝ := |Real.log normℝ[g]|
+  have hlog_lt : Real.log normℝ[g] < -(B + 1) := by
+    have hnorm : 0 < normℝ[g] := NNReal.coe_pos.mpr (pos_iff_ne_zero.mpr (Units.ne_zero _))
+    simpa only [Real.log_exp] using Real.log_lt_log hnorm hg
+  have hlog_neg : Real.log normℝ[g] < 0 := by linarith
+  have hBL : B ≤ L := by
+    change B ≤ |Real.log normℝ[g]|
+    rw [abs_of_neg hlog_neg]
+    linarith
+  let a := logVector ((r i).val * g)
+  have ha : ‖a‖ ≤ B + L := by
+    change ‖logVector ((r i).val * g)‖ ≤ _
+    rw [hlogMul, hglog]
+    have hi : ‖logVector (r i).val‖ ≤ max B₁ 0 :=
+      (hB₁ ⟨i, rfl⟩).trans (le_max_left _ _)
+    have hd : ‖logVector d‖ ≤ L := by
+      change ‖logVector d‖ ≤ |Real.log normℝ[g]|
+      rwa [hlogg]
+    calc
+      _ ≤ ‖logVector (r i).val‖ + (‖logVector d‖ + ‖logVector g₀‖) :=
+        (norm_add_le _ _).trans (add_le_add_right (norm_add_le _ _) _)
+      _ ≤ max B₁ 0 + (L + (Fintype.card Vₛ : ℝ) * max B₂ 0) :=
+        add_le_add hi (add_le_add hd hg₀norm)
+      _ = B + L := by dsimp only [B]; ring
+  -- The translated point lies in the orthant, so its coordinate sum controls its norm.
+  have hsum : ∑ v, (x + a) v = Real.log normℝ[g] := by
+    simp only [PiLp.add_apply, Finset.sum_add_distrib, hxsum, zero_add]
+    change ∑ v, sIdeleLog F S ((r i).val * g) v = _
+    rw [sIdeleLog_sum, map_mul, MonoidHom.mem_ker.mp (r i).property, one_mul]
+  have hz : ‖x + a‖ ≤ L := by
+    refine (hnormLeSum _).trans_eq ?_
+    calc
+      ∑ v, |(x + a) v| = ∑ v, -(x + a) v :=
+        Finset.sum_congr rfl fun v _ ↦ abs_of_nonpos (hxle v)
+      _ = L := by rw [Finset.sum_neg_distrib, hsum, show L = _ from abs_of_neg hlog_neg]
+  rw [mem_closedBall_zero_iff]
+  change ‖x‖ ≤ 3 * L
+  calc
+    ‖x‖ = ‖x + a - a‖ := by rw [add_sub_cancel_right]
+    _ ≤ ‖x + a‖ + ‖a‖ := norm_sub_le _ _
+    _ ≤ 3 * L := by linarith
 
 end RiemannMasullo

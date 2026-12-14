@@ -18,6 +18,7 @@ import RiemannMasullo.ForMathlib.Analysis.Normed.Module.WeakDual
 import RiemannMasullo.ForMathlib.Analysis.LocallyConvex.StrongBidual
 import RiemannMasullo.ForMathlib.Analysis.LocallyConvex.WithSeminorms
 import RiemannMasullo.ForMathlib.MeasureTheory.Integral.RieszMarkovKakutani.Real
+import RiemannMasullo.ForMathlib.Topology.Algebra.InfiniteSum.Real
 import Mathlib.Analysis.Normed.Module.HahnBanach
 import Mathlib.Analysis.InnerProductSpace.Projection.Basic
 import Mathlib.Analysis.Normed.Operator.Extend
@@ -55,7 +56,7 @@ local instance {E : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
 
 -- The continuity of (C.2.4.1) is already stated in `continuous_projectiveTensor_to_injectiveTensor`.
 
-/-- Paper: Definition C.2.4.1, p. 685. A Hausdorff locally convex space is nuclear
+/-- Paper: Definition C.2.4.1, p. 872. A Hausdorff locally convex space is nuclear
 when the linear identity from the projective to the injective tensor product is a
 homeomorphism for every Hausdorff locally convex test space.
 Deviation: The test-space universe is at least the universe of the given space and
@@ -74,7 +75,7 @@ variable {E : Type*} {F : Type w} [AddCommGroup E] [Module ℂ E] [TopologicalSp
   [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]
   [PolynormableSpace ℂ E] [PolynormableSpace ℂ F]
 
-/-- Paper: (C.2.3.7), p. 677. Evaluations against the two polars are bounded on each
+/-- Paper: (C.2.3.7), p. 855. Evaluations against the two polars are bounded on each
 tensor, and their supremum is the generating injective seminorm. -/
 private theorem injectiveSeminorm_eq_ciSup
     (U : {U : Set E // U ∈ 𝓝 0}) (V : {V : Set F // V ∈ 𝓝 0}) (z : E ⊗[ℂ] F) :
@@ -119,7 +120,7 @@ private theorem injectiveSeminorm_eq_ciSup
   rw [← ciSup_prod hSeminorm, Seminorm.iSup_apply hSeminorm]
   rfl
 
-/-- Paper: §C.2.3.2, p. 679. Each injective generator is a projective generator,
+/-- Paper: §C.2.3.2, p. 858. Each injective generator is a projective generator,
 by scaling one of the two zero-neighborhoods in the polar bound. -/
 private theorem injectiveSeminorm_continuousAt_tmul
     (U : {U : Set E // U ∈ 𝓝 0}) (V : {V : Set F // V ∈ 𝓝 0}) :
@@ -148,7 +149,7 @@ private theorem injectiveSeminorm_continuousAt_tmul
     _ ≤ 1 * (‖c‖ * 1) := by gcongr
     _ = ‖c‖ := by simp
 
-/-- Paper: §C.2.3.2, p. 679. Tensoring with a fixed vector is continuous for the
+/-- Paper: §C.2.3.2, p. 858. Tensoring with a fixed vector is continuous for the
 projective topology. -/
 theorem continuous_projectiveTensor_tmul_left (x : E) :
     Continuous (show F → ProjectiveTensor E F from TensorProduct.mk ℂ E F x) := by
@@ -173,7 +174,7 @@ theorem continuous_projectiveTensor_tmul_left (x : E) :
   have hp' : p (x' ⊗ₜ[ℂ] y) < 1 := hUV (a := (x', y)) ⟨hx', hy⟩
   exact mul_le_of_le_one_right (norm_nonneg _) hp'.le
 
-/-- Paper: (C.2.3.6), p. 677. Contracting the first factor with a continuous
+/-- Paper: (C.2.3.6), p. 853. Contracting the first factor with a continuous
 functional is continuous for the injective topology. -/
 private theorem continuous_injectiveTensor_contract (φ : StrongDual ℂ E) :
     Continuous (show InjectiveTensor E F → F from
@@ -226,9 +227,8 @@ private theorem continuous_injectiveTensor_contract (φ : StrongDual ℂ E) :
 
 end FiniteDimensionalNuclearity
 
-/-- Paper: Definition C.2.4.1, p. 685. A finite-dimensional Hausdorff locally convex
-space is nuclear.
-Deviation: This is a check against the finite-dimensional case used on p. 692. -/
+/-- Paper: Definition C.2.4.1, p. 872. A finite-dimensional Hausdorff locally convex
+space is nuclear, as used in the proof of Proposition C.2.5.1(6), p. 889. -/
 theorem isNuclearTVS_of_finiteDimensional (E : Type u) [AddCommGroup E] [Module ℂ E]
     [TopologicalSpace E] [T2Space E] [PolynormableSpace ℂ E] [FiniteDimensional ℂ E] :
     IsNuclearTVS.{v, u} E := by
@@ -275,11 +275,67 @@ theorem isNuclearTVS_of_finiteDimensional (E : Type u) [AddCommGroup E] [Module 
     ⟨Equiv.refl (E ⊗[ℂ] F), hfwd, hback⟩
   exact e.isHomeomorph
 
+section BanachSeries
+
+variable {X Y : Type*} [NormedAddCommGroup X] [NormedSpace ℂ X] [hX : CompleteSpace X]
+  [NormedAddCommGroup Y] [NormedSpace ℂ Y] [hY : CompleteSpace Y]
+
+include hX hY
+
+/-- Paper: (C.2.4.2), p. 873. A nuclear series with norm-null factors converges
+absolutely in operator norm to its pointwise sum. The sum of the operator norms
+is bounded by the two supremum norms times the sum of the absolute coefficients. -/
+theorem nuclearSeries_hasSum_operatorNorm (T : X →L[ℂ] Y) (c : ℕ → ℂ)
+    (φ : ℕ → StrongDual ℂ X) (y : ℕ → Y) (hc : Summable (fun n ↦ ‖c n‖))
+    (hφ : Tendsto φ atTop (𝓝 0)) (hy : Tendsto y atTop (𝓝 0))
+    (hT : ∀ x, HasSum (fun n ↦ (c n * φ n x) • y n) (T x)) :
+    let A (n : ℕ) := c n • (φ n).smulRight (y n)
+    HasSum A T ∧ Summable (fun n ↦ ‖A n‖) ∧
+      ∑' n, ‖A n‖ ≤ (⨆ n, ‖φ n‖) * (⨆ n, ‖y n‖) * ∑' n, ‖c n‖ := by
+  intro A
+  let M := (⨆ n, ‖φ n‖) * (⨆ n, ‖y n‖)
+  have hφ_le (n : ℕ) : ‖φ n‖ ≤ ⨆ k, ‖φ k‖ := le_ciSup hφ.norm.bddAbove_range n
+  have hy_le (n : ℕ) : ‖y n‖ ≤ ⨆ k, ‖y k‖ := le_ciSup hy.norm.bddAbove_range n
+  have hle (n : ℕ) : ‖A n‖ ≤ M * ‖c n‖ := by
+    change ‖c n • (φ n).smulRight (y n)‖ ≤ _
+    rw [norm_smul, ContinuousLinearMap.norm_smulRight_apply, mul_comm ‖c n‖]
+    exact mul_le_mul_of_nonneg_right
+      (mul_le_mul (hφ_le n) (hy_le n) (norm_nonneg _) ((norm_nonneg _).trans (hφ_le n)))
+      (norm_nonneg _)
+  have hmajorant : Summable (fun n ↦ M * ‖c n‖) := hc.mul_left M
+  have hnorm : Summable (fun n ↦ ‖A n‖) :=
+    hmajorant.of_nonneg_of_le (fun n ↦ norm_nonneg _) hle
+  have hsum : HasSum A (∑' n, A n) := hnorm.of_norm.hasSum
+  have hsum_eq : (∑' n, A n) = T := by
+    ext x
+    have hsum_x : HasSum (fun n ↦ (c n * φ n x) • y n) ((∑' n, A n) x) := by
+      simpa only [A, ContinuousLinearMap.apply_apply, smul_apply,
+        ContinuousLinearMap.smulRight_apply, smul_smul] using
+        (ContinuousLinearMap.apply ℂ Y x).hasSum hsum
+    exact hsum_x.unique (hT x)
+  exact ⟨hsum_eq ▸ hsum, hnorm, (hnorm.tsum_le_tsum hle hmajorant).trans_eq tsum_mul_left⟩
+
+/-- Paper: After (C.2.4.2), p. 873. A continuous finite-rank operator between
+Banach spaces has a finite nuclear expansion in continuous functionals and vectors. -/
+theorem finiteRank_exists_nuclearSum (T : X →L[ℂ] Y) (hT : FiniteDimensional ℂ T.toLinearMap.range) :
+    ∃ (r : ℕ) (φ : Fin r → StrongDual ℂ X) (y : Fin r → Y),
+      T = ∑ i, (φ i).smulRight (y i) := by
+  let b := Module.finBasis ℂ T.toLinearMap.range
+  refine ⟨_, fun i ↦ (b.coord i).toContinuousLinearMap.comp T.rangeRestrict,
+    fun i ↦ (b i : Y), ?_⟩
+  ext x
+  simpa only [sum_apply, ContinuousLinearMap.smulRight_apply, ContinuousLinearMap.comp_apply,
+    LinearMap.coe_toContinuousLinearMap', Module.Basis.coord_apply, Submodule.coe_sum,
+    Submodule.coe_smul, ContinuousLinearMap.coe_codRestrict_apply] using
+    (congrArg (fun z : T.toLinearMap.range ↦ (z : Y)) (b.sum_repr (T.rangeRestrict x))).symm
+
+end BanachSeries
+
 section LocalBanach
 
 variable {E : Type u} [AddCommGroup E] [Module ℂ E]
 
-/-- Paper: §C.2.4.2, p. 686. Equip the carrier with the seminorm used to construct
+/-- Paper: §C.2.4.2, p. 875. Equip the carrier with the seminorm used to construct
 the local Banach space. -/
 def WithLocalSeminorm (_p : Seminorm ℂ E) := E
 
@@ -292,23 +348,23 @@ instance (p : Seminorm ℂ E) : Module ℂ (WithLocalSeminorm p) :=
 instance (p : Seminorm ℂ E) : NormedSpace ℂ (WithLocalSeminorm p) where
   norm_smul_le c x := le_of_eq (map_smul_eq_mul p c x)
 
-/-- Paper: §C.2.4.2, p. 686. The separated completion for a seminorm is its local
+/-- Paper: §C.2.4.2, p. 875. The separated completion for a seminorm is its local
 Banach space. For a balanced convex absorbing set we use its Minkowski seminorm. -/
 abbrev LocalBanach (p : Seminorm ℂ E) := Completion (WithLocalSeminorm p)
 
-/-- Paper: §C.2.4.2, p. 686. The canonical image in the local Banach space has norm
+/-- Paper: §C.2.4.2, p. 875. The canonical image in the local Banach space has norm
 given by the chosen seminorm. -/
 theorem localBanach_norm_coe (p : Seminorm ℂ E) (x : WithLocalSeminorm p) :
     ‖(x : LocalBanach p)‖ = p x :=
   Completion.norm_coe x
 
-/-- Paper: Theorem C.2.4.2(2), p. 686. When the target seminorm is dominated by the
+/-- Paper: Theorem C.2.4.2(2), p. 873. When the target seminorm is dominated by the
 source seminorm, the linear identity extends to a map of the two local Banach spaces. -/
 def localBanachMap (p q : Seminorm ℂ E) (h : q ≤ p) : LocalBanach p →L[ℂ] LocalBanach q :=
   let f : WithLocalSeminorm p →ₗ[ℂ] WithLocalSeminorm q := LinearMap.id
   (f.mkContinuousOfExistsBound ⟨1, fun x ↦ (h x).trans_eq (one_mul (p x)).symm⟩).completion
 
-/-- Paper: Theorem C.2.4.2(2), p. 686. The comparison of local Banach spaces sends
+/-- Paper: Theorem C.2.4.2(2), p. 873. The comparison of local Banach spaces sends
 the canonical image of each vector to its canonical image for the smaller seminorm. -/
 theorem localBanachMap_coe (p q : Seminorm ℂ E) (h : q ≤ p) (x : WithLocalSeminorm p) :
     localBanachMap p q h x = ((show WithLocalSeminorm q from x) : LocalBanach q) := by
@@ -322,7 +378,7 @@ section Characterizations
 variable (E : Type u) [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
   [PolynormableSpace ℂ E] [T2Space E]
 
-/-- Paper: §C.2.4.2, p. 686. The canonical map into the local Banach space of a
+/-- Paper: §C.2.4.2, p. 875. The canonical map into the local Banach space of a
 continuous seminorm is continuous for the original topology. -/
 private theorem exists_localBanach_inclusion {X : Type*} [AddCommGroup X] [Module ℂ X]
     [TopologicalSpace X] [PolynormableSpace ℂ X] (p : Seminorm ℂ X) (hp : Continuous p) :
@@ -335,7 +391,7 @@ private theorem exists_localBanach_inclusion {X : Type*} [AddCommGroup X] [Modul
         fun x ↦ (localBanach_norm_coe p x).le)⟩
 
 omit [T2Space E] in
-/-- Paper: Theorem C.2.4.2(2), p. 686. Contracting an algebraic tensor against a
+/-- Paper: Theorem C.2.4.2(2), p. 873. Contracting an algebraic tensor against a
 functional on a local Banach space is bounded by the injective seminorm of the tensor. -/
 private theorem norm_localBanach_contraction_le {F : Type*} [AddCommGroup F] [Module ℂ F]
     [TopologicalSpace F] [PolynormableSpace ℂ F] {p : Seminorm ℂ E} {s : Seminorm ℂ F}
@@ -391,7 +447,7 @@ private theorem norm_localBanach_contraction_le {F : Type*} [AddCommGroup F] [Mo
   exact mul_le_mul_of_nonneg_left (unit ψ hψ) (norm_nonneg _)
 
 omit [T2Space E] in
-/-- Paper: Theorem C.2.4.2(2), p. 686. A local nuclear series bounds each projective
+/-- Paper: Theorem C.2.4.2(2), p. 873. A local nuclear series bounds each projective
 seminorm with the injective seminorm from the source neighborhood and the second factor. -/
 private theorem projectiveSeminorm_le_of_localBanach_series {F : Type*}
     [AddCommGroup F] [Module ℂ F] [TopologicalSpace F] [PolynormableSpace ℂ F]
@@ -478,7 +534,7 @@ private theorem projectiveSeminorm_le_of_localBanach_series {F : Type*}
     _ = _ := by ring
 
 omit [T2Space E] in
-/-- Paper: Theorem C.2.4.2(2), p. 686. A generating projective seminorm is bounded
+/-- Paper: Theorem C.2.4.2(2), p. 873. A generating projective seminorm is bounded
 on pure tensors by the product of two continuous seminorms on the factors. -/
 private theorem exists_projectiveSeminorm_pure_bound {F : Type*} [AddCommGroup F] [Module ℂ F]
     [TopologicalSpace F] [PolynormableSpace ℂ F] (r : Seminorm ℂ (E ⊗[ℂ] F))
@@ -525,7 +581,7 @@ private theorem exists_projectiveSeminorm_pure_bound {F : Type*} [AddCommGroup F
   exact bound' a ha
 
 omit [T2Space E] in
-/-- Paper: Theorem C.2.4.2(2), p. 686. Local nuclear series imply continuity of
+/-- Paper: Theorem C.2.4.2(2), p. 873. Local nuclear series imply continuity of
 the identity from the injective topology to the projective topology. -/
 private theorem continuous_injectiveTensor_to_projectiveTensor_of_localSeries
     (h : ∀ (U : Set E) (hU : U ∈ 𝓝 0) (bU : Balanced ℂ U) (cU : Convex ℝ U),
@@ -573,7 +629,7 @@ private theorem continuous_injectiveTensor_to_projectiveTensor_of_localSeries
   · exact (hI.continuous_seminorm (V', W)).const_smul C.toNNReal
   · exact mul_le_mul_of_nonneg_right (Real.le_coe_toNNReal C) (apply_nonneg _ _)
 
-/-- Paper: Theorem C.2.4.2(2), p. 686. An absolutely summing local Banach
+/-- Paper: Theorem C.2.4.2(2), p. 873. An absolutely summing local Banach
 comparison bounds sums of norms by the weak sums tested against the dual unit ball.
 Deviation: This intermediate condition is used to derive the nuclear series. -/
 def IsAbsolutelySummingLocalBanachMap {p q : Seminorm ℂ E} (h : q ≤ p) : Prop :=
@@ -583,7 +639,7 @@ def IsAbsolutelySummingLocalBanachMap {p q : Seminorm ℂ E} (h : q ≤ p) : Pro
       ∑ i, ‖localBanachMap p q h (x i)‖ ≤ C * M
 
 omit [T2Space E] in
-/-- Paper: Theorem C.2.4.2(2), p. 686. In a nuclear space, for each balanced convex
+/-- Paper: Theorem C.2.4.2(2), p. 873. In a nuclear space, for each balanced convex
 zero-neighborhood there is a smaller balanced convex zero-neighborhood whose local Banach space
 maps to that of the original neighborhood with an absolute summability bound.
 
@@ -758,7 +814,7 @@ theorem exists_localBanachMap_absolutelySumming (h : IsNuclearTVS.{v, u} E)
   simpa using hclose x
 
 omit [TopologicalSpace E] [PolynormableSpace ℂ E] [T2Space E] in
-/-- Paper: Theorem C.2.4.2(2), p. 686. Three successive absolutely summing local
+/-- Paper: Theorem C.2.4.2(2), p. 873. Three successive absolutely summing local
 Banach comparisons give the null-sequence series for their composite.
 Pietsch factorization gives a 2-summing map into a Hilbert space followed by a
 bounded map for each comparison. Composing adjacent factors gives two
@@ -785,7 +841,7 @@ theorem localBanachMap_hasSeries_of_three_absolutelySumming
         localBanachMap_coe p₃ p₀ _ x]
   exact heq ▸ hs x
 
-/-- Paper: Theorem C.2.4.2(2), p. 686. Nuclearity is equivalent to the existence,
+/-- Paper: Theorem C.2.4.2(2), p. 873. Nuclearity is equivalent to the existence,
 inside each balanced convex zero-neighborhood, of another such neighborhood for
 which the canonical local Banach space map is nuclear.
 Deviation: Nuclearity of the Banach space map is expressed by the null-sequence
@@ -839,7 +895,7 @@ theorem uniformContinuous_tensorComparison
       ⟨_, injectiveSeminorm_continuousAt_tmul U V⟩
 
 omit [T2Space E] in
-/-- Paper: Definition C.2.4.1, p. 685. The tensor comparison is a homeomorphism
+/-- Paper: Definition C.2.4.1, p. 872. The tensor comparison is a homeomorphism
 exactly when its map on completions is a homeomorphism. -/
 private theorem isHomeomorph_completedTensorComparison_iff
     (F : Type*) [AddCommGroup F] [Module ℂ F] [TopologicalSpace F] [PolynormableSpace ℂ F] :
@@ -869,7 +925,7 @@ private theorem isHomeomorph_completedTensorComparison_iff
         uniformContinuous_addMonoidHom_of_continuous hback⟩
     exact (Completion.mapEquiv e).toHomeomorph.isHomeomorph
 
-/-- Paper: Theorem C.2.4.2(3), p. 686. Each projective generator can be pulled back
+/-- Paper: Theorem C.2.4.2(3), p. 873. Each projective generator can be pulled back
 from the projective tensor with the local Banach space of a continuous seminorm on
 the second factor. If the comparison there is a homeomorphism, the generator is
 continuous for the injective topology on the original tensor product. -/
@@ -949,7 +1005,7 @@ private theorem continuous_projectiveSeminorm_of_localBanach
   rw [← heq]
   exact hpI.comp (injectiveTensorMap_continuous (ContinuousLinearMap.id ℂ E) j)
 
-/-- Paper: Theorem C.2.4.2(3), p. 686. Nuclearity can be tested on the completed
+/-- Paper: Theorem C.2.4.2(3), p. 873. Nuclearity can be tested on the completed
 projective to injective comparison against Banach spaces. -/
 theorem isNuclearTVS_iff_completedTensor_banach :
     IsNuclearTVS.{v, u} E ↔
@@ -978,7 +1034,7 @@ theorem isNuclearTVS_iff_completedTensor_banach :
     exact (⟨Equiv.refl (E ⊗[ℂ] F), (uniformContinuous_tensorComparison E F).continuous, hback⟩ :
       ProjectiveTensor E F ≃ₜ InjectiveTensor E F).isHomeomorph
 
-/-- Paper: Theorem C.2.4.2(4), p. 686. Nuclearity is equivalent to the canonical
+/-- Paper: Theorem C.2.4.2(4), p. 873. Nuclearity is equivalent to the canonical
 comparison on completed tensors being a homeomorphism against all Hausdorff locally
 convex spaces. -/
 theorem isNuclearTVS_iff_completedTensor :
@@ -1032,16 +1088,187 @@ theorem isNuclearTVS_iff_completedTensor :
     exact isHomeomorph_iff_isEmbedding_surjective.mpr
       ⟨⟨hid, Function.injective_id⟩, Function.surjective_id⟩
 
+/-- A map bounded by one on a balanced convex absorbing set extends to a
+contraction on its local Banach space. -/
+private theorem banachTarget_series_extend
+    {X F : Type*} [AddCommGroup X] [Module ℂ X] [TopologicalSpace X]
+    [NormedAddCommGroup F] [NormedSpace ℂ F] [CompleteSpace F]
+    (f : X →ₗ[ℂ] F) {U : Set X} (hU : Absorbent ℝ U) (bU : Balanced ℂ U)
+    (cU : Convex ℝ U) (hf : ∀ x ∈ U, ‖f x‖ ≤ 1) :
+    let p := gaugeSeminorm bU cU hU
+    ∃ S : LocalBanach p →L[ℂ] F, ‖S‖ ≤ 1 ∧
+      ∀ x : WithLocalSeminorm p, S (x : LocalBanach p) = f x := by
+  let p := gaugeSeminorm bU cU hU
+  let j : X →ₗ[ℂ] LocalBanach p := Completion.toComplL.toLinearMap.comp LinearMap.id
+  have hj : DenseRange j := Completion.denseRange_coe (α := WithLocalSeminorm p)
+  have hbound (x : X) : ‖f x‖ ≤ 1 * ‖j x‖ := by
+    rw [one_mul, show ‖j x‖ = p x from localBanach_norm_coe p x]
+    change ‖f x‖ ≤ gauge U x
+    apply le_csInf hU.gauge_set_nonempty
+    rintro r ⟨hr, y, hy, rfl⟩
+    rw [f.map_smul_of_tower r y, norm_smul, Real.norm_of_nonneg hr.le]
+    exact mul_le_of_le_one_right hr.le (hf y hy)
+  exact ⟨f.extendOfNorm j, LinearMap.opNorm_extendOfNorm_le hj zero_le_one hbound,
+    LinearMap.extendOfNorm_eq hj ⟨1, hbound⟩⟩
+
+/-- Summable coefficients can absorb the rescaling of bounded factors to norm-null
+sequences. -/
+private theorem banachTarget_series_rescale
+    {X F : Type*} [NormedAddCommGroup X] [NormedSpace ℂ X]
+    [NormedAddCommGroup F] [NormedSpace ℂ F]
+    (T : X →L[ℂ] F) (c : ℕ → ℂ) (φ : ℕ → StrongDual ℂ X) (y : ℕ → F)
+    (hc : Summable (fun n ↦ ‖c n‖)) (hφ : ∀ n, ‖φ n‖ ≤ 1) (hy : IsBounded (range y))
+    (hT : ∀ x, HasSum (fun n ↦ (c n * φ n x) • y n) (T x)) :
+    ∃ (a : ℕ → ℂ) (ψ : ℕ → StrongDual ℂ X) (z : ℕ → F),
+      Summable (fun n ↦ ‖a n‖) ∧ Tendsto ψ atTop (𝓝 0) ∧ Tendsto z atTop (𝓝 0) ∧
+        ∀ x, HasSum (fun n ↦ (a n * ψ n x) • z n) (T x) := by
+  obtain ⟨d, hd, hdlim, hdiv⟩ := exists_pos_tendsto_zero_summable_div hc (fun n ↦ norm_nonneg _)
+  let r (n : ℕ) : ℂ := (√(d n) : ℝ)
+  have hr (n : ℕ) : ‖r n‖ = √(d n) := Complex.norm_of_nonneg (Real.sqrt_nonneg _)
+  have hrlim : Tendsto (fun n ↦ ‖r n‖) atTop (𝓝 0) := by
+    simpa only [hr, Real.sqrt_zero] using hdlim.sqrt
+  have hsq (n : ℕ) : r n * r n = (d n : ℂ) := by
+    change (↑(√(d n)) : ℂ) * ↑(√(d n)) = ↑(d n)
+    rw [← Complex.ofReal_mul, Real.mul_self_sqrt (hd n).le]
+  obtain ⟨C, hC⟩ := hy.exists_norm_le
+  refine ⟨fun n ↦ c n / (d n : ℂ), fun n ↦ r n • φ n, fun n ↦ r n • y n,
+    ?_, ?_, ?_, fun x ↦ ?_⟩
+  · simpa only [norm_div, Complex.norm_of_nonneg (hd _).le] using hdiv
+  · rw [tendsto_zero_iff_norm_tendsto_zero]
+    refine squeeze_zero (fun _ ↦ norm_nonneg _) (fun n ↦ ?_) hrlim
+    rw [norm_smul]
+    exact mul_le_of_le_one_right (norm_nonneg _) (hφ n)
+  · rw [tendsto_zero_iff_norm_tendsto_zero]
+    refine squeeze_zero (fun _ ↦ norm_nonneg _) (fun n ↦ ?_) (by
+      simpa only [zero_mul] using hrlim.mul_const C)
+    rw [norm_smul]
+    exact mul_le_mul_of_nonneg_left (hC _ (mem_range_self n)) (norm_nonneg _)
+  · refine (hT x).congr_fun fun n ↦ ?_
+    simp only [smul_apply, smul_eq_mul, smul_smul]
+    congr 1
+    calc
+      _ = (c n / (d n : ℂ) * (r n * r n)) * φ n x := by ring
+      _ = c n * φ n x := by rw [hsq, div_mul_cancel₀ _ (Complex.ofReal_ne_zero.mpr (hd n).ne')]
+
+/-- Paper: After Theorem C.2.4.2, p. 874. A space is nuclear exactly when every
+continuous linear map from it to a Banach space is nuclear. For a Banach target
+the nuclear presentation uses equicontinuous functionals and a bounded sequence. -/
+theorem isNuclearTVS_iff_banachTarget_series :
+    IsNuclearTVS.{v, u} E ↔
+      ∀ (F : Type (max u v)) (_ : NormedAddCommGroup F) (_ : NormedSpace ℂ F) (_ : CompleteSpace F)
+        (T : E →L[ℂ] F), ∃ (c : ℕ → ℂ) (φ : ℕ → StrongDual ℂ E) (y : ℕ → F),
+          Summable (fun n ↦ ‖c n‖) ∧ EquicontinuousAt (fun n ↦ (φ n : E → ℂ)) 0 ∧
+          IsBounded (range y) ∧ ∀ x, HasSum (fun n ↦ (c n * φ n x) • y n) (T x) := by
+  have := PolynormableSpace.isTopologicalAddGroup (𝕜 := ℂ) (E := E)
+  rw [isNuclearTVS_iff_localBanach_series]
+  constructor
+  · intro h F _ _ _ T
+    let s := (normSeminorm ℂ F).comp T.toLinearMap
+    let U := s.closedBall 0 1
+    have hU : U ∈ 𝓝 0 := mem_of_superset (s.ball_mem_nhds T.continuous.norm one_pos)
+      (s.ball_subset_closedBall 0 1)
+    let bU := s.balanced_closedBall_zero 1
+    let cU := s.convex_closedBall 0 1
+    let q := gaugeSeminorm bU cU (absorbent_nhds_zero hU)
+    obtain ⟨S, _, hS⟩ := banachTarget_series_extend T.toLinearMap (absorbent_nhds_zero hU) bU cU
+      (fun x hx ↦ s.mem_closedBall_zero.mp hx)
+    obtain ⟨V, hV, bV, cV, hVU, c, φ, y, hc, hφ, hy, hsum⟩ := h U hU bU cU
+    let p := gaugeSeminorm bV cV (absorbent_nhds_zero hV)
+    obtain ⟨j, hj⟩ := exists_localBanach_inclusion p (continuous_gauge cV hV)
+    obtain ⟨C, hC⟩ := (Metric.isBounded_range_of_tendsto φ hφ).exists_norm_le
+    refine ⟨c, fun n ↦ (φ n).comp j, fun n ↦ S (y n), hc, ?_, ?_, fun x ↦ ?_⟩
+    · rw [Metric.equicontinuousAt_iff_right]
+      intro ε hε
+      have hsmall : ∀ᶠ x in 𝓝 (0 : E), C * ‖j x‖ < ε :=
+        (show Continuous (fun x ↦ C * ‖j x‖) from j.continuous.norm.const_mul C).continuousAt
+          (Iio_mem_nhds (by simpa only [map_zero, norm_zero, mul_zero] using hε))
+      filter_upwards [hsmall] with x hx n
+      rw [map_zero, dist_zero_left, ContinuousLinearMap.comp_apply]
+      exact ((φ n).le_opNorm (j x)).trans_lt
+        ((mul_le_mul_of_nonneg_right (hC _ (mem_range_self n)) (norm_nonneg _)).trans_lt hx)
+    · change IsBounded (range (S ∘ y))
+      rw [range_comp]
+      exact S.lipschitzWith.isBounded_image (Metric.isBounded_range_of_tendsto y hy)
+    · have hle : q ≤ p := gauge_mono (absorbent_nhds_zero hV) hVU
+      let A := localBanachMap p q hle
+      have hAx : A (j x) = ((show WithLocalSeminorm q from x) : LocalBanach q) :=
+        (congrArg A (hj x)).trans (localBanachMap_coe p q hle x)
+      have heq : S (A (j x)) = T x := (congrArg S hAx).trans (hS x)
+      have hsum' : HasSum (fun n ↦ S ((c n * φ n (j x)) • y n)) (S (A (j x))) :=
+        S.hasSum (hsum (j x))
+      simpa only [map_smul, ContinuousLinearMap.comp_apply, heq] using hsum'
+  · intro h U hU bU cU
+    let q := gaugeSeminorm bU cU (absorbent_nhds_zero hU)
+    obtain ⟨j, hj⟩ := exists_localBanach_inclusion q (continuous_gauge cU hU)
+    let e : ULift.{v} (LocalBanach q) ≃ₗᵢ[ℂ] LocalBanach q := LinearIsometryEquiv.ulift ℂ _
+    let up := e.symm.toContinuousLinearEquiv.toContinuousLinearMap
+    let down := e.toContinuousLinearEquiv.toContinuousLinearMap
+    obtain ⟨c, φ, z, hc, hφ, hz, hsum⟩ := h _ inferInstance inferInstance inferInstance (up.comp j)
+    let y (n : ℕ) := down (z n)
+    have hy : IsBounded (range y) := by
+      change IsBounded (range (down ∘ z))
+      rw [range_comp]
+      exact down.lipschitzWith.isBounded_image hz
+    have hjseries (x : E) : HasSum (fun n ↦ (c n * φ n x) • y n) (j x) := by
+      have heq : down ((up.comp j) x) = j x := e.apply_symm_apply (j x)
+      simpa only [map_smul, heq] using down.hasSum (hsum x)
+    let s (n : ℕ) := (normSeminorm ℂ ℂ).comp (φ n).toLinearMap
+    let W := ⋂ n, (s n).closedBall 0 1
+    have hW : W ∈ 𝓝 (0 : E) := by
+      filter_upwards [Metric.equicontinuousAt_iff_right.mp hφ 1 one_pos] with x hx
+      exact mem_iInter.mpr fun n ↦ (s n).mem_closedBall_zero.mpr (by
+        change ‖φ n x‖ ≤ 1
+        simpa only [map_zero, dist_zero_left] using (hx n).le)
+    let V := U ∩ W
+    have hV : V ∈ 𝓝 (0 : E) := inter_mem hU hW
+    have bV : Balanced ℂ V :=
+      bU.inter (balanced_iInter fun n ↦ (s n).balanced_closedBall_zero 1)
+    have cV : Convex ℝ V := cU.inter (convex_iInter fun n ↦ (s n).convex_closedBall 0 1)
+    have hVU : V ⊆ U := inter_subset_left
+    let p := gaugeSeminorm bV cV (absorbent_nhds_zero hV)
+    let T := localBanachMap p q (gauge_mono (absorbent_nhds_zero hV) hVU)
+    have hext (n : ℕ) : ∃ ψ : LocalBanach p →L[ℂ] ℂ, ‖ψ‖ ≤ 1 ∧
+        ∀ x : WithLocalSeminorm p, ψ (x : LocalBanach p) = φ n x :=
+      banachTarget_series_extend (φ n).toLinearMap (absorbent_nhds_zero hV) bV cV
+        (fun x hx ↦ (s n).mem_closedBall_zero.mp (mem_iInter.mp hx.2 n))
+    choose ψ hψ hψcoe using hext
+    -- Sum the lifted rank-one maps in operator norm and identify the limit on the dense image.
+    let term (n : ℕ) : LocalBanach p →L[ℂ] LocalBanach q := c n • (ψ n).smulRight (y n)
+    obtain ⟨M, hM⟩ := hy.exists_norm_le
+    have hterm : Summable (fun n ↦ ‖term n‖) := by
+      refine (hc.mul_right M).of_nonneg_of_le (fun _ ↦ norm_nonneg _) fun n ↦ ?_
+      rw [show term n = c n • (ψ n).smulRight (y n) from rfl, norm_smul,
+        ContinuousLinearMap.norm_smulRight_apply]
+      exact mul_le_mul_of_nonneg_left
+        ((mul_le_of_le_one_left (norm_nonneg _) (hψ n)).trans (hM _ (mem_range_self n))) (norm_nonneg _)
+    let A : LocalBanach p →L[ℂ] LocalBanach q := ∑' n, term n
+    have hA (x : LocalBanach p) : HasSum (fun n ↦ (c n * ψ n x) • y n) (A x) := by
+      simpa only [term, ContinuousLinearMap.apply_apply, smul_apply,
+        ContinuousLinearMap.smulRight_apply, smul_smul] using
+        (ContinuousLinearMap.apply ℂ (LocalBanach q) x).hasSum hterm.of_norm.hasSum
+    have hAT : (A : LocalBanach p → LocalBanach q) = T := by
+      apply (Completion.denseRange_coe (α := WithLocalSeminorm p)).equalizer A.continuous T.continuous
+      funext x
+      change A (x : LocalBanach p) = T (x : LocalBanach p)
+      have hTx : T (x : LocalBanach p) = j x :=
+        (localBanachMap_coe p q _ x).trans (hj x).symm
+      rw [hTx]
+      exact (by simpa only [hψcoe] using hA (x : LocalBanach p) :
+        HasSum (fun n ↦ (c n * φ n x) • y n) (A (x : LocalBanach p))).unique (hjseries x)
+    have hT (x : LocalBanach p) : HasSum (fun n ↦ (c n * ψ n x) • y n) (T x) :=
+      congrFun hAT x ▸ hA x
+    exact ⟨V, hV, bV, cV, hVU, banachTarget_series_rescale T c ψ y hc hψ hy hT⟩
+
 end Characterizations
 
--- Remark C.2.4.3 (p. 686) records other authors' notation for the local Banach space.
+-- Remark C.2.4.3 (p. 875) records other authors' notation for the local Banach space.
 
 section WeakDual
 
 variable (E : Type u) [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
   [PolynormableSpace ℂ E] [T2Space E]
 
-/-- Paper: Lemma C.2.4.4, p. 687. The local Banach space at a balanced convex
+/-- Paper: Lemma C.2.4.4, p. 875. The local Banach space at a balanced convex
 zero-neighborhood in the weak dual is finite-dimensional. -/
 theorem finiteDimensional_weakDual_localBanach (U : Set (WeakDual ℂ E)) (hU : U ∈ 𝓝 0)
     (hb : Balanced ℂ U) (hc : Convex ℝ U) :
@@ -1088,7 +1315,7 @@ theorem finiteDimensional_weakDual_localBanach (U : Set (WeakDual ℂ E)) (hU : 
   rw [← LinearMap.coe_range, i.range.isClosed_of_finiteDimensional.closure_eq] at hz
   exact ⟨⟨z, hz⟩, rfl⟩
 
-/-- Paper: Lemma C.2.4.4, p. 687. The weak dual of a Hausdorff locally convex space
+/-- Paper: Lemma C.2.4.4, p. 875. The weak dual of a Hausdorff locally convex space
 is nuclear. -/
 theorem isNuclearTVS_weakDual : IsNuclearTVS.{v, u} (WeakDual ℂ E) := by
   have : PolynormableSpace ℂ (WeakDual ℂ E) :=
@@ -1133,7 +1360,7 @@ theorem isNuclearTVS_weakDual : IsNuclearTVS.{v, u} (WeakDual ℂ E) := by
 
 end WeakDual
 
-/-- Paper: Remark C.2.4.5, p. 687. Some Hausdorff locally convex spaces have a weak
+/-- Paper: Remark C.2.4.5, p. 876. Some Hausdorff locally convex spaces have a weak
 dual that fails quasi-completeness. -/
 theorem exists_weakDual_not_quasiComplete :
     ∃ (E : Type) (_ : AddCommGroup E) (_ : Module ℂ E) (_ : TopologicalSpace E)
@@ -1195,17 +1422,269 @@ theorem exists_weakDual_not_quasiComplete :
   simp only [hle] at hz
   exact one_ne_zero (tendsto_nhds_unique tendsto_const_nhds hz)
 
--- TODO(paper-gap): Footnote 15 leaves the argument for the particular strong dual
--- of a Fréchet space cited in Remark C.2.4.5 unfinished.
+/-- Bounded graphs of a double sequence give continuous limits in the bidual.
+A pointwise cluster point of these limits is discontinuous if each strong
+neighborhood admits a functional equal to one along all sufficiently high graphs. -/
+private theorem exists_frechet_strongDual_weakDual_not_quasiComplete_of_graphs
+    {F : Type} [AddCommGroup F] [Module ℂ F] [TopologicalSpace F] [ContinuousSMul ℂ F]
+    (e : ℕ → ℕ → F)
+    (hgraph : ∀ a : ℕ → ℕ, IsVonNBounded ℂ (range fun i ↦ e i (a i)))
+    (htail : ∀ f : StrongDual ℂ F, ∃ C : ℝ, ∃ n : ℕ,
+      ∀ i ≥ n, ∀ j, ‖f (e i j)‖ ≤ C)
+    (hsmall : ∀ S : Set F, IsVonNBounded ℂ S → ∀ ε > 0,
+      ∃ (J : ℕ → ℕ) (f : StrongDual ℂ F),
+        MapsTo f S (Metric.ball 0 ε) ∧ ∀ i j, J i ≤ j → f (e i j) = 1) :
+    ¬ BarrelledSpace ℂ (StrongDual ℂ F) ∧
+      let := IsTopologicalAddGroup.rightUniformSpace (WeakDual ℂ (StrongDual ℂ F))
+      ¬ QuasiCompleteSpace ℂ (WeakDual ℂ (StrongDual ℂ F)) := by
+  let E := StrongDual ℂ F
+  let W := WeakDual ℂ E
+  let U := IsTopologicalAddGroup.rightUniformSpace W
+  let : UniformSpace W := U
+  let : IsUniformAddGroup W := isUniformAddGroup_of_addCommGroup
+  let ev : W →+ (E → ℂ) := ⟨⟨fun f x ↦ f x, rfl⟩, fun _ _ ↦ rfl⟩
+  have hev : IsUniformInducing ev := AddMonoidHom.isUniformInducing_of_isInducing ⟨rfl⟩
+  -- The evaluations along each graph lie in a compact polar.
+  obtain ⟨r, hr⟩ := (atTop : Filter ℕ).exists_ultrafilter_le
+  let δ (x : F) : W := StrongDual.toWeakDual (ContinuousLinearMap.applyₗ ℂ (RingHom.id ℂ) x)
+  have hex (a : ℕ → ℕ) : ∃ g : W, Tendsto (fun i ↦ δ (e i (a i))) (r : Filter ℕ) (𝓝 g) := by
+    let S := range fun i ↦ e i (a i)
+    let V := {f : E | MapsTo f S (Metric.ball 0 1)}
+    have hV : V ∈ 𝓝 (0 : E) :=
+      ContinuousLinearMap.eventually_nhds_zero_mapsTo (σ := RingHom.id ℂ) (hgraph a)
+        (Metric.ball_mem_nhds _ one_pos)
+    have hmem (i : ℕ) : δ (e i (a i)) ∈ WeakDual.polar ℂ V := by
+      intro f hf
+      exact (mem_ball_zero_iff.mp (hf (mem_range_self i))).le
+    have hlarge : WeakDual.polar ℂ V ∈ r.map (fun i ↦ δ (e i (a i))) :=
+      Ultrafilter.mem_map.mpr (Ultrafilter.mem_coe.mp (Eventually.of_forall hmem))
+    obtain ⟨g, -, hg⟩ := (isCompact_weakDual_polar hV).ultrafilter_le_nhds' _ hlarge
+    exact ⟨g, hg⟩
+  choose g hg using hex
+  have hcoord (a : ℕ → ℕ) (f : E) :
+      Tendsto (fun i ↦ f (e i (a i))) (r : Filter ℕ) (𝓝 (g a f)) :=
+    ((WeakDual.eval_continuous f).tendsto (g a)).comp (hg a)
+  choose C N hC using htail
+  have hbound (a : ℕ → ℕ) (f : E) : ‖g a f‖ ≤ C f :=
+    (isClosed_le continuous_norm continuous_const).mem_of_tendsto (hcoord a f) <|
+      hr (eventually_atTop.mpr ⟨N f, fun i hi ↦ hC f i hi (a i)⟩)
+  -- A product of closed scalar disks contains the entire family of graph limits.
+  let box : Set (E → ℂ) := {u | ∀ f, u f ∈ Metric.closedBall 0 (C f)}
+  have hbox : IsCompact box := isCompact_pi_infinite fun f ↦ isCompact_closedBall (0 : ℂ) (C f)
+  have hmem (a : ℕ → ℕ) : ev (g a) ∈ box :=
+    fun f ↦ Metric.mem_closedBall.mpr (by rw [dist_zero_right]; exact hbound a f)
+  obtain ⟨s, hs⟩ := (atTop : Filter (ℕ → ℕ)).exists_ultrafilter_le
+  have hlarge : box ∈ s.map (ev ∘ g) :=
+    Ultrafilter.mem_map.mpr (Ultrafilter.mem_coe.mp (Eventually.of_forall hmem))
+  obtain ⟨u, -, hu⟩ := hbox.ultrafilter_le_nhds' _ hlarge
+  have hu' : Tendsto (ev ∘ g) (s : Filter (ℕ → ℕ)) (𝓝 u) := hu
+  have hnot : ¬ Continuous u := by
+    intro hc
+    have hzero : u 0 = 0 :=
+      tendsto_nhds_unique ((continuous_apply (0 : E)).tendsto u |>.comp hu')
+        (by simpa only [Function.comp_def, show ∀ a, ev (g a) 0 = 0 from
+          fun a ↦ map_zero (g a)] using tendsto_const_nhds (x := (0 : ℂ)))
+    have hnear : u ⁻¹' Metric.ball 0 1 ∈ 𝓝 (0 : E) :=
+      hc.continuousAt.preimage_mem_nhds (hzero ▸ Metric.ball_mem_nhds _ one_pos)
+    obtain ⟨⟨S, ε⟩, ⟨hS, hε⟩, hsub⟩ :=
+      (ContinuousLinearMap.hasBasis_nhds_zero_of_basis
+        (σ := RingHom.id ℂ) (Metric.nhds_basis_ball (x := (0 : ℂ)))).mem_iff.mp hnear
+    obtain ⟨J, f, hf, hJ⟩ := hsmall S hS ε hε
+    have heq (a : ℕ → ℕ) (ha : J ≤ a) : g a f = 1 :=
+      tendsto_nhds_unique (hcoord a f)
+        (by simpa only [show ∀ i, f (e i (a i)) = 1 from fun i ↦ hJ i (a i) (ha i)]
+          using tendsto_const_nhds (x := (1 : ℂ)))
+    have hJevent : ∀ᶠ a in (s : Filter (ℕ → ℕ)), J ≤ a := hs (eventually_ge_atTop J)
+    have huf : u f = 1 := tendsto_nhds_unique
+      ((continuous_apply f).tendsto u |>.comp hu')
+      (tendsto_const_nhds.congr' (hJevent.mono fun a ha ↦ (heq a ha).symm))
+    have hufball : u f ∈ Metric.ball (0 : ℂ) 1 := hsub hf
+    have hlt := mem_ball_zero_iff.mp hufball
+    simp only [huf, norm_one, lt_self_iff_false] at hlt
+  constructor
+  · intro hbar
+    let : BarrelledSpace ℂ E := hbar
+    let : UniformSpace E := IsTopologicalAddGroup.rightUniformSpace E
+    let : IsUniformAddGroup E := isUniformAddGroup_of_addCommGroup
+    have hb (f : E) : IsVonNBounded ℂ (range fun a ↦ (g a).toStrongDual f) := by
+      apply (NormedSpace.isVonNBounded_iff ℂ).mpr
+      exact isBounded_iff_forall_norm_le.mpr ⟨C f, forall_mem_range.mpr fun a ↦ hbound a f⟩
+    have heq := (PolynormableSpace.banach_steinhaus
+      (𝓕 := fun a ↦ (g a).toStrongDual) hb).equicontinuous
+    exact hnot (hu'.continuous_of_equicontinuous heq)
+  · -- Quasi-completeness would make the closure compact in the weak bidual.
+    change ¬ QuasiCompleteSpace ℂ W
+    intro hq
+    let : QuasiCompleteSpace ℂ W := hq
+    have htb : TotallyBounded (range g) := by
+      apply (totallyBounded_image_iff hev).mp
+      exact hbox.totallyBounded.subset (by rintro _ ⟨_, ⟨a, rfl⟩, rfl⟩; exact hmem a)
+    have hc := isCompact_closure_of_totallyBounded_quasiComplete (𝕜 := ℂ) htb
+    have hclosed := (hc.image hev.uniformContinuous.continuous).isClosed
+    obtain ⟨l, -, hl⟩ := hclosed.mem_of_tendsto hu'
+      (Eventually.of_forall fun a ↦ mem_image_of_mem ev (subset_closure (mem_range_self a)))
+    exact hnot (hl ▸ l.toStrongDual.continuous)
 
-/-- Paper: Lemma C.2.4.6, p. 687. A point in the closed convex hull of a compact
-set is represented on continuous functionals by a Radon probability measure on
-that set.
-Deviation: This states the scalar integral identity in the lemma. The vector-valued
-Pettis assertion is deferred to §C.4. -/
-theorem closedConvexHull_exists_radon_barycenter
+/-- Paper: Remark C.2.4.5, p. 876. There is a Fréchet space whose strong dual is
+not barrelled and whose bidual fails quasi-completeness for pointwise convergence
+on the first dual. -/
+theorem exists_frechet_strongDual_weakDual_not_quasiComplete :
+    ∃ (F : Type) (_ : AddCommGroup F) (_ : Module ℂ F) (_ : TopologicalSpace F),
+      IsFrechetTVS F ∧ ¬ BarrelledSpace ℂ (StrongDual ℂ F) ∧
+        letI := IsTopologicalAddGroup.rightUniformSpace (WeakDual ℂ (StrongDual ℂ F))
+        ¬ QuasiCompleteSpace ℂ (WeakDual ℂ (StrongDual ℂ F)) := by
+  classical
+  -- The zeroth stage uses the ordinary ℓ¹ norm. Stage i+1 weights row i by j+1.
+  let w (n : ℕ) (q : ℕ × ℕ) : ℕ := if n = q.1 + 1 then q.2 + 1 else 1
+  let L := lp (fun _ : ℕ × ℕ ↦ ℂ) 1
+  let A := ℕ → L
+  let a (n : ℕ) (q : ℕ × ℕ) : A →L[ℂ] ℂ :=
+    (lp.evalCLM ℂ (fun _ : ℕ × ℕ ↦ ℂ) 1 q).comp (ContinuousLinearMap.proj n)
+  let R (n : ℕ) (q : ℕ × ℕ) := a n q - (w n q : ℂ) • a 0 q
+  let F : Submodule ℂ A := ⨅ n, ⨅ q, (R n q).ker
+  have hF (x : A) : x ∈ F ↔ ∀ n q, x n q = (w n q : ℂ) * x 0 q := by
+    simp only [F, Submodule.mem_iInf, LinearMap.mem_ker]
+    change (∀ n q, x n q - (w n q : ℂ) * x 0 q = 0) ↔ _
+    simp only [sub_eq_zero]
+  have closedF : IsClosed (F : Set A) := by
+    simp only [F, Submodule.coe_iInf]
+    exact isClosed_iInter fun n ↦ isClosed_iInter fun q ↦ (R n q).isClosed_ker
+  let p (n : ℕ) : Seminorm ℂ F :=
+    (normSeminorm ℂ L).comp ((LinearMap.proj n).comp F.subtype)
+  have hp : WithSeminorms p := by
+    let q (n : ℕ) : Seminorm ℂ A := (normSeminorm ℂ L).comp (LinearMap.proj n)
+    have hq : WithSeminorms q :=
+      (withSeminorms_pi fun _ : ℕ ↦ norm_withSeminorms ℂ L).congr_equiv
+        (Equiv.sigmaUnique ℕ (fun _ ↦ Unit)).symm
+    exact F.subtype.withSeminorms_induced hq
+  let : PolynormableSpace ℂ F := hp.toPolynormableSpace
+  have hfrechet : IsFrechetTVS F := by
+    let : TopologicalSpace.MetrizableSpace L := UniformSpace.metrizableSpace
+    let : TopologicalSpace.MetrizableSpace A := show TopologicalSpace.MetrizableSpace (ℕ → L) from inferInstance
+    let : IsUniformAddGroup F := F.toAddSubgroup.isUniformAddGroup
+    refine ⟨inferInstance, inferInstance, TopologicalSpace.MetrizableSpace.subtype (F : Set A), ?_⟩
+    rw [IsUniformAddGroup.rightUniformSpace_eq (G := F)]
+    exact closedF.isComplete.completeSpace_coe
+  refine ⟨F, inferInstance, inferInstance, inferInstance, hfrechet, ?_⟩
+  let e (i j : ℕ) : F := ⟨fun n ↦ lp.single 1 (i, j) (w n (i, j) : ℂ), (hF _).mpr (by
+    intro n q
+    by_cases h : q = (i, j)
+    · subst q
+      simp [w]
+    · rw [lp.single_apply_ne _ _ _ h, lp.single_apply_ne _ _ _ h, mul_zero])⟩
+  have he (n i j : ℕ) : p n (e i j) = w n (i, j) := by
+    change ‖lp.single (E := fun _ : ℕ × ℕ ↦ ℂ) 1 (i, j) (w n (i, j) : ℂ)‖ = _
+    rw [lp.norm_single zero_lt_one, Complex.norm_natCast]
+  apply exists_frechet_strongDual_weakDual_not_quasiComplete_of_graphs e
+  · intro b
+    apply hp.isVonNBounded_iff_seminorm_bounded.mpr
+    intro n
+    refine ⟨(b n.pred : ℝ) + 2, by positivity, ?_⟩
+    rintro _ ⟨i, rfl⟩
+    rw [he]
+    by_cases hn : n = i + 1
+    · subst n
+      simp only [w, ite_eq_left rfl, Nat.pred_succ, Nat.cast_add, Nat.cast_one]
+      linarith
+    · simp only [w, ite_eq_right hn, Nat.cast_one]
+      linarith [Nat.cast_nonneg (α := ℝ) (b n.pred)]
+  · intro f
+    obtain ⟨s, C, _, hf⟩ := Seminorm.bound_of_continuous hp f.toLinearMap.toSeminorm f.continuous.norm
+    refine ⟨C, s.sup id, fun i hi j ↦ ?_⟩
+    have hsup : s.sup p (e i j) ≤ 1 := Seminorm.finset_sup_apply_le zero_le_one fun n hn ↦ by
+      have hni : n ≤ i := (Finset.le_sup (f := id) hn).trans hi
+      have hn' : n ≠ i + 1 := by omega
+      simp [he, w, hn']
+    have hvalue := hf (e i j)
+    change ‖f (e i j)‖ ≤ (C : ℝ) * (s.sup p) (e i j) at hvalue
+    exact hvalue.trans (by simpa only [mul_one] using mul_le_mul_of_nonneg_left hsup C.coe_nonneg)
+  · intro S hS ε hε
+    -- Choose the cutoffs so that the contribution from each row has a geometric bound.
+    choose C hCpos hC using hp.isVonNBounded_iff_seminorm_bounded.mp hS
+    let d (i : ℕ) : ℝ := (ε / 2) / 2 / 2 ^ i
+    have hd (i : ℕ) : 0 < d i := by dsimp [d]; positivity
+    choose J hJ using fun i ↦ exists_nat_gt (C (i + 1) / d i)
+    let c (q : ℕ × ℕ) : ℂ := if J q.1 ≤ q.2 then 1 else 0
+    have hc (q : ℕ × ℕ) : ‖c q‖ ≤ 1 := by
+      by_cases h : J q.1 ≤ q.2 <;> simp [c, h]
+    let c' : lp (fun _ : ℕ × ℕ ↦ ℂ) ⊤ := ⟨c, memℓp_infty ⟨1, forall_mem_range.mpr hc⟩⟩
+    let b (_ : ℕ × ℕ) := ContinuousLinearMap.mul ℂ ℂ
+    have hb (q : ℕ × ℕ) : ‖b q‖ ≤ (1 : NNReal) := ContinuousLinearMap.opNorm_mul_le ℂ ℂ
+    let pair := lp.dualPairing 1 ⊤ b hb
+    let base : F →L[ℂ] L := (ContinuousLinearMap.proj 0).comp F.subtypeL
+    let f : StrongDual ℂ F := (pair.flip c').comp base
+    have hf (x : F) : f x = ∑' q, x.val 0 q * c q :=
+      lp.dualPairing_apply b hb (x.val 0) c'
+    refine ⟨J, f, ?_, ?_⟩
+    · intro x hx
+      have hsum (n : ℕ) : HasSum (fun q ↦ ‖x.val n q‖) ‖x.val n‖ := by
+        simpa only [ENNReal.toReal_one, Real.rpow_one] using
+          lp.hasSum_norm (p := 1) (by simp) (x.val n)
+      let v (q : ℕ × ℕ) := ‖x.val 0 q * c q‖
+      have hv : Summable v := (hsum 0).summable.of_nonneg_of_le (fun _ ↦ norm_nonneg _) fun q ↦ by
+        rw [show v q = ‖x.val 0 q‖ * ‖c q‖ from norm_mul ..]
+        exact mul_le_of_le_one_right (norm_nonneg _) (hc q)
+      have hrow (i : ℕ) : (∑' j, v (i, j)) ≤ d i := by
+        let t : ℕ → ℝ := fun j ↦ ‖x.val (i+1) (i, j)‖
+        have ht : Summable t := (hsum _).summable.prod_factor i
+        have htle : (∑' j, t j) ≤ ‖x.val (i+1)‖ := by
+          rw [← (hsum (i+1)).tsum_eq]
+          exact ht.tsum_le_tsum_of_inj (fun j ↦ (i, j)) (Prod.mk_right_injective i)
+            (fun _ _ ↦ norm_nonneg _) (fun _ ↦ le_rfl) (hsum _).summable
+        have hCi : 0 < C (i+1) := hCpos _
+        have hsumm := (ht.div_const (C (i+1))).mul_left (d i)
+        calc
+          (∑' j, v (i, j)) ≤ ∑' j, d i * (t j / C (i+1)) := by
+            apply (hv.prod_factor i).tsum_le_tsum _ hsumm
+            intro j
+            by_cases hj : J i ≤ j
+            · have hJj : C (i+1) ≤ (j + 1 : ℝ) * d i := by
+                have hlt := (div_lt_iff₀ (hd i)).mp (hJ i)
+                have hle : (J i : ℝ) ≤ (j + 1 : ℝ) := by exact_mod_cast (hj.trans (Nat.le_succ _))
+                exact hlt.le.trans (mul_le_mul_of_nonneg_right hle (hd i).le)
+              have htj : t j = (j + 1 : ℝ) * ‖x.val 0 (i, j)‖ := by
+                change ‖x.val (i+1) (i, j)‖ = _
+                rw [(hF x.val).mp x.property (i+1) (i,j), norm_mul, Complex.norm_natCast]
+                simp [w]
+              rw [show v (i,j) = ‖x.val 0 (i,j)‖ by simp [v, c, hj], ← mul_div_assoc,
+                le_div_iff₀ hCi, htj, ← mul_assoc, mul_comm (d i), mul_comm _ (C (i+1))]
+              exact mul_le_mul_of_nonneg_right hJj (norm_nonneg _)
+            · rw [show v (i,j) = 0 by simp [v, c, hj]]
+              exact mul_nonneg (hd i).le (div_nonneg (norm_nonneg _) hCi.le)
+          _ = d i * ((∑' j, t j) / C (i+1)) := by
+            rw [tsum_mul_left, tsum_div_const]
+          _ ≤ d i := by
+            apply mul_le_of_le_one_right (hd i).le
+            exact (div_le_one hCi).mpr (htle.trans (hC (i+1) x hx).le)
+      apply mem_ball_zero_iff.mpr
+      rw [hf]
+      calc
+        ‖∑' q, x.val 0 q * c q‖ ≤ ∑' q, v q := norm_tsum_le_tsum_norm hv
+        _ = ∑' i, ∑' j, v (i, j) := hv.tsum_prod
+        _ ≤ ε / 2 := by
+          have hsumd : HasSum d (ε / 2) := hasSum_geometric_two' _
+          rw [← hsumd.tsum_eq]
+          exact (hv.prod).tsum_le_tsum hrow hsumd.summable
+        _ < ε := half_lt_self hε
+    · intro i j hij
+      rw [hf, tsum_eq_single (i,j)]
+      · change lp.single (E := fun _ : ℕ × ℕ ↦ ℂ) 1 (i,j) (w 0 (i,j) : ℂ) (i,j) * c (i,j) = 1
+        simp [w, c, hij]
+      · intro q hq
+        change lp.single (E := fun _ : ℕ × ℕ ↦ ℂ) 1 (i,j) (w 0 (i,j) : ℂ) q * c q = 0
+        rw [lp.single_apply_ne _ _ _ hq, zero_mul]
+
+section WeakBarycenter
+
+-- Pointwise convergence on the algebraic dual of E′, as in §C.4.
+local notation "WeakAlgDual(" X ")" => WeakBilin
+  (LinearMap.id : Module.Dual ℂ (StrongDual ℂ X) →ₗ[ℂ] Module.Dual ℂ (StrongDual ℂ X))
+
+/-- The compact convex set of probability moments contains the evaluation at each point
+of the closed convex hull. Take a regular representative with the same moments. -/
+private theorem closedConvexHull_exists_radon_barycenter_moments
     {E : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
-    [PolynormableSpace ℂ E] [T2Space E] (K : Set E) (hK : IsCompact K)
+    [T2Space E] (K : Set E) (hK : IsCompact K)
     {x : E} (hx : x ∈ closure (convexHull ℝ K)) :
     letI : MeasurableSpace K := borel K
     ∃ μ : Measure K, μ.Regular ∧ μ.InnerRegular ∧ μ univ = 1 ∧
@@ -1272,7 +1751,46 @@ theorem closedConvexHull_exists_radon_barycenter
             ⟨fun y ↦ (f ℓ y).im, Complex.continuous_im.comp (f ℓ).continuous⟩
           exact (integral_im hpint).symm.trans ((hν g).trans (integral_im hνint))
 
-/-- Paper: Remark C.2.4.7, p. 688. For a compact set in a Banach space whose span is
+/-- Paper: Lemma C.2.4.6, p. 877. A point in the closed convex hull of a compact set
+is the barycentre of a Radon probability on that set. The evaluation map has a
+Pettis integral on every measurable subset in the weak algebraic dual of E′.
+Its integral on the whole set is evaluation at the given point. -/
+theorem closedConvexHull_exists_radon_barycenter
+    {E : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
+    [PolynormableSpace ℂ E] [T2Space E] (K : Set E) (hK : IsCompact K)
+    {x : E} (hx : x ∈ closure (convexHull ℝ K)) :
+    letI : MeasurableSpace K := borel K
+    let ι : E →ₗ[ℂ] WeakAlgDual(E) := (topDualPairing ℂ E).flip
+    let represents (ν : Measure K) (a : WeakAlgDual(E)) :=
+      ∀ φ : StrongDual ℂ WeakAlgDual(E), Integrable (fun y : K ↦ φ (ι y.val)) ν ∧
+        φ a = ∫ y : K, φ (ι y.val) ∂ν
+    ∃ μ : Measure K, μ.Regular ∧ μ.InnerRegular ∧ μ univ = 1 ∧
+      represents μ (ι x) ∧
+      (∀ D : Set K, NullMeasurableSet D μ → ∃ a : WeakAlgDual(E), represents (μ.restrict D) a) ∧
+      ∀ ℓ : StrongDual ℂ E,
+        Integrable (fun y : K ↦ ℓ y.val) μ ∧ ℓ x = ∫ y : K, ℓ y.val ∂μ := by
+  intro ι represents
+  let : MeasurableSpace K := borel K
+  obtain ⟨μ, hreg, hinner, hmass, hmoments⟩ :=
+    closedConvexHull_exists_radon_barycenter_moments K hK hx
+  let B : Module.Dual ℂ (StrongDual ℂ E) →ₗ[ℂ] Module.Dual ℂ (StrongDual ℂ E) := .id
+  refine ⟨μ, hreg, hinner, hmass, ?_, ?_, hmoments⟩
+  · intro φ
+    obtain ⟨ℓ, rfl⟩ := B.dualEmbedding_surjective φ
+    exact hmoments ℓ
+  · intro D _
+    have hint (ℓ : StrongDual ℂ E) : Integrable (fun y : K ↦ ℓ y.val) (μ.restrict D) :=
+      (hmoments ℓ).1.restrict
+    -- Scalar integration of the evaluations defines the restricted integral in the algebraic dual.
+    let a : Module.Dual ℂ (StrongDual ℂ E) :=
+      { toFun := fun ℓ ↦ ∫ y : K, ℓ y.val ∂(μ.restrict D)
+        map_add' := fun ℓ ψ ↦ integral_add (hint ℓ) (hint ψ)
+        map_smul' := fun c ℓ ↦ integral_smul c (fun y : K ↦ ℓ y.val) }
+    refine ⟨a, fun φ ↦ ?_⟩
+    obtain ⟨ℓ, rfl⟩ := B.dualEmbedding_surjective φ
+    exact ⟨hint ℓ, rfl⟩
+
+/-- Paper: Remark C.2.4.7, p. 877. For a compact set in a Banach space whose span is
 infinite-dimensional, the inverse to the point-evaluation embedding cannot extend
 to a continuous linear map on the span of the evaluations. -/
 theorem not_exists_continuousLinear_extension_evalInverse
@@ -1313,18 +1831,139 @@ theorem not_exists_continuousLinear_extension_evalInverse
   intro y hy
   exact ⟨⟨δ ⟨y, hy⟩, Submodule.subset_span (mem_range_self _)⟩, hT ⟨y, hy⟩⟩
 
+variable {E : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
+  [hLC : PolynormableSpace ℂ E] [hT2 : T2Space E]
+
+include hLC hT2
+
+/-- Paper: Remark C.2.4.7, p. 877. Restricting test functionals to the compact
+set gives a continuous linear map from the weak dual of its continuous functions
+to the weak algebraic dual of E′. Point masses map to evaluations. -/
+theorem exists_weakDual_extension_evalInverse (K : Set E) (hK : IsCompact K) :
+    let ι : E →ₗ[ℂ] WeakAlgDual(E) := (topDualPairing ℂ E).flip
+    ∃ T : WeakDual ℂ C(K, ℂ) →L[ℂ] WeakAlgDual(E),
+      (∀ (ν : WeakDual ℂ C(K, ℂ)) (ℓ : StrongDual ℂ E),
+        (show Module.Dual ℂ (StrongDual ℂ E) from T ν) ℓ =
+          ν ⟨fun y : K ↦ ℓ y.val, ℓ.continuous.comp continuous_subtype_val⟩) ∧
+      ∀ y : K, T (StrongDual.toWeakDual (ContinuousMap.evalCLM ℂ y)) = ι y.val := by
+  intro ι
+  let restrict : StrongDual ℂ E →ₗ[ℂ] C(K, ℂ) :=
+    { toFun ℓ := ⟨fun y ↦ ℓ y.val, ℓ.continuous.comp continuous_subtype_val⟩
+      map_add' _ _ := ContinuousMap.ext fun _ ↦ rfl
+      map_smul' _ _ := ContinuousMap.ext fun _ ↦ rfl }
+  let T : WeakDual ℂ C(K, ℂ) →ₗ[ℂ] WeakAlgDual(E) :=
+    restrict.dualMap.comp ((topDualPairing ℂ C(K, ℂ)).comp WeakDual.toStrongDual.toLinearMap)
+  have hT : Continuous T :=
+    WeakBilin.continuous_of_continuous_eval _ (g := T) fun ℓ ↦
+      WeakDual.eval_continuous (restrict ℓ)
+  refine ⟨⟨T, hT⟩, fun _ _ ↦ rfl, fun y ↦ ?_⟩
+  exact LinearMap.ext (M := StrongDual ℂ E) (M₃ := ℂ) fun _ ↦ rfl
+
+/-- Paper: Remark C.2.4.7, p. 877. In the weak dual of the continuous functions
+on a nonempty compact set, the closed convex hull of the point evaluations
+consists exactly of integration against Radon probabilities. -/
+theorem weakDual_mem_closedConvexHull_pointMass_iff (K : Set E) (hK : IsCompact K)
+    (hne : K.Nonempty) (ν : WeakDual ℂ C(K, ℂ)) :
+    letI : MeasurableSpace K := borel K
+    ν ∈ closure (convexHull ℝ (range (fun y : K ↦
+      StrongDual.toWeakDual (ContinuousMap.evalCLM ℂ y)))) ↔
+      ∃ μ : Measure K, μ.Regular ∧ μ.InnerRegular ∧ μ univ = 1 ∧
+        ∀ h : C(K, ℂ), Integrable h μ ∧ ν h = ∫ y : K, h y ∂μ := by
+  let : MeasurableSpace K := borel K
+  let : BorelSpace K := ⟨rfl⟩
+  let : CompactSpace K := isCompact_iff_compactSpace.mp hK
+  have _ := hne
+  constructor
+  · intro hν
+    let f (h : C(K, ℂ)) : BoundedContinuousFunction K ℂ :=
+      BoundedContinuousFunction.mkOfCompact h
+    let moments (p : ProbabilityMeasure K) (h : C(K, ℂ)) :=
+      ∫ y, f h y ∂(p : Measure K)
+    have hmoments : Continuous moments := by
+      apply continuous_pi
+      intro h
+      rw [continuous_iff_continuousAt]
+      intro p
+      exact (ProbabilityMeasure.tendsto_iff_forall_integral_rclike_tendsto ℂ).mp
+        (tendsto_id (x := 𝓝 p)) (f h)
+    have hconvex : Convex ℝ (range moments) := by
+      rintro _ ⟨p, rfl⟩ _ ⟨q, rfl⟩ a b ha hb hab
+      let μ := ENNReal.ofReal a • (p : Measure K)
+      let η := ENNReal.ofReal b • (q : Measure K)
+      let r : ProbabilityMeasure K := ⟨μ + η, ⟨by
+        simp [μ, η, ← ENNReal.ofReal_add ha hb, hab]⟩⟩
+      refine ⟨r, ?_⟩
+      funext h
+      change ∫ y, f h y ∂(μ + η) = a • moments p h + b • moments q h
+      rw [integral_add_measure
+        (((f h).integrable (μ := (p : Measure K))).smul_measure ENNReal.ofReal_ne_top)
+        (((f h).integrable (μ := (q : Measure K))).smul_measure ENNReal.ofReal_ne_top)]
+      simp [moments, ENNReal.toReal_ofReal ha, ENNReal.toReal_ofReal hb]
+    let eval : WeakDual ℂ C(K, ℂ) →ₗ[ℝ] (C(K, ℂ) → ℂ) :=
+      { toFun := fun ω h ↦ ω h
+        map_add' := fun _ _ ↦ rfl
+        map_smul' := fun _ _ ↦ rfl }
+    have heval : Continuous eval := continuous_pi fun h ↦ WeakDual.eval_continuous h
+    have hclosed : IsClosed (eval ⁻¹' range moments) :=
+      (isCompact_range hmoments).isClosed.preimage heval
+    have hsubset : range (fun y : K ↦ StrongDual.toWeakDual (ContinuousMap.evalCLM ℂ y)) ⊆
+        eval ⁻¹' range moments := by
+      rintro _ ⟨y, rfl⟩
+      refine ⟨⟨Measure.dirac y, Measure.dirac.isProbabilityMeasure⟩, ?_⟩
+      funext h
+      exact integral_dirac (f h) y
+    obtain ⟨p, hp⟩ :=
+      closure_minimal (convexHull_min hsubset (hconvex.linear_preimage eval)) hclosed hν
+    obtain ⟨μ, hμreg, hμfin, hμ⟩ := Measure.exists_regular_eq_of_compactSpace (p : Measure K)
+    refine ⟨μ, hμreg, inferInstance, ?_, fun h ↦ ?_⟩
+    · apply (ENNReal.toReal_eq_one_iff _).mp
+      simpa [measureReal_def] using (hμ (1 : BoundedContinuousFunction K ℝ)).symm
+    · have hpint := (f h).integrable (μ := (p : Measure K))
+      have hμint := (f h).integrable (μ := μ)
+      refine ⟨hμint, ?_⟩
+      calc
+        ν h = ∫ y, f h y ∂(p : Measure K) := (congrFun hp h).symm
+        _ = ∫ y, f h y ∂μ := by
+          apply Complex.ext
+          · let g := BoundedContinuousFunction.mkOfCompact
+              ⟨fun y ↦ (f h y).re, Complex.continuous_re.comp (f h).continuous⟩
+            exact (integral_re hpint).symm.trans ((hμ g).trans (integral_re hμint))
+          · let g := BoundedContinuousFunction.mkOfCompact
+              ⟨fun y ↦ (f h y).im, Complex.continuous_im.comp (f h).continuous⟩
+            exact (integral_im hpint).symm.trans ((hμ g).trans (integral_im hμint))
+  · rintro ⟨μ, _, _, hmass, hrep⟩
+    have : IsProbabilityMeasure μ := ⟨hmass⟩
+    by_contra hν
+    have : LocallyConvexSpace ℝ (WeakDual ℂ C(K, ℂ)) :=
+      (topDualPairing ℂ C(K, ℂ)).weakBilin_withSeminorms.toLocallyConvexSpace
+    obtain ⟨L, u, hLu, huL⟩ := RCLike.geometric_hahn_banach_closed_point (𝕜 := ℂ)
+      (convex_convexHull ℝ _).closure isClosed_closure hν
+    obtain ⟨h, rfl⟩ := (topDualPairing ℂ C(K, ℂ)).dualEmbedding_surjective L
+    obtain ⟨hint, heq⟩ := hrep h
+    have hle : ∫ y : K, (h y).re ∂μ ≤ u := by
+      calc ∫ y : K, (h y).re ∂μ
+          ≤ ∫ _ : K, u ∂μ := integral_mono hint.re (integrable_const u) fun y ↦
+            (hLu _ (subset_closure (subset_convexHull ℝ _ (mem_range_self y)))).le
+        _ = u := by simp [integral_const]
+    have hre : (ν h).re = ∫ y : K, (h y).re ∂μ := by
+      rw [heq]
+      exact (integral_re hint).symm
+    exact not_lt_of_ge hle (hre ▸ huL)
+
+end WeakBarycenter
+
 section IntegralForms
 
 variable {E F : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
   [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]
 
-/-- Paper: Proposition C.2.4.8, p. 688. An integral bilinear form is the restriction
+/-- Paper: Proposition C.2.4.8, p. 878. An integral bilinear form is the restriction
 of a continuous linear functional on the injective tensor product to pure tensors. -/
 def IsIntegralBilinearForm (b : E → F → ℂ) : Prop :=
   ∃ l : StrongDual ℂ (InjectiveTensor E F), ∀ x y, l (x ⊗ₜ[ℂ] y) = b x y
 
 open scoped Pointwise in
-/-- Paper: Proposition C.2.4.8, p. 688. A product of two continuous linear
+/-- Paper: Proposition C.2.4.8, p. 878. A product of two continuous linear
 functionals is an integral bilinear form.
 Deviation: This is a check on the definition using a rank-one form. -/
 theorem isIntegralBilinearForm_mul (φ : StrongDual ℂ E) (ψ : StrongDual ℂ F) :
@@ -1517,7 +2156,7 @@ private theorem injectiveTensorSeminorm_le_iSup_re [PolynormableSpace ℂ E]
       a * tensorDualForm φ.val ψ.val z = (‖w‖ : ℂ) from div_mul_cancel₀ _ hw, Complex.ofReal_re] at h
     exact h
 
-/-- Paper: Proposition C.2.4.8, p. 688. A continuous bilinear form is integral
+/-- Paper: Proposition C.2.4.8, p. 878. A continuous bilinear form is integral
 exactly when a positive Radon measure of mass at most one on a product of weakly
 closed equicontinuous sets represents it by integrating products of evaluations. -/
 theorem isIntegralBilinearForm_iff_radon
@@ -1709,7 +2348,7 @@ private theorem norm_tensorDualForm_le_mul_injectiveSeminorm
   rw [hSup]
   exact mul_le_mul_of_nonneg_left (le_ciSup hBdd (⟨φ', hpφ⟩, ⟨ψ', hpψ⟩)) (by positivity)
 
-/-- Paper: Theorem C.2.4.9, p. 688. An integral local comparison bounds a
+/-- Paper: Theorem C.2.4.9, p. 879. An integral local comparison bounds a
 projective generator by an injective generator. Test the projective generator
 against a norming functional on its seminorm completion. -/
 private theorem projectiveSeminorm_le_of_localBanach_integral
@@ -1854,7 +2493,7 @@ private theorem injectiveTensorNorm_tmul_le {G H : Type*}
     ((ψ.val.le_opNorm y).trans (mul_le_of_le_one_left (norm_nonneg _) hψ))
     (norm_nonneg _) (norm_nonneg _)
 
-/-- Paper: Theorem C.2.4.9, p. 688. Nuclearity gives an injective bound on the
+/-- Paper: Theorem C.2.4.9, p. 879. Nuclearity gives an injective bound on the
 evaluation pairing. The bound passes to the local Banach space by density. -/
 private theorem exists_integral_localBanachMap
     {E : Type u} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E] [PolynormableSpace ℂ E]
@@ -2002,7 +2641,7 @@ private theorem exists_integral_localBanachMap
       Seminorm.continuous_of_le hs hle
   exact ⟨V, hV, bV, cV, hVU, ⟨l, hcont⟩, fun _ _ ↦ rfl⟩
 
-/-- Paper: Theorem C.2.4.9, p. 688. Nuclearity is equivalent to the existence
+/-- Paper: Theorem C.2.4.9, p. 879. Nuclearity is equivalent to the existence
 of a smaller balanced convex zero-neighborhood for each such neighborhood
 so that the comparison map between local Banach spaces induces an integral form. -/
 theorem isNuclearTVS_iff_localBanach_integral
@@ -2084,7 +2723,33 @@ private def weakDualEvaluationCLM {X K : Type*} [AddCommGroup X] [Module ℂ X]
   simpa only [f, LinearMap.coe_mk, AddHom.coe_mk, ContinuousMap.coe_mk,
     map_zero, dist_zero_left] using hx k
 
-set_option maxHeartbeats 500000 in
+section
+
+/-- Cauchy–Schwarz bounds the integral of a product by the `L²` norm of the
+first function and the uniform norm bound for the second. -/
+private theorem exists_hilbert_domination_toLp_bound {K : Type*}
+    [TopologicalSpace K] [CompactSpace K] [MeasurableSpace K] [BorelSpace K]
+    (μ : Measure K) [IsFiniteMeasure μ] (f g : C(K, ℂ)) {C : ℝ} (hg : ‖g‖ ≤ C) :
+    ‖∫ k, f k * g k ∂μ‖ ≤
+      (‖ContinuousMap.toLp 2 μ ℂ (E := ℂ)‖ * C) * ‖ContinuousMap.toLp 2 μ ℂ f‖ := by
+  let J := ContinuousMap.toLp 2 μ ℂ (E := ℂ)
+  have hinner : inner ℂ (J (star g)) (J f) = ∫ k, f k * g k ∂μ := by
+    rw [L2.inner_def]
+    apply integral_congr_ae
+    filter_upwards [ContinuousMap.coeFn_toLp (p := 2) (𝕜 := ℂ) μ (star g),
+      ContinuousMap.coeFn_toLp (p := 2) (𝕜 := ℂ) μ f] with k hg' hf
+    rw [hg', hf, RCLike.inner_apply, ContinuousMap.star_apply]
+    change f k * star (star (g k)) = f k * g k
+    rw [star_star]
+  have hnorm : ‖J (star g)‖ ≤ ‖J‖ * C := calc
+    _ ≤ ‖J‖ * ‖star g‖ := J.le_opNorm _
+    _ = ‖J‖ * ‖g‖ := congrArg (‖J‖ * ·) (norm_star g)
+    _ ≤ ‖J‖ * C := mul_le_mul_of_nonneg_left hg (norm_nonneg J)
+  rw [← hinner]
+  exact (norm_inner_le_norm _ _).trans (mul_le_mul_of_nonneg_right hnorm (norm_nonneg _))
+
+end
+
 /-- Every continuous seminorm on a nuclear space is bounded by the norm of a
 continuous linear map into a Hilbert space, up to a constant. -/
 theorem exists_hilbert_domination (hE : IsNuclearTVS.{v, u} E)
@@ -2128,31 +2793,23 @@ theorem exists_hilbert_domination (hE : IsNuclearTVS.{v, u} E)
     weakDualEvaluationCLM (fun k ↦ k.2.val) (continuous_subtype_val.comp continuous_snd)
       (heB.comp Prod.snd)
   refine ⟨Lp ℂ 2 μ, inferInstance, inferInstance, inferInstance, J.comp f, ‖J‖ * ‖g‖,
-    by positivity, fun x ↦ ?_⟩
+    mul_nonneg (norm_nonneg J) (norm_nonneg g), fun x ↦ ?_⟩
   obtain ⟨y, hy, hyx⟩ := exists_dual_vector'' ℂ (j x)
   let y' : Y := ULift.up y
-  have hinner : inner ℂ (J (star (g y'))) (J (f x)) = b x y' := by
-    rw [L2.inner_def]
-    refine (integral_congr_ae ?_).trans (hrep x y').2.symm
-    filter_upwards [ContinuousMap.coeFn_toLp (p := 2) (𝕜 := ℂ) μ (star (g y')),
-      ContinuousMap.coeFn_toLp (p := 2) (𝕜 := ℂ) μ (f x)] with k hk₁ hk₂
-    rw [hk₁, hk₂, RCLike.inner_apply, ContinuousMap.star_apply]
-    change k.1.val x * star (star (k.2.val y')) = _
-    rw [star_star]
-  have hnorm : ‖J (star (g y'))‖ ≤ ‖J‖ * ‖g‖ := by
-    have hy' : ‖y'‖ ≤ 1 := hy
-    have hg : ‖g y'‖ ≤ ‖g‖ :=
-      (g.le_opNorm y').trans (mul_le_of_le_one_right (norm_nonneg g) hy')
-    calc
-      _ ≤ ‖J‖ * ‖star (g y')‖ := J.le_opNorm _
-      _ = ‖J‖ * ‖g y'‖ := by rw [norm_star]
-      _ ≤ ‖J‖ * ‖g‖ := mul_le_mul_of_nonneg_left hg (norm_nonneg J)
+  have hy' : ‖y'‖ ≤ 1 := hy
+  have hg : ‖g y'‖ ≤ ‖g‖ :=
+    (g.le_opNorm y').trans (mul_le_of_le_one_right (norm_nonneg g) hy')
+  have hj_norm : ‖j x‖ = q x :=
+    (congrArg (fun z : LocalBanach q ↦ ‖z‖) (hj x)).trans (localBanach_norm_coe q x)
   have heq : b x y' = (‖j x‖ : ℂ) := hyx
   calc
-    q x = ‖b x y'‖ := by rw [heq, Complex.norm_of_nonneg (norm_nonneg _), hj, localBanach_norm_coe]
-    _ ≤ _ := hinner ▸ (norm_inner_le_norm _ _).trans (mul_le_mul_of_nonneg_right hnorm (norm_nonneg _))
+    q x = ‖j x‖ := hj_norm.symm
+    _ = ‖(‖j x‖ : ℂ)‖ := (Complex.norm_of_nonneg (norm_nonneg _)).symm
+    _ = ‖b x y'‖ := (congrArg norm heq).symm
+    _ = ‖∫ k : A × B, f x k * g y' k ∂μ‖ := congrArg norm (hrep x y').2
+    _ ≤ _ := exists_hilbert_domination_toLp_bound μ (f x) (g y') hg
 
-/-- Paper: Lemma C.2.4.10(1), p. 689. A linear subspace of a nuclear space is
+/-- Paper: Lemma C.2.4.10(1), p. 880. A linear subspace of a nuclear space is
 nuclear for its subspace topology. -/
 theorem isNuclearTVS_submodule (hE : IsNuclearTVS.{v, u} E) (S : Submodule ℂ E) :
     IsNuclearTVS.{v, u} S := by
@@ -2331,7 +2988,7 @@ private theorem quotientTensorSeminorm_le_projection {H F : Type*}
       rw [← hz' n]
       exact h (z' n)
 
-/-- Paper: Lemma C.2.4.10(1), p. 689. A Hausdorff quotient of a nuclear space is nuclear. -/
+/-- Paper: Lemma C.2.4.10(1), p. 880. A Hausdorff quotient of a nuclear space is nuclear. -/
 theorem isNuclearTVS_quotient (hE : IsNuclearTVS.{v, u} E) (S : Submodule ℂ E)
     [T2Space (E ⧸ S)] : IsNuclearTVS.{v, u} (E ⧸ S) := by
   classical
@@ -2461,7 +3118,7 @@ theorem isNuclearTVS_quotient (hE : IsNuclearTVS.{v, u} E) (S : Submodule ℂ E)
   exact (⟨Equiv.refl (Q ⊗[ℂ] F), (uniformContinuous_tensorComparison Q F).continuous, hback⟩ :
     ProjectiveTensor Q F ≃ₜ InjectiveTensor Q F).isHomeomorph
 
-/-- Paper: Lemma C.2.4.10(2), p. 689. A product of nuclear spaces is nuclear for
+/-- Paper: Lemma C.2.4.10(2), p. 880. A product of nuclear spaces is nuclear for
 the product topology. -/
 theorem isNuclearTVS_pi {I : Type w} {X : I → Type u}
     [∀ i, AddCommGroup (X i)] [∀ i, Module ℂ (X i)] [∀ i, TopologicalSpace (X i)]
@@ -2829,7 +3486,7 @@ private theorem exists_injectiveTensorSeminorm_unitBall {G H : Type*} [AddCommGr
         subset_rfl z
     _ = ((C : ℝ) / t) * injectiveTensorSeminorm Up V1 z := by ring
 
-/-- Paper: Lemma C.2.4.10(2), p. 689. The locally convex direct sum of a countable
+/-- Paper: Lemma C.2.4.10(2), p. 880. The locally convex direct sum of a countable
 family of nuclear spaces is nuclear. -/
 theorem isNuclearTVS_directSum {I : Type w} [Countable I] [DecidableEq I] {X : I → Type u}
     [∀ i, AddCommGroup (X i)] [∀ i, Module ℂ (X i)] [∀ i, TopologicalSpace (X i)]
@@ -3233,7 +3890,7 @@ private theorem projectiveTensor_t2_of_comparison {X Y : Type*}
     (f := (id : ProjectiveTensor X Y → InjectiveTensor X Y))
     Function.injective_id (uniformContinuous_tensorComparison X Y).continuous
 
-/-- Paper: Lemma C.2.4.10(3), p. 689. The projective tensor product of two nuclear
+/-- Paper: Lemma C.2.4.10(3), p. 880. The projective tensor product of two nuclear
 spaces is nuclear. -/
 theorem isNuclearTVS_projectiveTensor {F : Type w}
     [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]
@@ -3364,7 +4021,7 @@ theorem isNuclearTVS_of_signedSum_bound [PolynormableSpace ℂ E] [T2Space E]
   exact ⟨V₃, hV₃, bV₃, cV₃, h₃.trans (h₂.trans h₁),
     localBanachMap_hasSeries_of_three_absolutelySumming E _ _ _ s₁ s₂ s₃⟩
 
-/-- Paper: Lemma C.2.4.11, p. 689. If the strong dual is nuclear, a bounded set
+/-- Paper: Lemma C.2.4.11, p. 882. If the strong dual is nuclear, a bounded set
 containing all unit-disk linear combinations of a finite family controls the sum
 of the family's values under any fixed continuous seminorm. The bound is uniform
 over the size of the family. To obtain the estimate, pair norming functionals
@@ -3856,7 +4513,7 @@ private theorem natDirectSum_tensorComparison {X : ℕ → Type u} {F : Type*}
 
 -- The final topology makes the canonical stage maps continuous by construction.
 set_option linter.unusedVariables false in
-/-- Paper: Lemma C.2.4.12(1), p. 689. A Hausdorff locally convex inductive limit
+/-- Paper: Lemma C.2.4.12(1), p. 883. A Hausdorff locally convex inductive limit
 of a sequence of nuclear spaces is nuclear. The transition maps may have kernels. -/
 theorem isNuclearTVS_directLimit {X : ℕ → Type*}
     [∀ i, AddCommGroup (X i)] [∀ i, Module ℂ (X i)] [∀ i, TopologicalSpace (X i)]
@@ -3947,7 +4604,7 @@ theorem isNuclearTVS_directLimit {X : ℕ → Type*}
 
 -- Nuclearity holds for every submodule of the product, independently of the transition maps.
 set_option linter.unusedVariables false in
-/-- Paper: Lemma C.2.4.12(2), p. 689. The projective limit of nuclear spaces
+/-- Paper: Lemma C.2.4.12(2), p. 883. The projective limit of nuclear spaces
 is nuclear, with the topology on compatible families induced from the product. -/
 theorem isNuclearTVS_projectiveLimit {I : Type w} [Preorder I] [IsDirectedOrder I] [Nonempty I]
     {X : I → Type u} [∀ i, AddCommGroup (X i)] [∀ i, Module ℂ (X i)]
@@ -3960,7 +4617,7 @@ theorem isNuclearTVS_projectiveLimit {I : Type w} [Preorder I] [IsDirectedOrder 
   intro L
   exact isNuclearTVS_submodule (isNuclearTVS_pi hX) L
 
-/-- Paper: Remark C.2.4.13, p. 689. Hausdorffness can fail in locally convex
+/-- Paper: Remark C.2.4.13, p. 884. Hausdorffness can fail in locally convex
 inductive limits, even for a sequence with nuclear stages.
 Deviation: The stages are the countable product of complex lines. -/
 theorem exists_directLimit_not_t2 :
@@ -4019,7 +4676,7 @@ theorem exists_directLimit_not_t2 :
   have hone : (1 : ℂ) = 0 := congrFun hx 0
   exact one_ne_zero hone
 
--- Remark C.2.4.14 (p. 689) gives references and explains their Hausdorff convention.
+-- Remark C.2.4.14 (p. 884) gives references and explains their Hausdorff convention.
 
 end Permanence
 
@@ -4029,7 +4686,7 @@ variable {E F : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
   [AddCommGroup F] [Module ℂ F] [TopologicalSpace F] [PolynormableSpace ℂ F]
   [IsTopologicalAddGroup F]
 
-/-- Paper: (C.2.4.6)–(C.2.4.7), p. 689. The canonical map from the algebraic tensor
+/-- Paper: (C.2.4.6)–(C.2.4.7), p. 884. The canonical map from the algebraic tensor
 of the continuous dual with the target sends a pure tensor to a rank-one operator. -/
 def tensorToFiniteRank : StrongDual ℂ E ⊗[ℂ] F →ₗ[ℂ] E →L[ℂ] F :=
   TensorProduct.lift
@@ -4039,12 +4696,12 @@ def tensorToFiniteRank : StrongDual ℂ E ⊗[ℂ] F →ₗ[ℂ] E →L[ℂ] F :
       map_smul' := fun c φ ↦ LinearMap.ext fun y ↦ ContinuousLinearMap.ext fun x ↦
         mul_smul c (φ x) y }
 
-/-- Paper: (C.2.4.7), p. 689. On a pure tensor the canonical map evaluates the
+/-- Paper: (C.2.4.7), p. 884. On a pure tensor the canonical map evaluates the
 dual factor on the input and scales the target factor by the result. -/
 theorem tensorToFiniteRank_tmul (φ : StrongDual ℂ E) (y : F) (x : E) :
     tensorToFiniteRank (φ ⊗ₜ[ℂ] y) x = φ x • y := rfl
 
-/-- Paper: (C.2.4.6), p. 689. The canonical map from the dual tensor is injective. -/
+/-- Paper: (C.2.4.6), p. 884. The canonical map from the dual tensor is injective. -/
 theorem tensorToFiniteRank_injective :
     Function.Injective (tensorToFiniteRank (E := E) (F := F)) := by
   let b := Module.Free.chooseBasis ℂ F
@@ -4066,6 +4723,41 @@ theorem tensorToFiniteRank_injective :
   ext i x
   rw [key, key, h]
 
+/-- Paper: (C.2.4.6), p. 884. The image of the canonical tensor map consists
+of precisely the continuous operators with finite-dimensional range. -/
+theorem mem_range_tensorToFiniteRank_iff [PolynormableSpace ℂ E] [T2Space E] [T2Space F]
+    (A : E →L[ℂ] F) :
+    A ∈ range (tensorToFiniteRank (E := E) (F := F)) ↔ FiniteDimensional ℂ A.toLinearMap.range := by
+  constructor
+  · rintro ⟨z, rfl⟩
+    induction z using TensorProduct.inductionOn with
+    | tmul φ y =>
+      have hle : (tensorToFiniteRank (φ ⊗ₜ[ℂ] y)).toLinearMap.range ≤ Submodule.span ℂ {y} := by
+        rintro _ ⟨x, rfl⟩
+        exact Submodule.smul_mem _ (φ x) (Submodule.subset_span (mem_singleton y))
+      have : FiniteDimensional ℂ (Submodule.span ℂ ({y} : Set F)) :=
+        FiniteDimensional.span_of_finite ℂ (finite_singleton y)
+      exact Submodule.finiteDimensional_of_le hle
+    | add z w hz hw =>
+      have hle : (tensorToFiniteRank (z + w)).toLinearMap.range ≤
+          (tensorToFiniteRank z).toLinearMap.range ⊔ (tensorToFiniteRank w).toLinearMap.range := by
+        rintro _ ⟨x, rfl⟩
+        rw [map_add, ContinuousLinearMap.toLinearMap_add, LinearMap.add_apply]
+        exact Submodule.add_mem_sup (LinearMap.mem_range_self _ x) (LinearMap.mem_range_self _ x)
+      exact Submodule.finiteDimensional_of_le hle
+  · intro hfd
+    let R := A.toLinearMap.range
+    have : ContinuousSMul ℂ F := PolynormableSpace.continuousSMul ℂ F
+    let b := Module.finBasis ℂ R
+    let A' : E →L[ℂ] R := A.codRestrict R fun x ↦ ⟨x, rfl⟩
+    let φ (i : Fin (Module.finrank ℂ R)) : StrongDual ℂ E :=
+      ⟨(b.coord i).comp A'.toLinearMap,
+        (b.coord i).continuous_of_finiteDimensional.comp A'.continuous⟩
+    refine ⟨∑ i, φ i ⊗ₜ[ℂ] (b i : F), ContinuousLinearMap.ext fun x ↦ ?_⟩
+    simp only [map_sum, sum_apply, tensorToFiniteRank_tmul]
+    change ∑ i, b.repr (A' x) i • (b i : F) = (A' x : F)
+    simpa only [Submodule.coe_sum, Submodule.coe_smul] using congrArg Subtype.val (b.sum_repr (A' x))
+
 end Approximation
 
 section ApproximationProperty
@@ -4073,20 +4765,20 @@ section ApproximationProperty
 variable (E : Type u) [AddCommGroup E] [Module ℂ E] [UniformSpace E] [IsUniformAddGroup E]
   [PolynormableSpace ℂ E] [T2Space E]
 
-/-- Paper: Lemma C.2.4.15(2), p. 689. A space has the approximation property if its
+/-- Paper: Lemma C.2.4.15(2), p. 884. A space has the approximation property if its
 finite-rank endomorphisms are dense for uniform convergence on precompact sets. -/
 def HasApproximationProperty : Prop :=
   DenseRange (X := PrecompactConvergenceCLM E E) (fun z ↦ tensorToFiniteRank z)
 
 omit [T2Space E] in
-/-- Paper: Lemma C.2.4.15(2), p. 689. Unfolding the approximation property gives density
+/-- Paper: Lemma C.2.4.15(2), p. 884. Unfolding the approximation property gives density
 for the uniform convergence topology indexed by sets with compact closure in the completion. -/
 theorem hasApproximationProperty_iff_denseRange :
     HasApproximationProperty E ↔
       DenseRange (X := E →Lᵤ[ℂ, {s | IsPrecompactInCompletion s}] E)
         (fun z ↦ tensorToFiniteRank z) := Iff.rfl
 
-/-- Paper: Lemma C.2.4.15(2), p. 689. Density for uniform convergence on bounded sets
+/-- Paper: Lemma C.2.4.15(2), p. 884. Density for uniform convergence on bounded sets
 implies the approximation property. For a normed space the hypothesis is operator-norm density.
 Deviation: This compares the two topologies on the same finite-rank maps. -/
 theorem hasApproximationProperty_of_denseRange_bounded
@@ -4136,7 +4828,7 @@ private theorem id_mem_closure_finiteRank_iff_dense_uniform (S : Set (Set E)) :
   have hA := postcomp_mem_closure_finiteRank_uniform E S A h
   rwa [ContinuousLinearMap.comp_id] at hA
 
-/-- Paper: Lemma C.2.4.15(1)–(2), p. 689. The identity is approximable by finite-rank
+/-- Paper: Lemma C.2.4.15(1)–(2), p. 884. The identity is approximable by finite-rank
 maps uniformly on precompact sets exactly when those maps are dense among endomorphisms. -/
 theorem id_mem_closure_finiteRank_iff_dense :
     ContinuousLinearMap.id ℂ E ∈
@@ -4144,7 +4836,7 @@ theorem id_mem_closure_finiteRank_iff_dense :
     HasApproximationProperty E :=
   id_mem_closure_finiteRank_iff_dense_uniform E {s | IsPrecompactInCompletion s}
 
-/-- Paper: Lemma C.2.4.15(2)–(3), p. 689. Density of finite-rank maps for the
+/-- Paper: Lemma C.2.4.15(2)–(3), p. 884. Density of finite-rank maps for the
 precompact convergence topology on endomorphisms is equivalent to the corresponding
 density for all targets. -/
 theorem dense_finiteRank_iff_forall_targets :
@@ -4216,7 +4908,7 @@ private theorem mem_closure_finiteRank_iff {F : Type*} [AddCommGroup F] [Module 
     obtain ⟨z, hz⟩ := h B ((hpre B).1 hB) V hV
     exact ⟨tensorToFiniteRank z, ⟨z, rfl⟩, hz⟩
 
-/-- Paper: Lemma C.2.4.15(2), (4), pp. 689–690. Density of finite-rank maps for
+/-- Paper: Lemma C.2.4.15(2), (4), p. 884. Density of finite-rank maps for
 the precompact convergence topology on endomorphisms is equivalent to the corresponding
 density for all sources. -/
 theorem dense_finiteRank_iff_forall_sources :
@@ -4364,7 +5056,7 @@ private theorem isCompactOperator_localBanach_coe (hE : IsNuclearTVS.{v, u} E)
   rw [hJ]
   exact hK.comp_clm a'
 
-/-- Paper: Lemma C.2.4.16(1), p. 690. A bounded set in a nuclear space has
+/-- Paper: Lemma C.2.4.16(1), p. 885. A bounded set in a nuclear space has
 compact closure in the completion. -/
 theorem isPrecompactInCompletion_of_isNuclearTVS (hE : IsNuclearTVS.{v, u} E)
     {S : Set E} (hS : IsVonNBounded ℂ S) : IsPrecompactInCompletion S := by
@@ -4396,7 +5088,7 @@ theorem isPrecompactInCompletion_of_isNuclearTVS (hE : IsNuclearTVS.{v, u} E)
   rw [← localBanach_norm_coe q (y' - x'), Completion.coe_sub]
   exact hxy
 
-/-- Paper: Lemma C.2.4.16(1), p. 690. For a nuclear source, uniform convergence
+/-- Paper: Lemma C.2.4.16(1), p. 885. For a nuclear source, uniform convergence
 on bounded sets and on precompact sets give the same topology on the operator space. -/
 theorem precompactConvergenceCLM_eq_bounded_of_isNuclearTVS (hE : IsNuclearTVS.{v, u} E)
     (F : Type*) [AddCommGroup F] [Module ℂ F] [TopologicalSpace F] [IsTopologicalAddGroup F]
@@ -4411,7 +5103,7 @@ theorem precompactConvergenceCLM_eq_bounded_of_isNuclearTVS (hE : IsNuclearTVS.{
     UniformConvergenceCLM.instTopologicalSpace (RingHom.id ℂ) F S
   exact congrArg convergenceTopology hsets
 
-/-- Paper: Lemma C.2.4.16(2), p. 690. Finite-rank endomorphisms of a nuclear
+/-- Paper: Lemma C.2.4.16(2), p. 885. Finite-rank endomorphisms of a nuclear
 space are dense for uniform convergence on precompact sets. -/
 theorem dense_finiteRank_of_isNuclearTVS (hE : IsNuclearTVS.{v, u} E) :
     HasApproximationProperty E := by
@@ -4452,7 +5144,7 @@ theorem dense_finiteRank_of_isNuclearTVS (hE : IsNuclearTVS.{v, u} E) :
     _ ≤ C * ε := mul_le_mul_of_nonneg_left hdist.le hC
     _ < 1 := (mul_inv_lt_iff₀ hpos).mpr (by linarith)
 
-/-- Paper: Remark C.2.4.17, p. 690. For a nuclear source, finite-rank maps are
+/-- Paper: Remark C.2.4.17, p. 886. For a nuclear source, finite-rank maps are
 dense in the strong operator space with uniform convergence on bounded sets. -/
 theorem dense_finiteRank_boundedConvergence_of_isNuclearTVS (hE : IsNuclearTVS.{v, u} E)
     (F : Type*) [AddCommGroup F] [Module ℂ F] [TopologicalSpace F] [IsTopologicalAddGroup F]
@@ -4478,7 +5170,7 @@ theorem dense_finiteRank_boundedConvergence_of_isNuclearTVS (hE : IsNuclearTVS.{
   exact closure_mono hsub (image_closure_subset_closure_image post.continuous
     (mem_image_of_mem post hb))
 
-/-- Paper: Remark C.2.4.17, p. 690. Bounded subsets of a quasi-complete nuclear
+/-- Paper: Remark C.2.4.17, p. 886. Bounded subsets of a quasi-complete nuclear
 space have compact closure in the space itself. -/
 theorem isCompact_closure_of_isNuclearTVS [QuasiCompleteSpace ℂ E]
     (hE : IsNuclearTVS.{v, u} E) {S : Set E} (hS : IsVonNBounded ℂ S) :
@@ -4487,6 +5179,94 @@ theorem isCompact_closure_of_isNuclearTVS [QuasiCompleteSpace ℂ E]
     (isPrecompactInCompletion_of_isNuclearTVS E hE hS)
   exact h.closure.isCompact_of_isComplete
     (QuasiCompleteSpace.quasiComplete hS.closure isClosed_closure)
+
+/-- Nuclearity is invariant under continuous linear equivalence within the same universe. -/
+private theorem isNuclearTVS_of_equiv.{a, b} {X Y : Type b}
+    [AddCommGroup X] [Module ℂ X] [TopologicalSpace X]
+    [AddCommGroup Y] [Module ℂ Y] [TopologicalSpace Y] [PolynormableSpace ℂ Y]
+    (e : X ≃L[ℂ] Y) (hX : IsNuclearTVS.{a, b} X) : IsNuclearTVS.{a, b} Y := by
+  let := hX.1
+  let := hX.2.1
+  have : T2Space Y := e.toHomeomorph.t2Space
+  refine ⟨inferInstance, inferInstance, ?_⟩
+  intro F _ _ _ _ _
+  let eX := (hX.2.2 F inferInstance inferInstance inferInstance inferInstance inferInstance).homeomorph
+  have hback : Continuous (show InjectiveTensor X F → ProjectiveTensor X F from id) :=
+    eX.continuous_symm.congr fun z ↦ eX.apply_symm_apply z
+  let idF := ContinuousLinearMap.id ℂ F
+  have he : Continuous (show InjectiveTensor Y F → ProjectiveTensor Y F from id) := by
+    refine ((projectiveTensorMap_continuous e.toContinuousLinearMap idF).comp hback |>.comp
+      (injectiveTensorMap_continuous e.symm.toContinuousLinearMap idF)).congr fun z ↦ ?_
+    change Y ⊗[ℂ] F at z
+    change e.toLinearMap.rTensor F (e.symm.toLinearMap.rTensor F z) = z
+    rw [← LinearMap.rTensor_comp_apply, show e.toLinearMap.comp e.symm.toLinearMap =
+      LinearMap.id from LinearMap.ext e.apply_symm_apply, LinearMap.rTensor_id_apply]
+  exact (⟨Equiv.refl (Y ⊗[ℂ] F), (uniformContinuous_tensorComparison Y F).continuous, he⟩ :
+    ProjectiveTensor Y F ≃ₜ InjectiveTensor Y F).isHomeomorph
+
+/-- Paper: Remark C.2.4.17, p. 886. In the nuclear space of finitely supported
+sequences with the product subspace topology, the truncations of the constant
+one sequence are bounded and their closure in the space is noncompact. -/
+theorem finsupp_truncations_bounded_noncompact_closure :
+    letI : TopologicalSpace (ℕ →₀ ℂ) :=
+      TopologicalSpace.induced (fun b : ℕ →₀ ℂ ↦ (b : ℕ → ℂ)) inferInstance
+    let t (n : ℕ) : ℕ →₀ ℂ := ∑ j ∈ Finset.range n, Finsupp.single j 1
+    IsNuclearTVS.{v} (ℕ →₀ ℂ) ∧ IsVonNBounded ℂ (range t) ∧
+      Tendsto (fun n ↦ (t n : ℕ → ℂ)) atTop (𝓝 (fun _ ↦ 1)) ∧
+      ¬ IsCompact (closure (range t)) := by
+  let : TopologicalSpace (ℕ →₀ ℂ) :=
+    TopologicalSpace.induced (fun b : ℕ →₀ ℂ ↦ (b : ℕ → ℂ)) inferInstance
+  let t (n : ℕ) : ℕ →₀ ℂ := ∑ j ∈ Finset.range n, Finsupp.single j 1
+  have ht_apply (n k : ℕ) : (t n : ℕ → ℂ) k = if k < n then 1 else 0 := by
+    induction n with
+    | zero => simp [t]
+    | succ n ih =>
+      rw [show t (n + 1) = t n + Finsupp.single n 1 from Finset.sum_range_succ _ n,
+        Finsupp.add_apply, ih, Finsupp.single_apply]
+      split_ifs <;> first | omega | norm_num
+  let coeL : (ℕ →₀ ℂ) →ₗ[ℂ] (ℕ → ℂ) :=
+    { toFun := fun b ↦ (b : ℕ → ℂ)
+      map_add' := fun _ _ ↦ rfl
+      map_smul' := fun _ _ ↦ rfl }
+  have hW := LinearMap.withSeminorms_induced
+    (withSeminorms_pi fun _ : ℕ ↦ norm_withSeminorms ℂ ℂ) coeL
+  have : PolynormableSpace ℂ (ℕ →₀ ℂ) := hW.toPolynormableSpace
+  have hNuc : IsNuclearTVS.{v} (ℕ →₀ ℂ) := by
+    have hPi : IsNuclearTVS.{v} (ℕ → ℂ) :=
+      isNuclearTVS_pi fun _ : ℕ ↦ isNuclearTVS_of_finiteDimensional ℂ
+    have hS : IsNuclearTVS.{v} coeL.range := isNuclearTVS_submodule hPi coeL.range
+    let e₀ : (ℕ →₀ ℂ) ≃ₗ[ℂ] coeL.range :=
+      LinearEquiv.ofInjective coeL DFunLike.coe_injective
+    let e : coeL.range ≃L[ℂ] (ℕ →₀ ℂ) :=
+      { e₀.symm with
+        continuous_toFun := continuous_induced_rng.mpr (continuous_subtype_val.congr fun x ↦ by
+          exact (congrArg Subtype.val (e₀.apply_symm_apply x)).symm)
+        continuous_invFun := continuous_induced_rng.mpr continuous_induced_dom }
+    exact isNuclearTVS_of_equiv e hS
+  have hBdd : IsVonNBounded ℂ (range t) := by
+    rw [hW.isVonNBounded_iff_seminorm_bounded]
+    rintro ⟨k, _⟩
+    refine ⟨2, by norm_num, ?_⟩
+    rintro _ ⟨n, rfl⟩
+    change ‖(t n : ℕ → ℂ) k‖ < 2
+    rw [ht_apply]
+    split_ifs <;> norm_num
+  have hTend : Tendsto (fun n ↦ (t n : ℕ → ℂ)) atTop (𝓝 (fun _ ↦ 1)) := by
+    refine tendsto_pi_nhds.mpr fun k ↦ tendsto_atTop_of_eventually_const (i₀ := k + 1) fun n hn ↦ ?_
+    rw [ht_apply, ite_eq_left (Nat.lt_of_succ_le hn)]
+  have hNotComp : ¬ IsCompact (closure (range t)) := by
+    intro hcomp
+    have hcl : IsClosed (coeL '' closure (range t)) :=
+      (hcomp.image continuous_induced_dom).isClosed
+    have hmem : (fun _ : ℕ ↦ (1 : ℂ)) ∈ coeL '' closure (range t) :=
+      hcl.mem_of_tendsto hTend
+        (Eventually.of_forall fun n ↦ ⟨t n, subset_closure (mem_range_self n), rfl⟩)
+    obtain ⟨b, -, hb⟩ := hmem
+    obtain ⟨k, hk⟩ := Infinite.exists_notMem_finset b.support
+    have h0 : b k = 0 := Finsupp.notMem_support_iff.mp hk
+    have h1 : b k = 1 := congrFun hb k
+    exact zero_ne_one (h0.symm.trans h1)
+  exact ⟨hNuc, hBdd, hTend, hNotComp⟩
 
 end ApproximationProperty
 
@@ -4601,7 +5381,7 @@ private theorem exists_tensor_of_bounded_inclusion {E : Type u} [AddCommGroup E]
   rw [ContinuousLinearMap.fromCompletion_apply_coe]
   exact (heval (z n) x).symm
 
-/-- Paper: Lemma C.2.4.11, p. 689. In a nuclear Fréchet space, each bounded set is
+/-- Paper: Lemma C.2.4.11, p. 882. In a nuclear Fréchet space, each bounded set is
 contained in the set of sums of an absolutely weighted bounded sequence, with
 coefficients in the complex unit disk. This is the bounded-set step of dual nuclearity.
 Finite-rank approximations to the inclusion converge uniformly on the bounded set.
@@ -4616,8 +5396,7 @@ theorem exists_bounded_series_cover_of_nuclear_frechet
   let : IsUniformAddGroup E := isUniformAddGroup_of_addCommGroup
   let Y := B →ᵇ ℂ
   obtain ⟨z, hz⟩ := exists_tensor_of_bounded_inclusion hN B hB
-  obtain ⟨c, x, g, hc, hx, hg, hs⟩ := completedProjectiveTensor_exists_series
-    ⟨hadd, hpoly, hmet, hcomplete⟩ (isFrechetTVS_of_banach Y) z
+  obtain ⟨c, x, g, hc, hx, hg, hs⟩ := completedProjectiveTensor_exists_series z
   obtain ⟨M, hM⟩ := (show Tendsto (fun n ↦ ‖g n‖) atTop (𝓝 0) by simpa using hg.norm).bddAbove_range
   let k : ℂ := (max 1 M : ℝ)
   have hk : 0 < max 1 M := zero_lt_one.trans_le (le_max_left _ _)
@@ -4643,7 +5422,7 @@ theorem exists_bounded_series_cover_of_nuclear_frechet
       congr 1
       field_simp
 
-/-- Paper: Lemma C.2.4.11, p. 689. A Fréchet space is nuclear exactly when its
+/-- Paper: Lemma C.2.4.11, p. 882. A Fréchet space is nuclear exactly when its
 strong dual is nuclear. -/
 theorem isNuclearTVS_strongDual_iff (hE : IsFrechetTVS E) :
     IsNuclearTVS.{v, u} (StrongDual ℂ E) ↔ IsNuclearTVS.{v, u} E := by
@@ -4683,10 +5462,9 @@ private theorem equicontinuousAt_of_seminorm_bound {X : Type*} [AddCommGroup X] 
   filter_upwards [p.ball_mem_nhds hp hε] with x hx n
   simpa only [map_zero, dist_zero_left] using (h n x).trans_lt (p.mem_ball_zero.mp hx)
 
-/-- Paper: Theorem C.2.4.18, p. 690. A jointly continuous bilinear form with
+/-- Paper: Theorem C.2.4.18, p. 886. A jointly continuous bilinear form with
 nuclear first factor is an absolutely weighted sum of products of two equicontinuous
-sequences of functionals. The series converges uniformly on bounded sets in the product.
-Deviation: The second pairing in (C.2.4.8) uses the second space and its dual. -/
+sequences of functionals. The series converges uniformly on bounded sets in the product. -/
 theorem schwartz_kernel_series {E : Type u} {F : Type*}
     [AddCommGroup E] [Module ℂ E] [TopologicalSpace E] [PolynormableSpace ℂ E] [T2Space E]
     [AddCommGroup F] [Module ℂ F] [TopologicalSpace F] [PolynormableSpace ℂ F] [T2Space F]
@@ -4762,9 +5540,372 @@ theorem schwartz_kernel_series {E : Type u} {F : Type*}
     (fun z ↦ B z.1 z.2) atTop A
   exact hu.congr (Eventually.of_forall fun t z _ ↦ (Finset.sum_apply z t term).symm)
 
--- TODO(paper-gap): After (C.2.4.9), continuity into the strong dual need not imply
--- joint continuity of the associated form, even for a complete nuclear space.
--- TODO(later): needs §D.1.4–D.1.5 for the Schwartz–Bruhat spaces in Theorem C.2.4.19.
+section StrongDualPairing
+
+variable {E : Type u} [AddCommGroup E] [Module ℂ E] [UniformSpace E]
+  [hU : IsUniformAddGroup E] [hC : CompleteSpace E]
+
+include hU hC
+
+/-- Paper: (C.2.4.9), p. 887. The pairing associated to a continuous linear map
+into the strong dual is continuous in each variable separately. -/
+theorem strongDual_pairing_separatelyContinuous (hE : IsNuclearTVS.{v, u} E)
+    (T : E →L[ℂ] StrongDual ℂ E) :
+    (∀ y, Continuous (fun x : E ↦ T y x)) ∧ (∀ x, Continuous (fun y : E ↦ T y x)) := by
+  have : PolynormableSpace ℂ E := hE.2.1
+  have : ContinuousSMul ℂ E := PolynormableSpace.continuousSMul ℂ E
+  refine ⟨fun y ↦ (T y).continuous, fun x ↦ ?_⟩
+  have heval : Continuous (fun φ : StrongDual ℂ E ↦ φ x) := by
+    let ev : StrongDual ℂ E →ₗ[ℂ] ℂ :=
+      { toFun := fun φ ↦ φ x
+        map_add' := fun _ _ ↦ rfl
+        map_smul' := fun _ _ ↦ rfl }
+    refine continuous_of_continuousAt_zero ev ?_
+    rw [ContinuousAt, map_zero, Filter.tendsto_def]
+    intro U hU
+    exact ContinuousLinearMap.hasBasis_nhds_zero.mem_iff.mpr
+      ⟨({x}, U), ⟨isVonNBounded_singleton x, hU⟩, fun φ hφ ↦ hφ x (mem_singleton x)⟩
+  exact heval.comp T.continuous
+
+/-- Paper: (C.2.4.9), p. 887. The pairing is jointly continuous exactly when
+the image of some neighborhood of zero is equicontinuous. -/
+theorem strongDual_pairing_continuous_iff (hE : IsNuclearTVS.{v, u} E)
+    (T : E →L[ℂ] StrongDual ℂ E) :
+    Continuous (fun z : E × E ↦ T z.2 z.1) ↔
+      ∃ V ∈ 𝓝 (0 : E), EquicontinuousAt (fun y : V ↦ (T y.val : E → ℂ)) 0 := by
+  have : PolynormableSpace ℂ E := hE.2.1
+  have : ContinuousSMul ℂ E := PolynormableSpace.continuousSMul ℂ E
+  constructor
+  · intro hB
+    have h0 : (fun z : E × E ↦ T z.2 z.1) ⁻¹' Metric.ball 0 1 ∈ 𝓝 ((0 : E), (0 : E)) :=
+      hB.continuousAt.preimage_mem_nhds (by simpa using Metric.ball_mem_nhds (0 : ℂ) one_pos)
+    rw [nhds_prod_eq, Filter.mem_prod_iff] at h0
+    obtain ⟨U, hU, V, hV, hUV⟩ := h0
+    refine ⟨V, hV, Metric.equicontinuousAt_iff_right.mpr fun ε hε ↦ ?_⟩
+    have hUε : (fun x : E ↦ (ε : ℂ)⁻¹ • x) ⁻¹' U ∈ 𝓝 (0 : E) :=
+      (continuous_const_smul (ε : ℂ)⁻¹).continuousAt.preimage_mem_nhds (by simpa using hU)
+    filter_upwards [hUε] with x hx y
+    have h1 : ‖T y.val ((ε : ℂ)⁻¹ • x)‖ < 1 := by
+      simpa [Metric.mem_ball, dist_zero_right] using
+        hUV (show ((ε : ℂ)⁻¹ • x, y.val) ∈ U ×ˢ V from ⟨hx, y.property⟩)
+    have hmul : ‖T y.val x‖ = ε * ‖T y.val ((ε : ℂ)⁻¹ • x)‖ := by
+      rw [map_smul, norm_smul, norm_inv, Complex.norm_of_nonneg hε.le,
+        mul_inv_cancel_left₀ hε.ne']
+    simp only [map_zero, dist_zero_left]
+    rw [hmul]
+    exact (mul_lt_mul_of_pos_left h1 hε).trans_eq (mul_one ε)
+  · rintro ⟨V, hV, heq⟩
+    have hAt0 : ContinuousAt (fun z : E × E ↦ T z.2 z.1) (0, 0) := by
+      rw [ContinuousAt, Metric.tendsto_nhds]
+      intro ε hε
+      have hU := Metric.equicontinuousAt_iff_right.mp heq ε hε
+      rw [nhds_prod_eq]
+      filter_upwards [Filter.prod_mem_prod hU hV] with z hz
+      simpa only [map_zero, zero_apply, dist_zero_left, dist_zero_right] using
+        hz.1 ⟨z.2, hz.2⟩
+    obtain ⟨hsep1, hsep2⟩ := strongDual_pairing_separatelyContinuous hE T
+    rw [continuous_iff_continuousAt]
+    rintro ⟨x₀, y₀⟩
+    have ht1 : Tendsto (fun z : E × E ↦ T (z.2 - y₀) (z.1 - x₀)) (𝓝 (x₀, y₀)) (𝓝 0) := by
+      have hc : Continuous (fun z : E × E ↦ (z.1 - x₀, z.2 - y₀)) :=
+        (continuous_fst.sub continuous_const).prodMk (continuous_snd.sub continuous_const)
+      have hsub : Tendsto (fun z : E × E ↦ (z.1 - x₀, z.2 - y₀)) (𝓝 (x₀, y₀)) (𝓝 (0, 0)) := by
+        simpa only [sub_self] using hc.tendsto (x₀, y₀)
+      have h0 : Tendsto (fun z : E × E ↦ T z.2 z.1) (𝓝 (0, 0)) (𝓝 0) := by
+        simpa only [map_zero, zero_apply] using hAt0.tendsto
+      exact h0.comp hsub
+    have ht2 : Tendsto (fun z : E × E ↦ T (z.2 - y₀) x₀) (𝓝 (x₀, y₀)) (𝓝 0) := by
+      have hc : Continuous (fun z : E × E ↦ z.2 - y₀) := continuous_snd.sub continuous_const
+      have hsub : Tendsto (fun z : E × E ↦ z.2 - y₀) (𝓝 (x₀, y₀)) (𝓝 0) := by
+        simpa only [sub_self] using hc.tendsto (x₀, y₀)
+      have h0 : Tendsto (fun y : E ↦ T y x₀) (𝓝 0) (𝓝 0) := by
+        simpa only [map_zero, zero_apply] using (hsep2 x₀).tendsto 0
+      exact h0.comp hsub
+    have ht3 : Tendsto (fun z : E × E ↦ T y₀ (z.1 - x₀)) (𝓝 (x₀, y₀)) (𝓝 0) := by
+      have hc : Continuous (fun z : E × E ↦ z.1 - x₀) := continuous_fst.sub continuous_const
+      have hsub : Tendsto (fun z : E × E ↦ z.1 - x₀) (𝓝 (x₀, y₀)) (𝓝 0) := by
+        simpa only [sub_self] using hc.tendsto (x₀, y₀)
+      have h0 : Tendsto (fun x : E ↦ T y₀ x) (𝓝 0) (𝓝 0) := by
+        simpa only [map_zero] using (hsep1 y₀).tendsto 0
+      exact h0.comp hsub
+    have hsum := ((ht1.add ht2).add ht3).add (tendsto_const_nhds (x := T y₀ x₀))
+    simp only [zero_add] at hsum
+    exact hsum.congr fun z ↦ by
+      simp only [map_sub, sub_apply]
+      ring
+
+/-- Paper: (C.2.4.9), p. 887. For a nuclear Fréchet space the strong-dual
+pairing associated to each continuous linear map is jointly continuous. -/
+theorem strongDual_pairing_continuous_of_frechet (hE : IsNuclearTVS.{v, u} E)
+    (hF : IsFrechetTVS E) (T : E →L[ℂ] StrongDual ℂ E) :
+    Continuous (fun z : E × E ↦ T z.2 z.1) := by
+  have : PolynormableSpace ℂ E := hE.2.1
+  have : T2Space E := hE.1
+  have : TopologicalSpace.MetrizableSpace E := hF.2.2.1
+  obtain ⟨hsep1, hsep2⟩ := strongDual_pairing_separatelyContinuous hE T
+  let A : E →ₗ[ℂ] E →ₗ[ℂ] ℂ :=
+    { toFun := fun x ↦
+        { toFun := fun y ↦ T y x
+          map_add' := fun y₁ y₂ ↦ by simp
+          map_smul' := fun c y ↦ by simp }
+      map_add' := fun x₁ x₂ ↦ LinearMap.ext fun y ↦ map_add (T y) x₁ x₂
+      map_smul' := fun c x ↦ LinearMap.ext fun y ↦ map_smul (T y) c x }
+  exact (seqContinuous_bilinear_of_frechet hF A
+    (fun y ↦ (hsep1 y).seqContinuous) (fun x ↦ (hsep2 x).seqContinuous)).continuous
+
+end StrongDualPairing
+
+/-- The countable locally convex direct sum of copies of `ℂ` is complete in its
+additive uniformity. -/
+private theorem completeSpace_natDirectSum_complex :
+    letI := locallyConvexFinalTopology (DirectSum.lof ℂ ℕ (fun _ ↦ ℂ))
+    letI := (show WithSeminorms
+      (Subtype.val : {p : Seminorm ℂ (⨁ _ : ℕ, ℂ) //
+        ∀ i, Continuous (p ∘ DirectSum.lof ℂ ℕ (fun _ ↦ ℂ) i)} →
+        Seminorm ℂ (⨁ _ : ℕ, ℂ)) from ⟨rfl⟩).isTopologicalAddGroup
+    @CompleteSpace (⨁ _ : ℕ, ℂ) (IsTopologicalAddGroup.rightUniformSpace _) := by
+  classical
+  let D := ⨁ _ : ℕ, ℂ
+  let lof := DirectSum.lof ℂ ℕ (fun _ ↦ ℂ)
+  let : TopologicalSpace D := locallyConvexFinalTopology lof
+  have hD : WithSeminorms (E := D)
+      (Subtype.val : {p : Seminorm ℂ D // ∀ i, Continuous (p ∘ lof i)} → Seminorm ℂ D) := ⟨rfl⟩
+  let : IsTopologicalAddGroup D := hD.isTopologicalAddGroup
+  let : UniformSpace D := IsTopologicalAddGroup.rightUniformSpace D
+  have : IsUniformAddGroup D := isUniformAddGroup_of_addCommGroup
+  have : PolynormableSpace ℂ D := hD.toPolynormableSpace
+  let pr := DirectSum.component ℂ ℕ (fun _ ↦ ℂ)
+  have hpr (i : ℕ) : Continuous (pr i) := by
+    refine continuous_of_locallyConvexFinalTopology lof (pr i) fun k ↦ ?_
+    change Continuous ((pr i).comp (lof k))
+    by_cases h : k = i
+    · subst k
+      simpa only [pr, lof, DirectSum.component_comp_lof_same, LinearMap.id_coe] using
+        (continuous_id : Continuous (id : ℂ → ℂ))
+    · rw [DirectSum.component_comp_lof, dite_eq_right h]
+      exact continuous_const
+  constructor
+  intro l hl
+  have : l.NeBot := hl.1
+  choose v hv using fun i ↦ CompleteSpace.complete (hl.map
+    ((pr i).toAddMonoidHom.uniformContinuous_of_continuousAt_zero (hpr i).continuousAt))
+  have approx (q : ℕ → Seminorm ℂ ℂ) (hq : ∀ i, Continuous (q i)) :
+      ∀ᶠ x : D in l, ∀ s : Finset ℕ, (∑ i ∈ s, q i (x i - v i)) ≤ 1 / 2 := by
+    let p := directSumSeminorm q
+    have hp : Continuous p := hD.continuous_seminorm ⟨p, fun i ↦ by
+      change Continuous (fun a : ℂ ↦ directSumSeminorm q (lof i a))
+      simpa only [lof, directSumSeminorm_lof] using hq i⟩
+    have ht := (IsUniformAddGroup.cauchy_iff_tendsto l).mp hl
+    obtain ⟨S, hS, hSS⟩ := l.basis_sets.prod_self.mem_iff.mp
+      (ht.2 (p.ball_mem_nhds hp (show (0 : ℝ) < 1 / 2 by norm_num)))
+    filter_upwards [hS] with x hx s
+    have htend : Tendsto (fun y : D ↦ ∑ i ∈ s, q i (x i - y i)) l
+        (𝓝 (∑ i ∈ s, q i (x i - v i))) :=
+      tendsto_finsetSum _ fun i _ ↦
+        (hq i).continuousAt.tendsto.comp ((tendsto_const_nhds (x := x i)).sub (hv i))
+    apply le_of_tendsto htend
+    filter_upwards [hS] with y hy
+    have hle : ∑ i ∈ s, q i (x i - y i) ≤ p (x - y) := sum_le_directSumSeminorm q (x - y) s
+    have hlt : p (x - y) < 1 / 2 := p.mem_ball_zero.mp (hSS (a := (x, y)) ⟨hx, hy⟩)
+    exact hle.trans hlt.le
+  let q0 (i : ℕ) : Seminorm ℂ ℂ := (‖v i‖⁻¹).toNNReal • normSeminorm ℂ ℂ
+  have hq0 (i : ℕ) : Continuous (q0 i) := continuous_norm.const_mul _
+  obtain ⟨a, ha⟩ := (approx q0 hq0).exists
+  let z : D := DFinsupp.mk a.support fun i ↦ v i
+  have hz (i : ℕ) : z i = v i := by
+    rw [show z i = _ from DFinsupp.mk_apply]
+    split_ifs with hi
+    · rfl
+    · by_contra h
+      have h1 := ha {i}
+      have hai : a i = 0 := DFinsupp.notMem_support_iff.mp hi
+      have hpos : 0 < ‖v i‖ := norm_pos_iff.mpr (Ne.symm h)
+      have hqval : q0 i (0 - v i) = 1 := by
+        change ((‖v i‖⁻¹).toNNReal : ℝ) * ‖0 - v i‖ = 1
+        rw [zero_sub, norm_neg, Real.coe_toNNReal _ (inv_nonneg.mpr hpos.le),
+          inv_mul_cancel₀ hpos.ne']
+      simp only [Finset.sum_singleton, hai, hqval] at h1
+      linarith
+  refine ⟨z, (Filter.tendsto_sub_const_iff z).mp ?_⟩
+  rw [sub_self]
+  apply (PolynormableSpace.hasBasis_zero_ball ℂ D).tendsto_right_iff.mpr
+  intro p hp
+  let r (i : ℕ) : Seminorm ℂ ℂ := p.comp (lof i)
+  have hlof (i : ℕ) : Continuous (lof i) :=
+    hD.continuous_of_continuous_comp (lof i) fun s ↦ s.property i
+  have hr (i : ℕ) : Continuous (r i) := hp.comp (hlof i)
+  filter_upwards [approx r hr] with x hx
+  let d := x - z
+  have hsum := Finset.le_sum_of_subadditive p (map_zero p).le (map_add_le_add p)
+    d.support (fun i ↦ lof i (d i))
+  rw [show (∑ i ∈ d.support, lof i (d i)) = d from DirectSum.sum_support_of d] at hsum
+  apply p.mem_ball_zero.mpr
+  refine hsum.trans_lt ((le_trans ?_ (hx d.support)).trans_lt (by norm_num))
+  refine Finset.sum_le_sum fun i _ ↦ ?_
+  change p (lof i (x i - z i)) ≤ p (lof i (x i - v i))
+  rw [hz]
+
+/-- Paper: After (C.2.4.9), p. 887. On the product of all sequences and the
+locally convex direct sum of lines, pairing the first sequence with the second
+finite sequence defines a continuous map into the strong dual. Its pairing is
+unbounded on every product of zero-neighborhoods. -/
+theorem strongDual_pairing_unbounded_on_prod_nhds :
+    letI := locallyConvexFinalTopology (DirectSum.lof ℂ ℕ (fun _ ↦ ℂ))
+    let X := (ℕ → ℂ) × (⨁ _ : ℕ, ℂ)
+    IsNuclearTVS.{v} X ∧
+      (∃ h : IsTopologicalAddGroup X, letI := h
+        @CompleteSpace X (IsTopologicalAddGroup.rightUniformSpace X)) ∧
+      ∃ T : X →L[ℂ] StrongDual ℂ X,
+        (∀ x y : X, T y x = ∑ j ∈ y.2.support, x.1 j * y.2 j) ∧
+        ∀ U ∈ 𝓝 (0 : X), ∀ V ∈ 𝓝 (0 : X), ∀ M : ℝ,
+          ∃ x ∈ U, ∃ y ∈ V, M < ‖T y x‖ := by
+  classical
+  let D := ⨁ _ : ℕ, ℂ
+  let lof := DirectSum.lof ℂ ℕ (fun _ ↦ ℂ)
+  let : TopologicalSpace D := locallyConvexFinalTopology lof
+  let X := (ℕ → ℂ) × D
+  have hD : WithSeminorms (E := D)
+      (Subtype.val : {p : Seminorm ℂ D // ∀ i, Continuous (p ∘ lof i)} → Seminorm ℂ D) := ⟨rfl⟩
+  have hAddD : IsTopologicalAddGroup D := hD.isTopologicalAddGroup
+  have : PolynormableSpace ℂ D := hD.toPolynormableSpace
+  have hNuc : IsNuclearTVS.{v} X := by
+    have hC : IsNuclearTVS.{v} ℂ := isNuclearTVS_of_finiteDimensional ℂ
+    have hPi : IsNuclearTVS.{v} (ℕ → ℂ) := isNuclearTVS_pi fun _ : ℕ ↦ hC
+    have hDir : IsNuclearTVS.{v} D := isNuclearTVS_directSum fun _ : ℕ ↦ hC
+    let Y : Bool → Type := fun b ↦ match b with
+      | false => ℕ → ℂ
+      | true => D
+    let : ∀ b, AddCommGroup (Y b) := fun b ↦ by cases b <;> exact inferInstance
+    let : ∀ b, Module ℂ (Y b) := fun b ↦ by cases b <;> exact inferInstance
+    let : ∀ b, TopologicalSpace (Y b) := fun b ↦ by cases b <;> exact inferInstance
+    have hY (b : Bool) : IsNuclearTVS.{v} (Y b) := by cases b; exact hPi; exact hDir
+    have hProd : IsNuclearTVS.{v} ((b : Bool) → Y b) := isNuclearTVS_pi hY
+    let e : ((b : Bool) → Y b) ≃L[ℂ] X :=
+      { toFun := fun f ↦ (f false, f true)
+        invFun := fun p b ↦ match b with | false => p.1 | true => p.2
+        left_inv := fun f ↦ funext fun b ↦ by cases b <;> rfl
+        right_inv := fun ⟨_, _⟩ ↦ rfl
+        map_add' := fun _ _ ↦ rfl
+        map_smul' := fun _ _ ↦ rfl
+        continuous_toFun := (continuous_apply false).prodMk (continuous_apply true)
+        continuous_invFun := continuous_pi fun b ↦ by
+          cases b
+          · exact continuous_fst
+          · exact continuous_snd }
+    exact isNuclearTVS_of_equiv e hProd
+  have hComp : ∃ h : IsTopologicalAddGroup X, letI := h
+      @CompleteSpace X (IsTopologicalAddGroup.rightUniformSpace X) := by
+    refine ⟨inferInstance, ?_⟩
+    let : UniformSpace D := IsTopologicalAddGroup.rightUniformSpace D
+    have : IsUniformAddGroup D := isUniformAddGroup_of_addCommGroup
+    have : CompleteSpace D := completeSpace_natDirectSum_complex
+    rw [IsUniformAddGroup.rightUniformSpace_eq (G := X)]
+    exact inferInstance
+  let Tfun (b : D) : StrongDual ℂ X :=
+    { toFun := fun x ↦ b.sum fun j c ↦ x.1 j * c
+      map_add' := fun x₁ x₂ ↦ by
+        change ∑ j ∈ b.support, (x₁.1 j + x₂.1 j) * b j =
+          (∑ j ∈ b.support, x₁.1 j * b j) + ∑ j ∈ b.support, x₂.1 j * b j
+        simp_rw [add_mul]
+        exact Finset.sum_add_distrib
+      map_smul' := fun a x ↦ by
+        change ∑ j ∈ b.support, (a * x.1 j) * b j = a * ∑ j ∈ b.support, x.1 j * b j
+        rw [Finset.mul_sum]
+        exact Finset.sum_congr rfl fun j _ ↦ mul_assoc a (x.1 j) (b j)
+      cont := by
+        change Continuous (fun x : X ↦ ∑ j ∈ b.support, x.1 j * b j)
+        exact continuous_finsetSum _ fun j _ ↦
+          ((continuous_apply j).comp continuous_fst).mul continuous_const }
+  let Tlin : X →ₗ[ℂ] StrongDual ℂ X :=
+    { toFun := fun y ↦ Tfun y.2
+      map_add' := fun y₁ y₂ ↦ ContinuousLinearMap.ext fun x ↦ by
+        change (y₁.2 + y₂.2).sum (fun j c ↦ x.1 j * c) =
+          y₁.2.sum (fun j c ↦ x.1 j * c) + y₂.2.sum (fun j c ↦ x.1 j * c)
+        rw [DFinsupp.sum_of_support_subset DFinsupp.support_add (fun _ _ ↦ mul_zero _),
+          DFinsupp.sum_of_support_subset Finset.subset_union_left (fun _ _ ↦ mul_zero _),
+          DFinsupp.sum_of_support_subset Finset.subset_union_right (fun _ _ ↦ mul_zero _),
+          ← Finset.sum_add_distrib]
+        exact Finset.sum_congr rfl fun j _ ↦ mul_add (x.1 j) (y₁.2 j) (y₂.2 j)
+      map_smul' := fun a y ↦ ContinuousLinearMap.ext fun x ↦ by
+        change (a • y.2).sum (fun j c ↦ x.1 j * c) = a * y.2.sum (fun j c ↦ x.1 j * c)
+        rw [DFinsupp.sum_of_support_subset (DFinsupp.support_smul a y.2) (fun _ _ ↦ mul_zero _),
+          DFinsupp.sum, Finset.mul_sum]
+        exact Finset.sum_congr rfl fun j _ ↦ by
+          change x.1 j * (a * y.2 j) = a * (x.1 j * y.2 j)
+          ring }
+  have hTcont : Continuous Tlin := by
+    refine continuous_of_continuousAt_zero Tlin ?_
+    rw [ContinuousAt, map_zero, Filter.tendsto_def]
+    intro W hW
+    obtain ⟨⟨B, U⟩, ⟨hB, hU⟩, hBU⟩ := ContinuousLinearMap.hasBasis_nhds_zero.mem_iff.mp hW
+    obtain ⟨ε, hε, hball⟩ := Metric.mem_nhds_iff.mp hU
+    have hcoord (j : ℕ) : ∃ M : ℝ, 0 ≤ M ∧ ∀ x ∈ B, ‖x.1 j‖ ≤ M := by
+      let prj : X →L[ℂ] ℂ := (ContinuousLinearMap.proj j).comp (ContinuousLinearMap.fst ℂ (ℕ → ℂ) D)
+      obtain ⟨M, hM⟩ := (NormedSpace.image_isVonNBounded_iff ℂ).mp (hB.image prj)
+      exact ⟨max M 0, le_max_right _ _, fun x hx ↦ (hM x hx).trans (le_max_left _ _)⟩
+    choose M hM0 hM using hcoord
+    let q (j : ℕ) : Seminorm ℂ ℂ := (M j).toNNReal • normSeminorm ℂ ℂ
+    let p : Seminorm ℂ D := directSumSeminorm q
+    have hp : Continuous p := hD.continuous_seminorm ⟨p, fun j ↦ by
+      change Continuous (fun a : ℂ ↦ directSumSeminorm q (lof j a))
+      rw [show (fun a : ℂ ↦ directSumSeminorm q (lof j a)) = fun a : ℂ ↦ M j * ‖a‖ from
+        funext fun a ↦ by
+          rw [directSumSeminorm_lof]
+          change ((M j).toNNReal : ℝ) * ‖a‖ = M j * ‖a‖
+          rw [Real.coe_toNNReal _ (hM0 j)]]
+      exact continuous_norm.const_mul _⟩
+    have hpre : (fun y : X ↦ y.2) ⁻¹' p.ball 0 ε ∈ 𝓝 (0 : X) :=
+      continuous_snd.continuousAt.preimage_mem_nhds (p.ball_mem_nhds hp hε)
+    refine Filter.mem_of_superset hpre fun y hy ↦ hBU fun x hx ↦ hball ?_
+    rw [Metric.mem_ball, dist_zero_right]
+    change ‖∑ j ∈ y.2.support, x.1 j * y.2 j‖ < ε
+    calc
+      ‖∑ j ∈ y.2.support, x.1 j * y.2 j‖ ≤ ∑ j ∈ y.2.support, ‖x.1 j * y.2 j‖ := norm_sum_le _ _
+      _ = ∑ j ∈ y.2.support, ‖x.1 j‖ * ‖y.2 j‖ := Finset.sum_congr rfl fun _ _ ↦ norm_mul _ _
+      _ ≤ ∑ j ∈ y.2.support, M j * ‖y.2 j‖ :=
+        Finset.sum_le_sum fun j _ ↦ mul_le_mul_of_nonneg_right (hM j x hx) (norm_nonneg _)
+      _ = p y.2 := by
+        rw [directSumSeminorm_apply q y.2 y.2.support Subset.rfl]
+        refine Finset.sum_congr rfl fun j _ ↦ ?_
+        change M j * ‖y.2 j‖ = ((M j).toNNReal : ℝ) * ‖y.2 j‖
+        rw [Real.coe_toNNReal _ (hM0 j)]
+      _ < ε := p.mem_ball_zero.mp hy
+  refine ⟨hNuc, hComp, ⟨Tlin, hTcont⟩, fun _ _ ↦ rfl, ?_⟩
+  intro U hU V hV M
+  rw [nhds_prod_eq, Filter.mem_prod_iff] at hU hV
+  obtain ⟨U₁, hU₁, U₂, hU₂, hUsub⟩ := hU
+  obtain ⟨V₁, hV₁, V₂, hV₂, hVsub⟩ := hV
+  rw [nhds_pi, Filter.mem_pi] at hU₁
+  obtain ⟨I, hIfin, W, hW, hWsub⟩ := hU₁
+  obtain ⟨j, hj⟩ := Infinite.exists_notMem_finset hIfin.toFinset
+  have hjI : j ∉ I := by simpa using hj
+  have hlof : Continuous (lof j) :=
+    hD.continuous_of_continuous_comp (lof j) fun s ↦ s.property j
+  have hpreV : lof j ⁻¹' V₂ ∈ 𝓝 (0 : ℂ) :=
+    hlof.continuousAt.preimage_mem_nhds (by simpa using hV₂)
+  obtain ⟨δ, hδ, hδV⟩ := Metric.mem_nhds_iff.mp hpreV
+  let r : ℝ := δ / 2
+  have hr : 0 < r := half_pos hδ
+  have hrV : lof j (r : ℂ) ∈ V₂ := hδV (by
+    rw [Metric.mem_ball, dist_zero_right, Complex.norm_of_nonneg hr.le]
+    dsimp only [r]
+    linarith)
+  let C : ℝ := (max M 0 + 1) / r
+  have hC0 : 0 ≤ C := div_nonneg (by positivity) hr.le
+  let x₁ : ℕ → ℂ := Pi.single j (C : ℂ)
+  have hx₁ : x₁ ∈ U₁ := hWsub fun i hi ↦ by
+    have hij : i ≠ j := fun h ↦ hjI (h ▸ hi)
+    simpa [x₁, Pi.single_eq_of_ne hij] using mem_of_mem_nhds (hW i)
+  refine ⟨(x₁, 0), hUsub ⟨hx₁, mem_of_mem_nhds hU₂⟩,
+    (0, lof j (r : ℂ)), hVsub ⟨mem_of_mem_nhds hV₁, hrV⟩, ?_⟩
+  change M < ‖(DFinsupp.single j (r : ℂ)).sum fun k c ↦ x₁ k * c‖
+  rw [DFinsupp.sum_single_index (mul_zero _)]
+  simp only [x₁, Pi.single_eq_same, norm_mul, Complex.norm_of_nonneg hC0,
+    Complex.norm_of_nonneg hr.le, C, div_mul_cancel₀ _ hr.ne']
+  linarith [le_max_left M 0]
+
+-- TODO(later): Theorem C.2.4.19 and its distribution-valued version on p. 888
+-- need the Schwartz–Bruhat spaces of §D.1.5 and the product test functions of §D.1.8.
 
 /-! ## The finest locally convex topology -/
 
@@ -4772,19 +5913,18 @@ section FinestLocallyConvex
 
 variable (E : Type u) [AddCommGroup E] [Module ℂ E]
 
-/-- Paper: Proposition C.2.5.1(1), p. 691. The vector space with its finest locally
+/-- Paper: Proposition C.2.5.1(1), p. 889. The vector space with its finest locally
 convex topology is the type synonym generated by all seminorms on the carrier. -/
 abbrev FinestLocallyConvex := WithGeneratingSeminorms E (id : Seminorm ℂ E → Seminorm ℂ E)
 
-/-- Paper: Proposition C.2.5.1(1), p. 691. All seminorms generate the finest locally
+/-- Paper: Proposition C.2.5.1(1), p. 889. All seminorms generate the finest locally
 convex topology. -/
 theorem finestLocallyConvex_withSeminorms :
     WithSeminorms (E := FinestLocallyConvex E) (id : Seminorm ℂ E → Seminorm ℂ E) :=
   withGeneratingSeminorms_spec E _
 
-/-- Paper: Proposition C.2.5.1(1), p. 691. The finest locally convex topology is
-Hausdorff.
-Deviation: The Hausdorff property is used throughout the proposition. -/
+/-- Paper: Proposition C.2.5.1(1), p. 889. The finest locally convex topology is
+Hausdorff. -/
 theorem finestLocallyConvex_t2 : T2Space (FinestLocallyConvex E) := by
   have hp := finestLocallyConvex_withSeminorms E
   have := hp.isTopologicalAddGroup
@@ -4795,7 +5935,7 @@ theorem finestLocallyConvex_t2 : T2Space (FinestLocallyConvex E) := by
     exact norm_ne_zero_iff.mpr hf
   infer_instance
 
-/-- Paper: Proposition C.2.5.1(1), p. 691. The topology generated by all seminorms
+/-- Paper: Proposition C.2.5.1(1), p. 889. The topology generated by all seminorms
 equals the final locally convex topology of the inclusions of finite-dimensional
 subspaces, each with its unique Hausdorff vector topology. -/
 theorem finestLocallyConvex_eq_finiteDimensionalFinalTopology :
@@ -4809,7 +5949,7 @@ theorem finestLocallyConvex_eq_finiteDimensionalFinalTopology :
   exact ((finestLocallyConvex_withSeminorms E).congr_equiv
     (Equiv.subtypeUnivEquiv hcont)).withSeminorms_eq
 
-/-- Paper: Proposition C.2.5.1(2), p. 691. Every linear map from a space with
+/-- Paper: Proposition C.2.5.1(2), p. 889. Every linear map from a space with
 the finest locally convex topology to a Hausdorff locally convex space is continuous. -/
 theorem continuous_of_finestLocallyConvex {M : Type*} [AddCommGroup M] [Module ℂ M]
     [TopologicalSpace M] [PolynormableSpace ℂ M] [T2Space M]
@@ -4819,7 +5959,7 @@ theorem continuous_of_finestLocallyConvex {M : Type*} [AddCommGroup M] [Module �
   exact (PolynormableSpace.withSeminorms ℂ M).continuous_of_continuous_comp T fun q ↦
     hp.continuous_seminorm (q.1.comp T)
 
-/-- Paper: Proposition C.2.5.1(2), p. 691. Every algebraic functional on the
+/-- Paper: Proposition C.2.5.1(2), p. 889. Every algebraic functional on the
 space with its finest locally convex topology belongs to the continuous dual. -/
 theorem finestLocallyConvex_dual_surjective :
     Function.Surjective (fun φ : StrongDual ℂ (FinestLocallyConvex E) ↦ φ.toLinearMap) :=
@@ -4827,7 +5967,7 @@ theorem finestLocallyConvex_dual_surjective :
 
 variable {E}
 
-/-- Paper: Proposition C.2.5.1(3), p. 691. Every linear subspace of a space with
+/-- Paper: Proposition C.2.5.1(3), p. 889. Every linear subspace of a space with
 the finest locally convex topology is closed. -/
 theorem finestLocallyConvex_submodule_isClosed (S : Submodule ℂ (FinestLocallyConvex E)) :
     IsClosed (S : Set (FinestLocallyConvex E)) := by
@@ -4842,7 +5982,7 @@ theorem finestLocallyConvex_submodule_isClosed (S : Submodule ℂ (FinestLocally
   exact isClosed_biInter fun φ _ ↦
     isClosed_eq (continuous_of_finestLocallyConvex E φ) continuous_const
 
-/-- Paper: Proposition C.2.5.1(3), p. 691. Every linear subspace is the image
+/-- Paper: Proposition C.2.5.1(3), p. 889. Every linear subspace is the image
 of a continuous linear projection that restricts to the identity on the subspace. -/
 theorem finestLocallyConvex_submodule_closedComplemented
     (S : Submodule ℂ (FinestLocallyConvex E)) : S.ClosedComplemented := by
@@ -4851,7 +5991,7 @@ theorem finestLocallyConvex_submodule_closedComplemented
   let P := Submodule.projectionOnto S q hq
   exact ⟨⟨P, continuous_of_finestLocallyConvex E P⟩, Submodule.projectionOnto_apply_left hq⟩
 
-/-- Paper: Proposition C.2.5.1(3), p. 691. A linear subspace inherits its own
+/-- Paper: Proposition C.2.5.1(3), p. 889. A linear subspace inherits its own
 finest locally convex topology. -/
 theorem finestLocallyConvex_submodule_topology (S : Submodule ℂ (FinestLocallyConvex E)) :
     (inferInstance : TopologicalSpace S) =
@@ -4871,7 +6011,7 @@ theorem finestLocallyConvex_submodule_topology (S : Submodule ℂ (FinestLocally
     exact h3.comp continuous_subtype_val
   exact le_antisymm (continuous_id_iff_le.1 (by exact h2)) (continuous_id_iff_le.1 (by exact h1))
 
-/-- Paper: Proposition C.2.5.1(3), p. 691. The quotient topology is the finest
+/-- Paper: Proposition C.2.5.1(3), p. 889. The quotient topology is the finest
 locally convex topology on the quotient vector space. -/
 theorem finestLocallyConvex_quotient_topology (S : Submodule ℂ (FinestLocallyConvex E)) :
     (inferInstance : TopologicalSpace (FinestLocallyConvex E ⧸ S)) =
@@ -4918,7 +6058,7 @@ private theorem seminorm_le_sum_basis {ι V : Type*} [AddCommGroup V] [Module �
     _ ≤ _ := (Finset.le_sum_of_subadditive p (map_zero p).le (map_add_le_add p) _ _).trans_eq
       (Finset.sum_congr rfl fun i _ ↦ by rw [map_smul_eq_mul, mul_comm])
 
-/-- Paper: Proposition C.2.5.1(3), p. 691. The finest locally convex topology
+/-- Paper: Proposition C.2.5.1(3), p. 889. The finest locally convex topology
 is complete. -/
 theorem finestLocallyConvex_completeSpace : CompleteSpace (FinestLocallyConvex E) := by
   classical
@@ -4972,7 +6112,7 @@ theorem finestLocallyConvex_completeSpace : CompleteSpace (FinestLocallyConvex E
     simpa only [map_sub, Finsupp.sub_apply, hv] using h)
   exact hbound.trans_lt (by norm_num)
 
-/-- Paper: Proposition C.2.5.1(4), p. 692. A set is bounded for the finest
+/-- Paper: Proposition C.2.5.1(4), p. 889. A set is bounded for the finest
 locally convex topology precisely when it lies in a finite-dimensional subspace
 and is bounded in that subspace's Euclidean topology. -/
 theorem finestLocallyConvex_isVonNBounded_iff (B : Set (FinestLocallyConvex E)) :
@@ -5020,7 +6160,7 @@ theorem finestLocallyConvex_isVonNBounded_iff (B : Set (FinestLocallyConvex E)) 
       fun x hx ↦ ⟨⟨x, hBS hx⟩, hx, rfl⟩
     exact (hB.image S.subtypeL).subset hsub
 
-/-- Paper: Proposition C.2.5.1(5), p. 692. A set is sequentially closed for the
+/-- Paper: Proposition C.2.5.1(5), p. 889. A set is sequentially closed for the
 finest locally convex topology precisely when each finite-dimensional section is closed. -/
 theorem finestLocallyConvex_isSeqClosed_iff (C : Set (FinestLocallyConvex E)) :
     IsSeqClosed C ↔ ∀ S : Submodule ℂ (FinestLocallyConvex E), FiniteDimensional ℂ S →
@@ -5066,7 +6206,7 @@ private theorem finestLocallyConvex_finalTopology (S : ℕ → Submodule ℂ (Fi
     Equiv.subtypeUnivEquiv fun p n ↦ (hp.continuous_seminorm p).comp continuous_subtype_val
   exact (hp.congr_equiv e).topology_eq_withSeminorms
 
-/-- Paper: Proposition C.2.5.1(6), p. 692. With its finest locally convex topology,
+/-- Paper: Proposition C.2.5.1(6), p. 889. With its finest locally convex topology,
 a countably generated vector space is a strict LF-space. -/
 theorem finestLocallyConvex_isStrictLFSpace (hE : Module.rank ℂ E ≤ ℵ₀) :
     IsStrictLFSpace (FinestLocallyConvex E) := by
@@ -5155,7 +6295,7 @@ private theorem nuclear_of_submodule_exhaustion {D : Type*} [AddCommGroup D] [Mo
     exact ⟨k, ⟨⟨x, hk⟩, rfl⟩⟩
   exact nuclear_of_injectiveLCLimit h hn
 
-/-- Paper: Proposition C.2.5.1(6), p. 692. With its finest locally convex topology,
+/-- Paper: Proposition C.2.5.1(6), p. 889. With its finest locally convex topology,
 a countably generated vector space is nuclear. -/
 theorem finestLocallyConvex_isNuclearTVS (hE : Module.rank ℂ E ≤ ℵ₀) :
     IsNuclearTVS.{v, u} (FinestLocallyConvex E) := by
@@ -5164,7 +6304,7 @@ theorem finestLocallyConvex_isNuclearTVS (hE : Module.rank ℂ E ≤ ℵ₀) :
   exact nuclear_of_submodule_exhaustion S hS (fun n ↦ isNuclearTVS_of_finiteDimensional (S n))
     hcover (finestLocallyConvex_finalTopology S)
 
-/-- Paper: Proposition C.2.5.1(6), p. 692. In countable dimension the finest locally
+/-- Paper: Proposition C.2.5.1(6), p. 889. In countable dimension the finest locally
 convex topology has the Heine–Borel property. -/
 theorem finestLocallyConvex_montelSpace (hE : Module.rank ℂ E ≤ ℵ₀) :
     MontelSpace ℂ (FinestLocallyConvex E) := by
@@ -5180,9 +6320,9 @@ theorem finestLocallyConvex_montelSpace (hE : Module.rank ℂ E ≤ ℵ₀) :
   simpa only [A, image_preimage_eq_of_subset (by simpa using hBS : B ⊆ range (Subtype.val : S → _))]
     using hA.image continuous_subtype_val
 
-/-- Paper: Proposition C.2.5.1(6), p. 692. In countable dimension the evaluation
-map from the finest locally convex space onto its strong bidual is a homeomorphism.
-Together with the Heine–Borel property this states the paper's Montel conclusion. -/
+/-- Paper: Proposition C.2.5.1(6), p. 889. In countable dimension the evaluation
+map from the finest locally convex space onto its strong bidual is a homeomorphism
+by reflexivity of Montel spaces. -/
 theorem finestLocallyConvex_strongBidual (hE : Module.rank ℂ E ≤ ℵ₀) :
     IsHomeomorph (ContinuousLinearMap.applyₗ (E := FinestLocallyConvex E) ℂ (RingHom.id ℂ)) := by
   have := finestLocallyConvex_t2 E
@@ -5246,7 +6386,7 @@ private def finestStrongDualEquiv (E : Type u) [AddCommGroup E] [Module ℂ E] :
     exact hy ▸ hz (show y ∈ Subtype.val ⁻¹' B from hx)
   exact ⟨e, hEval, hInv⟩
 
-/-- Paper: Proposition C.2.5.1(6), p. 692. The strong dual of a countably generated
+/-- Paper: Proposition C.2.5.1(6), p. 889. The strong dual of a countably generated
 space with the finest locally convex topology is Fréchet. -/
 theorem finestLocallyConvex_strongDual_isFrechetTVS (hE : Module.rank ℂ E ≤ ℵ₀) :
     IsFrechetTVS (StrongDual ℂ (FinestLocallyConvex E)) := by
@@ -5261,10 +6401,7 @@ theorem finestLocallyConvex_strongDual_isFrechetTVS (hE : Module.rank ℂ E ≤ 
   exact (AddMonoidHom.isUniformInducing_of_isInducing (f := dualEquiv.toLinearEquiv.toAddMonoidHom)
     hInd).completeSpace_congr dualEquiv.surjective |>.mpr inferInstance
 
--- TODO(paper-gap): In the proof of C.2.5.1(6), an infinite-dimensional countably
--- generated space with the finest locally convex topology need not be Fréchet.
-
-/-- Paper: Proposition C.2.5.1(6), p. 692. The strong dual of a countably generated
+/-- Paper: Proposition C.2.5.1(6), p. 889. The strong dual of a countably generated
 space with the finest locally convex topology is nuclear. -/
 theorem finestLocallyConvex_strongDual_isNuclearTVS (hE : Module.rank ℂ E ≤ ℵ₀) :
     IsNuclearTVS.{v, u} (StrongDual ℂ (FinestLocallyConvex E)) := by
@@ -5295,7 +6432,7 @@ private theorem exists_product_weights {I J : Type*} [Countable I] [Countable J]
     exact ((Finset.le_sup hi).trans (le_max_right _ _)).trans
       (le_mul_of_one_le_left (show 0 ≤ v j from zero_le) (le_max_left 1 _))
 
-/-- Paper: Lemma C.2.5.2, p. 692. The projective tensor topology of two countably
+/-- Paper: Lemma C.2.5.2, p. 891. The projective tensor topology of two countably
 generated spaces with the finest locally convex topologies is again the finest
 locally convex topology, which is complete by Proposition C.2.5.1(3). -/
 theorem finestLocallyConvex_projectiveTensor (hE : Module.rank ℂ E ≤ ℵ₀)
@@ -5362,7 +6499,7 @@ theorem finestLocallyConvex_projectiveTensor (hE : Module.rank ℂ E ≤ ℵ₀)
   change Tendsto _ _ (𝓝 (p 0 * q 0)) at ht
   simpa only [map_zero, zero_mul] using ht
 
-/-- Paper: Lemma C.2.5.2, p. 692. The injective tensor topology of two countably
+/-- Paper: Lemma C.2.5.2, p. 891. The injective tensor topology of two countably
 generated spaces with the finest locally convex topologies is again the finest
 locally convex topology, which is complete by Proposition C.2.5.1(3). -/
 theorem finestLocallyConvex_injectiveTensor (hE : Module.rank ℂ E ≤ ℵ₀)
@@ -5378,7 +6515,7 @@ theorem finestLocallyConvex_injectiveTensor (hE : Module.rank ℂ E ≤ ℵ₀)
     (continuous_id_iff_le.mp (uniformContinuous_tensorComparison (FinestLocallyConvex E)
       (FinestLocallyConvex F)).continuous)).trans (finestLocallyConvex_projectiveTensor hE hF)
 
-/-- Paper: Lemma C.2.5.2, p. 692. The inductive tensor topology of two countably
+/-- Paper: Lemma C.2.5.2, p. 891. The inductive tensor topology of two countably
 generated spaces with the finest locally convex topologies is again the finest
 locally convex topology, which is complete by Proposition C.2.5.1(3). -/
 theorem finestLocallyConvex_inductiveTensor (hE : Module.rank ℂ E ≤ ℵ₀)
@@ -5416,7 +6553,7 @@ section Deferred
 
 variable {E : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
 
-/-- Paper: Remark C.1.4.7, p. 663. A strict countable inductive limit of nuclear
+/-- Paper: Remark C.1.4.7, p. 825. A strict countable inductive limit of nuclear
 Fréchet spaces is nuclear.
 Deviation: The stages are represented by their increasing images in the limit. -/
 theorem isNuclearTVS_of_strictLF_stages [T2Space E]
@@ -5427,7 +6564,7 @@ theorem isNuclearTVS_of_strictLF_stages [T2Space E]
     IsNuclearTVS.{v} E := by
   exact nuclear_of_submodule_exhaustion S hS hNuclear hexhaustive ht
 
-/-- Paper: Remark C.1.4.7, p. 663. A nuclear strict LF-space has the Heine–Borel
+/-- Paper: Remark C.1.4.7, p. 825. A nuclear strict LF-space has the Heine–Borel
 property. Each stage in a strict presentation is nuclear by Remark C.1.5.12. -/
 theorem montelSpace_of_nuclear_strictLF (hLF : IsStrictLFSpace E) (hE : IsNuclearTVS.{v} E) :
     MontelSpace ℂ E := by
@@ -5440,9 +6577,8 @@ theorem montelSpace_of_nuclear_strictLF (hLF : IsStrictLFSpace E) (hE : IsNuclea
   refine ⟨fun B hc hb ↦ ?_⟩
   simpa only [hc.closure_eq] using isCompact_closure_of_isNuclearTVS E hE hb
 
-/-- Paper: Remark C.1.4.7, p. 663. Evaluation from a nuclear strict LF-space to
-the strong bidual is a homeomorphism. Along with the Heine–Borel property, this
-states the paper's Montel conclusion. -/
+/-- Paper: Remark C.1.4.7, p. 825. Evaluation from a nuclear strict LF-space to
+the strong bidual is a homeomorphism by reflexivity of Montel spaces. -/
 theorem strongBidual_of_nuclear_strictLF [ContinuousSMul ℂ E]
     (hLF : IsStrictLFSpace E) (hE : IsNuclearTVS.{v} E) :
     IsHomeomorph (ContinuousLinearMap.applyₗ (E := E) ℂ (RingHom.id ℂ)) := by
@@ -5462,7 +6598,7 @@ theorem strongBidual_of_nuclear_strictLF [ContinuousSMul ℂ E]
   exact isHomeomorph_iff_isEmbedding_surjective.mpr
     ⟨isEmbedding_strongBidual_eval, surjective_strongBidual_eval⟩
 
-/-- Paper: Example C.1.5.10, p. 668. A nuclear locally convex space is Schwartz. -/
+/-- Paper: Example C.1.5.10, p. 834. A nuclear locally convex space is Schwartz. -/
 theorem isSchwartzTVS_of_isNuclearTVS (hE : IsNuclearTVS.{v} E) : IsSchwartzTVS E := by
   let := hE.1
   let := hE.2.1
@@ -5480,7 +6616,7 @@ variable [IsTopologicalAddGroup E] [ContinuousSMul ℂ E] [T2Space E]
 variable {X : ℕ → Type*} [∀ n, AddCommGroup (X n)] [∀ n, Module ℂ (X n)]
   [∀ n, TopologicalSpace (X n)] {j : ∀ n, X n →L[ℂ] X (n + 1)} {i : ∀ n, X n →L[ℂ] E}
 
-/-- Paper: Theorem C.1.5.11, p. 668. In a strict countable limit of nuclear Fréchet
+/-- Paper: Theorem C.1.5.11, p. 835. In a strict countable limit of nuclear Fréchet
 spaces a closed subspace is a limit subspace exactly when its quotient map lifts bounded sets. -/
 theorem isLimitSubspace_iff_liftsBoundedSets_of_nuclear
     (h : IsInjectiveLCLimit j i) (hj : ∀ n, IsEmbedding (j n))
@@ -5491,10 +6627,7 @@ theorem isLimitSubspace_iff_liftsBoundedSets_of_nuclear
     (fun k ↦ isSchwartzTVS_of_isNuclearTVS (hNuclear k)) h hj F
     (fun k ↦ hF.preimage (i k).continuous))
 
--- TODO(paper-gap): The paragraph after Theorem C.1.5.11 reverses the implication
--- of Example C.1.5.10. Nuclear spaces are Schwartz.
-
-/-- Paper: Remark C.1.5.12, p. 668. Every strict defining sequence of a nuclear
+/-- Paper: Remark C.1.5.12, p. 837. Every strict defining sequence of a nuclear
 strict LF-space has nuclear stages. By Remark C.1.4.7 nuclearity of the limit follows
 from any one strict presentation by nuclear Fréchet stages. -/
 theorem isNuclearTVS_strictLF_stage
@@ -5585,7 +6718,7 @@ private theorem strictLFSpace_of_limitSubspace
     rw [heq]
     rfl
 
-/-- Paper: Corollary C.1.5.13, p. 668. If a strict countable limit of nuclear
+/-- Paper: Corollary C.1.5.13, p. 837. If a strict countable limit of nuclear
 Fréchet spaces has a quotient of the same kind by a closed subspace, the quotient
 map lifts bounded sets. The kernel is a limit subspace and itself a nuclear strict LF-space.
 Deviation: For the quotient, strict LF plus nuclearity expresses the nuclear stage

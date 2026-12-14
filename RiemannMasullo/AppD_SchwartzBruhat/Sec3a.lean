@@ -47,7 +47,7 @@ open scoped ContDiff NNReal ENNReal SchwartzMap TensorProduct
 
 section Bergman
 
-/-- Paper: Lemma D.3.1.1, p. 797. Bounds for one polynomial weight on every
+/-- Paper: Lemma D.3.1.1, p. 1072. Bounds for one polynomial weight on every
 interior strip persist after taking any number of complex derivatives. -/
 theorem verticalStrip_weighted_iteratedDeriv_bounded (a b : ℝ) (hab : a < b)
     (f : ℂ → ℂ) (hf : DifferentiableOn ℂ f (Complex.re ⁻¹' Ioo a b)) (N : ℕ)
@@ -110,10 +110,7 @@ theorem verticalStrip_weighted_iteratedDeriv_bounded (a b : ℝ) (hab : a < b)
   exact div_le_div_of_nonneg_left (by dsimp [B]; positivity) (by positivity)
     (pow_le_pow_left₀ (by positivity) hRlo k)
 
--- TODO(paper-gap): The proof's displayed denominator in (D.3.1.2) uses
--- σ + Re(z), although the real part of σ + iT - z is σ - Re(z).
-
-/-- Paper: Definition D.3.1.3, p. 800. The strip conditions are closed under
+/-- Paper: Definition D.3.1.3, p. 1076. The strip conditions are closed under
 the vector space operations. -/
 theorem schwartzBergman_closure (I : Set ℝ) :
     let P (f : ℂ → ℂ) :=
@@ -147,7 +144,7 @@ theorem schwartzBergman_closure (I : Set ℝ) :
       rw [mul_left_comm, norm_mul]
       exact mul_le_mul_of_nonneg_left (hA ⟨z, hz, rfl⟩) (norm_nonneg _)
 
-/-- Paper: Definition D.3.1.3, p. 800. These are the holomorphic functions
+/-- Paper: Definition D.3.1.3, p. 1076. These are the holomorphic functions
 with rapid decay on every bounded-width strip whose real closure is contained in the interval.
 Deviation: Functions are extended by zero outside their strip to give a common carrier.
 Bounds are tested on closed substrips, which is equivalent on an open interval. -/
@@ -159,7 +156,7 @@ def schwartzBergmanSubmodule (I : Set ℝ) : Submodule ℂ (ℂ → ℂ) where
   add_mem' := (schwartzBergman_closure I).2.1
   smul_mem' := (schwartzBergman_closure I).2.2
 
-/-- Paper: Definition D.3.1.3, p. 800. The zero extension of the Gaussian restricted
+/-- Paper: Definition D.3.1.3, p. 1076. The zero extension of the Gaussian restricted
 to an open strip belongs to its Schwartz–Bergman space. This is an example of membership
 in the space defined in the paper. -/
 theorem gaussian_mem_schwartzBergmanSubmodule (I : Set ℝ) (hI : IsOpen I) :
@@ -195,19 +192,19 @@ theorem gaussian_mem_schwartzBergmanSubmodule (I : Set ℝ) (hI : IsOpen I) :
         rw [pow_two, Complex.mul_re]
         nlinarith [Complex.sq_norm_sub_sq_re z, sq_nonneg (‖z‖ - 1 / 2)]
 
-/-- Paper: (D.3.1.7), p. 799. Evaluate the polynomially weighted function on the
+/-- Paper: (D.3.1.7), p. 1074. Evaluate the polynomially weighted function on the
 vertical line with real part a. -/
 def weightedVerticalTrace (a : ℝ) (N : ℕ) (f : ℂ → ℂ) (x : ℝ) : ℂ :=
   let z : ℂ := (a : ℂ) + (x : ℂ) * Complex.I
   z ^ N * f z
 
-/-- Paper: (D.3.1.7), p. 799. At zero height, the trace evaluates the weighted
+/-- Paper: (D.3.1.7), p. 1074. At zero height, the trace evaluates the weighted
 function on the real axis. -/
 theorem weightedVerticalTrace_zero_height (a : ℝ) (N : ℕ) (f : ℂ → ℂ) :
     weightedVerticalTrace a N f 0 = (a : ℂ) ^ N * f a := by
   simp [weightedVerticalTrace]
 
-/-- Paper: Lemma D.3.1.2, p. 799. Each polynomially weighted trace belongs to
+/-- Paper: Lemma D.3.1.2, p. 1074. Each polynomially weighted trace belongs to
 the indicated Lᵖ space.
 Deviation: The single-line bounds also give this for an endpoint when the
 carrier is used with a closed interval. -/
@@ -249,7 +246,7 @@ theorem schwartzBergman_trace_memLp (I : Set ℝ) (a : I)
       rw [← norm_mul, pow_succ, mul_right_comm]
     _ ≤ B := hB x
 
-/-- Paper: Definition D.3.1.3, p. 800. The weighted L² norm on one line
+/-- Paper: Definition D.3.1.3, p. 1076. The weighted L² norm on one line
 satisfies the seminorm laws. -/
 theorem schwartzBergman_l2_seminorm (I : Set ℝ) (i : I × ℕ) :
     let q (f : schwartzBergmanSubmodule I) :=
@@ -274,11 +271,34 @@ theorem schwartzBergman_l2_seminorm (I : Set ℝ) (i : I × ℕ) :
     rw [hsmul]
     exact lpNorm_const_smul c (T f) volume
 
--- TODO(paper-gap): Definition D.3.1.3 specifies positive rational abscissae
--- even for intervals contained in the negative half-line. Lemma D.3.1.2
--- instead uses real abscissae tending to both ends of the interval.
+/-- Paper: Definition D.3.1.3, p. 1076. An open nonempty interval admits rational
+sampling lines approaching both endpoints, including infinite endpoints. -/
+theorem exists_rational_schwartzBergman_sampling (I : Set ℝ) (hI : IsOpen I)
+    (hInt : OrdConnected I) (hne : I.Nonempty) :
+    ∃ a : ℕ → ℚ, (∀ n, (a n : ℝ) ∈ I) ∧
+      ∀ x ∈ I, (∃ n, (a n : ℝ) < x) ∧ ∃ n, x < (a n : ℝ) := by
+  let Q := {q : ℚ // (q : ℝ) ∈ I}
+  have bracket (x : ℝ) (hx : x ∈ I) :
+      ∃ l r : Q, (l.val : ℝ) < x ∧ x < (r.val : ℝ) := by
+    obtain ⟨u, hu, hux⟩ := nonempty_nhds_inter_Iio (hI.mem_nhds hx) (not_isMin x)
+    obtain ⟨v, hv, hxv⟩ := nonempty_nhds_inter_Ioi (hI.mem_nhds hx) (not_isMax x)
+    obtain ⟨l, hul, hlx⟩ := exists_rat_btwn (mem_Iio.mp hux)
+    obtain ⟨r, hxr, hrv⟩ := exists_rat_btwn (mem_Ioi.mp hxv)
+    exact ⟨⟨l, hInt.out hu hx ⟨hul.le, hlx.le⟩⟩, ⟨r, hInt.out hx hv ⟨hxr.le, hrv.le⟩⟩,
+      hlx, hxr⟩
+  have : Nonempty Q := by
+    obtain ⟨x, hx⟩ := hne
+    obtain ⟨l, _, _, _⟩ := bracket x hx
+    exact ⟨l⟩
+  obtain ⟨a, ha⟩ := exists_surjective_nat Q
+  refine ⟨fun n ↦ (a n).val, fun n ↦ (a n).property, ?_⟩
+  intro x hx
+  obtain ⟨l, r, hlx, hxr⟩ := bracket x hx
+  obtain ⟨n, rfl⟩ := ha l
+  obtain ⟨m, rfl⟩ := ha r
+  exact ⟨⟨n, hlx⟩, ⟨m, hxr⟩⟩
 
-/-- Paper: Definition D.3.1.3, p. 800. Equip the Schwartz–Bergman
+/-- Paper: Definition D.3.1.3, p. 1076. Equip the Schwartz–Bergman
 submodule with the topology of weighted L² convergence on interior vertical lines.
 Deviation: Use all lines and p = 2 to make the choice-independent topology canonical.
 Lemma D.3.1.2 identifies this with each of the paper's countable families. -/
@@ -433,7 +453,7 @@ private theorem bergman_line_lp_bound {I : Set ℝ} (hI : IsOpen I) (hInt : OrdC
       (by positivity) (by positivity) (pow_le_pow_left₀ (by positivity) hRlo n)
     _ = _ := by dsimp only [Q]; ring
 
-/-- Paper: Lemma D.3.1.2, p. 799. Restriction to a vertical line as a real Schwartz function. -/
+/-- Paper: Lemma D.3.1.2, p. 1074. Restriction to a vertical line as a real Schwartz function. -/
 private def bergmanLine {I : Set ℝ} (hI : IsOpen I) (hInt : OrdConnected I)
     (a : I) : SchwartzBergman I →ₗ[ℂ] 𝓢(ℝ, ℂ) where
   toFun f := {
@@ -457,7 +477,7 @@ private def weightedSchwartzLp (a : ℝ) (k : ℕ) (p : ℝ≥0∞) [Fact (1 ≤
     𝓢(ℝ, ℂ) →L[ℂ] Lp ℂ p (volume : Measure ℝ) :=
   (SchwartzMap.toLpCLM ℂ ℂ p volume).comp (SchwartzMap.smulLeftCLM ℂ fun y : ℝ ↦ (linePoint a y)^k)
 
-/-- Paper: (D.3.1.7), p. 799. The weighted Lᵖ norm of the trace on a single line. -/
+/-- Paper: (D.3.1.7), p. 1074. The weighted Lᵖ norm of the trace on a single line. -/
 private def bergmanLpSeminorm {I : Set ℝ} (hI : IsOpen I) (hInt : OrdConnected I)
     (p : ℝ≥0∞) [Fact (1 ≤ p)] (a : I) (k : ℕ) : Seminorm ℂ (SchwartzBergman I) :=
   (normSeminorm ℂ _).comp ((weightedSchwartzLp a k p).toLinearMap.comp (bergmanLine hI hInt a))
@@ -545,7 +565,7 @@ private theorem bergman_embedding {I : Set ℝ} (hI : IsOpen I) (hInt : OrdConne
 
 end VerticalTraces
 
-/-- Paper: Lemma D.3.1.2, p. 799. Weighted Lᵖ norms on a sequence of lines
+/-- Paper: Lemma D.3.1.2, p. 1074. Weighted Lᵖ norms on a sequence of lines
 reaching both ends of the interval generate the Schwartz–Bergman topology.
 Deviation: The endpoint condition is expressed by bracketing every real point of I. -/
 theorem schwartzBergman_lp_generates (I : Set ℝ) (hI : IsOpen I) (hInt : OrdConnected I)
@@ -583,7 +603,7 @@ theorem schwartzBergman_lp_generates (I : Set ℝ) (hI : IsOpen I) (hInt : OrdCo
     dsimp only [P]
     rw [bergmanLpSeminorm_apply, ← toReal_eLpNorm, ENNReal.ofReal_toReal (hmem i f).eLpNorm_ne_top]
 
-/-- Paper: Lemma D.3.1.2, p. 799. The topology also comes from taking the
+/-- Paper: Lemma D.3.1.2, p. 1074. The topology also comes from taking the
 Schwartz restriction to each vertical line. -/
 theorem schwartzBergman_schwartzLine_topology (I : Set ℝ) (hI : IsOpen I)
     (hInt : OrdConnected I) (hne : I.Nonempty) :
@@ -595,7 +615,7 @@ theorem schwartzBergman_schwartzLine_topology (I : Set ℝ) (hI : IsOpen I)
     simp only [weightedVerticalTrace, pow_zero, one_mul]
     rfl
 
-/-- Paper: Lemma D.3.1.2, p. 799. The Schwartz–Bergman space is separable. -/
+/-- Paper: Lemma D.3.1.2, p. 1074. The Schwartz–Bergman space is separable. -/
 theorem schwartzBergman_separable (I : Set ℝ) (hI : IsOpen I) (hInt : OrdConnected I)
     (hne : I.Nonempty) : SeparableSpace (SchwartzBergman I) := by
   let : Nonempty I := hne.to_subtype
@@ -630,29 +650,29 @@ end Bergman
 
 section PositiveReal
 
-/-- Paper: Definition D.3.2.1, p. 801. A real Schwartz map is viewed as a
+/-- Paper: Definition D.3.2.1, p. 1077. A real Schwartz map is viewed as a
 function by the linear forgetful map. -/
 def realSchwartzCoe : 𝓢(ℝ, ℂ) →ₗ[ℂ] (ℝ → ℂ) where
   toFun f := f
   map_add' _ _ := rfl
   map_smul' _ _ := rfl
 
-/-- Paper: Definition D.3.2.1, p. 801. Forgetting the Schwartz properties
+/-- Paper: Definition D.3.2.1, p. 1077. Forgetting the Schwartz properties
 retains the values of the function. -/
 theorem realSchwartzCoe_apply (f : 𝓢(ℝ, ℂ)) (x : ℝ) : realSchwartzCoe f x = f x := rfl
 
-/-- Paper: Definition D.3.2.1, p. 801. In logarithmic coordinates, weighting
+/-- Paper: Definition D.3.2.1, p. 1077. In logarithmic coordinates, weighting
 by tᵃ amounts to multiplying by exp(ax). -/
 def logExponentialWeight (a : ℝ) : (ℝ → ℂ) →ₗ[ℂ] (ℝ → ℂ) :=
   LinearMap.mulLeft ℂ (fun x : ℝ ↦ (Real.exp (a * x) : ℂ))
 
-/-- Paper: Definition D.3.2.1, p. 801. The weight at exponent zero does not
+/-- Paper: Definition D.3.2.1, p. 1077. The weight at exponent zero does not
 change the function. -/
 theorem logExponentialWeight_zero (f : ℝ → ℂ) : logExponentialWeight 0 f = f := by
   ext x
   simp [logExponentialWeight, LinearMap.mulLeft]
 
-/-- Paper: Definition D.3.2.1, p. 801. A logarithmic profile belongs to the
+/-- Paper: Definition D.3.2.1, p. 1077. A logarithmic profile belongs to the
 decay submodule if each weighted profile is a real-line Schwartz function.
 Deviation: The carrier is in the logarithmic coordinate x = log t. -/
 def logExponentialDecaySubmodule (I : Set ℝ) : Submodule ℂ (ℝ → ℂ) :=
@@ -668,21 +688,21 @@ theorem mem_logExponentialDecaySubmodule_of_hasCompactSupport (I : Set ℝ) {f :
     Complex.ofRealCLM.contDiff.comp ((contDiff_const.mul contDiff_id).exp)
   exact ⟨(hs.mul_left (f := w)).toSchwartzMap (hw.mul hf), rfl⟩
 
-/-- Paper: Definition D.3.2.1, p. 801. The multiplier Tₐ is the weighted
+/-- Paper: Definition D.3.2.1, p. 1077. The multiplier Tₐ is the weighted
 profile, bundled as a Schwartz map. -/
 theorem logExponentialDecay_weight_mem_range (I : Set ℝ)
     (a : I) (f : logExponentialDecaySubmodule I) :
     logExponentialWeight a f.val ∈ realSchwartzCoe.range := by
   exact (Submodule.mem_iInf _).mp f.property a
 
-/-- Paper: (D.3.2.1), p. 801. This is the linear multiplier to the space
+/-- Paper: (D.3.2.1), p. 1077. This is the linear multiplier to the space
 of Schwartz functions in logarithmic coordinates. -/
 def logExponentialDecayTwist (I : Set ℝ) (a : I) : logExponentialDecaySubmodule I →ₗ[ℂ] 𝓢(ℝ, ℂ) :=
   (LinearEquiv.ofInjective realSchwartzCoe DFunLike.coe_injective).symm.toLinearMap.comp
     (((logExponentialWeight a).comp (logExponentialDecaySubmodule I).subtype).codRestrict
       realSchwartzCoe.range (logExponentialDecay_weight_mem_range I a))
 
-/-- Paper: (D.3.2.1), p. 801. The bundled multiplier evaluates to
+/-- Paper: (D.3.2.1), p. 1077. The bundled multiplier evaluates to
 exp(ax) times the original logarithmic profile. -/
 theorem logExponentialDecayTwist_apply (I : Set ℝ) (a : I)
     (f : logExponentialDecaySubmodule I) (x : ℝ) :
@@ -691,7 +711,7 @@ theorem logExponentialDecayTwist_apply (I : Set ℝ) (a : I)
     (h := DFunLike.coe_injective)
     ⟨logExponentialWeight a f.val, logExponentialDecay_weight_mem_range I a f⟩) x
 
-/-- Paper: Definition D.3.2.1, p. 801. The topology is induced by
+/-- Paper: Definition D.3.2.1, p. 1077. The topology is induced by
 all weighted Schwartz profiles, using the usual seminorms on the real Schwartz space.
 Deviation: Positive real functions are represented by their logarithmic profiles. -/
 abbrev PositiveRealExponentialDecay (I : Set ℝ) :=
@@ -699,7 +719,7 @@ abbrev PositiveRealExponentialDecay (I : Set ℝ) :=
     (fun i : I × ℕ × ℕ ↦
       (SchwartzMap.seminorm ℂ i.2.1 i.2.2).comp (logExponentialDecayTwist I i.1))
 
-/-- Paper: Definition D.3.2.1, p. 801. The family of weighted profiles embeds
+/-- Paper: Definition D.3.2.1, p. 1077. The family of weighted profiles embeds
 the decay space in a product of real Schwartz spaces. -/
 theorem positiveRealExponentialDecay_isEmbedding (I : Set ℝ) (hne : I.Nonempty) :
     IsEmbedding (fun (f : PositiveRealExponentialDecay I) (a : I) ↦
@@ -760,7 +780,7 @@ def supportedToLogDecayCLM (I : Set ℝ) (hI : I.Nonempty) (K : Compacts ℝ) :
   rw [logExponentialDecayTwist_apply I a _ x]
   exact mul_comm _ _
 
-/-- Paper: Lemma D.3.2.3(1), p. 802. The image in the product is closed because the
+/-- Paper: Lemma D.3.2.3(1), p. 1077. The image in the product is closed because the
 compatibility equations between weighted profiles are closed pointwise conditions. -/
 private theorem isClosed_range_logExponentialDecayTwist (I : Set ℝ) (a : I) :
     IsClosed (range (fun (f : PositiveRealExponentialDecay I) (b : I) ↦
@@ -799,7 +819,7 @@ private theorem isClosed_range_logExponentialDecayTwist (I : Set ℝ) (a : I) :
   exact isClosed_iInter fun b ↦ isClosed_iInter fun x ↦
     isClosed_eq (continuous_const.mul (heval b x)) (continuous_const.mul (heval a x))
 
-/-- Paper: Lemma D.3.2.3(1), p. 802. The closed embedding into the product of complete
+/-- Paper: Lemma D.3.2.3(1), p. 1077. The closed embedding into the product of complete
 Schwartz spaces gives completeness for the additive uniformity. -/
 theorem positiveRealExponentialDecay_complete (I : Set ℝ) (hne : I.Nonempty) :
     CompleteSpace (PositiveRealExponentialDecay I) := by
@@ -850,7 +870,7 @@ private theorem weighted_deriv_exp_smul_le (t x : ℝ) (hx : t * x ≤ 0) (k n :
       apply mul_le_mul_of_nonneg_left _ hcoeff
       exact (mul_le_of_le_one_left (by positivity) (Real.exp_le_one_iff.mpr hx)).trans h
 
-/-- Paper: Lemma D.3.2.3(1), p. 802. On each half-line the corresponding endpoint
+/-- Paper: Lemma D.3.2.3(1), p. 1077. On each half-line the corresponding endpoint
 controls the Schwartz seminorm of every intermediate twist. -/
 private theorem exponentialTwist_seminorm_le {I : Set ℝ} (a b c : I) (hba : b ≤ a) (hac : a ≤ c)
     (k n : ℕ) (f : logExponentialDecaySubmodule I) :
@@ -875,7 +895,7 @@ private theorem exponentialTwist_seminorm_le {I : Set ℝ} (a b c : I) (hba : b 
     exact (weighted_deriv_exp_smul_le _ _ (mul_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr hac) hx)
       k n _).trans (le_add_of_nonneg_left (apply_nonneg _ _))
 
-/-- Paper: Lemma D.3.2.3(1), p. 802. Two countable sequences of exponents bracket
+/-- Paper: Lemma D.3.2.3(1), p. 1077. Two countable sequences of exponents bracket
 every exponent of the interval and suffice to generate the topology. -/
 private theorem exponentialDecay_metrizable (I : Set ℝ) (hInt : OrdConnected I) (hne : I.Nonempty) :
     MetrizableSpace (PositiveRealExponentialDecay I) := by
@@ -919,7 +939,7 @@ private theorem exponentialDecay_metrizable (I : Set ℝ) (hInt : OrdConnected I
   have : T2Space Y := (positiveRealExponentialDecay_isEmbedding I hne).t2Space
   exact UniformSpace.metrizableSpace
 
-/-- Paper: Lemma D.3.2.3(1), p. 801. The positive-real decay space is Fréchet. -/
+/-- Paper: Lemma D.3.2.3(1), p. 1077. The positive-real decay space is Fréchet. -/
 theorem positiveRealExponentialDecay_frechet (hInt : OrdConnected I) (hne : I.Nonempty) :
     IsFrechetTVS E := by
   exact ⟨inferInstance, inferInstance, exponentialDecay_metrizable I hInt hne,
@@ -963,7 +983,7 @@ private theorem isNuclearTVS_of_linearEmbedding.{v, u} {X Y : Type u}
 
 -- The nuclearity argument uses only nonemptiness of the exponent set.
 set_option linter.unusedVariables false in
-/-- Paper: Lemma D.3.2.3(1), p. 801. The positive-real decay space is nuclear. -/
+/-- Paper: Lemma D.3.2.3(1), p. 1077. The positive-real decay space is nuclear. -/
 theorem positiveRealExponentialDecay_nuclear (hInt : OrdConnected I) (hne : I.Nonempty) :
     IsNuclearTVS E := by
   let e : EuclideanSpace ℝ (Fin 1) ≃L[ℝ] ℝ := PiLp.equivOfUnique 2 ℝ _
@@ -976,7 +996,7 @@ theorem positiveRealExponentialDecay_nuclear (hInt : OrdConnected I) (hne : I.No
   exact isNuclearTVS_of_linearEmbedding T (positiveRealExponentialDecay_isEmbedding I hne)
     (isNuclearTVS_pi fun _ : I ↦ hS)
 
-/-- Paper: Lemma D.3.2.3(1), p. 801. The positive-real decay space has the
+/-- Paper: Lemma D.3.2.3(1), p. 1077. The positive-real decay space has the
 Montel property and is barrelled. -/
 theorem positiveRealExponentialDecay_montel (hInt : OrdConnected I) (hne : I.Nonempty) :
     BarrelledSpace ℂ E ∧ MontelSpace ℂ E := by
@@ -998,7 +1018,7 @@ theorem positiveRealExponentialDecay_montel (hInt : OrdConnected I) (hne : I.Non
   rintro _ ⟨f, hf, rfl⟩ a _
   exact subset_closure (mem_image_of_mem _ hf)
 
-/-- Paper: Lemma D.3.2.3(2), p. 801. The strong dual is complete. -/
+/-- Paper: Lemma D.3.2.3(2), p. 1077. The strong dual is complete. -/
 theorem positiveRealExponentialDecay_strongDual_complete (hInt : OrdConnected I) (hne : I.Nonempty) :
     CompleteSpace D := by
   obtain ⟨_, _, hmetric, _⟩ := positiveRealExponentialDecay_frechet I hInt hne
@@ -1344,7 +1364,7 @@ private theorem decay_compact_approximants {I : Set ℝ} (a : I)
     linarith [mul_le_mul_of_nonneg_right hh'' (apply_nonneg (p (w,k,l)) (R n f.val)),
       mul_assoc (64 : ℝ) ((n : ℝ)^6) (p (w,k,l) (R n f.val))]
 
-/-- Paper: Lemma D.3.2.3(2), p. 801. The strong dual is nuclear. -/
+/-- Paper: Lemma D.3.2.3(2), p. 1077. The strong dual is nuclear. -/
 theorem positiveRealExponentialDecay_strongDual_nuclear (hInt : OrdConnected I) (hne : I.Nonempty) :
     IsNuclearTVS D := by
   classical
@@ -1421,7 +1441,7 @@ theorem positiveRealExponentialDecay_strongDual_nuclear (hInt : OrdConnected I) 
 end StrongDualNuclearity
 
 open scoped ComplexOrder in
-/-- Paper: Lemma D.3.2.3(2), p. 801. The strong dual has the Montel
+/-- Paper: Lemma D.3.2.3(2), p. 1077. The strong dual has the Montel
 property and is barrelled. -/
 theorem positiveRealExponentialDecay_strongDual_montel (hInt : OrdConnected I) (hne : I.Nonempty) :
     BarrelledSpace ℂ D ∧ MontelSpace ℂ D := by
@@ -1464,7 +1484,7 @@ theorem positiveRealExponentialDecay_strongDual_montel (hInt : OrdConnected I) (
   have hx : x ∈ A := fun ψ hψ ↦ hl ψ hψ
   exact (not_lt_of_ge (mem_ball_zero_iff.mp (hφ hx)).le) hlt
 
-/-- Paper: Lemma D.3.2.3(3), p. 801. If zero lies in I, the zero-weight
+/-- Paper: Lemma D.3.2.3(3), p. 1077. If zero lies in I, the zero-weight
 profile is a continuous linear inclusion into the ordinary Schwartz space. -/
 theorem positiveRealExponentialDecay_continuous_inclusion (h0 : 0 ∈ I) :
     ∃ T : E →L[ℂ] 𝓢(ℝ, ℂ), Injective T ∧ ∀ f x, T f x = f.val x := by
@@ -1481,10 +1501,9 @@ theorem positiveRealExponentialDecay_continuous_inclusion (h0 : 0 ∈ I) :
   funext x
   rw [← hT f x, ← hT g x, h]
 
--- TODO(prerequisite): Lemma D.3.2.3(4–6) needs the three independently defined
--- subspaces from §B.2.1.1, Definition B.2.1.1.
+-- Parts (4)–(6) of Lemma D.3.2.3 are stated in Sec3a_part2, after importing §B.2.
 
-/-- Paper: Proposition D.3.2.5, p. 802. On the strip, the positive-real Mellin
+/-- Paper: Proposition D.3.2.5, p. 1080. On the strip, the positive-real Mellin
 integral converges absolutely. The profile is pulled back by the real logarithm. -/
 theorem positiveRealExponentialDecay_mellinConvergent (f : E) (s : ℂ) (hs : s.re ∈ I) :
     MellinConvergent (fun t ↦ f.val (Real.log t)) s := by
@@ -1505,7 +1524,7 @@ private def fourierFrequencyScale :=
   (LinearEquiv.smulOfNeZero ℝ ℝ (2 * Real.pi)⁻¹
     (inv_ne_zero (mul_ne_zero two_ne_zero Real.pi_ne_zero))).toContinuousLinearEquiv
 
-/-- Paper: Proposition D.3.2.5, p. 802. Reflection, Fourier transform, and rescaling
+/-- Paper: Proposition D.3.2.5, p. 1080. Reflection, Fourier transform, and rescaling
 turn an exponential twist into its vertical Mellin trace. -/
 private def mellinLineEquiv : 𝓢(ℝ, ℂ) ≃L[ℂ] 𝓢(ℝ, ℂ) :=
   (schwartzChangeVariable ℂ (LinearIsometryEquiv.neg ℝ : ℝ ≃ₗᵢ[ℝ] ℝ).toContinuousLinearEquiv).trans
@@ -1743,7 +1762,7 @@ private theorem stripMellinLinear_apply {I : Set ℝ} (hI : IsOpen I)
     (stripMellinLinear hI f).val s = mellin (profile f.val) s :=
   indicator_of_mem (show s ∈ Complex.re ⁻¹' I from hs) _
 
-/-- Paper: Proposition D.3.2.5, p. 802. The Mellin integral induces a unique
+/-- Paper: Proposition D.3.2.5, p. 1080. The Mellin integral induces a unique
 continuous linear equivalence with the Schwartz–Bergman space on the strip. -/
 theorem existsUnique_positiveRealFourierMellin (hOpen : IsOpen I) (hInt : OrdConnected I)
     (hne : I.Nonempty) :
@@ -1813,13 +1832,13 @@ theorem existsUnique_positiveRealFourierMellin (hOpen : IsOpen I) (hInt : OrdCon
 
 end MellinIsomorphism
 
-/-- Paper: Definition D.3.2.6, p. 803. The Fourier–Mellin transform is
+/-- Paper: Definition D.3.2.6, p. 1081. The Fourier–Mellin transform is
 the continuous linear equivalence furnished by the Mellin integral. -/
 def positiveRealFourierMellin (hOpen : IsOpen I) (hInt : OrdConnected I) (hne : I.Nonempty) :
     E ≃L[ℂ] SchwartzBergman I :=
   Classical.choose (existsUnique_positiveRealFourierMellin I hOpen hInt hne).exists
 
-/-- Paper: Lemma D.3.1.2, p. 799. The Schwartz–Bergman space is Fréchet. -/
+/-- Paper: Lemma D.3.1.2, p. 1074. The Schwartz–Bergman space is Fréchet. -/
 theorem schwartzBergman_frechet (I : Set ℝ) (hI : IsOpen I) (hInt : OrdConnected I)
     (hne : I.Nonempty) : IsFrechetTVS (SchwartzBergman I) := by
   let M := positiveRealFourierMellin I hI hInt hne
@@ -1828,7 +1847,7 @@ theorem schwartzBergman_frechet (I : Set ℝ) (hI : IsOpen I) (hInt : OrdConnect
   refine ⟨inferInstance, inferInstance, M.symm.toHomeomorph.isEmbedding.metrizableSpace, ?_⟩
   exact (M.isUniformEmbedding.isUniformInducing.completeSpace_congr M.surjective).mp hcomp
 
-/-- Paper: Definition D.3.2.6, p. 803. Evaluation of the Fourier–Mellin
+/-- Paper: Definition D.3.2.6, p. 1081. Evaluation of the Fourier–Mellin
 transform on the strip gives the absolutely convergent Mellin integral. -/
 theorem positiveRealFourierMellin_apply (hOpen : IsOpen I) (hInt : OrdConnected I)
     (hne : I.Nonempty) (f : E) (s : ℂ) (hs : s.re ∈ I) :
@@ -1836,13 +1855,13 @@ theorem positiveRealFourierMellin_apply (hOpen : IsOpen I) (hInt : OrdConnected 
       mellin (fun t ↦ f.val (Real.log t)) s := by
   exact Classical.choose_spec (existsUnique_positiveRealFourierMellin I hOpen hInt hne).exists f s hs
 
-/-- Paper: (D.3.2.3–4), p. 803. In logarithmic coordinates the weighted
+/-- Paper: Lemma D.3.2.7, p. 1081. In logarithmic coordinates the weighted
 L² norm is the norm of this exponentially and polynomially weighted derivative. -/
 def exponentialDecayL2Integrand (a b : ℝ) (m : ℕ) (f : PositiveRealExponentialDecay univ)
     (x : ℝ) : ℂ :=
   ((Real.exp (a * |x|) * |x| ^ b : ℝ) : ℂ) * iteratedDeriv m f.val x
 
-/-- Paper: (D.3.2.3–4), p. 803. At b = 0 the logarithmic power disappears,
+/-- Paper: Lemma D.3.2.7, p. 1081. At b = 0 the logarithmic power disappears,
 leaving the pure exponential weight. -/
 theorem exponentialDecayL2Integrand_zero_log (a : ℝ) (m : ℕ)
     (f : PositiveRealExponentialDecay univ) (x : ℝ) :
@@ -1925,7 +1944,7 @@ private theorem decayL2ProfileMap_apply (a b : ℝ) (m : ℕ) (f : PositiveRealE
   rw [congrFun (decayWeightedDeriv_apply 0 m f) x]
   simp [exponentialDecayL2Integrand]
 
-/-- Paper: Lemma D.3.2.7(1), p. 803. Each weighted derivative is in L² and its
+/-- Paper: Lemma D.3.2.7(1), p. 1081. Each weighted derivative is in L² and its
 L² norm defines a continuous seminorm. The choice b = 0 includes (D.3.2.3). -/
 theorem exponentialDecayL2_continuous_seminorm (a b : ℝ) (ha : 0 < a) (hb : 0 ≤ b) (m : ℕ) :
     let w := exponentialDecayL2Integrand a b m
@@ -2069,7 +2088,7 @@ private theorem decay_exp_mul_norm_le (a b : ℝ) (hb : 0 ≤ b) (hab : b + 1 �
   simpa only [ENNReal.toReal_mul, eLpNorm_norm _ hW.aestronglyMeasurable, toReal_eLpNorm,
     lpNorm_one_eq_integral_norm hV.aestronglyMeasurable, hnorm] using hbound
 
-/-- Paper: Lemma D.3.2.7(2), p. 803. Exponential weights on an unbounded sequence
+/-- Paper: Lemma D.3.2.7(2), p. 1081. Exponential weights on an unbounded sequence
 of positive exponents generate the topology. -/
 theorem exponentialDecayL2_generates (a : ℕ → ℝ) (ha : ∀ n, 0 < a n)
     (hunbounded : ¬ BddAbove (range a)) :
@@ -2565,7 +2584,7 @@ private theorem seminorm_double_sum_apply {ι κ : Type*} [DecidableEq ι] [Deci
   rw [map_sum (Pi.evalAddMonoidHom (fun _ : E0 => ℝ) f)]
   rfl
 
-/-- Paper: Lemma D.3.2.7(3), p. 803. The same topology is generated by including
+/-- Paper: Lemma D.3.2.7(3), p. 1081. The same topology is generated by including
 all nonnegative integer logarithmic weights. -/
 theorem exponentialDecayL2_log_generates (a : ℕ → ℝ) (ha : ∀ n, 0 < a n)
     (hunbounded : ¬ BddAbove (range a)) :
@@ -2648,25 +2667,25 @@ section Modulated
 variable {G : Type*} [CommGroup G] [TopologicalSpace G]
 variable (m : G →ₜ* ℝ≥0ˣ) (I : Set ℝ)
 
-/-- Paper: Definition D.3.3.1, p. 804. Multiply a function by the real power
+/-- Paper: Definition D.3.3.1, p. 1082. Multiply a function by the real power
 of the modulation at each point. -/
 def modulationWeight (a : ℝ) : (G → ℂ) →ₗ[ℂ] (G → ℂ) :=
   LinearMap.mulLeft ℂ (fun g : G ↦ (((m g).val : ℝ) ^ a : ℝ))
 
-/-- Paper: Definition D.3.3.1, p. 804. Weighting at exponent zero is
+/-- Paper: Definition D.3.3.1, p. 1082. Weighting at exponent zero is
 the identity. -/
 theorem modulationWeight_zero (f : G → ℂ) : modulationWeight m 0 f = f := by
   ext g
   simp [modulationWeight]
 
-/-- Paper: Definition D.3.3.1, p. 804. All real twists with exponents in I
+/-- Paper: Definition D.3.3.1, p. 1082. All real twists with exponents in I
 must lie in the Schwartz–Bruhat submodule.
 Forward, backward and two-sided exponential decay use `Ici 0`, `Iic 0` and `univ`.
 Deviation: Continuity follows from any one twist when I is nonempty. -/
 def modulatedExponentialDecaySubmodule : Submodule ℂ (G → ℂ) :=
   ⨅ a : I, (schwartzBruhatSubmodule G).comap (modulationWeight m a)
 
-/-- Paper: Definition D.3.3.1, p. 804. The exponent set containing only zero
+/-- Paper: Definition D.3.3.1, p. 1082. The exponent set containing only zero
 recovers the ordinary Schwartz–Bruhat functions. -/
 theorem modulatedExponentialDecaySubmodule_singleton_zero :
     modulatedExponentialDecaySubmodule m {0} = schwartzBruhatSubmodule G := by
@@ -2679,20 +2698,20 @@ theorem modulatedExponentialDecaySubmodule_singleton_zero :
     obtain rfl : a = 0 := ha
     simpa [modulationWeight_zero] using hf
 
-/-- Paper: (D.3.3.2), p. 805. The given exponent supplies the corresponding
+/-- Paper: (D.3.3.2), p. 1084. The given exponent supplies the corresponding
 Schwartz–Bruhat membership. -/
 theorem modulationWeight_mem_schwartzBruhat (a : I) (f : modulatedExponentialDecaySubmodule m I) :
     modulationWeight m a f.val ∈ schwartzBruhatSubmodule G :=
   Submodule.mem_comap.1 (Submodule.mem_iInf _ |>.1 f.2 a)
 
-/-- Paper: (D.3.3.2), p. 805. The linear map Tₐ sends a function in the decay
+/-- Paper: (D.3.3.2), p. 1084. The linear map Tₐ sends a function in the decay
 submodule to its weighted Schwartz–Bruhat function. -/
 def modulatedExponentialDecayTwist (a : I) :
     modulatedExponentialDecaySubmodule m I →ₗ[ℂ] SchwartzBruhat G :=
   ((modulationWeight m a).comp (modulatedExponentialDecaySubmodule m I).subtype).codRestrict
     (schwartzBruhatSubmodule G) (modulationWeight_mem_schwartzBruhat m I a)
 
-/-- Paper: (D.3.3.2), p. 805. The bundled twist evaluates to the pointwise
+/-- Paper: (D.3.3.2), p. 1084. The bundled twist evaluates to the pointwise
 product with the power of the modulation. -/
 theorem modulatedExponentialDecayTwist_apply (a : I) (f : modulatedExponentialDecaySubmodule m I)
     (g : G) :
@@ -2701,7 +2720,7 @@ theorem modulatedExponentialDecayTwist_apply (a : I) (f : modulatedExponentialDe
 
 variable [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G]
 
-/-- Paper: Definition D.3.3.1, p. 804. Inverse left translation preserves
+/-- Paper: Definition D.3.3.1, p. 1082. Inverse left translation preserves
 the decay submodule. -/
 theorem modulatedExponentialDecaySubmodule_translate (hm : IsModulation m) (hms : Surjective m)
     (g : G) (f : modulatedExponentialDecaySubmodule m I) :
@@ -3197,7 +3216,7 @@ private theorem modulationWeight_between_eq (f : G → ℂ) (a c b : ℝ) :
   push_cast
   ring
 
-/-- Paper: Lemma D.3.3.2, p. 804. If two exponent twists are Schwartz–Bruhat,
+/-- Paper: Lemma D.3.3.2, p. 1083. If two exponent twists are Schwartz–Bruhat,
 every intermediate exponent twist is Schwartz–Bruhat as well. -/
 theorem modulationWeight_mem_schwartzBruhat_between (hm : IsModulation m) (hms : Surjective m)
     (f : G → ℂ) (a c b : ℝ) (hac : a < c) (hcb : c < b)
@@ -3208,13 +3227,10 @@ theorem modulationWeight_mem_schwartzBruhat_between (hm : IsModulation m) (hms :
   rw [modulationWeight_between_eq m f a c b]
   exact logModulation_mul_mem_schwartzBruhat m hφ hφb (add_mem ha hb)
 
--- TODO(paper-gap): The finite-generation wording in Definition D.3.3.3
--- refers to the annihilator in the dual of the norm-one subgroup. In
--- the full dual the opening compact-generation condition applies.
 local notation "GoodCompact" => {k : Subgroup G // IsCompact (k : Set G) ∧
   IsCompactlyGeneratedGroup (lcaAnnihilator k)}
 
-/-- Paper: Definition D.3.3.3, p. 805. The modulation is trivial on each
+/-- Paper: Definition D.3.3.3, p. 1083. The modulation is trivial on each
 compact subgroup because the positive-real group has no nontrivial compact subgroup. -/
 theorem compactSubgroup_le_modulation_ker (k : Subgroup G) (hk : IsCompact (k : Set G)) :
     k ≤ m.toMonoidHom.ker := by
@@ -3228,24 +3244,24 @@ theorem compactSubgroup_le_modulation_ker (k : Subgroup G) (hk : IsCompact (k : 
   apply Units.ext
   exact le_antisymm (bound x hx) (by simpa using bound x⁻¹ (k.inv_mem hx))
 
-/-- Paper: Definition D.3.3.3, p. 805. The homomorphism induced by the
+/-- Paper: Definition D.3.3.3, p. 1083. The homomorphism induced by the
 modulation on a compact-subgroup quotient is continuous. -/
 theorem continuous_quotientModulation (k : Subgroup G) (hk : IsCompact (k : Set G)) :
     Continuous (QuotientGroup.lift k m.toMonoidHom (compactSubgroup_le_modulation_ker m k hk)) :=
   continuous_coinduced_dom.2 m.continuous
 
-/-- Paper: Definition D.3.3.3, p. 805. Use the descended modulation to form
+/-- Paper: Definition D.3.3.3, p. 1083. Use the descended modulation to form
 the projective system on the quotient by a compact subgroup. -/
 def quotientModulation (k : Subgroup G) (hk : IsCompact (k : Set G)) : (G ⧸ k) →ₜ* ℝ≥0ˣ where
   toMonoidHom := QuotientGroup.lift k m.toMonoidHom (compactSubgroup_le_modulation_ker m k hk)
   continuous_toFun := continuous_quotientModulation m k hk
 
-/-- Paper: Definition D.3.3.3, p. 805. The descended modulation agrees with
+/-- Paper: Definition D.3.3.3, p. 1083. The descended modulation agrees with
 the original one on each coset representative. -/
 theorem quotientModulation_apply (k : Subgroup G) (hk : IsCompact (k : Set G)) (g : G) :
     quotientModulation m k hk (g : G ⧸ k) = m g := rfl
 
-/-- Paper: Definition D.3.3.3, p. 805. The stage S_I(k,G) carries the topology
+/-- Paper: Definition D.3.3.3, p. 1083. The stage S_I(k,G) carries the topology
 induced by the Schwartz–Bruhat twists on G/k.
 Deviation: The k-invariant functions are represented on the quotient.
 
@@ -3447,7 +3463,7 @@ private theorem schwartzBruhatSubmodule_compactQuotient_pullback_mem (k : Subgro
       (((schwartzBruhatStageRealization_apply a e s (g : G ⧸ k)).trans
         (dite_eq_right hqg)).symm)
 
-/-- Paper: Definition D.3.3.3, p. 805. Pulling a stage profile back along
+/-- Paper: Definition D.3.3.3, p. 1083. Pulling a stage profile back along
 the quotient map lands in the ambient decay submodule. -/
 theorem modulatedExponentialDecayStage_pullback_mem (k : GoodCompact)
     (f : ModulatedExponentialDecayStage m I k) :
@@ -3456,7 +3472,7 @@ theorem modulatedExponentialDecayStage_pullback_mem (k : GoodCompact)
   exact schwartzBruhatSubmodule_compactQuotient_pullback_mem k.val k.property.1
     (modulationWeight_mem_schwartzBruhat (quotientModulation m k.val k.property.1) I a f)
 
-/-- Paper: (D.3.3.1), p. 805. The canonical stage map is pullback from G/k. -/
+/-- Paper: (D.3.3.1), p. 1083. The canonical stage map is pullback from G/k. -/
 def modulatedExponentialDecayStageInclusion (k : GoodCompact) :
     ModulatedExponentialDecayStage m I k →ₗ[ℂ] modulatedExponentialDecaySubmodule m I :=
   ((LinearMap.pi fun g : G ↦ LinearMap.proj (g : G ⧸ k.val)).comp
@@ -3464,7 +3480,7 @@ def modulatedExponentialDecayStageInclusion (k : GoodCompact) :
   ).codRestrict (modulatedExponentialDecaySubmodule m I)
     (modulatedExponentialDecayStage_pullback_mem m I k)
 
-/-- Paper: (D.3.3.1), p. 805. A stage maps bijectively onto the k-invariant
+/-- Paper: (D.3.3.1), p. 1083. A stage maps bijectively onto the k-invariant
 functions in the ambient decay submodule. -/
 theorem modulatedExponentialDecayStageInclusion_range (k : GoodCompact) :
     Injective (modulatedExponentialDecayStageInclusion m I k) ∧
@@ -3507,7 +3523,7 @@ theorem modulatedExponentialDecayStageInclusion_range (k : GoodCompact) :
     rw [haverage]
     exact (lcaCosetIntegral_mem_schwartzBruhat k.val μ k.property.1.isClosed F).2
 
-/-- Paper: Definition D.3.3.3, p. 805. The topology of S_I(G) is the final
+/-- Paper: Definition D.3.3.3, p. 1083. The topology of S_I(G) is the final
 locally convex topology for the inclusions of the compact-subgroup stages.
 
 This is a `def` with its own instances, not an `abbrev`, so that instance terms over it do
@@ -3551,7 +3567,7 @@ end ModulatedExponentialDecay
 
 -- Retain the modulation and interval hypotheses in the existing signature.
 set_option linter.unusedVariables false in
-/-- Paper: Definition D.3.3.3, p. 805. The stage inclusions exhaust the
+/-- Paper: Definition D.3.3.3, p. 1083. The stage inclusions exhaust the
 underlying space. -/
 theorem modulatedExponentialDecay_exists_stage (hm : IsModulation m) (hms : Surjective m)
     (hInt : OrdConnected I) (hne : I.Nonempty) :
@@ -3965,7 +3981,7 @@ private theorem singleStage_final_equiv
           (Subsingleton.elim k₀ k)) hbase⟩
     exact hF.continuous_seminorm q'
 
-/-- Paper: Example D.3.3.4, p. 805. For the identity modulation, the inductive
+/-- Paper: Example D.3.3.4, p. 1084. For the identity modulation, the inductive
 space agrees with the positive-real projective space in logarithmic coordinates. -/
 theorem identityModulationExponentialDecay_equiv (I : Set ℝ) (hInt : OrdConnected I)
     (hne : I.Nonempty) :
@@ -4014,7 +4030,7 @@ section WeightTranslation
 
 variable (I : Set ℝ)
 
-/-- Paper: (D.3.3.2), p. 805. The topology of a decay stage is induced by the
+/-- Paper: (D.3.3.2), p. 1084. The topology of a decay stage is induced by the
 joint map to the product of its Schwartz–Bruhat twists. -/
 private theorem modulatedDecayStage_twists_isInducing (k : GoodCompact) :
     IsInducing (fun (f : ModulatedExponentialDecayStage m I k) (a : I) ↦
@@ -4118,10 +4134,9 @@ end WeightTranslation
 include hm hms
 
 set_option linter.unusedSectionVars false in
-/-- Paper: Example D.3.3.5, p. 805. Weighting by the difference of exponents
-identifies the two singleton decay spaces.
-Deviation: This includes the ordinary Schwartz–Bruhat case at exponent zero
-via the continuous equivalence in the next declaration. -/
+/-- Paper: Example D.3.3.5, p. 1084. Weighting by the difference of exponents
+identifies the two singleton decay spaces. This includes the ordinary Schwartz–Bruhat case
+at exponent zero, via the continuous equivalence in the next declaration. -/
 theorem modulatedExponentialDecay_singleton_equiv (a b : ℝ) :
     ∃ e : ModulatedExponentialDecay m {a} ≃L[ℂ] ModulatedExponentialDecay m {b},
       ∀ f, (e f).val = modulationWeight m (a - b) f.val := by
@@ -4268,7 +4283,7 @@ private theorem schwartzBruhatStage_compactQuotient_descent (b : BruhatStructura
         _ = F s g := hint (F s g)
 
 set_option linter.unusedSectionVars false in
-/-- Paper: Example D.3.3.5, p. 805. Weighting by the given exponent identifies
+/-- Paper: Example D.3.3.5, p. 1084. Weighting by the given exponent identifies
 the singleton decay space with the ordinary Schwartz–Bruhat space. -/
 theorem modulatedExponentialDecay_singleton_schwartz (a : ℝ) :
     ∃ e : ModulatedExponentialDecay m {a} ≃L[ℂ] SchwartzBruhat G,
@@ -4517,7 +4532,7 @@ theorem modulationWeight_between_continuous (a c b : ℝ) (hac : a ≤ c) (hcb :
 
 -- Keep the modulation hypotheses in the existing signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: Example D.3.3.5, p. 805. The diagonal map from a stage over a
+/-- Paper: Example D.3.3.5, p. 1084. The diagonal map from a stage over a
 compact interval to the two endpoint stages is a closed topological embedding. -/
 theorem modulatedExponentialDecayStage_endpoints_closedEmbedding (k : GoodCompact)
     (a b : ℝ) (hab : a ≤ b) :
@@ -4779,7 +4794,7 @@ private theorem isFrechetTVS_of_closedLinearEmbedding_pi {ι X S : Type*} [Count
   rw [IsUniformAddGroup.rightUniformSpace_eq (G := X)]
   exact hU.completeSpace hT.isClosed_range.isComplete
 
-/-- Paper: Example D.3.3.5, p. 805. For a nonempty interval, each stage is Fréchet. -/
+/-- Paper: Example D.3.3.5, p. 1084. For a nonempty interval, each stage is Fréchet. -/
 theorem modulatedExponentialDecayStage_frechet (I : Set ℝ) (hInt : OrdConnected I)
     (hne : I.Nonempty) (k : GoodCompact) :
     IsFrechetTVS (ModulatedExponentialDecayStage m I k) := by
@@ -4818,7 +4833,7 @@ private theorem modulatedDecayStage_quotient_secondCountable (k : GoodCompact) :
 -- The proof uses properness of the modulation and nonemptiness of the exponent set.
 set_option linter.unusedSectionVars false in
 set_option linter.unusedVariables false in
-/-- Paper: Example D.3.3.5, p. 805. For a nonempty interval, each stage is nuclear. -/
+/-- Paper: Example D.3.3.5, p. 1084. For a nonempty interval, each stage is nuclear. -/
 theorem modulatedExponentialDecayStage_nuclear (I : Set ℝ) (hInt : OrdConnected I)
     (hne : I.Nonempty) (k : GoodCompact) :
     IsNuclearTVS (ModulatedExponentialDecayStage m I k) := by
@@ -4906,7 +4921,7 @@ private theorem modulatedDecayStage_separable_of_embedding (I : Set ℝ) (k : Go
   have := hT.isEmbedding.secondCountableTopology
   infer_instance
 
-/-- Paper: Example D.3.3.5, p. 805. For a nonempty interval, each stage is separable. -/
+/-- Paper: Example D.3.3.5, p. 1084. For a nonempty interval, each stage is separable. -/
 theorem modulatedExponentialDecayStage_separable (I : Set ℝ) (hInt : OrdConnected I)
     (hne : I.Nonempty) (k : GoodCompact) :
     SeparableSpace (ModulatedExponentialDecayStage m I k) :=
@@ -4916,14 +4931,5 @@ theorem modulatedExponentialDecayStage_separable (I : Set ℝ) (hInt : OrdConnec
     (modulatedDecayStage_countable_closedEmbedding m I hInt hne k)
 
 end ModulatedExamples
-
--- The remaining part starts with the transition maps at the end of Example
--- D.3.3.5, p. 805.
--- TODO(paper-gap): Proposition D.3.3.10(3) misses included endpoints when
--- J only accumulates at them. On [0,1], translates of a fixed smooth bump
--- centered at n and scaled by exp(-n) are bounded at every a < 1, while the
--- a = 1 twists have an unbounded first polynomial Schwartz seminorm.
--- TODO(paper-gap): In Theorem D.3.3.13 the tensor formula requires the
--- Haar measures on the group and compact factor to be chosen compatibly.
 
 end RiemannMasullo

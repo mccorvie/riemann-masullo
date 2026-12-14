@@ -58,7 +58,7 @@ private lemma window_integrability {N : ℕ} (hN : 2 ≤ N) {h : ℝ} (hh : 0 �
 
 /-- Card 42. For 0 < h ≤ 1/2 the signed window second moment on (0,N¹⁰⁰] is bounded by a constant
 times h N⁵⁰/log N.
-Titchmarsh, (10.17.1), p. 275. -/
+Titchmarsh, (10.17.1), p. 275 of the draft. -/
 theorem signed_second : ∃ B > (0 : ℝ), ∀ N : ℕ, 2 ≤ N → ∀ h : ℝ, 0 < h → h ≤ 1/2 →
     second (H N) (win (signal N) h) ≤ B*h*(N : ℝ)^50/Real.log N := by
   obtain ⟨C, hC, hmass⟩ := dual_window_mass

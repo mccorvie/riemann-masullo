@@ -112,7 +112,7 @@ private theorem tendsto_gammaDifference {z : ℂ} (hz : 0 < z.re) :
 
 /-- The subtracted Gauss integral on the open right half-plane, with
 absolute integrability. This is the scalar input used in Barner's
-Archimedean argument cited after (B.4.2.16), p. 616. -/
+Archimedean argument cited after (B.4.2.16), p. 755. -/
 private theorem digamma_one_sub_eq_integral {z : ℂ} (hz : 0 < z.re) :
     IntegrableOn (fun t : ℝ ↦ ((t : ℂ) ^ (z - 1) - 1) / (1 - (t : ℂ))) (Ioo 0 1) ∧
     (∫ t in Ioo (0 : ℝ) 1, ((t : ℂ) ^ (z - 1) - 1) / (1 - (t : ℂ))) = digamma 1 - digamma z := by

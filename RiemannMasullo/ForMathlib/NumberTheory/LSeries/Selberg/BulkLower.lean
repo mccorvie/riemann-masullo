@@ -110,7 +110,7 @@ private theorem spectralLineJet_cutoff_mollified_mean (M N : ℕ) (hM : 1 ≤ M)
 /-- On dyadic intervals the critical-line mean of ζ times the square of any normalized
 finite Dirichlet mollifier of length `N` is `T + O(N √T)`, uniformly in the bounded
 coefficients. This is the bulk first-moment step for Selberg's mollified Hardy function,
-which enters the classical count supporting the refutation of (10.3.1.18), p. 451. -/
+which enters the classical count supporting the refutation of (10.3.1.18) of the draft, p. 451. -/
 theorem spectralLineJet_mollified_zeta_dyadic_mean :
     ∃ C > (0 : ℝ), ∃ T₀ ≥ (2 : ℝ), ∀ T ≥ T₀, ∀ (N : ℕ) (b : ℕ → ℝ),
       1 ≤ N → b 1 = 1 → (∀ n ∈ Finset.Icc 1 N, |b n| ≤ 1) →

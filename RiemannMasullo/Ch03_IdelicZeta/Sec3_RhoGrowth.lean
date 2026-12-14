@@ -8,21 +8,15 @@ import RiemannMasullo.ForMathlib.Analysis.SpecialFunctions.Pow.Complex
 import RiemannMasullo.ForMathlib.NumberTheory.NumberField.Completion.FinitePlace
 
 /-!
-# Growth of the S-local correcting factor on vertical lines
+# Growth of the S-local correcting factor on vertical strips
 
-Proposition 3.3.1.5(3), (3.3.1.11), p. 132, bounds the derivatives of the S-local correcting
-factor on each vertical line of positive abscissa. As printed the exponent omits the archimedean
-degrees, and the printed bound is refuted in `Sec3_Printed` (ERRATA F16). This file proves the
-corrected bound: on the line of abscissa `σ > 0` the `k`th derivative is
-`O(|τ| ^ (n (σ - 1/2)) (log |τ|) ^ k)`, where `n = [F : ℚ] = r₁ + 2 r₂`.
+Proposition 3.3.1.5(3), p. 104, bounds the complex derivatives in a fixed unitary chart
+uniformly for abscissae in a closed positive strip. Each real place contributes one
+copy of the power `σ - 1/2` and each complex place contributes two. At derivative
+order `k` the height weight also contains the factor `log (2 + |τ|) ^ k`.
 
-The proof bounds the factor itself on vertical strips near the line, then applies Cauchy's
-estimate on discs of radius `1 / log |τ|`. Away from the line the factor is the epsilon factor
-times the S-local Euler factor divided by its dual (`sLocalRhoFactor_eq_epsilon_mul`). At an
-archimedean place the quotient of Euler factors is a quotient of gamma factors at a common height,
-bounded by `norm_Gamma_div_le_rpow_on_strip`. At a finite place every factor is a function of the
-chart that is periodic in the imaginary direction, since the local norm takes values in the
-powers of the residue cardinality, and so it is bounded on vertical strips.
+The estimates for order zero use the local Euler factors and Stirling's estimate.
+The fixed-line derivative estimate uses Cauchy's bound on discs of radius `1 / log |τ|`.
 -/
 
 @[expose] public noncomputable section
@@ -654,11 +648,9 @@ private theorem analyticOnNhd_sLocalRho (χ : PontryaginDual Jₛ) :
     AnalyticOnNhd ℂ (fun z ↦ sLocalRhoFactor (chartₛ(χ) z)) (Complex.re ⁻¹' Ioi (0 : ℝ)) := by
   simpa only [iteratedDeriv_zero] using sLocalRhoFactor_iteratedDeriv_analyticOn χ 0
 
-/-- Paper: Proposition 3.3.1.5(3), (3.3.1.11), p. 132, for `k = 0`, on vertical strips.
-On a vertical strip of positive abscissa and at large height, the S-local correcting factor in a
-unitary chart is at most a constant times `|Im z| ^ (n (Re z - 1/2))`, where `n = [F : ℚ]`.
-Deviation: The exponent carries the degree `n = r₁ + 2 r₂`, which the printed bound omits
-(ERRATA F16). -/
+/-- Paper: Proposition 3.3.1.5(3), p. 104. At order zero on a closed positive strip,
+the correcting factor is bounded at large height by a constant times
+`|Im z| ^ (n (Re z - 1/2))`, where `n = [F : ℚ]`. -/
 theorem exists_norm_sLocalRhoFactor_le (χ : PontryaginDual Jₛ) {x₀ x₁ : ℝ} (hx₀ : 0 < x₀) :
     ∃ C T : ℝ, 0 < C ∧ 0 < T ∧ ∀ z : ℂ, x₀ ≤ z.re → z.re ≤ x₁ → T ≤ |z.im| →
       ‖sLocalRhoFactor (chartₛ(χ) z)‖ ≤
@@ -693,12 +685,9 @@ theorem exists_norm_sLocalRhoFactor_le (χ : PontryaginDual Jₛ) {x₀ x₁ : �
   exact le_of_tendsto_of_tendsto (hρ.tendsto.mono_left nhdsWithin_le_nhds)
     (hB.tendsto.mono_left nhdsWithin_le_nhds) hev
 
-/-- Paper: Proposition 3.3.1.5(3), (3.3.1.11), p. 132. On the vertical line of abscissa `σ > 0`,
-the `k`th complex derivative of the S-local correcting factor in a unitary chart is at most a
-constant times `|τ| ^ (n (σ - 1/2)) (log |τ|) ^ k` for large `|τ|`, where `n = [F : ℚ]`.
-Deviation: The exponent of `|τ|` is `n (σ - 1/2)` with `n = r₁ + 2 r₂`. The printed exponent
-`σ - 1/2` omits the archimedean degrees and is refuted in
-`Printed.sLocalRhoFactor_iteratedDeriv_isBigO_false` (ERRATA F16). -/
+/-- Paper: Proposition 3.3.1.5(3), p. 104. On a fixed line of positive abscissa,
+the order-`k` derivative is bounded at large height by a constant times
+`|τ| ^ (n (σ - 1/2)) (log |τ|) ^ k`, where `n = [F : ℚ]`. -/
 theorem exists_norm_iteratedDeriv_sLocalRhoFactor_le (χ : PontryaginDual Jₛ) (k : ℕ) {σ : ℝ}
     (hσ : 0 < σ) :
     ∃ C T : ℝ, 0 < C ∧ 1 < T ∧ ∀ t : ℝ, T ≤ |t| →
@@ -804,10 +793,8 @@ theorem exists_norm_iteratedDeriv_sLocalRhoFactor_le (χ : PontryaginDual Jₛ) 
         rw [hr, inv_pow, div_inv_eq_mul]
         ring
 
-/-- Paper: Proposition 3.3.1.5(3), (3.3.1.11), p. 132, on the critical line. There the `k`th
-complex derivative of the S-local correcting factor in a unitary chart is at most a constant times
-`(log |τ|) ^ k` for large `|τ|`. This is the bound on the derivatives of the Tate phase used for
-the reflected coordinates of Theorem 12.4.1.1. -/
+/-- Paper: §3.3.1.1, p. 107. On the critical line the order-`k` complex derivative
+in a unitary chart grows at most as `(log |τ|) ^ k` at large height. -/
 theorem exists_norm_iteratedDeriv_sLocalRhoFactor_criticalLine_le (χ : PontryaginDual Jₛ)
     (k : ℕ) :
     ∃ C T : ℝ, 0 < C ∧ 1 < T ∧ ∀ t : ℝ, T ≤ |t| →
@@ -820,142 +807,101 @@ theorem exists_norm_iteratedDeriv_sLocalRhoFactor_criticalLine_le (χ : Pontryag
   simpa using h
 
 open Asymptotics in
-/-- Paper: Proposition 3.3.1.5(3), (3.3.1.11), p. 132, with the degree in the exponent. On each
-vertical line of positive abscissa `σ`, the `k`th complex derivative of the S-local correcting
-factor in a unitary chart is `O(|τ| ^ (n (σ - 1/2)) |log |τ|| ^ k)` as `|τ| → ∞`, where
-`n = [F : ℚ]`.
-Deviation: The printed exponent is `σ - 1/2`; the statement as printed is
-`Printed.sLocalRhoFactor_iteratedDeriv_isBigO`, refuted in Lean (ERRATA F16). -/
-theorem sLocalRhoFactor_iteratedDeriv_isBigO (χ : PontryaginDual Jₛ) (k : ℕ) {σ : ℝ}
-    (hσ : 0 < σ) :
-    (fun t : ℝ ↦ iteratedDeriv k (fun z ↦ sLocalRhoFactor (chartₛ(χ) z))
-        ((σ : ℂ) + (t : ℂ) * I))
-      =O[comap (fun t : ℝ ↦ |t|) atTop]
-        (fun t : ℝ ↦ |t| ^ ((Module.finrank ℚ F : ℝ) * (σ - 1 / 2)) * |Real.log (|t|)| ^ k) := by
-  obtain ⟨C, T, hC, hT, hb⟩ := exists_norm_iteratedDeriv_sLocalRhoFactor_le (S := S) χ k hσ
-  refine IsBigO.of_bound C ?_
-  have hev : ∀ᶠ t in comap (fun t : ℝ ↦ |t|) atTop, T ≤ |t| :=
+/-- Paper: Proposition 3.3.1.5(3), p. 104. The order-`k` complex derivative satisfies
+(3.3.1.11) as the absolute height tends to infinity, uniformly for abscissae in
+the closed strip `[a, b]`. -/
+theorem sLocalRhoFactor_iteratedDeriv_isBigO (χ : PontryaginDual Jₛ) (k : ℕ)
+    (a b : ℝ) (ha : 0 < a) (hab : a ≤ b) :
+    (iteratedDeriv k (fun z ↦ sLocalRhoFactor (chartₛ(χ) z)))
+      =O[comap (fun z : ℂ ↦ |z.im|) atTop ⊓ Filter.principal (Complex.re ⁻¹' Icc a b)]
+        (fun z : ℂ ↦ (1 + |z.im|) ^ ((Module.finrank ℚ F : ℝ) * (z.re - 1 / 2)) *
+          Real.log (2 + |z.im|) ^ k) := by
+  let n : ℝ := Module.finrank ℚ F
+  have hn : 0 ≤ n := Nat.cast_nonneg _
+  obtain ⟨C₀, T₀, hC₀, hT₀, hbound⟩ :=
+    exists_norm_sLocalRhoFactor_le (S := S) χ (x₀ := a / 2) (x₁ := b + 1) (by positivity)
+  let B := n * (b + 2)
+  let C := C₀ * 4 ^ B * Real.exp n
+  let T := max (T₀ + 2) (Real.exp (max (2 / a) 1))
+  refine IsBigO.of_bound (k.factorial * C) ?_
+  rw [eventually_inf_principal]
+  have hheight : ∀ᶠ z in comap (fun z : ℂ ↦ |z.im|) atTop, T ≤ |z.im| :=
     tendsto_comap.eventually (eventually_ge_atTop T)
-  filter_upwards [hev] with t ht
-  have ht1 : 1 ≤ |t| := by linarith
-  have hlog : 0 ≤ Real.log |t| := Real.log_nonneg ht1
-  rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg (Real.rpow_nonneg (abs_nonneg t) _), abs_pow,
-    abs_abs, abs_of_nonneg hlog, ← mul_assoc]
-  exact hb t ht
-
-/-- Along the critical line `ξ ↦ 1/2 - 2π i ξ`, the real-variable derivatives of the correcting
-factor are the complex derivatives times powers of `-2π i`. -/
-private theorem iteratedDeriv_criticalPhase (χ : PontryaginDual Jₛ) (k : ℕ) :
-    iteratedDeriv k (fun ξ : ℝ ↦ sLocalRhoFactor (chartₛ(χ) ((1 / 2 : ℂ) - ((2 * Real.pi * ξ : ℝ) : ℂ) * I))) =
-      fun ξ : ℝ ↦ (-(2 * Real.pi : ℂ) * I) ^ k *
-        iteratedDeriv k (fun z ↦ sLocalRhoFactor (chartₛ(χ) z))
-          ((1 / 2 : ℂ) + (-(2 * Real.pi : ℂ) * I) * (ξ : ℂ)) := by
-  set c : ℂ := -(2 * Real.pi : ℂ) * I
-  let f : ℂ → ℂ := fun z ↦ sLocalRhoFactor (chartₛ(χ) z)
-  have hre (ξ : ℝ) : 0 < ((1 / 2 : ℂ) + c * (ξ : ℂ)).re := by simp [c]
-  have hstep (j : ℕ) (ξ : ℝ) :
-      HasDerivAt (fun y : ℝ ↦ c ^ j * iteratedDeriv j f ((1 / 2 : ℂ) + c * (y : ℂ)))
-        (c ^ (j + 1) * iteratedDeriv (j + 1) f ((1 / 2 : ℂ) + c * (ξ : ℂ))) ξ := by
-    have hA : AnalyticAt ℂ (iteratedDeriv j f) ((1 / 2 : ℂ) + c * (ξ : ℂ)) :=
-      sLocalRhoFactor_iteratedDeriv_analyticOn χ j _ (hre ξ)
-    have hd : HasDerivAt (iteratedDeriv j f) (iteratedDeriv (j + 1) f ((1 / 2 : ℂ) + c * (ξ : ℂ)))
-        ((1 / 2 : ℂ) + c * (ξ : ℂ)) := by
-      rw [iteratedDeriv_succ]
-      exact hA.differentiableAt.hasDerivAt
-    have hlin : HasDerivAt (fun w : ℂ ↦ (1 / 2 : ℂ) + c * w) c (ξ : ℂ) := by
-      simpa using ((hasDerivAt_id (ξ : ℂ)).const_mul c).const_add (1 / 2 : ℂ)
-    have hcomp := (hd.comp (ξ : ℂ) hlin).const_mul (c ^ j)
-    have hreal := hcomp.comp_ofReal
-    simp only [Function.comp_def] at hreal
-    convert hreal using 1
-    ring
-  induction k with
-  | zero =>
-    funext ξ
-    simp only [iteratedDeriv_zero, pow_zero, one_mul]
-    congr 2
-    simp only [c]
-    push_cast
-    ring
-  | succ j ih =>
-    rw [iteratedDeriv_succ, ih]
-    funext ξ
-    exact (hstep j ξ).deriv
-
-/-- Paper: Proposition 3.3.1.5(3), (3.3.1.11), p. 132, on the critical line, in the real variable
-`ξ` of the parameter `1/2 - 2π i ξ`. The `k`th derivative of the S-local correcting factor along
-the critical line is at most a constant times `(1 + log (2 + |ξ|)) ^ k`, for every real `ξ`. This
-is the bound on the derivatives of the Tate phase used for the reflected coordinates of
-Theorem 12.4.1.1. -/
-theorem exists_norm_iteratedDeriv_criticalPhase_le (χ : PontryaginDual Jₛ) (k : ℕ) :
-    ∃ C : ℝ, 0 ≤ C ∧ ∀ ξ : ℝ,
-      ‖iteratedDeriv k (fun ξ : ℝ ↦
-          sLocalRhoFactor (chartₛ(χ) ((1 / 2 : ℂ) - ((2 * Real.pi * ξ : ℝ) : ℂ) * I))) ξ‖ ≤
-        C * (1 + Real.log (2 + |ξ|)) ^ k := by
-  obtain ⟨C₁, T, hC₁, hT, hb⟩ :=
-    exists_norm_iteratedDeriv_sLocalRhoFactor_criticalLine_le (S := S) χ k
-  set c : ℂ := -(2 * Real.pi : ℂ) * I with hc
-  let f : ℂ → ℂ := fun z ↦ sLocalRhoFactor (chartₛ(χ) z)
-  have hre (ξ : ℝ) : 0 < ((1 / 2 : ℂ) + c * (ξ : ℂ)).re := by simp [c]
-  let G : ℝ → ℂ := fun ξ ↦ c ^ k * iteratedDeriv k f ((1 / 2 : ℂ) + c * (ξ : ℂ))
-  have hG : Continuous G := by
-    refine continuous_const.mul ?_
-    exact (sLocalRhoFactor_iteratedDeriv_analyticOn χ k).continuousOn.comp_continuous
-      (by fun_prop) hre
-  have hpi : (0 : ℝ) < 2 * Real.pi := by positivity
-  obtain ⟨C₂, hC₂⟩ := (isCompact_Icc (a := -(T / (2 * Real.pi))) (b := T / (2 * Real.pi))
-    ).exists_bound_of_continuousOn hG.continuousOn
-  have hlog2pi : 0 ≤ Real.log (2 * Real.pi) := Real.log_nonneg (by linarith [Real.pi_gt_three])
-  refine ⟨(2 * Real.pi) ^ k * C₁ * (Real.log (2 * Real.pi) + 1) ^ k + max C₂ 0, by positivity,
-    fun ξ ↦ ?_⟩
-  rw [iteratedDeriv_criticalPhase]
-  change ‖G ξ‖ ≤ _
-  have hξ2 : (1 : ℝ) ≤ 2 + |ξ| := by linarith [abs_nonneg ξ]
-  have hlogξ : 0 ≤ Real.log (2 + |ξ|) := Real.log_nonneg hξ2
-  have hL1 : 1 ≤ (1 + Real.log (2 + |ξ|)) ^ k := one_le_pow₀ (by linarith)
-  have hnc : ‖c‖ = 2 * Real.pi := by
-    rw [hc, norm_mul, norm_neg, Complex.norm_I, mul_one]
-    exact_mod_cast Real.norm_of_nonneg hpi.le
-  by_cases hξ : T ≤ |-(2 * Real.pi * ξ)|
-  · have hpt : (1 / 2 : ℂ) + c * (ξ : ℂ) = (1 / 2 : ℂ) + ((-(2 * Real.pi * ξ) : ℝ) : ℂ) * I := by
-      rw [hc]; push_cast; ring
-    have h := hb (-(2 * Real.pi * ξ)) hξ
-    have hT1 : 1 ≤ |-(2 * Real.pi * ξ)| := by linarith
-    have habs : |-(2 * Real.pi * ξ)| = 2 * Real.pi * |ξ| := by
-      rw [abs_neg, abs_mul, abs_of_pos hpi]
-    have hlog0 : 0 ≤ Real.log |-(2 * Real.pi * ξ)| := Real.log_nonneg hT1
-    have hlogle : Real.log |-(2 * Real.pi * ξ)| ≤
-        (Real.log (2 * Real.pi) + 1) * (1 + Real.log (2 + |ξ|)) := by
-      have hξpos : 0 < |ξ| := by
-        rw [habs] at hT1
-        by_contra hne
-        have : |ξ| = 0 := le_antisymm (not_lt.mp hne) (abs_nonneg ξ)
-        rw [this, mul_zero] at hT1; linarith
-      rw [habs, Real.log_mul hpi.ne' hξpos.ne']
-      have : Real.log |ξ| ≤ Real.log (2 + |ξ|) := Real.log_le_log hξpos (by linarith)
-      nlinarith
-    calc ‖G ξ‖ = (2 * Real.pi) ^ k *
-          ‖iteratedDeriv k f ((1 / 2 : ℂ) + ((-(2 * Real.pi * ξ) : ℝ) : ℂ) * I)‖ := by
-          simp only [G]; rw [norm_mul, norm_pow, hnc, hpt]
-      _ ≤ (2 * Real.pi) ^ k * (C₁ * Real.log |-(2 * Real.pi * ξ)| ^ k) := by gcongr
-      _ ≤ (2 * Real.pi) ^ k * (C₁ * ((Real.log (2 * Real.pi) + 1) * (1 + Real.log (2 + |ξ|))) ^ k) := by
-          gcongr
-      _ = (2 * Real.pi) ^ k * C₁ * (Real.log (2 * Real.pi) + 1) ^ k *
-            (1 + Real.log (2 + |ξ|)) ^ k := by rw [mul_pow (Real.log (2 * Real.pi) + 1)]; ring
-      _ ≤ _ := by
-          have : 0 ≤ max C₂ 0 * (1 + Real.log (2 + |ξ|)) ^ k := by positivity
-          nlinarith
-  · have hmem : ξ ∈ Icc (-(T / (2 * Real.pi))) (T / (2 * Real.pi)) := by
-      rw [not_le, abs_neg, abs_mul, abs_of_pos hpi] at hξ
-      rw [mem_Icc, ← abs_le, le_div_iff₀ hpi]
-      linarith
-    have h := hC₂ ξ hmem
-    have h0 : 0 ≤ (2 * Real.pi) ^ k * C₁ * (Real.log (2 * Real.pi) + 1) ^ k *
-        (1 + Real.log (2 + |ξ|)) ^ k := by positivity
-    calc ‖G ξ‖ ≤ max C₂ 0 := h.trans (le_max_left _ _)
-      _ ≤ max C₂ 0 * (1 + Real.log (2 + |ξ|)) ^ k :=
-          le_mul_of_one_le_right (le_max_right _ _) hL1
-      _ ≤ _ := by nlinarith
+  filter_upwards [hheight] with z hzT
+  rintro ⟨hza, hzb⟩
+  let H := 1 + |z.im|
+  let L := Real.log (2 + |z.im|)
+  let r := L⁻¹
+  have hzT₀ : T₀ + 2 ≤ |z.im| := (le_max_left _ _).trans hzT
+  have hH₁ : 1 ≤ H := by simp [H]
+  have hH : 0 < H := zero_lt_one.trans_le hH₁
+  have hL : max (2 / a) 1 ≤ L :=
+    (Real.le_log_iff_exp_le (by positivity)).2 ((le_max_right _ _).trans (hzT.trans (by linarith)))
+  have hL₁ : 1 ≤ L := (le_max_right _ _).trans hL
+  have hLpos : 0 < L := zero_lt_one.trans_le hL₁
+  have hr : 0 < r := inv_pos.mpr hLpos
+  have hr₁ : r ≤ 1 := inv_le_one_of_one_le₀ hL₁
+  have hra : r ≤ a / 2 := by
+    change L⁻¹ ≤ a / 2
+    rw [inv_le_comm₀ hLpos (by positivity), ← one_div, one_div_div]
+    exact (le_max_left _ _).trans hL
+  have hre (w : ℂ) (hw : ‖w - z‖ ≤ r) : |w.re - z.re| ≤ r := by
+    rw [← Complex.sub_re]
+    exact (Complex.abs_re_le_norm (w - z)).trans hw
+  have hsub : Metric.closedBall z r ⊆ Complex.re ⁻¹' Ioi (0 : ℝ) := by
+    intro w hw
+    rw [Metric.mem_closedBall, dist_eq_norm] at hw
+    have h := (abs_le.mp (hre w hw)).1
+    change 0 < w.re
+    linarith
+  let f : ℂ → ℂ := fun w ↦ sLocalRhoFactor (chartₛ(χ) w)
+  have hD : DiffContOnCl ℂ f (Metric.ball z r) :=
+    (analyticOnNhd_sLocalRho χ).differentiableOn.diffContOnCl_ball hsub
+  -- The shift by at most r in the real part costs a bounded factor in the height weight.
+  have hvar : H ^ (n * r) ≤ Real.exp n := by
+    have hlog : Real.log H ≤ L := Real.log_le_log hH (by dsimp [H]; linarith)
+    have hLr : L * r = 1 := mul_inv_cancel₀ hLpos.ne'
+    rw [Real.rpow_def_of_pos hH, Real.exp_le_exp]
+    calc Real.log H * (n * r) ≤ L * (n * r) := mul_le_mul_of_nonneg_right hlog (by positivity)
+      _ = n := by rw [mul_left_comm, hLr, mul_one]
+  let E := n * (z.re - 1 / 2)
+  let M := C * H ^ E
+  have hsphere : ∀ w ∈ Metric.sphere z r, ‖f w‖ ≤ M := by
+    intro w hw
+    have hdist := (mem_sphere_iff_norm.mp hw).le
+    have hwre := abs_le.mp (hre w hdist)
+    have hwim := (Complex.abs_im_le_norm (w - z)).trans hdist
+    rw [Complex.sub_im] at hwim
+    have him := abs_le.mp ((abs_abs_sub_abs_le_abs_sub w.im z.im).trans hwim)
+    have hwa : a / 2 ≤ w.re := by linarith [hwre.1]
+    have hwb : w.re ≤ b + 1 := by linarith [hwre.2]
+    have hwT : T₀ ≤ |w.im| := by linarith [him.1]
+    let e := n * (w.re - 1 / 2)
+    have he : |e| ≤ B := by
+      dsimp only [e, B]
+      rw [abs_mul, abs_of_nonneg hn]
+      apply mul_le_mul_of_nonneg_left _ hn
+      rw [abs_le]
+      constructor <;> linarith
+    have hcmp : |w.im| ^ e ≤ 4 ^ B * H ^ e :=
+      rpow_le_of_comparable hH (by dsimp [H]; linarith [him.1]) (by dsimp [H]; linarith [him.2]) he
+    have hpow : H ^ e ≤ H ^ E * Real.exp n := by
+      calc H ^ e ≤ H ^ (E + n * r) := by
+            apply Real.rpow_le_rpow_of_exponent_le hH₁
+            dsimp only [e, E]
+            rw [← mul_add]
+            exact mul_le_mul_of_nonneg_left (by linarith [hwre.2]) hn
+        _ = H ^ E * H ^ (n * r) := Real.rpow_add hH _ _
+        _ ≤ H ^ E * Real.exp n := mul_le_mul_of_nonneg_left hvar (Real.rpow_nonneg hH.le _)
+    calc ‖f w‖ ≤ C₀ * |w.im| ^ e := hbound w hwa hwb hwT
+      _ ≤ C₀ * (4 ^ B * H ^ e) := mul_le_mul_of_nonneg_left hcmp hC₀.le
+      _ ≤ C₀ * (4 ^ B * (H ^ E * Real.exp n)) := by gcongr
+      _ = M := by dsimp only [M, C]; ac_rfl
+  change ‖iteratedDeriv k f z‖ ≤ k.factorial * C * ‖H ^ E * L ^ k‖
+  rw [Real.norm_of_nonneg (mul_nonneg (Real.rpow_nonneg hH.le _) (pow_nonneg hLpos.le _))]
+  calc ‖iteratedDeriv k f z‖ ≤ k.factorial * M / r ^ k :=
+        Complex.norm_iteratedDeriv_le_of_forall_mem_sphere_norm_le k hr hD hsphere
+    _ = _ := by simp only [M, r, inv_pow, div_inv_eq_mul, mul_assoc]
 
 end LocalFactors
 

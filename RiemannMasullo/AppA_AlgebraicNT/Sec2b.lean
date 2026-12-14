@@ -9,7 +9,6 @@ import Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv
 import Mathlib.Analysis.InnerProductSpace.Calculus
 import all Mathlib.Geometry.Manifold.Submersion
 import Mathlib.NumberTheory.NumberField.CanonicalEmbedding.PolarCoord
-import Mathlib.NumberTheory.Padics.HeightOneSpectrum
 import Mathlib.Topology.Algebra.Group.Units
 import Mathlib.Topology.Algebra.IsOpenUnits
 import Mathlib.Topology.Baire.LocallyCompactRegular
@@ -30,9 +29,6 @@ the sum of the others. All interiors and closures are taken in the indicated gro
 
 noncomputable section
 
--- Integer module instances on the additive versions of quotient unit groups.
-set_option maxSynthPendingDepth 8
-
 namespace RiemannMasullo
 
 open Function NumberField IsDedekindDomain Topology
@@ -52,7 +48,7 @@ local notation "atInfinity" =>
 local notation "fromInfinity" =>
   (Units.map (MonoidHom.inl (InfiniteAdeleRing F) (FiniteAdeleRing (𝓞 F) F)))
 
-/-- Paper: Definition A.2.3.1, p. 548. The archimedean norm multiplies the local
+/-- Paper: Definition A.2.3.1, p. 655. The archimedean norm multiplies the local
 absolute values with exponent one at real places and two at complex places. Its
 kernel is the group of norm-one archimedean ideles. -/
 def infiniteIdeleNorm : 𝕀∞ →* ℝ≥0ˣ :=
@@ -62,7 +58,7 @@ def infiniteIdeleNorm : 𝕀∞ →* ℝ≥0ˣ :=
 local notation "N∞" => MonoidHom.ker (infiniteIdeleNorm F)
 local notation "N₁" => MonoidHom.ker (ideleNorm F)
 
-/-- Paper: Definition A.2.3.1, p. 548. Giving an archimedean idele finite components
+/-- Paper: Definition A.2.3.1, p. 655. Giving an archimedean idele finite components
 equal to one preserves its norm. -/
 theorem infiniteIdeleNorm_eq_global (g : 𝕀∞) :
     infiniteIdeleNorm F g = ideleNorm F (fromInfinity g) := by
@@ -74,24 +70,24 @@ theorem infiniteIdeleNorm_eq_global (g : 𝕀∞) :
   simp [infiniteIdeleNorm, Units.coe_prod]
   rfl
 
-/-- Paper: Definition A.2.3.1, p. 548. The archimedean norm is continuous. -/
+/-- Paper: Definition A.2.3.1, p. 655. The archimedean norm is continuous. -/
 theorem infiniteIdeleNorm_continuous : Continuous (infiniteIdeleNorm F) := by
   apply Continuous.of_coeHom_comp
   change Continuous (fun g : 𝕀∞ ↦ (infiniteIdeleNorm F g).val)
   simp only [infiniteIdeleNorm, MonoidHom.finsetProd_apply, Units.coe_prod, MonoidHom.pow_apply]
   exact continuous_finsetProd _ fun v _ ↦ ((continuous_apply v).comp Units.continuous_val).nnNorm.pow _
 
-/-- Paper: Definition A.2.3.1, p. 548. The norm-one archimedean ideles form a closed subgroup. -/
+/-- Paper: Definition A.2.3.1, p. 655. The norm-one archimedean ideles form a closed subgroup. -/
 theorem infiniteIdeleNorm_ker_closed : IsClosed (N∞ : Set 𝕀∞) := by
   rw [MonoidHom.coe_ker]
   exact isClosed_singleton.preimage (infiniteIdeleNorm_continuous F)
 
-/-- Paper: Definition A.2.3.1, p. 548. The full logarithm records the logarithm of
+/-- Paper: Definition A.2.3.1, p. 655. The full logarithm records the logarithm of
 the normalized absolute value at every archimedean place. -/
 def infiniteIdeleLog (g : 𝕀∞) (v : InfinitePlace F) : ℝ :=
   v.mult * Real.log ‖g.val v‖
 
-/-- Paper: Definition A.2.3.1, p. 548. Every real tuple is the logarithm of an
+/-- Paper: Definition A.2.3.1, p. 655. Every real tuple is the logarithm of an
 archimedean idele. -/
 theorem infiniteIdeleLog_surjective : Surjective (infiniteIdeleLog F) := by
   intro x
@@ -115,7 +111,7 @@ theorem infiniteIdeleLog_surjective : Surjective (infiniteIdeleLog F) := by
   change (v.mult : ℝ) * Real.log ‖z v‖ = x v
   rw [hz, Real.log_exp, mul_div_cancel₀ _ InfinitePlace.mult_coe_ne_zero]
 
-/-- Paper: Lemma A.2.3.2(1), p. 548. The logarithm takes products to sums. -/
+/-- Paper: Lemma A.2.3.2(1), p. 655. The logarithm takes products to sums. -/
 theorem infiniteIdeleLog_mul (g h : 𝕀∞) :
     infiniteIdeleLog F (g * h) = infiniteIdeleLog F g + infiniteIdeleLog F h := by
   have hne (u : 𝕀∞) (v : InfinitePlace F) : u.val v ≠ 0 :=
@@ -127,7 +123,7 @@ theorem infiniteIdeleLog_mul (g h : 𝕀∞) :
     ← norm_mul]
   rfl
 
-/-- Paper: Lemma A.2.3.2(1), p. 548. The full logarithm is continuous. -/
+/-- Paper: Lemma A.2.3.2(1), p. 655. The full logarithm is continuous. -/
 theorem infiniteIdeleLog_continuous : Continuous (infiniteIdeleLog F) := by
   apply continuous_pi
   intro v
@@ -136,7 +132,7 @@ theorem infiniteIdeleLog_continuous : Continuous (infiniteIdeleLog F) := by
   exact continuous_const.mul (((continuous_apply v).comp Units.continuous_val).norm.log
     (fun g ↦ norm_ne_zero_iff.mpr (hne g)))
 
-/-- Paper: Lemma A.2.3.2(1), p. 548. The coordinates of the logarithm of a norm-one
+/-- Paper: Lemma A.2.3.2(1), p. 655. The coordinates of the logarithm of a norm-one
 idele sum to zero, the defining equation of the logarithmic hyperplane. -/
 theorem infiniteIdeleLog_sum_zero (g : N∞) : ∑ v, infiniteIdeleLog F g.val v = 0 := by
   have hne (v : InfinitePlace F) : g.val.val v ≠ 0 :=
@@ -148,6 +144,33 @@ theorem infiniteIdeleLog_sum_zero (g : N∞) : ∑ v, infiniteIdeleLog F g.val v
   have hlog := congrArg Real.log hprod
   rw [Real.log_prod (fun v _ ↦ pow_ne_zero v.mult (norm_ne_zero_iff.mpr (hne v)))] at hlog
   simpa only [infiniteIdeleLog, Real.log_pow, Real.log_one] using hlog
+
+/-- Paper: Lemma A.2.3.2(1), p. 655. The image of the norm-one archimedean ideles
+under the full logarithm is the sum-zero hyperplane. -/
+theorem infiniteIdeleLog_image_normOne :
+    infiniteIdeleLog F '' (N∞ : Set 𝕀∞) = {x : InfinitePlace F → ℝ | ∑ v, x v = 0} := by
+  apply Set.Subset.antisymm
+  · rintro _ ⟨g, hg, rfl⟩
+    exact infiniteIdeleLog_sum_zero F ⟨g, hg⟩
+  · intro x hx
+    change ∑ v, x v = 0 at hx
+    obtain ⟨g, hg⟩ := infiniteIdeleLog_surjective F x
+    refine ⟨g, ?_, hg⟩
+    change infiniteIdeleNorm F g = 1
+    apply Units.ext
+    apply NNReal.coe_injective
+    simp only [infiniteIdeleNorm, MonoidHom.finsetProd_apply, MonoidHom.pow_apply,
+      Units.coe_prod, Units.val_pow_eq_pow_val, NNReal.coe_prod, NNReal.coe_pow,
+      Units.val_one, NNReal.coe_one]
+    calc
+      ∏ v : InfinitePlace F, ‖g.val v‖ ^ v.mult =
+          ∏ v, Real.exp (infiniteIdeleLog F g v) := by
+        apply Finset.prod_congr rfl
+        intro v _
+        have hv : g.val v ≠ 0 :=
+          (Units.map (Pi.evalRingHom InfinitePlace.Completion v).toMonoidHom g).ne_zero
+        rw [infiniteIdeleLog, Real.exp_nat_mul, Real.exp_log (norm_pos_iff.mpr hv)]
+      _ = 1 := by rw [← Real.exp_sum, hg, hx, Real.exp_zero]
 
 local notation "mixedUnits" => Units.mapEquiv (RingEquiv.toMulEquiv (InfiniteAdeleRing.ringEquiv_mixedSpace F))
 
@@ -175,7 +198,7 @@ private theorem infiniteIdeleLog_eq_mixed (g : Eˣ) (v : InfinitePlace F) :
     rw [mixedEmbedding.normAtPlace_apply_of_isComplex hv']
     exact ((isometry_extensionEmbedding v).norm_map_of_map_zero (map_zero _) (a.val v)).symm
 
-/-- Paper: Lemma A.2.3.2(2), p. 548. In the real and complex completion coordinates the
+/-- Paper: Lemma A.2.3.2(2), p. 655. In the real and complex completion coordinates the
 full logarithm is a smooth submersion of real manifolds. -/
 theorem infiniteIdeleLog_submersion :
     Manifold.IsSubmersion 𝓘(ℝ, mixedEmbedding.mixedSpace F) 𝓘(ℝ, InfinitePlace F → ℝ) ∞
@@ -305,7 +328,7 @@ theorem infiniteIdeleLog_submersion :
 
 end Submersion
 
-/-- Paper: Lemma A.2.3.2(2), p. 548. The logarithm kernel is the product of the real
+/-- Paper: Lemma A.2.3.2(2), p. 655. The logarithm kernel is the product of the real
 sign groups and the complex circles. The equivalence is the identity in the ambient
 real and complex coordinates, identifying the embedded Lie groups. -/
 theorem infiniteIdeleLog_kernel :
@@ -422,7 +445,7 @@ theorem infiniteIdeleLog_kernel :
   exact ⟨fun v ↦ congrFun (congrArg Prod.fst hz.symm) v,
     fun v ↦ congrFun (congrArg Prod.snd hz.symm) v⟩
 
-/-- Paper: Lemma A.2.3.2(3), p. 548. The full logarithm is proper. -/
+/-- Paper: Lemma A.2.3.2(3), p. 655. The full logarithm is proper. -/
 theorem infiniteIdeleLog_proper : IsProperMap (infiniteIdeleLog F) := by
   let localLog (v : InfinitePlace F) (u : v.Completionˣ) : ℝ :=
     v.mult * Real.log ‖u.val‖
@@ -449,7 +472,7 @@ theorem infiniteIdeleLog_proper : IsProperMap (infiniteIdeleLog F) := by
   exact (IsProperMap.pi_map hlocal).comp
     (ContinuousMulEquiv.piUnits (M := InfinitePlace.Completion)).toHomeomorph.isProperMap
 
-/-- Paper: Definition A.2.3.3, p. 548. Mathlib's logarithmic embedding of units is
+/-- Paper: Definition A.2.3.3, p. 656. Mathlib's logarithmic embedding of units is
 the restriction of the full idelic logarithm to diagonal units, in the coordinates
 on the sum-zero hyperplane obtained by omitting the distinguished place. -/
 theorem regulator_eq_infiniteIdeleLog (u : (𝓞 F)ˣ) (v : {w : InfinitePlace F // w ≠ w₀}) :
@@ -460,13 +483,13 @@ theorem regulator_eq_infiniteIdeleLog (u : (𝓞 F)ˣ) (v : {w : InfinitePlace F
   rw [InfiniteAdeleRing.algebraMap_apply, AbsoluteValue.Completion.norm_coe]
   rfl
 
-/-- Paper: Lemma A.2.3.4(1), p. 548. The regulator image is discrete in the hyperplane. -/
+/-- Paper: Lemma A.2.3.4(1), p. 656. The regulator image is discrete in the hyperplane. -/
 theorem regulator_discrete : IsDiscrete (Set.range (Units.logEmbedding F)) := by
   change IsDiscrete ((Units.logEmbedding F).toIntLinearMap.range : Set (logSpace F))
   rw [LinearMap.range_eq_map, ← Units.unitLattice]
   exact SetLike.isDiscrete_iff_discreteTopology.mpr (Units.instDiscrete_unitLattice F)
 
-/-- Paper: Lemma A.2.3.4(1), p. 548. The regulator image is closed in the hyperplane. -/
+/-- Paper: Lemma A.2.3.4(1), p. 656. The regulator image is closed in the hyperplane. -/
 theorem regulator_closed : IsClosed (Set.range (Units.logEmbedding F)) := by
   have : DiscreteTopology (Units.unitLattice F).toAddSubgroup :=
     inferInstanceAs (DiscreteTopology (Units.unitLattice F))
@@ -475,7 +498,7 @@ theorem regulator_closed : IsClosed (Set.range (Units.logEmbedding F)) := by
   simpa only [Submodule.coe_toAddSubgroup, Units.unitLattice, Submodule.map_top,
     LinearMap.coe_range, AddMonoidHom.coe_toIntLinearMap] using hClosed
 
-/-- Paper: Lemma A.2.3.4(1), p. 548. The quotient of the hyperplane by the regulator
+/-- Paper: Lemma A.2.3.4(1), p. 656. The quotient of the hyperplane by the regulator
 image is compact. -/
 theorem regulator_cocompact : CompactSpace (logSpace F ⧸ (Units.logEmbedding F).range) := by
   let q := QuotientAddGroup.mk' (Units.logEmbedding F).range
@@ -491,35 +514,35 @@ theorem regulator_cocompact : CompactSpace (logSpace F ⧸ (Units.logEmbedding F
   rw [(QuotientAddGroup.mk'_surjective _).range_eq] at hq
   exact ⟨hq⟩
 
-/-- Paper: Lemma A.2.3.4(2), p. 548. The regulator kernel is exactly the torsion subgroup. -/
+/-- Paper: Lemma A.2.3.4(2), p. 656. The regulator kernel is exactly the torsion subgroup. -/
 theorem regulator_kernel : (Units.logEmbedding F).ker = (Units.torsion F).toAddSubgroup :=
   logEmbedding_ker
 
-/-- Paper: Lemma A.2.3.4(2), p. 548. The torsion units are the roots of unity of
+/-- Paper: Lemma A.2.3.4(2), p. 656. The torsion units are the roots of unity of
 order dividing the number of torsion units. -/
 theorem regulator_torsion_roots : Units.torsion F = rootsOfUnity (Units.torsionOrder F) (𝓞 F) :=
   (Units.rootsOfUnity_eq_torsion F).symm
 
-/-- Paper: Lemma A.2.3.4(2), p. 548. The group of torsion units is finite. -/
+/-- Paper: Lemma A.2.3.4(2), p. 656. The group of torsion units is finite. -/
 theorem regulator_torsion_finite : Finite (Units.torsion F) := by
   infer_instance
 
-/-- Paper: Lemma A.2.3.4(2), p. 548. The group of torsion units is cyclic. -/
+/-- Paper: Lemma A.2.3.4(2), p. 656. The group of torsion units is cyclic. -/
 theorem regulator_torsion_cyclic : IsCyclic (Units.torsion F) := by
   infer_instance
 
-/-- Paper: Lemma A.2.3.4(3), p. 548. The unit group is finitely generated. -/
+/-- Paper: Lemma A.2.3.4(3), p. 656. The unit group is finitely generated. -/
 theorem regulator_units_finitelyGenerated : Group.FG (𝓞 F)ˣ := by
   exact Group.fg_iff_monoid_fg.mpr inferInstance
 
-/-- Paper: Lemma A.2.3.4(3), p. 548. The units modulo torsion have an integral basis
+/-- Paper: Lemma A.2.3.4(3), p. 656. The units modulo torsion have an integral basis
 of cardinality the number of infinite places minus one. -/
 theorem regulator_units_mod_torsion_basis : Nonempty (Module.Basis (Fin (Units.rank F)) ℤ 𝓤) := by
   exact ⟨Units.basisModTorsion F⟩
 
 variable (b : Module.Basis (Fin (Units.rank F)) ℤ (Additive ((𝓞 F)ˣ ⧸ Units.torsion F)))
 
-/-- Paper: Equation (A.2.3.8), p. 549. Every norm-one archimedean logarithm has unique
+/-- Paper: Equation (A.2.3.8), p. 657. Every norm-one archimedean logarithm has unique
 real coordinates in the logarithms of the chosen basis of units modulo torsion. -/
 theorem regulator_coordinates_unique (g : N∞) :
     ∃! t : Fin (Units.rank F) → ℝ, ∀ w : {w : InfinitePlace F // w ≠ w₀},
@@ -538,12 +561,12 @@ theorem regulator_coordinates_unique (g : N∞) :
     funext i
     rw [hv, B.repr_sum_self]
 
-/-- Paper: Equation (A.2.3.9), p. 549. The regulator parallelotope is the half-open
+/-- Paper: Equation (A.2.3.9), p. 657. The regulator parallelotope is the half-open
 fundamental parallelepiped of the image of the chosen basis of units modulo torsion. -/
 def regulatorParallelotope : Set (logSpace F) :=
   ZSpan.fundamentalDomain ((b.map (Units.logEmbeddingEquiv F)).ofZLatticeBasis ℝ (Units.unitLattice F))
 
-/-- Paper: Equations (A.2.3.9)–(A.2.3.10), p. 549. On a basis direction a real
+/-- Paper: Equations (A.2.3.9)–(A.2.3.10), p. 657. On a basis direction a real
 multiple belongs to the regulator parallelotope exactly for coefficients in [0,1). -/
 theorem regulatorParallelotope_basis_line (i : Fin (Units.rank F)) (t : ℝ) :
     t • Units.logEmbeddingQuot F (b i) ∈ regulatorParallelotope F b ↔ t ∈ Set.Ico 0 1 := by
@@ -562,17 +585,13 @@ theorem regulatorParallelotope_basis_line (i : Fin (Units.rank F)) (t : ℝ) :
     · exact ht
     · simp
 
--- TODO(paper-gap): Lemma A.2.3.5 calls F a hyperplane. Equations (A.2.3.5) and (A.2.3.9)
--- define the hyperplane and parallelotope for the number field F.
-
-/-- Paper: Lemma A.2.3.5(1), p. 549. The closure of the parallelotope in the
-logarithmic hyperplane is compact.
-Deviation: We take F to be the number field of (A.2.3.5). -/
+/-- Paper: Lemma A.2.3.5(1), p. 657. The closure of the parallelotope in the
+logarithmic hyperplane is compact. -/
 theorem regulatorParallelotope_precompact : IsCompact (closure (regulatorParallelotope F b)) := by
   rw [regulatorParallelotope]
   exact (ZSpan.fundamentalDomain_isBounded _).isCompact_closure
 
-/-- Paper: Lemma A.2.3.5(1), p. 549. The parallelotope has nonempty relative interior. -/
+/-- Paper: Lemma A.2.3.5(1), p. 657. The parallelotope has nonempty relative interior. -/
 theorem regulatorParallelotope_interior : (interior (regulatorParallelotope F b)).Nonempty := by
   let B := (b.map (Units.logEmbeddingEquiv F)).ofZLatticeBasis ℝ (Units.unitLattice F)
   let U : Set (Fin (Units.rank F) → ℝ) := Set.pi Set.univ fun _ ↦ Set.Ioo 0 1
@@ -599,7 +618,7 @@ private theorem mem_span_regulatorBasis_iff (y : logSpace F) :
   rw [Module.Basis.ofZLatticeBasis_span, Units.unitLattice, Submodule.map_top]
   rfl
 
-/-- Paper: Lemma A.2.3.5(2), p. 549. Regulator translates cover the hyperplane. -/
+/-- Paper: Lemma A.2.3.5(2), p. 657. Regulator translates cover the hyperplane. -/
 theorem regulatorParallelotope_cover :
     (⋃ x : (Units.logEmbedding F).range, x.val +ᵥ regulatorParallelotope F b) = Set.univ := by
   refine Set.eq_univ_of_forall fun y ↦ Set.mem_iUnion.mpr ?_
@@ -610,7 +629,7 @@ theorem regulatorParallelotope_cover :
   change -v.val + (v.val + y) = y
   abel
 
-/-- Paper: Lemma A.2.3.5(2), p. 549. Every nonzero regulator translate misses the parallelotope. -/
+/-- Paper: Lemma A.2.3.5(2), p. 657. Every nonzero regulator translate misses the parallelotope. -/
 theorem regulatorParallelotope_disjoint (x : (Units.logEmbedding F).range) (hx : x ≠ 0) :
     Disjoint (x.val +ᵥ regulatorParallelotope F b) (regulatorParallelotope F b) := by
   rw [Set.disjoint_left]
@@ -626,14 +645,14 @@ theorem regulatorParallelotope_disjoint (x : (Units.logEmbedding F).range) (hx :
     exact hz)
   exact hx (Subtype.ext (congrArg Subtype.val (h₁.trans h₀.symm) :))
 
-/-- Paper: Equation (A.2.3.12), p. 549. The natural ideal class of an idele is the
+/-- Paper: Equation (A.2.3.12), p. 658. The natural ideal class of an idele is the
 product of its finite local contributions, with the valuation convention of §A.1. -/
 def ideleIdealClass (g : 𝕀[F]) : CommRing.Pic (𝓞 F) :=
   ∏ᶠ v : Primes(F), localIdealClass F v (Units.map
     ((RestrictedProduct.evalRingHom (fun w : Primes(F) ↦ w.adicCompletion F) v).comp
       (RingHom.snd _ _)).toMonoidHom g)
 
-/-- Paper: Equation (A.2.3.12), p. 549. Only finitely many local factors in the
+/-- Paper: Equation (A.2.3.12), p. 658. Only finitely many local factors in the
 idele's ideal class can be nontrivial. -/
 theorem ideleIdealClass_finite_support (g : 𝕀[F]) :
     (fun v : Primes(F) ↦ localIdealClass F v (Units.map
@@ -651,7 +670,7 @@ theorem ideleIdealClass_finite_support (g : 𝕀[F]) :
   convert WithZero.log_one
   exact h
 
-/-- Paper: Equation (A.2.3.12), p. 549. An idele supported at one finite place
+/-- Paper: Equation (A.2.3.12), p. 658. An idele supported at one finite place
 has exactly the local ideal class from §A.1. -/
 theorem ideleIdealClass_ofAdicCompletion (v : Primes(F)) (x : (v.adicCompletion F)ˣ) :
     ideleIdealClass F (IdeleGroup.ofAdicCompletion (𝓞 F) F v x) = localIdealClass F v x := by
@@ -670,7 +689,7 @@ theorem ideleIdealClass_ofAdicCompletion (v : Primes(F)) (x : (v.adicCompletion 
     rw [h1]
     exact one_mem _
 
-/-- Paper: Equation (A.2.3.12), p. 549. Every ideal class has a norm-one representative,
+/-- Paper: Equation (A.2.3.12), p. 658. Every ideal class has a norm-one representative,
 and the representative of the trivial class can be chosen to be one. -/
 theorem exists_normOne_class_representatives :
     ∃ r : CommRing.Pic (𝓞 F) → N₁, r 1 = 1 ∧ ∀ c, ideleIdealClass F (r c).val = c := by
@@ -688,13 +707,13 @@ theorem exists_normOne_class_representatives :
 
 variable (v₀ : InfinitePlace F) (σ : ℂ ≃ₐ[ℝ] ℂ)
 
-/-- Paper: Definition A.2.3.6, p. 549. At the chosen place keep the half-open sector
+/-- Paper: Definition A.2.3.6, p. 658. At the chosen place keep the half-open sector
 from angle zero to two pi divided by the number of roots of unity. Postcomposition
 by a real algebra automorphism of ℂ allows either embedding at a complex place. -/
 def inTorsionSector (x : v₀.Completionˣ) : Prop :=
   (σ (extensionEmbedding v₀ x.val)).arg ∈ Set.Ico 0 (2 * Real.pi / Units.torsionOrder F)
 
-/-- Paper: Definition A.2.3.6, p. 549. At a real place the angular condition selects
+/-- Paper: Definition A.2.3.6, p. 658. At a real place the angular condition selects
 exactly the positive component. -/
 theorem inTorsionSector_real (hv : v₀.IsReal) (x : v₀.Completionˣ) :
     inTorsionSector F v₀ σ x ↔ 0 < extensionEmbeddingOfIsReal hv x.val := by
@@ -722,7 +741,7 @@ local notation "inLogBox" => fun g : N∞ ↦
   (fun w : {w : InfinitePlace F // w ≠ w₀} ↦ infiniteIdeleLog F (Subtype.val g) (Subtype.val w)) ∈
     regulatorParallelotope F b
 
-/-- Paper: Definition A.2.3.6, p. 549. The archimedean domain consists of norm-one
+/-- Paper: Definition A.2.3.6, p. 658. The archimedean domain consists of norm-one
 ideles with logarithm in the parallelotope and chosen coordinate in the torsion sector. -/
 def infiniteIdeleFundamentalDomain : Set N∞ :=
   {g | inLogBox g ∧ inTorsionSector F v₀ σ (atPlace g.val)}
@@ -732,7 +751,7 @@ local notation "E∞" => infiniteIdeleFundamentalDomain F b v₀ σ
 local notation "integralUnits" =>
   MonoidHom.range (Units.map (RingHom.toMonoidHom (Subring.subtype (integralAdelesOutside F ∅))))
 
-/-- Paper: Definition A.2.3.6, p. 549. The global norm-one domain is the union of
+/-- Paper: Definition A.2.3.6, p. 658. The global norm-one domain is the union of
 the class representative translates of the archimedean domain times the finite integral units. -/
 def ideleFundamentalDomain : Set N₁ :=
   ⋃ c, r c • {g : N₁ | g.val ∈ integralUnits ∧ atInfinity g.val ∈ (N∞).subtype '' E∞}
@@ -743,6 +762,53 @@ local notation "principal₁" =>
     (fun x ↦ And.right (ideleNorm_spec F) (Set.mem_range_self x))
 
 variable (hr₁ : r 1 = 1) (hr : ∀ c, ideleIdealClass F (r c).val = c)
+
+include hr₁ hr in
+/-- Paper: Equation (A.2.3.16), p. 658. In archimedean and finite coordinates each
+class representative translates the corresponding factor of the product domain. -/
+theorem ideleFundamentalDomain_eq_iUnion_prod :
+    let e := MulEquiv.prodUnits (M := InfiniteAdeleRing F) (N := FiniteAdeleRing (𝓞 F) F)
+    let U : Set (FiniteAdeleRing (𝓞 F) F)ˣ := (finiteIntegralAdeles F).toSubmonoid.units
+    (fun g : N₁ ↦ e g.val) '' E₁ = ⋃ c,
+      ((e (r c).val).1 • ((N∞).subtype '' E∞)) ×ˢ ((e (r c).val).2 • U) := by
+  intro e U
+  let f : N₁ →* 𝕀∞ × (FiniteAdeleRing (𝓞 F) F)ˣ := e.toMonoidHom.comp (N₁).subtype
+  let A : Set 𝕀∞ := (N∞).subtype '' E∞
+  let D : Set N₁ := {g | g.val ∈ integralUnits ∧ atInfinity g.val ∈ A}
+  have hunit (g : 𝕀[F]) : (e g).2 ∈ U ↔ ∀ v : Primes(F), Valued.v (g.val.2 v) = 1 := by
+    change g.val.2 ∈ finiteIntegralAdeles F ∧ g.inv.2 ∈ finiteIntegralAdeles F ↔ _
+    rw [mem_finiteIntegralAdeles_iff, mem_finiteIntegralAdeles_iff, ← forall_and]
+    refine forall_congr' fun v ↦ ?_
+    exact HeightOneSpectrum.adicCompletionIntegers.mem_units_iff_valued_eq_one
+      (a := Units.map (RestrictedProduct.evalRingHom
+        (fun w : Primes(F) ↦ w.adicCompletion F) v).toMonoidHom (e g).2)
+  have hD : f '' D = A ×ˢ U := by
+    ext p
+    constructor
+    · rintro ⟨g, ⟨hg, ha⟩, rfl⟩
+      exact ⟨ha, (hunit g.val).mpr ((mem_integralIdeleRange_iff F g.val).mp hg)⟩
+    · rintro ⟨⟨a, ha, hap⟩, hu⟩
+      let g := e.symm p
+      have hg : e g = p := e.apply_symm_apply p
+      have hval := (hunit g).mp (hg.symm ▸ hu)
+      have harch : atInfinity g = a.val := (congrArg Prod.fst hg).trans hap.symm
+      have hnorm : ideleNorm F g = 1 := by
+        rw [← show infiniteIdeleNorm F a.val = 1 from a.prop, infiniteIdeleNorm_eq_global]
+        apply Units.ext
+        apply NNReal.coe_injective
+        rw [((ideleNorm_spec F).1 g).2, ((ideleNorm_spec F).1 (fromInfinity a.val)).2]
+        have harchVal : g.val.1 = (fromInfinity a.val).val.1 := congrArg Units.val harch
+        have hfin : (∏ᶠ v : Primes(F), ‖g.val.2 v‖) = 1 :=
+          finprod_eq_one_of_forall_eq_one fun v ↦ Valued.toNormedField.norm_eq_one_iff.mpr (hval v)
+        have hfin₁ (v : Primes(F)) : (fromInfinity a.val).val.2 v = 1 := rfl
+        simp only [harchVal, hfin, hfin₁, norm_one, finprod_one]
+      exact ⟨⟨g, hnorm⟩, ⟨(mem_integralIdeleRange_iff F g).mpr hval, ⟨a, ha, harch.symm⟩⟩, hg⟩
+  change f '' (⋃ c, r c • D) = _
+  rw [Set.image_iUnion]
+  apply Set.iUnion_congr
+  intro c
+  rw [Set.image_smul_distrib, hD]
+  exact Set.prodMap_image_prod (fun a ↦ (e (r c).val).1 * a) (fun u ↦ (e (r c).val).2 * u) A U
 
 /-- A unit whose logarithm belongs to the regulator parallelotope has zero logarithm. -/
 private theorem logEmbedding_eq_zero_of_mem_regulatorParallelotope (u : (𝓞 F)ˣ)
@@ -791,7 +857,7 @@ private theorem torsionUnit_eq_one_of_inTorsionSector (u : (𝓞 F)ˣ) (hu : u �
     (by simpa using (mul_eq_zero.mp harg).resolve_left hn.ne')
   simpa only [Units.val_one, map_one] using hz₁
 
-/-- Paper: Definition A.2.3.6, p. 549. The only diagonal unit in the archimedean
+/-- Paper: Definition A.2.3.6, p. 658. The only diagonal unit in the archimedean
 domain is the identity. -/
 theorem unit_mem_infiniteIdeleFundamentalDomain (u : (𝓞 F)ˣ) :
     unitAtInfinity u ∈ (N∞).subtype '' infiniteIdeleFundamentalDomain F b v₀ σ ↔ u = 1 := by
@@ -841,7 +907,7 @@ private theorem exists_globalUnit_of_principal_mem_integralUnits (x : Fˣ)
   exact ⟨u, Units.ext hy⟩
 
 include hr₁ hr in
-/-- Paper: Definition A.2.3.6, p. 549. With the trivial class represented by one,
+/-- Paper: Definition A.2.3.6, p. 658. With the trivial class represented by one,
 the only principal idele in the global domain is the identity. -/
 theorem principal_mem_ideleFundamentalDomain (x : Fˣ) :
     principal₁ x ∈ E₁ ↔ x = 1 := by
@@ -905,9 +971,9 @@ theorem principal_mem_ideleFundamentalDomain (x : Fˣ) :
     · change (1 : 𝕀∞) = atInfinity (1 : 𝕀[F])
       rw [map_one]
 
--- Remark A.2.3.7, p. 549, is a bibliographic identification of (A.2.3.14).
+-- Remark A.2.3.7, p. 658, is a bibliographic identification of (A.2.3.14).
 
-/-- Paper: Lemma A.2.3.8(1), p. 550. The archimedean domain has compact closure in
+/-- Paper: Lemma A.2.3.8(1), p. 658. The archimedean domain has compact closure in
 the norm-one group. -/
 theorem infiniteIdeleFundamentalDomain_precompact : IsCompact (closure E∞) := by
   -- Restore the omitted logarithmic coordinate using the sum-zero equation.
@@ -991,7 +1057,7 @@ private theorem exists_open_torsionSector_at_radius {a : ℝ} (ha : 0 < a) :
       exact ⟨hθ, hθb⟩
     · rw [← hf.norm_map_of_map_zero (by simp [f]) z, hz, hwnorm]
 
-/-- Paper: Lemma A.2.3.8(1), p. 550. The archimedean domain has nonempty interior
+/-- Paper: Lemma A.2.3.8(1), p. 658. The archimedean domain has nonempty interior
 relative to the norm-one group. -/
 theorem infiniteIdeleFundamentalDomain_interior : (interior E∞).Nonempty := by
   obtain ⟨x, hx⟩ := regulatorParallelotope_interior F b
@@ -1246,7 +1312,7 @@ private theorem exists_torsionUnit_inTorsionSector (x : v₀.Completionˣ) :
   rw [hprod_eq, harg_eq]
   exact ⟨hδ_nonneg, hδ_lt⟩
 
-/-- Paper: Lemma A.2.3.8(2), p. 550. Diagonal unit translates cover exactly the
+/-- Paper: Lemma A.2.3.8(2), p. 658. Diagonal unit translates cover exactly the
 norm-one archimedean ideles. -/
 theorem infiniteIdeleFundamentalDomain_cover :
     (⋃ u : (𝓞 F)ˣ, unitAtInfinity u • archDomain) = N∞ := by
@@ -1314,7 +1380,7 @@ theorem infiniteIdeleFundamentalDomain_cover :
       _ = g := by
           rw [show g₁ = (unitAtInfinity u)⁻¹ * g from rfl, ← mul_assoc, mul_inv_cancel, one_mul]
 
-/-- Paper: Lemma A.2.3.8(2), p. 550. A nonidentity unit translates the archimedean
+/-- Paper: Lemma A.2.3.8(2), p. 658. A nonidentity unit translates the archimedean
 domain disjointly from itself. -/
 theorem infiniteIdeleFundamentalDomain_disjoint (u : (𝓞 F)ˣ) (hu : u ≠ 1) :
     Disjoint (unitAtInfinity u • archDomain) archDomain := by
@@ -1425,7 +1491,7 @@ private theorem exists_torsionUnit_mul_mem_inTorsionSector (g : 𝕀∞) :
     rw [show -Real.pi + 2 * Real.pi = Real.pi by ring]
     exact hk.2.le.trans hpπ
 
-/-- Paper: Lemma A.2.3.8(2), p. 550. The torsion translates recover the whole
+/-- Paper: Lemma A.2.3.8(2), p. 658. The torsion translates recover the whole
 preimage of the logarithmic parallelotope in the norm-one group. -/
 theorem infiniteIdeleFundamentalDomain_torsion_cover :
     (⋃ u : Units.torsion F, unitAtInfinity u.val • archDomain) =
@@ -1458,12 +1524,8 @@ theorem infiniteIdeleFundamentalDomain_torsion_cover :
     change unitAtInfinity (u.val⁻¹) * (unitAtInfinity u.val * g.val) = g.val
     rw [map_inv, inv_mul_cancel_left]
 
--- TODO(paper-gap): (A.2.3.18) repeats the closure where the preceding sentence specifies K.
--- The proof on p. 551 reduces the general compact K to the case K equal to the closure.
-
-/-- Paper: Lemma A.2.3.8(3), p. 550. Only finitely many diagonal unit translates of
-the closure meet a given compact set in the norm-one group.
-Deviation: We use K as in the preceding sentence and the proof on p. 551. -/
+/-- Paper: Lemma A.2.3.8(3), p. 658. Only finitely many diagonal unit translates of
+the closure meet a given compact set in the norm-one group. -/
 theorem infiniteIdeleFundamentalDomain_finite_translates (K : Set N∞) (hK : IsCompact K) :
     {u : (𝓞 F)ˣ | ((unitAtInfinity u • ((N∞).subtype '' closure E∞)) ∩
       ((N∞).subtype '' K)).Nonempty}.Finite := by
@@ -1504,21 +1566,14 @@ theorem infiniteIdeleFundamentalDomain_finite_translates (K : Set N∞) (hK : Is
   rw [hquot, InfiniteAdeleRing.mixedEmbedding_eq_algebraMap_comp]
   rfl
 
--- TODO(paper-gap): (A.2.3.20) describes a positive real ray. For complex v₀ the
--- sector in Definition A.2.3.6 is wider, as (A.2.3.21) on p. 551 also shows.
-
 section ExactSequences
 
 local notation "H" => (IdeleGroup.principalSubgroup (𝓞 F) F ⊔ integralUnits)
 
--- TODO(paper-gap): (A.2.3.22) leaves the arrows implicit. With multiplication as the
--- quotient map, diagonal units must enter the two factors with opposite exponents.
-
-/-- Paper: Proposition A.2.3.9, p. 552. Multiplication of a principal idele and an
+/-- Paper: Proposition A.2.3.9, p. 660. Multiplication of a principal idele and an
 idele integral and invertible at all finite places is a strict quotient onto their
-product subgroup. Its kernel is the diagonally embedded discrete group of global units.
-Deviation: We order the factors as the discrete field units followed by the integral
-idele group. For the multiplication map the two copies of a kernel unit are inverse. -/
+product subgroup. With the discrete field factor first, a kernel unit maps to its
+field element paired with the inverse of its principal idele. -/
 theorem idele_principal_integral_exact :
     letI : TopologicalSpace Fˣ := ⊥
     letI : TopologicalSpace (𝓞 F)ˣ := ⊥
@@ -1590,7 +1645,7 @@ theorem idele_principal_integral_exact :
         (Homeomorph.mulLeft (d a)).isOpenMap.comp hj.isOpenMap
       exact hOpen.codRestrict hm
 
-/-- Paper: Proposition A.2.3.9, p. 552. The ideal class map is a strict quotient of
+/-- Paper: Proposition A.2.3.9, p. 660. The ideal class map is a strict quotient of
 the ideles onto the discrete Picard group, with the principal times integral subgroup
 as its closed kernel. -/
 theorem idele_ideal_class_exact :
@@ -1646,7 +1701,7 @@ theorem idele_ideal_class_exact :
     filter_upwards [hK.mem_nhds K.one_mem] with g hg
     exact ((hker g).mpr hg).symm
 
-/-- Paper: Proposition A.2.3.9, p. 552. Restriction to norm one still gives a strict
+/-- Paper: Proposition A.2.3.9, p. 660. Restriction to norm one still gives a strict
 quotient onto the discrete Picard group, with the norm-one part of the same kernel. -/
 theorem normOne_ideal_class_exact :
     letI : TopologicalSpace (CommRing.Pic (𝓞 F)) := ⊥
@@ -1678,7 +1733,7 @@ end ExactSequences
 section Representatives
 
 omit [NumberField F] in
-/-- Paper: Lemma A.2.3.2(3), p. 548. Compact sets of logarithms bound both the
+/-- Paper: Lemma A.2.3.2(3), p. 655. Compact sets of logarithms bound both the
 archimedean coordinates and their inverses, so their preimages are compact. -/
 private theorem infiniteIdeleLog_isCompact_preimage {K : Set (InfinitePlace F → ℝ)}
     (hK : IsCompact K) : IsCompact (infiniteIdeleLog F ⁻¹' K) := by
@@ -1732,7 +1787,7 @@ private theorem infiniteIdeleLog_isCompact_preimage {K : Set (InfinitePlace F �
       ← Real.exp_log (norm_pos_iff.mpr (hne g w)), ← Real.exp_neg]
     exact (Real.exp_le_exp.mpr (neg_le_abs _)).trans (hnorm w)
 
-/-- Paper: Lemma A.2.3.8(1), p. 550. The compact logarithmic parallelepiped
+/-- Paper: Lemma A.2.3.8(1), p. 658. The compact logarithmic parallelepiped
 encloses the archimedean domain after the omitted coordinate is restored. -/
 private theorem infiniteIdeleFundamentalDomain_subset_compact :
     ∃ A : Set 𝕀∞, IsCompact A ∧ (N∞).subtype '' E∞ ⊆ A := by
@@ -1763,7 +1818,7 @@ private theorem infiniteIdeleFundamentalDomain_subset_compact :
   · simp only [extend, hw, dite_false]
     rfl
 
-/-- Paper: Lemma A.2.3.8(1), p. 550. The archimedean domain also has compact closure
+/-- Paper: Lemma A.2.3.8(1), p. 658. The archimedean domain also has compact closure
 in the full archimedean idele group. -/
 theorem infiniteIdeleFundamentalDomain_precompact_ambient :
     IsCompact (closure ((N∞).subtype '' E∞)) := by
@@ -1773,7 +1828,7 @@ theorem infiniteIdeleFundamentalDomain_precompact_ambient :
   exact hA.of_isClosed_subset isClosed_closure (closure_minimal hDomain hA.isClosed)
 
 include hr₁ hr in
-/-- Paper: Proposition A.2.3.10(1), p. 552. The global domain has compact closure
+/-- Paper: Proposition A.2.3.10(1), p. 661. The global domain has compact closure
 in the norm-one ideles. -/
 theorem ideleFundamentalDomain_precompact : IsCompact (closure E₁) := by
   obtain ⟨hT2, _, _, _, _, hClosed⟩ := ideleGroup_topology F
@@ -1825,7 +1880,7 @@ theorem ideleFundamentalDomain_precompact : IsCompact (closure E₁) := by
   exact ⟨hmem u.val, hmem u.inv⟩
 
 include hr₁ hr in
-/-- Paper: Proposition A.2.3.10(1), p. 552. The global domain has nonempty interior
+/-- Paper: Proposition A.2.3.10(1), p. 661. The global domain has nonempty interior
 in the norm-one ideles. -/
 theorem ideleFundamentalDomain_interior : (interior E₁).Nonempty := by
   obtain ⟨a, ha⟩ := infiniteIdeleFundamentalDomain_interior F b v₀ σ
@@ -2033,7 +2088,7 @@ private theorem infiniteIdeleNorm_atInfinity_of_integral (g : N₁) (hg : g.val 
 end Cover
 
 include hr₁ hr in
-/-- Paper: Proposition A.2.3.10(2), p. 552. Principal translates cover the norm-one ideles. -/
+/-- Paper: Proposition A.2.3.10(2), p. 661. Principal translates cover the norm-one ideles. -/
 theorem ideleFundamentalDomain_cover : (⋃ x : Fˣ, principal₁ x • E₁) = Set.univ := by
   refine Set.eq_univ_of_forall fun g ↦ ?_
   obtain ⟨ePic, hePic⟩ := (picard_uniformization F ∅).2.2.2
@@ -2078,7 +2133,7 @@ theorem ideleFundamentalDomain_cover : (⋃ x : Fˣ, principal₁ x • E₁) = 
   · rw [smul_eq_mul]
     exact hg_final.symm
 include hr₁ hr in
-/-- Paper: Proposition A.2.3.10(2), p. 552. A nonidentity principal translate is
+/-- Paper: Proposition A.2.3.10(2), p. 661. A nonidentity principal translate is
 disjoint from the global domain. -/
 theorem ideleFundamentalDomain_disjoint (x : Fˣ) (hx : x ≠ 1) :
     Disjoint (principal₁ x • E₁) E₁ := by
@@ -2124,7 +2179,7 @@ theorem ideleFundamentalDomain_disjoint (x : Fˣ) (hx : x ≠ 1) :
     (Set.mem_smul_set.mpr ⟨atInfinity g.val, hgArch, hArch⟩) hhArch
 
 include hr₁ hr in
-/-- Paper: Proposition A.2.3.10(3), p. 552. Only finitely many principal translates
+/-- Paper: Proposition A.2.3.10(3), p. 661. Only finitely many principal translates
 of the closure of the global domain meet a given compact subset of the norm-one ideles. -/
 theorem ideleFundamentalDomain_finite_translates (K : Set N₁) (hK : IsCompact K) :
     {x : Fˣ | ((principal₁ x • closure E₁) ∩ K).Nonempty}.Finite := by
@@ -2217,7 +2272,7 @@ private theorem mixedNorm_smoothOn_units :
       ((Prod.isUnit_iff.mp hz).2.apply ⟨v, hc⟩).ne_zero).contDiffWithinAt.pow _
 
 include hs hn in
-/-- Paper: Lemma A.2.3.11, p. 553. Multiplication by any continuous homomorphic
+/-- Paper: Lemma A.2.3.11, p. 662. Multiplication by any continuous homomorphic
 section splits the archimedean norm as a Lie group product. In mixed real and complex
 coordinates both directions extend smoothly to open neighborhoods of their domains. -/
 theorem infiniteIdeleNormSection_product :
@@ -2276,7 +2331,7 @@ theorem infiniteIdeleNormSection_product :
     exact Prod.ext hNg (map_mul m _ _).symm
 
 include hr₁ hr hs hn in
-/-- Paper: Lemma A.2.3.12, p. 553. Multiplication of a principal idele, a section
+/-- Paper: Lemma A.2.3.12, p. 663. Multiplication of a principal idele, a section
 value supported at infinity and a global domain element parametrizes all ideles bijectively. -/
 theorem ideleFundamentalDomain_bijective :
     let j : 𝕀∞ →* 𝕀[F] := fromInfinity
@@ -2328,6 +2383,37 @@ theorem ideleFundamentalDomain_bijective :
 
 end Representatives
 
+/-- Paper: Equation (A.2.3.29), p. 663. In real and complex coordinates the subspace
+cut out by vanishing at a place has real codimension one at a real place and two at
+a complex place. -/
+theorem infiniteAdele_coordinate_codimension (v : InfinitePlace F) :
+    ∃ H : Submodule ℝ (mixedEmbedding.mixedSpace F),
+      (∀ x : InfiniteAdeleRing F, InfiniteAdeleRing.ringEquiv_mixedSpace F x ∈ H ↔ x v = 0) ∧
+      Module.finrank ℝ (mixedEmbedding.mixedSpace F ⧸ H) = v.mult := by
+  rcases v.isReal_or_isComplex with hv | hv
+  · let f : mixedEmbedding.mixedSpace F →ₗ[ℝ] ℝ :=
+      (LinearMap.proj (R := ℝ) (⟨v, hv⟩ : {w : InfinitePlace F // w.IsReal})).comp
+        (LinearMap.fst ℝ _ _)
+    refine ⟨LinearMap.ker f, ?_, ?_⟩
+    · intro x
+      rw [LinearMap.mem_ker]
+      change extensionEmbeddingOfIsReal hv (x v) = 0 ↔ x v = 0
+      exact map_eq_zero (extensionEmbeddingOfIsReal hv)
+    · have hsurj : Surjective f := fun r ↦ ⟨(fun _ ↦ r, 0), rfl⟩
+      rw [(f.quotKerEquivOfSurjective hsurj).finrank_eq, Module.finrank_self,
+        InfinitePlace.mult_isReal ⟨v, hv⟩]
+  · let f : mixedEmbedding.mixedSpace F →ₗ[ℝ] ℂ :=
+      (LinearMap.proj (R := ℝ) (⟨v, hv⟩ : {w : InfinitePlace F // w.IsComplex})).comp
+        (LinearMap.snd ℝ _ _)
+    refine ⟨LinearMap.ker f, ?_, ?_⟩
+    · intro x
+      rw [LinearMap.mem_ker]
+      change extensionEmbedding v (x v) = 0 ↔ x v = 0
+      exact map_eq_zero (extensionEmbedding v)
+    · have hsurj : Surjective f := fun z ↦ ⟨(0, fun _ ↦ z), rfl⟩
+      rw [(f.quotKerEquivOfSurjective hsurj).finrank_eq, Complex.finrank_real_complex,
+        InfinitePlace.mult_isComplex ⟨v, hv⟩]
+
 local notation "placeSection" =>
   MonoidHom.comp (Units.map (InfiniteAdeleRing.ofCompletion v₀))
     (infinitePlaceRealPower F v₀ ((InfinitePlace.mult v₀ : ℝ)⁻¹))
@@ -2374,7 +2460,7 @@ private theorem infiniteIdeleLog_closure_preimage_compact
   exact ⟨Real.exp_le_exp.mpr (hupper v hmem), Real.exp_le_exp.mpr (hlower v hmem)⟩
 
 include hK in
-/-- Paper: Lemma A.2.3.13(1), p. 553. Multiplying the closed archimedean domain by
+/-- Paper: Lemma A.2.3.13(1), p. 663. Multiplying the closed archimedean domain by
 a compact subset of the positive subgroup at the chosen place gives a compact set.
 The positive subgroup is parametrized by the single-place norm section. -/
 theorem infiniteIdele_product_compact : IsCompact productLocus := by
@@ -2413,7 +2499,7 @@ theorem infiniteIdele_product_compact : IsCompact productLocus := by
   exact (hK.image hsection).mul (hDomain.image hsub.continuous)
 
 include hK in
-/-- Paper: Lemma A.2.3.13(1), p. 553. If the compact set has interior in the
+/-- Paper: Lemma A.2.3.13(1), p. 663. If the compact set has interior in the
 positive subgroup, the product has interior in the archimedean ideles. -/
 theorem infiniteIdele_product_interior (hi : (interior K).Nonempty) :
     (interior productLocus).Nonempty := by
@@ -2434,8 +2520,8 @@ theorem infiniteIdele_product_interior (hi : (interior K).Nonempty) :
   · exact e.toHomeomorph.isOpenMap _ (isOpen_interior.prod isOpen_interior)
 
 include hK in
-/-- Paper: Lemma A.2.3.13(2), p. 553. The product in the archimedean adele ring
-misses every coordinate hyperplane. -/
+/-- Paper: Lemma A.2.3.13(2), p. 663. The product in the archimedean adele ring
+misses every zero-coordinate subspace. -/
 theorem infiniteIdele_product_disjoint_hyperplanes :
     Disjoint (Units.val '' productLocus) (⋃ v : InfinitePlace F, {a : InfiniteAdeleRing F | a v = 0}) := by
   rw [Set.disjoint_left]
@@ -2444,7 +2530,7 @@ theorem infiniteIdele_product_disjoint_hyperplanes :
   exact (Units.map (Pi.evalRingHom InfinitePlace.Completion v).toMonoidHom g).ne_zero hv
 
 include hK in
-/-- Paper: Lemma A.2.3.13(3), p. 553. If the compact set has interior in the positive
+/-- Paper: Lemma A.2.3.13(3), p. 663. If the compact set has interior in the positive
 subgroup, the product also has interior in the archimedean adele ring. -/
 theorem infiniteIdele_product_adele_interior (hi : (interior K).Nonempty) :
     (interior (Units.val '' productLocus)).Nonempty := by
@@ -2467,7 +2553,7 @@ local notation "unitAtS" => MonoidHom.comp projectS (MonoidHom.comp outsideInclu
 
 variable {ι : Type*} (a : Module.Basis ι ℤ (𝓞 F))
 
-/-- Paper: Definition A.2.4.1, p. 554. The S-adelic domain is the archimedean half-open
+/-- Paper: Definition A.2.4.1, p. 664. The S-adelic domain is the archimedean half-open
 parallelepiped of the integral basis times the local integer rings at the finite places in S. -/
 def sAdeleFundamentalDomain : Set (SAdeleRing F S) :=
   {x | x.1 ∈ infiniteAdeleFundamentalDomain F a ∧ ∀ v : S, x.2 v ∈ v.val.adicCompletionIntegers F}
@@ -2477,7 +2563,7 @@ local notation "addAtS" =>
   RingHom.comp (adeleProjection F S)
     (RingHom.comp (Subring.subtype (integralAdelesOutside F S)) (integralAdeleDiagonal F S))
 
-/-- Paper: Definition A.2.4.1, p. 554. The only diagonal S-integer in the domain is zero. -/
+/-- Paper: Definition A.2.4.1, p. 664. The only diagonal S-integer in the domain is zero. -/
 theorem diagonal_mem_sAdeleFundamentalDomain (x : Oₛ(F, S)) : addAtS x ∈ Dₛ ↔ x = 0 := by
   constructor
   · rintro ⟨hinf, hS⟩
@@ -2493,14 +2579,14 @@ theorem diagonal_mem_sAdeleFundamentalDomain (x : Oₛ(F, S)) : addAtS x ∈ D�
     rw [map_zero]
     exact ⟨((diagonal_mem_adeleFundamentalDomain F a 0).mpr rfl).1, fun v ↦ zero_mem _⟩
 
-/-- Paper: Lemma A.2.4.2(1), p. 554. S-integer translates of the additive domain
+/-- Paper: Lemma A.2.4.2(1), p. 664. S-integer translates of the additive domain
 cover the S-adeles. -/
 theorem sAdeleFundamentalDomain_cover : (⋃ x : Oₛ(F, S), addAtS x +ᵥ Dₛ) = Set.univ := by
   apply Set.eq_univ_of_forall
   intro m
   have h := sAdele_additive_quotient F S
   dsimp only at h
-  obtain ⟨-, -, -, -, -, -, -, ⟨π, -, hπq, hπ⟩, -, -⟩ := h
+  obtain ⟨-, -, -, -, -, -, -, ⟨π, -, hπq, hπ, -⟩, -⟩ := h
   -- Lift the class of `m` to an adele integral outside `S`.
   obtain ⟨c, hc⟩ := hπq.surjective
     (QuotientAddGroup.mk' (((adeleProjection F S).comp (integralAdelesOutside F S).subtype).comp
@@ -2541,7 +2627,50 @@ theorem sAdeleFundamentalDomain_cover : (⋃ x : Oₛ(F, S), addAtS x +ᵥ Dₛ)
     rw [map_add, hx'']
     abel
 
-/-- Paper: Lemma A.2.4.2(2), p. 554. Only finitely many diagonal S-integer translates
+/-- Paper: Lemma A.2.4.2(1), p. 664. Distinct diagonal S-integers translate the
+additive domain to disjoint subsets of the S-adeles. -/
+theorem sAdeleFundamentalDomain_disjoint :
+    Pairwise fun x y : Oₛ(F, S) ↦ Disjoint (addAtS x +ᵥ Dₛ) (addAtS y +ᵥ Dₛ) := by
+  intro x y hxy
+  rw [Set.disjoint_left]
+  intro z hx hy
+  obtain ⟨p, hp, hpz⟩ := Set.mem_vadd_set.mp hx
+  obtain ⟨q, hq, hqz⟩ := Set.mem_vadd_set.mp hy
+  have hpq : addAtS (x - y) + p = q := by
+    change addAtS x + p = z at hpz
+    change addAtS y + q = z at hqz
+    rw [map_sub, sub_add_eq_add_sub, hpz, ← hqz, add_sub_cancel_left]
+  let d := algebraMap F (AdeleRing (𝓞 F) F) ((x - y : Oₛ(F, S)) : F)
+  -- At places in S the diagonal difference is a difference of local integers.
+  have hd : d ∈ integralAdelesOutside F ∅ := by
+    have houtside := (integralAdeleDiagonal F S (x - y)).property
+    simp only [integralAdelesOutside, Subring.mem_iInf] at houtside ⊢
+    intro v _
+    by_cases hv : v ∈ S
+    · have heq := congrArg (fun w : SAdeleRing F S ↦ w.2 ⟨v, hv⟩) hpq
+      change d.2 v + p.2 ⟨v, hv⟩ = q.2 ⟨v, hv⟩ at heq
+      change d.2 v ∈ v.adicCompletionIntegers F
+      rw [eq_sub_of_add_eq heq]
+      exact (v.adicCompletionIntegers F).sub_mem (hq.2 ⟨v, hv⟩) (hp.2 ⟨v, hv⟩)
+    · exact houtside v hv
+  -- The global domain tests the same archimedean coordinates.
+  let u : AdeleRing (𝓞 F) F := (p.1, 0)
+  have hu : u ∈ adeleFundamentalDomain F a := by
+    refine ⟨hp.1, ?_⟩
+    simp only [integralAdelesOutside, Subring.mem_iInf]
+    exact fun v _ ↦ (v.adicCompletionIntegers F).zero_mem
+  have hdu : d + u ∈ adeleFundamentalDomain F a := by
+    refine ⟨?_, (integralAdelesOutside F ∅).add_mem hd hu.2⟩
+    have heq := congrArg (fun w : SAdeleRing F S ↦ w.1) hpq
+    change (d + u).1 = q.1 at heq
+    exact heq.symm ▸ hq.1
+  have hne : ((x - y : Oₛ(F, S)) : F) ≠ 0 := by
+    intro h
+    exact hxy (sub_eq_zero.mp (Subtype.ext h))
+  exact Set.disjoint_left.mp (adeleFundamentalDomain_disjoint F a _ hne)
+    (Set.mem_vadd_set.mpr ⟨u, hu, rfl⟩) hdu
+
+/-- Paper: Lemma A.2.4.2(2), p. 664. Only finitely many diagonal S-integer translates
 of the closure meet a given compact subset of the S-adeles. -/
 theorem sAdeleFundamentalDomain_finite_translates (K : Set (SAdeleRing F S)) (hK : IsCompact K) :
     {x : Oₛ(F, S) | ((addAtS x +ᵥ closure Dₛ) ∩ K).Nonempty}.Finite := by
@@ -2583,12 +2712,12 @@ theorem sAdeleFundamentalDomain_finite_translates (K : Set (SAdeleRing F S)) (hK
   obtain ⟨b, hb, rfl⟩ := Set.mem_vadd_set.mp hy
   exact ⟨Set.mem_sub.mpr ⟨addAtS x +ᵥ b, hyK, b, hb, add_sub_cancel_right _ _⟩, ⟨x, rfl⟩⟩
 
-/-- Paper: Definition A.2.4.3, p. 554. The S-logarithm has one normalized log absolute
-value for each infinite place and each selected finite place, as in (A.2.4.7) on p. 555. -/
+/-- Paper: Definition A.2.4.3, p. 665. The S-logarithm has one normalized log absolute
+value for each infinite place and each selected finite place, as in (A.2.4.7) on p. 665. -/
 def sIdeleLog (g : 𝕀ₛ) : InfinitePlace F ⊕ S → ℝ :=
   Sum.elim (fun v ↦ v.mult * Real.log ‖g.val.1 v‖) (fun v ↦ Real.log ‖g.val.2 v‖)
 
-/-- Paper: Definition A.2.4.3, p. 555. Summing all S-logarithmic coordinates gives
+/-- Paper: Definition A.2.4.3, p. 665. Summing all S-logarithmic coordinates gives
 the logarithm of the S-idelic norm. -/
 theorem sIdeleLog_sum (g : 𝕀ₛ) :
     ∑ v, sIdeleLog F S g v = Real.log ((sIdeleNorm F S g).val : ℝ) := by
@@ -2606,7 +2735,7 @@ theorem sIdeleLog_sum (g : 𝕀ₛ) :
     Real.log_prod (fun v _ ↦ hne₂ v), Fintype.sum_sum_type]
   simp [sIdeleLog, Real.log_pow]
 
-/-- Paper: Definition A.2.4.3, p. 554. On diagonal S-units the S-logarithm vanishes
+/-- Paper: Definition A.2.4.3, p. 665. On diagonal S-units the S-logarithm vanishes
 exactly on torsion units. -/
 theorem sIdeleLog_unit_eq_zero (u : Oₛ(F, S)ˣ) :
     sIdeleLog F S (unitAtS u) = 0 ↔ u ∈ CommGroup.torsion Oₛ(F, S)ˣ := by
@@ -2704,7 +2833,7 @@ theorem sIdeleLog_unit_eq_zero (u : Oₛ(F, S)ˣ) :
       simp only [sIdeleLog, Sum.elim_inr, Pi.zero_apply]
       exact hpow _ (hnormpos' v) h1
 
-/-- Paper: §A.2.4.2, p. 554. The roots of unity in the ordinary units map onto
+/-- Paper: §A.2.4.2, p. 665. The roots of unity in the ordinary units map onto
 the full torsion subgroup of the S-units, so its order is independent of S. -/
 theorem sUnit_torsion_eq_image :
     (Units.torsion F).map (Units.map (algebraMap (𝓞 F) Oₛ(F, S)).toMonoidHom) =
@@ -2742,18 +2871,14 @@ theorem sUnit_torsion_eq_image :
 local notation "sRank(" F ", " S ")" => (Fintype.card (InfinitePlace F) + Finset.card S - 1)
 variable (bₛ : Module.Basis (Fin sRank(F, S)) ℤ (Additive (Oₛ(F, S)ˣ ⧸ CommGroup.torsion Oₛ(F, S)ˣ)))
 
--- TODO(paper-gap): (A.2.4.8) says to choose a basis of the full S-unit group, which
--- contains the nonidentity torsion unit -1. As in (A.2.3.7), a basis is taken modulo torsion.
-
-/-- Paper: Definition A.2.4.3, p. 555. The S-parallelotope consists of the sums of
-basis logarithms with each real coefficient in the half-open unit interval.
-Deviation: The integral basis is of the S-units modulo torsion. We take representatives
-to evaluate their logarithms. -/
+/-- Paper: Definition A.2.4.3, p. 665. The S-parallelotope consists of the sums of
+logarithms of lifts of an integral basis of the S-units modulo torsion, with each
+real coefficient in the half-open unit interval. -/
 def sRegulatorParallelotope : Set (InfinitePlace F ⊕ S → ℝ) :=
   {y | ∃ t : Fin sRank(F, S) → ℝ, (∀ i, t i ∈ Set.Ico 0 1) ∧
     y = ∑ i, t i • sIdeleLog F S (unitAtS (bₛ i).toMul.out)}
 
-/-- Paper: Definition A.2.4.3, p. 555. The S-parallelotope is contained in the
+/-- Paper: Definition A.2.4.3, p. 665. The S-parallelotope is contained in the
 hyperplane where the sum of the coordinates vanishes. -/
 theorem sRegulatorParallelotope_sum_zero (y : InfinitePlace F ⊕ S → ℝ)
     (hy : y ∈ sRegulatorParallelotope F S bₛ) : ∑ v, y v = 0 := by
@@ -2897,9 +3022,8 @@ private theorem sUnitLog_basis_linearIndependent :
   rw [Real.finrank_eq_int_finrank_of_discrete hdisc]
   exact linearIndependent_iff_card_eq_finrank_span.mp hli
 
-/-- Paper: Definition A.2.4.3, p. 555. Along a basis logarithm the parallelotope
-includes the coefficient zero and excludes one. Any lift of the basis unit gives the same test.
-Deviation: We use the basis modulo torsion specified for (A.2.4.8). -/
+/-- Paper: Definition A.2.4.3, p. 665. Along a basis logarithm the parallelotope
+includes the coefficient zero and excludes one. Any lift of the basis unit gives the same test. -/
 theorem sRegulatorParallelotope_basis_line (i : Fin sRank(F, S)) (u : Oₛ(F, S)ˣ)
     (hu : QuotientGroup.mk u = (bₛ i).toMul) (t : ℝ) :
     t • sIdeleLog F S (unitAtS u) ∈ sRegulatorParallelotope F S bₛ ↔ t ∈ Set.Ico 0 1 := by
@@ -2938,7 +3062,7 @@ theorem sRegulatorParallelotope_basis_line (i : Fin sRank(F, S)) (u : Oₛ(F, S)
     · rw [Pi.single_eq_of_ne h]
       norm_num
 
-/-- Paper: Definition A.2.4.3, p. 554. The local norm-one domain cuts out the
+/-- Paper: Definition A.2.4.3, p. 665. The local norm-one domain cuts out the
 S-parallelotope in logarithmic coordinates and the torsion sector at the chosen infinite place. -/
 def sLocalIdeleFundamentalDomain : Set Nₛ :=
   {g | sIdeleLog F S g.val ∈ sRegulatorParallelotope F S bₛ ∧
@@ -2946,7 +3070,7 @@ def sLocalIdeleFundamentalDomain : Set Nₛ :=
 
 local notation "Eₛ" => sLocalIdeleFundamentalDomain F v₀ σ S bₛ
 
-/-- Paper: Definition A.2.4.3, p. 554. The local domain contains exactly one
+/-- Paper: Definition A.2.4.3, p. 665. The local domain contains exactly one
 diagonal S-unit, namely the identity. -/
 theorem unit_mem_sLocalIdeleFundamentalDomain (u : Oₛ(F, S)ˣ) :
     unitAtS u ∈ Subgroup.subtype Nₛ '' Eₛ ↔ u = 1 := by
@@ -3007,12 +3131,8 @@ local notation "outsideNormOne(" F ", " S ")" => MonoidHom.ker (MonoidHom.comp (
   (Units.map (RingHom.toMonoidHom (Subring.subtype (integralAdelesOutside F S)))))
 local notation "Picₛ(" F ", " S ")" => CommRing.Pic Oₛ(F, S)
 
--- TODO(paper-gap): In (A.2.4.4) every allowed representative is a unit outside S and
--- therefore has trivial S-ideal class. The prescribed family need not exist.
-
-/-- Paper: Definition A.2.4.3, p. 554. Every idele integral and invertible outside
-S has trivial ideal class after extension to the S-integers.
-Deviation: This is the obstruction to the representatives prescribed for (A.2.4.4). -/
+/-- Paper: §A.2.4.2, p. 665. An idele with unit components in the local integer
+rings outside S has trivial S-ideal class, by the valuation formula in Lemma D.1.10.1(3). -/
 theorem sIdele_ideal_class_trivial (g : (integralAdelesOutside F S)ˣ) :
     CommRing.Pic.mapAlgebra (𝓞 F) Oₛ(F, S) (ideleIdealClass F (outsideInclusion g)) = 1 := by
   let ev (v : Primes(F)) := (RestrictedProduct.evalRingHom
@@ -3047,30 +3167,16 @@ theorem sIdele_ideal_class_trivial (g : (integralAdelesOutside F S)ˣ) :
   rw [hj, ← CommRing.Pic.mapRingHom_algebraMap, CommRing.Pic.mapRingHom_mapRingHom] at hclass
   rwa [← CommRing.Pic.mapRingHom_algebraMap]
 
-/-- Paper: Definition A.2.4.3, p. 554. Equation (A.2.4.4) takes a union of translates
-of the local domain times the outside integral units, inside the norm-one group integral
-and invertible outside S.
-Deviation: The displayed union is defined for supplied translating elements. The paper's
-class representative condition is impossible when the S-class group is nontrivial. -/
-def sIdeleFundamentalDomain (rₛ : Picₛ(F, S) → outsideNormOne(F, S)) : Set outsideNormOne(F, S) :=
-  ⋃ c, rₛ c • {g : outsideNormOne(F, S) |
-    projectS (outsideInclusion g.val) ∈ (Subgroup.subtype Nₛ '' Eₛ)}
+/-- Paper: Definition A.2.4.3, p. 665. The S-idelic domain is the product of the
+local norm-one domain with the local integer-ring unit groups outside S. -/
+def sIdeleFundamentalDomain : Set outsideNormOne(F, S) :=
+  {g | projectS (outsideInclusion g.val) ∈ (Subgroup.subtype Nₛ '' Eₛ)}
 
-/-- Paper: Definition A.2.4.3, p. 554. With trivial S-class group and its prescribed
-identity representative, membership in the displayed union is tested by projection to S. -/
-theorem mem_sIdeleFundamentalDomain_of_classNumberOne [Subsingleton Picₛ(F, S)]
-    (rₛ : Picₛ(F, S) → outsideNormOne(F, S)) (h₁ : rₛ 1 = 1) (g : outsideNormOne(F, S)) :
-    g ∈ sIdeleFundamentalDomain F v₀ σ S bₛ rₛ ↔
-      projectS (outsideInclusion g.val) ∈ (Subgroup.subtype Nₛ '' Eₛ) := by
-  simp only [sIdeleFundamentalDomain, Set.mem_iUnion]
-  constructor
-  · rintro ⟨c, hg⟩
-    rw [Subsingleton.elim c 1, h₁, one_smul] at hg
-    exact hg
-  · intro hg
-    refine ⟨1, ?_⟩
-    rw [h₁, one_smul]
-    exact hg
+/-- Paper: Definition A.2.4.3, p. 665. Membership in the product with the outside
+unit groups is determined by the S-component. -/
+theorem mem_sIdeleFundamentalDomain_iff (g : outsideNormOne(F, S)) :
+    g ∈ sIdeleFundamentalDomain F v₀ σ S bₛ ↔
+      projectS (outsideInclusion g.val) ∈ (Subgroup.subtype Nₛ '' Eₛ) := Iff.rfl
 
 /-- In the finite-place factors both a unit and its inverse are bounded on bounded log
 intervals. Together with archimedean properness this makes the full S-logarithm proper. -/
@@ -3114,7 +3220,7 @@ private theorem sIdeleNorm_ker_closed : IsClosed (Nₛ : Set 𝕀ₛ) := by
   exact isClosed_eq (continuous_finsetSum _ fun i _ ↦
     (continuous_apply i).comp (sIdeleLog_proper F S).continuous) continuous_const
 
-/-- Paper: Proposition A.2.4.4(1), p. 555. The local domain has compact closure in
+/-- Paper: Proposition A.2.4.4(1), p. 666. The local domain has compact closure in
 the norm-one S-ideles. -/
 theorem sLocalIdeleFundamentalDomain_precompact : IsCompact (closure Eₛ) := by
   let L := Fintype.linearCombination ℝ (fun i ↦ sIdeleLog F S (unitAtS (bₛ i).toMul.out))
@@ -3273,7 +3379,7 @@ private theorem sLocalIdeleFundamentalDomain_isLocallyClosed : IsLocallyClosed E
       fun h ↦ ⟨Complex.arg_nonneg_iff.mpr h.2, h.1.2⟩⟩
   exact (hP.preimage ((sIdeleLog_proper F S).continuous.comp continuous_subtype_val)).inter hsector
 
-/-- Paper: Proposition A.2.4.4(1), p. 555. The local domain has nonempty interior in
+/-- Paper: Proposition A.2.4.4(1), p. 666. The local domain has nonempty interior in
 the norm-one S-ideles. -/
 theorem sLocalIdeleFundamentalDomain_interior : (interior Eₛ).Nonempty := by
   have : T2Space 𝕀ₛ := (sIdeleGroup_description F S).2.1
@@ -3304,7 +3410,7 @@ theorem sLocalIdeleFundamentalDomain_interior : (interior Eₛ).Nonempty := by
 
 local notation "localDomain" => (Subgroup.subtype Nₛ '' Eₛ)
 
-/-- Paper: Proposition A.2.4.4(2), p. 555. The diagonal S-unit translates of the local
+/-- Paper: Proposition A.2.4.4(2), p. 666. The diagonal S-unit translates of the local
 domain cover exactly the norm-one S-ideles. -/
 theorem sLocalIdeleFundamentalDomain_cover :
     (⋃ u : Oₛ(F, S)ˣ, unitAtS u • localDomain) = Nₛ := by
@@ -3350,7 +3456,7 @@ private theorem torsionUnit_eq_one_of_sector_mul (ζ : (𝓞 F)ˣ) (hζ : ζ ∈
   have h1 : atPlace (unitAtInfinity ζ) = 1 := mul_right_cancel (hxy.symm.trans (one_mul x).symm)
   exact Units.ext (RingOfIntegers.ext ((algebraMap F v₀.Completion).injective (congrArg Units.val h1)))
 
-/-- Paper: Proposition A.2.4.4(2), p. 555. Every nonidentity S-unit translates the
+/-- Paper: Proposition A.2.4.4(2), p. 666. Every nonidentity S-unit translates the
 local domain disjointly from itself. -/
 theorem sLocalIdeleFundamentalDomain_disjoint (u : Oₛ(F, S)ˣ) (hu : u ≠ 1) :
     Disjoint (unitAtS u • localDomain) localDomain := by
@@ -3387,7 +3493,7 @@ theorem sLocalIdeleFundamentalDomain_disjoint (u : Oₛ(F, S)ˣ) (hu : u ≠ 1) 
     rwa [← heq', map_mul, map_mul] at hsec
   exact hu (by rw [torsionUnit_eq_one_of_sector_mul F v₀ σ ζ hζ _ hg.2 hsector, map_one])
 
-/-- Paper: Proposition A.2.4.4(3), p. 555. Only finitely many S-unit translates of
+/-- Paper: Proposition A.2.4.4(3), p. 666. Only finitely many S-unit translates of
 the closure meet a given compact subset of the norm-one S-ideles. -/
 theorem sLocalIdeleFundamentalDomain_finite_translates (K : Set Nₛ) (hK : IsCompact K) :
     {u : Oₛ(F, S)ˣ | ((unitAtS u • (Subgroup.subtype Nₛ '' closure Eₛ)) ∩
@@ -3410,9 +3516,6 @@ theorem sLocalIdeleFundamentalDomain_finite_translates (K : Set Nₛ) (hK : IsCo
   obtain ⟨y, hy, heq⟩ := Set.mem_smul_set.mp hz
   have hquot : z / y = unitAtS u := (div_eq_iff_eq_mul).mpr heq.symm
   exact ⟨⟨unitAtS u, hquot ▸ Set.mem_div.mpr ⟨z, hKz, y, hy, rfl⟩, rfl⟩, ⟨u.val, rfl⟩⟩
-
--- TODO(paper-gap): Proposition A.2.4.4(4) requires the nonexistent representatives
--- of (A.2.4.4) in the nontrivial class group case. The identity represents the trivial case.
 
 /-- Projection away from the compact product of outside unit groups is proper and onto. -/
 private theorem outsideUnitProjection_properties :
@@ -3460,42 +3563,34 @@ private theorem outsideNormOneProjection_properties :
     refine ⟨⟨x, ?_⟩, Subtype.ext hx⟩
     exact ((sIdeleNorm_spec F S).1 x).trans ((congrArg (sIdeleNorm F S) hx).trans g.property)
 
-variable [Subsingleton Picₛ(F, S)] (rₛ : Picₛ(F, S) → outsideNormOne(F, S)) (h₁ : rₛ 1 = 1)
-local notation "globalSDomain" => sIdeleFundamentalDomain F v₀ σ S bₛ rₛ
+local notation "globalSDomain" => sIdeleFundamentalDomain F v₀ σ S bₛ
 
-include h₁ in
 private theorem sIdeleFundamentalDomain_eq_preimage :
     globalSDomain = outsideNormOneProjection F S ⁻¹' Eₛ := by
   ext g
-  rw [mem_sIdeleFundamentalDomain_of_classNumberOne F v₀ σ S bₛ rₛ h₁]
+  rw [mem_sIdeleFundamentalDomain_iff F v₀ σ S bₛ]
   exact Subtype.val_injective.mem_set_image (a := outsideNormOneProjection F S g)
 
-include h₁ in
-/-- Paper: Proposition A.2.4.4(4), p. 555. The domain with outside unit factors has
-compact closure in the norm-one group integral and invertible outside S.
-Deviation: We state the case where the prescribed representatives exist. -/
+/-- Paper: Proposition A.2.4.4(4), p. 666. The domain with outside unit factors has
+compact closure in the norm-one group integral and invertible outside S. -/
 theorem sIdeleFundamentalDomain_precompact : IsCompact (closure globalSDomain) := by
-  rw [sIdeleFundamentalDomain_eq_preimage F v₀ σ S bₛ rₛ h₁]
+  rw [sIdeleFundamentalDomain_eq_preimage F v₀ σ S bₛ]
   exact ((outsideNormOneProjection_properties F S).1.isCompact_preimage
     (sLocalIdeleFundamentalDomain_precompact F v₀ σ S bₛ)).closure_of_subset
       (Set.preimage_mono subset_closure)
 
-include h₁ in
-/-- Paper: Proposition A.2.4.4(4), p. 555. The domain with outside unit factors has
-nonempty interior relative to that group.
-Deviation: We assume the S-class group is trivial. -/
+/-- Paper: Proposition A.2.4.4(4), p. 666. The domain has nonempty interior in the
+norm-one group of ideles with local integral unit components outside S. -/
 theorem sIdeleFundamentalDomain_interior : (interior globalSDomain).Nonempty := by
   obtain ⟨hp, hs⟩ := outsideNormOneProjection_properties F S
-  rw [sIdeleFundamentalDomain_eq_preimage F v₀ σ S bₛ rₛ h₁]
+  rw [sIdeleFundamentalDomain_eq_preimage F v₀ σ S bₛ]
   obtain ⟨y, hy⟩ := sLocalIdeleFundamentalDomain_interior F v₀ σ S bₛ
   obtain ⟨x, rfl⟩ := hs y
   exact ⟨x, interior_maximal (Set.preimage_mono interior_subset)
     (isOpen_interior.preimage hp.continuous) hy⟩
 
-include h₁ in
-/-- Paper: Proposition A.2.4.4(4), p. 555. S-unit translates cover the norm-one
-group integral and invertible outside S.
-Deviation: We assume the S-class group is trivial. -/
+/-- Paper: Proposition A.2.4.4(4), p. 666. S-unit translates cover the norm-one
+group integral and invertible outside S. -/
 theorem sIdeleFundamentalDomain_cover :
     (⋃ u : Oₛ(F, S)ˣ, diagonalS u • (Subgroup.subtype outsideNormOne(F, S) '' globalSDomain)) =
       outsideNormOne(F, S) := by
@@ -3511,7 +3606,7 @@ theorem sIdeleFundamentalDomain_cover :
     let d : outsideNormOne(F, S) := ⟨diagonalS u, hunit u⟩
     let y := d * g
     have hy : y ∈ globalSDomain := by
-      rw [sIdeleFundamentalDomain_eq_preimage F v₀ σ S bₛ rₛ h₁]
+      rw [sIdeleFundamentalDomain_eq_preimage F v₀ σ S bₛ]
       change outsideNormOneProjection F S (d * g) ∈ Eₛ
       rw [map_mul]
       have hd : outsideNormOneProjection F S d = sUnitNormOne F S u := rfl
@@ -3520,10 +3615,8 @@ theorem sIdeleFundamentalDomain_cover :
     change diagonalS u⁻¹ * (diagonalS u * x) = x
     rw [map_inv, inv_mul_cancel_left]
 
-include h₁ in
-/-- Paper: Proposition A.2.4.4(4), p. 555. A nonidentity S-unit translates the domain
-with outside unit factors disjointly from itself.
-Deviation: We assume the S-class group is trivial. -/
+/-- Paper: Proposition A.2.4.4(4), p. 666. A nonidentity S-unit translates the domain
+with outside unit factors disjointly from itself. -/
 theorem sIdeleFundamentalDomain_disjoint (u : Oₛ(F, S)ˣ) (hu : u ≠ 1) :
     let E := Subgroup.subtype outsideNormOne(F, S) '' globalSDomain
     Disjoint (diagonalS u • E) E := by
@@ -3534,11 +3627,11 @@ theorem sIdeleFundamentalDomain_disjoint (u : Oₛ(F, S)ˣ) (hu : u ≠ 1) :
   let p := (projectS).comp outsideInclusion
   have heq' : p (diagonalS u * g.val) = p h.val := congrArg p heq
   rw [map_mul] at heq'
-  have htest := mem_sIdeleFundamentalDomain_of_classNumberOne F v₀ σ S bₛ rₛ h₁
+  have htest := mem_sIdeleFundamentalDomain_iff F v₀ σ S bₛ
   exact Set.disjoint_left.mp (sLocalIdeleFundamentalDomain_disjoint F v₀ σ S bₛ u hu)
     (Set.mem_smul_set.mpr ⟨p g.val, (htest g).mp hg, heq'⟩) ((htest h).mp hh)
 
-/-- Paper: Remark A.2.4.5, p. 555. All sufficiently large finite sets of places have
+/-- Paper: Remark A.2.4.5, p. 667. All sufficiently large finite sets of places have
 trivial S-ideal class group. The finite set parameter lists the finite places only. -/
 theorem eventually_trivial_sIdealClassGroup :
     ∃ T : Finset (Primes(F)), ∀ S : Finset (Primes(F)), T ⊆ S →
@@ -3548,9 +3641,9 @@ theorem eventually_trivial_sIdealClassGroup :
   obtain ⟨_, _, _, hsurj, _⟩ := picard_localization_exact F T S hTS
   exact hsurj.subsingleton
 
-/-- Paper: Remark A.2.4.5, p. 555. When the S-class group is trivial the inclusion
+/-- Paper: Remark A.2.4.5, p. 667. When the S-class group is trivial the inclusion
 induces a topological isomorphism on idele classes, compatible with both norms. -/
-theorem sIdeleClassGroup_equiv_of_classNumberOne :
+theorem sIdeleClassGroup_equiv_of_classNumberOne [Subsingleton Picₛ(F, S)] :
     ∃ e : SIdeleClassGroup F S ≃ₜ* IdeleClassGroup (𝓞 F) F,
       (∀ g : (integralAdelesOutside F S)ˣ, e (QuotientGroup.mk g) =
         QuotientGroup.mk (outsideInclusion g)) ∧ ∀ c, ideleClassNorm F (e c) = sIdeleClassNorm F S c := by
@@ -3593,48 +3686,41 @@ theorem sIdeleClassGroup_equiv_of_classNumberOne :
   rw [map_mul, map_inv, show q (d a) = 1 from (QuotientGroup.eq_one_iff _).mpr ⟨a, rfl⟩,
     inv_one, one_mul]
 
--- TODO(paper-gap): Remark A.2.4.5 asserts coverage of the full norm-one ideles before
--- taking classes. For F = ℚ a principal prime outside S is a norm-one idele and is
--- not a unit at that prime. All the proposed S-unit translates are units there.
-
-/-- Paper: Remark A.2.4.5, p. 555. For any finite set of rational places a principal
-prime idele has norm one and lies outside the group of ideles invertible off that set.
-Deviation: This gives a counterexample to the asserted cover inside the full norm-one group. -/
-theorem exists_rat_prime_idele_outside (S : Finset (Primes(ℚ))) :
-    ∃ (p : ℕ) (u : ℚˣ), p.Prime ∧ u.val = (p : ℚ) ∧
-      let g := IdeleGroup.unitEmbedding (𝓞 ℚ) ℚ u
-      g ∈ (ideleNorm ℚ).ker ∧ g ∉ (Units.map (integralAdelesOutside ℚ S).subtype.toMonoidHom).range := by
-  classical
-  -- Choose a finite place outside S and let p be its prime.
-  obtain ⟨v, hv⟩ : ∃ v : Primes(ℚ), v ∉ S := by
-    have : Infinite (Primes(ℚ)) :=
-      Infinite.of_injective Rat.HeightOneSpectrum.primesEquiv.symm
-        Rat.HeightOneSpectrum.primesEquiv.symm.injective
-    exact S.finite_toSet.infinite_compl.nonempty
-  let p : ℕ := (Rat.HeightOneSpectrum.primesEquiv v).val
-  have hp : p.Prime := (Rat.HeightOneSpectrum.primesEquiv v).property
-  let : Fact p.Prime := ⟨hp⟩
-  have hp0 : (p : ℚ) ≠ 0 := by exact_mod_cast hp.ne_zero
-  refine ⟨p, Units.mk0 (p : ℚ) hp0, hp, rfl, (ideleNorm_spec ℚ).2 ⟨_, rfl⟩, ?_⟩
-  rintro ⟨w, hw⟩
-  -- The inverse of the principal idele would be integral at v.
-  have hinv : (((w⁻¹ : (integralAdelesOutside ℚ S)ˣ) : integralAdelesOutside ℚ S) : (AdeleRing (𝓞 ℚ) ℚ)) =
-      algebraMap ℚ (AdeleRing (𝓞 ℚ) ℚ) ((p : ℚ)⁻¹) := by
-    have h := congrArg (fun z : (AdeleRing (𝓞 ℚ) ℚ)ˣ ↦ (z⁻¹ : (AdeleRing (𝓞 ℚ) ℚ)ˣ).val) hw
-    simp only [← map_inv] at h
-    exact h.trans (by simp [IdeleGroup.unitEmbedding])
-  have hmem := (((w⁻¹ : (integralAdelesOutside ℚ S)ˣ) : integralAdelesOutside ℚ S)).property
-  rw [hinv] at hmem
-  simp only [integralAdelesOutside, Subring.mem_iInf] at hmem
-  have hv' := (Rat.HeightOneSpectrum.adicCompletion.padicEquiv_bijOn v).mapsTo (hmem v hv)
-  have hcast : Rat.HeightOneSpectrum.adicCompletion.padicEquiv v
-      ((algebraMap ℚ (AdeleRing (𝓞 ℚ) ℚ) ((p : ℚ)⁻¹)).2 v) = (((p : ℚ)⁻¹ : ℚ) : ℚ_[p]) := by
-    have h : (algebraMap ℚ (AdeleRing (𝓞 ℚ) ℚ) ((p : ℚ)⁻¹)).2 v = (((p : ℚ)⁻¹ : ℚ) : v.adicCompletion ℚ) :=
-      eq_ratCast (algebraMap ℚ (v.adicCompletion ℚ)) _
-    rw [h, map_ratCast]
-  have hle : ‖(((p : ℚ)⁻¹ : ℚ) : ℚ_[p])‖ ≤ 1 := hcast ▸ hv'
-  rw [Rat.cast_inv, Rat.cast_natCast, norm_inv, Padic.norm_p, inv_inv] at hle
-  exact absurd hle (not_le.mpr (by exact_mod_cast hp.one_lt))
+/-- Paper: Remark A.2.4.5, p. 667. When the S-class group is trivial, translates
+of the S-idelic domain by principal ideles cover the full norm-one idele group. -/
+theorem sIdeleFundamentalDomain_field_cover [Subsingleton Picₛ(F, S)] :
+    (⋃ x : Fˣ, IdeleGroup.unitEmbedding (𝓞 F) F x •
+      ((fun g : outsideNormOne(F, S) ↦ outsideInclusion g.val) '' globalSDomain)) =
+      (N₁ : Set 𝕀[F]) := by
+  let d := IdeleGroup.unitEmbedding (𝓞 F) F
+  have hprincipal (a : Fˣ) : d a ∈ N₁ := (ideleNorm_spec F).2 ⟨a, rfl⟩
+  apply Set.Subset.antisymm
+  · refine Set.iUnion_subset fun a ↦ ?_
+    rintro _ ⟨_, ⟨z, _, rfl⟩, rfl⟩
+    exact mul_mem (hprincipal a) z.property
+  · intro g hg
+    obtain ⟨e, he, -⟩ := sIdeleClassGroup_equiv_of_classNumberOne F S
+    obtain ⟨c, hc⟩ := e.surjective (QuotientGroup.mk g)
+    obtain ⟨y, rfl⟩ := QuotientGroup.mk_surjective c
+    have hclass : (QuotientGroup.mk g : IdeleClassGroup (𝓞 F) F) =
+        QuotientGroup.mk (outsideInclusion y) := hc.symm.trans (he y)
+    obtain ⟨a, ha⟩ := QuotientGroup.eq_iff_div_mem.mp hclass
+    have hmul : g = d a * outsideInclusion y := div_eq_iff_eq_mul.mp ha.symm
+    have hy : y ∈ (outsideNormOne(F, S) : Set _) := by
+      change ideleNorm F (outsideInclusion y) = 1
+      have hn := MonoidHom.mem_ker.mp hg
+      rwa [hmul, map_mul, MonoidHom.mem_ker.mp (hprincipal a), one_mul] at hn
+    rw [← sIdeleFundamentalDomain_cover F v₀ σ S bₛ] at hy
+    obtain ⟨u, hu⟩ := Set.mem_iUnion.mp hy
+    obtain ⟨_, ⟨z, hz, rfl⟩, huz⟩ := Set.mem_smul_set.mp hu
+    let b := Units.map (Oₛ(F, S)).val.toRingHom.toMonoidHom u
+    have hdiag : outsideInclusion (diagonalS u) = d b := Units.ext rfl
+    have hy' : outsideInclusion y = d b * outsideInclusion z.val := by
+      rw [← hdiag, ← map_mul]
+      exact congrArg outsideInclusion huz.symm
+    refine Set.mem_iUnion.mpr ⟨a * b, Set.mem_smul_set.mpr ⟨_, ⟨z, hz, rfl⟩, ?_⟩⟩
+    change d (a * b) * outsideInclusion z.val = g
+    rw [hmul, hy', map_mul, mul_assoc]
 
 end SLocal
 

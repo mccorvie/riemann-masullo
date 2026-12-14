@@ -16,7 +16,7 @@ namespace RiemannMasullo.Selberg
 /-- Card 46. For arbitrarily short windows, a single normalized mollifier has positive bulk
 mass. Its squared bulk mass bounds both scaled window second moments with a uniform positive
 constant in the absolute-window bound.
-Titchmarsh, §10.22, pp. 278–279, in the existing Lean normalization. -/
+Titchmarsh, the draft's §10.22, pp. 278–279, in the existing Lean normalization. -/
 theorem moments : ∃ c > (0 : ℝ), ∀ ε > (0 : ℝ), ∃ (T N : ℕ) (b : ℕ → ℝ) (h : ℝ),
     1 ≤ T ∧ 1 ≤ N ∧ b 1 = 1 ∧ (∀ n ∈ Finset.Icc 1 N, |b n| ≤ 1) ∧
     0 < h ∧ h ≤ 1 ∧ h < ε ∧

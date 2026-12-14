@@ -16,7 +16,7 @@ For `A = k[t][Y]/F` over a finite field `k` with `q` elements and `Q = q ^ (m₀
   are the points `x` of the curve with `Frob x` on the off-diagonal part of `X ×_{ℙ¹} X`. Since
   all `d Q + O(1)` points with `t (x) ∈ 𝔽_Q` are fixed or moved, this upper bound is the
   **lower bound** for the fixed points. It replaces the Galois closure and the twisted
-  Frobenius counts of the classical proof (Bombieri, Schmidt, Stichtenoth §5.2).
+  Frobenius counts of the classical proof (Bombieri, Schmidt, Stichtenoth §4.2).
 
 Both counts use the auxiliary function `h = ∑ f_g g ^ q₁` of Bombieri (`card_le_of_ker`), its
 non-vanishing (`nonCancellation`) and the zero count (`card_algHom_apply_eq_zero_le`).

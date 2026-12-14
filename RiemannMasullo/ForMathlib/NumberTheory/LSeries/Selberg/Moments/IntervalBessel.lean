@@ -31,7 +31,7 @@ private lemma continuous_ft_and_norm_le {f : ℝ → ℂ} (hf : Integrable f) :
 
 /-- Card 38. For an integrable complex function with integrable squared norm, its Fourier energy
 on (0,U] is at most 2πe times its squared norm integral for U > 0.
-Restriction of Titchmarsh §10.10 Plancherel to the Lean domain, p. 269. -/
+Restriction of Titchmarsh the draft's §10.10 Plancherel to the Lean domain, p. 269 of the draft. -/
 theorem interval_bessel (f : ℝ → ℂ) (hf : Integrable f) (hf₂ : Integrable (fun y ↦ ‖f y‖^2))
     (U : ℝ) (hU : 0 < U) :
     (∫ t in Ioc (0 : ℝ) U, ‖ft f t‖^2) ≤

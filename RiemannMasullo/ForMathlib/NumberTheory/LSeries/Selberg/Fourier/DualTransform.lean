@@ -102,7 +102,7 @@ private lemma mollifier_phase_sum (N : ℕ) (b : ℕ → ℝ) (t : ℝ) :
 
 /-- Card 20. For N ≥ 2 the tapered Hardy signal equals the Fourier transform of its dual
 multiplied by 2π^(1/4).
-Titchmarsh, §10.10, p. 269, finite mollifier inserted in the transform. -/
+Titchmarsh, the draft's §10.10, p. 269, finite mollifier inserted in the transform. -/
 theorem dual_transform (N : ℕ) (hN : 2 ≤ N) (t : ℝ) :
     (signal N t : ℂ) = ((2*Real.pi ^ (1/4 : ℝ) : ℝ) : ℂ) * ft (dual N (beta N)) t := by
   let f (y : ℝ) := K ((y : ℂ) + Complex.I * angle N)

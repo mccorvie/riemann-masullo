@@ -1,5 +1,6 @@
 module
 
+public import Mathlib.Algebra.Colimit.Module
 public import Mathlib.Algebra.DirectSum.Module
 public import Mathlib.Analysis.InnerProductSpace.Basic
 public import Mathlib.Analysis.LocallyConvex.AbsConvexOpen
@@ -12,7 +13,9 @@ public import Mathlib.Analysis.LocallyConvex.Barrelled
 public import Mathlib.Analysis.LocallyConvex.Montel
 import Mathlib.Analysis.LocallyConvex.Separation
 import Mathlib.Analysis.InnerProductSpace.Dual
-import Mathlib.Analysis.Normed.Lp.lpSpace
+public import Mathlib.Analysis.Normed.Lp.lpHolder
+import Mathlib.Analysis.PSeries
+public import Mathlib.Analysis.Normed.Operator.Mul
 import Mathlib.Analysis.Normed.Module.DoubleDual
 import Mathlib.Analysis.Normed.Module.FiniteDimension
 import Mathlib.Analysis.Normed.Operator.BanachSteinhaus
@@ -34,9 +37,9 @@ import RiemannMasullo.ForMathlib.Topology.MetricSpace.CompactQuotient
 
 Masullo, Appendix C, §C.1. The scalars are complex unless the paper specifies real scalars.
 We use `PolynormableSpace ℂ E` for the characterization of local convexity by continuous
-complex seminorms (§C.1.2.1). Boundedness is von Neumann boundedness.
+complex seminorms (§C.1.2.1, pp. 815–816). Boundedness is von Neumann boundedness.
 
-The elementary notions on pp. 657–658 are Mathlib's `Convex ℝ`, `Balanced ℂ`,
+The elementary notions on pp. 813–815 are Mathlib's `Convex ℝ`, `Balanced ℂ`,
 `Absorbent ℂ`, convex and balanced hulls, their closures, and the Minkowski functional `gauge`.
 -/
 
@@ -49,13 +52,13 @@ namespace RiemannMasullo
 
 universe u
 
-/-- Paper: Remark C.1.1.1, p. 657. A circled set is stable under each complex scalar
+/-- Paper: Remark C.1.1.1, p. 814. A circled set is stable under each complex scalar
 in the closed unit disc. -/
 theorem balanced_iff_closedUnitDisc {E : Type*} [AddCommGroup E] [Module ℂ E] (A : Set E) :
     Balanced ℂ A ↔ ∀ z : ℂ, ‖z‖ ≤ 1 → ∀ x ∈ A, z • x ∈ A :=
   balanced_iff_smul_mem
 
-/-- Paper: Remark C.1.1.2, p. 658. The balanced hull of the closed real hyperbola
+/-- Paper: Remark C.1.1.2, p. 814. The balanced hull of the closed real hyperbola
 has just the origin on the axes, whereas its closure contains both axes. -/
 theorem balancedHull_hyperbola :
     let A : Set (ℝ × ℝ) := {p | p.1 * p.2 = 1}
@@ -131,13 +134,92 @@ theorem balancedHull_hyperbola :
             (fun t ↦ (mul_div_assoc x t x).symm.trans (mul_div_cancel_left₀ t hx))
     · exact subset_closure (Or.inl ⟨hxy, hxy'⟩)
 
-/-- Paper: Remark C.1.2.1, p. 658. The uniformity of a uniform additive group is the
-canonical additive uniformity of its topology. -/
+/-- Paper: Remark C.1.2.1, p. 815. A compatible uniformity with a base of entourages
+invariant under simultaneous translations equals the additive uniformity. -/
 theorem uniformSpace_eq_additiveUniformity (E : Type*) [AddCommGroup E] [uE : UniformSpace E]
-    [IsUniformAddGroup E] : uE = IsTopologicalAddGroup.rightUniformSpace E :=
-  IsUniformAddGroup.rightUniformSpace_eq.symm
+    [IsTopologicalAddGroup E]
+    (h : ∀ U ∈ uniformity E, ∃ V ∈ uniformity E, V ⊆ U ∧
+      ∀ a x y : E, (x + a, y + a) ∈ V ↔ (x, y) ∈ V) :
+    uE = IsTopologicalAddGroup.rightUniformSpace E := by
+  have hbase : (uniformity E).HasBasis
+      (fun V : Set (E × E) ↦ V ∈ uniformity E ∧
+        ∀ a x y : E, (x + a, y + a) ∈ V ↔ (x, y) ∈ V) id := by
+    refine ⟨fun U ↦ ⟨?_, ?_⟩⟩
+    · intro hU
+      obtain ⟨V, hV, hVU, htrans⟩ := h U hU
+      exact ⟨V, ⟨hV, htrans⟩, hVU⟩
+    · rintro ⟨V, ⟨hV, _⟩, hVU⟩
+      exact mem_of_superset hV hVU
+  have hright : @uniformity E (IsTopologicalAddGroup.rightUniformSpace E) =
+      comap (fun p : E × E ↦ p.1 - p.2) (𝓝 (0 : E)) := by
+    let : UniformSpace E := IsTopologicalAddGroup.rightUniformSpace E
+    let : IsUniformAddGroup E := isUniformAddGroup_of_addCommGroup
+    exact uniformity_eq_comap_nhds_zero_swapped E
+  apply UniformSpace.ext
+  rw [hright]
+  have hsections := nhds_basis_uniformity hbase (x := (0 : E))
+  refine hbase.eq_of_same_basis
+    ((hsections.comap (fun p : E × E ↦ p.1 - p.2)).congr (fun _ ↦ Iff.rfl) ?_)
+  rintro V ⟨_, htrans⟩
+  ext ⟨x, y⟩
+  change (x - y, 0) ∈ V ↔ (x, y) ∈ V
+  simpa only [← sub_eq_add_neg, sub_self] using htrans (-y) x y
 
-/-- Paper: §C.1.2.1, p. 658. In a topology defined by seminorms, positive integer
+/-- Paper: Remark C.1.2.1, p. 815. The difference entourages of zero-neighborhoods
+form a basis for the additive uniformity. -/
+theorem additiveUniformity_hasBasis_sub (E : Type*) [AddCommGroup E] [UniformSpace E]
+    [IsUniformAddGroup E] :
+    (uniformity E).HasBasis (fun U : Set E ↦ U ∈ 𝓝 (0 : E))
+      (fun U ↦ {z : E × E | z.1 - z.2 ∈ U}) := by
+  rw [uniformity_eq_comap_nhds_zero_swapped E]
+  exact Filter.comap_hasBasis _ _
+
+/-- Paper: Equation (C.1.2.1), p. 815. The gauge of a nonempty convex circled set
+restricts to a complex seminorm on its linear span. -/
+theorem exists_seminorm_eq_gauge_on_span {E : Type*} [AddCommGroup E] [Module ℝ E]
+    [Module ℂ E] [IsScalarTower ℝ ℂ E] (A : Set E) (hne : A.Nonempty)
+    (hc : Convex ℝ A) (hb : Balanced ℂ A) :
+    ∃ p : Seminorm ℂ (Submodule.span ℂ A), ∀ x, p x = gauge A x.val := by
+  let S := Submodule.span ℂ A
+  -- Positive real dilates of A cover its complex span.
+  have hcover (x : E) (hx : x ∈ S) : ∃ r : ℝ, 0 < r ∧ x ∈ r • A := by
+    induction hx using Submodule.closure_induction with
+    | zero => exact ⟨1, one_pos, zero_mem_smul_set (hb.zero_mem hne)⟩
+    | add x y _ _ ihx ihy =>
+      obtain ⟨r, hr, hx⟩ := ihx
+      obtain ⟨s, hs, hy⟩ := ihy
+      refine ⟨r + s, add_pos hr hs, ?_⟩
+      rw [hc.add_smul hr.le hs.le]
+      exact add_mem_add hx hy
+    | smul_mem c x hx =>
+      let r : ℝ := ‖c‖ + 1
+      have hr : 0 < r := add_pos_of_nonneg_of_pos (norm_nonneg _) one_pos
+      refine ⟨r, hr, ?_⟩
+      rw [← smul_one_smul ℂ r A]
+      apply hb.smul_mono _ (smul_mem_smul_set hx)
+      rw [norm_smul, norm_one, mul_one, Real.norm_of_nonneg hr.le]
+      exact le_add_of_nonneg_right zero_le_one
+  let B : Set S := Subtype.val ⁻¹' A
+  have ha : Absorbent ℝ B := by
+    intro x
+    obtain ⟨r, hr, hx⟩ := hcover x.val x.property
+    refine Absorbs.of_norm ⟨r, fun t ht ↦ singleton_subset_iff.mpr ?_⟩
+    have ht₀ : t ≠ 0 := norm_pos_iff.mp (hr.trans_le ht)
+    rw [mem_smul_set_iff_inv_smul_mem₀ ht₀]
+    change t⁻¹ • x.val ∈ A
+    rw [← mem_smul_set_iff_inv_smul_mem₀ ht₀]
+    rw [← smul_one_smul ℂ r A] at hx
+    apply hb.smul_mono (b := t) _ hx
+    rwa [norm_smul, norm_one, mul_one, Real.norm_of_nonneg hr.le]
+  let i : S →ₗ[ℂ] E := S.subtype
+  have hBbal : Balanced ℂ B := hb.mulActionHom_preimage i.toMulActionHom
+  have hBconv : Convex ℝ B := hc.linear_preimage (i.restrictScalars ℝ)
+  refine ⟨gaugeSeminorm hBbal hBconv ha, fun x ↦ ?_⟩
+  change gauge B x = gauge A x.val
+  rw [gauge_def', gauge_def']
+  rfl
+
+/-- Paper: §C.1.2.1, p. 815. In a topology defined by seminorms, positive integer
 rescalings of finite intersections of their closed unit balls give a basis at zero.
 The topology is Hausdorff exactly when the common kernel is zero. -/
 theorem seminorms_nhds_basis_and_hausdorff {ι E : Type*} [AddCommGroup E] [Module ℂ E]
@@ -174,13 +256,51 @@ theorem seminorms_nhds_basis_and_hausdorff {ι E : Type*} [AddCommGroup E] [Modu
         exact h x hx)
       infer_instance
 
+open scoped NNReal in
+/-- Paper: §C.1.2.1, p. 816. A continuous seminorm family on a locally convex space
+defines its topology exactly when each continuous seminorm is bounded by a positive
+multiple of a finite maximum from the family. -/
+theorem withSeminorms_iff_finite_domination {ι E : Type*} [AddCommGroup E] [Module ℂ E]
+    [TopologicalSpace E] [IsTopologicalAddGroup E] [PolynormableSpace ℂ E]
+    (p : SeminormFamily ℂ E ι) (hp : ∀ i, Continuous (p i)) :
+    WithSeminorms p ↔ ∀ q : Seminorm ℂ E, Continuous q →
+      ∃ s : Finset ι, ∃ C : ℝ≥0, 0 < C ∧ q ≤ C • s.sup p := by
+  constructor
+  · intro h q hq
+    obtain ⟨⟨s, r⟩, hr, hball⟩ := h.hasBasis_zero_ball.mem_iff.mp
+      (Seminorm.ball_mem_nhds hq one_pos)
+    have h_inv : 0 < r⁻¹ := inv_pos.mpr hr
+    refine ⟨s, ⟨r⁻¹, h_inv.le⟩, NNReal.coe_pos.mp h_inv, ?_⟩
+    intro x
+    change q x ≤ r⁻¹ * (s.sup p) x
+    rw [← div_eq_inv_mul]
+    refine le_of_forall_gt_imp_ge_of_dense fun t ht ↦ ?_
+    have ht_pos : 0 < t := (div_nonneg (apply_nonneg (s.sup p) x) hr.le).trans_lt ht
+    have hscale (u : Seminorm ℂ E) : u ((↑(t⁻¹) : ℂ) • x) = u x / t := by
+      rw [map_smul_eq_mul, Complex.norm_of_nonneg (inv_nonneg.mpr ht_pos.le), div_eq_inv_mul]
+    have hx : (↑(t⁻¹) : ℂ) • x ∈ (s.sup p).ball 0 r := by
+      rw [Seminorm.mem_ball_zero, hscale, div_lt_iff₀ ht_pos, mul_comm r t, ← div_lt_iff₀ hr]
+      exact ht
+    have hqx := q.mem_ball_zero.mp (hball hx)
+    rw [hscale, div_lt_iff₀ ht_pos, one_mul] at hqx
+    exact hqx.le
+  · intro h
+    apply p.withSeminorms_of_hasBasis
+    refine (PolynormableSpace.hasBasis_zero_ball ℂ E).to_hasBasis' ?_ ?_
+    · intro q hq
+      obtain ⟨s, C, hC, hle⟩ := h q hq
+      refine ⟨(C • s.sup p).ball 0 1, ?_, Seminorm.ball_antitone hle⟩
+      rw [Seminorm.ball_smul _ hC]
+      exact p.basisSets_mem s (div_pos one_pos (NNReal.coe_pos.mpr hC))
+    · exact p.basisSets_mem_nhds hp
+
 section Nets
 
 variable {E : Type u} [AddCommGroup E] [UniformSpace E] [IsUniformAddGroup E]
 variable {J K : Type*} [Preorder J] [Nonempty J] [IsDirectedOrder J]
   [Preorder K] [Nonempty K] [IsDirectedOrder K]
 
-/-- Paper: Definition C.1.3.1(1–2), p. 659. A net is a function on a nonempty directed
+/-- Paper: Definition C.1.3.1(1–2), p. 817. A net is a function on a nonempty directed
 preorder. It converges to a point exactly when its differences from that point are
 eventually in every zero-neighborhood. -/
 theorem tendsto_net_iff_sub_mem (f : J → E) (x : E) :
@@ -188,7 +308,7 @@ theorem tendsto_net_iff_sub_mem (f : J → E) (x : E) :
   rw [← tendsto_const_sub_iff x, sub_self, tendsto_iff_forall_eventually_mem]
   simp only [eventually_atTop]
 
-/-- Paper: Definition C.1.3.1(3), p. 659. A net is Cauchy when every zero-neighborhood
+/-- Paper: Definition C.1.3.1(3), p. 817. A net is Cauchy when every zero-neighborhood
 contains all pairwise differences on some tail. -/
 theorem cauchySeq_iff_sub_mem (f : J → E) :
     CauchySeq f ↔ ∀ U ∈ 𝓝 (0 : E), ∃ j₀, ∀ j ≥ j₀, ∀ k ≥ j₀, f j - f k ∈ U := by
@@ -196,12 +316,58 @@ theorem cauchySeq_iff_sub_mem (f : J → E) :
     prod_atTop_atTop_eq, tendsto_iff_forall_eventually_mem]
   simp only [eventually_atTop_prod_self']
 
-/-- Paper: Definition C.1.3.1(3), p. 659. Two Cauchy nets are equivalent when their
+/-- Paper: Definition C.1.3.1(3), p. 817. Two Cauchy nets are equivalent when their
 difference on the product directed set converges to zero. -/
 def EquivalentCauchyNets (f : J → E) (g : K → E) : Prop :=
   CauchySeq f ∧ CauchySeq g ∧ Tendsto (fun p : J × K ↦ f p.1 - g p.2) atTop (𝓝 0)
 
-/-- Paper: Definition C.1.3.1(3), p. 659. Two convergent nets in a Hausdorff space
+/-- Paper: Definition C.1.3.1(3), p. 817. Each Cauchy net is equivalent to itself. -/
+theorem EquivalentCauchyNets.refl {f : J → E} (hf : CauchySeq f) : EquivalentCauchyNets f f := by
+  refine ⟨hf, hf, ?_⟩
+  rw [tendsto_iff_forall_eventually_mem]
+  simpa only [eventually_atTop_prod_self'] using (cauchySeq_iff_sub_mem f).mp hf
+
+/-- Paper: Definition C.1.3.1(3), p. 817. Equivalence of Cauchy nets is symmetric. -/
+theorem EquivalentCauchyNets.symm {f : J → E} {g : K → E} (h : EquivalentCauchyNets f g) :
+    EquivalentCauchyNets g f := by
+  obtain ⟨hf, hg, hfg⟩ := h
+  refine ⟨hg, hf, ?_⟩
+  rw [← prod_atTop_atTop_eq] at hfg ⊢
+  rw [tendsto_iff_forall_eventually_mem]
+  intro U hU
+  have hneg : (fun x : E ↦ -x) ⁻¹' U ∈ 𝓝 (0 : E) :=
+    continuous_neg.continuousAt.preimage_mem_nhds (by simpa only [neg_zero] using hU)
+  simpa only [mem_preimage, Prod.fst_swap, Prod.snd_swap, neg_sub] using
+    (eventually_swap_iff.mp (hfg.eventually_mem hneg))
+
+section
+
+/-- Paper: Definition C.1.3.1(3), p. 817. Equivalence is transitive even when
+all three Cauchy nets use different directed preorders. -/
+theorem EquivalentCauchyNets.trans {L : Type*} [Preorder L] [Nonempty L] [IsDirectedOrder L]
+    {f : J → E} {g : K → E} {h : L → E} (hfg : EquivalentCauchyNets f g)
+    (hgh : EquivalentCauchyNets g h) : EquivalentCauchyNets f h := by
+  obtain ⟨hf, _, hfg₀⟩ := hfg
+  obtain ⟨_, hh, hgh₀⟩ := hgh
+  refine ⟨hf, hh, ?_⟩
+  rw [← prod_atTop_atTop_eq] at hfg₀ hgh₀ ⊢
+  refine tendsto_iff_forall_eventually_mem.mpr ?_
+  intro U hU
+  obtain ⟨V, hV, _, _, hVV⟩ := exists_closed_nhds_zero_neg_eq_add_subset hU
+  obtain ⟨⟨j₀, k₁⟩, _, h₁⟩ := (atTop_basis.prod atTop_basis).eventually_iff.mp
+    (hfg₀.eventually_mem hV)
+  obtain ⟨⟨k₂, l₀⟩, _, h₂⟩ := (atTop_basis.prod atTop_basis).eventually_iff.mp
+    (hgh₀.eventually_mem hV)
+  obtain ⟨k, hk₁, hk₂⟩ := exists_ge_ge k₁ k₂
+  refine (atTop_basis.prod atTop_basis).eventually_iff.mpr ⟨(j₀, l₀), ⟨trivial, trivial⟩, ?_⟩
+  rintro ⟨j, l⟩ hjl
+  have hj : f j - g k ∈ V := h₁ (x := (j, k)) ⟨hjl.1, hk₁⟩
+  have hl : g k - h l ∈ V := h₂ (x := (k, l)) ⟨hk₂, hjl.2⟩
+  simpa only [sub_add_sub_cancel] using hVV (Set.add_mem_add hj hl)
+
+end
+
+/-- Paper: Definition C.1.3.1(3), p. 817. Two convergent nets in a Hausdorff space
 are equivalent exactly when their limits coincide. -/
 theorem equivalentCauchyNets_iff_of_tendsto [T2Space E] {f : J → E} {g : K → E} {x y : E}
     (hf : Tendsto f atTop (𝓝 x)) (hg : Tendsto g atTop (𝓝 y)) :
@@ -217,7 +383,7 @@ theorem equivalentCauchyNets_iff_of_tendsto [T2Space E] {f : J → E} {g : K →
 
 -- Retain the additive group instances in the existing signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: Definition C.1.3.1(4), p. 659. For a Hausdorff subset, uniform completeness
+/-- Paper: Definition C.1.3.1(4), p. 817. For a Hausdorff subset, uniform completeness
 means that every Cauchy net with values in it has a limit in it.
 Deviation: Nets indexed in the universe of the ambient space suffice to test completeness. -/
 theorem isComplete_iff_cauchyNets (A : Set E) [T2Space A] :
@@ -261,23 +427,21 @@ theorem isComplete_iff_cauchyNets (A : Set E) [T2Space A] :
 
 end Nets
 
-/-- Paper: Definition C.1.3.1(5), p. 659. A complex Fréchet space is locally convex,
+/-- Paper: Definition C.1.3.1(5), p. 817. A complex Fréchet space is locally convex,
 metrizable, and complete for its additive uniformity. Metrizability includes Hausdorffness. -/
 def IsFrechetTVS (E : Type*) [AddCommGroup E] [Module ℂ E] [TopologicalSpace E] : Prop :=
   ∃ h : IsTopologicalAddGroup E, letI := h
     PolynormableSpace ℂ E ∧ MetrizableSpace E ∧
       @CompleteSpace E (IsTopologicalAddGroup.rightUniformSpace E)
 
-/-- Paper: Definition C.1.3.1(5), p. 659. Every complex Banach space is Fréchet. -/
+/-- Paper: Definition C.1.3.1(5), p. 817. Every complex Banach space is Fréchet. -/
 theorem isFrechetTVS_of_banach (E : Type*) [NormedAddCommGroup E] [NormedSpace ℂ E]
     [CompleteSpace E] : IsFrechetTVS E := by
   refine ⟨inferInstance, inferInstance, inferInstance, ?_⟩
   rw [IsUniformAddGroup.rightUniformSpace_eq (G := E)]
   infer_instance
 
--- TODO(paper-gap): The reference for construction of the completion by Cauchy nets is “[?]”.
-
-/-- Paper: Remark C.1.3.2, p. 659. Every Cauchy net has an equivalent net indexed by a
+/-- Paper: Remark C.1.3.2, p. 818. Every Cauchy net has an equivalent net indexed by a
 family of subsets of the space ordered by reverse inclusion. -/
 theorem exists_equivalentCauchyNets_powerset {E J : Type*} [AddCommGroup E] [UniformSpace E]
     [IsUniformAddGroup E] [Preorder J] [Nonempty J] [IsDirectedOrder J] (f : J → E)
@@ -324,9 +488,9 @@ theorem exists_equivalentCauchyNets_powerset {E J : Type*} [AddCommGroup E] [Uni
     refine ((eventually_ge_atTop j).prod_mk (eventually_ge_atTop (tailIndex j))).mono fun p hp ↦ ?_
     exact hj (f p.1) (mem_image_of_mem f hp.1) (g p.2) (hp.2 (hg p.2))
 
--- TODO(paper-gap): The arithmetic Schwartz–Bruhat spaces of Remark C.1.3.3 require Appendix D.
+-- The arithmetic nonmetrizability and countable-dimension assertions are in AppD_SchwartzBruhat/Sec1b.
 
-/-- Paper: Remark C.1.3.4, p. 660. The quotient of a Fréchet space by a closed linear
+/-- Paper: Remark C.1.3.4, p. 820. The quotient of a Fréchet space by a closed linear
 subspace is Fréchet in the quotient topology. -/
 theorem isFrechetTVS_quotient {E : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
     (hE : IsFrechetTVS E) (M : Submodule ℂ E) (hM : IsClosed (M : Set E)) :
@@ -541,7 +705,7 @@ private theorem incomplete_matrix_quotient :
   rw [testMatrixEntry_initialTestRows, zero_add, ite_eq_left (show i < n from hn)]
   rfl
 
-/-- Paper: Remark C.1.3.4, p. 660. A complete Hausdorff locally convex space can have
+/-- Paper: Remark C.1.3.4, p. 820. A complete Hausdorff locally convex space can have
 an incomplete quotient by a closed subspace. Both completeness predicates use the
 additive uniformity. -/
 theorem exists_incomplete_quotient :
@@ -560,7 +724,7 @@ theorem exists_incomplete_quotient :
 
 end IncompleteQuotient
 
-/-- Paper: §C.1.4, p. 660. A set is bounded when a nonzero complex multiple of it
+/-- Paper: §C.1.4, p. 821. A set is bounded when a nonzero complex multiple of it
 fits inside every prescribed zero-neighborhood. -/
 theorem isVonNBounded_iff_rescale {E : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
     [IsTopologicalAddGroup E] [ContinuousSMul ℂ E] (B : Set E) :
@@ -577,7 +741,7 @@ theorem isVonNBounded_iff_rescale {E : Type*} [AddCommGroup E] [Module ℂ E] [T
     have hinv : B ⊆ c⁻¹ • U := (smul_set_subset_iff₀ hc).mp hsub
     exact Absorbs.of_norm ⟨‖c⁻¹‖, fun d hd ↦ hinv.trans (hbal.smul_mono hd)⟩
 
-/-- Paper: Proposition C.1.4.1, p. 661. A subset of a Hausdorff locally convex space is
+/-- Paper: Proposition C.1.4.1, p. 821. A subset of a Hausdorff locally convex space is
 bounded exactly when its image under every continuous linear functional is bounded. -/
 theorem isVonNBounded_iff_dual_image {E : Type*} [AddCommGroup E] [Module ℂ E]
     [TopologicalSpace E] [PolynormableSpace ℂ E] [T2Space E] (B : Set E) :
@@ -610,23 +774,23 @@ theorem isVonNBounded_iff_dual_image {E : Type*} [AddCommGroup E] [Module ℂ E]
     rw [← (NormedSpace.inclusionInDoubleDualLi (𝕜 := ℂ) (E := F)).norm_map (j x)]
     exact hC ⟨x, hx⟩
 
-/-- Paper: Definition C.1.4.2, p. 661. A set is relatively compact if its closure in
+/-- Paper: Definition C.1.4.2, p. 821. A set is relatively compact if its closure in
 the ambient space is compact. -/
 def IsRelativelyCompact {E : Type*} [TopologicalSpace E] (A : Set E) : Prop :=
   IsCompact (closure A)
 
-/-- Paper: Definition C.1.4.2, p. 661. A set is precompact if its image in the
+/-- Paper: Definition C.1.4.2, p. 821. A set is precompact if its image in the
 completion has compact closure. -/
 def IsPrecompactInCompletion {E : Type*} [UniformSpace E] (A : Set E) : Prop :=
   IsRelativelyCompact ((fun x : E ↦ (x : UniformSpace.Completion E)) '' A)
 
-/-- Paper: Definition C.1.4.2, p. 661. Relative compactness of a closed subset of a
+/-- Paper: Definition C.1.4.2, p. 821. Relative compactness of a closed subset of a
 Hausdorff space agrees with compactness. -/
 theorem isRelativelyCompact_iff_of_isClosed {E : Type*} [TopologicalSpace E] [T2Space E]
     {A : Set E} (hA : IsClosed A) : IsRelativelyCompact A ↔ IsCompact A := by
   rw [IsRelativelyCompact, hA.closure_eq]
 
-/-- Paper: Remark C.1.4.3, p. 661. Compactness of the closure in the completion is
+/-- Paper: Remark C.1.4.3, p. 822. Compactness of the closure in the completion is
 equivalent to total boundedness in the original space. -/
 theorem isPrecompactInCompletion_iff_totallyBounded {E : Type*} [UniformSpace E] [T2Space E]
     (A : Set E) : IsPrecompactInCompletion A ↔ TotallyBounded A := by
@@ -635,12 +799,39 @@ theorem isPrecompactInCompletion_iff_totallyBounded {E : Type*} [UniformSpace E]
     ← totallyBounded_closure]
   exact ⟨IsCompact.totallyBounded, fun h ↦ h.isCompact_of_isClosed isClosed_closure⟩
 
+/-- Paper: Remark C.1.4.3, p. 822. The closure of A in the ambient completion
+is compact exactly when the uniform completion of A is compact. -/
+theorem isPrecompactInCompletion_iff_compactSpace_completion {E : Type*} [UniformSpace E]
+    [T2Space E] (A : Set E) : IsPrecompactInCompletion A ↔ CompactSpace (UniformSpace.Completion A) := by
+  let j : A → UniformSpace.Completion E :=
+    (fun x : E ↦ (x : UniformSpace.Completion E)) ∘ Subtype.val
+  let K := closure (range j)
+  let i : A → K := fun x ↦ ⟨j x, subset_closure (mem_range_self x)⟩
+  let pkg : AbstractCompletion A := {
+    space := K
+    coe := i
+    uniformStruct := inferInstance
+    complete := isClosed_closure.isComplete.completeSpace_coe
+    separation := inferInstance
+    isUniformInducing := (isUniformInducing_val K).of_comp_iff.mp
+      ((UniformSpace.Completion.isUniformInducing_coe E).comp (isUniformInducing_val A))
+    dense := by
+      rw [DenseRange, Subtype.dense_iff, ← range_comp]
+      exact subset_rfl }
+  let e : K ≃ᵤ UniformSpace.Completion A := pkg.compareEquiv UniformSpace.Completion.cPkg
+  have hr : range j = (fun x : E ↦ (x : UniformSpace.Completion E)) '' A := by
+    dsimp only [j]
+    rw [range_comp, Subtype.range_coe]
+  change IsCompact (closure _) ↔ _
+  rw [← hr, isCompact_iff_compactSpace]
+  exact ⟨fun _ ↦ e.toHomeomorph.compactSpace, fun _ ↦ e.toHomeomorph.symm.compactSpace⟩
+
 section Hilbert
 
 variable (H : Type u) [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
 
-/-- Paper: Example C.1.4.4, p. 661. An infinite-dimensional Hilbert space with its
-weak topology is incomplete, although its closed bounded subsets are complete (p. 662). -/
+/-- Paper: Example C.1.4.4, p. 822. An infinite-dimensional Hilbert space with its
+weak topology is incomplete, although its closed bounded subsets are complete (p. 822). -/
 theorem weakHilbert_incomplete (hinf : ¬ FiniteDimensional ℂ H) :
     letI := IsTopologicalAddGroup.rightUniformSpace (WeakSpace ℂ H)
     ¬ CompleteSpace (WeakSpace ℂ H) ∧ QuasiCompleteSpace ℂ (WeakSpace ℂ H) := by
@@ -678,102 +869,100 @@ theorem weakHilbert_incomplete (hinf : ¬ FiniteDimensional ℂ H) :
       (WeakDual.isBounded_iff_isVonNBounded.mpr (hb.image j)) hclosed
     exact (hj.isCompact_iff.mpr hcompact).isComplete
 
-/-- Paper: Example C.1.4.5, p. 661. In the strong operator topology on an infinite-dimensional
-Hilbert space there is an unbounded Cauchy net without a limit. Closed bounded sets of
-operators are nevertheless complete (p. 662). -/
+/-- A strongly bounded set of operators has a common operator-norm bound. -/
+private theorem strongOperator_exists_unbounded_cauchy_norm_bound
+    (s : Set (H →Lₚₜ[ℂ] H)) (hs : IsVonNBounded ℂ s) :
+    ∃ C : ℝ, ∀ T ∈ s, @norm (H →L[ℂ] H) _ T ≤ C := by
+  obtain ⟨C, hC⟩ := banach_steinhaus (g := fun T : s ↦ (T.val : H →L[ℂ] H)) fun x ↦ by
+    let ev := PointwiseConvergenceCLM.evalCLM (RingHom.id ℂ) H x
+    obtain ⟨M, hM⟩ := isBounded_iff_forall_norm_le.mp
+      ((NormedSpace.isVonNBounded_iff ℂ).mp (hs.image ev))
+    exact ⟨M, fun T ↦ hM (ev T.val) (mem_image_of_mem ev T.property)⟩
+  exact ⟨C, fun T hT ↦ hC ⟨T, hT⟩⟩
+
+/-- Paper: Example C.1.4.5, p. 822. In the strong operator topology on an infinite-dimensional
+Hilbert space there is a Cauchy net without a limit whose image on every tail is unbounded.
+Closed bounded sets of operators are complete. -/
 theorem strongOperator_exists_unbounded_cauchy (hinf : ¬ FiniteDimensional ℂ H) :
     let B := H →Lₚₜ[ℂ] H
     letI := IsTopologicalAddGroup.rightUniformSpace B
     QuasiCompleteSpace ℂ B ∧ ∃ (J : Type u) (_ : Preorder J) (_ : Nonempty J)
-      (_ : IsDirectedOrder J) (f : J → B), CauchySeq f ∧ ¬ IsVonNBounded ℂ (range f) ∧
-        ¬ ∃ T, Tendsto f atTop (𝓝 T) := by
+      (_ : IsDirectedOrder J) (f : J → B), CauchySeq f ∧
+        (∀ j : J, ¬ IsVonNBounded ℂ (f '' Ici j)) ∧ ¬ ∃ T, Tendsto f atTop (𝓝 T) := by
   classical
+  dsimp only
+  rw [IsUniformAddGroup.rightUniformSpace_eq (G := H →Lₚₜ[ℂ] H)]
   let B := H →Lₚₜ[ℂ] H
-  let : UniformSpace B := IsTopologicalAddGroup.rightUniformSpace B
-  let : IsUniformAddGroup B := isUniformAddGroup_of_addCommGroup
-  let embed := PointwiseConvergenceCLM.inducingFn (RingHom.id ℂ) H H
-  have hembed : IsUniformInducing embed :=
-    AddMonoidHom.isUniformInducing_of_isInducing
-      (PointwiseConvergenceCLM.isInducing_inducingFn (RingHom.id ℂ) H H)
-  let op := UniformConvergenceCLM.ofFun (RingHom.id ℂ) H {s : Set H | s.Finite}
-  have hcomplete : QuasiCompleteSpace ℂ B := by
-    refine ⟨fun {s} hb hc ↦ hembed.isComplete_iff.mp (IsClosed.isComplete ?_)⟩
-    -- Uniform boundedness gives an operator norm bound that passes to pointwise limits.
-    obtain ⟨C, hC⟩ := banach_steinhaus (g := fun T : s ↦ op.symm T.1) (fun x ↦ by
-      let ev := PointwiseConvergenceCLM.evalCLM (RingHom.id ℂ) H x
-      obtain ⟨M, hM⟩ := isBounded_iff_forall_norm_le.mp
-        ((NormedSpace.isVonNBounded_iff ℂ).mp (hb.image ev))
-      exact ⟨M, fun T ↦ hM (ev T.1) ⟨T.1, T.2, rfl⟩⟩)
-    apply isClosed_of_closure_subset
-    intro g hg
-    have hlin : g ∈ closure (range ((↑) : (H →ₗ[ℂ] H) → H → H)) :=
-      closure_mono (by rintro _ ⟨T, _, rfl⟩; exact ⟨(op.symm T).toLinearMap, rfl⟩) hg
-    have hbound (x : H) : ‖g x‖ ≤ C * ‖x‖ := by
-      have hclosed : IsClosed {a : H → H | ‖a x‖ ≤ C * ‖x‖} :=
-        isClosed_le (continuous_apply x).norm continuous_const
-      refine hclosed.closure_subset_iff.mpr ?_ hg
-      rintro _ ⟨T, hT, rfl⟩
-      exact (op.symm T).le_of_opNorm_le (hC ⟨T, hT⟩) x
-    let T : B := op ((linearMapOfMemClosureRangeCoe g hlin).mkContinuous C hbound)
-    have heq : embed T = g := rfl
-    refine ⟨T, ?_, heq⟩
-    rw [← hc.closure_eq, hembed.isInducing.closure_eq_preimage_closure_image, mem_preimage, heq]
-    exact hg
-  refine ⟨hcomplete, ?_⟩
-  -- Incompleteness of the weak dual provides a discontinuous linear functional.
-  let : UniformSpace (WeakDual ℂ H) := IsTopologicalAddGroup.rightUniformSpace (WeakDual ℂ H)
-  let : IsUniformAddGroup (WeakDual ℂ H) := isUniformAddGroup_of_addCommGroup
-  let eval : WeakDual ℂ H →+ (H → ℂ) := ⟨⟨fun l x ↦ l x, rfl⟩, fun _ _ ↦ rfl⟩
-  have heval : IsUniformInducing eval :=
-    AddMonoidHom.isUniformInducing_of_isInducing (f := eval) ⟨rfl⟩
-  have hnclosed : ¬ IsClosed (range eval) := fun h ↦
-    weakDual_not_completeSpace hinf ((completeSpace_iff_isComplete_range heval).mpr h.isComplete)
-  have hgap : ¬ closure (range eval) ⊆ range eval := fun h ↦ hnclosed (isClosed_of_closure_subset h)
-  obtain ⟨g, hg, hg'⟩ := not_subset.mp hgap
-  have hlin : g ∈ closure (range ((↑) : (H →ₗ[ℂ] ℂ) → H → ℂ)) :=
-    closure_mono (by rintro _ ⟨l, rfl⟩; exact ⟨(WeakDual.toStrongDual l).toLinearMap, rfl⟩) hg
-  let φ := linearMapOfMemClosureRangeCoe g hlin
-  have hφ : ¬ Continuous φ := fun h ↦ hg' ⟨StrongDual.toWeakDual ⟨φ, h⟩, rfl⟩
-  -- Extend the restriction to each finite-dimensional span by orthogonal projection.
-  let l (s : Finset H) : StrongDual ℂ H :=
-    let V := Submodule.span ℂ (s : Set H)
-    let φV : StrongDual ℂ V := (φ.comp V.subtype).toContinuousLinearMap
-    φV.comp V.orthogonalProjectionOnto
-  have hl (s : Finset H) (x : H) (hx : x ∈ s) : l s x = φ x := by
-    let V := Submodule.span ℂ (s : Set H)
-    let y : V := ⟨x, Submodule.subset_span hx⟩
-    change φ (V.orthogonalProjectionOnto (y : H) : H) = φ (y : H)
-    rw [V.orthogonalProjectionOnto_mem_subspace_eq_self y]
-  have : Nontrivial H := not_subsingleton_iff_nontrivial.mp fun _ ↦ hinf inferInstance
-  obtain ⟨v, hv⟩ := exists_ne (0 : H)
-  let f (s : Finset H) : B := op ((l s).smulRight v)
-  have hpoint (x : H) : Tendsto (fun s ↦ f s x) atTop (𝓝 (φ x • v)) := by
-    apply tendsto_atTop_of_eventually_const (i₀ := {x})
-    intro s hs
-    change l s x • v = φ x • v
-    rw [hl s x (Finset.singleton_subset_iff.mp hs)]
-  have hlim : Tendsto (fun s ↦ embed (f s)) atTop (𝓝 fun x ↦ φ x • v) :=
-    tendsto_pi_nhds.mpr hpoint
-  have hf : CauchySeq f := hembed.cauchy_map_iff.mp (by
-    rw [Filter.map_map]
-    exact hlim.cauchySeq)
-  have hnlim : ¬ ∃ T, Tendsto f atTop (𝓝 T) := by
-    rintro ⟨T, hT⟩
-    have hTv (x : H) : T x = φ x • v :=
-      tendsto_nhds_unique (PointwiseConvergenceCLM.tendsto_iff_forall_tendsto.mp hT x) (hpoint x)
-    apply hφ ((isClosedEmbedding_smul_left (𝕜 := ℂ) hv).isEmbedding.isInducing.continuous_iff.mpr ?_)
-    have hrecover : (fun x ↦ φ x • v) = (op.symm T : H → H) := funext fun x ↦ (hTv x).symm
-    change Continuous (fun x ↦ φ x • v)
-    rw [hrecover]
-    exact (op.symm T).continuous
-  refine ⟨Finset H, inferInstance, inferInstance, inferInstance, f, hf, ?_, hnlim⟩
-  intro hb
-  obtain ⟨T, -, hT⟩ := cauchySeq_tendsto_of_isComplete
-    (hcomplete.quasiComplete hb.closure isClosed_closure)
-    (fun s ↦ subset_closure (mem_range_self s)) hf
-  exact hnlim ⟨T, hT⟩
+  have hcoe :=
+    (PointwiseConvergenceCLM.isUniformEmbedding_coeFn (RingHom.id ℂ) H H).isUniformInducing
+  constructor
+  · refine ⟨fun {s} hs hclosed ↦ ?_⟩
+    intro l hl hls
+    have := hl.1
+    obtain ⟨g, hg⟩ : ∃ g : H → H, Tendsto (fun T : B ↦ (T : H → H)) l (𝓝 g) :=
+      cauchy_map_iff_exists_tendsto.mp (hl.map hcoe.uniformContinuous)
+    -- The common operator-norm bound passes to the pointwise limit.
+    let A : H →ₗ[ℂ] H := linearMapOfTendsto g (fun T : B ↦ T.toLinearMap) hg
+    obtain ⟨C, hC⟩ := strongOperator_exists_unbounded_cauchy_norm_bound H s hs
+    have hA (x : H) : ‖A x‖ ≤ C * ‖x‖ := by
+      refine le_of_tendsto ((tendsto_pi_nhds.mp hg x).norm) ?_
+      filter_upwards [le_principal_iff.mp hls] with T hT
+      exact (T : H →L[ℂ] H).le_of_opNorm_le (hC T hT) x
+    let T : B := A.mkContinuous C hA
+    have hT : Tendsto id l (𝓝 T) :=
+      PointwiseConvergenceCLM.tendsto_iff_forall_tendsto.mpr (tendsto_pi_nhds.mp hg)
+    exact ⟨T, hclosed.mem_of_tendsto hT (le_principal_iff.mp hls), tendsto_id'.mp hT⟩
+  · -- Prescribe values on a Hamel basis with unbounded ratios to the vector norms.
+    let b := Module.Free.chooseBasis ℂ H
+    have : Infinite (Module.Free.ChooseBasisIndex ℂ H) :=
+      not_finite_iff_infinite.mp fun _ ↦ hinf b.finiteDimensional_of_finite
+    let i := Infinite.natEmbedding (Module.Free.ChooseBasisIndex ℂ H)
+    let values (n : ℕ) : ℂ := (n : ℂ) * (‖b (i n)‖ : ℂ)
+    let l : H →ₗ[ℂ] ℂ := b.constr ℂ (Function.extend i values 0)
+    let h : H := (‖b (i 0)‖⁻¹ : ℂ) • b (i 0)
+    have hh : ‖h‖ = 1 := norm_smul_inv_norm (𝕜 := ℂ) (b.ne_zero _)
+    have hunbounded (M : ℝ) (hM : ∀ x, ‖l x • h‖ ≤ M * ‖x‖) : False := by
+      obtain ⟨n, hn⟩ := exists_nat_gt M
+      have hv : l (b (i n)) = values n := by
+        change b.constr ℂ (Function.extend i values 0) (b (i n)) = values n
+        rw [Module.Basis.constr_basis, i.injective.extend_apply]
+      have hbound := hM (b (i n))
+      rw [norm_smul, hh, mul_one, hv] at hbound
+      change ‖(n : ℂ) * (‖b (i n)‖ : ℂ)‖ ≤ M * ‖b (i n)‖ at hbound
+      rw [norm_mul, RCLike.norm_natCast, Complex.norm_real, Real.norm_of_nonneg (norm_nonneg _)]
+        at hbound
+      exact (not_le_of_gt hn) (le_of_mul_le_mul_right hbound (norm_pos_iff.mpr (b.ne_zero _)))
+    -- Extend the restriction of the functional to each finite span.
+    have happrox (s : Finset H) : ∃ g : StrongDual ℂ H, ∀ x ∈ s, g x = l x := by
+      let V := Submodule.span ℂ (s : Set H)
+      let lV : StrongDual ℂ V := (l.comp V.subtype).toContinuousLinearMap
+      obtain ⟨g, hg, -⟩ := exists_extension_norm_eq V lV
+      exact ⟨g, fun x hx ↦ hg ⟨x, Submodule.subset_span hx⟩⟩
+    choose g hg using happrox
+    let f (s : Finset H) : B := (g s).smulRight h
+    have hlim : Tendsto (fun s x ↦ f s x) atTop (𝓝 fun x ↦ l x • h) := by
+      refine tendsto_pi_nhds.mpr fun x ↦ tendsto_atTop_of_eventually_const (i₀ := {x}) ?_
+      intro s hs
+      change g s x • h = l x • h
+      rw [hg s x (Finset.singleton_subset_iff.mp hs)]
+    refine ⟨Finset H, inferInstance, inferInstance, inferInstance, f,
+      hcoe.cauchy_map_iff.mp hlim.cauchy_map, ?_, ?_⟩
+    · intro s hs
+      obtain ⟨M, hM⟩ := strongOperator_exists_unbounded_cauchy_norm_bound H _ hs
+      apply hunbounded M
+      intro x
+      refine le_of_tendsto ((tendsto_pi_nhds.mp hlim x).norm) (eventually_atTop.mpr ⟨s, ?_⟩)
+      intro t ht
+      exact (f t : H →L[ℂ] H).le_of_opNorm_le (hM _ ⟨t, ht, rfl⟩) x
+    · rintro ⟨T, hT⟩
+      apply hunbounded (@norm (H →L[ℂ] H) _ T)
+      intro x
+      have hx : T x = l x • h := tendsto_nhds_unique
+        (PointwiseConvergenceCLM.tendsto_iff_forall_tendsto.mp hT x) (tendsto_pi_nhds.mp hlim x)
+      rw [← hx]
+      exact (T : H →L[ℂ] H).le_opNorm x
 
-/-- Paper: Example C.1.4.6(1–2), p. 662. A separable Hilbert space and the operator-norm
+/-- Paper: Example C.1.4.6(1–2), p. 824. A separable Hilbert space and the operator-norm
 space of bounded endomorphisms of any Hilbert space are quasi-complete. -/
 theorem hilbert_quasiComplete_examples :
     (SeparableSpace H → IsFrechetTVS H ∧ QuasiCompleteSpace ℂ H) ∧
@@ -782,8 +971,8 @@ theorem hilbert_quasiComplete_examples :
 
 end Hilbert
 
--- TODO(paper-gap): Example C.1.4.6(3) refers to Theorem D.1.5.7 on Schwartz–Bruhat spaces.
--- TODO(paper-gap): Remark C.1.4.7 uses nuclear locally convex spaces from §C.2.4.
+-- Example C.1.4.6(3) is stated with the Schwartz–Bruhat spaces in AppD_SchwartzBruhat/Sec1b.
+-- The nuclear and Montel conclusions of Remark C.1.4.7 are in AppC_LCTVS/Sec2b.
 
 section InductiveLimits
 
@@ -791,7 +980,7 @@ variable {E : Type*} [AddCommGroup E] [Module ℂ E]
 variable {ι : Type*} {X : ι → Type*} [∀ k, AddCommGroup (X k)] [∀ k, Module ℂ (X k)]
   [∀ k, TopologicalSpace (X k)]
 
-/-- Paper: §C.1.5, p. 663. The final locally convex topology on a complex vector space
+/-- Paper: §C.1.5, p. 826. The final locally convex topology on a complex vector space
 is generated by all seminorms that are continuous on each source. On an algebraic direct
 sum or direct limit the maps are the canonical linear maps from its summands or stages. -/
 @[instance_reducible]
@@ -799,7 +988,7 @@ def locallyConvexFinalTopology (i : ∀ k, X k →ₗ[ℂ] E) : TopologicalSpace
   let p : SeminormFamily ℂ E {p : Seminorm ℂ E // ∀ k, Continuous (p ∘ i k)} := Subtype.val
   p.moduleFilterBasis.topology
 
-/-- Paper: §C.1.5, p. 663. For the identity map from a locally convex space the final
+/-- Paper: §C.1.5, p. 826. For the identity map from a locally convex space the final
 locally convex topology recovers the given topology. -/
 theorem locallyConvexFinalTopology_id [t : TopologicalSpace E] [PolynormableSpace ℂ E] :
     locallyConvexFinalTopology (X := fun _ : Unit ↦ E) (fun _ ↦ LinearMap.id) = t := by
@@ -811,7 +1000,88 @@ theorem locallyConvexFinalTopology_id [t : TopologicalSpace E] [PolynormableSpac
   rw [h]
   exact (PolynormableSpace.withSeminorms ℂ E).withSeminorms_eq.symm
 
-/-- Paper: Proposition C.1.5.1, p. 664. In a countable locally convex direct sum of
+open scoped ComplexOrder in
+/-- Paper: Equation (C.1.5.1), p. 826. The convex hulls of zero together with the unions
+of convex circled zero-neighborhoods embedded from the summands form a basis at zero. -/
+theorem locallyConvexDirectSum_hasBasis_zero [DecidableEq ι] [∀ k, PolynormableSpace ℂ (X k)] :
+    letI := locallyConvexFinalTopology (DirectSum.lof ℂ ι X)
+    (𝓝 (0 : ⨁ k, X k)).HasBasis
+      (fun U : (k : ι) → Set (X k) ↦ ∀ k, U k ∈ 𝓝 0 ∧ AbsConvex ℂ (U k))
+      (fun U ↦ absConvexHull ℂ (insert 0 (⋃ k, DirectSum.lof ℂ ι X k '' U k))) := by
+  classical
+  let D := ⨁ k, X k
+  let lof := DirectSum.lof ℂ ι X
+  let : TopologicalSpace D := locallyConvexFinalTopology lof
+  let P : SeminormFamily ℂ D {p : Seminorm ℂ D // ∀ k, Continuous (p ∘ lof k)} := Subtype.val
+  have hP : WithSeminorms P := ⟨rfl⟩
+  let : PolynormableSpace ℂ D := hP.toPolynormableSpace
+  have hlof (k : ι) : Continuous (lof k) := by
+    let : IsTopologicalAddGroup (X k) := PolynormableSpace.isTopologicalAddGroup ℂ (X k)
+    exact hP.continuous_of_continuous_comp (lof k) (fun p ↦ p.property k)
+  refine (PolynormableSpace.hasBasis_zero_ball ℂ D).to_hasBasis ?_ ?_
+  · intro p hp
+    let U (k : ι) := (p.comp (lof k)).ball 0 1
+    refine ⟨U, ?_, ?_⟩
+    · intro k
+      have hcomp : Continuous (p.comp (lof k)) := by
+        change Continuous ((p : D → ℝ) ∘ lof k)
+        exact hp.comp (hlof k)
+      exact ⟨Seminorm.ball_mem_nhds hcomp one_pos, (p.comp (lof k)).balanced_ball_zero 1,
+        (convex_RCLike_iff_convex_real (K := ℂ)).2 ((p.comp (lof k)).convex_ball 0 1)⟩
+    refine absConvexHull_min (insert_subset (p.mem_ball_self one_pos) ?_)
+      ⟨p.balanced_ball_zero 1, (convex_RCLike_iff_convex_real (K := ℂ)).2 (p.convex_ball 0 1)⟩
+    intro x hx
+    obtain ⟨k, y, hy, rfl⟩ := mem_iUnion.mp hx
+    simpa only [U, Seminorm.mem_ball_zero, Seminorm.comp_apply] using hy
+  · intro U hU
+    choose p hp hball using fun k ↦
+      (PolynormableSpace.hasBasis_zero_ball ℂ (X k)).mem_iff.mp (hU k).1
+    let q := directSumSeminorm p
+    have hq : Continuous q := by
+      refine hP.continuous_seminorm ⟨q, fun k ↦ ?_⟩
+      have heq : (q : D → ℝ) ∘ lof k = p k := funext (directSumSeminorm_lof p k)
+      rw [heq]
+      exact hp k
+    refine ⟨q, hq, ?_⟩
+    intro x hx
+    rw [Seminorm.mem_ball_zero] at hx
+    let H := absConvexHull ℂ (insert 0 (⋃ k, lof k '' U k))
+    have hzero : 0 ∈ H := subset_absConvexHull (mem_insert _ _)
+    change x ∈ H
+    rcases x.support.eq_empty_or_nonempty with hs | hs
+    · exact DFinsupp.support_eq_empty.mp hs ▸ hzero
+    -- Allocate the slack in the seminorm bound across the finite support.
+    let δ := (1 - q x) / (x.support.card : ℝ)
+    have hcard : 0 < (x.support.card : ℝ) := Nat.cast_pos.mpr hs.card_pos
+    have hδ : 0 < δ := div_pos (sub_pos.mpr hx) hcard
+    let w (k : ι) := p k (x k) + δ
+    have hw (k : ι) : 0 < w k := add_pos_of_nonneg_of_pos (apply_nonneg (p k) _) hδ
+    have hweight : ∑ k ∈ x.support, w k = 1 := by
+      simp only [w, Finset.sum_add_distrib, Finset.sum_const, nsmul_eq_mul, δ,
+        mul_div_cancel₀ _ hcard.ne', ← directSumSeminorm_apply p x _ Subset.rfl]
+      exact add_sub_cancel (q x) 1
+    let z (k : ι) : X k := (w k)⁻¹ • x k
+    have hz (k : ι) : lof k (z k) ∈ H := by
+      apply subset_absConvexHull
+      refine mem_insert_of_mem _ (mem_iUnion.mpr ⟨k, z k, hball k ?_, rfl⟩)
+      rw [Seminorm.mem_ball_zero]
+      change p k ((w k)⁻¹ • x k) < 1
+      rw [RCLike.real_smul_eq_coe_smul (K := ℂ), map_smul_eq_mul,
+        RCLike.norm_of_nonneg (K := ℂ) (inv_pos.mpr (hw k)).le, ← div_eq_inv_mul, div_lt_one (hw k)]
+      exact lt_add_of_pos_right _ hδ
+    have hconv : Convex ℝ H := (convex_RCLike_iff_convex_real (K := ℂ)).1 convex_absConvexHull
+    have hsum : (∑ k ∈ x.support, w k • lof k (z k)) = x := by
+      calc
+        _ = ∑ k ∈ x.support, lof k (x k) := by
+          apply Finset.sum_congr rfl
+          intro k _
+          rw [← LinearMap.map_smul_of_tower]
+          exact congrArg (lof k) (smul_inv_smul₀ (hw k).ne' (x k))
+        _ = x := DirectSum.sum_support_of x
+    rw [← hsum]
+    exact hconv.sum_mem (fun k _ ↦ (hw k).le) hweight (fun k _ ↦ hz k)
+
+/-- Paper: Proposition C.1.5.1, p. 827. In a countable locally convex direct sum of
 normed spaces, the intersection of suitably rescaled zero-neighborhoods is a zero-neighborhood.
 Deviation: Both sequences are indexed starting at zero. -/
 theorem exists_rescale_directSum_nhds (Y : ℕ → Type*) [∀ k, NormedAddCommGroup (Y k)]
@@ -890,7 +1160,7 @@ variable {E : Type*} [AddCommGroup E] [Module ℂ E] [tE : TopologicalSpace E]
 variable {X : ℕ → Type*} [∀ k, AddCommGroup (X k)] [∀ k, Module ℂ (X k)]
   [∀ k, TopologicalSpace (X k)]
 
-/-- Paper: §C.1.5, p. 664. The maps into the limit identify the algebraic stages with a
+/-- Paper: §C.1.5, p. 826. The maps into the limit identify the algebraic stages with a
 rising union, and the limit carries their final locally convex topology. The stage
 injections need only be continuous. -/
 structure IsInjectiveLCLimit (j : ∀ k, X k →L[ℂ] X (k+1)) (i : ∀ k, X k →L[ℂ] E) : Prop where
@@ -899,7 +1169,7 @@ structure IsInjectiveLCLimit (j : ∀ k, X k →L[ℂ] X (k+1)) (i : ∀ k, X k 
   exhaustive : ∀ x : E, ∃ k, x ∈ range (i k)
   topology_eq : tE = locallyConvexFinalTopology (fun k ↦ (i k).toLinearMap)
 
-/-- Paper: §C.1.5, p. 664. A constant sequence with identity transition maps presents
+/-- Paper: §C.1.5, p. 826. A constant sequence with identity transition maps presents
 the original locally convex space as its limit. -/
 theorem isInjectiveLCLimit_const [PolynormableSpace ℂ E] :
     IsInjectiveLCLimit (X := fun _ ↦ E) (fun _ ↦ ContinuousLinearMap.id ℂ E)
@@ -1050,7 +1320,39 @@ private theorem IsInjectiveLCLimit.exists_seminorm_ge_of_vanishing_on_stages
   rw [Seminorm.iSup_apply hb]
   exact ciSup_le fun n ↦ hM k n y
 
-/-- Paper: Remark C.1.3.3, p. 660. A strict countable limit of complete Hausdorff
+/-- Paper: Remark C.1.3.3, p. 819. The locally convex inductive limit of a sequence of
+Hausdorff locally convex spaces is Hausdorff if each transition map is a topological embedding. -/
+theorem IsInjectiveLCLimit.t2Space_of_isEmbedding
+    [∀ k, T2Space (X k)] [∀ k, PolynormableSpace ℂ (X k)]
+    {j : ∀ k, X k →L[ℂ] X (k+1)} {i : ∀ k, X k →L[ℂ] E} (h : IsInjectiveLCLimit j i)
+    (hj : ∀ k, IsEmbedding (j k)) : T2Space E := by
+  let : ∀ k, IsTopologicalAddGroup (X k) := fun k ↦
+    PolynormableSpace.isTopologicalAddGroup ℂ (X k)
+  have hP : WithSeminorms
+      (Subtype.val : {p : Seminorm ℂ E // ∀ k, Continuous (p ∘ i k)} → Seminorm ℂ E) :=
+    ⟨h.topology_eq⟩
+  let : IsTopologicalAddGroup E := hP.isTopologicalAddGroup
+  have : T1Space E := hP.T1_of_separating (by
+    intro x hx
+    obtain ⟨k, y, rfl⟩ := h.exhaustive x
+    have hy : y ≠ 0 := fun hzero ↦ hx ((congrArg (i k) hzero).trans (map_zero (i k)))
+    obtain ⟨p, hp⟩ := (PolynormableSpace.withSeminorms ℂ (X k)).separating_of_T1 y hy
+    obtain ⟨q, hq, heq⟩ := h.seminorm_extension hj k p.val p.property
+    refine ⟨⟨q, fun n ↦ hq.comp (i n).continuous⟩, ?_⟩
+    change q (i k y) ≠ 0
+    exact fun hzero ↦ hp ((DFunLike.congr_fun heq y).symm.trans hzero))
+  infer_instance
+
+/-- Paper: Remark C.1.3.3, p. 819. For a strict countable system, the locally convex
+limit topology is coarser than or equal to the final topology of the underlying spaces. -/
+theorem IsInjectiveLCLimit.finalTopology_le
+    [∀ k, T2Space (X k)] [∀ k, IsTopologicalAddGroup (X k)] [∀ k, PolynormableSpace ℂ (X k)]
+    {j : ∀ k, X k →L[ℂ] X (k+1)} {i : ∀ k, X k →L[ℂ] E} (h : IsInjectiveLCLimit j i)
+    (hj : ∀ k, IsEmbedding (j k)) :
+    (⨆ k, TopologicalSpace.coinduced (i k) inferInstance) ≤ (inferInstance : TopologicalSpace E) := by
+  exact iSup_le fun k ↦ (i k).continuous.coinduced_le
+
+/-- Paper: Remark C.1.3.3, p. 819. A strict countable limit of complete Hausdorff
 locally convex spaces is complete. If the stages are Fréchet and each inclusion
 is proper, the limit is nonmetrizable.
 Deviation: Stated here after introducing the inductive limit. -/
@@ -1149,7 +1451,7 @@ theorem strictLCLimit_complete_nonmetrizable [IsTopologicalAddGroup E]
   obtain ⟨z, hz⟩ := hy
   exact ⟨z, h.injective (k+1) ((DFunLike.congr_fun (h.compatible k) z).trans hz)⟩
 
-/-- Paper: Definition C.1.5.2, p. 664. An LF-space is Hausdorff and is a countable
+/-- Paper: Definition C.1.5.2, p. 827. An LF-space is Hausdorff and is a countable
 locally convex inductive limit of Fréchet spaces.
 Deviation: We use the equivalent injective presentation justified just after the definition
 by quotienting the stages by the kernels of their maps to the limit. -/
@@ -1158,7 +1460,7 @@ def IsLFSpace (E : Type u) [AddCommGroup E] [Module ℂ E] [TopologicalSpace E] 
     (_ : ∀ k, TopologicalSpace (X k)), (∀ k, IsFrechetTVS (X k)) ∧
       ∃ (j : ∀ k, X k →L[ℂ] X (k+1)) (i : ∀ k, X k →L[ℂ] E), IsInjectiveLCLimit j i
 
-/-- Paper: Example C.1.4.6(4), p. 662. A strict LF-space is exhausted by increasing
+/-- Paper: Example C.1.4.6(4), p. 824. A strict LF-space is exhausted by increasing
 Fréchet subspaces and has their final locally convex topology.
 Deviation: The stages are their images in the limit with the subspace topology, using
 the embedding property stated in the example. -/
@@ -1166,7 +1468,7 @@ def IsStrictLFSpace (E : Type*) [AddCommGroup E] [Module ℂ E] [t : Topological
   T2Space E ∧ ∃ S : ℕ → Submodule ℂ E, Monotone S ∧ (∀ k, IsFrechetTVS (S k)) ∧
     (∀ x : E, ∃ k, x ∈ S k) ∧ t = locallyConvexFinalTopology (fun k ↦ (S k).subtype)
 
-/-- Paper: Definition C.1.5.2, p. 664. A Fréchet space is an LF-space via its constant
+/-- Paper: Definition C.1.5.2, p. 827. A Fréchet space is an LF-space via its constant
 defining sequence. -/
 theorem isLFSpace_of_isFrechetTVS (hE : IsFrechetTVS E) : IsLFSpace E := by
   obtain ⟨hadd, hpoly, hmetr, hcomplete⟩ := hE
@@ -1175,10 +1477,8 @@ theorem isLFSpace_of_isFrechetTVS (hE : IsFrechetTVS E) : IsLFSpace E := by
     fun _ ↦ ContinuousLinearMap.id ℂ E, fun _ ↦ ContinuousLinearMap.id ℂ E, ?_⟩
   exact isInjectiveLCLimit_const
 
-/-- Paper: Example C.1.4.6(4), p. 662. Strict LF-spaces are LF-spaces and a closed
-quotient of an LF-space is LF.
-Deviation: Hausdorffness in Definition C.1.5.2 requires the subspace defining the
-quotient to be closed. -/
+/-- Paper: Example C.1.4.6(4), p. 824. Strict LF-spaces are LF-spaces and a closed
+quotient of an LF-space is LF. The Hausdorff quotient assertion is on p. 825. -/
 theorem lfSpace_quotient_properties :
     (IsStrictLFSpace E → IsLFSpace E) ∧
       (IsLFSpace E → ∀ M : Submodule ℂ E, IsClosed (M : Set E) → IsLFSpace (E ⧸ M)) := by
@@ -1551,7 +1851,7 @@ private theorem incomplete_finiteRowQuotient :
   rw [show (⇑(x.val.1 i)) = (fun _ ↦ 1) from funext hconst] at hlim
   exact one_ne_zero (tendsto_nhds_unique tendsto_const_nhds hlim)
 
-/-- Paper: Example C.1.4.6(4), p. 663. A Hausdorff quotient of a strict LF-space can
+/-- Paper: Example C.1.4.6(4), p. 824. A Hausdorff quotient of a strict LF-space can
 fail to be strict. -/
 theorem exists_quotient_not_strictLF :
     ∃ (E : Type) (_ : AddCommGroup E) (_ : Module ℂ E) (_ : TopologicalSpace E),
@@ -1605,7 +1905,7 @@ private theorem IsInjectiveLCLimit.exists_seminorm_vanishing_on_stage
       _ = ‖φ (t z)‖ := he (t z)
       _ = 0 := norm_eq_zero.mpr (hzero (t z) ⟨z, rfl⟩)
 
-/-- Paper: Proposition C.1.5.3, p. 664. In a strict limit with closed stage embeddings
+/-- Paper: Proposition C.1.5.3, p. 828. In a strict limit with closed stage embeddings
 a subset is bounded exactly when it is the image of a bounded subset of a single stage. -/
 theorem isVonNBounded_iff_bounded_stage [∀ k, T2Space (X k)] [∀ k, PolynormableSpace ℂ (X k)]
     {j : ∀ k, X k →L[ℂ] X (k+1)} {i : ∀ k, X k →L[ℂ] E} (h : IsInjectiveLCLimit j i)
@@ -1646,7 +1946,7 @@ theorem isVonNBounded_iff_bounded_stage [∀ k, T2Space (X k)] [∀ k, Polynorma
   · rintro ⟨k, A, hA, rfl⟩
     exact hA.image (i k)
 
-/-- Paper: Lemma C.1.5.4, p. 665. If a Hausdorff topological vector space is exhausted
+/-- Paper: Lemma C.1.5.4, p. 828. If a Hausdorff topological vector space is exhausted
 by rising images of Fréchet spaces under continuous linear injections, every continuous
 linear map into it from a Fréchet space factors continuously through one stage.
 Deviation: The sequence is indexed starting at zero. -/
@@ -1707,8 +2007,6 @@ theorem frechet_factorization [IsTopologicalAddGroup E] [ContinuousSMul ℂ E] [
   refine ⟨k, ((ContinuousLinearMap.snd ℂ F (X k)).comp (G k).subtypeL).comp inv, ?_⟩
   ext x
   exact (hg k (inv x)).symm.trans (congrArg u (e.apply_symm_apply x))
-
--- TODO(paper-gap): On p. 665 the second Baire argument only establishes a dense union.
 
 /-- A linear map out of a countable locally convex limit is continuous if it is
 continuous on every stage, even when the target only has a topological additive group
@@ -1799,7 +2097,7 @@ private theorem IsInjectiveLCLimit.continuous_of_stages
     hWsub (setOfPred_gauge_lt_one_subset_self hWconv (mem_iUnion.mpr ⟨0, hS₀ 0⟩)
       hWabs (g.mem_ball_zero.mp hx))
 
-/-- Paper: Theorem C.1.5.5, p. 665. A continuous linear surjection onto an LF-space
+/-- Paper: Theorem C.1.5.5, p. 829. A continuous linear surjection onto an LF-space
 is open if its Hausdorff source is exhausted by rising continuous linear images of
 Fréchet spaces. -/
 theorem isOpenMap_of_surjective_toLF (hE : IsLFSpace E)
@@ -1851,7 +2149,7 @@ theorem isOpenMap_of_surjective_toLF (hE : IsLFSpace E)
     simpa only [Function.comp_def, LinearEquiv.coe_coe, heq] using g.continuous.comp w.continuous
   exact (e.toEquiv.continuous_symm_iff.mp hc).comp q.ker.isOpenQuotientMap_mkQ.isOpenMap
 
-/-- Paper: Definition C.1.5.6, p. 666. Take the final locally convex topology on the
+/-- Paper: Definition C.1.5.6, p. 830. Take the final locally convex topology on the
 subspace from its intersections with the stages. Each intersection has the topology
 induced from its own stage. -/
 @[instance_reducible]
@@ -1860,14 +2158,14 @@ def limitSubspaceTopology (i : ∀ k, X k →L[ℂ] E) (F : Submodule ℂ E) : T
     (i k).toLinearMap.restrict (fun _ hx ↦ hx)
   locallyConvexFinalTopology inclusion
 
-/-- Paper: Definition C.1.5.6, p. 666. A closed subspace of an LF-space is a limit
+/-- Paper: Definition C.1.5.6, p. 830. A closed subspace of an LF-space is a limit
 subspace if its inherited topology agrees with the locally convex inductive limit
 topology from the chosen defining sequence. -/
 def IsLimitSubspace (i : ∀ k, X k →L[ℂ] E) (F : Submodule ℂ E) : Prop :=
   IsClosed (F : Set E) ∧ (inferInstance : TopologicalSpace F) = limitSubspaceTopology i F
 
 set_option linter.unusedVariables false in
-/-- Paper: Definition C.1.5.6, p. 666. The whole LF-space is a limit subspace for
+/-- Paper: Definition C.1.5.6, p. 830. The whole LF-space is a limit subspace for
 every injective defining sequence. -/
 theorem isLimitSubspace_top [T2Space E] (hX : ∀ k, IsFrechetTVS (X k))
     {j : ∀ k, X k →L[ℂ] X (k+1)} {i : ∀ k, X k →L[ℂ] E} (h : IsInjectiveLCLimit j i) :
@@ -1929,155 +2227,1653 @@ theorem IsLFSpace.barrelled {E : Type*} [AddCommGroup E] [Module ℂ E]
     infer_instance
   exact (p.comp (i k).toLinearMap).continuous_of_lowerSemicontinuous (hp.comp (i k).continuous)
 
-/-- Paper: Example C.1.5.7, p. 666. Some countable locally convex direct sum of Banach
-spaces has a closed linear subspace which, in its subspace topology, is not an LF-space. -/
-theorem exists_closed_subspace_not_LF :
-    ∃ (Y : ℕ → Type) (_ : ∀ k, NormedAddCommGroup (Y k)) (_ : ∀ k, NormedSpace ℂ (Y k))
-      (_ : ∀ k, CompleteSpace (Y k)),
-      letI := locallyConvexFinalTopology (DirectSum.lof ℂ ℕ Y)
-      ∃ F : Submodule ℂ (⨁ k, Y k), IsClosed (F : Set (⨁ k, Y k)) ∧ ¬ IsLFSpace F := by
+section
+
+/-- A seminorm continuous on every trace of a Fréchet presentation is continuous on
+the trace of any Fréchet stage mapping into the same limit. -/
+private theorem limitSubspaceTopology_eq_of_presentations_stage
+    {E D : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
+    [IsTopologicalAddGroup E] [ContinuousSMul ℂ E] [T2Space E]
+    [AddCommGroup D] [Module ℂ D] [TopologicalSpace D]
+    {Y : ℕ → Type*} [∀ k, AddCommGroup (Y k)] [∀ k, Module ℂ (Y k)] [∀ k, TopologicalSpace (Y k)]
+    (hD : IsFrechetTVS D) (u : D →L[ℂ] E) (hY : ∀ k, IsFrechetTVS (Y k))
+    {l : ∀ k, Y k →L[ℂ] Y (k+1)} {v : ∀ k, Y k →L[ℂ] E} (h : IsInjectiveLCLimit l v)
+    (F : Submodule ℂ E) (p : Seminorm ℂ F)
+    (hp : ∀ k, Continuous (fun x : F.comap (v k).toLinearMap ↦ p ⟨v k x, x.property⟩)) :
+    Continuous (fun x : F.comap u.toLinearMap ↦ p ⟨u x, x.property⟩) := by
+  have hr (k : ℕ) : range (v k) ⊆ range (v (k+1)) := by
+    rintro _ ⟨x, rfl⟩
+    exact ⟨l k x, DFunLike.congr_fun (h.compatible k) x⟩
+  obtain ⟨k, w, hw⟩ := frechet_factorization hY v h.injective hr h.exhaustive hD u
+  have hw_apply (x : D) : v k (w x) = u x := DFunLike.congr_fun hw x
+  have htrace (x : D) (hx : x ∈ F.comap u.toLinearMap) : w x ∈ F.comap (v k).toLinearMap := by
+    change v k (w x) ∈ F
+    rw [hw_apply]
+    exact hx
+  refine ((hp k).comp (w.restrict htrace).continuous).congr fun x ↦ ?_
+  exact congrArg (fun y : F ↦ p y) (Subtype.ext (hw_apply x.val))
+
+/-- Paper: Definition C.1.5.6, p. 830. The trace limit topology on a closed
+subspace of an LF-space is independent of the injective Fréchet presentation. -/
+theorem limitSubspaceTopology_eq_of_presentations [T2Space E]
+    {Y : ℕ → Type*} [∀ k, AddCommGroup (Y k)] [∀ k, Module ℂ (Y k)] [∀ k, TopologicalSpace (Y k)]
+    (hX : ∀ k, IsFrechetTVS (X k)) (hY : ∀ k, IsFrechetTVS (Y k))
+    {j : ∀ k, X k →L[ℂ] X (k+1)} {i : ∀ k, X k →L[ℂ] E} (h : IsInjectiveLCLimit j i)
+    {l : ∀ k, Y k →L[ℂ] Y (k+1)} {v : ∀ k, Y k →L[ℂ] E} (h' : IsInjectiveLCLimit l v)
+    (F : Submodule ℂ E) (hF : IsClosed (F : Set E)) :
+    limitSubspaceTopology i F = limitSubspaceTopology v F := by
+  -- The stage factorizations restrict to the traces of any submodule.
+  have _ := hF
+  have hP : WithSeminorms
+      (Subtype.val : {p : Seminorm ℂ E // ∀ k, Continuous (p ∘ i k)} → Seminorm ℂ E) :=
+    ⟨h.topology_eq⟩
+  let : IsTopologicalAddGroup E := hP.isTopologicalAddGroup
+  let : ContinuousSMul ℂ E := hP.continuousSMul
+  suffices heq :
+      (fun p : Seminorm ℂ F ↦ ∀ k, Continuous (fun x : F.comap (i k).toLinearMap ↦
+        p ⟨i k x, x.property⟩)) =
+      (fun p : Seminorm ℂ F ↦ ∀ k, Continuous (fun x : F.comap (v k).toLinearMap ↦
+        p ⟨v k x, x.property⟩)) by
+    exact congrArg (fun P : Seminorm ℂ F → Prop ↦
+      (SeminormFamily.moduleFilterBasis (Subtype.val : {p // P p} → Seminorm ℂ F)).topology) heq
+  funext p
+  exact propext ⟨fun hp k ↦ limitSubspaceTopology_eq_of_presentations_stage (hY k) (v k) hX h F p hp,
+    fun hp k ↦ limitSubspaceTopology_eq_of_presentations_stage (hX k) (i k) hY h' F p hp⟩
+
+end
+
+section GrothendieckExample
+
+open scoped ENNReal
+
+local notation "MatrixLp" => lp (fun _ : ℕ+ × ℕ+ ↦ ℂ)
+local notation "SumLp" q:max => (⨁ _ : ℕ+, MatrixLp q)
+
+/-- Paper: Example C.1.5.7, p. 830. The nth matrix weight is jⁿ above row n
+and iⁿ from row n onward. All three indices start at one. -/
+def kotheWeight (n i j : ℕ+) : ℕ :=
+  (if i < n then j.val else i.val) ^ n.val
+
+/-- Paper: Example C.1.5.7, p. 830. At the first stage every entry in row i has weight i. -/
+theorem kotheWeight_one (i j : ℕ+) : kotheWeight 1 i j = i.val := by
+  change (if i < (1 : ℕ+) then j.val else i.val) ^ (1 : ℕ) = i.val
+  rw [ite_eq_right not_lt_one, pow_one]
+
+/-- Paper: Example C.1.5.7, p. 830. The product subspace F′ = J(ker u) is generated
+by weighted copies of a single matrix whose columns each sum to zero. Membership in
+the product of ℓ^p spaces imposes the weighted summability condition at every stage. -/
+def kotheKernelImage (p : ℝ≥0∞) : Submodule ℂ (ℕ+ → MatrixLp p) :=
+  Submodule.span ℂ {w | ∃ x : ℕ+ × ℕ+ → ℂ,
+    (∀ n i j : ℕ+, w n (i, j) = (kotheWeight n i j : ℂ) * x (i, j)) ∧
+    ∀ j, HasSum (fun i ↦ x (i, j)) 0}
+
+/-- Paper: Example C.1.5.7, p. 830. The weight relations and zero column sums
+characterize the kernel image exactly. -/
+theorem mem_kotheKernelImage_iff (p : ℝ≥0∞) (w : ℕ+ → MatrixLp p) :
+    w ∈ kotheKernelImage p ↔ ∃ x : ℕ+ × ℕ+ → ℂ,
+      (∀ n i j : ℕ+, w n (i, j) = (kotheWeight n i j : ℂ) * x (i, j)) ∧
+      ∀ j, HasSum (fun i ↦ x (i, j)) 0 := by
+  delta kotheKernelImage
+  refine ⟨?_, fun hw ↦ Submodule.subset_span hw⟩
+  intro hw
+  induction hw using Submodule.span_induction with
+  | mem _ hw => exact hw
+  | zero =>
+    refine ⟨fun _ ↦ 0, fun n i j ↦ ?_, fun _ ↦ hasSum_zero⟩
+    simp only [Pi.zero_apply, lp.coeFn_zero, mul_zero]
+  | add v w _ _ hv hw =>
+    obtain ⟨x, hx, hxsum⟩ := hv
+    obtain ⟨y, hy, hysum⟩ := hw
+    refine ⟨fun ij ↦ x ij + y ij, fun n i j ↦ ?_, fun j ↦ ?_⟩
+    · simp only [Pi.add_apply, lp.coeFn_add, hx n i j, hy n i j, mul_add]
+    · simpa only [add_zero] using (hxsum j).add (hysum j)
+  | smul c v _ hv =>
+    obtain ⟨x, hx, hxsum⟩ := hv
+    refine ⟨fun ij ↦ c * x ij, fun n i j ↦ ?_, fun j ↦ ?_⟩
+    · simp only [Pi.smul_apply, lp.coeFn_smul, smul_eq_mul, hx n i j]
+      exact mul_left_comm _ _ _
+    · simpa only [mul_zero] using (hxsum j).mul_left c
+
+local instance instKotheExponentSec1 (r : ℝ≥0∞) [h : Fact (1 < r)] : Fact (1 ≤ r) :=
+  ⟨h.out.le⟩
+
+variable (p q : ℝ≥0∞) [Fact (1 < p)] [Fact (1 < q)] [p.HolderConjugate q]
+
+/-- Paper: Example C.1.5.7, p. 830. A product vector acts on the direct sum by the
+complex bilinear ℓ^p–ℓ^q pairing on its finitely many occupied summands. -/
+def kothePairing (w : ℕ+ → MatrixLp p) : SumLp q →ₗ[ℂ] ℂ :=
+  DirectSum.toModule ℂ ℕ+ ℂ fun n ↦
+    (lp.dualPairing p q (fun _ ↦ ContinuousLinearMap.mul ℂ ℂ) (K := 1)
+      (fun _ ↦ ContinuousLinearMap.opNorm_mul_le ℂ ℂ) (w n)).toLinearMap
+
+/-- Paper: Example C.1.5.7, p. 830. On a single summand the product functional
+is the sum of the products of the matrix entries. -/
+theorem kothePairing_lof (w : ℕ+ → MatrixLp p) (n : ℕ+) (v : MatrixLp q) :
+    kothePairing p q w (DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q) n v) =
+      ∑' ij, w n ij * v ij := by
+  delta kothePairing
+  rw [DirectSum.toModule_lof]
+  exact lp.dualPairing_apply (fun _ ↦ ContinuousLinearMap.mul ℂ ℂ) (K := 1)
+    (fun _ ↦ ContinuousLinearMap.opNorm_mul_le ℂ ℂ) (w n) v
+
+/-- Paper: Example C.1.5.7, p. 830. The subspace F of the direct sum is the
+annihilator of the embedded column-sum kernel F′. -/
+def kotheAnnihilator : Submodule ℂ (SumLp q) :=
+  ⨅ w : kotheKernelImage p, (kothePairing p q w.val).ker
+
+/-- Paper: Example C.1.5.7, p. 830. A single unweighted column sum is a continuous
+linear functional of the first weighted matrix. -/
+private theorem isClosed_kotheKernelImage_column {p : ℝ≥0∞} [Fact (1 < p)]
+    (hp : p < ⊤) (j : ℕ+) :
+    ∃ f : MatrixLp p →L[ℂ] ℂ,
+      ∀ w, HasSum (fun i : ℕ+ ↦ w (i, j) * (i.val : ℂ)⁻¹) (f w) := by
+  let q := ENNReal.conjExponent p
+  have hpr : 1 < p.toReal := by
+    simpa only [ENNReal.toReal_one] using
+      (ENNReal.toReal_lt_toReal ENNReal.one_ne_top hp.ne).2 (Fact.out : 1 < p)
+  let : p.HolderConjugate q := ENNReal.HolderConjugate.conjExponent (Fact.out : 1 < p).le
+  let : Fact (1 ≤ q) := ⟨ENNReal.HolderConjugate.one_le q p⟩
+  have hqr : 1 < q.toReal := (ENNReal.HolderConjugate.toReal (q := q) hpr).symm.lt
+  let c (ij : ℕ+ × ℕ+) : ℂ := if ij.2 = j then (ij.1.val : ℂ)⁻¹ else 0
+  have hc {ij : ℕ+ × ℕ+} (hij : ij ∉ range (fun i : ℕ+ ↦ (i, j))) : c ij = 0 := by
+    have hne : ij.2 ≠ j := fun h ↦ hij ⟨ij.1, Prod.ext rfl h.symm⟩
+    exact ite_eq_right hne
+  have hc_mem : Memℓp c q := by
+    apply memℓp_gen
+    apply ((Prod.mk_left_injective j).summable_iff (f := fun ij ↦ ‖c ij‖ ^ q.toReal)
+      (fun ij hij ↦ by rw [hc hij, norm_zero, Real.zero_rpow (zero_lt_one.trans hqr).ne'])).mp
+    change Summable (fun i : ℕ+ ↦ ‖c (i, j)‖ ^ q.toReal)
+    simpa only [c, ite_eq_left (show j = j from rfl), norm_inv, Complex.norm_natCast,
+      Function.comp_def, Real.inv_rpow (Nat.cast_nonneg _)] using
+      (Real.summable_nat_rpow_inv.mpr hqr).comp_injective PNat.coe_injective
+  let b (_ : ℕ+ × ℕ+) := ContinuousLinearMap.mul ℂ ℂ
+  have hb (ij : ℕ+ × ℕ+) : ‖b ij‖ ≤ 1 := ContinuousLinearMap.opNorm_mul_le ℂ ℂ
+  let v : MatrixLp q := ⟨c, hc_mem⟩
+  refine ⟨(lp.dualPairing p q b (K := 1) hb).flip v, fun w ↦ ?_⟩
+  have hsum : HasSum (fun ij ↦ w ij * c ij) (∑' ij, w ij * c ij) :=
+    (lp.memℓp (lp.holder 1 b hb w v)).summable_of_one.hasSum
+  change HasSum (fun i : ℕ+ ↦ w (i, j) * (i.val : ℂ)⁻¹) (∑' ij, w ij * c ij)
+  have hsum_col : HasSum (fun i : ℕ+ ↦ w (i, j) * c (i, j)) (∑' ij, w ij * c ij) :=
+    ((Prod.mk_left_injective j).hasSum_iff
+      (f := fun ij ↦ w ij * c ij) (fun ij hij ↦ by rw [hc hij, mul_zero])).mpr hsum
+  simpa only [c, ite_eq_left (show j = j from rfl)] using hsum_col
+
+/-- Paper: Example C.1.5.7, p. 830. The embedded kernel is closed in the product
+of the ℓ^p spaces. -/
+theorem isClosed_kotheKernelImage (hp : p < ⊤) :
+    IsClosed (kotheKernelImage p : Set (ℕ+ → MatrixLp p)) := by
+  choose column hcolumn using isClosed_kotheKernelImage_column hp
+  let entry (n : ℕ+) (ij : ℕ+ × ℕ+) : (ℕ+ → MatrixLp p) →L[ℂ] ℂ :=
+    (lp.evalCLM ℂ (fun _ : ℕ+ × ℕ+ ↦ ℂ) p ij).comp (ContinuousLinearMap.proj n)
+  let unweight (w : ℕ+ → MatrixLp p) (ij : ℕ+ × ℕ+) :=
+    w 1 ij * (ij.1.val : ℂ)⁻¹
+  let relation (n : ℕ+) (ij : ℕ+ × ℕ+) :=
+    entry n ij - ((kotheWeight n ij.1 ij.2 : ℂ) * (ij.1.val : ℂ)⁻¹) • entry 1 ij
+  let columnCheck (j : ℕ+) : (ℕ+ → MatrixLp p) →L[ℂ] ℂ :=
+    (column j).comp (ContinuousLinearMap.proj 1)
+  let S : Submodule ℂ (ℕ+ → MatrixLp p) :=
+    (⨅ n, ⨅ ij, (relation n ij).ker) ⊓
+      (⨅ j, (columnCheck j).ker)
+  have hS (w : ℕ+ → MatrixLp p) : w ∈ S ↔
+      (∀ n ij, w n ij = (kotheWeight n ij.1 ij.2 : ℂ) * unweight w ij) ∧
+        ∀ j, column j (w 1) = 0 := by
+    simp only [S, Submodule.mem_inf, Submodule.mem_iInf, LinearMap.mem_ker,
+      ContinuousLinearMap.coe_coe]
+    change ((∀ n ij, w n ij -
+      ((kotheWeight n ij.1 ij.2 : ℂ) * (ij.1.val : ℂ)⁻¹) * w 1 ij = 0) ∧
+        ∀ j, column j (w 1) = 0) ↔ _
+    simp only [sub_eq_zero, mul_right_comm _ _ (w 1 _), mul_assoc, unweight]
+  have heq : kotheKernelImage p = S := by
+    apply le_antisymm
+    · apply Submodule.span_le.mpr
+      rintro w ⟨x, hweight, hsum⟩
+      have hfirst (ij : ℕ+ × ℕ+) : unweight w ij = x ij := by
+        have hweightOne : kotheWeight 1 ij.1 ij.2 = ij.1.val := by
+          change (if ij.1 < (1 : ℕ+) then ij.2.val else ij.1.val) ^ (1 : ℕ) = ij.1.val
+          rw [ite_eq_right (not_lt_of_ge one_le), pow_one]
+        have hi : (ij.1.val : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr ij.1.ne_zero
+        change w 1 ij * (ij.1.val : ℂ)⁻¹ = x ij
+        rw [hweight 1 ij.1 ij.2, hweightOne, mul_right_comm, mul_inv_cancel₀ hi, one_mul]
+      refine (hS w).2 ⟨fun n ij ↦ (hfirst ij).symm ▸ hweight n ij.1 ij.2, fun j ↦ ?_⟩
+      exact (hcolumn j (w 1)).unique (by simpa only [← hfirst] using hsum j)
+    · intro w hw
+      obtain ⟨hweight, hsum⟩ := (hS w).1 hw
+      exact Submodule.subset_span ⟨unweight w, fun n i j ↦ hweight n (i, j),
+        fun j ↦ hsum j ▸ hcolumn j (w 1)⟩
+  have hrel : IsClosed (⋂ (n : ℕ+) (ij : ℕ+ × ℕ+),
+      ((relation n ij).ker : Set (ℕ+ → MatrixLp p))) :=
+    isClosed_iInter fun n ↦ isClosed_iInter fun ij ↦ (relation n ij).isClosed_ker
+  have hcol : IsClosed (⋂ j : ℕ+, ((columnCheck j).ker : Set (ℕ+ → MatrixLp p))) :=
+    isClosed_iInter fun j ↦ (columnCheck j).isClosed_ker
+  rw [heq]
+  simp only [S, Submodule.coe_inf, Submodule.coe_iInf]
+  exact hrel.inter hcol
+
+local notation "sumLpTopology" q:max =>
+  locallyConvexFinalTopology (DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q))
+
+/-- A continuous functional on a matrix summand is represented by its values on the
+coordinate unit vectors. Testing on finitely supported matrices bounds the coefficient
+matrix in ℓ^p. -/
+private theorem kotheProduct_equiv_dual_representation (p q : ℝ≥0∞)
+    [Fact (1 < p)] [Fact (1 < q)] [p.HolderConjugate q]
+    (f : MatrixLp q →L[ℂ] ℂ) :
+    ∃ a : MatrixLp p, ∀ v : MatrixLp q, f v = ∑' i, a i * v i := by
   classical
-  let B : Type := lp (fun _ : ℕ × ℕ ↦ ℂ) ⊤
-  let Y : ℕ → Type := fun _ ↦ B
-  refine ⟨Y, fun _ ↦ inferInstanceAs (NormedAddCommGroup B),
-    fun _ ↦ inferInstanceAs (NormedSpace ℂ B), fun _ ↦ inferInstanceAs (CompleteSpace B), ?_⟩
-  let D := ⨁ k, Y k
-  let lof := DirectSum.lof ℂ ℕ Y
-  let : TopologicalSpace D := locallyConvexFinalTopology lof
-  let P : SeminormFamily ℂ D {p : Seminorm ℂ D // ∀ k, Continuous (p ∘ lof k)} := Subtype.val
-  have hP : WithSeminorms P := ⟨rfl⟩
-  let : PolynormableSpace ℂ D := hP.toPolynormableSpace
-  have hlof (k : ℕ) : Continuous (lof k) :=
-    hP.continuous_of_continuous_comp _ fun p ↦ p.property k
-  let coord (k : ℕ) : D →L[ℂ] B := ⟨DirectSum.component ℂ ℕ Y k, by
-    apply (norm_withSeminorms ℂ B).continuous_of_continuous_comp
-    intro i
-    apply hP.continuous_seminorm (i := ⟨_, ?_⟩)
-    intro l
-    change Continuous (fun x : Y l ↦ ‖DirectSum.component ℂ ℕ Y k (lof l x)‖)
-    by_cases h : l = k
-    · subst l
-      simpa only [lof, DirectSum.component.of, dite_true]
-        using (continuous_norm : Continuous fun x : B ↦ ‖x‖)
-    · simpa only [lof, DirectSum.component.of, h, dite_false, norm_zero] using (continuous_const : Continuous fun _ : B ↦ (0 : ℝ))⟩
-  let ev (k : ℕ) (j : ℕ × ℕ) : D →L[ℂ] ℂ :=
-    (lp.evalCLM ℂ (fun _ : ℕ × ℕ ↦ ℂ) ⊤ j).comp (coord k)
-  have hev (k : ℕ) (j : ℕ × ℕ) (x : D) : ev k j x = x k j := rfl
-  -- The (n,m) entry of the zeroth summand is (m+1) times that of the (n+1)st summand.
-  let eqn (j : ℕ × ℕ) : D →L[ℂ] ℂ := ev 0 j - ((j.2 + 1 : ℕ) : ℂ) • ev (j.1 + 1) j
-  let F : Submodule ℂ D := ⨅ j, (eqn j).ker
-  have hF (x : D) : x ∈ F ↔ ∀ j : ℕ × ℕ, x 0 j = ((j.2 + 1 : ℕ) : ℂ) * x (j.1 + 1) j := by
-    simp [F, eqn, Submodule.mem_iInf, LinearMap.mem_ker, hev, sub_eq_zero]
-  refine ⟨F, ?_, ?_⟩
-  · change IsClosed (↑(⨅ j, (eqn j).ker) : Set D)
-    rw [Submodule.coe_iInf]
-    exact isClosed_iInter fun j ↦ (eqn j).isClosed_ker
-  intro hLF
-  let : BarrelledSpace ℂ F := hLF.barrelled
-  let p (j : ℕ × ℕ) : Seminorm ℂ F := (normSeminorm ℂ ℂ).comp
-    (((j.1 + 1 : ℕ) : ℂ) • (ev 0 j).toLinearMap.comp F.subtype)
-  have hp (j : ℕ × ℕ) (x : F) : p j x = (j.1 + 1 : ℕ) * ‖x.val 0 j‖ := by
-    change ‖((j.1 + 1 : ℕ) : ℂ) * ev 0 j x.val‖ = _
-    rw [norm_mul, Complex.norm_natCast, hev]
-  have hpcont (j : ℕ × ℕ) : Continuous (p j) := by
-    exact (((ev 0 j).continuous.comp continuous_subtype_val).const_mul _).norm
-  -- Every vector has only finitely many nonzero rows in the zeroth summand.
-  have hbdd : BddAbove (range p) := Seminorm.bddAbove_range_iff.mpr fun x ↦ by
-    refine ⟨((x.val.support.sup (id : ℕ → ℕ) : ℕ) : ℝ) * ‖x.val 0‖, ?_⟩
-    rintro _ ⟨j, rfl⟩
-    change p j x ≤ _
-    rw [hp]
-    by_cases hj : j.1 + 1 ∈ x.val.support
-    · exact mul_le_mul (Nat.cast_le.mpr (Finset.le_sup (f := id) hj))
-        (lp.norm_apply_le_norm ENNReal.top_ne_zero (x.val 0) j) (norm_nonneg _) (by positivity)
-    · have hzero := DFinsupp.notMem_support_iff.mp hj
-      rw [(hF x.val).mp x.property j, hzero]
-      simp
-      positivity
-  let q : Seminorm ℂ F := ⨆ j, p j
-  have hq : Continuous q := by
-    simpa only [q, Seminorm.coe_iSup_eq hbdd] using Seminorm.continuous_iSup p hpcont hbdd
-  have hball := q.ball_mem_nhds hq (r := 1) zero_lt_one
-  rw [show 𝓝 (0 : F) = comap Subtype.val (𝓝 (0 : D)) from nhds_subtype_eq_comap] at hball
-  obtain ⟨U, hU, hUsub⟩ := Filter.mem_comap.mp hball
-  obtain ⟨s, hs, hsU⟩ := (PolynormableSpace.hasBasis_zero_ball ℂ D).mem_iff.mp hU
-  choose C hC hsC using fun k ↦
-    (s.comp (lof k)).bound_of_continuous_normedSpace (hs.comp (hlof k))
-  -- In any ambient zero-neighborhood, put a small entry in a sufficiently high row and
-  -- use a sufficiently large column to make its required auxiliary coordinate small too.
-  obtain ⟨n, hn⟩ := exists_nat_gt (2 * C 0)
-  obtain ⟨m, hm⟩ := exists_nat_gt (2 * C (n + 1))
-  let j : ℕ × ℕ := (n, m)
-  let a : ℂ := ((n + 1 : ℕ) : ℂ)⁻¹
-  let b : ℂ := a / ((m + 1 : ℕ) : ℂ)
-  let v : B := lp.single ⊤ j a
-  let w : B := lp.single ⊤ j b
-  let x : D := lof 0 v + lof (n + 1) w
-  have hx0 : x 0 = v := by
-    simp [x, lof, DirectSum.lof_eq_of, DirectSum.add_apply, DirectSum.of_eq_of_ne]
-  have hxk (k : ℕ) : x (k + 1) = if k = n then w else 0 := by
-    by_cases hk : k = n
-    · subst k
-      simp [x, lof, DirectSum.lof_eq_of, DirectSum.add_apply, DirectSum.of_eq_of_ne]
-    · simp [x, lof, DirectSum.lof_eq_of, DirectSum.add_apply, DirectSum.of_eq_of_ne, hk]
-  have hxF : x ∈ F := by
-    rw [hF]
-    intro l
-    rw [hx0, hxk]
-    by_cases hlj : l = j
-    · subst l
-      have hm0 : ((m + 1 : ℕ) : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.succ_ne_zero _)
-      simpa [j, v, w, b] using (mul_div_cancel₀ a hm0).symm
-    · rw [show v l = 0 from lp.single_apply_ne _ _ _ hlj]
-      split_ifs
-      · rw [show w l = 0 from lp.single_apply_ne _ _ _ hlj, mul_zero]
-      · simp
-  have ha : ‖a‖ = ((n + 1 : ℕ) : ℝ)⁻¹ := by
-    change ‖((n + 1 : ℕ) : ℂ)⁻¹‖ = _
-    rw [norm_inv, Complex.norm_natCast]
-  have ha_le : ‖a‖ ≤ 1 := by
-    rw [ha, inv_le_one₀ (by positivity)]
-    exact_mod_cast Nat.succ_le_succ (Nat.zero_le n)
-  have hxU : x ∈ U := by
-    apply hsU
-    rw [Seminorm.mem_ball_zero]
+  have hp := (ENNReal.HolderConjugate.lt_top_iff_one_lt p q).2 (Fact.out : 1 < q)
+  have hq := (ENNReal.HolderConjugate.lt_top_iff_one_lt q p).2 (Fact.out : 1 < p)
+  have hpq := ENNReal.HolderConjugate.toReal_of_ne_top hp.ne hq.ne
+  let a (i : ℕ+ × ℕ+) : ℂ := f (lp.single q i 1)
+  have hsingle (i : ℕ+ × ℕ+) (z : ℂ) : f (lp.single q i z) = a i * z := by
     calc
-      s x ≤ s (lof 0 v) + s (lof (n + 1) w) := map_add_le_add _ _ _
-      _ ≤ C 0 * ‖v‖ + C (n + 1) * ‖w‖ := add_le_add (hsC 0 v) (hsC (n + 1) w)
-      _ < 1 := by
-        rw [lp.norm_single (by simp : (0 : ENNReal) < ⊤),
-          lp.norm_single (by simp : (0 : ENNReal) < ⊤)]
-        have hfirst : C 0 * ‖a‖ < 1 / 2 := by
-          rw [ha, ← div_eq_mul_inv, div_lt_iff₀ (by positivity), Nat.cast_succ]
-          linarith
-        have hsecond : C (n + 1) * ‖b‖ < 1 / 2 := by
-          change C (n + 1) * ‖a / ((m + 1 : ℕ) : ℂ)‖ < 1 / 2
-          rw [norm_div, Complex.norm_natCast, ← mul_div_assoc,
-            div_lt_iff₀ (by positivity), Nat.cast_succ]
-          have hbound := mul_le_of_le_one_right (hC (n + 1)).le ha_le
-          linarith
-        linarith
-  have hsmall : q ⟨x, hxF⟩ < 1 := by
-    simpa only [Seminorm.mem_ball_zero] using hUsub (a := ⟨x, hxF⟩) hxU
-  have hlarge : p j ⟨x, hxF⟩ = 1 := by
-    rw [hp]
-    change ((n + 1 : ℕ) : ℝ) * ‖x 0 j‖ = 1
-    rw [hx0]
-    change ((n + 1 : ℕ) : ℝ) * ‖lp.single (E := fun _ : ℕ × ℕ ↦ ℂ) ⊤ j a j‖ = 1
-    rw [lp.single_apply_self, ha]
-    exact mul_inv_cancel₀ (by positivity)
-  exact (not_lt_of_ge ((le_ciSup hbdd j) ⟨x, hxF⟩)) (hlarge ▸ hsmall)
+      f (lp.single q i z) = f (z • lp.single q i (1 : ℂ)) := by
+        rw [← lp.single_smul, smul_eq_mul, mul_one]
+      _ = a i * z := by rw [map_smul, smul_eq_mul, mul_comm]
+  -- The conjugate phase makes every summand of the functional a nonnegative real.
+  let b (i : ℕ+ × ℕ+) : ℂ := ‖a i‖ ^ (p.toReal - 2) • star (a i)
+  have hb (i : ℕ+ × ℕ+) : ‖b i‖ ^ q.toReal = ‖a i‖ ^ p.toReal := by
+    have hnorm : ‖b i‖ = ‖a i‖ ^ (p.toReal - 1) := by
+      dsimp only [b]
+      rw [norm_smul, norm_star, Real.norm_of_nonneg (Real.rpow_nonneg (norm_nonneg _) _)]
+      symm
+      simpa only [Real.rpow_one] using
+        Real.rpow_of_add_eq (norm_nonneg (a i)) hpq.sub_one_ne_zero
+          (show (p.toReal - 2) + 1 = p.toReal - 1 by ring)
+    rw [hnorm, ← Real.rpow_mul (norm_nonneg _), hpq.sub_one_mul_conj]
+  have hab (i : ℕ+ × ℕ+) : a i * b i = ((‖a i‖ ^ p.toReal : ℝ) : ℂ) := by
+    have hpow : ‖a i‖ ^ p.toReal = ‖a i‖ ^ (p.toReal - 2) * ‖a i‖ ^ (2 : ℕ) := by
+      simpa only [Real.rpow_two] using
+        Real.rpow_of_add_eq (norm_nonneg (a i)) hpq.ne_zero (sub_add_cancel p.toReal 2)
+    calc
+      a i * b i = (‖a i‖ ^ (p.toReal - 2) : ℝ) • (a i * star (a i)) := by
+        dsimp only [b]
+        rw [mul_smul_comm]
+      _ = ((‖a i‖ ^ p.toReal : ℝ) : ℂ) := by
+        rw [Complex.star_def, Complex.mul_conj', Complex.real_smul, hpow,
+          Complex.ofReal_mul, Complex.ofReal_pow]
+  have ha : Memℓp a p := by
+    refine memℓp_gen' (C := ‖f‖ ^ p.toReal) fun s ↦ ?_
+    let v : MatrixLp q := ∑ i ∈ s, lp.single q i (b i)
+    have hvpow : ‖v‖ ^ q.toReal = ∑ i ∈ s, ‖a i‖ ^ p.toReal := by
+      simpa only [v, hb] using lp.norm_sum_single hpq.symm.pos b s
+    have hfval : f v = ((∑ i ∈ s, ‖a i‖ ^ p.toReal : ℝ) : ℂ) := by
+      simp only [v, map_sum, hsingle, hab, Complex.ofReal_sum]
+    have hnonneg : 0 ≤ ∑ i ∈ s, ‖a i‖ ^ p.toReal :=
+      Finset.sum_nonneg fun i _ ↦ Real.rpow_nonneg (norm_nonneg _) _
+    have hbound : ‖v‖ ^ q.toReal ≤ ‖f‖ * ‖v‖ := by
+      simpa only [hfval, Complex.norm_real, Real.norm_of_nonneg hnonneg, hvpow] using f.le_opNorm v
+    by_cases hv : ‖v‖ = 0
+    · rw [← hvpow, hv, Real.zero_rpow hpq.symm.ne_zero]
+      exact Real.rpow_nonneg (norm_nonneg _) _
+    · have hcancel : ‖v‖ ^ (q.toReal - 1) ≤ ‖f‖ := by
+        refine le_of_mul_le_mul_right ?_ (lt_of_le_of_ne (norm_nonneg v) (Ne.symm hv))
+        rwa [← Real.rpow_add_one hv, sub_add_cancel]
+      calc
+        _ = (‖v‖ ^ (q.toReal - 1)) ^ p.toReal := by
+          rw [← hvpow, ← Real.rpow_mul (norm_nonneg v), hpq.symm.sub_one_mul_conj]
+        _ ≤ _ :=
+          Real.rpow_le_rpow (Real.rpow_nonneg (norm_nonneg _) _) hcancel hpq.pos.le
+  refine ⟨⟨a, ha⟩, fun v ↦ ?_⟩
+  have hsum := f.hasSum (lp.hasSum_single hq.ne v)
+  simpa only [hsingle] using hsum.tsum_eq.symm
 
--- TODO(paper-gap): Footnotes 2–4 on p. 667 leave the explicit Köthe space, the two
--- strong topologies, and the justification for the subspace example unspecified.
+/-- Paper: Example C.1.5.7, p. 830. The product of the ℓ^p spaces identifies linearly
+with the full continuous dual of the locally convex direct sum of ℓ^q spaces.
+The representing product vector acts by the coordinatewise bilinear pairing. -/
+theorem kotheProduct_equiv_dual :
+    letI := sumLpTopology q
+    ∃ e : (ℕ+ → MatrixLp p) ≃ₗ[ℂ] StrongDual ℂ (SumLp q),
+      ∀ w y, e w y = kothePairing p q w y := by
+  let lof := DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q)
+  let : TopologicalSpace (SumLp q) := locallyConvexFinalTopology lof
+  have hsum : WithSeminorms
+      (Subtype.val : {s : Seminorm ℂ (SumLp q) // ∀ n, Continuous (s ∘ lof n)} → _) := ⟨rfl⟩
+  let : IsTopologicalAddGroup (SumLp q) := hsum.isTopologicalAddGroup
+  have hlof (n : ℕ+) : Continuous (lof n) :=
+    hsum.continuous_of_continuous_comp _ fun s ↦ s.property n
+  let pair : MatrixLp p →L[ℂ] MatrixLp q →L[ℂ] ℂ :=
+    lp.dualPairing p q (fun _ ↦ ContinuousLinearMap.mul ℂ ℂ) (K := 1)
+      (fun _ ↦ ContinuousLinearMap.opNorm_mul_le ℂ ℂ)
+  have hpair (a : MatrixLp p) (v : MatrixLp q) : pair a v = ∑' i, a i * v i :=
+    lp.dualPairing_apply _ _ a v
+  have hrestrict (w : ℕ+ → MatrixLp p) (n : ℕ+) (v : MatrixLp q) :
+      kothePairing p q w (lof n v) = pair (w n) v :=
+    DirectSum.toModule_lof ℂ (φ := fun n ↦ (pair (w n)).toLinearMap) n v
+  have hext {f g : StrongDual ℂ (SumLp q)} (h : ∀ n v, f (lof n v) = g (lof n v)) : f = g := by
+    apply ContinuousLinearMap.coe_injective
+    apply DirectSum.linearMap_ext
+    exact fun n ↦ LinearMap.ext (h n)
+  have hcontinuous (w : ℕ+ → MatrixLp p) : Continuous (kothePairing p q w) := by
+    apply (norm_withSeminorms ℂ ℂ).continuous_of_continuous_comp
+    intro i
+    refine hsum.continuous_seminorm (i := ⟨(normSeminorm ℂ ℂ).comp (kothePairing p q w), ?_⟩)
+    intro n
+    change Continuous (fun v ↦ ‖kothePairing p q w (lof n v)‖)
+    simp only [hrestrict]
+    exact (pair (w n)).continuous.norm
+  let T : (ℕ+ → MatrixLp p) →ₗ[ℂ] StrongDual ℂ (SumLp q) :=
+    { toFun := fun w ↦ ⟨kothePairing p q w, hcontinuous w⟩
+      map_add' := fun w w' ↦ hext fun n v ↦ by
+        change kothePairing p q (w + w') (lof n v) =
+          kothePairing p q w (lof n v) + kothePairing p q w' (lof n v)
+        simp only [hrestrict, Pi.add_apply, map_add, add_apply]
+      map_smul' := fun c w ↦ hext fun n v ↦ by
+        change kothePairing p q (c • w) (lof n v) = c • kothePairing p q w (lof n v)
+        simp only [hrestrict, Pi.smul_apply, map_smul, smul_apply] }
+  have hinj : Function.Injective T := by
+    classical
+    have hunit (a : MatrixLp p) (i : ℕ+ × ℕ+) : pair a (lp.single q i 1) = a i := by
+      rw [hpair, tsum_eq_single i]
+      · rw [lp.single_apply_self, mul_one]
+      · exact fun j hj ↦ by rw [lp.single_apply_ne _ _ _ hj, mul_zero]
+    intro w w' heq
+    funext n
+    apply lp.ext
+    funext i
+    have h := DFunLike.congr_fun heq (lof n (lp.single q i 1))
+    change kothePairing p q w (lof n (lp.single q i 1)) =
+      kothePairing p q w' (lof n (lp.single q i 1)) at h
+    simpa only [hrestrict, hunit] using h
+  have hsurj : Function.Surjective T := by
+    intro f
+    let fₙ (n : ℕ+) : MatrixLp q →L[ℂ] ℂ := f.comp ⟨lof n, hlof n⟩
+    choose w hw using fun n ↦ kotheProduct_equiv_dual_representation p q (fₙ n)
+    refine ⟨w, hext fun n v ↦ ?_⟩
+    change kothePairing p q w (lof n v) = fₙ n v
+    rw [hrestrict, hpair, hw]
+  exact ⟨LinearEquiv.ofBijective T ⟨hinj, hsurj⟩, fun _ _ ↦ rfl⟩
 
-/-- Paper: Definition C.1.5.8, p. 667. The map σ on the direct sum is the identity
+/-- Each coordinate projection is continuous for the locally convex direct sum topology. -/
+private theorem kotheProductTopology_continuous_component
+    (r : ℝ≥0∞) [Fact (1 < r)] (n : ℕ+) :
+    letI := sumLpTopology r
+    Continuous (DirectSum.component ℂ ℕ+ (fun _ ↦ MatrixLp r) n) := by
+  classical
+  let lof := DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp r)
+  let : TopologicalSpace (SumLp r) := sumLpTopology r
+  let f := DirectSum.component ℂ ℕ+ (fun _ ↦ MatrixLp r) n
+  have hP : WithSeminorms
+      (Subtype.val : {s : Seminorm ℂ (SumLp r) // ∀ k, Continuous (s ∘ lof k)} → _) := ⟨rfl⟩
+  apply (norm_withSeminorms ℂ (MatrixLp r)).continuous_of_continuous_comp f
+  intro i
+  apply hP.continuous_seminorm (i := ⟨(normSeminorm ℂ _).comp f, ?_⟩)
+  intro k
+  change Continuous (fun x ↦ ‖f (lof k x)‖)
+  by_cases hk : k = n
+  · subst k
+    simpa only [f, lof, DirectSum.component.lof_self] using
+      (continuous_norm : Continuous (fun x : MatrixLp r ↦ ‖x‖))
+  · simpa only [f, lof, DirectSum.component.of, dite_eq_right hk, norm_zero] using
+      (continuous_const : Continuous (fun _ : MatrixLp r ↦ (0 : ℝ)))
+
+open scoped Classical in
+/-- A weakly compact subset of the direct sum has a common finite support and a
+common bound on the norms of all its coordinates. -/
+private theorem kotheProductTopology_weakCompact_bound (q : ℝ≥0∞) [Fact (1 < q)] :
+    letI := sumLpTopology q
+    ∀ D : Set (SumLp q), IsCompact (toWeakSpace ℂ (SumLp q) '' D) →
+    ∃ (s : Finset ℕ+) (C : ℝ),
+      ∀ y ∈ D, y.support ⊆ s ∧ ∀ n, ‖y n‖ ≤ C := by
+  classical
+  let lof := DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q)
+  let : TopologicalSpace (SumLp q) := sumLpTopology q
+  intro D hD
+  have hP : WithSeminorms
+      (Subtype.val : {s : Seminorm ℂ (SumLp q) // ∀ k, Continuous (s ∘ lof k)} → _) := ⟨rfl⟩
+  let : PolynormableSpace ℂ (SumLp q) := hP.toPolynormableSpace
+  let : T2Space (SumLp q) := T2Space.of_injective_continuous
+    (f := fun y n ↦ y n) (fun _ _ h ↦ DFinsupp.ext (congrFun h))
+    (continuous_pi (kotheProductTopology_continuous_component q))
+  have hb := (isVonNBounded_iff_dual_image D).mpr fun l ↦ by
+    let eval : WeakSpace ℂ (SumLp q) → ℂ := fun z ↦ l ((toWeakSpace ℂ (SumLp q)).symm z)
+    have heval : Continuous eval :=
+      WeakBilin.eval_continuous (topDualPairing ℂ (SumLp q)).flip l
+    have heq : eval '' (toWeakSpace ℂ (SumLp q) '' D) = l '' D :=
+      (Set.image_image eval (toWeakSpace ℂ (SumLp q)) D).trans rfl
+    exact (heq ▸ hD.image heval).isBounded
+  have hbound (a : ℕ+ → NNReal) :
+      ∃ R, 0 < R ∧ ∀ y ∈ D, directSumSeminorm
+        (fun n ↦ a n • normSeminorm ℂ (MatrixLp q)) y < R := by
+    refine hP.isVonNBounded_iff_seminorm_bounded.mp hb
+      ⟨directSumSeminorm (fun n ↦ a n • normSeminorm ℂ (MatrixLp q)), fun n ↦ ?_⟩
+    change Continuous (fun x ↦ directSumSeminorm
+      (fun k ↦ a k • normSeminorm ℂ (MatrixLp q)) (lof n x))
+    simp only [lof, directSumSeminorm_lof, smul_apply, coe_normSeminorm]
+    exact continuous_norm.const_mul (a n : ℝ)
+  let occupied := {n : ℕ+ | ∃ y ∈ D, y n ≠ 0}
+  choose y hy hne using (fun n : occupied ↦ n.property)
+  -- At each occupied coordinate, the weighted seminorm of its witness is at least the index.
+  let weight (n : occupied) : NNReal :=
+    ⟨(n.val.val : ℝ) / ‖y n n.val‖, div_nonneg (Nat.cast_nonneg _) (norm_nonneg _)⟩
+  let a (n : ℕ+) : NNReal := if h : n ∈ occupied then weight ⟨n, h⟩ else 0
+  obtain ⟨R, _, hR⟩ := hbound a
+  obtain ⟨N, hN⟩ := exists_nat_gt R
+  obtain ⟨C, _, hCb⟩ := hbound (fun _ ↦ 1)
+  refine ⟨(Finset.range N).preimage PNat.val (fun _ _ _ _ h ↦ Subtype.ext h), C,
+    fun z hz ↦ ⟨?_, fun n ↦ ?_⟩⟩
+  · intro n hn
+    have hn' : n ∈ occupied := ⟨z, hz, DFinsupp.mem_support_iff.mp hn⟩
+    have hle := sum_le_directSumSeminorm (fun k ↦ a k • normSeminorm ℂ (MatrixLp q))
+      (y ⟨n, hn'⟩) {n}
+    simp only [Finset.sum_singleton, smul_apply, coe_normSeminorm] at hle
+    change (a n : ℝ) * ‖y ⟨n, hn'⟩ n‖ ≤ _ at hle
+    have ha : a n = weight ⟨n, hn'⟩ := dite_eq_left hn'
+    have ha' : (a n : ℝ) = (n.val : ℝ) / ‖y ⟨n, hn'⟩ n‖ :=
+      congrArg (fun t : NNReal ↦ (t : ℝ)) ha
+    rw [ha', div_mul_cancel₀ _ (norm_ne_zero_iff.mpr (hne ⟨n, hn'⟩))] at hle
+    apply Finset.mem_preimage.mpr
+    apply Finset.mem_range.mpr
+    exact_mod_cast (hle.trans_lt ((hR _ (hy ⟨n, hn'⟩)).trans hN))
+  · have hle := sum_le_directSumSeminorm (fun _ ↦ (1 : NNReal) • normSeminorm ℂ (MatrixLp q)) z {n}
+    simp only [Finset.sum_singleton, one_smul, coe_normSeminorm] at hle
+    exact hle.trans (by simpa only [one_smul] using (hCb z hz).le)
+
+open scoped ComplexOrder in
+/-- A single summand contains a weakly compact disk testing the entire norm of the
+corresponding product coordinate. -/
+private theorem kotheProductTopology_norming_disk
+    (p q : ℝ≥0∞) [Fact (1 < p)] [Fact (1 < q)] [p.HolderConjugate q] (n : ℕ+) :
+    letI := sumLpTopology q
+    ∃ D : Set (SumLp q), AbsConvex ℂ D ∧ IsCompact (toWeakSpace ℂ (SumLp q) '' D) ∧
+      ∀ u w : ℕ+ → MatrixLp p, ∃ y ∈ D,
+        ‖u n - w n‖ = ‖kothePairing p q u y - kothePairing p q w y‖ := by
+  classical
+  let : TopologicalSpace (SumLp q) := sumLpTopology q
+  let lof := DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q) n
+  let A : MatrixLp q →L[ℂ] StrongDual ℂ (MatrixLp p) :=
+    lp.dualPairing q p (fun _ ↦ ContinuousLinearMap.mul ℂ ℂ)
+      (K := 1) (fun _ ↦ ContinuousLinearMap.opNorm_mul_le ℂ ℂ)
+  have hA (v : MatrixLp q) (z : MatrixLp p) : A v z = ∑' ij, v ij * z ij := by
+    exact lp.dualPairing_apply _ _ _ _
+  have hsurj : Function.Surjective A := by
+    let : TopologicalSpace (SumLp p) := sumLpTopology p
+    obtain ⟨e, he⟩ := kotheProduct_equiv_dual q p
+    intro f
+    let proj : SumLp p →L[ℂ] MatrixLp p :=
+      ⟨DirectSum.component ℂ ℕ+ (fun _ ↦ MatrixLp p) n,
+        kotheProductTopology_continuous_component p n⟩
+    obtain ⟨w, hw⟩ := e.surjective (f.comp proj)
+    refine ⟨w n, ContinuousLinearMap.ext fun z ↦ ?_⟩
+    rw [hA, ← kothePairing_lof q p w n z, ← he, hw]
+    change f (DirectSum.component ℂ ℕ+ (fun _ ↦ MatrixLp p) n
+      (DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp p) n z)) = f z
+    rw [DirectSum.component.lof_self]
+  have hinj : Function.Injective A := by
+    intro x y hxy
+    apply Subtype.ext
+    funext ij
+    have h := DFunLike.congr_fun hxy (lp.single p ij (1 : ℂ))
+    rw [hA, hA, tsum_eq_single ij, tsum_eq_single ij] at h
+    · simpa only [lp.single_apply_self, mul_one] using h
+    all_goals
+      intro k hk
+      rw [lp.single_apply_ne _ _ _ hk, mul_zero]
+  let e := LinearEquiv.ofBijective A.toLinearMap ⟨hinj, hsurj⟩
+  let j := lof.comp e.symm.toLinearMap
+  -- Transport the weak-star compact dual unit ball into the chosen summand.
+  let B := Metric.closedBall (0 : StrongDual ℂ (MatrixLp p)) 1
+  have hpair (w : ℕ+ → MatrixLp p) (f : StrongDual ℂ (MatrixLp p)) :
+      kothePairing p q w (j f) = f (w n) := by
+    change kothePairing p q w (lof (e.symm f)) = _
+    calc
+      kothePairing p q w (lof (e.symm f)) = A (e.symm f) (w n) := by
+        rw [kothePairing_lof, hA]
+        exact tsum_congr fun ij ↦ mul_comm (w n ij) (e.symm f ij)
+      _ = f (w n) := DFunLike.congr_fun (e.apply_symm_apply f) (w n)
+  let J : WeakDual ℂ (MatrixLp p) → WeakSpace ℂ (SumLp q) :=
+    fun f ↦ toWeakSpace ℂ (SumLp q) (j (WeakDual.toStrongDual f))
+  have hJ : Continuous J := by
+    obtain ⟨d, hd⟩ := kotheProduct_equiv_dual p q
+    apply WeakBilin.continuous_of_continuous_eval
+    intro g
+    obtain ⟨w, rfl⟩ := d.surjective g
+    change Continuous (fun f : WeakDual ℂ (MatrixLp p) ↦ d w (j (WeakDual.toStrongDual f)))
+    have heval : (fun f : WeakDual ℂ (MatrixLp p) ↦ d w (j (WeakDual.toStrongDual f))) =
+        fun f ↦ f (w n) :=
+      funext fun f ↦ (hd w _).trans (hpair w _)
+    exact heval.symm ▸ WeakDual.eval_continuous _
+  refine ⟨j '' B, ⟨?_, ?_⟩, ?_, ?_⟩
+  · exact (balanced_closedBall_zero (𝕜 := ℂ) (E := StrongDual ℂ (MatrixLp p))
+      (r := 1)).image j
+  · exact (convex_RCLike_iff_convex_real.mpr (convex_closedBall _ _)).linear_image j
+  · rw [Set.image_image]
+    exact (WeakDual.isCompact_closedBall (0 : StrongDual ℂ (MatrixLp p)) 1).image hJ
+  · intro u w
+    obtain ⟨f, hf, he⟩ := exists_dual_vector'' ℂ (u n - w n)
+    refine ⟨j f, ⟨f, mem_closedBall_zero_iff.mpr hf, rfl⟩, ?_⟩
+    rw [hpair, hpair, ← map_sub, he]
+    exact (Complex.norm_of_nonneg (norm_nonneg (u n - w n))).symm
+
+open scoped Classical in
+/-- The finite sum of the coordinate Hölder bounds dominates the pairing on any
+set whose elements have common finite support and uniformly bounded coordinates. -/
+private theorem kotheProductTopology_pairing_bound
+    (p q : ℝ≥0∞) [Fact (1 < p)] [Fact (1 < q)] [p.HolderConjugate q]
+    (u w : ℕ+ → MatrixLp p) (y : SumLp q) (s : Finset ℕ+) (C : ℝ)
+    (hs : y.support ⊆ s) (hC : ∀ n, ‖y n‖ ≤ C) :
+    ‖kothePairing p q u y - kothePairing p q w y‖ ≤
+      C * ∑ n ∈ s, ‖u n - w n‖ := by
+  classical
+  let A : MatrixLp p →L[ℂ] StrongDual ℂ (MatrixLp q) :=
+    lp.dualPairing p q (fun _ ↦ ContinuousLinearMap.mul ℂ ℂ)
+      (K := 1) (fun _ ↦ ContinuousLinearMap.opNorm_mul_le ℂ ℂ)
+  have hA : ‖A‖ ≤ 1 := lp.norm_dualPairing _ _
+  have hsum (z : ℕ+ → MatrixLp p) :
+      kothePairing p q z y = ∑ n ∈ s, A (z n) (y n) := by
+    rw [← DFinsupp.sum_of_support_subset hs (fun n _ ↦ map_zero (A (z n)))]
+    change kothePairing p q z y = ∑ n ∈ y.support, A (z n) (y n)
+    calc
+      kothePairing p q z y =
+          kothePairing p q z (∑ n ∈ y.support, DirectSum.lof ℂ ℕ+ _ n (y n)) :=
+        congrArg (kothePairing p q z) (DirectSum.sum_support_of y).symm
+      _ = _ := by
+        rw [map_sum]
+        exact Finset.sum_congr rfl fun n _ ↦ DirectSum.toModule_lof _ _ _
+  rw [hsum, hsum, ← Finset.sum_sub_distrib, Finset.mul_sum]
+  refine (norm_sum_le _ _).trans (Finset.sum_le_sum fun n _ ↦ ?_)
+  rw [← sub_apply, ← map_sub]
+  calc
+    ‖A (u n - w n) (y n)‖ ≤ ‖A (u n - w n)‖ * ‖y n‖ :=
+      ContinuousLinearMap.le_opNorm _ _
+    _ ≤ ‖u n - w n‖ * C :=
+      mul_le_mul (by simpa only [one_mul] using
+        (ContinuousLinearMap.le_of_opNorm_le A hA (u n - w n))) (hC n)
+        (norm_nonneg _) (norm_nonneg _)
+    _ = _ := mul_comm _ _
+
+open scoped ComplexOrder in
+/-- Paper: Example C.1.5.7, p. 830. The product topology on E′ is the Mackey topology
+for the pairing with E. It is the topology of uniform convergence on weakly compact
+convex circled subsets of the direct sum. -/
+theorem kotheProductTopology_eq_mackey :
+    letI := sumLpTopology q
+    let disks := {D : Set (SumLp q) | AbsConvex ℂ D ∧
+      IsCompact (toWeakSpace ℂ (SumLp q) '' D)}
+    IsInducing (fun w : ℕ+ → MatrixLp p ↦
+      UniformOnFun.ofFun disks (fun y ↦ kothePairing p q w y)) := by
+  intro disks
+  apply isInducing_iff_nhds.mpr
+  intro w
+  apply le_antisymm
+  · apply tendsto_iff_comap.mp
+    apply UniformOnFun.tendsto_iff_tendstoUniformlyOn.mpr
+    intro D hD
+    obtain ⟨s, C, hbound⟩ :=
+      kotheProductTopology_weakCompact_bound q D hD.2
+    apply Metric.tendstoUniformlyOn_iff.mpr
+    intro ε hε
+    have hcont : Continuous (fun u : ℕ+ → MatrixLp p ↦ C * ∑ n ∈ s, ‖u n - w n‖) := by
+      fun_prop
+    have hsmall : ∀ᶠ u in 𝓝 w, C * ∑ n ∈ s, ‖u n - w n‖ < ε :=
+      hcont.continuousAt.eventually_lt continuousAt_const (by simpa using hε)
+    filter_upwards [hsmall] with u hu y hy
+    change dist (kothePairing p q w y) (kothePairing p q u y) < ε
+    rw [dist_comm, dist_eq_norm]
+    exact (kotheProductTopology_pairing_bound p q u w y s C
+      (hbound y hy).1 (hbound y hy).2).trans_lt hu
+  · let F := fun u : ℕ+ → MatrixLp p ↦
+      UniformOnFun.ofFun disks (fun y ↦ kothePairing p q u y)
+    change Tendsto id (comap F (𝓝 (F w))) (𝓝 w)
+    apply tendsto_pi_nhds.mpr
+    intro n
+    obtain ⟨D, hD, hc, hnorm⟩ := kotheProductTopology_norming_disk p q n
+    have ht := UniformOnFun.tendsto_iff_tendstoUniformlyOn.mp
+      (tendsto_comap : Tendsto F (comap F (𝓝 (F w))) _) D ⟨hD, hc⟩
+    apply Metric.tendsto_nhds.mpr
+    intro ε hε
+    filter_upwards [Metric.tendstoUniformlyOn_iff.mp ht ε hε] with u hu
+    obtain ⟨y, hy, hnorm⟩ := hnorm u w
+    change dist (u n) (w n) < ε
+    rw [dist_eq_norm, hnorm, ← dist_eq_norm, dist_comm]
+    exact hu y hy
+
+/-- Paper: Example C.1.5.7, p. 830. The annihilator is closed in the locally convex
+direct sum of the ℓ^q spaces. -/
+theorem isClosed_kotheAnnihilator :
+    letI := sumLpTopology q
+    IsClosed (kotheAnnihilator p q : Set (SumLp q)) := by
+  let : TopologicalSpace (SumLp q) := sumLpTopology q
+  change IsClosed (↑(⨅ w : kotheKernelImage p, (kothePairing p q w.val).ker) :
+    Set (SumLp q))
+  rw [Submodule.coe_iInf]
+  refine isClosed_iInter fun w ↦ ?_
+  let s := (normSeminorm ℂ ℂ).comp (kothePairing p q w.val)
+  have hP : WithSeminorms
+      (Subtype.val : {r : Seminorm ℂ (SumLp q) // ∀ n : ℕ+,
+        Continuous (r ∘ DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q) n)} → _) := ⟨rfl⟩
+  have hs : Continuous s := by
+    refine hP.continuous_seminorm ⟨s, fun n ↦ ?_⟩
+    let f (k : ℕ+) : MatrixLp q →L[ℂ] ℂ :=
+      lp.dualPairing p q (fun _ ↦ ContinuousLinearMap.mul ℂ ℂ) (K := 1)
+        (fun _ ↦ ContinuousLinearMap.opNorm_mul_le ℂ ℂ) (w.val k)
+    change Continuous (fun x : MatrixLp q ↦
+      ‖DirectSum.toModule ℂ ℕ+ ℂ (fun k ↦ (f k).toLinearMap)
+        (DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q) n x)‖)
+    simpa only [DirectSum.toModule_lof, ContinuousLinearMap.coe_coe] using (f n).continuous.norm
+  have hker : ((kothePairing p q w.val).ker : Set (SumLp q)) = {x | s x = 0} := by
+    ext x
+    exact norm_eq_zero.symm
+  rw [hker]
+  exact isClosed_eq hs continuous_const
+
+/-- The conjugate phase gives the scalar factor for equality in Hölder’s inequality. -/
+private theorem kotheSum_equiv_strongDual_scalar (t : ℝ) (ht : 1 < t) (z : ℂ) :
+    let a : ℂ := (‖z‖ ^ (t - 2) : ℝ) * (starRingEnd ℂ) z
+    ‖a‖ = ‖z‖ ^ (t - 1) ∧ z * a = (‖z‖ ^ t : ℝ) := by
+  dsimp only
+  by_cases hz : z = 0
+  · subst z
+    simp [Real.zero_rpow (sub_ne_zero.mpr ht.ne'), Real.zero_rpow (by linarith : t ≠ 0)]
+  have h := norm_pos_iff.mpr hz
+  constructor
+  · rw [norm_mul, Complex.norm_conj, Complex.norm_of_nonneg (Real.rpow_nonneg h.le _),
+      ← Real.rpow_add_one h.ne']
+    congr 1
+    ring
+  · rw [mul_left_comm, Complex.mul_conj, Complex.normSq_eq_norm_sq, ← Complex.ofReal_mul,
+      ← Real.rpow_natCast, ← Real.rpow_add h]
+    congr 2
+    ring
+
+/-- The strict conjugate exponents give conjugate real exponents. -/
+private theorem kotheSum_equiv_strongDual_exponents :
+    p.toReal.HolderConjugate q.toReal := by
+  have hp := (ENNReal.HolderConjugate.lt_top_iff_one_lt p q).2 (Fact.out : 1 < q)
+  have hq := (ENNReal.HolderConjugate.lt_top_iff_one_lt q p).2 (Fact.out : 1 < p)
+  have hpr := ENNReal.toReal_pos (ENNReal.HolderConjugate.ne_zero p q) hp.ne
+  have hqr := ENNReal.toReal_pos (ENNReal.HolderConjugate.ne_zero q p) hq.ne
+  simpa only [ENNReal.toReal_one] using ENNReal.HolderTriple.toReal (p := p) (q := q) 1 hpr hqr
+
+/-- A continuous functional on one matrix summand is represented by its coefficients
+on the unit matrices. -/
+private theorem kotheSum_equiv_strongDual_dual (f : MatrixLp p →L[ℂ] ℂ) :
+    ∃ y : MatrixLp q, ∀ x : MatrixLp p, f x = ∑' ij, x ij * y ij := by
+  classical
+  have hpq := kotheSum_equiv_strongDual_exponents p q
+  let a (ij : ℕ+ × ℕ+) := f (lp.single p ij 1)
+  let v (ij : ℕ+ × ℕ+) : ℂ := (‖a ij‖ ^ (q.toReal - 2) : ℝ) * (starRingEnd ℂ) (a ij)
+  have hv (ij) : ‖v ij‖ ^ p.toReal = ‖a ij‖ ^ q.toReal := by
+    rw [(kotheSum_equiv_strongDual_scalar _ hpq.symm.lt (a ij)).1,
+      ← Real.rpow_mul (norm_nonneg _), hpq.symm.sub_one_mul_conj]
+  have hav (ij) : v ij * a ij = (‖a ij‖ ^ q.toReal : ℝ) :=
+    (mul_comm _ _).trans (kotheSum_equiv_strongDual_scalar _ hpq.symm.lt (a ij)).2
+  have hsingle (ij) (z : ℂ) : f (lp.single p ij z) = z * a ij := by
+    rw [← mul_one z, ← smul_eq_mul, lp.single_smul, map_smul]
+    simp only [mul_one, smul_eq_mul, a]
+  -- Apply the functional to a finite truncation of the vector for equality in Hölder.
+  have hb (s : Finset (ℕ+ × ℕ+)) :
+      ∑ ij ∈ s, ‖a ij‖ ^ q.toReal ≤ ‖f‖ ^ q.toReal := by
+    let x : MatrixLp p := ∑ ij ∈ s, lp.single p ij (v ij)
+    have hx : ‖x‖ ^ p.toReal = ∑ ij ∈ s, ‖a ij‖ ^ q.toReal := by
+      rw [lp.norm_sum_single hpq.pos]
+      exact Finset.sum_congr rfl fun ij _ ↦ hv ij
+    have hfx : f x = ((∑ ij ∈ s, ‖a ij‖ ^ q.toReal : ℝ) : ℂ) := by
+      simp only [x, map_sum, hsingle, hav, Complex.ofReal_sum]
+    have h := f.le_opNorm x
+    rw [hfx, Complex.norm_of_nonneg (Finset.sum_nonneg fun _ _ ↦ Real.rpow_nonneg (norm_nonneg _) _),
+      ← hx] at h
+    have hnx : ‖x‖ ^ (p.toReal - 1) ≤ ‖f‖ := by
+      by_cases hx0 : ‖x‖ = 0
+      · rw [hx0, Real.zero_rpow hpq.sub_one_ne_zero]
+        exact norm_nonneg _
+      · rw [Real.rpow_sub_one hx0, div_le_iff₀ (lt_of_le_of_ne (norm_nonneg _) (Ne.symm hx0))]
+        exact h
+    calc
+      ∑ ij ∈ s, ‖a ij‖ ^ q.toReal = (‖x‖ ^ (p.toReal - 1)) ^ q.toReal := by
+        rw [← Real.rpow_mul (norm_nonneg _), hpq.sub_one_mul_conj, hx]
+      _ ≤ ‖f‖ ^ q.toReal := Real.rpow_le_rpow (by positivity) hnx hpq.symm.pos.le
+  refine ⟨⟨a, memℓp_gen' hb⟩, fun x ↦ ?_⟩
+  have hp := (ENNReal.HolderConjugate.lt_top_iff_one_lt p q).2 (Fact.out : 1 < q)
+  have hsum : HasSum (fun ij ↦ x ij * a ij) (f x) := by
+    simpa only [hsingle] using f.hasSum (lp.hasSum_single hp.ne x)
+  exact hsum.tsum_eq.symm
+
+/-- Every matrix summand has a test vector in the conjugate unit ball whose pairing
+is its norm. -/
+private theorem kotheSum_equiv_strongDual_norming (y : MatrixLp q) :
+    ∃ x : MatrixLp p, ‖x‖ ≤ 1 ∧ (∑' ij, x ij * y ij) = (‖y‖ : ℂ) := by
+  classical
+  by_cases hy : y = 0
+  · subst y
+    exact ⟨0, by simp, by simp⟩
+  have hpq := kotheSum_equiv_strongDual_exponents p q
+  let v (ij : ℕ+ × ℕ+) : ℂ := (‖y ij‖ ^ (q.toReal - 2) : ℝ) * (starRingEnd ℂ) (y ij)
+  have hv (ij) : ‖v ij‖ ^ p.toReal = ‖y ij‖ ^ q.toReal := by
+    rw [(kotheSum_equiv_strongDual_scalar _ hpq.symm.lt (y ij)).1,
+      ← Real.rpow_mul (norm_nonneg _), hpq.symm.sub_one_mul_conj]
+  let x : MatrixLp p := ⟨v, (memℓp_gen_iff hpq.pos).2 (by
+    simpa only [hv] using (memℓp_gen_iff hpq.symm.pos).1 (lp.memℓp y))⟩
+  have hx : ‖x‖ ^ p.toReal = ‖y‖ ^ q.toReal := by
+    rw [lp.norm_rpow_eq_tsum hpq.pos, lp.norm_rpow_eq_tsum hpq.symm.pos]
+    exact tsum_congr hv
+  have hxnorm : ‖x‖ = ‖y‖ ^ (q.toReal - 1) := by
+    calc
+      ‖x‖ = (‖x‖ ^ p.toReal) ^ p.toReal⁻¹ := (Real.rpow_rpow_inv (norm_nonneg x) hpq.ne_zero).symm
+      _ = ‖y‖ ^ (q.toReal - 1) := by
+        rw [hx, ← Real.rpow_mul (norm_nonneg y), ← div_eq_mul_inv, hpq.symm.div_conj_eq_sub_one]
+  have hypos : 0 < ‖y‖ := norm_pos_iff.mpr hy
+  have hxpos : 0 < ‖x‖ := hxnorm ▸ Real.rpow_pos_of_pos hypos _
+  refine ⟨(↑‖x‖⁻¹ : ℂ) • x, ?_, ?_⟩
+  · rw [norm_smul, Complex.norm_of_nonneg (inv_nonneg.mpr hxpos.le),
+      inv_mul_cancel₀ hxpos.ne']
+  have hxy (ij) : x ij * y ij = (‖y ij‖ ^ q.toReal : ℝ) :=
+    (mul_comm _ _).trans (kotheSum_equiv_strongDual_scalar _ hpq.symm.lt (y ij)).2
+  simp only [lp.coeFn_smul, Pi.smul_apply, smul_eq_mul, mul_assoc, hxy, tsum_mul_left]
+  rw [← Complex.ofReal_tsum, ← lp.norm_rpow_eq_tsum hpq.symm.pos,
+    ← Complex.ofReal_mul, Complex.ofReal_inj, ← div_eq_inv_mul, div_eq_iff hxpos.ne', hxnorm, mul_comm,
+    ← Real.rpow_add_one hypos.ne']
+  congr 1
+  ring
+
+/-- A continuous functional on the product depends on finitely many coordinates. -/
+private theorem kotheSum_equiv_strongDual_finite (f : StrongDual ℂ (ℕ+ → MatrixLp p)) :
+    ∃ s : Finset ℕ+, ∀ w : ℕ+ → MatrixLp p,
+      f w = ∑ n ∈ s, f (Pi.single n (w n)) := by
+  classical
+  have hS : f ⁻¹' Metric.ball 0 1 ∈ 𝓝 (0 : ℕ+ → MatrixLp p) := by
+    apply f.continuous.continuousAt.preimage_mem_nhds
+    rw [map_zero]
+    exact Metric.ball_mem_nhds _ zero_lt_one
+  rw [nhds_pi] at hS
+  obtain ⟨s, U, hU, hsub⟩ := Filter.mem_pi'.mp hS
+  have hzero (w : ℕ+ → MatrixLp p) (hw : ∀ n ∈ s, w n = 0) : f w = 0 := by
+    by_contra h
+    have hm : (f w)⁻¹ • w ∈ Set.pi (↑s) U := by
+      intro n hn
+      change (f w)⁻¹ • w n ∈ U n
+      rw [hw n hn, smul_zero]
+      exact mem_of_mem_nhds (hU n)
+    have hf : ‖f ((f w)⁻¹ • w)‖ < 1 := by
+      simpa only [mem_preimage, Metric.mem_ball, dist_zero_right] using hsub hm
+    simp [map_smul, smul_eq_mul, h] at hf
+  refine ⟨s, fun w ↦ ?_⟩
+  let v : ℕ+ → MatrixLp p := ∑ n ∈ s, Pi.single n (w n)
+  have hv : f (w - v) = 0 := hzero _ fun n hn ↦ by
+    change w n - v n = 0
+    simp [v, Finset.sum_apply, Finset.sum_pi_single, hn]
+  rw [map_sub, sub_eq_zero] at hv
+  simpa only [v, map_sum] using hv
+
+/-- Hölder’s inequality bounds the absolute value of the coordinate pairing. -/
+private theorem kotheSum_equiv_strongDual_holder (x : MatrixLp p) (y : MatrixLp q) :
+    ‖∑' ij, x ij * y ij‖ ≤ ‖x‖ * ‖y‖ := by
+  have h := lp.tsum_mul_le_mul_norm (kotheSum_equiv_strongDual_exponents p q) x y
+  have hsum : Summable (fun ij ↦ ‖x ij * y ij‖) := by
+    simpa only [norm_mul] using h.1
+  exact (norm_tsum_le_tsum_norm hsum).trans (by simpa only [norm_mul] using h.2)
+
+/-- Evaluation on a bounded set in the product is controlled by a weighted sum
+of coordinate norms. -/
+private theorem kotheSum_equiv_strongDual_continuous
+    (A : SumLp q ≃ₗ[ℂ] StrongDual ℂ (ℕ+ → MatrixLp p))
+    (hA : ∀ (n : ℕ+) (v : MatrixLp q) (w : ℕ+ → MatrixLp p),
+      A (DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q) n v) w = ∑' ij, w n ij * v ij) :
+    let := sumLpTopology q
+    Continuous A := by
+  classical
+  let := sumLpTopology q
+  let lof := DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q)
+  let P : SeminormFamily ℂ (SumLp q)
+      {s : Seminorm ℂ (SumLp q) // ∀ n, Continuous (s ∘ lof n)} := Subtype.val
+  have hP : WithSeminorms P := ⟨rfl⟩
+  let : IsTopologicalAddGroup (SumLp q) := hP.isTopologicalAddGroup
+  apply continuous_of_continuousAt_zero A.toLinearMap
+  change Tendsto A (𝓝 0) (𝓝 (A 0))
+  rw [map_zero]
+  refine (ContinuousLinearMap.hasBasis_nhds_zero_of_basis
+    (E := ℕ+ → MatrixLp p) (σ := RingHom.id ℂ)
+    (Metric.nhds_basis_ball (x := (0 : ℂ)))).tendsto_right_iff.mpr ?_
+  rintro ⟨B, ε⟩ ⟨hB, hε⟩
+  choose r hr using fun n : ℕ+ ↦ (NormedSpace.image_isVonNBounded_iff ℂ).mp
+    (isVonNBounded_pi_iff.mp hB n)
+  let R (n : ℕ+) : Seminorm ℂ (MatrixLp q) := (r n).toNNReal • normSeminorm ℂ (MatrixLp q)
+  let S := directSumSeminorm R
+  have hS : Continuous S := hP.continuous_seminorm
+    (i := ⟨S, fun n ↦ by
+      change Continuous (fun v : MatrixLp q ↦ S (lof n v))
+      simp only [S, lof, directSumSeminorm_lof, R, smul_apply, coe_normSeminorm]
+      exact continuous_norm.const_mul _⟩)
+  filter_upwards [S.ball_mem_nhds hS hε] with y hy w hw
+  rw [Seminorm.mem_ball_zero] at hy
+  rw [Metric.mem_ball, dist_zero_right]
+  apply lt_of_le_of_lt ?_ hy
+  have hsum : ∑ n ∈ y.support, lof n (y n) = y := DirectSum.sum_support_of y
+  calc
+    ‖A y w‖ = ‖∑ n ∈ y.support, A (lof n (y n)) w‖ := by
+      rw [← sum_apply, ← map_sum, hsum]
+    _ ≤ ∑ n ∈ y.support, ‖A (lof n (y n)) w‖ := norm_sum_le _ _
+    _ ≤ S y := by
+      rw [show S y = ∑ n ∈ y.support, R n (y n) from directSumSeminorm_apply R y _ Subset.rfl]
+      apply Finset.sum_le_sum
+      intro n _
+      rw [hA]
+      calc
+        ‖∑' ij, w n ij * y n ij‖ ≤ ‖w n‖ * ‖y n‖ :=
+          kotheSum_equiv_strongDual_holder p q (w n) (y n)
+        _ ≤ R n (y n) :=
+          mul_le_mul_of_nonneg_right ((hr n w hw).trans (Real.le_coe_toNNReal _)) (norm_nonneg _)
+
+/-- A product of coordinate balls controls each of the direct-sum seminorms. -/
+private theorem kotheSum_equiv_strongDual_continuous_inv
+    (A : SumLp q ≃ₗ[ℂ] StrongDual ℂ (ℕ+ → MatrixLp p))
+    (hA : ∀ (n : ℕ+) (v : MatrixLp q) (w : ℕ+ → MatrixLp p),
+      A (DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q) n v) w = ∑' ij, w n ij * v ij) :
+    let := sumLpTopology q
+    Continuous A.symm := by
+  classical
+  let := sumLpTopology q
+  let lof := DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q)
+  let P : SeminormFamily ℂ (SumLp q)
+      {s : Seminorm ℂ (SumLp q) // ∀ n, Continuous (s ∘ lof n)} := Subtype.val
+  have hP : WithSeminorms P := ⟨rfl⟩
+  apply hP.continuous_of_continuous_comp A.symm.toLinearMap
+  intro s
+  choose r hr hbound using fun n ↦
+    (s.val.comp (lof n)).bound_of_continuous_normedSpace (s.property n)
+  let B : Set (ℕ+ → MatrixLp p) := {w | ∀ n, ‖w n‖ ≤ r n}
+  have hB : IsVonNBounded ℂ B := isVonNBounded_pi_iff.mpr fun n ↦ by
+    rw [NormedSpace.image_isVonNBounded_iff]
+    exact ⟨r n, fun w hw ↦ hw n⟩
+  -- Choose the phases independently so that all the coordinate pairings add as nonnegative reals.
+  have hdom (y : SumLp q) : ∃ w ∈ B, s.val y ≤ ‖A y w‖ := by
+    choose v hv hvy using fun n ↦ kotheSum_equiv_strongDual_norming p q (y n)
+    let w (n : ℕ+) : MatrixLp p := (r n : ℂ) • v n
+    have hw : w ∈ B := fun n ↦ by
+      rw [show w n = (r n : ℂ) • v n from rfl, norm_smul, Complex.norm_of_nonneg (hr n).le]
+      simpa only [mul_one] using mul_le_mul_of_nonneg_left (hv n) (hr n).le
+    have hsum : ∑ n ∈ y.support, lof n (y n) = y := DirectSum.sum_support_of y
+    have heval (n : ℕ+) : A (lof n (y n)) w = ((r n * ‖y n‖ : ℝ) : ℂ) := by
+      rw [hA]
+      simp only [w, lp.coeFn_smul, Pi.smul_apply, smul_eq_mul, mul_assoc,
+        tsum_mul_left, hvy, Complex.ofReal_mul]
+    have hval : A y w = ((∑ n ∈ y.support, r n * ‖y n‖ : ℝ) : ℂ) := by
+      calc
+        A y w = A (∑ n ∈ y.support, lof n (y n)) w := by rw [hsum]
+        _ = _ := by simp only [map_sum, sum_apply, heval, Complex.ofReal_sum]
+    refine ⟨w, hw, ?_⟩
+    rw [hval, Complex.norm_of_nonneg (Finset.sum_nonneg fun n _ ↦ mul_nonneg (hr n).le (norm_nonneg _))]
+    calc
+      s.val y = s.val (∑ n ∈ y.support, lof n (y n)) := by rw [hsum]
+      _ ≤ ∑ n ∈ y.support, s.val (lof n (y n)) :=
+        Finset.le_sum_of_subadditive s.val (map_zero s.val).le (map_add_le_add s.val) _ _
+      _ ≤ _ := Finset.sum_le_sum fun n _ ↦ hbound n (y n)
+  apply Seminorm.continuous' (r := 1)
+  filter_upwards [ContinuousLinearMap.eventually_nhds_zero_mapsTo hB
+    (Metric.ball_mem_nhds (0 : ℂ) zero_lt_one)] with f hf
+  obtain ⟨w, hw, hle⟩ := hdom (A.symm f)
+  rw [Seminorm.mem_closedBall_zero]
+  change s.val (A.symm f) ≤ 1
+  apply hle.trans
+  rw [A.apply_symm_apply]
+  exact (by simpa only [Metric.mem_ball, dist_zero_right] using hf hw : ‖f w‖ < 1).le
+
+/-- The defining linear map of the pairing on a single summand. -/
+private theorem kotheSum_equiv_strongDual_pairing_lof
+    (w : ℕ+ → MatrixLp p) (n : ℕ+) (v : MatrixLp q) :
+    kothePairing p q w (DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q) n v) =
+      ∑' ij, w n ij * v ij := by
+  let f (k : ℕ+) : MatrixLp q →ₗ[ℂ] ℂ :=
+    (lp.dualPairing p q (fun _ ↦ ContinuousLinearMap.mul ℂ ℂ) (K := 1)
+      (fun _ ↦ ContinuousLinearMap.opNorm_mul_le ℂ ℂ) (w k)).toLinearMap
+  change DirectSum.toModule ℂ ℕ+ ℂ f (DirectSum.lof ℂ ℕ+ _ n v) = _
+  rw [DirectSum.toModule_lof]
+  rfl
+
+/-- Paper: Example C.1.5.7, p. 830. The strong dual of the product of ℓ^p spaces
+identifies with the locally convex direct sum of ℓ^q spaces under evaluation. -/
+theorem kotheSum_equiv_strongDual :
+    letI := sumLpTopology q
+    ∃ e : SumLp q ≃L[ℂ] StrongDual ℂ (ℕ+ → MatrixLp p),
+      ∀ y w, e y w = kothePairing p q w y := by
+  classical
+  let := sumLpTopology q
+  let lof := DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q)
+  let pair : MatrixLp q →L[ℂ] MatrixLp p →L[ℂ] ℂ :=
+    (lp.dualPairing p q (fun _ ↦ ContinuousLinearMap.mul ℂ ℂ) (K := 1)
+      (fun _ ↦ ContinuousLinearMap.opNorm_mul_le ℂ ℂ)).flip
+  let T (n : ℕ+) : MatrixLp q →L[ℂ] StrongDual ℂ (ℕ+ → MatrixLp p) :=
+    (ContinuousLinearMap.precomp ℂ (ContinuousLinearMap.proj n)).comp pair
+  let A : SumLp q →ₗ[ℂ] StrongDual ℂ (ℕ+ → MatrixLp p) :=
+    DirectSum.toModule ℂ ℕ+ _ fun n ↦ (T n).toLinearMap
+  have hT (n : ℕ+) (v : MatrixLp q) : A (lof n v) = T n v :=
+    DirectSum.toModule_lof _ _ _
+  have hA (n : ℕ+) (v : MatrixLp q) (w : ℕ+ → MatrixLp p) :
+      A (lof n v) w = ∑' ij, w n ij * v ij := by
+    rw [hT]
+    rfl
+  have hpairing (w : ℕ+ → MatrixLp p) (y : SumLp q) : A y w = kothePairing p q w y := by
+    let eval : StrongDual ℂ (ℕ+ → MatrixLp p) →ₗ[ℂ] ℂ :=
+      { toFun := fun f ↦ f w
+        map_add' := fun _ _ ↦ rfl
+        map_smul' := fun _ _ ↦ rfl }
+    have heq : eval.comp A = kothePairing p q w := by
+      apply DirectSum.linearMap_ext
+      intro n
+      apply LinearMap.ext
+      intro v
+      change A (lof n v) w = kothePairing p q w (lof n v)
+      rw [hA, kotheSum_equiv_strongDual_pairing_lof]
+    exact DFunLike.congr_fun heq y
+  have hbij : Function.Bijective A := by
+    constructor
+    · apply (injective_iff_map_eq_zero A).mpr
+      intro y hy
+      apply DFinsupp.ext
+      intro n
+      change y n = 0
+      by_cases hn : n ∈ y.support
+      · obtain ⟨v, -, hv⟩ := kotheSum_equiv_strongDual_norming p q (y n)
+        let w : ℕ+ → MatrixLp p := Pi.single n v
+        have hsum : ∑ k ∈ y.support, lof k (y k) = y := DirectSum.sum_support_of y
+        have hvalue : A y w = ∑' ij, v ij * y n ij := by
+          calc
+            A y w = ∑ k ∈ y.support, A (lof k (y k)) w := by rw [← sum_apply, ← map_sum, hsum]
+            _ = _ := by
+              rw [Finset.sum_eq_single_of_mem n hn]
+              · simp only [hA, w, Pi.single_eq_same]
+              · intro k _ hk
+                simp only [hA, w, Pi.single_eq_of_ne hk, lp.coeFn_zero, Pi.zero_apply,
+                  zero_mul, tsum_zero]
+        rw [hy, zero_apply, hv] at hvalue
+        exact norm_eq_zero.mp (Complex.ofReal_eq_zero.mp hvalue.symm)
+      · exact DFinsupp.notMem_support_iff.mp hn
+    · intro f
+      obtain ⟨s, hs⟩ := kotheSum_equiv_strongDual_finite p f
+      choose v hv using fun n : ℕ+ ↦
+        kotheSum_equiv_strongDual_dual p q
+          (f.comp (ContinuousLinearMap.single ℂ (fun _ : ℕ+ ↦ MatrixLp p) n))
+      refine ⟨∑ n ∈ s, lof n (v n), ?_⟩
+      ext w
+      rw [map_sum, sum_apply, hs w]
+      exact Finset.sum_congr rfl fun n _ ↦ (hA n (v n) w).trans (hv n (w n)).symm
+  let e := LinearEquiv.ofBijective A hbij
+  exact ⟨{ e with
+    continuous_toFun := kotheSum_equiv_strongDual_continuous p q e hA
+    continuous_invFun := kotheSum_equiv_strongDual_continuous_inv p q e hA },
+    fun y w ↦ hpairing w y⟩
+
+/-- A family of quotient classes is bounded if each finite set of coordinates
+admits representatives uniformly bounded on those coordinates. -/
+private theorem kotheAnnihilator_strongDualTopology_lt_bounded
+    (p : ℝ≥0∞) [Fact (1 < p)] (b : ℕ+ → (ℕ+ → MatrixLp p) ⧸ kotheKernelImage p)
+    (h : ∀ S : Finset ℕ+, ∃ w : ℕ+ → ℕ+ → MatrixLp p,
+      (∀ j, (kotheKernelImage p).mkQ (w j) = b j) ∧
+      ∀ n ∈ S, ∃ R : ℝ, ∀ j, ‖w j n‖ ≤ R) :
+    IsVonNBounded ℂ (Set.range b) := by
+  classical
+  let Q := (kotheKernelImage p).mkQL
+  apply (isVonNBounded_iff_rescale _).mpr
+  intro U hU
+  have hpre : Q ⁻¹' U ∈ 𝓝 (0 : ℕ+ → MatrixLp p) :=
+    Q.continuous.continuousAt.preimage_mem_nhds (by simpa only [map_zero])
+  rw [nhds_pi, Filter.mem_pi'] at hpre
+  obtain ⟨S, V, hV, hSU⟩ := hpre
+  obtain ⟨w, hw, hbound⟩ := h S
+  let g (j n : ℕ+) : MatrixLp p := if n ∈ S then w j n else 0
+  have hG : IsVonNBounded ℂ (Set.range g) := by
+    apply isVonNBounded_pi_iff.mpr
+    intro n
+    rw [NormedSpace.isVonNBounded_iff ℂ, isBounded_iff_forall_norm_le]
+    by_cases hn : n ∈ S
+    · obtain ⟨R, hR⟩ := hbound n hn
+      refine ⟨R, ?_⟩
+      rintro _ ⟨_, ⟨j, rfl⟩, rfl⟩
+      change ‖g j n‖ ≤ R
+      simpa only [g, ite_eq_left hn] using hR j
+    · refine ⟨0, ?_⟩
+      rintro _ ⟨_, ⟨j, rfl⟩, rfl⟩
+      change ‖g j n‖ ≤ 0
+      simp [g, hn]
+  have hVS : (↑S : Set ℕ+).pi V ∈ 𝓝 (0 : ℕ+ → MatrixLp p) := by
+    rw [nhds_pi]
+    exact Filter.pi_mem_pi S.finite_toSet (fun n _ ↦ hV n)
+  obtain ⟨c, hc, hsub⟩ := (isVonNBounded_iff_rescale _).mp hG _ hVS
+  refine ⟨c, hc, ?_⟩
+  rintro _ ⟨_, ⟨j, rfl⟩, rfl⟩
+  have hcg : c • g j ∈ (↑S : Set ℕ+).pi V := hsub (smul_mem_smul_set (mem_range_self j))
+  have hcw : c • w j ∈ (↑S : Set ℕ+).pi V := by
+    intro n hn
+    simpa only [Pi.smul_apply, g, ite_eq_left (Finset.mem_coe.mp hn)] using hcg n hn
+  have hu := hSU hcw
+  change Q (c • w j) ∈ U at hu
+  rwa [map_smul, show Q (w j) = b j from hw j] at hu
+
+/-- A weighted matrix unit is the coordinatewise product of the weight and the unit matrix. -/
+private theorem kotheAnnihilator_strongDualTopology_lt_unit_apply
+    (p : ℝ≥0∞) (n i j r s : ℕ+) :
+    (lp.single p (i, j) (kotheWeight n i j : ℂ) : MatrixLp p) (r, s) =
+      (kotheWeight n r s : ℂ) * (if (r, s) = (i, j) then 1 else 0) := by
+  by_cases h : (r, s) = (i, j)
+  · have ⟨hr, hs⟩ := Prod.mk.inj h
+    subst r
+    subst s
+    rw [ite_eq_left rfl, mul_one, lp.single_apply_self]
+  · rw [lp.single_apply_ne p _ _ h, ite_eq_right h, mul_zero]
+
+/-- Weighted matrix units in the same column give the same quotient class,
+since their difference has zero column sums. -/
+private theorem kotheAnnihilator_strongDualTopology_lt_unit_rows
+    (p : ℝ≥0∞) (i k j : ℕ+) :
+    (kotheKernelImage p).mkQ (fun n ↦ lp.single p (i, j) (kotheWeight n i j : ℂ)) =
+      (kotheKernelImage p).mkQ (fun n ↦ lp.single p (k, j) (kotheWeight n k j : ℂ)) := by
+  let K := kotheKernelImage p
+  let w (r n : ℕ+) : MatrixLp p := lp.single p (r, j) (kotheWeight n r j : ℂ)
+  change K.mkQ (w i) = K.mkQ (w k)
+  have hw : w i - w k ∈ K := by
+    refine (mem_kotheKernelImage_iff p _).mpr ⟨fun rs ↦
+      (if rs = (i, j) then 1 else 0) - (if rs = (k, j) then 1 else 0), ?_, ?_⟩
+    · intro n r s
+      change w i n (r, s) - w k n (r, s) = _
+      rw [mul_sub]
+      exact congrArg₂ (· - ·)
+        (kotheAnnihilator_strongDualTopology_lt_unit_apply p n i j r s)
+        (kotheAnnihilator_strongDualTopology_lt_unit_apply p n k j r s)
+    · intro s
+      by_cases hs : s = j
+      · subst s
+        have h (r : ℕ+) : HasSum (fun a : ℕ+ ↦ if a = r then (1 : ℂ) else 0) 1 :=
+          hasSum_ite_eq _ _
+        simpa only [Prod.mk.injEq, and_true, sub_self] using (h i).sub (h k)
+      · simpa only [Prod.mk.injEq, hs, and_false, ite_false, sub_self] using
+          (hasSum_zero : HasSum (fun _ : ℕ+ ↦ (0 : ℂ)) 0)
+  exact sub_eq_zero.mp ((map_sub K.mkQ (w i) (w k)).symm.trans
+    ((Submodule.Quotient.mk_eq_zero K).mpr hw))
+
+/-- Embedding a row-indexed sequence in one column preserves its ℓᵠ norm. -/
+private theorem kotheAnnihilator_strongDualTopology_lt_column
+    (q : ℝ≥0∞) (hq : 0 < q.toReal) (j : ℕ+) (a : lp (fun _ : ℕ+ ↦ ℂ) q) :
+    ∃ v : MatrixLp q, (∀ i k, v (i, k) = if k = j then a i else 0) ∧ ‖v‖ = ‖a‖ := by
+  let e (i : ℕ+) : ℕ+ × ℕ+ := (i, j)
+  have he : Function.Injective e := fun _ _ h ↦ congrArg Prod.fst h
+  let f (ij : ℕ+ × ℕ+) : ℂ := if ij.2 = j then a ij.1 else 0
+  let g (ij : ℕ+ × ℕ+) := ‖f ij‖ ^ q.toReal
+  have hg (ij : ℕ+ × ℕ+) (hij : ij ∉ Set.range e) : g ij = 0 := by
+    have hne : ij.2 ≠ j := fun h ↦ hij ⟨ij.1, Prod.ext rfl h.symm⟩
+    simp [g, f, hne, Real.zero_rpow hq.ne']
+  have hg' : HasSum g (‖a‖ ^ q.toReal) := by
+    apply (he.hasSum_iff hg).mp
+    simpa [Function.comp_def, g, f, e] using lp.hasSum_norm hq a
+  let v : MatrixLp q := ⟨f, memℓp_gen hg'.summable⟩
+  refine ⟨v, fun _ _ ↦ rfl, ?_⟩
+  apply (Real.rpow_left_injOn hq.ne' (lp.norm_nonneg' v) (lp.norm_nonneg' a))
+  exact (lp.hasSum_norm hq v).unique hg'
+
+/-- Pairing against a vector in one column sums only over the rows of that column. -/
+private theorem kotheAnnihilator_strongDualTopology_lt_eval_column
+    (p q : ℝ≥0∞) [Fact (1 < p)] [Fact (1 < q)] [p.HolderConjugate q]
+    (j n : ℕ+) (w : ℕ+ → MatrixLp p) (v : MatrixLp q) (a : ℕ+ → ℂ)
+    (hv : ∀ i k, v (i, k) = if k = j then a i else 0) :
+    kothePairing p q w (DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q) n v) =
+      ∑' i, w n (i, j) * a i := by
+  rw [kothePairing_lof]
+  let e (i : ℕ+) : ℕ+ × ℕ+ := (i, j)
+  have he : Function.Injective e := fun _ _ h ↦ congrArg Prod.fst h
+  rw [← he.tsum_eq (f := fun ij ↦ w n ij * v ij)]
+  · exact tsum_congr fun i ↦ by simp [e, hv]
+  · rintro ⟨i, k⟩ hik
+    by_contra h
+    have hne : k ≠ j := fun hkj ↦ h ⟨i, Prod.ext rfl hkj.symm⟩
+    exact hik (by simp [hv, hne])
+
+/-- The two summands of the split column functional recover the original
+column sum on every weighted matrix in the product. -/
+private theorem kotheAnnihilator_strongDualTopology_lt_eval_split
+    (p q : ℝ≥0∞) [Fact (1 < p)] [Fact (1 < q)] [p.HolderConjugate q]
+    (s : Finset ℕ+) (N j : ℕ+) (hN : ∀ i ∈ s, i < N)
+    (u v : MatrixLp q)
+    (hu : ∀ i k, u (i, k) = if k = j then (if i ∈ s then 0 else ((i.val : ℂ)⁻¹)) else 0)
+    (hv : ∀ i k, v (i, k) = if k = j then (if i ∈ s then ((j.val : ℂ) ^ N.val)⁻¹ else 0)
+      else 0)
+    (w : ℕ+ → MatrixLp p) (x : ℕ+ × ℕ+ → ℂ)
+    (hw : ∀ n i k, w n (i, k) = (kotheWeight n i k : ℂ) * x (i, k))
+    (r : ℂ) (hx : HasSum (fun i ↦ x (i, j)) r) :
+    kothePairing p q w (DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q) 1 u +
+      DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q) N v) = r := by
+  rw [map_add,
+    kotheAnnihilator_strongDualTopology_lt_eval_column p q j 1 w u _ hu,
+    kotheAnnihilator_strongDualTopology_lt_eval_column p q j N w v _ hv]
+  let f (i : ℕ+) := x (i, j)
+  have h₁ (i : ℕ+) : w 1 (i, j) * (if i ∈ s then 0 else (i.val : ℂ)⁻¹) =
+      (↑s : Set ℕ+)ᶜ.indicator f i := by
+    by_cases hi : i ∈ s
+    · simp [hi]
+    · have hi₀ : (i.val : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr i.ne_zero
+      simp only [hw, kotheWeight_one, hi, ite_false, Set.indicator_of_mem
+        (show i ∈ (↑s : Set ℕ+)ᶜ from hi)]
+      change ((i.val : ℂ) * f i) * (i.val : ℂ)⁻¹ = f i
+      rw [mul_comm _ (f i), mul_assoc, mul_inv_cancel₀ hi₀, mul_one]
+  have h₂ (i : ℕ+) : w N (i, j) * (if i ∈ s then ((j.val : ℂ) ^ N.val)⁻¹ else 0) =
+      (↑s : Set ℕ+).indicator f i := by
+    by_cases hi : i ∈ s
+    · have hj₀ : (j.val : ℂ) ^ N.val ≠ 0 := pow_ne_zero _ (Nat.cast_ne_zero.mpr j.ne_zero)
+      have hweight : kotheWeight N i j = j.val ^ N.val :=
+        congrArg (· ^ N.val) (ite_eq_left (hN i hi))
+      simp only [hw, hweight, Nat.cast_pow, ite_eq_left hi,
+        Set.indicator_of_mem (show i ∈ (↑s : Set ℕ+) from hi)]
+      change ((j.val : ℂ) ^ N.val * f i) * ((j.val : ℂ) ^ N.val)⁻¹ = f i
+      rw [mul_comm _ (f i), mul_assoc, mul_inv_cancel₀ hj₀, mul_one]
+    · simp [hi]
+  simp_rw [h₁, h₂]
+  rw [← (hx.summable.indicator (↑s : Set ℕ+)ᶜ).tsum_add (hx.summable.indicator (↑s : Set ℕ+))]
+  refine (tsum_congr fun i ↦ ?_).trans hx.tsum_eq
+  by_cases hi : i ∈ s <;> simp [hi]
+
+/-- One bounded set of quotient column classes detects strictness. In each
+subspace zero-neighborhood a split column functional evaluates to one on some class. -/
+private theorem kotheAnnihilator_strongDualTopology_lt_witness
+    (p q : ℝ≥0∞) [Fact (1 < p)] [Fact (1 < q)] [p.HolderConjugate q] :
+    letI := sumLpTopology q
+    ∃ B : Set ((ℕ+ → MatrixLp p) ⧸ kotheKernelImage p), IsVonNBounded ℂ B ∧
+      ∀ U ∈ 𝓝 (0 : kotheAnnihilator p q),
+        ∃ y ∈ U, ∃ w : ℕ+ → MatrixLp p,
+          (kotheKernelImage p).mkQ w ∈ B ∧ kothePairing p q w y.val = 1 := by
+  classical
+  let t : TopologicalSpace (SumLp q) := sumLpTopology q
+  let K := kotheKernelImage p
+  let J (i j n : ℕ+) : MatrixLp p := lp.single p (i, j) (kotheWeight n i j : ℂ)
+  let b (j : ℕ+) := K.mkQ (J 1 j)
+  refine ⟨Set.range b, kotheAnnihilator_strongDualTopology_lt_bounded p b ?_, ?_⟩
+  · intro S
+    let N := (S.sup PNat.val).succPNat
+    refine ⟨J N, fun j ↦ kotheAnnihilator_strongDualTopology_lt_unit_rows p N 1 j, ?_⟩
+    intro n hn
+    have hnN : n ≤ N := (Finset.le_sup (f := PNat.val) hn).trans (Nat.le_succ _)
+    refine ⟨(N.val : ℝ) ^ n.val, fun j ↦ ?_⟩
+    have hweight (j : ℕ+) : kotheWeight n N j = N.val ^ n.val :=
+      congrArg (· ^ n.val) (ite_eq_right (not_lt.mpr hnN))
+    simp [J, lp.norm_single (ENNReal.HolderConjugate.pos p q), hweight]
+  · intro U hU
+    let lof := DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q)
+    let P : SeminormFamily ℂ (SumLp q)
+        {a : Seminorm ℂ (SumLp q) // ∀ n, Continuous (a ∘ lof n)} := Subtype.val
+    have hP : WithSeminorms P := ⟨rfl⟩
+    let : PolynormableSpace ℂ (SumLp q) := hP.toPolynormableSpace
+    have hlof (n : ℕ+) : Continuous (lof n) :=
+      hP.continuous_of_continuous_comp _ fun a ↦ a.property n
+    rw [nhds_subtype_eq_comap] at hU
+    obtain ⟨V, hV, hVU⟩ := Filter.mem_comap.mp hU
+    obtain ⟨a, ha, haV⟩ := (PolynormableSpace.hasBasis_zero_ball ℂ (SumLp q)).mem_iff.mp hV
+    choose C hC hCa using fun n ↦
+      (a.comp (lof n)).bound_of_continuous_normedSpace (ha.comp (hlof n))
+
+    -- Choose a finite head of the reciprocal sequence so that the tail is small.
+    have hqTop := (ENNReal.HolderConjugate.lt_top_iff_one_lt q p).mpr
+      (Fact.out : 1 < p)
+    have hq : 1 < q.toReal := by
+      exact_mod_cast (ENNReal.toReal_lt_toReal ENNReal.one_ne_top hqTop.ne).mpr
+        (Fact.out : 1 < q)
+    have hq₀ : 0 < q.toReal := zero_lt_one.trans hq
+    let f (i : ℕ+) : ℂ := (i.val : ℂ)⁻¹
+    have hf : Memℓp f q := by
+      apply (memℓp_gen_iff hq₀).mpr
+      have hs := (Real.summable_one_div_nat_rpow.mpr hq).comp_injective PNat.coe_injective
+      simpa only [f, norm_inv, Complex.norm_natCast, one_div, Function.comp_def,
+        Real.inv_rpow (Nat.cast_nonneg _)] using hs
+    let row : lp (fun _ : ℕ+ ↦ ℂ) q := ⟨f, hf⟩
+    let tail (s : Finset ℕ+) : lp (fun _ : ℕ+ ↦ ℂ) q := row - ∑ i ∈ s, lp.single q i (f i)
+    have ht : ∀ᶠ s : Finset ℕ+ in atTop, ‖tail s‖ < 1 / (2 * C 1) := by
+      have hs := lp.hasSum_single hqTop.ne row
+      rw [HasSum, Metric.tendsto_nhds] at hs
+      have hε : (0 : ℝ) < 1 / (2 * C 1) := one_div_pos.mpr (mul_pos (by norm_num) (hC 1))
+      filter_upwards [hs _ hε] with s h
+      simpa only [tail, dist_eq_norm'] using h
+    obtain ⟨s, hs⟩ := ht.exists
+    let N := (s.sup PNat.val).succPNat
+    have hN (i : ℕ+) (hi : i ∈ s) : i < N :=
+      (Finset.le_sup (f := PNat.val) hi).trans_lt (Nat.lt_succ_self _)
+    let head : lp (fun _ : ℕ+ ↦ ℂ) q := ∑ i ∈ s, lp.single q i (1 : ℂ)
+    have htail (i : ℕ+) : tail s i = if i ∈ s then 0 else f i := by
+      simp only [tail, lp.coeFn_sub, Pi.sub_apply, lp.coeFn_sum, Finset.sum_apply,
+        lp.coeFn_single, Finset.sum_pi_single]
+      change f i - (if i ∈ s then f i else 0) = _
+      split <;> simp
+    have hhead (i : ℕ+) : head i = if i ∈ s then (1 : ℂ) else 0 := by
+      simp only [head, lp.coeFn_sum, Finset.sum_apply, lp.coeFn_single, Finset.sum_pi_single]
+    -- For this head, the column index controls the size of the second summand.
+    have hjlim : Tendsto (fun j : ℕ+ ↦ C N * (((j.val : ℝ)⁻¹) ^ N.val * ‖head‖))
+        atTop (𝓝 0) := by
+      have hinv := (tendsto_inv_atTop_zero.comp
+        (tendsto_natCast_atTop_atTop (R := ℝ))).comp tendsto_PNat_val_atTop_atTop
+      simpa only [Function.comp_def, zero_pow N.ne_zero, zero_mul, mul_zero] using
+        ((hinv.pow N.val).mul_const ‖head‖).const_mul (C N)
+    obtain ⟨j, hj⟩ := (hjlim.eventually (Iio_mem_nhds (by norm_num : (0 : ℝ) < 1 / 2))).exists
+    let c : ℂ := ((j.val : ℂ) ^ N.val)⁻¹
+    obtain ⟨u, hu, hunorm⟩ := kotheAnnihilator_strongDualTopology_lt_column q hq₀ j (tail s)
+    obtain ⟨v, hv, hvnorm⟩ := kotheAnnihilator_strongDualTopology_lt_column q hq₀ j (c • head)
+    let y := lof 1 u + lof N v
+    have heval (w : ℕ+ → MatrixLp p) (x : ℕ+ × ℕ+ → ℂ)
+        (hw : ∀ n i k, w n (i, k) = (kotheWeight n i k : ℂ) * x (i, k))
+        (r : ℂ) (hx : HasSum (fun i ↦ x (i, j)) r) :
+        kothePairing p q w y = r := by
+      apply kotheAnnihilator_strongDualTopology_lt_eval_split p q s N j hN u v _ _ w x hw r hx
+      · simpa only [htail, f] using hu
+      · simpa only [lp.coeFn_smul, Pi.smul_apply, smul_eq_mul, hhead, mul_ite, mul_one,
+          mul_zero, c] using hv
+    have hy : y ∈ kotheAnnihilator p q := by
+      simp only [kotheAnnihilator, Submodule.mem_iInf, LinearMap.mem_ker]
+      intro w
+      obtain ⟨x, hw, hx⟩ := (mem_kotheKernelImage_iff p w.val).mp w.property
+      exact heval w.val x hw 0 (hx j)
+    refine ⟨⟨y, hy⟩, hVU ?_, J 1 j, mem_range_self j, ?_⟩
+    · apply haV
+      rw [Seminorm.mem_ball_zero]
+      have hfirst : C 1 * ‖u‖ < 1 / 2 := by
+        rw [hunorm]
+        have h₀ := mul_pos (by norm_num : (0 : ℝ) < 2) (hC 1)
+        have h := (lt_div_iff₀ h₀).mp hs
+        linarith only [show ‖tail s‖ * (2 * C 1) = 2 * (C 1 * ‖tail s‖) by ring, h]
+      have hsecond : C N * ‖v‖ < 1 / 2 := by
+        simpa only [hvnorm, norm_smul, c, norm_inv, norm_pow, Complex.norm_natCast, inv_pow]
+          using hj
+      calc
+        a y ≤ a (lof 1 u) + a (lof N v) := map_add_le_add a _ _
+        _ ≤ C 1 * ‖u‖ + C N * ‖v‖ := add_le_add (hCa 1 u) (hCa N v)
+        _ < 1 / 2 + 1 / 2 := add_lt_add hfirst hsecond
+        _ = 1 := by norm_num
+    · refine heval _ (fun ij ↦ if ij = (1, j) then 1 else 0) ?_ 1 ?_
+      · exact fun n i k ↦ kotheAnnihilator_strongDualTopology_lt_unit_apply p n 1 j i k
+      · simpa only [Prod.mk.injEq, and_true] using (hasSum_ite_eq (1 : ℕ+) (1 : ℂ))
+
+/-- Paper: Example C.1.5.7, p. 830. Evaluation identifies F with the dual of E′/F′.
+The strong topology pulled back along this identification is strictly finer than the
+topology inherited from the locally convex direct sum E. -/
+theorem kotheAnnihilator_strongDualTopology_lt :
+    letI := sumLpTopology q
+    ∃ e : kotheAnnihilator p q ≃ₗ[ℂ] StrongDual ℂ ((ℕ+ → MatrixLp p) ⧸ kotheKernelImage p),
+      (∀ y w, e y ((kotheKernelImage p).mkQ w) = kothePairing p q w y.val) ∧
+      TopologicalSpace.induced e inferInstance <
+        (inferInstance : TopologicalSpace (kotheAnnihilator p q)) := by
+  let t : TopologicalSpace (SumLp q) := sumLpTopology q
+  obtain ⟨d, hd⟩ := kotheSum_equiv_strongDual p q
+  let K := kotheKernelImage p
+  let F := kotheAnnihilator p q
+  let Q : (ℕ+ → MatrixLp p) →L[ℂ] (ℕ+ → MatrixLp p) ⧸ K := K.mkQL
+  let expr (y : F) : StrongDual ℂ (ℕ+ → MatrixLp p) := d y.val
+  have hF (y : SumLp q) : y ∈ F ↔ ∀ w : K, kothePairing p q w.val y = 0 := by
+    simp only [F, K, kotheAnnihilator, Submodule.mem_iInf, LinearMap.mem_ker]
+  have hker (y : F) : K ≤ (expr y).ker := fun w hw ↦
+    (hd y.val w).trans ((hF y.val).mp y.property ⟨w, hw⟩)
+  let lift (y : F) : StrongDual ℂ ((ℕ+ → MatrixLp p) ⧸ K) := K.liftQL (expr y) (hker y)
+  have hlift (y : F) (w : ℕ+ → MatrixLp p) : lift y (Q w) = d y.val w := rfl
+  let L : F →ₗ[ℂ] StrongDual ℂ ((ℕ+ → MatrixLp p) ⧸ K) :=
+    { toFun := lift
+      map_add' := by
+        intro x y
+        ext z
+        obtain ⟨w, rfl⟩ := K.mkQ_surjective z
+        change lift (x + y) (Q w) = (lift x + lift y) (Q w)
+        simp only [add_apply, hlift, Submodule.coe_add, map_add]
+      map_smul' := by
+        intro c y
+        ext z
+        obtain ⟨w, rfl⟩ := K.mkQ_surjective z
+        change lift (c • y) (Q w) = (c • lift y) (Q w)
+        simp only [smul_apply, hlift, Submodule.coe_smul, map_smul] }
+  have hL : Function.Bijective L := by
+    constructor
+    · intro x y h
+      apply Subtype.ext
+      apply d.injective
+      ext w
+      exact (hlift x w).symm.trans
+        ((congrArg (fun f : StrongDual ℂ ((ℕ+ → MatrixLp p) ⧸ K) ↦ f (Q w)) h).trans
+          (hlift y w))
+    · intro f
+      let y := d.symm (f.comp Q)
+      have hy : y ∈ F := by
+        apply (hF y).mpr
+        intro w
+        rw [← hd, d.apply_symm_apply, ContinuousLinearMap.comp_apply]
+        have hz : Q w.val = 0 := (Submodule.Quotient.mk_eq_zero K).mpr w.property
+        rw [hz, map_zero]
+      refine ⟨⟨y, hy⟩, ?_⟩
+      ext z
+      obtain ⟨w, rfl⟩ := K.mkQ_surjective z
+      change lift ⟨y, hy⟩ (Q w) = f (Q w)
+      rw [hlift, d.apply_symm_apply, ContinuousLinearMap.comp_apply]
+  let e := LinearEquiv.ofBijective L hL
+  refine ⟨e, fun y w ↦ (hlift y w).trans (hd y.val w), ?_⟩
+  let tF : TopologicalSpace F := inferInstance
+  -- Pullback by the quotient map is continuous for bounded convergence.
+  have hle : TopologicalSpace.induced e inferInstance ≤ tF := by
+    let R : StrongDual ℂ ((ℕ+ → MatrixLp p) ⧸ K) →L[ℂ] StrongDual ℂ (ℕ+ → MatrixLp p) :=
+      ContinuousLinearMap.precomp ℂ Q
+    have hcomp : (fun y : F ↦ R (e y)) = fun y : F ↦ d y.val := by
+      funext y
+      ext w
+      exact hlift y w
+    have hval : (Subtype.val : F → SumLp q) = (d.symm ∘ R) ∘ e := by
+      funext y
+      change y.val = d.symm (R (e y))
+      rw [congrFun hcomp y, d.symm_apply_apply]
+    change induced e inferInstance ≤ induced (Subtype.val : F → SumLp q) t
+    rw [hval, ← induced_compose]
+    exact induced_mono (continuous_iff_le_induced.mp (d.symm.continuous.comp R.continuous))
+  -- Uniform smallness on the bounded column classes cannot hold in a subspace neighborhood.
+  refine lt_of_le_of_ne hle ?_
+  intro he
+  obtain ⟨B, hB, hwitness⟩ := kotheAnnihilator_strongDualTopology_lt_witness p q
+  have hU : {f : StrongDual ℂ ((ℕ+ → MatrixLp p) ⧸ K) |
+      MapsTo f B (Metric.ball (0 : ℂ) 1)} ∈ 𝓝 0 :=
+    ContinuousLinearMap.eventually_nhds_zero_mapsTo (σ := RingHom.id ℂ) hB
+      (Metric.ball_mem_nhds _ zero_lt_one)
+  have hc : Continuous e := continuous_iff_le_induced.mpr he.ge
+  have ht := hc.tendsto (0 : F)
+  rw [map_zero] at ht
+  obtain ⟨y, hy, w, hw, hv⟩ := hwitness _ (ht hU)
+  have hb : e y (Q w) ∈ Metric.ball (0 : ℂ) 1 := hy hw
+  have hv' : e y (Q w) = 1 := (hlift y w).trans ((hd y.val w).trans hv)
+  simp [hv'] at hb
+
+/-- Paper: Example C.1.5.7, p. 830. For conjugate exponents strictly between one and
+infinity, the closed annihilator of J(ker u) in the locally convex direct sum of ℓ^q
+spaces is not LF in its subspace topology. -/
+theorem exists_closed_subspace_not_LF :
+    letI := sumLpTopology q
+    ¬ IsLFSpace (kotheAnnihilator p q) := by
+  classical
+  let : TopologicalSpace (SumLp q) := sumLpTopology q
+  let F := kotheAnnihilator p q
+  let Q := (ℕ+ → MatrixLp p) ⧸ kotheKernelImage p
+  let G := StrongDual ℂ Q
+  change ¬ IsLFSpace F
+  intro hLF
+  obtain ⟨e, heval, hstrict⟩ := kotheAnnihilator_strongDualTopology_lt p q
+  let lof := DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q)
+  have hsum : WithSeminorms
+      (Subtype.val : {s : Seminorm ℂ (SumLp q) // ∀ n, Continuous (s ∘ lof n)} → _) :=
+    ⟨rfl⟩
+  let lofL (n : ℕ+) : MatrixLp q →L[ℂ] SumLp q :=
+    ⟨lof n, hsum.continuous_of_continuous_comp (lof n) fun s ↦ s.property n⟩
+  let indices (k : ℕ) := (Finset.range k).map
+    (⟨Nat.succPNat, fun {a b} h ↦ by
+      simpa only [Nat.natPred_succPNat] using congrArg PNat.natPred h⟩ : ℕ ↪ ℕ+)
+  have hindices (k : ℕ) (n : ℕ+) : n ∈ indices k ↔ n.natPred < k := by
+    simp only [indices, Finset.mem_map, Finset.mem_range]
+    constructor
+    · rintro ⟨i, hi, rfl⟩
+      change i.succPNat.natPred < k
+      rwa [Nat.natPred_succPNat]
+    · exact fun hn ↦ ⟨n.natPred, hn, PNat.succPNat_natPred n⟩
+  -- Realize each finite trace as a closed subspace of a finite Banach product.
+  let A (k : ℕ) := (i : indices k) → MatrixLp q
+  let a (k : ℕ) : A k →L[ℂ] SumLp q :=
+    ∑ i : indices k, (lofL i.val).comp (ContinuousLinearMap.proj i)
+  let S (k : ℕ) : Submodule ℂ (A k) := F.comap (a k).toLinearMap
+  let g (k : ℕ) : S k →L[ℂ] F :=
+    ((a k).comp (S k).subtypeL).codRestrict F fun x ↦ x.property
+  have hcomplete (k : ℕ) : CompleteSpace (S k) := by
+    have hclosed : IsClosed (S k : Set (A k)) :=
+      (isClosed_kotheAnnihilator p q).preimage (a k).continuous
+    exact hclosed.isComplete.completeSpace_coe
+  let : ∀ k, CompleteSpace (S k) := hcomplete
+  have ha (k : ℕ) (x : A k) : a k x = ∑ i : indices k, lof i.val (x i) := by
+    simp only [a, sum_apply, ContinuousLinearMap.comp_apply, lofL, ContinuousLinearMap.coe_mk']
+    rfl
+  have htrace (k : ℕ) (y : F) : y ∈ range (g k) ↔ y.val.support ⊆ indices k := by
+    constructor
+    · rintro ⟨x, rfl⟩
+      intro n hn
+      by_contra hout
+      apply (DFinsupp.mem_support_iff.mp hn)
+      change DirectSum.component ℂ ℕ+ (fun _ ↦ MatrixLp q) n (a k x.val) = 0
+      rw [ha, map_sum]
+      refine Finset.sum_eq_zero fun i _ ↦ ?_
+      change (DFinsupp.single (β := fun _ : ℕ+ ↦ MatrixLp q) i.val (x.val i)) n = 0
+      apply DFinsupp.single_eq_of_ne
+      rintro rfl
+      exact hout i.property
+    · intro hy
+      have hx : a k (fun i ↦ y.val i) = y.val := by
+        calc
+          a k (fun i ↦ y.val i) = ∑ i : indices k, lof i.val (y.val i.val) := ha k _
+          _ = ∑ i ∈ indices k, lof i (y.val i) :=
+            Finset.sum_coe_sort (indices k) (fun i ↦ lof i (y.val i))
+          _ = ∑ i ∈ y.val.support, lof i (y.val i) := by
+            symm
+            exact Finset.sum_subset hy fun n _ hn ↦ by
+              rw [DFinsupp.notMem_support_iff.mp hn, map_zero]
+          _ = y.val := DirectSum.sum_support_of y.val
+      refine ⟨⟨fun i ↦ y.val i, ?_⟩, Subtype.ext hx⟩
+      change a k (fun i ↦ y.val i) ∈ F
+      exact hx.symm ▸ y.property
+  obtain ⟨b, hb⟩ := kotheProduct_equiv_dual p q
+  -- Uniform boundedness on each closed Banach trace gives continuity into the strong dual.
+  have hcont (k : ℕ) : Continuous (e.toLinearMap.comp (g k).toLinearMap) := by
+    let f := e.toLinearMap.comp (g k).toLinearMap
+    change Continuous f
+    apply continuous_of_continuousAt_zero f
+    rw [ContinuousAt, map_zero]
+    apply ContinuousLinearMap.hasBasis_nhds_zero.tendsto_right_iff.mpr
+    rintro ⟨B, U⟩ ⟨hB, hU⟩
+    let repr (z : B) := Classical.choose ((kotheKernelImage p).mkQ_surjective z.val)
+    have hrepr (z : B) : (kotheKernelImage p).mkQ (repr z) = z.val :=
+      Classical.choose_spec ((kotheKernelImage p).mkQ_surjective z.val)
+    let ev (z : B) : S k →L[ℂ] ℂ :=
+      (b (repr z)).comp ((a k).comp (S k).subtypeL)
+    have hev (z : B) (x : S k) : ev z x = f x z.val := by
+      have h := heval (g k x) (repr z)
+      rw [hrepr] at h
+      exact (hb (repr z) (a k x.val)).trans h.symm
+    have hbounded (x : S k) : IsVonNBounded ℂ (range fun z ↦ ev z x) := by
+      rw [show (fun z ↦ ev z x) = fun z : B ↦ f x z.val from funext fun z ↦ hev z x,
+        ← image_eq_range]
+      exact hB.image (f x)
+    have hequi : EquicontinuousAt (fun z : B ↦ (ev z : S k → ℂ)) 0 :=
+      (PolynormableSpace.banach_steinhaus (𝓕 := ev) hbounded).equicontinuous _
+    obtain ⟨ε, hε, hεU⟩ := Metric.mem_nhds_iff.mp hU
+    filter_upwards [Metric.equicontinuousAt_iff_right.mp hequi ε hε] with x hx z hz
+    apply hεU
+    simpa only [Metric.mem_ball, ← hev ⟨z, hz⟩ x, map_zero, dist_comm (ev ⟨z, hz⟩ x) 0]
+      using hx ⟨z, hz⟩
+  let u (k : ℕ) : S k →L[ℂ] G := ⟨e.toLinearMap.comp (g k).toLinearMap, hcont k⟩
+  have hu (k : ℕ) (y : F) : e y ∈ range (u k) ↔ y ∈ range (g k) := by
+    refine ⟨fun ⟨x, hx⟩ ↦ ⟨x, e.injective hx⟩, fun ⟨x, hx⟩ ↦ ⟨x, congrArg e hx⟩⟩
+  have hrise (k : ℕ) : range (u k) ⊆ range (u (k + 1)) := by
+    rintro z hz
+    obtain ⟨y, rfl⟩ := e.surjective z
+    apply (hu _ _).mpr
+    rw [htrace] at ⊢
+    have hs := (htrace _ _).mp ((hu _ _).mp hz)
+    intro n hn
+    exact (hindices _ _).mpr (Nat.lt_succ_of_lt ((hindices _ _).mp (hs hn)))
+  have hcover (z : G) : ∃ k, z ∈ range (u k) := by
+    obtain ⟨y, rfl⟩ := e.surjective z
+    obtain ⟨k, hk⟩ := (y.val.support.finite_toSet.image PNat.natPred).bddAbove
+    refine ⟨k + 1, (hu _ _).mpr ((htrace _ _).mpr fun n hn ↦ ?_)⟩
+    exact (hindices _ _).mpr (Nat.lt_succ_of_le (hk (mem_image_of_mem _ hn)))
+  have hback : Continuous (e.symm : G → F) := by
+    apply continuous_iff_coinduced_le.mpr
+    change coinduced (e.toEquiv.symm : G → F) _ ≤ _
+    rw [e.toEquiv.coinduced_symm]
+    exact hstrict.le
+  -- The traces exhaust the strong dual, so it can serve as the source of open mapping.
+  have hopen := isOpenMap_of_surjective_toLF hLF
+    (fun k ↦ isFrechetTVS_of_banach (S k)) u hrise hcover
+    (⟨e.symm.toLinearMap, hback⟩ : G →L[ℂ] F) e.symm.surjective
+  exact hstrict.not_ge (continuous_iff_le_induced.mp
+    (e.symm.toEquiv.continuous_symm_iff.mpr hopen))
+
+/-- A closed limit subspace for the finite initial sums of the matrix spaces is LF.
+Coordinate truncation realizes each stage as a closed subspace of the countable product. -/
+private theorem kotheAnnihilator_not_isLimitSubspace_isLF
+    (q : ℝ≥0∞) [Fact (1 < q)] (F : Submodule ℂ (SumLp q)) :
+    letI := sumLpTopology q
+    let S (k : ℕ) : Submodule ℂ (SumLp q) :=
+      ⨆ (n : ℕ+) (_ : n.val ≤ k), (DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q) n).range
+    IsLimitSubspace (fun k ↦ (S k).subtypeL) F → IsLFSpace F := by
+  classical
+  intro S hF
+  let D := SumLp q
+  let P := ℕ+ → MatrixLp q
+  let lof := DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q)
+  let : TopologicalSpace D := sumLpTopology q
+  have hD : WithSeminorms
+      (Subtype.val : {s : Seminorm ℂ D // ∀ n, Continuous (s ∘ lof n)} → Seminorm ℂ D) :=
+    ⟨rfl⟩
+  let : IsTopologicalAddGroup D := hD.isTopologicalAddGroup
+  let : PolynormableSpace ℂ D := hD.toPolynormableSpace
+  have hlof (n : ℕ+) : Continuous (lof n) :=
+    hD.continuous_of_continuous_comp _ fun s ↦ s.property n
+  let coord := DirectSum.component ℂ ℕ+ (fun _ ↦ MatrixLp q)
+  have hcoord (n : ℕ+) : Continuous (coord n) := by
+    apply (norm_withSeminorms ℂ (MatrixLp q)).continuous_of_continuous_comp
+    intro _
+    refine hD.continuous_seminorm (i := ⟨(normSeminorm ℂ (MatrixLp q)).comp (coord n),
+      fun m ↦ ?_⟩)
+    change Continuous (fun v : MatrixLp q ↦ ‖coord n (lof m v)‖)
+    by_cases h : m = n
+    · subst m
+      simpa only [coord, lof, DirectSum.component.lof_self] using
+        (continuous_norm : Continuous (norm : MatrixLp q → ℝ))
+    · simp only [coord, lof, DirectSum.component.of, dite_eq_right h, norm_zero]
+      exact continuous_const
+  have hprod : Continuous (fun x : D ↦ (x : P)) := continuous_pi hcoord
+  let : T2Space D := T2Space.of_injective_continuous DFunLike.coe_injective hprod
+  let : MetrizableSpace P := UniformSpace.metrizableSpace
+  have hmem (k : ℕ) (n : ℕ+) (hn : n.val ≤ k) (v : MatrixLp q) : lof n v ∈ S k := by
+    have hle : (lof n).range ≤ S k := le_iSup_of_le n (le_iSup_of_le hn le_rfl)
+    exact hle ⟨v, rfl⟩
+  have hmono : Monotone S := fun k l h ↦ iSup_le fun n ↦ iSup_le fun hn ↦
+    le_iSup_of_le n (le_iSup_of_le (hn.trans h) le_rfl)
+  have hzero (k : ℕ) (x : S k) (n : ℕ+) (hn : ¬ n.val ≤ k) : x.val n = 0 := by
+    have hker : S k ≤ (coord n).ker := by
+      refine iSup_le fun m ↦ iSup_le fun hm ↦ ?_
+      rintro _ ⟨v, rfl⟩
+      change coord n (lof m v) = 0
+      have hne : m ≠ n := fun h ↦ hn (h ▸ hm)
+      simp only [coord, lof, DirectSum.component.of, dite_eq_right hne]
+    exact hker x.property
+  let K (k : ℕ) := F.comap (S k).subtype
+  have hFrechet (k : ℕ) : IsFrechetTVS (K k) := by
+    let A : Finset ℕ+ := (Finset.range (k + 1)).subtype (fun n ↦ 0 < n)
+    have hA (n : ℕ+) : n ∈ A ↔ n.val ≤ k := by
+      exact Finset.mem_subtype.trans (Finset.mem_range.trans Nat.lt_succ_iff)
+    let cut (v : P) : S k :=
+      ⟨∑ n ∈ A, lof n (v n), (S k).sum_mem fun n hn ↦ hmem k n ((hA n).mp hn) (v n)⟩
+    have hcut : Continuous cut := by
+      apply Continuous.subtype_mk
+      exact continuous_finsetSum _ fun n _ ↦ (hlof n).comp (continuous_apply n)
+    let proj : S k → P := fun x ↦ x.val
+    have hleft : Function.LeftInverse cut proj := by
+      intro x
+      apply Subtype.ext
+      change ∑ n ∈ A, lof n (x.val n) = x.val
+      -- In the cutoff sum, every index outside the support contributes zero.
+      have hsub : x.val.support ⊆ A := fun n hn ↦ (hA n).mpr (by
+        by_contra h
+        exact (DFinsupp.mem_support_iff.mp hn) (hzero k x n h))
+      calc
+        _ = ∑ n ∈ x.val.support, lof n (x.val n) :=
+          (Finset.sum_subset hsub fun n _ hn ↦
+            by rw [DFinsupp.notMem_support_iff.mp hn, map_zero]).symm
+        _ = x.val := DirectSum.sum_support_of x.val
+    have he : IsClosedEmbedding proj :=
+      hleft.isClosedEmbedding hcut (hprod.comp continuous_subtype_val)
+    have hK : IsClosed (K k : Set (S k)) := hF.1.preimage continuous_subtype_val
+    let projK : K k →ₗ[ℂ] P := LinearMap.pi fun n ↦
+      (coord n).comp ((S k).subtype.comp (K k).subtype)
+    have heK : IsClosedEmbedding projK := he.comp hK.isClosedEmbedding_subtypeVal
+    refine ⟨inferInstance, inferInstance, heK.isEmbedding.metrizableSpace, ?_⟩
+    let : UniformSpace (K k) := IsTopologicalAddGroup.rightUniformSpace (K k)
+    let : IsUniformAddGroup (K k) := isUniformAddGroup_of_addCommGroup
+    exact (AddMonoidHom.isUniformInducing_of_isInducing (f := projK.toAddMonoidHom)
+      heK.isEmbedding.isInducing).completeSpace heK.isClosed_range.isComplete
+  let incl (k : ℕ) : K k →L[ℂ] F :=
+    ((S k).subtypeL.comp (K k).subtypeL).codRestrict F fun x ↦ x.property
+  let step (k : ℕ) : K k →L[ℂ] K (k + 1) :=
+    (((S k).subtypeL.comp (K k).subtypeL).codRestrict (S (k + 1))
+      fun x ↦ hmono k.le_succ x.val.property).codRestrict (K (k + 1)) fun x ↦ x.property
+  have hincl (k : ℕ) : Function.Injective (incl k) := fun _ _ h ↦
+    Subtype.ext (Subtype.ext (congrArg (fun z : F ↦ z.val) h))
+  refine ⟨inferInstance, fun k ↦ K k, _, _, _, hFrechet, step, incl,
+    ⟨hincl, fun _ ↦ rfl, ?_, hF.2⟩⟩
+  intro x
+  let k := x.val.support.sup PNat.val
+  have hx : x.val ∈ S k := by
+    rw [← DirectSum.sum_support_of x.val]
+    exact (S k).sum_mem fun n hn ↦ hmem k n (Finset.le_sup hn) (x.val n)
+  exact ⟨k, ⟨⟨⟨x.val, hx⟩, x.property⟩, rfl⟩⟩
+
+/-- Paper: Example C.1.5.7, p. 830. The annihilator is not a limit subspace for
+the defining sequence of finite initial direct sums. -/
+theorem kotheAnnihilator_not_isLimitSubspace :
+    letI := sumLpTopology q
+    let S (k : ℕ) : Submodule ℂ (SumLp q) :=
+      ⨆ (n : ℕ+) (_ : n.val ≤ k), (DirectSum.lof ℂ ℕ+ (fun _ ↦ MatrixLp q) n).range
+    ¬ IsLimitSubspace (fun k ↦ (S k).subtypeL) (kotheAnnihilator p q) := by
+  intro _ h
+  exact exists_closed_subspace_not_LF p q
+    (kotheAnnihilator_not_isLimitSubspace_isLF q (kotheAnnihilator p q) h)
+
+/-- Paper: Example C.1.5.7, p. 830. The embedded kernel cannot be a product of
+closed coordinate subspaces of ℓ^p. -/
+theorem kotheKernelImage_not_product (hp : p < ⊤) :
+    ¬ ∃ S : ℕ+ → Submodule ℂ (MatrixLp p), (∀ n, IsClosed (S n : Set (MatrixLp p))) ∧
+      ∀ w, w ∈ kotheKernelImage p ↔ ∀ n, w n ∈ S n := by
+  rintro ⟨S, _, hS⟩
+  -- The two entries in the first column of x cancel.
+  let e (a : ℕ+) : ℕ+ × ℕ+ → ℂ := Pi.single (a, 1) 1
+  let x := e 1 - e 2
+  let w (n : ℕ+) : MatrixLp p :=
+    lp.single p (1, 1) (kotheWeight n 1 1 : ℂ) -
+      lp.single p (2, 1) (kotheWeight n 2 1 : ℂ)
+  have hw : w ∈ kotheKernelImage p := by
+    apply Submodule.subset_span
+    refine ⟨x, ?_, ?_⟩
+    · intro n i j
+      have hsingle (a : ℕ+) :
+          lp.single (E := fun _ ↦ ℂ) p (a, 1) (kotheWeight n a 1 : ℂ) (i, j) =
+            (kotheWeight n i j : ℂ) * e a (i, j) := by
+        by_cases hij : (i, j) = (a, 1)
+        · obtain ⟨rfl, rfl⟩ := Prod.mk.inj hij
+          simp only [lp.single_apply_self, e, Pi.single_eq_same, mul_one]
+        · simp only [e, lp.single_apply_ne _ _ _ hij, Pi.single_eq_of_ne hij, mul_zero]
+      simp only [w, x, lp.coeFn_sub, Pi.sub_apply, mul_sub, hsingle]
+    · intro j
+      by_cases hj : j = 1
+      · subst j
+        simpa only [x, e, Pi.sub_apply, Pi.single_apply, Prod.mk.injEq, and_true, sub_self] using
+          (hasSum_ite_eq (1 : ℕ+) (1 : ℂ)).sub (hasSum_ite_eq (2 : ℕ+) (1 : ℂ))
+      · simpa only [x, e, Pi.sub_apply, Pi.single_apply, Prod.mk.injEq, hj, and_false,
+          ite_false, sub_self] using (hasSum_zero : HasSum (fun _ : ℕ+ ↦ (0 : ℂ)) 0)
+  -- A product of submodules would contain this truncation to the first stage.
+  let v : ℕ+ → MatrixLp p := Pi.single 1 (w 1)
+  have hv : v ∈ kotheKernelImage p := (hS v).2 fun n ↦ by
+    by_cases hn : n = 1
+    · subst n
+      simpa only [v, Pi.single_eq_same] using (hS w).1 hw 1
+    · simpa only [v, Pi.single_eq_of_ne hn] using (S n).zero_mem
+  -- Both stages give (1, 1) weight one, so that entry agrees on the whole span.
+  have hweight₁ : kotheWeight 1 1 1 = 1 := by decide
+  have hweight₂ : kotheWeight 2 1 1 = 1 := by decide
+  have hsame : v 1 (1, 1) = v 2 (1, 1) := by
+    refine Submodule.span_induction (p := fun (z : ℕ+ → MatrixLp p) _ ↦
+      z 1 (1, 1) = z 2 (1, 1)) ?_ ?_ ?_ ?_ hv
+    · rintro z ⟨a, ha, _⟩
+      rw [ha 1 1 1, ha 2 1 1, hweight₁, hweight₂]
+    · rfl
+    · intro z z' _ _ hz hz'
+      simp only [Pi.add_apply, lp.coeFn_add, hz, hz']
+    · intro c z _ hz
+      simp only [Pi.smul_apply, lp.coeFn_smul, hz]
+  have hstage : (2 : ℕ+) ≠ 1 := by decide
+  have hentry : ((1, 1) : ℕ+ × ℕ+) ≠ (2, 1) := by decide
+  have hone : (1 : ℂ) = 0 := by
+    simpa only [v, w, Pi.single_eq_same, Pi.single_eq_of_ne hstage, lp.coeFn_zero, Pi.zero_apply,
+      lp.coeFn_sub, Pi.sub_apply, lp.single_apply_self,
+      lp.single_apply_ne _ _ _ hentry, hweight₁, Nat.cast_one, sub_zero] using hsame
+  exact one_ne_zero hone
+
+end GrothendieckExample
+
+/-- Paper: Definition C.1.5.8, p. 832. The map σ on the direct sum is the identity
 minus the shift that sends the kth summand to the next one by its transition map. -/
 def directSumDifference (j : ∀ k, X k →L[ℂ] X (k+1)) : (⨁ k, X k) →ₗ[ℂ] (⨁ k, X k) :=
   LinearMap.id - DirectSum.toModule ℂ ℕ _ (fun k ↦
     (DirectSum.lof ℂ ℕ X (k+1)).comp (j k).toLinearMap)
 
-/-- Paper: Definition C.1.5.8, p. 667. The zeroth coordinate is unchanged and
+/-- Paper: Definition C.1.5.8, p. 832. The zeroth coordinate is unchanged and
 coordinate k+1 subtracts the image of coordinate k under the kth transition map. -/
 theorem directSumDifference_apply (j : ∀ k, X k →L[ℂ] X (k+1)) (x : ⨁ k, X k) :
     directSumDifference j x 0 = x 0 ∧
@@ -2104,7 +3900,7 @@ theorem directSumDifference_apply (j : ∀ k, X k →L[ℂ] X (k+1)) (x : ⨁ k,
     ∀ k, (x - shift x) (k+1) = x (k+1) - j k (x k)
   simp [DirectSum.sub_apply, hzero, hsucc]
 
-/-- Paper: Definition C.1.5.8, p. 667. A countable system of Hausdorff locally convex
+/-- Paper: Definition C.1.5.8, p. 832. A countable system of Hausdorff locally convex
 spaces is acyclic when σ is a closed topological embedding of its locally convex direct sum. -/
 def IsAcyclicSystem (j : ∀ k, X k →L[ℂ] X (k+1)) : Prop :=
   letI := locallyConvexFinalTopology (DirectSum.lof ℂ ℕ X)
@@ -2171,7 +3967,7 @@ private theorem directSumDifference_tail_bound
   rw [hinput]
   exact (hsum b hab).trans (by simpa only [hxb, map_zero, add_zero] using houtput)
 
-/-- Paper: §C.1.5.1 (after Definition C.1.5.8), p. 667. A strict sequence of Fréchet
+/-- Paper: §C.1.5.1 (after Definition C.1.5.8), p. 832. A strict sequence of Fréchet
 spaces is acyclic. -/
 theorem isAcyclicSystem_of_strict_frechet (hX : ∀ k, IsFrechetTVS (X k))
     (j : ∀ k, X k →L[ℂ] X (k+1)) (hj : ∀ k, IsEmbedding (j k)) : IsAcyclicSystem j := by
@@ -2339,17 +4135,17 @@ section Lifting
 variable {E F : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
   [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]
 
-/-- Paper: Definition C.1.5.9, p. 667. A set in the target can be lifted when it is
+/-- Paper: Definition C.1.5.9, p. 834. A set in the target can be lifted when it is
 contained in the image of a bounded set in the source. Such a set is itself bounded. -/
 def HasBoundedLift (f : E →L[ℂ] F) (B : Set F) : Prop :=
   ∃ A : Set E, IsVonNBounded ℂ A ∧ B ⊆ f '' A
 
-/-- Paper: Definition C.1.5.9, p. 667. A continuous linear map lifts bounded sets if
+/-- Paper: Definition C.1.5.9, p. 834. A continuous linear map lifts bounded sets if
 each bounded set in its target has a bounded lift. -/
 def LiftsBoundedSets (f : E →L[ℂ] F) : Prop :=
   ∀ B : Set F, IsVonNBounded ℂ B → HasBoundedLift f B
 
-/-- Paper: Definition C.1.5.9, p. 667. A bounded lift can be chosen with image exactly
+/-- Paper: Definition C.1.5.9, p. 834. A bounded lift can be chosen with image exactly
 the specified set. -/
 theorem hasBoundedLift_iff_image (f : E →L[ℂ] F) (B : Set F) :
     HasBoundedLift f B ↔ ∃ A : Set E, IsVonNBounded ℂ A ∧ f '' A = B := by
@@ -2360,14 +4156,14 @@ theorem hasBoundedLift_iff_image (f : E →L[ℂ] F) (B : Set F) :
   · rintro ⟨A, hA, hB⟩
     exact ⟨A, hA, hB.ge⟩
 
-/-- Paper: Definition C.1.5.9, p. 667. The identity map lifts bounded subsets. -/
+/-- Paper: Definition C.1.5.9, p. 834. The identity map lifts bounded subsets. -/
 theorem liftsBoundedSets_id : LiftsBoundedSets (ContinuousLinearMap.id ℂ E) := by
   intro B hB
   exact ⟨B, hB, fun x hx ↦ ⟨x, hx, rfl⟩⟩
 
 end Lifting
 
-/-- Paper: §C.1.5.1 (Schwartz spaces), p. 667. For each continuous seminorm there is
+/-- Paper: §C.1.5.1 (Schwartz spaces), p. 832. For each continuous seminorm there is
 a zero-neighborhood with precompact image in the corresponding normed quotient.
 Deviation: A continuous seminorm is the gauge of its closed unit ball. Total boundedness
 for its pseudometric expresses precompactness in the Hausdorff normed quotient. -/
@@ -2375,7 +4171,7 @@ def IsSchwartzTVS (E : Type*) [AddCommGroup E] [Module ℂ E] [TopologicalSpace 
   PolynormableSpace ℂ E ∧ ∀ p : Seminorm ℂ E, Continuous p → ∃ V ∈ 𝓝 (0 : E),
     @TotallyBounded E p.toSeminormedAddCommGroup.toUniformSpace V
 
-/-- Paper: §C.1.5.1 (Schwartz spaces), p. 667. A normed complex space is Schwartz
+/-- Paper: §C.1.5.1 (Schwartz spaces), p. 832. A normed complex space is Schwartz
 exactly when it is finite-dimensional.
 Deviation: Sanity check using the norm seminorm in the definition. -/
 theorem isSchwartzTVS_iff_finiteDimensional (E : Type*) [NormedAddCommGroup E] [NormedSpace ℂ E] :
@@ -2405,7 +4201,7 @@ theorem isSchwartzTVS_iff_finiteDimensional (E : Type*) [NormedAddCommGroup E] [
     rw [Set.image_id] at himg
     exact himg
 
--- TODO(paper-gap): Example C.1.5.10 requires nuclear locally convex spaces from §C.2.4.
+-- Example C.1.5.10 is stated as isSchwartzTVS_of_isNuclearTVS in AppC_LCTVS/Sec2b.
 
 section QuotientStages
 
@@ -2544,7 +4340,7 @@ variable {E : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
   [∀ k, TopologicalSpace (X k)]
   {j : ∀ k, X k →L[ℂ] X (k+1)} {i : ∀ k, X k →L[ℂ] E}
 
-/-- Paper: Equation (C.1.5.2), p. 667. The image of the difference map is the
+/-- Paper: Equation (C.1.5.2), p. 832. The image of the difference map is the
 kernel of the canonical map from the direct sum to the limit. -/
 theorem IsInjectiveLCLimit.range_directSumDifference (h : IsInjectiveLCLimit j i) :
     range (directSumDifference j) =
@@ -2609,7 +4405,7 @@ theorem IsInjectiveLCLimit.range_directSumDifference (h : IsInjectiveLCLimit j i
       rw [(directSumDifference_apply j x).2 k, hx, hx]
       exact add_sub_cancel_left (j k (s k)) (y (k+1))
 
-/-- Paper: Equation (C.1.5.2), p. 667. The canonical map from the locally convex
+/-- Paper: Equation (C.1.5.2), p. 832. The canonical map from the locally convex
 direct sum to the limit is a quotient map, including for a non-Hausdorff limit. -/
 theorem IsInjectiveLCLimit.isQuotientMap_directSum (h : IsInjectiveLCLimit j i)
     [∀ k, IsTopologicalAddGroup (X k)] [∀ k, PolynormableSpace ℂ (X k)] :
@@ -2769,7 +4565,7 @@ private theorem bounded_stage_of_nullSequence (h : IsInjectiveLCLimit j i)
       (norm_pos_iff.mpr (hε n))
   · rw [map_smul, he n, inv_smul_smul₀ (hε n)]
 
-/-- Paper: Equation (C.1.5.4), p. 667. The inverse difference map bounds a seminorm
+/-- Paper: Equation (C.1.5.4), p. 832. The inverse difference map bounds a seminorm
 at stage `m` in terms of a finite representative through stage `m` and its image
 in stage `k > m`. -/
 private theorem IsInjectiveLCLimit.directSum_seminorm_control
@@ -2854,10 +4650,8 @@ private theorem IsInjectiveLCLimit.directSum_seminorm_control
     _ ≤ Q z + Q (lof k w) := by rw [show σ u = _ from hu]; exact map_sub_le_add Q _ _
     _ ≤ directSumSeminorm q z + q k w := add_le_add (hQsum z) le_rfl
 
-/-- Paper: Definition C.1.5.8, p. 667. For an acyclic system, one can choose
-coordinate seminorms whose unit balls on every finite block admit uniform
-comparison estimates from some stage onward. Deviation: this is the finite-block
-estimate used to deduce Retakh stabilization from the inverse in (C.1.5.4). -/
+/-- The finite-block seminorm estimate used to deduce Retakh stabilization from
+continuity of the inverse difference map. -/
 private theorem IsInjectiveLCLimit.exists_stabilizing_seminorms
     [∀ (k : ℕ) (z : X k), Decidable (z ≠ 0)]
     (h : IsInjectiveLCLimit j i) (hX : ∀ k, IsFrechetTVS (X k))
@@ -3476,6 +5270,756 @@ private theorem limitStageTransition_trans {a b c : ℕ} (hab : a ≤ b) (hbc : 
   | succ c hbc ih =>
     rw [limitStageTransition_succ (hab.trans hbc), limitStageTransition_succ hbc, ih,
       ContinuousLinearMap.comp_assoc]
+
+/-- The iterated continuous transitions give an algebraic directed system. -/
+private theorem isAcyclicSystem_limit_directed
+    {X : ℕ → Type*} [∀ k, AddCommGroup (X k)] [∀ k, Module ℂ (X k)]
+    [∀ k, TopologicalSpace (X k)] (j : ∀ k, X k →L[ℂ] X (k+1)) :
+    DirectedSystem X (fun _ _ h ↦ limitStageTransition j h) := by
+  constructor
+  · intro a x
+    simp [limitStageTransition, Nat.leRec_self]
+  · intro c b a hab hbc x
+    exact (DFunLike.congr_fun (limitStageTransition_trans (j := j) hab hbc) x).symm
+
+section CountableDirectLimits
+
+variable {X : ℕ → Type*} [∀ k, AddCommGroup (X k)] [∀ k, Module ℂ (X k)]
+  [∀ k, TopologicalSpace (X k)] [∀ k, IsTopologicalAddGroup (X k)]
+  [∀ k, PolynormableSpace ℂ (X k)] [∀ k, T2Space (X k)]
+  (j : ∀ k, X k →L[ℂ] X (k+1))
+
+/-- Paper: Equation (C.1.5.2), p. 832. For any countable system the difference map
+is injective and its range is the kernel of summation into the algebraic direct limit. -/
+theorem directSumDifference_exact :
+    let f := fun a b (h : a ≤ b) ↦ (limitStageTransition j h).toLinearMap
+    let i := Module.DirectLimit.of ℂ ℕ X f
+    let q := DirectSum.toModule ℂ ℕ (Module.DirectLimit X f) i
+    Function.Injective (directSumDifference j) ∧ LinearMap.range (directSumDifference j) = q.ker := by
+  intro f i q
+  let D := ⨁ k, X k
+  have hq (k : ℕ) (x : X k) : q (DirectSum.lof ℂ ℕ X k x) = i k x :=
+    DirectSum.toModule_lof _ _ _
+  have hstep (k : ℕ) (x : X k) : i (k+1) (j k x) = i k x := by
+    have hf : limitStageTransition j (Nat.le_succ k) x = j k x := by
+      rw [limitStageTransition_succ (j := j) (le_refl k), ContinuousLinearMap.comp_apply]
+      simp [limitStageTransition, Nat.leRec_self]
+    rw [← hf]
+    exact Module.DirectLimit.of_f (f := f) (hij := Nat.le_succ k)
+  refine ⟨LinearMap.ker_eq_bot.mp (LinearMap.ker_eq_bot'.mpr ?_), le_antisymm ?_ ?_⟩
+  · intro x hx
+    apply DFinsupp.ext
+    intro k
+    have hcoord (k : ℕ) : directSumDifference j x k = 0 :=
+      congrArg (fun z : D ↦ z k) hx
+    induction k with
+    | zero => simpa only [(directSumDifference_apply j x).1, DFinsupp.zero_apply] using hcoord 0
+    | succ k ih =>
+      simpa only [(directSumDifference_apply j x).2, ih, DFinsupp.zero_apply, map_zero,
+        sub_zero] using hcoord (k+1)
+  · have hcomp : q.comp (directSumDifference j) = 0 := by
+      apply DirectSum.linearMap_ext
+      intro k
+      ext x : 1
+      change q (directSumDifference j (DirectSum.lof ℂ ℕ X k x)) = 0
+      rw [directSumDifference, LinearMap.sub_apply, LinearMap.id_apply,
+        DirectSum.toModule_lof, LinearMap.comp_apply, map_sub, hq, hq]
+      change i k x - i (k+1) (j k x) = 0
+      rw [hstep, sub_self]
+    rintro _ ⟨x, rfl⟩
+    exact LinearMap.congr_fun hcomp x
+  · classical
+    intro y hy
+    change q y = 0 at hy
+    let s : ∀ k, X k := Nat.rec (y 0) (fun k z ↦ j k z + y (k+1))
+    have hs (k : ℕ) : i k (s k) = ∑ l ∈ Finset.range (k+1), i l (y l) := by
+      induction k with
+      | zero => simp [s]
+      | succ k ih =>
+        change i (k+1) (j k (s k) + y (k+1)) = _
+        rw [map_add, hstep, ih, Finset.sum_range_succ _ (k+1)]
+    obtain ⟨n, hn⟩ := Finset.exists_nat_subset_range y.support
+    have hqsum : q y = ∑ l ∈ Finset.range (n+1), i l (y l) := calc
+      q y = q (∑ l ∈ y.support, DirectSum.lof ℂ ℕ X l (y l)) :=
+        congrArg q (DirectSum.sum_support_of y).symm
+      _ = ∑ l ∈ y.support, i l (y l) := by simp only [map_sum, hq]
+      _ = _ := by
+        refine Finset.sum_subset (hn.trans (Finset.range_mono (Nat.le_succ n))) ?_
+        intro l _ hl
+        rw [DFinsupp.notMem_support_iff.mp hl, map_zero]
+    -- The partial sum is killed at some stage beyond the support of y.
+    let : DirectedSystem X (fun a b h ↦ f a b h) := isAcyclicSystem_limit_directed j
+    obtain ⟨m, hnm, hm⟩ := Module.DirectLimit.of.zero_exact (R := ℂ) (f := f)
+      ((hs n).trans (hqsum.symm.trans hy))
+    have hzero (k : ℕ) (hk : n ≤ k) : y k = 0 :=
+      DFinsupp.notMem_support_iff.mp fun hmem ↦
+        (Nat.not_lt_of_ge hk) (Finset.mem_range.mp (hn hmem))
+    have htransport (k : ℕ) (hnk : n ≤ k) : s k = limitStageTransition j hnk (s n) := by
+      induction k, hnk using Nat.le_induction with
+      | base => simp [limitStageTransition, Nat.leRec_self]
+      | succ k hnk ih =>
+        change j k (s k) + y (k+1) = _
+        rw [limitStageTransition_succ (j := j) hnk, ContinuousLinearMap.comp_apply, ← ih,
+          hzero (k+1) (Nat.le_succ_of_le hnk), add_zero]
+    have htail (k : ℕ) (hmk : m ≤ k) : s k = 0 := by
+      rw [htransport k (hnm.trans hmk), limitStageTransition_trans (j := j) hnm hmk,
+        ContinuousLinearMap.comp_apply]
+      change limitStageTransition j hmk (f n m hnm (s n)) = 0
+      rw [hm, map_zero]
+    let x : D := DFinsupp.mk (Finset.range m) (fun k ↦ s k)
+    have hx (k : ℕ) : x k = s k := by
+      change (DFinsupp.mk (Finset.range m) (fun l ↦ s l)) k = s k
+      rw [DFinsupp.mk_apply]
+      split
+      · rfl
+      · exact (htail k (by simpa only [Finset.mem_range, not_lt] using
+          ‹k ∉ Finset.range m›)).symm
+    refine ⟨x, DFinsupp.ext fun k ↦ ?_⟩
+    cases k with
+    | zero => exact (directSumDifference_apply j x).1.trans (hx 0)
+    | succ k =>
+      rw [(directSumDifference_apply j x).2 k, hx, hx]
+      exact add_sub_cancel_left (j k (s k)) (y (k+1))
+
+/-- Paper: Equation (C.1.5.2), p. 832. Summation from the locally convex direct sum
+onto the locally convex limit is a quotient map, including for noninjective transitions. -/
+theorem isQuotientMap_directSum_to_directLimit :
+    let f := fun a b (h : a ≤ b) ↦ (limitStageTransition j h).toLinearMap
+    let i := Module.DirectLimit.of ℂ ℕ X f
+    letI := locallyConvexFinalTopology i
+    letI := locallyConvexFinalTopology (DirectSum.lof ℂ ℕ X)
+    IsQuotientMap (DirectSum.toModule ℂ ℕ (Module.DirectLimit X f) i) := by
+  intro f i
+  let D := ⨁ k, X k
+  let L := Module.DirectLimit X f
+  let lof := DirectSum.lof ℂ ℕ X
+  let : TopologicalSpace D := locallyConvexFinalTopology lof
+  let : TopologicalSpace L := locallyConvexFinalTopology i
+  let q : D →ₗ[ℂ] L := DirectSum.toModule ℂ ℕ L i
+  have hq (k : ℕ) (x : X k) : q (lof k x) = i k x := DirectSum.toModule_lof _ _ _
+  have hsurj : Function.Surjective q := by
+    intro y
+    obtain ⟨k, x, hx⟩ := Module.DirectLimit.exists_of y
+    exact ⟨lof k x, (hq k x).trans hx⟩
+  have hD : WithSeminorms
+      (Subtype.val : {p : Seminorm ℂ D // ∀ k, Continuous (p ∘ lof k)} → Seminorm ℂ D) := ⟨rfl⟩
+  have hL : WithSeminorms
+      (Subtype.val : {p : Seminorm ℂ L // ∀ k, Continuous (p ∘ i k)} → Seminorm ℂ L) := ⟨rfl⟩
+  let : IsTopologicalAddGroup D := hD.isTopologicalAddGroup
+  let : IsTopologicalAddGroup L := hL.isTopologicalAddGroup
+  let : PolynormableSpace ℂ D := hD.toPolynormableSpace
+  let : PolynormableSpace ℂ (D ⧸ q.ker) := polynormableSpace_quotient q.ker
+  have hqc : Continuous q := by
+    apply hL.continuous_of_continuous_comp
+    intro p
+    refine hD.continuous_seminorm (i := ⟨p.val.comp q, fun k ↦ ?_⟩)
+    simpa only [Function.comp_def, Seminorm.comp_apply, hq] using p.property k
+  let e := q.quotKerEquivOfSurjective hsurj
+  have he : Continuous e := q.ker.isQuotientMap_mkQ.continuous_iff.mpr hqc
+  have he' : Continuous e.symm := by
+    apply (PolynormableSpace.withSeminorms ℂ (D ⧸ q.ker)).continuous_of_continuous_comp
+      e.symm.toLinearMap
+    intro p
+    refine hL.continuous_seminorm (i := ⟨p.val.comp e.symm.toLinearMap, fun k ↦ ?_⟩)
+    have heq (x : X k) : e.symm (i k x) = q.ker.mkQ (lof k x) := by
+      rw [← hq]
+      exact q.quotKerEquivOfSurjective_symm_apply hsurj _
+    change Continuous (fun x : X k ↦ p.val (e.symm (i k x)))
+    simp only [heq]
+    exact p.property.comp (q.ker.continuous_mkQ.comp
+      (hD.continuous_of_continuous_comp (lof k) fun s ↦ s.property k))
+  let homeo : (D ⧸ q.ker) ≃ₜ L := ⟨e.toEquiv, he, he'⟩
+  change IsQuotientMap q
+  exact homeo.isQuotientMap.comp q.ker.isQuotientMap_mkQ
+
+/-- Paper: Definition C.1.5.8, p. 832. For Hausdorff locally convex stages, the
+difference map is a closed embedding exactly when it is an embedding. -/
+theorem isAcyclicSystem_iff_isEmbedding :
+    letI := locallyConvexFinalTopology (DirectSum.lof ℂ ℕ X)
+    IsAcyclicSystem j ↔ IsEmbedding (directSumDifference j) := by
+  classical
+  let D := ⨁ k, X k
+  let lof := DirectSum.lof ℂ ℕ X
+  let : TopologicalSpace D := locallyConvexFinalTopology lof
+  let σ : D →ₗ[ℂ] D := directSumDifference j
+  change IsClosedEmbedding σ ↔ IsEmbedding σ
+  refine ⟨IsClosedEmbedding.isEmbedding, fun h ↦ ⟨h, ?_⟩⟩
+  let P : SeminormFamily ℂ D {p : Seminorm ℂ D // ∀ k, Continuous (p ∘ lof k)} := Subtype.val
+  have hP : WithSeminorms P := ⟨rfl⟩
+  let : PolynormableSpace ℂ D := hP.toPolynormableSpace
+  let coordinate (k : ℕ) : D →ₗ[ℂ] X k := DirectSum.component ℂ ℕ X k
+  have hcoordinate (k : ℕ) : Continuous (coordinate k) := by
+    apply (PolynormableSpace.withSeminorms ℂ (X k)).continuous_of_continuous_comp
+    intro p
+    refine hP.continuous_seminorm (i := ⟨p.val.comp (coordinate k), fun i ↦ ?_⟩)
+    change Continuous (p.val ∘ ((coordinate k).comp (lof i)))
+    rw [show (coordinate k).comp (lof i) = _ from DirectSum.component_comp_lof ℂ k i]
+    split
+    next hi =>
+      subst i
+      exact p.property
+    next _ =>
+      change Continuous (fun _ : X i ↦ p.val 0)
+      exact continuous_const
+  -- The recurrence computes the inverse coordinates wherever an inverse exists.
+  let partialSum : ∀ k, D →L[ℂ] X k :=
+    Nat.rec ⟨coordinate 0, hcoordinate 0⟩
+      (fun k f ↦ (j k).comp f + ⟨coordinate (k+1), hcoordinate (k+1)⟩)
+  have hpartialSum (x : D) (k : ℕ) : partialSum k (σ x) = x k := by
+    induction k with
+    | zero => exact (directSumDifference_apply j x).1
+    | succ k ih =>
+      change j k (partialSum k (σ x)) + σ x (k+1) = x (k+1)
+      rw [ih, (directSumDifference_apply j x).2 k, add_sub_cancel]
+  rw [← closure_subset_iff_isClosed]
+  intro y hy
+  have hexists (k : ℕ) : ∃ p : Seminorm ℂ (X k), Continuous p ∧
+      (partialSum k y ≠ 0 → 1 ≤ p (partialSum k y)) := by
+    by_cases hk : partialSum k y = 0
+    · exact ⟨0, continuous_zero, fun hne ↦ (hne hk).elim⟩
+    · obtain ⟨p, hp⟩ := (PolynormableSpace.withSeminorms ℂ (X k)).separating_of_T1 _ hk
+      let a : NNReal := ⟨p.val (partialSum k y), apply_nonneg p.val _⟩
+      refine ⟨a⁻¹ • p.val, p.property.const_smul _, fun _ ↦ le_of_eq ?_⟩
+      change (1 : ℝ) = (a : ℝ)⁻¹ * (a : ℝ)
+      exact (inv_mul_cancel₀ hp).symm
+  choose p hp hpone using hexists
+  let r := directSumSeminorm p
+  have hr : Continuous r := hP.continuous_seminorm (i := ⟨r, fun k ↦ by
+    rw [show (r : D → ℝ) ∘ lof k = p k from funext (directSumSeminorm_lof p k)]
+    exact hp k⟩)
+  obtain ⟨q, hq, hbound⟩ := r.exists_le_comp_of_isInducing (f := σ) hr h.isInducing
+  -- Each finite sum is bounded on the range, so the same bound holds at y.
+  have hsum (s : Finset ℕ) : (∑ k ∈ s, p k (partialSum k y)) ≤ q y := by
+    have hclosed : IsClosed {z : D | (∑ k ∈ s, p k (partialSum k z)) ≤ q z} :=
+      isClosed_le (continuous_finsetSum _ fun k _ ↦ (hp k).comp (partialSum k).continuous) hq
+    refine hclosed.closure_subset_iff.mpr ?_ hy
+    rintro _ ⟨x, rfl⟩
+    change (∑ k ∈ s, p k (partialSum k (σ x))) ≤ q (σ x)
+    simp only [hpartialSum]
+    exact (sum_le_directSumSeminorm p x s).trans (hbound x)
+  have hfinite : {k : ℕ | partialSum k y ≠ 0}.Finite := by
+    by_contra hinfinite
+    change {k : ℕ | partialSum k y ≠ 0}.Infinite at hinfinite
+    obtain ⟨n, hn⟩ := exists_nat_gt (q y)
+    obtain ⟨s, hsub, hcard⟩ := hinfinite.exists_subset_card_eq n
+    have hle : (∑ k ∈ s, (1 : ℝ)) ≤ ∑ k ∈ s, p k (partialSum k y) :=
+      Finset.sum_le_sum fun k hk ↦ hpone k (hsub hk)
+    have hn' : (n : ℝ) ≤ q y := by
+      simpa only [Finset.sum_const, nsmul_eq_mul, mul_one, hcard] using hle.trans (hsum s)
+    exact (not_le_of_gt hn) hn'
+  let x : D := DFinsupp.mk hfinite.toFinset (fun k ↦ partialSum k y)
+  have hx (k : ℕ) : x k = partialSum k y := by
+    change (DFinsupp.mk hfinite.toFinset (fun i ↦ partialSum i y)) k = _
+    rw [DFinsupp.mk_apply]
+    split
+    next _ => rfl
+    next hk => exact (not_ne_iff.mp (fun hne ↦ hk (hfinite.mem_toFinset.mpr hne))).symm
+  refine ⟨x, DFinsupp.ext fun k ↦ ?_⟩
+  cases k with
+  | zero => exact (directSumDifference_apply j x).1.trans (hx 0)
+  | succ k =>
+    rw [(directSumDifference_apply j x).2 k, hx, hx]
+    exact add_sub_cancel_left (j k (partialSum k y)) (y (k+1))
+
+/-- Paper: Equation (C.1.5.4), p. 832. The kth coordinate of the inverse on the
+range is the sum of the first k+1 input coordinates transported to stage k. -/
+theorem directSumDifference_partialSum (x : ⨁ k, X k) (k : ℕ) :
+    ∑ m : Fin (k + 1), limitStageTransition j (Nat.le_of_lt_succ m.isLt)
+      (directSumDifference j x m.val) = x k := by
+  have hself (n : ℕ) (z : X n) : limitStageTransition j (le_refl n) z = z := by
+    simp [limitStageTransition, Nat.leRec_self]
+  induction k with
+  | zero =>
+    rw [Fin.sum_univ_one]
+    exact (hself 0 _).trans (directSumDifference_apply j x).1
+  | succ k ih =>
+    rw [Fin.sum_univ_castSucc]
+    change (∑ m : Fin (k + 1), limitStageTransition j
+        (Nat.le_succ_of_le (Nat.le_of_lt_succ m.isLt)) (directSumDifference j x m.val)) +
+      limitStageTransition j (le_refl (k+1)) (directSumDifference j x (k+1)) = x (k+1)
+    calc
+      _ = j k (∑ m : Fin (k + 1), limitStageTransition j (Nat.le_of_lt_succ m.isLt)
+            (directSumDifference j x m.val)) + directSumDifference j x (k+1) := by
+        rw [map_sum, hself]
+        apply congrArg (· + directSumDifference j x (k+1))
+        exact Finset.sum_congr rfl fun m _ ↦
+          DFunLike.congr_fun (limitStageTransition_succ (j := j) (Nat.le_of_lt_succ m.isLt)) _
+      _ = _ := by rw [ih, (directSumDifference_apply j x).2, add_sub_cancel]
+
+section
+
+/-- The seminorm family defining the locally convex final topology. -/
+private theorem isAcyclicSystem_limit_withSeminorms
+    {X : ℕ → Type*} [∀ k, AddCommGroup (X k)] [∀ k, Module ℂ (X k)]
+    [∀ k, TopologicalSpace (X k)] {D : Type*} [AddCommGroup D] [Module ℂ D]
+    (i : ∀ k, X k →ₗ[ℂ] D) :
+    @WithSeminorms ℂ D _ _ _ _
+      (Subtype.val : {p : Seminorm ℂ D // ∀ k, Continuous (p ∘ i k)} → Seminorm ℂ D)
+      (locallyConvexFinalTopology i) := by
+  let : TopologicalSpace D := locallyConvexFinalTopology i
+  exact ⟨rfl⟩
+
+/-- A linear map into a polynormable space is continuous for the final topology
+if it is continuous after composition with each defining map. -/
+private theorem isAcyclicSystem_limit_continuous
+    {X : ℕ → Type*} [∀ k, AddCommGroup (X k)] [∀ k, Module ℂ (X k)]
+    [∀ k, TopologicalSpace (X k)] {D : Type*} {G : Type*} [AddCommGroup D] [Module ℂ D]
+    [AddCommGroup G] [Module ℂ G] [TopologicalSpace G] [PolynormableSpace ℂ G]
+    (i : ∀ k, X k →ₗ[ℂ] D) (f : D →ₗ[ℂ] G) (hf : ∀ k, Continuous (f ∘ i k)) :
+    @Continuous D G (locallyConvexFinalTopology i) _ f := by
+  let : TopologicalSpace D := locallyConvexFinalTopology i
+  apply (PolynormableSpace.withSeminorms ℂ G).continuous_of_continuous_comp
+  exact fun p ↦ (isAcyclicSystem_limit_withSeminorms i).continuous_seminorm
+    ⟨p.val.comp f, fun k ↦ p.property.comp (hf k)⟩
+
+/-- A closed submodule of a Fréchet space is a Baire space. -/
+private theorem isAcyclicSystem_limit_baire_submodule
+    {F : Type*} [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]
+    (hF : IsFrechetTVS F) (K : Submodule ℂ F) (hK : IsClosed (K : Set F)) :
+    BaireSpace K := by
+  obtain ⟨hadd, _, _, hcomplete⟩ := hF
+  let : UniformSpace F := IsTopologicalAddGroup.rightUniformSpace F
+  have : IsUniformAddGroup F := isUniformAddGroup_of_addCommGroup
+  have : CompleteSpace F := hcomplete
+  have : (uniformity F).IsCountablyGenerated := by
+    rw [uniformity_eq_comap_nhds_zero F]
+    infer_instance
+  let := UniformSpace.metricSpace F
+  have : CompleteSpace K := hK.isComplete.completeSpace_coe
+  infer_instance
+
+/-- A countable cover of a Baire topological vector space by closed submodules
+has a member equal to the whole space. -/
+private theorem isAcyclicSystem_limit_baire_top
+    {F : Type*} [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]
+    [BaireSpace F] [ContinuousAdd F] [ContinuousSMul ℂ F]
+    (K : ℕ → Submodule ℂ F) (hK : ∀ k, IsClosed (K k : Set F))
+    (hcover : ∀ x : F, ∃ k, x ∈ K k) :
+    ∃ k, K k = ⊤ := by
+  by_contra! h
+  have hm (k : ℕ) : IsMeagre (K k : Set F) := by
+    apply ((hK k).isNowhereDense_iff.mpr ?_).isMeagre
+    exact Set.not_nonempty_iff_eq_empty.mp fun hi ↦
+      h k ((K k).eq_top_of_nonempty_interior' hi)
+  have hu : (⋃ k, (K k : Set F)) = univ :=
+    eq_univ_of_forall fun x ↦ mem_iUnion.mpr (hcover x)
+  exact not_isMeagre_of_isOpen isOpen_univ univ_nonempty (hu ▸ isMeagre_iUnion hm)
+
+/-- A continuous linear map from a Fréchet space to a Hausdorff limit factors
+through a stage. Apply Fréchet factorization to the injective quotient stages,
+then use Baire to factor a transition through the corresponding quotient. -/
+private theorem isAcyclicSystem_limit_factors
+    {X : ℕ → Type*} [∀ k, AddCommGroup (X k)] [∀ k, Module ℂ (X k)]
+    [∀ k, TopologicalSpace (X k)] (j : ∀ k, X k →L[ℂ] X (k+1))
+    (hX : ∀ k, IsFrechetTVS (X k))
+    {F : Type*} [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]
+    (hF : IsFrechetTVS F) :
+    let f := fun a b (h : a ≤ b) ↦ (limitStageTransition j h).toLinearMap
+    let i := Module.DirectLimit.of ℂ ℕ X f
+    letI := locallyConvexFinalTopology i
+    [T2Space (Module.DirectLimit X f)] →
+    ∀ u : F →L[ℂ] Module.DirectLimit X f,
+      ∃ k, ∃ v : F →L[ℂ] X k, i k ∘ v = u := by
+  classical
+  intro f i ht u
+  let : TopologicalSpace (Module.DirectLimit X f) := locallyConvexFinalTopology i
+  let : ∀ k, IsTopologicalAddGroup (X k) := fun k ↦ (hX k).choose
+  let : ∀ k, PolynormableSpace ℂ (X k) := fun k ↦ (hX k).choose_spec.1
+  let : ∀ k, MetrizableSpace (X k) := fun k ↦ (hX k).choose_spec.2.1
+  let : DirectedSystem X (fun a b h ↦ f a b h) := isAcyclicSystem_limit_directed j
+  have hD := isAcyclicSystem_limit_withSeminorms i
+  let : IsTopologicalAddGroup (Module.DirectLimit X f) := hD.isTopologicalAddGroup
+  let : ContinuousSMul ℂ (Module.DirectLimit X f) := hD.continuousSMul
+  let ι (k : ℕ) : X k →L[ℂ] Module.DirectLimit X f :=
+    ⟨i k, hD.continuous_of_continuous_comp _ fun p ↦ p.property k⟩
+  let K (k : ℕ) := (ι k).ker
+  have hK (k : ℕ) : IsClosed (K k : Set (X k)) := (ι k).isClosed_ker
+  have hvanish (k : ℕ) :
+      ∃ (m : ℕ) (hkm : k ≤ m), K k ≤ (limitStageTransition j hkm).ker := by
+    let : BaireSpace (K k) := isAcyclicSystem_limit_baire_submodule (hX k) _ (hK k)
+    let : ContinuousSMul ℂ (X k) := PolynormableSpace.continuousSMul ℂ (X k)
+    let P (n : ℕ) := ((limitStageTransition j (Nat.le_add_right k n)).comp (K k).subtypeL).ker
+    have hcover (x : K k) : ∃ n, x ∈ P n := by
+      obtain ⟨m, hkm, hm⟩ := Module.DirectLimit.of.zero_exact (R := ℂ) (f := f) x.property
+      obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le hkm
+      exact ⟨n, hm⟩
+    obtain ⟨n, hn⟩ := isAcyclicSystem_limit_baire_top P
+      (fun n ↦ ((limitStageTransition j (Nat.le_add_right k n)).comp
+        (K k).subtypeL).isClosed_ker) hcover
+    refine ⟨k + n, Nat.le_add_right k n, fun x hx ↦ ?_⟩
+    have hmem : (⟨x, hx⟩ : K k) ∈ P n := hn.symm ▸ Submodule.mem_top
+    exact hmem
+  let I (k : ℕ) : (X k ⧸ K k) →L[ℂ] Module.DirectLimit X f :=
+    (K k).liftQL (ι k) le_rfl
+  have hmk (k : ℕ) (x : X k) : I k ((K k).mkQ x) = i k x := rfl
+  have hI (k : ℕ) : Function.Injective (I k) := by
+    apply (I k).toLinearMap.ker_eq_bot.mp
+    change (I k).toLinearMap.ker = ⊥
+    rw [Submodule.eq_bot_iff]
+    intro x hx
+    obtain ⟨y, rfl⟩ := (K k).mkQ_surjective x
+    exact (Submodule.Quotient.mk_eq_zero (K k)).mpr hx
+  have hmono (k : ℕ) : range (I k) ⊆ range (I (k+1)) := by
+    rintro _ ⟨x, rfl⟩
+    obtain ⟨y, rfl⟩ := (K k).mkQ_surjective x
+    refine ⟨(K (k+1)).mkQ (f k (k+1) (Nat.le_succ k) y), ?_⟩
+    rw [hmk, hmk, Module.DirectLimit.of_f]
+  have hcov (z : Module.DirectLimit X f) : ∃ k, z ∈ range (I k) := by
+    obtain ⟨k, y, rfl⟩ := Module.DirectLimit.exists_of (R := ℂ) z
+    exact ⟨k, (K k).mkQ y, hmk k y⟩
+  obtain ⟨k, v, hv⟩ := frechet_factorization
+    (fun k ↦ isFrechetTVS_quotient (hX k) (K k) (hK k)) I hI hmono hcov hF u
+  obtain ⟨m, hkm, hm⟩ := hvanish k
+  let w := (K k).liftQL (limitStageTransition j hkm) hm
+  refine ⟨m, w.comp v, ?_⟩
+  funext x
+  have he := DFunLike.congr_fun hv x
+  change I k (v x) = u x at he
+  change i m (w (v x)) = u x
+  rw [← he]
+  obtain ⟨y, hy⟩ := (K k).mkQ_surjective (v x)
+  rw [← hy, hmk]
+  exact Module.DirectLimit.of_f (f := f)
+
+/-- A linear map from a Fréchet space into a direct sum is continuous if its
+coordinates are continuous. Baire gives a single finite bound on its support. -/
+private theorem isAcyclicSystem_limit_continuous_coords
+    {X : ℕ → Type*} [∀ k, AddCommGroup (X k)] [∀ k, Module ℂ (X k)]
+    [∀ k, TopologicalSpace (X k)] [∀ k, IsTopologicalAddGroup (X k)] [∀ k, T2Space (X k)]
+    {F : Type*} [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]
+    (hF : IsFrechetTVS F) (L : F →ₗ[ℂ] (⨁ k, X k))
+    (hL : ∀ k, Continuous ((DirectSum.component ℂ ℕ X k) ∘ L)) :
+    @Continuous F (⨁ k, X k) _ (locallyConvexFinalTopology (DirectSum.lof ℂ ℕ X)) L := by
+  classical
+  let lof := DirectSum.lof ℂ ℕ X
+  let D := ⨁ k, X k
+  let : TopologicalSpace D := locallyConvexFinalTopology lof
+  have hD := isAcyclicSystem_limit_withSeminorms lof
+  let : IsTopologicalAddGroup D := hD.isTopologicalAddGroup
+  let : IsTopologicalAddGroup F := hF.choose
+  let : PolynormableSpace ℂ F := hF.choose_spec.1
+  let : ContinuousSMul ℂ F := PolynormableSpace.continuousSMul ℂ F
+  let : BaireSpace (⊤ : Submodule ℂ F) :=
+    isAcyclicSystem_limit_baire_submodule hF ⊤ (by simp)
+  have htop : Function.Surjective (Subtype.val : (⊤ : Submodule ℂ F) → F) :=
+    fun x ↦ ⟨⟨x, Submodule.mem_top⟩, rfl⟩
+  let : BaireSpace F := (IsEmbedding.subtypeVal.toHomeomorphOfSurjective htop).baireSpace
+  let K (n : ℕ) : Submodule ℂ F :=
+    ⨅ (k : ℕ) (_ : n ≤ k), ((DirectSum.component ℂ ℕ X k).comp L).ker
+  have hmem (n : ℕ) (x : F) : x ∈ K n ↔ ∀ k ≥ n, L x k = 0 := by
+    simp only [K, Submodule.mem_iInf]
+    rfl
+  have hclosed (n : ℕ) : IsClosed (K n : Set F) := by
+    simp only [K, Submodule.coe_iInf]
+    exact isClosed_iInter fun k ↦ isClosed_iInter fun _ ↦ isClosed_eq (hL k) continuous_const
+  have hcover (x : F) : ∃ n, x ∈ K n := by
+    obtain ⟨n, hn⟩ := Finset.exists_nat_subset_range (L x).support
+    refine ⟨n, (hmem n x).mpr fun k hk ↦ DFinsupp.notMem_support_iff.mp fun he ↦ ?_⟩
+    exact hk.not_gt (Finset.mem_range.mp (hn he))
+  obtain ⟨n, hn⟩ := isAcyclicSystem_limit_baire_top K hclosed hcover
+  have hsum (x : F) : (∑ k ∈ Finset.range n, lof k (L x k)) = L x := by
+    have hs : (L x).support ⊆ Finset.range n := by
+      intro k hk
+      apply Finset.mem_range.mpr
+      by_contra! hkn
+      have hx : x ∈ K n := hn.symm ▸ Submodule.mem_top
+      exact (DFinsupp.mem_support_iff.mp hk) ((hmem n x).mp hx k hkn)
+    have he : (L x).sum (fun k ↦ lof k) = L x := DirectSum.sum_support_of (L x)
+    rwa [DFinsupp.sum_of_support_subset hs (fun k _ ↦ map_zero (lof k))] at he
+  have hterm (k : ℕ) : Continuous (fun x : F ↦ lof k (L x k)) :=
+    (hD.continuous_of_continuous_comp (lof k) fun p ↦ p.property k).comp (hL k)
+  exact (continuous_finsetSum (Finset.range n) fun k _ ↦ hterm k).congr hsum
+
+/-- The partial sums in the inverse difference map give continuous coordinate
+maps on any Fréchet source that maps continuously into its range. -/
+private theorem isAcyclicSystem_limit_lift_stage
+    {X : ℕ → Type*} [∀ k, AddCommGroup (X k)] [∀ k, Module ℂ (X k)]
+    [∀ k, TopologicalSpace (X k)] [∀ k, IsTopologicalAddGroup (X k)]
+    [∀ k, PolynormableSpace ℂ (X k)] [∀ k, T2Space (X k)]
+    (j : ∀ k, X k →L[ℂ] X (k+1))
+    {F : Type*} [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]
+    (hF : IsFrechetTVS F) (L : F →ₗ[ℂ] (⨁ k, X k))
+    (hinj : Function.Injective (directSumDifference j))
+    (hL : letI := locallyConvexFinalTopology (DirectSum.lof ℂ ℕ X); Continuous L)
+    (hrange : ∀ x, L x ∈ LinearMap.range (directSumDifference j)) :
+    ∃ S : F →ₗ[ℂ] (⨁ k, X k),
+      (letI := locallyConvexFinalTopology (DirectSum.lof ℂ ℕ X); Continuous S) ∧
+        (directSumDifference j).comp S = L := by
+  let lof := DirectSum.lof ℂ ℕ X
+  let : TopologicalSpace (⨁ k, X k) := locallyConvexFinalTopology lof
+  let σ := directSumDifference j
+  let e := LinearEquiv.ofInjective σ hinj
+  let S := e.symm.toLinearMap.comp (L.codRestrict σ.range hrange)
+  have hS (x : F) : σ (S x) = L x := LinearEquiv.ofInjective_symm_apply σ (h := hinj) _
+  have hcomp (k : ℕ) : Continuous (DirectSum.component ℂ ℕ X k) := by
+    apply isAcyclicSystem_limit_continuous lof
+    intro m
+    change Continuous (fun x ↦ DirectSum.component ℂ ℕ X k (DirectSum.lof ℂ ℕ X m x))
+    by_cases hm : m = k
+    · subst m
+      exact (continuous_id : Continuous (id : X k → X k)).congr
+        (fun x ↦ (DirectSum.component.lof_self (M := X) ℂ k x).symm)
+    · simpa only [DirectSum.component.of, dite_eq_right hm] using
+        (continuous_const : Continuous (fun _ : X m ↦ (0 : X k)))
+  refine ⟨S, isAcyclicSystem_limit_continuous_coords hF S fun k ↦ ?_,
+      LinearMap.ext hS⟩
+  have he (x : F) :
+      (∑ m : Fin (k+1), limitStageTransition j (Nat.le_of_lt_succ m.isLt) (L x m.val)) =
+        S x k := by
+    rw [← hS x]
+    exact directSumDifference_partialSum j (S x) k
+  have hterm (m : Fin (k+1)) : Continuous
+      (fun x ↦ limitStageTransition j (Nat.le_of_lt_succ m.isLt) (L x m.val)) :=
+    (limitStageTransition j (Nat.le_of_lt_succ m.isLt)).continuous.comp
+      ((hcomp m.val).comp hL)
+  exact (continuous_finsetSum Finset.univ fun m _ ↦ hterm m).congr he
+
+/-- Lift a map into the range of the difference map by lifting its restriction
+to every Fréchet summand. -/
+private theorem isAcyclicSystem_limit_lift_sum
+    {X : ℕ → Type*} {W : ℕ → Type*} [∀ k, AddCommGroup (X k)] [∀ k, Module ℂ (X k)]
+    [∀ k, TopologicalSpace (X k)] [∀ k, IsTopologicalAddGroup (X k)]
+    [∀ k, PolynormableSpace ℂ (X k)] [∀ k, T2Space (X k)]
+    [∀ k, AddCommGroup (W k)] [∀ k, Module ℂ (W k)] [∀ k, TopologicalSpace (W k)]
+    (j : ∀ k, X k →L[ℂ] X (k+1)) (hW : ∀ k, IsFrechetTVS (W k))
+    (hinj : Function.Injective (directSumDifference j))
+    (L : (⨁ k, W k) →ₗ[ℂ] (⨁ k, X k)) :
+    letI := locallyConvexFinalTopology (DirectSum.lof ℂ ℕ X)
+    letI := locallyConvexFinalTopology (DirectSum.lof ℂ ℕ W)
+    Continuous L → (∀ x, L x ∈ LinearMap.range (directSumDifference j)) →
+    ∃ S : (⨁ k, W k) →L[ℂ] (⨁ k, X k),
+      ∀ x, directSumDifference j (S x) = L x := by
+  let LX := DirectSum.lof ℂ ℕ X
+  let LW := DirectSum.lof ℂ ℕ W
+  let := locallyConvexFinalTopology LX
+  let := locallyConvexFinalTopology LW
+  have hLX := isAcyclicSystem_limit_withSeminorms LX
+  have hLW := isAcyclicSystem_limit_withSeminorms LW
+  let : PolynormableSpace ℂ (⨁ k, X k) := hLX.toPolynormableSpace
+  let : ∀ k, IsTopologicalAddGroup (W k) := fun k ↦ (hW k).choose
+  intro hL hrange
+  choose A hA heq using fun k ↦ isAcyclicSystem_limit_lift_stage j (hW k)
+    (L.comp (LW k)) hinj (hL.comp (hLW.continuous_of_continuous_comp _ fun p ↦ p.property k))
+    (fun z ↦ hrange (LW k z))
+  let S := DirectSum.toModule ℂ ℕ (⨁ k, X k) A
+  have hS : ∀ k x, S (LW k x) = A k x := fun k x ↦ DirectSum.toModule_lof _ _ _
+  refine ⟨⟨S, isAcyclicSystem_limit_continuous LW S fun k ↦ (hA k).congr (fun x ↦ (hS k x).symm)⟩, ?_⟩
+  suffices (directSumDifference j).comp S = L from LinearMap.congr_fun this
+  apply DirectSum.linearMap_ext
+  intro k
+  ext x : 1
+  change directSumDifference j (S (LW k x)) = L (LW k x)
+  rw [hS]
+  exact LinearMap.congr_fun (heq k) x
+
+/-- Lift a continuous linear map of limits to a map between the direct sums,
+using the factorization of each Fréchet summand through a target stage. -/
+private theorem isAcyclicSystem_limit_comparison
+    {X : ℕ → Type*} {Y : ℕ → Type*} [∀ k, AddCommGroup (X k)] [∀ k, Module ℂ (X k)]
+    [∀ k, TopologicalSpace (X k)] [∀ k, AddCommGroup (Y k)] [∀ k, Module ℂ (Y k)]
+    [∀ k, TopologicalSpace (Y k)] (j : ∀ k, X k →L[ℂ] X (k+1))
+    (l : ∀ k, Y k →L[ℂ] Y (k+1))
+    (hX : ∀ k, IsFrechetTVS (X k)) (hY : ∀ k, IsFrechetTVS (Y k)) :
+    let f := fun a b (h : a ≤ b) ↦ (limitStageTransition j h).toLinearMap
+    let g := fun a b (h : a ≤ b) ↦ (limitStageTransition l h).toLinearMap
+    let iX := Module.DirectLimit.of ℂ ℕ X f
+    let iY := Module.DirectLimit.of ℂ ℕ Y g
+    letI := locallyConvexFinalTopology iX
+    letI := locallyConvexFinalTopology iY
+    letI := locallyConvexFinalTopology (DirectSum.lof ℂ ℕ X)
+    letI := locallyConvexFinalTopology (DirectSum.lof ℂ ℕ Y)
+    [T2Space (Module.DirectLimit Y g)] →
+    ∀ e : Module.DirectLimit X f →L[ℂ] Module.DirectLimit Y g,
+      ∃ A : (⨁ k, X k) →L[ℂ] (⨁ k, Y k),
+        ∀ x, DirectSum.toModule ℂ ℕ _ iY (A x) = e (DirectSum.toModule ℂ ℕ _ iX x) := by
+  intro f g iX iY _ e
+  let := locallyConvexFinalTopology iX
+  let := locallyConvexFinalTopology iY
+  let LX := DirectSum.lof ℂ ℕ X
+  let LY := DirectSum.lof ℂ ℕ Y
+  let := locallyConvexFinalTopology LX
+  let := locallyConvexFinalTopology LY
+  let : ∀ k, IsTopologicalAddGroup (X k) := fun k ↦ (hX k).choose
+  let : ∀ k, IsTopologicalAddGroup (Y k) := fun k ↦ (hY k).choose
+  have hYsum := isAcyclicSystem_limit_withSeminorms LY
+  let : PolynormableSpace ℂ (⨁ k, Y k) := hYsum.toPolynormableSpace
+  have hXlim := isAcyclicSystem_limit_withSeminorms iX
+  let ι (k : ℕ) : X k →L[ℂ] Module.DirectLimit X f :=
+    ⟨iX k, hXlim.continuous_of_continuous_comp _ fun p ↦ p.property k⟩
+  choose n v hv using fun k ↦ isAcyclicSystem_limit_factors l hY (hX k) (e.comp (ι k))
+  let a (k : ℕ) := (LY (n k)).comp (v k).toLinearMap
+  let A := DirectSum.toModule ℂ ℕ (⨁ k, Y k) a
+  let qX := DirectSum.toModule ℂ ℕ _ iX
+  let qY := DirectSum.toModule ℂ ℕ _ iY
+  have hA (k : ℕ) (x : X k) : A (LX k x) = a k x := DirectSum.toModule_lof _ _ _
+  have hAc : Continuous A := by
+    apply isAcyclicSystem_limit_continuous LX A
+    intro k
+    have hcont := hYsum.continuous_of_continuous_comp (LY (n k)) fun p ↦ p.property (n k)
+    exact (hcont.comp (v k).continuous).congr (fun x ↦ (hA k x).symm)
+  refine ⟨⟨A, hAc⟩, ?_⟩
+  suffices qY.comp A = e.toLinearMap.comp qX from LinearMap.congr_fun this
+  apply DirectSum.linearMap_ext
+  intro k
+  ext x : 1
+  change qY (A (LX k x)) = e (qX (LX k x))
+  rw [hA]
+  change qY (LY (n k) (v k x)) = e (qX (LX k x))
+  rw [DirectSum.toModule_lof, DirectSum.toModule_lof]
+  exact congrFun (hv k) x
+
+/-- Continuity of the difference map follows from its two summand contributions. -/
+private theorem isAcyclicSystem_limit_difference_continuous
+    {X : ℕ → Type*} [∀ k, AddCommGroup (X k)] [∀ k, Module ℂ (X k)]
+    [∀ k, TopologicalSpace (X k)] [∀ k, IsTopologicalAddGroup (X k)]
+    (j : ∀ k, X k →L[ℂ] X (k+1)) :
+    letI := locallyConvexFinalTopology (DirectSum.lof ℂ ℕ X)
+    Continuous (directSumDifference j) := by
+  let lof := DirectSum.lof ℂ ℕ X
+  let := locallyConvexFinalTopology lof
+  have hD := isAcyclicSystem_limit_withSeminorms lof
+  let : PolynormableSpace ℂ (⨁ k, X k) := hD.toPolynormableSpace
+  let : IsTopologicalAddGroup (⨁ k, X k) := hD.isTopologicalAddGroup
+  have hL (k : ℕ) : Continuous (lof k) :=
+    hD.continuous_of_continuous_comp _ fun p ↦ p.property k
+  apply isAcyclicSystem_limit_continuous lof (directSumDifference j)
+  intro k
+  refine ((hL k).sub ((hL (k+1)).comp (j k).continuous)).congr fun x ↦ ?_
+  change _ = directSumDifference j (DirectSum.lof ℂ ℕ X k x)
+  rw [directSumDifference, LinearMap.sub_apply, LinearMap.id_apply, DirectSum.toModule_lof]
+  rfl
+
+/-- Compare the two difference maps by lifting the comparison maps and the
+error of their composition on the direct sums. The error contributes a
+continuous correction to the inverse difference map. -/
+private theorem isAcyclicSystem_limit_transfer
+    {X : ℕ → Type*} {Y : ℕ → Type*} [∀ k, AddCommGroup (X k)] [∀ k, Module ℂ (X k)]
+    [∀ k, TopologicalSpace (X k)] [∀ k, AddCommGroup (Y k)] [∀ k, Module ℂ (Y k)]
+    [∀ k, TopologicalSpace (Y k)] (j : ∀ k, X k →L[ℂ] X (k+1))
+    (l : ∀ k, Y k →L[ℂ] Y (k+1))
+    (hX : ∀ k, IsFrechetTVS (X k)) (hY : ∀ k, IsFrechetTVS (Y k)) :
+    let f := fun a b (h : a ≤ b) ↦ (limitStageTransition j h).toLinearMap
+    let g := fun a b (h : a ≤ b) ↦ (limitStageTransition l h).toLinearMap
+    letI := locallyConvexFinalTopology (Module.DirectLimit.of ℂ ℕ X f)
+    letI := locallyConvexFinalTopology (Module.DirectLimit.of ℂ ℕ Y g)
+    [T2Space (Module.DirectLimit X f)] → [T2Space (Module.DirectLimit Y g)] →
+    (Module.DirectLimit X f ≃L[ℂ] Module.DirectLimit Y g) →
+    IsAcyclicSystem j → IsAcyclicSystem l := by
+  intro f g _ _ e hj
+  let iX := Module.DirectLimit.of ℂ ℕ X f
+  let iY := Module.DirectLimit.of ℂ ℕ Y g
+  let := locallyConvexFinalTopology iX
+  let := locallyConvexFinalTopology iY
+  let DX := ⨁ k, X k
+  let DY := ⨁ k, Y k
+  let LX := DirectSum.lof ℂ ℕ X
+  let LY := DirectSum.lof ℂ ℕ Y
+  let tX : TopologicalSpace DX := locallyConvexFinalTopology LX
+  let tY : TopologicalSpace DY := locallyConvexFinalTopology LY
+  let qX := DirectSum.toModule ℂ ℕ _ iX
+  let qY := DirectSum.toModule ℂ ℕ _ iY
+  let σX := directSumDifference j
+  let σY := directSumDifference l
+  let : ∀ k, IsTopologicalAddGroup (X k) := fun k ↦ (hX k).choose
+  let : ∀ k, PolynormableSpace ℂ (X k) := fun k ↦ (hX k).choose_spec.1
+  let : ∀ k, MetrizableSpace (X k) := fun k ↦ (hX k).choose_spec.2.1
+  let : ∀ k, IsTopologicalAddGroup (Y k) := fun k ↦ (hY k).choose
+  let : ∀ k, PolynormableSpace ℂ (Y k) := fun k ↦ (hY k).choose_spec.1
+  let : ∀ k, MetrizableSpace (Y k) := fun k ↦ (hY k).choose_spec.2.1
+  let : IsTopologicalAddGroup DY := (isAcyclicSystem_limit_withSeminorms LY).isTopologicalAddGroup
+  obtain ⟨hXinj, hXrange⟩ : Function.Injective σX ∧ LinearMap.range σX = qX.ker :=
+    directSumDifference_exact j
+  obtain ⟨hYinj, hYrange⟩ : Function.Injective σY ∧ LinearMap.range σY = qY.ker :=
+    directSumDifference_exact l
+  have hqX (x : DX) : qX (σX x) = 0 :=
+    LinearMap.mem_ker.mp (hXrange ▸ LinearMap.mem_range_self σX x)
+  have hqY (y : DY) : qY (σY y) = 0 :=
+    LinearMap.mem_ker.mp (hYrange ▸ LinearMap.mem_range_self σY y)
+  obtain ⟨A, hA⟩ := isAcyclicSystem_limit_comparison j l hX hY e.toContinuousLinearMap
+  obtain ⟨B, hB⟩ := isAcyclicSystem_limit_comparison l j hY hX e.symm.toContinuousLinearMap
+  have hσX : Continuous σX := isAcyclicSystem_limit_difference_continuous j
+  have hσY : Continuous σY := isAcyclicSystem_limit_difference_continuous l
+  obtain ⟨A₁, hA₁⟩ := isAcyclicSystem_limit_lift_sum l hX hYinj
+    (A.toLinearMap.comp σX) (A.continuous.comp hσX) (fun x ↦ by
+      change A (σX x) ∈ LinearMap.range σY
+      rw [hYrange, LinearMap.mem_ker, hA, hqX, map_zero])
+  obtain ⟨B₁, hB₁⟩ := isAcyclicSystem_limit_lift_sum j hY hXinj
+    (B.toLinearMap.comp σY) (B.continuous.comp hσY) (fun y ↦ by
+      change B (σY y) ∈ LinearMap.range σX
+      rw [hXrange, LinearMap.mem_ker, hB, hqY, map_zero])
+  let error : DY →ₗ[ℂ] DY := LinearMap.id - A.toLinearMap.comp B.toLinearMap
+  obtain ⟨H, hH⟩ := isAcyclicSystem_limit_lift_sum l hY hYinj error
+    (continuous_id.sub (A.continuous.comp B.continuous)) (fun y ↦ by
+      rw [hYrange, LinearMap.mem_ker]
+      change qY (y - A (B y)) = 0
+      rw [map_sub, hA, hB]
+      change qY y - e (e.symm (qY y)) = 0
+      rw [e.apply_symm_apply, sub_self])
+  have hreconstruct (y : DY) : A₁ (B₁ y) + H (σY y) = y := by
+    apply hYinj
+    rw [map_add, hA₁, hH]
+    change A (σX (B₁ y)) + (σY y - A (B (σY y))) = σY y
+    rw [hB₁]
+    change A (B (σY y)) + (σY y - A (B (σY y))) = σY y
+    exact add_sub_cancel _ _
+  -- Use the inverse on the range of σX to recover B₁ from each value of σY.
+  have hj' : IsClosedEmbedding σX := hj
+  let eX := hj'.isEmbedding.toHomeomorph
+  let toRange (y : DY) : range σY := ⟨σY y, mem_range_self y⟩
+  let lift (y : range σY) : range σX := ⟨B y.val, by
+    obtain ⟨z, hz⟩ := y.property
+    exact ⟨B₁ z, (hB₁ z).trans (congrArg B hz)⟩⟩
+  let inv (y : range σY) : DY := A₁ (eX.symm (lift y)) + H y.val
+  have hlift : Continuous lift := (B.continuous.comp continuous_subtype_val).subtype_mk _
+  have hinv : Continuous inv :=
+    (A₁.continuous.comp (eX.symm.continuous.comp hlift)).add
+      (H.continuous.comp continuous_subtype_val)
+  have hleft : Function.LeftInverse inv toRange := by
+    intro y
+    have heq : lift (toRange y) = eX (B₁ y) := by
+      apply Subtype.ext
+      exact (hB₁ y).symm
+    change A₁ (eX.symm (lift (toRange y))) + H (σY y) = y
+    rw [heq, eX.symm_apply_apply]
+    exact hreconstruct y
+  have hemb : IsEmbedding σY :=
+    IsEmbedding.subtypeVal.comp (hleft.isEmbedding hinv (hσY.subtype_mk _))
+  have hqYc : Continuous qY := by
+    have hlim := isAcyclicSystem_limit_withSeminorms iY
+    let : PolynormableSpace ℂ (Module.DirectLimit Y g) := hlim.toPolynormableSpace
+    apply isAcyclicSystem_limit_continuous LY qY
+    intro k
+    exact (hlim.continuous_of_continuous_comp (iY k) fun p ↦ p.property k).congr
+      fun x ↦ (DirectSum.toModule_lof _ k x).symm
+  refine ⟨hemb, ?_⟩
+  change IsClosed (LinearMap.range σY : Set DY)
+  rw [hYrange]
+  exact isClosed_eq hqYc continuous_const
+
+end
+
+/-- Paper: Definition C.1.5.8, p. 832. Acyclicity is independent of the Fréchet
+presentation of a Hausdorff LF-space, including presentations with noninjective maps. -/
+theorem isAcyclicSystem_iff_of_equiv_directLimit
+    {Y : ℕ → Type*} [∀ k, AddCommGroup (Y k)] [∀ k, Module ℂ (Y k)]
+    [∀ k, TopologicalSpace (Y k)] (l : ∀ k, Y k →L[ℂ] Y (k+1))
+    (hX : ∀ k, IsFrechetTVS (X k)) (hY : ∀ k, IsFrechetTVS (Y k)) :
+    let f := fun a b (h : a ≤ b) ↦ (limitStageTransition j h).toLinearMap
+    let g := fun a b (h : a ≤ b) ↦ (limitStageTransition l h).toLinearMap
+    letI := locallyConvexFinalTopology (Module.DirectLimit.of ℂ ℕ X f)
+    letI := locallyConvexFinalTopology (Module.DirectLimit.of ℂ ℕ Y g)
+    T2Space (Module.DirectLimit X f) →
+      (Module.DirectLimit X f ≃L[ℂ] Module.DirectLimit Y g) →
+      (IsAcyclicSystem j ↔ IsAcyclicSystem l) := by
+  intro f g hHausdorff e
+  let := locallyConvexFinalTopology (Module.DirectLimit.of ℂ ℕ X f)
+  let := locallyConvexFinalTopology (Module.DirectLimit.of ℂ ℕ Y g)
+  let : T2Space (Module.DirectLimit X f) := hHausdorff
+  let : T2Space (Module.DirectLimit Y g) := e.symm.toHomeomorph.isEmbedding.t2Space
+  exact ⟨isAcyclicSystem_limit_transfer j l hX hY e,
+    isAcyclicSystem_limit_transfer l j hY hX e.symm⟩
+
+end CountableDirectLimits
 
 /-- Passing to a later stage preserves the image in the limit. -/
 private theorem IsInjectiveLCLimit.limitStageTransition_apply (h : IsInjectiveLCLimit j i)
@@ -4475,7 +7019,34 @@ private theorem isAcyclicSystem_iff_bounded_stage_of_montel
     · rw [← heq]
       exact image_mono subset_closure
 
-/-- Paper: §C.1.5.1 (after Definition C.1.5.9), p. 667. A closed quotient of a Schwartz
+/-- Paper: §C.1.5.1, p. 832. Every bounded set in a closed quotient of a
+Fréchet–Schwartz space is contained in the quotient image of a compact set. -/
+theorem exists_compact_lift_of_schwartz_frechet
+    {E : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
+    (hE : IsFrechetTVS E) (hS : IsSchwartzTVS E) (F : Submodule ℂ E)
+    (hF : IsClosed (F : Set E)) (B : Set (E ⧸ F)) (hB : IsVonNBounded ℂ B) :
+    ∃ C : Set E, IsCompact C ∧ B ⊆ F.mkQ '' C := by
+  have hQ := isFrechetTVS_quotient hE F hF
+  obtain ⟨hadd, _, hmetr, hcomplete⟩ := hE
+  let : IsTopologicalAddGroup E := hadd
+  let : MetrizableSpace E := hmetr
+  let : UniformSpace E := IsTopologicalAddGroup.rightUniformSpace E
+  let : CompleteSpace E := hcomplete
+  let : (uniformity E).IsCountablyGenerated := Filter.comap.isCountablyGenerated _ _
+  let := UniformSpace.pseudoMetricSpace E
+  obtain ⟨haddQ, _, hmetrQ, hcompleteQ⟩ := hQ
+  let : IsTopologicalAddGroup (E ⧸ F) := haddQ
+  let : MetrizableSpace (E ⧸ F) := hmetrQ
+  let : UniformSpace (E ⧸ F) := IsTopologicalAddGroup.rightUniformSpace (E ⧸ F)
+  let : IsUniformAddGroup (E ⧸ F) := isUniformAddGroup_of_addCommGroup
+  let : CompleteSpace (E ⧸ F) := hcompleteQ
+  have hK : IsCompact (closure B) :=
+    isCompact_closure_of_schwartz (isSchwartzTVS_quotient hS F) hB
+  obtain ⟨C, hC, himage⟩ :=
+    exists_isCompact_image_eq_of_isOpenQuotientMap F.isOpenQuotientMap_mkQ hK
+  exact ⟨C, hC, himage.symm ▸ subset_closure⟩
+
+/-- Paper: §C.1.5.1 (after Definition C.1.5.9), p. 834. A closed quotient of a Schwartz
 Fréchet space lifts bounded sets. Grothendieck's result gives a compact lift, by lifting
 the compact closure of the bounded set in the quotient. -/
 theorem liftsBoundedSets_mkQL_of_schwartz_frechet
@@ -4501,12 +7072,10 @@ theorem liftsBoundedSets_mkQL_of_schwartz_frechet
     F.isOpenQuotientMap_mkQL (isCompact_closure_of_schwartz (isSchwartzTVS_quotient hS F) hB)
   exact ⟨A, hA.isVonNBounded ℂ, hqA.symm ▸ subset_closure⟩
 
-/-- Paper: Theorem C.1.5.11, p. 668. In a strict countable limit of Schwartz Fréchet
+/-- Paper: Theorem C.1.5.11, p. 835. In a strict countable limit of Schwartz Fréchet
 spaces, a stepwise closed subspace inherits the limit topology exactly when the quotient
-map lifts bounded sets.
-Deviation: This is the general form stated immediately after (1)–(2) on the same page.
-For a closed subspace, equality of these topologies is the limit subspace condition.
-The specialization to nuclear stages uses Example C.1.5.10. -/
+map lifts bounded sets for the quotient topology. The generalization to stepwise closed
+subspaces and Schwartz stages is on pp. 835–837. -/
 theorem limitSubspaceTopology_eq_iff_liftsBoundedSets
     {E : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E] [IsTopologicalAddGroup E]
     [ContinuousSMul ℂ E] [T2Space E] {X : ℕ → Type*}
@@ -4552,8 +7121,48 @@ theorem limitSubspaceTopology_eq_iff_liftsBoundedSets
     rw [image_image, image_image]
     rfl
 
--- TODO(paper-gap): The sentence after C.1.5.11 reverses the implication of Example C.1.5.10.
--- TODO(paper-gap): Remark C.1.5.12 and Corollary C.1.5.13 require nuclearity from §C.2.4.
+/-- Paper: Theorem C.1.5.11, p. 835. For a stepwise closed subspace which is not closed
+in the limit, bounded lifting fails for the actual quotient topology. By the preceding
+equivalence the trace limit topology also differs from the subspace topology. -/
+theorem not_liftsBoundedSets_of_stepwiseClosed_not_closed
+    {E : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E] [IsTopologicalAddGroup E]
+    [ContinuousSMul ℂ E] [T2Space E] {X : ℕ → Type*}
+    [∀ k, AddCommGroup (X k)] [∀ k, Module ℂ (X k)] [∀ k, TopologicalSpace (X k)]
+    (hX : ∀ k, IsFrechetTVS (X k)) (hS : ∀ k, IsSchwartzTVS (X k))
+    {j : ∀ k, X k →L[ℂ] X (k+1)} {i : ∀ k, X k →L[ℂ] E} (h : IsInjectiveLCLimit j i)
+    (hj : ∀ k, IsEmbedding (j k)) (F : Submodule ℂ E) (hF : ∀ k, IsClosed (i k ⁻¹' (F : Set E)))
+    (hn : ¬ IsClosed (F : Set E)) : ¬ LiftsBoundedSets F.mkQL := by
+  intro hlift
+  let K := limitStageKernel i F
+  have hK (k : ℕ) : IsClosed (K k : Set (X k)) := by
+    convert hF k using 1
+    ext x
+    exact Submodule.Quotient.mk_eq_zero F
+  have hQ (k : ℕ) := isFrechetTVS_quotient (hX k) (K k) (hK k)
+  let : ∀ k, IsTopologicalAddGroup (X k) := fun k ↦ (hX k).choose
+  let : ∀ k, PolynormableSpace ℂ (X k) := fun k ↦ (hS k).1
+  let : ∀ k, MetrizableSpace (X k) := fun k ↦ (hX k).choose_spec.2.1
+  let : ∀ k, UniformSpace (X k) := fun _ ↦ IsTopologicalAddGroup.rightUniformSpace _
+  let : ∀ k, IsUniformAddGroup (X k) := fun _ ↦ isUniformAddGroup_of_addCommGroup
+  let : ∀ k, CompleteSpace (X k) := fun k ↦ (hX k).choose_spec.2.2
+  have hjClosed (k : ℕ) : IsClosedEmbedding (j k) :=
+    (AddMonoidHom.isUniformEmbedding_of_isEmbedding (hj k)).isClosedEmbedding
+  let : ∀ k, PolynormableSpace ℂ (X k ⧸ K k) := fun k ↦ (hQ k).choose_spec.1
+  let : ∀ k, MetrizableSpace (X k ⧸ K k) := fun k ↦ (hQ k).choose_spec.2.1
+  let : ∀ k, T2Space (X k ⧸ K k) := fun _ ↦ inferInstance
+  -- A bounded lift comes from one stage, so the closure of zero cannot contain a nonzero line.
+  let : T2Space (E ⧸ F) := (isInjectiveLCLimit_quotientStages h F).t2Space_of_bounded_stage (by
+    intro B hB
+    obtain ⟨A, hA, rfl⟩ := (hasBoundedLift_iff_image F.mkQL B).mp (hlift B hB)
+    obtain ⟨k, C, hC, rfl⟩ := (isVonNBounded_iff_bounded_stage h hjClosed A).mp hA
+    refine ⟨k, (K k).mkQL '' C, hC.image (K k).mkQL, ?_⟩
+    rw [image_image, image_image]
+    rfl)
+  apply hn
+  rw [← Submodule.ker_mkQ F]
+  exact F.mkQL.isClosed_ker
+
+-- The nuclear specialization, Remark C.1.5.12 and Corollary C.1.5.13 are in AppC_LCTVS/Sec2b.
 
 section Duality
 
@@ -4564,7 +7173,7 @@ variable {X : ℕ → Type*} [∀ k, AddCommGroup (X k)] [∀ k, Module ℂ (X k
   [∀ k, ContinuousSMul ℂ (X k)] [∀ k, T2Space (X k)] [∀ k, PolynormableSpace ℂ (X k)]
 variable {j : ∀ k, X k →L[ℂ] X (k+1)} {i : ∀ k, X k →L[ℂ] E}
 
-/-- Paper: Lemma C.1.6.1, p. 669. Restriction identifies the weak dual of a Hausdorff
+/-- Paper: Lemma C.1.6.1, p. 838. Restriction identifies the weak dual of a Hausdorff
 inductive limit with the projective limit of the stage weak duals. The same holds for
 strong duals if every bounded set comes from a bounded set in one stage.
 Deviation: The projective limit is expressed as the compatible families in the product.
@@ -4661,7 +7270,7 @@ theorem dual_of_injectiveLCLimit (h : IsInjectiveLCLimit j i) :
 
 omit [IsTopologicalAddGroup E] [ContinuousSMul ℂ E] [T2Space E] [PolynormableSpace ℂ E]
   [∀ k, IsTopologicalAddGroup (X k)] [∀ k, T2Space (X k)] [∀ k, PolynormableSpace ℂ (X k)] in
-/-- Paper: Remark C.1.6.2, p. 670. If restriction is an embedding, the polar of
+/-- Paper: Remark C.1.6.2, p. 839. If restriction is an embedding, the polar of
 a bounded set contains the pullback of the polar of a bounded set at a single stage. -/
 private theorem IsInjectiveLCLimit.exists_stage_polar (h : IsInjectiveLCLimit j i)
     (he : IsEmbedding (fun (L : StrongDual ℂ E) k ↦ L.comp (i k)))
@@ -4709,7 +7318,7 @@ private theorem IsInjectiveLCLimit.exists_stage_polar (h : IsInjectiveLCLimit j 
   change ‖L (i k a)‖ ≤ ε
   simpa only [one_mul] using (div_le_iff₀ hε).mp hv
 
-/-- Paper: Remark C.1.6.2, p. 670. The strong dual has the projective limit topology
+/-- Paper: Remark C.1.6.2, p. 839. The strong dual has the projective limit topology
 exactly when every bounded set is in the closure, in the limit, of the image of a
 bounded set in one stage. -/
 theorem strongDual_isEmbedding_iff_closure_bounded_stage (h : IsInjectiveLCLimit j i) :

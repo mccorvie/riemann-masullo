@@ -40,11 +40,12 @@ import RiemannMasullo.ForMathlib.Topology.Covering.AddCircle
 import RiemannMasullo.ForMathlib.Analysis.LocallyConvex.TensorProduct.Bounded
 import RiemannMasullo.ForMathlib.Analysis.LocallyConvex.TensorProduct.StrongDual
 import Mathlib.Topology.ContinuousMap.SecondCountableSpace
+public import Mathlib.Geometry.Manifold.Algebra.LieGroup
 
 /-!
 # Differential operators, Poisson summation, supports and translations
 
-Masullo, §§D.1.6–D.1.9, pp. 765–783.
+Masullo, §§D.1.6–D.1.9, pp. 1016–1046.
 -/
 
 @[expose] public noncomputable section
@@ -58,12 +59,12 @@ attribute [local instance] uniformContinuousConstSMul_of_continuousConstSMul
 
 section DifferentialOperators
 
-/-- Paper: Definition D.1.6.1, p. 765. The topological Lie algebra is the
+/-- Paper: Definition D.1.6.1, p. 1017. The topological Lie algebra is the
 space of continuous one-parameter subgroups with the compact-open topology. -/
 abbrev LCATopologicalLie (G : Type*) [Group G] [TopologicalSpace G] :=
   Multiplicative ℝ →ₜ* G
 
-/-- Paper: Definition D.1.6.1, p. 765. Each one-parameter subgroup of the real
+/-- Paper: Definition D.1.6.1, p. 1017. Each one-parameter subgroup of the real
 line is scalar multiplication by its value at time one.
 Deviation: Sanity check on the additive real line. -/
 theorem lcaTopologicalLie_real (a : LCATopologicalLie (Multiplicative ℝ)) (t : ℝ) :
@@ -74,13 +75,277 @@ theorem lcaTopologicalLie_real (a : LCATopologicalLie (Multiplicative ℝ)) (t :
   change f t = t * f 1
   simpa only [smul_eq_mul, mul_one] using map_real_smul f hf t (1 : ℝ)
 
+section
+open scoped Manifold
+
+/-- Paper: Remark D.1.6.2, p. 1017. The exponential map of a topological group,
+evaluation of a one-parameter subgroup at time one, is continuous. -/
+theorem lcaTopologicalLie_exp_continuous {H : Type*} [Group H] [TopologicalSpace H]
+    [IsTopologicalGroup H] :
+    Continuous fun a : LCATopologicalLie H ↦ a (Multiplicative.ofAdd (1 : ℝ)) := by
+  exact continuous_eval_const (Multiplicative.ofAdd (1 : ℝ))
+
+/-- A ball in the matrix operator norm gives an identity neighborhood in which only the
+identity can have all its nonnegative powers. -/
+private theorem faithfulComplexRepresentation_matrix_nhds (n : ℕ) :
+    ∃ U : Set (Matrix (Fin n) (Fin n) ℂ)ˣ, U ∈ 𝓝 1 ∧
+      ∀ A : (Matrix (Fin n) (Fin n) ℂ)ˣ, (∀ k : ℕ, A ^ k ∈ U) → A = 1 := by
+  let M := Matrix (Fin n) (Fin n) ℂ
+  let V := Fin n → ℂ
+  let R := V →L[ℂ] V
+  let e : M ≃ₗ[ℂ] R :=
+    Matrix.toLinAlgEquiv'.toLinearEquiv.trans LinearMap.toContinuousLinearMap
+  let f : M →* R :=
+    { toFun := e
+      map_one' := by
+        ext v : 1
+        change Matrix.toLinAlgEquiv' (1 : M) v = v
+        rw [map_one]
+        rfl
+      map_mul' := by
+        intro A B
+        ext v : 1
+        change Matrix.toLinAlgEquiv' (A * B) v =
+          Matrix.toLinAlgEquiv' A (Matrix.toLinAlgEquiv' B v)
+        rw [map_mul]
+        rfl }
+  let g : Mˣ →* R := f.comp (Units.coeHom M)
+  have hg : Continuous g := e.toLinearMap.continuous_of_finiteDimensional.comp Units.continuous_val
+  have hgInj : Function.Injective g := e.injective.comp Units.val_injective
+  refine ⟨g ⁻¹' Metric.ball 1 (1 / 2), hg.continuousAt.preimage_mem_nhds ?_, ?_⟩
+  · rw [map_one]
+    exact Metric.ball_mem_nhds _ (by norm_num)
+  intro A hA
+  have hPow (k : ℕ) : ‖g A ^ k - 1‖ < (1 : ℝ) / 2 := by
+    simpa only [mem_preimage, Metric.mem_ball, dist_eq_norm, map_pow] using hA k
+  have hDouble (B : R) (hB : ‖B - 1‖ ≤ (1 : ℝ) / 2) :
+      (3 / 2 : ℝ) * ‖B - 1‖ ≤ ‖B ^ 2 - 1‖ := by
+    have hEq : (2 : ℝ) • (B - 1) = (B ^ 2 - 1) - (B - 1) * (B - 1) := by
+      rw [two_smul]
+      noncomm_ring
+    have hNorm := norm_sub_le (B ^ 2 - 1) ((B - 1) * (B - 1))
+    rw [← hEq, norm_smul_of_nonneg (show (0 : ℝ) ≤ 2 by norm_num)] at hNorm
+    linarith [norm_mul_le (B - 1) (B - 1),
+      mul_le_mul_of_nonneg_right hB (norm_nonneg (B - 1))]
+  let S := Set.range fun k : ℕ ↦ ‖g A ^ k - 1‖
+  have hBdd : BddAbove S := ⟨1 / 2, forall_mem_range.mpr fun k ↦ (hPow k).le⟩
+  -- Squaring expands every distance by a factor of at least 3/2, so their supremum is zero.
+  have hSup : sSup S ≤ sSup S / (3 / 2) := by
+    refine csSup_le (range_nonempty _) ?_
+    rintro _ ⟨k, rfl⟩
+    apply (le_div_iff₀ (by norm_num : (0 : ℝ) < 3 / 2)).2
+    rw [mul_comm]
+    exact (hDouble (g A ^ k) (hPow k).le).trans
+      (le_csSup hBdd ⟨k * 2, by simp only [pow_mul]⟩)
+  have hLe : ‖g A - 1‖ ≤ sSup S := le_csSup hBdd ⟨1, by simp only [pow_one]⟩
+  apply hgInj
+  rw [map_one]
+  exact sub_eq_zero.mp (norm_eq_zero.mp (le_antisymm (hLe.trans (by linarith)) (norm_nonneg _)))
+
+/-- Classical input: the no-small-subgroups theorem invoked in Remark D.1.6.2, p. 1017.
+This follows from the Gleason–Yamabe theorem (H. Yamabe,
+*A generalization of a theorem of Gleason*, Ann. of Math. 58 (1953), pp. 351–365).
+A second-countable Hausdorff locally compact group with an identity neighborhood that
+contains only the trivial subgroup admits a real Lie group structure. -/
+private theorem exists_lieGroup_of_noSmallSubgroups {H : Type*}
+    [Group H] [TopologicalSpace H] [IsTopologicalGroup H] [T2Space H]
+    [LocallyCompactSpace H] [SecondCountableTopology H] {U : Set H}
+    (hU : U ∈ 𝓝 (1 : H)) (hSubgroup : ∀ K : Subgroup H, (K : Set H) ⊆ U → K = ⊥) :
+    ∃ d : ℕ, ∃ _ : ChartedSpace (EuclideanSpace ℝ (Fin d)) H,
+      LieGroup 𝓘(ℝ, EuclideanSpace ℝ (Fin d)) ∞ H := by
+  sorry
+
+/-- Paper: Remark D.1.6.2, p. 1017. A second-countable Hausdorff locally compact group
+with a faithful continuous finite-dimensional complex representation admits a real Lie group structure. -/
+theorem exists_lieGroup_of_faithful_complex_representation {H : Type*}
+    [Group H] [TopologicalSpace H] [IsTopologicalGroup H] [T2Space H]
+    [LocallyCompactSpace H] [SecondCountableTopology H] {n : ℕ}
+    (ρ : H →ₜ* (Matrix (Fin n) (Fin n) ℂ)ˣ) (hρ : Function.Injective ρ) :
+    ∃ d : ℕ, ∃ _ : ChartedSpace (EuclideanSpace ℝ (Fin d)) H,
+      LieGroup 𝓘(ℝ, EuclideanSpace ℝ (Fin d)) ∞ H := by
+  obtain ⟨U, hU, hPow⟩ := faithfulComplexRepresentation_matrix_nhds n
+  have hAt : U ∈ 𝓝 (ρ 1) := by rwa [map_one]
+  have hPre : ρ ⁻¹' U ∈ 𝓝 (1 : H) :=
+    ρ.continuous.continuousAt.preimage_mem_nhds hAt
+  refine exists_lieGroup_of_noSmallSubgroups hPre (fun K hK ↦ ?_)
+  refine (Subgroup.eq_bot_iff_forall K).mpr fun x hx ↦ hρ ?_
+  rw [map_one]
+  exact hPow (ρ x) fun k ↦ by
+    rw [← map_pow]
+    exact hK (K.pow_mem hx k)
+
+end
+
+section
+
+/-- Rescale the real time parameter of a one-parameter subgroup. -/
+def lcaTimeScale (r : ℝ) : LCATopologicalLie (Multiplicative ℝ) :=
+  ⟨(r • LinearMap.id (R := ℝ) (M := ℝ)).toAddMonoidHom.toMultiplicative, continuous_const_mul r⟩
+
+/-- Paper: Remark D.1.6.3, p. 1017. The real module on directions acts by precomposition
+with time rescaling. -/
+@[instance_reducible] def oneParameterModule (G : Type*) [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G] :
+    Module ℝ (Additive (LCATopologicalLie G)) :=
+  letI : SMul ℝ (Additive (LCATopologicalLie G)) :=
+    ⟨fun r a ↦ Additive.ofMul (a.toMul.comp (lcaTimeScale r))⟩
+  {
+    one_smul a := ContinuousMonoidHom.ext fun t ↦ congrArg a.toMul (one_mul t.toAdd)
+    mul_smul c d a := by
+      apply ContinuousMonoidHom.ext
+      intro t
+      apply congrArg a.toMul
+      change (c * d) * t.toAdd = d * (c * t.toAdd)
+      ring
+    smul_zero c := rfl
+    smul_add c a b := rfl
+    add_smul c d a := by
+      apply ContinuousMonoidHom.ext
+      intro t
+      have h : lcaTimeScale (c + d) t = lcaTimeScale c t * lcaTimeScale d t := by
+        change (c + d) * t.toAdd = c * t.toAdd + d * t.toAdd
+        exact add_mul ..
+      exact (congrArg a.toMul h).trans (map_mul a.toMul _ _)
+    zero_smul a := by
+      apply ContinuousMonoidHom.ext
+      intro t
+      have h : lcaTimeScale 0 t = 1 := by
+        change 0 * t.toAdd = 0
+        exact zero_mul _
+      exact (congrArg a.toMul h).trans (map_one a.toMul) }
+
+end
+
+/-- A continuous angle starting at zero and staying in a centered arc stays within
+the corresponding interval of real angles. -/
+private theorem lcaTopologicalLie_realSpace_arc_iff {K : Set ℝ} (hK : IsPreconnected K)
+    (h0 : 0 ∈ K) (f : ℝ → ℝ) (hf : Continuous f) (hf0 : f 0 = 0)
+    {r : ℝ} (hr : 0 < r) (hrπ : r < Real.pi) :
+    (∀ t ∈ K, Circle.exp (f t) ∈ Circle.centeredArc r) ↔ MapsTo f K (Ioo (-r) r) := by
+  refine ⟨fun h t ht ↦ ?_, fun h t ht ↦ ⟨f t, abs_lt.mpr (h ht), rfl⟩⟩
+  have hImage := (hK.image f hf.continuousOn).ordConnected
+  have hZero : (0 : ℝ) ∈ f '' K := ⟨0, h0, hf0⟩
+  have hAvoid (u : ℝ) (hu : |u| = r) (hπ₁ : -Real.pi < u) (hπ₂ : u ≤ Real.pi) :
+      u ∉ f '' K := by
+    rintro ⟨s, hs, rfl⟩
+    have hs' := (Circle.mem_centeredArc hrπ.le).mp (h s hs)
+    rw [Circle.arg_exp hπ₁ hπ₂, hu] at hs'
+    exact lt_irrefl _ hs'
+  refine ⟨lt_of_not_ge fun hle ↦ ?_, lt_of_not_ge fun hle ↦ ?_⟩
+  · exact hAvoid (-r) (abs_neg r |>.trans (abs_of_pos hr))
+      (neg_lt_neg hrπ) (by linarith)
+      (hImage.out' (mem_image_of_mem f ht) hZero ⟨hle, by linarith⟩)
+  · exact hAvoid r (abs_of_pos hr) (by linarith) hrπ.le
+      (hImage.out' hZero (mem_image_of_mem f ht) ⟨hr.le, hle⟩)
+
 variable {G : Type*} [CommGroup G] [TopologicalSpace G] [hTop : IsTopologicalGroup G]
   [hT2 : T2Space G] [hLC : LocallyCompactSpace G]
 
 include hTop hT2 hLC
 
--- TODO(paper-gap): D.1.6.4 claims local compactness of the compact-open hom groups.
--- For the countable product of circles the one-parameter subgroup space is ℝ^ℕ.
+/-- Paper: Remark D.1.6.3, p. 1017. With pointwise multiplication as addition and rescaling
+of the time parameter as real scalar multiplication, the compact-open space of one-parameter
+subgroups is a Hausdorff locally convex real topological vector space. -/
+theorem lcaTopologicalLie_realSpace :
+    let A := Additive (LCATopologicalLie G)
+    letI := oneParameterModule G
+    (∀ (r : ℝ) (a : A) (t : ℝ),
+      (r • a).toMul (Multiplicative.ofAdd t) = a.toMul (Multiplicative.ofAdd (r * t))) ∧
+      T2Space A ∧ ContinuousSMul ℝ A ∧ LocallyConvexSpace ℝ A := by
+  let A := Additive (LCATopologicalLie G)
+  let : Module ℝ A := oneParameterModule G
+  have hSMul : ContinuousSMul ℝ A := by
+    constructor
+    change Continuous (fun p : ℝ × A ↦ (p.1 • p.2).toMul)
+    apply ContinuousMonoidHom.continuous_of_continuous_uncurry
+    change Continuous (fun p : (ℝ × A) × Multiplicative ℝ ↦
+      p.1.2.toMul (Multiplicative.ofAdd (p.1.1 * p.2.toAdd)))
+    exact (continuous_eval (F := LCATopologicalLie G)).comp
+      ((continuous_snd.comp continuous_fst).prodMk
+        (continuous_ofAdd.comp
+          ((continuous_fst.comp continuous_fst).mul
+            (continuous_toAdd.comp continuous_snd))))
+  refine ⟨fun _ _ _ ↦ rfl, inferInstanceAs (T2Space (LCATopologicalLie G)), hSMul, ?_⟩
+  -- The bidual embedding pulls the compact-open circle tests back to polars in G.
+  let δ (n : ℕ) : ℝ := Real.pi / 2 ^ (n + 1)
+  let polar (q : Set (PontryaginDual G) × ℕ) : Set G :=
+    {x | ∀ χ ∈ q.1, χ x ∈ Circle.centeredArc (δ q.2)}
+  have hPolar : (𝓝 (1 : G)).HasBasis (fun q ↦ IsCompact q.1 ∧ True) polar := by
+    let E := pontryaginDual_eval (G := G)
+    let F : PontryaginDual (PontryaginDual G) → C(PontryaginDual G, Circle) :=
+      ContinuousMonoidHom.toContinuousMap
+    have hE : IsInducing E := isClosedEmbedding_pontryaginDual_eval.isInducing
+    have hF : IsInducing F := ContinuousMonoidHom.isInducing_toContinuousMap _ _
+    rw [hE.nhds_eq_comap, map_one E, hF.nhds_eq_comap]
+    exact ((Circle.hasBasis_centeredArc_div_two_pow.nhds_continuousMapConst
+      (X := PontryaginDual G)).comap F).comap E
+  have hBasis : (𝓝 (0 : A)).HasBasis
+      (fun q : Set (Multiplicative ℝ) × (Set (PontryaginDual G) × ℕ) ↦
+        IsCompact q.1 ∧ (IsCompact q.2.1 ∧ True))
+      (fun q ↦ {a : A | MapsTo a.toMul q.1 (polar q.2)}) := by
+    let F : A → C(Multiplicative ℝ, G) := fun a ↦ a.toMul.toContinuousMap
+    have hF : IsInducing F := ContinuousMonoidHom.isInducing_toContinuousMap _ _
+    rw [hF.nhds_eq_comap]
+    exact (hPolar.nhds_continuousMapConst (X := Multiplicative ℝ)).comap F
+  apply (locallyConvexSpace_iff_exists_convex_subset_zero ℝ A).2
+  intro U hU
+  obtain ⟨⟨K, C, n⟩, ⟨hK, hC, _⟩, hSub⟩ := hBasis.mem_iff.mp hU
+  -- Enlarge the compact test set of times to a compact interval containing zero.
+  obtain ⟨R, hR⟩ := (Metric.isBounded_iff_subset_closedBall (0 : ℝ)).mp
+    (hK.image continuous_toAdd).isBounded
+  let L := Metric.closedBall (0 : ℝ) (max R 0)
+  let J := Multiplicative.ofAdd '' L
+  have hKJ : K ⊆ J := fun t ht ↦
+    ⟨t.toAdd, Metric.closedBall_subset_closedBall (le_max_left _ _)
+      (hR (mem_image_of_mem Multiplicative.toAdd ht)), rfl⟩
+  have hJ : IsCompact J := (isCompact_closedBall (0 : ℝ) (max R 0)).image continuous_ofAdd
+  let V : Set A := {a | MapsTo a.toMul J (polar (C, n))}
+  refine ⟨V, hBasis.mem_of_mem (i := (J, C, n)) ⟨hJ, hC, trivial⟩, ?_,
+    fun a ha ↦ hSub (ha.mono_left hKJ)⟩
+  obtain ⟨e, he⟩ := exists_realPontryaginDualEquiv
+  let dual := PontryaginDual.mapHom (Multiplicative ℝ) G
+  let frequency (χ : PontryaginDual G) : A →ₗ[ℝ] ℝ :=
+    let ev : (PontryaginDual G →ₜ* PontryaginDual (Multiplicative ℝ)) →*
+        PontryaginDual (Multiplicative ℝ) :=
+      { toFun := fun b ↦ b χ
+        map_one' := rfl
+        map_mul' := fun _ _ ↦ rfl }
+    let freq : A →+ ℝ := (e.symm.toMonoidHom.comp (ev.comp dual.toMonoidHom)).toAdditive
+    have hFreq : Continuous freq := e.symm.continuous.comp
+      ((continuous_eval_const (F := _ →ₜ* _) χ).comp (map_continuous dual))
+    (freq.toRealLinearMap hFreq).toLinearMap
+  let angle (χ : PontryaginDual G) (t : ℝ) : A →ₗ[ℝ] ℝ := (2 * Real.pi * t) • frequency χ
+  have hChar (a : A) (χ : PontryaginDual G) (t : ℝ) :
+      χ (a.toMul (Multiplicative.ofAdd t)) = Circle.exp (angle χ t a) := by
+    let s := (e.symm (dual a.toMul χ)).toAdd
+    change dual a.toMul χ (Multiplicative.ofAdd t) = Circle.exp (2 * Real.pi * t * s)
+    rw [mul_right_comm, mul_assoc, ← he s t]
+    change dual a.toMul χ (Multiplicative.ofAdd t) =
+      e (e.symm (dual a.toMul χ)) (Multiplicative.ofAdd t)
+    rw [e.apply_symm_apply]
+  have hδ : 0 < δ n := by dsimp [δ]; positivity
+  have hδπ : δ n < Real.pi := by
+    dsimp [δ]
+    exact div_lt_self Real.pi_pos (one_lt_pow₀ (by norm_num) (by omega))
+  have hL : IsPreconnected L := (convex_closedBall _ _).isPreconnected
+  have hL0 : (0 : ℝ) ∈ L := Metric.mem_closedBall_self (le_max_right _ _)
+  -- Staying in the arc throughout the interval bounds the real linear angle.
+  have hDesc (a : A) :
+      a ∈ V ↔ ∀ χ ∈ C, ∀ t ∈ L, angle χ t a ∈ Ioo (-(δ n)) (δ n) := by
+    change (∀ x ∈ Multiplicative.ofAdd '' L, ∀ χ ∈ C,
+      χ (a.toMul x) ∈ Circle.centeredArc (δ n)) ↔ _
+    simp only [forall_mem_image, hChar]
+    have hArc (χ : PontryaginDual G) := lcaTopologicalLie_realSpace_arc_iff hL hL0
+      (fun t ↦ angle χ t a)
+      ((continuous_const.mul continuous_id).mul continuous_const)
+      (by change 2 * Real.pi * 0 * frequency χ a = 0; simp)
+      hδ hδπ
+    exact ⟨fun h χ hχ t ht ↦ (hArc χ).1 (fun _ ht ↦ h ht χ hχ) ht,
+      fun h {_} ht χ hχ ↦ (hArc χ).2 (fun t ht ↦ h χ hχ t ht) _ ht⟩
+  have hEq : V = ⋂ (χ : C) (t : L), angle χ t ⁻¹' Ioo (-(δ n)) (δ n) := by
+    ext a
+    simp only [hDesc, mem_iInter, mem_preimage, Subtype.forall]
+  rw [hEq]
+  exact convex_iInter fun χ ↦ convex_iInter fun t ↦ (convex_Ioo _ _).linear_preimage (angle χ t)
 
 omit hT2 in
 /-- If evaluation identifies `G` with its Pontryagin bidual, transposing character
@@ -128,23 +393,169 @@ theorem lcaTopologicalLie_dual_of_bidual
            continuous_toFun := dual.continuous
            continuous_invFun := hCont }, fun _ ↦ rfl⟩
 
-/-- Paper: Lemma D.1.6.4, p. 766. Precomposition of characters with a
-one-parameter subgroup gives the canonical compact-open topological group isomorphism.
-Deviation: The local compactness assertion fails for an infinite product of circles. -/
-theorem lcaTopologicalLie_dual :
+/-- The underlying group equivalence with character-valued target is used by the frequency
+calculation here and the quotient-direction lifts in AppD/Sec1d and AppB/Sec4b. -/
+theorem lcaTopologicalLie_dual_prev :
     ∃ e : LCATopologicalLie G ≃ₜ*
         (PontryaginDual G →ₜ* PontryaginDual (Multiplicative ℝ)),
       ∀ a, e a = PontryaginDual.map a := by
   obtain ⟨eG, heG⟩ := pontryaginDual_bidual (G := G)
   exact lcaTopologicalLie_dual_of_bidual eG heG
 
-/-- Paper: Definition D.1.6.5, p. 766. Differentiate the orbit curve of a
+/-- Paper: Lemma D.1.6.4, p. 1018. Writing each real character by its frequency identifies the
+compact-open space of directions real-linearly and homeomorphically with the Hausdorff locally
+convex space of continuous real homomorphisms on the dual, with pointwise operations. -/
+theorem lcaTopologicalLie_dual :
+    let A := Additive (LCATopologicalLie G)
+    let B := Additive (PontryaginDual G →ₜ* Multiplicative ℝ)
+    letI := oneParameterModule G
+    ∃ _ : Module ℝ B,
+      (∀ (r : ℝ) (b : B) (χ : PontryaginDual G),
+        ((r • b).toMul χ).toAdd = r * (b.toMul χ).toAdd) ∧
+      T2Space B ∧ ContinuousSMul ℝ B ∧ LocallyConvexSpace ℝ B ∧
+      ∃ e : A ≃L[ℝ] B, ∀ a χ (t : ℝ),
+        Real.fourierChar (((e a).toMul χ).toAdd * t) = χ (a.toMul (Multiplicative.ofAdd t)) := by
+  let A := Additive (LCATopologicalLie G)
+  let B := Additive (PontryaginDual G →ₜ* Multiplicative ℝ)
+  let : Module ℝ A := oneParameterModule G
+  let : SMul ℝ B := ⟨fun r b ↦ Additive.ofMul ((lcaTimeScale r).comp b.toMul)⟩
+  have hScalar (r : ℝ) (b : B) (χ : PontryaginDual G) :
+      ((r • b).toMul χ).toAdd = r * (b.toMul χ).toAdd := rfl
+  -- View the real homomorphisms inside the compact-open space of continuous maps.
+  let toReal : C(Multiplicative ℝ, ℝ) := (Homeomorph.ofAdd (X := ℝ)).symm
+  let values : B →+ C(PontryaginDual G, ℝ) :=
+    { toFun := fun b ↦ toReal.comp b.toMul.toContinuousMap
+      map_zero' := ContinuousMap.ext fun _ ↦ rfl
+      map_add' := fun _ _ ↦ ContinuousMap.ext fun _ ↦ rfl }
+  have hEmbedding : IsEmbedding values :=
+    (toReal.isEmbedding_postcomp (Homeomorph.ofAdd (X := ℝ)).symm.isEmbedding).comp
+      (ContinuousMonoidHom.isEmbedding_toContinuousMap (PontryaginDual G) (Multiplicative ℝ))
+  have hValues (r : ℝ) (b : B) : values (r • b) = r • values b :=
+    ContinuousMap.ext fun _ ↦ rfl
+  let : Module ℝ B := Function.Injective.module ℝ values hEmbedding.injective hValues
+  let valuesLinear : B →ₗ[ℝ] C(PontryaginDual G, ℝ) :=
+    { values with map_smul' := hValues }
+  have hSMul : ContinuousSMul ℝ B := by
+    constructor
+    apply hEmbedding.isInducing.continuous_iff.mpr
+    change Continuous (fun p : ℝ × B ↦ values (p.1 • p.2))
+    simp only [hValues]
+    exact continuous_fst.smul (hEmbedding.continuous.comp continuous_snd)
+  refine ⟨‹Module ℝ B›, hScalar, hEmbedding.t2Space, hSMul,
+    IsInducing.locallyConvexSpace (f := valuesLinear) hEmbedding.isInducing, ?_⟩
+  obtain ⟨dual, hDual⟩ := lcaTopologicalLie_dual_prev (G := G)
+  obtain ⟨realDual, hRealDual⟩ := exists_realPontryaginDualEquiv
+  let readFrequency := ContinuousMonoidHom.compRight (PontryaginDual G)
+    (realDual.symm : PontryaginDual (Multiplicative ℝ) →ₜ* Multiplicative ℝ)
+  let writeCharacter := ContinuousMonoidHom.compRight (PontryaginDual G)
+    (realDual : Multiplicative ℝ →ₜ* PontryaginDual (Multiplicative ℝ))
+  let postcomp : (PontryaginDual G →ₜ* PontryaginDual (Multiplicative ℝ)) ≃ₜ*
+      (PontryaginDual G →ₜ* Multiplicative ℝ) :=
+    { toFun := readFrequency
+      invFun := writeCharacter
+      left_inv := fun b ↦ ContinuousMonoidHom.ext fun χ ↦ realDual.apply_symm_apply (b χ)
+      right_inv := fun b ↦ ContinuousMonoidHom.ext fun χ ↦ realDual.symm_apply_apply (b χ)
+      map_mul' := map_mul readFrequency
+      continuous_toFun := readFrequency.continuous
+      continuous_invFun := writeCharacter.continuous }
+  let freq := dual.trans postcomp
+  have hPair (s : Multiplicative ℝ) (t : ℝ) :
+      realDual s (Multiplicative.ofAdd t) = Real.fourierChar (s.toAdd * t) :=
+    hRealDual s.toAdd t
+  have hFreq (a : A) (χ : PontryaginDual G) (t : ℝ) :
+      Real.fourierChar ((freq a.toMul χ).toAdd * t) = χ (a.toMul (Multiplicative.ofAdd t)) := by
+    rw [← hPair]
+    change realDual (realDual.symm (dual a.toMul χ)) (Multiplicative.ofAdd t) = _
+    rw [realDual.apply_symm_apply, hDual, PontryaginDual.map_apply]
+  let e : A ≃L[ℝ] B :=
+    { toFun := fun a ↦ Additive.ofMul (freq a.toMul)
+      invFun := fun b ↦ Additive.ofMul (freq.symm b.toMul)
+      left_inv := freq.symm_apply_apply
+      right_inv := freq.apply_symm_apply
+      map_add' := map_mul freq
+      map_smul' := fun r a ↦ by
+        apply ContinuousMonoidHom.ext
+        intro χ
+        apply realDual.injective
+        apply PontryaginDual.ext
+        intro t
+        change realDual (freq (r • a).toMul χ) (Multiplicative.ofAdd t.toAdd) =
+          realDual (Multiplicative.ofAdd (r * (freq a.toMul χ).toAdd)) (Multiplicative.ofAdd t.toAdd)
+        rw [hPair, hPair, hFreq]
+        change χ (a.toMul (Multiplicative.ofAdd (r * t.toAdd))) =
+          Real.fourierChar ((r * (freq a.toMul χ).toAdd) * t.toAdd)
+        rw [mul_comm r (freq a.toMul χ).toAdd, mul_assoc, hFreq]
+      continuous_toFun := freq.continuous
+      continuous_invFun := freq.symm.continuous }
+  exact ⟨e, hFreq⟩
+
+omit hTop hT2 hLC in
+/-- Paper: Lemma D.1.6.4, p. 1018. In the countable product of circles, the coordinate
+frequencies identify the space of one-parameter subgroups with the product of real lines. -/
+theorem lcaTopologicalLie_circleProduct :
+    ∃ e : LCATopologicalLie (ℕ → Circle) ≃ₜ (ℕ → ℝ), ∀ a (t : ℝ) j,
+      a (Multiplicative.ofAdd t) j = Real.fourierChar (e a j * t) := by
+  obtain ⟨realDual, hRealDual⟩ := exists_realPontryaginDualEquiv
+  have hPair (s t : ℝ) :
+      realDual (Multiplicative.ofAdd s) (Multiplicative.ofAdd t) = Real.fourierChar (s * t) := by
+    rw [hRealDual, Real.fourierChar_apply']
+  let proj (j : ℕ) : (ℕ → Circle) →ₜ* Circle :=
+    ⟨Pi.evalMonoidHom (fun _ : ℕ ↦ Circle) j, continuous_apply j⟩
+  let coord (j : ℕ) (a : LCATopologicalLie (ℕ → Circle)) : PontryaginDual (Multiplicative ℝ) :=
+    (proj j).comp a
+  let toFun (a : LCATopologicalLie (ℕ → Circle)) (j : ℕ) : ℝ :=
+    (realDual.symm (coord j a)).toAdd
+  let invFun (v : ℕ → ℝ) : LCATopologicalLie (ℕ → Circle) :=
+    { toFun := fun t j ↦ realDual (Multiplicative.ofAdd (v j)) t
+      map_one' := funext fun j ↦ map_one (realDual (Multiplicative.ofAdd (v j)))
+      map_mul' := fun s t ↦ funext fun j ↦ map_mul (realDual (Multiplicative.ofAdd (v j))) s t
+      continuous_toFun := continuous_pi fun j ↦ (realDual (Multiplicative.ofAdd (v j))).continuous }
+  have hToFun : Continuous toFun := by
+    refine continuous_pi fun j ↦ continuous_toAdd.comp (realDual.symm.continuous.comp ?_)
+    exact (ContinuousMonoidHom.compRight (Multiplicative ℝ) (proj j)).continuous
+  have hInvFun : Continuous invFun := by
+    apply ContinuousMonoidHom.continuous_of_continuous_uncurry
+    refine continuous_pi fun j ↦ ?_
+    change Continuous (fun p : (ℕ → ℝ) × Multiplicative ℝ ↦
+      realDual (Multiplicative.ofAdd (p.1 j)) p.2)
+    have hEq : (fun p : (ℕ → ℝ) × Multiplicative ℝ ↦
+        realDual (Multiplicative.ofAdd (p.1 j)) p.2) =
+        fun p ↦ Real.fourierChar (p.1 j * p.2.toAdd) := by
+      funext p
+      exact hPair (p.1 j) p.2.toAdd
+    rw [hEq]
+    exact Real.continuous_fourierChar.comp
+      (((continuous_apply j).comp continuous_fst).mul (continuous_toAdd.comp continuous_snd))
+  have hLeft : Function.LeftInverse invFun toFun := by
+    intro a
+    apply ContinuousMonoidHom.ext
+    intro t
+    funext j
+    change realDual (realDual.symm (coord j a)) t = a t j
+    rw [realDual.apply_symm_apply]
+    rfl
+  have hRight : Function.RightInverse invFun toFun := by
+    intro v
+    funext j
+    change (realDual.symm (coord j (invFun v))).toAdd = v j
+    have hComp : coord j (invFun v) = realDual (Multiplicative.ofAdd (v j)) :=
+      ContinuousMonoidHom.ext fun _ ↦ rfl
+    rw [hComp, realDual.symm_apply_apply]
+    rfl
+  refine ⟨⟨⟨toFun, invFun, hLeft, hRight⟩, hToFun, hInvFun⟩, fun a t j ↦ ?_⟩
+  change a (Multiplicative.ofAdd t) j = Real.fourierChar (toFun a j * t)
+  rw [← hPair (toFun a j) t]
+  change a (Multiplicative.ofAdd t) j = realDual (realDual.symm (coord j a)) (Multiplicative.ofAdd t)
+  rw [realDual.apply_symm_apply]
+  rfl
+
+/-- Paper: Definition D.1.6.5, p. 1019. Differentiate the orbit curve of a
 function along a one-parameter subgroup at time zero. -/
 def bruhatDirectionalDeriv (a : LCATopologicalLie G) (f : G → ℂ) (x : G) : ℂ :=
   deriv (fun t : ℝ ↦ f (x * a (Multiplicative.ofAdd t))) 0
 
 omit hTop hT2 hLC in
-/-- Paper: Definition D.1.6.5, p. 766. Differentiation along the identity
+/-- Paper: Definition D.1.6.5, p. 1019. Differentiation along the identity
 one-parameter subgroup of the real line recovers the ordinary derivative.
 Deviation: Sanity check on the additive real line. -/
 theorem bruhatDirectionalDeriv_real
@@ -256,7 +667,7 @@ theorem BruhatStructuralPair.exists_elementary_subpair_mem
       x.val ∈ q.val.1 ∧ Nonempty (ElementaryLCAPresentation q.quotient) :=
   ⟨p, le_rfl, rfl, x.property, p.elementary⟩
 
-/-- Paper: Definition D.1.6.5, p. 766. For a Bruhat C¹ function the orbit
+/-- Paper: Definition D.1.6.5, p. 1019. For a Bruhat C¹ function the orbit
 derivative exists at time zero for every starting point. -/
 theorem hasDerivAt_bruhatDirectionalDeriv (a : LCATopologicalLie G) {f : G → ℂ}
     (hf : IsBruhatContDiff 1 f) (x : G) :
@@ -272,11 +683,8 @@ theorem hasDerivAt_bruhatDirectionalDeriv (a : LCATopologicalLie G) {f : G → �
       e.equiv f₀ hf₀ (hCover e) ⟨x, hxq⟩
   exact (h.differentiable one_ne_zero 0).hasDerivAt
 
--- TODO(paper-gap): The proofs of D.1.6.6 and D.1.6.7 use support in an open
--- compactly generated subgroup. A global smooth function need not have such support.
-
 omit hTop hT2 hLC in
-/-- Paper: Lemma D.1.6.6, p. 767. On an elementary group, differentiability of
+/-- Paper: Lemma D.1.6.6, p. 1019. On an elementary group, differentiability of
 class C¹ on each lifted discrete fiber gives continuity of the orbit derivative. -/
 private theorem continuous_elementary_orbitDeriv {m n r : ℕ} {F : Type*}
     [AddCommGroup F] [TopologicalSpace F] [DiscreteTopology F]
@@ -404,11 +812,8 @@ private theorem exists_structuralPair_at (k : Subgroup G) (hk : IsBruhatGoodSubg
   exact ⟨⟨(H, OrderDual.toDual k), hH, hGenerated, hk,
     subset_union_right.trans ((subset_insert _ _).trans hSub)⟩, hSub (mem_insert _ _), rfl⟩
 
-/-- Paper: Lemma D.1.6.6, p. 767. An open structural subgroup can be shrunk around
-a prescribed point, keeping the same good subgroup, so that the quotient has an
-elementary presentation.
-Deviation: Local form of the reduction to elementary groups. The original pair itself
-has an elementary quotient by Lemma D.1.5.2(1). -/
+/-- The original structural pair provides the elementary quotient needed at the prescribed
+point in the proof of `bruhatDirectionalDeriv_continuous`. -/
 theorem BruhatStructuralPair.exists_elementary_refinement (p : BruhatStructuralPair G)
     (x : p.val.1) :
     ∃ q : BruhatStructuralPair G, q.val.1 ≤ p.val.1 ∧ x.val ∈ q.val.1 ∧
@@ -416,7 +821,7 @@ theorem BruhatStructuralPair.exists_elementary_refinement (p : BruhatStructuralP
       Nonempty (ElementaryLCAPresentation q.quotient) :=
   ⟨p, le_rfl, x.property, rfl, p.elementary⟩
 
-/-- Paper: Lemma D.1.6.6, p. 767. A first derivative of a Bruhat C¹ function
+/-- Paper: Lemma D.1.6.6, p. 1019. A first derivative of a Bruhat C¹ function
 is continuous. -/
 theorem bruhatDirectionalDeriv_continuous (a : LCATopologicalLie G) {f : G → ℂ}
     (hf : IsBruhatContDiff 1 f) :
@@ -548,7 +953,7 @@ private theorem IsBruhatContDiff.directionalDeriv {p : ℕ} {f : G → ℂ}
         (by simp)
       simpa only [df₀, Function.comp_def, hOrbit] using h.deriv
 
-/-- Paper: Lemma D.1.6.6, p. 767. The first derivative of a Bruhat smooth
+/-- Paper: Lemma D.1.6.6, p. 1019. The first derivative of a Bruhat smooth
 function is Bruhat smooth. -/
 theorem bruhatDirectionalDeriv_mem_smooth (a : LCATopologicalLie G)
     (f : bruhatSmoothSubmodule (G := G)) :
@@ -556,7 +961,7 @@ theorem bruhatDirectionalDeriv_mem_smooth (a : LCATopologicalLie G)
   have hf := (mem_bruhatSmoothSubmodule_iff f.val).mp f.property
   exact (mem_bruhatSmoothSubmodule_iff _).mpr fun p ↦ (hf (p + 1)).directionalDeriv a
 
-/-- Paper: Lemma D.1.6.6, p. 767. The first derivative satisfies the product
+/-- Paper: Lemma D.1.6.6, p. 1019. The first derivative satisfies the product
 rule on pairs of Bruhat C¹ functions. -/
 theorem bruhatDirectionalDeriv_mul (a : LCATopologicalLie G) {f g : G → ℂ}
     (hf : IsBruhatContDiff 1 f) (hg : IsBruhatContDiff 1 g) :
@@ -568,7 +973,7 @@ theorem bruhatDirectionalDeriv_mul (a : LCATopologicalLie G) {f g : G → ℂ}
   simpa only [bruhatDirectionalDeriv, Pi.mul_apply, Pi.add_apply,
     ofAdd_zero, map_one, mul_one, mul_comm, add_comm] using h
 
-/-- Paper: Definition D.1.6.5, p. 766. The orbit derivative is additive on
+/-- Paper: Definition D.1.6.5, p. 1019. The orbit derivative is additive on
 Bruhat C¹ functions. -/
 theorem bruhatDirectionalDeriv_add (a : LCATopologicalLie G)
     (f g : bruhatContDiffSubmodule (G := G) 1) :
@@ -579,7 +984,7 @@ theorem bruhatDirectionalDeriv_add (a : LCATopologicalLie G)
   have hg := hasDerivAt_bruhatDirectionalDeriv a g.property x
   exact (hf.add hg).deriv
 
-/-- Paper: Definition D.1.6.5, p. 766. The orbit derivative commutes with
+/-- Paper: Definition D.1.6.5, p. 1019. The orbit derivative commutes with
 complex scalar multiplication on Bruhat C¹ functions. -/
 theorem bruhatDirectionalDeriv_smul (a : LCATopologicalLie G)
     (f : bruhatContDiffSubmodule (G := G) 1) (c : ℂ) :
@@ -589,7 +994,7 @@ theorem bruhatDirectionalDeriv_smul (a : LCATopologicalLie G)
   simp only [bruhatDirectionalDeriv, Submodule.coe_smul, Pi.smul_apply, smul_eq_mul]
   rw [deriv_const_mul_field']
 
-/-- Paper: Definition D.1.6.5, p. 766. Orbit differentiation is a complex
+/-- Paper: Definition D.1.6.5, p. 1019. Orbit differentiation is a complex
 linear map from Bruhat C¹ functions to continuous functions. -/
 def bruhatDirectionalDerivLinear (a : LCATopologicalLie G) :
     bruhatContDiffSubmodule (G := G) 1 →ₗ[ℂ] C(G, ℂ) where
@@ -598,13 +1003,13 @@ def bruhatDirectionalDerivLinear (a : LCATopologicalLie G) :
   map_add' f g := ContinuousMap.ext (congrFun (bruhatDirectionalDeriv_add a f g))
   map_smul' c f := ContinuousMap.ext (congrFun (bruhatDirectionalDeriv_smul a f c))
 
-/-- Paper: Definition D.1.6.5, p. 766. Evaluation of the bundled map agrees
+/-- Paper: Definition D.1.6.5, p. 1019. Evaluation of the bundled map agrees
 with the derivative of the orbit curve. -/
 theorem bruhatDirectionalDerivLinear_apply (a : LCATopologicalLie G)
     (f : bruhatContDiffSubmodule (G := G) 1) (x : G) :
     bruhatDirectionalDerivLinear a f x = bruhatDirectionalDeriv a f x := rfl
 
-/-- Paper: Lemma D.1.6.7(1), p. 767. The first-order operator is the complex
+/-- Paper: Lemma D.1.6.7(1), p. 1019. The first-order operator is the complex
 linear directional derivative acting on the smooth submodule. -/
 def bruhatFirstOrder (a : LCATopologicalLie G) :
     Module.End ℂ (bruhatSmoothSubmodule (G := G)) where
@@ -615,7 +1020,7 @@ def bruhatFirstOrder (a : LCATopologicalLie G) :
   map_smul' c f := Subtype.ext
     (bruhatDirectionalDeriv_smul a ⟨f, (Submodule.mem_iInf _).mp f.property 1⟩ c)
 
-/-- Paper: Lemma D.1.6.7(1), p. 767. Evaluation of the first-order operator
+/-- Paper: Lemma D.1.6.7(1), p. 1019. Evaluation of the first-order operator
 gives the orbit derivative. -/
 theorem bruhatFirstOrder_apply (a : LCATopologicalLie G)
     (f : bruhatSmoothSubmodule (G := G)) (x : G) :
@@ -725,7 +1130,7 @@ private theorem IsBruhatContDiff.comp_mul_left {p : ℕ} {f : G → ℂ}
   simpa only [AddMonoidHom.comp_apply, hAffine] using
     contDiff_comp_affine_elementary (L.comp cover) (hL.comp hCover) c (f := φ) (hSmooth e')
 
-/-- Paper: Lemma D.1.6.7(1), p. 767. The directional derivative commutes
+/-- Paper: Lemma D.1.6.7(1), p. 1019. The directional derivative commutes
 with left translations. -/
 theorem bruhatFirstOrder_translate (a : LCATopologicalLie G)
     (f : bruhatSmoothSubmodule (G := G)) (g : G) :
@@ -739,7 +1144,7 @@ theorem bruhatFirstOrder_translate (a : LCATopologicalLie G)
     deriv (fun t : ℝ ↦ f.val ((g⁻¹ * x) * a (Multiplicative.ofAdd t))) 0
   simp only [mul_assoc]
 
-/-- Paper: Lemma D.1.6.7(1), p. 767. First-order operators add under
+/-- Paper: Lemma D.1.6.7(1), p. 1019. First-order operators add under
 pointwise multiplication of one-parameter subgroups. -/
 theorem bruhatFirstOrder_mul (a b : LCATopologicalLie G) :
     bruhatFirstOrder (a * b) = bruhatFirstOrder a + bruhatFirstOrder b := by
@@ -802,7 +1207,7 @@ theorem bruhatFirstOrder_mul (a b : LCATopologicalLie G) :
   · intro t
     rw [smul_add, ← add_assoc, hb, ha, hw, add_assoc, hMul]
 
-/-- Paper: Lemma D.1.6.7(1), p. 767. Scaling the real parameter scales
+/-- Paper: Lemma D.1.6.7(1), p. 1019. Scaling the real parameter scales
 the first-order operator by the same factor. -/
 theorem bruhatFirstOrder_scale (a : LCATopologicalLie G) (c : ℝ) :
     let scale : LCATopologicalLie (Multiplicative ℝ) :=
@@ -1033,7 +1438,7 @@ private theorem schwartzBruhatStage_orbitDeriv (a : LCATopologicalLie G)
     exact hasDerivAt_const 0 (0 : ℂ)
 
 include hT2 hLC in
-/-- Paper: Lemma D.1.6.7(1), p. 767. The directional derivative restricts
+/-- Paper: Lemma D.1.6.7(1), p. 1019. The directional derivative restricts
 to a continuous complex linear endomorphism of the Schwartz–Bruhat space. -/
 theorem bruhatFirstOrder_schwartz :
     ∀ a : LCATopologicalLie G, ∃ A : SchwartzBruhat G →L[ℂ] SchwartzBruhat G,
@@ -1098,7 +1503,7 @@ theorem bruhatFirstOrder_schwartz :
         Continuous (q ∘ schwartzBruhatStageInclusion s e)} := ⟨q, hq⟩
   exact (withGeneratingSeminorms_spec (schwartzBruhatSubmodule G) Subtype.val).continuous_seminorm q'
 
-/-- Paper: Lemma D.1.6.7(2), p. 767. First-order operators commute on the
+/-- Paper: Lemma D.1.6.7(2), p. 1019. First-order operators commute on the
 smooth submodule. -/
 theorem bruhatFirstOrder_commute (a b : LCATopologicalLie G) :
     Commute (bruhatFirstOrder a) (bruhatFirstOrder b) := by
@@ -1167,14 +1572,542 @@ theorem bruhatFirstOrder_commute (a b : LCATopologicalLie G) :
     ((hSymm.eq (1, 0) (0, 1)).trans (hSecond (0, 1) (1, 0)).symm)
   simpa only [Prod.smul_mk, smul_eq_mul, mul_one, mul_zero] using hMixed
 
-/-- Paper: Definition D.1.6.8(1), p. 768. Invariant differential operators
+section OrbitDerivatives
+
+omit hTop hT2 hLC
+
+/-- A function on a finite-dimensional real normed space whose directional derivatives along
+a finite basis exist everywhere and are continuous is Fréchet differentiable. -/
+private theorem hasFDerivAt_of_basis_directionalDeriv {V : Type*} [NormedAddCommGroup V]
+    [NormedSpace ℝ V] {d : ℕ} (b : Module.Basis (Fin d) ℝ V) (g : V → ℂ)
+    (hDiff : ∀ (i : Fin d) (y : V), DifferentiableAt ℝ (fun t : ℝ ↦ g (y + t • b i)) 0)
+    (hCont : ∀ i : Fin d, Continuous (fun y : V ↦ deriv (fun t : ℝ ↦ g (y + t • b i)) 0))
+    (x : V) :
+    have : FiniteDimensional ℝ V := Module.Finite.of_basis b
+    HasFDerivAt g
+      (∑ i : Fin d, (b.coord i).toContinuousLinearMap.smulRight
+        (deriv (fun t : ℝ ↦ g (x + t • b i)) 0)) x := by
+  have : FiniteDimensional ℝ V := Module.Finite.of_basis b
+  let D (i : Fin d) (y : V) : ℂ := deriv (fun t : ℝ ↦ g (y + t • b i)) 0
+  let coordCLM (i : Fin d) : V →L[ℝ] ℝ := (b.coord i).toContinuousLinearMap
+  let L : V →L[ℝ] ℂ := ∑ i : Fin d, (coordCLM i).smulRight (D i x)
+  have hDeriv1 (i : Fin d) (y : V) (t : ℝ) :
+      HasDerivAt (fun s : ℝ ↦ g (y + s • b i)) (D i (y + t • b i)) t := by
+    have hd0 : HasDerivAt (fun τ : ℝ ↦ g ((y + t • b i) + τ • b i))
+        (D i (y + t • b i)) ((fun s : ℝ ↦ s - t) t) := by
+      dsimp only; rw [sub_self]
+      exact (hDiff i (y + t • b i)).hasDerivAt
+    have hcomp := hd0.scomp (h := fun s : ℝ ↦ s - t) t ((hasDerivAt_id' t).sub_const t)
+    simpa only [Function.comp_def, add_assoc, ← add_smul, add_sub_cancel, one_smul] using hcomp
+  rw [hasFDerivAt_iff_isLittleO_nhds_zero, Asymptotics.isLittleO_iff]
+  intro ε hε
+  let C : ℝ := ∑ i : Fin d, ‖coordCLM i‖
+  have hC_pos : 0 < C + 1 := by
+    have : 0 ≤ C := Finset.sum_nonneg fun i _ ↦ norm_nonneg _
+    linarith
+  let M : ℝ := (∑ i : Fin d, ‖coordCLM i‖ * ‖b i‖) + 1
+  have hM_pos : 0 < M := by
+    have : 0 ≤ ∑ i : Fin d, ‖coordCLM i‖ * ‖b i‖ :=
+      Finset.sum_nonneg fun i _ ↦ mul_nonneg (norm_nonneg _) (norm_nonneg _)
+    linarith
+  have hEv : ∀ᶠ y in 𝓝 x, ∀ i : Fin d, ‖D i y - D i x‖ ≤ ε / (C + 1) := by
+    rw [eventually_all]
+    intro i
+    have hball : Metric.ball (D i x) (ε / (C + 1)) ∈ 𝓝 (D i x) :=
+      Metric.ball_mem_nhds _ (div_pos hε hC_pos)
+    filter_upwards [(hCont i).continuousAt.preimage_mem_nhds hball] with y hy
+    exact (by simpa only [mem_preimage, Metric.mem_ball, dist_eq_norm] using hy :
+      ‖D i y - D i x‖ < ε / (C + 1)).le
+  obtain ⟨δ, hδ, hδ_prop⟩ := Metric.eventually_nhds_iff.mp hEv
+  rw [Metric.eventually_nhds_iff]
+  refine ⟨δ / M, div_pos hδ hM_pos, fun v hv ↦ ?_⟩
+  rw [dist_zero_right] at hv
+  let s (k : ℕ) : V := x + ∑ j : Fin d with j.val < k, (coordCLM j v) • b j
+  have hs0 : s 0 = x := by simp [s]
+  have hsd : s d = x + v := by
+    simp only [s]
+    congr 1
+    have hfilt : (Finset.univ.filter fun j : Fin d ↦ j.val < d) = Finset.univ :=
+      Finset.filter_true_of_mem fun j _ ↦ j.isLt
+    rw [hfilt]
+    exact b.sum_repr v
+  have hs_succ (k : Fin d) : s (k.val + 1) = s k.val + (coordCLM k v) • b k := by
+    simp only [s, add_assoc]
+    congr 1
+    have hfilt : (Finset.univ.filter fun j : Fin d ↦ j.val < k.val + 1) =
+        insert k (Finset.univ.filter fun j : Fin d ↦ j.val < k.val) := by
+      ext j
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_insert,
+        Nat.lt_succ_iff, le_iff_lt_or_eq, Fin.ext_iff]
+      tauto
+    have hnotmem : k ∉ (Finset.univ.filter fun j : Fin d ↦ j.val < k.val) := by simp
+    rw [hfilt, Finset.sum_insert hnotmem, add_comm]
+  have hTele : g (x + v) - g x - L v =
+      ∑ k : Fin d, (g (s (k.val + 1)) - g (s k.val) - (coordCLM k v) • D k x) := by
+    have hL : L v = ∑ k : Fin d, (coordCLM k v) • D k x := by
+      simp [L, ContinuousLinearMap.smulRight_apply]
+    have hSum : ∑ k : Fin d, (g (s (k.val + 1)) - g (s k.val)) = g (s d) - g (s 0) := by
+      rw [Fin.sum_univ_eq_sum_range (fun k ↦ g (s (k + 1)) - g (s k))]
+      exact Finset.sum_range_sub (fun k ↦ g (s k)) d
+    rw [Finset.sum_sub_distrib, hSum, hsd, hs0, hL]
+  have hTerm (k : Fin d) :
+      ‖g (s (k.val + 1)) - g (s k.val) - (coordCLM k v) • D k x‖ ≤
+        (ε / (C + 1)) * ‖coordCLM k v‖ := by
+    have hFTC : ∫ t in (0 : ℝ)..(coordCLM k v), D k (s k.val + t • b k) =
+        g (s (k.val + 1)) - g (s k.val) := by
+      rw [hs_succ k]
+      have hInt : IntervalIntegrable (fun t : ℝ ↦ D k (s k.val + t • b k)) volume 0 (coordCLM k v) :=
+        ((hCont k).comp (continuous_const.add (continuous_id.smul continuous_const))).intervalIntegrable _ _
+      simpa only [zero_smul, add_zero] using
+        intervalIntegral.integral_eq_sub_of_hasDerivAt
+          (fun t _ ↦ hDeriv1 k (s k.val) t) hInt
+    have hConst : ∫ _ in (0 : ℝ)..(coordCLM k v), D k x = (coordCLM k v) • D k x := by
+      simp [intervalIntegral.integral_const]
+    have hSub : g (s (k.val + 1)) - g (s k.val) - (coordCLM k v) • D k x =
+        ∫ t in (0 : ℝ)..(coordCLM k v), (D k (s k.val + t • b k) - D k x) := by
+      rw [← hFTC, ← hConst, ← intervalIntegral.integral_sub]
+      · exact ((hCont k).comp (continuous_const.add (continuous_id.smul continuous_const))).intervalIntegrable _ _
+      · exact intervalIntegrable_const
+    rw [hSub]
+    have hBound : ∀ t ∈ uIoc (0 : ℝ) (coordCLM k v),
+        ‖D k (s k.val + t • b k) - D k x‖ ≤ ε / (C + 1) := by
+      intro t ht
+      have ht_le : |t| ≤ |coordCLM k v| := by
+        rcases le_total 0 (coordCLM k v) with h0 | h0
+        · rw [uIoc_of_le h0] at ht
+          rw [abs_of_pos ht.1, abs_of_nonneg h0]
+          exact ht.2
+        · rw [uIoc_of_ge h0] at ht
+          rw [abs_of_nonpos ht.2, abs_of_nonpos h0]
+          linarith [ht.1]
+      apply hδ_prop
+      rw [dist_eq_norm]
+      have hdiff : s k.val + t • b k - x =
+          (∑ j : Fin d with j.val < k.val, (coordCLM j v) • b j) + t • b k := by
+        simp only [s]; abel
+      rw [hdiff]
+      calc ‖(∑ j : Fin d with j.val < k.val, (coordCLM j v) • b j) + t • b k‖
+          ≤ ‖∑ j : Fin d with j.val < k.val, (coordCLM j v) • b j‖ + ‖t • b k‖ := norm_add_le _ _
+        _ ≤ (∑ j : Fin d with j.val < k.val, ‖(coordCLM j v) • b j‖) + ‖t • b k‖ := by
+            gcongr; exact norm_sum_le _ _
+        _ = (∑ j : Fin d with j.val < k.val, |coordCLM j v| * ‖b j‖) + |t| * ‖b k‖ := by
+            simp only [norm_smul, Real.norm_eq_abs]
+        _ ≤ (∑ j : Fin d with j.val < k.val, |coordCLM j v| * ‖b j‖) + |coordCLM k v| * ‖b k‖ := by
+            gcongr
+        _ = ∑ j : Fin d with j.val < k.val + 1, |coordCLM j v| * ‖b j‖ := by
+            have hfilt : (Finset.univ.filter fun j : Fin d ↦ j.val < k.val + 1) =
+                insert k (Finset.univ.filter fun j : Fin d ↦ j.val < k.val) := by
+              ext j
+              simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_insert,
+                Nat.lt_succ_iff, le_iff_lt_or_eq, Fin.ext_iff]
+              tauto
+            rw [hfilt, Finset.sum_insert (by simp), add_comm]
+        _ ≤ ∑ j : Fin d, |coordCLM j v| * ‖b j‖ :=
+            Finset.sum_le_univ_sum_of_nonneg fun j ↦ mul_nonneg (abs_nonneg _) (norm_nonneg _)
+        _ ≤ ∑ j : Fin d, (‖coordCLM j‖ * ‖v‖) * ‖b j‖ := by
+            refine Finset.sum_le_sum fun j _ ↦ mul_le_mul_of_nonneg_right ?_ (norm_nonneg _)
+            simpa only [Real.norm_eq_abs] using (coordCLM j).le_opNorm v
+        _ = (∑ j : Fin d, ‖coordCLM j‖ * ‖b j‖) * ‖v‖ := by
+            rw [Finset.sum_mul]
+            refine Finset.sum_congr rfl fun j _ ↦ by ring
+        _ ≤ M * ‖v‖ := by
+            gcongr; dsimp [M]; linarith
+        _ < M * (δ / M) := mul_lt_mul_of_pos_left hv hM_pos
+        _ = δ := mul_div_cancel₀ δ hM_pos.ne'
+    simpa only [sub_zero, Real.norm_eq_abs] using
+      intervalIntegral.norm_integral_le_of_norm_le_const hBound
+  rw [hTele]
+  calc ‖∑ k : Fin d, (g (s (k.val + 1)) - g (s k.val) - (coordCLM k v) • D k x)‖
+      ≤ ∑ k : Fin d, ‖g (s (k.val + 1)) - g (s k.val) - (coordCLM k v) • D k x‖ := norm_sum_le _ _
+    _ ≤ ∑ k : Fin d, (ε / (C + 1)) * ‖coordCLM k v‖ := Finset.sum_le_sum fun k _ ↦ hTerm k
+    _ ≤ ∑ k : Fin d, (ε / (C + 1)) * (‖coordCLM k‖ * ‖v‖) := by
+        refine Finset.sum_le_sum fun k _ ↦
+          mul_le_mul_of_nonneg_left ((coordCLM k).le_opNorm v) (div_nonneg hε.le hC_pos.le)
+    _ = (ε / (C + 1)) * C * ‖v‖ := by
+        rw [← Finset.mul_sum, ← Finset.sum_mul]
+        ring
+    _ ≤ ε * ‖v‖ := by
+        have hle : (ε / (C + 1)) * C ≤ ε := by
+          rw [div_mul_eq_mul_div, div_le_iff₀ hC_pos]
+          nlinarith
+        exact mul_le_mul_of_nonneg_right hle (norm_nonneg v)
+
+/-- A function on a finite-dimensional real normed space whose iterated directional derivatives
+along a finite basis exist and are continuous through order `p` is `C^p`. -/
+private theorem contDiff_of_basis_directionalDeriv {V : Type*} [NormedAddCommGroup V]
+    [NormedSpace ℝ V] {d : ℕ} (b : Module.Basis (Fin d) ℝ V) (p : ℕ) (g : V → ℂ)
+    (h : ∀ w : List (Fin d), w.length ≤ p →
+      let u := w.foldl (fun (f : V → ℂ) (i : Fin d) x ↦
+        deriv (fun t : ℝ ↦ f (x + t • b i)) 0) g
+      Continuous u ∧ (w.length < p → ∀ (i : Fin d) (x : V),
+        DifferentiableAt ℝ (fun t : ℝ ↦ u (x + t • b i)) 0)) :
+    ContDiff ℝ (p : ℕ∞) g := by
+  have : FiniteDimensional ℝ V := Module.Finite.of_basis b
+  induction p generalizing g with
+  | zero =>
+    simpa only [Nat.cast_zero, WithTop.coe_zero, contDiff_zero, List.foldl_nil] using (h [] le_rfl).1
+  | succ p ih =>
+    let D (i : Fin d) (f : V → ℂ) (x : V) : ℂ := deriv (fun t : ℝ ↦ f (x + t • b i)) 0
+    have hD_ih (i : Fin d) : ContDiff ℝ (p : ℕ∞) (D i g) := by
+      apply ih (D i g)
+      intro w hw
+      have h' := h (i :: w) (by simp [hw])
+      simpa only [List.foldl_cons, List.length_cons, Nat.add_lt_add_iff_right] using h'
+    let coordCLM (i : Fin d) : V →L[ℝ] ℝ := (b.coord i).toContinuousLinearMap
+    let g' (x : V) : V →L[ℝ] ℂ := ∑ i : Fin d, (coordCLM i).smulRight (D i g x)
+    have hFDeriv : ∀ x : V, HasFDerivAt g (g' x) x :=
+      hasFDerivAt_of_basis_directionalDeriv b g
+        (fun i y ↦ (h [] (Nat.zero_le _)).2 (Nat.zero_lt_succ _) i y)
+        (fun i ↦ (hD_ih i).continuous)
+    have hDiff : Differentiable ℝ g := fun x ↦ (hFDeriv x).differentiableAt
+    have hEqFDeriv : fderiv ℝ g = g' := funext fun x ↦ (hFDeriv x).fderiv
+    have hContDiff_g' : ContDiff ℝ (p : ℕ∞) g' := by
+      refine ContDiff.sum fun i _ ↦ ?_
+      let L : ℂ →ₗ[ℝ] (V →L[ℝ] ℂ) :=
+        { toFun := fun c ↦ (coordCLM i).smulRight c
+          map_add' := fun c₁ c₂ ↦ by ext v; simp [smul_add]
+          map_smul' := fun r c ↦ by ext v; simp; ring }
+      exact L.toContinuousLinearMap.contDiff.comp (hD_ih i)
+    rw [show (((p + 1 : ℕ) : ℕ∞) : WithTop ℕ∞) = ((p : ℕ∞) : WithTop ℕ∞) + 1 from by push_cast; rfl]
+    rw [contDiff_succ_iff_fderiv]
+    refine ⟨hDiff, fun htop ↦ absurd htop (by simp), ?_⟩
+    rw [hEqFDeriv]
+    exact hContDiff_g'
+
+/-- Every one-parameter subgroup of a structural quotient lifts to the open subgroup. -/
+private theorem exists_lift_oneParam_of_structuralPair {G : Type*} [CommGroup G]
+    [TopologicalSpace G] [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G]
+    (q : BruhatStructuralPair G) (aQ : LCATopologicalLie q.quotient) :
+    ∃ aH : LCATopologicalLie q.val.1, ∀ t : Multiplicative ℝ, QuotientGroup.mk (aH t) = aQ t := by
+  let H := q.val.1
+  have hH : IsOpen (H : Set G) := q.property.1
+  let : LocallyCompactSpace H := hH.isOpenEmbedding_subtypeVal.locallyCompactSpace
+  let k := OrderDual.ofDual q.val.2
+  have hk : IsBruhatGoodSubgroup k := q.property.2.2.1
+  have hkCompact : IsCompact (k : Set G) := by
+    rw [← lcaDualAnnihilator_annihilator k hk.1]
+    exact isCompact_lcaDualAnnihilator _ hk.2.1
+  let k' : Subgroup H := k.subgroupOf H
+  have hk'Compact : IsCompact (k' : Set H) :=
+    (H.isClosed_of_isOpen hH).isClosedEmbedding_subtypeVal.isCompact_preimage hkCompact
+  have hk'Closed : IsClosed (k' : Set H) := hk'Compact.isClosed
+  let : T1Space q.quotient :=
+    QuotientGroup.t1Space_iff.mpr (q.property.2.2.1.1.preimage continuous_subtype_val)
+  let : LocallyCompactSpace q.quotient := QuotientGroup.isOpenQuotientMap_mk.locallyCompactSpace
+  obtain ⟨eQ, heQ⟩ := lcaQuotientDual_equiv_annihilator k' hk'Closed
+  have hAnnOpen : IsOpen (lcaAnnihilator k' : Set (PontryaginDual H)) :=
+    isOpen_lcaAnnihilator k' hk'Compact
+  let : Module ℝ (Additive (LCATopologicalLie (H ⧸ k'))) := oneParameterModule (H ⧸ k')
+  let : Module ℝ (Additive (LCATopologicalLie H)) := oneParameterModule H
+  obtain ⟨_, _, _, _, _, eDualQ, heDualQ⟩ := lcaTopologicalLie_dual (G := H ⧸ k')
+  let φ : PontryaginDual (H ⧸ k') →ₜ* Multiplicative ℝ := (eDualQ (Additive.ofMul aQ)).toMul
+  let ψ : lcaAnnihilator k' →ₜ* Multiplicative ℝ :=
+    φ.comp ⟨eQ.symm.toMulEquiv.toMonoidHom, eQ.symm.continuous⟩
+  obtain ⟨L, hL⟩ := (Module.Baer.of_divisible ℝ).extension_property_addMonoidHom
+    (lcaAnnihilator k').subtype.toAdditive
+    (show Function.Injective (lcaAnnihilator k').subtype.toAdditive from @Subtype.val_injective _ _)
+    ψ.toMonoidHom.toAdditiveLeft
+  let τHom := L.toMultiplicativeRight
+  have hτExt (x : lcaAnnihilator k') : τHom x.val = ψ x := DFunLike.congr_fun hL (Additive.ofMul x)
+  have hτCont : Continuous τHom := by
+    apply continuous_of_continuousAt_one τHom
+    have hn : Filter.map Subtype.val (𝓝 (1 : lcaAnnihilator k')) = 𝓝 (1 : PontryaginDual H) :=
+      hAnnOpen.isOpenEmbedding_subtypeVal.map_nhds_eq 1
+    rw [ContinuousAt, map_one, ← hn, tendsto_map'_iff]
+    have ht : Tendsto ψ (𝓝 (1 : lcaAnnihilator k')) (𝓝 1) :=
+      ψ.continuous.tendsto' 1 1 (map_one ψ)
+    exact ht.congr fun x ↦ (hτExt x).symm
+  let τ : PontryaginDual H →ₜ* Multiplicative ℝ := ⟨τHom, hτCont⟩
+  obtain ⟨_, _, _, _, _, eDualH, heDualH⟩ := lcaTopologicalLie_dual (G := H)
+  let aH : LCATopologicalLie H := (eDualH.symm (Additive.ofMul τ)).toMul
+  refine ⟨aH, fun t ↦ ?_⟩
+  apply isClosedEmbedding_pontryaginDual_eval.injective
+  apply PontryaginDual.ext
+  intro χ
+  change χ (QuotientGroup.mk (aH t)) = χ (aQ t)
+  have h1 : χ (QuotientGroup.mk (aH t)) = (eQ χ).val (aH (Multiplicative.ofAdd t.toAdd)) :=
+    (heQ χ (aH t)).symm
+  have h2 : Real.fourierChar ((τ (eQ χ).val).toAdd * t.toAdd) =
+      (eQ χ).val (aH (Multiplicative.ofAdd t.toAdd)) := by
+    have h' := heDualH (eDualH.symm (Additive.ofMul τ)) (eQ χ).val t.toAdd
+    simpa only [ContinuousLinearEquiv.apply_symm_apply, toMul_ofMul] using h'
+  have h3 : τ (eQ χ).val = φ χ := by
+    change τHom (eQ χ).val = φ χ
+    rw [hτExt (eQ χ)]
+    exact congrArg φ (eQ.symm_apply_apply χ)
+  have h4 : Real.fourierChar ((φ χ).toAdd * t.toAdd) = χ (aQ (Multiplicative.ofAdd t.toAdd)) :=
+    heDualQ (Additive.ofMul aQ) χ t.toAdd
+  rw [h1, ← h2, h3, h4]
+  rfl
+
+/-- Lift elementary fiber regularity from iterated orbit derivatives on a structural pair. -/
+private theorem contDiff_elementaryFiber_of_orbit_derivatives {G : Type*} [CommGroup G]
+    [TopologicalSpace G] [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G]
+    (p : ℕ) (f : G → ℂ) (k : Subgroup G)
+    (hInv : ∀ h : k, ∀ x, f (h.val * x) = f x)
+    (hOrb : ∀ w : List (LCATopologicalLie G), w.length ≤ p →
+      let g := w.foldl (fun u a ↦ bruhatDirectionalDeriv a u) f
+      Continuous g ∧ (w.length < p → ∀ a : LCATopologicalLie G, ∀ x : G,
+        DifferentiableAt ℝ (fun t : ℝ ↦ g (x * a (Multiplicative.ofAdd t))) 0))
+    (q : BruhatStructuralPair G) (hq : OrderDual.ofDual q.val.2 = k)
+    (f₀ : q.quotient → ℂ) (hf₀ : ∀ x : q.val.1, f₀ (QuotientGroup.mk x) = f x.val)
+    (e : ElementaryLCAPresentation q.quotient) (z : Fin e.latticeRank → ℤ) (b : e.finiteFactor) :
+    ContDiff ℝ (p : ℕ∞)
+      (fun xt ↦ f₀ (e.equiv.symm (Multiplicative.ofAdd (elementaryCover xt z b)))) := by
+  let H := q.val.1
+  let k' : Subgroup H := (OrderDual.ofDual q.val.2).subgroupOf H
+  let V := EuclideanSpace ℝ (Fin e.realDim)
+  let W := EuclideanSpace ℝ (Fin e.torusDim)
+  let d := e.realDim + e.torusDim
+  let bVW : Module.Basis (Fin d) ℝ (V × W) :=
+    ((PiLp.basisFun 2 ℝ (Fin e.realDim)).prod
+      (PiLp.basisFun 2 ℝ (Fin e.torusDim))).reindex finSumFinEquiv
+  have hCovAdd (u v : V × W) (z₀ : Fin e.latticeRank → ℤ) (b₀ : e.finiteFactor) :
+      elementaryCover (u + v) z₀ b₀ = elementaryCover u z₀ b₀ + elementaryCover v 0 0 := by
+    refine Prod.ext rfl (Prod.ext ?_ (by simp [elementaryCover]))
+    funext j
+    exact QuotientAddGroup.mk_add _ (u.2 j) (v.2 j)
+  let mkOneParam (v : V × W) : LCATopologicalLie q.quotient :=
+    { toFun := fun t ↦ e.equiv.symm (Multiplicative.ofAdd (elementaryCover (t.toAdd • v) 0 0))
+      map_one' := by
+        change e.equiv.symm (Multiplicative.ofAdd (elementaryCover ((0 : ℝ) • v) 0 0)) = 1
+        rw [zero_smul]
+        have h0 : elementaryCover (0 : V × W) (0 : Fin e.latticeRank → ℤ) (0 : e.finiteFactor) = 0 := by
+          refine Prod.ext rfl (Prod.ext ?_ rfl)
+          funext j
+          exact AddCircle.coe_zero (1 : ℝ)
+        rw [h0]
+        exact map_one e.equiv.symm
+      map_mul' := fun s t ↦ by
+        change e.equiv.symm (Multiplicative.ofAdd (elementaryCover ((s.toAdd + t.toAdd) • v) 0 0)) =
+          e.equiv.symm (Multiplicative.ofAdd (elementaryCover (s.toAdd • v) 0 0)) *
+          e.equiv.symm (Multiplicative.ofAdd (elementaryCover (t.toAdd • v) 0 0))
+        rw [add_smul, hCovAdd, ← map_mul e.equiv.symm]
+        rfl
+      continuous_toFun := by
+        apply e.equiv.symm.continuous.comp
+        apply continuous_ofAdd.comp
+        refine Continuous.prodMk ?_ (Continuous.prodMk ?_ continuous_const)
+        · exact (continuous_toAdd.smul continuous_const).fst
+        · exact continuous_pi fun j ↦ QuotientAddGroup.continuous_mk.comp
+            ((PiLp.continuous_apply 2 (fun _ : Fin e.torusDim ↦ ℝ) j).comp
+              (continuous_toAdd.smul continuous_const).snd) }
+  choose aH haH using fun i : Fin d ↦ exists_lift_oneParam_of_structuralPair q (mkOneParam (bVW i))
+  let inc : H →ₜ* G := ⟨H.subtype, continuous_subtype_val⟩
+  let a (i : Fin d) : LCATopologicalLie G := inc.comp (aH i)
+  let cov (y : V × W) : q.quotient := e.equiv.symm (Multiplicative.ofAdd (elementaryCover y z b))
+  have hcov_mul (i : Fin d) (y : V × W) (x : q.val.1)
+      (hx : (QuotientGroup.mk x : q.quotient) = cov y) (t : ℝ) :
+      (QuotientGroup.mk (x * aH i (Multiplicative.ofAdd t)) : q.quotient) = cov (y + t • bVW i) := by
+    rw [QuotientGroup.mk_mul, hx, haH i]
+    change e.equiv.symm (Multiplicative.ofAdd (elementaryCover y z b)) *
+      e.equiv.symm (Multiplicative.ofAdd (elementaryCover (t • bVW i) 0 0)) =
+      e.equiv.symm (Multiplicative.ofAdd (elementaryCover (y + t • bVW i) z b))
+    rw [← map_mul e.equiv.symm]
+    exact congrArg (fun u ↦ e.equiv.symm (Multiplicative.ofAdd u)) (hCovAdd y (t • bVW i) z b).symm
+  have hFold (w : List (Fin d)) :
+      ∀ (u : G → ℂ) (u₀ : q.quotient → ℂ),
+        (∀ h : k, ∀ x, u (h.val * x) = u x) →
+        (∀ x : q.val.1, u₀ (QuotientGroup.mk x) = u x.val) →
+        (∀ h : k, ∀ x, (w.map a).foldl (fun fn dir ↦ bruhatDirectionalDeriv dir fn) u (h.val * x) =
+          (w.map a).foldl (fun fn dir ↦ bruhatDirectionalDeriv dir fn) u x) ∧
+        ∀ (xt : V × W) (x : q.val.1), (QuotientGroup.mk x : q.quotient) = cov xt →
+          (w.map a).foldl (fun fn dir ↦ bruhatDirectionalDeriv dir fn) u x.val =
+            w.foldl (fun (fn : V × W → ℂ) (i : Fin d) y ↦
+              deriv (fun t : ℝ ↦ fn (y + t • bVW i)) 0)
+              (fun y ↦ u₀ (cov y)) xt := by
+    induction w with
+    | nil =>
+      intro u u₀ huInv hu₀
+      refine ⟨huInv, fun xt x hx ↦ ?_⟩
+      simp only [List.map_nil, List.foldl_nil]
+      rw [← hu₀ x, hx]
+    | cons i ws ih =>
+      intro u u₀ huInv hu₀
+      have hInv1 : ∀ h : k, ∀ x, bruhatDirectionalDeriv (a i) u (h.val * x) =
+          bruhatDirectionalDeriv (a i) u x := fun h x ↦ by
+        simp only [bruhatDirectionalDeriv, mul_assoc, huInv]
+      have hkInv1 (x y : q.val.1) (hxy : (QuotientGroup.leftRel k').r x y) :
+          bruhatDirectionalDeriv (a i) u x.val = bruhatDirectionalDeriv (a i) u y.val := by
+        have hmem : x⁻¹ * y ∈ k' := QuotientGroup.leftRel_apply.mp hxy
+        have hmemk : (x⁻¹ * y).val ∈ k := hq ▸ hmem
+        have heq : y.val = (x⁻¹ * y).val * x.val := by
+          change y.val = x.val⁻¹ * y.val * x.val
+          rw [mul_comm (x.val⁻¹ * y.val), mul_inv_cancel_left]
+        rw [heq, hInv1 ⟨_, hmemk⟩ x.val]
+      let u₁ : q.quotient → ℂ := Quotient.lift (fun x : q.val.1 ↦ bruhatDirectionalDeriv (a i) u x.val) hkInv1
+      have hEqStep : (fun y : V × W ↦ u₁ (cov y)) =
+          (fun y : V × W ↦ deriv (fun t : ℝ ↦ u₀ (cov (y + t • bVW i))) 0) := by
+        funext y
+        obtain ⟨x, hx⟩ := QuotientGroup.mk_surjective (s := (OrderDual.ofDual q.val.2).subgroupOf q.val.1) (cov y)
+        rw [← hx]
+        change deriv (fun t : ℝ ↦ u (x.val * a i (Multiplicative.ofAdd t))) 0 = _
+        congr 1
+        funext t
+        have hmul : x.val * a i (Multiplicative.ofAdd t) = (x * aH i (Multiplicative.ofAdd t)).val := rfl
+        rw [hmul, ← hu₀ (x * aH i (Multiplicative.ofAdd t)), hcov_mul i y x hx t]
+      obtain ⟨h1, h2⟩ := ih (bruhatDirectionalDeriv (a i) u) u₁ hInv1 (fun _ ↦ rfl)
+      refine ⟨h1, fun xt x hx ↦ ?_⟩
+      simp only [List.map_cons, List.foldl_cons]
+      rw [← hEqStep]
+      exact h2 xt x hx
+  apply contDiff_of_basis_directionalDeriv bVW p
+  intro w hw
+  obtain ⟨hInvW, hEqW⟩ := hFold w f f₀ hInv hf₀
+  have hwLen : (w.map a).length ≤ p := by simpa using hw
+  obtain ⟨hContG, hDiffG⟩ := hOrb (w.map a) hwLen
+  let uG := (w.map a).foldl (fun fn dir ↦ bruhatDirectionalDeriv dir fn) f
+  let uVW := w.foldl (fun (fn : V × W → ℂ) (i : Fin d) y ↦
+    deriv (fun t : ℝ ↦ fn (y + t • bVW i)) 0) (fun y ↦ f₀ (cov y))
+  have hkInvW (x y : q.val.1) (hxy : (QuotientGroup.leftRel k').r x y) : uG x.val = uG y.val := by
+    have hmem : x⁻¹ * y ∈ k' := QuotientGroup.leftRel_apply.mp hxy
+    have hmemk : (x⁻¹ * y).val ∈ k := hq ▸ hmem
+    have heq : y.val = (x⁻¹ * y).val * x.val := by
+      change y.val = x.val⁻¹ * y.val * x.val
+      rw [mul_comm (x.val⁻¹ * y.val), mul_inv_cancel_left]
+    rw [heq]
+    exact (hInvW ⟨_, hmemk⟩ x.val).symm
+  let u₀ : q.quotient → ℂ := Quotient.lift (fun x : q.val.1 ↦ uG x.val) hkInvW
+  have hu₀Cont : Continuous u₀ :=
+    (QuotientGroup.isQuotientMap_mk k').continuous_iff.mpr (hContG.comp continuous_subtype_val)
+  have hEqFun : uVW = fun xt ↦ u₀ (cov xt) := by
+    funext xt
+    obtain ⟨x, hx⟩ := QuotientGroup.mk_surjective (s := (OrderDual.ofDual q.val.2).subgroupOf q.val.1) (cov xt)
+    rw [← hx]
+    exact (hEqW xt x hx).symm
+  refine ⟨?_, ?_⟩
+  · change Continuous uVW
+    rw [hEqFun]
+    apply hu₀Cont.comp
+    apply e.equiv.symm.continuous.comp
+    apply continuous_ofAdd.comp
+    refine Continuous.prodMk continuous_fst (Continuous.prodMk ?_ continuous_const)
+    exact continuous_pi fun j ↦ QuotientAddGroup.continuous_mk.comp
+      ((PiLp.continuous_apply 2 (fun _ : Fin e.torusDim ↦ ℝ) j).comp continuous_snd)
+  · intro hlt i xt
+    change DifferentiableAt ℝ (fun t : ℝ ↦ uVW (xt + t • bVW i)) 0
+    have hlt' : (w.map a).length < p := by simpa using hlt
+    obtain ⟨x, hx⟩ := QuotientGroup.mk_surjective (s := (OrderDual.ofDual q.val.2).subgroupOf q.val.1) (cov xt)
+    have hDiffAt := hDiffG hlt' (a i) x.val
+    have hCurve : (fun t : ℝ ↦ uVW (xt + t • bVW i)) =
+        (fun t : ℝ ↦ uG (x.val * a i (Multiplicative.ofAdd t))) := by
+      funext t
+      exact (hEqW (xt + t • bVW i) (x * aH i (Multiplicative.ofAdd t)) (hcov_mul i xt x hx t)).symm
+    rw [hCurve]
+    exact hDiffAt
+
+/-- Lowering the order of Bruhat differentiability preserves it. -/
+private theorem isBruhatContDiff_of_le {G : Type*} [CommGroup G] [TopologicalSpace G]
+    [IsTopologicalGroup G] {p q : ℕ} {f : G → ℂ} (hf : IsBruhatContDiff p f) (hqp : q ≤ p) :
+    IsBruhatContDiff q f := by
+  obtain ⟨k, hk, hInv, hDescent⟩ := hf
+  refine ⟨k, hk, hInv, fun a ha ↦ ?_⟩
+  obtain ⟨f₀, hf₀, hSmooth⟩ := hDescent a ha
+  exact ⟨f₀, hf₀, fun e z b ↦ (hSmooth e z b).of_le (by exact_mod_cast hqp)⟩
+
+/-- Every Bruhat `C^p` function is continuous. -/
+private theorem isBruhatContDiff_continuous {G : Type*} [CommGroup G] [TopologicalSpace G]
+    [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G] {p : ℕ} {f : G → ℂ}
+    (hf : IsBruhatContDiff p f) : Continuous f := by
+  obtain ⟨k, hk, _, hDescent⟩ := hf
+  rw [continuous_iff_continuousAt]
+  intro x
+  obtain ⟨q, hq, hxq⟩ := exists_bruhatStructuralPair_mem k hk x
+  obtain ⟨e⟩ := q.elementary
+  obtain ⟨f₀, hf₀, hSmooth⟩ := hDescent q hq
+  let V := EuclideanSpace ℝ (Fin e.realDim)
+  let W := EuclideanSpace ℝ (Fin e.torusDim)
+  let D := (Fin e.latticeRank → ℤ) × e.finiteFactor
+  let cov : (V × W) × D → ElementaryLieGroup e.realDim e.torusDim e.latticeRank e.finiteFactor :=
+    fun z ↦ elementaryCover z.1 z.2.1 z.2.2
+  have hcovW : IsOpenQuotientMap (fun u : W ↦ fun i ↦ (u i : AddCircle (1 : ℝ))) :=
+    (IsOpenQuotientMap.piMap fun _ ↦ QuotientAddGroup.isOpenQuotientMap_mk).comp
+      (PiLp.homeomorph 2 (fun _ : Fin e.torusDim ↦ ℝ)).isOpenQuotientMap
+  have hcov : IsOpenQuotientMap cov :=
+    (Homeomorph.prodAssoc V (Fin e.torusDim → AddCircle (1 : ℝ)) D).isOpenQuotientMap.comp
+      ((IsOpenQuotientMap.id.prodMap hcovW).prodMap IsOpenQuotientMap.id)
+  have hf₀_cont : Continuous f₀ := by
+    let ψ : (V × W) × D → q.quotient := fun z ↦ e.equiv.symm (Multiplicative.ofAdd (cov z))
+    have hψ : IsOpenQuotientMap ψ :=
+      e.equiv.symm.toHomeomorph.isOpenQuotientMap.comp
+        (Homeomorph.ofAdd.isOpenQuotientMap.comp hcov)
+    apply hψ.continuous_comp_iff.mp
+    rw [continuous_iff_continuousAt]
+    intro z
+    have hz : ∀ᶠ z' : (V × W) × D in 𝓝 z, z'.2 = z.2 :=
+      continuousAt_snd.preimage_mem_nhds ((isOpen_discrete {z.2}).mem_nhds (mem_singleton _))
+    exact ((hSmooth e z.2.1 z.2.2).continuous.comp continuous_fst).continuousAt.congr
+      (hz.mono fun z' hz' ↦ by simp only [Function.comp_def, ψ, cov, hz'])
+  have hSub : Continuous (f ∘ (Subtype.val : q.val.1 → G)) := by
+    have hEq : f ∘ (Subtype.val : q.val.1 → G) = fun y ↦ f₀ (QuotientGroup.mk y) :=
+      funext fun y ↦ (hf₀ y).symm
+    rw [hEq]
+    exact hf₀_cont.comp QuotientGroup.continuous_mk
+  exact q.property.1.isOpenEmbedding_subtypeVal.continuousAt_iff.mp
+    (hSub.continuousAt (x := (⟨x, hxq⟩ : q.val.1)))
+
+/-- Iterated orbit differentiation lowers Bruhat regularity by the word length. -/
+private theorem isBruhatContDiff_foldl {G : Type*} [CommGroup G] [TopologicalSpace G]
+    [IsTopologicalGroup G] (w : List (LCATopologicalLie G)) :
+    ∀ {p : ℕ} {f : G → ℂ}, IsBruhatContDiff p f → w.length ≤ p →
+      IsBruhatContDiff (p - w.length) (w.foldl (fun u a ↦ bruhatDirectionalDeriv a u) f) := by
+  induction w with
+  | nil =>
+    intro p f hf _
+    simpa only [List.length_nil, Nat.sub_zero, List.foldl_nil] using hf
+  | cons a ws ih =>
+    intro p f hf hw
+    have hp : p = (p - 1) + 1 := by simp only [List.length_cons] at hw; omega
+    have hf1 : IsBruhatContDiff (p - 1) (bruhatDirectionalDeriv a f) :=
+      (hp ▸ hf).directionalDeriv a
+    have hws : ws.length ≤ p - 1 := by simp only [List.length_cons] at hw; omega
+    have hres := ih hf1 hws
+    simpa only [List.foldl_cons, List.length_cons, Nat.sub_sub, add_comm 1 ws.length] using hres
+
+end OrbitDerivatives
+
+/-- Paper: Lemma D.1.6.7, p. 1019. A function is Bruhat Cᵖ exactly when it is invariant under
+a good subgroup and all iterated orbit derivatives through order p exist and are continuous.
+The empty list tests continuity of the function itself. -/
+theorem isBruhatContDiff_iff_orbit_derivatives (p : ℕ) (f : G → ℂ) :
+    IsBruhatContDiff p f ↔
+      (∃ k : Subgroup G, IsBruhatGoodSubgroup k ∧ ∀ h : k, ∀ x, f (h.val * x) = f x) ∧
+      ∀ w : List (LCATopologicalLie G), w.length ≤ p →
+        let g := w.foldl (fun u a ↦ bruhatDirectionalDeriv a u) f
+        Continuous g ∧ (w.length < p → ∀ a : LCATopologicalLie G, ∀ x : G,
+          DifferentiableAt ℝ (fun t : ℝ ↦ g (x * a (Multiplicative.ofAdd t))) 0) := by
+  constructor
+  · intro hf
+    have ⟨k, hk, hInv, _⟩ := hf
+    refine ⟨⟨k, hk, hInv⟩, fun w hw ↦ ?_⟩
+    have hg := isBruhatContDiff_foldl w hf hw
+    refine ⟨isBruhatContDiff_continuous hg, fun hlt a x ↦ ?_⟩
+    have hg1 : IsBruhatContDiff 1 (w.foldl (fun u a ↦ bruhatDirectionalDeriv a u) f) :=
+      isBruhatContDiff_of_le hg (by omega)
+    exact (hasDerivAt_bruhatDirectionalDeriv a hg1 x).differentiableAt
+  · rintro ⟨⟨k, hk, hInv⟩, hOrb⟩
+    refine ⟨k, hk, hInv, fun q hq ↦ ?_⟩
+    let H := q.val.1
+    let k' : Subgroup H := (OrderDual.ofDual q.val.2).subgroupOf H
+    have hkInv (x y : H) (hxy : (QuotientGroup.leftRel k').r x y) : f x.val = f y.val := by
+      have hmem : x⁻¹ * y ∈ k' := QuotientGroup.leftRel_apply.mp hxy
+      have hmemk : (x⁻¹ * y).val ∈ k := hq ▸ hmem
+      have heq : y.val = (x⁻¹ * y).val * x.val := by
+        change y.val = x.val⁻¹ * y.val * x.val
+        rw [mul_comm (x.val⁻¹ * y.val), mul_inv_cancel_left]
+      rw [heq, hInv ⟨_, hmemk⟩ x.val]
+    let f₀ : q.quotient → ℂ := Quotient.lift (fun x : H ↦ f x.val) hkInv
+    exact ⟨f₀, fun _ ↦ rfl, fun e z b ↦
+      contDiff_elementaryFiber_of_orbit_derivatives p f k hInv hOrb q hq f₀ (fun _ ↦ rfl) e z b⟩
+
+/-- Paper: Definition D.1.6.8(1), p. 1021. Invariant differential operators
 form the unital complex subalgebra generated by the first-order operators. -/
 def bruhatDiffAlgebra (G : Type*) [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G]
     [T2Space G] [LocallyCompactSpace G] :
     Subalgebra ℂ (Module.End ℂ (bruhatSmoothSubmodule (G := G))) :=
   Algebra.adjoin ℂ (range (bruhatFirstOrder (G := G)))
 
-/-- Paper: Definition D.1.6.8(1), p. 768. The invariant differential operator
+/-- Paper: Definition D.1.6.8(1), p. 1021. The invariant differential operator
 algebra is commutative. -/
 theorem bruhatDiffAlgebra_commute (D E : bruhatDiffAlgebra G) : Commute D E := by
   have hcomm : (range (bruhatFirstOrder (G := G))).Pairwise Commute := by
@@ -1183,24 +2116,24 @@ theorem bruhatDiffAlgebra_commute (D E : bruhatDiffAlgebra G) : Commute D E := b
   let : IsMulCommutative (bruhatDiffAlgebra G) := Algebra.isMulCommutative_adjoin ℂ hcomm
   exact mul_comm' D E
 
-/-- Paper: Definition D.1.6.8(1), p. 768. The first-order generator belongs to
+/-- Paper: Definition D.1.6.8(1), p. 1021. The first-order generator belongs to
 the differential operator algebra. -/
 def bruhatDiffGenerator (a : LCATopologicalLie G) : bruhatDiffAlgebra G :=
   ⟨bruhatFirstOrder a, Algebra.subset_adjoin ⟨a, rfl⟩⟩
 
-/-- Paper: Definition D.1.6.8(1), p. 768. The complex degree-one space is
+/-- Paper: Definition D.1.6.8(1), p. 1021. The complex degree-one space is
 the complex span of the first-order generators inside the differential operator algebra. -/
 def bruhatDiffDegreeOne : Submodule ℂ (bruhatDiffAlgebra G) :=
   Submodule.span ℂ (range (bruhatDiffGenerator (G := G)))
 
-/-- Paper: Definition D.1.6.8(1), p. 768. The real degree-one space is the
+/-- Paper: Definition D.1.6.8(1), p. 1021. The real degree-one space is the
 real span of first-order operators.
 Deviation: This span is taken inside the ambient endomorphism algebra, where every
 element of the span belongs to the differential operator algebra. -/
 def bruhatDiffDegreeOneReal : Submodule ℝ (Module.End ℂ (bruhatSmoothSubmodule (G := G))) :=
   Submodule.span ℝ (range (bruhatFirstOrder (G := G)))
 
-/-- Paper: Definition D.1.6.8(1), p. 768. The complex first-order space
+/-- Paper: Definition D.1.6.8(1), p. 1021. The complex first-order space
 contains each generator and excludes the identity operator.
 Deviation: Sanity check distinguishing the span from the unital algebra. -/
 theorem bruhatDiffDegreeOne_sanity (a : LCATopologicalLie G) :
@@ -1230,7 +2163,7 @@ theorem bruhatDiffDegreeOne_sanity (a : LCATopologicalLie G) :
   have hz : ev 1 = 0 := LinearMap.mem_ker.mp (hspan h)
   exact one_ne_zero (congrArg (fun g : bruhatSmoothSubmodule (G := G) ↦ g.val 1) hz)
 
-/-- Paper: Definition D.1.6.8(1), p. 768. The real degree-one space consists
+/-- Paper: Definition D.1.6.8(1), p. 1021. The real degree-one space consists
 of individual first-order operators, by real linearity in the direction. -/
 theorem mem_bruhatDiffDegreeOneReal_iff
     (D : Module.End ℂ (bruhatSmoothSubmodule (G := G))) :
@@ -1255,18 +2188,18 @@ theorem mem_bruhatDiffDegreeOneReal_iff
   · rintro ⟨a, rfl⟩
     exact Submodule.subset_span ⟨a, rfl⟩
 
-/-- Paper: Definition D.1.6.8(2), p. 768. A word acts by applying its first
+/-- Paper: Definition D.1.6.8(2), p. 1021. A word acts by applying its first
 letter first and its last letter last. -/
 def bruhatDiffWord (w : List (LCATopologicalLie G)) : bruhatDiffAlgebra G :=
   (w.reverse.map bruhatDiffGenerator).prod
 
-/-- Paper: Definition D.1.6.8(2), p. 768. A one-letter word evaluates to its
+/-- Paper: Definition D.1.6.8(2), p. 1021. A one-letter word evaluates to its
 first-order generator. -/
 theorem bruhatDiffWord_singleton (a : LCATopologicalLie G) :
     bruhatDiffWord [a] = bruhatDiffGenerator a := by
   simp [bruhatDiffWord]
 
-/-- Paper: Definition D.1.6.8(2), p. 768. Each operator has a presentation
+/-- Paper: Definition D.1.6.8(2), p. 1021. Each operator has a presentation
 as a finite linear combination of words in the first-order generators. -/
 theorem bruhatDiff_exists_presentation (D : bruhatDiffAlgebra G) :
     ∃ c : List (LCATopologicalLie G) →₀ ℂ, c.sum (fun w z ↦ z • bruhatDiffWord w) = D := by
@@ -1299,17 +2232,62 @@ theorem bruhatDiff_exists_presentation (D : bruhatDiffAlgebra G) :
   simpa only [Finsupp.sum, map_sum, map_smul, AlgHom.toLinearMap_apply, Function.comp_apply]
     using hc
 
-/-- Paper: Definition D.1.6.8(2), p. 768. The degree is the smallest possible
-maximum word length among finite presentations of the operator.
-Deviation: Finset supremum sets the empty presentation's length to zero. -/
+/-- Paper: Definition D.1.6.8(2), p. 1021. The degree is the smallest possible
+maximum word length among finite presentations of the operator, counting the empty support as zero. -/
 def bruhatDiffDegree (D : bruhatDiffAlgebra G) : ℕ :=
   sInf {n : ℕ | ∃ c : List (LCATopologicalLie G) →₀ ℂ,
     c.sum (fun w z ↦ z • bruhatDiffWord w) = D ∧ n = c.support.sup List.length}
 
-/-- Paper: Remark D.1.6.11, p. 768. A character gives a Bruhat smooth
-function via its circle-valued character map.
-Deviation: The global differentiability definition in §D.1.5 allows any
-good subgroup in the kernel, so the symbol can use the character itself. -/
+/-- Paper: Remark D.1.6.9, p. 1021. Scalar operators, including zero, have degree zero. -/
+theorem bruhatDiffDegree_scalar (c : ℂ) :
+    bruhatDiffDegree (c • (1 : bruhatDiffAlgebra G)) = 0 := by
+  apply Nat.eq_zero_of_le_zero
+  apply Nat.sInf_le
+  refine ⟨Finsupp.single [] c, ?_, ?_⟩
+  · rw [Finsupp.sum_single_index (h := fun w z ↦ z • bruhatDiffWord w) (zero_smul _ _)]
+    simp [bruhatDiffWord]
+  · symm
+    apply Nat.eq_zero_of_le_zero
+    apply Finset.sup_le
+    intro w hw
+    have hmem := Finsupp.support_single_subset hw
+    rw [Finset.mem_singleton] at hmem
+    simp [hmem]
+
+/-- Paper: Remark D.1.6.9, p. 1021. For distinct directions, the two opposite words give
+a presentation of zero whose maximum word length is two. -/
+theorem bruhatDiffDegree_commutator_presentation (a b : LCATopologicalLie G) (h : a ≠ b) :
+    let c : List (LCATopologicalLie G) →₀ ℂ := Finsupp.single [a, b] 1 - Finsupp.single [b, a] 1
+    c.sum (fun w z ↦ z • bruhatDiffWord w) = 0 ∧ c.support.sup List.length = 2 := by
+  classical
+  intro c
+  have hne : ([a, b] : List (LCATopologicalLie G)) ≠ [b, a] := by
+    intro heq
+    exact h (List.cons.inj heq).1
+  constructor
+  · rw [Finsupp.sum_sub_index (fun _ _ _ ↦ sub_smul _ _ _)]
+    rw [Finsupp.sum_single_index (h := fun w z ↦ z • bruhatDiffWord w) (zero_smul _ _),
+      Finsupp.sum_single_index (h := fun w z ↦ z • bruhatDiffWord w) (zero_smul _ _)]
+    rw [one_smul, one_smul, sub_eq_zero]
+    simp only [bruhatDiffWord, List.reverse_cons, List.reverse_nil, List.nil_append,
+      List.map_append, List.map_cons, List.map_nil, List.prod_append, List.prod_cons,
+      List.prod_nil, mul_one]
+    exact bruhatDiffAlgebra_commute (bruhatDiffGenerator b) (bruhatDiffGenerator a)
+  · have hSupp : c.support = {[a, b], [b, a]} := by
+      ext w
+      simp only [Finsupp.mem_support_iff, Finset.mem_insert, Finset.mem_singleton, c,
+        Finsupp.sub_apply, Finsupp.single_apply]
+      by_cases h1 : w = [a, b]
+      · subst h1
+        simp [hne.symm]
+      · by_cases h2 : w = [b, a]
+        · subst h2
+          simp [hne]
+        · simp [Ne.symm h1, Ne.symm h2, h1, h2]
+    rw [hSupp]
+    simp
+
+/-- Paper: Remark D.1.6.11, p. 1021. Every continuous character of the group is Bruhat smooth. -/
 theorem pontryaginDual_mem_bruhatSmooth (χ : PontryaginDual G) :
     (fun x : G ↦ (χ x : ℂ)) ∈ bruhatSmoothSubmodule := by
   obtain ⟨H, hχ⟩ := (openCompactlyGeneratedSubgroups_colimit (G := PontryaginDual G)).2.1 χ
@@ -1433,7 +2411,7 @@ private theorem bruhatDiffGenerator_ne_smul_one (a : LCATopologicalLie G) (ha : 
   change (χ (a u) : ℂ) = (χ (a 1) : ℂ) at hConst
   rwa [map_one a] at hConst
 
-/-- Paper: Remark D.1.6.9, p. 768. A nontrivial one-parameter subgroup
+/-- Paper: Remark D.1.6.9, p. 1021. A nontrivial one-parameter subgroup
 gives a differential operator of degree one. -/
 theorem bruhatDiffDegree_generator (a : LCATopologicalLie G) (ha : a ≠ 1) :
     bruhatDiffDegree (bruhatDiffGenerator a) = 1 := by
@@ -1458,20 +2436,355 @@ theorem bruhatDiffDegree_generator (a : LCATopologicalLie G) (ha : a ≠ 1) :
     (fun _ _ ↦ zero_smul _ _), Finset.sum_singleton] at hc
   exact bruhatDiffGenerator_ne_smul_one a ha (c []) hc.symm
 
-/-- Paper: Definition D.1.6.10, p. 768. The symbol evaluates the differential
+/-- Paper: Definition D.1.6.10, p. 1021. The symbol evaluates the differential
 operator applied to a character at the group identity. -/
 def bruhatDiffSymbol (D : bruhatDiffAlgebra G) (χ : PontryaginDual G) : ℂ :=
   (D.val ⟨fun x : G ↦ (χ x : ℂ), pontryaginDual_mem_bruhatSmooth χ⟩).val 1
 
-/-- Paper: Definition D.1.6.10, p. 768. The identity operator has constant
-symbol one.
-Deviation: Sanity check on the normalization of the symbol. -/
+/-- Paper: Lemma D.1.6.13, p. 1022. The identity operator has constant
+symbol one. -/
 theorem bruhatDiffSymbol_one (χ : PontryaginDual G) :
     bruhatDiffSymbol (1 : bruhatDiffAlgebra G) χ = 1 := by
   simp [bruhatDiffSymbol]
 
+section BruhatDiffRestrictHelpers
+
+/-- Pushing a Bruhat-good subgroup forward along an open subgroup inclusion preserves
+Bruhat-goodness. -/
+private theorem isBruhatGoodSubgroup_map_of_isOpen {H : Subgroup G} (hH : IsOpen (H : Set G))
+    {k₀ : Subgroup H} (hk₀ : IsBruhatGoodSubgroup k₀) :
+    IsBruhatGoodSubgroup (k₀.map H.subtype) := by
+  let : LocallyCompactSpace H := hH.isOpenEmbedding_subtypeVal.locallyCompactSpace
+  rw [isBruhatGoodSubgroup_iff_compact_locallyEuclidean] at hk₀ ⊢
+  let k : Subgroup G := k₀.map H.subtype
+  have hkComp : IsCompact (k : Set G) := by
+    have hEq : (k : Set G) = Subtype.val '' (k₀ : Set H) := rfl
+    rw [hEq]
+    exact hk₀.1.image continuous_subtype_val
+  refine ⟨hkComp, ?_⟩
+  let : T1Space (H ⧸ k₀) := QuotientGroup.t1Space_iff.mpr hk₀.1.isClosed
+  let : T1Space (G ⧸ k) := QuotientGroup.t1Space_iff.mpr hkComp.isClosed
+  let φ : H ⧸ k₀ → G ⧸ k := QuotientGroup.map k₀ k H.subtype (fun x hx ↦ ⟨x, hx, rfl⟩)
+  have hφCont : Continuous φ :=
+    (QuotientGroup.isQuotientMap_mk k₀).continuous_iff.mpr
+      (QuotientGroup.continuous_mk.comp continuous_subtype_val)
+  have hφInj : Function.Injective φ := by
+    intro u v huv
+    obtain ⟨x, rfl⟩ := QuotientGroup.mk_surjective u
+    obtain ⟨y, rfl⟩ := QuotientGroup.mk_surjective v
+    rw [QuotientGroup.eq]
+    have hmem : x.val⁻¹ * y.val ∈ k := QuotientGroup.eq.mp huv
+    obtain ⟨z, hz, hzx⟩ := hmem
+    have hEq : x⁻¹ * y = z := Subtype.ext hzx.symm
+    exact hEq ▸ hz
+  have hφOpen : IsOpenMap φ := by
+    intro W hW
+    have hPre : IsOpen (QuotientGroup.mk ⁻¹' W : Set H) := hW.preimage QuotientGroup.continuous_mk
+    have hImgH : IsOpen (Subtype.val '' (QuotientGroup.mk ⁻¹' W : Set H)) :=
+      hH.isOpenMap_subtype_val _ hPre
+    have hEq : φ '' W = QuotientGroup.mk '' (Subtype.val '' (QuotientGroup.mk ⁻¹' W : Set H)) := by
+      ext z
+      constructor
+      · rintro ⟨u, hu, rfl⟩
+        obtain ⟨x, rfl⟩ := QuotientGroup.mk_surjective u
+        exact ⟨x.val, ⟨x, hu, rfl⟩, rfl⟩
+      · rintro ⟨g, ⟨x, hx, rfl⟩, rfl⟩
+        exact ⟨QuotientGroup.mk x, hx, rfl⟩
+    rw [hEq]
+    exact QuotientGroup.isOpenMap_coe _ hImgH
+  have hφEmb : IsOpenEmbedding φ := .of_continuous_injective_isOpenMap hφCont hφInj hφOpen
+  obtain ⟨d, ⟨hc⟩⟩ := hk₀.2
+  let e : OpenPartialHomeomorph (G ⧸ k) (EuclideanSpace ℝ (Fin d)) :=
+    (hφEmb.toOpenPartialHomeomorph φ).symm.trans (chartAt (EuclideanSpace ℝ (Fin d)) (1 : H ⧸ k₀))
+  refine isLocallyEuclidean_of_chart_at_one (G := G ⧸ k) e ?_
+  have h1 : φ 1 = 1 := map_one (QuotientGroup.map k₀ k H.subtype _)
+  refine ⟨⟨1, mem_univ _, h1⟩, ?_⟩
+  change (hφEmb.toOpenPartialHomeomorph φ).symm 1 ∈ (chartAt (EuclideanSpace ℝ (Fin d)) (1 : H ⧸ k₀)).source
+  rw [← h1, hφEmb.toOpenPartialHomeomorph_left_inv]
+  exact mem_chart_source (EuclideanSpace ℝ (Fin d)) (1 : H ⧸ k₀)
+
+/-- Every one-parameter subgroup of `G` takes values in any open subgroup `H`. -/
+private theorem lcaTopologicalLie_mem_of_isOpen {H : Subgroup G} (hH : IsOpen (H : Set G))
+    (a : LCATopologicalLie G) (t : Multiplicative ℝ) : a t ∈ H := by
+  let f : ℝ → G := fun r ↦ a (Multiplicative.ofAdd r)
+  have hfCont : Continuous f := a.continuous.comp continuous_ofAdd
+  have hPreOpen : IsOpen (f ⁻¹' (H : Set G)) := hH.preimage hfCont
+  have hPreClosed : IsClosed (f ⁻¹' (H : Set G)) := (H.isClosed_of_isOpen hH).preimage hfCont
+  have h0 : (0 : ℝ) ∈ f ⁻¹' (H : Set G) := by
+    change a (Multiplicative.ofAdd 0) ∈ H
+    rw [ofAdd_zero, map_one]
+    exact H.one_mem
+  have hAll : f ⁻¹' (H : Set G) = univ :=
+    (isClopen_iff.mp ⟨hPreClosed, hPreOpen⟩).resolve_left (Set.Nonempty.ne_empty ⟨0, h0⟩)
+  have ht : t.toAdd ∈ f ⁻¹' (H : Set G) := hAll.symm ▸ mem_univ t.toAdd
+  have ht' : a t ∈ (H : Set G) := by simpa only [f, mem_preimage, ofAdd_toAdd] using ht
+  exact ht'
+
+end BruhatDiffRestrictHelpers
+
+/-- Paper: Remark D.1.6.11, p. 1021. Restriction to an open compactly generated subgroup
+induces a complex algebra homomorphism. On first-order generators it restricts the direction. -/
+theorem bruhatDiffAlgebra_restrict (H : OpenCompactlyGeneratedSubgroups G) :
+    letI := H.property.1.isOpenEmbedding_subtypeVal.locallyCompactSpace
+    ∃ R : bruhatDiffAlgebra G →ₐ[ℂ] bruhatDiffAlgebra H.val,
+      ∀ a : LCATopologicalLie H.val,
+        R (bruhatDiffGenerator ((⟨H.val.subtype, continuous_subtype_val⟩ : H.val →ₜ* G).comp a)) =
+          bruhatDiffGenerator a := by
+  classical
+  let : LocallyCompactSpace H.val := H.property.1.isOpenEmbedding_subtypeVal.locallyCompactSpace
+  have hHopen : IsOpen (H.val : Set G) := H.property.1
+  have hHclosed : IsClosed (H.val : Set G) := H.val.isClosed_of_isOpen hHopen
+  let inc : H.val →ₜ* G := ⟨H.val.subtype, continuous_subtype_val⟩
+  let restrictDir (a : LCATopologicalLie G) : LCATopologicalLie H.val :=
+    { toFun := fun t ↦ ⟨a t, lcaTopologicalLie_mem_of_isOpen hHopen a t⟩
+      map_one' := Subtype.ext (map_one a)
+      map_mul' := fun s t ↦ Subtype.ext (map_mul a s t)
+      continuous_toFun := a.continuous.subtype_mk _ }
+  have hRestrictComp (a : LCATopologicalLie H.val) : restrictDir (inc.comp a) = a := by
+    ext t; rfl
+  let ext₀ (f : H.val → ℂ) : G → ℂ := fun x ↦ if hx : x ∈ H.val then f ⟨x, hx⟩ else 0
+  have hext₀_cont {f : H.val → ℂ} (hf : Continuous f) : Continuous (ext₀ f) := by
+    rw [continuous_iff_continuousAt]
+    intro x
+    by_cases hx : x ∈ H.val
+    · have hSub : Continuous (ext₀ f ∘ (Subtype.val : H.val → G)) := by
+        have hEq : ext₀ f ∘ (Subtype.val : H.val → G) = f := funext fun y ↦ dite_eq_left y.property
+        rw [hEq]; exact hf
+      exact hHopen.isOpenEmbedding_subtypeVal.continuousAt_iff.mp
+        (hSub.continuousAt (x := (⟨x, hx⟩ : H.val)))
+    · have hCompl : (H.val : Set G)ᶜ ∈ 𝓝 x := hHclosed.isOpen_compl.mem_nhds hx
+      exact (continuousAt_const (y := (0 : ℂ))).congr
+        (Filter.eventually_of_mem hCompl fun y hy ↦ (show ext₀ f y = 0 from dite_eq_right (show y ∉ H.val from hy)).symm)
+  have hext₀_deriv (a : LCATopologicalLie G) (f : H.val → ℂ) :
+      bruhatDirectionalDeriv a (ext₀ f) = ext₀ (bruhatDirectionalDeriv (restrictDir a) f) := by
+    funext x
+    by_cases hx : x ∈ H.val
+    · change bruhatDirectionalDeriv a (ext₀ f) x =
+        if hx : x ∈ H.val then bruhatDirectionalDeriv (restrictDir a) f ⟨x, hx⟩ else 0
+      rw [dite_eq_left hx]
+      have hFun : (fun t : ℝ ↦ ext₀ f (x * a (Multiplicative.ofAdd t))) =
+          fun t : ℝ ↦ f (⟨x, hx⟩ * restrictDir a (Multiplicative.ofAdd t)) := by
+        funext t
+        have hm : x * a (Multiplicative.ofAdd t) ∈ H.val :=
+          H.val.mul_mem hx (lcaTopologicalLie_mem_of_isOpen hHopen a _)
+        exact dite_eq_left hm
+      change deriv (fun t : ℝ ↦ ext₀ f (x * a (Multiplicative.ofAdd t))) 0 = _
+      rw [hFun]; rfl
+    · change bruhatDirectionalDeriv a (ext₀ f) x =
+        if hx : x ∈ H.val then bruhatDirectionalDeriv (restrictDir a) f ⟨x, hx⟩ else 0
+      rw [dite_eq_right hx]
+      have hFun : (fun t : ℝ ↦ ext₀ f (x * a (Multiplicative.ofAdd t))) = fun _ ↦ 0 := by
+        funext t
+        have hnot : x * a (Multiplicative.ofAdd t) ∉ H.val := fun hm ↦
+          hx ((H.val.mul_mem_cancel_right (lcaTopologicalLie_mem_of_isOpen hHopen a _)).mp hm)
+        exact dite_eq_right hnot
+      change deriv (fun t : ℝ ↦ ext₀ f (x * a (Multiplicative.ofAdd t))) 0 = 0
+      rw [hFun, deriv_const]
+  have hext₀_foldl (w : List (LCATopologicalLie G)) (f : H.val → ℂ) :
+      w.foldl (fun g a ↦ bruhatDirectionalDeriv a g) (ext₀ f) =
+        ext₀ ((w.map restrictDir).foldl (fun g a ↦ bruhatDirectionalDeriv a g) f) := by
+    induction w generalizing f with
+    | nil => rfl
+    | cons a ws ih =>
+      simp only [List.foldl_cons, List.map_cons, hext₀_deriv]
+      exact ih _
+  have hext₀_smooth (f : bruhatSmoothSubmodule (G := H.val)) :
+      ext₀ f.val ∈ bruhatSmoothSubmodule (G := G) := by
+    rw [mem_bruhatSmoothSubmodule_iff]
+    intro p
+    have hfp := (isBruhatContDiff_iff_orbit_derivatives p f.val).mp
+      ((mem_bruhatSmoothSubmodule_iff f.val).mp f.property p)
+    rw [isBruhatContDiff_iff_orbit_derivatives]
+    obtain ⟨k₀, hk₀, hInv₀⟩ := hfp.1
+    refine ⟨⟨k₀.map H.val.subtype, isBruhatGoodSubgroup_map_of_isOpen hHopen hk₀, ?_⟩, ?_⟩
+    · rintro ⟨g, hg⟩ x
+      obtain ⟨h, hh, rfl⟩ := hg
+      change (if hx : h.val * x ∈ H.val then f.val ⟨h.val * x, hx⟩ else 0) =
+        if hx : x ∈ H.val then f.val ⟨x, hx⟩ else 0
+      by_cases hx : x ∈ H.val
+      · have hm : h.val * x ∈ H.val := H.val.mul_mem h.property hx
+        rw [dite_eq_left hm, dite_eq_left hx]
+        exact hInv₀ ⟨h, hh⟩ ⟨x, hx⟩
+      · have hnot : h.val * x ∉ H.val := fun hm ↦ hx ((H.val.mul_mem_cancel_left h.property).mp hm)
+        rw [dite_eq_right hnot, dite_eq_right hx]
+    · intro w hw
+      have hw' : (w.map restrictDir).length ≤ p := by simpa using hw
+      have hStep := hfp.2 (w.map restrictDir) hw'
+      rw [hext₀_foldl]
+      refine ⟨hext₀_cont hStep.1, fun hlt a x ↦ ?_⟩
+      by_cases hx : x ∈ H.val
+      · have hFun : (fun t : ℝ ↦ ext₀ ((w.map restrictDir).foldl (fun g b ↦ bruhatDirectionalDeriv b g) f.val)
+            (x * a (Multiplicative.ofAdd t))) =
+            fun t : ℝ ↦ (w.map restrictDir).foldl (fun g b ↦ bruhatDirectionalDeriv b g) f.val
+              (⟨x, hx⟩ * restrictDir a (Multiplicative.ofAdd t)) := by
+          funext t
+          exact dite_eq_left (H.val.mul_mem hx (lcaTopologicalLie_mem_of_isOpen hHopen a _))
+        rw [hFun]
+        exact hStep.2 (by simpa using hlt) (restrictDir a) ⟨x, hx⟩
+      · have hFun : (fun t : ℝ ↦ ext₀ ((w.map restrictDir).foldl (fun g b ↦ bruhatDirectionalDeriv b g) f.val)
+            (x * a (Multiplicative.ofAdd t))) = fun _ ↦ 0 := by
+          funext t
+          exact dite_eq_right fun hm ↦
+            hx ((H.val.mul_mem_cancel_right (lcaTopologicalLie_mem_of_isOpen hHopen a _)).mp hm)
+        rw [hFun]
+        exact differentiableAt_const 0
+  let extL : bruhatSmoothSubmodule (G := H.val) →ₗ[ℂ] bruhatSmoothSubmodule (G := G) :=
+    { toFun := fun f ↦ ⟨ext₀ f.val, hext₀_smooth f⟩
+      map_add' := fun f g ↦ Subtype.ext (funext fun x ↦ by
+        by_cases hx : x ∈ H.val <;> simp [ext₀, hx])
+      map_smul' := fun c f ↦ Subtype.ext (funext fun x ↦ by
+        by_cases hx : x ∈ H.val <;> simp [ext₀, hx]) }
+  have hres_smooth (f : bruhatSmoothSubmodule (G := G)) :
+      (fun x : H.val ↦ f.val x.val) ∈ bruhatSmoothSubmodule (G := H.val) := by
+    rw [mem_bruhatSmoothSubmodule_iff]
+    intro p
+    have hfp := (isBruhatContDiff_iff_orbit_derivatives p f.val).mp
+      ((mem_bruhatSmoothSubmodule_iff f.val).mp f.property p)
+    rw [isBruhatContDiff_iff_orbit_derivatives]
+    obtain ⟨k, hk, hInv⟩ := hfp.1
+    let k₀ : Subgroup H.val := k.subgroupOf H.val
+    have hk₀ : IsBruhatGoodSubgroup k₀ := by
+      rw [isBruhatGoodSubgroup_iff_compact_locallyEuclidean] at hk ⊢
+      have hk₀Comp : IsCompact (k₀ : Set H.val) :=
+        hHclosed.isClosedEmbedding_subtypeVal.isCompact_preimage hk.1
+      refine ⟨hk₀Comp, ?_⟩
+      let : T1Space (H.val ⧸ k₀) := QuotientGroup.t1Space_iff.mpr hk₀Comp.isClosed
+      let : T1Space (G ⧸ k) := QuotientGroup.t1Space_iff.mpr hk.1.isClosed
+      let ψ : H.val ⧸ k₀ → G ⧸ k := QuotientGroup.map k₀ k H.val.subtype (fun x hx ↦ hx)
+      have hψCont : Continuous ψ :=
+        (QuotientGroup.isQuotientMap_mk k₀).continuous_iff.mpr
+          (QuotientGroup.continuous_mk.comp continuous_subtype_val)
+      have hψInj : Function.Injective ψ := by
+        intro u v huv
+        obtain ⟨x, rfl⟩ := QuotientGroup.mk_surjective u
+        obtain ⟨y, rfl⟩ := QuotientGroup.mk_surjective v
+        have hmem : x.val⁻¹ * y.val ∈ k :=
+          QuotientGroup.eq.mp (show (QuotientGroup.mk x.val : G ⧸ k) = QuotientGroup.mk y.val from huv)
+        exact QuotientGroup.eq.mpr hmem
+      have hψOpen : IsOpenMap ψ := by
+        intro W hW
+        have hPre : IsOpen (QuotientGroup.mk ⁻¹' W : Set H.val) := hW.preimage QuotientGroup.continuous_mk
+        have hImgH : IsOpen (Subtype.val '' (QuotientGroup.mk ⁻¹' W : Set H.val)) :=
+          hHopen.isOpenMap_subtype_val _ hPre
+        have hEq : ψ '' W = QuotientGroup.mk '' (Subtype.val '' (QuotientGroup.mk ⁻¹' W : Set H.val)) := by
+          ext z
+          constructor
+          · rintro ⟨u, hu, rfl⟩
+            obtain ⟨x, rfl⟩ := QuotientGroup.mk_surjective u
+            exact ⟨x.val, ⟨x, hu, rfl⟩, rfl⟩
+          · rintro ⟨g, ⟨x, hx, rfl⟩, rfl⟩
+            exact ⟨QuotientGroup.mk x, hx, rfl⟩
+        rw [hEq]
+        exact QuotientGroup.isOpenMap_coe _ hImgH
+      have hψEmb : IsOpenEmbedding ψ := .of_continuous_injective_isOpenMap hψCont hψInj hψOpen
+      obtain ⟨d, ⟨hc⟩⟩ := hk.2
+      let e : OpenPartialHomeomorph (H.val ⧸ k₀) (EuclideanSpace ℝ (Fin d)) :=
+        (hψEmb.toOpenPartialHomeomorph ψ).trans (chartAt (EuclideanSpace ℝ (Fin d)) (1 : G ⧸ k))
+      refine isLocallyEuclidean_of_chart_at_one (G := H.val ⧸ k₀) e ?_
+      refine ⟨mem_univ _, ?_⟩
+      change ψ 1 ∈ (chartAt (EuclideanSpace ℝ (Fin d)) (1 : G ⧸ k)).source
+      rw [show ψ 1 = 1 from map_one (QuotientGroup.map k₀ k H.val.subtype _)]
+      exact mem_chart_source (EuclideanSpace ℝ (Fin d)) (1 : G ⧸ k)
+    refine ⟨⟨k₀, hk₀, fun h x ↦ hInv ⟨h.val.val, h.property⟩ x.val⟩, ?_⟩
+    have hfold (w : List (LCATopologicalLie H.val)) (g : G → ℂ) (x : H.val) :
+        w.foldl (fun u a ↦ bruhatDirectionalDeriv a u) (fun y : H.val ↦ g y.val) x =
+          (w.map (fun a ↦ inc.comp a)).foldl (fun u b ↦ bruhatDirectionalDeriv b u) g x.val := by
+      induction w generalizing g x with
+      | nil => rfl
+      | cons a ws ih =>
+        simp only [List.foldl_cons, List.map_cons]
+        have hstep : bruhatDirectionalDeriv a (fun y : H.val ↦ g y.val) =
+            fun y : H.val ↦ bruhatDirectionalDeriv (inc.comp a) g y.val := rfl
+        rw [hstep]
+        exact ih (bruhatDirectionalDeriv (inc.comp a) g) x
+    intro w hw
+    have hw' : (w.map (fun a ↦ inc.comp a)).length ≤ p := by simpa using hw
+    have hStep := hfp.2 (w.map (fun a ↦ inc.comp a)) hw'
+    have hFunEq : w.foldl (fun u a ↦ bruhatDirectionalDeriv a u) (fun y : H.val ↦ f.val y.val) =
+        fun y : H.val ↦ (w.map (fun a ↦ inc.comp a)).foldl (fun u b ↦ bruhatDirectionalDeriv b u) f.val y.val :=
+      funext (hfold w f.val)
+    rw [hFunEq]
+    exact ⟨hStep.1.comp continuous_subtype_val, fun hlt a x ↦
+      hStep.2 (by simpa using hlt) (inc.comp a) x.val⟩
+  let resL : bruhatSmoothSubmodule (G := G) →ₗ[ℂ] bruhatSmoothSubmodule (G := H.val) :=
+    { toFun := fun f ↦ ⟨fun x : H.val ↦ f.val x.val, hres_smooth f⟩
+      map_add' := fun _ _ ↦ rfl
+      map_smul' := fun _ _ ↦ rfl }
+  have hResExt (f : bruhatSmoothSubmodule (G := H.val)) : resL (extL f) = f :=
+    Subtype.ext (funext fun x ↦ dite_eq_left x.property)
+  have hPres (L : Module.End ℂ (bruhatSmoothSubmodule (G := G)))
+      (hL : L ∈ bruhatDiffAlgebra G) :
+      (∀ f : bruhatSmoothSubmodule (G := H.val), L (extL f) = extL (resL (L (extL f)))) ∧
+        resL.comp (L.comp extL) ∈ bruhatDiffAlgebra H.val := by
+    refine Algebra.adjoin_induction (s := range (bruhatFirstOrder (G := G)))
+      (p := fun L _ ↦ (∀ f : bruhatSmoothSubmodule (G := H.val), L (extL f) = extL (resL (L (extL f)))) ∧
+        resL.comp (L.comp extL) ∈ bruhatDiffAlgebra H.val) ?_ ?_ ?_ ?_ hL
+    · rintro _ ⟨a, rfl⟩
+      have hAct (f : bruhatSmoothSubmodule (G := H.val)) :
+          bruhatFirstOrder a (extL f) = extL (bruhatFirstOrder (restrictDir a) f) :=
+        Subtype.ext (hext₀_deriv a f.val)
+      refine ⟨fun f ↦ by rw [hAct, hResExt], ?_⟩
+      have hEq : resL.comp ((bruhatFirstOrder a).comp extL) = bruhatFirstOrder (restrictDir a) := by
+        apply LinearMap.ext; intro f
+        change resL (bruhatFirstOrder a (extL f)) = _
+        rw [hAct, hResExt]
+      rw [hEq]
+      exact Algebra.subset_adjoin ⟨restrictDir a, rfl⟩
+    · intro c
+      refine ⟨fun f ↦ ?_, ?_⟩
+      · change c • extL f = extL (resL (c • extL f))
+        rw [map_smul, hResExt, map_smul]
+      · have hEq : resL.comp ((algebraMap ℂ (Module.End ℂ (bruhatSmoothSubmodule (G := G))) c).comp extL) =
+            algebraMap ℂ (Module.End ℂ (bruhatSmoothSubmodule (G := H.val))) c := by
+          apply LinearMap.ext; intro f
+          change resL (c • extL f) = c • f
+          rw [map_smul, hResExt]
+        rw [hEq]
+        exact Subalgebra.algebraMap_mem _ c
+    · rintro L₁ L₂ _ _ ⟨hP₁, hM₁⟩ ⟨hP₂, hM₂⟩
+      refine ⟨fun f ↦ ?_, ?_⟩
+      · change L₁ (extL f) + L₂ (extL f) = extL (resL (L₁ (extL f) + L₂ (extL f)))
+        rw [map_add, map_add, ← hP₁ f, ← hP₂ f]
+      · have hEq : resL.comp ((L₁ + L₂).comp extL) =
+            resL.comp (L₁.comp extL) + resL.comp (L₂.comp extL) := by
+          apply LinearMap.ext; intro f; simp [map_add]
+        rw [hEq]
+        exact Subalgebra.add_mem _ hM₁ hM₂
+    · rintro L₁ L₂ _ _ ⟨hP₁, hM₁⟩ ⟨hP₂, hM₂⟩
+      refine ⟨fun f ↦ ?_, ?_⟩
+      · change L₁ (L₂ (extL f)) = extL (resL (L₁ (L₂ (extL f))))
+        rw [hP₂ f]
+        exact hP₁ (resL (L₂ (extL f)))
+      · have hEq : resL.comp ((L₁ * L₂).comp extL) =
+            (resL.comp (L₁.comp extL)) * (resL.comp (L₂.comp extL)) := by
+          apply LinearMap.ext; intro f
+          change resL (L₁ (L₂ (extL f))) = resL (L₁ (extL (resL (L₂ (extL f)))))
+          rw [← hP₂ f]
+        rw [hEq]
+        exact Subalgebra.mul_mem _ hM₁ hM₂
+  let R : bruhatDiffAlgebra G →ₐ[ℂ] bruhatDiffAlgebra H.val :=
+    { toFun := fun D ↦ ⟨resL.comp (D.val.comp extL), (hPres D.val D.property).2⟩
+      map_one' := Subtype.ext (LinearMap.ext fun f ↦ hResExt f)
+      map_mul' := fun D₁ D₂ ↦ Subtype.ext (LinearMap.ext fun f ↦ by
+        change resL (D₁.val (D₂.val (extL f))) = resL (D₁.val (extL (resL (D₂.val (extL f)))))
+        rw [← (hPres D₂.val D₂.property).1 f])
+      map_zero' := Subtype.ext (LinearMap.ext fun f ↦ by simp)
+      map_add' := fun D₁ D₂ ↦ Subtype.ext (LinearMap.ext fun f ↦ by simp [map_add])
+      commutes' := fun c ↦ Subtype.ext (LinearMap.ext fun f ↦ by
+        change resL (c • extL f) = c • f
+        rw [map_smul, hResExt]) }
+  refine ⟨R, fun a ↦ Subtype.ext (LinearMap.ext fun f ↦ ?_)⟩
+  change resL (bruhatFirstOrder (inc.comp a) (extL f)) = bruhatFirstOrder a f
+  have hAct : bruhatFirstOrder (inc.comp a) (extL f) = extL (bruhatFirstOrder a f) := by
+    apply Subtype.ext
+    rw [show bruhatFirstOrder (inc.comp a) (extL f) = ⟨bruhatDirectionalDeriv (inc.comp a) (ext₀ f.val), _⟩ from rfl]
+    dsimp only
+    rw [hext₀_deriv (inc.comp a) f.val, hRestrictComp a]
+    rfl
+  rw [hAct, hResExt]
+
 omit hTop hT2 hLC in
-/-- Paper: Example D.1.6.12, p. 768. On the real line, the symbol of the
+/-- Paper: Example D.1.6.12, p. 1022. On the real line, the symbol of the
 ordinary derivative at the character of frequency ξ is 2πiξ. -/
 theorem bruhatDiffSymbol_real (ξ : ℝ) (χ : PontryaginDual (Multiplicative ℝ))
     (hχ : ∀ x : ℝ, χ (Multiplicative.ofAdd x) = Real.fourierChar (ξ * x)) :
@@ -1485,7 +2798,693 @@ theorem bruhatDiffSymbol_real (ξ : ℝ) (χ : PontryaginDual (Multiplicative �
   simpa only [mul_zero, hZero, Complex.real_smul, mul_comm (ξ : ℂ)] using
     deriv_comp_mul_left ξ (fun t ↦ (Real.fourierChar t : ℂ)) 0
 
-/-- Paper: Lemma D.1.6.13, p. 769. A character is an eigenfunction of a word
+omit hTop hT2 hLC in
+/-- Paper: Example D.1.6.12, p. 1022. The symbol of c times the real derivative at frequency ξ
+is 2πicξ. -/
+theorem bruhatDiffSymbol_real_smul (c : ℂ) (ξ : ℝ) (χ : PontryaginDual (Multiplicative ℝ))
+    (hχ : ∀ t : ℝ, χ (Multiplicative.ofAdd t) = Real.fourierChar (ξ * t)) :
+    bruhatDiffSymbol (c • bruhatDiffGenerator (ContinuousMonoidHom.id (Multiplicative ℝ))) χ =
+      2 * ↑Real.pi * Complex.I * c * (ξ : ℂ) := by
+  have hsmul : bruhatDiffSymbol
+      (c • bruhatDiffGenerator (ContinuousMonoidHom.id (Multiplicative ℝ))) χ =
+      c * bruhatDiffSymbol (bruhatDiffGenerator (ContinuousMonoidHom.id (Multiplicative ℝ))) χ := rfl
+  rw [hsmul, bruhatDiffSymbol_real ξ χ hχ]
+  ring
+
+omit hTop hT2 hLC in
+/-- Paper: Example D.1.6.12, p. 1022. On the circle the symbol of c times the angular
+derivative at the character of integer frequency m is 2πicm. -/
+theorem bruhatDiffSymbol_circle (c : ℂ) (m : ℤ)
+    (a : LCATopologicalLie (Multiplicative (AddCircle (1 : ℝ))))
+    (ha : ∀ t : ℝ, a (Multiplicative.ofAdd t) = Multiplicative.ofAdd (t : AddCircle (1 : ℝ)))
+    (χ : PontryaginDual (Multiplicative (AddCircle (1 : ℝ))))
+    (hχ : ∀ t : ℝ, χ (Multiplicative.ofAdd (t : AddCircle (1 : ℝ))) =
+      Real.fourierChar (m * t)) :
+    bruhatDiffSymbol (c • bruhatDiffGenerator a) χ = 2 * ↑Real.pi * Complex.I * c * (m : ℂ) := by
+  have hsmul : bruhatDiffSymbol (c • bruhatDiffGenerator a) χ =
+      c * bruhatDiffSymbol (bruhatDiffGenerator a) χ := rfl
+  have hGen : bruhatDiffSymbol (bruhatDiffGenerator a) χ =
+      2 * ↑Real.pi * Complex.I * (m : ℂ) := by
+    change deriv (fun t : ℝ ↦ (χ (1 * a (Multiplicative.ofAdd t)) : ℂ)) 0 = _
+    simp only [one_mul, ha, hχ]
+    have hZero : deriv (fun t ↦ (Real.fourierChar t : ℂ)) 0 = 2 * ↑Real.pi * Complex.I := by
+      simpa only [Real.fourierChar_apply', mul_zero, Circle.exp_zero, Circle.coe_one, mul_one]
+        using Real.deriv_fourierChar 0
+    simpa only [mul_zero, hZero, Complex.real_smul, Complex.ofReal_intCast, mul_comm (m : ℂ)] using
+      deriv_comp_mul_left (m : ℝ) (fun t ↦ (Real.fourierChar t : ℂ)) 0
+  rw [hsmul, hGen]
+  ring
+
+section ElementaryDualCoordinates
+
+omit hTop hT2 hLC
+variable {m n r : ℕ} {F : Type*} [AddCommGroup F] [TopologicalSpace F] [DiscreteTopology F] [Finite F]
+
+/-- Every continuous character of `AddCircle 1` is an integer power of `AddCircle.toCircle`. -/
+private theorem exists_addCircle_char_zpow (ψ : Multiplicative (AddCircle (1 : ℝ)) →ₜ* Circle) :
+    ∃ k : ℤ, ∀ z : AddCircle (1 : ℝ), ψ (Multiplicative.ofAdd z) = AddCircle.toCircle z ^ k := by
+  let circleEquiv : AddCircle (1 : ℝ) ≃ₜ Circle := AddCircle.homeomorphCircle one_ne_zero
+  have hce (u : AddCircle (1 : ℝ)) : circleEquiv u = AddCircle.toCircle u :=
+    AddCircle.homeomorphCircle_apply one_ne_zero u
+  let lift : ℝ →+ AddCircle (1 : ℝ) :=
+    { toFun := fun t ↦ circleEquiv.symm (ψ (Multiplicative.ofAdd (t : AddCircle (1 : ℝ))))
+      map_zero' := by
+        apply circleEquiv.injective
+        rw [circleEquiv.apply_symm_apply, AddCircle.coe_zero, hce, AddCircle.toCircle_zero]
+        exact map_one ψ
+      map_add' := fun s t ↦ by
+        apply circleEquiv.injective
+        rw [circleEquiv.apply_symm_apply, hce, AddCircle.toCircle_add, ← hce, ← hce,
+          circleEquiv.apply_symm_apply, circleEquiv.apply_symm_apply, AddCircle.coe_add]
+        exact map_mul ψ _ _ }
+  have hLiftCont : Continuous lift :=
+    circleEquiv.symm.continuous.comp (ψ.continuous.comp (continuous_ofAdd.comp (AddCircle.continuous_mk' (1 : ℝ))))
+  obtain ⟨v, hv⟩ := exists_addCircle_coe_mul_eq lift hLiftCont
+  have hv1 : ((v : ℝ) : AddCircle (1 : ℝ)) = 0 := by
+    have h1 := hv 1
+    rw [one_mul] at h1
+    rw [h1]
+    change circleEquiv.symm (ψ (Multiplicative.ofAdd ((1 : ℝ) : AddCircle (1 : ℝ)))) = 0
+    rw [AddCircle.coe_period]
+    apply circleEquiv.injective
+    rw [circleEquiv.apply_symm_apply, hce, AddCircle.toCircle_zero]
+    exact map_one ψ
+  obtain ⟨k, hk⟩ := (AddCircle.coe_eq_zero_iff (1 : ℝ)).mp hv1
+  refine ⟨k, fun z ↦ ?_⟩
+  obtain ⟨t, rfl⟩ := QuotientAddGroup.mk_surjective z
+  have hvEq : v = (k : ℝ) := by simpa [zsmul_eq_mul] using hk.symm
+  have h1 : AddCircle.toCircle ((t * v : ℝ) : AddCircle (1 : ℝ)) =
+      ψ (Multiplicative.ofAdd (t : AddCircle (1 : ℝ))) := by
+    have h1' := congrArg circleEquiv (hv t)
+    rw [hce] at h1'
+    exact h1'.trans (circleEquiv.apply_symm_apply _)
+  rw [hvEq] at h1
+  rw [← h1, AddCircle.toCircle_apply_mk, AddCircle.toCircle_apply_mk, div_one,
+    ← Circle.exp_zsmul, zsmul_eq_mul]
+  congr 1; ring
+
+/-- The explicit pairing value between dual elementary coordinates and elementary group elements. -/
+private def elementaryDualPairVal
+    (p : Multiplicative (ElementaryLieGroup m r n (Additive (PontryaginDual (Multiplicative F)))))
+    (q : Multiplicative (ElementaryLieGroup m n r F)) : Circle :=
+  Real.fourierChar (∑ i : Fin m, q.toAdd.1 i * p.toAdd.1 i) *
+    (∏ i : Fin n, AddCircle.toCircle (q.toAdd.2.1 i) ^ p.toAdd.2.2.1 i) *
+    (∏ i : Fin r, AddCircle.toCircle (p.toAdd.2.1 i) ^ q.toAdd.2.2.1 i) *
+    p.toAdd.2.2.2.toMul (Multiplicative.ofAdd q.toAdd.2.2.2)
+
+private theorem continuous_elementaryDualPairVal :
+    Continuous (fun pq : Multiplicative (ElementaryLieGroup m r n (Additive (PontryaginDual (Multiplicative F)))) ×
+        Multiplicative (ElementaryLieGroup m n r F) ↦
+      elementaryDualPairVal pq.1 pq.2) := by
+  let G := Multiplicative (ElementaryLieGroup m n r F)
+  let D := Multiplicative (ElementaryLieGroup m r n (Additive (PontryaginDual (Multiplicative F))))
+  have hSum : Continuous (fun pq : D × G ↦ ∑ i : Fin m, pq.2.toAdd.1 i * pq.1.toAdd.1 i) := by
+    have hterm (i : Fin m) : Continuous (fun pq : D × G ↦ pq.2.toAdd.1 i * pq.1.toAdd.1 i) :=
+      ((PiLp.continuous_apply 2 (fun _ : Fin m ↦ ℝ) i).comp (continuous_fst.comp (continuous_toAdd.comp continuous_snd))).mul
+        ((PiLp.continuous_apply 2 (fun _ : Fin m ↦ ℝ) i).comp (continuous_fst.comp (continuous_toAdd.comp continuous_fst)))
+    have hGen (s : Finset (Fin m)) : Continuous (fun pq : D × G ↦ ∑ i ∈ s, pq.2.toAdd.1 i * pq.1.toAdd.1 i) := by
+      classical
+      induction s using Finset.induction_on with
+      | empty => simpa using continuous_const
+      | insert a s ha ih =>
+        simpa only [Finset.sum_insert ha, Function.comp_def] using continuous_add.comp ((hterm a).prodMk ih)
+    exact hGen Finset.univ
+  have h1 : Continuous (fun pq : D × G ↦
+      Real.fourierChar (∑ i : Fin m, pq.2.toAdd.1 i * pq.1.toAdd.1 i)) :=
+    Real.continuous_fourierChar.comp hSum
+  have hpow : Continuous (fun c : Circle × ℤ ↦ c.1 ^ c.2) :=
+    continuous_prod_of_discrete_right.mpr fun k ↦ continuous_zpow k
+  have h2 : Continuous (fun pq : D × G ↦
+      ∏ i : Fin n, AddCircle.toCircle (pq.2.toAdd.2.1 i) ^ pq.1.toAdd.2.2.1 i) := by
+    have hterm (i : Fin n) : Continuous (fun pq : D × G ↦
+        AddCircle.toCircle (pq.2.toAdd.2.1 i) ^ pq.1.toAdd.2.2.1 i) :=
+      hpow.comp ((AddCircle.continuous_toCircle.comp
+        ((continuous_apply i).comp (continuous_fst.comp (continuous_snd.comp (continuous_toAdd.comp continuous_snd))))).prodMk
+        ((continuous_apply i).comp (continuous_fst.comp (continuous_snd.comp (continuous_snd.comp (continuous_toAdd.comp continuous_fst))))))
+    have hGen (s : Finset (Fin n)) : Continuous (fun pq : D × G ↦
+        ∏ i ∈ s, AddCircle.toCircle (pq.2.toAdd.2.1 i) ^ pq.1.toAdd.2.2.1 i) := by
+      classical
+      induction s using Finset.induction_on with
+      | empty => simpa using continuous_const
+      | insert a s ha ih =>
+        simpa only [Finset.prod_insert ha, Function.comp_def] using continuous_mul.comp ((hterm a).prodMk ih)
+    exact hGen Finset.univ
+  have h3 : Continuous (fun pq : D × G ↦
+      ∏ i : Fin r, AddCircle.toCircle (pq.1.toAdd.2.1 i) ^ pq.2.toAdd.2.2.1 i) := by
+    have hterm (i : Fin r) : Continuous (fun pq : D × G ↦
+        AddCircle.toCircle (pq.1.toAdd.2.1 i) ^ pq.2.toAdd.2.2.1 i) :=
+      hpow.comp ((AddCircle.continuous_toCircle.comp
+        ((continuous_apply i).comp (continuous_fst.comp (continuous_snd.comp (continuous_toAdd.comp continuous_fst))))).prodMk
+        ((continuous_apply i).comp (continuous_fst.comp (continuous_snd.comp (continuous_snd.comp (continuous_toAdd.comp continuous_snd))))))
+    have hGen (s : Finset (Fin r)) : Continuous (fun pq : D × G ↦
+        ∏ i ∈ s, AddCircle.toCircle (pq.1.toAdd.2.1 i) ^ pq.2.toAdd.2.2.1 i) := by
+      classical
+      induction s using Finset.induction_on with
+      | empty => simpa using continuous_const
+      | insert a s ha ih =>
+        simpa only [Finset.prod_insert ha, Function.comp_def] using continuous_mul.comp ((hterm a).prodMk ih)
+    exact hGen Finset.univ
+  have : ContinuousEval (PontryaginDual (Multiplicative F)) (Multiplicative F) Circle :=
+    inferInstanceAs (ContinuousEval (Multiplicative F →ₜ* Circle) (Multiplicative F) Circle)
+  have h4 : Continuous (fun pq : D × G ↦
+      pq.1.toAdd.2.2.2.toMul (Multiplicative.ofAdd pq.2.toAdd.2.2.2)) :=
+    (continuous_eval (F := PontryaginDual (Multiplicative F))).comp
+      ((continuous_toMul.comp (continuous_snd.comp (continuous_snd.comp (continuous_snd.comp (continuous_toAdd.comp continuous_fst))))).prodMk
+        (continuous_ofAdd.comp (continuous_snd.comp (continuous_snd.comp (continuous_snd.comp (continuous_toAdd.comp continuous_snd))))))
+  exact ((h1.mul h2).mul h3).mul h4
+
+private theorem continuous_elementaryDualPairVal_right
+    (p : Multiplicative (ElementaryLieGroup m r n (Additive (PontryaginDual (Multiplicative F))))) :
+    Continuous (fun q : Multiplicative (ElementaryLieGroup m n r F) ↦ elementaryDualPairVal p q) := by
+  let G := Multiplicative (ElementaryLieGroup m n r F)
+  have hSum : Continuous (fun q : G ↦ ∑ i : Fin m, q.toAdd.1 i * p.toAdd.1 i) := by
+    have hterm (i : Fin m) : Continuous (fun q : G ↦ q.toAdd.1 i * p.toAdd.1 i) :=
+      ((PiLp.continuous_apply 2 (fun _ : Fin m ↦ ℝ) i).comp (continuous_fst.comp continuous_toAdd)).mul continuous_const
+    have hGen (s : Finset (Fin m)) : Continuous (fun q : G ↦ ∑ i ∈ s, q.toAdd.1 i * p.toAdd.1 i) := by
+      classical
+      induction s using Finset.induction_on with
+      | empty => simpa using continuous_const
+      | insert a s ha ih =>
+        simpa only [Finset.sum_insert ha, Function.comp_def] using continuous_add.comp ((hterm a).prodMk ih)
+    exact hGen Finset.univ
+  have h1 : Continuous (fun q : G ↦ Real.fourierChar (∑ i : Fin m, q.toAdd.1 i * p.toAdd.1 i)) :=
+    Real.continuous_fourierChar.comp hSum
+  have h2 : Continuous (fun q : G ↦ ∏ i : Fin n, AddCircle.toCircle (q.toAdd.2.1 i) ^ p.toAdd.2.2.1 i) := by
+    have hterm (i : Fin n) : Continuous (fun q : G ↦ AddCircle.toCircle (q.toAdd.2.1 i) ^ p.toAdd.2.2.1 i) :=
+      (continuous_zpow (p.toAdd.2.2.1 i)).comp (AddCircle.continuous_toCircle.comp
+        ((continuous_apply i).comp (continuous_fst.comp (continuous_snd.comp continuous_toAdd))))
+    have hGen (s : Finset (Fin n)) : Continuous (fun q : G ↦
+        ∏ i ∈ s, AddCircle.toCircle (q.toAdd.2.1 i) ^ p.toAdd.2.2.1 i) := by
+      classical
+      induction s using Finset.induction_on with
+      | empty => simpa using continuous_const
+      | insert a s ha ih =>
+        simpa only [Finset.prod_insert ha, Function.comp_def] using continuous_mul.comp ((hterm a).prodMk ih)
+    exact hGen Finset.univ
+  have h3 : Continuous (fun q : G ↦ ∏ i : Fin r, AddCircle.toCircle (p.toAdd.2.1 i) ^ q.toAdd.2.2.1 i) := by
+    have hterm (i : Fin r) : Continuous (fun q : G ↦ AddCircle.toCircle (p.toAdd.2.1 i) ^ q.toAdd.2.2.1 i) :=
+      continuous_of_discreteTopology.comp
+        ((continuous_apply i).comp (continuous_fst.comp (continuous_snd.comp (continuous_snd.comp continuous_toAdd))))
+    have hGen (s : Finset (Fin r)) : Continuous (fun q : G ↦
+        ∏ i ∈ s, AddCircle.toCircle (p.toAdd.2.1 i) ^ q.toAdd.2.2.1 i) := by
+      classical
+      induction s using Finset.induction_on with
+      | empty => simpa using continuous_const
+      | insert a s ha ih =>
+        simpa only [Finset.prod_insert ha, Function.comp_def] using continuous_mul.comp ((hterm a).prodMk ih)
+    exact hGen Finset.univ
+  have h4 : Continuous (fun q : G ↦ p.toAdd.2.2.2.toMul (Multiplicative.ofAdd q.toAdd.2.2.2)) :=
+    p.toAdd.2.2.2.toMul.continuous.comp
+      (continuous_ofAdd.comp (continuous_snd.comp (continuous_snd.comp (continuous_snd.comp continuous_toAdd))))
+  exact ((h1.mul h2).mul h3).mul h4
+
+private def elementaryDualPairing :
+    Multiplicative (ElementaryLieGroup m r n (Additive (PontryaginDual (Multiplicative F)))) →*
+      PontryaginDual (Multiplicative (ElementaryLieGroup m n r F)) where
+  toFun p :=
+    { toFun := fun q ↦ elementaryDualPairVal p q
+      map_one' := by
+        simp [elementaryDualPairVal, AddCircle.toCircle_zero, one_zpow, map_one]
+      map_mul' := fun q₁ q₂ ↦ by
+        dsimp only [elementaryDualPairVal]
+        have h1 : Real.fourierChar (∑ i : Fin m, (q₁.toAdd.1 i + q₂.toAdd.1 i) * p.toAdd.1 i) =
+            Real.fourierChar (∑ i : Fin m, q₁.toAdd.1 i * p.toAdd.1 i) *
+              Real.fourierChar (∑ i : Fin m, q₂.toAdd.1 i * p.toAdd.1 i) := by
+          simp_rw [add_mul, Finset.sum_add_distrib, Real.fourierChar_apply', mul_add, Circle.exp_add]
+        have h2 : (∏ i : Fin n, AddCircle.toCircle (q₁.toAdd.2.1 i + q₂.toAdd.2.1 i) ^ p.toAdd.2.2.1 i) =
+            (∏ i : Fin n, AddCircle.toCircle (q₁.toAdd.2.1 i) ^ p.toAdd.2.2.1 i) *
+              (∏ i : Fin n, AddCircle.toCircle (q₂.toAdd.2.1 i) ^ p.toAdd.2.2.1 i) := by
+          simp_rw [AddCircle.toCircle_add, mul_zpow, Finset.prod_mul_distrib]
+        have h3 : (∏ i : Fin r, AddCircle.toCircle (p.toAdd.2.1 i) ^ (q₁.toAdd.2.2.1 i + q₂.toAdd.2.2.1 i)) =
+            (∏ i : Fin r, AddCircle.toCircle (p.toAdd.2.1 i) ^ q₁.toAdd.2.2.1 i) *
+              (∏ i : Fin r, AddCircle.toCircle (p.toAdd.2.1 i) ^ q₂.toAdd.2.2.1 i) := by
+          simp_rw [zpow_add, Finset.prod_mul_distrib]
+        have h4 : p.toAdd.2.2.2.toMul (Multiplicative.ofAdd (q₁.toAdd.2.2.2 + q₂.toAdd.2.2.2)) =
+            p.toAdd.2.2.2.toMul (Multiplicative.ofAdd q₁.toAdd.2.2.2) *
+              p.toAdd.2.2.2.toMul (Multiplicative.ofAdd q₂.toAdd.2.2.2) :=
+          map_mul p.toAdd.2.2.2.toMul _ _
+        change Real.fourierChar (∑ i : Fin m, (q₁.toAdd.1 i + q₂.toAdd.1 i) * p.toAdd.1 i) *
+            (∏ i : Fin n, AddCircle.toCircle (q₁.toAdd.2.1 i + q₂.toAdd.2.1 i) ^ p.toAdd.2.2.1 i) *
+            (∏ i : Fin r, AddCircle.toCircle (p.toAdd.2.1 i) ^ (q₁.toAdd.2.2.1 i + q₂.toAdd.2.2.1 i)) *
+            p.toAdd.2.2.2.toMul (Multiplicative.ofAdd (q₁.toAdd.2.2.2 + q₂.toAdd.2.2.2)) = _
+        rw [h1, h2, h3, h4]
+        ac_rfl
+      continuous_toFun := continuous_elementaryDualPairVal_right p }
+  map_one' := PontryaginDual.ext fun q ↦ by
+    change elementaryDualPairVal 1 q = 1
+    simp [elementaryDualPairVal, AddCircle.toCircle_zero, one_zpow]
+  map_mul' p₁ p₂ := PontryaginDual.ext fun q ↦ by
+    change elementaryDualPairVal (p₁ * p₂) q = elementaryDualPairVal p₁ q * elementaryDualPairVal p₂ q
+    dsimp only [elementaryDualPairVal]
+    have h1 : Real.fourierChar (∑ i : Fin m, q.toAdd.1 i * (p₁.toAdd.1 i + p₂.toAdd.1 i)) =
+        Real.fourierChar (∑ i : Fin m, q.toAdd.1 i * p₁.toAdd.1 i) *
+          Real.fourierChar (∑ i : Fin m, q.toAdd.1 i * p₂.toAdd.1 i) := by
+      simp_rw [mul_add, Finset.sum_add_distrib, Real.fourierChar_apply', mul_add, Circle.exp_add]
+    have h2 : (∏ i : Fin n, AddCircle.toCircle (q.toAdd.2.1 i) ^ (p₁.toAdd.2.2.1 i + p₂.toAdd.2.2.1 i)) =
+        (∏ i : Fin n, AddCircle.toCircle (q.toAdd.2.1 i) ^ p₁.toAdd.2.2.1 i) *
+          (∏ i : Fin n, AddCircle.toCircle (q.toAdd.2.1 i) ^ p₂.toAdd.2.2.1 i) := by
+      simp_rw [zpow_add, Finset.prod_mul_distrib]
+    have h3 : (∏ i : Fin r, AddCircle.toCircle (p₁.toAdd.2.1 i + p₂.toAdd.2.1 i) ^ q.toAdd.2.2.1 i) =
+        (∏ i : Fin r, AddCircle.toCircle (p₁.toAdd.2.1 i) ^ q.toAdd.2.2.1 i) *
+          (∏ i : Fin r, AddCircle.toCircle (p₂.toAdd.2.1 i) ^ q.toAdd.2.2.1 i) := by
+      simp_rw [AddCircle.toCircle_add, mul_zpow, Finset.prod_mul_distrib]
+    change Real.fourierChar (∑ i : Fin m, q.toAdd.1 i * (p₁.toAdd.1 i + p₂.toAdd.1 i)) *
+        (∏ i : Fin n, AddCircle.toCircle (q.toAdd.2.1 i) ^ (p₁.toAdd.2.2.1 i + p₂.toAdd.2.2.1 i)) *
+        (∏ i : Fin r, AddCircle.toCircle (p₁.toAdd.2.1 i + p₂.toAdd.2.1 i) ^ q.toAdd.2.2.1 i) *
+        (p₁.toAdd.2.2.2.toMul (Multiplicative.ofAdd q.toAdd.2.2.2) *
+          p₂.toAdd.2.2.2.toMul (Multiplicative.ofAdd q.toAdd.2.2.2)) = _
+    rw [h1, h2, h3]
+    ac_rfl
+
+private theorem elementaryDualPairing_injective :
+    Function.Injective (elementaryDualPairing (m := m) (n := n) (r := r) (F := F)) := by
+  let G := Multiplicative (ElementaryLieGroup m n r F)
+  let D := Multiplicative (ElementaryLieGroup m r n (Additive (PontryaginDual (Multiplicative F))))
+  intro p₁ p₂ hp
+  rw [← div_eq_one, ← map_div] at hp
+  suffices ∀ p : D, elementaryDualPairing p = 1 → p = 1 by
+    exact div_eq_one.mp (this (p₁ / p₂) hp)
+  intro p hp1
+  apply Multiplicative.toAdd.injective
+  change p.toAdd = (0, 0, 0, 0)
+  have heval (q : G) : elementaryDualPairVal p q = 1 :=
+    congrArg (fun χ : PontryaginDual G ↦ χ q) hp1
+  have h1 : p.toAdd.1 = 0 := by
+    ext i
+    have hline (t : ℝ) : Circle.exp (2 * Real.pi * (p.toAdd.1 i * t)) = 1 := by
+      have hq := heval (Multiplicative.ofAdd (EuclideanSpace.single i t, 0, 0, 0))
+      dsimp only [elementaryDualPairVal] at hq
+      have hsum : (∑ k : Fin m, (EuclideanSpace.single i t : EuclideanSpace ℝ (Fin m)) k * p.toAdd.1 k) =
+          t * p.toAdd.1 i := by
+        rw [Finset.sum_eq_single i]
+        · simp
+        · intro k _ hk; simp [hk]
+        · intro h; exact (h (Finset.mem_univ i)).elim
+      simp only [toAdd_ofAdd, hsum, Pi.zero_apply, AddCircle.toCircle_zero,
+        one_zpow, zpow_zero, Finset.prod_const_one, ofAdd_zero, map_one, mul_one] at hq
+      simpa [Real.fourierChar_apply', mul_comm t] using hq
+    have hphase : (fun t : ℝ ↦ 2 * Real.pi * (p.toAdd.1 i * t)) = fun _ ↦ 0 :=
+      Circle.isCoveringMap_exp.eq_of_comp_eq (by fun_prop) continuous_const
+        (funext fun t ↦ (hline t).trans Circle.exp_zero.symm) 0 (by simp)
+    have hval := congrFun hphase 1
+    have hpi : 2 * Real.pi ≠ 0 := mul_ne_zero two_ne_zero Real.pi_ne_zero
+    simpa [mul_one, hpi] using hval
+  have h3 : p.toAdd.2.2.1 = 0 := by
+    funext i
+    have hline (t : ℝ) : Circle.exp (2 * Real.pi * ((p.toAdd.2.2.1 i : ℝ) * t)) = 1 := by
+      have hq := heval (Multiplicative.ofAdd (0, Pi.single (M := fun _ : Fin n ↦ AddCircle (1 : ℝ)) i (t : AddCircle (1 : ℝ)), 0, 0))
+      dsimp only [elementaryDualPairVal] at hq
+      have hprod : (∏ k : Fin n, AddCircle.toCircle (Pi.single (M := fun _ : Fin n ↦ AddCircle (1 : ℝ)) i (t : AddCircle (1 : ℝ)) k) ^ p.toAdd.2.2.1 k) =
+          AddCircle.toCircle (t : AddCircle (1 : ℝ)) ^ p.toAdd.2.2.1 i := by
+        rw [Finset.prod_eq_single i]
+        · simp
+        · intro k _ hk; simp [Pi.single_eq_of_ne hk, AddCircle.toCircle_zero, one_zpow]
+        · intro h; exact (h (Finset.mem_univ i)).elim
+      simp only [toAdd_ofAdd, PiLp.zero_apply, zero_mul, Finset.sum_const_zero,
+        Real.fourierChar_apply', mul_zero, Circle.exp_zero, one_mul, hprod, Pi.zero_apply,
+        zpow_zero, Finset.prod_const_one, ofAdd_zero, map_one, mul_one] at hq
+      rw [AddCircle.toCircle_apply_mk, div_one, ← Circle.exp_zsmul, zsmul_eq_mul] at hq
+      simpa [mul_comm (p.toAdd.2.2.1 i : ℝ) t, mul_left_comm] using hq
+    have hphase : (fun t : ℝ ↦ 2 * Real.pi * ((p.toAdd.2.2.1 i : ℝ) * t)) = fun _ ↦ 0 :=
+      Circle.isCoveringMap_exp.eq_of_comp_eq (by fun_prop) continuous_const
+        (funext fun t ↦ (hline t).trans Circle.exp_zero.symm) 0 (by simp)
+    have hval := congrFun hphase 1
+    have hpi : 2 * Real.pi ≠ 0 := mul_ne_zero two_ne_zero Real.pi_ne_zero
+    have hzero : (p.toAdd.2.2.1 i : ℝ) = 0 := by simpa [mul_one, hpi] using hval
+    exact Int.cast_eq_zero.mp hzero
+  have h2 : p.toAdd.2.1 = 0 := by
+    funext i
+    have hq := heval (Multiplicative.ofAdd (0, 0, Pi.single (M := fun _ : Fin r ↦ ℤ) i (1 : ℤ), 0))
+    dsimp only [elementaryDualPairVal] at hq
+    have hprod : (∏ k : Fin r, AddCircle.toCircle (p.toAdd.2.1 k) ^ Pi.single (M := fun _ : Fin r ↦ ℤ) i (1 : ℤ) k) =
+        AddCircle.toCircle (p.toAdd.2.1 i) := by
+      rw [Finset.prod_eq_single i]
+      · simp
+      · intro k _ hk; simp [Pi.single_eq_of_ne hk]
+      · intro h; exact (h (Finset.mem_univ i)).elim
+    simp only [toAdd_ofAdd, PiLp.zero_apply, zero_mul, Finset.sum_const_zero,
+      Real.fourierChar_apply', mul_zero, Circle.exp_zero, one_mul, Pi.zero_apply,
+      AddCircle.toCircle_zero, one_zpow, Finset.prod_const_one, hprod, ofAdd_zero, map_one, mul_one] at hq
+    exact AddCircle.injective_toCircle one_ne_zero (hq.trans AddCircle.toCircle_zero.symm)
+  have h4 : p.toAdd.2.2.2 = 0 := by
+    apply Additive.toMul.injective
+    apply PontryaginDual.ext
+    intro b
+    have hq := heval (Multiplicative.ofAdd (0, 0, 0, b.toAdd))
+    dsimp only [elementaryDualPairVal] at hq
+    simp only [toAdd_ofAdd, PiLp.zero_apply, zero_mul, Finset.sum_const_zero,
+      Real.fourierChar_apply', mul_zero, Circle.exp_zero, one_mul, Pi.zero_apply,
+      AddCircle.toCircle_zero, one_zpow, zpow_zero, Finset.prod_const_one, ofAdd_toAdd] at hq
+    exact hq
+  exact Prod.ext h1 (Prod.ext h2 (Prod.ext h3 h4))
+
+private theorem fourierChar_sum {ι : Type*} (s : Finset ι) (f : ι → ℝ) :
+    Real.fourierChar (∑ i ∈ s, f i) = ∏ i ∈ s, Real.fourierChar (f i) := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp [Real.fourierChar_apply']
+  | insert a s ha ih =>
+    rw [Finset.sum_insert ha, Finset.prod_insert ha, ← ih]
+    simp only [Real.fourierChar_apply', mul_add, Circle.exp_add]
+
+/-- Paper: Example D.1.6.12, p. 1022. The dual of the elementary product exchanges the torus
+and lattice ranks. Its pairing in real lifts is the product of the Euclidean, torus, lattice
+and finite characters. -/
+theorem elementary_dual_coordinates :
+    let G := Multiplicative (ElementaryLieGroup m n r F)
+    let D := Multiplicative (ElementaryLieGroup m r n (Additive (PontryaginDual (Multiplicative F))))
+    ∃ e : D ≃ₜ* PontryaginDual G, ∀ x z a b ξ w j (φ : PontryaginDual (Multiplicative F)),
+      e (Multiplicative.ofAdd (elementaryCover (ξ, w) j (Additive.ofMul φ)))
+        (Multiplicative.ofAdd (elementaryCover (x, z) a b)) =
+        Real.fourierChar ((∑ i, x i * ξ i) + (∑ i, z i * (j i : ℝ)) + ∑ i, (a i : ℝ) * w i) *
+          φ (Multiplicative.ofAdd b) := by
+  let G := Multiplicative (ElementaryLieGroup m n r F)
+  let D := Multiplicative (ElementaryLieGroup m r n (Additive (PontryaginDual (Multiplicative F))))
+  let : Fact (0 < (1 : ℝ)) := ⟨zero_lt_one⟩
+  let pairing := elementaryDualPairing (m := m) (n := n) (r := r) (F := F)
+  have hCont : Continuous pairing :=
+    ContinuousMonoidHom.continuous_of_continuous_uncurry (show D → (G →ₜ* Circle) from pairing)
+      continuous_elementaryDualPairVal
+  have hInj : Function.Injective pairing := elementaryDualPairing_injective
+  obtain ⟨realDual, hRealDual⟩ := exists_realPontryaginDualEquiv
+  let circleEquiv : AddCircle (1 : ℝ) ≃ₜ Circle := AddCircle.homeomorphCircle one_ne_zero
+  let incR (i : Fin m) : Multiplicative ℝ →ₜ* G :=
+    { toFun := fun t ↦ Multiplicative.ofAdd (EuclideanSpace.single i t.toAdd, 0, 0, 0)
+      map_one' := by
+        apply Multiplicative.toAdd.injective
+        change (EuclideanSpace.single i (0 : ℝ), 0, 0, 0) = (0, 0, 0, 0)
+        refine Prod.ext ?_ rfl
+        ext k; simp [PiLp.single_apply]
+      map_mul' := fun s t ↦ by
+        apply Multiplicative.toAdd.injective
+        change (EuclideanSpace.single i (s.toAdd + t.toAdd), 0, 0, 0) =
+          (EuclideanSpace.single i s.toAdd + EuclideanSpace.single i t.toAdd, 0 + 0, 0 + 0, 0 + 0)
+        refine Prod.ext ?_ (Prod.ext (by simp) (Prod.ext (by simp) (by simp)))
+        ext k; by_cases hk : k = i <;> simp [hk]
+      continuous_toFun := by
+        have hSingle : Continuous (fun t : ℝ ↦ EuclideanSpace.single i t) := by
+          have hEq : (fun t : ℝ ↦ EuclideanSpace.single i t) =
+              fun t : ℝ ↦ t • EuclideanSpace.single i (1 : ℝ) := by
+            funext t; ext k; by_cases hk : k = i <;> simp [hk]
+          rw [hEq]
+          exact continuous_id.smul continuous_const
+        exact continuous_ofAdd.comp ((hSingle.comp continuous_toAdd).prodMk continuous_const) }
+  let incT (i : Fin n) : Multiplicative (AddCircle (1 : ℝ)) →ₜ* G :=
+    { toFun := fun z ↦ Multiplicative.ofAdd (0, Pi.single (M := fun _ : Fin n ↦ AddCircle (1 : ℝ)) i z.toAdd, 0, 0)
+      map_one' := by
+        apply Multiplicative.toAdd.injective
+        change (0, Pi.single (M := fun _ : Fin n ↦ AddCircle (1 : ℝ)) i (0 : AddCircle (1 : ℝ)), 0, 0) = (0, 0, 0, 0)
+        simp
+      map_mul' := fun u v ↦ by
+        apply Multiplicative.toAdd.injective
+        change (0, Pi.single (M := fun _ : Fin n ↦ AddCircle (1 : ℝ)) i (u.toAdd + v.toAdd), 0, 0) =
+          (0 + 0, Pi.single (M := fun _ : Fin n ↦ AddCircle (1 : ℝ)) i u.toAdd +
+            Pi.single (M := fun _ : Fin n ↦ AddCircle (1 : ℝ)) i v.toAdd, 0 + 0, 0 + 0)
+        refine Prod.ext (by simp) (Prod.ext ?_ (Prod.ext (by simp) (by simp)))
+        funext k; by_cases hk : k = i <;> simp [hk]
+      continuous_toFun := continuous_ofAdd.comp (continuous_const.prodMk
+        (((continuous_single (A := fun _ : Fin n ↦ AddCircle (1 : ℝ)) i).comp continuous_toAdd).prodMk continuous_const)) }
+  let incF : Multiplicative F →ₜ* G :=
+    { toFun := fun b ↦ Multiplicative.ofAdd (0, 0, 0, b.toAdd)
+      map_one' := rfl
+      map_mul' := fun b₁ b₂ ↦ by
+        apply Multiplicative.toAdd.injective
+        change (0, 0, 0, b₁.toAdd + b₂.toAdd) = (0 + 0, 0 + 0, 0 + 0, b₁.toAdd + b₂.toAdd)
+        simp
+      continuous_toFun := continuous_of_discreteTopology }
+  let ξFun (χ : PontryaginDual G) : EuclideanSpace ℝ (Fin m) :=
+    WithLp.toLp 2 fun i ↦ (realDual.symm (χ.comp (incR i))).toAdd
+  let WFun (χ : PontryaginDual G) (i : Fin r) : AddCircle (1 : ℝ) :=
+    circleEquiv.symm (χ (Multiplicative.ofAdd (0, 0, Pi.single i (1 : ℤ), 0)))
+  let jFun (χ : PontryaginDual G) (i : Fin n) : ℤ :=
+    (exists_addCircle_char_zpow (χ.comp (incT i))).choose
+  have hjSpec (χ : PontryaginDual G) (i : Fin n) (z : AddCircle (1 : ℝ)) :
+      χ (incT i (Multiplicative.ofAdd z)) = AddCircle.toCircle z ^ jFun χ i :=
+    (exists_addCircle_char_zpow (χ.comp (incT i))).choose_spec z
+  let invFun (χ : PontryaginDual G) : D :=
+    Multiplicative.ofAdd (ξFun χ, WFun χ, jFun χ, Additive.ofMul (χ.comp incF))
+  have hRightInv (χ : PontryaginDual G) : pairing (invFun χ) = χ := by
+    apply PontryaginDual.ext
+    intro q
+    obtain ⟨⟨x, Z, a, b⟩, rfl⟩ := Multiplicative.ofAdd.surjective q
+    have hξ (i : Fin m) (t : ℝ) : χ (incR i (Multiplicative.ofAdd t)) = Real.fourierChar (t * ξFun χ i) := by
+      have h := hRealDual (ξFun χ i) t
+      rw [mul_comm (ξFun χ i) t, ← Real.fourierChar_apply'] at h
+      change (χ.comp (incR i)) (Multiplicative.ofAdd t) = _
+      have heq : realDual (Multiplicative.ofAdd (ξFun χ i)) = χ.comp (incR i) := realDual.apply_symm_apply _
+      rw [← heq]
+      exact h
+    have hDecomp : (Multiplicative.ofAdd (x, Z, a, b) : G) = (∏ i : Fin m, incR i (Multiplicative.ofAdd (x i))) *
+        (∏ i : Fin n, incT i (Multiplicative.ofAdd (Z i))) *
+        (∏ i : Fin r, (Multiplicative.ofAdd (0, 0, Pi.single (M := fun _ : Fin r ↦ ℤ) i (1 : ℤ), 0) : G) ^ a i) *
+        incF (Multiplicative.ofAdd b) := by
+      apply Multiplicative.toAdd.injective
+      change (x, Z, a, b) = _
+      have hR : (∏ i : Fin m, incR i (Multiplicative.ofAdd (x i))).toAdd = (x, 0, 0, 0) := by
+        rw [toAdd_prod]
+        refine Prod.ext ?_ (Prod.ext ?_ (Prod.ext ?_ ?_))
+        · ext k
+          simp only [Prod.fst_sum, WithLp.ofLp_sum, Finset.sum_apply]
+          change (∑ i : Fin m, (EuclideanSpace.single i (x i) : EuclideanSpace ℝ (Fin m)) k) = x k
+          rw [Finset.sum_eq_single k]
+          · simp
+          · intro i _ hi; simp [Ne.symm hi]
+          · intro h; exact (h (Finset.mem_univ k)).elim
+        · rw [Prod.snd_sum, Prod.fst_sum]; exact Finset.sum_eq_zero fun _ _ ↦ rfl
+        · rw [Prod.snd_sum, Prod.snd_sum, Prod.fst_sum]; exact Finset.sum_eq_zero fun _ _ ↦ rfl
+        · rw [Prod.snd_sum, Prod.snd_sum, Prod.snd_sum]; exact Finset.sum_eq_zero fun _ _ ↦ rfl
+      have hT : (∏ i : Fin n, incT i (Multiplicative.ofAdd (Z i))).toAdd = (0, Z, 0, 0) := by
+        rw [toAdd_prod]
+        refine Prod.ext ?_ (Prod.ext ?_ (Prod.ext ?_ ?_))
+        · rw [Prod.fst_sum]; exact Finset.sum_eq_zero fun _ _ ↦ rfl
+        · funext k
+          simp only [Prod.snd_sum, Prod.fst_sum, Finset.sum_apply]
+          change (∑ i : Fin n, Pi.single (M := fun _ : Fin n ↦ AddCircle (1 : ℝ)) i (Z i) k) = Z k
+          rw [Finset.sum_eq_single k]
+          · simp
+          · intro i _ hi; simp [Pi.single_eq_of_ne (Ne.symm hi)]
+          · intro h; exact (h (Finset.mem_univ k)).elim
+        · rw [Prod.snd_sum, Prod.snd_sum, Prod.fst_sum]; exact Finset.sum_eq_zero fun _ _ ↦ rfl
+        · rw [Prod.snd_sum, Prod.snd_sum, Prod.snd_sum]; exact Finset.sum_eq_zero fun _ _ ↦ rfl
+      have hL : (∏ i : Fin r, (Multiplicative.ofAdd (0, 0, Pi.single (M := fun _ : Fin r ↦ ℤ) i (1 : ℤ), 0) : G) ^ a i).toAdd =
+          (0, 0, a, 0) := by
+        rw [toAdd_prod]
+        simp_rw [toAdd_zpow]
+        refine Prod.ext ?_ (Prod.ext ?_ (Prod.ext ?_ ?_))
+        · simp [Prod.fst_sum]
+        · simp [Prod.snd_sum, Prod.fst_sum]
+        · funext k
+          simp only [Prod.snd_sum, Prod.fst_sum, Finset.sum_apply]
+          change (∑ i : Fin r, (a i • Pi.single (M := fun _ : Fin r ↦ ℤ) i (1 : ℤ)) k) = a k
+          rw [Finset.sum_eq_single k]
+          · simp
+          · intro i _ hi; simp [Pi.single_eq_of_ne (Ne.symm hi)]
+          · intro h; exact (h (Finset.mem_univ k)).elim
+        · simp [Prod.snd_sum]
+      rw [toAdd_mul, toAdd_mul, toAdd_mul, hR, hT, hL]
+      change (x, Z, a, b) = (x + 0 + 0 + 0, 0 + Z + 0 + 0, 0 + 0 + a + 0, 0 + 0 + 0 + b)
+      simp
+    conv_rhs => rw [hDecomp]
+    rw [map_mul, map_mul, map_mul, map_prod, map_prod, map_prod]
+    simp_rw [map_zpow]
+    change Real.fourierChar (∑ i : Fin m, x i * ξFun χ i) *
+        (∏ i : Fin n, AddCircle.toCircle (Z i) ^ jFun χ i) *
+        (∏ i : Fin r, AddCircle.toCircle (WFun χ i) ^ a i) *
+        (χ.comp incF) (Multiplicative.ofAdd b) = _
+    congr 1; congr 1; congr 1
+    · simp_rw [hξ]
+      exact fourierChar_sum _ _
+    · refine Finset.prod_congr rfl fun i _ ↦ (hjSpec χ i (Z i)).symm
+    · refine Finset.prod_congr rfl fun i _ ↦ ?_
+      have hWi : AddCircle.toCircle (WFun χ i) = χ (Multiplicative.ofAdd (0, 0, Pi.single (M := fun _ : Fin r ↦ ℤ) i (1 : ℤ), 0)) := by
+        rw [← AddCircle.homeomorphCircle_apply one_ne_zero]
+        exact circleEquiv.apply_symm_apply _
+      rw [hWi]
+  have hLeftInv : Function.LeftInverse invFun pairing := fun p ↦ hInj (hRightInv (pairing p))
+  have hInvCont : Continuous invFun := by
+    apply continuous_ofAdd.comp
+    refine Continuous.prodMk ?_ (Continuous.prodMk ?_ (Continuous.prodMk ?_ ?_))
+    · exact (PiLp.homeomorph 2 (fun _ : Fin m ↦ ℝ)).symm.continuous.comp
+        (continuous_pi fun i ↦ continuous_toAdd.comp
+          (realDual.symm.continuous.comp (ContinuousMonoidHom.compLeft Circle (incR i)).continuous))
+    · have : ContinuousEvalConst (PontryaginDual G) G Circle :=
+        inferInstanceAs (ContinuousEvalConst (G →ₜ* Circle) G Circle)
+      exact continuous_pi fun i ↦ circleEquiv.symm.continuous.comp (continuous_eval_const _)
+    · have hjHom : ∀ χ₁ χ₂ : PontryaginDual G, jFun (χ₁ * χ₂) = jFun χ₁ + jFun χ₂ := by
+        intro χ₁ χ₂
+        exact congrArg (fun p : D ↦ p.toAdd.2.2.1)
+          (hInj ((hRightInv (χ₁ * χ₂)).trans
+            ((congrArg₂ (· * ·) (hRightInv χ₁).symm (hRightInv χ₂).symm).trans
+              (map_mul pairing _ _).symm)))
+      let jMon : PontryaginDual G →* Multiplicative (Fin n → ℤ) :=
+        { toFun := fun χ ↦ Multiplicative.ofAdd (jFun χ)
+          map_one' := congrArg Multiplicative.ofAdd (congrArg (fun p : D ↦ p.toAdd.2.2.1)
+            (hInj ((hRightInv 1).trans (map_one pairing).symm)))
+          map_mul' := fun χ₁ χ₂ ↦ congrArg Multiplicative.ofAdd (hjHom χ₁ χ₂) }
+      have hjMonCont : Continuous jMon := by
+        apply continuous_of_continuousAt_one jMon
+        rw [ContinuousAt, map_one, Filter.tendsto_def]
+        intro s hs
+        have h1s : (1 : Multiplicative (Fin n → ℤ)) ∈ s := mem_of_mem_nhds hs
+        have hArc : Circle.centeredArc (Real.pi / 2) ∈ 𝓝 (1 : Circle) := by
+          simpa using Circle.hasBasis_centeredArc_div_two_pow.mem_of_mem (i := 0) trivial
+        have hArcOpen : IsOpen (Circle.centeredArc (Real.pi / 2)) :=
+          Circle.isOpen_centeredArc (Real.pi / 2)
+        let K : Set G := ⋃ i : Fin n, range (incT i)
+        have hKcomp : IsCompact K := isCompact_iUnion fun i ↦ isCompact_range (incT i).continuous
+        let V : Set (PontryaginDual G) := {χ | MapsTo χ K (Circle.centeredArc (Real.pi / 2))}
+        have hVopen : IsOpen V :=
+          (ContinuousMap.isOpen_setOfPred_mapsTo hKcomp hArcOpen).preimage
+            (ContinuousMonoidHom.isInducing_toContinuousMap G Circle).continuous
+        have hV1 : (1 : PontryaginDual G) ∈ V := fun _ _ ↦ mem_of_mem_nhds hArc
+        refine Filter.mem_of_superset (hVopen.mem_nhds hV1) fun χ hχ ↦ ?_
+        have hj0 : jFun χ = 0 := by
+          funext i
+          by_contra hne
+          let t : ℝ := 1 / (2 * (jFun χ i : ℝ))
+          have hmem : incT i (Multiplicative.ofAdd (t : AddCircle (1 : ℝ))) ∈ K :=
+            mem_iUnion.mpr ⟨i, ⟨_, rfl⟩⟩
+          have harc := hχ hmem
+          rw [hjSpec χ i (t : AddCircle (1 : ℝ)), AddCircle.toCircle_apply_mk, div_one,
+            ← Circle.exp_zsmul, zsmul_eq_mul] at harc
+          have hneR : (jFun χ i : ℝ) ≠ 0 := Int.cast_ne_zero.mpr hne
+          have hpi : (jFun χ i : ℝ) * (2 * Real.pi * t) = Real.pi := by
+            dsimp only [t]; field_simp [hneR]
+          rw [hpi] at harc
+          have hlt := (Circle.mem_centeredArc (by linarith [Real.pi_pos] : Real.pi / 2 ≤ Real.pi)).mp harc
+          rw [Circle.arg_exp (by linarith [Real.pi_pos]) le_rfl, abs_of_pos Real.pi_pos] at hlt
+          linarith [Real.pi_pos]
+        show jMon χ ∈ s
+        change Multiplicative.ofAdd (jFun χ) ∈ s
+        rw [hj0]
+        exact h1s
+      exact continuous_toAdd.comp hjMonCont
+    · exact continuous_ofMul.comp (ContinuousMonoidHom.compLeft Circle incF).continuous
+  let e : D ≃ₜ* PontryaginDual G :=
+    { toFun := pairing
+      invFun := invFun
+      left_inv := hLeftInv
+      right_inv := hRightInv
+      map_mul' := map_mul pairing
+      continuous_toFun := hCont
+      continuous_invFun := hInvCont }
+  refine ⟨e, fun x z a b ξ w j φ ↦ ?_⟩
+  change Real.fourierChar (∑ i : Fin m, x i * ξ i) *
+      (∏ i : Fin n, AddCircle.toCircle (z i : AddCircle (1 : ℝ)) ^ j i) *
+      (∏ i : Fin r, AddCircle.toCircle (w i : AddCircle (1 : ℝ)) ^ a i) *
+      φ (Multiplicative.ofAdd b) = _
+  have h2 : (∏ i : Fin n, AddCircle.toCircle (z i : AddCircle (1 : ℝ)) ^ j i) =
+      Real.fourierChar (∑ i : Fin n, z i * (j i : ℝ)) := by
+    have hterm (i : Fin n) : AddCircle.toCircle (z i : AddCircle (1 : ℝ)) ^ j i =
+        Real.fourierChar (z i * (j i : ℝ)) := by
+      rw [AddCircle.toCircle_apply_mk, div_one, ← Circle.exp_zsmul, zsmul_eq_mul, Real.fourierChar_apply']
+      congr 1; ring
+    simp_rw [hterm]
+    exact (fourierChar_sum _ _).symm
+  have h3 : (∏ i : Fin r, AddCircle.toCircle (w i : AddCircle (1 : ℝ)) ^ a i) =
+      Real.fourierChar (∑ i : Fin r, (a i : ℝ) * w i) := by
+    have hterm (i : Fin r) : AddCircle.toCircle (w i : AddCircle (1 : ℝ)) ^ a i =
+        Real.fourierChar ((a i : ℝ) * w i) := by
+      rw [AddCircle.toCircle_apply_mk, div_one, ← Circle.exp_zsmul, zsmul_eq_mul, Real.fourierChar_apply']
+      congr 1; ring
+    simp_rw [hterm]
+    exact (fourierChar_sum _ _).symm
+  rw [h2, h3]
+  simp only [Real.fourierChar_apply', mul_add, Circle.exp_add]
+
+/-- Paper: Example D.1.6.12, p. 1022. A direction on the dual has unique real and torus
+velocities. Its symbol at a bidual evaluation is 2πi times their pairing with the real and
+lattice coordinates of the evaluation point. -/
+theorem bruhatDiffSymbol_elementary_dual
+    (direction : LCATopologicalLie (PontryaginDual (Multiplicative (ElementaryLieGroup m n r F)))) :
+    let e := (elementary_dual_coordinates (m := m) (n := n) (r := r) (F := F)).choose
+    ∃! v : EuclideanSpace ℝ (Fin m) × EuclideanSpace ℝ (Fin r),
+      (∀ t : ℝ, direction (Multiplicative.ofAdd t) =
+        e (Multiplicative.ofAdd (elementaryCover (t • v.1, t • v.2) 0 0))) ∧
+      ∀ g : ElementaryLieGroup m n r F,
+        bruhatDiffSymbol (bruhatDiffGenerator direction) (pontryaginDual_eval (Multiplicative.ofAdd g)) =
+          2 * ↑Real.pi * Complex.I *
+            (((∑ i, g.1 i * v.1 i) + ∑ j, (g.2.2.1 j : ℝ) * v.2 j : ℝ) : ℂ) := by
+  let G := Multiplicative (ElementaryLieGroup m n r F)
+  let D := Multiplicative (ElementaryLieGroup m r n (Additive (PontryaginDual (Multiplicative F))))
+  let e : D ≃ₜ* PontryaginDual G :=
+    (elementary_dual_coordinates (m := m) (n := n) (r := r) (F := F)).choose
+  have he := (elementary_dual_coordinates (m := m) (n := n) (r := r) (F := F)).choose_spec
+  let c : ℝ →+ ElementaryLieGroup m r n (Additive (PontryaginDual (Multiplicative F))) :=
+    AddMonoidHom.toMultiplicative.symm (e.symm.toMulEquiv.toMonoidHom.comp direction.toMonoidHom)
+  have hc : Continuous c := e.symm.continuous.comp direction.continuous
+  let cR := (AddMonoidHom.fst _ _).comp c
+  let cT := (AddMonoidHom.fst _ _).comp ((AddMonoidHom.snd _ _).comp c)
+  have hR (t : ℝ) : (c t).1 = t • (c 1).1 := by
+    change cR t = t • cR 1
+    simpa only [smul_eq_mul, mul_one] using map_real_smul cR hc.fst t (1 : ℝ)
+  choose w hw using fun i : Fin r ↦ exists_addCircle_coe_mul_eq
+    ((Pi.evalAddMonoidHom _ i).comp cT) ((continuous_apply i).comp hc.snd.fst)
+  have hD (t : ℝ) : (c t).2.2 = 0 := by
+    have h := hc.snd.snd.isConst_of_preconnectedSpace t 0
+    rw [map_zero c] at h
+    exact h
+  let v : EuclideanSpace ℝ (Fin m) × EuclideanSpace ℝ (Fin r) := ((c 1).1, WithLp.toLp 2 w)
+  have hcEq (t : ℝ) : c t = elementaryCover (t • v.1, t • v.2) 0 0 := by
+    refine Prod.ext (hR t) (Prod.ext ?_ (hD t))
+    funext i
+    exact (hw i t).symm
+  have hDir (t : ℝ) : direction (Multiplicative.ofAdd t) =
+      e (Multiplicative.ofAdd (elementaryCover (t • v.1, t • v.2) 0 0)) := by
+    rw [← hcEq t]
+    change direction (Multiplicative.ofAdd t) = e (e.symm (direction (Multiplicative.ofAdd t)))
+    rw [e.apply_symm_apply]
+  refine ⟨v, ⟨hDir, fun g ↦ ?_⟩, fun v' ⟨hDir', _⟩ ↦ ?_⟩
+  · rcases g with ⟨gx, gz, ga, gb⟩
+    obtain ⟨z, hz⟩ := elementaryCover_surjective ga gb gx gz
+    let s : ℝ := (∑ i, gx i * v.1 i) + ∑ j, (ga j : ℝ) * v.2 j
+    have hChar (t : ℝ) :
+        pontryaginDual_eval (Multiplicative.ofAdd (gx, gz, ga, gb)) (direction (Multiplicative.ofAdd t)) =
+          Real.fourierChar (s * t) := by
+      change direction (Multiplicative.ofAdd t) (Multiplicative.ofAdd (gx, gz, ga, gb)) = _
+      rw [hDir t, ← hz]
+      have h0 : (0 : Additive (PontryaginDual (Multiplicative F))) = Additive.ofMul 1 := rfl
+      rw [h0, he gx z ga gb (t • v.1) (t • v.2) 0 1]
+      have h1 : (1 : PontryaginDual (Multiplicative F)) (Multiplicative.ofAdd gb) = 1 := rfl
+      rw [h1, mul_one]
+      simp only [Pi.zero_apply, Int.cast_zero, mul_zero, Finset.sum_const_zero, add_zero]
+      congr 1
+      dsimp only [s]
+      simp only [PiLp.smul_apply, smul_eq_mul, add_mul, Finset.sum_mul]
+      congr 1
+      · refine Finset.sum_congr rfl fun _ _ ↦ by ring
+      · refine Finset.sum_congr rfl fun _ _ ↦ by ring
+    change deriv (fun t : ℝ ↦ (pontryaginDual_eval (Multiplicative.ofAdd (gx, gz, ga, gb))
+      (1 * direction (Multiplicative.ofAdd t)) : ℂ)) 0 = _
+    simp only [one_mul, hChar]
+    have hZero : deriv (fun t ↦ (Real.fourierChar t : ℂ)) 0 = 2 * ↑Real.pi * Complex.I := by
+      simpa only [Real.fourierChar_apply', mul_zero, Circle.exp_zero, Circle.coe_one, mul_one]
+        using Real.deriv_fourierChar 0
+    simpa only [mul_zero, hZero, Complex.real_smul, mul_comm (s : ℂ)] using
+      deriv_comp_mul_left s (fun t ↦ (Real.fourierChar t : ℂ)) 0
+  · have hEq (t : ℝ) :
+        elementaryCover (t • v'.1, t • v'.2) (0 : Fin n → ℤ)
+          (0 : Additive (PontryaginDual (Multiplicative F))) =
+        elementaryCover (t • v.1, t • v.2) (0 : Fin n → ℤ)
+          (0 : Additive (PontryaginDual (Multiplicative F))) :=
+      congrArg Multiplicative.toAdd (e.injective ((hDir' t).symm.trans (hDir t)))
+    refine Prod.ext ?_ ?_
+    · have h1 := congrArg Prod.fst (hEq 1)
+      simpa only [elementaryCover, one_smul] using h1
+    · ext j
+      have hcov : ((↑) : ℝ → AddCircle (1 : ℝ)) ∘ (fun t : ℝ ↦ t * v'.2 j) =
+          ((↑) : ℝ → AddCircle (1 : ℝ)) ∘ (fun t : ℝ ↦ t * v.2 j) := by
+        funext t
+        have ht := congrFun (congrArg (fun p ↦ p.2.1) (hEq t)) j
+        simpa only [Function.comp_def, elementaryCover, PiLp.smul_apply, smul_eq_mul] using ht
+      have hlin := (AddCircle.isCoveringMap_coe (1 : ℝ)).eq_of_comp_eq
+        (continuous_id.mul continuous_const) (continuous_id.mul continuous_const)
+        hcov 0 (by simp)
+      simpa only [Pi.mul_apply, id_eq, one_mul] using congrFun hlin 1
+
+end ElementaryDualCoordinates
+
+/-- Paper: Lemma D.1.6.13, p. 1022. A character is an eigenfunction of a word
 of first derivatives, with eigenvalue the product of the individual symbols. -/
 theorem bruhatDiffWord_character (w : List (LCATopologicalLie G))
     (χ : PontryaginDual G) (x : G) :
@@ -1513,7 +3512,7 @@ theorem bruhatDiffWord_character (w : List (LCATopologicalLie G))
       change bruhatDiffSymbol (bruhatDiffGenerator a) χ * ((bruhatDiffWord w).val f).val x = _
       rw [ih, List.map_cons, List.prod_cons, mul_assoc]
 
-/-- Paper: Lemma D.1.6.13, p. 769. The symbol of a word is the product
+/-- Paper: Lemma D.1.6.13, p. 1022. The symbol of a word is the product
 of its first-order symbols. -/
 theorem bruhatDiffSymbol_word (w : List (LCATopologicalLie G)) (χ : PontryaginDual G) :
     bruhatDiffSymbol (bruhatDiffWord w) χ =
@@ -1521,7 +3520,7 @@ theorem bruhatDiffSymbol_word (w : List (LCATopologicalLie G)) (χ : PontryaginD
   simpa only [bruhatDiffSymbol, map_one, Circle.coe_one, mul_one] using
     bruhatDiffWord_character w χ 1
 
-/-- Paper: Lemma D.1.6.13, p. 769. The symbol is invariant under every
+/-- Paper: Lemma D.1.6.13, p. 1022. The symbol is invariant under every
 compact subgroup of the dual. -/
 theorem bruhatDiffSymbol_compact_invariant (D : bruhatDiffAlgebra G)
     (K : Subgroup (PontryaginDual G)) (hK : IsCompact (K : Set (PontryaginDual G)))
@@ -1562,7 +3561,7 @@ theorem bruhatDiffSymbol_compact_invariant (D : bruhatDiffAlgebra G)
   change (↑(χ x * k.val x) : ℂ) = ↑(χ x)
   rw [hkx, mul_one]
 
-/-- Paper: Lemma D.1.6.14, p. 769. Real first-order operators correspond
+/-- Paper: Lemma D.1.6.14, p. 1023. Real first-order operators correspond
 bijectively and real-linearly to continuous real-valued homomorphisms on the dual.
 The exponential formula is the commutativity of the diagram on characters.
 Deviation: Real linearity is expressed by the pointwise laws on the target. -/
@@ -1574,7 +3573,7 @@ theorem bruhatDiffDegreeOne_frequency :
         D.val = bruhatFirstOrder a → ∀ χ (t : ℝ),
           Real.fourierChar ((σ D χ).toAdd * t) = χ (a (Multiplicative.ofAdd t)) :=
   by
-    obtain ⟨dual, hDual⟩ := lcaTopologicalLie_dual (G := G)
+    obtain ⟨dual, hDual⟩ := lcaTopologicalLie_dual_prev (G := G)
     obtain ⟨realDual, hRealDual⟩ := exists_realPontryaginDualEquiv
     have hPair (r : Multiplicative ℝ) (t : ℝ) :
         realDual r (Multiplicative.ofAdd t) = Real.fourierChar (r.toAdd * t) :=
@@ -1652,7 +3651,7 @@ theorem bruhatDiffDegreeOne_frequency :
       rw [show (c * (freq a χ).toAdd) * t.toAdd = (freq a χ).toAdd * (c * t.toAdd) by ring,
         hFreq]
 
-/-- Paper: Corollary D.1.6.15, p. 770. The first-order symbol is the real
+/-- Paper: Corollary D.1.6.15, p. 1024. The first-order symbol is the real
 frequency multiplied by 2πi. The frequency is identified by the character pairing. -/
 theorem bruhatDiffSymbol_generator (a : LCATopologicalLie G) (χ : PontryaginDual G)
     (r : ℝ) (hr : ∀ t : ℝ, Real.fourierChar (r * t) = χ (a (Multiplicative.ofAdd t))) :
@@ -2022,7 +4021,7 @@ private theorem integral_eq_normalized_compact_haar {H : Type*} [CommGroup H] [T
   rw [Measure.isHaarMeasure_eq_of_isProbabilityMeasure (Measure.haarMeasure U) η]
 
 /-- Compute the structural stage projection using any normalized Haar measure on its kernel. -/
-private theorem schwartzBruhatStageAverage_normalized (a : BruhatStructuralPair G)
+theorem schwartzBruhatStageAverage_normalized (a : BruhatStructuralPair G)
     (hK : IsCompact ((OrderDual.ofDual a.val.2 : Subgroup G) : Set G))
     (η : Measure ↥(OrderDual.ofDual a.val.2)) [η.IsHaarMeasure] [IsProbabilityMeasure η]
     (f : G → ℂ) (x : G) : schwartzBruhatStageAverage a f x =
@@ -2722,7 +4721,7 @@ private theorem bruhatSymbol_weight_bounded (e : ElementaryLCAPresentation G)
   exact (congrArg norm (congrArg₂ (· * ·) (hp x) hs.symm)).le.trans (hC (ψ x))
 
 include hTop hT2 hLC in
-/-- Paper: Lemma D.1.6.16, p. 770. On an elementary group a smooth function
+/-- Paper: Lemma D.1.6.16, p. 1024. On an elementary group a smooth function
 is Schwartz exactly when each symbol times each differentiated function is
 continuous and globally bounded. The dual symbols are evaluated through biduality. -/
 theorem mem_schwartzBruhat_iff_bruhatDiff_bounded (e : ElementaryLCAPresentation G)
@@ -3092,7 +5091,7 @@ private theorem fullBruhatStage_average (hG : IsCompactlyGeneratedGroup G) (hk :
   rw [ite_eq_left (Subgroup.mem_top x), Measure.isHaarMeasure_eq_of_isProbabilityMeasure (Measure.haarMeasure U) μK]
   simp_rw [mul_comm _ x]
 
-/-- Paper: Lemma D.1.6.18, p. 772. Normalized Haar averaging over a compact
+/-- Paper: Lemma D.1.6.18, p. 1026. Normalized Haar averaging over a compact
 subgroup of an elementary group gives a continuous surjection of Schwartz spaces. -/
 theorem elementary_schwartzBruhat_average (e : ElementaryLCAPresentation G)
     (hK : IsCompact (K : Set G)) (μK : Measure K) [μK.IsHaarMeasure] [IsProbabilityMeasure μK] :
@@ -3148,7 +5147,7 @@ end CompactAveraging
 section FibreIntegral
 
 omit hTop hT2 hLC in
-/-- Paper: Definition D.1.3.1, p. 750. An elementary Schwartz function is continuous
+/-- Paper: Definition D.1.3.1, p. 987. An elementary Schwartz function is continuous
 on the elementary group. Its lifts along the covering map are smooth on each discrete
 fibre, and the covering map is open. -/
 theorem elementarySchwartz_continuous {m n r : ℕ} {F : Type*} [AddCommGroup F]
@@ -3185,7 +5184,7 @@ theorem elementarySchwartz_continuous {m n r : ℕ} {F : Type*} [AddCommGroup F]
     (continuous_fst.prodMk (continuous_fst.comp continuous_snd))).continuousAt.congr heq.symm
 
 omit hTop hT2 hLC in
-/-- Paper: Definition D.1.5.1(1), p. 760. A good subgroup is compact. It is the
+/-- Paper: Definition D.1.5.1(1), p. 1004. A good subgroup is compact. It is the
 annihilator of its open annihilator (Lemma D.1.4.6(1)), and by duality the annihilator
 of an open subgroup of the dual is compact (Lemma D.1.4.6(4)). -/
 theorem IsBruhatGoodSubgroup.isCompact [IsTopologicalGroup G] [T2Space G]
@@ -3215,14 +5214,10 @@ theorem isCompactlyGeneratedGroup_of_surjective {X : Type*} [CommGroup X] [Topol
     rwa [map_one] at this
   · rw [← MonoidHom.map_closure, hGen, Subgroup.map_top_of_surjective f hs]
 
-/-- Paper: Theorem D.1.7.1, p. 776. The images of the two subgroups of a structural
+/-- Paper: Theorem D.1.7.1, p. 1033. The images of the two subgroups of a structural
 pair in the quotient by a closed subgroup form a structural pair of the quotient.
 The image of the good subgroup is compact, and its annihilator is a closed subgroup
-of the compactly generated annihilator of the good subgroup.
-
-Deviation: The first proof paragraph on p. 776 prints $k'k/k'$ as the compact subgroup in the
-pair for $G/k$. We use the image $k'k/k$ of $k'$.
--/
+of the compactly generated annihilator of the good subgroup. -/
 theorem BruhatStructuralPair.exists_quotient (hK : IsClosed (K : Set G))
     (a : BruhatStructuralPair G) :
     ∃ b : BruhatStructuralPair (G ⧸ K),
@@ -3309,14 +5304,10 @@ theorem BruhatStructuralPair.exists_quotient (hK : IsClosed (K : Set G))
           (ε.continuous.comp continuous_subtype_val)).subtype_mk _).subtype_mk _ }
   · exact Subgroup.map_mono hCH
 
-/-- Paper: Theorem D.1.7.1, p. 776. When the structural pair `b` of the quotient by `K`
+/-- Paper: Theorem D.1.7.1, p. 1033. When the structural pair `b` of the quotient by `K`
 is the image of the structural pair `a`, the quotient map of `G` induces a continuous,
 open and surjective homomorphism from the elementary quotient of `a` to that of `b`.
-Its kernel is the image of `K ∩ a.val.1`.
-
-Deviation: The displayed map on p. 776 averages over $k'k/k'$. The kernel on the source stage
-$\Gamma'/k'$ is the image $(k\cap\Gamma')k'/k'$.
--/
+Its kernel is the image of `K ∩ a.val.1`. -/
 theorem BruhatStructuralPair.exists_quotient_hom (a : BruhatStructuralPair G)
     (b : BruhatStructuralPair (G ⧸ K))
     (hb₁ : b.val.1 = a.val.1.map (QuotientGroup.mk' K))
@@ -3744,17 +5735,11 @@ private theorem fiberIntegral_charts {A V : Type*} [CommGroup A] [TopologicalSpa
 
 end
 
--- TODO(paper-gap): The proof of D.1.7.1 cites Lemma D.1.6.18 for the elementary case,
--- but that lemma only averages over compact subgroups. The kernel below can be
--- noncompact, as for ℤ ⊂ ℝ, where the coset integral is a periodization.
-
 omit hTop hT2 hLC in
-/-- Paper: Lemma D.1.6.18 and Theorem D.1.7.1, pp. 772 and 776. On an elementary group,
+/-- Paper: Theorem D.1.7.1, p. 1033. On an elementary group,
 the integral of a Schwartz function along the kernel of a continuous, open and surjective
 homomorphism onto another elementary group exists on every coset, and is a Schwartz
-function on the target.
-Deviation: The kernel is any closed subgroup, not only a compact one. The target
-presentation is arbitrary. -/
+function on the target. -/
 theorem elementary_fiberIntegral {A B : Type*} [CommGroup A] [TopologicalSpace A]
     [IsTopologicalGroup A] [T2Space A] [LocallyCompactSpace A] [MeasurableSpace A]
     [BorelSpace A] [CommGroup B] [TopologicalSpace B]
@@ -3878,7 +5863,279 @@ variable (μ : Measure G) [hHaar : μ.IsHaarMeasure] [hRegular : μ.Regular]
 
 include hBorel hHaar hRegular
 
-/-- Paper: Lemma D.1.6.19(1), p. 773. An invariant differential operator
+section L2NormHelpers
+
+omit hTop hT2 hLC hBorel hHaar hRegular
+
+/-- Relate `∫ ‖f‖^2` to `eLpNorm f 2` for an `L²` function. -/
+private theorem integral_norm_sq_eq_eLpNorm_sq {X : Type*} [MeasurableSpace X] {μ : Measure X}
+    {f : X → ℂ} (hf : MemLp f 2 μ) :
+    ∫ x, ‖f x‖ ^ 2 ∂μ = (eLpNorm f 2 μ).toReal ^ 2 := by
+  have h1 : eLpNorm f 2 μ = (∫⁻ x, ‖f x‖ₑ ^ (2 : ℝ) ∂μ) ^ (1 / (2 : ℝ)) := by
+    simp [eLpNorm, eLpNorm', hf.aestronglyMeasurable]
+  have h2 : (eLpNorm f 2 μ) ^ (2 : ℝ) = ∫⁻ x, ‖f x‖ₑ ^ (2 : ℝ) ∂μ := by
+    rw [h1, ← ENNReal.rpow_mul]
+    norm_num
+  have h3 : ∫⁻ x, ‖f x‖ₑ ^ (2 : ℝ) ∂μ = ∫⁻ x, ENNReal.ofReal (‖f x‖ ^ 2) ∂μ := by
+    refine lintegral_congr fun x ↦ ?_
+    rw [ENNReal.rpow_two, ← ofReal_norm, ← ENNReal.ofReal_pow (norm_nonneg _)]
+  have hInt : Integrable (fun x ↦ ‖f x‖ ^ 2) μ :=
+    (memLp_two_iff_integrable_sq_norm hf.aestronglyMeasurable).mp hf
+  have h4 := ofReal_integral_eq_lintegral_ofReal hInt (.of_forall fun x ↦ sq_nonneg _)
+  have hEq : ENNReal.ofReal (∫ x, ‖f x‖ ^ 2 ∂μ) = (eLpNorm f 2 μ) ^ (2 : ℝ) := by
+    rw [h4, ← h3, h2]
+  have htoReal := congrArg ENNReal.toReal hEq
+  rw [ENNReal.toReal_ofReal (integral_nonneg fun x ↦ sq_nonneg _),
+    ENNReal.rpow_two, ENNReal.toReal_pow] at htoReal
+  exact htoReal
+
+/-- Positive `L²` integral of a continuous function with compact support nonzero at `1`. -/
+private theorem integral_norm_sq_pos_of_continuous_pos {X : Type*} [CommGroup X] [TopologicalSpace X]
+    [IsTopologicalGroup X] [T2Space X] [LocallyCompactSpace X] [MeasurableSpace X] [BorelSpace X]
+    (μ : Measure X) [μ.IsHaarMeasure] {f : X → ℂ} (hfC : Continuous f) (hfK : HasCompactSupport f)
+    (hf1 : f 1 ≠ 0) :
+    0 < ∫ x, ‖f x‖ ^ 2 ∂μ := by
+  have hf₂ : MemLp f 2 μ := hfC.memLp_of_hasCompactSupport (p := 2) hfK
+  rw [integral_norm_sq_eq_eLpNorm_sq hf₂]
+  have hne : eLpNorm f 2 μ ≠ 0 := by
+    intro hzero
+    have hae := (eLpNorm_eq_zero_iff (by norm_num : (2 : ℝ≥0∞) ≠ 0)).mp hzero
+    have hEq : f = 0 := Measure.eq_of_ae_eq hae hfC continuous_const
+    exact hf1 (congrFun hEq 1)
+  exact sq_pos_of_pos (ENNReal.toReal_pos hne hf₂.eLpNorm_ne_top)
+
+end L2NormHelpers
+
+/-- Paper: Lemma D.1.6.18, p. 1026. In Q = G/k and its open subgroup H = Γ/k, restriction
+of characters has kernel Γ⊥. The Haar measure on this kernel determined by the two
+Plancherel measures via Weil integration has mass one. Conversely, probability Haar on the
+kernel gives the Plancherel measure on the dual of H under the restriction isomorphism. -/
+theorem structural_dual_kernel_probability (a : BruhatStructuralPair G) :
+    let K := OrderDual.ofDual a.val.2
+    let Q := G ⧸ K
+    let H := a.val.1.map (QuotientGroup.mk' K)
+    let inc : H →ₜ* Q := ⟨H.subtype, continuous_subtype_val⟩
+    let res := PontryaginDual.map inc
+    let J := res.ker
+    let r := QuotientGroup.lift J res.toMonoidHom le_rfl
+    letI : MeasurableSpace Q := borel _
+    letI : MeasurableSpace (PontryaginDual Q) := borel _
+    letI : MeasurableSpace (PontryaginDual H) := borel _
+    letI : MeasurableSpace (PontryaginDual Q ⧸ J) := borel _
+    ∀ (μK : Measure K) [μK.IsHaarMeasure] [IsProbabilityMeasure μK]
+      (μQ : Measure Q), IsWeilQuotientMeasure K μ μK μQ →
+      ∀ (νQ : Measure (PontryaginDual Q)), IsLCAPlancherelMeasure μQ νQ →
+      ∀ (νJ : Measure J) [νJ.IsHaarMeasure] (νH : Measure (PontryaginDual Q ⧸ J)),
+        IsWeilQuotientMeasure J νQ νJ νH →
+        (IsLCAPlancherelMeasure (μQ.comap (Subtype.val : H → Q)) (νH.map r) ↔
+          IsProbabilityMeasure νJ) := by
+  intro K Q H inc res J r
+  let : MeasurableSpace Q := borel _
+  let : MeasurableSpace (PontryaginDual Q) := borel _
+  let : MeasurableSpace (PontryaginDual H) := borel _
+  let : MeasurableSpace (PontryaginDual Q ⧸ J) := borel _
+  intro μK _ _ μQ hQ νQ hνQ νJ _ νH hνH
+  have hKcomp : IsCompact (K : Set G) := IsBruhatGoodSubgroup.isCompact a.property.2.2.1
+  let : T1Space Q := QuotientGroup.t1Space_iff.mpr hKcomp.isClosed
+  let : LocallyCompactSpace Q := QuotientGroup.isOpenQuotientMap_mk.locallyCompactSpace
+  let : BorelSpace Q := ⟨rfl⟩
+  let : BorelSpace (PontryaginDual Q) := ⟨rfl⟩
+  let : BorelSpace (PontryaginDual H) := ⟨rfl⟩
+  let : BorelSpace (PontryaginDual Q ⧸ J) := ⟨rfl⟩
+  have hHopen : IsOpen (H : Set Q) := by
+    have hEq : (H : Set Q) = QuotientGroup.mk '' (a.val.1 : Set G) := rfl
+    rw [hEq]
+    exact QuotientGroup.isOpenMap_coe _ a.property.1
+  have hHclosed : IsClosed (H : Set Q) := H.isClosed_of_isOpen hHopen
+  let : LocallyCompactSpace H := hHopen.isOpenEmbedding_subtypeVal.locallyCompactSpace
+  let : BorelSpace H := Subtype.borelSpace (p := fun x : Q ↦ x ∈ H)
+  let : μQ.IsHaarMeasure := hQ.1
+  let : μQ.Regular := hQ.2.1
+  let : νQ.IsHaarMeasure := hνQ.1
+  let : νQ.Regular := hνQ.2.1
+  let : νH.IsHaarMeasure := hνH.1
+  let : νH.Regular := hνH.2.1
+  let μH : Measure H := μQ.comap (Subtype.val : H → Q)
+  let : μH.IsHaarMeasure :=
+    Measure.IsHaarMeasure.comap (mH := ContinuousMul.measurableMul) μQ (f := H.subtype)
+      hHopen.isOpenEmbedding_subtypeVal
+  let : μH.Regular := Measure.Regular.comap' μQ hHopen.isOpenEmbedding_subtypeVal
+  have hJeq : J = lcaAnnihilator H := by
+    ext χ
+    change res χ = 1 ↔ χ ∈ lcaAnnihilator H
+    rw [mem_lcaAnnihilator_iff]
+    exact ⟨fun h x ↦ congrArg (fun ψ : PontryaginDual H ↦ ψ x) h,
+      fun h ↦ PontryaginDual.ext fun x ↦ h x⟩
+  have hJcomp : IsCompact (J : Set (PontryaginDual Q)) :=
+    hJeq ▸ isCompact_lcaAnnihilator H hHopen
+  have hJclosed : IsClosed (J : Set (PontryaginDual Q)) := hJcomp.isClosed
+  let : CompactSpace J := isCompact_iff_compactSpace.mp hJcomp
+  let : T1Space (PontryaginDual Q ⧸ J) := QuotientGroup.t1Space_iff.mpr hJclosed
+  let : LocallyCompactSpace (PontryaginDual Q ⧸ J) :=
+    QuotientGroup.isOpenQuotientMap_mk.locallyCompactSpace
+  obtain ⟨eR₀, heR₀⟩ := lcaDualQuotient_equiv_subgroupDual (G := Q) H hHclosed
+  let qCast : (PontryaginDual Q ⧸ J) ≃ₜ* (PontryaginDual Q ⧸ lcaAnnihilator H) :=
+    { QuotientGroup.quotientMulEquivOfEq hJeq with
+      continuous_toFun := by
+        refine (QuotientGroup.isQuotientMap_mk J).continuous_iff.mpr ?_
+        exact QuotientGroup.continuous_mk
+      continuous_invFun := by
+        refine (QuotientGroup.isQuotientMap_mk (lcaAnnihilator H)).continuous_iff.mpr ?_
+        exact QuotientGroup.continuous_mk }
+  let rEquiv : (PontryaginDual Q ⧸ J) ≃ₜ* PontryaginDual H := qCast.trans eR₀
+  have hrEq : (r : (PontryaginDual Q ⧸ J) → PontryaginDual H) = rEquiv := by
+    funext z
+    obtain ⟨χ, rfl⟩ := QuotientGroup.mk_surjective z
+    apply PontryaginDual.ext
+    intro x
+    exact (heR₀ χ x).symm
+  let : (νH.map r).IsHaarMeasure := by
+    rw [hrEq]
+    exact rEquiv.toMulEquiv.isHaarMeasure_map νH rEquiv.continuous rEquiv.symm.continuous
+  let : (νH.map r).Regular := by
+    rw [hrEq]
+    exact Measure.Regular.map rEquiv.toHomeomorph
+  obtain ⟨νH₀, hνH₀, hνH₀_uniq⟩ := lcaPlancherelMeasure_existsUnique μH
+  let : νH₀.IsHaarMeasure := hνH₀.1
+  let : νH₀.Regular := hνH₀.2.1
+  let c : ℝ≥0 := (νH.map r).haarScalarFactor νH₀
+  have hcEq : νH.map r = c • νH₀ := Measure.isMulLeftInvariant_eq_smul_of_regular _ _
+  have hcPos : 0 < c := Measure.haarScalarFactor_pos_of_isHaarMeasure _ _
+  obtain ⟨g, hgK, -, hg1⟩ := exists_continuous_nonneg_pos (1 : H)
+  let h : H → ℂ := fun x ↦ g x
+  have hhC : Continuous h := Complex.continuous_ofReal.comp g.continuous
+  have hhK : HasCompactSupport h := hgK.comp_left Complex.ofReal_zero
+  have hh₁ : Integrable h μH := hhC.integrable_of_hasCompactSupport hhK
+  have hh₂ : MemLp h 2 μH := hhC.memLp_of_hasCompactSupport (p := 2) hhK
+  classical
+  let hExt : Q → ℂ := fun y ↦ if hy : y ∈ H then h ⟨y, hy⟩ else 0
+  have hhExtC : Continuous hExt := by
+    rw [continuous_iff_continuousAt]
+    intro y
+    by_cases hy : y ∈ H
+    · have hSub : Continuous (hExt ∘ (Subtype.val : H → Q)) := by
+        have hEq : hExt ∘ (Subtype.val : H → Q) = h := funext fun x ↦ dite_eq_left x.property
+        rw [hEq]
+        exact hhC
+      exact hHopen.isOpenEmbedding_subtypeVal.continuousAt_iff.mp
+        (hSub.continuousAt (x := (⟨y, hy⟩ : H)))
+    · have hCompl : (H : Set Q)ᶜ ∈ 𝓝 y := hHclosed.isOpen_compl.mem_nhds hy
+      exact (continuousAt_const (y := (0 : ℂ))).congr
+        (Filter.eventually_of_mem hCompl fun z hz ↦
+          (show hExt z = 0 from dite_eq_right (show z ∉ H from hz)).symm)
+  have hhExtK : HasCompactSupport hExt := by
+    refine HasCompactSupport.intro (hhK.image continuous_subtype_val) fun y hy ↦ ?_
+    dsimp only [hExt]
+    by_cases hyH : y ∈ H
+    · rw [dite_eq_left hyH]
+      exact image_eq_zero_of_notMem_tsupport fun hm ↦ hy ⟨⟨y, hyH⟩, hm, rfl⟩
+    · exact dite_eq_right hyH
+  have hhExt₁ : Integrable hExt μQ := hhExtC.integrable_of_hasCompactSupport hhExtK
+  have hhExt₂ : MemLp hExt 2 μQ := hhExtC.memLp_of_hasCompactSupport (p := 2) hhExtK
+  have hFourierEq (χ : PontryaginDual Q) : lcaFourier μQ hExt χ = lcaFourier μH h (res χ) := by
+    unfold lcaFourier
+    rw [← setIntegral_eq_integral_of_forall_compl_eq_zero (s := (H : Set Q))
+      (fun y hy ↦ by dsimp only [hExt]; rw [dite_eq_right (show y ∉ H from hy), zero_mul])]
+    rw [← integral_subtype_comap hHopen.measurableSet]
+    refine integral_congr_ae (.of_forall fun x : H ↦ ?_)
+    dsimp only [hExt]
+    rw [dite_eq_left x.property]
+    rfl
+  have hNormEq : ∫ y : Q, ‖hExt y‖ ^ 2 ∂μQ = ∫ x : H, ‖h x‖ ^ 2 ∂μH := by
+    rw [← setIntegral_eq_integral_of_forall_compl_eq_zero (s := (H : Set Q))
+      (fun y hy ↦ by dsimp only [hExt]; rw [dite_eq_right (show y ∉ H from hy)]; simp)]
+    rw [← integral_subtype_comap hHopen.measurableSet]
+    refine integral_congr_ae (.of_forall fun x : H ↦ ?_)
+    dsimp only [hExt]
+    rw [dite_eq_left x.property]
+  have hPlanchQ := hνQ.2.2 hExt hhExt₁ hhExt₂
+  have hPlanchH := hνH₀.2.2 h hh₁ hh₂
+  let I : ℝ := ∫ x : H, ‖h x‖ ^ 2 ∂μH
+  have hIpos : 0 < I := integral_norm_sq_pos_of_continuous_pos μH hhC hhK (Complex.ofReal_ne_zero.mpr hg1)
+  have hIQ : ∫ χ : PontryaginDual Q, ‖lcaFourier μQ hExt χ‖ ^ 2 ∂νQ = I := by
+    rw [integral_norm_sq_eq_eLpNorm_sq hPlanchQ.1, hPlanchQ.2,
+      ← integral_norm_sq_eq_eLpNorm_sq hhExt₂, hNormEq]
+  have hIH : ∫ ψ : PontryaginDual H, ‖lcaFourier μH h ψ‖ ^ 2 ∂νH₀ = I := by
+    rw [integral_norm_sq_eq_eLpNorm_sq hPlanchH.1, hPlanchH.2,
+      ← integral_norm_sq_eq_eLpNorm_sq hh₂]
+  let F : PontryaginDual Q → ℂ := fun χ ↦ ((‖lcaFourier μQ hExt χ‖ ^ 2 : ℝ) : ℂ)
+  have hFint : Integrable F νQ :=
+    ((memLp_two_iff_integrable_sq_norm hPlanchQ.1.aestronglyMeasurable).mp hPlanchQ.1).ofReal
+  have hWeil := (weilQuotientIntegral_L1 J hJclosed νQ νJ νH hνH hFint).2.2
+  have hFcoset (z : PontryaginDual Q ⧸ J) :
+      lcaCosetIntegral J νJ F z = (νJ.real univ : ℂ) * ((‖lcaFourier μH h (r z)‖ ^ 2 : ℝ) : ℂ) := by
+    unfold lcaCosetIntegral
+    have hconst (j : J) : F (z.out * j.val) = ((‖lcaFourier μH h (r z)‖ ^ 2 : ℝ) : ℂ) := by
+      dsimp only [F]
+      rw [hFourierEq, map_mul res]
+      have hj1 : res j.val = 1 := j.property
+      rw [hj1, mul_one]
+      have hz : res z.out = r z := by
+        have hout : QuotientGroup.mk z.out = z := QuotientGroup.out_eq' z
+        conv_rhs => rw [← hout]
+        rfl
+      rw [hz]
+    simp_rw [hconst, integral_const, Complex.real_smul]
+  have hIntEq : (I : ℂ) = ((νJ.real univ * (c : ℝ) : ℝ) : ℂ) * (I : ℂ) := by
+    have hL : ∫ χ, F χ ∂νQ = (I : ℂ) := by
+      have hc1 := Complex.ofRealCLM.integral_comp_comm
+        ((memLp_two_iff_integrable_sq_norm hPlanchQ.1.aestronglyMeasurable).mp hPlanchQ.1)
+      exact hc1.trans (congrArg Complex.ofReal hIQ)
+    have hR : ∫ ψ, ((‖lcaFourier μH h ψ‖ ^ 2 : ℝ) : ℂ) ∂νH₀ = (I : ℂ) := by
+      have hc2 := Complex.ofRealCLM.integral_comp_comm
+        ((memLp_two_iff_integrable_sq_norm hPlanchH.1.aestronglyMeasurable).mp hPlanchH.1)
+      exact hc2.trans (congrArg Complex.ofReal hIH)
+    calc (I : ℂ)
+        = ∫ χ, F χ ∂νQ := hL.symm
+      _ = ∫ z, lcaCosetIntegral J νJ F z ∂νH := hWeil
+      _ = (νJ.real univ : ℂ) * ∫ z, ((‖lcaFourier μH h (r z)‖ ^ 2 : ℝ) : ℂ) ∂νH := by
+          simp_rw [hFcoset, integral_const_mul]
+      _ = (νJ.real univ : ℂ) * ∫ ψ, ((‖lcaFourier μH h ψ‖ ^ 2 : ℝ) : ℂ) ∂(νH.map r) := by
+          congr 1
+          rw [hrEq]
+          exact (rEquiv.toHomeomorph.isClosedEmbedding.integral_map
+            (fun ψ ↦ ((‖lcaFourier μH h ψ‖ ^ 2 : ℝ) : ℂ))).symm
+      _ = ((νJ.real univ * (c : ℝ) : ℝ) : ℂ) * (I : ℂ) := by
+          rw [hcEq, integral_smul_nnreal_measure]
+          change (νJ.real univ : ℂ) * ((c : ℝ) • ∫ ψ, ((‖lcaFourier μH h ψ‖ ^ 2 : ℝ) : ℂ) ∂νH₀) = _
+          rw [Complex.real_smul, hR]
+          push_cast
+          ring
+  have hProd : νJ.real univ * (c : ℝ) = 1 := by
+    have hReal := Complex.ofReal_injective (by simpa only [← Complex.ofReal_mul] using hIntEq)
+    have h1 : (νJ.real univ * (c : ℝ)) * I = 1 * I := by linarith
+    exact mul_right_cancel₀ hIpos.ne' h1
+  have hJfin : νJ univ ≠ ⊤ := measure_ne_top νJ univ
+  constructor
+  · intro hPlanch
+    have heq : νH.map r = νH₀ := hνH₀_uniq _ hPlanch
+    have hc1 : c = 1 := by
+      obtain ⟨U, hU, hU1⟩ := exists_compact_mem_nhds (1 : PontryaginDual H)
+      have hUpos : 0 < νH₀ U :=
+        (isOpen_interior.measure_pos νH₀ ⟨1, mem_interior_iff_mem_nhds.mpr hU1⟩).trans_le
+          (measure_mono interior_subset)
+      have hUfin : νH₀ U ≠ ⊤ := (hU.measure_lt_top (μ := νH₀)).ne
+      have hm := congrArg (fun m : Measure (PontryaginDual H) ↦ m U) (hcEq.symm.trans heq)
+      simp only [smul_apply] at hm
+      exact ENNReal.coe_injective ((ENNReal.mul_left_inj hUpos.ne' hUfin).mp (hm.trans (one_mul _).symm))
+    have hreal1 : νJ.real univ = 1 := by
+      rw [hc1, NNReal.coe_one, mul_one] at hProd
+      exact hProd
+    refine ⟨?_⟩
+    rw [← ENNReal.ofReal_toReal hJfin]
+    change ENNReal.ofReal (νJ.real univ) = 1
+    rw [hreal1, ENNReal.ofReal_one]
+  · intro hProb
+    have hreal1 : νJ.real univ = 1 := by
+      simp [Measure.real, hProb.measure_univ]
+    have hc1 : c = 1 := by
+      apply NNReal.coe_injective
+      rw [hreal1, one_mul] at hProd
+      exact hProd
+    rw [hcEq, hc1, one_smul]
+    exact hνH₀
+
+/-- Paper: Lemma D.1.6.19(1), p. 1028. An invariant differential operator
 preserves Schwartz–Bruhat functions, and on the Fourier side it acts by
 multiplication by its symbol. Both integrals are defined on integrable functions. -/
 theorem lcaFourier_bruhatDiff (D : bruhatDiffAlgebra G) (f : SchwartzBruhat G) :
@@ -4448,7 +6705,7 @@ end FourierStages
 
 end FourierTransform
 
-/-- Paper: Lemma D.1.6.19(2), p. 773. The Fourier integral maps Schwartz–Bruhat functions
+/-- Paper: Lemma D.1.6.19(2), p. 1028. The Fourier integral maps Schwartz–Bruhat functions
 on `G` to Schwartz–Bruhat functions on the dual, by a continuous linear map.
 This is the first assertion of part (2); the isomorphism property is deduced from it below. -/
 theorem schwartzBruhat_fourier_continuousLinear :
@@ -4526,7 +6783,7 @@ private theorem exists_schwartzBruhat_inverseFourier (ν : Measure (PontryaginDu
   change g χ * star ((c x χ : Circle) : ℂ) = g χ * (χ x : ℂ)
   rw [hc, Circle.coe_inv_eq_conj, Complex.star_def, Complex.conj_conj]
 
-/-- Paper: Lemma D.1.6.19(2), p. 773. The Fourier integral gives a continuous
+/-- Paper: Lemma D.1.6.19(2), p. 1028. The Fourier integral gives a continuous
 linear isomorphism of the two Schwartz–Bruhat spaces. -/
 theorem schwartzBruhat_fourier_equiv :
     ∃ F : SchwartzBruhat G ≃L[ℂ] SchwartzBruhat (PontryaginDual G),
@@ -4580,16 +6837,177 @@ private theorem schwartzBruhat_inverse_integral (ν : Measure (PontryaginDual G)
     Measure.eq_of_ae_eq ((hF.trans hg₂.coeFn_toLp).trans (.of_forall fun y ↦ (hb y).symm)) F.continuous b.continuous
   exact (hb x).symm.trans ((congrFun heq x).symm.trans (hFx x))
 
--- TODO(paper-gap): (D.1.6.25) has different domains on its two sides. Its right side
--- is an inverse transform on G, whereas the left side is a Fourier transform on the dual.
--- The direction of the Fourier transform on the right in (D.1.6.26) is also reversed.
--- The footnotes on pp. 771, 773 and 775 leave the measure comparison to be checked.
+/-- Paper: Lemma D.1.6.19(3), p. 1028. For x in the open stage, the probability average over
+the compact kernel equals the absolutely convergent inverse Fourier integral over its annihilator,
+with the restricted ambient Plancherel measure. -/
+theorem lcaFourier_structural_projector_inversion (a : BruhatStructuralPair G)
+    (μK : Measure ↥(OrderDual.ofDual a.val.2)) [μK.IsHaarMeasure] [IsProbabilityMeasure μK]
+    (ν : Measure (PontryaginDual G)) (hν : IsLCAPlancherelMeasure μ ν)
+    (f : SchwartzBruhat G) (x : a.val.1) :
+    let K := OrderDual.ofDual a.val.2
+    let F := fun χ : PontryaginDual G ↦ lcaFourier μ f χ * (χ x.val : ℂ)
+    Integrable (fun k : K ↦ f (x.val * k.val)) μK ∧
+      IntegrableOn F (lcaAnnihilator K) ν ∧
+      schwartzBruhatStageAverage a f x.val = ∫ χ in lcaAnnihilator K, F χ ∂ν := by
+  classical
+  let : BorelSpace (PontryaginDual G) := ⟨rfl⟩
+  let K := OrderDual.ofDual a.val.2
+  let F := fun χ : PontryaginDual G ↦ lcaFourier μ f χ * (χ x.val : ℂ)
+  have hK : IsCompact (K : Set G) := IsBruhatGoodSubgroup.isCompact a.property.2.2.1
+  let : CompactSpace K := isCompact_iff_compactSpace.mp hK
+  let : ν.IsHaarMeasure := hν.1
+  let : ν.Regular := hν.2.1
+  have hIntK : Integrable (fun k : K ↦ f (x.val * k.val)) μK := by
+    obtain ⟨b, hb⟩ := schwartzBruhat_boundedContinuous f
+    exact ((b.continuous.comp (continuous_const.mul continuous_subtype_val)).congr
+      fun k : K ↦ hb (x.val * k.val)).integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
+  have hIntF : Integrable F ν := (schwartzBruhat_inverse_integral μ ν hν f x.val).1
+  refine ⟨hIntK, hIntF.integrableOn, ?_⟩
+  rw [schwartzBruhatStageAverage_normalized a hK μK f x.val, indicator_of_mem x.property]
+  obtain ⟨A, hA⟩ := schwartzBruhat_fourier_equiv μ
+  obtain ⟨U, hUopen, hUsigma, hUzero0⟩ := schwartzBruhat_supported_open (A f)
+  have hUzero : ∀ χ ∉ U, lcaFourier μ f χ = 0 := fun χ hχ ↦ by
+    rw [← (hA f).2 χ]
+    exact hUzero0 χ hχ
+  let νU : Measure (PontryaginDual G) := ν.restrict (U : Set (PontryaginDual G))
+  have hSigma : SigmaFinite νU := sigmaFinite_restrict_sigmaCompact ν hUsigma
+  have hEqνU (g : PontryaginDual G → ℂ) (hg0 : ∀ χ ∉ U, g χ = 0) :
+      ∫ χ, g χ ∂ν = ∫ χ, g χ ∂νU :=
+    (setIntegral_eq_integral_of_forall_compl_eq_zero hg0).symm
+  have hStep1 (k : K) : f (x.val * k.val) = ∫ χ, F χ * (χ k.val : ℂ) ∂νU := by
+    rw [(schwartzBruhat_inverse_integral μ ν hν f (x.val * k.val)).2]
+    have hmul : (fun χ : PontryaginDual G ↦ lcaFourier μ f χ * (χ (x.val * k.val) : ℂ)) =
+        fun χ ↦ F χ * (χ k.val : ℂ) := by
+      funext χ
+      simp only [F, map_mul χ, Circle.coe_mul, mul_assoc]
+    rw [hmul]
+    exact hEqνU _ fun χ hχ ↦ by simp [F, hUzero χ hχ]
+  simp_rw [hStep1]
+  have hJointInt : Integrable (fun p : K × PontryaginDual G ↦ F p.2 * (p.2 p.1.val : ℂ)) (μK.prod νU) := by
+    have hMeas1 : AEStronglyMeasurable (fun p : K × PontryaginDual G ↦ F p.2) (μK.prod νU) :=
+      hIntF.restrict.aestronglyMeasurable.comp_snd
+    let resK : PontryaginDual G →ₜ* PontryaginDual K :=
+      PontryaginDual.map ⟨K.subtype, continuous_subtype_val⟩
+    have hAnnOpen : IsOpen (lcaAnnihilator K : Set (PontryaginDual G)) := isOpen_lcaAnnihilator K hK
+    have hFibOpen (ψ : PontryaginDual K) : IsOpen (resK ⁻¹' {ψ}) := by
+      rw [isOpen_iff_mem_nhds]
+      intro χ hχ
+      have hψ : resK χ = ψ := hχ
+      have hCov : (fun η : PontryaginDual G ↦ χ⁻¹ * η) ⁻¹' (lcaAnnihilator K : Set (PontryaginDual G)) ⊆
+          resK ⁻¹' {ψ} := by
+        intro η hη
+        change resK η = ψ
+        rw [← hψ]
+        apply PontryaginDual.ext
+        intro k
+        have h1 : (χ⁻¹ * η) k.val = 1 := (mem_lcaAnnihilator_iff K _).mp hη k
+        change η k.val = χ k.val
+        have h2 : (χ k.val)⁻¹ * η k.val = 1 := h1
+        exact (inv_mul_eq_one.mp h2).symm
+      exact Filter.mem_of_superset
+        ((hAnnOpen.preimage (continuous_const.mul continuous_id)).mem_nhds (by simp))
+        hCov
+    have hImgCount : (resK '' (U : Set (PontryaginDual G))).Countable := by
+      obtain ⟨Kseq, hKseq, hUnion⟩ := hUsigma
+      rw [← hUnion, image_iUnion]
+      refine countable_iUnion fun n ↦ ?_
+      have hCov : Kseq n ⊆ ⋃ ψ ∈ resK '' Kseq n, resK ⁻¹' {ψ} := by
+        intro χ hχ
+        exact mem_biUnion (mem_image_of_mem resK hχ) rfl
+      obtain ⟨t, htSub, htFin, htCov⟩ := (hKseq n).elim_finite_subcover_image
+        (fun ψ _ ↦ hFibOpen ψ) hCov
+      refine htFin.countable.mono ?_
+      rintro _ ⟨χ, hχ, rfl⟩
+      obtain ⟨ψ, hψt, hχψ⟩ := mem_iUnion₂.mp (htCov hχ)
+      have hEq : resK χ = ψ := hχψ
+      exact hEq ▸ hψt
+    have hImgNE : (resK '' (U : Set (PontryaginDual G))).Nonempty := ⟨resK 1, 1, U.one_mem, rfl⟩
+    obtain ⟨ψseq, hψseq⟩ := hImgCount.exists_eq_range hImgNE
+    let D (n : ℕ) : Set (PontryaginDual G) :=
+      (resK ⁻¹' {ψseq n}) \ ⋃ j < n, resK ⁻¹' {ψseq j}
+    have hDmeas (n : ℕ) : MeasurableSet (D n) :=
+      (hFibOpen (ψseq n)).measurableSet.diff
+        (MeasurableSet.biUnion (to_countable _) fun j _ ↦ (hFibOpen (ψseq j)).measurableSet)
+    let eTerm (n : ℕ) (p : K × PontryaginDual G) : ℂ :=
+      (univ ×ˢ D n).indicator (fun q ↦ (ψseq n q.1 : ℂ)) p
+    have heTermMeas (n : ℕ) : StronglyMeasurable (eTerm n) :=
+      ((continuous_subtype_val.comp (ψseq n).continuous).stronglyMeasurable.comp_measurable measurable_fst).indicator
+        (MeasurableSet.univ.prod (hDmeas n))
+    let eSeq (N : ℕ) (p : K × PontryaginDual G) : ℂ := ∑ n ∈ Finset.range N, eTerm n p
+    have heSeqMeas (N : ℕ) : AEStronglyMeasurable (eSeq N) (μK.prod νU) :=
+      (Finset.stronglyMeasurable_fun_sum _ fun n _ ↦ heTermMeas n).aestronglyMeasurable
+    have hAE_U : ∀ᵐ p : K × PontryaginDual G ∂(μK.prod νU), p.2 ∈ (U : Set (PontryaginDual G)) := by
+      have hνU : ∀ᵐ χ ∂νU, χ ∈ (U : Set (PontryaginDual G)) :=
+        ae_restrict_mem hUopen.measurableSet
+      exact Measure.quasiMeasurePreserving_snd.ae hνU
+    have hTendsto : ∀ᵐ p : K × PontryaginDual G ∂(μK.prod νU),
+        Tendsto (fun N ↦ eSeq N p) atTop (𝓝 (p.2 p.1.val : ℂ)) := by
+      filter_upwards [hAE_U] with p hpU
+      have hex : ∃ n : ℕ, resK p.2 = ψseq n := by
+        have hm : resK p.2 ∈ range ψseq := hψseq ▸ mem_image_of_mem resK hpU
+        obtain ⟨n, hn⟩ := hm
+        exact ⟨n, hn.symm⟩
+      let n₀ := Nat.find hex
+      have hn₀ : resK p.2 = ψseq n₀ := Nat.find_spec hex
+      have hmin : ∀ j < n₀, resK p.2 ≠ ψseq j := fun j hj ↦ Nat.find_min hex hj
+      have hpD : p.2 ∈ D n₀ := by
+        refine ⟨hn₀, ?_⟩
+        simp only [mem_iUnion, mem_preimage, mem_singleton_iff, not_exists]
+        exact hmin
+      have hpNotD (n : ℕ) (hn : n ≠ n₀) : p.2 ∉ D n := by
+        intro hmem
+        rcases lt_or_gt_of_ne hn with hlt | hgt
+        · exact hmin n hlt hmem.1
+        · exact hmem.2 (mem_iUnion₂.mpr ⟨n₀, hgt, hn₀⟩)
+      refine tendsto_atTop_of_eventually_const (i₀ := n₀ + 1) fun N hN ↦ ?_
+      dsimp only [eSeq]
+      rw [Finset.sum_eq_single n₀]
+      · dsimp only [eTerm]
+        rw [indicator_of_mem (s := univ ×ˢ D n₀) ⟨mem_univ _, hpD⟩, ← hn₀]
+        rfl
+      · intro n _ hn
+        dsimp only [eTerm]
+        exact indicator_of_notMem (s := univ ×ˢ D n) (fun hm ↦ hpNotD n hn hm.2) _
+      · intro hnot
+        exact (hnot (Finset.mem_range.mpr hN)).elim
+    have hMeas2 : AEStronglyMeasurable (fun p : K × PontryaginDual G ↦ (p.2 p.1.val : ℂ)) (μK.prod νU) :=
+      aestronglyMeasurable_of_tendsto_ae atTop heSeqMeas hTendsto
+    have hBound : Integrable (fun p : K × PontryaginDual G ↦ (1 : ℝ) * ‖F p.2‖) (μK.prod νU) :=
+      (integrable_const (1 : ℝ)).mul_prod hIntF.restrict.norm
+    refine hBound.mono' (hMeas1.mul hMeas2) (.of_forall fun p ↦ ?_)
+    simp [Circle.norm_coe]
+  rw [integral_integral_swap hJointInt]
+  have hOrth (χ : PontryaginDual G) :
+      ∫ k : K, (χ k.val : ℂ) ∂μK = (lcaAnnihilator K : Set (PontryaginDual G)).indicator 1 χ := by
+    by_cases hχ : χ ∈ lcaAnnihilator K
+    · rw [indicator_of_mem hχ]
+      have h1 : (fun k : K ↦ (χ k.val : ℂ)) = fun _ ↦ (1 : ℂ) := funext fun k ↦ by
+        rw [(mem_lcaAnnihilator_iff K χ).mp hχ k]; exact Circle.coe_one
+      rw [h1, integral_const, Measure.real, measure_univ, ENNReal.toReal_one, one_smul]
+      rfl
+    · rw [indicator_of_notMem hχ]
+      obtain ⟨k₀, hk₀⟩ := not_forall.mp (mt (mem_lcaAnnihilator_iff K χ).mpr hχ)
+      have ht := integral_mul_left_eq_self (μ := μK) (fun k : K ↦ (χ k.val : ℂ)) k₀
+      have hmul : (fun k : K ↦ (χ (k₀.val * k.val) : ℂ)) = fun k : K ↦ (χ k₀.val : ℂ) * (χ k.val : ℂ) :=
+        funext fun k ↦ by rw [map_mul χ]; rfl
+      change (∫ k : K, (χ (k₀.val * k.val) : ℂ) ∂μK) = _ at ht
+      rw [hmul, integral_const_mul] at ht
+      by_contra hn
+      exact hk₀ (Circle.ext ((mul_eq_right₀ hn).mp ht))
+  have hPull : (fun χ : PontryaginDual G ↦ ∫ k : K, F χ * (χ k.val : ℂ) ∂μK) =
+      fun χ ↦ F χ * (lcaAnnihilator K : Set (PontryaginDual G)).indicator 1 χ :=
+    funext fun χ ↦ by rw [integral_const_mul, hOrth χ]
+  rw [hPull]
+  have hInd : (fun χ : PontryaginDual G ↦ F χ * (lcaAnnihilator K : Set (PontryaginDual G)).indicator 1 χ) =
+      (lcaAnnihilator K : Set (PontryaginDual G)).indicator F := by
+    funext χ
+    by_cases hχ : χ ∈ lcaAnnihilator K <;> simp [hχ]
+  rw [hInd, ← hEqνU _ (fun χ hχ ↦ by
+    by_cases hm : χ ∈ lcaAnnihilator K <;> simp [hm, F, hUzero χ hχ])]
+  exact integral_indicator (isOpen_lcaAnnihilator K hK).measurableSet
 
-/-- Paper: Lemma D.1.6.19(3), p. 773. Normalized structural averaging and
-extension by zero intertwine with Fourier transform at the dual structural pair.
-Deviation: This is the projector identity described after (D.1.6.26), with the
-forward transform on both paths and both compact averages taken with mass one.
-The ill-typed inverse-transform formula (D.1.6.25) is left open. -/
+/-- Paper: Lemma D.1.6.19(3), p. 1028. Normalized structural averaging and
+extension by zero intertwine with Fourier transform at the dual structural pair. -/
 theorem lcaFourier_structural_projectors (a : BruhatStructuralPair G)
     (μK : Measure ↥(OrderDual.ofDual a.val.2))
     [μK.IsHaarMeasure] [IsProbabilityMeasure μK]
@@ -4647,17 +7065,264 @@ theorem lcaFourier_structural_projectors (a : BruhatStructuralPair G)
     exact congrArg (fun u : PontryaginDual G → ℂ ↦ (lcaAnnihilator K : Set (PontryaginDual G)).indicator u χ)
       (funext (lcaFourier_cutoff μ J a.property.1 νJ hf))
 
+section SymbolMultipliers
+
+omit hBorel hHaar hRegular
+
+omit hTop hT2 hLC in
+/-- Every invariant differential operator induces a continuous linear endomorphism of the
+Schwartz–Bruhat space. -/
+private theorem bruhatDiff_schwartz_clm {A : Type*} [CommGroup A] [TopologicalSpace A]
+    [IsTopologicalGroup A] [T2Space A] [LocallyCompactSpace A] (D : bruhatDiffAlgebra A) :
+    ∃ T : SchwartzBruhat A →L[ℂ] SchwartzBruhat A,
+      ∀ (f : SchwartzBruhat A) (hf : f.val ∈ bruhatSmoothSubmodule (G := A)) (x : A),
+        T f x = (D.val ⟨f.val, hf⟩).val x := by
+  refine Algebra.adjoin_induction (s := range (bruhatFirstOrder (G := A)))
+    (p := fun L _ ↦ ∃ T : SchwartzBruhat A →L[ℂ] SchwartzBruhat A,
+      ∀ (f : SchwartzBruhat A) (hf : f.val ∈ bruhatSmoothSubmodule (G := A)) (x : A),
+        T f x = (L ⟨f.val, hf⟩).val x) ?_ ?_ ?_ ?_ D.property
+  · rintro _ ⟨a, rfl⟩
+    obtain ⟨T, hT⟩ := bruhatFirstOrder_schwartz (G := A) a
+    exact ⟨T, fun f _ x ↦ hT f x⟩
+  · intro c
+    refine ⟨c • ContinuousLinearMap.id ℂ (SchwartzBruhat A), fun f hf x ↦ rfl⟩
+  · rintro L₁ L₂ _ _ ⟨T₁, hT₁⟩ ⟨T₂, hT₂⟩
+    refine ⟨T₁ + T₂, fun f hf x ↦ ?_⟩
+    change T₁ f x + T₂ f x = (L₁ ⟨f.val, hf⟩).val x + (L₂ ⟨f.val, hf⟩).val x
+    rw [hT₁ f hf x, hT₂ f hf x]
+  · rintro L₁ L₂ _ _ ⟨T₁, hT₁⟩ ⟨T₂, hT₂⟩
+    refine ⟨T₁.comp T₂, fun f hf x ↦ ?_⟩
+    have hf₂ : (T₂ f).val ∈ bruhatSmoothSubmodule (G := A) := (smoothInclusion (G := A) (T₂ f)).property
+    have hEq : (⟨(T₂ f).val, hf₂⟩ : bruhatSmoothSubmodule (G := A)) = L₂ ⟨f.val, hf⟩ :=
+      Subtype.ext (funext (hT₂ f hf))
+    change T₁ (T₂ f) x = (L₁ (L₂ ⟨f.val, hf⟩)).val x
+    rw [hT₁ (T₂ f) hf₂ x, hEq]
+
+/-- Pulling back a dual differential symbol along any continuous homomorphism into the bidual
+is Bruhat smooth. -/
+private theorem isBruhatSmooth_of_dualSymbol_comp {A : Type*} [CommGroup A] [TopologicalSpace A]
+    [IsTopologicalGroup A] [T2Space A] [LocallyCompactSpace A]
+    (φ : A →ₜ* PontryaginDual (PontryaginDual G)) (D : bruhatDiffAlgebra (PontryaginDual G)) :
+    IsBruhatSmooth (fun x : A ↦ bruhatDiffSymbol D (φ x)) := by
+  classical
+  obtain ⟨k, hk⟩ := exists_bruhatGoodSubgroup (G := A)
+  have hkComp : IsCompact (k : Set A) := IsBruhatGoodSubgroup.isCompact hk
+  have hMapComp : IsCompact ((k.map φ.toMonoidHom : Subgroup (PontryaginDual (PontryaginDual G))) :
+      Set (PontryaginDual (PontryaginDual G))) := by
+    have hEq : ((k.map φ.toMonoidHom : Subgroup _) : Set _) = φ '' (k : Set A) := rfl
+    rw [hEq]
+    exact hkComp.image φ.continuous
+  intro p
+  refine ⟨k, hk, fun h x ↦ ?_, fun q hq ↦ ?_⟩
+  · dsimp only
+    rw [map_mul φ, mul_comm]
+    exact bruhatDiffSymbol_compact_invariant D (k.map φ.toMonoidHom) hMapComp (φ x)
+      ⟨φ h.val, Subgroup.mem_map_of_mem _ h.property⟩
+  · let H := q.val.1
+    let k' : Subgroup H := (OrderDual.ofDual q.val.2).subgroupOf H
+    have hkInv (x y : H) (hxy : (QuotientGroup.leftRel k').r x y) :
+        bruhatDiffSymbol D (φ x.val) = bruhatDiffSymbol D (φ y.val) := by
+      have hmem : x⁻¹ * y ∈ k' := QuotientGroup.leftRel_apply.mp hxy
+      have hmemk : (x⁻¹ * y).val ∈ k := hq ▸ hmem
+      have heq : y.val = (x⁻¹ * y).val * x.val := by
+        change y.val = x.val⁻¹ * y.val * x.val
+        rw [mul_comm (x.val⁻¹ * y.val), mul_inv_cancel_left]
+      rw [heq, map_mul φ, mul_comm]
+      exact (bruhatDiffSymbol_compact_invariant D (k.map φ.toMonoidHom) hMapComp (φ x.val)
+        ⟨φ (x⁻¹ * y).val, Subgroup.mem_map_of_mem _ hmemk⟩).symm
+    let f₀ : q.quotient → ℂ := Quotient.lift (fun x : H ↦ bruhatDiffSymbol D (φ x.val)) hkInv
+    refine ⟨f₀, fun _ ↦ rfl, fun e z b ↦ ?_⟩
+    obtain ⟨c, hc⟩ := bruhatDiff_exists_presentation D
+    obtain ⟨σ, _, _, hσ⟩ := bruhatDiffDegreeOne_frequency (G := PontryaginDual G)
+    have hGenInv (dir : LCATopologicalLie (PontryaginDual G)) (x y : H)
+        (hxy : (QuotientGroup.leftRel k').r x y) :
+        bruhatDiffSymbol (bruhatDiffGenerator dir) (φ x.val) =
+          bruhatDiffSymbol (bruhatDiffGenerator dir) (φ y.val) := by
+      have hmem : x⁻¹ * y ∈ k' := QuotientGroup.leftRel_apply.mp hxy
+      have hmemk : (x⁻¹ * y).val ∈ k := hq ▸ hmem
+      have heq : y.val = (x⁻¹ * y).val * x.val := by
+        change y.val = x.val⁻¹ * y.val * x.val
+        rw [mul_comm (x.val⁻¹ * y.val), mul_inv_cancel_left]
+      rw [heq, map_mul φ, mul_comm]
+      exact (bruhatDiffSymbol_compact_invariant (bruhatDiffGenerator dir)
+        (k.map φ.toMonoidHom) hMapComp (φ x.val)
+        ⟨φ (x⁻¹ * y).val, Subgroup.mem_map_of_mem _ hmemk⟩).symm
+    have hGenSmooth (dir : LCATopologicalLie (PontryaginDual G)) :
+        ContDiff ℝ (p : ℕ∞) (fun xt ↦
+          Quotient.lift (fun x : H ↦ bruhatDiffSymbol (bruhatDiffGenerator dir) (φ x.val)) (hGenInv dir)
+            (e.equiv.symm (Multiplicative.ofAdd (elementaryCover xt z b)))) := by
+      let D1 : bruhatDiffDegreeOneReal (G := PontryaginDual G) :=
+        ⟨bruhatFirstOrder dir, Submodule.subset_span ⟨dir, rfl⟩⟩
+      let ρ : H →ₜ* Multiplicative ℝ := (σ D1).comp (φ.comp ⟨H.subtype, continuous_subtype_val⟩)
+      have hρKer : k' ≤ ρ.toMonoidHom.ker := by
+        intro x hx
+        have hcomp : IsCompact (range (fun t : k' ↦ (ρ t.val).toAdd)) := by
+          let : CompactSpace k' := isCompact_iff_compactSpace.mp
+            ((H.isClosed_of_isOpen q.property.1).isClosedEmbedding_subtypeVal.isCompact_preimage (hq ▸ hkComp))
+          exact isCompact_range (continuous_toAdd.comp (ρ.continuous.comp continuous_subtype_val))
+        obtain ⟨M, hM0⟩ := hcomp.isBounded.subset_closedBall (0 : ℝ)
+        have hM (y : ℝ) (hy : y ∈ range (fun t : k' ↦ (ρ t.val).toAdd)) : |y| ≤ M := by
+          simpa [Metric.mem_closedBall, dist_zero_right] using hM0 hy
+        change ρ x = 1
+        apply Multiplicative.toAdd.injective
+        change (ρ x).toAdd = 0
+        by_contra hne
+        obtain ⟨N, hN⟩ := exists_nat_gt (M / |(ρ x).toAdd|)
+        have hle := hM _ ⟨⟨x ^ N, k'.pow_mem hx N⟩, rfl⟩
+        change |(ρ (x ^ N)).toAdd| ≤ M at hle
+        rw [map_pow, toAdd_pow, nsmul_eq_mul, abs_mul, Nat.abs_cast] at hle
+        exact not_lt_of_ge hle ((div_lt_iff₀ (abs_pos.mpr hne)).mp hN)
+      let ρQ : q.quotient →ₜ* Multiplicative ℝ :=
+        { toMonoidHom := QuotientGroup.lift k' ρ.toMonoidHom hρKer
+          continuous_toFun := (QuotientGroup.isQuotientMap_mk k').continuous_iff.mpr ρ.continuous }
+      let hAdd : ElementaryLieGroup e.realDim e.torusDim e.latticeRank e.finiteFactor →+ ℝ :=
+        AddMonoidHom.toMultiplicative.symm (ρQ.toMonoidHom.comp e.equiv.symm.toMulEquiv.toMonoidHom)
+      have hAddCont : Continuous hAdd := ρQ.continuous.comp e.equiv.symm.continuous
+      let eR : EuclideanSpace ℝ (Fin e.realDim) →+ ElementaryLieGroup e.realDim e.torusDim e.latticeRank e.finiteFactor :=
+        ⟨⟨fun x ↦ (x, 0, 0, 0), rfl⟩, fun _ _ ↦
+          Prod.ext rfl (Prod.ext (zero_add _).symm (Prod.ext (zero_add _).symm (zero_add _).symm))⟩
+      let hLin : EuclideanSpace ℝ (Fin e.realDim) →ₗ[ℝ] ℝ :=
+        (hAdd.comp eR).toRealLinearMap (hAddCont.comp (continuous_id.prodMk continuous_const))
+      have hTorZero (w : EuclideanSpace ℝ (Fin e.torusDim)) :
+          hAdd (0, fun i ↦ (w i : AddCircle (1 : ℝ)), 0, 0) = 0 := by
+        let : Fact (0 < (1 : ℝ)) := ⟨zero_lt_one⟩
+        let Ktor := Fin e.torusDim → AddCircle (1 : ℝ)
+        let eT : Ktor →+ ElementaryLieGroup e.realDim e.torusDim e.latticeRank e.finiteFactor :=
+          ⟨⟨fun u ↦ (0, u, 0, 0), rfl⟩, fun _ _ ↦
+            Prod.ext (zero_add _).symm (Prod.ext rfl (Prod.ext (zero_add _).symm (zero_add _).symm))⟩
+        have hTcont : Continuous (hAdd.comp eT) :=
+          hAddCont.comp (continuous_const.prodMk (continuous_id.prodMk continuous_const))
+        obtain ⟨M, hM⟩ := (isCompact_range hTcont.norm).bddAbove
+        by_contra hne
+        let u : Ktor := fun i ↦ (w i : AddCircle (1 : ℝ))
+        obtain ⟨N, hN⟩ := exists_nat_gt (M / ‖hAdd (eT u)‖)
+        have hle := hM ⟨N • u, rfl⟩
+        change ‖hAdd (eT (N • u))‖ ≤ M at hle
+        rw [map_nsmul, map_nsmul, nsmul_eq_mul, norm_mul, Real.norm_natCast] at hle
+        exact not_lt_of_ge hle ((div_lt_iff₀ (norm_pos_iff.mpr hne)).mp hN)
+      have hEqFormula (xt : EuclideanSpace ℝ (Fin e.realDim) × EuclideanSpace ℝ (Fin e.torusDim)) :
+          hAdd (elementaryCover xt z b) = hLin xt.1 + hAdd (0, 0, z, b) := by
+        have hsplit : elementaryCover xt z b =
+            eR xt.1 + (0, fun i ↦ (xt.2 i : AddCircle (1 : ℝ)), 0, 0) + (0, 0, z, b) := by
+          change (xt.1, fun i ↦ (xt.2 i : AddCircle (1 : ℝ)), z, b) =
+            ((xt.1 + 0) + 0, (0 + fun i ↦ (xt.2 i : AddCircle (1 : ℝ))) + 0, (0 + 0) + z, (0 + 0) + b)
+          simp
+        rw [hsplit, map_add, map_add, hTorZero, add_zero]
+        rfl
+      have hValEq : (fun xt : EuclideanSpace ℝ (Fin e.realDim) × EuclideanSpace ℝ (Fin e.torusDim) ↦
+          Quotient.lift (fun x : H ↦ bruhatDiffSymbol (bruhatDiffGenerator dir) (φ x.val)) (hGenInv dir)
+            (e.equiv.symm (Multiplicative.ofAdd (elementaryCover xt z b)))) =
+          (fun xt ↦ 2 * ↑Real.pi * Complex.I * ((hLin xt.1 + hAdd (0, 0, z, b) : ℝ) : ℂ)) := by
+        funext xt
+        obtain ⟨x, hx⟩ := QuotientGroup.mk_surjective (s := k')
+          (e.equiv.symm (Multiplicative.ofAdd (elementaryCover xt z b)))
+        rw [← hx]
+        change bruhatDiffSymbol (bruhatDiffGenerator dir) (φ x.val) = _
+        rw [bruhatDiffSymbol_generator dir (φ x.val) (ρ x).toAdd (hσ dir D1 rfl (φ x.val))]
+        congr 1; congr 1
+        rw [← hEqFormula xt]
+        exact congrArg (fun u ↦ (ρQ u).toAdd) hx
+      rw [hValEq]
+      refine contDiff_const.mul (Complex.ofRealCLM.contDiff.comp ?_)
+      exact (hLin.toContinuousLinearMap.contDiff.comp contDiff_fst).add contDiff_const
+    have hf₀Eq : (fun xt ↦ f₀ (e.equiv.symm (Multiplicative.ofAdd (elementaryCover xt z b)))) =
+        fun xt ↦ ∑ w ∈ c.support, c w *
+          (w.map fun dir ↦ Quotient.lift (fun x : H ↦ bruhatDiffSymbol (bruhatDiffGenerator dir) (φ x.val))
+            (hGenInv dir)
+            (e.equiv.symm (Multiplicative.ofAdd (elementaryCover xt z b)))).prod := by
+      funext xt
+      obtain ⟨x, hx⟩ := QuotientGroup.mk_surjective (s := k')
+        (e.equiv.symm (Multiplicative.ofAdd (elementaryCover xt z b)))
+      rw [← hx]
+      change bruhatDiffSymbol D (φ x.val) = _
+      let ev : bruhatDiffAlgebra (PontryaginDual G) →ₗ[ℂ] ℂ :=
+        (LinearMap.proj 1).comp ((bruhatSmoothSubmodule (G := PontryaginDual G)).subtype.comp
+          ((LinearMap.applyₗ ⟨fun χ ↦ ((φ x.val) χ : ℂ), pontryaginDual_mem_bruhatSmooth (φ x.val)⟩).comp
+            (bruhatDiffAlgebra (PontryaginDual G)).val.toLinearMap))
+      change ev D = _
+      rw [← hc]
+      simp only [Finsupp.sum, map_sum, map_smul, smul_eq_mul]
+      refine Finset.sum_congr rfl fun w _ ↦ congrArg (c w * ·) ?_
+      exact bruhatDiffSymbol_word w (φ x.val)
+    rw [hf₀Eq]
+    refine ContDiff.sum fun w _ ↦ contDiff_const.mul ?_
+    clear ‹w ∈ c.support›
+    induction w with
+    | nil => simpa using (contDiff_const : ContDiff ℝ (p : ℕ∞) (fun _ ↦ (1 : ℂ)))
+    | cons dir ws ih =>
+      simp only [List.map_cons, List.prod_cons]
+      exact (hGenSmooth dir).mul ih
+
+/-- Paper: Remark D.1.6.20, p. 1032. Multiplication by a dual differential symbol, evaluated
+through biduality, is a continuous complex-linear endomorphism of the Schwartz–Bruhat space. -/
+theorem schwartzBruhat_symbol_multiplier (D : bruhatDiffAlgebra (PontryaginDual G)) :
+    ∃ M : SchwartzBruhat G →L[ℂ] SchwartzBruhat G, ∀ f x,
+      M f x = bruhatDiffSymbol D (pontryaginDual_eval x) * f x := by
+  let : BorelSpace (PontryaginDual G) := ⟨rfl⟩
+  let ν : Measure (PontryaginDual G) := Measure.haar
+  obtain ⟨TD, hTD⟩ := bruhatDiff_schwartz_clm D
+  obtain ⟨F, hF⟩ := schwartzBruhat_fourier_equiv ν
+  obtain ⟨b, hb⟩ := pontryaginDual_bidual (G := G)
+  have hbEval (x : G) : b x = pontryaginDual_eval x :=
+    PontryaginDual.ext fun χ ↦ hb x χ
+  obtain ⟨B₁, hB₁⟩ := schwartzBruhat_fourierTransport b.symm
+  obtain ⟨B₂, hB₂⟩ := schwartzBruhat_fourierTransport b
+  have hB₁₂ (f : SchwartzBruhat G) : B₁ (B₂ f) = f := by
+    apply Subtype.ext; funext x
+    rw [hB₁, hB₂]
+    change f (b.symm (b x)) = f x
+    rw [b.symm_apply_apply]
+  have hB₂₁ (g : SchwartzBruhat (PontryaginDual (PontryaginDual G))) : B₂ (B₁ g) = g := by
+    apply Subtype.ext; funext η
+    rw [hB₂, hB₁]
+    change g (b (b.symm η)) = g η
+    rw [b.apply_symm_apply]
+  let B : SchwartzBruhat (PontryaginDual (PontryaginDual G)) ≃L[ℂ] SchwartzBruhat G :=
+    ContinuousLinearEquiv.equivOfInverse B₁ B₂ hB₂₁ hB₁₂
+  let E : SchwartzBruhat (PontryaginDual G) ≃L[ℂ] SchwartzBruhat G := F.trans B
+  have hE (h : SchwartzBruhat (PontryaginDual G)) (x : G) :
+      E h x = lcaFourier ν h (pontryaginDual_eval x) := by
+    change B₁ (F h) x = _
+    rw [hB₁]
+    change F h (b x) = _
+    rw [hbEval x, (hF h).2]
+  let M : SchwartzBruhat G →L[ℂ] SchwartzBruhat G :=
+    E.toContinuousLinearMap.comp (TD.comp E.symm.toContinuousLinearMap)
+  refine ⟨M, fun f x ↦ ?_⟩
+  let h := E.symm f
+  have hEh : E h = f := E.apply_symm_apply f
+  obtain ⟨hhSmooth, g, hgVal, _, _, hgFourier⟩ := lcaFourier_bruhatDiff ν D h
+  have hgEq : g = TD h := Subtype.ext (funext fun χ ↦ (congrFun hgVal χ).trans (hTD h hhSmooth χ).symm)
+  change E (TD h) x = _
+  rw [hE (TD h) x, ← hgEq, hgFourier]
+  change bruhatDiffSymbol D (pontryaginDual_eval x) * lcaFourier ν h (pontryaginDual_eval x) = _
+  rw [← hE h x, hEh]
+
+/-- Paper: Remark D.1.6.20, p. 1032. Every dual differential symbol is globally Bruhat smooth
+on the group under bidual evaluation. -/
+theorem bruhatDiffSymbol_isBruhatSmooth (D : bruhatDiffAlgebra (PontryaginDual G)) :
+    IsBruhatSmooth (fun x : G ↦ bruhatDiffSymbol D (pontryaginDual_eval x)) :=
+  isBruhatSmooth_of_dualSymbol_comp (pontryaginDual_eval (G := G)) D
+
+/-- Paper: Remark D.1.6.20, p. 1032. The same symbol is Bruhat smooth on each open compactly
+generated subgroup. -/
+theorem bruhatDiffSymbol_isBruhatSmooth_restrict (D : bruhatDiffAlgebra (PontryaginDual G))
+    (H : OpenCompactlyGeneratedSubgroups G) :
+    IsBruhatSmooth (fun x : H.val ↦ bruhatDiffSymbol D (pontryaginDual_eval x.val)) := by
+  let : LocallyCompactSpace H.val := H.property.1.isOpenEmbedding_subtypeVal.locallyCompactSpace
+  exact isBruhatSmooth_of_dualSymbol_comp
+    ((pontryaginDual_eval (G := G)).comp ⟨H.val.subtype, continuous_subtype_val⟩) D
+
+end SymbolMultipliers
+
 omit hHaar hRegular
 variable (μK : Measure K) [hHaarK : μK.IsHaarMeasure] [hRegularK : μK.Regular]
 variable (hK : IsClosed (K : Set G))
 
 include hK hHaarK hRegularK
 
--- TODO(paper-gap): The proof of D.1.7.1 uses properness of G → G/k and
--- openness of k. For k = ℤ in G = ℝ both assertions fail.
-
 open Classical in
-/-- Paper: Theorem D.1.7.1, p. 776. Let `π` be the quotient of an open subgroup `H` by a
+/-- Paper: Theorem D.1.7.1, p. 1033. Let `π` be the quotient of an open subgroup `H` by a
 compact subgroup, and `L` the image of `K ∩ H` under it. For a suitable Haar measure on `L`,
 integrating a function on `H`, extended by zero, over a coset of `K` through a point of `H`
 is the same as integrating its descent over the matching coset of `L`. -/
@@ -4776,11 +7441,9 @@ theorem exists_haar_fiberIntegral_eq {A : Type*} [CommGroup A] [TopologicalSpace
       _ = ∫ l, Φ l ∂ν :=
           (integral_map hρc.aemeasurable hΦ.aestronglyMeasurable).symm
 
-/-- Paper: Theorem D.1.7.1, p. 776. A single stage function, pulled back from the
+/-- Paper: Theorem D.1.7.1, p. 1033. A single stage function, pulled back from the
 elementary quotient of a structural pair and extended by zero, is integrable on every
-coset, and its coset integral is a Schwartz–Bruhat function on the quotient.
-Deviation: This is the case of one stage of the inductive limit; the general case
-follows by additivity. -/
+coset, and its coset integral is a Schwartz–Bruhat function on the quotient. -/
 theorem lcaCosetIntegral_stageRealization_mem (a : BruhatStructuralPair G)
     (e : ElementaryLCAPresentation a.quotient) (φ : SchwartzBruhatStage e) :
     (∀ x : G, Integrable (fun k : K ↦ schwartzBruhatStageRealization a e φ (x * k.val)) μK) ∧
@@ -4916,7 +7579,7 @@ theorem lcaCosetIntegral_add (f g : G → ℂ)
   simp only [lcaCosetIntegral, Pi.add_apply]
   exact integral_add (hf _) (hg _)
 
-/-- Paper: Theorem D.1.7.1, p. 776. The integral of a Schwartz–Bruhat function
+/-- Paper: Theorem D.1.7.1, p. 1033. The integral of a Schwartz–Bruhat function
 over each coset exists and gives a Schwartz–Bruhat function on the quotient. -/
 theorem lcaCosetIntegral_mem_schwartzBruhat (f : SchwartzBruhat G) :
     (∀ x : G, Integrable (fun k : K ↦ f (x * k.val)) μK) ∧
@@ -4942,12 +7605,12 @@ theorem lcaCosetIntegral_mem_schwartzBruhat (f : SchwartzBruhat G) :
   obtain ⟨φ, rfl⟩ := LinearMap.mem_range.mp he
   exact lcaCosetIntegral_stageRealization_mem K μK hK a e φ
 
-/-- Paper: (D.1.7.1)–(D.1.7.2), p. 776. Take the existing coset integral with
+/-- Paper: (D.1.7.1)–(D.1.7.2), p. 1033. Take the existing coset integral with
 values in the Schwartz–Bruhat space on the quotient. -/
 def schwartzBruhatCosetIntegral (f : SchwartzBruhat G) : SchwartzBruhat (G ⧸ K) :=
   ⟨lcaCosetIntegral K μK f, (lcaCosetIntegral_mem_schwartzBruhat K μK hK f).2⟩
 
-/-- Paper: (D.1.7.2), p. 776. At a quotient point represented by x the
+/-- Paper: (D.1.7.2), p. 1033. At a quotient point represented by x the
 Schwartz–Bruhat coset integral is the integral along the translate by x. -/
 theorem schwartzBruhatCosetIntegral_mk (f : SchwartzBruhat G) (x : G) :
     schwartzBruhatCosetIntegral K μK hK f (QuotientGroup.mk x) =
@@ -4956,7 +7619,7 @@ theorem schwartzBruhatCosetIntegral_mk (f : SchwartzBruhat G) (x : G) :
   exact lcaCosetIntegral_mk K μK f x ((lcaCosetIntegral_mem_schwartzBruhat K μK hK f).1 x)
 
 include hHaar hRegular in
-/-- Paper: Theorem D.1.7.1(1), p. 776. The coset integral is obtained by integrating
+/-- Paper: Theorem D.1.7.1(1), p. 1033. The coset integral is obtained by integrating
 the Fourier transform over the annihilator against the quotient's dual Haar measure.
 Deviation: The dual of the quotient is used directly and its characters
 are pulled back to G, so the integral uses the specified Plancherel normalization. -/
@@ -5000,6 +7663,184 @@ theorem schwartzBruhat_poisson (μQ : Measure (G ⧸ K)) (hQ : IsWeilQuotientMea
   refine ⟨hf, ?_⟩
   simp only [hfour]
   exact schwartzBruhat_inverse_integral μQ νQ hνQ g (q x)
+
+include hHaar hRegular in
+omit hK in
+/-- Paper: Theorem D.1.7.1(1), p. 1033. For a compact kernel of Haar mass m, pullback of
+characters pushes quotient Plancherel measure to m times the restriction of ambient Plancherel
+measure to the annihilator. -/
+theorem lcaPlancherel_quotient_compact (hK : IsCompact (K : Set G))
+    (μQ : Measure (G ⧸ K)) (hQ : IsWeilQuotientMeasure K μ μK μQ)
+    (ν : Measure (PontryaginDual G)) (hν : IsLCAPlancherelMeasure μ ν)
+    (νQ : Measure (PontryaginDual (G ⧸ K))) (hνQ : IsLCAPlancherelMeasure μQ νQ) :
+    let q : G →ₜ* G ⧸ K := ⟨QuotientGroup.mk' K, continuous_quotient_mk'⟩
+    νQ.map (PontryaginDual.map q) = μK univ • ν.restrict (lcaAnnihilator K) := by
+  intro q
+  let : T1Space (G ⧸ K) := QuotientGroup.t1Space_iff.mpr hK.isClosed
+  let : LocallyCompactSpace (G ⧸ K) := QuotientGroup.isOpenQuotientMap_mk.locallyCompactSpace
+  let : CompactSpace K := isCompact_iff_compactSpace.mp hK
+  let : BorelSpace (G ⧸ K) := ⟨rfl⟩
+  let : BorelSpace (PontryaginDual G) := ⟨rfl⟩
+  let : BorelSpace (PontryaginDual (G ⧸ K)) := ⟨rfl⟩
+  let : μQ.IsHaarMeasure := hQ.1
+  let : μQ.Regular := hQ.2.1
+  let : ν.IsHaarMeasure := hν.1
+  let : ν.Regular := hν.2.1
+  let : νQ.IsHaarMeasure := hνQ.1
+  let : νQ.Regular := hνQ.2.1
+  have hAnnOpen : IsOpen (lcaAnnihilator K : Set (PontryaginDual G)) := isOpen_lcaAnnihilator K hK
+  let : LocallyCompactSpace (lcaAnnihilator K) := hAnnOpen.isOpenEmbedding_subtypeVal.locallyCompactSpace
+  let : BorelSpace (lcaAnnihilator K) := Subtype.borelSpace (p := fun x : PontryaginDual G ↦ x ∈ lcaAnnihilator K)
+  obtain ⟨e, he⟩ := lcaQuotientDual_equiv_annihilator K hK.isClosed
+  have hqDualEq : (PontryaginDual.map q : PontryaginDual (G ⧸ K) → PontryaginDual G) =
+      Subtype.val ∘ e := by
+    funext ψ
+    apply PontryaginDual.ext
+    intro x
+    exact (he ψ x).symm
+  let νA : Measure (lcaAnnihilator K) := ν.comap (Subtype.val : lcaAnnihilator K → PontryaginDual G)
+  let : νA.IsHaarMeasure :=
+    Measure.IsHaarMeasure.comap (mH := ContinuousMul.measurableMul) ν (f := (lcaAnnihilator K).subtype)
+      hAnnOpen.isOpenEmbedding_subtypeVal
+  let : νA.Regular := Measure.Regular.comap' ν hAnnOpen.isOpenEmbedding_subtypeVal
+  let νQ' : Measure (PontryaginDual (G ⧸ K)) := νA.map e.symm
+  let : νQ'.IsHaarMeasure :=
+    e.symm.toMulEquiv.isHaarMeasure_map νA e.symm.continuous e.continuous
+  let : νQ'.Regular := Measure.Regular.map e.symm.toHomeomorph
+  have hPushQ' : νQ'.map (PontryaginDual.map q) = ν.restrict (lcaAnnihilator K) := by
+    have heM : Measurable (⇑e) := e.continuous.measurable
+    have heSM : Measurable (⇑e.symm) := e.symm.continuous.measurable
+    rw [hqDualEq, ← Measure.map_map continuous_subtype_val.measurable heM,
+      Measure.map_map heM heSM]
+    have hcomp : (⇑e ∘ ⇑e.symm : lcaAnnihilator K → lcaAnnihilator K) = id :=
+      funext e.apply_symm_apply
+    rw [hcomp, Measure.map_id]
+    ext s hs
+    rw [Measure.map_apply continuous_subtype_val.measurable hs]
+    dsimp only [νA]
+    have hEmb : MeasurableEmbedding (Subtype.val : lcaAnnihilator K → PontryaginDual G) :=
+      ⟨Subtype.val_injective, continuous_subtype_val.measurable, fun {t} ht ↦
+        hAnnOpen.isOpenEmbedding_subtypeVal.measurableEmbedding.measurableSet_image.mpr ht⟩
+    rw [hEmb.comap_apply, Measure.restrict_apply hs]
+    congr 1
+    ext χ
+    simp [and_comm]
+  let c : ℝ≥0 := νQ.haarScalarFactor νQ'
+  have hcEq : νQ = c • νQ' := Measure.isMulLeftInvariant_eq_smul_of_regular _ _
+  have hcPos : 0 < c := Measure.haarScalarFactor_pos_of_isHaarMeasure _ _
+  obtain ⟨g, hgK, -, hg1⟩ := exists_continuous_nonneg_pos (1 : G ⧸ K)
+  let u : G ⧸ K → ℂ := fun y ↦ g y
+  have huC : Continuous u := Complex.continuous_ofReal.comp g.continuous
+  have huK : HasCompactSupport u := hgK.comp_left Complex.ofReal_zero
+  have hu₁ : Integrable u μQ := huC.integrable_of_hasCompactSupport huK
+  have hu₂ : MemLp u 2 μQ := huC.memLp_of_hasCompactSupport (p := 2) huK
+  let f : G → ℂ := u ∘ q
+  have hfC : Continuous f := huC.comp q.continuous
+  have hqProper : IsProperMap q := by
+    refine isProperMap_iff_isClosedMap_and_compact_fibers.mpr
+      ⟨QuotientGroup.continuous_mk, QuotientGroup.isClosedMap_coe hK, fun y ↦ ?_⟩
+    obtain ⟨x, rfl⟩ := QuotientGroup.mk'_surjective K y
+    change IsCompact (QuotientGroup.mk ⁻¹' {QuotientGroup.mk x})
+    rw [← image_singleton, QuotientGroup.preimage_image_mk_eq_mul]
+    exact isCompact_singleton.mul hK
+  have hfK : HasCompactSupport f := by
+    refine HasCompactSupport.intro (hqProper.isCompact_preimage huK) fun x hx ↦ ?_
+    exact image_eq_zero_of_notMem_tsupport (f := u) (x := q x) hx
+  have hf₁ : Integrable f μ := hfC.integrable_of_hasCompactSupport hfK
+  have hf₂ : MemLp f 2 μ := hfC.memLp_of_hasCompactSupport (p := 2) hfK
+  have hKinv (x : G) (k : K) : f (x * k.val) = f x := by
+    dsimp only [f, Function.comp_apply]
+    have hqk : q k.val = 1 := (QuotientGroup.eq_one_iff k.val).mpr k.property
+    rw [map_mul q, hqk, mul_one]
+  have hNormG : ∫ x : G, ‖f x‖ ^ 2 ∂μ = μK.real univ * ∫ y : G ⧸ K, ‖u y‖ ^ 2 ∂μQ := by
+    let F : G → ℂ := fun x ↦ ((‖f x‖ ^ 2 : ℝ) : ℂ)
+    have hFint : Integrable F μ :=
+      ((memLp_two_iff_integrable_sq_norm hf₂.aestronglyMeasurable).mp hf₂).ofReal
+    have hW := (weilQuotientIntegral_L1 K hK.isClosed μ μK μQ hQ hFint).2.2
+    have hFcos (y : G ⧸ K) : lcaCosetIntegral K μK F y = (μK.real univ : ℂ) * ((‖u y‖ ^ 2 : ℝ) : ℂ) := by
+      unfold lcaCosetIntegral
+      have hconst (k : K) : F (y.out * k.val) = ((‖u y‖ ^ 2 : ℝ) : ℂ) := by
+        dsimp only [F]
+        rw [hKinv]
+        change ((‖u (QuotientGroup.mk y.out)‖ ^ 2 : ℝ) : ℂ) = _
+        rw [QuotientGroup.out_eq' y]
+      simp_rw [hconst, integral_const, Complex.real_smul]
+    simp_rw [hFcos, integral_const_mul] at hW
+    have hL1 := Complex.ofRealCLM.integral_comp_comm
+      ((memLp_two_iff_integrable_sq_norm hf₂.aestronglyMeasurable).mp hf₂)
+    have hR1 := Complex.ofRealCLM.integral_comp_comm
+      ((memLp_two_iff_integrable_sq_norm hu₂.aestronglyMeasurable).mp hu₂)
+    change ∫ x : G, Complex.ofRealCLM (‖f x‖ ^ 2) ∂μ =
+      (μK.real univ : ℂ) * ∫ y : G ⧸ K, Complex.ofRealCLM (‖u y‖ ^ 2) ∂μQ at hW
+    rw [hL1, hR1] at hW
+    exact Complex.ofReal_injective (by simpa only [Complex.ofRealCLM_apply, Complex.ofReal_mul] using hW)
+  have hFourierOn (ψ : PontryaginDual (G ⧸ K)) :
+      lcaFourier μ f (PontryaginDual.map q ψ) = (μK.real univ : ℂ) * lcaFourier μQ u ψ := by
+    let T (x : G) : ℂ := f x * star (ψ (q x) : ℂ)
+    have hTint : Integrable T μ := integrable_fourierIntegrand μ hf₁ (PontryaginDual.map q ψ)
+    change ∫ x : G, T x ∂μ = _
+    rw [(weilQuotientIntegral_L1 K hK.isClosed μ μK μQ hQ hTint).2.2]
+    have hTcos (y : G ⧸ K) : lcaCosetIntegral K μK T y =
+        (μK.real univ : ℂ) * (u y * star (ψ y : ℂ)) := by
+      unfold lcaCosetIntegral
+      have hconst (k : K) : T (y.out * k.val) = u y * star (ψ y : ℂ) := by
+        dsimp only [T]
+        have hqk : q k.val = 1 := (QuotientGroup.eq_one_iff k.val).mpr k.property
+        have hqy : q y.out = y := QuotientGroup.out_eq' y
+        rw [hKinv, map_mul q, hqk, mul_one]
+        change u (q y.out) * star (ψ (q y.out) : ℂ) = _
+        rw [hqy]
+      simp_rw [hconst, integral_const, Complex.real_smul]
+    simp_rw [hTcos, integral_const_mul]
+    rfl
+  have hFourierOff (χ : PontryaginDual G) (hχ : χ ∉ lcaAnnihilator K) : lcaFourier μ f χ = 0 := by
+    obtain ⟨k, hk⟩ := not_forall.mp (mt (mem_lcaAnnihilator_iff K χ).mpr hχ)
+    have h := lcaFourier_translate μ f k.val χ
+    have heq : (fun x ↦ f (k.val * x)) = f := funext fun x ↦ by rw [mul_comm, hKinv]
+    rw [heq] at h
+    by_contra hn
+    exact hk (Circle.ext ((mul_eq_right₀ hn).mp h.symm))
+  have hPlanchG := hν.2.2 f hf₁ hf₂
+  have hPlanchQ := hνQ.2.2 u hu₁ hu₂
+  let IQ : ℝ := ∫ y : G ⧸ K, ‖u y‖ ^ 2 ∂μQ
+  have hIQpos : 0 < IQ := integral_norm_sq_pos_of_continuous_pos μQ huC huK (Complex.ofReal_ne_zero.mpr hg1)
+  let JQ : ℝ := ∫ ψ : PontryaginDual (G ⧸ K), ‖lcaFourier μQ u ψ‖ ^ 2 ∂νQ'
+  have hIQ_eq : IQ = (c : ℝ) * JQ := by
+    have h1 : IQ = ∫ ψ, ‖lcaFourier μQ u ψ‖ ^ 2 ∂νQ := by
+      rw [integral_norm_sq_eq_eLpNorm_sq hPlanchQ.1, hPlanchQ.2,
+        ← integral_norm_sq_eq_eLpNorm_sq hu₂]
+    rw [h1, hcEq, integral_smul_nnreal_measure]
+    rfl
+  have hJQpos : 0 < JQ := by
+    have hcR : (0 : ℝ) < c := hcPos
+    nlinarith
+  have hIG_eq : μK.real univ * IQ = (μK.real univ) ^ 2 * JQ := by
+    rw [← hNormG, integral_norm_sq_eq_eLpNorm_sq hf₂, ← hPlanchG.2,
+      ← integral_norm_sq_eq_eLpNorm_sq hPlanchG.1]
+    rw [← setIntegral_eq_integral_of_forall_compl_eq_zero (s := (lcaAnnihilator K : Set (PontryaginDual G)))
+      (fun χ hχ ↦ by simp [hFourierOff χ hχ])]
+    rw [← hPushQ']
+    have hMap : ∫ χ, ‖lcaFourier μ f χ‖ ^ 2 ∂(νQ'.map (PontryaginDual.map q)) =
+        ∫ ψ, ‖lcaFourier μ f (PontryaginDual.map q ψ)‖ ^ 2 ∂νQ' := by
+      rw [hqDualEq]
+      exact (hAnnOpen.isOpenEmbedding_subtypeVal.comp e.toHomeomorph.isOpenEmbedding).measurableEmbedding.integral_map _
+    rw [hMap]
+    simp_rw [hFourierOn, norm_mul, mul_pow, Complex.norm_real, Real.norm_eq_abs,
+      abs_of_nonneg (show 0 ≤ μK.real univ from ENNReal.toReal_nonneg)]
+    rw [integral_const_mul]
+  have hμKpos : 0 < μK.real univ := by
+    have hpos : 0 < μK univ := isOpen_univ.measure_pos μK univ_nonempty
+    exact ENNReal.toReal_pos hpos.ne' (measure_ne_top μK univ)
+  have hcVal : (c : ℝ) = μK.real univ := by
+    rw [hIQ_eq] at hIG_eq
+    have hmul : (c : ℝ) * (μK.real univ * JQ) = μK.real univ * (μK.real univ * JQ) := by linarith
+    exact mul_right_cancel₀ (mul_pos hμKpos hJQpos).ne' hmul
+  have hcENN : (c : ℝ≥0∞) = μK univ := by
+    rw [← ENNReal.ofReal_coe_nnreal, hcVal]
+    exact ENNReal.ofReal_toReal (measure_ne_top μK univ)
+  rw [hcEq, Measure.map_smul, hPushQ', show (c : ℝ≥0) • ν.restrict (lcaAnnihilator K) =
+    (c : ℝ≥0∞) • ν.restrict (lcaAnnihilator K) from rfl, hcENN]
+  exact (PontryaginDual.map q).continuous.measurable.aemeasurable
 
 section CosetIntegration
 
@@ -5236,7 +8077,7 @@ private theorem cosetIntegral_continuous_on_stage (a : BruhatStructuralPair G)
 
 end CosetIntegration
 
-/-- Paper: Theorem D.1.7.1(2), p. 776. The coset integral on Schwartz–Bruhat
+/-- Paper: Theorem D.1.7.1(2), p. 1033. The coset integral on Schwartz–Bruhat
 functions is a continuous linear map. -/
 theorem schwartzBruhatCosetIntegral_continuousLinear :
     ∃ P : SchwartzBruhat G →L[ℂ] SchwartzBruhat (G ⧸ K),
@@ -5775,7 +8616,7 @@ private theorem cosetIntegral_lift_stage {G : Type*} [CommGroup G] [TopologicalS
 
 end CosetLifts
 
-/-- Paper: Theorem D.1.7.1(2), p. 776. Every Schwartz–Bruhat function on the
+/-- Paper: Theorem D.1.7.1(2), p. 1033. Every Schwartz–Bruhat function on the
 quotient is the coset integral of a Schwartz–Bruhat function on the group. -/
 theorem schwartzBruhatCosetIntegral_surjective :
     Function.Surjective (schwartzBruhatCosetIntegral K μK hK) := by
@@ -5836,7 +8677,7 @@ private theorem schwartzBruhat_isLF [SecondCountableTopology G] : IsLFSpace (Sch
   classical
   let E := SchwartzBruhat G
   let : T2Space E := schwartzBruhat_t2
-  obtain ⟨a, e, j, _, hcof, hj, _⟩ := schwartzBruhat_exists_topologicallyExact (G := G)
+  obtain ⟨a, e, j, _, hcof, hj, _⟩ := schwartzBruhat_exists_cofinal_system (G := G)
   let i (n : ℕ) : SchwartzBruhatStage (e n) →L[ℂ] E :=
     ⟨schwartzBruhatStageInclusion (a n) (e n), (schwartzBruhatStage_isEmbedding _ _).continuous⟩
   have hFac (b : BruhatStructuralPair G) (d : ElementaryLCAPresentation b.quotient) :
@@ -5876,7 +8717,7 @@ private theorem quotientMap_of_LF_surjection {E F : Type*} [AddCommGroup E] [Mod
     exact ⟨j n v, DFunLike.congr_fun (h.compatible n) v⟩) h.exhaustive P hs).isQuotientMap
       P.continuous hs
 
-/-- Paper: Theorem D.1.7.1(2), p. 776. Under second countability the coset
+/-- Paper: Theorem D.1.7.1(2), p. 1033. Under second countability the coset
 integral is a topological quotient map. -/
 theorem schwartzBruhatCosetIntegral_isQuotientMap [SecondCountableTopology G] :
     IsQuotientMap (schwartzBruhatCosetIntegral K μK hK) := by
@@ -5889,6 +8730,9 @@ theorem schwartzBruhatCosetIntegral_isQuotientMap [SecondCountableTopology G] :
 end AveragingAndFourier
 
 section DistributionKernels
+
+-- TODO(later): §D.1.8, p. 1036, needs BruhatCompactSupport from §D.3.6 for the continuous
+-- dense inclusion into SchwartzBruhat and the induced injection on continuous duals.
 
 open UniformSpace Function Bornology
 open scoped Pointwise ComplexOrder
@@ -7019,7 +9863,7 @@ variable {G H : Type*} [CommGroup G] [TopologicalSpace G] [hTop : IsTopologicalG
 include hTop hT2 hLC
 
 include hTopH hT2H hLCH in
-/-- Paper: Lemma D.1.8.1(1), p. 778. Multiplication of functions on the factors
+/-- Paper: Lemma D.1.8.1(1), p. 1037. Multiplication of functions on the factors
 gives a continuous linear isomorphism from the completed inductive tensor product
 onto the Schwartz–Bruhat space of the product. -/
 theorem schwartzBruhat_kernel_equiv [SecondCountableTopology G] [SecondCountableTopology H] :
@@ -7136,7 +9980,7 @@ private lemma kernelStage_is_limit (a : ℕ → BruhatStructuralPair G) (e : ∀
     obtain ⟨t, ht, _⟩ := schwartzBruhatStage_transition hn d (e n)
     exact ((h n).comp t.continuous).congr fun x ↦ congrArg p (Subtype.ext (ht x))
 
-/-- Paper: Lemma D.1.5.6, p. 763. A strict inductive presentation by a countable
+/-- Paper: Lemma D.1.5.6, p. 1010. A strict inductive presentation by a countable
 cofinal family of stages, with exhaustive union and the prescribed seminorm topology. -/
 private lemma kernelStage_exists_strict_limit [SecondCountableTopology G] :
     ∃ (a : ℕ → BruhatStructuralPair G) (e : ∀ n, ElementaryLCAPresentation (a n).quotient)
@@ -7210,7 +10054,7 @@ end KernelStages
 
 end DualKernelStages
 
-/-- Paper: Lemma D.1.8.1(2), p. 778. The completed projective tensor product
+/-- Paper: Lemma D.1.8.1(2), p. 1037. The completed projective tensor product
 of the strong duals is the strong dual on the product. On pure tensors
 the identification multiplies the two evaluations. -/
 theorem schwartzBruhat_strongDual_kernel_equiv [SecondCountableTopology G]
@@ -7263,18 +10107,965 @@ theorem schwartzBruhat_strongDual_kernel_equiv [SecondCountableTopology G]
       (fun _ ↦ elementarySchwartz_isFrechet) (fun _ ↦ elementarySchwartz_isFrechet)
       (fun _ ↦ elementarySchwartz_nuclear_of_finite) hcB
 
--- TODO(paper-gap): The proof after (D.1.8.3) cites part (1) for the strong-dual
--- tensor identification at the Fréchet stages. That step uses the nuclear Fréchet result.
-
-/-- Paper: Definition D.1.8.2(1), p. 779. The vanishing locus is the union of
+/-- Paper: Definition D.1.8.2(1), p. 1040. The vanishing locus is the union of
 open sets on which the distribution kills all Schwartz–Bruhat tests supported there. -/
 def schwartzBruhatVanishingLocus (T : StrongDual ℂ (SchwartzBruhat G)) : Set G :=
   ⋃₀ {U | IsOpen U ∧ ∀ f : SchwartzBruhat G, tsupport (f : G → ℂ) ⊆ U → T f = 0}
 
-/-- Paper: Definition D.1.8.2(2), p. 779. The support is the complement of the
+/-- Paper: Definition D.1.8.2(2), p. 1040. The support is the complement of the
 vanishing locus. -/
 def schwartzBruhatDistributionSupport (T : StrongDual ℂ (SchwartzBruhat G)) : Set G :=
   (schwartzBruhatVanishingLocus T)ᶜ
+
+section ElementaryCutoffHelpers
+
+omit hTop hT2 hLC
+
+variable {m n r : ℕ} {F : Type*} [AddCommGroup F] [TopologicalSpace F] [DiscreteTopology F] [Finite F]
+
+/-- Iterated directional Fréchet derivative along a list of vectors. -/
+private def iterDirDeriv {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X] :
+    List X → (X → ℂ) → X → ℂ
+  | [], h, x => h x
+  | u :: ws, h, x => fderiv ℝ (iterDirDeriv ws h) x u
+
+/-- All splits of a list into two ordered sublists (for the Leibniz rule). -/
+private def listSplits {α : Type*} : List α → List (List α × List α)
+  | [] => [([], [])]
+  | u :: ws =>
+      (listSplits ws).map (fun p ↦ (u :: p.1, p.2)) ++
+      (listSplits ws).map (fun p ↦ (p.1, u :: p.2))
+
+private theorem mem_fst_listSplits {α : Type*} {w : List α} {p : List α × List α}
+    (hp : p ∈ listSplits w) {v : α} (hv : v ∈ p.1) : v ∈ w := by
+  induction w generalizing p with
+  | nil =>
+    simp only [listSplits, List.mem_singleton] at hp
+    subst hp
+    simp at hv
+  | cons u ws ih =>
+    simp only [listSplits, List.mem_append, List.mem_map] at hp
+    rcases hp with ⟨q, hq, rfl⟩ | ⟨q, hq, rfl⟩
+    · simp only [List.mem_cons] at hv ⊢
+      rcases hv with rfl | hv'
+      · exact Or.inl rfl
+      · exact Or.inr (ih hq hv')
+    · exact List.mem_cons_of_mem u (ih hq hv)
+
+private theorem iterDirDeriv_eq_iteratedFDeriv {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
+    (w : List X) {h : X → ℂ} (hh : ContDiff ℝ ∞ h) :
+    (∀ x, iterDirDeriv w h x = iteratedFDeriv ℝ w.length h x w.get) ∧
+      ContDiff ℝ ∞ (iterDirDeriv w h) := by
+  induction w with
+  | nil =>
+    refine ⟨fun x ↦ ?_, hh⟩
+    simp [iterDirDeriv, iteratedFDeriv_zero_apply]
+  | cons u ws ih =>
+    rcases ih with ⟨hEq, hSmooth⟩
+    let ev : (X [×ws.length]→L[ℝ] ℂ) →L[ℝ] ℂ :=
+      ContinuousMultilinearMap.apply ℝ (fun _ : Fin ws.length ↦ X) ℂ ws.get
+    have hFunEq : iterDirDeriv ws h = fun y ↦ ev (iteratedFDeriv ℝ ws.length h y) := funext hEq
+    have hIterSmooth : ContDiff ℝ ∞ (iteratedFDeriv ℝ ws.length h) :=
+      hh.iteratedFDeriv_right (i := ws.length) (m := ∞) (by simp)
+    have hStep (x : X) :
+        iterDirDeriv (u :: ws) h x = iteratedFDeriv ℝ (u :: ws).length h x (u :: ws).get := by
+      change fderiv ℝ (iterDirDeriv ws h) x u = _
+      rw [hFunEq]
+      have hDiff : DifferentiableAt ℝ (iteratedFDeriv ℝ ws.length h) x :=
+        hIterSmooth.differentiable (by simp) x
+      have hHas : HasFDerivAt (fun y ↦ ev (iteratedFDeriv ℝ ws.length h y))
+          (ev.comp (fderiv ℝ (iteratedFDeriv ℝ ws.length h) x)) x :=
+        ev.hasFDerivAt.comp x hDiff.hasFDerivAt
+      rw [hHas.fderiv]
+      change fderiv ℝ (iteratedFDeriv ℝ ws.length h) x u ws.get = _
+      have hCons : (u :: ws).get = Fin.cons u ws.get := by
+        funext i
+        refine Fin.cases rfl (fun _ ↦ rfl) i
+      change _ = iteratedFDeriv ℝ (ws.length + 1) h x (u :: ws).get
+      rw [hCons, iteratedFDeriv_succ_apply_left]
+      rfl
+    have hNextSmooth : ContDiff ℝ ∞ (iterDirDeriv (u :: ws) h) := by
+      let ev' : (X [×(u :: ws).length]→L[ℝ] ℂ) →L[ℝ] ℂ :=
+        ContinuousMultilinearMap.apply ℝ (fun _ : Fin (u :: ws).length ↦ X) ℂ (u :: ws).get
+      have hFun' : iterDirDeriv (u :: ws) h = fun y ↦ ev' (iteratedFDeriv ℝ (u :: ws).length h y) :=
+        funext hStep
+      rw [hFun']
+      exact ev'.contDiff.comp (hh.iteratedFDeriv_right (i := (u :: ws).length) (m := ∞) (by simp))
+    exact ⟨hStep, hNextSmooth⟩
+
+private theorem fderiv_list_sum {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
+    (L : List (X → ℂ)) (x : X) (hL : ∀ f ∈ L, DifferentiableAt ℝ f x) :
+    fderiv ℝ (fun y ↦ (L.map (fun f ↦ f y)).sum) x =
+      (L.map (fun f ↦ fderiv ℝ f x)).sum := by
+  induction L with
+  | nil =>
+    change fderiv ℝ (fun _ : X ↦ (0 : ℂ)) x = 0
+    exact fderiv_const_apply 0
+  | cons f fs ih =>
+    have hf : DifferentiableAt ℝ f x := hL f (List.mem_cons_self ..)
+    have hfs : ∀ g ∈ fs, DifferentiableAt ℝ g x := fun g hg ↦ hL g (List.mem_cons_of_mem f hg)
+    have hSumDiff : DifferentiableAt ℝ (fun y ↦ (fs.map (fun g ↦ g y)).sum) x := by
+      clear ih hf hL
+      induction fs with
+      | nil => exact differentiableAt_const 0
+      | cons g gs ih2 =>
+        have hg := hfs g (List.mem_cons_self ..)
+        have hgs := ih2 (fun h hh ↦ hfs h (List.mem_cons_of_mem g hh))
+        simpa only [List.map_cons, List.sum_cons] using hg.fun_add hgs
+    change fderiv ℝ (fun y ↦ f y + (fs.map (fun g ↦ g y)).sum) x =
+      fderiv ℝ f x + (fs.map (fun g ↦ fderiv ℝ g x)).sum
+    rw [fderiv_fun_add hf hSumDiff, ih hfs]
+
+private theorem iterDirDeriv_mul {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
+    (w : List X) {f g : X → ℂ} (hf : ContDiff ℝ ∞ f) (hg : ContDiff ℝ ∞ g) (x : X) :
+    iterDirDeriv w (fun y ↦ f y * g y) x =
+      ((listSplits w).map fun p ↦ iterDirDeriv p.1 f x * iterDirDeriv p.2 g x).sum := by
+  induction w generalizing x with
+  | nil => simp [iterDirDeriv, listSplits]
+  | cons u ws ih =>
+    change fderiv ℝ (iterDirDeriv ws (fun y ↦ f y * g y)) x u = _
+    have hEq : iterDirDeriv ws (fun y ↦ f y * g y) =
+        fun y ↦ ((listSplits ws).map fun p ↦ iterDirDeriv p.1 f y * iterDirDeriv p.2 g y).sum :=
+      funext ih
+    rw [hEq]
+    have hTermsDiff : ∀ h ∈ (listSplits ws).map
+        (fun p ↦ fun y ↦ iterDirDeriv p.1 f y * iterDirDeriv p.2 g y),
+        DifferentiableAt ℝ h x := by
+      intro h hh
+      obtain ⟨p, _, rfl⟩ := List.mem_map.mp hh
+      exact ((iterDirDeriv_eq_iteratedFDeriv p.1 hf).2.differentiable (by simp) x).fun_mul
+        ((iterDirDeriv_eq_iteratedFDeriv p.2 hg).2.differentiable (by simp) x)
+    have hMapEq : (fun y ↦ ((listSplits ws).map fun p ↦ iterDirDeriv p.1 f y * iterDirDeriv p.2 g y).sum) =
+        fun y ↦ (((listSplits ws).map fun p ↦ fun z ↦ iterDirDeriv p.1 f z * iterDirDeriv p.2 g z).map
+          fun h ↦ h y).sum := by
+      funext y; simp [List.map_map, Function.comp_def]
+    rw [hMapEq, fderiv_list_sum _ x hTermsDiff]
+    have hEvalSum (L : List (X →L[ℝ] ℂ)) : L.sum u = (L.map (fun T ↦ T u)).sum := by
+      induction L with
+      | nil => simp
+      | cons T Ts ihL => simp [ihL]
+    rw [hEvalSum, List.map_map, List.map_map]
+    have hTerm (p : List X × List X) :
+        fderiv ℝ (fun z ↦ iterDirDeriv p.1 f z * iterDirDeriv p.2 g z) x u =
+          iterDirDeriv (u :: p.1) f x * iterDirDeriv p.2 g x +
+            iterDirDeriv p.1 f x * iterDirDeriv (u :: p.2) g x := by
+      have hd1 : DifferentiableAt ℝ (iterDirDeriv p.1 f) x :=
+        (iterDirDeriv_eq_iteratedFDeriv p.1 hf).2.differentiable (by simp) x
+      have hd2 : DifferentiableAt ℝ (iterDirDeriv p.2 g) x :=
+        (iterDirDeriv_eq_iteratedFDeriv p.2 hg).2.differentiable (by simp) x
+      have hMul := (hd1.hasFDerivAt.fun_mul hd2.hasFDerivAt).fderiv
+      rw [hMul]
+      change (iterDirDeriv p.1 f x • fderiv ℝ (iterDirDeriv p.2 g) x +
+        iterDirDeriv p.2 g x • fderiv ℝ (iterDirDeriv p.1 f) x) u = _
+      simp only [add_apply, smul_apply, smul_eq_mul]
+      change iterDirDeriv p.1 f x * iterDirDeriv (u :: p.2) g x +
+        iterDirDeriv p.2 g x * iterDirDeriv (u :: p.1) f x = _
+      ring
+    simp only [Function.comp_def, hTerm, listSplits, List.map_append, List.sum_append, List.map_map]
+    clear hTerm hMapEq hTermsDiff hEq ih
+    induction (listSplits ws) with
+    | nil => simp
+    | cons p ps ihL =>
+      simp only [List.map_cons, List.sum_cons, ihL]
+      ring
+
+private theorem elementarySchwartzSeminorm_le (g : ElementarySchwartz m n r F)
+    (i : ElementarySchwartzIndex m n r) {M : ℝ} (hM : 0 ≤ M)
+    (h : ∀ xt a b, ‖(∏ k, (xt.1 k : ℂ) ^ i.1 k) * (∏ k, (a k : ℂ) ^ i.2.2.2 k) *
+      elementaryPartial g.val i.2.1 i.2.2.1 xt a b‖ ≤ M) :
+    elementarySchwartzSeminorm i g ≤ M := by
+  change (elementarySchwartzBound g.val i).toReal ≤ M
+  rw [← ENNReal.ofReal_le_ofReal_iff hM, ENNReal.ofReal_toReal (g.property.2 i).ne]
+  simp only [elementarySchwartzBound, iSup_le_iff, ENNReal.coe_nnreal_eq, coe_nnNorm,
+    ENNReal.ofReal_le_ofReal_iff hM]
+  exact h
+
+private theorem norm_weighted_elementaryPartial_le (s : ElementarySchwartz m n r F)
+    (i : ElementarySchwartzIndex m n r)
+    (xt : EuclideanSpace ℝ (Fin m) × EuclideanSpace ℝ (Fin n)) (a : Fin r → ℤ) (b : F) :
+    ‖(∏ k, (xt.1 k : ℂ) ^ i.1 k) * (∏ k, (a k : ℂ) ^ i.2.2.2 k) *
+      elementaryPartial s.val i.2.1 i.2.2.1 xt a b‖ ≤ elementarySchwartzSeminorm i s := by
+  have hle : ((‖(∏ k, (xt.1 k : ℂ) ^ i.1 k) * (∏ k, (a k : ℂ) ^ i.2.2.2 k) *
+      elementaryPartial s.val i.2.1 i.2.2.1 xt a b‖₊ : ℝ≥0) : ℝ≥0∞) ≤
+      elementarySchwartzBound s.val i :=
+    le_iSup_of_le xt (le_iSup_of_le a (le_iSup_of_le b le_rfl))
+  exact ENNReal.toReal_mono (s.property.2 i).ne hle
+
+/-- Uniform bound on derivatives of the rescaled radial bump `v ↦ χ(R⁻¹ • v.1) - 1` for `R ≥ 1`. -/
+private theorem bump_rescaled_iteratedFDeriv_bound
+    (χ : ContDiffBump (0 : EuclideanSpace ℝ (Fin m))) (l : ℕ) :
+    ∃ B : ℝ, 0 ≤ B ∧ ∀ (R : ℝ), 1 ≤ R →
+      ∀ xt : EuclideanSpace ℝ (Fin m) × EuclideanSpace ℝ (Fin n),
+        ‖iteratedFDeriv ℝ l (fun v : EuclideanSpace ℝ (Fin m) × EuclideanSpace ℝ (Fin n) ↦
+          ((χ (R⁻¹ • v.1) : ℝ) : ℂ) - 1) xt‖ ≤ B := by
+  let E := EuclideanSpace ℝ (Fin m)
+  let N := EuclideanSpace ℝ (Fin n)
+  let X := E × N
+  cases l with
+  | zero =>
+    refine ⟨2, by norm_num, fun R _ xt ↦ ?_⟩
+    rw [norm_iteratedFDeriv_zero]
+    calc ‖((χ (R⁻¹ • xt.1) : ℝ) : ℂ) - 1‖
+        ≤ ‖((χ (R⁻¹ • xt.1) : ℝ) : ℂ)‖ + ‖(1 : ℂ)‖ := norm_sub_le _ _
+      _ = |χ (R⁻¹ • xt.1)| + 1 := by simp [Complex.norm_real]
+      _ ≤ 1 + 1 := add_le_add (show |χ (R⁻¹ • xt.1)| ≤ 1 by
+          rw [abs_of_nonneg χ.nonneg]; exact χ.le_one) le_rfl
+      _ = 2 := by norm_num
+  | succ k =>
+    let h : E → ℂ := fun u ↦ (χ u : ℂ)
+    have hh : ContDiff ℝ ∞ h := Complex.ofRealCLM.contDiff.comp χ.contDiff
+    have hhCont : Continuous (fun u : E ↦ ‖iteratedFDeriv ℝ (k + 1) h u‖) :=
+      (hh.continuous_iteratedFDeriv (m := k + 1) (n := ∞) (by simp)).norm
+    let K : Set E := Metric.closedBall 0 χ.rOut
+    have hKcomp : IsCompact K := isCompact_closedBall 0 χ.rOut
+    obtain ⟨B₀, hB₀⟩ := (hKcomp.image hhCont).bddAbove
+    let B : ℝ := max B₀ 0
+    have hB0 : 0 ≤ B := le_max_right _ _
+    have hBoundH (u : E) : ‖iteratedFDeriv ℝ (k + 1) h u‖ ≤ B := by
+      by_cases hu : u ∈ K
+      · exact (hB₀ ⟨u, hu, rfl⟩).trans (le_max_left _ _)
+      · have hOpen : IsOpen Kᶜ := Metric.isClosed_closedBall.isOpen_compl
+        have hev : h =ᶠ[𝓝 u] fun _ ↦ (0 : ℂ) :=
+          Filter.eventually_of_mem (hOpen.mem_nhds hu) fun y hy ↦ by
+            have hle : χ.rOut ≤ dist y 0 := le_of_not_ge hy
+            simp [h, χ.zero_of_le_dist hle]
+        rw [(Filter.EventuallyEq.iteratedFDeriv ℝ hev (k + 1)).eq_of_nhds,
+          iteratedFDeriv_const_of_ne (Nat.succ_ne_zero k)]
+        simp [hB0]
+    refine ⟨B, hB0, fun R hR xt ↦ ?_⟩
+    let L : X →L[ℝ] E := R⁻¹ • ContinuousLinearMap.fst ℝ E N
+    have hLnorm : ‖L‖ ≤ 1 := by
+      have hFst : ‖ContinuousLinearMap.fst ℝ E N‖ ≤ 1 :=
+        ContinuousLinearMap.opNorm_le_bound _ zero_le_one fun v ↦ by
+          rw [one_mul, ContinuousLinearMap.coe_fst', Prod.norm_def]
+          exact le_max_left ‖v.1‖ ‖v.2‖
+      have hRpos : 0 < R := lt_of_lt_of_le zero_lt_one hR
+      calc ‖L‖ = |R⁻¹| * ‖ContinuousLinearMap.fst ℝ E N‖ := by rw [norm_smul, Real.norm_eq_abs]
+        _ = R⁻¹ * ‖ContinuousLinearMap.fst ℝ E N‖ := by rw [abs_of_pos (inv_pos.mpr hRpos)]
+        _ ≤ 1 * 1 := mul_le_mul (inv_le_one_of_one_le₀ hR) hFst (norm_nonneg _) zero_le_one
+        _ = 1 := one_mul 1
+    have hSub : (fun v : X ↦ ((χ (R⁻¹ • v.1) : ℝ) : ℂ) - 1) =
+        (h ∘ L) + fun _ ↦ (-1 : ℂ) := by
+      funext v
+      simp only [Pi.add_apply, Function.comp_apply, h, L, smul_apply, sub_eq_add_neg]
+      rfl
+    rw [hSub, iteratedFDeriv_add_apply ((hh.comp L.contDiff).of_le (by simp)).contDiffAt contDiffAt_const,
+      iteratedFDeriv_const_of_ne (Nat.succ_ne_zero k), Pi.zero_apply, add_zero,
+      L.iteratedFDeriv_comp_right hh xt (by simp)]
+    calc ‖(iteratedFDeriv ℝ (k + 1) h (L xt)).compContinuousLinearMap fun _ ↦ L‖
+        ≤ ‖iteratedFDeriv ℝ (k + 1) h (L xt)‖ * ∏ _ : Fin (k + 1), ‖L‖ :=
+          ContinuousMultilinearMap.norm_compContinuousLinearMap_le _ _
+      _ ≤ B * 1 := mul_le_mul (hBoundH (L xt))
+          (Finset.prod_le_one₀ (fun _ _ ↦ norm_nonneg _) fun _ _ ↦ hLnorm)
+          (Finset.prod_nonneg fun _ _ ↦ norm_nonneg _) hB0
+      _ = B := mul_one B
+
+/-- Compactly supported cutoffs on an elementary LCA group converge in the Schwartz topology
+while preserving vanishing sets. -/
+private theorem elementarySchwartz_cutoff_approx (s : ElementarySchwartz m n r F) :
+    ∃ seq : ℕ → ElementarySchwartz m n r F,
+      (∀ N, HasCompactSupport (seq N).val) ∧
+      (∀ N y, s.val y = 0 → (seq N).val y = 0) ∧
+      Tendsto seq atTop (𝓝 s) := by
+  classical
+  let E := EuclideanSpace ℝ (Fin m)
+  let Nsp := EuclideanSpace ℝ (Fin n)
+  let X := E × Nsp
+  let χ : ContDiffBump (0 : E) := ⟨1, 2, zero_lt_one, one_lt_two⟩
+  let φ (N : ℕ) (y : ElementaryLieGroup m n r F) : ℂ :=
+    if ∀ k : Fin r, |(y.2.2.1 k : ℝ)| ≤ (N : ℝ) + 1 then
+      ((χ (((N : ℝ) + 1)⁻¹ • y.1) : ℝ) : ℂ)
+    else 0
+  let fN (N : ℕ) (y : ElementaryLieGroup m n r F) : ℂ := φ N y * s.val y
+  have hfN_comp (N : ℕ) : HasCompactSupport (fN N) := by
+    let R : ℝ := (N : ℝ) + 1
+    have hRpos : 0 < R := by positivity
+    let : Fact (0 < (1 : ℝ)) := ⟨zero_lt_one⟩
+    let Kx : Set E := Metric.closedBall 0 (2 * R)
+    let Ka : Set (Fin r → ℤ) := Set.pi univ fun _ ↦ Set.Icc (-(N + 1 : ℤ)) (N + 1 : ℤ)
+    have hKaFin : Ka.Finite := Set.Finite.pi fun _ ↦ Set.finite_Icc _ _
+    let K : Set (ElementaryLieGroup m n r F) := Kx ×ˢ univ ×ˢ Ka ×ˢ univ
+    have hKcomp : IsCompact K :=
+      (isCompact_closedBall 0 (2 * R)).prod (isCompact_univ.prod (hKaFin.isCompact.prod isCompact_univ))
+    refine HasCompactSupport.intro hKcomp fun y hy ↦ ?_
+    dsimp only [fN, φ]
+    by_cases ha : ∀ k : Fin r, |(y.2.2.1 k : ℝ)| ≤ R
+    · rw [ite_eq_left ha]
+      have hRcast : ((N + 1 : ℤ) : ℝ) = R := by dsimp only [R]; push_cast; rfl
+      have hyKa : y.2.2.1 ∈ Ka := by
+        intro k _
+        have h1 := abs_le.mp (ha k)
+        refine ⟨?_, ?_⟩
+        · have : ((-(N + 1 : ℤ) : ℤ) : ℝ) ≤ (y.2.2.1 k : ℝ) := by
+            push_cast; linarith [h1.1, hRcast]
+          exact_mod_cast this
+        · have : (y.2.2.1 k : ℝ) ≤ ((N + 1 : ℤ) : ℝ) := by linarith [h1.2, hRcast]
+          exact_mod_cast this
+      have hyNotKx : y.1 ∉ Kx := fun hkx ↦ hy ⟨hkx, mem_univ _, hyKa, mem_univ _⟩
+      have hgt : 2 * R < ‖y.1‖ := by
+        simpa [Kx, Metric.mem_closedBall, dist_zero_right] using hyNotKx
+      have hdist : χ.rOut ≤ dist (((N : ℝ) + 1)⁻¹ • y.1) 0 := by
+        rw [dist_zero_right, norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hRpos)]
+        change 2 ≤ R⁻¹ * ‖y.1‖
+        rw [le_inv_mul_iff₀ hRpos]
+        linarith
+      rw [χ.zero_of_le_dist hdist]
+      simp
+    · rw [ite_eq_right ha, zero_mul]
+  have hfN_smooth (N : ℕ) (a : Fin r → ℤ) (b : F) :
+      ContDiff ℝ ∞ (fun xt : X ↦ fN N (elementaryCover xt a b)) := by
+    by_cases ha : ∀ k : Fin r, |(a k : ℝ)| ≤ (N : ℝ) + 1
+    · have hEq : (fun xt : X ↦ fN N (elementaryCover xt a b)) =
+          fun xt : X ↦ ((χ (((N : ℝ) + 1)⁻¹ • xt.1) : ℝ) : ℂ) * s.val (elementaryCover xt a b) := by
+        funext xt
+        dsimp only [fN, φ, elementaryCover]
+        rw [ite_eq_left ha]
+      rw [hEq]
+      let L : X →L[ℝ] E := ((N : ℝ) + 1)⁻¹ • ContinuousLinearMap.fst ℝ E Nsp
+      have hBump : ContDiff ℝ ∞ (fun xt : X ↦ ((χ (L xt) : ℝ) : ℂ)) :=
+        Complex.ofRealCLM.contDiff.comp (χ.contDiff.comp L.contDiff)
+      exact hBump.mul (s.property.1 a b)
+    · have hEq : (fun xt : X ↦ fN N (elementaryCover xt a b)) = fun _ ↦ 0 := by
+        funext xt
+        dsimp only [fN, φ, elementaryCover]
+        rw [ite_eq_right ha, zero_mul]
+      rw [hEq]
+      exact contDiff_const
+  let seq (N : ℕ) : ElementarySchwartz m n r F :=
+    ⟨fN N, elementarySchwartz_of_compactSupport (hfN_smooth N) (hfN_comp N)⟩
+  refine ⟨seq, hfN_comp, fun N y hy ↦ by simp [seq, fN, hy], ?_⟩
+  rw [elementarySchwartz_withSeminorms.tendsto_nhds_atTop]
+  intro i ε hε
+  rcases i with ⟨α, β, γ, δ⟩
+  let realDirs : List (List X) :=
+    List.ofFn (fun k : Fin m ↦ List.replicate (β k) (EuclideanSpace.single k 1, 0))
+  let torusDirs : List (List X) :=
+    List.ofFn (fun k : Fin n ↦ List.replicate (γ k) (0, EuclideanSpace.single k 1))
+  let dirs : List X := realDirs.flatten ++ torusDirs.flatten
+  have hDirsNorm : ∀ v ∈ dirs, ‖v‖ ≤ 1 := by
+    intro v hv
+    simp only [dirs, realDirs, torusDirs, List.mem_append, List.mem_flatten, List.mem_ofFn] at hv
+    rcases hv with ⟨_, ⟨k, rfl⟩, hv⟩ | ⟨_, ⟨k, rfl⟩, hv⟩
+    · rw [List.mem_replicate.mp hv |>.2]
+      rw [Prod.norm_def, norm_zero, max_eq_left (norm_nonneg _),
+        (EuclideanSpace.orthonormal_single (𝕜 := ℝ)).1 k]
+    · rw [List.mem_replicate.mp hv |>.2]
+      rw [Prod.norm_def, norm_zero, max_eq_right (norm_nonneg _),
+        (EuclideanSpace.orthonormal_single (𝕜 := ℝ)).1 k]
+  choose B hB0 hB using fun l : ℕ ↦ bump_rescaled_iteratedFDeriv_bound (n := n) χ l
+  choose sExp cExp hExp using fun (p : List X × List X) ↦
+    elementary_iterated_expansion (m := m) (n := n) (r := r) (F := F) p.2.get
+  let eM (j : Fin m) : Fin m → ℕ := 2 • Pi.single (M := fun _ : Fin m ↦ ℕ) j (1 : ℕ)
+  let eR (j : Fin r) : Fin r → ℕ := 2 • Pi.single (M := fun _ : Fin r ↦ ℕ) j (1 : ℕ)
+  let C1 : ℝ := ∑ j : Fin r, elementarySchwartzSeminorm (α, β, γ, δ + eR j) s
+  have hC1 : 0 ≤ C1 := Finset.sum_nonneg fun _ _ ↦ apply_nonneg _ _
+  let termBound (p : List X × List X) : ℝ :=
+    B p.1.length * ∑ q ∈ sExp p, |cExp p q| *
+      ∑ j : Fin m, elementarySchwartzSeminorm (α + eM j, q.1, q.2, δ) s
+  have hTermBound0 (p : List X × List X) : 0 ≤ termBound p :=
+    mul_nonneg (hB0 p.1.length) (Finset.sum_nonneg fun _ _ ↦
+      mul_nonneg (abs_nonneg _) (Finset.sum_nonneg fun _ _ ↦ apply_nonneg _ _))
+  let C2 : ℝ := ((listSplits dirs).map termBound).sum
+  have hC2 : 0 ≤ C2 := by
+    have hL : ∀ L : List ℝ, (∀ x ∈ L, 0 ≤ x) → 0 ≤ L.sum := by
+      intro L hL
+      induction L with
+      | nil => simp
+      | cons a as ih =>
+          exact add_nonneg (hL a (List.mem_cons_self ..))
+            (ih fun b hb ↦ hL b (List.mem_cons_of_mem a hb))
+    exact hL _ (fun r hr ↦ by obtain ⟨p, _, rfl⟩ := List.mem_map.mp hr; exact hTermBound0 p)
+  let C : ℝ := max C1 C2
+  have hC0 : 0 ≤ C := le_trans hC1 (le_max_left _ _)
+  have hSemBound (N : ℕ) :
+      elementarySchwartzSeminorm (α, β, γ, δ) (seq N - s) ≤ C / ((N : ℝ) + 1) ^ 2 := by
+    let R : ℝ := (N : ℝ) + 1
+    have hR1 : 1 ≤ R := by linarith [Nat.cast_nonneg (α := ℝ) N]
+    have hRpos : 0 < R := lt_of_lt_of_le zero_lt_one hR1
+    refine elementarySchwartzSeminorm_le (seq N - s) (α, β, γ, δ) (div_nonneg hC0 (sq_nonneg R)) ?_
+    intro xt a b
+    let w : ℂ := (∏ k : Fin m, (xt.1 k : ℂ) ^ α k) * (∏ k : Fin r, (a k : ℂ) ^ δ k)
+    change ‖w * elementaryPartial (fun y ↦ fN N y - s.val y) β γ xt a b‖ ≤ C / R ^ 2
+    by_cases ha : ∀ k : Fin r, |(a k : ℝ)| ≤ R
+    · by_cases hx : ‖xt.1‖ < R
+      · have hOpen : IsOpen {v : X | ‖v.1‖ < R} :=
+          isOpen_lt (continuous_norm.comp continuous_fst) continuous_const
+        have hev : (fun v : X ↦ fN N (elementaryCover v a b) - s.val (elementaryCover v a b)) =ᶠ[𝓝 xt]
+            fun _ ↦ (0 : ℂ) :=
+          Filter.eventually_of_mem (hOpen.mem_nhds hx) fun v hv ↦ by
+            have hdist : dist (((N : ℝ) + 1)⁻¹ • v.1) 0 ≤ χ.rIn := by
+              rw [dist_zero_right, norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hRpos)]
+              change R⁻¹ * ‖v.1‖ ≤ 1
+              rw [inv_mul_le_iff₀ hRpos]
+              linarith [show ‖v.1‖ < R from hv]
+            dsimp only [fN, φ, elementaryCover]
+            rw [ite_eq_left ha, χ.one_of_mem_closedBall hdist]
+            simp
+        have hZero : elementaryPartial (fun y ↦ fN N y - s.val y) β γ xt a b = 0 := by
+          change iteratedFDeriv ℝ dirs.length
+            (fun v ↦ fN N (elementaryCover v a b) - s.val (elementaryCover v a b)) xt dirs.get = 0
+          rw [(Filter.EventuallyEq.iteratedFDeriv ℝ hev dirs.length).eq_of_nhds]
+          change (iteratedFDeriv ℝ dirs.length (fun _ : X ↦ (0 : ℂ)) xt) dirs.get = 0
+          have hZeroFn : ∀ (k : ℕ) (v : Fin k → X),
+              (iteratedFDeriv ℝ k (fun _ : X ↦ (0 : ℂ)) xt) v = 0 := by
+            intro k v
+            cases k with
+            | zero => simp
+            | succ _ => rw [iteratedFDeriv_const_of_ne (Nat.succ_ne_zero _)]; rfl
+          exact hZeroFn dirs.length dirs.get
+        rw [hZero, mul_zero, norm_zero]
+        exact div_nonneg hC0 (sq_nonneg R)
+      · have hRle : R ≤ ‖xt.1‖ := le_of_not_gt hx
+        have hSumSq : R ^ 2 ≤ ∑ j : Fin m, (xt.1 j) ^ 2 := by
+          have h1 : R ^ 2 ≤ ‖xt.1‖ ^ 2 := sq_le_sq' (by linarith) hRle
+          simpa only [EuclideanSpace.norm_sq_eq, Real.norm_eq_abs, sq_abs] using h1
+        let L : X →L[ℝ] E := R⁻¹ • ContinuousLinearMap.fst ℝ E Nsp
+        let ψR : X → ℂ := fun v ↦ ((χ (R⁻¹ • v.1) : ℝ) : ℂ) - 1
+        have hψSmooth : ContDiff ℝ ∞ ψR :=
+          (Complex.ofRealCLM.contDiff.comp (χ.contDiff.comp L.contDiff)).sub contDiff_const
+        have hProdEq : (fun v : X ↦ fN N (elementaryCover v a b) - s.val (elementaryCover v a b)) =
+            fun v ↦ ψR v * s.val (elementaryCover v a b) := by
+          funext v
+          dsimp only [fN, φ, elementaryCover, ψR]
+          rw [ite_eq_left ha]
+          ring
+        have hPartEq : elementaryPartial (fun y ↦ fN N y - s.val y) β γ xt a b =
+            ((listSplits dirs).map fun p ↦
+              iterDirDeriv p.1 ψR xt * iterDirDeriv p.2 (fun v ↦ s.val (elementaryCover v a b)) xt).sum := by
+          change iteratedFDeriv ℝ dirs.length
+            (fun v ↦ fN N (elementaryCover v a b) - s.val (elementaryCover v a b)) xt dirs.get = _
+          rw [hProdEq, ← (iterDirDeriv_eq_iteratedFDeriv dirs (hψSmooth.mul (s.property.1 a b))).1 xt]
+          exact iterDirDeriv_mul dirs hψSmooth (s.property.1 a b) xt
+        have hEach (p : List X × List X) (hp : p ∈ listSplits dirs) :
+            ‖w‖ * ‖iterDirDeriv p.1 ψR xt * iterDirDeriv p.2 (fun v ↦ s.val (elementaryCover v a b)) xt‖ ≤
+              termBound p / R ^ 2 := by
+          rw [norm_mul (iterDirDeriv p.1 ψR xt)]
+          have hProd1 : ∏ k : Fin p.1.length, ‖p.1.get k‖ ≤ 1 :=
+            Finset.prod_le_one₀ (fun _ _ ↦ norm_nonneg _) fun k _ ↦
+              hDirsNorm _ (mem_fst_listSplits hp (List.get_mem p.1 k))
+          have hPsi : ‖iterDirDeriv p.1 ψR xt‖ ≤ B p.1.length := by
+            rw [(iterDirDeriv_eq_iteratedFDeriv p.1 hψSmooth).1 xt]
+            calc ‖iteratedFDeriv ℝ p.1.length ψR xt p.1.get‖
+                ≤ ‖iteratedFDeriv ℝ p.1.length ψR xt‖ * ∏ k : Fin p.1.length, ‖p.1.get k‖ :=
+                  ContinuousMultilinearMap.le_opNorm _ _
+              _ ≤ B p.1.length * 1 := mul_le_mul (hB p.1.length R hR1 xt) hProd1
+                  (Finset.prod_nonneg fun _ _ ↦ norm_nonneg _) (hB0 p.1.length)
+              _ = B p.1.length := mul_one _
+          have hS : ‖w‖ * ‖iterDirDeriv p.2 (fun v ↦ s.val (elementaryCover v a b)) xt‖ ≤
+              (∑ q ∈ sExp p, |cExp p q| *
+                ∑ j : Fin m, elementarySchwartzSeminorm (α + eM j, q.1, q.2, δ) s) / R ^ 2 := by
+            rw [(iterDirDeriv_eq_iteratedFDeriv p.2 (s.property.1 a b)).1 xt,
+              hExp p s.val a b (s.property.1 a b) xt]
+            have hOne : 1 ≤ (∑ j : Fin m, (xt.1 j) ^ 2) / R ^ 2 := (one_le_div (sq_pos_of_pos hRpos)).mpr hSumSq
+            have hCore (q : (Fin m → ℕ) × (Fin n → ℕ)) :
+                (∑ j : Fin m, (xt.1 j) ^ 2) * (‖w‖ * ‖elementaryPartial s.val q.1 q.2 xt a b‖) ≤
+                  ∑ j : Fin m, elementarySchwartzSeminorm (α + eM j, q.1, q.2, δ) s := by
+              rw [Finset.sum_mul]
+              refine Finset.sum_le_sum fun j _ ↦ ?_
+              have hwSq : (xt.1 j) ^ 2 * ‖w‖ =
+                  ‖(∏ k : Fin m, (xt.1 k : ℂ) ^ ((α + eM j) k)) *
+                    (∏ k : Fin r, (a k : ℂ) ^ δ k)‖ := by
+                have hProd : (∏ k : Fin m, (xt.1 k : ℂ) ^ ((α + eM j) k)) =
+                    (xt.1 j : ℂ) ^ 2 * ∏ k : Fin m, (xt.1 k : ℂ) ^ α k := by
+                  have hterm (k : Fin m) : (xt.1 k : ℂ) ^ ((α + eM j) k) =
+                      (xt.1 k : ℂ) ^ (eM j k) * (xt.1 k : ℂ) ^ α k := by
+                    rw [Pi.add_apply, pow_add, mul_comm]
+                  simp_rw [hterm, Finset.prod_mul_distrib]
+                  congr 1
+                  rw [Finset.prod_eq_single j]
+                  · simp [eM]
+                  · intro k _ hk; simp [eM, Pi.single_eq_of_ne hk]
+                  · intro h; exact (h (Finset.mem_univ j)).elim
+                calc (xt.1 j) ^ 2 * ‖w‖
+                    = ‖(xt.1 j : ℂ) ^ 2‖ * ‖w‖ := by
+                        rw [norm_pow, Complex.norm_real, Real.norm_eq_abs, sq_abs]
+                  _ = ‖(xt.1 j : ℂ) ^ 2 * w‖ := (norm_mul _ _).symm
+                  _ = ‖(∏ k : Fin m, (xt.1 k : ℂ) ^ ((α + eM j) k)) *
+                        (∏ k : Fin r, (a k : ℂ) ^ δ k)‖ := by
+                        dsimp only [w]; rw [hProd, mul_assoc]
+              rw [← mul_assoc, hwSq, ← norm_mul]
+              exact norm_weighted_elementaryPartial_le s (α + eM j, q.1, q.2, δ) xt a b
+            calc ‖w‖ * ‖∑ q ∈ sExp p, cExp p q • elementaryPartial s.val q.1 q.2 xt a b‖
+                ≤ ‖w‖ * ∑ q ∈ sExp p, |cExp p q| * ‖elementaryPartial s.val q.1 q.2 xt a b‖ := by
+                  refine mul_le_mul_of_nonneg_left ?_ (norm_nonneg _)
+                  calc ‖∑ q ∈ sExp p, cExp p q • elementaryPartial s.val q.1 q.2 xt a b‖
+                      ≤ ∑ q ∈ sExp p, ‖cExp p q • elementaryPartial s.val q.1 q.2 xt a b‖ := norm_sum_le _ _
+                    _ = ∑ q ∈ sExp p, |cExp p q| * ‖elementaryPartial s.val q.1 q.2 xt a b‖ := by
+                        simp only [norm_smul, Real.norm_eq_abs]
+              _ = ∑ q ∈ sExp p, |cExp p q| * (‖w‖ * ‖elementaryPartial s.val q.1 q.2 xt a b‖) := by
+                  rw [Finset.mul_sum]; refine Finset.sum_congr rfl fun _ _ ↦ by ring
+              _ ≤ ((∑ j : Fin m, (xt.1 j) ^ 2) / R ^ 2) *
+                    ∑ q ∈ sExp p, |cExp p q| * (‖w‖ * ‖elementaryPartial s.val q.1 q.2 xt a b‖) :=
+                  le_mul_of_one_le_left (Finset.sum_nonneg fun _ _ ↦ mul_nonneg (abs_nonneg _)
+                    (mul_nonneg (norm_nonneg _) (norm_nonneg _))) hOne
+              _ = (∑ q ∈ sExp p, |cExp p q| *
+                    ((∑ j : Fin m, (xt.1 j) ^ 2) * (‖w‖ * ‖elementaryPartial s.val q.1 q.2 xt a b‖))) / R ^ 2 := by
+                  rw [div_mul_eq_mul_div, Finset.mul_sum]
+                  congr 1; refine Finset.sum_congr rfl fun _ _ ↦ by ring
+              _ ≤ (∑ q ∈ sExp p, |cExp p q| *
+                    ∑ j : Fin m, elementarySchwartzSeminorm (α + eM j, q.1, q.2, δ) s) / R ^ 2 :=
+                  div_le_div_of_nonneg_right (Finset.sum_le_sum fun q _ ↦
+                    mul_le_mul_of_nonneg_left (hCore q) (abs_nonneg _)) (sq_nonneg R)
+          calc ‖w‖ * (‖iterDirDeriv p.1 ψR xt‖ * ‖iterDirDeriv p.2 (fun v ↦ s.val (elementaryCover v a b)) xt‖)
+              = ‖iterDirDeriv p.1 ψR xt‖ * (‖w‖ * ‖iterDirDeriv p.2 (fun v ↦ s.val (elementaryCover v a b)) xt‖) := by ring
+            _ ≤ B p.1.length * ((∑ q ∈ sExp p, |cExp p q| *
+                  ∑ j : Fin m, elementarySchwartzSeminorm (α + eM j, q.1, q.2, δ) s) / R ^ 2) :=
+                mul_le_mul hPsi hS (mul_nonneg (norm_nonneg _) (norm_nonneg _)) (hB0 p.1.length)
+            _ = termBound p / R ^ 2 := by dsimp only [termBound]; ring
+        rw [norm_mul, hPartEq]
+        have hSumBound : ∀ L : List (List X × List X), (∀ p ∈ L, p ∈ listSplits dirs) →
+            ‖w‖ * ‖(L.map fun p ↦ iterDirDeriv p.1 ψR xt *
+              iterDirDeriv p.2 (fun v ↦ s.val (elementaryCover v a b)) xt).sum‖ ≤
+              (L.map termBound).sum / R ^ 2 := by
+          intro L hL
+          induction L with
+          | nil => simp
+          | cons p ps ihL =>
+            simp only [List.map_cons, List.sum_cons, add_div]
+            calc ‖w‖ * ‖iterDirDeriv p.1 ψR xt * iterDirDeriv p.2 (fun v ↦ s.val (elementaryCover v a b)) xt +
+                  (ps.map fun q ↦ iterDirDeriv q.1 ψR xt *
+                    iterDirDeriv q.2 (fun v ↦ s.val (elementaryCover v a b)) xt).sum‖
+                ≤ ‖w‖ * (‖iterDirDeriv p.1 ψR xt * iterDirDeriv p.2 (fun v ↦ s.val (elementaryCover v a b)) xt‖ +
+                  ‖(ps.map fun q ↦ iterDirDeriv q.1 ψR xt *
+                    iterDirDeriv q.2 (fun v ↦ s.val (elementaryCover v a b)) xt).sum‖) :=
+                  mul_le_mul_of_nonneg_left (norm_add_le _ _) (norm_nonneg _)
+              _ = ‖w‖ * ‖iterDirDeriv p.1 ψR xt * iterDirDeriv p.2 (fun v ↦ s.val (elementaryCover v a b)) xt‖ +
+                  ‖w‖ * ‖(ps.map fun q ↦ iterDirDeriv q.1 ψR xt *
+                    iterDirDeriv q.2 (fun v ↦ s.val (elementaryCover v a b)) xt).sum‖ := mul_add _ _ _
+              _ ≤ termBound p / R ^ 2 + (ps.map termBound).sum / R ^ 2 :=
+                  add_le_add (hEach p (hL p (List.mem_cons_self ..)))
+                    (ihL fun q hq ↦ hL q (List.mem_cons_of_mem p hq))
+        exact (hSumBound (listSplits dirs) fun _ hp ↦ hp).trans
+          (div_le_div_of_nonneg_right (le_max_right C1 C2) (sq_nonneg R))
+    · push Not at ha
+      obtain ⟨j, hj⟩ := ha
+      have hFiber : (fun v : X ↦ fN N (elementaryCover v a b) - s.val (elementaryCover v a b)) =
+          fun v ↦ -s.val (elementaryCover v a b) := by
+        funext v
+        have hnot : ¬ ∀ k : Fin r, |(a k : ℝ)| ≤ (N : ℝ) + 1 := fun h ↦ not_lt_of_ge (h j) hj
+        dsimp only [fN, φ, elementaryCover]
+        rw [ite_eq_right hnot, zero_mul, zero_sub]
+      have hPart : ‖elementaryPartial (fun y ↦ fN N y - s.val y) β γ xt a b‖ =
+          ‖elementaryPartial s.val β γ xt a b‖ := by
+        change ‖iteratedFDeriv ℝ dirs.length
+          (fun v ↦ fN N (elementaryCover v a b) - s.val (elementaryCover v a b)) xt dirs.get‖ = _
+        rw [hFiber]
+        change ‖(iteratedFDeriv ℝ dirs.length (-fun v ↦ s.val (elementaryCover v a b)) xt) dirs.get‖ = _
+        rw [iteratedFDeriv_neg_apply, neg_apply, norm_neg]
+        rfl
+      have hOne : 1 ≤ (a j : ℝ) ^ 2 / R ^ 2 := by
+        rw [one_le_div (sq_pos_of_pos hRpos)]
+        have : R ^ 2 ≤ |(a j : ℝ)| ^ 2 := sq_le_sq' (by linarith) hj.le
+        simpa only [sq_abs] using this
+      have hwSq : (a j : ℝ) ^ 2 * ‖w‖ =
+          ‖(∏ k : Fin m, (xt.1 k : ℂ) ^ α k) *
+            (∏ k : Fin r, (a k : ℂ) ^ ((δ + eR j) k))‖ := by
+        have hProd : (∏ k : Fin r, (a k : ℂ) ^ ((δ + eR j) k)) =
+            (a j : ℂ) ^ 2 * ∏ k : Fin r, (a k : ℂ) ^ δ k := by
+          have hterm (k : Fin r) : (a k : ℂ) ^ ((δ + eR j) k) =
+              (a k : ℂ) ^ (eR j k) * (a k : ℂ) ^ δ k := by
+            rw [Pi.add_apply, pow_add, mul_comm]
+          simp_rw [hterm, Finset.prod_mul_distrib]
+          congr 1
+          rw [Finset.prod_eq_single j]
+          · simp [eR]
+          · intro k _ hk; simp [eR, Pi.single_eq_of_ne hk]
+          · intro h; exact (h (Finset.mem_univ j)).elim
+        calc (a j : ℝ) ^ 2 * ‖w‖
+            = ‖(a j : ℂ) ^ 2‖ * ‖w‖ := by
+                rw [norm_pow, ← Complex.ofReal_intCast, Complex.norm_real, Real.norm_eq_abs, sq_abs]
+          _ = ‖(a j : ℂ) ^ 2 * w‖ := (norm_mul _ _).symm
+          _ = ‖(∏ k : Fin m, (xt.1 k : ℂ) ^ α k) *
+                (∏ k : Fin r, (a k : ℂ) ^ ((δ + eR j) k))‖ := by
+                dsimp only [w]; rw [hProd, mul_left_comm]
+      rw [norm_mul, hPart]
+      calc ‖w‖ * ‖elementaryPartial s.val β γ xt a b‖
+          ≤ ((a j : ℝ) ^ 2 / R ^ 2) * (‖w‖ * ‖elementaryPartial s.val β γ xt a b‖) :=
+            le_mul_of_one_le_left (mul_nonneg (norm_nonneg _) (norm_nonneg _)) hOne
+        _ = ((a j : ℝ) ^ 2 * ‖w‖ * ‖elementaryPartial s.val β γ xt a b‖) / R ^ 2 := by ring
+        _ = ‖(∏ k : Fin m, (xt.1 k : ℂ) ^ α k) *
+              (∏ k : Fin r, (a k : ℂ) ^ ((δ + eR j) k)) *
+              elementaryPartial s.val β γ xt a b‖ / R ^ 2 := by rw [hwSq, ← norm_mul]
+        _ ≤ elementarySchwartzSeminorm (α, β, γ, δ + eR j) s / R ^ 2 :=
+            div_le_div_of_nonneg_right
+              (norm_weighted_elementaryPartial_le s (α, β, γ, δ + eR j) xt a b) (sq_nonneg R)
+        _ ≤ C1 / R ^ 2 := by
+            have hLeC1 : elementarySchwartzSeminorm (α, β, γ, δ + eR j) s ≤ C1 :=
+              Finset.single_le_sum (f := fun k : Fin r ↦ elementarySchwartzSeminorm (α, β, γ, δ + eR k) s)
+                (fun k _ ↦ apply_nonneg _ s) (Finset.mem_univ j)
+            exact div_le_div_of_nonneg_right hLeC1 (sq_nonneg R)
+        _ ≤ C / R ^ 2 := div_le_div_of_nonneg_right (le_max_left C1 C2) (sq_nonneg R)
+  obtain ⟨N₀, hN₀⟩ := exists_nat_gt (C / ε)
+  refine ⟨N₀, fun N hN ↦ ?_⟩
+  have h1 : (1 : ℝ) ≤ (N : ℝ) + 1 := by linarith [Nat.cast_nonneg (α := ℝ) N]
+  have hPos : 0 < (N : ℝ) + 1 := lt_of_lt_of_le zero_lt_one h1
+  have hSq : (N : ℝ) + 1 ≤ ((N : ℝ) + 1) ^ 2 := by nlinarith
+  have hGt : C / ε < ((N : ℝ) + 1) ^ 2 :=
+    lt_of_lt_of_le (lt_of_lt_of_le hN₀ (by exact_mod_cast Nat.le_succ_of_le hN)) hSq
+  exact (hSemBound N).trans_lt ((div_lt_iff₀ (sq_pos_of_pos hPos)).mpr
+    (by have := (div_lt_iff₀ hε).mp hGt; linarith))
+
+/-- Local unit on an elementary LCA group: smooth, compactly supported in `U`, and identically `1`
+on an open neighborhood of `x`. -/
+private theorem elementarySchwartz_exists_local_unit
+    {U : Set (ElementaryLieGroup m n r F)} (hU : IsOpen U)
+    (x : ElementaryLieGroup m n r F) (hx : x ∈ U) :
+    ∃ (u : ElementarySchwartz m n r F) (B : Set (ElementaryLieGroup m n r F)),
+      IsOpen B ∧ x ∈ B ∧ HasCompactSupport u.val ∧ tsupport u.val ⊆ U ∧ ∀ y ∈ B, u y = 1 := by
+  classical
+  let E := EuclideanSpace ℝ (Fin m)
+  let T := Fin n → AddCircle (1 : ℝ)
+  let W := Fin n → ℂ
+  let emb (p : E × T) : E × W := (p.1, fun j ↦ (AddCircle.toCircle (p.2 j) : ℂ))
+  have ht : IsClosedEmbedding (fun t : AddCircle (1 : ℝ) ↦ (AddCircle.toCircle t : ℂ)) :=
+    (continuous_subtype_val.comp AddCircle.continuous_toCircle).isClosedEmbedding
+      (Subtype.val_injective.comp (AddCircle.injective_toCircle one_ne_zero))
+  have he : IsClosedEmbedding emb := IsClosedEmbedding.id.prodMap (IsClosedEmbedding.piMap fun _ ↦ ht)
+  let inc (p : E × T) : ElementaryLieGroup m n r F := (p.1, p.2, x.2.2.1, x.2.2.2)
+  have hi : Continuous inc := continuous_fst.prodMk (continuous_snd.prodMk continuous_const)
+  let t : E × T := (x.1, x.2.1)
+  have hn : inc ⁻¹' U ∈ 𝓝 t := (hU.preimage hi).mem_nhds hx
+  rw [he.isInducing.nhds_eq_comap] at hn
+  obtain ⟨V, hV, hVU⟩ := Filter.mem_comap.mp hn
+  obtain ⟨g, hg, hgc, hgs, -, hgx⟩ := exists_contDiff_tsupport_subset (n := ⊤) hV
+  let bump : ContDiffBump (1 : ℝ) := ⟨1 / 4, 1 / 2, by norm_num, by norm_num⟩
+  have hb0 : bump 0 = 0 := bump.zero_of_le_dist (by norm_num [bump])
+  let g' : E × W → ℝ := fun z ↦ bump (g z)
+  have hg's : ContDiff ℝ ∞ g' := bump.contDiff.comp hgs
+  have hg'supp : tsupport g' ⊆ tsupport g := tsupport_comp_subset hb0 g
+  have hg'c : HasCompactSupport g' := hgc.of_isClosed_subset isClosed_closure hg'supp
+  let f (y : ElementaryLieGroup m n r F) : ℂ :=
+    if y.2.2 = x.2.2 then (g' (emb (y.1, y.2.1)) : ℂ) else 0
+  let K := inc '' (emb ⁻¹' tsupport g')
+  have hK : IsCompact K := (he.isCompact_preimage hg'c).image hi
+  have hS : tsupport f ⊆ K := by
+    apply closure_minimal _ hK.isClosed
+    intro y hy
+    by_cases hz : y.2.2 = x.2.2
+    · refine ⟨(y.1, y.2.1), subset_tsupport g' (fun h ↦ hy (by simp [f, hz, h])), ?_⟩
+      exact Prod.ext rfl (Prod.ext rfl hz.symm)
+    · exact (hy (by simp [f, hz])).elim
+  have hsm (a : Fin r → ℤ) (b : F) : ContDiff ℝ ∞ (fun w ↦ f (elementaryCover w a b)) := by
+    by_cases hz : (a, b) = x.2.2
+    · change ContDiff ℝ ∞ (fun w ↦ if (a, b) = x.2.2 then _ else _)
+      simp only [hz, ite_true]
+      apply Complex.ofRealCLM.contDiff.comp
+      apply hg's.comp
+      apply ContDiff.prodMk contDiff_fst
+      apply contDiff_pi.mpr
+      intro j
+      simp only [elementaryCover, AddCircle.toCircle_apply_mk, Circle.coe_exp]
+      apply ContDiff.cexp
+      apply ContDiff.mul _ contDiff_const
+      apply Complex.ofRealCLM.contDiff.comp
+      apply ContDiff.mul contDiff_const
+      exact ((PiLp.proj (𝕜 := ℝ) (p := 2) (β := fun _ : Fin n ↦ ℝ) j).contDiff).comp contDiff_snd
+    · simpa only [f, elementaryCover, hz, ite_false] using
+        (contDiff_const : ContDiff ℝ ∞ (fun _ : E × EuclideanSpace ℝ (Fin n) ↦ (0 : ℂ)))
+  have hfc : HasCompactSupport f := hK.of_isClosed_subset isClosed_closure hS
+  let u : ElementarySchwartz m n r F := ⟨f, elementarySchwartz_of_compactSupport hsm hfc⟩
+  let B : Set (ElementaryLieGroup m n r F) :=
+    {y | y.2.2 = x.2.2 ∧ g (emb (y.1, y.2.1)) ∈ Metric.ball (1 : ℝ) (1 / 4)}
+  have hBopen : IsOpen B := by
+    have h1 : IsOpen {y : ElementaryLieGroup m n r F | y.2.2 = x.2.2} :=
+      (isOpen_discrete {x.2.2}).preimage (continuous_snd.comp continuous_snd)
+    have h2 : IsOpen {y : ElementaryLieGroup m n r F | g (emb (y.1, y.2.1)) ∈ Metric.ball (1 : ℝ) (1 / 4)} :=
+      Metric.isOpen_ball.preimage (hgs.continuous.comp (he.continuous.comp
+        (continuous_fst.prodMk (continuous_fst.comp continuous_snd))))
+    exact h1.inter h2
+  refine ⟨u, B, hBopen, ⟨rfl, by simp [t, hgx]⟩,
+    hfc, hS.trans ?_, fun y ⟨hy1, hy2⟩ ↦ ?_⟩
+  · rintro _ ⟨p, hp, rfl⟩
+    exact hVU (hg (hg'supp hp))
+  · change f y = 1
+    have hdist : dist (g (emb (y.1, y.2.1))) 1 ≤ bump.rIn := le_of_lt hy2
+    simp [f, hy1, g', bump.one_of_mem_closedBall hdist]
+
+end ElementaryCutoffHelpers
+
+/-- Paper: Definition D.1.8.2, p. 1040. Each Schwartz–Bruhat test supported in an open set
+lies in the closure of the compactly supported tests with support in that same set. -/
+theorem schwartzBruhat_mem_closure_compact_tests {U : Set G} (hU : IsOpen U)
+    (f : SchwartzBruhat G) (hf : tsupport f.val ⊆ U) :
+    f ∈ closure {g : SchwartzBruhat G | HasCompactSupport g.val ∧ tsupport g.val ⊆ U} := by
+  classical
+  have _ := hU
+  obtain ⟨a, e, s, hs⟩ := (mem_schwartzBruhatSubmodule_iff f.val).mp f.property
+  let H := a.val.1
+  let K := OrderDual.ofDual a.val.2
+  let L := K.comap H.subtype
+  have hH : IsOpen (H : Set G) := a.property.1
+  have hLcomp : IsCompact (L : Set H) :=
+    (H.isClosed_of_isOpen hH).isClosedEmbedding_subtypeVal.isCompact_preimage
+      (IsBruhatGoodSubgroup.isCompact a.property.2.2.1)
+  let E := ElementaryLieGroup e.realDim e.torusDim e.latticeRank e.finiteFactor
+  let h : a.quotient ≃ₜ E :=
+    e.equiv.toHomeomorph.trans ⟨Multiplicative.toAdd, continuous_toAdd, continuous_ofAdd⟩
+  let q : H → a.quotient := QuotientGroup.mk
+  have hqProper : IsProperMap q := by
+    refine isProperMap_iff_isClosedMap_and_compact_fibers.mpr
+      ⟨QuotientGroup.continuous_mk, QuotientGroup.isClosedMap_coe hLcomp, fun y ↦ ?_⟩
+    obtain ⟨x, rfl⟩ := QuotientGroup.mk'_surjective L y
+    change IsCompact (QuotientGroup.mk ⁻¹' {QuotientGroup.mk x})
+    rw [← image_singleton, QuotientGroup.preimage_image_mk_eq_mul]
+    exact isCompact_singleton.mul hLcomp
+  have hpProper : IsProperMap (h ∘ q) := h.isProperMap.comp hqProper
+  obtain ⟨seq, hseqComp, hseqZero, hseqTendsto⟩ := elementarySchwartz_cutoff_approx s
+  let inc : SchwartzBruhatStage e →L[ℂ] SchwartzBruhat G :=
+    ⟨schwartzBruhatStageInclusion a e, continuous_schwartzBruhatStageInclusion a e⟩
+  have hIncS : inc s = f := Subtype.ext hs
+  have hTendsto : Tendsto (fun N ↦ inc (seq N)) atTop (𝓝 f) := by
+    rw [← hIncS]
+    exact inc.continuous.tendsto s |>.comp hseqTendsto
+  refine mem_closure_of_tendsto hTendsto (Eventually.of_forall fun N ↦ ⟨?_, ?_⟩)
+  · have hKcomp : IsCompact (Subtype.val '' ((h ∘ q) ⁻¹' tsupport (seq N).val) : Set G) :=
+      (hpProper.isCompact_preimage (hseqComp N)).image continuous_subtype_val
+    refine HasCompactSupport.intro hKcomp fun x hx ↦ ?_
+    change schwartzBruhatStageRealization a e (seq N) x = 0
+    rw [schwartzBruhatStageRealization_apply]
+    by_cases hxH : x ∈ H
+    · rw [dite_eq_left hxH]
+      exact image_eq_zero_of_notMem_tsupport fun hm ↦ hx ⟨⟨x, hxH⟩, hm, rfl⟩
+    · exact dite_eq_right hxH
+  · refine (closure_minimal (t := tsupport f.val) (fun x hx ↦ ?_) isClosed_closure).trans hf
+    apply subset_tsupport f.val
+    intro hfx
+    apply hx
+    change schwartzBruhatStageRealization a e (seq N) x = 0
+    rw [schwartzBruhatStageRealization_apply]
+    by_cases hxH : x ∈ H
+    · rw [dite_eq_left hxH]
+      have hfx' : s.val (h (q ⟨x, hxH⟩)) = 0 := by
+        have := congrFun hs x
+        rw [schwartzBruhatStageRealization_apply, dite_eq_left hxH] at this
+        exact this.trans hfx
+      exact hseqZero N _ hfx'
+    · exact dite_eq_right hxH
+
+/-- Paper: Definition D.1.8.2, p. 1040. Compactly supported Schwartz–Bruhat tests detect the
+same vanishing locus as all Schwartz–Bruhat tests. -/
+theorem schwartzBruhatVanishingLocus_compact_tests (T : StrongDual ℂ (SchwartzBruhat G)) :
+    schwartzBruhatVanishingLocus T = ⋃₀ {U : Set G | IsOpen U ∧
+      ∀ f : SchwartzBruhat G, HasCompactSupport f.val → tsupport f.val ⊆ U → T f = 0} := by
+  ext x
+  constructor
+  · rintro ⟨U, ⟨hU, hkill⟩, hxU⟩
+    exact ⟨U, ⟨hU, fun f _ hf ↦ hkill f hf⟩, hxU⟩
+  · rintro ⟨U, ⟨hU, hkill⟩, hxU⟩
+    refine ⟨U, ⟨hU, fun f hf ↦ ?_⟩, hxU⟩
+    have hClosed : IsClosed (T ⁻¹' ({0} : Set ℂ)) := isClosed_singleton.preimage T.continuous
+    have hSub : {g : SchwartzBruhat G | HasCompactSupport g.val ∧ tsupport g.val ⊆ U} ⊆
+        T ⁻¹' ({0} : Set ℂ) := fun g ⟨hgC, hgS⟩ ↦ hkill g hgC hgS
+    exact closure_minimal hSub hClosed (schwartzBruhat_mem_closure_compact_tests hU f hf)
+
+/-- Auxiliary copy of `exists_stage_open_over` for localizing supports before `ElementaryTests`. -/
+private theorem exists_stage_open_over_aux {U : Set G} (hU : IsOpen U) {x : G} (hx : x ∈ U) :
+    ∃ (a : BruhatStructuralPair G) (y : a.val.1) (V : Set a.quotient), y.val = x ∧
+      IsOpen V ∧ QuotientGroup.mk y ∈ V ∧ ∀ t : a.val.1, QuotientGroup.mk t ∈ V → t.val ∈ U := by
+  have hN : (fun z : G ↦ x * z) ⁻¹' U ∈ 𝓝 1 :=
+    (continuous_const.mul continuous_id).continuousAt.preimage_mem_nhds (by simpa using hU.mem_nhds hx)
+  obtain ⟨W, hW, h1, hWW⟩ := exists_open_nhds_one_split hN
+  obtain ⟨H, hH⟩ := exists_lcaDualAnnihilator_subset_nhds (hW.mem_nhds h1)
+  let k := lcaDualAnnihilator H.val
+  have hγ := lca_dualSubgroup_quotient H
+  have hkc : IsCompact (k : Set G) := by
+    change IsCompact (lcaDualAnnihilator H.val : Set G)
+    rw [← hγ.choose_spec.2.2.1]
+    exact hγ.choose_spec.2.2.2
+  have hk : IsBruhatGoodSubgroup k := by
+    refine ⟨hkc.isClosed, ?_⟩
+    change IsOpen (lcaAnnihilator (lcaDualAnnihilator H.val) : Set (PontryaginDual G)) ∧ _
+    rw [lcaAnnihilator_dualAnnihilator_of_open H.val H.property.1]
+    exact H.property
+  obtain ⟨a, hak, hxa⟩ := exists_bruhatStructuralPair_mem k hk x
+  let y : a.val.1 := ⟨x, hxa⟩
+  let B : Set a.val.1 := (fun z : a.val.1 ↦ x⁻¹ * z.val) ⁻¹' W
+  let V : Set a.quotient := QuotientGroup.mk '' B
+  have hB : IsOpen B := hW.preimage (continuous_const.mul continuous_subtype_val)
+  refine ⟨a, y, V, rfl, QuotientGroup.isOpenMap_coe B hB,
+    mem_image_of_mem _ (show y ∈ B by simpa [B, y] using h1), ?_⟩
+  intro t ht
+  obtain ⟨v, hv, he⟩ := ht
+  have hker := QuotientGroup.eq.mp he
+  have ht' : v.val⁻¹ * t.val ∈ k := by
+    rw [← hak]
+    exact hker
+  simpa only [Set.mem_preimage, inv_mul_cancel_left, mul_inv_cancel_left, ← mul_assoc, mul_inv_cancel, one_mul]
+    using hWW (x⁻¹ * v.val) hv _ (hH ht')
+
+/-- Paper: Definition D.1.8.2, p. 1040. The distribution annihilates every Schwartz–Bruhat
+test whose support lies in its vanishing locus. -/
+theorem schwartzBruhat_zero_of_support_subset_vanishingLocus
+    (T : StrongDual ℂ (SchwartzBruhat G)) (f : SchwartzBruhat G)
+    (hf : tsupport f.val ⊆ schwartzBruhatVanishingLocus T) : T f = 0 := by
+  classical
+  have hOpenV : IsOpen (schwartzBruhatVanishingLocus T) :=
+    isOpen_sUnion fun _ hU ↦ hU.1
+  have hClosedKer : IsClosed (T ⁻¹' ({0} : Set ℂ)) := isClosed_singleton.preimage T.continuous
+  suffices hMain : ∀ g : SchwartzBruhat G, HasCompactSupport g.val →
+      tsupport g.val ⊆ schwartzBruhatVanishingLocus T → T g = 0 by
+    have hSub : {g : SchwartzBruhat G | HasCompactSupport g.val ∧ tsupport g.val ⊆ schwartzBruhatVanishingLocus T} ⊆
+        T ⁻¹' ({0} : Set ℂ) := fun g ⟨hgC, hgS⟩ ↦ hMain g hgC hgS
+    exact closure_minimal hSub hClosedKer (schwartzBruhat_mem_closure_compact_tests hOpenV f hf)
+  clear hf f
+  intro f hfK hf
+  have hPt (x : G) (hx : x ∈ tsupport f.val) :
+      ∃ (U : Set G) (a : BruhatStructuralPair G) (V : Set a.quotient),
+        IsOpen U ∧ (∀ g : SchwartzBruhat G, tsupport g.val ⊆ U → T g = 0) ∧
+        IsOpen V ∧ (∃ y : a.val.1, y.val = x ∧ QuotientGroup.mk y ∈ V) ∧
+        (∀ t : a.val.1, QuotientGroup.mk t ∈ V → t.val ∈ U) := by
+    obtain ⟨U, ⟨hU, hkill⟩, hxU⟩ := hf hx
+    obtain ⟨a, y, V, hyx, hV, hyV, hVU⟩ := exists_stage_open_over_aux hU hxU
+    exact ⟨U, a, V, hU, hkill, hV, ⟨y, hyx, hyV⟩, hVU⟩
+  choose U_ a_ V_ hU_ hkill_ hV_ hmem_ hVU_ using fun x : ↥(tsupport f.val) ↦ hPt x.val x.property
+  let O_ (x : ↥(tsupport f.val)) : Set G :=
+    Subtype.val '' ((QuotientGroup.mk : (a_ x).val.1 → (a_ x).quotient) ⁻¹' V_ x)
+  have hOopen (x : ↥(tsupport f.val)) : IsOpen (O_ x) :=
+    (a_ x).property.1.isOpenMap_subtype_val _ ((hV_ x).preimage QuotientGroup.continuous_mk)
+  have hCov : tsupport f.val ⊆ ⋃ x : ↥(tsupport f.val), O_ x := by
+    intro g hg
+    obtain ⟨y, hyx, hyV⟩ := hmem_ ⟨g, hg⟩
+    exact mem_iUnion.mpr ⟨⟨g, hg⟩, y, hyV, hyx⟩
+  obtain ⟨I, hICov⟩ := hfK.elim_finite_subcover O_ hOopen hCov
+  obtain ⟨af, ef, sf, hsf⟩ := (mem_schwartzBruhatSubmodule_iff f.val).mp f.property
+  have hFinBound : ∀ (S : Finset ↥(tsupport f.val)),
+      ∃ c : BruhatStructuralPair G, af ≤ c ∧ ∀ x ∈ S, a_ x ≤ c := by
+    intro S
+    induction S using Finset.induction_on with
+    | empty => exact ⟨af, le_rfl, fun _ h ↦ (Finset.notMem_empty _ h).elim⟩
+    | insert x S _ ih =>
+      obtain ⟨c₀, haf, hS⟩ := ih
+      obtain ⟨c, hc₀, hax⟩ := (bruhatStructuralPair_filtered (G := G)).2.directed c₀ (a_ x)
+      refine ⟨c, haf.trans hc₀, fun y hy ↦ ?_⟩
+      rcases Finset.mem_insert.mp hy with rfl | hyS
+      · exact hax
+      · exact (hS y hyS).trans hc₀
+  obtain ⟨c, hafc, hIc⟩ := hFinBound I
+  let e := Classical.choice c.elementary
+  obtain ⟨tr, htr, -⟩ := schwartzBruhatStage_transition hafc ef e
+  let s : SchwartzBruhatStage e := tr sf
+  have hsEq : schwartzBruhatStageRealization c e s = f.val := (htr sf).trans hsf
+  let E := ElementaryLieGroup e.realDim e.torusDim e.latticeRank e.finiteFactor
+  let h : c.quotient ≃ₜ E :=
+    e.equiv.toHomeomorph.trans ⟨Multiplicative.toAdd, continuous_toAdd, continuous_ofAdd⟩
+  let q : c.val.1 → c.quotient := QuotientGroup.mk
+  let W_ (x : ↥(tsupport f.val)) : Set c.quotient := q '' ((Subtype.val : c.val.1 → G) ⁻¹' O_ x)
+  have hWopen (x : ↥(tsupport f.val)) : IsOpen (W_ x) :=
+    QuotientGroup.isOpenMap_coe _ ((hOopen x).preimage continuous_subtype_val)
+  have hWU (x : ↥(tsupport f.val)) (hxI : x ∈ I) (t : c.val.1) (ht : q t ∈ W_ x) :
+      t.val ∈ U_ x := by
+    obtain ⟨u, huO, huq⟩ := ht
+    obtain ⟨u₀, hu₀V, hu₀Eq⟩ := huO
+    have hker : u.val⁻¹ * t.val ∈ OrderDual.ofDual c.val.2 := by
+      have h1 := QuotientGroup.eq.mp huq
+      exact h1
+    have hkerX : u.val⁻¹ * t.val ∈ OrderDual.ofDual (a_ x).val.2 := (hIc x hxI).2 hker
+    have htIn : t.val ∈ (a_ x).val.1 := by
+      have hmul : u₀.val * (u.val⁻¹ * t.val) ∈ (a_ x).val.1 :=
+        (a_ x).val.1.mul_mem u₀.property ((a_ x).property.2.2.2 hkerX)
+      simpa only [hu₀Eq, mul_inv_cancel_left] using hmul
+    have hqEq : (QuotientGroup.mk ⟨t.val, htIn⟩ : (a_ x).quotient) = QuotientGroup.mk u₀ := by
+      symm
+      rw [QuotientGroup.eq]
+      change u₀.val⁻¹ * t.val ∈ OrderDual.ofDual (a_ x).val.2
+      rwa [hu₀Eq]
+    exact hVU_ x ⟨t.val, htIn⟩ (hqEq.symm ▸ hu₀V)
+  let Ks : Set E := (h ∘ q) '' ((Subtype.val : c.val.1 → G) ⁻¹' tsupport f.val)
+  have hKsComp : IsCompact Ks :=
+    ((c.val.1.isClosed_of_isOpen c.property.1).isClosedEmbedding_subtypeVal.isCompact_preimage hfK).image
+      (h.continuous.comp QuotientGroup.continuous_mk)
+  have hSuppSub : tsupport s.val ⊆ Ks := by
+    refine closure_minimal (fun y hy ↦ ?_) hKsComp.isClosed
+    obtain ⟨t, ht⟩ := QuotientGroup.mk_surjective (h.symm y)
+    have hty : h (q t) = y := by
+      change q t = h.symm y at ht
+      rw [ht, h.apply_symm_apply]
+    refine ⟨t, ?_, hty⟩
+    apply subset_tsupport f.val
+    intro hf0
+    apply hy
+    have hval := congrFun hsEq t.val
+    rw [schwartzBruhatStageRealization_apply, dite_eq_left t.property] at hval
+    have hEq' : s.val (h (q t)) = f.val t.val := hval
+    rw [← hty, hEq', hf0]
+  have hTsComp : IsCompact (tsupport s.val) := hKsComp.of_isClosed_subset isClosed_closure hSuppSub
+  have hTsCov : tsupport s.val ⊆ ⋃ x ∈ I, h.symm ⁻¹' W_ x := by
+    intro y hy
+    obtain ⟨t, htK, rfl⟩ := hSuppSub hy
+    obtain ⟨x, hxI, htO⟩ := mem_iUnion₂.mp (hICov htK)
+    exact mem_iUnion₂.mpr ⟨x, hxI, by
+      change h.symm (h (q t)) ∈ W_ x
+      rw [h.symm_apply_apply]
+      exact ⟨t, htO, rfl⟩⟩
+  have hLoc (y : ↥(tsupport s.val)) :
+      ∃ (x : ↥(tsupport f.val)) (_ : x ∈ I) (u : SchwartzBruhatStage e) (B : Set E),
+        IsOpen B ∧ y.val ∈ B ∧ HasCompactSupport u.val ∧
+        tsupport u.val ⊆ h.symm ⁻¹' W_ x ∧ ∀ z ∈ B, u z = 1 := by
+    obtain ⟨x, hxI, hyW⟩ := mem_iUnion₂.mp (hTsCov y.property)
+    obtain ⟨u, B, hB, hyB, huC, huS, hu1⟩ :=
+      elementarySchwartz_exists_local_unit ((hWopen x).preimage h.symm.continuous) y.val hyW
+    exact ⟨x, hxI, u, B, hB, hyB, huC, huS, hu1⟩
+  choose xL hxIL uL BL hBL hyBL huCL huSL hu1L using hLoc
+  obtain ⟨J, hJCov⟩ := hTsComp.elim_finite_subcover BL hBL fun y hy ↦ mem_iUnion.mpr ⟨⟨y, hy⟩, hyBL ⟨y, hy⟩⟩
+  have hMulMem (u s' : SchwartzBruhatStage e) (huC : HasCompactSupport u.val) :
+      (fun z ↦ u.val z * s'.val z) ∈
+        elementarySchwartzSubmodule e.realDim e.torusDim e.latticeRank e.finiteFactor :=
+    elementarySchwartz_of_compactSupport (fun a b ↦ (u.property.1 a b).mul (s'.property.1 a b)) (huC.mul_right)
+  let inc : SchwartzBruhatStage e →ₗ[ℂ] SchwartzBruhat G := schwartzBruhatStageInclusion c e
+  have hPeel : ∀ (L : List ↥(tsupport s.val)) (s' : SchwartzBruhatStage e),
+      (∀ z : E, s'.val z ≠ 0 → ∃ y ∈ L, z ∈ BL y) → T (inc s') = 0 := by
+    intro L
+    induction L with
+    | nil =>
+      intro s' hs'
+      have h0 : s' = 0 := Subtype.ext (funext fun z ↦ by
+        by_contra hne
+        obtain ⟨_, hy, _⟩ := hs' z hne
+        exact List.not_mem_nil hy)
+      rw [h0, map_zero, map_zero]
+    | cons y ys ih =>
+      intro s' hs'
+      let prod : SchwartzBruhatStage e := ⟨fun z ↦ uL y z * s'.val z, hMulMem (uL y) s' (huCL y)⟩
+      have hTprod : T (inc prod) = 0 := by
+        apply hkill_ (xL y)
+        let Cset : Set G := Subtype.val '' ((h ∘ q) ⁻¹' tsupport (uL y).val)
+        have hCclosed : IsClosed Cset :=
+          (c.val.1.isClosed_of_isOpen c.property.1).isClosedEmbedding_subtypeVal.isClosedMap _
+            (isClosed_closure.preimage (h.continuous.comp QuotientGroup.continuous_mk))
+        refine (closure_minimal (t := Cset) (fun g hg ↦ ?_) hCclosed).trans ?_
+        · change schwartzBruhatStageRealization c e prod g ≠ 0 at hg
+          rw [schwartzBruhatStageRealization_apply] at hg
+          by_cases hgC : g ∈ c.val.1
+          · rw [dite_eq_left hgC] at hg
+            refine ⟨⟨g, hgC⟩, subset_tsupport (uL y).val fun hu0 ↦ hg ?_, rfl⟩
+            change (uL y).val ((h ∘ q) ⟨g, hgC⟩) * s'.val ((h ∘ q) ⟨g, hgC⟩) = 0
+            rw [hu0, zero_mul]
+          · exact (hg (dite_eq_right hgC)).elim
+        · rintro _ ⟨t, ht, rfl⟩
+          have htW : q t ∈ W_ (xL y) := by
+            have := huSL y ht
+            change h.symm (h (q t)) ∈ W_ (xL y) at this
+            rwa [h.symm_apply_apply] at this
+          exact hWU (xL y) (hxIL y) t htW
+      have hEqT : T (inc s') = T (inc (s' - prod)) := by
+        rw [map_sub, map_sub, hTprod, sub_zero]
+      rw [hEqT]
+      apply ih (s' - prod)
+      intro z hz
+      have hne : s'.val z ≠ 0 := fun h0 ↦ hz (by change s'.val z - uL y z * s'.val z = 0; simp [h0])
+      obtain ⟨y', hy', hzB⟩ := hs' z hne
+      rcases List.mem_cons.mp hy' with hyEq | hy's
+      · rw [hyEq] at hzB
+        exfalso
+        apply hz
+        change s'.val z - uL y z * s'.val z = 0
+        rw [hu1L y z hzB, one_mul, sub_self]
+      · exact ⟨y', hy's, hzB⟩
+  have hIncS : inc s = f := Subtype.ext hsEq
+  rw [← hIncS]
+  refine hPeel J.toList s fun z hz ↦ ?_
+  obtain ⟨y, hyJ, hzB⟩ := mem_iUnion₂.mp (hJCov (subset_tsupport s.val hz))
+  exact ⟨y, Finset.mem_toList.mpr hyJ, hzB⟩
 
 section ElementaryTests
 
@@ -7404,7 +11195,7 @@ private theorem schwartzBruhat_exists_test {U : Set G} (hU : IsOpen U) {x : G} (
     rw [schwartzBruhatStageRealization_apply,dite_eq_left y.property]
     exact hsy
 
-/-- Paper: Definition D.1.8.2, p. 779. Point evaluation vanishes precisely off
+/-- Paper: Definition D.1.8.2, p. 1040. Point evaluation vanishes precisely off
 the evaluation point and has singleton support.
 Deviation: Sanity check on both the vanishing locus and the support. -/
 theorem schwartzBruhat_dirac_support (x : G) :
@@ -7828,7 +11619,7 @@ private theorem fourfold_distribution_support
 end TensorSupports
 
 omit hTop hT2 hLC in
-/-- Paper: Proposition D.1.8.3, p. 779. The support of a tensor product of four
+/-- Paper: Proposition D.1.8.3, p. 1040. The support of a tensor product of four
 tempered distributions on the elementary factors is the product of their supports.
 Deviation: The tensor distribution is characterized by its pairings with pure tensors. -/
 theorem elementary_schwartzBruhat_tensor_support
@@ -7904,7 +11695,7 @@ private theorem schwartzBruhatStageLift_tsupport (a : BruhatStructuralPair G) (f
     exact hU t (hf ht)
 
 open Classical in
-/-- Paper: Lemma D.1.8.4, p. 780. Pullback and extension by zero are continuous
+/-- Paper: Lemma D.1.8.4, p. 1041. Pullback and extension by zero are continuous
 on a structural quotient and induce restriction of a tempered distribution.
 The vanishing locus of the original distribution is covered by the lifted
 vanishing loci of these restrictions. -/
@@ -7926,6 +11717,75 @@ by
   have hkill (f : SchwartzBruhat a.quotient) (hf : tsupport f.val ⊆ V) : T (j a f) = 0 :=
     hT (j a f) (schwartzBruhatStageLift_tsupport a f (j a f) (hj a f) hf h.2.2.2)
   exact mem_iUnion.mpr ⟨a, y, ⟨V, ⟨h.2.1, hkill⟩, h.2.2.1⟩, h.1⟩
+
+omit hTop hT2 hLC in
+/-- Paper: Lemma D.1.8.4, p. 1041. On the two-point group the difference of the two evaluations
+has empty vanishing locus. At the stage with both subgroups equal to the whole group its
+restriction vanishes, so the stage vanishing locus pulls back to the whole group. -/
+theorem schwartzBruhatVanishingLocus_twoPoint_stage :
+    let G := Multiplicative (ZMod 2)
+    ∃ T : StrongDual ℂ (SchwartzBruhat G),
+      (∀ f, T f = f (Multiplicative.ofAdd 0) - f (Multiplicative.ofAdd 1)) ∧
+      schwartzBruhatVanishingLocus T = ∅ ∧
+      ∃ a : BruhatStructuralPair G, a.val.1 = ⊤ ∧ OrderDual.ofDual a.val.2 = ⊤ ∧
+        ∃ j : SchwartzBruhat a.quotient →L[ℂ] SchwartzBruhat G,
+          (∀ (f : SchwartzBruhat a.quotient) (x : a.val.1), j f x.val = f (QuotientGroup.mk x)) ∧
+          T.comp j = 0 := by
+  classical
+  let G := Multiplicative (ZMod 2)
+  obtain ⟨δ₀, hδ₀, -, -⟩ := schwartzBruhat_dirac_support (G := G) (Multiplicative.ofAdd 0)
+  obtain ⟨δ₁, hδ₁, -, -⟩ := schwartzBruhat_dirac_support (G := G) (Multiplicative.ofAdd 1)
+  let T : StrongDual ℂ (SchwartzBruhat G) := δ₀ - δ₁
+  have hT (f : SchwartzBruhat G) : T f = f (Multiplicative.ofAdd 0) - f (Multiplicative.ofAdd 1) := by
+    change δ₀ f - δ₁ f = _
+    rw [hδ₀ f, hδ₁ f]
+  have hV : schwartzBruhatVanishingLocus T = ∅ := by
+    ext x
+    simp only [mem_empty_iff_false, iff_false]
+    rintro ⟨U, ⟨_, hkill⟩, hx⟩
+    have hOpenX : IsOpen ({x} : Set G) := isOpen_discrete _
+    obtain ⟨f, hfx_supp, hfx_val⟩ := schwartzBruhat_exists_test (G := G) hOpenX (mem_singleton x)
+    have hTf : T f = 0 := hkill f (hfx_supp.trans (singleton_subset_iff.mpr hx))
+    rw [hT f] at hTf
+    have h01 : (Multiplicative.ofAdd (0 : ZMod 2) : G) ≠ Multiplicative.ofAdd (1 : ZMod 2) := by
+      intro h
+      have := congrArg Multiplicative.toAdd h
+      exact zero_ne_one this
+    have hx_cases : x = Multiplicative.ofAdd 0 ∨ x = Multiplicative.ofAdd 1 := by
+      have hz2 : ∀ z : ZMod 2, z = 0 ∨ z = 1 := by decide
+      rcases hz2 x.toAdd with h' | h'
+      · exact Or.inl (Multiplicative.toAdd.injective h')
+      · exact Or.inr (Multiplicative.toAdd.injective h')
+    rcases hx_cases with rfl | rfl
+    · have hf1 : f (Multiplicative.ofAdd 1) = 0 :=
+        image_eq_zero_of_notMem_tsupport fun hm ↦ h01.symm (mem_singleton_iff.mp (hfx_supp hm))
+      rw [hfx_val, hf1, sub_zero] at hTf
+      exact one_ne_zero hTf
+    · have hf0 : f (Multiplicative.ofAdd 0) = 0 :=
+        image_eq_zero_of_notMem_tsupport fun hm ↦ h01 (mem_singleton_iff.mp (hfx_supp hm))
+      rw [hf0, hfx_val, zero_sub, neg_eq_zero] at hTf
+      exact one_ne_zero hTf
+  have hTopOpen : IsOpen ((⊤ : Subgroup G) : Set G) := by simp
+  have hTopGen : IsCompactlyGeneratedGroup (⊤ : Subgroup G) :=
+    ⟨univ, univ_mem, isCompact_univ, by simp⟩
+  have hTopGood : IsBruhatGoodSubgroup (⊤ : Subgroup G) := by
+    rw [isBruhatGoodSubgroup_iff_compact_locallyEuclidean]
+    refine ⟨by simp, ?_⟩
+    exact isLocallyEuclidean_of_discrete _
+  let a : BruhatStructuralPair G := ⟨(⊤, OrderDual.toDual ⊤), hTopOpen, hTopGen, hTopGood, le_rfl⟩
+  obtain ⟨j, hj⟩ := schwartzBruhatStageLift (G := G) a
+  refine ⟨T, hT, hV, a, rfl, rfl, j, fun f x ↦ ?_, ?_⟩
+  · rw [hj f x.val, dite_eq_left x.property]
+  · ext f
+    change T (j f) = 0
+    have h0mem : (Multiplicative.ofAdd (0 : ZMod 2) : G) ∈ a.val.1 := trivial
+    have h1mem : (Multiplicative.ofAdd (1 : ZMod 2) : G) ∈ a.val.1 := trivial
+    rw [hT (j f), hj f (Multiplicative.ofAdd 0), hj f (Multiplicative.ofAdd 1),
+      dite_eq_left h0mem, dite_eq_left h1mem]
+    have hqEq : (QuotientGroup.mk ⟨Multiplicative.ofAdd 0, trivial⟩ : a.quotient) =
+        QuotientGroup.mk ⟨Multiplicative.ofAdd 1, trivial⟩ :=
+      QuotientGroup.eq.mpr trivial
+    rw [hqEq, sub_self]
 
 end Supports
 
@@ -8025,11 +11885,9 @@ variable {H E : Type*} [Group H] [TopologicalSpace H] [hTopH : IsTopologicalGrou
 
 open scoped ComplexOrder in
 include hTopH in
-/-- Paper: Lemma D.1.9.1, p. 780. A linear group action on a strict inductive
+/-- Paper: Lemma D.1.9.1, p. 1042. A linear group action on a strict inductive
 limit of barrelled spaces is continuous if it jointly acts at each stage through
-the corresponding subsystem of open subgroups.
-Deviation: Stages are identified with their images with the subspace topology.
-Linearity is explicit, as in the proof's representation by linear operators. -/
+the corresponding subsystem of open subgroups. -/
 theorem continuous_action_strict_inductive_limit [T2Space H] [LocallyCompactSpace H]
     [AddCommGroup E] [Module ℂ E] [TopologicalSpace E] [T2Space E] [PolynormableSpace ℂ E]
     (K : ℕ → OpenSubgroup H) (hK : Monotone K) (hK' : ∀ h : H, ∃ n, h ∈ K n)
@@ -8085,7 +11943,7 @@ variable {G : Type*} [CommGroup G] [TopologicalSpace G] [hTop : IsTopologicalGro
 include hTop hT2 hLC
 
 omit hTop hT2 hLC in
-/-- Paper: Proposition D.1.9.2, p. 781. On an elementary group, shifting the argument
+/-- Paper: Proposition D.1.9.2, p. 1043. On an elementary group, shifting the argument
 by addition preserves the Schwartz space and is jointly continuous for the weighted
 derivative seminorm topology. -/
 theorem elementarySchwartz_translate_jointly {m n r : ℕ} {F : Type*}
@@ -8157,7 +12015,7 @@ private theorem exists_bruhatStructuralPair_le_mem (a : BruhatStructuralPair G) 
     a.property.2.2.1, a.property.2.2.2.trans haH⟩
   exact ⟨b, ⟨haH, le_rfl⟩, hJH hgJ⟩
 
-/-- Paper: Proposition D.1.9.2, p. 781. A left translate of a Schwartz–Bruhat
+/-- Paper: Proposition D.1.9.2, p. 1043. A left translate of a Schwartz–Bruhat
 function is again Schwartz–Bruhat. -/
 theorem schwartzBruhat_translate_mem (g : G) (f : SchwartzBruhat G) :
     (fun x ↦ f (g⁻¹ * x)) ∈ schwartzBruhatSubmodule G := by
@@ -8183,14 +12041,13 @@ theorem schwartzBruhat_translate_mem (g : G) (f : SchwartzBruhat G) :
     rfl
   · simp only [schwartzBruhatStageRealization_apply, dite_eq_right hx, dite_eq_right (hmem.not.mpr hx)]
 
-/-- Paper: Proposition D.1.9.2, p. 781. The left translation by g evaluates
+/-- Paper: Proposition D.1.9.2, p. 1043. The left translation by g evaluates
 the original function at g⁻¹x. -/
 def schwartzBruhatTranslate (g : G) (f : SchwartzBruhat G) : SchwartzBruhat G :=
   ⟨fun x ↦ f (g⁻¹ * x), schwartzBruhat_translate_mem g f⟩
 
-/-- Paper: Proposition D.1.9.2, p. 781. Translating a test function by g and
-evaluating at gx recovers its original value at x.
-Deviation: Sanity check on the direction of left translation. -/
+/-- Paper: Proposition D.1.9.2, p. 1043. Translating a test function by g and
+evaluating at gx recovers its original value at x. -/
 theorem schwartzBruhatTranslate_apply_mul (g x : G) (f : SchwartzBruhat G) :
     schwartzBruhatTranslate g f (g * x) = f x := by
   change f.val (g⁻¹ * (g * x)) = f.val x
@@ -8249,7 +12106,7 @@ private theorem continuous_schwartzBruhatTranslate_stage (a : BruhatStructuralPa
   exact congrArg (schwartzBruhatTranslate p.1.val) (Subtype.ext (hj p.2))
 
 open scoped ComplexOrder in
-/-- Paper: Proposition D.1.9.2, p. 781. For a second-countable group, left
+/-- Paper: Proposition D.1.9.2, p. 1043. For a second-countable group, left
 translation is jointly continuous in the group element and Schwartz–Bruhat function. -/
 theorem schwartzBruhatTranslate_continuous [SecondCountableTopology G] :
     Continuous (fun p : G × SchwartzBruhat G ↦ schwartzBruhatTranslate p.1 p.2) := by
@@ -8288,7 +12145,7 @@ theorem schwartzBruhatTranslate_continuous [SecondCountableTopology G] :
     exact p.property.comp hStage
   exact continuous_eval.comp ((hA.comp continuous_snd).prodMk continuous_fst)
 
-/-- Paper: Proposition D.1.9.2, p. 781. Translations by a compact set of group
+/-- Paper: Proposition D.1.9.2, p. 1043. Translations by a compact set of group
 elements send one common zero-neighborhood into any prescribed zero-neighborhood. -/
 theorem schwartzBruhatTranslate_equicontinuous [SecondCountableTopology G]
     (K : Set G) (hK : IsCompact K) {U : Set (SchwartzBruhat G)} (hU : U ∈ 𝓝 0) :
@@ -8301,15 +12158,11 @@ theorem schwartzBruhatTranslate_equicontinuous [SecondCountableTopology G]
     exact (hc.continuousAt (x := (0, g))).preimage_mem_nhds hU
   exact ⟨_, h, fun g hg f hf ↦ hf g hg⟩
 
--- TODO(paper-gap): D.1.9.3 omits additivity of the action. The proof uses
--- distributivity over sums, and the statement fails for actions by arbitrary homeomorphisms.
-
 omit hTop hT2 hLC in
 include hTopH in
-/-- Paper: Lemma D.1.9.3, p. 781. A complex linear action on the completion
+/-- Paper: Lemma D.1.9.3, p. 1044. A complex linear action on the completion
 is jointly continuous if each operator is continuous and the invariant original
-space has a jointly continuous action.
-Deviation: The linear action needed for the addition identities in the proof is explicit. -/
+space has a jointly continuous action. -/
 theorem continuous_action_completion [AddCommGroup E] [Module ℂ E] [UniformSpace E] [IsUniformAddGroup E]
     [ContinuousSMul ℂ E] [T2Space E]
     (ρ : H →* (UniformSpace.Completion E ≃ₗ[ℂ] UniformSpace.Completion E))
@@ -8374,7 +12227,7 @@ theorem continuous_action_completion [AddCommGroup E] [Module ℂ E] [UniformSpa
 open scoped ComplexOrder in
 omit hTop hT2 hLC in
 include hTopH in
-/-- Paper: Lemma D.1.9.4, p. 782. The diagonal action induced by continuous
+/-- Paper: Lemma D.1.9.4, p. 1044. The diagonal action induced by continuous
 linear actions on both factors is jointly continuous on their projective tensor product. -/
 theorem continuous_action_projectiveTensor
     {F : Type*} [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]

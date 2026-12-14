@@ -72,7 +72,7 @@ private theorem sum_tapered (r N : ℕ) (hr : 0 < r) (f : ℕ → ℝ)
 
 /-- Card 8. At power one the tapered row factors into a sum over pairs of r-supported divisors.
 Each term contains two coprime logarithmic sums and the denominator (log N)².
-Titchmarsh, §10.11, p. 271, last display before Lemma 10.12. -/
+Titchmarsh, the draft's §10.11, p. 271, last display before Lemma 10.12. -/
 theorem row_factor (r N : ℕ) (hr : 0 < r) (hN : 2 ≤ N) :
     row N (beta N) 1 r =
       (∑ d ∈ (D N).filter (smooth r), ∑ e ∈ (D N).filter (fun e ↦ smooth r e ∧ r ∣ d*e),

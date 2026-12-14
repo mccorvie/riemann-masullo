@@ -1,6 +1,7 @@
 module
 
 public import RiemannMasullo.Ch02_AdelicTheta.Sec2b
+public import RiemannMasullo.Ch02_AdelicTheta.Sec3_QuotientMeasure
 public import RiemannMasullo.Ch03_IdelicZeta.Sec1
 
 import all RiemannMasullo.Ch02_AdelicTheta.Sec2b
@@ -10,12 +11,13 @@ import Mathlib.Algebra.Module.ZLattice.Summable
 import Mathlib.Analysis.Calculus.SmoothSeries
 import Mathlib.Analysis.Normed.Group.FunctionSeries
 import Mathlib.Topology.Algebra.Nonarchimedean.TotallyDisconnected
+import RiemannMasullo.ForMathlib.Analysis.SpecialFunctions.Gaussian.Schwartz
 import RiemannMasullo.ForMathlib.NumberTheory.NumberField.Completion.FinitePlace
 
 /-!
 # S-local adelic theta functions
 
-Masullo, §2.3, pp. 98–106. As in §A.1.5, the place set is represented by
+Masullo, §2.3, p. 63. As in §A.1.5, the place set is represented by
 its finite part from Notation 2.3.1.1. All archimedean places are included
 in `SAdeleRing`.
 -/
@@ -279,7 +281,7 @@ private theorem schwartzBruhat_exists_coordinate_bounds {G T : Type*} [CommGroup
   refine ⟨C, hC, fun x hx ↦ ?_, hdecay a e s⟩
   rw [schwartzBruhatStageRealization_apply, dite_eq_right (fun hy ↦ hx (hCa x hy))]
 
-/-- Paper: Proof of Proposition 2.3.1.2(1), pp. 100–102. This bound for the
+/-- Paper: Proof of Proposition 2.3.1.2(1), pp. 63–66. This bound for the
 S-unit series applies to an individual S-adelic Schwartz–Bruhat function. The function vanishes
 outside a compact set of finite coordinates, and its absolute value times any nonnegative
 integer power of the archimedean norm is bounded on the whole S-adele ring. -/
@@ -374,7 +376,7 @@ private theorem sLocalAdelicTheta_exists_dilation_bound (f : ℬₛ) (p : ℕ)
       rw [hyfin]
     rw [hsupport y hyC, norm_zero, zero_mul, Set.indicator_of_notMem hξ, mul_zero]
 
-/-- Paper: Proposition 2.3.1.2(1), p. 100. On a compact set of S-ideles, the
+/-- Paper: Proposition 2.3.1.2(1), p. 63. On a compact set of S-ideles, the
 norms of the S-unit summands are bounded by a common summable family. -/
 private theorem sLocalAdelicTheta_exists_summable_bound (f : ℬₛ) (K : Set Iₛ) (hK : IsCompact K) :
     ∃ u : Uₛ → ℝ, Summable u ∧ ∀ ξ g, g ∈ K → ‖thetaTerm f ξ g‖ ≤ u ξ := by
@@ -383,7 +385,7 @@ private theorem sLocalAdelicTheta_exists_summable_bound (f : ℬₛ) (K : Set I�
     simpa only [pow_zero, mul_one] using hle ξ g hg 1 le_rfl (unitAtS ξ * g).val rfl
       (one_mul _).symm⟩
 
-/-- Paper: Proposition 2.3.1.2(1), p. 100. The series of norms of the
+/-- Paper: Proposition 2.3.1.2(1), p. 63. The series of norms of the
 S-unit translates is summable uniformly on each compact set of S-ideles. -/
 theorem sLocalAdelicTheta_summableUniformlyOn_norm (f : ℬₛ) (K : Set Iₛ) (hK : IsCompact K) :
     SummableUniformlyOn (fun (ξ : Uₛ) (g : Iₛ) ↦ ‖thetaTerm f ξ g‖) K := by
@@ -392,14 +394,14 @@ theorem sLocalAdelicTheta_summableUniformlyOn_norm (f : ℬₛ) (K : Set Iₛ) (
 
 end Summability
 
-/-- Paper: Proposition 2.3.1.2(1), p. 100. The S-unit series converges
+/-- Paper: Proposition 2.3.1.2(1), p. 63. The S-unit series converges
 uniformly to its sum on each compact set of S-ideles. -/
 theorem sLocalAdelicTheta_hasSumUniformlyOn (f : ℬₛ) (K : Set Iₛ) (hK : IsCompact K) :
     HasSumUniformlyOn (thetaTerm f) (thetaSum f) K := by
   obtain ⟨u, hu, hle⟩ := sLocalAdelicTheta_exists_summable_bound F S f K hK
   exact hasSumUniformlyOn_iff_tendstoUniformlyOn.mpr (tendstoUniformlyOn_tsum hu hle)
 
-/-- Paper: Proposition 2.3.1.2(1), p. 100. The S-unit sum is a continuous
+/-- Paper: Proposition 2.3.1.2(1), p. 63. The S-unit sum is a continuous
 function of the S-idele. -/
 theorem sLocalAdelicTheta_continuous (f : ℬₛ) : Continuous (thetaSum f) := by
   let : LocallyCompactSpace Iₛ := (sIdeleGroup_description F S).2.2.1
@@ -411,7 +413,7 @@ theorem sLocalAdelicTheta_continuous (f : ℬₛ) : Continuous (thetaSum f) := b
   exact hsum.continuous
     (Eventually.of_forall fun t ↦ continuous_finsetSum t fun ξ _ ↦ hterm ξ).frequently
 
-/-- Paper: Definition 2.3.1.1, p. 99. Forming the continuous S-unit sum
+/-- Paper: Definition 2.3.1.1, p. 63. Forming the continuous S-unit sum
 is complex linear in the test function. -/
 theorem sLocalAdelicTheta_isLinear :
     IsLinearMap ℂ (fun f : ℬₛ ↦ (⟨thetaSum f, sLocalAdelicTheta_continuous F S f⟩ : C(Iₛ, ℂ))) :=
@@ -422,17 +424,17 @@ theorem sLocalAdelicTheta_isLinear :
   · exact (tsum_congr fun ξ ↦ rfl).trans ((hs f x).tsum_add (hs g x))
   · exact (tsum_congr fun ξ ↦ rfl).trans (tsum_mul_left (a := c) (f := fun ξ ↦ thetaTerm f ξ x))
 
-/-- Paper: Definition 2.3.1.1, p. 99. The S-local theta operator sums the
+/-- Paper: Definition 2.3.1.1, p. 63. The S-local theta operator sums the
 test function over the diagonal S-unit multiples of each S-idele. -/
 def sLocalAdelicTheta : ℬₛ →ₗ[ℂ] C(Iₛ, ℂ) :=
   IsLinearMap.mk' _ (sLocalAdelicTheta_isLinear F S)
 
-/-- Paper: Equation (2.3.1.2), p. 99. Evaluating S-local theta at an idele
+/-- Paper: Equation (2.3.1.2), p. 63. Evaluating S-local theta at an idele
 gives the sum of the evaluations at its S-unit multiples. -/
 theorem sLocalAdelicTheta_apply (f : ℬₛ) (g : Iₛ) :
     sLocalAdelicTheta F S f g = thetaSum f g := rfl
 
-/-- Paper: Proposition 2.3.1.2(1), p. 100. S-local theta is invariant under
+/-- Paper: Proposition 2.3.1.2(1), p. 63. S-local theta is invariant under
 left translation by S-units, expressed as constancy on each class fiber. -/
 theorem sLocalAdelicTheta_factorsThrough (f : ℬₛ) :
     FactorsThrough (sLocalAdelicTheta F S f) classOf := by
@@ -447,28 +449,20 @@ theorem sLocalAdelicTheta_factorsThrough (f : ℬₛ) :
     f (Multiplicative.ofAdd (Units.val (unitAtS ξ * (a * unitAtS u))))
   rw [map_mul, mul_assoc, mul_comm (unitAtS u) a]
 
-/-- Paper: Proposition 2.3.1.2(1), p. 100. The S-unit invariant theta
+/-- Paper: Proposition 2.3.1.2(1), p. 63. The S-unit invariant theta
 function descends to a continuous function on the S-idele classes. -/
 def sLocalAdelicThetaOnClasses (f : ℬₛ) : C(Jₛ, ℂ) :=
   IsQuotientMap.lift (f := ⟨classOf, QuotientGroup.continuous_mk⟩)
     (QuotientGroup.isQuotientMap_mk _) (sLocalAdelicTheta F S f)
     (sLocalAdelicTheta_factorsThrough F S f)
 
-/-- Paper: Proposition 2.3.1.2(1), p. 100. The descended function at the
+/-- Paper: Proposition 2.3.1.2(1), p. 63. The descended function at the
 class of an S-idele agrees with theta at that S-idele. -/
 theorem sLocalAdelicThetaOnClasses_mk (f : ℬₛ) (g : Iₛ) :
     sLocalAdelicThetaOnClasses F S f (classOf g) = sLocalAdelicTheta F S f g :=
   DFunLike.congr_fun (IsQuotientMap.lift_comp (f := ⟨classOf, QuotientGroup.continuous_mk⟩)
     (QuotientGroup.isQuotientMap_mk _) (sLocalAdelicTheta F S f)
     (sLocalAdelicTheta_factorsThrough F S f)) g
-
--- TODO(paper-gap): The support argument before (2.3.1.5) bounds only the finite
--- coordinates. On p. 104 the argument also switches to test functions on the
--- finite unit groups, where restrictions of additive test functions need not
--- have compact support.
--- TODO(paper-gap): The equality in (2.3.1.9) assumes that a section of the
--- idelic norm scales the Euclidean sup norm by t. Even at a single complex
--- place a positive-real section scales it by √t.
 
 section LargeNorm
 
@@ -569,17 +563,16 @@ private theorem sLocalAdelicTheta_exists_scaled_bound (f : ℬₛ) (N : ℕ)
   rw [← hpow]
   exact hle ξ k hk (root t) hr y hyfin hyarch
 
-/-- Paper: Proposition 2.3.1.2(2), p. 100. As the S-idelic norm tends
-to infinity, S-local theta decays at every positive inverse power. -/
-theorem sLocalAdelicTheta_decay_large (f : ℬₛ) (N : ℕ) (hN : 1 ≤ N) :
-    ∃ C T : ℝ, 0 < C ∧ 0 < T ∧ ∀ g : Iₛ, T < normℝ g →
+/-- Paper: Proposition 2.3.1.2(2), p. 63. For every nonnegative
+exponent, the inverse-power bound holds at every S-idele of norm at least one. -/
+theorem sLocalAdelicTheta_decay_large (f : ℬₛ) (N : ℕ) :
+    ∃ C : ℝ, 0 < C ∧ ∀ g : Iₛ, 1 ≤ normℝ g →
       ‖sLocalAdelicTheta F S f g‖ ≤ C * ((normℝ g) ^ N)⁻¹ := by
-  clear hN
   refine Exists.elim (exists_compact_lifts_normOne F S) ?_
   intro K hK
   refine Exists.elim (sLocalAdelicTheta_exists_scaled_bound F S f N K hK.1) ?_
   intro u hu
-  refine ⟨max (∑' ξ, u ξ) 1, 1, zero_lt_one.trans_le (le_max_right _ _), zero_lt_one, ?_⟩
+  refine ⟨max (∑' ξ, u ξ) 1, zero_lt_one.trans_le (le_max_right _ _), ?_⟩
   intro g hg
   let t := sIdeleNorm F S g
   let s := τ t
@@ -595,10 +588,10 @@ theorem sLocalAdelicTheta_decay_large (f : ℬₛ) (N : ℕ) (hN : 1 ≤ N) :
   have htheta : sLocalAdelicTheta F S f g = thetaSum f (k * s) :=
     (sLocalAdelicTheta_factorsThrough F S f hclass).symm.trans
       (sLocalAdelicTheta_apply F S f (k * s))
-  have hp : 0 < valueℝ t ^ N := pow_pos (zero_lt_one.trans hg) _
+  have hp : 0 < valueℝ t ^ N := pow_pos (zero_lt_one.trans_le hg) _
   have hle (ξ : Uₛ) : ‖thetaTerm f ξ (k * s)‖ ≤ u ξ * (valueℝ t ^ N)⁻¹ := by
     rw [← div_eq_mul_inv, le_div_iff₀ hp]
-    exact hu.2 ξ k hk.1 t hg.le
+    exact hu.2 ξ k hk.1 t hg
   have hb := hu.1.mul_right (valueℝ t ^ N)⁻¹
   have hs := hb.of_nonneg_of_le (fun ξ ↦ norm_nonneg (thetaTerm f ξ (k * s))) hle
   calc
@@ -958,7 +951,7 @@ private theorem sLocalAdelicTheta_decay_bounded_of_one_le
 
 end UniformDecay
 
-/-- Paper: Proposition 2.3.1.2(3), p. 100. The large-norm decay constant
+/-- Paper: Proposition 2.3.1.2(3), p. 63. The large-norm decay constant
 and threshold can be chosen uniformly for a bounded set of test functions. -/
 theorem sLocalAdelicTheta_decay_bounded (B : Set ℬₛ) (hB : IsVonNBounded ℂ B) (N : ℕ) :
     ∃ C T : ℝ, 0 < C ∧ 0 < T ∧ ∀ f ∈ B, ∀ g : Iₛ, T < normℝ g →
@@ -966,35 +959,30 @@ theorem sLocalAdelicTheta_decay_bounded (B : Set ℬₛ) (hB : IsVonNBounded ℂ
   refine (sLocalAdelicTheta_decay_bounded_of_one_le F S B hB N).elim fun C hC ↦ ?_
   exact ⟨C, 1, hC.1, zero_lt_one, fun f hf g hg ↦ hC.2 f hf g hg.le⟩
 
-/-- Paper: Proposition 2.3.1.2(4), p. 100. The bounded-set decay estimate
-holds above S-idelic norm one with a uniform constant. -/
+/-- Paper: Proposition 2.3.1.2(4), p. 63. The bounded-set decay estimate
+holds at every S-idele of norm at least one with a uniform constant. -/
 theorem sLocalAdelicTheta_decay_bounded_threshold_one
     (B : Set ℬₛ) (hB : IsVonNBounded ℂ B) (N : ℕ) :
-    ∃ C : ℝ, 0 < C ∧ ∀ f ∈ B, ∀ g : Iₛ, 1 < normℝ g →
-      ‖sLocalAdelicTheta F S f g‖ ≤ C * ((normℝ g) ^ N)⁻¹ := by
-  refine (sLocalAdelicTheta_decay_bounded_of_one_le F S B hB N).elim fun C hC ↦ ?_
-  exact ⟨C, hC.1, fun f hf g hg ↦ hC.2 f hf g hg.le⟩
+    ∃ C : ℝ, 0 < C ∧ ∀ f ∈ B, ∀ g : Iₛ, 1 ≤ normℝ g →
+      ‖sLocalAdelicTheta F S f g‖ ≤ C * ((normℝ g) ^ N)⁻¹ :=
+  sLocalAdelicTheta_decay_bounded_of_one_le F S B hB N
 
 local instance normOneSIdeleQuotientMeasurableSpace (F : Type*) [Field F] [NumberField F]
     (S : Finset (HeightOneSpectrum (𝓞 F))) :
     MeasurableSpace (MonoidHom.ker (sIdeleQuotientNorm F S)) := borel _
 
+local notation "μ₁" => sLocalNormOneQuotientMeasure F S
+
 section HomogeneousTheta
-
--- TODO(paper-gap): Definition A.3.4.1(3)(3) names C_{F,S}^1 as the quotient
--- of the norm-one local S-ideles. The integral in (2.3.1.13) is over J_{F,S}^1.
--- The Haar measure on the latter is an explicit parameter pending its normalization.
-
-variable (μ : Measure ↥(MonoidHom.ker (sIdeleQuotientNorm F S)))
 
 local notation "classIntegrand" => fun (ω : PontryaginDual J₁) (f : ℬₛ) (g : Jₛ) (h : J₁) ↦
   sLocalAdelicThetaOnClasses F S f (g * Subtype.val h) * (ω h : ℂ)
 
-/-- Paper: Proposition 2.3.1.4(1), p. 105. The character-weighted integral
+/-- Paper: Proposition 2.3.1.4(1), p. 67. The character-weighted integral
 is absolutely convergent at each S-idele class. -/
-theorem sLocalHomogeneousAdelicTheta_integrable [Measure.IsHaarMeasure μ]
+theorem sLocalHomogeneousAdelicTheta_integrable
     (ω : PontryaginDual J₁) (f : ℬₛ) (g : Jₛ) :
-    Integrable (classIntegrand ω f g) μ := by
+    Integrable (classIntegrand ω f g) μ₁ := by
   have hcompact : CompactSpace J₁ :=
     isCompact_iff_compactSpace.mp
       ((isProperMap_sIdeleQuotientNorm F S).isCompact_preimage (isCompact_singleton (x := 1)))
@@ -1008,23 +996,20 @@ theorem sLocalHomogeneousAdelicTheta_integrable [Measure.IsHaarMeasure μ]
   exact Integrable.of_bound (hcont.aestronglyMeasurable_of_compactSpace) C
     (Eventually.of_forall fun h ↦ hC h (Set.mem_univ h))
 
-/-- Paper: Proposition 2.3.1.4(1), p. 105. On a compact set of S-ideles
-the integrands have a common constant majorant on the compact norm-one classes.
-Deviation: Uniform absolute convergence is expressed by this integrable majorant. -/
-theorem sLocalHomogeneousAdelicTheta_integrand_bounded [Measure.IsHaarMeasure μ]
-    (ω : PontryaginDual J₁) (f : ℬₛ) (K : Set Iₛ) (hK : IsCompact K) :
-    ∃ C : ℝ, 0 ≤ C ∧ Integrable (fun _ : J₁ ↦ C) μ ∧
-      ∀ g ∈ K, ∀ h : J₁, ‖classIntegrand ω f (classOf g) h‖ ≤ C := by
+/-- Paper: Proposition 2.3.1.4(1), p. 67. On a compact set of S-idele classes,
+one integrable constant bounds the character-weighted integrands on the norm-one classes. -/
+theorem sLocalHomogeneousAdelicTheta_integrand_bounded
+    (ω : PontryaginDual J₁) (f : ℬₛ) (K : Set Jₛ) (hK : IsCompact K) :
+    ∃ C : ℝ, 0 ≤ C ∧ Integrable (fun _ : J₁ ↦ C) μ₁ ∧
+      ∀ g ∈ K, ∀ h : J₁, ‖classIntegrand ω f g h‖ ≤ C := by
   let : CompactSpace J₁ := isCompact_iff_compactSpace.mp
     ((isProperMap_sIdeleQuotientNorm F S).isCompact_preimage isCompact_singleton :
       IsCompact (sIdeleQuotientNorm F S ⁻¹' {1}))
-  have hclass : Continuous (fun p : Iₛ × J₁ ↦ classOf p.1) :=
-    QuotientGroup.continuous_mk.comp continuous_fst
-  have hval : Continuous (fun p : Iₛ × J₁ ↦ (p.2.val : Jₛ)) :=
+  have hval : Continuous (fun p : Jₛ × J₁ ↦ (p.2.val : Jₛ)) :=
     continuous_subtype_val.comp continuous_snd
-  have hcont : Continuous (fun p : Iₛ × J₁ ↦
-      sLocalAdelicThetaOnClasses F S f (classOf p.1 * p.2.val)) :=
-    (sLocalAdelicThetaOnClasses F S f).continuous.comp (hclass.mul hval)
+  have hcont : Continuous (fun p : Jₛ × J₁ ↦
+      sLocalAdelicThetaOnClasses F S f (p.1 * p.2.val)) :=
+    (sLocalAdelicThetaOnClasses F S f).continuous.comp (continuous_fst.mul hval)
   obtain ⟨B, hB⟩ := (hK.prod isCompact_univ).exists_bound_of_continuousOn hcont.continuousOn
   refine ⟨max B 0, le_max_right _ _, integrable_const _, fun g hg h ↦ ?_⟩
   simp only [norm_mul, Circle.norm_coe, mul_one]
@@ -1064,11 +1049,11 @@ private theorem tendsto_setIntegral_of_tendstoUniformlyOn {ι α : Type*}
   rw [Metric.mem_ball, dist_eq_norm]
   linarith
 
-/-- Paper: Proposition 2.3.1.4(1), p. 105. Integrating the character-weighted
+/-- Paper: Proposition 2.3.1.4(1), p. 67. Integrating the character-weighted
 theta function gives a continuous function on the S-idele classes. -/
-theorem sLocalHomogeneousAdelicTheta_continuous [Measure.IsHaarMeasure μ]
+theorem sLocalHomogeneousAdelicTheta_continuous
     (ω : PontryaginDual J₁) (f : ℬₛ) :
-    Continuous (fun g : Jₛ ↦ ∫ h, classIntegrand ω f g h ∂μ) := by
+    Continuous (fun g : Jₛ ↦ ∫ h, classIntegrand ω f g h ∂μ₁) := by
   classical
   -- The norm-one classes form a compact group.
   haveI hcomp : CompactSpace J₁ := by
@@ -1079,7 +1064,7 @@ theorem sLocalHomogeneousAdelicTheta_continuous [Measure.IsHaarMeasure μ]
     exact isCompact_iff_compactSpace.mp (by
       rw [hker]
       exact (isProperMap_sIdeleQuotientNorm F S).isCompact_preimage isCompact_singleton)
-  haveI : IsFiniteMeasure μ := ⟨isCompact_univ.measure_lt_top⟩
+  haveI : IsFiniteMeasure μ₁ := ⟨isCompact_univ.measure_lt_top⟩
   -- The uncurried integrand is continuous.
   have hΦ : Continuous fun p : Jₛ × J₁ ↦
       sLocalAdelicThetaOnClasses F S f (p.1 * p.2.val) * (ω p.2 : ℂ) :=
@@ -1117,7 +1102,7 @@ theorem sLocalHomogeneousAdelicTheta_continuous [Measure.IsHaarMeasure μ]
     exact (tendstoUniformlyOn_univ).mpr (hlim.mp hcont)
   -- Integrability of every integrand on the compact group.
   have hint (g : Jₛ) : Integrable
-      (fun h : J₁ ↦ sLocalAdelicThetaOnClasses F S f (g * h.val) * (ω h : ℂ)) μ := by
+      (fun h : J₁ ↦ sLocalAdelicThetaOnClasses F S f (g * h.val) * (ω h : ℂ)) μ₁ := by
     haveI : BorelSpace J₁ := ⟨rfl⟩
     have hAt : Continuous fun h : J₁ ↦
         sLocalAdelicThetaOnClasses F S f (g * h.val) * (ω h : ℂ) := by
@@ -1126,27 +1111,25 @@ theorem sLocalHomogeneousAdelicTheta_continuous [Measure.IsHaarMeasure μ]
           (continuous_const (y := g) |>.mul continuous_subtype_val)) ?_
       exact continuous_subtype_val.comp ((map_continuous ω).comp continuous_id)
     have hmeas : AEStronglyMeasurable
-        (fun h : J₁ ↦ sLocalAdelicThetaOnClasses F S f (g * h.val) * (ω h : ℂ)) μ :=
+        (fun h : J₁ ↦ sLocalAdelicThetaOnClasses F S f (g * h.val) * (ω h : ℂ)) μ₁ :=
       hAt.measurable.aestronglyMeasurable
     obtain ⟨M, hM⟩ :=
       IsCompact.exists_bound_of_continuousOn isCompact_univ hAt.continuousOn
     exact (integrable_const M).mono' hmeas
       (Eventually.of_forall fun h ↦ hM h (Set.mem_univ h))
   refine ContinuousAt.congr_of_eventuallyEq
-    (f := fun g : Jₛ ↦ ∫ x in univ, sLocalAdelicThetaOnClasses F S f (g * x.val) * (ω x : ℂ) ∂μ)
+    (f := fun g : Jₛ ↦ ∫ x in univ, sLocalAdelicThetaOnClasses F S f (g * x.val) * (ω x : ℂ) ∂μ₁)
     ?_ ?_
   · exact tendsto_setIntegral_of_tendstoUniformlyOn (s := univ) htu
       (fun g ↦ (integrableOn_univ).mpr (hint g)) (integrableOn_univ.mpr (hint g₀))
   · filter_upwards with g
     simp [Measure.restrict_univ]
 
-variable [Measure.IsHaarMeasure μ]
-
-/-- Paper: Definition 2.3.1.3, p. 104. The character-weighted integral
+/-- Paper: Definition 2.3.1.3, p. 67. The character-weighted integral
 defines a complex-linear map in the test function. -/
 theorem sLocalHomogeneousAdelicTheta_isLinear (ω : PontryaginDual J₁) :
-    IsLinearMap ℂ (fun f : ℬₛ ↦ (⟨fun g ↦ ∫ h, classIntegrand ω f g h ∂μ,
-      sLocalHomogeneousAdelicTheta_continuous F S μ ω f⟩ : C(Jₛ, ℂ))) := by
+    IsLinearMap ℂ (fun f : ℬₛ ↦ (⟨fun g ↦ ∫ h, classIntegrand ω f g h ∂μ₁,
+      sLocalHomogeneousAdelicTheta_continuous F S ω f⟩ : C(Jₛ, ℂ))) := by
   have linearIntegral {E X Y H : Type _} [AddCommMonoid E] [Module ℂ E]
       [TopologicalSpace X] [TopologicalSpace Y] [MeasurableSpace H]
       (ν : Measure H) (p : X → Y) (hp : Surjective p) (θ : E →ₗ[ℂ] C(X, ℂ))
@@ -1166,39 +1149,44 @@ theorem sLocalHomogeneousAdelicTheta_isLinear (ω : PontryaginDual J₁) :
       obtain ⟨x, hx⟩ := hp (shift g h)
       simp only [← hx, hdesc, θ.map_smul, ContinuousMap.smul_apply, smul_mul_assoc]
   exact linearIntegral (E := ℬₛ) (X := Iₛ) (Y := Jₛ) (H := J₁)
-    μ classOf QuotientGroup.mk_surjective
+    μ₁ classOf QuotientGroup.mk_surjective
     (sLocalAdelicTheta F S) (sLocalAdelicThetaOnClasses F S) (sLocalAdelicThetaOnClasses_mk F S)
     (fun g h ↦ g * h.val) (fun h ↦ (ω h : ℂ))
-    (sLocalHomogeneousAdelicTheta_integrable F S μ ω)
-    (sLocalHomogeneousAdelicTheta_continuous F S μ ω)
+    (sLocalHomogeneousAdelicTheta_integrable F S ω)
+    (sLocalHomogeneousAdelicTheta_continuous F S ω)
 
-/-- Paper: Definition 2.3.1.3, p. 104. Homogeneous S-local theta integrates
-theta at the class product `g * h` against the character on norm-one classes.
-Deviation: The norm-one class Haar measure is an explicit parameter. In (2.3.1.13)
-an idele argument is read through its class, as required by (2.3.1.12). -/
+/-- Paper: Definition 2.3.1.3, p. 67. Homogeneous S-local theta integrates
+theta at the class product `g * h` against the character on norm-one classes,
+using the quotient of the norm-one S-idele Tamagawa measure by counting measure on S-units. -/
 def sLocalHomogeneousAdelicTheta (ω : PontryaginDual J₁) : ℬₛ →ₗ[ℂ] C(Jₛ, ℂ) :=
-  IsLinearMap.mk' _ (sLocalHomogeneousAdelicTheta_isLinear F S μ ω)
+  IsLinearMap.mk' _ (sLocalHomogeneousAdelicTheta_isLinear F S ω)
 
-/-- Paper: Equation (2.3.1.13), p. 105. At the identity and for the trivial
+variable {F S} in
+/-- Paper: Equation (2.3.1.13), p. 67. Evaluation of homogeneous S-local theta
+is the character-weighted integral over the norm-one classes. -/
+theorem sLocalHomogeneousAdelicTheta_apply (ω : PontryaginDual J₁) (f : ℬₛ) (g : Jₛ) :
+    sLocalHomogeneousAdelicTheta F S ω f g = ∫ h, classIntegrand ω f g h ∂μ₁ := rfl
+
+/-- Paper: Equation (2.3.1.13), p. 67. At the identity and for the trivial
 character, homogeneous theta integrates unweighted theta on the norm-one classes. -/
 theorem sLocalHomogeneousAdelicTheta_trivial_at_one (f : ℬₛ) :
-    sLocalHomogeneousAdelicTheta F S μ (1 : PontryaginDual J₁) f 1 =
-      ∫ h : J₁, sLocalAdelicThetaOnClasses F S f h.val ∂μ := by
+    sLocalHomogeneousAdelicTheta F S (1 : PontryaginDual J₁) f 1 =
+      ∫ h : J₁, sLocalAdelicThetaOnClasses F S f h.val ∂μ₁ := by
   simp only [sLocalHomogeneousAdelicTheta, IsLinearMap.mk'_apply, ContinuousMap.coe_mk]
   refine integral_congr_ae (.of_forall fun h ↦ ?_)
   exact (congrArg₂ (· * ·) (congrArg (sLocalAdelicThetaOnClasses F S f) (one_mul h.val))
     (congrArg Subtype.val (PontryaginDual.one_apply h))).trans (mul_one _)
 
-/-- Paper: Proposition 2.3.1.4(1), p. 105. Inverse left translation by a
+/-- Paper: Proposition 2.3.1.4(1), p. 67. Inverse left translation by a
 norm-one class multiplies homogeneous theta by the character at that class.
 Its pullback to the S-ideles has the corresponding pulled-back character. -/
 theorem sLocalHomogeneousAdelicTheta_homogeneous (ω : PontryaginDual J₁)
     (f : ℬₛ) (h : J₁) (g : Jₛ) :
-    sLocalHomogeneousAdelicTheta F S μ ω f (h.val⁻¹ * g) =
-      (ω h : ℂ) * sLocalHomogeneousAdelicTheta F S μ ω f g := by
+    sLocalHomogeneousAdelicTheta F S ω f (h.val⁻¹ * g) =
+      (ω h : ℂ) * sLocalHomogeneousAdelicTheta F S ω f g := by
   have : BorelSpace J₁ := ⟨rfl⟩
   simp only [sLocalHomogeneousAdelicTheta, IsLinearMap.mk'_apply, ContinuousMap.coe_mk]
-  rw [← integral_mul_left_eq_self (μ := μ) (classIntegrand ω f (h.val⁻¹ * g)) h,
+  rw [← integral_mul_left_eq_self (μ := μ₁) (classIntegrand ω f (h.val⁻¹ * g)) h,
     ← integral_const_mul]
   refine integral_congr_ae (.of_forall fun k ↦ ?_)
   have hproduct : (h.val⁻¹ * g) * (h * k).val = g * k.val := by
@@ -1208,12 +1196,12 @@ theorem sLocalHomogeneousAdelicTheta_homogeneous (ω : PontryaginDual J₁)
     (ω h : ℂ) * (sLocalAdelicThetaOnClasses F S f (g * k.val) * (ω k : ℂ))
   rw [hproduct, map_mul ω h k, Circle.coe_mul (ω h) (ω k), mul_left_comm]
 
-/-- Paper: Proposition 2.3.1.4(2), p. 105. Homogeneous S-local theta decays
-at every positive inverse power as the S-idelic norm tends to infinity. -/
+/-- Paper: Proposition 2.3.1.4(2), p. 67. Homogeneous S-local theta decays
+at every nonnegative inverse power on S-ideles of norm at least one. -/
 theorem sLocalHomogeneousAdelicTheta_decay_large (ω : PontryaginDual J₁)
-    (f : ℬₛ) (N : ℕ) (hN : 1 ≤ N) :
-    ∃ C T : ℝ, 0 < C ∧ 0 < T ∧ ∀ g : Iₛ, T < normℝ g →
-      ‖sLocalHomogeneousAdelicTheta F S μ ω f (classOf g)‖ ≤ C * ((normℝ g) ^ N)⁻¹ := by
+    (f : ℬₛ) (N : ℕ) :
+    ∃ C : ℝ, 0 < C ∧ ∀ g : Iₛ, 1 ≤ normℝ g →
+      ‖sLocalHomogeneousAdelicTheta F S ω f (classOf g)‖ ≤ C * ((normℝ g) ^ N)⁻¹ := by
   have integralDecay {X Y H : Type _} [Group Y] [MeasurableSpace H]
       (ν : Measure H) [IsFiniteMeasure ν] [NeZero ν]
       (q : X → Y) (hq : Surjective q)
@@ -1221,12 +1209,12 @@ theorem sLocalHomogeneousAdelicTheta_decay_large (ω : PontryaginDual J₁)
       (p : H → Y) (hp : ∀ h, m (p h) = 1) (χ : H → ℂ) (hχ : ∀ h, ‖χ h‖ = 1)
       (θ : X → ℂ) (φ : Y → ℂ) (hφ : ∀ g, φ (q g) = θ g)
       (ψ : X → ℂ) (hψ : ∀ g, ψ g = ∫ h, φ (q g * p h) * χ h ∂ν)
-      (hθ : ∃ A T : ℝ, 0 < A ∧ 0 < T ∧ ∀ g, T < valueℝ (n g) →
+      (hθ : ∃ A : ℝ, 0 < A ∧ ∀ g, 1 ≤ valueℝ (n g) →
         ‖θ g‖ ≤ A * (valueℝ (n g) ^ N)⁻¹) :
-      ∃ C T : ℝ, 0 < C ∧ 0 < T ∧ ∀ g, T < valueℝ (n g) →
+      ∃ C : ℝ, 0 < C ∧ ∀ g, 1 ≤ valueℝ (n g) →
         ‖ψ g‖ ≤ C * (valueℝ (n g) ^ N)⁻¹ := by
-    obtain ⟨A, T, hA, hT, hdecay⟩ := hθ
-    refine ⟨A * ν.real univ, T, mul_pos hA measureReal_univ_pos, hT, fun g hg ↦ ?_⟩
+    obtain ⟨A, hA, hdecay⟩ := hθ
+    refine ⟨A * ν.real univ, mul_pos hA measureReal_univ_pos, fun g hg ↦ ?_⟩
     have hbound (h : H) : ‖φ (q g * p h) * χ h‖ ≤ A * (valueℝ (n g) ^ N)⁻¹ := by
       obtain ⟨k, hk⟩ := hq (q g * p h)
       have hnorm : n k = n g := by rw [← hm k, hk, map_mul, hp, mul_one, hm]
@@ -1240,31 +1228,29 @@ theorem sLocalHomogeneousAdelicTheta_decay_large (ω : PontryaginDual J₁)
   have decayForF := decayOnS (by exact f)
   have : CompactSpace J₁ := isCompact_iff_compactSpace.mp
     ((isProperMap_sIdeleQuotientNorm F S).isCompact_preimage (isCompact_singleton (x := 1)))
-  have : IsFiniteMeasure μ := CompactSpace.isFiniteMeasure (μ := μ)
-  exact integralDecay (X := Iₛ) (Y := Jₛ) (H := J₁) μ classOf QuotientGroup.mk_surjective
+  have : IsFiniteMeasure μ₁ := CompactSpace.isFiniteMeasure (μ := μ₁)
+  exact integralDecay (X := Iₛ) (Y := Jₛ) (H := J₁) μ₁ classOf QuotientGroup.mk_surjective
     (sIdeleQuotientNorm F S) (sIdeleNorm F S) (sIdeleQuotientNorm_mk F S)
     Subtype.val (fun h ↦ h.property) (fun h ↦ (ω h : ℂ)) (fun h ↦ Circle.norm_coe (ω h))
     (sLocalAdelicTheta F S f) (sLocalAdelicThetaOnClasses F S f)
     (sLocalAdelicThetaOnClasses_mk F S f)
-    (fun g ↦ sLocalHomogeneousAdelicTheta F S μ ω f (classOf g)) (fun _ ↦ rfl) (decayForF N hN)
+    (fun g ↦ sLocalHomogeneousAdelicTheta F S ω f (classOf g)) (fun _ ↦ rfl) (decayForF N)
 
-/-- Paper: Proposition 2.3.1.4(3), p. 105. The large-norm decay constants
-for homogeneous S-local theta are uniform on a bounded set of test functions.
-Deviation: Part (3) leaves the range of the exponent implicit. The nonnegative
-range is supplied by part (4) and Proposition 2.3.1.2(3). -/
-theorem sLocalHomogeneousAdelicTheta_decay_bounded (ω : PontryaginDual J₁)
+/-- Paper: Proposition 2.3.1.4(3), p. 67. The large-norm decay constants
+for a bounded set of tests work for every norm-one character. -/
+theorem sLocalHomogeneousAdelicTheta_decay_bounded
     (B : Set ℬₛ) (hB : IsVonNBounded ℂ B) (N : ℕ) :
-    ∃ C T : ℝ, 0 < C ∧ 0 < T ∧ ∀ f ∈ B, ∀ g : Iₛ, T < normℝ g →
-      ‖sLocalHomogeneousAdelicTheta F S μ ω f (classOf g)‖ ≤ C * ((normℝ g) ^ N)⁻¹ := by
+    ∃ C T : ℝ, 0 < C ∧ 0 < T ∧ ∀ (ω : PontryaginDual J₁), ∀ f ∈ B, ∀ g : Iₛ, T < normℝ g →
+      ‖sLocalHomogeneousAdelicTheta F S ω f (classOf g)‖ ≤ C * ((normℝ g) ^ N)⁻¹ := by
   refine (sLocalAdelicTheta_decay_bounded F S B hB N).elim fun C hC ↦ ?_
   refine hC.elim fun T hbound ↦ ?_
   let : CompactSpace J₁ :=
     isCompact_iff_compactSpace.mp
       ((isProperMap_sIdeleQuotientNorm F S).isCompact_preimage (isCompact_singleton (x := 1)))
-  let : IsFiniteMeasure μ := ⟨isCompact_univ.measure_lt_top⟩
-  have hμ : 0 < μ.real univ :=
-    ENNReal.toReal_pos (isOpen_univ.measure_pos μ univ_nonempty).ne' (measure_ne_top μ _)
-  refine ⟨C * μ.real univ, T, mul_pos hbound.1 hμ, hbound.2.1, fun f hf g hg ↦ ?_⟩
+  let : IsFiniteMeasure μ₁ := ⟨isCompact_univ.measure_lt_top⟩
+  have hμ : 0 < (μ₁).real univ :=
+    ENNReal.toReal_pos (isOpen_univ.measure_pos μ₁ univ_nonempty).ne' (measure_ne_top μ₁ _)
+  refine ⟨C * (μ₁).real univ, T, mul_pos hbound.1 hμ, hbound.2.1, fun ω f hf g hg ↦ ?_⟩
   have hpoint (h : J₁) : ‖classIntegrand ω f (classOf g) h‖ ≤ C * ((normℝ g) ^ N)⁻¹ := by
     obtain ⟨k, hk⟩ := QuotientGroup.mk_surjective (classOf g * h.val)
     have hh : sIdeleQuotientNorm F S h.val = 1 := h.property
@@ -1284,33 +1270,33 @@ theorem sLocalHomogeneousAdelicTheta_decay_bounded (ω : PontryaginDual J₁)
           (Circle.norm_coe (ω h))).trans (mul_one _)
       _ ≤ C * ((normℝ k) ^ N)⁻¹ := hbound.2.2 f hf k hkT
       _ = C * ((normℝ g) ^ N)⁻¹ := congrArg (fun r : ℝ ↦ C * (r ^ N)⁻¹) hnormℝ
-  change ‖∫ h, classIntegrand ω f (classOf g) h ∂μ‖ ≤ _
+  change ‖∫ h, classIntegrand ω f (classOf g) h ∂μ₁‖ ≤ _
   calc
-    _ ≤ (C * ((normℝ g) ^ N)⁻¹) * μ.real univ :=
-      norm_integral_le_of_norm_le_const (μ := μ) (Eventually.of_forall hpoint)
-    _ = (C * μ.real univ) * ((normℝ g) ^ N)⁻¹ := mul_right_comm _ _ _
+    _ ≤ (C * ((normℝ g) ^ N)⁻¹) * (μ₁).real univ :=
+      norm_integral_le_of_norm_le_const (μ := μ₁) (Eventually.of_forall hpoint)
+    _ = (C * (μ₁).real univ) * ((normℝ g) ^ N)⁻¹ := mul_right_comm _ _ _
 
-/-- Paper: Proposition 2.3.1.4(4), p. 105. The uniform decay estimate
-for homogeneous theta holds above S-idelic norm one. -/
-theorem sLocalHomogeneousAdelicTheta_decay_bounded_threshold_one (ω : PontryaginDual J₁)
+/-- Paper: Proposition 2.3.1.4(4), p. 67. The uniform decay estimate
+for the bounded family and all characters holds at every S-idele of norm at least one. -/
+theorem sLocalHomogeneousAdelicTheta_decay_bounded_threshold_one
     (B : Set ℬₛ) (hB : IsVonNBounded ℂ B) (N : ℕ) :
-    ∃ C : ℝ, 0 < C ∧ ∀ f ∈ B, ∀ g : Iₛ, 1 < normℝ g →
-      ‖sLocalHomogeneousAdelicTheta F S μ ω f (classOf g)‖ ≤ C * ((normℝ g) ^ N)⁻¹ := by
+    ∃ C : ℝ, 0 < C ∧ ∀ (ω : PontryaginDual J₁), ∀ f ∈ B, ∀ g : Iₛ, 1 ≤ normℝ g →
+      ‖sLocalHomogeneousAdelicTheta F S ω f (classOf g)‖ ≤ C * ((normℝ g) ^ N)⁻¹ := by
   refine (sLocalAdelicTheta_decay_bounded_threshold_one F S B hB N).elim fun C hbound ↦ ?_
   let : CompactSpace J₁ :=
     isCompact_iff_compactSpace.mp
       ((isProperMap_sIdeleQuotientNorm F S).isCompact_preimage (isCompact_singleton (x := 1)))
-  let : IsFiniteMeasure μ := ⟨isCompact_univ.measure_lt_top⟩
-  have hμ : 0 < μ.real univ :=
-    ENNReal.toReal_pos (isOpen_univ.measure_pos μ univ_nonempty).ne' (measure_ne_top μ _)
-  refine ⟨C * μ.real univ, mul_pos hbound.1 hμ, fun f hf g hg ↦ ?_⟩
+  let : IsFiniteMeasure μ₁ := ⟨isCompact_univ.measure_lt_top⟩
+  have hμ : 0 < (μ₁).real univ :=
+    ENNReal.toReal_pos (isOpen_univ.measure_pos μ₁ univ_nonempty).ne' (measure_ne_top μ₁ _)
+  refine ⟨C * (μ₁).real univ, mul_pos hbound.1 hμ, fun ω f hf g hg ↦ ?_⟩
   have hpoint (h : J₁) : ‖classIntegrand ω f (classOf g) h‖ ≤ C * ((normℝ g) ^ N)⁻¹ := by
     obtain ⟨k, hk⟩ := QuotientGroup.mk_surjective (classOf g * h.val)
     have hh : sIdeleQuotientNorm F S h.val = 1 := h.property
     have hnorm : sIdeleNorm F S k = sIdeleNorm F S g := by
       rw [← sIdeleQuotientNorm_mk F S k, hk, map_mul, hh, mul_one, sIdeleQuotientNorm_mk]
     have hnormℝ : normℝ k = normℝ g := congrArg valueℝ hnorm
-    have hkT : 1 < normℝ k := by rwa [hnormℝ]
+    have hkT : 1 ≤ normℝ k := by rwa [hnormℝ]
     have hvalue : sLocalAdelicThetaOnClasses F S f (classOf g * h.val) =
         sLocalAdelicTheta F S f k :=
       (congrArg (fun c : Jₛ ↦ sLocalAdelicThetaOnClasses F S f c) hk.symm).trans
@@ -1323,11 +1309,11 @@ theorem sLocalHomogeneousAdelicTheta_decay_bounded_threshold_one (ω : Pontryagi
           (Circle.norm_coe (ω h))).trans (mul_one _)
       _ ≤ C * ((normℝ k) ^ N)⁻¹ := hbound.2 f hf k hkT
       _ = C * ((normℝ g) ^ N)⁻¹ := congrArg (fun r : ℝ ↦ C * (r ^ N)⁻¹) hnormℝ
-  change ‖∫ h, classIntegrand ω f (classOf g) h ∂μ‖ ≤ _
+  change ‖∫ h, classIntegrand ω f (classOf g) h ∂μ₁‖ ≤ _
   calc
-    _ ≤ (C * ((normℝ g) ^ N)⁻¹) * μ.real univ :=
-      norm_integral_le_of_norm_le_const (μ := μ) (Eventually.of_forall hpoint)
-    _ = (C * μ.real univ) * ((normℝ g) ^ N)⁻¹ := mul_right_comm _ _ _
+    _ ≤ (C * ((normℝ g) ^ N)⁻¹) * (μ₁).real univ :=
+      norm_integral_le_of_norm_le_const (μ := μ₁) (Eventually.of_forall hpoint)
+    _ = (C * (μ₁).real univ) * ((normℝ g) ^ N)⁻¹ := mul_right_comm _ _ _
 
 end HomogeneousTheta
 
@@ -1364,7 +1350,7 @@ private theorem sAdeleSchwartz_exists_zeroTailRestriction_aux {G H K : Type*}
   exact (LinearMap.congr_fun hL (e.symm g)).trans (congrArg q (e.apply_symm_apply g))
 
 open scoped NumberField.AdeleRing in
-/-- Paper: Corollary 2.1.4.2, p. 72. As a consequence of the first map in (2.1.4.7),
+/-- Paper: Corollary 2.1.4.2, p. 30. As a consequence of the first map in (2.1.4.7),
 every global Schwartz–Bruhat function agrees with an S-local test function on the slice where
 the omitted coordinates are zero. For a pure tensor this restriction evaluates the complementary
 factor at zero and multiplies the S-local factor by that value. -/
@@ -1377,7 +1363,7 @@ theorem sAdeleSchwartz_exists_zeroTailRestriction
   exact ⟨t, fun x hx ↦ ht _ _ fun f c ↦ (he f c x).trans (by rw [hx])⟩
 
 open scoped NumberField.AdeleRing in
-/-- Paper: Lemma 2.3.2.1, p. 105. Pointwise differentiation along the
+/-- Paper: Lemma 2.3.2.1, p. 68. Pointwise differentiation along the
 one-parameter subgroup gives a Schwartz–Bruhat function. -/
 theorem sAdeleDirectionalDeriv_mem (f : ℬₛ) :
     orbitDeriv f ∈ schwartzBruhatSubmodule (Multiplicative Aₛ) := by
@@ -1460,7 +1446,7 @@ private theorem sAdeleSchwartzToGlobal_mul_sIdeleInsertion
       exact hInsertion.2.1 v
   rw [sAdeleSchwartzToGlobal_apply F S f, ite_eq_left hInt, map_mul (adeleProjection F S), hProj]
 
-/-- Paper: Lemma 2.3.2.1, p. 105. The orbit of an S-adelic test function
+/-- Paper: Lemma 2.3.2.1, p. 68. The orbit of an S-adelic test function
 along the one-parameter subgroup is differentiable at zero in the logarithmic parameter. -/
 private theorem sAdeleOrbit_differentiableAt (f : ℬₛ) (x : Multiplicative Aₛ) :
     DifferentiableAt ℝ (fun s : ℝ ↦ f (Multiplicative.ofAdd ((γ (expUnit s)).val * x.toAdd))) 0 := by
@@ -1483,7 +1469,7 @@ private theorem sAdeleOrbit_differentiableAt (f : ℬₛ) (x : Multiplicative A�
   change DifferentiableAt ℝ v 0
   exact (funext hp) ▸ hu
 
-/-- Paper: Lemma 2.3.2.1, p. 106. Taking the directional derivative
+/-- Paper: Lemma 2.3.2.1, p. 68. Taking the directional derivative
 is complex linear on the S-local test space. -/
 theorem sAdeleDirectionalDeriv_isLinear :
     IsLinearMap ℂ (fun f : ℬₛ ↦ (⟨orbitDeriv f, sAdeleDirectionalDeriv_mem F S γ f⟩ : ℬₛ)) := by
@@ -1497,7 +1483,7 @@ theorem sAdeleDirectionalDeriv_isLinear :
     funext x
     exact deriv_fun_const_smul_field c _
 
-/-- Paper: Equation (2.3.2.1), p. 105. The directional derivative differentiates
+/-- Paper: Equation (2.3.2.1), p. 68. The directional derivative differentiates
 the test function along the given one-parameter subgroup at the identity.
 Deviation: As in the global definition, the derivative uses `t = exp s` at `s = 0`. -/
 def sAdeleDirectionalDeriv : ℬₛ →ₗ[ℂ] ℬₛ :=
@@ -1523,7 +1509,7 @@ private theorem tendsto_unitSlope_of_hasDerivAt (u : ℝ≥0ˣ → ℂ) {d : ℂ
   simp only [Function.comp_apply, slope_def_module, Real.log_one, ht, h0, Complex.real_smul,
     Complex.ofReal_inv, Complex.ofReal_sub, Complex.ofReal_one, div_eq_inv_mul]
 
-/-- Paper: Lemma 2.3.2.1, p. 105. The difference quotient in the positive
+/-- Paper: Lemma 2.3.2.1, p. 68. The difference quotient in the positive
 real parameter converges to the S-adelic directional derivative. -/
 theorem sAdeleDirectionalDeriv_tendsto (f : ℬₛ) (x : Aₛ) :
     Tendsto (fun t : ℝ≥0ˣ ↦
@@ -1535,13 +1521,13 @@ theorem sAdeleDirectionalDeriv_tendsto (f : ℬₛ) (x : Aₛ) :
     tendsto_unitSlope_of_hasDerivAt (fun t ↦ f (Multiplicative.ofAdd ((γ t).val * x)))
       (sAdeleOrbit_differentiableAt F S γ f (Multiplicative.ofAdd x)).hasDerivAt
 
-/-- Paper: Lemma 2.3.2.1, p. 105. The directional derivative of a fixed
+/-- Paper: Lemma 2.3.2.1, p. 68. The directional derivative of a fixed
 test function is continuous in the S-adele argument. -/
 theorem sAdeleDirectionalDeriv_continuous_apply (f : ℬₛ) :
     Continuous (fun x : Aₛ ↦ sAdeleDirectionalDeriv F S γ f (Multiplicative.ofAdd x)) :=
   (schwartzBruhat_continuous (sAdeleDirectionalDeriv F S γ f)).comp continuous_ofAdd
 
-/-- Paper: Lemma 2.3.2.1, p. 106. The directional derivative is continuous
+/-- Paper: Lemma 2.3.2.1, p. 68. The directional derivative is continuous
 as an endomorphism of the S-local Schwartz–Bruhat space. -/
 theorem sAdeleDirectionalDeriv_continuous :
     Continuous (sAdeleDirectionalDeriv F S γ) := by
@@ -1632,14 +1618,9 @@ private theorem sIdeleOrbit_tendsto_of_hasDerivAt (u v : Iₛ → ℂ) (g : Iₛ
   exact (tendsto_unitSlope_of_hasDerivAt (fun t ↦ u (a t)) hd).congr fun t ↦
     congrArg (fun z ↦ (u (a t) - u z) / ((valueℝ t : ℂ) - 1)) hOne
 
--- TODO(paper-gap): Equations (2.3.2.2)–(2.3.2.3) print τ(t) in both quotients.
--- For ℚ, S = {∞}, f(x) = exp(-x²), g = 1, and trivial γ, the τ derivative
--- of ordinary theta is -4/e, whereas the right side of (2.3.2.4) is zero.
-
-/-- Paper: Proposition 2.3.2.2, p. 106. The directional difference quotient
+/-- Paper: Proposition 2.3.2.2, p. 69. The directional difference quotient
 of S-local theta converges to theta of the differentiated test function.
-The limit is a continuous S-unit invariant function of the idele.
-Deviation: Uses γ in (2.3.2.2), as specified by (2.3.2.4) and Lemma 2.3.2.1. -/
+The limit is a continuous S-unit invariant function of the idele. -/
 theorem sLocalAdelicTheta_directionalDeriv (f : ℬₛ) (g : Iₛ) :
     Tendsto (fun t : ℝ≥0ˣ ↦
       (sLocalAdelicTheta F S f (γ t * g) - sLocalAdelicTheta F S f g) /
@@ -1649,25 +1630,23 @@ theorem sLocalAdelicTheta_directionalDeriv (f : ℬₛ) (g : Iₛ) :
     (sLocalAdelicTheta F S (sAdeleDirectionalDeriv F S γ f)) g
     (sLocalAdelicTheta_hasDerivAt F S γ f g 0)
 
-/-- Paper: Proposition 2.3.2.2, p. 106. The directional difference quotient
+/-- Paper: Proposition 2.3.2.2, p. 69. The directional difference quotient
 of homogeneous theta converges to homogeneous theta of the differentiated test
-function. The limit is continuous on the S-idele classes.
-Deviation: Uses γ in (2.3.2.3), as specified by (2.3.2.4) and Lemma 2.3.2.1. -/
+function. The limit is continuous on the S-idele classes. -/
 theorem sLocalHomogeneousAdelicTheta_directionalDeriv
-    (μ : Measure ↥(MonoidHom.ker (sIdeleQuotientNorm F S))) [Measure.IsHaarMeasure μ]
     (ω : PontryaginDual J₁) (f : ℬₛ) (g : Iₛ) :
     Tendsto (fun t : ℝ≥0ˣ ↦
-      (sLocalHomogeneousAdelicTheta F S μ ω f (classOf (γ t * g)) -
-        sLocalHomogeneousAdelicTheta F S μ ω f (classOf g)) /
+      (sLocalHomogeneousAdelicTheta F S ω f (classOf (γ t * g)) -
+        sLocalHomogeneousAdelicTheta F S ω f (classOf g)) /
         ((valueℝ t : ℂ) - 1)) (𝓝[≠] 1)
-      (𝓝 (sLocalHomogeneousAdelicTheta F S μ ω (sAdeleDirectionalDeriv F S γ f) (classOf g))) := by
+      (𝓝 (sLocalHomogeneousAdelicTheta F S ω (sAdeleDirectionalDeriv F S γ f) (classOf g))) := by
   let E : ℝ → ℝ≥0ˣ := expUnit
   let a (s : ℝ) := γ (E s) * g
   let d := sAdeleDirectionalDeriv F S γ f
   let term (φ : ℬₛ) (s : ℝ) (h : J₁) :=
     sLocalAdelicThetaOnClasses F S φ (classOf (a s) * h.val) * (ω h : ℂ)
-  have hInt (φ : ℬₛ) (s : ℝ) : Integrable (term φ s) μ :=
-    sLocalHomogeneousAdelicTheta_integrable F S μ ω φ (classOf (a s))
+  have hInt (φ : ℬₛ) (s : ℝ) : Integrable (term φ s) μ₁ :=
+    sLocalHomogeneousAdelicTheta_integrable F S ω φ (classOf (a s))
   have hTerm (h : J₁) (s : ℝ) : HasDerivAt (fun t ↦ term f t h) (term d s h) s := by
     obtain ⟨k, hk⟩ := QuotientGroup.mk_surjective h.val
     have hEval (φ : ℬₛ) (t : ℝ) : term φ t h =
@@ -1682,24 +1661,206 @@ theorem sLocalHomogeneousAdelicTheta_directionalDeriv
   have hE : Continuous E :=
     (Nonneg.unitsHomeomorphPos ℝ).symm.continuous.comp Real.expOrderIso.continuous
   have ha : Continuous a := (γ.continuous.comp hE).mul_const g
-  let K := a '' Icc (-1 : ℝ) 1
-  have hK : IsCompact K := isCompact_Icc.image ha
-  refine (sLocalHomogeneousAdelicTheta_integrand_bounded F S μ ω d K hK).elim fun C hC ↦ ?_
+  let K := (classOf ∘ a) '' Icc (-1 : ℝ) 1
+  have hK : IsCompact K := isCompact_Icc.image (QuotientGroup.continuous_mk.comp ha)
+  refine (sLocalHomogeneousAdelicTheta_integrand_bounded F S ω d K hK).elim fun C hC ↦ ?_
   have hDiff := (hasDerivAt_integral_of_dominated_loc_of_deriv_le (F := term f) (F' := term d)
     (Icc_mem_nhds (by norm_num : (-1 : ℝ) < 0) zero_lt_one)
     (.of_forall fun t ↦ (hInt f t).aestronglyMeasurable) (hInt f 0)
     (hInt d 0).aestronglyMeasurable
-    (.of_forall fun h t ht ↦ hC.2.2 (a t) (mem_image_of_mem a ht) h) hC.2.1
+    (.of_forall fun h t ht ↦ hC.2.2 (classOf (a t)) (mem_image_of_mem (classOf ∘ a) ht) h) hC.2.1
     (.of_forall fun h t _ ↦ hTerm h t)).2
-  change HasDerivAt (fun t ↦ sLocalHomogeneousAdelicTheta F S μ ω f (classOf (a t)))
-    (sLocalHomogeneousAdelicTheta F S μ ω d (classOf (a 0))) 0 at hDiff
+  change HasDerivAt (fun t ↦ sLocalHomogeneousAdelicTheta F S ω f (classOf (a t)))
+    (sLocalHomogeneousAdelicTheta F S ω d (classOf (a 0))) 0 at hDiff
   exact sIdeleOrbit_tendsto_of_hasDerivAt F S γ
-    (fun k ↦ sLocalHomogeneousAdelicTheta F S μ ω f (classOf k))
-    (fun k ↦ sLocalHomogeneousAdelicTheta F S μ ω d (classOf k)) g hDiff
-
--- Remark 2.3.2.3, p. 106, defers the comparison with global theta to the
--- Mellin-transform constructions in Chapters 3–6.
+    (fun k ↦ sLocalHomogeneousAdelicTheta F S ω f (classOf k))
+    (fun k ↦ sLocalHomogeneousAdelicTheta F S ω d (classOf k)) g hDiff
 
 end DirectionalDerivatives
+
+open scoped NumberField.AdeleRing in
+/-- Paper: Remark 2.3.2.3, p. 69. At the idele obtained by inserting ones outside S,
+the global theta series of the inserted test sums over all nonzero S-integers.
+Proposition 5.1.1.1 regroups this sum when the S-integers have trivial Picard group. -/
+theorem adelicTheta_sAdeleSchwartzToGlobal_hasSum (f : ℬₛ) (g : Iₛ) :
+    HasSum (fun ξ : {x : (S : Set (HeightOneSpectrum (𝓞 F))).integer F // x ≠ 0} ↦
+      f (Multiplicative.ofAdd (algebraMap F Aₛ ξ.val.val * g.val)))
+      (adelicTheta (sAdeleSchwartzToGlobal F S f) (QuotientGroup.mk (sIdeleInsertion F S g))) := by
+  classical
+  let R := (S : Set (HeightOneSpectrum (𝓞 F))).integer F
+  let k := sIdeleInsertion F S g
+  let φ := sAdeleSchwartzToGlobal F S f
+  let a (ξ : Fˣ) := φ (Multiplicative.ofAdd (algebraMap F 𝔸[F] ξ.val * k.val))
+  let i (ξ : {x : R // x ≠ 0}) : Fˣ :=
+    Units.mk0 ξ.val.val (fun h ↦ ξ.property (Subtype.ext h))
+  have hi : Injective i := fun _ _ h ↦ Subtype.ext (Subtype.ext (congrArg Units.val h))
+  have hsum : HasSum a (adelicTheta φ (QuotientGroup.mk k)) := by
+    rw [adelicTheta_mk]
+    apply Summable.hasSum
+    have hs := ((adelicAverage_summableUniformlyOn φ {(k, 0)} isCompact_singleton).summable
+      rfl).of_norm
+    simpa only [a, add_zero, mul_comm k.val] using hs
+  have hzero : ∀ ξ ∉ Set.range i, a ξ = 0 := by
+    intro ξ hξ
+    refine (sAdeleSchwartzToGlobal_apply F S f _).trans (ite_eq_right ?_)
+    intro h
+    have hint : algebraMap F 𝔸[F] ξ.val ∈ integralAdelesOutside F S := by
+      simp only [integralAdelesOutside, Subring.mem_iInf]
+      intro v hv
+      have hlocal := h v hv
+      change (algebraMap F 𝔸[F] ξ.val).2 v * k.val.2 v ∈ v.adicCompletionIntegers F at hlocal
+      rwa [(sIdeleInsertion_apply F S g).2.2 v hv, mul_one] at hlocal
+    exact hξ ⟨⟨⟨ξ.val, (diagonal_mem_integralAdelesOutside F S ξ.val).mp hint⟩,
+      fun hz ↦ ξ.ne_zero (congrArg Subtype.val hz)⟩, Units.ext rfl⟩
+  have hterm (ξ : {x : R // x ≠ 0}) :
+      (a ∘ i) ξ = f (Multiplicative.ofAdd (algebraMap F Aₛ ξ.val.val * g.val)) := by
+    change φ (Multiplicative.ofAdd (algebraMap F 𝔸[F] ξ.val.val * k.val)) = _
+    rw [mul_comm]
+    exact (sAdeleSchwartzToGlobal_mul_sIdeleInsertion F S f g
+      (integralAdeleDiagonal F S ξ.val)).trans
+      (congrArg (fun z : Aₛ ↦ f (Multiplicative.ofAdd z)) (mul_comm _ _))
+  rw [← funext hterm]
+  exact (hi.hasSum_iff hzero).mpr hsum
+
+/-- Transport the real Schwartz Gaussian to the rational adeles at the infinite place. -/
+private theorem exists_ratArchimedeanGaussian :
+    ∃ f : SchwartzBruhat (Multiplicative (SAdeleRing ℚ ∅)),
+      ∀ x : SAdeleRing ℚ ∅, f (Multiplicative.ofAdd x) =
+        (Real.exp (-‖x.1 Rat.infinitePlace‖ ^ 2) : ℂ) := by
+  let w := Rat.infinitePlace
+  let j := InfinitePlace.Completion.isometryEquivRealOfIsReal Rat.isReal_infinitePlace
+  let e : SAdeleRing ℚ ∅ ≃ₜ ℝ := ((Homeomorph.prodUnique _ _).trans
+    (Homeomorph.piUnique fun v : InfinitePlace ℚ ↦ v.Completion)).trans j.toHomeomorph
+  let a : SAdeleRing ℚ ∅ ≃+ ℝ :=
+    { e.toEquiv with
+      map_add' := fun x y ↦
+        map_add (InfinitePlace.Completion.ringEquivRealOfIsReal Rat.isReal_infinitePlace)
+          (x.1 w) (y.1 w) }
+  let E : Multiplicative (SAdeleRing ℚ ∅) ≃ₜ* Multiplicative ℝ :=
+    { a.toMultiplicative with
+      continuous_toFun := e.continuous
+      continuous_invFun := e.symm.continuous }
+  have : T2Space (Multiplicative (SAdeleRing ℚ ∅)) := e.isEmbedding.t2Space
+  have : LocallyCompactSpace (Multiplicative (SAdeleRing ℚ ∅)) :=
+    e.isOpenEmbedding.locallyCompactSpace
+  have : T2Space (Multiplicative ℝ) := inferInstanceAs (T2Space ℝ)
+  have : LocallyCompactSpace (Multiplicative ℝ) := inferInstanceAs (LocallyCompactSpace ℝ)
+  obtain ⟨b, hb⟩ := exists_gaussian_schwartz (E := ℝ) 1 zero_lt_one
+  obtain ⟨T, hT⟩ := realSchwartzBruhat_equiv
+  refine ⟨⟨(T b).val ∘ E, schwartzBruhat_mem_comp_equiv E (T b).property⟩, fun x ↦ ?_⟩
+  change T b (Multiplicative.ofAdd (j (x.1 w))) = _
+  rw [hT, hb, neg_one_mul, j.isometry.norm_map_of_map_zero (map_zero
+    (InfinitePlace.Completion.ringEquivRealOfIsReal Rat.isReal_infinitePlace))]
+
+/-- Dilating the coefficient-one Gaussian by `√π` gives the test in the example. -/
+private theorem exists_ratPiGaussian :
+    ∃ f : SchwartzBruhat (Multiplicative (SAdeleRing ℚ ∅)),
+      ∀ x : SAdeleRing ℚ ∅, f (Multiplicative.ofAdd x) =
+        (Real.exp (-Real.pi * ‖x.1 Rat.infinitePlace‖ ^ 2) : ℂ) := by
+  classical
+  obtain ⟨f, hf⟩ := exists_ratArchimedeanGaussian
+  let j := InfinitePlace.Completion.ringEquivRealOfIsReal Rat.isReal_infinitePlace
+  let embed : ℝ →* SAdeleRing ℚ ∅ :=
+    ((InfiniteAdeleRing.ofCompletion Rat.infinitePlace).comp j.symm.toMonoidHom).prod 1
+  let u := Units.map embed (Units.mk0 (Real.sqrt Real.pi) (Real.sqrt_pos.2 Real.pi_pos).ne')
+  have hu : ‖u.val.1 Rat.infinitePlace‖ = Real.sqrt Real.pi := by
+    change ‖InfiniteAdeleRing.ofCompletion Rat.infinitePlace
+      (j.symm (Real.sqrt Real.pi)) Rat.infinitePlace‖ = _
+    let := Classical.decEq (InfinitePlace ℚ)
+    rw [InfiniteAdeleRing.ofCompletion_apply, Pi.mulSingle_eq_same]
+    let i := InfinitePlace.Completion.isometryEquivRealOfIsReal Rat.isReal_infinitePlace
+    change ‖i.symm (Real.sqrt Real.pi)‖ = _
+    rw [i.symm.isometry.norm_map_of_map_zero (map_zero j.symm), Real.norm_eq_abs,
+      abs_of_nonneg (Real.sqrt_nonneg _)]
+  refine ⟨schwartzBruhatUnitTranslate u⁻¹ f, fun x ↦ ?_⟩
+  rw [schwartzBruhatUnitTranslate_apply, inv_inv, hf]
+  change (Real.exp (-‖u.val.1 Rat.infinitePlace * x.1 Rat.infinitePlace‖ ^ 2) : ℂ) = _
+  rw [norm_mul, mul_pow, hu, Real.sq_sqrt Real.pi_pos.le, neg_mul]
+
+/-- Pair the nonzero integer terms of the Gaussian and remove the pair at one. -/
+private theorem ratGaussian_pair_terms {z : ℂ}
+    (hz : HasSum (fun k : {k : ℤ // k ≠ 0} ↦
+      (Real.exp (-Real.pi * (k.val : ℝ) ^ 2) : ℂ)) z) :
+    let tail := ∑' n : ℕ, Real.exp (-Real.pi * ((n : ℝ) + 2) ^ 2)
+    z = (2 * Real.exp (-Real.pi) + 2 * tail : ℝ) ∧ 0 < tail := by
+  let G (k : ℤ) : ℂ := if k = 0 then 0 else (Real.exp (-Real.pi * (k : ℝ) ^ 2) : ℝ)
+  have hG : HasSum G z := by
+    apply (hasSum_subtype_iff_of_support_subset (s := {k : ℤ | k ≠ 0}) (f := G) ?_).mp
+    · exact hz.congr_fun fun k ↦ ite_eq_right k.property
+    · exact fun k hk hk0 ↦ hk (by simp [G, hk0])
+  let tail (n : ℕ) := Real.exp (-Real.pi * ((n : ℝ) + 2) ^ 2)
+  have hpaired := (hasSum_nat_add_iff' 2).mpr hG.nat_add_neg
+  have htail : HasSum (fun n ↦ ((2 * tail n : ℝ) : ℂ))
+      (z - (2 * Real.exp (-Real.pi) : ℝ)) := by
+    have heven (k : ℤ) : G (-k) = G k := by simp only [G, neg_eq_zero, Int.cast_neg, neg_sq]
+    simp_rw [heven, ← two_mul] at hpaired
+    have hfirst : ∑ n ∈ Finset.range 2, 2 * G n = (2 * Real.exp (-Real.pi) : ℝ) := by
+      norm_num [Finset.sum_range_succ, G]
+    have hshift (n : ℕ) : G (n + 2 : ℕ) = (tail n : ℂ) := by
+      have hk : ((n + 2 : ℕ) : ℤ) ≠ 0 := by omega
+      dsimp only [G]
+      rw [ite_eq_right hk, Int.cast_natCast, Nat.cast_add, Nat.cast_ofNat]
+    rw [show G 0 = 0 by simp [G], add_zero, hfirst] at hpaired
+    simpa only [hshift, Complex.ofReal_mul, Complex.ofReal_ofNat] using hpaired
+  have ht := htail.tsum_eq
+  rw [← Complex.ofReal_tsum, tsum_mul_left] at ht
+  refine ⟨?_, ?_⟩
+  · rw [Complex.ofReal_add, ht]
+    abel
+  · have hs : Summable tail :=
+      (summable_mul_left_iff two_ne_zero).mp (Complex.summable_ofReal.mp htail.summable)
+    exact hs.tsum_pos (fun n ↦ (Real.exp_pos _).le) 0 (Real.exp_pos _)
+
+/-- Paper: Remark 2.3.2.3, p. 69. Over the rationals with only the real place, the Gaussian
+`exp(-π x²)` has local theta value `2 exp(-π)` at the identity. The inserted global
+value exceeds the local value by twice the sum of `exp(-π n²)` over the integers `n ≥ 2`. -/
+theorem exists_ratGaussian_sLocalAdelicTheta_ne_adelicTheta :
+    ∃ f : SchwartzBruhat (Multiplicative (SAdeleRing ℚ ∅)),
+      (∀ x : SAdeleRing ℚ ∅, f (Multiplicative.ofAdd x) =
+        (Real.exp (-Real.pi * ‖x.1 Rat.infinitePlace‖ ^ 2) : ℂ)) ∧
+      sLocalAdelicTheta ℚ ∅ f 1 = (2 * Real.exp (-Real.pi) : ℝ) ∧
+      adelicTheta (sAdeleSchwartzToGlobal ℚ ∅ f) 1 - sLocalAdelicTheta ℚ ∅ f 1 =
+        (2 * ∑' n : ℕ, Real.exp (-Real.pi * ((n : ℝ) + 2) ^ 2) : ℝ) ∧
+      (sLocalAdelicTheta ℚ ∅ f 1).re < (adelicTheta (sAdeleSchwartzToGlobal ℚ ∅ f) 1).re := by
+  classical
+  obtain ⟨f, hf⟩ := exists_ratPiGaussian
+  let R := ((∅ : Finset (HeightOneSpectrum (𝓞 ℚ))) : Set (HeightOneSpectrum (𝓞 ℚ))).integer ℚ
+  have hR : R = ⊥ := by simp only [R, Finset.coe_empty, integer_empty]
+  let e : ℤ ≃+* R := (((Subalgebra.equivOfEq _ _ hR).trans
+    (Algebra.botEquivOfInjective (IsFractionRing.injective (𝓞 ℚ) ℚ))).toRingEquiv.trans
+    Rat.ringOfIntegersEquiv).symm
+  have he (k : ℤ) : (e k).val = (k : ℚ) := by
+    rw [show e k = (k : R) from map_intCast e k]
+    rfl
+  let term (r : R) := f (Multiplicative.ofAdd (algebraMap ℚ (SAdeleRing ℚ ∅) r.val))
+  have hterm (k : ℤ) : term (e k) = (Real.exp (-Real.pi * (k : ℝ) ^ 2) : ℂ) := by
+    dsimp only [term]
+    rw [hf, he]
+    change (Real.exp (-Real.pi * ‖algebraMap ℚ Rat.infinitePlace.Completion (k : ℚ)‖ ^ 2) : ℂ) = _
+    rw [eq_ratCast (algebraMap ℚ Rat.infinitePlace.Completion),
+      InfinitePlace.Completion.Rat.norm_infinitePlace_completion, Rat.cast_abs, Rat.cast_intCast,
+      sq_abs]
+  have hlocal : sLocalAdelicTheta ℚ ∅ f 1 = (2 * Real.exp (-Real.pi) : ℝ) := by
+    let eu := Units.mapEquiv e.toMulEquiv
+    rw [sLocalAdelicTheta_apply]
+    simp only [mul_one]
+    change (∑' u : Rˣ, term u.val) = _
+    rw [← eu.toEquiv.tsum_eq, tsum_fintype, UnitsInt.univ,
+      Finset.sum_pair (by decide : (1 : ℤˣ) ≠ -1)]
+    change term (e (1 : ℤˣ).val) + term (e (-1 : ℤˣ).val) = _
+    simp only [hterm, mul_one, Units.val_one, Units.val_neg, Int.cast_neg, Int.cast_one,
+      one_pow, neg_sq, Complex.ofReal_add, two_mul]
+  let E := e.toEquiv.subtypeEquiv (p := fun k ↦ k ≠ 0) (q := fun r ↦ r ≠ 0)
+    (fun k ↦ (map_ne_zero_iff e e.injective).symm)
+  have hs := adelicTheta_sAdeleSchwartzToGlobal_hasSum ℚ ∅ f 1
+  simp only [map_one, QuotientGroup.mk_one, Units.val_one, mul_one] at hs
+  have hi := E.hasSum_iff.mpr hs
+  obtain ⟨hglobal, hpos⟩ := ratGaussian_pair_terms (hi.congr_fun fun k ↦ (hterm k.val).symm)
+  refine ⟨f, hf, hlocal, ?_, ?_⟩
+  · rw [hglobal, hlocal, Complex.ofReal_add, add_sub_cancel_left]
+  · rw [hglobal, hlocal, Complex.ofReal_re, Complex.ofReal_re]
+    linarith
+
+-- Chapter 5 also uses the Mellin transform to compare the character components.
 
 end RiemannMasullo

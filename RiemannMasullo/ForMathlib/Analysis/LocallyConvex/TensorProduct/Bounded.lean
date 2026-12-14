@@ -382,8 +382,8 @@ lemma inductiveTensor_topology_eq_diagonal_projective [PolynormableSpace ℂ E] 
       exact hE.continuous_seminorm ⟨p.comp ((TensorProduct.mk ℂ E F).flip (l b y)),
         fun a ↦ (hpair a b).comp (continuous_id.prodMk continuous_const)⟩
 
-/-- Paper: Proposition C.2.3.13(2), p. 683, together with Proposition C.1.5.3,
-p. 664. Every bounded set in the **completed** inductive tensor of two strict countable
+/-- Paper: Proposition C.2.3.13(2), p. 867, together with Proposition C.1.5.3,
+p. 828. Every bounded set in the **completed** inductive tensor of two strict countable
 limits of nuclear Fréchet stages comes from a bounded set in a single completed
 projective tensor stage. Only the first family's stages need be nuclear. -/
 lemma completedInductiveTensor_bounded_projectiveStage [PolynormableSpace ℂ E] [T2Space E]

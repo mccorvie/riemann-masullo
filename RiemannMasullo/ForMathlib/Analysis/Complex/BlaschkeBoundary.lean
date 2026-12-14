@@ -215,7 +215,7 @@ theorem stripFiniteProduct_hasDerivAt_outward {ι : Type*} (a : ι → ℂ) (m :
 /-- The boundary integrand in the unweighted Dirichlet energy formula on a strip. At either
 boundary line the outward derivative of `‖Bg‖² − ‖g‖²` is twice the pulled-back Poisson
 density times `‖g‖²`. This gives the positive boundary term for the order-one case of the
-argument for Theorem 10.4.2.1 (p. 459) on #7405. -/
+argument for the draft's Theorem 10.4.2.1 (p. 459 of the draft) on #7405. -/
 theorem stripFiniteProduct_hasDerivAt_norm_sq_gap {ι : Type*} (a : ι → ℂ) (m : ι → ℕ)
     (S : Finset ι) (d : ℕ) (ha : ∀ i ∈ S, a i ≠ 0) (ha' : ∀ i ∈ S, ‖a i‖ < 1)
     {w₀ w : ℂ} {k n : ℝ} (hk : 0 < k) (hn : n = 1 ∨ n = -1)
@@ -481,7 +481,7 @@ theorem stripBoundaryPoissonKernel_moment_bound {k : ℝ} (hk : 0 < k) (N : ℕ)
 
 /-- A test bounded by `A * (1 + |y − Im ρ|)^N` has squared boundary integral at most
 `C * A²` against the strip Poisson density of `ρ`. This is the one-site Hardy estimate at
-order zero on the boundary route to Theorem 10.4.2.1, p. 459. The constant depends only on
+order zero on the boundary route to the draft's Theorem 10.4.2.1, p. 459. The constant depends only on
 the width and the exponent, including when the pole approaches either boundary. -/
 theorem stripBoundaryPoissonKernel_test_bound {k : ℝ} (hk : 0 < k) (N : ℕ) :
     ∃ C : ℝ, 0 ≤ C ∧ ∀ {w₀ ρ : ℂ} {n : ℝ}, n = 1 ∨ n = -1 →

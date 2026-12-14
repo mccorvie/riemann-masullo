@@ -37,21 +37,16 @@ section Additive
 
 variable {ι : Type*} (b : Module.Basis ι ℤ (𝓞 F))
 
--- TODO(paper-gap): (A.2.1.1) uses only r₁ + r₂ indices and bounds absolute values.
--- The proof on p. 554 specifies [0,1)^[F:ℚ] in the real basis induced by the integral basis.
-
-/-- Paper: Definition A.2.1.1, p. 545. The infinite fundamental domain is the half-open
-parallelepiped of the chosen integral basis in Minkowski space, pulled back to the completions.
-Deviation: We use the signed real coordinates and all the basis vectors specified on p. 554. -/
+/-- Paper: Definition A.2.1.1, p. 649. The infinite fundamental domain consists of the
+points whose real coordinates in the chosen integral basis all lie in `[0,1)`. -/
 def infiniteAdeleFundamentalDomain : Set (InfiniteAdeleRing F) :=
   let j := ((mixedEmbedding F).comp (algebraMap (𝓞 F) F)).toIntAlgHom.toLinearMap
   let e := LinearEquiv.ofInjective j ((mixedEmbedding_injective F).comp RingOfIntegers.coe_injective)
   (InfiniteAdeleRing.ringEquiv_mixedSpace F) ⁻¹'
     ZSpan.fundamentalDomain ((b.map e).ofZLatticeBasis ℝ (mixedEmbedding.integerLattice F))
 
-/-- Paper: Definition A.2.1.1, p. 545. Along any basis vector, precisely the real
-multiples with coefficient in the half-open unit interval belong to the infinite domain.
-Deviation: This checks the coordinate convention given on p. 554. -/
+/-- Paper: Definition A.2.1.1, p. 649. Along any basis vector, precisely the real
+multiples with coefficient in the half-open unit interval belong to the infinite domain. -/
 theorem infiniteAdeleFundamentalDomain_basis_line (i : ι) (t : ℝ) :
     (InfiniteAdeleRing.ringEquiv_mixedSpace F).symm (t • mixedEmbedding F (b i : F)) ∈
       infiniteAdeleFundamentalDomain F b ↔ t ∈ Set.Ico 0 1 := by
@@ -72,13 +67,12 @@ theorem infiniteAdeleFundamentalDomain_basis_line (i : ι) (t : ℝ) :
     · rw [Finsupp.single_eq_of_ne h]
       exact ⟨le_rfl, zero_lt_one⟩
 
-/-- Paper: Definition A.2.1.1, p. 545. The adelic fundamental domain consists of the
-adeles in the infinite parallelepiped whose finite components are all integral.
-Deviation: Its infinite factor uses the coordinate convention on p. 554. -/
+/-- Paper: Definition A.2.1.1, p. 649. The adelic fundamental domain consists of the
+adeles in the infinite parallelepiped whose finite components are all integral. -/
 def adeleFundamentalDomain : Set 𝔸[F] :=
   {a | a.1 ∈ infiniteAdeleFundamentalDomain F b ∧ a ∈ integralAdelesOutside F ∅}
 
-/-- Paper: Definition A.2.1.1, p. 545. The adelic domain contains exactly one
+/-- Paper: Definition A.2.1.1, p. 649. The adelic domain contains exactly one
 diagonal element of the number field, namely zero. -/
 theorem diagonal_mem_adeleFundamentalDomain (x : F) :
     algebraMap F 𝔸[F] x ∈ adeleFundamentalDomain F b ↔ x = 0 := by
@@ -114,7 +108,7 @@ theorem diagonal_mem_adeleFundamentalDomain (x : F) :
     rw [map_zero, Finsupp.zero_apply]
     exact ⟨le_rfl, zero_lt_one⟩
 
-/-- Paper: §A.2.1, p. 545. The adelic fundamental domain has compact closure. -/
+/-- Paper: §A.2.1, p. 649. The adelic fundamental domain has compact closure. -/
 theorem adeleFundamentalDomain_precompact : IsCompact (closure (adeleFundamentalDomain F b)) := by
   classical
   let j := ((mixedEmbedding F).comp (algebraMap (𝓞 F) F)).toIntAlgHom.toLinearMap
@@ -146,7 +140,7 @@ theorem adeleFundamentalDomain_precompact : IsCompact (closure (adeleFundamental
     true_implies] at haf
   exact ⟨fun v ↦ ⟨a.2 v, haf v⟩, rfl⟩
 
-/-- Paper: §A.2.1, p. 545. The adelic fundamental domain has nonempty interior. -/
+/-- Paper: §A.2.1, p. 649. The adelic fundamental domain has nonempty interior. -/
 theorem adeleFundamentalDomain_interior : (interior (adeleFundamentalDomain F b)).Nonempty := by
   classical
   let j := ((mixedEmbedding F).comp (algebraMap (𝓞 F) F)).toIntAlgHom.toLinearMap
@@ -186,7 +180,7 @@ theorem adeleFundamentalDomain_interior : (interior (adeleFundamentalDomain F b)
         true_implies]
       exact fun v ↦ (v.adicCompletionIntegers F).zero_mem
 
-/-- Paper: §A.2.1, p. 545. Every nonzero diagonal translation moves the fundamental
+/-- Paper: §A.2.1, p. 649. Every nonzero diagonal translation moves the fundamental
 domain off itself, including its half-open boundary. -/
 theorem adeleFundamentalDomain_disjoint (x : F) (hx : x ≠ 0) :
     Disjoint (algebraMap F 𝔸[F] x +ᵥ adeleFundamentalDomain F b) (adeleFundamentalDomain F b) := by
@@ -222,7 +216,7 @@ theorem adeleFundamentalDomain_disjoint (x : F) (hx : x ≠ 0) :
   rw [map_zero]
   exact add_eq_right.mp h.symm
 
-/-- Paper: Lemma A.2.1.2, p. 545. The additive translates by field elements
+/-- Paper: Lemma A.2.1.2, p. 649. The additive translates by field elements
 of the adelic fundamental domain cover the adele ring. -/
 theorem adeleFundamentalDomain_cover :
     (⋃ x : F, algebraMap F 𝔸[F] x +ᵥ adeleFundamentalDomain F b) = Set.univ := by
@@ -264,7 +258,7 @@ theorem adeleFundamentalDomain_cover :
     rw [map_sub, hx, show algebraMap F 𝔸[F] (r : F) = d from rfl]
     abel
 
-/-- Paper: Lemma A.2.1.2, p. 545. Only finitely many field translates of the
+/-- Paper: Lemma A.2.1.2, p. 649. Only finitely many field translates of the
 closure of the fundamental domain meet a given compact subset of the adeles. -/
 theorem adeleFundamentalDomain_finite_translates (K : Set 𝔸[F]) (hK : IsCompact K) :
     {x : F | ((algebraMap F 𝔸[F] x +ᵥ closure (adeleFundamentalDomain F b)) ∩ K).Nonempty}.Finite := by
@@ -283,13 +277,13 @@ theorem adeleFundamentalDomain_finite_translates (K : Set 𝔸[F]) (hK : IsCompa
   obtain ⟨a, ha, rfl⟩ := Set.mem_vadd_set.mp hy
   exact ⟨Set.mem_sub.mpr ⟨d x + a, hyK, a, ha, add_sub_cancel_right _ _⟩, ⟨x, rfl⟩⟩
 
-/-- Paper: Example A.2.1.3, p. 545. For the rational field the domain is the interval
+/-- Paper: Example A.2.1.3, p. 650. For the rational field the domain is the interval
 from zero inclusive to one exclusive times the product of the finite local integer rings. -/
 def ratAdeleFundamentalDomain : Set 𝔸[ℚ] :=
   {a | extensionEmbeddingOfIsReal Rat.isReal_infinitePlace (a.1 Rat.infinitePlace) ∈ Set.Ico 0 1 ∧
     a ∈ integralAdelesOutside ℚ ∅}
 
-/-- Paper: Example A.2.1.3, pp. 545–546. The interval description agrees with the
+/-- Paper: Example A.2.1.3, p. 650. The interval description agrees with the
 general adelic domain for the integral basis consisting of one. -/
 private theorem ratAdeleFundamentalDomain_eq (b : Module.Basis Unit ℤ (𝓞 ℚ)) (hb : (b () : ℚ) = 1) :
     ratAdeleFundamentalDomain = adeleFundamentalDomain ℚ b := by
@@ -312,7 +306,7 @@ private theorem ratAdeleFundamentalDomain_eq (b : Module.Basis Unit ℤ (𝓞 �
   have hm := infiniteAdeleFundamentalDomain_basis_line ℚ b () t
   rwa [← h, RingEquiv.symm_apply_apply, Iff.comm] at hm
 
-/-- Paper: Example A.2.1.3, p. 545. Every rational adele belongs to exactly one
+/-- Paper: Example A.2.1.3, p. 650. Every rational adele belongs to exactly one
 rational translate of the displayed domain. -/
 theorem ratAdeleFundamentalDomain_unique_translate (a : 𝔸[ℚ]) :
     ∃! q : ℚ, a ∈ algebraMap ℚ 𝔸[ℚ] q +ᵥ ratAdeleFundamentalDomain := by
@@ -330,7 +324,7 @@ theorem ratAdeleFundamentalDomain_unique_translate (a : 𝔸[ℚ]) :
     exact hd
   exact Set.disjoint_left.mp hdis hr hq
 
-/-- Paper: Example A.2.1.3, p. 546. Each member of the rationally indexed cover
+/-- Paper: Example A.2.1.3, p. 650. Each member of the rationally indexed cover
 has compact closure. -/
 theorem ratAdeleFundamentalDomain_precompact_translate (q : ℚ) :
     IsCompact (closure (algebraMap ℚ 𝔸[ℚ] q +ᵥ ratAdeleFundamentalDomain)) := by
@@ -556,7 +550,7 @@ private theorem ratIdeleFactors_surjective : Surjective ratIdeleFactors := by
     rw [show (localRatio v).val = _ from Units.val_div_eq_div_val _ _]
     exact mul_div_cancel₀ _ (Units.map (algebraMap ℚ (v.adicCompletion ℚ)).toMonoidHom a).ne_zero
 
-/-- Paper: Equations (A.2.2.1)–(A.2.2.2), p. 546. Rational ideles split into a real
+/-- Paper: Equations (A.2.2.1)–(A.2.2.2), p. 651. Rational ideles split into a real
 unit, a discrete positive rational and a tuple of local integer units. The rational
 factor acts diagonally, and the idelic norm is the absolute value of the real factor. -/
 theorem ratIdeleGroup_decomposition :
@@ -677,7 +671,7 @@ private theorem ratClassMap_surjective :
       _ = M (t, 1, h) := by rw [one_mul]
       _ = M (t, q, h) := (drop t q h).symm
 
-/-- Paper: Equation (A.2.2.3), p. 546. Rational idele classes identify with the product
+/-- Paper: Equation (A.2.2.3), p. 651. Rational idele classes identify with the product
 of the positive reals and the finite integral units, by sending the tuple to its class. -/
 theorem ratIdeleClassGroup_decomposition :
     let U := (v : HeightOneSpectrum (𝓞 ℚ)) → (v.adicCompletionIntegers ℚ)ˣ
@@ -709,17 +703,14 @@ theorem ratIdeleClassGroup_decomposition :
   · change (ratIdeleFactors (_, 1, h)).val.2 v = _
     simpa using ratIdeleFactors_finite (Units.map NNReal.toRealHom.toMonoidHom t) 1 h v
 
--- TODO(paper-gap): A.2.2.1 writes an idele-valued section and a class-group norm in
--- the same identity. The introductory paragraph on p. 546 specifies the quotient map.
-
-/-- Paper: Lemma A.2.2.1, p. 546. The rational section inserts a positive real at
+/-- Paper: Lemma A.2.2.1, p. 651. The rational section inserts a positive real at
 the unique real place of the rationals and one at every finite place. -/
 def ratIdeleNormSection : ℝ≥0ˣ →* 𝕀[ℚ] :=
   let atInfinity := (ringEquivRealOfIsReal Rat.isReal_infinitePlace).symm.toRingHom
   (IdeleGroup.ofCompletion (𝓞 ℚ) ℚ Rat.infinitePlace).comp
     (Units.map (atInfinity.comp NNReal.toRealHom).toMonoidHom)
 
-/-- Paper: Lemma A.2.2.1, p. 546. Insertion at the real place is continuous. -/
+/-- Paper: Lemma A.2.2.1, p. 651. Insertion at the real place is continuous. -/
 theorem ratIdeleNormSection_continuous : Continuous ratIdeleNormSection := by
   unfold ratIdeleNormSection IdeleGroup.ofCompletion
   simp only [MonoidHom.coe_comp]
@@ -729,7 +720,7 @@ theorem ratIdeleNormSection_continuous : Continuous ratIdeleNormSection := by
   · exact (isometryEquivRealOfIsReal Rat.isReal_infinitePlace).symm.continuous.comp
       NNReal.continuous_coe
 
-/-- Paper: Lemma A.2.2.1, p. 546. The rational section is a right inverse to the
+/-- Paper: Lemma A.2.2.1, p. 651. The rational section is a right inverse to the
 idelic norm before passage to classes. -/
 theorem ratIdeleNormSection_rightInverse : RightInverse ratIdeleNormSection (ideleNorm ℚ) := by
   intro t
@@ -745,21 +736,20 @@ theorem ratIdeleNormSection_rightInverse : RightInverse ratIdeleNormSection (ide
       (map_zero (ringEquivRealOfIsReal Rat.isReal_infinitePlace).symm) _
   simp [ratIdeleNormSection, InfinitePlace.mult, Rat.isReal_infinitePlace, hnorm]
 
-/-- Paper: Lemma A.2.2.1, p. 546. The class of the rational section has the
-prescribed class norm.
-Deviation: The paper's class-valued statement requires composition with the quotient map. -/
+/-- Paper: Lemma A.2.2.1, p. 651. Composing the rational section with the quotient
+projection gives a right inverse to the norm on rational idele classes. -/
 theorem ratIdeleNormSection_class_rightInverse :
     RightInverse ((QuotientGroup.mk' (IdeleGroup.principalSubgroup (𝓞 ℚ) ℚ)).comp
       ratIdeleNormSection) (ideleClassNorm ℚ) := by
   exact ratIdeleNormSection_rightInverse
 
-/-- Paper: Lemma A.2.2.2, p. 546. Scalar extension from the rational adeles is the
+/-- Paper: Lemma A.2.2.2, p. 651. Scalar extension from the rational adeles is the
 unique adelic extension of the rational embedding supplied by Lemma A.1.2.1. -/
 def rationalAdeleEmbedding : 𝔸[ℚ] →+* 𝔸[F] :=
   let ⟨_, _, _, _, _, _, _, _, _, extensions⟩ := adele_additive_quotient ℚ
   (extensions F (algebraMap ℚ F)).1.exists.choose
 
-/-- Paper: Lemma A.2.2.2, p. 546. The scalar embedding on adeles extends the
+/-- Paper: Lemma A.2.2.2, p. 651. The scalar embedding on adeles extends the
 diagonal rational embedding and respects the places below each component. -/
 theorem rationalAdeleEmbedding_spec : IsAdeleExtension ℚ (algebraMap ℚ F) (rationalAdeleEmbedding F) := by
   unfold rationalAdeleEmbedding
@@ -767,7 +757,7 @@ theorem rationalAdeleEmbedding_spec : IsAdeleExtension ℚ (algebraMap ℚ F) (r
   rename_i extensions
   exact (extensions F (algebraMap ℚ F)).1.exists.choose_spec
 
-/-- Paper: Lemma A.2.2.2, p. 546. The relative idelic norm to the rationals is
+/-- Paper: Lemma A.2.2.2, p. 651. The relative idelic norm to the rationals is
 the determinant of multiplication on the adele algebra, restricted to units. -/
 def relativeIdeleNormRat : 𝕀[F] →* 𝕀[ℚ] :=
   letI := (rationalAdeleEmbedding F).toAlgebra
@@ -1173,7 +1163,7 @@ theorem exists_adelicIntegralBasis :
     simp only [Pi.single_eq_of_ne hji, map_zero, zero_mul]
   · exact fun h ↦ (h (Finset.mem_univ i)).elim
 
-/-- Paper: Lemma A.2.2.2, p. 546. The adele algebra on which the relative norm
+/-- Paper: Lemma A.2.2.2, p. 651. The adele algebra on which the relative norm
 takes a determinant is finite free of the field degree.
 Deviation: This sanity check rules out the default determinant on modules without a finite basis. -/
 theorem rationalAdeleEmbedding_hasBasis :
@@ -1188,7 +1178,7 @@ theorem rationalAdeleEmbedding_hasBasis :
 end AdeleBasis
 
 open scoped RestrictedProduct in
-/-- Paper: Lemma A.2.2.2, p. 546. The relative norm to the rational ideles is continuous. -/
+/-- Paper: Lemma A.2.2.2, p. 651. The relative norm to the rational ideles is continuous. -/
 theorem relativeIdeleNormRat_continuous : Continuous (relativeIdeleNormRat F) := by
   let := (rationalAdeleEmbedding F).toAlgebra
   obtain ⟨b⟩ := rationalAdeleEmbedding_hasBasis F
@@ -1588,7 +1578,7 @@ private theorem relativeIdeleNormRat_finite (a : 𝕀[F]) :
   rw [Finset.mem_filter]
   exact ⟨fun h ↦ ⟨hf.mem_toFinset.mpr hw, h⟩, And.right⟩
 
-/-- Paper: Lemma A.2.2.2, p. 546. Taking the rational idelic norm after the relative
+/-- Paper: Lemma A.2.2.2, p. 651. Taking the rational idelic norm after the relative
 norm gives the idelic norm of the original idele. -/
 theorem ideleNorm_comp_relativeIdeleNormRat :
     (ideleNorm ℚ).comp (relativeIdeleNormRat F) = ideleNorm F := by
@@ -1604,7 +1594,7 @@ theorem ideleNorm_comp_relativeIdeleNormRat :
 
 end RelativeNorm
 
-/-- Paper: Example A.2.1.3, p. 546. Rational translates of the compact closure
+/-- Paper: Example A.2.1.3, p. 650. Rational translates of the compact closure
 of the fundamental domain give a countable compact cover of the rational adeles. -/
 private theorem rationalAdele_sigmaCompactSpace : SigmaCompactSpace 𝔸[ℚ] := by
   let b := RingOfIntegers.basis ℚ
@@ -1667,7 +1657,7 @@ private theorem rationalAdeleEmbedding_isClosedEmbedding :
   exact hleft.isClosedEmbedding (continuous_const.mul htr) hF
 
 open scoped RestrictedProduct in
-/-- Paper: Lemma A.2.2.2, p. 546. Scalar extension embeds the rational ideles as a
+/-- Paper: Lemma A.2.2.2, p. 651. Scalar extension embeds the rational ideles as a
 closed subgroup of the ideles of the field. -/
 theorem rationalIdeleEmbedding_isClosedEmbedding :
     IsClosedEmbedding (Units.map (rationalAdeleEmbedding F).toMonoidHom) := by
@@ -1677,7 +1667,7 @@ theorem rationalIdeleEmbedding_isClosedEmbedding :
     infer_instance
   exact (rationalAdeleEmbedding_isClosedEmbedding F).units_map
 
-/-- Paper: Lemma A.2.2.2, p. 546. The relative norm of an extended rational
+/-- Paper: Lemma A.2.2.2, p. 651. The relative norm of an extended rational
 idele is the original idele raised to the field degree. -/
 theorem relativeIdeleNormRat_on_rational (g : 𝕀[ℚ]) :
     relativeIdeleNormRat F (Units.map (rationalAdeleEmbedding F).toMonoidHom g) =
@@ -1688,20 +1678,20 @@ theorem relativeIdeleNormRat_on_rational (g : 𝕀[ℚ]) :
   change Algebra.norm 𝔸[ℚ] (algebraMap 𝔸[ℚ] 𝔸[F] g.val) = g.val ^ Module.finrank ℚ F
   simpa only [Fintype.card_fin] using Algebra.norm_algebraMap_of_basis b g.val
 
-/-- Paper: Definition A.2.2.3, p. 547. The canonical section takes the positive
+/-- Paper: Definition A.2.2.3, p. 653. The canonical section takes the positive
 root of order the field degree, applies the rational section and extends scalars. -/
 def canonicalIdeleNormSection : ℝ≥0ˣ →* 𝕀[F] :=
   (Units.map (rationalAdeleEmbedding F).toMonoidHom).comp
     (ratIdeleNormSection.comp (Units.map (NNReal.rpowMonoidHom (Module.finrank ℚ F : ℝ)⁻¹)))
 
-/-- Paper: Lemma A.2.2.4, p. 547. The canonical homomorphism is continuous. -/
+/-- Paper: Lemma A.2.2.4, p. 653. The canonical homomorphism is continuous. -/
 theorem canonicalIdeleNormSection_continuous : Continuous (canonicalIdeleNormSection F) := by
   simp only [canonicalIdeleNormSection, MonoidHom.coe_comp]
   exact ((rationalAdeleEmbedding_spec F).1.units_map _).comp
     (ratIdeleNormSection_continuous.comp
       ((NNReal.continuous_rpow_const (by positivity)).units_map _))
 
-/-- Paper: Lemma A.2.2.4, p. 547. The canonical homomorphism splits the idelic norm. -/
+/-- Paper: Lemma A.2.2.4, p. 653. The canonical homomorphism splits the idelic norm. -/
 theorem canonicalIdeleNormSection_rightInverse :
     RightInverse (canonicalIdeleNormSection F) (ideleNorm F) := by
   intro t
@@ -1719,7 +1709,7 @@ theorem canonicalIdeleNormSection_rightInverse :
   apply Units.ext
   exact NNReal.rpow_inv_natCast_pow t.val (Module.finrank_pos (R := ℚ) (M := F)).ne'
 
-/-- Paper: Lemma A.2.2.4, p. 547. Every infinite component of the canonical section
+/-- Paper: Lemma A.2.2.4, p. 653. Every infinite component of the canonical section
 is the positive real root of order the field degree, viewed in the local field. -/
 theorem canonicalIdeleNormSection_infinite (t : ℝ≥0ˣ) (v : InfinitePlace F) :
     extensionEmbedding v ((canonicalIdeleNormSection F t).val.1 v) =
@@ -1751,7 +1741,7 @@ theorem canonicalIdeleNormSection_infinite (t : ℝ≥0ˣ) (v : InfinitePlace F)
   change j ((t.val : ℝ) ^ (Module.finrank ℚ F : ℝ)⁻¹) = _
   exact congrFun hreal _
 
-/-- Paper: Lemma A.2.2.4, p. 547. The finite part of the canonical section is one. -/
+/-- Paper: Lemma A.2.2.4, p. 653. The finite part of the canonical section is one. -/
 theorem canonicalIdeleNormSection_finite (t : ℝ≥0ˣ) :
     (canonicalIdeleNormSection F t).val.2 = 1 := by
   apply FiniteAdeleRing.ext
@@ -1769,7 +1759,7 @@ theorem canonicalIdeleNormSection_finite (t : ℝ≥0ˣ) :
   change f a = 1
   simpa only [map_sub, map_one, sub_eq_zero] using h
 
-/-- Paper: Definition A.2.2.5, p. 547. This local homomorphism sends a positive real
+/-- Paper: Definition A.2.2.5, p. 653. This local homomorphism sends a positive real
 to its specified real power inside the completion at an infinite place. -/
 def infinitePlaceRealPower (v : InfinitePlace F) (r : ℝ) : ℝ≥0ˣ →* v.Completionˣ :=
   let realScalars := (InfiniteAdeleRing.ringEquiv_mixedSpace F).symm.toRingHom.comp
@@ -1777,7 +1767,7 @@ def infinitePlaceRealPower (v : InfinitePlace F) (r : ℝ) : ℝ≥0ˣ →* v.Co
   let atPlace := (Pi.evalRingHom (fun w : InfinitePlace F ↦ w.Completion) v).comp realScalars
   Units.map ((atPlace.comp NNReal.toRealHom).toMonoidHom.comp (NNReal.rpowMonoidHom r))
 
-/-- Paper: Definition A.2.2.5, p. 547. Under the archimedean embedding the value
+/-- Paper: Definition A.2.2.5, p. 653. Under the archimedean embedding the value
 is the positive real power itself, including at a complex place. -/
 theorem infinitePlaceRealPower_apply (v : InfinitePlace F) (r : ℝ) (t : ℝ≥0ˣ) :
     extensionEmbedding v (infinitePlaceRealPower F v r t).val = (((t.val : ℝ) ^ r : ℝ) : ℂ) := by
@@ -1795,12 +1785,12 @@ theorem infinitePlaceRealPower_apply (v : InfinitePlace F) (r : ℝ) (t : ℝ≥
       Pi.algebraMap_apply] using!
       congrArg (fun z : mixedEmbedding.mixedSpace F => z.2 ⟨v, hc⟩) h
 
-/-- Paper: Definition A.2.2.5, p. 547. The single-place section inserts the positive
+/-- Paper: Definition A.2.2.5, p. 653. The single-place section inserts the positive
 root of order the local degree at the chosen infinite place and one elsewhere. -/
 def singlePlaceIdeleNormSection (v : InfinitePlace F) : ℝ≥0ˣ →* 𝕀[F] :=
   (IdeleGroup.ofCompletion (𝓞 F) F v).comp (infinitePlaceRealPower F v (v.mult : ℝ)⁻¹)
 
-/-- Paper: Lemma A.2.2.6, p. 547. The section at one infinite place is continuous. -/
+/-- Paper: Lemma A.2.2.6, p. 653. The section at one infinite place is continuous. -/
 theorem singlePlaceIdeleNormSection_continuous (v : InfinitePlace F) :
     Continuous (singlePlaceIdeleNormSection F v) := by
   unfold singlePlaceIdeleNormSection IdeleGroup.ofCompletion
@@ -1817,7 +1807,7 @@ theorem singlePlaceIdeleNormSection_continuous (v : InfinitePlace F) :
       ((Real.continuous_rpow_const (by positivity : 0 ≤ (v.mult : ℝ)⁻¹)).comp
         (NNReal.continuous_coe.comp Units.continuous_val))
 
-/-- Paper: Lemma A.2.2.6, p. 547. The section at one infinite place splits the idelic norm. -/
+/-- Paper: Lemma A.2.2.6, p. 653. The section at one infinite place splits the idelic norm. -/
 theorem singlePlaceIdeleNormSection_rightInverse (v : InfinitePlace F) :
     RightInverse (singlePlaceIdeleNormSection F v) (ideleNorm F) := by
   intro t
@@ -1839,14 +1829,14 @@ theorem singlePlaceIdeleNormSection_rightInverse (v : InfinitePlace F) :
   · intro w _ hw
     simp only [Pi.mulSingle_eq_of_ne hw, norm_one, one_pow]
 
-/-- Paper: Definition A.2.2.7, p. 547. The diagonal section inserts a positive real
+/-- Paper: Definition A.2.2.7, p. 654. The diagonal section inserts a positive real
 power at every infinite place, dividing the exponent by both the local degree and the
 number of infinite places. Its finite components are one. -/
 def diagonalIdeleNormSection : ℝ≥0ˣ →* 𝕀[F] :=
   ∏ v : InfinitePlace F, (IdeleGroup.ofCompletion (𝓞 F) F v).comp
     (infinitePlaceRealPower F v ((v.mult : ℝ) * Fintype.card (InfinitePlace F))⁻¹)
 
-/-- Paper: Lemma A.2.2.8, p. 547. The diagonal homomorphism is continuous. -/
+/-- Paper: Lemma A.2.2.8, p. 654. The diagonal homomorphism is continuous. -/
 theorem diagonalIdeleNormSection_continuous : Continuous (diagonalIdeleNormSection F) := by
   simp only [diagonalIdeleNormSection, MonoidHom.coe_finsetProd, Finset.prod_fn,
     MonoidHom.coe_comp]
@@ -1863,7 +1853,7 @@ theorem diagonalIdeleNormSection_continuous : Continuous (diagonalIdeleNormSecti
       ((Real.continuous_rpow_const (by positivity)).comp
         (NNReal.continuous_coe.comp Units.continuous_val))
 
-/-- Paper: Lemma A.2.2.8, p. 547. The diagonal homomorphism splits the idelic norm. -/
+/-- Paper: Lemma A.2.2.8, p. 654. The diagonal homomorphism splits the idelic norm. -/
 theorem diagonalIdeleNormSection_rightInverse :
     RightInverse (diagonalIdeleNormSection F) (ideleNorm F) := by
   intro t
@@ -1891,12 +1881,9 @@ theorem diagonalIdeleNormSection_rightInverse :
   apply Units.ext
   exact NNReal.rpow_inv_natCast_pow t.val Fintype.card_ne_zero
 
--- TODO(paper-gap): The hypothesis of A.2.2.9 says only "continuous section". A
--- continuous right inverse need not even preserve one. The start of §A.2.2 specifies homomorphisms.
-
-/-- Paper: Lemma A.2.2.9, p. 547. Multiplying a section value by a norm-one idele
-identifies the product of the positive reals and the kernel with the full topological group.
-Deviation: We use a homomorphic section, as in the introduction to §A.2.2. -/
+/-- Paper: Lemma A.2.2.9, p. 654. For any continuous homomorphic section of the norm,
+multiplication identifies the positive reals times the norm-one ideles with the full idele
+group as topological groups. -/
 theorem ideleNormSection_product (s : ℝ≥0ˣ →* 𝕀[F]) (hs : Continuous s)
     (hn : RightInverse s (ideleNorm F)) :
     ∃ e : (ℝ≥0ˣ × (ideleNorm F).ker) ≃ₜ* 𝕀[F], ∀ t g, e (t, g) = s t * g.val := by

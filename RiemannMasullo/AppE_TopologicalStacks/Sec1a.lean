@@ -13,21 +13,21 @@ import Mathlib.Topology.WithTopology
 /-!
 # Appendix E.1.1. Preparations on compactly generated spaces
 
-Paper: Notation E.0.0.1, p. 824. The categories of sets and spaces are
+Paper: Notation E.0.0.1, p. 1112. The categories of sets and spaces are
 `CategoryTheory.types` and `TopCat`. Use the coercion to a type for the underlying set
 and `ContinuousMap` (notation `C(X, Y)`) for the set of continuous maps.
 
-Paper: Terminology E.0.0.1, p. 824. Set-functions are ordinary Lean functions. Coercion
+Paper: Terminology E.0.0.1, p. 1112. Set-functions are ordinary Lean functions. Coercion
 takes a continuous map to its underlying function, and `CategoryTheory.forget TopCat`
 forgets the topology. Compactness and local compactness are `CompactSpace` (with no
 separation assumption) and `LocallyCompactSpace` (a basis of compact neighborhoods).
 
-Paper: Terminology E.0.0.2, pp. 824–825. The preimage of a subspace is the subtype of the
+Paper: Terminology E.0.0.2, p. 1113. The preimage of a subspace is the subtype of the
 set preimage. For immersions, submersive maps, and étale maps use `Topology.IsEmbedding`,
 `Topology.IsQuotientMap`, and `IsLocalHomeomorph`, respectively. The intrinsic topology
 is the original `TopologicalSpace` instance.
 
-The introduction on pp. 825–828 previews results in §§E.1.2–E.3. Here the compact probes
+The introduction on pp. 825–828 of the draft previews results in §§E.1.2–E.3. Here the compact probes
 are compact Hausdorff spaces in an explicit universe, independent of the carrier universe.
 -/
 
@@ -45,19 +45,19 @@ section Image
 
 variable {X : Type u} {Y : Type v} [tX : TopologicalSpace X] [TopologicalSpace Y]
 
-/-- Paper: Terminology E.0.0.2(1)–(2), pp. 824–825.
+/-- Paper: Terminology E.0.0.2(1)–(2), pp. 824–825 of the draft.
 The topology of the image is the quotient topology on the range of the continuous map. -/
 @[instance_reducible]
 def quotientImageTopology (f : C(X, Y)) : TopologicalSpace (range f) :=
   tX.coinduced (rangeFactorization f)
 
-/-- Paper: Terminology E.0.0.2(1), pp. 824–825.
+/-- Paper: Terminology E.0.0.2(1), p. 1113.
 A subset of the image is open in the quotient topology exactly when its preimage is open. -/
 theorem isOpen_quotientImageTopology_iff (f : C(X, Y)) (s : Set (range f)) :
     IsOpen[quotientImageTopology f] s ↔ IsOpen (rangeFactorization f ⁻¹' s) :=
   isOpen_coinduced
 
-/-- Paper: Terminology E.0.0.2(1), pp. 824–825.
+/-- Paper: Terminology E.0.0.2(1), p. 1113.
 A map is strict exactly when the quotient image topology agrees with the subspace topology. -/
 theorem isStrictMap_iff_quotientImageTopology (f : C(X, Y)) :
     IsStrictMap f ↔ quotientImageTopology f = (inferInstance : TopologicalSpace (range f)) := by
@@ -70,13 +70,13 @@ section CompactGeneration
 
 variable {X : Type w} [tX : TopologicalSpace X]
 
-/-- Paper: Definition E.1.1.1(1), p. 828.
+/-- Paper: Definition E.1.1.1(1), p. 1117.
 A subset is k-closed if its preimage under every compact Hausdorff probe is closed.
 Deviation: The probes have carriers in a fixed universe `u`. -/
 def IsKClosed (s : Set X) : Prop :=
   ∀ (K : CompHaus.{u}) (g : C(K, X)), IsClosed (g ⁻¹' s)
 
-/-- Paper: Remark E.1.1.2(1), p. 828.
+/-- Paper: Remark E.1.1.2(1), p. 1117.
 The identity from the k-topology to the original topology is continuous.
 Deviation: The k-topology uses probes in universe `u`. -/
 theorem continuous_compactlyGenerated_to_original :
@@ -84,7 +84,7 @@ theorem continuous_compactlyGenerated_to_original :
   rw [TopologicalSpace.compactlyGenerated, continuous_coinduced_dom]
   exact continuous_sigma fun i => i.2.continuous
 
-/-- Paper: Remark E.1.1.2(2), p. 828.
+/-- Paper: Remark E.1.1.2(2), p. 1117.
 The closed sets of the k-topology are exactly the k-closed sets.
 Deviation: Both tests use probes in universe `u`. -/
 theorem isClosed_compactlyGenerated_iff (s : Set X) :
@@ -92,7 +92,7 @@ theorem isClosed_compactlyGenerated_iff (s : Set X) :
   rw [TopologicalSpace.compactlyGenerated, isClosed_coinduced, isClosed_sigma_iff]
   exact ⟨fun h K g => h ⟨K, g⟩, fun h i => h i.1 i.2⟩
 
-/-- Paper: Definition E.1.1.1(2), p. 828.
+/-- Paper: Definition E.1.1.1(2), p. 1117.
 Mathlib's compactly generated topology on the original carrier is the coarsest topology
 in which every k-closed subset of the original space is closed.
 Deviation: The probes have carriers in a fixed universe `u`. The k-closed subsets are those of
@@ -114,7 +114,7 @@ theorem isCoarsest_compactlyGenerated :
     (@isClosed_compl_iff X (@TopologicalSpace.compactlyGenerated.{u, w} X tX) s).2 hs
   exact (@isClosed_compl_iff X t' s).1 (ht sᶜ ((key sᶜ).1 hc))
 
-/-- Paper: Lemma E.1.1.3(1), p. 828.
+/-- Paper: Lemma E.1.1.3(1), p. 1117.
 A function out of the space is continuous exactly when its composites with all compact
 Hausdorff probes are continuous.
 Deviation: Probe and target carriers lie in universes `u` and `v`, respectively. -/
@@ -123,7 +123,7 @@ def HasCompactHausdorffContinuityTest.{probe, target, carrier} (X : Type carrier
   ∀ (Y : Type target) [TopologicalSpace Y] (f : X → Y),
     Continuous f ↔ ∀ (K : CompHaus.{probe}) (g : C(K, X)), Continuous (f ∘ g)
 
-/-- Paper: Lemma E.1.1.3(2), p. 828.
+/-- Paper: Lemma E.1.1.3(2), p. 1117.
 There is a small family of compact Hausdorff sources such that continuity can be tested on
 all continuous maps from every member of the family.
 Deviation: Source and target carriers have fixed universes. The index is small in the
@@ -134,13 +134,13 @@ def HasCompactHausdorffContinuityTestFamily.{probe, target, carrier} (X : Type c
     ∀ (Y : Type target) [TopologicalSpace Y] (f : X → Y),
       Continuous f ↔ ∀ i, ∀ g : C(K i, X), Continuous (f ∘ g)
 
-/-- Paper: Lemma E.1.1.3(3), p. 829.
+/-- Paper: Lemma E.1.1.3(3), p. 1117.
 Openness in the space is equivalent to openness of preimages along all compact Hausdorff probes.
 Deviation: The probes have carriers in a fixed universe `u`. -/
 def HasCompactHausdorffOpennessTest (X : Type w) [TopologicalSpace X] : Prop :=
   ∀ s : Set X, IsOpen s ↔ ∀ (K : CompHaus.{u}) (g : C(K, X)), IsOpen (g ⁻¹' s)
 
-/-- Paper: Lemma E.1.1.3(4), p. 829.
+/-- Paper: Lemma E.1.1.3(4), p. 1117.
 The space admits a quotient map from a coproduct of compact Hausdorff spaces.
 Deviation: The summands lie in universe `u` and the index is small in the common
 universe of their carriers and `X`. -/
@@ -155,7 +155,7 @@ private theorem compactHausdorffTests_tfae_continuous_indicator_iff {Z : Type w}
   rw [← Homeomorph.ulift.comp_continuous_iff]
   exact continuous_Prop
 
-/-- Paper: Lemma E.1.1.3, pp. 828–829.
+/-- Paper: Lemma E.1.1.3, p. 1117.
 The all-probe continuity test, the set of sources test, the openness test, and the
 quotient presentation are equivalent.
 Deviation: The probe, target, and index universes are those of the corresponding conditions. -/
@@ -212,12 +212,12 @@ theorem compactHausdorffTests_tfae (X : Type w) [TopologicalSpace X] :
     exact hf i ⟨_, hqi⟩
   tfae_finish
 
-/-- Paper: Lemma E.1.1.4, p. 829.
+/-- Paper: Lemma E.1.1.4, p. 1117.
 A point has this property when every subset containing it is closed. -/
 def AllSupersetsClosed (x : X) : Prop :=
   ∀ s : Set X, x ∈ s → IsClosed s
 
-/-- Paper: Lemma E.1.1.4(1), p. 829.
+/-- Paper: Lemma E.1.1.4(1), p. 1117.
 Two distinct points all of whose supersets are closed force the space to be discrete. -/
 theorem discreteTopology_of_two_allSupersetsClosed {x y : X} (hxy : x ≠ y)
     (hx : AllSupersetsClosed x) (hy : AllSupersetsClosed y) : DiscreteTopology X := by
@@ -229,7 +229,7 @@ theorem discreteTopology_of_two_allSupersetsClosed {x y : X} (hxy : x ≠ y)
     exact hy _ (by simpa using Ne.symm hxy)
   · exact hx _ (by simpa using Ne.symm hzx)
 
-/-- Paper: Lemma E.1.1.4(1), p. 829.
+/-- Paper: Lemma E.1.1.4(1), p. 1117.
 With two distinct points all of whose supersets are closed, the continuity test holds,
 and hence so do the other conditions of Lemma E.1.1.3.
 Deviation: Probe and target carriers lie in universes `u` and `v`, respectively. -/
@@ -323,12 +323,12 @@ variable (x : X) (hx : ∀ y : X, AllSupersetsClosed y ↔ y = x)
 
 include hx
 
-/-- Paper: Lemma E.1.1.4(2a), p. 829.
+/-- Paper: Lemma E.1.1.4(2a), p. 1117.
 The complement of the unique point all of whose supersets are closed is open. -/
 theorem isOpen_compl_singleton_of_unique_allSupersetsClosed : IsOpen ({x}ᶜ : Set X) :=
   isOpen_compl_iff.2 (((hx x).2 rfl) _ rfl)
 
-/-- Paper: Lemma E.1.1.4(2a), p. 829.
+/-- Paper: Lemma E.1.1.4(2a), p. 1117.
 The complement of the unique point all of whose supersets are closed is discrete. -/
 theorem discreteTopology_compl_singleton_of_unique_allSupersetsClosed :
     DiscreteTopology ↑({x}ᶜ : Set X) := by
@@ -341,7 +341,7 @@ theorem discreteTopology_compl_singleton_of_unique_allSupersetsClosed :
   · exact fun h => h.1
   · rintro rfl; exact ⟨rfl, hy⟩
 
-/-- Paper: Lemma E.1.1.4(2bi), equation (E.1.1.1), p. 829.
+/-- Paper: Lemma E.1.1.4(2bi), equation (E.1.1.1), p. 1118.
 The map from the coproduct of the connected component of the distinguished point and
 the closure of its complement, given by the two inclusions, is a quotient map. -/
 theorem isQuotientMap_connectedComponent_sum_closure_compl :
@@ -367,14 +367,14 @@ theorem isQuotientMap_connectedComponent_sum_closure_compl :
     · exact ⟨Sum.inl ⟨y, hy⟩, rfl⟩
     · exact ⟨Sum.inr ⟨y, subset_closure hy⟩, rfl⟩
 
-/-- Paper: Lemma E.1.1.4(2bii), p. 829.
+/-- Paper: Lemma E.1.1.4(2bii), p. 1117.
 The image of a compact Hausdorff probe in the closure of the complement of the component
 is compact. -/
 theorem isCompact_range_into_closure_compl_connectedComponent (K : CompHaus.{u})
     (g : C(K, ↑(closure ((connectedComponent x)ᶜ)))) : IsCompact (range g) :=
   isCompact_range g.continuous
 
-/-- Paper: Lemma E.1.1.4(2bii), p. 829.
+/-- Paper: Lemma E.1.1.4(2bii), p. 1117.
 The image of a compact Hausdorff probe in the closure of the complement of the component
 is Hausdorff with its subspace topology. -/
 theorem t2Space_range_into_closure_compl_connectedComponent (K : CompHaus.{u})
@@ -382,7 +382,7 @@ theorem t2Space_range_into_closure_compl_connectedComponent (K : CompHaus.{u})
   have := t2Space_closure_compl_connectedComponent x ((hx x).2 rfl)
   infer_instance
 
-/-- Paper: Lemma E.1.1.4(2bii), p. 829.
+/-- Paper: Lemma E.1.1.4(2bii), p. 1117.
 The image of a compact Hausdorff probe in the closure of the complement of the component
 is closed in that closure. -/
 theorem isClosed_range_into_closure_compl_connectedComponent (K : CompHaus.{u})
@@ -390,7 +390,7 @@ theorem isClosed_range_into_closure_compl_connectedComponent (K : CompHaus.{u})
   have := t2Space_closure_compl_connectedComponent x ((hx x).2 rfl)
   exact (isCompact_range g.continuous).isClosed
 
-/-- Paper: Lemma E.1.1.4(2bii), p. 829.
+/-- Paper: Lemma E.1.1.4(2bii), p. 1117.
 The map from a compact Hausdorff probe to its range in the closure of the complement
 of the component is a quotient map for the subspace topology. -/
 theorem isQuotientMap_rangeFactorization_into_closure_compl_connectedComponent
@@ -400,10 +400,10 @@ theorem isQuotientMap_rangeFactorization_into_closure_compl_connectedComponent
   have hc : Continuous (rangeFactorization g) := g.continuous.rangeFactorization
   exact hc.isClosedMap.isQuotientMap hc rangeFactorization_surjective
 
--- TODO(paper-gap): On p. 830 the circle coproduct has no marked point when the
+-- TODO(paper-gap): On p. 830 of the draft the circle coproduct has no marked point when the
 -- connected component is a singleton. A singleton probe covers this case.
 
-/-- Paper: Lemma E.1.1.4(2biii), pp. 829–830.
+/-- Paper: Lemma E.1.1.4(2biii), pp. 1117–1118.
 The connected component of the distinguished point is a quotient of a compact Hausdorff space.
 Deviation: The witness can be taken in the carrier universe of the original space. -/
 theorem exists_compactHausdorff_quotient_connectedComponent :
@@ -445,7 +445,7 @@ theorem exists_compactHausdorff_quotient_connectedComponent :
     · exact ⟨OnePoint.infty, Subtype.ext hz.symm⟩
     · exact ⟨OnePoint.some (WithTopology.toTopology ⊥ (⟨z, hz⟩, 0)), rfl⟩
 
-/-- Paper: Lemma E.1.1.4(2c), pp. 829–830.
+/-- Paper: Lemma E.1.1.4(2c), pp. 1117–1118.
 For a space with the distinguished point, the continuity test implies the test by a set of sources.
 Deviation: Probe and target carriers lie in universes `u` and `v`, respectively. -/
 theorem compactHausdorffContinuityTestFamily_of_unique_allSupersetsClosed :
@@ -455,7 +455,7 @@ theorem compactHausdorffContinuityTestFamily_of_unique_allSupersetsClosed :
 
 end UniquePoint
 
-/-- Paper: Remark E.1.1.5, p. 830.
+/-- Paper: Remark E.1.1.5, p. 1119.
 The closed point of the Sierpiński trait is its unique point with all supersets closed. -/
 theorem allSupersetsClosed_sierpinski_iff (p : Prop) :
     AllSupersetsClosed p ↔ p = False := by
@@ -479,7 +479,7 @@ theorem allSupersetsClosed_sierpinski_iff (p : Prop) :
     rw [nhds_true, Filter.mem_pure]
     exact hq
 
-/-- Paper: Remark E.1.1.5, p. 830.
+/-- Paper: Remark E.1.1.5, p. 1119.
 The bouquet glues the closed points of Sierpiński traits at `none`. Each `some i` is
 the open point of the trait indexed by `i`.
 Deviation: The empty bouquet retains its marked point. -/
@@ -487,7 +487,7 @@ Deviation: The empty bouquet retains its marked point. -/
 def traitBouquetTopology (I : Type u) : TopologicalSpace (Option I) :=
   generateFrom (range fun i : I ↦ ({some i} : Set (Option I)))
 
-/-- Paper: Remark E.1.1.5, p. 830.
+/-- Paper: Remark E.1.1.5, p. 1119.
 The open sets of the bouquet are the subsets of its open points and the whole space. -/
 theorem isOpen_traitBouquetTopology_iff {I : Type u} (s : Set (Option I)) :
     IsOpen[traitBouquetTopology I] s ↔ none ∉ s ∨ s = univ := by
@@ -524,7 +524,7 @@ theorem isOpen_traitBouquetTopology_iff {I : Type u} (s : Set (Option I)) :
         GenerateOpen.basic _ ⟨i, rfl⟩
     · exact @isOpen_univ _ (traitBouquetTopology I)
 
-/-- Paper: Remark E.1.1.5, p. 830.
+/-- Paper: Remark E.1.1.5, p. 1119.
 The connected component is homeomorphic to the bouquet indexed by its other points,
 with the distinguished point sent to the basepoint and all other points sent to their labels.
 Deviation: The bouquet of the empty family is the one-point space. -/
@@ -584,11 +584,11 @@ theorem exists_homeomorph_connectedComponent_traitBouquet (x : X)
 
 end CompactGeneration
 
--- TODO(paper-gap): On p. 831 the witnessing ordinals form an unbounded class. The
+-- TODO(paper-gap): On p. 831 of the draft the witnessing ordinals form an unbounded class. The
 -- minimum exists by minimizing below a witnessing stage. For (2) retain all maps
--- over each source. The discrete case on p. 830 includes the empty space.
+-- over each source. The discrete case on p. 830 of the draft includes the empty space.
 
-/-- Paper: Lemma E.1.1.3, equations (E.1.1.2)–(E.1.1.3), p. 831.
+/-- Paper: Lemma E.1.1.3, equations (E.1.1.2)–(E.1.1.3), p. 1120.
 Each nonempty class has a least witnessing stage. The supremum of those stages meets
 each class, providing a common bound for collecting witnesses.
 Deviation: The rank argument is stated for predicates on `ZFSet` and a universe-small
@@ -608,13 +608,13 @@ theorem exists_least_vonNeumannStages {I : Type u} (C : I → ZFSet.{u} → Prop
   obtain ⟨z, hz, hc⟩ := csInf_mem (hne i)
   exact ⟨z, ZFSet.vonNeumann_subset_of_le (le_csSup hb ⟨i, rfl⟩) hz, hc⟩
 
-/-- Paper: Lemma E.1.1.3, equation (E.1.1.4), p. 831.
+/-- Paper: Lemma E.1.1.3, equation (E.1.1.4), p. 1120.
 The coproduct map restricts on each summand to the corresponding probe. -/
 def compactHausdorffCoproductMap {I : Type v} {K : I → CompHaus.{u}}
     {X : Type w} [TopologicalSpace X] (g : ∀ i, C(K i, X)) (p : Σ i, K i) : X :=
   g p.1 p.2
 
-/-- Paper: Lemma E.1.1.3, equation (E.1.1.5), p. 831.
+/-- Paper: Lemma E.1.1.3, equation (E.1.1.5), p. 1121.
 The preimage under the coproduct map is the disjoint union of the preimages under the summand maps. -/
 theorem compactHausdorffCoproductMap_preimage {I : Type v} {K : I → CompHaus.{u}}
     {X : Type w} [TopologicalSpace X] (g : ∀ i, C(K i, X)) (s : Set X) :
@@ -622,7 +622,7 @@ theorem compactHausdorffCoproductMap_preimage {I : Type v} {K : I → CompHaus.{
   ext ⟨i, k⟩
   simp [compactHausdorffCoproductMap]
 
-/-- Paper: Remark E.1.1.6, p. 832.
+/-- Paper: Remark E.1.1.6, p. 1122.
 Scott's rank bound allows a set of witnesses to meet every member of a small indexed family
 of nonempty classes. The set consists of the elements of the common stage lying in some class.
 Deviation: The witnesses are abstract `ZFSet` elements. The collected set can be empty
@@ -638,7 +638,7 @@ theorem exists_zfSet_meeting_classes {I : Type u} (C : I → ZFSet.{u} → Prop)
   obtain ⟨z, hz, hc⟩ := hb i
   exact ⟨z, ZFSet.mem_sep.2 ⟨hz, i, hc⟩, hc⟩
 
-/-- Paper: Definition E.1.1.7(1), p. 832.
+/-- Paper: Definition E.1.1.7(1), p. 1122.
 Mathlib's compact generation predicate agrees with the equivalent conditions of Lemma E.1.1.3.
 Deviation: The predicate uses probes in universe `u`; the test uses targets in universe `v`. -/
 theorem uCompactlyGeneratedSpace_iff_continuityTest (X : Type w) [TopologicalSpace X] :
@@ -648,7 +648,7 @@ theorem uCompactlyGeneratedSpace_iff_continuityTest (X : Type w) [TopologicalSpa
   have h3 : HasCompactHausdorffOpennessTest.{u} X := ((compactHausdorffTests_tfae X).out 1 3).1 h
   exact uCompactlyGeneratedSpace_of_isOpen fun s hs => (h3 s).2 hs
 
-/-- Paper: Definition E.1.1.7(2), p. 832.
+/-- Paper: Definition E.1.1.7(2), p. 1122.
 Mathlib's category `CompactlyGenerated` has the compactly generated spaces as objects and
 continuous maps as morphisms. Its forgetful functor to topological spaces is fully faithful.
 Deviation: Objects have carriers in universe `w` and are tested by probes in universe `u`. -/
@@ -657,7 +657,7 @@ theorem compactlyGeneratedToTop_full_faithful :
       (CompactlyGenerated.compactlyGeneratedToTop.{u, w}).Faithful :=
   ⟨inferInstance, inferInstance⟩
 
-/-- Paper: Remark E.1.1.8, p. 832.
+/-- Paper: Remark E.1.1.8, p. 1122.
 A space is compactly generated exactly when its original topology equals its k-topology.
 Deviation: Both sides use the same fixed probe universe `u`. -/
 theorem uCompactlyGeneratedSpace_iff_eq_compactlyGenerated
@@ -665,13 +665,13 @@ theorem uCompactlyGeneratedSpace_iff_eq_compactlyGenerated
     UCompactlyGeneratedSpace.{u} X ↔ TopologicalSpace.compactlyGenerated.{u} X = tX :=
   ⟨fun _ => (eq_compactlyGenerated (X := X)).symm, fun h => ⟨h.ge⟩⟩
 
-/-- Paper: Example E.1.1.9, p. 832.
+/-- Paper: Example E.1.1.9, p. 1122.
 The cocountable topology is generated by the empty set and complements of countable sets. -/
 @[instance_reducible]
 def cocountableTopology (X : Type w) : TopologicalSpace X :=
   generateFrom {s | s = ∅ ∨ sᶜ.Countable}
 
-/-- Paper: Example E.1.1.9, p. 832.
+/-- Paper: Example E.1.1.9, p. 1122.
 The closed sets in the cocountable topology are the countable sets and the whole space. -/
 theorem isClosed_cocountableTopology_iff {X : Type w} (s : Set X) :
     IsClosed[cocountableTopology X] s ↔ s = univ ∨ s.Countable := by
@@ -716,7 +716,7 @@ private theorem compactlyGenerated_cocountableTopology_eq_bot_countable {X : Typ
     infinite_range_of_injective fun a b h => (hinf.natEmbedding _).injective (Subtype.ext h)
   exact this hTf
 
-/-- Paper: Example E.1.1.9, p. 832.
+/-- Paper: Example E.1.1.9, p. 1122.
 The k-topology of an uncountable set with the cocountable topology is discrete.
 Deviation: The k-topology is formed with probes in a fixed universe `u`. -/
 theorem compactlyGenerated_cocountableTopology_eq_bot (X : Type w) [Uncountable X] :
@@ -735,7 +735,7 @@ theorem compactlyGenerated_cocountableTopology_eq_bot (X : Type w) [Uncountable 
   exact ((isClosed_cocountableTopology_iff _).2 (Or.inr (hc.mono inter_subset_right))).preimage
     g.continuous
 
-/-- Paper: Example E.1.1.9, p. 832.
+/-- Paper: Example E.1.1.9, p. 1122.
 An uncountable set with the cocountable topology is not compactly generated.
 Deviation: The compact generation predicate uses probes in a fixed universe `u`. -/
 theorem not_uCompactlyGeneratedSpace_cocountableTopology (X : Type w) [Uncountable X] :

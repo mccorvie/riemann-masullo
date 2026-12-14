@@ -12,7 +12,7 @@ open Filter Topology
 namespace RiemannMasullo
 
 /-- In a complete locally convex space it suffices to sum each defining
-seminorm. This is the finite-tail argument used in Ch05_ThetaZSpaces/Sec3a. -/
+seminorm. This is the finite-tail argument used in Ch04_ThetaZSpaces/Sec3a. -/
 theorem summable_of_summable_seminorms {𝕜 X ι κ : Type*} [NormedField 𝕜] [AddCommGroup X]
     [Module 𝕜 X] [UniformSpace X] [IsUniformAddGroup X] [CompleteSpace X]
     {p : SeminormFamily 𝕜 X ι} (hp : WithSeminorms p) (f : κ → X)

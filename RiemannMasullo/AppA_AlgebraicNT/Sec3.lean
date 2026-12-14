@@ -1,6 +1,7 @@
 module
 
 public import RiemannMasullo.AppA_AlgebraicNT.Sec2b
+public import RiemannMasullo.Ch03_IdelicZeta.Sec1
 public import RiemannMasullo.AppD_SchwartzBruhat.Sec1a
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Measure.Lebesgue.Complex
@@ -47,12 +48,10 @@ import RiemannMasullo.ForMathlib.Topology.Algebra.PontryaginDual.Real
 
 /-! # Haar measures
 
-Masullo, §A.3, pp. 555–562.
+Masullo, §A.3, pp. 667–676.
 -/
 
 @[expose] public noncomputable section
-
-set_option maxSynthPendingDepth 8
 
 namespace RiemannMasullo
 
@@ -101,7 +100,7 @@ local instance : MeasurableSpace (Multiplicative (SAdeleRing F S) ⧸ Aₛ) := b
 local instance : MeasurableSpace (𝕀ₛ ⧸ Nₛ) := borel _
 
 open scoped IsDedekindDomain.FiniteAdeleRing RestrictedProduct in
-/-- Paper: Definition A.3.1.1, p. 555. Exactly one regular additive Haar measure on
+/-- Paper: Definition A.3.1.1, p. 667. Exactly one regular additive Haar measure on
 the adeles gives the additive quotient mass one when the diagonal has counting measure. -/
 theorem additiveTamagawaMeasure_existsUnique :
     ∃! μ : Measure 𝔸[F], μ.IsAddHaarMeasure ∧ μ.Regular ∧
@@ -203,12 +202,12 @@ theorem additiveTamagawaMeasure_existsUnique :
     _ = ∫ x : G, (f x : ℂ) ∂μ := heq
     _ = Complex.ofReal (∫ x : G, f x ∂μ) := integral_complex_ofReal
 
-/-- Paper: Definition A.3.1.1, p. 555. The additive Tamagawa measure is the
+/-- Paper: Definition A.3.1.1, p. 667. The additive Tamagawa measure is the
 adelic Haar measure normalized to give the quotient by the diagonal mass one. -/
 def additiveTamagawaMeasure : Measure 𝔸[F] :=
   (additiveTamagawaMeasure_existsUnique F).exists.choose
 
-/-- Paper: Definition A.3.1.1, p. 555. The adelic measure has a Weil quotient
+/-- Paper: Definition A.3.1.1, p. 667. The adelic measure has a Weil quotient
 of mass one with counting measure on the diagonal. -/
 theorem additiveTamagawaMeasure_quotientVolume :
     ∃ ν : Measure (Multiplicative 𝔸[F] ⧸ A[F]),
@@ -318,7 +317,7 @@ private theorem weilQuotientMeasure_univ_eq_measure_fundamentalDomain
 end
 
 open scoped IsDedekindDomain.FiniteAdeleRing RestrictedProduct in
-/-- Paper: Definition A.3.1.1, p. 555. The additive Tamagawa measure of the
+/-- Paper: Definition A.3.1.1, p. 667. The additive Tamagawa measure of the
 chosen adelic fundamental domain equals the mass of the additive quotient, namely one. -/
 theorem additiveTamagawaMeasure_fundamentalDomain :
     additiveTamagawaMeasure F (adeleFundamentalDomain F (RingOfIntegers.basis F)) = 1 := by
@@ -406,7 +405,7 @@ theorem additiveTamagawaMeasure_fundamentalDomain :
   exact (weilQuotientMeasure_univ_eq_measure_fundamentalDomain hclosed hν hνfinite hD
     hcompact hcover).symm.trans hmass
 
-/-- Paper: Definition A.3.1.1, p. 555. Exactly one regular additive Haar measure on
+/-- Paper: Definition A.3.1.1, p. 667. Exactly one regular additive Haar measure on
 the S-adeles gives the quotient by the diagonal S-integers mass one. -/
 theorem sAdditiveCovolumeOneMeasure_existsUnique :
     ∃! μ : Measure (SAdeleRing F S), μ.IsAddHaarMeasure ∧ μ.Regular ∧
@@ -480,13 +479,13 @@ theorem sAdditiveCovolumeOneMeasure_existsUnique :
     _ = ∫ x : G, (f x : ℂ) ∂μ := (hweil' fc hc).trans (hweil.2.2 fc hc).symm
     _ = Complex.ofReal (∫ x : G, f x ∂μ) := integral_complex_ofReal
 
-/-- Paper: Definition A.3.1.1, p. 555. This normalization gives the additive
-quotient by the diagonal S-integers mass one.
-Deviation: The notation distinguishes it from the product measure of Definition A.3.4.1. -/
+/-- Paper: Definition A.3.1.1, p. 667. The additive quotient by the diagonal
+S-integers has mass one for this measure. Its scale relative to the product of local measures
+is given by `sAdditiveTamagawaMeasure_scale`. -/
 def sAdditiveCovolumeOneMeasure : Measure (SAdeleRing F S) :=
   (sAdditiveCovolumeOneMeasure_existsUnique F S).exists.choose
 
-/-- Paper: Definition A.3.1.1, p. 555. An S-adelic fundamental domain has mass one
+/-- Paper: Definition A.3.1.1, p. 667. An S-adelic fundamental domain has mass one
 for the additive measure normalized by the quotient. -/
 theorem sAdditiveCovolumeOneMeasure_fundamentalDomain :
     sAdditiveCovolumeOneMeasure F S
@@ -616,7 +615,7 @@ theorem sAdditiveCovolumeOneMeasure_fundamentalDomain :
   exact (weilQuotientMeasure_univ_eq_measure_fundamentalDomain (μ := μ) hclosed hν
     (hmass.trans_ne ENNReal.one_ne_top) hD hcompact hcover).symm.trans hmass
 
-/-- Paper: Definition A.3.1.2(1)–(2), p. 556. Transfer Lebesgue measure from the
+/-- Paper: Definition A.3.1.2(1)–(2), p. 668. Transfer Lebesgue measure from the
 real line or twice plane Lebesgue measure from the complex line to the completion. -/
 def infiniteLocalAdditiveTamagawaMeasure (v : InfinitePlace F) : Measure v.Completion :=
   if h : v.IsReal then
@@ -625,7 +624,7 @@ def infiniteLocalAdditiveTamagawaMeasure (v : InfinitePlace F) : Measure v.Compl
     Measure.map (ringEquivComplexOfIsComplex (InfinitePlace.not_isReal_iff_isComplex.mp h)).symm
       (2 • (volume : Measure ℂ))
 
-/-- Paper: Definition A.3.1.2(1)–(2), p. 556. The local archimedean additive measure
+/-- Paper: Definition A.3.1.2(1)–(2), p. 668. The local archimedean additive measure
 assigns mass one to the real unit interval and mass two to the complex unit square. -/
 theorem infiniteLocalAdditiveTamagawaMeasure_unitBox (v : InfinitePlace F) :
     (∀ h : v.IsReal, infiniteLocalAdditiveTamagawaMeasure F v
@@ -663,14 +662,14 @@ local notation "differentMass(" F ", " v ")" =>
   Inv.inv (ENNReal.ofReal (Real.sqrt (Nat.cast (Ideal.absNorm (HeightOneSpectrum.asIdeal v)) ^
     differentExp(F, v))))
 
-/-- Paper: Definition A.3.1.2(3), p. 556. Scale additive Haar measure so that the
+/-- Paper: Definition A.3.1.2(3), p. 668. Scale additive Haar measure so that the
 integer ring has mass equal to the inverse square root of the norm of the local different.
 Deviation: The norm is computed using the corresponding exponent in the global different. -/
 def finiteLocalAdditiveTamagawaMeasure (v : Primes(F)) : Measure (v.adicCompletion F) :=
   let μ := Measure.addHaar (G := v.adicCompletion F)
   (differentMass(F, v) / μ (v.adicCompletionIntegers F : Set (v.adicCompletion F))) • μ
 
-/-- Paper: Definition A.3.1.2(3), p. 556. The mass of the local integer ring is
+/-- Paper: Definition A.3.1.2(3), p. 668. The mass of the local integer ring is
 the inverse square root of the local different norm. -/
 theorem finiteLocalAdditiveTamagawaMeasure_integers (v : Primes(F)) :
     finiteLocalAdditiveTamagawaMeasure F v (v.adicCompletionIntegers F : Set (v.adicCompletion F)) =
@@ -682,7 +681,7 @@ theorem finiteLocalAdditiveTamagawaMeasure_integers (v : Primes(F)) :
   have hpos := hO.measure_pos μ ⟨0, (v.adicCompletionIntegers F).zero_mem⟩
   exact ENNReal.div_mul_cancel hpos.ne' (hK.measure_ne_top (μ := μ))
 
-/-- Paper: Definition A.3.1.2, p. 556. The local additive Tamagawa measures
+/-- Paper: Definition A.3.1.2, p. 668. The local additive Tamagawa measures
 are additive Haar measures on their completions. -/
 theorem finiteLocalAdditiveTamagawaMeasure_isAddHaar (v : Primes(F)) :
     (finiteLocalAdditiveTamagawaMeasure F v).IsAddHaarMeasure := by
@@ -700,7 +699,7 @@ theorem finiteLocalAdditiveTamagawaMeasure_isAddHaar (v : Primes(F)) :
       hK.measure_ne_top (μ := μ)⟩)
     (ENNReal.div_ne_top (ENNReal.inv_ne_top.mpr (ENNReal.ofReal_pos.mpr hsqrt).ne') hmass.ne')
 
-/-- Paper: §A.3.1, p. 556. The local different contributes mass one at
+/-- Paper: §A.3.1, p. 667. The local different contributes mass one at
 all but finitely many places, so the finite-tail products have finite support. -/
 theorem finiteLocalTamagawaMass_finite :
     {v : Primes(F) | differentMass(F, v) ≠ 1}.Finite := by
@@ -937,7 +936,7 @@ private theorem additiveTamagawaMeasure_projected_haar :
   exact ⟨fun ⟨x, hx, hxa⟩ ↦ ⟨hxa ▸ x.property, hxa ▸ hx⟩,
     fun ⟨ha, hWa⟩ ↦ ⟨⟨a, ha⟩, hWa, rfl⟩⟩
 
-/-- Paper: Lemma A.3.1.3, p. 556. The global additive measure is the restricted
+/-- Paper: Lemma A.3.1.3, p. 668. The global additive measure is the restricted
 product of the local measures, expressed on rectangles with integral tails.
 Deviation: The infinite places are grouped into a finite product measure. -/
 theorem additiveTamagawaMeasure_restrictedProduct
@@ -1054,10 +1053,6 @@ theorem additiveTamagawaMeasure_restrictedProduct
   rw [happly B hB U hU, hc, mul_comm tail]
 
 end
-
--- TODO(paper-gap): The S-local equality in (A.3.1.3) fails for the quotient-volume-one
--- measure of Definition A.3.1.1. For F = ℚ(i) and S archimedean, the product has
--- quotient mass 2, since the Gaussian integers have Euclidean covolume 1 and ν∞ = 2 dx dy.
 
 section AdeleHaarScaling
 
@@ -1476,7 +1471,7 @@ private theorem finiteAdeleHaar_integralImage (u : AFˣ) :
   push_cast
   simp only [← coe_nnNorm, ENNReal.ofReal_coe_nnreal]
 
-/-- Paper: Lemma A.3.1.4, p. 556. Multiplication of a Borel set by an idele
+/-- Paper: Lemma A.3.1.4, p. 669. Multiplication of a Borel set by an idele
 scales any additive Haar measure by the idelic norm. -/
 theorem adeleHaar_mul_image (μ : Measure 𝔸[F]) [μ.IsAddHaarMeasure]
     (g : 𝕀[F]) (B : Set 𝔸[F]) (hB : MeasurableSet B) :
@@ -1571,12 +1566,12 @@ variable {R : Type*} [CommRing R] [TopologicalSpace R] [MeasurableSpace R]
 
 local instance : MeasurableSpace (PontryaginDual (Multiplicative R)) := borel _
 
-/-- Paper: §A.3.1.1, p. 557. After identifying a ring's additive group with its dual
+/-- Paper: §A.3.1.1, p. 669. After identifying a ring's additive group with its dual
 by the pairing `(x,y) ↦ ψ (x*y)`, the Fourier transform uses the conjugate character. -/
 def tamagawaFourier (μ : Measure R) (ψ : R → Circle) (f : R → ℂ) (y : R) : ℂ :=
   ∫ x, f x * star (ψ (x * y) : ℂ) ∂μ
 
-/-- Paper: §A.3.1.1, p. 557. Under the character pairing, the Fourier integral is
+/-- Paper: §A.3.1.1, p. 669. Under the character pairing, the Fourier integral is
 the transform of §D.1.1 evaluated at the character attached to the frequency. -/
 theorem tamagawaFourier_eq_lcaFourier (μ : Measure R) (ψ : R → Circle) (f : R → ℂ)
     (y : R) (χ : PontryaginDual (Multiplicative R))
@@ -1589,7 +1584,7 @@ theorem tamagawaFourier_eq_lcaFourier (μ : Measure R) (ψ : R → Circle) (f : 
   rw [← hχ]
   rfl
 
-/-- Paper: §A.3.1.1, p. 557. A measure is self-dual when the pairing identifies the
+/-- Paper: §A.3.1.1, p. 669. A measure is self-dual when the pairing identifies the
 additive group with its Pontryagin dual and transports the measure to its Plancherel measure. -/
 def IsTamagawaSelfDual (μ : Measure R) (ψ : R → Circle) : Prop :=
   ∃ e : Multiplicative R ≃ₜ* PontryaginDual (Multiplicative R),
@@ -1600,7 +1595,7 @@ def IsTamagawaSelfDual (μ : Measure R) (ψ : R → Circle) : Prop :=
 end SelfDuality
 
 open scoped FourierTransform in
-/-- Paper: Example A.3.1.5, p. 557. Lebesgue measure is self-dual for the real
+/-- Paper: Example A.3.1.5, p. 669. Lebesgue measure is self-dual for the real
 character with phase `2πx`. -/
 theorem realTamagawaMeasure_selfDual :
     IsTamagawaSelfDual (volume : Measure ℝ) (fun x ↦ Circle.exp (2 * Real.pi * x)) := by
@@ -1639,7 +1634,7 @@ theorem realTamagawaMeasure_selfDual :
       congrArg (fun k : Multiplicative ℝ → ℂ ↦ eLpNorm k 2 μ) hFourier
     _ = _ := h.2
 
-/-- Paper: Example A.3.1.5, p. 557. The complex Tamagawa pairing identifies the
+/-- Paper: Example A.3.1.5, p. 669. The complex Tamagawa pairing identifies the
 additive complex plane with its Pontryagin dual. -/
 private theorem exists_complexTamagawaDualEquiv :
     ∃ e : Multiplicative ℂ ≃ₜ* PontryaginDual (Multiplicative ℂ),
@@ -1729,7 +1724,7 @@ private theorem exists_complexTamagawaDualEquiv :
       (pairing.isOpenMap_of_sigmaCompact hsurj hpcont) }, fun _ _ ↦ rfl⟩
 
 open scoped FourierTransform in
-/-- Paper: Example A.3.1.5, p. 557. Twice plane Lebesgue measure is self-dual
+/-- Paper: Example A.3.1.5, p. 669. Twice plane Lebesgue measure is self-dual
 for the complex character with phase `4π Re(z)`. -/
 theorem complexTamagawaMeasure_selfDual :
     IsTamagawaSelfDual (2 • (volume : Measure ℂ)) (fun z ↦ Circle.exp (4 * Real.pi * z.re)) := by
@@ -1824,7 +1819,7 @@ variable (p : ℕ) [Fact p.Prime]
 local instance instPadicMeasurableSpace : MeasurableSpace ℚ_[p] := borel _
 local instance : BorelSpace ℚ_[p] := ⟨rfl⟩
 
-/-- Paper: Example A.3.1.6, p. 557. Multiplying by the power of p that clears
+/-- Paper: Example A.3.1.6, p. 670. Multiplying by the power of p that clears
 the negative valuation places the result in the p-adic integer ring. -/
 theorem padicStandardCharacter_integral (x : ℚ_[p]) :
     ‖(p : ℚ_[p]) ^ (-x.valuation).toNat * x‖ ≤ 1 := by
@@ -1837,22 +1832,16 @@ theorem padicStandardCharacter_integral (x : ℚ_[p]) :
       omega
   · exact_mod_cast (Fact.out : p.Prime).ne_zero
 
-/-- Paper: Example A.3.1.6, p. 557. The standard character exponentiates
-the rational representative of the coset modulo the p-adic integers.
-The representative uses the residue of the cleared integer modulo the clearing power.
-Deviation: the sign is opposite to the printed `exp(2πit)`. With the printed sign at the real
-place (Example A.3.1.5) and at the p-adic places, the product character of Example A.3.1.8 takes
-the value `exp(4πi/3)` on the rational number 1/3. It must be trivial on the rationals for
-Theorem 2.2.3.2 and Theorem 3.2.2.1, as in Tate's thesis, where the two kinds of place carry
-opposite signs. The real character keeps the printed sign. -/
+/-- Paper: Example A.3.1.6, p. 670. The standard character sends the fractional
+class of x modulo the p-adic integers to the negative exponential exp(−2πi{x}ₚ).
+The representative uses the residue of the cleared integer modulo the clearing power. -/
 def padicStandardCharacter (x : ℚ_[p]) : Circle :=
   let n := (-x.valuation).toNat
   let a : ℤ_[p] := ⟨(p : ℚ_[p]) ^ n * x, padicStandardCharacter_integral p x⟩
   Circle.exp (-(2 * Real.pi * ((PadicInt.toZModPow n a).val : ℝ) / (p : ℝ) ^ n))
 
-/-- Paper: Example A.3.1.6, p. 557. On a fraction with denominator a power of p,
-the p-adic character has the phase opposite to the real exponential of that fraction.
-Deviation: the sign, as in `padicStandardCharacter`. -/
+/-- Paper: Example A.3.1.6, p. 670. On a fraction with denominator a power of p,
+the p-adic character has the phase opposite to the real exponential of that fraction. -/
 theorem padicStandardCharacter_div_pow (a : ℤ) (n : ℕ) :
     padicStandardCharacter p ((a : ℚ_[p]) / (p : ℚ_[p]) ^ n) =
       Circle.exp (-(2 * Real.pi * ((a : ℝ) / (p : ℝ) ^ n))) := by
@@ -1911,7 +1900,7 @@ theorem padicStandardCharacter_div_pow (a : ℤ) (n : ℕ) :
 
 local notation "ℤₚ" => Metric.closedBall (0 : ℚ_[p]) 1
 
-/-- Paper: Example A.3.1.7, p. 557. The standard additive measure on the
+/-- Paper: Example A.3.1.7, p. 670. The standard additive measure on the
 p-adic field is Haar measure with the integer ring assigned volume one. -/
 theorem padicTamagawaMeasure_existsUnique :
     ∃! μ : Measure ℚ_[p], μ.IsAddHaarMeasure ∧ μ.Regular ∧ μ (ℤₚ) = 1 := by
@@ -1924,7 +1913,7 @@ theorem padicTamagawaMeasure_existsUnique :
   let : μ.IsAddHaarMeasure := hhaar
   exact ((Measure.addHaarMeasure_eq_iff K μ).2 hμ).symm
 
-/-- Paper: Example A.3.1.7, p. 557. Use the unique regular additive Haar
+/-- Paper: Example A.3.1.7, p. 670. Use the unique regular additive Haar
 measure on the p-adic field for which the integer ring has mass one. -/
 def padicTamagawaMeasure : Measure ℚ_[p] :=
   (padicTamagawaMeasure_existsUnique p).exists.choose
@@ -2121,13 +2110,8 @@ private theorem padicTamagawaMeasure_scaledIntegers_real (n : ℤ) :
   rw [measureReal_def, ← h, ENNReal.coe_toReal, NNReal.coe_zpow, NNReal.coe_inv,
     NNReal.coe_natCast, inv_zpow, zpow_neg]
 
--- TODO(paper-gap): In (A.3.1.5) the scaling step inserts an incorrect frequency
--- shift, and the translation phase needs conjugation under (D.1.1.4).
--- The zero-translation specialization and the unit formula are unaffected.
-
-/-- Paper: Example A.3.1.6, p. 557. The Fourier transform of the indicator of
-the scaled p-adic integer ring is the reciprocal-scale indicator times the scaling factor.
-Deviation: This is the valid zero-translation specialization of (A.3.1.5). -/
+/-- Paper: Example A.3.1.6, p. 670. The Fourier transform of the indicator of
+the scaled p-adic integer ring is the reciprocal-scale indicator times the scaling factor. -/
 theorem padicTamagawaFourier_scaledIntegers (n : ℤ) :
     tamagawaFourier (padicTamagawaMeasure p) (padicStandardCharacter p)
         ((((p : ℚ_[p]) ^ n * ·) '' ℤₚ).indicator (fun _ ↦ (1 : ℂ))) =
@@ -2199,6 +2183,77 @@ theorem padicTamagawaFourier_scaledIntegers (n : ℤ) :
       rw [one_mul, ← integral_const_mul, ← integral_add_left_eq_self (μ := μ) g a]
       exact integral_congr_ae (ae_of_all _ fun x ↦ (htranslate x).symm)
     exact (mul_eq_mul_right_iff.mp h).resolve_left hne
+
+/-- Paper: Example A.3.1.6, p. 670. Translating the scaled integer ball multiplies its
+Fourier transform by the conjugate character at `a * x`. The reciprocal ball is centered at zero. -/
+theorem padicTamagawaFourier_translatedScaledIntegers (n : ℤ) (a x : ℚ_[p]) :
+    let transform := tamagawaFourier (padicTamagawaMeasure p) (padicStandardCharacter p)
+    let f₀ := (ℤₚ).indicator (fun _ ↦ (1 : ℂ))
+    let f := ((fun t : ℚ_[p] ↦ a + (p : ℚ_[p]) ^ n * t) '' ℤₚ).indicator (fun _ ↦ (1 : ℂ))
+    let phase := ((p : ℝ) ^ (-n) : ℂ) * star (padicStandardCharacter p (a * x) : ℂ)
+    transform f x = phase * transform f₀ ((p : ℚ_[p]) ^ n * x) ∧
+      transform f x = phase * ((((p : ℚ_[p]) ^ (-n) * ·) '' ℤₚ).indicator (fun _ ↦ (1 : ℂ))) x := by
+  intro transform f₀ f phase
+  let μ := padicTamagawaMeasure p
+  obtain ⟨hμ, hreg, hmass⟩ := Classical.choose_spec (padicTamagawaMeasure_existsUnique p).exists
+  change μ.IsAddHaarMeasure at hμ
+  change μ.Regular at hreg
+  change μ ℤₚ = 1 at hmass
+  have hp : (p : ℚ_[p]) ≠ 0 := by exact_mod_cast (Fact.out : p.Prime).ne_zero
+  let u := Units.mk0 ((p : ℚ_[p]) ^ n) (zpow_ne_zero n hp)
+  -- Evaluate the Haar scaling factor on the unit ball.
+  have hscale : (distribHaarChar ℚ_[p] u : ℝ) = (p : ℝ) ^ (-n) := by
+    have h := distribHaarChar_mul μ u ℤₚ
+    rw [hmass, mul_one] at h
+    have hreal := congrArg ENNReal.toReal h
+    rw [ENNReal.coe_toReal] at hreal
+    exact hreal.trans (padicTamagawaMeasure_scaledIntegers_real p n)
+  have hmeasure : DomMulAct.mk u • μ = distribHaarChar ℚ_[p] u • μ := by
+    rw [Measure.isAddLeftInvariant_eq_smul_of_regular (DomMulAct.mk u • μ) μ,
+      addHaarScalarFactor_smul_eq_distribHaarChar]
+  let φ (y : ℚ_[p]) := f y * star (padicStandardCharacter p (y * x) : ℂ)
+  have hchange (z : ℚ_[p]) : φ (a + (p : ℚ_[p]) ^ n * z) =
+      star (padicStandardCharacter p (a * x) : ℂ) *
+        (f₀ z * star (padicStandardCharacter p (z * ((p : ℚ_[p]) ^ n * x)) : ℂ)) := by
+    let e (t : ℚ_[p]) := a + (p : ℚ_[p]) ^ n * t
+    have he : Injective e := fun _ _ h ↦
+      (mul_right_inj' (zpow_ne_zero n hp)).mp (add_left_cancel h)
+    have hmem : e z ∈ e '' ℤₚ ↔ z ∈ ℤₚ := by
+      change z ∈ e ⁻¹' (e '' ℤₚ) ↔ z ∈ ℤₚ
+      rw [preimage_image_eq _ he]
+    have hindicator : f (e z) = f₀ z := by
+      change (e '' ℤₚ).indicator (fun _ ↦ (1 : ℂ)) (e z) = f₀ z
+      simp only [f₀, Set.indicator_apply, hmem]
+    dsimp only [φ]
+    rw [show f (a + (p : ℚ_[p]) ^ n * z) = f₀ z from hindicator, add_mul,
+      show (p : ℚ_[p]) ^ n * z * x = z * ((p : ℚ_[p]) ^ n * x) by ac_rfl,
+      padicStandardCharacter_add, Circle.coe_mul, star_mul']
+    ac_rfl
+  -- Substitute `y = a + p ^ n * z` in the Fourier integral.
+  have hfirst : transform f x = phase * transform f₀ ((p : ℚ_[p]) ^ n * x) := by
+    change (∫ y, φ y ∂μ) = _
+    calc
+      _ = ∫ y, φ (a + y) ∂μ := (integral_add_left_eq_self φ a).symm
+      _ = ∫ z, φ (a + (p : ℚ_[p]) ^ n * z) ∂(DomMulAct.mk u • μ) := by
+        rw [integral_domSMul]
+        refine integral_congr_ae (ae_of_all _ fun y ↦ ?_)
+        change φ (a + y) = φ (a + (u : ℚ_[p]) * ((↑u⁻¹ : ℚ_[p]) * y))
+        rw [← mul_assoc, ← Units.val_mul, mul_inv_cancel, Units.val_one, one_mul]
+      _ = _ := by
+        simp_rw [hchange]
+        rw [hmeasure, ENNReal.smul_def, integral_smul_measure, integral_const_mul,
+          ENNReal.coe_toReal, hscale, Complex.real_smul, Complex.ofReal_zpow,
+          Complex.ofReal_natCast, ← mul_assoc]
+        rfl
+  refine ⟨hfirst, hfirst.trans (congrArg (phase * ·) ?_)⟩
+  have hunit := padicTamagawaFourier_scaledIntegers p 0
+  simp only [zpow_zero, neg_zero, one_mul, image_id', one_smul] at hunit
+  rw [show transform f₀ ((p : ℚ_[p]) ^ n * x) = f₀ ((p : ℚ_[p]) ^ n * x) from congrFun hunit _]
+  have hmem : x ∈ (((p : ℚ_[p]) ^ (-n) * ·) '' ℤₚ) ↔ (p : ℚ_[p]) ^ n * x ∈ ℤₚ := by
+    rw [zpow_neg]
+    change x ∈ (u : ℚ_[p])⁻¹ • ℤₚ ↔ (u : ℚ_[p]) * x ∈ ℤₚ
+    rw [Set.mem_smul_set_iff_inv_smul_mem₀ (inv_ne_zero (Units.ne_zero u)), inv_inv, smul_eq_mul]
+  simp only [f₀, Set.indicator_apply, hmem]
 
 /-- The defining phase with the clearing exponent and its integrality proof supplied explicitly. -/
 private theorem padicStandardCharacter_eq_exp_of_clearingPower (x : ℚ_[p]) (n : ℕ) (hn : (-x.valuation).toNat = n)
@@ -2457,7 +2512,7 @@ private theorem padicTamagawaFourier_scaledIntegers_eq_measure (c : ℚ_[p]) (hc
       exact hnontrivial ((mul_eq_left₀ hne).mp h)
     rw [hzero, Pi.smul_apply, indicator_of_notMem hyc, smul_zero]
 
-/-- Paper: Example A.3.1.6, p. 557. The Fourier transform of the indicator of the
+/-- Paper: Example A.3.1.6, p. 670. The Fourier transform of the indicator of the
 p-adic integer units is the difference in (A.3.1.6). -/
 theorem padicTamagawaFourier_integerUnits :
     tamagawaFourier (padicTamagawaMeasure p) (padicStandardCharacter p)
@@ -2619,7 +2674,7 @@ theorem exists_pontryaginDualEquiv_of_normedField
   exact ⟨equiv.toContinuousMulEquiv (fun _ ↦
     (hOpen.isQuotientMap e.continuous hSurj).isCoinducing.isOpen_preimage), fun _ _ ↦ rfl⟩
 
-/-- Paper: Example A.3.1.6, p. 557. Multiplication followed by the standard character
+/-- Paper: Example A.3.1.6, p. 670. Multiplication followed by the standard character
 identifies the additive group of the p-adic field with its Pontryagin dual. -/
 theorem exists_padicPontryaginDualEquiv :
     ∃ e : Multiplicative ℚ_[p] ≃ₜ* PontryaginDual (Multiplicative ℚ_[p]),
@@ -2633,7 +2688,7 @@ theorem exists_padicPontryaginDualEquiv :
   exact exists_pontryaginDualEquiv_of_normedField ψ
     ⟨(p : ℚ_[p])⁻¹, padicStandardCharacter_inv_prime_ne_one p⟩
 
-/-- Paper: Example A.3.1.7, p. 558. The standard additive measure on the p-adic field
+/-- Paper: Example A.3.1.7, p. 670. The standard additive measure on the p-adic field
 is self-dual under the standard character. -/
 theorem padicTamagawaMeasure_selfDual :
     IsTamagawaSelfDual (padicTamagawaMeasure p) (padicStandardCharacter p) := by
@@ -2704,7 +2759,7 @@ theorem padicTamagawaMeasure_selfDual :
 
 end Padic
 
-/-- Paper: Example A.3.1.8, p. 558. The rational adelic character multiplies the real
+/-- Paper: Example A.3.1.8, p. 671. The rational adelic character multiplies the real
 character and all the p-adic characters, only finitely many of which contribute. -/
 def ratAdeleStandardCharacter (a : 𝔸[ℚ]) : Circle :=
   Circle.exp (2 * Real.pi * extensionEmbeddingOfIsReal Rat.isReal_infinitePlace
@@ -2714,7 +2769,7 @@ def ratAdeleStandardCharacter (a : 𝔸[ℚ]) : Circle :=
       letI : Fact p.val.Prime := ⟨p.property⟩
       padicStandardCharacter p.val (Rat.HeightOneSpectrum.adicCompletion.padicEquiv v (a.2 v))
 
-/-- Paper: Example A.3.1.8, p. 558. On an adele supported at the real place, the
+/-- Paper: Example A.3.1.8, p. 671. On an adele supported at the real place, the
 global rational character takes the value of the standard real character. -/
 theorem ratAdeleStandardCharacter_real (a : 𝔸[ℚ]) (ha : a.2 = 0) :
     ratAdeleStandardCharacter a =
@@ -2811,9 +2866,8 @@ private theorem padicStandardCharacter_inv_prime_pow (l : ℕ) [Fact l.Prime] {p
     rw [Rat.cast_div, Rat.cast_one, Rat.cast_pow, norm_div, norm_one, norm_pow, hnorm, one_pow,
       div_one]
 
-/-- Paper: Example A.3.1.8, p. 558. The global rational character is trivial on the
-diagonally embedded rational numbers. The paper uses this without stating it; it is what
-Poisson summation over the rationals needs, and it fails for the signs as printed. -/
+/-- Paper: Example A.3.1.6, p. 670. The global rational character is trivial on the
+diagonally embedded rational numbers by cancellation of the real and finite phases. -/
 theorem ratAdeleStandardCharacter_algebraMap (q : ℚ) :
     ratAdeleStandardCharacter (algebraMap ℚ 𝔸[ℚ] q) = 1 := by
   classical
@@ -2961,7 +3015,7 @@ private theorem ratTamagawaMeasurePreserving_realPart :
   simp only [htail, Finset.univ_eq_empty, Finset.prod_empty, mul_one]
   exact hπ.measure_preimage hB.nullMeasurableSet
 
-/-- Paper: Example A.3.1.8, p. 558. The adelic Gaussian is the real Gaussian times
+/-- Paper: Example A.3.1.8, p. 671. The adelic Gaussian is the real Gaussian times
 the indicator of the adeles integral at every finite place. -/
 private def ratAdeleGaussian : 𝔸[ℚ] → ℂ :=
   Set.indicator ratIntegralAdeles (fun a ↦ (Real.exp (-Real.pi * (ratRealPart a) ^ 2) : ℂ))
@@ -3083,7 +3137,7 @@ private theorem exists_ratIntegralAdeles_character_ne_one (y : 𝔸[ℚ]) (hy : 
   exact fun h ↦ hv ((ratLocalCharacter_eq_one v _).1 h)
 
 open scoped FourierTransform in
-/-- Paper: Example A.3.1.8, p. 558. The real Gaussian times the indicator of the
+/-- Paper: Example A.3.1.8, p. 671. The real Gaussian times the indicator of the
 integral finite adeles is fixed by the rational adelic Fourier transform. -/
 private theorem tamagawaFourier_ratAdeleGaussian :
     tamagawaFourier (additiveTamagawaMeasure ℚ) ratAdeleStandardCharacter ratAdeleGaussian =
@@ -3291,7 +3345,7 @@ private theorem ratAdeleGaussian_compact_test :
       exact congrArg Prod.snd he
 
 open scoped IsDedekindDomain.FiniteAdeleRing RestrictedProduct in
-/-- Paper: Example A.3.1.8, p. 558. The product character pairing identifies
+/-- Paper: Example A.3.1.8, p. 671. The product character pairing identifies
 the additive rational adeles with their Pontryagin dual as topological groups.
 The local integer rings are their own annihilators for the finite-place pairings. -/
 theorem exists_ratAdeleDualEquiv :
@@ -3383,7 +3437,7 @@ theorem exists_ratAdeleDualEquiv :
   exact ⟨E, fun _ _ ↦ rfl⟩
 
 open scoped IsDedekindDomain.FiniteAdeleRing RestrictedProduct in
-/-- Paper: Example A.3.1.8, p. 558. The additive Tamagawa measure on the rational
+/-- Paper: Example A.3.1.8, p. 671. The additive Tamagawa measure on the rational
 adeles is self-dual under the product of the standard local characters. -/
 theorem ratAdditiveTamagawaMeasure_selfDual :
     IsTamagawaSelfDual (additiveTamagawaMeasure ℚ) ratAdeleStandardCharacter := by
@@ -3468,15 +3522,14 @@ theorem ratAdditiveTamagawaMeasure_selfDual :
 
 end RatAdeleSelfDuality
 
-/-- Paper: Example A.3.1.9, p. 558. In (A.3.1.7) the standard adelic character is
-the rational adelic character composed with the adelic trace.
-Deviation: The displayed field trace is extended to the adele algebra as required by its domain. -/
+/-- Paper: Example A.3.1.9, p. 671. In (A.3.1.7) the standard adelic character is
+the rational adelic character composed with the adelic trace. -/
 def adeleStandardCharacter (a : 𝔸[F]) : Circle :=
   letI := (rationalAdeleEmbedding F).toAlgebra
   ratAdeleStandardCharacter (Algebra.trace 𝔸[ℚ] 𝔸[F] a)
 
-/-- Paper: Example A.3.1.9, p. 558. The standard adelic character is trivial on the
-diagonally embedded field, which is what Theorem 2.2.3.2 and Theorem 3.2.2.1 need. -/
+/-- Paper: Example A.3.1.9, p. 671. The standard adelic character is trivial on the
+diagonally embedded field, where the adelic trace restricts to the field trace. -/
 theorem adeleStandardCharacter_algebraMap (x : F) :
     adeleStandardCharacter F (algebraMap F 𝔸[F] x) = 1 := by
   classical
@@ -3513,7 +3566,7 @@ theorem adeleStandardCharacter_algebraMap (x : F) :
   rw [htrace]
   exact ratAdeleStandardCharacter_algebraMap _
 
-/-- Paper: Example A.3.1.9, p. 558. The standard adelic character reduces to the
+/-- Paper: Example A.3.1.9, p. 671. The standard adelic character reduces to the
 rational adelic character for the rational field. -/
 theorem adeleStandardCharacter_rat (a : 𝔸[ℚ]) :
     adeleStandardCharacter ℚ a = ratAdeleStandardCharacter a := by
@@ -3605,7 +3658,7 @@ theorem additiveTamagawaMeasure_isHaar :
 attribute [local instance] additiveTamagawaMeasure_isHaar
 
 open scoped TensorProduct in
-/-- Paper: Example A.3.1.9, p. 558. A rational basis of `F` and its trace-dual basis
+/-- Paper: Example A.3.1.9, p. 671. A rational basis of `F` and its trace-dual basis
 give adelic coordinates in which the trace character pairing is coordinatewise. Both
 coordinate maps carry the diagonal rational vectors onto the diagonal copy of `F`. -/
 theorem exists_adeleTrace_dualCoordinates :
@@ -3723,7 +3776,7 @@ theorem exists_adeleTrace_dualCoordinates :
       map_add' := ratAdeleStandardCharacter_add }
   exact congrArg Additive.toMul (map_sum ψ (fun i ↦ (x i).toAdd * (y i).toAdd) Finset.univ)
 
-/-- Paper: Definition A.3.1.1, p. 555. An adelic coordinate map carrying the diagonal
+/-- Paper: Definition A.3.1.1, p. 667. An adelic coordinate map carrying the diagonal
 rational vectors onto the diagonal field transports the product of rational Tamagawa
 measures to the covolume-one measure. The product of rational fundamental domains
 has mass one and its image is a fundamental domain for the diagonal field. -/
@@ -3823,7 +3876,7 @@ theorem adeleTamagawaMeasurePreserving_of_diagonal
   change m = μ
   rw [hscale, ENNReal.coe_eq_one.mp hc, one_smul]
 
-/-- Paper: Example A.3.1.9, p. 558. For a finite power of the rational adeles, the
+/-- Paper: Example A.3.1.9, p. 671. For a finite power of the rational adeles, the
 product of the rational pairings identifies the power with its Pontryagin dual and
 sends the product Haar measure to the Plancherel measure. -/
 theorem ratAdeleProduct_plancherel (n : ℕ) :
@@ -3961,7 +4014,7 @@ theorem ratAdeleProduct_plancherel (n : ℕ) :
   change IsLCAPlancherelMeasure μ ν
   simpa only [hc, hc₁, one_smul] using hη
 
-/-- Paper: Example A.3.1.9, p. 558. The global additive Tamagawa measure is self-dual
+/-- Paper: Example A.3.1.9, p. 671. The global additive Tamagawa measure is self-dual
 under the pairing from the trace character. -/
 theorem additiveTamagawaMeasure_selfDual :
     IsTamagawaSelfDual (additiveTamagawaMeasure F) (adeleStandardCharacter F) := by
@@ -4030,7 +4083,7 @@ theorem additiveTamagawaMeasure_selfDual :
 
 end AdeleSelfDuality
 
-/-- Paper: Example A.3.1.10, p. 558. The local character is the finite component
+/-- Paper: Example A.3.1.10, p. 671. The local character is the finite component
 of the adelic trace character, evaluated on an adele supported at the given place.
 Deviation: It is expressed by restriction of the adelic trace, whose component is the local trace. -/
 def finiteLocalStandardCharacter (v : Primes(F)) (x : v.adicCompletion F) : Circle :=
@@ -4111,7 +4164,7 @@ private theorem exists_finiteAdeleEmbedding (v : Primes(F)) (u : Primes(ℚ))
     congrArg (finiteAdeleEval F v) ((rationalAdeleEmbedding_spec F).2.1 r)] at ha
   exact ha.symm
 
-/-- Paper: Example A.3.1.10, p. 558. At a finite place the trace character
+/-- Paper: Example A.3.1.10, p. 671. At a finite place the trace character
 agrees with the standard p-adic character composed with the local field trace. -/
 theorem finiteLocalStandardCharacter_trace (v : Primes(F)) (u : Primes(ℚ))
     (hu : u.asIdeal = v.asIdeal.comap (RingOfIntegers.mapRingHom (algebraMap ℚ F))) :
@@ -4928,7 +4981,7 @@ private theorem rat_mem_range_of (u : Primes(ℚ)) (r : ℚ) (k : ℕ)
   have hden1 : r.den = 1 := hcop.eq_one_of_dvd hdvd
   exact ⟨r.num, by simpa using Rat.intCast_num_of_den_eq_one hden1⟩
 
-/-- Paper: Example A.3.1.10, p. 558. The trace dual of the local integer ring consists
+/-- Paper: Example A.3.1.10, p. 671. The trace dual of the local integer ring consists
 of the elements that pair integrally with every local integer. It is the closed ball
 of radius `qᵥ^dᵥ`, where `dᵥ` is the exponent in the global different. -/
 theorem finiteLocalTraceDual_eq_closedBall (v : Primes(F)) (u : Primes(ℚ))
@@ -5110,7 +5163,7 @@ theorem finiteLocalTraceDual_eq_closedBall (v : Primes(F)) (u : Primes(ℚ))
 
 end FiniteLocalTraceDual
 
-/-- Paper: Example A.3.1.10, p. 558. The annihilator of the local integer ring
+/-- Paper: Example A.3.1.10, p. 671. The annihilator of the local integer ring
 under the standard trace pairing is the inverse different.
 Deviation: The inverse different is expressed as the ball of radius `qᵥ^dᵥ`,
 where `dᵥ` is the exponent of the prime in the global different. -/
@@ -5127,7 +5180,7 @@ theorem finiteLocalStandardCharacter_annihilator_integers (v : Primes(F)) :
   simp only [mem_ofPred_eq, htrace, ratLocalCharacter_eq_one]
   exact finiteLocalTraceDual_eq_closedBall F v u rfl j hj hdiag hfinite y
 
-/-- Paper: Example A.3.1.10, p. 558. The local measure is self-dual under
+/-- Paper: Example A.3.1.10, p. 671. The local measure is self-dual under
 the local trace character. -/
 theorem finiteLocalAdditiveTamagawaMeasure_selfDual (v : Primes(F)) :
     IsTamagawaSelfDual (finiteLocalAdditiveTamagawaMeasure F v)
@@ -5188,7 +5241,7 @@ theorem finiteLocalAdditiveTamagawaMeasure_selfDual (v : Primes(F)) :
       rw [hPreimage, finiteLocalStandardCharacter_annihilator_integers F v]
       exact finiteLocalAdditiveTamagawaMeasure_inverseDifferentBall F v
 
-/-- Paper: Example A.3.1.10, p. 558. The Fourier transform of the local integer-ring
+/-- Paper: Example A.3.1.10, p. 671. The Fourier transform of the local integer-ring
 indicator is the inverse-different indicator multiplied by the mass of the integer ring.
 Deviation: The inverse different is the closed ball of normalized radius `qᵥ^dᵥ`. -/
 theorem finiteLocalTamagawaFourier_integers (v : Primes(F)) :
@@ -5253,7 +5306,7 @@ theorem finiteLocalTamagawaFourier_integers (v : Primes(F)) :
       exact integral_congr_ae (ae_of_all _ fun x ↦ (htranslate x).symm)
     exact (mul_eq_mul_right_iff.mp h).resolve_left hne
 
-/-- Paper: Example A.3.1.11, p. 559. The standard S-local character is the product
+/-- Paper: Example A.3.1.11, p. 672. The standard S-local character is the product
 over all archimedean places and the finite places in S, as in (A.3.1.9).
 Deviation: Each local character is expressed as a restriction of the global trace character. -/
 def sAdeleStandardCharacter (a : SAdeleRing F S) : Circle :=
@@ -5289,7 +5342,7 @@ theorem finiteLocalStandardCharacter_zero (v : Primes(F)) :
   simp only [finiteLocalStandardCharacter, h]
   exact adeleStandardCharacter_zero F
 
-/-- Paper: Example A.3.1.11, p. 559. On an S-adele supported at a single finite
+/-- Paper: Example A.3.1.11, p. 672. On an S-adele supported at a single finite
 place, the product character restricts to the trace character at that place. -/
 theorem sAdeleStandardCharacter_single_finite (v : S) (x : v.val.adicCompletion F) :
     sAdeleStandardCharacter F S (0, Pi.single v x) = finiteLocalStandardCharacter F v.val x := by
@@ -5305,11 +5358,6 @@ theorem sAdeleStandardCharacter_single_finite (v : S) (x : v.val.adicCompletion 
   · intro w _ hw
     rw [Pi.single_eq_of_ne hw, finiteLocalStandardCharacter_zero]
   · simp
-
--- TODO(paper-gap): In Example A.3.1.11, the lattice fails to annihilate itself
--- under (A.3.1.10) with the real and p-adic signs as printed. For F = ℚ and
--- S = {∞, 3}, the pairing of 1/3 with 1 is exp(4πi/3).
--- The proof also reverses the ambient group of the annihilator for (A.3.1.11).
 
 /-- Bundle the global character as a continuous homomorphism by evaluating the
 adelic duality pairing at the multiplicative identity of the adele ring. -/
@@ -5427,10 +5475,10 @@ private theorem sAdeleStandardCharacter_projection (a : integralAdelesOutside F 
   exact (congrArg (finiteLocalStandardCharacter F v) (mul_one _).symm).trans
     (h1 (a.val.2 v) (h v hv))
 
-/-- Paper: Example A.3.1.11, p. 559. The standard S-local character takes the
+/-- Paper: Example A.3.1.11, p. 672. The standard S-local character takes the
 value one on every diagonally embedded S-integer.
-Deviation: This consequence of the lattice pairing holds for every finite S with the
-finite-place sign correction of ERRATA F13. -/
+Deviation: The example assumes S contains every ramified place. Triviality on the
+diagonal S-integers holds for every finite S containing the infinite places. -/
 theorem sAdeleStandardCharacter_sInteger (x : (S : Set (Primes(F))).integer F) :
     sAdeleStandardCharacter F S (adeleProjection F S (integralAdeleDiagonal F S x).val) = 1 := by
   exact (sAdeleStandardCharacter_projection F S _).trans (adeleStandardCharacter_algebraMap F x.val)
@@ -5605,9 +5653,8 @@ private theorem finiteAdeleSingle_outside (v : Primes(F)) (hv : v ∉ S)
   · refine Prod.ext rfl (funext fun u ↦ ?_)
     exact RestrictedProduct.single_eq_of_ne O x (fun h : u.val = v ↦ hv (h ▸ u.property))
 
-/-- Paper: Example A.3.1.11, p. 559. The diagonal S-integers are their own annihilator
-for the standard character pairing when S contains every finite prime dividing the different.
-Deviation: The pairing uses the finite-place sign correction of ERRATA F13. -/
+/-- Paper: Example A.3.1.11, p. 672. The diagonal S-integers are their own annihilator
+for the standard character pairing when S contains every finite prime dividing the different. -/
 theorem sInteger_annihilator_iff
     (hS : ∀ v : Primes(F), v.asIdeal ∣ differentIdeal ℤ (𝓞 F) → v ∈ S)
     (y : SAdeleRing F S) :
@@ -5630,7 +5677,7 @@ theorem sInteger_annihilator_iff
     let φQ := QuotientAddGroup.lift d.toAddMonoidHom.range φ (by
       rintro _ ⟨x, rfl⟩
       exact congrArg Additive.ofMul ((hφ _).trans (hy x)))
-    obtain ⟨-, -, -, -, hq, -, -, ⟨π, hπ, -, hπq⟩, e, heq⟩ := sAdele_additive_quotient F S
+    obtain ⟨-, -, -, -, hq, -, -, ⟨π, hπ, -, hπq, -⟩, -, e, heq⟩ := sAdele_additive_quotient F S
     have hc : Continuous φQ := hq.isQuotientMap.continuous_iff.mpr
       (show Continuous (eS (Multiplicative.ofAdd y)) from (eS _).continuous)
     let f := ((φQ.comp π).comp e.symm.toAddMonoidHom).comp qA
@@ -5699,14 +5746,14 @@ theorem sInteger_annihilator_iff
     rw [← map_mul]
     exact sAdeleStandardCharacter_sInteger F S _
 
-/-- Paper: Definition A.3.2.1, p. 559. The measure `dt/t` on the positive
+/-- Paper: Definition A.3.2.1, p. 673. The measure `dt/t` on the positive
 reals is the pushforward of real Lebesgue measure along the exponential. -/
 def positiveRealHaar : Measure ℝ≥0ˣ :=
   Measure.map (fun x : ℝ ↦
     Units.mk0 (Real.exp x).toNNReal
       (Real.toNNReal_eq_zero.not.mpr (not_le_of_gt (Real.exp_pos x)))) volume
 
-/-- Paper: §A.3.3.1, p. 561. The mass of the interval with endpoints 1 and T
+/-- Paper: §A.3.3.1, p. 675. The mass of the interval with endpoints 1 and T
 under `dt/t` is the logarithm of T for T at least 1. -/
 theorem positiveRealHaar_interval (T : ℝ≥0ˣ) (hT : 1 ≤ (T.val : ℝ)) :
     positiveRealHaar {t | (t.val : ℝ) ∈ Icc 1 (T.val : ℝ)} =
@@ -5798,7 +5845,26 @@ private theorem existsUnique_isWeilQuotientMeasure_left
   simpa only [fc, ContinuousMap.coe_mk, integral_complex_ofReal] using
     (hweil'.2.2 fc hc).trans (hweil.2.2 fc hc).symm
 
-/-- Paper: Definition A.3.2.1, pp. 559–560. There is a unique compatible triple
+/-- Paper: Definition A.3.2.1, p. 673. For any fundamental units modulo torsion, the
+regulator is the absolute logarithmic determinant after omitting any one infinite place.
+The logarithms use the normalized absolute values, with exponent two at complex places. -/
+theorem regulator_eq_logMinor (u : Fin (Units.rank F) → (𝓞 F)ˣ)
+    (hu : Subgroup.closure (Set.range u) ⊔ Units.torsion F = ⊤) (w₀ : InfinitePlace F)
+    (e : Fin (Units.rank F) ≃ {w : InfinitePlace F // w ≠ w₀}) :
+    Units.regulator F = |(Matrix.of fun i j ↦
+      Real.log (((e i).val (u j : F)) ^ (e i).val.mult)).det| := by
+  have hreg : Units.regOfFamily u = Units.regulator F := by
+    have h := Units.regOfFamily_div_regulator u
+    rw [hu, Subgroup.index_top, Nat.cast_one] at h
+    simpa only [one_mul] using (div_eq_iff (Units.regulator_ne_zero F)).mp h
+  rw [← hreg, Units.regOfFamily_eq_det u w₀ e.symm]
+  rw [← Matrix.det_reindex_self e.symm, ← Matrix.det_transpose]
+  congr 2
+  ext i j
+  simp only [Matrix.transpose_apply, Matrix.reindex_apply, Matrix.submatrix_apply, Matrix.of_apply,
+    Equiv.symm_symm, Equiv.symm_apply_apply, Real.log_pow]
+
+/-- Paper: Definition A.3.2.1, p. 673. There is a unique compatible triple
 of regular Haar measures on the ideles, the idele classes and the norm-one
 classes. The quotient normalizations use counting measure and `dt/t`, respectively. -/
 theorem multiplicativeTamagawaMeasures_existsUnique :
@@ -5880,35 +5946,35 @@ theorem multiplicativeTamagawaMeasures_existsUnique :
   subst η'
   rw [hμunique μ' ⟨hμH', hμR', hμ'⟩]
 
-/-- Paper: Definition A.3.2.1, pp. 559–560. The global multiplicative Tamagawa
+/-- Paper: Definition A.3.2.1, p. 673. The global multiplicative Tamagawa
 measure uses the prescribed mass on the norm-one idele classes. -/
 def multiplicativeTamagawaMeasure : Measure 𝕀[F] :=
   (multiplicativeTamagawaMeasures_existsUnique F).exists.choose.1
 
-/-- Paper: Definition A.3.2.1, pp. 559–560. The class measure is the quotient
+/-- Paper: Definition A.3.2.1, p. 673. The class measure is the quotient
 of the idelic Tamagawa measure by counting measure on the principal ideles. -/
 def ideleClassTamagawaMeasure : Measure C[F] :=
   (multiplicativeTamagawaMeasures_existsUnique F).exists.choose.2.1
 
-/-- Paper: Definition A.3.2.1, pp. 559–560. Disintegrating the class measure
+/-- Paper: Definition A.3.2.1, p. 673. Disintegrating the class measure
 against `dt/t` gives the Tamagawa measure on the norm-one classes. -/
 def normOneIdeleClassTamagawaMeasure : Measure C₁[F] :=
   (multiplicativeTamagawaMeasures_existsUnique F).exists.choose.2.2
 
-/-- Paper: Definition A.3.2.1, pp. 559–560. The global idelic and class measures
+/-- Paper: Definition A.3.2.1, p. 673. The global idelic and class measures
 satisfy Weil's formula with counting measure on the principal ideles. -/
 theorem ideleClassTamagawaMeasure_isWeil :
     IsWeilQuotientMeasure P[F] (multiplicativeTamagawaMeasure F)
       Measure.count (ideleClassTamagawaMeasure F) :=
   (multiplicativeTamagawaMeasures_existsUnique F).exists.choose_spec.2.2.1
 
-/-- Paper: Definition A.3.2.1, p. 560. The norm-one idele classes have the
+/-- Paper: Definition A.3.2.1, p. 673. The norm-one idele classes have the
 mass in (A.3.2.1), expressed with Mathlib's regulator and class number. -/
 theorem normOneIdeleClassTamagawaMeasure_volume :
     normOneIdeleClassTamagawaMeasure F univ = classVolume(F) :=
   (multiplicativeTamagawaMeasures_existsUnique F).exists.choose_spec.2.2.2.2.2.1
 
-/-- Paper: Definition A.3.2.1, pp. 559–560. The class and norm-one class measures
+/-- Paper: Definition A.3.2.1, p. 673. The class and norm-one class measures
 satisfy Weil's formula with `dt/t` on the norm quotient. -/
 theorem normOneIdeleClassTamagawaMeasure_isWeil :
     IsWeilQuotientMeasure C₁[F] (ideleClassTamagawaMeasure F)
@@ -5916,13 +5982,13 @@ theorem normOneIdeleClassTamagawaMeasure_isWeil :
       (positiveRealHaar.comap (QuotientGroup.kerLift (ideleClassNorm F))) :=
   (multiplicativeTamagawaMeasures_existsUnique F).exists.choose_spec.2.2.2.2.2.2
 
-/-- Paper: Definition A.3.2.2(1), p. 560. The multiplicative measure at an infinite
+/-- Paper: Definition A.3.2.2(1), p. 673. The multiplicative measure at an infinite
 place is the additive measure weighted by the reciprocal normalized absolute value. -/
 def infiniteLocalMultiplicativeTamagawaMeasure (v : InfinitePlace F) : Measure v.Completionˣ :=
   ((infiniteLocalAdditiveTamagawaMeasure F v).withDensity
     (fun x ↦ (↑(‖x‖₊ ^ v.mult) : ℝ≥0∞)⁻¹)).comap Units.val
 
-/-- Paper: Definition A.3.2.2(1), p. 560. On units at a real place with coordinate
+/-- Paper: Definition A.3.2.2(1), p. 673. On units at a real place with coordinate
 between 1 and 2 the measure is the integral of `dt/t`, namely `log 2`. -/
 theorem infiniteLocalMultiplicativeTamagawaMeasure_real_interval (v : InfinitePlace F)
     (h : v.IsReal) :
@@ -5960,13 +6026,13 @@ theorem infiniteLocalMultiplicativeTamagawaMeasure_real_interval (v : InfinitePl
     integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le (by norm_num : (1 : ℝ) ≤ 2),
     integral_inv_of_pos zero_lt_one zero_lt_two, div_one]
 
-/-- Paper: Definition A.3.2.2(2), p. 560. Scale local multiplicative Haar
+/-- Paper: Definition A.3.2.2(2), p. 673. Scale local multiplicative Haar
 measure so that the integer units have the inverse square root different-norm mass. -/
 def finiteLocalMultiplicativeTamagawaMeasure (v : Primes(F)) : Measure (v.adicCompletion F)ˣ :=
   let μ := Measure.haar (G := (v.adicCompletion F)ˣ)
   (differentMass(F, v) / μ (v.adicCompletionIntegers F).units) • μ
 
-/-- Paper: Definition A.3.2.2(2), p. 560. The local multiplicative measure assigns
+/-- Paper: Definition A.3.2.2(2), p. 673. The local multiplicative measure assigns
 the mass in (A.3.2.2) to the integer units. -/
 theorem finiteLocalMultiplicativeTamagawaMeasure_integerUnits (v : Primes(F)) :
     finiteLocalMultiplicativeTamagawaMeasure F v (v.adicCompletionIntegers F).units =
@@ -5982,7 +6048,7 @@ theorem finiteLocalMultiplicativeTamagawaMeasure_integerUnits (v : Primes(F)) :
   rw [smul_apply, smul_eq_mul]
   exact ENNReal.div_mul_cancel hpos.ne' (hK.measure_ne_top (μ := μ))
 
-/-- Paper: Lemma A.3.2.3, p. 560. At a finite place the multiplicative
+/-- Paper: Lemma A.3.2.3, p. 674. At a finite place the multiplicative
 measure is the weighted additive measure times `qᵥ / (qᵥ - 1)`. -/
 theorem finiteLocalMultiplicativeTamagawaMeasure_eq_withDensity (v : Primes(F)) :
     finiteLocalMultiplicativeTamagawaMeasure F v =
@@ -7278,7 +7344,7 @@ theorem multiplicativeTamagawaMeasure_regulatorStrip :
   congr 1
   field_simp
 
-/-- Paper: Lemma A.3.2.4, p. 560. The global multiplicative measure is the
+/-- Paper: Lemma A.3.2.4, p. 674. The global multiplicative measure is the
 restricted product of the local measures, evaluated on rectangles with integer-unit tails. -/
 theorem multiplicativeTamagawaMeasure_restrictedProduct
     (B : (w : InfinitePlace F) → Set w.Completionˣ) (hB : ∀ w, MeasurableSet (B w))
@@ -7447,7 +7513,53 @@ private theorem existsUnique_normKernelMeasure {G : Type*} [CommGroup G]
       _ = d := by simp
   rw [hνscale, hcd]
 
-/-- Paper: §A.3.3.1, p. 561. Weil's formula for the idelic norm and `dt/t`
+/-- Paper: Remark A.3.2.5, p. 675. Under the standard trace character the diagonal
+number field in its adeles is its own annihilator. -/
+theorem adeleStandardCharacter_annihilator_iff (y : 𝔸[F]) :
+    (∀ x : F, adeleStandardCharacter F (algebraMap F 𝔸[F] x * y) = 1) ↔
+      ∃ x : F, algebraMap F 𝔸[F] x = y := by
+  refine ⟨adeleCharacter_annihilator_diagonal F y, ?_⟩
+  rintro ⟨z, rfl⟩ x
+  rw [← map_mul]
+  exact adeleStandardCharacter_algebraMap F (x * z)
+
+/-- Paper: Remark A.3.2.5, p. 675. Dividing the idelic Tamagawa measure by the
+class volume in (A.3.2.1) gives a norm-one class measure of total mass one, using
+counting measure on the principal ideles and `dt/t` on the norm quotient. -/
+theorem multiplicativeTamagawaMeasure_rescale_volumeOne :
+    let c := (classVolume(F))⁻¹
+    IsWeilQuotientMeasure P[F] (c • multiplicativeTamagawaMeasure F)
+        Measure.count (c • ideleClassTamagawaMeasure F) ∧
+      IsWeilQuotientMeasure C₁[F] (c • ideleClassTamagawaMeasure F)
+        (c • normOneIdeleClassTamagawaMeasure F)
+        (positiveRealHaar.comap (QuotientGroup.kerLift (ideleClassNorm F))) ∧
+      (c • normOneIdeleClassTamagawaMeasure F) univ = 1 := by
+  let c := (classVolume(F))⁻¹
+  have hvol : classVolume(F) ≠ 0 := by
+    have := NumberField.classNumber_pos F
+    have := NumberField.Units.regulator_pos F
+    have := NumberField.Units.torsionOrder_pos F
+    have := Int.natAbs_pos.mpr (NumberField.discr_ne_zero F)
+    exact (ENNReal.ofReal_pos.mpr (by positivity)).ne'
+  have hvol_top : classVolume(F) ≠ ⊤ := ENNReal.ofReal_ne_top
+  have hc0 : c ≠ 0 := ENNReal.inv_ne_zero.mpr hvol_top
+  have hc_top : c ≠ ⊤ := ENNReal.inv_ne_top.mpr hvol
+  have hclass := ideleClassTamagawaMeasure_isWeil F
+  have hnorm := normOneIdeleClassTamagawaMeasure_isWeil F
+  let : BorelSpace C[F] := ⟨rfl⟩
+  let : (ideleClassTamagawaMeasure F).IsHaarMeasure := hclass.1
+  let : (ideleClassTamagawaMeasure F).Regular := hclass.2.1
+  refine ⟨⟨Measure.IsHaarMeasure.smul _ hc0 hc_top, Measure.Regular.smul hc_top, ?_⟩,
+    ⟨hnorm.1, hnorm.2.1, ?_⟩, ?_⟩
+  · intro f hf
+    simp only [integral_smul_measure, hclass.2.2 f hf]
+  · intro f hf
+    simpa only [lcaCosetIntegral, integral_smul_measure, integral_smul] using
+      congrArg (c.toReal • ·) (hnorm.2.2 f hf)
+  · rw [smul_apply, normOneIdeleClassTamagawaMeasure_volume]
+    exact ENNReal.inv_mul_cancel hvol hvol_top
+
+/-- Paper: §A.3.3.1, p. 675. Weil's formula for the idelic norm and `dt/t`
 determines a unique regular Haar measure on the norm-one ideles. -/
 theorem normOneIdeleTamagawaMeasure_existsUnique :
     ∃! ν : Measure N[F], ν.IsHaarMeasure ∧ ν.Regular ∧
@@ -7461,7 +7573,7 @@ theorem normOneIdeleTamagawaMeasure_existsUnique :
   exact existsUnique_normKernelMeasure _ _ hn _ (canonicalIdeleNormSection_continuous F)
     (canonicalIdeleNormSection_rightInverse F)
 
-/-- Paper: §A.3.3.1, p. 561. Normalize the Haar measure on the norm-one
+/-- Paper: §A.3.3.1, p. 675. Normalize the Haar measure on the norm-one
 ideles by the global multiplicative Tamagawa measure and `dt/t`. -/
 def normOneIdeleTamagawaMeasure : Measure N[F] :=
   (normOneIdeleTamagawaMeasure_existsUnique F).exists.choose
@@ -7512,7 +7624,7 @@ theorem normProduct_of_isWeil {G : Type*} [CommGroup G] [TopologicalSpace G]
   exact fibreMeasure_eq_of_mk_eq H hH ν (x := s t) (y := (e.symm t).out)
     (U := U) (QuotientGroup.out_eq' (e.symm t)).symm
 
-/-- Paper: §A.3.3.1, p. 561. Under any continuous homomorphic section, the
+/-- Paper: §A.3.3.1, p. 675. Under any continuous homomorphic section, the
 idelic decomposition transports the product of `dt/t` and the norm-one idele measure. -/
 theorem multiplicativeTamagawaMeasure_normProduct (s : ℝ≥0ˣ →* 𝕀[F]) (hs : Continuous s)
     (hn : RightInverse s (ideleNorm F)) :
@@ -7562,9 +7674,8 @@ theorem measurableSet_ideleFundamentalDomain
     continuous_subtype_val).measurableSet).inter
     ((hK.measurableSet_image.mpr hD).preimage (ha.comp continuous_subtype_val).measurable)
 
-/-- Paper: §A.3.3.1, p. 561. A section strip over the idelic fundamental domain
-has volume `log T` times the volume of the norm-one idele classes.
-Deviation: The formula uses `T ≥ 1` so that the logarithm equals the interval mass. -/
+/-- Paper: §A.3.3.1, p. 675. A section strip over the idelic fundamental domain
+for `T ≥ 1` has volume `log T` times the volume of the norm-one idele classes. -/
 theorem multiplicativeTamagawaMeasure_sectionStrip
     (s : ℝ≥0ˣ →* 𝕀[F]) (hs : Continuous s) (hn : RightInverse s (ideleNorm F))
     (v₀ : InfinitePlace F) (σ : ℂ ≃ₐ[ℝ] ℂ)
@@ -7692,13 +7803,61 @@ theorem multiplicativeTamagawaMeasure_sectionStrip
       let : CompactSpace C₁[F] := (ideleClassGroup_finiteness F).2.1
       rw [hpre, Measure.prod_prod, positiveRealHaar_interval T hT]
 
-/-- Paper: Definition A.3.4.1(1), p. 561. The S-local additive Tamagawa
+/-- Paper: §A.3.3.1, p. 675. The norm-one idelic fundamental domain has the full
+mass of the norm-one idele class group with its quotient measure. -/
+theorem normOneIdeleTamagawaMeasure_fundamentalDomain
+    (v₀ : InfinitePlace F) (σ : ℂ ≃ₐ[ℝ] ℂ)
+    (b : Module.Basis (Fin (Units.rank F)) ℤ (Additive ((𝓞 F)ˣ ⧸ Units.torsion F)))
+    (r : CommRing.Pic (𝓞 F) → N[F]) (hr₁ : r 1 = 1)
+    (hr : ∀ c, ideleIdealClass F (r c).val = c) :
+    normOneIdeleTamagawaMeasure F (ideleFundamentalDomain F b v₀ σ r) =
+      normOneIdeleClassTamagawaMeasure F univ := by
+  let : BorelSpace 𝕀[F] := ⟨rfl⟩
+  let : BorelSpace ℝ≥0ˣ := borelSpace_units_of_continuousInv₀ _
+  let : SecondCountableTopology ℝ≥0ˣ := Units.isEmbedding_val₀.secondCountableTopology
+  obtain ⟨h₂, hlc, _, _, _, hclosed⟩ := ideleGroup_topology F
+  let := idele_secondCountable F
+  let : SigmaCompactSpace N[F] := hclosed.sigmaCompactSpace
+  let : (normOneIdeleTamagawaMeasure F).IsHaarMeasure :=
+    (normOneIdeleTamagawaMeasure_existsUnique F).exists.choose_spec.1
+  let s := canonicalIdeleNormSection F
+  have hs := canonicalIdeleNormSection_continuous F
+  have hn := canonicalIdeleNormSection_rightInverse F
+  obtain ⟨e, he⟩ := ideleNormSection_product F s hs hn
+  -- Use a norm interval of mass one in the two evaluations of the strip.
+  let T : ℝ≥0ˣ := Units.mk0 (Real.exp 1).toNNReal (Real.toNNReal_pos.mpr (Real.exp_pos 1)).ne'
+  have hTval : (T.val : ℝ) = Real.exp 1 := Real.coe_toNNReal _ (Real.exp_pos 1).le
+  have hT : 1 ≤ (T.val : ℝ) := hTval ▸ Real.one_le_exp zero_le_one
+  let I := {t : ℝ≥0ˣ | (t.val : ℝ) ∈ Icc 1 (T.val : ℝ)}
+  let E := ideleFundamentalDomain F b v₀ σ r
+  have hmap : (positiveRealHaar.prod (normOneIdeleTamagawaMeasure F)).map e =
+      multiplicativeTamagawaMeasure F := by
+    rw [show (⇑e) = fun p ↦ s p.1 * p.2.val from funext fun p ↦ he p.1 p.2]
+    exact multiplicativeTamagawaMeasure_normProduct F s hs hn
+  have hstripSet : e '' (I ×ˢ E) =
+      {g | ∃ t ∈ I, ∃ x ∈ E, g = s t * (x : N[F]).val} := by
+    ext g
+    constructor
+    · rintro ⟨⟨t, x⟩, ⟨ht, hx⟩, rfl⟩
+      exact ⟨t, ht, x, hx, he t x⟩
+    · rintro ⟨t, ht, x, hx, rfl⟩
+      exact ⟨(t, x), ⟨ht, hx⟩, he t x⟩
+  have hstrip := multiplicativeTamagawaMeasure_sectionStrip F s hs hn v₀ σ b r hr₁ hr T hT
+  change multiplicativeTamagawaMeasure F {g | ∃ t ∈ I, ∃ x ∈ E, g = s t * (x : N[F]).val} =
+    ENNReal.ofReal (Real.log (T.val : ℝ)) * normOneIdeleClassTamagawaMeasure F univ at hstrip
+  have heM : MeasurableEmbedding e := e.toHomeomorph.measurableEmbedding
+  rw [← hstripSet, ← hmap, heM.map_apply,
+    preimage_image_eq _ e.injective, Measure.prod_prod, positiveRealHaar_interval T hT,
+    hTval, Real.log_exp, ENNReal.ofReal_one, one_mul, one_mul] at hstrip
+  exact hstrip
+
+/-- Paper: Definition A.3.4.1(1), p. 676. The S-local additive Tamagawa
 measure is the product of all archimedean and the selected finite local measures. -/
 def sAdditiveTamagawaMeasure : Measure (SAdeleRing F S) :=
   (Measure.pi (infiniteLocalAdditiveTamagawaMeasure F)).prod
     (Measure.pi (fun v : S ↦ finiteLocalAdditiveTamagawaMeasure F v.val))
 
-/-- Paper: Definition A.3.4.1(2), p. 561. The S-local multiplicative Tamagawa
+/-- Paper: Definition A.3.4.1(2), p. 676. The S-local multiplicative Tamagawa
 measure is the finite product of the local measures on the unit groups. -/
 def sMultiplicativeTamagawaMeasure : Measure 𝕀ₛ :=
   let e := ContinuousMulEquiv.prodUnits (InfiniteAdeleRing F)
@@ -7763,7 +7922,7 @@ private local instance (v : S) : (finiteLocalMultiplicativeTamagawaMeasure F v.v
   finiteLocalMultiplicative_isHaar F v.val
 private local instance : BorelSpace 𝕀ₛ := sIdele_borelSpace F S
 
-/-- Paper: Definition A.3.4.1(2), p. 561. The mass of an S-local unit rectangle
+/-- Paper: Definition A.3.4.1(2), p. 676. The mass of an S-local unit rectangle
 is the product of the archimedean coordinate masses and the finite integer-unit masses. -/
 theorem sMultiplicativeTamagawaMeasure_integerUnits
     (B : (w : InfinitePlace F) → Set w.Completionˣ) (hB : ∀ w, MeasurableSet (B w)) :
@@ -7792,7 +7951,7 @@ theorem sMultiplicativeTamagawaMeasure_integerUnits
         Measure.prod_prod, Measure.pi_pi_aux _ B hB, Measure.pi_pi]
       simp only [U, finiteLocalMultiplicativeTamagawaMeasure_integerUnits]
 
-/-- Paper: Definition A.3.4.1(3)(1), p. 561. The Haar measure on the norm-one
+/-- Paper: Definition A.3.4.1(3)(1), p. 676. The Haar measure on the norm-one
 S-ideles is uniquely determined by Weil's formula using the product and `dt/t`. -/
 theorem sNormOneIdeleTamagawaMeasure_existsUnique :
     ∃! ν : Measure Nₛ, ν.IsHaarMeasure ∧ ν.Regular ∧
@@ -7842,12 +8001,12 @@ theorem sNormOneIdeleTamagawaMeasure_existsUnique :
 
 end SLocalIdeleMeasures
 
-/-- Paper: Definition A.3.4.1(3)(1), p. 561. Use the Weil normalization of
+/-- Paper: Definition A.3.4.1(3)(1), p. 676. Use the Weil normalization of
 the product measure on the norm-one S-ideles. -/
 def sNormOneIdeleTamagawaMeasure : Measure Nₛ :=
   (sNormOneIdeleTamagawaMeasure_existsUnique F S).exists.choose
 
-/-- Paper: Definition A.3.4.1(3)(1), p. 561. The chosen norm-one measure
+/-- Paper: Definition A.3.4.1(3)(1), p. 676. The chosen norm-one measure
 satisfies Weil's formula with `dt/t` on the norm quotient. -/
 theorem sNormOneIdeleTamagawaMeasure_isWeil :
     IsWeilQuotientMeasure Nₛ (sMultiplicativeTamagawaMeasure F S)
@@ -7855,9 +8014,597 @@ theorem sNormOneIdeleTamagawaMeasure_isWeil :
       (positiveRealHaar.comap (QuotientGroup.kerLift (sIdeleNorm F S))) :=
   (sNormOneIdeleTamagawaMeasure_existsUnique F S).exists.choose_spec.2.2
 
--- TODO(paper-gap): Definition A.3.4.1(3)(2)–(3) prescribes a measure on the
--- local S-ideles but takes the quotient of the larger group in (A.1.5.7).
--- The latter includes the product of the integer-unit groups outside S.
+section SLocalQuotients
+
+local notation "Jₛ" => SIdeleQuotient F S
+local notation "Jₛ₁" => MonoidHom.ker (sIdeleQuotientNorm F S)
+local notation "Cₛ" => SIdeleClassGroup F S
+local notation "Cₛ₁" => MonoidHom.ker (sIdeleClassNorm F S)
+local notation "projectUnits" => Units.map (RingHom.toMonoidHom
+  (RingHom.comp (adeleProjection F S) (Subring.subtype (integralAdelesOutside F S))))
+
+local instance instQuotientMeasurableSec3 : MeasurableSpace Jₛ := borel _
+local instance instNormOneQuotientMeasurableSec3 : MeasurableSpace Jₛ₁ := borel _
+local instance instClassMeasurableSec3 : MeasurableSpace Cₛ := borel _
+local instance instNormOneClassMeasurableSec3 : MeasurableSpace Cₛ₁ := borel _
+
+/-- Paper: Definition A.3.4.1(3), p. 676. Taking the local idele class sends a norm-one
+S-idele into the norm kernel of the quotient by the diagonal S-units. -/
+def normOneSIdeleQuotientMap : Nₛ →* Jₛ₁ :=
+  ((QuotientGroup.mk' (sProjectedDiagonal F S)).comp (Nₛ).subtype).codRestrict _
+    (fun g ↦ g.property)
+
+local notation "q₁" => normOneSIdeleQuotientMap F S
+local instance instNormOneDoubleQuotientMeasurableSec3 : MeasurableSpace (Nₛ ⧸ (q₁).ker) := borel _
+
+/-- Paper: Definition A.3.4.1(3), p. 676. The kernel on the norm-one S-ideles
+consists of the diagonal S-units. -/
+theorem normOneSIdeleQuotientMap_mem_ker (g : Nₛ) :
+    g ∈ (q₁).ker ↔ ∃ u : ((S : Set (Primes(F))).integer F)ˣ, g.val = sUnitEmbedding F S u := by
+  rw [MonoidHom.mem_ker, Subtype.ext_iff]
+  exact sIdeleQuotient_mk_eq_one F S g.val
+
+/-- Paper: Definition A.3.4.1(3), p. 676. Taking classes identifies the quotient of
+the norm-one S-ideles by the diagonal S-units with the norm kernel in the local quotient. -/
+theorem normOneSIdeleQuotientMap_equiv :
+    ∃ e : Nₛ ⧸ (q₁).ker ≃ₜ* Jₛ₁, ∀ g : Nₛ, e (QuotientGroup.mk g) = q₁ g := by
+  let q := QuotientGroup.mk' (sProjectedDiagonal F S)
+  have hq : IsOpenQuotientMap q := QuotientGroup.isOpenQuotientMap_mk
+  have hq₁ : IsOpenQuotientMap (q₁) := hq.restrictPreimage (Jₛ₁ : Set Jₛ)
+  let e := QuotientGroup.liftEquiv (q₁).ker hq₁.surjective rfl
+  have hmk : IsOpenQuotientMap (QuotientGroup.mk : Nₛ → Nₛ ⧸ (q₁).ker) :=
+    QuotientGroup.isOpenQuotientMap_mk
+  exact ⟨ContinuousMulEquiv.mk' (e.toEquiv.toHomeomorphOfContinuousOpen
+    (hmk.continuous_comp_iff.mp hq₁.continuous) (hmk.isOpenMap_iff.mpr hq₁.isOpenMap))
+    e.map_mul, fun _ ↦ rfl⟩
+
+section
+
+section NormSection
+
+variable {G : Type*} [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G]
+
+/-- A continuous norm section identifies the group with its norm kernel times the positive units. -/
+private def normSectionProd (n : G →* ℝ≥0ˣ) (hn : Continuous n)
+    (τ : ℝ≥0ˣ →ₜ* G) (hτ : RightInverse τ n) : n.ker × ℝ≥0ˣ ≃ₜ* G := by
+  have hmem (g : G) : g * (τ (n g))⁻¹ ∈ n.ker := by
+    rw [MonoidHom.mem_ker, map_mul, map_inv, hτ (n g), mul_inv_cancel]
+  refine
+    { toFun := fun p ↦ p.1.val * τ p.2
+      invFun := fun g ↦ (⟨g * (τ (n g))⁻¹, hmem g⟩, n g)
+      left_inv := ?_
+      right_inv := fun g ↦ inv_mul_cancel_right g _
+      map_mul' := ?_
+      continuous_toFun := (continuous_subtype_val.comp continuous_fst).mul
+        (τ.continuous.comp continuous_snd)
+      continuous_invFun :=
+        ((continuous_id.mul (τ.continuous.comp hn).inv).subtype_mk hmem).prodMk hn }
+  · rintro ⟨k, t⟩
+    have hk : n (k : G) = 1 := k.property
+    have he : n ((k : G) * τ t) = t := by rw [map_mul, hk, hτ t, one_mul]
+    refine Prod.ext (Subtype.ext ?_) he
+    change (k.val * τ t) * (τ (n (k.val * τ t)))⁻¹ = k.val
+    rw [he, mul_inv_cancel_right]
+  · intro x y
+    change (x.1.val * y.1.val) * τ (x.2 * y.2) = _
+    rw [map_mul]
+    ac_rfl
+
+end NormSection
+
+section WeilNormSection
+
+open Topology
+
+variable {G : Type*} [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G]
+  [T2Space G] [LocallyCompactSpace G] [SecondCountableTopology G]
+  [MeasurableSpace G] [BorelSpace G]
+
+/-- Apply Weil integration in the norm-one factor of a split norm, then integrate over the norm. -/
+private theorem weil_normSection_prod
+    (n : G →* ℝ≥0ˣ) (hn : Continuous n)
+    (D : Subgroup G) (hD : IsClosed (D : Set G))
+    (L : Subgroup n.ker) (hL : IsClosed (L : Set n.ker))
+    (m : G ⧸ D →* ℝ≥0ˣ) (hm : Continuous m)
+    (e : n.ker ⧸ L ≃ₜ* m.ker)
+    (he : ∀ x : n.ker, (e (QuotientGroup.mk x)).val = (QuotientGroup.mk x.val : G ⧸ D))
+    (j : L ≃* D) (hj : ∀ x : L, (j x).val = x.val.val)
+    (τ : ℝ≥0ˣ →ₜ* G) (hτ : RightInverse τ n)
+    (σ : ℝ≥0ˣ →ₜ* G ⧸ D) (hσ : RightInverse σ m)
+    (hστ : ∀ t, σ t = QuotientGroup.mk (τ t))
+    [DiscreteTopology D] [DiscreteTopology L]
+    (μ : Measure G) [μ.IsHaarMeasure] (hμreg : μ.Regular) :
+    letI : MeasurableSpace (G ⧸ n.ker) := borel _
+    letI : MeasurableSpace (G ⧸ D) := borel _
+    letI : MeasurableSpace (n.ker ⧸ L) := borel _
+    letI : MeasurableSpace m.ker := borel _
+    ∀ (μ₁ : Measure n.ker) [μ₁.IsHaarMeasure], μ₁.Regular →
+      (Measure.count (α := D)).IsHaarMeasure → (Measure.count (α := L)).IsHaarMeasure →
+      IsWeilQuotientMeasure n.ker μ μ₁ (positiveRealHaar.comap (QuotientGroup.kerLift n)) →
+      ∀ ρ : Measure (n.ker ⧸ L), IsWeilQuotientMeasure L μ₁ Measure.count ρ →
+        IsWeilQuotientMeasure D μ Measure.count
+          (((ρ.map e).prod positiveRealHaar).map (normSectionProd m hm σ hσ)) := by
+  let : MeasurableSpace (G ⧸ n.ker) := borel _
+  let : MeasurableSpace (G ⧸ D) := borel _
+  let : MeasurableSpace (n.ker ⧸ L) := borel _
+  let : MeasurableSpace m.ker := borel _
+  intro μ₁ _ hμ₁reg hcountD hcountL hwμ ρ hwρ
+  let : BorelSpace (G ⧸ D) := ⟨rfl⟩
+  let : BorelSpace (n.ker ⧸ L) := ⟨rfl⟩
+  let : BorelSpace m.ker := ⟨rfl⟩
+  let : BorelSpace ℝ≥0ˣ := borelSpace_units_of_continuousInv₀ _
+  let : SecondCountableTopology ℝ≥0ˣ := Units.isEmbedding_val₀.secondCountableTopology
+  let : IsClosed (D : Set G) := hD
+  let : IsClosed (L : Set n.ker) := hL
+  have hK : IsClosed (n.ker : Set G) := isClosed_singleton.preimage hn
+  let : LocallyCompactSpace n.ker := hK.locallyCompactSpace
+  let : SigmaCompactSpace n.ker := hK.sigmaCompactSpace
+  let : ρ.IsHaarMeasure := hwρ.1
+  let : ρ.Regular := hwρ.2.1
+  let : positiveRealHaar.IsHaarMeasure := positiveRealHaar_isHaarMeasure_of_lebesgue
+  let a := normSectionProd m hm σ hσ
+  let b := normSectionProd n hn τ hτ
+  let δ := ρ.map e
+  let : δ.IsHaarMeasure := e.isHaarMeasure_map ρ
+  have hmker : IsClosed (m.ker : Set (G ⧸ D)) := isClosed_singleton.preimage hm
+  let : SigmaCompactSpace m.ker := hmker.sigmaCompactSpace
+  let : (δ.prod positiveRealHaar).IsHaarMeasure := Measure.prod.instIsHaarMeasure _ _
+  let : ((δ.prod positiveRealHaar).map a).IsHaarMeasure := a.isHaarMeasure_map _
+  refine ⟨‹_›, inferInstance, fun f hf ↦ ?_⟩
+  change (∫ x, f x ∂μ) =
+    ∫ q, lcaCosetIntegral D Measure.count f q ∂(δ.prod positiveRealHaar).map a
+  let φ : CompactlySupportedContinuousMap G ℂ := ⟨f, hf⟩
+  let sesD := TopologicalGroup.IsSES.ofClosedSubgroup D hD
+  let sesL := TopologicalGroup.IsSES.ofClosedSubgroup L hL
+  have hcoset (q : G ⧸ D) :
+      lcaCosetIntegral D Measure.count f q = sesD.pushforward Measure.count φ q := by
+    obtain ⟨x, rfl⟩ := QuotientGroup.mk_surjective q
+    exact (lcaCosetIntegral_mk D Measure.count f x (sesD.pullback φ x).integrable).trans
+      (sesD.pushforward_apply_apply Measure.count φ x).symm
+  have hb : (μ₁.prod positiveRealHaar).map b = μ := by
+    have hbm : Measurable (b : n.ker × ℝ≥0ˣ → G) := b.continuous.measurable
+    rw [← Measure.prod_swap (μ := positiveRealHaar) (ν := μ₁),
+      Measure.map_map hbm measurable_swap]
+    have hswap : (b : n.ker × ℝ≥0ˣ → G) ∘ Prod.swap =
+        fun p : ℝ≥0ˣ × n.ker ↦ τ p.1 * p.2.val :=
+      funext fun p ↦ mul_comm _ _
+    rw [hswap]
+    exact normProduct_of_isWeil n hn τ τ.continuous hτ μ hμreg μ₁ hμ₁reg hwμ
+  let ca := sesD.pushforward Measure.count φ
+  have hleft : Integrable (f ∘ b) (μ₁.prod positiveRealHaar) :=
+    (b.toHomeomorph.measurableEmbedding.integrable_map_iff).mp
+      (hb.symm ▸ f.continuous.integrable_of_hasCompactSupport hf)
+  have hright : Integrable (ca ∘ a) (δ.prod positiveRealHaar) :=
+    (a.toHomeomorph.measurableEmbedding.integrable_map_iff).mp ca.integrable
+  simp_rw [hcoset]
+  rw [← hb]
+  change (∫ x, f x ∂(μ₁.prod positiveRealHaar).map b.toHomeomorph.toMeasurableEquiv) =
+    ∫ q, ca q ∂(δ.prod positiveRealHaar).map a.toHomeomorph.toMeasurableEquiv
+  rw [integral_map_equiv, integral_map_equiv]
+  change (∫ p, (f ∘ b) p ∂μ₁.prod positiveRealHaar) =
+    ∫ p, (ca ∘ a) p ∂δ.prod positiveRealHaar
+  rw [integral_prod_symm _ hleft, integral_prod_symm _ hright]
+  apply integral_congr_ae
+  filter_upwards with t
+  let i : n.ker → G := fun x ↦ x.val * τ t
+  have hi : IsClosedEmbedding i := (Homeomorph.mulRight (τ t)).isClosedEmbedding.comp
+    hK.isClosedEmbedding_subtypeVal
+  let ft : C(n.ker, ℂ) := ⟨f ∘ i, f.continuous.comp hi.continuous⟩
+  have hft : HasCompactSupport ft := hf.comp_isClosedEmbedding hi
+  change (∫ x, ft x ∂μ₁) = ∫ y, ca (a (y, t)) ∂δ
+  rw [hwρ.2.2 ft hft]
+  change _ = ∫ y, ca (a (y, t)) ∂ρ.map e.toHomeomorph.toMeasurableEquiv
+  rw [integral_map_equiv]
+  apply integral_congr_ae
+  filter_upwards with q
+  obtain ⟨x, rfl⟩ := QuotientGroup.mk_surjective q
+  change lcaCosetIntegral L Measure.count ft (QuotientGroup.mk x) =
+    sesD.pushforward Measure.count φ (a (e (QuotientGroup.mk x), t))
+  have hq : a (e (QuotientGroup.mk x), t) = QuotientGroup.mk (i x) := by
+    change (e (QuotientGroup.mk x)).val * σ t = QuotientGroup.mk (i x)
+    rw [he, hστ]
+    rfl
+  rw [hq]
+  change _ = sesD.pushforward Measure.count φ (QuotientGroup.mk' D (i x))
+  rw [sesD.pushforward_apply_apply,
+    lcaCosetIntegral_mk L Measure.count ft x
+      (sesL.pullback (⟨ft, hft⟩ : CompactlySupportedContinuousMap n.ker ℂ) x).integrable]
+  let hjm : MeasurableEquiv L D := ⟨j.toEquiv,
+    (continuous_of_discreteTopology : Continuous j).measurable,
+    (continuous_of_discreteTopology : Continuous j.symm).measurable⟩
+  have hcount : (Measure.count (α := L)).map hjm = Measure.count := by
+    ext U hU
+    rw [hjm.map_apply, Measure.count_apply (hjm.measurable hU), Measure.count_apply hU,
+      ← hjm.injective.encard_image, image_preimage_eq _ hjm.surjective]
+  calc
+    (∫ l : L, ft (x * l.val) ∂Measure.count) =
+        ∫ l : L, φ (i x * (j l).val) ∂Measure.count := by
+      apply integral_congr_ae
+      filter_upwards with l
+      change f ((x.val * l.val.val) * τ t) = f ((x.val * τ t) * (j l).val)
+      rw [hj]
+      congr 1
+      ac_rfl
+    _ = ∫ d : D, φ (i x * d.val) ∂Measure.count := by
+      rw [← hcount]
+      change (∫ l : L, φ (i x * (hjm l).val) ∂Measure.count) = _
+      exact (integral_map_equiv (μ := Measure.count) hjm (fun d : D ↦ φ (i x * d.val))).symm
+
+end WeilNormSection
+
+/-- The norm-one factor of a product with dt/t is recovered by a rectangle of norm mass one. -/
+private theorem prod_positiveRealHaar_left_injective {X : Type*} [MeasurableSpace X] :
+    Injective (fun ν : Measure X ↦ ν.prod positiveRealHaar) := by
+  let : BorelSpace ℝ≥0ˣ := borelSpace_units_of_continuousInv₀ _
+  let : SecondCountableTopology ℝ≥0ˣ := Units.isEmbedding_val₀.secondCountableTopology
+  let : positiveRealHaar.IsHaarMeasure := positiveRealHaar_isHaarMeasure_of_lebesgue
+  intro ν ρ h
+  let T : ℝ≥0ˣ := Units.mk0 (Real.exp 1).toNNReal
+    (Real.toNNReal_pos.mpr (Real.exp_pos 1)).ne'
+  have hT : (T.val : ℝ) = Real.exp 1 := Real.coe_toNNReal _ (Real.exp_pos 1).le
+  let I : Set ℝ≥0ˣ := {t | (t.val : ℝ) ∈ Icc 1 (T.val : ℝ)}
+  have hI : positiveRealHaar I = 1 := by
+    rw [positiveRealHaar_interval T (hT ▸ Real.one_le_exp zero_le_one),
+      hT, Real.log_exp, ENNReal.ofReal_one]
+  ext U hU
+  have hrect := congrArg (fun η : Measure (X × ℝ≥0ˣ) ↦ η (U ×ˢ I)) h
+  simpa only [Measure.prod_prod, hI, mul_one] using hrect
+
+/-- The S-local product measure and its ambient topology supply the hypotheses for Weil integration. -/
+private theorem sIdeleWeilData :
+    T2Space 𝕀ₛ ∧ LocallyCompactSpace 𝕀ₛ ∧ SecondCountableTopology 𝕀ₛ ∧ BorelSpace 𝕀ₛ ∧
+      (sMultiplicativeTamagawaMeasure F S).IsHaarMeasure ∧
+      (sMultiplicativeTamagawaMeasure F S).Regular := by
+  let μI := sMultiplicativeTamagawaMeasure F S
+  let (v : S) : ProperSpace (v.val.adicCompletion F) := properSpace_adicCompletion v.val
+  let (w : InfinitePlace F) : SecondCountableTopology w.Completion :=
+    (isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
+  let (w : InfinitePlace F) : BorelSpace w.Completion := ⟨rfl⟩
+  let (w : InfinitePlace F) : SecondCountableTopology w.Completionˣ :=
+    Units.isEmbedding_val₀.secondCountableTopology
+  let (v : S) : SecondCountableTopology (v.val.adicCompletion F)ˣ :=
+    Units.isEmbedding_val₀.secondCountableTopology
+  let (w : InfinitePlace F) : BorelSpace w.Completionˣ :=
+    borelSpace_units_of_continuousInv₀ _
+  let (w : InfinitePlace F) := infiniteLocalMultiplicative_isHaar F w
+  let (v : S) := finiteLocalMultiplicative_isHaar F v.val
+  let E := sIdeleUnitsEquiv F S
+  let : BorelSpace 𝕀ₛ := sIdele_borelSpace F S
+  let : T2Space 𝕀ₛ := (sIdeleGroup_description F S).2.1
+  let : LocallyCompactSpace 𝕀ₛ := (sIdeleGroup_description F S).2.2.1
+  let : SecondCountableTopology 𝕀ₛ := E.symm.toHomeomorph.isEmbedding.secondCountableTopology
+  let : (Measure.pi (infiniteLocalMultiplicativeTamagawaMeasure F)).IsHaarMeasure :=
+    Measure.pi.isHaarMeasure _
+  let : (Measure.pi fun v : S ↦ finiteLocalMultiplicativeTamagawaMeasure F v.val).IsHaarMeasure :=
+    Measure.pi.isHaarMeasure _
+  let μprod := (Measure.pi (infiniteLocalMultiplicativeTamagawaMeasure F)).prod
+    (Measure.pi fun v : S ↦ finiteLocalMultiplicativeTamagawaMeasure F v.val)
+  let : μprod.IsHaarMeasure := Measure.prod.instIsHaarMeasure _ _
+  let : μI.IsHaarMeasure := E.isHaarMeasure_map μprod
+  exact ⟨‹_›, ‹_›, ‹_›, ‹_›, ‹_›, inferInstance⟩
+
+/-- The diagonal S-units give the same closed discrete group in the S-ideles and in the norm kernel. -/
+private theorem normOneSIdeleDiagonal :
+    let D := sProjectedDiagonal F S
+    let L := (q₁).ker
+    IsClosed (D : Set 𝕀ₛ) ∧ DiscreteTopology D ∧ IsClosed (L : Set Nₛ) ∧
+      ∃ j : L ≃ₜ* D, ∀ x : L, (j x).val = x.val.val := by
+  let D := sProjectedDiagonal F S
+  let L := (q₁).ker
+  let n := sIdeleNorm F S
+  let m := sIdeleQuotientNorm F S
+  have hq : Continuous (QuotientGroup.mk : 𝕀ₛ → Jₛ) := QuotientGroup.continuous_mk
+  have hD : IsClosed (D : Set 𝕀ₛ) := by
+    have hset : (D : Set 𝕀ₛ) = (QuotientGroup.mk : 𝕀ₛ → Jₛ) ⁻¹' {1} :=
+      Set.ext fun g ↦ (QuotientGroup.eq_one_iff g).symm
+    rw [hset]
+    exact isClosed_singleton.preimage hq
+  have hjD (x : L) : x.val.val ∈ D := (QuotientGroup.eq_one_iff x.val.val).mp
+    (congrArg Subtype.val (MonoidHom.mem_ker.mp x.property))
+  have hDK (x : D) : x.val ∈ n.ker :=
+    (sIdeleQuotientNorm_mk F S x.val).symm.trans
+      ((congrArg m ((QuotientGroup.eq_one_iff x.val).mpr x.property)).trans (map_one m))
+  have hjL (x : D) : (⟨x.val, hDK x⟩ : n.ker) ∈ L :=
+    MonoidHom.mem_ker.mpr (Subtype.ext ((QuotientGroup.eq_one_iff x.val).mpr x.property))
+  let j : L ≃* D :=
+    { toFun := fun x ↦ ⟨x.val.val, hjD x⟩
+      invFun := fun x ↦ ⟨⟨x.val, hDK x⟩, hjL x⟩
+      left_inv := fun _ ↦ rfl
+      right_inv := fun _ ↦ rfl
+      map_mul' := fun _ _ ↦ rfl }
+  have hL : IsClosed (L : Set n.ker) := by
+    have hset : (L : Set n.ker) = Subtype.val ⁻¹' (D : Set 𝕀ₛ) := by
+      ext x
+      exact ⟨fun hx ↦ hjD ⟨x, hx⟩, fun hx ↦ hjL ⟨x.val, hx⟩⟩
+    rw [hset]
+    exact hD.preimage continuous_subtype_val
+  let d := (RingHom.comp ((adeleProjection F S).comp (integralAdelesOutside F S).subtype)
+    (integralAdeleDiagonal F S))
+  obtain ⟨-, -, hdisc, _⟩ := sAdele_additive_quotient F S
+  let : DiscreteTopology (Set.range d) := isDiscrete_iff_discreteTopology.mp hdisc
+  let valD : D → Set.range d := fun x ↦ ⟨x.val.val, by
+    obtain ⟨_, ⟨u, rfl⟩, hx⟩ := x.property
+    exact ⟨u.val, by rw [← hx]; rfl⟩⟩
+  have hdiscD : DiscreteTopology D := DiscreteTopology.of_continuous_injective
+    ((Units.continuous_val.comp continuous_subtype_val).subtype_mk _ :
+      Continuous valD) (fun x y h ↦ Subtype.ext (Units.ext (congrArg Subtype.val h)))
+
+  refine ⟨hD, hdiscD, hL, ⟨j, ?_, ?_⟩, fun _ ↦ rfl⟩
+  · exact (continuous_subtype_val.comp continuous_subtype_val).subtype_mk _
+  · exact (continuous_subtype_val.subtype_mk _).subtype_mk _
+
+end
+
+/-- Paper: Definition A.3.4.1(3)(2)–(3), p. 676. For the counting-measure quotient on
+the S-idele classes, disintegration against dt/t gives precisely the quotient of the
+norm-one S-idele measure by counting measure on the diagonal S-units. -/
+theorem sNormOneQuotient_isWeil_iff_normProduct (μ : Measure Jₛ)
+    (hμ : IsWeilQuotientMeasure (sProjectedDiagonal F S) (sMultiplicativeTamagawaMeasure F S)
+      Measure.count μ) (ν : Measure Jₛ₁) :
+    IsWeilQuotientMeasure (q₁).ker (sNormOneIdeleTamagawaMeasure F S)
+        Measure.count (ν.comap (QuotientGroup.kerLift q₁)) ↔
+      ν.IsHaarMeasure ∧ ν.Regular ∧
+        ∀ τ : ℝ≥0ˣ →ₜ* 𝕀ₛ, RightInverse τ (sIdeleNorm F S) →
+          (ν.prod positiveRealHaar).map
+            (fun x : Jₛ₁ × ℝ≥0ˣ ↦ x.1.val * QuotientGroup.mk (τ x.2)) = μ := by
+  let n := sIdeleNorm F S
+  let D := sProjectedDiagonal F S
+  let L := (q₁).ker
+  let m := sIdeleQuotientNorm F S
+  let μI := sMultiplicativeTamagawaMeasure F S
+  let μ₁ := sNormOneIdeleTamagawaMeasure F S
+  obtain ⟨hT2, hLC, hSecond, hBorel, hHaar, hReg⟩ := sIdeleWeilData F S
+  let : T2Space 𝕀ₛ := hT2
+  let : LocallyCompactSpace 𝕀ₛ := hLC
+  let : SecondCountableTopology 𝕀ₛ := hSecond
+  let : BorelSpace 𝕀ₛ := hBorel
+  let : μI.IsHaarMeasure := hHaar
+  let : μI.Regular := hReg
+  let : BorelSpace Jₛ := ⟨rfl⟩
+  let : BorelSpace Jₛ₁ := ⟨rfl⟩
+  let : BorelSpace (n.ker ⧸ L) := ⟨rfl⟩
+  let : BorelSpace ℝ≥0ˣ := borelSpace_units_of_continuousInv₀ _
+  let : SecondCountableTopology ℝ≥0ˣ := Units.isEmbedding_val₀.secondCountableTopology
+  let : μ₁.IsHaarMeasure := (sNormOneIdeleTamagawaMeasure_existsUnique F S).exists.choose_spec.1
+  let : μ₁.Regular := (sNormOneIdeleTamagawaMeasure_existsUnique F S).exists.choose_spec.2.1
+  have hm : Continuous m := (isProperMap_sIdeleQuotientNorm F S).continuous
+  have hq : Continuous (QuotientGroup.mk : 𝕀ₛ → Jₛ) := QuotientGroup.continuous_mk
+  have hn : Continuous n := hm.comp hq
+  have hK : IsClosed (n.ker : Set 𝕀ₛ) := isClosed_singleton.preimage hn
+  let : LocallyCompactSpace n.ker := hK.locallyCompactSpace
+  obtain ⟨hD, hdiscrete, hL, j, hj⟩ := normOneSIdeleDiagonal F S
+  let : DiscreteTopology D := hdiscrete
+  let : DiscreteTopology L := DiscreteTopology.of_continuous_injective j.continuous j.injective
+  let : (Measure.count (α := D)).IsHaarMeasure :=
+    { lt_top_of_isCompact := fun _ hs ↦ Measure.count_apply_lt_top.mpr hs.finite_of_discrete
+      open_pos := fun _ _ hs ↦ Measure.count_ne_zero hs }
+  let : (Measure.count (α := L)).IsHaarMeasure :=
+    { lt_top_of_isCompact := fun _ hs ↦ Measure.count_apply_lt_top.mpr hs.finite_of_discrete
+      open_pos := fun _ _ hs ↦ Measure.count_ne_zero hs }
+  let : (Measure.count (α := D)).Regular := inferInstance
+  let : (Measure.count (α := L)).Regular := inferInstance
+  obtain ⟨e, he⟩ := normOneSIdeleQuotientMap_equiv F S
+  let em := e.toHomeomorph.toMeasurableEquiv
+  have heL : (em : n.ker ⧸ L → Jₛ₁) = QuotientGroup.kerLift q₁ := by
+    funext x
+    obtain ⟨g, rfl⟩ := QuotientGroup.mk_surjective x
+    exact (he g).trans (QuotientGroup.kerLift_mk q₁ g).symm
+  obtain ⟨ρ, hρ, hu⟩ := weilQuotientMeasure_existsUnique L hL μ₁ Measure.count
+  obtain ⟨_, _, hμu⟩ := weilQuotientMeasure_existsUnique D hD μI Measure.count
+  let Q : 𝕀ₛ →ₜ* Jₛ := ⟨QuotientGroup.mk' D, hq⟩
+  have sectionNorm (τ : ℝ≥0ˣ →ₜ* 𝕀ₛ) (hτ : RightInverse τ n) :
+      RightInverse (Q.comp τ) m := fun t ↦ (sIdeleQuotientNorm_mk F S (τ t)).trans (hτ t)
+  have hprod (τ : ℝ≥0ˣ →ₜ* 𝕀ₛ) (hτ : RightInverse τ n) :
+      ((ρ.map e).prod positiveRealHaar).map (normSectionProd m hm (Q.comp τ) (sectionNorm τ hτ)) =
+        μ := by
+    have hw := weil_normSection_prod n hn D hD L hL m hm e
+      (fun x ↦ congrArg Subtype.val (he x)) j.toMulEquiv hj
+      τ hτ (Q.comp τ) (sectionNorm τ hτ) (fun _ ↦ rfl) μI ‹_› μ₁ ‹_› ‹_› ‹_›
+      (sNormOneIdeleTamagawaMeasure_isWeil F S) ρ hρ
+    exact (hμu _ hw).trans (hμu _ hμ).symm
+  have hcomap : ν.comap (QuotientGroup.kerLift q₁) = ν.map em.symm :=
+    heL ▸ em.map_symm.symm
+  constructor
+  · intro hν
+    have hνeq : ν = ρ.map e := by
+      rw [hcomap] at hν
+      have heq := hu _ hν
+      exact (em.map_map_symm (ν := ν)).symm.trans (congrArg (Measure.map em) heq)
+    rw [hνeq]
+    let : ρ.IsHaarMeasure := hρ.1
+    let : ρ.Regular := hρ.2.1
+    exact ⟨e.isHaarMeasure_map ρ, Measure.Regular.map e.toHomeomorph, hprod⟩
+  · rintro ⟨-, -, hν⟩
+    let p := Units.map (adeleProjection F S).toMonoidHom
+    let τ : ℝ≥0ˣ →ₜ* 𝕀ₛ :=
+      ⟨p.comp (canonicalIdeleNormSection F),
+        ((continuous_adeleProjection F S).units_map _).comp
+          (canonicalIdeleNormSection_continuous F)⟩
+    have hτ : RightInverse τ n := sIdeleQuotientNormSection_rightInverse F S
+    let a := normSectionProd m hm (Q.comp τ) (sectionNorm τ hτ)
+    have hp : (ν.prod positiveRealHaar).map a =
+        ((ρ.map e).prod positiveRealHaar).map a := (hν τ hτ).trans (hprod τ hτ).symm
+    have hp' : ν.prod positiveRealHaar = (ρ.map em).prod positiveRealHaar :=
+      a.toHomeomorph.measurableEmbedding.map_injective hp
+    have hνeq : ν = ρ.map em := prod_positiveRealHaar_left_injective hp'
+    have hnorm : ν.comap (QuotientGroup.kerLift q₁) = ρ :=
+      hcomap.trans ((congrArg (Measure.map em.symm) hνeq).trans (em.map_symm_map (μ := ρ)))
+    exact Eq.mpr (congrArg (IsWeilQuotientMeasure L μ₁ Measure.count) hnorm) hρ
+
+/-- Paper: Definition A.3.4.1, p. 676. Projection to the places in S descends from
+the open S-idele class group to the quotient of the local S-ideles. -/
+def sIdeleClassToLocalQuotient : Cₛ →* Jₛ :=
+  QuotientGroup.map _ _ projectUnits (Subgroup.le_comap_map _ _)
+
+/-- Paper: Definition A.3.4.1, p. 676. Projection of an S-idele class preserves its norm. -/
+theorem sIdeleClassToLocalQuotient_norm (c : Cₛ) :
+    sIdeleQuotientNorm F S (sIdeleClassToLocalQuotient F S c) = sIdeleClassNorm F S c := by
+  exact sIdeleQuotientNorm_projection F S c
+
+/-- Paper: Definition A.3.4.1, p. 676. Projecting onto the local quotient is surjective.
+Each kernel element has a representative equal to one at S, determined by its outside units. -/
+theorem sIdeleClassToLocalQuotient_kernel :
+    let π := sIdeleClassToLocalQuotient F S
+    IsOpenQuotientMap π ∧
+      ∃ e : ((v : {v : Primes(F) // v ∉ S}) → (v.val.adicCompletionIntegers F)ˣ) ≃ₜ* π.ker,
+        ∀ u, ∃ g : (integralAdelesOutside F S)ˣ, QuotientGroup.mk g = (e u).val ∧
+          projectUnits g = 1 ∧ ∀ v, g.val.val.2 v.val = ((u v).val : v.val.adicCompletion F) := by
+  let π := sIdeleClassToLocalQuotient F S
+  change IsOpenQuotientMap π ∧ _
+  refine ⟨sIdeleClassGroup_projection F S, ?_⟩
+  let A := integralAdelesOutside F S
+  let B := (v : {v : Primes(F) // v ∉ S}) → v.val.adicCompletionIntegers F
+  let P := (v : {v : Primes(F) // v ∉ S}) → (v.val.adicCompletionIntegers F)ˣ
+  let p : Aˣ →* 𝕀ₛ := projectUnits
+  let d := Units.map (integralAdeleDiagonal F S).toMonoidHom
+  let q := QuotientGroup.mk' d.range
+  obtain ⟨e, he, he', hcoords⟩ := integralAdelesOutside_factors F S
+  let E : A ≃ₜ* SAdeleRing F S × B :=
+    { e.toMulEquiv with continuous_toFun := he, continuous_invFun := he' }
+  let U := (Units.mapContinuousMulEquiv E).trans (ContinuousMulEquiv.prodUnits _ _)
+  let V := ContinuousMulEquiv.piUnits (M := fun v : {v : Primes(F) // v ∉ S} ↦
+    v.val.adicCompletionIntegers F)
+  let r : P →* Aˣ := U.symm.toMonoidHom.comp ((MonoidHom.inr _ _).comp V.symm.toMonoidHom)
+  have hU (g : Aˣ) : (U g).1 = p g := Units.ext (hcoords g.val).1
+  have hr (u : P) : U (r u) = (1, V.symm u) := U.apply_symm_apply _
+  have hpr (u : P) : p (r u) = 1 := (hU (r u)).symm.trans (congrArg Prod.fst (hr u))
+  have hπmk (g : Aˣ) : π (q g) = QuotientGroup.mk (p g) := rfl
+  have hmem (u : P) : q (r u) ∈ π.ker := by
+    change π (q (r u)) = 1
+    rw [hπmk, hpr, QuotientGroup.mk_one]
+  let k : P →* π.ker := (q.comp r).codRestrict _ hmem
+  have hinj : Injective k := (injective_iff_map_eq_one k).mpr fun u hu ↦ by
+    have hqu : q (r u) = 1 := congrArg Subtype.val hu
+    obtain ⟨b, hb⟩ : r u ∈ d.range := (QuotientGroup.eq_one_iff (r u)).mp hqu
+    obtain ⟨hd, _⟩ := sAdele_additive_quotient F S
+    have hd' : Injective (p.comp d) := Units.map_injective hd
+    have hb1 : b = 1 := hd' <| by
+      change p (d b) = (p.comp d) 1
+      rw [hb, hpr, map_one]
+    have hru : r u = 1 := hb.symm.trans ((congrArg d hb1).trans (map_one d))
+    have hUru : V.symm u = 1 := by
+      have h := congrArg Prod.snd ((hr u).symm.trans ((congrArg U hru).trans (map_one U)))
+      exact h
+    exact V.symm.injective (hUru.trans (map_one V.symm).symm)
+  have hsurj : Surjective k := by
+    intro y
+    obtain ⟨g, hg⟩ := QuotientGroup.mk'_surjective d.range y.val
+    have hpq : (QuotientGroup.mk (p g) : Jₛ) = 1 :=
+      (hπmk g).symm.trans ((congrArg π hg).trans y.property)
+    obtain ⟨b, hb⟩ := (sIdeleQuotient_mk_eq_one F S (p g)).mp hpq
+    let a := g / d b
+    have hap : p a = 1 := by
+      change p (g / d b) = 1
+      rw [map_div, hb, div_self']
+    let u := V (U a).2
+    have hra : r u = a := U.injective <| by
+      rw [hr]
+      exact Prod.ext ((hU a).trans hap).symm (V.symm_apply_apply _)
+    refine ⟨u, Subtype.ext ?_⟩
+    change q (r u) = y.val
+    have hqb : q (d b) = 1 := (QuotientGroup.eq_one_iff (d b)).mpr ⟨b, rfl⟩
+    rw [hra, ← hg]
+    change q (g / d b) = q g
+    rw [map_div, hqb, div_one]
+  have (v : {v : Primes(F) // v ∉ S}) : CompactSpace (v.val.adicCompletionIntegers F) :=
+    compactSpace_adicCompletionIntegers v.val
+  let : CompactSpace B := inferInstanceAs
+    (CompactSpace ((v : {v : Primes(F) // v ∉ S}) → v.val.adicCompletionIntegers F))
+  let : CompactSpace P := V.toHomeomorph.compactSpace
+  let : T2Space C[F] := (ideleGroup_quotient.{_, 0} F).2.2.2.2.2.1
+  let : T2Space Cₛ := (sIdeleClassGroup_openEmbedding F S).choose_spec.1.isEmbedding.t2Space
+  let kE := MulEquiv.ofBijective k ⟨hinj, hsurj⟩
+  have hrcont : Continuous r := U.symm.continuous.comp
+    (continuous_const.prodMk V.symm.continuous)
+  have hkcont : Continuous kE :=
+    (QuotientGroup.continuous_mk.comp hrcont).subtype_mk _
+  let kT := ContinuousMulEquiv.mk'
+    (kE.toEquiv.toHomeomorphOfContinuousClosed hkcont hkcont.isClosedMap) kE.map_mul
+  refine ⟨kT, fun u ↦ ⟨r u, rfl, hpr u, fun v ↦ ?_⟩⟩
+  have hc := congrArg (fun x : 𝕀ₛ × Bˣ ↦ ((x.2.val v).val : v.val.adicCompletion F)) (hr u)
+  exact ((hcoords (r u).val).2 v).symm.trans hc
+
+/-- Paper: Definition A.3.4.1, p. 676. Projection restricts to a surjection of the
+norm-one class groups. The inclusion induces the identity on their outside-unit kernels. -/
+theorem sNormOneIdeleClassToLocalQuotient_kernel :
+    let π := sIdeleClassToLocalQuotient F S
+    ∃ π₁ : Cₛ₁ →* Jₛ₁, (∀ c, (π₁ c).val = π c.val) ∧ IsOpenQuotientMap π₁ ∧
+      ∃ e : π₁.ker ≃ₜ* π.ker, ∀ c, (e c).val = c.val.val := by
+  let π := sIdeleClassToLocalQuotient F S
+  let π₁ : Cₛ₁ →* Jₛ₁ := (π.comp (Cₛ₁).subtype).codRestrict _ (fun c ↦
+    (sIdeleClassToLocalQuotient_norm F S c.val).trans c.property)
+  have hpre : π ⁻¹' (Jₛ₁ : Set Jₛ) = (Cₛ₁ : Set Cₛ) := by
+    ext c
+    change sIdeleQuotientNorm F S (π c) = 1 ↔ sIdeleClassNorm F S c = 1
+    rw [sIdeleClassToLocalQuotient_norm]
+  have hπ : IsOpenQuotientMap π := sIdeleClassGroup_projection F S
+  have hπ₁ : IsOpenQuotientMap π₁ :=
+    (hπ.restrictPreimage _).comp (Homeomorph.setCongr hpre.symm).isOpenQuotientMap
+  have hker (c : π.ker) : c.val ∈ Cₛ₁ := by
+    change sIdeleClassNorm F S c.val = 1
+    rw [← sIdeleClassToLocalQuotient_norm F S c.val, show π c.val = 1 from c.property, map_one]
+  let e : π₁.ker ≃ₜ* π.ker :=
+    { toFun := fun c ↦ ⟨c.val.val, congrArg Subtype.val (MonoidHom.mem_ker.mp c.property)⟩
+      invFun := fun c ↦ ⟨⟨c.val, hker c⟩, MonoidHom.mem_ker.mpr (Subtype.ext c.property)⟩
+      left_inv := fun _ ↦ rfl
+      right_inv := fun _ ↦ rfl
+      map_mul' := fun _ _ ↦ rfl
+      continuous_toFun := (continuous_subtype_val.comp continuous_subtype_val).subtype_mk _
+      continuous_invFun := (continuous_subtype_val.subtype_mk _).subtype_mk _ }
+  exact ⟨π₁, fun _ ↦ rfl, hπ₁, e, fun _ ↦ rfl⟩
+
+local notation "classInclusion" => (Exists.choose (sIdeleClassGroup_openEmbedding F S) : Cₛ →* C[F])
+
+/-- Paper: Definition A.3.4.1, p. 676. The open embedding of S-idele classes into the
+global idele class group restricts to the norm-one groups. -/
+def sNormOneIdeleClassInclusion : Cₛ₁ →* C₁[F] :=
+  ((classInclusion).comp (Cₛ₁).subtype).codRestrict _ (fun c ↦
+    ((sIdeleClassGroup_openEmbedding F S).choose_spec.2.1 c.val).trans c.property)
+
+/-- Paper: Definition A.3.4.1, p. 676. Norm-one S-idele classes form an open subgroup
+of the global norm-one idele class group under the natural inclusion. -/
+theorem isOpenEmbedding_sNormOneIdeleClassInclusion :
+    Topology.IsOpenEmbedding (sNormOneIdeleClassInclusion F S) := by
+  let j := classInclusion
+  have hj := (sIdeleClassGroup_openEmbedding F S).choose_spec
+  have hpre : j ⁻¹' (C₁[F] : Set C[F]) = (Cₛ₁ : Set Cₛ) := by
+    ext c
+    change ideleClassNorm F (j c) = 1 ↔ sIdeleClassNorm F S c = 1
+    rw [hj.2.1 c]
+  exact (hj.1.restrictPreimage _).comp (Homeomorph.setCongr hpre.symm).isOpenEmbedding
+
+/-- Paper: Definition A.3.4.1, p. 676. On the open S-idele class group take the
+restriction of the global idele class measure along the canonical open embedding. -/
+def sIdeleClassTamagawaMeasure : Measure Cₛ :=
+  (ideleClassTamagawaMeasure F).comap classInclusion
+
+/-- Paper: Definition A.3.4.1, p. 676. A measurable set of open S-idele classes has
+the global class measure of its image. -/
+theorem sIdeleClassTamagawaMeasure_apply (B : Set Cₛ) (hB : MeasurableSet B) :
+    sIdeleClassTamagawaMeasure F S B = ideleClassTamagawaMeasure F (classInclusion '' B) := by
+  let : BorelSpace Cₛ := ⟨rfl⟩
+  let : BorelSpace C[F] := ⟨rfl⟩
+  have hj := (sIdeleClassGroup_openEmbedding F S).choose_spec.1.measurableEmbedding
+  exact Measure.comap_apply classInclusion hj.injective (fun _ hs ↦ hj.measurableSet_image.mpr hs)
+    (ideleClassTamagawaMeasure F) hB
+
+/-- Paper: Definition A.3.4.1, p. 676. Restrict the global norm-one idele class
+measure to the open subgroup of norm-one S-idele classes. -/
+def sNormOneIdeleClassTamagawaMeasure : Measure Cₛ₁ :=
+  (normOneIdeleClassTamagawaMeasure F).comap (sNormOneIdeleClassInclusion F S)
+
+/-- Paper: Definition A.3.4.1, p. 676. A measurable set of norm-one S-idele classes
+has the global norm-one class measure of its image. -/
+theorem sNormOneIdeleClassTamagawaMeasure_apply (B : Set Cₛ₁) (hB : MeasurableSet B) :
+    sNormOneIdeleClassTamagawaMeasure F S B =
+      normOneIdeleClassTamagawaMeasure F (sNormOneIdeleClassInclusion F S '' B) := by
+  let : BorelSpace Cₛ₁ := ⟨rfl⟩
+  let : BorelSpace C[F] := ⟨rfl⟩
+  have hj := (isOpenEmbedding_sNormOneIdeleClassInclusion F S).measurableEmbedding
+  exact Measure.comap_apply _ hj.injective (fun _ hs ↦ hj.measurableSet_image.mpr hs)
+    (normOneIdeleClassTamagawaMeasure F) hB
+
+end SLocalQuotients
 
 section SLocalPlancherel
 
@@ -8127,7 +8874,7 @@ theorem tamagawaFourier_sAdeleLift (c : ℝ≥0)
     by_contra hn
     exact hne (mul_left_cancel₀ hn (h.symm.trans (mul_one _).symm))
 
-/-- Paper: Example A.3.1.11, p. 559, and Remark A.3.4.2, p. 562. The S-local
+/-- Paper: Example A.3.1.11, p. 672, and Remark A.3.4.2, p. 676. The S-local
 product is self-dual under the pairing from the product character. -/
 theorem sAdditiveTamagawaMeasure_selfDual :
     IsTamagawaSelfDual (sAdditiveTamagawaMeasure F S) (sAdeleStandardCharacter F S) := by
@@ -8211,11 +8958,7 @@ theorem sAdditiveTamagawaMeasure_selfDual :
   exact hem.eLpNorm_map_measure.trans ((congrArg (fun k : G → ℂ ↦ eLpNorm k 2 m) hg).trans hn)
 
 
--- TODO(paper-gap): The last sentence of Remark A.3.4.2 reverses the criterion
--- for mass one. The preceding prime-to-S volume is one precisely when S contains
--- all the ramified finite places.
-
-/-- The scalar between the S-local product and covolume-one measures is the
+/-- Paper: Lemma A.3.1.3, p. 668. The scalar between the S-local product and covolume-one measures is the
 reciprocal of the mass of the omitted integer rings. -/
 theorem sAdditiveTamagawaMeasure_scale :
     ∃ c : ℝ≥0, c ≠ 0 ∧ sAdditiveTamagawaMeasure F S = c • sAdditiveCovolumeOneMeasure F S ∧
@@ -8275,9 +9018,8 @@ theorem sAdditiveTamagawaMeasure_scale :
 
 end SLocalPlancherel
 
-/-- Paper: Remark A.3.4.2, p. 562. The additive quotient mass of the product
-measure is the square root of the part of the different norm outside S.
-Deviation: The prime-to-S part is taken over places of the number field. -/
+/-- Paper: Remark A.3.4.2, p. 676. The additive quotient mass of the product
+measure is the product of the square roots of the local different norms over the places outside S. -/
 theorem sAdditiveTamagawaMeasure_quotientVolume :
     ∃ ν : Measure (Multiplicative (SAdeleRing F S) ⧸ Aₛ),
       IsWeilQuotientMeasure Aₛ (show Measure (Multiplicative (SAdeleRing F S)) from
@@ -8297,7 +9039,86 @@ theorem sAdditiveTamagawaMeasure_quotientVolume :
   · change (c : ℝ≥0∞) * ν univ = _
     rwa [hνone, mul_one]
 
-/-- Paper: Example A.3.1.11, p. 558. If every prime dividing the different
+/-- Paper: Lemma A.3.1.3, p. 668. With counting measure on the diagonal S-integers,
+the product measure has covolume one exactly when S contains every ramified finite place. -/
+theorem sAdditiveTamagawaMeasure_quotientVolume_eq_one_iff
+    (ν : Measure (Multiplicative (SAdeleRing F S) ⧸ Aₛ))
+    (hν : IsWeilQuotientMeasure Aₛ (show Measure (Multiplicative (SAdeleRing F S)) from
+      sAdditiveTamagawaMeasure F S) Measure.count ν) :
+    ν univ = 1 ↔ ∀ v : Primes(F), v.asIdeal ∣ differentIdeal ℤ (𝓞 F) → v ∈ S := by
+  let G := Multiplicative (SAdeleRing F S)
+  let H := Aₛ
+  let μ : Measure G := sAdditiveTamagawaMeasure F S
+  obtain ⟨ν₀, hν₀, hvol⟩ := sAdditiveTamagawaMeasure_quotientVolume F S
+  obtain ⟨-, hclosed, hdiscrete, _⟩ := sAdele_additive_quotient F S
+  let : DiscreteTopology H := isDiscrete_iff_discreteTopology.mp hdiscrete
+  let (v : S) : ProperSpace (v.val.adicCompletion F) := properSpace_adicCompletion v.val
+  let (w : InfinitePlace F) : SecondCountableTopology w.Completion :=
+    (isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
+  let (w : InfinitePlace F) : BorelSpace w.Completion := ⟨rfl⟩
+  let : BorelSpace G :=
+    inferInstanceAs (BorelSpace (((w : InfinitePlace F) → w.Completion) ×
+      ((v : S) → v.val.adicCompletion F)))
+  let : LocallyCompactSpace G :=
+    inferInstanceAs (LocallyCompactSpace (InfiniteAdeleRing F × ((v : S) → v.val.adicCompletion F)))
+  let : T2Space G :=
+    inferInstanceAs (T2Space (((w : InfinitePlace F) → w.Completion) ×
+      ((v : S) → v.val.adicCompletion F)))
+  let : SecondCountableTopology G :=
+    inferInstanceAs (SecondCountableTopology
+      (((w : InfinitePlace F) → w.Completion) × ((v : S) → v.val.adicCompletion F)))
+  let (w : InfinitePlace F) := infiniteLocalAdditiveTamagawaMeasure_haar F w
+  let (v : Primes(F)) := finiteLocalAdditiveTamagawaMeasure_isAddHaar F v
+  let : μ.IsHaarMeasure := by
+    let h : (sAdditiveTamagawaMeasure F S).IsAddHaarMeasure := Measure.prod.instIsAddHaarMeasure _ _
+    exact
+      { toIsFiniteMeasureOnCompacts := h.toIsFiniteMeasureOnCompacts
+        toIsOpenPosMeasure := h.toIsOpenPosMeasure
+        map_mul_left_eq_self := fun x ↦ h.map_add_left_eq_self x.toAdd }
+  let : μ.Regular := inferInstance
+  let : (Measure.count (α := H)).IsHaarMeasure :=
+    { lt_top_of_isCompact := fun _ hs ↦ Measure.count_apply_lt_top.mpr hs.finite_of_discrete
+      open_pos := fun _ _ hs ↦ Measure.count_ne_zero hs }
+  let : (Measure.count (α := H)).Regular := inferInstance
+  obtain ⟨_, _, hu⟩ := weilQuotientMeasure_existsUnique H hclosed μ Measure.count
+  have hνeq : ν = ν₀ := (hu _ hν).trans (hu _ hν₀).symm
+  rw [hνeq, hvol]
+  let W := {v : Primes(F) // v ∉ S}
+  let f (v : W) := (differentMass(F, v.val))⁻¹
+  change (∏ᶠ v, f v) = 1 ↔ _
+  have hm : HasFiniteMulSupport (fun v : W ↦ differentMass(F, v.val)) :=
+    (finiteLocalTamagawaMass_finite F).preimage (f := fun v : W ↦ v.val)
+      Subtype.val_injective.injOn
+  have hf : HasFiniteMulSupport f :=
+    hm.subset fun v hv h ↦ hv ((congrArg (fun x : ℝ≥0∞ ↦ x⁻¹) h).trans inv_one)
+  have hbase (v : W) : 1 < (v.val.asIdeal.absNorm : ℝ) := by
+    exact_mod_cast HeightOneSpectrum.one_lt_absNorm v.val
+  have hge (v : W) : 1 ≤ f v := by
+    rw [show f v = ENNReal.ofReal (Real.sqrt ((v.val.asIdeal.absNorm : ℝ) ^
+      differentExp(F, v.val))) from inv_inv _, ← ENNReal.ofReal_one]
+    exact ENNReal.ofReal_le_ofReal (Real.one_le_sqrt.mpr (one_le_pow₀ (hbase v).le))
+  constructor
+  · intro h v hd
+    by_contra hv
+    let w : W := ⟨v, hv⟩
+    have hd' := multiplicity_pos_of_dvd hd
+      (Ideal.finiteMultiplicity v.isPrime.ne_top differentIdeal_ne_bot)
+    have hp := one_lt_pow₀ (hbase w) hd'.ne'
+    have hs : 1 < Real.sqrt ((v.asIdeal.absNorm : ℝ) ^ differentExp(F, v)) := by
+      rw [← Real.sqrt_one]
+      exact Real.sqrt_lt_sqrt zero_le_one hp
+    have hlt : 1 < f w := by
+      rw [show f w = ENNReal.ofReal (Real.sqrt ((v.asIdeal.absNorm : ℝ) ^
+        differentExp(F, v))) from inv_inv _, ← ENNReal.ofReal_one]
+      exact (ENNReal.ofReal_lt_ofReal_iff (zero_lt_one.trans hs)).mpr hs
+    exact hlt.not_ge (h ▸ single_le_finprod w hf hge)
+  · intro h
+    apply finprod_eq_one_of_forall_eq_one
+    intro v
+    simp only [f, inv_inv, multiplicity_eq_zero_of_not_dvd (fun hd ↦ v.property (h v.val hd)),
+      pow_zero, Real.sqrt_one, ENNReal.ofReal_one]
+
+/-- Paper: Example A.3.1.11, p. 672. If every prime dividing the different
 is in S, the S-local additive product has the quotient-volume-one normalization. -/
 theorem sAdditiveTamagawaMeasure_eq_covolumeOne
     (hS : ∀ v : Primes(F), v.asIdeal ∣ differentIdeal ℤ (𝓞 F) → v ∈ S) :
@@ -8307,7 +9128,7 @@ theorem sAdditiveTamagawaMeasure_eq_covolumeOne
     simp [multiplicity_eq_zero_of_not_dvd (fun hd ↦ v.property (hS v.val hd))])
   rw [hscale, show c = 1 from ENNReal.coe_inj.mp hone, one_smul]
 
-/-- Paper: Remark A.3.4.2, p. 562. The local integer-ring indicator is fixed
+/-- Paper: Remark A.3.4.2, p. 676. The local integer-ring indicator is fixed
 by the Fourier transform exactly at places unramified over their residue prime.
 Deviation: Unramifiedness is expressed by nondivisibility of the global different. -/
 theorem finiteLocalTamagawaFourier_fixes_integers_iff (v : Primes(F)) :

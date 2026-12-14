@@ -20,7 +20,7 @@ import Mathlib.Topology.Algebra.InfiniteSum.ConditionalInt
 /-!
 # Complements on Poisson summation and Cauchy integrals
 
-Masullo, §B.4.1, pp. 606–614. As in §B.2, a test function on the positive
+Masullo, §B.4.1, p. 742. As in §B.2, a test function on the positive
 reals is represented by its profile in the coordinate `x = log t`.
 -/
 
@@ -35,10 +35,19 @@ local notation "logMellin" =>
   (fun (f : ℝ → ℂ) ↦ mellin (fun t ↦ f (Real.log t)))
 local notation "twoPiI" => (2 * (Real.pi : ℂ) * Complex.I)
 
-/-- Paper: Lemma B.4.1.1(1)–(2), p. 607. The logarithmic profile is smooth
+/-- Paper: §B.4.1.1, p. 742. A real-variable profile is piecewise smooth if it is smooth
+off a set meeting each compact interval in finitely many points, and every derivative,
+including order zero, has finite limits from both sides at each exceptional point. -/
+def IsPiecewiseSmoothRealProfile (f : ℝ → ℂ) : Prop :=
+  ∃ S : Set ℝ, (∀ a b : ℝ, (S ∩ Icc a b).Finite) ∧ ContDiffOn ℝ ∞ f Sᶜ ∧
+    ∀ (j : ℕ) (x : ℝ), x ∈ S →
+      (∃ l : ℂ, Tendsto (iteratedDeriv j f) (𝓝[<] x) (𝓝 l)) ∧
+      (∃ r : ℂ, Tendsto (iteratedDeriv j f) (𝓝[>] x) (𝓝 r))
+
+/-- Paper: Lemma B.4.1.1(1)–(2), p. 743. The logarithmic profile is smooth
 off a finite set and all its derivatives have finite one-sided limits there.
-The profile and its first derivative decay faster than every exponential on
-both tails, as in (B.4.1.1). -/
+These limits give boundedness off the jumps on compact intervals. The profile and its
+first derivative decay faster than every exponential on both tails, as in (B.4.1.1). -/
 def IsPiecewiseSmoothMellinTest (f : ℝ → ℂ) : Prop :=
   (∃ S : Finset ℝ, ContDiffOn ℝ ∞ f (S : Set ℝ)ᶜ ∧
     ∀ (j : ℕ) (x : ℝ), x ∈ S →
@@ -48,9 +57,15 @@ def IsPiecewiseSmoothMellinTest (f : ℝ → ℂ) : Prop :=
     ‖f x‖ < C * Real.exp (-(N : ℝ) * |x|) ∧
     ‖deriv f x‖ < C * Real.exp (-(N : ℝ) * |x|)
 
-/-- Paper: Lemma B.4.1.1, p. 607. The indicator of the interval from one to
-two satisfies the jump and decay hypotheses in logarithmic coordinates.
-Deviation: Sanity check, using the test function from Remark B.4.1.4. -/
+/-- Paper: Lemma B.4.1.1(1), p. 743. Every Mellin test with finitely many jumps
+has a piecewise smooth logarithmic profile in the sense of §B.4.1.1. -/
+theorem IsPiecewiseSmoothMellinTest.isPiecewiseSmoothRealProfile {f : ℝ → ℂ}
+    (hf : IsPiecewiseSmoothMellinTest f) : IsPiecewiseSmoothRealProfile f := by
+  obtain ⟨⟨S, hsmooth, hlim⟩, -⟩ := hf
+  exact ⟨S, fun _ _ ↦ S.finite_toSet.inter_of_left _, hsmooth, hlim⟩
+
+/-- Paper: Remark B.4.1.4, p. 745. The indicator of the interval from one to
+two satisfies the jump and decay hypotheses in logarithmic coordinates. -/
 theorem isPiecewiseSmoothMellinTest_indicator :
     IsPiecewiseSmoothMellinTest ((Icc 0 (Real.log 2)).indicator (fun _ ↦ (1 : ℂ))) := by
   let f := (Icc 0 (Real.log 2)).indicator (fun _ ↦ (1 : ℂ))
@@ -97,7 +112,7 @@ theorem isPiecewiseSmoothMellinTest_indicator :
       And.intro (Real.exp_pos (-(N : ℝ) * |x|)) (Real.exp_pos (-(N : ℝ) * |x|))
 
 open MeasureTheory in
-/-- Paper: Lemma B.4.1.1, p. 607. The Mellin integral (B.4.1.2) of a test
+/-- Paper: Lemma B.4.1.1, p. 743. The Mellin integral (B.4.1.2) of a test
 function with finitely many jumps converges absolutely for every exponent. -/
 theorem mellinConvergent_of_piecewiseSmoothMellinTest
     {f : ℝ → ℂ} (hf : IsPiecewiseSmoothMellinTest f) (s : ℂ) :
@@ -169,7 +184,7 @@ theorem mellinConvergent_of_piecewiseSmoothMellinTest
 
 open MeasureTheory in
 open scoped Asymptotics in
-/-- Paper: Lemma B.4.1.1, p. 607. The Mellin transform of a test function
+/-- Paper: Lemma B.4.1.1, p. 743. The Mellin transform of a test function
 with finitely many jumps is entire. -/
 theorem differentiable_mellin_of_piecewiseSmoothMellinTest
     {f : ℝ → ℂ} (hf : IsPiecewiseSmoothMellinTest f) :
@@ -217,11 +232,8 @@ theorem differentiable_mellin_of_piecewiseSmoothMellinTest
       Real.tendsto_log_nhdsGT_zero self_mem_nhdsWithin)
     (neg_lt.mp ((neg_le_abs _).trans_lt hN))
 
--- TODO(paper-gap): (B.4.1.4)–(B.4.1.5) have the wrong sign for the jump
--- defined as the right limit minus the left limit at one.
-
 open MeasureTheory in
-/-- Paper: Lemma B.4.1.1, p. 607. The Mellin transform satisfies the bound
+/-- Paper: Lemma B.4.1.1, p. 743. The Mellin transform satisfies the bound
 (B.4.1.3) of order one over the modulus, uniformly on each bounded-width strip. -/
 theorem mellin_inverseNormBound_of_piecewiseSmoothMellinTest
     {f : ℝ → ℂ} (hf : IsPiecewiseSmoothMellinTest f) (a b : ℝ) :
@@ -393,20 +405,19 @@ theorem mellin_inverseNormBound_of_piecewiseSmoothMellinTest
       dsimp [K]
       linarith)
 
-/-- Paper: Proposition B.4.1.2, p. 608. At a point with both one-sided limits,
+/-- Paper: Proposition B.4.1.2, p. 744. At a point with both one-sided limits,
 the sample used for Poisson summation is their arithmetic mean. -/
 def mellinJumpMidpoint (f : ℝ → ℂ) (x : ℝ) : ℂ :=
   (limUnder (𝓝[<] x) f + limUnder (𝓝[>] x) f) / 2
 
-/-- Paper: Proposition B.4.1.2, p. 608. When the two one-sided limits are
-given, the midpoint sample is their average.
-Deviation: Sanity check for the normalization of the midpoint. -/
+/-- Paper: Proposition B.4.1.2, p. 744. When the two one-sided limits are
+given, the midpoint sample is their average. -/
 theorem mellinJumpMidpoint_eq_average {f : ℝ → ℂ} {x : ℝ} {l r : ℂ}
     (hl : Tendsto f (𝓝[<] x) (𝓝 l)) (hr : Tendsto f (𝓝[>] x) (𝓝 r)) :
     mellinJumpMidpoint f x = (l + r) / 2 := by
   rw [mellinJumpMidpoint, hl.limUnder_eq, hr.limUnder_eq]
 
-/-- Paper: Proposition B.4.1.2, p. 608. The unitary character's weighted
+/-- Paper: Proposition B.4.1.2, p. 744. The unitary character's weighted
 midpoint samples on the multiplicative lattice are absolutely summable.
 The value `c` on the generator determines the character. -/
 theorem summable_mellinJumpMidpoint_lattice
@@ -438,14 +449,6 @@ theorem summable_mellinJumpMidpoint_lattice
     Complex.norm_mul, Complex.norm_zpow, Circle.norm_coe, one_zpow, one_mul]
   simpa only [Nat.cast_one, neg_one_mul, abs_mul, mul_neg] using
     (htail ((m : ℝ) * Real.log θ) hmT).1.le
-
--- TODO(paper-gap): (B.4.1.7) has the wrong sign for 0 < θ < 1.
--- With θ = 1/2, the trivial character and the indicator of [1, 2],
--- its two sides are -log 2 and log 2.
--- TODO(paper-gap): The exponent ix called log χ(θ) on p. 607 must be
--- multiplied by log θ to give the complex logarithm in (B.4.1.7).
--- TODO(paper-gap): (B.4.1.15) drops the character twist at the translated point,
--- and (B.4.1.17) omits the midpoint contributions from |m| ≤ N₀.
 
 open MeasureTheory in
 /-- The Mellin samples in the logarithmic coordinate are the Fourier integrals of the
@@ -631,7 +634,7 @@ private theorem mellinTwist_tendsto_lattice {f : ℝ → ℂ} (hf : IsPiecewiseS
     · simpa only [w, hplus, Function.comp_def] using hright.mul (hr.comp (hrescale_pos a ha'))
     · simpa only [w, hminus, Function.comp_def] using hleft.mul (hl.comp (hrescale_neg (-a) (by linarith)))
 
-/-- Paper: Proposition B.4.1.2, p. 609. The twisted periodization is bounded on a
+/-- Paper: Proposition B.4.1.2, p. 744. The twisted periodization is bounded on a
 fundamental interval. Its even part approaches the weighted midpoint sum at least
 linearly at the center of that interval. -/
 private theorem mellinTwistedPeriodization_bounds {f : ℝ → ℂ} (hf : IsPiecewiseSmoothMellinTest f)
@@ -650,11 +653,9 @@ private theorem mellinTwistedPeriodization_bounds {f : ℝ → ℂ} (hf : IsPiec
     hg hderiv hu hv
 
 open MeasureTheory in
-/-- Paper: Proposition B.4.1.2, p. 608. The symmetric frequency sums converge
-to the weighted midpoint sum times the logarithmic lattice spacing. The limit
-is the same for every complex logarithm of the character value on the generator.
-Deviation: Uses `|log θ|` in (B.4.1.7) and takes the ordinary complex logarithm
-of `χ(θ)` in its numerator. -/
+/-- Paper: Proposition B.4.1.2, p. 744. The symmetric frequency sums converge
+to the weighted midpoint sum times the spacing `|log θ|`. The limit is the same
+for every complex logarithm of the character value on the generator. -/
 theorem tendsto_mellinPoissonSum_of_piecewiseSmooth
     {f : ℝ → ℂ} (hf : IsPiecewiseSmoothMellinTest f) {θ : ℝ}
     (hθ : 0 < θ) (hθ₁ : θ ≠ 1) (c : Circle) (ℓ : ℂ) (hℓ : Complex.exp ℓ = (c : ℂ)) :
@@ -732,7 +733,7 @@ theorem tendsto_mellinPoissonSum_of_piecewiseSmooth
   congr 1
   exact (integral_periodization_mul_exp_int hg m).symm
 
-/-- Paper: Remark B.4.1.3, p. 608. The midpoint agrees with the original
+/-- Paper: Remark B.4.1.3, p. 745. The midpoint agrees with the original
 sample at all but finitely many integer powers of the lattice generator. -/
 theorem finite_mellinJumpMidpoint_ne_lattice
     {f : ℝ → ℂ} (hf : IsPiecewiseSmoothMellinTest f) {θ : ℝ}
@@ -751,12 +752,9 @@ theorem finite_mellinJumpMidpoint_ne_lattice
   rw [mellinJumpMidpoint_eq_average (hcont.tendsto.mono_left nhdsWithin_le_nhds)
     (hcont.tendsto.mono_left nhdsWithin_le_nhds), add_self_div_two]
 
--- TODO(paper-gap): Footnote 12 asks for a non-absolutely convergent example.
--- The example at θ = 2 has only one nonzero frequency sample.
-
 open MeasureTheory in
 open scoped Asymptotics FourierTransform in
-/-- Paper: Remark B.4.1.4, p. 608. If the test function is globally smooth,
+/-- Paper: Remark B.4.1.4, p. 745. If the test function is globally smooth,
 the Mellin samples in the Poisson identity are absolutely summable. -/
 theorem summable_mellinPoissonSamples_of_smooth
     {f : ℝ → ℂ} (hf : IsPiecewiseSmoothMellinTest f) (hsmooth : ContDiff ℝ ∞ f)
@@ -847,7 +845,7 @@ theorem summable_mellinPoissonSamples_of_smooth
   rw [hFourier, norm_smul, Real.norm_eq_abs, abs_abs, abs_inv, ← mul_assoc,
     mul_inv_cancel₀ (abs_ne_zero.mpr ha), one_mul]
 
-/-- Paper: Remark B.4.1.4, p. 608. The Mellin transform of the indicator of
+/-- Paper: Remark B.4.1.4, p. 745. The Mellin transform of the indicator of
 the interval from one to two is (B.4.1.9), with its removable value at zero. -/
 theorem mellin_indicator_one_two (s : ℂ) :
     mellin ((Icc (1 : ℝ) 2).indicator (fun _ ↦ (1 : ℂ))) s =
@@ -875,6 +873,365 @@ theorem mellin_indicator_one_two (s : ℂ) :
   · rw [integral_cpow (Or.inr ⟨fun (h : s - 1 = -1) ↦ hs (by linear_combination h), h0⟩)]
     simp
 
+local notation "indicatorMellin" => mellin (Set.indicator (Icc (1 : ℝ) 2) (fun _ ↦ (1 : ℂ)))
+
+/-- Paper: Remark B.4.1.4, p. 745. For the trivial character and generator two,
+the sole nonzero frequency sample of the indicator is its value at zero. -/
+theorem mellin_indicator_one_two_sample_two (m : ℤ) :
+    indicatorMellin (twoPiI * (m : ℂ) / (Real.log 2 : ℂ)) =
+      if m = 0 then (Real.log 2 : ℂ) else 0 := by
+  rw [mellin_indicator_one_two]
+  have hlog2 : (Real.log 2 : ℂ) ≠ 0 :=
+    Complex.ofReal_ne_zero.mpr (Real.log_pos one_lt_two).ne'
+  have htwoPiI : twoPiI ≠ 0 :=
+    mul_ne_zero (mul_ne_zero two_ne_zero (Complex.ofReal_ne_zero.mpr Real.pi_ne_zero))
+      Complex.I_ne_zero
+  by_cases hm : m = 0
+  · subst hm
+    simp
+  · have hs : twoPiI * (m : ℂ) / (Real.log 2 : ℂ) ≠ 0 :=
+      div_ne_zero (mul_ne_zero htwoPiI (Int.cast_ne_zero.mpr hm)) hlog2
+    rw [ite_eq_right hs, ite_eq_right hm, Complex.cpow_def_of_ne_zero two_ne_zero]
+    have hlog2C : Complex.log (2 : ℂ) = (Real.log 2 : ℂ) := by
+      simp
+    have hexp : Complex.log (2 : ℂ) * (twoPiI * (m : ℂ) / (Real.log 2 : ℂ)) =
+        (m : ℂ) * twoPiI := by
+      rw [hlog2C]
+      field_simp [hlog2]
+    rw [hexp, Complex.exp_int_mul_two_pi_mul_I, sub_self, zero_div]
+
+/-- The one-sided midpoint of the logarithmic indicator of `[1, 2]` vanishes outside
+`[0, log 2]` and equals `1 / 2` at both endpoints. -/
+private theorem mellinJumpMidpoint_indicator_one_two {x : ℝ} :
+    (x < 0 ∨ Real.log 2 < x →
+      mellinJumpMidpoint ((Icc 0 (Real.log 2)).indicator (fun _ ↦ (1 : ℂ))) x = 0) ∧
+    (x = 0 ∨ x = Real.log 2 →
+      mellinJumpMidpoint ((Icc 0 (Real.log 2)).indicator (fun _ ↦ (1 : ℂ))) x = 1 / 2) := by
+  let f := (Icc 0 (Real.log 2)).indicator (fun _ ↦ (1 : ℂ))
+  have hlog : 0 < Real.log 2 := Real.log_pos one_lt_two
+  have hzero : EqOn f (fun _ ↦ 0) (Icc 0 (Real.log 2))ᶜ :=
+    fun _ hx ↦ indicator_of_notMem hx _
+  have hone : EqOn f (fun _ ↦ 1) (Ioo 0 (Real.log 2)) :=
+    fun _ hx ↦ indicator_of_mem (mem_Icc_of_Ioo hx) _
+  have htend {s : Set ℝ} {L : Filter ℝ} {c : ℂ} (heq : EqOn f (fun _ ↦ c) s) (hmem : s ∈ L) :
+      Tendsto f L (𝓝 c) :=
+    (tendsto_const_nhds (x := c)).congr' (eventuallyEq_of_mem hmem fun y hy ↦ (heq hy).symm)
+  constructor
+  · intro hx
+    have hxmem : x ∈ (Icc 0 (Real.log 2))ᶜ := by
+      rintro ⟨h1, h2⟩
+      rcases hx with h | h <;> linarith
+    have hnhds : (Icc 0 (Real.log 2))ᶜ ∈ 𝓝 x := isClosed_Icc.isOpen_compl.mem_nhds hxmem
+    have hl : Tendsto f (𝓝[<] x) (𝓝 0) :=
+      htend hzero (nhdsWithin_le_nhds hnhds)
+    have hr : Tendsto f (𝓝[>] x) (𝓝 0) :=
+      htend hzero (nhdsWithin_le_nhds hnhds)
+    rw [mellinJumpMidpoint_eq_average hl hr]
+    norm_num
+  · rintro (rfl | rfl)
+    · have hl : Tendsto f (𝓝[<] (0 : ℝ)) (𝓝 0) :=
+        htend (hzero.mono (show Iio (0 : ℝ) ⊆ (Icc 0 (Real.log 2))ᶜ from fun _ hy h ↦ hy.not_ge h.1))
+          self_mem_nhdsWithin
+      have hr : Tendsto f (𝓝[>] (0 : ℝ)) (𝓝 1) :=
+        htend hone (Ioo_mem_nhdsGT hlog)
+      rw [mellinJumpMidpoint_eq_average hl hr]
+      norm_num
+    · have hl : Tendsto f (𝓝[<] (Real.log 2)) (𝓝 1) :=
+        htend hone (Ioo_mem_nhdsLT hlog)
+      have hr : Tendsto f (𝓝[>] (Real.log 2)) (𝓝 0) :=
+        htend (hzero.mono (show Ioi (Real.log 2) ⊆ (Icc 0 (Real.log 2))ᶜ from
+          fun _ hy h ↦ hy.not_ge h.2)) self_mem_nhdsWithin
+      rw [mellinJumpMidpoint_eq_average hl hr]
+      norm_num
+
+/-- Paper: Remark B.4.1.4, p. 745. On the powers of two, only the endpoints
+one and two contribute to the spatial sum, each with midpoint one half. -/
+theorem mellinJumpMidpoint_indicator_one_two_lattice_two (m : ℤ) :
+    mellinJumpMidpoint ((Icc 0 (Real.log 2)).indicator (fun _ ↦ (1 : ℂ)))
+      ((m : ℝ) * Real.log 2) = if m = 0 ∨ m = 1 then 1 / 2 else 0 := by
+  have hlog : 0 < Real.log 2 := Real.log_pos one_lt_two
+  split_ifs with hm
+  · apply mellinJumpMidpoint_indicator_one_two.2
+    rcases hm with rfl | rfl <;> simp
+  · push Not at hm
+    apply mellinJumpMidpoint_indicator_one_two.1
+    rcases lt_or_gt_of_ne hm.1 with hneg | hpos
+    · left
+      have : (m : ℝ) < 0 := Int.cast_lt_zero.mpr hneg
+      nlinarith
+    · right
+      have hm2 : (2 : ℤ) ≤ m := by omega
+      have : (2 : ℝ) ≤ (m : ℝ) := by exact_mod_cast hm2
+      nlinarith
+
+/-- For generator four and nonzero integer frequency `m`, the Mellin sample of the
+indicator of `[1, 2]` equals `((-1) ^ m - 1) / (2πi m / log 4)`. -/
+private theorem mellin_indicator_one_two_sample_four_of_ne_zero {m : ℤ} (hm : m ≠ 0) :
+    indicatorMellin (twoPiI * (m : ℂ) / (Real.log 4 : ℂ)) =
+      ((-1 : ℂ) ^ m - 1) / (twoPiI * (m : ℂ) / (Real.log 4 : ℂ)) := by
+  rw [mellin_indicator_one_two]
+  have hlog4R : Real.log 4 = 2 * Real.log 2 := by
+    rw [show (4 : ℝ) = 2 ^ (2 : ℕ) by norm_num, Real.log_pow]
+    norm_num
+  have hlog2 : (Real.log 2 : ℂ) ≠ 0 :=
+    Complex.ofReal_ne_zero.mpr (Real.log_pos one_lt_two).ne'
+  have hlog4 : (Real.log 4 : ℂ) ≠ 0 :=
+    Complex.ofReal_ne_zero.mpr (Real.log_pos (by norm_num)).ne'
+  have htwoPiI : twoPiI ≠ 0 :=
+    mul_ne_zero (mul_ne_zero two_ne_zero (Complex.ofReal_ne_zero.mpr Real.pi_ne_zero))
+      Complex.I_ne_zero
+  have hs : twoPiI * (m : ℂ) / (Real.log 4 : ℂ) ≠ 0 :=
+    div_ne_zero (mul_ne_zero htwoPiI (Int.cast_ne_zero.mpr hm)) hlog4
+  rw [ite_eq_right hs, Complex.cpow_def_of_ne_zero two_ne_zero]
+  have hlog2C : Complex.log (2 : ℂ) = (Real.log 2 : ℂ) := by
+    simp
+  have hexp : Complex.log (2 : ℂ) * (twoPiI * (m : ℂ) / (Real.log 4 : ℂ)) =
+      (m : ℂ) * ((Real.pi : ℂ) * Complex.I) := by
+    rw [hlog2C, hlog4R]
+    push_cast
+    field_simp [hlog2]
+  rw [hexp, Complex.exp_int_mul, Complex.exp_pi_mul_I]
+
+/-- Paper: Remark B.4.1.4, p. 745. For generator four, nonzero even samples vanish
+and the odd samples have norm `log 4 / (π |m|)`. -/
+theorem norm_mellin_indicator_one_two_sample_four (m : ℤ) (hm : m ≠ 0) :
+    ‖indicatorMellin (twoPiI * (m : ℂ) / (Real.log 4 : ℂ))‖ =
+      if Even m then 0 else Real.log 4 / (Real.pi * |(m : ℝ)|) := by
+  rw [mellin_indicator_one_two_sample_four_of_ne_zero hm]
+  split_ifs with heven
+  · rw [heven.neg_one_zpow, sub_self, zero_div, norm_zero]
+  · have hodd : Odd m := Int.not_even_iff_odd.mp heven
+    rw [hodd.neg_one_zpow]
+    have hnum : ‖(-1 : ℂ) - 1‖ = 2 := by
+      rw [show (-1 : ℂ) - 1 = -(2 : ℂ) by ring, norm_neg, Complex.norm_ofNat]
+    have hlog4 : 0 < Real.log 4 := Real.log_pos (by norm_num)
+    have hden : ‖twoPiI * (m : ℂ) / (Real.log 4 : ℂ)‖ =
+        (2 * Real.pi * |(m : ℝ)|) / Real.log 4 := by
+      rw [norm_div, norm_mul, norm_mul, norm_mul, Complex.norm_ofNat, Complex.norm_real,
+        Real.norm_of_nonneg Real.pi_pos.le, Complex.norm_I, mul_one, ← Complex.ofReal_intCast,
+        Complex.norm_real, Real.norm_eq_abs, Complex.norm_real, Real.norm_of_nonneg hlog4.le]
+    rw [norm_div, hnum, hden]
+    have hpi : Real.pi ≠ 0 := Real.pi_ne_zero
+    have hm' : |(m : ℝ)| ≠ 0 := abs_ne_zero.mpr (Int.cast_ne_zero.mpr hm)
+    field_simp [hpi, hm', hlog4.ne']
+
+/-- Paper: Remark B.4.1.4, p. 745. The frequency samples of the indicator at
+generator four and trivial character fail to be absolutely summable. -/
+theorem not_summable_norm_mellin_indicator_one_two_sample_four :
+    ¬ Summable (fun m : ℤ ↦ ‖indicatorMellin (twoPiI * (m : ℂ) / (Real.log 4 : ℂ))‖) := by
+  intro hsum
+  have hinj : Function.Injective (fun n : ℕ ↦ (2 * (n : ℤ) + 1)) := fun a b h ↦ by
+    dsimp only at h
+    omega
+  have hodd := hsum.comp_injective hinj
+  have hlog4 : 0 < Real.log 4 := Real.log_pos (by norm_num)
+  have hhar : Summable (fun n : ℕ ↦ (Real.log 4 / (2 * Real.pi)) * ((n + 1 : ℕ) : ℝ)⁻¹) := by
+    refine hodd.of_nonneg_of_le (fun n ↦ by positivity) (fun n ↦ ?_)
+    have hne : (2 * (n : ℤ) + 1) ≠ 0 := by omega
+    have hnot : ¬ Even (2 * (n : ℤ) + 1) := Int.not_even_iff_odd.mpr ⟨n, rfl⟩
+    change (Real.log 4 / (2 * Real.pi)) * ((n + 1 : ℕ) : ℝ)⁻¹ ≤
+      ‖indicatorMellin (twoPiI * ((2 * (n : ℤ) + 1 : ℤ) : ℂ) / (Real.log 4 : ℂ))‖
+    rw [norm_mellin_indicator_one_two_sample_four _ hne, ite_eq_right hnot]
+    have habs : |((2 * (n : ℤ) + 1 : ℤ) : ℝ)| = 2 * (n : ℝ) + 1 := by
+      push_cast
+      exact abs_of_pos (by positivity)
+    rw [habs, div_mul_eq_mul_div, ← div_eq_mul_inv, div_div]
+    refine div_le_div_of_nonneg_left hlog4.le (by positivity) ?_
+    push_cast
+    nlinarith [Real.pi_pos]
+  have hc : Real.log 4 / (2 * Real.pi) ≠ 0 := by positivity
+  have hinv : Summable (fun n : ℕ ↦ ((n + 1 : ℕ) : ℝ)⁻¹) :=
+    (hhar.mul_left (Real.log 4 / (2 * Real.pi))⁻¹).congr fun n ↦ by
+      rw [← mul_assoc, inv_mul_cancel₀ hc, one_mul]
+  exact Real.not_summable_natCast_inv ((summable_nat_add_iff 1).mp hinv)
+
+/-- Paper: Remark B.4.1.4, p. 745. Opposite frequencies cancel for generator four,
+so every symmetric partial sum equals the midpoint contribution `log 2`. -/
+theorem sum_mellin_indicator_one_two_sample_four (K : ℕ) :
+    (∑ m ∈ Finset.Icc (-(K : ℤ)) (K : ℤ),
+      indicatorMellin (twoPiI * (m : ℂ) / (Real.log 4 : ℂ))) = (Real.log 2 : ℂ) := by
+  induction K with
+  | zero =>
+    simp [mellin_indicator_one_two]
+  | succ k ih =>
+    have hsplit : Finset.Icc (-((k + 1 : ℕ) : ℤ)) ((k + 1 : ℕ) : ℤ) =
+        insert ((k + 1 : ℕ) : ℤ) (insert (-((k + 1 : ℕ) : ℤ)) (Finset.Icc (-(k : ℤ)) (k : ℤ))) := by
+      ext m
+      simp only [Finset.mem_Icc, Finset.mem_insert]
+      omega
+    have hnot1 : ((k + 1 : ℕ) : ℤ) ∉
+        insert (-((k + 1 : ℕ) : ℤ)) (Finset.Icc (-(k : ℤ)) (k : ℤ)) := by
+      simp only [Finset.mem_insert, Finset.mem_Icc]
+      omega
+    have hnot2 : -((k + 1 : ℕ) : ℤ) ∉ Finset.Icc (-(k : ℤ)) (k : ℤ) := by
+      simp only [Finset.mem_Icc]
+      omega
+    rw [hsplit, Finset.sum_insert hnot1, Finset.sum_insert hnot2, ih]
+    have hp : ((k + 1 : ℕ) : ℤ) ≠ 0 := by omega
+    have hn : -((k + 1 : ℕ) : ℤ) ≠ 0 := by omega
+    rw [mellin_indicator_one_two_sample_four_of_ne_zero hp,
+      mellin_indicator_one_two_sample_four_of_ne_zero hn,
+      zpow_neg, ← inv_zpow, inv_neg, inv_one]
+    push_cast
+    rw [mul_neg, neg_div, div_neg]
+    ring
+
+/-- Paper: Remark B.4.1.4, p. 745. On the powers of four the sole nonzero
+midpoint of the indicator is one half at the zeroth power. -/
+theorem mellinJumpMidpoint_indicator_one_two_lattice_four (m : ℤ) :
+    mellinJumpMidpoint ((Icc 0 (Real.log 2)).indicator (fun _ ↦ (1 : ℂ)))
+      ((m : ℝ) * Real.log 4) = if m = 0 then 1 / 2 else 0 := by
+  have hlog2 : 0 < Real.log 2 := Real.log_pos one_lt_two
+  have hlog4 : Real.log 4 = 2 * Real.log 2 := by
+    rw [show (4 : ℝ) = 2 ^ (2 : ℕ) by norm_num, Real.log_pow]
+    norm_num
+  rw [hlog4]
+  split_ifs with hm
+  · subst hm
+    apply mellinJumpMidpoint_indicator_one_two.2
+    simp
+  · apply mellinJumpMidpoint_indicator_one_two.1
+    rcases lt_or_gt_of_ne hm with hneg | hpos
+    · left
+      have : (m : ℝ) < 0 := Int.cast_lt_zero.mpr hneg
+      nlinarith
+    · right
+      have hm1 : (1 : ℤ) ≤ m := by omega
+      have : (1 : ℝ) ≤ (m : ℝ) := by exact_mod_cast hm1
+      nlinarith
+
+open MeasureTheory in
+open scoped FourierTransform in
+/-- Poisson summation at zero on the unit integer lattice for a Schwartz function. -/
+private theorem hasSum_fourier_int_schwartz (g : 𝓢(ℝ, ℂ)) :
+    HasSum (fun m : ℤ ↦ 𝓕 (g : ℝ → ℂ) (m : ℝ)) (∑' m : ℤ, g (m : ℝ)) := by
+  let F (x : ℝ) := ∑' n : ℤ, g (x + n)
+  have hFsmooth : ContDiff ℝ ∞ F := schwartz_contDiff_periodization g
+  have hFcont : Continuous F := hFsmooth.continuous
+  have hFint : IntervalIntegrable F volume (-(1 / 2)) (1 / 2) := hFcont.intervalIntegrable _ _
+  have hFdiff : Differentiable ℝ F := hFsmooth.differentiable (by simp)
+  have hFderivCont : Continuous (deriv F) := hFsmooth.continuous_deriv (by simp)
+  obtain ⟨C, hC⟩ := isCompact_Icc.exists_bound_of_continuousOn
+    (s := Icc (-(1 / 2) : ℝ) (1 / 2)) hFderivCont.continuousOn
+  have hC0 : 0 ≤ C := (norm_nonneg _).trans (hC 0 ⟨by norm_num, by norm_num⟩)
+  have hlip (x : ℝ) (hx : x ∈ Icc (-(1 / 2) : ℝ) (1 / 2)) : ‖F x - F 0‖ ≤ C * |x| := by
+    have h := (convex_Icc (-(1 / 2) : ℝ) (1 / 2)).norm_image_sub_le_of_norm_deriv_le
+      (fun y _ ↦ hFdiff y) hC (x := (0 : ℝ)) (y := x) ⟨by norm_num, by norm_num⟩ hx
+    simpa [Real.norm_eq_abs] using h
+  have hquot : IntegrableOn
+      (fun x : ℝ ↦ (F x + F (-x) - 2 * F 0) / (Complex.exp (twoPiI * (x : ℂ)) - 1))
+      (Ioc 0 (1 / 2)) := by
+    have hm : Measurable (fun x : ℝ ↦
+        (F x + F (-x) - 2 * F 0) / (Complex.exp (twoPiI * (x : ℂ)) - 1)) := by
+      fun_prop
+    refine (integrable_const C).mono' hm.aestronglyMeasurable ?_
+    filter_upwards [ae_restrict_mem measurableSet_Ioc] with x hx
+    have hx' : 0 < x := hx.1
+    have hres : ‖F x + F (-x) - 2 * F 0‖ ≤ 2 * C * x := by
+      have h1 := hlip x ⟨by linarith, hx.2⟩
+      have h2 := hlip (-x) ⟨by linarith [hx.2], by linarith⟩
+      rw [abs_of_pos hx'] at h1
+      rw [abs_neg, abs_of_pos hx'] at h2
+      calc ‖F x + F (-x) - 2 * F 0‖
+          = ‖(F x - F 0) + (F (-x) - F 0)‖ := by ring_nf
+        _ ≤ ‖F x - F 0‖ + ‖F (-x) - F 0‖ := norm_add_le _ _
+        _ ≤ C * x + C * x := add_le_add h1 h2
+        _ = 2 * C * x := by ring
+    have hs : 2 * x ≤ Real.sin (Real.pi * x) := by
+      have hs₀ := Real.mul_le_sin (mul_nonneg Real.pi_pos.le hx'.le)
+        (by nlinarith only [mul_le_mul_of_nonneg_left hx.2 Real.pi_pos.le] :
+          Real.pi * x ≤ Real.pi / 2)
+      have heq : 2 / Real.pi * (Real.pi * x) = 2 * x := by field_simp
+      rwa [heq] at hs₀
+    have hnorm : 4 * x ≤ ‖Complex.exp (twoPiI * (x : ℂ)) - 1‖ := by
+      have heq : twoPiI * (x : ℂ) = Complex.I * ((2 * Real.pi * x : ℝ) : ℂ) := by
+        push_cast
+        ring
+      rw [heq, Complex.norm_exp_I_mul_ofReal_sub_one,
+        show 2 * Real.pi * x / 2 = Real.pi * x by ring]
+      exact (by linarith : 4 * x ≤ 2 * Real.sin (Real.pi * x)).trans (le_abs_self _)
+    rw [norm_div, div_le_iff₀ ((by positivity : 0 < 4 * x).trans_le hnorm)]
+    exact hres.trans (by nlinarith)
+  have hlim₀ := tendsto_symmetric_fourier_integrals_of_integrable_quotient hFint hquot
+  have hterm (m : ℤ) :
+      (∫ x in (-(1 / 2) : ℝ)..(1 / 2 : ℝ), Complex.exp (twoPiI * (m : ℂ) * (x : ℂ)) * F x) =
+        𝓕 (g : ℝ → ℂ) ((-m : ℤ) : ℝ) := by
+    rw [integral_periodization_mul_exp_int g.integrable m,
+      Real.fourier_real_eq_integral_exp_smul]
+    refine integral_congr_ae (Eventually.of_forall fun x ↦ ?_)
+    simp only [smul_eq_mul, Int.cast_neg, Complex.ofReal_neg, Complex.ofReal_intCast,
+      Complex.ofReal_mul, Complex.ofReal_ofNat]
+    congr 2
+    ring
+  have hlim : Tendsto (fun N : ℕ ↦ ∑ m ∈ Finset.Icc (-(N : ℤ)) (N : ℤ),
+      𝓕 (g : ℝ → ℂ) (m : ℝ)) atTop (𝓝 (F 0)) := by
+    refine hlim₀.congr fun N ↦ ?_
+    simp_rw [hterm]
+    refine Finset.sum_bij (fun m _ ↦ -m) ?_ ?_ ?_ ?_
+    · intro m hm
+      simp only [Finset.mem_Icc] at hm ⊢
+      omega
+    · intro a _ b _ h
+      omega
+    · intro m hm
+      simp only [Finset.mem_Icc] at hm
+      exact ⟨-m, Finset.mem_Icc.mpr (by omega), neg_neg m⟩
+    · intro m _
+      rfl
+  have hg1 : ContDiff ℝ 1 (g : ℝ → ℂ) := (g.smooth ⊤).of_le (by simp)
+  have hg_dec : (g : ℝ → ℂ) =O[cocompact ℝ] (fun x : ℝ ↦ |x| ^ (-2 : ℝ)) := by
+    simpa only [Real.norm_eq_abs] using g.isBigO_cocompact_rpow (-2)
+  have hg'_dec : deriv (g : ℝ → ℂ) =O[cocompact ℝ] (fun x : ℝ ↦ |x| ^ (-2 : ℝ)) := by
+    have hfun : deriv (g : ℝ → ℂ) = ⇑(SchwartzMap.derivCLM ℂ ℂ g) :=
+      funext fun x ↦ (SchwartzMap.derivCLM_apply ℂ g x).symm
+    rw [hfun]
+    simpa only [Real.norm_eq_abs] using (SchwartzMap.derivCLM ℂ ℂ g).isBigO_cocompact_rpow (-2)
+  have hS : Summable (fun m : ℤ ↦ 𝓕 (g : ℝ → ℂ) (m : ℝ)) :=
+    (summable_norm_fourier_int_of_isBigO hg1 hg_dec hg'_dec).of_norm
+  have hsym : Tendsto (fun N : ℕ ↦ ∑ m ∈ Finset.Icc (-(N : ℤ)) (N : ℤ),
+      𝓕 (g : ℝ → ℂ) (m : ℝ)) atTop (𝓝 (∑' m : ℤ, 𝓕 (g : ℝ → ℂ) (m : ℝ))) :=
+    SummationFilter.hasSum_symmetricIcc_iff.mp
+      (hS.hasSum.mono_left (SummationFilter.symmetricIcc ℤ).le_atTop)
+  have heq : (∑' m : ℤ, 𝓕 (g : ℝ → ℂ) (m : ℝ)) = ∑' n : ℤ, g (n : ℝ) := by
+    simpa [F] using tendsto_nhds_unique hsym hlim
+  rw [← heq]
+  exact hS.hasSum
+
+open MeasureTheory in
+open scoped FourierTransform in
+/-- Paper: Remark B.4.1.5, p. 747. For a Schwartz logarithmic profile and the trivial
+character, Poisson summation pairs the lattice of spacing `|log θ|` with the Fourier
+lattice of spacing `1 / |log θ|` in the convention with kernel `exp(-2πixy)`. -/
+theorem hasSum_fourier_logLattice (f : 𝓢(ℝ, ℂ)) {θ : ℝ} (hθ : 0 < θ) (hθ₁ : θ ≠ 1) :
+    HasSum (fun m : ℤ ↦ 𝓕 f ((m : ℝ) / |Real.log θ|))
+      (((|Real.log θ| : ℝ) : ℂ) * ∑' m : ℤ, f ((m : ℝ) * |Real.log θ|)) := by
+  let a : ℝ := |Real.log θ|
+  have ha : 0 < a := abs_pos.mpr (Real.log_ne_zero_of_pos_of_ne_one hθ hθ₁)
+  let e := (LinearEquiv.smulOfNeZero ℝ ℝ a ha.ne').toContinuousLinearEquiv
+  let g := SchwartzMap.compCLMOfContinuousLinearEquiv ℂ e f
+  have hg_apply (x : ℝ) : g x = f (a * x) := rfl
+  have hsum := (hasSum_fourier_int_schwartz g).mul_left (a : ℂ)
+  have hscale (m : ℤ) : (a : ℂ) * 𝓕 (g : ℝ → ℂ) (m : ℝ) = 𝓕 f ((m : ℝ) / a) := by
+    change (a : ℂ) * 𝓕 (g : ℝ → ℂ) (m : ℝ) = 𝓕 (f : ℝ → ℂ) ((m : ℝ) / a)
+    rw [Real.fourier_real_eq_integral_exp_smul, Real.fourier_real_eq_integral_exp_smul]
+    have hcomp :
+        (∫ x : ℝ, Complex.exp (↑(-2 * Real.pi * x * (m : ℝ)) * Complex.I) • g x) =
+          |a⁻¹| • ∫ y : ℝ, Complex.exp (↑(-2 * Real.pi * y * ((m : ℝ) / a)) * Complex.I) •
+            f y := by
+      rw [← Measure.integral_comp_mul_left
+        (fun y : ℝ ↦ Complex.exp (↑(-2 * Real.pi * y * ((m : ℝ) / a)) * Complex.I) • f y) a]
+      refine integral_congr_ae (Eventually.of_forall fun x ↦ ?_)
+      dsimp only
+      rw [hg_apply]
+      have harg : -2 * Real.pi * (a * x) * ((m : ℝ) / a) = -2 * Real.pi * x * (m : ℝ) := by
+        field_simp [ha.ne']
+      rw [harg]
+    rw [hcomp, abs_inv, abs_of_pos ha, Complex.real_smul, Complex.ofReal_inv, ← mul_assoc,
+      mul_inv_cancel₀ (Complex.ofReal_ne_zero.mpr ha.ne'), one_mul]
+  have hspatial (m : ℤ) : g (m : ℝ) = f ((m : ℝ) * a) := by
+    rw [hg_apply, mul_comm]
+  simpa only [hscale, hspatial] using hsum
+
 section LocalFactor
 
 variable {F : Type*} [Field F] [NumberField F]
@@ -887,17 +1244,14 @@ local notation "combWeight" =>
 local notation "combTerm" =>
   (fun (c : ℂ) (q σ : ℝ) (m : ℕ) ↦ combWeight c q σ m • TemperedDistribution.delta (q ^ (m + 1)))
 
-/-- Paper: Equation (B.4.1.18), p. 610. The local Dirac comb sums the
+/-- Paper: Equation (B.4.1.18), p. 748. The local Dirac comb sums the
 weighted Dirac distributions at the strictly positive powers of the prime norm.
 Mathlib's tempered distributions carry the weak topology of pointwise convergence. -/
 def localDiracComb (χ : U[F]) (v : HeightOneSpectrum (𝓞 F))
     (_hχ : χ₀(χ).IsUnramifiedAt v) (σ : ℝ) : 𝓢'(ℝ, ℂ) :=
   ∑' m : ℕ, combTerm (χ₀(χ).localValue v) q(v) σ m
 
--- TODO(paper-gap): The geometric majorant on p. 611 after (B.4.1.18)
--- is missing the index m in the exponent -2m.
-
-/-- Paper: Equation (B.4.1.18), p. 611. Each weighted Dirac evaluation is bounded
+/-- Paper: Equation (B.4.1.18), p. 748. Each weighted Dirac evaluation is bounded
 by a summable geometric factor times a fixed Schwartz seminorm. -/
 private theorem exists_localDiracComb_majorant (χ : U[F]) (v : HeightOneSpectrum (𝓞 F))
     (σ : ℝ) :
@@ -929,9 +1283,8 @@ private theorem exists_localDiracComb_majorant (χ : U[F]) (v : HeightOneSpectru
     ← pow_mul, Nat.mul_comm k (m + 1), pow_mul, mul_assoc]
   exact mul_le_mul_of_nonneg_left hg (pow_nonneg hr₀ _)
 
-/-- Paper: Equation (B.4.1.18), p. 611. Evaluation of the local Dirac comb on
-a Schwartz function is the sum of its weighted values at the positive powers.
-Deviation: Sanity check for the support, weights and normalization of the comb. -/
+/-- Paper: Equation (B.4.1.18), p. 748. Evaluation of the local Dirac comb on
+a Schwartz function is the sum of its weighted values at the positive powers. -/
 theorem hasSum_localDiracComb_apply (χ : U[F]) (v : HeightOneSpectrum (𝓞 F))
     (hχ : χ₀(χ).IsUnramifiedAt v) (σ : ℝ) (f : 𝓢(ℝ, ℂ)) :
     HasSum (fun m : ℕ ↦ combWeight (χ₀(χ).localValue v) q(v) σ m * f (q(v) ^ (m + 1)))
@@ -960,7 +1313,7 @@ theorem hasSum_localDiracComb_apply (χ : U[F]) (v : HeightOneSpectrum (𝓞 F))
   rw [hcomb]
   exact (hsum f).hasSum
 
-/-- Paper: Equation (B.4.1.18), p. 611. The weighted Dirac series converges
+/-- Paper: Equation (B.4.1.18), p. 748. The weighted Dirac series converges
 to the local comb in the weak topology. -/
 theorem hasSum_localDiracComb (χ : U[F]) (v : HeightOneSpectrum (𝓞 F))
     (hχ : χ₀(χ).IsUnramifiedAt v) (σ : ℝ) :
@@ -973,7 +1326,7 @@ theorem hasSum_localDiracComb (χ : U[F]) (v : HeightOneSpectrum (𝓞 F))
 local notation "toStrongSchwartzDual" =>
   (WeakDual.toStrongDual ∘ PointwiseConvergenceCLM.equivWeakDual ℂ 𝓢(ℝ, ℂ))
 
-/-- Paper: Remark B.4.1.6, p. 611. The partial sums of the local Dirac comb
+/-- Paper: Remark B.4.1.6, p. 748. The partial sums of the local Dirac comb
 also converge in the strong dual, uniformly on bounded sets of Schwartz functions. -/
 theorem tendsto_localDiracComb_strongDual (χ : U[F]) (v : HeightOneSpectrum (𝓞 F))
     (hχ : χ₀(χ).IsUnramifiedAt v) (σ : ℝ) :
@@ -1003,7 +1356,270 @@ variable (f : 𝓢(ℝ, ℂ)) (hf : ExponentialDecay f)
 
 include hχ hf
 
-/-- Paper: Lemma B.4.1.7, p. 611. The two-sided series of weighted values
+omit hχ hf in
+/-- The logarithmic derivative of `(1 - c q ^ (-z))⁻¹` on both open half-planes `Re s ≠ 0`. -/
+private lemma logDeriv_inv_one_sub_mul_cpow_of_re_ne_zero {c : ℂ} {q : ℕ} (hq : 1 < q)
+    (hc : ‖c‖ = 1) {s : ℂ} (hs : s.re ≠ 0) :
+    logDeriv (fun z : ℂ ↦ (1 - c * (q : ℂ) ^ (-z))⁻¹) s =
+      -(c * ((q : ℂ) ^ (-s) * Complex.log q)) / (1 - c * (q : ℂ) ^ (-s)) ∧
+    logDeriv (fun z : ℂ ↦ (1 - c * (q : ℂ) ^ (-z))⁻¹) s =
+      Complex.log q / (1 - c⁻¹ * (q : ℂ) ^ s) := by
+  have hq0 : (q : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (zero_lt_one.trans hq).ne'
+  have hqR : (1 : ℝ) < q := by exact_mod_cast hq
+  have hnorm : ‖c * (q : ℂ) ^ (-s)‖ = (q : ℝ) ^ (-s.re) := by
+    rw [norm_mul, hc, one_mul, Complex.norm_natCast_cpow_of_pos (zero_lt_one.trans hq),
+      Complex.neg_re]
+  have hne1 : ‖c * (q : ℂ) ^ (-s)‖ ≠ 1 := by
+    rw [hnorm]
+    rcases lt_or_gt_of_ne hs with hlt | hgt
+    · exact (Real.one_lt_rpow hqR (neg_pos.mpr hlt)).ne'
+    · exact (Real.rpow_lt_one_of_one_lt_of_neg hqR (neg_neg_of_pos hgt)).ne
+  have hne : 1 - c * (q : ℂ) ^ (-s) ≠ 0 := by
+    intro h
+    apply hne1
+    rw [← sub_eq_zero.mp h, norm_one]
+  have hpow : HasDerivAt (fun z : ℂ ↦ (q : ℂ) ^ (-z))
+      ((q : ℂ) ^ (-s) * Complex.log q * (-1)) s :=
+    (hasDerivAt_neg' s).const_cpow (Or.inl hq0)
+  have hd : HasDerivAt (fun z : ℂ ↦ 1 - c * (q : ℂ) ^ (-z))
+      (c * ((q : ℂ) ^ (-s) * Complex.log q)) s := by
+    convert (hpow.const_mul c).const_sub 1 using 1
+    ring
+  have hinv : HasDerivAt (fun z : ℂ ↦ (1 - c * (q : ℂ) ^ (-z))⁻¹)
+      (-(c * ((q : ℂ) ^ (-s) * Complex.log q)) / (1 - c * (q : ℂ) ^ (-s)) ^ 2) s := hd.inv hne
+  have h1 : logDeriv (fun z : ℂ ↦ (1 - c * (q : ℂ) ^ (-z))⁻¹) s =
+      -(c * ((q : ℂ) ^ (-s) * Complex.log q)) / (1 - c * (q : ℂ) ^ (-s)) := by
+    rw [logDeriv_apply, hinv.deriv, div_inv_eq_mul, sq, div_mul_eq_mul_div,
+      mul_div_mul_right _ _ hne]
+  refine ⟨h1, ?_⟩
+  rw [h1]
+  have hc0 : c ≠ 0 := by
+    intro h
+    rw [h, norm_zero] at hc
+    norm_num at hc
+  have hqs0 : (q : ℂ) ^ s ≠ 0 := Complex.cpow_ne_zero_iff.mpr (Or.inl hq0)
+  have hfactor : 1 - c * (q : ℂ) ^ (-s) = -(c * (q : ℂ) ^ (-s)) * (1 - c⁻¹ * (q : ℂ) ^ s) := by
+    rw [Complex.cpow_neg]
+    field_simp [hc0, hqs0]
+    ring
+  have hne' : 1 - c⁻¹ * (q : ℂ) ^ s ≠ 0 := by
+    intro h
+    rw [h, mul_zero] at hfactor
+    exact hne hfactor
+  rw [hfactor]
+  have hqns0 : (q : ℂ) ^ (-s) ≠ 0 := Complex.cpow_ne_zero_iff.mpr (Or.inl hq0)
+  field_simp [hc0, hqs0, hqns0, hne']
+
+open MeasureTheory in
+omit hχ hf in
+/-- Termwise integration of a geometric series against an integrable function. -/
+private lemma hasSum_integral_mul_geometric_zero {Ψ w : ℝ → ℂ} {d L : ℂ} {r : ℝ}
+    (hΨ : Integrable Ψ) (hw : Continuous w) (hd : ‖d‖ = 1) (hr : r < 1)
+    (hwr : ∀ y, ‖w y‖ = r) :
+    HasSum (fun m : ℕ ↦ ∫ y : ℝ, L * (d ^ m * (Ψ y * w y ^ m)))
+      (∫ y : ℝ, Ψ y * (L / (1 - d * w y))) := by
+  have hr0 : 0 ≤ r := by
+    rw [← hwr 0]
+    exact norm_nonneg _
+  have hint (m : ℕ) : Integrable (fun y : ℝ ↦ L * (d ^ m * (Ψ y * w y ^ m))) := by
+    have hbdd : ∀ y : ℝ, ‖w y ^ m‖ ≤ r ^ m := fun y ↦ by rw [norm_pow, hwr]
+    exact ((hΨ.mul_bdd (hw.pow m).aestronglyMeasurable
+      (Eventually.of_forall hbdd)).const_mul _).const_mul _
+  have hnorm (m : ℕ) : (∫ y : ℝ, ‖L * (d ^ m * (Ψ y * w y ^ m))‖) =
+      ‖L‖ * (∫ y : ℝ, ‖Ψ y‖) * r ^ m := by
+    have hfun : (fun y : ℝ ↦ ‖L * (d ^ m * (Ψ y * w y ^ m))‖) =
+        fun y : ℝ ↦ ‖L‖ * r ^ m * ‖Ψ y‖ := by
+      funext y
+      rw [norm_mul, norm_mul, norm_pow, hd, one_pow, one_mul, norm_mul, norm_pow, hwr]
+      ring
+    rw [hfun, integral_const_mul]
+    ring
+  have hsum : Summable (fun m : ℕ ↦ ∫ y : ℝ, ‖L * (d ^ m * (Ψ y * w y ^ m))‖) := by
+    rw [funext hnorm]
+    exact (summable_geometric_of_lt_one hr0 hr).mul_left _
+  have hpt (y : ℝ) : ∑' m : ℕ, L * (d ^ m * (Ψ y * w y ^ m)) =
+      Ψ y * (L / (1 - d * w y)) := by
+    have hξ : ‖d * w y‖ < 1 := by
+      rw [norm_mul, hd, one_mul, hwr]
+      exact hr
+    have hgeo := (hasSum_geometric_of_norm_lt_one hξ).mul_left (L * Ψ y)
+    have hfun : (fun m : ℕ ↦ L * (d ^ m * (Ψ y * w y ^ m))) =
+        fun m : ℕ ↦ L * Ψ y * (d * w y) ^ m := by
+      funext m
+      rw [mul_pow]
+      ring
+    rw [hfun, hgeo.tsum_eq, div_eq_mul_inv]
+    ring
+  have h := hasSum_integral_of_summable_integral_norm hint hsum
+  rwa [funext hpt] at h
+
+open MeasureTheory in
+omit hχ in
+/-- Mellin inversion for a real-shifted Mellin transform along any vertical line. -/
+private lemma integral_logMellin_shifted_mul_cpow (c σ x : ℝ) (hx : 0 < x) :
+    ∫ y : ℝ, logMellin f (((c : ℂ) + (y : ℂ) * Complex.I) + (σ : ℂ)) *
+        (x : ℂ) ^ (-((c : ℂ) + (y : ℂ) * Complex.I)) =
+      2 * (Real.pi : ℂ) * ((x ^ σ : ℝ) : ℂ) * f (Real.log x) := by
+  have hx0 : (x : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hx.ne'
+  have hΦint : Complex.VerticalIntegrable (logMellin f) (c + σ) :=
+    (uniformlySchwartzOnStrip_mellin_of_exponentialDecay f hf (c + σ - 1) (c + σ + 1)
+      (by linarith)).verticalIntegrable (c + σ) ⟨by linarith, by linarith⟩
+  have hinv : mellinInv (c + σ) (logMellin f) x = f (Real.log x) :=
+    mellinInv_mellin_eq (c + σ) (fun t : ℝ ↦ f (Real.log t)) hx
+      (mellinConvergent_of_exponentialDecay f hf ((c + σ : ℝ) : ℂ)) hΦint
+      (f.continuous.continuousAt.comp (Real.continuousAt_log hx.ne'))
+  have hfactor (y : ℝ) :
+      logMellin f (((c : ℂ) + (y : ℂ) * Complex.I) + (σ : ℂ)) *
+        (x : ℂ) ^ (-((c : ℂ) + (y : ℂ) * Complex.I)) =
+      ((x ^ σ : ℝ) : ℂ) *
+        ((x : ℂ) ^ (-(((c + σ : ℝ) : ℂ) + (y : ℂ) * Complex.I)) •
+          logMellin f (((c + σ : ℝ) : ℂ) + (y : ℂ) * Complex.I)) := by
+    have hs : ((c : ℂ) + (y : ℂ) * Complex.I) + (σ : ℂ) =
+        ((c + σ : ℝ) : ℂ) + (y : ℂ) * Complex.I := by
+      push_cast
+      ring
+    have hexp : (x : ℂ) ^ (-((c : ℂ) + (y : ℂ) * Complex.I)) =
+        (x : ℂ) ^ (σ : ℂ) * (x : ℂ) ^ (-(((c + σ : ℝ) : ℂ) + (y : ℂ) * Complex.I)) := by
+      rw [← Complex.cpow_add _ _ hx0]
+      congr 1
+      push_cast
+      ring
+    rw [hs, hexp, Complex.ofReal_cpow hx.le, smul_eq_mul]
+    ring
+  simp_rw [hfactor]
+  rw [integral_const_mul]
+  have hpi : 2 * (Real.pi : ℂ) * ((1 / (2 * Real.pi) : ℝ) : ℂ) = 1 := by
+    push_cast
+    exact mul_one_div_cancel
+      (mul_ne_zero two_ne_zero (Complex.ofReal_ne_zero.mpr Real.pi_ne_zero))
+  have hm : (∫ y : ℝ, (x : ℂ) ^ (-(((c + σ : ℝ) : ℂ) + (y : ℂ) * Complex.I)) •
+      logMellin f (((c + σ : ℝ) : ℂ) + (y : ℂ) * Complex.I)) =
+      2 * (Real.pi : ℂ) * f (Real.log x) := by
+    rw [← hinv]
+    unfold mellinInv
+    rw [Complex.real_smul, ← mul_assoc, hpi, one_mul]
+  rw [hm]
+  ring
+
+open MeasureTheory in
+/-- Right-line Mellin-Euler identity with arbitrary real shift `σ`. -/
+private lemma hasSum_localEulerFactor_shiftedMellin_right (σ a : ℝ) (ha : 0 < a) :
+    HasSum (fun m : ℕ ↦ (Real.log q(v) : ℂ) *
+        (combWeight (χ₀(χ).localValue v) q(v) σ m * f ((m + 1 : ℕ) * Real.log q(v))))
+      (-verticalLineIntegral
+        (fun s ↦ logMellin f (s + σ) * logDeriv (finiteHeckeEulerFactor χ v) s) a / twoPiI) := by
+  obtain ⟨c, hcdef⟩ : ∃ c : ℂ, c = χ₀(χ).localValue v := ⟨_, rfl⟩
+  obtain ⟨q, hqdef⟩ : ∃ q : ℕ, q = Ideal.absNorm v.asIdeal := ⟨_, rfl⟩
+  rw [← hcdef, ← hqdef]
+  have hc : ‖c‖ = 1 := by
+    rw [hcdef]
+    exact norm_ideleClassNormTwist_zero_localValue χ v
+  have hq : 1 < q := by
+    rw [hqdef]
+    exact NumberField.HeightOneSpectrum.one_lt_absNorm v
+  have hq0 : (q : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (zero_lt_one.trans hq).ne'
+  have hqR : (1 : ℝ) < q := by exact_mod_cast hq
+  have hqpos : (0 : ℝ) < q := zero_lt_one.trans hqR
+  have hEuler : finiteHeckeEulerFactor χ v = fun z : ℂ ↦ (1 - c * (q : ℂ) ^ (-z))⁻¹ := by
+    funext z
+    rw [finiteHeckeEulerFactor, ite_eq_left hχ, hcdef, hqdef]
+  let r : ℝ := (q : ℝ) ^ (-a)
+  have hr1 : r < 1 := Real.rpow_lt_one_of_one_lt_of_neg hqR (neg_neg_of_pos ha)
+  have hline : Continuous (fun y : ℝ ↦ (a : ℂ) + (y : ℂ) * Complex.I) := by fun_prop
+  have hw : Continuous (fun y : ℝ ↦ (q : ℂ) ^ (-((a : ℂ) + (y : ℂ) * Complex.I))) :=
+    hline.neg.const_cpow (Or.inl hq0)
+  have hwr (y : ℝ) : ‖(q : ℂ) ^ (-((a : ℂ) + (y : ℂ) * Complex.I))‖ = r := by
+    rw [Complex.norm_natCast_cpow_of_pos (zero_lt_one.trans hq), Complex.neg_re]
+    simp [r]
+  have hΦint : Integrable (fun y : ℝ ↦
+      logMellin f (((a : ℂ) + (y : ℂ) * Complex.I) + (σ : ℂ))) := by
+    have hV : Complex.VerticalIntegrable (logMellin f) (a + σ) :=
+      (uniformlySchwartzOnStrip_mellin_of_exponentialDecay f hf (a + σ - 1) (a + σ + 1)
+        (by linarith)).verticalIntegrable (a + σ) ⟨by linarith, by linarith⟩
+    refine hV.congr (Eventually.of_forall fun y ↦ ?_)
+    dsimp only
+    congr 1
+    push_cast
+    ring
+  let Ψ (y : ℝ) := logMellin f (((a : ℂ) + (y : ℂ) * Complex.I) + (σ : ℂ)) *
+    (c * (q : ℂ) ^ (-((a : ℂ) + (y : ℂ) * Complex.I)))
+  have hΨint : Integrable Ψ := by
+    refine hΦint.mul_bdd (c := r) (continuous_const.mul hw).aestronglyMeasurable
+      (Eventually.of_forall fun y ↦ ?_)
+    rw [norm_mul, hc, one_mul, hwr]
+  have hS := hasSum_integral_mul_geometric_zero (Ψ := Ψ) (L := -Complex.log q) hΨint hw hc hr1 hwr
+  have hlim : (∫ y : ℝ, Ψ y * (-Complex.log q /
+      (1 - c * (q : ℂ) ^ (-((a : ℂ) + (y : ℂ) * Complex.I))))) =
+      ∫ y : ℝ, logMellin f (((a : ℂ) + (y : ℂ) * Complex.I) + (σ : ℂ)) *
+        logDeriv (finiteHeckeEulerFactor χ v) ((a : ℂ) + (y : ℂ) * Complex.I) := by
+    refine integral_congr_ae (Eventually.of_forall fun y ↦ ?_)
+    have hre : ((a : ℂ) + (y : ℂ) * Complex.I).re ≠ 0 := by simpa using ha.ne'
+    dsimp only [Ψ]
+    rw [hEuler, (logDeriv_inv_one_sub_mul_cpow_of_re_ne_zero hq hc hre).1]
+    ring
+  have hterm (m : ℕ) : (∫ y : ℝ, -Complex.log q * (c ^ m *
+      (Ψ y * ((q : ℂ) ^ (-((a : ℂ) + (y : ℂ) * Complex.I))) ^ m))) =
+      -(2 * (Real.pi : ℂ)) * ((Real.log q : ℂ) *
+        (combWeight c (q : ℝ) σ m * f ((m + 1 : ℕ) * Real.log q))) := by
+    have hx : (0 : ℝ) < (q : ℝ) ^ (m + 1) := pow_pos hqpos _
+    have hpow (y : ℝ) : (q : ℂ) ^ (-((a : ℂ) + (y : ℂ) * Complex.I)) *
+        ((q : ℂ) ^ (-((a : ℂ) + (y : ℂ) * Complex.I))) ^ m =
+        (((q : ℝ) ^ (m + 1) : ℝ) : ℂ) ^ (-((a : ℂ) + (y : ℂ) * Complex.I)) := by
+      rw [← pow_succ', ← Complex.cpow_nat_mul, Complex.natCast_cpow_natCast_mul,
+        Complex.ofReal_pow, Complex.ofReal_natCast]
+    have hrew : (fun y : ℝ ↦ -Complex.log q * (c ^ m *
+        (Ψ y * ((q : ℂ) ^ (-((a : ℂ) + (y : ℂ) * Complex.I))) ^ m))) =
+        fun y : ℝ ↦ (-Complex.log q * c ^ (m + 1)) *
+          (logMellin f (((a : ℂ) + (y : ℂ) * Complex.I) + (σ : ℂ)) *
+            (((q : ℝ) ^ (m + 1) : ℝ) : ℂ) ^ (-((a : ℂ) + (y : ℂ) * Complex.I))) := by
+      funext y
+      dsimp only [Ψ]
+      rw [← hpow y, pow_succ]
+      ring
+    rw [hrew, integral_const_mul, integral_logMellin_shifted_mul_cpow f hf a σ _ hx,
+      Real.log_pow, Complex.natCast_log, ← Real.rpow_natCast (q : ℝ) (m + 1),
+      ← Real.rpow_mul hqpos.le]
+    ring
+  rw [hlim, funext hterm] at hS
+  have hpi : (2 * (Real.pi : ℂ)) ≠ 0 :=
+    mul_ne_zero two_ne_zero (Complex.ofReal_ne_zero.mpr Real.pi_ne_zero)
+  convert hS.mul_left (-(2 * (Real.pi : ℂ))⁻¹) using 1
+  · funext m
+    symm
+    rw [← mul_assoc, neg_mul_neg, inv_mul_cancel₀ hpi, one_mul]
+  · obtain ⟨J, hJ⟩ : ∃ J : ℂ, J = ∫ y : ℝ, logMellin f (((a : ℂ) + (y : ℂ) * Complex.I) + (σ : ℂ)) *
+        logDeriv (finiteHeckeEulerFactor χ v) ((a : ℂ) + (y : ℂ) * Complex.I) := ⟨_, rfl⟩
+    change -(Complex.I * ∫ y : ℝ, logMellin f (((a : ℂ) + (y : ℂ) * Complex.I) + (σ : ℂ)) *
+        logDeriv (finiteHeckeEulerFactor χ v) ((a : ℂ) + (y : ℂ) * Complex.I)) / twoPiI = _
+    rw [← hJ, neg_div, mul_comm Complex.I J, mul_div_mul_right _ _ Complex.I_ne_zero, neg_mul,
+      inv_mul_eq_div]
+
+/-- Paper: §B.4.1.2, p. 748. On the zero extension of a multiplicative test,
+the local comb of real weight `σ`, multiplied by `log q`, equals the negative
+normalized right-line integral with shifted Mellin transform `Φ(s + σ)`. -/
+theorem localDiracComb_apply_eq_shiftedMellinIntegral (σ a : ℝ) (ha : 0 < a)
+    (g : 𝓢(ℝ, ℂ)) (hg : (g : ℝ → ℂ) = (Ioi (0 : ℝ)).indicator (fun t ↦ f (Real.log t))) :
+    (Real.log q(v) : ℂ) * localDiracComb χ v hχ σ g =
+      -verticalLineIntegral
+        (fun s ↦ logMellin f (s + σ) * logDeriv (finiteHeckeEulerFactor χ v) s) a / twoPiI := by
+  have hq : (1 : ℝ) < q(v) := by
+    exact_mod_cast NumberField.HeightOneSpectrum.one_lt_absNorm v
+  have h1 := (hasSum_localDiracComb_apply χ v hχ σ g).mul_left (Real.log q(v) : ℂ)
+  have h2 := hasSum_localEulerFactor_shiftedMellin_right χ v hχ f hf σ a ha
+  have hfun : (fun m : ℕ ↦ (Real.log q(v) : ℂ) *
+      (combWeight (χ₀(χ).localValue v) q(v) σ m * g (q(v) ^ (m + 1)))) =
+      fun m : ℕ ↦ (Real.log q(v) : ℂ) *
+        (combWeight (χ₀(χ).localValue v) q(v) σ m * f ((m + 1 : ℕ) * Real.log q(v))) := by
+    funext m
+    have hpos : (0 : ℝ) < q(v) ^ (m + 1) := pow_pos (zero_lt_one.trans hq) _
+    have hgval : g (q(v) ^ (m + 1)) = f ((m + 1 : ℕ) * Real.log q(v)) := by
+      have := congrFun hg (q(v) ^ (m + 1))
+      rw [this, indicator_of_mem hpos, Real.log_pow]
+    rw [hgval]
+  rw [hfun] at h1
+  exact h1.unique h2
+
+/-- Paper: Lemma B.4.1.7, p. 748. The two-sided series of weighted values
 at the integer powers of the prime norm converges absolutely. -/
 theorem summable_localEulerFactor_lattice :
     Summable (fun m : ℤ ↦ (χ₀(χ).localValue v) ^ m * f ((m : ℝ) * Real.log q(v))) := by
@@ -1081,7 +1697,7 @@ private lemma isPiecewiseSmoothMellinTest_of_exponentialDecay :
   · exact (h₁ x ((le_max_right _ _).trans_lt hx)).trans_le
       (mul_le_mul_of_nonneg_right (le_max_right _ _) (Real.exp_pos _).le)
 
-/-- Paper: Lemma B.4.1.7, p. 611. The Mellin frequency samples sum
+/-- Paper: Lemma B.4.1.7, p. 748. The Mellin frequency samples sum
 absolutely to the two-sided local lattice sum multiplied by the logarithm of the norm.
 This is the first equality in (B.4.1.20). -/
 theorem hasSum_localEulerFactor_mellinSamples (ℓ : ℂ)
@@ -1126,6 +1742,125 @@ theorem hasSum_localEulerFactor_mellinSamples (ℓ : ℂ)
 
 local notation "eulerIntegrand" =>
   (fun (s : ℂ) ↦ logMellin f s * logDeriv (finiteHeckeEulerFactor χ v) s)
+
+open MeasureTheory in
+/-- Left-line Mellin-Euler identity: nonpositive powers sum to the normalized left-line integral. -/
+private lemma hasSum_localEulerFactor_mellin_left (a : ℝ) (ha : 0 < a) :
+    HasSum (fun m : ℕ ↦ (Real.log q(v) : ℂ) * (χ₀(χ).localValue v) ^ (-(m : ℤ)) *
+      f (-(m : ℝ) * Real.log q(v))) (verticalLineIntegral eulerIntegrand (-a) / twoPiI) := by
+  obtain ⟨c, hcdef⟩ : ∃ c : ℂ, c = χ₀(χ).localValue v := ⟨_, rfl⟩
+  obtain ⟨q, hqdef⟩ : ∃ q : ℕ, q = Ideal.absNorm v.asIdeal := ⟨_, rfl⟩
+  rw [← hcdef, ← hqdef]
+  have hc : ‖c‖ = 1 := by
+    rw [hcdef]
+    exact norm_ideleClassNormTwist_zero_localValue χ v
+  have hc_inv : ‖c⁻¹‖ = 1 := by rw [norm_inv, hc, inv_one]
+  have hq : 1 < q := by
+    rw [hqdef]
+    exact NumberField.HeightOneSpectrum.one_lt_absNorm v
+  have hq0 : (q : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (zero_lt_one.trans hq).ne'
+  have hqR : (1 : ℝ) < q := by exact_mod_cast hq
+  have hqpos : (0 : ℝ) < q := zero_lt_one.trans hqR
+  have hEuler : finiteHeckeEulerFactor χ v = fun z : ℂ ↦ (1 - c * (q : ℂ) ^ (-z))⁻¹ := by
+    funext z
+    rw [finiteHeckeEulerFactor, ite_eq_left hχ, hcdef, hqdef]
+  let r : ℝ := (q : ℝ) ^ (-a)
+  have hr1 : r < 1 := Real.rpow_lt_one_of_one_lt_of_neg hqR (neg_neg_of_pos ha)
+  have hline : Continuous (fun y : ℝ ↦ ((-a : ℝ) : ℂ) + (y : ℂ) * Complex.I) := by fun_prop
+  have hw : Continuous (fun y : ℝ ↦ (q : ℂ) ^ (((-a : ℝ) : ℂ) + (y : ℂ) * Complex.I)) :=
+    hline.const_cpow (Or.inl hq0)
+  have hwr (y : ℝ) : ‖(q : ℂ) ^ (((-a : ℝ) : ℂ) + (y : ℂ) * Complex.I)‖ = r := by
+    rw [Complex.norm_natCast_cpow_of_pos (zero_lt_one.trans hq)]
+    simp [r]
+  have hΦint : Integrable (fun y : ℝ ↦ logMellin f (((-a : ℝ) : ℂ) + (y : ℂ) * Complex.I)) :=
+    (uniformlySchwartzOnStrip_mellin_of_exponentialDecay f hf (-a - 1) (-a + 1)
+      (by linarith)).verticalIntegrable (-a) ⟨by linarith, by linarith⟩
+  have hS := hasSum_integral_mul_geometric_zero (L := Complex.log q) hΦint hw hc_inv hr1 hwr
+  have hlim : (∫ y : ℝ, logMellin f (((-a : ℝ) : ℂ) + (y : ℂ) * Complex.I) *
+      (Complex.log q / (1 - c⁻¹ * (q : ℂ) ^ (((-a : ℝ) : ℂ) + (y : ℂ) * Complex.I)))) =
+      ∫ y : ℝ, eulerIntegrand (((-a : ℝ) : ℂ) + (y : ℂ) * Complex.I) := by
+    refine integral_congr_ae (Eventually.of_forall fun y ↦ ?_)
+    have hre : (((-a : ℝ) : ℂ) + (y : ℂ) * Complex.I).re ≠ 0 := by
+      simpa using neg_ne_zero.mpr ha.ne'
+    change _ = logMellin f _ * logDeriv (finiteHeckeEulerFactor χ v) _
+    rw [hEuler, (logDeriv_inv_one_sub_mul_cpow_of_re_ne_zero hq hc hre).2]
+  have hterm (m : ℕ) : (∫ y : ℝ, Complex.log q * ((c⁻¹) ^ m *
+      (logMellin f (((-a : ℝ) : ℂ) + (y : ℂ) * Complex.I) *
+        ((q : ℂ) ^ (((-a : ℝ) : ℂ) + (y : ℂ) * Complex.I)) ^ m))) =
+      (2 * (Real.pi : ℂ)) * ((Real.log q : ℂ) * c ^ (-(m : ℤ)) * f (-(m : ℝ) * Real.log q)) := by
+    have hx : (0 : ℝ) < (q : ℝ) ^ (-(m : ℤ)) := zpow_pos hqpos _
+    have hpow (y : ℝ) : ((q : ℂ) ^ (((-a : ℝ) : ℂ) + (y : ℂ) * Complex.I)) ^ m =
+        (((q : ℝ) ^ (-(m : ℤ)) : ℝ) : ℂ) ^ (-(((-a : ℝ) : ℂ) + (y : ℂ) * Complex.I)) := by
+      rw [Complex.cpow_def_of_ne_zero hq0,
+        Complex.cpow_def_of_ne_zero (Complex.ofReal_ne_zero.mpr hx.ne'),
+        ← Complex.exp_nat_mul, ← Complex.ofReal_log hx.le, Real.log_zpow]
+      congr 1
+      push_cast
+      ring
+    have hc_pow : (c⁻¹) ^ m = c ^ (-(m : ℤ)) := by rw [zpow_neg, zpow_natCast, inv_pow]
+    have hrew : (fun y : ℝ ↦ Complex.log q * ((c⁻¹) ^ m *
+        (logMellin f (((-a : ℝ) : ℂ) + (y : ℂ) * Complex.I) *
+          ((q : ℂ) ^ (((-a : ℝ) : ℂ) + (y : ℂ) * Complex.I)) ^ m))) =
+        fun y : ℝ ↦ (Complex.log q * c ^ (-(m : ℤ))) *
+          (logMellin f ((((-a : ℝ) : ℂ) + (y : ℂ) * Complex.I) + (0 : ℝ)) *
+            (((q : ℝ) ^ (-(m : ℤ)) : ℝ) : ℂ) ^ (-(((-a : ℝ) : ℂ) + (y : ℂ) * Complex.I))) := by
+      funext y
+      rw [hpow y, hc_pow]
+      simp only [Complex.ofReal_zero, add_zero]
+      ring
+    rw [hrew, integral_const_mul, integral_logMellin_shifted_mul_cpow f hf (-a) 0 _ hx,
+      Real.rpow_zero, Complex.ofReal_one, mul_one, Real.log_zpow, Complex.natCast_log]
+    simp only [Int.cast_neg, Int.cast_natCast]
+    ring
+  rw [hlim, funext hterm] at hS
+  have hpi : (2 * (Real.pi : ℂ)) ≠ 0 :=
+    mul_ne_zero two_ne_zero (Complex.ofReal_ne_zero.mpr Real.pi_ne_zero)
+  convert hS.mul_left (2 * (Real.pi : ℂ))⁻¹ using 1
+  · funext m
+    rw [← mul_assoc, inv_mul_cancel₀ hpi, one_mul]
+  · obtain ⟨J, hJ⟩ : ∃ J : ℂ, J = ∫ y : ℝ, eulerIntegrand (((-a : ℝ) : ℂ) + (y : ℂ) * Complex.I) :=
+      ⟨_, rfl⟩
+    change (Complex.I * ∫ y : ℝ, eulerIntegrand (((-a : ℝ) : ℂ) + (y : ℂ) * Complex.I)) / twoPiI = _
+    rw [← hJ, mul_comm Complex.I J, mul_div_mul_right _ _ Complex.I_ne_zero, inv_mul_eq_div]
+
+/-- Paper: Lemma B.4.1.7, p. 748. The bilateral sum of Mellin samples equals the
+normalized upward integral on the left line minus the normalized upward integral on the
+right line, for every logarithm of the unramified character value. -/
+theorem localEulerFactor_mellinSamples_eq_cauchyIntegral (a : ℝ) (ha : 0 < a)
+    (ℓ : ℂ) (hℓ : Complex.exp ℓ = χ₀(χ).localValue v) :
+    (∑' m : ℤ, logMellin f ((ℓ + twoPiI * (m : ℂ)) / (Real.log q(v) : ℂ))) =
+      verticalLineIntegral eulerIntegrand (-a) / twoPiI -
+        verticalLineIntegral eulerIntegrand a / twoPiI := by
+  rw [(hasSum_localEulerFactor_mellinSamples χ v hχ f hf ℓ hℓ).tsum_eq, ← tsum_mul_left]
+  let u (m : ℤ) : ℂ :=
+    (Real.log q(v) : ℂ) * ((χ₀(χ).localValue v) ^ m * f ((m : ℝ) * Real.log q(v)))
+  change (∑' m : ℤ, u m) = _
+  have hL : HasSum (fun n : ℕ ↦ u (-(n : ℤ)))
+      (verticalLineIntegral eulerIntegrand (-a) / twoPiI) := by
+    convert hasSum_localEulerFactor_mellin_left χ v hχ f hf a ha using 1
+    funext n
+    dsimp only [u]
+    simp only [Int.cast_neg, Int.cast_natCast]
+    ring
+  have hR : HasSum (fun n : ℕ ↦ u (-(-((n + 1 : ℕ) : ℤ))))
+      (-verticalLineIntegral eulerIntegrand a / twoPiI) := by
+    convert hasSum_localEulerFactor_shiftedMellin_right χ v hχ f hf 0 a ha using 1
+    · funext n
+      dsimp only [u]
+      simp only [neg_neg, Int.cast_natCast, zpow_natCast, mul_zero, Real.rpow_zero,
+        Complex.ofReal_one, mul_one]
+    · simp only [Complex.ofReal_zero, add_zero]
+  have hneg : HasSum (fun m : ℤ ↦ u (-m))
+      (verticalLineIntegral eulerIntegrand (-a) / twoPiI +
+        (-verticalLineIntegral eulerIntegrand a / twoPiI)) := by
+    refine hL.of_nat_of_neg_add_one ?_
+    simpa only [Nat.cast_add, Nat.cast_one] using hR
+  have hfull : HasSum u
+      (verticalLineIntegral eulerIntegrand (-a) / twoPiI -
+        verticalLineIntegral eulerIntegrand a / twoPiI) := by
+    rw [sub_eq_add_neg, ← neg_div]
+    exact (Equiv.neg ℤ).hasSum_iff.mp hneg
+  exact hfull.tsum_eq
 
 omit hχ hf in
 /-- In the right half-plane a unimodular multiple of `q ^ (-s)` stays away from one. -/
@@ -1209,7 +1944,7 @@ private lemma verticalIntegrable_logMellin (a : ℝ) :
     nlinarith [mul_nonneg hN0 (sub_nonneg.mpr h1)]
 
 open MeasureTheory in
-/-- Paper: Lemma B.4.1.7, p. 611. The Mellin transform times the logarithmic
+/-- Paper: Lemma B.4.1.7, p. 748. The Mellin transform times the logarithmic
 derivative of the unramified Euler factor is integrable on the right vertical line. -/
 theorem verticalIntegrable_localEulerFactor_mellin (a : ℝ) (ha : 0 < a) :
     Complex.VerticalIntegrable eulerIntegrand a := by
@@ -1267,6 +2002,51 @@ theorem verticalIntegrable_localEulerFactor_mellin (a : ℝ) (ha : 0 < a) :
     (Eventually.of_forall fun y ↦ ?_)
   change _ = logMellin f _ * logDeriv (finiteHeckeEulerFactor χ v) _
   rw [hEuler, logDeriv_inv_one_sub_mul_cpow hq hc (hs y)]
+
+open MeasureTheory in
+/-- Paper: Lemma B.4.1.7, p. 748. The Mellin transform times the logarithmic
+derivative of the unramified Euler factor is integrable on the left vertical line. -/
+theorem verticalIntegrable_localEulerFactor_mellin_left (a : ℝ) (ha : 0 < a) :
+    Complex.VerticalIntegrable eulerIntegrand (-a) := by
+  let c : ℂ := χ₀(χ).localValue v
+  let q : ℕ := Ideal.absNorm v.asIdeal
+  let s (y : ℝ) : ℂ := ((-a : ℝ) : ℂ) + (y : ℂ) * Complex.I
+  let w (y : ℝ) : ℂ := c⁻¹ * (q : ℂ) ^ s y
+  let r : ℝ := (q : ℝ) ^ (-a)
+  have hc : ‖c‖ = 1 := norm_ideleClassNormTwist_zero_localValue χ v
+  have hq : 1 < q := NumberField.HeightOneSpectrum.one_lt_absNorm v
+  have hq₀ : 0 < q := zero_lt_one.trans hq
+  have hr : r < 1 :=
+    Real.rpow_lt_one_of_one_lt_of_neg (by exact_mod_cast hq) (neg_neg_of_pos ha)
+  have hre (y : ℝ) : (s y).re = -a := by simp [s]
+  have hnorm (y : ℝ) : ‖w y‖ = r := by
+    dsimp only [w, r]
+    rw [norm_mul, norm_inv, hc, inv_one, one_mul, Complex.norm_natCast_cpow_of_pos hq₀, hre]
+  -- The left-half-plane expansion has geometric ratio of norm `r`.
+  have hden (y : ℝ) : 1 - r ≤ ‖1 - w y‖ := by
+    simpa only [norm_one, hnorm y] using norm_sub_norm_le (1 : ℂ) (w y)
+  have hden₀ (y : ℝ) : 1 - w y ≠ 0 :=
+    norm_pos_iff.mp ((sub_pos.mpr hr).trans_le (hden y))
+  have hs : Continuous s := by
+    dsimp only [s]
+    fun_prop
+  have hw : Continuous w :=
+    continuous_const.mul (hs.const_cpow (Or.inl (Nat.cast_ne_zero.mpr hq₀.ne')))
+  have hcont : Continuous (fun y : ℝ ↦ Complex.log q / (1 - w y)) :=
+    continuous_const.div (continuous_const.sub hw) hden₀
+  have hbound (y : ℝ) : ‖Complex.log q / (1 - w y)‖ ≤ ‖Complex.log q‖ / (1 - r) := by
+    rw [norm_div]
+    exact div_le_div_of_nonneg_left (norm_nonneg _) (sub_pos.mpr hr) (hden y)
+  have hΦ : Integrable (fun y : ℝ ↦ logMellin f (s y)) :=
+    verticalIntegrable_logMellin f hf (-a)
+  have hEuler : finiteHeckeEulerFactor χ v = fun z : ℂ ↦ (1 - c * (q : ℂ) ^ (-z))⁻¹ := by
+    funext z
+    rw [finiteHeckeEulerFactor, ite_eq_left hχ]
+  refine (hΦ.mul_bdd hcont.aestronglyMeasurable (Eventually.of_forall hbound)).congr
+    (Eventually.of_forall fun y ↦ ?_)
+  change _ = logMellin f (s y) * logDeriv (finiteHeckeEulerFactor χ v) (s y)
+  have hne (y : ℝ) : (s y).re ≠ 0 := by rw [hre]; exact neg_ne_zero.mpr ha.ne'
+  rw [hEuler, (logDeriv_inv_one_sub_mul_cpow_of_re_ne_zero hq hc (hne y)).2]
 
 omit hχ hf in
 /-- Powers of `q ^ (-s)` are the values at `-s` of the powers of `q`. -/
@@ -1343,16 +2123,10 @@ private lemma integral_mul_cpow_of_mellinInv_eq {Φ : ℂ → ℂ} {a x : ℝ} {
   unfold mellinInv
   rw [Complex.real_smul, ← mul_assoc, hpi, one_mul]
 
--- TODO(paper-gap): The second equality in (B.4.1.20) and (B.4.1.35) omit
--- the left vertical integral needed for the full residue sum. The right
--- vertical line alone gives only the strictly positive powers of the prime norm.
--- On p. 614 the dropped integral of Φ is 2πi times the test function at one.
-
 open MeasureTheory in
-/-- Paper: Lemma B.4.1.7, p. 611. The negative normalized right-line
-integral is the logarithm of the norm times the local Dirac sum at weight zero.
-Deviation: The single right-line integral in (B.4.1.20) gives only strictly
-positive powers, as follows from the Euler expansion (B.4.2.7) and Mellin inversion. -/
+/-- Paper: Equation (B.4.1.34), p. 751. The strictly positive powers, weighted by
+the character and the logarithm of the prime norm, sum to the negative normalized
+right-line integral. -/
 theorem hasSum_localEulerFactor_cauchyIntegral (a : ℝ) (ha : 0 < a) :
     HasSum (fun m : ℕ ↦ (Real.log q(v) : ℂ) * (χ₀(χ).localValue v) ^ (m + 1) *
       f ((m + 1 : ℕ) * Real.log q(v))) (-verticalLineIntegral eulerIntegrand a / twoPiI) :=
@@ -1416,12 +2190,25 @@ theorem hasSum_localEulerFactor_cauchyIntegral (a : ℝ) (ha : 0 < a) :
     mul_ne_zero two_ne_zero (Complex.ofReal_ne_zero.mpr Real.pi_ne_zero)
   convert hS.mul_left (-(2 * (Real.pi : ℂ))⁻¹) using 1
   · funext m
+    symm
     rw [← mul_assoc, neg_mul_neg, inv_mul_cancel₀ hpi, one_mul]
   · obtain ⟨J, hJ⟩ : ∃ J : ℂ, J = ∫ y : ℝ, eulerIntegrand ((a : ℂ) + (y : ℂ) * Complex.I) :=
       ⟨_, rfl⟩
     change -(Complex.I * ∫ y : ℝ, eulerIntegrand ((a : ℂ) + (y : ℂ) * Complex.I)) / twoPiI = _
     rw [← hJ, neg_div, mul_comm Complex.I J, mul_div_mul_right _ _ Complex.I_ne_zero, neg_mul,
       inv_mul_eq_div]
+
+/-- Paper: Equation (B.4.1.34), p. 751. The nonpositive powers, weighted by the
+character and the logarithm of the prime norm, sum to the normalized left-line
+integral. The term indexed by zero evaluates the multiplicative test at one. -/
+theorem hasSum_localEulerFactor_cauchyIntegral_left (a : ℝ) (ha : 0 < a) :
+    HasSum (fun m : ℕ ↦ (Real.log q(v) : ℂ) * (χ₀(χ).localValue v) ^ (-(m : ℤ)) *
+      f (-(m : ℝ) * Real.log q(v))) (verticalLineIntegral eulerIntegrand (-a) / twoPiI) := by
+  exact hasSum_localEulerFactor_mellin_left χ v hχ f hf a ha
+
+-- Remark B.4.1.8, p. 749, uses `uniformlySchwartzOnStrip_mellin_of_exponentialDecay`,
+-- `UniformlySchwartzOnStrip.verticalTrace_deriv_bound` and `mellin_verticalLp_of_exponentialDecay`
+-- from §B.2. The two identities of (B.4.1.34) above give the separate contour contributions.
 
 end LocalFactor
 
@@ -1469,7 +2256,7 @@ private lemma norm_poleTerm_le_of_two_mul_le {R : ℝ} {z : ℂ} (hz : ‖z‖ �
       field_simp
     _ ≤ 2 * R * (1 / (m : ℝ) ^ 2) * (|(m : ℝ)| * ‖z - (m : ℂ)‖) := by gcongr
 
-/-- Paper: Lemma B.4.1.9, p. 612. The sum of the norms of the regularized
+/-- Paper: Lemma B.4.1.9, p. 749. The sum of the norms of the regularized
 pole terms in (B.4.1.21) converges locally uniformly off the integers. -/
 theorem summableLocallyUniformlyOn_expPoleTerms :
     SummableLocallyUniformlyOn (fun m z ↦ ‖poleTerm m z‖) Complex.integerComplement := by
@@ -1548,7 +2335,7 @@ theorem tsum_poleTerm_eq {z : ℂ} (hz : z ∈ Complex.integerComplement) :
   field_simp
   ring
 
-/-- Paper: Lemma B.4.1.9, p. 612. The reciprocal of one minus the
+/-- Paper: Lemma B.4.1.9, p. 749. The reciprocal of one minus the
 exponential has the regularized partial-fraction expansion (B.4.1.21). -/
 theorem inv_one_sub_exp_eq_mittagLeffler {z : ℂ} (hz : z ∈ Complex.integerComplement) :
     (1 - Complex.exp (twoPiI * z))⁻¹ =
@@ -1583,7 +2370,7 @@ private lemma tsum_poleTerm_eq_of_mittagLeffler {T z S E : ℂ} (hT : T ≠ 0)
       T * (1 / T) * S := by ring
   rw [h, hring, mul_one_div_cancel hT, one_mul]
 
-/-- Paper: Lemma B.4.1.9, p. 612. The norm of the sum of the regularized
+/-- Paper: Lemma B.4.1.9, p. 749. The norm of the sum of the regularized
 pole terms is bounded on each horizontal line of nonzero height, as in (B.4.1.22). -/
 theorem norm_tsum_expPoleTerms_le (a : ℝ) (ha : a ≠ 0) :
     ∃ C > (0 : ℝ), ∀ z : ℂ, z.im = a → ‖∑' m, poleTerm m z‖ ≤ C := by
@@ -1686,10 +2473,7 @@ private lemma summable_inv_norm_sub_int_sq {a : ℝ} (ha : a ≠ 0) {z : ℂ} (h
   rw [← (Equiv.addLeft n).tsum_eq (fun m : ℤ ↦ 1 / ‖z - (m : ℂ)‖ ^ 2), ← tsum_mul_left]
   exact hshift.tsum_le_tsum hterm hmaj
 
--- TODO(paper-gap): The squared reciprocal sum in the proof of (B.4.1.23)
--- omits the index zero, so it is only bounded above by the full periodic sum.
-
-/-- Paper: Lemma B.4.1.9, p. 612. On a horizontal line of nonzero height,
+/-- Paper: Lemma B.4.1.9, p. 749. On a horizontal line of nonzero height,
 the sum of the norms of the pole terms grows at most linearly in the modulus,
 as in (B.4.1.23). -/
 theorem tsum_norm_expPoleTerms_le (a : ℝ) (ha : a ≠ 0) :
@@ -1733,8 +2517,5 @@ theorem tsum_norm_expPoleTerms_le (a : ℝ) (ha : a ≠ 0) :
         rw [tsum_mul_left, tsum_mul_left, summable_inv_sq_nonzero_int.tsum_add hsub]
     _ ≤ ‖z‖ * (1 / 2 * (G + H)) := by gcongr
     _ ≤ (1 / 2 * (G + H) + 1) * ‖z‖ := by nlinarith [norm_nonneg z]
-
--- TODO(paper-gap): The left side of (B.4.1.33) is positive at t = 0, so
--- the asserted majorant needs a constant term.
 
 end RiemannMasullo

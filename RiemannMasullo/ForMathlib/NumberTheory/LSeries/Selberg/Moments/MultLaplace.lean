@@ -34,7 +34,7 @@ private lemma norm_mult_mul_abs_le_two (h y : ℝ) : ‖mult h y‖ * |y| ≤ 2 
 
 /-- Card 40. For h > 0 the squared norm of the window multiplier at y is at most 8e times the
 integral of q exp(−q|y|) from zero to h.
-Replacement for the two frequency ranges in Titchmarsh (10.10.1), pp. 269, 275–276. -/
+Replacement for the two frequency ranges in Titchmarsh (10.10.1), pp. 269, 275–276 of the draft. -/
 theorem mult_laplace (h y : ℝ) (hh : 0 < h) :
     ‖mult h y‖^2 ≤ 8*Real.exp 1 * ∫ q in (0 : ℝ)..h, q*Real.exp (-q*|y|) := by
   -- On [0, m] the damping factor is at least exp(-1).

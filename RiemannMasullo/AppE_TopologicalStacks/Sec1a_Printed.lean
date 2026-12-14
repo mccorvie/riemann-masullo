@@ -6,7 +6,7 @@ import Mathlib.Topology.Compactification.OnePoint.Basic
 /-!
 # Appendix E.1.1: an earlier Lean statement of the coarseness of the k-topology was false
 
-Definition E.1.1.1(2), p. 828, takes the k-closed subsets of the original space `X` and asks
+Definition E.1.1.1(2), p. 1117, takes the k-closed subsets of the original space `X` and asks
 for the coarsest topology on the same carrier in which those subsets are closed. The first
 Lean statement of `isCoarsest_compactlyGenerated` bound the candidate topology as a local
 instance inside the set comprehension, so that `IsKClosed` tested compact Hausdorff probes
@@ -26,7 +26,7 @@ namespace RiemannMasullo
 /-- The statement that `isCoarsest_compactlyGenerated` first made in Lean. The bound topology
 is a local instance, so `IsKClosed` is k-closedness for that topology.
 Reconstruction: This is not a statement of the paper. It is an earlier Lean reading of
-Definition E.1.1.1(2), p. 828, kept with the proof that it is false. -/
+Definition E.1.1.1(2), p. 1117, kept with the proof that it is false. -/
 def isCoarsest_compactlyGenerated_candidateProbes.{u, w} : Prop :=
   ∀ {X : Type w} [tX : TopologicalSpace X],
     IsGreatest {t : TopologicalSpace X | ∀ s : Set X, IsKClosed.{u} s → IsClosed[t] s}

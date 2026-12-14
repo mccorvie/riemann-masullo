@@ -12,7 +12,7 @@ import RiemannMasullo.ForMathlib.Analysis.Normed.Ring.InfiniteSum
 /-!
 # Small-norm estimates for S-local adelic theta
 
-Masullo, §2.4, pp. 106–116. As in §2.3, the Lean place set records the
+Masullo, §2.4, p. 70. As in §2.3, the Lean place set records the
 finite places only. All archimedean places are included in `SAdeleRing`.
 -/
 
@@ -28,18 +28,13 @@ variable (F : Type*) [Field F] [NumberField F] (S : Finset (HeightOneSpectrum (�
 local notation "Iₛ" => (SAdeleRing F S)ˣ
 local notation "ℬₛ" => SchwartzBruhat (Multiplicative (SAdeleRing F S))
 local notation "J₁" => MonoidHom.ker (sIdeleQuotientNorm F S)
+local notation "μ₁" => sLocalNormOneQuotientMeasure F S
 local notation "classOf" => (QuotientGroup.mk : Iₛ → SIdeleQuotient F S)
 local notation "normℝ[" K "," V "]" =>
   fun (g : (SAdeleRing K V)ˣ) ↦ ((Units.val (sIdeleNorm K V g) : ℝ≥0) : ℝ)
 local notation "smallNorm[" K "," V "]" => comap normℝ[K, V] (𝓝[>] (0 : ℝ))
 
--- As in §2.3, the homogeneous operator takes its Haar measure as a parameter.
 local instance : MeasurableSpace J₁ := borel _
-
--- TODO(paper-gap): Lemma 2.4.1.2 prints C in (2.4.1.3) after quantifying Cφ.
--- A coefficient depending only on T, M, N and the bases fails for
--- M = 1, N = 2, a₁ = 2, T = 1 and φ(t) = K on (0, 1), zero for t ≥ 1.
--- At t = 2⁻ⁿ the sum is K n, so the coefficient must be at least K / log 2.
 
 /-- A bounded function with power decay has a single majorant for all decay exponents
 between zero and one. -/
@@ -96,12 +91,12 @@ private theorem geometric_grid_factor_bound {b L : ℝ} (hb : 0 < b) (hL : 1 ≤
       rw [inv_div, one_add_mul, div_eq_inv_mul]
       linarith
 
-/-- The geometric grid estimate, including the zero-dimensional grid. -/
-private theorem geometric_grid_log_bound (M N : ℕ) (hN : 1 < N)
+/-- The geometric grid estimate below `exp (-1)`, including the zero-dimensional grid. -/
+private theorem geometric_grid_log_bound_exp_neg_one (M N : ℕ) (hN : 1 < N)
     (a : Fin M → ℝ) (ha : ∀ i, 1 < a i) (φ : ℝ → ℂ)
     (hbounded : ∃ C : ℝ, 0 < C ∧ ∀ t : ℝ, 0 < t → ‖φ t‖ ≤ C)
     (hdecay : ∃ A T : ℝ, 0 < A ∧ 0 < T ∧ ∀ t : ℝ, T ≤ t → ‖φ t‖ ≤ A * (t ^ N)⁻¹) :
-    ∃ T₀ Cφ : ℝ, 0 < T₀ ∧ 0 < Cφ ∧ ∀ t : ℝ, 0 < t → t < T₀ →
+    ∃ Cφ : ℝ, 0 < Cφ ∧ ∀ t : ℝ, 0 < t → t < Real.exp (-1) →
       let term : (Fin M → ℕ) → ℝ := fun k ↦ ‖φ ((∏ i, a i ^ k i) * t)‖
       Summable term ∧ (∑' k, term k) ≤ Cφ * |Real.log t| ^ M := by
   obtain ⟨C, hC, hb⟩ := hbounded
@@ -112,7 +107,7 @@ private theorem geometric_grid_log_bound (M N : ℕ) (hN : 1 < N)
   have hapos (i : Fin M) : 0 < a i := zero_lt_one.trans (ha i)
   let P := ∏ i, (1 + (b i)⁻¹)
   have hP : 0 < P := Finset.prod_pos fun i _ ↦ by have := hbpos i; positivity
-  refine ⟨Real.exp (-1), D * Real.exp 1 * P, Real.exp_pos _, by positivity, ?_⟩
+  refine ⟨D * Real.exp 1 * P, by positivity, ?_⟩
   intro t ht ht₀
   -- Choose the decay exponent 1/L so that the factor from t is exactly exp(1).
   let L := -Real.log t
@@ -159,22 +154,17 @@ private theorem geometric_grid_log_bound (M N : ℕ) (hN : 1 < N)
         (fun i _ ↦ geometric_grid_factor_bound (hbpos i) hL)
     _ = P * L ^ M := by simp [P, Finset.prod_mul_distrib]
 
-/-- Paper: Lemma 2.4.1.2, p. 107. For a bounded function with power decay
-at infinity, the sum of the norms over the multiplicative grid with M bases
-greater than one converges and is bounded by a constant times the Mth power
-of the absolute log near zero.
-Deviation: Equation (2.4.1.3) uses the existentially quantified constant
-`Cφ`. The real-domain function is used only at positive arguments, and
-summability is explicit. -/
-theorem summable_geometric_grid_log_bound (M N : ℕ) (hM : 1 ≤ M) (hN : 1 < N)
+/-- The geometric grid estimate, including the zero-dimensional grid. -/
+private theorem geometric_grid_log_bound (M N : ℕ) (hN : 1 < N)
     (a : Fin M → ℝ) (ha : ∀ i, 1 < a i) (φ : ℝ → ℂ)
     (hbounded : ∃ C : ℝ, 0 < C ∧ ∀ t : ℝ, 0 < t → ‖φ t‖ ≤ C)
     (hdecay : ∃ A T : ℝ, 0 < A ∧ 0 < T ∧ ∀ t : ℝ, T ≤ t → ‖φ t‖ ≤ A * (t ^ N)⁻¹) :
     ∃ T₀ Cφ : ℝ, 0 < T₀ ∧ 0 < Cφ ∧ ∀ t : ℝ, 0 < t → t < T₀ →
       let term : (Fin M → ℕ) → ℝ := fun k ↦ ‖φ ((∏ i, a i ^ k i) * t)‖
       Summable term ∧ (∑' k, term k) ≤ Cφ * |Real.log t| ^ M := by
-  clear hM
-  exact geometric_grid_log_bound M N hN a ha φ hbounded hdecay
+  obtain ⟨Cφ, hCφ, hbound⟩ :=
+    geometric_grid_log_bound_exp_neg_one M N hN a ha φ hbounded hdecay
+  exact ⟨Real.exp (-1), Cφ, Real.exp_pos _, hCφ, hbound⟩
 
 /-! ## The rational number field -/
 
@@ -315,14 +305,14 @@ private theorem rat_sUnit_grid (R : S → ℝ) (e : Fin S.card ≃ S) :
   change ‖(y u).val.1 w‖ * Q = (∏ i, q i ^ n u i) * ratNorm g
   rw [← hQ, ← mul_assoc, ← rat_sIdeleNorm_eq, rat_sIdeleNorm_unit_mul, mul_comm]
 
-/-- Compact finite support and quadratic archimedean decay suffice for the
-logarithmic growth bound on the sum over rational S-units. -/
-private theorem rat_sUnit_sum_log_growth (f : A → ℂ) (R : S → ℝ) (B₀ B₂ : ℝ)
+/-- Compact finite support and quadratic archimedean decay give the logarithmic
+growth bound on the rational S-unit sum throughout the range below `exp (-1)`. -/
+private theorem rat_sUnit_sum_log_growth_exp_neg_one (f : A → ℂ) (R : S → ℝ) (B₀ B₂ : ℝ)
     (hR : ∀ x, (¬ ∀ v, ‖x.2 v‖ ≤ R v) → f x = 0)
     (h₀ : ∀ x, ‖f x‖ ≤ B₀)
     (h₂ : ∀ x, ‖f x‖ * ‖x.1 w‖ ^ 2 ≤ B₂) :
-    (fun g : Aˣ ↦ ∑' u : U, f (unitAtS u * g).val) =O[smallNorm[ℚ, S]]
-      (fun g ↦ |Real.log (ratNorm g)| ^ S.card) := by
+    ∃ C : ℝ, 0 < C ∧ ∀ g : Aˣ, 0 < ratNorm g → ratNorm g < Real.exp (-1) →
+      ‖∑' u : U, f (unitAtS u * g).val‖ ≤ C * |Real.log (ratNorm g)| ^ S.card := by
   classical
   let e : Fin S.card ≃ S := S.equivFin.symm
   let q : Fin S.card → ℝ := fun i ↦ (e i).val.asIdeal.absNorm
@@ -334,16 +324,15 @@ private theorem rat_sUnit_sum_log_growth (f : A → ℂ) (R : S → ℝ) (B₀ B
   let φ (t : ℝ) : ℂ := (D * ((max 1 t) ^ 2)⁻¹ : ℝ)
   have hφ (t : ℝ) : ‖φ t‖ = D * ((max 1 t) ^ 2)⁻¹ := by
     rw [Complex.norm_real, Real.norm_of_nonneg (by positivity)]
-  obtain ⟨T, C, hT, _, hseries⟩ := geometric_grid_log_bound S.card 2 (by decide) q hq φ
+  obtain ⟨C, hC, hseries⟩ :=
+    geometric_grid_log_bound_exp_neg_one S.card 2 (by decide) q hq φ
     ⟨D, hD, fun t _ ↦ by
       rw [hφ]
       have hp : 1 ≤ (max 1 t) ^ 2 := one_le_pow₀ (le_max_left _ _)
       exact mul_le_of_le_one_right hD.le ((inv_le_one₀ (zero_lt_one.trans_le hp)).mpr hp)⟩
     ⟨D, 1, hD, zero_lt_one, fun t ht ↦ by rw [hφ, max_eq_right ht]⟩
-  refine IsBigO.of_bound (2 * C) (mem_comap.mpr ⟨Set.Ioo 0 T, Ioo_mem_nhdsGT hT, ?_⟩)
-  intro g hg
-  have hg' : ratNorm g ∈ Set.Ioo 0 T := hg
-  obtain ⟨hseriesSummable, hseriesBound⟩ := hseries (ratNorm g) hg'.1 hg'.2
+  refine ⟨2 * C, mul_pos (by norm_num) hC, fun g hg hg₀ ↦ ?_⟩
+  obtain ⟨hseriesSummable, hseriesBound⟩ := hseries (ratNorm g) hg hg₀
   let P : Set U := {u | ∀ v, ‖(unitAtS u * g).val.2 v‖ ≤ R v}
   obtain ⟨index, hindex⟩ := hgrid g
   let term (u : U) := f (unitAtS u * g).val
@@ -375,8 +364,7 @@ private theorem rat_sUnit_sum_log_growth (f : A → ℂ) (R : S → ℝ) (B₀ B
   have hall : Summable (fun u ↦ ‖term u‖) := by
     have h := (summable_subtype_iff_indicator (s := P) (f := fun u ↦ ‖term u‖)).mp hsub
     rwa [Set.indicator_eq_self.mpr hsupport] at h
-  change ‖∑' u, term u‖ ≤ (2 * C) * ‖|Real.log (ratNorm g)| ^ S.card‖
-  rw [Real.norm_of_nonneg (pow_nonneg (abs_nonneg _) _)]
+  change ‖∑' u, term u‖ ≤ (2 * C) * |Real.log (ratNorm g)| ^ S.card
   calc
     ‖∑' u, term u‖ ≤ ∑' u, ‖term u‖ := norm_tsum_le_tsum_norm hall
     _ = ∑' u : P, ‖term u.val‖ := (tsum_subtype_eq_of_support_subset hsupport).symm
@@ -389,28 +377,45 @@ private theorem rat_sUnit_sum_log_growth (f : A → ℂ) (R : S → ℝ) (B₀ B
       rw [mul_assoc]
       exact mul_le_mul_of_nonneg_left hseriesBound (by positivity)
 
-/-- Paper: Proposition 2.4.1.1, p. 107. Over the rationals the theta
-function grows at most as the absolute log norm to the number of finite
-places in S, uniformly as the S-idelic norm tends to zero from above. -/
+/-- Compact finite support and quadratic archimedean decay suffice for the
+logarithmic growth bound on the sum over rational S-units. -/
+private theorem rat_sUnit_sum_log_growth (f : A → ℂ) (R : S → ℝ) (B₀ B₂ : ℝ)
+    (hR : ∀ x, (¬ ∀ v, ‖x.2 v‖ ≤ R v) → f x = 0)
+    (h₀ : ∀ x, ‖f x‖ ≤ B₀)
+    (h₂ : ∀ x, ‖f x‖ * ‖x.1 w‖ ^ 2 ≤ B₂) :
+    (fun g : Aˣ ↦ ∑' u : U, f (unitAtS u * g).val) =O[smallNorm[ℚ, S]]
+      (fun g ↦ |Real.log (ratNorm g)| ^ S.card) := by
+  obtain ⟨C, _, hbound⟩ := rat_sUnit_sum_log_growth_exp_neg_one S f R B₀ B₂ hR h₀ h₂
+  refine IsBigO.of_bound C
+    (mem_comap.mpr ⟨Set.Ioo 0 (Real.exp (-1)), Ioo_mem_nhdsGT (Real.exp_pos _), ?_⟩)
+  intro g hg
+  have hg' : ratNorm g ∈ Set.Ioo 0 (Real.exp (-1)) := hg
+  change ‖∑' u : U, f (unitAtS u * g).val‖ ≤ C * ‖|Real.log (ratNorm g)| ^ S.card‖
+  rw [Real.norm_of_nonneg (pow_nonneg (abs_nonneg _) _)]
+  exact hbound g hg'.1 hg'.2
+
+/-- Paper: Proposition 2.4.1.1, p. 71. For a rational S-idele of norm between zero and
+`exp (-1)`, theta is bounded by a positive constant times the absolute logarithm of
+the norm raised to the number of finite places in S. -/
 theorem sLocalAdelicTheta_rat_log_growth (f : SchwartzBruhat (Multiplicative (SAdeleRing ℚ S))) :
-    (fun g ↦ sLocalAdelicTheta ℚ S f g) =O[smallNorm[ℚ, S]]
-      (fun g ↦ |Real.log (normℝ[ℚ, S] g)| ^ S.card) := by
-  have htheta : (fun g : Aˣ ↦ sLocalAdelicTheta ℚ S f g) =
-      (fun g : Aˣ ↦ ∑' u : U, f (Multiplicative.ofAdd (unitAtS u * g).val)) :=
-    funext (sLocalAdelicTheta_apply ℚ S f)
-  rw [htheta]
+    ∃ C : ℝ, 0 < C ∧ ∀ g : Aˣ, 0 < ratNorm g → ratNorm g < Real.exp (-1) →
+      ‖sLocalAdelicTheta ℚ S f g‖ ≤ C * |Real.log (ratNorm g)| ^ S.card := by
   obtain ⟨K, hK, hsupport, hdecay⟩ := sAdeleSchwartz_exists_decay_bound ℚ S f
   have hcoord (v : S) : ∃ r : ℝ, ∀ x ∈ K, ‖x v‖ ≤ r :=
     hK.exists_bound_of_continuousOn (continuous_apply v).continuousOn
   choose R hR using hcoord
   obtain ⟨B₀, _, h₀⟩ := hdecay 0
   obtain ⟨B₂, _, h₂⟩ := hdecay 2
-  refine rat_sUnit_sum_log_growth S (fun x ↦ f (Multiplicative.ofAdd x)) R B₀ B₂ ?_ ?_ ?_
-  · exact fun x hx ↦ hsupport x (fun hxK ↦ hx (fun v ↦ hR v x.2 hxK))
-  · intro x
+  have h₀' (x : A) : ‖f (Multiplicative.ofAdd x)‖ ≤ B₀ := by
     simpa only [pow_zero, mul_one] using h₀ x
-  · intro x
+  have h₂' (x : A) : ‖f (Multiplicative.ofAdd x)‖ * ‖x.1 w‖ ^ 2 ≤ B₂ := by
     simpa only [rat_arch_norm_eq x.1] using h₂ x
+  obtain ⟨C, hC, hbound⟩ := rat_sUnit_sum_log_growth_exp_neg_one S
+    (fun x ↦ f (Multiplicative.ofAdd x)) R B₀ B₂
+    (fun x hx ↦ hsupport x (fun hxK ↦ hx (fun v ↦ hR v x.2 hxK))) h₀' h₂'
+  exact ⟨C, hC, fun g hg hg₀ ↦ by
+    rw [sLocalAdelicTheta_apply]
+    exact hbound g hg hg₀⟩
 
 /-- Haar measure on the norm-one S-idele classes is finite because the quotient norm is proper. -/
 private theorem normOneSIdeleQuotient_isFiniteMeasure
@@ -421,6 +426,20 @@ private theorem normOneSIdeleQuotient_isFiniteMeasure
     isCompact_iff_compactSpace.mp
       ((isProperMap_sIdeleQuotientNorm K V).isCompact_preimage (isCompact_singleton (x := 1)))
   exact ⟨isCompact_univ.measure_lt_top⟩
+
+/-- The character integral is bounded by the theta bound on its norm fiber times the Haar mass. -/
+private theorem theta_integral_le_of_norm_fiber {I C H : Type*} [Monoid C] [MeasurableSpace H]
+    (μ : Measure H) [IsFiniteMeasure μ] (q : I → C) (hq : Function.Surjective q)
+    (n : C →* ℝ≥0ˣ) (r : I → ℝ) (hr : ∀ g, r g = (↑↑(n (q g)) : ℝ))
+    (u : H → C) (hu : ∀ h, n (u h) = 1) (ω : H → Circle)
+    (θ : I → ℂ) (θq : C → ℂ) (hθq : ∀ g, θq (q g) = θ g)
+    (g : I) (D : ℝ) (hbound : ∀ k, r k = r g → ‖θ k‖ ≤ D) :
+    ‖∫ h, θq (q g * u h) * (ω h : ℂ) ∂μ‖ ≤ D * μ.real Set.univ := by
+  apply norm_integral_le_of_norm_le_const
+  refine Eventually.of_forall fun h ↦ ?_
+  obtain ⟨k, hk⟩ := hq (q g * u h)
+  have heq : r k = r g := by rw [hr k, hr g, hk, map_mul, hu, mul_one]
+  simpa only [norm_mul, Circle.norm_coe, mul_one, ← hk, hθq] using hbound k heq
 
 /-- The homogeneous theta average inherits a bound that depends only on the norm
 when its translates by norm-one classes stay in the same norm fiber. -/
@@ -436,56 +455,109 @@ private theorem theta_integral_log_growth {I C H : Type*} [Monoid C] [Measurable
   obtain ⟨B, hB⟩ := hθ
   refine ⟨B * μ.real Set.univ, ?_⟩
   filter_upwards [hB] with t ht g hg
-  have hpoint (h : H) : ‖θq (q g * u h) * (ω h : ℂ)‖ ≤ B * ‖|Real.log (r g)| ^ M‖ := by
-    obtain ⟨k, hk⟩ := hq (q g * u h)
-    have heq : r k = r g := by rw [hr k, hr g, hk, map_mul, hu, mul_one]
-    simpa only [norm_mul, Circle.norm_coe, mul_one, ← hk, hθq, ← heq] using
-      ht k (heq.trans hg)
-  exact (norm_integral_le_of_norm_le_const (μ := μ) (.of_forall hpoint)).trans_eq
+  have hpoint (k : I) (hk : r k = r g) : ‖θ k‖ ≤ B * ‖|Real.log (r g)| ^ M‖ := by
+    simpa only [hk] using ht k (hk.trans hg)
+  exact (theta_integral_le_of_norm_fiber μ q hq n r hr u hu ω θ θq hθq g _ hpoint).trans_eq
     (mul_right_comm _ _ _)
 
-/-- Paper: Proposition 2.4.1.1, pp. 107, 110. Over the rationals the same
-logarithmic growth bound holds for homogeneous theta for each continuous
-character of the norm-one S-idele classes.
-Deviation: As in §2.3, the Haar measure on those classes is explicit. -/
+/-- Paper: Proposition 2.4.1.1, p. 71. One positive constant
+bounds ordinary theta and every character average on the same range of rational S-ideles. -/
 theorem sLocalHomogeneousAdelicTheta_rat_log_growth
-    (μ : Measure ↥(MonoidHom.ker (sIdeleQuotientNorm ℚ S))) [Measure.IsHaarMeasure μ]
-    (ω : PontryaginDual ↥(MonoidHom.ker (sIdeleQuotientNorm ℚ S)))
     (f : SchwartzBruhat (Multiplicative (SAdeleRing ℚ S))) :
-    (fun g ↦ sLocalHomogeneousAdelicTheta ℚ S μ ω f (QuotientGroup.mk g)) =O[smallNorm[ℚ, S]]
-      (fun g ↦ |Real.log (normℝ[ℚ, S] g)| ^ S.card) := by
-  have hfinite : IsFiniteMeasure μ := normOneSIdeleQuotient_isFiniteMeasure ℚ S μ
+    ∃ C : ℝ, 0 < C ∧ ∀ g : Aˣ, 0 < ratNorm g → ratNorm g < Real.exp (-1) →
+      ‖sLocalAdelicTheta ℚ S f g‖ ≤ C * |Real.log (ratNorm g)| ^ S.card ∧
+      ∀ ω : PontryaginDual ↥(MonoidHom.ker (sIdeleQuotientNorm ℚ S)),
+        ‖sLocalHomogeneousAdelicTheta ℚ S ω f (QuotientGroup.mk g)‖ ≤
+          C * |Real.log (ratNorm g)| ^ S.card := by
+  obtain ⟨B, hB, hbound⟩ := sLocalAdelicTheta_rat_log_growth S f
+  let μ := sLocalNormOneQuotientMeasure ℚ S
+  let : IsFiniteMeasure μ := normOneSIdeleQuotient_isFiniteMeasure ℚ S μ
   let q : Aˣ → SIdeleQuotient ℚ S := QuotientGroup.mk
-  have hq : Function.Surjective q := QuotientGroup.mk_surjective
-  exact theta_integral_log_growth μ q hq (sIdeleQuotientNorm ℚ S) ratNorm
-    (fun g ↦ congrArg (fun t : ℝ≥0ˣ ↦ (↑↑t : ℝ)) (sIdeleQuotientNorm_mk ℚ S g).symm)
-    Subtype.val (fun h ↦ h.property) (fun h ↦ ω h) (fun g ↦ sLocalAdelicTheta ℚ S f g)
-    (sLocalAdelicThetaOnClasses ℚ S f) (sLocalAdelicThetaOnClasses_mk ℚ S f) S.card
-    (sLocalAdelicTheta_rat_log_growth S f)
+  let n := sIdeleQuotientNorm ℚ S
+  have hr (g : Aˣ) : ratNorm g = (↑↑(n (q g)) : ℝ) :=
+    congrArg (fun t : ℝ≥0ˣ ↦ (t.val : ℝ)) (sIdeleQuotientNorm_mk ℚ S g).symm
+  let m := max 1 (μ.real Set.univ)
+  have hm : 1 ≤ m := le_max_left _ _
+  refine ⟨B * m, mul_pos hB (zero_lt_one.trans_le hm), fun g hg hg₀ ↦ ⟨?_, ?_⟩⟩
+  · exact (hbound g hg hg₀).trans
+      (mul_le_mul_of_nonneg_right (le_mul_of_one_le_right hB.le hm) (pow_nonneg (abs_nonneg _) _))
+  · intro ω
+    rw [sLocalHomogeneousAdelicTheta_apply]
+    have hpoint (k : Aˣ) (hk : ratNorm k = ratNorm g) :
+        ‖sLocalAdelicTheta ℚ S f k‖ ≤ B * |Real.log (ratNorm g)| ^ S.card := by
+      simpa only [hk] using hbound k (hk ▸ hg) (hk ▸ hg₀)
+    calc
+      _ ≤ (B * |Real.log (ratNorm g)| ^ S.card) * μ.real Set.univ :=
+        theta_integral_le_of_norm_fiber μ q QuotientGroup.mk_surjective n ratNorm hr
+          Subtype.val (fun h ↦ h.property) (fun h ↦ ω h)
+          (fun k ↦ sLocalAdelicTheta ℚ S f k) (sLocalAdelicThetaOnClasses ℚ S f)
+          (sLocalAdelicThetaOnClasses_mk ℚ S f) g _ hpoint
+      _ ≤ (B * m) * |Real.log (ratNorm g)| ^ S.card := by
+        rw [mul_right_comm B]
+        exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left (le_max_right _ _) hB.le)
+          (pow_nonneg (abs_nonneg _) _)
 
 end Rat
 
--- TODO(paper-gap): The geometric series in (2.4.1.5) has an unrounded
--- lower endpoint, and (2.4.1.8) loses a factor in the power of T. The
--- reduction in (2.4.1.14) changes the local support condition. The
--- application on p. 109 omits S = {∞}, where the S-units are {±1}.
--- TODO(paper-gap): The p. 110 ergodicity assertion fails for S = {∞, p} over ℚ.
--- On Hₚ with nonzero real coordinate, log |x| modulo log p is invariant.
--- Theta can be bounded at zero, for instance when S = {∞} over ℚ. Its
--- Mellin integral there fails to converge uniformly on the entire open
--- right half-plane, even for the real Gaussian with trivial character.
+-- The grid argument includes dimension zero, so it can omit the paper's lower bound on M.
+set_option linter.unusedVariables false in
+/-- Paper: Lemma 2.4.1.2, p. 71. For fixed grid bases, decay exponent, and bounds
+`C, A, T`, one positive cutoff and constant work for every admissible function on
+the positive reals. The sum of norms over the grid converges and satisfies (2.4.1.3). -/
+theorem summable_geometric_grid_log_bound (M N : ℕ) (hM : 1 ≤ M) (hN : 1 < N)
+    (a : Fin M → ℝ≥0ˣ) (ha : ∀ i, 1 < (a i).val)
+    (C A T : ℝ) (hC : 0 < C) (hA : 0 < A) (hT : 0 < T) :
+    ∃ T₀ Cφ : ℝ, 0 < T₀ ∧ 0 < Cφ ∧ ∀ φ : ℝ≥0ˣ → ℂ,
+      (∀ t, ‖φ t‖ ≤ C) →
+      (∀ t : ℝ≥0ˣ, T ≤ (t.val : ℝ) → ‖φ t‖ ≤ A * ((t.val : ℝ) ^ N)⁻¹) →
+      ∀ t : ℝ≥0ˣ, (t.val : ℝ) < T₀ →
+        let term := fun k : Fin M → ℕ ↦ ‖φ ((∏ i, a i ^ k i) * t)‖
+        Summable term ∧ (∑' k, term k) ≤ Cφ * |Real.log (t.val : ℝ)| ^ M := by
+  -- All admissible functions are dominated by the same real-valued function.
+  let ψ (y : ℝ) : ℂ := ((if T ≤ y then min C (A * (y ^ N)⁻¹) else C) : ℝ)
+  have hψ (y : ℝ) : ‖ψ y‖ = if T ≤ y then min C (A * (y ^ N)⁻¹) else C := by
+    rw [Complex.norm_real, Real.norm_of_nonneg]
+    split
+    · rename_i hy
+      have := hT.trans_le hy
+      positivity
+    · exact hC.le
+  let aℝ (i : Fin M) : ℝ := (a i).val
+  have haℝ (i : Fin M) : 1 < aℝ i := by
+    change (1 : ℝ) < ((a i).val : ℝ)
+    exact_mod_cast ha i
+  obtain ⟨T₀, Cφ, hT₀, hCφ, hgrid⟩ := geometric_grid_log_bound M N hN aℝ haℝ ψ
+    ⟨C, hC, fun y _ ↦ by
+      rw [hψ]
+      split
+      · exact min_le_left _ _
+      · exact le_rfl⟩
+    ⟨A, T, hA, hT, fun y hy ↦ by rw [hψ, ite_eq_left hy]; exact min_le_right _ _⟩
+  refine ⟨T₀, Cφ, hT₀, hCφ, fun φ hb hd t ht ↦ ?_⟩
+  obtain ⟨hs, hsum⟩ := hgrid (t.val : ℝ) (NNReal.coe_pos.mpr (Units.zero_lt t)) ht
+  let valℝ : ℝ≥0ˣ →* ℝ := NNReal.toRealHom.toMonoidHom.comp (Units.coeHom ℝ≥0)
+  have hle (k : Fin M → ℕ) :
+      ‖φ ((∏ i, a i ^ k i) * t)‖ ≤ ‖ψ ((∏ i, aℝ i ^ k i) * (t.val : ℝ))‖ := by
+    let u := (∏ i, a i ^ k i) * t
+    have hu : valℝ u = (∏ i, aℝ i ^ k i) * (t.val : ℝ) := by
+      dsimp only [u]
+      rw [map_mul, map_prod]
+      simp only [map_pow]
+      rfl
+    change ‖φ u‖ ≤ _
+    rw [← hu, hψ]
+    by_cases hTu : T ≤ valℝ u
+    · rw [ite_eq_left hTu]
+      exact le_min (hb u) (hd u hTu)
+    · rw [ite_eq_right hTu]
+      exact hb u
+  have hφ := hs.of_nonneg_of_le (fun k ↦ norm_nonneg _) hle
+  exact ⟨hφ, (hφ.tsum_le_tsum hle hs).trans hsum⟩
 
 /-! ## The general case -/
 
 local notation "normℝ" => normℝ[F, S]
 local notation "smallNorm" => smallNorm[F, S]
-
--- TODO(paper-gap): In the proof of Theorem 2.4.2.1, (2.4.2.2) leaves x∞
--- free on the right after taking the supremum on the left. Equation
--- (2.4.2.3) fails for the real Gaussian times the local integer indicators
--- at 2 and 3. The count of S-unit multiples in a fixed real annulus
--- outside the ball can grow without bound. The averaged estimate
--- (2.4.2.4) alone does not give a pointwise bound.
 
 section LogGrowth
 
@@ -652,15 +724,17 @@ set_option quotPrecheck false in
 local notation "Aᶠₛ" => (∀ v : S, HeightOneSpectrum.adicCompletion F (Subtype.val v))
 local notation "arch" => InfiniteAdeleRing.ringEquiv_mixedSpace F
 
-/-- Compact support at the finite places and bounds on the unweighted and
-first-order weighted archimedean suprema control the theta series. The
-constant depends only on the compact set of finite coordinates. -/
-private theorem sLocalTheta_log_weighted_bound (K : Set Aᶠₛ) (hK : IsCompact K) :
+/-- The shell count bounds the sum of norms of S-unit translates by the unweighted and
+first-order weighted archimedean suprema. The constant depends only on the compact
+set of finite coordinates supporting the test function. -/
+private theorem sLocalTheta_sum_norm_log_weighted_bound (K : Set Aᶠₛ) (hK : IsCompact K) :
     ∃ C : ℝ, 0 ≤ C ∧ ∀ (f : ℬₛ) (A : ℝ), 0 ≤ A →
       (∀ x : SAdeleRing F S, x.2 ∉ K → f (Multiplicative.ofAdd x) = 0) →
       (∀ x : SAdeleRing F S, ‖f (Multiplicative.ofAdd x)‖ ≤ A) →
       (∀ x : SAdeleRing F S, ‖f (Multiplicative.ofAdd x)‖ * ‖arch x.1‖ ≤ A) →
-      ∀ g : Iₛ, ‖sLocalAdelicTheta F S f g‖ ≤ C * A * (1 + |Real.log (normℝ g)|) ^ sRank := by
+      ∀ g : Iₛ,
+        let term := fun u : Uₛ ↦ ‖f (Multiplicative.ofAdd (unitAtS u * g).val)‖
+        Summable term ∧ (∑' u, term u) ≤ C * A * (1 + |Real.log (normℝ g)|) ^ sRank := by
   classical
   refine (sUnit_log_box_count F S).elim fun D hDcount ↦ ?_
   have hD := hDcount.1
@@ -770,8 +844,7 @@ private theorem sLocalTheta_log_weighted_bound (K : Set Aᶠₛ) (hK : IsCompact
           (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (by positivity) hbase _) hD.le)
           (by positivity)
       _ = _ := by dsimp [M, m]; rw [mul_pow, mul_pow]; ring
-  refine (congrArg norm (sLocalAdelicTheta_apply F S f g)).le.trans
-    ((norm_tsum_le_tsum_norm hs).trans ?_)
+  refine ⟨hs, ?_⟩
   change (∑' u, term u) ≤ _
   have heq : D * (H + 3) ^ sRank * (∑' j, m j) * A * L ^ sRank = ∑' j, M * m j := by
     rw [tsum_mul_left]
@@ -798,7 +871,22 @@ private theorem sLocalTheta_log_weighted_bound (K : Set Aᶠₛ) (hK : IsCompact
       exact mul_le_mul_of_nonneg_right (by exact_mod_cast Finset.card_le_card hsub) (by positivity)
     _ ≤ _ := hweight j
 
-/-- Paper: Theorem 2.4.2.1, p. 111. Below S-idelic norm one, the theta
+/-- Compact support at the finite places and bounds on the unweighted and
+first-order weighted archimedean suprema control the theta series. The
+constant depends only on the compact set of finite coordinates. -/
+private theorem sLocalTheta_log_weighted_bound (K : Set Aᶠₛ) (hK : IsCompact K) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ (f : ℬₛ) (A : ℝ), 0 ≤ A →
+      (∀ x : SAdeleRing F S, x.2 ∉ K → f (Multiplicative.ofAdd x) = 0) →
+      (∀ x : SAdeleRing F S, ‖f (Multiplicative.ofAdd x)‖ ≤ A) →
+      (∀ x : SAdeleRing F S, ‖f (Multiplicative.ofAdd x)‖ * ‖arch x.1‖ ≤ A) →
+      ∀ g : Iₛ, ‖sLocalAdelicTheta F S f g‖ ≤ C * A * (1 + |Real.log (normℝ g)|) ^ sRank := by
+  obtain ⟨C, hC, hbound⟩ := sLocalTheta_sum_norm_log_weighted_bound F S K hK
+  refine ⟨C, hC, fun f A hA hsupport h₀ h₁ g ↦ ?_⟩
+  obtain ⟨hs, hsum⟩ := hbound f A hA hsupport h₀ h₁ g
+  rw [sLocalAdelicTheta_apply]
+  exact (norm_tsum_le_tsum_norm hs).trans hsum
+
+/-- Paper: Theorem 2.4.2.1, p. 75. Below S-idelic norm one, the theta
 function is bounded by a constant times the absolute log norm to the
 power `|S| - 1`, plus an additive constant. Both constants are uniform
 on a bounded set of Schwartz–Bruhat functions. -/
@@ -880,6 +968,98 @@ theorem sLocalAdelicTheta_log_growth_bounded (B : Set ℬₛ) (hB : IsVonNBounde
       mul_le_mul_of_nonneg_left (add_pow_le zero_le_one (abs_nonneg _) _) hC.1.le
     _ = _ := by rw [one_pow]; ring
 
+/-- Paper: Remark 2.4.2.2, p. 76. Equation (2.4.2.4) bounds the sum of the
+absolute values of the S-unit translates uniformly over a bounded test family,
+including at norm one. -/
+theorem sLocalAdelicTheta_sum_norm_log_growth_bounded (B : Set ℬₛ) (hB : IsVonNBounded ℂ B) :
+    ∃ C : ℝ, 0 < C ∧ ∀ f ∈ B, ∀ g : Iₛ, normℝ g ≤ 1 →
+      (∑' u : Uₛ, ‖f (Multiplicative.ofAdd (unitAtS u * g).val)‖) ≤
+        C * (1 - Real.log (normℝ g)) ^ sRank := by
+  let G := Multiplicative (SAdeleRing F S)
+  let (v : S) : SecondCountableTopology (v.val.adicCompletion F) :=
+    secondCountable_adicCompletion F v.val
+  let (w : InfinitePlace F) : SecondCountableTopology w.Completion :=
+    (InfinitePlace.Completion.isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
+  let (v : S) : LocallyCompactSpace (v.val.adicCompletion F) :=
+    locallyCompactSpace_adicCompletion v.val
+  let : SecondCountableTopology G := inferInstanceAs (SecondCountableTopology
+    (((w : InfinitePlace F) → w.Completion) × ((v : S) → v.val.adicCompletion F)))
+  let : T2Space G := inferInstanceAs
+    (T2Space (((w : InfinitePlace F) → w.Completion) × ((v : S) → v.val.adicCompletion F)))
+  let : LocallyCompactSpace G := inferInstanceAs
+    (LocallyCompactSpace (InfiniteAdeleRing F × ((v : S) → v.val.adicCompletion F)))
+  obtain ⟨a, e, E, hE, hEB⟩ := schwartzBruhat_bounded_image_stage (G := G) hB
+  obtain ⟨K, hK, hsupport⟩ := sAdeleStage_exists_compact_finite F S a
+  obtain ⟨r₀, hr₀, h₀⟩ := sAdeleStage_arch_decay_seminorm F S a e 0
+  obtain ⟨r₁, hr₁, h₁⟩ := sAdeleStage_arch_decay_seminorm F S a e 1
+  let r : Seminorm ℂ (SchwartzBruhatStage e) := r₀ + r₁
+  have hr : Continuous r := hr₀.add hr₁
+  obtain ⟨ρ, hρ, habs⟩ := (hE (Seminorm.ball_mem_nhds hr zero_lt_one)).exists_pos
+  obtain ⟨c, hc⟩ := NormedField.exists_lt_norm ℂ ρ
+  have hcpos := hρ.trans hc
+  have hball := (Seminorm.smul_ball_zero (p := r) (r := 1) (norm_pos_iff.mp hcpos)).trans
+    (congrArg (r.ball 0) (mul_one ‖c‖))
+  have hsub : E ⊆ r.ball 0 ‖c‖ :=
+    Eq.mp (congrArg (fun U : Set (SchwartzBruhatStage e) ↦ E ⊆ U) hball) (habs c hc.le)
+  obtain ⟨D, _, hweighted⟩ := sLocalTheta_sum_norm_log_weighted_bound F S K hK
+  refine ⟨max 1 (D * ‖c‖), zero_lt_one.trans_le (le_max_left _ _), ?_⟩
+  intro f hf g hg
+  have hfstage : f ∈ (fun s : SchwartzBruhatStage e ↦
+      (schwartzBruhatStageInclusion a e s : ℬₛ)) '' E := hEB.symm ▸ hf
+  obtain ⟨s, hs, rfl⟩ := hfstage
+  have hsem : r₀ s + r₁ s < ‖c‖ := r.mem_ball_zero.mp (hsub hs)
+  let f : ℬₛ := schwartzBruhatStageInclusion a e s
+  have hval (x : SAdeleRing F S) :
+      f (Multiplicative.ofAdd x) = schwartzBruhatStageRealization a e s (Multiplicative.ofAdd x) :=
+    schwartzBruhatStageInclusion_apply a e s _
+  have hvanish (x : SAdeleRing F S) (hx : x.2 ∉ K) : f (Multiplicative.ofAdd x) = 0 :=
+    (hval x).trans ((schwartzBruhatStageRealization_apply a e s _).trans
+      (dite_eq_right (fun h ↦ hx (hsupport _ h))))
+  have hnorm (x : SAdeleRing F S) : ‖f (Multiplicative.ofAdd x)‖ ≤ ‖c‖ := by
+    refine (congrArg norm (hval x)).le.trans ?_
+    have h : ‖schwartzBruhatStageRealization a e s (Multiplicative.ofAdd x)‖ ≤ r₀ s := by
+      simpa only [pow_zero, mul_one] using h₀ s x
+    exact h.trans ((le_add_of_nonneg_right (apply_nonneg r₁ s)).trans hsem.le)
+  have hdecay (x : SAdeleRing F S) : ‖f (Multiplicative.ofAdd x)‖ * ‖arch x.1‖ ≤ ‖c‖ := by
+    refine (congrArg (fun z : ℂ ↦ ‖z‖ * ‖arch x.1‖) (hval x)).le.trans ?_
+    have h : ‖schwartzBruhatStageRealization a e s (Multiplicative.ofAdd x)‖ * ‖arch x.1‖
+        ≤ r₁ s := by
+      simpa only [pow_one] using h₁ s x
+    exact h.trans ((le_add_of_nonneg_left (apply_nonneg r₀ s)).trans hsem.le)
+  have hsum := (hweighted f ‖c‖ hcpos.le hvanish hnorm hdecay g).2
+  let t : ℝ := normℝ g
+  have hlog : Real.log t ≤ 0 := Real.log_nonpos (NNReal.coe_nonneg _) hg
+  have heq : 1 + |Real.log t| = 1 - Real.log t := by
+    rw [abs_of_nonpos hlog, sub_eq_add_neg]
+  calc
+    _ ≤ D * ‖c‖ * (1 + |Real.log t|) ^ sRank := hsum
+    _ ≤ max 1 (D * ‖c‖) * (1 + |Real.log t|) ^ sRank :=
+      mul_le_mul_of_nonneg_right (le_max_right _ _)
+        (pow_nonneg (add_nonneg zero_le_one (abs_nonneg _)) _)
+    _ = _ := congrArg (fun y : ℝ ↦ max 1 (D * ‖c‖) * y ^ sRank) heq
+
+/-- Paper: Remark 2.4.2.2, p. 76. Equation (2.4.2.5) bounds theta uniformly
+over a bounded test family on each closed norm annulus from `a` to one. -/
+theorem sLocalAdelicTheta_bounded_on_closed_annulus (B : Set ℬₛ) (hB : IsVonNBounded ℂ B)
+    (a : ℝ) (ha : 0 < a) (ha₁ : a ≤ 1) :
+    ∃ C : ℝ, 0 < C ∧ ∀ f ∈ B, ∀ g : Iₛ, a ≤ normℝ g → normℝ g ≤ 1 →
+      ‖sLocalAdelicTheta F S f g‖ ≤ C := by
+  obtain ⟨D, hD, hbound⟩ := sLocalAdelicTheta_sum_norm_log_growth_bounded F S B hB
+  have ha' : 0 < 1 - Real.log a :=
+    sub_pos.mpr ((Real.log_nonpos ha.le ha₁).trans_lt zero_lt_one)
+  refine ⟨D * (1 - Real.log a) ^ sRank, mul_pos hD (pow_pos ha' _), ?_⟩
+  intro f hf g hag hg
+  have hsum : Summable (fun u : Uₛ ↦ ‖f (Multiplicative.ofAdd (unitAtS u * g).val)‖) :=
+    (sLocalAdelicTheta_summableUniformlyOn_norm F S f {g} isCompact_singleton).summable (by rfl)
+  have hg' : 0 ≤ 1 - Real.log (normℝ g) :=
+    sub_nonneg.mpr ((Real.log_nonpos (NNReal.coe_nonneg _) hg).trans zero_le_one)
+  have hlog := Real.log_le_log ha hag
+  calc
+    _ = ‖∑' u : Uₛ, f (Multiplicative.ofAdd (unitAtS u * g).val)‖ :=
+      congrArg norm (sLocalAdelicTheta_apply F S f g)
+    _ ≤ _ := (norm_tsum_le_tsum_norm hsum).trans ((hbound f hf g hg).trans
+      (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hg' (sub_le_sub_left hlog 1) _) hD.le))
+
 end LogGrowth
 
 /-! ## Order of growth -/
@@ -887,10 +1067,6 @@ end LogGrowth
 variable (ε : ℝ) (hε : 0 < ε)
 
 include hε
-
--- TODO(paper-gap): The derivative of φ(t, g) on p. 113 drops g and ω(g).
--- In (2.4.3.3) the supremum is unweighted since |g′| = 1. It can be
--- infinite, as for the Gaussian example at (2.4.2.3).
 
 /-- A logarithmic majorant for theta gives boundedness after weighting by
 a positive power of the norm, as the norm tends to zero. -/
@@ -936,7 +1112,7 @@ private theorem isBigO_norm_pow_of_uniform_log_bound
   obtain ⟨C₁, C₂, hC₁, hC₂, htheta⟩ := hlog {f} (isVonNBounded_singleton (𝕜 := ℂ) f)
   exact isBigO_norm_pow_of_log_bound ε hε ν (θ f) n hC₁ hC₂ (htheta f (Set.mem_singleton f))
 
-/-- Paper: Proposition 2.4.3.1(1), p. 113. Multiplying S-local theta by
+/-- Paper: Proposition 2.4.3.1(1), p. 78. Multiplying S-local theta by
 any positive real power of the S-idelic norm gives a bounded function
 as the norm tends to zero from above. -/
 theorem sLocalAdelicTheta_norm_pow_isBigO (f : ℬₛ) :
@@ -996,12 +1172,11 @@ private theorem sLocalTheta_char_norm_eq_of_representative (ω : PontryaginDual 
         (sLocalAdelicThetaOnClasses_mk F S f k))
 -- The section-variable linter takes minutes to traverse this proof's S-adelic instance terms.
 set_option linter.unusedSectionVars false in
-/-- Paper: Proposition 2.4.3.1(1), p. 113. The same small-norm bound
-holds for homogeneous theta multiplied by a positive norm power.
-Deviation: As in §2.3, the norm-one class Haar measure is explicit. -/
+/-- Paper: Proposition 2.4.3.1(1), p. 78. The same small-norm bound
+holds for homogeneous theta multiplied by a positive norm power. -/
 theorem sLocalHomogeneousAdelicTheta_norm_pow_isBigO
-    (μ : Measure ↥J₁) [Measure.IsHaarMeasure μ] (ω : PontryaginDual J₁) (f : ℬₛ) :
-    (fun g ↦ (normℝ g ^ ε) • sLocalHomogeneousAdelicTheta F S μ ω f (classOf g)) =O[smallNorm]
+    (ω : PontryaginDual J₁) (f : ℬₛ) :
+    (fun g ↦ (normℝ g ^ ε) • sLocalHomogeneousAdelicTheta F S ω f (classOf g)) =O[smallNorm]
       (fun _ : Iₛ ↦ (1 : ℝ)) := by
   let : CompactSpace J₁ := isCompact_iff_compactSpace.mp
     ((isProperMap_sIdeleQuotientNorm F S).isCompact_preimage (isCompact_singleton (x := 1)))
@@ -1013,14 +1188,14 @@ theorem sLocalHomogeneousAdelicTheta_norm_pow_isBigO
   have hrep (g : Iₛ) (h : J₁) : ∃ k, r k = r g ∧ ‖φ g h‖ = ‖θ₀ k‖ := by
     obtain ⟨k, hn, hk⟩ := sIdele_exists_representative_mul_norm_one F S g h
     exact ⟨k, hn, sLocalTheta_char_norm_eq_of_representative F S ω f g k h hk⟩
-  change (fun g : Iₛ ↦ (r g ^ ε) • (∫ h, φ g h ∂μ)) =O[comap r (𝓝[>] (0 : ℝ))]
+  change (fun g : Iₛ ↦ (r g ^ ε) • (∫ h, φ g h ∂μ₁)) =O[comap r (𝓝[>] (0 : ℝ))]
     (fun _ : Iₛ ↦ (1 : ℝ))
-  exact norm_pow_isBigO_integral_of_representatives μ r ε (𝓝[>] (0 : ℝ))
+  exact norm_pow_isBigO_integral_of_representatives μ₁ r ε (𝓝[>] (0 : ℝ))
     θ₀ φ (sLocalAdelicTheta_norm_pow_isBigO F S ε hε f) hrep
 
 -- Scanning the inferred adelic instances for unused section variables is expensive.
 set_option linter.unusedSectionVars false in
-/-- Paper: Proposition 2.4.3.1(2), p. 113. Below a positive norm cutoff
+/-- Paper: Proposition 2.4.3.1(2), p. 78. Below a positive norm cutoff
 the bound for theta times a positive norm power is uniform on a bounded
 set of test functions. -/
 theorem sLocalAdelicTheta_norm_pow_bounded (B : Set ℬₛ) (hB : IsVonNBounded ℂ B) :
@@ -1096,15 +1271,14 @@ private theorem norm_pow_integral_bounded_of_uniform_log_bound {E G K : Type*} [
   have hmem : r g ∈ Set.Ioo 0 T := ⟨hr g, hg⟩
   simpa only [norm_one, mul_one] using hcut hmem (⟨f, hf⟩, g) rfl
 
-/-- Paper: Proposition 2.4.3.1(2), p. 113. Below a positive norm cutoff
-the corresponding homogeneous bound is uniform on a bounded set of test functions.
-Deviation: As in §2.3, the norm-one class Haar measure is explicit. -/
+/-- Paper: Proposition 2.4.3.1(2), p. 78. Below a positive norm cutoff
+the corresponding homogeneous bound is uniform on a bounded set of test functions. -/
 theorem sLocalHomogeneousAdelicTheta_norm_pow_bounded
-    (μ : Measure ↥J₁) [Measure.IsHaarMeasure μ] (ω : PontryaginDual J₁)
+    (ω : PontryaginDual J₁)
     (B : Set ℬₛ) (hB : IsVonNBounded ℂ B) :
     ∃ C T : ℝ, 0 < C ∧ 0 < T ∧ ∀ f ∈ B, ∀ g : Iₛ, normℝ g < T →
-      ‖(normℝ g ^ ε) • sLocalHomogeneousAdelicTheta F S μ ω f (classOf g)‖ ≤ C := by
-  let : IsFiniteMeasure μ := normOneSIdeleQuotient_isFiniteMeasure F S μ
+      ‖(normℝ g ^ ε) • sLocalHomogeneousAdelicTheta F S ω f (classOf g)‖ ≤ C := by
+  let : IsFiniteMeasure μ₁ := normOneSIdeleQuotient_isFiniteMeasure F S μ₁
   let r : Iₛ → ℝ := normℝ
   let θ (f : ℬₛ) (g : Iₛ) : ℂ := sLocalAdelicTheta F S f g
   let φ (f : ℬₛ) (g : Iₛ) (h : J₁) : ℂ :=
@@ -1113,13 +1287,13 @@ theorem sLocalHomogeneousAdelicTheta_norm_pow_bounded
     obtain ⟨k, hn, hk⟩ := sIdele_exists_representative_mul_norm_one F S g h
     exact ⟨k, hn, sLocalTheta_char_norm_eq_of_representative F S ω f g k h hk⟩
   change ∃ C T : ℝ, 0 < C ∧ 0 < T ∧ ∀ f ∈ B, ∀ g, r g < T →
-    ‖(r g ^ ε) • (∫ h, φ f g h ∂μ)‖ ≤ C
-  exact norm_pow_integral_bounded_of_uniform_log_bound (E := ℬₛ) (G := Iₛ) (K := J₁) ε hε μ r
+    ‖(r g ^ ε) • (∫ h, φ f g h ∂μ₁)‖ ≤ C
+  exact norm_pow_integral_bounded_of_uniform_log_bound (E := ℬₛ) (G := Iₛ) (K := J₁) ε hε μ₁ r
     (fun g ↦ NNReal.coe_pos.mpr (Units.zero_lt (sIdeleNorm F S g)))
     θ φ B (Fintype.card (InfinitePlace F) + S.card - 1)
     (sLocalAdelicTheta_log_growth_bounded F S B hB) hrep
 
-/-- Paper: Proposition 2.4.3.1(3), p. 113. The uniform bound for theta
+/-- Paper: Proposition 2.4.3.1(3), p. 78. The uniform bound for theta
 times a positive norm power holds below S-idelic norm one. -/
 theorem sLocalAdelicTheta_norm_pow_bounded_threshold_one
     (B : Set ℬₛ) (hB : IsVonNBounded ℂ B) :
@@ -1161,19 +1335,20 @@ theorem sLocalAdelicTheta_norm_pow_bounded_threshold_one
   have hgpos : 0 < normℝ g := NNReal.coe_pos.mpr (Units.zero_lt (sIdeleNorm F S g))
   exact hbound (normℝ g) hgpos hg.le (sLocalAdelicTheta F S f g) (htheta f hf g hg)
 
-/-- Paper: Proposition 2.4.3.1(3), p. 113. The corresponding uniform
-homogeneous bound holds below S-idelic norm one.
-Deviation: As in §2.3, the norm-one class Haar measure is explicit. -/
-theorem sLocalHomogeneousAdelicTheta_norm_pow_bounded_threshold_one
-    (μ : Measure ↥J₁) [Measure.IsHaarMeasure μ] (ω : PontryaginDual J₁)
-    (B : Set ℬₛ) (hB : IsVonNBounded ℂ B) :
-    ∃ C : ℝ, 0 < C ∧ ∀ f ∈ B, ∀ g : Iₛ, normℝ g < 1 →
-      ‖(normℝ g ^ ε) • sLocalHomogeneousAdelicTheta F S μ ω f (classOf g)‖ ≤ C := by
-  let : IsFiniteMeasure μ := normOneSIdeleQuotient_isFiniteMeasure F S μ
-  refine (sLocalAdelicTheta_norm_pow_bounded_threshold_one F S ε hε B hB).elim fun C hC ↦ ?_
-  refine ⟨C * μ.real Set.univ, mul_pos hC.1 measureReal_univ_pos, fun f hf g hg ↦ ?_⟩
+omit hε in
+/-- On any set of norms, a uniform bound on weighted theta gives one bound
+for all the character averages over the same fibers. -/
+private theorem sLocalHomogeneousAdelicTheta_norm_pow_bounded_on
+    (B : Set ℬₛ) (V : Set ℝ)
+    (hbound : ∃ C : ℝ, 0 < C ∧ ∀ f ∈ B, ∀ g : Iₛ, normℝ g ∈ V →
+      ‖(normℝ g ^ ε) • sLocalAdelicTheta F S f g‖ ≤ C) :
+    ∃ C : ℝ, 0 < C ∧ ∀ (ω : PontryaginDual J₁), ∀ f ∈ B, ∀ g : Iₛ, normℝ g ∈ V →
+      ‖(normℝ g ^ ε) • sLocalHomogeneousAdelicTheta F S ω f (classOf g)‖ ≤ C := by
+  let : IsFiniteMeasure μ₁ := normOneSIdeleQuotient_isFiniteMeasure F S μ₁
+  obtain ⟨C, hC⟩ := hbound
+  refine ⟨C * (μ₁).real Set.univ, mul_pos hC.1 measureReal_univ_pos, fun ω f hf g hg ↦ ?_⟩
   let φ (h : J₁) := sLocalAdelicThetaOnClasses F S f (classOf g * h.val) * (ω h : ℂ)
-  change ‖(normℝ g ^ ε) • (∫ h, φ h ∂μ)‖ ≤ _
+  change ‖(normℝ g ^ ε) • (∫ h, φ h ∂μ₁)‖ ≤ _
   rw [← integral_smul]
   apply norm_integral_le_of_norm_le_const
   refine Eventually.of_forall fun h ↦ ?_
@@ -1185,7 +1360,38 @@ theorem sLocalHomogeneousAdelicTheta_norm_pow_bounded_threshold_one
     _ = ‖normℝ k ^ ε‖ * ‖sLocalAdelicTheta F S f k‖ :=
       congrArg₂ (fun t a : ℝ ↦ ‖t ^ ε‖ * a) hk.symm hnorm
     _ = ‖(normℝ k ^ ε) • sLocalAdelicTheta F S f k‖ := (norm_smul _ _).symm
-    _ ≤ C := hC.2 f hf k (hk.trans_lt hg)
+    _ ≤ C := hC.2 f hf k (hk ▸ hg)
+
+/-- Paper: Proposition 2.4.3.1(2)–(3), p. 78. The alternative proof on p. 79 gives one
+bound for weighted homogeneous theta over all continuous characters and all test functions
+in the bounded family, for S-ideles of norm at most one. -/
+theorem sLocalHomogeneousAdelicTheta_norm_pow_bounded_all_characters
+    (B : Set ℬₛ) (hB : IsVonNBounded ℂ B) :
+    ∃ C : ℝ, 0 < C ∧ ∀ (ω : PontryaginDual J₁), ∀ f ∈ B, ∀ g : Iₛ, normℝ g ≤ 1 →
+      ‖(normℝ g ^ ε) • sLocalHomogeneousAdelicTheta F S ω f (classOf g)‖ ≤ C := by
+  apply sLocalHomogeneousAdelicTheta_norm_pow_bounded_on F S ε B (Set.Iic 1)
+  obtain ⟨A, hA, hsmall⟩ := sLocalAdelicTheta_norm_pow_bounded_threshold_one F S ε hε B hB
+  -- At norm one, Proposition 2.3.1.2(4) gives (2.4.2.5) with a = 1.
+  obtain ⟨D, _, hend⟩ := sLocalAdelicTheta_decay_bounded_threshold_one F S B hB 0
+  refine ⟨max A D, hA.trans_le (le_max_left _ _), fun f hf g hg ↦ ?_⟩
+  rcases lt_or_eq_of_le (show normℝ g ≤ 1 from hg) with hlt | heq
+  · exact (hsmall f hf g hlt).trans (le_max_left _ _)
+  · rw [heq, Real.one_rpow, one_smul]
+    have hD : ‖sLocalAdelicTheta F S f g‖ ≤ D := by
+      simpa only [pow_zero, inv_one, mul_one] using hend f hf g heq.ge
+    exact hD.trans (le_max_right A D)
+
+/-- Paper: Proposition 2.4.3.1(3), p. 78. The corresponding uniform
+homogeneous bound holds below S-idelic norm one. -/
+theorem sLocalHomogeneousAdelicTheta_norm_pow_bounded_threshold_one
+    (ω : PontryaginDual J₁)
+    (B : Set ℬₛ) (hB : IsVonNBounded ℂ B) :
+    ∃ C : ℝ, 0 < C ∧ ∀ f ∈ B, ∀ g : Iₛ, normℝ g < 1 →
+      ‖(normℝ g ^ ε) • sLocalHomogeneousAdelicTheta F S ω f (classOf g)‖ ≤ C := by
+  obtain ⟨C, hC, hbound⟩ :=
+    sLocalHomogeneousAdelicTheta_norm_pow_bounded_on F S ε B (Set.Iio 1)
+      (sLocalAdelicTheta_norm_pow_bounded_threshold_one F S ε hε B hB)
+  exact ⟨C, hC, hbound ω⟩
 
 /-- A bound at half the exponent leaves a positive power tending to zero. -/
 private theorem tendsto_norm_pow_of_isBigO_half {G : Type*} (r : G → ℝ) (θ : G → ℂ)
@@ -1200,22 +1406,21 @@ private theorem tendsto_norm_pow_of_isBigO_half {G : Type*} (r : G → ℝ) (θ 
   change (r g ^ (ε / 2)) • ((r g ^ (ε / 2)) • θ g) = (r g ^ ε) • θ g
   rw [smul_smul, ← Real.rpow_add hg, add_halves]
 
-/-- Paper: Corollary 2.4.3.2, p. 115. Theta multiplied by any positive
+/-- Paper: Corollary 2.4.3.2, p. 80. Theta multiplied by any positive
 real power of the S-idelic norm tends to zero as that norm tends to zero. -/
 theorem sLocalAdelicTheta_norm_pow_tendsto_zero (f : ℬₛ) :
     Tendsto (fun g ↦ (normℝ g ^ ε) • sLocalAdelicTheta F S f g) smallNorm (𝓝 0) := by
   exact tendsto_norm_pow_of_isBigO_half ε hε normℝ (fun g ↦ sLocalAdelicTheta F S f g)
     (sLocalAdelicTheta_norm_pow_isBigO F S (ε / 2) (half_pos hε) f)
 
-/-- Paper: Corollary 2.4.3.2, p. 115. The same vanishing holds for
-homogeneous theta for every continuous character of the norm-one classes.
-Deviation: As in §2.3, the norm-one class Haar measure is explicit. -/
+/-- Paper: Corollary 2.4.3.2, p. 80. The same vanishing holds for
+homogeneous theta for every continuous character of the norm-one classes. -/
 theorem sLocalHomogeneousAdelicTheta_norm_pow_tendsto_zero
-    (μ : Measure ↥J₁) [Measure.IsHaarMeasure μ] (ω : PontryaginDual J₁) (f : ℬₛ) :
-    Tendsto (fun g ↦ (normℝ g ^ ε) • sLocalHomogeneousAdelicTheta F S μ ω f (classOf g))
+    (ω : PontryaginDual J₁) (f : ℬₛ) :
+    Tendsto (fun g ↦ (normℝ g ^ ε) • sLocalHomogeneousAdelicTheta F S ω f (classOf g))
       smallNorm (𝓝 0) := by
   exact tendsto_norm_pow_of_isBigO_half ε hε normℝ
-    (fun g ↦ sLocalHomogeneousAdelicTheta F S μ ω f (classOf g))
-    (sLocalHomogeneousAdelicTheta_norm_pow_isBigO F S (ε / 2) (half_pos hε) μ ω f)
+    (fun g ↦ sLocalHomogeneousAdelicTheta F S ω f (classOf g))
+    (sLocalHomogeneousAdelicTheta_norm_pow_isBigO F S (ε / 2) (half_pos hε) ω f)
 
 end RiemannMasullo

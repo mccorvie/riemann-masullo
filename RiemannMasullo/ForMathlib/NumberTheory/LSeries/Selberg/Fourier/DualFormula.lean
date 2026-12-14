@@ -72,7 +72,7 @@ private theorem weighted_kernel (y a c k l : ℝ) (hk : 0 < k) (hl : 0 < l) :
 
 /-- Card 21. Reflection in y conjugates the dual function. At y the dual decomposes into the
 rotated Gaussian sum at exp(y) and its explicit correction involving `constTerm`.
-Titchmarsh, §§10.10–10.11, pp. 269–270, positive half of f. -/
+Titchmarsh, the draft's §§10.10–10.11, pp. 269–270, positive half of f. -/
 theorem dual_formula (N : ℕ) (hN : 2 ≤ N) (b : ℕ → ℝ) (y : ℝ) :
     dual N b (-y) = star (dual N b y) ∧
     dual N b y = ((Real.exp (y/2) : ℝ) : ℂ)*osc (angle N/2) *

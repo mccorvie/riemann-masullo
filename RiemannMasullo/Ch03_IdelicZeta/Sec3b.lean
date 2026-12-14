@@ -34,7 +34,7 @@ import RiemannMasullo.ForMathlib.Topology.Algebra.OpenSubgroup
 /-!
 # Partial Euler products and local zeta residues
 
-Masullo, §3.3 from (3.3.1.25) through §3.3.2, pp. 134–141.
+Masullo, §3.3 from (3.3.1.21) through §3.3.2, pp. 108–116.
 The exponent variables use the normalized local absolute values.
 -/
 
@@ -97,7 +97,7 @@ local notation "complexShape[" hw "," c "," z "," r "]" => (∀ x : ℂˣ,
 local notation "unramified[" v "," c "]" => (∀ u : (HeightOneSpectrum.adicCompletionIntegers F v)ˣ,
   c (Units.map (HeightOneSpectrum.adicCompletionIntegers F v).subtype.toMonoidHom u) = 1)
 
-/-- Paper: Equation (3.3.1.25), p. 134. A real local quasi-character has a
+/-- Paper: Equation (3.3.1.21), p. 107. A real local quasi-character has a
 unique complex radial exponent and sign parity for its Euler factor. -/
 theorem realLocalEulerParameters (w : InfinitePlace F) (hw : w.IsReal)
     (c : QuasiCharacter w.Completionˣ) :
@@ -107,7 +107,7 @@ theorem realLocalEulerParameters (w : InfinitePlace F) (hw : w.IsReal)
     (InfinitePlace.Completion.isometryEquivRealOfIsReal hw).symm.continuous.units_map _⟩
   exact existsUnique_realUnits_quasiCharacter_parameters (c.comp i)
 
-/-- Paper: Equation (3.3.1.25), p. 134. A complex local quasi-character has a
+/-- Paper: Equation (3.3.1.21), p. 107. A complex local quasi-character has a
 unique exponent for the squared absolute value and a unique angular weight. -/
 theorem complexLocalEulerParameters (w : InfinitePlace F) (hw : w.IsComplex)
     (c : QuasiCharacter w.Completionˣ) :
@@ -117,9 +117,9 @@ theorem complexLocalEulerParameters (w : InfinitePlace F) (hw : w.IsComplex)
     (InfinitePlace.Completion.isometryEquivComplexOfIsComplex hw).symm.continuous.units_map _⟩
   exact existsUnique_complexUnits_quasiCharacter_parameters (c.comp i)
 
-/-- Paper: Equation (3.3.1.25), p. 134. The infinite local Euler factor is the
+/-- Paper: Equation (3.3.1.21), p. 107. The infinite local Euler factor is the
 real or complex gamma factor shifted by the sign parity or angular weight.
-Deviation: As in §3.2.1, the complex factor uses half of Mathlib's Gammaℂ. -/
+The complex normalization in the paper is half of Mathlib’s Gammaℂ. -/
 def infiniteLocalEulerFactor (w : InfinitePlace F) (c : QuasiCharacter w.Completionˣ) : ℂ :=
   open Classical in
   if hw : w.IsReal then
@@ -130,7 +130,7 @@ def infiniteLocalEulerFactor (w : InfinitePlace F) (c : QuasiCharacter w.Complet
       (InfinitePlace.not_isReal_iff_isComplex.mp hw) c).exists.choose
     Complex.Gammaℂ (p.1 + (p.2.natAbs : ℂ) / 2) / 2
 
-/-- Paper: Equation (3.3.1.25), p. 134. The Euler factor of a bare norm power
+/-- Paper: Equation (3.3.1.21), p. 107. The Euler factor of a bare norm power
 at a real place is the unshifted real gamma factor. -/
 theorem infiniteLocalEulerFactor_real_norm (w : InfinitePlace F) (_hw : w.IsReal) (s : ℂ) :
     infiniteLocalEulerFactor w (chart∞[w, (1 : PontryaginDual w.Completionˣ)] s) =
@@ -149,7 +149,7 @@ theorem infiniteLocalEulerFactor_real_norm (w : InfinitePlace F) (_hw : w.IsReal
     (realLocalEulerParameters w _hw _).exists.choose_spec (y₂ := (s, 0)) hshape
   simp only [infiniteLocalEulerFactor, _hw, ↓reduceDIte, h, Fin.val_zero, Nat.cast_zero, add_zero]
 
-/-- Paper: Equation (3.3.1.25), p. 134. The finite local Euler factor of an
+/-- Paper: Equation (3.3.1.21), p. 107. The finite local Euler factor of an
 unramified character is the reciprocal of one minus its value at a uniformizer.
 A ramified character contributes one. -/
 def finiteLocalEulerFactor (v : Primes) (c : QuasiCharacter (v.adicCompletion F)ˣ) : ℂ :=
@@ -191,20 +191,20 @@ private theorem finiteEuler_norm_all (v : Primes) (s : ℂ) :
       (WithZero (Multiplicative ℤ))).exists_isUniformizer_of_isCyclic_of_nontrivial.choose_spec,
     Complex.ofReal_inv, Complex.inv_cpow _ _ harg, ← Complex.cpow_neg, Complex.ofReal_natCast]
 
-/-- Paper: Equation (3.3.1.25), p. 134. A bare norm power over a finite local
+/-- Paper: Equation (3.3.1.21), p. 107. A bare norm power over a finite local
 field gives the geometric Euler factor in the right half-plane. -/
 theorem finiteLocalEulerFactor_norm (v : Primes) {s : ℂ} (hs : s ∈ rightHalf) :
     finiteLocalEulerFactor v (chart𝔭[v, (1 : PontryaginDual (v.adicCompletion F)ˣ)] s) =
       (1 - (q(v) : ℂ) ^ (-s))⁻¹ :=
   finiteEuler_norm_all v s
 
-/-- Paper: Equation (3.3.1.25), p. 134. The S-local Hecke L-function is the
+/-- Paper: Equation (3.3.1.21), p. 107. The S-local Hecke L-function is the
 product of the Euler factors of the restricted quasi-characters. -/
 def sLocalHeckeL (c : QuasiCharacter Jₛ) : ℂ :=
   (∏ w : InfinitePlace F, infiniteLocalEulerFactor w (sLocalInfiniteRestriction w c)) *
     ∏ v : S, finiteLocalEulerFactor v.val (sLocalFiniteRestriction v c)
 
-/-- Paper: Equation (3.3.1.25), p. 134. For a bare norm power and no finite
+/-- Paper: Equation (3.3.1.21), p. 107. For a bare norm power and no finite
 places, the partial Euler product consists of the unshifted gamma factors. -/
 theorem sLocalHeckeL_archimedean (s : ℂ) :
     sLocalHeckeL (emptyChart s) =
@@ -247,15 +247,8 @@ theorem sLocalHeckeL_archimedean (s : ℂ) :
   simp_rw [InfinitePlace.not_isReal_iff_isComplex]
   rw [← Fintype.card_subtype, ← Fintype.card_subtype]
 
--- TODO(paper-gap): The description after (3.3.1.25) calls local insertion
--- injective. For ℚ with only its real place, insertion kills the diagonal unit −1.
-
-/-- Paper: Remark 3.3.1.6, p. 135. The chosen unitary base lifts to a unitary
-idele class character, and the finite set of places can be enlarged to kill
-the Picard group.
-Deviation: Agreement is expressed through the restriction in §3.1.2. The lift
-is unramified outside S because its prescribed value on the outside unit
-factors is trivial. -/
+/-- Paper: Remark 3.3.1.6, p. 107. The chosen unitary base lifts to a unitary
+idele class character unramified outside S. A finite enlargement of S can kill the Picard group. -/
 theorem sLocal_character_extension (χ : PontryaginDual Jₛ) :
     ∃ (χ' : PontryaginDual C𝔽) (h : ideleClassNormTwist χ' 0 ∈ unramifiedOutside F S),
       sIdeleRestriction F S ⟨ideleClassNormTwist χ' 0, h⟩ = chartₛ(χ) 0 ∧
@@ -296,6 +289,314 @@ theorem sLocal_character_extension (χ : PontryaginDual Jₛ) :
   rw [sIdeleRestriction_mk]
   change ideleClassNormTwist e 0 y = (χ (QuotientGroup.mk g) : ℂ) * _ ^ (0 : ℂ)
   simp [he, hval]
+
+local notation "extendsAtS(" χ' ", " χ ")" => (∀ x : SIdeleClassGroup F S,
+  χ' ((sIdeleClassGroup_openEmbedding F S).choose x) = χ (sIdeleClassGroupProjection F S x))
+
+/-- A character on the integral-outside-S ideles is determined by its values on
+extension by one and on the single-coordinate integer units outside S. -/
+private theorem sLocal_character_on_integral_ideles (c : QuasiCharacter C𝔽)
+    (ψ : QuasiCharacter Jₛ) :
+    (∀ u : (integralAdelesOutside F S)ˣ,
+      c (QuotientGroup.mk (Units.map (integralAdelesOutside F S).subtype.toMonoidHom u)) =
+        ψ (sIdeleClassGroupProjection F S (QuotientGroup.mk u))) ↔
+    ∃ h : c ∈ unramifiedOutside F S, sIdeleRestriction F S ⟨c, h⟩ = ψ := by
+  classical
+  let A := integralAdelesOutside F S
+  let I := (SAdeleRing F S)ˣ
+  let V := {v : Primes // v ∉ S}
+  let B := (v : V) → v.val.adicCompletionIntegers F
+  let U := (v : V) → (v.val.adicCompletionIntegers F)ˣ
+  let i := Units.map A.subtype.toMonoidHom
+  let q := QuotientGroup.mk' (IdeleGroup.principalSubgroup (𝓞 F) F)
+  obtain ⟨e, he, he', hcoords⟩ := integralAdelesOutside_factors F S
+  let E : A ≃ₜ* (SAdeleRing F S × B) :=
+    { e.toMulEquiv with continuous_toFun := he, continuous_invFun := he' }
+  let π : Bˣ ≃ₜ* U := ContinuousMulEquiv.piUnits
+  let D : Aˣ ≃ₜ* (I × U) :=
+    (Units.mapContinuousMulEquiv E).trans ((ContinuousMulEquiv.prodUnits _ _).trans
+      (ContinuousMulEquiv.mk' ((Homeomorph.refl I).prodCongr π.toHomeomorph)
+        (fun x y ↦ Prod.ext rfl (map_mul π x.2 y.2))))
+  have hcoords' (a : Aˣ) :
+      ((D a).1.val = adeleProjection F S (i a).val) ∧
+        ∀ v : V, (((D a).2 v).val : v.val.adicCompletion F) = (i a).val.2 v.val :=
+    hcoords a.val
+  have hproj (a : Aˣ) :
+      sIdeleClassGroupProjection F S (QuotientGroup.mk a) = QuotientGroup.mk (D a).1 := by
+    rw [sIdeleClassGroupProjection_mk]
+    exact congrArg QuotientGroup.mk (Units.ext (hcoords' a).1.symm)
+  have hins (g : I) : i (D.symm (g, 1)) = sIdeleInsertion F S g := by
+    have h := hcoords' (D.symm (g, 1))
+    rw [D.apply_symm_apply] at h
+    obtain ⟨hinf, hin, hout⟩ := sIdeleInsertion_apply F S g
+    apply Units.ext
+    refine Prod.ext ((congrArg Prod.fst h.1).symm.trans hinf.symm) ?_
+    apply RestrictedProduct.ext
+    intro v
+    by_cases hv : v ∈ S
+    · exact (congrFun (congrArg Prod.snd h.1) ⟨v, hv⟩).symm.trans (hin ⟨v, hv⟩).symm
+    · exact (h.2 ⟨v, hv⟩).symm.trans (hout v hv).symm
+  let out : U →* C𝔽 := q.comp (i.comp (D.symm.toMonoidHom.comp
+    (MonoidHom.inr I U)))
+  have houtCont : Continuous out :=
+    QuotientGroup.continuous_mk.comp ((continuous_subtype_val.units_map _).comp
+      (D.symm.continuous.comp (continuous_const.prodMk continuous_id)))
+  have hsingle (v : V) (x : (v.val.adicCompletionIntegers F)ˣ) :
+      out (Pi.mulSingle v x) = IdeleClassGroup.ofAdicCompletion (𝓞 F) F v.val
+        (Units.map (v.val.adicCompletionIntegers F).subtype.toMonoidHom x) := by
+    let a := D.symm (1, Pi.mulSingle v x)
+    have h := hcoords' a
+    have ha : D a = (1, Pi.mulSingle v x) := D.apply_symm_apply _
+    rw [ha] at h
+    apply congrArg q
+    apply Units.ext
+    refine Prod.ext (congrArg Prod.fst h.1).symm ?_
+    apply RestrictedProduct.ext
+    intro w
+    change (i a).val.2 w = RestrictedProduct.mulSingle
+      (fun t : Primes ↦ t.adicCompletionIntegers F) v.val (x.val : v.val.adicCompletion F) w
+    by_cases heq : w = v.val
+    · subst w
+      have hx := (h.2 v).symm
+      change (i a).val.2 v.val = (((Pi.mulSingle v x : U) v).val : v.val.adicCompletion F) at hx
+      simpa only [Pi.mulSingle_eq_same, RestrictedProduct.mulSingle_eq_same] using hx
+    · rw [RestrictedProduct.mulSingle_eq_of_ne _ _ heq]
+      by_cases hw : w ∈ S
+      · exact (congrFun (congrArg Prod.snd h.1) ⟨w, hw⟩).symm
+      · have hx := (h.2 ⟨w, hw⟩).symm
+        change (i a).val.2 w = (((Pi.mulSingle v x : U) ⟨w, hw⟩).val : w.adicCompletion F) at hx
+        rw [Pi.mulSingle_eq_of_ne (show (⟨w, hw⟩ : V) ≠ v from
+          fun h ↦ heq (congrArg Subtype.val h))] at hx
+        exact hx
+  constructor
+  · intro h
+    have hunr : c ∈ unramifiedOutside F S := (mem_unramifiedOutside_iff F S c).mpr (by
+      intro v hv x
+      let y : V := ⟨v, hv⟩
+      let a := D.symm (1, Pi.mulSingle y x)
+      change c (IdeleClassGroup.ofAdicCompletion (𝓞 F) F v _) = 1
+      rw [← hsingle y x]
+      change c (QuotientGroup.mk (i a)) = 1
+      rw [h a, hproj, show D a = _ from D.apply_symm_apply _, QuotientGroup.mk_one, map_one])
+    refine ⟨hunr, ?_⟩
+    ext1 y
+    obtain ⟨g, rfl⟩ := QuotientGroup.mk_surjective y
+    let a := D.symm (g, 1)
+    rw [sIdeleRestriction_mk, ← hins g, h a, hproj, D.apply_symm_apply]
+  · rintro ⟨hunr, hψ⟩ a
+    have htriv (u : U) : c (out u) = 1 := by
+      have hp : HasProd (fun v ↦ Pi.mulSingle v (u v)) u := by
+        refine Pi.hasProd.mpr fun w ↦ (hasProd_ite_eq w (u w)).congr_fun fun v ↦ ?_
+        rcases eq_or_ne w v with rfl | h
+        · simp
+        · simp [h.symm]
+      have hp' := hp.map (c.toMonoidHom.comp out) (c.continuous.comp houtCont)
+      refine hp'.unique (hasProd_one.congr_fun fun v ↦ ?_)
+      change c (out (Pi.mulSingle v (u v))) = 1
+      rw [hsingle]
+      exact (mem_unramifiedOutside_iff F S c).mp hunr v.val v.property (u v)
+    rcases hD : D a with ⟨g, u⟩
+    have ha : a = D.symm (g, 1) * D.symm (1, u) := by
+      rw [← map_mul, Prod.mk_mul_mk, mul_one, one_mul]
+      rw [← hD, D.symm_apply_apply]
+    have hval := DFunLike.congr_fun hψ (QuotientGroup.mk g)
+    rw [sIdeleRestriction_mk] at hval
+    change c (q (sIdeleInsertion F S g)) = ψ (QuotientGroup.mk g) at hval
+    rw [hproj, hD]
+    change c (q (i a)) = ψ (QuotientGroup.mk g)
+    rw [ha, map_mul, map_mul, map_mul, hins g, hval]
+    change ψ (QuotientGroup.mk g) * c (out u) = ψ (QuotientGroup.mk g)
+    rw [htriv, mul_one]
+
+/-- Paper: Remark 3.3.1.6, p. 107. A global unitary character extends the pullback to
+the S-idele class group exactly when it is unramified outside S and restricts to χ. -/
+theorem sLocal_character_extension_iff (χ : PontryaginDual Jₛ) (χ' : PontryaginDual C𝔽) :
+    extendsAtS(χ', χ) ↔ ∃ h : ideleClassNormTwist χ' 0 ∈ unramifiedOutside F S,
+      sIdeleRestriction F S ⟨ideleClassNormTwist χ' 0, h⟩ = chartₛ(χ) 0 := by
+  have hglobal (g : C𝔽) : ideleClassNormTwist χ' 0 g = (χ' g : ℂ) := by
+    change (χ' g : ℂ) * _ ^ (0 : ℂ) = _
+    rw [Complex.cpow_zero, mul_one]
+  have hlocal (g : Jₛ) : chartₛ(χ) 0 g = (χ g : ℂ) := by
+    change (χ g : ℂ) * _ ^ (0 : ℂ) = _
+    rw [Complex.cpow_zero, mul_one]
+  rw [← sLocal_character_on_integral_ideles]
+  constructor
+  · intro h u
+    rw [hglobal, hlocal, ← (sIdeleClassGroup_openEmbedding F S).choose_spec.2.2]
+    exact congrArg (fun z : Circle ↦ (z : ℂ)) (h (QuotientGroup.mk u))
+  · intro h x
+    obtain ⟨u, rfl⟩ := QuotientGroup.mk_surjective x
+    apply Subtype.ext
+    simpa only [hglobal, hlocal, (sIdeleClassGroup_openEmbedding F S).choose_spec.2.2] using h u
+
+/-- The localized ideal class realizes the quotient by the open S-idele classes. -/
+private theorem sLocal_picard_map :
+    let A := (S : Set Primes).integer F
+    letI : TopologicalSpace (CommRing.Pic A) := ⊥
+    ∃ p : C𝔽 →ₜ* CommRing.Pic A, Surjective p ∧
+      p.toMonoidHom.ker = (sIdeleClassGroup_openEmbedding F S).choose.range ∧
+      ∀ g : IdeleGroup (𝓞 F) F, p (QuotientGroup.mk g) =
+        CommRing.Pic.mapAlgebra (𝓞 F) A (ideleIdealClass F g) := by
+  classical
+  dsimp only
+  let A := (S : Set Primes).integer F
+  let : TopologicalSpace (CommRing.Pic A) := ⊥
+  let P := IdeleGroup.principalSubgroup (𝓞 F) F
+  let j := (sIdeleClassGroup_openEmbedding F S).choose
+  have hj (u : (integralAdelesOutside F S)ˣ) :
+      j (QuotientGroup.mk u) =
+        QuotientGroup.mk (Units.map (integralAdelesOutside F S).subtype.toMonoidHom u) :=
+    (sIdeleClassGroup_openEmbedding F S).choose_spec.2.2 u
+  let : TopologicalSpace (CommRing.Pic (𝓞 F)) := ⊥
+  let : DiscreteTopology (CommRing.Pic (𝓞 F)) := ⟨rfl⟩
+  obtain ⟨c, hc, _, hker, hq⟩ := idele_ideal_class_exact F
+  let m := CommRing.Pic.mapAlgebra (𝓞 F) A
+  have hP : P ≤ (m.comp c).ker := by
+    intro g hg
+    have hcg : c g = 1 := (hker g).mpr ⟨⟨g, (show P ≤ P ⊔ _ from le_sup_left) hg⟩, rfl⟩
+    change m (c g) = 1
+    rw [hcg, map_one]
+  let p := QuotientGroup.lift P (m.comp c) hP
+  have hm : Surjective m := by
+    let A₀ := ((∅ : Finset Primes) : Set Primes).integer F
+    have hA₀ : A₀ = ⊥ := by simp [A₀]
+    let e : A₀ ≃ₐ[𝓞 F] 𝓞 F := (Subalgebra.equivOfEq _ _ hA₀).trans
+      (Algebra.botEquivOfInjective (IsFractionRing.injective (𝓞 F) F))
+    let i := (Subalgebra.inclusion (S := A₀) (T := A)
+      (fun _ hx v hv ↦ hx v (fun h ↦ hv (Finset.empty_subset S h)))).toRingHom
+    have hi : (algebraMap (𝓞 F) A).comp e.toRingHom = i := by
+      apply RingHom.ext
+      intro z
+      obtain ⟨r, rfl⟩ := e.symm.surjective z
+      change algebraMap (𝓞 F) A (e (e.symm r)) = i (e.symm r)
+      rw [e.apply_symm_apply, show e.symm r = algebraMap (𝓞 F) A₀ r from e.symm.commutes r]
+      rfl
+    obtain ⟨_, _, _, hsurj, _⟩ := picard_localization_exact F ∅ S (Finset.empty_subset S)
+    intro y
+    obtain ⟨x, hx⟩ := hsurj y
+    refine ⟨CommRing.Pic.mapRingHom e.toRingHom x, ?_⟩
+    dsimp only [m]
+    rw [← CommRing.Pic.mapRingHom_algebraMap, CommRing.Pic.mapRingHom_mapRingHom, hi]
+    exact hx
+  have hmc : Continuous m := continuous_of_discreteTopology
+  have hp : Continuous p := (QuotientGroup.isQuotientMap_mk P).continuous_iff.mpr
+    (hmc.comp hq.continuous)
+  let pₜ : C𝔽 →ₜ* CommRing.Pic A := ⟨p, hp⟩
+  have hvalue (g : IdeleGroup (𝓞 F) F) :
+      pₜ (QuotientGroup.mk g) = m (ideleIdealClass F g) := congrArg m (hc g)
+  refine ⟨pₜ, QuotientGroup.lift_surjective_of_surjective P _ (hm.comp hq.surjective) hP,
+    ?_, hvalue⟩
+  ext g
+  obtain ⟨g, rfl⟩ := QuotientGroup.mk_surjective g
+  change pₜ (QuotientGroup.mk g) = 1 ↔ QuotientGroup.mk g ∈ j.range
+  constructor
+  · intro hg
+    let n := Finsupp.ofSupportFinite (ideleExponent F g)
+      (eventually_cofinite.mp (eventually_ideleExponent_eq_zero F g))
+    have hn : divisorPic F (Multiplicative.ofAdd n) = ideleIdealClass F g := by
+      rw [ideleIdealClass]
+      change (∏ v ∈ n.support, _ ^ n v) = ∏ᶠ v, _ ^ n v
+      rw [finprod_eq_finsetProd_of_mulSupport_subset]
+      intro v hv
+      exact Finsupp.mem_support_iff.mpr fun hz ↦ hv (by simp only [hz, zpow_zero])
+    rw [hvalue, ← hn] at hg
+    obtain ⟨a, ha⟩ := (sInteger_divisorPic_eq_one_iff F S n).mp hg
+    let d := IdeleGroup.unitEmbedding (𝓞 F) F
+    let x := (d a)⁻¹ * g
+    have hx (v : Primes) (hv : v ∉ S) : Valued.v (x.val.2 v) = 1 := by
+      let ev := (RestrictedProduct.evalRingHom (fun w : Primes ↦ w.adicCompletion F) v).comp
+        (RingHom.snd (InfiniteAdeleRing F) (FiniteAdeleRing (𝓞 F) F))
+      let u := Units.map ev.toMonoidHom
+      have hn' := neg_injective (ha v hv)
+      change WithZero.log (Valued.v (g.val.2 v)) = WithZero.log (v.valuation F (a : F)) at hn'
+      have heq := congrArg WithZero.exp hn'
+      rw [WithZero.exp_log ((map_ne_zero _).mpr (u g).ne_zero),
+        WithZero.exp_log ((map_ne_zero _).mpr a.ne_zero)] at heq
+      change Valued.v (u x).val = 1
+      simp only [x, map_mul, map_inv, Units.val_mul, Units.val_inv_eq_inv_val, map_inv₀]
+      change (Valued.v ((a : F) : v.adicCompletion F))⁻¹ * Valued.v (g.val.2 v) = 1
+      rw [HeightOneSpectrum.valuedAdicCompletion_eq_valuation', heq,
+        inv_mul_cancel₀ ((map_ne_zero _).mpr a.ne_zero)]
+    have hmem : x.val ∈ integralAdelesOutside F S ∧ x.inv ∈ integralAdelesOutside F S := by
+      simp only [integralAdelesOutside, Subring.mem_iInf, Subring.mem_comap]
+      refine ⟨fun v hv ↦ (hx v hv).le, fun v hv ↦ ?_⟩
+      have hinv := congrArg (fun z : AdeleRing (𝓞 F) F ↦ Valued.v (z.2 v)) x.val_inv
+      change Valued.v (x.val.2 v * x.inv.2 v) = Valued.v (1 : v.adicCompletion F) at hinv
+      rw [map_mul, hx v hv, one_mul, map_one] at hinv
+      exact hinv.le
+    let y : (integralAdelesOutside F S)ˣ :=
+      ⟨⟨x.val, hmem.1⟩, ⟨x.inv, hmem.2⟩, Subtype.ext x.val_inv, Subtype.ext x.inv_val⟩
+    refine ⟨QuotientGroup.mk y, (hj y).trans ?_⟩
+    let q := QuotientGroup.mk' P
+    change q ((d a)⁻¹ * g) = q g
+    rw [map_mul, map_inv, show q (d a) = 1 from (QuotientGroup.eq_one_iff _).mpr ⟨a, rfl⟩,
+      inv_one, one_mul]
+  · rintro ⟨z, hz⟩
+    obtain ⟨u, rfl⟩ := QuotientGroup.mk_surjective z
+    rw [← hz, hj, hvalue]
+    exact sIdele_ideal_class_trivial F S u
+
+/-- Paper: Remark 3.3.1.6, p. 107. After choosing one global unitary lift of χ,
+the lifts are in bijection with characters of the Picard group of the S-integers.
+The ratio to the chosen lift evaluates the Picard character on the localized ideal class. -/
+theorem sLocal_character_extension_picardEquiv (χ : PontryaginDual Jₛ)
+    (χ₀ : PontryaginDual C𝔽) (h₀ : extendsAtS(χ₀, χ)) :
+    let A := (S : Set Primes).integer F
+    letI : TopologicalSpace (CommRing.Pic A) := ⊥
+    ∃ e : {χ' : PontryaginDual C𝔽 // extendsAtS(χ', χ)} ≃ PontryaginDual (CommRing.Pic A),
+      ∀ χ' (g : IdeleGroup (𝓞 F) F), χ'.val (QuotientGroup.mk g) / χ₀ (QuotientGroup.mk g) =
+        e χ' (CommRing.Pic.mapAlgebra (𝓞 F) A (ideleIdealClass F g)) := by
+  classical
+  dsimp only
+  let A := (S : Set Primes).integer F
+  let : TopologicalSpace (CommRing.Pic A) := ⊥
+  let : DiscreteTopology (CommRing.Pic A) := ⟨rfl⟩
+  obtain ⟨p, hp, hker, hvalue⟩ := sLocal_picard_map (F := F) (S := S)
+  let j := (sIdeleClassGroup_openEmbedding F S).choose
+  have hj (x : SIdeleClassGroup F S) : p (j x) = 1 := by
+    change j x ∈ p.toMonoidHom.ker
+    rw [hker]
+    exact ⟨x, rfl⟩
+  let Lift := {η : PontryaginDual C𝔽 // extendsAtS(η, χ)}
+  let extend (η : PontryaginDual (CommRing.Pic A)) : Lift :=
+    let pullback : PontryaginDual C𝔽 := (show CommRing.Pic A →ₜ* Circle from η).comp p
+    ⟨χ₀ * pullback, fun x ↦ by
+      change χ₀ (j x) * η (p (j x)) = _
+      rw [hj, map_one, mul_one]
+      exact h₀ x⟩
+  have hextend (η : PontryaginDual (CommRing.Pic A)) (x : C𝔽) :
+      (extend η).val x = χ₀ x * η (p x) := rfl
+  have hinj : Injective extend := by
+    intro η θ h
+    ext1 y
+    obtain ⟨x, rfl⟩ := hp y
+    apply mul_left_cancel (a := χ₀ x)
+    simpa only [hextend] using congrArg (fun τ : Lift ↦ τ.val x) h
+  have hsurj : Surjective extend := by
+    intro η
+    let ratioDual : PontryaginDual C𝔽 := η.val / χ₀
+    let ratio : C𝔽 →ₜ* Circle := ratioDual
+    have hr : p.toMonoidHom.ker ≤ ratio.toMonoidHom.ker := by
+      intro x hx
+      rw [hker] at hx
+      obtain ⟨y, rfl⟩ := hx
+      change η.val (j y) / χ₀ (j y) = 1
+      rw [η.property y, h₀ y, div_self']
+    let θ := p.toMonoidHom.liftOfSurjective hp ⟨ratio.toMonoidHom, hr⟩
+    let θ' : PontryaginDual (CommRing.Pic A) := ⟨θ, continuous_of_discreteTopology⟩
+    refine ⟨θ', Subtype.ext (PontryaginDual.ext fun x ↦ ?_)⟩
+    change χ₀ x * θ (p.toMonoidHom x) = η.val x
+    have hθ : θ (p.toMonoidHom x) = ratio.toMonoidHom x :=
+      MonoidHom.liftOfRightInverse_comp_apply _ _ _ _ _
+    rw [hθ]
+    change χ₀ x * (η.val x / χ₀ x) = η.val x
+    rw [mul_comm, div_mul_cancel]
+  let e := (Equiv.ofBijective extend ⟨hinj, hsurj⟩).symm
+  refine ⟨e, fun η g ↦ ?_⟩
+  have he : extend (e η) = η := e.symm_apply_apply η
+  have heval := (congrArg (fun τ : Lift ↦ τ.val (QuotientGroup.mk g)) he).symm
+  rw [hextend, hvalue] at heval
+  exact div_eq_iff_eq_mul'.mpr heval
 
 local notation "sProdUnits" => ContinuousMulEquiv.prodUnits
   (InfiniteAdeleRing F) ((v : S) → v.val.adicCompletion F)
@@ -452,7 +753,7 @@ private theorem prod_infiniteLocalEulerFactor_eq_heckeGammaFactor
       (complexLocalEulerParameters w hc c).exists.choose_spec (y₂ := (s + a.1, a.2)) hshape
     simp only [infiniteLocalEulerFactor, hw, ↓reduceDIte, hp, a]
 
-/-- Paper: Remark 3.3.1.6, p. 135. Along the component of any such lift,
+/-- Paper: Remark 3.3.1.6, p. 107. Along the component of any such lift,
 the S-local product matches the selected Euler factors of the global L-function. -/
 theorem sLocalHeckeL_eq_partialEulerProduct (χ : PontryaginDual Jₛ) (χ' : PontryaginDual C𝔽)
     (h : ideleClassNormTwist χ' 0 ∈ unramifiedOutside F S)
@@ -497,16 +798,11 @@ local notation "Iₛ" => (SAdeleRing F S)ˣ
 local notation "J₁" => (sIdeleQuotientNorm F S).ker
 local notation "classOf" => (QuotientGroup.mk : Iₛ → Jₛ)
 
-local instance stripNormOneMeasurableSpace : MeasurableSpace J₁ := borel _
-local notation "μJ₁" => sLocalNormOneQuotientMeasure F S
-local instance stripNormOneIsHaarMeasure : Measure.IsHaarMeasure (μJ₁ : Measure J₁) :=
-  (sLocalNormOneQuotientMeasure_normProduct (F := F) (S := S)).1
-
 /-- The exponential homeomorphism from the real line to the positive units. -/
 private def expUnit : ℝ ≃ₜ ℝ≥0ˣ :=
   Real.expOrderIso.toHomeomorph.trans (Nonneg.unitsHomeomorphPos ℝ).symm
 local notation "radialTheta(" τ "," ψ "," f ")" =>
-  (fun x : ℝ ↦ sLocalHomogeneousAdelicTheta F S μJ₁ ψ f (classOf (τ (expUnit x))))
+  (fun x : ℝ ↦ sLocalHomogeneousAdelicTheta F S ψ f (classOf (τ (expUnit x))))
 
 /-- Coercing the exponential unit to a real gives the ordinary exponential. -/
 private theorem expUnit_val (x : ℝ) : ((expUnit x : ℝ≥0) : ℝ) = Real.exp x := rfl
@@ -535,15 +831,15 @@ private theorem radialTheta_hasDerivAt (τ : ℝ≥0ˣ →ₜ* Iₛ) (ψ : Pontr
   change Tendsto (fun t : ℝ ↦ t⁻¹ • (θ (x + t) - θ x)) _ _
   have hTheta : Tendsto (fun t : ℝ ↦ (θ (x + t) - θ x) / ((Real.exp t : ℂ) - 1))
       (𝓝[≠] 0) (𝓝 (radialTheta(τ, ψ, (sAdeleDirectionalDeriv F S τ f)) x)) := by
-    apply ((sLocalHomogeneousAdelicTheta_directionalDeriv F S τ μJ₁ ψ f
+    apply ((sLocalHomogeneousAdelicTheta_directionalDeriv F S τ ψ f
       (τ (expUnit x))).comp hExp).congr
     intro t
     have hmul : τ (expUnit t) * τ (expUnit x) = τ (expUnit (x + t)) := by
       rw [expUnit_add, map_mul τ (expUnit x) (expUnit t), mul_comm]
-    change (sLocalHomogeneousAdelicTheta F S μJ₁ ψ f (classOf (τ (expUnit t) * τ (expUnit x))) -
+    change (sLocalHomogeneousAdelicTheta F S ψ f (classOf (τ (expUnit t) * τ (expUnit x))) -
       θ x) / (((((expUnit t : ℝ≥0ˣ) : ℝ≥0) : ℝ) : ℂ) - 1) = _
     exact congrArg₂ (· / ·)
-      (congrArg (fun u : Iₛ ↦ sLocalHomogeneousAdelicTheta F S μJ₁ ψ f (classOf u) - θ x) hmul)
+      (congrArg (fun u : Iₛ ↦ sLocalHomogeneousAdelicTheta F S ψ f (classOf u) - θ x) hmul)
       (congrArg (fun a : ℝ ↦ (a : ℂ) - 1) (expUnit_val t))
   have hRatio : Tendsto (fun t : ℝ ↦ (t⁻¹ : ℝ) • ((Real.exp t : ℂ) - 1))
       (𝓝[≠] 0) (𝓝 1) := by
@@ -557,7 +853,7 @@ private theorem radialTheta_hasDerivAt (τ : ℝ≥0ˣ →ₜ* Iₛ) (ψ : Pontr
     exact sub_ne_zero.mpr (fun he ↦ ht' (Real.exp_injective (by rw [Real.exp_zero]; exact_mod_cast he)))
   rw [smul_mul_assoc, mul_div_left_comm, div_self hd, mul_one]
 
-/-- Paper: Lemma 3.3.1.7(1), p. 136. Along a homomorphic section of the
+/-- Paper: Lemma 3.3.1.7(1), p. 107. Along a homomorphic section of the
 S-idelic norm, homogeneous theta weighted by a complex exponential of positive
 real part decays exponentially at both ends of the logarithmic axis.
 The small-norm estimate uses a smaller positive weight and the large-norm
@@ -573,9 +869,9 @@ private theorem sLocalHomogeneousAdelicTheta_weighted_radial_bound (τ : ℝ≥0
   have hN : c.re + δ < (N : ℝ) := Nat.lt_succ_floor _
   have hB : Bornology.IsVonNBounded ℂ ({f} : Set ℬ(Aₛ)) := Bornology.isVonNBounded_singleton (𝕜 := ℂ) f
   refine (sLocalHomogeneousAdelicTheta_norm_pow_bounded_threshold_one
-    F S δ hδ μJ₁ ψ {f} hB).elim fun A hsmall ↦ ?_
+    F S δ hδ ψ {f} hB).elim fun A hsmall ↦ ?_
   refine (sLocalHomogeneousAdelicTheta_decay_bounded_threshold_one
-    F S μJ₁ ψ {f} hB N).elim fun B hlarge ↦ ?_
+    F S {f} hB N).elim fun B hlarge ↦ ?_
   let θ := radialTheta(τ, ψ, f)
   let M := max (max A B) ‖θ 0‖
   have hAM : A ≤ M := (le_max_left A B).trans (le_max_left _ _)
@@ -597,7 +893,8 @@ private theorem sLocalHomogeneousAdelicTheta_weighted_radial_bound (τ : ℝ≥0
     exact mul_le_mul_of_nonneg_left (h.trans hAM) (Real.exp_nonneg _)
   · simpa only [abs_zero, mul_zero, Real.exp_zero, one_mul, mul_one] using
       (le_max_right (max A B) ‖θ 0‖)
-  · have h := hlarge.2 f (mem_singleton _) (τ (expUnit x)) ((Real.one_lt_exp_iff.mpr hx).trans_eq hm.symm)
+  · have h := hlarge.2 ψ f (mem_singleton _) (τ (expUnit x))
+      ((Real.one_lt_exp_iff.mpr hx).le.trans_eq hm.symm)
     change ‖θ x‖ ≤ B * (r ^ N)⁻¹ at h
     rw [hm, ← Real.exp_nat_mul, ← Real.exp_neg] at h
     rw [abs_of_pos hx]
@@ -619,7 +916,7 @@ private theorem exists_schwartz_weighted_radialTheta (τ : ℝ≥0ˣ →ₜ* I�
   let D : ℬ(Aₛ) → ℬ(Aₛ) := fun v ↦ c • v + sAdeleDirectionalDeriv F S τ v
   have hd (v : ℬ(Aₛ)) (x : ℝ) : HasDerivAt (profile v) (profile (D v) x) x := by
     have he := ((Complex.ofRealCLM.hasDerivAt (x := x)).const_mul c).cexp
-    let Θ : ℬ(Aₛ) →ₗ[ℂ] C(Jₛ, ℂ) := sLocalHomogeneousAdelicTheta F S μJ₁ ψ
+    let Θ : ℬ(Aₛ) →ₗ[ℂ] C(Jₛ, ℂ) := sLocalHomogeneousAdelicTheta F S ψ
     let u : Jₛ := classOf (τ (expUnit x))
     have hD : Θ (D v) u = c * Θ v u + Θ (sAdeleDirectionalDeriv F S τ v) u := by
       have h := congrArg (fun g : C(Jₛ, ℂ) ↦ g u)
@@ -695,7 +992,7 @@ private theorem radialMellin_eq_mellin (τ : ℝ≥0ˣ →ₜ* Iₛ)
     apply NNReal.eq
     exact Real.coe_toNNReal _ (Real.exp_pos x).le
   let ψ : PontryaginDual J₁ := χ.comp ⟨Subgroup.subtype J₁, continuous_subtype_val⟩
-  let Θ (t : ℝ≥0ˣ) := sLocalHomogeneousAdelicTheta F S μJ₁ ψ f (classOf (τ t))
+  let Θ (t : ℝ≥0ˣ) := sLocalHomogeneousAdelicTheta F S ψ f (classOf (τ t))
   let c (t : ℝ≥0ˣ) := chartₛ(χ) s (classOf (τ t))
   change (∫ t, Θ t * c t ∂positiveRealHaar) = _
   have hchange : (∫ t, Θ t * c t ∂positiveRealHaar) =
@@ -763,7 +1060,8 @@ private theorem sLocalIdelicZFunction_heightBound (f : ℬ(Aₛ)) (χ : Pontryag
         ring
       _ = _ := congrArg ((Real.exp (σ * x) : ℂ) * ·) (hg x).symm
   obtain ⟨C, hC, hbound⟩ :=
-    mellin_eventualHeightBound_of_weighted_schwartz g (a - e) (b - e) (by linarith) hweight N hN
+    mellin_eventualHeightBound_of_weighted_schwartz g (g.smooth _) (a - e) (b - e) (by linarith)
+      (hweight _ ⟨le_rfl, by linarith⟩) (hweight _ ⟨by linarith, le_rfl⟩) N hN
   refine ⟨C, hC, hbound.mono (fun y hy σ hσ ↦ ?_)⟩
   have hs : vert(σ, y) ∈ rightHalf := by
     have hpos : 0 < σ := ha.trans_le hσ.1
@@ -784,7 +1082,7 @@ private theorem sLocalIdelicZFunction_heightBound (f : ℬ(Aₛ)) (χ : Pontryag
 /-- The S-local zeta function decays faster than each inverse power of height on closed positive strips. -/
 alias sLocalIdelicZFunction_rapid_decay_on_positive_strip := sLocalIdelicZFunction_heightBound
 
-/-- Paper: Lemma 3.3.1.7(1), p. 135. On every bounded strip in the positive
+/-- Paper: Lemma 3.3.1.7(1), p. 107. On every bounded strip in the positive
 half-plane the zeta function is uniformly Schwartz in height. -/
 theorem sLocalIdelicZFunction_schwartzOnStrip (f : ℬ(SAdeleRing F S)) (χ : PontryaginDual Jₛ)
     (a b : ℝ) (ha : 0 < a) (hab : a < b) :
@@ -851,10 +1149,8 @@ theorem sLocalIdelicZFunction_schwartzOnStrip (f : ℬ(SAdeleRing F S)) (χ : Po
 
 end StripDecay
 
-/-- Paper: Equation (3.3.1.26), p. 135. The normalized S-local zeta function
-is the meromorphic quotient by the local Euler product.
-Deviation: The quotient is put in normal form before evaluation, so that a
-removable singularity takes its limiting value. -/
+/-- Paper: Equation (3.3.1.22), p. 108. The normalized S-local zeta function
+is the meromorphic quotient by the local Euler product, evaluated in normal form. -/
 def sLocalNormalizedZFunction (f : ℬ(SAdeleRing F S)) (c : QuasiCharacter Jₛ) : ℂ :=
   toMeromorphicNFOn (fun s : ℂ ↦
     let c' := quasiCharacterNormTwist (G := Jₛ) mₛ hmₛ c s
@@ -938,7 +1234,7 @@ private theorem differentiable_inv_sLocalHeckeL (χ : PontryaginDual Jₛ) :
 /-- The reciprocal partial Euler product is differentiable along every unitary norm-twist chart. -/
 alias sLocalHeckeL_inv_differentiable := differentiable_inv_sLocalHeckeL
 
-/-- Paper: Equation (3.3.1.26), p. 135. In the positive half-plane the
+/-- Paper: Equation (3.3.1.22), p. 108. In the positive half-plane the
 normalized function is the convergent zeta integral divided by the Euler product. -/
 theorem sLocalNormalizedZFunction_eq_div (f : ℬ(SAdeleRing F S)) (χ : PontryaginDual Jₛ)
     {s : ℂ} (hs : s ∈ rightHalf) :
@@ -1036,9 +1332,8 @@ private theorem inv_sLocalHeckeL_strip_bound (χ : PontryaginDual Jₛ) (a b : �
     (Finset.prod_nonneg fun _ _ ↦ norm_nonneg _) (mul_nonneg (Finset.prod_nonneg fun v _ ↦ (hC v).le) (pow_nonneg (by dsimp [H]; positivity) _))).trans_eq (by ring)
 
 
-/-- Paper: Equation (3.3.1.27), p. 135. The normalized zeta function has the
-given Stirling growth bound uniformly on each closed positive strip.
-Deviation: The real exponential uses absolute height in both directions. -/
+/-- Paper: Equation (3.3.1.23), p. 108. The normalized zeta function has the
+Stirling growth bound in absolute height, uniformly on each closed positive strip. -/
 theorem sLocalNormalizedZFunction_heightBound (f : ℬ(SAdeleRing F S)) (χ : PontryaginDual Jₛ)
     (a b : ℝ) (ha : 0 < a) (hab : a ≤ b) (N : ℕ) (hN : 1 ≤ N) :
     let d : ℝ := (InfinitePlace.nrRealPlaces F : ℝ) / 2 + InfinitePlace.nrComplexPlaces F
@@ -1094,14 +1389,8 @@ theorem sLocalNormalizedZFunction_heightBound (f : ℬ(SAdeleRing F S)) (χ : Po
       rw [mul_pow, mul_pow, he]; ring
     _ ≤ _ := by gcongr
 
--- TODO(paper-gap): The proof's (3.3.1.34) inserts an extra ε_S in the
--- decomposition of Z_S/L_S. The estimate above uses the quotient in (3.3.1.26).
--- Footnote 2 asks for a reference for the uniform rapid decay of the finite-place quotient.
-
-/-- Paper: Lemma 3.3.1.7(3)(a)(i)–(ii), p. 135. The infinite epsilon factor
-depends on the real sign parity or the absolute complex angular weight.
-Deviation: The phase is i to that power for the conjugate Fourier kernel
-of App. A and D and the direction of Tate's equation used in §3.3.1. -/
+/-- Paper: Lemma 3.3.1.7(3)(a)(i)–(ii), p. 108. The infinite epsilon factor
+is i to the real sign parity or the absolute complex angular weight. -/
 def infiniteLocalEpsilonFactor (w : InfinitePlace F) (c : QuasiCharacter w.Completionˣ) : ℂ :=
   open Classical in
   if hw : w.IsReal then
@@ -1110,9 +1399,8 @@ def infiniteLocalEpsilonFactor (w : InfinitePlace F) (c : QuasiCharacter w.Compl
     Complex.I ^ (complexLocalEulerParameters w
       (InfinitePlace.not_isReal_iff_isComplex.mp hw) c).exists.choose.2.natAbs
 
-/-- Paper: Lemma 3.3.1.7(3)(a)(i), p. 135. The odd real component contributes
-the constant epsilon factor i with the existing Fourier transform.
-Deviation: The printed phase is conjugated. -/
+/-- Paper: Lemma 3.3.1.7(3)(a)(i), p. 108. The odd real component contributes
+the constant epsilon factor i. -/
 theorem infiniteLocalEpsilonFactor_real_odd (w : InfinitePlace F) (hw : w.IsReal)
     (c : QuasiCharacter w.Completionˣ) (s : ℂ) (hc : realShape[hw, c, s, 1]) :
     infiniteLocalEpsilonFactor w c = Complex.I := by
@@ -1120,17 +1408,16 @@ theorem infiniteLocalEpsilonFactor_real_odd (w : InfinitePlace F) (hw : w.IsReal
     (realLocalEulerParameters w hw c).exists.choose_spec (y₂ := (s, 1)) hc
   simp only [infiniteLocalEpsilonFactor, hw, ↓reduceDIte, h, Fin.val_one, pow_one]
 
-/-- Paper: Lemma 3.3.1.7(3)(a)(iii), pp. 135–136. The finite epsilon factor
-is the local Tate factor with the two local Euler factors removed.
-Deviation: Normal form retains removable values. The Tate factor uses the
-standard local character, with the finite-place sign fixed in App. A. -/
+/-- Paper: Lemma 3.3.1.7(3)(a)(iii), p. 108. The finite epsilon factor
+is the meromorphic normal form of the Tate factor times the dual Euler factor
+divided by the Euler factor, for the standard finite additive character. -/
 def finiteLocalEpsilonFactor (v : Primes) (c : QuasiCharacter (v.adicCompletion F)ˣ) : ℂ :=
   toMeromorphicNFOn (fun s : ℂ ↦
     let c' := quasiCharacterNormTwist m𝔭(v) h𝔭(v) c s
     finiteLocalTateFactor v c' / finiteLocalEulerFactor v c' *
       finiteLocalEulerFactor v (dualQuasiCharacter m𝔭(v) h𝔭(v) c')) univ 0
 
-/-- Paper: Lemma 3.3.1.7(3)(a), p. 135. The infinite local epsilon factor
+/-- Paper: Lemma 3.3.1.7(3)(a), p. 108. The infinite local epsilon factor
 is entire in each norm-twist chart. -/
 theorem infiniteLocalEpsilonFactor_entire (w : InfinitePlace F) (χ : PontryaginDual w.Completionˣ) :
     AnalyticOnNhd ℂ (infiniteLocalEpsilonFactor w ∘ chart∞[w, χ]) univ := by
@@ -1188,13 +1475,13 @@ theorem infiniteLocalEpsilonFactor_entire (w : InfinitePlace F) (χ : Pontryagin
         (complexLocalEulerParameters w hc (chart∞[w, χ] 0)).exists.choose.2)) hshape
     simp only [infiniteLocalEpsilonFactor, hw, ↓reduceDIte, h]
 
-/-- Paper: Equation (3.3.1.28), p. 135. The S-local epsilon factor is the
+/-- Paper: Equation (3.3.1.24), p. 108. The S-local epsilon factor is the
 product of the epsilon factors of the restricted quasi-characters. -/
 def sLocalEpsilonFactor (c : QuasiCharacter Jₛ) : ℂ :=
   (∏ w : InfinitePlace F, infiniteLocalEpsilonFactor w (sLocalInfiniteRestriction w c)) *
     ∏ v : S, finiteLocalEpsilonFactor v.val (sLocalFiniteRestriction v c)
 
-/-- Paper: Equation (3.3.1.28), p. 135. With only archimedean places, the
+/-- Paper: Equation (3.3.1.24), p. 108. With only archimedean places, the
 trivial component has epsilon factor one. -/
 theorem sLocalEpsilonFactor_archimedean_trivial (s : ℂ) :
     sLocalEpsilonFactor (emptyChart s) = 1 := by
@@ -1402,7 +1689,7 @@ private theorem localSelfDual_map {R K : Type*} [NormedField R] [NormedField K]
     _ = eLpNorm (f ∘ u) 2 ν := hFourier.symm ▸ h.2
     _ = _ := eLpNorm_comp_measurePreserving hf₂.aestronglyMeasurable huμ
 
-/-- Paper: Remark 3.3.1.8, p. 136. At each infinite place the additive
+/-- Paper: Remark 3.3.1.8, p. 109. At each infinite place the additive
 Tamagawa measure is self-dual for the restricted standard character. The finite
 case is already stated as finiteLocalAdditiveTamagawaMeasure_selfDual. -/
 theorem infiniteLocalAdditiveTamagawaMeasure_selfDual (w : InfinitePlace F) :
@@ -1433,7 +1720,7 @@ theorem infiniteLocalAdditiveTamagawaMeasure_selfDual (w : InfinitePlace F) :
 
 /-! ## Local zeta functions and their poles -/
 
-/-- Paper: Equation (3.3.2.1), p. 137. The archimedean zeta integral is
+/-- Paper: Equation (3.3.2.1), p. 111. The archimedean zeta integral is
 absolutely convergent on the positive half-plane. -/
 theorem infiniteLocalIdelicZetaIntegral_integrable (w : InfinitePlace F) (f : ℬ(w.Completion))
     (χ : PontryaginDual w.Completionˣ) {s : ℂ} (hs : s ∈ rightHalf) :
@@ -1508,7 +1795,7 @@ theorem infiniteLocalIdelicZetaIntegral_integrable (w : InfinitePlace F) (f : �
     rw [← mul_div_assoc, le_div_iff₀ hD, mul_right_comm]
     exact mul_le_mul_of_nonneg_right (hBd _) (by positivity)
 
-/-- Paper: Equation (3.3.2.1), p. 137. The finite local zeta integral is
+/-- Paper: Equation (3.3.2.1), p. 111. The finite local zeta integral is
 absolutely convergent on the positive half-plane. -/
 theorem finiteLocalIdelicZetaIntegral_integrable (v : Primes) (f : ℬ(v.adicCompletion F))
     (χ : PontryaginDual (v.adicCompletion F)ˣ) {s : ℂ} (hs : s ∈ rightHalf) :
@@ -1574,9 +1861,8 @@ theorem finiteLocalIdelicZetaIntegral_integrable (v : Primes) (f : ℬ(v.adicCom
 local notation "normBand[" m "," n "]" =>
   {g | (((m g : ℝ≥0) : ℝ)) ∈ Icc (n + 1 : ℝ)⁻¹ (n + 1)}
 
-/-- Paper: Equation (3.3.2.1), p. 137. Norm-band truncations of the
-archimedean zeta integral converge uniformly on compact positive exponent sets.
-Deviation: Uniformity is stated on compact subsets of the convergence domain. -/
+/-- Paper: Equation (3.3.2.1), p. 111. Norm-band truncations of the
+archimedean zeta integral converge uniformly on compact positive exponent sets. -/
 theorem infiniteLocalIdelicZetaIntegral_tendstoUniformlyOn (w : InfinitePlace F)
     (f : ℬ(w.Completion)) (χ : PontryaginDual w.Completionˣ) (K : Set ℂ)
     (hK : IsCompact K) (hKpos : K ⊆ rightHalf) :
@@ -1649,9 +1935,8 @@ theorem infiniteLocalIdelicZetaIntegral_tendstoUniformlyOn (w : InfinitePlace F)
         (fun g _ ↦ hle hc g)
     _ < ε := hn
 
-/-- Paper: Equation (3.3.2.1), p. 137. Norm-band truncations of the
-finite local zeta integral converge uniformly on compact positive exponent sets.
-Deviation: Uniformity is stated on compact subsets of the convergence domain. -/
+/-- Paper: Equation (3.3.2.1), p. 111. Norm-band truncations of the
+finite local zeta integral converge uniformly on compact positive exponent sets. -/
 theorem finiteLocalIdelicZetaIntegral_tendstoUniformlyOn (v : Primes)
     (f : ℬ(v.adicCompletion F)) (χ : PontryaginDual (v.adicCompletion F)ˣ) (K : Set ℂ)
     (hK : IsCompact K) (hKpos : K ⊆ rightHalf) :
@@ -2004,7 +2289,7 @@ private theorem localIdelicZFunction_continuation
 
 end LocalContinuation
 
-/-- Paper: §3.3.2, p. 137. The archimedean integral (3.3.2.1) has a unique
+/-- Paper: §3.3.2, p. 111. The archimedean integral (3.3.2.1) has a unique
 meromorphic continuation, in normal form in every norm-twist chart. -/
 theorem infiniteLocalIdelicZFunction_existsUnique (w : InfinitePlace F) (f : ℬ(w.Completion)) :
     ∃! Z : QuasiCharacter w.Completionˣ → ℂ, ∀ χ : PontryaginDual w.Completionˣ,
@@ -2038,13 +2323,13 @@ theorem infiniteLocalIdelicZFunction_existsUnique (w : InfinitePlace F) (f : ℬ
       localIdelicZetaIntegral_analyticAt _ _ _ _ χ 0 fun _ hz ↦
         infiniteLocalIdelicZetaIntegral_integrable w u χ hz
 
-/-- Paper: §3.3.2, p. 137. The archimedean Z-function is the meromorphic
+/-- Paper: §3.3.2, p. 111. The archimedean Z-function is the meromorphic
 continuation of the local integral. -/
 def infiniteLocalIdelicZFunction (w : InfinitePlace F) (f : ℬ(w.Completion)) :
     QuasiCharacter w.Completionˣ → ℂ :=
   (infiniteLocalIdelicZFunction_existsUnique w f).exists.choose
 
-/-- Paper: Equation (3.3.2.1), p. 137. In the half-plane of convergence the
+/-- Paper: Equation (3.3.2.1), p. 111. In the half-plane of convergence the
 archimedean Z-function gives the integral using the multiplicative Tamagawa measure. -/
 theorem infiniteLocalIdelicZFunction_eq_integral (w : InfinitePlace F) (f : ℬ(w.Completion))
     (χ : PontryaginDual w.Completionˣ) {s : ℂ} (hs : s ∈ rightHalf) :
@@ -2052,7 +2337,7 @@ theorem infiniteLocalIdelicZFunction_eq_integral (w : InfinitePlace F) (f : ℬ(
       localIdelicZetaIntegral μ∞(w) test(f) (chart∞[w, χ] s) :=
   ((infiniteLocalIdelicZFunction_existsUnique w f).exists.choose_spec χ).2 hs
 
-/-- Paper: §3.3.2, p. 137. The finite local integral (3.3.2.1) has a unique
+/-- Paper: §3.3.2, p. 111. The finite local integral (3.3.2.1) has a unique
 meromorphic continuation, in normal form in every norm-twist chart. -/
 theorem finiteLocalIdelicZFunction_existsUnique (v : Primes) (f : ℬ(v.adicCompletion F)) :
     ∃! Z : QuasiCharacter (v.adicCompletion F)ˣ → ℂ, ∀ χ : PontryaginDual (v.adicCompletion F)ˣ,
@@ -2083,13 +2368,13 @@ theorem finiteLocalIdelicZFunction_existsUnique (v : Primes) (f : ℬ(v.adicComp
       localIdelicZetaIntegral_analyticAt _ _ _ _ χ 0 fun _ hz ↦
         finiteLocalIdelicZetaIntegral_integrable v u χ hz
 
-/-- Paper: §3.3.2, p. 137. The finite local Z-function is the meromorphic
+/-- Paper: §3.3.2, p. 111. The finite local Z-function is the meromorphic
 continuation of the local integral. -/
 def finiteLocalIdelicZFunction (v : Primes) (f : ℬ(v.adicCompletion F)) :
     QuasiCharacter (v.adicCompletion F)ˣ → ℂ :=
   (finiteLocalIdelicZFunction_existsUnique v f).exists.choose
 
-/-- Paper: Equation (3.3.2.1), p. 137. In the half-plane of convergence the
+/-- Paper: Equation (3.3.2.1), p. 111. In the half-plane of convergence the
 finite local Z-function gives the integral using the multiplicative Tamagawa measure. -/
 theorem finiteLocalIdelicZFunction_eq_integral (v : Primes) (f : ℬ(v.adicCompletion F))
     (χ : PontryaginDual (v.adicCompletion F)ˣ) {s : ℂ} (hs : s ∈ rightHalf) :
@@ -2513,10 +2798,9 @@ private theorem realTest_nonzero_jet (w : InfinitePlace F) (hw : w.IsReal) (n : 
   rw [iteratedDeriv_smul_const (f := fun x : ℝ ↦ x^n) (by fun_prop), iteratedDeriv_fun_pow_zero, ite_eq_left rfl]
   simpa using n.factorial_ne_zero
 
-/-- Paper: Lemma 3.3.2.1(1)(1), p. 138. In the pure sign-parity chart, each
+/-- Paper: Lemma 3.3.2.1(1)(1), p. 112. In the pure sign-parity chart, each
 scalar zeta function has at most simple poles. The exponents at which some
-test function gives a pole are the nonpositive integers of that parity.
-Deviation: Tests against Schwartz–Bruhat functions specify the distributional pole. -/
+test function gives a pole are the nonpositive integers of that parity. -/
 theorem infiniteLocalIdelicZFunction_real_poles (w : InfinitePlace F) (hw : w.IsReal)
     (χ : PontryaginDual w.Completionˣ) (a : Fin 2)
     (hχ : realShape[hw, ((circleToComplex).comp χ), 0, a]) (s : ℂ) :
@@ -2572,20 +2856,8 @@ theorem infiniteLocalIdelicZFunction_real_poles (w : InfinitePlace F) (hw : w.Is
     · rintro ⟨k,hk⟩
       exact (hn ⟨_,hk⟩).elim
 
--- TODO(paper-gap): The right side of (3.3.2.13) has the opposite sign from
--- its gamma quotient. The residue of that quotient in (3.3.2.16) needs +i.
--- In (3.3.2.14) and (3.3.2.17) the conjugate Fourier kernel gives +i to
--- the absolute angular weight. In (3.3.2.21) the proof needs m ≥ 0.
--- The residue formulas below use ordinary Taylor coefficients.
-
-/-- Paper: Lemma 3.3.2.1(2)(1), p. 138. At a real pole, the residue applied
-to a test function is twice the Taylor coefficient of the corresponding degree.
-
-Deviation: The formula evaluates ordinary derivatives on the test function. With the printed
-scaling D = (2πi)⁻¹∂ₓ, the degree-one residue is +4πi times (Df)(0). For the
-distribution derivative defined by negative transpose it is −4πi times (Dδ₀)(f), as
-in (3.3.2.7). Equation (3.3.2.20) evaluates D on the test. The degree-one residue of
-the separate factor ρ for the library's Fourier convention is +4πi, as discussed in I91. -/
+/-- Paper: Lemma 3.3.2.1(2)(1), p. 112. At a real pole, the residue applied
+to a test function is twice its Taylor coefficient of the matching parity (p. 115). -/
 theorem infiniteLocalIdelicZFunction_real_residue (w : InfinitePlace F) (hw : w.IsReal)
     (f : ℬ(w.Completion)) (χ : PontryaginDual w.Completionˣ) (a : Fin 2)
     (hχ : realShape[hw, ((circleToComplex).comp χ), 0, a]) (k : ℕ) :
@@ -2613,19 +2885,17 @@ theorem infiniteLocalIdelicZFunction_real_residue (w : InfinitePlace F) (hw : w.
     simpa using hh.tendsto.mono_left (nhdsWithin_le_nhds (s := ({s₀} : Set ℂ)ᶜ))
   exact hlim.congr' hnear.symm
 
-/-- Paper: Lemma 3.3.2.1(2)(2), p. 139. The z-Wirtinger derivative differentiates
-in the two real coordinate directions with coefficients 1/2 and −i/2.
-Deviation: The scaling by 1/(2πi) is absorbed into the residue formula. -/
+/-- Paper: Alternative proof of Lemma 3.3.2.1, p. 115. The z-Wirtinger derivative differentiates
+in the two real coordinate directions with coefficients 1/2 and −i/2. -/
 def wirtingerDeriv (f : ℂ → ℂ) (z : ℂ) : ℂ :=
   (fderiv ℝ f z 1 - Complex.I * fderiv ℝ f z Complex.I) / 2
 
-/-- Paper: Lemma 3.3.2.1(2)(2), p. 139. The conjugate-Wirtinger derivative
-uses coefficients 1/2 and i/2 in the real coordinate directions.
-Deviation: The scaling by 1/(2πi) is absorbed into the residue formula. -/
+/-- Paper: Alternative proof of Lemma 3.3.2.1, p. 115. The conjugate-Wirtinger derivative
+uses coefficients 1/2 and i/2 in the real coordinate directions. -/
 def wirtingerConjDeriv (f : ℂ → ℂ) (z : ℂ) : ℂ :=
   (fderiv ℝ f z 1 + Complex.I * fderiv ℝ f z Complex.I) / 2
 
-/-- Paper: Lemma 3.3.2.1(2)(2), p. 139. The Wirtinger derivatives distinguish
+/-- Paper: Alternative proof of Lemma 3.3.2.1, p. 115. The Wirtinger derivatives distinguish
 the coordinate function from its conjugate. -/
 theorem wirtingerDeriv_id_conj (z : ℂ) :
     wirtingerDeriv id z = 1 ∧ wirtingerDeriv star z = 0 ∧
@@ -3190,10 +3460,8 @@ private theorem principalPart_limit {Z A : ℂ → ℂ} {s c : ℂ} (ha : Analyt
   rw [hz]
   field_simp [sub_ne_zero.mpr (show z ≠ s from hzs)]
 
-/-- Paper: Lemma 3.3.2.1(2)(2), pp. 138–139. At a complex pole the residue
-is 2π times the Taylor coefficient of angular weight opposite to the character.
-Deviation: This uses unscaled Wirtinger derivatives on the test function,
-absorbing the phase and normalization into the Taylor coefficient. -/
+/-- Paper: Lemma 3.3.2.1(2)(2), p. 112. At a complex pole the residue
+is 2π times the Taylor coefficient of angular weight opposite to the character (p. 115). -/
 theorem infiniteLocalIdelicZFunction_complex_residue (w : InfinitePlace F) (hw : w.IsComplex)
     (f : ℬ(w.Completion)) (χ : PontryaginDual w.Completionˣ) (r : ℤ)
     (hχ : complexShape[hw, ((circleToComplex).comp χ), 0, r]) (m : ℕ) :
@@ -3284,10 +3552,9 @@ private theorem exists_angularJet (r : ℤ) (a b : ℕ) (hw : r+(a:ℤ)-b=0) :
   rw [hp, iteratedDeriv_smul_const (by fun_prop), iteratedDeriv_fun_pow_zero, ite_eq_left rfl]
   simp [Nat.factorial_ne_zero, Real.pi_ne_zero]
 
-/-- Paper: Lemma 3.3.2.1(1)(2), p. 138. In the pure angular-weight chart,
+/-- Paper: Lemma 3.3.2.1(1)(2), p. 112. In the pure angular-weight chart,
 each scalar zeta function has at most simple poles. The exponents at which
-some test function gives a pole are minus half the absolute weight minus a natural number.
-Deviation: Tests against Schwartz–Bruhat functions specify the distributional pole. -/
+some test function gives a pole are minus half the absolute weight minus a natural number. -/
 theorem infiniteLocalIdelicZFunction_complex_poles (w : InfinitePlace F) (hw : w.IsComplex)
     (χ : PontryaginDual w.Completionˣ) (r : ℤ)
     (hχ : complexShape[hw, ((circleToComplex).comp χ), 0, r]) (s : ℂ) :
@@ -3699,10 +3966,9 @@ private theorem localZeta_distribution
 end DistributionalContinuation
 
 
-/-- Paper: §3.3.2, p. 137. In each archimedean chart the local zeta function
-is meromorphic with values in the strong dual of the test space.
-Deviation: Agreement with scalar normal form is required off the
-distributional poles, where evaluation on a test function is regular. -/
+/-- Paper: §3.3.2, p. 111. In each archimedean chart the local zeta function
+takes values in the strong dual of the test space at regular points and extends
+meromorphically in that dual. -/
 theorem infiniteLocalIdelicZFunction_distribution (w : InfinitePlace F)
     (χ : PontryaginDual w.Completionˣ) :
     let poles := {s : ℂ | ∃ f : ℬ(w.Completion),
@@ -3721,9 +3987,68 @@ theorem infiniteLocalIdelicZFunction_distribution (w : InfinitePlace F)
     (fun f η _ hz ↦ infiniteLocalIdelicZetaIntegral_integrable w f η hz) χ
 
 
-/-- Paper: Equation (3.3.2.11), p. 139. The archimedean local functional
-equation holds between meromorphic continuations with the standard Fourier transform.
-Deviation: Equality is expressed off a discrete set of exponents. -/
+/-- On a punctured disc around an isolated pole, evaluating the strong-dual
+Laurent series on a test gives the Laurent series of the scalar function. -/
+private theorem localZeta_laurentCoefficients {G : Type*} [CommGroup G] [TopologicalSpace G]
+    [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G] [SecondCountableTopology G]
+    {P : Set ℂ} {s : ℂ} (hs : s ∈ P)
+    (T : SchwartzBruhat G → ℂ → ℂ) (Z : ℂ → StrongDual ℂ (SchwartzBruhat G))
+    (hZ : IsVectorMeromorphicOn Z univ P) (heval : ∀ z ∉ P, ∀ f, Z z f = T f z) :
+    ∃ A : ℤ → StrongDual ℂ (SchwartzBruhat G), ∀ f,
+      HasVectorLaurentSeriesAt (T f) s (fun j ↦ A j f) := by
+  let E := SchwartzBruhat G
+  have : T2Space E := schwartzBruhat_t2
+  let tests : Set (Set E) := {K | Bornology.IsVonNBounded ℂ K}
+  have : PolynormableSpace ℂ (StrongDual ℂ E) := (uniformConvergenceCLM_withSeminorms tests
+    (fun _ h ↦ h) (by simp [tests, Bornology.sUnion_isVonNBounded_eq_univ]) _
+    (norm_withSeminorms ℂ ℂ)).toPolynormableSpace
+  have : CompleteSpace (StrongDual ℂ E) := schwartzBruhat_strongDual_complete
+  have : @QuasiCompleteSpace ℂ (StrongDual ℂ E) _ (IsTopologicalAddGroup.rightUniformSpace _) _ _ := by
+    convert (inferInstance : QuasiCompleteSpace ℂ (StrongDual ℂ E))
+    exact IsUniformAddGroup.rightUniformSpace_eq
+  obtain ⟨A, hA⟩ := (hZ.existsUnique_laurentSeries isOpen_univ (mem_univ s)).exists
+  obtain ⟨N, R, hR, hzero, hconv⟩ := hA
+  obtain ⟨_, r, _, hr, hdisc, _, _⟩ := hZ.2.2.2.2 s hs
+  refine ⟨A, fun f ↦ ⟨N, min R r, lt_min hR hr, ?_, ?_⟩⟩
+  · intro j hj
+    exact congrArg (fun L : StrongDual ℂ E ↦ L f) (hzero j hj)
+  · intro K hK hKc
+    let ev : StrongDual ℂ E →L[ℂ] ℂ :=
+      { toFun := fun L ↦ L f
+        map_add' := fun _ _ ↦ rfl
+        map_smul' := fun _ _ ↦ rfl
+        cont := continuous_eval_const f }
+    have hsub : K ⊆ Metric.ball s R \ {s} := fun z hz ↦
+      ⟨Metric.ball_subset_ball (min_le_left _ _) (hK hz).1, (hK hz).2⟩
+    let : UniformSpace (StrongDual ℂ E) := IsTopologicalAddGroup.rightUniformSpace _
+    let : UniformSpace ℂ := IsTopologicalAddGroup.rightUniformSpace _
+    have : IsUniformAddGroup (StrongDual ℂ E) := isUniformAddGroup_of_addCommGroup
+    have : IsUniformAddGroup ℂ := isUniformAddGroup_of_addCommGroup
+    have hscalar := ev.uniformContinuous.comp_tendstoUniformlyOn (hconv K hsub hKc)
+    refine (hscalar.congr (Eventually.of_forall fun n z _ ↦ ?_)).congr_right ?_
+    · simp only [Function.comp_apply, map_sum, map_smul]
+      rfl
+    · intro z hz
+      exact heval z (hdisc
+        ⟨Metric.ball_subset_ball (min_le_right _ _) (hK hz).1, (hK hz).2⟩).2 f
+
+/-- Paper: §3.3.2, p. 111. At an archimedean pole every Laurent coefficient
+is a tempered distribution. Evaluating these coefficients on a test gives the
+Laurent expansion of its scalar zeta function in the exponent coordinate. -/
+theorem infiniteLocalIdelicZFunction_laurentCoefficients (w : InfinitePlace F)
+    (χ : PontryaginDual w.Completionˣ) (s₀ : ℂ)
+    (hpole : ∃ f, meromorphicOrderAt (infiniteLocalIdelicZFunction w f ∘ chart∞[w, χ]) s₀ < 0) :
+    ∃ A : ℤ → StrongDual ℂ (ℬ(w.Completion)), ∀ f,
+      HasVectorLaurentSeriesAt (infiniteLocalIdelicZFunction w f ∘ chart∞[w, χ]) s₀
+        (fun j ↦ A j f) := by
+  let : SecondCountableTopology (Multiplicative w.Completion) :=
+    (InfinitePlace.Completion.isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
+  obtain ⟨Z, hZ, heval⟩ := infiniteLocalIdelicZFunction_distribution w χ
+  exact localZeta_laurentCoefficients hpole
+    (fun f ↦ infiniteLocalIdelicZFunction w f ∘ chart∞[w, χ]) Z hZ heval
+
+/-- Paper: Equation (3.3.2.11), p. 112. The archimedean local functional
+equation holds between meromorphic continuations with the standard Fourier transform. -/
 theorem infiniteLocalIdelicZFunction_functionalEquation (w : InfinitePlace F) (f : ℬ(w.Completion)) :
     ∃ fHat : ℬ(w.Completion), test(fHat) = F∞(w) test(f) ∧
       ∀ χ : PontryaginDual w.Completionˣ, ∀ᶠ s : ℂ in codiscrete ℂ,
@@ -3740,9 +4065,8 @@ theorem infiniteLocalIdelicZFunction_functionalEquation (w : InfinitePlace F) (f
     (infiniteLocalIdelicZFunction w) (fun u ↦ (infiniteLocalIdelicZFunction_existsUnique w u).exists.choose_spec)
     f g hg⟩
 
-/-- Paper: Equation (3.3.2.11), p. 139. The finite-place local functional
-equation holds between meromorphic continuations with the standard Fourier transform.
-Deviation: Equality is expressed off a discrete set of exponents. -/
+/-- Paper: Equation (3.3.2.11), p. 112. The finite-place local functional
+equation holds between meromorphic continuations with the standard Fourier transform. -/
 theorem finiteLocalIdelicZFunction_functionalEquation (v : Primes) (f : ℬ(v.adicCompletion F)) :
     ∃ fHat : ℬ(v.adicCompletion F), test(fHat) = F𝔭(v) test(f) ∧
       ∀ χ : PontryaginDual (v.adicCompletion F)ˣ, ∀ᶠ s : ℂ in codiscrete ℂ,
@@ -4042,7 +4366,7 @@ private theorem finite_mass_eq (v : Primes) :
     Complex.ofReal_pow, Complex.ofReal_natCast, Complex.cpow_neg]
   norm_num
 
-/-- Paper: Equation (3.3.1.29), p. 135. On a bare norm power the finite
+/-- Paper: Equation (3.3.1.25), p. 108. On a bare norm power the finite
 epsilon factor is the different norm to the exponent s minus one half. -/
 theorem finiteLocalEpsilonFactor_norm (v : Primes) (s : ℂ) :
     finiteLocalEpsilonFactor v (chart𝔭[v, (1 : PontryaginDual (v.adicCompletion F)ˣ)] s) =
@@ -4411,11 +4735,9 @@ private theorem ramifiedEpsilon_of_strip (v : Primes) (χ : PontryaginDual (v.ad
   simp
 
 
-/-- Paper: Equation (3.3.1.30), p. 136. For a ramified unitary base trivial
+/-- Paper: Equation (3.3.1.26), p. 108. For a ramified unitary base trivial
 on the chosen uniformizer, the epsilon factor is the normalized Gauss sum
-over unit representatives modulo the conductor times the indicated norm power.
-Deviation: The norm power uses the product of the different and conductor.
-The sum uses the existing finite standard character, including the sign in F13. -/
+over unit representatives multiplied by N(𝔡ᵥ𝔣) to the power s minus one half. -/
 theorem finiteLocalEpsilonFactor_ramified (v : Primes)
     (χ : PontryaginDual (v.adicCompletion F)ˣ) (π : (v.adicCompletion F)ˣ)
     (hπ : (Valued.v : Valuation (v.adicCompletion F) (WithZero (Multiplicative ℤ))).IsUniformizer (π : v.adicCompletion F)) (hχπ : χ π = 1)
@@ -4584,10 +4906,9 @@ private theorem finite_unit_integral_ne_zero (v : Primes) (χ : PontryaginDual (
   rw [he, setIntegral_const, Complex.real_smul, mul_one]
   exact Complex.ofReal_ne_zero.mpr (ENNReal.toReal_pos hm.ne' hk.measure_lt_top.ne).ne'
 
-/-- Paper: Lemma 3.3.2.2, p. 141. Each scalar finite local zeta function
+/-- Paper: Lemma 3.3.2.2, p. 116. Each scalar finite local zeta function
 has at most simple poles. A pole occurs for some test function exactly over
-the trivial quasi-character, including its periodic lifts in the exponent plane.
-Deviation: Tests against Schwartz–Bruhat functions specify the distributional pole. -/
+the trivial quasi-character, including its periodic lifts in the exponent plane. -/
 theorem finiteLocalIdelicZFunction_poles (v : Primes)
     (χ : PontryaginDual (v.adicCompletion F)ˣ) (s : ℂ) :
     (∀ f : ℬ(v.adicCompletion F),
@@ -4645,17 +4966,8 @@ theorem finiteLocalIdelicZFunction_poles (v : Primes)
     refine ⟨fun f ↦ (show (-1 : WithTop ℤ) ≤ 0 by decide).trans (hreg f), ?_⟩
     exact ⟨fun ⟨f, hf⟩ ↦ absurd (hf ▸ hreg f) (by decide), fun h ↦ (hc h).elim⟩
 
--- TODO(paper-gap): In (3.3.2.23) the indicator of ℤₚˣ would have nonzero
--- residue, but its trivial-component zeta integral is identically 1.
--- The measure relation used under (3.3.2.25) omits the finite-place factor
--- q/(q−1) of Lemma A.3.2.3.
-
-/-- Paper: Equation (3.3.2.23), p. 141. The residue at the trivial character
-is evaluation at zero times the multiplicative mass of the integer units
-divided by log of the residue field size.
-Deviation: Fourier inversion yields f(0). The factor 1−q⁻¹ cancels against
-the weighted measure factor in Lemma A.3.2.3. -/
-theorem finiteLocalIdelicZFunction_residue (v : Primes) (f : ℬ(v.adicCompletion F)) :
+/-- The small-shell calculation in the bare norm chart gives the residue at its origin. -/
+private theorem finiteZeta_residue_at_zero (v : Primes) (f : ℬ(v.adicCompletion F)) :
     Tendsto (fun s : ℂ ↦ s * finiteLocalIdelicZFunction v f
       (chart𝔭[v, (1 : PontryaginDual (v.adicCompletion F)ˣ)] s)) (𝓝[≠] 0)
       (𝓝 (((μ𝔭(v) (v.adicCompletionIntegers F).units).toReal : ℂ) /
@@ -4691,10 +5003,27 @@ theorem finiteLocalIdelicZFunction_residue (v : Primes) (f : ℬ(v.adicCompletio
     ring
 
 
-/-- Paper: §3.3.2, p. 137. In each finite-place chart the local zeta function
-is meromorphic with values in the strong dual of the test space.
-Deviation: Agreement with scalar normal form is required off the
-distributional poles. -/
+/-- Paper: Equation (3.3.2.23), p. 116. At each exponent representing the trivial
+character, the residue is the mass of the integer units times f(0) divided by log q.
+This includes every periodic lift in a shifted unitary chart (p. 116). -/
+theorem finiteLocalIdelicZFunction_residue (v : Primes) (f : ℬ(v.adicCompletion F))
+    (χ : PontryaginDual (v.adicCompletion F)ˣ) (s₀ : ℂ) (h₀ : chart𝔭[v, χ] s₀ = 1) :
+    Tendsto (fun s : ℂ ↦ (s - s₀) * finiteLocalIdelicZFunction v f (chart𝔭[v, χ] s))
+      (𝓝[≠] s₀) (𝓝 (((μ𝔭(v) (v.adicCompletionIntegers F).units).toReal : ℂ) /
+        (Real.log (q(v) : ℝ) : ℂ) * test(f) 0)) := by
+  have hchart (s : ℂ) : chart𝔭[v, χ] s =
+      chart𝔭[v, (1 : PontryaginDual (v.adicCompletion F)ˣ)] (s - s₀) := by
+    have h := norm_chart_twist m𝔭(v) h𝔭(v) χ s₀ (s - s₀)
+    rw [h₀, add_sub_cancel] at h
+    exact h.symm
+  simp_rw [hchart]
+  have hsub : Tendsto (fun s : ℂ ↦ s - s₀) (𝓝[≠] s₀) (𝓝[≠] 0) := by
+    simp [Tendsto, sub_eq_add_neg]
+  exact (finiteZeta_residue_at_zero v f).comp hsub
+
+/-- Paper: §3.3.2, p. 111. In each finite-place chart the local zeta function
+takes values in the strong dual of the test space at regular points and extends
+meromorphically in that dual. -/
 theorem finiteLocalIdelicZFunction_distribution (v : Primes)
     (χ : PontryaginDual (v.adicCompletion F)ˣ) :
     let poles := {s : ℂ | chart𝔭[v, χ] s = 1}
@@ -4725,6 +5054,21 @@ theorem finiteLocalIdelicZFunction_distribution (v : Primes)
       (fun f η _ hz ↦ finiteLocalIdelicZetaIntegral_integrable v f η hz) χ
   exact h Q he
 
+
+/-- Paper: §3.3.2, p. 111. At each exponent above the finite-place pole, every
+Laurent coefficient is a tempered distribution whose value on a test is the
+corresponding coefficient of the scalar zeta function. -/
+theorem finiteLocalIdelicZFunction_laurentCoefficients (v : Primes)
+    (χ : PontryaginDual (v.adicCompletion F)ˣ) (s₀ : ℂ) (h₀ : chart𝔭[v, χ] s₀ = 1) :
+    ∃ A : ℤ → StrongDual ℂ (ℬ(v.adicCompletion F)), ∀ f,
+      HasVectorLaurentSeriesAt (finiteLocalIdelicZFunction v f ∘ chart𝔭[v, χ]) s₀
+        (fun j ↦ A j f) := by
+  let : ProperSpace (v.adicCompletion F) := properSpace_adicCompletion v
+  let : LocallyCompactSpace (Multiplicative (v.adicCompletion F)) :=
+    inferInstanceAs (LocallyCompactSpace (v.adicCompletion F))
+  obtain ⟨Z, hZ, heval⟩ := finiteLocalIdelicZFunction_distribution v χ
+  exact localZeta_laurentCoefficients h₀
+    (fun f ↦ finiteLocalIdelicZFunction v f ∘ chart𝔭[v, χ]) Z hZ heval
 
 section RamifiedRegularity
 
@@ -4840,7 +5184,7 @@ private theorem exists_finite_inverseFourier (v : Primes) (g : ℬ(v.adicComplet
     exact he y x)]
   exact ((hT f).2 _).symm.trans ((congrArg (fun u : SchwartzBruhat (PontryaginDual G) ↦ u (e (Multiplicative.ofAdd y))) (T.apply_symm_apply g')).trans (congrArg g (e.symm_apply_apply _)))
 
-/-- Paper: Lemma 3.3.1.7(3)(a), p. 135. The finite local epsilon factor
+/-- Paper: Lemma 3.3.1.7(3)(a), p. 108. The finite local epsilon factor
 is entire in each norm-twist chart. -/
 theorem finiteLocalEpsilonFactor_entire (v : Primes) (χ : PontryaginDual (v.adicCompletion F)ˣ) :
     AnalyticOnNhd ℂ (finiteLocalEpsilonFactor v ∘ chart𝔭[v, χ]) univ := by
@@ -4961,7 +5305,7 @@ private theorem sLocalFinite_charts (χ : PontryaginDual Jₛ) (v : S) :
 /-- A finite-place restriction of a unitary norm-twist chart and its dual is a local chart and its dual. -/
 alias sLocalFiniteRestriction_exists_normTwistChart := sLocalFinite_charts
 
-/-- Paper: Lemma 3.3.1.7(3)(b), p. 136. The S-local epsilon factor is entire. -/
+/-- Paper: Lemma 3.3.1.7(3)(b), p. 108. The S-local epsilon factor is entire. -/
 theorem sLocalEpsilonFactor_entire (χ : PontryaginDual Jₛ) :
     AnalyticOnNhd ℂ (fun s ↦ sLocalEpsilonFactor (chartₛ(χ) s)) univ := by
   have hArch (w : InfinitePlace F) : Differentiable ℂ
@@ -5579,9 +5923,8 @@ private theorem finiteTate_ratio_germ (v : Primes) (χ : PontryaginDual (v.adicC
   have h₂ := (finiteEuler_chart_meromorphic v χ⁻¹).2 (1-z) (by simpa using sub_pos.mpr hz.2)
   field_simp [show E χ z ≠ 0 from h₁, show E χ⁻¹ (1-z) ≠ 0 from h₂]
 
-/-- Paper: Equation (3.3.1.32), p. 136. As meromorphic functions, the
-correcting factor is epsilon times the Euler factor divided by its dual.
-Deviation: The equality is expressed off a discrete set of exponents. -/
+/-- Paper: Equation (3.3.1.28), p. 108. As meromorphic functions, the
+correcting factor is epsilon times the Euler factor divided by its dual. -/
 theorem sLocalRhoFactor_eq_epsilon_mul (χ : PontryaginDual Jₛ) :
     ∀ᶠ s : ℂ in codiscrete ℂ,
       let c := chartₛ(χ) s
@@ -5647,7 +5990,7 @@ private theorem exists_sLocal_chart (c : QuasiCharacter Jₛ) :
     exact ⟨τ t, (hτ t).trans_ne ht⟩
   exact exists_unitary_norm_chart mₛ hmₛ (isProperMap_sIdeleQuotientNorm F S) hne c
 
-/-- Paper: Lemma 3.3.1.7(3)(b), p. 136. The S-local epsilon factor is nowhere zero. -/
+/-- Paper: Lemma 3.3.1.7(3)(b), p. 108. The S-local epsilon factor is nowhere zero. -/
 theorem sLocalEpsilonFactor_ne_zero (c : QuasiCharacter Jₛ) :
     sLocalEpsilonFactor c ≠ 0 := by
   obtain ⟨χ, s, rfl⟩ := exists_sLocal_chart c
@@ -5770,7 +6113,7 @@ private theorem sLocalHeckeL_conj (c d : QuasiCharacter Jₛ) (h : ∀ g, d g = 
     rw [← Complex.star_def]
     exact finiteLocalEulerFactor_conj v.val _ _ fun g ↦ h _
 
-/-- Paper: Lemma 3.3.1.7(3)(b), p. 136. The S-local epsilon factor has
+/-- Paper: Lemma 3.3.1.7(3)(b), p. 108. The S-local epsilon factor has
 modulus one on the critical line. -/
 theorem sLocalEpsilonFactor_norm_criticalLine (χ : PontryaginDual Jₛ) {s : ℂ} (hs : s.re = 1 / 2) :
     ‖sLocalEpsilonFactor (chartₛ(χ) s)‖ = 1 := by
@@ -5850,7 +6193,7 @@ private theorem analyticOnNhd_toMeromorphicNFOn_translate {H : ℂ → ℂ}
   rw [show (fun s ↦ toMeromorphicNFOn (fun t ↦ H (s + t)) univ 0) = G from funext heq]
   exact hG s
 
-/-- Paper: Lemma 3.3.1.7(2), p. 135. Dividing by the Euler product removes
+/-- Paper: Lemma 3.3.1.7(2), p. 107. Dividing by the Euler product removes
 all poles of the S-local zeta function. -/
 theorem sLocalNormalizedZFunction_entire (f : ℬ(SAdeleRing F S)) (χ : PontryaginDual Jₛ) :
     AnalyticOnNhd ℂ (fun s ↦ sLocalNormalizedZFunction f (chartₛ(χ) s)) univ := by
@@ -5910,9 +6253,8 @@ theorem sLocalNormalizedZFunction_entire (f : ℬ(SAdeleRing F S)) (χ : Pontrya
   rw [hfun]
   exact analyticOnNhd_toMeromorphicNFOn_translate hH hord
 
-/-- Paper: Equations (3.3.1.31) and (3.3.1.33), pp. 136–137. The entire
-normalized zeta functions satisfy the S-local Fourier functional equation.
-Deviation: The numerator on the right is the Z-function in (3.3.1.33). -/
+/-- Paper: Equation (3.3.1.27), p. 108. The entire
+normalized zeta functions satisfy the S-local Fourier functional equation. -/
 theorem sLocalNormalizedZFunction_functionalEquation (f : ℬ(SAdeleRing F S))
     (c : QuasiCharacter Jₛ) :
     sLocalNormalizedZFunction f c =

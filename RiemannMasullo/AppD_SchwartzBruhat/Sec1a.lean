@@ -3,8 +3,10 @@ module
 public import RiemannMasullo.AppC_LCTVS.Sec2a_part2
 public import RiemannMasullo.AppC_LCTVS.Sec2b
 public import Mathlib.Analysis.Distribution.SchwartzSpace.Basic
+public import Mathlib.LinearAlgebra.PiTensorProduct.Basic
 public import Mathlib.MeasureTheory.Function.L2Space
 public import Mathlib.Analysis.InnerProductSpace.PiL2
+public import Mathlib.MeasureTheory.Group.ModularCharacter
 public import Mathlib.MeasureTheory.Measure.Haar.Quotient
 public import Mathlib.MeasureTheory.Group.Integral
 public import Mathlib.Algebra.MvPolynomial.Eval
@@ -67,7 +69,7 @@ import RiemannMasullo.ForMathlib.Analysis.LocallyConvex.StrongDual
 /-!
 # Fourier analysis and Schwartz spaces of elementary abelian Lie groups
 
-Masullo, §§D.1.1–D.1.3, pp. 745–757.
+Masullo, §§D.1.1–D.1.3, pp. 980–998.
 -/
 
 @[expose] public noncomputable section
@@ -84,14 +86,14 @@ variable {G : Type*} [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G]
 
 -- Retain `T2Space G` in the existing signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: Theorem D.1.1.1(1), p. 746. The Pontryagin dual is Hausdorff and locally compact.
+/-- Paper: Theorem D.1.1.1(1), p. 980. The Pontryagin dual is Hausdorff and locally compact.
 Mathlib supplies its abelian topological group structure and precomposition functor
 `PontryaginDual.map`, with `PontryaginDual.map_one` and `PontryaginDual.map_comp`. -/
 theorem pontryaginDual_basic : T2Space (PontryaginDual G) ∧
     LocallyCompactSpace (PontryaginDual G) := by
   exact ⟨inferInstance, inferInstance⟩
 
-/-- Paper: Theorem D.1.1.1(2), p. 746. Characters separate points of the group, and
+/-- Paper: Theorem D.1.1.1(2), p. 980. Characters separate points of the group, and
 evaluation separates characters. -/
 theorem pontryaginDual_pairing_separates :
     Function.Injective (fun (x : G) (χ : PontryaginDual G) ↦ χ x) ∧
@@ -105,7 +107,7 @@ theorem pontryaginDual_pairing_separates :
     exact PontryaginDual.ext (congrFun h)
 
 omit [T2Space G] in
-/-- Paper: (D.1.1.3), p. 746. Evaluating characters at a point gives a continuous
+/-- Paper: (D.1.1.3), p. 980. Evaluating characters at a point gives a continuous
 homomorphism from the group into its bidual. -/
 def pontryaginDual_eval : G →ₜ* PontryaginDual (PontryaginDual G) := by
   have hEval : Continuous (fun p : PontryaginDual G × G ↦ p.1 p.2) :=
@@ -125,7 +127,7 @@ def pontryaginDual_eval : G →ₜ* PontryaginDual (PontryaginDual G) := by
   exact ContinuousMonoidHom.continuous_of_continuous_uncurry atPoint
     (hEval.comp (continuous_snd.prodMk continuous_fst))
 
-/-- Paper: Theorem D.1.1.1(2), p. 746. Every identity neighborhood contains the points
+/-- Paper: Theorem D.1.1.1(2), p. 980. Every identity neighborhood contains the points
 where a suitable compact set of characters is uniformly within distance `1 / 4` of `1`.
 One can use a positive-definite bump supported in the neighborhood and a compact set
 carrying most of its Bochner measure. -/
@@ -134,7 +136,7 @@ theorem exists_pontryaginDual_compact_test {U : Set G} (hU : U ∈ 𝓝 (1 : G))
       ∀ x : G, (∀ χ ∈ K, dist (χ x) 1 < 1 / 4) → x ∈ U := by
   exact exists_compact_pontryaginDual_test hU
 
-/-- Paper: Theorem D.1.1.1(2), p. 746. Evaluation embeds the group as a closed subgroup
+/-- Paper: Theorem D.1.1.1(2), p. 980. Evaluation embeds the group as a closed subgroup
 of its bidual. -/
 theorem isClosedEmbedding_pontryaginDual_eval :
     IsClosedEmbedding (pontryaginDual_eval (G := G)) := by
@@ -328,7 +330,7 @@ theorem pontryaginDual_integral_mul_eq_zero
   rw [hFull] at hLe
   linarith
 
-/-- Paper: Theorem D.1.1.1(3), p. 746. A locally compact abelian group is compact
+/-- Paper: Theorem D.1.1.1(3), p. 980. A locally compact abelian group is compact
 exactly when its dual is discrete. -/
 theorem compactSpace_iff_discretePontryaginDual :
     CompactSpace G ↔ DiscreteTopology (PontryaginDual G) := by
@@ -349,7 +351,7 @@ local instance : MeasurableSpace (PontryaginDual G) := borel _
 
 variable (μ : Measure G) [μ.IsHaarMeasure] [μ.Regular]
 
-/-- Paper: (D.1.1.4), p. 746. Evaluate the Fourier transform by integrating against
+/-- Paper: (D.1.1.4), p. 981. Evaluate the Fourier transform by integrating against
 the complex conjugate of a character. -/
 def lcaFourier (μ : Measure G) (f : G → ℂ) (χ : PontryaginDual G) : ℂ :=
   ∫ x, f x * star (χ x : ℂ) ∂μ
@@ -357,18 +359,18 @@ def lcaFourier (μ : Measure G) (f : G → ℂ) (χ : PontryaginDual G) : ℂ :=
 -- Retain the existing signature, including the unused integrability hypothesis.
 set_option linter.unusedSectionVars false in
 set_option linter.unusedVariables false in
-/-- Paper: (D.1.1.4), p. 746. At the trivial character the transform is the integral
+/-- Paper: (D.1.1.4), p. 981. At the trivial character the transform is the integral
 of the original function. -/
 theorem lcaFourier_one (f : G → ℂ) (hf : Integrable f μ) :
     lcaFourier μ f 1 = ∫ x, f x ∂μ := by
   simp [lcaFourier, PontryaginDual.one_apply]
 
-/-- Paper: (D.1.1.5), p. 746. Multiplicative convolution integrates the product with
+/-- Paper: (D.1.1.5), p. 981. Multiplicative convolution integrates the product with
 the left translate of the second function. -/
 def lcaConvolution (μ : Measure G) (f g : G → ℂ) (x : G) : ℂ :=
   ∫ y, f y * g (y⁻¹ * x) ∂μ
 
-/-- Paper: (D.1.1.5), p. 746. Convolution on a one-point group is multiplication
+/-- Paper: (D.1.1.5), p. 981. Convolution on a one-point group is multiplication
 scaled by its total Haar mass. -/
 theorem lcaConvolution_subsingleton [Subsingleton G] (f g : G → ℂ) (x : G) :
     lcaConvolution μ f g x = (μ univ).toReal * f x * g x := by
@@ -434,7 +436,7 @@ private theorem lcaConvolution_kernel {f g : G → ℂ} (hf : Integrable f μ) (
     filter_upwards [hmp.quasiMeasurePreserving.tendsto_ae.eventually tH] with x hx
     exact (hy.mul hx).limUnder_eq
 
-/-- Paper: (D.1.1.5)–(D.1.1.6), p. 746. The fibre integrals of two L¹ functions
+/-- Paper: (D.1.1.5)–(D.1.1.6), p. 981. The fibre integrals of two L¹ functions
 exist almost everywhere and their convolution is L¹ with the product norm bound. -/
 theorem lcaConvolution_integrable {f g : G → ℂ} (hf : Integrable f μ) (hg : Integrable g μ) :
     (∀ᵐ x ∂μ, Integrable (fun y ↦ f y * g (y⁻¹ * x)) μ) ∧
@@ -488,6 +490,197 @@ theorem lcaConvolution_integrable {f g : G → ℂ} (hf : Integrable f μ) (hg :
     exact hInt.congr (hrow x)
   · rw [eLpNorm_one_eq_lintegral_eNorm hm.aestronglyMeasurable]
     exact hle.trans hbound
+
+/-- Paper: (D.1.1.5), p. 981. The convolution product of two L¹ classes is the
+class of the integral convolution of their representatives. -/
+def lcaConvolutionL1 (f g : Lp ℂ 1 μ) : Lp ℂ 1 μ :=
+  Integrable.toL1 (lcaConvolution μ f g)
+    (lcaConvolution_integrable μ (L1.integrable_coeFn f) (L1.integrable_coeFn g)).2.1
+
+/-- Paper: (D.1.1.5), p. 981. For any integrable representatives, the L¹ product
+agrees almost everywhere with the integral convolution of those representatives. -/
+theorem lcaConvolutionL1_toL1 {f g : G → ℂ} (hf : Integrable f μ) (hg : Integrable g μ) :
+    ⇑(lcaConvolutionL1 μ (hf.toL1 f) (hg.toL1 g)) =ᵐ[μ] lcaConvolution μ f g := by
+  calc
+    _ =ᵐ[μ] lcaConvolution μ (hf.toL1 f) (hg.toL1 g) := Integrable.coeFn_toL1 _
+    _ =ᵐ[μ] lcaConvolution μ f g := by
+      refine Filter.Eventually.of_forall fun x ↦ ?_
+      apply integral_congr_ae
+      have hpres := (measurePreserving_mul_right μ x).comp (Measure.measurePreserving_inv μ)
+      filter_upwards [hf.coeFn_toL1, hpres.quasiMeasurePreserving.ae_eq_comp hg.coeFn_toL1]
+        with y hy hz
+      exact congrArg₂ (· * ·) hy hz
+
+/-- Paper: Paragraph after (D.1.1.6), p. 981. Convolution on L¹ is complex bilinear. -/
+theorem lcaConvolutionL1_isBilinearMap : IsBilinearMap ℂ (lcaConvolutionL1 μ) := by
+  have hInt (f g : Lp ℂ 1 μ) :=
+    lcaConvolution_integrable μ (L1.integrable_coeFn f) (L1.integrable_coeFn g)
+  have hcoe (f g : Lp ℂ 1 μ) : ⇑(lcaConvolutionL1 μ f g) =ᵐ[μ] lcaConvolution μ f g :=
+    (hInt f g).2.1.coeFn_toL1
+  have hrep (f g : Lp ℂ 1 μ) {F H : G → ℂ} (hF : ⇑f =ᵐ[μ] F) (hH : ⇑g =ᵐ[μ] H) :
+      ⇑(lcaConvolutionL1 μ f g) =ᵐ[μ] lcaConvolution μ F H := by
+    refine (hcoe f g).trans (.of_forall fun x ↦ ?_)
+    have hmp := (measurePreserving_mul_right μ x).comp (Measure.measurePreserving_inv μ)
+    exact integral_congr_ae (hF.mul (hmp.quasiMeasurePreserving.ae_eq_comp hH))
+  constructor
+  · intro f₁ f₂ g
+    apply Lp.ext
+    filter_upwards [hrep (f₁ + f₂) g (Lp.coeFn_add f₁ f₂) EventuallyEq.rfl,
+      (Lp.coeFn_add _ _).trans ((hcoe f₁ g).add (hcoe f₂ g)),
+      (hInt f₁ g).1, (hInt f₂ g).1] with x hleft hright h₁ h₂
+    rw [hleft, hright]
+    simpa only [lcaConvolution, Pi.add_apply, add_mul] using integral_add h₁ h₂
+  · intro c f g
+    apply Lp.ext
+    filter_upwards [hrep (c • f) g (Lp.coeFn_smul c f) EventuallyEq.rfl,
+      (Lp.coeFn_smul c _).trans ((hcoe f g).const_smul c)] with x hleft hright
+    rw [hleft, hright]
+    simp only [lcaConvolution, Pi.smul_apply, smul_mul_assoc, integral_smul]
+  · intro f g₁ g₂
+    apply Lp.ext
+    filter_upwards [hrep f (g₁ + g₂) EventuallyEq.rfl (Lp.coeFn_add g₁ g₂),
+      (Lp.coeFn_add _ _).trans ((hcoe f g₁).add (hcoe f g₂)),
+      (hInt f g₁).1, (hInt f g₂).1] with x hleft hright h₁ h₂
+    rw [hleft, hright]
+    simpa only [lcaConvolution, Pi.add_apply, mul_add] using integral_add h₁ h₂
+  · intro c f g
+    apply Lp.ext
+    filter_upwards [hrep f (c • g) EventuallyEq.rfl (Lp.coeFn_smul c g),
+      (Lp.coeFn_smul c _).trans ((hcoe f g).const_smul c)] with x hleft hright
+    rw [hleft, hright]
+    simp only [lcaConvolution, Pi.smul_apply, mul_smul_comm, integral_smul]
+
+/-- Integral convolution agrees almost everywhere with the product of the classes. -/
+private theorem lcaConvolutionL1_assoc_ae {f g : G → ℂ} {F H : Lp ℂ 1 μ}
+    (hf : ⇑F =ᵐ[μ] f) (hg : ⇑H =ᵐ[μ] g) :
+    ⇑(lcaConvolutionL1 μ F H) =ᵐ[μ] lcaConvolution μ f g := by
+  have h := (lcaConvolution_integrable μ (L1.integrable_coeFn F)
+    (L1.integrable_coeFn H)).2.1
+  exact h.coeFn_toL1.trans (Eventually.of_forall fun x ↦ by
+    apply integral_congr_ae
+    have hm := (measurePreserving_mul_right μ x).comp (Measure.measurePreserving_inv μ)
+    exact hf.mul (hm.quasiMeasurePreserving.ae_eq_comp hg))
+
+/-- Fubini and a left translation give pointwise associativity on compactly supported inputs. -/
+private theorem lcaConvolutionL1_assoc_compact (f g h : CompactlySupportedContinuousMap G ℂ) (x : G) :
+    lcaConvolution μ (lcaConvolution μ f g) h x =
+      lcaConvolution μ f (lcaConvolution μ g h) x := by
+  let k (t y : G) := f y * g (y⁻¹ * t) * h (t⁻¹ * x)
+  have hc : Continuous (Function.uncurry k) := by
+    change Continuous (fun p : G × G ↦ f p.2 * g (p.2⁻¹ * p.1) * h (p.1⁻¹ * x))
+    fun_prop
+  have hs : HasCompactSupport (Function.uncurry k) := by
+    refine HasCompactSupport.intro ((f.hasCompactSupport.isCompact.mul
+      g.hasCompactSupport.isCompact).prod f.hasCompactSupport.isCompact) ?_
+    intro p hp
+    contrapose! hp
+    change f p.2 * g (p.2⁻¹ * p.1) * h (p.1⁻¹ * x) ≠ 0 at hp
+    obtain ⟨hfy, hgy⟩ := mul_ne_zero_iff.mp (mul_ne_zero_iff.mp hp).1
+    have hf := subset_tsupport f hfy
+    have hg := subset_tsupport g hgy
+    exact ⟨⟨p.2, hf, p.2⁻¹ * p.1, hg, mul_inv_cancel_left _ _⟩, hf⟩
+  calc
+    _ = ∫ t, ∫ y, k t y ∂μ ∂μ := by
+      simp only [lcaConvolution, k, integral_mul_const]
+    _ = ∫ y, ∫ t, k t y ∂μ ∂μ := integral_integral_swap_of_hasCompactSupport hc hs
+    _ = _ := by
+      simp only [lcaConvolution, ← integral_const_mul]
+      apply integral_congr_ae
+      refine Eventually.of_forall fun y ↦ ?_
+      change (∫ t, k t y ∂μ) = ∫ z, f y * (g z * h (z⁻¹ * (y⁻¹ * x))) ∂μ
+      rw [← integral_mul_left_eq_self (μ := μ) (k · y) y]
+      simp only [k, inv_mul_cancel_left, mul_inv_rev, mul_assoc]
+
+/-- The product bound controls the change in convolution under changes in both inputs. -/
+private theorem lcaConvolutionL1_assoc_continuous :
+    Continuous (fun p : Lp ℂ 1 μ × Lp ℂ 1 μ ↦ lcaConvolutionL1 μ p.1 p.2) := by
+  let conv := lcaConvolutionL1 μ
+  have hint (a b : Lp ℂ 1 μ) :=
+    lcaConvolution_integrable μ (L1.integrable_coeFn a) (L1.integrable_coeFn b)
+  have hnorm (a b : Lp ℂ 1 μ) : ‖conv a b‖ ≤ ‖a‖ * ‖b‖ := by
+    have hcoe := lcaConvolutionL1_assoc_ae μ (F := a) (H := b) EventuallyEq.rfl EventuallyEq.rfl
+    change ‖lcaConvolutionL1 μ a b‖ ≤ ‖a‖ * ‖b‖
+    rw [Lp.norm_def (lcaConvolutionL1 μ a b), Lp.norm_def a, Lp.norm_def b,
+      eLpNorm_congr_ae hcoe, ← ENNReal.toReal_mul]
+    exact ENNReal.toReal_mono (ENNReal.mul_ne_top (Lp.eLpNorm_ne_top a) (Lp.eLpNorm_ne_top b))
+      (hint a b).2.2
+  have hsub (a b c d : Lp ℂ 1 μ) :
+      conv a b - conv c d = conv (a - c) b + conv c (b - d) := by
+    apply Lp.ext
+    have hleft := (Lp.coeFn_sub (conv a b) (conv c d)).trans
+      ((lcaConvolutionL1_assoc_ae μ (F := a) (H := b) EventuallyEq.rfl EventuallyEq.rfl).sub
+        (lcaConvolutionL1_assoc_ae μ (F := c) (H := d) EventuallyEq.rfl EventuallyEq.rfl))
+    have hright := (Lp.coeFn_add (conv (a - c) b) (conv c (b - d))).trans
+      ((lcaConvolutionL1_assoc_ae μ (Lp.coeFn_sub a c) (H := b) EventuallyEq.rfl).add
+        (lcaConvolutionL1_assoc_ae μ (F := c) EventuallyEq.rfl (Lp.coeFn_sub b d)))
+    refine hleft.trans (EventuallyEq.trans ?_ hright.symm)
+    filter_upwards [(hint a b).1, (hint c d).1, (hint c b).1] with x hab hcd hcb
+    simp only [Pi.sub_apply, Pi.add_apply, lcaConvolution, sub_mul, mul_sub,
+      integral_sub hab hcb, integral_sub hcb hcd]
+    abel
+  apply continuous_iff_continuousAt.mpr
+  intro p
+  let bound (q : Lp ℂ 1 μ × Lp ℂ 1 μ) := ‖q.1 - p.1‖ * ‖q.2‖ + ‖p.1‖ * ‖q.2 - p.2‖
+  have hbound : Continuous bound := by fun_prop
+  have hzero : Tendsto bound (𝓝 p) (𝓝 0) := by
+    have hz : bound p = 0 := by simp [bound]
+    rw [← hz]
+    exact hbound.continuousAt
+  apply tendsto_iff_norm_sub_tendsto_zero.mpr
+  refine squeeze_zero (fun _ ↦ norm_nonneg _) (fun q ↦ ?_) hzero
+  change ‖conv q.1 q.2 - conv p.1 p.2‖ ≤ bound q
+  rw [hsub]
+  exact (norm_add_le _ _).trans (add_le_add (hnorm _ _) (hnorm _ _))
+
+/-- Paper: Paragraph after (D.1.1.6), p. 981. The convolution product on L¹ is associative. -/
+theorem lcaConvolutionL1_assoc (f g h : Lp ℂ 1 μ) :
+    lcaConvolutionL1 μ (lcaConvolutionL1 μ f g) h =
+      lcaConvolutionL1 μ f (lcaConvolutionL1 μ g h) := by
+  let A (v : CompactlySupportedContinuousMap G ℂ) : Lp ℂ 1 μ :=
+    (v.continuous.integrable_of_hasCompactSupport v.hasCompactSupport).toL1 v
+  have hA : DenseRange A := by
+    apply EMetric.dense_iff.mpr
+    intro u ε hε
+    obtain ⟨δ, hδ, hδε⟩ := exists_between hε
+    obtain ⟨v, hv, hvc, hvs⟩ := exists_hasCompactSupport_eLpNorm_sub_le ENNReal.one_ne_top
+      (Lp.memLp u) hδ.ne'
+    let w : CompactlySupportedContinuousMap G ℂ := ⟨⟨v, hvc⟩, hvs⟩
+    refine ⟨A w, ?_, ⟨w, rfl⟩⟩
+    change edist (A w) u < ε
+    rw [edist_comm, Lp.edist_def,
+      eLpNorm_congr_ae (EventuallyEq.rfl.sub (Integrable.coeFn_toL1 _))]
+    exact hv.trans_lt hδε
+  have hc := lcaConvolutionL1_assoc_continuous μ
+  refine isClosed_property3 (p := fun a b c ↦
+    lcaConvolutionL1 μ (lcaConvolutionL1 μ a b) c =
+      lcaConvolutionL1 μ a (lcaConvolutionL1 μ b c)) hA ?_ ?_ f g h
+  · exact isClosed_eq
+      (hc.comp ((hc.comp (continuous_fst.prodMk continuous_snd.fst)).prodMk continuous_snd.snd))
+      (hc.comp (continuous_fst.prodMk (hc.comp continuous_snd)))
+  · intro a b c
+    apply Lp.ext
+    have hrep (v : CompactlySupportedContinuousMap G ℂ) : ⇑(A v) =ᵐ[μ] ⇑v :=
+      Integrable.coeFn_toL1 _
+    have hab := lcaConvolutionL1_assoc_ae μ (hrep a) (hrep b)
+    have hbc := lcaConvolutionL1_assoc_ae μ (hrep b) (hrep c)
+    have hassoc : lcaConvolution μ (lcaConvolution μ a b) c =ᵐ[μ]
+        lcaConvolution μ a (lcaConvolution μ b c) :=
+      Eventually.of_forall (lcaConvolutionL1_assoc_compact μ a b c)
+    exact (lcaConvolutionL1_assoc_ae μ hab (hrep c)).trans
+      (hassoc.trans (lcaConvolutionL1_assoc_ae μ (hrep a) hbc).symm)
+
+/-- Paper: Paragraph after (D.1.1.6), p. 981. The convolution product on L¹ is commutative. -/
+theorem lcaConvolutionL1_comm (f g : Lp ℂ 1 μ) :
+    lcaConvolutionL1 μ f g = lcaConvolutionL1 μ g f := by
+  apply Lp.ext
+  have hcoe (a b : Lp ℂ 1 μ) : ⇑(lcaConvolutionL1 μ a b) =ᵐ[μ] lcaConvolution μ a b :=
+    Integrable.coeFn_toL1 _
+  filter_upwards [hcoe f g, hcoe g f] with x hfg hgf
+  rw [hfg, hgf]
+  change (∫ y, f y * g (y⁻¹ * x) ∂μ) = ∫ y, g y * f (y⁻¹ * x) ∂μ
+  rw [← integral_div_left_eq_self (fun y ↦ g y * f (y⁻¹ * x)) μ x]
+  refine integral_congr_ae (Eventually.of_forall fun y ↦ ?_)
+  simp only [inv_mul_eq_div, div_div_cancel, mul_comm (f y)]
 
 omit [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G] [μ.IsHaarMeasure] [μ.Regular] in
 /-- Multiplication by a conjugated character preserves integrability. -/
@@ -622,7 +815,7 @@ private theorem norm_mul_lcaFourier_le_translation {f : G → ℂ} (hf : Integra
   rw [← norm_mul, ← hTransform, L1.norm_eq_integral_norm (T - f₁)]
   exact norm_lcaFourier_le_integral_norm μ _ χ
 
-/-- Paper: Lemma D.1.1.2(1), p. 746. The Fourier transform of an L¹ function
+/-- Paper: Lemma D.1.1.2(1), p. 981. The Fourier transform of an L¹ function
 is continuous and vanishes at infinity on the dual group. -/
 theorem lcaFourier_zeroAtInfty {f : G → ℂ} (hf : Integrable f μ) :
     ∃ F : C₀(PontryaginDual G, ℂ), ∀ χ, F χ = lcaFourier μ f χ := by
@@ -680,7 +873,7 @@ theorem ae_eq_zero_of_lcaFourier_eq_zero {f : G → ℂ} (hf : Integrable f μ)
   change (∫ x, f x * (χ x : ℂ) ∂μ) = 0
   simpa only [lcaFourier, hinv] using h χ⁻¹
 
-/-- Paper: Lemma D.1.1.2(2), p. 746. The integral formula gives an injective
+/-- Paper: Lemma D.1.1.2(2), p. 981. The integral formula gives an injective
 complex-linear map on L¹ equivalence classes with operator norm at most one. -/
 theorem lcaFourier_L1 :
     ∃ F : Lp ℂ 1 μ →ₗ[ℂ] C₀(PontryaginDual G, ℂ),
@@ -791,7 +984,7 @@ lemma continuous_lcaConvolution_L2 {f g : G → ℂ} (hf : MemLp f 2 μ) (hg : M
   filter_upwards [hF, htrans] with y hyF hyT
   simp only [hyF, hyT]
 
-/-- Paper: Lemma D.1.1.2(3), p. 747. The fibre integrals of two L² functions
+/-- Paper: Lemma D.1.1.2(3), p. 981. The fibre integrals of two L² functions
 exist everywhere and give a continuous function vanishing at infinity with the product norm bound. -/
 theorem lcaConvolution_L2 {f g : G → ℂ} (hf : MemLp f 2 μ) (hg : MemLp g 2 μ) :
     (∀ x, Integrable (fun y ↦ f y * g (y⁻¹ * x)) μ) ∧
@@ -919,14 +1112,14 @@ theorem lcaConvolution_L2 {f g : G → ℂ} (hf : MemLp f 2 μ) (hg : MemLp g 2 
   exact (BoundedContinuousFunction.norm_le_of_nonempty (f := F.toBCF)).2 fun x ↦ by
     simpa [F, dist_eq_norm] using hpoint x
 
-/-- Paper: Lemma D.1.1.2(4), p. 747. A Plancherel measure is a regular Haar measure
+/-- Paper: Lemma D.1.1.2(4), p. 981. A Plancherel measure is a regular Haar measure
 on the dual for which the Fourier transform preserves the finite L² norm on L¹ ∩ L². -/
 def IsLCAPlancherelMeasure (μ : Measure G) (ν : Measure (PontryaginDual G)) : Prop :=
   ν.IsHaarMeasure ∧ ν.Regular ∧
     ∀ (f : G → ℂ), Integrable f μ → MemLp f 2 μ →
       MemLp (lcaFourier μ f) 2 ν ∧ eLpNorm (lcaFourier μ f) 2 ν = eLpNorm f 2 μ
 
-/-- Paper: Lemma D.1.1.2(4), p. 747. On the one-point group the two
+/-- Paper: Lemma D.1.1.2(4), p. 981. On the one-point group the two
 total masses must be reciprocals. -/
 theorem isLCAPlancherelMeasure_subsingleton [Subsingleton G]
     (ν : Measure (PontryaginDual G)) [ν.IsHaarMeasure] [ν.Regular] :
@@ -1614,7 +1807,7 @@ theorem exists_lcaFourier_eLpNorm_eq_of_hasCompactSupport :
   simp only [ENNReal.toReal_ofNat, ENNReal.rpow_ofNat]
   rw [hSqEq]
 
-/-- Paper: Lemma D.1.1.2(4), p. 747. There is exactly one Plancherel measure. -/
+/-- Paper: Lemma D.1.1.2(4), p. 981. There is exactly one Plancherel measure. -/
 theorem lcaPlancherelMeasure_existsUnique :
     ∃! ν : Measure (PontryaginDual G), IsLCAPlancherelMeasure μ ν := by
   obtain ⟨ν, hHaar, hReg, hNorm⟩ := exists_lcaFourier_eLpNorm_eq_of_hasCompactSupport μ
@@ -1726,7 +1919,7 @@ private theorem lcaFourier_isometry_surjective
   rw [hEq, zero_add]
   exact (norm_integral_le_integral_norm q).trans_lt (by rwa [← compl_eq_univ_sdiff] at hTail)
 
-/-- Paper: Lemma D.1.1.2(4), p. 747. The Fourier transform on L¹ ∩ L²
+/-- Paper: Lemma D.1.1.2(4), p. 981. The Fourier transform on L¹ ∩ L²
 extends uniquely to a unitary isomorphism on L². -/
 theorem lcaFourier_unitary (ν : Measure (PontryaginDual G))
     (hν : IsLCAPlancherelMeasure μ ν) :
@@ -1806,9 +1999,363 @@ theorem lcaFourier_unitary (ν : Measure (PontryaginDual G))
   rw [← hEq]
   exact Lp.ext ((hV x x.2 hx).trans (hU x x.2 hx).symm)
 
--- TODO(paper-gap): Lemma D.1.1.2(5) asserts continuity and pointwise inversion for an
--- arbitrary measurable representative. A nonzero function supported at one point of
--- the real line has zero transform, and its double transform is everywhere zero.
+omit [μ.IsHaarMeasure] in
+/-- Pairing the inverse Fourier integral with an integrable function is adjoint to
+the forward Fourier integral. Compactly supported approximations give a
+product-measurable kernel on a rectangle with σ-finite sides. -/
+private theorem lcaFourier_inversion_pairing
+    (ν : Measure (PontryaginDual G)) [ν.Regular]
+    {q : G → ℂ} {g : PontryaginDual G → ℂ} (hq : Integrable q μ) (hg : Integrable g ν) :
+    (∫ x, (∫ χ, g χ * (χ x : ℂ) ∂ν) * star (q x) ∂μ) =
+      ∫ χ, g χ * star (lcaFourier μ q χ) ∂ν := by
+  let : BorelSpace (PontryaginDual G) := ⟨rfl⟩
+  obtain ⟨S, hSm, hqS, hS⟩ := hq.aefinStronglyMeasurable.exists_set_sigmaFinite
+  obtain ⟨T, hTm, hgT, hT⟩ := hg.aefinStronglyMeasurable.exists_set_sigmaFinite
+  let := hS
+  let := hT
+  obtain ⟨Q, hQK, hQC, hQ⟩ := exists_tendsto_ae_compactSupport hq
+  obtain ⟨F, hFK, hFC, hF⟩ := exists_tendsto_ae_compactSupport hg
+  let K (x : G) (χ : PontryaginDual G) := g χ * (χ x : ℂ) * star (q x)
+  let A (n : ℕ) (p : G × PontryaginDual G) := F n p.2 * (p.2 p.1 : ℂ) * star (Q n p.1)
+  have hEval : Continuous (fun p : G × PontryaginDual G ↦ (p.2 p.1 : ℂ)) :=
+    continuous_subtype_val.comp ((continuous_eval (F := C(G, Circle))).comp
+      (((ContinuousMonoidHom.isInducing_toContinuousMap G Circle).continuous.comp
+        continuous_snd).prodMk continuous_fst))
+  have hA (n : ℕ) : StronglyMeasurable (A n) := by
+    apply HasCompactSupport.stronglyMeasurable_of_prod
+      (((hFC n).comp continuous_snd |>.mul hEval).mul ((hQC n).comp continuous_fst).star)
+    refine HasCompactSupport.intro ((hQK n).prod (hFK n)) ?_
+    intro p hp
+    by_cases hx : p.1 ∈ tsupport (Q n)
+    · simp [image_eq_zero_of_notMem_tsupport (fun hχ ↦ hp ⟨hx, hχ⟩)]
+    · simp [image_eq_zero_of_notMem_tsupport hx]
+  let k (p : G × PontryaginDual G) := limUnder atTop (fun n ↦ A n p)
+  have hk : StronglyMeasurable k := StronglyMeasurable.limUnder hA
+  have hLimit (x : G) (χ : PontryaginDual G)
+      (hx : Tendsto (fun n ↦ Q n x) atTop (𝓝 (q x)))
+      (hχ : Tendsto (fun n ↦ F n χ) atTop (𝓝 (g χ))) : k (x, χ) = K x χ :=
+    ((hχ.mul tendsto_const_nhds).mul hx.star).limUnder_eq
+  have hInt : Integrable k ((μ.restrict S).prod (ν.restrict T)) := by
+    apply (integrable_prod_iff hk.aestronglyMeasurable).2
+    have hRow (x : G) : Integrable (K x) ν :=
+      (hg.mul_bdd (c := 1) (hEval.comp (continuous_const.prodMk continuous_id)).aestronglyMeasurable
+        (.of_forall fun χ ↦ (Circle.norm_coe (χ x)).le)).mul_const _
+    have heq : ∀ᵐ x ∂μ.restrict S, (fun χ ↦ k (x, χ)) =ᵐ[ν.restrict T] K x :=
+      (ae_restrict_of_ae hQ).mono fun x hx ↦ (ae_restrict_of_ae hF).mono fun χ hχ ↦
+        hLimit x χ hx hχ
+    refine ⟨heq.mono fun x hx ↦ (hRow x).restrict.congr hx.symm,
+      (hq.norm.const_mul (∫ χ in T, ‖g χ‖ ∂ν)).restrict.congr ?_⟩
+    filter_upwards [heq] with x hx
+    symm
+    calc
+      _ = ∫ χ in T, ‖K x χ‖ ∂ν := integral_congr_ae (hx.mono fun _ h ↦ congrArg norm h)
+      _ = _ := by simp only [K, norm_mul, Circle.norm_coe, mul_one, norm_star, integral_mul_const]
+  have hRow : ∀ᵐ x ∂μ, (∫ χ in T, k (x, χ) ∂ν) = ∫ χ, K x χ ∂ν := by
+    filter_upwards [hQ] with x hx
+    rw [integral_congr_ae ((ae_restrict_of_ae hF).mono fun χ hχ ↦ hLimit x χ hx hχ)]
+    exact setIntegral_eq_integral_of_ae_compl_eq_zero
+      ((ae_restrict_iff' hTm.compl).mp hgT |>.mono fun χ hχ hm ↦ by simp [K, hχ hm])
+  have hCol : ∀ᵐ χ ∂ν, (∫ x in S, k (x, χ) ∂μ) = ∫ x, K x χ ∂μ := by
+    filter_upwards [hF] with χ hχ
+    rw [integral_congr_ae ((ae_restrict_of_ae hQ).mono fun x hx ↦ hLimit x χ hx hχ)]
+    exact setIntegral_eq_integral_of_ae_compl_eq_zero
+      ((ae_restrict_iff' hSm.compl).mp hqS |>.mono fun x hx hm ↦ by simp [K, hx hm])
+  calc
+    _ = ∫ x, ∫ χ, K x χ ∂ν ∂μ := by simp_rw [K, integral_mul_const]
+    _ = ∫ x in S, ∫ χ, K x χ ∂ν ∂μ := by
+      symm
+      exact setIntegral_eq_integral_of_ae_compl_eq_zero
+        ((ae_restrict_iff' hSm.compl).mp hqS |>.mono fun x hx hm ↦ by simp [K, hx hm])
+    _ = ∫ x in S, ∫ χ in T, k (x, χ) ∂ν ∂μ :=
+      integral_congr_ae (ae_restrict_of_ae (hRow.mono fun _ h ↦ h.symm))
+    _ = ∫ χ in T, ∫ x in S, k (x, χ) ∂μ ∂ν := integral_integral_swap hInt
+    _ = ∫ χ in T, ∫ x, K x χ ∂μ ∂ν := integral_congr_ae (ae_restrict_of_ae hCol)
+    _ = ∫ χ, ∫ x, K x χ ∂μ ∂ν := setIntegral_eq_integral_of_ae_compl_eq_zero
+      ((ae_restrict_iff' hTm.compl).mp hgT |>.mono fun χ hχ hm ↦ by simp [K, hχ hm])
+    _ = _ := by
+      congr with χ
+      simp only [K, mul_assoc, integral_const_mul, lcaFourier, Complex.star_def,
+        ← integral_conj, map_mul, starRingEnd_self_apply]
+      congr 1
+      apply integral_congr_ae
+      exact .of_forall fun x ↦ mul_comm _ _
+
+/-- The nonzero set of a function vanishing at infinity has a σ-finite carrier. -/
+private theorem lcaFourier_inversion_finStronglyMeasurable (u : C₀(G, ℂ)) :
+    AEFinStronglyMeasurable (u : G → ℂ) μ := by
+  let K (n : ℕ) : Set G := {x | 1 / ((n : ℝ) + 1) ≤ ‖u x‖}
+  have hK (n : ℕ) : IsCompact (K n) := by
+    have hc : IsClosed (K n) := isClosed_le continuous_const u.continuous.norm
+    obtain ⟨L, hL, hsub⟩ := mem_cocompact.mp
+      ((Metric.tendsto_nhds.mp u.zero_at_infty') _ (by positivity : 0 < 1 / ((n : ℝ) + 1)))
+    exact hL.of_isClosed_subset hc fun x hx ↦ by
+      by_contra hxL
+      change 1 / ((n : ℝ) + 1) ≤ ‖u x‖ at hx
+      have hlt : dist (u x) 0 < 1 / ((n : ℝ) + 1) := hsub hxL
+      exact not_lt_of_ge hx (dist_zero_right (u x) ▸ hlt)
+  let S := ⋃ n, K n
+  have hS : MeasurableSet S := MeasurableSet.iUnion fun n ↦ (hK n).isClosed.measurableSet
+  have hu : ∀ x ∈ Sᶜ, u x = 0 := by
+    intro x hx
+    by_contra hne
+    obtain ⟨n, hn⟩ := exists_nat_one_div_lt (norm_pos_iff.mpr hne)
+    exact hx (mem_iUnion.mpr ⟨n, hn.le⟩)
+  have hσ : SigmaFinite (μ.restrict S) := by
+    refine ⟨⟨⟨fun n ↦ K n ∪ Sᶜ, fun _ ↦ trivial, fun n ↦ ?_, ?_⟩⟩⟩
+    · rw [Measure.restrict_apply ((hK n).isClosed.measurableSet.union hS.compl),
+        union_inter_distrib_right, compl_inter_self, union_empty]
+      exact (measure_mono inter_subset_left).trans_lt (hK n).measure_lt_top
+    · rw [← iUnion_union]
+      exact union_compl_self S
+  exact (u.continuous.stronglyMeasurable.finStronglyMeasurable_of_set_sigmaFinite
+    hS hu hσ).aefinStronglyMeasurable
+
+/-- The inverse integral of an integrable square-integrable function represents the
+inverse of the Plancherel isometry, as shown by testing against finite-measure sets. -/
+private theorem lcaFourier_inversion_adjoint
+    (ν : Measure (PontryaginDual G)) [ν.IsHaarMeasure] [ν.Regular]
+    (U : Lp ℂ 2 μ ≃ₗᵢ[ℂ] Lp ℂ 2 ν)
+    (hU : ∀ (q : G → ℂ) (_hq : Integrable q μ) (hq₂ : MemLp q 2 μ),
+      (U (hq₂.toLp q) : PontryaginDual G → ℂ) =ᵐ[ν] lcaFourier μ q)
+    {g : PontryaginDual G → ℂ} (hg : Integrable g ν) (hg₂ : MemLp g 2 ν) :
+    ∃ u : C₀(G, ℂ), (u : G → ℂ) =ᵐ[μ] (U.symm (hg₂.toLp g) : G → ℂ) ∧
+      ∀ x, u x = ∫ χ, g χ * (χ x : ℂ) ∂ν := by
+  let : BorelSpace (PontryaginDual G) := ⟨rfl⟩
+  obtain ⟨H, hH⟩ := lcaFourier_zeroAtInfty ν hg
+  let e : CocompactMap G (PontryaginDual (PontryaginDual G)) :=
+    ⟨⟨pontryaginDual_eval, pontryaginDual_eval.continuous⟩,
+      isClosedEmbedding_pontryaginDual_eval.tendsto_cocompact⟩
+  let u : C₀(G, ℂ) := (H.comp e).comp
+    ⟨⟨Inv.inv, continuous_inv⟩, (Homeomorph.inv G).isClosedEmbedding.tendsto_cocompact⟩
+  have hu (x : G) : u x = lcaFourier ν g (pontryaginDual_eval x⁻¹) :=
+    hH (pontryaginDual_eval x⁻¹)
+  have hIntegral (x : G) : u x = ∫ χ, g χ * (χ x : ℂ) ∂ν := by
+    rw [hu]
+    apply integral_congr_ae
+    exact .of_forall fun χ ↦ by
+      change g χ * star (χ x⁻¹ : ℂ) = _
+      rw [map_inv, Circle.coe_inv_eq_conj, ← Complex.star_def, star_star]
+  refine ⟨u, ?_, hIntegral⟩
+  let v := U.symm (hg₂.toLp g)
+  apply AEFinStronglyMeasurable.ae_eq_of_forall_setIntegral_eq _ _ _
+    (lcaFourier_inversion_finStronglyMeasurable μ u)
+    ((Lp.memLp v).aefinStronglyMeasurable two_ne_zero ENNReal.ofNat_ne_top)
+  · intro A _ hA
+    let : IsFiniteMeasure (μ.restrict A) := isFiniteMeasure_restrict.mpr hA.ne
+    exact Integrable.of_bound u.continuous.aestronglyMeasurable ‖u.toBCF‖
+      (.of_forall u.toBCF.norm_coe_le_norm)
+  · exact fun A _ hA ↦ integrableOn_Lp_of_measure_ne_top v (by norm_num) hA.ne
+  · intro A hA hAμ
+    let q : G → ℂ := A.indicator fun _ ↦ 1
+    have hq : Integrable q μ := memLp_one_iff_integrable.mp
+      (memLp_indicator_const 1 hA.nullMeasurableSet 1 (.inr hAμ.ne))
+    have hq₂ : MemLp q 2 μ := memLp_indicator_const 2 hA.nullMeasurableSet 1 (.inr hAμ.ne)
+    have hIndic (w : G → ℂ) : (∫ x, w x * star (q x) ∂μ) = ∫ x in A, w x ∂μ := by
+      rw [← integral_indicator hA]
+      congr with x
+      by_cases hx : x ∈ A <;> simp [q, hx]
+    have hv : (U v : PontryaginDual G → ℂ) =ᵐ[ν] g := by
+      rw [show U v = hg₂.toLp g from U.apply_symm_apply _]
+      exact hg₂.coeFn_toLp
+    calc
+      _ = ∫ x, (∫ χ, g χ * (χ x : ℂ) ∂ν) * star (q x) ∂μ := by
+        simp_rw [← hIntegral]
+        exact (hIndic u).symm
+      _ = ∫ χ, g χ * star (lcaFourier μ q χ) ∂ν :=
+        lcaFourier_inversion_pairing μ ν hq hg
+      _ = inner ℂ (U (hq₂.toLp q)) (U v) := by
+        rw [L2.inner_def]
+        apply integral_congr_ae
+        filter_upwards [hv, hU q hq hq₂] with χ hχ hχ'
+        rw [RCLike.inner_apply, starRingEnd_apply, hχ, hχ']
+      _ = inner ℂ (hq₂.toLp q) v := U.inner_map_map _ _
+      _ = _ := by
+        rw [← hIndic v, L2.inner_def]
+        exact integral_congr_ae (hq₂.coeFn_toLp.mono fun x hx ↦ by
+          change inner ℂ ((hq₂.toLp q) x) (v x) = v x * star (q x)
+          rw [RCLike.inner_apply, starRingEnd_apply, hx])
+
+omit [CommGroup G] [IsTopologicalGroup G] [LocallyCompactSpace G] [μ.IsHaarMeasure] in
+/-- A function carried by a σ-finite set and zero almost everywhere on every compact set
+vanishes almost everywhere for a regular measure. -/
+private theorem lcaFourier_inversion_ae_zero {d : G → ℂ}
+    (hd : AEFinStronglyMeasurable d μ)
+    (hCompact : ∀ K : Set G, IsCompact K → d =ᵐ[μ.restrict K] 0) : d =ᵐ[μ] 0 := by
+  obtain ⟨S, hS, hZero, hσ⟩ := hd.exists_set_sigmaFinite
+  let := hσ
+  refine ae_of_ae_restrict_of_ae_restrict_compl S ?_ hZero
+  rw [← Measure.restrict_univ (μ := μ.restrict S), ← iUnion_spanningSets (μ.restrict S)]
+  apply (ae_restrict_iUnion_iff _ _).2
+  intro n
+  let A := spanningSets (μ.restrict S) n ∩ S
+  have hAm : MeasurableSet A := (measurableSet_spanningSets (μ.restrict S) n).inter hS
+  have hA : μ A < ⊤ := by
+    rw [← Measure.restrict_apply (measurableSet_spanningSets (μ.restrict S) n)]
+    exact measure_spanningSets_lt_top _ _
+  rw [Measure.restrict_restrict (measurableSet_spanningSets (μ.restrict S) n)]
+  change d =ᵐ[μ.restrict A] 0
+  obtain ⟨d₀, hd₀, hEq⟩ := hd
+  refine Filter.EventuallyEq.trans (ae_restrict_of_ae hEq) ?_
+  let B := {x | d₀ x ≠ 0}
+  have hB : MeasurableSet B :=
+    (hd₀.stronglyMeasurable.measurableSet_eq_fun stronglyMeasurable_zero).compl
+  change ∀ᵐ x ∂μ.restrict A, d₀ x = 0
+  rw [ae_iff]
+  change μ.restrict A B = 0
+  rw [Measure.restrict_apply hB]
+  by_contra hpos
+  obtain ⟨K, hKB, hK, hKpos⟩ := (hB.inter hAm).exists_lt_isCompact_of_ne_top
+    ((measure_mono inter_subset_right).trans_lt hA).ne (pos_iff_ne_zero.mpr hpos)
+  have hKZero : d₀ =ᵐ[μ.restrict K] 0 := Filter.EventuallyEq.trans (ae_restrict_of_ae hEq.symm) (hCompact K hK)
+  obtain ⟨x, hx, hx0⟩ := Measure.exists_mem_of_measure_ne_zero_of_ae hKpos.ne' hKZero
+  exact (hKB hx).1 hx0
+
+/-- Paper: Lemma D.1.1.2(5), p. 981. An integrable function with integrable Fourier
+transform has a unique continuous representative. At the inverse of each group element
+its value is the double Fourier transform at the corresponding evaluation character. -/
+theorem lcaFourier_inversion {f : G → ℂ} (hf : Integrable f μ)
+    (ν : Measure (PontryaginDual G)) (hν : IsLCAPlancherelMeasure μ ν)
+    (hF : Integrable (lcaFourier μ f) ν) :
+    ∃ u : C₀(G, ℂ), (u : G → ℂ) =ᵐ[μ] f ∧
+      (∀ v : C(G, ℂ), (v : G → ℂ) =ᵐ[μ] f → ∀ x, v x = u x) ∧
+      ∀ x : G, u x⁻¹ = lcaFourier ν (lcaFourier μ f) (pontryaginDual_eval x) := by
+  let : BorelSpace (PontryaginDual G) := ⟨rfl⟩
+  let : ν.IsHaarMeasure := hν.1
+  let : ν.Regular := hν.2.1
+  obtain ⟨U, hU, -⟩ := lcaFourier_unitary μ ν hν
+  have hF₂ : MemLp (lcaFourier μ f) 2 ν := by
+    apply (integrable_norm_rpow_iff hF.aestronglyMeasurable two_ne_zero ENNReal.ofNat_ne_top).mp
+    simp only [ENNReal.toReal_ofNat, Real.rpow_two]
+    exact (hF.norm.mul_const (∫ x, ‖f x‖ ∂μ)).mono' (hF.aestronglyMeasurable.norm.pow 2)
+      (.of_forall fun χ ↦ by
+        rw [Real.norm_of_nonneg (sq_nonneg _)]
+        rw [pow_two]
+        exact mul_le_mul_of_nonneg_left (norm_lcaFourier_le_integral_norm μ f χ)
+          (norm_nonneg (lcaFourier μ f χ)))
+  let v := U.symm (hF₂.toLp (lcaFourier μ f))
+  have hv : (U v : PontryaginDual G → ℂ) =ᵐ[ν] lcaFourier μ f := by
+    rw [show U v = _ from U.apply_symm_apply _]
+    exact hF₂.coeFn_toLp
+  let d : G → ℂ := f - v
+  have hd := hf.aefinStronglyMeasurable.sub
+    ((Lp.memLp v).aefinStronglyMeasurable two_ne_zero ENNReal.ofNat_ne_top)
+  -- The difference from the inverse Plancherel class pairs to zero with inverse integrals.
+  have hOrth {g : PontryaginDual G → ℂ} (hg : Integrable g ν) (hg₂ : MemLp g 2 ν) :
+      (∫ x, (∫ χ, g χ * (χ x : ℂ) ∂ν) * star (d x) ∂μ) = 0 := by
+    obtain ⟨w, hw, hInt⟩ := lcaFourier_inversion_adjoint μ ν U hU hg hg₂
+    have hw₂ : MemLp (w : G → ℂ) 2 μ := (Lp.memLp _).ae_eq hw.symm
+    have hfw : Integrable (fun x ↦ w x * star (f x)) μ :=
+      (hf.norm.mul_const ‖w.toBCF‖).mono'
+        (w.continuous.aestronglyMeasurable.mul hf.aestronglyMeasurable.star)
+        (.of_forall fun x ↦ by
+          change ‖w x * star (f x)‖ ≤ ‖f x‖ * ‖w.toBCF‖
+          rw [norm_mul, norm_star, mul_comm]
+          exact mul_le_mul_of_nonneg_left (w.toBCF.norm_coe_le_norm x) (norm_nonneg (f x)))
+    have hvw : Integrable (fun x ↦ w x * star (v x)) μ :=
+      memLp_one_iff_integrable.mp (hw₂.fun_mul (Lp.memLp v).star)
+    simp_rw [← hInt]
+    change (∫ x, w x * star (f x - v x) ∂μ) = 0
+    simp_rw [star_sub, mul_sub]
+    rw [integral_sub hfw hvw, sub_eq_zero]
+    calc
+      _ = ∫ χ, g χ * star (lcaFourier μ f χ) ∂ν := by
+        simp_rw [hInt]
+        exact lcaFourier_inversion_pairing μ ν hf hg
+      _ = inner ℂ (U v) (hg₂.toLp g) := by
+        rw [L2.inner_def]
+        apply integral_congr_ae
+        filter_upwards [hv, hg₂.coeFn_toLp] with χ hχ hχ'
+        rw [RCLike.inner_apply, starRingEnd_apply, hχ, hχ']
+      _ = inner ℂ v (U.symm (hg₂.toLp g)) := by
+        simpa only [U.apply_symm_apply] using U.inner_map_map v (U.symm (hg₂.toLp g))
+      _ = _ := by
+        rw [L2.inner_def]
+        exact integral_congr_ae (hw.mono fun x hx ↦ by
+          change inner ℂ (v x) (U.symm (hg₂.toLp g) x) = w x * star (v x)
+          rw [RCLike.inner_apply, starRingEnd_apply, ← hx])
+  -- Modulated indicators produce inverse integrals nonzero at any prescribed point.
+  obtain ⟨K, hK, hK₁⟩ := exists_compact_mem_nhds (1 : PontryaginDual G)
+  have hKm := hK.isClosed.measurableSet
+  have hKfin := (hK.measure_lt_top (μ := ν)).ne
+  have hKpos : 0 < ν K := (isOpen_interior.measure_pos ν
+    ⟨1, mem_interior_iff_mem_nhds.mpr hK₁⟩).trans_le (measure_mono interior_subset)
+  let : IsFiniteMeasure (ν.restrict K) := isFiniteMeasure_restrict.mpr hKfin
+  let g (a : G) : PontryaginDual G → ℂ := K.indicator (fun χ ↦ star (χ a : ℂ))
+  have hg (a : G) (p : ℝ≥0∞) : MemLp (g a) p ν :=
+    (memLp_indicator_iff_restrict hKm.nullMeasurableSet).mpr <|
+      MemLp.of_bound (continuous_subtype_val.comp (pontryaginDual_eval a).continuous).star.aestronglyMeasurable
+        1 (.of_forall fun χ ↦ by simp)
+  let w (a : G) (x : G) := ∫ χ, g a χ * (χ x : ℂ) ∂ν
+  have hw (a : G) :
+      Continuous (w a) ∧ MemLp (w a) 2 μ ∧ ∃ C : ℝ, ∀ x, ‖w a x‖ ≤ C := by
+    obtain ⟨p, hp, hInt⟩ := lcaFourier_inversion_adjoint μ ν U hU
+      (memLp_one_iff_integrable.mp (hg a 1)) (hg a 2)
+    have he : (p : G → ℂ) = w a := funext hInt
+    rw [← he]
+    exact ⟨p.continuous, (Lp.memLp _).ae_eq hp.symm, ‖p.toBCF‖, p.toBCF.norm_coe_le_norm⟩
+  have hNonzero (a : G) : w a a ≠ 0 := by
+    change (∫ χ, g a χ * (χ a : ℂ) ∂ν) ≠ 0
+    rw [show (fun χ ↦ g a χ * (χ a : ℂ)) = K.indicator (fun _ ↦ (1 : ℂ)) by
+      funext χ
+      by_cases hχ : χ ∈ K
+      · simp only [g, indicator_of_mem hχ, mul_comm, Complex.star_def, Complex.mul_conj,
+          Complex.normSq_eq_norm_sq, Circle.norm_coe, one_pow, Complex.ofReal_one]
+      · simp [g, hχ]]
+    rw [integral_indicator hKm, integral_const, Measure.real, Measure.restrict_apply_univ,
+      Complex.real_smul, mul_one]
+    exact Complex.ofReal_ne_zero.mpr (ENNReal.toReal_pos hKpos.ne' hKfin).ne'
+  have hLocal (a : G) : (fun x ↦ d x * star (w a x)) =ᵐ[μ] 0 := by
+    obtain ⟨hwC, hw₂, C, hC⟩ := hw a
+    have hfw : Integrable (fun x ↦ f x * star (w a x)) μ :=
+      hf.mul_bdd hwC.star.aestronglyMeasurable
+        (.of_forall fun x ↦ by simpa only [norm_star] using hC x)
+    have hvw : Integrable (fun x ↦ v x * star (w a x)) μ :=
+      memLp_one_iff_integrable.mp ((Lp.memLp v).fun_mul hw₂.star)
+    apply ae_eq_zero_of_lcaFourier_eq_zero μ (by
+      simpa only [d, Pi.sub_apply, sub_mul, Pi.sub_def] using hfw.sub hvw)
+    intro ψ
+    -- Translating the dual test multiplies its inverse integral by a character.
+    let gψ (χ : PontryaginDual G) := g a (ψ⁻¹ * χ)
+    have hgψ (p : ℝ≥0∞) : MemLp gψ p ν :=
+      (hg a p).comp_measurePreserving (measurePreserving_mul_left ν ψ⁻¹)
+    have hShift (x : G) : (∫ χ, gψ χ * (χ x : ℂ) ∂ν) = w a x * (ψ x : ℂ) := by
+      rw [← integral_mul_left_eq_self (μ := ν) (fun χ ↦ gψ χ * (χ x : ℂ)) ψ]
+      simp only [gψ, inv_mul_cancel_left, show ∀ χ : PontryaginDual G,
+        ((ψ * χ) x : ℂ) = (ψ x : ℂ) * (χ x : ℂ) from
+          fun χ ↦ Circle.coe_mul _ _]
+      simp only [w, ← integral_mul_const]
+      exact integral_congr_ae (.of_forall fun χ ↦ by ring)
+    have h := hOrth (memLp_one_iff_integrable.mp (hgψ 1)) (hgψ 2)
+    have hc := congrArg (starRingEnd ℂ) h
+    rw [← integral_conj, map_zero] at hc
+    refine (integral_congr_ae (.of_forall fun x ↦ ?_)).trans hc
+    change d x * star (w a x) * star (ψ x : ℂ) =
+      star ((∫ χ, gψ χ * (χ x : ℂ) ∂ν) * star (d x))
+    rw [hShift, star_mul, star_mul, star_star]
+    ring
+  -- Compact sets admit finite subcovers by the nonzero sets of these inverse integrals.
+  have hZero : d =ᵐ[μ] 0 := by
+    apply lcaFourier_inversion_ae_zero μ hd
+    intro L hL
+    let O (a : G) := {x | w a x ≠ 0}
+    have hOpen (a : G) : IsOpen (O a) := isOpen_ne_fun (hw a).1 continuous_const
+    have hO (a : G) : d =ᵐ[μ.restrict (O a)] 0 := by
+      filter_upwards [ae_restrict_of_ae (hLocal a), ae_restrict_mem (hOpen a).measurableSet]
+        with x hx hmem
+      exact (mul_eq_zero.mp hx).resolve_right (star_ne_zero.mpr hmem)
+    obtain ⟨t, -, ht⟩ := hL.elim_nhds_subcover O (fun a _ ↦ (hOpen a).mem_nhds (hNonzero a))
+    exact ae_mono (Measure.restrict_mono ht le_rfl)
+      ((ae_restrict_biUnion_finset_iff O t _).mpr (fun a _ ↦ hO a))
+  have hfv : f =ᵐ[μ] (v : G → ℂ) := hZero.mono fun x hx ↦ sub_eq_zero.mp hx
+  obtain ⟨u, hu, hIntegral⟩ := lcaFourier_inversion_adjoint μ ν U hU hF hF₂
+  have huf := hu.trans hfv.symm
+  refine ⟨u, huf, fun v hv x ↦ ?_, fun x ↦ ?_⟩
+  · exact congrFun (Measure.eq_of_ae_eq (hv.trans huf.symm) v.continuous u.continuous) x
+  · rw [hIntegral]
+    apply integral_congr_ae
+    exact .of_forall fun χ ↦ by
+      change lcaFourier μ f χ * (χ x⁻¹ : ℂ) = lcaFourier μ f χ * star (χ x : ℂ)
+      rw [map_inv, Circle.coe_inv_eq_conj, Complex.star_def]
 
 /-- The integral of an L¹ convolution is the product of the integrals of its factors. -/
 theorem integral_lcaConvolution {f g : G → ℂ} (hf : Integrable f μ)
@@ -1858,7 +2405,7 @@ theorem integral_lcaConvolution {f g : G → ℂ} (hf : Integrable f μ)
       filter_upwards [hcol] with y hy
       rw [integral_congr_ae hy, integral_const_mul, integral_mul_left_eq_self g]
 
-/-- Paper: Lemma D.1.1.2(6), p. 747. The Fourier transform takes L¹ convolution
+/-- Paper: Lemma D.1.1.2(6), p. 981. The Fourier transform takes L¹ convolution
 to pointwise multiplication on the dual. -/
 theorem lcaFourier_convolution {f g : G → ℂ} (hf : Integrable f μ) (hg : Integrable g μ) :
     lcaFourier μ (lcaConvolution μ f g) = lcaFourier μ f * lcaFourier μ g := by
@@ -2067,7 +2614,7 @@ theorem exists_pontryaginDual_localized_integral [MeasurableSpace G] [BorelSpace
   rw [RCLike.inner_apply, starRingEnd_apply, hx, mul_assoc, Complex.star_def, Complex.mul_conj,
     Complex.normSq_eq_norm_sq]
 
-/-- Paper: Theorem D.1.1.1(2), p. 746. Evaluation gives the canonical topological
+/-- Paper: Theorem D.1.1.1(2), p. 980. Evaluation gives the canonical topological
 group isomorphism with the double dual. -/
 theorem pontryaginDual_bidual :
     ∃ e : G ≃ₜ* PontryaginDual (PontryaginDual G),
@@ -2112,12 +2659,12 @@ variable (H : Subgroup G) (hH : IsClosed (H : Set G))
 
 local instance : MeasurableSpace (G ⧸ H) := borel _
 
-/-- Paper: (D.1.2.1), p. 747. Integrate over the translate of the subgroup represented
+/-- Paper: (D.1.2.1), p. 983. Integrate over the translate of the subgroup represented
 by a quotient point. The representative is chosen by `Quotient.out`. -/
 def lcaCosetIntegral (μH : Measure H) (f : G → ℂ) (q : G ⧸ H) : ℂ :=
   ∫ h : H, f (q.out * (h : G)) ∂μH
 
-/-- Paper: (D.1.2.1), p. 747. If the fibre is integrable at a representative,
+/-- Paper: (D.1.2.1), p. 983. If the fibre is integrable at a representative,
 the quotient integral agrees with integration using that representative. -/
 theorem lcaCosetIntegral_mk (μH : Measure H) [μH.IsHaarMeasure] (f : G → ℂ) (x : G)
     (hf : Integrable (fun h : H ↦ f (x * (h : G))) μH) :
@@ -2137,14 +2684,14 @@ theorem lcaCosetIntegral_mk (μH : Measure H) [μH.IsHaarMeasure] (f : G → ℂ
   simp_rw [hassoc]
   exact (MeasureTheory.integral_mul_left_eq_self (fun h : H ↦ f (y * (h : G))) k).symm
 
-/-- Paper: Theorem D.1.2.1, p. 747. A regular Haar measure on the quotient
+/-- Paper: Theorem D.1.2.1, p. 983. A regular Haar measure on the quotient
 is normalized by Weil's formula on continuous compactly supported test functions. -/
 def IsWeilQuotientMeasure (μ : Measure G) (μH : Measure H) (ν : Measure (G ⧸ H)) : Prop :=
   ν.IsHaarMeasure ∧ ν.Regular ∧
     ∀ f : C(G, ℂ), HasCompactSupport f →
       (∫ x, f x ∂μ) = ∫ q, lcaCosetIntegral H μH f q ∂ν
 
-/-- Paper: Theorem D.1.2.1, p. 747. Taking the quotient by the trivial
+/-- Paper: Theorem D.1.2.1, p. 983. Taking the quotient by the trivial
 subgroup, normalized to mass one, recovers the pushforward of the group measure. -/
 theorem isWeilQuotientMeasure_bot (μ : Measure G) [μ.IsHaarMeasure] [μ.Regular] :
     IsWeilQuotientMeasure (⊥ : Subgroup G) μ Measure.count
@@ -2169,7 +2716,7 @@ variable (μ : Measure G) [μ.IsHaarMeasure] [μ.Regular]
 variable (μH : Measure H) [μH.IsHaarMeasure] [μH.Regular]
 
 include hH in
-/-- Paper: Theorem D.1.2.1, p. 747. There is a unique quotient Haar measure
+/-- Paper: Theorem D.1.2.1, p. 983. There is a unique quotient Haar measure
 satisfying Weil's formula for compactly supported continuous functions. -/
 theorem weilQuotientMeasure_existsUnique :
     ∃! ν : Measure (G ⧸ H), IsWeilQuotientMeasure H μ μH ν := by
@@ -2217,9 +2764,6 @@ theorem weilQuotientMeasure_existsUnique :
       simpa only [one_mul, NNReal.smul_def, Complex.real_smul] using hscalar
     exact_mod_cast (mul_right_cancel₀ hI he).symm
   simpa [hunit] using hνeq
-
--- TODO(paper-gap): Theorem D.1.2.1 also asserts a.e. existence of the fibre integral
--- for every measurable function. For H = G = ℝ and f = 1, the sole fibre has infinite integral.
 
 include hH in
 /-- Left Haar measure of a fibre does not depend on the representative of the coset. -/
@@ -2596,7 +3140,7 @@ private lemma weilTest_fibreNorm (ν : Measure (G ⧸ H)) (hν : IsWeilQuotientM
     ofReal_integral_norm_eq_lintegral_eNorm (hc.integrable_of_hasCompactSupport hs)]
 
 include hH in
-/-- Paper: Theorem D.1.2.1, p. 747. For an L¹ function the fibre
+/-- Paper: Theorem D.1.2.1, p. 983. For an L¹ function the fibre
 integrals exist quotient-almost everywhere, define an L¹ function and satisfy Weil's formula. -/
 theorem weilQuotientIntegral_L1 (ν : Measure (G ⧸ H)) (hν : IsWeilQuotientMeasure H μ μH ν)
     {f : G → ℂ} (hf : Integrable f μ) :
@@ -2629,6 +3173,554 @@ theorem weilQuotientIntegral_L1 (ν : Measure (G ⧸ H)) (hν : IsWeilQuotientMe
   rw [integral_congr_ae he, integral_congr_ae heA, integral_tsum hA hAsum,
     integral_tsum (fun n ↦ (hg n).1.aestronglyMeasurable) hs]
   exact tsum_congr fun n ↦ hν.2.2 ⟨g n, (hg n).1⟩ (hg n).2
+
+include hH in
+/-- Paper: Theorem D.1.2.1, p. 983. Equal representatives of an L¹ class give equal
+fibre integrals almost everywhere for the quotient measure. -/
+theorem weilQuotientIntegral_congr_ae (ν : Measure (G ⧸ H)) (hν : IsWeilQuotientMeasure H μ μH ν)
+    {f g : G → ℂ} (hf : Integrable f μ) (hfg : f =ᵐ[μ] g) :
+    lcaCosetIntegral H μH f =ᵐ[ν] lcaCosetIntegral H μH g := by
+  let d (x : G) : ℝ := ‖f x - g x‖
+  let A (q : G ⧸ H) : ℝ := ∫ h : H, d (q.out * (h : G)) ∂μH
+  have hd (x : G) : 0 ≤ d x := norm_nonneg _
+  have hdC : Integrable (fun x ↦ (d x : ℂ)) μ := (hf.sub (hf.congr hfg)).norm.ofReal
+  obtain ⟨hfibre, havg, hweil⟩ := weilQuotientIntegral_L1 H hH μ μH ν hν hdC
+  have hA : lcaCosetIntegral H μH (fun x ↦ (d x : ℂ)) = fun q ↦ (A q : ℂ) :=
+    funext fun _ ↦ integral_complex_ofReal
+  rw [hA] at havg hweil
+  have hd0 : d =ᵐ[μ] 0 := hfg.mono fun x hx ↦ by simp [d, hx]
+  have hA0 : (∫ q, A q ∂ν) = 0 := by
+    rw [integral_complex_ofReal, integral_complex_ofReal, Complex.ofReal_inj,
+      integral_congr_ae hd0] at hweil
+    simpa only [Pi.zero_apply, integral_zero] using hweil.symm
+  have hzero : A =ᵐ[ν] 0 :=
+    (integral_eq_zero_iff_of_nonneg (f := A)
+      (fun q ↦ integral_nonneg fun h : H ↦ hd (q.out * (h : G)))
+      ((Integrable.iff_ofReal (𝕜 := ℂ)).mpr havg)).mp hA0
+  filter_upwards [hfibre, hzero] with q hq hq0
+  have heq := (integral_eq_zero_iff_of_nonneg (fun h : H ↦ hd (q.out * (h : G)))
+    ((Integrable.iff_ofReal (𝕜 := ℂ)).mpr hq)).mp hq0
+  exact integral_congr_ae (heq.mono fun _ hh ↦ sub_eq_zero.mp (norm_eq_zero.mp hh))
+
+include hH in
+/-- Paper: Theorem D.1.2.1, p. 983. Fibre integration is a contraction in the L¹ norm. -/
+theorem weilQuotientIntegral_L1_norm_le (ν : Measure (G ⧸ H)) (hν : IsWeilQuotientMeasure H μ μH ν)
+    {f : G → ℂ} (hf : Integrable f μ) :
+    eLpNorm (lcaCosetIntegral H μH f) 1 ν ≤ eLpNorm f 1 μ := by
+  let A (q : G ⧸ H) : ℝ := ∫ h : H, ‖f (q.out * (h : G))‖ ∂μH
+  obtain ⟨_, havg, hweil⟩ := weilQuotientIntegral_L1 H hH μ μH ν hν hf
+  have hnormInt : Integrable (fun x ↦ (‖f x‖ : ℂ)) μ := hf.norm.ofReal
+  obtain ⟨_, hA, hnorm⟩ := weilQuotientIntegral_L1 H hH μ μH ν hν hnormInt
+  have heq : lcaCosetIntegral H μH (fun x ↦ (‖f x‖ : ℂ)) = fun q ↦ (A q : ℂ) :=
+    funext fun _ ↦ integral_complex_ofReal
+  rw [heq] at hA hnorm
+  rw [integral_complex_ofReal, integral_complex_ofReal, Complex.ofReal_inj] at hnorm
+  have hle : (∫ q, ‖lcaCosetIntegral H μH f q‖ ∂ν) ≤ ∫ q, A q ∂ν :=
+    integral_mono havg.norm ((Integrable.iff_ofReal (𝕜 := ℂ)).mpr hA)
+      (fun _ ↦ norm_integral_le_integral_norm _)
+  rw [eLpNorm_one_eq_lintegral_eNorm havg.1, eLpNorm_one_eq_lintegral_eNorm hf.1,
+    ← ofReal_integral_norm_eq_lintegral_eNorm havg, ← ofReal_integral_norm_eq_lintegral_eNorm hf,
+    hnorm]
+  exact ENNReal.ofReal_le_ofReal hle
+
+section HomogeneousSpace
+
+open scoped CompactlySupported Pointwise in
+/-- Right translation scales the integral of a compactly supported test by the modular character. -/
+private theorem homogeneous_right_integral {K : Type*} [Group K] [TopologicalSpace K]
+    [IsTopologicalGroup K] [LocallyCompactSpace K] [MeasurableSpace K] [BorelSpace K]
+    (μ : Measure K) [μ.IsHaarMeasure] (g : C_c(K, ℝ)) (y : K) :
+    (∫ x, g (x * y) ∂μ) = (Measure.modularCharacter y : ℝ) * ∫ x, g x ∂μ := by
+  calc
+    (∫ x, g (x * y) ∂μ) = ∫ x, g x ∂(μ.map (· * y)) :=
+      (integral_map (measurable_mul_const y).aemeasurable
+        g.continuous.aestronglyMeasurable).symm
+    _ = (Measure.modularCharacter y : ℝ) * ∫ x, g x ∂μ := by
+      change (∫ x, g.toContinuousMap x ∂(μ.map (· * y))) =
+        (Measure.modularCharacter y : ℝ) * ∫ x, g.toContinuousMap x ∂μ
+      rw [Measure.integral_isMulLeftInvariant_eq_smul_of_hasCompactSupport
+        (μ.map (· * y)) μ g.continuous g.hasCompactSupport,
+        ← Measure.modularCharacterFun_eq_haarScalarFactor μ y, integral_smul_nnreal_measure]
+      rfl
+
+open scoped CompactlySupported Pointwise in
+/-- The modular character is continuous, and it gives the weight for inversion on left Haar
+measure. -/
+private theorem homogeneous_modular_integrals {K : Type*} [Group K] [TopologicalSpace K]
+    [IsTopologicalGroup K] [LocallyCompactSpace K] [MeasurableSpace K] [BorelSpace K]
+    (μ : Measure K) [μ.IsHaarMeasure] :
+    Continuous (fun y : K ↦ (Measure.modularCharacter y : ℝ)) ∧
+      ∀ f : C_c(K, ℝ),
+        (∫ y, (Measure.modularCharacter y : ℝ) * f y⁻¹ ∂μ) = ∫ y, f y ∂μ := by
+  obtain ⟨g, hgc, hg0, hg1⟩ := exists_continuous_nonneg_pos (1 : K)
+  let b : C_c(K, ℝ) := ⟨g, hgc⟩
+  let c := ∫ x, g x ∂μ
+  have hc : 0 < c := g.continuous.integral_pos_of_hasCompactSupport_nonneg_ne_zero hgc hg0 hg1
+  let D (y : K) := ∫ z, g (z⁻¹ * y) ∂μ.inv
+  have hD (y : K) : D y = (Measure.modularCharacter y : ℝ) * c := by
+    change (∫ z, g (z⁻¹ * y) ∂(μ.map Inv.inv)) = _
+    have hg' : Continuous (fun z : K ↦ g (z⁻¹ * y)) :=
+      g.continuous.comp (continuous_inv.mul continuous_const)
+    rw [integral_map measurable_inv.aemeasurable hg'.aestronglyMeasurable]
+    simp_rw [inv_inv]
+    exact homogeneous_right_integral μ b y
+  have hcont : Continuous (fun y : K ↦ (Measure.modularCharacter y : ℝ)) := by
+    have h : Continuous D := continuous_integral_apply_inv_mul g.continuous hgc
+    convert h.div_const c using 1
+    funext y
+    rw [hD, mul_div_cancel_right₀ _ hc.ne']
+  refine ⟨hcont, fun f ↦ ?_⟩
+  have h := Measure.integral_isMulLeftInvariant_isMulRightInvariant_combo (μ := μ) (ν := μ.inv)
+    f.continuous f.hasCompactSupport g.continuous hgc hg0 hg1
+  change (∫ x, f x ∂μ) = (∫ y, f y * (D y)⁻¹ ∂μ.inv) * c at h
+  have hDc : Continuous D := continuous_integral_apply_inv_mul g.continuous hgc
+  have hDn (y : K) : D y ≠ 0 := by
+    rw [hD]
+    exact mul_ne_zero (by exact_mod_cast (Measure.modularCharacterFun_pos y).ne') hc.ne'
+  have hfd : Continuous (fun y : K ↦ f y * (D y)⁻¹) :=
+    f.continuous.mul (hDc.inv₀ hDn)
+  rw [Measure.inv_def, integral_map measurable_inv.aemeasurable hfd.aestronglyMeasurable,
+    ← integral_mul_const] at h
+  rw [h]
+  apply integral_congr_ae
+  refine .of_forall fun y ↦ ?_
+  have hmodNN : Measure.modularCharacter y⁻¹ * Measure.modularCharacter y = 1 := by
+    rw [← map_mul, inv_mul_cancel, map_one]
+  have hmod : (Measure.modularCharacter y⁻¹ : ℝ) * Measure.modularCharacter y = 1 := by
+    exact_mod_cast hmodNN
+  have hne : (Measure.modularCharacter y⁻¹ : ℝ) ≠ 0 := by
+    exact_mod_cast (Measure.modularCharacterFun_pos y⁻¹).ne'
+  have hcancel : ((Measure.modularCharacter y⁻¹ : ℝ) * c)⁻¹ * c =
+      (Measure.modularCharacter y : ℝ) := by
+    rw [← div_eq_inv_mul]
+    apply (div_eq_iff (mul_ne_zero hne hc.ne')).mpr
+    rw [← mul_assoc, mul_comm (Measure.modularCharacter y : ℝ), hmod, one_mul]
+  change (Measure.modularCharacter y : ℝ) * f y⁻¹ = f y⁻¹ * (D y⁻¹)⁻¹ * c
+  rw [hD, mul_assoc, hcancel, mul_comm]
+
+/-- The coset relation of a closed subgroup is closed, so the open quotient is Hausdorff. -/
+private theorem homogeneousQuotient_t2 {K : Type*} [Group K] [TopologicalSpace K]
+    [IsTopologicalGroup K] {J : Subgroup K} (hJ : IsClosed (J : Set K)) :
+    T2Space (K ⧸ J) := by
+  apply (t2Space_iff_of_isOpenQuotientMap (QuotientGroup.isOpenQuotientMap_mk (N := J))).mpr
+  simp_rw [QuotientGroup.eq]
+  exact hJ.preimage (continuous_fst.inv.mul continuous_snd)
+
+open scoped CompactlySupported Pointwise in
+/-- Averaging over a closed subgroup sends compactly supported tests to compactly supported
+quotient tests. -/
+private theorem exists_homogeneousAverage {K : Type*} [Group K] [TopologicalSpace K]
+    [IsTopologicalGroup K] [T2Space K] [LocallyCompactSpace K] {J : Subgroup K}
+    (hJ : IsClosed (J : Set K)) [MeasurableSpace J] [BorelSpace J]
+    (μJ : Measure J) [μJ.IsHaarMeasure] :
+    ∃ P : C_c(K, ℝ) →ₗ[ℝ] C_c(K ⧸ J, ℝ), ∀ (f : C_c(K, ℝ)) (x : K),
+      P f (QuotientGroup.mk x) = ∫ j : J, f (x * (j : K)) ∂μJ := by
+  let : T2Space (K ⧸ J) := homogeneousQuotient_t2 hJ
+  let π : K → K ⧸ J := QuotientGroup.mk
+  have hπ : IsOpenQuotientMap π := QuotientGroup.isOpenQuotientMap_mk
+  have hsub : IsClosedEmbedding ((↑) : J → K) := IsClosedEmbedding.subtypeVal hJ
+  let pull (f : C_c(K, ℝ)) (x : K) := f.pullback_monoidHom (φ := J.subtype) hsub x
+  let avg (f : C_c(K, ℝ)) (q : K ⧸ J) := ∫ j, pull f q.out j ∂μJ
+  have happ (f : C_c(K, ℝ)) (x : K) : avg f (π x) = ∫ j, pull f x j ∂μJ := by
+    let y := (π x).out
+    let j : J := ⟨y⁻¹ * x, QuotientGroup.eq.mp (Quotient.out_eq' (π x))⟩
+    have hx : y * (j : K) = x := mul_inv_cancel_left y x
+    change (∫ t, pull f y t ∂μJ) = ∫ t, pull f x t ∂μJ
+    rw [← integral_mul_left_eq_self (μ := μJ) (pull f y) j]
+    congr with t
+    change f (y * ((j * t : J) : K)) = f (x * (t : K))
+    rw [Subgroup.coe_mul, ← mul_assoc, hx]
+  have hcont (f : C_c(K, ℝ)) : Continuous (avg f) := by
+    rw [← hπ.continuous_comp_iff]
+    change Continuous (fun x ↦ avg f (π x))
+    simp_rw [happ]
+    apply continuous_iff_continuousAt.2
+    intro x
+    obtain ⟨U, hU, hx⟩ := exists_compact_mem_nhds x
+    let V := ((↑) : J → K) ⁻¹' (U⁻¹ * tsupport f)
+    have hV : IsCompact V := hsub.isCompact_preimage (hU.inv.mul f.hasCompactSupport)
+    have hc : ContinuousOn (fun y ↦ ∫ j, pull f y j ∂μJ) U := by
+      apply continuousOn_integral_of_compact_support hV
+      · exact (f.continuous.comp (continuous_fst.mul
+          (continuous_subtype_val.comp continuous_snd))).continuousOn
+      · intro y j hy hj
+        change f (y * (j : K)) = 0
+        apply image_eq_zero_of_notMem_tsupport
+        intro hs
+        exact hj ⟨y⁻¹, Set.inv_mem_inv.mpr hy, y * (j : K), hs, inv_mul_cancel_left _ _⟩
+    exact hc.continuousAt hx
+  have hcomp (f : C_c(K, ℝ)) : HasCompactSupport (avg f) := by
+    refine HasCompactSupport.intro (f.hasCompactSupport.image hπ.continuous) fun q hq ↦ ?_
+    suffices ∀ j : J, pull f q.out j = 0 by simp [avg, this]
+    intro j
+    change f (q.out * (j : K)) = 0
+    apply image_eq_zero_of_notMem_tsupport
+    intro hj
+    exact hq ⟨q.out * (j : K), hj,
+      (QuotientGroup.mk_mul_of_mem q.out j.property).trans (Quotient.out_eq' q)⟩
+  let P : C_c(K, ℝ) →ₗ[ℝ] C_c(K ⧸ J, ℝ) :=
+    { toFun := fun f ↦ ⟨⟨avg f, hcont f⟩, hcomp f⟩
+      map_add' := fun f g ↦ by
+        ext q
+        exact integral_add (pull f q.out).integrable (pull g q.out).integrable
+      map_smul' := fun c f ↦ by
+        ext q
+        exact integral_smul c (pull f q.out) }
+  exact ⟨P, happ⟩
+
+open scoped CompactlySupported Pointwise in
+/-- Lift a quotient test by dividing by the fibre average of a cutoff, preserving nonnegativity. -/
+private theorem homogeneousAverage_lift {K : Type*} [Group K] [TopologicalSpace K]
+    [IsTopologicalGroup K] [T2Space K] [LocallyCompactSpace K] {J : Subgroup K}
+    (hJ : IsClosed (J : Set K)) [MeasurableSpace J] [BorelSpace J]
+    (μJ : Measure J) [μJ.IsHaarMeasure]
+    (P : C_c(K, ℝ) →ₗ[ℝ] C_c(K ⧸ J, ℝ))
+    (hP : ∀ (f : C_c(K, ℝ)) (x : K), P f (QuotientGroup.mk x) = ∫ j : J, f (x * (j : K)) ∂μJ)
+    (u : C_c(K ⧸ J, ℝ)) :
+    ∃ v : C_c(K, ℝ), P v = u ∧ (0 ≤ u → 0 ≤ v) := by
+  classical
+  let π : K → K ⧸ J := QuotientGroup.mk
+  have hπ : IsOpenQuotientMap π := QuotientGroup.isOpenQuotientMap_mk
+  choose L hLc hLn using fun q : K ⧸ J ↦ exists_compact_mem_nhds q.out
+  let U (q : K ⧸ J) := π '' interior (L q)
+  have hUopen q : IsOpen (U q) := hπ.isOpenMap _ isOpen_interior
+  have hUmem q : q ∈ U q := ⟨q.out, mem_interior_iff_mem_nhds.mpr (hLn q), Quotient.out_eq' q⟩
+  obtain ⟨t, ht⟩ := u.hasCompactSupport.elim_finite_subcover U hUopen
+    (fun q _ ↦ mem_iUnion.mpr ⟨q, hUmem q⟩)
+  let C := ⋃ q ∈ t, L q
+  have hC : IsCompact C := t.isCompact_biUnion fun q _ ↦ hLc q
+  have hcover : tsupport u ⊆ π '' C := by
+    intro q hq
+    obtain ⟨q', hq't, x, hx, rfl⟩ := mem_iUnion₂.mp (ht hq)
+    exact ⟨x, mem_iUnion₂.mpr ⟨q', hq't, interior_subset hx⟩, rfl⟩
+  obtain ⟨a, ha1, hac, _, ha01⟩ :=
+    exists_continuousMap_one_of_isCompact_subset_isOpen hC isOpen_univ (subset_univ C)
+  let w : C_c(K, ℝ) := ⟨a, hac⟩
+  have hnonneg (q : K ⧸ J) : 0 ≤ P w q := by
+    obtain ⟨x, rfl⟩ := hπ.surjective q
+    rw [hP]
+    exact integral_nonneg fun _ ↦ (ha01 _).1
+  have hpos (q : K ⧸ J) (hq : q ∈ tsupport u) : 0 < P w q := by
+    obtain ⟨x, hx, rfl⟩ := hcover hq
+    rw [hP]
+    let b := w.pullback_monoidHom (φ := J.subtype) (IsClosedEmbedding.subtypeVal hJ) x
+    apply b.continuous.integral_pos_of_hasCompactSupport_nonneg_ne_zero b.hasCompactSupport
+      (fun _ ↦ (ha01 _).1) (x := (1 : J))
+    change a (x * ((1 : J) : K)) ≠ 0
+    rw [Subgroup.coe_one, mul_one, ha1 hx, Pi.one_apply]
+    exact one_ne_zero
+  let B (q : K ⧸ J) := u q / P w q
+  have hB : Continuous B := by
+    apply continuous_iff_continuousAt.2
+    intro q
+    by_cases hq : q ∈ tsupport u
+    · exact u.continuous.continuousAt.div (P w).continuous.continuousAt (hpos q hq).ne'
+    · have hzero : B =ᶠ[𝓝 q] fun _ ↦ 0 := by
+        filter_upwards [notMem_tsupport_iff_eventuallyEq.mp hq] with q' hq'
+        change u q' / P w q' = 0
+        rw [hq', Pi.zero_apply, zero_div]
+      exact (continuousAt_congr hzero).mpr continuousAt_const
+  let v : C_c(K, ℝ) :=
+    ⟨⟨fun x ↦ B (π x) * w x, (hB.comp hπ.continuous).mul w.continuous⟩,
+      w.hasCompactSupport.mul_left⟩
+  refine ⟨v, ?_, fun hu x ↦ mul_nonneg (div_nonneg (hu _) (hnonneg _)) (ha01 x).1⟩
+  ext q
+  obtain ⟨x, rfl⟩ := hπ.surjective q
+  rw [hP]
+  change (∫ j : J, B (π (x * (j : K))) * w (x * (j : K)) ∂μJ) = u (π x)
+  have he (j : J) : π (x * (j : K)) = π x := QuotientGroup.mk_mul_of_mem x j.property
+  simp_rw [he, integral_const_mul]
+  rw [← hP, show B (π x) = u (π x) / P w (π x) from rfl]
+  by_cases hx : π x ∈ tsupport u
+  · exact div_mul_cancel₀ _ (hpos _ hx).ne'
+  · rw [image_eq_zero_of_notMem_tsupport hx, zero_div, zero_mul]
+
+open scoped CompactlySupported Pointwise in
+/-- When the modular characters agree, Fubini and inversion interchange the two tests in the
+averaged pairing. -/
+private theorem homogeneousAverage_integral_symm {K : Type*} [Group K] [TopologicalSpace K]
+    [IsTopologicalGroup K] [T2Space K] [LocallyCompactSpace K] [MeasurableSpace K] [BorelSpace K]
+    {J : Subgroup K} [LocallyCompactSpace J] (hJ : IsClosed (J : Set K))
+    [MeasurableSpace J] [BorelSpace J]
+    (μ : Measure K) [μ.IsHaarMeasure] (μJ : Measure J) [μJ.IsHaarMeasure]
+    (P : C_c(K, ℝ) →ₗ[ℝ] C_c(K ⧸ J, ℝ))
+    (hP : ∀ (f : C_c(K, ℝ)) (x : K), P f (QuotientGroup.mk x) = ∫ j : J, f (x * (j : K)) ∂μJ)
+    (hmod : ∀ j : J, Measure.modularCharacter (j : K) = Measure.modularCharacter j)
+    (f g : C_c(K, ℝ)) :
+    (∫ x, f x * P g (QuotientGroup.mk x) ∂μ) =
+      ∫ x, g x * P f (QuotientGroup.mk x) ∂μ := by
+  let c (j : J) : ℝ := (Measure.modularCharacter j : ℝ)
+  obtain ⟨hc, hinv⟩ := homogeneous_modular_integrals μJ
+  have hsub : IsClosedEmbedding ((↑) : J → K) := IsClosedEmbedding.subtypeVal hJ
+  have hs (a b : C_c(K, ℝ)) :
+      HasCompactSupport (fun p : K × J ↦ a p.1 * b (p.1 * (p.2 : K))) := by
+    refine HasCompactSupport.intro (a.hasCompactSupport.prod
+      (hsub.isCompact_preimage (a.hasCompactSupport.inv.mul b.hasCompactSupport))) ?_
+    rintro ⟨x, j⟩ hj
+    by_contra h
+    have ha : x ∈ tsupport a := subset_tsupport a (left_ne_zero_of_mul h)
+    have hb : x * (j : K) ∈ tsupport b := subset_tsupport b (right_ne_zero_of_mul h)
+    exact hj ⟨ha, x⁻¹, Set.inv_mem_inv.mpr ha, x * (j : K), hb, inv_mul_cancel_left _ _⟩
+  have hright (j : J) :
+      (∫ x, f x * g (x * (j : K)) ∂μ) =
+        c j * ∫ x, g x * f (x * ((j⁻¹ : J) : K)) ∂μ := by
+    let b := g * f.comp (Homeomorph.mulRight (j : K)⁻¹).toCocompactMap
+    have h := homogeneous_right_integral μ b (j : K)
+    change (∫ x, g (x * (j : K)) * f (x * (j : K) * (j : K)⁻¹) ∂μ) =
+      (Measure.modularCharacter (j : K) : ℝ) * ∫ x, g x * f (x * (j : K)⁻¹) ∂μ at h
+    simpa only [mul_inv_cancel_right, hmod j, Subgroup.coe_inv,
+      mul_comm (g (_ * (j : K)))] using h
+  calc
+    (∫ x, f x * P g (QuotientGroup.mk x) ∂μ) =
+        ∫ x, ∫ j : J, f x * g (x * (j : K)) ∂μJ ∂μ := by
+      simp_rw [hP, integral_const_mul]
+    _ = ∫ j : J, ∫ x, f x * g (x * (j : K)) ∂μ ∂μJ :=
+      integral_integral_swap_of_hasCompactSupport
+        ((f.continuous.comp continuous_fst).mul
+          (g.continuous.comp (continuous_fst.mul (continuous_subtype_val.comp continuous_snd))))
+        (hs f g)
+    _ = ∫ j : J, ∫ x, c j * (g x * f (x * ((j⁻¹ : J) : K))) ∂μ ∂μJ := by
+      simp_rw [integral_const_mul, hright]
+    _ = ∫ x, ∫ j : J, c j * (g x * f (x * ((j⁻¹ : J) : K))) ∂μJ ∂μ := by
+      symm
+      apply integral_integral_swap_of_hasCompactSupport
+      · exact (hc.comp continuous_snd).mul ((g.continuous.comp continuous_fst).mul
+          (f.continuous.comp (continuous_fst.mul (continuous_subtype_val.comp continuous_snd.inv))))
+      · exact ((hs g f).comp_homeomorph
+          ((Homeomorph.refl K).prodCongr (Homeomorph.inv J))).mul_left
+    _ = ∫ x, g x * P f (QuotientGroup.mk x) ∂μ := by
+      congr with x
+      simp_rw [mul_left_comm (c _) (g x), integral_const_mul]
+      rw [hP]
+      exact congrArg (g x * ·) (hinv (f.pullback_monoidHom (φ := J.subtype) hsub x))
+
+open scoped CompactlySupported Pointwise in
+/-- An invariant quotient measure lifts to left Haar measure. Right translation of the same test
+detects both modular characters. -/
+private theorem homogeneous_modular_restriction {K : Type*} [Group K] [TopologicalSpace K] [IsTopologicalGroup K]
+    [T2Space K] [LocallyCompactSpace K] [MeasurableSpace K] [BorelSpace K]
+    {J : Subgroup K} [LocallyCompactSpace J] (hJ : IsClosed (J : Set K))
+    [MeasurableSpace J] [BorelSpace J]
+    [MeasurableSpace (K ⧸ J)] [BorelSpace (K ⧸ J)] (μJ : Measure J) [μJ.IsHaarMeasure]
+    (P : C_c(K, ℝ) →ₗ[ℝ] C_c(K ⧸ J, ℝ))
+    (hP : ∀ (f : C_c(K, ℝ)) (x : K), P f (QuotientGroup.mk x) = ∫ j : J, f (x * (j : K)) ∂μJ)
+    (hleft : ∀ (x : K) (f : C_c(K, ℝ)),
+      P (f.comp (Homeomorph.mulLeft x).toCocompactMap) =
+        (P f).comp (Homeomorph.smul (α := K ⧸ J) x).toCocompactMap)
+    (η : Measure (K ⧸ J)) [η.Regular] [SMulInvariantMeasure K (K ⧸ J) η] (hη : η ≠ 0) :
+    ∀ j : J, Measure.modularCharacter (j : K) = Measure.modularCharacter j := by
+  let : IsClosed (J : Set K) := hJ
+  have hsub : IsClosedEmbedding ((↑) : J → K) := IsClosedEmbedding.subtypeVal hJ
+  have hnonneg {f : C_c(K, ℝ)} (hf : 0 ≤ f) : 0 ≤ P f := by
+    intro q
+    obtain ⟨x, rfl⟩ := QuotientGroup.mk_surjective q
+    rw [hP]
+    exact integral_nonneg fun y ↦ hf (x * (y : K))
+  obtain ⟨a, hac, ha0, ha1⟩ := exists_continuous_nonneg_pos (1 : K)
+  let a' : C_c(K, ℝ) := ⟨a, hac⟩
+  let : η.IsOpenPosMeasure :=
+    ⟨fun U ho hne ↦ (MeasureTheory.measure_isOpen_pos_of_smulInvariant_of_ne_zero K hη ho hne).ne'⟩
+  let L : C_c(K, ℝ) →ₚ[ℝ] ℝ := PositiveLinearMap.mk₀
+    { toFun := fun f ↦ ∫ q, P f q ∂η
+      map_add' := fun f g ↦ by
+        simp only [map_add]
+        exact integral_add (P f).integrable (P g).integrable
+      map_smul' := fun c f ↦ by
+        simp only [map_smul]
+        exact integral_smul c (P f) }
+    (fun _ hf ↦ integral_nonneg (hnonneg hf))
+  let ρ := RealRMK.rieszMeasure L
+  have hρ (f : C_c(K, ℝ)) : (∫ x, f x ∂ρ) = ∫ q, P f q ∂η :=
+    RealRMK.integral_rieszMeasure L f
+  have : ρ.IsMulLeftInvariant := by
+    constructor
+    intro x
+    let e := Homeomorph.mulLeft x
+    change ρ.map e = ρ
+    have : (ρ.map e).Regular := Measure.Regular.map e
+    apply Measure.ext_of_integral_eq_on_compactlySupported
+    intro f
+    calc
+      (∫ y, f y ∂(ρ.map e)) = ∫ y, f.comp e.toCocompactMap y ∂ρ :=
+        e.toMeasurableEquiv.measurableEmbedding.integral_map f
+      _ = ∫ q, P (f.comp e.toCocompactMap) q ∂η := hρ _
+      _ = ∫ q, P f q ∂η := by
+        rw [hleft]
+        exact (measurePreserving_smul x η).integral_comp (measurableEmbedding_const_smul x) _
+      _ = ∫ y, f y ∂ρ := (hρ _).symm
+  have hPpos : 0 < P a' (QuotientGroup.mk (1 : K)) := by
+    rw [hP]
+    let b := a'.pullback_monoidHom (φ := J.subtype) hsub 1
+    apply b.continuous.integral_pos_of_hasCompactSupport_nonneg_ne_zero b.hasCompactSupport
+      (fun _ ↦ ha0 _) (x := (1 : J))
+    change a (1 * ((1 : J) : K)) ≠ 0
+    simpa only [Subgroup.coe_one, mul_one] using ha1
+  have hI : 0 < ∫ x, a' x ∂ρ := by
+    rw [hρ]
+    exact (P a').continuous.integral_pos_of_hasCompactSupport_nonneg_ne_zero
+      (P a').hasCompactSupport (hnonneg ha0) hPpos.ne'
+  have hne : ρ ≠ 0 := by
+    intro hz
+    simp [hz] at hI
+  obtain ⟨C, hCc, hCne⟩ := Measure.Regular.exists_isCompact_not_null.mpr hne
+  let : ρ.IsHaarMeasure :=
+    { toIsOpenPosMeasure := isOpenPosMeasure_of_mulLeftInvariant_of_compact C hCc hCne }
+  intro j
+  let f := a'.comp (Homeomorph.mulRight (j : K)).toCocompactMap
+  have hright : (∫ x, f x ∂ρ) = (Measure.modularCharacter j : ℝ) * ∫ x, a' x ∂ρ := by
+    rw [hρ, hρ, ← integral_const_mul]
+    refine integral_congr_ae (.of_forall fun q ↦ ?_)
+    obtain ⟨x, rfl⟩ := QuotientGroup.mk_surjective q
+    change P f (QuotientGroup.mk x) = (Measure.modularCharacter j : ℝ) * P a' (QuotientGroup.mk x)
+    rw [hP, hP]
+    change (∫ b : J, a' (x * (b : K) * (j : K)) ∂μJ) =
+      (Measure.modularCharacter j : ℝ) * ∫ b : J, a' (x * (b : K)) ∂μJ
+    have he := homogeneous_right_integral μJ (a'.pullback_monoidHom (φ := J.subtype) hsub x) j
+    change (∫ b : J, a' (x * ((b * j : J) : K)) ∂μJ) =
+      (Measure.modularCharacter j : ℝ) * ∫ b : J, a' (x * (b : K)) ∂μJ at he
+    simpa only [Subgroup.coe_mul, mul_assoc] using he
+  apply NNReal.coe_injective
+  exact mul_right_cancel₀ hI.ne'
+    ((homogeneous_right_integral ρ a' (j : K)).symm.trans hright)
+
+open scoped CompactlySupported Pointwise in
+/-- The ambient Haar integral factors through fibre averages when the modular characters agree. -/
+private theorem homogeneousAverage_factorIntegral {K : Type*} [Group K] [TopologicalSpace K] [IsTopologicalGroup K]
+    [T2Space K] [LocallyCompactSpace K] [MeasurableSpace K] [BorelSpace K]
+    {J : Subgroup K} [LocallyCompactSpace J] (hJ : IsClosed (J : Set K))
+    [MeasurableSpace J] [BorelSpace J]
+    (μ : Measure K) [μ.IsHaarMeasure] (μJ : Measure J) [μJ.IsHaarMeasure]
+    (P : C_c(K, ℝ) →ₗ[ℝ] C_c(K ⧸ J, ℝ))
+    (hP : ∀ (f : C_c(K, ℝ)) (x : K), P f (QuotientGroup.mk x) = ∫ j : J, f (x * (j : K)) ∂μJ)
+    (hmod : ∀ j : J, Measure.modularCharacter (j : K) = Measure.modularCharacter j) :
+    ∀ (f g : C_c(K, ℝ)), P f = P g → (∫ x, f x ∂μ) = ∫ x, g x ∂μ := by
+  let : T2Space (K ⧸ J) := homogeneousQuotient_t2 hJ
+  have hker (f : C_c(K, ℝ)) (hf : P f = 0) : (∫ x, f x ∂μ) = 0 := by
+    have hC : IsCompact (QuotientGroup.mk '' tsupport f : Set (K ⧸ J)) :=
+      f.hasCompactSupport.image QuotientGroup.continuous_mk
+    obtain ⟨b, hb, hbc, _, _⟩ :=
+      exists_continuousMap_one_of_isCompact_subset_isOpen hC isOpen_univ (subset_univ _)
+    obtain ⟨g, hg, _⟩ := homogeneousAverage_lift hJ μJ P hP ⟨b, hbc⟩
+    calc
+      (∫ x, f x ∂μ) = ∫ x, f x * P g (QuotientGroup.mk x) ∂μ := by
+        refine integral_congr_ae (.of_forall fun x ↦ ?_)
+        change f x = f x * P g (QuotientGroup.mk x)
+        by_cases hx : x ∈ tsupport f
+        · have hbx : b (QuotientGroup.mk x) = 1 := hb (mem_image_of_mem _ hx)
+          rw [hg]
+          change f x = f x * b (QuotientGroup.mk x)
+          rw [hbx, mul_one]
+        · rw [image_eq_zero_of_notMem_tsupport hx, zero_mul]
+      _ = ∫ x, g x * P f (QuotientGroup.mk x) ∂μ :=
+        homogeneousAverage_integral_symm hJ μ μJ P hP hmod f g
+      _ = 0 := by simp [hf]
+  have hcongr (f g : C_c(K, ℝ)) (he : P f = P g) : (∫ x, f x ∂μ) = ∫ x, g x ∂μ := by
+    have h := hker (f - g) (by rw [map_sub, he, sub_self])
+    change (∫ x, f x - g x ∂μ) = 0 at h
+    rw [integral_sub f.integrable g.integrable] at h
+    exact sub_eq_zero.mp h
+  exact hcongr
+
+open scoped CompactlySupported Pointwise in
+/-- The factored Haar integral is positive and invariant, so Riesz–Markov gives an invariant
+regular quotient measure. -/
+private theorem homogeneous_invariantMeasure {K : Type*} [Group K] [TopologicalSpace K] [IsTopologicalGroup K]
+    [T2Space K] [LocallyCompactSpace K] [MeasurableSpace K] [BorelSpace K]
+    {J : Subgroup K} [LocallyCompactSpace J] (hJ : IsClosed (J : Set K))
+    [MeasurableSpace J] [BorelSpace J]
+    [MeasurableSpace (K ⧸ J)] [BorelSpace (K ⧸ J)]
+    (μ : Measure K) [μ.IsHaarMeasure] (μJ : Measure J) [μJ.IsHaarMeasure]
+    (P : C_c(K, ℝ) →ₗ[ℝ] C_c(K ⧸ J, ℝ))
+    (hP : ∀ (f : C_c(K, ℝ)) (x : K), P f (QuotientGroup.mk x) = ∫ j : J, f (x * (j : K)) ∂μJ)
+    (hleft : ∀ (x : K) (f : C_c(K, ℝ)),
+      P (f.comp (Homeomorph.mulLeft x).toCocompactMap) =
+        (P f).comp (Homeomorph.smul (α := K ⧸ J) x).toCocompactMap)
+    (hmod : ∀ j : J, Measure.modularCharacter (j : K) = Measure.modularCharacter j) :
+    ∃ η : Measure (K ⧸ J), η ≠ 0 ∧ η.Regular ∧ SMulInvariantMeasure K (K ⧸ J) η := by
+  let : T2Space (K ⧸ J) := homogeneousQuotient_t2 hJ
+  obtain ⟨a, hac, ha0, ha1⟩ := exists_continuous_nonneg_pos (1 : K)
+  let a' : C_c(K, ℝ) := ⟨a, hac⟩
+  have ha_pos : 0 < ∫ x, a' x ∂μ :=
+    a.continuous.integral_pos_of_hasCompactSupport_nonneg_ne_zero hac ha0 ha1
+  have hcongr := homogeneousAverage_factorIntegral hJ μ μJ P hP hmod
+  choose lift hlift hlift0 using homogeneousAverage_lift hJ μJ P hP
+  let L : C_c(K ⧸ J, ℝ) →ₚ[ℝ] ℝ := PositiveLinearMap.mk₀
+    { toFun := fun u ↦ ∫ x, lift u x ∂μ
+      map_add' := fun u v ↦ by
+        have he : P (lift (u + v)) = P (lift u + lift v) := by simp only [hlift, map_add]
+        exact (hcongr (lift (u + v)) (lift u + lift v) he).trans
+          (integral_add (lift u).integrable (lift v).integrable)
+      map_smul' := fun c u ↦ by
+        have he : P (lift (c • u)) = P (c • lift u) := by simp only [hlift, map_smul]
+        exact (hcongr (lift (c • u)) (c • lift u) he).trans (integral_smul c (lift u)) }
+    (fun u hu ↦ integral_nonneg (hlift0 u hu))
+  let η := RealRMK.rieszMeasure L
+  have hη (f : C_c(K, ℝ)) : (∫ q, P f q ∂η) = ∫ x, f x ∂μ :=
+    (RealRMK.integral_rieszMeasure L (P f)).trans (hcongr _ f (hlift (P f)))
+  refine ⟨η, ?_, inferInstance, ?_⟩
+  · intro hzero
+    have h := hη a'
+    rw [hzero, integral_zero_measure] at h
+    exact ha_pos.ne' h.symm
+  · apply ((smulInvariantMeasure_tfae K η).out 6 1).mp
+    intro x
+    let e := Homeomorph.smul (α := K ⧸ J) x
+    change η.map e = η
+    have : (η.map e).Regular := Measure.Regular.map e
+    apply Measure.ext_of_integral_eq_on_compactlySupported
+    intro v
+    obtain ⟨f, rfl, _⟩ := homogeneousAverage_lift hJ μJ P hP v
+    calc
+      (∫ q, P f q ∂(η.map e)) = ∫ q, (P f).comp e.toCocompactMap q ∂η :=
+        e.toMeasurableEquiv.measurableEmbedding.integral_map (P f)
+      _ = ∫ q, P (f.comp (Homeomorph.mulLeft x).toCocompactMap) q ∂η := by rw [hleft]
+      _ = ∫ y, f (x * y) ∂μ := hη _
+      _ = ∫ y, f y ∂μ := integral_mul_left_eq_self f x
+      _ = ∫ q, P f q ∂η := (hη f).symm
+
+open scoped CompactlySupported Pointwise in
+/-- Paper: Remark D.1.2.2, p. 983. A homogeneous space of a locally compact group
+carries a nonzero invariant regular measure exactly when the subgroup and group modular
+characters agree on the closed subgroup. -/
+theorem exists_invariant_quotientMeasure_iff {K : Type*} [Group K] [TopologicalSpace K]
+    [IsTopologicalGroup K] [T2Space K] [LocallyCompactSpace K] (J : Subgroup K)
+    (hJ : IsClosed (J : Set K)) :
+    letI : LocallyCompactSpace J := hJ.locallyCompactSpace
+    letI : MeasurableSpace (K ⧸ J) := borel _
+    (∃ η : Measure (K ⧸ J), η ≠ 0 ∧ η.Regular ∧ SMulInvariantMeasure K (K ⧸ J) η) ↔
+      ∀ h : J, Measure.modularCharacter (h : K) = Measure.modularCharacter h := by
+  let : IsClosed (J : Set K) := hJ
+  let : LocallyCompactSpace J := hJ.locallyCompactSpace
+  let : MeasurableSpace K := borel K
+  let : BorelSpace K := ⟨rfl⟩
+  let : MeasurableSpace J := borel J
+  let : BorelSpace J := ⟨rfl⟩
+  let : MeasurableSpace (K ⧸ J) := borel _
+  let : BorelSpace (K ⧸ J) := ⟨rfl⟩
+  change (∃ η : Measure (K ⧸ J), η ≠ 0 ∧ η.Regular ∧ SMulInvariantMeasure K (K ⧸ J) η) ↔
+    ∀ j : J, Measure.modularCharacter (j : K) = Measure.modularCharacter j
+  let μJ : Measure J := Measure.haar
+  let μ : Measure K := Measure.haar
+  obtain ⟨P, hP⟩ := exists_homogeneousAverage hJ μJ
+  have hleft (x : K) (f : C_c(K, ℝ)) :
+      P (f.comp (Homeomorph.mulLeft x).toCocompactMap) =
+        (P f).comp (Homeomorph.smul (α := K ⧸ J) x).toCocompactMap := by
+    ext q
+    obtain ⟨y, rfl⟩ := QuotientGroup.mk_surjective q
+    change P (f.comp (Homeomorph.mulLeft x).toCocompactMap) (QuotientGroup.mk y) =
+      P f (QuotientGroup.mk (x * y))
+    rw [hP, hP]
+    exact integral_congr_ae (.of_forall fun j ↦ by
+      change f (x * (y * (j : K))) = f (x * y * (j : K))
+      rw [mul_assoc])
+  constructor
+  · rintro ⟨η, hη, hηreg, hηinv⟩
+    let : η.Regular := hηreg
+    let : SMulInvariantMeasure K (K ⧸ J) η := hηinv
+    exact homogeneous_modular_restriction hJ μJ P hP hleft η hη
+  · exact homogeneous_invariantMeasure hJ μ μJ P hP hleft
+
+end HomogeneousSpace
 
 include hH in
 /-- Integrating the translated subgroup measures against the normalized quotient measure
@@ -2832,9 +3924,9 @@ theorem weilMeasure_eq_bind [SigmaFinite μ] (ν : Measure (G ⧸ H))
   exact ⟨hκ, by simpa [hc] using hscalar⟩
 
 include hH in
-/-- Paper: Lemma D.1.2.3, p. 747. For a σ-finite group, finiteness of
-the iterated integral of the norm implies integrability and Weil's formula. -/
-theorem integrable_of_weilNormIntegral [SigmaFinite μ] (ν : Measure (G ⧸ H))
+/-- The Borel, globally σ-finite case of the norm criterion is used in
+Ch03_IdelicZeta/Sec2 and Ch05_LocalGlobal/Sec2. -/
+theorem integrable_of_weilNormIntegral_prev [SigmaFinite μ] (ν : Measure (G ⧸ H))
     (hν : IsWeilQuotientMeasure H μ μH ν) {f : G → ℂ} (hf : Measurable f)
     (hfin : (∫⁻ q, ∫⁻ h : H, ‖f (q.out * (h : G))‖₊ ∂μH ∂ν) < (⊤ : ℝ≥0∞)) :
     Integrable f μ ∧ (∫ x, f x ∂μ) = ∫ q, lcaCosetIntegral H μH f q ∂ν := by
@@ -2866,6 +3958,133 @@ theorem integrable_of_weilNormIntegral [SigmaFinite μ] (ν : Measure (G ⧸ H))
       congr with q
       exact integral_map (htr q).aemeasurable hf.aestronglyMeasurable
 
+include hH in
+/-- Paper: Lemma D.1.2.3, p. 983. In the alternative proof, σ-finiteness on the
+nonzero set suffices for the positive Weil formula, including infinite values. -/
+theorem weil_lintegral_norm (ν : Measure (G ⧸ H)) (hν : IsWeilQuotientMeasure H μ μH ν)
+    {f : G → ℂ} (hf : AEMeasurable f μ) [SigmaFinite (μ.restrict (Function.support f))] :
+    (∫⁻ q, ∫⁻ h : H, ‖f (q.out * (h : G))‖ₑ ∂μH ∂ν) = ∫⁻ x, ‖f x‖ₑ ∂μ := by
+  let g := hf.mk f
+  have hg : Measurable g := hf.measurable_mk
+  have hfg : f =ᵐ[μ] g := hf.ae_eq_mk
+  have hs : Function.support f =ᵐ[μ] Function.support g :=
+    hfg.mono fun x hx ↦ by simp only [Function.mem_support, hx]
+  let ρ := μ.restrict (Function.support g)
+  have : SigmaFinite ρ := by
+    change SigmaFinite (μ.restrict (Function.support g))
+    rw [← Measure.restrict_congr_set hs]
+    infer_instance
+  suffices (∫⁻ q, ∫⁻ h : H, ‖g (q.out * (h : G))‖ₑ ∂μH ∂ν) =
+      ∫⁻ x, ‖g x‖ₑ ∂μ by
+    have houter : ∀ᵐ q ∂ν,
+        (∫⁻ h : H, ‖f (q.out * (h : G))‖ₑ ∂μH) =
+          ∫⁻ h : H, ‖g (q.out * (h : G))‖ₑ ∂μH :=
+      (ae_weil_fibre H hH μ μH ν hν hfg).mono fun q hq ↦
+        lintegral_congr_ae (hq.mono fun _ hh ↦ congrArg (fun z : ℂ ↦ ‖z‖ₑ) hh)
+    rw [lintegral_congr_ae houter, lintegral_congr_ae (hfg.mono fun _ hx ↦ congrArg (fun z : ℂ ↦ ‖z‖ₑ) hx)]
+    exact this
+  let B (n : ℕ) : Set G := spanningSets ρ n ∩ Function.support g
+  have hBm n : MeasurableSet (B n) :=
+    (measurableSet_spanningSets ρ n).inter (measurableSet_support hg)
+  have hBfin n : μ (B n) < ⊤ := by
+    rw [← Measure.restrict_apply (measurableSet_spanningSets ρ n)]
+    exact measure_spanningSets_lt_top ρ n
+  let u (n : ℕ) : G → ℝ := (B n).indicator (fun x ↦ min ‖g x‖ (n : ℝ))
+  have hum n : Measurable (u n) := (hg.norm.min measurable_const).indicator (hBm n)
+  have hu0 n x : 0 ≤ u n x :=
+    indicator_nonneg (fun y _ ↦ le_min (norm_nonneg (g y)) (Nat.cast_nonneg n)) x
+  have hui n : Integrable (u n) μ := by
+    refine (integrable_indicator_iff (hBm n)).mpr ?_
+    exact (integrableOn_const (C := (n : ℝ)) (hBfin n).ne).mono'
+      (hg.norm.min measurable_const).aestronglyMeasurable
+      (.of_forall fun x ↦ by
+        rw [Real.norm_of_nonneg (le_min (norm_nonneg (g x)) (Nat.cast_nonneg n))]
+        exact min_le_right _ _)
+  let b n (x : G) := ENNReal.ofReal (u n x)
+  have hbm n : Measurable (b n) := (hum n).ennreal_ofReal
+  have hbmono (x : G) : Monotone (fun n ↦ b n x) := by
+    intro n m hnm
+    apply ENNReal.ofReal_le_ofReal
+    by_cases hx : x ∈ B n
+    · have hxm : x ∈ B m := ⟨spanningSets_mono hnm hx.1, hx.2⟩
+      simp only [u, indicator_of_mem hx, indicator_of_mem hxm]
+      exact min_le_min_left _ (Nat.cast_le.mpr hnm)
+    · rw [show u n x = 0 from indicator_of_notMem hx _]
+      exact hu0 m x
+  have hsup x : (⨆ n, b n x) = ‖g x‖ₑ := by
+    apply le_antisymm
+    · refine iSup_le fun n ↦ ?_
+      rw [← ofReal_norm]
+      apply ENNReal.ofReal_le_ofReal
+      by_cases hx : x ∈ B n
+      · rw [show u n x = _ from indicator_of_mem hx _]
+        exact min_le_left _ _
+      · rw [show u n x = 0 from indicator_of_notMem hx _]
+        exact norm_nonneg _
+    · by_cases hx : g x = 0
+      · simp [hx]
+      obtain ⟨n, hn⟩ := exists_nat_ge ‖g x‖
+      let m := max (spanningSetsIndex ρ x) n
+      have hxm : x ∈ B m :=
+        ⟨mem_spanningSets_of_index_le ρ x (le_max_left _ _), hx⟩
+      have hle : ‖g x‖ ≤ (m : ℝ) := hn.trans (Nat.cast_le.mpr (le_max_right _ _))
+      have heq : b m x = ‖g x‖ₑ := by
+        simp only [b, u, indicator_of_mem hxm, min_eq_left hle, ofReal_norm]
+      rw [← heq]
+      exact le_iSup (fun n ↦ b n x) m
+  let A n (q : G ⧸ H) := ∫⁻ h : H, b n (q.out * (h : G)) ∂μH
+  have hA n : AEMeasurable (A n) ν ∧ (∫⁻ q, A n q ∂ν) = ∫⁻ x, b n x ∂μ := by
+    have huC : Integrable (fun x ↦ (u n x : ℂ)) μ := (hui n).ofReal
+    obtain ⟨hfibre, havg, hW⟩ := weilQuotientIntegral_L1 H hH μ μH ν hν huC
+    let a (q : G ⧸ H) := ∫ h : H, u n (q.out * (h : G)) ∂μH
+    have heq : lcaCosetIntegral H μH (fun x ↦ (u n x : ℂ)) = fun q ↦ (a q : ℂ) :=
+      funext fun _ ↦ integral_complex_ofReal
+    rw [heq] at havg hW
+    rw [integral_complex_ofReal, integral_complex_ofReal, Complex.ofReal_inj] at hW
+    have ha : Integrable a ν := (Integrable.iff_ofReal (𝕜 := ℂ)).mpr havg
+    have hAe : A n =ᵐ[ν] fun q ↦ ENNReal.ofReal (a q) :=
+      hfibre.mono fun q hq ↦
+        (ofReal_integral_eq_lintegral_ofReal ((Integrable.iff_ofReal (𝕜 := ℂ)).mpr hq)
+          (.of_forall fun _ ↦ hu0 n _)).symm
+    refine ⟨ha.aemeasurable.ennreal_ofReal.congr hAe.symm, ?_⟩
+    rw [lintegral_congr_ae hAe, ← ofReal_integral_eq_lintegral_ofReal ha
+      (.of_forall fun _ ↦ integral_nonneg fun _ ↦ hu0 n _), ← hW,
+      ofReal_integral_eq_lintegral_ofReal (hui n) (.of_forall (hu0 n))]
+  have hpoint (q : G ⧸ H) : (∫⁻ h : H, ‖g (q.out * (h : G))‖ₑ ∂μH) = ⨆ n, A n q := by
+    simp_rw [← hsup]
+    exact lintegral_iSup
+      (fun n ↦ (hbm n).comp (continuous_const.mul continuous_subtype_val).measurable)
+      (fun n m hnm h ↦ hbmono _ hnm)
+  simp_rw [hpoint, ← hsup]
+  rw [lintegral_iSup' (fun n ↦ (hA n).1)
+      (.of_forall fun q n m hnm ↦ lintegral_mono fun _ ↦ hbmono _ hnm),
+    lintegral_iSup hbm (fun n m hnm x ↦ hbmono x hnm)]
+  exact iSup_congr fun n ↦ (hA n).2
+
+include hH in
+/-- Paper: Alternative proof of Lemma D.1.2.3, p. 983. By Lemma C.4.4.4, finiteness
+of the iterated norm integral suffices when the Haar measure restricted to the
+nonzero set of the chosen representative is σ-finite. -/
+theorem integrable_of_weilNormIntegral_of_sigmaFinite_restrict (ν : Measure (G ⧸ H))
+    (hν : IsWeilQuotientMeasure H μ μH ν) {f : G → ℂ} (hf : AEMeasurable f μ)
+    [SigmaFinite (μ.restrict (Function.support f))]
+    (hfin : (∫⁻ q, ∫⁻ h : H, ‖f (q.out * (h : G))‖₊ ∂μH ∂ν) < (⊤ : ℝ≥0∞)) :
+    Integrable f μ ∧ (∫ x, f x ∂μ) = ∫ q, lcaCosetIntegral H μH f q ∂ν := by
+  have hfint : Integrable f μ := by
+    refine ⟨hf.aestronglyMeasurable, ?_⟩
+    rw [hasFiniteIntegral_iff_eNorm, ← weil_lintegral_norm H hH μ μH ν hν hf]
+    simpa only [eNorm_eq_nnNorm] using hfin
+  exact ⟨hfint, (weilQuotientIntegral_L1 H hH μ μH ν hν hfint).2.2⟩
+
+include hH in
+/-- Paper: Lemma D.1.2.3, p. 983. If the Haar measure on G is σ-finite, finiteness
+of the iterated norm integral gives absolute integrability and Weil's formula. -/
+theorem integrable_of_weilNormIntegral [SigmaFinite μ] (ν : Measure (G ⧸ H))
+    (hν : IsWeilQuotientMeasure H μ μH ν) {f : G → ℂ} (hf : AEMeasurable f μ)
+    (hfin : (∫⁻ q, ∫⁻ h : H, ‖f (q.out * (h : G))‖₊ ∂μH ∂ν) < (⊤ : ℝ≥0∞)) :
+    Integrable f μ ∧ (∫ x, f x ∂μ) = ∫ q, lcaCosetIntegral H μH f q ∂ν :=
+  integrable_of_weilNormIntegral_of_sigmaFinite_restrict H hH μ μH ν hν hf hfin
+
 section FundamentalDomain
 
 variable [DiscreteTopology H] [SecondCountableTopology G]
@@ -2875,7 +4094,7 @@ variable (hbij : Function.Bijective (fun x : Δ ↦ (QuotientGroup.mk x.val : G 
 -- Retain the existing topological and measure hypotheses in the signature.
 set_option linter.unusedSectionVars false in
 include hH hΔ hbij in
-/-- Paper: Proposition D.1.2.4, p. 748. The integrals over the translates
+/-- Paper: Proposition D.1.2.4, p. 984. The integrals over the translates
 of a Borel fundamental domain sum absolutely to the group integral. -/
 theorem weilFundamentalDomain_hasSum {f : G → ℂ} (hf : Integrable f μ) :
     HasSum (fun h : H ↦ ∫ x in (fun y : G ↦ y * (h : G)) '' Δ, f x ∂μ)
@@ -2908,38 +4127,74 @@ theorem weilFundamentalDomain_hasSum {f : G → ℂ} (hf : Integrable f μ) :
 
 variable (ν : Measure (G ⧸ H)) (hν : IsWeilQuotientMeasure H μ Measure.count ν)
 
--- Retain the existing hypotheses in the signature.
-set_option linter.unusedSectionVars false in
 include hH hΔ hbij hν in
-/-- Paper: Proposition D.1.2.4, p. 748. Borel measurability on the quotient
-can be tested on the pullback restricted to a Borel fundamental domain.
-Deviation: The page states the equivalence for measurability with respect to the quotient
-measure and the Haar measure of the group. This is the form for Borel measurability, which
-is what the printed proof establishes; the form for the two completed measures is not
-stated here. -/
+/-- Paper: Proposition D.1.2.4, p. 984. A function on the quotient is measurable for
+completed Haar measure exactly when its pullback, extended by zero off the Borel
+fundamental domain, is measurable for completed Haar measure on the group. -/
 theorem weilFundamentalDomain_measurable_iff (f : G ⧸ H → ℂ) :
-    Measurable f ↔ Measurable (Δ.indicator (fun x ↦ f (QuotientGroup.mk x))) := by
+    AEMeasurable f ν ↔ AEMeasurable (Δ.indicator (fun x ↦ f (QuotientGroup.mk x))) μ := by
   let : BorelSpace (G ⧸ H) := ⟨rfl⟩
-  have hmk : Continuous (QuotientGroup.mk : G → G ⧸ H) := QuotientGroup.continuous_mk
-  refine ⟨fun hf ↦ (hf.comp hmk.measurable).indicator hΔ, fun hf ↦ ?_⟩
   let : IsClosed (H : Set G) := hH
-  let : UniformSpace G := IsTopologicalGroup.rightUniformSpace G
-  let : IsUniformGroup G := isUniformGroup_of_commGroup
-  let : CompleteSpace G := IsRightUniformGroup.completeSpace_of_weaklyLocallyCompactSpace G
-  let := IsUniformGroup.uniformity_countably_generated (α := G)
-  let : PolishSpace G := by constructor
-  let q : Δ → G ⧸ H := fun x ↦ QuotientGroup.mk x.val
-  have hq : MeasurableEmbedding q :=
-    hmk.continuousOn.measurableEmbedding hΔ (injOn_iff_injective.mpr hbij.1)
-  have hrestrict : Measurable (f ∘ q) := by
-    have heq : (Δ.indicator (fun x ↦ f (QuotientGroup.mk x))) ∘ ((↑) : Δ → G) = f ∘ q :=
-      funext fun x ↦ indicator_of_mem x.property _
-    rw [← heq]
-    exact hf.comp measurable_subtype_coe
-  intro s hs
-  have hsurj : Function.Surjective q := hbij.2
-  rw [← hsurj.image_preimage (f ⁻¹' s)]
-  exact hq.measurableSet_image' (hrestrict hs)
+  let : (Measure.count : Measure H).IsHaarMeasure :=
+    { lt_top_of_isCompact := fun _ hs ↦ Measure.count_apply_lt_top.mpr hs.finite_of_discrete
+      open_pos := fun _ _ hs ↦ Measure.count_ne_zero hs }
+  let π : G → G ⧸ H := QuotientGroup.mk
+  have hπ : Measurable π := QuotientGroup.continuous_mk.measurable
+  have hmap : (μ.restrict Δ).map π = ν := by
+    ext S hS
+    let T := π ⁻¹' S ∩ Δ
+    have hT : MeasurableSet T := (hπ hS).inter hΔ
+    let g : G → ℂ := T.indicator (fun _ ↦ 1)
+    have hg : Measurable g := measurable_const.indicator hT
+    have hnorm (x : G) : ‖g x‖ₑ = T.indicator 1 x := by
+      by_cases hx : x ∈ T <;> simp [g, hx]
+    have hW := weil_lintegral_norm H hH μ Measure.count ν hν hg.aemeasurable
+    simp_rw [hnorm] at hW
+    rw [lintegral_indicator_one hT] at hW
+    rw [Measure.map_apply hπ hS, Measure.restrict_apply (hπ hS), ← hW,
+      ← lintegral_indicator_one hS]
+    congr with q
+    let tr (h : H) : G := q.out * (h : G)
+    have htr : Measurable tr := (continuous_const.mul continuous_subtype_val).measurable
+    have hq (h : H) : π (tr h) = q :=
+      (QuotientGroup.mk_mul_of_mem q.out h.property).trans (Quotient.out_eq' q)
+    have hind (h : H) : T.indicator (1 : G → ℝ≥0∞) (tr h) = (tr ⁻¹' T).indicator 1 h := by
+      by_cases hh : tr h ∈ T <;> simp [hh]
+    change (∫⁻ h : H, T.indicator 1 (tr h) ∂Measure.count) = S.indicator 1 q
+    simp_rw [hind]
+    rw [lintegral_indicator_one (htr hT)]
+    by_cases hqS : q ∈ S
+    · obtain ⟨a, ha⟩ := hbij.surjective q
+      let k : H := ⟨q.out⁻¹ * (a : G), QuotientGroup.eq.mp ((Quotient.out_eq' q).trans ha.symm)⟩
+      have hk : tr k = a := mul_inv_cancel_left _ _
+      have hsingle : tr ⁻¹' T = {k} := by
+        ext h
+        change (π (tr h) ∈ S ∧ tr h ∈ Δ) ↔ h = k
+        constructor
+        · rintro ⟨_, hh⟩
+          have heq : (⟨tr h, hh⟩ : Δ) = a := hbij.injective ((hq h).trans ha.symm)
+          exact Subtype.ext (mul_left_cancel ((congrArg Subtype.val heq).trans hk.symm))
+        · rintro rfl
+          exact ⟨(hq k).symm ▸ hqS, hk.symm ▸ a.property⟩
+      rw [hsingle, Measure.count_singleton, indicator_of_mem hqS, Pi.one_apply]
+    · have hempty : tr ⁻¹' T = ∅ :=
+        eq_empty_iff_forall_notMem.mpr fun h hh ↦ hqS ((hq h) ▸ hh.1)
+      rw [hempty, measure_empty, indicator_of_notMem hqS]
+  let : PolishSpace G := by
+    let : UniformSpace G := IsTopologicalGroup.rightUniformSpace G
+    have : IsUniformGroup G := isUniformGroup_of_commGroup
+    have : CompleteSpace G := IsRightUniformGroup.completeSpace_of_weaklyLocallyCompactSpace G
+    have := IsUniformGroup.uniformity_countably_generated (α := G)
+    constructor
+  have hemb : MeasurableEmbedding (Δ.domRestrict π) :=
+    QuotientGroup.continuous_mk.continuousOn.measurableEmbedding hΔ
+      (injOn_iff_injective.mpr hbij.injective)
+  have hmap' : (μ.comap ((↑) : Δ → G)).map (Δ.domRestrict π) = ν := by
+    rw [show Δ.domRestrict π = π ∘ ((↑) : Δ → G) from rfl,
+      ← Measure.map_map hπ measurable_subtype_coe, map_comap_subtype_coe hΔ, hmap]
+  rw [aemeasurable_indicator_iff hΔ, aemeasurable_restrict_iff_comap_subtype hΔ, ← hmap',
+    hemb.aemeasurable_map_iff]
+  rfl
 
 include hbij in
 /-- Every point has a unique right `H`-translate in the Borel section `Δ`. -/
@@ -2980,7 +4235,7 @@ private lemma weilSection_mk_smul (γ : H.op) (x : G) :
   simpa [mul_inv_rev, mul_assoc] using H.inv_mem ((Subgroup.mem_op).mp γ.property)
 
 include hH hΔ hbij hν in
-/-- Paper: Proposition D.1.2.4, p. 748. Integrability on the quotient
+/-- Paper: Proposition D.1.2.4, p. 984. Integrability on the quotient
 can be tested on the pullback restricted to a Borel fundamental domain. -/
 theorem weilFundamentalDomain_integrable_iff (f : G ⧸ H → ℂ) :
     Integrable f ν ↔ Integrable (Δ.indicator (fun x ↦ f (QuotientGroup.mk x))) μ := by
@@ -3245,7 +4500,7 @@ theorem weilFundamentalDomain_integrable_iff (f : G ⧸ H → ℂ) :
     integrable_indicator_iff hΔ]
 
 include hH hΔ hbij hν in
-/-- Paper: Proposition D.1.2.4, p. 748. The integral on the quotient
+/-- Paper: Proposition D.1.2.4, p. 984. The integral on the quotient
 equals the integral of its pullback over a Borel fundamental domain. -/
 theorem weilFundamentalDomain_integral {f : G ⧸ H → ℂ} (hf : Integrable f ν) :
     (∫ q, f q ∂ν) = ∫ x in Δ, f (QuotientGroup.mk x) ∂μ := by
@@ -3295,11 +4550,11 @@ theorem weilFundamentalDomain_integral {f : G ⧸ H → ℂ} (hf : Integrable f 
 -- Retain the existing topological and measure hypotheses in the signature.
 set_option linter.unusedSectionVars false in
 include hH hΔ hbij in
-/-- Paper: Corollary D.1.2.5, p. 748. The integral of a subgroup-invariant function
+/-- Paper: Corollary D.1.2.5, p. 985. The integral of a subgroup-invariant function
 over one Borel fundamental domain agrees with its integral over any other such domain. -/
 theorem weilFundamentalDomain_integral_eq (hΔ' : MeasurableSet Δ')
     (hbij' : Function.Bijective (fun x : Δ' ↦ (QuotientGroup.mk x.val : G ⧸ H)))
-    {f : G → ℂ} (hf : Measurable f) (hinv : ∀ (x : G) (h : H), f (x * (h : G)) = f x)
+    {f : G → ℂ} (hf : AEMeasurable f μ) (hinv : ∀ (x : G) (h : H), f (x * (h : G)) = f x)
     (hint : IntegrableOn f Δ μ) :
     IntegrableOn f Δ' μ ∧ (∫ x in Δ, f x ∂μ) = ∫ x in Δ', f x ∂μ := by
   let : Countable H := TopologicalSpace.separableSpace_iff_countable.mp inferInstance
@@ -3327,20 +4582,407 @@ theorem weilFundamentalDomain_integral_eq (hΔ' : MeasurableSet Δ')
   have hsmul (h : H) (x : G) : f (h • x) = f x := by
     change f ((h : G) * x) = f x
     rw [mul_comm, hinv]
-  exact ⟨⟨hf.aestronglyMeasurable, (hs.hasFiniteIntegral_on_iff ht hsmul).mp hint.2⟩,
+  exact ⟨⟨(hf.mono_measure Measure.restrict_le_self).aestronglyMeasurable, (hs.hasFiniteIntegral_on_iff ht hsmul).mp hint.2⟩,
     hs.setIntegral_eq ht hsmul⟩
 
 end FundamentalDomain
 
--- TODO(later): needs §D.1.4 (Definition D.1.4.5 and Lemma D.1.4.6) for the
--- annihilator and its canonical identification with the quotient dual in
--- Situation D.1.2.6, Theorem D.1.2.7 and Remark D.1.2.8.
+section Poisson
+
+local instance instDualBorelSec1aPoisson : MeasurableSpace (PontryaginDual G) := borel _
+local instance instQuotientDualBorelSec1aPoisson : MeasurableSpace (PontryaginDual (G ⧸ H)) :=
+  borel _
+
+local notation "πH" => (ContinuousMonoidHom.mk (QuotientGroup.mk' H) continuous_quotient_mk')
+
+variable (ν : Measure (G ⧸ H)) (hν : IsWeilQuotientMeasure H μ μH ν)
+variable (νhat : Measure (PontryaginDual (G ⧸ H))) (hhat : IsLCAPlancherelMeasure ν νhat)
+
+include hH hν in
+/-- Paper: Situation D.1.2.6, p. 985. There is a unique measure on the annihilator
+whose inclusion in the dual of G has the same pushforward as the quotient Plancherel
+measure under pullback of characters. -/
+theorem existsUnique_poissonAnnihilatorMeasure (νhat : Measure (PontryaginDual (G ⧸ H)))
+    (hhat : IsLCAPlancherelMeasure ν νhat) :
+    let A := (PontryaginDual.map (ContinuousMonoidHom.mk H.subtype continuous_subtype_val)).toMonoidHom.ker
+    ∃! η : Measure A, η.IsHaarMeasure ∧ η.Regular ∧
+      η.map ((↑) : A → PontryaginDual G) = νhat.map (PontryaginDual.map πH) := by
+  let r := PontryaginDual.map (ContinuousMonoidHom.mk H.subtype continuous_subtype_val)
+  let A := r.toMonoidHom.ker
+  change ∃! η : Measure A, η.IsHaarMeasure ∧ η.Regular ∧
+    η.map ((↑) : A → PontryaginDual G) = νhat.map (PontryaginDual.map πH)
+  let : BorelSpace (PontryaginDual G) := ⟨rfl⟩
+  let : BorelSpace (PontryaginDual (G ⧸ H)) := ⟨rfl⟩
+  have hA : IsClosed (A : Set (PontryaginDual G)) :=
+    isClosed_singleton.preimage r.continuous
+  have hker (ψ : A) : H ≤ ψ.val.toMonoidHom.ker :=
+    fun x hx ↦ congrArg (fun χ : PontryaginDual H ↦ χ ⟨x, hx⟩) ψ.property
+  let desc (ψ : A) : PontryaginDual (G ⧸ H) :=
+    ⟨QuotientGroup.lift H ψ.val.toMonoidHom (hker ψ),
+      (QuotientGroup.isQuotientMap_mk H).continuous_iff.mpr ψ.val.continuous⟩
+  have hdesc (ψ : A) (x : G) : desc ψ (QuotientGroup.mk x) = ψ.val x :=
+    QuotientGroup.lift_mk' H (hker ψ) x
+  have hcont : Continuous desc := by
+    apply ContinuousMonoidHom.continuous_of_continuous_uncurry
+    rw [← ((IsOpenQuotientMap.id (X := A)).prodMap
+      (QuotientGroup.isOpenQuotientMap_mk (N := H))).continuous_comp_iff]
+    change Continuous (fun z : A × G ↦ desc z.1 (QuotientGroup.mk z.2))
+    simp_rw [hdesc]
+    have hval : Continuous ((↑) : A → PontryaginDual G) := continuous_subtype_val
+    have hpair : Continuous (fun z : A × G ↦ (z.1.val.toContinuousMap, z.2)) :=
+      (((ContinuousMonoidHom.isInducing_toContinuousMap G Circle).continuous.comp
+        hval).comp continuous_fst).prodMk continuous_snd
+    exact (continuous_eval (F := C(G, Circle))).comp hpair
+  let pull (χ : PontryaginDual (G ⧸ H)) : A := ⟨PontryaginDual.map πH χ, by
+    apply PontryaginDual.ext
+    intro j
+    change χ (QuotientGroup.mk (j : G)) = 1
+    rw [(QuotientGroup.eq_one_iff _).mpr j.property, map_one]⟩
+  let e : PontryaginDual (G ⧸ H) ≃ₜ* A :=
+    { toFun := pull
+      invFun := desc
+      left_inv := fun χ ↦ PontryaginDual.ext fun q ↦ by
+        obtain ⟨x, rfl⟩ := QuotientGroup.mk_surjective q
+        exact hdesc (pull χ) x
+      right_inv := fun ψ ↦ Subtype.ext (PontryaginDual.ext (hdesc ψ))
+      map_mul' := fun χ ψ ↦ Subtype.ext ((PontryaginDual.map πH).map_mul χ ψ)
+      continuous_toFun :=
+        IsInducing.subtypeVal.continuous_iff.mpr (PontryaginDual.map πH).continuous
+      continuous_invFun := hcont }
+  have : νhat.IsHaarMeasure := hhat.1
+  have : νhat.Regular := hhat.2.1
+  let η := νhat.map e
+  have hcoe : MeasurableEmbedding ((↑) : A → PontryaginDual G) :=
+    MeasurableEmbedding.subtype_coe hA.measurableSet
+  have hmap : η.map ((↑) : A → PontryaginDual G) = νhat.map (PontryaginDual.map πH) :=
+    Measure.map_map hcoe.measurable e.continuous.measurable
+  exact ⟨η, ⟨e.isHaarMeasure_map νhat, Measure.Regular.map e.toHomeomorph, hmap⟩,
+    fun ξ hξ ↦ hcoe.map_injective (hξ.2.2.trans hmap.symm)⟩
+
+variable {f : G → ℂ} (hf : Integrable f μ)
+local notation "Fres" => (fun χ : PontryaginDual (G ⧸ H) ↦ lcaFourier μ f (PontryaginDual.map πH χ))
+
+include hH hν hf in
+/-- Paper: Theorem D.1.2.7(1), p. 986. Fourier transformation of the fibre integral
+restricts the Fourier transform on G to the characters coming from the quotient. -/
+theorem lcaFourier_cosetIntegral (χ : PontryaginDual (G ⧸ H)) :
+    lcaFourier ν (lcaCosetIntegral H μH f) χ = lcaFourier μ f (PontryaginDual.map πH χ) := by
+  let φ := PontryaginDual.map πH χ
+  have hφ (q : G ⧸ H) (h : H) : φ (q.out * (h : G)) = χ q := by
+    change χ (QuotientGroup.mk (q.out * (h : G))) = χ q
+    exact congrArg χ ((QuotientGroup.mk_mul_of_mem q.out h.property).trans (Quotient.out_eq' q))
+  have hW := (weilQuotientIntegral_L1 H hH μ μH ν hν
+    (integrable_fourierIntegrand μ hf φ)).2.2
+  change (∫ q, lcaCosetIntegral H μH f q * star (χ q : ℂ) ∂ν) =
+    ∫ x, f x * star (φ x : ℂ) ∂μ
+  rw [hW]
+  refine integral_congr_ae (.of_forall fun q ↦ ?_)
+  change (∫ h : H, f (q.out * (h : G)) ∂μH) * star (χ q : ℂ) =
+    ∫ h : H, f (q.out * (h : G)) * star (φ (q.out * (h : G)) : ℂ) ∂μH
+  simp_rw [hφ, integral_mul_const]
+
+/-- The positive-character inverse integral is the Fourier transform evaluated at inverse points. -/
+private theorem lcaPoisson_inverseIntegral_eq
+    (F : PontryaginDual (G ⧸ H) → ℂ) (q : G ⧸ H) :
+    (∫ χ, F χ * (χ q : ℂ) ∂νhat) =
+      lcaFourier νhat F (pontryaginDual_eval q⁻¹) := by
+  change (∫ χ, F χ * (χ q : ℂ) ∂νhat) =
+    ∫ χ, F χ * star (χ q⁻¹ : ℂ) ∂νhat
+  simp_rw [map_inv, Circle.coe_inv_eq_conj, ← Complex.star_def, star_star]
+
+include hH in
+/-- Translate the chosen fibre to the given lift and substitute inversion in the subgroup integral. -/
+private theorem lcaPoisson_fibre_at_lift (x : G)
+    (hint : Integrable (fun h : H ↦ f ((QuotientGroup.mk x : G ⧸ H).out * (h : G))) μH) :
+    Integrable (fun h : H ↦ f ((h : G)⁻¹ * x)) μH ∧
+      (∫ h : H, f ((h : G)⁻¹ * x) ∂μH) = lcaCosetIntegral H μH f (QuotientGroup.mk x) := by
+  let : LocallyCompactSpace H := hH.locallyCompactSpace
+  let a : G := (QuotientGroup.mk x : G ⧸ H).out
+  let k : H := ⟨a⁻¹ * x, QuotientGroup.eq.mp (Quotient.out_eq' (QuotientGroup.mk x : G ⧸ H))⟩
+  have hak : a * (k : G) = x := mul_inv_cancel_left a x
+  have he (h : H) : a * ((k * h : H) : G) = x * (h : G) := by
+    rw [Subgroup.coe_mul, ← mul_assoc, hak]
+  have htrans := (measurePreserving_mul_left μH k).integrable_comp_of_integrable hint
+  have hlift : Integrable (fun h : H ↦ f (x * (h : G))) μH := by
+    change Integrable (fun h : H ↦ f (a * ((k * h : H) : G))) μH at htrans
+    simpa only [he] using htrans
+  have hinv (h : H) : x * ((h⁻¹ : H) : G) = (h : G)⁻¹ * x := by
+    rw [Subgroup.coe_inv, mul_comm]
+  refine ⟨?_, ?_⟩
+  · have h := (Measure.measurePreserving_inv μH).integrable_comp_of_integrable hlift
+    change Integrable (fun h : H ↦ f (x * ((h⁻¹ : H) : G))) μH at h
+    simpa only [hinv] using h
+  · rw [lcaCosetIntegral_mk H μH f x hlift]
+    simpa only [hinv] using integral_inv_eq_self (fun h : H ↦ f (x * (h : G))) μH
+
+include hH hν hhat hf in
+/-- Fourier inversion on the quotient identifies the inverse integral with the fibre average almost
+everywhere. -/
+private theorem lcaPoisson_inverseIntegral_ae (hF : Integrable Fres νhat) :
+    (fun q : G ⧸ H ↦ ∫ χ, Fres χ * (χ q : ℂ) ∂νhat) =ᵐ[ν]
+      lcaCosetIntegral H μH f := by
+  let : IsClosed (H : Set G) := hH
+  let : BorelSpace (G ⧸ H) := ⟨rfl⟩
+  let : ν.IsHaarMeasure := hν.1
+  let : ν.Regular := hν.2.1
+  have he : lcaFourier ν (lcaCosetIntegral H μH f) = Fres :=
+    funext (lcaFourier_cosetIntegral H hH μ μH ν hν hf)
+  have hF' : Integrable (lcaFourier ν (lcaCosetIntegral H μH f)) νhat := he.symm ▸ hF
+  obtain ⟨u, hu, _, huInv⟩ := lcaFourier_inversion ν
+    (weilQuotientIntegral_L1 H hH μ μH ν hν hf).2.1 νhat hhat hF'
+  filter_upwards [hu] with q hq
+  rw [lcaPoisson_inverseIntegral_eq H νhat, ← he, ← huInv, inv_inv]
+  exact hq
+
+include hH hν hhat hf in
+/-- Paper: Theorem D.1.2.7(2), p. 986. Outside one quotient-null set, Poisson summation
+holds at every lift, with an integrable fibre. The pullback of that set is null on each
+compact set and is null globally when G is σ-compact.
+Deviation: Integration on the annihilator uses its quotient-dual coordinates. -/
+theorem lcaPoisson_ae (hF : Integrable Fres νhat) :
+    ∃ N : Set (G ⧸ H), MeasurableSet N ∧ ν N = 0 ∧
+      (∀ K : Set G, IsCompact K → μ (K ∩ πH ⁻¹' N) = 0) ∧
+      (SigmaCompactSpace G → μ (πH ⁻¹' N) = 0) ∧
+      ∀ x : G, πH x ∉ N →
+        Integrable (fun h : H ↦ f ((h : G)⁻¹ * x)) μH ∧
+        (∫ h : H, f ((h : G)⁻¹ * x) ∂μH) = ∫ χ, Fres χ * (χ (πH x) : ℂ) ∂νhat := by
+  let : BorelSpace (G ⧸ H) := ⟨rfl⟩
+  obtain ⟨hfibre, _, _⟩ := weilQuotientIntegral_L1 H hH μ μH ν hν hf
+  let good (q : G ⧸ H) := Integrable (fun h : H ↦ f (q.out * (h : G))) μH ∧
+    lcaCosetIntegral H μH f q = ∫ χ, Fres χ * (χ q : ℂ) ∂νhat
+  have hgood : ∀ᵐ q ∂ν, good q :=
+    (hfibre.and (lcaPoisson_inverseIntegral_ae H hH μ μH ν hν νhat hhat hf hF)).mono
+      fun _ hq ↦ ⟨hq.1, hq.2.symm⟩
+  obtain ⟨N, hNsub, hNm, hN0⟩ := exists_measurable_superset_of_null (ae_iff.mp hgood)
+  have hlocal (K : Set G) (hK : IsCompact K) : μ (K ∩ πH ⁻¹' N) = 0 := by
+    let S := K ∩ πH ⁻¹' N
+    have hS : MeasurableSet S := hK.isClosed.measurableSet.inter (QuotientGroup.continuous_mk.measurable hNm)
+    have hSf : μ S < ⊤ := (measure_mono inter_subset_left).trans_lt hK.measure_lt_top
+    let g : G → ℂ := S.indicator (fun _ ↦ 1)
+    have hg : Measurable g := measurable_const.indicator hS
+    have hsupp : Function.support g = S := by
+      ext x
+      by_cases hx : x ∈ S <;> simp [Function.mem_support, g, hx]
+    have : IsFiniteMeasure (μ.restrict (Function.support g)) := by
+      exact ⟨by rw [Measure.restrict_apply_univ, hsupp]; exact hSf⟩
+    have hnorm (x : G) : ‖g x‖ₑ = S.indicator (1 : G → ℝ≥0∞) x := by
+      by_cases hx : x ∈ S <;> simp [g, hx]
+    have hW := weil_lintegral_norm H hH μ μH ν hν hg.aemeasurable
+    simp_rw [hnorm] at hW
+    rw [lintegral_indicator_one hS] at hW
+    have hNae : ∀ᵐ q ∂ν, q ∉ N := by
+      rw [ae_iff]
+      simpa only [not_not, Set.ofPred_mem_eq] using hN0
+    change μ S = 0
+    rw [← hW]
+    trans ∫⁻ _ : G ⧸ H, (0 : ℝ≥0∞) ∂ν
+    · refine lintegral_congr_ae (hNae.mono fun q hq ↦ ?_)
+      have hq' (h : H) : πH (q.out * (h : G)) = q :=
+        (QuotientGroup.mk_mul_of_mem q.out h.property).trans (Quotient.out_eq' q)
+      have hout (h : H) : q.out * (h : G) ∉ S :=
+        fun hh ↦ hq ((hq' h) ▸ hh.2)
+      have hz (h : H) : S.indicator (1 : G → ℝ≥0∞) (q.out * (h : G)) = 0 :=
+        indicator_of_notMem (hout h) _
+      simp_rw [hz, lintegral_zero]
+    · simp
+  refine ⟨N, hNm, hN0, hlocal, ?_, ?_⟩
+  · intro hG
+    let K := CompactExhaustion.choice G
+    rw [← univ_inter (πH ⁻¹' N), ← K.iUnion_eq, iUnion_inter]
+    exact measure_iUnion_null (fun n ↦ hlocal (K n) (K.isCompact n))
+  · intro x hx
+    have hq : good (πH x) := not_not.mp fun hn ↦ hx (hNsub hn)
+    obtain ⟨hi, he⟩ := lcaPoisson_fibre_at_lift H hH μH x hq.1
+    exact ⟨hi, he.trans hq.2⟩
+
+/-- The inverse integral is continuous when the restricted Fourier transform is integrable. -/
+private theorem lcaPoisson_inverseIntegral_continuous (hF : Integrable Fres νhat)
+    (hreg : νhat.Regular) :
+    Continuous (fun q : G ⧸ H ↦ ∫ χ, Fres χ * (χ q : ℂ) ∂νhat) := by
+  let : BorelSpace (PontryaginDual (G ⧸ H)) := ⟨rfl⟩
+  let : νhat.Regular := hreg
+  simp_rw [lcaPoisson_inverseIntegral_eq H νhat]
+  exact (continuous_lcaFourier νhat hF).comp
+    ((pontryaginDual_eval (G := G ⧸ H)).continuous.comp continuous_inv)
+
+include hH hν hhat hf in
+/-- Paper: Theorem D.1.2.7(3), p. 986. If the actual fibre integral exists everywhere
+and is continuous on the quotient, Poisson summation holds at every point.
+Deviation: The inverse integral uses the identified quotient dual. -/
+theorem lcaPoisson_of_continuous (hF : Integrable Fres νhat)
+    (hsec : ∀ x : G, Integrable (fun h : H ↦ f (x * (h : G))) μH)
+    (hc : Continuous (lcaCosetIntegral H μH f)) (x : G) :
+    (∫ h : H, f ((h : G)⁻¹ * x) ∂μH) = ∫ χ, Fres χ * (χ (πH x) : ℂ) ∂νhat := by
+  let : IsClosed (H : Set G) := hH
+  let : ν.IsHaarMeasure := hν.1
+  let : BorelSpace (G ⧸ H) := ⟨rfl⟩
+  have hEq := Measure.eq_of_ae_eq
+    (lcaPoisson_inverseIntegral_ae H hH μ μH ν hν νhat hhat hf hF)
+    (lcaPoisson_inverseIntegral_continuous H μ νhat hF hhat.2.1) hc
+  have hx := (lcaPoisson_fibre_at_lift H hH μH x (hsec (πH x).out)).2
+  exact hx.trans (congrFun hEq (πH x)).symm
+
+include hH hν hhat hf in
+/-- Paper: Remark D.1.2.8, p. 986. Pointwise Poisson summation with integrable
+restricted transform requires continuity of the everywhere-defined fibre integral. -/
+theorem continuous_cosetIntegral_of_lcaPoisson (hF : Integrable Fres νhat)
+    (hsec : ∀ x : G, Integrable (fun h : H ↦ f (x * (h : G))) μH)
+    (heq : ∀ x : G, (∫ h : H, f ((h : G)⁻¹ * x) ∂μH) =
+      ∫ χ, Fres χ * (χ (πH x) : ℂ) ∂νhat) :
+    Continuous (lcaCosetIntegral H μH f) := by
+  have hEq : lcaCosetIntegral H μH f = fun q : G ⧸ H ↦ ∫ χ, Fres χ * (χ q : ℂ) ∂νhat := by
+    funext q
+    obtain ⟨x, rfl⟩ := QuotientGroup.mk_surjective q
+    exact (lcaPoisson_fibre_at_lift H hH μH x (hsec (πH x).out)).2.symm.trans (heq x)
+  rw [hEq]
+  exact lcaPoisson_inverseIntegral_continuous H μ νhat hF hhat.2.1
+
+include hH hν hf in
+/-- Paper: Remark D.1.2.8, p. 986. The fibre integral vanishes almost everywhere
+exactly when the Fourier transform vanishes at every character trivial on H. -/
+theorem lcaCosetIntegral_ae_zero_iff :
+    lcaCosetIntegral H μH f =ᵐ[ν] 0 ↔
+      ∀ χ : PontryaginDual G, (∀ h : H, χ (h : G) = 1) → lcaFourier μ f χ = 0 := by
+  let : IsClosed (H : Set G) := hH
+  let : BorelSpace (G ⧸ H) := ⟨rfl⟩
+  let : ν.Regular := hν.2.1
+  constructor
+  · intro hz χ hχ
+    have hker : H ≤ χ.toMonoidHom.ker := fun x hx ↦ hχ ⟨x, hx⟩
+    let ψ : PontryaginDual (G ⧸ H) :=
+      ⟨QuotientGroup.lift H χ.toMonoidHom hker,
+        (QuotientGroup.isQuotientMap_mk H).continuous_iff.mpr χ.continuous⟩
+    have hp : PontryaginDual.map πH ψ = χ :=
+      PontryaginDual.ext fun x ↦ QuotientGroup.lift_mk' H hker x
+    rw [← hp, ← lcaFourier_cosetIntegral H hH μ μH ν hν hf]
+    rw [lcaFourier, ← integral_zero (α := G ⧸ H) (G := ℂ) (μ := ν)]
+    exact integral_congr_ae (hz.mono fun x hx ↦ by simp only [hx, Pi.zero_apply, zero_mul])
+  · intro hz
+    apply ae_eq_zero_of_lcaFourier_eq_zero ν (weilQuotientIntegral_L1 H hH μ μH ν hν hf).2.1
+    intro ψ
+    rw [lcaFourier_cosetIntegral H hH μ μH ν hν hf]
+    apply hz
+    intro x
+    change ψ (QuotientGroup.mk (x : G)) = 1
+    rw [(QuotientGroup.eq_one_iff _).mpr x.property, map_one]
+
+/-- Paper: Remark D.1.2.8, p. 986. For D uncountable discrete, the indicator of the
+identity in D × ℝ has zero transform. Averaging along D gives the indicator of the
+identity coset, whose pullback is locally null and has infinite Haar measure. -/
+theorem lcaPoisson_exceptional_fibre_example (D : Type*) [CommGroup D] [Uncountable D]
+    [TopologicalSpace D] [DiscreteTopology D] :
+    let G₀ := D × Multiplicative ℝ
+    let H₀ : Subgroup G₀ := (⊤ : Subgroup D).prod (⊥ : Subgroup (Multiplicative ℝ))
+    letI : MeasurableSpace G₀ := borel _
+    letI : MeasurableSpace (G₀ ⧸ H₀) := borel _
+    let f : G₀ → ℂ := ({1} : Set G₀).indicator (fun _ ↦ 1)
+    ∀ (μ₀ : Measure G₀) [μ₀.IsHaarMeasure] [μ₀.Regular]
+      (ν₀ : Measure (G₀ ⧸ H₀)), IsWeilQuotientMeasure H₀ μ₀ Measure.count ν₀ →
+      (f =ᵐ[μ₀] 0) ∧ (∀ χ, lcaFourier μ₀ f χ = 0) ∧
+      lcaCosetIntegral H₀ Measure.count f =
+        ({1} : Set (G₀ ⧸ H₀)).indicator (fun _ ↦ 1) ∧
+      ν₀ {1} = 0 ∧ (∀ K : Set G₀, IsCompact K → μ₀ (K ∩ H₀) = 0) ∧
+      μ₀ H₀ = ⊤ := by
+  classical
+  let R := Multiplicative ℝ
+  let G₀ := D × R
+  let H₀ : Subgroup G₀ := (⊤ : Subgroup D).prod (⊥ : Subgroup R)
+  let Q := G₀ ⧸ H₀
+  let : MeasurableSpace G₀ := borel _
+  let : MeasurableSpace Q := borel _
+  let : BorelSpace G₀ := ⟨rfl⟩
+  let : BorelSpace Q := ⟨rfl⟩
+  let f : G₀ → ℂ := ({1} : Set G₀).indicator (fun _ ↦ 1)
+  change ∀ (μ₀ : Measure G₀) [μ₀.IsHaarMeasure] [μ₀.Regular]
+    (ν₀ : Measure Q), IsWeilQuotientMeasure H₀ μ₀ Measure.count ν₀ → _
+  intro μ₀ _ _ ν₀ hν₀
+  have hmem (x : G₀) : x ∈ H₀ ↔ x.2 = 1 := by
+    change x.1 ∈ (⊤ : Subgroup D) ∧ x.2 ∈ (⊥ : Subgroup R) ↔ x.2 = 1
+    simp
+  let : IsClosed (H₀ : Set G₀) := by
+    rw [show (H₀ : Set G₀) = Prod.snd ⁻¹' {(1 : R)} from Set.ext hmem]
+    exact isClosed_singleton.preimage continuous_snd
+  let : ν₀.IsHaarMeasure := hν₀.1
+  let lift (t : R) : G₀ := (1, t)
+  have hl : Continuous lift := continuous_const.prodMk continuous_id
+  let π : G₀ → Q := QuotientGroup.mk
+  have hπ : Continuous π := QuotientGroup.continuous_mk
+  have hne (X : Type _) [TopologicalSpace X] (g : R → X) (hg : Continuous g)
+      (h : ∀ t, g t = g 1 → t = 1) : (𝓝[≠] g 1).NeBot := by
+    have : (𝓝[≠] (1 : R)).NeBot :=
+      inferInstanceAs ((𝓝[≠] (0 : ℝ)).NeBot)
+    have ht : Tendsto g (𝓝[≠] (1 : R)) (𝓝[≠] g 1) :=
+      hg.continuousWithinAt.tendsto_nhdsWithin fun t ht he ↦ ht (h t he)
+    exact ht.neBot
+  let : (𝓝[≠] (1 : G₀)).NeBot :=
+    hne G₀ lift hl (fun _ h ↦ congrArg Prod.snd h)
+  let : (𝓝[≠] (1 : Q)).NeBot :=
+    hne Q (π ∘ lift) (hπ.comp hl) (fun t h ↦
+      (hmem (lift t)).mp ((QuotientGroup.eq_one_iff (lift t)).mp h))
+  have hf : f =ᵐ[μ₀] 0 := by
+    filter_upwards [μ₀.ae_ne (1 : G₀)] with x hx
+    exact indicator_of_notMem hx _
+  refine ⟨hf, ?_, ?_, measure_singleton _, ?_, ?_⟩
+  · intro χ
+    rw [lcaFourier, ← integral_zero (α := G₀) (G := ℂ) (μ := μ₀)]
+    refine integral_congr_ae (hf.mono fun x hx ↦ ?_)
+    change f x * star (χ x : ℂ) = 0
+    rw [show f x = 0 from hx, zero_mul]
+  · funext q
+    let x : G₀ := q.out
+    have hx : π x = q := Quotient.out_eq' q
+    by_cases hq : q = 1
+    · have hxH : x ∈ H₀ := (QuotientGroup.eq_one_iff x).mp (hx.trans hq)
+      let k : H₀ := ⟨x⁻¹, H₀.inv_mem hxH⟩
+      have he (h : H₀) : f (x * (h : G₀)) = ({k} : Set H₀).indicator (fun _ ↦ 1) h := by
+        have ht : x * (h : G₀) = 1 ↔ h = k := by
+          rw [mul_eq_one_iff_eq_inv']
+          change (h : G₀) = (k : G₀) ↔ h = k
+          exact Subtype.val_inj
+        simp only [f, Set.indicator, Set.mem_singleton_iff, ht]
+      change (∫ h : H₀, f (x * (h : G₀)) ∂Measure.count) = _
+      simp_rw [he]
+      rw [integral_indicator_const 1 (measurableSet_singleton k)]
+      simp [hq, measureReal_def]
+    · have he (h : H₀) : f (x * (h : G₀)) = 0 := by
+        apply indicator_of_notMem
+        intro ht
+        have hxy : π (x * (h : G₀)) = q :=
+          (QuotientGroup.mk_mul_of_mem x h.property).trans hx
+        exact hq (hxy.symm.trans (congrArg π ht))
+      change (∫ h : H₀, f (x * (h : G₀)) ∂Measure.count) = _
+      simp [he, hq]
+  · intro K hK
+    let S := (fun d : D ↦ (d, (1 : R))) '' (Prod.fst '' K)
+    have hS : S.Finite := (hK.image continuous_fst).finite_of_discrete.image _
+    refine measure_mono_null (t := S) ?_ (hS.measure_zero μ₀)
+    intro x hx
+    exact ⟨x.1, mem_image_of_mem _ hx.1, Prod.ext rfl ((hmem x).mp hx.2).symm⟩
+  · rw [(H₀ : Set G₀).measure_eq_iInf_isOpen μ₀]
+    refine iInf_eq_top.2 fun U ↦ iInf_eq_top.2 fun hHU ↦ iInf_eq_top.2 fun hU ↦ ?_
+    let slice (d : D) := U ∩ Prod.fst ⁻¹' {d}
+    have hopen (d : D) : IsOpen (slice d) :=
+      hU.inter ((isOpen_discrete _).preimage continuous_fst)
+    have hpos (d : D) : μ₀ (slice d) ≠ 0 :=
+      (hopen d).measure_ne_zero (μ := μ₀) ⟨(d, 1), hHU ((hmem _).mpr rfl), rfl⟩
+    have hd : Pairwise (fun d e ↦ Disjoint (slice d) (slice e)) := by
+      intro d e hde
+      exact disjoint_left.2 fun x hx hy ↦ hde (hx.2.symm.trans hy.2)
+    by_contra hfin
+    have ht : (∑' d, μ₀ (slice d)) ≠ ⊤ := ne_top_of_le_ne_top hfin
+      ((tsum_meas_le_meas_iUnion_of_disjoint μ₀ (fun d ↦ (hopen d).measurableSet) hd).trans
+        (measure_mono (iUnion_subset fun _ ↦ inter_subset_left)))
+    have hsupport : Function.support (fun d ↦ μ₀ (slice d)) = univ :=
+      eq_univ_of_forall hpos
+    exact not_countable_univ (α := D) (hsupport ▸ Summable.countable_support_ennreal ht)
+
+end Poisson
 
 end Weil
 
 section Elementary
 
-/-- Paper: (D.1.3.1), p. 749. The elementary group has real, torus, integer
+/-- Paper: (D.1.3.1), p. 987. The elementary group has real, torus, integer
 and finite factors.
 Deviation: The whole group is written additively, with `AddCircle 1` for ℝ/ℤ. -/
 abbrev ElementaryLieGroup (m n r : ℕ) (F : Type*) :=
@@ -3349,13 +4991,13 @@ abbrev ElementaryLieGroup (m n r : ℕ) (F : Type*) :=
 variable {m n r : ℕ} {F : Type*} [AddCommGroup F] [TopologicalSpace F] [DiscreteTopology F]
   [Finite F]
 
-/-- Paper: (D.1.3.2), p. 749. The covering map reduces each real torus coordinate
+/-- Paper: (D.1.3.2), p. 987. The covering map reduces each real torus coordinate
 modulo the integer lattice and leaves the other coordinates fixed. -/
 def elementaryCover (xt : EuclideanSpace ℝ (Fin m) × EuclideanSpace ℝ (Fin n))
     (a : Fin r → ℤ) (b : F) : ElementaryLieGroup m n r F :=
   (xt.1, fun i ↦ (xt.2 i : AddCircle (1 : ℝ)), a, b)
 
-/-- Paper: (D.1.3.1)–(D.1.3.2), p. 749. Every group element has a lift
+/-- Paper: (D.1.3.1)–(D.1.3.2), p. 987. Every group element has a lift
 for its real and torus coordinates. -/
 theorem elementaryCover_surjective (a : Fin r → ℤ) (b : F)
     (x : EuclideanSpace ℝ (Fin m)) (z : Fin n → AddCircle (1 : ℝ)) :
@@ -3366,7 +5008,7 @@ theorem elementaryCover_surjective (a : Fin r → ℤ) (b : F)
   funext i
   exact hs i
 
-/-- Paper: (D.1.3.3), p. 749. The mixed partial is evaluated on the cover by
+/-- Paper: (D.1.3.3), p. 987. The mixed partial is evaluated on the cover by
 repeating differentiation along each coordinate vector according to its exponent. -/
 def elementaryPartial (f : ElementaryLieGroup m n r F → ℂ)
     (β : Fin m → ℕ) (γ : Fin n → ℕ)
@@ -3379,7 +5021,7 @@ def elementaryPartial (f : ElementaryLieGroup m n r F → ℂ)
     realDirections.flatten ++ torusDirections.flatten
   iteratedFDeriv ℝ directions.length (fun v ↦ f (elementaryCover v a b)) xt directions.get
 
-/-- Paper: (D.1.3.3), p. 749. With both multi-indices zero, the partial is just the
+/-- Paper: (D.1.3.3), p. 987. With both multi-indices zero, the partial is just the
 pullback of the function to the cover. -/
 theorem elementaryPartial_zero (f : ElementaryLieGroup m n r F → ℂ)
     (xt : EuclideanSpace ℝ (Fin m) × EuclideanSpace ℝ (Fin n)) (a : Fin r → ℤ) (b : F) :
@@ -3408,7 +5050,7 @@ theorem elementaryPartial_zero (f : ElementaryLieGroup m n r F → ℂ)
     exact iteratedFDeriv_zero_apply d
   exact hiter directions.length hlen directions.get
 
-/-- Paper: (D.1.3.4), p. 750. The lifted partials of a smooth fibre are smooth
+/-- Paper: (D.1.3.4), p. 987. The lifted partials of a smooth fibre are smooth
 and have the same value at any two lifts of a given group point. -/
 theorem elementaryPartial_descends (f : ElementaryLieGroup m n r F → ℂ)
     (β : Fin m → ℕ) (γ : Fin n → ℕ) (a : Fin r → ℤ) (b : F)
@@ -3442,12 +5084,12 @@ theorem elementaryPartial_descends (f : ElementaryLieGroup m n r F → ℂ)
   dsimp only [p] at hderiv
   rw [hderiv]
 
-/-- Paper: (D.1.3.7), p. 750. These are the two monomial multi-indices and the
+/-- Paper: (D.1.3.7), p. 988. These are the two monomial multi-indices and the
 two derivative multi-indices in the paper's order. -/
 abbrev ElementarySchwartzIndex (m n r : ℕ) :=
   (Fin m → ℕ) × (Fin m → ℕ) × (Fin n → ℕ) × (Fin r → ℕ)
 
-/-- Paper: (D.1.3.6)–(D.1.3.7), p. 750. Take the supremum of the absolute value
+/-- Paper: (D.1.3.6)–(D.1.3.7), p. 988. Take the supremum of the absolute value
 of a mixed partial multiplied by the real and integer monomials.
 Deviation: The supremum ranges over all lifts of the torus coordinates. -/
 def elementarySchwartzBound (f : ElementaryLieGroup m n r F → ℂ)
@@ -3456,7 +5098,7 @@ def elementarySchwartzBound (f : ElementaryLieGroup m n r F → ℂ)
     ((‖((∏ k, (xt.1 k : ℂ) ^ i.1 k) * (∏ k, (a k : ℂ) ^ i.2.2.2 k)) *
       elementaryPartial f i.2.1 i.2.2.1 xt a b‖₊ : ℝ≥0∞))
 
-/-- Paper: (D.1.3.7), p. 750. With every index zero the bound is the supremum
+/-- Paper: (D.1.3.7), p. 988. With every index zero the bound is the supremum
 of the absolute value of the original function. -/
 theorem elementarySchwartzBound_zero (f : ElementaryLieGroup m n r F → ℂ) :
     elementarySchwartzBound f (0, 0, 0, 0) =
@@ -3474,7 +5116,7 @@ section
 
 omit [AddCommGroup F] [TopologicalSpace F] [DiscreteTopology F] [Finite F]
 
-/-- Paper: Definition D.1.3.1, p. 750. The zero function is smooth on each
+/-- Paper: Definition D.1.3.1, p. 987. The zero function is smooth on each
 discrete fibre and has finite weighted bounds. -/
 theorem elementarySchwartzSubmodule_zero_mem :
     (0 : ElementaryLieGroup m n r F → ℂ) ∈
@@ -3506,7 +5148,7 @@ theorem elementarySchwartzBound_add_le {f g : ElementaryLieGroup m n r F → ℂ
   rw [ENNReal.coe_add]
   apply add_le_add <;> exact le_iSup_of_le xt (le_iSup_of_le a (le_iSup_of_le b le_rfl))
 
-/-- Paper: Definition D.1.3.1, p. 750. The Schwartz condition is closed under addition. -/
+/-- Paper: Definition D.1.3.1, p. 987. The Schwartz condition is closed under addition. -/
 theorem elementarySchwartzSubmodule_add_mem {f g : ElementaryLieGroup m n r F → ℂ}
     (hf : (∀ a b, ContDiff ℝ ∞ (fun xt ↦ f (elementaryCover xt a b))) ∧
       ∀ i, elementarySchwartzBound f i < (⊤ : ℝ≥0∞))
@@ -3540,7 +5182,7 @@ theorem elementarySchwartzBound_smul (c : ℂ) {f : ElementaryLieGroup m n r F �
     rfl
   rw [hpartial, smul_eq_mul, mul_left_comm, nnNorm_mul, ENNReal.coe_mul]
 
-/-- Paper: Definition D.1.3.1, p. 750. The Schwartz condition is closed under
+/-- Paper: Definition D.1.3.1, p. 987. The Schwartz condition is closed under
 complex scalar multiplication. -/
 theorem elementarySchwartzSubmodule_smul_mem (c : ℂ) {f : ElementaryLieGroup m n r F → ℂ}
     (hf : (∀ a b, ContDiff ℝ ∞ (fun xt ↦ f (elementaryCover xt a b))) ∧
@@ -3551,7 +5193,7 @@ theorem elementarySchwartzSubmodule_smul_mem (c : ℂ) {f : ElementaryLieGroup m
   rw [elementarySchwartzBound_smul c hf.1 i]
   exact ENNReal.mul_lt_top ENNReal.coe_lt_top (hf.2 i)
 
-/-- Paper: Definition D.1.3.1, p. 750. A Schwartz function is smooth in the real
+/-- Paper: Definition D.1.3.1, p. 987. A Schwartz function is smooth in the real
 and torus variables on each discrete fibre and has finite bounds for all four multi-indices. -/
 def elementarySchwartzSubmodule (m n r : ℕ) (F : Type*) :
     Submodule ℂ (ElementaryLieGroup m n r F → ℂ) where
@@ -3563,7 +5205,7 @@ def elementarySchwartzSubmodule (m n r : ℕ) (F : Type*) :
 
 end
 
-/-- Paper: Definition D.1.3.1, p. 750. On the purely real factor the paper's
+/-- Paper: Definition D.1.3.1, p. 987. On the purely real factor the paper's
 membership condition agrees with Mathlib's Schwartz class. -/
 theorem elementarySchwartzSubmodule_real_iff
     (f : EuclideanSpace ℝ (Fin m) → ℂ) :
@@ -3698,13 +5340,13 @@ section
 
 omit [AddCommGroup F] [TopologicalSpace F] [DiscreteTopology F] [Finite F]
 
-/-- Paper: Definition D.1.3.1, p. 750. Every weighted bound vanishes on the zero function. -/
+/-- Paper: Definition D.1.3.1, p. 987. Every weighted bound vanishes on the zero function. -/
 theorem elementarySchwartzSeminorm_map_zero (i : ElementarySchwartzIndex m n r) :
     (elementarySchwartzBound (0 : elementarySchwartzSubmodule m n r F).val i).toReal = 0 := by
   change (elementarySchwartzBound (0 : ElementaryLieGroup m n r F → ℂ) i).toReal = 0
   simp [elementarySchwartzBound, elementaryPartial]
 
-/-- Paper: Definition D.1.3.1, p. 750. Each real-valued weighted bound is subadditive
+/-- Paper: Definition D.1.3.1, p. 987. Each real-valued weighted bound is subadditive
 on the Schwartz submodule. -/
 theorem elementarySchwartzSeminorm_add_le (i : ElementarySchwartzIndex m n r)
     (f g : elementarySchwartzSubmodule m n r F) :
@@ -3715,7 +5357,7 @@ theorem elementarySchwartzSeminorm_add_le (i : ElementarySchwartzIndex m n r)
     (elementarySchwartzBound_add_le f.property.1 g.property.1 i)).trans_eq
     (ENNReal.toReal_add (f.property.2 i).ne (g.property.2 i).ne)
 
-/-- Paper: Definition D.1.3.1, p. 750. Scaling a Schwartz function multiplies its
+/-- Paper: Definition D.1.3.1, p. 987. Scaling a Schwartz function multiplies its
 real-valued weighted bound by the norm of the scalar. -/
 theorem elementarySchwartzSeminorm_smul (i : ElementarySchwartzIndex m n r)
     (c : ℂ) (f : elementarySchwartzSubmodule m n r F) :
@@ -3725,7 +5367,7 @@ theorem elementarySchwartzSeminorm_smul (i : ElementarySchwartzIndex m n r)
   rw [elementarySchwartzBound_smul c f.property.1, ENNReal.toReal_mul]
   rfl
 
-/-- Paper: Definition D.1.3.1, p. 750. Each real-valued weighted bound is invariant
+/-- Paper: Definition D.1.3.1, p. 987. Each real-valued weighted bound is invariant
 under negation on the Schwartz submodule. -/
 theorem elementarySchwartzSeminorm_neg (i : ElementarySchwartzIndex m n r)
     (f : elementarySchwartzSubmodule m n r F) :
@@ -3735,7 +5377,7 @@ theorem elementarySchwartzSeminorm_neg (i : ElementarySchwartzIndex m n r)
   rw [← neg_one_smul ℂ f.val, elementarySchwartzBound_smul (-1 : ℂ) f.property.1]
   simp
 
-/-- Paper: Definition D.1.3.1, p. 750. On the Schwartz submodule each finite
+/-- Paper: Definition D.1.3.1, p. 987. On the Schwartz submodule each finite
 weighted bound gives a real-valued seminorm. -/
 def elementarySchwartzSeminorm (i : ElementarySchwartzIndex m n r) :
     Seminorm ℂ (elementarySchwartzSubmodule m n r F) where
@@ -3747,7 +5389,7 @@ def elementarySchwartzSeminorm (i : ElementarySchwartzIndex m n r) :
 
 end
 
-/-- Paper: Definition D.1.3.1, p. 750. The locally convex topology on
+/-- Paper: Definition D.1.3.1, p. 987. The locally convex topology on
 the Schwartz space is generated by the weighted derivative seminorms. -/
 abbrev ElementarySchwartz (m n r : ℕ) (F : Type*) :=
   WithGeneratingSeminorms (elementarySchwartzSubmodule m n r F) elementarySchwartzSeminorm
@@ -3798,7 +5440,7 @@ theorem continuous_toElementarySchwartz_of_eval
     rw [hset]
     exact isClosed_empty
 
-/-- Paper: Definition D.1.3.1, p. 750. At zero multi-indices the seminorm is the
+/-- Paper: Definition D.1.3.1, p. 987. At zero multi-indices the seminorm is the
 uniform norm of the underlying function. -/
 theorem elementarySchwartzSeminorm_zero (f : ElementarySchwartz m n r F) :
     elementarySchwartzSeminorm (0, 0, 0, 0) f = ⨆ g, ‖f g‖ := by
@@ -3806,13 +5448,13 @@ theorem elementarySchwartzSeminorm_zero (f : ElementarySchwartz m n r F) :
   rw [elementarySchwartzBound_zero, ENNReal.toReal_iSup (fun _ ↦ ENNReal.coe_ne_top)]
   rfl
 
-/-- Paper: Definition D.1.3.1, p. 750. The canonical seminorm family generates
+/-- Paper: Definition D.1.3.1, p. 987. The canonical seminorm family generates
 the topology of the space. -/
 theorem elementarySchwartz_withSeminorms :
     WithSeminorms (E := ElementarySchwartz m n r F) elementarySchwartzSeminorm := by
   exact withGeneratingSeminorms_spec _ _
 
-/-- Paper: Remark D.1.3.2, p. 750. The Schwartz topology is Hausdorff. -/
+/-- Paper: Remark D.1.3.2, p. 988. The Schwartz topology is Hausdorff. -/
 theorem elementarySchwartz_t2 : T2Space (ElementarySchwartz m n r F) := by
   let hp := withGeneratingSeminorms_spec (elementarySchwartzSubmodule m n r F) elementarySchwartzSeminorm
   have : T1Space (ElementarySchwartz m n r F) := hp.T1_of_separating fun f hf ↦ by
@@ -3884,7 +5526,7 @@ private theorem elementaryCover_pullback_affine
   · change (a₀ x).2.2 + c.2.2 = c.2.2
     rw [hDiscrete, zero_add]
 
-/-- Paper: (D.1.3.7), p. 750. The monomial weight in the real and integer coordinates. -/
+/-- Paper: (D.1.3.7), p. 988. The monomial weight in the real and integer coordinates. -/
 def elementarySchwartzMonomial (α : Fin m → ℕ) (δ : Fin r → ℕ)
     (x : EuclideanSpace ℝ (Fin m)) (a : Fin r → ℤ) : ℂ :=
   (∏ k, (x k : ℂ) ^ α k) * (∏ k, (a k : ℂ) ^ δ k)
@@ -4174,7 +5816,7 @@ private theorem elementarySchwartzBound_pullback_le
     exact ENNReal.toReal_mono (f.property.2 j).ne
       (le_iSup_of_le (L x + y) (le_iSup_of_le a' (le_iSup_of_le b' le_rfl)))
 
-/-- Paper: Lemma D.1.3.3, p. 750. Pullback by a topological group automorphism
+/-- Paper: Lemma D.1.3.3, p. 988. Pullback by a topological group automorphism
 gives a linear topological automorphism of the elementary Schwartz space. -/
 theorem elementarySchwartz_pullback (φ : ElementaryLieGroup m n r F ≃ₜ+ ElementaryLieGroup m n r F) :
     ∃ e : ElementarySchwartz m n r F ≃L[ℂ] ElementarySchwartz m n r F,
@@ -4410,7 +6052,7 @@ lemma single_both_partial_le (i : Fin m) (k0 : Fin r) (j j' : ℕ) (β : Fin m �
   rw [← hnorm]
   exact h
 
-/-- Paper: Lemma D.1.3.4, p. 751. Polynomial weights in the two Euclidean lengths,
+/-- Paper: Lemma D.1.3.4, p. 990. Polynomial weights in the two Euclidean lengths,
 with a fixed mixed partial for each seminorm, generate the Schwartz topology. -/
 theorem elementarySchwartz_withSeminorms_P1 :
     ∃ p : SeminormFamily ℂ (ElementarySchwartz m n r F)
@@ -4776,7 +6418,7 @@ theorem elementarySchwartz_polynomial_weight_continuous_seminorm
   rfl
 
 
-/-- Paper: Lemma D.1.3.4, p. 751. Complex polynomial weights in the real and integer
+/-- Paper: Lemma D.1.3.4, p. 990. Complex polynomial weights in the real and integer
 coordinates, with a fixed mixed partial for each seminorm, generate the Schwartz topology. -/
 theorem elementarySchwartz_withSeminorms_P2 :
     ∃ p : SeminormFamily ℂ (ElementarySchwartz m n r F)
@@ -4908,7 +6550,7 @@ private theorem elementarySchwartz_polynomial_operator_continuous_seminorm
   rfl
 
 
-/-- Paper: Lemma D.1.3.4, p. 751. Polynomial weights applied to
+/-- Paper: Lemma D.1.3.4, p. 990. Polynomial weights applied to
 constant-coefficient polynomial differential operators generate the Schwartz topology. -/
 theorem elementarySchwartz_withSeminorms_P3 :
     ∃ p : SeminormFamily ℂ (ElementarySchwartz m n r F)
@@ -4958,7 +6600,7 @@ theorem elementarySchwartz_withSeminorms_P3 :
     exact iInf_le _ j
 
 
-/-- Paper: Lemma D.1.3.5(1), p. 752. Summing the monomial seminorms with each
+/-- Paper: Lemma D.1.3.5(1), p. 991. Summing the monomial seminorms with each
 multi-index of total degree at most N gives a family of norms generating the topology. -/
 theorem elementarySchwartz_withSeminorms_sum :
     ∃ p : SeminormFamily ℂ (ElementarySchwartz m n r F) ℕ,
@@ -5320,7 +6962,7 @@ private theorem elementarySchwartz_complete : CompleteSpace (ElementarySchwartz 
   rw [hsub]
   exact hN j hj x a b
 
-/-- Paper: Lemma D.1.3.5(2), p. 752. The elementary Schwartz space is Fréchet. -/
+/-- Paper: Lemma D.1.3.5(2), p. 991. The elementary Schwartz space is Fréchet. -/
 theorem elementarySchwartz_isFrechet : IsFrechetTVS (ElementarySchwartz m n r F) := by
   have hp : WithSeminorms (E := ElementarySchwartz m n r F) elementarySchwartzSeminorm :=
     elementarySchwartz_withSeminorms
@@ -5765,8 +7407,8 @@ private theorem nuclear_of_generating_signed_bounds {E I : Type*} [AddCommGroup 
     rw [← Finset.mul_sum]
     exact mul_le_mul_of_nonneg_left (h N f hc) t.property
 
-/-- Smoothness controls independent evaluations on each unit cube, and rapid
-decay makes the resulting cube bounds summable. -/
+/-- Paper: Lemma D.1.3.7(3), p. 992. The Schwartz space of an elementary abelian
+Lie group is nuclear. -/
 theorem elementarySchwartz_nuclear_of_finite {m n r : ℕ} {F : Type*} [AddCommGroup F]
     [TopologicalSpace F] [DiscreteTopology F] [Finite F] :
     IsNuclearTVS.{v} (ElementarySchwartz m n r F) := by
@@ -5780,14 +7422,14 @@ section ElementaryTensor
 
 variable {m n r : ℕ} {F : Type*}
 
-/-- Paper: (D.1.3.17), p. 752. The j-th bound on a sequence is its absolute sum
+/-- Paper: (D.1.3.17), p. 992. The j-th bound on a sequence is its absolute sum
 with weight `(1 + |a|)^j`, where the integer lattice inherits the Euclidean length. -/
 def rapidDecaySequenceBound (j : ℕ) (s : (Fin r → ℤ) → ℂ) : ℝ≥0∞ :=
   ∑' a : Fin r → ℤ,
     (1 + (‖(WithLp.toLp 2 (fun i ↦ (a i : ℝ)) : EuclideanSpace ℝ (Fin r))‖₊ : ℝ≥0∞)) ^ j *
       (‖s a‖₊ : ℝ≥0∞)
 
-/-- Paper: (D.1.3.17), p. 752. On a point mass at the origin the weighted sum
+/-- Paper: (D.1.3.17), p. 992. On a point mass at the origin the weighted sum
 is the norm of the mass, for every weight. -/
 theorem rapidDecaySequenceBound_singleton_zero (j : ℕ) (c : ℂ) :
     rapidDecaySequenceBound (r := r) j (({0} : Set (Fin r → ℤ)).indicator (fun _ ↦ c)) =
@@ -5801,7 +7443,7 @@ theorem rapidDecaySequenceBound_singleton_zero (j : ℕ) (c : ℂ) :
   · intro a ha
     simp [Set.indicator_of_notMem (show a ∉ ({0} : Set (Fin r → ℤ)) from ha)]
 
-/-- Paper: Remark D.1.3.6, p. 752. The zero lattice sequence has finite weighted
+/-- Paper: Remark D.1.3.6, p. 992. The zero lattice sequence has finite weighted
 absolute sums of all orders. -/
 theorem rapidDecaySequenceSubmodule_zero_mem :
     ∀ j, rapidDecaySequenceBound j (0 : (Fin r → ℤ) → ℂ) < ⊤ := by
@@ -5821,7 +7463,7 @@ theorem rapidDecaySequenceBound_add_le (j : ℕ) (s t : (Fin r → ℤ) → ℂ)
   simp only [Pi.add_apply]
   exact_mod_cast nnNorm_add_le _ _
 
-/-- Paper: Remark D.1.3.6, p. 752. Rapidly decreasing lattice sequences are closed
+/-- Paper: Remark D.1.3.6, p. 992. Rapidly decreasing lattice sequences are closed
 under addition. -/
 theorem rapidDecaySequenceSubmodule_add_mem {s t : (Fin r → ℤ) → ℂ}
     (hs : ∀ j, rapidDecaySequenceBound j s < ⊤)
@@ -5839,7 +7481,7 @@ theorem rapidDecaySequenceBound_smul (j : ℕ) (c : ℂ) (s : (Fin r → ℤ) �
   simp only [Pi.smul_apply, smul_eq_mul, nnNorm_mul, ENNReal.coe_mul]
   ring
 
-/-- Paper: Remark D.1.3.6, p. 752. Rapidly decreasing lattice sequences are closed
+/-- Paper: Remark D.1.3.6, p. 992. Rapidly decreasing lattice sequences are closed
 under complex scalar multiplication. -/
 theorem rapidDecaySequenceSubmodule_smul_mem (c : ℂ) {s : (Fin r → ℤ) → ℂ}
     (hs : ∀ j, rapidDecaySequenceBound j s < ⊤) :
@@ -5847,7 +7489,7 @@ theorem rapidDecaySequenceSubmodule_smul_mem (c : ℂ) {s : (Fin r → ℤ) → 
   rw [rapidDecaySequenceBound_smul]
   exact ENNReal.mul_lt_top ENNReal.coe_lt_top (hs j)
 
-/-- Paper: Remark D.1.3.6, p. 752. A rapidly decreasing lattice sequence
+/-- Paper: Remark D.1.3.6, p. 992. A rapidly decreasing lattice sequence
 has finite weighted absolute sums of all orders. -/
 def rapidDecaySequenceSubmodule (r : ℕ) : Submodule ℂ ((Fin r → ℤ) → ℂ) where
   carrier := {s | ∀ j, rapidDecaySequenceBound j s < ⊤}
@@ -5855,7 +7497,7 @@ def rapidDecaySequenceSubmodule (r : ℕ) : Submodule ℂ ((Fin r → ℤ) → �
   add_mem' := rapidDecaySequenceSubmodule_add_mem
   smul_mem' := rapidDecaySequenceSubmodule_smul_mem
 
-/-- Paper: Remark D.1.3.6, p. 752. Every finitely supported lattice sequence
+/-- Paper: Remark D.1.3.6, p. 992. Every finitely supported lattice sequence
 belongs to the rapidly decreasing sequence space. -/
 theorem mem_rapidDecaySequenceSubmodule_of_finiteSupport (s : (Fin r → ℤ) → ℂ)
     (hs : (Function.support s).Finite) :
@@ -5867,12 +7509,12 @@ theorem mem_rapidDecaySequenceSubmodule_of_finiteSupport (s : (Fin r → ℤ) �
   · intro a ha
     simp [Function.notMem_support.1 (fun h ↦ ha (hs.mem_toFinset.2 h))]
 
-/-- Paper: (D.1.3.17), p. 752. Each weighted absolute sum vanishes on the zero sequence. -/
+/-- Paper: (D.1.3.17), p. 992. Each weighted absolute sum vanishes on the zero sequence. -/
 theorem rapidDecaySequenceSeminorm_map_zero (j : ℕ) :
     (rapidDecaySequenceBound j (0 : rapidDecaySequenceSubmodule r).val).toReal = 0 := by
   simp [rapidDecaySequenceBound]
 
-/-- Paper: (D.1.3.17), p. 752. Each real-valued weighted absolute sum is subadditive
+/-- Paper: (D.1.3.17), p. 992. Each real-valued weighted absolute sum is subadditive
 on rapidly decreasing lattice sequences. -/
 theorem rapidDecaySequenceSeminorm_add_le (j : ℕ) (s t : rapidDecaySequenceSubmodule r) :
     (rapidDecaySequenceBound j (s + t).val).toReal ≤
@@ -5883,7 +7525,7 @@ theorem rapidDecaySequenceSeminorm_add_le (j : ℕ) (s t : rapidDecaySequenceSub
   exact ENNReal.toReal_mono (ENNReal.add_lt_top.2 ⟨hs, ht⟩).ne
     (rapidDecaySequenceBound_add_le j s.val t.val)
 
-/-- Paper: (D.1.3.17), p. 752. Scaling a rapidly decreasing lattice sequence
+/-- Paper: (D.1.3.17), p. 992. Scaling a rapidly decreasing lattice sequence
 multiplies its real-valued weighted absolute sum by the norm of the scalar. -/
 theorem rapidDecaySequenceSeminorm_smul (j : ℕ) (c : ℂ) (s : rapidDecaySequenceSubmodule r) :
     (rapidDecaySequenceBound j (c • s).val).toReal =
@@ -5891,13 +7533,13 @@ theorem rapidDecaySequenceSeminorm_smul (j : ℕ) (c : ℂ) (s : rapidDecaySeque
   rw [Submodule.coe_smul, rapidDecaySequenceBound_smul, ENNReal.toReal_mul]
   simp
 
-/-- Paper: (D.1.3.17), p. 752. Each real-valued weighted absolute sum is invariant
+/-- Paper: (D.1.3.17), p. 992. Each real-valued weighted absolute sum is invariant
 under negation on rapidly decreasing lattice sequences. -/
 theorem rapidDecaySequenceSeminorm_neg (j : ℕ) (s : rapidDecaySequenceSubmodule r) :
     (rapidDecaySequenceBound j (-s).val).toReal = (rapidDecaySequenceBound j s.val).toReal := by
   simp [rapidDecaySequenceBound]
 
-/-- Paper: (D.1.3.17), p. 752. The finite weighted sums are seminorms on the
+/-- Paper: (D.1.3.17), p. 992. The finite weighted sums are seminorms on the
 space of rapidly decreasing sequences. -/
 def rapidDecaySequenceSeminorm (j : ℕ) : Seminorm ℂ (rapidDecaySequenceSubmodule r) where
   toFun s := (rapidDecaySequenceBound j s.val).toReal
@@ -5906,7 +7548,7 @@ def rapidDecaySequenceSeminorm (j : ℕ) : Seminorm ℂ (rapidDecaySequenceSubmo
   smul' := rapidDecaySequenceSeminorm_smul j
   neg' := rapidDecaySequenceSeminorm_neg j
 
-/-- Paper: Remark D.1.3.6, p. 753. The weighted absolute-sum seminorms generate
+/-- Paper: Remark D.1.3.6, p. 992. The weighted absolute-sum seminorms generate
 the locally convex topology on the rapidly decreasing lattice sequences. -/
 abbrev RapidDecaySequence (r : ℕ) :=
   WithGeneratingSeminorms (rapidDecaySequenceSubmodule r) rapidDecaySequenceSeminorm
@@ -5914,7 +7556,7 @@ abbrev RapidDecaySequence (r : ℕ) :=
 instance : CoeFun (RapidDecaySequence r) (fun _ ↦ (Fin r → ℤ) → ℂ) where
   coe s := (show rapidDecaySequenceSubmodule r from s).val
 
-/-- Paper: (D.1.3.17), p. 752. On a rapidly decreasing sequence the seminorm
+/-- Paper: (D.1.3.17), p. 992. On a rapidly decreasing sequence the seminorm
 of order zero is the unweighted absolute sum. -/
 theorem rapidDecaySequenceSeminorm_zero (s : RapidDecaySequence r) :
     rapidDecaySequenceSeminorm 0 s = ∑' a, ‖s a‖ := by
@@ -5922,7 +7564,7 @@ theorem rapidDecaySequenceSeminorm_zero (s : RapidDecaySequence r) :
   rw [rapidDecaySequenceBound, ENNReal.tsum_toReal_eq (fun a ↦ by simp)]
   simp
 
-/-- Paper: Remark D.1.3.6 and its sequel, pp. 752–753. The weighted sum seminorms
+/-- Paper: Remark D.1.3.6, p. 992. The weighted sum seminorms
 generate the topology of the rapidly decaying sequence space. Its Fréchet property is stated
 separately in `rapidDecaySequence_isFrechet`. -/
 theorem rapidDecaySequence_withSeminorms :
@@ -5981,7 +7623,7 @@ private theorem rapidDecaySequence_weighted_l1_map (r j : ℕ) :
   simp [W]
 
 
-/-- Paper: Remark D.1.3.6, p. 753. The rapidly decreasing sequence space is Fréchet. -/
+/-- Paper: Remark D.1.3.6, p. 992. The rapidly decreasing sequence space is Fréchet. -/
 theorem rapidDecaySequence_isFrechet : IsFrechetTVS (RapidDecaySequence r) := by
   classical
   let W (j : ℕ) (a : Fin r → ℤ) : ℝ≥0 :=
@@ -6301,23 +7943,226 @@ private theorem rapidDecaySequence_equiv_elementarySchwartz_aux.{u} :
           rfl
   exact ⟨{ e₀ with continuous_toFun := hto, continuous_invFun := hinv }, fun _ _ ↦ rfl⟩
 
-/-- Paper: Remark D.1.3.6, p. 752. Reading a sequence as a function on the
+/-- Paper: Remark D.1.3.6, p. 992. Reading a sequence as a function on the
 integer lattice identifies it with the elementary Schwartz space of that lattice. -/
 theorem rapidDecaySequence_equiv_elementarySchwartz :
     ∃ e : RapidDecaySequence r ≃L[ℂ] ElementarySchwartz 0 0 r PUnit,
       ∀ s (g : ElementaryLieGroup 0 0 r PUnit), e s g = s g.2.2.1 :=
   rapidDecaySequence_equiv_elementarySchwartz_aux
 
--- TODO(later): needs §C.2.4 for the nuclearity assertion in Remark D.1.3.6.
+/-- Paper: Remark D.1.3.6, p. 992. The rapidly decreasing sequences on ℤʳ form a
+nuclear space for the weighted absolute-sum topology. -/
+theorem rapidDecaySequence_nuclear (r : ℕ) : IsNuclearTVS (RapidDecaySequence r) := by
+  obtain ⟨e, _⟩ := rapidDecaySequence_equiv_elementarySchwartz.{0} (r := r)
+  let : PolynormableSpace ℂ (RapidDecaySequence r) := rapidDecaySequence_withSeminorms.toPolynormableSpace
+  exact nuclear_of_equiv e.symm elementarySchwartz_nuclear_of_finite
 
-/-- Paper: (D.1.3.18), p. 753. Bracket the projective tensor product into two pairs. -/
+section
+
+/-- Iterated square-shell pairing gives a lattice enumeration with polynomial bounds. -/
+private theorem lattice_nat_code (r : ℕ) (hr : 0 < r) :
+    ∃ (e : (Fin r → ℤ) ≃ ℕ) (k : ℕ), 1 ≤ k ∧
+      (∀ a i, Equiv.intEquivNat (a i) ≤ e a) ∧
+      ∀ a (M : ℝ), 1 ≤ M → (∀ i, 1 + (Equiv.intEquivNat (a i) : ℝ) ≤ M) →
+        1 + (e a : ℝ) ≤ M ^ k := by
+  obtain ⟨d, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hr.ne'
+  induction d with
+  | zero =>
+    let e := (Equiv.funUnique (Fin 1) ℤ).trans Equiv.intEquivNat
+    refine ⟨e, 1, le_rfl, ?_, ?_⟩
+    · intro a i
+      rw [Subsingleton.elim i (0 : Fin 1)]
+      exact le_rfl
+    · intro a M _ h
+      change 1 + (Equiv.intEquivNat (a 0) : ℝ) ≤ M ^ 1
+      rw [pow_one]
+      exact h 0
+  | succ d ih =>
+    obtain ⟨e, k, hk, hlo, hhi⟩ := ih (Nat.succ_pos d)
+    let f := (Fin.consEquiv (fun _ : Fin (d + 2) ↦ ℤ)).symm.trans
+      ((Equiv.prodCongr Equiv.intEquivNat e).trans Nat.pairEquiv)
+    have hf (a : Fin (d + 2) → ℤ) :
+        f a = Nat.pair (Equiv.intEquivNat (a 0)) (e (Fin.tail a)) := rfl
+    refine ⟨f, k * 2, by omega, ?_, ?_⟩
+    · intro a i
+      rw [hf]
+      refine Fin.cases ?_ (fun j ↦ ?_) i
+      · exact Nat.left_le_pair _ _
+      · exact (hlo (Fin.tail a) j).trans (Nat.right_le_pair _ _)
+    · intro a M hM h
+      let x := Equiv.intEquivNat (a 0)
+      let y := e (Fin.tail a)
+      have hp : 1 + (Nat.pair x y : ℝ) ≤ (1 + (max x y : ℝ)) ^ 2 := by
+        have hxy := Nat.succ_le_of_lt (Nat.pair_lt_max_add_one_sq x y)
+        have hxy' : 1 + Nat.pair x y ≤ (1 + max x y) ^ 2 := by simpa [Nat.add_comm] using hxy
+        exact_mod_cast hxy'
+      have hx : 1 + (x : ℝ) ≤ M ^ k :=
+        (h 0).trans (by simpa using pow_le_pow_right₀ hM hk)
+      have hy : 1 + (y : ℝ) ≤ M ^ k :=
+        hhi _ M hM (fun j ↦ h j.succ)
+      rw [hf, pow_mul]
+      refine hp.trans (pow_le_pow_left₀ (by positivity) ?_ _)
+      rw [add_max]
+      exact max_le hx hy
+
+/-- The integer code grows linearly in the absolute value, in both directions. -/
+private theorem int_nat_code_bounds (z : ℤ) :
+    |(z : ℝ)| ≤ (Equiv.intEquivNat z : ℝ) ∧
+      1 + (Equiv.intEquivNat z : ℝ) ≤ 2 * (1 + |(z : ℝ)|) := by
+  cases z with
+  | ofNat n =>
+    simp only [Equiv.intEquivNat, Equiv.trans_apply, Equiv.intEquivNatSumNat,
+      Equiv.coe_fn_mk, Equiv.natSumNatEquivNat_apply, Sum.elim_inl]
+    change |((n : ℤ) : ℝ)| ≤ ((2 * n : ℕ) : ℝ) ∧
+      1 + ((2 * n : ℕ) : ℝ) ≤ 2 * (1 + |((n : ℤ) : ℝ)|)
+    push_cast
+    rw [abs_of_nonneg (by positivity)]
+    constructor <;> linarith
+  | negSucc n =>
+    simp only [Equiv.intEquivNat, Equiv.trans_apply, Equiv.intEquivNatSumNat,
+      Equiv.coe_fn_mk, Equiv.natSumNatEquivNat_apply, Sum.elim_inr]
+    rw [Int.cast_negSucc]
+    push_cast
+    rw [abs_of_nonpos (by linarith [Nat.cast_nonneg (α := ℝ) n])]
+    constructor <;> linarith
+
+/-- The two weight functions of the enumeration dominate powers of one another. -/
+private theorem lattice_nat_weight_comparison (r : ℕ) (hr : 0 < r) :
+    let w (a : Fin r → ℤ) := 1 + ‖(WithLp.toLp 2 (fun i ↦ (a i : ℝ)) :
+      EuclideanSpace ℝ (Fin r))‖
+    ∃ (e : ℕ ≃ (Fin r → ℤ)) (k : ℕ),
+      ∀ n : ℕ, 1 + (n : ℝ) ≤ (2 * w (e n)) ^ k ∧ w (e n) ≤ r * (1 + (n : ℝ)) := by
+  dsimp only
+  obtain ⟨e, k, _, hlo, hhi⟩ := lattice_nat_code r hr
+  refine ⟨e.symm, k, fun n ↦ ?_⟩
+  let a := e.symm n
+  let x : EuclideanSpace ℝ (Fin r) := WithLp.toLp 2 (fun i ↦ (a i : ℝ))
+  change 1 + (n : ℝ) ≤ (2 * (1 + ‖x‖)) ^ k ∧ 1 + ‖x‖ ≤ r * (1 + (n : ℝ))
+  have he : e a = n := e.apply_symm_apply n
+  constructor
+  · rw [← he]
+    refine hhi a _ (by linarith [norm_nonneg x]) fun i ↦ ?_
+    exact (int_nat_code_bounds (a i)).2.trans (by
+      gcongr
+      exact (Real.norm_eq_abs _).symm.le.trans (PiLp.norm_apply_le x i))
+  · have hx : ‖x‖ ≤ ∑ i, |(a i : ℝ)| := by
+      conv_lhs => rw [← (EuclideanSpace.basisFun (Fin r) ℝ).sum_repr x]
+      refine (norm_sum_le _ _).trans_eq ?_
+      simp [norm_smul, x]
+    have hn : (∑ i, |(a i : ℝ)|) ≤ (r : ℝ) * n := by
+      calc
+        _ ≤ ∑ _i : Fin r, (n : ℝ) := Finset.sum_le_sum fun i _ ↦
+          (int_nat_code_bounds (a i)).1.trans (by exact_mod_cast (hlo a i).trans_eq he)
+        _ = _ := by simp [nsmul_eq_mul]
+    have hr' : (1 : ℝ) ≤ r := by exact_mod_cast hr
+    linarith [hx.trans hn]
+
+/-- Real weighted sums agree with the defining extended lattice sums. -/
+private theorem lattice_weighted_sum (r : ℕ) (j : ℕ) (s : (Fin r → ℤ) → ℂ) :
+    let w (a : Fin r → ℤ) := (1 + ‖(WithLp.toLp 2 (fun i ↦ (a i : ℝ)) :
+      EuclideanSpace ℝ (Fin r))‖) ^ j * ‖s a‖
+    (rapidDecaySequenceBound j s < ⊤ ↔ Summable w) ∧
+      (rapidDecaySequenceBound j s).toReal = ∑' a, w a := by
+  dsimp only
+  let w (a : Fin r → ℤ) : ℝ≥0 :=
+    (1 + ‖(WithLp.toLp 2 (fun i ↦ (a i : ℝ)) : EuclideanSpace ℝ (Fin r))‖₊) ^ j * ‖s a‖₊
+  have h : rapidDecaySequenceBound j s = ∑' a, (w a : ℝ≥0∞) := by
+    simp only [rapidDecaySequenceBound, w, ENNReal.coe_mul, ENNReal.coe_pow,
+      ENNReal.coe_add, ENNReal.coe_one]
+  rw [h]
+  change ((∑' a, (w a : ℝ≥0∞)) < ⊤ ↔ Summable fun a ↦ (w a : ℝ)) ∧
+    (∑' a, (w a : ℝ≥0∞)).toReal = ∑' a, (w a : ℝ)
+  exact ⟨lt_top_iff_ne_top.trans ENNReal.tsum_coe_ne_top_iff_summable_coe,
+    ENNReal.tsum_toReal_eq (fun _ ↦ ENNReal.coe_ne_top)⟩
+
+end
+
+/-- Paper: Remark D.1.3.6, p. 992. In positive rank an enumeration identifies the
+lattice sequences with all rapidly decreasing sequences on ℕ, and the reindexed
+weighted absolute sums generate the original topology. -/
+theorem rapidDecaySequence_reindex_nat (r : ℕ) (hr : 0 < r) :
+    ∃ e : ℕ ≃ (Fin r → ℤ),
+      (Set.range (fun s : RapidDecaySequence r ↦ fun n ↦ s (e n)) =
+        {a : ℕ → ℂ | ∀ j : ℕ, Summable (fun n : ℕ ↦ (1 + (n : ℝ)) ^ j * ‖a n‖)}) ∧
+      ∃ P : ℕ → Seminorm ℂ (RapidDecaySequence r), WithSeminorms P ∧
+        ∀ j s, P j s = ∑' n : ℕ, (1 + (n : ℝ)) ^ j * ‖s (e n)‖ := by
+  classical
+  let w (a : Fin r → ℤ) := 1 + ‖(WithLp.toLp 2 (fun i ↦ (a i : ℝ)) :
+    EuclideanSpace ℝ (Fin r))‖
+  obtain ⟨e, k, he⟩ := lattice_nat_weight_comparison r hr
+  let N (j : ℕ) (s : ℕ → ℂ) (n : ℕ) := (1 + (n : ℝ)) ^ j * ‖s n‖
+  let Z (j : ℕ) (s : ℕ → ℂ) (n : ℕ) := w (e n) ^ j * ‖s n‖
+  have hNZ (s : ℕ → ℂ) (j n : ℕ) : N j s n ≤ 2 ^ (k * j) * Z (k * j) s n := by
+    change (1 + (n : ℝ)) ^ j * ‖s n‖ ≤ 2 ^ (k * j) * (w (e n) ^ (k * j) * ‖s n‖)
+    rw [← mul_assoc, ← mul_pow, pow_mul]
+    exact mul_le_mul_of_nonneg_right (pow_le_pow_left₀ (by positivity) (he n).1 j) (norm_nonneg _)
+  have hZN (s : ℕ → ℂ) (j n : ℕ) : Z j s n ≤ (r : ℝ) ^ j * N j s n := by
+    change w (e n) ^ j * ‖s n‖ ≤ (r : ℝ) ^ j * ((1 + (n : ℝ)) ^ j * ‖s n‖)
+    rw [← mul_assoc, ← mul_pow]
+    exact mul_le_mul_of_nonneg_right (pow_le_pow_left₀ (by positivity) (he n).2 j) (norm_nonneg _)
+  have hsZ (s : RapidDecaySequence r) (j : ℕ) : Summable (Z j (s ∘ e)) := by
+    have h := (lattice_weighted_sum r j s.val).1.mp (s.property j)
+    exact e.summable_iff.mpr h
+  have hsN (s : RapidDecaySequence r) (j : ℕ) : Summable (N j (s ∘ e)) :=
+    (hsZ s (k * j)).mul_left (2 ^ (k * j)) |>.of_nonneg_of_le
+      (fun n ↦ by dsimp [N]; positivity) (hNZ (s ∘ e) j)
+  refine ⟨e, ?_, ?_⟩
+  · ext a
+    constructor
+    · rintro ⟨s, rfl⟩
+      exact hsN s
+    · intro ha
+      have hZ (j : ℕ) : Summable (Z j a) :=
+        (show Summable (N j a) from ha j).mul_left ((r : ℝ) ^ j) |>.of_nonneg_of_le
+          (fun n ↦ by dsimp [Z, w]; positivity) (hZN a j)
+      let s : RapidDecaySequence r := (⟨a ∘ e.symm, fun j ↦
+        (lattice_weighted_sum r j (a ∘ e.symm)).1.mpr (e.summable_iff.mp (by
+          refine (hZ j).congr fun n ↦ ?_
+          change w (e n) ^ j * ‖a n‖ = w (e n) ^ j * ‖a (e.symm (e n))‖
+          rw [e.symm_apply_apply]))⟩ :
+        rapidDecaySequenceSubmodule r)
+      exact ⟨s, funext fun n ↦ congrArg a (e.symm_apply_apply n)⟩
+  let P (j : ℕ) : Seminorm ℂ (RapidDecaySequence r) :=
+    Seminorm.of (fun s ↦ ∑' n, N j (s ∘ e) n)
+      (fun s t ↦ by
+        rw [← (hsN s j).tsum_add (hsN t j)]
+        refine (hsN (s + t) j).tsum_le_tsum (fun n ↦ ?_) ((hsN s j).add (hsN t j))
+        change (1 + (n : ℝ)) ^ j * ‖s (e n) + t (e n)‖ ≤
+          (1 + (n : ℝ)) ^ j * ‖s (e n)‖ + (1 + (n : ℝ)) ^ j * ‖t (e n)‖
+        rw [← mul_add]
+        exact mul_le_mul_of_nonneg_left (norm_add_le _ _) (by positivity))
+      (fun c s ↦ by
+        change (∑' n : ℕ, (1 + (n : ℝ)) ^ j * ‖c • s (e n)‖) =
+          ‖c‖ * ∑' n, N j (s ∘ e) n
+        simp only [← tsum_mul_left, norm_smul, N, Function.comp_apply, mul_left_comm])
+  let Q (j : ℕ) : Seminorm ℂ (RapidDecaySequence r) := rapidDecaySequenceSeminorm j
+  have hZ (j : ℕ) (s : RapidDecaySequence r) :
+      Q j s = ∑' n, Z j (s ∘ e) n :=
+    (lattice_weighted_sum r j s.val).2.trans (e.tsum_eq _).symm
+  refine ⟨P, (show WithSeminorms Q from rapidDecaySequence_withSeminorms).congr
+    (Seminorm.IsBounded.of_real (f := LinearMap.id) ?_)
+    (Seminorm.IsBounded.of_real (f := LinearMap.id) ?_), fun _ _ ↦ rfl⟩
+  · intro j
+    refine ⟨{k * j}, 2 ^ (k * j), fun s ↦ ?_⟩
+    rw [LinearMap.id_apply, Finset.sup_singleton, hZ]
+    change (∑' n, N j (s ∘ e) n) ≤ 2 ^ (k * j) * ∑' n, Z (k * j) (s ∘ e) n
+    rw [← tsum_mul_left]
+    exact (hsN s j).tsum_le_tsum (hNZ (s ∘ e) j) ((hsZ s _).mul_left _)
+  · intro j
+    refine ⟨{j}, (r : ℝ) ^ j, fun s ↦ ?_⟩
+    rw [LinearMap.id_apply, Finset.sup_singleton, hZ]
+    change (∑' n, Z j (s ∘ e) n) ≤ (r : ℝ) ^ j * ∑' n, N j (s ∘ e) n
+    rw [← tsum_mul_left]
+    exact (hsZ s j).tsum_le_tsum (hZN (s ∘ e) j) ((hsN s j).mul_left _)
+
+/-- Paper: (D.1.3.18), p. 992. Bracket the projective tensor product into two pairs. -/
 abbrev elementaryProjectiveTensor (m n r : ℕ) (F : Type*) :=
   ProjectiveTensor
     (ProjectiveTensor (SchwartzMap (EuclideanSpace ℝ (Fin m)) ℂ)
       (ElementarySchwartz 0 n 0 PUnit))
     (ProjectiveTensor (RapidDecaySequence r) (F → ℂ))
 
-/-- Paper: (D.1.3.18), p. 753. The four factors carry the projective tensor topology.
+/-- Paper: (D.1.3.18), p. 992. The four factors carry the projective tensor topology.
 The real factor uses Mathlib's Schwartz space, and the torus factor is the
 elementary Schwartz space with its other factors trivial. -/
 def ElementarySchwartzTensor (m n r : ℕ) (F : Type*) : Type _ :=
@@ -6325,7 +8170,6 @@ def ElementarySchwartzTensor (m n r : ℕ) (F : Type*) : Type _ :=
 
 section TensorInstances
 
-set_option synthInstance.maxHeartbeats 100000
 
 instance : AddCommGroup (ElementarySchwartzTensor m n r F) :=
   inferInstanceAs (AddCommGroup (elementaryProjectiveTensor m n r F))
@@ -6348,7 +8192,7 @@ instance : UniformContinuousConstSMul ℂ (ElementarySchwartzTensor m n r F) :=
 
 end TensorInstances
 
-/-- Paper: (D.1.3.19), p. 753. Form the pure tensor in the projective product
+/-- Paper: (D.1.3.19), p. 992. Form the pure tensor in the projective product
 of the four Schwartz factors. -/
 def elementarySchwartzTmul (u : SchwartzMap (EuclideanSpace ℝ (Fin m)) ℂ)
     (v : ElementarySchwartz 0 n 0 PUnit) (s : RapidDecaySequence r) (c : F → ℂ) :
@@ -6833,7 +8677,7 @@ end ElementarySchwartzTensorProof
 variable [hF : Finite F]
 
 include hF in
-/-- Paper: Lemma D.1.3.7(1), p. 753. Multiplying the four factors pointwise on
+/-- Paper: Lemma D.1.3.7(1), p. 992. Multiplying the four factors pointwise on
 pure tensors gives a linear embedding that induces the projective tensor product topology. -/
 theorem elementarySchwartzTensor_isEmbedding :
     ∃ φ : ElementarySchwartzTensor m n r F →ₗ[ℂ] ElementarySchwartz m n r F,
@@ -7410,7 +9254,7 @@ private theorem elementary_tensor_dense_group
 end TensorDensity
 
 include hF in
-/-- Paper: Lemma D.1.3.7(2), p. 753. Multiplication of the factors on pure tensors
+/-- Paper: Lemma D.1.3.7(2), p. 992. Multiplication of the factors on pure tensors
 extends uniquely to a linear topological isomorphism from the projective completion.
 Deviation: We complete the iterated algebraic projective tensor product once. -/
 theorem elementarySchwartzTensor_completion_equiv :
@@ -7463,10 +9307,1173 @@ theorem elementarySchwartzTensor_completion_equiv :
     have h := L.fromCompletion_unique e'.toContinuousLinearMap (fun t ↦ (DFunLike.congr_fun hq t).symm)
     exact DFunLike.ext _ _ fun x ↦ (DFunLike.congr_fun h x).symm
 
--- TODO(paper-gap): In the proof of Lemma D.1.3.7(2), (D.1.3.33) bounds a global
--- seminorm by a quantity tending to zero as the real or lattice coordinate goes to infinity.
+section TensorPowers
 
-/-- Paper: Lemma D.1.3.7(3), p. 753. The strong dual of the elementary Schwartz
+attribute [local instance] uniformContinuousConstSMul_of_continuousConstSMul
+
+section PowerSpace
+
+variable (d : ℕ) (E : Type*) [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
+
+/-- Paper: Lemma D.1.3.7(2), p. 992. The projective seminorm family consists of
+the seminorms whose pullbacks along the pure tensor map are continuous. -/
+def schwartzProjectivePowerSeminorms :
+    SeminormFamily ℂ (⨂[ℂ] _ : Fin d, E)
+      {p : Seminorm ℂ (⨂[ℂ] _ : Fin d, E) //
+        Continuous (fun u : Fin d → E ↦ p (PiTensorProduct.tprod ℂ u))} :=
+  fun p ↦ p.val
+
+/-- Paper: Lemma D.1.3.7(2), p. 992. The algebraic d-fold tensor power with
+the projective topology, before completion. -/
+def SchwartzProjectivePower :=
+  WithGeneratingSeminorms (⨂[ℂ] _ : Fin d, E) (schwartzProjectivePowerSeminorms d E)
+
+local notation "Pwr" => SchwartzProjectivePower d E
+local notation "Model" =>
+  WithGeneratingSeminorms (⨂[ℂ] _ : Fin d, E) (schwartzProjectivePowerSeminorms d E)
+
+instance : AddCommGroup Pwr := inferInstanceAs (AddCommGroup Model)
+instance : Module ℂ Pwr := inferInstanceAs (Module ℂ Model)
+instance : UniformSpace Pwr := inferInstanceAs (UniformSpace Model)
+instance : IsUniformAddGroup Pwr := inferInstanceAs (IsUniformAddGroup Model)
+
+/-- Paper: Lemma D.1.3.7(2), p. 992. The projective seminorms generate the topology
+on the algebraic tensor power. -/
+theorem schwartzProjectivePower_withSeminorms :
+    @WithSeminorms ℂ Pwr _ inferInstance inferInstance inferInstance
+      (schwartzProjectivePowerSeminorms d E) inferInstance :=
+  withGeneratingSeminorms_spec _ _
+
+instance : PolynormableSpace ℂ Pwr :=
+  (schwartzProjectivePower_withSeminorms d E).toPolynormableSpace
+
+instance : ContinuousSMul ℂ Pwr := (schwartzProjectivePower_withSeminorms d E).continuousSMul
+
+instance : UniformContinuousConstSMul ℂ Pwr :=
+  uniformContinuousConstSMul_of_continuousConstSMul ℂ Pwr
+
+/-- Paper: Lemma D.1.3.7(2), p. 992. A tuple of factors gives its canonical pure
+tensor in the projective power. -/
+def schwartzProjectivePowerTprod (u : Fin d → E) : Pwr := PiTensorProduct.tprod ℂ u
+
+end PowerSpace
+
+/-- Paper: Lemma D.1.3.7(2), p. 992. The completed projective power of the one-coordinate
+space E identifies with the space S of functions on X by the prescribed values on pure
+tensors. The projective topology uses all seminorms continuous along the pure tensor map. -/
+def IsSchwartzTensorPower (d : ℕ) (E S : Type*) [AddCommGroup E] [Module ℂ E]
+    [TopologicalSpace E] [AddCommGroup S] [Module ℂ S] [TopologicalSpace S] {X : Type*}
+    (eval : S → X → ℂ) (productValue : (Fin d → E) → X → ℂ) : Prop :=
+  ∃! e : UniformSpace.Completion (SchwartzProjectivePower d E) ≃L[ℂ] S, ∀ u x,
+    eval (e (UniformSpace.Completion.coe' (schwartzProjectivePowerTprod d E u))) x =
+      productValue u x
+
+section
+
+/-- Agreement on pure tensors determines a continuous linear map on the completed power. -/
+private theorem schwartzPower_ext {d : ℕ} {E S : Type*}
+    [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
+    [AddCommGroup S] [Module ℂ S] [TopologicalSpace S] [T2Space S]
+    {f g : UniformSpace.Completion (SchwartzProjectivePower d E) →L[ℂ] S}
+    (h : ∀ u, f (UniformSpace.Completion.coe' (schwartzProjectivePowerTprod d E u)) =
+      g (UniformSpace.Completion.coe' (schwartzProjectivePowerTprod d E u))) : f = g := by
+  let T := SchwartzProjectivePower d E
+  let j : T →L[ℂ] UniformSpace.Completion T := UniformSpace.Completion.toComplL
+  have he : (f.comp j).toLinearMap = (g.comp j).toLinearMap := by
+    apply PiTensorProduct.ext
+    exact MultilinearMap.ext h
+  apply DFunLike.ext
+  exact UniformSpace.Completion.ext' f.continuous g.continuous
+    (fun t : T ↦ DFunLike.congr_fun he t)
+
+/-- Extending a continuous linear equivalence into a complete Hausdorff space gives
+an equivalence from the completion. -/
+private theorem schwartzCompletion_of_equiv {E S : Type*}
+    [AddCommGroup E] [Module ℂ E] [UniformSpace E] [IsUniformAddGroup E]
+    [UniformContinuousConstSMul ℂ E]
+    [AddCommGroup S] [Module ℂ S] [UniformSpace S] [IsUniformAddGroup S]
+    [UniformContinuousConstSMul ℂ S] [T2Space S] [CompleteSpace S]
+    (e : E ≃L[ℂ] S) :
+    ∃ k : UniformSpace.Completion E ≃L[ℂ] S,
+      ∀ x : E, k (UniformSpace.Completion.coe' x) = e x := by
+  let f := e.toContinuousLinearMap
+  let k := f.fromCompletion
+  have hi : IsUniformInducing f :=
+    AddMonoidHom.isUniformInducing_of_isInducing (f := f) e.toHomeomorph.isInducing
+  have hk : IsUniformInducing k := UniformSpace.Completion.isUniformInducing_extension hi
+  have hhome : IsHomeomorph k := isHomeomorph_iff_isEmbedding_surjective.mpr
+    ⟨hk.isUniformEmbedding.isEmbedding, fun y ↦
+      ⟨UniformSpace.Completion.coe' (e.symm y),
+        (f.fromCompletion_apply_coe _).trans (e.apply_symm_apply y)⟩⟩
+  exact ⟨.ofIsHomeomorph (.ofBijective k.toLinearMap hhome.bijective) hhome,
+    f.fromCompletion_apply_coe⟩
+
+end
+
+section
+
+/-- The algebraic empty tensor power has the usual one-dimensional topology. -/
+private theorem schwartzPower_emptyEquiv (E : Type*) [AddCommGroup E] [Module ℂ E]
+    [TopologicalSpace E] :
+    ∃ e : SchwartzProjectivePower 0 E ≃L[ℂ] ℂ,
+      ∀ u, e (schwartzProjectivePowerTprod 0 E u) = 1 := by
+  let T := SchwartzProjectivePower 0 E
+  let e : T ≃ₗ[ℂ] ℂ := PiTensorProduct.isEmptyEquiv (Fin 0)
+  have he (u : Fin 0 → E) : e (schwartzProjectivePowerTprod 0 E u) = 1 :=
+    PiTensorProduct.isEmptyEquiv_apply_tprod _ u
+  have hcont : Continuous e := by
+    let p : Seminorm ℂ T := (normSeminorm ℂ ℂ).comp e.toLinearMap
+    have hp : Continuous (fun u : Fin 0 → E ↦ p (PiTensorProduct.tprod ℂ u)) := by
+      change Continuous (fun u : Fin 0 → E ↦ ‖e (schwartzProjectivePowerTprod 0 E u)‖)
+      simp only [he, norm_one, continuous_const]
+    have h := (schwartzProjectivePower_withSeminorms 0 E).continuous_seminorm ⟨p, hp⟩
+    exact (norm_withSeminorms ℂ ℂ).continuous_of_continuous_comp e.toLinearMap (fun _ ↦ h)
+  let t : ⨂[ℂ] _ : Fin 0, E := PiTensorProduct.tprod ℂ (fun i ↦ i.elim0)
+  have hinv : Continuous (show ℂ → T from e.symm) := by
+    refine (schwartzProjectivePower_withSeminorms 0 E).continuous_of_continuous_comp
+      e.symm.toLinearMap fun p ↦ ?_
+    change Continuous (fun z : ℂ ↦ p.val (z • t))
+    simp only [map_smul_eq_mul]
+    exact continuous_norm.mul continuous_const
+  exact ⟨⟨e, hcont, hinv⟩, he⟩
+
+end
+
+/-- Paper: Lemma D.1.3.7(2), p. 992. The zeroth completed projective power is ℂ,
+with the empty pure tensor corresponding to one. -/
+theorem schwartzTensorPower_zero (E : Type*) [AddCommGroup E] [Module ℂ E] [TopologicalSpace E] :
+    IsSchwartzTensorPower 0 E ℂ (fun c (_ : Unit) ↦ c) (fun _ _ ↦ 1) := by
+  obtain ⟨e, he⟩ := schwartzPower_emptyEquiv E
+  obtain ⟨k, hk⟩ := schwartzCompletion_of_equiv e
+  refine ⟨k, fun u _ ↦ (hk _).trans (he u), fun k' hk' ↦ ?_⟩
+  have h : k'.toContinuousLinearMap = k.toContinuousLinearMap :=
+    schwartzPower_ext fun u ↦ (hk' u ()).trans ((hk _).trans (he u)).symm
+  exact DFunLike.ext _ _ (fun x ↦ DFunLike.congr_fun h x)
+
+section
+
+/-- Joint continuity on pure tensors gives a product bound by continuous
+seminorms on the individual coordinates. -/
+private theorem schwartzPower_tprod_bound {d : ℕ} {E : Type*}
+    [AddCommGroup E] [Module ℂ E] [TopologicalSpace E] [PolynormableSpace ℂ E]
+    (p : Seminorm ℂ (⨂[ℂ] _ : Fin (d + 1), E))
+    (hp : ContinuousAt (fun u : Fin (d + 1) → E ↦ p (PiTensorProduct.tprod ℂ u)) 0) :
+    ∃ q : Fin (d + 1) → {q : Seminorm ℂ E // Continuous q},
+      ∀ u, p (PiTensorProduct.tprod ℂ u) ≤ ∏ i, (q i).val (u i) := by
+  classical
+  have hsmall := hp.preimage_mem_nhds (Iio_mem_nhds
+    (show p (PiTensorProduct.tprod ℂ (0 : Fin (d + 1) → E)) < 1 by simp))
+  rw [nhds_pi] at hsmall
+  have hbase := Filter.hasBasis_pi fun _ : Fin (d + 1) ↦ PolynormableSpace.hasBasis_zero_ball ℂ E
+  obtain ⟨⟨I, q⟩, ⟨_, hq⟩, hI⟩ := hbase.mem_iff.mp hsmall
+  let r (i : Fin (d + 1)) : {q : Seminorm ℂ E // Continuous q} :=
+    if hi : i ∈ I then ⟨q i, hq i hi⟩ else ⟨0, continuous_const⟩
+  refine ⟨r, fun u ↦ ?_⟩
+  let c (ε : ℝ) (i : Fin (d + 1)) := (r i).val (u i) + ε
+  let S := {ε : ℝ | p (PiTensorProduct.tprod ℂ u) ≤ ∏ i, c ε i}
+  have hS : IsClosed S := isClosed_le continuous_const
+    (continuous_finsetProd _ fun i _ ↦ continuous_const.add continuous_id)
+  have hpos (ε : ℝ) (hε : 0 < ε) (i : Fin (d + 1)) : 0 < c ε i :=
+    add_pos_of_nonneg_of_pos (apply_nonneg _ _) hε
+  have hsub : Ioi (0 : ℝ) ⊆ S := by
+    intro ε hε
+    let a (i : Fin (d + 1)) : ℂ := c ε i
+    let v (i : Fin (d + 1)) : E := (a i)⁻¹ • u i
+    have ha (i : Fin (d + 1)) : a i ≠ 0 := Complex.ofReal_ne_zero.mpr (hpos ε hε i).ne'
+    have hva : (fun i ↦ a i • v i) = u := funext fun i ↦ smul_inv_smul₀ (ha i) _
+    have hvsmall : p (PiTensorProduct.tprod ℂ v) < 1 := by
+      apply hI
+      intro i hi
+      change v i ∈ (q i).ball 0 1
+      have hri : (r i).val = q i := by simp [r, hi]
+      rw [Seminorm.mem_ball_zero, ← hri, show v i = (a i)⁻¹ • u i from rfl,
+        map_smul_eq_mul, norm_inv, Complex.norm_of_nonneg (hpos ε hε i).le,
+        inv_mul_eq_div, div_lt_one (hpos ε hε i)]
+      exact lt_add_of_pos_right _ hε
+    change p (PiTensorProduct.tprod ℂ u) ≤ ∏ i, c ε i
+    calc
+      p (PiTensorProduct.tprod ℂ u) =
+          (∏ i, c ε i) * p (PiTensorProduct.tprod ℂ v) := by
+        conv_lhs => rw [← hva, MultilinearMap.map_smul_univ, map_smul_eq_mul, norm_prod]
+        congr 1
+        exact Finset.prod_congr rfl fun i _ ↦ Complex.norm_of_nonneg (hpos ε hε i).le
+      _ ≤ _ := mul_le_of_le_one_right
+        (Finset.prod_nonneg fun i _ ↦ (hpos ε hε i).le) hvsmall.le
+  have hzero : (0 : ℝ) ∈ closure (Ioi 0) := by rw [closure_Ioi]; exact mem_Ici.mpr le_rfl
+  simpa only [S, mem_ofPred_eq, c, add_zero] using closure_minimal hsub hS hzero
+
+/-- A product bound for a seminorm on pure tensors gives continuity of its pullback. -/
+private theorem schwartzPower_tprod_continuous_of_bound {d : ℕ} {E : Type*}
+    [AddCommGroup E] [Module ℂ E] [TopologicalSpace E] [IsTopologicalAddGroup E]
+    (p : Seminorm ℂ (⨂[ℂ] _ : Fin d, E))
+    (q : Fin d → {q : Seminorm ℂ E // Continuous q})
+    (hb : ∀ u, p (PiTensorProduct.tprod ℂ u) ≤ ∏ i, (q i).val (u i)) :
+    Continuous (fun u : Fin d → E ↦
+      (show WithLocalSeminorm p from PiTensorProduct.tprod ℂ u)) := by
+  let X (i : Fin d) := WithLocalSeminorm (q i).val
+  let : ∀ i, SeminormedAddCommGroup (X i) := fun i ↦ (q i).val.toSeminormedAddCommGroup
+  let : ∀ i, Module ℂ (X i) := fun _ ↦ inferInstanceAs (Module ℂ E)
+  let : ∀ i, NormedSpace ℂ (X i) := fun i ↦ inferInstanceAs (NormedSpace ℂ (WithLocalSeminorm (q i).val))
+  let M : (Π i, X i) →ₘₗ[ℂ] WithLocalSeminorm p := PiTensorProduct.tprod ℂ (s := fun _ : Fin d ↦ E)
+  have hm : Continuous M := M.continuous_of_bound 1 fun u ↦ by
+    rw [one_mul]
+    exact hb u
+  let ι (u : Fin d → E) (i : Fin d) : X i := u i
+  have hι : Continuous ι := by
+    apply continuous_pi
+    intro i
+    have h := (norm_withSeminorms ℂ (X i)).continuous_of_continuous_comp
+      (show E →ₗ[ℂ] X i from LinearMap.id) fun _ ↦ (q i).property
+    exact h.comp (continuous_apply i)
+  exact hm.comp hι
+
+/-- A tuple gives a pure tensor continuously for the projective power topology. -/
+private theorem schwartzPower_tprod_continuous (d : ℕ) (E : Type*)
+    [AddCommGroup E] [Module ℂ E] [TopologicalSpace E] [PolynormableSpace ℂ E] :
+    Continuous (schwartzProjectivePowerTprod d E) := by
+  cases d with
+  | zero =>
+    have he (u : Fin 0 → E) : u = (fun i ↦ i.elim0) := Subsingleton.elim _ _
+    exact continuous_const.congr fun u ↦ congrArg (schwartzProjectivePowerTprod 0 E) (he u).symm
+  | succ d =>
+    let : IsTopologicalAddGroup E := PolynormableSpace.isTopologicalAddGroup ℂ E
+    refine continuous_iff_continuousAt.mpr fun u ↦ ?_
+    refine ((schwartzProjectivePower_withSeminorms (d + 1) E).tendsto_nhds _ _).mpr
+      fun p ε hε ↦ ?_
+    obtain ⟨q, hq⟩ := schwartzPower_tprod_bound p.val p.property.continuousAt
+    have h := schwartzPower_tprod_continuous_of_bound p.val q hq
+    filter_upwards [(Metric.tendsto_nhds.mp (h.tendsto u)) ε hε] with v hv
+    rw [dist_eq_norm] at hv
+    exact hv
+
+end
+
+section
+
+/-- Splitting off the last factor of the projective power preserves the
+projective topologies, and sends pure tensors to concatenated tuples. -/
+private theorem schwartzPower_split (d : ℕ) (E : Type*)
+    [AddCommGroup E] [Module ℂ E] [TopologicalSpace E] [PolynormableSpace ℂ E]
+    [T2Space E] [T2Space (SchwartzProjectivePower d E)] :
+    ∃ e : ProjectiveTensor (SchwartzProjectivePower d E) E ≃L[ℂ] SchwartzProjectivePower (d + 1) E,
+      ∀ (u : Fin d → E) (x : E),
+        e (schwartzProjectivePowerTprod d E u ⊗ₜ[ℂ] x) =
+          schwartzProjectivePowerTprod (d + 1) E (Fin.append u (fun _ : Fin 1 ↦ x)) := by
+  classical
+  let : IsTopologicalAddGroup E := PolynormableSpace.isTopologicalAddGroup ℂ E
+  let P := SchwartzProjectivePower d E
+  let Q := SchwartzProjectivePower (d + 1) E
+  let T := ProjectiveTensor P E
+  let P₀ := ⨂[ℂ] _ : Fin d, E
+  let e₀ : P₀ ⊗[ℂ] E ≃ₗ[ℂ] (⨂[ℂ] _ : Fin (d + 1), E) :=
+    ((PiTensorProduct.subsingletonEquiv (R := ℂ) (s := fun _ : Fin 1 ↦ E) 0).symm.lTensor P₀).trans
+      ((PiTensorProduct.tmulEquiv ℂ E).trans
+        (PiTensorProduct.reindex ℂ (fun _ ↦ E) finSumFinEquiv))
+  let e : T ≃ₗ[ℂ] Q := e₀
+  have hlast : Fin.natAdd d (0 : Fin 1) = Fin.last d := by ext; simp
+  have he (u : Fin d → E) (x : E) :
+      e (schwartzProjectivePowerTprod d E u ⊗ₜ[ℂ] x) =
+        schwartzProjectivePowerTprod (d + 1) E (Fin.append u (fun _ : Fin 1 ↦ x)) := by
+    change e₀ (PiTensorProduct.tprod ℂ u ⊗ₜ[ℂ] x) = PiTensorProduct.tprod ℂ _
+    simp only [e₀, LinearEquiv.trans_apply]
+    rw [LinearEquiv.lTensor_tmul, PiTensorProduct.subsingletonEquiv_symm_apply',
+      PiTensorProduct.tmulEquiv_apply, PiTensorProduct.reindex_tprod]
+    congr 1
+    apply funext
+    intro i
+    obtain ⟨i, rfl⟩ := finSumFinEquiv.surjective i
+    cases i <;> simp [finSumFinEquiv_apply_left, finSumFinEquiv_apply_right]
+  have hback : Continuous (show Q → T from e.symm) := by
+    let tm : P × E → T := fun v ↦ v.1 ⊗ₜ[ℂ] v.2
+    have htm : Continuous tm :=
+      (continuous_projectiveTensor_iff (LinearMap.id : T →ₗ[ℂ] T)).mp continuous_id
+    have hform (u : Fin (d + 1) → E) : e.symm (schwartzProjectivePowerTprod _ E u) =
+        tm (schwartzProjectivePowerTprod d E (fun i ↦ u i.castSucc), u (Fin.last d)) := by
+      apply e.injective
+      rw [e.apply_symm_apply, he]
+      congr 1
+      ext i
+      refine Fin.lastCases ?_ (fun j ↦ ?_) i
+      · rw [← hlast, Fin.append_right]
+      · change u j.castSucc = Fin.append (fun i : Fin d ↦ u i.castSucc)
+          (fun _ : Fin 1 ↦ u (Fin.last d)) (Fin.castAdd 1 j)
+        rw [Fin.append_left]
+    refine (PolynormableSpace.withSeminorms ℂ T).continuous_of_continuous_comp e.symm.toLinearMap
+      fun p ↦ (schwartzProjectivePower_withSeminorms (d + 1) E).continuous_seminorm
+        ⟨p.val.comp e.symm.toLinearMap, ?_⟩
+    change Continuous (fun u ↦ p.val (e.symm (schwartzProjectivePowerTprod _ E u)))
+    simp_rw [hform]
+    exact p.property.comp (htm.comp
+      (((schwartzPower_tprod_continuous d E).comp (continuous_pi
+        (fun i : Fin d ↦ continuous_apply i.castSucc))).prodMk (continuous_apply _)))
+  have hforward : Continuous (show T → Q from e) := by
+    let B := fun p : {p : Seminorm ℂ (P ⊗[ℂ] E) //
+      ContinuousAt (fun v : P × E ↦ p (v.1 ⊗ₜ[ℂ] v.2)) 0} ↦ p.val
+    let hT : WithSeminorms (E := T) B := withGeneratingSeminorms_spec _ _
+    refine (schwartzProjectivePower_withSeminorms (d + 1) E).continuous_of_continuous_comp
+      e.toLinearMap fun p ↦ hT.continuous_seminorm ⟨p.val.comp e.toLinearMap, ?_⟩
+    obtain ⟨q, hq⟩ := schwartzPower_tprod_bound p.val p.property.continuousAt
+    let a := (q (Fin.last d)).val
+    let U := {y : E // a y ≤ 1}
+    let r (y : U) : Seminorm ℂ P :=
+      p.val.comp (e.toLinearMap.comp ((TensorProduct.mk ℂ P E).flip y.val))
+    have hr (y : U) (u : Fin d → E) :
+        r y (schwartzProjectivePowerTprod d E u) ≤ ∏ i : Fin d, (q i.castSucc).val (u i) := by
+      change p.val (e (schwartzProjectivePowerTprod d E u ⊗ₜ[ℂ] y.val)) ≤ _
+      rw [he]
+      refine (hq _).trans ?_
+      rw [Fin.prod_univ_castSucc]
+      have hl (i : Fin d) : Fin.append u (fun _ : Fin 1 ↦ y.val) i.castSucc = u i :=
+        Fin.append_left (n := 1) u _ i
+      have hr : Fin.append u (fun _ : Fin 1 ↦ y.val) (Fin.last d) = y.val := by
+        rw [← hlast, Fin.append_right]
+      simp only [hl, hr]
+      exact mul_le_of_le_one_right (Finset.prod_nonneg fun _ _ ↦ apply_nonneg _ _) y.property
+    have hb : BddAbove (range r) := Seminorm.bddAbove_range_iff.mpr fun z ↦ by
+      change ⨂[ℂ] _ : Fin d, E at z
+      induction z using PiTensorProduct.induction_on with
+      | smul_tprod c u =>
+        refine ⟨‖c‖ * ∏ i : Fin d, (q i.castSucc).val (u i), forall_mem_range.mpr fun y ↦ ?_⟩
+        change r y (c • schwartzProjectivePowerTprod d E u) ≤ _
+        rw [map_smul_eq_mul]
+        exact mul_le_mul_of_nonneg_left (hr y u) (norm_nonneg _)
+      | add v w hv hw =>
+        obtain ⟨b, hb⟩ := hv
+        obtain ⟨c, hc⟩ := hw
+        refine ⟨b + c, forall_mem_range.mpr fun y ↦ (map_add_le_add (r y) _ _).trans ?_⟩
+        exact add_le_add (hb (mem_range_self y)) (hc (mem_range_self y))
+    let : Nonempty U := ⟨⟨0, by simp [a]⟩⟩
+    let s := ⨆ y : U, r y
+    let s₀ : Seminorm ℂ P₀ := s
+    have hs₀ := schwartzPower_tprod_continuous_of_bound s₀ (fun i ↦ q i.castSucc) fun u ↦
+      (Seminorm.iSup_apply hb).trans_le (ciSup_le fun y ↦ hr y u)
+    have hs : Continuous s :=
+      (schwartzProjectivePower_withSeminorms d E).continuous_seminorm ⟨s₀, hs₀.norm⟩
+    have hU : {y : E | a y ≤ 1} ∈ 𝓝 (0 : E) :=
+      mem_of_superset (a.ball_mem_nhds (q (Fin.last d)).property one_pos)
+        (fun _ hx ↦ (a.mem_ball_zero.mp hx).le)
+    have hnear := continuous_snd.continuousAt (x := (0 : P × E)).preimage_mem_nhds hU
+    let p₀ : Seminorm ℂ (P ⊗[ℂ] E) := p.val.comp e.toLinearMap
+    change ContinuousAt (fun v : P × E ↦ p₀ (v.1 ⊗ₜ[ℂ] v.2)) 0
+    rw [ContinuousAt, Prod.fst_zero, TensorProduct.zero_tmul, map_zero p₀]
+    apply squeeze_zero' (g := fun v : P × E ↦ s v.1) (Eventually.of_forall fun _ ↦ apply_nonneg _ _) ?_ ?_
+    · filter_upwards [hnear] with v hv
+      exact (le_ciSup hb ⟨v.2, hv⟩ : r ⟨v.2, hv⟩ ≤ s) v.1
+    · exact (hs.comp continuous_fst).tendsto' 0 0 (map_zero s)
+  exact ⟨⟨e, hforward, hback⟩, he⟩
+
+end
+
+section
+
+open UniformSpace
+
+/-- A continuous linear equivalence extends to the completions. -/
+private theorem schwartzCompletion_congr {E F : Type*}
+    [AddCommGroup E] [Module ℂ E] [UniformSpace E] [IsUniformAddGroup E]
+    [UniformContinuousConstSMul ℂ E]
+    [AddCommGroup F] [Module ℂ F] [UniformSpace F] [IsUniformAddGroup F]
+    [UniformContinuousConstSMul ℂ F] (e : E ≃L[ℂ] F) :
+    ∃ K : Completion E ≃L[ℂ] Completion F, ∀ z : E, K (Completion.coe' z) = Completion.coe' (e z) := by
+  let f := e.toContinuousLinearMap.completion
+  let g := e.symm.toContinuousLinearMap.completion
+  have hfg : Function.LeftInverse g f := by
+    refine Completion.ext' (g.continuous.comp f.continuous) continuous_id fun z : E ↦ ?_
+    simp only [f, g, ContinuousLinearMap.completion_apply_coe, ContinuousLinearEquiv.coe_coe,
+      e.symm_apply_apply]
+  have hgf : Function.RightInverse g f := by
+    refine Completion.ext' (f.continuous.comp g.continuous) continuous_id fun z : F ↦ ?_
+    simp only [f, g, ContinuousLinearMap.completion_apply_coe, ContinuousLinearEquiv.coe_coe,
+      e.apply_symm_apply]
+  have hhome : IsHomeomorph f := isHomeomorph_iff_exists_inverse.mpr
+    ⟨f.continuous, g, hfg, hgf, g.continuous⟩
+  exact ⟨.ofIsHomeomorph (.ofBijective f.toLinearMap hhome.bijective) hhome,
+    e.toContinuousLinearMap.completion_apply_coe⟩
+
+/-- Transport both factors of a completed projective product along linear
+homeomorphisms. -/
+private theorem schwartzKernel_transport {E F G H : Type*}
+    [AddCommGroup E] [Module ℂ E] [TopologicalSpace E] [PolynormableSpace ℂ E] [T2Space E]
+    [AddCommGroup F] [Module ℂ F] [TopologicalSpace F] [PolynormableSpace ℂ F] [T2Space F]
+    [AddCommGroup G] [Module ℂ G] [TopologicalSpace G] [PolynormableSpace ℂ G] [T2Space G]
+    [AddCommGroup H] [Module ℂ H] [TopologicalSpace H] [PolynormableSpace ℂ H] [T2Space H]
+    (e : E ≃L[ℂ] G) (f : F ≃L[ℂ] H) :
+    ∃ K : Completion (ProjectiveTensor E F) ≃L[ℂ] Completion (ProjectiveTensor G H),
+      ∀ x y, K (Completion.coe' (α := ProjectiveTensor E F) (x ⊗ₜ[ℂ] y)) =
+        Completion.coe' (α := ProjectiveTensor G H) (e x ⊗ₜ[ℂ] f y) := by
+  let X := ProjectiveTensor E F
+  let Y := ProjectiveTensor G H
+  let k₀ : X ≃ₗ[ℂ] Y := TensorProduct.congr e.toLinearEquiv f.toLinearEquiv
+  let k : X ≃L[ℂ] Y := ⟨k₀,
+    projectiveTensorMap_continuous e.toContinuousLinearMap f.toContinuousLinearMap,
+    projectiveTensorMap_continuous e.symm.toContinuousLinearMap f.symm.toContinuousLinearMap⟩
+  obtain ⟨K, hK⟩ := schwartzCompletion_congr k
+  exact ⟨K, fun x y ↦ (hK _).trans (congrArg (Completion.coe' (α := Y))
+    (TensorProduct.congr_tmul e.toLinearEquiv f.toLinearEquiv x y))⟩
+
+/-- The binary Euclidean kernel theorem in concatenated coordinates. -/
+private theorem euclideanSchwartz_append_kernel (n m : ℕ) :
+    let V (d : ℕ) := EuclideanSpace ℝ (Fin d)
+    let S (d : ℕ) := SchwartzMap (V d) ℂ
+    ∃ K : Completion (ProjectiveTensor (S n) (S m)) ≃L[ℂ] S (n + m),
+      ∀ (f : S n) (g : S m) (x : V n) (y : V m),
+        K (Completion.coe' (α := ProjectiveTensor (S n) (S m)) (f ⊗ₜ[ℂ] g))
+          (WithLp.toLp 2 (Fin.append x.ofLp y.ofLp)) = f x * g y := by
+  intro V S
+  obtain ⟨K, hK⟩ := euclideanSchwartz_projectiveKernel n m
+  let e : V (n + m) ≃L[ℝ] V n × V m :=
+    LinearEquiv.toContinuousLinearEquiv
+      { toEquiv := (WithLp.equiv 2 (Fin (n + m) → ℝ)).trans
+          ((Fin.appendEquiv n m).symm.trans
+            (Equiv.prodCongr (WithLp.equiv 2 (Fin n → ℝ)).symm
+              (WithLp.equiv 2 (Fin m → ℝ)).symm))
+        map_add' := fun _ _ ↦ rfl
+        map_smul' := fun _ _ ↦ rfl }
+  let a := SchwartzMap.compCLMOfContinuousLinearEquiv ℂ (F := ℂ) e
+  let b := SchwartzMap.compCLMOfContinuousLinearEquiv ℂ (F := ℂ) e.symm
+  let c : SchwartzMap (V n × V m) ℂ ≃L[ℂ] S (n + m) :=
+    { toLinearEquiv := LinearEquiv.ofLinearMap a.toLinearMap b.toLinearMap
+        (by ext f x; exact congrArg f (e.symm_apply_apply x))
+        (by ext f x; exact congrArg f (e.apply_symm_apply x))
+      continuous_toFun := a.continuous
+      continuous_invFun := b.continuous }
+  refine ⟨K.trans c, fun f g x y ↦ ?_⟩
+  have he : e (WithLp.toLp 2 (Fin.append x.ofLp y.ofLp)) = (x, y) := by
+    change (Equiv.prodCongr (WithLp.equiv 2 _).symm (WithLp.equiv 2 _).symm)
+      ((Fin.appendEquiv n m).symm ((Fin.appendEquiv n m) (x.ofLp, y.ofLp))) = _
+    rw [Equiv.symm_apply_apply]
+    rfl
+  change K (Completion.coe' (α := ProjectiveTensor (S n) (S m)) (f ⊗ₜ[ℂ] g))
+    (e (WithLp.toLp 2 (Fin.append x.ofLp y.ofLp))) = _
+  rw [he]
+  exact hK f g x y
+
+end
+
+section
+
+open UniformSpace
+
+/-- Iterate the binary kernel isomorphism, with the algebraic projective split
+followed by completion in the two factors. -/
+private theorem schwartzPower_of_kernels {E A : Type*} (S : ℕ → Type*)
+    [AddCommGroup E] [Module ℂ E] [UniformSpace E] [IsUniformAddGroup E]
+    [ContinuousSMul ℂ E] [PolynormableSpace ℂ E] [T2Space E] [CompleteSpace E]
+    [∀ d, AddCommGroup (S d)] [∀ d, Module ℂ (S d)]
+    [∀ d, UniformSpace (S d)] [∀ d, IsUniformAddGroup (S d)]
+    [∀ d, T2Space (S d)] [∀ d, PolynormableSpace ℂ (S d)]
+    [CompleteSpace (S 0)] [ContinuousSMul ℂ (S 0)]
+    (ev : ∀ d, S d → (Fin d → A) → ℂ)
+    (evE : E → A → ℂ)
+    (hinj : ∀ d, Function.Injective (ev d))
+    (e₀ : ℂ ≃L[ℂ] S 0) (h₀ : ∀ a, ev 0 (e₀ 1) a = 1)
+    (hstep : ∀ d, ∃ K : Completion (ProjectiveTensor (S d) E) ≃L[ℂ] S (d + 1),
+      ∀ s x a b, ev (d + 1) (K (Completion.coe' (α := ProjectiveTensor (S d) E) (s ⊗ₜ[ℂ] x)))
+        (Fin.append a (fun _ : Fin 1 ↦ b)) = ev d s a * evE x b) :
+    ∀ d, IsSchwartzTensorPower d E (S d) (ev d) (fun u a ↦ ∏ i, evE (u i) (a i)) := by
+  let T (d : ℕ) := SchwartzProjectivePower d E
+  obtain ⟨U, hU⟩ := schwartzCompletion_of_equiv (ContinuousLinearEquiv.refl ℂ E)
+  have hex (d : ℕ) : ∃ k : Completion (T d) ≃L[ℂ] S d,
+      T2Space (T d) ∧ ∀ u a,
+        ev d (k (Completion.coe' (schwartzProjectivePowerTprod d E u))) a =
+          ∏ i, evE (u i) (a i) := by
+    induction d with
+    | zero =>
+      obtain ⟨c, hc⟩ := schwartzPower_emptyEquiv E
+      obtain ⟨k, hk⟩ := schwartzCompletion_of_equiv (c.trans e₀)
+      refine ⟨k, c.symm.toHomeomorph.t2Space, fun u a ↦ ?_⟩
+      rw [hk, ContinuousLinearEquiv.trans_apply, hc, h₀]
+      simp
+    | succ d ih =>
+      obtain ⟨k, hHaus, hk⟩ := ih
+      let : T2Space (T d) := hHaus
+      obtain ⟨e, he⟩ := schwartzPower_split d E
+      obtain ⟨A₀, hA₀⟩ := schwartzCompletion_congr e
+      let X := ProjectiveTensor (T d) E
+      let Y := ProjectiveTensor (Completion (T d)) (Completion E)
+      let : PolynormableSpace ℂ (Completion (T d)) :=
+        k.toHomeomorph.isInducing.polynormableSpace (f := k.toLinearEquiv.toLinearMap)
+      let : PolynormableSpace ℂ (Completion E) :=
+        U.toHomeomorph.isInducing.polynormableSpace (f := U.toLinearEquiv.toLinearMap)
+      let J : X →L[ℂ] Y := ⟨projectiveTensorMap
+        (Completion.toComplL : T d →L[ℂ] Completion (T d)).toLinearMap
+        (Completion.toComplL : E →L[ℂ] Completion E).toLinearMap,
+        projectiveTensorMap_continuous Completion.toComplL Completion.toComplL⟩
+      have hJ : IsHomeomorph J.completion := completedProjectiveTensor_completionFactors (T d) E
+      let C : Completion X ≃L[ℂ] Completion Y :=
+        .ofIsHomeomorph (.ofBijective J.completion.toLinearMap hJ.bijective) hJ
+      have ht (x : T d) (y : E) :
+          C (Completion.coe' (α := X) (x ⊗ₜ[ℂ] y)) =
+            Completion.coe' (α := Y) (Completion.coe' x ⊗ₜ[ℂ] Completion.coe' y) :=
+        (J.completion_apply_coe _).trans (congrArg (Completion.coe' (α := Y))
+          (TensorProduct.map_tmul _ _ _ _))
+      obtain ⟨B, hB⟩ := schwartzKernel_transport k U
+      obtain ⟨D, hD⟩ := hstep d
+      let K := A₀.symm.trans (C.trans (B.trans D))
+      let : T2Space X := projectiveTensor_t2 (E := T d) (F := E)
+      refine ⟨K, e.toHomeomorph.t2Space, fun u a ↦ ?_⟩
+      have happ (v : Fin (d + 1) → E) :
+          Fin.append (Fin.init v) (fun _ : Fin 1 ↦ v (Fin.last d)) = v := by
+        rw [Fin.append_right_eq_snoc, Fin.snoc_init_self]
+      have happA (v : Fin (d + 1) → A) :
+          Fin.append (Fin.init v) (fun _ : Fin 1 ↦ v (Fin.last d)) = v := by
+        rw [Fin.append_right_eq_snoc, Fin.snoc_init_self]
+      let x := schwartzProjectivePowerTprod d E (Fin.init u)
+      let y := u (Fin.last d)
+      have h₁ : A₀.symm (Completion.coe' (schwartzProjectivePowerTprod (d + 1) E u)) =
+          Completion.coe' (α := X) (x ⊗ₜ[ℂ] y) := by
+        apply A₀.injective
+        rw [A₀.apply_symm_apply]
+        have hx : e (x ⊗ₜ[ℂ] y) = schwartzProjectivePowerTprod (d + 1) E u :=
+          (he (Fin.init u) y).trans (congrArg (schwartzProjectivePowerTprod (d + 1) E) (happ u))
+        exact (congrArg (Completion.coe' (α := SchwartzProjectivePower (d + 1) E)) hx).symm.trans
+          (hA₀ (show ProjectiveTensor (SchwartzProjectivePower d E) E from x ⊗ₜ[ℂ] y)).symm
+      dsimp only [K, ContinuousLinearEquiv.trans_apply]
+      rw [h₁, ht, hB, hU]
+      nth_rw 1 [← happA a]
+      rw [hD, hk, Fin.prod_univ_castSucc]
+      rfl
+  intro d
+  obtain ⟨k, _, hk⟩ := hex d
+  refine ⟨k, hk, fun k' hk' ↦ ?_⟩
+  have h : k'.toContinuousLinearMap = k.toContinuousLinearMap :=
+    schwartzPower_ext fun u ↦ hinj d (funext fun a ↦ (hk' u a).trans (hk u a).symm)
+  exact DFunLike.ext _ _ (fun u ↦ DFunLike.congr_fun h u)
+
+end
+
+section
+
+open UniformSpace
+
+/-- Evaluation at a fixed point is continuous in the Schwartz topology. -/
+private theorem schwartzMap_pointEval {V : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] (x : V) :
+    ∃ L : StrongDual ℂ (SchwartzMap V ℂ), ∀ f, L f = f x := by
+  let L : SchwartzMap V ℂ →ₗ[ℂ] ℂ :=
+    { toFun := fun f ↦ f x
+      map_add' := fun _ _ ↦ rfl
+      map_smul' := fun _ _ ↦ rfl }
+  have h := (schwartz_withSeminorms ℂ V ℂ).continuous_seminorm (0, 0)
+  refine ⟨⟨L, (norm_withSeminorms ℂ ℂ).continuous_of_continuous_comp L fun _ ↦ ?_⟩, fun _ ↦ rfl⟩
+  exact Seminorm.continuous_of_le h (fun f ↦ SchwartzMap.norm_le_seminorm ℂ f x)
+
+/-- A Schwartz function on a one-point Euclidean space is determined by its
+value, and any scalar is attained by a constant Schwartz function. -/
+private theorem euclideanSchwartz_emptyEquiv :
+    ∃ e : ℂ ≃L[ℂ] SchwartzMap (EuclideanSpace ℝ (Fin 0)) ℂ, ∀ x, e 1 x = 1 := by
+  let V := EuclideanSpace ℝ (Fin 0)
+  let S := SchwartzMap V ℂ
+  have : Subsingleton V :=
+    ⟨fun x y ↦ (WithLp.equiv 2 (Fin 0 → ℝ)).injective (Subsingleton.elim _ _)⟩
+  let f₁ : S :=
+    { toFun := fun _ ↦ 1
+      smooth' := contDiff_const
+      decay' := fun k n ↦
+        ⟨‖(0 : V)‖ ^ k * ‖iteratedFDeriv ℝ n (fun _ : V ↦ (1 : ℂ)) 0‖, fun x ↦ by
+          rw [Subsingleton.elim x (0 : V)]⟩ }
+  obtain ⟨L, hL⟩ := schwartzMap_pointEval (0 : V)
+  have hinj : Function.Injective L := by
+    intro f g h
+    apply SchwartzMap.ext
+    intro x
+    rw [Subsingleton.elim x (0 : V), ← hL, ← hL, h]
+  have hsmul (c : ℂ) : L (c • f₁) = c := by
+    rw [hL]
+    change c * 1 = c
+    exact mul_one c
+  have hsurj : Function.Surjective L := fun c ↦ ⟨c • f₁, hsmul c⟩
+  let e := (LinearEquiv.ofBijective L.toLinearMap ⟨hinj, hsurj⟩).symm
+  have he (c : ℂ) : e c = c • f₁ :=
+    (LinearEquiv.symm_apply_eq _).mpr (hsmul c).symm
+  have hcont : Continuous e := (continuous_id.smul (continuous_const (y := f₁))).congr fun _ ↦ (he _).symm
+  refine ⟨⟨e, hcont, L.continuous⟩, fun x ↦ ?_⟩
+  change e 1 x = 1
+  rw [he, one_smul]
+  rfl
+
+end
+
+/-- Paper: Lemma D.1.3.7(2), p. 992. Multiplication in separate real coordinates
+identifies the completed projective power of the Schwartz space on ℝ with that on ℝᵐ. -/
+theorem euclideanSchwartz_tensorPower (m : ℕ) :
+    IsSchwartzTensorPower m (SchwartzMap ℝ ℂ) (SchwartzMap (EuclideanSpace ℝ (Fin m)) ℂ)
+      (fun f x ↦ f x) (fun u x ↦ ∏ i, u i (x i)) := by
+  let V (d : ℕ) := EuclideanSpace ℝ (Fin d)
+  let S (d : ℕ) := SchwartzMap (V d) ℂ
+  let E := SchwartzMap ℝ ℂ
+  let : CompleteSpace E := completeSpace_schwartzMap
+  let : CompleteSpace (S 0) := completeSpace_schwartzMap
+  let : PolynormableSpace ℂ E := (schwartz_withSeminorms ℂ ℝ ℂ).toPolynormableSpace
+  let : ∀ d, PolynormableSpace ℂ (S d) :=
+    fun d ↦ (schwartz_withSeminorms ℂ (V d) ℂ).toPolynormableSpace
+  let ev (d : ℕ) (f : S d) (x : Fin d → ℝ) := f (WithLp.toLp 2 x)
+  let evE (f : E) (x : ℝ) := f x
+  let v : V 1 ≃L[ℝ] ℝ := LinearEquiv.toContinuousLinearEquiv
+    { toEquiv := (WithLp.equiv 2 (Fin 1 → ℝ)).trans (Equiv.funUnique (Fin 1) ℝ)
+      map_add' := fun _ _ ↦ rfl
+      map_smul' := fun _ _ ↦ rfl }
+  let F : E →L[ℂ] S 1 := SchwartzMap.compCLMOfContinuousLinearEquiv ℂ v
+  let G : S 1 →L[ℂ] E := SchwartzMap.compCLMOfContinuousLinearEquiv ℂ v.symm
+  let e₁ : E ≃L[ℂ] S 1 :=
+    { toLinearEquiv := LinearEquiv.ofLinearMap F.toLinearMap G.toLinearMap
+        (by ext f x; exact congrArg f (v.symm_apply_apply x))
+        (by ext f x; exact congrArg f (v.apply_symm_apply x))
+      continuous_toFun := F.continuous
+      continuous_invFun := G.continuous }
+  have hstep (d : ℕ) :
+      ∃ K : UniformSpace.Completion (ProjectiveTensor (S d) E) ≃L[ℂ] S (d + 1),
+        ∀ f g a b, ev (d + 1)
+          (K (UniformSpace.Completion.coe' (α := ProjectiveTensor (S d) E) (f ⊗ₜ[ℂ] g)))
+          (Fin.append a (fun _ : Fin 1 ↦ b)) = ev d f a * evE g b := by
+    obtain ⟨B, hB⟩ := schwartzKernel_transport (ContinuousLinearEquiv.refl ℂ (S d)) e₁
+    obtain ⟨K, hK⟩ := euclideanSchwartz_append_kernel d 1
+    refine ⟨B.trans K, fun f g a b ↦ ?_⟩
+    rw [ContinuousLinearEquiv.trans_apply, hB]
+    exact hK f (e₁ g) (WithLp.toLp 2 a) (WithLp.toLp 2 (fun _ ↦ b))
+  obtain ⟨e₀, h₀⟩ := euclideanSchwartz_emptyEquiv
+  have hinj (d : ℕ) : Function.Injective (ev d) := by
+    intro f g h
+    apply SchwartzMap.ext
+    intro x
+    exact congrFun h x.ofLp
+  have h := schwartzPower_of_kernels S ev evE hinj e₀ (fun a ↦ h₀ (WithLp.toLp 2 a)) hstep m
+  rcases h with ⟨K, hK, huniq⟩
+  refine ⟨K, fun u x ↦ hK u x.ofLp, fun K' hK' ↦ ?_⟩
+  exact huniq K' (fun u a ↦ hK' u (WithLp.toLp 2 a))
+
+section
+
+open UniformSpace
+
+/-- A dense embedding of a projective tensor into a complete test space
+extends to a continuous linear equivalence. -/
+private theorem schwartzKernel_of_embedding {E F P : Type*}
+    [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
+    [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]
+    [AddCommGroup P] [Module ℂ P] [UniformSpace P] [IsUniformAddGroup P]
+    [UniformContinuousConstSMul ℂ P] [T2Space P] [CompleteSpace P]
+    (L : ProjectiveTensor E F →ₗ[ℂ] P) (he : IsEmbedding L) (hd : DenseRange L) :
+    ∃ K : Completion (ProjectiveTensor E F) ≃L[ℂ] P,
+      ∀ z : ProjectiveTensor E F, K (Completion.coe' z) = L z := by
+  let f : ProjectiveTensor E F →L[ℂ] P := ⟨L, he.continuous⟩
+  let K := f.fromCompletion
+  have hi : IsUniformInducing f :=
+    AddMonoidHom.isUniformInducing_of_isInducing (f := f) he.isInducing
+  have hk : IsUniformInducing K := Completion.isUniformInducing_extension hi
+  have hz : IsHomeomorph K := isHomeomorph_iff_isEmbedding_surjective.mpr
+    ⟨hk.isUniformEmbedding.isEmbedding, fun p ↦ by
+      change p ∈ range K
+      rw [← hk.isComplete_range.isClosed.closure_eq]
+      refine (Dense.mono ?_ hd) p
+      rintro _ ⟨z, rfl⟩
+      exact ⟨Completion.coe' z, f.fromCompletion_apply_coe z⟩⟩
+  exact ⟨.ofIsHomeomorph (.ofBijective K.toLinearMap hz.bijective) hz,
+    f.fromCompletion_apply_coe⟩
+
+end
+
+section
+
+open UniformSpace
+
+/-- The span of the Fourier characters is dense for the smooth torus topology. -/
+private theorem torusSchwartz_dense_of_characters.{u} {Z : Type*} [AddCommGroup Z] [Module ℂ Z]
+    (r : ℕ) (φ : Z →ₗ[ℂ] ElementarySchwartz 0 r 0 PUnit.{u + 1})
+    (hχ : ∀ k : Fin r → ℤ, ∃ v : Z, ∀ z : UnitAddTorus (Fin r),
+      φ v (0, z, 0, PUnit.unit) = UnitAddTorus.mFourier k z) : DenseRange φ := by
+  classical
+  let S := ElementarySchwartz 0 r 0 PUnit.{u + 1}
+  let G := ElementaryLieGroup 0 r 0 PUnit.{u + 1}
+  let T := UnitAddTorus (Fin r)
+  let M := (LinearMap.range φ).topologicalClosure
+  let : PolynormableSpace ℂ S := elementarySchwartz_withSeminorms.toPolynormableSpace
+  let : T2Space S := elementarySchwartz_t2
+  let : MontelSpace ℂ S := (elementarySchwartz_frechet_montel (m := 0) (n := r) (r := 0) (F := PUnit.{u + 1})).2
+  intro f
+  choose orbit horbit using fun t : T ↦ exists_elementary_cutoff_translate f univ t
+  have horbit' (t : T) (g : G) : (orbit t).val g = f (0, g.2.1 + t, 0, PUnit.unit) := by
+    rw [horbit]
+    simp only [mem_univ, ite_true]
+    exact congrArg f (Prod.ext (Subsingleton.elim _ _) (Prod.ext rfl (Subsingleton.elim _ _)))
+  have hcont : Continuous orbit := (elementaryDisk_isEmbedding f).isInducing.continuous_iff.mpr <|
+    continuous_pi fun g ↦ by
+      change Continuous (fun t ↦ (orbit t).val g)
+      simp_rw [horbit']
+      exact (elementary_torus_slice_continuous f 0 0 PUnit.unit).comp (continuous_const.add continuous_id)
+  have hmem : (orbit 0).val ∈ M := by
+    apply torus_mem_closedSpan_fourier (continuous_subtype_val.comp hcont) M
+      (LinearMap.range φ).isClosed_topologicalClosure
+    intro k v hv
+    have hcoeff (g : G) : v g = UnitAddTorus.mFourierCoeff
+        (fun t : T ↦ f (0, g.2.1 + t, 0, PUnit.unit)) k := by
+      obtain ⟨L, hL⟩ := elementarySchwartz_eval g
+      simpa only [hL, Function.comp_apply, horbit'] using hv L
+    obtain ⟨a, ha⟩ := hχ k
+    apply (LinearMap.range φ).le_topologicalClosure
+    refine ⟨UnitAddTorus.mFourierCoeff (fun t : T ↦ f (0, t, 0, PUnit.unit)) k • a,
+      Subtype.ext (funext fun g ↦ ?_)⟩
+    change φ (_ • a) g = v g
+    rw [map_smul, hcoeff]
+    have hg : g = (0, g.2.1, 0, PUnit.unit) :=
+      Prod.ext (Subsingleton.elim _ _) (Prod.ext rfl (Subsingleton.elim _ _))
+    change UnitAddTorus.mFourierCoeff _ _ * φ a g = _
+    rw [show φ a g = UnitAddTorus.mFourier k g.2.1 from (congrArg (φ a) hg).trans (ha g.2.1)]
+    simpa only [mul_comm] using (mFourierCoeff_add_left k
+      (fun t : T ↦ f (0, t, 0, PUnit.unit)) g.2.1).symm
+  have h0 : (orbit 0).val = f := Subtype.ext (funext fun g ↦ by
+    rw [horbit', add_zero]
+    exact congrArg f (Prod.ext (Subsingleton.elim _ _) (Prod.ext rfl (Subsingleton.elim _ _))))
+  exact h0 ▸ hmem
+
+/-- The product of two torus functions has factored mixed derivatives when
+the torus coordinates are concatenated. -/
+private theorem torusSchwartz_append_embedding.{u, v, w} (m n : ℕ) :
+    let E := ElementarySchwartz 0 m 0 PUnit.{u + 1}
+    let F := ElementarySchwartz 0 n 0 PUnit.{v + 1}
+    let S := ElementarySchwartz 0 (m + n) 0 PUnit.{w + 1}
+    ∃ φ : ProjectiveTensor E F →ₗ[ℂ] S, IsEmbedding φ ∧
+      ∀ f g (z : UnitAddTorus (Fin (m + n))),
+        φ (f ⊗ₜ[ℂ] g) (0, z, 0, PUnit.unit) =
+          f (0, (fun i ↦ z (Fin.castAdd n i)), 0, PUnit.unit) *
+            g (0, (fun j ↦ z (Fin.natAdd m j)), 0, PUnit.unit) := by
+  intro E F S
+  let W (d : ℕ) := EuclideanSpace ℝ (Fin 0) × EuclideanSpace ℝ (Fin d)
+  let L : W (m + n) →L[ℝ] W m :=
+    (show W (m + n) →ₗ[ℝ] W m from
+      { toFun := fun x ↦ (0, WithLp.toLp 2 (fun i ↦ x.2 (Fin.castAdd n i)))
+        map_add' := fun _ _ ↦ Prod.ext (zero_add _).symm rfl
+        map_smul' := fun c _ ↦ Prod.ext (smul_zero c).symm rfl }).toContinuousLinearMap
+  let R : W (m + n) →L[ℝ] W n :=
+    (show W (m + n) →ₗ[ℝ] W n from
+      { toFun := fun x ↦ (0, WithLp.toLp 2 (fun j ↦ x.2 (Fin.natAdd m j)))
+        map_add' := fun _ _ ↦ Prod.ext (zero_add _).symm rfl
+        map_smul' := fun c _ ↦ Prod.ext (smul_zero c).symm rfl }).toContinuousLinearMap
+  let pr (z : ElementaryLieGroup 0 (m + n) 0 PUnit.{w + 1}) :
+      ElementaryLieGroup 0 m 0 PUnit.{u + 1} × ElementaryLieGroup 0 n 0 PUnit.{v + 1} :=
+    ((0, (fun i ↦ z.2.1 (Fin.castAdd n i)), 0, PUnit.unit),
+      (0, (fun j ↦ z.2.1 (Fin.natAdd m j)), 0, PUnit.unit))
+  let π (x : ElementaryCoverPoint 0 (m + n) 0 PUnit.{w + 1}) :
+      ElementaryCoverPoint 0 m 0 PUnit.{u + 1} × ElementaryCoverPoint 0 n 0 PUnit.{v + 1} :=
+    ((L x.1, 0, PUnit.unit), (R x.1, 0, PUnit.unit))
+  let idx (i : ElementarySchwartzIndex 0 (m + n) 0) :
+      ElementarySchwartzIndex 0 m 0 × ElementarySchwartzIndex 0 n 0 :=
+    ((0, 0, (fun j ↦ i.2.2.1 (Fin.castAdd n j)), 0), (0, 0, (fun j ↦ i.2.2.1 (Fin.natAdd m j)), 0))
+  have hπ : Function.Surjective π := by
+    rintro ⟨⟨x, a, b⟩, ⟨y, c, d⟩⟩
+    refine ⟨((0, WithLp.toLp 2 (Fin.append x.2.ofLp y.2.ofLp)), 0, PUnit.unit), ?_⟩
+    refine Prod.ext (Prod.ext (Prod.ext (Subsingleton.elim _ _) ?_) (Subsingleton.elim _ _))
+      (Prod.ext (Prod.ext (Subsingleton.elim _ _) ?_) (Subsingleton.elim _ _))
+    · ext j
+      exact Fin.append_left _ _ j
+    · ext j
+      exact Fin.append_right _ _ j
+  have hi : Function.Surjective idx := by
+    rintro ⟨⟨α, β, γ, δ⟩, ⟨α', β', γ', δ'⟩⟩
+    refine ⟨(0, 0, Fin.append γ γ', 0), ?_⟩
+    exact Prod.ext (Prod.ext (Subsingleton.elim _ _) (Prod.ext (Subsingleton.elim _ _)
+      (Prod.ext (funext fun j ↦ Fin.append_left γ γ' j) (Subsingleton.elim _ _))))
+      (Prod.ext (Subsingleton.elim _ _) (Prod.ext (Subsingleton.elim _ _)
+      (Prod.ext (funext fun j ↦ Fin.append_right γ γ' j) (Subsingleton.elim _ _))))
+  let f₀ (f : E) (x : W m) := f (elementaryCover x 0 PUnit.unit)
+  let g₀ (g : F) (x : W n) := g (elementaryCover x 0 PUnit.unit)
+  have hf₀ (f : E) : ContDiff ℝ ∞ (f₀ f) := f.property.1 _ _
+  have hg₀ (g : F) : ContDiff ℝ ∞ (g₀ g) := g.property.1 _ _
+  have hprod (f : E) (g : F) (a : Fin 0 → ℤ) (b : PUnit.{w + 1}) :
+      (fun x ↦ f (pr (elementaryCover x a b)).1 * g (pr (elementaryCover x a b)).2) =
+        ((fun z : W m × W n ↦ f₀ f z.1 * g₀ g z.2) ∘ L.prod R) := rfl
+  have hdisj (i : Fin m) (j : Fin n) : Fin.castAdd n i ≠ Fin.natAdd m j := by
+    intro h
+    have h' := congrArg Fin.val h
+    have := i.isLt
+    simp only [Fin.val_castAdd, Fin.val_natAdd] at h'
+    omega
+  let dir (d : ℕ) (j : Fin d) : W d := (0, EuclideanSpace.single j 1)
+  have hl (j : Fin m) : (L.prod R) (dir _ (Fin.castAdd n j)) = (dir m j, 0) := by
+    refine Prod.ext (Prod.ext rfl ?_) (Prod.ext rfl ?_)
+    · ext i
+      change EuclideanSpace.single (Fin.castAdd n j) (1 : ℝ) (Fin.castAdd n i) =
+        EuclideanSpace.single j (1 : ℝ) i
+      simp [EuclideanSpace.single, PiLp.single_apply]
+    · ext i
+      exact PiLp.single_eq_of_ne 2 (Ne.symm (hdisj j i)) _
+  have hr (j : Fin n) : (L.prod R) (dir _ (Fin.natAdd m j)) = (0, dir n j) := by
+    refine Prod.ext (Prod.ext rfl ?_) (Prod.ext rfl ?_)
+    · ext i
+      exact PiLp.single_eq_of_ne 2 (hdisj i j) _
+    · ext i
+      change EuclideanSpace.single (Fin.natAdd m j) (1 : ℝ) (Fin.natAdd m i) =
+        EuclideanSpace.single j (1 : ℝ) i
+      simp [EuclideanSpace.single, PiLp.single_apply]
+  let D (d : ℕ) (γ : Fin d → ℕ) := (List.ofFn fun j ↦ List.replicate (γ j) (dir d j)).flatten
+  have hD (γ : Fin (m + n) → ℕ) :
+      (D _ γ).map (L.prod R) =
+        (D _ (fun i ↦ γ (Fin.castAdd n i))).map (fun w ↦ (w, 0)) ++
+          (D _ (fun j ↦ γ (Fin.natAdd m j))).map (fun w ↦ (0, w)) := by
+    have hcast (i : Fin m) : i.castLE (Nat.le_add_right m n) = Fin.castAdd n i := rfl
+    simp only [D, List.ofFn_add, hcast, List.flatten_append, List.map_append, List.map_flatten,
+      List.map_ofFn, Function.comp_def, List.map_replicate, hl, hr]
+  have hjet (f : E) (g : F) (i : ElementarySchwartzIndex 0 (m + n) 0)
+      (x : ElementaryCoverPoint 0 (m + n) 0 PUnit.{w + 1}) :
+      elementaryWeightedJet (fun z ↦ f (pr z).1 * g (pr z).2) i x =
+        elementaryWeightedJet f (idx i).1 (π x).1 * elementaryWeightedJet g (idx i).2 (π x).2 := by
+    have hsm : ContDiff ℝ ∞ (fun z : W m × W n ↦ f₀ f z.1 * g₀ g z.2) :=
+      ((hf₀ f).comp contDiff_fst).mul ((hg₀ g).comp contDiff_snd)
+    have hmul := listDerivative_comp_linear (L.prod R) hsm (D _ i.2.2.1) x.1
+    rw [hD] at hmul
+    change _ = listDerivative _ _ (L x.1, R x.1) at hmul
+    rw [listDerivative_prod (hf₀ f) (hg₀ g)] at hmul
+    have fbase (γ : Fin m → ℕ) (w : W m) :
+        elementaryPartial f 0 γ w 0 PUnit.unit = listDerivative (f₀ f) (D m γ) w := rfl
+    have gbase (γ : Fin n → ℕ) (w : W n) :
+        elementaryPartial g 0 γ w 0 PUnit.unit = listDerivative (g₀ g) (D n γ) w := rfl
+    simp only [elementaryWeightedJet, elementarySchwartzMonomial, Finset.univ_eq_empty (α := Fin 0),
+      Finset.prod_empty, one_mul, idx, π, fbase, gbase]
+    rw [← hmul, ← hprod f g x.2.1 x.2.2]
+    rfl
+  let : T2Space E := elementarySchwartz_t2
+  let : T2Space F := elementarySchwartz_t2
+  let : PolynormableSpace ℂ E := elementarySchwartz_withSeminorms.toPolynormableSpace
+  have hc := (elementarySchwartz_nuclear_of_finite : IsNuclearTVS F).tensorComparison_right (X := E)
+  have hsm (f : E) (g : F) (a : Fin 0 → ℤ) (b : PUnit.{w + 1}) :
+      ContDiff ℝ ∞ (fun x ↦ f (pr (elementaryCover x a b)).1 * g (pr (elementaryCover x a b)).2) := by
+    rw [hprod]
+    exact (((hf₀ f).comp contDiff_fst).mul ((hg₀ g).comp contDiff_snd)).comp (L.prod R).contDiff
+  obtain ⟨φ, hφ, hmul⟩ := elementary_product_tensor pr π idx hπ hi hsm hjet hc
+  exact ⟨φ, hφ, fun f g z ↦ hmul f g (0, z, 0, PUnit.unit)⟩
+
+/-- The tensor products of pairs of characters give all characters on the
+concatenated torus, hence a dense image in the smooth topology. -/
+private theorem torusSchwartz_append_dense.{u, v, w} (m n : ℕ)
+    (φ : ProjectiveTensor (ElementarySchwartz 0 m 0 PUnit.{u + 1})
+      (ElementarySchwartz 0 n 0 PUnit.{v + 1}) →ₗ[ℂ] ElementarySchwartz 0 (m + n) 0 PUnit.{w + 1})
+    (he : ∀ (f : ElementarySchwartz 0 m 0 PUnit.{u + 1}) (g : ElementarySchwartz 0 n 0 PUnit.{v + 1})
+        (z : UnitAddTorus (Fin (m + n))),
+        φ (f ⊗ₜ[ℂ] g) (0, z, 0, PUnit.unit) =
+          f (0, (fun i ↦ z (Fin.castAdd n i)), 0, PUnit.unit) *
+            g (0, (fun j ↦ z (Fin.natAdd m j)), 0, PUnit.unit)) : DenseRange φ := by
+  refine torusSchwartz_dense_of_characters.{w} (m + n) φ fun k ↦ ?_
+  obtain ⟨f, hf⟩ := exists_elementary_torus_character.{u} (fun i ↦ k (Fin.castAdd n i))
+  obtain ⟨g, hg⟩ := exists_elementary_torus_character.{v} (fun i ↦ k (Fin.natAdd m i))
+  refine ⟨f ⊗ₜ[ℂ] g, fun z ↦ ?_⟩
+  rw [he, hf, hg]
+  simp only [UnitAddTorus.mFourier, ContinuousMap.coe_mk, Fin.prod_univ_add]
+
+/-- The binary torus kernel, with its pure tensors evaluated in concatenated coordinates. -/
+private theorem torusSchwartz_append_kernel.{u, v, w} (m n : ℕ) :
+    let E := ElementarySchwartz 0 m 0 PUnit.{u + 1}
+    let F := ElementarySchwartz 0 n 0 PUnit.{v + 1}
+    let S := ElementarySchwartz 0 (m + n) 0 PUnit.{w + 1}
+    ∃ K : Completion (ProjectiveTensor E F) ≃L[ℂ] S,
+      ∀ f g (a : UnitAddTorus (Fin m)) (b : UnitAddTorus (Fin n)),
+        K (Completion.coe' (α := ProjectiveTensor E F) (f ⊗ₜ[ℂ] g))
+          (0, Fin.append a b, 0, PUnit.unit) =
+          f (0, a, 0, PUnit.unit) * g (0, b, 0, PUnit.unit) := by
+  intro E F S
+  obtain ⟨φ, hφ, hp⟩ := torusSchwartz_append_embedding.{u, v, w} m n
+  have hd := torusSchwartz_append_dense m n φ hp
+  let : T2Space S := elementarySchwartz_t2
+  let : CompleteSpace S := elementarySchwartz_complete
+  obtain ⟨K, hK⟩ := schwartzKernel_of_embedding φ hφ hd
+  refine ⟨K, fun f g a b ↦ ?_⟩
+  refine (congrArg (fun p : S ↦ p (0, Fin.append a b, 0, PUnit.unit)) (hK _)).trans ?_
+  exact (hp f g (Fin.append a b)).trans (by
+    simp only [Fin.append_left, Fin.append_right])
+
+end
+
+section
+
+/-- The elementary Schwartz space with no coordinates consists of constants. -/
+private theorem elementarySchwartz_emptyEquiv.{u} :
+    ∃ e : ℂ ≃L[ℂ] ElementarySchwartz 0 0 0 PUnit.{u + 1},
+      ∀ x : ElementaryLieGroup 0 0 0 PUnit.{u + 1}, e 1 x = 1 := by
+  let S := ElementarySchwartz 0 0 0 PUnit.{u + 1}
+  let G := ElementaryLieGroup 0 0 0 PUnit.{u + 1}
+  let x₀ : G := (0, 0, 0, PUnit.unit)
+  obtain ⟨L, hL⟩ := elementarySchwartz_eval x₀
+  obtain ⟨f, hf⟩ := exists_elementary_torus_character.{u} (0 : Fin 0 → ℤ)
+  have hfx : f x₀ = 1 := by
+    change f (0, 0, 0, PUnit.unit) = 1
+    rw [hf, UnitAddTorus.mFourier_zero]
+    rfl
+  have hinj : Function.Injective L := by
+    intro f g h
+    apply Subtype.ext
+    funext x
+    change f x = g x
+    rw [show x = x₀ from Prod.ext (Subsingleton.elim _ _) (Subsingleton.elim _ _), ← hL, ← hL, h]
+  have hsmul (c : ℂ) : L (c • f) = c := by
+    rw [map_smul, hL, hfx, smul_eq_mul, mul_one]
+  let e := (LinearEquiv.ofBijective L.toLinearMap ⟨hinj, fun c ↦ ⟨c • f, hsmul c⟩⟩).symm
+  have he (c : ℂ) : e c = c • f :=
+    (LinearEquiv.symm_apply_eq _).mpr (hsmul c).symm
+  let : ContinuousSMul ℂ S := elementarySchwartz_withSeminorms.continuousSMul
+  have hcont : Continuous e := (continuous_id.smul (continuous_const (y := f))).congr fun _ ↦ (he _).symm
+  refine ⟨⟨e, hcont, L.continuous⟩, fun x ↦ ?_⟩
+  change e 1 x = 1
+  rw [he, one_smul, show x = x₀ from Prod.ext (Subsingleton.elim _ _) (Subsingleton.elim _ _)]
+  exact hfx
+
+end
+
+/-- Paper: Lemma D.1.3.7(2), p. 992. The n-fold completed projective power on the
+circle gives the Schwartz space on the n-torus by coordinatewise multiplication. -/
+theorem torusSchwartz_tensorPower (n : ℕ) :
+    IsSchwartzTensorPower n (ElementarySchwartz 0 1 0 PUnit) (ElementarySchwartz 0 n 0 PUnit)
+      (fun f z ↦ f (0, z, 0, PUnit.unit))
+      (fun u z ↦ ∏ i, u i (0, (fun _ ↦ z i), 0, PUnit.unit)) := by
+  let S (d : ℕ) := ElementarySchwartz 0 d 0 PUnit
+  let E := ElementarySchwartz 0 1 0 PUnit
+  let : ∀ (d : ℕ), T2Space (S d) := fun _ ↦ elementarySchwartz_t2
+  let : ∀ (d : ℕ), PolynormableSpace ℂ (S d) := fun _ ↦
+    elementarySchwartz_withSeminorms.toPolynormableSpace
+  let : T2Space E := elementarySchwartz_t2
+  let : PolynormableSpace ℂ E := elementarySchwartz_withSeminorms.toPolynormableSpace
+  let : CompleteSpace E := elementarySchwartz_complete
+  let : CompleteSpace (S 0) := elementarySchwartz_complete
+  let : ContinuousSMul ℂ E := elementarySchwartz_withSeminorms.continuousSMul
+  let : ContinuousSMul ℂ (S 0) := elementarySchwartz_withSeminorms.continuousSMul
+  let ev (d : ℕ) (f : S d) (z : Fin d → AddCircle (1 : ℝ)) := f (0, z, 0, PUnit.unit)
+  let evE (f : E) (z : AddCircle (1 : ℝ)) := f (0, (fun _ : Fin 1 ↦ z), 0, PUnit.unit)
+  have hinj (d : ℕ) : Function.Injective (ev d) := by
+    intro f g h
+    apply Subtype.ext
+    funext x
+    change f x = g x
+    rw [show x = (0, x.2.1, 0, PUnit.unit) from
+      Prod.ext (Subsingleton.elim _ _) (Prod.ext rfl (Subsingleton.elim _ _))]
+    exact congrFun h x.2.1
+  obtain ⟨e₀, h₀⟩ := elementarySchwartz_emptyEquiv
+  exact schwartzPower_of_kernels S ev evE hinj e₀ (fun a ↦ h₀ (0, a, 0, PUnit.unit))
+    (fun d ↦ by
+      obtain ⟨K, hK⟩ := torusSchwartz_append_kernel d 1
+      exact ⟨K, fun f g a b ↦ hK f g a (fun _ ↦ b)⟩) n
+
+section
+
+open UniformSpace
+
+/-- Cutoffs on finite subsets show that the point masses span a dense subspace
+of the elementary lattice Schwartz space. -/
+private theorem elementaryLattice_dense_of_pointMass {Z : Type*} [AddCommGroup Z] [Module ℂ Z]
+    (r : ℕ) (φ : Z →ₗ[ℂ] ElementarySchwartz 0 0 r PUnit.{1})
+    (hδ : ∀ a : Fin r → ℤ, ∃ z : Z, ∀ g : ElementaryLieGroup 0 0 r PUnit.{1},
+      φ z g = if g.2.2.1 = a then 1 else 0) : DenseRange φ := by
+  classical
+  let S := ElementarySchwartz 0 0 r PUnit.{1}
+  let G := ElementaryLieGroup 0 0 r PUnit.{1}
+  let I := Fin r → ℤ
+  intro f
+  choose v hv using hδ
+  choose cut hcut using fun (B : Finset I) ↦
+    exists_elementary_cutoff_translate f ((B : Set I) ×ˢ (univ : Set PUnit.{1})) 0
+  have hcut' (B : Finset I) (g : G) : (cut B).val g = if g.2.2.1 ∈ B then f g else 0 := by
+    rw [hcut]
+    by_cases h : g.2.2.1 ∈ B
+    · simp [h]
+      exact congrArg f (Prod.ext rfl (Prod.ext (Subsingleton.elim _ _) rfl))
+    · simp [h]
+  have hfin (B : Finset I) : (cut B).val ∈ range φ := by
+    refine ⟨∑ a ∈ B, f (0, 0, a, PUnit.unit) • v a, Subtype.ext (funext fun g ↦ ?_)⟩
+    obtain ⟨L, hL⟩ := elementarySchwartz_eval g
+    change φ (∑ a ∈ B, f (0, 0, a, PUnit.unit) • v a) g = (cut B).val g
+    rw [← hL, map_sum, map_sum, hcut']
+    simp only [map_smul, hL]
+    change (∑ a ∈ B, f (0, 0, a, PUnit.unit) * φ (v a) g) =
+      if g.2.2.1 ∈ B then f g else 0
+    simp only [hv, mul_ite, mul_one, mul_zero, Finset.sum_ite_eq]
+    rw [show (0, 0, g.2.2.1, PUnit.unit) = g from
+      Prod.ext (Subsingleton.elim _ _) (Prod.ext (Subsingleton.elim _ _)
+        (Prod.ext rfl (Subsingleton.elim _ _)))]
+  let lim : ElementaryDisk f := ⟨f, fun _ ↦ le_rfl⟩
+  have hlim : Tendsto cut atTop (𝓝 lim) := by
+    apply (elementaryDisk_isEmbedding f).isInducing.tendsto_nhds_iff.mpr
+    apply tendsto_pi_nhds.mpr
+    intro g
+    apply tendsto_const_nhds.congr'
+    filter_upwards [eventually_finset_mem_atTop g.2.2.1] with B hB
+    exact ((hcut' B g).trans (ite_eq_left hB)).symm
+  exact isClosed_closure.mem_of_tendsto (continuous_subtype_val.continuousAt.tendsto.comp hlim)
+    (.of_forall fun B ↦ subset_closure (hfin B))
+
+/-- The point mass in a lattice Schwartz space evaluates to the Kronecker
+delta in lattice coordinates. -/
+private theorem elementaryLattice_pointMass (r : ℕ) (a : Fin r → ℤ) :
+    ∃ f : ElementarySchwartz 0 0 r PUnit.{1}, ∀ g : ElementaryLieGroup 0 0 r PUnit.{1},
+      f g = if g.2.2.1 = a then 1 else 0 := by
+  classical
+  let s : (Fin r → ℤ) → ℂ := Pi.single a 1
+  have hs := mem_rapidDecaySequenceSubmodule_of_finiteSupport s
+    ((finite_singleton a).subset Pi.support_single_subset)
+  obtain ⟨e, he⟩ := rapidDecaySequence_equiv_elementarySchwartz.{0} (r := r)
+  let s₀ : RapidDecaySequence r := (⟨s, hs⟩ : rapidDecaySequenceSubmodule r)
+  refine ⟨e s₀, fun g ↦ (he s₀ g).trans ?_⟩
+  change Pi.single (M := fun _ ↦ ℂ) a 1 g.2.2.1 = _
+  by_cases h : g.2.2.1 = a <;> simp [h]
+
+/-- Splitting lattice coordinates turns the weighted evaluation of an
+elementary tensor into the product of two weighted evaluations. -/
+private theorem elementaryLattice_append_embedding (m n : ℕ) :
+    let S (r : ℕ) := ElementarySchwartz 0 0 r PUnit.{1}
+    let G (r : ℕ) := ElementaryLieGroup 0 0 r PUnit.{1}
+    ∃ φ : ProjectiveTensor (S m) (S n) →ₗ[ℂ] S (m + n), IsEmbedding φ ∧
+      ∀ f g (x : G (m + n)), φ (f ⊗ₜ[ℂ] g) x =
+        f (0, 0, ((Fin.appendEquiv m n).symm x.2.2.1).1, PUnit.unit) *
+          g (0, 0, ((Fin.appendEquiv m n).symm x.2.2.1).2, PUnit.unit) := by
+  intro S G
+  let pr (g : G (m + n)) : G m × G n :=
+    let a := (Fin.appendEquiv m n).symm g.2.2.1
+    ((0, 0, a.1, PUnit.unit), (0, 0, a.2, PUnit.unit))
+  let π (p : ElementaryCoverPoint 0 0 (m + n) PUnit.{1}) :
+      ElementaryCoverPoint 0 0 m PUnit.{1} × ElementaryCoverPoint 0 0 n PUnit.{1} :=
+    let a := (Fin.appendEquiv m n).symm p.2.1
+    (((0, 0), a.1, PUnit.unit), ((0, 0), a.2, PUnit.unit))
+  let idx (i : ElementarySchwartzIndex 0 0 (m + n)) :
+      ElementarySchwartzIndex 0 0 m × ElementarySchwartzIndex 0 0 n :=
+    let δ := (Fin.appendEquiv m n).symm i.2.2.2
+    ((0, 0, 0, δ.1), (0, 0, 0, δ.2))
+  have hπ : Function.Surjective π := by
+    rintro ⟨⟨x, a, c⟩, ⟨y, b, d⟩⟩
+    refine ⟨((0, 0), Fin.append a b, PUnit.unit), ?_⟩
+    change (((0, 0), ((Fin.appendEquiv m n).symm (Fin.append a b)).1, PUnit.unit),
+      ((0, 0), ((Fin.appendEquiv m n).symm (Fin.append a b)).2, PUnit.unit)) = _
+    rw [show Fin.append a b = Fin.appendEquiv m n (a,b) from rfl, Equiv.symm_apply_apply]
+    exact Prod.ext (Prod.ext (Subsingleton.elim _ _) (Prod.ext rfl (Subsingleton.elim _ _)))
+      (Prod.ext (Subsingleton.elim _ _) (Prod.ext rfl (Subsingleton.elim _ _)))
+  have hi : Function.Surjective idx := by
+    rintro ⟨⟨α, β, γ, δ⟩, ⟨α', β', γ', δ'⟩⟩
+    refine ⟨(0, 0, 0, Fin.append δ δ'), ?_⟩
+    dsimp only [idx]
+    rw [show Fin.append δ δ' = Fin.appendEquiv m n (δ, δ') from rfl, Equiv.symm_apply_apply]
+    exact Prod.ext
+      (Prod.ext (Subsingleton.elim _ _) (Prod.ext (Subsingleton.elim _ _) (Prod.ext (Subsingleton.elim _ _) rfl)))
+      (Prod.ext (Subsingleton.elim _ _) (Prod.ext (Subsingleton.elim _ _) (Prod.ext (Subsingleton.elim _ _) rfl)))
+  have hjet (r : ℕ) (f : G r → ℂ) (i : ElementarySchwartzIndex 0 0 r)
+      (p : ElementaryCoverPoint 0 0 r PUnit.{1}) :
+      elementaryWeightedJet f i p =
+        (∏ k, (p.2.1 k : ℂ) ^ i.2.2.2 k) * f (0, 0, p.2.1, PUnit.unit) := by
+    rcases i with ⟨α, β, γ, δ⟩
+    rcases p with ⟨xt, a, b⟩
+    rw [Subsingleton.elim β 0, Subsingleton.elim γ 0, Subsingleton.elim xt (0, 0),
+      Subsingleton.elim b PUnit.unit]
+    simp only [elementaryWeightedJet, elementarySchwartzMonomial, elementaryPartial_zero,
+      Finset.univ_eq_empty (α := Fin 0), Finset.prod_empty, one_mul]
+    congr 2
+  let : T2Space (S m) := elementarySchwartz_t2
+  let : T2Space (S n) := elementarySchwartz_t2
+  let : PolynormableSpace ℂ (S m) := elementarySchwartz_withSeminorms.toPolynormableSpace
+  have hc := (elementarySchwartz_nuclear_of_finite : IsNuclearTVS (S n)).tensorComparison_right (X := S m)
+  have hj (f : S m) (g : S n) (i : ElementarySchwartzIndex 0 0 (m + n))
+      (p : ElementaryCoverPoint 0 0 (m + n) PUnit.{1}) :
+      elementaryWeightedJet (fun x ↦ f (pr x).1 * g (pr x).2) i p =
+        elementaryWeightedJet f (idx i).1 (π p).1 * elementaryWeightedJet g (idx i).2 (π p).2 := by
+    simp only [hjet, π, idx, pr, Fin.prod_univ_add, Fin.appendEquiv_symm_apply]
+    ring
+  have hsm (f : S m) (g : S n) (a : Fin (m + n) → ℤ) (b : PUnit.{1}) :
+      ContDiff ℝ ∞ (fun x ↦ f (pr (elementaryCover x a b)).1 * g (pr (elementaryCover x a b)).2) := by
+    change ContDiff ℝ ∞ (fun _ : EuclideanSpace ℝ (Fin 0) × EuclideanSpace ℝ (Fin 0) ↦
+      f (pr (0, 0, a, b)).1 * g (pr (0, 0, a, b)).2)
+    exact contDiff_const
+  obtain ⟨φ, he, hp⟩ := elementary_product_tensor pr π idx hπ hi hsm hj hc
+  exact ⟨φ, he, hp⟩
+
+/-- The product of lattice point masses is the point mass of the concatenated coordinates. -/
+private theorem elementaryLattice_append_dense (m n : ℕ)
+    (φ : ProjectiveTensor (ElementarySchwartz 0 0 m PUnit.{1}) (ElementarySchwartz 0 0 n PUnit.{1})
+      →ₗ[ℂ] ElementarySchwartz 0 0 (m + n) PUnit.{1})
+    (hp : ∀ (f : ElementarySchwartz 0 0 m PUnit.{1}) (g : ElementarySchwartz 0 0 n PUnit.{1})
+        (x : ElementaryLieGroup 0 0 (m + n) PUnit.{1}), φ (f ⊗ₜ[ℂ] g) x =
+      f (0, 0, ((Fin.appendEquiv m n).symm x.2.2.1).1, PUnit.unit) *
+        g (0, 0, ((Fin.appendEquiv m n).symm x.2.2.1).2, PUnit.unit)) : DenseRange φ := by
+  refine elementaryLattice_dense_of_pointMass (m + n) φ fun a ↦ ?_
+  let ab := (Fin.appendEquiv m n).symm a
+  obtain ⟨f, hf⟩ := elementaryLattice_pointMass m ab.1
+  obtain ⟨g, hg⟩ := elementaryLattice_pointMass n ab.2
+  refine ⟨f ⊗ₜ[ℂ] g, fun x ↦ ?_⟩
+  rw [hp, hf, hg]
+  have ha : ((Fin.appendEquiv m n).symm x.2.2.1).1 = ab.1 ∧
+      ((Fin.appendEquiv m n).symm x.2.2.1).2 = ab.2 ↔ x.2.2.1 = a := by
+    rw [← Prod.ext_iff, Equiv.apply_eq_iff_eq]
+  simp only [← ha]
+  by_cases h₁ : ((Fin.appendEquiv m n).symm x.2.2.1).1 = ab.1 <;>
+    by_cases h₂ : ((Fin.appendEquiv m n).symm x.2.2.1).2 = ab.2 <;>
+    simp only [h₁, h₂, true_and, false_and, ite_true, ite_false, one_mul, zero_mul, mul_zero]
+
+/-- The completed kernel for the product of two discrete lattices. -/
+private theorem elementaryLattice_append_kernel (m n : ℕ) :
+    let S (r : ℕ) := ElementarySchwartz 0 0 r PUnit.{1}
+    ∃ K : Completion (ProjectiveTensor (S m) (S n)) ≃L[ℂ] S (m + n),
+      ∀ f g (a : Fin m → ℤ) (b : Fin n → ℤ),
+        K (Completion.coe' (α := ProjectiveTensor (S m) (S n)) (f ⊗ₜ[ℂ] g))
+          (0, 0, Fin.append a b, PUnit.unit) =
+          f (0, 0, a, PUnit.unit) * g (0, 0, b, PUnit.unit) := by
+  intro S
+  obtain ⟨φ, he, hp⟩ := elementaryLattice_append_embedding m n
+  have hd := elementaryLattice_append_dense m n φ hp
+  let : T2Space (S (m + n)) := elementarySchwartz_t2
+  let : CompleteSpace (S (m + n)) := elementarySchwartz_complete
+  obtain ⟨K, hK⟩ := schwartzKernel_of_embedding φ he hd
+  refine ⟨K, fun f g a b ↦ ?_⟩
+  let x : ElementaryLieGroup 0 0 (m + n) PUnit.{1} := (0, 0, Fin.append a b, PUnit.unit)
+  refine (congrArg (fun p : S (m + n) ↦ p x) (hK _)).trans ((hp f g x).trans ?_)
+  simp only [x, show Fin.append a b = Fin.appendEquiv m n (a, b) from rfl, Equiv.symm_apply_apply]
+
+
+/-- The lattice kernel theorem in the weighted absolute-sum models. -/
+private theorem rapidDecaySequence_append_kernel (m n : ℕ) :
+    ∃ K : Completion (ProjectiveTensor (RapidDecaySequence m) (RapidDecaySequence n))
+      ≃L[ℂ] RapidDecaySequence (m + n),
+      ∀ f g a b, K (Completion.coe' (α := ProjectiveTensor (RapidDecaySequence m)
+        (RapidDecaySequence n)) (f ⊗ₜ[ℂ] g)) (Fin.append a b) = f a * g b := by
+  let (r : ℕ) : PolynormableSpace ℂ (RapidDecaySequence r) :=
+    rapidDecaySequence_withSeminorms.toPolynormableSpace
+  let (r : ℕ) : PolynormableSpace ℂ (ElementarySchwartz 0 0 r PUnit.{1}) :=
+    elementarySchwartz_withSeminorms.toPolynormableSpace
+  let (r : ℕ) : T2Space (ElementarySchwartz 0 0 r PUnit.{1}) := elementarySchwartz_t2
+  choose e he using fun r ↦ rapidDecaySequence_equiv_elementarySchwartz.{0} (r := r)
+  let (r : ℕ) : T2Space (RapidDecaySequence r) := (e r).symm.toHomeomorph.t2Space
+  obtain ⟨B, hB⟩ := schwartzKernel_transport (e m) (e n)
+  obtain ⟨C, hC⟩ := elementaryLattice_append_kernel m n
+  refine ⟨B.trans (C.trans (e (m + n)).symm), fun f g a b ↦ ?_⟩
+  simp only [ContinuousLinearEquiv.trans_apply, hB]
+  rw [← he (m + n) _ (0, 0, Fin.append a b, PUnit.unit), ContinuousLinearEquiv.apply_symm_apply,
+    hC, he, he]
+
+end
+
+/-- Paper: Lemma D.1.3.7(2), p. 992. Multiplication on separate lattice coordinates
+identifies the r-fold completed projective power of s₁ with sᵣ. -/
+theorem rapidDecaySequence_tensorPower (r : ℕ) :
+    IsSchwartzTensorPower r (RapidDecaySequence 1) (RapidDecaySequence r)
+      (fun f a ↦ f a) (fun u a ↦ ∏ i, u i (fun _ ↦ a i)) := by
+  let S := RapidDecaySequence
+  let E := S 1
+  let : ∀ (d : ℕ), PolynormableSpace ℂ (S d) :=
+    fun _ ↦ rapidDecaySequence_withSeminorms.toPolynormableSpace
+  let : ∀ (d : ℕ), T2Space (S d) := fun d ↦ (rapidDecaySequence_nuclear.{0} d).1
+  have hcomp (d : ℕ) : CompleteSpace (S d) := by
+    have h := (rapidDecaySequence_isFrechet (r := d)).2.2.2
+    rwa [IsUniformAddGroup.rightUniformSpace_eq] at h
+  let : CompleteSpace E := hcomp 1
+  let : CompleteSpace (S 0) := hcomp 0
+  let : ContinuousSMul ℂ E := rapidDecaySequence_withSeminorms.continuousSMul
+  let : ContinuousSMul ℂ (S 0) := rapidDecaySequence_withSeminorms.continuousSMul
+  let ev (d : ℕ) (f : S d) (a : Fin d → ℤ) := f a
+  let evE (f : E) (a : ℤ) := f (fun _ ↦ a)
+  have hinj (d : ℕ) : Function.Injective (ev d) := fun _ _ h ↦ Subtype.ext h
+  obtain ⟨e₀, h₀⟩ := elementarySchwartz_emptyEquiv.{0}
+  obtain ⟨c, hc⟩ := rapidDecaySequence_equiv_elementarySchwartz.{0} (r := 0)
+  refine schwartzPower_of_kernels S ev evE hinj (e₀.trans c.symm)
+    (fun a ↦ ?_) (fun d ↦ ?_) r
+  · change c.symm (e₀ 1) a = 1
+    rw [← hc (c.symm (e₀ 1)) (0, 0, a, PUnit.unit), c.apply_symm_apply]
+    exact h₀ _
+  · obtain ⟨K, hK⟩ := rapidDecaySequence_append_kernel d 1
+    exact ⟨K, fun f g a b ↦ hK f g a (fun _ ↦ b)⟩
+
+end TensorPowers
+
+/-- Paper: Lemma D.1.3.7(3), p. 992. The strong dual of the elementary Schwartz
 space is complete. Completeness of the Schwartz space is part of Lemma D.1.3.5(2). -/
 theorem elementarySchwartz_strongDual_complete :
     CompleteSpace (StrongDual ℂ (ElementarySchwartz m n r F)) := by
@@ -7474,7 +10481,7 @@ theorem elementarySchwartz_strongDual_complete :
     (withGeneratingSeminorms_spec _ _).firstCountableTopology
   infer_instance
 
-/-- Paper: Lemma D.1.3.7(3), p. 753. Evaluation gives a linear topological
+/-- Paper: Lemma D.1.3.7(3), p. 992. Evaluation gives a linear topological
 isomorphism from the elementary Schwartz space to its strong double dual. -/
 theorem elementarySchwartz_reflexive :
     ∃ e : ElementarySchwartz m n r F ≃L[ℂ] StrongDual ℂ (StrongDual ℂ (ElementarySchwartz m n r F)),
@@ -7488,7 +10495,7 @@ theorem elementarySchwartz_reflexive :
     ⟨isEmbedding_strongBidual_eval, surjective_strongBidual_eval⟩
   exact ⟨.ofIsHomeomorph (.ofBijective j hj.bijective) hj, fun _ _ ↦ rfl⟩
 
-/-- Paper: Lemma D.1.3.7(3), p. 753. Evaluation gives a linear topological
+/-- Paper: Lemma D.1.3.7(3), p. 992. Evaluation gives a linear topological
 isomorphism from the strong dual to its own strong double dual. -/
 theorem elementarySchwartz_strongDual_reflexive :
     let D := StrongDual ℂ (ElementarySchwartz m n r F)
@@ -7498,7 +10505,7 @@ theorem elementarySchwartz_strongDual_reflexive :
   change L (e.symm M) = M L
   rw [← he, e.apply_symm_apply]
 
-/-- Paper: Lemma D.1.3.7(3), p. 753. Closed bounded subsets of the elementary
+/-- Paper: Lemma D.1.3.7(3), p. 992. Closed bounded subsets of the elementary
 Schwartz space are compact. -/
 theorem elementarySchwartz_isCompact_of_isClosed_isVonNBounded
     {A : Set (ElementarySchwartz m n r F)} (hA : IsClosed A) (hb : IsVonNBounded ℂ A) :
@@ -7506,7 +10513,7 @@ theorem elementarySchwartz_isCompact_of_isClosed_isVonNBounded
   have := (elementarySchwartz_frechet_montel (m := m) (n := n) (r := r) (F := F)).2
   exact MontelSpace.isCompact_of_isClosed_of_isVonNBounded ℂ hA hb
 
-/-- Paper: Lemma D.1.3.7(3), p. 753. Closed bounded subsets of the strong dual
+/-- Paper: Lemma D.1.3.7(3), p. 992. Closed bounded subsets of the strong dual
 of the elementary Schwartz space are compact. -/
 theorem elementarySchwartz_strongDual_isCompact_of_isClosed_isVonNBounded
     {A : Set (StrongDual ℂ (ElementarySchwartz m n r F))}
@@ -7519,12 +10526,12 @@ theorem elementarySchwartz_strongDual_isCompact_of_isClosed_isVonNBounded
   have : MontelSpace ℂ (StrongDual ℂ E) := montelSpace_strongDual
   exact MontelSpace.isCompact_of_isClosed_of_isVonNBounded ℂ hA hb
 
-/-- Paper: Lemma D.1.3.7(3), p. 753. The elementary Schwartz space is barrelled. -/
+/-- Paper: Lemma D.1.3.7(3), p. 992. The elementary Schwartz space is barrelled. -/
 theorem elementarySchwartz_barrelled : BarrelledSpace ℂ (ElementarySchwartz m n r F) :=
   isFrechetTVS_barrelled (elementarySchwartz_frechet_montel (m := m) (n := n) (r := r) (F := F)).1
 
 open scoped ComplexOrder in
-/-- Paper: Lemma D.1.3.7(3), p. 753. The strong dual of the elementary Schwartz
+/-- Paper: Lemma D.1.3.7(3), p. 992. The strong dual of the elementary Schwartz
 space is barrelled. -/
 theorem elementarySchwartz_strongDual_barrelled :
     BarrelledSpace ℂ (StrongDual ℂ (ElementarySchwartz m n r F)) := by
@@ -7565,10 +10572,485 @@ theorem elementarySchwartz_strongDual_barrelled :
   have hx : x ∈ A := fun ψ hψ ↦ hl ψ hψ
   exact (not_lt_of_ge (mem_ball_zero_iff.mp (hL hx)).le) hlt
 
--- TODO(later): needs §C.2.4 for the nuclearity of the Schwartz space and its
--- strong dual in Lemma D.1.3.7(3).
--- TODO(later): needs §C.5.1 (Theorem C.5.1.30(4)) for the vector-valued Schwartz
--- identifications used to define distribution tensor products in Remark D.1.3.8.
+/-- Paper: Lemma D.1.3.7(3), p. 992. The strong dual of the elementary Schwartz
+space is nuclear. -/
+theorem elementarySchwartz_strongDual_nuclear [AddCommGroup F] :
+    IsNuclearTVS (StrongDual ℂ (ElementarySchwartz m n r F)) := by
+  let : TopologicalSpace F := ⊥
+  let : DiscreteTopology F := discreteTopology_bot F
+  exact (isNuclearTVS_strongDual_iff elementarySchwartz_isFrechet).mpr
+    elementarySchwartz_nuclear_of_finite
+
+section DistributionTensors
+
+attribute [local instance] uniformContinuousConstSMul_of_continuousConstSMul
+
+-- TODO(later): The vector-valued Schwartz space in (D.1.3.21) needs the section
+-- isomorphisms of Theorem C.5.1.30(4). The scalar contractions below use their
+-- pointwise characterizations.
+
+/-- Paper: Remark D.1.3.8, p. 993. A continuous linear map on the completed projective
+product of two strong duals gives the distribution tensor if, on pure tensors, it acts
+by either order of contraction of the test function. Products of equicontinuous
+families are equicontinuous on the product test space. -/
+def IsDistributionTensorMap {E F P X Y : Type*}
+    [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
+    [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]
+    [AddCommGroup P] [Module ℂ P] [TopologicalSpace P]
+    (evE : E → X → ℂ) (evF : F → Y → ℂ) (evP : P → X → Y → ℂ)
+    (L : UniformSpace.Completion (ProjectiveTensor (StrongDual ℂ E) (StrongDual ℂ F)) →L[ℂ]
+      StrongDual ℂ P) : Prop :=
+  let tensor (T : StrongDual ℂ E) (S : StrongDual ℂ F) := L (UniformSpace.Completion.coe'
+    (α := ProjectiveTensor (StrongDual ℂ E) (StrongDual ℂ F)) (T ⊗ₜ[ℂ] S))
+  (∀ S : StrongDual ℂ F, ∃ row : P →L[ℂ] E, ∀ p : P,
+    (∀ x, ∃ v : F, (∀ y, evF v y = evP p x y) ∧ evE (row p) x = S v) ∧
+    ∀ T : StrongDual ℂ E, tensor T S p = T (row p)) ∧
+  (∀ T : StrongDual ℂ E, ∃ col : P →L[ℂ] F, ∀ p : P,
+    (∀ y, ∃ u : E, (∀ x, evE u x = evP p x y) ∧ evF (col p) y = T u) ∧
+    ∀ S : StrongDual ℂ F, tensor T S p = S (col p)) ∧
+  ∀ (A : Set (StrongDual ℂ E)) (B : Set (StrongDual ℂ F)),
+    EquicontinuousAt (fun t : A ↦ (t.val : E → ℂ)) 0 →
+    EquicontinuousAt (fun s : B ↦ (s.val : F → ℂ)) 0 →
+    EquicontinuousAt (fun ts : A × B ↦ (tensor ts.1.val ts.2.val : P → ℂ)) 0
+
+/-- Paper: Remark D.1.3.8, p. 993. The tensor of point evaluations at x and y
+evaluates a product-space test function at (x,y). -/
+theorem IsDistributionTensorMap.pointEvaluations {E F P X Y : Type*}
+    [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
+    [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]
+    [AddCommGroup P] [Module ℂ P] [TopologicalSpace P]
+    {evE : E → X → ℂ} {evF : F → Y → ℂ} {evP : P → X → Y → ℂ}
+    {L} (hL : IsDistributionTensorMap evE evF evP L) {x : X} {y : Y}
+    (T : StrongDual ℂ E) (hx : ∀ u, T u = evE u x)
+    (S : StrongDual ℂ F) (hy : ∀ v, S v = evF v y) (p : P) :
+    L (UniformSpace.Completion.coe' (α := ProjectiveTensor (StrongDual ℂ E) (StrongDual ℂ F))
+      (T ⊗ₜ[ℂ] S)) p = evP p x y := by
+  obtain ⟨row, hrow⟩ := hL.1 S
+  obtain ⟨v, hv, hr⟩ := (hrow p).1 x
+  calc
+    _ = T (row p) := (hrow p).2 T
+    _ = evE (row p) x := hx _
+    _ = S v := hr
+    _ = evF v y := hy v
+    _ = evP p x y := hv y
+
+section
+
+open UniformSpace
+
+/-- A continuous linear functional on a completed projective tensor is determined
+by its values on the elementary tensors. -/
+private theorem schwartzKernel_dual_ext {E F : Type*} [AddCommGroup E] [Module ℂ E]
+    [TopologicalSpace E] [AddCommGroup F] [Module ℂ F] [TopologicalSpace F]
+    {L M : StrongDual ℂ (Completion (ProjectiveTensor E F))}
+    (h : ∀ x y, L (Completion.coe' (α := ProjectiveTensor E F) (x ⊗ₜ[ℂ] y)) =
+      M (Completion.coe' (α := ProjectiveTensor E F) (x ⊗ₜ[ℂ] y))) : L = M := by
+  let Q := ProjectiveTensor E F
+  let j : Q →L[ℂ] Completion Q := Completion.toComplL
+  have he : (L.comp j).toLinearMap = (M.comp j).toLinearMap := TensorProduct.ext' h
+  exact DFunLike.ext _ _ (Completion.ext' L.continuous M.continuous
+    fun z : Q ↦ DFunLike.congr_fun he z)
+
+/-- Contracting one of the two test-space factors is continuous on the completed tensor. -/
+private theorem schwartzKernel_right_contract {E F : Type*}
+    [AddCommGroup E] [Module ℂ E] [UniformSpace E] [IsUniformAddGroup E]
+    [ContinuousSMul ℂ E] [PolynormableSpace ℂ E] [T2Space E] [CompleteSpace E]
+    [AddCommGroup F] [Module ℂ F] [TopologicalSpace F] [PolynormableSpace ℂ F] [T2Space F]
+    (S : StrongDual ℂ F) :
+    ∃ R : Completion (ProjectiveTensor E F) →L[ℂ] E,
+      ∀ x y, R (Completion.coe' (α := ProjectiveTensor E F) (x ⊗ₜ[ℂ] y)) = S y • x := by
+  let b : E →ₗ[ℂ] F →ₗ[ℂ] E :=
+    LinearMap.mk₂ ℂ (fun x y ↦ S y • x)
+      (fun _ _ _ ↦ smul_add ..) (fun _ _ _ ↦ smul_comm ..)
+      (fun _ _ _ ↦ by rw [map_add, add_smul])
+      (fun c x y ↦ by simp only [map_smul, smul_eq_mul, mul_smul])
+  let T : ProjectiveTensor E F →ₗ[ℂ] E := TensorProduct.lift b
+  have ht (x : E) (y : F) : T (x ⊗ₜ[ℂ] y) = S y • x := TensorProduct.lift.tmul (f' := b) x y
+  let L : ProjectiveTensor E F →L[ℂ] E := ⟨T, (continuous_projectiveTensor_iff T).mpr (by
+    simp only [ht]
+    exact (S.continuous.comp continuous_snd).smul continuous_fst)⟩
+  exact ⟨L.fromCompletion, fun x y ↦ (L.fromCompletion_apply_coe _).trans (ht x y)⟩
+
+/-- The two uncurried contractions agree because both give the same product
+of scalar evaluations on pure tensors. -/
+private theorem schwartzKernel_left_contract {E F : Type*}
+    [AddCommGroup E] [Module ℂ E] [TopologicalSpace E] [PolynormableSpace ℂ E] [T2Space E]
+    [AddCommGroup F] [Module ℂ F] [UniformSpace F] [IsUniformAddGroup F]
+    [ContinuousSMul ℂ F] [PolynormableSpace ℂ F] [T2Space F] [CompleteSpace F]
+    (T : StrongDual ℂ E) :
+    ∃ R : Completion (ProjectiveTensor E F) →L[ℂ] F,
+      ∀ x y, R (Completion.coe' (α := ProjectiveTensor E F) (x ⊗ₜ[ℂ] y)) = T x • y := by
+  let b : E →ₗ[ℂ] F →ₗ[ℂ] F :=
+    LinearMap.mk₂ ℂ (fun x y ↦ T x • y)
+      (fun _ _ _ ↦ by rw [map_add, add_smul])
+      (fun _ _ _ ↦ by simp only [map_smul, smul_eq_mul, mul_smul])
+      (fun _ _ _ ↦ smul_add ..) (fun _ _ _ ↦ smul_comm ..)
+  let A : ProjectiveTensor E F →ₗ[ℂ] F := TensorProduct.lift b
+  have ha (x : E) (y : F) : A (x ⊗ₜ[ℂ] y) = T x • y := TensorProduct.lift.tmul (f' := b) x y
+  let L : ProjectiveTensor E F →L[ℂ] F := ⟨A, (continuous_projectiveTensor_iff A).mpr (by
+    simp only [ha]
+    exact (T.continuous.comp continuous_fst).smul continuous_snd)⟩
+  exact ⟨L.fromCompletion, fun x y ↦ (L.fromCompletion_apply_coe _).trans (ha x y)⟩
+
+end
+
+section
+
+open UniformSpace
+open scoped ComplexOrder
+
+/-- A bilinear family of functionals with the pure-tensor evaluation rule is
+jointly continuous for the strong topologies when bounded sets admit rectangles. -/
+private theorem schwartzKernel_strong_continuous {E F : Type*}
+    [AddCommGroup E] [Module ℂ E] [UniformSpace E] [IsUniformAddGroup E]
+    [PolynormableSpace ℂ E] [T2Space E]
+    [AddCommGroup F] [Module ℂ F] [UniformSpace F] [IsUniformAddGroup F]
+    [PolynormableSpace ℂ F] [T2Space F]
+    (hE : IsFrechetTVS E) (hF : IsFrechetTVS F)
+    (b : StrongDual ℂ E →ₗ[ℂ] StrongDual ℂ F →ₗ[ℂ]
+      StrongDual ℂ (Completion (ProjectiveTensor E F)))
+    (hb : ∀ T S x y, b T S (Completion.coe' (α := ProjectiveTensor E F) (x ⊗ₜ[ℂ] y)) =
+      T x * S y)
+    (hsep₁ : ∀ S, Continuous (fun T ↦ b T S))
+    (hsep₂ : ∀ T, Continuous (fun S ↦ b T S))
+    (hrect : ∀ B : Set (Completion (ProjectiveTensor E F)), IsVonNBounded ℂ B →
+      IsRelativelyCompact B) :
+    Continuous (fun p : StrongDual ℂ E × StrongDual ℂ F ↦ b p.1 p.2) := by
+  let P := Completion (ProjectiveTensor E F)
+  let f (p : StrongDual ℂ E × StrongDual ℂ F) := b p.1 p.2
+  have h0 : ContinuousAt f 0 := by
+    rw [ContinuousAt, show f 0 = 0 by simp [f], ContinuousLinearMap.nhds_zero_eq_of_basis
+      (E := P) (σ := RingHom.id ℂ) Metric.nhds_basis_closedBall]
+    simp only [tendsto_iInf, tendsto_principal]
+    intro B hB ε hε
+    obtain ⟨U, V, hU, hV, hsub⟩ := completedProjectiveTensor_bounded_rectangle hE hF (hrect B hB)
+    have hsmall₁ := ContinuousLinearMap.eventually_nhds_zero_mapsTo (σ := RingHom.id ℂ) hU
+      (Metric.closedBall_mem_nhds (0 : ℂ) hε)
+    have hsmall₂ := ContinuousLinearMap.eventually_nhds_zero_mapsTo (σ := RingHom.id ℂ) hV
+      (Metric.closedBall_mem_nhds (0 : ℂ) zero_lt_one)
+    let W := StrongDual ℂ E × StrongDual ℂ F
+    have hn₁ := (continuous_fst.continuousAt (x := (0 : W))).preimage_mem_nhds hsmall₁
+    have hn₂ := (continuous_snd.continuousAt (x := (0 : W))).preimage_mem_nhds hsmall₂
+    filter_upwards [hn₁, hn₂] with p hp₁ hp₂
+    let K := Metric.closedBall (0 : ℂ) ε
+    have hK : AbsConvex ℂ K :=
+      ⟨balanced_closedBall_zero,
+        (convex_RCLike_iff_convex_real (K := ℂ)).mpr (convex_closedBall _ _)⟩
+    have hpre : AbsConvex ℂ (f p ⁻¹' K) :=
+      ⟨hK.1.mulActionHom_preimage (f p).toLinearMap.toDistribMulActionHom.toMulActionHom,
+        hK.2.linear_preimage (f p).toLinearMap⟩
+    refine hsub.trans (closedAbsConvexHull_min ?_ hpre
+      (Metric.isClosed_closedBall.preimage (f p).continuous))
+    rintro _ ⟨x, hx, y, hy, rfl⟩
+    change f p _ ∈ K
+    have hx' : ‖p.1 x‖ ≤ ε := mem_closedBall_zero_iff.mp (hp₁ hx)
+    have hy' : ‖p.2 y‖ ≤ 1 := mem_closedBall_zero_iff.mp (hp₂ hy)
+    rw [mem_closedBall_zero_iff, show f p _ = p.1 x * p.2 y from hb _ _ _ _, norm_mul]
+    exact (mul_le_of_le_one_right (norm_nonneg _) hy').trans hx'
+  refine continuous_iff_continuousAt.mpr fun a ↦ ?_
+  let shift : StrongDual ℂ E × StrongDual ℂ F → StrongDual ℂ E × StrongDual ℂ F := fun p ↦ p - a
+  have hs : ContinuousAt shift a := (continuous_id.sub continuous_const).continuousAt
+  have ha : shift a = 0 := sub_self a
+  have h₁ := (hsep₁ a.2).continuousAt.comp (continuous_fst.continuousAt.comp hs)
+  have h₂ := (hsep₂ a.1).continuousAt.comp (continuous_snd.continuousAt (x := a))
+  refine (((h0.comp_of_eq hs ha).add h₁).add h₂).congr (Eventually.of_forall fun p ↦ ?_)
+  change b (p.1 - a.1) (p.2 - a.2) + b (p.1 - a.1) a.2 + b a.1 p.2 = b p.1 p.2
+  rw [← map_add, sub_add_cancel, ← LinearMap.add_apply, ← map_add, sub_add_cancel]
+
+/-- Equicontinuous families give tensor functionals bounded by a single
+projective seminorm, which extends to the completion. -/
+private theorem schwartzKernel_equicontinuous {E F : Type*}
+    [AddCommGroup E] [Module ℂ E] [UniformSpace E] [IsUniformAddGroup E]
+    [ContinuousSMul ℂ E] [PolynormableSpace ℂ E] [T2Space E]
+    [AddCommGroup F] [Module ℂ F] [UniformSpace F] [IsUniformAddGroup F]
+    [ContinuousSMul ℂ F] [PolynormableSpace ℂ F] [T2Space F]
+    {I J : Type*} (T : I → StrongDual ℂ E) (S : J → StrongDual ℂ F)
+    (hT : EquicontinuousAt (fun i ↦ (T i : E → ℂ)) 0)
+    (hS : EquicontinuousAt (fun j ↦ (S j : F → ℂ)) 0)
+    (D : I × J → StrongDual ℂ (Completion (ProjectiveTensor E F)))
+    (hD : ∀ i j x y, D (i, j)
+      (Completion.coe' (α := ProjectiveTensor E F) (x ⊗ₜ[ℂ] y)) = T i x * S j y) :
+    EquicontinuousAt (fun ij ↦ (D ij : Completion (ProjectiveTensor E F) → ℂ)) 0 := by
+  let U := ProjectiveTensor E F
+  obtain ⟨p, hp, hTp⟩ := (((norm_withSeminorms ℂ ℂ).equicontinuous_tfae
+    (fun i ↦ (T i).toLinearMap)).out 1 4 (h₁ := rfl) (h₂ := rfl)).mp hT ()
+  obtain ⟨q, hq, hSq⟩ := (((norm_withSeminorms ℂ ℂ).equicontinuous_tfae
+    (fun j ↦ (S j).toLinearMap)).out 1 4 (h₁ := rfl) (h₂ := rfl)).mp hS ()
+  obtain ⟨P, hP, htop⟩ := projectiveTensor_has_factorSeminorms (E := E) (F := F)
+  let r : Seminorm ℂ U := P (⟨p, hp⟩, ⟨q, hq⟩)
+  have hr : Continuous r := htop.continuous_seminorm _
+  have hbound (ij : I × J) (z : U) : ‖D ij (Completion.coe' z)‖ ≤ r z := by
+    let j : U →L[ℂ] Completion U := Completion.toComplL
+    let s := (normSeminorm ℂ ℂ).comp ((D ij).comp j).toLinearMap
+    change s z ≤ r z
+    have hpure (x : E) (y : F) : s (x ⊗ₜ[ℂ] y) ≤ p x * q y := by
+      change ‖D ij (Completion.coe' (α := U) (x ⊗ₜ[ℂ] y))‖ ≤ _
+      rw [show ij = (ij.1, ij.2) from rfl, hD, norm_mul]
+      exact mul_le_mul (hTp ij.1 x) (hSq ij.2 y) (norm_nonneg _) (apply_nonneg _ _)
+    rw [show r z = _ from hP _ _]
+    refine le_csInf ?_ ?_
+    · have hz : ∃ l : List (E × F), (l.map (fun xy ↦ xy.1 ⊗ₜ[ℂ] xy.2)).sum = z := by
+        change E ⊗[ℂ] F at z
+        induction z using TensorProduct.inductionOn with
+        | tmul x y => exact ⟨[(x, y)], by simp⟩
+        | add x y hx hy =>
+          obtain ⟨l, rfl⟩ := hx
+          obtain ⟨k, rfl⟩ := hy
+          exact ⟨l ++ k, by simp⟩
+      obtain ⟨l, hl⟩ := hz
+      exact ⟨_, l, hl, rfl⟩
+    · rintro _ ⟨l, rfl, rfl⟩
+      induction l with
+      | nil => exact le_of_eq (map_zero s)
+      | cons xy l ih =>
+        exact (map_add_le_add s _ _).trans (add_le_add (hpure xy.1 xy.2) ih)
+  have hur := Seminorm.uniformContinuous_of_continuousAt_zero hr.continuousAt
+  let R := Completion.extension (⇑r)
+  have hR : Continuous R := Completion.continuous_extension
+  have hval (z : U) : R (Completion.coe' z) = r z := Completion.extension_coe hur z
+  have hnorm (ij : I × J) (z : Completion U) : ‖D ij z‖ ≤ R z :=
+    Completion.induction_on z (isClosed_le (D ij).continuous.norm hR)
+      fun x ↦ (hbound ij x).trans_eq (hval x).symm
+  have hzero : R 0 = 0 := (hval 0).trans (map_zero r)
+  apply Metric.equicontinuousAt_of_continuity_modulus R (hzero ▸ hR.tendsto 0)
+  exact Eventually.of_forall fun z ij ↦ by simpa only [map_zero, dist_zero_left] using hnorm ij z
+
+/-- The binary kernel identifies restrictions to rows and columns with contraction
+against scalar evaluations, and supplies a completed tensor map on the strong duals. -/
+private theorem distributionTensor_of_kernel {E F P X Y : Type*}
+    [AddCommGroup E] [Module ℂ E] [UniformSpace E] [IsUniformAddGroup E]
+    [ContinuousSMul ℂ E] [PolynormableSpace ℂ E] [T2Space E] [CompleteSpace E]
+    [AddCommGroup F] [Module ℂ F] [UniformSpace F] [IsUniformAddGroup F]
+    [ContinuousSMul ℂ F] [PolynormableSpace ℂ F] [T2Space F] [CompleteSpace F]
+    [AddCommGroup P] [Module ℂ P] [UniformSpace P] [IsUniformAddGroup P] [ContinuousSMul ℂ P]
+    [T2Space P] [CompleteSpace (StrongDual ℂ P)]
+    [PolynormableSpace ℂ (StrongDual ℂ P)] [PolynormableSpace ℂ (StrongDual ℂ E)]
+    [PolynormableSpace ℂ (StrongDual ℂ F)]
+    (hE : IsFrechetTVS E) (hF : IsFrechetTVS F) (hP : MontelSpace ℂ P)
+    (δE : X → StrongDual ℂ E) (δF : Y → StrongDual ℂ F) (δP : X → Y → StrongDual ℂ P)
+    (e : Completion (ProjectiveTensor E F) ≃L[ℂ] P)
+    (he : ∀ a b x y, δP x y (e (Completion.coe' (α := ProjectiveTensor E F) (a ⊗ₜ[ℂ] b))) =
+      δE x a * δF y b) :
+    ∃ L, IsDistributionTensorMap (fun a x ↦ δE x a) (fun b y ↦ δF y b)
+      (fun p x y ↦ δP x y p) L := by
+  let Q := Completion (ProjectiveTensor E F)
+  choose row hrow using fun S : StrongDual ℂ F ↦ schwartzKernel_right_contract (E := E) S
+  choose col hcol using fun T : StrongDual ℂ E ↦ schwartzKernel_left_contract (F := F) T
+  have hcomm (T : StrongDual ℂ E) (S : StrongDual ℂ F) :
+      T.comp (row S) = S.comp (col T) := by
+    apply schwartzKernel_dual_ext
+    intro a b
+    simp only [ContinuousLinearMap.comp_apply, hrow, hcol, map_smul, smul_eq_mul, mul_comm]
+  let b : StrongDual ℂ E →ₗ[ℂ] StrongDual ℂ F →ₗ[ℂ] StrongDual ℂ Q :=
+    LinearMap.mk₂ ℂ (fun T S ↦ T.comp (row S))
+      (fun _ _ _ ↦ rfl) (fun _ _ _ ↦ rfl)
+      (fun T S S' ↦ by simp_rw [hcomm]; rfl)
+      (fun c T S ↦ by simp_rw [hcomm]; rfl)
+  have hb (T : StrongDual ℂ E) (S : StrongDual ℂ F) (x : E) (y : F) :
+      b T S (Completion.coe' (α := ProjectiveTensor E F) (x ⊗ₜ[ℂ] y)) = T x * S y := by
+    change T (row S (Completion.coe' (α := ProjectiveTensor E F) (x ⊗ₜ[ℂ] y))) = _
+    rw [hrow, map_smul, smul_eq_mul, mul_comm]
+  have hrect (B : Set Q) (hB : IsVonNBounded ℂ B) : IsRelativelyCompact B := by
+    have hK := hP.heine_borel (closure (e '' B)) isClosed_closure
+      (hB.image e.toContinuousLinearMap).closure
+    have hsub : B ⊆ e.symm '' closure (e '' B) :=
+      fun z hz ↦ ⟨e z, subset_closure (mem_image_of_mem e hz), e.symm_apply_apply z⟩
+    exact ((hK.image e.symm.continuous).closure_of_subset hsub)
+  have hbc := schwartzKernel_strong_continuous hE hF b hb
+    (fun S ↦ (ContinuousLinearMap.precomp ℂ (row S)).continuous)
+    (fun T ↦ (ContinuousLinearMap.precomp ℂ (col T)).continuous.congr fun S ↦ (hcomm T S).symm)
+    hrect
+  let post : StrongDual ℂ Q →L[ℂ] StrongDual ℂ P := ContinuousLinearMap.precomp ℂ e.symm.toContinuousLinearMap
+  let A : ProjectiveTensor (StrongDual ℂ E) (StrongDual ℂ F) →ₗ[ℂ] StrongDual ℂ P :=
+    post.toLinearMap.comp (TensorProduct.lift b)
+  have hA (T : StrongDual ℂ E) (S : StrongDual ℂ F) : A (T ⊗ₜ[ℂ] S) = post (b T S) :=
+    congrArg post (TensorProduct.lift.tmul (f' := b) T S)
+  let L₀ : ProjectiveTensor (StrongDual ℂ E) (StrongDual ℂ F) →L[ℂ] StrongDual ℂ P :=
+    ⟨A, (continuous_projectiveTensor_iff A).mpr (by
+      simp only [hA]
+      exact post.continuous.comp hbc)⟩
+  let L := L₀.fromCompletion
+  have hL (T : StrongDual ℂ E) (S : StrongDual ℂ F) :
+      L (Completion.coe' (α := ProjectiveTensor (StrongDual ℂ E) (StrongDual ℂ F))
+        (T ⊗ₜ[ℂ] S)) = post (b T S) := (L₀.fromCompletion_apply_coe _).trans
+      (hA T S)
+  have hval (x : X) (y : Y) : b (δE x) (δF y) = (δP x y).comp e.toContinuousLinearMap := by
+    apply schwartzKernel_dual_ext
+    intro a b
+    exact (hb _ _ _ _).trans (he a b x y).symm
+  refine ⟨L, ?_, ?_, ?_⟩
+  · intro S
+    refine ⟨(row S).comp e.symm.toContinuousLinearMap, fun p ↦ ⟨fun x ↦ ?_, fun T ↦ ?_⟩⟩
+    · refine ⟨col (δE x) (e.symm p), fun y ↦ ?_, ?_⟩
+      · have h := DFunLike.congr_fun (hcomm (δE x) (δF y)).symm (e.symm p)
+        change δF y (col (δE x) (e.symm p)) = δP x y p
+        rw [show δF y (col (δE x) (e.symm p)) = b (δE x) (δF y) (e.symm p) from h,
+          hval]
+        exact congrArg (δP x y) (e.apply_symm_apply p)
+      · exact DFunLike.congr_fun (hcomm (δE x) S) _
+    · exact DFunLike.congr_fun (hL T S) p
+  · intro T
+    refine ⟨(col T).comp e.symm.toContinuousLinearMap, fun p ↦ ⟨fun y ↦ ?_, fun S ↦ ?_⟩⟩
+    · refine ⟨row (δF y) (e.symm p), fun x ↦ ?_, ?_⟩
+      · change b (δE x) (δF y) (e.symm p) = _
+        rw [hval]
+        exact congrArg (δP x y) (e.apply_symm_apply p)
+      · exact DFunLike.congr_fun (hcomm T (δF y)).symm _
+    · exact (DFunLike.congr_fun (hL T S) p).trans (DFunLike.congr_fun (hcomm T S) _)
+  · intro U V hU hV
+    have heq := schwartzKernel_equicontinuous (fun t : U ↦ t.val) (fun s : V ↦ s.val)
+      hU hV (fun ij : U × V ↦ b ij.1.val ij.2.val) (fun _ _ ↦ hb _ _)
+    intro W hW
+    have h := (e.symm.continuous.tendsto' 0 0 (map_zero _)).eventually (heq W hW)
+    filter_upwards [h] with p hp ij
+    let t : ProjectiveTensor (StrongDual ℂ E) (StrongDual ℂ F) := ij.1.val ⊗ₜ[ℂ] ij.2.val
+    change (L (Completion.coe' t) 0, L (Completion.coe' t) p) ∈ W
+    have ht : L (Completion.coe' t) = post (b ij.1.val ij.2.val) := hL _ _
+    rw [ht, map_zero]
+    change (0, b ij.1.val ij.2.val (e.symm p)) ∈ W
+    simpa only [map_zero] using hp ij
+
+end
+
+section
+
+open UniformSpace
+
+/-- For nuclear Fréchet test spaces the dual topologies, completeness, and
+compactness of closures of bounded test sets provide the kernel hypotheses. -/
+private theorem distributionTensor_of_nuclear_kernel {E F P X Y : Type*}
+    [AddCommGroup E] [Module ℂ E] [UniformSpace E] [IsUniformAddGroup E]
+    [AddCommGroup F] [Module ℂ F] [UniformSpace F] [IsUniformAddGroup F]
+    [AddCommGroup P] [Module ℂ P] [UniformSpace P] [IsUniformAddGroup P]
+    (hE : IsFrechetTVS E ∧ IsNuclearTVS.{0} E)
+    (hF : IsFrechetTVS F ∧ IsNuclearTVS.{0} F)
+    (hP : IsFrechetTVS P ∧ IsNuclearTVS.{0} P)
+    (evE : E → X → ℂ) (evF : F → Y → ℂ) (evP : P → X → Y → ℂ)
+    (hδE : ∀ x, ∃ δ : StrongDual ℂ E, ∀ f, δ f = evE f x)
+    (hδF : ∀ y, ∃ δ : StrongDual ℂ F, ∀ f, δ f = evF f y)
+    (hδP : ∀ x y, ∃ δ : StrongDual ℂ P, ∀ f, δ f = evP f x y)
+    (kernel : ∃ e : Completion (ProjectiveTensor E F) ≃L[ℂ] P,
+      ∀ a b x y, evP (e (Completion.coe' (α := ProjectiveTensor E F) (a ⊗ₜ[ℂ] b))) x y =
+        evE a x * evF b y) :
+    ∃ L, IsDistributionTensorMap evE evF evP L := by
+  obtain ⟨hE, nE⟩ := hE
+  obtain ⟨hF, nF⟩ := hF
+  obtain ⟨hP, nP⟩ := hP
+  obtain ⟨e, he⟩ := kernel
+  let : T2Space E := nE.1
+  let : T2Space F := nF.1
+  let : T2Space P := nP.1
+  let : PolynormableSpace ℂ E := nE.2.1
+  let : PolynormableSpace ℂ F := nF.2.1
+  let : PolynormableSpace ℂ P := nP.2.1
+  let : ContinuousSMul ℂ E := PolynormableSpace.continuousSMul ℂ E
+  let : ContinuousSMul ℂ F := PolynormableSpace.continuousSMul ℂ F
+  let : ContinuousSMul ℂ P := PolynormableSpace.continuousSMul ℂ P
+  let : PolynormableSpace ℂ (StrongDual ℂ E) := ((isNuclearTVS_strongDual_iff hE).mpr nE).2.1
+  let : PolynormableSpace ℂ (StrongDual ℂ F) := ((isNuclearTVS_strongDual_iff hF).mpr nF).2.1
+  let : PolynormableSpace ℂ (StrongDual ℂ P) := ((isNuclearTVS_strongDual_iff hP).mpr nP).2.1
+  let : TopologicalSpace.MetrizableSpace P := hP.2.2.1
+  let : CompleteSpace (StrongDual ℂ P) := inferInstance
+  have hEc := hE.2.2.2
+  have hFc := hF.2.2.2
+  let : CompleteSpace E := by rwa [IsUniformAddGroup.rightUniformSpace_eq] at hEc
+  let : CompleteSpace F := by rwa [IsUniformAddGroup.rightUniformSpace_eq] at hFc
+  choose δE hδE using hδE
+  choose δF hδF using hδF
+  choose δP hδP using hδP
+  obtain ⟨L, hL⟩ := distributionTensor_of_kernel hE hF
+    (montelSpace_of_schwartz_frechet hP (isSchwartzTVS_of_isNuclearTVS nP)) δE δF δP e
+    (fun a b x y ↦ by rw [hδE, hδF, hδP, he])
+  exact ⟨L, by simpa only [hδE, hδF, hδP] using hL⟩
+
+/-- Euclidean Schwartz spaces are nuclear Fréchet spaces. -/
+private theorem euclideanSchwartz_frechet_nuclear_local (d : ℕ) :
+    IsFrechetTVS (SchwartzMap (EuclideanSpace ℝ (Fin d)) ℂ) ∧
+      IsNuclearTVS.{0} (SchwartzMap (EuclideanSpace ℝ (Fin d)) ℂ) := by
+  let X := EuclideanSpace ℝ (Fin d)
+  let S := SchwartzMap X ℂ
+  let : CompleteSpace S := completeSpace_schwartzMap
+  let : PolynormableSpace ℂ S := (schwartz_withSeminorms ℂ X ℂ).toPolynormableSpace
+  have : (uniformity S).IsCountablyGenerated := by
+    rw [uniformity_eq_comap_nhds_zero S]
+    infer_instance
+  obtain ⟨e, _⟩ := elementarySchwartz_tensorRealFactor_equiv d
+  refine ⟨⟨inferInstance, inferInstance, UniformSpace.metrizableSpace, ?_⟩,
+    nuclear_of_equiv e.symm elementarySchwartz_nuclear_of_finite⟩
+  rw [IsUniformAddGroup.rightUniformSpace_eq]
+  infer_instance
+
+end
+
+/-- Paper: Remark D.1.3.8, p. 993. Euclidean tempered distributions have a tensor
+product characterized by contraction in either order, extending to the completed
+projective tensor product of the strong duals. -/
+theorem euclideanSchwartz_distributionTensor (m n : ℕ) :
+    let V (d : ℕ) := EuclideanSpace ℝ (Fin d)
+    ∃ L, IsDistributionTensorMap
+      (fun (f : SchwartzMap (V m) ℂ) x ↦ f x) (fun (g : SchwartzMap (V n) ℂ) y ↦ g y)
+      (fun (p : SchwartzMap (V (m + n)) ℂ) x y ↦ p (WithLp.toLp 2 (Fin.append x.ofLp y.ofLp))) L := by
+  intro V
+  let S (d : ℕ) := SchwartzMap (V d) ℂ
+  exact distributionTensor_of_nuclear_kernel (E := S m) (F := S n) (P := S (m + n))
+    (euclideanSchwartz_frechet_nuclear_local m) (euclideanSchwartz_frechet_nuclear_local n)
+    (euclideanSchwartz_frechet_nuclear_local (m + n))
+    (fun f x ↦ f x) (fun g y ↦ g y)
+    (fun p x y ↦ p (WithLp.toLp 2 (Fin.append x.ofLp y.ofLp)))
+    schwartzMap_pointEval schwartzMap_pointEval
+    (fun x y ↦ schwartzMap_pointEval (WithLp.toLp 2 (Fin.append x.ofLp y.ofLp)))
+    (euclideanSchwartz_append_kernel m n)
+
+/-- Paper: Remark D.1.3.8, p. 993. Tensor products of torus distributions act by
+the two orders of contraction on smooth functions on the product torus. -/
+theorem torusSchwartz_distributionTensor (m n : ℕ) :
+    ∃ L, IsDistributionTensorMap
+      (fun (f : ElementarySchwartz 0 m 0 PUnit) x ↦ f (0, x, 0, PUnit.unit))
+      (fun (g : ElementarySchwartz 0 n 0 PUnit) y ↦ g (0, y, 0, PUnit.unit))
+      (fun (p : ElementarySchwartz 0 (m + n) 0 PUnit) x y ↦
+        p (0, Fin.append x y, 0, PUnit.unit)) L := by
+  let E := ElementarySchwartz 0 m 0 PUnit
+  let F := ElementarySchwartz 0 n 0 PUnit
+  let P := ElementarySchwartz 0 (m + n) 0 PUnit
+  exact distributionTensor_of_nuclear_kernel (E := E) (F := F) (P := P)
+    ⟨elementarySchwartz_isFrechet, elementarySchwartz_nuclear_of_finite⟩
+    ⟨elementarySchwartz_isFrechet, elementarySchwartz_nuclear_of_finite⟩
+    ⟨elementarySchwartz_isFrechet, elementarySchwartz_nuclear_of_finite⟩
+    (fun f x ↦ f (0, x, 0, PUnit.unit)) (fun g y ↦ g (0, y, 0, PUnit.unit))
+    (fun p x y ↦ p (0, Fin.append x y, 0, PUnit.unit))
+    (fun x ↦ elementarySchwartz_eval (0, x, 0, PUnit.unit))
+    (fun y ↦ elementarySchwartz_eval (0, y, 0, PUnit.unit))
+    (fun x y ↦ elementarySchwartz_eval (0, Fin.append x y, 0, PUnit.unit))
+    (torusSchwartz_append_kernel m n)
+
+section
+
+/-- Evaluation of a rapidly decreasing sequence at a lattice point is
+continuous for the weighted absolute-sum topology. -/
+private theorem rapidDecaySequence_pointEval (r : ℕ) (a : Fin r → ℤ) :
+    ∃ L : StrongDual ℂ (RapidDecaySequence r), ∀ f, L f = f a := by
+  obtain ⟨e, he⟩ := rapidDecaySequence_equiv_elementarySchwartz.{0} (r := r)
+  obtain ⟨L, hL⟩ := elementarySchwartz_eval (F := PUnit.{1}) (0, 0, a, PUnit.unit)
+  exact ⟨L.comp e.toContinuousLinearMap, fun f ↦ (hL (e f)).trans (he f _)⟩
+
+end
+
+/-- Paper: Remark D.1.3.8, p. 993. The tensor product of two lattice distributions
+acts on rapidly decreasing sequences on the product lattice. -/
+theorem rapidDecaySequence_distributionTensor (m n : ℕ) :
+    ∃ L, IsDistributionTensorMap
+      (fun (f : RapidDecaySequence m) x ↦ f x) (fun (g : RapidDecaySequence n) y ↦ g y)
+      (fun (p : RapidDecaySequence (m + n)) x y ↦ p (Fin.append x y)) L := by
+  exact distributionTensor_of_nuclear_kernel
+    ⟨rapidDecaySequence_isFrechet, rapidDecaySequence_nuclear m⟩
+    ⟨rapidDecaySequence_isFrechet, rapidDecaySequence_nuclear n⟩
+    ⟨rapidDecaySequence_isFrechet, rapidDecaySequence_nuclear (m + n)⟩
+    (fun f a ↦ f a) (fun g b ↦ g b) (fun p a b ↦ p (Fin.append a b))
+    (rapidDecaySequence_pointEval m) (rapidDecaySequence_pointEval n)
+    (fun a b ↦ rapidDecaySequence_pointEval (m + n) (Fin.append a b))
+    (rapidDecaySequence_append_kernel m n)
+
+end DistributionTensors
 
 end ElementaryTensor
 

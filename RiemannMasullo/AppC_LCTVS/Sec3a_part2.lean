@@ -47,7 +47,7 @@ local notation "P(" i ")" => Submodule.starProjection (V i : Submodule ℂ H)
 local notation "PairwiseOrthogonal" =>
   Pairwise (fun i j ↦ (V i : Submodule ℂ H) ⟂ (V j : Submodule ℂ H))
 
-/-- Paper: Proposition C.3.5.1, p. 699. A pairwise orthogonal family of nonzero
+/-- Paper: Proposition C.3.5.1, p. 905. A pairwise orthogonal family of nonzero
 closed subspaces of a separable Hilbert space has a countable index type. -/
 theorem countable_orthogonalSummands [SeparableSpace H]
     (hV : PairwiseOrthogonal) (hne : ∀ i, V i ≠ ⊥) : Countable ι := by
@@ -69,9 +69,6 @@ theorem countable_orthogonalSummands [SeparableSpace H]
   rw [hsq]
   norm_num
 
--- TODO(paper-gap): The proof on p. 701 calls each PᵢT finite-rank. A single
--- summand equal to ℓ²(ℕ) and T diagonal with entries 2^(-n-1) gives a counterexample.
-
 omit [CompleteSpace H] in
 /-- The canonical operator associated to an algebraic tensor has finite-dimensional range. -/
 private theorem finiteDimensional_range_tensorToFiniteRank
@@ -87,7 +84,22 @@ private theorem finiteDimensional_range_tensorToFiniteRank
     rw [map_add, ContinuousLinearMap.toLinearMap_add]
     exact Submodule.finiteDimensional_of_le (LinearMap.range_add_le _ _)
 
-/-- Paper: Proposition C.3.5.1(1), p. 699. Along any increasing cofinal sequence
+/-- Paper: Proposition C.3.5.1, p. 905. The finite subsets of the indices of
+nonzero orthogonal summands admit an increasing cofinal sequence. -/
+theorem exists_monotone_cofinal_finsets_orthogonalSummands [SeparableSpace H]
+    (hV : PairwiseOrthogonal) (hne : ∀ i, V i ≠ ⊥) :
+    ∃ s : ℕ → Finset ι, Monotone s ∧ ∀ t, ∃ k, t ≤ s k := by
+  classical
+  let : Countable ι := countable_orthogonalSummands V hV hne
+  obtain ⟨e, he⟩ := exists_surjective_nat (Finset ι)
+  refine ⟨fun n ↦ (Finset.range n).biUnion e, ?_, ?_⟩
+  · intro a b hab
+    exact Finset.biUnion_subset_biUnion_of_subset_left e (Finset.range_mono hab)
+  · intro t
+    obtain ⟨n, rfl⟩ := he t
+    exact ⟨n + 1, Finset.subset_biUnion_of_mem e (Finset.mem_range.mpr n.lt_succ_self)⟩
+
+/-- Paper: Proposition C.3.5.1(1), p. 905. Along any increasing cofinal sequence
 of finite subsets, the finite sums of projected nuclear operators converge
 in trace norm to the original operator. -/
 theorem tendsto_traceNorm_sum_orthogonalProjections_mul [SeparableSpace H]
@@ -146,7 +158,7 @@ theorem tendsto_traceNorm_sum_orthogonalProjections_mul [SeparableSpace H]
   change traceNorm (T - F) < ε / 2 at hz
   linarith
 
-/-- Paper: Proposition C.3.5.1(2), p. 699. The finite sums of the traces of
+/-- Paper: Proposition C.3.5.1(2), p. 905. The finite sums of the traces of
 the projected operators converge to the trace of the original operator. -/
 theorem tendsto_sum_hilbertTrace_orthogonalProjections_mul [SeparableSpace H]
     (hV : PairwiseOrthogonal) (hne : ∀ i, V i ≠ ⊥)
@@ -163,7 +175,104 @@ theorem tendsto_sum_hilbertTrace_orthogonalProjections_mul [SeparableSpace H]
   exact squeeze_zero (fun _ ↦ norm_nonneg _) (fun _ ↦ norm_hilbertTrace_le _)
     (tendsto_traceNorm_sum_orthogonalProjections_mul V hV hne hSOT s hs hcofinal T)
 
-/-- Paper: Remark C.3.5.2, p. 699. The finite sums of pairwise orthogonal
+/-- The bases of a closed subspace and its orthogonal complement combine to a basis
+of the ambient Hilbert space. -/
+private theorem hilbertTrace_orthogonalCompression_basis
+    {K : Type*} [NormedAddCommGroup K] [InnerProductSpace ℂ K] [CompleteSpace K]
+    (S : Submodule ℂ K) [CompleteSpace S] {α β : Type*}
+    (b : HilbertBasis α ℂ S) (c : HilbertBasis β ℂ Sᗮ) :
+    ∃ d : HilbertBasis (α ⊕ β) ℂ K,
+      ⇑d = Sum.elim (fun j ↦ (b j : K)) (fun j ↦ (c j : K)) := by
+  classical
+  let v : α ⊕ β → K := Sum.elim (fun j ↦ (b j : K)) (fun j ↦ (c j : K))
+  have hv : Orthonormal ℂ v := by
+    rw [orthonormal_iff_ite]
+    rintro (j | j) (k | k)
+    · simpa only [v, Sum.elim_inl, Sum.inl.injEq, Submodule.coe_inner] using
+        orthonormal_iff_ite.mp b.orthonormal j k
+    · simpa only [v, Sum.elim_inl, Sum.elim_inr, Sum.inl_ne_inr, ite_false] using
+        Submodule.inner_right_of_mem_orthogonal (b j).property (c k).property
+    · simpa only [v, Sum.elim_inl, Sum.elim_inr, Sum.inr_ne_inl, ite_false] using
+        Submodule.inner_left_of_mem_orthogonal (b k).property (c j).property
+    · simpa only [v, Sum.elim_inr, Sum.inr.injEq, Submodule.coe_inner] using
+        orthonormal_iff_ite.mp c.orthonormal j k
+  have hspan : (Submodule.span ℂ (Set.range v))ᗮ = ⊥ := by
+    apply le_antisymm ?_ bot_le
+    intro x hx
+    -- Both projections of a vector orthogonal to the combined family vanish.
+    have hvanish (j : α ⊕ β) : ⟪v j, x⟫_ℂ = 0 :=
+      Submodule.inner_right_of_mem_orthogonal (Submodule.subset_span (mem_range_self j)) hx
+    have hs := b.hasSum_orthogonalProjectionOnto x
+    have ht := c.hasSum_orthogonalProjectionOnto x
+    change HasSum (fun j ↦ ⟪v (Sum.inl j), x⟫_ℂ • b j) _ at hs
+    change HasSum (fun j ↦ ⟪v (Sum.inr j), x⟫_ℂ • c j) _ at ht
+    simp only [hvanish, zero_smul] at hs ht
+    simpa only [Submodule.starProjection_apply, hs.unique hasSum_zero, ht.unique hasSum_zero,
+      Submodule.coe_zero, add_zero, Submodule.mem_bot] using
+      (S.starProjection_add_starProjection_orthogonal x).symm
+  exact ⟨HilbertBasis.mkOfOrthogonalEqBot hv hspan, HilbertBasis.coe_mkOfOrthogonalEqBot _ _⟩
+
+/-- If an ambient nuclear operator takes values in a closed subspace, its trace
+is the trace of its restriction to that subspace. -/
+private theorem hilbertTrace_orthogonalCompression_trace
+    {K : Type*} [NormedAddCommGroup K] [InnerProductSpace ℂ K] [CompleteSpace K]
+    (S : Submodule ℂ K) [CompleteSpace S]
+    (A : nuclearEndomorphisms K) (C : nuclearEndomorphisms S)
+    (hA : ∀ x, A.val x ∈ S) (hC : ∀ x : S, (C.val x : K) = A.val x) :
+    hilbertTrace C = hilbertTrace A := by
+  classical
+  obtain ⟨α, b, _⟩ := exists_hilbertBasis ℂ S
+  obtain ⟨β, c, _⟩ := exists_hilbertBasis ℂ Sᗮ
+  obtain ⟨d, hd⟩ := hilbertTrace_orthogonalCompression_basis S b c
+  let diag (j : α ⊕ β) : ℂ := ⟪d j, A.val (d j)⟫_ℂ
+  have hs : Summable diag := (summable_norm_hilbertDiagonal d A.val A.property).of_norm
+  have hleft (j : α) : diag (Sum.inl j) = ⟪b j, C.val (b j)⟫_ℂ := by
+    simp only [diag, hd, Sum.elim_inl, Submodule.coe_inner, hC]
+  have hright (j : β) : diag (Sum.inr j) = 0 := by
+    simpa only [diag, hd, Sum.elim_inr] using
+      Submodule.inner_left_of_mem_orthogonal (hA (c j)) (c j).property
+  calc
+    hilbertTrace C = ∑' j, ⟪b j, C.val (b j)⟫_ℂ :=
+      tsum_hilbertDiagonal_eq _ b C.val C.property
+    _ = ∑' j, diag j := by
+      rw [Summable.tsum_sum (hs.comp_injective Sum.inl_injective)
+        (hs.comp_injective Sum.inr_injective)]
+      simp only [hleft, hright, tsum_zero, add_zero]
+    _ = hilbertTrace A :=
+      tsum_hilbertDiagonal_eq d _ A.val A.property
+
+/-- Paper: Proposition C.3.5.1(2), p. 905. For each summand the compression is
+nuclear on the summand, and its trace there equals the ambient trace of the projected operator. -/
+theorem hilbertTrace_orthogonalCompression [SeparableSpace H]
+    (hV : PairwiseOrthogonal) (hne : ∀ i, V i ≠ ⊥)
+    (hSOT : ∀ x, Tendsto (fun s : Finset ι ↦ (∑ i ∈ s, P(i)) x) atTop (𝓝 x))
+    (T : nuclearEndomorphisms H) (i : ι) :
+    let S := (V i).toSubmodule
+    let C := S.orthogonalProjectionOnto.comp (T.val.comp S.subtypeL)
+    ∃ hC : IsNuclearOperator C, hilbertTrace (H := V i) ⟨C, hC⟩ =
+      hilbertTrace ⟨P(i) * T.val, mul_mem_nuclearEndomorphisms_left (P(i)) T⟩ := by
+  classical
+  intro S C
+  let : CompleteSpace S := inferInstanceAs (CompleteSpace (V i))
+  -- Restrict the functionals and project the vectors in a nuclear series for T.
+  have hC : IsNuclearOperator C := by
+    obtain ⟨a, φ, y, ha, hφ, hy, hsum⟩ :=
+      (isNuclearOperator_iff_isBanachNuclear T.val).mp T.property
+    let restrict := (ContinuousLinearMap.compL ℂ S H ℂ).flip S.subtypeL
+    let p := S.orthogonalProjectionOnto
+    refine (isNuclearOperator_iff_isBanachNuclear C).mpr
+      ⟨a, restrict ∘ φ, p ∘ y, ha, ?_, ?_, fun x ↦ ?_⟩
+    · simpa only [map_zero] using (restrict.continuous.tendsto 0).comp hφ
+    · simpa only [map_zero] using (p.continuous.tendsto 0).comp hy
+    · simpa only [C, restrict, p, Function.comp_apply, ContinuousLinearMap.flip_apply,
+        ContinuousLinearMap.compL_apply, ContinuousLinearMap.comp_apply, map_smul] using
+        p.hasSum (hsum (S.subtypeL x))
+  refine ⟨hC, ?_⟩
+  exact hilbertTrace_orthogonalCompression_trace S
+    ⟨P(i) * T.val, mul_mem_nuclearEndomorphisms_left (P(i)) T⟩ ⟨C, hC⟩
+    (fun x ↦ S.starProjection_apply_mem (T.val x)) (fun _ ↦ rfl)
+
+/-- Paper: Remark C.3.5.2, p. 905. The finite sums of pairwise orthogonal
 projections converge strongly to the identity exactly when the algebraic
 sum of the subspaces is dense.
 The supremum is taken among submodules and only then viewed as a set: written with the set
@@ -219,14 +328,14 @@ section ApproximationNumbers
 variable {E F : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
   [NormedAddCommGroup F] [InnerProductSpace ℂ F]
 
-/-- Paper: (C.3.6.2), p. 704. The approximation number is the infimum of the
+/-- Paper: (C.3.6.2), p. 912. The approximation number is the infimum of the
 operator-norm errors of approximants of bounded finite rank.
 Deviation: Indices start at zero, so index n allows rank at most n. The definition is
 placed here for the singular-value statements in §C.3.5. -/
 def approximationNumber (T : E →L[ℂ] F) (n : ℕ) : ℝ :=
   sInf {r | ∃ S : E →L[ℂ] F, Module.rank ℂ S.toLinearMap.range ≤ (n : Cardinal) ∧ r = ‖S - T‖}
 
-/-- Paper: (C.3.6.2), p. 704. In finite dimensions the approximation
+/-- Paper: (C.3.6.2), p. 912. In finite dimensions the approximation
 numbers agree with Mathlib's singular values, including the zero tail.
 Deviation: This checks the rank cutoff and the zero-based indexing. -/
 theorem approximationNumber_eq_singularValues [FiniteDimensional ℂ E] [FiniteDimensional ℂ F]
@@ -394,7 +503,7 @@ private theorem exists_isCompactOperator_norm_sub_adjoint_le (A : H →L[ℂ] H)
       (ContinuousLinearMap.adjoint (E := H) (F := H)).norm_map]
     exact hnorm
 
-/-- Paper: Lemma C.3.5.3(1), p. 700. The adjoint of a compact endomorphism is compact. -/
+/-- Paper: Lemma C.3.5.3(1), p. 905. The adjoint of a compact endomorphism is compact. -/
 theorem isCompactOperator_adjoint_of_compact (A : H →L[ℂ] H)
     (hA : IsCompactOperator A) : IsCompactOperator A.adjoint := by
   have happrox : ∀ n : ℕ, ∃ C : H →L[ℂ] H,
@@ -416,13 +525,12 @@ theorem isCompactOperator_adjoint_of_compact (A : H →L[ℂ] H)
     div_lt_iff₀' (by positivity)]
   exact hmul
 
-/-- Paper: Lemma C.3.5.3(1), p. 700. A compact endomorphism and its adjoint
-have the same singular values at every index up to the Hilbert space dimension.
-Deviation: The singular values use the approximation-number definition with zero-based indices. -/
+/-- Paper: Lemma C.3.5.3(1), p. 905. A compact endomorphism and its adjoint
+have equal singular values at every index, including the zero tail. -/
 theorem approximationNumber_adjoint (A : H →L[ℂ] H) (hA : IsCompactOperator A)
-    (n : ℕ) (hn : (n : Cardinal) < Module.rank ℂ H) :
+    (n : ℕ) :
     approximationNumber A n = approximationNumber A.adjoint n := by
-  clear hA hn
+  clear hA
   have rank_adjoint_le (S : H →L[ℂ] H)
       (hS : Module.rank ℂ S.toLinearMap.range ≤ (n : Cardinal)) :
       Module.rank ℂ S.adjoint.toLinearMap.range ≤ (n : Cardinal) := by
@@ -448,7 +556,7 @@ theorem approximationNumber_adjoint (A : H →L[ℂ] H) (hA : IsCompactOperator 
   exact Set.Subset.antisymm (errors_subset A)
     (by simpa only [ContinuousLinearMap.adjoint_adjoint] using errors_subset A.adjoint)
 
-/-- Paper: Lemma C.3.5.3(2), p. 700. The first singular value of a compact
+/-- Paper: Lemma C.3.5.3(2), p. 905. The first singular value of a compact
 endomorphism equals its operator norm.
 Deviation: The first approximation number has index zero. -/
 theorem approximationNumber_zero_eq_opNorm (A : H →L[ℂ] H) (hA : IsCompactOperator A) :
@@ -468,14 +576,6 @@ theorem approximationNumber_zero_eq_opNorm (A : H →L[ℂ] H) (hA : IsCompactOp
       exact ⟨0, by simp, by simp⟩
   unfold approximationNumber
   rw [hset, csInf_singleton]
-
--- TODO(paper-gap): The proof of (C.3.5.4) uses global weak continuity of the
--- quadratic form of a compact operator and weak compactness of the unit sphere.
--- The quadratic form is weakly continuous on bounded sets, and the closed unit
--- ball is weakly compact. The proof also writes the rank-one spectral
--- projector in (C.3.5.5) as a projection onto a kernel, and the tail span
--- argument can fail for repeated eigenvalues. The min-max identities still hold.
--- The polar isometry used in part (1) has initial space (ker A)ᗮ.
 
 /-- The restriction of `A` to the orthogonal complement of a proper finite-dimensional
 subspace has a maximizing unit vector. Its image is orthogonal to the images of all vectors
@@ -578,7 +678,7 @@ private theorem exists_rank_subspace_of_compact (A : H →L[ℂ] H) (hA : IsComp
       exact (A.comp Vᗮ.subtypeL).le_opNorm ⟨y, Submodule.orthogonal_le hVU y.property⟩
     exact (mul_le_mul_of_nonneg_right hmono (norm_nonneg _)).trans (hUlower x hx)
 
-/-- Paper: Lemma C.3.5.3(3), p. 700. The singular value is the smallest of
+/-- Paper: Lemma C.3.5.3(3), p. 905. The singular value is the smallest of
 the attained maxima of the norm of A on the unit sphere of each orthogonal
 complement of an n-dimensional subspace.
 Deviation: The singular value has zero-based index n. -/
@@ -640,7 +740,7 @@ theorem approximationNumber_min_max (A : H →L[ℂ] H) (hA : IsCompactOperator 
   rintro _ ⟨W, rfl⟩
   exact hle W
 
-/-- Paper: Lemma C.3.5.3(3), p. 700. The singular value is the largest of
+/-- Paper: Lemma C.3.5.3(3), p. 905. The singular value is the largest of
 the attained minima of the norm of A on the unit sphere of each
 (n + 1)-dimensional subspace.
 Deviation: The singular value has zero-based index n. -/
@@ -734,23 +834,23 @@ private theorem approximationNumber_mul_le_of_rank_le (A B : H →L[ℂ] H) {n :
     rw [div_le_iff₀ hB]
     exact (approximationNumber_le_norm_sub A' (op S) ((hrank S).trans hS)).trans (hnorm S)
 
-/-- Paper: Lemma C.3.5.4(2), p. 701. The singular value of a compact
+/-- Paper: Lemma C.3.5.4(2), p. 907. The singular value of a compact
 endomorphism composed on the right by a bounded operator is bounded by the
 same singular value times the norm of the right factor.
 Deviation: The approximation-number index starts at zero. -/
 theorem approximationNumber_mul_le_right (A B : H →L[ℂ] H) (hA : IsCompactOperator A)
-    (n : ℕ) (hn : (n : Cardinal) < Module.rank ℂ H) :
+    (n : ℕ) :
     approximationNumber (A * B) n ≤ approximationNumber A n * ‖B‖ :=
   approximationNumber_mul_le_of_rank_le A B (op := fun S ↦ S * B)
     (fun S ↦ Submodule.rank_mono (LinearMap.range_comp_le_range B.toLinearMap S.toLinearMap))
     (fun S ↦ by rw [← sub_mul]; exact norm_mul_le _ _)
 
-/-- Paper: Lemma C.3.5.4(2), p. 701. The singular value of a compact
+/-- Paper: Lemma C.3.5.4(2), p. 907. The singular value of a compact
 endomorphism composed on the left by a bounded operator is bounded by the
 same singular value times the norm of the left factor.
 Deviation: The approximation-number index starts at zero. -/
 theorem approximationNumber_mul_le_left (A B : H →L[ℂ] H) (hA : IsCompactOperator A)
-    (n : ℕ) (hn : (n : Cardinal) < Module.rank ℂ H) :
+    (n : ℕ) :
     approximationNumber (B * A) n ≤ approximationNumber A n * ‖B‖ :=
   approximationNumber_mul_le_of_rank_le A B (op := fun S ↦ B * S)
     (fun S ↦ by
@@ -771,15 +871,9 @@ local notation "P(" i ")" => Submodule.starProjection (V i : Submodule ℂ H)
 
 include hsep hV hdense
 
--- TODO(paper-gap): The text says the projections are onto H, though their
--- codomains and the proof specify Hᵢ. The proof also needs to allow zero
--- orthogonal differences when consecutive subspaces coincide.
-
-/-- Paper: Corollary C.3.5.5(1), p. 702. The orthogonal projections of an
+/-- Paper: Corollary C.3.5.5(1), p. 909. The orthogonal projections of an
 increasing sequence of closed subspaces with dense union converge strongly
-to the identity.
-Deviation: The projections are onto the individual subspaces, as their declared
-codomains and the proof specify. The sequence is indexed from zero. -/
+to the identity. -/
 theorem tendsto_filtration_orthogonalProjections :
     ∀ x, Tendsto (fun i ↦ (P(i)) x) atTop (𝓝 x) := by
   intro x
@@ -793,12 +887,8 @@ theorem tendsto_filtration_orthogonalProjections :
 
 -- Keep the separability hypothesis in the existing signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: Corollary C.3.5.5(2), p. 702. Left multiplication by the
-projections of a dense filtration converges in trace norm to the original operator.
-
-Deviation: The left trace-norm limit uses projection onto the stage $H_i$ followed by inclusion
-into $H$, correcting “onto $H$” on p. 702.
--/
+/-- Paper: Corollary C.3.5.5(2), p. 909. Left multiplication by the
+projections of a dense filtration converges in trace norm to the original operator. -/
 theorem tendsto_traceNorm_filtration_orthogonalProjections_mul (T : nuclearEndomorphisms H) :
     Tendsto (fun i ↦ traceNorm
       (⟨P(i) * T.val, mul_mem_nuclearEndomorphisms_left (P(i)) T⟩ - T)) atTop (𝓝 0) := by
@@ -914,12 +1004,8 @@ private theorem traceNorm_le_of_rankOne_series (A : nuclearEndomorphisms H)
 
 set_option linter.unusedSectionVars false in
 open InnerProductSpace in
-/-- Paper: Corollary C.3.5.5(2), p. 702. Right multiplication by the
-projections of a dense filtration converges in trace norm to the original operator.
-
-Deviation: The right trace-norm limit uses projection onto the stage $H_i$ followed by inclusion
-into $H$, correcting “onto $H$” on p. 702.
--/
+/-- Paper: Corollary C.3.5.5(2), p. 909. Right multiplication by the
+projections of a dense filtration converges in trace norm to the original operator. -/
 theorem tendsto_traceNorm_mul_filtration_orthogonalProjections (T : nuclearEndomorphisms H) :
     Tendsto (fun i ↦ traceNorm
       (⟨T.val * P(i), mul_mem_nuclearEndomorphisms_right (P(i)) T⟩ - T)) atTop (𝓝 0) := by
@@ -980,12 +1066,8 @@ theorem tendsto_traceNorm_mul_filtration_orthogonalProjections (T : nuclearEndom
     simp only [ψ, smul_apply, smul_eq_mul, innerSL_apply_apply, hinner, u, toDual_symm_apply]
   simpa [heval, Q, map_sub, mul_apply_eq_comp] using hT (Q i x)
 
-/-- Paper: Corollary C.3.5.5(3), p. 702. The traces of the left-projected
-operators converge to the trace of the original operator.
-
-Deviation: The left trace limit uses projection onto the stage $H_i$ followed by inclusion into
-$H$, correcting “onto $H$” on p. 702.
--/
+/-- Paper: Corollary C.3.5.5(3), p. 909. The traces of the left-projected
+operators converge to the trace of the original operator. -/
 theorem tendsto_hilbertTrace_filtration_orthogonalProjections_mul (T : nuclearEndomorphisms H) :
     Tendsto (fun i ↦ hilbertTrace
       ⟨P(i) * T.val, mul_mem_nuclearEndomorphisms_left (P(i)) T⟩)
@@ -997,12 +1079,8 @@ theorem tendsto_hilbertTrace_filtration_orthogonalProjections_mul (T : nuclearEn
   exact squeeze_zero (fun _ ↦ norm_nonneg _) (fun _ ↦ norm_hilbertTrace_le _)
     (tendsto_traceNorm_filtration_orthogonalProjections_mul V hV hdense T)
 
-/-- Paper: Corollary C.3.5.5(3), p. 702. The traces of the right-projected
-operators converge to the trace of the original operator.
-
-Deviation: The right trace limit uses projection onto the stage $H_i$ followed by inclusion into
-$H$, correcting “onto $H$” on p. 702.
--/
+/-- Paper: Corollary C.3.5.5(3), p. 909. The traces of the right-projected
+operators converge to the trace of the original operator. -/
 theorem tendsto_hilbertTrace_mul_filtration_orthogonalProjections (T : nuclearEndomorphisms H) :
     Tendsto (fun i ↦ hilbertTrace
       ⟨T.val * P(i), mul_mem_nuclearEndomorphisms_right (P(i)) T⟩)
@@ -1021,14 +1099,9 @@ section SchattenClasses
 variable {E F : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E] [CompleteSpace E]
   [NormedAddCommGroup F] [InnerProductSpace ℂ F] [CompleteSpace F]
 
--- TODO(paper-gap): Theorem C.3.6.1(2) requires infinite orthonormal
--- sequences even for finite-rank operators, such as the identity on ℂ.
-
-/-- Paper: Theorem C.3.6.1(2), p. 703. A singular expansion has decreasing
-nonnegative coefficients tending to zero and gives a pointwise sum of
-rank-one terms from two orthonormal families.
-Deviation: The orthonormal families are indexed by the nonzero coefficients.
-Mathlib's inner product is linear in its second argument. -/
+/-- Paper: Theorem C.3.6.1(2), p. 911. A singular expansion has a decreasing
+sequence of nonnegative coefficients tending to zero. Its two orthonormal families
+are indexed by the positive coefficients and give the operator as a pointwise sum. -/
 structure SingularExpansion (T : E →L[ℂ] F) where
   coeff : ℕ → ℝ≥0
   antitone_coeff : Antitone coeff
@@ -1040,7 +1113,7 @@ structure SingularExpansion (T : E →L[ℂ] F) where
   hasSum_apply : ∀ x, HasSum
     (fun n : {n // coeff n ≠ 0} ↦ ((coeff n : ℝ) * ⟪source n, x⟫_ℂ) • target n) (T x)
 
-/-- Paper: Theorem C.3.6.1(2), p. 703. A rank-one map from a pair of unit
+/-- Paper: Theorem C.3.6.1(2), p. 911. A rank-one map from a pair of unit
 vectors has a singular expansion with first coefficient one and all later
 coefficients zero.
 Deviation: This checks the vectors and coefficient normalization for a rank-one map. -/
@@ -1297,9 +1370,8 @@ private theorem nonempty_singularExpansion_of_isCompactOperator (T : E →L[ℂ]
   rw [← hA i]
   simp only [smul_apply, rankOne_apply, smul_smul]
 
-/-- Paper: Theorem C.3.6.1(1)–(2), p. 703. A bounded operator is compact
-exactly when it admits a singular expansion.
-Deviation: The expansion uses orthonormal vectors only for nonzero coefficients. -/
+/-- Paper: Theorem C.3.6.1(1)–(2), p. 911. A bounded operator is compact
+exactly when it admits a singular expansion. -/
 theorem isCompactOperator_iff_nonempty_singularExpansion (T : E →L[ℂ] F) :
     IsCompactOperator T ↔ Nonempty (SingularExpansion T) := by
   refine ⟨nonempty_singularExpansion_of_isCompactOperator T, ?_⟩
@@ -1387,7 +1459,7 @@ private theorem SingularExpansion.norm_sub_sum_le_coeff {T : E →L[ℂ] F}
 
 -- Keep the completeness hypotheses in the existing signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: Theorem C.3.6.1, p. 703. The series of rank-one maps in a
+/-- Paper: Theorem C.3.6.1, p. 911. The series of rank-one maps in a
 singular expansion converges in operator norm. -/
 theorem SingularExpansion.hasSum_opNorm {T : E →L[ℂ] F} (d : SingularExpansion T) :
     HasSum (fun n : {n // d.coeff n ≠ 0} ↦
@@ -1406,11 +1478,7 @@ theorem SingularExpansion.hasSum_opNorm {T : E →L[ℂ] F} (d : SingularExpansi
   exact (d.norm_sub_sum_le_coeff N s fun i hi ↦
     hs (Finset.mem_subtype.mpr (Finset.mem_range.mpr hi))).trans_lt hcoeff
 
--- TODO(paper-gap): The proof on p. 704 bounds the squared norm using any
--- coefficient. For a leading singular vector, the squared norm is the square
--- of the first coefficient.
-
-/-- Paper: Theorem C.3.6.1, p. 703. The first coefficient of a singular
+/-- Paper: Theorem C.3.6.1, p. 911. The first coefficient of a singular
 expansion equals the operator norm, including for the zero operator. -/
 theorem SingularExpansion.coeff_zero_eq_opNorm {T : E →L[ℂ] F} (d : SingularExpansion T) :
     (d.coeff 0 : ℝ) = ‖T‖ := by
@@ -1434,9 +1502,8 @@ theorem SingularExpansion.coeff_zero_eq_opNorm {T : E →L[ℂ] F} (d : Singular
 
 -- Keep the completeness hypotheses in the existing signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: §C.3.6, p. 704. The coefficients of a singular expansion are
-the approximation numbers and are independent of the orthonormal vectors.
-Deviation: The sequences are indexed from zero and include any zero tail. -/
+/-- Paper: (C.3.6.2), p. 912. The coefficients of a singular expansion equal
+the approximation numbers at every index, including the zero tail. -/
 theorem SingularExpansion.coeff_eq_approximationNumber {T : E →L[ℂ] F}
     (d : SingularExpansion T) (n : ℕ) :
     (d.coeff n : ℝ) = approximationNumber T n := by
@@ -1518,7 +1585,7 @@ theorem SingularExpansion.coeff_eq_approximationNumber {T : E →L[ℂ] F}
     exact happ.trans (d.norm_sub_sum_le_coeff n s fun i hi ↦
       Finset.mem_subtype.mpr (Finset.mem_range.mpr hi))
 
-/-- Paper: Definition C.3.6.2(1), p. 704. The compact operators with summable
+/-- Paper: Definition C.3.6.2(1), p. 912. The compact operators with summable
 p-th powers of the approximation numbers contain zero and are closed under
 addition and complex scalar multiplication. -/
 theorem schattenClass_submodule_axioms (p : ℝ) (hp : 1 ≤ p) :
@@ -1590,7 +1657,7 @@ theorem schattenClass_submodule_axioms (p : ℝ) (hp : 1 ≤ p) :
     exact Real.rpow_le_rpow (nonneg _ _) hsmul hp0.le
 
 variable (E F) in
-/-- Paper: Definition C.3.6.2(1), p. 704. The Schatten class of index p is
+/-- Paper: Definition C.3.6.2(1), p. 912. The Schatten class of index p is
 the submodule of compact operators with summable p-th powers of their
 approximation numbers.
 Deviation: The page makes this a normed space with the norm of (C.3.6.4). Here it is a
@@ -1603,7 +1670,7 @@ def schattenClass (p : ℝ) (hp : 1 ≤ p) : Submodule ℂ (E →L[ℂ] F) where
   add_mem' := (schattenClass_submodule_axioms p hp).2.1
   smul_mem' := (schattenClass_submodule_axioms p hp).2.2
 
-/-- Paper: Definition C.3.6.2(1), p. 704. The Schatten norm is the p-th root
+/-- Paper: Definition C.3.6.2(1), p. 912. The Schatten norm is the p-th root
 of the sum of the p-th powers of the approximation numbers. -/
 def schattenNorm {p : ℝ} {hp : 1 ≤ p} (T : schattenClass E F p hp) : ℝ :=
   (∑' n, (approximationNumber T.val n) ^ p) ^ (1 / p)
@@ -1667,7 +1734,7 @@ private theorem range_smulRight_le (φ : E →L[ℂ] ℂ) (f : F) :
   rintro _ ⟨x, rfl⟩
   exact Submodule.mem_span_singleton.mpr ⟨φ x, rfl⟩
 
-/-- Paper: Definition C.3.6.2(1), p. 704. A rank-one map belongs to every
+/-- Paper: Definition C.3.6.2(1), p. 912. A rank-one map belongs to every
 Schatten class.
 Deviation: This checks class membership on rank-one maps. -/
 theorem smulRight_mem_schattenClass {p : ℝ} (hp : 1 ≤ p) (φ : E →L[ℂ] ℂ) (f : F) :
@@ -1676,9 +1743,8 @@ theorem smulRight_mem_schattenClass {p : ℝ} (hp : 1 ≤ p) (φ : E →L[ℂ] �
   exact mem_schattenClass_of_finiteDimensional_range hp _
     (Submodule.finiteDimensional_of_le (range_smulRight_le φ f))
 
-/-- Paper: Definition C.3.6.2(1), p. 704. A rank-one map has Schatten norm
-equal to the product of the norms of its functional and its vector.
-Deviation: This checks the normalization of the Schatten norm for all indices. -/
+/-- Paper: Proposition C.3.6.5, p. 916. A rank-one map has Schatten norm
+equal to the product of the norms of its functional and its vector. -/
 theorem schattenNorm_smulRight {p : ℝ} (hp : 1 ≤ p) (φ : E →L[ℂ] ℂ) (f : F) :
     schattenNorm ⟨φ.smulRight f, smulRight_mem_schattenClass hp φ f⟩ = ‖φ‖ * ‖f‖ := by
   have hp0 : p ≠ 0 := by linarith
@@ -1699,7 +1765,7 @@ theorem schattenNorm_smulRight {p : ℝ} (hp : 1 ≤ p) (φ : E →L[ℂ] ℂ) (
     ContinuousLinearMap.norm_smulRight_apply]
 
 variable (E F) in
-/-- Paper: Definition C.3.6.2(2), p. 704. The Hilbert-Schmidt operators
+/-- Paper: Definition C.3.6.2(2), p. 912. The Hilbert-Schmidt operators
 are the Schatten class of index two. -/
 abbrev hilbertSchmidtOperators : Submodule ℂ (E →L[ℂ] F) :=
   schattenClass E F 2 one_le_two
@@ -1786,7 +1852,7 @@ private theorem SingularExpansion.summable_sq_iff_summable_basis {ι : Type*}
     exists_congr fun _ ↦ hasSum_subtype_iff_of_support_subset hsupp
   exact hsub.symm.trans (hrows.symm.trans ((Equiv.prodComm ι J).summable_iff.symm.trans hcols))
 
-/-- Paper: Definition C.3.6.2(2), p. 704. An operator is Hilbert-Schmidt
+/-- Paper: Definition C.3.6.2(2), p. 912. An operator is Hilbert-Schmidt
 exactly when the squared norms of the images of any given Hilbert basis
 form a summable family.
 Deviation: This checks the index-two class against the basis criterion. -/
@@ -1805,12 +1871,12 @@ theorem mem_hilbertSchmidtOperators_iff_summable_basis {ι : Type*} (b : Hilbert
   exact ⟨hT, (hcompact hT).mpr hs⟩
 
 variable (E F) in
-/-- Paper: Definition C.3.6.2(3), p. 704. The trace-class operators are
+/-- Paper: Definition C.3.6.2(3), p. 912. The trace-class operators are
 the Schatten class of index one. -/
 abbrev traceClassOperators : Submodule ℂ (E →L[ℂ] F) :=
   schattenClass E F 1 le_rfl
 
-/-- Paper: Lemma C.3.1.2, p. 694. A nuclear Hilbert endomorphism is compact. -/
+/-- Paper: §C.3.1, p. 894. A nuclear Hilbert endomorphism is compact. -/
 private theorem isCompactOperator_of_isNuclearOperator {T : E →L[ℂ] E}
     (hT : IsNuclearOperator T) : IsCompactOperator T := by
   obtain ⟨z, rfl⟩ := (isBanachNuclear_iff_mem_range T).mp
@@ -1914,7 +1980,7 @@ private theorem SingularExpansion.summable_coeff_of_isNuclearOperator {T : E →
     exact hn (by simp [hz])
   exact ⟨r, (hasSum_subtype_iff_of_support_subset hsupp).mp hr⟩
 
-/-- Paper: Definition C.3.6.2(3), p. 704. For Hilbert endomorphisms, the
+/-- Paper: Definition C.3.6.2(3), p. 912. For Hilbert endomorphisms, the
 index-one Schatten condition is equivalent to nuclearity.
 Deviation: This checks that trace class agrees with §C.3.4 on endomorphisms. -/
 theorem mem_traceClassOperators_iff_isNuclearOperator (T : E →L[ℂ] E) :
@@ -1933,11 +1999,34 @@ theorem mem_traceClassOperators_iff_isNuclearOperator (T : E →L[ℂ] E) :
 
 variable {G : Type*} [NormedAddCommGroup G] [InnerProductSpace ℂ G] [CompleteSpace G]
 
--- TODO(paper-gap): Lemma C.3.6.3(1) is false. The second approximation numbers
--- of diag(1, 0) and diag(0, 1) on ℂ² vanish, while their sum has second
--- approximation number one.
+/-- Every strict upper bound for an approximation number is realized as a strict error bound
+by some approximant of the prescribed rank. -/
+private theorem exists_approximation_of_lt {T : E →L[ℂ] F} {n : ℕ} {a : ℝ}
+    (h : approximationNumber T n < a) :
+    ∃ S : E →L[ℂ] F, S.toLinearMap.rank ≤ (n : Cardinal) ∧ ‖S - T‖ < a := by
+  have hz : (0 : E →L[ℂ] F).toLinearMap.rank ≤ (n : Cardinal) := by simp
+  unfold approximationNumber at h
+  obtain ⟨r, ⟨S, hS, rfl⟩, hlt⟩ := exists_lt_of_csInf_lt (by exact ⟨_, 0, hz, rfl⟩) h
+  exact ⟨S, hS, hlt⟩
 
-/-- Paper: Lemma C.3.6.3(2), p. 704. Each approximation number changes
+/-- Paper: Lemma C.3.6.3(1), p. 913. The approximation number of a sum at
+zero-based index m + n is bounded by the sum of the numbers at m and n. -/
+theorem approximationNumber_add_le (A B : E →L[ℂ] F) (m n : ℕ) :
+    approximationNumber (A + B) (m + n) ≤ approximationNumber A m + approximationNumber B n := by
+  refine le_add_of_forall_lt fun a ha b hb ↦ ?_
+  obtain ⟨A₀, hA₀, hAa⟩ := exists_approximation_of_lt ha
+  obtain ⟨B₀, hB₀, hBb⟩ := exists_approximation_of_lt hb
+  have hrank : (A₀ + B₀).toLinearMap.rank ≤ ((m + n : ℕ) : Cardinal) := by
+    rw [Nat.cast_add]
+    exact (LinearMap.rank_add_le _ _).trans (add_le_add hA₀ hB₀)
+  calc
+    approximationNumber (A + B) (m + n) ≤ ‖A₀ + B₀ - (A + B)‖ := by
+      exact csInf_le ⟨0, fun _ ⟨_, _, h⟩ ↦ h ▸ norm_nonneg _⟩ ⟨A₀ + B₀, hrank, rfl⟩
+    _ = ‖(A₀ - A) + (B₀ - B)‖ := by rw [sub_add_sub_comm]
+    _ ≤ ‖A₀ - A‖ + ‖B₀ - B‖ := norm_add_le _ _
+    _ ≤ a + b := add_le_add hAa.le hBb.le
+
+/-- Paper: Lemma C.3.6.3(2), p. 913. Each approximation number changes
 by at most the operator norm of the difference of the two operators.
 Deviation: The approximation-number index starts at zero. -/
 theorem abs_approximationNumber_sub_le (A B : E →L[ℂ] F) (n : ℕ) :
@@ -1960,22 +2049,10 @@ theorem abs_approximationNumber_sub_le (A B : E →L[ℂ] F) (n : ℕ) :
   · linarith [key A B]
   · linarith [key B A, norm_sub_rev A B]
 
-/-- Every strict upper bound for an approximation number is realized as a strict error bound
-by some approximant of the prescribed rank. -/
-private theorem exists_approximation_of_lt {T : E →L[ℂ] F} {n : ℕ} {a : ℝ}
-    (h : approximationNumber T n < a) :
-    ∃ S : E →L[ℂ] F, S.toLinearMap.rank ≤ (n : Cardinal) ∧ ‖S - T‖ < a := by
-  have hz : (0 : E →L[ℂ] F).toLinearMap.rank ≤ (n : Cardinal) := by simp
-  unfold approximationNumber at h
-  obtain ⟨r, ⟨S, hS, rfl⟩, hlt⟩ := exists_lt_of_csInf_lt (by exact ⟨_, 0, hz, rfl⟩) h
-  exact ⟨S, hS, hlt⟩
-
-/-- Paper: Lemma C.3.6.3(3), p. 704. The approximation number of a product
-at the sum of two one-based indices is bounded by the product of the
-approximation numbers of its factors at the corresponding indices.
-Deviation: The one-based index sum becomes m + n + 1 in zero-based indexing. -/
+/-- Paper: Lemma C.3.6.3(3), p. 913. The approximation number of a composite
+at zero-based index m + n is bounded by the product of the numbers at m and n. -/
 theorem approximationNumber_comp_le (A : F →L[ℂ] G) (B : E →L[ℂ] F) (m n : ℕ) :
-    approximationNumber (A.comp B) (m + n + 1) ≤
+    approximationNumber (A.comp B) (m + n) ≤
       approximationNumber A m * approximationNumber B n := by
   apply le_mul_of_forall_lt₀
   intro a ha b hb
@@ -1988,14 +2065,14 @@ theorem approximationNumber_comp_le (A : F →L[ℂ] G) (B : E →L[ℂ] F) (m n
     apply Cardinal.lift_le.mp
     exact (LinearMap.lift_rank_comp_le_right T.toLinearMap (A - S).toLinearMap).trans
       (by simpa only [Cardinal.lift_natCast] using Cardinal.lift_le.mpr hT)
-  have hR : R.toLinearMap.rank ≤ ((m + n + 1 : ℕ) : Cardinal) := by
-    refine (LinearMap.rank_add_le _ _).trans ((add_le_add hleft hright).trans ?_)
-    exact_mod_cast Nat.le_succ (m + n)
+  have hR : R.toLinearMap.rank ≤ ((m + n : ℕ) : Cardinal) := by
+    rw [Nat.cast_add]
+    exact (LinearMap.rank_add_le _ _).trans (add_le_add hleft hright)
   have herr : R - A.comp B = (S - A).comp (B - T) := by
     simp only [R, ContinuousLinearMap.comp_sub, ContinuousLinearMap.sub_comp]
     abel
   calc
-    approximationNumber (A.comp B) (m + n + 1) ≤ ‖R - A.comp B‖ := by
+    approximationNumber (A.comp B) (m + n) ≤ ‖R - A.comp B‖ := by
       unfold approximationNumber
       refine csInf_le ?_ ⟨R, hR, rfl⟩
       exact ⟨0, fun r ⟨S, _, h⟩ ↦ h ▸ norm_nonneg _⟩
@@ -2374,12 +2451,10 @@ variable {X Y : Type*}
   [TopologicalSpace Y] [T2Space Y] [LocallyCompactSpace Y] [SecondCountableTopology Y]
   [MeasurableSpace Y] [BorelSpace Y]
 
-/-- Paper: (C.3.6.5)–(C.3.6.6), p. 705. Square-integrable kernels on the product
+/-- Paper: (C.3.6.5)–(C.3.6.6), p. 913. Square-integrable kernels on the product
 of two Radon measure spaces correspond to Hilbert-Schmidt operators between their
 L² spaces. The operator acts by integrating in the source variable, almost
-everywhere in the target variable.
-Deviation: The identification is written as a linear norm-preserving equivalence
-of equivalence classes. The integral is required to be defined almost everywhere. -/
+everywhere in the target variable. -/
 theorem hilbertSchmidtOperators_equiv_Lp_prod (μ : Measure X) (ν : Measure Y)
     [IsFiniteMeasureOnCompacts μ] [Measure.InnerRegular μ]
     [IsFiniteMeasureOnCompacts ν] [Measure.InnerRegular ν] :
@@ -2422,7 +2497,7 @@ variable {E F : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E] [Complet
 
 -- (C.3.6.7) and its injectivity are tensorToFiniteRank and tensorToFiniteRank_injective.
 
-/-- Paper: Proposition C.3.6.4(1), p. 705. The image of every algebraic
+/-- Paper: Proposition C.3.6.4(1), p. 914. The image of every algebraic
 tensor under the canonical map belongs to each Schatten class. -/
 theorem tensorToFiniteRank_mem_schattenClass {p : ℝ} (hp : 1 ≤ p)
     (z : StrongDual ℂ E ⊗[ℂ] F) :
@@ -2438,7 +2513,7 @@ theorem tensorToFiniteRank_mem_schattenClass {p : ℝ} (hp : 1 ≤ p)
     rw [map_add, ContinuousLinearMap.toLinearMap_add]
     exact Submodule.finiteDimensional_of_le (LinearMap.range_add_le _ _)
 
-/-- Paper: (C.3.6.8), p. 705. The norm of the dual of a Hilbert space satisfies
+/-- Paper: (C.3.6.8), p. 914. The norm of the dual of a Hilbert space satisfies
 the parallelogram identity.
 Deviation: This supplies the compatible inner product on the dual factor. -/
 theorem strongDual_parallelogram (φ ψ : StrongDual ℂ E) :
@@ -2448,7 +2523,7 @@ theorem strongDual_parallelogram (φ ψ : StrongDual ℂ E) :
   have h := parallelogram_law_with_norm_mul ℂ (R φ) (R ψ)
   simpa only [← map_add, ← map_sub, LinearIsometryEquiv.norm_map] using h
 
-/-- Paper: (C.3.6.8), p. 705. The continuous dual of a Hilbert space has the
+/-- Paper: (C.3.6.8), p. 914. The continuous dual of a Hilbert space has the
 inner product compatible with its operator norm. -/
 @[instance_reducible]
 def strongDualInnerProductSpace : InnerProductSpace ℂ (StrongDual ℂ E) :=
@@ -2456,9 +2531,8 @@ def strongDualInnerProductSpace : InnerProductSpace ℂ (StrongDual ℂ E) :=
 
 attribute [local instance] strongDualInnerProductSpace
 
-/-- Paper: (C.3.6.8), p. 705. The dual inner product reverses the order of
-the arguments under the conjugate-linear Riesz identification.
-Deviation: This checks the dual inner product convention. -/
+/-- Paper: (C.3.6.8), p. 914. The dual inner product reverses the order of
+the arguments under the conjugate-linear Riesz identification. -/
 theorem strongDual_inner_eq (φ ψ : StrongDual ℂ E) :
     ⟪φ, ψ⟫_ℂ = ⟪(InnerProductSpace.toDual ℂ E).symm ψ,
       (InnerProductSpace.toDual ℂ E).symm φ⟫_ℂ := by
@@ -2559,7 +2633,7 @@ private theorem exists_basis_schattenNorm_eq_sqrt (T : hilbertSchmidtOperators E
     Real.norm_of_nonneg (NNReal.coe_nonneg _), d.orthonormal_target.norm_eq_one, mul_one]
   exact congrArg Real.sqrt (tsum_subtype_eq_of_support_subset hsupp).symm
 
-/-- Paper: Proposition C.3.6.4(2), p. 705. The canonical image of an algebraic
+/-- Paper: Proposition C.3.6.4(2), p. 914. The canonical image of an algebraic
 tensor has Hilbert-Schmidt norm equal to the norm from the tensor inner product
 of (C.3.6.8). Thus the two norms induce the same topology. -/
 theorem schattenNorm_tensorToFiniteRank_eq_hilbertTensorNorm (z : StrongDual ℂ E ⊗[ℂ] F) :
@@ -2606,13 +2680,69 @@ private theorem hilbertSchmidt_extension {X : Type*} [NormedAddCommGroup X] [Nor
   obtain ⟨w, b, hb⟩ := exists_basis_schattenNorm_eq_sqrt (e z)
   exact hb.trans ((congrArg Real.sqrt (henergy b z).tsum_eq).trans (Real.sqrt_sq (norm_nonneg z)))
 
-/-- Paper: Proposition C.3.6.4(2), p. 705. The canonical map extends from
-algebraic tensors to the Hilbert tensor completion as a linear isometry for
-the Hilbert-Schmidt norm. -/
+/-- Paper: Proposition C.3.6.4(2), p. 914. The Hilbert–Schmidt norm-preserving
+extension of the algebraic tensor map is onto the Hilbert–Schmidt operators. -/
+private theorem surjective_hilbertTensorCompletion_extension
+    (e : Completion (StrongDual ℂ E ⊗[ℂ] F) →ₗ[ℂ] hilbertSchmidtOperators E F)
+    (he : ∀ z : StrongDual ℂ E ⊗[ℂ] F, (e z).val = tensorToFiniteRank z)
+    (hnorm : ∀ z, schattenNorm (e z) = ‖z‖) : Surjective e := by
+  intro T
+  obtain ⟨d⟩ := (isCompactOperator_iff_nonempty_singularExpansion T.val).mp T.property.1
+  let I := {n // d.coeff n ≠ 0}
+  let c (i : I) : ℂ := ((d.coeff i : ℝ) : ℂ)
+  let w (i : I) : StrongDual ℂ E ⊗[ℂ] F := innerSL ℂ (d.source i) ⊗ₜ[ℂ] d.target i
+  let j : (StrongDual ℂ E ⊗[ℂ] F) →ₗᵢ[ℂ] Completion (StrongDual ℂ E ⊗[ℂ] F) :=
+    Completion.toComplₗᵢ
+  have hw : Orthonormal ℂ w := by
+    constructor
+    · intro i
+      simp only [w, TensorProduct.norm_tmul, innerSL_apply_norm,
+        d.orthonormal_source.norm_eq_one, d.orthonormal_target.norm_eq_one, one_mul]
+    · intro i j hij
+      simp only [w, TensorProduct.inner_tmul, d.orthonormal_target.inner_eq_zero hij, mul_zero]
+  have hcoeff : Summable (fun n ↦ (d.coeff n : ℝ) ^ 2) := by
+    simpa only [d.coeff_eq_approximationNumber, Real.rpow_two] using T.property.2
+  have hseries : Summable (fun i ↦ c i • j (w i)) := by
+    refine summable_iff_vanishing_norm.mpr fun ε hε ↦ ?_
+    obtain ⟨s, hs⟩ := summable_iff_vanishing_norm.mp
+      (hcoeff.subtype (fun n ↦ d.coeff n ≠ 0)) (ε ^ 2) (sq_pos_of_pos hε)
+    refine ⟨s, fun t ht ↦ (sq_lt_sq₀ (norm_nonneg _) hε.le).mp ?_⟩
+    calc
+      ‖∑ i ∈ t, c i • j (w i)‖ ^ 2 = ‖∑ i ∈ t, c i • w i‖ ^ 2 := by
+        rw [← j.norm_map (∑ i ∈ t, c i • w i)]
+        simp only [map_sum, map_smul]
+      _ = ∑ i ∈ t, (d.coeff i : ℝ) ^ 2 := by
+        simpa only [LinearIsometry.toSpanSingleton_apply, c, Complex.norm_real,
+          Real.norm_of_nonneg (NNReal.coe_nonneg _)] using hw.orthogonalFamily.norm_sum c t
+      _ < ε ^ 2 := (le_abs_self _).trans_lt (hs t ht)
+  -- The Schatten norm controls the operator norm, so the extension preserves this sum.
+  let A := ((hilbertSchmidtOperators E F).subtype.comp e).mkContinuous 1 (fun z ↦ by
+    change ‖(e z).val‖ ≤ 1 * ‖z‖
+    rw [one_mul, ← hnorm z]
+    have hs : Summable (fun n ↦ approximationNumber (e z).val n ^ (2 : ℕ)) := by
+      simpa only [← Real.rpow_two] using (e z).property.2
+    change ‖(e z).val‖ ≤
+      (∑' n, approximationNumber (e z).val n ^ (2 : ℝ)) ^ (1 / (2 : ℝ))
+    simp only [Real.rpow_two, ← Real.sqrt_eq_rpow]
+    exact Real.le_sqrt_of_sq_le (by
+      simpa only [approximationNumber_zero_eq_norm] using hs.le_tsum 0 (fun i _ ↦ sq_nonneg _)))
+  obtain ⟨z, hz⟩ := hseries
+  refine ⟨z, Subtype.ext ?_⟩
+  change A z = T.val
+  refine (A.hasSum hz).unique (d.hasSum_opNorm.congr_fun ?_)
+  intro i
+  rw [map_smul]
+  change _ • (e (w i)).val = _
+  rw [he]
+  rfl
+
+/-- Paper: Proposition C.3.6.4(2), p. 914. The canonical map extends from
+the Hilbert tensor product to a linear isometry of its completion onto the
+Hilbert–Schmidt operators with their Schatten norm. -/
 theorem exists_hilbertTensorCompletion_schattenIsometry :
     ∃ e : Completion (StrongDual ℂ E ⊗[ℂ] F) →ₗ[ℂ] hilbertSchmidtOperators E F,
       (∀ z : StrongDual ℂ E ⊗[ℂ] F, (e z).val = tensorToFiniteRank z) ∧
-      ∀ z, schattenNorm (e z) = ‖z‖ := by
+      (∀ z, schattenNorm (e z) = ‖z‖) ∧ Surjective e := by
   have hbound (z : StrongDual ℂ E ⊗[ℂ] F) : ‖tensorToFiniteRank z‖ ≤ 1 * ‖z‖ := by
     let T : hilbertSchmidtOperators E F :=
       ⟨tensorToFiniteRank z, tensorToFiniteRank_mem_schattenClass one_le_two z⟩
@@ -2625,8 +2755,8 @@ theorem exists_hilbertTensorCompletion_schattenIsometry :
       simpa only [approximationNumber_zero_eq_norm] using hs.le_tsum 0 (fun i _ ↦ sq_nonneg _))
   let L := LinearMap.mkContinuous (𝕜 := ℂ) (𝕜₂ := ℂ) (E := StrongDual ℂ E ⊗[ℂ] F) (F := E →L[ℂ] F)
     tensorToFiniteRank 1 hbound
-  apply hilbertSchmidt_extension (E := E) (F := F) (X := StrongDual ℂ E ⊗[ℂ] F) L
-  exact fun b w ↦ hasSum_tensorColumn_norm_sq b w
+  obtain ⟨e, he, hnorm⟩ := hilbertSchmidt_extension L (fun b w ↦ hasSum_tensorColumn_norm_sq b w)
+  exact ⟨e, he, hnorm, surjective_hilbertTensorCompletion_extension e he hnorm⟩
 
 local notation "πS" => banachProjectiveSeminorm (X := StrongDual ℂ E) (Y := F)
 local notation "πW" => WithLocalSeminorm πS
@@ -2837,7 +2967,7 @@ private theorem exists_projectiveModel_preimage (T : traceClassOperators E F) :
   rw [map_smul, projectiveModelToOperator_coe]
   rfl
 
-/-- Paper: Proposition C.3.6.4(3), p. 705. The completed projective tensor map
+/-- Paper: Proposition C.3.6.4(3), p. 914. The completed projective tensor map
 is a linear isometry onto the trace-class operators. On algebraic tensors
 the projective norm is the gauge of the absolutely convex hull of elementary
 tensors from the two unit balls. These tensors are already closed under
@@ -2943,7 +3073,7 @@ private theorem exists_injectiveTensorCompletion_compactOperatorIsometry_norm
     exact (T.le_opNorm _).trans (mul_le_mul_of_nonneg_left
       (NormedSpace.double_dual_bound ℂ E x) (norm_nonneg _))
 
-/-- Paper: Proposition C.3.6.4(3), p. 705. The canonical map extends to the
+/-- Paper: Proposition C.3.6.4(3), p. 914. The canonical map extends to the
 injective tensor completion as a linear isometry onto the compact operators
 with the operator norm.
 Deviation: The norm on the existing injective completion is expressed as the
@@ -3030,9 +3160,6 @@ section SchattenConvergence
 variable {E F : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E] [CompleteSpace E]
   [NormedAddCommGroup F] [InnerProductSpace ℂ F] [CompleteSpace F]
   {p : ℝ} {hp : 1 ≤ p}
-
--- TODO(paper-gap): The proof uses the false Lemma C.3.6.3(1) for the triangle
--- inequality and prints repeated factors in (C.3.6.13), (C.3.6.14) and (C.3.6.17).
 
 omit [CompleteSpace E] [CompleteSpace F] in
 private theorem approx_nonneg (T : E →L[ℂ] F) (n : ℕ) : 0 ≤ approximationNumber T n :=
@@ -3172,7 +3299,7 @@ private theorem tendsto_schattenNorm_composeBoth {ι : Type*} {l : Filter ι}
     exact_mod_cast (show n / 2 + n / 2 ≤ n by omega)
   exact tendsto_schatten_series A _ hop M hσ
 
-/-- Paper: Proposition C.3.6.5, p. 705. Left composition by a strongly convergent
+/-- Paper: Proposition C.3.6.5, p. 916. Left composition by a strongly convergent
 sequence of operators converges in the Schatten norm for a fixed right factor in
 the class. Each composition and its limit belong to the class.
 Deviation: The independent left-composition assertion uses only the left sequence. -/
@@ -3202,7 +3329,7 @@ private theorem adjoint_eq_of_pointwise_selfAdjoint (B : E →L[ℂ] E) (B' : �
   exact tendsto_nhds_unique ((tendsto_const_nhds.inner (h y)).congr fun k ↦ by
     rw [← (B' k).adjoint_inner_left, (hs k).adjoint_eq]) ((h x).inner tendsto_const_nhds)
 
-/-- Paper: Proposition C.3.6.5, p. 705. Right composition by a strongly
+/-- Paper: Proposition C.3.6.5, p. 916. Right composition by a strongly
 convergent sequence of self-adjoint operators converges in the Schatten norm
 for a fixed left factor in the class. Each composition and its limit belong to the class.
 Deviation: The independent right-composition assertion uses only the right sequence. -/
@@ -3224,7 +3351,7 @@ theorem tendsto_schattenNorm_comp_right (A : schattenClass E F p hp)
   simpa [composeBoth, I] using tendsto_schattenNorm_composeBoth A Bk B (fun _ ↦ I) I
     hadj (fun _ ↦ tendsto_const_nhds) b ‖I‖₊ hb (fun _ ↦ le_rfl)
 
-/-- Paper: Proposition C.3.6.5, p. 705. Simultaneous left and right
+/-- Paper: Proposition C.3.6.5, p. 916. Simultaneous left and right
 composition converges in the Schatten norm as both indices tend to infinity.
 The two operator sequences converge strongly and the right factors are self-adjoint. -/
 theorem tendsto_schattenNorm_comp_both (A : schattenClass E F p hp)
@@ -3254,9 +3381,6 @@ section TraceClassEndomorphisms
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
 
--- TODO(paper-gap): Remark C.3.6.6 refers to Proposition C.3.6.5(2) for
--- the cofinal finite subsets. They are introduced in Proposition C.3.5.1.
-
 omit [CompleteSpace H] in
 /-- The positive square root acts by c on an eigenvector of its square of eigenvalue c². -/
 private theorem apply_eq_smul_of_sq_apply {S : H →L[ℂ] H} (hS : S.IsPositive)
@@ -3276,7 +3400,7 @@ private theorem apply_eq_smul_of_sq_apply {S : H →L[ℂ] H} (hS : S.IsPositive
     nlinarith [sq_nonneg ‖v‖, mul_pos hc (sq_pos_of_ne_zero hn)]
   exact sub_eq_zero.mp (norm_eq_zero.mp hv0)
 
-/-- Paper: Remark C.3.6.6, p. 707. The Schatten norm at index one equals
+/-- Paper: Remark C.3.6.6, p. 918. The Schatten norm at index one equals
 the earlier trace norm on nuclear endomorphisms. This is the norm identification
 used when specializing Proposition C.3.6.5 to the projection results. -/
 theorem schattenNorm_one_eq_traceNorm (T : nuclearEndomorphisms H) :
@@ -3496,20 +3620,7 @@ theorem projected_traceNorm_sandwich_le (L : E →L[ℂ] H) (A Q : E →L[ℂ] E
 theorem traceNorm_adjoint_eq (T : H →L[ℂ] H) (hT : IsNuclearOperator T) :
     ∃ h : IsNuclearOperator T.adjoint, traceNorm ⟨T.adjoint,h⟩ = traceNorm ⟨T,hT⟩ := by
   have hTc := (mem_traceClassOperators_iff_isNuclearOperator T).mpr hT
-  have hnum (n : ℕ) : approximationNumber T n = approximationNumber T.adjoint n := by
-    by_cases hn : (n : Cardinal) < Module.rank ℂ H
-    · exact approximationNumber_adjoint T hTc.1 n hn
-    · have hle : Module.rank ℂ H ≤ (n : Cardinal) := le_of_not_gt hn
-      have hzero (A : H →L[ℂ] H) : approximationNumber A n = 0 := by
-        unfold approximationNumber
-        refine le_antisymm ?_ (Real.sInf_nonneg ?_)
-        · refine csInf_le ⟨0,?_⟩ ?_
-          · rintro _ ⟨S,_,rfl⟩
-            exact norm_nonneg _
-          · exact ⟨A,(Submodule.rank_le _).trans hle, by simp⟩
-        · rintro _ ⟨S,_,rfl⟩
-          exact norm_nonneg _
-      rw [hzero T,hzero T.adjoint]
+  have hnum := approximationNumber_adjoint T hTc.1
   have hA : IsNuclearOperator T.adjoint :=
     (mem_traceClassOperators_iff_isNuclearOperator _).mp
       ⟨isCompactOperator_adjoint_of_compact T hTc.1,hTc.2.congr fun n ↦ congrArg (· ^ (1 : ℝ)) (hnum n)⟩

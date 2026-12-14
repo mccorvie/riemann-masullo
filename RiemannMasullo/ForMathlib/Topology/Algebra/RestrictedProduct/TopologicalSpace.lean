@@ -83,7 +83,7 @@ def restrictedProductUnitsEquiv [∀ i, Monoid (G i)] {S : ι → Type*}
         (A₁ := fun i ↦ (Submonoid.ofClass (B i)).units) (A₂ := fun i ↦ B i) (fun _ ↦ Units.inv)
         (.of_forall fun _ _ hx ↦ hx.2) (fun _ ↦ Units.continuous_coe_inv)⟩
 
-/-- Paper: Lemma A.1.1.2(3), p. 539. A subset of the restricted product has compact closure
+/-- Paper: Lemma A.1.1.2(3), p. 636. A subset of the restricted product has compact closure
 exactly when it fits in a compact box whose factors eventually equal the distinguished sets.
 Deviation: The proof works for Hausdorff spaces with eventually compact open distinguished sets. -/
 theorem isCompact_closure_restrictedProduct_iff {A : (i : ι) → Set (G i)} [∀ i, T2Space (G i)]
@@ -126,7 +126,7 @@ theorem isCompact_closure_restrictedProduct_iff {A : (i : ι) → Set (G i)} [�
 
 variable [∀ i, Group (G i)] {K L : (i : ι) → Subgroup (G i)}
 
-/-- Paper: Lemma A.1.1.2(2), p. 539. Changing finitely many distinguished subgroups gives a
+/-- Paper: Lemma A.1.1.2(2), p. 636. Changing finitely many distinguished subgroups gives a
 continuous multiplicative equivalence acting as the identity on coordinates.
 Deviation: This construction needs no compactness or openness hypotheses. -/
 def restrictedProductCongr (h : ∀ᶠ i in cofinite, K i = L i) :
@@ -141,7 +141,7 @@ def restrictedProductCongr (h : ∀ᶠ i in cofinite, K i = L i) :
   continuous_invFun := mapAlong_continuous G G id tendsto_id _
     (h.mono fun _ hi ↦ hi ▸ mapsTo_id _) (fun _ ↦ continuous_id)
 
-/-- Paper: Lemma A.1.1.2(4), p. 539. Split the restricted product at a finite set of indices
+/-- Paper: Lemma A.1.1.2(4), p. 636. Split the restricted product at a finite set of indices
 by restricting each tuple to that set and its complement.
 Deviation: Only eventual openness of the distinguished subgroups is needed. -/
 noncomputable def restrictedProductSplitFinset (hK : ∀ᶠ i in cofinite, IsOpen (K i : Set (G i)))

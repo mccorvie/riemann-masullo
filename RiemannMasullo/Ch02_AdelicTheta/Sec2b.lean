@@ -33,7 +33,7 @@ import RiemannMasullo.ForMathlib.Topology.Covering.AddCircle
 /-!
 # Directional derivatives and homogeneous adelic theta functions
 
-Masullo, §§2.2.4–2.2.5, pp. 86–98.
+Masullo, §§2.2.4–2.2.5, pp. 45–60.
 -/
 
 @[expose] public noncomputable section
@@ -60,7 +60,7 @@ section DirectionalDerivatives
 
 variable (γ : ℝ≥0ˣ →ₜ* 𝕀[F])
 
-/-- Paper: Lemma 2.2.4.1, p. 87. Every idele in a continuous one-parameter
+/-- Paper: Lemma 2.2.4.1, p. 45. Every idele in a continuous one-parameter
 subgroup has finite component one. -/
 theorem adeleOneParameter_finite_eq_one (t : ℝ≥0ˣ) : (γ t).val.2 = 1 := by
   have : ConnectedSpace ℝ≥0ˣ :=
@@ -77,7 +77,7 @@ theorem adeleOneParameter_finite_eq_one (t : ℝ≥0ˣ) : (γ t).val.2 = 1 := by
       TotallyDisconnectedSpace.eq_of_continuous _ hCoord t 1
     _ = (1 : IsDedekindDomain.FiniteAdeleRing (𝓞 F) F) v := by rw [map_one]; rfl
 
-/-- Paper: Lemma 2.2.4.1, p. 87. The norm of a continuous one-parameter
+/-- Paper: Lemma 2.2.4.1, p. 45. The norm of a continuous one-parameter
 subgroup is a power of its positive real parameter, with unique real exponent.
 The norm-one case has exponent zero. -/
 theorem adeleOneParameter_norm_rpow :
@@ -112,7 +112,7 @@ theorem adeleOneParameter_norm_rpow :
   have ha' := (ha (E 1)).symm.trans (h (E 1))
   simpa only [hpower, one_mul, Real.exp_eq_exp] using ha'
 
-/-- Paper: Lemma 2.2.4.1(1)–(2), p. 87. The norm of the subgroup is either
+/-- Paper: Lemma 2.2.4.1(1)–(2), p. 45. The norm of the subgroup is either
 an automorphism smooth in both directions or identically one. Smoothness is
 expressed in the logarithmic coordinate on the positive reals. -/
 theorem adeleOneParameter_norm_cases :
@@ -354,7 +354,7 @@ private theorem adeleDirectionalDeriv_archimedean
 end Archimedean
 
 open scoped TensorProduct in
-/-- Paper: Lemma 2.2.4.2, p. 87. Differentiating the orbit curve pointwise in
+/-- Paper: Lemma 2.2.4.2, p. 46. Differentiating the orbit curve pointwise in
 the logarithmic parameter gives a Schwartz–Bruhat function. -/
 theorem adeleDirectionalDeriv_mem (f : ℬ[F]) :
     orbitDeriv γ f ∈ schwartzBruhatSubmodule (Multiplicative 𝔸[F]) := by
@@ -405,7 +405,7 @@ theorem adeleDirectionalDeriv_mem (f : ℬ[F]) :
   rw [hEq]
   exact result.property
 
-/-- Paper: Lemma 2.2.4.2, p. 87. The Archimedean coordinates of a continuous
+/-- Paper: Lemma 2.2.4.2, p. 46. The Archimedean coordinates of a continuous
 one-parameter group of ideles are differentiable in the logarithmic parameter. -/
 private theorem adeleOneParameter_infinite_differentiableAt :
     DifferentiableAt ℝ
@@ -552,7 +552,7 @@ private theorem schwartzBruhat_differentiableAt_comp_translate
     funext y
     exact (schwartzBruhatStageRealization_apply a e s (v y)).trans (dite_eq_right (hn y))
 
-/-- Paper: Lemma 2.2.4.2, p. 87. An adelic Schwartz–Bruhat function is
+/-- Paper: Lemma 2.2.4.2, p. 46. An adelic Schwartz–Bruhat function is
 differentiable in the Archimedean coordinates at each fixed finite adele. -/
 private theorem adeleSchwartz_infinite_differentiableAt (f : ℬ[F])
     (x : IsDedekindDomain.FiniteAdeleRing (𝓞 F) F) (z : mixedEmbedding.mixedSpace F) :
@@ -571,7 +571,7 @@ private theorem adeleSchwartz_infinite_differentiableAt (f : ℬ[F])
   exact congrArg (fun p : 𝔸[F] ↦ f (Multiplicative.ofAdd p))
     (Prod.ext (zero_add _).symm (add_zero _).symm)
 
-/-- Paper: Lemma 2.2.4.2, p. 87. The logarithmic dilation orbit of a
+/-- Paper: Lemma 2.2.4.2, p. 46. The logarithmic dilation orbit of a
 Schwartz–Bruhat function has a derivative at zero. -/
 private theorem adeleOrbit_differentiableAt (f : ℬ[F]) (x : Multiplicative 𝔸[F]) :
     DifferentiableAt ℝ
@@ -596,7 +596,7 @@ private theorem adeleOrbit_differentiableAt (f : ℬ[F]) (x : Multiplicative �
     (congrArg (· * x.toAdd.2) (adeleOneParameter_finite_eq_one γ (expUnit s))).trans (one_mul _)
   exact congrArg (fun y : 𝔸[F] ↦ f (Multiplicative.ofAdd y)) (Prod.ext hArch hFin)
 
-/-- Paper: Lemma 2.2.4.2, p. 87. Formation of the directional derivative is
+/-- Paper: Lemma 2.2.4.2, p. 46. Formation of the directional derivative is
 complex linear on the adelic Schwartz–Bruhat space. -/
 theorem adeleDirectionalDeriv_isLinear :
     IsLinearMap ℂ (fun f : ℬ[F] ↦
@@ -611,7 +611,7 @@ theorem adeleDirectionalDeriv_isLinear :
     funext x
     exact deriv_fun_const_smul_field c _
 
-/-- Paper: Equation (2.2.4.2), p. 87. The directional derivative differentiates
+/-- Paper: Equation (2.2.4.2), p. 46. The directional derivative differentiates
 `f (γ(t) x)` at `t = 1` and is a complex-linear endomorphism.
 Deviation: The definition uses the equivalent parameter `t = exp s` at `s = 0`,
 as in (2.2.4.4). -/
@@ -847,7 +847,7 @@ private theorem schwartzBruhat_dilation_of_coordinates
   rw [hJ, ← hEval]
   exact (hG.comp_hasDerivAt 0 hDeriv).deriv.symm
 
-/-- Paper: Lemma 2.2.4.2, pp. 87–88. Differentiation of the archimedean orbit
+/-- Paper: Lemma 2.2.4.2, pp. 46–47. Differentiation of the archimedean orbit
 in the logarithmic parameter is a continuous complex-linear operator on
 archimedean Schwartz–Bruhat functions. -/
 theorem exists_archimedeanDirectionalDeriv :
@@ -892,7 +892,7 @@ private theorem continuous_inductiveTensorMap_id {A B : Type*}
   exact hS.continuous_seminorm
     ⟨p.val.comp T, fun f ↦ p.property.1 (L f), fun g ↦ (p.property.2 g).comp L.continuous⟩
 
-/-- Paper: Lemma 2.2.4.2, p. 87. Formation of the directional derivative
+/-- Paper: Lemma 2.2.4.2, p. 46. Formation of the directional derivative
 is continuous in the Schwartz–Bruhat topology. -/
 theorem adeleDirectionalDeriv_continuous : Continuous (adeleDirectionalDeriv γ) := by
   refine Exists.elim (adeleSchwartz_inductiveTensor_equiv F) fun e he ↦ ?_
@@ -933,7 +933,7 @@ theorem adeleDirectionalDeriv_continuous : Continuous (adeleDirectionalDeriv γ)
   change adeleDirectionalDeriv γ (e (e.symm f)) = e (T (e.symm f)) at h
   simpa only [e.apply_symm_apply] using h.symm
 
-/-- Paper: Lemma 2.2.4.2, p. 87. The difference quotient in the positive real
+/-- Paper: Lemma 2.2.4.2, p. 46. The difference quotient in the positive real
 parameter converges to the directional derivative at every adele. -/
 theorem adeleDirectionalDeriv_tendsto (f : ℬ[F]) (x : 𝔸[F]) :
     Tendsto (fun t : ℝ≥0ˣ ↦
@@ -956,20 +956,13 @@ theorem adeleDirectionalDeriv_tendsto (f : ℬ[F]) (x : 𝔸[F]) :
     map_one, Units.val_one, one_mul, toAdd_ofAdd, Complex.real_smul, Complex.ofReal_inv,
     Complex.ofReal_sub, Complex.ofReal_one, div_eq_inv_mul]
 
--- TODO(paper-gap): The last sentence of the proof of Lemma 2.2.4.2 uses
--- injectivity of γ∞. Lemma 2.2.4.1 only gives factorization through the infinite ideles.
--- TODO(paper-gap): The proof of Lemma 2.2.4.3 cites “Lemma ??” for closedness
--- of the section image and invokes the unrestricted bound from Lemma 2.2.2.1(3).
-
 /-- If a Schwartz–Bruhat function represents the pointwise logarithmic orbit derivative,
 its theta series gives the derivative of the original theta series. -/
-private theorem adelicTheta_tendsto_of_orbitDeriv (f d : ℬ[F])
+private theorem adelicTheta_hasDerivAt_of_orbitDeriv (f d : ℬ[F])
     (hd : ∀ x : Multiplicative 𝔸[F],
       HasDerivAt (fun s : ℝ ↦ f (Multiplicative.ofAdd ((γ (expUnit s)).val * x.toAdd))) (d x) 0)
     (g : C[F]) :
-    Tendsto (fun t : ℝ≥0ˣ ↦
-      (adelicTheta f (classOf (γ t) * g) - adelicTheta f g) / ((valueℝ t : ℂ) - 1))
-      (𝓝[≠] 1) (𝓝 (adelicTheta d g)) := by
+    HasDerivAt (fun s : ℝ ↦ adelicTheta f (classOf (γ (expUnit s)) * g)) (adelicTheta d g) 0 := by
   obtain ⟨a, rfl⟩ := QuotientGroup.mk_surjective g
   let E : ℝ → ℝ≥0ˣ := expUnit
   have hE : Continuous E :=
@@ -1025,8 +1018,21 @@ private theorem adelicTheta_tendsto_of_orbitDeriv (f d : ℬ[F])
     simp only [term, x, mul_comm]
   have hThetaZero (φ : ℬ[F]) : (∑' ξ, term φ ξ 0) = adelicTheta φ (classOf a) := by
     rw [hTheta, ← QuotientGroup.mk_mul, hZero, map_one, one_mul]
-  have hLog := hSeries.scomp_of_eq (1 : ℝ) (Real.hasDerivAt_log one_ne_zero) Real.log_one.symm
-  rw [inv_one, one_smul, hThetaZero] at hLog
+  rw [hThetaZero] at hSeries
+  exact hSeries.congr_of_eventuallyEq (.of_forall fun s ↦ (hTheta f s).symm)
+
+/-- The logarithmic derivative of the theta series also gives the slope in the
+positive real parameter. -/
+private theorem adelicTheta_tendsto_of_orbitDeriv (f d : ℬ[F])
+    (hd : ∀ x : Multiplicative 𝔸[F],
+      HasDerivAt (fun s : ℝ ↦ f (Multiplicative.ofAdd ((γ (expUnit s)).val * x.toAdd))) (d x) 0)
+    (g : C[F]) :
+    Tendsto (fun t : ℝ≥0ˣ ↦
+      (adelicTheta f (classOf (γ t) * g) - adelicTheta f g) / ((valueℝ t : ℂ) - 1))
+      (𝓝[≠] 1) (𝓝 (adelicTheta d g)) := by
+  have hLog := (adelicTheta_hasDerivAt_of_orbitDeriv γ f d hd g).scomp_of_eq (1 : ℝ)
+    (Real.hasDerivAt_log one_ne_zero) Real.log_one.symm
+  rw [inv_one, one_smul] at hLog
   have hVal : Tendsto valueℝ (𝓝[≠] (1 : ℝ≥0ˣ)) (𝓝[≠] (1 : ℝ)) := by
     refine tendsto_nhdsWithin_iff.mpr ⟨?_, ?_⟩
     · have hc := NNReal.continuous_coe.comp (Units.continuous_val (M := ℝ≥0))
@@ -1034,14 +1040,14 @@ private theorem adelicTheta_tendsto_of_orbitDeriv (f d : ℬ[F])
     · filter_upwards [self_mem_nhdsWithin] with t ht
       exact fun he ↦ ht (Units.val_injective (NNReal.coe_injective he))
   refine (hLog.tendsto_slope.comp hVal).congr' (Eventually.of_forall fun t ↦ ?_)
-  have hExpLog : E (Real.log (valueℝ t)) = t :=
+  have hExpLog : expUnit (Real.log (valueℝ t)) = t :=
     Units.ext (NNReal.coe_inj.mp (Real.exp_log (NNReal.coe_pos.mpr (Units.zero_lt t))))
-  rw [Function.comp_apply, slope_def_module, Function.comp_apply, Function.comp_apply,
-    Real.log_one, hThetaZero, hTheta, hExpLog]
-  simp only [Complex.real_smul, Complex.ofReal_inv, Complex.ofReal_sub, Complex.ofReal_one,
-    div_eq_inv_mul]
+  have hZero : expUnit (0 : ℝ) = (1 : ℝ≥0ˣ) := Units.ext (NNReal.coe_inj.mp Real.exp_zero)
+  simp only [Function.comp_apply, slope_def_module, Real.log_one, hExpLog, hZero, map_one,
+    QuotientGroup.mk_one, one_mul, Complex.real_smul, Complex.ofReal_inv, Complex.ofReal_sub,
+    Complex.ofReal_one, div_eq_inv_mul]
 
-/-- Paper: Lemma 2.2.4.3, p. 88. The difference quotient of theta along the
+/-- Paper: Lemma 2.2.4.3, p. 48. The difference quotient of theta along the
 projected one-parameter subgroup converges to theta of the directional derivative.
 The limit is continuous since it is a global theta function. -/
 theorem adelicTheta_directionalDeriv (f : ℬ[F]) (g : C[F]) :
@@ -1051,11 +1057,96 @@ theorem adelicTheta_directionalDeriv (f : ℬ[F]) (g : C[F]) :
   exact adelicTheta_tendsto_of_orbitDeriv γ f (adeleDirectionalDeriv γ f)
     (fun x ↦ (adeleOrbit_differentiableAt γ f x).hasDerivAt) g
 
+/-- Paper: Equation (2.2.4.22), p. 51. The theta difference quotient along the
+projected subgroup converges uniformly on every compact set of idele classes. -/
+theorem adelicTheta_directionalDeriv_tendstoUniformlyOn (f : ℬ[F]) (K : Set C[F])
+    (hK : IsCompact K) :
+    TendstoUniformlyOn (fun (t : ℝ≥0ˣ) (g : C[F]) ↦
+      (adelicTheta f (classOf (γ t) * g) - adelicTheta f g) / ((valueℝ t : ℂ) - 1))
+      (adelicTheta (adeleDirectionalDeriv γ f)) (𝓝[≠] 1) K := by
+  let E : ℝ → ℝ≥0ˣ := expUnit
+  let a (r : ℝ) : C[F] := classOf (γ (E (Real.log r)))
+  let A := adelicTheta f
+  let d := adelicTheta (adeleDirectionalDeriv γ f)
+  let D (r : ℝ) (g : C[F]) : ℂ := r⁻¹ • d (a r * g)
+  have hE : Continuous E :=
+    (Nonneg.unitsHomeomorphPos ℝ).symm.continuous.comp Real.expOrderIso.continuous
+  have hAdd (s t : ℝ) : E (s + t) = E s * E t :=
+    Units.ext (NNReal.coe_inj.mp (Real.exp_add s t))
+  have ha₁ : a 1 = 1 := by
+    have hZero : E 0 = 1 := Units.ext (NNReal.coe_inj.mp Real.exp_zero)
+    simp only [a, Real.log_one, hZero, map_one, QuotientGroup.mk_one]
+  have hD₁ (g : C[F]) : D 1 g = d g := by
+    simp only [D, ha₁, inv_one, one_mul, one_smul]
+  have hDeriv (r : ℝ) (hr : 0 < r) (g : C[F]) :
+      HasDerivAt (fun u : ℝ ↦ A (a u * g)) (D r g) r := by
+    have h := adelicTheta_hasDerivAt_of_orbitDeriv γ f (adeleDirectionalDeriv γ f)
+      (fun x ↦ (adeleOrbit_differentiableAt γ f x).hasDerivAt) (a r * g)
+    have hLog := (Real.hasDerivAt_log hr.ne').sub_const (Real.log r)
+    refine (h.scomp_of_eq r hLog (sub_self _).symm).congr_of_eventuallyEq
+      (.of_forall fun u ↦ ?_)
+    change A (a u * g) =
+      A (classOf (γ (E (Real.log u - Real.log r))) * (a r * g))
+    rw [← mul_assoc, ← QuotientGroup.mk_mul, ← map_mul γ, ← hAdd, sub_add_cancel]
+  have ha : ContinuousAt a 1 :=
+    (QuotientGroup.continuous_mk.comp (γ.continuous.comp hE)).continuousAt.comp
+      (Real.continuousAt_log one_ne_zero)
+  have hD (g : C[F]) : ContinuousAt (uncurry D) (1, g) := by
+    have hFst : ContinuousAt (Prod.fst : ℝ × C[F] → ℝ) (1, g) :=
+      continuous_fst.continuousAt
+    have hOrbit : ContinuousAt (fun z : ℝ × C[F] ↦ a z.1 * z.2) (1, g) :=
+      (ha.comp_of_eq hFst rfl).mul continuous_snd.continuousAt
+    exact (hFst.inv₀ one_ne_zero).smul (d.continuous.continuousAt.comp' hOrbit)
+  refine Metric.tendstoUniformlyOn_iff.mpr fun ε hε ↦ ?_
+  have hSmall : ∀ᶠ r : ℝ in 𝓝 1, ∀ g ∈ K, ‖D r g - d g‖ < ε / 2 := by
+    apply hK.eventually_forall_of_forall_eventually
+    intro g _
+    have h : ContinuousAt (fun z : ℝ × C[F] ↦ ‖D z.1 z.2 - d z.2‖) (1, g) :=
+      ((hD g).sub (d.continuous.comp continuous_snd).continuousAt).norm
+    apply h.tendsto.eventually_lt_const
+    simpa only [hD₁, sub_self, norm_zero] using half_pos hε
+  have hNear := (eventually_gt_nhds (zero_lt_one (α := ℝ))).and hSmall
+  obtain ⟨δ, hδ, hball⟩ := Metric.mem_nhds_iff.mp hNear
+  have htend : Tendsto valueℝ (𝓝[≠] (1 : ℝ≥0ˣ)) (𝓝 (1 : ℝ)) :=
+    (NNReal.continuous_coe.comp (Units.continuous_val (M := ℝ≥0))).continuousAt.tendsto.mono_left
+      nhdsWithin_le_nhds
+  filter_upwards [htend (Metric.ball_mem_nhds 1 hδ), self_mem_nhdsWithin] with t ht ht₁ g hg
+  let r := valueℝ t
+  have hr : r ∈ Metric.ball (1 : ℝ) δ := ht
+  have hn : r - 1 ≠ 0 :=
+    sub_ne_zero.mpr fun he ↦ ht₁ (Units.val_injective (NNReal.coe_injective he))
+  let R (u : ℝ) := A (a u * g) - (u - 1) • d g
+  have hR (u : ℝ) (hu : u ∈ Metric.ball (1 : ℝ) δ) :
+      HasDerivWithinAt R (D u g - d g) (Metric.ball 1 δ) u := by
+    have hlin := ((hasDerivAt_id' u).sub_const (1 : ℝ)).smul_const (d g)
+    simpa only [R, one_smul] using ((hDeriv u (hball hu).1 g).fun_sub hlin).hasDerivWithinAt
+  have hrem : ‖R r - R 1‖ ≤ (ε / 2) * ‖r - 1‖ :=
+    (convex_ball 1 δ).norm_image_sub_le_of_norm_hasDerivWithin_le hR
+      (fun u hu ↦ ((hball hu).2 g hg).le) (Metric.mem_ball_self hδ) hr
+  have hslope : slope (fun u : ℝ ↦ A (a u * g)) 1 r - d g = (r - 1)⁻¹ • (R r - R 1) := by
+    simp only [slope_def_module, R, sub_self, zero_smul, sub_zero, smul_sub, smul_smul,
+      inv_mul_cancel₀ hn, one_smul]
+    abel
+  have hExpLog : E (Real.log r) = t :=
+    Units.ext (NNReal.coe_inj.mp (Real.exp_log (NNReal.coe_pos.mpr (Units.zero_lt t))))
+  have hEq : slope (fun u : ℝ ↦ A (a u * g)) 1 r =
+      (A (classOf (γ t) * g) - A g) / ((r : ℂ) - 1) := by
+    simp only [slope_def_module, a, hExpLog, ha₁, one_mul, Complex.real_smul,
+      Complex.ofReal_inv, Complex.ofReal_sub, Complex.ofReal_one, div_eq_inv_mul]
+  change dist (d g) ((A (classOf (γ t) * g) - A g) / ((r : ℂ) - 1)) < ε
+  rw [← hEq, dist_comm, dist_eq_norm, hslope, norm_smul, norm_inv]
+  calc
+    ‖r - 1‖⁻¹ * ‖R r - R 1‖ ≤ ‖r - 1‖⁻¹ * ((ε / 2) * ‖r - 1‖) :=
+      mul_le_mul_of_nonneg_left hrem (inv_nonneg.mpr (norm_nonneg _))
+    _ = ε / 2 := by
+      rw [mul_comm (ε / 2), ← mul_assoc, inv_mul_cancel₀ (norm_ne_zero_iff.mpr hn), one_mul]
+    _ < ε := half_lt_self hε
+
 end DirectionalDerivatives
 
 section PolarHyperplanes
 
-/-- Paper: Definition 2.2.4.4, p. 91. The evaluations of a test function and
+/-- Paper: Definition 2.2.4.4, p. 52. The evaluations of a test function and
 its Fourier transform at zero are complex linear. -/
 theorem adelePolarValues_isLinear :
     IsLinearMap ℂ (fun f : ℬ[F] ↦ (f zeroAdele, adeleSchwartzFourier f zeroAdele)) := by
@@ -1070,22 +1161,22 @@ theorem adelePolarValues_isLinear :
     simp only [(adeleSchwartzFourier_apply_zero _).2]
     exact integral_smul c (fun x ↦ f (Multiplicative.ofAdd x))
 
-/-- Paper: Definition 2.2.4.4, p. 91. The two polar functionals are the
+/-- Paper: Definition 2.2.4.4, p. 52. The two polar functionals are the
 coordinates of the map that evaluates a test function and its transform at zero. -/
 def adelePolarValues : ℬ[F] →ₗ[ℂ] ℂ × ℂ :=
   IsLinearMap.mk' _ (adelePolarValues_isLinear (F := F))
 
-/-- Paper: Definition 2.2.4.4, p. 91. The polar functionals give the test
+/-- Paper: Definition 2.2.4.4, p. 52. The polar functionals give the test
 function and Fourier transform values at zero. -/
 theorem adelePolarValues_apply (f : ℬ[F]) :
     adelePolarValues (F := F) f = (f zeroAdele, adeleSchwartzFourier f zeroAdele) := rfl
 
-/-- Paper: Definition 2.2.4.4, p. 91. The intersection of the global polar
+/-- Paper: Definition 2.2.4.4, p. 52. The intersection of the global polar
 hyperplanes is the common kernel of the two polar functionals. -/
 def adelePolarSubspace (F : Type*) [Field F] [NumberField F] : Submodule ℂ ℬ[F] :=
   LinearMap.ker (adelePolarValues (F := F))
 
-/-- Paper: Definition 2.2.4.4, p. 91. A function belongs to the polar
+/-- Paper: Definition 2.2.4.4, p. 52. A function belongs to the polar
 subspace exactly when both it and its Fourier transform vanish at zero. -/
 theorem mem_adelePolarSubspace (f : ℬ[F]) :
     f ∈ adelePolarSubspace F ↔ f zeroAdele = 0 ∧ adeleSchwartzFourier f zeroAdele = 0 :=
@@ -1132,7 +1223,7 @@ private theorem schwartzBruhat_continuous_integral {G : Type*} [CommGroup G] [To
   exact ((hFourier f).2 1).trans (lcaFourier_one μ f (hFourier f).1)
 
 open scoped IsDedekindDomain.FiniteAdeleRing RestrictedProduct in
-/-- Paper: Definition 2.2.4.4, p. 91. Both polar functionals are continuous,
+/-- Paper: Definition 2.2.4.4, p. 52. Both polar functionals are continuous,
 expressed as continuity of the pair of evaluations. -/
 theorem adelePolarValues_continuous : Continuous (adelePolarValues (F := F)) := by
   change Continuous (fun f : ℬ[F] ↦ (f zeroAdele, adeleSchwartzFourier f zeroAdele))
@@ -1169,7 +1260,7 @@ theorem adelePolarValues_continuous : Continuous (adelePolarValues (F := F)) := 
 
 variable (γ : ℝ≥0ˣ →ₜ* 𝕀[F])
 
-/-- Paper: Lemma 2.2.4.5(1), p. 91. The common polar kernel is closed in
+/-- Paper: Lemma 2.2.4.5(1), p. 52. The common polar kernel is closed in
 the Schwartz–Bruhat topology. -/
 theorem adelePolarSubspace_closed : IsClosed (adelePolarSubspace F : Set ℬ[F]) := by
   exact isClosed_singleton.preimage (adelePolarValues_continuous (F := F))
@@ -1347,7 +1438,7 @@ private theorem adeleDirectionalDeriv_integral_eq_zero (f : ℬ[F])
   simp only [mul_zero, hz, smul_zero] at H
   exact (adeleSchwartzFourier_apply_zero _).2.symm.trans (H.unique (hasDerivAt_const 0 0))
 
-/-- Paper: Lemma 2.2.4.5(1), p. 91. Directional differentiation preserves the
+/-- Paper: Lemma 2.2.4.5(1), p. 52. Directional differentiation preserves the
 common polar kernel, so it induces a linear map on the polar quotient. -/
 theorem adeleDirectionalDeriv_preserves_polarSubspace :
     adelePolarSubspace F ≤ (adelePolarSubspace F).comap (adeleDirectionalDeriv γ) := by
@@ -1437,7 +1528,7 @@ private theorem surjective_of_two_polar_values {V : Type*} [AddCommGroup V] [Mod
   · change (2 * u - v / I) * I + (v / I - u) * (2 * I) = v
     linear_combination div_mul_cancel₀ v hI
 
-/-- Paper: Equation (2.2.4.25), p. 91. The two polar evaluations are jointly
+/-- Paper: Equation (2.2.4.25), p. 52. The two polar evaluations are jointly
 surjective, so they identify the quotient by their common kernel with `ℂ × ℂ`. -/
 theorem adelePolarValues_surjective : Surjective (adelePolarValues (F := F)) := by
   refine (exists_positive_polar_test (F := F)).elim fun f hf ↦ ?_
@@ -1457,7 +1548,7 @@ private theorem quotKer_conjugate_apply {V : Type*} [AddCommGroup V] [Module ℂ
   rw [LinearMap.quotKerEquivOfSurjective_symm_apply]
   exact h f
 
-/-- Paper: Lemma 2.2.4.5(2), p. 91. In the two evaluation coordinates on
+/-- Paper: Lemma 2.2.4.5(2), p. 52. In the two evaluation coordinates on
 the quotient, the induced derivative has diagonal entries `0` and `-α`,
 where `α` is the norm exponent of the subgroup. -/
 theorem adeleDirectionalDeriv_polarQuotient_diagonal (α : ℝ)
@@ -1485,7 +1576,7 @@ theorem adeleDirectionalDeriv_polarQuotient_diagonal (α : ℝ)
       simpa using (((hasDerivAt_id (0 : ℝ)).mul_const α).neg.exp)
     exact h.unique (he.smul_const I)
 
-/-- Paper: Lemma 2.2.4.5(3), p. 92. The difference quotient of the Fourier
+/-- Paper: Lemma 2.2.4.5(3), p. 52. The difference quotient of the Fourier
 transform under inverse dilation, weighted by the reciprocal norm, converges
 pointwise to the Fourier transform of the directional derivative. -/
 theorem adeleDirectionalDeriv_fourier_tendsto (f : ℬ[F]) (x : 𝔸[F]) :
@@ -1819,11 +1910,10 @@ private theorem normalized_orbit_integral {Y : Type*} [MeasurableSpace Y] (μ : 
   simp
   ring
 
-/-- Paper: Equation (2.2.4.30), p. 92. The Fourier transform of the derivative
+/-- Paper: Equation (2.2.4.30), p. 52. The Fourier transform of the derivative
 uses the conjugate standard character and the real trace of the archimedean
-velocity times the frequency and integration variable. The integrand is integrable.
-Deviation: The velocity is expressed using the complex embeddings of the local
-completions in the logarithmic parameter. The real trace counts complex places twice. -/
+velocity times the frequency and integration variable. Each complex place contributes
+twice the real part in its embedding. -/
 theorem adeleDirectionalDeriv_fourier_integral (f : ℬ[F]) (α : ℝ)
     (hα : ∀ t : ℝ≥0ˣ, valueℝ (ideleNorm F (γ t)) = (valueℝ t) ^ α) :
     ∃ velocity : InfinitePlace F → ℂ,
@@ -1866,10 +1956,6 @@ theorem adeleDirectionalDeriv_fourier_integral (f : ℬ[F]) (α : ℝ)
         rw [hwt s, Complex.real_smul])
     have H := fourier_inverse_orbit_derivative (F := F) γ f x c hc
     exact normalized_orbit_integral μ A T α U _ H.1 H.2.1 hU0 H.2.2 hnorm
-
--- TODO(paper-gap): On p. 92 the proof of Lemma 2.2.4.5 incorrectly drops
--- the norm factor at x = 0. The limit is -α * f̂(0), as in part (2).
--- The finite local factors of (2.2.4.32) also evaluate f_v at x_v under dν_v(y_v).
 
 /-- Families of continuous operators on adelic Schwartz–Bruhat space in logarithmic time. -/
 private abbrev AdeleDilationOperators (K : Type*) [Field K] [NumberField K] :=
@@ -2185,7 +2271,7 @@ private theorem fourier_uniform_of_dilations (γ : ℝ≥0ˣ →ₜ* 𝕀[F]) (B
   exact (map_smul P c (u - f)).trans (congrArg (c • ·)
     ((map_sub P u f).trans (congrArg₂ (· - ·) (hcov t f) (hP f))))
 
-/-- Paper: Remark 2.2.4.6, p. 92. The norm-weighted inverse-dilation
+/-- Paper: Remark 2.2.4.6, p. 53. The norm-weighted inverse-dilation
 quotients of the Fourier transforms converge in the Schwartz–Bruhat topology,
 uniformly over every bounded set of inputs. -/
 theorem adeleDirectionalDeriv_fourier_tendstoUniformlyOn (B : Set ℬ[F])
@@ -2215,7 +2301,7 @@ local notation "μ̄₁" => normOneIdeleClassTamagawaMeasure F
 local notation "classIntegrand" => fun (ω₁ : χ[F]) (f : ℬ[F]) (g : C[F]) (h : C₁[F]) ↦
   adelicTheta f (Subtype.val h * g) * (ω₁ h : ℂ)
 
-/-- Paper: Definition 2.2.5.1, p. 95. The character-weighted theta integrand
+/-- Paper: Definition 2.2.5.1, p. 57. The character-weighted theta integrand
 is integrable over the compact group of norm-one idele classes. -/
 theorem homogeneousAdelicTheta_integrable (ω₁ : χ[F]) (f : ℬ[F]) (g : C[F]) :
     Integrable (classIntegrand ω₁ f g) μ̄₁ := by
@@ -2227,24 +2313,22 @@ theorem homogeneousAdelicTheta_integrable (ω₁ : χ[F]) (f : ℬ[F]) (g : C[F]
       (continuous_subtype_val.comp ω₁.continuous)
   exact hcont.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
 
-/-- Paper: Lemma 2.2.5.2(2), p. 95. Averaging theta against the character on
-the norm-one idele classes gives a continuous function of the ambient class. -/
-theorem homogeneousAdelicTheta_continuous (ω₁ : χ[F]) (f : ℬ[F]) :
-    Continuous (fun g ↦ ∫ h, classIntegrand ω₁ f g h ∂μ̄₁) := by
+/-- Character averaging over the compact norm-one classes preserves continuity. -/
+private theorem ideleClassCharacterAverage_continuous_aux (ω₁ : χ[F]) (u : C(C[F], ℂ)) :
+    Continuous (fun g ↦ ∫ h : C₁[F], u (h.val * g) * (ω₁ h : ℂ) ∂μ̄₁) := by
   let : BorelSpace C[F] := ⟨rfl⟩
   let : CompactSpace C₁[F] := (ideleClassGroup_finiteness F).2.1
   let : μ̄₁.IsHaarMeasure := (multiplicativeTamagawaMeasures_existsUnique F).exists.choose_spec.2.2.2.1
-  have hjoint : Continuous (fun p : C[F] × C₁[F] ↦ classIntegrand ω₁ f p.1 p.2) :=
-    ((adelicTheta f).continuous.comp ((continuous_subtype_val.comp continuous_snd).mul
+  have hjoint : Continuous (fun p : C[F] × C₁[F] ↦ u (p.2.val * p.1) * (ω₁ p.2 : ℂ)) :=
+    (u.continuous.comp ((continuous_subtype_val.comp continuous_snd).mul
       continuous_fst)).mul (continuous_subtype_val.comp (ω₁.continuous.comp continuous_snd))
   -- The integrand, as a function of the ambient class, is continuous for the sup norm.
-  let Φ : C[F] → C(C₁[F], ℂ) := fun g ↦ ⟨classIntegrand ω₁ f g,
-    ((adelicTheta f).continuous.comp (continuous_subtype_val.mul continuous_const)).mul
-      (continuous_subtype_val.comp ω₁.continuous)⟩
+  let Φ : C[F] → C(C₁[F], ℂ) := fun g ↦
+    ⟨fun h ↦ u (h.val * g) * (ω₁ h : ℂ), hjoint.comp (continuous_const.prodMk continuous_id)⟩
   have hΦ : Continuous Φ := ContinuousMap.continuous_of_continuous_uncurry Φ hjoint
   -- Integration against the finite measure is Lipschitz for the sup norm.
-  have hint (u : C(C₁[F], ℂ)) : Integrable u μ̄₁ :=
-    u.continuous.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
+  have hint (v : C(C₁[F], ℂ)) : Integrable v μ̄₁ :=
+    v.continuous.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
   have hlip : LipschitzWith (μ̄₁.real univ).toNNReal (fun u : C(C₁[F], ℂ) ↦ ∫ h, u h ∂μ̄₁) := by
     refine LipschitzWith.of_dist_le_mul fun u v ↦ ?_
     rw [dist_eq_norm, dist_eq_norm, ← integral_sub (hint u) (hint v),
@@ -2253,12 +2337,18 @@ theorem homogeneousAdelicTheta_continuous (ω₁ : χ[F]) (f : ℬ[F]) :
       (.of_forall fun h ↦ (u - v).norm_coe_le_norm h)
   exact hlip.continuous.comp hΦ
 
-/-- Paper: Definition 2.2.5.1, p. 95. Homogeneous theta is the integral of
+/-- Paper: Lemma 2.2.5.2(2), p. 57. Averaging theta against the character on
+the norm-one idele classes gives a continuous function of the ambient class. -/
+theorem homogeneousAdelicTheta_continuous (ω₁ : χ[F]) (f : ℬ[F]) :
+    Continuous (fun g ↦ ∫ h, classIntegrand ω₁ f g h ∂μ̄₁) :=
+  ideleClassCharacterAverage_continuous_aux ω₁ (adelicTheta f)
+
+/-- Paper: Definition 2.2.5.1, p. 57. Homogeneous theta is the integral of
 theta at `h * g`, weighted by `ω₁ h` against norm-one class Haar measure. -/
 def homogeneousAdelicTheta (ω₁ : χ[F]) (f : ℬ[F]) : C(C[F], ℂ) :=
   ⟨fun g ↦ ∫ h, classIntegrand ω₁ f g h ∂μ̄₁, homogeneousAdelicTheta_continuous ω₁ f⟩
 
-/-- Paper: Definition 2.2.5.1, p. 95. For the trivial character and at the
+/-- Paper: Definition 2.2.5.1, p. 57. For the trivial character and at the
 identity class, homogeneous theta integrates theta over the norm-one classes. -/
 theorem homogeneousAdelicTheta_trivial_at_one (f : ℬ[F]) :
     homogeneousAdelicTheta (1 : χ[F]) f 1 = ∫ h : C₁[F], adelicTheta f h.val ∂μ̄₁ := by
@@ -2267,7 +2357,7 @@ theorem homogeneousAdelicTheta_trivial_at_one (f : ℬ[F]) :
   refine (congrArg₂ (· * ·) (congrArg (adelicTheta f) (mul_one h.val))
     (congrArg Subtype.val (PontryaginDual.one_apply h))).trans (mul_one _)
 
-/-- Paper: Definition 2.2.5.1, p. 95. Formation of homogeneous theta is
+/-- Paper: Definition 2.2.5.1, p. 57. Formation of homogeneous theta is
 complex linear in the test function. -/
 theorem homogeneousAdelicTheta_isLinear (ω₁ : χ[F]) :
     IsLinearMap ℂ (homogeneousAdelicTheta ω₁) := by
@@ -2375,7 +2465,7 @@ private theorem normOneIdele_testFunction_integrable (f : ℬ[F]) (g : 𝕀[F]) 
       rw [setLIntegral_const]
       exact ENNReal.mul_lt_top ENNReal.ofReal_lt_top hK.measure_lt_top
 
-/-- Paper: Lemma 2.2.5.2(1), p. 95. The integral of the adelic test function
+/-- Paper: Lemma 2.2.5.2(1), p. 57. The integral of the adelic test function
 against the character pulled back from the norm-one classes converges absolutely
 on norm-one ideles. -/
 theorem homogeneousAdelicTheta_idele_integrable (ω₁ : χ[F]) (f : ℬ[F]) (g : 𝕀[F]) :
@@ -2394,7 +2484,6 @@ theorem homogeneousAdelicTheta_idele_integrable (ω₁ : χ[F]) (f : ℬ[F]) (g 
     (.of_forall fun h ↦ by rw [norm_mul, Circle.norm_coe, mul_one])
 
 open scoped Pointwise in
-set_option maxSynthPendingDepth 8 in
 /-- The half-open logarithmic box and torsion sector define a Borel fundamental set. -/
 private theorem measurableSet_normOneIdele_domain
     (b : Module.Basis (Fin (Units.rank F)) ℤ (Additive ((𝓞 F)ˣ ⧸ Units.torsion F)))
@@ -2432,7 +2521,6 @@ private theorem measurableSet_normOneIdele_domain
   exact hfin.inter harch
 
 open scoped ENNReal in
-set_option maxSynthPendingDepth 8 in
 /-- Taking the section strip of logarithmic length one fixes the mass of the fundamental domain. -/
 private theorem normOneIdele_domain_mass
     (b : Module.Basis (Fin (Units.rank F)) ℤ (Additive ((𝓞 F)ˣ ⧸ Units.torsion F)))
@@ -2484,7 +2572,6 @@ private theorem normOneIdele_domain_mass
   simpa [hlog] using hstrip
 
 open scoped Pointwise ENNReal in
-set_option maxSynthPendingDepth 8 in
 /-- The principal translates tile the norm-one ideles with the normalized domain mass. -/
 private theorem exists_normOneIdele_fundamentalDomain
     (i : Fˣ →* N₁[F]) (hi : ∀ ξ, (i ξ).val = IdeleGroup.unitEmbedding (𝓞 F) F ξ)
@@ -2610,14 +2697,14 @@ private theorem homogeneousTheta_unfold (ω₁ : χ[F]) (f : ℬ[F]) (g : 𝕀[F
   · rw [← hD.lintegral_eq_tsum'' (‖Φ ·‖ₑ)]
     exact hInt.2.ne
 
-/-- Paper: Lemma 2.2.5.2(1), p. 95. The norm-one idele integral against the
+/-- Paper: Lemma 2.2.5.2(1), p. 57. The norm-one idele integral against the
 pulled-back character is continuous in the ambient idele. -/
 theorem homogeneousAdelicTheta_idele_continuous (ω₁ : χ[F]) (f : ℬ[F]) :
     Continuous (fun g ↦ ∫ h, ideleIntegrand ω₁ f g h ∂μ₁) := by
   exact ((homogeneousAdelicTheta ω₁ f).continuous.comp QuotientGroup.continuous_mk).congr
     (fun g ↦ homogeneousTheta_unfold ω₁ f g)
 
-/-- Paper: Lemma 2.2.5.2(1), p. 95. Inverse translation of the ambient
+/-- Paper: Lemma 2.2.5.2(1), p. 57. Inverse translation of the ambient
 idele by a norm-one idele multiplies the integral by the pulled-back character. -/
 theorem homogeneousAdelicTheta_idele_homogeneous (ω₁ : χ[F]) (f : ℬ[F])
     (h₀ : N₁[F]) (g : 𝕀[F]) :
@@ -2637,18 +2724,154 @@ theorem homogeneousAdelicTheta_idele_homogeneous (ω₁ : χ[F]) (f : ℬ[F])
   simp only [key, hcl, map_mul, Circle.coe_mul]
   ring
 
-/-- Paper: Lemma 2.2.5.2(2), p. 95. At an idele representative, homogeneous
+/-- Paper: Lemma 2.2.5.2(2), p. 57. At an idele representative, homogeneous
 theta equals the test-function integral over the norm-one ideles. -/
 theorem homogeneousAdelicTheta_eq_idele_integral (ω₁ : χ[F]) (f : ℬ[F]) (g : 𝕀[F]) :
     homogeneousAdelicTheta ω₁ f (classOf g) = ∫ h, ideleIntegrand ω₁ f g h ∂μ₁ :=
   homogeneousTheta_unfold ω₁ f g
 
--- TODO(paper-gap): The paragraph on p. 96 describes h⁻¹ * g inside (2.2.5.2),
--- while the displayed integral and the equivariance computation on p. 97 use h * g.
--- Bound (2.2.5.5) reuses the unrestricted estimate flagged in §2.2.2.1(3).
--- TODO(later): needs §4.3.3 for the general construction cited by Remark 2.2.5.3.
+/-- Paper: Remark 2.2.5.3, p. 59. In the compact-open topology the inverse
+translations twisted by the conjugate character act jointly continuously. -/
+theorem ideleClass_twistedTranslation_continuous (ω₁ : χ[F]) :
+    Continuous (fun p : C₁[F] × C(C[F], ℂ) ↦
+      star (ω₁ p.1 : ℂ) • p.2.comp (ContinuousMap.mulLeft p.1.val⁻¹)) := by
+  let : CompactSpace C₁[F] := (ideleClassGroup_finiteness F).2.1
+  have hmul : Continuous (fun q : C₁[F] × C[F] ↦ q.1.val⁻¹ * q.2) :=
+    (continuous_subtype_val.comp continuous_fst).inv.mul continuous_snd
+  have htranslate : Continuous (fun p : C₁[F] × C(C[F], ℂ) ↦
+      p.2.comp (ContinuousMap.mulLeft p.1.val⁻¹)) := by
+    refine continuous_iff_continuousAt.mpr fun p ↦ ?_
+    have horbit : Continuous (fun h : C₁[F] ↦ p.2.comp (ContinuousMap.mulLeft h.val⁻¹)) :=
+      ContinuousMap.continuous_of_continuous_uncurry _ (p.2.continuous.comp hmul)
+    refine ContinuousMap.tendsto_iff_forall_isCompact_tendstoUniformlyOn.mpr fun K hK ↦ ?_
+    -- One compact set contains every inverse translate of K.
+    have hK' : IsCompact ((fun q : C₁[F] × C[F] ↦ q.1.val⁻¹ * q.2) '' (univ ×ˢ K)) :=
+      (isCompact_univ.prod hK).image hmul
+    have hvar := ContinuousMap.tendsto_iff_forall_isCompact_tendstoUniformlyOn.mp
+      (continuous_snd.continuousAt : ContinuousAt Prod.snd p) _ hK'
+    have hfixed := ContinuousMap.tendsto_iff_forall_isCompact_tendstoUniformlyOn.mp
+      ((horbit.comp continuous_fst).continuousAt (x := p)) K hK
+    refine Metric.tendstoUniformlyOn_iff.mpr fun ε hε ↦ ?_
+    filter_upwards [Metric.tendstoUniformlyOn_iff.mp hvar (ε / 2) (half_pos hε),
+      Metric.tendstoUniformlyOn_iff.mp hfixed (ε / 2) (half_pos hε)] with q hqvar hqfixed g hg
+    have hqg := hqvar (q.1.val⁻¹ * g) ⟨(q.1, g), ⟨mem_univ _, hg⟩, rfl⟩
+    calc
+      dist (p.2 (p.1.val⁻¹ * g)) (q.2 (q.1.val⁻¹ * g)) ≤
+          dist (p.2 (p.1.val⁻¹ * g)) (p.2 (q.1.val⁻¹ * g)) +
+            dist (p.2 (q.1.val⁻¹ * g)) (q.2 (q.1.val⁻¹ * g)) := dist_triangle _ _ _
+      _ < ε / 2 + ε / 2 := add_lt_add (hqfixed g hg) hqg
+      _ = ε := add_halves ε
+  exact ((continuous_subtype_val.comp (ω₁.continuous.comp continuous_fst)).star).smul htranslate
 
-/-- Paper: Theorem 2.2.5.4(1), p. 97. Inverse translation of a class by a
+local notation "classAverage" => fun (ω₁ : χ[F]) (u : C(C[F], ℂ)) (g : C[F]) ↦
+  ∫ h : C₁[F], u (Subtype.val h * g) * (ω₁ h : ℂ) ∂μ̄₁
+
+/-- Paper: Remark 2.2.5.3, p. 59. The character average of a continuous
+function on the idele classes is continuous in the class variable. -/
+theorem ideleClassCharacterAverage_continuous_apply (ω₁ : χ[F]) (u : C(C[F], ℂ)) :
+    Continuous (classAverage ω₁ u) :=
+  ideleClassCharacterAverage_continuous_aux ω₁ u
+
+/-- Paper: Remark 2.2.5.3, p. 59. Average a continuous function over the
+norm-one classes with character weight and norm-one Tamagawa measure. -/
+def ideleClassCharacterAverage (ω₁ : χ[F]) (u : C(C[F], ℂ)) : C(C[F], ℂ) :=
+  ⟨classAverage ω₁ u, ideleClassCharacterAverage_continuous_apply ω₁ u⟩
+
+/-- Paper: Remark 2.2.5.3, p. 59. Character averaging defines a continuous
+complex-linear operator on the compact-open space of continuous functions. -/
+theorem ideleClassCharacterAverage_continuousLinear (ω₁ : χ[F]) :
+    IsLinearMap ℂ (ideleClassCharacterAverage ω₁) ∧ Continuous (ideleClassCharacterAverage ω₁) := by
+  let : BorelSpace C[F] := ⟨rfl⟩
+  let : CompactSpace C₁[F] := (ideleClassGroup_finiteness F).2.1
+  let : μ̄₁.IsHaarMeasure := (multiplicativeTamagawaMeasures_existsUnique F).exists.choose_spec.2.2.2.1
+  let A (u : C(C[F], ℂ)) (g : C[F]) (h : C₁[F]) := u (h.val * g) * (ω₁ h : ℂ)
+  have hint (u : C(C[F], ℂ)) (g : C[F]) : Integrable (A u g) μ̄₁ :=
+    ((u.continuous.comp (continuous_subtype_val.mul_const g)).mul
+      (continuous_subtype_val.comp ω₁.continuous)).integrable_of_hasCompactSupport
+      (HasCompactSupport.of_compactSpace _)
+  refine ⟨⟨?_, ?_⟩, ?_⟩
+  · intro u v
+    refine ContinuousMap.ext fun g ↦ ?_
+    change (∫ h, A (u + v) g h ∂μ̄₁) = (∫ h, A u g h ∂μ̄₁) + ∫ h, A v g h ∂μ̄₁
+    rw [← integral_add (hint u g) (hint v g)]
+    exact integral_congr_ae (.of_forall fun h ↦ add_mul _ _ _)
+  · intro c u
+    refine ContinuousMap.ext fun g ↦ ?_
+    change (∫ h, A (c • u) g h ∂μ̄₁) = c • ∫ h, A u g h ∂μ̄₁
+    rw [← integral_smul]
+    exact integral_congr_ae (.of_forall fun h ↦ mul_assoc _ _ _)
+  · refine continuous_iff_continuousAt.mpr fun u ↦ ?_
+    refine ContinuousMap.tendsto_iff_forall_isCompact_tendstoUniformlyOn.mpr fun K hK ↦ ?_
+    let m (p : C₁[F] × C[F]) := p.1.val * p.2
+    have hK' : IsCompact (m '' (univ ×ˢ K)) :=
+      (isCompact_univ.prod hK).image ((continuous_subtype_val.comp continuous_fst).mul continuous_snd)
+    have hU := ContinuousMap.tendsto_iff_forall_isCompact_tendstoUniformlyOn.mp
+      (continuousAt_id : ContinuousAt (fun v : C(C[F], ℂ) ↦ v) u) _ hK'
+    let V := μ̄₁.real univ
+    have hV : 0 ≤ V := measureReal_nonneg
+    refine Metric.tendstoUniformlyOn_iff.mpr fun ε hε ↦ ?_
+    have hδ : 0 < ε / (V + 1) := div_pos hε (by positivity)
+    filter_upwards [Metric.tendstoUniformlyOn_iff.mp hU _ hδ] with v hv g hg
+    change dist (∫ h, A u g h ∂μ̄₁) (∫ h, A v g h ∂μ̄₁) < ε
+    rw [dist_eq_norm, ← integral_sub (hint u g) (hint v g)]
+    refine (norm_integral_le_of_norm_le_const (C := ε / (V + 1))
+      (.of_forall fun h ↦ ?_)).trans_lt ?_
+    · change ‖u (h.val * g) * (ω₁ h : ℂ) - v (h.val * g) * (ω₁ h : ℂ)‖ ≤ _
+      rw [← sub_mul, norm_mul, Circle.norm_coe, mul_one, ← dist_eq_norm]
+      exact (hv (h.val * g) ⟨(h, g), ⟨mem_univ _, hg⟩, rfl⟩).le
+    · calc
+        ε / (V + 1) * V < ε / (V + 1) * (V + 1) :=
+          mul_lt_mul_of_pos_left (lt_add_one _) hδ
+        _ = ε := div_mul_cancel₀ _ (by positivity)
+
+/-- Paper: Remark 2.2.5.3, p. 59. The average transforms by the character
+under inverse translation by a norm-one class. -/
+theorem ideleClassCharacterAverage_homogeneous (ω₁ : χ[F]) (u : C(C[F], ℂ))
+    (h : C₁[F]) (g : C[F]) :
+    ideleClassCharacterAverage ω₁ u (h.val⁻¹ * g) = (ω₁ h : ℂ) * ideleClassCharacterAverage ω₁ u g := by
+  let : BorelSpace C[F] := ⟨rfl⟩
+  let : μ̄₁.IsHaarMeasure := (multiplicativeTamagawaMeasures_existsUnique F).exists.choose_spec.2.2.2.1
+  have : μ̄₁.IsMulRightInvariant := ⟨fun k ↦ by
+    rw [show (· * k) = (k * ·) from funext fun x ↦ mul_comm x k]
+    exact map_mul_left_eq_self μ̄₁ k⟩
+  change (∫ x : C₁[F], u (x.val * (h.val⁻¹ * g)) * (ω₁ x : ℂ) ∂μ̄₁) =
+    (ω₁ h : ℂ) * ∫ x : C₁[F], u (x.val * g) * (ω₁ x : ℂ) ∂μ̄₁
+  rw [← integral_const_mul, ← integral_mul_right_eq_self _ h]
+  refine integral_congr_ae (.of_forall fun x ↦ ?_)
+  simp only [Subgroup.coe_mul, mul_assoc, mul_inv_cancel_left, map_mul, Circle.coe_mul]
+  ring
+
+/-- Paper: Remark 2.2.5.3, p. 59. On functions of the given weight the average
+acts by the volume of the norm-one classes. Dividing by that volume fixes them. -/
+theorem ideleClassCharacterAverage_of_homogeneous (ω₁ : χ[F]) (u : C(C[F], ℂ))
+    (hu : ∀ (h : C₁[F]) (g : C[F]), u (h.val⁻¹ * g) = (ω₁ h : ℂ) * u g) :
+    ideleClassCharacterAverage ω₁ u = (μ̄₁ univ).toReal • u := by
+  refine ContinuousMap.ext fun g ↦ ?_
+  change (∫ h : C₁[F], u (h.val * g) * (ω₁ h : ℂ) ∂μ̄₁) = (μ̄₁ univ).toReal • u g
+  calc
+    _ = ∫ _ : C₁[F], u g ∂μ̄₁ := by
+      refine integral_congr_ae (.of_forall fun h ↦ ?_)
+      change u (h.val * g) * (ω₁ h : ℂ) = u g
+      have hh := hu h⁻¹ g
+      simp only [Subgroup.coe_inv, inv_inv, map_inv, Circle.coe_inv] at hh
+      rw [hh, mul_right_comm, inv_mul_cancel₀ (Circle.coe_ne_zero _), one_mul]
+    _ = _ := by rw [integral_const, measureReal_def]
+
+/-- Paper: Remark 2.2.5.3, p. 59. Applying the average twice gives the
+norm-one class volume times the first average. -/
+theorem ideleClassCharacterAverage_square (ω₁ : χ[F]) (u : C(C[F], ℂ)) :
+    ideleClassCharacterAverage ω₁ (ideleClassCharacterAverage ω₁ u) =
+      (μ̄₁ univ).toReal • ideleClassCharacterAverage ω₁ u := by
+  exact ideleClassCharacterAverage_of_homogeneous ω₁ _
+    (ideleClassCharacterAverage_homogeneous ω₁ u)
+
+/-- Paper: Remark 2.2.5.3, p. 59. Applying the unnormalized average to
+global theta gives the homogeneous theta function of Definition 2.2.5.1. -/
+theorem ideleClassCharacterAverage_adelicTheta (ω₁ : χ[F]) (f : ℬ[F]) :
+    ideleClassCharacterAverage ω₁ (adelicTheta f) = homogeneousAdelicTheta ω₁ f := by
+  rfl
+
+/-- Paper: Theorem 2.2.5.4(1), p. 60. Inverse translation of a class by a
 norm-one class acts on homogeneous theta by the prescribed character. -/
 theorem homogeneousAdelicTheta_homogeneous (ω₁ : χ[F]) (f : ℬ[F]) (h : C₁[F]) (g : C[F]) :
     homogeneousAdelicTheta ω₁ f (h.val⁻¹ * g) = (ω₁ h : ℂ) * homogeneousAdelicTheta ω₁ f g := by
@@ -2722,30 +2945,33 @@ private theorem integral_normOneCharacter (ω₁ : χ[F]) :
       rw [mul_sub, hinv, mul_one, sub_self]
     exact (mul_eq_zero.mp hzero).resolve_right (sub_ne_zero.mpr hne)
 
-/-- Paper: Theorem 2.2.5.4(2), p. 97. At large norm, homogeneous theta decays
-faster than every inverse power of the norm. -/
-theorem homogeneousAdelicTheta_decay_large (ω₁ : χ[F]) (f : ℬ[F]) (N : ℕ) :
-    ∃ C T : ℝ, 0 < C ∧ 0 < T ∧ ∀ g : C[F], T < normℝ g →
+/-- Paper: Theorem 2.2.5.4(2), p. 60. On classes of norm at least one,
+one constant bounds homogeneous theta for every norm-one character. -/
+theorem homogeneousAdelicTheta_decay_large (f : ℬ[F]) (N : ℕ) :
+    ∃ C : ℝ, 0 < C ∧ ∀ (ω₁ : χ[F]) (g : C[F]), 1 ≤ normℝ g →
       ‖homogeneousAdelicTheta ω₁ f g‖ ≤ C * ((normℝ g) ^ N)⁻¹ := by
-  obtain ⟨C, T, hC, hT, hlarge⟩ := adelicTheta_decay_large f N
-  have hV : 0 ≤ (μ̄₁ univ).toReal := ENNReal.toReal_nonneg
-  refine ⟨((μ̄₁ univ).toReal + 1) * C, T, by positivity, hT, fun g hg ↦ ?_⟩
-  have hx : 0 ≤ ((normℝ g) ^ N)⁻¹ := by have := normℝ_pos g; positivity
+  obtain ⟨C, _, hlarge⟩ := adelicTheta_decay_large f N
+  let V := (μ̄₁ univ).toReal
+  refine ⟨max 1 (V * C), zero_lt_one.trans_le (le_max_left _ _), fun ω₁ g hg ↦ ?_⟩
   have hB (h : C₁[F]) : ‖adelicTheta f (h.val * g)‖ ≤ C * ((normℝ g) ^ N)⁻¹ := by
     simpa only [normℝ_normOne_mul] using
-      hlarge (h.val * g) (by simpa only [normℝ_normOne_mul] using hg)
-  refine (norm_homogeneousAdelicTheta_le ω₁ f g hB).trans ?_
-  nlinarith [mul_nonneg hC.le hx]
+      hlarge (h.val * g) (by rwa [normℝ_normOne_mul])
+  have hnorm := normℝ_pos g
+  calc
+    _ ≤ V * (C * ((normℝ g) ^ N)⁻¹) := norm_homogeneousAdelicTheta_le ω₁ f g hB
+    _ ≤ _ := by
+      rw [← mul_assoc]
+      exact mul_le_mul_of_nonneg_right (le_max_right _ _) (by positivity)
 
 open scoped Classical in
-/-- Paper: Equation (2.2.5.10), p. 97. The polar term is the norm-one class
+/-- Paper: Equation (2.2.5.10), p. 60. The polar term is the norm-one class
 volume times the difference of the two polar evaluations with reciprocal norm
 on the Fourier value. It contributes only for the trivial character. -/
 def homogeneousAdelicTheta_polarTerm (ω₁ : χ[F]) (f : ℬ[F]) (g : C[F]) : ℂ :=
   if ω₁ = 1 then (μ̄₁ univ).toReal •
     ((normℝ g)⁻¹ • adeleSchwartzFourier f zeroAdele - f zeroAdele) else 0
 
-/-- Paper: Equation (2.2.5.10), p. 97. At the identity class and for the trivial
+/-- Paper: Equation (2.2.5.10), p. 60. At the identity class and for the trivial
 character the polar term is the class volume times the difference of the evaluations. -/
 theorem homogeneousAdelicTheta_polarTerm_trivial_at_one (f : ℬ[F]) :
     homogeneousAdelicTheta_polarTerm (1 : χ[F]) f 1 =
@@ -2791,22 +3017,33 @@ private theorem norm_homogeneousAdelicTheta_sub_polarTerm_le (ω₁ : χ[F]) (f 
   rw [hP]
   exact hB h
 
-/-- Paper: Theorem 2.2.5.4(2), p. 97. After subtracting the polar term,
-homogeneous theta decays faster than every power of the norm at small norm. -/
-theorem homogeneousAdelicTheta_decay_small (ω₁ : χ[F]) (f : ℬ[F]) (N : ℕ) :
-    ∃ C T : ℝ, 0 < C ∧ 0 < T ∧ ∀ g : C[F], normℝ g < T →
-      ‖homogeneousAdelicTheta ω₁ f g - homogeneousAdelicTheta_polarTerm ω₁ f g‖ ≤
-        C * (normℝ g) ^ N := by
-  obtain ⟨C, T, hC, hT, hsmall⟩ := adelicTheta_decay_small f N
-  have hV : 0 ≤ (μ̄₁ univ).toReal := ENNReal.toReal_nonneg
-  refine ⟨((μ̄₁ univ).toReal + 1) * C, T, by positivity, hT, fun g hg ↦ ?_⟩
-  have hx : 0 ≤ (normℝ g) ^ N := by have := normℝ_pos g; positivity
-  have hB (h : C₁[F]) : ‖adelicTheta f (h.val * g) -
-      (normℝ g)⁻¹ • adeleSchwartzFourier f zeroAdele + f zeroAdele‖ ≤ C * (normℝ g) ^ N := by
-    simpa only [normℝ_normOne_mul] using
-      hsmall (h.val * g) (by simpa only [normℝ_normOne_mul] using hg)
-  refine (norm_homogeneousAdelicTheta_sub_polarTerm_le ω₁ f g hB).trans ?_
-  nlinarith [mul_nonneg hC.le hx]
+/-- Paper: Theorem 2.2.5.4(2), p. 60. On classes of norm at most one,
+the polar-subtracted estimate holds with the same constant as the large-norm
+estimate for all characters. -/
+theorem homogeneousAdelicTheta_decay_small (f : ℬ[F]) (N : ℕ) :
+    ∃ C : ℝ, 0 < C ∧ ∀ (ω₁ : χ[F]) (g : C[F]),
+      (normℝ g ≤ 1 → ‖homogeneousAdelicTheta ω₁ f g - homogeneousAdelicTheta_polarTerm ω₁ f g‖ ≤
+        C * (normℝ g) ^ N) ∧
+      (1 ≤ normℝ g → ‖homogeneousAdelicTheta ω₁ f g‖ ≤ C * ((normℝ g) ^ N)⁻¹) := by
+  obtain ⟨C₁, hC₁, hlarge⟩ := homogeneousAdelicTheta_decay_large f N
+  obtain ⟨C₂, _, hsmall⟩ := adelicTheta_decay_small f N
+  let V := (μ̄₁ univ).toReal
+  refine ⟨max C₁ (V * C₂), hC₁.trans_le (le_max_left _ _), fun ω₁ g ↦ ⟨?_, ?_⟩⟩
+  · intro hg
+    have hB (h : C₁[F]) : ‖adelicTheta f (h.val * g) -
+        (normℝ g)⁻¹ • adeleSchwartzFourier f zeroAdele + f zeroAdele‖ ≤ C₂ * (normℝ g) ^ N := by
+      simpa only [normℝ_normOne_mul] using
+        hsmall (h.val * g) (by rwa [normℝ_normOne_mul])
+    have hnorm := normℝ_pos g
+    calc
+      _ ≤ V * (C₂ * (normℝ g) ^ N) := norm_homogeneousAdelicTheta_sub_polarTerm_le ω₁ f g hB
+      _ ≤ _ := by
+        rw [← mul_assoc]
+        exact mul_le_mul_of_nonneg_right (le_max_right _ _) (by positivity)
+  · intro hg
+    have hnorm := normℝ_pos g
+    exact (hlarge ω₁ g hg).trans
+      (mul_le_mul_of_nonneg_right (le_max_left _ _) (by positivity))
 
 /-- A positive-real slope gives the ordinary derivative after exponential reparametrization. -/
 private theorem log_deriv_of_tendsto_unit_slope (A : ℝ≥0ˣ → ℂ) (v : ℂ)
@@ -2871,7 +3108,7 @@ private theorem compact_average_hasDerivAt {K : Type*} [TopologicalSpace K] [Com
     (.of_forall fun h s hs ↦ hB (s, h) ⟨hs, mem_univ _⟩) (integrable_const B)
     (.of_forall fun h s _ ↦ hd h s)).2
 
-/-- Paper: Theorem 2.2.5.4(3), p. 97. Homogeneous theta commutes with
+/-- Paper: Theorem 2.2.5.4(3), p. 60. Homogeneous theta commutes with
 directional differentiation. The difference quotient tends to homogeneous theta
 of the differentiated test function. -/
 theorem homogeneousAdelicTheta_directionalDeriv (γ : ℝ≥0ˣ →ₜ* 𝕀[F])
@@ -2932,8 +3169,7 @@ private theorem homogeneousTheta_log_orbit_smooth (γ : ℝ≥0ˣ →ₜ* 𝕀[F
   exact contDiff_infty.mpr fun n ↦ hN n f
 
 open scoped Classical in
-set_option maxSynthPendingDepth 8 in
-/-- Paper: Theorem 2.2.5.4(3), p. 98. With the finite component fixed,
+/-- Paper: Theorem 2.2.5.4(3), p. 60. With the finite component fixed,
 homogeneous theta on ideles is smooth in the archimedean units. The charts
 are the units charts in the real and complex completion coordinates. -/
 theorem homogeneousAdelicTheta_archimedean_smooth (ω₁ : χ[F]) (f : ℬ[F])
@@ -3004,160 +3240,241 @@ theorem homogeneousAdelicTheta_archimedean_smooth (ω₁ : χ[F]) (f : ℬ[F])
   rw [show R (Real.log (valueℝ (n a))) = homogeneousAdelicTheta ω₁ f (q (γ (n a)) * g₀) by simp only [R, hE]]
   exact hhom
 
--- TODO(paper-gap): The proof of Theorem 2.2.5.4(3) repeats the same term in
--- (2.2.5.13), then uses γ(t⁻¹) with the sign for γ(t) in (2.2.5.15).
-
-/-- Paper: Theorem 2.2.5.4(4), p. 98. For a test function in the polar
-subspace or a nontrivial character, homogeneous theta decays at both ends
-at every exponential rate in the absolute logarithmic norm. -/
-theorem homogeneousAdelicTheta_decay_both (ω₁ : χ[F]) (f : ℬ[F])
-    (h : f ∈ adelePolarSubspace F ∨ ω₁ ≠ 1) (N : ℕ) :
-    ∃ C T : ℝ, 0 < C ∧ 0 < T ∧ ∀ g : C[F], T < |Real.log (normℝ g)| →
-      ‖homogeneousAdelicTheta ω₁ f g‖ ≤ C * Real.exp (-(N : ℝ) * |Real.log (normℝ g)|) := by
-  have hV : 0 ≤ (μ̄₁ univ).toReal := ENNReal.toReal_nonneg
+/-- The polar contribution vanishes under either hypothesis for two-sided decay. -/
+private theorem homogeneousAdelicTheta_polarTerm_eq_zero (ω₁ : χ[F]) (f : ℬ[F]) (g : C[F])
+    (h : f ∈ adelePolarSubspace F ∨ ω₁ ≠ 1) :
+    homogeneousAdelicTheta_polarTerm ω₁ f g = 0 := by
   rcases h with hf | hω
-  · obtain ⟨hf0, hF0⟩ := (mem_adelePolarSubspace f).mp hf
-    obtain ⟨C, T, hC, hT, hboth⟩ := adelicTheta_decay_both f hf0 hF0 N
-    refine ⟨((μ̄₁ univ).toReal + 1) * C, T, by positivity, hT, fun g hg ↦ ?_⟩
-    have hx : 0 ≤ Real.exp (-(N : ℝ) * |Real.log (normℝ g)|) := (Real.exp_pos _).le
-    have hB (h : C₁[F]) : ‖adelicTheta f (h.val * g)‖ ≤
-        C * Real.exp (-(N : ℝ) * |Real.log (normℝ g)|) := by
-      simpa only [normℝ_normOne_mul] using
-        hboth (h.val * g) (by simpa only [normℝ_normOne_mul] using hg)
-    refine (norm_homogeneousAdelicTheta_le ω₁ f g hB).trans ?_
-    nlinarith [mul_nonneg hC.le hx]
-  · obtain ⟨C₁, T₁, hC₁, hT₁, hlarge⟩ := homogeneousAdelicTheta_decay_large ω₁ f N
-    obtain ⟨C₂, T₂, hC₂, hT₂, hsmall⟩ := homogeneousAdelicTheta_decay_small ω₁ f N
-    refine ⟨C₁ + C₂, max (max |Real.log T₁| |Real.log T₂|) 1, by positivity, by positivity,
-      fun g hg ↦ ?_⟩
-    have hn := normℝ_pos g
-    have hx : 0 ≤ Real.exp (-(N : ℝ) * |Real.log (normℝ g)|) := (Real.exp_pos _).le
-    have h1 := le_abs_self (Real.log T₁)
-    have h2 := neg_abs_le (Real.log T₂)
-    have hm1 := le_max_left (max |Real.log T₁| |Real.log T₂|) 1
-    have hm11 := le_max_left |Real.log T₁| |Real.log T₂|
-    have hm12 := le_max_right |Real.log T₁| |Real.log T₂|
-    rcases le_or_gt 0 (Real.log (normℝ g)) with hl | hl
-    · rw [abs_of_nonneg hl] at hg
-      have hT : T₁ < normℝ g := by
-        rw [← Real.log_lt_log_iff hT₁ hn]
-        linarith
-      have := hlarge g hT
-      rw [inv_pow_eq_exp_neg_abs_log hn hl] at this
-      nlinarith [mul_nonneg hC₂.le hx]
-    · rw [abs_of_neg hl] at hg
-      have hT : normℝ g < T₂ := by
-        rw [← Real.log_lt_log_iff hn hT₂]
-        linarith
-      have := hsmall g hT
-      simp only [homogeneousAdelicTheta_polarTerm, hω, ite_false, sub_zero] at this
-      rw [pow_eq_exp_neg_abs_log hn hl.le] at this
-      nlinarith [mul_nonneg hC₁.le hx]
+  · obtain ⟨hf₀, hF₀⟩ := (mem_adelePolarSubspace f).mp hf
+    simp only [homogeneousAdelicTheta_polarTerm, hf₀, hF₀, smul_zero, sub_zero, ite_self]
+  · simp only [homogeneousAdelicTheta_polarTerm, hω, ite_false]
 
--- TODO(paper-gap): The last sentence of Theorem 2.2.5.4(4) uses the
--- conjugate of ω to descend to the logarithmic norm. Even after choosing a
--- character extension, this transforms by ω(h)⁻² under translation by h.
+/-- On the large and small norm ranges, the respective powers become the same
+exponential in the absolute logarithmic norm once the polar term vanishes. -/
+private theorem homogeneousAdelicTheta_exp_bound (ω₁ : χ[F]) (f : ℬ[F]) (g : C[F])
+    (N : ℕ) (C : ℝ) (h : f ∈ adelePolarSubspace F ∨ ω₁ ≠ 1)
+    (hlarge : 1 ≤ normℝ g → ‖homogeneousAdelicTheta ω₁ f g‖ ≤ C * ((normℝ g) ^ N)⁻¹)
+    (hsmall : normℝ g ≤ 1 → ‖homogeneousAdelicTheta ω₁ f g -
+      homogeneousAdelicTheta_polarTerm ω₁ f g‖ ≤ C * (normℝ g) ^ N) :
+    ‖homogeneousAdelicTheta ω₁ f g‖ ≤ C * Real.exp (-(N : ℝ) * |Real.log (normℝ g)|) := by
+  have hn := normℝ_pos g
+  rcases le_total 1 (normℝ g) with hg | hg
+  · rw [← inv_pow_eq_exp_neg_abs_log hn (Real.log_nonneg hg)]
+    exact hlarge hg
+  · rw [← pow_eq_exp_neg_abs_log hn (Real.log_nonpos hn.le hg)]
+    simpa only [homogeneousAdelicTheta_polarTerm_eq_zero ω₁ f g h, sub_zero] using hsmall hg
 
--- TODO(paper-gap): Theorem 2.2.5.4(5) cites (2.2.5.11) among the estimates
--- with a constant and a threshold, although it is an identity valid everywhere.
+/-- Paper: Theorem 2.2.5.4(4), p. 60. On every norm fibre the absolute value
+decays exponentially in the absolute logarithmic norm, uniformly over characters
+for which either the test is polar-free or the character is nontrivial. -/
+theorem homogeneousAdelicTheta_decay_both (f : ℬ[F]) (N : ℕ) :
+    ∃ C : ℝ, 0 < C ∧ ∀ ω₁ : χ[F], (f ∈ adelePolarSubspace F ∨ ω₁ ≠ 1) → ∀ g : C[F],
+      ‖homogeneousAdelicTheta ω₁ f g‖ ≤ C * Real.exp (-(N : ℝ) * |Real.log (normℝ g)|) := by
+  obtain ⟨C, hC, hbound⟩ := homogeneousAdelicTheta_decay_small f N
+  refine ⟨C, hC, fun ω₁ h g ↦ ?_⟩
+  obtain ⟨hsmall, hlarge⟩ := hbound ω₁ g
+  exact homogeneousAdelicTheta_exp_bound ω₁ f g N C h hlarge hsmall
 
-/-- The uniform estimates of Theorem 2.2.5.4(5) with logarithmic threshold one: averaging the
-uniform theta bounds of Theorem 2.2.3.4(5) over the norm-one classes. -/
-private theorem homogeneousAdelicTheta_decay_bounded_uniform (ω₁ : χ[F]) (B : Set ℬ[F])
+/-- Paper: Theorem 2.2.5.4(4), p. 60. Evaluate homogeneous theta on the
+chosen one-parameter subgroup in logarithmic coordinates. -/
+def homogeneousAdelicTheta_logProfile (τ : ℝ≥0ˣ →ₜ* 𝕀[F]) (ω₁ : χ[F]) (f : ℬ[F]) (s : ℝ) : ℂ :=
+  homogeneousAdelicTheta ω₁ f (classOf (τ (expUnit s)))
+
+/-- Paper: Theorem 2.2.5.4(4), p. 60. The section extends the character by
+sending a class written as a norm-one class times a section value to the
+character of its norm-one factor. This twist descends to the logarithmic profile. -/
+theorem homogeneousAdelicTheta_logProfile_descent (τ : ℝ≥0ˣ →ₜ* 𝕀[F])
+    (hτ : RightInverse τ (ideleNorm F)) (ω₁ : χ[F]) :
+    ∃ χ : PontryaginDual C[F],
+      (∀ (h : C₁[F]) (t : ℝ≥0ˣ), χ (h.val * classOf (τ t)) = ω₁ h) ∧
+      ∀ (f : ℬ[F]) (g : C[F]), (χ g : ℂ) * homogeneousAdelicTheta ω₁ f g =
+        homogeneousAdelicTheta_logProfile τ ω₁ f (Real.log (normℝ g)) := by
+  let q : 𝕀[F] →* C[F] := QuotientGroup.mk' _
+  let a : ℝ≥0ˣ →* C[F] := q.comp τ.toMonoidHom
+  let n := ideleClassNorm F
+  have ha : Continuous a := QuotientGroup.continuous_mk.comp τ.continuous
+  have hn : Continuous n := (QuotientGroup.isQuotientMap_mk _).continuous_iff.mpr
+    (ideleGroup_topology F).2.2.2.2.1
+  have hna (t : ℝ≥0ˣ) : n (a t) = t := hτ t
+  let D₀ : C[F] →* C[F] := MonoidHom.id _ / a.comp n
+  have hD₀ (g : C[F]) : D₀ g ∈ n.ker := by
+    change n (g / a (n g)) = 1
+    rw [map_div, hna, div_self']
+  let D : C[F] →ₜ* C₁[F] :=
+    ⟨D₀.codRestrict _ hD₀, (continuous_id.div' (ha.comp hn)).subtype_mk _⟩
+  refine ⟨ω₁.comp D, ?_, ?_⟩
+  · intro h t
+    have hD : D (h.val * a t) = h := by
+      apply Subtype.ext
+      change (h.val * a t) / a (n (h.val * a t)) = h.val
+      rw [map_mul n, show n h.val = 1 from h.property, one_mul, hna, mul_div_cancel_right]
+    exact congrArg ω₁ hD
+  · intro f g
+    have harg : (D g).val⁻¹ * g = a (n g) := by
+      change (g / a (n g))⁻¹ * g = a (n g)
+      rw [div_eq_mul_inv, mul_inv_rev, inv_inv, mul_assoc, inv_mul_cancel, mul_one]
+    have hE : expUnit (Real.log (normℝ g)) = n g :=
+      Units.ext (NNReal.coe_inj.mp (Real.exp_log (normℝ_pos g)))
+    have hhom := homogeneousAdelicTheta_homogeneous ω₁ f (D g) g
+    rw [harg] at hhom
+    change (ω₁ (D g) : ℂ) * homogeneousAdelicTheta ω₁ f g =
+      homogeneousAdelicTheta ω₁ f (a (expUnit (Real.log (normℝ g))))
+    rw [hE]
+    exact hhom.symm
+
+/-- Each logarithmic derivative is obtained by applying the corresponding
+directional derivative to the test function. -/
+private theorem homogeneousAdelicTheta_logProfile_iteratedDeriv
+    (τ : ℝ≥0ˣ →ₜ* 𝕀[F]) (ω₁ : χ[F]) (f : ℬ[F]) (k : ℕ) :
+    iteratedDeriv k (homogeneousAdelicTheta_logProfile τ ω₁ f) =
+      homogeneousAdelicTheta_logProfile τ ω₁ ((adeleDirectionalDeriv τ)^[k] f) := by
+  let q : ℝ≥0ˣ →* C[F] := (QuotientGroup.mk' _).comp τ.toMonoidHom
+  have hd (φ : ℬ[F]) : deriv (homogeneousAdelicTheta_logProfile τ ω₁ φ) =
+      homogeneousAdelicTheta_logProfile τ ω₁ (adeleDirectionalDeriv τ φ) := by
+    funext s
+    have hs := unit_orbit_hasDerivAt q (homogeneousAdelicTheta ω₁ φ)
+      (homogeneousAdelicTheta ω₁ (adeleDirectionalDeriv τ φ))
+      (homogeneousAdelicTheta_directionalDeriv τ ω₁ φ) 1 s
+    change deriv (fun t : ℝ ↦ homogeneousAdelicTheta ω₁ φ (q (expUnit t))) s =
+      homogeneousAdelicTheta ω₁ (adeleDirectionalDeriv τ φ) (q (expUnit s))
+    simpa only [mul_one] using hs.deriv
+  induction k generalizing f with
+  | zero => simp only [iteratedDeriv_zero, Function.iterate_zero, id_eq]
+  | succ k ih =>
+    rw [iteratedDeriv_succ', hd, Function.iterate_succ_apply]
+    exact ih _
+
+/-- The differentiated test retains polar cancellation, so the two-sided
+estimate gives exponential decay of every logarithmic derivative. -/
+private theorem homogeneousAdelicTheta_logProfile_deriv_bound (τ : ℝ≥0ˣ →ₜ* 𝕀[F])
+    (hτ : RightInverse τ (ideleNorm F)) (f : ℬ[F]) (k N : ℕ) :
+    ∃ C : ℝ, 0 < C ∧ ∀ ω₁ : χ[F], (f ∈ adelePolarSubspace F ∨ ω₁ ≠ 1) → ∀ s : ℝ,
+      ‖iteratedDeriv k (homogeneousAdelicTheta_logProfile τ ω₁ f) s‖ ≤
+        C * Real.exp (-(N : ℝ) * |s|) := by
+  let d := (adeleDirectionalDeriv τ)^[k] f
+  have hmaps : MapsTo (adeleDirectionalDeriv τ) (adelePolarSubspace F : Set ℬ[F])
+      (adelePolarSubspace F : Set ℬ[F]) :=
+    fun _ hf ↦ adeleDirectionalDeriv_preserves_polarSubspace τ hf
+  obtain ⟨C, hC, hbound⟩ := homogeneousAdelicTheta_decay_both d N
+  refine ⟨C, hC, fun ω₁ h s ↦ ?_⟩
+  rw [homogeneousAdelicTheta_logProfile_iteratedDeriv]
+  have hnorm : Real.log (normℝ (classOf (τ (expUnit s)))) = s := by
+    change Real.log (valueℝ (ideleNorm F (τ (expUnit s)))) = s
+    rw [hτ (expUnit s)]
+    exact Real.log_exp s
+  have hs := hbound ω₁ (h.imp (fun hf ↦ hmaps.iterate k hf) id) (classOf (τ (expUnit s)))
+  change ‖homogeneousAdelicTheta ω₁ d (classOf (τ (expUnit s)))‖ ≤ _
+  rwa [hnorm] at hs
+
+/-- Paper: Theorem 2.2.5.4(4), p. 60. The logarithmic profile on a norm section
+is a Schwartz function when the test is polar-free or the character is nontrivial. -/
+theorem homogeneousAdelicTheta_logProfile_schwartz (τ : ℝ≥0ˣ →ₜ* 𝕀[F])
+    (hτ : RightInverse τ (ideleNorm F)) (ω₁ : χ[F]) (f : ℬ[F])
+    (h : f ∈ adelePolarSubspace F ∨ ω₁ ≠ 1) :
+    ∃ φ : SchwartzMap ℝ ℂ, ∀ s, φ s = homogeneousAdelicTheta_logProfile τ ω₁ f s := by
+  have hsmooth : ContDiff ℝ (∞ : ℕ∞ω) (homogeneousAdelicTheta_logProfile τ ω₁ f) := by
+    change ContDiff ℝ (∞ : ℕ∞ω)
+      (fun s : ℝ ↦ homogeneousAdelicTheta ω₁ f (classOf (τ (expUnit s))))
+    simpa only [mul_one] using homogeneousTheta_log_orbit_smooth τ ω₁ (1 : C[F]) f
+  refine ⟨⟨homogeneousAdelicTheta_logProfile τ ω₁ f, hsmooth, ?_⟩, fun _ ↦ rfl⟩
+  intro j k
+  obtain ⟨C, _, hbound⟩ := homogeneousAdelicTheta_logProfile_deriv_bound τ hτ f k 1
+  refine ⟨C * j.factorial, fun s ↦ ?_⟩
+  rw [Real.norm_eq_abs, norm_iteratedFDeriv_eq_norm_iteratedDeriv]
+  have hfac : 0 < (j.factorial : ℝ) := by positivity
+  have hpow := (div_le_iff₀ hfac).mp (Real.pow_div_factorial_le_exp |s| (abs_nonneg s) j)
+  have hexp : ‖iteratedDeriv k (homogeneousAdelicTheta_logProfile τ ω₁ f) s‖ ≤
+      C * Real.exp (-|s|) := by
+    simpa only [Nat.cast_one, neg_mul, one_mul] using hbound ω₁ h s
+  calc
+    _ ≤ (Real.exp |s| * j.factorial) *
+        ‖iteratedDeriv k (homogeneousAdelicTheta_logProfile τ ω₁ f) s‖ :=
+      mul_le_mul_of_nonneg_right hpow (norm_nonneg _)
+    _ ≤ (Real.exp |s| * j.factorial) * (C * Real.exp (-|s|)) :=
+      mul_le_mul_of_nonneg_left hexp (by positivity)
+    _ = C * j.factorial * (Real.exp |s| * Real.exp (-|s|)) := by ring
+    _ = _ := by rw [← Real.exp_add, add_neg_cancel, Real.exp_zero, mul_one]
+
+/-- Paper: Theorem 2.2.5.4(4), p. 60. Every derivative of the logarithmic
+profile decays at every exponential rate, with the constant depending on the
+test, norm section, derivative order and rate. -/
+theorem homogeneousAdelicTheta_logProfile_deriv_decay (τ : ℝ≥0ˣ →ₜ* 𝕀[F])
+    (hτ : RightInverse τ (ideleNorm F)) (f : ℬ[F]) (k N : ℕ) :
+    ∃ C : ℝ, 0 < C ∧ ∀ ω₁ : χ[F], (f ∈ adelePolarSubspace F ∨ ω₁ ≠ 1) → ∀ s : ℝ,
+      ‖iteratedDeriv k (homogeneousAdelicTheta_logProfile τ ω₁ f) s‖ ≤
+        C * Real.exp (-(N : ℝ) * |s|) := by
+  exact homogeneousAdelicTheta_logProfile_deriv_bound τ hτ f k N
+
+/-- Average the uniform theta bounds on the two closed norm ranges, using the
+same constant for every character. -/
+private theorem homogeneousAdelicTheta_decay_uniform_one (B : Set ℬ[F])
     (hB : IsVonNBounded ℂ B) (N : ℕ) :
-    ∃ C : ℝ, 0 < C ∧ ∀ f ∈ B, ∀ g : C[F],
-      (1 < Real.log (normℝ g) → ‖homogeneousAdelicTheta ω₁ f g‖ ≤ C * ((normℝ g) ^ N)⁻¹) ∧
-      (1 < -Real.log (normℝ g) →
+    ∃ C : ℝ, 0 < C ∧ ∀ f ∈ B, ∀ (ω₁ : χ[F]) (g : C[F]),
+      (1 ≤ normℝ g → ‖homogeneousAdelicTheta ω₁ f g‖ ≤ C * ((normℝ g) ^ N)⁻¹) ∧
+      (normℝ g ≤ 1 →
         ‖homogeneousAdelicTheta ω₁ f g - homogeneousAdelicTheta_polarTerm ω₁ f g‖ ≤
           C * (normℝ g) ^ N) ∧
-      ((f ∈ adelePolarSubspace F ∨ ω₁ ≠ 1) → 1 < |Real.log (normℝ g)| →
+      ((f ∈ adelePolarSubspace F ∨ ω₁ ≠ 1) →
         ‖homogeneousAdelicTheta ω₁ f g‖ ≤ C * Real.exp (-(N : ℝ) * |Real.log (normℝ g)|)) := by
-  -- The application is elaborated in steps, each by `have`: applied in one step, or inside
-  -- `obtain`, the unifier unfolds the Schwartz–Bruhat instances and times out.
   have hB₀ := adelicTheta_decay_bounded_threshold_one (F := F) B
   have hB₁ := hB₀ hB N
-  obtain ⟨C, hC, hb⟩ := hB₁
-  have hV : 0 ≤ (μ̄₁ univ).toReal := ENNReal.toReal_nonneg
-  refine ⟨((μ̄₁ univ).toReal + 1) * C, by positivity, fun f hf g ↦ ?_⟩
-  have hn := normℝ_pos g
-  have P1 : 1 < Real.log (normℝ g) →
-      ‖homogeneousAdelicTheta ω₁ f g‖ ≤ ((μ̄₁ univ).toReal + 1) * C * ((normℝ g) ^ N)⁻¹ := by
-    intro hl
-    have hg : 1 < normℝ g := by
-      by_contra hc
-      have := Real.log_nonpos hn.le (not_lt.mp hc)
-      linarith
-    have hx : 0 ≤ ((normℝ g) ^ N)⁻¹ := by positivity
-    have hB' (h : C₁[F]) : ‖adelicTheta f (h.val * g)‖ ≤ C * ((normℝ g) ^ N)⁻¹ := by
-      simpa only [normℝ_normOne_mul] using
-        (hb f hf (h.val * g)).1 (by simpa only [normℝ_normOne_mul] using hg)
-    refine (norm_homogeneousAdelicTheta_le ω₁ f g hB').trans ?_
-    nlinarith [mul_nonneg hC.le hx]
-  have P2 : 1 < -Real.log (normℝ g) →
+  obtain ⟨C, _, hbound⟩ := hB₁
+  let V := (μ̄₁ univ).toReal
+  let D := max 1 (V * C)
+  refine ⟨D, zero_lt_one.trans_le (le_max_left _ _), fun f hf ω₁ g ↦ ?_⟩
+  have hnorm := normℝ_pos g
+  have hlarge (hg : 1 ≤ normℝ g) : ‖homogeneousAdelicTheta ω₁ f g‖ ≤ D * ((normℝ g) ^ N)⁻¹ := by
+    have hOrbit (h : C₁[F]) : ‖adelicTheta f (h.val * g)‖ ≤ C * ((normℝ g) ^ N)⁻¹ := by
+      simpa only [normℝ_normOne_mul] using (hbound f hf (h.val * g)).1 (by rwa [normℝ_normOne_mul])
+    calc
+      _ ≤ V * (C * ((normℝ g) ^ N)⁻¹) := norm_homogeneousAdelicTheta_le ω₁ f g hOrbit
+      _ ≤ _ := by
+        rw [← mul_assoc]
+        exact mul_le_mul_of_nonneg_right (le_max_right _ _) (by positivity)
+  have hsmall (hg : normℝ g ≤ 1) :
       ‖homogeneousAdelicTheta ω₁ f g - homogeneousAdelicTheta_polarTerm ω₁ f g‖ ≤
-        ((μ̄₁ univ).toReal + 1) * C * (normℝ g) ^ N := by
-    intro hl
-    have hg : normℝ g < 1 := by
-      by_contra hc
-      have := Real.log_nonneg (not_lt.mp hc)
-      linarith
-    have hx : 0 ≤ (normℝ g) ^ N := by positivity
-    have hB' (h : C₁[F]) : ‖adelicTheta f (h.val * g) -
+        D * (normℝ g) ^ N := by
+    have hOrbit (h : C₁[F]) : ‖adelicTheta f (h.val * g) -
         (normℝ g)⁻¹ • adeleSchwartzFourier f zeroAdele + f zeroAdele‖ ≤ C * (normℝ g) ^ N := by
-      simpa only [normℝ_normOne_mul] using
-        (hb f hf (h.val * g)).2.1 (by simpa only [normℝ_normOne_mul] using hg)
-    refine (norm_homogeneousAdelicTheta_sub_polarTerm_le ω₁ f g hB').trans ?_
-    nlinarith [mul_nonneg hC.le hx]
-  refine ⟨P1, P2, fun hpol habs ↦ ?_⟩
-  have hx : 0 ≤ Real.exp (-(N : ℝ) * |Real.log (normℝ g)|) := (Real.exp_pos _).le
-  rcases hpol with hf' | hω
-  · obtain ⟨hf0, hF0⟩ := (mem_adelePolarSubspace f).mp hf'
-    have he : Real.exp (-|Real.log (normℝ g)|) < 1 := Real.exp_lt_one_iff.mpr (by linarith)
-    have hB' (h : C₁[F]) : ‖adelicTheta f (h.val * g)‖ ≤
-        C * Real.exp (-(N : ℝ) * |Real.log (normℝ g)|) := by
-      simpa only [normℝ_normOne_mul] using
-        (hb f hf (h.val * g)).2.2 hf0 hF0 (by simpa only [normℝ_normOne_mul] using he)
-    refine (norm_homogeneousAdelicTheta_le ω₁ f g hB').trans ?_
-    nlinarith [mul_nonneg hC.le hx]
-  · rcases le_or_gt 0 (Real.log (normℝ g)) with hl | hl
-    · rw [abs_of_nonneg hl] at habs
-      have := P1 habs
-      rwa [inv_pow_eq_exp_neg_abs_log hn hl] at this
-    · rw [abs_of_neg hl] at habs
-      have := P2 habs
-      simp only [homogeneousAdelicTheta_polarTerm, hω, ite_false, sub_zero] at this
-      rwa [pow_eq_exp_neg_abs_log hn hl.le] at this
+      simpa only [normℝ_normOne_mul] using (hbound f hf (h.val * g)).2.1 (by rwa [normℝ_normOne_mul])
+    calc
+      _ ≤ V * (C * (normℝ g) ^ N) := norm_homogeneousAdelicTheta_sub_polarTerm_le ω₁ f g hOrbit
+      _ ≤ _ := by
+        rw [← mul_assoc]
+        exact mul_le_mul_of_nonneg_right (le_max_right _ _) (by positivity)
+  exact ⟨hlarge, hsmall, fun h ↦ homogeneousAdelicTheta_exp_bound ω₁ f g N D h hlarge hsmall⟩
 
-/-- Paper: Theorem 2.2.5.4(5), p. 98. The large-norm, small-norm and two-sided
-estimates have a common constant and logarithmic threshold uniform over a
-bounded set of test functions. The two-sided bound retains the condition in (4). -/
-theorem homogeneousAdelicTheta_decay_bounded (ω₁ : χ[F]) (B : Set ℬ[F])
-    (hB : IsVonNBounded ℂ B) (N : ℕ) :
-    ∃ C T : ℝ, 0 < C ∧ 0 < T ∧ ∀ f ∈ B, ∀ g : C[F],
-      (T < Real.log (normℝ g) → ‖homogeneousAdelicTheta ω₁ f g‖ ≤ C * ((normℝ g) ^ N)⁻¹) ∧
-      (T < -Real.log (normℝ g) →
+/-- Paper: Theorem 2.2.5.4(5), p. 60. A bounded set of tests admits one
+constant and one norm threshold for all characters. Under polar cancellation
+the two-sided estimate holds on the union of the two closed tails. -/
+theorem homogeneousAdelicTheta_decay_bounded (B : Set ℬ[F]) (hB : IsVonNBounded ℂ B) (N : ℕ) :
+    ∃ C T : ℝ, 0 < C ∧ 1 ≤ T ∧ ∀ f ∈ B, ∀ (ω₁ : χ[F]) (g : C[F]),
+      (T ≤ normℝ g → ‖homogeneousAdelicTheta ω₁ f g‖ ≤ C * ((normℝ g) ^ N)⁻¹) ∧
+      (normℝ g ≤ T⁻¹ →
         ‖homogeneousAdelicTheta ω₁ f g - homogeneousAdelicTheta_polarTerm ω₁ f g‖ ≤
           C * (normℝ g) ^ N) ∧
-      ((f ∈ adelePolarSubspace F ∨ ω₁ ≠ 1) → T < |Real.log (normℝ g)| →
+      ((f ∈ adelePolarSubspace F ∨ ω₁ ≠ 1) → (T ≤ normℝ g ∨ normℝ g ≤ T⁻¹) →
         ‖homogeneousAdelicTheta ω₁ f g‖ ≤ C * Real.exp (-(N : ℝ) * |Real.log (normℝ g)|)) := by
-  have h₀ := homogeneousAdelicTheta_decay_bounded_uniform ω₁ B
-  have h₁ := h₀ hB N
-  obtain ⟨C, hC, hb⟩ := h₁
-  exact ⟨C, 1, hC, zero_lt_one, hb⟩
+  have hB₀ := homogeneousAdelicTheta_decay_uniform_one (F := F) B
+  obtain ⟨C, hC, hbound⟩ := hB₀ hB N
+  refine ⟨C, 1, hC, le_rfl, fun f hf ω₁ g ↦ ?_⟩
+  obtain ⟨hlarge, hsmall, hboth⟩ := hbound f hf ω₁ g
+  exact ⟨hlarge, by simpa only [inv_one] using hsmall, fun h _ ↦ hboth h⟩
 
-/-- Paper: Theorem 2.2.5.4(6), p. 98. The three uniform estimates hold with
-logarithmic threshold one and a common constant. -/
-theorem homogeneousAdelicTheta_decay_bounded_threshold_one (ω₁ : χ[F]) (B : Set ℬ[F])
+/-- Paper: Theorem 2.2.5.4(6), p. 60. The uniform bounds for a bounded set
+of tests hold with norm threshold one. Both one-sided bounds include norm one
+and the two-sided estimate under polar cancellation holds on every class. -/
+theorem homogeneousAdelicTheta_decay_bounded_threshold_one (B : Set ℬ[F])
     (hB : IsVonNBounded ℂ B) (N : ℕ) :
-    ∃ C : ℝ, 0 < C ∧ ∀ f ∈ B, ∀ g : C[F],
-      (1 < Real.log (normℝ g) → ‖homogeneousAdelicTheta ω₁ f g‖ ≤ C * ((normℝ g) ^ N)⁻¹) ∧
-      (1 < -Real.log (normℝ g) →
+    ∃ C : ℝ, 0 < C ∧ ∀ f ∈ B, ∀ (ω₁ : χ[F]) (g : C[F]),
+      (1 ≤ normℝ g → ‖homogeneousAdelicTheta ω₁ f g‖ ≤ C * ((normℝ g) ^ N)⁻¹) ∧
+      (normℝ g ≤ 1 →
         ‖homogeneousAdelicTheta ω₁ f g - homogeneousAdelicTheta_polarTerm ω₁ f g‖ ≤
           C * (normℝ g) ^ N) ∧
-      ((f ∈ adelePolarSubspace F ∨ ω₁ ≠ 1) → 1 < |Real.log (normℝ g)| →
+      ((f ∈ adelePolarSubspace F ∨ ω₁ ≠ 1) →
         ‖homogeneousAdelicTheta ω₁ f g‖ ≤ C * Real.exp (-(N : ℝ) * |Real.log (normℝ g)|)) := by
-  have h₀ := homogeneousAdelicTheta_decay_bounded_uniform ω₁ B
-  exact h₀ hB N
+  have hB₀ := homogeneousAdelicTheta_decay_uniform_one (F := F) B
+  exact hB₀ hB N
 
 end HomogeneousTheta
 

@@ -136,7 +136,7 @@ private lemma norm_g_sq_expand (N : ℕ) (b : ℕ → ℝ) (q x : ℝ) :
 
 /-- Card 26. For q ≥ 0 and N ≥ 2, the integrand defining J is integrable on (1, ∞), and J expands
 into the coefficient-weighted real parts of the Gaussian pair series.
-Titchmarsh, §10.11, p. 270, expansion of J. -/
+Titchmarsh, the draft's §10.11, p. 270, expansion of J. -/
 theorem gaussian_expansion (N : ℕ) (hN : 2 ≤ N) (b : ℕ → ℝ) (q : ℝ) (hq : 0 ≤ q) :
     IntegrableOn (fun x : ℝ ↦ ‖g N b x‖^2*x^(-q)) (Ioi 1) ∧
     J N b q = fourSum N (fun k l m v ↦ coef b k l m v *

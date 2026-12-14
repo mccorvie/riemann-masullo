@@ -1,4 +1,4 @@
-# The class field theory input of Remark 7.1.3.1
+# The class field theory input of Remark 8.1.3.1
 
 This directory is a Lake library of its own, `RiemannMasulloClassField`, and one of the default
 targets of the package: `lake build` builds it with everything else.
@@ -8,9 +8,9 @@ character of finite order of the idele class group of a number field `F`, there 
 field `L` over `F` such that the character is unramified, with local value one, at every prime
 of `F` under a prime of `L` of ramification index and residue degree one
 (`RiemannMasullo.FiniteOrderCharacterSplitsInClassField`, stated in
-`RiemannMasullo/Ch07_SchauderBasesZeta/Sec1b.lean`). Remark 7.1.3.1, p. 324, of the paper says
+`RiemannMasullo/Ch08_SchauderBasesZeta/Sec1b.lean`). Remark 8.1.3.1, p. 382, of the paper says
 "By Chebotarev" at this point. The main library proves the remark from that statement as a
-named hypothesis; [`Remark7131.lean`](Remark7131.lean) proves the statement, and with it the
+named hypothesis; [`Remark8131.lean`](Remark8131.lean) proves the statement, and with it the
 remark outright.
 
 ## Where the proof comes from

@@ -21,7 +21,7 @@ private theorem spectralLineJet_window_continuous {f : ℝ → ℝ} (hf : Contin
   simpa [P] using (eq_sub_of_add_eq' (intervalIntegral.integral_add_adjacent_intervals
     (hf.intervalIntegrable 0 t) (hf.intervalIntegrable t (t + h)))).symm
 
-/-- Titchmarsh, Lemma 10.21, p. 278. Each u between h and T occurs for exactly
+/-- Titchmarsh, Lemma 10.21, p. 278 of the draft. Each u between h and T occurs for exactly
 h units of window starts. This gives the required first moment from a single
 ordinary integral of the absolute mollified Hardy function. -/
 private theorem spectralLineJet_window_mass {f : ℝ → ℝ} (hf : Continuous f) (hf₀ : ∀ u, 0 ≤ f u)
@@ -94,7 +94,7 @@ local notation "absWindow(" w ", " h ", " t ")" =>
 local notation "cancellation(" w ", " h ", " t ")" =>
   absWindow(w, h, t) - |∫ u in t..t + h, w u * hardyZ u|
 
-/-- Titchmarsh, §10.22, pp. 278–279. Each distinct ordinate covers a set of
+/-- Titchmarsh, the draft's §10.22, pp. 278–279. Each distinct ordinate covers a set of
 window starts of length at most h, even when it has arbitrarily high multiplicity.
 The last windows may end at T + h. -/
 private theorem spectralLineJet_window_count_bound {w : ℝ → ℝ} (hw : Continuous w)
@@ -171,7 +171,7 @@ private theorem spectralLineJet_count_of_window_moments {w : ℝ → ℝ} (hw : 
     exact ⟨S, by omega, fun _ hu ↦ hS hu⟩
 
 
-/-- Remaining classical input, Titchmarsh §§10.17, 10.19, 10.21–10.22,
+/-- Remaining classical input, Titchmarsh the draft's §§10.17, 10.19, 10.21–10.22,
 pp. 276–279. A finite mollifier with real coefficients has a positive integral of the absolute mollified Hardy function
 over the bulk interval [h,T]. Its signed window second moment is small in comparison, and its absolute
 second moment is bounded at the same scale. Selberg takes h proportional to
@@ -187,9 +187,9 @@ private theorem spectralLineJet_selberg_mollified_window_moments :
         4 * T * (∫ t in Ioc (0 : ℝ) T, (∫ u in t..t + h, w u * hardyZ u) ^ 2) ≤ M ^ 2 ∧
         c * T * (∫ t in Ioc (0 : ℝ) T, absWindow(w, h, t) ^ 2) ≤ M ^ 2 := Selberg.moments
 
-/-- Selberg's theorem in the form used to refute (10.3.1.18), p. 451. For every `k`, some
+/-- Selberg's theorem in the form used to refute (10.3.1.18) of the draft, p. 451. For every `k`, some
 height `T` has more than `(k + 1) * (T + 1)` distinct positive critical-line zeta ordinates
-at most `T`. See Titchmarsh, §10.22, pp. 278–279. -/
+at most `T`. See Titchmarsh, the draft's §10.22, pp. 278–279. -/
 theorem spectralLineJet_rational_critical_zero_count (k : ℕ) :
     ∃ T : ℕ, ∃ S : Finset ℝ, (k + 1) * (T + 1) < S.card ∧
       ∀ t ∈ S, t ∈ Ioc (0 : ℝ) T ∧ riemannZeta (1 / 2 + (t : ℂ) * Complex.I) = 0 := by

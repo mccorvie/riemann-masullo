@@ -49,7 +49,7 @@ import Mathlib.Analysis.RCLike.Lemmas
 /-!
 # Structure of locally compact abelian groups and their Schwartz–Bruhat spaces
 
-Masullo, §§D.1.4–D.1.5, pp. 757–765.
+Masullo, §§D.1.4–D.1.5, pp. 1000–1016.
 -/
 
 @[expose] public noncomputable section
@@ -269,29 +269,29 @@ universe u
 
 variable {G : Type u} [CommGroup G] [TopologicalSpace G]
 
-/-- Paper: Definition D.1.4.1, p. 757. A compact neighborhood of the identity
+/-- Paper: Definition D.1.4.1, p. 1000. A compact neighborhood of the identity
 generates the whole group. -/
 def IsCompactlyGeneratedGroup (G : Type*) [Group G] [TopologicalSpace G] : Prop :=
   ∃ U : Set G, U ∈ 𝓝 (1 : G) ∧ IsCompact U ∧ Subgroup.closure U = ⊤
 
-/-- Paper: Definition D.1.4.1, p. 757. A compact group is compactly generated.
+/-- Paper: Definition D.1.4.1, p. 1000. A compact group is compactly generated.
 Deviation: Sanity check using the whole group as the generating neighborhood. -/
 theorem isCompactlyGeneratedGroup_of_compact [CompactSpace G] :
     IsCompactlyGeneratedGroup G :=
   ⟨Set.univ, Filter.univ_mem, isCompact_univ, Subgroup.closure_univ⟩
 
-/-- Paper: Theorem D.1.4.2, p. 757. A locally Euclidean space admits charts in
+/-- Paper: Theorem D.1.4.2, p. 1000. A locally Euclidean space admits charts in
 some fixed finite real dimension. -/
 def IsLocallyEuclidean (X : Type*) [TopologicalSpace X] : Prop :=
   ∃ n : ℕ, Nonempty (ChartedSpace (EuclideanSpace ℝ (Fin n)) X)
 
-/-- Paper: Theorem D.1.4.2, p. 757. A discrete space is locally Euclidean. The proof
+/-- Paper: Theorem D.1.4.2, p. 1000. A discrete space is locally Euclidean. The proof
 uses zero-dimensional charts to verify the local Euclideanness hypothesis from the paper. -/
 theorem isLocallyEuclidean_of_discrete (X : Type*) [TopologicalSpace X]
     [DiscreteTopology X] : IsLocallyEuclidean X :=
   ⟨0, ⟨ChartedSpace.ofDiscreteTopology⟩⟩
 
-/-- Paper: (D.1.4.2), p. 757. A presentation identifies a group topologically
+/-- Paper: (D.1.4.2), p. 1000. A presentation identifies a group topologically
 with a product of real, torus, free discrete and finite discrete abelian factors. -/
 structure ElementaryLCAPresentation (G : Type*) [CommGroup G] [TopologicalSpace G] where
   realDim : ℕ
@@ -318,7 +318,7 @@ private theorem zmodTwoProd_not_isAddCyclic : ¬ IsAddCyclic (ZMod 2 × ZMod 2) 
   revert h2
   decide
 
-/-- Paper: (D.1.4.2), p. 757. The Klein four group admits an elementary presentation
+/-- Paper: (D.1.4.2), p. 1000. The Klein four group admits an elementary presentation
 whose finite factor has order four and is noncyclic.
 Deviation: Sanity check for the finite abelian factor. -/
 theorem ElementaryLCAPresentation.exists_kleinFour :
@@ -385,10 +385,8 @@ private theorem elementary_torus_two_torsion_card (n : ℕ) :
       (Equiv.subtypePiEquivPi.trans (Equiv.piCongrRight fun _ ↦ (Equiv.ofBijective f hf).symm))
   rw [Nat.card_congr coords, Nat.card_fun, Nat.card_fin, Nat.card_fin]
 
-/-- Paper: (D.1.5.3), p. 762. Two elementary presentations have the same real
-dimension, torus dimension and free lattice rank, as stated for the product in (D.1.4.2), p. 757.
-
-Deviation: The conclusion also gives uniqueness of the finite factor up to group isomorphism. -/
+/-- Paper: (D.1.3.1), p. 987. Two elementary presentations have the same real dimension,
+torus dimension and free lattice rank. Their finite factors are isomorphic as groups. -/
 theorem ElementaryLCAPresentation.invariants (e e' : ElementaryLCAPresentation G) :
     e.realDim = e'.realDim ∧ e.torusDim = e'.torusDim ∧ e.latticeRank = e'.latticeRank ∧
       Nonempty (e.finiteFactor ≃+ e'.finiteFactor) := by
@@ -534,12 +532,9 @@ theorem exists_nhds_one_of_isLocallyEuclidean (hG : IsLocallyEuclidean G) :
   rw [hZero, Circle.exp_zero] at hValue
   simpa [incl, z] using hValue.symm
 
-/-- Paper: Theorem D.1.4.2, p. 757. A connected, locally Euclidean abelian
+/-- Paper: Theorem D.1.4.2, p. 1000. A connected, locally Euclidean abelian
 topological group admits an additive homomorphism from a finite-dimensional real vector
-group that is a local homeomorphism.
-Deviation: This isolates the local exponential map. After equipping the group with a
-compatible Lie group structure, its exponential is a homomorphism by commutativity
-and is a local homeomorphism by the inverse function theorem and translation. -/
+group that is a local homeomorphism. The proof in the paper takes the exponential map. -/
 theorem exists_euclidean_localHomeomorph {A : Type*} [AddCommGroup A] [TopologicalSpace A]
     [IsTopologicalAddGroup A] [T2Space A] [LocallyCompactSpace A] [ConnectedSpace A]
     (hA : IsLocallyEuclidean A) :
@@ -590,7 +585,7 @@ theorem exists_euclidean_localHomeomorph {A : Type*} [AddCommGroup A] [Topologic
   exact ⟨Module.finrank ℝ L, f.comp e.toLinearEquiv.toAddMonoidHom,
     hlocal.comp e.toHomeomorph.isLocalHomeomorph⟩
 
-/-- Paper: Theorem D.1.4.2, p. 757. A locally Euclidean LCA group is a product
+/-- Paper: Theorem D.1.4.2, p. 1000. A locally Euclidean LCA group is a product
 of real and torus factors and a discrete abelian group. -/
 theorem lca_equiv_real_torus_discrete (hG : IsLocallyEuclidean G) :
     ∃ (m n : ℕ) (D : Type u) (_ : AddCommGroup D) (_ : TopologicalSpace D)
@@ -774,7 +769,7 @@ universe u
 variable {G : Type u} [CommGroup G] [TopologicalSpace G]
 variable [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G]
 
-/-- Paper: Theorem D.1.4.3(1), p. 757. A locally compact Hausdorff abelian group
+/-- Paper: Theorem D.1.4.3(1), p. 1000. A locally compact Hausdorff abelian group
 with a continuous homomorphism to a finite-dimensional torus and discrete kernel
 is locally Euclidean.
 Deviation: This isolates the local chart construction. On a sufficiently small
@@ -870,7 +865,7 @@ private theorem isCompactlyGeneratedGroup_of_dual_locallyEuclidean
 
 -- Retain `T2Space G` in the existing signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: Theorem D.1.4.3(1), p. 757. An LCA group is compactly generated
+/-- Paper: Theorem D.1.4.3(1), p. 1000. An LCA group is compactly generated
 exactly when its dual is locally Euclidean. -/
 theorem isCompactlyGeneratedGroup_iff_dual_locallyEuclidean :
     IsCompactlyGeneratedGroup G ↔ IsLocallyEuclidean (PontryaginDual G) := by
@@ -898,7 +893,7 @@ theorem isCompactlyGeneratedGroup_iff_dual_locallyEuclidean :
 open scoped Pointwise in
 -- Retain the Hausdorff and local compactness assumptions in the existing signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: Theorem D.1.4.3(1), p. 757. A closed subgroup of a compactly generated
+/-- Paper: Theorem D.1.4.3(1), p. 1000. A closed subgroup of a compactly generated
 LCA group is compactly generated. -/
 theorem isCompactlyGeneratedGroup_closedSubgroup (hG : IsCompactlyGeneratedGroup G)
     (H : Subgroup G) (hH : IsClosed (H : Set G)) : IsCompactlyGeneratedGroup H := by
@@ -987,7 +982,7 @@ theorem isCompactlyGeneratedGroup_closedSubgroup (hG : IsCompactlyGeneratedGroup
 -- Retain the LCA and closedness assumptions in the existing signature.
 set_option linter.unusedSectionVars false in
 set_option linter.unusedVariables false in
-/-- Paper: Theorem D.1.4.3(1), p. 757. The quotient of a compactly generated LCA
+/-- Paper: Theorem D.1.4.3(1), p. 1000. The quotient of a compactly generated LCA
 group by a closed subgroup is compactly generated. -/
 theorem isCompactlyGeneratedGroup_quotient (hG : IsCompactlyGeneratedGroup G)
     (H : Subgroup G) (hH : IsClosed (H : Set G)) : IsCompactlyGeneratedGroup (G ⧸ H) := by
@@ -1105,7 +1100,7 @@ private theorem elementaryPresentation_of_compactlyGenerated
     continuous_invFun := e.symm.continuous.comp (continuous_id.prodMap
       (continuous_id.prodMap (continuous_of_discreteTopology (f := d'.symm)))) }
 
-/-- Paper: Theorem D.1.4.3(2), p. 757. An LCA group has an elementary presentation
+/-- Paper: Theorem D.1.4.3(2), p. 1000. An LCA group has an elementary presentation
 exactly when it is compactly generated and locally Euclidean. -/
 theorem lca_elementary_iff :
     (IsCompactlyGeneratedGroup G ∧ IsLocallyEuclidean G) ↔
@@ -1119,14 +1114,14 @@ theorem lca_elementary_iff :
       locallyEuclidean_of_elementaryPresentation e⟩
 
 omit [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G] in
-/-- Paper: (D.1.4.3), p. 758. The indexing set consists of open compactly
+/-- Paper: (D.1.4.3), p. 1001. The indexing set consists of open compactly
 generated subgroups ordered by inclusion. -/
 abbrev OpenCompactlyGeneratedSubgroups (G : Type*) [CommGroup G] [TopologicalSpace G] :=
   {H : Subgroup G // IsOpen (H : Set G) ∧ IsCompactlyGeneratedGroup H}
 
 -- Retain `T2Space G` in the existing signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: (D.1.4.3), p. 758. The open compactly generated subgroups are filtered
+/-- Paper: (D.1.4.3), p. 1001. The open compactly generated subgroups are filtered
 and cover the group. The topology is final for their open inclusions. -/
 theorem openCompactlyGeneratedSubgroups_colimit :
     IsDirectedOrder (OpenCompactlyGeneratedSubgroups G) ∧
@@ -1187,7 +1182,7 @@ theorem exists_openCompactlyGeneratedSubgroup_contains {K : Set G} (hK : IsCompa
       (Subtype.range_coe.symm ▸ hSubset)
   · exact Subgroup.closure_preimage_eq_top _
 
-/-- Paper: Lemma D.1.4.4, p. 758. Evaluation on the open compactly generated
+/-- Paper: Lemma D.1.4.4, p. 1001. Evaluation on the open compactly generated
 subgroups of the dual identifies the group with their duals' inverse limit.
 Deviation: The limit is expressed as the range in the product, with the subspace topology. -/
 theorem lca_dualSubgroups_inverseLimit :
@@ -1288,18 +1283,18 @@ theorem lca_dualSubgroups_inverseLimit :
       exact hf J χ
 
 omit [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G] in
-/-- Paper: Definition D.1.4.5, p. 758. The annihilator consists of characters
+/-- Paper: Definition D.1.4.5, p. 1002. The annihilator consists of characters
 whose restriction to the subgroup is trivial. -/
 def lcaAnnihilator (H : Subgroup G) : Subgroup (PontryaginDual G) :=
   (PontryaginDual.map (⟨H.subtype, continuous_subtype_val⟩ : H →ₜ* G)).toMonoidHom.ker
 
 omit [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G] in
-/-- Paper: Definition D.1.4.5, p. 758. The annihilator in the original group is
+/-- Paper: Definition D.1.4.5, p. 1002. The annihilator in the original group is
 the intersection of the kernels of the characters in the given subgroup. -/
 def lcaDualAnnihilator (J : Subgroup (PontryaginDual G)) : Subgroup G :=
   ⨅ χ : J, (show G →ₜ* Circle from χ.val).toMonoidHom.ker
 
-/-- Paper: Definition D.1.4.5, p. 758. A character is in the annihilator exactly
+/-- Paper: Definition D.1.4.5, p. 1002. A character is in the annihilator exactly
 when its value on every element of the subgroup is one. -/
 theorem mem_lcaAnnihilator_iff (H : Subgroup G) (χ : PontryaginDual G) :
     χ ∈ lcaAnnihilator H ↔ ∀ x : H, χ x.val = 1 := by
@@ -1309,7 +1304,7 @@ theorem mem_lcaAnnihilator_iff (H : Subgroup G) (χ : PontryaginDual G) :
     exact congrArg (fun ψ : PontryaginDual H ↦ ψ x) h
   · exact fun h ↦ PontryaginDual.ext h
 
-/-- Paper: Definition D.1.4.5, p. 758. A group element is in the dual annihilator
+/-- Paper: Definition D.1.4.5, p. 1002. A group element is in the dual annihilator
 exactly when every character of the subgroup takes value one there. -/
 theorem mem_lcaDualAnnihilator_iff (J : Subgroup (PontryaginDual G)) (x : G) :
     x ∈ lcaDualAnnihilator J ↔ ∀ χ : J, χ.val x = 1 :=
@@ -1317,7 +1312,7 @@ theorem mem_lcaDualAnnihilator_iff (J : Subgroup (PontryaginDual G)) (x : G) :
 
 -- Retain `T2Space G` in the existing signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: Lemma D.1.4.6(1), p. 758. Taking the annihilator twice recovers a
+/-- Paper: Lemma D.1.4.6(1), p. 1002. Taking the annihilator twice recovers a
 closed subgroup under the evaluation pairing. -/
 theorem lcaDualAnnihilator_annihilator (H : Subgroup G) (hH : IsClosed (H : Set G)) :
     lcaDualAnnihilator (lcaAnnihilator H) = H := by
@@ -1359,7 +1354,7 @@ private theorem exists_isCompact_quotient_preimage (H : Subgroup G) {K : Set (G 
   rw [QuotientGroup.mk_mul, QuotientGroup.mk_inv, QuotientGroup.out_eq', hgy,
     inv_mul_cancel_left]
 
-/-- Paper: Lemma D.1.4.6(2), p. 758. Pullback by the quotient map identifies
+/-- Paper: Lemma D.1.4.6(2), p. 1002. Pullback by the quotient map identifies
 the dual of a quotient with the annihilator. -/
 theorem lcaQuotientDual_equiv_annihilator (H : Subgroup G) (hH : IsClosed (H : Set G)) :
     ∃ e : PontryaginDual (G ⧸ H) ≃ₜ* lcaAnnihilator H,
@@ -1558,7 +1553,7 @@ private theorem isOpenMap_restrict_dual (H : Subgroup G) (hH : IsClosed (H : Set
   exact IsTopologicalGroup.isOpenMap_iff_nhds_one.mpr fun U hU ↦
     mem_of_superset (hImg (f ⁻¹' U) hU) (image_preimage_subset f U)
 
-/-- Paper: Lemma D.1.4.6(2), p. 758. Restriction of characters identifies the
+/-- Paper: Lemma D.1.4.6(2), p. 1002. Restriction of characters identifies the
 dual modulo the annihilator with the dual of the subgroup. -/
 theorem lcaDualQuotient_equiv_subgroupDual (H : Subgroup G) (hH : IsClosed (H : Set G)) :
     ∃ e : (PontryaginDual G ⧸ lcaAnnihilator H) ≃ₜ* PontryaginDual H,
@@ -1580,7 +1575,7 @@ theorem lcaDualQuotient_equiv_subgroupDual (H : Subgroup G) (hH : IsClosed (H : 
 
 -- Retain the LCA assumptions in the existing signature.
 set_option linter.unusedSectionVars false in
-/-- Paper: Lemma D.1.4.6(3), p. 758. The annihilator of a compact subgroup is open. -/
+/-- Paper: Lemma D.1.4.6(3), p. 1002. The annihilator of a compact subgroup is open. -/
 theorem isOpen_lcaAnnihilator (H : Subgroup G) (hH : IsCompact (H : Set G)) :
     IsOpen (lcaAnnihilator H : Set (PontryaginDual G)) := by
   let : CompactSpace H := isCompact_iff_compactSpace.mp hH
@@ -1588,14 +1583,14 @@ theorem isOpen_lcaAnnihilator (H : Subgroup G) (hH : IsCompact (H : Set G)) :
   change IsOpen (restrict ⁻¹' ({1} : Set (PontryaginDual H)))
   exact (isOpen_discrete _).preimage restrict.continuous
 
-/-- Paper: Lemma D.1.4.6(4), p. 758. The annihilator of an open subgroup is compact. -/
+/-- Paper: Lemma D.1.4.6(4), p. 1002. The annihilator of an open subgroup is compact. -/
 theorem isCompact_lcaAnnihilator (H : Subgroup G) (hH : IsOpen (H : Set G)) :
     IsCompact (lcaAnnihilator H : Set (PontryaginDual G)) := by
   let : DiscreteTopology (G ⧸ H) := QuotientGroup.discreteTopology hH
   obtain ⟨e, _⟩ := lcaQuotientDual_equiv_annihilator H (H.isClosed_of_isOpen hH)
   exact isCompact_iff_compactSpace.mpr e.toHomeomorph.compactSpace
 
-/-- Paper: (D.1.4.9), p. 759. Evaluation at points of the original group is dense
+/-- Paper: (D.1.4.9), p. 1002. Evaluation at points of the original group is dense
 in the dual of each open compactly generated subgroup of its Pontryagin dual.
 Deviation: This isolates the density consequence of biduality and character extension. -/
 theorem lca_dualSubgroup_eval_denseRange
@@ -1615,7 +1610,7 @@ theorem lca_dualSubgroup_eval_denseRange
   change χ.val x = restrict (QuotientGroup.mk (eval x)) χ
   rw [hRestrict, hEval]
 
-/-- Paper: (D.1.4.9)–(D.1.4.10), p. 759. The evaluation map onto the dual of
+/-- Paper: (D.1.4.9)–(D.1.4.10), p. 1002. The evaluation map onto the dual of
 an open compactly generated subgroup of the dual is an open quotient. Its
 kernel is the compact annihilator of the subgroup. -/
 theorem lca_dualSubgroup_quotient (H : OpenCompactlyGeneratedSubgroups (PontryaginDual G)) :
@@ -1657,12 +1652,8 @@ theorem lca_dualSubgroup_quotient (H : OpenCompactlyGeneratedSubgroups (Pontryag
   exact ⟨fun h χ ↦ congrArg (fun ψ : PontryaginDual H.val ↦ ψ χ) h,
     fun h ↦ PontryaginDual.ext (fun χ ↦ h χ)⟩
 
--- TODO(paper-gap): p. 759 calls the quotient codomains Uᵢ small subgroups of G.
--- The kernels Kᵢ are the subgroups that become small, as on p. 760.
-
-/-- Paper: After (D.1.4.10), p. 759. Every identity neighborhood contains
-one of the compact annihilators.
-Deviation: The small subgroups are the kernels Kᵢ, as stated on p. 760. -/
+/-- Paper: After (D.1.4.10), p. 1002. Every identity neighborhood contains the compact
+kernel of evaluation on some open compactly generated subgroup of the dual. -/
 theorem exists_lcaDualAnnihilator_subset_nhds {U : Set G} (hU : U ∈ 𝓝 (1 : G)) :
     ∃ H : OpenCompactlyGeneratedSubgroups (PontryaginDual G),
       (lcaDualAnnihilator H.val : Set G) ⊆ U := by
@@ -1675,10 +1666,7 @@ theorem exists_lcaDualAnnihilator_subset_nhds {U : Set G} (hU : U ∈ 𝓝 (1 : 
   rw [hχx, dist_self]
   norm_num
 
--- TODO(paper-gap): The component group of Aᵢⱼ can be infinite, as for G = ℤ with
--- Gⱼ = ℤ and Kᵢ = 1. Its component group is finitely generated by (D.1.4.12).
-
-/-- Paper: (D.1.4.12), p. 759. A quotient in the inverse system of an open
+/-- Paper: (D.1.4.12), p. 1003. A quotient in the inverse system of an open
 compactly generated subgroup has an elementary presentation. -/
 theorem lca_openSubgroup_quotient_elementary (J : OpenCompactlyGeneratedSubgroups G)
     (H : OpenCompactlyGeneratedSubgroups (PontryaginDual G))
@@ -1728,7 +1716,48 @@ theorem lca_openSubgroup_quotient_elementary (J : OpenCompactlyGeneratedSubgroup
   rw [map_one]
   exact hPow (e x) fun n ↦ map_pow e x n ▸ hx n
 
-/-- Paper: Lemma D.1.4.7, p. 760. Each open compactly generated subgroup is the
+/-- Paper: Lemma D.1.4.7, p. 1003. Each elementary quotient in the inverse system
+has a finitely generated group of connected components. -/
+theorem lca_openSubgroup_quotient_componentGroup_fg (J : OpenCompactlyGeneratedSubgroups G)
+    (H : OpenCompactlyGeneratedSubgroups (PontryaginDual G))
+    (_h : lcaDualAnnihilator H.val ≤ J.val) :
+    let A := J.val ⧸ (lcaDualAnnihilator H.val).comap J.val.subtype
+    IsMulFG (A ⧸ Subgroup.connectedComponentOfOne A) := by
+  let A := J.val ⧸ (lcaDualAnnihilator H.val).comap J.val.subtype
+  change IsMulFG (A ⧸ Subgroup.connectedComponentOfOne A)
+  obtain ⟨e⟩ := lca_openSubgroup_quotient_elementary J H _h
+  let E := EuclideanSpace ℝ (Fin e.realDim)
+  let T := Fin e.torusDim → AddCircle (1 : ℝ)
+  let D := (Fin e.latticeRank → ℤ) × e.finiteFactor
+  let p := ((AddMonoidHom.snd T D).comp (AddMonoidHom.snd E (T × D))).toMultiplicative
+  let f : A →* Multiplicative D := p.comp e.equiv.toMulEquiv.toMonoidHom
+  have hf : Function.Surjective f :=
+    (show Function.Surjective p from fun d ↦ ⟨Multiplicative.ofAdd (0, 0, d.toAdd), rfl⟩).comp
+      e.equiv.surjective
+  have hker : f.ker = Subgroup.connectedComponentOfOne A := by
+    ext x
+    rw [MonoidHom.mem_ker]
+    change (e.equiv x).toAdd.2.2 = 0 ↔ x ∈ connectedComponent (1 : A)
+    have hcomponent : e.equiv x ∈ connectedComponent 1 ↔ x ∈ connectedComponent (1 : A) := by
+      constructor
+      · intro hx
+        simpa only [map_one, ContinuousMulEquiv.symm_apply_apply] using
+          Continuous.mapsTo_connectedComponent (f := e.equiv.symm) e.equiv.symm.continuous 1 hx
+      · intro hx
+        simpa only [map_one] using
+          Continuous.mapsTo_connectedComponent (f := e.equiv) e.equiv.continuous 1 hx
+    rw [← hcomponent]
+    -- The real and torus factors are connected, and the remaining factors are discrete.
+    change (e.equiv x).toAdd.2.2 = 0 ↔
+      (e.equiv x).toAdd ∈ connectedComponent ((0, 0, 0) : E × T × D)
+    rw [connectedComponent_prod (0 : E) ((0 : T), (0 : D)), connectedComponent_prod (0 : T) (0 : D),
+      PreconnectedSpace.connectedComponent_eq_univ (0 : E),
+      PreconnectedSpace.connectedComponent_eq_univ (0 : T), connectedComponent_eq_singleton (0 : D)]
+    simp only [Set.mem_prod, Set.mem_univ, Set.mem_singleton_iff, true_and]
+  rw [← hker]
+  exact (isMulFG_congr (QuotientGroup.quotientKerEquivOfSurjective f hf)).mpr inferInstance
+
+/-- Paper: Lemma D.1.4.7, p. 1003. Each open compactly generated subgroup is the
 inverse limit of its quotients by the annihilators it contains.
 Deviation: We express the compatible families as the range in the product. At comparable
 indices the coordinates are compatible exactly when they have a common representative.
@@ -1838,32 +1867,88 @@ theorem lca_openSubgroup_inverseLimit (J : OpenCompactlyGeneratedSubgroups G) :
       (fun H ↦ (hFiberCompact H).isClosed)
     exact ⟨x, funext (mem_iInter.mp hx)⟩
 
+/-- Paper: Lemma D.1.4.7, p. 1003. Compatible continuous homomorphisms from the inverse
+limits for the open subgroups extend uniquely to the whole group, as in (D.1.4.16).
+Each inverse limit is the range of the quotient coordinates in the product, by
+`lca_openSubgroup_inverseLimit`. -/
+theorem lca_openSubgroup_inverseLimit_colimit {T : Type*} [CommGroup T] [TopologicalSpace T]
+    [IsTopologicalGroup T] [T2Space T] [LocallyCompactSpace T] :
+    let I (J : OpenCompactlyGeneratedSubgroups G) :=
+      {H : OpenCompactlyGeneratedSubgroups (PontryaginDual G) // lcaDualAnnihilator H.val ≤ J.val}
+    let K (J : OpenCompactlyGeneratedSubgroups G) (i : I J) :=
+      (lcaDualAnnihilator i.val.val).comap J.val.subtype
+    let δ (J : OpenCompactlyGeneratedSubgroups G) : J.val →* ((i : I J) → J.val ⧸ K J i) :=
+      MonoidHom.pi fun i ↦ QuotientGroup.mk' (K J i)
+    ∀ φ : (J : OpenCompactlyGeneratedSubgroups G) → (δ J).range →ₜ* T,
+      (∀ (J J' : OpenCompactlyGeneratedSubgroups G) (h : J ≤ J') (x : J.val),
+        φ J ((δ J).rangeRestrict x) = φ J' ((δ J').rangeRestrict (Subgroup.inclusion h x))) →
+      ∃! F : G →ₜ* T, ∀ (J : OpenCompactlyGeneratedSubgroups G) (x : J.val),
+        F x.val = φ J ((δ J).rangeRestrict x) := by
+  classical
+  intro I K δ φ hφ
+  let ψ (J : OpenCompactlyGeneratedSubgroups G) : J.val →ₜ* T :=
+    (φ J).comp ⟨(δ J).rangeRestrict, by
+      have hδ : Continuous (δ J) := by
+        change Continuous (fun (x : J.val) (i : I J) ↦ (QuotientGroup.mk x : J.val ⧸ K J i))
+        exact continuous_pi fun _ ↦ QuotientGroup.continuous_mk
+      exact hδ.subtype_mk _⟩
+  obtain ⟨hDirected, hCover, hOpen⟩ := openCompactlyGeneratedSubgroups_colimit (G := G)
+  choose J₀ hJ₀ using hCover
+  let f (x : G) : T := ψ (J₀ x) ⟨x, hJ₀ x⟩
+  have hf (J : OpenCompactlyGeneratedSubgroups G) (x : J.val) : f x.val = ψ J x := by
+    obtain ⟨L, h₁, h₂⟩ := hDirected.directed (J₀ x.val) J
+    exact (hφ _ _ h₁ _).trans (hφ _ _ h₂ x).symm
+  let F : G →ₜ* T :=
+    { toFun := f
+      map_one' := (hf (J₀ 1) 1).trans (map_one (ψ (J₀ 1)))
+      map_mul' := fun x y ↦ by
+        obtain ⟨L, hx, hy⟩ := hDirected.directed (J₀ x) (J₀ y)
+        let xL : L.val := ⟨x, hx (hJ₀ x)⟩
+        let yL : L.val := ⟨y, hy (hJ₀ y)⟩
+        calc
+          f (x * y) = ψ L (xL * yL) := hf L (xL * yL)
+          _ = ψ L xL * ψ L yL := map_mul (ψ L) xL yL
+          _ = f x * f y := congrArg₂ (· * ·) (hf L xL).symm (hf L yL).symm
+      continuous_toFun := by
+        rw [continuous_def]
+        intro U hU
+        refine (hOpen _).mpr fun J ↦ ?_
+        change IsOpen ((f ∘ (Subtype.val : J.val → G)) ⁻¹' U)
+        rw [show f ∘ (Subtype.val : J.val → G) = ψ J from funext (hf J)]
+        exact hU.preimage (ψ J).continuous }
+  refine ⟨F, hf, ?_⟩
+  intro F' hF'
+  apply ContinuousMonoidHom.ext
+  intro x
+  let x₀ : (J₀ x).val := ⟨x, hJ₀ x⟩
+  exact (hF' (J₀ x) x₀).trans (hf (J₀ x) x₀).symm
+
 end Structure
 
 section StructuralPairs
 
 variable {G : Type*} [CommGroup G] [TopologicalSpace G]
 
-/-- Paper: Definition D.1.5.1(1), p. 760. A good subgroup is closed and has an
+/-- Paper: Definition D.1.5.1(1), p. 1004. A good subgroup is closed and has an
 open compactly generated annihilator in the dual. -/
 def IsBruhatGoodSubgroup (k : Subgroup G) : Prop :=
   IsClosed (k : Set G) ∧ IsOpen (lcaAnnihilator k : Set (PontryaginDual G)) ∧
     IsCompactlyGeneratedGroup (lcaAnnihilator k)
 
-/-- Paper: Definition D.1.5.1(2), p. 760. A structural pair consists of an open
-compactly generated subgroup and a good subgroup contained in it.
-The order enlarges the first subgroup and shrinks the second. -/
+/-- Paper: Definition D.1.5.1(2), p. 1004. A structural pair consists of an open
+compactly generated subgroup Γ and a good subgroup k contained in it. Lean stores the
+paper's (k, Γ) as (Γ, k) with the order reversed on k. -/
 abbrev BruhatStructuralPair (G : Type*) [CommGroup G] [TopologicalSpace G] :=
   {p : Subgroup G × (Subgroup G)ᵒᵈ //
     IsOpen (p.1 : Set G) ∧ IsCompactlyGeneratedGroup p.1 ∧
       IsBruhatGoodSubgroup (OrderDual.ofDual p.2) ∧ OrderDual.ofDual p.2 ≤ p.1}
 
-/-- Paper: (D.1.5.2), p. 761. The quotient associated to a pair divides the
+/-- Paper: (D.1.5.2), p. 1006. The quotient associated to a pair divides the
 open subgroup by the good subgroup inside it. -/
 abbrev BruhatStructuralPair.quotient (p : BruhatStructuralPair G) :=
   p.val.1 ⧸ (OrderDual.ofDual p.val.2).comap p.val.1.subtype
 
-/-- Paper: (D.1.5.2), p. 761. The quotient sends a point to the identity if and
+/-- Paper: (D.1.5.2), p. 1006. The quotient sends a point to the identity if and
 only if it belongs to the good subgroup. -/
 theorem BruhatStructuralPair.quotient_mk_eq_one (p : BruhatStructuralPair G) (x : p.val.1) :
     (QuotientGroup.mk x : p.quotient) = 1 ↔ (x : G) ∈ OrderDual.ofDual p.val.2 := by
@@ -2020,9 +2105,8 @@ theorem isCompactlyGeneratedGroup_of_continuousMulEquiv {H : Type*} [CommGroup H
     rw [hGen, Subgroup.map_top_of_surjective _ e.surjective] at this
     exact this.symm
 
-/-- Paper: Definition D.1.5.1(1), p. 760. The trivial subgroup is good exactly
-when the group is locally Euclidean.
-Deviation: Sanity check using the fact that its annihilator is the entire dual. -/
+/-- Paper: Definition D.1.5.1(1), p. 1004. The trivial subgroup is good exactly
+when the group is locally Euclidean. -/
 theorem isBruhatGoodSubgroup_bot_iff :
     IsBruhatGoodSubgroup (⊥ : Subgroup G) ↔ IsLocallyEuclidean G := by
   have htop : lcaAnnihilator (⊥ : Subgroup G) = ⊤ := by
@@ -2047,7 +2131,7 @@ theorem isBruhatGoodSubgroup_bot_iff :
     exact isCompactlyGeneratedGroup_of_continuousMulEquiv eTop.symm
       (isCompactlyGeneratedGroup_dual_of_isLocallyEuclidean h)
 
-/-- Paper: Lemma D.1.4.6(4), p. 758. An open subgroup of the dual has a
+/-- Paper: Lemma D.1.4.6(4), p. 1002. An open subgroup of the dual has a
 compact annihilator in the original group. -/
 theorem isCompact_lcaDualAnnihilator (H : Subgroup (PontryaginDual G))
     (hH : IsOpen (H : Set (PontryaginDual G))) :
@@ -2058,7 +2142,27 @@ theorem isCompact_lcaDualAnnihilator (H : Subgroup (PontryaginDual G))
   exact (mem_lcaDualAnnihilator_iff H x).trans
     (mem_lcaAnnihilator_iff H (pontryaginDual_eval x)).symm
 
-/-- Paper: Definition D.1.5.1, p. 760. The intersection of two good
+/-- Paper: Definition D.1.5.1(1), p. 1004. A subgroup is good exactly when it is
+compact and the quotient by it is locally Euclidean. -/
+theorem isBruhatGoodSubgroup_iff_compact_locallyEuclidean (k : Subgroup G) :
+    IsBruhatGoodSubgroup k ↔ IsCompact (k : Set G) ∧ IsLocallyEuclidean (G ⧸ k) := by
+  have hQuotient (hk : IsClosed (k : Set G)) :
+      IsCompactlyGeneratedGroup (lcaAnnihilator k) ↔ IsLocallyEuclidean (G ⧸ k) := by
+    let : T1Space (G ⧸ k) := QuotientGroup.t1Space_iff.mpr hk
+    obtain ⟨e, -⟩ := lcaQuotientDual_equiv_annihilator k hk
+    exact ⟨fun h ↦ isLocallyEuclidean_of_isCompactlyGeneratedGroup_dual
+      (isCompactlyGeneratedGroup_of_continuousMulEquiv e.symm h),
+      fun h ↦ isCompactlyGeneratedGroup_of_continuousMulEquiv e
+        (isCompactlyGeneratedGroup_dual_of_isLocallyEuclidean h)⟩
+  constructor
+  · rintro ⟨hk, hOpen, hGen⟩
+    refine ⟨?_, (hQuotient hk).mp hGen⟩
+    rw [← lcaDualAnnihilator_annihilator k hk]
+    exact isCompact_lcaDualAnnihilator _ hOpen
+  · rintro ⟨hk, hEuclidean⟩
+    exact ⟨hk.isClosed, isOpen_lcaAnnihilator k hk, (hQuotient hk.isClosed).mpr hEuclidean⟩
+
+/-- Paper: Definition D.1.5.1, p. 1004. The intersection of two good
 subgroups is good. Its annihilator is the join of their annihilators. -/
 theorem isBruhatGoodSubgroup_inf {K L : Subgroup G}
     (hK : IsBruhatGoodSubgroup K) (hL : IsBruhatGoodSubgroup L) :
@@ -2109,7 +2213,7 @@ theorem isBruhatGoodSubgroup_inf {K L : Subgroup G}
     rw [← MonoidHom.map_closure e.toMonoidHom, hGen,
       Subgroup.map_top_of_surjective e.toMonoidHom e.surjective]
 
-/-- Paper: Lemma D.1.4.6(1), p. 758. An open subgroup of the dual is recovered
+/-- Paper: Lemma D.1.4.6(1), p. 1002. An open subgroup of the dual is recovered
 from its annihilator in the original group.
 Deviation: We isolate the open-subgroup case on the dual side. Once evaluation
 is surjective onto the bidual, this follows by separating points in the discrete quotient. -/
@@ -2145,7 +2249,7 @@ theorem lcaAnnihilator_dualAnnihilator_of_open (H : Subgroup (PontryaginDual G))
     refine (mem_lcaAnnihilator_iff _ χ).mpr fun x ↦ ?_
     exact (mem_lcaDualAnnihilator_iff H x.val).mp x.property ⟨χ, hχ⟩
 
-/-- Paper: Lemma D.1.5.2, p. 760. Structural pairs form a nonempty directed order. -/
+/-- Paper: Lemma D.1.5.2, p. 1005. Structural pairs form a nonempty directed order. -/
 theorem bruhatStructuralPair_filtered :
     Nonempty (BruhatStructuralPair G) ∧ IsDirectedOrder (BruhatStructuralPair G) := by
   constructor
@@ -2169,7 +2273,7 @@ theorem bruhatStructuralPair_filtered :
     have hKq : K ≤ OrderDual.ofDual q.val.2 := inf_le_right
     exact ⟨⟨(H.val, OrderDual.toDual K), H.property.1, H.property.2, hK, hKH⟩, ⟨hp, hKp⟩, ⟨hq, hKq⟩⟩
 
-/-- Paper: Lemma D.1.5.2(1), p. 761. The quotient attached to a structural pair
+/-- Paper: Lemma D.1.5.2(1), p. 1005. The quotient attached to a structural pair
 has an elementary presentation. -/
 theorem BruhatStructuralPair.elementary (p : BruhatStructuralPair G) :
     Nonempty (ElementaryLCAPresentation p.quotient) := by
@@ -2208,7 +2312,7 @@ theorem BruhatStructuralPair.elementary (p : BruhatStructuralPair G) :
   rw [map_one]
   exact hPow (e x) fun n ↦ map_pow e x n ▸ hx n
 
-/-- Paper: Lemma D.1.5.2(2), p. 761. The two annihilators form a structural pair
+/-- Paper: Lemma D.1.5.2(2), p. 1005. The two annihilators form a structural pair
 in the dual, with the annihilator of the good subgroup as the open subgroup. -/
 theorem BruhatStructuralPair.dual (p : BruhatStructuralPair G) :
     ∃ q : BruhatStructuralPair (PontryaginDual G),
@@ -2255,76 +2359,82 @@ local instance : MeasurableSpace (PontryaginDual G) := borel _
 variable {μ : Measure G} [μ.IsHaarMeasure] [μ.Regular]
 variable {ν : Measure (PontryaginDual G)}
 
--- TODO(paper-gap): D.1.5.2(3) asserts pointwise converses for arbitrary integrable
--- representatives. On ℝ a function nonzero only at 0 has zero Fourier transform.
+/-- Paper: Lemma D.1.5.2(3), p. 1005. The continuous representative of an integrable
+function with integrable transform is invariant under a closed subgroup exactly when
+the Fourier transform is supported on its annihilator. -/
+theorem lcaFourier_support_subset_annihilator (hν : IsLCAPlancherelMeasure μ ν)
+    {f : G → ℂ} (hf : Integrable f μ) (hfhat : Integrable (lcaFourier μ f) ν)
+    (g : C(G, ℂ)) (hg : (g : G → ℂ) =ᵐ[μ] f) (H : Subgroup G) (hH : IsClosed (H : Set G)) :
+    (∀ h : H, ∀ x : G, g (h.val * x) = g x) ↔
+      Function.support (lcaFourier μ f) ⊆ (lcaAnnihilator H : Set (PontryaginDual G)) := by
+  -- The translation and inversion argument applies to any subgroup.
+  have _ := hH
+  constructor
+  · intro hInvariant χ hχ
+    have hFourierEq : lcaFourier μ (g : G → ℂ) = lcaFourier μ f := by
+      funext ψ
+      exact integral_congr_ae (hg.mono fun x hx ↦ congrArg (· * star (ψ x : ℂ)) hx)
+    refine (mem_lcaAnnihilator_iff H χ).mpr fun h ↦ ?_
+    have hTranslate := lcaFourier_translate μ (g : G → ℂ) h.val χ
+    rw [show (fun x ↦ g (h.val * x)) = (g : G → ℂ) from funext (hInvariant h),
+      hFourierEq] at hTranslate
+    exact Circle.coe_eq_one.mp (mul_right_cancel₀ (Function.mem_support.mp hχ)
+      (by simpa only [one_mul] using hTranslate.symm))
+  · intro hSupport h x
+    obtain ⟨u, _, hu, hInv⟩ := lcaFourier_inversion μ hf ν hν hfhat
+    have hInversion (y : G) : g y = lcaFourier ν (lcaFourier μ f) (pontryaginDual_eval y⁻¹) :=
+      (hu g hg y).trans (by simpa only [inv_inv] using hInv y⁻¹)
+    rw [hInversion (h.val * x), hInversion x]
+    refine integral_congr_ae (.of_forall fun χ ↦ ?_)
+    change lcaFourier μ f χ * star (χ ((h.val * x)⁻¹) : ℂ) =
+      lcaFourier μ f χ * star (χ x⁻¹ : ℂ)
+    by_cases hχ : χ ∈ Function.support (lcaFourier μ f)
+    · have hTrivial := (mem_lcaAnnihilator_iff H χ).mp (hSupport hχ) h
+      rw [mul_inv_rev, map_mul, map_inv χ h.val, hTrivial, inv_one, mul_one]
+    · simp only [Function.notMem_support.mp hχ, zero_mul]
 
--- Retain the integrability hypothesis in the existing signature.
-set_option linter.unusedVariables false in
-/-- Paper: Lemma D.1.5.2(3), p. 761. Invariance under a subgroup forces the Fourier
-transform to vanish off the annihilator.
-Deviation: Stated in the forward direction because pointwise invariance can fail
-for an integrable representative of an invariant class. -/
-theorem lcaFourier_support_subset_annihilator (_hν : IsLCAPlancherelMeasure μ ν)
-    {f : G → ℂ} (hf : Integrable f μ) (_hfhat : Integrable (lcaFourier μ f) ν)
-    (H : Subgroup G) (_hH : IsClosed (H : Set G)) (hinv : ∀ h : H, ∀ x, f (h.val * x) = f x) :
-    Function.support (lcaFourier μ f) ⊆ (lcaAnnihilator H : Set (PontryaginDual G)) := by
-  intro χ hχ
-  refine (mem_lcaAnnihilator_iff H χ).mpr fun h ↦ ?_
-  have htranslate : lcaFourier μ f χ = lcaFourier μ f χ * star (χ h.val : ℂ) := by
-    unfold lcaFourier
-    calc
-      (∫ x, f x * star (χ x : ℂ) ∂μ) =
-          ∫ x, f (h.val * x) * star (χ (h.val * x) : ℂ) ∂μ :=
-        (integral_mul_left_eq_self (μ := μ) (fun x ↦ f x * star (χ x : ℂ)) h.val).symm
-      _ = (∫ x, f x * star (χ x : ℂ) ∂μ) * star (χ h.val : ℂ) := by
-        rw [← integral_mul_const]
-        apply integral_congr_ae
-        exact .of_forall fun x ↦ by
-          change f (h.val * x) * star (χ (h.val * x) : ℂ) =
-            (f x * star (χ x : ℂ)) * star (χ h.val : ℂ)
-          rw [hinv h x, map_mul, Circle.coe_mul, star_mul, mul_assoc]
-  have hstar : star (χ h.val : ℂ) = 1 :=
-    mul_left_cancel₀ (Function.mem_support.mp hχ) (htranslate.symm.trans (mul_one _).symm)
-  exact Circle.coe_eq_one.mp (by simpa only [star_star, star_one] using congrArg star hstar)
-
--- Keep the existing hypotheses on integrability and regularity in the statement.
-set_option linter.unusedSectionVars false in
-set_option linter.unusedVariables false in
-/-- Paper: Lemma D.1.5.2(3), p. 761. Support in the open subgroup and invariance
-under the good subgroup give the corresponding conditions for the dual pair.
-Deviation: Stated in the forward direction because pointwise support and invariance
-can fail after changing a representative on a null set. -/
-theorem lcaFourier_structuralPair_imp (_hν : IsLCAPlancherelMeasure μ ν)
-    {f : G → ℂ} (hf : Integrable f μ) (_hfhat : Integrable (lcaFourier μ f) ν)
-    (a : BruhatStructuralPair G) (hs : Function.support f ⊆ (a.val.1 : Set G))
-    (hinv : ∀ h : ↥(OrderDual.ofDual a.val.2 : Subgroup G), ∀ x, f (h.val * x) = f x) :
+/-- Paper: Lemma D.1.5.2(3), p. 1005. The continuous representative is supported on Γ
+and invariant under k exactly when the transform is invariant under Γ⊥ and supported on k⊥. -/
+theorem lcaFourier_structuralPair_imp (hν : IsLCAPlancherelMeasure μ ν)
+    {f : G → ℂ} (hf : Integrable f μ) (hfhat : Integrable (lcaFourier μ f) ν)
+    (g : C(G, ℂ)) (hg : (g : G → ℂ) =ᵐ[μ] f) (a : BruhatStructuralPair G) :
+    (Function.support (g : G → ℂ) ⊆ (a.val.1 : Set G) ∧
+      ∀ h : ↥(OrderDual.ofDual a.val.2 : Subgroup G), ∀ x : G, g (h.val * x) = g x) ↔
     (∀ χ : lcaAnnihilator a.val.1, ∀ ψ : PontryaginDual G,
       lcaFourier μ f (χ.val * ψ) = lcaFourier μ f ψ) ∧
       Function.support (lcaFourier μ f) ⊆
         (lcaAnnihilator (OrderDual.ofDual a.val.2) : Set (PontryaginDual G)) := by
+  refine and_congr ?_ (lcaFourier_support_subset_annihilator hν hf hfhat g hg
+    (OrderDual.ofDual a.val.2) a.property.2.2.1.1)
   constructor
-  · intro χ ψ
-    unfold lcaFourier
-    refine integral_congr_ae (Eventually.of_forall fun x ↦ ?_)
-    by_cases hx : x ∈ a.val.1
-    · have hχ : χ.val x = 1 := (mem_lcaAnnihilator_iff a.val.1 χ.val).mp χ.property ⟨x, hx⟩
-      change f x * star ((χ.val x * ψ x : Circle) : ℂ) = f x * star (ψ x : ℂ)
-      rw [hχ, one_mul]
-    · have hfx : f x = 0 := Function.notMem_support.mp fun hx' ↦ hx (hs hx')
-      simp only [hfx, zero_mul]
-  · intro ψ hψ
-    refine (mem_lcaAnnihilator_iff _ ψ).mpr fun h ↦ ?_
-    have hmul : lcaFourier μ f ψ * star (ψ h.val : ℂ) = lcaFourier μ f ψ := by
-      unfold lcaFourier
-      rw [← integral_mul_const]
-      calc
-        _ = ∫ x, f (h.val * x) * star (ψ (h.val * x) : ℂ) ∂μ := by
-          refine integral_congr_ae (Eventually.of_forall fun x ↦ ?_)
-          simp only [hinv h x, map_mul, Circle.coe_mul, star_mul, mul_assoc]
-        _ = _ := integral_mul_left_eq_self (fun x ↦ f x * star (ψ x : ℂ)) h.val
-    have hstar := (mul_eq_left₀ (Function.mem_support.mp hψ)).mp hmul
+  · intro hSupport χ ψ
+    apply integral_congr_ae
+    filter_upwards [hg] with x hx
+    rw [← hx]
+    by_cases hxg : x ∈ Function.support (g : G → ℂ)
+    · have hχ : χ.val x = 1 :=
+        (mem_lcaAnnihilator_iff a.val.1 χ.val).mp χ.property ⟨x, hSupport hxg⟩
+      rw [show (χ.val * ψ) x = χ.val x * ψ x from rfl, hχ, one_mul]
+    · simp only [Function.notMem_support.mp hxg, zero_mul]
+  · intro hInvariant x hx
+    let : BorelSpace (PontryaginDual G) := ⟨rfl⟩
+    let : ν.IsHaarMeasure := hν.1
+    obtain ⟨u, _, hu, hInv⟩ := lcaFourier_inversion μ hf ν hν hfhat
+    have hValue : g x = lcaFourier ν (lcaFourier μ f) (pontryaginDual_eval x⁻¹) := by
+      simpa only [inv_inv] using (hu g hg (x⁻¹)⁻¹).trans (hInv x⁻¹)
+    have hNonzero : lcaFourier ν (lcaFourier μ f) (pontryaginDual_eval x⁻¹) ≠ 0 :=
+      hValue ▸ Function.mem_support.mp hx
+    apply a.val.1.inv_mem_iff.mp
+    rw [← lcaDualAnnihilator_annihilator a.val.1 (a.val.1.isClosed_of_isOpen a.property.1),
+      mem_lcaDualAnnihilator_iff]
+    intro χ
+    have hTranslate : (fun ψ ↦ lcaFourier μ f (χ.val * ψ)) = lcaFourier μ f :=
+      funext (hInvariant χ)
+    have hMul := lcaFourier_translate ν (lcaFourier μ f) χ.val (pontryaginDual_eval x⁻¹)
+    rw [hTranslate] at hMul
     apply Circle.coe_injective
-    simpa only [Circle.coe_one, star_star, star_one] using congrArg star hstar
+    rw [Circle.coe_one]
+    exact mul_right_cancel₀ hNonzero (hMul.symm.trans (one_mul _).symm)
 
 end Fourier
 end StructuralPairs
@@ -2333,7 +2443,7 @@ section SchwartzBruhat
 
 variable {G : Type*} [CommGroup G] [TopologicalSpace G]
 
-/-- Paper: Definition D.1.5.3(1), p. 762. A single good subgroup fixes the
+/-- Paper: Definition D.1.5.3(1), p. 1006. A single good subgroup fixes the
 function and its descent to each structural quotient with that subgroup is of class Cᵖ.
 The derivatives are tested on the real and torus covers of the discrete fibers. -/
 def IsBruhatContDiff (p : ℕ) (f : G → ℂ) : Prop :=
@@ -2345,7 +2455,7 @@ def IsBruhatContDiff (p : ℕ) (f : G → ℂ) : Prop :=
           ContDiff ℝ (p : ℕ∞) (fun xt ↦ f₀ (e.equiv.symm (Multiplicative.ofAdd
             (elementaryCover xt z b))))
 
-/-- Paper: Definition D.1.5.3(1), p. 762. A function is smooth if it is of class Cᵖ
+/-- Paper: Definition D.1.5.3(1), p. 1006. A function is smooth if it is of class Cᵖ
 for every finite order p. -/
 def IsBruhatSmooth (f : G → ℂ) : Prop :=
   ∀ p : ℕ, IsBruhatContDiff p f
@@ -2429,7 +2539,7 @@ private theorem exists_bruhatQuotientEquiv_real (a : BruhatStructuralPair (Multi
   simp only [hinv]
   exact QuotientGroup.continuous_mk.comp (continuous_id.subtype_mk _)
 
-/-- Paper: Definition D.1.5.3(1), p. 762. On the real additive group, finite
+/-- Paper: Definition D.1.5.3(1), p. 1006. On the real additive group, finite
 orders of Bruhat differentiability agree with ordinary differentiability.
 Deviation: Sanity check on the real group. -/
 theorem isBruhatContDiff_real_iff (p : ℕ) (f : Multiplicative ℝ → ℂ) :
@@ -2718,7 +2828,7 @@ private theorem realSmooth_pullback_eq (f : Multiplicative ℝ → ℂ)
   rw [← hmul, e.equiv.symm_apply_apply, hf₀]
   rfl
 
-/-- Paper: Definition D.1.5.3(1), p. 762. On the real additive group, Bruhat
+/-- Paper: Definition D.1.5.3(1), p. 1006. On the real additive group, Bruhat
 smoothness agrees with ordinary smoothness.
 Deviation: Sanity check on the real group. -/
 theorem isBruhatSmooth_real_iff (f : Multiplicative ℝ → ℂ) :
@@ -2812,7 +2922,7 @@ theorem exists_bruhatGoodSubgroup : ∃ k : Subgroup G, IsBruhatGoodSubgroup k :
     (isCompactlyGeneratedGroup_dual_of_isLocallyEuclidean
       (isLocallyEuclidean_of_torusHom_discreteKernel φ hφ))
 
-/-- Paper: Definition D.1.5.3(1), p. 762. The zero function is of class Cᵖ. -/
+/-- Paper: Definition D.1.5.3(1), p. 1006. The zero function is of class Cᵖ. -/
 theorem isBruhatContDiff_zero (p : ℕ) : IsBruhatContDiff p (0 : G → ℂ) := by
   obtain ⟨k, hk⟩ := exists_bruhatGoodSubgroup (G := G)
   refine ⟨k, hk, fun _ _ ↦ rfl, fun a _ ↦ ⟨(0 : a.quotient → ℂ), fun _ ↦ rfl, ?_⟩⟩
@@ -2985,7 +3095,7 @@ theorem bruhatContDiff_descend_of_le {p : ℕ} {f : G → ℂ}
   change f₀ (j (e.equiv.symm _)) = f₀ (e'.equiv.symm (e'.equiv (j (e.equiv.symm _))))
   rw [e'.equiv.symm_apply_apply]
 
-/-- Paper: Definition D.1.5.3(1), p. 762. The sum of two functions of class Cᵖ
+/-- Paper: Definition D.1.5.3(1), p. 1006. The sum of two functions of class Cᵖ
 is of class Cᵖ. -/
 theorem IsBruhatContDiff.add {p : ℕ} {f g : G → ℂ}
     (hf : IsBruhatContDiff p f) (hg : IsBruhatContDiff p g) :
@@ -3001,7 +3111,7 @@ theorem IsBruhatContDiff.add {p : ℕ} {f g : G → ℂ}
     exact ⟨f₀ + g₀, fun x ↦ congrArg₂ (· + ·) (hf₀ x) (hg₀ x),
       fun e z d ↦ (hfSmooth e z d).add (hgSmooth e z d)⟩
 
-/-- Paper: Definition D.1.5.3(1), p. 762. A complex scalar multiple of a function
+/-- Paper: Definition D.1.5.3(1), p. 1006. A complex scalar multiple of a function
 of class Cᵖ is of class Cᵖ. -/
 theorem IsBruhatContDiff.smul {p : ℕ} {f : G → ℂ}
     (hf : IsBruhatContDiff p f) (z : ℂ) : IsBruhatContDiff p (z • f) := by
@@ -3012,7 +3122,7 @@ theorem IsBruhatContDiff.smul {p : ℕ} {f : G → ℂ}
   exact ⟨z • f₀, fun x ↦ congrArg (z • ·) (hf₀ x),
     fun e l b ↦ (hSmooth e l b).const_smul z⟩
 
-/-- Paper: Definition D.1.5.3(1), p. 762. The Cᵖ functions form a complex vector
+/-- Paper: Definition D.1.5.3(1), p. 1006. The Cᵖ functions form a complex vector
 subspace of the functions on G. -/
 def bruhatContDiffSubmodule (p : ℕ) : Submodule ℂ (G → ℂ) where
   carrier := {f | IsBruhatContDiff p f}
@@ -3020,17 +3130,17 @@ def bruhatContDiffSubmodule (p : ℕ) : Submodule ℂ (G → ℂ) where
   add_mem' hf hg := hf.add hg
   smul_mem' z _ hf := hf.smul z
 
-/-- Paper: Definition D.1.5.3(1), p. 762. The smooth functions are the
+/-- Paper: Definition D.1.5.3(1), p. 1006. The smooth functions are the
 intersection of the Cᵖ subspaces over all finite orders. -/
 def bruhatSmoothSubmodule : Submodule ℂ (G → ℂ) :=
   ⨅ p : ℕ, bruhatContDiffSubmodule p
 
-/-- Paper: Definition D.1.5.3(1), p. 762. Membership in the Cᵖ submodule is
+/-- Paper: Definition D.1.5.3(1), p. 1006. Membership in the Cᵖ submodule is
 equivalent to the stated Bruhat differentiability condition. -/
 theorem mem_bruhatContDiffSubmodule_iff (p : ℕ) (f : G → ℂ) :
     f ∈ bruhatContDiffSubmodule p ↔ IsBruhatContDiff p f := Iff.rfl
 
-/-- Paper: Definition D.1.5.3(1), p. 762. Membership in the smooth submodule
+/-- Paper: Definition D.1.5.3(1), p. 1006. Membership in the smooth submodule
 means Bruhat differentiability at every finite order. -/
 theorem mem_bruhatSmoothSubmodule_iff (f : G → ℂ) :
     f ∈ bruhatSmoothSubmodule ↔ IsBruhatSmooth f := by
@@ -3039,16 +3149,15 @@ theorem mem_bruhatSmoothSubmodule_iff (f : G → ℂ) :
 
 omit hTop hT2 hLC
 
-/-- Paper: Definition D.1.5.3(2), p. 762. In an elementary presentation, a stage
+/-- Paper: Definition D.1.5.3(2), p. 1006. In an elementary presentation, a stage
 is the existing elementary Schwartz space with its seminorm topology. -/
 abbrev SchwartzBruhatStage {A : Type*} [CommGroup A] [TopologicalSpace A]
     (e : ElementaryLCAPresentation A) :=
   ElementarySchwartz e.realDim e.torusDim e.latticeRank e.finiteFactor
 
 open Classical in
-/-- Paper: Definition D.1.5.3(2), p. 762. A stage function is pulled back along
-the quotient and extended by zero outside the open subgroup.
-Deviation: The printed composition is reversed and omits restriction to the open subgroup. -/
+/-- Paper: Definition D.1.5.3(2), p. 1006. A stage function is pulled back along
+the quotient on Γ and extended by zero outside Γ. -/
 def schwartzBruhatStageRealization (a : BruhatStructuralPair G)
     (e : ElementaryLCAPresentation a.quotient) : SchwartzBruhatStage e →ₗ[ℂ] (G → ℂ) :=
   (LinearMap.pi fun x : G ↦
@@ -3058,7 +3167,7 @@ def schwartzBruhatStageRealization (a : BruhatStructuralPair G)
       e.finiteFactor).subtype
 
 open Classical in
-/-- Paper: Definition D.1.5.3(2), p. 762. The realization evaluates a stage
+/-- Paper: Definition D.1.5.3(2), p. 1006. The realization evaluates a stage
 function at the quotient coordinate on the open subgroup and vanishes outside it. -/
 theorem schwartzBruhatStageRealization_apply (a : BruhatStructuralPair G)
     (e : ElementaryLCAPresentation a.quotient) (f : SchwartzBruhatStage e) (x : G) :
@@ -3850,10 +3959,9 @@ end Stages
 end StageTransitions
 
 include hTop hT2 hLC in
-/-- Paper: Lemma D.1.5.4, p. 762. Pullback to the smaller kernel and extension by
-zero to the larger open subgroup give a closed embedding of stages.
-Deviation: The map is characterized by equality of the realized functions on G,
-which determines the pullback and extension on the elementary quotients. -/
+/-- Paper: Lemma D.1.5.4, p. 1007. Pullback to the smaller kernel and extension by
+zero to the larger open subgroup give a closed embedding of stages. Both stages realize
+the same function on G. -/
 theorem schwartzBruhatStage_transition {a b : BruhatStructuralPair G} (h : a ≤ b)
     (e : ElementaryLCAPresentation a.quotient) (e' : ElementaryLCAPresentation b.quotient) :
     ∃ j : SchwartzBruhatStage e →L[ℂ] SchwartzBruhatStage e',
@@ -3865,14 +3973,14 @@ theorem schwartzBruhatStage_transition {a b : BruhatStructuralPair G} (h : a ≤
   apply schwartzBruhatStageRealization_injective a e
   exact (hj x).symm.trans ((congrArg (schwartzBruhatStageRealization b e') hxy).trans (hj y))
 
-/-- Paper: (D.1.5.4), p. 763. The underlying Schwartz–Bruhat submodule is generated
+/-- Paper: (D.1.5.4), p. 1008. The underlying Schwartz–Bruhat submodule is generated
 by the realizations in every structural pair and every elementary presentation. -/
 def schwartzBruhatSubmodule (G : Type*) [CommGroup G] [TopologicalSpace G] :
     Submodule ℂ (G → ℂ) :=
   ⨆ (a : BruhatStructuralPair G) (e : ElementaryLCAPresentation a.quotient),
     (schwartzBruhatStageRealization a e).range
 
-/-- Paper: (D.1.5.4), p. 763. The stage realization takes values in the
+/-- Paper: (D.1.5.4), p. 1008. The stage realization takes values in the
 Schwartz–Bruhat submodule and gives the canonical linear stage map. -/
 def schwartzBruhatStageInclusion (a : BruhatStructuralPair G)
     (e : ElementaryLCAPresentation a.quotient) :
@@ -3880,7 +3988,7 @@ def schwartzBruhatStageInclusion (a : BruhatStructuralPair G)
   (schwartzBruhatStageRealization a e).codRestrict (schwartzBruhatSubmodule G)
     (fun f ↦ Submodule.mem_iSup_of_mem a (Submodule.mem_iSup_of_mem e ⟨f, rfl⟩))
 
-/-- Paper: (D.1.5.4), p. 763. The Schwartz–Bruhat topology is generated by the
+/-- Paper: (D.1.5.4), p. 1008. The Schwartz–Bruhat topology is generated by the
 seminorms that pull back continuously to each stage.
 Deviation: Using all elementary presentations avoids fixing any choice of coordinates. -/
 def SchwartzBruhat (G : Type*) [CommGroup G] [TopologicalSpace G] :=
@@ -3999,7 +4107,7 @@ theorem continuous_of_continuous_comp_ofStage {F : Type*} [AddCommGroup F] [Modu
 
 end SchwartzBruhat
 
-/-- Paper: (D.1.5.4), p. 763. The stage inclusion evaluates to the function
+/-- Paper: (D.1.5.4), p. 1008. The stage inclusion evaluates to the function
 obtained by pullback and extension by zero. -/
 theorem schwartzBruhatStageInclusion_apply (a : BruhatStructuralPair G)
     (e : ElementaryLCAPresentation a.quotient) (f : SchwartzBruhatStage e) (x : G) :
@@ -4054,7 +4162,7 @@ private theorem schwartzBruhatStage_index_nonempty :
 
 include hTop hT2 hLC
 
-/-- Paper: Definition D.1.5.3(2), p. 762. A function belongs to the
+/-- Paper: Definition D.1.5.3(2), p. 1006. A function belongs to the
 Schwartz–Bruhat submodule exactly when a single structural pair and a single
 elementary Schwartz function realize it. -/
 theorem mem_schwartzBruhatSubmodule_iff (f : G → ℂ) :
@@ -4068,7 +4176,7 @@ theorem mem_schwartzBruhatSubmodule_iff (f : G → ℂ) :
     (schwartzBruhatStageRealization_range_directed (G := G)) f).trans
     (exists_congr fun _ ↦ exists_congr fun _ ↦ LinearMap.mem_range)
 
-/-- Paper: (D.1.5.4), p. 763. The topology has the final locally convex property
+/-- Paper: (D.1.5.4), p. 1008. The topology has the final locally convex property
 for the canonical linear stage maps. -/
 theorem schwartzBruhat_topology_eq_final :
     (inferInstance : TopologicalSpace (SchwartzBruhat G)) =
@@ -4087,13 +4195,149 @@ theorem schwartzBruhat_topology_eq_final :
     (SeminormFamily.moduleFilterBasis (Subtype.val : Subtype P → Seminorm ℂ E)).topology)
     (funext h)
 
--- TODO(paper-gap): Remark D.1.5.5 identifies global smooth functions with a
--- colimit of the smooth structural quotients. For the same extension-by-zero
--- maps, that colimit contains only functions supported in an open compactly
--- generated subgroup. The constant function 1 on discrete ℚ is smooth but
--- has no such support.
+/-- Paper: Remark D.1.5.5, p. 1009. Every function in the union of the realized smooth
+stages is globally Bruhat smooth. Realization pulls back on Γ and extends by zero off Γ. -/
+theorem isBruhatSmooth_of_smoothStage (a : BruhatStructuralPair G)
+    (e : ElementaryLCAPresentation a.quotient) (f₀ : a.quotient → ℂ) (f : G → ℂ)
+    (hsmooth : ∀ (z : Fin e.latticeRank → ℤ) (b : e.finiteFactor),
+      ContDiff ℝ ∞ (fun xt ↦ f₀ (e.equiv.symm (Multiplicative.ofAdd (elementaryCover xt z b)))))
+    (hpull : ∀ x : a.val.1, f x.val = f₀ (QuotientGroup.mk x))
+    (hsupp : Function.support f ⊆ (a.val.1 : Set G)) : IsBruhatSmooth f := by
+  let k := OrderDual.ofDual a.val.2
+  have hzero {x : G} (hx : x ∉ a.val.1) : f x = 0 := by
+    by_contra hn
+    exact hx (hsupp hn)
+  have hinv (h : k) (x : G) : f (h.val * x) = f x := by
+    let u : a.val.1 := ⟨h.val, a.property.2.2.2 h.property⟩
+    by_cases hx : x ∈ a.val.1
+    · let v : a.val.1 := ⟨x, hx⟩
+      change f (↑(u * v)) = f v.val
+      rw [hpull (u * v), hpull v, QuotientGroup.mk_mul,
+        (a.quotient_mk_eq_one u).mpr h.property, one_mul]
+    · exact (hzero (fun hhx ↦ hx ((a.val.1.mul_mem_cancel_left u.property).mp hhx))).trans
+        (hzero hx).symm
+  intro p
+  refine ⟨k, a.property.2.2.1, hinv, fun b hb ↦ ?_⟩
+  let fb : b.quotient → ℂ := Quotient.lift (fun x : b.val.1 ↦ f x.val) (by
+    intro x y hxy
+    have hxy' : (QuotientGroup.mk x : b.quotient) = QuotientGroup.mk y := Quotient.sound hxy
+    have hk : (x⁻¹ * y).val ∈ k := by
+      rw [← hb]
+      change x⁻¹ * y ∈ (OrderDual.ofDual b.val.2).comap b.val.1.subtype
+      exact QuotientGroup.eq.mp hxy'
+    simpa only [Subgroup.coe_mul, Subgroup.coe_inv, mul_right_comm, inv_mul_cancel, one_mul]
+      using (hinv ⟨_, hk⟩ x.val).symm)
+  refine ⟨fb, fun _ ↦ rfl, fun d z t ↦ ?_⟩
+  -- In the coordinates for b, the image of the intersection is an open subgroup.
+  let J := a.val.1 ⊓ b.val.1
+  let ia : J →* a.val.1 := Subgroup.inclusion inf_le_left
+  let ib : J →* b.val.1 := Subgroup.inclusion inf_le_right
+  let q : Additive J →+ ElementaryLieGroup e.realDim e.torusDim e.latticeRank e.finiteFactor :=
+    MonoidHom.toAdditive
+      (e.equiv.toMulEquiv.toMonoidHom.comp ((QuotientGroup.mk' _).comp ia))
+  let m : Additive J →+ ElementaryLieGroup d.realDim d.torusDim d.latticeRank d.finiteFactor :=
+    MonoidHom.toAdditive
+      (d.equiv.toMulEquiv.toMonoidHom.comp ((QuotientGroup.mk' _).comp ib))
+  have hJ : IsOpen (J : Set G) := a.property.1.inter b.property.1
+  have hm : Continuous m := d.equiv.continuous.comp
+    (QuotientGroup.continuous_mk.comp (continuous_subtype_val.subtype_mk _))
+  have hq : Continuous q := e.equiv.continuous.comp
+    (QuotientGroup.continuous_mk.comp (continuous_subtype_val.subtype_mk _))
+  have hmo : IsOpenMap m := d.equiv.toHomeomorph.isOpenMap.comp
+    ((QuotientGroup.isOpenQuotientMap_mk (N := (OrderDual.ofDual b.val.2).comap
+      b.val.1.subtype)).isOpenMap.comp (hJ.isOpenMap_inclusion inf_le_right))
+  have hH : IsOpen (m.range : Set (ElementaryLieGroup d.realDim d.torusDim d.latticeRank
+      d.finiteFactor)) := by
+    rw [AddMonoidHom.coe_range, ← image_univ]
+    exact hmo _ isOpen_univ
+  let j := m.rangeRestrict
+  have hj : IsOpenQuotientMap j :=
+    ⟨m.rangeRestrict_surjective, hm.subtype_mk _, hmo.subtype_mk _⟩
+  have hker : j.ker ≤ q.ker := by
+    intro x hx
+    have hm₀ : d.equiv (QuotientGroup.mk (ib (Additive.toMul x))) = 1 :=
+      congrArg Subtype.val (show j x = 0 from hx)
+    change e.equiv (QuotientGroup.mk (ia (Additive.toMul x))) = 1
+    rw [map_eq_one_iff e.equiv e.equiv.injective, a.quotient_mk_eq_one]
+    change (Additive.toMul x).val ∈ k
+    rw [← hb]
+    exact (b.quotient_mk_eq_one (ib (Additive.toMul x))).mp
+      ((map_eq_one_iff d.equiv d.equiv.injective).mp hm₀)
+  let φ := j.liftOfRightInverseAux (Function.surjInv hj.surjective)
+    (Function.rightInverse_surjInv _) q hker
+  have hφ (x) : φ (j x) = q x := j.liftOfRightInverseAux_comp_apply _ _ _ _ x
+  have hφc : Continuous φ :=
+    hj.isQuotientMap.continuous_iff.mpr (hq.congr fun x ↦ (hφ x).symm)
+  let g (w) := fb (d.equiv.symm (Multiplicative.ofAdd w))
+  let g₀ (w) := f₀ (e.equiv.symm (Multiplicative.ofAdd w))
+  have hon (w : m.range) : g w.val = g₀ (φ w) := by
+    obtain ⟨x, rfl⟩ := hj.surjective w
+    rw [hφ]
+    change fb (d.equiv.symm (d.equiv (QuotientGroup.mk (ib (Additive.toMul x))))) =
+      f₀ (e.equiv.symm (e.equiv (QuotientGroup.mk (ia (Additive.toMul x)))))
+    rw [d.equiv.symm_apply_apply, e.equiv.symm_apply_apply]
+    exact hpull (ia (Additive.toMul x))
+  have hoff (w) (hw : w ∉ m.range) : g w = 0 := by
+    obtain ⟨x, hx⟩ := QuotientGroup.mk_surjective (d.equiv.symm (Multiplicative.ofAdd w))
+    change fb (d.equiv.symm (Multiplicative.ofAdd w)) = 0
+    rw [← hx]
+    apply hzero
+    intro ha
+    apply hw
+    refine ⟨Additive.ofMul (⟨x.val, ha, x.property⟩ : J), ?_⟩
+    change d.equiv (QuotientGroup.mk x) = Multiplicative.ofAdd w
+    rw [hx, d.equiv.apply_symm_apply]
+  obtain ⟨L, hL⟩ := stage_pullback_charts m.range hH φ hφc
+  change ContDiff ℝ _ (fun u ↦ g (elementaryCover u z t))
+  rcases hL z t with hout | ⟨v, z', t', hchart⟩
+  · rw [funext fun u ↦ hoff _ (hout u)]
+    exact contDiff_const
+  · have heq (u) : g (elementaryCover u z t) = g₀ (elementaryCover (L u + v) z' t') := by
+      obtain ⟨hu, hcoord⟩ := hchart u
+      exact (hon ⟨_, hu⟩).trans (congrArg g₀ hcoord)
+    rw [funext heq]
+    exact ((hsmooth z' t').comp (L.contDiff.add contDiff_const)).of_le (by exact_mod_cast le_top)
 
-/-- Paper: Remark D.1.5.5, p. 763. Every Schwartz–Bruhat function is smooth in
+omit hTop hT2 hLC in
+/-- Paper: Remark D.1.5.5, p. 1009. On the discrete direct sum of countably many copies
+of ℤ, the constant one is globally smooth and its support is contained in no smooth stage. -/
+theorem bruhatSmooth_one_outside_stages :
+    let G := Multiplicative (ℕ →₀ ℤ)
+    letI : TopologicalSpace G := ⊥
+    IsBruhatSmooth (1 : G → ℂ) ∧
+      ∀ a : BruhatStructuralPair G, ¬ Function.support (1 : G → ℂ) ⊆ (a.val.1 : Set G) := by
+  classical
+  intro G
+  let : TopologicalSpace G := ⊥
+  let : DiscreteTopology G := ⟨rfl⟩
+  refine ⟨?_, ?_⟩
+  · intro p
+    exact ⟨⊥, isBruhatGoodSubgroup_bot_iff.mpr (isLocallyEuclidean_of_discrete G),
+      fun _ _ ↦ rfl, fun a _ ↦ ⟨1, fun _ ↦ rfl, fun _ _ _ ↦ contDiff_const⟩⟩
+  · intro a hsupp
+    obtain ⟨K, _, hK, hgen⟩ := a.property.2.1
+    have hKfin := isCompact_iff_finite.mp hK
+    let coords := hKfin.toFinset.biUnion (fun x ↦ (Multiplicative.toAdd x.val).support)
+    obtain ⟨n, _, hn⟩ := (infinite_univ : (Set.univ : Set ℕ).Infinite).exists_notMem_finset coords
+    let eval : a.val.1 →* Multiplicative ℤ :=
+      (Finsupp.applyAddHom (M := ℤ) n).toMultiplicative.comp a.val.1.subtype
+    have hk : Subgroup.closure K ≤ eval.ker := by
+      apply (Subgroup.closure_le _).mpr
+      intro x hx
+      apply MonoidHom.mem_ker.mpr
+      change (Multiplicative.toAdd x.val) n = 0
+      apply Finsupp.notMem_support_iff.mp
+      intro h
+      exact hn (Finset.mem_biUnion.mpr ⟨x, hKfin.mem_toFinset.mpr hx, h⟩)
+    let v : G := Multiplicative.ofAdd (Finsupp.single n 1)
+    have hv : v ∈ a.val.1 := hsupp (by simp)
+    have hmem : (⟨v, hv⟩ : a.val.1) ∈ Subgroup.closure K := hgen.symm ▸ Subgroup.mem_top _
+    have hz := MonoidHom.mem_ker.mp (hk hmem)
+    change Finsupp.single n (1 : ℤ) n = 0 at hz
+    rw [Finsupp.single_eq_same] at hz
+    exact one_ne_zero hz
+
+/-- Paper: Remark D.1.5.5, p. 1009. Every Schwartz–Bruhat function is smooth in
 the sense of Definition D.1.5.3(1). -/
 theorem schwartzBruhat_isBruhatSmooth (f : SchwartzBruhat G) : IsBruhatSmooth f := by
   classical
@@ -4177,7 +4421,7 @@ theorem contDiff_elementary_character {m n r : ℕ} {F : Type*} [AddCommGroup F]
   rw [show (fun u ↦ (φ' (Multiplicative.ofAdd (elementaryCover u z b)) : ℂ)) = _ from funext heq]
   exact (contDiff_vector_character ψ').mul contDiff_const
 
-/-- Paper: Remark D.1.5.5, p. 763. A character restricts to a smooth function on
+/-- Paper: Remark D.1.5.5, p. 1009. A character restricts to a smooth function on
 each open compactly generated subgroup. -/
 theorem pontryaginDual_restriction_isBruhatSmooth (χ : PontryaginDual G)
     (J : OpenCompactlyGeneratedSubgroups G) :
@@ -4205,7 +4449,7 @@ theorem pontryaginDual_restriction_isBruhatSmooth (χ : PontryaginDual G)
       (q.comp ⟨e.equiv.symm.toMulEquiv.toMonoidHom, e.equiv.symm.continuous⟩) z b
 
 omit hTop hT2 hLC in
-/-- Point evaluations separate Schwartz–Bruhat functions for every group. -/
+/-- Paper: After (D.1.5.4), p. 1008. The realized stages give a Hausdorff limit topology. -/
 theorem schwartzBruhat_t2_of_stages : T2Space (SchwartzBruhat G) := by
   refine T2Space.of_injective_continuous (f := fun f : SchwartzBruhat G ↦ f.val)
     (fun _ _ h ↦ Subtype.ext h) (continuous_pi fun x ↦ ?_)
@@ -4218,12 +4462,12 @@ theorem schwartzBruhat_t2_of_stages : T2Space (SchwartzBruhat G) := by
   exact (norm_withSeminorms ℂ ℂ).continuous_of_continuous_comp («E» := SchwartzBruhat G) ev
     fun _ ↦ (withGeneratingSeminorms_spec _ _).continuous_seminorm p
 
-/-- Paper: Lemma D.1.5.6(1), p. 763. The final locally convex topology is Hausdorff
+/-- Paper: Lemma D.1.5.6(1), p. 1010. The final locally convex topology is Hausdorff
 when the group is second countable. -/
 theorem schwartzBruhat_t2 [SecondCountableTopology G] : T2Space (SchwartzBruhat G) :=
   schwartzBruhat_t2_of_stages
 
-/-- Paper: Lemma D.1.5.6, p. 763. A compact exhaustion controls the open subgroups,
+/-- Paper: Lemma D.1.5.6, p. 1010. A compact exhaustion controls the open subgroups,
 and shrinking identity neighborhoods control the kernels, since the elementary quotients
 have no small subgroups. Together they give an increasing cofinal sequence. -/
 theorem exists_cofinal_bruhatStructuralPairs [SecondCountableTopology G] :
@@ -4340,7 +4584,7 @@ private theorem isEmbedding_of_cofinal_lcStages {ι E : Type*}
   have hcomp : (i n : X (s n) → E) ∘ k = inc a := funext hk
   exact hcomp ▸ (hlim.isEmbedding_stage hEmb n).comp hkEmb
 
-/-- Paper: Lemma D.1.5.6(1), p. 763. Each structural stage inherits its intrinsic
+/-- Paper: Lemma D.1.5.6(1), p. 1010. Each structural stage inherits its intrinsic
 topology from the final locally convex topology. -/
 theorem schwartzBruhatStage_isEmbedding [SecondCountableTopology G]
     (a : BruhatStructuralPair G) (e : ElementaryLCAPresentation a.quotient) :
@@ -4433,7 +4677,7 @@ theorem schwartzBruhat_exists_cofinal_system [SecondCountableTopology G] :
   exact ⟨a, e, j, hs.choose_spec.1, hs.choose_spec.2, hj, fun n ↦ (step n).choose_spec.2,
     schwartzBruhat_isInjectiveLCLimit a e hs.choose_spec.2 j hj⟩
 
-/-- Paper: Lemma D.1.5.6(2), p. 763. Every bounded subset of the limit is
+/-- Paper: Lemma D.1.5.6(2), p. 1010. Every bounded subset of the limit is
 the image of a bounded subset of a single stage. -/
 theorem schwartzBruhat_bounded_image_stage [SecondCountableTopology G]
     {B : Set (SchwartzBruhat G)} (hB : IsVonNBounded ℂ B) :
@@ -4472,7 +4716,7 @@ theorem schwartzBruhat_barrelled_of_stages : BarrelledSpace ℂ (SchwartzBruhat 
   exact (p.comp (schwartzBruhatStageInclusion a e)).continuous_of_lowerSemicontinuous
     (hp.comp (continuous_schwartzBruhatStageInclusion a e))
 
-/-- Paper: Theorem D.1.5.7, p. 763. The Schwartz–Bruhat space is barrelled. -/
+/-- Paper: Theorem D.1.5.7, p. 1011. The Schwartz–Bruhat space is barrelled. -/
 theorem schwartzBruhat_barrelled [SecondCountableTopology G] :
     BarrelledSpace ℂ (SchwartzBruhat G) := by
   exact schwartzBruhat_barrelled_of_stages
@@ -4495,7 +4739,7 @@ private theorem continuous_stage_seminorm_of_bounded {E : Type*} [AddCommGroup E
     exact hC (mem_image_of_mem p (mem_image_of_mem i hx))
   exact hL.norm
 
-/-- Paper: Theorem D.1.5.7 and Remark D.1.5.8, p. 764. The Schwartz–Bruhat space
+/-- Paper: Theorem D.1.5.7 and Remark D.1.5.8, p. 1012. The Schwartz–Bruhat space
 is bornological, including beyond the second-countable case.
 Deviation: We use the criterion that a seminorm bounded on every bounded set is continuous. -/
 theorem schwartzBruhat_bornological :
@@ -4541,7 +4785,7 @@ theorem strongDual_closedEmbedding_of_strict_limit
       ContinuousLinearMap.precomp ℂ (j n)
     exact isClosed_eq (t.continuous.comp (continuous_apply (n + 1))) (continuous_apply n)
 
-/-- Paper: Theorem D.1.5.7, p. 764. The strong dual of the Schwartz–Bruhat space
+/-- Paper: Theorem D.1.5.7, p. 1011. The strong dual of the Schwartz–Bruhat space
 is complete. -/
 theorem schwartzBruhat_strongDual_complete [SecondCountableTopology G] :
     CompleteSpace (StrongDual ℂ (SchwartzBruhat G)) := by
@@ -4642,7 +4886,7 @@ theorem nuclear_of_injective_frechet_sequence.{u} {E : Type u} [AddCommGroup E] 
     exact ⟨fun hp n ↦ (hp n).comp (L n).symm.continuous |>.congr (fun x ↦ congrArg p (congrArg Subtype.val ((L n).apply_symm_apply x))),
       fun hp n ↦ (hp n).comp (L n).continuous⟩
 
-/-- Paper: Theorem D.1.5.7, p. 764. The Schwartz–Bruhat space of a second-countable
+/-- Paper: Theorem D.1.5.7, p. 1011. The Schwartz–Bruhat space of a second-countable
 group is nuclear. -/
 theorem schwartzBruhat_nuclear [SecondCountableTopology G] :
     IsNuclearTVS.{v} (SchwartzBruhat G) := by
@@ -4652,7 +4896,7 @@ theorem schwartzBruhat_nuclear [SecondCountableTopology G] :
     (fun _ ↦ elementarySchwartz_nuclear) j (fun n ↦ schwartzBruhatStageCLM (a n) (e n))
     hj.2.2.2.2 (fun n ↦ (hj.2.2.2.1 n).isEmbedding)
 
-/-- Paper: Theorem D.1.5.7, p. 764. The strong dual of the Schwartz–Bruhat space
+/-- Paper: Theorem D.1.5.7, p. 1011. The strong dual of the Schwartz–Bruhat space
 of a second-countable group is nuclear. -/
 theorem schwartzBruhat_strongDual_nuclear [SecondCountableTopology G] :
     IsNuclearTVS.{v} (StrongDual ℂ (SchwartzBruhat G)) := by
@@ -4697,7 +4941,7 @@ private theorem compactlyGenerated_inter_iSup_open {H : Subgroup G}
   exact hgen (hGen.symm ▸ Subgroup.mem_top (⟨⟨x, hx.1⟩, hx.2⟩ : M))
 
 open Classical in
-/-- Paper: Lemma D.1.5.6, p. 763. The stage projection on functions restricts the
+/-- Paper: Lemma D.1.5.6, p. 1010. The stage projection on functions restricts the
 support to the open subgroup and averages translates over the compact good subgroup. -/
 def schwartzBruhatStageAverage (a : BruhatStructuralPair G) (f : G → ℂ) (x : G) : ℂ :=
   let k : Subgroup G := OrderDual.ofDual a.val.2
@@ -5460,7 +5704,7 @@ private theorem continuous_schwartzBruhat_average (a : BruhatStructuralPair G) (
     (F := e.finiteFactor) R p hp.1 (fun f ↦ stage_average_value_bound a e (R f) f.val
       (hr f) (p f) (apply_nonneg p f) (hp.2 f))
 
-/-- Paper: Lemma D.1.5.6, p. 763. Cutoff and normalized Haar averaging yield a
+/-- Paper: Lemma D.1.5.6, p. 1010. Cutoff and normalized Haar averaging yield a
 continuous stage retraction, with the stated pointwise formula on the limit. -/
 theorem schwartzBruhatStage_average_retraction
     (a : BruhatStructuralPair G) (e : ElementaryLCAPresentation a.quotient) :
@@ -5494,7 +5738,7 @@ private theorem schwartzBruhat_bounded_lift
   have hInv : LeftInvOn i (R a) B := fun _ hu ↦ (hRi a).rightInvOn_range (ha hu)
   exact ⟨a, e a, R a '' B, hB.image (R a), hInv.image_image⟩
 
-/-- Paper: Theorem D.1.5.7 and Remark D.1.5.8, p. 764. Closed bounded subsets
+/-- Paper: Theorem D.1.5.7 and Remark D.1.5.8, p. 1012. Closed bounded subsets
 of the Schwartz–Bruhat space are compact, including beyond the second-countable case. -/
 theorem schwartzBruhat_montel :
     MontelSpace ℂ (SchwartzBruhat G) := by
@@ -5511,7 +5755,7 @@ theorem schwartzBruhat_montel :
     (hImage ▸ image_mono subset_closure)
   exact hEq ▸ hCompact.image hi
 
-/-- Paper: Theorem D.1.5.7, p. 764. Closed bounded subsets of the strong dual
+/-- Paper: Theorem D.1.5.7, p. 1011. Closed bounded subsets of the strong dual
 of the Schwartz–Bruhat space are compact. -/
 theorem schwartzBruhat_strongDual_montel [SecondCountableTopology G] :
     MontelSpace ℂ (StrongDual ℂ (SchwartzBruhat G)) := by
@@ -5520,7 +5764,7 @@ theorem schwartzBruhat_strongDual_montel [SecondCountableTopology G] :
   letI : MontelSpace ℂ (SchwartzBruhat G) := schwartzBruhat_montel
   exact montelSpace_strongDual
 
-/-- Paper: Theorem D.1.5.7 and Remark D.1.5.8, p. 764. Evaluation gives a
+/-- Paper: Theorem D.1.5.7 and Remark D.1.5.8, p. 1012. Evaluation gives a
 linear homeomorphism with the strong bidual, the paper's reflexivity property
 of Montel spaces, including beyond the second-countable case. -/
 theorem schwartzBruhat_reflexive :
@@ -5543,7 +5787,7 @@ theorem schwartzBruhat_reflexive :
 
 -- Checking section-variable usage is expensive for the nested strong duals here.
 set_option linter.unusedSectionVars false in
-/-- Paper: Theorem D.1.5.7, p. 764. Evaluation identifies the strong dual
+/-- Paper: Theorem D.1.5.7, p. 1011. Evaluation identifies the strong dual
 linearly and topologically with its own strong bidual. -/
 theorem schwartzBruhat_strongDual_reflexive [SecondCountableTopology G] :
     let D := StrongDual ℂ (SchwartzBruhat G)
@@ -5560,7 +5804,7 @@ theorem schwartzBruhat_strongDual_reflexive [SecondCountableTopology G] :
   simpa only [e.apply_symm_apply] using (he (e.symm M) L).symm
 
 open scoped ComplexOrder in
-/-- Paper: Theorem D.1.5.7, p. 764. The strong dual of the Schwartz–Bruhat space
+/-- Paper: Theorem D.1.5.7, p. 1011. The strong dual of the Schwartz–Bruhat space
 is barrelled. -/
 theorem schwartzBruhat_strongDual_barrelled [SecondCountableTopology G] :
     BarrelledSpace ℂ (StrongDual ℂ (SchwartzBruhat G)) := by
@@ -5844,7 +6088,7 @@ private theorem countable_tests_of_nuclear (h : IsNuclearTVS.{v} (SchwartzBruhat
     obtain ⟨f, _, hf⟩ := schwartzBruhat_exists_separating_function y x
     exact hf hne (congrFun he f)
 
-/-- Paper: Remark D.1.5.8, p. 764. The Schwartz–Bruhat space of a group that
+/-- Paper: Remark D.1.5.8, p. 1012. The Schwartz–Bruhat space of a group that
 fails second countability fails nuclearity. -/
 theorem schwartzBruhat_not_nuclear (hG : ¬ SecondCountableTopology G) :
     ¬ IsNuclearTVS.{v} (SchwartzBruhat G) := by
@@ -5898,7 +6142,7 @@ private theorem schwartzBruhat_projections_stabilize
   rw [hP, hP, ← hs]
   exact hN n hn s
 
-/-- Paper: Theorem D.1.5.7 and Remark D.1.5.8, p. 764. The Schwartz–Bruhat space
+/-- Paper: Theorem D.1.5.7 and Remark D.1.5.8, p. 1012. The Schwartz–Bruhat space
 is complete for its additive uniformity, including beyond the second-countable case. -/
 theorem schwartzBruhat_complete :
     CompleteSpace (SchwartzBruhat G) := by
@@ -6023,11 +6267,9 @@ private theorem factor_through_frechet_stage
   rintro n _ ⟨x, rfl⟩
   exact ⟨j n x, DFunLike.congr_fun (h.compatible n) x⟩
 
-/-- Paper: Proposition D.1.5.9, p. 764. Every defining countable sequence
-of Fréchet stages for the Schwartz–Bruhat space is acyclic in the sense of §C.1.5.
-Deviation: A defining sequence is expressed using the compatible injections and the
-locally convex limit topology of `IsInjectiveLCLimit`. -/
-theorem schwartzBruhat_acyclic [SecondCountableTopology G]
+/-- Every injective countable Fréchet presentation of the Schwartz–Bruhat space is acyclic.
+Theorem D.1.5.10 uses this for the sequence of structural stages. -/
+private theorem schwartzBruhat_acyclic_of_injective [SecondCountableTopology G]
     {X : ℕ → Type*} [∀ n, AddCommGroup (X n)] [∀ n, Module ℂ (X n)]
     [∀ n, TopologicalSpace (X n)] (hX : ∀ n, IsFrechetTVS (X n))
     {j : ∀ n, X n →L[ℂ] X (n + 1)} {i : ∀ n, X n →L[ℂ] SchwartzBruhat G}
@@ -6046,32 +6288,100 @@ theorem schwartzBruhat_acyclic [SecondCountableTopology G]
   rw [image_image]
   exact (congrArg (fun l : SchwartzBruhatStage e →L[ℂ] SchwartzBruhat G ↦ l '' C) hg).trans hC.2
 
-/-- Paper: Theorem D.1.5.10, p. 765. There exists a cofinal increasing sequence of
-structural stages giving a short topologically exact sequence. The difference map is a closed
-embedding onto the kernel of the quotient map given by summing the stage inclusions.
-Deviation: Each stage is expressed in an elementary presentation and the difference
-map uses the induced maps between successive presentations. -/
-theorem schwartzBruhat_exists_topologicallyExact [SecondCountableTopology G] :
-    ∃ (a : ℕ → BruhatStructuralPair G)
-      (e : ∀ n, ElementaryLCAPresentation (a n).quotient)
-      (j : ∀ n, SchwartzBruhatStage (e n) →L[ℂ] SchwartzBruhatStage (e (n + 1))),
-      Monotone a ∧ (∀ b, ∃ n, b ≤ a n) ∧
-      (∀ n f, schwartzBruhatStageRealization (a (n + 1)) (e (n + 1)) (j n f) =
-        schwartzBruhatStageRealization (a n) (e n) f) ∧
-      let X := fun n ↦ SchwartzBruhatStage (e n)
-      let q := DirectSum.toModule ℂ ℕ (SchwartzBruhat G)
-        (fun n ↦ (show X n →ₗ[ℂ] SchwartzBruhat G from schwartzBruhatStageInclusion (a n) (e n)))
-      letI := locallyConvexFinalTopology (DirectSum.lof ℂ ℕ X)
-      IsClosedEmbedding (directSumDifference j) ∧
-        LinearMap.range (directSumDifference j) = LinearMap.ker q ∧ IsQuotientMap q := by
-  have hs := schwartzBruhat_exists_cofinal_system (G := G)
-  refine hs.elim fun a ha ↦ ha.elim fun e he ↦ he.elim fun j hj ↦ ?_
-  have h := hj.2.2.2.2
-  refine ⟨a, e, j, hj.1, hj.2.1, hj.2.2.1,
-    isAcyclicSystem_of_strict_frechet (fun n ↦ elementarySchwartz_isFrechet) j
-      (fun n ↦ (hj.2.2.2.1 n).isEmbedding), ?_, ?_⟩
-  · exact SetLike.ext' h.range_directSumDifference
-  · exact h.isQuotientMap_directSum
+section
+
+/-- An exhaustive compatible family of stage injections identifies the algebraic direct
+limit, with its final locally convex topology, with the presented space. -/
+private theorem directLimit_equiv_of_injectiveLCLimit
+    {E : Type*} [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
+    [PolynormableSpace ℂ E]
+    {Y : ℕ → Type*} [∀ n, AddCommGroup (Y n)] [∀ n, Module ℂ (Y n)]
+    [∀ n, TopologicalSpace (Y n)] [∀ n, IsTopologicalAddGroup (Y n)]
+    {j : ∀ n, Y n →L[ℂ] Y (n + 1)}
+    {i : ∀ n, Y n →L[ℂ] E} (h : IsInjectiveLCLimit j i) :
+    let f := fun a b (hab : a ≤ b) ↦ (limitStageTransition j hab).toLinearMap
+    letI := locallyConvexFinalTopology (Module.DirectLimit.of ℂ ℕ Y f)
+    Nonempty (Module.DirectLimit Y f ≃L[ℂ] E) := by
+  intro f
+  let stage := Module.DirectLimit.of ℂ ℕ Y f
+  let L := Module.DirectLimit Y f
+  let : TopologicalSpace L := locallyConvexFinalTopology stage
+  have hcompat (a b : ℕ) (hab : a ≤ b) (x : Y a) : i b (f a b hab x) = i a x := by
+    change i b (limitStageTransition j hab x) = i a x
+    induction b, hab using Nat.le_induction with
+    | base => simp [limitStageTransition, Nat.leRec_self]
+    | succ b hab ih =>
+      have hstep : i (b + 1) (j b (limitStageTransition j hab x)) =
+          i b (limitStageTransition j hab x) := DFunLike.congr_fun (h.compatible b) _
+      unfold limitStageTransition
+      rw [Nat.leRec_succ _ _ hab]
+      exact hstep.trans ih
+  let lift := Module.DirectLimit.lift ℂ ℕ Y f (fun n ↦ (i n).toLinearMap) hcompat
+  have hlift (n : ℕ) (x : Y n) : lift (stage n x) = i n x := Module.DirectLimit.lift_of _ _ _
+  have hsurj : Function.Surjective lift := by
+    intro z
+    obtain ⟨n, x, rfl⟩ := h.exhaustive z
+    exact ⟨stage n x, hlift n x⟩
+  let e := LinearEquiv.ofBijective lift ⟨Module.DirectLimit.lift_injective _ _ h.injective, hsurj⟩
+  have hL : WithSeminorms
+      (Subtype.val : {p : Seminorm ℂ L // ∀ n, Continuous (p ∘ stage n)} → Seminorm ℂ L) := ⟨rfl⟩
+  let : PolynormableSpace ℂ L := hL.toPolynormableSpace
+  refine ⟨⟨e, ?_, ?_⟩⟩
+  · exact continuous_of_locallyConvexFinalTopology stage lift fun n ↦ (i n).continuous.congr
+      (fun x ↦ (hlift n x).symm)
+  · rw [h.topology_eq]
+    apply continuous_of_locallyConvexFinalTopology (fun n ↦ (i n).toLinearMap) e.symm.toLinearMap
+    intro n
+    refine (hL.continuous_of_continuous_comp (stage n) (fun p ↦ p.property n)).congr ?_
+    intro x
+    change stage n x = e.symm (i n x)
+    exact e.eq_symm_apply.mpr (hlift n x)
+
+end
+
+/-- Paper: Proposition D.1.5.9, p. 1015. Every countable Fréchet system whose locally
+convex direct limit is continuously linearly isomorphic to the Schwartz–Bruhat space is acyclic. -/
+theorem schwartzBruhat_acyclic [SecondCountableTopology G]
+    {X : ℕ → Type*} [∀ n, AddCommGroup (X n)] [∀ n, Module ℂ (X n)]
+    [∀ n, TopologicalSpace (X n)] (hX : ∀ n, IsFrechetTVS (X n))
+    (j : ∀ n, X n →L[ℂ] X (n + 1)) :
+    let f := fun a b (h : a ≤ b) ↦ (limitStageTransition j h).toLinearMap
+    letI := locallyConvexFinalTopology (Module.DirectLimit.of ℂ ℕ X f)
+    (Module.DirectLimit X f ≃L[ℂ] SchwartzBruhat G) → IsAcyclicSystem j := by
+  intro f iso
+  let : TopologicalSpace (Module.DirectLimit X f) :=
+    locallyConvexFinalTopology (Module.DirectLimit.of ℂ ℕ X f)
+  let : T2Space (SchwartzBruhat G) := schwartzBruhat_t2
+  have hT2 : T2Space (Module.DirectLimit X f) := iso.toHomeomorph.isEmbedding.t2Space
+  obtain ⟨a, e, l, _, _, _, _, hlim⟩ := schwartzBruhat_exists_cofinal_system (G := G)
+  let Y (n : ℕ) := SchwartzBruhatStage (e n)
+  let g (a b : ℕ) (hab : a ≤ b) := (limitStageTransition l hab).toLinearMap
+  let : TopologicalSpace (Module.DirectLimit Y g) :=
+    locallyConvexFinalTopology (Module.DirectLimit.of ℂ ℕ Y g)
+  have hY (n : ℕ) : IsFrechetTVS (Y n) := elementarySchwartz_isFrechet
+  let : ∀ n, IsTopologicalAddGroup (X n) := fun n ↦ (hX n).choose
+  let : ∀ n, PolynormableSpace ℂ (X n) := fun n ↦ (hX n).choose_spec.1
+  let : ∀ n, MetrizableSpace (X n) := fun n ↦ (hX n).choose_spec.2.1
+  let : ∀ n, T2Space (X n) := fun n ↦ inferInstance
+  obtain ⟨equiv⟩ := directLimit_equiv_of_injectiveLCLimit hlim
+  exact (isAcyclicSystem_iff_of_equiv_directLimit j l hX hY hT2 (iso.trans equiv.symm)).mpr
+    (schwartzBruhat_acyclic_of_injective hY hlim)
+
+/-- Paper: Theorem D.1.5.10, p. 1016. For every defining sequence of structural stages,
+the successive-difference map on the locally convex direct sum is a closed embedding.
+Its range is the kernel of summation, and summation is a quotient map. -/
+theorem schwartzBruhat_exists_topologicallyExact [SecondCountableTopology G]
+    (a : ℕ → BruhatStructuralPair G) (e : ∀ n, ElementaryLCAPresentation (a n).quotient)
+    (j : ∀ n, SchwartzBruhatStage (e n) →L[ℂ] SchwartzBruhatStage (e (n + 1)))
+    (h : IsInjectiveLCLimit j (fun n ↦ schwartzBruhatStageCLM (a n) (e n))) :
+    let X := fun n ↦ SchwartzBruhatStage (e n)
+    let q := DirectSum.toModule ℂ ℕ (SchwartzBruhat G)
+      (fun n ↦ (schwartzBruhatStageCLM (a n) (e n)).toLinearMap)
+    letI := locallyConvexFinalTopology (DirectSum.lof ℂ ℕ X)
+    IsClosedEmbedding (directSumDifference j) ∧
+      LinearMap.range (directSumDifference j) = LinearMap.ker q ∧ IsQuotientMap q := by
+  exact ⟨schwartzBruhat_acyclic_of_injective (fun _ ↦ elementarySchwartz_isFrechet) h,
+    SetLike.ext' h.range_directSumDifference, h.isQuotientMap_directSum⟩
 
 /-- If the Schwartz–Bruhat limit is metrizable, a single structural stage covers it.
 The strict Fréchet presentation is then complete, so its identity factors through a stage. -/
@@ -6282,7 +6592,7 @@ private theorem finitePlace_nonempty (F : Type*) [Field F] [NumberField F] :
   obtain ⟨m, hm⟩ := Ideal.exists_maximal (𝓞 F)
   exact ⟨⟨m, hm.isPrime, NeZero.ne m⟩⟩
 
-/-- Paper: Remark C.1.3.3, p. 660. The Schwartz–Bruhat space of the additive
+/-- Paper: Remark C.1.3.3, p. 819. The Schwartz–Bruhat space of the additive
 adele ring of a number field is nonmetrizable. -/
 theorem schwartzBruhat_adele_not_metrizable (F : Type*) [Field F] [NumberField F] :
     ¬ MetrizableSpace (SchwartzBruhat (Multiplicative (AdeleRing (𝓞 F) F))) := by
@@ -6317,7 +6627,7 @@ theorem schwartzBruhat_adele_not_metrizable (F : Type*) [Field F] [NumberField F
   change RestrictedProduct.single A v x v = 0 at h
   exact (RestrictedProduct.single_eq_same ..).symm.trans h
 
-/-- Paper: Remark C.1.3.3, p. 660. The Schwartz–Bruhat space of a number field's
+/-- Paper: Remark C.1.3.3, p. 819. The Schwartz–Bruhat space of a number field's
 idele class group is nonmetrizable. -/
 theorem schwartzBruhat_ideleClass_not_metrizable (F : Type*) [Field F] [NumberField F] :
     ¬ MetrizableSpace (SchwartzBruhat (IdeleClassGroup (𝓞 F) F)) := by
@@ -6387,7 +6697,7 @@ private theorem localField_bruhatSubgroup_compact (a : BruhatStructuralPair (Mul
   rw [hgen] at h
   exact fun x hx ↦ h (Subgroup.mem_top (x := (⟨x, hx⟩ : a.val.1)))
 
-/-- Paper: Remark C.1.3.3, p. 660. The Schwartz–Bruhat space of the additive
+/-- Paper: Remark C.1.3.3, p. 819. The Schwartz–Bruhat space of the additive
 group of a nonarchimedean local field is nonmetrizable. -/
 theorem schwartzBruhat_localField_not_metrizable :
     ¬ MetrizableSpace (SchwartzBruhat (Multiplicative L)) := by
@@ -6464,7 +6774,7 @@ private theorem rank_le_aleph0_of_finite_stages {E : Type*} [AddCommGroup E] [Mo
   rw [← rank_top ℂ E, ← htop]
   exact (rank_span_le s).trans (Cardinal.mk_le_aleph0_iff.mpr hs.to_subtype)
 
-/-- Paper: Remark C.1.3.3, p. 660. The Schwartz–Bruhat space of a nonarchimedean
+/-- Paper: Remark C.1.3.3, p. 819. The Schwartz–Bruhat space of a nonarchimedean
 local field has countably infinite complex dimension. -/
 theorem schwartzBruhat_localField_rank :
     Module.rank ℂ (SchwartzBruhat (Multiplicative L)) = ℵ₀ := by
@@ -6487,10 +6797,10 @@ theorem schwartzBruhat_localField_rank :
 variable {G : Type*} [CommGroup G] [TopologicalSpace G] [IsTopologicalGroup G]
   [T2Space G] [LocallyCompactSpace G] [SecondCountableTopology G]
 
-/-- Paper: Example C.1.4.6(3), p. 662. The complete Schwartz–Bruhat space of a
+/-- Paper: Example C.1.4.6(3), p. 824. The complete Schwartz–Bruhat space of a
 second-countable LCA group is quasi-complete. The example's other properties
-are `schwartzBruhat_complete`, `schwartzBruhat_nuclear`, `schwartzBruhat_montel`
-and `schwartzBruhat_reflexive` from Theorem D.1.5.7. -/
+are `schwartzBruhat_complete`, `schwartzBruhat_nuclear`, `schwartzBruhat_barrelled`,
+`schwartzBruhat_montel` and `schwartzBruhat_reflexive` from Theorem D.1.5.7. -/
 theorem schwartzBruhat_quasiComplete :
     QuasiCompleteSpace ℂ (SchwartzBruhat G) := by
   let : CompleteSpace (SchwartzBruhat G) := schwartzBruhat_complete

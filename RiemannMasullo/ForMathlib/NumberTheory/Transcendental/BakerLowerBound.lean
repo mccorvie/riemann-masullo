@@ -304,7 +304,7 @@ theorem lowerBound_independent_of_bakerCore (hcore : BakerCoreExists) (n : ℕ) 
 Baker core: the case `n = 3`, `Dx = 1` of `lowerBound_independent_of_bakerCore`, with the
 logarithms indexed by `Fin 3`, the coefficients by `Fin 4`, and the polynomials as
 `Polynomial ℤ`. Its statement is the body of `BakerFeldmanIndependentThree` in
-`Ch07_SchauderBasesZeta/Sec3b_Isolated.lean` (#7584). -/
+`Ch08_SchauderBasesZeta/Sec4_Isolated.lean` (#7584). -/
 theorem bakerFeldmanIndependentThree_of_bakerCore (hcore : BakerCoreExists) :
     ∀ (l : Fin 3 → ℂ) (p : Fin 3 → Polynomial ℤ) (H : Fin 3 → ℝ),
       (∀ i, 0 < (p i).natDegree ∧ 1 ≤ H i ∧ (∀ j, |((p i).coeff j : ℝ)| ≤ H i) ∧

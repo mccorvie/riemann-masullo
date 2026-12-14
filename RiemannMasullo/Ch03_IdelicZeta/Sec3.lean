@@ -17,7 +17,7 @@ import RiemannMasullo.ForMathlib.Topology.Algebra.Group.Units
 import RiemannMasullo.ForMathlib.Analysis.LocallyConvex.Barrelled
 import RiemannMasullo.ForMathlib.Analysis.MellinTransform.Weighted
 import all RiemannMasullo.Ch02_AdelicTheta.Sec2b
-import all RiemannMasullo.Ch09_HardySobolev.Sec1
+import all RiemannMasullo.Ch10_HardySobolev.Sec1
 import RiemannMasullo.ForMathlib.Analysis.Normed.Field.ProperSpace
 import RiemannMasullo.AppD_SchwartzBruhat.Sec1a
 import Mathlib.Analysis.Complex.Convex
@@ -29,7 +29,7 @@ import Mathlib.Analysis.Fourier.FourierTransform
 /-!
 # S-local idelic zeta functions
 
-Masullo, §3.3, pp. 128–141. The finset indexes the finite places, with all
+Masullo, §3.3, p. 99. The finset indexes the finite places, with all
 archimedean places included. Holomorphy and meromorphy on quasi-character spaces
 are expressed in complex norm-twist coordinates.
 -/
@@ -53,7 +53,7 @@ section Coordinates
 
 variable {G : Type*} [CommGroup G] [TopologicalSpace G]
 
-/-- Paper: §3.1.1, p. 119. A complex power of the positive module is
+/-- Paper: §3.1.1, p. 84. A complex power of the positive module is
 continuous and multiplicative. -/
 theorem normPower_properties (m : G →* ℝ≥0ˣ) (hm : Continuous m) (s : ℂ) :
     (modℂ[m, (1 : G)]) ^ s = 1 ∧
@@ -69,7 +69,7 @@ theorem normPower_properties (m : G →* ℝ≥0ˣ) (hm : Continuous m) (s : ℂ
     intro g
     exact Complex.ofReal_mem_slitPlane.mpr (NNReal.coe_pos.mpr (Units.zero_lt _))
 
-/-- Paper: §3.1.1, p. 119. A norm twist multiplies the quasi-character
+/-- Paper: §3.1.1, p. 84. A norm twist multiplies the quasi-character
 by the given complex power of the module. -/
 def quasiCharacterNormTwist (m : G →* ℝ≥0ˣ) (hm : Continuous m)
     (c : QuasiCharacter G) (s : ℂ) : QuasiCharacter G :=
@@ -78,7 +78,7 @@ def quasiCharacterNormTwist (m : G →* ℝ≥0ˣ) (hm : Continuous m)
          map_one' := h.1
          map_mul' := h.2.1 }, h.2.2⟩
 
-/-- Paper: §3.1.1, p. 119. Twisting with exponent one multiplies the
+/-- Paper: §3.1.1, p. 84. Twisting with exponent one multiplies the
 quasi-character by the module. -/
 theorem quasiCharacterNormTwist_one (m : G →* ℝ≥0ˣ) (hm : Continuous m)
     (c : QuasiCharacter G) (g : G) :
@@ -155,7 +155,7 @@ private theorem sAdele_fourierMeasure :
   exact ⟨inferInstanceAs (T2Space G), inferInstanceAs (LocallyCompactSpace G),
     inferInstanceAs (BorelSpace G), inferInstanceAs μ.IsHaarMeasure, inferInstanceAs μ.Regular⟩
 
-/-- Paper: §3.3.1, p. 128. The Fourier integral formed with the standard
+/-- Paper: §3.3.1, p. 99. The Fourier integral formed with the standard
 S-adelic character and additive Tamagawa measure preserves the test space. -/
 theorem sAdeleSchwartzFourier_mem (f : ℬ(Aₛ)) :
     (fun y : Multiplicative Aₛ ↦ tamagawaFourier (sAdditiveTamagawaMeasure F S)
@@ -181,14 +181,14 @@ theorem sAdeleSchwartzFourier_mem (f : ℬ(Aₛ)) :
   rw [funext hEq]
   exact schwartzBruhat_mem_comp_equiv e g.property
 
-/-- Paper: §3.3.1, p. 128. The S-adelic Fourier transform uses the product
+/-- Paper: §3.3.1, p. 99. The S-adelic Fourier transform uses the product
 additive Tamagawa measure and the standard S-adelic character. -/
 def sAdeleSchwartzFourier (f : ℬ(Aₛ)) : ℬ(Aₛ) :=
   ⟨fun y ↦ tamagawaFourier (sAdditiveTamagawaMeasure F S) (sAdeleStandardCharacter F S)
     (fun x ↦ f (Multiplicative.ofAdd x)) y.toAdd, sAdeleSchwartzFourier_mem f⟩
 
 open Classical in
-/-- Paper: Theorem 2.2.3.2, p. 82. Fourier transformation of an S-adelic test
+/-- Paper: Theorem 2.2.3.2, p. 40. Fourier transformation of an S-adelic test
 inserted with the integer tail multiplies its local transform by the tail mass
 on the inverse different and vanishes elsewhere. -/
 theorem adeleSchwartzFourier_sAdeleSchwartzToGlobal :
@@ -235,7 +235,7 @@ theorem adeleSchwartzFourier_sAdeleSchwartzToGlobal :
   · rename_i hy
     exact indicator_of_notMem (show y ∉ sAdeleTailDual F S from hy) _
 
-/-- Paper: §3.3.1, p. 128. The Fourier transform at zero integrates the
+/-- Paper: §3.3.1, p. 99. The Fourier transform at zero integrates the
 test function against the additive Tamagawa measure. -/
 theorem sAdeleSchwartzFourier_apply_zero (f : ℬ(Aₛ)) :
     sAdeleSchwartzFourier f (Multiplicative.ofAdd 0) =
@@ -298,7 +298,7 @@ theorem sAdeleSchwartzToGlobal_fourier_zero_scale :
   refine he.symm.trans ?_
   rw [hm.map_eq, integral_smul_nnreal_measure, NNReal.smul_def, Complex.real_smul]
 
-/-- Paper: Equation (3.3.1.1), p. 129. The S-local zeta integral weights
+/-- Paper: Equation (3.3.1.1), p. 100. The S-local zeta integral weights
 the restriction of the test function to the S-ideles by the quasi-character. -/
 def sLocalIdelicZetaIntegral (f : ℬ(Aₛ)) (c : Xₛ) : ℂ :=
   ∫ g : Iₛ, f (Multiplicative.ofAdd g.val) * c (classOf g) ∂μₛ
@@ -577,7 +577,7 @@ private theorem norm_sLocalNormTwist (χ : PontryaginDual Jₛ) (s : ℂ) (g : I
         (Real.rpow_natCast_mul (norm_nonneg (g.val.1 w)) w.mult s.re).symm)
   · exact hprod (fun v : S ↦ ‖g.val.2 v‖) (fun v ↦ norm_nonneg (g.val.2 v))
 
-/-- Paper: Theorem 3.3.1.1(1), p. 129. The S-idele integrand is absolutely
+/-- Paper: Theorem 3.3.1.1(1), p. 99. The S-idele integrand is absolutely
 integrable on the positive half-plane. -/
 theorem sLocalIdelicZetaIntegral_integrable (f : ℬ(Aₛ)) (c : Xₛ) (hc : c ∈ positive) :
     Integrable (fun g : Iₛ ↦ f (Multiplicative.ofAdd g.val) * c (classOf g)) μₛ := by
@@ -697,7 +697,7 @@ theorem sLocalIdelicZetaIntegral_integrable (f : ℬ(Aₛ)) (c : Xₛ) (hc : c �
 
 end AbsoluteConvergence
 
-/-- Paper: Equation (3.3.1.1), p. 129. At the bare norm character the integrand
+/-- Paper: Equation (3.3.1.1), p. 100. At the bare norm character the integrand
 is the test function times the S-idelic norm. -/
 theorem sLocalIdelicZetaIntegral_norm (f : ℬ(Aₛ)) :
     sLocalIdelicZetaIntegral f (chartₛ((1 : PontryaginDual Jₛ)) 1) =
@@ -710,7 +710,7 @@ theorem sLocalIdelicZetaIntegral_norm (f : ℬ(Aₛ)) :
     (modℂ[mₛ, classOf g]) ^ (1 : ℂ) = _
   rw [Complex.cpow_one, sIdeleQuotientNorm_mk, PontryaginDual.one_apply, Circle.coe_one, one_mul]
 
-/-- Paper: Theorem 3.3.1.1(1) and Remark 3.3.1.2, p. 129. Closed norm-band
+/-- Paper: Remark 3.3.1.2, p. 100. Closed norm-band
 truncations of the zeta integral converge uniformly on compact subsets.
 Deviation: The positive band widths are indexed by n + 1. -/
 theorem sLocalIdelicZetaIntegral_tendstoUniformlyOn (f : ℬ(Aₛ))
@@ -840,7 +840,7 @@ private theorem rpow_mul_abs_log_le_of_mem_Ioo {σ x r : ℝ} (hσ : 0 < σ)
           have : 0 ≤ r ^ (7 * σ / 4) := by positivity
           nlinarith [show 0 < 4 / σ by positivity]
 
-/-- Paper: Theorem 3.3.1.1(1), p. 129. The zeta integral is holomorphic in
+/-- Paper: Theorem 3.3.1.1(1), p. 99. The zeta integral is holomorphic in
 every norm-twist coordinate on the right half-plane. -/
 theorem sLocalIdelicZetaIntegral_analyticOn (f : ℬ(Aₛ)) (χ : PontryaginDual Jₛ) :
     AnalyticOnNhd ℂ (fun s ↦ sLocalIdelicZetaIntegral f (chartₛ(χ) s)) rightHalf := by
@@ -921,12 +921,12 @@ section LocalFactors
 
 variable {K : Type*} [Field K] [TopologicalSpace K] [MeasurableSpace Kˣ]
 
-/-- Paper: Equation (3.3.1.7), p. 130. The local zeta integral integrates
+/-- Paper: Equation (3.3.1.7), p. 101. The local zeta integral integrates
 the test function times the local quasi-character on the unit group. -/
 def localIdelicZetaIntegral (μ : Measure Kˣ) (f : K → ℂ) (c : QuasiCharacter Kˣ) : ℂ :=
   ∫ g : Kˣ, f g.val * c g ∂μ
 
-/-- Paper: Equation (3.3.2.1), p. 137. On an indicator of a set of finite
+/-- Paper: Equation (3.3.2.1), p. 111. On an indicator of a set of finite
 measure on which the character is trivial, the local zeta integral is its mass. -/
 theorem localIdelicZetaIntegral_indicator (μ : Measure Kˣ) (c : QuasiCharacter Kˣ)
     (U : Set Kˣ) (hU : MeasurableSet U) (hfin : μ U ≠ ⊤) (hc : ∀ g ∈ U, c g = 1) :
@@ -945,7 +945,7 @@ theorem localIdelicZetaIntegral_indicator (μ : Measure Kˣ) (c : QuasiCharacter
 
 variable [IsTopologicalGroup Kˣ]
 
-/-- Paper: Theorem 3.3.1.1(1)(a), p. 129. A local Tate factor is meromorphic
+/-- Paper: Theorem 3.3.1.1(1)(a), p. 99. A local Tate factor is meromorphic
 in norm-twist coordinates and gives the local Fourier equation on the strip
 of simultaneous absolute convergence. -/
 def IsLocalTateFactor (m : Kˣ →* ℝ≥0ˣ) (hm : Continuous m) (μ : Measure Kˣ)
@@ -958,7 +958,7 @@ def IsLocalTateFactor (m : Kˣ →* ℝ≥0ˣ) (hm : Continuous m) (μ : Measure
     localIdelicZetaIntegral μ test c =
       ρ c * localIdelicZetaIntegral μ (fourier test) (dualQuasiCharacter m hm c)
 
-/-- Paper: Theorem 3.3.1.1(1)(a), p. 129. A nonzero transformed zeta integral
+/-- Paper: Theorem 3.3.1.1(1)(a), p. 99. A nonzero transformed zeta integral
 on the strip determines the correcting factor by a ratio. -/
 theorem IsLocalTateFactor.eq_div {m : Kˣ →* ℝ≥0ˣ} {hm : Continuous m} {μ : Measure Kˣ}
     {fourier : (K → ℂ) → K → ℂ} {ρ : QuasiCharacter Kˣ → ℂ}
@@ -986,20 +986,20 @@ local notation "infiniteFourier(" w ")" => tamagawaFourier (infiniteLocalAdditiv
 local notation "finiteFourier(" v ")" => tamagawaFourier (finiteLocalAdditiveTamagawaMeasure F v)
   (finiteLocalStandardCharacter F v)
 
-/-- Paper: Equation (3.3.1.3), p. 129. The normalized archimedean module is continuous. -/
+/-- Paper: Equation (3.3.1.3), p. 100. The normalized archimedean module is continuous. -/
 theorem continuous_infiniteLocalModule (w : InfinitePlace F) :
     Continuous (infiniteNorm(w)) := by
   change Continuous (fun x : w.Completionˣ ↦
     Units.map nnNormHom.toMonoidHom x ^ InfinitePlace.mult w)
   exact (continuous_nnNorm.units_map _).pow _
 
-/-- Paper: Equation (3.3.1.3), p. 129. The normalized finite-place module is continuous. -/
+/-- Paper: Equation (3.3.1.3), p. 100. The normalized finite-place module is continuous. -/
 theorem continuous_finiteLocalModule (v : Primes) :
     Continuous (finiteNorm(v)) := by
   exact continuous_nnNorm.units_map _
 
 omit [NumberField F] in
-/-- Paper: Definition A.3.2.2(1), p. 560. The archimedean local multiplicative Tamagawa
+/-- Paper: Definition A.3.2.2(1), p. 673. The archimedean local multiplicative Tamagawa
 measure `dx / |x|ᵥ` is a Haar measure on the local unit group. -/
 theorem infiniteLocalMultiplicativeTamagawaMeasure_isHaarMeasure (w : InfinitePlace F) :
     (infiniteLocalMultiplicativeTamagawaMeasure F w).IsHaarMeasure := by
@@ -1654,8 +1654,8 @@ private theorem infiniteLocal_pair (w : InfinitePlace F) :
   exact (exists_pontryaginDualEquiv_of_normedField d hnt).elim fun e he ↦
     ⟨e, fun x y ↦ (he x y).trans (hd _)⟩
 
-/-- Paper: Equation (3.3.1.3), p. 129. The local Tate factor exists uniquely
-and is holomorphic at positive abscissa, as in Proposition 3.3.1.5(3), p. 132. -/
+/-- Paper: Equation (3.3.1.3), p. 100. The local Tate factor exists uniquely
+and is holomorphic at positive abscissa, as in Proposition 3.3.1.5(3), p. 104. -/
 private theorem infiniteLocalTateFactor_properties (w : InfinitePlace F) :
     let E := IsLocalTateFactor (infiniteNorm(w)) (continuous_infiniteLocalModule w)
       (infiniteLocalMultiplicativeTamagawaMeasure F w) (infiniteFourier(w))
@@ -1678,14 +1678,14 @@ private theorem infiniteLocalTateFactor_properties (w : InfinitePlace F) :
   exact localTate_existsUnique _ (isProperMap_units_nnNorm_pow w.mult w.mult_ne_zero) hn _ _ _ hμ _ e he
     (infiniteLocal_weight_integrable w) (infiniteLocal_smallTest w)
 
-/-- Paper: Equation (3.3.1.3), p. 129. Tate's local equation characterizes
+/-- Paper: Equation (3.3.1.3), p. 100. Tate's local equation characterizes
 a unique archimedean factor in normal form. -/
 theorem infiniteLocalTateFactor_existsUnique (w : InfinitePlace F) :
     ∃! ρ, IsLocalTateFactor (infiniteNorm(w)) (continuous_infiniteLocalModule w)
       (infiniteLocalMultiplicativeTamagawaMeasure F w) (infiniteFourier(w)) ρ := by
   exact (infiniteLocalTateFactor_properties w).1
 
-/-- Paper: Definition A.3.2.2(2), p. 560. The finite local multiplicative Tamagawa
+/-- Paper: Definition A.3.2.2(2), p. 673. The finite local multiplicative Tamagawa
 measure is a Haar measure on the local unit group. -/
 theorem finiteLocalMultiplicativeTamagawaMeasure_isHaarMeasure (v : Primes) :
     (finiteLocalMultiplicativeTamagawaMeasure F v).IsHaarMeasure := by
@@ -1760,8 +1760,8 @@ private theorem finiteLocal_weight_integrable (v : Primes) (f : ℬ(v.adicComple
       exact mul_le_mul_of_nonneg_right ((hB (mem_range_self _)).trans (le_max_left _ _)) (by positivity)
 
 open scoped WithZero in
-/-- Paper: Equation (3.3.1.3), p. 129. The local Tate factor exists uniquely
-and is holomorphic at positive abscissa, as in Proposition 3.3.1.5(3), p. 132. -/
+/-- Paper: Equation (3.3.1.3), p. 100. The local Tate factor exists uniquely
+and is holomorphic at positive abscissa, as in Proposition 3.3.1.5(3), p. 104. -/
 private theorem finiteLocalTateFactor_properties (v : Primes) :
     let E := IsLocalTateFactor (finiteNorm(v)) (continuous_finiteLocalModule v)
       (finiteLocalMultiplicativeTamagawaMeasure F v) (finiteFourier(v))
@@ -1789,26 +1789,24 @@ private theorem finiteLocalTateFactor_properties (v : Primes) :
   refine (finiteLocalAdditiveTamagawaMeasure_selfDual F v).elim fun e he ↦ ?_
   exact localTate_existsUnique _ hp hn _ _ _ hμ _ e he.1 (finiteLocal_weight_integrable v) (finiteLocal_smallTest v)
 
-/-- Paper: Equation (3.3.1.3), p. 129. Tate's local equation characterizes
+/-- Paper: Equation (3.3.1.3), p. 100. Tate's local equation characterizes
 a unique finite-place factor in normal form. -/
 theorem finiteLocalTateFactor_existsUnique (v : Primes) :
     ∃! ρ, IsLocalTateFactor (finiteNorm(v)) (continuous_finiteLocalModule v)
       (finiteLocalMultiplicativeTamagawaMeasure F v) (finiteFourier(v)) ρ := by
   exact (finiteLocalTateFactor_properties v).1
 
-/-- Paper: Equation (3.3.1.3), p. 129. The archimedean Tate factor uses the
-standard local Fourier transform.
-Deviation: The local functional equation fixes the Fourier sign convention. -/
+/-- Paper: Equation (3.3.1.3), p. 100. The archimedean Tate factor uses the
+conjugate Fourier kernel in the equation for the untransformed zeta integral. -/
 def infiniteLocalTateFactor (w : InfinitePlace F) : QuasiCharacter w.Completionˣ → ℂ :=
   (infiniteLocalTateFactor_existsUnique w).exists.choose
 
-/-- Paper: Equation (3.3.1.3), p. 129. The finite Tate factor uses the
-standard local Fourier transform.
-Deviation: The local functional equation fixes the Haar and Fourier conventions. -/
+/-- Paper: Equation (3.3.1.3), p. 100. The finite Tate factor uses the
+local multiplicative Tamagawa measure and the conjugate Fourier kernel. -/
 def finiteLocalTateFactor (v : Primes) : QuasiCharacter (v.adicCompletion F)ˣ → ℂ :=
   (finiteLocalTateFactor_existsUnique v).exists.choose
 
-/-- Paper: Equation (3.3.2.11), p. 139. The archimedean factor satisfies
+/-- Paper: Equation (3.3.2.11), p. 112. The archimedean factor satisfies
 Tate's equation for the specified Fourier transform. -/
 theorem infiniteLocalTateFactor_spec (w : InfinitePlace F) :
     IsLocalTateFactor (infiniteNorm(w)) (continuous_infiniteLocalModule w)
@@ -1816,13 +1814,84 @@ theorem infiniteLocalTateFactor_spec (w : InfinitePlace F) :
       (infiniteLocalTateFactor w) :=
   (infiniteLocalTateFactor_existsUnique w).exists.choose_spec
 
-/-- Paper: Equation (3.3.2.11), p. 139. The finite-place factor satisfies
+/-- Paper: Equation (3.3.2.11), p. 112. The finite-place factor satisfies
 Tate's equation for the specified Fourier transform. -/
 theorem finiteLocalTateFactor_spec (v : Primes) :
     IsLocalTateFactor (finiteNorm(v)) (continuous_finiteLocalModule v)
       (finiteLocalMultiplicativeTamagawaMeasure F v) (finiteFourier(v))
       (finiteLocalTateFactor v) :=
   (finiteLocalTateFactor_existsUnique v).exists.choose_spec
+
+/-- Reflection is translation by the unit `-1` in the transformed zeta integral. -/
+private theorem localTateFactor_reflectedKernel {K : Type*} [Field K] [TopologicalSpace K]
+    [IsTopologicalGroup Kˣ] [MeasurableSpace Kˣ] [MeasurableMul Kˣ]
+    {μ : Measure Kˣ} [μ.IsMulLeftInvariant] {m : Kˣ →* ℝ≥0ˣ} {hm : Continuous m}
+    {fourier : (K → ℂ) → K → ℂ} {ρ : QuasiCharacter Kˣ → ℂ}
+    (hρ : IsLocalTateFactor m hm μ fourier ρ) :
+    IsLocalTateFactor m hm μ (fun f y ↦ fourier f (-y)) (fun c ↦ c (-1) * ρ c) := by
+  have hsq : (-1 : Kˣ) * -1 = 1 := by simp
+  have hmneg : m (-1) = 1 := by
+    apply Units.ext
+    change (m (-1) : ℝ≥0) = 1
+    apply (mul_self_inj zero_le zero_le).mp
+    rw [← Units.val_mul, ← map_mul, hsq, map_one]
+    simp
+  refine ⟨fun χ ↦ ?_, fun f χ s hs ↦ ?_⟩
+  · intro z hz
+    have he (s : ℂ) : quasiCharacterNormTwist m hm ((circleToComplex).comp χ) s (-1) =
+        (χ (-1) : ℂ) := by
+      change (χ (-1) : ℂ) * (modℂ[m, (-1 : Kˣ)]) ^ s = _
+      rw [hmneg]
+      simp
+    simp only [he]
+    exact (hρ.1 χ hz).smul_const (s := (χ (-1) : ℂ))
+  · let c := quasiCharacterNormTwist m hm ((circleToComplex).comp χ) s
+    let d := dualQuasiCharacter m hm c
+    let test := fun x ↦ f (Multiplicative.ofAdd x)
+    let g := fourier test
+    have hc : c (-1) * d (-1) = 1 := by
+      change c (-1) * (modℂ[m, (-1 : Kˣ)] * c ((-1 : Kˣ)⁻¹)) = 1
+      rw [hmneg, map_inv]
+      simpa using mul_inv_cancel₀ ((Group.isUnit (-1 : Kˣ)).map c).ne_zero
+    have hZ : localIdelicZetaIntegral μ (fun y ↦ g (-y)) d =
+        d (-1) * localIdelicZetaIntegral μ g d := by
+      rw [localIdelicZetaIntegral, localIdelicZetaIntegral, ← integral_const_mul]
+      refine (integral_mul_left_eq_self (μ := μ) (fun u : Kˣ ↦ g (-u.val) * d u) (-1)).symm.trans ?_
+      refine integral_congr_ae (.of_forall fun u ↦ ?_)
+      change g (-(((-1 : Kˣ) * u).val)) * d (-1 * u) = d (-1) * (g u.val * d u)
+      rw [Units.val_mul, Units.coe_neg_one, neg_one_mul, neg_neg, map_mul, mul_left_comm]
+    change localIdelicZetaIntegral μ test c =
+      (c (-1) * ρ c) * localIdelicZetaIntegral μ (fun y ↦ g (-y)) d
+    rw [hZ, mul_assoc, mul_left_comm (ρ c), ← mul_assoc, hc, one_mul]
+    exact hρ.2 f χ s hs
+
+/-- Paper: Equation (3.3.1.3), p. 100. Reflecting the archimedean Fourier transform gives
+Tate's kernel. Its factor is the factor for the conjugate kernel times the character at −1. -/
+theorem infiniteLocalTateFactor_reflectedKernel (w : InfinitePlace F) :
+    IsLocalTateFactor (infiniteNorm(w)) (continuous_infiniteLocalModule w)
+      (infiniteLocalMultiplicativeTamagawaMeasure F w) (fun f y ↦ infiniteFourier(w) f (-y))
+      (fun c ↦ c (-1) * infiniteLocalTateFactor w c) := by
+  let : BorelSpace w.Completion := ⟨rfl⟩
+  let : BorelSpace w.Completionˣ := borelSpace_units_of_continuousInv₀ _
+  let : SecondCountableTopology w.Completion :=
+    (InfinitePlace.Completion.isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
+  let : SecondCountableTopology w.Completionˣ :=
+    (Units.isEmbedding_val₀ (G₀ := w.Completion)).secondCountableTopology
+  let := infiniteLocalMultiplicativeTamagawaMeasure_isHaarMeasure w
+  exact localTateFactor_reflectedKernel (infiniteLocalTateFactor_spec w)
+
+/-- Paper: Equation (3.3.1.3), p. 100. Reflecting the finite-place Fourier transform gives
+Tate's kernel. Its factor is the factor for the conjugate kernel times the character at −1. -/
+theorem finiteLocalTateFactor_reflectedKernel (v : Primes) :
+    IsLocalTateFactor (finiteNorm(v)) (continuous_finiteLocalModule v)
+      (finiteLocalMultiplicativeTamagawaMeasure F v) (fun f y ↦ finiteFourier(v) f (-y))
+      (fun c ↦ c (-1) * finiteLocalTateFactor v c) := by
+  let : ProperSpace (v.adicCompletion F) := properSpace_adicCompletion v
+  let : BorelSpace (v.adicCompletion F)ˣ := ⟨rfl⟩
+  let : SecondCountableTopology (v.adicCompletion F)ˣ :=
+    (Units.isEmbedding_val₀ (G₀ := v.adicCompletion F)).secondCountableTopology
+  let := finiteLocalMultiplicativeTamagawaMeasure_isHaarMeasure v
+  exact localTateFactor_reflectedKernel (finiteLocalTateFactor_spec v)
 
 local notation "eProd" => ContinuousMulEquiv.prodUnits
   (InfiniteAdeleRing F) ((v : S) → HeightOneSpectrum.adicCompletion F (Subtype.val v))
@@ -1833,7 +1902,7 @@ local notation "archAt(" w ")" => fun x ↦
 local notation "finAt(" v ")" => fun x ↦
   classOf ((eProd).symm (1, (eFin).symm (@Pi.mulSingle _ _ _ (Classical.decEq _) v x)))
 
-/-- Paper: Equation (3.3.1.3), p. 129. Inserting a unit at an archimedean
+/-- Paper: Equation (3.3.1.3), p. 100. Inserting a unit at an archimedean
 place and taking its class is continuous and multiplicative. -/
 theorem sLocalInfiniteInsertion_properties (w : InfinitePlace F) :
     let i : w.Completionˣ → Jₛ := archAt(w)
@@ -1847,13 +1916,13 @@ theorem sLocalInfiniteInsertion_properties (w : InfinitePlace F) :
   exact QuotientGroup.continuous_mk.comp ((eProd).symm.continuous.comp
     (((eArch).symm.continuous.comp (continuous_mulSingle (A := A) w)).prodMk continuous_const))
 
-/-- Paper: Equation (3.3.1.3), p. 129. Inserting a unit at an archimedean
+/-- Paper: Equation (3.3.1.3), p. 100. Inserting a unit at an archimedean
 place restricts an S-local quasi-character to that place. -/
 def sLocalInfiniteRestriction (w : InfinitePlace F) (c : Xₛ) : QuasiCharacter w.Completionˣ :=
   let h := sLocalInfiniteInsertion_properties (S := S) w
   c.comp ⟨{ toFun := archAt(w), map_one' := h.1, map_mul' := h.2.1 }, h.2.2⟩
 
-/-- Paper: Equation (3.3.1.3), p. 129. Inserting a unit at a finite
+/-- Paper: Equation (3.3.1.3), p. 100. Inserting a unit at a finite
 place and taking its class is continuous and multiplicative. -/
 theorem sLocalFiniteInsertion_properties (v : S) :
     let i : (v.val.adicCompletion F)ˣ → Jₛ := finAt(v)
@@ -1868,13 +1937,47 @@ theorem sLocalFiniteInsertion_properties (v : S) :
   exact QuotientGroup.continuous_mk.comp ((eProd).symm.continuous.comp
     (continuous_const.prodMk ((eFin).symm.continuous.comp (continuous_mulSingle (A := B) v))))
 
-/-- Paper: Equation (3.3.1.3), p. 129. Inserting a local unit at a finite
+/-- Paper: Equation (3.3.1.3), p. 100. Inserting a local unit at a finite
 place restricts an S-local quasi-character to that place. -/
 def sLocalFiniteRestriction (v : S) (c : Xₛ) : QuasiCharacter (v.val.adicCompletion F)ˣ :=
   let h := sLocalFiniteInsertion_properties v
   c.comp ⟨{ toFun := finAt(v), map_one' := h.1, map_mul' := h.2.1 }, h.2.2⟩
 
-/-- Paper: Equation (3.3.1.3), p. 129. Restriction of a norm twist of the trivial
+/-- The character on the product of the local unit groups is the product of its restrictions. -/
+private theorem sLocalRestriction_apply_prod (c : Xₛ)
+    (a : (w : InfinitePlace F) → w.Completionˣ) (b : (v : S) → (v.val.adicCompletion F)ˣ) :
+    c (classOf ((eProd).symm ((eArch).symm a, (eFin).symm b))) =
+      (∏ w, sLocalInfiniteRestriction w c (a w)) * ∏ v, sLocalFiniteRestriction v c (b v) := by
+  classical
+  obtain ⟨A, B, hA, hB, h⟩ := sIdeleQuotientCharacter_eq_prod_restrictions F S c
+  have he := h ((eProd).symm ((eArch).symm a, (eFin).symm b))
+  rw [(eProd).apply_symm_apply, (eArch).apply_symm_apply, (eFin).apply_symm_apply] at he
+  have hf (v : S) (y : (v.val.adicCompletion F)ˣ) : B v y = sLocalFiniteRestriction v c y := by
+    refine (hB v y).trans ?_
+    apply congrArg (fun u ↦ c (classOf ((eProd).symm (1, (eFin).symm u))))
+    congr 1
+    exact Subsingleton.elim _ _
+  exact he.trans (congrArg₂ (· * ·) (Finset.prod_congr rfl fun w _ ↦ hA w _)
+    (Finset.prod_congr rfl fun v _ ↦ hf v _))
+
+/-- Minus one is a diagonal S-unit. -/
+private theorem sLocal_classOf_neg_one : classOf (-1 : Iₛ) = 1 := by
+  refine (sIdeleQuotient_mk_eq_one F S _).2 ⟨-1, ?_⟩
+  apply Units.ext
+  simp
+
+/-- Paper: Equation (3.3.1.3), p. 100. The local reflection signs multiply to one
+because the diagonal element −1 is an S-unit. -/
+theorem sLocalRestriction_prod_neg_one (c : Xₛ) :
+    (∏ w : InfinitePlace F, sLocalInfiniteRestriction w c (-1)) *
+      (∏ v : S, sLocalFiniteRestriction v c (-1)) = 1 := by
+  have h := sLocalRestriction_apply_prod c (fun _ ↦ -1) (fun _ ↦ -1)
+  have hneg : (eProd).symm ((eArch).symm (fun _ ↦ -1), (eFin).symm (fun _ ↦ -1)) =
+      (-1 : Iₛ) := Units.ext rfl
+  rw [hneg, sLocal_classOf_neg_one, map_one] at h
+  exact h.symm
+
+/-- Paper: Equation (3.3.1.3), p. 100. Restriction of a norm twist of the trivial
 S-local character to an archimedean place is the same power of the normalized local module. -/
 theorem sLocalInfiniteRestriction_normTwist (w : InfinitePlace F) (s : ℂ) (g : w.Completionˣ) :
     sLocalInfiniteRestriction w (chartₛ((1 : PontryaginDual Jₛ)) s) g =
@@ -1897,14 +2000,14 @@ theorem sLocalInfiniteRestriction_normTwist (w : InfinitePlace F) (s : ℂ) (g :
       norm_one, one_pow]) (fun h ↦ absurd (Finset.mem_univ w) h), Pi.mulSingle_eq_same]
   simp
 
-/-- Paper: Equation (3.3.1.3), p. 129. Restriction of the S-idelic norm character
+/-- Paper: Equation (3.3.1.3), p. 100. Restriction of the S-idelic norm character
 to an archimedean place is the normalized local module. -/
 theorem sLocalInfiniteRestriction_norm (w : InfinitePlace F) (g : w.Completionˣ) :
     sLocalInfiniteRestriction w (chartₛ((1 : PontryaginDual Jₛ)) 1) g =
       modℂ[infiniteNorm(w), g] := by
   rw [sLocalInfiniteRestriction_normTwist, Complex.cpow_one]
 
-/-- Paper: Equation (3.3.1.3), p. 129. Restriction of the S-idelic norm character
+/-- Paper: Equation (3.3.1.3), p. 100. Restriction of the S-idelic norm character
 to a finite place is the normalized local module. -/
 theorem sLocalFiniteRestriction_norm (v : S) (g : (v.val.adicCompletion F)ˣ) :
     sLocalFiniteRestriction v (chartₛ((1 : PontryaginDual Jₛ)) 1) g =
@@ -1928,13 +2031,13 @@ theorem sLocalFiniteRestriction_norm (v : S) (g : (v.val.adicCompletion F)ˣ) :
       norm_one]) (fun h ↦ absurd (Finset.mem_univ v) h), Pi.mulSingle_eq_same]
   simp
 
-/-- Paper: Equation (3.3.1.3), p. 129. The S-local correcting factor multiplies
+/-- Paper: Equation (3.3.1.3), p. 100. The S-local correcting factor multiplies
 the local Tate factors on the restricted quasi-characters. -/
 def sLocalRhoFactor (c : Xₛ) : ℂ :=
   (∏ w : InfinitePlace F, infiniteLocalTateFactor w (sLocalInfiniteRestriction w c)) *
     ∏ v : S, finiteLocalTateFactor v.val (sLocalFiniteRestriction v c)
 
-/-- Paper: Equation (3.3.1.3), p. 129. With no finite places in S, the correcting
+/-- Paper: Equation (3.3.1.3), p. 100. With no finite places in S, the correcting
 factor is the archimedean product. -/
 theorem sLocalRhoFactor_archimedean (c : QuasiCharacter (SIdeleQuotient F ∅)) :
     sLocalRhoFactor c =
@@ -1969,7 +2072,7 @@ private theorem sLocalFinite_chart (χ : PontryaginDual Jₛ) (v : S) :
   simpa only [PontryaginDual.one_apply, Circle.coe_one, one_mul, Complex.cpow_one] using
     congrArg (fun t : ℂ ↦ (χ (i g) : ℂ) * t ^ s) hm
 
-/-- Paper: Theorem 3.3.1.1(1)(a), p. 129. The correcting factor is meromorphic
+/-- Paper: Theorem 3.3.1.1(1)(a), p. 99. The correcting factor is meromorphic
 in each norm-twist coordinate. -/
 theorem sLocalRhoFactor_meromorphic (χ : PontryaginDual Jₛ) :
     Meromorphic (fun s ↦ sLocalRhoFactor (chartₛ(χ) s)) := by
@@ -2005,42 +2108,6 @@ theorem sIdeleGroup_borelSpace : BorelSpace Iₛ := by
   rw [(sIdeleGroup_description F S).1.eq_induced, borel_comap, ← BorelSpace.measurable_eq]
   rfl
 
-/-- Paper: Definition A.3.4.1(2), p. 561. The S-local multiplicative Tamagawa measure is a
-Haar measure on the S-ideles. -/
-theorem sMultiplicativeTamagawaMeasure_isHaarMeasure : (μₛ).IsHaarMeasure := by
-  let (v : S) : ProperSpace (v.val.adicCompletion F) := properSpace_adicCompletion v.val
-  let (w : InfinitePlace F) : SecondCountableTopology w.Completion :=
-    (InfinitePlace.Completion.isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
-  let (w : InfinitePlace F) : BorelSpace w.Completion := ⟨rfl⟩
-  let (v : S) : BorelSpace (v.val.adicCompletion F) := ⟨rfl⟩
-  let (w : InfinitePlace F) : BorelSpace w.Completionˣ := by
-    refine ⟨?_⟩
-    rw [Units.isEmbedding_val₀.eq_induced, borel_comap, ← BorelSpace.measurable_eq]
-    rfl
-  let (w : InfinitePlace F) : SecondCountableTopology w.Completionˣ :=
-    Units.isEmbedding_val₀.secondCountableTopology
-  let (v : S) : SecondCountableTopology (v.val.adicCompletion F)ˣ :=
-    Units.isEmbedding_val₀.secondCountableTopology
-  let (v : S) : BorelSpace (v.val.adicCompletion F)ˣ := ⟨rfl⟩
-  let (w : InfinitePlace F) := infiniteLocalMultiplicativeTamagawaMeasure_isHaarMeasure (F := F) w
-  let (v : S) := finiteLocalMultiplicativeTamagawaMeasure_isHaarMeasure (F := F) v.val
-  have := sIdeleGroup_borelSpace (F := F) (S := S)
-  let e := ContinuousMulEquiv.prodUnits (InfiniteAdeleRing F)
-    ((v : S) → v.val.adicCompletion F)
-  let eInf := ContinuousMulEquiv.piUnits (M := fun w : InfinitePlace F ↦ w.Completion)
-  let eS := ContinuousMulEquiv.piUnits (M := fun v : S ↦ v.val.adicCompletion F)
-  let E := (ContinuousMulEquiv.mk' (eInf.symm.toHomeomorph.prodCongr eS.symm.toHomeomorph)
-    (fun x y ↦ Prod.ext (map_mul eInf.symm x.1 y.1) (map_mul eS.symm x.2 y.2))).trans e.symm
-  change (Measure.map E _).IsHaarMeasure
-  have h1 : (Measure.pi (infiniteLocalMultiplicativeTamagawaMeasure F)).IsHaarMeasure :=
-    Measure.pi.isHaarMeasure _
-  have h2 : (Measure.pi (fun v : S ↦ finiteLocalMultiplicativeTamagawaMeasure F v.val)).IsHaarMeasure :=
-    Measure.pi.isHaarMeasure _
-  have h3 : ((Measure.pi (infiniteLocalMultiplicativeTamagawaMeasure F)).prod
-      (Measure.pi (fun v : S ↦ finiteLocalMultiplicativeTamagawaMeasure F v.val))).IsHaarMeasure :=
-    Measure.prod.instIsHaarMeasure _ _
-  exact E.isHaarMeasure_map _
-
 /-- Dualizing a norm twist inverts its unitary part and reflects its exponent. -/
 private theorem sLocal_dual_normTwist (χ : PontryaginDual Jₛ) (s : ℂ) :
     dualQuasiCharacter mₛ hmₛ (chartₛ(χ) s) = chartₛ(χ⁻¹) (1 - s) :=
@@ -2052,7 +2119,7 @@ private theorem sLocalSchwartz_bound (f : ℬ(Aₛ)) : ∃ B : ℝ, ∀ x : Aₛ
   obtain ⟨B, _, hB⟩ := h 0
   exact ⟨B, fun x ↦ by simpa only [pow_zero, mul_one] using hB x⟩
 
-/-- Paper: Lemma 3.3.1.3, p. 130. At each quasi-character of positive
+/-- Paper: Lemma 3.3.1.3, p. 101. At each quasi-character of positive
 abscissa, zeta integration is a continuous linear functional in the test function. -/
 theorem sLocalIdelicZetaIntegral_tempered (c : Xₛ) (hc : c ∈ positive) :
     ∃ Z : ℬ(Aₛ) →L[ℂ] ℂ, ∀ f : ℬ(Aₛ), Z f = sLocalIdelicZetaIntegral f c := by
@@ -2127,20 +2194,8 @@ private theorem sLocal_zeta_prod (c : Xₛ) (hc : c ∈ positive)
     fFin v u.val * sLocalFiniteRestriction v c u
   have hχ (a : (w : InfinitePlace F) → w.Completionˣ) (b : (v : S) → (v.val.adicCompletion F)ˣ) :
       c (classOf (E.symm (a, b))) = (∏ w, sLocalInfiniteRestriction w c (a w)) *
-        ∏ v, sLocalFiniteRestriction v c (b v) := by
-    obtain ⟨A, B, hA, hB, h⟩ := sIdeleQuotientCharacter_eq_prod_restrictions F S c
-    have he (u : (w : InfinitePlace F) → w.Completionˣ) (v : (j : S) → (j.val.adicCompletion F)ˣ) :
-        (eProd) (E.symm (u, v)) = ((eArch).symm u, (eFin).symm v) :=
-      (eProd).apply_symm_apply _
-    have h' := h (E.symm (a, b))
-    rw [he, (eArch).apply_symm_apply, (eFin).apply_symm_apply] at h'
-    have hf (v : S) (y : (v.val.adicCompletion F)ˣ) : B v y = sLocalFiniteRestriction v c y := by
-      refine (hB v y).trans ?_
-      apply congrArg (fun u ↦ c (classOf ((eProd).symm (1, (eFin).symm u))))
-      congr 1
-      exact Subsingleton.elim _ _
-    exact h'.trans (congrArg₂ (· * ·) (Finset.prod_congr rfl fun w _ ↦ hA w _)
-      (Finset.prod_congr rfl fun v _ ↦ hf v _))
+        ∏ v, sLocalFiniteRestriction v c (b v) :=
+    sLocalRestriction_apply_prod c a b
   have hφ (a b) : φ (E.symm (a, b)) = (∏ w, A w (a w)) * ∏ v, B v (b v) := by
     dsimp only [φ]
     rw [hf, hχ]
@@ -2158,9 +2213,8 @@ private theorem sLocal_zeta_prod (c : Xₛ) (hc : c ∈ positive)
       (fun a ↦ ∏ w, A w (a w)) (fun b ↦ ∏ v, B v (b v))).trans
       (congrArg₂ (· * ·) (integral_fintype_prod_eq_prod A) (integral_fintype_prod_eq_prod B)))
 
-/-- Paper: Remark 3.3.1.4, p. 131. On a pure tensor the S-local zeta
-functional is the product of the local zeta functionals.
-Deviation: Pointwise factorization specifies the pure tensors. -/
+/-- Paper: Remark 3.3.1.4, p. 103. On a pure tensor the S-local zeta
+functional is the product of the local zeta functionals. -/
 theorem sLocalIdelicZetaIntegral_pureTensor (c : Xₛ) (hc : c ∈ positive)
     (f : ℬ(Aₛ)) (fArch : (w : InfinitePlace F) → ℬ(w.Completion))
     (fFin : (v : S) → ℬ(v.val.adicCompletion F))
@@ -2176,6 +2230,69 @@ theorem sLocalIdelicZetaIntegral_pureTensor (c : Xₛ) (hc : c ∈ positive)
         (sLocalFiniteRestriction v c) := by
   exact sLocal_zeta_prod c hc f (fun w x ↦ fArch w (Multiplicative.ofAdd x))
     (fun v x ↦ fFin v (Multiplicative.ofAdd x)) hf
+
+/-- Paper: Remark 3.3.1.4, p. 103. For a joint archimedean test tensored with
+finite-place tests, the first factor is the integral on the full archimedean
+multiplicative group with the character pulled back from the S-idele quotient. -/
+theorem sLocalIdelicZetaIntegral_archimedeanTensor (c : Xₛ) (hc : c ∈ positive)
+    (f : ℬ(Aₛ)) (fArch : ℬ(InfiniteAdeleRing F)) (fFin : (v : S) → ℬ(v.val.adicCompletion F))
+    (hf : ∀ x : Aₛ, f (Multiplicative.ofAdd x) = fArch (Multiplicative.ofAdd x.1) *
+      ∏ v : S, fFin v (Multiplicative.ofAdd (x.2 v))) :
+    sLocalIdelicZetaIntegral f c =
+      (∫ g : (w : InfinitePlace F) → w.Completionˣ,
+        fArch (Multiplicative.ofAdd (fun w ↦ (g w).val)) *
+          c (classOf ((eProd).symm ((eArch).symm g, 1)))
+          ∂Measure.pi (infiniteLocalMultiplicativeTamagawaMeasure F)) *
+      ∏ v : S, localIdelicZetaIntegral (finiteLocalMultiplicativeTamagawaMeasure F v.val)
+        (fun x ↦ fFin v (Multiplicative.ofAdd x)) (sLocalFiniteRestriction v c) := by
+  classical
+  let (w : InfinitePlace F) : BorelSpace w.Completion := ⟨rfl⟩
+  let (w : InfinitePlace F) : BorelSpace w.Completionˣ := borelSpace_units_of_continuousInv₀ _
+  let (v : S) : BorelSpace (v.val.adicCompletion F)ˣ := ⟨rfl⟩
+  let (v : S) : ProperSpace (v.val.adicCompletion F) := properSpace_adicCompletion v.val
+  let (w : InfinitePlace F) : SecondCountableTopology w.Completion :=
+    (InfinitePlace.Completion.isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
+  let (w : InfinitePlace F) : SecondCountableTopology w.Completionˣ :=
+    (Units.isEmbedding_val₀ (G₀ := w.Completion)).secondCountableTopology
+  let (v : S) : SecondCountableTopology (v.val.adicCompletion F)ˣ :=
+    (Units.isEmbedding_val₀ (G₀ := v.val.adicCompletion F)).secondCountableTopology
+  let : BorelSpace Iₛ := sIdeleGroup_borelSpace
+  let μa := infiniteLocalMultiplicativeTamagawaMeasure F
+  let μb := fun v : S ↦ finiteLocalMultiplicativeTamagawaMeasure F v.val
+  let (w : InfinitePlace F) : SigmaFinite (μa w) :=
+    (infiniteLocalTamagawa_integrable_norm_rpow w (σ := 1) zero_lt_one (w.mult + 1) (by simp)).1
+  let (v : S) : SigmaFinite (μb v) :=
+    (finiteLocalTamagawa_integrable_norm_rpow v.val (σ := 1) zero_lt_one 1).1
+  let E := (eProd).toHomeomorph.trans ((eArch).toHomeomorph.prodCongr (eFin).toHomeomorph)
+  let φ (g : Iₛ) := f (Multiplicative.ofAdd g.val) * c (classOf g)
+  let χA (a : (w : InfinitePlace F) → w.Completionˣ) :=
+    c (classOf ((eProd).symm ((eArch).symm a, 1)))
+  let A (a : (w : InfinitePlace F) → w.Completionˣ) :=
+    fArch (Multiplicative.ofAdd (fun w ↦ (a w).val)) * χA a
+  let B (v : S) (u : (v.val.adicCompletion F)ˣ) :=
+    fFin v (Multiplicative.ofAdd u.val) * sLocalFiniteRestriction v c u
+  have hA (a) : χA a = ∏ w, sLocalInfiniteRestriction w c (a w) := by
+    simpa only [χA, map_one, Pi.one_apply, Finset.prod_const_one, mul_one] using
+      sLocalRestriction_apply_prod c a 1
+  have hφ (a b) : φ (E.symm (a, b)) = A a * ∏ v, B v (b v) := by
+    have hχ : c (classOf (E.symm (a, b))) = χA a * ∏ v, sLocalFiniteRestriction v c (b v) := by
+      rw [hA]
+      exact sLocalRestriction_apply_prod c a b
+    dsimp only [φ]
+    rw [hf, hχ]
+    change (fArch (Multiplicative.ofAdd (fun w ↦ (a w).val)) *
+      ∏ v, fFin v (Multiplicative.ofAdd (b v).val)) * _ = _
+    simp only [A, B, Finset.prod_mul_distrib]
+    ring
+  change (∫ g, φ g ∂(((Measure.pi μa).prod (Measure.pi μb)).map E.symm)) =
+    (∫ a, A a ∂Measure.pi μa) * ∏ v, ∫ u, B v u ∂μb v
+  have hi : Integrable φ μₛ := sLocalIdelicZetaIntegral_integrable f c hc
+  refine (integral_map E.symm.measurable.aemeasurable hi.aestronglyMeasurable).trans ?_
+  change (∫ p, φ (E.symm (p.1, p.2)) ∂((Measure.pi μa).prod (Measure.pi μb))) = _
+  simp_rw [hφ]
+  exact (integral_prod_mul (μ := Measure.pi μa) (ν := Measure.pi μb) A
+    (fun b ↦ ∏ v, B v (b v))).trans
+    (congrArg ((∫ a, A a ∂Measure.pi μa) * ·) (integral_fintype_prod_eq_prod B))
 
 -- Vanishing on a determining family of tests forces a continuous functional to vanish.
 local notation "Determines(" G ", " P ")" =>
@@ -2296,10 +2413,8 @@ decreasing_by
 
 end
 
-/-- Paper: Remark 3.3.1.4, p. 131. The zeta functional is determined among
-continuous linear functionals by its product formula on pure tensors.
-Deviation: The completed tensor functional is characterized by its continuous
-extension property on the S-adelic test space itself. -/
+/-- Paper: Remark 3.3.1.4, p. 103. The zeta functional is determined among
+continuous linear functionals by its product formula on pure tensors. -/
 theorem sLocalIdelicZetaIntegral_eq_of_pureTensor (c : Xₛ) (hc : c ∈ positive)
     (Z : ℬ(Aₛ) →L[ℂ] ℂ)
     (hZ : ∀ (f : ℬ(Aₛ)) (fArch : (w : InfinitePlace F) → ℬ(w.Completion))
@@ -2472,7 +2587,7 @@ theorem sLocal_fourier_continuousLinear :
     (tamagawaFourier_eq_lcaFourier _ _ _ _ (e y) (fun x ↦ by
       rw [mul_comm x y.toAdd]; exact he.1 y.toAdd x)).symm)
 
-/-- Paper: Theorem 3.3.1.1(1)(a), p. 129. The zeta integral satisfies the
+/-- Paper: Theorem 3.3.1.1(1)(a), p. 99. The zeta integral satisfies the
 Fourier equation on the strip where both integrals converge. -/
 theorem sLocalIdelicZetaIntegral_functionalEquation (f : ℬ(Aₛ)) (χ : PontryaginDual Jₛ)
     (s : ℂ) (hs : s ∈ criticalStrip) :
@@ -2500,7 +2615,7 @@ private theorem sIdeleQuotientNorm_ne_one' : ∃ x, mₛ x ≠ 1 := by
   obtain ⟨t, ht⟩ := exists_ne (1 : ℝ≥0ˣ)
   exact ⟨σ t, (hσ t).trans_ne ht⟩
 
-/-- Paper: Equation (3.1.1.2), p. 119. The abscissa of a norm twist of a unitary
+/-- Paper: Equation (3.1.1.2), p. 85. The abscissa of a norm twist of a unitary
 character of J_S is the real part of the exponent. -/
 private theorem sLocal_abscissa_chart (χ : PontryaginDual Jₛ) (s : ℂ) :
     quasiCharacterAbscissa mₛ (isProperMap_sIdeleQuotientNorm F S) sIdeleQuotientNorm_ne_one'
@@ -2508,7 +2623,7 @@ private theorem sLocal_abscissa_chart (χ : PontryaginDual Jₛ) (s : ℂ) :
   quasiCharacterAbscissa_of_unitary_twist mₛ (isProperMap_sIdeleQuotientNorm F S) _ _ χ s
     (fun _ ↦ rfl)
 
-/-- Paper: §3.1.1, p. 119. If two norm-twist charts pass through the same
+/-- Paper: §3.1.1, p. 84. If two norm-twist charts pass through the same
 quasi-character, adding the same increment to both coordinates gives the same
 quasi-character again. -/
 private theorem sLocal_chart_add_of_eq {χ χ' : PontryaginDual Jₛ} {s s' : ℂ}
@@ -2522,7 +2637,7 @@ private theorem sLocal_chart_add_of_eq {χ χ' : PontryaginDual Jₛ} {s s' : �
   change (χ g : ℂ) * (modℂ[mₛ, g]) ^ (s + z) = (χ' g : ℂ) * (modℂ[mₛ, g]) ^ (s' + z)
   rw [Complex.cpow_add _ _ hn, Complex.cpow_add _ _ hn, ← mul_assoc, ← mul_assoc, hg]
 
-/-- Paper: Equation (3.1.1.4), p. 119. Duality in the norm-twist coordinate
+/-- Paper: Equation (3.1.1.4), p. 86. Duality in the norm-twist coordinate
 takes the inverse unitary character and reflects the exponent. -/
 private theorem sLocal_dual_chart (χ : PontryaginDual Jₛ) (s : ℂ) :
     dualQuasiCharacter mₛ hmₛ (chartₛ(χ) s) = chartₛ(χ⁻¹) (1 - s) := by
@@ -2554,7 +2669,7 @@ private theorem sLocal_eq_of_meromorphicNFOn {G H : ℂ → ℂ}
   exact (((hG (mem_univ s)).eventuallyEq_nhdsNE_iff_eventuallyEq_nhds (hH (mem_univ s))).mp
     hNear).eq_of_nhds
 
-/-- Paper: Theorem 3.3.1.1(1)(b), p. 129. Chart continuations of the zeta integral
+/-- Paper: Theorem 3.3.1.1(1)(b), p. 99. Chart continuations of the zeta integral
 agree wherever two norm-twist charts pass through the same quasi-character. -/
 private theorem sLocalIdelicZetaIntegral_chartContinuation_eq (f : ℬ(Aₛ))
     {χ χ' : PontryaginDual Jₛ} {G G' : ℂ → ℂ}
@@ -2578,7 +2693,7 @@ private theorem sLocalIdelicZetaIntegral_chartContinuation_eq (f : ℬ(Aₛ))
   change G' (s + (s' - s)) = G' s'
   rw [add_sub_cancel]
 
-/-- Paper: Theorem 3.3.1.1(1)(b), p. 129. In each norm-twist coordinate, the zeta integral
+/-- Paper: Theorem 3.3.1.1(1)(b), p. 99. In each norm-twist coordinate, the zeta integral
 on the right half-plane and the correcting factor times the dual zeta integral on the
 half-plane left of one glue to a function with a normal-form meromorphic continuation. -/
 private theorem sLocalIdelicZetaIntegral_exists_chartContinuation (f : ℬ(Aₛ))
@@ -2630,7 +2745,7 @@ private theorem sLocalIdelicZetaIntegral_exists_chartContinuation (f : ℬ(Aₛ)
     toMeromorphicNFAt_eq_self.mpr ((hZan s hs).congr (hMZ s hs).symm).meromorphicNFAt]
   exact if_pos hs
 
-/-- Paper: Equation (3.1.1.2), p. 119. Every quasi-character of J_S is a norm twist of a
+/-- Paper: Equation (3.1.1.2), p. 85. Every quasi-character of J_S is a norm twist of a
 unitary character, with real exponent its abscissa. -/
 private theorem sLocal_exists_chart (c : Xₛ) :
     ∃ (χ : PontryaginDual Jₛ) (s : ℂ), c = chartₛ(χ) s := by
@@ -2665,7 +2780,7 @@ private theorem sLocal_exists_chart (c : Xₛ) :
   rw [PontryaginDual.one_apply, Circle.coe_one, one_mul, mul_assoc, ← Complex.cpow_add _ _ hn,
     neg_add_cancel, Complex.cpow_zero, mul_one]
 
-/-- Paper: Theorem 3.3.1.1(1)(b), p. 129. The zeta integral has a unique
+/-- Paper: Theorem 3.3.1.1(1)(b), p. 99. The zeta integral has a unique
 meromorphic continuation in normal form on each norm-twist coordinate. -/
 theorem sLocalIdelicZetaIntegral_exists_continuation (f : ℬ(Aₛ)) :
     ∃! Z : Xₛ → ℂ, (∀ χ : PontryaginDual Jₛ,
@@ -2686,24 +2801,24 @@ theorem sLocalIdelicZetaIntegral_exists_continuation (f : ℬ(Aₛ)) :
     refine sLocal_eq_of_meromorphicNFOn (hZ'NF (χc c)) (hGNF (χc c)) (fun z hz ↦ ?_) (sc c)
     exact (hZ'eq ⟨χc c, z, hz, rfl⟩).trans (hGeq _ z hz).symm
 
-/-- Paper: Theorem 3.3.1.1(1)(b), p. 129. The S-local Z-function is the
+/-- Paper: Theorem 3.3.1.1(1)(b), p. 99. The S-local Z-function is the
 meromorphic continuation of the zeta integral. -/
 def sLocalIdelicZFunction (f : ℬ(Aₛ)) : Xₛ → ℂ :=
   (sLocalIdelicZetaIntegral_exists_continuation f).exists.choose
 
-/-- Paper: Theorem 3.3.1.1(1)(b), p. 129. On the half-plane of convergence,
+/-- Paper: Theorem 3.3.1.1(1)(b), p. 99. On the half-plane of convergence,
 the continuation agrees with the defining integral. -/
 theorem sLocalIdelicZFunction_eq_integral (f : ℬ(Aₛ)) :
     EqOn (sLocalIdelicZFunction f) (sLocalIdelicZetaIntegral f) positive :=
   (sLocalIdelicZetaIntegral_exists_continuation f).exists.choose_spec.2
 
-/-- Paper: Theorem 3.3.1.1(1)(b), p. 129. The S-local Z-function is
+/-- Paper: Theorem 3.3.1.1(1)(b), p. 99. The S-local Z-function is
 meromorphic in normal form in each norm-twist coordinate. -/
 theorem sLocalIdelicZFunction_meromorphic (f : ℬ(Aₛ)) (χ : PontryaginDual Jₛ) :
     MeromorphicNFOn (fun s ↦ sLocalIdelicZFunction f (chartₛ(χ) s)) univ :=
   (sLocalIdelicZetaIntegral_exists_continuation f).exists.choose_spec.1 χ
 
-/-- Paper: Theorem 3.3.1.1(1)(b), p. 129. Every pole of the Z-function
+/-- Paper: Theorem 3.3.1.1(1)(b), p. 99. Every pole of the Z-function
 lies at a pole of the correcting factor and has at most its pole order. -/
 theorem sLocalIdelicZFunction_poles (f : ℬ(Aₛ)) (χ : PontryaginDual Jₛ) (s : ℂ) :
     min 0 (meromorphicOrderAt (fun z ↦ sLocalRhoFactor (chartₛ(χ) z)) s) ≤
@@ -2739,81 +2854,9 @@ theorem sLocalIdelicZFunction_poles (f : ℬ(Aₛ)) (χ : PontryaginDual Jₛ) (
   exact (min_le_right _ _).trans (le_add_of_nonneg_right hD.meromorphicOrderAt_nonneg)
 
 local notation "diagₛ" => sProjectedDiagonal F S
-
-/-- Paper: Equation (3.1.2.1), p. 120. The projected diagonal S-units are closed in the
-S-ideles. -/
-theorem isClosed_sProjectedDiagonal : IsClosed (diagₛ : Set Iₛ) := by
-  let p := (adeleProjection F S).comp (integralAdelesOutside F S).subtype
-  let d := p.comp (integralAdeleDiagonal F S)
-  obtain ⟨hd, hc, _⟩ := sAdele_additive_quotient F S
-  rw [sProjectedDiagonal, MonoidHom.map_range]
-  exact isClosed_range_unitsMap d.toMonoidHom hd hc
-
-/-- Paper: Equation (3.1.2.1), p. 120. The projected diagonal S-units are discrete, since
-they lie in the discrete diagonal S-integers. -/
-theorem discreteTopology_sProjectedDiagonal : DiscreteTopology (diagₛ : Subgroup Iₛ) := by
-  let p := (adeleProjection F S).comp (integralAdelesOutside F S).subtype
-  let d := p.comp (integralAdeleDiagonal F S)
-  obtain ⟨hd, -, hdisc, _⟩ := sAdele_additive_quotient F S
-  let : DiscreteTopology (Set.range d) := isDiscrete_iff_discreteTopology.mp hdisc
-  let f : (diagₛ : Subgroup Iₛ) → Set.range d := fun x ↦ ⟨x.val.val, by
-    obtain ⟨_, ⟨u, rfl⟩, hx⟩ := x.prop
-    exact ⟨u.val, by rw [← hx]; rfl⟩⟩
-  exact .of_continuous_injective (f := f)
-    (continuous_induced_rng.2 (Units.continuous_val.comp continuous_subtype_val))
-    (fun x y h ↦ Subtype.ext (Units.ext (congrArg Subtype.val h)))
-
-/-- Paper: Definition A.3.4.1(2), p. 561. The S-local multiplicative Tamagawa measure is
-regular. -/
-theorem sMultiplicativeTamagawaMeasure_regular : (μₛ).Regular := by
-  let (v : S) : ProperSpace (v.val.adicCompletion F) := properSpace_adicCompletion v.val
-  let (w : InfinitePlace F) : SecondCountableTopology w.Completion :=
-    (InfinitePlace.Completion.isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
-  have hind := (sIdeleGroup_description F S).1
-  have hemb : Topology.IsEmbedding (Units.val : Iₛ → Aₛ) := ⟨hind, Units.val_injective⟩
-  let : SecondCountableTopology Aₛ := inferInstanceAs (SecondCountableTopology
-    (((w : InfinitePlace F) → w.Completion) × ((v : S) → v.val.adicCompletion F)))
-  let : TopologicalSpace.MetrizableSpace Aₛ := inferInstanceAs (TopologicalSpace.MetrizableSpace
-    (((w : InfinitePlace F) → w.Completion) × ((v : S) → v.val.adicCompletion F)))
-  let : SecondCountableTopology Iₛ := hind.secondCountableTopology
-  let : TopologicalSpace.MetrizableSpace Iₛ := hemb.metrizableSpace
-  let : LocallyCompactSpace Iₛ := (sIdeleGroup_description F S).2.2.1
-  let : BorelSpace Iₛ := sIdeleGroup_borelSpace
-  let := sMultiplicativeTamagawaMeasure_isHaarMeasure (F := F) (S := S)
-  infer_instance
-
-/-- Paper: Theorem 3.3.1.1(2), p. 129. Weil's formula with counting measure
-on the diagonal S-units determines the quotient Tamagawa measure. -/
-theorem sLocalQuotientTamagawaMeasure_existsUnique :
-    ∃! ν : Measure Jₛ, IsWeilQuotientMeasure _ μₛ Measure.count ν := by
-  let : T2Space Iₛ := (sIdeleGroup_description F S).2.1
-  let : LocallyCompactSpace Iₛ := (sIdeleGroup_description F S).2.2.1
-  let : BorelSpace Iₛ := sIdeleGroup_borelSpace
-  let := sMultiplicativeTamagawaMeasure_isHaarMeasure (F := F) (S := S)
-  let := sMultiplicativeTamagawaMeasure_regular (F := F) (S := S)
-  let : DiscreteTopology (diagₛ : Subgroup Iₛ) := discreteTopology_sProjectedDiagonal
-  let : (Measure.count : Measure (diagₛ : Subgroup Iₛ)).IsHaarMeasure :=
-    count_isHaarMeasure_of_discreteTopology
-  let : (Measure.count : Measure (diagₛ : Subgroup Iₛ)).Regular :=
-    count_regular_of_discreteTopology
-  exact weilQuotientMeasure_existsUnique _ isClosed_sProjectedDiagonal μₛ Measure.count
-
-/-- Paper: Equation (3.3.1.4), p. 129. The measure on the S-idele quotient
-is Weil's quotient measure for the product measure and counting measure.
-Deviation: The quotient here is J as specified in §3.3.1 and §3.1.2. -/
-def sLocalQuotientTamagawaMeasure (F : Type*) [Field F] [NumberField F]
-    (S : Finset (HeightOneSpectrum (𝓞 F))) : Measure (SIdeleQuotient F S) :=
-  (sLocalQuotientTamagawaMeasure_existsUnique (F := F) (S := S)).exists.choose
-
 local notation "μJ" => sLocalQuotientTamagawaMeasure F S
 
-/-- Paper: Theorem 3.3.1.1(2), p. 129. The quotient measure satisfies the
-Weil normalization for integrals against the product measure on the S-ideles. -/
-theorem sLocalQuotientTamagawaMeasure_isWeil :
-    IsWeilQuotientMeasure _ μₛ Measure.count μJ :=
-  (sLocalQuotientTamagawaMeasure_existsUnique (F := F) (S := S)).exists.choose_spec
-
-/-- Paper: Equation (3.3.1.4), p. 129. The theta Mellin integral weights
+/-- Paper: Equation (3.3.1.4), p. 100. The theta Mellin integral weights
 the S-local theta function by the quasi-character on the S-idele quotient. -/
 def sLocalThetaMellinIntegral (f : ℬ(Aₛ)) (c : Xₛ) : ℂ :=
   ∫ g : Jₛ, sLocalAdelicThetaOnClasses F S f g * c g ∂μJ
@@ -2872,20 +2915,20 @@ private theorem sLocalThetaMellin_unfold (f : ℬ(Aₛ)) (c : Xₛ) (hc : c ∈ 
   rw [show lcaCosetIntegral H Measure.count φ = _ from funext hfibre] at hW
   exact ⟨hW.2.1, hW.2.2.symm⟩
 
-/-- Paper: Theorem 3.3.1.1(2)–(3), p. 129. The theta Mellin integral
+/-- Paper: Equation (3.3.1.6), p. 100. The theta Mellin integral
 unfolds to the zeta integral on the positive half-plane. -/
 theorem sLocalThetaMellinIntegral_eq_zeta (f : ℬ(Aₛ)) :
     EqOn (sLocalThetaMellinIntegral f) (sLocalIdelicZetaIntegral f) positive := by
   intro c hc
   exact (sLocalThetaMellin_unfold f c hc).2
 
-/-- Paper: Theorem 3.3.1.1(2), p. 129. The theta Mellin integrand is
+/-- Paper: Theorem 3.3.1.1(2), p. 99. The theta Mellin integrand is
 absolutely integrable on the positive half-plane. -/
 theorem sLocalThetaMellinIntegral_integrable (f : ℬ(Aₛ)) (c : Xₛ) (hc : c ∈ positive) :
     Integrable (fun g : Jₛ ↦ sLocalAdelicThetaOnClasses F S f g * c g) μJ := by
   exact (sLocalThetaMellin_unfold f c hc).1
 
-/-- Paper: Theorem 3.3.1.1(2) and Remark 3.3.1.2, p. 129. The theta Mellin
+/-- Paper: Remark 3.3.1.2, p. 100. The theta Mellin
 integral converges uniformly on compact subsets under norm-band truncation.
 Deviation: The positive band widths are indexed by n + 1. -/
 theorem sLocalThetaMellinIntegral_tendstoUniformlyOn (f : ℬ(Aₛ))
@@ -2916,7 +2959,7 @@ theorem sLocalThetaMellinIntegral_tendstoUniformlyOn (f : ℬ(Aₛ))
   rw [norm_mul, Circle.norm_coe, one_mul]
   exact Complex.norm_cpow_eq_rpow_re_of_pos (NNReal.coe_pos.mpr (Units.zero_lt _)) _
 
-/-- Paper: Theorem 3.3.1.1(2), p. 129. The theta Mellin integral is
+/-- Paper: Theorem 3.3.1.1(2), p. 99. The theta Mellin integral is
 holomorphic on the positive half-plane in each norm-twist coordinate. -/
 theorem sLocalThetaMellinIntegral_analyticOn (f : ℬ(Aₛ)) (χ : PontryaginDual Jₛ) :
     AnalyticOnNhd ℂ (fun s ↦ sLocalThetaMellinIntegral f (chartₛ(χ) s)) rightHalf := by
@@ -2926,188 +2969,21 @@ theorem sLocalThetaMellinIntegral_analyticOn (f : ℬ(Aₛ)) (χ : PontryaginDua
 
 local notation "normProduct(" τ ")" =>
   (fun x : J₁ × ℝ≥0ˣ ↦ (x.1 : Jₛ) * classOf (τ x.2))
-
-/-- Paper: Theorem 3.3.1.1(3), p. 129. The product of Haar measure on
-the norm-one group with dt/t transports to the quotient Tamagawa measure. -/
-theorem sLocalNormOneQuotientMeasure_existsUnique :
-    ∃! ν : Measure J₁, ν.IsHaarMeasure ∧ ν.Regular ∧
-      ∀ τ : ℝ≥0ˣ →ₜ* Iₛ, RightInverse τ (sIdeleNorm F S) →
-        (ν.prod positiveRealHaar).map (normProduct(τ)) = μJ := by
-  -- Topology and measurability of the S-ideles and their quotient.
-  let (v : S) : ProperSpace (v.val.adicCompletion F) := properSpace_adicCompletion v.val
-  let (w : InfinitePlace F) : SecondCountableTopology w.Completion :=
-    (InfinitePlace.Completion.isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
-  have hind := (sIdeleGroup_description F S).1
-  let : SecondCountableTopology Aₛ := inferInstanceAs (SecondCountableTopology
-    (((w : InfinitePlace F) → w.Completion) × ((v : S) → v.val.adicCompletion F)))
-  let : SecondCountableTopology Iₛ := hind.secondCountableTopology
-  let : T2Space Iₛ := (sIdeleGroup_description F S).2.1
-  let : LocallyCompactSpace Iₛ := (sIdeleGroup_description F S).2.2.1
-  have : IsClosed (diagₛ : Set Iₛ) := isClosed_sProjectedDiagonal
-  have : BorelSpace Jₛ := ⟨rfl⟩
-  have : BorelSpace J₁ := ⟨rfl⟩
-  have hmc : Continuous mₛ := hmₛ
-  have : CompactSpace J₁ := isCompact_iff_compactSpace.mp
-    ((isProperMap_sIdeleQuotientNorm F S).isCompact_preimage isCompact_singleton)
-  have : BorelSpace ℝ≥0ˣ := borelSpace_units_of_continuousInv₀ ℝ≥0
-  have : SecondCountableTopology ℝ≥0ˣ := Units.isEmbedding_val₀.secondCountableTopology
-  have : positiveRealHaar.IsHaarMeasure := positiveRealHaar_isHaarMeasure
-  have hμJ := sLocalQuotientTamagawaMeasure_isWeil (F := F) (S := S)
-  have : (μJ).IsHaarMeasure := hμJ.1
-  -- Probability Haar measure on the compact norm-one group.
-  let ν₀ : Measure J₁ := Measure.haarMeasure ⊤
-  have hν₀ : ν₀ univ = 1 := Measure.haarMeasure_self
-  -- A norm section through one infinite place.
-  obtain ⟨w⟩ := (inferInstance : Nonempty (InfinitePlace F))
-  let s := singlePlaceIdeleNormSection F w
-  let p := Units.map (adeleProjection F S).toMonoidHom
-  have hp : Continuous p := (continuous_fst.prodMk (continuous_pi fun v : S ↦
-    (RestrictedProduct.continuous_eval v.val).comp continuous_snd)).units_map _
-  let τ₀ : ℝ≥0ˣ →ₜ* Iₛ := ⟨p.comp s, hp.comp (singlePlaceIdeleNormSection_continuous F w)⟩
-  have hτ₀ : RightInverse τ₀ (sIdeleNorm F S) := by
-    intro t
-    let A := integralAdelesOutside F S
-    have hmem (u : ℝ≥0ˣ) : (s u).val ∈ A := by
-      simp only [A, integralAdelesOutside, Subring.mem_iInf]
-      intro v _
-      exact (v.adicCompletionIntegers F).one_mem
-    have ht : s t ∈ A.toSubmonoid.units :=
-      ⟨hmem t, by
-        change ((s t)⁻¹).val ∈ A
-        rw [← map_inv]
-        exact hmem t⁻¹⟩
-    let g := A.toSubmonoid.unitsEquivUnitsType ⟨s t, ht⟩
-    exact ((sIdeleNorm_spec F S).1 g).symm.trans (singlePlaceIdeleNormSection_rightInverse F w t)
-  -- For each section, multiplication identifies the product with the quotient.
-  have hnorm (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) (t : ℝ≥0ˣ) :
-      mₛ (classOf (τ t)) = t := (sIdeleQuotientNorm_mk F S (τ t)).trans (hτ t)
-  let E (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) : (J₁ × ℝ≥0ˣ) ≃ₜ* Jₛ :=
-    { toFun := normProduct(τ)
-      invFun := fun y ↦ (⟨y * (classOf (τ (mₛ y)))⁻¹, by
-        rw [MonoidHom.mem_ker, map_mul, map_inv, hnorm τ hτ, mul_inv_cancel]⟩, mₛ y)
-      left_inv := fun x ↦ by
-        have hk : mₛ (x.1 : Jₛ) = 1 := x.1.property
-        have hx : mₛ ((x.1 : Jₛ) * classOf (τ x.2)) = x.2 := by
-          rw [map_mul, hk, one_mul, hnorm τ hτ]
-        refine Prod.ext (Subtype.ext ?_) hx
-        change (x.1 : Jₛ) * classOf (τ x.2) *
-          (classOf (τ (mₛ ((x.1 : Jₛ) * classOf (τ x.2)))))⁻¹ = x.1
-        rw [hx, mul_inv_cancel_right]
-      right_inv := fun y ↦ by simp
-      map_mul' := fun x y ↦ by
-        change ((x.1 * y.1 : J₁) : Jₛ) * classOf (τ (x.2 * y.2)) =
-          ((x.1 : Jₛ) * classOf (τ x.2)) * ((y.1 : Jₛ) * classOf (τ y.2))
-        rw [map_mul, QuotientGroup.mk_mul, Subgroup.coe_mul]
-        exact mul_mul_mul_comm _ _ _ _
-      continuous_toFun := by
-        have : Continuous (classOf) := QuotientGroup.continuous_mk
-        fun_prop
-      continuous_invFun := by
-        have : Continuous (classOf) := QuotientGroup.continuous_mk
-        refine Continuous.prodMk (Continuous.subtype_mk ?_ _) hmc
-        exact continuous_id.mul ((this.comp (τ.continuous.comp hmc)).inv) }
-  let M (τ : ℝ≥0ˣ →ₜ* Iₛ) : Measure Jₛ := (ν₀.prod positiveRealHaar).map (normProduct(τ))
-  have hMH (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) : (M τ).IsHaarMeasure :=
-    (E τ hτ).isHaarMeasure_map (ν₀.prod positiveRealHaar)
-  -- The band of norms between one and e has mass one for each of these measures.
-  let T : Set ℝ≥0ˣ := {t | ((t.val : ℝ≥0) : ℝ) ∈ Icc 1 (Real.exp 1)}
-  have hTm : MeasurableSet T :=
-    (NNReal.continuous_coe.comp Units.continuous_val).measurable measurableSet_Icc
-  have hPRT : positiveRealHaar T = 1 := by
-    let T₀ : ℝ≥0ˣ := Units.mk0 (Real.exp 1).toNNReal (by positivity)
-    have hT₀ : ((T₀.val : ℝ≥0) : ℝ) = Real.exp 1 := Real.coe_toNNReal _ (Real.exp_pos 1).le
-    have h := positiveRealHaar_interval T₀ (by rw [hT₀]; exact Real.one_le_exp zero_le_one)
-    rw [hT₀, Real.log_exp, ENNReal.ofReal_one] at h
-    exact h
-  let B : Set Jₛ := mₛ ⁻¹' T
-  have hBm : MeasurableSet B := hmc.measurable hTm
-  have hMB (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) : M τ B = 1 := by
-    have hφ : Continuous (normProduct(τ)) := (E τ hτ).continuous
-    rw [Measure.map_apply hφ.measurable hBm]
-    have hpre : normProduct(τ) ⁻¹' B = univ ×ˢ T := by
-      ext ⟨k, t⟩
-      have hk : mₛ (k : Jₛ) = 1 := k.property
-      change mₛ ((k : Jₛ) * classOf (τ t)) ∈ T ↔ _
-      rw [map_mul, hk, one_mul, hnorm τ hτ]
-      simp
-    rw [hpre, Measure.prod_prod, hν₀, one_mul, hPRT]
-  -- Every such measure is the same multiple of the quotient Tamagawa measure.
-  have hscale (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) :
-      μJ = μJ B • M τ := by
-    have := hMH τ hτ
-    have h := Measure.isMulLeftInvariant_eq_smul μJ (M τ)
-    have hB := congrArg (fun ν : Measure Jₛ ↦ ν B) h
-    simp only [smul_apply, ENNReal.smul_def, smul_eq_mul, hMB τ hτ, mul_one] at hB
-    rw [hB, ← ENNReal.smul_def]
-    exact h
-  have hTcpt : IsCompact T := by
-    let h := Nonneg.unitsHomeomorphPos ℝ
-    have hK : IsCompact {y : {x : ℝ // 0 < x} | y.val ∈ Icc 1 (Real.exp 1)} := by
-      rw [Topology.IsEmbedding.subtypeVal.isCompact_iff]
-      convert isCompact_Icc (a := (1 : ℝ)) (b := Real.exp 1) using 1
-      ext x
-      constructor
-      · rintro ⟨y, hy, rfl⟩
-        exact hy
-      · intro hx
-        exact ⟨⟨x, by linarith [hx.1]⟩, hx, rfl⟩
-    have hTeq : T = h ⁻¹' {y | y.val ∈ Icc 1 (Real.exp 1)} := rfl
-    rw [hTeq, ← h.image_symm]
-    exact hK.image h.symm.continuous
-  have hBtop : μJ B ≠ ⊤ :=
-    ((isProperMap_sIdeleQuotientNorm F S).isCompact_preimage hTcpt).measure_lt_top.ne
-  have hB0 : μJ B ≠ 0 := by
-    intro h
-    have h' := hscale τ₀ hτ₀
-    rw [h, zero_smul] at h'
-    exact NeZero.ne μJ h'
-  have hmap (c : ENNReal) (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S)) :
-      ((c • ν₀).prod positiveRealHaar).map (normProduct(τ)) = c • M τ := by
-    have hφ : Continuous (normProduct(τ)) := (E τ hτ).continuous
-    rw [Measure.prod_smul_left, Measure.map_smul _ hφ.aemeasurable]
-  refine ⟨μJ B • ν₀, ⟨Measure.IsHaarMeasure.smul _ hB0 hBtop, Measure.Regular.smul hBtop,
-    fun τ hτ ↦ (hmap _ τ hτ).trans (hscale τ hτ).symm⟩, ?_⟩
-  rintro ν' ⟨hν'H, hν'R, hν'⟩
-  have : SecondCountableTopology J₁ := TopologicalSpace.Subtype.secondCountableTopology _
-  have h := Measure.isMulLeftInvariant_eq_smul ν' ν₀
-  have hm' := hν' τ₀ hτ₀
-  rw [h, ENNReal.smul_def, hmap _ τ₀ hτ₀] at hm'
-  have hd := congrArg (fun ν : Measure Jₛ ↦ ν B) hm'
-  simp only [smul_apply, hMB τ₀ hτ₀, smul_eq_mul, mul_one] at hd
-  rw [h, ENNReal.smul_def, hd]
-
-/-- Paper: Theorem 3.3.1.1(3), p. 129. Normalize Haar measure on the
-norm-one S-idele quotient by splitting the quotient measure against dt/t. -/
-def sLocalNormOneQuotientMeasure (F : Type*) [Field F] [NumberField F]
-    (S : Finset (HeightOneSpectrum (𝓞 F))) : Measure (sIdeleQuotientNorm F S).ker :=
-  (sLocalNormOneQuotientMeasure_existsUnique (F := F) (S := S)).exists.choose
-
 local notation "μJ₁" => sLocalNormOneQuotientMeasure F S
 
-/-- Paper: Theorem 3.3.1.1(3), p. 129. Multiplication using any norm
-section pushes the product with dt/t to the quotient Tamagawa measure. -/
-theorem sLocalNormOneQuotientMeasure_normProduct :
-    (μJ₁).IsHaarMeasure ∧ ∀ τ : ℝ≥0ˣ →ₜ* Iₛ, RightInverse τ (sIdeleNorm F S) →
-      ((μJ₁).prod positiveRealHaar).map (normProduct(τ)) = μJ :=
-  have h := (sLocalNormOneQuotientMeasure_existsUnique (F := F) (S := S)).exists.choose_spec
-  ⟨h.1, h.2.2⟩
-
 section Homogeneous
-
-local instance : Measure.IsHaarMeasure μJ₁ :=
-  (sLocalNormOneQuotientMeasure_normProduct (F := F) (S := S)).1
 
 local notation "ωOf(" χ ")" => (χ : PontryaginDual Jₛ).comp
   (⟨Subgroup.subtype (mₛ).ker, continuous_subtype_val⟩ : J₁ →ₜ* Jₛ)
 local notation "radial[" τ "," f "," χ "," s "]" => (fun t : ℝ≥0ˣ ↦
-  sLocalHomogeneousAdelicTheta F S μJ₁ (ωOf(χ)) f (classOf (τ t)) * chartₛ(χ) s (classOf (τ t)))
+  sLocalHomogeneousAdelicTheta F S (ωOf(χ)) f (classOf (τ t)) * chartₛ(χ) s (classOf (τ t)))
 
-/-- Paper: Equation (3.3.1.5), p. 129. The radial Mellin integral is the
+/-- Paper: Equation (3.3.1.5), p. 100. The radial Mellin integral is the
 dt/t integral of the homogeneous theta term times the section's character. -/
 def sLocalRadialMellinIntegral (τ : ℝ≥0ˣ →ₜ* Iₛ) (f : ℬ(Aₛ)) (χ : PontryaginDual Jₛ) (s : ℂ) : ℂ :=
   ∫ t : ℝ≥0ˣ, radial[τ, f, χ, s] t ∂positiveRealHaar
 
-/-- Paper: Theorem 3.3.1.1(3), p. 129. On the positive half-plane the
+/-- Paper: Theorem 3.3.1.1(3), p. 99. On the positive half-plane the
 radial integral agrees with the quotient theta Mellin integral. -/
 theorem sLocalRadialMellinIntegral_eq_theta
     (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S))
@@ -3163,7 +3039,7 @@ theorem sLocalRadialMellinIntegral_eq_theta
       c (classOf (τ t))
   rw [map_mul c, hker, mul_assoc, mul_comm h.val]
 
-/-- Paper: Theorem 3.3.1.1(3), p. 129. The radial Mellin integrand is
+/-- Paper: Theorem 3.3.1.1(3), p. 99. The radial Mellin integrand is
 absolutely integrable for each positive abscissa. -/
 theorem sLocalRadialMellinIntegral_integrable
     (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S))
@@ -3214,36 +3090,100 @@ theorem sLocalRadialMellinIntegral_integrable
       c (classOf (τ t))
   rw [map_mul c, hker, mul_assoc, mul_comm h.val]
 
-/-- Paper: Theorem 3.3.1.1(3) and Remark 3.3.1.2, p. 129. The radial integral
-truncated to closed norm bands converges uniformly on compact subsets of each
-positive component.
-Deviation: The compact sets are taken in a fixed norm-twist component. -/
+/-- Paper: Theorem 3.3.1.1(3), p. 99. The unitary character indexing the homogeneous
+theta integral is the restriction of the quasi-character to the norm-one subgroup. -/
+def sLocalNormOneRestriction (c : Xₛ) : PontryaginDual J₁ :=
+  ((sIdeleQuotient_quasiCharacterParametrization F S (sIdeleQuotientNormSection F S)
+    (sIdeleQuotientNormSection_rightInverse F S)).choose c).2
+
+/-- Paper: Theorem 3.3.1.1(3), p. 99. At a norm-one class the unitary restriction
+has the same complex value as the original quasi-character. -/
+theorem sLocalNormOneRestriction_apply (c : Xₛ) (h : J₁) :
+    (sLocalNormOneRestriction c h : ℂ) = c h.val :=
+  ((sIdeleQuotient_quasiCharacterParametrization F S _
+    (sIdeleQuotientNormSection_rightInverse F S)).choose_spec c).2 h
+
+/-- Paper: Remark 3.3.1.2, p. 100. Truncating the radial integral (3.3.1.5) to
+closed intervals converges uniformly over every compact subset of the positive
+quasi-character space, using each character's own norm-one restriction. -/
 theorem sLocalRadialMellinIntegral_tendstoUniformlyOn
     (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S))
-    (f : ℬ(Aₛ)) (χ : PontryaginDual Jₛ)
-    (K : Set ℂ) (hK : IsCompact K) (hKpos : K ⊆ rightHalf) :
-    TendstoUniformlyOn (fun (n : ℕ) s ↦
-      ∫ t in band[MonoidHom.id ℝ≥0ˣ, n], radial[τ, f, χ, s] t ∂positiveRealHaar)
-      (sLocalRadialMellinIntegral (F := F) (S := S) τ f χ) atTop K := by
+    (f : ℬ(Aₛ)) (K : Set Xₛ) (hK : IsCompact K) (hKpos : K ⊆ positive) :
+    let integrand (c : Xₛ) (t : ℝ≥0ˣ) :=
+      sLocalHomogeneousAdelicTheta F S (sLocalNormOneRestriction c) f (classOf (τ t)) *
+        c (classOf (τ t))
+    TendstoUniformlyOn (fun (n : ℕ) c ↦
+      ∫ t in band[MonoidHom.id ℝ≥0ˣ, n], integrand c t ∂positiveRealHaar)
+      (fun c ↦ ∫ t, integrand c t ∂positiveRealHaar) atTop K := by
+  intro integrand
+  let : BorelSpace Jₛ := ⟨rfl⟩
+  let : BorelSpace J₁ := ⟨rfl⟩
   let : BorelSpace ℝ≥0ˣ := borelSpace_units_of_continuousInv₀ ℝ≥0
-  let r (t : ℝ≥0ˣ) : ℝ := t.val
-  let A (t : ℝ≥0ˣ) : ℂ := sLocalHomogeneousAdelicTheta F S μJ₁ (ωOf(χ)) f (classOf (τ t))
-  let C (s : ℂ) (t : ℝ≥0ˣ) : ℂ := chartₛ(χ) s (classOf (τ t))
-  let H (s : ℂ) (t : ℝ≥0ˣ) : ℂ := A t * C s t
-  have hr (t : ℝ≥0ˣ) : 0 < r t := NNReal.coe_pos.mpr (Units.zero_lt t)
-  have hm : Measurable r := (NNReal.continuous_coe.comp Units.continuous_val).measurable
-  have hI (s : ℂ) (hs : s ∈ K) : Integrable (H s) positiveRealHaar :=
-    sLocalRadialMellinIntegral_integrable (F := F) (S := S) τ hτ f χ s (hKpos hs)
-  have hC (s : ℂ) (t : ℝ≥0ˣ) : ‖C s t‖ = r t ^ s.re := by
-    change ‖(χ (classOf (τ t)) : ℂ) * (modℂ[mₛ, classOf (τ t)]) ^ s‖ = _
-    rw [norm_mul, Circle.norm_coe, one_mul, sIdeleQuotientNorm_mk F S (τ t), hτ t]
-    exact Complex.norm_cpow_eq_rpow_re_of_pos (hr t) s
-  have hN (s : ℂ) (_ : s ∈ K) (t : ℝ≥0ˣ) : ‖H s t‖ = ‖A t‖ * r t ^ s.re :=
-    (norm_mul (A t) (C s t)).trans (congrArg (‖A t‖ * ·) (hC s t))
-  exact tendstoUniformlyOn_mellinBands positiveRealHaar r hr hm (fun t ↦ ‖A t‖)
-    (fun t ↦ norm_nonneg (A t)) Complex.re H K hK Complex.continuous_re.continuousOn hI hN
+  let e : ℝ ≃ₜ ℝ≥0ˣ :=
+    Real.expOrderIso.toHomeomorph.trans (Nonneg.unitsHomeomorphPos ℝ).symm
+  have he (x : ℝ) : e x = Units.mk0 (Real.exp x).toNNReal (by positivity) := by
+    apply Units.ext
+    apply NNReal.eq
+    exact (Real.coe_toNNReal _ (Real.exp_pos x).le).symm
+  let : SigmaFinite positiveRealHaar := by
+    unfold positiveRealHaar
+    rw [← funext he]
+    exact e.toMeasurableEquiv.sigmaFinite_map
+  let (v : S) : ProperSpace (v.val.adicCompletion F) := properSpace_adicCompletion v.val
+  let (w : InfinitePlace F) : SecondCountableTopology w.Completion :=
+    (InfinitePlace.Completion.isometry_extensionEmbedding w).isEmbedding.secondCountableTopology
+  let : SecondCountableTopology Aₛ := inferInstanceAs (SecondCountableTopology
+    (((w : InfinitePlace F) → w.Completion) × ((v : S) → v.val.adicCompletion F)))
+  let : SecondCountableTopology Iₛ := (sIdeleGroup_description F S).1.secondCountableTopology
+  let : SecondCountableTopology Jₛ := inferInstance
+  let : CompactSpace J₁ := isCompact_iff_compactSpace.mp
+    ((isProperMap_sIdeleQuotientNorm F S).isCompact_preimage isCompact_singleton)
+  have hm : Measurable (normProduct(τ)) :=
+    (continuous_subtype_val.measurable.comp measurable_fst).mul
+      ((QuotientGroup.continuous_mk.comp τ.continuous).measurable.comp measurable_snd)
+  have hn (p : J₁ × ℝ≥0ˣ) : mₛ (normProduct(τ) p) = p.2 := by
+    change mₛ (p.1.val * classOf (τ p.2)) = p.2
+    rw [map_mul, MonoidHom.mem_ker.mp p.1.property, sIdeleQuotientNorm_mk F S, hτ, one_mul]
+  have hmap := (sLocalNormOneQuotientMeasure_normProduct (F := F) (S := S)).2 τ hτ
+  let G (c : Xₛ) (g : Jₛ) := sLocalAdelicThetaOnClasses F S f g * c g
+  have hrad (c : Xₛ) (hc : c ∈ positive) (T : Set ℝ≥0ˣ) (hT : MeasurableSet T) :
+      (∫ g in mₛ ⁻¹' T, G c g ∂μJ) = ∫ t in T, integrand c t ∂positiveRealHaar := by
+    have hpre : (normProduct(τ)) ⁻¹' (mₛ ⁻¹' T) = univ ×ˢ T := by
+      ext p
+      change mₛ (normProduct(τ) p) ∈ T ↔ p.1 ∈ univ ∧ p.2 ∈ T
+      simp only [hn, mem_univ, true_and]
+    have hprod : ((μJ₁).prod positiveRealHaar).restrict (univ ×ˢ T) =
+        (μJ₁).prod (positiveRealHaar.restrict T) := by
+      rw [← Measure.prod_restrict, Measure.restrict_univ]
+    have hi : Integrable (G c) (((μJ₁).prod positiveRealHaar).map (normProduct(τ))) := by
+      rw [hmap]
+      exact sLocalThetaMellinIntegral_integrable f c hc
+    have hj : Integrable (G c ∘ normProduct(τ)) ((μJ₁).prod (positiveRealHaar.restrict T)) :=
+      hprod ▸ (hi.comp_measurable hm).integrableOn
+    calc
+      _ = ∫ p, G c (normProduct(τ) p) ∂((μJ₁).prod (positiveRealHaar.restrict T)) := by
+        rw [← hmap, setIntegral_map ((hmₛ).measurable hT) hi.aestronglyMeasurable hm.aemeasurable,
+          hpre, hprod]
+      _ = ∫ t in T, (∫ h : J₁, G c (h.val * classOf (τ t)) ∂μJ₁) ∂positiveRealHaar :=
+        integral_prod_symm _ hj
+      _ = _ := by
+        refine integral_congr_ae (.of_forall fun t ↦ ?_)
+        dsimp only [integrand]
+        rw [sLocalHomogeneousAdelicTheta_apply, ← integral_mul_const]
+        refine integral_congr_ae (.of_forall fun h ↦ ?_)
+        change sLocalAdelicThetaOnClasses F S f (h.val * classOf (τ t)) *
+            c (h.val * classOf (τ t)) =
+          (sLocalAdelicThetaOnClasses F S f (classOf (τ t) * h.val) *
+            (sLocalNormOneRestriction c h : ℂ)) * c (classOf (τ t))
+        rw [map_mul c, sLocalNormOneRestriction_apply, mul_comm h.val, mul_assoc]
+  have hlim := sLocalThetaMellinIntegral_tendstoUniformlyOn f K hK hKpos
+  refine (hlim.congr (.of_forall fun n c hc ↦ ?_)).congr_right (fun c hc ↦ ?_)
+  · exact hrad c (hKpos hc) (band[MonoidHom.id ℝ≥0ˣ, n])
+      ((NNReal.continuous_coe.comp Units.continuous_val).measurable measurableSet_Icc)
+  · change (∫ g, G c g ∂μJ) = _
+    simpa only [preimage_univ, Measure.restrict_univ] using hrad c (hKpos hc) univ MeasurableSet.univ
 
-/-- Paper: Theorem 3.3.1.1(3), p. 129. The radial Mellin integral is
+/-- Paper: Theorem 3.3.1.1(3), p. 99. The radial Mellin integral is
 holomorphic on each positive norm-twist half-plane. -/
 theorem sLocalRadialMellinIntegral_analyticOn
     (τ : ℝ≥0ˣ →ₜ* Iₛ) (hτ : RightInverse τ (sIdeleNorm F S))
@@ -3333,12 +3273,6 @@ theorem sLocal_exists_real_test (c : Xₛ) (hc : c ∈ positive) :
     change (∫ g, G g ∂μₛ) = 0 at hz
     exact hp.ne' ((integral_re hG).trans (congrArg Complex.re hz))
 
-/-- Minus one is a diagonal S-unit. -/
-private theorem sLocal_classOf_neg_one : classOf (-1 : Iₛ) = 1 := by
-  refine (sIdeleQuotient_mk_eq_one F S _).2 ⟨-1, ?_⟩
-  apply Units.ext
-  simp
-
 /-- Plancherel inversion for the self-dual S-adelic measure identifies the
 second Fourier transform of a Schwartz test with reflection. -/
 theorem sLocal_fourier_inversion (f : ℬ(Aₛ)) (y : Aₛ) :
@@ -3387,9 +3321,8 @@ theorem sLocal_fourier_inversion (f : ℬ(Aₛ)) (y : Aₛ) :
   rw [ofAdd_neg, map_inv, Circle.coe_inv_eq_conj]
   exact congrArg (fun u : Circle ↦ star (u : ℂ)) (he x.toAdd y).symm
 
-/-- Paper: Proposition 3.3.1.5(1), p. 132. The product of the factors for
-dual quasi-characters is the value of the quasi-character at minus one.
-Deviation: Equality is in the codiscrete filter of each norm-twist coordinate. -/
+/-- Paper: Proposition 3.3.1.5(1), p. 104. The product of the factors for
+dual quasi-characters is the value of the quasi-character at minus one as a meromorphic identity. -/
 theorem sLocalRhoFactor_mul_dual (χ : PontryaginDual Jₛ) :
     ∀ᶠ s : ℂ in codiscrete ℂ,
       let c := chartₛ(χ) s
@@ -3484,10 +3417,8 @@ private theorem sLocal_zeta_conj (g : ℬ(Aₛ)) (u : Iₛ) (hu : classOf u = 1)
   rw [hg, QuotientGroup.mk_mul, hu, one_mul, sLocal_chart_conj]
   exact (star_mul' _ _).symm
 
-/-- Paper: Proposition 3.3.1.5(1), p. 132. Conjugating the quasi-character
-conjugates its factor and multiplies by the character at minus one.
-Deviation: The conjugate character uses the inverse unitary base and the
-conjugate exponent. Equality holds off a discrete set of exponents. -/
+/-- Paper: Proposition 3.3.1.5(1), p. 104. Conjugating the quasi-character
+conjugates its factor and multiplies by the character at minus one as a meromorphic identity. -/
 theorem sLocalRhoFactor_conj (χ : PontryaginDual Jₛ) :
     ∀ᶠ s : ℂ in codiscrete ℂ,
       sLocalRhoFactor (chartₛ(χ⁻¹) (star s)) =
@@ -3553,7 +3484,7 @@ private theorem sLocalRhoFactor_analyticOn (χ : PontryaginDual Jₛ) :
     simp_rw [he]
     exact (finiteLocalTateFactor_properties v.val).2 _ (finiteLocalTateFactor_spec v.val) η
 
-/-- Paper: Proposition 3.3.1.5(2), p. 132. On the critical line the correcting
+/-- Paper: Proposition 3.3.1.5(2), p. 104. On the critical line the correcting
 factor is regular. -/
 theorem sLocalRhoFactor_analyticAt_criticalLine (χ : PontryaginDual Jₛ)
     (s : ℂ) (hs : s.re = 1 / 2) :
@@ -3563,7 +3494,7 @@ theorem sLocalRhoFactor_analyticAt_criticalLine (χ : PontryaginDual Jₛ)
   rw [hs]
   norm_num
 
-/-- Paper: Proposition 3.3.1.5(2), p. 132. On the critical line the correcting
+/-- Paper: Proposition 3.3.1.5(2), p. 104. On the critical line the correcting
 factor has modulus one. -/
 theorem sLocalRhoFactor_norm_criticalLine (χ : PontryaginDual Jₛ)
     (s : ℂ) (hs : s.re = 1 / 2) :
@@ -3597,7 +3528,7 @@ theorem sLocalRhoFactor_norm_criticalLine (χ : PontryaginDual Jₛ)
   change ‖R s‖ = 1
   nlinarith [norm_nonneg (R s)]
 
-/-- Paper: Proposition 3.3.1.5(3), p. 132. Every complex derivative of the
+/-- Paper: Proposition 3.3.1.5(3), p. 104. Every complex derivative of the
 correcting factor is holomorphic on the positive half-plane. -/
 theorem sLocalRhoFactor_iteratedDeriv_analyticOn (χ : PontryaginDual Jₛ) (k : ℕ) :
     AnalyticOnNhd ℂ (iteratedDeriv k (fun z ↦ sLocalRhoFactor (chartₛ(χ) z))) rightHalf := by
@@ -3605,10 +3536,72 @@ theorem sLocalRhoFactor_iteratedDeriv_analyticOn (χ : PontryaginDual Jₛ) (k :
   apply AnalyticOnNhd.iterated_deriv _ k
   exact sLocalRhoFactor_analyticOn χ
 
--- TODO(paper-gap): The bound (3.3.1.11) omits the archimedean degrees when
--- multiplying local factors. For F = ℚ(i), no finite places, and k = 0, the
--- trivial chart at Re(s) = 1 has growth of order |Im(s)|, rather than |Im(s)|^1/2.
-
--- This pass ends before the definition of the partial Euler product (3.3.1.25), p. 134.
+/-- Paper: Remark 3.3.1.6, p. 107. Every unitary extension of the pullback to
+the open S-idele class group is unramified outside S and restricts back to
+the given character of the local quotient. -/
+theorem sLocal_character_extension_unramifiedOutside (χ : PontryaginDual Jₛ)
+    (χ' : PontryaginDual (IdeleClassGroup (𝓞 F) F))
+    (hχ' : ∀ x : SIdeleClassGroup F S,
+      χ' ((sIdeleClassGroup_openEmbedding F S).choose x) = χ (sIdeleClassGroupProjection F S x)) :
+    ∃ h : ideleClassNormTwist χ' 0 ∈ unramifiedOutside F S,
+      sIdeleRestriction F S ⟨ideleClassNormTwist χ' 0, h⟩ = chartₛ(χ) 0 := by
+  classical
+  let A := integralAdelesOutside F S
+  let p := Units.map ((adeleProjection F S).comp A.subtype).toMonoidHom
+  let C := ideleClassNormTwist χ' 0
+  have hvalue (u : Aˣ) :
+      C (QuotientGroup.mk (Units.map A.subtype.toMonoidHom u)) = (χ (classOf (p u)) : ℂ) := by
+    have h := hχ' (QuotientGroup.mk u)
+    rw [(sIdeleClassGroup_openEmbedding F S).choose_spec.2.2 u,
+      sIdeleClassGroupProjection_mk F S u] at h
+    change (χ' (QuotientGroup.mk (Units.map A.subtype.toMonoidHom u)) : ℂ) * _ ^ (0 : ℂ) = _
+    simpa only [Complex.cpow_zero, mul_one] using congrArg (fun z : Circle ↦ (z : ℂ)) h
+  -- A homomorphism into ideles with integral outside coordinates factors through Aˣ.
+  have hlift {B : Type _} [Group B] (f : B →* IdeleGroup (𝓞 F) F)
+      (hf : ∀ b v, v ∉ S → (f b).val.2 v ∈ v.adicCompletionIntegers F) (b : B) :
+      ∃ u : Aˣ, Units.map A.subtype.toMonoidHom u = f b := by
+    let φ : B →* A := ((Units.coeHom _).comp f).codRestrict A.toSubmonoid (by
+      intro b
+      change (f b).val ∈ integralAdelesOutside F S
+      simp only [integralAdelesOutside, Subring.mem_iInf]
+      intro v hv
+      exact hf b v hv)
+    exact ⟨φ.toHomUnits b, Units.ext rfl⟩
+  have hunram : C ∈ unramifiedOutside F S := by
+    apply (mem_unramifiedOutside_iff F S C).mpr
+    intro v hv x
+    let f := (IdeleGroup.ofAdicCompletion (𝓞 F) F v).comp
+      (Units.map (v.adicCompletionIntegers F).subtype.toMonoidHom)
+    have hfin (b) (w : Primes) (hw : w ≠ v) : (f b).val.2 w = 1 :=
+      RestrictedProduct.mulSingle_eq_of_ne _ _ hw
+    obtain ⟨u, hu⟩ := hlift f (fun b w _ ↦ by
+      by_cases hw : w = v
+      · subst w
+        change RestrictedProduct.mulSingle _ v (b.val : v.adicCompletion F) v ∈ _
+        rw [RestrictedProduct.mulSingle_eq_same]
+        exact b.val.property
+      · rw [hfin _ w hw]
+        exact one_mem _) x
+    have hpu : p u = 1 := by
+      change Units.map (adeleProjection F S).toMonoidHom (Units.map A.subtype.toMonoidHom u) = 1
+      rw [hu]
+      apply Units.ext
+      exact Prod.ext rfl (funext fun w ↦ hfin x w.val (fun h ↦ hv (h ▸ w.property)))
+    change C (QuotientGroup.mk (f x)) = 1
+    rw [← hu, hvalue, hpu, QuotientGroup.mk_one, map_one, Circle.coe_one]
+  refine ⟨hunram, ?_⟩
+  ext1 y
+  obtain ⟨g, rfl⟩ := QuotientGroup.mk_surjective y
+  rw [sIdeleRestriction_mk]
+  obtain ⟨u, hu⟩ := hlift (sIdeleInsertion F S) (fun b v hv ↦ by
+    rw [(sIdeleInsertion_apply F S b).2.2 v hv]
+    exact one_mem _) g
+  have hpu : p u = g := by
+    change Units.map (adeleProjection F S).toMonoidHom (Units.map A.subtype.toMonoidHom u) = g
+    rw [hu]
+    apply Units.ext
+    exact Prod.ext (sIdeleInsertion_apply F S g).1 (funext (sIdeleInsertion_apply F S g).2.1)
+  change C (QuotientGroup.mk (sIdeleInsertion F S g)) = (χ (classOf g) : ℂ) * _ ^ (0 : ℂ)
+  rw [← hu, hvalue, hpu, Complex.cpow_zero, mul_one]
 
 end RiemannMasullo

@@ -27,7 +27,7 @@ private theorem log_increment_le {x y : ℝ} (hx : 1 ≤ x) (hxy : x ≤ y) (hy 
 
 /-- Card 2. The logarithmically weighted sum of the untwisted half-Möbius coefficients through Y
 is bounded in absolute value by a constant times √(1 + log Y) for Y ≥ 1.
-Replacement for Titchmarsh (10.12.1), pp. 271–272, θ=0. -/
+Replacement for Titchmarsh (10.12.1), pp. 271–272 of the draft, θ=0. -/
 theorem untwisted_logSum : ∃ C > (0 : ℝ), ∀ Y : ℝ, 1 ≤ Y →
     |logSum 1 Y| ≤ C * Real.sqrt (1 + Real.log Y) := by
   obtain ⟨C, hC, hsum⟩ := spectralLineJet_selbergHalfMoebius_reciprocal_sum

@@ -5,8 +5,9 @@ public import Mathlib.Analysis.Distribution.SchwartzSpace.Fourier
 
 /-! # The real Fourier normalization for the rational stage with no finite places
 
-The character and measure computations come from the proof of `sec2bP_fourier`,
-originally in `Ch11_ShellStructure/Sec2b_Printed.lean`.
+The character and measure in the unique real coordinate give
+`sAdeleSchwartzFourier_ratEmpty_apply`, used by
+`sLocalMellinSchwartzBounds_meyer_rational_even_real_profiles`.
 -/
 
 noncomputable section

@@ -28,7 +28,7 @@ as in `idelicExplicitFormula_normOneFourier_count`. The argument is a summation 
 indices of level `⌈m z⌉₊ = j` number at most
 `C * (j + 1) ^ k`, each term is at most a constant times `(j + 1) ^ (-(k + 2))`, and
 `∑ (j + 1) ^ (-2)` converges. It is the step that the printed proof of Lemma B.4.4.8 of
-Masullo's draft (p. 624) leaves out, as its footnote 26 says. The same argument is private in
+Masullo's draft (p. 624 of the draft) leaves out, as its footnote 26 says. The same argument is private in
 `RiemannMasullo/AppB_AnalyticNT/Sec4b.lean`
 (`summable_bruhatMellin_of_polynomialCount_of_polyCount_decay`,
 `idelicExplicitFormula_summable_spectral_characters_shells`).

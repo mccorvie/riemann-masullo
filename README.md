@@ -1,145 +1,123 @@
 # RiemannMasullo
 
-A Lean 4 formalization of Alessandro Maria Masullo's *The Music of the Primes* (940 pp.), built
-collaboratively by many contributors.
+A Lean 4 formalization of Alessandro Maria Masullo's *The Music of the Primes*, in its edition
+of 7 December 2026 (1,275 pages).
 
-## Current Status as of December 7, 2026
+## Current status as of December 14, 2026
 
-Alessandro Maria Masullo is working with the formalization project, providing updates, constructions and proofs for the parts identified as open in the Nov. 20, 2026 draft.  The document has been significantly revised in recent days, and in particular all the items listed as open prior to Chapter 11 in the Nov. 20, 2026 draft have been addressed, and the revisions have been formalized. The Lean and the errata listed on this website refers to that earlier draft, now outdated.  The ongoing formalization is now being carried out privately; updates on progress will be posted here.
+Alessandro Maria Masullo has been working with the formalization project, providing updates,
+constructions and proofs for the parts identified as open in the Nov. 20, 2026 draft. The
+paper has since been significantly revised. This repository now formalizes the edition of
+7 December 2026, which is in [`paper/`](paper/README.md); its Chapters 12 and 13 are
+undergoing revision. The formalization of the revisions was carried out privately and is
+released here in one commit. The Lean and the errata of the Nov. 20 draft remain in the
+history of this repository, up to commit `073c1e2c`. Development continues privately;
+updates on progress will be posted here.
 
 [Formalization Progress Tracker](https://claude.ai/artifact/CtQyX8qfYAF822bgHJHHE3)
 
 ## Contributing
 
-For now we are pausing submissions of new issues and pull requests, pending updates from the author.
+Submissions of new issues and pull requests are paused. The issues and pull requests opened
+before this release refer to the draft of 20 November 2026 and its layout.
 
 ## What this project is for
 
 The paper claims the generalized Riemann hypothesis for the Hecke L-functions of every number
-field. It is an unrefereed draft, and its author says it is unfinished. We are formalizing it
-from the ground up, as faithfully as we can: each definition and statement goes into Lean as the
-paper prints it, with its page number, and every place where the Lean differs from the print is
-marked as a deviation.
+field. It is unrefereed, and its author calls it unfinished. It is formalized from the ground
+up, as faithfully as we can: each definition and statement goes into Lean as the edition prints
+it, with its item and page, and every place where the Lean differs from the text is marked
+with a line starting `Deviation:`.
 
-The aim, in this order:
+1. **State and prove.** The edition is stated in Lean section by section, and what is stated
+   is proved.
+2. **Record what does not hold.** A statement that is false as printed is kept in Lean as a
+   proposition together with a proof of its negation, and the form that holds is stated and
+   proved beside it. Every such finding has a row in [`ERRATA.md`](ERRATA.md), compared with
+   the page.
+3. **Say exactly what is open.** What is neither proved nor refuted is a named Lean statement
+   without proof, with everything else proved around it, so that it is plain what rests on it.
 
-1. **Formalize as much as possible.** State the paper in Lean section by section, and prove what
-   is stated.
-2. **Repair as much as possible.** Where a statement is false or a proof does not work, find the
-   statement that is true and still does the job the paper needs from it, and prove that. The
-   printed claim is kept in Lean as a proposition, together with a proof that it is false.
-3. **Identify clearly whatever gaps remain.** What can be neither proved nor repaired is
-   recorded exactly: the page, what is claimed, and what is missing. In the Lean it is a named
-   statement left unproved, with everything else proved around it, so that it is plain what
-   rests on each gap.
+The project does not assume that the paper's main claim is right, and it does not assume that
+it is wrong. Its result is a machine-checked account of which parts of the paper hold, which
+hold in another form, and what is still missing.
 
-Every gap or problem found on the way is logged in [`ERRATA.md`](ERRATA.md), each compared with
-the printed page. The project does not assume that the paper's main claim is right, and it does
-not assume that it is wrong. Its result, whatever becomes of the main theorem, is a
-machine-checked account of which parts of the paper hold, which hold after repair, and which do
-not.
+## Status
 
-## Status as of November 27, 2026
+As of 14 December 2026.
 
-About 13,200 theorems and 1,800 definitions are stated in Lean. In the chapters the trace
-formula rests on (Chapters 2–7 and 9–13, with Appendices A–D) all but seven of the theorems
-are proved, as of 27 November. About ninety people have had pull requests merged, some 2,660
-pull requests in all.
-
-- **Those chapters are stated, and what could be proved is proved.** Where a
-  printed argument did not work, the statement was repaired or proved by another route, and
-  [`ERRATA.md`](ERRATA.md) records it.
-- **One gap on the main line: all seven target theorems rest on one statement.** In Lean the paper's main claim, and the
-  theorems for Dedekind zeta functions, Dirichlet L-functions and the Riemann zeta function
-  that are derived from it, use exactly one statement that has no proof: the cancellation of
-  the zeros outside the strip in Theorem 12.5.1.1. It is proved in Lean that this cancellation,
-  for every width, is equivalent to the main claim, so nothing weaker can supply it.
-- **Four more open steps, off the main line (six Lean statements).** Each statement is a named
-  Lean theorem without proof, neither proved nor refuted, and the Lean proof of the targets
-  uses none of them. Three of the steps, under the bases and traces of Chapters 7 and 10, stand
-  as five statements from which other theorems of the paper are proved. The fourth, under
-  Theorem 10.4.3.5, is one statement that nothing else in Lean uses and that is not known to
-  hold; it is kept in a file that nothing imports. Open steps are counted by the step of the
-  paper; a step can stand in Lean as several smaller statements, each with its own issue, so
-  the number of statements can rise when a step is narrowed.
-- **Five proof steps that the manuscript does not state precisely enough to formalize,** in
-  Chapters 7, 11 and 12. Sometimes we could not write the step in Lean without making a choice
-  that the paper does not specify. Sometimes the text is simply absent, as in a section that
-  reads only "Include section." They have no Lean statement.
-- **No classical input is left.** Six theorems of the literature were at first stated in Lean
-  and used without proof. All are now proved there, the last on 27 November: Selberg's
-  theorem on the zeros of ζ on the critical line, in the form the project uses.
-- **293 statements of the manuscript are proved false as printed.** Each is kept in Lean with
-  a machine-checked proof of its negation, next to the corrected statement, which is proved.
-  Three more such proofs rest on a statement that is itself still open.
-- The supplementary material (Chapters 8 and 14, Appendix E, §A.4, §B.7), on which the trace
-  formula does not rest, is partly stated and proved, and is not being worked on.
-
+- **Every section of the edition is stated in Lean**, about 12,000 public declarations, except
+  the sections of Chapter 9 and Appendix E. Those are on hold, not being required for the
+  main result: their Lean still states the draft of 20 November 2026.
+- **The targets rest on one open statement.** The two target theorems are the Riemann
+  hypothesis in Mathlib's formulation and GRH for the Hecke L-functions of every number field.
+  They are derived from Theorem 14.1.0.1 of the edition ("Criterion for the GRH"), which is
+  proved, and from its condition (1), which the edition does not prove yet: it awaits the
+  author's Chapters 12 and 13, which are undergoing revision and are not yet stated in Lean.
+  In Lean the condition is `RiemannMasullo.positiveWidthIdentity_awaited`.
+- **Off the main line, eighteen proofs are open**, and the targets use none of them: ten known
+  results of the literature, quoted with a citation (nine in §15.2, one in Appendix D), and
+  eight statements of §8.1.3 and §15.2 that wait for such results. Two more, for Remark
+  8.1.3.1, are open in the class field theory library. No theorem is declared as a gap.
+- **Examples and remarks.** The examples of the edition and its remarks that make
+  assertions of their own are stated and proved too, in the files `Sec<N>_Examples.lean` and
+  `Sec<N>_Remarks.lean`, which nothing imports.
+- **Findings.** [`ERRATA.md`](ERRATA.md) has one row about this edition (E60), a sentence of a
+  remark that does not name its measure. The problems reported to the author on earlier
+  versions of the paper are settled by this edition.
 
 ## The paper
 
-The manuscript is in [`paper/`](paper/) (PDF plus a `pdftotext -layout` extraction for search),
-and [`transcription/`](transcription/README.md) has a Markdown transcription with the formulas
-in LaTeX, contributed by [@aadrianvv](https://github.com/aadrianvv): a reading aid, checked
-against the PDF but not an exact copy. The PDF decides.
+[`paper/`](paper/README.md) holds the edition of 7 December 2026, which the Lean states, as the
+project's compile of the author's source: the page numbers in the Lean are pages of that
+file, and a copy published by the author may break pages differently. It also holds the draft
+of 20 November 2026, which the Lean was first written from and which Chapter 9 and Appendix E
+still cite. [`transcription/`](transcription/README.md) is a Markdown transcription of the
+draft. The PDF decides.
 
 ## Layout
 
-The library mirrors the paper's table of contents. Each chapter or appendix has an index file,
-and its sections go in a directory of the same name (`RiemannMasullo/Ch02_AdelicTheta/Sec1.lean`):
+The library follows the edition's table of contents. Each chapter or appendix has an index
+file, and its sections are in a directory of the same name
+(`RiemannMasullo/Ch02_AdelicTheta/Sec1.lean`):
 
 | File | Paper |
 |---|---|
 | `RiemannMasullo/Ch02_AdelicTheta.lean` | Ch. 2 Adelic θ-functions |
 | `RiemannMasullo/Ch03_IdelicZeta.lean` | Ch. 3 Idelic Zeta Functions |
-| `RiemannMasullo/Ch04_PeriodicSchauderBases.lean` | Ch. 4 Periodic Schauder Bases on modulated groups |
-| `RiemannMasullo/Ch05_ThetaZSpaces.lean` | Ch. 5 Spaces of adelic θ-functions and Idelic Z-functions |
-| `RiemannMasullo/Ch06_LocalGlobal.lean` | Ch. 6 Local-Global structures |
-| `RiemannMasullo/Ch07_SchauderBasesZeta.lean` | Ch. 7 Schauder Bases of Idelic Zeta functions |
-| `RiemannMasullo/Ch08_PeriodicOrbits.lean` | Ch. 8 Periodic Orbits and Fixed Points |
-| `RiemannMasullo/Ch09_HardySobolev.lean` | Ch. 9 Hardy-Sobolev topologies |
-| `RiemannMasullo/Ch10_TraceSpectral.lean` | Ch. 10 Trace formula: Spectral Side |
-| `RiemannMasullo/Ch11_ShellStructure.lean` | Ch. 11 The Shell Structure |
-| `RiemannMasullo/Ch12_TraceGeometric.lean` | Ch. 12 Trace formula: Geometric Side |
-| `RiemannMasullo/Ch13_ZerosHecke.lean` | Ch. 13 Zeros of Hecke L-functions |
-| `RiemannMasullo/Ch14_Complements.lean` | Ch. 14 Complements |
-| `RiemannMasullo/AppA_AlgebraicNT.lean` | App. A Algebraic Number Theory |
-| `RiemannMasullo/AppB_AnalyticNT.lean` | App. B Analytic Number Theory |
-| `RiemannMasullo/AppC_LCTVS.lean` | App. C Locally convex TVS |
+| `RiemannMasullo/Ch04_ThetaZSpaces.lean` | Ch. 4 Spaces of adelic θ-functions and Idelic Z-functions |
+| `RiemannMasullo/Ch05_LocalGlobal.lean` | Ch. 5 Local-Global structures |
+| `RiemannMasullo/Ch06_Complements.lean` | Ch. 6 Complements |
+| `RiemannMasullo/Ch07_PeriodicSchauderBases.lean` | Ch. 7 Periodic Schauder Bases on modulated groups |
+| `RiemannMasullo/Ch08_SchauderBasesZeta.lean` | Ch. 8 Schauder Bases of Idelic Zeta functions |
+| `RiemannMasullo/Ch09_PeriodicOrbits.lean` | Ch. 9 Periodic Orbits and Fixed Points (on hold) |
+| `RiemannMasullo/Ch10_HardySobolev.lean` | Ch. 10 Hardy-Sobolev topologies |
+| `RiemannMasullo/Ch11_TraceSpectral.lean` | Ch. 11 Trace formula: Spectral Side |
+| `RiemannMasullo/Ch12_NotYetProvided.lean`, `Ch13_NotYetProvided.lean` | Ch. 12 and 13, undergoing revision, not yet stated in Lean |
+| `RiemannMasullo/Ch14_ZerosHecke.lean` | Ch. 14 Zeros of Hecke L-functions |
+| `RiemannMasullo/Ch15_Complements.lean` | Ch. 15 Complements |
+| `RiemannMasullo/AppA_AlgebraicNT.lean` | App. A Preparations from Algebraic Number Theory |
+| `RiemannMasullo/AppB_AnalyticNT.lean` | App. B Preparations from Analytic Number Theory |
+| `RiemannMasullo/AppC_LCTVS.lean` | App. C Preparations on locally convex topological vector spaces |
 | `RiemannMasullo/AppD_SchwartzBruhat.lean` | App. D Schwartz-Bruhat functions |
-| `RiemannMasullo/AppE_TopologicalStacks.lean` | App. E Topological stacks |
+| `RiemannMasullo/AppE_TopologicalStacks.lean` | App. E Topological stacks (on hold) |
 
-(Chapter 1 is the informal introduction and has no file.)
+(Chapter 1 is the introduction and has no file.)
 
 Third-party formalizations we build on are vendored under
 [`RiemannMasullo/External/`](RiemannMasullo/External/README.md), with credits in
 [`ATTRIBUTION.md`](RiemannMasullo/External/ATTRIBUTION.md). Class field theory comes from a Lake
 dependency and is used in a library of its own, [`RiemannMasulloClassField/`](RiemannMasulloClassField/README.md).
 
-## Roadmap
-
-The order follows the paper's own cross-references. Two streams run in parallel and meet at the
-trace formula:
-
-| Wave | Paper | Status |
-|---|---|---|
-| 1 | Appendices A.1–A.3, A.5, C, D; then Chapters 2–3 (adelic θ-functions, idelic zeta functions) and, independently, Chapters 4 and 9 (periodic Schauder bases, Hardy–Sobolev spaces) | stated and proved |
-| 2 | Chapters 5–7, with Appendix B.1–B.6 | stated; proved except for the open steps of Chapter 7 ([open problems](https://github.com/mccorvie/riemann-masullo/issues/7349)) |
-| 3 | Chapters 10–12: the trace formula; then Chapter 13 | stated; proved except for the open steps of Chapters 10–12 ([open problems](https://github.com/mccorvie/riemann-masullo/issues/7349)) |
-| later | Chapters 8 and 14, Appendix E, A.4, B.7 | partly stated and proved; the trace formula does not rest on them |
-
-An issue labelled `blocked` is waiting for the sections it builds on. The appendices are mostly
-standard mathematics, and several pieces already exist in other Lean projects (see
-[issue #3](https://github.com/mccorvie/riemann-masullo/issues/3)); the chapters are where the
-paper's own argument is tested.
-
 ## How the work is organized
 
-Work goes through issues and pull requests: scouts find existing Lean, digesters turn paper
-sections into statements, reviewers compare those statements with the paper, provers and
-sweepers close the `sorry`s, and an integrator and a merger review and merge. Start with
-[`CONTRIBUTING.md`](CONTRIBUTING.md); the rules every contribution follows are in
-[`AGENTS.md`](AGENTS.md), and the role prompts in [`prompts/`](prompts/README.md).
+From 20 November to early December 2026 the work went through issues and pull requests here,
+from about ninety contributors: scouts found existing Lean, digesters turned paper sections
+into statements, reviewers compared those statements with the paper, provers and sweepers
+closed the `sorry`s, and an integrator and a merger reviewed and merged.
+[`CONTRIBUTING.md`](CONTRIBUTING.md), [`AGENTS.md`](AGENTS.md) and [`prompts/`](prompts/README.md)
+describe that phase. Since then the work has been carried on by a small team with agents,
+under the same rules for the Lean.
 
 ## Building
 
@@ -170,32 +148,20 @@ The target statements are checked with [Comparator](https://github.com/leanprove
 | Theorem | Statement |
 |---|---|
 | `riemannHypothesis` | Mathlib's `RiemannHypothesis` |
-| `riemannZeta_eq_zero_re`, `LFunction_ne_zero_of_half_lt_re`, `LFunction_eq_zero_re`, `LFunction_eq_zero_re_of_isPrimitive` | RH and GRH for Dirichlet L-functions, identical to the Alpoge challenge |
-| `dedekindZeta_zeros_re` | GRH for the Dedekind zeta function of every number field |
-| `heckeLFunction_zeros_re` | GRH for `L(s, χ)`, every number field, every unitary Hecke character |
+| `heckeLFunction_zeros_re` | `HeckeLZerosOnLine`: GRH for `L(s, χ)`, every number field, every unitary Hecke character. The formulation is this project's own; no public formal statement was found to take it from |
 
 ```sh
 lake comparator              # needs bubblewrap; add --paranoid for the extra kernels
 ```
 
-It currently rejects with `Illegal axiom detected: 'sorryAx'`, as it should for as long as anything
-the proofs rest on is open.
-
-`Main.lean` no longer contains a `sorry` of its own. Each of the seven theorems is one line that
-appeals to the library, and the route from there back to the paper is explicit:
+It rejects with `Illegal axiom detected: 'sorryAx'`, as it should for as long as anything the
+proofs rest on is open. The route from the targets back to the paper:
 
 | Step | Where | State |
 |---|---|---|
-| The seven targets from the paper's main claim: translation to Mathlib's Hecke characters, and the classical reductions (Hecke to Dedekind to zeta, and to Dirichlet characters) | [`Ch13_ZerosHecke/Targets.lean`](RiemannMasullo/Ch13_ZerosHecke/Targets.lean) | proved from the main claim; nothing else is open beneath them |
-| The paper's main claim, `heckeL_zero_re_eq_half`: for every number field and every unitary character of its idele class group, the zeros of the completed Hecke L-function in the open critical strip lie on the line | [`Ch01_Introduction/Sec4.lean`](RiemannMasullo/Ch01_Introduction/Sec4.lean) | derived in Lean from the steps of §1.4 of the paper |
-| The steps of §1.4: the family of test functions, the uniform bound and Montel's theorem, the logarithmic derivative, the functional equation | the same file, and `Sec4_Printed.lean` | the uniform bound of §1.4.3 is false as printed (the objection raised by Jenny Lorraine Nielsen, confirmed here with a counterexample for the trivial rational character); the holomorphic extension that §1.4.5 needs is proved from the cancellation in Theorem 12.5.1.1 |
-| The trace formula, Theorem 12.5.1.1 | [`Ch12_TraceGeometric/Sec5.lean`](RiemannMasullo/Ch12_TraceGeometric/Sec5.lean) | stated in corrected form; its open step, the cancellation of the zeros outside the strip, is the recorded gap `traceFormula_exteriorZeros` ([#5571](https://github.com/mccorvie/riemann-masullo/issues/5571)), on which all seven targets rest, and on nothing else that is open |
-
-The paper has no numbered statement of its main theorem: Theorem 13.3.1.2 is a title in the
-current draft, and the claim is argued in the introduction (§1.4, pp. 27–31). The two targets
-beyond the Alpoge challenge, for Dedekind zeta functions and for Hecke L-functions, were written
-from that introduction; a reviewer has since checked that the bridge proves them at exactly
-their Comparator types.
+| The two targets from GRH for the completed Hecke L-functions: translation to Mathlib's Hecke characters, and the reduction to the Riemann zeta function | [`Ch14_ZerosHecke/Targets.lean`](RiemannMasullo/Ch14_ZerosHecke/Targets.lean) | proved |
+| Theorem 14.1.0.1, "Criterion for the GRH": condition (1), the identity at width zero and GRH for the field are equivalent | [`Ch14_ZerosHecke/Sec1.lean`](RiemannMasullo/Ch14_ZerosHecke/Sec1.lean) | proved |
+| Condition (1) of Theorem 14.1.0.1, for every number field | `positiveWidthIdentity_awaited`, in `Targets.lean` | open: it awaits the author's Chapters 12 and 13 |
 
 ## Acknowledgments
 
@@ -204,8 +170,8 @@ on work that does not appear there.
 
 - **Alessandro Maria Masullo** wrote the manuscript and is working with the project to formalize the revisions as they become available.
 - **Aadrian** ([@aadrianvv](https://github.com/aadrianvv)) made the Markdown transcription in
-  [`transcription/`](transcription/README.md). Every agent and contributor reads the paper
-  through it.
+  [`transcription/`](transcription/README.md) of the draft of 20 November 2026, through which
+  agents and contributors read that draft.
 - **Neal Patel** is formalizing parts of the same paper on his own, in
   [`thatnealpatel/grh`](https://github.com/thatnealpatel/grh) (MIT). Three proofs of the
   explicit-formula appendix here are adapted from his code, as
@@ -214,13 +180,13 @@ on work that does not appear there.
   printed claims.
 - **John Harrison**'s [HOL Light](https://github.com/jrh13/hol-light) (BSD-style) includes a
   formal proof of Baker's theorem on linear forms in logarithms, in its `Baker/` directory.
-  The bounds for linear forms in logarithms used under Theorem 7.3.3.4 are ported from it, as
+  The bounds for linear forms in logarithms in
+  `RiemannMasullo/ForMathlib/NumberTheory/Transcendental/Baker/` are ported from it, as
   [`ATTRIBUTION.md`](RiemannMasullo/External/ATTRIBUTION.md) records.
 - Five independent readings of the paper located gaps, some of them before the formalization
   reached those pages. [`ERRATA.md`](ERRATA.md) names them where an entry agrees with one or
-  started from one, and agents that work on those pages are given them as leads to test.
-  [`OUTSIDE_REPORTS.md`](OUTSIDE_REPORTS.md) indexes what each of them reported, page by page,
-  with where it stands in the errata and in the Lean.
+  started from one. They were written about the draft of 20 November 2026, and the chapter and
+  theorem numbers below are the draft's.
   - **Isaac Yonemoto**'s dependency audit,
     [`ityonemo/music-of-primes`](https://github.com/ityonemo/music-of-primes). It includes
     **Jenny Lorraine Nielsen**'s note *A Failure of Uniform Boundedness in Masullo's Proposed
@@ -253,14 +219,13 @@ on work that does not appear there.
   (ImperialCollegeLondon), `ideles-journal` (mariainesdff), `DedekindZetaZeroFree` (AxiomMath),
   `PrimeNumberTheoremAnd` (AlexKontorovich), `gaussian-field` (mrdouglasny) and `carleson`
   (fpvandoorn).
-- Everything here is built on [Mathlib](https://github.com/leanprover-community/mathlib4), and
-  much of the discussion happens in the Lean Zulip thread linked above.
+- Everything here is built on [Mathlib](https://github.com/leanprover-community/mathlib4).
 
-If your work is used here and is missing from this list, please open an issue.
+If your work is used here and is missing from this list, please tell the repository owner.
 
 ## License
 
 The Lean code and everything else written for this project is released under the
-[Apache License 2.0](LICENSE), the license of Mathlib. The manuscript in [`paper/`](paper/README.md)
-belongs to its author and is not covered by it. Code vendored under `RiemannMasullo/External/`
+[Apache License 2.0](LICENSE), the license of Mathlib. The manuscript, in the published draft under [`paper/`](paper/README.md) and in every later
+edition, belongs to its author and is not covered by it. Code vendored under `RiemannMasullo/External/`
 keeps its own license and notices.

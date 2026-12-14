@@ -41,20 +41,15 @@ open scoped NNReal RestrictedProduct NumberField.AdeleRing IsDedekindDomain.Fini
 
 section RestrictedProducts
 
--- TODO(paper-gap): In A.1.1.1–2, membership in I₀ and I₁ requires a partition of I.
--- The printed Cartesian product supplies neither of the indicated inclusions.
-
 variable {ι : Type*} (G : ι → Type*) [∀ i, CommGroup (G i)] [∀ i, TopologicalSpace (G i)]
   [∀ i, IsTopologicalGroup (G i)] [∀ i, T2Space (G i)] [∀ i, LocallyCompactSpace (G i)]
   (K : (i : ι) → Subgroup (G i)) (I₀ : Finset ι)
   (h₀ : ∀ i ∈ I₀, K i = ⊥) (h₁ : ∀ i ∉ I₀, IsCompact (K i : Set (G i)) ∧ IsOpen (K i : Set (G i)))
 
 include h₀ h₁ in
-/-- Paper: Definition A.1.1.1, p. 539. The restricted product consists of the tuples
+/-- Paper: Definition A.1.1.1, p. 635. The restricted product consists of the tuples
 eventually in the distinguished subgroups. Boxes of identity neighborhoods which eventually
-equal those subgroups form a neighborhood basis at the identity.
-Deviation: The printed Cartesian product does not provide the two subsets used in the
-definition. We use a finite subset of exceptional indices and its complement. -/
+equal those subgroups form a neighborhood basis at the identity. -/
 theorem restrictedProduct_description :
     Set.range (fun x : Πʳ i, [G i, K i] ↦ fun i ↦ x i) =
       {x | ∀ᶠ i in cofinite, x i ∈ K i} ∧
@@ -109,11 +104,11 @@ theorem restrictedProduct_description :
     · exact hx.2 i hi
 
 include h₀ h₁ in
-/-- Paper: Lemma A.1.1.2, p. 539. The restricted product is a locally compact Hausdorff
+/-- Paper: Lemma A.1.1.2, p. 636. The restricted product is a locally compact Hausdorff
 group. The identity on coordinates preserves it under finite changes of the distinguished
 subgroups, compact closures are characterized by boxes, and finite factors split off.
-Deviation: We use the index partition of Definition A.1.1.1. In (5) we record the case
-where the distinguished subgroups outside the finite set are open. -/
+A box with open factors on a finite set containing the exceptional indices and the
+distinguished subgroups elsewhere is open. -/
 theorem restrictedProduct_topology :
     let P := Πʳ i, [G i, K i]
     (T2Space P ∧ LocallyCompactSpace P ∧ IsTopologicalGroup P) ∧
@@ -127,7 +122,7 @@ theorem restrictedProduct_topology :
     (∀ J : Finset ι, ∃ e : P ≃ₜ* (((j : J) → G j) ×
       (Πʳ j : {i // i ∉ J}, [G j, K j])),
       ∀ x, (∀ j, (e x).1 j = x j) ∧ ∀ j, (e x).2 j = x j) ∧
-    (∀ J : Finset ι, (∀ i ∉ J, IsOpen (K i : Set (G i))) →
+    (∀ J : Finset ι, I₀ ⊆ J →
       ∀ U : (i : ι) → Set (G i), (∀ i ∈ J, IsOpen (U i)) →
       IsOpen {x : P | (∀ i ∈ J, x i ∈ U i) ∧ ∀ i ∉ J, x i ∈ K i}) := by
   dsimp only
@@ -145,10 +140,7 @@ theorem restrictedProduct_topology :
       e.toHomeomorph.isInducing.isTopologicalGroup e⟩
   · intro J hJ U hU
     exact ((isOpen_set_pi J.finite_toSet hU).preimage RestrictedProduct.continuous_coe).inter
-      (isOpen_restrictedProduct_forall_mem (↑J : Set ι)ᶜ hJ)
-
--- TODO(paper-gap): A.1.1.2(5) allows J₁ to omit a nondiscrete exceptional factor with Kᵢ = 1.
--- With just that factor and J₁ empty the claimed open box is a non-open singleton.
+      (isOpen_restrictedProduct_forall_mem (↑J : Set ι)ᶜ (fun i hi ↦ (h₁ i (fun h ↦ hi (hJ h))).2))
 
 end RestrictedProducts
 
@@ -159,7 +151,7 @@ local notation "𝕀[" F "]" => IdeleGroup (𝓞 F) F
 local notation "C[" F "]" => IdeleClassGroup (𝓞 F) F
 local notation "AQuot(" F ")" => 𝔸[F] ⧸ AdeleRing.principalSubgroup (𝓞 F) F
 
-/-- Paper: Definition A.1.1.3, p. 540. The infinite factor is the real scalar extension
+/-- Paper: Definition A.1.1.3, p. 637. The infinite factor is the real scalar extension
 of the field, the finite factor is the restricted product of the nonarchimedean completions,
 and their product carries the adelic topology. The diagonal is the completion map at each place. -/
 theorem adeleRing_factors :
@@ -213,20 +205,16 @@ theorem adeleRing_factors :
     rw [AdeleRing.algebraMap_fst_apply, AbsoluteValue.Completion.algebraMap_def,
       WithAbs.algebraMap_right_apply, Algebra.algebraMap_self_apply]
 
--- TODO(paper-gap): The completion in the introduction to A.1.2 allows every proper ideal.
--- Including the zero ideal gives the discrete topology. The integral factors used in
--- (A.1.2.2) and A.1.5.1 are the local integer rings of the usual profinite completion.
-
-/-- Paper: Lemma A.1.2.1, p. 540. This subring consists of the adeles integral at
+/-- Paper: Lemma A.1.2.1, p. 638. This subring consists of the adeles integral at
 every finite place outside the given set. Taking the empty set gives the domain
-of the inclusion in (A.1.2.2), and the general case occurs in Lemma A.1.5.1.
-Deviation: We use the product of the local integer rings for the profinite completion. -/
+of the inclusion in (A.1.2.2), whose finite factor is the completion at the nonzero
+ideals. The general case occurs in Lemma A.1.5.1. -/
 def integralAdelesOutside (S : Finset (Primes(F))) : Subring 𝔸[F] :=
   ⨅ (v : Primes(F)) (_ : v ∉ S), (v.adicCompletionIntegers F).toSubring.comap
     ((RestrictedProduct.evalRingHom (fun w : Primes(F) ↦ w.adicCompletion F) v).comp
       (RingHom.snd (InfiniteAdeleRing F) 𝔸ᶠ[𝓞 F, F]))
 
-/-- Paper: Lemma A.1.2.1, p. 540. A diagonal element is integral outside the finite
+/-- Paper: Lemma A.1.2.1, p. 638. A diagonal element is integral outside the finite
 set precisely when it is an S-integer. -/
 theorem diagonal_mem_integralAdelesOutside (S : Finset (Primes(F))) (x : F) :
     algebraMap F 𝔸[F] x ∈ integralAdelesOutside F S ↔ x ∈ (S : Set (Primes(F))).integer F := by
@@ -235,7 +223,7 @@ theorem diagonal_mem_integralAdelesOutside (S : Finset (Primes(F))) (x : F) :
     ∀ v : Primes(F), v ∉ S → v.valuation F x ≤ 1
   simp only [HeightOneSpectrum.valuedAdicCompletion_eq_valuation']
 
-/-- Paper: Lemma A.1.2.1, p. 541. The diagonal map on S-integers takes values in the
+/-- Paper: Lemma A.1.2.1, p. 638. The diagonal map on S-integers takes values in the
 adeles integral outside S. For empty finite part its domain identifies with the integers. -/
 def integralAdeleDiagonal (S : Finset (Primes(F))) :
     (S : Set (Primes(F))).integer F →+* integralAdelesOutside F S :=
@@ -245,7 +233,7 @@ def integralAdeleDiagonal (S : Finset (Primes(F))) :
 local notation "IQuot(" F ", " S ")" =>
   (integralAdelesOutside F S) ⧸ AddMonoidHom.range (RingHom.toAddMonoidHom (integralAdeleDiagonal F S))
 
-/-- Paper: Lemma A.1.2.1, p. 541. An adelic extension of a field embedding is continuous,
+/-- Paper: Lemma A.1.2.1, p. 638. An adelic extension of a field embedding is continuous,
 extends that embedding on the diagonal, and its component at a place depends only on the
 component at the place below. For additive maps this dependence is expressed on kernels. -/
 def IsAdeleExtension {L : Type*} [Field L] [NumberField L] (σ : F →+* L) (f : 𝔸[F] →+* 𝔸[L]) :
@@ -255,7 +243,7 @@ def IsAdeleExtension {L : Type*} [Field L] [NumberField L] (σ : F →+* L) (f :
   (∀ (v : Primes(F)) (w : Primes(L)), v.asIdeal = w.asIdeal.comap (RingOfIntegers.mapRingHom σ) →
     ∀ a : 𝔸[F], a.2 v = 0 → (f a).2 w = 0)
 
-/-- Paper: Lemma A.1.2.1, p. 541. The identity embedding acts by identity on adeles. -/
+/-- Paper: Lemma A.1.2.1, p. 638. The identity embedding acts by identity on adeles. -/
 theorem isAdeleExtension_id : IsAdeleExtension F (RingHom.id F) (RingHom.id 𝔸[F]) := by
   refine ⟨continuous_id, fun _ ↦ rfl, fun _ _ h ↦ h, ?_⟩
   intro v w h
@@ -297,7 +285,7 @@ private def infiniteAdeleMixedHomeomorph : InfiniteAdeleRing F ≃ₜ mixedEmbed
         (Homeomorph.piCongrLeft (Y := fun _ ↦ ℂ) <|
           Equiv.subtypeEquivRight fun _ ↦ InfinitePlace.not_isReal_iff_isComplex))
 
-/-- Paper: Lemma A.1.2.1, p. 540. The principal adeles are discrete, since the integral
+/-- Paper: Lemma A.1.2.1, p. 638. The principal adeles are discrete, since the integral
 ones project to the integer lattice in the archimedean factor. -/
 private theorem isDiscrete_principalAdeles : IsDiscrete (Principal(F) : Set 𝔸[F]) := by
   let e := infiniteAdeleMixedHomeomorph F
@@ -410,7 +398,7 @@ private theorem exists_sub_diagonal_mem_integralAdeles (a : 𝔸[F]) :
   rw [← map_sub]
   exact (HeightOneSpectrum.valuedAdicCompletion_eq_valuation' (v := v) _).trans_le hz
 
-/-- Paper: Lemma A.1.2.1, p. 541. Inclusion of the open integral adele model induces a
+/-- Paper: Lemma A.1.2.1, p. 638. Inclusion of the open integral adele model induces a
 topological additive isomorphism on taking the quotient by principal adeles. -/
 private theorem integralAdeleQuotient_equiv :
     ∃ e : IQuot(F, ∅) ≃ₜ+ AQuot(F), ∀ x,
@@ -448,7 +436,7 @@ private theorem integralAdeleQuotient_equiv :
   exact ⟨ContinuousAddEquiv.mk' (e.toEquiv.toHomeomorphOfContinuousOpen hc ho) e.map_add,
     fun _ ↦ rfl⟩
 
-/-- Paper: Lemma A.1.2.1, p. 541. Positive integer multiplication on the quotient is
+/-- Paper: Lemma A.1.2.1, p. 638. Positive integer multiplication on the quotient is
 invertible, since it is invertible on both the adeles and the principal adeles. -/
 private theorem adeleQuotient_nsmul_bijective (n : ℕ) (hn : 0 < n) :
     Bijective (fun x : AQuot(F) ↦ n • x) := by
@@ -506,7 +494,7 @@ private theorem isCompact_integralFiniteAdeles :
       fun ha ↦ ⟨fun v ↦ ⟨a v, ha v⟩, rfl⟩⟩
   rwa [← h]
 
-/-- Paper: Lemma A.1.2.1, p. 540. The adelic quotient is covered by the product of an
+/-- Paper: Lemma A.1.2.1, p. 638. The adelic quotient is covered by the product of an
 archimedean lattice parallelepiped and the compact local integer rings. -/
 private theorem compactSpace_adeleQuotient : CompactSpace (AQuot(F)) := by
   classical
@@ -614,7 +602,7 @@ private theorem tendsto_cofinite_finitePlace_under [Algebra F L] :
   have hv : w.under (𝓞 F) = v := Set.mem_singleton_iff.mp hw
   exact ⟨w.isPrime, ⟨congrArg HeightOneSpectrum.asIdeal hv.symm⟩⟩
 
-/-- Paper: Lemma A.1.2.1, p. 541. The local completion embeddings assemble into a
+/-- Paper: Lemma A.1.2.1, p. 638. The local completion embeddings assemble into a
 continuous adelic extension that preserves integrality at the finite places. -/
 private theorem exists_integralAdeleExtension (σ : F →+* L) :
     ∃ f : 𝔸[F] →+* 𝔸[L], IsAdeleExtension F σ f ∧
@@ -726,7 +714,7 @@ private theorem adeleExtension_unique (σ : F →+* L) {f g : 𝔸[F] →+* 𝔸
     intro x
     exact congrArg k ((hf.2.1 x).trans (hg.2.1 x).symm)
 
-/-- Paper: Lemma A.1.2.1, p. 541. A continuous adelic extension preserving the integral
+/-- Paper: Lemma A.1.2.1, p. 638. A continuous adelic extension preserving the integral
 model descends to continuous maps on both quotients, with the stated formulas on representatives. -/
 private theorem adeleExtension_descends (σ : F →+* L) {f : 𝔸[F] →+* 𝔸[L]}
     (hf : IsAdeleExtension F σ f)
@@ -760,7 +748,7 @@ private theorem adeleExtension_descends (σ : F →+* L) {f : 𝔸[F] →+* 𝔸
 
 end AdeleExtension
 
-/-- Paper: Lemma A.1.2.1, p. 540. The diagonal has closed discrete image, the additive
+/-- Paper: Lemma A.1.2.1, p. 638. The diagonal has closed discrete image, the additive
 quotient is compact Hausdorff and uniquely divisible, and inclusion of the integral model
 induces the displayed isomorphism. A field embedding extends uniquely on adeles and
 induces maps on both quotient models which agree on representatives. -/
@@ -808,16 +796,16 @@ theorem adele_additive_quotient :
 
 end AdeleAdditiveQuotient
 
-/-- Paper: Definition A.1.3.1, p. 541. The topology on Mathlib's idele group is induced
+/-- Paper: Definition A.1.3.1, p. 640. The topology on Mathlib's idele group is induced
 by the map recording both an idele and its inverse as adeles. -/
 theorem ideleTopology_induced :
     IsInducing (fun x : 𝕀[F] ↦ ((x : 𝔸[F]), (↑x⁻¹ : 𝔸[F]))) := by
   exact (IsInducing.id.prodMap MulOpposite.opHomeomorph.symm.isInducing).comp
     Units.isInducing_embedProduct
 
--- Remark A.1.3.2 is historical and gives references for adelization.
+-- Remark A.1.3.2, p. 640, recalls Weil’s adelization and the affine-scheme construction.
 
-/-- Paper: Equation (A.1.3.3), p. 541. Mathlib's adelic norm is positive and
+/-- Paper: Equation (A.1.3.3), p. 640. Mathlib's adelic norm is positive and
 multiplicative on units, so it defines a homomorphism to the positive reals. -/
 theorem adeleNorm_unit_laws :
     (∀ g : 𝕀[F], 0 < ‖g.val‖) ∧ ∀ g h : 𝕀[F], ‖(g * h).val‖ = ‖g.val‖ * ‖h.val‖ := by
@@ -840,7 +828,7 @@ theorem adeleNorm_unit_laws :
     rw [finprod_mul_distrib (hs g) (hs h)]
     ac_rfl
 
-/-- Paper: Equation (A.1.3.3), p. 541. The idelic norm is the adelic norm restricted
+/-- Paper: Equation (A.1.3.3), p. 640. The idelic norm is the adelic norm restricted
 to units, with values in the multiplicative group of positive real numbers. -/
 def ideleNorm : 𝕀[F] →* ℝ≥0ˣ :=
   MonoidHom.mk' (fun g : 𝕀[F] ↦ Units.mk0 (Real.toNNReal ‖g.val‖)
@@ -848,7 +836,7 @@ def ideleNorm : 𝕀[F] →* ℝ≥0ˣ :=
     (fun g h ↦ Units.ext ((congrArg Real.toNNReal ((adeleNorm_unit_laws F).2 g h)).trans
       (Real.toNNReal_mul ((adeleNorm_unit_laws F).1 g).le)))
 
-/-- Paper: Equation (A.1.3.3), p. 541. The idelic norm is the product of normalized local
+/-- Paper: Equation (A.1.3.3), p. 640. The idelic norm is the product of normalized local
 norms, with finite support away from infinity and exponent two at the complex places.
 Its value on every principal idele is one. -/
 theorem ideleNorm_spec :
@@ -867,7 +855,7 @@ theorem ideleNorm_spec :
     change Real.toNNReal ‖algebraMap F 𝔸[F] (x : F)‖ = 1
     rw [AdeleRing.norm_algebraMap_eq_one_of_ne_zero x.ne_zero, Real.toNNReal_one]
 
-/-- Paper: Lemma A.1.3.3, p. 541. The ideles are locally compact Hausdorff and split
+/-- Paper: Lemma A.1.3.3, p. 640. The ideles are locally compact Hausdorff and split
 coordinatewise into the infinite local unit groups and the restricted product of the finite
 local unit groups. The norm is continuous with closed kernel. -/
 theorem ideleGroup_topology :
@@ -933,7 +921,7 @@ theorem ideleGroup_topology :
   rw [MonoidHom.coe_ker]
   exact isClosed_singleton.preimage hNorm
 
-/-- Paper: Equation (A.1.3.6), p. 542. The norm on idele classes is the quotient lift
+/-- Paper: Equation (A.1.3.6), p. 641. The norm on idele classes is the quotient lift
 of the product of the normalized local norms. -/
 def ideleClassNorm : C[F] →* ℝ≥0ˣ :=
   QuotientGroup.lift _ (ideleNorm F) (ideleNorm_spec F).2
@@ -955,7 +943,7 @@ private theorem continuous_infiniteAdeleNorm :
   simp only [InfiniteAdeleRing.norm_def]
   fun_prop
 
-/-- Paper: Lemma A.1.3.4(1), p. 542. The principal ideles are discrete by the product
+/-- Paper: Lemma A.1.3.4(1), p. 641. The principal ideles are discrete by the product
 formula, using the additive neighborhood of infinite norm less than one and finite integrality. -/
 private theorem isDiscrete_principalIdeles :
     IsDiscrete (Set.range (IdeleGroup.unitEmbedding (𝓞 F) F)) := by
@@ -1012,7 +1000,7 @@ private theorem isDiscrete_principalIdeles :
   exact (isDiscrete_iff_discreteTopology.mpr hN).preimage
     Units.continuous_val.continuousOn Units.val_injective
 
-/-- Paper: Lemma A.1.3.3, p. 541. The ideles are locally compact because the adele ring
+/-- Paper: Lemma A.1.3.3, p. 640. The ideles are locally compact because the adele ring
 is Hausdorff locally compact and its unit group is closed in the product with its opposite. -/
 theorem adeleHausdorff_ideleLocallyCompact :
     T2Space 𝔸[F] ∧ LocallyCompactSpace 𝕀[F] := by
@@ -1037,7 +1025,7 @@ theorem adeleHausdorff_ideleLocallyCompact :
     infer_instance
   exact ⟨inferInstance, inferInstance⟩
 
-/-- Paper: Lemma A.1.3.3, p. 541. The idelic norm is continuous. Near the identity,
+/-- Paper: Lemma A.1.3.3, p. 640. The idelic norm is continuous. Near the identity,
 finite components and their inverses are all integral, so only the infinite norm contributes. -/
 private theorem continuous_idelicNorm : Continuous (ideleNorm F) := by
   apply Continuous.of_coeHom_comp
@@ -1062,7 +1050,7 @@ private theorem continuous_idelicNorm : Continuous (ideleNorm F) := by
       (a := Units.map eval.toMonoidHom g)).mp ⟨hg v, hginv v⟩
   simp [hfinite]
 
-/-- Paper: Lemma A.2.2.6, p. 547. The section of the idelic norm obtained from one infinite
+/-- Paper: Lemma A.2.2.6, p. 653. The section of the idelic norm obtained from one infinite
 place has finite part one. -/
 theorem exists_ideleNorm_section_finite_one :
     ∃ s : ℝ≥0ˣ →* 𝕀[F], Continuous s ∧ RightInverse s (ideleNorm F) ∧
@@ -1108,14 +1096,14 @@ theorem exists_ideleNorm_section_finite_one :
     · intro w _ hw
       simp only [Pi.mulSingle_eq_of_ne hw, norm_one, one_pow]
 
-/-- Paper: Lemma A.2.2.6, p. 547. Inserting a positive real root at one infinite place
+/-- Paper: Lemma A.2.2.6, p. 653. Inserting a positive real root at one infinite place
 gives a continuous homomorphic section of the idele norm. -/
 private theorem exists_ideleNorm_section :
     ∃ s : ℝ≥0ˣ →* 𝕀[F], Continuous s ∧ RightInverse s (ideleNorm F) := by
   obtain ⟨s, hs, hright, _⟩ := exists_ideleNorm_section_finite_one F
   exact ⟨s, hs, hright⟩
 
-/-- Paper: Lemma A.1.3.4, p. 542. Principal ideles form a closed discrete subgroup,
+/-- Paper: Lemma A.1.3.4, p. 641. Principal ideles form a closed discrete subgroup,
 the class group is locally compact Hausdorff, and the descended norm admits a continuous
 homomorphic section. Extension along a field embedding commutes with the quotient maps. -/
 theorem ideleGroup_quotient :
@@ -1151,7 +1139,7 @@ theorem ideleGroup_quotient :
   refine ⟨QuotientGroup.lift N j hj, hq.continuous_comp_iff.mp ?_, fun _ ↦ rfl⟩
   exact QuotientGroup.continuous_mk.comp (hf.1.units_map f.toMonoidHom)
 
-/-- Paper: Definition A.1.4.1, p. 542. The idele class group carries the quotient
+/-- Paper: Definition A.1.4.1, p. 642. The idele class group carries the quotient
 topology, and two ideles represent the same class precisely when they differ by a
 principal idele. -/
 theorem ideleClassGroup_description :
@@ -1161,11 +1149,7 @@ theorem ideleClassGroup_description :
   rw [IdeleGroup.principalSubgroup, MonoidHom.mem_range]
   exact exists_congr fun x ↦ eq_div_iff_mul_eq'.trans eq_comm
 
--- TODO(paper-gap): The sentence after (A.1.4.2) attributes compactness of the kernel
--- to A.1.3.4(3). Existence of a continuous splitting does not imply this. The compactness
--- assertion has its own proof obligation in Theorem A.1.4.3.
-
-/-- Paper: Lemma A.1.2.1, p. 540. The diagonal field is discrete and closed in the adeles. -/
+/-- Paper: Lemma A.1.2.1, p. 638. The diagonal field is discrete and closed in the adeles. -/
 private theorem principalAdeles_closed_discrete :
     IsClosed (Set.range (algebraMap F 𝔸[F])) ∧ IsDiscrete (Set.range (algebraMap F 𝔸[F])) := by
   have : T2Space 𝔸[F] := inferInstanceAs (T2Space (((w : InfinitePlace F) → w.Completion) ×
@@ -1220,7 +1204,7 @@ private theorem principalAdeles_closed_discrete :
   rw [← hpre]
   exact hU.preimage continuous_subtype_val
 
-/-- Paper: Remark A.1.4.2, p. 542. Restricting the quotient map to the norm-one subgroups
+/-- Paper: Remark A.1.4.2, p. 643. Restricting the quotient map to the norm-one subgroups
 gives a strict short exact sequence and the corresponding topological group isomorphism. -/
 theorem normOne_idele_quotient :
     let d := IdeleGroup.unitEmbedding (𝓞 F) F
@@ -1279,7 +1263,7 @@ theorem normOne_idele_quotient :
     exact ⟨ContinuousMulEquiv.mk'
       (e.toEquiv.toHomeomorphOfContinuousOpen heOpen.continuous heOpen.isOpenMap) (map_mul e), he⟩
 
-/-- Paper: Lemma A.1.3.4, p. 542. Principal ideles form a closed subgroup.
+/-- Paper: Lemma A.1.3.4, p. 641. Principal ideles form a closed subgroup.
 An integral diagonal element whose archimedean coordinates all lie in the open
 unit ball centered at one must equal one. -/
 private theorem isClosed_principalIdeles :
@@ -1531,7 +1515,7 @@ private theorem exists_compact_infiniteIdeleRepresentatives :
   rw [hm]
   exact ⟨subset_closure ⟨hu, hn.le⟩, hn⟩
 
-/-- Paper: Theorem A.1.4.3(1), p. 542. The norm-one idele classes are compact. -/
+/-- Paper: Theorem A.1.4.3(1), p. 643. The norm-one idele classes are compact. -/
 private theorem compactSpace_normOneIdeleClasses : CompactSpace (ideleClassNorm F).ker := by
   classical
   let N := (ideleNorm F).ker
@@ -1648,20 +1632,21 @@ private theorem compactSpace_normOneIdeleClasses : CompactSpace (ideleClassNorm 
 
 end IdeleCompactness
 
-/-- Paper: Theorem A.1.4.3, p. 542. The norm-one idele classes form a compact Hausdorff
-closed subgroup. The units are finitely generated of rank the number of infinite places
-minus one, and the ideal class group is finite. -/
+/-- Paper: Theorem A.1.4.3, p. 643. The norm-one idele classes form a compact Hausdorff
+closed subgroup. The units are finitely generated, their quotient by the roots of unity
+has an integral basis of size r₁ + r₂ − 1, and the ideal class group is finite. -/
 theorem ideleClassGroup_finiteness :
     IsClosed ((ideleClassNorm F).ker : Set C[F]) ∧ CompactSpace (ideleClassNorm F).ker ∧
     T2Space (ideleClassNorm F).ker ∧ Group.FG (𝓞 F)ˣ ∧
-    Module.finrank ℤ (Additive (𝓞 F)ˣ) = Fintype.card (InfinitePlace F) - 1 ∧
+    Nonempty (Module.Basis (Fin (Fintype.card (InfinitePlace F) - 1)) ℤ
+      (Additive ((𝓞 F)ˣ ⧸ Units.torsion F))) ∧
     Finite (ClassGroup (𝓞 F)) ∧ Nonempty (ClassGroup (𝓞 F) ≃* CommRing.Pic (𝓞 F)) := by
   have : IsClosed (IdeleGroup.principalSubgroup (𝓞 F) F : Set 𝕀[F]) :=
     isClosed_principalIdeles F
   have hNorm : Continuous (ideleClassNorm F) :=
     (QuotientGroup.isQuotientMap_mk _).continuous_iff.mpr (ideleGroup_topology F).2.2.2.2.1
   refine ⟨?_, compactSpace_normOneIdeleClasses F, inferInstance, inferInstance,
-    NumberField.Units.finrank_eq F, inferInstance, ⟨ClassGroup.equivPic (𝓞 F)⟩⟩
+    ⟨Units.basisModTorsion F⟩, inferInstance, ⟨ClassGroup.equivPic (𝓞 F)⟩⟩
   rw [MonoidHom.coe_ker]
   exact isClosed_singleton.preimage hNorm
 
@@ -1671,11 +1656,11 @@ variable (S : Finset (Primes(F)))
 
 local notation "Oₛ(" F ", " S ")" => Set.integer (S : Set (Primes(F))) F
 
-/-- Paper: Equation (A.1.5.1), p. 543. The S-adele ring is the product of all infinite
+/-- Paper: Equation (A.1.5.1), p. 644. The S-adele ring is the product of all infinite
 completions and the finite completions in S, with the product ring structure and topology. -/
 abbrev SAdeleRing := InfiniteAdeleRing F × ((v : S) → v.val.adicCompletion F)
 
-/-- Paper: Equation (A.1.5.3), p. 543. Projection to the places in S keeps all infinite
+/-- Paper: Equation (A.1.5.3), p. 645. Projection to the places in S keeps all infinite
 coordinates and the selected finite coordinates. Its composite with the diagonal on
 S-integers is the paper's inclusion. -/
 def adeleProjection : 𝔸[F] →+* SAdeleRing F S :=
@@ -1683,7 +1668,7 @@ def adeleProjection : 𝔸[F] →+* SAdeleRing F S :=
     (RestrictedProduct.evalRingHom (fun w : Primes(F) ↦ w.adicCompletion F) v.val).comp
       (RingHom.snd _ _))
 
-/-- Paper: Equation (A.1.5.3), p. 543. On a diagonal S-integer the global integral model
+/-- Paper: Equation (A.1.5.3), p. 645. On a diagonal S-integer the global integral model
 and its projection to S both have the prescribed completion coordinates. -/
 theorem sAdele_diagonal_apply (x : Oₛ(F, S)) :
     let a := integralAdeleDiagonal F S x
@@ -1692,7 +1677,7 @@ theorem sAdele_diagonal_apply (x : Oₛ(F, S)) :
     ∀ v : S, (adeleProjection F S a.val).2 v = algebraMap F (v.val.adicCompletion F) x.val := by
   exact ⟨rfl, fun _ ↦ rfl, fun _ ↦ rfl⟩
 
-/-- Paper: Equation (A.1.5.2), p. 543. The units of the S-adele ring have the subspace
+/-- Paper: Equation (A.1.5.2), p. 645. The units of the S-adele ring have the subspace
 topology and identify coordinatewise with the finite product of local unit groups. -/
 theorem sIdeleGroup_description :
     IsInducing (Units.val : (SAdeleRing F S)ˣ → SAdeleRing F S) ∧
@@ -1712,7 +1697,7 @@ theorem sIdeleGroup_description :
   exact ⟨hOpen.isInducing, hOpen.isEmbedding.t2Space, hOpen.locallyCompactSpace, e,
     fun _ ↦ ⟨fun _ ↦ rfl, fun _ ↦ rfl⟩⟩
 
-/-- Paper: Lemma A.1.5.1, p. 543. With its adelic subspace topology, the ring integral
+/-- Paper: Lemma A.1.5.1, p. 645. With its adelic subspace topology, the ring integral
 outside S is the product of the S-adeles and the local integer rings outside S. -/
 theorem integralAdelesOutside_factors :
     ∃ e : integralAdelesOutside F S ≃+*
@@ -1780,7 +1765,7 @@ theorem integralAdelesOutside_factors :
           ((continuous_apply (⟨v, hv⟩ : Outside)).comp continuous_snd)
     · exact S.eventually_cofinite_notMem.mono fun v hv a ↦ hglue a v hv
 
-/-- Paper: Lemma A.1.5.1, p. 543. Projection from the adeles integral outside S is
+/-- Paper: Lemma A.1.5.1, p. 645. Projection from the adeles integral outside S is
 continuous, surjective, and closed.
 The omitted coordinates range over a compact product of local integer rings. -/
 private theorem integralAdelesOutside_projection :
@@ -1843,7 +1828,7 @@ private theorem integralAdelesOutside_projection :
   rw [h]
   exact isClosedMap_fst_of_compactSpace _ (hC.preimage hj)
 
-/-- Paper: Lemma A.1.5.1, p. 543. The principal adeles in the integral-outside-S model
+/-- Paper: Lemma A.1.5.1, p. 645. The principal adeles in the integral-outside-S model
 are exactly the diagonal S-integers. -/
 private theorem principalSubgroup_comap_integralAdelesOutside :
     (AdeleRing.principalSubgroup (𝓞 F) F).comap
@@ -1857,7 +1842,7 @@ private theorem principalSubgroup_comap_integralAdelesOutside :
   · rintro ⟨x, rfl⟩
     exact ⟨x, rfl⟩
 
-/-- Paper: Lemma A.1.5.1, p. 543. Inclusion identifies the quotient of the open
+/-- Paper: Lemma A.1.5.1, p. 645. Inclusion identifies the quotient of the open
 integral-outside-S model by its diagonal S-integers with the full additive adelic quotient. -/
 private theorem integralAdeleQuotientOutside_equiv :
     ∃ e : IQuot(F, S) ≃ₜ+ AQuot(F), ∀ x,
@@ -1897,10 +1882,175 @@ private theorem integralAdeleQuotientOutside_equiv :
   exact ⟨ContinuousAddEquiv.mk' (e.toEquiv.toHomeomorphOfContinuousOpen hc ho) e.map_add,
     fun _ ↦ rfl⟩
 
-/-- Paper: Lemma A.1.5.1, p. 543. The diagonal S-integers are closed and discrete with
+local notation "SQuot(" F ", " S ")" => SAdeleRing F S ⧸
+  AddMonoidHom.range (RingHom.toAddMonoidHom (RingHom.comp
+    (RingHom.comp (adeleProjection F S) (Subring.subtype (integralAdelesOutside F S)))
+    (integralAdeleDiagonal F S)))
+
+/-- Paper: Lemma A.1.5.1(3), p. 645. Inserting the outside integral tuple with zero
+S-coordinates identifies its product topologically with the kernel of the quotient projection. -/
+private theorem sAdeleQuotient_projectionKernel (π : IQuot(F, S) →+ SQuot(F, S))
+    (hπ : ∀ x : integralAdelesOutside F S,
+      π (QuotientAddGroup.mk x) = QuotientAddGroup.mk (adeleProjection F S x.val)) :
+    ∃ k : ((v : {v : Primes(F) // v ∉ S}) → v.val.adicCompletionIntegers F) ≃ₜ+ π.ker, ∀ t,
+      (k t).val = QuotientAddGroup.mk ((integralAdelesOutside_factors F S).choose.symm (0, t)) := by
+  let I := integralAdelesOutside F S
+  let B := (v : {v : Primes(F) // v ∉ S}) → v.val.adicCompletionIntegers F
+  let i := integralAdeleDiagonal F S
+  let p := (adeleProjection F S).comp I.subtype
+  let D := i.toAddMonoidHom.range
+  let Q := (p.comp i).toAddMonoidHom.range
+  let q := QuotientAddGroup.mk' D
+  let e := (integralAdelesOutside_factors F S).choose
+  have he := (integralAdelesOutside_factors F S).choose_spec
+  have hp (a : I) : (e a).1 = p a := (he.2.2 a).1
+  let j : B →+ I := e.symm.toAddEquiv.toAddMonoidHom.comp (AddMonoidHom.inr _ _)
+  have hej (t : B) : e (j t) = (0, t) := e.apply_symm_apply _
+  have hpj (t : B) : p (j t) = 0 := (hp (j t)).symm.trans (congrArg Prod.fst (hej t))
+  have hk (t : B) : q (j t) ∈ π.ker := by
+    change π (QuotientAddGroup.mk (j t)) = 0
+    rw [hπ]
+    change (QuotientAddGroup.mk (p (j t)) : SQuot(F, S)) = 0
+    rw [hpj, QuotientAddGroup.mk_zero]
+  let k := (q.comp j).codRestrict π.ker hk
+  -- An infinite coordinate detects whether a diagonal S-integer is zero.
+  have hinj : Injective k := (injective_iff_map_eq_zero k).2 fun t ht ↦ by
+    have hqt : q (j t) = 0 := congrArg Subtype.val ht
+    obtain ⟨b, hb⟩ : j t ∈ D := (QuotientAddGroup.eq_zero_iff _).mp hqt
+    change i b = j t at hb
+    have hbS : p (i b) = p (i 0) := by
+      rw [map_zero, map_zero]
+      exact (congrArg p hb).trans (hpj t)
+    obtain ⟨w⟩ := (inferInstance : Nonempty (InfinitePlace F))
+    have hb₀ : b = 0 := Subtype.ext ((algebraMap F w.Completion).injective
+      (congrArg (fun a : SAdeleRing F S ↦ a.1 w) hbS))
+    have hj : j t = 0 := by rw [← hb, hb₀, map_zero]
+    exact congrArg Prod.snd ((hej t).symm.trans ((congrArg e hj).trans (map_zero e)))
+  -- Subtract a diagonal S-integer so the representative has zero S-coordinates.
+  have hsurj : Surjective k := by
+    intro y
+    obtain ⟨a, ha⟩ := QuotientAddGroup.mk'_surjective D y.val
+    have hpa : p a ∈ Q := by
+      apply (QuotientAddGroup.eq_zero_iff _).mp
+      change (QuotientAddGroup.mk (adeleProjection F S a.val) : SQuot(F, S)) = 0
+      rw [← hπ]
+      exact (congrArg π ha).trans y.property
+    obtain ⟨b, hb⟩ := hpa
+    change p (i b) = p a at hb
+    let c := a - i b
+    have hc : (e c).1 = 0 := by
+      rw [hp]
+      change p (a - i b) = 0
+      rw [map_sub, hb, sub_self]
+    have hj : j (e c).2 = c := e.injective ((hej _).trans (Prod.ext hc.symm rfl))
+    refine ⟨(e c).2, Subtype.ext ?_⟩
+    change q (j (e c).2) = y.val
+    rw [hj, ← ha]
+    change q (a - i b) = q a
+    have hqb : q (i b) = 0 := (QuotientAddGroup.eq_zero_iff _).mpr ⟨b, rfl⟩
+    rw [map_sub, hqb, sub_zero]
+  have (v : {v : Primes(F) // v ∉ S}) : CompactSpace (v.val.adicCompletionIntegers F) :=
+    compactSpace_adicCompletionIntegers v.val
+  have : CompactSpace B := inferInstanceAs
+    (CompactSpace ((v : {v : Primes(F) // v ∉ S}) → v.val.adicCompletionIntegers F))
+  have : T2Space 𝔸[F] := (adeleHausdorff_ideleLocallyCompact F).1
+  let P := AdeleRing.principalSubgroup (𝓞 F) F
+  have hP : IsClosed (P : Set 𝔸[F]) := P.isClosed_of_isDiscrete (isDiscrete_principalAdeles F)
+  have : IsClosed (D : Set I) := by
+    change IsClosed ((integralAdeleDiagonal F S).toAddMonoidHom.range : Set I)
+    rw [← principalSubgroup_comap_integralAdelesOutside F S]
+    exact hP.preimage continuous_subtype_val
+  have : T2Space (IQuot(F, S)) := inferInstance
+  have hj : Continuous j := he.2.1.comp (continuous_const.prodMk continuous_id)
+  have hcont : Continuous k := (QuotientAddGroup.continuous_mk.comp hj).subtype_mk _
+  let E := AddEquiv.ofBijective k ⟨hinj, hsurj⟩
+  exact ⟨ContinuousAddEquiv.mk' (E.toEquiv.toHomeomorphOfContinuousClosed hcont hcont.isClosedMap)
+    E.map_add, fun _ ↦ rfl⟩
+
+/-- Paper: Lemma A.1.5.1(3), p. 645. Multiplication by a positive integer is surjective
+on the additive S-adele quotient. -/
+private theorem sAdeleQuotient_nsmul_surjective (n : ℕ) (hn : 0 < n) :
+    Surjective (nsmulAddMonoidHom (α := SQuot(F, S)) n) := by
+  let d := (adeleProjection F S).comp (algebraMap F 𝔸[F])
+  let q : SAdeleRing F S →+ SQuot(F, S) := QuotientAddGroup.mk' _
+  have hn' : (n : F) ≠ 0 := Nat.cast_ne_zero.mpr hn.ne'
+  have hmul (a : SAdeleRing F S) : n • (d (n : F)⁻¹ * a) = a := by
+    rw [nsmul_eq_mul, ← map_natCast d, ← mul_assoc, ← map_mul, mul_inv_cancel₀ hn', map_one,
+      one_mul]
+  intro y
+  induction y using QuotientAddGroup.induction_on with
+  | H a =>
+    refine ⟨q (d (n : F)⁻¹ * a), ?_⟩
+    change n • q (d (n : F)⁻¹ * a) = q a
+    rw [← map_nsmul, hmul]
+
+/-- Paper: Lemma A.1.5.1(3), p. 645. Division by n sends S-integers modulo n to
+the n-torsion of the additive S-adele quotient by a canonical additive isomorphism. -/
+private theorem sAdeleQuotient_nsmul_kernel (n : ℕ) (hn : 0 < n) :
+    ∃ e : (Oₛ(F, S) ⧸ (nsmulAddMonoidHom (α := Oₛ(F, S)) n).range) ≃+
+        (nsmulAddMonoidHom (α := SQuot(F, S)) n).ker, ∀ a : Oₛ(F, S),
+      (e (QuotientAddGroup.mk a)).val = QuotientAddGroup.mk
+        (adeleProjection F S (algebraMap F 𝔸[F] ((a : F) / (n : F)))) := by
+  let p := adeleProjection F S
+  let ι := p.comp (algebraMap F 𝔸[F])
+  let d := ((p.comp (integralAdelesOutside F S).subtype).comp
+    (integralAdeleDiagonal F S)).toAddMonoidHom
+  let q := QuotientAddGroup.mk' d.range
+  let m := nsmulAddMonoidHom (α := SQuot(F, S)) n
+  let N := (nsmulAddMonoidHom (α := Oₛ(F, S)) n).range
+  have hd : Injective d := by
+    obtain ⟨w⟩ := (inferInstance : Nonempty (InfinitePlace F))
+    intro a b h
+    exact Subtype.ext ((algebraMap F w.Completion).injective
+      (congrArg (fun x : SAdeleRing F S ↦ x.1 w) h))
+  have hnF : (n : F) ≠ 0 := Nat.cast_ne_zero.mpr hn.ne'
+  have hnA : IsUnit (n : SAdeleRing F S) := by
+    simpa only [map_natCast] using (isUnit_iff_ne_zero.mpr hnF).map ι
+  have hcancel : Injective (fun x : SAdeleRing F S ↦ n • x) := by
+    simpa only [nsmul_eq_mul] using hnA.mul_right_injective
+  let divN : Oₛ(F, S) →+ F :=
+    { toFun := fun a ↦ (a : F) / (n : F)
+      map_zero' := zero_div _
+      map_add' := fun a b ↦ add_div (a : F) (b : F) (n : F) }
+  have hscale (a : Oₛ(F, S)) : n • ι (divN a) = d a := by
+    change n • ι ((a : F) / (n : F)) = ι (a : F)
+    rw [← map_nsmul, nsmul_eq_mul, mul_div_cancel₀ _ hnF]
+  have hq (x : SAdeleRing F S) : q x = 0 ↔ x ∈ d.range :=
+    QuotientAddGroup.eq_zero_iff x
+  let f := q.comp (ι.toAddMonoidHom.comp divN)
+  let g := f.codRestrict m.ker fun a ↦ by
+    change n • q (ι (divN a)) = 0
+    rw [← map_nsmul, hscale]
+    exact (hq _).2 ⟨a, rfl⟩
+  have hker : N = g.ker := by
+    have hrestrict : g.ker = f.ker := AddMonoidHom.ker_codRestrict _ _ _
+    rw [hrestrict]
+    ext a
+    change (∃ b : Oₛ(F, S), n • b = a) ↔ q (ι (divN a)) = 0
+    rw [hq]
+    constructor
+    · rintro ⟨b, rfl⟩
+      exact ⟨b, hcancel ((map_nsmul d n b).symm.trans (hscale (n • b)).symm)⟩
+    · rintro ⟨b, hb⟩
+      refine ⟨b, hd ?_⟩
+      rw [map_nsmul, hb, hscale]
+  have hg : Surjective g := by
+    rintro ⟨x, hx⟩
+    induction x using QuotientAddGroup.induction_on with
+    | H x =>
+      have hx' : q (n • x) = 0 := by
+        rw [map_nsmul]
+        exact hx
+      obtain ⟨a, ha⟩ := (hq _).mp hx'
+      refine ⟨a, Subtype.ext ?_⟩
+      change q (ι (divN a)) = q x
+      exact congrArg q (hcancel ((hscale a).trans ha))
+  exact ⟨QuotientAddGroup.liftEquiv N hg hker, fun _ ↦ rfl⟩
+
+/-- Paper: Lemma A.1.5.1, p. 645. The diagonal S-integers are closed and discrete with
 compact Hausdorff quotient. Forgetting the outside integral coordinates induces a proper
-quotient map, and inclusion identifies its source with the global additive quotient.
-Deviation: The final claim of a rational vector space structure is false. -/
+quotient map from the global quotient with kernel the outside integral product. Multiplication
+by n > 0 on the S-quotient is surjective with kernel the S-integers modulo n. -/
 theorem sAdele_additive_quotient :
     let p := adeleProjection F S
     let d := (p.comp (integralAdelesOutside F S).subtype).comp (integralAdeleDiagonal F S)
@@ -1911,7 +2061,14 @@ theorem sAdele_additive_quotient :
     CompactSpace (SAdeleRing F S ⧸ d.toAddMonoidHom.range) ∧
     T2Space (SAdeleRing F S ⧸ d.toAddMonoidHom.range) ∧
     (∃ π : IQuot(F, S) →+ (SAdeleRing F S ⧸ d.toAddMonoidHom.range),
-      IsProperMap π ∧ IsQuotientMap π ∧ ∀ x, π (q' x) = q (p x.val)) ∧
+      IsProperMap π ∧ IsQuotientMap π ∧ (∀ x, π (q' x) = q (p x.val)) ∧
+      ∃ k : ((v : {v : Primes(F) // v ∉ S}) → v.val.adicCompletionIntegers F) ≃ₜ+ π.ker, ∀ t,
+        (k t).val = q' ((integralAdelesOutside_factors F S).choose.symm (0, t))) ∧
+    (∀ n : ℕ, 0 < n →
+      let m := nsmulAddMonoidHom (α := SQuot(F, S)) n
+      Surjective m ∧ ∃ e : (Oₛ(F, S) ⧸ (nsmulAddMonoidHom (α := Oₛ(F, S)) n).range) ≃+ m.ker,
+        ∀ a : Oₛ(F, S), (e (QuotientAddGroup.mk a)).val =
+          q (p (algebraMap F 𝔸[F] ((a : F) / (n : F))))) ∧
     ∃ e : IQuot(F, S) ≃ₜ+ (AQuot(F)), ∀ x, e (q' x) =
       QuotientAddGroup.mk' (AdeleRing.principalSubgroup (𝓞 F) F) x.val := by
   dsimp only
@@ -1974,12 +2131,12 @@ theorem sAdele_additive_quotient :
     (hq.surjective.comp hps) hmap
   exact ⟨hd, hClosed, hDiscrete, fun a ↦ QuotientAddGroup.eq_zero_iff a, hq,
     hπs.compactSpace hπ, inferInstance,
-    ⟨π, hπ.isProperMap, IsQuotientMap.of_surjective_continuous hπs hπ, fun _ ↦ rfl⟩, e, he⟩
+    ⟨π, hπ.isProperMap, IsQuotientMap.of_surjective_continuous hπs hπ, fun _ ↦ rfl,
+      sAdeleQuotient_projectionKernel F S π (fun _ ↦ rfl)⟩,
+    fun n hn ↦ ⟨sAdeleQuotient_nsmul_surjective F S n hn, sAdeleQuotient_nsmul_kernel F S n hn⟩,
+    e, he⟩
 
--- TODO(paper-gap): For F = ℚ and S = {∞}, A_{F,S}/O_{F,S} = ℝ/ℤ.
--- The class of 1/2 has order two, which rules out a ℚ-vector space structure.
-
-/-- Paper: Equation (A.1.5.6), p. 544. The S-idelic norm is the product of the normalized
+/-- Paper: Equation (A.1.5.6), p. 647. The S-idelic norm is the product of the normalized
 absolute values at exactly the places of S. -/
 def sIdeleNorm : (SAdeleRing F S)ˣ →* ℝ≥0ˣ :=
   (∏ w : InfinitePlace F, ((Units.map nnNormHom.toMonoidHom).comp
@@ -1987,13 +2144,13 @@ def sIdeleNorm : (SAdeleRing F S)ˣ →* ℝ≥0ˣ :=
   ∏ v : S, (Units.map nnNormHom.toMonoidHom).comp
     (Units.map ((Pi.evalRingHom _ v).comp (RingHom.snd _ _)).toMonoidHom)
 
-/-- Paper: Equation (A.1.5.7), p. 544. S-idele classes are units of the adelic ring
+/-- Paper: Equation (A.1.5.7), p. 647. S-idele classes are units of the adelic ring
 integral outside S, modulo diagonal S-units. In particular the outside local unit factors
 are part of the numerator. -/
 abbrev SIdeleClassGroup := (integralAdelesOutside F S)ˣ ⧸
   (Units.map (integralAdeleDiagonal F S).toMonoidHom).range
 
-/-- Paper: Equation (A.1.5.8), p. 544. On ideles which are units outside S the global
+/-- Paper: Equation (A.1.5.8), p. 647. On ideles which are units outside S the global
 norm equals the S-norm of the projection. In particular the latter kills diagonal S-units. -/
 theorem sIdeleNorm_spec :
     let i := (integralAdelesOutside F S).subtype
@@ -2037,7 +2194,7 @@ theorem sIdeleNorm_spec :
   apply (ideleNorm_spec F).2
   exact ⟨Units.map (Oₛ(F, S)).val.toRingHom.toMonoidHom u, Units.ext rfl⟩
 
-/-- Paper: Equation (A.1.5.8), p. 544. The class norm is the quotient lift of the S-idelic
+/-- Paper: Equation (A.1.5.8), p. 647. The class norm is the quotient lift of the S-idelic
 norm after projection to the coordinates in S. Its kernel is the norm-one S-idele class group. -/
 def sIdeleClassNorm : SIdeleClassGroup F S →* ℝ≥0ˣ :=
   QuotientGroup.lift _ ((sIdeleNorm F S).comp (Units.map
@@ -2076,7 +2233,7 @@ theorem isOpenEmbedding_integralAdeleUnits :
     rw [hrange]
     exact Submonoid.isOpen_units (isOpen_integralAdelesOutside F S)
 
-/-- Paper: Equation (A.1.5.8), p. 544. The S-class norm is the unique descent of the
+/-- Paper: Equation (A.1.5.8), p. 647. The S-class norm is the unique descent of the
 product norm. It is continuous and surjective, and the norm-one classes are the quotient
 of the norm-one representatives by diagonal S-units. -/
 theorem sIdeleClassNorm_descent :
@@ -2164,7 +2321,7 @@ theorem sIdeleClassNorm_descent :
       e.map_mul, fun x ↦ congrArg Subtype.val (he x)⟩
 
 open scoped nonZeroDivisors in
-/-- Paper: Theorem A.1.5.2(3), p. 544. The Picard group of the S-integers is finite
+/-- Paper: Theorem A.1.5.2(3), p. 647. The Picard group of the S-integers is finite
 because every ideal of the localization extends an ideal of the ring of integers. -/
 private theorem finite_sInteger_picard : Finite (CommRing.Pic (Oₛ(F, S))) := by
   let R := 𝓞 F
@@ -2226,9 +2383,9 @@ private theorem exists_prime_power_generator (v : Primes(F)) :
       w.isPrime.le_of_pow_le (Ideal.dvd_iff_le.mp hw)
     exact h (HeightOneSpectrum.ext (v.isMaximal.eq_of_le w.isPrime.ne_top hle).symm)
 
-/-- Paper: Theorem A.1.5.2(2), p. 544. The S-unit group is finitely generated and its
-rank is the ordinary unit rank plus the number of finite places in S. -/
-private theorem sInteger_units_finiteness :
+/-- The rank of the whole S-unit group, used in Ch04_ThetaZSpaces/Sec3a for its basis
+modulo torsion. The edition specifies a basis of the quotient by the image of μ_F. -/
+theorem sInteger_units_finiteness_prev :
     Group.FG (Oₛ(F, S))ˣ ∧ Module.finrank ℤ (Additive (Oₛ(F, S))ˣ) =
       Fintype.card (InfinitePlace F) + S.card - 1 := by
   classical
@@ -2324,8 +2481,53 @@ private theorem sInteger_units_finiteness :
   have hpos : 0 < Fintype.card (InfinitePlace F) := Fintype.card_pos
   omega
 
-/-- The S-idele classes embed as an open subgroup of the global idele class group,
-and this embedding preserves the norm. -/
+/-- Paper: Theorem A.1.5.2(2), p. 647. The S-units modulo the image of the roots of
+unity have an integral basis indexed by the total number of places in S minus one. -/
+private theorem sInteger_units_finiteness :
+    Nonempty (Module.Basis (Fin (Fintype.card (InfinitePlace F) + S.card - 1)) ℤ
+      (Additive ((Oₛ(F, S))ˣ ⧸ (Units.torsion F).map
+        (Units.map (algebraMap (𝓞 F) (Oₛ(F, S))).toMonoidHom)))) := by
+  classical
+  let G := (Oₛ(F, S))ˣ
+  have htorsion :
+      (Units.torsion F).map (Units.map (algebraMap (𝓞 F) (Oₛ(F, S))).toMonoidHom) =
+        CommGroup.torsion G := by
+    let i := Units.map (algebraMap (𝓞 F) (Oₛ(F, S))).toMonoidHom
+    refine le_antisymm (CommGroup.map_torsion_le i) ?_
+    intro u hu
+    obtain ⟨n, hn, hpow⟩ := isOfFinOrder_iff_pow_eq_one.mp hu
+    let d : G →* F := (Oₛ(F, S)).val.toRingHom.toMonoidHom.comp (Units.coeHom _)
+    -- A root of unity and its inverse are both integral over ℤ.
+    have hint (y : G) (hy : y ^ n = 1) : IsIntegral ℤ (d y) := by
+      apply IsIntegral.of_pow hn
+      rw [← map_pow, hy, map_one]
+      exact isIntegral_one
+    have hinv : u⁻¹ ^ n = 1 := by rw [inv_pow, hpow, inv_one]
+    let w : (𝓞 F)ˣ :=
+      { val := ⟨d u, hint u hpow⟩
+        inv := ⟨d u⁻¹, hint u⁻¹ hinv⟩
+        val_inv := RingOfIntegers.ext (congrArg (fun z : Oₛ(F, S) ↦ (z : F)) u.val_inv)
+        inv_val := RingOfIntegers.ext (congrArg (fun z : Oₛ(F, S) ↦ (z : F)) u.inv_val) }
+    have hw : i w = u := Units.ext (Subtype.ext rfl)
+    have hi : Injective i := Units.map_injective (fun x y h ↦
+      IsFractionRing.injective (𝓞 F) F (congrArg (fun z : Oₛ(F, S) ↦ (z : F)) h))
+    exact ⟨w, hi.isOfFinOrder_iff.mp (hw.symm ▸ hu), hw⟩
+  rw [htorsion]
+  obtain ⟨hFG, hrank⟩ := sInteger_units_finiteness_prev F S
+  have : Module.Finite ℤ (Additive G) :=
+    Module.Finite.iff_addGroup_fg.mpr (GroupFG.iff_add_fg.mp hFG)
+  let T := (AddCommGroup.torsion (Additive G)).toIntSubmodule
+  have hT : Module.finrank ℤ T = 0 := by
+    apply Module.finrank_eq_zero_iff.mpr
+    intro x
+    obtain ⟨a, ha, hx⟩ := isOfFinAddOrder_iff_zsmul_eq_zero.mp x.property
+    exact ⟨a, ha, Subtype.ext hx⟩
+  have hQ := T.finrank_quotient_add_finrank
+  rw [hT, add_zero, hrank] at hQ
+  exact ⟨Module.finBasisOfFinrankEq ℤ (Additive (G ⧸ CommGroup.torsion G)) hQ⟩
+
+/-- Paper: Equation (A.1.5.7), p. 647. The S-idele classes embed as an open subgroup
+of the global idele class group, and this embedding preserves the norm. -/
 theorem sIdeleClassGroup_openEmbedding :
     ∃ j : SIdeleClassGroup F S →* C[F], IsOpenEmbedding j ∧
       (∀ c, ideleClassNorm F (j c) = sIdeleClassNorm F S c) ∧
@@ -2638,7 +2840,7 @@ private theorem exists_finite_normOne_sIdele_representatives :
     rw [map_div, map_div, show q (d u) = 1 from (QuotientGroup.eq_one_iff _).mpr hdu, div_one,
       mul_comm (q r), div_mul_cancel]
 
-/-- Paper: Theorem A.1.5.2(1), p. 544. Norm-one S-idele classes form a closed compact
+/-- Paper: Theorem A.1.5.2(1), p. 647. Norm-one S-idele classes form a closed compact
 Hausdorff subgroup. Their image in the global classes is closed and lies in finitely
 many translates of a compact set coming from ideles that are local units at all finite places. -/
 private theorem sIdeleClassGroup_normOne_topology :
@@ -2679,17 +2881,19 @@ private theorem sIdeleClassGroup_normOne_topology :
   rw [hmk, heq]
   exact Set.mem_iUnion₂.mpr ⟨r, hr, _, hKmem h hh hhFin, rfl⟩
 
-/-- Paper: Theorem A.1.5.2, p. 544. The norm-one S-idele classes form a closed compact
-Hausdorff subgroup. The S-units are finitely generated of rank the total number of places
-in S minus one, and the Picard group of the S-integers is finite. -/
+/-- Paper: Theorem A.1.5.2, p. 647. The norm-one S-idele classes form a closed compact
+Hausdorff subgroup. The S-units are finitely generated and their quotient by the image of
+the roots of unity is free of rank |S| − 1. The Picard group of the S-integers is finite. -/
 theorem sIdeleClassGroup_finiteness :
     IsClosed ((sIdeleClassNorm F S).ker : Set (SIdeleClassGroup F S)) ∧
     CompactSpace (sIdeleClassNorm F S).ker ∧ T2Space (sIdeleClassNorm F S).ker ∧
-    Group.FG (Oₛ(F, S))ˣ ∧ Module.finrank ℤ (Additive (Oₛ(F, S))ˣ) =
-      Fintype.card (InfinitePlace F) + S.card - 1 ∧ Finite (CommRing.Pic (Oₛ(F, S))) := by
+    Group.FG (Oₛ(F, S))ˣ ∧
+    Nonempty (Module.Basis (Fin (Fintype.card (InfinitePlace F) + S.card - 1)) ℤ
+      (Additive ((Oₛ(F, S))ˣ ⧸ (Units.torsion F).map
+        (Units.map (algebraMap (𝓞 F) (Oₛ(F, S))).toMonoidHom)))) ∧ Finite (CommRing.Pic (Oₛ(F, S))) := by
   obtain ⟨hClosed, hCompact, hHausdorff⟩ := sIdeleClassGroup_normOne_topology F S
-  obtain ⟨hFG, hRank⟩ := sInteger_units_finiteness F S
-  exact ⟨hClosed, hCompact, hHausdorff, hFG, hRank, finite_sInteger_picard F S⟩
+  exact ⟨hClosed, hCompact, hHausdorff, (sInteger_units_finiteness_prev F S).1,
+    sInteger_units_finiteness F S, finite_sInteger_picard F S⟩
 
 end SAdeles
 
@@ -2701,7 +2905,7 @@ local notation "Oₛ(" F ", " S ")" => Set.integer (S : Set (Primes(F))) F
 local notation "LocalClass(" F ", " v ")" =>
   (HeightOneSpectrum.adicCompletion F v)ˣ ⧸ Submonoid.units (Submonoid.ofClass (HeightOneSpectrum.adicCompletionIntegers F v))
 
-/-- Paper: Equation (A.1.5.9), p. 544. A T-unit determines a tuple of local multiplicative
+/-- Paper: Equation (A.1.5.9), p. 648. A T-unit determines a tuple of local multiplicative
 classes at the indicated finite places, by diagonal embedding modulo the local unit groups. -/
 def sUnitLocalClasses (T D : Finset (Primes(F))) :
     (T : Set (Primes(F))).unit F →* ((v : D) → LocalClass(F, v.val)) :=
@@ -2709,7 +2913,7 @@ def sUnitLocalClasses (T D : Finset (Primes(F))) :
     ((Units.map (algebraMap F (v.val.adicCompletion F)).toMonoidHom).comp
       ((T : Set (Primes(F))).unit F).subtype)
 
-/-- Paper: Equation (A.1.5.9), p. 544. A T-unit has trivial classes at the places of
+/-- Paper: Equation (A.1.5.9), p. 648. A T-unit has trivial classes at the places of
 T outside S precisely when it is already an S-unit. -/
 theorem sUnitLocalClasses_eq_one (S T : Finset (Primes(F))) (h : S ⊆ T)
     (u : (T : Set (Primes(F))).unit F) :
@@ -2737,13 +2941,13 @@ theorem sUnitLocalClasses_eq_one (S T : Finset (Primes(F))) (h : S ⊆ T)
     funext v
     exact (local_eq_one v).mpr (hu v.val (Finset.mem_sdiff.mp v.property).2)
 
-/-- Paper: Equation (A.1.5.9), p. 544. The local contribution of a nonzero component
+/-- Paper: Equation (A.1.5.9), p. 648. The local contribution of a nonzero component
 to an ideal class is its prime ideal class raised to its additive order. -/
 def localIdealClass (v : Primes(F)) (x : (v.adicCompletion F)ˣ) : CommRing.Pic (𝓞 F) :=
   (ClassGroup.equivPic (𝓞 F) (ClassGroup.mk0
     ⟨v.asIdeal, mem_nonZeroDivisors_iff_ne_zero.mpr v.ne_bot⟩)) ^ (-WithZero.log (Valued.v x.val))
 
-/-- Paper: Equation (A.1.5.9), p. 544. A local unit contributes the identity and a
+/-- Paper: Equation (A.1.5.9), p. 648. A local unit contributes the identity and a
 uniformizer contributes the class of the prime to the first power. -/
 theorem localIdealClass_normalization (v : Primes(F)) (x : (v.adicCompletion F)ˣ) :
     (x ∈ (v.adicCompletionIntegers F).units → localIdealClass F v x = 1) ∧
@@ -2854,7 +3058,7 @@ private theorem sInteger_prime_disjoint_iff (S : Finset (Primes(F))) (v : Primes
     exact hb.1 v hv
 
 open scoped nonZeroDivisors in
-/-- Paper: Equation (A.1.5.9), p. 544. A divisor becomes principal over the S-integers
+/-- Paper: Equation (A.1.5.9), p. 648. A divisor becomes principal over the S-integers
 precisely when its exponents away from S agree with the orders of a single nonzero field
 element. The exponents at the primes in S disappear under localization. -/
 theorem sInteger_divisorPic_eq_one_iff (S : Finset (Primes(F))) (n : Primes(F) →₀ ℤ) :
@@ -2999,8 +3203,9 @@ theorem sInteger_divisorPic_eq_one_iff (S : Finset (Primes(F))) (n : Primes(F) �
     have h := (hdivisor_eq m).mpr (fun v hv ↦ (ha v hv).trans (hm v).symm)
     exact ⟨a, (h.trans hmI).symm⟩
 
-/-- The additive order identifies the local multiplicative classes with the integers. -/
-private def localClassOrder (v : Primes(F)) : LocalClass(F, v) ≃* Multiplicative ℤ := by
+/-- Paper: Equation (A.1.5.9), p. 648. The normalized order identifies the local
+multiplicative group modulo its integral units with the integers. -/
+def localClassOrder (v : Primes(F)) : LocalClass(F, v) ≃* Multiplicative ℤ := by
   let order : (v.adicCompletion F)ˣ →* Multiplicative ℤ :=
     { toFun := fun x ↦ Multiplicative.ofAdd (-WithZero.log (Valued.v x.val))
       map_one' := by change Multiplicative.ofAdd (-WithZero.log (Valued.v 1)) = 1; simp
@@ -3024,8 +3229,9 @@ private def localClassOrder (v : Primes(F)) : LocalClass(F, v) ≃* Multiplicati
   exact (QuotientGroup.congr _ _ (MulEquiv.refl _) (by rw [hker]; exact Subgroup.map_id _)).trans
     (QuotientGroup.quotientKerEquivOfSurjective order hsurj)
 
-/-- The order of a local class represented by a completion unit is minus its valuation logarithm. -/
-private theorem localClassOrder_mk (v : Primes(F)) (x : (v.adicCompletion F)ˣ) :
+/-- Paper: Equation (A.1.5.9), p. 648. The order of the class of a nonzero local
+element is minus its valuation logarithm. -/
+theorem localClassOrder_mk (v : Primes(F)) (x : (v.adicCompletion F)ˣ) :
     (localClassOrder F v (QuotientGroup.mk x)).toAdd = -WithZero.log (Valued.v x.val) := rfl
 
 /-- The product of local classes at D maps to divisors by extending orders by zero. -/
@@ -3069,7 +3275,32 @@ private theorem localClassOrder_sUnit (T D : Finset (Primes(F)))
   change -WithZero.log (Valued.v ((a.val : F) : v.val.adicCompletion F)) = _
   rw [HeightOneSpectrum.valuedAdicCompletion_eq_valuation']
 
-/-- Paper: Equation (A.1.5.9), p. 544. Enlarging S to T gives a surjection of Picard
+/-- Paper: Equation (A.1.5.9), p. 648. The normalized orders of a T-unit at D,
+written multiplicatively so that the Picard sequence uses group homomorphisms throughout. -/
+def sUnitOrders (T D : Finset (Primes(F))) :
+    (T : Set (Primes(F))).unit F →* (D → Multiplicative ℤ) :=
+  (MulEquiv.piCongrRight (fun v : D ↦ localClassOrder F v.val)).toMonoidHom.comp
+    (sUnitLocalClasses F T D)
+
+/-- Paper: Equation (A.1.5.9), p. 648. The order in each coordinate is the signed
+integer exponent of the prime in the divisor of the unit. -/
+theorem sUnitOrders_apply (T D : Finset (Primes(F)))
+    (a : (T : Set (Primes(F))).unit F) (v : D) :
+    (sUnitOrders F T D a v).toAdd = -WithZero.log (v.val.valuation F (a.val : F)) :=
+  localClassOrder_sUnit F T D a v
+
+/-- Paper: Equation (A.1.5.9), p. 648. Valuations identify the local-class
+quotient in the localization sequence with the integer lattice modulo the unit orders. -/
+theorem sUnitLocalClasses_valuationQuotient (T D : Finset (Primes(F))) :
+    ∃ e : LocalQuot(F, T, D) ≃* ((D → Multiplicative ℤ) ⧸ (sUnitOrders F T D).range),
+      ∀ x : (v : D) → (v.val.adicCompletion F)ˣ,
+        e (QuotientGroup.mk (fun v ↦ QuotientGroup.mk (x v))) =
+          QuotientGroup.mk (fun v ↦ Multiplicative.ofAdd (-WithZero.log (Valued.v (x v).val))) := by
+  let e := MulEquiv.piCongrRight (fun v : D ↦ localClassOrder F v.val)
+  exact ⟨QuotientGroup.congr _ _ e (MonoidHom.map_range e.toMonoidHom (sUnitLocalClasses F T D)),
+    fun _ ↦ rfl⟩
+
+/-- Paper: Equation (A.1.5.9), p. 648. Enlarging S to T gives a surjection of Picard
 groups. Its kernel is the product of the new local multiplicative classes modulo T-units,
 embedded by sending a uniformizer to the corresponding prime ideal class. -/
 theorem picard_localization_exact (S T : Finset (Primes(F))) (h : S ⊆ T) :
@@ -3180,6 +3411,39 @@ theorem picard_localization_exact (S T : Finset (Primes(F))) (h : S ⊆ T) :
     · simp [localClassOrder_mk, localIdealClass]
     · exact fun _ ↦ zpow_zero _
 
+/-- Paper: Equation (A.1.5.9), p. 648. Extension of ideals has kernel the integer
+lattice at the additional primes modulo the orders of T-units. The injection sends
+an integer vector to the product of the corresponding prime classes to those powers. -/
+theorem picard_localization_exact_orders (S T : Finset (Primes(F))) (h : S ⊆ T) :
+    let D := T \ S
+    let i : Oₛ(F, S) →+* Oₛ(F, T) :=
+      (Subalgebra.inclusion (S := Oₛ(F, S)) (T := Oₛ(F, T))
+        (fun _ hx v hv ↦ hx v (fun hvS ↦ hv (h hvS)))).toRingHom
+    let p := CommRing.Pic.mapRingHom i
+    ∃ j : ((D → Multiplicative ℤ) ⧸ (sUnitOrders F T D).range) →* CommRing.Pic (Oₛ(F, S)),
+      Injective j ∧ MulExact j p ∧ Surjective p ∧
+      ∀ n : D → ℤ, j (QuotientGroup.mk (fun v ↦ Multiplicative.ofAdd (n v))) =
+        CommRing.Pic.mapAlgebra (𝓞 F) (Oₛ(F, S)) (∏ v : D, ClassGroup.equivPic (𝓞 F)
+          (ClassGroup.mk0 ⟨v.val.asIdeal, mem_nonZeroDivisors_iff_ne_zero.mpr v.val.ne_bot⟩) ^ n v) := by
+  intro D i p
+  obtain ⟨j, hj, hexact, hp, hjx⟩ := picard_localization_exact F S T h
+  obtain ⟨e, he⟩ := sUnitLocalClasses_valuationQuotient F T D
+  refine ⟨j.comp e.symm.toMonoidHom, hj.comp e.symm.injective, ?_, hp, ?_⟩
+  · intro y
+    refine (hexact y).trans ⟨?_, ?_⟩
+    · rintro ⟨x, rfl⟩
+      exact ⟨e x, congrArg j (e.symm_apply_apply x)⟩
+    · rintro ⟨x, rfl⟩
+      exact ⟨e.symm x, rfl⟩
+  · intro n
+    choose x hx using fun v : D ↦ ((localClassOrder F v.val).surjective.comp
+      (QuotientGroup.mk'_surjective (v.val.adicCompletionIntegers F).units)) (Multiplicative.ofAdd (n v))
+    change ∀ v, -WithZero.log (Valued.v (x v).val) = n v at hx
+    have he' := he x
+    simp only [hx] at he'
+    rw [← he', MonoidHom.comp_apply, MulEquiv.coe_toMonoidHom, e.symm_apply_apply]
+    simpa only [localIdealClass, hx] using hjx x
+
 open scoped nonZeroDivisors in
 /-- Any finitely supported collection of finite orders is realized by a norm-one idele. -/
 private theorem exists_normOne_idele_with_exponents (n : Primes(F) → ℤ)
@@ -3236,7 +3500,7 @@ theorem mem_integralIdeleRange_iff (g : 𝕀[F]) :
     exact ⟨u, Units.ext rfl⟩
 
 open scoped nonZeroDivisors in
-/-- Paper: Remark A.1.5.3, pp. 544–545. Taking the finite fractional ideal identifies the
+/-- Paper: Remark A.1.5.3, p. 648. Taking the finite fractional ideal identifies the
 norm-one ideles modulo principal ideles and integral idelic units with the Picard group. -/
 private theorem picard_uniformization_ideles :
     let N := (ideleNorm F).ker
@@ -3308,7 +3572,7 @@ private theorem picard_uniformization_ideles :
       fun v hv ↦ by simp [hv])
 
 open scoped nonZeroDivisors in
-/-- Paper: Remark A.1.5.3, p. 544. One can invert a nonzero element of an integral
+/-- Paper: Remark A.1.5.3, p. 648. One can invert a nonzero element of an integral
 representative of each ideal class by adding the primes dividing that element. -/
 private theorem exists_trivial_sInteger_picard (S : Finset (Primes(F))) :
     ∃ T : Finset (Primes(F)), S ⊆ T ∧ Subsingleton (CommRing.Pic (Oₛ(F, T))) := by
@@ -3359,7 +3623,7 @@ private theorem exists_trivial_sInteger_picard (S : Finset (Primes(F))) :
     rw [hone, hone]⟩
   exact ⟨T, Finset.subset_union_left, (ClassGroup.equivPic A).symm.toEquiv.subsingleton⟩
 
-/-- Paper: Remark A.1.5.3, p. 544. The injection in the localization sequence is
+/-- Paper: Remark A.1.5.3, p. 648. The injection in the localization sequence is
 surjective whenever the Picard group on the right is trivial. -/
 private theorem picard_uniformization_finite (S T : Finset (Primes(F))) (h : S ⊆ T)
     (hT : Subsingleton (CommRing.Pic (Oₛ(F, T)))) :
@@ -3371,7 +3635,7 @@ private theorem picard_uniformization_finite (S T : Finset (Primes(F))) (h : S �
   obtain ⟨j, hinj, hexact, _, hj⟩ := picard_localization_exact F S T h
   exact ⟨MulEquiv.ofBijective j ⟨hinj, fun y ↦ (hexact y).mp (hT.elim _ _)⟩, hj⟩
 
-/-- Paper: Remark A.1.5.3, p. 544. Enlarging S can kill the Picard group. In that case
+/-- Paper: Remark A.1.5.3, p. 648. Enlarging S can kill the Picard group. In that case
 the local presentation is an isomorphism. For the ordinary integers the finite-place and
 norm-one idelic presentations give the same ideal class by the product of local contributions. -/
 theorem picard_uniformization (S : Finset (Primes(F))) :

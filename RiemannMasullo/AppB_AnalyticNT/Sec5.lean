@@ -29,13 +29,13 @@ section Torus
 
 variable {N : ℕ}
 
-/-- Paper: Definition B.5.1.1(1), p. 626.
+/-- Paper: Definition B.5.1.1(1), p. 772.
 The product torus, represented by Mathlib's `UnitAddTorus (Fin N)`, is compact Hausdorff. -/
 theorem unitAddTorus_compactHausdorff (N : ℕ) :
     CompactSpace (UnitAddTorus (Fin N)) ∧ T2Space (UnitAddTorus (Fin N)) :=
   ⟨inferInstance, inferInstance⟩
 
-/-- Paper: Definition B.5.1.1(2), p. 626.
+/-- Paper: Definition B.5.1.1(2), p. 772.
 The torus quotient reduces each real coordinate modulo one. -/
 def torusQuotient (N : ℕ) : (Fin N → ℝ) →ₜ+ UnitAddTorus (Fin N) where
   toAddMonoidHom := AddMonoidHom.pi fun i ↦
@@ -53,7 +53,7 @@ theorem torusQuotient_eq_iff (x y : Fin N → ℝ) :
   rw [QuotientAddGroup.eq_iff_sub_mem, AddSubgroup.mem_zmultiples_iff]
   exact exists_congr fun k ↦ by rw [zsmul_eq_mul, mul_one, eq_comm]
 
-/-- Paper: Definition B.5.1.1(2), p. 626.
+/-- Paper: Definition B.5.1.1(2), p. 772.
 The hitting times are the times in the given interval when the projected curve belongs
 to the image of the target set modulo one. -/
 def torusHittingTimes (γ : ℝ → Fin N → ℝ) (J : Set ℝ) (U : Set (Fin N → ℝ)) : Set ℝ :=
@@ -66,7 +66,7 @@ theorem torusHittingTimes_zero_singleton_int (J : Set ℝ) (m : Fin N → ℤ) :
     (torusQuotient_eq_iff _ _).mpr fun i ↦ ⟨m i, sub_zero _⟩
   exact inter_eq_left.mpr fun t _ ↦ ⟨_, rfl, h⟩
 
-/-- Paper: §B.5.1, p. 627.
+/-- Paper: §B.5.1, p. 772.
 The one-parameter torus subgroup of a frequency vector is the projection of its real line. -/
 def torusFlow (τ : Fin N → ℝ) : ℝ →ₜ+ UnitAddTorus (Fin N) :=
   (torusQuotient N).comp (↑((ContinuousLinearMap.id ℝ ℝ).smulRight τ))
@@ -75,9 +75,6 @@ def torusFlow (τ : Fin N → ℝ) : ℝ →ₜ+ UnitAddTorus (Fin N) :=
 theorem torusFlow_one (τ : Fin N → ℝ) : torusFlow τ 1 = torusQuotient N τ := by
   change torusQuotient N ((1 : ℝ) • τ) = torusQuotient N τ
   rw [one_smul]
-
--- TODO(paper-gap): The sentence before §B.5.2 claims injectivity also in dimension one.
--- For N = 1 and τ₁ = 1, times zero and one have the same image.
 
 section Kronecker
 
@@ -126,7 +123,7 @@ private theorem tendsto_average_exp {c : ℝ} (hc : c ≠ 0) :
     | exact hb T
     | simp [abs_of_pos Real.pi_pos]
 
-/-- Paper: §B.5.1, p. 627. Rationally independent frequencies give a dense
+/-- Paper: §B.5.1, p. 772. Rationally independent frequencies give a dense
 one-parameter subgroup of the ambient torus. -/
 theorem torusFlow_denseRange_of_linearIndependent [NeZero N] {τ : Fin N → ℝ}
     (hτ : LinearIndependent ℚ τ) : DenseRange (torusFlow τ) := by
@@ -250,9 +247,32 @@ theorem torusFlow_denseRange_of_linearIndependent [NeZero N] {τ : Fin N → ℝ
 
 end Kronecker
 
-/-- Paper: §B.5.1, p. 627. For at least two rationally independent frequencies,
-distinct times give distinct phases.
-Deviation: Adds the dimension hypothesis used in the proof on p. 628. -/
+/-- Paper: §B.5.1, p. 772. In dimension one a rationally independent frequency
+gives a surjective flow. -/
+theorem torusFlow_surjective_fin_one {τ : Fin 1 → ℝ} (hτ : LinearIndependent ℚ τ) :
+    Surjective (torusFlow τ) := by
+  intro x
+  obtain ⟨a, ha⟩ := Quotient.exists_rep (x 0)
+  refine ⟨a / τ 0, funext (Fin.forall_fin_one.mpr ?_)⟩
+  change ((a / τ 0 * τ 0 : ℝ) : AddCircle (1 : ℝ)) = x 0
+  rwa [div_mul_cancel₀ _ (hτ.ne_zero 0)]
+
+/-- Paper: §B.5.1, p. 772. The periods of the one-dimensional flow are the integer
+multiples of the reciprocal frequency. -/
+theorem torusFlow_ker_fin_one {τ : Fin 1 → ℝ} (hτ : LinearIndependent ℚ τ) :
+    (torusFlow τ).toAddMonoidHom.ker = AddSubgroup.zmultiples (τ 0)⁻¹ := by
+  ext t
+  rw [AddMonoidHom.mem_ker, AddSubgroup.mem_zmultiples_iff]
+  change torusQuotient 1 (t • τ) = 0 ↔ _
+  rw [← (show torusQuotient 1 (0 : Fin 1 → ℝ) = 0 from map_zero _),
+    torusQuotient_eq_iff, Fin.forall_fin_one]
+  refine exists_congr fun k ↦ ?_
+  change t * τ 0 - 0 = (k : ℝ) ↔ k • (τ 0)⁻¹ = t
+  rw [sub_zero, zsmul_eq_mul, ← div_eq_mul_inv]
+  exact ((eq_div_iff (hτ.ne_zero 0)).symm).trans eq_comm
+
+/-- Paper: §B.5.1, p. 772. For at least two rationally independent frequencies,
+distinct times give distinct phases. -/
 theorem torusFlow_injective_of_linearIndependent (hN : 2 ≤ N) {τ : Fin N → ℝ}
     (hτ : LinearIndependent ℚ τ) : Injective (torusFlow τ) := by
   rw [injective_iff_map_eq_zero]
@@ -289,7 +309,7 @@ theorem torusFlow_injective_of_linearIndependent (hN : 2 ≤ N) {τ : Fin N → 
     exact (mul_eq_zero.mp h).resolve_left ht0
   exact hτ.ne_zero i₁ hτ₁
 
-/-- Paper: Theorem B.5.2.1(1), p. 627.
+/-- Paper: Theorem B.5.2.1(1), p. 773.
 The orbit closure is the closed additive subgroup obtained by closing the range of the flow. -/
 def torusFlowClosure (τ : Fin N → ℝ) : AddSubgroup (UnitAddTorus (Fin N)) :=
   (torusFlow τ).toAddMonoidHom.range.topologicalClosure
@@ -305,7 +325,7 @@ theorem torusFlowClosure_zero : torusFlowClosure (0 : Fin N → ℝ) = ⊥ := by
   rw [torusFlowClosure, hrange, AddSubgroup.topologicalClosure_coe, AddSubgroup.coe_bot,
     closure_singleton]
 
-/-- Paper: Theorem B.5.2.1(2), p. 627.
+/-- Paper: Theorem B.5.2.1(2), p. 773.
 The torus flow takes values in its orbit closure when used in time averages. -/
 def torusFlowInClosure (τ : Fin N → ℝ) (t : ℝ) : torusFlowClosure τ :=
   ⟨torusFlow τ t, AddSubgroup.le_topologicalClosure (torusFlow τ).toAddMonoidHom.range
@@ -316,7 +336,7 @@ theorem coe_torusFlowInClosure_one (τ : Fin N → ℝ) :
     (torusFlowInClosure τ 1 : UnitAddTorus (Fin N)) = torusQuotient N τ :=
   torusFlow_one τ
 
-/-- Paper: §B.5.2.1, p. 627.
+/-- Paper: §B.5.2.1, p. 773.
 The fundamental domain for the torus quotient is the product of the half-open unit intervals. -/
 def unitHalfOpenCube (N : ℕ) : Set (Fin N → ℝ) :=
   {x | ∀ i, x i ∈ Ico (0 : ℝ) 1}
@@ -326,7 +346,7 @@ theorem mem_unitHalfOpenCube_one (x : Fin 1 → ℝ) :
     x ∈ unitHalfOpenCube 1 ↔ 0 ≤ x 0 ∧ x 0 < 1 :=
   Fin.forall_fin_one
 
-/-- Paper: §B.5.2.1, p. 627.
+/-- Paper: §B.5.2.1, p. 773.
 The torus volume is the pushforward of Lebesgue measure on the half-open unit cube. -/
 theorem map_volume_unitHalfOpenCube (N : ℕ) :
     (volume.restrict (unitHalfOpenCube N)).map (torusQuotient N) =
@@ -341,7 +361,7 @@ theorem map_volume_unitHalfOpenCube (N : ℕ) :
     simpa using UnitAddCircle.measurePreserving_mk 0
   exact (measurePreserving_pi _ (fun _ ↦ volume) fun _ ↦ hmk).map_eq
 
-/-- Paper: §B.5.2.1, p. 627.
+/-- Paper: §B.5.2.1, p. 773.
 Riemann integrability on a torus with Haar probability is expressed by boundedness and
 continuity almost everywhere.
 Deviation: Uses the Lebesgue criterion for Riemann integrability on the fundamental cube. -/
@@ -371,7 +391,7 @@ private theorem torusFlowClosure_equiv_torus_intMap {r s : ℕ} (a : Fin s → F
        continuous_finsetSum _ fun j _ ↦ (continuous_apply j).zsmul (a i j) },
     fun _ _ ↦ rfl⟩
 
-/-- Paper: Theorem B.5.2.1(1), p. 627.
+/-- Paper: Theorem B.5.2.1(1), p. 773.
 The closed orbit subgroup is topologically isomorphic to the torus of dimension the rational
 rank of the frequencies. -/
 theorem torusFlowClosure_equiv_torus [NeZero N] (τ : Fin N → ℝ) :
@@ -537,7 +557,8 @@ private theorem tendsto_of_mFourier (τ : Fin N → ℝ)
   have hVclosed : IsClosed V :=
     ((LipschitzWith.uniformEquicontinuous A 1 hLip).equicontinuous).isClosed_setOfPred_tendsto
       hIcont
-  have hzero (T : ℝ) : A T 0 = 0 := by simpa using hsmul T 0 0
+  have hzero (T : ℝ) : A T 0 = 0 := by
+    simpa only [norm_zero, norm_le_zero_iff] using hnorm T 0
   have hspan : ((Submodule.span ℂ (range (mFourier (d := Fin N))) :
       Set C(UnitAddTorus (Fin N), ℂ))) ⊆ V := by
     intro φ hφ
@@ -588,7 +609,7 @@ private theorem tendsto_symmAverage_exp {c : ℝ} (hc : c ≠ 0) :
 
 end KroneckerWeyl
 
-/-- Paper: Theorem B.5.2.1(2), p. 627.
+/-- Paper: Theorem B.5.2.1(2), p. 773.
 Symmetric time averages of a continuous observable converge to its Haar probability integral.
 Deviation: This is the continuous case singled out in the paper. -/
 theorem kroneckerWeyl_continuous_symmetric [NeZero N] (τ : Fin N → ℝ)
@@ -642,7 +663,7 @@ theorem kroneckerWeyl_continuous_symmetric [NeZero N] (τ : Fin N → ℝ)
   push_cast
   rfl
 
-/-- Paper: Theorem B.5.2.1(2), p. 627.
+/-- Paper: Theorem B.5.2.1(2), p. 773.
 Forward time averages of a continuous observable converge to its Haar probability integral.
 Deviation: This is the continuous case singled out in the paper. -/
 theorem kroneckerWeyl_continuous_forward [NeZero N] (τ : Fin N → ℝ)
@@ -688,17 +709,17 @@ theorem kroneckerWeyl_continuous_forward [NeZero N] (τ : Fin N → ℝ)
   simp only [A, Complex.real_smul, Complex.ofReal_inv]
   rfl
 
-/-- Lipschitz upper envelopes of a bounded real function on the orbit closure: continuous
+/-- Lipschitz upper envelopes of a bounded real function on a metric space: continuous
 majorants with the same bound that converge to the function at each of its continuity points. -/
-private theorem kroneckerWeyl_riemannIntegrable_envelope (τ : Fin N → ℝ)
-    (v : torusFlowClosure τ → ℝ) {C : ℝ} (hC : ∀ x, |v x| ≤ C) :
-    ∃ h : ℕ → torusFlowClosure τ → ℝ, (∀ k, Continuous (h k)) ∧ (∀ k x, v x ≤ h k x) ∧
+private theorem exists_continuous_upper_envelopes {X : Type*} [MetricSpace X] [Nonempty X]
+    (v : X → ℝ) {C : ℝ} (hC : ∀ x, |v x| ≤ C) :
+    ∃ h : ℕ → X → ℝ, (∀ k, Continuous (h k)) ∧ (∀ k x, v x ≤ h k x) ∧
       (∀ k x, h k x ≤ C) ∧
       ∀ x, ContinuousAt v x → Tendsto (fun k ↦ h k x) atTop (𝓝 (v x)) := by
   have hk (k : ℕ) : (0 : ℝ) ≤ k := k.cast_nonneg
-  have hbound (k : ℕ) (x y : torusFlowClosure τ) : v y - k * dist x y ≤ C := by
+  have hbound (k : ℕ) (x y : X) : v y - k * dist x y ≤ C := by
     nlinarith [le_abs_self (v y), hC y, dist_nonneg (x := x) (y := y), hk k]
-  have hbdd (k : ℕ) (x : torusFlowClosure τ) : BddAbove (range fun y ↦ v y - k * dist x y) :=
+  have hbdd (k : ℕ) (x : X) : BddAbove (range fun y ↦ v y - k * dist x y) :=
     ⟨C, by rintro _ ⟨y, rfl⟩; exact hbound k x y⟩
   refine ⟨fun k x ↦ ⨆ y, (v y - k * dist x y), fun k ↦ ?_, fun k x ↦ ?_,
     fun k x ↦ ciSup_le (hbound k x), fun x hx ↦ ?_⟩
@@ -723,6 +744,15 @@ private theorem kroneckerWeyl_riemannIntegrable_envelope (τ : Fin N → ℝ)
     · rw [not_lt, dist_comm] at hy
       have hvx : -C ≤ v x := neg_le_of_abs_le (hC x)
       nlinarith [le_abs_self (v y), hC y, hk k, mul_le_mul_of_nonneg_left hy (hk k)]
+
+/-- Lipschitz upper envelopes of a bounded real function on the orbit closure: continuous
+majorants with the same bound that converge to the function at each of its continuity points. -/
+private theorem kroneckerWeyl_riemannIntegrable_envelope (τ : Fin N → ℝ)
+    (v : torusFlowClosure τ → ℝ) {C : ℝ} (hC : ∀ x, |v x| ≤ C) :
+    ∃ h : ℕ → torusFlowClosure τ → ℝ, (∀ k, Continuous (h k)) ∧ (∀ k x, v x ≤ h k x) ∧
+      (∀ k x, h k x ≤ C) ∧
+      ∀ x, ContinuousAt v x → Tendsto (fun k ↦ h k x) atTop (𝓝 (v x)) :=
+  exists_continuous_upper_envelopes v hC
 
 /-- A bounded real observable that is continuous almost everywhere is measurable for `μ`, and
 any averaging scheme along the flow that converges for continuous observables converges for it,
@@ -829,13 +859,9 @@ private theorem kroneckerWeyl_riemannIntegrable_complex (τ : Fin N → ℝ)
   push_cast
   ring
 
--- TODO(paper-gap): Theorem B.5.2.1(2) for arbitrary Riemann-integrable observables.
--- A function supported on a Haar-null orbit arc can pull back to a nonmeasurable time function.
--- TODO(paper-gap): The bound in (B.5.2.14) needs an absolute value around the frequency.
-
-/-- Paper: Theorem B.5.2.1(2), p. 627. Symmetric time averages of a
-Riemann-integrable observable converge to its Haar probability integral.
-Deviation: Requires Lebesgue measurability up to null sets along the orbit for the time integral. -/
+/-- Paper: Theorem B.5.2.1(2), p. 773. Symmetric time averages of a
+Riemann-integrable observable with Lebesgue-measurable time trace converge to its
+Haar probability integral. -/
 theorem kroneckerWeyl_riemannIntegrable_symmetric [NeZero N] (τ : Fin N → ℝ)
     (μ : Measure (torusFlowClosure τ)) [μ.IsAddHaarMeasure] [IsProbabilityMeasure μ]
     (u : torusFlowClosure τ → ℂ) (hu : TorusRiemannIntegrable μ u)
@@ -864,14 +890,13 @@ theorem kroneckerWeyl_riemannIntegrable_symmetric [NeZero N] (τ : Fin N → ℝ
   dsimp only
   rw [intervalIntegral.integral_of_le (by linarith), Complex.real_smul]
 
-/-- Paper: Theorem B.5.2.1(2), p. 627. Forward time averages of a
-Riemann-integrable observable converge to its Haar probability integral.
-Deviation: Requires Lebesgue measurability up to null sets on the forward orbit. -/
+/-- Paper: Theorem B.5.2.1(2), p. 773. Forward time averages of a
+Riemann-integrable observable converge to its Haar probability integral when the time
+trace is Lebesgue measurable on the whole real line. -/
 theorem kroneckerWeyl_riemannIntegrable_forward [NeZero N] (τ : Fin N → ℝ)
     (μ : Measure (torusFlowClosure τ)) [μ.IsAddHaarMeasure] [IsProbabilityMeasure μ]
     (u : torusFlowClosure τ → ℂ) (hu : TorusRiemannIntegrable μ u)
-    (ht : AEStronglyMeasurable (fun t ↦ u (torusFlowInClosure τ t))
-      (volume.restrict (Ici (0 : ℝ)))) :
+    (ht : AEStronglyMeasurable (fun t ↦ u (torusFlowInClosure τ t)) volume) :
     Tendsto (fun T : ℝ ↦ T⁻¹ • ∫ t in 0..T, u (torusFlowInClosure τ t))
       atTop (𝓝 (∫ x, u x ∂μ)) := by
   have hρ (T : ℝ) : IsFiniteMeasure (volume.restrict (Ioc 0 T)) :=
@@ -891,30 +916,232 @@ theorem kroneckerWeyl_riemannIntegrable_forward [NeZero N] (τ : Fin N → ℝ)
       Complex.ofReal_re, intervalIntegral.integral_of_le hT]
   have key := kroneckerWeyl_riemannIntegrable_complex τ μ (fun T ↦ volume.restrict (Ioc 0 T))
     hρ (fun T ↦ T⁻¹) ((eventually_ge_atTop 0).mono fun T hT ↦ inv_nonneg.mpr hT) hcont u hu
-    fun T ↦ ht.mono_measure (Measure.restrict_mono (fun t (ht : t ∈ Ioc 0 T) ↦ mem_Ici.mpr ht.1.le) le_rfl)
+    fun _ ↦ ht.restrict
   refine key.congr' ((eventually_ge_atTop 0).mono fun T hT ↦ ?_)
   dsimp only
   rw [intervalIntegral.integral_of_le hT, Complex.real_smul]
 
-/-- Paper: Lemma B.5.2.2, p. 627.
-The indicator of an open set with null boundary can be sandwiched between continuous
+/-- Compactness makes convergence for continuous tests uniform over their translates. -/
+private theorem kroneckerWeyl_continuous_uniformly_real (τ : Fin N → ℝ)
+    (μ : Measure (torusFlowClosure τ)) [μ.IsAddHaarMeasure] (a : ℝ → ℝ)
+    (hcont : ∀ w : C(torusFlowClosure τ, ℝ),
+      Tendsto (fun T ↦ (T - a T)⁻¹ * ∫ t in a T..T, w (torusFlowInClosure τ t))
+        atTop (𝓝 (∫ y, w y ∂μ))) (w : C(torusFlowClosure τ, ℝ)) :
+    TendstoUniformly (fun T x ↦ (T - a T)⁻¹ * ∫ t in a T..T, w (x + torusFlowInClosure τ t))
+      (fun _ ↦ ∫ y, w y ∂μ) atTop := by
+  have : CompactSpace (torusFlowClosure τ) := isCompact_iff_compactSpace.mp
+    (AddSubgroup.isClosed_topologicalClosure _).isCompact
+  have hF : Continuous (torusFlowInClosure τ) := (torusFlow τ).continuous.subtype_mk _
+  let A (T : ℝ) (v : C(torusFlowClosure τ, ℝ)) :=
+    (T - a T)⁻¹ * ∫ t in a T..T, v (torusFlowInClosure τ t)
+  let translate (x : torusFlowClosure τ) : C(torusFlowClosure τ, ℝ) :=
+    ⟨fun y ↦ w (x + y), w.continuous.comp (continuous_const.add continuous_id)⟩
+  have htranslate : Continuous translate :=
+    ContinuousMap.continuous_of_continuous_uncurry _ (w.continuous.comp continuous_add)
+  have hLip (T : ℝ) : LipschitzWith 1 (A T) := LipschitzWith.of_dist_le_mul fun v₁ v₂ ↦ by
+    rw [NNReal.coe_one, one_mul, dist_eq_norm, dist_eq_norm]
+    have hint (v : C(torusFlowClosure τ, ℝ)) :
+        IntervalIntegrable (fun t ↦ v (torusFlowInClosure τ t)) volume (a T) T :=
+      (v.continuous.comp hF).intervalIntegrable _ _
+    simp only [A, ← mul_sub, ← intervalIntegral.integral_sub (hint v₁) (hint v₂), norm_mul,
+      norm_inv, Real.norm_eq_abs (T - a T)]
+    by_cases h : T - a T = 0
+    · simp [h]
+    calc _ ≤ |T - a T|⁻¹ * (‖v₁ - v₂‖ * |T - a T|) :=
+          mul_le_mul_of_nonneg_left
+            (intervalIntegral.norm_integral_le_of_norm_le_const fun t _ ↦
+              (v₁ - v₂).norm_coe_le_norm (torusFlowInClosure τ t)) (by positivity)
+      _ = ‖v₁ - v₂‖ := by field_simp [abs_ne_zero.mpr h]
+  have hequi : Equicontinuous (fun T ↦ A T ∘ translate) := by
+    intro x U hU
+    exact htranslate.continuousAt.eventually
+      ((LipschitzWith.uniformEquicontinuous A 1 hLip).equicontinuous (translate x) U hU)
+  refine UniformFun.tendsto_iff_tendstoUniformly.mp
+    ((hequi.tendsto_uniformFun_iff_pi atTop (fun _ ↦ ∫ y, w y ∂μ)).mpr ?_)
+  refine tendsto_pi_nhds.mpr fun x ↦ ?_
+  simpa only [Function.comp_apply, A, translate, ContinuousMap.coe_mk,
+    integral_add_left_eq_self] using hcont (translate x)
+
+/-- For a bounded measurable real test, continuous envelopes give uniform upper and lower
+bounds for the averages whenever continuous tests converge uniformly. -/
+private theorem kroneckerWeyl_riemannIntegrable_uniformly_real (τ : Fin N → ℝ)
+    (μ : Measure (torusFlowClosure τ)) [μ.IsAddHaarMeasure] [IsProbabilityMeasure μ]
+    (a : ℝ → ℝ) (ha : ∀ᶠ T in atTop, a T ≤ T)
+    (hcont : ∀ w : C(torusFlowClosure τ, ℝ),
+      Tendsto (fun T ↦ (T - a T)⁻¹ * ∫ t in a T..T, w (torusFlowInClosure τ t))
+        atTop (𝓝 (∫ y, w y ∂μ)))
+    (v : torusFlowClosure τ → ℝ) {C : ℝ} (hC : ∀ x, |v x| ≤ C)
+    (hv : ∀ᵐ x ∂μ, ContinuousAt v x) (hm : Measurable v) :
+    TendstoUniformly (fun T x ↦ (T - a T)⁻¹ * ∫ t in a T..T, v (x + torusFlowInClosure τ t))
+      (fun _ ↦ ∫ y, v y ∂μ) atTop := by
+  obtain ⟨g, hgc, hvg, hgC, hglim⟩ := kroneckerWeyl_riemannIntegrable_envelope τ v hC
+  have hCneg (x : torusFlowClosure τ) : |(-v x)| ≤ C := by simpa only [abs_neg] using hC x
+  obtain ⟨l, hlc, hvl, hlC, hllim⟩ :=
+    kroneckerWeyl_riemannIntegrable_envelope τ (fun x ↦ -v x) hCneg
+  have hlim (w : torusFlowClosure τ → ℝ) (hw : ∀ x, |w x| ≤ C)
+      (e : ℕ → torusFlowClosure τ → ℝ) (hec : ∀ k, Continuous (e k))
+      (hwe : ∀ k x, w x ≤ e k x) (heC : ∀ k x, e k x ≤ C)
+      (helim : ∀ᵐ x ∂μ, Tendsto (fun k ↦ e k x) atTop (𝓝 (w x))) :
+      Tendsto (fun k ↦ ∫ x, e k x ∂μ) atTop (𝓝 (∫ x, w x ∂μ)) :=
+    tendsto_integral_of_dominated_convergence (fun _ ↦ C)
+      (fun k ↦ (hec k).aestronglyMeasurable) (integrable_const C)
+      (fun k ↦ Eventually.of_forall fun x ↦ abs_le.mpr
+        ⟨(neg_le_of_abs_le (hw x)).trans (hwe k x), heC k x⟩) helim
+  let m := ∫ x, v x ∂μ
+  have hg := hlim v hC g hgc hvg hgC (hv.mono fun x hx ↦ hglim x hx)
+  have hl := hlim (fun x ↦ -v x) hCneg l hlc hvl hlC (hv.mono fun x hx ↦ hllim x hx.neg)
+  rw [integral_neg] at hl
+  have hF (x : torusFlowClosure τ) : Continuous (fun t ↦ x + torusFlowInClosure τ t) :=
+    continuous_const.add ((torusFlow τ).continuous.subtype_mk _)
+  have hvint (T : ℝ) (x : torusFlowClosure τ) :
+      IntervalIntegrable (fun t ↦ v (x + torusFlowInClosure τ t)) volume (a T) T := by
+    rw [intervalIntegrable_iff]
+    have : IsFiniteMeasure (volume.restrict (uIoc (a T) T)) := by rw [uIoc]; infer_instance
+    exact Integrable.of_bound ((hm.comp (hF x).measurable).aestronglyMeasurable) C
+      (Eventually.of_forall fun t ↦ hC _)
+  refine Metric.tendstoUniformly_iff.mpr fun ε hε ↦ ?_
+  obtain ⟨j, hj⟩ := (hg.eventually (gt_mem_nhds (show m < m + ε / 2 by linarith))).exists
+  obtain ⟨k, hk⟩ := (hl.eventually (gt_mem_nhds (show -m < -m + ε / 2 by linarith))).exists
+  have hG := Metric.tendstoUniformly_iff.mp
+    (kroneckerWeyl_continuous_uniformly_real τ μ a hcont ⟨g j, hgc j⟩) (ε / 2) (half_pos hε)
+  have hL := Metric.tendstoUniformly_iff.mp
+    (kroneckerWeyl_continuous_uniformly_real τ μ a hcont ⟨l k, hlc k⟩) (ε / 2) (half_pos hε)
+  filter_upwards [ha, hG, hL] with T hT hGT hLT
+  intro x
+  have hcoef : 0 ≤ (T - a T)⁻¹ := inv_nonneg.mpr (sub_nonneg.mpr hT)
+  have hupper := mul_le_mul_of_nonneg_left
+    (intervalIntegral.integral_mono hT (hvint T x)
+      ((hgc j).comp (hF x) |>.intervalIntegrable _ _) (fun t ↦ hvg j _)) hcoef
+  have hlower := mul_le_mul_of_nonneg_left
+    (intervalIntegral.integral_mono hT (hvint T x).neg
+      ((hlc k).comp (hF x) |>.intervalIntegrable _ _) (fun t ↦ hvl k _)) hcoef
+  change (T - a T)⁻¹ * (∫ t in a T..T, v (x + torusFlowInClosure τ t)) ≤
+    (T - a T)⁻¹ * (∫ t in a T..T, g j (x + torusFlowInClosure τ t)) at hupper
+  change (T - a T)⁻¹ * (∫ t in a T..T, -v (x + torusFlowInClosure τ t)) ≤
+    (T - a T)⁻¹ * (∫ t in a T..T, l k (x + torusFlowInClosure τ t)) at hlower
+  rw [intervalIntegral.integral_neg, mul_neg] at hlower
+  have hGx := hGT x
+  have hLx := hLT x
+  change dist (∫ y, g j y ∂μ)
+    ((T - a T)⁻¹ * ∫ t in a T..T, g j (x + torusFlowInClosure τ t)) < ε / 2 at hGx
+  change dist (∫ y, l k y ∂μ)
+    ((T - a T)⁻¹ * ∫ t in a T..T, l k (x + torusFlowInClosure τ t)) < ε / 2 at hLx
+  rw [Real.dist_eq, abs_lt] at hGx hLx ⊢
+  constructor <;> linarith [hGx.1, hLx.1]
+
+/-- The uniform real comparison applies to both parts of a complex test. -/
+private theorem kroneckerWeyl_riemannIntegrable_uniformly (τ : Fin N → ℝ)
+    (μ : Measure (torusFlowClosure τ)) [μ.IsAddHaarMeasure] [IsProbabilityMeasure μ]
+    (a : ℝ → ℝ) (ha : ∀ᶠ T in atTop, a T ≤ T)
+    (hcont : ∀ w : C(torusFlowClosure τ, ℂ),
+      Tendsto (fun T ↦ (T - a T)⁻¹ • ∫ t in a T..T, w (torusFlowInClosure τ t))
+        atTop (𝓝 (∫ y, w y ∂μ)))
+    (u : torusFlowClosure τ → ℂ) (hu : TorusRiemannIntegrable μ u) (hm : Measurable u) :
+    TendstoUniformly (fun T x ↦ (T - a T)⁻¹ • ∫ t in a T..T, u (x + torusFlowInClosure τ t))
+      (fun _ ↦ ∫ y, u y ∂μ) atTop := by
+  obtain ⟨⟨C, hC⟩, hcu⟩ := hu
+  have hreal (w : C(torusFlowClosure τ, ℝ)) :
+      Tendsto (fun T ↦ (T - a T)⁻¹ * ∫ t in a T..T, w (torusFlowInClosure τ t))
+        atTop (𝓝 (∫ y, w y ∂μ)) := by
+    have h := hcont ⟨fun x ↦ (w x : ℂ), Complex.continuous_ofReal.comp w.continuous⟩
+    have hre := (Complex.continuous_re.tendsto _).comp h
+    rw [show (∫ x, (⟨fun x ↦ (w x : ℂ), Complex.continuous_ofReal.comp w.continuous⟩ :
+      C(torusFlowClosure τ, ℂ)) x ∂μ) = ((∫ x, w x ∂μ : ℝ) : ℂ) from integral_ofReal,
+      Complex.ofReal_re] at hre
+    refine hre.congr fun T ↦ ?_
+    change ((T - a T)⁻¹ • ∫ t in a T..T, (w (torusFlowInClosure τ t) : ℂ)).re = _
+    rw [intervalIntegral.integral_ofReal, Complex.real_smul, ← Complex.ofReal_mul,
+      Complex.ofReal_re]
+  have hre := kroneckerWeyl_riemannIntegrable_uniformly_real τ μ a ha hreal
+    (fun x ↦ (u x).re) (C := C) (fun x ↦ (Complex.abs_re_le_norm _).trans (hC x))
+    (hcu.mono fun x hx ↦ Complex.continuous_re.continuousAt.comp hx)
+    (Complex.continuous_re.measurable.comp hm)
+  have him := kroneckerWeyl_riemannIntegrable_uniformly_real τ μ a ha hreal
+    (fun x ↦ (u x).im) (C := C) (fun x ↦ (Complex.abs_im_le_norm _).trans (hC x))
+    (hcu.mono fun x hx ↦ Complex.continuous_im.continuousAt.comp hx)
+    (Complex.continuous_im.measurable.comp hm)
+  have huint : Integrable u μ :=
+    Integrable.of_bound hm.aestronglyMeasurable C (Eventually.of_forall hC)
+  have htint (T : ℝ) (x : torusFlowClosure τ) :
+      IntervalIntegrable (fun t ↦ u (x + torusFlowInClosure τ t)) volume (a T) T := by
+    have hF : Continuous (fun t ↦ x + torusFlowInClosure τ t) :=
+      continuous_const.add ((torusFlow τ).continuous.subtype_mk _)
+    rw [intervalIntegrable_iff]
+    have : IsFiniteMeasure (volume.restrict (uIoc (a T) T)) := by rw [uIoc]; infer_instance
+    exact Integrable.of_bound ((hm.comp hF.measurable).aestronglyMeasurable) C
+      (Eventually.of_forall fun t ↦ hC _)
+  refine Metric.tendstoUniformly_iff.mpr fun ε hε ↦ ?_
+  filter_upwards [Metric.tendstoUniformly_iff.mp hre (ε / 2) (half_pos hε),
+    Metric.tendstoUniformly_iff.mp him (ε / 2) (half_pos hε)] with T hTre hTim
+  intro x
+  let z := (∫ y, u y ∂μ) - (T - a T)⁻¹ • (∫ t in a T..T, u (x + torusFlowInClosure τ t))
+  have hzre : |z.re| < ε / 2 := by
+    have h := hTre x
+    rw [Real.dist_eq] at h
+    change |(∫ y, Complex.reCLM (u y) ∂μ) -
+      (T - a T)⁻¹ * (∫ t in a T..T, Complex.reCLM (u (x + torusFlowInClosure τ t)))| < ε / 2 at h
+    rw [Complex.reCLM.integral_comp_comm huint,
+      Complex.reCLM.intervalIntegral_comp_comm (htint T x)] at h
+    simpa only [z, Complex.sub_re, Complex.smul_re, smul_eq_mul, Complex.reCLM_apply] using h
+  have hzim : |z.im| < ε / 2 := by
+    have h := hTim x
+    rw [Real.dist_eq] at h
+    change |(∫ y, Complex.imCLM (u y) ∂μ) -
+      (T - a T)⁻¹ * (∫ t in a T..T, Complex.imCLM (u (x + torusFlowInClosure τ t)))| < ε / 2 at h
+    rw [Complex.imCLM.integral_comp_comm huint,
+      Complex.imCLM.intervalIntegral_comp_comm (htint T x)] at h
+    simpa only [z, Complex.sub_im, Complex.smul_im, smul_eq_mul, Complex.imCLM_apply] using h
+  rw [dist_eq_norm]
+  change ‖z‖ < ε
+  calc ‖z‖ = ‖(z.re : ℂ) + (z.im : ℂ) * Complex.I‖ := by rw [Complex.re_add_im]
+    _ ≤ |z.re| + |z.im| := by
+      simpa only [norm_mul, Complex.norm_real, Real.norm_eq_abs, Complex.norm_I, mul_one] using
+        (norm_add_le (z.re : ℂ) ((z.im : ℂ) * Complex.I))
+    _ < ε := by linarith
+
+/-- Paper: Theorem B.5.2.1(2), p. 773. For a Borel Riemann-integrable test the
+symmetric averages converge to the Haar integral uniformly in the initial phase. -/
+theorem kroneckerWeyl_riemannIntegrable_uniformly_symmetric [NeZero N] (τ : Fin N → ℝ)
+    (μ : Measure (torusFlowClosure τ)) [μ.IsAddHaarMeasure] [IsProbabilityMeasure μ]
+    (u : torusFlowClosure τ → ℂ) (hu : TorusRiemannIntegrable μ u) (hm : Measurable u) :
+    TendstoUniformly (fun (T : ℝ) x ↦ (2 * T)⁻¹ • ∫ t in -T..T, u (x + torusFlowInClosure τ t))
+      (fun _ ↦ ∫ y, u y ∂μ) atTop := by
+  simpa only [sub_neg_eq_add, ← two_mul] using
+    (kroneckerWeyl_riemannIntegrable_uniformly τ μ (fun T ↦ -T)
+      ((eventually_ge_atTop (0 : ℝ)).mono fun _ hT ↦ (neg_nonpos.mpr hT).trans hT)
+      (fun w ↦ by
+        simpa only [sub_neg_eq_add, ← two_mul] using kroneckerWeyl_continuous_symmetric τ μ w)
+      u hu hm)
+
+/-- Paper: Theorem B.5.2.1(2), p. 773. For a Borel Riemann-integrable test the
+forward averages converge to the Haar integral uniformly in the initial phase. -/
+theorem kroneckerWeyl_riemannIntegrable_uniformly_forward [NeZero N] (τ : Fin N → ℝ)
+    (μ : Measure (torusFlowClosure τ)) [μ.IsAddHaarMeasure] [IsProbabilityMeasure μ]
+    (u : torusFlowClosure τ → ℂ) (hu : TorusRiemannIntegrable μ u) (hm : Measurable u) :
+    TendstoUniformly (fun (T : ℝ) x ↦ T⁻¹ • ∫ t in 0..T, u (x + torusFlowInClosure τ t))
+      (fun _ ↦ ∫ y, u y ∂μ) atTop := by
+  simpa only [sub_zero] using
+    (kroneckerWeyl_riemannIntegrable_uniformly τ μ (fun _ ↦ 0) (eventually_ge_atTop 0)
+      (fun w ↦ by simpa only [sub_zero] using kroneckerWeyl_continuous_forward τ μ w) u hu hm)
+
+/-- Paper: Lemma B.5.2.2, p. 774.
+The indicator of a set with null boundary can be sandwiched between continuous
 functions into the unit interval whose integrated difference is arbitrarily small. -/
 theorem exists_continuous_sandwich_indicator {X : Type*} [TopologicalSpace X] [T2Space X]
     [CompactSpace X] [MeasurableSpace X] [BorelSpace X] (μ : Measure X) [μ.Regular]
-    {U : Set X} (hU : IsOpen U) (hfront : μ (frontier U) = 0) {ε : ℝ} (hε : 0 < ε) :
+    {U : Set X} (hfront : μ (frontier U) = 0) {ε : ℝ} (hε : 0 < ε) :
     ∃ lower upper : C(X, Icc (0 : ℝ) 1),
       (∀ x, (lower x : ℝ) ≤ U.indicator (fun _ ↦ (1 : ℝ)) x ∧
         U.indicator (fun _ ↦ (1 : ℝ)) x ≤ (upper x : ℝ)) ∧
       (∫ x, ((upper x : ℝ) - (lower x : ℝ)) ∂μ) < ε := by
   have : IsFiniteMeasure μ := ⟨isCompact_univ.measure_lt_top⟩
   have hδ : ENNReal.ofReal (ε / 2) ≠ 0 := (ENNReal.ofReal_pos.mpr (half_pos hε)).ne'
-  -- A compact set inside `U` and an open set around its closure, both of nearly the same mass.
-  obtain ⟨K, hKU, hK, hKμ⟩ := hU.measurableSet.exists_isCompact_lt_add (measure_ne_top μ U) hδ
+  obtain ⟨K, hKU, hK, hKμ⟩ :=
+    isOpen_interior.measurableSet.exists_isCompact_lt_add (measure_ne_top μ (interior U)) hδ
   obtain ⟨V, hV, hVo, hVμ⟩ := (closure U).exists_isOpen_lt_add (measure_ne_top μ _) hδ
-  have hcl : μ (closure U) ≤ μ U := by
-    rw [closure_eq_self_union_frontier]
-    exact (measure_union_le _ _).trans (by rw [hfront, add_zero])
-  obtain ⟨f, hf0, hf1, hf01⟩ := exists_continuous_zero_one_of_isClosed hU.isClosed_compl
+  have hcl : μ (closure U) = μ (interior U) :=
+    (measure_closure_of_null_frontier hfront).trans (measure_interior_of_null_frontier hfront).symm
+  obtain ⟨f, hf0, hf1, hf01⟩ := exists_continuous_zero_one_of_isClosed isOpen_interior.isClosed_compl
     hK.isClosed (disjoint_compl_left_iff_subset.mpr hKU)
   obtain ⟨g, hg0, hg1, hg01⟩ := exists_continuous_zero_one_of_isClosed hVo.isClosed_compl
     isClosed_closure (disjoint_compl_left_iff_subset.mpr hV)
@@ -925,11 +1152,11 @@ theorem exists_continuous_sandwich_indicator {X : Type*} [TopologicalSpace X] [T
     · have hgx : g x = 1 := hg1 (subset_closure hx)
       rw [indicator_of_mem hx, hgx]
       exact ⟨(hf01 x).2, le_rfl⟩
-    · have hfx : f x = 0 := hf0 hx
+    · have hfx : f x = 0 := hf0 fun h ↦ hx (interior_subset h)
       rw [indicator_of_notMem hx, hfx]
       exact ⟨le_rfl, (hg01 x).1⟩
   · change (∫ x, (g x - f x) ∂μ) < ε
-    have hKV : K ⊆ V := hKU.trans (subset_closure.trans hV)
+    have hKV : K ⊆ V := hKU.trans (interior_subset.trans (subset_closure.trans hV))
     have hmeas : MeasurableSet (V \ K) := hVo.measurableSet.diff hK.measurableSet
     have hpt (x : X) : g x - f x ≤ (V \ K).indicator (fun _ ↦ (1 : ℝ)) x := by
       by_cases hxK : x ∈ K
@@ -940,7 +1167,7 @@ theorem exists_continuous_sandwich_indicator {X : Type*} [TopologicalSpace X] [T
         · rw [indicator_of_mem (show x ∈ V \ K from ⟨hxV, hxK⟩)]
           linarith [(hg01 x).2, (hf01 x).1]
         · have hgx : g x = 0 := hg0 hxV
-          have hfx : f x = 0 := hf0 fun h ↦ hxV (hV (subset_closure h))
+          have hfx : f x = 0 := hf0 fun h ↦ hxV (hV (subset_closure (interior_subset h)))
           rw [indicator_of_notMem (show x ∉ V \ K from fun h ↦ hxV h.1), hgx, hfx, sub_zero]
     have hint : Integrable (fun x ↦ g x - f x) μ :=
       (g.continuous.sub f.continuous).integrable_of_hasCompactSupport
@@ -950,7 +1177,7 @@ theorem exists_continuous_sandwich_indicator {X : Type*} [TopologicalSpace X] [T
       refine ENNReal.sub_lt_of_lt_add (measure_mono hKV) ?_
       calc μ V < μ (closure U) + ENNReal.ofReal (ε / 2) := hVμ
         _ ≤ μ K + ENNReal.ofReal (ε / 2) + ENNReal.ofReal (ε / 2) :=
-          add_le_add (hcl.trans hKμ.le) le_rfl
+          add_le_add (hcl.le.trans hKμ.le) le_rfl
         _ = ENNReal.ofReal ε + μ K := by
           rw [add_assoc, ← ENNReal.ofReal_add (half_pos hε).le (half_pos hε).le, add_halves,
             add_comm]
@@ -958,10 +1185,6 @@ theorem exists_continuous_sandwich_indicator {X : Type*} [TopologicalSpace X] [T
           integral_mono hint ((integrable_const 1).indicator hmeas) hpt
       _ = μ.real (V \ K) := by rw [integral_indicator_const _ hmeas, smul_eq_mul, mul_one]
       _ < ε := ENNReal.toReal_lt_of_lt_ofReal hmass
-
--- TODO(paper-gap): Neither inclusion in the asserted frontier identity holds in general.
--- Away from the coordinate seams the cube projection is a local homeomorphism, so the
--- torus frontier lies in the image of the relative frontier together with the null seams.
 
 /-- Inside the window, a preimage of the image frontier lies on either the relative frontier or the window boundary. -/
 private theorem preimage_frontier_image_inter_subset {X Y : Type*}
@@ -1017,7 +1240,7 @@ private theorem volume_torusQuotient_preimage_Ioc (a : Fin N → ℝ)
     exact hmp.map_eq
   rw [← hmap, Measure.map_apply hmp.measurable hV, Measure.restrict_apply (hV.preimage hmp.measurable)]
 
-/-- Paper: Remark B.5.2.3(1), p. 628.
+/-- Paper: Remark B.5.2.3(1), p. 774.
 A subset of the half-open cube with a null relative frontier has a torus image with null
 frontier. The restricted Lebesgue measure identifies relative null sets via their images
 in the ambient real vector space. -/
@@ -1056,7 +1279,7 @@ theorem volume_frontier_torusQuotient_image [NeZero N] (U : Set (unitHalfOpenCub
   intro x hx
   exact preimage_frontier_image_inter_subset hq hqcont hinj hDC U ⟨hx.1, hBD hx.2⟩
 
-/-- Paper: Remark B.5.2.3(2), p. 628.
+/-- Paper: Remark B.5.2.3(2), p. 774.
 For a Jordan-measurable subset of the cube, its torus image and the interior of that
 image have the same volume. Jordan measurability is expressed by the null relative frontier. -/
 theorem volume_interior_torusQuotient_image [NeZero N] (U : Set (unitHalfOpenCube N))
@@ -1065,14 +1288,14 @@ theorem volume_interior_torusQuotient_image [NeZero N] (U : Set (unitHalfOpenCub
       volume (torusQuotient N '' (Subtype.val '' U)) :=
   measure_interior_of_null_frontier (volume_frontier_torusQuotient_image U hU)
 
-/-- Paper: Remark B.5.2.3(2), p. 628.
+/-- Paper: Remark B.5.2.3(2), p. 774.
 The interior of the torus image of a Jordan-measurable set has null frontier. -/
 theorem volume_frontier_interior_torusQuotient_image [NeZero N] (U : Set (unitHalfOpenCube N))
     (hU : volume (Subtype.val '' frontier U) = 0) :
     volume (frontier (interior (torusQuotient N '' (Subtype.val '' U)))) = 0 :=
   measure_mono_null frontier_interior_subset (volume_frontier_torusQuotient_image U hU)
 
-/-- Paper: Corollary B.5.2.4, p. 631.
+/-- Paper: Corollary B.5.2.4, p. 778.
 For a relatively open subset of the unit cube, the symmetric frequency of visits converges
 to Haar probability on the orbit closure when the target has null relative frontier. -/
 theorem torusHittingTimes_tendsto_symmetric [NeZero N] (τ : Fin N → ℝ)
@@ -1134,7 +1357,7 @@ theorem torusHittingTimes_tendsto_symmetric [NeZero N] (τ : Fin N → ℝ)
   rw [Complex.real_smul, Complex.real_smul, mul_one, ← Complex.ofReal_mul, Complex.ofReal_re,
     div_eq_mul_inv, mul_comm]
 
-/-- Paper: Corollary B.5.2.4, p. 631.
+/-- Paper: Corollary B.5.2.4, p. 778.
 For a relatively open subset of the unit cube, the forward frequency of visits converges
 to Haar probability on the orbit closure when the target has null relative frontier. -/
 theorem torusHittingTimes_tendsto_forward [NeZero N] (τ : Fin N → ℝ)
@@ -1196,21 +1419,663 @@ theorem torusHittingTimes_tendsto_forward [NeZero N] (τ : Fin N → ℝ)
   rw [Complex.real_smul, Complex.real_smul, mul_one, ← Complex.ofReal_mul, Complex.ofReal_re,
     div_eq_mul_inv, mul_comm]
 
--- TODO(paper-gap): Remark B.5.2.5 does not state the discrete versions. The discrete orbit
--- closure can be disconnected, so the continuous-time dimension claim cannot be reused verbatim.
+/-- Paper: Remark B.5.2.5, p. 779. The integer-time orbit closure is the closure of
+the cyclic subgroup generated by the phase at time one. -/
+def discreteTorusFlowClosure (τ : Fin N → ℝ) : AddSubgroup (UnitAddTorus (Fin N)) :=
+  (AddSubgroup.zmultiples (torusQuotient N τ)).topologicalClosure
+
+/-- Paper: Remark B.5.2.5, p. 779. The phase at integer time `n` belongs to the closed
+cyclic subgroup. -/
+def discreteTorusFlowInClosure (τ : Fin N → ℝ) (n : ℤ) : discreteTorusFlowClosure τ :=
+  ⟨n • torusQuotient N τ, AddSubgroup.le_topologicalClosure _
+    (AddSubgroup.zsmul_mem_zmultiples _ n)⟩
+
+/-- At time one the integer-time orbit projects to the generator. -/
+theorem coe_discreteTorusFlowInClosure_one (τ : Fin N → ℝ) :
+    (discreteTorusFlowInClosure τ 1 : UnitAddTorus (Fin N)) = torusQuotient N τ := by
+  change (1 : ℤ) • torusQuotient N τ = torusQuotient N τ
+  exact one_smul ℤ _
+
+/-- Triviality of a torus character at the generator is the integer pairing condition. -/
+private theorem mFourier_torusQuotient_eq_one_iff (τ : Fin N → ℝ) (b : Fin N → ℤ) :
+    UnitAddTorus.mFourier b (torusQuotient N τ) = 1 ↔
+      ∃ k : ℤ, ∑ i, (b i : ℝ) * τ i = (k : ℝ) := by
+  rw [← torusFlow_one, mFourier_torusFlow, Complex.ofReal_one, mul_one, Complex.exp_eq_one_iff]
+  refine exists_congr fun k ↦ ?_
+  rw [mul_comm (k : ℂ), mul_right_inj' (show (2 * Real.pi * Complex.I : ℂ) ≠ 0 by
+    simp [Real.pi_ne_zero, Complex.I_ne_zero])]
+  exact_mod_cast Iff.rfl
+
+/-- The character along the integer orbit is the corresponding power of its generator value. -/
+private theorem mFourier_discreteTorusFlowInClosure (τ : Fin N → ℝ) (b : Fin N → ℤ) (n : ℤ) :
+    UnitAddTorus.mFourier b (discreteTorusFlowInClosure τ n).val =
+      UnitAddTorus.mFourier b (torusQuotient N τ) ^ n := by
+  have hn : (discreteTorusFlowInClosure τ n).val = torusFlow τ (n : ℝ) := by
+    change n • torusQuotient N τ = _
+    rw [← torusFlow_one, ← map_zsmul, zsmul_eq_mul, mul_one]
+  rw [hn, ← torusFlow_one, mFourier_torusFlow, mFourier_torusFlow, Complex.ofReal_one, mul_one]
+  push_cast
+  rw [mul_comm _ (n : ℂ), Complex.exp_int_mul]
+
+/-- Paper: Remark B.5.2.5, p. 779. An integer character is trivial on the integer-time
+orbit closure precisely when its pairing with the frequencies is an integer. -/
+theorem discreteTorusFlowClosure_annihilator [NeZero N] (τ : Fin N → ℝ) (b : Fin N → ℤ) :
+    (∀ x : discreteTorusFlowClosure τ, UnitAddTorus.mFourier b x.val = 1) ↔
+      ∃ k : ℤ, ∑ i, (b i : ℝ) * τ i = (k : ℝ) := by
+  rw [← mFourier_torusQuotient_eq_one_iff]
+  constructor
+  · intro h
+    simpa only [coe_discreteTorusFlowInClosure_one] using h (discreteTorusFlowInClosure τ 1)
+  · intro h x
+    have hsub : (AddSubgroup.zmultiples (torusQuotient N τ) : Set (UnitAddTorus (Fin N))) ⊆
+        {y | UnitAddTorus.mFourier b y = 1} := by
+      intro y hy
+      obtain ⟨n, rfl⟩ := AddSubgroup.mem_zmultiples_iff.mp hy
+      change UnitAddTorus.mFourier b (discreteTorusFlowInClosure τ n).val = 1
+      rw [mFourier_discreteTorusFlowInClosure, h, one_zpow]
+    exact closure_minimal hsub (isClosed_eq (UnitAddTorus.mFourier b).continuous continuous_const)
+      (show x.val ∈ closure (AddSubgroup.zmultiples (torusQuotient N τ) :
+        Set (UnitAddTorus (Fin N))) from x.property)
+
+/-- The normalized sum of a unit-norm geometric progression converges to zero
+unless its ratio is one. The initial index may vary with the window length. -/
+private theorem tendsto_discrete_mFourier (τ : Fin N → ℝ) (a : ℕ → ℤ) (b : Fin N → ℤ) :
+    Tendsto (fun M : ℕ ↦ (M : ℝ)⁻¹ • ∑ n ∈ Finset.range M,
+      UnitAddTorus.mFourier b (discreteTorusFlowInClosure τ (a M + n)).val)
+      atTop (𝓝 (if UnitAddTorus.mFourier b (torusQuotient N τ) = 1 then 1 else 0)) := by
+  let z := UnitAddTorus.mFourier b (torusQuotient N τ)
+  have hzNorm : ‖z‖ = 1 := by
+    simp only [z, UnitAddTorus.mFourier, ContinuousMap.coe_mk, norm_prod]
+    exact Finset.prod_eq_one fun i _ ↦ by
+      rw [fourier_apply]
+      exact Circle.norm_coe _
+  simp only [mFourier_discreteTorusFlowInClosure]
+  change Tendsto (fun M : ℕ ↦ (M : ℝ)⁻¹ • ∑ n ∈ Finset.range M, z ^ (a M + n))
+    atTop (𝓝 (if z = 1 then 1 else 0))
+  by_cases hz : z = 1
+  · rw [ite_eq_left hz]
+    refine tendsto_const_nhds.congr' ((eventually_ne_atTop 0).mono fun M hM ↦ ?_)
+    have hM' : (M : ℂ) ≠ 0 := by exact_mod_cast hM
+    simp [hz, Complex.real_smul, hM']
+  · rw [ite_eq_right hz, tendsto_zero_iff_norm_tendsto_zero]
+    have hlim : Tendsto (fun M : ℕ ↦ (M : ℝ)⁻¹ * (2 / ‖z - 1‖))
+        atTop (𝓝 0) := by
+      simpa only [Function.comp_apply, zero_mul] using
+        ((tendsto_inv_atTop_zero.comp tendsto_natCast_atTop_atTop).mul_const (2 / ‖z - 1‖))
+    refine squeeze_zero (fun _ ↦ norm_nonneg _) (fun M ↦ ?_) hlim
+    rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg (by positivity : 0 ≤ (M : ℝ)⁻¹)]
+    have hsum : (∑ n ∈ Finset.range M, z ^ (a M + n)) = z ^ (a M) * ((z ^ M - 1) / (z - 1)) := by
+      rw [← geom_sum_eq hz, Finset.mul_sum]
+      refine Finset.sum_congr rfl fun n _ ↦ ?_
+      rw [zpow_add₀ (norm_pos_iff.mp (by rw [hzNorm]; exact zero_lt_one)), zpow_natCast]
+    rw [hsum, norm_mul, Complex.norm_zpow, hzNorm, one_zpow, one_mul, norm_div]
+    refine mul_le_mul_of_nonneg_left (div_le_div_of_nonneg_right ?_ (norm_nonneg _)) (by positivity)
+    calc ‖z ^ M - 1‖ ≤ ‖z ^ M‖ + ‖(1 : ℂ)‖ := norm_sub_le _ _
+      _ = 2 := by simp [norm_pow, hzNorm, one_add_one_eq_two]
+
+/-- Fourier convergence of the window averages implies convergence for every continuous test
+on the ambient torus. The measure can be supported on a closed orbit subgroup. -/
+private theorem tendsto_discreteTorus_average (τ : Fin N → ℝ) (a : ℕ → ℤ)
+    (ν : Measure (UnitAddTorus (Fin N))) [IsProbabilityMeasure ν]
+    (hchar : ∀ b : Fin N → ℤ, (∫ x, UnitAddTorus.mFourier b x ∂ν) =
+      if UnitAddTorus.mFourier b (torusQuotient N τ) = 1 then 1 else 0)
+    (φ : C(UnitAddTorus (Fin N), ℂ)) :
+    Tendsto (fun M : ℕ ↦ (M : ℝ)⁻¹ • ∑ n ∈ Finset.range M,
+      φ (discreteTorusFlowInClosure τ (a M + n)).val) atTop (𝓝 (∫ x, φ x ∂ν)) := by
+  let A (M : ℕ) (ψ : C(UnitAddTorus (Fin N), ℂ)) :=
+    (M : ℝ)⁻¹ • ∑ n ∈ Finset.range M, ψ (discreteTorusFlowInClosure τ (a M + n)).val
+  have hnorm (M : ℕ) (ψ : C(UnitAddTorus (Fin N), ℂ)) : ‖A M ψ‖ ≤ ‖ψ‖ := by
+    by_cases hM : M = 0
+    · simp [A, hM]
+    have hM' : (M : ℝ) ≠ 0 := by exact_mod_cast hM
+    simp only [A, norm_smul, Real.norm_eq_abs, abs_of_nonneg (by positivity : 0 ≤ (M : ℝ)⁻¹)]
+    calc _ ≤ (M : ℝ)⁻¹ * (∑ _n ∈ Finset.range M, ‖ψ‖) :=
+          mul_le_mul_of_nonneg_left ((norm_sum_le _ _).trans
+            (Finset.sum_le_sum fun n _ ↦ ψ.norm_coe_le_norm _)) (by positivity)
+      _ = ‖ψ‖ := by simp [Finset.sum_const, hM']
+  have hLip (M : ℕ) : LipschitzWith 1 (A M) := LipschitzWith.of_dist_le_mul fun ψ χ ↦ by
+    rw [dist_eq_norm, dist_eq_norm, NNReal.coe_one, one_mul]
+    simpa only [A, ContinuousMap.sub_apply, Finset.sum_sub_distrib, smul_sub] using hnorm M (ψ - χ)
+  have hInt (ψ : C(UnitAddTorus (Fin N), ℂ)) : Integrable ψ ν :=
+    Integrable.of_bound ψ.continuous.aestronglyMeasurable ‖ψ‖
+      (Eventually.of_forall ψ.norm_coe_le_norm)
+  have hIcont : Continuous fun ψ : C(UnitAddTorus (Fin N), ℂ) ↦ ∫ x, ψ x ∂ν := by
+    refine (LipschitzWith.of_dist_le_mul fun ψ χ ↦ ?_ : LipschitzWith 1 _).continuous
+    rw [dist_eq_norm, dist_eq_norm, ← integral_sub (hInt ψ) (hInt χ), NNReal.coe_one, one_mul]
+    simpa using (norm_integral_le_of_norm_le_const (μ := ν)
+      (Eventually.of_forall (ψ - χ).norm_coe_le_norm))
+  let V : Set C(UnitAddTorus (Fin N), ℂ) :=
+    {ψ | Tendsto (fun M ↦ A M ψ) atTop (𝓝 (∫ x, ψ x ∂ν))}
+  have hclosed : IsClosed V :=
+    (LipschitzWith.uniformEquicontinuous A 1 hLip).equicontinuous.isClosed_setOfPred_tendsto hIcont
+  have hspan : (Submodule.span ℂ (range (UnitAddTorus.mFourier (d := Fin N))) :
+      Set C(UnitAddTorus (Fin N), ℂ)) ⊆ V := by
+    intro ψ hψ
+    induction hψ using Submodule.span_induction with
+    | mem ψ hψ =>
+      obtain ⟨b, rfl⟩ := hψ
+      change Tendsto _ _ (𝓝 (∫ x, UnitAddTorus.mFourier b x ∂ν))
+      rw [hchar]
+      exact tendsto_discrete_mFourier τ a b
+    | zero => simp [V, A]
+    | add ψ χ _ _ hψ hχ =>
+      change Tendsto _ _ _
+      simp only [A, ContinuousMap.add_apply, Finset.sum_add_distrib, smul_add,
+        integral_add (hInt ψ) (hInt χ)]
+      exact hψ.add hχ
+    | smul c ψ _ hψ =>
+      change Tendsto _ _ _
+      simp only [A, ContinuousMap.smul_apply, smul_eq_mul, ← Finset.mul_sum,
+        integral_const_mul, Complex.real_smul]
+      simpa only [A, Complex.real_smul, mul_left_comm] using hψ.const_mul c
+  have hφ : φ ∈ (Submodule.span ℂ (range (UnitAddTorus.mFourier (d := Fin N)))).topologicalClosure := by
+    rw [UnitAddTorus.span_mFourier_closure_eq_top]
+    trivial
+  exact closure_minimal hspan hclosed hφ
+
+/-- A rational relation among one and the frequencies is equivalent to a nonzero integer
+vector with integer frequency pairing. -/
+private theorem linearIndependent_cons_one_iff (τ : Fin N → ℝ) :
+    LinearIndependent ℚ (Fin.cons (1 : ℝ) τ) ↔
+      ∀ b : Fin N → ℤ, (∃ k : ℤ, ∑ i, (b i : ℝ) * τ i = (k : ℝ)) → b = 0 := by
+  rw [← LinearIndependent.iff_fractionRing ℤ ℚ, Fintype.linearIndependent_iff]
+  constructor
+  · intro h b ⟨k, hk⟩
+    let g : Fin (N + 1) → ℤ := Fin.cons (-k) b
+    have hrel : ∑ i, g i • (Fin.cons (1 : ℝ) τ : Fin (N + 1) → ℝ) i = 0 := by
+      rw [Fin.sum_univ_succ]
+      simp only [g, Fin.cons_zero, Fin.cons_succ, zsmul_eq_mul, Int.cast_neg, mul_one, hk,
+        neg_add_cancel]
+    exact funext fun i ↦ h _ hrel i.succ
+  · intro h g hg
+    rw [Fin.sum_univ_succ] at hg
+    simp only [Fin.cons_zero, Fin.cons_succ, zsmul_eq_mul, mul_one] at hg
+    let b : Fin N → ℤ := fun i ↦ g i.succ
+    have hb := h b ⟨-g 0, by simpa only [b, Int.cast_neg] using eq_neg_of_add_eq_zero_right hg⟩
+    have hs (i : Fin N) : g i.succ = 0 := congrFun hb i
+    simp only [hs, Int.cast_zero, zero_mul, Finset.sum_const_zero, add_zero] at hg
+    exact Fin.cases (Int.cast_eq_zero.mp hg) hs
+
+/-- Every nonzero torus character is nontrivial at some point of the ambient torus. -/
+private theorem exists_mFourier_ne_one (b : Fin N → ℤ) (hb : b ≠ 0) :
+    ∃ x : UnitAddTorus (Fin N), UnitAddTorus.mFourier b x ≠ 1 := by
+  classical
+  obtain ⟨i, hi⟩ : ∃ i, b i ≠ 0 := not_forall.mp fun h ↦ hb (funext h)
+  let v (j : Fin N) : ℝ := if j = i then (2 * (b i : ℝ))⁻¹ else 0
+  refine ⟨torusQuotient N v, fun h ↦ ?_⟩
+  obtain ⟨k, hk⟩ := (mFourier_torusQuotient_eq_one_iff v b).mp h
+  have hsum : ∑ j, (b j : ℝ) * v j = 1 / 2 := by
+    rw [Finset.sum_eq_single i (fun j _ hj ↦ by simp [v, hj]) (by simp)]
+    have hi' : (b i : ℝ) ≠ 0 := by exact_mod_cast hi
+    simp only [v, ite_eq_left rfl]
+    field_simp
+  rw [hsum] at hk
+  have hki : (2 : ℤ) * k = 1 := by
+    exact_mod_cast (show (2 : ℝ) * (k : ℝ) = 1 by linarith)
+  omega
+
+/-- Paper: Remark B.5.2.5, p. 779. The integer-time orbit is dense in the full torus
+exactly when one and all the frequencies are rationally independent. -/
+theorem discreteTorusFlowClosure_eq_top_iff [NeZero N] (τ : Fin N → ℝ) :
+    discreteTorusFlowClosure τ = ⊤ ↔ LinearIndependent ℚ (Fin.cons (1 : ℝ) τ) := by
+  rw [linearIndependent_cons_one_iff]
+  constructor
+  · intro h b hb
+    have htriv := (discreteTorusFlowClosure_annihilator τ b).mpr hb
+    by_contra hne
+    obtain ⟨x, hx⟩ := exists_mFourier_ne_one b hne
+    exact hx (htriv ⟨x, h ▸ AddSubgroup.mem_top x⟩)
+  · intro h
+    let : IsProbabilityMeasure (volume : Measure UnitAddCircle) :=
+      ⟨by simp [AddCircle.measure_univ]⟩
+    have hchar (b : Fin N → ℤ) : (∫ x, UnitAddTorus.mFourier b x) =
+        if UnitAddTorus.mFourier b (torusQuotient N τ) = 1 then 1 else 0 := by
+      split_ifs with hb
+      · have h0 := h b ((mFourier_torusQuotient_eq_one_iff τ b).mp hb)
+        simp [h0, UnitAddTorus.mFourier_zero]
+      · have hinv := integral_add_right_eq_self (μ := volume)
+          (fun x ↦ UnitAddTorus.mFourier b x) (torusQuotient N τ)
+        simp only [mFourier_add_apply, integral_mul_const] at hinv
+        refine (mul_eq_zero.mp ?_).resolve_right (sub_ne_zero.mpr hb)
+        rw [mul_sub, mul_one, hinv, sub_self]
+    by_contra htop
+    obtain ⟨p, hp⟩ := not_forall.mp
+      ((not_congr (AddSubgroup.eq_top_iff' (discreteTorusFlowClosure τ))).mp htop)
+    have hclosed : IsClosed (discreteTorusFlowClosure τ : Set (UnitAddTorus (Fin N))) :=
+      AddSubgroup.isClosed_topologicalClosure _
+    obtain ⟨f, hf0, hf1, hf01⟩ := exists_continuous_zero_one_of_isClosed hclosed
+      isClosed_singleton (disjoint_singleton_right.mpr hp)
+    let φ : C(UnitAddTorus (Fin N), ℂ) := ⟨fun x ↦ (f x : ℂ), Complex.continuous_ofReal.comp f.continuous⟩
+    have havg := tendsto_discreteTorus_average τ (fun _ ↦ 0) volume hchar φ
+    have hzero : ∫ x, φ x = 0 := by
+      apply tendsto_nhds_unique havg
+      apply tendsto_const_nhds.congr
+      intro M
+      refine (smul_eq_zero_of_right _ (Finset.sum_eq_zero fun n _ ↦ ?_)).symm
+      simp only [φ, ContinuousMap.coe_mk, hf0 (discreteTorusFlowInClosure τ _).property,
+        Pi.zero_apply, Complex.ofReal_zero]
+    have hpos : 0 < ∫ x, f x :=
+      f.continuous.integral_pos_of_hasCompactSupport_nonneg_ne_zero
+        (HasCompactSupport.of_compactSpace _) (fun x ↦ (hf01 x).1) (x := p)
+        (by rw [hf1 rfl]; exact one_ne_zero)
+    exact hpos.ne' (Complex.ofReal_eq_zero.mp ((integral_ofReal (f := f)).symm.trans hzero))
+
+/-- The starting index in an integer window can vary with its length. -/
+private theorem kroneckerWeyl_discrete_continuous_window [NeZero N] (τ : Fin N → ℝ)
+    (μ : Measure (discreteTorusFlowClosure τ)) [μ.IsAddHaarMeasure] [IsProbabilityMeasure μ]
+    (a : ℕ → ℤ) (u : C(discreteTorusFlowClosure τ, ℂ)) :
+    Tendsto (fun M : ℕ ↦ (M : ℝ)⁻¹ •
+      ∑ n ∈ Finset.range M, u (discreteTorusFlowInClosure τ (a M + n)))
+      atTop (𝓝 (∫ x, u x ∂μ)) := by
+  have hclosed : IsClosed (discreteTorusFlowClosure τ : Set (UnitAddTorus (Fin N))) :=
+    AddSubgroup.isClosed_topologicalClosure _
+  obtain ⟨φ, hφ⟩ := u.exists_extension' hclosed.isClosedEmbedding_subtypeVal
+  have hu (x : discreteTorusFlowClosure τ) : u x = φ x := (congrFun hφ x).symm
+  let ν := μ.map (Subtype.val : discreteTorusFlowClosure τ → UnitAddTorus (Fin N))
+  have : IsProbabilityMeasure ν := by dsimp [ν]; infer_instance
+  have hi (ψ : C(UnitAddTorus (Fin N), ℂ)) :
+      (∫ x, ψ x ∂ν) = ∫ x : discreteTorusFlowClosure τ, ψ x ∂μ :=
+    integral_map measurable_subtype_coe.aemeasurable ψ.continuous.aestronglyMeasurable
+  have hchar (b : Fin N → ℤ) : (∫ x, UnitAddTorus.mFourier b x ∂ν) =
+      if UnitAddTorus.mFourier b (torusQuotient N τ) = 1 then 1 else 0 := by
+    rw [hi]
+    split_ifs with hb
+    · have htriv := (discreteTorusFlowClosure_annihilator τ b).mpr
+        ((mFourier_torusQuotient_eq_one_iff τ b).mp hb)
+      simp [htriv]
+    · have hinv := integral_add_right_eq_self (μ := μ)
+        (fun x : discreteTorusFlowClosure τ ↦ UnitAddTorus.mFourier b x)
+        (discreteTorusFlowInClosure τ 1)
+      simp only [AddSubgroup.coe_add, coe_discreteTorusFlowInClosure_one, mFourier_add_apply,
+        integral_mul_const] at hinv
+      refine (mul_eq_zero.mp ?_).resolve_right (sub_ne_zero.mpr hb)
+      rw [mul_sub, mul_one, hinv, sub_self]
+  have h := tendsto_discreteTorus_average τ a ν hchar φ
+  rw [hi] at h
+  simpa only [← hu] using h
+
+/-- Paper: Remark B.5.2.5, p. 779. The averages of a continuous test over the first
+`M` integer times converge to its Haar probability integral on the closed cyclic subgroup. -/
+theorem kroneckerWeyl_discrete_continuous_forward [NeZero N] (τ : Fin N → ℝ)
+    (μ : Measure (discreteTorusFlowClosure τ)) [μ.IsAddHaarMeasure] [IsProbabilityMeasure μ]
+    (u : C(discreteTorusFlowClosure τ, ℂ)) :
+    Tendsto (fun M : ℕ ↦ (M : ℝ)⁻¹ • ∑ n ∈ Finset.range M, u (discreteTorusFlowInClosure τ n))
+      atTop (𝓝 (∫ x, u x ∂μ)) := by
+  simpa only [zero_add] using kroneckerWeyl_discrete_continuous_window τ μ (fun _ ↦ 0) u
+
+/-- Paper: Remark B.5.2.5, p. 779. The symmetric integer-time averages of a continuous
+test converge to its Haar probability integral on the closed cyclic subgroup. -/
+theorem kroneckerWeyl_discrete_continuous_symmetric [NeZero N] (τ : Fin N → ℝ)
+    (μ : Measure (discreteTorusFlowClosure τ)) [μ.IsAddHaarMeasure] [IsProbabilityMeasure μ]
+    (u : C(discreteTorusFlowClosure τ, ℂ)) :
+    Tendsto (fun M : ℕ ↦ (2 * (M : ℝ))⁻¹ •
+      ∑ n ∈ Finset.Ico (-(M : ℤ)) (M : ℤ), u (discreteTorusFlowInClosure τ n))
+      atTop (𝓝 (∫ x, u x ∂μ)) := by
+  have hlen : Tendsto (fun M : ℕ ↦ 2 * M) atTop atTop :=
+    tendsto_atTop_mono (fun M ↦ show M ≤ 2 * M by omega) tendsto_id
+  have h := kroneckerWeyl_discrete_continuous_window τ μ (fun L ↦ -((L / 2 : ℕ) : ℤ)) u
+  refine (h.comp hlen).congr fun M ↦ ?_
+  have hhalf : 2 * M / 2 = M := by omega
+  have hcard : ((M : ℤ) - -(M : ℤ)).toNat = 2 * M := by omega
+  rw [Int.Ico_eq_finset_map, hcard, Finset.sum_map]
+  simp only [Function.comp_apply, Nat.cast_mul, Nat.cast_ofNat, hhalf,
+    Function.Embedding.trans_apply, Nat.castEmbedding_apply, addLeftEmbedding_apply]
+
+/-- The quotient image of a relatively open cube target is Borel on the orbit closure. -/
+private theorem measurableSet_discreteTorusTarget (τ : Fin N → ℝ)
+    (U : Set (unitHalfOpenCube N)) (hU : IsOpen U) :
+    MeasurableSet (Subtype.val ⁻¹' (torusQuotient N '' (Subtype.val '' U)) :
+      Set (discreteTorusFlowClosure τ)) := by
+  have hC : MeasurableSet (unitHalfOpenCube N) :=
+    MeasurableSet.univ_pi' fun _ ↦ measurableSet_Ico
+  have hinj : InjOn (torusQuotient N) (unitHalfOpenCube N) := by
+    intro x hx y hy hxy
+    funext i
+    exact AddCircle.injOn_coe_Ico (p := (1 : ℝ)) 0
+      (by simpa only [zero_add] using hx i) (by simpa only [zero_add] using hy i)
+      (congrFun hxy i)
+  have hCU : MeasurableSet (Subtype.val '' U) :=
+    (MeasurableEmbedding.subtype_coe hC).measurableSet_image.2 hU.measurableSet
+  exact (hCU.image_of_measurable_injOn (torusQuotient N).continuous.measurable
+    (hinj.mono (Subtype.coe_image_subset _ _))).preimage measurable_subtype_coe
+
+/-- Paper: Remark B.5.2.5, p. 779. The proportion of the first `M` integer times
+visiting the projected target converges to its relative Haar probability if its
+frontier in the closed cyclic subgroup is null. -/
+theorem torusHittingTimes_discrete_tendsto_forward [NeZero N] (τ : Fin N → ℝ)
+    (μ : Measure (discreteTorusFlowClosure τ)) [μ.IsAddHaarMeasure] [IsProbabilityMeasure μ]
+    (U : Set (unitHalfOpenCube N)) (hU : IsOpen U) :
+    let V : Set (discreteTorusFlowClosure τ) := Subtype.val ⁻¹' (torusQuotient N '' (Subtype.val '' U))
+    μ (frontier V) = 0 →
+      Tendsto (fun M : ℕ ↦ ({n : ℕ | n < M ∧ discreteTorusFlowInClosure τ n ∈ V}.ncard : ℝ) / M)
+        atTop (𝓝 (μ.real V)) := by
+  classical
+  intro V hfront
+  have : CompactSpace (discreteTorusFlowClosure τ) := isCompact_iff_compactSpace.mp
+    (AddSubgroup.isClosed_topologicalClosure _).isCompact
+  have hV : MeasurableSet V := measurableSet_discreteTorusTarget τ U hU
+  let A (w : discreteTorusFlowClosure τ → ℝ) (M : ℕ) :=
+    (M : ℝ)⁻¹ * ∑ n ∈ Finset.range M, w (discreteTorusFlowInClosure τ n)
+  have hA (w : C(discreteTorusFlowClosure τ, ℝ)) :
+      Tendsto (A w) atTop (𝓝 (∫ x, w x ∂μ)) := by
+    let wC : C(discreteTorusFlowClosure τ, ℂ) :=
+      ⟨fun x ↦ (w x : ℂ), Complex.continuous_ofReal.comp w.continuous⟩
+    have h := (Complex.continuous_re.tendsto _).comp
+      (kroneckerWeyl_discrete_continuous_forward τ μ wC)
+    rw [show (∫ x, wC x ∂μ) = ((∫ x, w x ∂μ : ℝ) : ℂ) from integral_ofReal,
+      Complex.ofReal_re] at h
+    refine h.congr fun M ↦ ?_
+    change ((M : ℝ)⁻¹ • (∑ n ∈ Finset.range M, (w (discreteTorusFlowInClosure τ n) : ℂ))).re =
+      A w M
+    rw [← Complex.ofReal_sum, Complex.real_smul, ← Complex.ofReal_mul, Complex.ofReal_re]
+  let v := V.indicator (fun _ ↦ (1 : ℝ))
+  have hvint : Integrable v μ := (integrable_const _).indicator hV
+  have hmean : (∫ x, v x ∂μ) = μ.real V := by
+    rw [integral_indicator_const _ hV, smul_eq_mul, mul_one]
+  have hvLim : Tendsto (A v) atTop (𝓝 (μ.real V)) := by
+    refine Metric.tendsto_nhds.mpr fun ε hε ↦ ?_
+    obtain ⟨l, r, hbound, hgap⟩ := exists_continuous_sandwich_indicator μ hfront (half_pos hε)
+    let lower : C(discreteTorusFlowClosure τ, ℝ) :=
+      ⟨fun x ↦ (l x : ℝ), continuous_subtype_val.comp l.continuous⟩
+    let upper : C(discreteTorusFlowClosure τ, ℝ) :=
+      ⟨fun x ↦ (r x : ℝ), continuous_subtype_val.comp r.continuous⟩
+    have hint (w : C(discreteTorusFlowClosure τ, ℝ)) : Integrable w μ :=
+      w.continuous.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
+    have hlo : (∫ x, lower x ∂μ) ≤ μ.real V :=
+      hmean ▸ integral_mono (hint lower) hvint (fun x ↦ (hbound x).1)
+    have hhi : μ.real V ≤ ∫ x, upper x ∂μ :=
+      hmean ▸ integral_mono hvint (hint upper) (fun x ↦ (hbound x).2)
+    have hdiff : (∫ x, upper x ∂μ) - (∫ x, lower x ∂μ) < ε / 2 := by
+      rw [← integral_sub (hint upper) (hint lower)]
+      exact hgap
+    have hleft : μ.real V - ε < ∫ x, lower x ∂μ := by linarith
+    have hright : (∫ x, upper x ∂μ) < μ.real V + ε := by linarith
+    filter_upwards [(hA lower).eventually (lt_mem_nhds hleft),
+      (hA upper).eventually (gt_mem_nhds hright)] with M hM₁ hM₂
+    have hMlo : A lower M ≤ A v M := mul_le_mul_of_nonneg_left
+      (Finset.sum_le_sum fun n _ ↦ (hbound (discreteTorusFlowInClosure τ n)).1) (by positivity)
+    have hMhi : A v M ≤ A upper M := mul_le_mul_of_nonneg_left
+      (Finset.sum_le_sum fun n _ ↦ (hbound (discreteTorusFlowInClosure τ n)).2) (by positivity)
+    rw [Real.dist_eq, abs_lt]
+    exact ⟨by linarith, by linarith⟩
+  refine hvLim.congr fun M ↦ ?_
+  have hset : {n : ℕ | n < M ∧ discreteTorusFlowInClosure τ n ∈ V} =
+      ((Finset.range M).filter (fun n : ℕ ↦ discreteTorusFlowInClosure τ n ∈ V) : Set ℕ) := by
+    ext n
+    simp
+  rw [hset, Set.ncard_coe_finset, div_eq_inv_mul]
+  simp only [A, v, Set.indicator_apply, Finset.sum_boole]
+
+/-- Uniform convergence for translates of a continuous real test in moving integer windows. -/
+private theorem kroneckerWeyl_discrete_continuous_uniformly_real [NeZero N] (τ : Fin N → ℝ)
+    (μ : Measure (discreteTorusFlowClosure τ)) [μ.IsAddHaarMeasure] [IsProbabilityMeasure μ]
+    (a : ℕ → ℤ) (w : C(discreteTorusFlowClosure τ, ℝ)) :
+    TendstoUniformly (fun (M : ℕ) x ↦ (M : ℝ)⁻¹ *
+      ∑ n ∈ Finset.range M, w (x + discreteTorusFlowInClosure τ (a M + n)))
+      (fun _ ↦ ∫ y, w y ∂μ) atTop := by
+  have : CompactSpace (discreteTorusFlowClosure τ) := isCompact_iff_compactSpace.mp
+    (AddSubgroup.isClosed_topologicalClosure _).isCompact
+  let A (M : ℕ) (v : C(discreteTorusFlowClosure τ, ℝ)) :=
+    (M : ℝ)⁻¹ * ∑ n ∈ Finset.range M, v (discreteTorusFlowInClosure τ (a M + n))
+  have hA (v : C(discreteTorusFlowClosure τ, ℝ)) :
+      Tendsto (fun M ↦ A M v) atTop (𝓝 (∫ x, v x ∂μ)) := by
+    let vC : C(discreteTorusFlowClosure τ, ℂ) :=
+      ⟨fun x ↦ (v x : ℂ), Complex.continuous_ofReal.comp v.continuous⟩
+    have h := (Complex.continuous_re.tendsto _).comp
+      (kroneckerWeyl_discrete_continuous_window τ μ a vC)
+    rw [show (∫ x, vC x ∂μ) = ((∫ x, v x ∂μ : ℝ) : ℂ) from integral_ofReal,
+      Complex.ofReal_re] at h
+    refine h.congr fun M ↦ ?_
+    change ((M : ℝ)⁻¹ •
+      (∑ n ∈ Finset.range M, (v (discreteTorusFlowInClosure τ (a M + n)) : ℂ))).re = A M v
+    rw [← Complex.ofReal_sum, Complex.real_smul, ← Complex.ofReal_mul, Complex.ofReal_re]
+  have hnorm (M : ℕ) (v : C(discreteTorusFlowClosure τ, ℝ)) : ‖A M v‖ ≤ ‖v‖ := by
+    rcases eq_or_ne M 0 with rfl | hM
+    · simp [A]
+    have hM' : (M : ℝ) ≠ 0 := by exact_mod_cast hM
+    simp only [A, norm_mul, Real.norm_of_nonneg (inv_nonneg.mpr M.cast_nonneg)]
+    calc
+      _ ≤ (M : ℝ)⁻¹ * (∑ _n ∈ Finset.range M, ‖v‖) :=
+        mul_le_mul_of_nonneg_left ((norm_sum_le _ _).trans
+          (Finset.sum_le_sum fun n _ ↦ v.norm_coe_le_norm _)) (by positivity)
+      _ = ‖v‖ := by simp [Finset.sum_const, hM']
+  have hLip (M : ℕ) : LipschitzWith 1 (A M) := LipschitzWith.of_dist_le_mul fun v₁ v₂ ↦ by
+    rw [NNReal.coe_one, one_mul, dist_eq_norm, dist_eq_norm]
+    simpa only [A, ContinuousMap.sub_apply, Finset.sum_sub_distrib, mul_sub] using hnorm M (v₁ - v₂)
+  let translate (x : discreteTorusFlowClosure τ) : C(discreteTorusFlowClosure τ, ℝ) :=
+    ⟨fun y ↦ w (x + y), w.continuous.comp (continuous_const.add continuous_id)⟩
+  have htranslate : Continuous translate :=
+    ContinuousMap.continuous_of_continuous_uncurry _ (w.continuous.comp continuous_add)
+  have hequi : Equicontinuous (fun M ↦ A M ∘ translate) := by
+    intro x U hU
+    exact htranslate.continuousAt.eventually
+      ((LipschitzWith.uniformEquicontinuous A 1 hLip).equicontinuous (translate x) U hU)
+  refine UniformFun.tendsto_iff_tendstoUniformly.mp
+    ((hequi.tendsto_uniformFun_iff_pi atTop (fun _ ↦ ∫ y, w y ∂μ)).mpr ?_)
+  refine tendsto_pi_nhds.mpr fun x ↦ ?_
+  simpa only [Function.comp_apply, A, translate, ContinuousMap.coe_mk,
+    integral_add_left_eq_self] using hA (translate x)
+
+/-- Continuous envelopes squeeze the finite averages uniformly in the initial phase. -/
+private theorem kroneckerWeyl_discrete_riemannIntegrable_uniformly_real [NeZero N] (τ : Fin N → ℝ)
+    (μ : Measure (discreteTorusFlowClosure τ)) [μ.IsAddHaarMeasure] [IsProbabilityMeasure μ]
+    (a : ℕ → ℤ) (v : discreteTorusFlowClosure τ → ℝ) {C : ℝ} (hC : ∀ x, |v x| ≤ C)
+    (hv : ∀ᵐ x ∂μ, ContinuousAt v x) :
+    AEStronglyMeasurable v μ ∧
+      TendstoUniformly (fun (M : ℕ) x ↦ (M : ℝ)⁻¹ *
+        ∑ n ∈ Finset.range M, v (x + discreteTorusFlowInClosure τ (a M + n)))
+        (fun _ ↦ ∫ y, v y ∂μ) atTop := by
+  let A (w : discreteTorusFlowClosure τ → ℝ) (M : ℕ) (x : discreteTorusFlowClosure τ) :=
+    (M : ℝ)⁻¹ * ∑ n ∈ Finset.range M, w (x + discreteTorusFlowInClosure τ (a M + n))
+  have hupper (w : discreteTorusFlowClosure τ → ℝ) (hw : ∀ x, |w x| ≤ C)
+      (hcw : ∀ᵐ x ∂μ, ContinuousAt w x) :
+      AEStronglyMeasurable w μ ∧
+        ∀ b, (∫ y, w y ∂μ) < b → ∀ᶠ M in atTop, ∀ x, A w M x < b := by
+    obtain ⟨e, hec, hwe, heC, helim⟩ := exists_continuous_upper_envelopes w hw
+    have hae : ∀ᵐ x ∂μ, Tendsto (fun k ↦ e k x) atTop (𝓝 (w x)) :=
+      hcw.mono fun x hx ↦ helim x hx
+    have hint : Tendsto (fun k ↦ ∫ x, e k x ∂μ) atTop (𝓝 (∫ x, w x ∂μ)) :=
+      tendsto_integral_of_dominated_convergence (fun _ ↦ C)
+        (fun k ↦ (hec k).aestronglyMeasurable) (integrable_const C)
+        (fun k ↦ Eventually.of_forall fun x ↦ abs_le.mpr
+          ⟨(neg_le_of_abs_le (hw x)).trans (hwe k x), heC k x⟩) hae
+    refine ⟨aestronglyMeasurable_of_tendsto_ae atTop (fun k ↦ (hec k).aestronglyMeasurable) hae,
+      fun b hb ↦ ?_⟩
+    obtain ⟨k, hk⟩ := (hint.eventually (gt_mem_nhds hb)).exists
+    have hlim := kroneckerWeyl_discrete_continuous_uniformly_real τ μ a ⟨e k, hec k⟩
+    filter_upwards [Metric.tendstoUniformly_iff.mp hlim _ (sub_pos.mpr hk)] with M hM
+    intro x
+    have hle : A w M x ≤ A (e k) M x :=
+      mul_le_mul_of_nonneg_left (Finset.sum_le_sum fun n _ ↦ hwe k _) (by positivity)
+    have hdist : dist (∫ y, e k y ∂μ) (A (e k) M x) < b - ∫ y, e k y ∂μ := hM x
+    rw [Real.dist_eq, abs_lt] at hdist
+    linarith [hdist.1]
+  obtain ⟨hm, hhi⟩ := hupper v hC hv
+  have hlo := (hupper (fun x ↦ -v x) (fun x ↦ by simpa only [abs_neg] using hC x)
+    (hv.mono fun x hx ↦ hx.neg)).2
+  rw [integral_neg] at hlo
+  refine ⟨hm, Metric.tendstoUniformly_iff.mpr fun ε hε ↦ ?_⟩
+  let m := ∫ y, v y ∂μ
+  filter_upwards [hhi (m + ε) (lt_add_of_pos_right m hε),
+    hlo (-m + ε) (lt_add_of_pos_right (-m) hε)] with M hMhi hMlo
+  intro x
+  have hneg : A (fun y ↦ -v y) M x = -A v M x := by
+    simp only [A, Finset.sum_neg_distrib, mul_neg]
+  have h₁ := hMlo x
+  rw [hneg] at h₁
+  change dist m (A v M x) < ε
+  rw [Real.dist_eq, abs_lt]
+  constructor <;> linarith [hMhi x]
+
+/-- Reindex a symmetric integer window by the natural numbers below its length. -/
+private theorem sum_symmetric_int_window {E : Type*} [AddCommMonoid E] (f : ℤ → E) (M : ℕ) :
+    ∑ n ∈ Finset.Ico (-(M : ℤ)) (M : ℤ), f n =
+      ∑ n ∈ Finset.range (2 * M), f (-(M : ℤ) + n) := by
+  have hcard : ((M : ℤ) - -(M : ℤ)).toNat = 2 * M := by omega
+  rw [Int.Ico_eq_finset_map, hcard, Finset.sum_map]
+  simp only [Function.Embedding.trans_apply, Nat.castEmbedding_apply, addLeftEmbedding_apply]
+
+/-- Paper: Remark B.5.2.5, p. 779. Counting the integer visits in the symmetric
+window also gives the Haar probability of the target with null relative frontier. -/
+theorem torusHittingTimes_discrete_tendsto_symmetric [NeZero N] (τ : Fin N → ℝ)
+    (μ : Measure (discreteTorusFlowClosure τ)) [μ.IsAddHaarMeasure] [IsProbabilityMeasure μ]
+    (U : Set (unitHalfOpenCube N)) (hU : IsOpen U) :
+    let V : Set (discreteTorusFlowClosure τ) := Subtype.val ⁻¹' (torusQuotient N '' (Subtype.val '' U))
+    μ (frontier V) = 0 →
+      Tendsto (fun M : ℕ ↦
+        ({n ∈ Ico (-(M : ℤ)) (M : ℤ) | discreteTorusFlowInClosure τ n ∈ V}.ncard : ℝ) / (2 * M))
+        atTop (𝓝 (μ.real V)) := by
+  classical
+  intro V hfront
+  have hV : MeasurableSet V := measurableSet_discreteTorusTarget τ U hU
+  let v := V.indicator (fun _ ↦ (1 : ℝ))
+  have hbound (x : discreteTorusFlowClosure τ) : |v x| ≤ 1 := by
+    by_cases hx : x ∈ V <;> simp [v, hx]
+  have hv : ∀ᵐ x ∂μ, ContinuousAt v x := by
+    have hn : ∀ᵐ x ∂μ, x ∉ frontier V := by
+      simpa only [ae_iff, not_not, Set.ofPred_mem_eq] using hfront
+    exact hn.mono fun x hx ↦ continuousOn_const.continuousAt_indicator hx
+  have hlim := (kroneckerWeyl_discrete_riemannIntegrable_uniformly_real τ μ
+    (fun L ↦ -((L / 2 : ℕ) : ℤ)) v hbound hv).2.tendsto_at 0
+  have hmean : (∫ x, v x ∂μ) = μ.real V := by
+    rw [integral_indicator_const _ hV, smul_eq_mul, mul_one]
+  rw [hmean] at hlim
+  have hlen : Tendsto (fun M : ℕ ↦ 2 * M) atTop atTop :=
+    tendsto_atTop_mono (fun M ↦ show M ≤ 2 * M by omega) tendsto_id
+  refine (hlim.comp hlen).congr fun M ↦ ?_
+  have hhalf : 2 * M / 2 = M := by omega
+  have hset : {n ∈ Ico (-(M : ℤ)) (M : ℤ) | discreteTorusFlowInClosure τ n ∈ V} =
+      ((Finset.Ico (-(M : ℤ)) (M : ℤ)).filter
+        (fun n ↦ discreteTorusFlowInClosure τ n ∈ V) : Set ℤ) := by
+    ext n
+    simp
+  rw [hset, Set.ncard_coe_finset, div_eq_inv_mul]
+  simp only [Function.comp_apply, Nat.cast_mul, Nat.cast_ofNat, hhalf, zero_add]
+  rw [← sum_symmetric_int_window (fun n ↦ v (discreteTorusFlowInClosure τ n)) M]
+  simp only [v, Set.indicator_apply, Finset.sum_boole]
+
+/-- The real and imaginary comparisons yield uniform convergence for complex tests.
+Finite sums allow tests that are merely continuous Haar-almost everywhere. -/
+private theorem kroneckerWeyl_discrete_riemannIntegrable_uniformly_window [NeZero N]
+    (τ : Fin N → ℝ) (μ : Measure (discreteTorusFlowClosure τ)) [μ.IsAddHaarMeasure]
+    [IsProbabilityMeasure μ] (a : ℕ → ℤ)
+    (u : discreteTorusFlowClosure τ → ℂ) (hu : TorusRiemannIntegrable μ u) :
+    TendstoUniformly (fun (M : ℕ) x ↦ (M : ℝ)⁻¹ •
+      ∑ n ∈ Finset.range M, u (x + discreteTorusFlowInClosure τ (a M + n)))
+      (fun _ ↦ ∫ y, u y ∂μ) atTop := by
+  obtain ⟨⟨C, hC⟩, hcu⟩ := hu
+  obtain ⟨hmre, hre⟩ := kroneckerWeyl_discrete_riemannIntegrable_uniformly_real τ μ a
+    (fun x ↦ (u x).re) (fun x ↦ (Complex.abs_re_le_norm _).trans (hC x))
+    (hcu.mono fun x hx ↦ Complex.continuous_re.continuousAt.comp hx)
+  obtain ⟨hmim, him⟩ := kroneckerWeyl_discrete_riemannIntegrable_uniformly_real τ μ a
+    (fun x ↦ (u x).im) (fun x ↦ (Complex.abs_im_le_norm _).trans (hC x))
+    (hcu.mono fun x hx ↦ Complex.continuous_im.continuousAt.comp hx)
+  have hm : AEStronglyMeasurable u μ := by
+    refine ((Complex.continuous_ofReal.comp_aestronglyMeasurable hmre).add
+      ((Complex.continuous_ofReal.comp_aestronglyMeasurable hmim).mul_const Complex.I)).congr
+        (Eventually.of_forall fun x ↦ Complex.re_add_im (u x))
+  have hi : Integrable u μ := Integrable.of_bound hm C (Eventually.of_forall hC)
+  have hire : (∫ y, (u y).re ∂μ) = (∫ y, u y ∂μ).re := integral_re hi
+  have hiim : (∫ y, (u y).im ∂μ) = (∫ y, u y ∂μ).im := integral_im hi
+  let A (M : ℕ) (x : discreteTorusFlowClosure τ) :=
+    (M : ℝ)⁻¹ • ∑ n ∈ Finset.range M, u (x + discreteTorusFlowInClosure τ (a M + n))
+  have hre' : TendstoUniformly (fun M x ↦ (A M x).re)
+      (fun _ ↦ (∫ y, u y ∂μ).re) atTop := by
+    simpa only [A, Complex.smul_re, Complex.re_sum, smul_eq_mul, hire] using hre
+  have him' : TendstoUniformly (fun M x ↦ (A M x).im)
+      (fun _ ↦ (∫ y, u y ∂μ).im) atTop := by
+    simpa only [A, Complex.smul_im, Complex.im_sum, smul_eq_mul, hiim] using him
+  change TendstoUniformly A _ _
+  rw [← tendsto_prod_top_iff] at hre' him' ⊢
+  change Tendsto (fun p : ℕ × discreteTorusFlowClosure τ ↦ A p.1 p.2) _ _
+  have h := (Complex.equivRealProdCLM.symm.continuous.tendsto _).comp (hre'.prodMk_nhds him')
+  change Tendsto (fun p : ℕ × discreteTorusFlowClosure τ ↦
+    Complex.equivRealProdCLM.symm ((A p.1 p.2).re, (A p.1 p.2).im)) (atTop ×ˢ ⊤)
+    (𝓝 (Complex.equivRealProdCLM.symm ((∫ y, u y ∂μ).re, (∫ y, u y ∂μ).im))) at h
+  simpa only [Complex.equivRealProdCLM_symm_apply, Complex.re_add_im] using h
+
+/-- Paper: Remark B.5.2.5, p. 779. Forward integer-time averages of a Riemann-integrable
+test converge to its Haar probability integral on the closed cyclic subgroup.
+Deviation: On a disconnected closure, Riemann integrability means boundedness and
+continuity Haar-almost everywhere on the closure. -/
+theorem kroneckerWeyl_discrete_riemannIntegrable_forward [NeZero N] (τ : Fin N → ℝ)
+    (μ : Measure (discreteTorusFlowClosure τ)) [μ.IsAddHaarMeasure] [IsProbabilityMeasure μ]
+    (u : discreteTorusFlowClosure τ → ℂ) (hu : TorusRiemannIntegrable μ u) :
+    Tendsto (fun M : ℕ ↦ (M : ℝ)⁻¹ •
+      ∑ n ∈ Finset.range M, u (discreteTorusFlowInClosure τ n))
+      atTop (𝓝 (∫ y, u y ∂μ)) := by
+  simpa only [zero_add] using
+    (kroneckerWeyl_discrete_riemannIntegrable_uniformly_window τ μ (fun _ ↦ 0) u hu).tendsto_at 0
+
+/-- Paper: Remark B.5.2.5, p. 779. Forward integer-time averages of a Borel
+Riemann-integrable test converge to its Haar integral uniformly in the initial phase.
+Deviation: On a disconnected closure, Riemann integrability means boundedness and
+continuity Haar-almost everywhere on the closure. -/
+theorem kroneckerWeyl_discrete_riemannIntegrable_uniformly_forward [NeZero N] (τ : Fin N → ℝ)
+    (μ : Measure (discreteTorusFlowClosure τ)) [μ.IsAddHaarMeasure] [IsProbabilityMeasure μ]
+    (u : discreteTorusFlowClosure τ → ℂ) (hu : TorusRiemannIntegrable μ u) (hm : Measurable u) :
+    TendstoUniformly (fun (M : ℕ) x ↦ (M : ℝ)⁻¹ •
+      ∑ n ∈ Finset.range M, u (x + discreteTorusFlowInClosure τ n))
+      (fun _ ↦ ∫ y, u y ∂μ) atTop := by
+  simpa only [zero_add] using
+    kroneckerWeyl_discrete_riemannIntegrable_uniformly_window τ μ (fun _ ↦ 0) u hu
+
+/-- A symmetric window has twice the radius as its length. -/
+private theorem kroneckerWeyl_discrete_riemannIntegrable_symmetric_window [NeZero N]
+    (τ : Fin N → ℝ) (μ : Measure (discreteTorusFlowClosure τ)) [μ.IsAddHaarMeasure]
+    [IsProbabilityMeasure μ] (u : discreteTorusFlowClosure τ → ℂ)
+    (hu : TorusRiemannIntegrable μ u) :
+    TendstoUniformly (fun (M : ℕ) x ↦ (2 * (M : ℝ))⁻¹ •
+      ∑ n ∈ Finset.Ico (-(M : ℤ)) (M : ℤ), u (x + discreteTorusFlowInClosure τ n))
+      (fun _ ↦ ∫ y, u y ∂μ) atTop := by
+  have h := kroneckerWeyl_discrete_riemannIntegrable_uniformly_window τ μ
+    (fun L ↦ -((L / 2 : ℕ) : ℤ)) u hu
+  have hlen : Tendsto (fun M : ℕ ↦ 2 * M) atTop atTop :=
+    tendsto_atTop_mono (fun M ↦ show M ≤ 2 * M by omega) tendsto_id
+  refine Metric.tendstoUniformly_iff.mpr fun ε hε ↦ ?_
+  filter_upwards [hlen.eventually (Metric.tendstoUniformly_iff.mp h ε hε)] with M hM
+  intro x
+  have hhalf : 2 * M / 2 = M := by omega
+  rw [sum_symmetric_int_window]
+  simpa only [Nat.cast_mul, Nat.cast_ofNat, hhalf] using hM x
+
+/-- Paper: Remark B.5.2.5, p. 779. Symmetric integer-time averages of a Riemann-integrable
+test converge to its Haar probability integral on the closed cyclic subgroup.
+Deviation: On a disconnected closure, Riemann integrability means boundedness and
+continuity Haar-almost everywhere on the closure. -/
+theorem kroneckerWeyl_discrete_riemannIntegrable_symmetric [NeZero N] (τ : Fin N → ℝ)
+    (μ : Measure (discreteTorusFlowClosure τ)) [μ.IsAddHaarMeasure] [IsProbabilityMeasure μ]
+    (u : discreteTorusFlowClosure τ → ℂ) (hu : TorusRiemannIntegrable μ u) :
+    Tendsto (fun M : ℕ ↦ (2 * (M : ℝ))⁻¹ •
+      ∑ n ∈ Finset.Ico (-(M : ℤ)) (M : ℤ), u (discreteTorusFlowInClosure τ n))
+      atTop (𝓝 (∫ y, u y ∂μ)) := by
+  simpa only [zero_add] using
+    (kroneckerWeyl_discrete_riemannIntegrable_symmetric_window τ μ u hu).tendsto_at 0
+
+/-- Paper: Remark B.5.2.5, p. 779. Symmetric integer-time averages of a Borel
+Riemann-integrable test converge to its Haar integral uniformly in the initial phase.
+Deviation: On a disconnected closure, Riemann integrability means boundedness and
+continuity Haar-almost everywhere on the closure. -/
+theorem kroneckerWeyl_discrete_riemannIntegrable_uniformly_symmetric [NeZero N] (τ : Fin N → ℝ)
+    (μ : Measure (discreteTorusFlowClosure τ)) [μ.IsAddHaarMeasure] [IsProbabilityMeasure μ]
+    (u : discreteTorusFlowClosure τ → ℂ) (hu : TorusRiemannIntegrable μ u) (hm : Measurable u) :
+    TendstoUniformly (fun (M : ℕ) x ↦ (2 * (M : ℝ))⁻¹ •
+      ∑ n ∈ Finset.Ico (-(M : ℤ)) (M : ℤ), u (x + discreteTorusFlowInClosure τ n))
+      (fun _ ↦ ∫ y, u y ∂μ) atTop := by
+  exact kroneckerWeyl_discrete_riemannIntegrable_symmetric_window τ μ u hu
 
 end Torus
 
 section Recurrence
 
-/-- Paper: Definition B.5.3.1(1), p. 632.
-The upper density is the limsup of the fraction of a symmetric interval occupied by the set.
-Deviation: For arbitrary subsets the numerator is Lebesgue outer measure. -/
-def upperDensity (X : Set ℝ) : ℝ :=
+/-- Paper: Definition B.5.3.1(1), p. 779.
+The upper density of a Lebesgue-measurable set is the limsup of the fraction of a
+symmetric interval occupied by that set. -/
+def upperDensity (X : Set ℝ) (_hX : NullMeasurableSet X volume) : ℝ :=
   limsup (fun T : ℝ ↦ volume.real (Icc (-T) T ∩ X) / (2 * T)) atTop
 
 /-- Every right half-line has symmetric upper density one half. -/
-theorem upperDensity_Ici (a : ℝ) : upperDensity (Ici a) = 1 / 2 := by
+theorem upperDensity_Ici (a : ℝ) : upperDensity (Ici a) measurableSet_Ici.nullMeasurableSet = 1 / 2 := by
   have hev : (fun T : ℝ ↦ 1 / 2 - a / 2 * T⁻¹) =ᶠ[atTop]
       fun T ↦ volume.real (Icc (-T) T ∩ Ici a) / (2 * T) := by
     filter_upwards [eventually_ge_atTop (max |a| 1)] with T hT
@@ -1231,7 +2096,7 @@ theorem upperDensity_Ici (a : ℝ) : upperDensity (Ici a) = 1 / 2 := by
     rwa [mul_zero, sub_zero] at h
   exact (hlim.congr' hev).limsup_eq
 
-/-- Paper: Definition B.5.3.1(2), p. 632.
+/-- Paper: Definition B.5.3.1(2), p. 779.
 The vertical return times are the shifts whose uniform approximation error on the specified set
 is less than the tolerance. -/
 def verticalReturnTimes (f : ℂ → ℂ) (K : Set ℂ) (ε : ℝ) : Set ℝ :=
@@ -1253,19 +2118,71 @@ theorem verticalReturnTimes_id_singleton (z : ℂ) {ε : ℝ} (hε : 0 < ε) :
     ENNReal.ofReal_lt_ofReal_iff hε, coe_nnNorm, norm_mul, Complex.norm_I, mul_one,
     Complex.norm_real, Real.norm_eq_abs, abs_lt, mem_Ioo]
 
-/-- Paper: Definition B.5.3.1(2), p. 632.
-Strong recurrence means positive upper density of vertical return times for every positive
-tolerance.
-Deviation: The domain is represented by a complex function with holomorphy on the strip
-and compact containment imposed at use sites. The printed `C_{>R}` is read as `C_I`. -/
+/-- Paper: Definition B.5.3.1(2), p. 779. For a function holomorphic on an open
+vertical strip and a compact subset of that strip, the return-time set is open. -/
+theorem isOpen_verticalReturnTimes {I : Set ℝ} (hI : IsOpen I) (hIne : I.Nonempty)
+    (hIord : I.OrdConnected) {f : ℂ → ℂ} (hf : DifferentiableOn ℂ f (Complex.re ⁻¹' I))
+    {K : Set ℂ} (hK : IsCompact K) (hKI : K ⊆ Complex.re ⁻¹' I) {ε : ℝ} (hε : 0 < ε) :
+    IsOpen (verticalReturnTimes f K ε) := by
+  refine Metric.isOpen_iff.mpr fun t₀ ht₀ ↦ ?_
+  let S : ℝ≥0∞ := ⨆ z : K, (‖f ((z : ℂ) + (t₀ : ℂ) * Complex.I) - f z‖₊ : ℝ≥0∞)
+  change S < ENNReal.ofReal ε at ht₀
+  have hS : S ≠ ∞ := (ht₀.trans_le le_top).ne
+  have hgap : S.toReal < ε := ENNReal.toReal_lt_of_lt_ofReal ht₀
+  let η := (ε - S.toReal) / 2
+  have hη : 0 < η := half_pos (sub_pos.mpr hgap)
+  let D := K ×ˢ Icc (t₀ - 1) (t₀ + 1)
+  let shift (p : ℂ × ℝ) := p.1 + (p.2 : ℂ) * Complex.I
+  let F (p : ℂ × ℝ) := ‖f (shift p) - f p.1‖
+  have hshift : Continuous shift :=
+    continuous_fst.add ((Complex.continuous_ofReal.comp continuous_snd).mul continuous_const)
+  have hmaps : MapsTo shift D (Complex.re ⁻¹' I) := by
+    intro p hp
+    change (shift p).re ∈ I
+    simpa only [shift, Complex.add_re, Complex.mul_I_re, Complex.ofReal_im, neg_zero, add_zero,
+      mem_preimage]
+      using hKI hp.1
+  have hF : ContinuousOn F D := ((hf.continuousOn.comp hshift.continuousOn hmaps).sub
+    (hf.continuousOn.comp continuous_fst.continuousOn (fun _ hp ↦ hKI hp.1))).norm
+  obtain ⟨δ, hδ, hnear⟩ := Metric.uniformContinuousOn_iff.mp
+    ((hK.prod isCompact_Icc).uniformContinuousOn_of_continuous hF) η hη
+  refine ⟨min 1 δ, lt_min one_pos hδ, fun t ht ↦ ?_⟩
+  have hdist₀ : dist t t₀ < min 1 δ := ht
+  have ht₁ : |t - t₀| < 1 := by
+    rw [← Real.dist_eq]
+    exact hdist₀.trans_le (min_le_left _ _)
+  have htD : t ∈ Icc (t₀ - 1) (t₀ + 1) := by
+    have h := abs_lt.mp ht₁
+    exact ⟨by linarith [h.1], by linarith [h.2]⟩
+  have ht₀D : t₀ ∈ Icc (t₀ - 1) (t₀ + 1) := ⟨by linarith, by linarith⟩
+  have hbound : S.toReal + η < ε := by dsimp [η]; linarith
+  refine lt_of_le_of_lt (iSup_le fun z : K ↦ ?_) ((ENNReal.ofReal_lt_ofReal_iff hε).2 hbound)
+  have hdist : dist ((z : ℂ), t) ((z : ℂ), t₀) < δ := by
+    rw [Prod.dist_eq, dist_self, max_eq_right dist_nonneg]
+    exact hdist₀.trans_le (min_le_right _ _)
+  have h := hnear ((z : ℂ), t) ⟨z.2, htD⟩ ((z : ℂ), t₀) ⟨z.2, ht₀D⟩ hdist
+  have hz : F ((z : ℂ), t₀) ≤ S.toReal := by
+    exact ENNReal.toReal_mono hS (le_iSup
+      (fun w : K ↦ (‖f ((w : ℂ) + (t₀ : ℂ) * Complex.I) - f w‖₊ : ℝ≥0∞)) z)
+  rw [Real.dist_eq, abs_lt] at h
+  rw [← ENNReal.ofReal_coe_nnreal, coe_nnNorm]
+  exact ENNReal.ofReal_le_ofReal (show F ((z : ℂ), t) ≤ S.toReal + η by linarith [h.2])
+
+/-- Paper: Definition B.5.3.1(2), p. 779. Strong recurrence means that the return
+times have positive upper density for every positive tolerance. For a compact set
+in the strip of holomorphy, openness supplies their Lebesgue measurability. -/
 def StronglyRecurrentOn (f : ℂ → ℂ) (K : Set ℂ) : Prop :=
-  ∀ ε > 0, 0 < upperDensity (verticalReturnTimes f K ε)
+  ∀ ε > 0, ∃ hX : NullMeasurableSet (verticalReturnTimes f K ε) volume,
+    0 < upperDensity (verticalReturnTimes f K ε) hX
 
 open Real in
 /-- On compact sets, the complex exponential is strongly recurrent by its imaginary period. -/
 theorem stronglyRecurrentOn_exp {K : Set ℂ} (hK : IsCompact K) :
     StronglyRecurrentOn Complex.exp K := by
   intro ε hε
+  have hop := isOpen_verticalReturnTimes isOpen_univ univ_nonempty inferInstance
+    Complex.differentiable_exp.differentiableOn hK (fun _ _ ↦ mem_univ _) hε
+  refine ⟨hop.measurableSet.nullMeasurableSet, ?_⟩
   obtain ⟨M₀, hM₀⟩ := (hK.image Complex.continuous_exp).isBounded.exists_norm_le
   set M := max M₀ 1 with hMdef
   have hM : 0 < M := lt_of_lt_of_le one_pos (le_max_right _ _)
@@ -1352,14 +2269,11 @@ theorem stronglyRecurrentOn_exp {K : Set ℂ} (hK : IsCompact K) :
       _ ≤ volume.real (Icc (-(2 * π * N)) (2 * π * N) ∩ X) := measureReal_mono hU
           ((measure_mono inter_subset_left).trans_lt measure_Icc_lt_top).ne
 
--- TODO(paper-gap): Proposition B.5.3.2 forces T₀ = 0. Over ℚ with the trivial character
--- and a finite place above 2, the denominator at T₀ vanishes.
-
 open IsDedekindDomain NumberField
 
 variable {F : Type*} [Field F] [NumberField F]
 
-/-- Paper: Proposition B.5.3.3, p. 632.
+/-- Paper: Proposition B.5.3.3, p. 780.
 The reciprocal partial Euler product multiplies the reciprocals of the finite Euler factors
 from §3.2. At a zero of the local Euler polynomial this gives its holomorphic value zero. -/
 def reciprocalPartialHeckeEulerProduct (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F))
@@ -1425,15 +2339,14 @@ private theorem exists_eulerPhase_shift {ι : Type*} [Fintype ι] (a : ι → �
   obtain ⟨x, hx, hy⟩ := cover y
   exact ⟨t x, ht x, (hz x hx).trans (le_of_lt hy)⟩
 
-/-- Paper: Proposition B.5.3.2, p. 632. There is a nondecreasing sequence
-escaping to infinity on both tails on which the reciprocal product is bounded away from zero.
-Deviation: Uses the negative sign condition for strictly negative indices. The height at
-index zero may then be chosen away from all poles of the Euler factors. -/
+/-- Paper: Proposition B.5.3.2, p. 780. A strictly increasing sequence of heights,
+positive at nonnegative indices and negative at negative indices, escapes to infinity
+on both tails. The reciprocal Euler product is bounded away from zero at these heights. -/
 theorem exists_heights_reciprocalPartialHeckeEulerProduct_boundedBelow
     (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F)) (S : Finset (HeightOneSpectrum (𝓞 F)))
     (hχ : ∀ v ∈ S, (ideleClassNormTwist χ 0).IsUnramifiedAt v) :
-    ∃ (c : ℝ) (T : ℤ → ℝ), 0 < c ∧ Monotone T ∧
-      (∀ k, 0 ≤ k → 0 ≤ T k) ∧ (∀ k, k < 0 → T k ≤ 0) ∧
+    ∃ (c : ℝ) (T : ℤ → ℝ), 0 < c ∧ StrictMono T ∧
+      (∀ k, 0 ≤ k → 0 < T k) ∧ (∀ k, k < 0 → T k < 0) ∧
       Tendsto (fun k ↦ |T k|) (comap (abs : ℤ → ℤ) atTop) atTop ∧
       ∀ k, c ≤ ‖reciprocalPartialHeckeEulerProduct χ S ((T k : ℂ) * Complex.I)‖ := by
   classical
@@ -1464,14 +2377,14 @@ theorem exists_heights_reciprocalPartialHeckeEulerProduct_boundedBelow
   have hI (k : ℤ) : T k ∈ Ioo (k : ℝ) ((k : ℝ) + 1) :=
     ⟨lt_add_of_pos_right _ (ht k).1, add_lt_add_right (ht k).2 _⟩
   refine ⟨c, T, hc, ?_, ?_, ?_, ?_, fun k ↦ ?_⟩
-  · apply monotone_int_of_le_succ
+  · apply strictMono_int_of_lt_succ
     intro k
-    exact ((hI k).2.trans (by simpa only [Int.cast_add, Int.cast_one] using (hI (k + 1)).1)).le
+    exact (hI k).2.trans (by simpa only [Int.cast_add, Int.cast_one] using (hI (k + 1)).1)
   · intro k hk
-    exact (show 0 ≤ (k : ℝ) by exact_mod_cast hk).trans (hI k).1.le
+    exact (show 0 ≤ (k : ℝ) by exact_mod_cast hk).trans_lt (hI k).1
   · intro k hk
     have h : (k : ℝ) + 1 ≤ 0 := by exact_mod_cast (show k + 1 ≤ 0 by omega)
-    exact (hI k).2.le.trans h
+    exact (hI k).2.trans_le h
   · have hlim : Tendsto (fun k : ℤ ↦ ((|k| : ℤ) : ℝ)) (comap (abs : ℤ → ℤ) atTop) atTop :=
       tendsto_intCast_atTop_atTop.comp tendsto_comap
     refine tendsto_atTop_mono (fun k ↦ ?_) (tendsto_atTop_add_const_right _ (-1) hlim)
@@ -1583,12 +2496,23 @@ private theorem reciprocalPartialHeckeEulerProduct_upperDensity_returns
     (χ : PontryaginDual (IdeleClassGroup (𝓞 F) F)) (S : Finset (HeightOneSpectrum (𝓞 F)))
     (hχ : ∀ v ∈ S, (ideleClassNormTwist χ 0).IsUnramifiedAt v)
     {K : Set ℂ} (hK : IsCompact K) {ε : ℝ} (hε : 0 < ε) :
+    MeasurableSet (verticalReturnTimes (reciprocalPartialHeckeEulerProduct χ S) K ε) ∧
     ∃ c : ℝ, 0 < c ∧ ∀ᶠ T : ℝ in atTop,
       c * T ≤ volume.real
         (Icc 0 T ∩ verticalReturnTimes (reciprocalPartialHeckeEulerProduct χ S) K ε) ∧
       c * T ≤ volume.real
         (Icc (-T) 0 ∩ verticalReturnTimes (reciprocalPartialHeckeEulerProduct χ S) K ε) := by
   classical
+  have hf : Differentiable ℂ (reciprocalPartialHeckeEulerProduct χ S) := by
+    apply Differentiable.fun_finsetProd
+    intro v hv
+    simp only [finiteHeckeEulerFactor, if_pos (hχ v hv), inv_inv]
+    have hq : (v.asIdeal.absNorm : ℂ) ≠ 0 :=
+      Nat.cast_ne_zero.mpr ((Ideal.absNorm_eq_zero_iff).not.mpr v.ne_bot)
+    exact (differentiable_const _).sub ((differentiable_const _).mul
+      (differentiable_neg.const_cpow (Or.inl hq)))
+  refine ⟨(isOpen_verticalReturnTimes isOpen_univ univ_nonempty inferInstance
+    hf.differentiableOn hK (fun _ _ ↦ mem_univ _) hε).measurableSet, ?_⟩
   let e := S.equivFin
   let q (i : Fin S.card) : ℕ := (e.symm i).val.asIdeal.absNorm
   have hq (i : Fin S.card) : (q i : ℂ) ≠ 0 := by
@@ -1645,8 +2569,8 @@ private theorem reciprocalPartialHeckeEulerProduct_upperDensity_returns
 /-- A set that fills a proportion `c` of `[0, T]` or of `[-T, 0]` for all large `T` has
 upper density at least `c / 2`. -/
 private theorem reciprocalPartialHeckeEulerProduct_upperDensity_of_le {X : Set ℝ} {c : ℝ}
-    (h : ∀ᶠ T : ℝ in atTop, c * T ≤ volume.real (Icc (-T) T ∩ X)) :
-    c / 2 ≤ upperDensity X := by
+    (hX : NullMeasurableSet X volume) (h : ∀ᶠ T : ℝ in atTop, c * T ≤ volume.real (Icc (-T) T ∩ X)) :
+    c / 2 ≤ upperDensity X hX := by
   have hle : ∀ᶠ T : ℝ in atTop, volume.real (Icc (-T) T ∩ X) / (2 * T) ≤ 1 := by
     filter_upwards [eventually_gt_atTop 0] with T hT
     rw [div_le_one (by positivity)]
@@ -1658,7 +2582,7 @@ private theorem reciprocalPartialHeckeEulerProduct_upperDensity_of_le {X : Set �
   rw [le_div_iff₀ (by positivity)]
   linarith
 
-/-- Paper: Proposition B.5.3.3, p. 632.
+/-- Paper: Proposition B.5.3.3, p. 780.
 The nonnegative vertical shifts that uniformly approximate the reciprocal partial Euler
 product on the compact set have positive symmetric upper density. -/
 theorem reciprocalPartialHeckeEulerProduct_upperDensity_nonneg
@@ -1667,14 +2591,16 @@ theorem reciprocalPartialHeckeEulerProduct_upperDensity_nonneg
     {a b : ℝ} (hI : (0 : ℝ) ∈ Ioo a b) {K : Set ℂ} (hK : IsCompact K)
     (hKI : K ⊆ verticalStrip a b) (hKint : (interior K).Nonempty)
     {ε : ℝ} (hε : 0 < ε) :
-    0 < upperDensity (Ici 0 ∩ verticalReturnTimes (reciprocalPartialHeckeEulerProduct χ S) K ε) := by
-  obtain ⟨c, hc, hev⟩ := reciprocalPartialHeckeEulerProduct_upperDensity_returns χ S hχ hK hε
-  refine (half_pos hc).trans_le (reciprocalPartialHeckeEulerProduct_upperDensity_of_le ?_)
+    let X := Ici 0 ∩ verticalReturnTimes (reciprocalPartialHeckeEulerProduct χ S) K ε
+    ∃ hX : NullMeasurableSet X volume, 0 < upperDensity X hX := by
+  obtain ⟨hm, c, hc, hev⟩ := reciprocalPartialHeckeEulerProduct_upperDensity_returns χ S hχ hK hε
+  refine ⟨(measurableSet_Ici.inter hm).nullMeasurableSet,
+    (half_pos hc).trans_le (reciprocalPartialHeckeEulerProduct_upperDensity_of_le _ ?_)⟩
   filter_upwards [hev, eventually_ge_atTop 0] with T hT hT0
   exact hT.1.trans (measureReal_mono (fun t ht ↦ ⟨⟨by linarith [ht.1.1], ht.1.2⟩, ht.1.1, ht.2⟩)
     ((measure_mono inter_subset_left).trans_lt measure_Icc_lt_top).ne)
 
-/-- Paper: Proposition B.5.3.3, p. 632.
+/-- Paper: Proposition B.5.3.3, p. 780.
 The nonpositive vertical shifts that uniformly approximate the reciprocal partial Euler
 product on the compact set have positive symmetric upper density. -/
 theorem reciprocalPartialHeckeEulerProduct_upperDensity_nonpos
@@ -1683,21 +2609,19 @@ theorem reciprocalPartialHeckeEulerProduct_upperDensity_nonpos
     {a b : ℝ} (hI : (0 : ℝ) ∈ Ioo a b) {K : Set ℂ} (hK : IsCompact K)
     (hKI : K ⊆ verticalStrip a b) (hKint : (interior K).Nonempty)
     {ε : ℝ} (hε : 0 < ε) :
-    0 < upperDensity (Iic 0 ∩ verticalReturnTimes (reciprocalPartialHeckeEulerProduct χ S) K ε) := by
-  obtain ⟨c, hc, hev⟩ := reciprocalPartialHeckeEulerProduct_upperDensity_returns χ S hχ hK hε
-  refine (half_pos hc).trans_le (reciprocalPartialHeckeEulerProduct_upperDensity_of_le ?_)
+    let X := Iic 0 ∩ verticalReturnTimes (reciprocalPartialHeckeEulerProduct χ S) K ε
+    ∃ hX : NullMeasurableSet X volume, 0 < upperDensity X hX := by
+  obtain ⟨hm, c, hc, hev⟩ := reciprocalPartialHeckeEulerProduct_upperDensity_returns χ S hχ hK hε
+  refine ⟨(measurableSet_Iic.inter hm).nullMeasurableSet,
+    (half_pos hc).trans_le (reciprocalPartialHeckeEulerProduct_upperDensity_of_le _ ?_)⟩
   filter_upwards [hev, eventually_ge_atTop 0] with T hT hT0
   exact hT.2.trans (measureReal_mono (fun t ht ↦ ⟨⟨ht.1.1, by linarith [ht.1.2]⟩, ht.1.2, ht.2⟩)
     ((measure_mono inter_subset_left).trans_lt measure_Icc_lt_top).ne)
 
--- TODO(paper-gap): The proof of Proposition B.5.3.3 uses the ambient cube to infer Haar
--- nullity on a possibly lower-dimensional orbit closure. The level set must be treated
--- intrinsically on that closure. To apply the area estimate, integrate on an open
--- neighbourhood of the target compact set.
-
 /-- Upper density is monotone in the set. -/
-private theorem upperDensity_mono {X Y : Set ℝ} (h : X ⊆ Y) :
-    upperDensity X ≤ upperDensity Y := by
+private theorem upperDensity_mono {X Y : Set ℝ} (hX : NullMeasurableSet X volume)
+    (hY : NullMeasurableSet Y volume) (h : X ⊆ Y) :
+    upperDensity X hX ≤ upperDensity Y hY := by
   have hfin (T : ℝ) (Z : Set ℝ) : volume (Icc (-T) T ∩ Z) ≠ ∞ :=
     ((measure_mono inter_subset_left).trans_lt measure_Icc_lt_top).ne
   have hle (Z : Set ℝ) : ∀ᶠ T : ℝ in atTop, volume.real (Icc (-T) T ∩ Z) / (2 * T) ≤ 1 := by
@@ -1715,7 +2639,7 @@ private theorem upperDensity_mono {X Y : Set ℝ} (h : X ⊆ Y) :
   exact div_le_div_of_nonneg_right
     (measureReal_mono (inter_subset_inter_right _ h) (hfin T Y)) (by positivity)
 
-/-- Paper: Lemma B.5.3.4(1), p. 633.
+/-- Paper: Lemma B.5.3.4(1), p. 780.
 For a holomorphic function on a bounded open strip, strong recurrence on a compact subset
 descends to every compact subset of that subset. -/
 theorem stronglyRecurrentOn_of_subset {a b : ℝ} (hab : a < b) {f : ℂ → ℂ}
@@ -1723,13 +2647,54 @@ theorem stronglyRecurrentOn_of_subset {a b : ℝ} (hab : a < b) {f : ℂ → ℂ
     (hK : IsCompact K) (hKI : K ⊆ verticalStrip a b) (hK' : IsCompact K') (hsub : K' ⊆ K)
     (hrec : StronglyRecurrentOn f K) : StronglyRecurrentOn f K' := by
   intro ε hε
-  refine (hrec ε hε).trans_le (upperDensity_mono fun t ht ↦ ?_)
+  obtain ⟨hX, hpos⟩ := hrec ε hε
+  have hop := isOpen_verticalReturnTimes isOpen_Ioo (Set.nonempty_Ioo.mpr hab) inferInstance
+    hf hK' (hsub.trans hKI) hε
+  refine ⟨hop.measurableSet.nullMeasurableSet, hpos.trans_le (upperDensity_mono hX _ fun t ht ↦ ?_)⟩
   exact lt_of_le_of_lt (iSup_le fun z : K' ↦ le_iSup
     (fun w : K ↦ (‖f ((w : ℂ) + (t : ℂ) * Complex.I) - f w‖₊ : ℝ≥0∞)) ⟨z.1, hsub z.2⟩) ht
 
--- TODO(paper-gap): Lemma B.5.3.4(2) fails. A compact vertical segment need not fit inside
--- any disc contained in the strip, and disc-by-disc recurrence need not give simultaneous return
--- times on that segment. The report gives a Runge approximation counterexample.
+/-- Paper: Lemma B.5.3.4(2), p. 780. A holomorphic function strongly recurrent on
+every closed axis-parallel rectangle in the strip is strongly recurrent on every
+compact subset of the strip. -/
+theorem stronglyRecurrentOn_compact_of_rectangle {a b : ℝ} (hab : a < b) {f : ℂ → ℂ}
+    (hf : DifferentiableOn ℂ f (verticalStrip a b))
+    (hrect : ∀ z w : ℂ, Complex.Rectangle z w ⊆ verticalStrip a b →
+      StronglyRecurrentOn f (Complex.Rectangle z w))
+    {K : Set ℂ} (hK : IsCompact K) (hKI : K ⊆ verticalStrip a b) :
+    StronglyRecurrentOn f K := by
+  let c : ℂ := ⟨(a + b) / 2, 0⟩
+  let L := insert c K
+  have hL : IsCompact L := hK.insert c
+  have hLI : L ⊆ verticalStrip a b := by
+    intro z hz
+    rcases Set.mem_insert_iff.mp hz with rfl | hz
+    · change a < (a + b) / 2 ∧ (a + b) / 2 < b
+      exact ⟨by linarith, by linarith⟩
+    · exact hKI hz
+  have hne : L.Nonempty := insert_nonempty _ _
+  obtain ⟨l, hl, hmin⟩ := hL.exists_isMinOn hne Complex.continuous_re.continuousOn
+  obtain ⟨r, hr, hmax⟩ := hL.exists_isMaxOn hne Complex.continuous_re.continuousOn
+  obtain ⟨d, hd, hbot⟩ := hL.exists_isMinOn hne Complex.continuous_im.continuousOn
+  obtain ⟨u, hu, htop⟩ := hL.exists_isMaxOn hne Complex.continuous_im.continuousOn
+  have hlr : l.re ≤ r.re := hmin hr
+  have hdu : d.im ≤ u.im := hbot hu
+  let z : ℂ := ⟨l.re, d.im⟩
+  let w : ℂ := ⟨r.re, u.im⟩
+  have hmem (p : ℂ) : p ∈ Complex.Rectangle z w ↔ p.re ∈ Icc l.re r.re ∧ p.im ∈ Icc d.im u.im := by
+    rw [Complex.Rectangle, Complex.mem_reProdIm]
+    change _ ∈ uIcc l.re r.re ∧ _ ∈ uIcc d.im u.im ↔ _
+    rw [uIcc_of_le hlr, uIcc_of_le hdu]
+  have hR : IsCompact (Complex.Rectangle z w) := isCompact_uIcc.reProdIm isCompact_uIcc
+  have hRI : Complex.Rectangle z w ⊆ verticalStrip a b := by
+    intro p hp
+    have hp' := ((hmem p).mp hp).1
+    exact ⟨(hLI hl).1.trans_le hp'.1, hp'.2.trans_lt (hLI hr).2⟩
+  have hsub : K ⊆ Complex.Rectangle z w := by
+    intro p hp
+    have hpL : p ∈ L := mem_insert_of_mem _ hp
+    exact (hmem p).mpr ⟨⟨hmin hpL, hmax hpL⟩, ⟨hbot hpL, htop hpL⟩⟩
+  exact stronglyRecurrentOn_of_subset hab hf hR hRI hK hsub (hrect z w hRI)
 
 open Metric Real in
 /-- The square of the norm at the centre is at most the circle average of the squared norm. -/
@@ -1824,10 +2789,9 @@ private theorem lintegral_ball_sq_norm_ge {g : ℂ → ℂ} {c : ℂ} {r : ℝ} 
 
 -- Retain the hypotheses of the existing signature that the proof does not use.
 set_option linter.unusedVariables false in
-/-- Paper: Lemma B.5.3.5, p. 633.
+/-- Paper: Lemma B.5.3.5, p. 781.
 If the squared area error integrated over the closure of the open set is below
-`π * δ² * X²`, the uniform error on the compact set is below `X`.
-Deviation: The subscript `r` in (B.5.3.6) is read as `2`, as in (B.5.3.8). -/
+`π * δ² * X²`, the uniform error on the compact set is below `X`. -/
 theorem areaApproximation_subset_verticalReturnTimes {a b : ℝ} (hab : a < b) {f : ℂ → ℂ}
     (hf : DifferentiableOn ℂ f (verticalStrip a b)) {K U : Set ℂ}
     (hK : IsCompact K) (hKne : K.Nonempty) (hKI : K ⊆ verticalStrip a b)

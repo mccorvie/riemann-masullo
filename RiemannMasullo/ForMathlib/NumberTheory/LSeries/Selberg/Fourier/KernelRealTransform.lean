@@ -105,7 +105,7 @@ private theorem theta_density (t y : ℝ) :
 
 /-- Card 17. The angular Fourier transform of the real-axis kernel at t equals half the completed
 zeta function at 1/2 + it.
-Titchmarsh, §10.1, p. 254, first unnumbered display, and §10.10 p. 269. -/
+Titchmarsh, §11.1, p. 550, first unnumbered display, and the draft's §10.10 p. 269. -/
 theorem kernel_real_transform (t : ℝ) :
     ft (fun y ↦ K (y : ℂ)) t = completedRiemannZeta (1/2+(t : ℂ)*Complex.I)/2 := by
   let s : ℂ := 1 / 2 + t * I

@@ -21,7 +21,7 @@ import RiemannMasullo.ForMathlib.NumberTheory.NumberField.HeckeLFunction
 /-!
 # Classical zero-free regions for Hecke L-functions
 
-Masullo, §B.6, pp. 636–643. The finite Hecke L-function is represented by a
+Masullo, §B.6, p. 783. The finite Hecke L-function is represented by a
 meromorphic continuation in normal form, as in §B.1.
 -/
 
@@ -40,7 +40,7 @@ local notation "halfPlane" => Complex.re ⁻¹' Ioi (1 : ℝ)
 local notation "atHeight" => comap (abs ∘ Complex.im) atTop
 local notation "atAbsTop" => comap (abs : ℝ → ℝ) atTop
 
-/-- Paper: §B.6.1.2, p. 636. The value at a nonzero integral ideal is the
+/-- Paper: §B.6.1.2, p. 784. The value at a nonzero integral ideal is the
 product of local uniformizer values with the ideal's prime exponents. At a
 ramified prime the local value used in this product is zero.
 Deviation: The value at the zero ideal is set to zero. -/
@@ -51,7 +51,7 @@ def heckeIdealValue (χ : 𝒳[F]) (I : Ideal (𝓞 F)) : ℂ :=
       (if χ.IsUnramifiedAt v then χ.localValue v else 0) ^ multiplicity v.asIdeal I
 
 open Classical in
-/-- Paper: §B.6.1.2, p. 636. The value on a positive power of a prime ideal
+/-- Paper: §B.6.1.2, p. 784. The value on a positive power of a prime ideal
 is the corresponding power of the local value, or zero at a ramified prime. -/
 theorem heckeIdealValue_prime_pow (χ : 𝒳[F]) (v : HeightOneSpectrum (𝓞 F))
     {k : ℕ} (hk : 0 < k) :
@@ -64,7 +64,7 @@ theorem heckeIdealValue_prime_pow (χ : 𝒳[F]) (v : HeightOneSpectrum (𝓞 F)
   · intro w hw
     rw [multiplicity_eq_zero_of_not_dvd fun hd ↦ hw (HeightOneSpectrum.eq_of_dvd_pow hd), pow_zero]
 
-/-- Paper: Equation (B.6.1.2), p. 636. To the right of one, the series indexed
+/-- Paper: Equation (B.6.1.2), p. 784. To the right of one, the series indexed
 by nonzero integral ideals converges absolutely to the finite Hecke L-function. -/
 theorem finiteHeckeL_hasSum_ideals (χ : U[F]) (s : halfPlane) :
     HasSum (fun I : {I : Ideal (𝓞 F) // I ≠ ⊥} ↦
@@ -172,12 +172,12 @@ theorem finiteHeckeL_hasSum_ideals (χ : U[F]) (s : halfPlane) :
     value I.val * ((I.val.absNorm : ℝ) : ℂ) ^ (-(s : ℂ))
   rw [Complex.ofReal_natCast, Complex.cpow_neg, div_eq_mul_inv]
 
-/-- Paper: Equation (B.6.1.3), p. 636. The summatory function adds the values
+/-- Paper: Equation (B.6.1.3), p. 785. The summatory function adds the values
 at nonzero integral ideals of norm at most `x`. -/
 def heckeIdealSummatory (χ : 𝒳[F]) (x : ℝ) : ℂ :=
   ∑ᶠ I : {I : Ideal (𝓞 F) // I ≠ ⊥ ∧ (I.absNorm : ℝ) ≤ x}, heckeIdealValue χ I.val
 
-/-- Paper: Equation (B.6.1.3), p. 636. At `x = 1` only the unit ideal contributes. -/
+/-- Paper: Equation (B.6.1.3), p. 785. At `x = 1` only the unit ideal contributes. -/
 theorem heckeIdealSummatory_one (χ : 𝒳[F]) : heckeIdealSummatory χ 1 = 1 := by
   have hmem : ∀ I : Ideal (𝓞 F), I ≠ ⊥ ∧ (I.absNorm : ℝ) ≤ 1 ↔ I = ⊤ := fun I ↦ by
     constructor
@@ -198,13 +198,13 @@ theorem heckeIdealSummatory_one (χ : 𝒳[F]) : heckeIdealSummatory χ 1 = 1 :=
   refine finprod_eq_one_of_forall_eq_one fun w ↦ ?_
   rw [← Ideal.one_eq_top, multiplicity_one_right, pow_zero]
 
-/-- Paper: Equation (B.6.1.4), p. 636. The coefficient at `x` sums the
+/-- Paper: Equation (B.6.1.4), p. 785. The coefficient at `x` sums the
 values at nonzero integral ideals of norm exactly `x`. The sum is zero if
 there are no such ideals. -/
 def heckeNormCoefficient (χ : 𝒳[F]) (x : ℝ) : ℂ :=
   ∑ᶠ I : {I : Ideal (𝓞 F) // I ≠ ⊥ ∧ (I.absNorm : ℝ) = x}, heckeIdealValue χ I.val
 
-/-- Paper: Equation (B.6.1.4), p. 636. At natural numbers the coefficients
+/-- Paper: Equation (B.6.1.4), p. 785. At natural numbers the coefficients
 agree with the coefficients of Mathlib's formal Euler product. -/
 theorem heckeNormCoefficient_natCast (χ : 𝒳[F]) (m : ℕ) :
     heckeNormCoefficient χ (m : ℝ) = χ.LFunction m := by
@@ -375,7 +375,7 @@ theorem heckeNormCoefficient_natCast (χ : 𝒳[F]) (m : ℕ) :
   rw [hset, finsum_set_coe_eq_finsum_mem, finsum_mem_coe_finset]
   rfl
 
-/-- Paper: Equation (B.6.1.5), p. 637. Grouping the terms by their integral
+/-- Paper: Equation (B.6.1.5), p. 785. Grouping the terms by their integral
 norm gives the absolutely convergent Dirichlet series with coefficients `aₘ`. -/
 theorem finiteHeckeL_hasSum_normCoefficients (χ : U[F]) (s : halfPlane) :
     LSeriesHasSum (fun m : ℕ ↦ heckeNormCoefficient (ideleClassNormTwist χ 0) (m : ℝ))
@@ -409,7 +409,7 @@ theorem finiteHeckeL_hasSum_normCoefficients (χ : U[F]) (s : halfPlane) :
   simp_rw [hnorm, tsum_div_const, tsum_eq_finsum (Set.toFinite _)]
   rfl
 
-/-- Paper: Equation (B.6.1.6), p. 637. For each positive `ε`, the summatory
+/-- Paper: Equation (B.6.1.6), p. 785. For each positive `ε`, the summatory
 function is bounded by a constant times `x^(1 + ε)`, uniformly in unitary characters. -/
 theorem heckeIdealSummatory_bound (F : Type*) [Field F] [NumberField F] {ε : ℝ} (hε : 0 < ε) :
     ∃ C : ℝ, 0 < C ∧ ∀ᶠ x : ℝ in atTop, ∀ χ : U[F],
@@ -447,9 +447,6 @@ theorem heckeIdealSummatory_bound (F : Type*) [Field F] [NumberField F] {ε : �
     _ ≤ max 1 B * x := (div_le_iff₀ hxpos).mp (hcount.trans (le_max_right 1 B))
     _ ≤ max 1 B * x ^ (1 + ε) := mul_le_mul_of_nonneg_left
       (Real.self_le_rpow_of_one_le hx (le_add_of_nonneg_right hε.le)) hC.le
-
--- TODO(paper-gap): Equation (B.6.1.7) multiplies the norm-one class volume by an
--- extra inverse square root of the discriminant under the normalization in §A.3.
 
 /-- A unitary character trivial on the norm-one subgroup is a unique imaginary power of
 the norm. -/
@@ -528,11 +525,9 @@ private theorem heckeIdealSummatory_tendsto_of_trivial_on_normOne_value (χ : �
   rw [ite_eq_right hI]
   exact finprod_eq_one_of_forall_eq_one fun v ↦ by simp [hun v, hloc v]
 
-/-- Paper: Lemma B.6.1.2(1), p. 637. For a unitary character trivial on
+/-- Paper: Lemma B.6.1.2(1), p. 785. For a unitary character trivial on
 norm-one classes, undoing its imaginary norm twist gives the ideal-counting
-limit at the residue of Dedekind zeta.
-Deviation: Uses Mathlib's `dedekindZeta_residue`, the class volume in §A.3,
-with the extra printed inverse square root of the discriminant removed. -/
+limit at the norm-one class volume, which equals the Dedekind zeta residue. -/
 theorem heckeIdealSummatory_tendsto_of_trivial_on_normOne (χ : U[F])
     (hχ : χ.toMonoidHom.comp (ideleClassNorm F).ker.subtype = 1) :
     (∃! t₀ : ℝ, ideleClassNormTwist χ 0 = ideleClassNormTwist (1 : U[F]) (-Complex.I * t₀)) ∧
@@ -833,7 +828,7 @@ private theorem heckeIdealSummatory_tendsto_zero_of_nontrivial_on_normOne_entire
   change _ * (heckeGammaFactor χ s * finiteHeckeL χ ⟨s, hs⟩) = _
   rw [← mul_assoc, inv_mul_cancel₀ hne, one_mul]
 
-/-- Paper: Lemma B.6.1.2(2), p. 637. If the character is nontrivial on norm-one
+/-- Paper: Lemma B.6.1.2(2), p. 785. If the character is nontrivial on norm-one
 classes, its summatory function divided by `x` tends to zero. -/
 theorem heckeIdealSummatory_tendsto_zero_of_nontrivial_on_normOne (χ : U[F])
     (hχ : χ.toMonoidHom.comp (ideleClassNorm F).ker.subtype ≠ 1) :
@@ -935,7 +930,7 @@ theorem heckeIdealSummatory_tendsto_zero_of_nontrivial_on_normOne (χ : U[F])
   rw [hsplit]
   ring
 
-/-- Paper: Equation (B.6.1.13), p. 638. The ideal von Mangoldt function is
+/-- Paper: Equation (B.6.1.13), p. 787. The ideal von Mangoldt function is
 `log (N p)` on positive powers of a nonzero prime ideal `p` and zero elsewhere. -/
 def idealVonMangoldt (I : Ideal (𝓞 F)) : ℝ :=
   open Classical in
@@ -943,7 +938,7 @@ def idealVonMangoldt (I : Ideal (𝓞 F)) : ℝ :=
     Real.log (h.choose.asIdeal.absNorm : ℝ)
   else 0
 
-/-- Paper: Equation (B.6.1.13), p. 638. The value at a positive prime-ideal
+/-- Paper: Equation (B.6.1.13), p. 787. The value at a positive prime-ideal
 power is the logarithm of the prime's norm, independently of the exponent. -/
 theorem idealVonMangoldt_prime_pow (v : HeightOneSpectrum (𝓞 F)) {k : ℕ} (hk : 0 < k) :
     idealVonMangoldt (v.asIdeal ^ k) = Real.log (v.asIdeal.absNorm : ℝ) := by
@@ -955,12 +950,12 @@ theorem idealVonMangoldt_prime_pow (v : HeightOneSpectrum (𝓞 F)) {k : ℕ} (h
     rw [HeightOneSpectrum.eq_of_dvd_pow ((dvd_pow_self _ hj.ne').trans hw.symm.dvd)]
   · exact absurd h h'
 
-/-- Paper: §B.6.1.2, p. 638. The twisted von Mangoldt value is the product
+/-- Paper: Equation (B.6.1.12), p. 786. The twisted von Mangoldt value is the product
 of the ideal character value and the ideal von Mangoldt weight. -/
 def heckeIdealVonMangoldt (χ : 𝒳[F]) (I : Ideal (𝓞 F)) : ℂ :=
   heckeIdealValue χ I * (idealVonMangoldt I : ℂ)
 
-/-- Paper: §B.6.1.2, p. 638. At a positive power of an unramified prime, the
+/-- Paper: Equations (B.6.1.12)–(B.6.1.13), pp. 786–787. At a positive power of an unramified prime, the
 twisted weight is the character power times the logarithm of the prime norm. -/
 theorem heckeIdealVonMangoldt_prime_pow (χ : 𝒳[F]) (v : HeightOneSpectrum (𝓞 F))
     (hv : χ.IsUnramifiedAt v) {k : ℕ} (hk : 0 < k) :
@@ -1093,7 +1088,7 @@ private theorem finiteHeckeL_logDeriv_hasSum_ideals_places (χ : U[F]) (L : ℂ 
   intro S
   exact logDeriv_fun_prod (fun v _ ↦ (hlocal v s).2.1) (fun v _ ↦ (hlocal v s).1)
 
-/-- Paper: Equation (B.6.1.12), p. 638. To the right of one, the negative of
+/-- Paper: Equation (B.6.1.12), p. 786. To the right of one, the negative of
 the Dirichlet series weighted by the ideal von Mangoldt function converges
 absolutely to the logarithmic derivative of the finite Hecke L-function. -/
 theorem finiteHeckeL_logDeriv_hasSum_ideals (χ : U[F]) (L : ℂ → ℂ)
@@ -1128,7 +1123,7 @@ theorem finiteHeckeL_logDeriv_hasSum_ideals (χ : U[F]) (L : ℂ → ℂ)
     (finiteHeckeL_logDeriv_hasSum_ideals_local χ v s).2.2
   exact (hP.hasSum_iff hout).mp (hvalue.unique hplaces ▸ hsum.hasSum)
 
-/-- Paper: Equation (B.6.1.14), p. 638. The coefficient `Aₘ` sums the
+/-- Paper: Equation (B.6.1.14), p. 787. The coefficient `Aₘ` sums the
 character-weighted von Mangoldt values over nonzero ideals of norm `m`.
 Deviation: The empty sum at `m = 0` is also defined. -/
 def heckeLogDerivCoefficient (χ : 𝒳[F]) (m : ℕ) : ℂ :=
@@ -1187,7 +1182,7 @@ private theorem heckeIdealValue_of_forall_eq_one (χ : 𝒳[F]) (hχ : ∀ g, χ
   rw [ite_eq_right hI]
   exact finprod_eq_one_of_forall_eq_one fun v ↦ by simp [hun v, hloc v]
 
-/-- Paper: Equation (B.6.1.14), p. 638. Over the rationals with trivial
+/-- Paper: Equation (B.6.1.14), p. 787. Over the rationals with trivial
 character these coefficients recover the classical von Mangoldt function. -/
 theorem heckeLogDerivCoefficient_trivial_rat (m : ℕ) :
     heckeLogDerivCoefficient (ideleClassNormTwist (1 : U[ℚ]) 0) m =
@@ -1373,7 +1368,7 @@ theorem heckeLogDerivCoefficient_le_vonMangoldt (χ : U[F]) (m : ℕ) :
   exact (norm_sum_le _ _).trans ((Finset.sum_le_sum fun I _ ↦
     heckeLogDerivCoefficient_bound_norm_le χ I.val).trans hsum)
 
-/-- Paper: Lemma B.6.1.4, p. 638. The logarithmic-derivative coefficients are
+/-- Paper: Lemma B.6.1.4, p. 787. The logarithmic-derivative coefficients are
 bounded by a constant times `log m`, with the constant depending only on the field degree. -/
 theorem heckeLogDerivCoefficient_bound (d : ℕ) :
     ∃ C : ℝ, 0 < C ∧
@@ -1431,12 +1426,6 @@ theorem heckeLogDerivCoefficient_sum_sub_sum_prime_le_mul_sqrt :
   obtain ⟨C, hC⟩ := Chebyshev.psi_sub_theta_le_mul_sqrt
   refine ⟨C, fun F _ _ χ x b M hb ↦ (heckeLogDerivCoefficient_sum_sub_sum_prime_le χ x b hb).trans ?_⟩
   exact mul_le_mul_of_nonneg_left (hC x) (mul_nonneg (Nat.cast_nonneg _) ((norm_nonneg _).trans (hb 0)))
-
--- TODO(paper-gap): In (B.6.1.16) a pure norm twist can have a pole in Ω.
--- Restrict the logarithm to heights above the pole. After (B.6.1.19) the
--- summand must retain the power m in N(p)^(m * (1 + αη(T))).
--- TODO(paper-gap): Substituting the radii from (B.6.1.18) into the first
--- coefficient in (B.6.1.20) gives 4(1 + 3α) / ((1 - α)^2 η(T)).
 
 open Complex in
 /-- The inequality for the three Euler factors with a common radius and a unit phase. -/
@@ -1764,7 +1753,7 @@ private theorem finiteHeckeL_inv_isBigO_oneLine_reciprocal_of_strip_growth (χ :
     exact h.trans (hb ((le_max_left ..).trans ht) (by omega))
 
 
-/-- Paper: Theorem B.6.1.6, p. 640. The reciprocal of the finite Hecke
+/-- Paper: Theorem B.6.1.6, p. 789. The reciprocal of the finite Hecke
 L-function grows at most polynomially on `Re(s) = 1` at large absolute heights.
 Deviation: Eventual analyticity and nonvanishing make the reciprocal well-defined. -/
 theorem finiteHeckeL_inv_isBigO_oneLine (χ : U[F]) (L : ℂ → ℂ)
@@ -1778,11 +1767,6 @@ theorem finiteHeckeL_inv_isBigO_oneLine (χ : U[F]) (L : ℂ → ℂ)
     obtain ⟨M,_,hM⟩ := finiteHeckeL_continuation_isBigO_rpow (χ^2) G hG hAgree 1 2 one_lt_two
     obtain ⟨n,T,hT⟩ := finiteHeckeL_inv_isBigO_oneLine_strip_bound_nat G _ _ _ hM
     exact ⟨n,T,fun z hz ht ↦ hAgree z ▸ hT z ⟨z.2.le,hz⟩ ht⟩
-
--- TODO(paper-gap): Equation (B.6.1.23) uses the finite L-factors. Its χ²
--- argument has height 2t, which (B.6.1.28) must retain.
--- TODO(paper-gap): The upper bound in (B.6.1.28) uses the critical-strip exponent
--- for σ > 1, where that exponent can be negative and the Euler factors need not decay.
 
 /-- A continuation of the completed L-function with the same order as `L` on `Re s > 0`. -/
 private theorem finiteHeckeL_zeroFreeRegion_completed (F : Type*) [Field F] [NumberField F]
@@ -1848,7 +1832,7 @@ private theorem finiteHeckeL_zeroFreeRegion_poles (F : Type*) [Field F] [NumberF
 
 /-- Comparison of Euler products with Dedekind zeta at a real point to the left:
 for `1 < y ≤ Re s`, `‖L(s, ψ)‖ ≤ ‖ζ_F(y)‖` and `1 ≤ ‖L(s, ψ)‖ * ‖ζ_F(y)‖`.
-Public for the horizontal estimates of §1.4.7 (`Ch01_Introduction/Sec4.lean`). -/
+Used in the zero-free region proof and the horizontal estimates of §5.3. -/
 theorem finiteHeckeL_zeroFreeRegion_euler (F : Type*) [Field F] [NumberField F]
     (ψ : U[F]) (s : halfPlane) {y : ℝ} (hy : 1 < y) (hys : y ≤ (s : ℂ).re) :
     ‖finiteHeckeL ψ s‖ ≤ ‖dedekindZeta F y‖ ∧
@@ -1946,34 +1930,16 @@ private theorem finiteHeckeL_zeroFreeRegion_growth (F : Type*) [Field F] [Number
     have hs : s ∈ halfPlane := show 1 < s.re by linarith
     rw [show L s = finiteHeckeL χ ⟨s, hs⟩ from hSeries ⟨s, hs⟩]
     exact (finiteHeckeL_zeroFreeRegion_euler F χ ⟨s, hs⟩ hy hys).1
-  have hHeight : Tendsto (fun z : ℂ ↦ |z.im|) atHeight atTop := tendsto_comap
-  have hGrowth : ∃ ξ : ℝ, 0 < ξ ∧
-      L =O[atHeight ⊓ 𝓟 (Complex.re ⁻¹' Ioi (1 / 4 : ℝ))] fun s ↦ |s.im| ^ ξ := by
-    obtain ⟨M, hM, hO⟩ := finiteHeckeL_continuation_isBigO_rpow χ L hL hSeries (1 / 4) 3
-      (by norm_num)
-    refine ⟨M, hM, ?_⟩
-    have hO' : L =O[atHeight ⊓ 𝓟 (Complex.re ⁻¹' Ici 3)] fun s ↦ |s.im| ^ M := by
-      refine Asymptotics.IsBigO.of_bound ‖dedekindZeta F 3‖ ?_
-      rw [eventually_inf_principal]
-      filter_upwards [hHeight.eventually_ge_atTop 1] with s hs hs3
-      rw [Real.norm_of_nonneg (Real.rpow_nonneg (abs_nonneg _) _)]
-      calc ‖L s‖ ≤ ‖dedekindZeta F 3‖ := hRight s 3 (by norm_num) hs3
-        _ ≤ ‖dedekindZeta F 3‖ * |s.im| ^ M :=
-          le_mul_of_one_le_right (norm_nonneg _) (Real.one_le_rpow hs hM.le)
-    refine (hO.sup hO').mono ?_
-    rw [← inf_sup_left, sup_principal, ← preimage_union]
-    refine inf_le_inf_left _ (principal_mono.mpr (preimage_mono fun x (hx : 1 / 4 < x) ↦ ?_))
-    rcases le_or_gt x 3 with h | h
-    · exact Or.inl ⟨hx.le, h⟩
-    · exact Or.inr (show 3 ≤ x from h.le)
+  have hGrowth := fun (u v : ℝ) (_ : 1 / 4 < u) (huv : u < v) ↦
+    finiteHeckeL_continuation_isBigO_rpow χ L hL hSeries u v huv
   have hO := isBigO_verticalGrowthOrder_add hf hFinite hSimple hGrowth (1 / 2) (5 / 2)
     (by norm_num) (by norm_num) 1 one_pos
   -- the growth order is at most `d / 4 + 1` on the strip
   have hμ (σ : ℝ) (hσ : σ ∈ Icc (1 / 2 : ℝ) (5 / 2)) :
       (verticalGrowthOrder L σ).toReal ≤ d / 4 + 1 := by
     rcases le_or_gt σ 1 with h1 | h1
-    · obtain ⟨C, -, hC⟩ := finiteHeckeL_continuation_convexity_bound χ L hL hSeries
-      have hline := (hC 1 one_pos).isBigO.mono (inf_le_inf_left _ (principal_mono.mpr
+    · have hC := finiteHeckeL_continuation_convexity_bound_criticalStrip χ L hL hSeries 1 one_pos
+      have hline := hC.mono (inf_le_inf_left _ (principal_mono.mpr
         (preimage_mono (show ({σ} : Set ℝ) ⊆ Icc 0 1 from
           singleton_subset_iff.mpr ⟨by linarith [hσ.1], h1⟩))))
       have hline' : L =O[atHeight ⊓ 𝓟 (Complex.re ⁻¹' {σ})]
@@ -2586,12 +2552,1922 @@ private theorem finiteHeckeL_zeroFreeRegion_low (F : Type*) [Field F] [NumberFie
     linarith
   exact (hsub hmem).self_of_nhds
 
-/-- Paper: Proposition B.6.1.1, p. 636. An absolute constant gives a
+section
+
+/-- Paper: Proposition B.6.1.1, p. 784. The analytic conductor at zero multiplies
+the absolute discriminant and finite conductor norm by `3 + ‖κ‖` for each shift
+of a `Γℝ` factor. A complex place has two shifts differing by one. -/
+def heckeAnalyticConductor (ψ : U[F]) : ℝ :=
+  open Classical in
+  let conductorNorm := ∏ᶠ v : HeightOneSpectrum (𝓞 F),
+    let q : ℝ := v.asIdeal.absNorm
+    let n := sInf {j : ℕ | ∀ u : (v.adicCompletion F)ˣ, ‖u.val‖ = 1 →
+      ‖u.val - 1‖ ≤ q ^ (-(j : ℤ)) → ψ (IdeleClassGroup.ofAdicCompletion (𝓞 F) F v u) = 1}
+    v.asIdeal.absNorm ^ n
+  (NumberField.discr F).natAbs * (conductorNorm : ℝ) *
+    ∏ v : InfinitePlace F, if hv : v.IsReal then
+      let a := (realHeckeCharacter_parameters ψ v hv).exists.choose
+      3 + ‖a.1 + (a.2.val : ℂ)‖
+    else
+      let a := (complexHeckeCharacter_parameters ψ v
+        (InfinitePlace.not_isReal_iff_isComplex.mp hv)).exists.choose
+      let κ := a.1 + (a.2.natAbs : ℂ) / 2
+      (3 + ‖κ‖) * (3 + ‖κ + 1‖)
+
+/-- Paper: Proposition B.6.1.1, p. 784. For the trivial character, each real place
+contributes a factor of three and each complex place a factor of twelve. -/
+theorem heckeAnalyticConductor_one :
+    heckeAnalyticConductor (1 : U[F]) = (NumberField.discr F).natAbs *
+      (3 : ℝ) ^ InfinitePlace.nrRealPlaces F * 12 ^ InfinitePlace.nrComplexPlaces F := by
+  classical
+  have hR (v : InfinitePlace F) (hv : v.IsReal) :
+      (realHeckeCharacter_parameters (1 : U[F]) v hv).exists.choose = (0, 0) := by
+    apply (realHeckeCharacter_parameters (1 : U[F]) v hv).unique
+      (realHeckeCharacter_parameters (1 : U[F]) v hv).exists.choose_spec
+    refine ⟨rfl, fun x ↦ ?_⟩
+    change (1 : ℂ) * _ ^ (0 : ℂ) = (‖(x : ℝ)‖ : ℂ) ^ (0 : ℂ) * _ ^ (0 : ℕ)
+    simp
+  have hC (v : InfinitePlace F) (hv : v.IsComplex) :
+      (complexHeckeCharacter_parameters (1 : U[F]) v hv).exists.choose = (0, 0) := by
+    apply (complexHeckeCharacter_parameters (1 : U[F]) v hv).unique
+      (complexHeckeCharacter_parameters (1 : U[F]) v hv).exists.choose_spec
+    refine ⟨rfl, fun x ↦ ?_⟩
+    change (1 : ℂ) * _ ^ (0 : ℂ) = ((‖(x : ℂ)‖ ^ 2 : ℝ) : ℂ) ^ (0 : ℂ) * _ ^ (0 : ℤ)
+    simp
+  have hFinite (v : HeightOneSpectrum (𝓞 F)) :
+      sInf { j : ℕ | ∀ u : (v.adicCompletion F)ˣ, ‖u.val‖ = 1 →
+        ‖u.val - 1‖ ≤ (v.asIdeal.absNorm : ℝ) ^ (-(j : ℤ)) →
+        (1 : U[F]) (IdeleClassGroup.ofAdicCompletion (𝓞 F) F v u) = 1 } = 0 := by
+    apply le_antisymm _ (Nat.zero_le _)
+    exact Nat.sInf_le (by simp)
+  unfold heckeAnalyticConductor
+  simp_rw [hFinite, hR, hC]
+  simp only [pow_zero, finprod_one, Nat.cast_one, mul_one, Fin.val_zero, Int.natAbs_zero,
+    Nat.cast_zero, zero_div, add_zero, norm_zero, zero_add, norm_one, dite_eq_ite]
+  rw [Finset.prod_ite]
+  simp only [show (3 : ℝ) * (3 + 1) = 12 by norm_num, Finset.prod_const,
+    ← Fintype.card_subtype, InfinitePlace.not_isReal_iff_isComplex, mul_assoc]
+
+section
+
+open scoped ComplexConjugate NNReal
+
+/-- At twist zero, restriction of the inverse unitary character gives reciprocal values. -/
+private theorem infinitePlaceRestriction_inv_twist_zero (χ : U[F]) (v : InfinitePlace F)
+    (x : v.Completionˣ) :
+    infinitePlaceRestriction F v (ideleClassNormTwist χ⁻¹ 0) x =
+      (infinitePlaceRestriction F v (ideleClassNormTwist χ 0) x)⁻¹ := by
+  let g := IdeleClassGroup.ofCompletion (𝓞 F) F v x
+  change ((χ⁻¹ g : Circle) : ℂ) * _ ^ (0 : ℂ) = ((χ g : ℂ) * _ ^ (0 : ℂ))⁻¹
+  simp only [Complex.cpow_zero, mul_one]
+  rfl
+
+/-- Inversion negates the real place's radial exponent and preserves its sign parity. -/
+private theorem realHeckeCharacter_parameters_inv (χ : U[F]) (v : InfinitePlace F)
+    (hv : v.IsReal) :
+    (realHeckeCharacter_parameters χ⁻¹ v hv).exists.choose =
+      (-(realHeckeCharacter_parameters χ v hv).exists.choose.1,
+        (realHeckeCharacter_parameters χ v hv).exists.choose.2) := by
+  have ha := (realHeckeCharacter_parameters χ v hv).exists.choose_spec
+  apply (realHeckeCharacter_parameters χ⁻¹ v hv).unique
+    (realHeckeCharacter_parameters χ⁻¹ v hv).exists.choose_spec
+  refine ⟨by simpa using ha.1, fun x ↦ ?_⟩
+  dsimp only
+  rw [infinitePlaceRestriction_inv_twist_zero, ha.2 x, mul_inv, Complex.cpow_neg]
+  congr 1
+  rw [← inv_pow]
+  split <;> simp
+
+/-- Inversion negates both the radial exponent and the angular weight at a complex place. -/
+private theorem complexHeckeCharacter_parameters_inv (χ : U[F]) (v : InfinitePlace F)
+    (hv : v.IsComplex) :
+    (complexHeckeCharacter_parameters χ⁻¹ v hv).exists.choose =
+      (-(complexHeckeCharacter_parameters χ v hv).exists.choose.1,
+        -(complexHeckeCharacter_parameters χ v hv).exists.choose.2) := by
+  have ha := (complexHeckeCharacter_parameters χ v hv).exists.choose_spec
+  apply (complexHeckeCharacter_parameters χ⁻¹ v hv).unique
+    (complexHeckeCharacter_parameters χ⁻¹ v hv).exists.choose_spec
+  refine ⟨by simpa using ha.1, fun x ↦ ?_⟩
+  dsimp only
+  rw [infinitePlaceRestriction_inv_twist_zero, ha.2 x, mul_inv, Complex.cpow_neg, zpow_neg]
+
+private def localShift (ψ : U[F]) (v : InfinitePlace F) : ℂ :=
+  open Classical in
+  if hv : v.IsReal then
+    let a := (realHeckeCharacter_parameters ψ v hv).exists.choose
+    a.1 + (a.2.val : ℂ)
+  else
+    let a := (complexHeckeCharacter_parameters ψ v
+      (InfinitePlace.not_isReal_iff_isComplex.mp hv)).exists.choose
+    a.1 + (a.2.natAbs : ℂ) / 2
+
+private def gammaMultiplicity (v : InfinitePlace F) : ℕ :=
+  open Classical in if v.IsReal then 1 else 2
+
+private def localArchimedeanConductor (ψ : U[F]) (v : InfinitePlace F) : ℝ :=
+  open Classical in
+  if v.IsReal then 3 + ‖localShift ψ v‖
+  else (3 + ‖localShift ψ v‖) * (3 + ‖localShift ψ v + 1‖)
+
+private def localGamma (ψ : U[F]) (v : InfinitePlace F) (s : ℂ) : ℂ :=
+  open Classical in
+  if v.IsReal then Complex.Gammaℝ (s + localShift ψ v)
+  else Complex.Gammaℂ (s + localShift ψ v) / 2
+
+private theorem heckeGammaFactor_eq_prod (ψ : U[F]) (s : ℂ) :
+    heckeGammaFactor ψ s = ∏ v : InfinitePlace F, localGamma ψ v s := by
+  classical
+  unfold heckeGammaFactor
+  apply Finset.prod_congr rfl
+  intro v _
+  by_cases hv : v.IsReal
+  · simp only [localGamma, localShift, ite_eq_left hv, dite_eq_left hv]
+    congr 1
+    ring
+  · simp only [localGamma, localShift, ite_eq_right hv, dite_eq_right hv]
+    congr 2
+    ring
+
+private theorem localShift_inv (ψ : U[F]) (v : InfinitePlace F) :
+    localShift ψ⁻¹ v = conj (localShift ψ v) := by
+  classical
+  have him (a : ℂ) (ha : a.re = 0) : conj a = -a := by
+    apply Complex.ext <;> simp [ha]
+  unfold localShift
+  by_cases hv : v.IsReal
+  · simp only [dite_eq_left hv, realHeckeCharacter_parameters_inv, map_add, ← Complex.ofReal_natCast,
+      Complex.conj_ofReal, him _ (realHeckeCharacter_parameters ψ v hv).exists.choose_spec.1]
+  · simp only [dite_eq_right hv, complexHeckeCharacter_parameters_inv, Int.natAbs_neg,
+      map_add, map_div₀, map_ofNat, ← Complex.ofReal_natCast, Complex.conj_ofReal,
+      him _ (complexHeckeCharacter_parameters ψ v _).exists.choose_spec.1]
+
+private theorem norm_gammaR_shiftRatio_le (s b : ℂ) (hs : s.re = -(1 / 2 : ℝ))
+    (hb : Complex.Gammaℝ (s + b) ≠ 0) :
+    ‖Complex.Gammaℝ (1 - s + conj b)‖ / ‖Complex.Gammaℝ (s + b)‖ ≤
+      (3 + ‖b‖) * (|s.im| + 3) := by
+  have he : conj (1 - s + conj b) = s + b + 2 := by
+    apply Complex.ext
+    · simp [hs]
+      ring
+    · simp
+  have hb0 : s + b ≠ 0 := fun h ↦ hb (by
+    rw [h]; exact Complex.Gammaℝ_eq_zero_iff.mpr ⟨0, by simp⟩)
+  rw [← Complex.norm_conj (Complex.Gammaℝ (1 - s + conj b)), ← Complex.Gammaℝ_conj, he,
+    Complex.Gammaℝ_add_two hb0, norm_div, norm_div, norm_mul,
+    show ‖(2 : ℂ)‖ = 2 by norm_num, Complex.norm_of_nonneg Real.pi_pos.le]
+  have hnorm : ‖(Complex.Gammaℝ (s + b))‖ ≠ 0 := norm_ne_zero_iff.mpr hb
+  have hquot : ‖Complex.Gammaℝ (s + b)‖ * ‖s + b‖ / 2 / Real.pi /
+      ‖Complex.Gammaℝ (s + b)‖ = ‖s + b‖ / (2 * Real.pi) := by
+    field_simp [Real.pi_ne_zero]
+  rw [hquot]
+  have hw : ‖s + b‖ ≤ (3 + ‖b‖) * (|s.im| + 3) := by
+    have hz := Complex.norm_le_abs_re_add_abs_im s
+    rw [hs, abs_of_nonpos (by norm_num : -(1 / 2 : ℝ) ≤ 0), neg_neg] at hz
+    nlinarith [norm_add_le s b, norm_nonneg b, abs_nonneg s.im,
+      mul_nonneg (norm_nonneg b) (abs_nonneg s.im)]
+  exact (div_le_self (norm_nonneg _) (by nlinarith [Real.pi_gt_three])).trans hw
+
+/-- On the line Re s = -1/2, the gamma ratio is bounded by the archimedean conductor
+times a polynomial in height with leading constant one. -/
+private theorem gammaRatio_le_archimedeanConductor (ψ : U[F]) (s : ℂ)
+    (hs : s.re = -(1 / 2 : ℝ)) (hγ : heckeGammaFactor ψ s ≠ 0) :
+    ‖heckeGammaFactor ψ⁻¹ (1 - s) / heckeGammaFactor ψ s‖ ≤
+      (∏ v : InfinitePlace F, localArchimedeanConductor ψ v) * (|s.im| + 3) ^ Module.finrank ℚ F := by
+  classical
+  rw [heckeGammaFactor_eq_prod] at hγ
+  rw [heckeGammaFactor_eq_prod, heckeGammaFactor_eq_prod, ← Finset.prod_div_distrib, norm_prod]
+  have hLocal (v : InfinitePlace F) :
+      ‖localGamma ψ⁻¹ v (1 - s) / localGamma ψ v s‖ ≤
+        localArchimedeanConductor ψ v * (|s.im| + 3) ^ gammaMultiplicity v := by
+    have hvγ := Finset.prod_ne_zero_iff.mp hγ v (Finset.mem_univ v)
+    let b := localShift ψ v
+    by_cases hv : v.IsReal
+    · simp only [localGamma, localArchimedeanConductor, gammaMultiplicity, localShift_inv, ite_eq_left hv,
+        pow_one, norm_div] at *
+      exact norm_gammaR_shiftRatio_le s b hs hvγ
+    · simp only [localGamma, localArchimedeanConductor, gammaMultiplicity, localShift_inv, ite_eq_right hv] at *
+      change Complex.Gammaℂ (s + b) / 2 ≠ 0 at hvγ
+      have hv0 : Complex.Gammaℂ (s + b) ≠ 0 := fun h ↦ hvγ (by rw [h, zero_div])
+      rw [← Complex.Gammaℝ_mul_Gammaℝ_add_one] at hv0
+      have hr (x : ℂ) : 1 - s + conj (x + 1) = 1 - s + conj x + 1 := by simp [add_assoc]
+      change ‖(Complex.Gammaℂ (1 - s + conj b) / 2) / (Complex.Gammaℂ (s + b) / 2)‖ ≤ _
+      rw [div_div_div_cancel_right₀ (two_ne_zero' ℂ), ← Complex.Gammaℝ_mul_Gammaℝ_add_one,
+        ← Complex.Gammaℝ_mul_Gammaℝ_add_one, mul_div_mul_comm, norm_mul, norm_div, norm_div,
+        ← hr, add_assoc s]
+      have h₁ := norm_gammaR_shiftRatio_le s b hs (fun h ↦ hv0 (mul_eq_zero_of_left h _))
+      have h₂ := norm_gammaR_shiftRatio_le s (b + 1) hs (fun h ↦ hv0 (mul_eq_zero_of_right _ (by simpa only [add_assoc] using h)))
+      refine (mul_le_mul h₁ h₂ (by positivity) (by positivity)).trans_eq ?_
+      ring
+  have hd : ∑ v : InfinitePlace F, gammaMultiplicity v = Module.finrank ℚ F := by
+    simp only [gammaMultiplicity, Finset.sum_ite, Finset.sum_const, nsmul_eq_mul, mul_one,
+      ← Fintype.card_subtype, InfinitePlace.not_isReal_iff_isComplex]
+    change InfinitePlace.nrRealPlaces F + InfinitePlace.nrComplexPlaces F * 2 = _
+    simpa only [mul_comm 2] using InfinitePlace.card_add_two_mul_card_eq_rank F
+  calc
+    _ ≤ ∏ v : InfinitePlace F, localArchimedeanConductor ψ v * (|s.im| + 3) ^ gammaMultiplicity v :=
+      Finset.prod_le_prod₀ (fun _ _ ↦ norm_nonneg _) (fun v _ ↦ hLocal v)
+    _ = _ := by rw [Finset.prod_mul_distrib, Finset.prod_pow_eq_pow_sum, hd]
+
+/-- Above each rational prime there are at most as many primes as the field degree. -/
+private theorem primeFiber_card_le (p : ℕ) (hp : p.Prime)
+    (S : Finset (HeightOneSpectrum (𝓞 F))) :
+    (S.filter (fun v ↦ Ideal.absNorm (v.asIdeal.under ℤ) = p)).card ≤ Module.finrank ℚ F := by
+  classical
+  let : Fact p.Prime := ⟨hp⟩
+  let P : Ideal ℤ := Ideal.span {(p : ℤ)}
+  let : Fintype (P.primesOver (𝓞 F)) := (primesOver_finite P (𝓞 F)).fintype
+  let f (v : S.filter (fun v ↦ Ideal.absNorm (v.asIdeal.under ℤ) = p)) :
+      P.primesOver (𝓞 F) :=
+    ⟨v.val.asIdeal, v.val.isPrime, by
+      have h := (Finset.mem_filter.mp v.prop).2
+      simpa only [P, ← h] using Int.liesOver_span_absNorm v.val.asIdeal⟩
+  have hf : Function.Injective f := fun _ _ h ↦
+    Subtype.ext (HeightOneSpectrum.ext (congrArg Subtype.val h))
+  have hCard := Fintype.card_le_of_injective f hf
+  rw [Fintype.card_coe] at hCard
+  refine hCard.trans ?_
+  have h1 (q : P.primesOver (𝓞 F)) :
+      1 ≤ q.val.ramificationIdx ℤ * q.val.inertiaDeg ℤ := by
+    let : q.val.IsPrime := q.prop.1
+    let : q.val.LiesOver P := q.prop.2
+    exact Nat.mul_pos (Ideal.ramificationIdx_pos ℤ q.val) (Ideal.inertiaDeg_pos _ _)
+  calc
+    Fintype.card (P.primesOver (𝓞 F)) = ∑ _q : P.primesOver (𝓞 F), (1 : ℕ) :=
+      by simp
+    _ ≤ ∑ q : P.primesOver (𝓞 F), q.val.ramificationIdx ℤ * q.val.inertiaDeg ℤ :=
+      Finset.sum_le_sum fun q _ ↦ h1 q
+    _ = Module.finrank ℚ F := by
+      rw [← RingOfIntegers.rank, Ideal.sum_ramification_inertia_eq_finrank P (𝓞 F)]
+
+/-- A field-uniform exponential bound in the degree for the right Euler majorant. -/
+private theorem dedekindZeta_norm_le_exp_finrank (y : ℝ) (hy : 3 / 2 ≤ y) :
+    ‖dedekindZeta F (y : ℂ)‖ ≤ Real.exp
+      ((2 * ∑' p : ℕ, (p : ℝ) ^ (-(3 / 2 : ℝ))) * (Module.finrank ℚ F : ℝ)) := by
+  classical
+  let p (v : HeightOneSpectrum (𝓞 F)) := Ideal.absNorm (v.asIdeal.under ℤ)
+  let r (n : ℕ) := (n : ℝ) ^ (-(3 / 2 : ℝ))
+  let d : ℝ := Module.finrank ℚ F
+  have hp (v : HeightOneSpectrum (𝓞 F)) : (p v).Prime := by
+    have : NeZero v.asIdeal := ⟨v.ne_bot⟩
+    exact Nat.absNorm_under_prime v.asIdeal
+  have hpq (v : HeightOneSpectrum (𝓞 F)) : p v ≤ v.asIdeal.absNorm := by
+    have : v.asIdeal.LiesOver (Ideal.span {((p v : ℕ) : ℤ)}) := Int.liesOver_span_absNorm _
+    rw [← Ideal.natAbs_pow_inertiaDeg (p v : ℤ) v.asIdeal, Int.natAbs_natCast]
+    exact le_self_pow₀ (hp v).one_lt.le (Ideal.inertiaDeg_pos _ _).ne'
+  have hlocal (v : HeightOneSpectrum (𝓞 F)) :
+      ‖(1 - (v.asIdeal.absNorm : ℂ) ^ (-(y : ℂ)))⁻¹‖ ≤ Real.exp (2 * r (p v)) := by
+    let q : ℝ := v.asIdeal.absNorm
+    have hp2 : (2 : ℝ) ≤ p v := by exact_mod_cast (hp v).two_le
+    have hp0 : (0 : ℝ) < p v := by linarith
+    have hpq' : (p v : ℝ) ≤ q := by
+      dsimp only [q]
+      exact_mod_cast hpq v
+    have hq2 : 2 ≤ q := hp2.trans hpq'
+    have hq0 : 0 < q := by linarith
+    have hrq : q ^ (-y) ≤ r (p v) :=
+      (Real.rpow_le_rpow_of_exponent_le (by linarith : 1 ≤ q)
+        (by linarith : -y ≤ -(3 / 2 : ℝ))).trans
+        (Real.rpow_le_rpow_of_nonpos hp0 hpq' (by norm_num))
+    have hrhalf : r (p v) ≤ 1 / 2 := by
+      calc
+        r (p v) ≤ (p v : ℝ) ^ (-1 : ℝ) :=
+          Real.rpow_le_rpow_of_exponent_le (by linarith) (by norm_num)
+        _ = (p v : ℝ)⁻¹ := Real.rpow_neg_one _
+        _ ≤ 1 / 2 := by rw [one_div]; exact inv_anti₀ (by norm_num) hp2
+    have hqterm : 0 ≤ q ^ (-y) := Real.rpow_nonneg hq0.le _
+    have hpos : 0 < 1 - q ^ (-y) := by linarith
+    change ‖(1 - (q : ℂ) ^ (-(y : ℂ)))⁻¹‖ ≤ _
+    rw [← Complex.ofReal_neg, ← Complex.ofReal_cpow hq0.le, ← Complex.ofReal_one,
+      ← Complex.ofReal_sub, norm_inv, Complex.norm_of_nonneg hpos.le]
+    calc
+      _ ≤ q ^ (-y) * 2 + 1 := by
+        rw [← one_div, div_le_iff₀ hpos]
+        nlinarith [mul_nonneg hqterm (show 0 ≤ 1 - 2 * q ^ (-y) by linarith)]
+      _ ≤ 2 * r (p v) + 1 := by linarith
+      _ ≤ _ := Real.add_one_le_exp _
+  refine le_of_tendsto' (dedekindZeta_hasProd F (s := (y : ℂ))
+    (show 1 < (y : ℂ).re from by rw [Complex.ofReal_re]; linarith)).norm (fun S ↦ ?_)
+  rw [norm_prod]
+  have hsum : ∑ v ∈ S, r (p v) ≤ d * ∑' n : ℕ, r n := by
+    rw [← Finset.sum_fiberwise_of_maps_to' (t := S.image p) (g := p)
+      (fun v hv ↦ Finset.mem_image_of_mem p hv) r]
+    calc
+      _ ≤ ∑ n ∈ S.image p, d * r n := by
+        apply Finset.sum_le_sum
+        intro n hn
+        obtain ⟨v, _, hv⟩ := Finset.mem_image.mp hn
+        rw [Finset.sum_const, nsmul_eq_mul]
+        have hcard := primeFiber_card_le n (hv ▸ hp v) S
+        exact mul_le_mul_of_nonneg_right (by
+          dsimp only [d]
+          exact_mod_cast hcard) (by positivity)
+      _ ≤ d * ∑' n : ℕ, r n := by
+        rw [← Finset.mul_sum]
+        exact mul_le_mul_of_nonneg_left
+          ((Real.summable_nat_rpow.mpr (by norm_num : -(3 / 2 : ℝ) < -1)).sum_le_tsum
+            (S.image p) (fun _ _ ↦ by positivity)) (Nat.cast_nonneg _)
+  calc
+    _ ≤ ∏ v ∈ S, Real.exp (2 * r (p v)) :=
+      Finset.prod_le_prod₀ (fun v _ ↦ norm_nonneg _) (fun v _ ↦ hlocal v)
+    _ = Real.exp (2 * ∑ v ∈ S, r (p v)) := by rw [← Real.exp_sum, Finset.mul_sum]
+    _ ≤ _ := by
+      apply Real.exp_le_exp.mpr
+      change _ ≤ (2 * ∑' n : ℕ, r n) * d
+      linarith [show (2 * ∑' n : ℕ, r n) * d = 2 * (d * ∑' n : ℕ, r n) by ring]
+
+-- Transfer the uniform boundary estimates to a strip containing the Landau discs.
+private theorem polynomial_bound_on_closed_strip (G : ℂ → ℂ)
+    (hG : Differentiable ℂ G) (D M : ℝ) (hM : 0 ≤ M) (n : ℕ)
+    (hGrow : G =O[atHeight ⊓ 𝓟 (Complex.re ⁻¹' Icc (-(1 / 2 : ℝ)) (7 / 2))]
+      fun s ↦ Real.exp (D * |s.im|))
+    (hB : ∀ s : ℂ, s.re = -(1 / 2 : ℝ) ∨ s.re = 7 / 2 →
+      ‖G s‖ ≤ M * (|s.im| + 3) ^ n) :
+    ∀ s : ℂ, -(1 / 2 : ℝ) ≤ s.re → s.re ≤ 7 / 2 →
+      ‖G s‖ ≤ (M * 2 ^ n) * ‖s + 4‖ ^ n := by
+  let H (s : ℂ) := G s / (s + 4) ^ n
+  have hden (s : ℂ) (hs : -(1 / 2 : ℝ) ≤ s.re) : 3 ≤ ‖s + 4‖ := by
+    have h := Complex.abs_re_le_norm (s + 4)
+    simp only [Complex.add_re, Complex.re_ofNat] at h
+    linarith [le_abs_self (s.re + 4)]
+  have hden0 (s : ℂ) (hs : -(1 / 2 : ℝ) ≤ s.re) : (s + 4) ^ n ≠ 0 :=
+    pow_ne_zero _ (norm_pos_iff.mp (lt_of_lt_of_le (by norm_num) (hden s hs)))
+  have hd : DiffContOnCl ℂ H (Complex.re ⁻¹' Ioo (-(1 / 2 : ℝ)) (7 / 2)) := by
+    have hP : Differentiable ℂ (fun s : ℂ ↦ (s + 4) ^ n) := by fun_prop
+    have hDiff : DifferentiableOn ℂ H (Complex.re ⁻¹' Icc (-(1 / 2 : ℝ)) (7 / 2)) := by
+      intro s hs
+      exact (hG.differentiableAt.fun_div hP.differentiableAt (hden0 s hs.1)).differentiableWithinAt
+    exact (hDiff.mono (closure_minimal (preimage_mono Ioo_subset_Icc_self)
+      (isClosed_Icc.preimage Complex.continuous_re))).diffContOnCl
+  have hb (s : ℂ) (hs : s.re = -(1 / 2 : ℝ) ∨ s.re = 7 / 2) : ‖H s‖ ≤ M * 2 ^ n := by
+    have hs₁ : -(1 / 2 : ℝ) ≤ s.re := hs.elim Eq.ge (fun h ↦ by rw [h]; norm_num)
+    have habs := Complex.abs_im_le_norm (s + 4)
+    simp only [Complex.add_im, Complex.im_ofNat, add_zero] at habs
+    have hpow : 0 < ‖s + 4‖ ^ n := pow_pos (by linarith [hden s hs₁]) n
+    dsimp only [H]
+    rw [norm_div, norm_pow, div_le_iff₀ hpow, mul_assoc, ← mul_pow]
+    refine (hB s hs).trans (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (by positivity) ?_ n) hM)
+    linarith [hden s hs₁]
+  have hbig : H =O[atHeight ⊓ 𝓟 (Complex.re ⁻¹' Ioo (-(1 / 2 : ℝ)) (7 / 2))]
+      fun s ↦ Real.exp (D * |s.im|) := by
+    have hg := hGrow.mono (inf_le_inf_left _ (principal_mono.mpr
+      (preimage_mono Ioo_subset_Icc_self)))
+    refine (Asymptotics.IsBigO.of_bound (f := H) (g := G) 1 ?_).trans hg
+    rw [eventually_inf_principal]
+    refine Eventually.of_forall fun s hs ↦ ?_
+    change ‖G s / (s + 4) ^ n‖ ≤ _
+    rw [norm_div, norm_pow, one_mul]
+    apply div_le_self (norm_nonneg _)
+    exact one_le_pow₀ (by linarith [hden s hs.1.le])
+  let c := Real.pi / 8
+  have hc : 0 < c := div_pos Real.pi_pos (by norm_num)
+  have hExp : (fun s : ℂ ↦ Real.exp (D * |s.im|)) =O[atHeight ⊓
+      𝓟 (Complex.re ⁻¹' Ioo (-(1 / 2 : ℝ)) (7 / 2))]
+      fun s ↦ Real.exp ((max D 0 / c) * Real.exp (c * |s.im|)) := by
+    refine Asymptotics.IsBigO.of_norm_eventuallyLE (Eventually.of_forall fun s ↦ ?_)
+    change ‖Real.exp (D * |s.im|)‖ ≤ Real.exp _
+    rw [Real.norm_of_nonneg (Real.exp_pos _).le]
+    apply Real.exp_le_exp.mpr
+    have h := Real.add_one_le_exp (c * |s.im|)
+    calc
+      _ ≤ max D 0 * |s.im| := mul_le_mul_of_nonneg_right (le_max_left _ _) (abs_nonneg _)
+      _ = max D 0 / c * (c * |s.im|) := by field_simp
+      _ ≤ _ := mul_le_mul_of_nonneg_left (by linarith) (by positivity)
+  intro s hs hs'
+  have h := PhragmenLindelof.vertical_strip hd
+    ⟨c, by dsimp only [c]; nlinarith [Real.pi_pos], _, hbig.trans hExp⟩
+    (fun z hz ↦ hb z (Or.inl hz)) (fun z hz ↦ hb z (Or.inr hz)) hs hs'
+  dsimp only [H] at h
+  rw [norm_div, norm_pow] at h
+  exact (div_le_iff₀ (pow_pos (by linarith [hden s hs]) _)).mp h
+
+private theorem one_le_analyticConductor (ψ : U[F]) : 1 ≤ heckeAnalyticConductor ψ := by
+  classical
+  have hd : 1 ≤ ((NumberField.discr F).natAbs : ℝ) :=
+    Nat.one_le_cast.mpr (Nat.pos_of_ne_zero (Int.natAbs_ne_zero.mpr (NumberField.discr_ne_zero F)))
+  unfold heckeAnalyticConductor
+  dsimp only
+  refine one_le_mul_of_one_le_of_one_le (one_le_mul_of_one_le_of_one_le hd ?_) ?_
+  · apply Nat.one_le_cast.mpr
+    apply one_le_finprod
+    intro v
+    apply one_le_pow₀ (NumberField.HeightOneSpectrum.one_lt_absNorm v).le
+  · apply Finset.one_le_prod₀
+    intro v _
+    split
+    · exact (show (1 : ℝ) ≤ 3 by norm_num).trans
+        (le_add_of_nonneg_right (norm_nonneg _))
+    · exact one_le_mul_of_one_le_of_one_le
+        ((show (1 : ℝ) ≤ 3 by norm_num).trans (le_add_of_nonneg_right (norm_nonneg _)))
+        ((show (1 : ℝ) ≤ 3 by norm_num).trans (le_add_of_nonneg_right (norm_nonneg _)))
+
+private def arithConductor (ψ : U[F]) : ℝ :=
+  open Classical in
+  let n (v : HeightOneSpectrum (𝓞 F)) := sInf {j : ℕ |
+      ∀ u : (v.adicCompletion F)ˣ, ‖u.val‖ = 1 →
+        ‖u.val - 1‖ ≤ (v.asIdeal.absNorm : ℝ) ^ (-(j : ℤ)) →
+          ψ (IdeleClassGroup.ofAdicCompletion (𝓞 F) F v u) = 1}
+  (NumberField.discr F).natAbs *
+    ((∏ᶠ v : HeightOneSpectrum (𝓞 F), v.asIdeal.absNorm ^ n v : ℕ) : ℝ)
+
+private theorem analyticConductor_eq_arith_mul_arch (ψ : U[F]) :
+    heckeAnalyticConductor ψ =
+      arithConductor ψ * ∏ v : InfinitePlace F, localArchimedeanConductor ψ v := by
+  classical
+  unfold heckeAnalyticConductor arithConductor
+  dsimp only
+  congr 1
+  apply Finset.prod_congr rfl
+  intro v _
+  by_cases hv : v.IsReal
+  · simp [localArchimedeanConductor, localShift, hv]
+  · simp [localArchimedeanConductor, localShift, hv]
+
+private def conductorLevel (ψ : U[F]) (v : HeightOneSpectrum (𝓞 F)) : Set ℕ :=
+  {j | ∀ u : (v.adicCompletion F)ˣ, ‖u.val‖ = 1 →
+    ‖u.val - 1‖ ≤ (v.asIdeal.absNorm : ℝ) ^ (-(j : ℤ)) →
+      ψ (IdeleClassGroup.ofAdicCompletion (𝓞 F) F v u) = 1}
+
+private theorem conductorLevel_nonempty (ψ : U[F]) (v : HeightOneSpectrum (𝓞 F)) :
+    (conductorLevel ψ v).Nonempty := by
+  let η : (v.adicCompletion F)ˣ →ₜ* Circle := ψ.comp
+    ⟨IdeleClassGroup.ofAdicCompletion (𝓞 F) F v, continuous_ideleClass_ofAdicCompletion F v⟩
+  have harc : Circle.centeredArc (Real.pi / 2) ∈ 𝓝 (1 : Circle) := by
+    simpa using Circle.hasBasis_centeredArc_div_two_pow.mem_of_mem (i := 0) trivial
+  have hpre : η ⁻¹' Circle.centeredArc (Real.pi / 2) ∈ 𝓝 (1 : (v.adicCompletion F)ˣ) :=
+    η.continuous.continuousAt.preimage_mem_nhds (by
+      change Circle.centeredArc (Real.pi / 2) ∈ 𝓝 (η 1)
+      rwa [map_one])
+  rw [Units.isEmbedding_val₀.isInducing.nhds_eq_comap] at hpre
+  obtain ⟨W, hW, hsub⟩ := mem_comap.mp hpre
+  obtain ⟨r, hr, hball⟩ := Metric.mem_nhds_iff.mp hW
+  let q : ℝ := v.asIdeal.absNorm
+  have hq : 1 < q := by
+    dsimp only [q]
+    exact_mod_cast NumberField.HeightOneSpectrum.one_lt_absNorm v
+  obtain ⟨n, hn⟩ := exists_pow_lt_of_lt_one hr (inv_lt_one_of_one_lt₀ hq)
+  refine ⟨n, fun u hu hclose ↦ ?_⟩
+  change η u = 1
+  apply Circle.eq_one_of_forall_pow_mem_centeredArc_pi_div_two
+  intro k _
+  rw [← map_pow]
+  apply hsub
+  apply hball
+  change dist (u.val ^ k) 1 < r
+  rw [dist_eq_norm]
+  apply (local_unit_pow_bound u.val hu.le k).trans_lt
+  exact hclose.trans_lt (by simpa only [zpow_neg, zpow_natCast, inv_pow] using hn)
+
+private theorem arithConductor_one_le (ψ : U[F]) : 1 ≤ arithConductor ψ := by
+  unfold arithConductor
+  apply one_le_mul_of_one_le_of_one_le
+  · exact Nat.one_le_cast.mpr (Int.natAbs_pos.mpr (NumberField.discr_ne_zero F))
+  · exact Nat.one_le_cast.mpr (one_le_finprod fun v ↦
+      one_le_pow₀ (NumberField.HeightOneSpectrum.one_lt_absNorm v).le)
+
+private theorem heckeGammaFactor_eventually_punctured_ne_zero (ψ : U[F]) (s : ℂ) :
+    ∀ᶠ z in 𝓝[≠] s, heckeGammaFactor ψ z ≠ 0 := by
+  let B (z : ℂ) := (heckeGammaFactor ψ z)⁻¹
+  have hB := differentiable_inv_heckeGammaFactor ψ
+  have h2 : meromorphicOrderAt B 2 = 0 :=
+    ((hB.analyticAt 2).meromorphicNFAt.meromorphicOrderAt_eq_zero_iff).mpr
+      (inv_ne_zero (heckeGammaFactor_ne_zero_of_re_pos ψ (by norm_num)))
+  have hM : MeromorphicOn B univ := fun z _ ↦ (hB.analyticAt z).meromorphicAt
+  have htop : meromorphicOrderAt B s ≠ ⊤ := fun h ↦ by
+    have h' := hM.meromorphicOrderAt_eq_top_of_isPreconnected isPreconnected_univ
+      (mem_univ s) (mem_univ 2) h
+    rw [h2] at h'
+    exact WithTop.zero_ne_top h'
+  filter_upwards [(meromorphicOrderAt_ne_top_iff_eventually_ne_zero (hM s (mem_univ s))).mp htop]
+    with z hz
+  exact fun h ↦ hz (by simp [B, h])
+
+/-- Express the finite normal-form continuation using the completed continuation. -/
+private theorem finiteL_eq_from_completion (ψ : U[F]) (L Λ : ℂ → ℂ)
+    (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL ψ s)
+    (hΛ : MeromorphicNFOn Λ univ) (hS : ∀ s : halfPlane, Λ s = completedHeckeL ψ s) :
+    L = toMeromorphicNFOn (fun s ↦ (heckeGammaFactor ψ s)⁻¹ * Λ s) univ := by
+  let L' (s : ℂ) := (heckeGammaFactor ψ s)⁻¹ * Λ s
+  have hGamma := differentiable_inv_heckeGammaFactor ψ
+  have hm : MeromorphicOn L' univ := fun z hz ↦
+    (hGamma.analyticAt z).meromorphicAt.mul (hΛ hz).meromorphicAt
+  apply finiteHeckeL_zeroFreeRegion_unique hL (meromorphicNFOn_toMeromorphicNFOn _ _)
+  intro z hz
+  let w : halfPlane := ⟨z, hz⟩
+  have hγ := heckeGammaFactor_ne_zero_of_re_pos ψ (zero_lt_one.trans hz)
+  have hNF : MeromorphicNFAt L' z :=
+    (meromorphicNFAt_mul_iff_right (hGamma.analyticAt z) (inv_ne_zero hγ)).mpr
+      (hΛ (mem_univ z))
+  rw [hSeries w, toMeromorphicNFOn_eq_toMeromorphicNFAt hm (mem_univ z),
+    toMeromorphicNFAt_eq_self.mpr hNF]
+  change finiteHeckeL ψ w = (heckeGammaFactor ψ z)⁻¹ * Λ w
+  rw [hS w, completedHeckeL, finiteHeckeL, ← mul_assoc, inv_mul_cancel₀ hγ, one_mul]
+
+/-- The arithmetic conductor in the completed functional equation, expressed as a real logarithm. -/
+private theorem log_arithConductor (ψ : U[F]) :
+    Real.log (arithConductor ψ) = Real.log ((NumberField.discr F).natAbs : ℝ) +
+      ∑ᶠ v : HeightOneSpectrum (𝓞 F),
+        Real.log (v.asIdeal.absNorm : ℝ) * ((sInf (conductorLevel ψ v) : ℕ) : ℝ) := by
+  classical
+  let q (v : HeightOneSpectrum (𝓞 F)) := v.asIdeal.absNorm ^ sInf (conductorLevel ψ v)
+  have hq (v : HeightOneSpectrum (𝓞 F)) : 1 ≤ q v :=
+    one_le_pow₀ (NumberField.HeightOneSpectrum.one_lt_absNorm v).le
+  have hcast : ((∏ᶠ v, q v : ℕ) : ℝ) = ∏ᶠ v, (q v : ℝ) :=
+    (Nat.castRingHom ℝ).toMonoidHom.map_finprod_of_injective Nat.cast_injective q
+  have hdisc : ((NumberField.discr F).natAbs : ℝ) ≠ 0 :=
+    Nat.cast_ne_zero.mpr (Int.natAbs_ne_zero.mpr (NumberField.discr_ne_zero F))
+  have hprod : (0 : ℝ) < ∏ᶠ v, (q v : ℝ) := by
+    have h : 1 ≤ ∏ᶠ v, (q v : ℝ) := one_le_finprod fun v ↦ by exact_mod_cast hq v
+    linarith
+  change Real.log ((NumberField.discr F).natAbs * ((∏ᶠ v, q v : ℕ) : ℝ)) = _
+  rw [hcast, Real.log_mul hdisc hprod.ne', Real.log_finprod (fun v ↦ by exact_mod_cast (zero_lt_one.trans_le (hq v)))]
+  congr 1
+  apply finsum_congr
+  intro v
+  simp only [q, Nat.cast_pow, Real.log_pow, mul_comm]
+
+private theorem finiteL_functionalEquation_arith (ψ : U[F]) (L Ldual : ℂ → ℂ)
+    (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL ψ s)
+    (hDual : MeromorphicNFOn Ldual univ) (hDualS : ∀ s : halfPlane, Ldual s = finiteHeckeL ψ⁻¹ s) :
+    ∃ w : Circle, ∀ s : ℂ, L =ᶠ[𝓝[≠] s] fun z ↦ (w : ℂ) *
+      (arithConductor ψ : ℂ) ^ (1 / 2 - z) *
+      (heckeGammaFactor ψ⁻¹ (1 - z) / heckeGammaFactor ψ z) * Ldual (1 - z) := by
+  obtain ⟨Λ, hΛ, hΛS⟩ := completedHeckeL_exists_continuation ψ
+  obtain ⟨Λdual, hΛdual, hΛDualS⟩ := completedHeckeL_exists_continuation ψ⁻¹
+  let n (v : HeightOneSpectrum (𝓞 F)) := sInf (conductorLevel ψ v)
+  have hn (v : HeightOneSpectrum (𝓞 F)) : IsLeast (conductorLevel ψ v) (n v) :=
+    ⟨Nat.sInf_mem (conductorLevel_nonempty ψ v), fun _ h ↦ Nat.sInf_le h⟩
+  obtain ⟨C, hC, hFE⟩ :=
+    completedHeckeL_continuation_conductor_of_isLeast ψ Λ Λdual hΛ hΛS hΛdual hΛDualS n hn
+  have hC0 : C ≠ 0 := norm_ne_zero_iff.mp (by rw [hC]; norm_num)
+  let w : Circle := ⟨C⁻¹, mem_sphere_zero_iff_norm.mpr (by rw [norm_inv, hC, inv_one])⟩
+  have hQ : 0 < arithConductor ψ := zero_lt_one.trans_le (arithConductor_one_le ψ)
+  let A : ℂ := Real.log (arithConductor ψ)
+  have hEq (z : ℂ) : Λ z = (w : ℂ) * (arithConductor ψ : ℂ) ^ (1 / 2 - z) * Λdual (1 - z) := by
+    have he : Λdual (1 - z) = C * Complex.exp (A * (z - 1 / 2)) * Λ z := by
+      simpa only [A, log_arithConductor] using hFE z
+    rw [he, Complex.cpow_def_of_ne_zero (Complex.ofReal_ne_zero.mpr hQ.ne'),
+      ← Complex.ofReal_log hQ.le]
+    change Λ z = (C⁻¹ * Complex.exp (A * (1 / 2 - z))) *
+      (C * Complex.exp (A * (z - 1 / 2)) * Λ z)
+    rw [← mul_assoc, mul_mul_mul_comm, inv_mul_cancel₀ hC0, one_mul,
+      ← Complex.exp_add, show A * (1 / 2 - z) + A * (z - 1 / 2) = 0 by ring,
+      Complex.exp_zero, one_mul]
+  have hP (s : ℂ) (χ : U[F]) (U V : ℂ → ℂ) (hU : MeromorphicNFOn U univ)
+      (hUs : ∀ z : halfPlane, U z = finiteHeckeL χ z) (hV : MeromorphicNFOn V univ)
+      (hVs : ∀ z : halfPlane, V z = completedHeckeL χ z) :
+      U =ᶠ[𝓝[≠] s] fun z ↦ (heckeGammaFactor χ z)⁻¹ * V z := by
+    have hM : MeromorphicOn (fun z ↦ (heckeGammaFactor χ z)⁻¹ * V z) univ := fun z hz ↦
+      ((differentiable_inv_heckeGammaFactor χ).analyticAt z).meromorphicAt.mul (hV hz).meromorphicAt
+    rw [finiteL_eq_from_completion χ U V hU hUs hV hVs]
+    exact hM.toMeromorphicNFOn_eq_self_on_nhdsNE (mem_univ s)
+  refine ⟨w, fun s ↦ ?_⟩
+  have hReflect : Tendsto (fun z : ℂ ↦ 1 - z) (𝓝[≠] s) (𝓝[≠] (1 - s)) := by
+    refine tendsto_nhdsWithin_iff.mpr ⟨?_, ?_⟩
+    · exact (continuous_const.sub continuous_id).continuousAt.tendsto.mono_left nhdsWithin_le_nhds
+    · filter_upwards [self_mem_nhdsWithin (s := ({s} : Set ℂ)ᶜ)] with z hz
+      simpa using hz
+  filter_upwards [hP s ψ L Λ hL hSeries hΛ hΛS,
+    hReflect.eventually (hP (1 - s) ψ⁻¹ Ldual Λdual hDual hDualS hΛdual hΛDualS),
+    hReflect.eventually (heckeGammaFactor_eventually_punctured_ne_zero ψ⁻¹ (1 - s))]
+    with z hl hr hg
+  change Ldual (1 - z) = (heckeGammaFactor ψ⁻¹ (1 - z))⁻¹ * Λdual (1 - z) at hr
+  change heckeGammaFactor ψ⁻¹ (1 - z) ≠ 0 at hg
+  have hD : Λdual (1 - z) = heckeGammaFactor ψ⁻¹ (1 - z) * Ldual (1 - z) := by
+    rw [hr, ← mul_assoc, mul_inv_cancel₀ hg, one_mul]
+  rw [hl, hEq z, hD]
+  simp only [div_eq_mul_inv]
+  ac_rfl
+
+private def clearFactor (ψ : U[F]) (s : ℂ) : ℂ :=
+  open Classical in if ψ = 1 then s * (s - 1) else 1
+
+private theorem clearFactor_differentiable (ψ : U[F]) : Differentiable ℂ (clearFactor ψ) := by
+  classical
+  by_cases h : ψ = 1
+  · have he : clearFactor ψ = fun s : ℂ ↦ s * (s - 1) := by
+      funext s
+      simp only [clearFactor, ite_eq_left h]
+    rw [he]
+    fun_prop
+  · have he : clearFactor ψ = fun _ : ℂ ↦ 1 := by
+      funext s
+      simp only [clearFactor, ite_eq_right h]
+    rw [he]
+    fun_prop
+
+private theorem normalize_implies_nontriv_on_kernel (ψ : U[F]) (hψ : ψ ≠ 1)
+    (hNorm : ∀ u, ψ (QuotientGroup.mk (canonicalIdeleNormSection F u)) = 1) :
+    ψ.toMonoidHom.comp (ideleClassNorm F).ker.subtype ≠ 1 := by
+  intro hker
+  apply hψ
+  ext1 g
+  let u := ideleClassNorm F g
+  let w : IdeleClassGroup (𝓞 F) F := QuotientGroup.mk (canonicalIdeleNormSection F u)
+  have hk : g / w ∈ (ideleClassNorm F).ker := by
+    apply MonoidHom.mem_ker.mpr
+    rw [map_div, show ideleClassNorm F w = u from canonicalIdeleNormSection_rightInverse F u,
+      show ideleClassNorm F g = u from rfl, div_self']
+  have hk1 : ψ (g / w) = 1 :=
+    DFunLike.congr_fun hker (⟨_, hk⟩ : (ideleClassNorm F).ker)
+  rw [map_div, hNorm u, div_one] at hk1
+  exact hk1
+
+private theorem finiteL_cleared_differentiable (ψ : U[F])
+    (hNorm : ∀ u, ψ (QuotientGroup.mk (canonicalIdeleNormSection F u)) = 1)
+    (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL ψ s) :
+    Differentiable ℂ (toMeromorphicNFOn (fun s ↦ clearFactor ψ s * L s) univ) := by
+  classical
+  obtain ⟨Λ, hΛ, hS⟩ := completedHeckeL_exists_continuation ψ
+  let L' (s : ℂ) := (heckeGammaFactor ψ s)⁻¹ * Λ s
+  have hGamma := differentiable_inv_heckeGammaFactor ψ
+  have hM : MeromorphicOn L' univ := fun z hz ↦
+    (hGamma.analyticAt z).meromorphicAt.mul (hΛ hz).meromorphicAt
+  have hLL : L = toMeromorphicNFOn L' univ :=
+    finiteL_eq_from_completion ψ L Λ hL hSeries hΛ hS
+  let A (s : ℂ) := clearFactor ψ s * L s
+  have hP : MeromorphicOn A univ := fun s hs ↦
+    ((clearFactor_differentiable ψ).analyticAt s).meromorphicAt.mul (hL hs).meromorphicAt
+  intro s
+  apply AnalyticAt.differentiableAt
+  apply (meromorphicNFOn_toMeromorphicNFOn _ _ (mem_univ s)).meromorphicOrderAt_nonneg_iff_analyticAt.mp
+  rw [meromorphicOrderAt_toMeromorphicNFOn hP (mem_univ s)]
+  rw [show meromorphicOrderAt A s =
+    meromorphicOrderAt (clearFactor ψ) s + meromorphicOrderAt L s from
+      meromorphicOrderAt_mul ((clearFactor_differentiable ψ).analyticAt s).meromorphicAt
+        (hL (mem_univ s)).meromorphicAt,
+    hLL, meromorphicOrderAt_toMeromorphicNFOn hM (mem_univ s),
+    show meromorphicOrderAt L' s =
+      meromorphicOrderAt (fun z ↦ (heckeGammaFactor ψ z)⁻¹) s + meromorphicOrderAt Λ s from
+        meromorphicOrderAt_mul (hGamma.analyticAt s).meromorphicAt (hΛ (mem_univ s)).meromorphicAt]
+  have ha := (hGamma.analyticAt s).meromorphicOrderAt_nonneg
+  have hb := ((clearFactor_differentiable ψ).analyticAt s).meromorphicOrderAt_nonneg
+  by_cases h : ψ = 1
+  · subst ψ
+    by_cases hx : s = 0 ∨ s = 1
+    · have hz : clearFactor (1 : U[F]) s = 0 := by rcases hx with rfl | rfl <;> simp [clearFactor]
+      have hpos : 0 < meromorphicOrderAt (clearFactor (1 : U[F])) s :=
+        lt_of_le_of_ne hb (fun h₀ ↦ by
+          have hn := ((clearFactor_differentiable (1 : U[F])).analyticAt s).meromorphicNFAt
+          exact (hn.meromorphicOrderAt_eq_zero_iff.mp h₀.symm) hz)
+      have hg : (1 : WithTop ℤ) ≤ meromorphicOrderAt (clearFactor (1 : U[F])) s := by
+        cases ho : meromorphicOrderAt (clearFactor (1 : U[F])) s with
+        | top => simp
+        | coe i =>
+          rw [ho] at hpos
+          exact_mod_cast (show (0 : ℤ) < i from WithTop.coe_lt_coe.mp hpos)
+      have hl : meromorphicOrderAt Λ s = -1 := by
+        rcases hx with rfl | rfl
+        · exact completedHeckeL_one_order_zero Λ hΛ hS
+        · exact completedHeckeL_one_order_one Λ hΛ hS
+      rw [hl]
+      calc
+        0 = (1 : WithTop ℤ) + (0 + (-1)) := by decide
+        _ ≤ _ := add_le_add hg (add_le_add ha le_rfl)
+    · have hh := completedHeckeL_one_analyticOnNhd Λ hΛ hS s (by simpa using hx)
+      exact add_nonneg hb (add_nonneg ha hh.meromorphicOrderAt_nonneg)
+  · have hh := completedHeckeL_continuation_entire ψ Λ hΛ hS
+      (normalize_implies_nontriv_on_kernel ψ h hNorm)
+    exact add_nonneg hb (add_nonneg ha (hh.analyticAt s).meromorphicOrderAt_nonneg)
+
+private theorem clearedL_apply (ψ : U[F]) (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ)
+    (s : ℂ) (hs : s ≠ 0) (hs' : s ≠ 1) :
+    toMeromorphicNFOn (fun s ↦ clearFactor ψ s * L s) univ s = clearFactor ψ s * L s := by
+    classical
+    have hD := (clearFactor_differentiable ψ).analyticAt s
+    have hne : clearFactor ψ s ≠ 0 := by
+      by_cases h : ψ = 1
+      · exact (show clearFactor ψ s = s * (s - 1) by simp [clearFactor, h]) ▸
+          mul_ne_zero hs (sub_ne_zero.mpr hs')
+      · simp [clearFactor, h]
+    have hm : MeromorphicOn (fun s ↦ clearFactor ψ s * L s) univ := fun w hw ↦
+      ((clearFactor_differentiable ψ).analyticAt w).meromorphicAt.mul (hL hw).meromorphicAt
+    have hn : MeromorphicNFAt (fun s ↦ clearFactor ψ s * L s) s :=
+      (meromorphicNFAt_mul_iff_right (f := L) hD hne).mpr (hL (mem_univ s))
+    rw [toMeromorphicNFOn_eq_toMeromorphicNFAt hm (mem_univ s), toMeromorphicNFAt_eq_self.mpr hn]
+
+private theorem finiteL_cleared_log_growth (ψ : U[F])
+    (hNorm : ∀ u, ψ (QuotientGroup.mk (canonicalIdeleNormSection F u)) = 1)
+    (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL ψ s) :
+    let G := toMeromorphicNFOn (fun s ↦ clearFactor ψ s * L s) univ
+    ∀ s : ℂ, -(1 / 2 : ℝ) ≤ s.re → s.re ≤ 7 / 2 →
+      ‖G s‖ ≤ 4 * heckeAnalyticConductor ψ *
+        Real.exp ((2 * ∑' p : ℕ, (p : ℝ) ^ (-(3 / 2 : ℝ))) * (Module.finrank ℚ F : ℝ)) *
+        (2 * ‖s + 4‖) ^ (Module.finrank ℚ F + 2) := by
+  classical
+  let G := toMeromorphicNFOn (fun s ↦ clearFactor ψ s * L s) univ
+  let d := Module.finrank ℚ F
+  let E := Real.exp ((2 * ∑' p : ℕ, (p : ℝ) ^ (-(3 / 2 : ℝ))) * (d : ℝ))
+  let Q := heckeAnalyticConductor ψ
+  have hQ : 1 ≤ Q := one_le_analyticConductor ψ
+  have hClear (s : ℂ) (h₁ : -(1 / 2 : ℝ) ≤ s.re) (h₂ : s.re ≤ 7 / 2) :
+      ‖clearFactor ψ s‖ ≤ (2 * (|s.im| + 3)) ^ 2 := by
+    have habs₁ : |s.re| ≤ 7 / 2 := abs_le.mpr ⟨by linarith, h₂⟩
+    have habs₂ : |s.re - 1| ≤ 7 / 2 := abs_le.mpr ⟨by linarith, by linarith⟩
+    have hns : ‖s‖ ≤ 2 * (|s.im| + 3) := by
+      linarith [Complex.norm_le_abs_re_add_abs_im s, abs_nonneg s.im]
+    have hns' : ‖s - 1‖ ≤ 2 * (|s.im| + 3) := by
+      have hu := Complex.norm_le_abs_re_add_abs_im (s - 1)
+      simp only [Complex.sub_re, Complex.one_re, Complex.sub_im, Complex.one_im, sub_zero] at hu
+      linarith [abs_nonneg s.im]
+    by_cases h : ψ = 1
+    · rw [clearFactor, ite_eq_left h, norm_mul, pow_two]
+      exact mul_le_mul hns hns' (norm_nonneg _) (by positivity)
+    · rw [clearFactor, ite_eq_right h, norm_one]
+      exact one_le_pow₀ (by linarith [abs_nonneg s.im])
+  have hPow (s : ℂ) (h₁ : -(1 / 2 : ℝ) ≤ s.re) (h₂ : s.re ≤ 7 / 2)
+      (hs : s ≠ 0) (hs' : s ≠ 1) (D : ℝ) (hD : ‖L s‖ ≤ D * (|s.im| + 3) ^ d) :
+      ‖G s‖ ≤ (4 * D) * (|s.im| + 3) ^ (d + 2) := by
+    dsimp only [G]
+    rw [clearedL_apply ψ L hL s hs hs', norm_mul, pow_add]
+    refine (mul_le_mul (hClear s h₁ h₂) hD (norm_nonneg _) (by positivity)).trans_eq ?_
+    ring
+  have hE : 0 ≤ E := (Real.exp_pos _).le
+  have hRight (s : ℂ) (hs : s.re = 7 / 2) : ‖G s‖ ≤ (4 * Q * E) * (|s.im| + 3) ^ (d + 2) := by
+    have h2 : 3 / 2 ≤ s.re := by rw [hs]; norm_num
+    have hc : 1 < s.re := by linarith
+    let w : halfPlane := ⟨s, hc⟩
+    have hS := (finiteHeckeL_zeroFreeRegion_euler F ψ w (y := 3 / 2) (by norm_num) h2).1
+    have hl : ‖L s‖ ≤ E := by
+      rw [hSeries w]
+      exact hS.trans (dedekindZeta_norm_le_exp_finrank (3 / 2) le_rfl)
+    have hB : ‖L s‖ ≤ Q * E * (|s.im| + 3) ^ d := by
+      calc
+        _ ≤ Q * E := hl.trans (le_mul_of_one_le_left hE hQ)
+        _ ≤ _ := le_mul_of_one_le_right (by positivity) (one_le_pow₀ (by linarith [abs_nonneg s.im]))
+    have hs0 : s ≠ 0 := fun h ↦ by norm_num [h] at hs
+    have hs1 : s ≠ 1 := fun h ↦ by norm_num [h] at hs
+    simpa only [mul_assoc] using hPow s (by linarith) hs.le hs0 hs1 (Q * E) hB
+  have hG := finiteL_cleared_differentiable ψ hNorm L hL hSeries
+  have hLeft (s : ℂ) (hs : s.re = -(1 / 2 : ℝ)) : ‖G s‖ ≤ (4 * Q * E) * (|s.im| + 3) ^ (d + 2) := by
+    obtain ⟨Ldual, hDual, hDualS⟩ := finiteHeckeL_exists_continuation ψ⁻¹
+    obtain ⟨w, hw⟩ := finiteL_functionalEquation_arith ψ L Ldual hL hSeries hDual hDualS
+    let line (t : ℝ) : ℂ := ⟨-(1 / 2), t⟩
+    have he : line s.im = s := Complex.ext (by simpa only [line] using hs.symm) rfl
+    have hc : Continuous line := by
+      have h : line = fun t : ℝ ↦ (-(1 / 2) : ℝ) + (t : ℂ) * Complex.I := by
+        funext t
+        apply Complex.ext <;> simp [line, Complex.mul_re, Complex.mul_im]
+      rw [h]
+      fun_prop
+    have ht : Tendsto line (𝓝[≠] s.im) (𝓝[≠] s) := by
+      refine tendsto_nhdsWithin_iff.mpr ⟨?_, ?_⟩
+      · rw [← he]
+        exact (hc.tendsto s.im).mono_left nhdsWithin_le_nhds
+      · filter_upwards [self_mem_nhdsWithin (s := ({s.im} : Set ℝ)ᶜ)] with t ht
+        exact fun h ↦ ht (congrArg Complex.im h)
+    have hArith : 0 < arithConductor ψ := by
+      unfold arithConductor
+      apply mul_pos
+      · exact Nat.cast_pos.mpr (Int.natAbs_pos.mpr (NumberField.discr_ne_zero F))
+      · apply zero_lt_one.trans_le
+        exact Nat.one_le_cast.mpr (one_le_finprod fun v ↦
+          one_le_pow₀ (NumberField.HeightOneSpectrum.one_lt_absNorm v).le)
+    have hev : ∀ᶠ t in 𝓝[≠] s.im, ‖G (line t)‖ ≤ (4 * Q * E) * (|t| + 3) ^ (d + 2) := by
+      filter_upwards [ht.eventually (hw s),
+        ht.eventually (heckeGammaFactor_eventually_punctured_ne_zero ψ s)] with t ht₁ ht₂
+      set z := line t
+      have hre : z.re = -(1 / 2 : ℝ) := rfl
+      have hre' : (1 - z).re = 3 / 2 := by simp [Complex.sub_re, hre]; norm_num
+      have hR : 1 < (1 - z).re := by rw [hre']; norm_num
+      let u : halfPlane := ⟨1 - z, hR⟩
+      have hD : ‖Ldual (1 - z)‖ ≤ E := by
+        rw [hDualS u]
+        exact (finiteHeckeL_zeroFreeRegion_euler F ψ⁻¹ u (y := 3 / 2) (by norm_num) hre'.ge).1.trans
+          (dedekindZeta_norm_le_exp_finrank (3 / 2) le_rfl)
+      have hLz : ‖L z‖ ≤ Q * E * (|z.im| + 3) ^ d := by
+        rw [ht₁, norm_mul, norm_mul, norm_mul, Circle.norm_coe, one_mul,
+          Complex.norm_cpow_eq_rpow_re_of_pos hArith,
+          show ((1 / 2 : ℂ) - z).re = 1 by simp [Complex.sub_re, hre]; norm_num, Real.rpow_one]
+        have hγ := gammaRatio_le_archimedeanConductor ψ z hre ht₂
+        have hArch : 0 ≤ ∏ v : InfinitePlace F, localArchimedeanConductor ψ v := by
+          apply Finset.prod_nonneg
+          intro v _
+          unfold localArchimedeanConductor
+          split <;> positivity
+        rw [show Q = _ from analyticConductor_eq_arith_mul_arch ψ]
+        calc
+          _ ≤ (arithConductor ψ *
+              ((∏ v : InfinitePlace F, localArchimedeanConductor ψ v) * (|z.im| + 3) ^ d)) * E :=
+            mul_le_mul (mul_le_mul_of_nonneg_left hγ hArith.le) hD (norm_nonneg _)
+              (mul_nonneg hArith.le (mul_nonneg hArch (by positivity)))
+          _ = _ := by ring
+      have h0 : z ≠ 0 := fun h ↦ by
+        have hh := congrArg Complex.re h
+        rw [hre] at hh
+        norm_num at hh
+      have h1 : z ≠ 1 := fun h ↦ by
+        have hh := congrArg Complex.re h
+        rw [hre] at hh
+        norm_num at hh
+      simpa only [mul_assoc] using hPow z hre.ge (by linarith) h0 h1 (Q * E) hLz
+    have hT := (hG.continuous.comp hc).norm.continuousAt (x := s.im)
+    rw [← he]
+    have hT' : Continuous (fun t : ℝ ↦ (4 * Q * E) * (|t| + 3) ^ (d + 2)) := by fun_prop
+    exact le_of_tendsto_of_tendsto (hT.tendsto.mono_left nhdsWithin_le_nhds)
+      (hT'.continuousAt.tendsto.mono_left nhdsWithin_le_nhds) hev
+  obtain ⟨D, hD, hLexp⟩ := finiteHeckeL_continuation_isBigO_exp ψ L hL hSeries
+    (-(1 / 2 : ℝ)) (7 / 2) (by norm_num)
+  let l := atHeight ⊓ 𝓟 (Complex.re ⁻¹' Icc (-(1 / 2 : ℝ)) (7 / 2))
+  have hHeight : Tendsto (fun s : ℂ ↦ |s.im|) l atTop := tendsto_inf_left tendsto_comap
+  have hGexp : G =O[l] fun s ↦ Real.exp ((D + 1) * |s.im|) := by
+    obtain ⟨C, hCpos, hC'⟩ := Asymptotics.isBigO_iff'.mp hLexp
+    refine Asymptotics.IsBigO.of_bound (256 * C) ?_
+    have hRe : ∀ᶠ s : ℂ in l, s.re ∈ Icc (-(1 / 2 : ℝ)) (7 / 2) :=
+      eventually_inf_principal.mpr (Eventually.of_forall fun _ hs ↦ hs)
+    filter_upwards [hHeight.eventually_ge_atTop 1, hRe, hC'] with s ht hre hb
+    have h0 : s ≠ 0 := fun h ↦ by norm_num [h] at ht
+    have h1 : s ≠ 1 := fun h ↦ by norm_num [h] at ht
+    dsimp only [G]
+    rw [clearedL_apply ψ L hL s h0 h1, norm_mul, Real.norm_of_nonneg (Real.exp_nonneg _)]
+    rw [Real.norm_of_nonneg (Real.exp_nonneg _)] at hb
+    have hClear' : ‖clearFactor ψ s‖ ≤ 256 * Real.exp |s.im| := by
+      refine (hClear s hre.1 hre.2).trans ?_
+      have hsq : |s.im| ^ 2 ≤ 2 * Real.exp |s.im| := by
+        have h := Real.quadratic_le_exp_of_nonneg (abs_nonneg s.im)
+        linarith
+      have hX : 2 * (|s.im| + 3) ≤ 8 * |s.im| := by linarith
+      calc
+        _ ≤ (8 * |s.im|) ^ 2 := pow_le_pow_left₀ (by positivity) hX 2
+        _ ≤ _ := by nlinarith [Real.exp_pos |s.im|]
+    calc
+      _ ≤ (256 * Real.exp |s.im|) * (C * Real.exp (D * |s.im|)) :=
+        mul_le_mul hClear' hb (norm_nonneg _) (by positivity)
+      _ = _ := by rw [add_mul, one_mul, Real.exp_add]; ring
+  dsimp only
+  intro s h₁ h₂
+  have h := polynomial_bound_on_closed_strip G hG (D + 1) (4 * Q * E)
+    (mul_nonneg (mul_nonneg (by norm_num) (zero_le_one.trans hQ)) hE) (d + 2) hGexp (fun z hz ↦ hz.elim (hLeft z) (hRight z)) s h₁ h₂
+  change ‖G s‖ ≤ 4 * Q * E * (2 * ‖s + 4‖) ^ (d + 2)
+  simpa only [mul_pow, mul_assoc] using h
+
+private theorem initialC0_nonneg :
+    0 ≤ 2 * ∑' p : ℕ, (p : ℝ) ^ (-(3 / 2 : ℝ)) :=
+  mul_nonneg (by norm_num) (tsum_nonneg fun _ ↦ by positivity)
+
+private theorem initial_ball_bound (t : ℝ) (s : ℂ)
+    (hs : s ∈ Metric.closedBall (⟨2, t⟩ : ℂ) (3 / 2)) :
+    -(1 / 2 : ℝ) ≤ s.re ∧ s.re ≤ 7 / 2 ∧ 2 * ‖s + 4‖ ≤ 6 * (|t| + 3) := by
+  rw [Metric.mem_closedBall, Complex.dist_eq] at hs
+  have hre := (Complex.abs_re_le_norm (s - ⟨2, t⟩)).trans hs
+  have him := (Complex.abs_im_le_norm (s - ⟨2, t⟩)).trans hs
+  simp only [Complex.sub_re, Complex.sub_im] at hre him
+  have hre' := abs_le.mp hre
+  refine ⟨by linarith, by linarith, ?_⟩
+  have hnorm := Complex.norm_le_abs_re_add_abs_im (s + 4)
+  rw [Complex.add_re, Complex.add_im, Complex.re_ofNat, Complex.im_ofNat, add_zero,
+    abs_of_nonneg (by linarith)] at hnorm
+  linarith [abs_sub_abs_le_abs_sub s.im t, abs_nonneg t]
+
+private theorem initial_log_bound (Q : ℝ) (hQ : 1 ≤ Q) (d : ℕ) (hd : 1 ≤ d) (t : ℝ) :
+    let C₀ := 2 * ∑' p : ℕ, (p : ℝ) ^ (-(3 / 2 : ℝ))
+    let E := Real.exp (C₀ * (d : ℝ))
+    Real.log (4 * Q * E ^ 2 * (6 * (|t| + 3)) ^ (d + 2)) ≤
+      (12 + 2 * C₀ / Real.log 3) * ((d : ℝ) * Real.log (Q * (|t| + 3))) := by
+  let C₀ := 2 * ∑' p : ℕ, (p : ℝ) ^ (-(3 / 2 : ℝ))
+  let Y := |t| + 3
+  let H := Real.log (Q * Y)
+  have hY : 3 ≤ Y := le_add_of_nonneg_left (abs_nonneg t)
+  have hQ0 : 0 < Q := by linarith
+  have hY0 : 0 < Y := by linarith
+  have hQY : Y ≤ Q * Y := le_mul_of_one_le_left hY0.le hQ
+  have hl : 0 < Real.log 3 := Real.log_pos (by norm_num)
+  have hlog : Real.log 3 ≤ H := Real.log_le_log (by norm_num) (hY.trans hQY)
+  have hH : 0 ≤ H := hl.le.trans hlog
+  have hd' : 1 ≤ (d : ℝ) := by exact_mod_cast hd
+  have hlogY : Real.log Y ≤ H := Real.log_le_log hY0 hQY
+  have hlogQ : Real.log Q ≤ H := Real.log_le_log hQ0 (le_mul_of_one_le_right hQ0.le (by linarith))
+  have hlog4 : Real.log 4 ≤ 2 * H := by
+    rw [show 2 * H = Real.log ((Q * Y) ^ 2) by simp only [H, Real.log_pow]; norm_num]
+    exact Real.log_le_log (by norm_num) (by nlinarith [hY.trans hQY])
+  have hlog6 : Real.log 6 ≤ 2 * H := by
+    rw [show 2 * H = Real.log ((Q * Y) ^ 2) by simp only [H, Real.log_pow]; norm_num]
+    exact Real.log_le_log (by norm_num) (by nlinarith [hY.trans hQY])
+  have hlog3Y : Real.log (6 * Y) ≤ 3 * H := by
+    rw [Real.log_mul (by norm_num) hY0.ne']
+    linarith
+  have hExtra : 2 * (C₀ * (d : ℝ)) ≤ (2 * C₀ / Real.log 3) * ((d : ℝ) * H) := by
+    have hnonneg : 0 ≤ 2 * C₀ / Real.log 3 := div_nonneg (mul_nonneg (by norm_num) initialC0_nonneg) hl.le
+    calc
+      _ = (2 * C₀ / Real.log 3) * ((d : ℝ) * Real.log 3) := by field_simp
+      _ ≤ _ := mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hlog (Nat.cast_nonneg _)) hnonneg
+  change Real.log (4 * Q * Real.exp (C₀ * (d : ℝ)) ^ 2 * (6 * Y) ^ (d + 2)) ≤ _
+  rw [Real.log_mul (by positivity : 4 * Q * Real.exp (C₀ * (d : ℝ)) ^ 2 ≠ 0)
+    (by positivity : (6 * Y) ^ (d + 2) ≠ 0),
+    Real.log_mul (by positivity : 4 * Q ≠ 0) (by positivity : Real.exp (C₀ * (d : ℝ)) ^ 2 ≠ 0),
+    Real.log_mul (by norm_num) hQ0.ne', Real.log_pow, Real.log_exp, Real.log_pow, Nat.cast_add]
+  have hDH := le_mul_of_one_le_left hH hd'
+  have hcomb : ((d : ℝ) + 2) * Real.log (6 * Y) ≤ 9 * ((d : ℝ) * H) := by
+    calc
+      _ ≤ ((d : ℝ) + 2) * (3 * H) :=
+        mul_le_mul_of_nonneg_left hlog3Y (by positivity)
+      _ ≤ (3 * (d : ℝ)) * (3 * H) :=
+        mul_le_mul_of_nonneg_right (by linarith) (by positivity)
+      _ = _ := by ring
+  change Real.log 4 + Real.log Q + (2 : ℝ) * (C₀ * ↑d) +
+    (↑d + (2 : ℝ)) * Real.log (6 * Y) ≤ (12 + 2 * C₀ / Real.log 3) * (↑d * H)
+  rw [add_mul]
+  linarith
+
+private theorem initial_Landau (ψ : U[F])
+    (hNorm : ∀ u, ψ (QuotientGroup.mk (canonicalIdeleNormSection F u)) = 1)
+    (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hS : ∀ s : halfPlane, L s = finiteHeckeL ψ s)
+    (t σ : ℝ) (hσ : 1 < σ) (hσ' : σ ≤ 3 / 2)
+    (S : Finset ℂ) (hS' : ∀ s ∈ S, s ∈ Metric.closedBall (⟨2, t⟩ : ℂ) (5 / 4)) :
+    let G := toMeromorphicNFOn (fun s ↦ clearFactor ψ s * L s) univ
+    let C₀ := 2 * ∑' p : ℕ, (p : ℝ) ^ (-(3 / 2 : ℝ))
+    let C := landauConstant 1 (5 / 4) (11 / 8) (3 / 2) * (12 + 2 * C₀ / Real.log 3);
+    -(logDeriv G ⟨σ, t⟩).re ≤
+      -(∑ ρ ∈ S, ((analyticOrderNatAt G ρ : ℂ) / ((⟨σ, t⟩ : ℂ) - ρ)).re) +
+        C * ((Module.finrank ℚ F : ℝ) * Real.log (heckeAnalyticConductor ψ * (|t| + 3))) := by
+  classical
+  let d := Module.finrank ℚ F
+  let Q := heckeAnalyticConductor ψ
+  let C₀ := 2 * ∑' p : ℕ, (p : ℝ) ^ (-(3 / 2 : ℝ))
+  let E := Real.exp (C₀ * (d : ℝ))
+  let G := toMeromorphicNFOn (fun s ↦ clearFactor ψ s * L s) univ
+  let c : ℂ := ⟨2, t⟩
+  let z : ℂ := ⟨σ, t⟩
+  let B := 4 * Q * E ^ 2 * (6 * (|t| + 3)) ^ (d + 2)
+  have hE : 1 ≤ E := Real.one_le_exp (mul_nonneg initialC0_nonneg (Nat.cast_nonneg d))
+  have hE0 : 0 < E := by linarith
+  have hQ : 1 ≤ Q := one_le_analyticConductor ψ
+  have hB : 1 < B := by
+    have hY : 1 ≤ 6 * (|t| + 3) := by linarith [abs_nonneg t]
+    have hBe : 1 ≤ E ^ 2 * (6 * (|t| + 3)) ^ (d + 2) :=
+      one_le_mul_of_one_le_of_one_le (one_le_pow₀ hE) (one_le_pow₀ hY)
+    have hBQ : 4 ≤ 4 * Q := le_mul_of_one_le_right (by norm_num) hQ
+    have hB4 : 4 ≤ B := hBQ.trans (by
+      dsimp only [B]
+      rw [mul_assoc]
+      exact le_mul_of_one_le_right (show 0 ≤ 4 * Q by nlinarith) hBe)
+    linarith
+  have hc : ‖L c‖ ≤ ‖G c‖ := by
+    have hn₀ : c ≠ 0 := fun h ↦ by have := congrArg Complex.re h; norm_num [c] at this
+    have hn₁ : c ≠ 1 := fun h ↦ by have := congrArg Complex.re h; norm_num [c] at this
+    dsimp only [G]
+    rw [clearedL_apply ψ L hL c hn₀ hn₁, norm_mul]
+    apply le_mul_of_one_le_left (norm_nonneg _)
+    by_cases h : ψ = 1
+    · rw [clearFactor, ite_eq_left h, norm_mul]
+      apply one_le_mul_of_one_le_of_one_le
+      · exact (by norm_num [c] : (1 : ℝ) ≤ |c.re|).trans (Complex.abs_re_le_norm c)
+      · exact (by norm_num [c] : (1 : ℝ) ≤ |(c - 1).re|).trans (Complex.abs_re_le_norm (c - 1))
+    · simp [clearFactor, h]
+  have hRe (s : ℂ) (hs : 1 < s.re) : G s ≠ 0 := by
+    have hn₀ : s ≠ 0 := fun h ↦ by norm_num [h] at hs
+    have hn₁ : s ≠ 1 := fun h ↦ by norm_num [h] at hs
+    dsimp only [G]
+    rw [clearedL_apply ψ L hL s hn₀ hn₁]
+    refine mul_ne_zero ?_ (finiteHeckeL_logDeriv_hasSum_ideals ψ L hL hS ⟨s, hs⟩).2.1
+    by_cases h : ψ = 1
+    · simpa only [clearFactor, ite_eq_left h] using mul_ne_zero hn₀ (sub_ne_zero.mpr hn₁)
+    · simp [clearFactor, h]
+  have hc₀ : G c ≠ 0 := hRe c (by norm_num [c])
+  have hz₀ : G z ≠ 0 := hRe z hσ
+  let u : halfPlane := ⟨c, by norm_num [c]⟩
+  have he := (finiteHeckeL_zeroFreeRegion_euler F ψ u (y := 3 / 2) (by norm_num) (by norm_num [u, c])).2
+  have hlower : 1 ≤ ‖G c‖ * E := by
+    apply he.trans
+    rw [← hS u]
+    exact mul_le_mul hc (dedekindZeta_norm_le_exp_finrank (3 / 2) le_rfl)
+      (norm_nonneg _) (norm_nonneg _)
+  have hratio (s : ℂ) (hs : s ∈ Metric.closedBall c (3 / 2)) : ‖G s / G c‖ ≤ B := by
+    obtain ⟨hre₁, hre₂, hle⟩ := initial_ball_bound t s hs
+    rw [norm_div, div_le_iff₀ (norm_pos_iff.mpr hc₀)]
+    have hu := finiteL_cleared_log_growth ψ hNorm L hL hS s hre₁ hre₂
+    calc
+      _ ≤ 4 * Q * E * (6 * (|t| + 3)) ^ (d + 2) :=
+        hu.trans (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (by positivity) hle _)
+          (mul_nonneg (mul_nonneg (by norm_num) (by linarith)) hE0.le))
+      _ = (4 * Q * E * (6 * (|t| + 3)) ^ (d + 2)) * 1 := (mul_one _).symm
+      _ ≤ (4 * Q * E * (6 * (|t| + 3)) ^ (d + 2)) * (‖G c‖ * E) :=
+        mul_le_mul_of_nonneg_left hlower (by positivity)
+      _ = _ := by dsimp only [B]; ring
+  have hz : z ∈ Metric.closedBall c 1 := by
+    rw [Metric.mem_closedBall, Complex.dist_eq]
+    have h : z - c = ((σ - 2 : ℝ) : ℂ) := by
+      apply Complex.ext <;> simp [z, c]
+    rw [h, Complex.norm_real, Real.norm_eq_abs, abs_of_nonpos (by linarith)]
+    linarith
+  have hA : AnalyticOnNhd ℂ G (Metric.closedBall c (3 / 2)) :=
+    fun s _ ↦ (finiteL_cleared_differentiable ψ hNorm L hL hS).analyticAt s
+  have hL₁ := landau_neg_re_logDeriv_le hB (by norm_num) (by norm_num : 1 < (5 / 4 : ℝ))
+    (by norm_num : (5 / 4 : ℝ) < 11 / 8) (by norm_num) hA hc₀ hratio hz hz₀
+    (S : Set ℂ) (fun ρ _ hρ _ ↦ by
+      by_contra! hr
+      exact (hRe ρ (by change σ < ρ.re at hr; linarith)) hρ)
+  rw [inter_eq_right.mpr (fun s hs ↦ hS' s hs), finsum_mem_coe_finset] at hL₁
+  refine hL₁.trans ?_
+  have hBnd := initial_log_bound Q hQ d Module.finrank_pos t
+  have hK := landauConstant_pos (by norm_num : 0 < (1 : ℝ))
+    (by norm_num : (1 : ℝ) < 5 / 4) (by norm_num : (5 / 4 : ℝ) < 11 / 8)
+    (by norm_num : (11 / 8 : ℝ) < 3 / 2)
+  refine add_le_add le_rfl ?_
+  rw [mul_assoc]
+  exact mul_le_mul_of_nonneg_left hBnd hK.le
+
+-- Compare the conductor scales for the character, its square and the trivial character.
+private theorem conductorPowers_finiteMulSupport (ψ : U[F]) :
+    Function.HasFiniteMulSupport (fun v : HeightOneSpectrum (𝓞 F) ↦
+      v.asIdeal.absNorm ^ sInf (conductorLevel ψ v)) := by
+  let c := (⟨Circle.coeHom, continuous_subtype_val⟩ : Circle →ₜ* ℂ).comp ψ
+  have hcover : c ∈ ⋃ T : Finset (HeightOneSpectrum (𝓞 F)), (unramifiedOutside F T : Set _) := by
+    rw [iUnion_unramifiedOutside]
+    exact mem_univ _
+  obtain ⟨T, hT⟩ := mem_iUnion.mp hcover
+  apply T.finite_toSet.subset
+  intro v hv
+  by_contra hvT
+  have hzero : 0 ∈ conductorLevel ψ v := by
+    intro u hu _
+    have hunit : u ∈ (v.adicCompletionIntegers F).units :=
+      HeightOneSpectrum.adicCompletionIntegers.mem_units_iff_valued_eq_one.mpr
+        (Valued.toNormedField.norm_eq_one_iff.mp hu)
+    let u' := (v.adicCompletionIntegers F).toSubmonoid.unitsEquivUnitsType ⟨u, hunit⟩
+    exact Subtype.ext ((mem_unramifiedOutside_iff F T c).mp hT v hvT u')
+  apply hv
+  change v.asIdeal.absNorm ^ sInf (conductorLevel ψ v) = 1
+  rw [show sInf (conductorLevel ψ v) = 0 from Nat.eq_zero_of_le_zero (Nat.sInf_le hzero), pow_zero]
+
+private theorem arithConductor_sq_le (ψ : U[F]) : arithConductor (ψ ^ 2) ≤ arithConductor ψ := by
+  classical
+  change (NumberField.discr F).natAbs *
+    ((∏ᶠ v : HeightOneSpectrum (𝓞 F), v.asIdeal.absNorm ^ sInf (conductorLevel (ψ ^ 2) v) : ℕ) : ℝ)
+      ≤ (NumberField.discr F).natAbs *
+    ((∏ᶠ v : HeightOneSpectrum (𝓞 F), v.asIdeal.absNorm ^ sInf (conductorLevel ψ v) : ℕ) : ℝ)
+  apply mul_le_mul_of_nonneg_left _ (Nat.cast_nonneg _)
+  have hle (v : HeightOneSpectrum (𝓞 F)) : sInf (conductorLevel (ψ ^ 2) v) ≤
+      sInf (conductorLevel ψ v) := by
+    apply Nat.sInf_le
+    intro u hu hdist
+    let g := IdeleClassGroup.ofAdicCompletion (𝓞 F) F v u
+    have hv := (Nat.sInf_mem (conductorLevel_nonempty ψ v)) u hu hdist
+    change (ψ g) ^ (2 : ℕ) = 1
+    rw [show ψ g = 1 from hv, one_pow]
+  have h := finprod_le_finprod₀ (conductorPowers_finiteMulSupport (ψ ^ (2 : ℕ)))
+    (fun _ ↦ Nat.zero_le _) (conductorPowers_finiteMulSupport ψ) (fun v ↦
+      pow_le_pow_right₀ (NumberField.HeightOneSpectrum.one_lt_absNorm v).le (hle v))
+  exact_mod_cast h
+
+private theorem localRestriction_sq (ψ : U[F]) (v : InfinitePlace F)
+    (u : v.Completionˣ) :
+    infinitePlaceRestriction F v (ideleClassNormTwist (ψ ^ 2) 0) u =
+      (infinitePlaceRestriction F v (ideleClassNormTwist ψ 0) u) ^ 2 := by
+  let g := IdeleClassGroup.ofCompletion (𝓞 F) F v u
+  change ((ψ ^ 2) g : ℂ) * _ ^ (0 : ℂ) = ((ψ g : ℂ) * _ ^ (0 : ℂ)) ^ 2
+  simp only [Complex.cpow_zero, mul_one]
+  exact Circle.coe_pow (ψ g) 2
+
+private theorem archConductor_sq_le (ψ : U[F]) (v : InfinitePlace F) :
+    localArchimedeanConductor (ψ ^ 2) v ≤ (localArchimedeanConductor ψ v) ^ 2 := by
+  classical
+  by_cases hv : v.IsReal
+  · let a := (realHeckeCharacter_parameters ψ v hv).exists.choose
+    have ha := (realHeckeCharacter_parameters ψ v hv).exists.choose_spec
+    have hdata : (realHeckeCharacter_parameters (ψ ^ 2) v hv).exists.choose = (2 * a.1, 0) := by
+      apply (realHeckeCharacter_parameters (ψ ^ 2) v hv).unique
+        (realHeckeCharacter_parameters (ψ ^ 2) v hv).exists.choose_spec
+      refine ⟨by have h : a.1.re = 0 := ha.1; simp [Complex.mul_re, h], fun x ↦ ?_⟩
+      dsimp only
+      rw [localRestriction_sq, ha.2 x, mul_pow, Fin.val_zero, pow_zero, mul_one]
+      have he : (‖(x : ℝ)‖ : ℂ) ^ (2 * a.1) = ((‖(x : ℝ)‖ : ℂ) ^ a.1) ^ 2 := by
+        simpa only [Nat.cast_ofNat] using Complex.cpow_nat_mul (‖(x : ℝ)‖ : ℂ) 2 a.1
+      rw [he]
+      split <;> simp [← pow_mul, a]
+    simp only [localArchimedeanConductor, localShift, ite_eq_left hv, dite_eq_left hv, hdata,
+      Fin.val_zero, Nat.cast_zero, add_zero, norm_mul, show ‖(2 : ℂ)‖ = 2 by norm_num]
+    change 3 + 2 * ‖a.1‖ ≤ (3 + ‖a.1 + (a.2.val : ℂ)‖) ^ 2
+    have hb : ‖(a.2.val : ℂ)‖ ≤ 1 := by
+      rw [Complex.norm_natCast]
+      exact_mod_cast (show a.2.val ≤ 1 by have := a.2.isLt; omega)
+    have hh : ‖a.1‖ ≤ ‖a.1 + (a.2.val : ℂ)‖ + 1 := by
+      calc
+        _ = ‖a.1 + (a.2.val : ℂ) - (a.2.val : ℂ)‖ := by rw [add_sub_cancel_right]
+        _ ≤ _ := (norm_sub_le _ _).trans (add_le_add le_rfl hb)
+    nlinarith [norm_nonneg (a.1 + (a.2.val : ℂ))]
+  · let hv' := InfinitePlace.not_isReal_iff_isComplex.mp hv
+    let a := (complexHeckeCharacter_parameters ψ v hv').exists.choose
+    have ha := (complexHeckeCharacter_parameters ψ v hv').exists.choose_spec
+    have hdata : (complexHeckeCharacter_parameters (ψ ^ 2) v hv').exists.choose =
+        (2 * a.1, a.2 * 2) := by
+      apply (complexHeckeCharacter_parameters (ψ ^ 2) v hv').unique
+        (complexHeckeCharacter_parameters (ψ ^ 2) v hv').exists.choose_spec
+      refine ⟨by have h : a.1.re = 0 := ha.1; simp [Complex.mul_re, h], fun x ↦ ?_⟩
+      dsimp only
+      have he : (((‖(x : ℂ)‖ ^ 2 : ℝ) : ℂ)) ^ (2 * a.1) =
+          ((((‖(x : ℂ)‖ ^ 2 : ℝ) : ℂ)) ^ a.1) ^ 2 := by
+        simpa only [Nat.cast_ofNat] using
+          Complex.cpow_nat_mul (((‖(x : ℂ)‖ ^ 2 : ℝ) : ℂ)) 2 a.1
+      rw [localRestriction_sq, ha.2 x, mul_pow, he, zpow_mul]
+      rfl
+    have hκ : localShift (ψ ^ 2) v = 2 * localShift ψ v := by
+      simp only [localShift, dite_eq_right hv, hdata, Int.natAbs_mul, show Int.natAbs (2 : ℤ) = 2 by decide, Nat.cast_mul, Nat.cast_ofNat]
+      ring
+    let k := localShift ψ v
+    have hk : ‖2 * k‖ = 2 * ‖k‖ := by rw [norm_mul]; norm_num
+    have hk' : ‖2 * k + 1‖ ≤ 2 * ‖k + 1‖ + 1 := by
+      rw [show 2 * k + 1 = 2 * (k + 1) - 1 by ring]
+      simpa only [norm_mul, show ‖(2 : ℂ)‖ = 2 by norm_num, norm_one] using
+        norm_sub_le (2 * (k + 1)) 1
+    simp only [localArchimedeanConductor, ite_eq_right hv, hκ]
+    change (3 + ‖2 * k‖) * (3 + ‖2 * k + 1‖) ≤ ((3 + ‖k‖) * (3 + ‖k + 1‖)) ^ 2
+    rw [mul_pow, hk]
+    exact mul_le_mul (by nlinarith [norm_nonneg k]) (by nlinarith [norm_nonneg (k + 1)])
+      (by positivity) (by positivity)
+
+private theorem localArchimedeanConductor_one_le (ψ : U[F]) (v : InfinitePlace F) :
+    1 ≤ localArchimedeanConductor ψ v := by
+  classical
+  unfold localArchimedeanConductor
+  split
+  · linarith [norm_nonneg (localShift ψ v)]
+  · apply one_le_mul_of_one_le_of_one_le
+    · linarith [norm_nonneg (localShift ψ v)]
+    · linarith [norm_nonneg (localShift ψ v + 1)]
+
+private theorem analyticConductor_sq_le (ψ : U[F]) :
+    heckeAnalyticConductor (ψ ^ 2) ≤ heckeAnalyticConductor ψ ^ 2 := by
+  classical
+  rw [analyticConductor_eq_arith_mul_arch, analyticConductor_eq_arith_mul_arch, mul_pow,
+    ← Finset.prod_pow]
+  exact mul_le_mul ((arithConductor_sq_le ψ).trans
+      (le_self_pow₀ (arithConductor_one_le ψ) (by decide)))
+    (Finset.prod_le_prod₀ (fun v _ ↦ zero_le_one.trans (localArchimedeanConductor_one_le _ v))
+      (fun v _ ↦ archConductor_sq_le ψ v))
+    (Finset.prod_nonneg fun v _ ↦ zero_le_one.trans (localArchimedeanConductor_one_le _ v))
+    (sq_nonneg _)
+
+private def zeroFreeError : ℝ :=
+  landauConstant 1 (5 / 4) (11 / 8) (3 / 2) *
+    (12 + 2 * (2 * ∑' p : ℕ, (p : ℝ) ^ (-(3 / 2 : ℝ))) / Real.log 3) + (Real.log 3)⁻¹
+
+private theorem zeroFreeError_pos : 0 < zeroFreeError := by
+  unfold zeroFreeError
+  have hK := landauConstant_pos (by norm_num : 0 < (1 : ℝ))
+    (by norm_num : (1 : ℝ) < 5 / 4) (by norm_num : (5 / 4 : ℝ) < 11 / 8)
+    (by norm_num : (11 / 8 : ℝ) < 3 / 2)
+  have hl : 0 < Real.log 3 := Real.log_pos (by norm_num)
+  have hC := div_nonneg (mul_nonneg (by norm_num : 0 ≤ (2 : ℝ)) initialC0_nonneg) hl.le
+  positivity
+
+private theorem clearedL_preserves_order (ψ : U[F]) {L : ℂ → ℂ} (hL : MeromorphicNFOn L univ)
+    (s : ℂ) (hs : s ≠ 0) (hs' : s ≠ 1) :
+    meromorphicOrderAt (toMeromorphicNFOn (fun z ↦ clearFactor ψ z * L z) univ) s =
+      meromorphicOrderAt L s := by
+  classical
+  have hD := (clearFactor_differentiable ψ).analyticAt s
+  have hne : clearFactor ψ s ≠ 0 := by
+    by_cases h : ψ = 1
+    · simpa only [clearFactor, ite_eq_left h] using mul_ne_zero hs (sub_ne_zero.mpr hs')
+    · simp [clearFactor, h]
+  have hm : MeromorphicOn (fun z ↦ clearFactor ψ z * L z) univ := fun w hw ↦
+    ((clearFactor_differentiable ψ).analyticAt w).meromorphicAt.mul (hL hw).meromorphicAt
+  rw [meromorphicOrderAt_toMeromorphicNFOn hm (mem_univ s)]
+  exact meromorphicOrderAt_mul_of_ne_zero hD hne
+
+private theorem clearedL_natOrder_eq (ψ : U[F])
+    (hNorm : ∀ u, ψ (QuotientGroup.mk (canonicalIdeleNormSection F u)) = 1)
+    (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hS : ∀ s : halfPlane, L s = finiteHeckeL ψ s)
+    (s : ℂ) (hs : s ≠ 0) (hs' : s ≠ 1) :
+    let G := toMeromorphicNFOn (fun s ↦ clearFactor ψ s * L s) univ
+    ((analyticOrderNatAt G s : ℤ) : WithTop ℤ) = meromorphicOrderAt L s := by
+  let G := toMeromorphicNFOn (fun s ↦ clearFactor ψ s * L s) univ
+  have hA := finiteL_cleared_differentiable ψ hNorm L hL hS
+  have hM : MeromorphicOn G univ := fun z _ ↦ (hA.analyticAt z).meromorphicAt
+  have h2 : meromorphicOrderAt G 2 = 0 := by
+    rw [clearedL_preserves_order ψ hL 2 (by norm_num) (by norm_num)]
+    let w : halfPlane := ⟨2, by norm_num⟩
+    exact (hL (mem_univ 2)).meromorphicOrderAt_eq_zero_iff.mpr
+      (finiteHeckeL_logDeriv_hasSum_ideals ψ L hL hS w).2.1
+  have htop : meromorphicOrderAt G s ≠ ⊤ := fun h ↦ by
+    have h' := hM.meromorphicOrderAt_eq_top_of_isPreconnected isPreconnected_univ
+      (mem_univ s) (mem_univ 2) h
+    rw [h2] at h'
+    exact WithTop.zero_ne_top h'
+  rw [← clearedL_preserves_order ψ hL s hs hs', (hA.analyticAt s).meromorphicOrderAt_eq]
+  change ((analyticOrderNatAt G s : ℤ) : WithTop ℤ) = _
+  cases ho : analyticOrderAt G s with
+  | top =>
+    rw [(hA.analyticAt s).meromorphicOrderAt_eq, ho, ENat.map_top] at htop
+    exact False.elim (htop rfl)
+  | coe n => simp only [analyticOrderNatAt, ho, ENat.toNat_natCast, ENat.map_natCast]
+
+private theorem clearLogDeriv_upper (ψ : U[F])
+    (hNorm : ∀ u, ψ (QuotientGroup.mk (canonicalIdeleNormSection F u)) = 1)
+    (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hS : ∀ s : halfPlane, L s = finiteHeckeL ψ s)
+    (t σ : ℝ) (hσ : 1 < σ) (hσ' : σ ≤ 3 / 2)
+    (S : Finset ℂ) (hS' : ∀ s ∈ S, s ∈ Metric.closedBall (⟨2, t⟩ : ℂ) (5 / 4)) :
+    open Classical in
+    -(logDeriv L ⟨σ, t⟩).re ≤
+      (if ψ = 1 then (1 / ((⟨σ, t⟩ : ℂ) - 1)).re else 0) -
+      (∑ ρ ∈ S,
+        (analyticOrderNatAt (toMeromorphicNFOn (fun s ↦ clearFactor ψ s * L s) univ) ρ : ℝ) *
+          (1 / ((⟨σ, t⟩ : ℂ) - ρ)).re) +
+        zeroFreeError * ((Module.finrank ℚ F : ℝ) *
+          Real.log (heckeAnalyticConductor ψ * (|t| + 3))) := by
+  classical
+  let G := toMeromorphicNFOn (fun s ↦ clearFactor ψ s * L s) univ
+  let z : ℂ := ⟨σ, t⟩
+  have hLnd := initial_Landau ψ hNorm L hL hS t σ hσ hσ' S hS'
+  have hfg : G =ᶠ[𝓝 z] fun s ↦ clearFactor ψ s * L s := by
+    filter_upwards [(isOpen_lt continuous_const Complex.continuous_re).mem_nhds hσ] with s hs
+    have h0 : s ≠ 0 := fun h ↦ by
+      have hh : 1 < s.re := hs
+      norm_num [h] at hh
+    have h1 : s ≠ 1 := fun h ↦ by
+      have hh : 1 < s.re := hs
+      norm_num [h] at hh
+    exact clearedL_apply ψ L hL s h0 h1
+  let w : halfPlane := ⟨z, hσ⟩
+  obtain ⟨ha, hn, _⟩ := finiteHeckeL_logDeriv_hasSum_ideals ψ L hL hS w
+  have hZ : z ≠ 0 := fun h ↦ by
+    have hh := congrArg Complex.re h
+    change σ = (0 : ℂ).re at hh
+    simp at hh
+    linarith
+  have hZ1 : z ≠ 1 := fun h ↦ by
+    have hh := congrArg Complex.re h
+    change σ = (1 : ℂ).re at hh
+    simp at hh
+    linarith
+  have hΓ : clearFactor ψ z ≠ 0 := by
+    by_cases h : ψ = 1
+    · simpa only [clearFactor, ite_eq_left h] using mul_ne_zero hZ (sub_ne_zero.mpr hZ1)
+    · simp [clearFactor, h]
+  have hlog : logDeriv G z = logDeriv (clearFactor ψ) z + logDeriv L z := by
+    rw [(logDeriv_congr_nhds hfg).eq_of_nhds, logDeriv_fun_mul z hΓ hn
+      ((clearFactor_differentiable ψ).differentiableAt) ha.differentiableAt]
+  have hfactor : (logDeriv (clearFactor ψ) z).re ≤
+      (if ψ = 1 then (1 / (z - 1)).re else 0) + 1 := by
+    by_cases h : ψ = 1
+    · have he : clearFactor ψ = fun s ↦ s * (s - 1) := by
+        funext s
+        simp [clearFactor, h]
+      rw [he, logDeriv_fun_mul (f := fun s : ℂ ↦ s) (g := fun s : ℂ ↦ s - 1) z hZ (sub_ne_zero.mpr hZ1) differentiableAt_id
+        (differentiableAt_id.sub_const 1), Complex.add_re, ite_eq_left h]
+      have hR : (1 : ℝ) ≤ ‖z‖ := by
+        refine hσ.le.trans ?_
+        exact (le_abs_self _).trans (Complex.abs_re_le_norm z)
+      have h₁ : (logDeriv (fun s : ℂ ↦ s) z).re ≤ 1 := by
+        refine le_trans (le_abs_self _) ((Complex.abs_re_le_norm _).trans ?_)
+        rw [logDeriv_apply, deriv_id'', one_div, norm_inv]
+        exact inv_le_one_of_one_le₀ hR
+      have h₂ : logDeriv (fun s : ℂ ↦ s - 1) z = 1 / (z - 1) := by
+        rw [logDeriv_apply, deriv_sub_const, deriv_id'']
+      rw [h₂]
+      linarith
+    · have he : clearFactor ψ = fun _ ↦ (1 : ℂ) := by
+        funext s
+        simp [clearFactor, h]
+      simp [he, h, logDeriv_apply]
+  have hD : Real.log 3 ≤ (Module.finrank ℚ F : ℝ) *
+      Real.log (heckeAnalyticConductor ψ * (|t| + 3)) := by
+    have hQ := one_le_analyticConductor ψ
+    have hY : 3 ≤ |t| + 3 := le_add_of_nonneg_left (abs_nonneg _)
+    have hlog := Real.log_le_log (by norm_num : (0 : ℝ) < 3)
+      (hY.trans (le_mul_of_one_le_left (by linarith) hQ))
+    exact hlog.trans (le_mul_of_one_le_left ((Real.log_pos (by norm_num)).le.trans hlog)
+      (by exact_mod_cast (Module.finrank_pos : 0 < Module.finrank ℚ F)))
+  have hlog3 : 0 < Real.log 3 := Real.log_pos (by norm_num)
+  have hunit := mul_le_mul_of_nonneg_left hD (inv_pos.mpr hlog3).le
+  rw [inv_mul_cancel₀ hlog3.ne'] at hunit
+  have heq (ρ : ℂ) :
+      ((analyticOrderNatAt G ρ : ℂ) / (z - ρ)).re =
+        (analyticOrderNatAt G ρ : ℝ) * (1 / (z - ρ)).re := by
+    rw [div_eq_mul_one_div, ← Complex.ofReal_natCast, Complex.re_ofReal_mul]
+  change -(logDeriv G z).re ≤ -(∑ ρ ∈ S, ((analyticOrderNatAt G ρ : ℂ) / (z - ρ)).re) + _ at hLnd
+  rw [hlog, Complex.add_re] at hLnd
+  simp only [heq] at hLnd
+  rw [zeroFreeError, add_mul]
+  change -(logDeriv L z).re ≤ _
+  linarith
+
+private theorem analyticConductor_triv_le_sq (ψ : U[F]) :
+    heckeAnalyticConductor (1 : U[F]) ≤ heckeAnalyticConductor ψ ^ 2 := by
+  classical
+  have hdisc : ((NumberField.discr F).natAbs : ℝ) ≤ arithConductor ψ := by
+    unfold arithConductor
+    apply le_mul_of_one_le_right (by positivity)
+    exact Nat.one_le_cast.mpr (one_le_finprod fun v ↦
+      one_le_pow₀ (NumberField.HeightOneSpectrum.one_lt_absNorm v).le)
+  have hA : (∏ v : InfinitePlace F, if v.IsReal then (3 : ℝ) else 12) =
+      (3 : ℝ) ^ InfinitePlace.nrRealPlaces F * 12 ^ InfinitePlace.nrComplexPlaces F := by
+    rw [Finset.prod_ite]
+    simp only [Finset.prod_const, ← Fintype.card_subtype, InfinitePlace.not_isReal_iff_isComplex]
+  rw [heckeAnalyticConductor_one, mul_assoc, ← hA, analyticConductor_eq_arith_mul_arch, mul_pow,
+    ← Finset.prod_pow]
+  apply mul_le_mul (hdisc.trans (le_self_pow₀ (arithConductor_one_le ψ) (by decide)))
+  · apply Finset.prod_le_prod₀
+    · intro v _
+      split <;> norm_num
+    · intro v _
+      by_cases h : v.IsReal
+      · rw [ite_eq_left h, localArchimedeanConductor, ite_eq_left h]
+        nlinarith [norm_nonneg (localShift ψ v)]
+      · rw [ite_eq_right h, localArchimedeanConductor, ite_eq_right h]
+        have h₁ : (3 : ℝ) ≤ 3 + ‖localShift ψ v‖ := le_add_of_nonneg_right (norm_nonneg _)
+        have h₂ : (3 : ℝ) ≤ 3 + ‖localShift ψ v + 1‖ := le_add_of_nonneg_right (norm_nonneg _)
+        have h₃ := mul_le_mul h₁ h₂ (by norm_num) (by positivity)
+        have h₄ := pow_le_pow_left₀ (by norm_num : 0 ≤ (3 : ℝ) * 3) h₃ 2
+        exact (by norm_num : (12 : ℝ) ≤ (3 * 3) ^ 2).trans h₄
+  · exact Finset.prod_nonneg fun v _ ↦ by split <;> norm_num
+  · exact sq_nonneg _
+
+private theorem finiteL_series_conj (ψ : U[F]) (s : halfPlane) :
+    finiteHeckeL ψ⁻¹ ⟨conj (s : ℂ), conjugate_mem_halfPlane s.property⟩ =
+      conj (finiteHeckeL ψ s) := by
+  classical
+  let w : halfPlane := ⟨conj (s : ℂ), conjugate_mem_halfPlane s.property⟩
+  have hγ : heckeGammaFactor ψ⁻¹ w = conj (heckeGammaFactor ψ s) := by
+    rw [heckeGammaFactor_eq_prod, heckeGammaFactor_eq_prod, map_prod]
+    refine Finset.prod_congr rfl fun v _ ↦ ?_
+    by_cases hv : v.IsReal
+    · simp only [w, localGamma, ite_eq_left hv, localShift_inv, ← map_add, Complex.Gammaℝ_conj]
+    · simp only [w, localGamma, ite_eq_right hv, localShift_inv, ← map_add, Complex.Gammaℂ_conj,
+        map_div₀, map_ofNat]
+  have h := completedHeckeL_inverse_conj ψ s
+  change heckeGammaFactor ψ⁻¹ w * finiteHeckeL ψ⁻¹ w =
+    conj (heckeGammaFactor ψ s * finiteHeckeL ψ s) at h
+  rw [map_mul, ← hγ] at h
+  exact mul_left_cancel₀ (heckeGammaFactor_ne_zero_of_re_pos _ (zero_lt_one.trans w.property)) h
+
+private theorem quadrant_conjugate_zero (ψ : U[F]) (hψ : ψ ^ 2 = 1)
+    (hNorm : ∀ u, ψ (QuotientGroup.mk (canonicalIdeleNormSection F u)) = 1)
+    (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hS : ∀ s : halfPlane, L s = finiteHeckeL ψ s)
+    (s : ℂ) (hpos : 0 < s.re) (hneg : s.re < 1) (hord : 0 < meromorphicOrderAt L s) :
+    0 < meromorphicOrderAt L (conj s) := by
+  have hψ' : ψ⁻¹ = ψ := inv_eq_of_mul_eq_one_right (by simpa only [pow_two] using hψ)
+  let M (z : ℂ) := conj (L (conj z))
+  have hM : MeromorphicNFOn M univ := fun z _ ↦ meromorphicNFAt_conj_conj (hL (mem_univ _))
+  have hEq : L = M := finiteHeckeL_zeroFreeRegion_unique hL hM fun z hz ↦ by
+    let w : halfPlane := ⟨z, hz⟩
+    let w' : halfPlane := ⟨conj z, conjugate_mem_halfPlane hz⟩
+    change L w = conj (L w')
+    have h := finiteL_series_conj ψ w
+    rw [hψ'] at h
+    rw [hS w, hS w', h, Complex.conj_conj]
+  let z := conj s
+  have hz0 : z ≠ 0 := fun h ↦ by
+    have he := congrArg Complex.re h
+    change (conj s).re = _ at he
+    simp at he
+    linarith
+  have hz1 : z ≠ 1 := fun h ↦ by
+    have he := congrArg Complex.re h
+    change (conj s).re = _ at he
+    simp at he
+    linarith
+  have hZero : L s = 0 := by
+    by_contra h
+    exact hord.ne' ((hL (mem_univ s)).meromorphicOrderAt_eq_zero_iff.mpr h)
+  have hZeroC : L z = 0 := by
+    rw [congrFun hEq z]
+    simp [M, z, hZero]
+  have hge : 0 ≤ meromorphicOrderAt L z := by
+    rw [← clearedL_preserves_order ψ hL z hz0 hz1]
+    exact ((finiteL_cleared_differentiable ψ hNorm L hL hS).analyticAt z).meromorphicOrderAt_nonneg
+  exact lt_of_le_of_ne hge (fun h ↦ ((hL (mem_univ z)).meromorphicOrderAt_eq_zero_iff.mp h.symm) hZeroC)
+
+private def zeroFreeScale (ψ : U[F]) (t : ℝ) : ℝ :=
+  (Module.finrank ℚ F : ℝ) * Real.log (heckeAnalyticConductor ψ * (|t| + 3))
+
+private theorem zeroFreeScale_ge (ψ : U[F]) (t : ℝ) : Real.log 3 ≤ zeroFreeScale ψ t := by
+  unfold zeroFreeScale
+  have ht : 3 ≤ |t| + 3 := le_add_of_nonneg_left (abs_nonneg t)
+  have hQ := one_le_analyticConductor ψ
+  have hlog := Real.log_le_log (by norm_num : 0 < (3 : ℝ))
+    (ht.trans (le_mul_of_one_le_left (by linarith) hQ))
+  have hd : 1 ≤ (Module.finrank ℚ F : ℝ) := by exact_mod_cast Module.finrank_pos
+  exact hlog.trans (le_mul_of_one_le_left
+    ((Real.log_pos (by norm_num : 1 < (3 : ℝ))).le.trans hlog) hd)
+
+private theorem zeroFreeScale_compare (ψ φ : U[F]) (hQ : heckeAnalyticConductor φ ≤
+    heckeAnalyticConductor ψ ^ 2) (t u : ℝ) (ht : |u| + 3 ≤ (|t| + 3) ^ 2) :
+    zeroFreeScale φ u ≤ 2 * zeroFreeScale ψ t := by
+  unfold zeroFreeScale
+  rw [mul_left_comm 2]
+  apply mul_le_mul_of_nonneg_left _ (Nat.cast_nonneg _)
+  have hψ := one_le_analyticConductor ψ
+  have hφ := one_le_analyticConductor φ
+  have hL : 0 < heckeAnalyticConductor φ * (|u| + 3) :=
+    mul_pos (by linarith) (by positivity)
+  rw [← show Real.log ((heckeAnalyticConductor ψ * (|t| + 3)) ^ 2) =
+    2 * Real.log (heckeAnalyticConductor ψ * (|t| + 3)) by rw [Real.log_pow]; norm_num]
+  apply Real.log_le_log hL
+  rw [mul_pow]
+  exact mul_le_mul hQ ht (by positivity) (sq_nonneg _)
+
+private theorem zeroFreeScale_axis_le (ψ : U[F]) (t : ℝ) :
+    zeroFreeScale ψ 0 ≤ zeroFreeScale ψ t := by
+  unfold zeroFreeScale
+  simp only [abs_zero, zero_add]
+  have hQ := one_le_analyticConductor ψ
+  apply mul_le_mul_of_nonneg_left _ (Nat.cast_nonneg _)
+  exact Real.log_le_log (by linarith) (mul_le_mul_of_nonneg_left
+    (le_add_of_nonneg_left (abs_nonneg t)) (by linarith))
+
+private def zeroFreeStep : ℝ := min (Real.log 3 / 100) (1 / (10000 * (1 + zeroFreeError)))
+
+private theorem zeroFreeStep_pos : 0 < zeroFreeStep := by
+  apply lt_min (div_pos (Real.log_pos (by norm_num)) (by norm_num))
+  exact div_pos one_pos (by have := zeroFreeError_pos; positivity)
+
+private theorem zeroFreeStep_le : zeroFreeStep ≤ Real.log 3 / 100 := min_le_left _ _
+
+private theorem zeroFreeStep_error : zeroFreeError * zeroFreeStep ≤ 1 / 10000 := by
+  have hC := zeroFreeError_pos
+  calc
+    _ ≤ zeroFreeError * (1 / (10000 * (1 + zeroFreeError))) :=
+      mul_le_mul_of_nonneg_left (min_le_right _ _) hC.le
+    _ ≤ _ := by
+      rw [mul_one_div, div_le_div_iff₀ (by positivity) (by norm_num)]
+      linarith
+
+private theorem zeroFreeDelta_bounds (ψ : U[F]) (t : ℝ) :
+    0 < zeroFreeStep / zeroFreeScale ψ t ∧ zeroFreeStep / zeroFreeScale ψ t ≤ 1 / 100 := by
+  have h := zeroFreeScale_ge ψ t
+  have hp := (Real.log_pos (by norm_num : (1 : ℝ) < 3)).trans_le h
+  refine ⟨div_pos zeroFreeStep_pos hp, (div_le_iff₀ hp).mpr ?_⟩
+  linarith [zeroFreeStep_le]
+
+private theorem inverse_kernel (x y t u : ℝ) :
+    (1 / (((⟨x, t⟩ : ℂ)) - ⟨y, u⟩)).re =
+      (x - y) / ((x - y) ^ 2 + (t - u) ^ 2) := by
+  rw [one_div, Complex.inv_re, Complex.normSq_apply, Complex.sub_re, Complex.sub_im]
+  simp only [pow_two]
+
+private theorem inverse_kernel_pole_far {δ γ : ℝ} (hδ : 0 < δ) (hγ : 3 * δ ≤ |γ|) :
+    δ / (δ ^ 2 + γ ^ 2) ≤ 1 / (10 * δ) := by
+  rw [div_le_div_iff₀ (by positivity) (by positivity)]
+  have h := pow_le_pow_left₀ (show 0 ≤ 3 * δ by positivity) hγ 2
+  rw [sq_abs] at h
+  nlinarith
+
+private theorem inverse_kernel_near {δ b γ : ℝ} (hδ : 0 < δ) (hb : 0 ≤ b) (hb' : b ≤ δ / 10)
+    (hγ : |γ| ≤ δ / 4) :
+    (2 / 3) / δ ≤ (δ + b) / ((δ + b) ^ 2 + γ ^ 2) := by
+  rw [div_le_div_iff₀ hδ (by positivity)]
+  have h₁ := pow_le_pow_left₀ (show 0 ≤ δ + b by positivity)
+    (show δ + b ≤ 11 * δ / 10 by linarith) 2
+  have h₂ := pow_le_pow_left₀ (abs_nonneg γ) hγ 2
+  rw [sq_abs] at h₂
+  nlinarith [mul_nonneg hδ.le hb]
+
+-- The 3,4,1 inequality excludes zeros away from the real axis. Near the axis,
+-- real Euler-product positivity limits the total multiplicity to one.
+private theorem initial_upper_away_axis
+    (ψ : U[F]) (hNorm : ∀ u, ψ (QuotientGroup.mk (canonicalIdeleNormSection F u)) = 1)
+    (L L₀ L₂ : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hS : ∀ s : halfPlane, L s = finiteHeckeL ψ s)
+    (hL₀ : MeromorphicNFOn L₀ univ) (hS₀ : ∀ s : halfPlane, L₀ s = finiteHeckeL (1 : U[F]) s)
+    (hL₂ : MeromorphicNFOn L₂ univ) (hS₂ : ∀ s : halfPlane, L₂ s = finiteHeckeL (ψ ^ 2) s)
+    (β γ : ℝ) (hβ : β < 1) (hβ' : 1 - zeroFreeStep / zeroFreeScale ψ γ / 10 ≤ β)
+    (hρ : 0 < meromorphicOrderAt L ⟨β, γ⟩)
+    (hpositive : ∀ σ : ℝ, 1 < σ →
+      0 ≤ 3 * -(logDeriv L₀ σ).re + 4 * -(logDeriv L ⟨σ, γ⟩).re +
+        -(logDeriv L₂ ⟨σ, 2 * γ⟩).re) :
+    ψ ^ 2 = 1 ∧ |γ| < 3 * (zeroFreeStep / zeroFreeScale ψ γ) := by
+  classical
+  by_contra! hfail
+  let D := zeroFreeScale ψ γ
+  let δ := zeroFreeStep / D
+  let σ := 1 + δ
+  let ρ : ℂ := ⟨β, γ⟩
+  let G := toMeromorphicNFOn (fun s ↦ clearFactor ψ s * L s) univ
+  have hD : 0 < D := (Real.log_pos (by norm_num : (1 : ℝ) < 3)).trans_le (zeroFreeScale_ge ψ γ)
+  obtain ⟨hδ, hδ1⟩ := zeroFreeDelta_bounds ψ γ
+  change 0 < δ at hδ
+  change δ ≤ 1 / 100 at hδ1
+  have hσ : 1 < σ := lt_add_of_pos_right _ hδ
+  have hσ' : σ ≤ 3 / 2 := by dsimp only [σ]; linarith
+  have hβ0 : 0 < β := by change 1 - δ / 10 ≤ β at hβ'; linarith
+  have hρ0 : ρ ≠ 0 := fun h ↦ by
+    have hx := congrArg Complex.re h
+    change β = (0 : ℂ).re at hx
+    simp at hx
+    linarith
+  have hρ1 : ρ ≠ 1 := fun h ↦ by
+    have hx := congrArg Complex.re h
+    change β = (1 : ℂ).re at hx
+    simp at hx
+    linarith
+  have hρball : ρ ∈ Metric.closedBall (⟨2, γ⟩ : ℂ) (5 / 4) := by
+    rw [Metric.mem_closedBall, Complex.dist_eq]
+    have he : ρ - ⟨2, γ⟩ = ((β - 2 : ℝ) : ℂ) := by apply Complex.ext <;> simp [ρ]
+    rw [he, Complex.norm_real, Real.norm_eq_abs, abs_sub_comm, abs_of_nonneg (by linarith)]
+    change 1 - δ / 10 ≤ β at hβ'
+    linarith
+  have hn := clearedL_natOrder_eq ψ hNorm L hL hS ρ hρ0 hρ1
+  change ((analyticOrderNatAt G ρ : ℤ) : WithTop ℤ) = meromorphicOrderAt L ρ at hn
+  have hn' : 1 ≤ (analyticOrderNatAt G ρ : ℝ) := by
+    rw [← hn] at hρ
+    have hnpos : 0 < analyticOrderNatAt G ρ := by exact_mod_cast hρ
+    exact_mod_cast hnpos
+  have hNorm₀ : ∀ u, (1 : U[F]) (QuotientGroup.mk (canonicalIdeleNormSection F u)) = 1 :=
+    fun _ ↦ rfl
+  have hNorm₂ : ∀ u, (ψ ^ 2) (QuotientGroup.mk (canonicalIdeleNormSection F u)) = 1 := by
+    intro u
+    change (ψ (QuotientGroup.mk (canonicalIdeleNormSection F u))) ^ (2 : ℕ) = 1
+    rw [hNorm, one_pow]
+  have h0 := clearLogDeriv_upper 1 hNorm₀ L₀ hL₀ hS₀ 0 σ hσ hσ' ∅ (by simp)
+  have h1 := clearLogDeriv_upper ψ hNorm L hL hS γ σ hσ hσ' {ρ} (by simpa using hρball)
+  have h2 := clearLogDeriv_upper (ψ ^ 2) hNorm₂ L₂ hL₂ hS₂ (2 * γ) σ hσ hσ' ∅ (by simp)
+  simp only [Finset.sum_empty, sub_zero] at h0
+  simp only [Finset.sum_singleton] at h1
+  simp only [Finset.sum_empty, sub_zero] at h2
+  have he : σ - 1 = δ := add_sub_cancel_left _ _
+  have hpole (u : ℝ) : (1 / ((⟨σ, u⟩ : ℂ) - 1)).re = δ / (δ ^ 2 + u ^ 2) := by
+    have h := inverse_kernel σ 1 u 0
+    change (1 / ((⟨σ, u⟩ : ℂ) - 1)).re = _ at h
+    simpa only [he, sub_zero] using h
+  rw [hpole, zero_pow (by decide : 2 ≠ 0), add_zero,
+    show δ / δ ^ 2 = 1 / δ by field_simp [hδ.ne']] at h0
+  rw [hpole] at h1 h2
+  have hD0 : zeroFreeScale (1 : U[F]) 0 ≤ 2 * D :=
+    zeroFreeScale_compare ψ 1 (analyticConductor_triv_le_sq ψ) γ 0
+      (by simp; nlinarith [abs_nonneg γ, sq_nonneg |γ|])
+  have hD2 : zeroFreeScale (ψ ^ 2) (2 * γ) ≤ 2 * D :=
+    zeroFreeScale_compare ψ (ψ ^ 2) (analyticConductor_sq_le ψ) γ (2 * γ)
+      (by rw [abs_mul, abs_two]; nlinarith [abs_nonneg γ, sq_nonneg |γ|])
+  have hkernel : (9 / 10 : ℝ) / δ ≤ (analyticOrderNatAt G ρ : ℝ) * (1 / ((⟨σ, γ⟩ : ℂ) - ρ)).re := by
+    change _ ≤ _ * (1 / ((⟨σ, γ⟩ : ℂ) - ⟨β, γ⟩)).re
+    rw [inverse_kernel, sub_self, zero_pow (by decide : 2 ≠ 0), add_zero]
+    have hσβ : 0 < σ - β := by linarith
+    rw [show (σ - β) / (σ - β) ^ 2 = 1 / (σ - β) by field_simp [hσβ.ne']]
+    have h₁ : (9 / 10 : ℝ) / δ ≤ 1 / (σ - β) := by
+      rw [div_le_div_iff₀ hδ hσβ]
+      change 1 - δ / 10 ≤ β at hβ'
+      dsimp only [σ]
+      linarith
+    exact h₁.trans (le_mul_of_one_le_left (by positivity) hn')
+  let pole₁ : ℝ := if ψ = 1 then δ / (δ ^ 2 + γ ^ 2) else 0
+  let pole₂ : ℝ := if ψ ^ 2 = 1 then δ / (δ ^ 2 + (2 * γ) ^ 2) else 0
+  have hP : 4 * pole₁ + pole₂ ≤ (1 / 2) / δ := by
+    by_cases hquad : ψ ^ 2 = 1
+    · have hh : 3 * δ ≤ |γ| := hfail hquad
+      have hfar := inverse_kernel_pole_far hδ hh
+      have hfar₂ := inverse_kernel_pole_far hδ (γ := 2 * γ) (by
+        rw [abs_mul, abs_two]
+        linarith)
+      have hp₁ : pole₁ ≤ 1 / (10 * δ) := by
+        dsimp only [pole₁]
+        split
+        · exact hfar
+        · positivity
+      have hp₂ : pole₂ ≤ 1 / (10 * δ) := by simpa only [pole₂, ite_eq_left hquad] using hfar₂
+      rw [show (1 / 2 : ℝ) / δ = 5 * (1 / (10 * δ)) by field_simp; ring]
+      linarith
+    · have hnot : ψ ≠ 1 := fun h ↦ hquad (by rw [h, one_pow])
+      simp only [pole₁, pole₂, ite_eq_right hquad, ite_eq_right hnot, mul_zero, add_zero]
+      positivity
+  change -(logDeriv L₀ σ).re ≤ 1 / δ + zeroFreeError * zeroFreeScale (1 : U[F]) 0 at h0
+  change -(logDeriv L ⟨σ, γ⟩).re ≤ pole₁ - _ + zeroFreeError * D at h1
+  change -(logDeriv L₂ ⟨σ, 2 * γ⟩).re ≤ pole₂ + zeroFreeError * zeroFreeScale (ψ ^ 2) (2 * γ) at h2
+  have hE := zeroFreeError_pos
+  have he₀ := mul_le_mul_of_nonneg_left hD0 hE.le
+  have he₂ := mul_le_mul_of_nonneg_left hD2 hE.le
+  have hsum : ((1 / 10 : ℝ) / δ) ≤ 12 * (zeroFreeError * D) := by
+    dsimp only [G] at hkernel
+    rw [show zeroFreeError * (2 * D) = 2 * (zeroFreeError * D) by ring] at he₀ he₂
+    simp only [div_eq_mul_inv, one_mul] at h0 h1 hP hkernel ⊢
+    linarith only [hpositive σ hσ, h0, h1, h2, hkernel, hP, he₀, he₂]
+  rw [div_le_iff₀ hδ] at hsum
+  have he' : D * δ = zeroFreeStep := by dsimp only [δ]; field_simp
+  rw [show 12 * (zeroFreeError * D) * δ = 12 * (zeroFreeError * (D * δ)) by ring, he'] at hsum
+  linarith [zeroFreeStep_error]
+
+open Classical in
+private theorem initial_axis_count
+    (ψ : U[F]) (hNorm : ∀ u, ψ (QuotientGroup.mk (canonicalIdeleNormSection F u)) = 1)
+    (L L₀ : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hS : ∀ s : halfPlane, L s = finiteHeckeL ψ s)
+    (hL₀ : MeromorphicNFOn L₀ univ) (hS₀ : ∀ s : halfPlane, L₀ s = finiteHeckeL (1 : U[F]) s)
+    (S : Finset ℂ) (hS' : ∀ ρ ∈ S, ρ.re < 1 ∧
+      1 - zeroFreeStep / zeroFreeScale ψ ρ.im / 10 ≤ ρ.re ∧
+      |ρ.im| ≤ 3 * (zeroFreeStep / zeroFreeScale ψ ρ.im))
+    (hpositive : ∀ σ : ℝ, 1 < σ →
+      0 ≤ -(logDeriv L σ).re + (if ψ = 1 then 0 else -(logDeriv L₀ σ).re)) :
+    ∑ ρ ∈ S, analyticOrderNatAt (toMeromorphicNFOn (fun s ↦ clearFactor ψ s * L s) univ) ρ ≤ 1 := by
+  classical
+  let D := zeroFreeScale ψ 0
+  let a := zeroFreeStep
+  let d := a / D
+  let δ := 12 * d
+  let σ := 1 + δ
+  let G := toMeromorphicNFOn (fun s ↦ clearFactor ψ s * L s) univ
+  have hD : 0 < D := (Real.log_pos (by norm_num : (1 : ℝ) < 3)).trans_le (zeroFreeScale_ge ψ 0)
+  have hd : 0 < d := (zeroFreeDelta_bounds ψ 0).1
+  have hd' : d ≤ 1 / 100 := (zeroFreeDelta_bounds ψ 0).2
+  have hδ : 0 < δ := mul_pos (by norm_num) hd
+  have hσ : 1 < σ := lt_add_of_pos_right _ hδ
+  have hσ' : σ ≤ 3 / 2 := by dsimp only [σ, δ]; linarith
+  have hgeom (z : ℂ) (hz : z ∈ S) : 0 ≤ 1 - z.re ∧ 1 - z.re ≤ δ / 10 ∧
+      |z.im| ≤ δ / 4 := by
+    have ⟨h₁, h₂, h₃⟩ := hS' z hz
+    have hdZ : a / zeroFreeScale ψ z.im ≤ d :=
+      div_le_div_of_nonneg_left zeroFreeStep_pos.le hD (zeroFreeScale_axis_le ψ z.im)
+    dsimp only [δ]
+    exact ⟨by linarith, by linarith, by linarith⟩
+  have hball (z : ℂ) (hz : z ∈ S) : z ∈ Metric.closedBall (⟨2, 0⟩ : ℂ) (5 / 4) := by
+    obtain ⟨h₀, h₁, h₂⟩ := hgeom z hz
+    rw [Metric.mem_closedBall, Complex.dist_eq]
+    have h := Complex.norm_le_abs_re_add_abs_im (z - ⟨2, 0⟩)
+    simp only [Complex.sub_re, Complex.sub_im, sub_zero] at h
+    change ‖z - ⟨2, 0⟩‖ ≤ |z.re - 2| + |z.im| at h
+    rw [abs_sub_comm, abs_of_nonneg (by linarith)] at h
+    dsimp only [δ] at h₁ h₂
+    linarith
+  have hker (z : ℂ) (hz : z ∈ S) : (2 / 3 : ℝ) / δ ≤ (1 / ((⟨σ, 0⟩ : ℂ) - z)).re := by
+    obtain ⟨h₀, h₁, h₂⟩ := hgeom z hz
+    have he : z = ⟨z.re, z.im⟩ := rfl
+    conv_rhs => rw [he, inverse_kernel]
+    rw [show σ - z.re = δ + (1 - z.re) by dsimp only [σ]; ring, zero_sub, neg_sq]
+    exact inverse_kernel_near hδ h₀ h₁ h₂
+  by_contra! hsum
+  have hcount : (2 : ℝ) ≤ (∑ ρ ∈ S, analyticOrderNatAt G ρ : ℕ) := by
+    exact_mod_cast (show 2 ≤ ∑ ρ ∈ S, analyticOrderNatAt G ρ by exact hsum)
+  have hK : (4 / 3 : ℝ) / δ ≤
+      ∑ z ∈ S, (analyticOrderNatAt G z : ℝ) * (1 / ((⟨σ, 0⟩ : ℂ) - z)).re := by
+    have hδinv : 0 ≤ (2 / 3 : ℝ) / δ := by positivity
+    calc
+      _ = 2 * ((2 / 3 : ℝ) / δ) := by ring
+      _ ≤ (↑(∑ z ∈ S, analyticOrderNatAt G z) : ℝ) * ((2 / 3) / δ) :=
+        mul_le_mul_of_nonneg_right hcount hδinv
+      _ ≤ _ := by
+        rw [Nat.cast_sum, Finset.sum_mul]
+        exact Finset.sum_le_sum fun z hz ↦ mul_le_mul_of_nonneg_left (hker z hz) (Nat.cast_nonneg _)
+  have h := clearLogDeriv_upper ψ hNorm L hL hS 0 σ hσ hσ' S hball
+  have hNorm₀ : ∀ u, (1 : U[F]) (QuotientGroup.mk (canonicalIdeleNormSection F u)) = 1 :=
+    fun _ ↦ rfl
+  have h0 := clearLogDeriv_upper 1 hNorm₀ L₀ hL₀ hS₀ 0 σ hσ hσ' ∅ (by simp)
+  simp only [Finset.sum_empty, sub_zero] at h0
+  have hpole : (1 / ((⟨σ, 0⟩ : ℂ) - 1)).re = 1 / δ := by
+    have h := inverse_kernel σ 1 0 0
+    change (1 / ((⟨σ, 0⟩ : ℂ) - 1)).re = _ at h
+    rw [show σ - 1 = δ from add_sub_cancel_left _ _, sub_self, zero_pow (by decide : 2 ≠ 0),
+      add_zero, show δ / δ ^ 2 = 1 / δ by field_simp [hδ.ne']] at h
+    exact h
+  rw [hpole] at h h0
+  have hD0 : zeroFreeScale (1 : U[F]) 0 ≤ 2 * D :=
+    zeroFreeScale_compare ψ 1 (analyticConductor_triv_le_sq ψ) 0 0 (by norm_num)
+  have hE := zeroFreeError_pos
+  have hD' := mul_le_mul_of_nonneg_left hD0 hE.le
+  have hs : (1 / 3 : ℝ) / δ ≤ 3 * (zeroFreeError * D) := by
+    change -(logDeriv L₀ (σ : ℂ)).re ≤ 1 / δ + zeroFreeError * zeroFreeScale (1 : U[F]) 0 at h0
+    change -(logDeriv L (σ : ℂ)).re ≤ (if ψ = 1 then 1 / δ else 0) - _ + zeroFreeError * D at h
+    have hp := hpositive σ hσ
+    dsimp only [G] at hK
+    rw [show zeroFreeError * (2 * D) = 2 * (zeroFreeError * D) by ring] at hD'
+    simp only [div_eq_mul_inv, one_mul] at h0 h hK ⊢
+    by_cases he : ψ = 1
+    · simp only [ite_eq_left he, add_zero] at h hp
+      linarith [hE.le, hD.le, mul_nonneg hE.le hD.le]
+    · simp only [ite_eq_right he, zero_sub] at h hp
+      linarith
+  rw [div_le_iff₀ hδ] at hs
+  have he : D * δ = 12 * a := by dsimp only [δ, d]; field_simp
+  rw [show 3 * (zeroFreeError * D) * δ = 3 * (zeroFreeError * (D * δ)) by ring, he,
+    show 3 * (zeroFreeError * (12 * a)) = 36 * (zeroFreeError * a) by ring] at hs
+  exact (by linarith [zeroFreeStep_error] : False)
+
+private theorem initial_normalized_zeroFree (ψ : U[F])
+    (hNorm : ∀ u, ψ (QuotientGroup.mk (canonicalIdeleNormSection F u)) = 1)
+    (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ) (hS : ∀ s : halfPlane, L s = finiteHeckeL ψ s)
+    (hRight : ∀ s : ℂ, 1 ≤ s.re → meromorphicOrderAt L s ≤ 0)
+    (hThree : ∀ (L₀ L₂ : ℂ → ℂ), MeromorphicNFOn L₀ univ →
+      (∀ s : halfPlane, L₀ s = finiteHeckeL (1 : U[F]) s) → MeromorphicNFOn L₂ univ →
+      (∀ s : halfPlane, L₂ s = finiteHeckeL (ψ ^ 2) s) →
+      ∀ (σ : ℝ), 1 < σ → ∀ γ : ℝ,
+        0 ≤ 3 * -(logDeriv L₀ σ).re + 4 * -(logDeriv L ⟨σ, γ⟩).re +
+          -(logDeriv L₂ ⟨σ, 2 * γ⟩).re) :
+    let Z := {s : ℂ | 1 - zeroFreeStep / zeroFreeScale ψ s.im / 10 ≤ s.re ∧
+      0 < meromorphicOrderAt L s}
+    Z.Subsingleton ∧ ∀ s ∈ Z, ψ ^ 2 = 1 ∧ meromorphicOrderAt L s = 1 ∧ s.re < 1 ∧ s.im = 0 := by
+  classical
+  let Z := {s : ℂ | 1 - zeroFreeStep / zeroFreeScale ψ s.im / 10 ≤ s.re ∧
+    0 < meromorphicOrderAt L s}
+  let G := toMeromorphicNFOn (fun s ↦ clearFactor ψ s * L s) univ
+  obtain ⟨L₀, hL₀, hS₀⟩ := finiteHeckeL_exists_continuation (1 : U[F])
+  obtain ⟨L₂, hL₂, hS₂⟩ := finiteHeckeL_exists_continuation (ψ ^ 2)
+  have hProp (s : ℂ) (hs : s ∈ Z) : ψ ^ 2 = 1 ∧ s.re < 1 ∧
+      |s.im| ≤ 3 * (zeroFreeStep / zeroFreeScale ψ s.im) := by
+    have hr : s.re < 1 := lt_of_not_ge fun h ↦ (not_lt_of_ge (hRight s h)) hs.2
+    obtain ⟨hquad, ht⟩ := initial_upper_away_axis ψ hNorm L L₀ L₂ hL hS hL₀ hS₀ hL₂ hS₂
+      s.re s.im hr hs.1 hs.2 (fun σ hσ ↦ hThree L₀ L₂ hL₀ hS₀ hL₂ hS₂ σ hσ s.im)
+    exact ⟨hquad, hr, ht.le⟩
+  change Z.Subsingleton ∧ _
+  by_cases hquad : ψ ^ 2 = 1
+  swap
+  · exact ⟨fun z hz _ _ ↦ (hquad (hProp z hz).1).elim,
+      fun z hz ↦ (hquad (hProp z hz).1).elim⟩
+  have hpos (σ : ℝ) (hσ : 1 < σ) :
+      0 ≤ -(logDeriv L σ).re + (if ψ = 1 then 0 else -(logDeriv L₀ σ).re) := by
+    have hS₂' (s : halfPlane) : L₀ s = finiteHeckeL (ψ ^ 2) s := by rw [hquad]; exact hS₀ s
+    have h := hThree L₀ L₀ hL₀ hS₀ hL₀ hS₂' σ hσ 0
+    have hz₁ : (⟨σ, 0⟩ : ℂ) = σ := rfl
+    rw [mul_zero, hz₁] at h
+    by_cases he : ψ = 1
+    · have hLL : L = L₀ := finiteHeckeL_zeroFreeRegion_unique hL hL₀ fun z hz ↦ by
+        rw [hS ⟨z, hz⟩, hS₀ ⟨z, hz⟩, he]
+      rw [← hLL] at h
+      rw [ite_eq_left he, add_zero]
+      linarith
+    · rw [ite_eq_right he]
+      linarith
+  have hCount (S : Finset ℂ) (hsub : ∀ s ∈ S, s ∈ Z) : ∑ s ∈ S, analyticOrderNatAt G s ≤ 1 :=
+    initial_axis_count ψ hNorm L L₀ hL hS hL₀ hS₀ S (fun z hz ↦
+      ⟨(hProp z (hsub z hz)).2.1, (hsub z hz).1, (hProp z (hsub z hz)).2.2⟩) hpos
+  have hRad (s : ℂ) (hs : s ∈ Z) : 0 < s.re := by
+    have hb := (zeroFreeDelta_bounds ψ s.im).2
+    have h := hs.1
+    linarith
+  have hOrder (s : ℂ) (hs : s ∈ Z) :
+      ((analyticOrderNatAt G s : ℤ) : WithTop ℤ) = meromorphicOrderAt L s :=
+    clearedL_natOrder_eq ψ hNorm L hL hS s
+      (fun h ↦ by simpa [h] using hRad s hs)
+      (fun h ↦ by simpa [h] using (hProp s hs).2.1)
+  have hMin (s : ℂ) (hs : s ∈ Z) : 1 ≤ analyticOrderNatAt G s := by
+    have h := hs.2
+    rw [← hOrder s hs] at h
+    exact_mod_cast (show (0 : WithTop ℤ) < ((analyticOrderNatAt G s : ℤ) : WithTop ℤ) from h)
+  have hSub : Z.Subsingleton := by
+    intro z hz w hw
+    by_contra hzw
+    have hc := hCount {z, w} (by
+      intro s hs
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hs
+      rcases hs with rfl | rfl
+      · exact hz
+      · exact hw)
+    rw [Finset.sum_insert (by simp [hzw]), Finset.sum_singleton] at hc
+    have hz' := hMin z hz
+    have hw' := hMin w hw
+    omega
+  refine ⟨hSub, fun z hz ↦ ⟨hquad, ?_, (hProp z hz).2.1, ?_⟩⟩
+  · have h := hCount {z} (fun w hw ↦ (Finset.mem_singleton.mp hw).symm ▸ hz)
+    rw [Finset.sum_singleton] at h
+    rw [← hOrder z hz, le_antisymm h (hMin z hz)]
+    norm_num
+  · have hbar : conj z ∈ Z := by
+      refine ⟨?_, quadrant_conjugate_zero ψ hquad hNorm L hL hS z
+        (hRad z hz) (hProp z hz).2.1 hz.2⟩
+      simpa only [Complex.conj_re, Complex.conj_im, zeroFreeScale, abs_neg] using hz.1
+    have he := congrArg Complex.im (hSub hz hbar)
+    rw [Complex.conj_im] at he
+    linarith
+
+private theorem normalizeHeckeCharacter (χ : U[F]) :
+    ∃ (ψ : U[F]) (τ : ℝ),
+      (∀ u, ψ (QuotientGroup.mk (canonicalIdeleNormSection F u)) = 1) ∧
+      ideleClassNormTwist χ 0 = ideleClassNormTwist ψ (Complex.I * τ) := by
+  let σ : ℝ≥0ˣ →ₜ* IdeleClassGroup (𝓞 F) F :=
+    ⟨(QuotientGroup.mk' _).comp (canonicalIdeleNormSection F),
+      QuotientGroup.continuous_mk.comp (canonicalIdeleNormSection_continuous F)⟩
+  let c := (ideleClassNormTwist χ 0).comp σ
+  obtain ⟨a, ⟨ha, hc⟩, _⟩ := existsUnique_unitaryComplexPower c (fun u ↦ by
+    change ‖(χ (σ u) : ℂ) * _ ^ (0 : ℂ)‖ = 1
+    simp)
+  have hparam : Complex.I * (a.im : ℂ) = a := by
+    apply Complex.ext <;> simp [Complex.mul_re, Complex.mul_im, ha]
+  let p (g : IdeleClassGroup (𝓞 F) F) := (((ideleClassNorm F g : ℝ≥0) : ℝ) : ℂ)
+  let w := ideleClassNormTwist χ (-a)
+  have hw (g : IdeleClassGroup (𝓞 F) F) : ‖w g‖ = 1 := by
+    change ‖(χ g : ℂ) * p g ^ (-a)‖ = 1
+    rw [norm_mul, Circle.norm_coe, Complex.norm_cpow_eq_rpow_re_of_pos
+      (NNReal.coe_pos.mpr (Units.zero_lt _)), Complex.neg_re, ha, neg_zero, Real.rpow_zero,
+      mul_one]
+  let ψ : U[F] :=
+    { toFun := fun g ↦ ⟨w g, mem_sphere_zero_iff_norm.mpr (hw g)⟩
+      map_one' := Subtype.ext (map_one w)
+      map_mul' := fun x y ↦ Subtype.ext (map_mul w x y)
+      continuous_toFun := w.continuous.subtype_mk _ }
+  have hp (g : IdeleClassGroup (𝓞 F) F) : p g ≠ 0 :=
+    Complex.ofReal_ne_zero.mpr (NNReal.coe_pos.mpr (Units.zero_lt _)).ne'
+  refine ⟨ψ, a.im, fun u ↦ ?_, ?_⟩
+  · apply Subtype.ext
+    change (χ (σ u) : ℂ) * p (σ u) ^ (-a) = 1
+    have hn : ideleClassNorm F (σ u) = u := canonicalIdeleNormSection_rightInverse F u
+    have hχ : (χ (σ u) : ℂ) = p (σ u) ^ a := by
+      have H := hc u
+      change (χ (σ u) : ℂ) * p (σ u) ^ (0 : ℂ) = (((u : ℝ≥0) : ℝ) : ℂ) ^ a at H
+      simpa only [Complex.cpow_zero, mul_one, p, hn] using H
+    rw [hχ, ← Complex.cpow_add _ _ (hp _), add_neg_cancel, Complex.cpow_zero]
+  · ext1 g
+    change (χ g : ℂ) * p g ^ (0 : ℂ) = ((χ g : ℂ) * p g ^ (-a)) *
+      p g ^ (Complex.I * (a.im : ℂ))
+    rw [hparam, mul_assoc, ← Complex.cpow_add _ _ (hp g), neg_add_cancel]
+
+universe u
+
+private theorem initial_zeroFree_transfer
+    (hClassical : ∀ (K : Type u) [Field K] [NumberField K] (ψ : U[K]),
+      (∀ u, ψ (QuotientGroup.mk (canonicalIdeleNormSection K u)) = 1) →
+      ∀ (L : ℂ → ℂ), MeromorphicNFOn L univ → (∀ s : halfPlane, L s = finiteHeckeL ψ s) →
+        let Z := {s : ℂ | 1 - zeroFreeStep / zeroFreeScale ψ s.im / 10 ≤ s.re ∧
+          0 < meromorphicOrderAt L s}
+        Z.Subsingleton ∧ ∀ s ∈ Z, ψ ^ 2 = 1 ∧ meromorphicOrderAt L s = 1 ∧ s.re < 1 ∧ s.im = 0) :
+    ∀ (K : Type u) [Field K] [NumberField K] (χ : U[K]),
+      ∃ (ψ : U[K]) (τ : ℝ),
+        (∀ u, ψ (QuotientGroup.mk (canonicalIdeleNormSection K u)) = 1) ∧
+        ideleClassNormTwist χ 0 = ideleClassNormTwist ψ (Complex.I * τ) ∧
+        ∀ (L : ℂ → ℂ), MeromorphicNFOn L univ → (∀ s : halfPlane, L s = finiteHeckeL χ s) →
+          let B := heckeAnalyticConductor ψ * (1 + |τ|)
+          let Z := {s : ℂ | 1 - (zeroFreeStep / 10) / ((Module.finrank ℚ K : ℝ) ^ 4 *
+            Real.log (B * (|s.im| + 3))) ≤ s.re ∧ 0 < meromorphicOrderAt L s}
+          Z.Subsingleton ∧ ∀ s ∈ Z,
+            ψ ^ 2 = 1 ∧ meromorphicOrderAt L s = 1 ∧ s.re < 1 ∧ s.im = -τ := by
+  intro K _ _ χ
+  obtain ⟨ψ, τ, hψ, hχ⟩ := normalizeHeckeCharacter χ
+  refine ⟨ψ, τ, hψ, hχ, fun L hL hSeries ↦ ?_⟩
+  let a : ℂ := Complex.I * τ
+  have ha : a.re = 0 := by simp [a, Complex.mul_re]
+  have hai : a.im = τ := by simp [a, Complex.mul_im]
+  let P (s : ℂ) := L (s - a)
+  have hP : MeromorphicNFOn P univ := fun s _ ↦
+    meromorphicNFAt_fun_comp_sub_const_iff_meromorphicNFAt.mpr (hL (mem_univ (s - a)))
+  have hPS (s : halfPlane) : P s = finiteHeckeL ψ s := by
+    let w : halfPlane := ⟨(s : ℂ) - a, by
+      change 1 < ((s : ℂ) - a).re
+      rw [Complex.sub_re, ha, sub_zero]
+      exact s.property⟩
+    have hw : (w : ℂ) + a = (s : ℂ) := sub_add_cancel _ _
+    rw [show P s = L w from rfl, hSeries w, finiteHeckeL_imaginary_twist ψ χ a ha hχ w]
+    exact congrArg (finiteHeckeL ψ) (Subtype.ext hw)
+  have horder (s : ℂ) : meromorphicOrderAt P (s + a) = meromorphicOrderAt L s := by
+    simp only [P, meromorphicOrderAt_fun_comp_sub_const_eq_meromorphicOrderAt, add_sub_cancel_right]
+  let Q := heckeAnalyticConductor ψ
+  let d : ℝ := Module.finrank ℚ K
+  let B := Q * (1 + |τ|)
+  let Z := {s : ℂ | 1 - (zeroFreeStep / 10) / (d ^ 4 * Real.log (B * (|s.im| + 3))) ≤ s.re ∧
+    0 < meromorphicOrderAt L s}
+  let Z' := {s : ℂ | 1 - zeroFreeStep / zeroFreeScale ψ s.im / 10 ≤ s.re ∧
+    0 < meromorphicOrderAt P s}
+  obtain ⟨hSub, hData⟩ := hClassical K ψ hψ P hP hPS
+  have hQ : 1 ≤ Q := one_le_analyticConductor ψ
+  have hd : 1 ≤ d := by
+    change 1 ≤ (Module.finrank ℚ K : ℝ)
+    exact_mod_cast Module.finrank_pos
+  have hregion (s : ℂ) (hs : s ∈ Z) : s + a ∈ Z' := by
+    refine ⟨?_, by rw [horder]; exact hs.2⟩
+    have hp : 0 < zeroFreeScale ψ (s + a).im :=
+      (Real.log_pos (by norm_num : (1 : ℝ) < 3)).trans_le (zeroFreeScale_ge ψ _)
+    have hd4 : d ≤ d ^ 4 := by
+      simpa only [pow_one] using pow_le_pow_right₀ hd (show 1 ≤ (4 : ℕ) by decide)
+    have harg : |(s + a).im| + 3 ≤ (1 + |τ|) * (|s.im| + 3) := by
+      rw [Complex.add_im, hai]
+      nlinarith [abs_add_le s.im τ, mul_nonneg (abs_nonneg τ) (abs_nonneg s.im), abs_nonneg τ]
+    have hlog : Real.log (Q * (|(s + a).im| + 3)) ≤ Real.log (B * (|s.im| + 3)) := by
+      apply Real.log_le_log (mul_pos (by linarith) (by positivity))
+      simpa only [B, mul_assoc] using mul_le_mul_of_nonneg_left harg (zero_le_one.trans hQ)
+    have hArea : zeroFreeScale ψ (s + a).im ≤ d ^ 4 * Real.log (B * (|s.im| + 3)) := by
+      have hlg : 0 ≤ Real.log (Q * (|(s + a).im| + 3)) :=
+        Real.log_nonneg (by nlinarith [abs_nonneg (s + a).im])
+      exact mul_le_mul hd4 hlog hlg (by positivity)
+    have hn := div_le_div_of_nonneg_left (div_nonneg zeroFreeStep_pos.le (by norm_num : (0 : ℝ) ≤ 10)) hp hArea
+    change 1 - zeroFreeStep / zeroFreeScale ψ (s + a).im / 10 ≤ (s + a).re
+    rw [div_right_comm zeroFreeStep, Complex.add_re, ha, add_zero]
+    exact (sub_le_sub_left hn 1).trans hs.1
+  change Z.Subsingleton ∧ _
+  refine ⟨fun s hs w hw ↦ add_right_cancel (hSub (hregion s hs) (hregion w hw)),
+    fun s hs ↦ ?_⟩
+  obtain ⟨hsq, hm, hre, him⟩ := hData (s + a) (hregion s hs)
+  rw [horder] at hm
+  rw [Complex.add_re, ha, add_zero] at hre
+  rw [Complex.add_im, hai] at him
+  exact ⟨hsq, hm, hre, eq_neg_of_add_eq_zero_left him⟩
+
+end
+
+/-- Paper: Proposition B.6.1.1, p. 784. Removing the norm twist gives a character
+`ψ` trivial on the canonical norm section. At the initial scale `Q(ψ) (1 + |τ|)`,
+the region contains at most one zero. Such a zero is simple, has real part below one
+and ordinate `-τ`, and requires `ψ ^ 2 = 1`.
+Deviation: The proposition takes the scale `max {Q(ψ), |d_F| d^d} (1 + |τ|)`, with `d` the
+degree of the field. That scale is at least the one here, so its region is contained in
+this one and the statement here implies the printed one. -/
+theorem finiteHeckeL_zeroFreeRegion_initial :
+    ∃ A : ℝ, 0 < A ∧
+      ∀ (F : Type*) [Field F] [NumberField F] (χ : U[F]),
+        ∃ (ψ : U[F]) (τ : ℝ),
+          (∀ u, ψ (QuotientGroup.mk (canonicalIdeleNormSection F u)) = 1) ∧
+          ideleClassNormTwist χ 0 = ideleClassNormTwist ψ (Complex.I * τ) ∧
+          ∀ (L : ℂ → ℂ), MeromorphicNFOn L univ → (∀ s : halfPlane, L s = finiteHeckeL χ s) →
+            let B := heckeAnalyticConductor ψ * (1 + |τ|)
+            let zeros := {s : ℂ | 1 - A / ((Module.finrank ℚ F : ℝ) ^ 4 *
+              Real.log (B * (|s.im| + 3))) ≤ s.re ∧ 0 < meromorphicOrderAt L s}
+            zeros.Subsingleton ∧ ∀ s ∈ zeros,
+              ψ ^ 2 = 1 ∧ meromorphicOrderAt L s = 1 ∧ s.re < 1 ∧ s.im = -τ := by
+  refine ⟨zeroFreeStep / 10, div_pos zeroFreeStep_pos (by norm_num), initial_zeroFree_transfer ?_⟩
+  intro K _ _ ψ hψ L hL hSeries
+  refine initial_normalized_zeroFree ψ hψ L hL hSeries
+    (finiteHeckeL_zeroFreeRegion_order_nonpos K ψ L hL hSeries) ?_
+  intro L₀ L₂ hL₀ hS₀ hL₂ hS₂ σ hσ γ
+  exact finiteHeckeL_zeroFreeRegion_three_four_one K ψ L L₀ L₂ hL hSeries hL₀ hS₀ hL₂ hS₂ σ hσ γ
+
+end
+
+/-- Paper: Proposition B.6.1.1, p. 784. An absolute constant gives a
 zero-free region for each finite Hecke L-function, with a scale depending on
-the field and character. Meromorphic order distinguishes poles from zeros.
-Deviation: The scale is chosen greater than `1/3` so the logarithm in the
-denominator is positive at every height. It is an existential scale and may be
-enlarged to exclude an exceptional zero. The separate real-zero clause is false. -/
+the field and character. Enlarging the scale excludes any exceptional zero,
+and the logarithm in the denominator is positive at every height. -/
 theorem finiteHeckeL_zeroFreeRegion :
     ∃ A : ℝ, 0 < A ∧
       ∀ (F : Type*) [Field F] [NumberField F] (χ : U[F]),
@@ -3016,28 +4892,23 @@ private theorem finiteHeckeL_logDeriv_isBigO_of_zeroFree_pointwise (χ : U[F]) (
         rw [hexpand]
         linarith
 
-/-- Paper: Theorem B.6.1.3, p. 637. The logarithmic derivative is bounded by
-a squared logarithm for large absolute heights, uniformly over the narrower
-region defined by `α * η`. The Dedekind zeta continuation is the one for the
-trivial character. For fixed field, character and `α`, the implied constant
-works for every admissible width. Its height threshold may depend on the width.
-Deviation: The width is represented by a real function restricted to `t ≥ 0`.
-Decreasing is expressed as nonincreasing, and the logarithm uses absolute height.
-Eventual analyticity and nonvanishing make the logarithmic derivative well-defined. -/
-theorem finiteHeckeL_logDeriv_isBigO_of_zeroFree (χ : U[F]) (L Z : ℂ → ℂ)
+/-- Paper: Theorem B.6.1.3, p. 786. For every `0 < α < 1`, the logarithmic derivative
+is bounded by a constant times `log(2 + |t|)²` throughout the narrower region at large
+absolute heights. The constant may depend on the field, character, radius and width.
+Deviation: The width is a real function restricted to nonnegative arguments, with
+decreasing expressed as nonincreasing. Eventual analyticity and nonvanishing specify
+the domain of the logarithmic derivative. -/
+theorem finiteHeckeL_logDeriv_isBigO_of_zeroFree (χ : U[F]) (L : ℂ → ℂ)
     (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
-    (hZ : MeromorphicNFOn Z univ) (hZSeries : ∀ s : halfPlane, Z s = dedekindZeta F s)
-    (α : ℝ) (hα₀ : 0 < α) (hα₁ : α < 1)
-    (hα : ∀ z : ℂ, 0 < ‖z - 1‖ → ‖z - 1‖ < α → meromorphicOrderAt Z z ≤ 0) :
-    ∃ C : ℝ, 0 < C ∧ ∀ η : ℝ → ℝ,
-      MapsTo η (Ici 0) (Ioc 0 (1 / 2)) →
-      DifferentiableOn ℝ η (Ici 0) → AntitoneOn η (Ici 0) →
-      Tendsto (derivWithin η (Ici 0)) atTop (𝓝 0) →
-      ((fun t ↦ (η t)⁻¹) =O[atTop] Real.log) →
-      (∀ s : ℂ, 1 - η |s.im| < s.re → meromorphicOrderAt L s ≤ 0) →
-      let l := atHeight ⊓ 𝓟 {s : ℂ | 1 - α * η |s.im| ≤ s.re}
-      (∀ᶠ s in l, AnalyticAt ℂ L s ∧ L s ≠ 0) ∧
-        Asymptotics.IsBigOWith C l (logDeriv L) (fun s ↦ (Real.log |s.im|) ^ 2) := by
+    (α : ℝ) (hα₀ : 0 < α) (hα₁ : α < 1) (η : ℝ → ℝ)
+    (hmaps : MapsTo η (Ici 0) (Ioc 0 (1 / 2)))
+    (hdiff : DifferentiableOn ℝ η (Ici 0)) (hanti : AntitoneOn η (Ici 0))
+    (hderiv : Tendsto (derivWithin η (Ici 0)) atTop (𝓝 0))
+    (_hO : (fun t ↦ (η t)⁻¹) =O[atTop] Real.log)
+    (hzero : ∀ s : ℂ, 1 - η |s.im| < s.re → meromorphicOrderAt L s ≤ 0) :
+    let l := atHeight ⊓ 𝓟 {s : ℂ | 1 - α * η |s.im| ≤ s.re}
+    (∀ᶠ s in l, AnalyticAt ℂ L s ∧ L s ≠ 0) ∧
+      (logDeriv L) =O[l] (fun s ↦ (Real.log (2 + |s.im|)) ^ 2) := by
   obtain ⟨L₀, hL₀, hS₀⟩ := finiteHeckeL_exists_continuation (1 : U[F])
   obtain ⟨η₀, C₀, hη₀, hzeta⟩ := finiteHeckeL_zeroFreeRegion_zeta F L₀ hL₀ hS₀
   obtain ⟨c₀, T₃, hc₀, hT₃, hcanon⟩ :=
@@ -3062,12 +4933,13 @@ theorem finiteHeckeL_logDeriv_isBigO_of_zeroFree (χ : U[F]) (L Z : ℂ → ℂ)
   have hθ1 : θ < 1 := by rw [hθ]; linarith
   have hK0 : 0 < landauConstant α (α + θ / 3) (α + 2 * θ / 3) (α + θ) :=
     landauConstant_pos hα₀ (by linarith) (by linarith) (by linarith)
-  have hC : 0 < landauConstant α (α + θ / 3) (α + 2 * θ / 3) (α + θ) *
-      ((2 * n + N + 1 : ℕ) : ℝ) / c₀ + 1 / (α * c₀) + 1 / η₀ + |C₀| := by
+  let C := landauConstant α (α + θ / 3) (α + 2 * θ / 3) (α + θ) *
+    ((2 * n + N + 1 : ℕ) : ℝ) / c₀ + 1 / (α * c₀) + 1 / η₀ + |C₀|
+  have hC : 0 < C := by
+    dsimp only [C]
     have h1 : 0 < landauConstant α (α + θ / 3) (α + 2 * θ / 3) (α + θ) *
         ((2 * n + N + 1 : ℕ) : ℝ) / c₀ := div_pos (mul_pos hK0 (by positivity)) hc₀
     linarith [abs_nonneg C₀, one_div_pos.mpr (mul_pos hα₀ hc₀), one_div_pos.mpr hη₀]
-  refine ⟨_, hC, fun η hmaps hdiff hanti hderiv _ hzero ↦ ?_⟩
   obtain ⟨T₄, hT₄, hdelta⟩ :=
     finiteHeckeL_logDeriv_isBigO_of_zeroFree_delta η hmaps hdiff hanti hderiv θ c₀ hθ0 hθ1 hc₀
   have hev : ∀ᶠ s : ℂ in atHeight ⊓ 𝓟 {s : ℂ | 1 - α * η |s.im| ≤ s.re},
@@ -3082,9 +4954,7 @@ theorem finiteHeckeL_logDeriv_isBigO_of_zeroFree (χ : U[F]) (L Z : ℂ → ℂ)
   have key : ∀ s : ℂ, max (max (max (T₁ + 1) T₂) (max (T₃ + 1) T₄))
         (max (max (|p.im| + 1) (Real.exp 1)) (max c₂ 3)) ≤ |s.im| → 1 - α * η |s.im| ≤ s.re →
       (AnalyticAt ℂ L s ∧ L s ≠ 0) ∧
-        ‖logDeriv L s‖ ≤ (landauConstant α (α + θ / 3) (α + 2 * θ / 3) (α + θ) *
-          ((2 * n + N + 1 : ℕ) : ℝ) / c₀ + 1 / (α * c₀) + 1 / η₀ + |C₀|) *
-            (Real.log |s.im|) ^ 2 := fun s hsT hsre ↦
+        ‖logDeriv L s‖ ≤ C * (Real.log |s.im|) ^ 2 := fun s hsT hsre ↦
     finiteHeckeL_logDeriv_isBigO_of_zeroFree_pointwise χ L L₀ hL hSeries hL₀ hS₀ α θ hα₀ hα₁ hθ
       η hmaps hzero n T₁ hup N c₂ T₂ hc₂ hlow c₀ T₃ hc₀ hcanon p hp η₀ C₀ hη₀ hzeta T₄ hdelta s
       ((le_max_left _ _).trans ((le_max_left _ _).trans ((le_max_left _ _).trans hsT)))
@@ -3095,21 +4965,14 @@ theorem finiteHeckeL_logDeriv_isBigO_of_zeroFree (χ : U[F]) (L Z : ℂ → ℂ)
       ((le_max_right _ _).trans ((le_max_left _ _).trans ((le_max_right _ _).trans hsT)))
       ((le_max_left _ _).trans ((le_max_right _ _).trans ((le_max_right _ _).trans hsT)))
       ((le_max_right _ _).trans ((le_max_right _ _).trans ((le_max_right _ _).trans hsT))) hsre
-  refine ⟨hev.mono fun s hs ↦ (key s hs.1 hs.2).1, ?_⟩
-  rw [Asymptotics.isBigOWith_iff]
-  refine hev.mono fun s hs ↦ ?_
+  refine ⟨hev.mono fun s hs ↦ (key s hs.1 hs.2).1, Asymptotics.IsBigO.of_bound C ?_⟩
+  filter_upwards [hev] with s hs
   rw [Real.norm_of_nonneg (sq_nonneg _)]
-  exact (key s hs.1 hs.2).2
-
-/-- On the half-plane of absolute convergence the finite L-function of the trivial character is
-the Dedekind zeta function. -/
-private theorem finiteHeckeL_logDeriv_isBigO_oneLine_zeta (s : halfPlane) :
-    finiteHeckeL (1 : U[F]) s = dedekindZeta F s := by
-  have h := completedHeckeL_one_eq_dedekindZeta (F := F) s
-  rw [← heckeGammaFactor_one] at h
-  change heckeGammaFactor (1 : U[F]) s * finiteHeckeL (1 : U[F]) s = _ at h
-  have hs : 0 < (s : ℂ).re := zero_lt_one.trans s.property
-  exact mul_left_cancel₀ (heckeGammaFactor_ne_zero_of_re_pos (1 : U[F]) hs) h
+  refine (key s hs.1 hs.2).2.trans (mul_le_mul_of_nonneg_left ?_ hC.le)
+  have ht : 3 ≤ |s.im| :=
+    (le_max_right _ _).trans ((le_max_right _ _).trans ((le_max_right _ _).trans hs.1))
+  exact pow_le_pow_left₀ (Real.log_nonneg (by linarith))
+    (Real.log_le_log (by linarith) (by linarith)) 2
 
 /-- An explicit admissible width `A / (d⁴ log (B' (t + 3)))` with `B' ≥ B` large enough that the
 width is at most `1/2`: positive, differentiable, nonincreasing, derivative tending to zero,
@@ -3215,72 +5078,172 @@ private theorem finiteHeckeL_logDeriv_isBigO_oneLine_width (A B d : ℝ) (hA : 0
     rw [hgval]
     exact mul_le_mul_of_nonneg_left (Real.log_le_log hBt (by nlinarith)) (by positivity)
 
-/-- Paper: Corollary B.6.1.5, p. 639. On the line `Re(s) = 1`, the logarithmic
-derivative is bounded by a squared logarithm as the absolute height grows.
-Deviation: The logarithm uses absolute height. Eventual analyticity and
-nonvanishing make the logarithmic derivative well-defined. -/
+/-- Paper: Corollary B.6.1.5, p. 789. On the line `Re(s) = 1`, the logarithmic
+derivative is bounded by a constant times `log(2 + |t|)²` on both tails,
+where the continuation is analytic and nonzero. -/
 theorem finiteHeckeL_logDeriv_isBigO_oneLine (χ : U[F]) (L : ℂ → ℂ)
     (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s) :
     (∀ᶠ t : ℝ in atAbsTop, AnalyticAt ℂ L ⟨1, t⟩ ∧ L ⟨1, t⟩ ≠ 0) ∧
-      (fun t : ℝ ↦ logDeriv L ⟨1, t⟩) =O[atAbsTop] (fun t ↦ (Real.log |t|) ^ 2) := by
-  obtain ⟨Z, hZ, hZS⟩ := finiteHeckeL_exists_continuation (1 : U[F])
-  have hZSeries : ∀ s : halfPlane, Z s = dedekindZeta F s := fun s ↦ by
-    rw [hZS s, finiteHeckeL_logDeriv_isBigO_oneLine_zeta]
+      (fun t : ℝ ↦ logDeriv L ⟨1, t⟩) =O[atAbsTop] (fun t ↦ (Real.log (2 + |t|)) ^ 2) := by
   obtain ⟨A, hA, hF⟩ := finiteHeckeL_zeroFreeRegion
-  obtain ⟨B₁, hB₁, hzf₁⟩ := hF F (1 : U[F])
   obtain ⟨B, hB, hzf⟩ := hF F χ
-  obtain ⟨d, hd⟩ : ∃ d : ℝ, d = (Module.finrank ℚ F : ℝ) := ⟨_, rfl⟩
+  let d : ℝ := Module.finrank ℚ F
   have hd1 : 1 ≤ d := by
-    rw [hd]
+    change 1 ≤ (Module.finrank ℚ F : ℝ)
     exact_mod_cast Module.finrank_pos
-  rw [← hd] at hzf₁ hzf
-  have hB₁0 : 0 < B₁ := by linarith
-  have h4B : 1 < 4 * B₁ := by linarith
-  obtain ⟨α₀, hα₀def⟩ : ∃ α₀ : ℝ, α₀ = A / (d ^ 4 * Real.log (4 * B₁)) := ⟨_, rfl⟩
-  have hα₀ : 0 < α₀ := hα₀def ▸ div_pos hA (mul_pos (by positivity) (Real.log_pos h4B))
-  have hα0 : 0 < min α₀ (1 / 2) := lt_min hα₀ (by norm_num)
-  have hα1 : min α₀ (1 / 2) < 1 := (min_le_right _ _).trans_lt (by norm_num)
-  have hα : ∀ z : ℂ, 0 < ‖z - 1‖ → ‖z - 1‖ < min α₀ (1 / 2) → meromorphicOrderAt Z z ≤ 0 :=
-    fun z _ hz ↦ by
-    apply hzf₁ Z hZ hZS z
-    have hre := Complex.abs_re_le_norm (z - 1)
-    have him := Complex.abs_im_le_norm (z - 1)
-    simp only [Complex.sub_re, Complex.sub_im, Complex.one_re, Complex.one_im, sub_zero] at hre him
-    have hz₀ : ‖z - 1‖ < α₀ := hz.trans_le (min_le_left _ _)
-    have hz₂ : ‖z - 1‖ < 1 / 2 := hz.trans_le (min_le_right _ _)
-    have him1 : |z.im| ≤ 1 := by linarith
-    have hlog : Real.log (B₁ * (|z.im| + 3)) ≤ Real.log (4 * B₁) :=
-      Real.log_le_log (by positivity) (by nlinarith)
-    have hlogpos : 0 < Real.log (B₁ * (|z.im| + 3)) := Real.log_pos (by nlinarith [abs_nonneg z.im])
-    have : α₀ ≤ A / (d ^ 4 * Real.log (B₁ * (|z.im| + 3))) := by
-      rw [hα₀def]
-      exact div_le_div_of_nonneg_left hA.le (by positivity)
-        (mul_le_mul_of_nonneg_left hlog (by positivity))
-    linarith [(abs_le.mp (hre.trans hz₀.le)).1]
   obtain ⟨η, hmaps, hdiff, hanti, hderiv, hO, hle⟩ :=
     finiteHeckeL_logDeriv_isBigO_oneLine_width A B d hA hB hd1
   have hzero : ∀ s : ℂ, 1 - η |s.im| < s.re → meromorphicOrderAt L s ≤ 0 := fun s hs ↦
-    hzf L hL hSeries s (by linarith [hle |s.im| (abs_nonneg _)])
-  obtain ⟨C, -, hmain⟩ := finiteHeckeL_logDeriv_isBigO_of_zeroFree χ L Z hL hSeries hZ hZSeries
-    (min α₀ (1 / 2)) hα0 hα1 hα
-  obtain ⟨hev, hbig⟩ := hmain η hmaps hdiff hanti hderiv hO hzero
+    hzf L hL hSeries s (by
+      change 1 - A / (d ^ 4 * Real.log (B * (|s.im| + 3))) ≤ s.re
+      linarith [hle |s.im| (abs_nonneg _)])
+  obtain ⟨hev, hbig⟩ := finiteHeckeL_logDeriv_isBigO_of_zeroFree χ L hL hSeries
+    (1 / 2) (by norm_num) (by norm_num) η hmaps hdiff hanti hderiv hO hzero
   have hmap : Tendsto (fun t : ℝ ↦ (⟨1, t⟩ : ℂ)) atAbsTop
-      (atHeight ⊓ 𝓟 {s : ℂ | 1 - min α₀ (1 / 2) * η |s.im| ≤ s.re}) := by
+      (atHeight ⊓ 𝓟 {s : ℂ | 1 - (1 / 2) * η |s.im| ≤ s.re}) := by
     refine tendsto_inf.mpr ⟨?_, tendsto_principal.mpr (Eventually.of_forall fun t ↦ ?_)⟩
     · rw [tendsto_comap_iff]
       exact tendsto_comap
-    · show 1 - min α₀ (1 / 2) * η |t| ≤ 1
-      have := (hmaps (mem_Ici.mpr (abs_nonneg t))).1
-      nlinarith
-  exact ⟨hmap.eventually hev, hbig.isBigO.comp_tendsto hmap⟩
+    · show 1 - (1 / 2) * η |t| ≤ 1
+      linarith [(hmaps (mem_Ici.mpr (abs_nonneg t))).1]
+  exact ⟨hmap.eventually hev, hbig.comp_tendsto hmap⟩
 
--- TODO(paper-gap): The paragraph after (B.6.1.1) identifies two different conductors.
--- A pure imaginary norm twist preserves the finite conductor but changes the
--- archimedean parameter. No conductor-uniform exceptional-zero assertion is made here.
--- TODO(paper-gap): The real-zero clause of Proposition B.6.1.1 is false on [1/2, 1].
--- If ζ(1/2 + iγ) = 0 with γ ≠ 0, the nonquadratic norm character |·|^(iγ)
--- over ℚ has finite L-function ζ(s + iγ), which vanishes at the real point 1/2.
--- The square of this character has finite L-function ζ(s + 2iγ), with a pole.
+/-- The real derivative of the log modulus along a horizontal line. A local logarithm
+of the function divided by its value at the base point avoids any branch restriction. -/
+private theorem finiteHeckeL_inv_isBigO_abs_oneLine_logNorm_hasDerivAt
+    (L : ℂ → ℂ) (σ t : ℝ) (hL : DifferentiableAt ℂ L ⟨σ, t⟩)
+    (hne : L ⟨σ, t⟩ ≠ 0) :
+    HasDerivAt (fun x : ℝ ↦ Real.log ‖L ⟨x, t⟩‖) (logDeriv L ⟨σ, t⟩).re σ := by
+  let z : ℂ := ⟨σ, t⟩
+  let f (x : ℝ) := L ⟨x, t⟩
+  have he (x : ℝ) : (x : ℂ) + ⟨0, t⟩ = ⟨x, t⟩ := by apply Complex.ext <;> simp
+  have hf : HasDerivAt f (deriv L z) σ := by
+    have h := (hL.hasDerivAt.comp_of_eq (x := (σ : ℂ))
+      ((hasDerivAt_id (σ : ℂ)).add_const (⟨0, t⟩ : ℂ)) (he σ).symm).comp_ofReal
+    simpa only [f, he, mul_one, id_eq, Function.comp_def] using h
+  have hq : HasDerivAt (fun x ↦ f x / f σ) (deriv L z / f σ) σ := hf.div_const _
+  have hself : f σ / f σ = 1 := div_self hne
+  have hslit : f σ / f σ ∈ Complex.slitPlane := by
+    rw [hself]
+    exact Complex.one_mem_slitPlane
+  have hlog := hq.clog_real hslit
+  have hre := Complex.reCLM.hasFDerivAt.comp_hasDerivAt σ hlog
+  have hlocal : HasDerivAt (fun x ↦ (Complex.log (f x / f σ)).re + Real.log ‖f σ‖)
+      (logDeriv L z).re σ := by
+    simpa only [logDeriv_apply, hself, div_one, Function.comp_apply, Complex.reCLM_apply] using
+      hre.add_const (Real.log ‖f σ‖)
+  apply hlocal.congr_of_eventuallyEq
+  filter_upwards [hf.continuousAt.eventually_ne hne] with x hx
+  dsimp only [f] at *
+  rw [Complex.log_re, norm_div, Real.log_div (norm_ne_zero_iff.mpr hx) (norm_ne_zero_iff.mpr hne),
+    sub_add_cancel]
+
+/-- At large absolute height the entire right half of the zero-free region has
+a log-derivative bound linear in height. -/
+private theorem finiteHeckeL_inv_isBigO_abs_oneLine_strip
+    (χ : U[F]) (L : ℂ → ℂ) (hL : MeromorphicNFOn L univ)
+    (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s) :
+    ∃ C : ℝ, 0 < C ∧ ∀ᶠ t : ℝ in atAbsTop, ∀ σ : ℝ, 1 ≤ σ →
+      (AnalyticAt ℂ L ⟨σ, t⟩ ∧ L ⟨σ, t⟩ ≠ 0) ∧
+        ‖logDeriv L ⟨σ, t⟩‖ ≤ C * |t| := by
+  obtain ⟨A, hA, hF⟩ := finiteHeckeL_zeroFreeRegion
+  obtain ⟨B, hB, hzf⟩ := hF F χ
+  let d : ℝ := Module.finrank ℚ F
+  have hd : 1 ≤ d := by
+    change 1 ≤ (Module.finrank ℚ F : ℝ)
+    exact_mod_cast Module.finrank_pos
+  obtain ⟨η, hmaps, hdiff, hanti, hderiv, hO, hle⟩ :=
+    finiteHeckeL_logDeriv_isBigO_oneLine_width A B d hA hB hd
+  have hzero (s : ℂ) (hs : 1 - η |s.im| < s.re) : meromorphicOrderAt L s ≤ 0 :=
+    hzf L hL hSeries s (by
+      change 1 - A / (d ^ 4 * Real.log (B * (|s.im| + 3))) ≤ s.re
+      linarith [hle |s.im| (abs_nonneg s.im)])
+  obtain ⟨hev, hbig⟩ := finiteHeckeL_logDeriv_isBigO_of_zeroFree χ L hL hSeries
+    (1 / 2) (by norm_num) (by norm_num) η hmaps hdiff hanti hderiv hO hzero
+  obtain ⟨C, hC, hbound⟩ := Asymptotics.isBigO_iff'.mp hbig
+  have htogether := hev.and hbound
+  rw [eventually_inf_principal, eventually_comap, eventually_atTop] at htogether
+  obtain ⟨T, hT⟩ := htogether
+  have habs : Tendsto abs atAbsTop atTop := tendsto_comap
+  refine ⟨12 * C, by positivity, ?_⟩
+  filter_upwards [habs.eventually_ge_atTop T, habs.eventually_ge_atTop 1] with t ht ht1 σ hσ
+  have hσ' : 1 - (1 / 2) * η |t| ≤ σ := by
+    linarith [(hmaps (mem_Ici.mpr (abs_nonneg t))).1]
+  obtain ⟨hn, hb⟩ := hT |t| ht ⟨σ, t⟩ rfl hσ'
+  change ‖logDeriv L ⟨σ, t⟩‖ ≤ C * ‖(Real.log (2 + |t|)) ^ 2‖ at hb
+  rw [Real.norm_of_nonneg (sq_nonneg _)] at hb
+  have hx : 0 ≤ 2 + |t| := by positivity
+  have hlog : 0 ≤ Real.log (2 + |t|) := Real.log_nonneg (by linarith)
+  have hlog' := Real.log_le_rpow_div hx (by norm_num : 0 < (1 / 2 : ℝ))
+  rw [← Real.sqrt_eq_rpow, div_div_eq_mul_div, div_one] at hlog'
+  have hlog2 : Real.log (2 + |t|) ^ 2 ≤ 12 * |t| := calc
+    _ ≤ (Real.sqrt (2 + |t|) * 2) ^ 2 := pow_le_pow_left₀ hlog hlog' 2
+    _ = (2 + |t|) * 4 := by rw [mul_pow, Real.sq_sqrt hx]; norm_num
+    _ ≤ _ := by linarith
+  exact ⟨hn, hb.trans (by simpa only [mul_assoc, mul_left_comm C] using
+    mul_le_mul_of_nonneg_left hlog2 hC.le)⟩
+
+/-- Paper: Alternative proof of Theorem B.6.1.6, p. 790. The reciprocal on the
+one-line grows at most linearly in absolute height. -/
+theorem finiteHeckeL_inv_isBigO_abs_oneLine (χ : U[F]) (L : ℂ → ℂ)
+    (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s) :
+    (∀ᶠ t : ℝ in atAbsTop, AnalyticAt ℂ L ⟨1, t⟩ ∧ L ⟨1, t⟩ ≠ 0) ∧
+      (fun t : ℝ ↦ (L ⟨1, t⟩)⁻¹) =O[atAbsTop] (fun t ↦ |t|) := by
+  obtain ⟨C, -, hstrip⟩ := finiteHeckeL_inv_isBigO_abs_oneLine_strip χ L hL hSeries
+  let h (t : ℝ) := |t|⁻¹
+  have habs : Tendsto abs atAbsTop atTop := tendsto_comap
+  have htend : Tendsto (fun t ↦ 1 + h t) atAbsTop (𝓝[>] (1 : ℝ)) := by
+    refine tendsto_nhdsWithin_iff.mpr ⟨?_, ?_⟩
+    · simpa only [add_zero, Function.comp_apply, h] using (tendsto_inv_atTop_zero.comp habs).const_add (1 : ℝ)
+    · filter_upwards [habs.eventually_gt_atTop 0] with t ht
+      change 1 < 1 + h t
+      exact lt_add_of_pos_right _ (inv_pos.mpr ht)
+  obtain ⟨D, hD⟩ :=
+    ((NumberField.tendsto_sub_one_mul_dedekindZeta_nhdsGT F).norm.comp htend).isBoundedUnder_le.eventually_le
+  refine ⟨hstrip.mono fun _ hσ ↦ (hσ 1 le_rfl).1,
+    Asymptotics.IsBigO.of_bound (Real.exp C * D) ?_⟩
+  filter_upwards [hstrip, hD, habs.eventually_gt_atTop 0] with t ht hzeta htpos
+  have hh : 0 < h t := inv_pos.mpr htpos
+  have hs : 1 < 1 + h t := lt_add_of_pos_right _ hh
+  have hn₁ := (ht 1 le_rfl).1.2
+  have hn₂ := (ht (1 + h t) hs.le).1.2
+  let g (σ : ℝ) := Real.log ‖L ⟨σ, t⟩‖
+  have hg (σ : ℝ) (hσ : 1 ≤ σ) : HasDerivAt g (logDeriv L ⟨σ, t⟩).re σ :=
+    finiteHeckeL_inv_isBigO_abs_oneLine_logNorm_hasDerivAt L σ t
+      (ht σ hσ).1.1.differentiableAt (ht σ hσ).1.2
+  have hdiff := norm_image_sub_le_of_norm_deriv_le_segment'
+    (a := 1) (b := 1 + h t) (fun σ hσ ↦ (hg σ hσ.1).hasDerivWithinAt)
+    (fun σ hσ ↦ (Complex.abs_re_le_norm _).trans (ht σ hσ.1).2)
+    (1 + h t) (right_mem_Icc.mpr hs.le)
+  rw [add_sub_cancel_left, Real.norm_eq_abs, mul_assoc, mul_inv_cancel₀ htpos.ne', mul_one] at hdiff
+  have hZ : ‖dedekindZeta F (1 + h t : ℝ)‖ ≤ D * |t| := by
+    have hZ : h t * ‖dedekindZeta F (1 + h t : ℝ)‖ ≤ D := by
+      simpa only [Function.comp_apply, norm_mul, ← Complex.ofReal_one, ← Complex.ofReal_sub,
+        add_sub_cancel_left,
+        Complex.norm_of_nonneg hh.le] using hzeta
+    have hinv : (h t)⁻¹ = |t| := inv_inv _
+    simpa only [div_eq_mul_inv, hinv] using
+      (le_div_iff₀ hh).mpr (by simpa only [mul_comm] using hZ)
+  have hEuler : ‖(L ⟨1 + h t, t⟩)⁻¹‖ ≤ ‖dedekindZeta F (1 + h t : ℝ)‖ := by
+    let s : halfPlane := ⟨⟨1 + h t, t⟩, hs⟩
+    have he := (finiteHeckeL_zeroFreeRegion_euler F χ s hs le_rfl).2
+    rw [norm_inv, ← one_div]
+    apply (div_le_iff₀ (norm_pos_iff.mpr hn₂)).mpr
+    rw [mul_comm]
+    simpa only [← hSeries s] using he
+  rw [Real.norm_of_nonneg (abs_nonneg t), mul_assoc]
+  calc
+    ‖(L ⟨1, t⟩)⁻¹‖ = Real.exp (-g 1) := by
+      dsimp only [g]
+      rw [Real.exp_neg, Real.exp_log (norm_pos_iff.mpr hn₁), norm_inv]
+    _ ≤ Real.exp (C - g (1 + h t)) := by
+      apply Real.exp_le_exp.mpr
+      linarith [le_abs_self (g (1 + h t) - g 1)]
+    _ = Real.exp C * ‖(L ⟨1 + h t, t⟩)⁻¹‖ := by
+      dsimp only [g]
+      rw [Real.exp_sub, Real.exp_log (norm_pos_iff.mpr hn₂), norm_inv, div_eq_mul_inv]
+    _ ≤ Real.exp C * (D * |t|) :=
+      mul_le_mul_of_nonneg_left (hEuler.trans hZ) (Real.exp_pos C).le
 
 -- Helpers for `finiteHeckeL_outside_horizontal_lower_bound_off_small_set` (Theorem B.6.1.7).
 -- The Euler product outside `S`, times a polynomial clearing the finitely many poles, is entire;
@@ -3863,15 +5826,12 @@ section OutsideEulerProduct
 variable (χ : U[F]) (L : ℂ → ℂ) (S : Finset (HeightOneSpectrum (𝓞 F)))
 variable (hL : MeromorphicNFOn L univ) (hSeries : ∀ s : halfPlane, L s = finiteHeckeL χ s)
 
--- TODO(later): needs §6.3 to compare with the S-local quotient in (6.3.1.6).
--- Compare as meromorphic germs, or after normalizing the quotient at removable
--- singularities. The factors agree via sLocalHeckeL_eq_partialEulerProduct on
--- descended characters. The finite-factor expression already occurs in §3.4.
+-- The formula on p. 791 deletes the finite factors indexed by S from the finite L-function.
 local notation "Loutside" => (fun s : ℂ ↦ (∏ v ∈ S, (finiteHeckeEulerFactor χ v s)⁻¹) * L s)
 
 include hL hSeries
 
-/-- Paper: Theorem B.6.1.7, p. 641. The polynomial lower bound holds on a
+/-- Paper: Theorem B.6.1.7, p. 791. The polynomial lower bound holds on a
 closed unit interval outside a measurable set of length `1 / B`, with the
 large-height threshold independent of `B > 1`.
 Deviation: The finite set records only finite places. All archimedean factors
@@ -3960,17 +5920,30 @@ theorem finiteHeckeL_outside_horizontal_lower_bound_off_small_set :
   rw [Real.rpow_def_of_pos hT0, ← Real.exp_log hwpos, mul_comm]
   exact Real.exp_lt_exp.mpr hlogw
 
-/-- Paper: Theorem B.6.1.7, p. 641. Each sufficiently high open unit interval
+/-- Paper: Theorem B.6.1.7, p. 791. Each sufficiently high open unit interval
 contains a height at which the Euler product outside `S` has a polynomial
-lower bound on the whole horizontal segment from real part `-1` to `2`.
+lower bound on the whole horizontal segment from real part `-1` to `2`. The same
+exponent gives the bound outside a set of measure `1 / B` for every `B > 1`.
 Deviation: The finite set records only finite places. All archimedean factors
 have already been removed from `L`. -/
 theorem finiteHeckeL_outside_exists_horizontal_lower_bound :
-    ∃ A : ℝ, 0 < A ∧ ∀ᶠ T : ℝ in atTop, ∃ t ∈ Ioo T (T + 1),
-      ∀ σ ∈ Icc (-1 : ℝ) 2, |t| ^ (-A) < ‖Loutside ⟨σ, t⟩‖ := by
+    ∃ A : ℝ, 0 < A ∧
+      (∀ᶠ T : ℝ in atTop, ∃ t ∈ Ioo T (T + 1),
+        ∀ σ ∈ Icc (-1 : ℝ) 2, |t| ^ (-A) < ‖Loutside ⟨σ, t⟩‖) ∧
+      ∀ᶠ T : ℝ in atTop, ∀ B : ℝ, 1 < B →
+        ∃ E : Set ℝ, MeasurableSet E ∧ E ⊆ Icc T (T + 1) ∧
+          volume E = ENNReal.ofReal (1 / B) ∧
+          ∀ t ∈ Icc T (T + 1) \ E, ∀ σ ∈ Icc (-1 : ℝ) 2,
+            T ^ (-(A * B)) < ‖Loutside ⟨σ, t⟩‖ := by
   obtain ⟨A, hA, hev⟩ :=
     finiteHeckeL_outside_horizontal_lower_bound_off_small_set χ L S hL hSeries
-  refine ⟨A * 2, by positivity, ?_⟩
+  refine ⟨A * 2, by positivity, ?_, ?_⟩
+  swap
+  · filter_upwards [hev, eventually_ge_atTop (1 : ℝ)] with T hT hT1 B hB
+    obtain ⟨E, hm, hsub, hvol, hbound⟩ := hT B hB
+    refine ⟨E, hm, hsub, hvol, fun t ht σ hσ ↦ ?_⟩
+    exact (Real.rpow_le_rpow_of_exponent_le hT1 (by nlinarith [mul_pos hA (by linarith : 0 < B)]))
+      |>.trans_lt (hbound t ht σ hσ)
   filter_upwards [hev, eventually_ge_atTop (1 : ℝ)] with T hT hT1
   obtain ⟨E, -, -, hEvol, hE⟩ := hT 2 one_lt_two
   have hne : (Ioo T (T + 1) \ E).Nonempty := by
@@ -3986,14 +5959,6 @@ theorem finiteHeckeL_outside_exists_horizontal_lower_bound :
   refine ⟨t, ht, fun σ hσ ↦ lt_of_le_of_lt ?_ (hE t ⟨Ioo_subset_Icc_self ht, htE⟩ σ hσ)⟩
   rw [abs_of_pos (by linarith [ht.1])]
   exact Real.rpow_le_rpow_of_nonpos (by linarith) ht.1.le (by nlinarith)
-
--- TODO(paper-gap): The exponent in (B.6.1.38) must account for the left edge
--- of the strip. The basepoint for the integration in (B.6.1.43) is log Loutside(2 + it).
-
--- TODO(paper-gap): Footnote 29 asks for details in the proof of Corollary B.6.1.8
--- that pass from horizontal lower bounds to bounds for reciprocal derivatives.
--- At the selected heights use Cauchy's estimates on a wider fixed strip for
--- derivatives of Loutside, then differentiate Loutside * (1 / Loutside) = 1.
 
 omit hL hSeries in
 /-- A meromorphic normal form that is polynomially bounded on a vertical strip at large height
@@ -4233,7 +6198,7 @@ private theorem finiteHeckeEulerFactor_invCharacter
   split_ifs <;> simp only [map_inv₀, map_sub, map_mul, map_one, hpow, hv]
 
 open scoped ComplexConjugate in
-/-- Paper: Theorem B.6.1.7, p. 641, on the negative tail. Each sufficiently high open unit
+/-- Paper: Proof of Corollary B.6.1.8, p. 794. Each sufficiently high open unit
 interval `(T, T + 1)` contains a height `t` such that the Euler product outside `S` has the
 polynomial lower bound `|t| ^ (-A)` on the whole horizontal segment from real part `-1` to `2`
 at height `-t`. The paper obtains it from the positive-tail statement for the conjugate
@@ -4267,7 +6232,7 @@ theorem finiteHeckeL_outside_inv_iteratedDeriv_horizontal_bound_neg :
     have hp := (finiteHeckeL_hasProd χ w).map conj Complex.continuous_conj
     exact (hp.congr_fun (fun v ↦ finiteHeckeEulerFactor_invCharacter χ v s)).unique
       (finiteHeckeL_hasProd χ⁻¹ s)
-  obtain ⟨A, hA, hT⟩ := finiteHeckeL_outside_exists_horizontal_lower_bound χ⁻¹ R S hR hSeriesR
+  obtain ⟨A, hA, hT, -⟩ := finiteHeckeL_outside_exists_horizontal_lower_bound χ⁻¹ R S hR hSeriesR
   refine ⟨A, hA, ?_⟩
   filter_upwards [hT] with T h
   obtain ⟨t, ht, hgood⟩ := h
@@ -4278,25 +6243,22 @@ theorem finiteHeckeL_outside_inv_iteratedDeriv_horizontal_bound_neg :
   have hconj : conj (⟨σ, t⟩ : ℂ) = ⟨σ, -t⟩ := rfl
   simpa only [hreflect, Complex.norm_conj, hconj] using hgood σ hσ
 
-/-- Paper: Corollary B.6.1.8, p. 643. For each derivative order there is a
+/-- Paper: Corollary B.6.1.8, p. 794. For each derivative order there is a
 nondecreasing sequence of heights tending to infinity in absolute value and
 growing at most linearly in the index. The derivative of the reciprocal Euler
 product is bounded by a fixed power of the height on every selected segment.
 Deviation: The finite set records only finite places. All archimedean factors
 have already been removed from `L`. The supremum is expressed pointwise, and
-analyticity ensures the iterated derivatives are defined on the segments. The
-unit intervals of Theorem B.6.1.7, reflected for the conjugate character on the
-negative tail, give heights within one of the index for the application of §B.3. -/
+analyticity ensures the iterated derivatives are defined on the segments. -/
 theorem finiteHeckeL_outside_inv_iteratedDeriv_horizontal_bound (m : ℕ) :
     let l := comap (abs : ℤ → ℤ) atTop
     ∃ (A β : ℝ) (T : ℤ → ℝ), 0 < A ∧ 0 < β ∧ Monotone T ∧
       Tendsto (abs ∘ T) l atTop ∧ (T =O[l] fun k ↦ |(k : ℝ)|) ∧
-      (∀ᶠ k : ℤ in l, |T k - (k : ℝ)| ≤ 1) ∧
       ∀ k : ℤ, ∀ σ ∈ Icc (-1 : ℝ) 2,
         AnalyticAt ℂ (fun s ↦ (Loutside s)⁻¹) ⟨σ, T k⟩ ∧
           ‖iteratedDeriv m (fun s ↦ (Loutside s)⁻¹) ⟨σ, T k⟩‖ ≤ A * |T k| ^ β := by
   intro l
-  obtain ⟨A₁, hA₁, hpos⟩ := finiteHeckeL_outside_exists_horizontal_lower_bound χ L S hL hSeries
+  obtain ⟨A₁, hA₁, hpos, -⟩ := finiteHeckeL_outside_exists_horizontal_lower_bound χ L S hL hSeries
   obtain ⟨A₂, hA₂, hneg⟩ := finiteHeckeL_outside_inv_iteratedDeriv_horizontal_bound_neg χ L S hL hSeries
   obtain ⟨A, β, T₀, hA, hβ, hgood⟩ := finiteHeckeL_outside_inv_iteratedDeriv_horizontal_bound_good
     χ L S hL hSeries m (max A₁ A₂) (lt_max_of_lt_left hA₁)
@@ -4375,7 +6337,7 @@ theorem finiteHeckeL_outside_inv_iteratedDeriv_horizontal_bound (m : ℕ) :
       · linarith
   have hev : ∀ᶠ k : ℤ in l, (k₀ : ℤ) ≤ |k| :=
     (tendsto_comap (f := (abs : ℤ → ℤ))).eventually_ge_atTop (k₀ : ℤ)
-  refine ⟨A, β, T, hA, hβ, ?_, ?_, ?_, hev.mono fun k hk ↦ (hkey k hk).1, fun k σ hσ ↦ ?_⟩
+  refine ⟨A, β, T, hA, hβ, ?_, ?_, ?_, fun k σ hσ ↦ ?_⟩
   · -- monotone
     intro k k' hkk'
     rcases le_or_gt 0 k with hk | hk

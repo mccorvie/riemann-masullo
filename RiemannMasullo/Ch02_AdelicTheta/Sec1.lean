@@ -4,6 +4,7 @@ public import RiemannMasullo.AppD_SchwartzBruhat.Sec1c
 import RiemannMasullo.AppD_SchwartzBruhat.Sec1b
 public import RiemannMasullo.ForMathlib.Analysis.Distribution.TestFunction
 public import Mathlib.LinearAlgebra.PiTensorProduct.Basic
+public import Mathlib.NumberTheory.Padics.PadicIntegers
 import Mathlib.LinearAlgebra.PiTensorProduct.Generators
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Algebra.Group.Pointwise.Set.Scalar
@@ -12,6 +13,7 @@ import RiemannMasullo.External.GaussianField.HermiteFunctions
 import Mathlib.Analysis.Complex.RealDeriv
 import Mathlib.Data.Nat.Pairing
 import Mathlib.MeasureTheory.Integral.Pi
+import Mathlib.MeasureTheory.Integral.Marginal
 import Mathlib.MeasureTheory.Measure.Haar.InnerProductSpace
 import Mathlib.Analysis.PSeries
 import Mathlib.Data.List.FinRange
@@ -41,15 +43,17 @@ import RiemannMasullo.ForMathlib.NumberTheory.NumberField.Completion.FinitePlace
 import Mathlib.Analysis.Fourier.FiniteAbelian.PontryaginDuality
 import Mathlib.Analysis.Normed.Group.Ultra
 import Mathlib.Topology.Algebra.Nonarchimedean.TotallyDisconnected
+import Mathlib.Topology.Algebra.Group.Units
 import Mathlib.Topology.Connected.LocallyConnected
 import Mathlib.Topology.Compactness.Bases
 import Mathlib.Topology.LocallyConstant.Algebra
 import RiemannMasullo.ForMathlib.Topology.LocallyConstant.CompactSupport
+import RiemannMasullo.ForMathlib.Topology.Algebra.OpenSubgroup
 
 /-!
 # Schwartz–Bruhat functions
 
-Masullo, §2.1, pp. 59–74. We use the Schwartz–Bruhat spaces of Appendix D
+Masullo, §2.1, p. 13. We use the Schwartz–Bruhat spaces of Appendix D
 and the tensor topologies of Appendix C. As in Appendix A, a finite set of
 places containing the Archimedean places is represented by its finite part.
 -/
@@ -72,7 +76,7 @@ section Euclidean
 open TopologicalSpace
 open scoped Distributions
 
-/-- Paper: Example 2.1.1.1, p. 59. A fixed compact support stage embeds
+/-- Paper: Example 2.1.1.1, p. 13. A fixed compact support stage embeds
 topologically into the smooth compactly supported test functions on the real line.
 The ordinary distribution space in the example is the strong dual of this Mathlib test space. -/
 theorem realTestFunction_stage_isEmbedding (K : Compacts ℝ) :
@@ -81,7 +85,353 @@ theorem realTestFunction_stage_isEmbedding (K : Compacts ℝ) :
         𝓓_{K}(ℝ, ℂ) →L[ℂ] 𝓓(⊤, ℂ)) := by
   exact isEmbedding_testFunction_ofSupportedIn (Set.subset_univ _)
 
-/-- Paper: (2.1.1.1)–(2.1.1.4), pp. 60–61. The weighted magnitude is the norm
+/-- A prescribed derivative at zero is compatible with arbitrarily small seminorms
+of lower order on the fixed unit support stage. -/
+private theorem realTestFunction_finalTopology_lt_smallTest {K : Compacts ℝ}
+    (hK : (K : Set ℝ) = Metric.closedBall 0 1) (s : Finset ℕ) (n : ℕ)
+    (hs : ∀ i ∈ s, i < n) (ε : ℝ) (hε : 0 < ε) (z : ℂ) :
+    ∃ f : 𝓓_{K}(ℝ, ℂ),
+      f ∈ (s.sup (ContDiffMapSupportedIn.seminorm ℝ ℝ ℂ ⊤ K)).ball 0 ε ∧
+        iteratedDeriv n f 0 = z := by
+  -- Normalize a cutoff of the monomial before dilating it.
+  let η : ContDiffBump (0 : ℝ) := ⟨1 / 2, 1, by norm_num, by norm_num⟩
+  let p : ℝ → ℝ := fun x ↦ η x * x ^ n
+  let w : ℂ := (n.factorial : ℝ)⁻¹ • z
+  have hp : ContDiff ℝ (∞) p := η.contDiff.mul (contDiff_id.pow n)
+  have hp0 : iteratedDeriv n p 0 = n.factorial := by
+    have heq : p =ᶠ[𝓝 (0 : ℝ)] (fun x ↦ x ^ n) := by
+      filter_upwards [η.eventuallyEq_one] with x hx
+      change η x = 1 at hx
+      simp [p, hx]
+    rw [heq.iteratedDeriv_eq n, iteratedDeriv_fun_pow_zero, ite_eq_left rfl]
+  have hps {x : ℝ} (hx : x ∉ (K : Set ℝ)) : p x = 0 := by
+    rw [hK, Metric.mem_closedBall] at hx
+    simp [p, η.zero_of_le_dist (le_of_not_ge hx)]
+  let g : 𝓓_{K}(ℝ, ℂ) :=
+    ContDiffMapSupportedIn.of_support_subset (hp.smul_const w) (by
+      intro x hx
+      by_contra h
+      exact hx (by simp [hps h]))
+  have hg0 : iteratedDeriv n g 0 = z := by
+    change iteratedDeriv n (fun x ↦ p x • w) 0 = z
+    rw [iteratedDeriv_smul_const (hp.of_le (by simp)).contDiffAt, hp0]
+    have hn : (n.factorial : ℝ) ≠ 0 := by positivity
+    change (n.factorial : ℝ) • ((n.factorial : ℝ)⁻¹ • z) = z
+    rw [smul_smul, mul_inv_cancel₀ hn, one_smul]
+  let N := ContDiffMapSupportedIn.seminorm ℝ ℝ ℂ ⊤ K
+  let C := (s.sup N) g
+  have hC : 0 ≤ C := apply_nonneg _ _
+  obtain ⟨t, ht, ht'⟩ := exists_between (show 0 < min 1 (ε / (C + 1)) by positivity)
+  have ht1 : t ≤ 1 := (lt_min_iff.mp ht').1.le
+  have htC : t * C < ε := calc
+    t * C ≤ t * (C + 1) := by gcongr; linarith
+    _ < ε := (lt_div_iff₀ (by positivity : 0 < C + 1)).mp (lt_min_iff.mp ht').2
+  have hd (i : ℕ) : ContDiff ℝ i (fun x : ℝ ↦ g (t⁻¹ • x)) :=
+    (g.contDiff.of_le (by simp)).comp (contDiff_id.const_smul _)
+  let f : 𝓓_{K}(ℝ, ℂ) :=
+    ContDiffMapSupportedIn.of_support_subset
+      ((g.contDiff.comp (contDiff_id.const_smul t⁻¹)).const_smul (t ^ n)) (by
+        intro x hx
+        by_contra hxK
+        have hgK : t⁻¹ • x ∉ (K : Set ℝ) := by
+          rw [hK, Metric.mem_closedBall, Real.dist_eq, sub_zero] at hxK ⊢
+          rw [smul_eq_mul, abs_mul, abs_of_pos (inv_pos.mpr ht), inv_mul_eq_div]
+          exact not_le_of_gt ((one_lt_div ht).2 (ht1.trans_lt (lt_of_not_ge hxK)))
+        have hz : g (t⁻¹ • x) = 0 := g.zero_on_compl hgK
+        exact hx (show t ^ n • g (t⁻¹ • x) = 0 by rw [hz, smul_zero]))
+  have hderiv (i : ℕ) (hi : i ≤ n) (x : ℝ) :
+      iteratedFDeriv ℝ i f x = t ^ (n - i) • iteratedFDeriv ℝ i g (t⁻¹ • x) := by
+    change iteratedFDeriv ℝ i (fun y : ℝ ↦ t ^ n • g (t⁻¹ • y)) x = _
+    rw [iteratedFDeriv_const_smul_apply' (hd i).contDiffAt,
+      iteratedFDeriv_comp_const_smul t⁻¹ (g.contDiff.of_le (by simp)), smul_smul,
+      inv_pow, pow_sub₀ t ht.ne' hi]
+  refine ⟨f, (Seminorm.mem_ball_zero _).2 (Seminorm.finset_sup_apply_lt hε ?_), ?_⟩
+  · intro i hi
+    have hin := hs i hi
+    have hiC : N i g ≤ C := Seminorm.le_finset_sup_apply hi
+    have hti : t ^ (n - i) ≤ t := by
+      simpa only [pow_one] using pow_le_pow_of_le_one ht.le ht1
+        (show 1 ≤ n - i by omega)
+    refine lt_of_le_of_lt ((ContDiffMapSupportedIn.seminorm_top_le_iff ℝ
+      (mul_nonneg ht.le hC) i f).2 ?_) htC
+    intro x _
+    rw [hderiv i hin.le, norm_smul, Real.norm_of_nonneg (pow_nonneg ht.le _)]
+    exact mul_le_mul hti
+      ((ContDiffMapSupportedIn.norm_iteratedFDeriv_apply_le_seminorm_top ℝ).trans hiC)
+      (norm_nonneg _) ht.le
+  · rw [iteratedDeriv_eq_iteratedFDeriv, hderiv n le_rfl, Nat.sub_self, pow_zero, one_smul,
+      smul_zero, ← iteratedDeriv_eq_iteratedFDeriv]
+    exact hg0
+
+/-- A zero-neighborhood contains a test function supported near a distant point
+and nonzero at that point. -/
+private theorem realTestFunction_finalTopology_lt_distantTest
+    (V : Set 𝓓((⊤ : Opens ℝ), ℂ)) (hV : V ∈ 𝓝 0) (y : ℝ) (hy : 1 ≤ y) :
+    ∃ b ∈ V, b y ≠ 0 ∧ (b : ℝ → ℂ) =ᶠ[𝓝 (0 : ℝ)] 0 := by
+  let η : ContDiffBump y := ⟨1 / 4, 1 / 2, by norm_num, by norm_num⟩
+  let b : 𝓓((⊤ : Opens ℝ), ℂ) :=
+    ⟨fun x ↦ η x • (1 : ℂ), η.contDiff.smul_const _, η.hasCompactSupport.smul_right,
+      subset_univ _⟩
+  have hb : b y = 1 := by
+    change η y • (1 : ℂ) = 1
+    rw [η.one_of_mem_closedBall (Metric.mem_closedBall_self η.rIn_pos.le), one_smul]
+  have hb0 : (b : ℝ → ℂ) =ᶠ[𝓝 (0 : ℝ)] 0 := by
+    have hy0 : (0 : ℝ) ∈ (Metric.closedBall y (1 / 2))ᶜ := by
+      rw [mem_compl_iff, Metric.mem_closedBall, Real.dist_eq, zero_sub, abs_neg,
+        abs_of_nonneg (by linarith : 0 ≤ y)]
+      linarith
+    filter_upwards [Metric.isClosed_closedBall.isOpen_compl.mem_nhds hy0] with x hx
+    change η x • (1 : ℂ) = 0
+    rw [mem_compl_iff, Metric.mem_closedBall] at hx
+    rw [η.zero_of_le_dist (le_of_not_ge hx), zero_smul]
+  have hc : Continuous (fun c : ℝ ↦ c • b) := continuous_id.smul continuous_const
+  have hpre : (fun c : ℝ ↦ c • b) ⁻¹' V ∈ 𝓝 (0 : ℝ) :=
+    hc.continuousAt.preimage_mem_nhds (by simpa only [zero_smul] using hV)
+  obtain ⟨r, hr, hrV⟩ := Metric.mem_nhds_iff.mp hpre
+  have hr2 : (r / 2 : ℝ) ∈ Metric.ball 0 r := by
+    rw [Metric.mem_ball, Real.dist_eq, sub_zero, abs_of_pos (by positivity)]
+    linarith
+  refine ⟨(r / 2) • b, hrV hr2, ?_, ?_⟩
+  · change (r / 2 : ℝ) • b y ≠ 0
+    rw [hb]
+    exact smul_ne_zero (by positivity) one_ne_zero
+  · filter_upwards [hb0] with x hx
+    change (r / 2 : ℝ) • b x = 0
+    change b x = 0 at hx
+    rw [hx, smul_zero]
+
+/-- Paper: Remark 2.1.1.2, p. 14. The final topology of spaces on real-line test
+functions is strictly finer than their locally convex inductive limit topology.
+Lean orders topologies by reverse inclusion of their open sets. -/
+theorem realTestFunction_finalTopology_lt :
+    TestFunction.originalTop (⊤ : Opens ℝ) ℂ ⊤ <
+      (inferInstance : TopologicalSpace 𝓓((⊤ : Opens ℝ), ℂ)) := by
+  let U : Set 𝓓((⊤ : Opens ℝ), ℂ) :=
+    {f | ∀ n : ℕ, 2 ≤ n → ‖f (n : ℝ) * iteratedDeriv n f 0‖ < 1}
+  have hU : IsOpen[TestFunction.originalTop (⊤ : Opens ℝ) ℂ ⊤] U := by
+    simp only [isOpen_iSup_iff, isOpen_coinduced]
+    intro K hK
+    obtain ⟨a, ha⟩ := K.isCompact.bddAbove
+    obtain ⟨N, hN⟩ := exists_nat_gt a
+    -- The evaluation factor vanishes at integers above the support bound.
+    have hpre : TestFunction.ofSupportedIn hK ⁻¹' U =
+        ⋂ n ∈ Finset.Icc 2 N, {f : 𝓓_{K}(ℝ, ℂ) | ‖f (n : ℝ) * iteratedDeriv n f 0‖ < 1} := by
+      ext f
+      simp only [mem_preimage, U, mem_ofPred_eq, mem_iInter, Finset.mem_Icc]
+      change (∀ n : ℕ, 2 ≤ n → ‖f (n : ℝ) * iteratedDeriv n f 0‖ < 1) ↔ _
+      refine ⟨fun hf n hn ↦ hf n hn.1, fun hf n hn ↦ ?_⟩
+      by_cases hnN : n ≤ N
+      · exact hf n ⟨hn, hnN⟩
+      · have hnot : (n : ℝ) ∉ (K : Set ℝ) := by
+          intro h
+          exact hnN (by exact_mod_cast ((ha h).trans hN.le))
+        have hz : f (n : ℝ) = 0 := f.zero_on_compl hnot
+        simp [hz]
+    rw [hpre]
+    refine isOpen_biInter_finset fun n _ ↦ ?_
+    let D := ContDiffMapSupportedIn.structureMapCLM ℝ (F := ℂ) (K := K) ⊤ n
+    have hderiv : Continuous (fun f : 𝓓_{K}(ℝ, ℂ) ↦ iteratedDeriv n f 0) := by
+      have hc := (continuous_eval_const (F := ℝ [×n]→L[ℝ] ℂ) (fun _ ↦ (1 : ℝ))).comp
+        ((continuous_eval_const (0 : ℝ)).comp D.continuous)
+      refine hc.congr fun f ↦ ?_
+      simp [D, Function.comp_def, ContDiffMapSupportedIn.structureMapCLM_apply,
+        iteratedDeriv_eq_iteratedFDeriv]
+    exact isOpen_lt ((continuous_eval_const (n : ℝ)).mul hderiv).norm continuous_const
+  refine lt_of_le_not_ge TestFunction.originalTop_le fun h ↦ ?_
+  have ho : IsOpen U := TopologicalSpace.le_def.mp h U hU
+  have h0 : (0 : 𝓓((⊤ : Opens ℝ), ℂ)) ∈ U := by simp [U]
+  obtain ⟨V, hV, hVV⟩ := exists_nhds_zero_half (ho.mem_nhds h0)
+  let K : Compacts ℝ := ⟨Metric.closedBall 0 1, isCompact_closedBall 0 1⟩
+  let e : 𝓓_{K}(ℝ, ℂ) →L[ℝ] 𝓓((⊤ : Opens ℝ), ℂ) :=
+    TestFunction.ofSupportedInCLM ℝ (subset_univ _)
+  have heV : e ⁻¹' V ∈ 𝓝 (0 : 𝓓_{K}(ℝ, ℂ)) :=
+    e.continuous.continuousAt.preimage_mem_nhds (by simpa only [map_zero] using hV)
+  obtain ⟨s, ε, hε, hs⟩ :=
+    ((ContDiffMapSupportedIn.withSeminorms ℝ ℝ ℂ ⊤ K).mem_nhds_iff 0 _).mp heV
+  let n := s.sup id + 2
+  have hn : 2 ≤ n := by dsimp [n]; omega
+  have hn' : (1 : ℝ) < n := by exact_mod_cast (show 1 < n by omega)
+  obtain ⟨b, hb, hby, hb0⟩ :=
+    realTestFunction_finalTopology_lt_distantTest V hV (n : ℝ) hn'.le
+  obtain ⟨f, hf, hjet⟩ := realTestFunction_finalTopology_lt_smallTest (K := K) rfl s n
+    (fun i hi ↦ (show i ≤ s.sup id from Finset.le_sup (f := id) hi).trans_lt (by simp [n]))
+    ε hε (b (n : ℝ))⁻¹
+  have hfn : (e f) (n : ℝ) = 0 := by
+    change f (n : ℝ) = 0
+    apply f.zero_on_compl
+    change (n : ℝ) ∉ Metric.closedBall 0 1
+    rw [Metric.mem_closedBall, Real.dist_eq, sub_zero, abs_of_nonneg (by positivity)]
+    exact not_le_of_gt hn'
+  have heq : ((b + e f : 𝓓((⊤ : Opens ℝ), ℂ)) : ℝ → ℂ) =ᶠ[𝓝 0] (e f : ℝ → ℂ) := by
+    filter_upwards [hb0] with x hx
+    change b x = 0 at hx
+    change b x + (e f) x = (e f) x
+    rw [hx, zero_add]
+  have hmem : b + e f ∈ U := hVV b hb (e f) (hs hf)
+  have hlt := hmem n hn
+  have hvalue : (b + e f) (n : ℝ) = b (n : ℝ) := by simp [hfn]
+  change ‖(b + e f) (n : ℝ) * iteratedDeriv n (b + e f : 𝓓((⊤ : Opens ℝ), ℂ)) 0‖ < 1 at hlt
+  rw [hvalue, heq.iteratedDeriv_eq n, show iteratedDeriv n (e f) 0 = _ from hjet,
+    mul_inv_cancel₀ hby, norm_one] at hlt
+  exact (lt_irrefl (1 : ℝ)) hlt
+
+section
+
+open scoped ComplexOrder DirectSum
+
+open Classical in
+/-- Paper: Remark 2.1.1.2, p. 14. Convex hulls of the unions of images of independently
+chosen absolutely convex zero-neighborhoods form a zero-neighborhood basis in the limit. -/
+theorem locallyConvexDirectLimit_hasBasis_zero {ι : Type*} [PartialOrder ι] [Nonempty ι]
+    [IsDirectedOrder ι] (X : ι → Type*) [∀ i, AddCommGroup (X i)] [∀ i, Module ℂ (X i)]
+    [∀ i, TopologicalSpace (X i)] [∀ i, T2Space (X i)] [∀ i, PolynormableSpace ℂ (X i)]
+    (u : ∀ i j, i ≤ j → X i →L[ℂ] X j) (hu : ∀ i j h, Injective (u i j h))
+    [DirectedSystem X (fun i j h ↦ u i j h)] :
+    let ofStage := Module.DirectLimit.of ℂ ι X (fun i j h ↦ (u i j h).toLinearMap)
+    letI := locallyConvexFinalTopology ofStage
+    (𝓝 0).HasBasis (fun V : ∀ i, Set (X i) ↦ ∀ i, V i ∈ 𝓝 0 ∧ AbsConvex ℂ (V i))
+      (fun V ↦ convexHull ℂ (⋃ i, ofStage i '' V i)) := by
+  classical
+  intro ofStage
+  let D := Module.DirectLimit X (fun i j h ↦ (u i j h).toLinearMap)
+  let : TopologicalSpace D := locallyConvexFinalTopology ofStage
+  let P : SeminormFamily ℂ D {p : Seminorm ℂ D // ∀ i, Continuous (p ∘ ofStage i)} := Subtype.val
+  have hP : WithSeminorms P := ⟨rfl⟩
+  let : PolynormableSpace ℂ D := hP.toPolynormableSpace
+  let : ∀ i, IsTopologicalAddGroup (X i) :=
+    fun i ↦ PolynormableSpace.isTopologicalAddGroup ℂ (X i)
+  have hof (i : ι) : Continuous (ofStage i) :=
+    hP.continuous_of_continuous_comp (ofStage i) fun p ↦ p.property i
+  refine (PolynormableSpace.hasBasis_zero_ball ℂ D).to_hasBasis ?_ ?_
+  · intro p hp
+    let q (i : ι) := p.comp (ofStage i)
+    refine ⟨fun i ↦ (q i).ball 0 1, ?_, ?_⟩
+    · intro i
+      have hq : Continuous (q i) := hp.comp (hof i)
+      exact ⟨(q i).ball_mem_nhds hq one_pos, (q i).balanced_ball_zero 1,
+        (convex_RCLike_iff_convex_real (K := ℂ)).2 ((q i).convex_ball 0 1)⟩
+    apply convexHull_min _ ((convex_RCLike_iff_convex_real (K := ℂ)).2 (p.convex_ball 0 1))
+    intro x hx
+    obtain ⟨i, y, hy, rfl⟩ := mem_iUnion.mp hx
+    simpa only [q, Seminorm.mem_ball_zero, Seminorm.comp_apply] using hy
+  · intro V hV
+    let W := convexHull ℂ (⋃ i, ofStage i '' V i)
+    have hmem (i : ι) {x : X i} (hx : x ∈ V i) : ofStage i x ∈ W :=
+      subset_convexHull ℂ _ (mem_iUnion.mpr ⟨i, mem_image_of_mem _ hx⟩)
+    have hbal : Balanced ℂ W :=
+      (balanced_iUnion fun i ↦ (hV i).2.1.image (ofStage i)).convexHull
+    have hconv : Convex ℝ W :=
+      (convex_RCLike_iff_convex_real (K := ℂ)).1 (convex_convexHull ℂ _)
+    have habs : Absorbent ℝ W := by
+      apply absorbent_iff_eventually_nhdsNE_zero.mpr
+      intro x
+      obtain ⟨i, y, rfl⟩ := Module.DirectLimit.exists_of x
+      let : ContinuousSMul ℝ (X i) := IsScalarTower.continuousSMul ℂ
+      filter_upwards [(absorbent_nhds_zero (𝕜 := ℝ) (hV i).1).eventually_nhdsNE_zero y]
+        with a ha
+      rw [← (ofStage i).map_smul_of_tower a y]
+      exact hmem i ha
+    let p := gaugeSeminorm hbal hconv habs
+    have hp (i : ι) : Continuous (p ∘ ofStage i) := by
+      apply Seminorm.continuous' (p := p.comp (ofStage i)) (r := 1)
+      exact mem_of_superset (hV i).1 fun x hx ↦
+        (p.comp (ofStage i)).mem_closedBall_zero.mpr (gauge_le_one_of_mem (hmem i hx))
+    refine ⟨p, hP.continuous_seminorm ⟨p, hp⟩, fun x hx ↦ ?_⟩
+    exact setOfPred_gauge_lt_one_subset_self hconv habs.zero_mem habs (p.mem_ball_zero.mp hx)
+
+/-- Paper: Remark 2.1.1.2, p. 14. The countable locally convex direct sum of complex
+lines has no countable basis at zero. -/
+theorem complexDirectSum_nhds_zero_not_countablyGenerated :
+    letI := locallyConvexFinalTopology (DirectSum.lof ℂ ℕ (fun _ ↦ ℂ))
+    ¬ (𝓝 (0 : ⨁ _ : ℕ, ℂ)).IsCountablyGenerated := by
+  classical
+  let D := ⨁ _ : ℕ, ℂ
+  let lof := DirectSum.lof ℂ ℕ (fun _ ↦ ℂ)
+  let : TopologicalSpace D := locallyConvexFinalTopology lof
+  change ¬ (𝓝 (0 : D)).IsCountablyGenerated
+  intro h
+  obtain ⟨U, hU⟩ := (𝓝 (0 : D)).exists_antitone_basis
+  let P : SeminormFamily ℂ D {p : Seminorm ℂ D // ∀ n, Continuous (p ∘ lof n)} := Subtype.val
+  have hP : WithSeminorms P := ⟨rfl⟩
+  have hlof (n : ℕ) : Continuous (lof n) :=
+    hP.continuous_of_continuous_comp (lof n) (fun p ↦ p.property n)
+  -- Select a point on the nth coordinate line in the nth neighborhood.
+  have hex (n : ℕ) : ∃ a : ℝ, 0 < a ∧ lof n (a : ℂ) ∈ U n := by
+    have ht : Tendsto (lof n) (𝓝 (0 : ℂ)) (𝓝 (0 : D)) := by
+      simpa only [map_zero] using (hlof n).tendsto (0 : ℂ)
+    have hpre : (lof n) ⁻¹' U n ∈ 𝓝 (0 : ℂ) := ht (hU.toHasBasis.mem_of_mem trivial)
+    obtain ⟨ε, hε, hball⟩ := Metric.mem_nhds_iff.mp hpre
+    refine ⟨ε / 2, half_pos hε, hball ?_⟩
+    rw [Metric.mem_ball, dist_zero_right, Complex.norm_of_nonneg (half_pos hε).le]
+    exact half_lt_self hε
+  choose a ha hmem using hex
+  let c (n : ℕ) : NNReal := ⟨2 / a n, div_nonneg zero_le_two (ha n).le⟩
+  let q (n : ℕ) : Seminorm ℂ ℂ := c n • normSeminorm ℂ ℂ
+  let p := directSumSeminorm q
+  have hp : Continuous p := by
+    refine hP.continuous_seminorm ⟨p, fun n ↦ ?_⟩
+    have heq : (p : D → ℝ) ∘ lof n = q n := funext (directSumSeminorm_lof q n)
+    rw [heq]
+    change Continuous (fun z : ℂ ↦ (2 / a n) * ‖z‖)
+    exact continuous_const.mul continuous_norm
+  -- The open unit ball misses the selected point from each basis set.
+  obtain ⟨n, _, hn⟩ := hU.toHasBasis.mem_iff.mp (Seminorm.ball_mem_nhds hp one_pos)
+  have hlt := p.mem_ball_zero.mp (hn (hmem n))
+  change directSumSeminorm q (lof n (a n : ℂ)) < 1 at hlt
+  rw [directSumSeminorm_lof] at hlt
+  change 2 / a n * ‖(a n : ℂ)‖ < 1 at hlt
+  rw [Complex.norm_of_nonneg (ha n).le, div_mul_cancel₀ _ (ha n).ne'] at hlt
+  norm_num at hlt
+
+end
+
+/-- Paper: Example 2.1.1.3, p. 15. Real-line Schwartz functions are the smooth
+functions with bounded weighted derivatives of every order and degree. -/
+theorem schwartzMap_real_iff (f : ℝ → ℂ) :
+    (∃ g : SchwartzMap ℝ ℂ, ∀ x, g x = f x) ↔ ContDiff ℝ (∞) f ∧
+      ∀ m N : ℕ, BddAbove (Set.range (fun x ↦ (1 + |x| ^ N) * ‖iteratedDeriv m f x‖)) := by
+  constructor
+  · rintro ⟨g, hg⟩
+    obtain rfl : (g : ℝ → ℂ) = f := funext hg
+    refine ⟨g.smooth', fun m N ↦ ⟨SchwartzMap.seminorm ℂ 0 m g +
+      SchwartzMap.seminorm ℂ N m g, ?_⟩⟩
+    rintro _ ⟨x, rfl⟩
+    change (1 + |x| ^ N) * ‖iteratedDeriv m g x‖ ≤ _
+    rw [one_add_mul]
+    exact add_le_add (by simpa only [pow_zero, one_mul] using g.le_seminorm' ℂ 0 m x)
+      (g.le_seminorm' ℂ N m x)
+  · rintro ⟨hf, h⟩
+    refine ⟨⟨f, hf, fun N m ↦ ?_⟩, fun _ ↦ rfl⟩
+    obtain ⟨C, hC⟩ := h m N
+    refine ⟨C, fun x ↦ ?_⟩
+    rw [Real.norm_eq_abs, norm_iteratedFDeriv_eq_norm_iteratedDeriv]
+    exact (mul_le_mul_of_nonneg_right (le_add_of_nonneg_left zero_le_one)
+      (norm_nonneg _)).trans (hC (mem_range_self x))
+
+/-- Paper: Example 2.1.1.3, p. 15. The weighted derivative suprema generate the
+Schwartz topology on the real line. The tempered distributions on p. 15 are its strong dual. -/
+theorem schwartzMap_real_tendsto_iff {ι : Type*} (l : Filter ι)
+    (f : ι → SchwartzMap ℝ ℂ) (g : SchwartzMap ℝ ℂ) :
+    Tendsto f l (𝓝 g) ↔ ∀ (m N : ℕ) (ε : ℝ), 0 < ε →
+      ∀ᶠ i in l, ∀ x, (1 + |x| ^ N) * ‖iteratedDeriv m (⇑(f i - g)) x‖ < ε := by
+  rw [(schwartz_withSeminorms ℂ _ _).tendsto_nhds]
+  constructor
+  · intro h m N ε hε
+    filter_upwards [h (0, m) (ε / 2) (half_pos hε), h (N, m) (ε / 2) (half_pos hε)]
+      with i hi₀ hi x
+    have h₀ : ‖iteratedDeriv m (⇑(f i - g)) x‖ ≤ SchwartzMap.seminorm ℂ 0 m (f i - g) := by
+      simpa only [pow_zero, one_mul] using (f i - g).le_seminorm' ℂ 0 m x
+    rw [one_add_mul]
+    exact (add_lt_add (h₀.trans_lt hi₀)
+      (((f i - g).le_seminorm' ℂ N m x).trans_lt hi)).trans_eq (add_halves ε)
+  · rintro h ⟨N, m⟩ ε hε
+    filter_upwards [h m N (ε / 2) (half_pos hε)] with i hi
+    refine (SchwartzMap.seminorm_le_bound' ℂ N m (f i - g) (half_pos hε).le
+      fun x ↦ ?_).trans_lt (half_lt_self hε)
+    exact ((mul_le_mul_of_nonneg_right (le_add_of_nonneg_left zero_le_one)
+      (norm_nonneg _)).trans_lt (hi x)).le
+
+/-- Paper: (2.1.1.1)–(2.1.1.4), p. 15. The weighted magnitude is the norm
 of the mixed partial derivative times one plus the absolute coordinate monomial.
 Deviation: On smooth functions the mixed partial is evaluated by applying
 the iterated Fréchet derivative to the corresponding coordinate vectors. -/
@@ -92,7 +442,7 @@ def euclideanSchwartzWeightedDeriv {m : ℕ} (α β : Fin m → ℕ)
     ‖iteratedFDeriv ℝ directions.length f x
       (fun j ↦ EuclideanSpace.single (directions.get j) 1)‖
 
-/-- Paper: (2.1.1.4), p. 61. With both multi-indices zero the expression
+/-- Paper: (2.1.1.4), p. 15. With both multi-indices zero the expression
 reduces to twice the norm of the original value. -/
 theorem euclideanSchwartzWeightedDeriv_zero {m : ℕ}
     (f : EuclideanSpace ℝ (Fin m) → ℂ) (x : EuclideanSpace ℝ (Fin m)) :
@@ -197,7 +547,7 @@ private theorem weighted_partial_le_schwartz_seminorms {m : ℕ}
   exact add_le_add (heval.trans (f.norm_iteratedFDeriv_le_seminorm ℝ _ x))
     ((mul_le_mul hweight heval (norm_nonneg _) (by positivity)).trans (f.le_seminorm ℝ _ _ x))
 
-/-- Paper: Definition 2.1.1.4, p. 60. A smooth function is Schwartz exactly when
+/-- Paper: Definition 2.1.1.4, p. 15. A smooth function is Schwartz exactly when
 each coordinate-monomial-weighted mixed partial derivative is bounded.
 Deviation: The space uses Mathlib's equivalent norm and Fréchet-derivative
 formulation. Finiteness of (2.1.1.4) is expressed by boundedness. -/
@@ -223,7 +573,7 @@ theorem schwartzMap_euclidean_iff (m : ℕ) (f : EuclideanSpace ℝ (Fin m) → 
     refine ⟨_, fun x ↦ schwartz_norm_bound_of_coordinates k n hf x (C := B) fun i t ↦ ?_⟩
     exact (hC _ _ (mem_range_self x)).trans (hB (mem_range_self (i, t)))
 
-/-- Paper: Definition 2.1.1.4, p. 61. Mathlib's Schwartz topology agrees with
+/-- Paper: Definition 2.1.1.4, p. 15. Mathlib's Schwartz topology agrees with
 the topology generated by the weighted mixed partial seminorms from (2.1.1.4).
 Deviation: The seminorm convergence criterion is stated in epsilon form. -/
 theorem schwartzMap_euclidean_tendsto_iff {m : ℕ} {ι : Type*} (l : Filter ι)
@@ -260,6 +610,579 @@ theorem schwartzMap_euclidean_tendsto_iff {m : ℕ} {ι : Type*} (l : Filter ι)
       (mul_nonneg hC hδ.le) _) hsmall
     exact fun x ↦ schwartz_norm_bound_of_coordinates k n ((f i - g).smooth ⊤) x
       fun j t ↦ (hi j t x).le
+
+section
+
+open MeasureTheory
+open scoped ENNReal
+
+/-- Paper: Remark 2.1.1.5, p. 15. Multiply a Euclidean mixed partial by a complex
+polynomial evaluated on the real coordinates. -/
+def euclideanSchwartzPolynomialPartial {m : ℕ} (P : MvPolynomial (Fin m) ℂ) (β : Fin m → ℕ)
+    (f : SchwartzMap (EuclideanSpace ℝ (Fin m)) ℂ) (x : EuclideanSpace ℝ (Fin m)) : ℂ :=
+  MvPolynomial.eval (fun i ↦ (x i : ℂ)) P *
+    elementaryPartial (fun g : ElementaryLieGroup m 0 0 PUnit.{1} ↦ f g.1) β 0 (x, 0) 0 PUnit.unit
+
+/-- Paper: Remark 2.1.1.5, p. 15. The constant weight one at derivative order zero
+recovers the function. -/
+theorem euclideanSchwartzPolynomialPartial_one_zero {m : ℕ}
+    (f : SchwartzMap (EuclideanSpace ℝ (Fin m)) ℂ) (x : EuclideanSpace ℝ (Fin m)) :
+    euclideanSchwartzPolynomialPartial 1 0 f x = f x := by
+  simp only [euclideanSchwartzPolynomialPartial, map_one, one_mul,
+    elementaryPartial_zero, elementaryCover]
+
+/-- On the purely real elementary cover, the partial evaluates the Euclidean
+Fréchet derivative in the coordinate directions specified by the multi-index. -/
+private theorem euclideanSchwartzPolynomialPartial_eq {m : ℕ}
+    (P : MvPolynomial (Fin m) ℂ) (β : Fin m → ℕ)
+    (f : SchwartzMap (EuclideanSpace ℝ (Fin m)) ℂ) (x : EuclideanSpace ℝ (Fin m)) :
+    let directions := (List.finRange m).flatMap fun i ↦ List.replicate (β i) i
+    euclideanSchwartzPolynomialPartial P β f x =
+      MvPolynomial.eval (fun i ↦ (x i : ℂ)) P *
+        iteratedFDeriv ℝ directions.length f x
+          (fun j ↦ EuclideanSpace.single (directions.get j) 1) := by
+  let E := EuclideanSpace ℝ (Fin m)
+  let X := E × EuclideanSpace ℝ (Fin 0)
+  let pr : X →L[ℝ] E := ContinuousLinearMap.fst ℝ E _
+  let lift (i : Fin m) : X := (EuclideanSpace.single i 1, 0)
+  let directions := (List.finRange m).flatMap fun i ↦ List.replicate (β i) i
+  have hdirs : (List.ofFn (fun i ↦ List.replicate (β i) (lift i))).flatten ++
+      (List.ofFn (fun i : Fin 0 ↦ List.replicate ((0 : Fin 0 → ℕ) i)
+        ((0 : E), EuclideanSpace.single i 1))).flatten = directions.map lift := by
+    simp [directions, List.ofFn_eq_map, List.flatMap, Function.comp_def]
+  unfold euclideanSchwartzPolynomialPartial elementaryPartial
+  change MvPolynomial.eval _ P *
+    (fun l : List X ↦ iteratedFDeriv ℝ l.length ((f : E → ℂ) ∘ pr) (x, 0) l.get) _ = _
+  rw [hdirs]
+  have hderiv (l : List (Fin m)) :
+      iteratedFDeriv ℝ (l.map lift).length ((f : E → ℂ) ∘ pr) (x, 0) (l.map lift).get =
+        iteratedFDeriv ℝ l.length f x (fun j ↦ EuclideanSpace.single (l.get j) 1) := by
+    rw [pr.iteratedFDeriv_comp_right (f := (f : E → ℂ)) f.smooth' (x, 0) (by simp),
+      ContinuousMultilinearMap.compContinuousLinearMap_apply]
+    let eval (s : Σ n, Fin n → X) :=
+      iteratedFDeriv ℝ s.1 f x (fun j ↦ pr (s.2 j))
+    have hl : l.map lift = List.ofFn (lift ∘ l.get) := by
+      rw [← List.map_ofFn, List.ofFn_get]
+    change eval (List.equivSigmaTuple (l.map lift)) = _
+    rw [hl]
+    exact congrArg eval (List.equivSigmaTuple.apply_symm_apply ⟨l.length, lift ∘ l.get⟩)
+  exact congrArg (_ * ·) (hderiv directions)
+
+private theorem polynomial_eval_hasTemperateGrowth {m : ℕ} (P : MvPolynomial (Fin m) ℂ) :
+    (fun x : EuclideanSpace ℝ (Fin m) ↦ MvPolynomial.eval (fun i ↦ (x i : ℂ)) P).HasTemperateGrowth := by
+  induction P using MvPolynomial.induction_on with
+  | C c =>
+    simpa only [MvPolynomial.eval_C] using
+      (Function.HasTemperateGrowth.const (E := EuclideanSpace ℝ (Fin m)) c)
+  | add P Q hP hQ =>
+    simpa only [map_add] using hP.fun_add hQ
+  | mul_X P i hP =>
+    have hi : (fun x : EuclideanSpace ℝ (Fin m) ↦ (x i : ℂ)).HasTemperateGrowth :=
+      (Complex.ofRealCLM.comp (EuclideanSpace.proj i)).hasTemperateGrowth
+    simpa only [map_mul, MvPolynomial.eval_X] using hP.fun_mul hi
+
+open LineDeriv in
+/-- Polynomial multiplication after a fixed coordinate mixed derivative is
+continuous on the Schwartz space. -/
+private def euclideanSchwartzPolynomialPartialCLM {m : ℕ}
+    (P : MvPolynomial (Fin m) ℂ) (β : Fin m → ℕ) :
+    SchwartzMap (EuclideanSpace ℝ (Fin m)) ℂ →L[ℂ] SchwartzMap (EuclideanSpace ℝ (Fin m)) ℂ :=
+  let dirs := (List.finRange m).flatMap fun i ↦ List.replicate (β i) i
+  (SchwartzMap.smulLeftCLM ℂ (fun x : EuclideanSpace ℝ (Fin m) ↦
+      MvPolynomial.eval (fun i ↦ (x i : ℂ)) P)).comp
+    (iteratedLineDerivOpCLM ℂ (SchwartzMap (EuclideanSpace ℝ (Fin m)) ℂ)
+      (fun j ↦ EuclideanSpace.single (dirs.get j) (1 : ℝ)))
+
+open LineDeriv in
+private theorem euclideanSchwartzPolynomialPartialCLM_apply {m : ℕ}
+    (P : MvPolynomial (Fin m) ℂ) (β : Fin m → ℕ)
+    (f : SchwartzMap (EuclideanSpace ℝ (Fin m)) ℂ) :
+    (euclideanSchwartzPolynomialPartialCLM P β f : EuclideanSpace ℝ (Fin m) → ℂ) =
+      euclideanSchwartzPolynomialPartial P β f := by
+  funext x
+  rw [euclideanSchwartzPolynomialPartial_eq]
+  let dirs := (List.finRange m).flatMap fun i ↦ List.replicate (β i) i
+  let v (j : Fin dirs.length) := EuclideanSpace.single (dirs.get j) (1 : ℝ)
+  change SchwartzMap.smulLeftCLM ℂ (fun y ↦ MvPolynomial.eval (fun i ↦ (y i : ℂ)) P)
+    (iteratedLineDerivOpCLM ℂ _ v f) x = _
+  rw [SchwartzMap.smulLeftCLM_apply_apply (polynomial_eval_hasTemperateGrowth P),
+    iteratedLineDerivOpCLM_apply, smul_eq_mul, SchwartzMap.iteratedLineDerivOp_eq_iteratedFDeriv]
+
+/-- The polynomial whose value on the coordinates is the specified monomial. -/
+private def euclideanCoordinateMonomial {m : ℕ} (α : Fin m → ℕ) : MvPolynomial (Fin m) ℂ :=
+  ∏ i, MvPolynomial.X i ^ α i
+
+private theorem euclideanCoordinateMonomial_eval {m : ℕ} (α : Fin m → ℕ)
+    (x : EuclideanSpace ℝ (Fin m)) :
+    MvPolynomial.eval (fun i ↦ (x i : ℂ)) (euclideanCoordinateMonomial α) =
+      ∏ i, (x i : ℂ) ^ α i := by
+  simp [euclideanCoordinateMonomial, map_prod]
+
+private theorem euclideanSchwartzWeightedDeriv_eq_polynomial_norms {m : ℕ} (α β : Fin m → ℕ)
+    (f : SchwartzMap (EuclideanSpace ℝ (Fin m)) ℂ) (x : EuclideanSpace ℝ (Fin m)) :
+    euclideanSchwartzWeightedDeriv α β f x =
+      ‖euclideanSchwartzPolynomialPartial 1 β f x‖ +
+        ‖euclideanSchwartzPolynomialPartial (euclideanCoordinateMonomial α) β f x‖ := by
+  rw [euclideanSchwartzPolynomialPartial_eq, euclideanSchwartzPolynomialPartial_eq,
+    euclideanCoordinateMonomial_eval]
+  simp [euclideanSchwartzWeightedDeriv, one_add_mul, ← Real.norm_eq_abs, norm_prod]
+
+/-- Paper: Remark 2.1.1.5, p. 15. Supremum seminorms of polynomial-weighted mixed
+partials generate the Schwartz topology in every dimension, including zero. -/
+theorem euclideanSchwartz_polynomialSup_generates (m : ℕ) :
+    let E := SchwartzMap (EuclideanSpace ℝ (Fin m)) ℂ
+    let I := MvPolynomial (Fin m) ℂ × (Fin m → ℕ)
+    ∃ p : SeminormFamily ℂ E I, WithSeminorms p ∧ ∀ i f,
+      ENNReal.ofReal (p i f) = ⨆ x, (‖euclideanSchwartzPolynomialPartial i.1 i.2 f x‖₊ : ℝ≥0∞) := by
+  classical
+  intro E I
+  let D := EuclideanSpace ℝ (Fin m)
+  let U (i : I) := (SchwartzMap.toBoundedContinuousFunctionCLM ℂ D ℂ).comp
+    (euclideanSchwartzPolynomialPartialCLM i.1 i.2)
+  let p : SeminormFamily ℂ E I := fun i ↦
+    (normSeminorm ℂ (BoundedContinuousFunction D ℂ)).comp (U i).toLinearMap
+  have hp (i : I) : Continuous (p i) := (U i).continuous.norm
+  have hle (i : I) (f : E) (x : D) :
+      ‖euclideanSchwartzPolynomialPartial i.1 i.2 f x‖ ≤ p i f := by
+    change _ ≤ ‖U i f‖
+    rw [← euclideanSchwartzPolynomialPartialCLM_apply]
+    exact (U i f).norm_coe_le_norm x
+  refine ⟨p, ?_, ?_⟩
+  · rw [SeminormFamily.withSeminorms_iff_nhds_eq_iInf]
+    apply le_antisymm
+    · exact le_iInf fun i ↦ (hp i).continuousAt.tendsto.le_comap.trans_eq
+        (by rw [map_zero])
+    · apply tendsto_id'.mp
+      apply (schwartzMap_euclidean_tendsto_iff _ _ _).mpr
+      intro α β ε hε
+      have hsmall (i : I) : ∀ᶠ f in (⨅ i, (𝓝 (0 : ℝ)).comap (p i)), p i f < ε / 2 :=
+        (tendsto_comap.mono_left (iInf_le _ i)).eventually
+          (gt_mem_nhds (half_pos hε))
+      filter_upwards [hsmall (1, β), hsmall (euclideanCoordinateMonomial α, β)] with f h₀ hα x
+      simp only [id_eq, FunLike.coe_zero, sub_zero, euclideanSchwartzWeightedDeriv_eq_polynomial_norms]
+      exact (add_lt_add ((hle (1, β) f x).trans_lt h₀)
+        ((hle (euclideanCoordinateMonomial α, β) f x).trans_lt hα)).trans_eq (add_halves ε)
+  · intro i f
+    change ENNReal.ofReal ‖U i f‖ = _
+    rw [ofReal_norm, BoundedContinuousFunction.eNorm_eq_iSup_eNorm]
+    refine iSup_congr fun x ↦ ?_
+    change (‖euclideanSchwartzPolynomialPartialCLM i.1 i.2 f x‖₊ : ℝ≥0∞) = _
+    rw [euclideanSchwartzPolynomialPartialCLM_apply]
+
+section PolynomialLp
+
+-- These unit-cube estimates adapt the monomial proof of Example D.1.10.3.
+-- The polynomial operator above lets the same estimates apply in dimension zero.
+open ContinuousLinearMap
+open scoped NNReal
+
+local notation "Euc[" m "]" => EuclideanSpace ℝ (Fin m)
+local notation "Sch[" m "]" => SchwartzMap (Euc[m]) ℂ
+
+private abbrev euclideanSchwartzMonomialPartial {m : ℕ}
+    (α β : Fin m → ℕ) (f : Sch[m]) (x : Euc[m]) : ℂ :=
+  euclideanSchwartzPolynomialPartial (euclideanCoordinateMonomial α) β f x
+
+private theorem euclideanCoordinateMonomial_zero {m : ℕ} :
+    euclideanCoordinateMonomial (0 : Fin m → ℕ) = 1 := by
+  simp [euclideanCoordinateMonomial]
+
+private abbrev monomialPartialCLM {m : ℕ} (α β : Fin m → ℕ) : Sch[m] →L[ℂ] Sch[m] :=
+  euclideanSchwartzPolynomialPartialCLM (euclideanCoordinateMonomial α) β
+
+private theorem monomialPartialCLM_apply {m : ℕ} (α β : Fin m → ℕ) (f : Sch[m]) :
+    (monomialPartialCLM α β f : Euc[m] → ℂ) = euclideanSchwartzMonomialPartial α β f :=
+  euclideanSchwartzPolynomialPartialCLM_apply _ _ _
+
+/-- The closed unit cube with lower corner `x`, in Euclidean coordinates. -/
+private def unitCube {m : ℕ} (x : Euc[m]) : Set Euc[m] :=
+  WithLp.ofLp ⁻¹' Icc (WithLp.ofLp x) (fun j ↦ x j + 1)
+
+/-- Integrating the norm of a Schwartz function over a unit cube is bounded by
+its global Lᵖ norm, by Hölder on a set of measure one. -/
+private theorem unitCube_integral_norm_le_toLp {m : ℕ} (x : Euc[m]) (g : Sch[m])
+    (q : ℝ≥0∞) (hq : 1 ≤ q) :
+    (∫ y in unitCube x, ‖g y‖) ≤ ‖g.toLp q volume‖ := by
+  let ν := (volume : Measure Euc[m]).restrict (unitCube x)
+  have hvol : ν univ = 1 := by
+    rw [show ν univ = volume (unitCube x) from Measure.restrict_apply_univ _, unitCube,
+      (PiLp.volume_preserving_ofLp (Fin m)).measure_preimage measurableSet_Icc.nullMeasurableSet,
+      Real.volume_Icc_pi]
+    simp
+  have hg : AEStronglyMeasurable (g : Euc[m] → ℂ) ν :=
+    g.continuous.aestronglyMeasurable
+  have hle : eLpNorm (g : Euc[m] → ℂ) 1 ν ≤ eLpNorm (g : Euc[m] → ℂ) q volume := by
+    refine (eLpNorm_le_eLpNorm_mul_rpow_measure_univ hq hg).trans ?_
+    rw [hvol, ENNReal.one_rpow, mul_one]
+    exact eLpNorm_mono_measure _ Measure.restrict_le_self
+  rw [SchwartzMap.norm_toLp, integral_norm_eq_lintegral_eNorm hg,
+    ← eLpNorm_one_eq_lintegral_eNorm hg]
+  exact ENNReal.toReal_mono (g.eLpNorm_lt_top q volume).ne hle
+
+/-- The multi-index with a derivative in each coordinate of `s` and order zero elsewhere. -/
+private def squarefreeMultiIndex {m : ℕ} (s : Finset (Fin m)) : Fin m → ℕ :=
+  fun j ↦ if j ∈ s then 1 else 0
+
+/-- Differentiating a coordinate mixed partial adds one to its multi-index. -/
+private theorem euclideanPartial_fderiv_single {m : ℕ} (β : Fin m → ℕ) (g : Sch[m])
+    (x : Euc[m]) (j : Fin m) :
+    fderiv ℝ (euclideanSchwartzMonomialPartial 0 β g) x (EuclideanSpace.single j 1) =
+      euclideanSchwartzMonomialPartial 0 (β + Pi.single j 1) g x := by
+  let indices (δ : Fin m → ℕ) := (List.finRange m).flatMap fun i ↦ List.replicate (δ i) i
+  let v (i : Fin m) := EuclideanSpace.single i (1 : ℝ)
+  let D (l : List (Fin m)) (y : Euc[m]) :=
+    iteratedFDeriv ℝ l.length g y (fun i ↦ v (l.get i))
+  have hD (δ : Fin m → ℕ) : euclideanSchwartzMonomialPartial 0 δ g = D (indices δ) := by
+    funext y
+    simp [euclideanSchwartzMonomialPartial, euclideanCoordinateMonomial_zero,
+      euclideanSchwartzPolynomialPartial_eq, D, v, indices]
+  have hcount (δ : Fin m → ℕ) (i : Fin m) : (indices δ).count i = δ i := by
+    dsimp only [indices]
+    rw [List.count_flatMap, ← Fin.sum_univ_def]
+    simp [List.count_replicate]
+  have hperm : (j :: indices β).Perm (indices (β + Pi.single j 1)) := by
+    rw [List.perm_iff_count]
+    intro i
+    simp only [List.count_cons, hcount, beq_iff_eq, Pi.add_apply, Pi.single_apply, eq_comm (a := j)]
+  rw [hD, hD]
+  have hd := (g.smooth ⊤).differentiable_iteratedFDeriv
+    (mod_cast ENat.natCast_lt_top (indices β).length) x
+  exact (hd.iteratedFDeriv_succ_apply_left' (m := fun i ↦ v ((j :: indices β).get i))).symm.trans
+    (iteratedFDeriv_apply_list_perm g.smooth' v hperm x)
+
+/-- The fundamental theorem of calculus, averaged over a unit interval. -/
+private theorem enorm_le_unitInterval {U V : ℝ → ℂ} (h : ∀ t, HasDerivAt U (V t) t)
+    (hV : Continuous V) (a : ℝ) :
+    ‖U a‖ₑ ≤ (∫⁻ t in Icc a (a+1), ‖U t‖ₑ) + ∫⁻ t in Icc a (a+1), ‖V t‖ₑ := by
+  let μ := (volume : Measure ℝ).restrict (Icc a (a+1))
+  have hvol : μ univ = 1 := by simp [μ, Real.volume_Icc]
+  let : IsProbabilityMeasure μ := ⟨hvol⟩
+  have hU : Continuous U := continuous_iff_continuousAt.mpr fun t ↦ (h t).continuousAt
+  have hUi : Integrable U μ := hU.continuousOn.integrableOn_Icc
+  have hVi : Integrable V μ := hV.continuousOn.integrableOn_Icc
+  have hpoint (t : ℝ) (ht : t ∈ Icc a (a+1)) : ‖U a‖ ≤ ‖U t‖ + ∫ v, ‖V v‖ ∂μ := by
+    have heq := intervalIntegral.integral_eq_sub_of_hasDerivAt (a := a) (b := t)
+      (fun v _ ↦ h v) (hV.intervalIntegrable _ _)
+    have hd : ‖U t - U a‖ ≤ ∫ v, ‖V v‖ ∂μ := calc
+      _ ≤ ∫ v in a..t, ‖V v‖ := heq ▸ intervalIntegral.norm_integral_le_integral_norm ht.1
+      _ ≤ _ := by
+        rw [intervalIntegral.integral_of_le ht.1]
+        exact setIntegral_mono_set hVi.norm (ae_of_all _ fun _ ↦ norm_nonneg _)
+          (Filter.Eventually.of_forall (Ioc_subset_Icc_self.trans (Icc_subset_Icc_right ht.2)))
+    exact (norm_le_insert' (U a) (U t)).trans (by rw [norm_sub_rev]; linarith)
+  have hreal := integral_mono_ae (integrable_const (μ := μ) ‖U a‖)
+    (hUi.norm.add (integrable_const (∫ v, ‖V v‖ ∂μ)))
+    ((ae_restrict_mem measurableSet_Icc).mono hpoint)
+  simp only [Pi.add_apply] at hreal
+  rw [integral_add hUi.norm (integrable_const _)] at hreal
+  simp only [integral_const, probReal_univ, one_smul] at hreal
+  rw [← ofReal_integral_norm_eq_lintegral_eNorm hUi, ← ofReal_integral_norm_eq_lintegral_eNorm hVi,
+    ← ENNReal.ofReal_add (integral_nonneg fun _ ↦ norm_nonneg _) (integral_nonneg fun _ ↦ norm_nonneg _),
+    ← ofReal_norm]
+  exact ENNReal.ofReal_le_ofReal hreal
+
+/-- Inserting a new coordinate increments precisely that component of the multi-index. -/
+private theorem squarefreeMultiIndex_insert {m : ℕ} {s : Finset (Fin m)} {i : Fin m}
+    (hi : i ∉ s) : squarefreeMultiIndex (insert i s) = squarefreeMultiIndex s + Pi.single i 1 := by
+  funext j
+  by_cases hj : j = i
+  · subst j; simp [squarefreeMultiIndex, hi]
+  · simp [squarefreeMultiIndex, hj, Pi.single_eq_of_ne]
+
+/-- Evaluation at the lower corner of a unit cube is bounded by the integrals
+of the square-free partials over that cube. In one variable this is the
+fundamental theorem of calculus averaged over the unit interval. In multiple
+variables the one-variable bounds are iterated using Fubini. -/
+private theorem euclideanSchwartz_norm_le_unitCube_integrals {m : ℕ} (g : Sch[m]) (x : Euc[m]) :
+    ‖g x‖ ≤ ∑ s : Finset (Fin m),
+      ∫ y in unitCube x, ‖euclideanSchwartzMonomialPartial 0 (squarefreeMultiIndex s) g y‖ := by
+  classical
+  let D (β : Fin m → ℕ) := euclideanSchwartzMonomialPartial 0 β g
+  have hc (β : Fin m → ℕ) : Continuous (D β) := by
+    rw [show D β = _ from (monomialPartialCLM_apply 0 β g).symm]
+    exact (monomialPartialCLM 0 β g).continuous
+  let u (β : Fin m → ℕ) (w : Fin m → ℝ) := ‖D β (WithLp.toLp 2 w)‖ₑ
+  have hu (β : Fin m → ℕ) : Measurable (u β) :=
+    ((hc β).comp (PiLp.continuous_toLp _ _)).eNorm.measurable
+  let μ (i : Fin m) := (volume : Measure ℝ).restrict (Icc (x i) (x i + 1))
+  have hslice (β : Fin m → ℕ) (w : Fin m → ℝ) (i : Fin m) (hw : w i = x i) :
+      u β w ≤ (∫⁻ v, u β (update w i v) ∂(μ i)) +
+        ∫⁻ v, u (β + Pi.single i 1) (update w i v) ∂(μ i) := by
+    let path (t : ℝ) := WithLp.toLp 2 (update w i t)
+    have hp (t : ℝ) : HasDerivAt path (EuclideanSpace.single i 1) t := by
+      have heq : path = fun s : ℝ ↦ path 0 + s • EuclideanSpace.single i 1 := by
+        funext s
+        ext j
+        by_cases hj : j = i
+        · subst j
+          simp [path]
+        · simp [path, EuclideanSpace.single, hj]
+      rw [heq]
+      simpa using ((hasDerivAt_id t).smul_const (EuclideanSpace.single i (1 : ℝ))).const_add (path 0)
+    have hd (t : ℝ) : HasDerivAt (fun s ↦ D β (path s)) (D (β + Pi.single i 1) (path t)) t := by
+      have hdif : DifferentiableAt ℝ (D β) (path t) := by
+        rw [show D β = _ from (monomialPartialCLM_apply 0 β g).symm]
+        exact (monomialPartialCLM 0 β g).differentiableAt
+      dsimp only [D]
+      rw [← euclideanPartial_fderiv_single]
+      exact hdif.hasFDerivAt.comp_hasDerivAt t (hp t)
+    have h := enorm_le_unitInterval hd ((hc _).comp (continuous_iff_continuousAt.mpr
+      fun t ↦ (hp t).continuousAt)) (x i)
+    simpa only [u, μ, path, ← hw, update_eq_self] using h
+  let (i : Fin m) : IsFiniteMeasure (μ i) := by dsimp [μ]; infer_instance
+  have h (s : Finset (Fin m)) (β : Fin m → ℕ) (w : Fin m → ℝ)
+      (hw : ∀ i ∈ s, w i = x i) :
+      u β w ≤ ∑ t ∈ s.powerset, lmarginal μ s (u (β + squarefreeMultiIndex t)) w := by
+    induction s using Finset.induction_on generalizing β w with
+    | empty =>
+      have hz : squarefreeMultiIndex (∅ : Finset (Fin m)) = 0 := by
+        funext i
+        simp [squarefreeMultiIndex]
+      simp [hz]
+    | @insert i s hi ih =>
+      have hw' (v : ℝ) (j : Fin m) (hj : j ∈ s) : update w i v j = x j := by
+        rw [update_of_ne (ne_of_mem_of_not_mem hj hi)]
+        exact hw j (Finset.mem_insert_of_mem hj)
+      apply (hslice β w i (hw i (Finset.mem_insert_self ..))).trans
+      apply (add_le_add (lintegral_mono fun v ↦ ih _ _ (hw' v))
+        (lintegral_mono fun v ↦ ih _ _ (hw' v))).trans_eq
+      have hsum (δ : Fin m → ℕ) :
+          (∫⁻ v, ∑ t ∈ s.powerset, lmarginal μ s (u (δ + squarefreeMultiIndex t))
+            (update w i v) ∂(μ i)) =
+            ∑ t ∈ s.powerset, lmarginal μ (insert i s) (u (δ + squarefreeMultiIndex t)) w := by
+        rw [lintegral_finsetSum]
+        · exact Finset.sum_congr rfl fun t _ ↦ (lmarginal_insert _ (hu _) hi w).symm
+        · exact fun t _ ↦ ((hu _).lmarginal μ).comp (continuous_const.update i continuous_id).measurable
+      rw [hsum, hsum, Finset.sum_powerset_insert hi]
+      congr 1
+      refine Finset.sum_congr rfl fun t ht ↦ ?_
+      have hit : i ∉ t := fun hj ↦ hi (Finset.mem_powerset.mp ht hj)
+      rw [squarefreeMultiIndex_insert hit, add_assoc, add_comm (Pi.single i 1)]
+  have hl := h Finset.univ 0 x.ofLp (fun _ _ ↦ rfl)
+  simp only [Finset.powerset_univ, lmarginal_univ, zero_add] at hl
+  have hp : MeasurePreserving (WithLp.toLp 2) (Measure.pi μ) (volume.restrict (unitCube x)) := by
+    have hset : MeasurableSet (unitCube x) :=
+      measurableSet_Icc.preimage (PiLp.continuous_ofLp 2 _).measurable
+    convert (PiLp.volume_preserving_toLp (Fin m)).restrict_preimage hset using 1
+    change Measure.pi μ = (Measure.pi _).restrict (Icc x.ofLp (fun j ↦ x j + 1))
+    rw [← pi_univ_Icc, Measure.restrict_pi_pi]
+  have hterm (β : Fin m → ℕ) : (∫⁻ w, u β w ∂Measure.pi μ) =
+      ENNReal.ofReal (∫ y in unitCube x, ‖D β y‖) := by
+    have hInt : Integrable (D β) (volume.restrict (unitCube x)) := by
+      rw [show D β = _ from (monomialPartialCLM_apply 0 β g).symm]
+      exact (monomialPartialCLM 0 β g).integrable.integrableOn
+    rw [ofReal_integral_norm_eq_lintegral_eNorm hInt]
+    exact hp.lintegral_comp (hc β).eNorm.measurable
+  simp_rw [hterm] at hl
+  rw [← ENNReal.ofReal_sum_of_nonneg (fun _ _ ↦ integral_nonneg fun _ ↦ norm_nonneg _)] at hl
+  exact (ENNReal.ofReal_le_ofReal_iff (Finset.sum_nonneg fun _ _ ↦
+    integral_nonneg fun _ ↦ norm_nonneg _)).mp (by
+      simpa only [u, D, WithLp.toLp_ofLp, euclideanSchwartzMonomialPartial,
+        euclideanCoordinateMonomial_zero, euclideanSchwartzPolynomialPartial_one_zero, ofReal_norm]
+        using hl)
+
+/-- The product rule for one coordinate of a monomial-weighted mixed partial. -/
+private theorem monomialPartial_fderiv_single {m : ℕ} (α β : Fin m → ℕ) (f : Sch[m])
+    (y : Euc[m]) (i : Fin m) :
+    fderiv ℝ (euclideanSchwartzMonomialPartial α β f) y (EuclideanSpace.single i 1) =
+      euclideanSchwartzMonomialPartial α (β + Pi.single i 1) f y +
+        (α i : ℂ) * euclideanSchwartzMonomialPartial (α - Pi.single i 1) β f y := by
+  let M (δ : Fin m → ℕ) (z : Euc[m]) := ∏ j, (z j : ℂ) ^ δ j
+  let D (δ : Fin m → ℕ) := euclideanSchwartzMonomialPartial 0 δ f
+  have hMD (a b : Fin m → ℕ) :
+      euclideanSchwartzMonomialPartial a b f = fun z ↦ M a z * D b z := by
+    funext z
+    simp [M, D, euclideanSchwartzMonomialPartial, euclideanSchwartzPolynomialPartial,
+      euclideanCoordinateMonomial_eval, euclideanCoordinateMonomial_zero]
+  let c (j : Fin m) := Complex.ofRealCLM.comp (EuclideanSpace.proj j : Euc[m] →L[ℝ] ℝ)
+  have hc (j : Fin m) : HasFDerivAt (fun z : Euc[m] ↦ (z j : ℂ)) (c j) y := (c j).hasFDerivAt
+  have hM := HasFDerivAt.finsetProd (u := Finset.univ) (fun j _ ↦ (hc j).pow (α j))
+  have hweight : fderiv ℝ (M α) y (EuclideanSpace.single i 1) =
+      (α i : ℂ) * M (α - Pi.single i 1) y := by
+    rw [show fderiv ℝ (M α) y = _ from hM.fderiv, sum_apply,
+      Finset.sum_eq_single i]
+    · dsimp only [M]
+      rw [← Finset.prod_erase_mul _ _ (Finset.mem_univ i)]
+      have hrest : (∏ j ∈ Finset.univ.erase i, (y j : ℂ) ^ ((α - Pi.single i 1 : Fin m → ℕ) j)) =
+          ∏ j ∈ Finset.univ.erase i, (y j : ℂ) ^ α j := by
+        exact Finset.prod_congr rfl fun j hj ↦ by simp [Pi.single_eq_of_ne (Finset.ne_of_mem_erase hj)]
+      rw [hrest]
+      simp [c, nsmul_eq_mul]
+      ring
+    · intro j _ hji
+      simp [c, EuclideanSpace.single, hji]
+    · simp
+  have hD : DifferentiableAt ℝ (D β) y := by
+    rw [show D β = _ from (monomialPartialCLM_apply 0 β f).symm]
+    exact (monomialPartialCLM 0 β f).differentiableAt
+  rw [hMD, fderiv_fun_mul hM.differentiableAt hD]
+  simp only [add_apply, smul_apply, smul_eq_mul]
+  rw [hMD α (β + Pi.single i 1), hMD (α - Pi.single i 1) β]
+  change M α y * fderiv ℝ (D β) y _ + D β y * fderiv ℝ (M α) y _ = _
+  rw [hweight, show fderiv ℝ (D β) y (EuclideanSpace.single i 1) = _ from
+    euclideanPartial_fderiv_single β f y i]
+  dsimp only [D]
+  ring
+
+/-- The square-free partial in coordinates `s` of a monomial-weighted partial,
+expanded by the product rule. Each subset `t` lists the coordinates in which
+the derivative acts on the monomial. -/
+private theorem euclideanSchwartz_monomialPartial_leibniz {m : ℕ}
+    (α β : Fin m → ℕ) (s : Finset (Fin m)) (f : Sch[m]) (y : Euc[m]) :
+    euclideanSchwartzMonomialPartial 0 (squarefreeMultiIndex s) (monomialPartialCLM α β f) y =
+      ∑ t ∈ s.powerset, (∏ j ∈ t, (α j : ℂ)) *
+        euclideanSchwartzMonomialPartial (α - squarefreeMultiIndex t)
+          (β + squarefreeMultiIndex (s \ t)) f y := by
+  classical
+  induction s using Finset.induction_on generalizing y with
+  | empty =>
+    have hz : squarefreeMultiIndex (∅ : Finset (Fin m)) = 0 := by ext; simp [squarefreeMultiIndex]
+    have hsub : α - 0 = α := funext fun j ↦ Nat.sub_zero _
+    simp [hz, hsub, euclideanSchwartzMonomialPartial, euclideanCoordinateMonomial_zero,
+      euclideanSchwartzPolynomialPartial_one_zero, monomialPartialCLM_apply]
+  | @insert i s hi ih =>
+    let A (t : Finset (Fin m)) := α - squarefreeMultiIndex t
+    let B (t : Finset (Fin m)) := β + squarefreeMultiIndex (s \ t)
+    let c (t : Finset (Fin m)) : ℂ := ∏ j ∈ t, (α j : ℂ)
+    let T (t : Finset (Fin m)) := euclideanSchwartzMonomialPartial (A t) (B t) f
+    have hT (t : Finset (Fin m)) : DifferentiableAt ℝ (T t) y := by
+      rw [show T t = _ from (monomialPartialCLM_apply ..).symm]
+      exact (monomialPartialCLM (A t) (B t) f).differentiableAt
+    have hfun : euclideanSchwartzMonomialPartial 0 (squarefreeMultiIndex s)
+        (monomialPartialCLM α β f) = fun z ↦ ∑ t ∈ s.powerset, c t * T t z := funext ih
+    rw [squarefreeMultiIndex_insert hi, ← euclideanPartial_fderiv_single, hfun,
+      fderiv_fun_sum (fun t _ ↦ (hT t).const_mul (c t)), sum_apply, Finset.sum_powerset_insert hi,
+      ← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl fun t ht ↦ ?_
+    have hit : i ∉ t := fun h ↦ hi (Finset.mem_powerset.mp ht h)
+    have hst : i ∉ s \ t := Finset.notMem_sdiff_of_notMem_left hi
+    have hAi : A t i = α i := by simp [A, squarefreeMultiIndex, hit]
+    have hA : α - squarefreeMultiIndex (insert i t) = A t - Pi.single i 1 := by
+      rw [squarefreeMultiIndex_insert hit]
+      funext j
+      exact (Nat.sub_sub ..).symm
+    rw [fderiv_const_mul (hT t), smul_apply, smul_eq_mul]
+    change c t * fderiv ℝ (euclideanSchwartzMonomialPartial (A t) (B t) f) y _ = _
+    rw [monomialPartial_fderiv_single, hAi, Finset.prod_insert hit, hA,
+      Finset.insert_sdiff_of_notMem _ hit, squarefreeMultiIndex_insert hst, ← add_assoc,
+      Finset.insert_sdiff_insert, Finset.sdiff_insert_of_notMem hi]
+    dsimp only [A, B, c]
+    ring
+
+/-- The unit-cube evaluation bound for a monomial-weighted partial, with each
+term expressed as the integral of another monomial-weighted partial. -/
+private theorem euclideanSchwartz_monomialPartial_le_unitCube_integrals {m : ℕ}
+    (α β : Fin m → ℕ) (f : Sch[m]) (x : Euc[m]) :
+    ‖euclideanSchwartzMonomialPartial α β f x‖ ≤
+      ∑ s : Finset (Fin m), ∑ t ∈ s.powerset, (∏ j ∈ t, (α j : ℝ)) *
+        ∫ y in unitCube x,
+          ‖euclideanSchwartzMonomialPartial (α - squarefreeMultiIndex t)
+            (β + squarefreeMultiIndex (s \ t)) f y‖ := by
+  rw [← monomialPartialCLM_apply]
+  apply (euclideanSchwartz_norm_le_unitCube_integrals _ x).trans
+  refine Finset.sum_le_sum fun s _ ↦ ?_
+  let a (t : Finset (Fin m)) : ℝ := ∏ j ∈ t, (α j : ℝ)
+  let g (t : Finset (Fin m)) :=
+    monomialPartialCLM (α - squarefreeMultiIndex t) (β + squarefreeMultiIndex (s \ t)) f
+  have hint (t : Finset (Fin m)) :
+      IntegrableOn (fun y ↦ a t * ‖g t y‖) (unitCube x) volume :=
+    ((g t).integrable.norm.const_mul (a t)).integrableOn
+  let D := monomialPartialCLM 0 (squarefreeMultiIndex s) (monomialPartialCLM α β f)
+  have hmain : (∫ y in unitCube x, ‖D y‖) ≤
+      ∑ t ∈ s.powerset, a t * ∫ y in unitCube x, ‖g t y‖ := by
+    simp_rw [← integral_const_mul]
+    rw [← integral_finsetSum _ (fun t _ ↦ hint t)]
+    refine integral_mono D.integrable.norm.integrableOn
+      (integrable_finsetSum _ fun t _ ↦ hint t) (fun y ↦ ?_)
+    rw [show D y = _ from congrFun (monomialPartialCLM_apply ..) y,
+      euclideanSchwartz_monomialPartial_leibniz]
+    apply (norm_sum_le _ _).trans
+    exact Finset.sum_le_sum fun t _ ↦ by
+      simp [a, g, monomialPartialCLM_apply, norm_prod]
+  simpa only [D, a, g, monomialPartialCLM_apply] using hmain
+
+/-- Paper: Remark 2.1.1.5, p. 15. For each fixed real r ≥ 1 the Lʳ seminorms of
+polynomial-weighted mixed partials generate the Schwartz topology. Each weighted
+partial belongs to Lʳ for Lebesgue measure. -/
+theorem euclideanSchwartz_polynomialLp_generates (m : ℕ) (r : ℝ) (hr : 1 ≤ r) :
+    let E := SchwartzMap (EuclideanSpace ℝ (Fin m)) ℂ
+    let I := MvPolynomial (Fin m) ℂ × (Fin m → ℕ)
+    (∀ (i : I) (f : E), MemLp (euclideanSchwartzPolynomialPartial i.1 i.2 f)
+      (ENNReal.ofReal r) volume) ∧
+    ∃ p : SeminormFamily ℂ E I, WithSeminorms p ∧ ∀ i f,
+      ENNReal.ofReal (p i f) =
+        eLpNorm (euclideanSchwartzPolynomialPartial i.1 i.2 f) (ENNReal.ofReal r) volume := by
+  classical
+  intro E I
+  let q := ENNReal.ofReal r
+  have hq : 1 ≤ q := by simpa [q] using ENNReal.ofReal_le_ofReal hr
+  let : Fact (1 ≤ q) := ⟨hq⟩
+  let T (i : I) := euclideanSchwartzPolynomialPartialCLM i.1 i.2
+  let U (i : I) := (SchwartzMap.toLpCLM ℂ ℂ q (volume : Measure Euc[m])).comp (T i)
+  let p : SeminormFamily ℂ E I := fun i ↦
+    (normSeminorm ℂ (Lp ℂ q (volume : Measure Euc[m]))).comp (U i).toLinearMap
+  have hp (i : I) (f : E) : p i f = ‖(T i f).toLp q volume‖ := by
+    change ‖U i f‖ = _
+    rw [ContinuousLinearMap.comp_apply, SchwartzMap.toLpCLM_apply]
+  refine ⟨fun i f ↦ ?_, ⟨p, ?_, fun i f ↦ ?_⟩⟩
+  · rw [← euclideanSchwartzPolynomialPartialCLM_apply]
+    exact (T i f).memLp q volume
+  · rw [SeminormFamily.withSeminorms_iff_nhds_eq_iInf]
+    apply le_antisymm
+    · have hc (i : I) : Continuous (p i) := (U i).continuous.norm
+      exact le_iInf fun i ↦ (hc i).continuousAt.tendsto.le_comap.trans_eq (by rw [map_zero])
+    · -- Recover the defining Schwartz seminorms from the monomial Lᵖ bounds.
+      have hbound (α β : Fin m → ℕ) :
+          ∃ (s : Finset I) (C : ℝ), 0 ≤ C ∧ ∀ f : E, ∀ x : Euc[m],
+            ‖euclideanSchwartzMonomialPartial α β f x‖ ≤ C * s.sup p f := by
+        let index (s t : Finset (Fin m)) : I :=
+          (euclideanCoordinateMonomial (α - squarefreeMultiIndex t), β + squarefreeMultiIndex (s \ t))
+        let support := (Finset.univ : Finset (Finset (Fin m) × Finset (Fin m))).image
+          (fun j ↦ index j.1 j.2)
+        let C : ℝ := ∑ s : Finset (Fin m), ∑ t ∈ s.powerset, ∏ j ∈ t, (α j : ℝ)
+        refine ⟨support, C, by dsimp [C]; positivity, fun f x ↦ ?_⟩
+        calc
+          _ ≤ _ := euclideanSchwartz_monomialPartial_le_unitCube_integrals α β f x
+          _ ≤ ∑ s : Finset (Fin m), ∑ t ∈ s.powerset, (∏ j ∈ t, (α j : ℝ)) *
+              support.sup p f := by
+            refine Finset.sum_le_sum fun s _ ↦ Finset.sum_le_sum fun t _ ↦ ?_
+            apply mul_le_mul_of_nonneg_left _ (by positivity)
+            change (∫ y in unitCube x, ‖euclideanSchwartzPolynomialPartial
+              (index s t).1 (index s t).2 f y‖) ≤ support.sup p f
+            rw [← euclideanSchwartzPolynomialPartialCLM_apply]
+            exact (unitCube_integral_norm_le_toLp x (T (index s t) f) q hq).trans
+              ((hp (index s t) f).symm ▸ Seminorm.le_finset_sup_apply
+                (Finset.mem_image.mpr ⟨(s, t), Finset.mem_univ _, rfl⟩))
+          _ = _ := by simp only [C, Finset.sum_mul]
+      let l : Filter E := ⨅ i, (𝓝 (0 : ℝ)).comap (p i)
+      have hsmall (i : I) (ε : ℝ) (hε : 0 < ε) : ∀ᶠ f in l, p i f < ε :=
+        (tendsto_comap.mono_left (iInf_le _ i)).eventually (gt_mem_nhds hε)
+      have hmono (α β : Fin m → ℕ) (ε : ℝ) (hε : 0 < ε) :
+          ∀ᶠ f in l, ∀ x, ‖euclideanSchwartzMonomialPartial α β f x‖ < ε := by
+        obtain ⟨s, C, hC, hb⟩ := hbound α β
+        let δ := ε / (C + 1)
+        have hδ : 0 < δ := div_pos hε (by positivity)
+        filter_upwards [s.eventually_all.mpr fun j _ ↦ hsmall j δ hδ] with f hf x
+        apply (hb f x).trans_lt
+        calc
+          C * s.sup p f ≤ C * δ :=
+            mul_le_mul_of_nonneg_left (Seminorm.finset_sup_apply_lt hδ hf).le hC
+          _ < (C + 1) * δ := mul_lt_mul_of_pos_right (lt_add_one C) hδ
+          _ = ε := by dsimp [δ]; field_simp
+      apply tendsto_id'.mp
+      apply (schwartzMap_euclidean_tendsto_iff _ _ _).mpr
+      intro α β ε hε
+      filter_upwards [hmono 0 β (ε / 2) (half_pos hε),
+        hmono α β (ε / 2) (half_pos hε)] with f h₀ hα x
+      simp only [id_eq, FunLike.coe_zero, sub_zero, euclideanSchwartzWeightedDeriv_eq_polynomial_norms]
+      simpa only [euclideanSchwartzMonomialPartial, euclideanCoordinateMonomial_zero, add_halves]
+        using add_lt_add (h₀ x) (hα x)
+  · rw [hp, SchwartzMap.norm_toLp, ENNReal.ofReal_toReal ((T i f).eLpNorm_lt_top q volume).ne]
+    rw [euclideanSchwartzPolynomialPartialCLM_apply]
+
+end PolynomialLp
+
+end
 
 section Nuclearity
 
@@ -1206,7 +2129,7 @@ private theorem euclideanSchwartz_hermite_estimates (m : ℕ) (hm : 0 < m) :
 
 end HermiteEstimates
 
-/-- Paper: Proposition 2.1.1.6, p. 61. The Euclidean Schwartz space is nuclear. -/
+/-- Paper: Proposition 2.1.1.6, p. 16. The Euclidean Schwartz space is nuclear. -/
 theorem euclideanSchwartz_nuclear (m : ℕ) :
     IsNuclearTVS.{v} (SchwartzMap (EuclideanSpace ℝ (Fin m)) ℂ) := by
   let D := EuclideanSpace ℝ (Fin m)
@@ -1295,7 +2218,7 @@ theorem euclideanSchwartz_nuclear (m : ℕ) :
 
 end Nuclearity
 
-/-- Paper: Proposition 2.1.1.6, p. 61. The Euclidean Schwartz space is Fréchet. -/
+/-- Paper: Proposition 2.1.1.6, p. 16. The Euclidean Schwartz space is Fréchet. -/
 theorem euclideanSchwartz_frechet (m : ℕ) :
     IsFrechetTVS (SchwartzMap (EuclideanSpace ℝ (Fin m)) ℂ) := by
   let E := SchwartzMap (EuclideanSpace ℝ (Fin m)) ℂ
@@ -1433,7 +2356,7 @@ private theorem euclideanSchwartz_eval_surjective (m : ℕ) :
 
 end Reflexivity
 
-/-- Paper: Proposition 2.1.1.6, p. 61. Evaluation identifies the Euclidean Schwartz space
+/-- Paper: Proposition 2.1.1.6, p. 16. Evaluation identifies the Euclidean Schwartz space
 with its strong bidual. -/
 theorem euclideanSchwartz_reflexive (m : ℕ) :
     let E := SchwartzMap (EuclideanSpace ℝ (Fin m)) ℂ
@@ -1446,13 +2369,13 @@ theorem euclideanSchwartz_reflexive (m : ℕ) :
   have hh := isHomeomorph_iff_isEmbedding_surjective.mpr ⟨he, euclideanSchwartz_eval_surjective m⟩
   exact ⟨.ofIsHomeomorph (.ofBijective j hh.bijective) hh, fun _ _ ↦ rfl⟩
 
-/-- Paper: Proposition 2.1.1.6, p. 61. The strong dual of the Euclidean Schwartz space
+/-- Paper: Proposition 2.1.1.6, p. 16. The strong dual of the Euclidean Schwartz space
 is complete. -/
 theorem euclideanSchwartz_strongDual_complete (m : ℕ) :
     CompleteSpace (StrongDual ℂ (SchwartzMap (EuclideanSpace ℝ (Fin m)) ℂ)) := by
   infer_instance
 
-/-- Paper: Proposition 2.1.1.6, p. 61. The strong dual of the Euclidean Schwartz space
+/-- Paper: Proposition 2.1.1.6, p. 16. The strong dual of the Euclidean Schwartz space
 is nuclear. -/
 theorem euclideanSchwartz_strongDual_nuclear (m : ℕ) :
     IsNuclearTVS.{v} (StrongDual ℂ (SchwartzMap (EuclideanSpace ℝ (Fin m)) ℂ)) := by
@@ -1464,7 +2387,7 @@ section StrongDualMontel
 open Bornology Metric Set Topology Filter
 open scoped Pointwise ComplexOrder
 
-/-- Paper: Proof of Proposition 2.1.1.6, pp. 61–62. This helper for the strong-dual
+/-- Paper: Proof of Proposition 2.1.1.6, p. 16. This helper for the strong-dual
 Montel assertion applies to barrelled Hausdorff polynormable spaces. A strongly bounded family
 of continuous linear functionals is bounded by a fixed multiple of a continuous seminorm. -/
 theorem strongDual_bounded_in_polar {E : Type*} [AddCommGroup E] [Module ℂ E]
@@ -1888,7 +2811,7 @@ private theorem strongDual_barrel_nbhd_aux
 
 end DualMontelHelpers
 
-/-- Paper: Proof of Proposition 2.1.1.6, pp. 61–62. This helper for the strong-dual
+/-- Paper: Proof of Proposition 2.1.1.6, p. 16. This helper for the strong-dual
 Montel assertion applies to Hausdorff polynormable spaces in which closed bounded sets
 are compact. The set of strong-dual functionals satisfying a fixed continuous seminorm
 bound is compact in the strong topology. -/
@@ -1900,7 +2823,7 @@ theorem strongDual_polar_isCompact {E : Type*} [AddCommGroup E] [Module ℂ E]
     IsCompact {φ : StrongDual ℂ E | ∀ x, ‖φ x‖ ≤ C * p x} :=
   strongDual_polar_isCompact_aux p hp C hC
 
-/-- Paper: Proof of Proposition 2.1.1.6, pp. 61–62. This helper for the strong-dual
+/-- Paper: Proof of Proposition 2.1.1.6, p. 16. This helper for the strong-dual
 Montel assertion makes the Heine–Borel step for Hausdorff polynormable barrelled spaces
 with the Heine–Borel property. Every strongly closed, strongly bounded subset of the
 dual is compact. -/
@@ -1914,7 +2837,7 @@ theorem strongDual_montel_heineBorel {E : Type*} [AddCommGroup E] [Module ℂ E]
   have hsub : S ⊆ {φ : StrongDual ℂ E | ∀ x, ‖φ x‖ ≤ C * p x} := fun φ hφ x ↦ hbound φ hφ x
   exact (strongDual_polar_isCompact p hp C hC).of_isClosed_subset hclosed hsub
 
-/-- Paper: Proof of Proposition 2.1.1.6, pp. 61–62. This helper for barrelledness
+/-- Paper: Proof of Proposition 2.1.1.6, p. 16. This helper for barrelledness
 assumes a Hausdorff polynormable base space and that every element of its strong bidual
 is evaluation at a point of the base space. Every barrel in the strong dual is then a
 neighborhood of zero. -/
@@ -1927,7 +2850,7 @@ theorem strongDual_barrel_nbhd {E : Type*} [AddCommGroup E] [Module ℂ E]
     B ∈ 𝓝 (0 : StrongDual ℂ E) :=
   strongDual_barrel_nbhd_aux hE B hBclosed hBabs hBabsorb
 
-/-- Paper: Proof of Proposition 2.1.1.6, pp. 61–62. This general helper shows that
+/-- Paper: Proof of Proposition 2.1.1.6, p. 16. This general helper shows that
 a topological complex vector space is barrelled if every closed, absolutely convex,
 absorbing set is a neighborhood of zero. -/
 theorem barrelled_of_barrel_nbhd {E : Type*} [AddCommGroup E] [Module ℂ E]
@@ -1961,7 +2884,7 @@ theorem barrelled_of_barrel_nbhd {E : Type*} [AddCommGroup E] [Module ℂ E]
 end StrongDualMontel
 
 
-/-- Paper: Proposition 2.1.1.6, p. 61. The strong dual is Montel, meaning it is
+/-- Paper: Proposition 2.1.1.6, p. 16. The strong dual is Montel, meaning it is
 barrelled and its closed bounded subsets are compact. -/
 theorem euclideanSchwartz_strongDual_montel (m : ℕ) :
     let D := StrongDual ℂ (SchwartzMap (EuclideanSpace ℝ (Fin m)) ℂ)
@@ -1984,9 +2907,60 @@ theorem euclideanSchwartz_strongDual_montel (m : ℕ) :
   exact ⟨barrelled_of_barrel_nbhd (strongDual_barrel_nbhd heval),
     strongDual_montel_heineBorel (E := E)⟩
 
--- TODO(paper-gap): §2.1.1.3 cites Theorem D.1.5.7 with separability in place of
--- second countability. A separable non-second-countable compact abelian group
--- can have a nonnuclear Schwartz–Bruhat space.
+section
+
+/-- Paper: Remark 2.1.1.7, p. 16. A Hausdorff semi-Montel space is barrelled exactly
+when evaluation is a topological isomorphism with the strong bidual. -/
+theorem semiMontel_barrelled_iff_reflexive (E : Type*) [AddCommGroup E] [Module ℂ E]
+    [TopologicalSpace E] [PolynormableSpace ℂ E] [T2Space E] [MontelSpace ℂ E] :
+    BarrelledSpace ℂ E ↔
+      ∃ e : E ≃L[ℂ] StrongDual ℂ (StrongDual ℂ E), ∀ x L, e x L = L x := by
+  let : IsTopologicalAddGroup E := PolynormableSpace.isTopologicalAddGroup ℂ E
+  let : UniformSpace E := IsTopologicalAddGroup.rightUniformSpace E
+  let : IsUniformAddGroup E := isUniformAddGroup_of_addCommGroup
+  let : ContinuousSMul ℂ E := PolynormableSpace.continuousSMul ℂ E
+  let D := StrongDual ℂ E
+  constructor
+  · intro hbarrel
+    let j := ContinuousLinearMap.applyₗ (E := E) ℂ (RingHom.id ℂ)
+    have he : IsHomeomorph j := isHomeomorph_iff_isEmbedding_surjective.mpr
+      ⟨isEmbedding_strongBidual_eval, surjective_strongBidual_eval⟩
+    exact ⟨.ofIsHomeomorph (.ofBijective j he.bijective) he, fun _ _ ↦ rfl⟩
+  · rintro ⟨e, he⟩
+    let : PolynormableSpace ℂ D := uniformConvergenceCLM_polynormable (F := ℂ)
+      {B : Set E | IsVonNBounded ℂ B} (fun _ h ↦ h)
+      (by rw [sUnion_isVonNBounded_eq_univ, Submodule.span_univ]; simp)
+    apply barrelled_of_barrel_nbhd
+    intro B hB habs habsorb
+    have hzero : (0 : E) ∈ B := by
+      obtain ⟨r, hr, h⟩ := habsorb 0
+      obtain ⟨y, hy, heq⟩ := mem_smul_set.mp h
+      have hr' : algebraMap ℝ ℂ r ≠ 0 := by simp [hr.ne']
+      simpa [(smul_eq_zero.mp heq).resolve_left hr'] using hy
+    let A : Set D := {L | ∀ x ∈ B, ‖L x‖ ≤ 1}
+    have hA : IsVonNBounded ℂ A := by
+      apply isVonNBounded_of_dual_pointwise_bounded
+      intro l
+      let x := e.symm l
+      have hx : e x = l := e.apply_symm_apply l
+      obtain ⟨r, hr, hrx⟩ := habsorb x
+      obtain ⟨y, hy, hyx⟩ := mem_smul_set.mp hrx
+      refine ⟨r, fun L hL ↦ ?_⟩
+      rw [← hx, he, ← hyx, map_smul, norm_smul, norm_algebraMap, norm_one, mul_one,
+        Real.norm_eq_abs, abs_of_pos hr]
+      exact mul_le_of_le_one_right hr.le (hL y hy)
+    have hV := ContinuousLinearMap.eventually_nhds_zero_mapsTo (σ := RingHom.id ℂ) hA
+      (Metric.ball_mem_nhds (0 : ℂ) zero_lt_one)
+    have he0 : Tendsto e (𝓝 (0 : E)) (𝓝 0) := by
+      simpa only [map_zero] using e.continuous.tendsto (0 : E)
+    filter_upwards [he0.eventually hV] with x hx
+    by_contra hnot
+    obtain ⟨L, hL, hbig⟩ := exists_dual_norm_le_one_lt_of_notMem hB habs hzero hnot
+    have hsmall := mem_ball_zero_iff.mp (hx hL)
+    rw [he] at hsmall
+    exact (not_lt_of_ge hbig.le) hsmall
+
+end
 
 section RealSchwartzBruhat
 
@@ -2291,7 +3265,6 @@ private theorem elementarySchwartz_real_equiv (F : Type*) [AddCommGroup F] [Subs
       change elementarySchwartzSeminorm i s = SchwartzMap.seminorm ℂ k n (e.symm s)
       rw [← hseminorm (e.symm s) i, e.apply_symm_apply]
 
-set_option maxHeartbeats 800000 in
 /-- Every elementary stage of the real group is continuously linearly equivalent
 to the classical Schwartz space by pointwise realization. -/
 private theorem realBruhat_stage_equiv (a : BruhatStructuralPair (Multiplicative ℝ))
@@ -2300,9 +3273,13 @@ private theorem realBruhat_stage_equiv (a : BruhatStructuralPair (Multiplicative
       ∀ (f : SchwartzMap ℝ ℂ) (x : Multiplicative ℝ),
         schwartzBruhatStageRealization a e (J f) x = f x.toAdd := by
   classical
-  obtain ⟨ht, hz, hF, h, L, hL⟩ := realBruhat_stage_coordinates a e
+  have hc := realBruhat_stage_coordinates a e
+  have ht := hc.1
+  have hz := hc.2.1
+  have hF := hc.2.2.1
+  refine hc.2.2.2.elim fun h h' ↦ h'.elim fun L hL ↦ ?_
   have hm : e.realDim = 1 := by
-    simpa [finrank_euclideanSpace] using L.toLinearEquiv.finrank_eq.symm
+    simpa only [finrank_euclideanSpace_fin, Module.finrank_self] using L.toLinearEquiv.finrank_eq.symm
   rcases e with @⟨m, n, r, F, group, finite, topology, discrete, equiv⟩
   dsimp only at hm ht hz
   subst m n r
@@ -2310,7 +3287,7 @@ private theorem realBruhat_stage_equiv (a : BruhatStructuralPair (Multiplicative
   letI := finite
   letI := topology
   letI := discrete
-  obtain ⟨E, hE⟩ := elementarySchwartz_real_equiv F
+  refine (elementarySchwartz_real_equiv F).elim fun E hE ↦ ?_
   let l : ℝ ≃L[ℝ] ℝ := L.trans realBruhatCoordinate
   let P := SchwartzMap.compCLMOfContinuousLinearEquiv ℂ l.symm (F := ℂ)
   let Q := SchwartzMap.compCLMOfContinuousLinearEquiv ℂ l (F := ℂ)
@@ -2325,7 +3302,7 @@ private theorem realBruhat_stage_equiv (a : BruhatStructuralPair (Multiplicative
     (hL x.toAdd)).trans ?_)
   exact (hE (P f) _).trans (congrArg f (l.symm_apply_apply x.toAdd))
 
-/-- Paper: §2.1.1.3, p. 63. The classical Schwartz space on the real line agrees
+/-- Paper: §2.1.1.3, p. 18. The classical Schwartz space on the real line agrees
 with the Schwartz–Bruhat space of the additive real group, including its topology. -/
 theorem realSchwartzBruhat_equiv :
     ∃ e : SchwartzMap ℝ ℂ ≃L[ℂ] ℬ(ℝ),
@@ -2491,7 +3468,6 @@ private theorem finitePlace_bruhatStage_locallyConstant_compactSupport
     exact hx (by simp only [schwartzBruhatStageRealization_apply, dite_eq_right h])
 
 open Classical in
-set_option maxRecDepth 2048 in
 /-- Every function on a finite cyclic structural quotient realizes a Schwartz–Bruhat function. -/
 private theorem finitePlace_mem_cyclicStage (a : BruhatStructuralPair G)
     [Finite a.quotient] [DiscreteTopology a.quotient] (ha : IsCyclic a.quotient)
@@ -2506,6 +3482,8 @@ private theorem finitePlace_mem_cyclicStage (a : BruhatStructuralPair G)
   let k : Multiplicative (ElementaryLieGroup 0 0 0 (Fin n)) ≃* Multiplicative (Fin n) :=
     { toEquiv := (Equiv.uniqueProd _ _).trans ((Equiv.uniqueProd _ _).trans (Equiv.uniqueProd _ _))
       map_mul' := fun _ _ ↦ rfl }
+  -- The realization only uses the equivalence laws of j and k.
+  clear_value j k
   let e : ElementaryLCAPresentation a.quotient :=
     { realDim := 0, torusDim := 0, latticeRank := 0, finiteFactor := Fin n
       equiv := (j.trans k.symm).toContinuousMulEquiv
@@ -2629,9 +3607,131 @@ private theorem finitePlace_mem_of_locallyConstant_compactSupport
 
 end
 
-/-- Paper: §2.1.2.1, p. 63. The additive Schwartz–Bruhat space of a finite completion
+section
+
+variable {G : Type v} [CommGroup G] [TopologicalSpace G] {f : G → ℂ}
+
+/-- A quotient of a locally profinite group is nonarchimedean, and charts make
+a locally Euclidean quotient locally connected. -/
+private theorem bruhatGood_quotient_discrete [IsTopologicalGroup G] [T2Space G]
+    [LocallyCompactSpace G] [TotallyDisconnectedSpace G]
+    (k : Subgroup G) (hk : IsBruhatGoodSubgroup k) : DiscreteTopology (G ⧸ k) := by
+  let q := QuotientGroup.mk' k
+  let : T1Space (G ⧸ k) := QuotientGroup.t1Space_iff.mpr hk.1
+  let : T2Space (G ⧸ k) := inferInstance
+  let : NonarchimedeanGroup (G ⧸ k) := ⟨fun U hU ↦ by
+    have hq : Continuous q := QuotientGroup.continuous_mk
+    have hpre : q ⁻¹' U ∈ 𝓝 (1 : G) := hq.continuousAt.preimage_mem_nhds
+      (by simpa only [map_one] using hU)
+    obtain ⟨H, _, hH⟩ := exists_compact_openSubgroup_sub_mem_nhds hpre
+    refine ⟨⟨H.toSubgroup.map q, QuotientGroup.isOpenMap_coe (N := k) _ H.isOpen⟩, ?_⟩
+    rintro _ ⟨x, hx, rfl⟩
+    exact hH hx⟩
+  obtain ⟨_, n, ⟨charts⟩⟩ := (isBruhatGoodSubgroup_iff_compact_locallyEuclidean k).mp hk
+  let : ChartedSpace (EuclideanSpace ℝ (Fin n)) (G ⧸ k) := charts
+  let : LocallyConnectedSpace (G ⧸ k) :=
+    ChartedSpace.locallyConnectedSpace (EuclideanSpace ℝ (Fin n)) (G ⧸ k)
+  rw [discreteTopology_iff_isOpen_singleton_one, ← connectedComponent_eq_singleton]
+  exact isOpen_connectedComponent
+
+/-- A function invariant under a subgroup descends to the quotient. -/
+private theorem exists_bruhat_period_descent (k : Subgroup G)
+    (h : ∀ y : k, ∀ x, f (y.val * x) = f x) :
+    ∃ f₀ : G ⧸ k → ℂ, ∀ x : G, f₀ (QuotientGroup.mk x) = f x := by
+  refine ⟨Quotient.lift f (fun x y hxy ↦ ?_), fun _ ↦ rfl⟩
+  have hmem : x⁻¹ * y ∈ k := (QuotientGroup.eq (s := k)).mp (Quotient.sound hxy)
+  have heq := h ⟨x⁻¹ * y, hmem⟩ x
+  change f ((x⁻¹ * y) * x) = f x at heq
+  rwa [mul_comm (x⁻¹ * y) x, mul_inv_cancel_left, eq_comm] at heq
+
+/-- Paper: §2.1.2.1, p. 19. A Bruhat-smooth function on a Hausdorff locally
+profinite abelian group is locally constant. -/
+theorem IsBruhatSmooth.isLocallyConstant_of_totallyDisconnected [IsTopologicalGroup G] [T2Space G]
+    [LocallyCompactSpace G] [TotallyDisconnectedSpace G] (hf : IsBruhatSmooth f) :
+    IsLocallyConstant f := by
+  obtain ⟨k, hk, hperiod, _⟩ := hf 0
+  let := bruhatGood_quotient_discrete k hk
+  obtain ⟨f₀, hf₀⟩ := exists_bruhat_period_descent k hperiod
+  have h := (IsLocallyConstant.of_discrete f₀).comp_continuous QuotientGroup.continuous_mk
+  exact (show f₀ ∘ QuotientGroup.mk = f from funext hf₀) ▸ h
+
+/-- A compact open subgroup is good since it has a discrete quotient. -/
+private theorem bruhatGood_of_compact_open [IsTopologicalGroup G] [T2Space G]
+    [LocallyCompactSpace G] (k : Subgroup G) (hc : IsCompact (k : Set G))
+    (ho : IsOpen (k : Set G)) : IsBruhatGoodSubgroup k := by
+  let : CompactSpace (lcaAnnihilator k) :=
+    isCompact_iff_compactSpace.mp (isCompact_lcaAnnihilator k ho)
+  exact ⟨hc.isClosed, isOpen_lcaAnnihilator k hc, isCompactlyGeneratedGroup_of_compact⟩
+
+/-- A common compact open period subgroup is obtained by uniformity on the support. -/
+private theorem exists_compact_openSubgroup_periods [IsTopologicalGroup G] [T2Space G]
+    [LocallyCompactSpace G] [TotallyDisconnectedSpace G]
+    (hf : IsLocallyConstant f) (hc : HasCompactSupport f) :
+    ∃ H : OpenSubgroup G, IsCompact (H : Set G) ∧ ∀ y : H.toSubgroup, ∀ x, f (y.val * x) = f x := by
+  let O : Set (G × G) := {p | f (p.1 * p.2) = f p.2}
+  have hO : IsOpen O := by
+    change IsOpen {p : G × G | f (p.1 * p.2) = f p.2}
+    convert ((hf.comp_continuous continuous_mul).comp₂ (hf.comp_continuous continuous_snd) Eq) {True}
+      using 1
+    ext p
+    simp
+  obtain ⟨V, U, hV, _, h1V, hSU, hVU⟩ :=
+    generalized_tube_lemma isCompact_singleton hc hO
+      (show ({1} : Set G) ×ˢ tsupport f ⊆ O by
+        rintro ⟨x, y⟩ ⟨hx, _⟩
+        obtain rfl := mem_singleton_iff.mp hx
+        simp [O])
+  obtain ⟨H, hHc, hHV⟩ := exists_compact_openSubgroup_sub_mem_nhds (hV.mem_nhds (h1V rfl))
+  have hinside (y : H.toSubgroup) {x : G} (hx : x ∈ tsupport f) : f (y.val * x) = f x :=
+    hVU (mk_mem_prod (hHV y.property) (hSU hx))
+  refine ⟨H, hHc, fun y x ↦ ?_⟩
+  by_cases hx : x ∈ tsupport f
+  · exact hinside y hx
+  · by_cases hy : y.val * x ∈ tsupport f
+    · have heq := hinside y⁻¹ hy
+      simpa only [Subgroup.coe_inv, inv_mul_cancel_left] using heq.symm
+    · rw [notMem_support.mp (fun h ↦ hy (subset_tsupport f h)),
+        notMem_support.mp (fun h ↦ hx (subset_tsupport f h))]
+
+/-- Paper: §2.1.2.1, p. 19. A locally constant function of compact support
+on a Hausdorff locally profinite abelian group is Bruhat smooth. -/
+theorem isBruhatSmooth_of_isLocallyConstant_of_hasCompactSupport [IsTopologicalGroup G] [T2Space G]
+    [LocallyCompactSpace G] [TotallyDisconnectedSpace G]
+    (hf : IsLocallyConstant f) (hc : HasCompactSupport f) : IsBruhatSmooth f := by
+  obtain ⟨H, hcH, hperiod⟩ := exists_compact_openSubgroup_periods hf hc
+  intro p
+  refine ⟨H.toSubgroup, bruhatGood_of_compact_open _ hcH H.isOpen, hperiod, fun a ha ↦ ?_⟩
+  let k := (OrderDual.ofDual a.val.2).comap a.val.1.subtype
+  have hk : IsOpen (k : Set a.val.1) := by
+    change IsOpen (a.val.1.subtype ⁻¹' ((OrderDual.ofDual a.val.2 : Subgroup G) : Set G))
+    rw [ha]
+    exact H.isOpen.preimage continuous_subtype_val
+  let : DiscreteTopology a.quotient := QuotientGroup.discreteTopology hk
+  have h (y : k) (x : a.val.1) : (f ∘ a.val.1.subtype) (y.val * x) = (f ∘ a.val.1.subtype) x := by
+    have hy : (y.val : G) ∈ OrderDual.ofDual a.val.2 := y.property
+    rw [ha] at hy
+    exact hperiod ⟨(y.val : G), hy⟩ x
+  obtain ⟨f₀, hf₀⟩ := exists_bruhat_period_descent (f := f ∘ a.val.1.subtype) k h
+  refine ⟨f₀, hf₀, fun e z b ↦ ?_⟩
+  let g (xt : EuclideanSpace ℝ (Fin e.realDim) × EuclideanSpace ℝ (Fin e.torusDim)) :=
+    e.equiv.symm (Multiplicative.ofAdd (elementaryCover xt z b))
+  have hcover : Continuous (fun xt : EuclideanSpace ℝ (Fin e.realDim) ×
+      EuclideanSpace ℝ (Fin e.torusDim) ↦ elementaryCover xt z b) := by
+    exact continuous_fst.prodMk ((continuous_pi fun i ↦ (AddCircle.continuous_mk' _).comp
+      ((EuclideanSpace.proj i).continuous.comp continuous_snd)).prodMk continuous_const)
+  have hg : Continuous g :=
+    e.equiv.symm.continuous.comp (continuous_ofAdd.comp hcover)
+  have hconst : f₀ ∘ g = fun _ ↦ f₀ (g 0) :=
+    funext fun xt ↦ congrArg f₀ (TotallyDisconnectedSpace.eq_of_continuous g hg xt 0)
+  change ContDiff ℝ (p : ℕ∞) (f₀ ∘ g)
+  rw [hconst]
+  exact contDiff_const
+
+end
+
+/-- Paper: §2.1.2.1, p. 19. The additive Schwartz–Bruhat space of a finite completion
 consists exactly of the locally constant, compactly supported functions. See also
-Example 2.1.2.6, p. 65. -/
+Example 2.1.2.6, p. 21. -/
 theorem mem_finitePlaceSchwartz_iff (w : Places(F)) (f : w.adicCompletion F → ℂ) :
     (∃ g : ℬ(w.adicCompletion F), ∀ x, g (Multiplicative.ofAdd x) = f x) ↔
       IsLocallyConstant f ∧ HasCompactSupport f := by
@@ -2653,13 +3753,314 @@ theorem mem_finitePlaceSchwartz_iff (w : Places(F)) (f : w.adicCompletion F → 
   · rintro ⟨hf, hc⟩
     exact ⟨⟨f, finitePlace_mem_of_locallyConstant_compactSupport F w f hf hc⟩, fun _ ↦ rfl⟩
 
--- TODO(paper-gap): In Remark 2.1.2.3, continuity of all linear functionals alone
--- does not characterize the finest locally convex topology. The weak topology
--- also makes all those functionals continuous.
+/-- A compact open subgroup has a Schwartz indicator on its one-point quotient. -/
+private theorem bruhat_compactOpen_indicator {G : Type*} [CommGroup G] [TopologicalSpace G]
+    [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G]
+    (H : OpenSubgroup G) (hc : IsCompact (H : Set G)) :
+    ∃ u : SchwartzBruhat G, ∀ x, u x = (H : Set G).indicator (fun _ ↦ 1) x := by
+  classical
+  let : CompactSpace H.toSubgroup := isCompact_iff_compactSpace.mp hc
+  let a : BruhatStructuralPair G := ⟨(H.toSubgroup, OrderDual.toDual H.toSubgroup),
+    H.isOpen, isCompactlyGeneratedGroup_of_compact,
+    bruhatGood_of_compact_open _ hc H.isOpen, le_rfl⟩
+  let : Subsingleton a.quotient := QuotientGroup.subsingleton_iff.mpr
+    (top_unique fun x _ ↦ x.property)
+  let : Unique a.quotient := uniqueOfSubsingleton 1
+  let Y := Multiplicative (ElementaryLieGroup 0 0 0 PUnit)
+  let : Unique Y := uniqueOfSubsingleton 1
+  let e : ElementaryLCAPresentation a.quotient :=
+    ⟨0, 0, 0, PUnit, (MulEquiv.ofUnique : a.quotient ≃* Y).toContinuousMulEquiv
+      (fun S ↦ iff_of_true (isOpen_discrete _) (isOpen_discrete _))⟩
+  have hs : (fun _ ↦ (1 : ℂ)) ∈ elementarySchwartzSubmodule 0 0 0 PUnit := by
+    refine ⟨fun _ _ ↦ contDiff_const, fun i ↦ ?_⟩
+    rw [Subsingleton.elim i (0, 0, 0, 0), elementarySchwartzBound_zero]
+    simp
+  let s : SchwartzBruhatStage e := ⟨_, hs⟩
+  refine ⟨schwartzBruhatStageInclusion a e s, fun x ↦ ?_⟩
+  rw [schwartzBruhatStageInclusion_apply, schwartzBruhatStageRealization_apply]
+  by_cases hx : x ∈ H
+  · rw [dite_eq_left (show x ∈ a.val.1 from hx), indicator_of_mem hx]
+  · rw [dite_eq_right (show x ∉ a.val.1 from hx), indicator_of_notMem hx]
 
-/-- Paper: §2.1.2.2, p. 63. Each elementary Schwartz stage of the additive finite completion
-is finite-dimensional because its structural quotient is compact and discrete. -/
-private theorem finitePlace_bruhatStage_finiteDimensional (w : Places(F))
+/-- A compactly supported function with an open period subgroup is a finite sum
+of translates of that subgroup's indicator. -/
+private theorem bruhat_mem_of_locallyConstant_compactSupport {G : Type*} [CommGroup G]
+    [TopologicalSpace G] [IsTopologicalGroup G] [T2Space G] [LocallyCompactSpace G]
+    [TotallyDisconnectedSpace G] {f : G → ℂ} (hf : IsLocallyConstant f) (hc : HasCompactSupport f) :
+    f ∈ schwartzBruhatSubmodule G := by
+  classical
+  obtain ⟨H, hH, hperiod⟩ := exists_compact_openSubgroup_periods hf hc
+  obtain ⟨u, hu⟩ := bruhat_compactOpen_indicator H hH
+  let Q := G ⧸ H.toSubgroup
+  let : DiscreteTopology Q := QuotientGroup.discreteTopology H.isOpen
+  let q : G → Q := QuotientGroup.mk
+  obtain ⟨f₀, hf₀⟩ := exists_bruhat_period_descent H.toSubgroup hperiod
+  let S := (hc.image (QuotientGroup.continuous_mk : Continuous q)).finite_of_discrete.toFinset
+  let rep (y : Q) : G := Quotient.out y
+  have hrep (y : Q) : q (rep y) = y := Quotient.out_eq y
+  have hχ (x : G) (y : Q) : u ((rep y)⁻¹ * x) = if q x = y then 1 else 0 := by
+    have hy : q x = y ↔ (rep y)⁻¹ * x ∈ H := by
+      calc
+        q x = y ↔ q (rep y) = q x := by rw [hrep, eq_comm]
+        _ ↔ _ := QuotientGroup.eq
+    rw [hu, indicator]
+    change (if (rep y)⁻¹ * x ∈ H then (1 : ℂ) else 0) = _
+    rw [← hy]
+    by_cases h : q x = y <;> simp [h]
+  have hsum : (∑ y ∈ S, f₀ y • (fun x ↦ u ((rep y)⁻¹ * x))) = f := by
+    funext x
+    simp only [Finset.sum_apply, Pi.smul_apply, hχ, smul_eq_mul]
+    by_cases hx : q x ∈ S
+    · rw [Finset.sum_eq_single_of_mem (q x) hx (fun y _ hy ↦ by
+        rw [ite_eq_right (Ne.symm hy), mul_zero]), ite_eq_left rfl, mul_one]
+      exact hf₀ x
+    · rw [Finset.sum_eq_zero (fun y hy ↦ by
+        have hne : q x ≠ y := fun h ↦ hx (h.symm ▸ hy)
+        rw [ite_eq_right hne, mul_zero])]
+      exact (notMem_support.mp fun h ↦ hx (by
+        simpa only [S, Set.Finite.mem_toFinset] using
+          mem_image_of_mem q (subset_tsupport f h))).symm
+  rw [← hsum]
+  exact Submodule.sum_mem _ fun y _ ↦ Submodule.smul_mem _ _
+    (schwartzBruhat_translate_mem (rep y) u)
+
+/-- Paper: Remark 2.1.2.1, p. 19. The compactly supported smooth functions on the
+multiplicative group form a proper subset of its Schwartz–Bruhat functions. -/
+theorem finitePlaceUnits_compactSmooth_ssubset_schwartz (w : Places(F)) :
+    {f : (w.adicCompletion F)ˣ → ℂ | IsBruhatSmooth f ∧ HasCompactSupport f} ⊂
+      (schwartzBruhatSubmodule (w.adicCompletion F)ˣ : Set ((w.adicCompletion F)ˣ → ℂ)) := by
+  classical
+  let K := w.adicCompletion F
+  let O := w.adicCompletionIntegers F
+  let G := Kˣ
+  let : LocallyCompactSpace K := locallyCompactSpace_adicCompletion w
+  let : TotallyDisconnectedSpace G :=
+    ⟨isTotallyDisconnected_of_image (f := (Units.val : G → K))
+      Units.continuous_val.continuousOn (fun _ _ h ↦ Units.ext h)
+      (isTotallyDisconnected_of_totallyDisconnectedSpace _)⟩
+  refine Set.ssubset_iff_subset_ne.mpr ⟨fun f hf ↦
+    bruhat_mem_of_locallyConstant_compactSupport (hf.1.isLocallyConstant_of_totallyDisconnected) hf.2,
+    ?_⟩
+  let val : Valuation K (WithZero (Multiplicative ℤ)) := Valued.v
+  obtain ⟨p, hp⟩ := val.exists_isUniformizer_of_isCyclic_of_nontrivial
+  let π : G := Units.mk0 p.val hp.ne_zero
+  obtain ⟨split, hπ, _⟩ := finitePlace_unitDecomposition w π
+    (norm_uniformizer_adicCompletion w _ hp)
+  let ord : G →* Multiplicative ℤ := (MonoidHom.fst _ _).comp split.toMonoidHom
+  have hord : Continuous ord := continuous_fst.comp split.continuous
+  have hsurj (z : Multiplicative ℤ) : ∃ x : G, ord x = z :=
+    ⟨split.symm (z, 1), congrArg Prod.fst (split.apply_symm_apply (z, 1))⟩
+  let : CompactSpace O := compactSpace_adicCompletionIntegers w
+  have hker_c : IsCompact (ord.ker : Set G) := by
+    let u (v : Oˣ) := split.symm (1, v)
+    have hu : Continuous u := split.symm.continuous.comp (continuous_const.prodMk continuous_id)
+    convert isCompact_range hu using 1
+    ext x
+    constructor
+    · intro hx
+      exact ⟨(split x).2, by
+        apply split.injective
+        rw [show split (u (split x).2) = (1, (split x).2) from split.apply_symm_apply _]
+        exact Prod.ext (show ord x = 1 from hx).symm rfl⟩
+    · rintro ⟨v, rfl⟩
+      exact congrArg Prod.fst (split.apply_symm_apply (1, v))
+  have hker_o : IsOpen (ord.ker : Set G) :=
+    (isOpen_discrete ({1} : Set (Multiplicative ℤ))).preimage hord
+  have hcg : IsCompactlyGeneratedGroup G := by
+    let S : Set G := (ord.ker : Set G) ∪ {π}
+    refine ⟨S, mem_of_superset (hker_o.mem_nhds (ord.ker.one_mem)) subset_union_left,
+      hker_c.union isCompact_singleton, eq_top_iff.mpr fun x _ ↦ ?_⟩
+    let y := split.symm (1, (split x).2)
+    have hy : y ∈ ord.ker := congrArg Prod.fst (split.apply_symm_apply (1, (split x).2))
+    have hz : (Multiplicative.ofAdd (1 : ℤ)) ^ (ord x).toAdd = ord x := by
+      change Multiplicative.ofAdd ((ord x).toAdd • (1 : ℤ)) = ord x
+      simp
+    have hx : π ^ (ord x).toAdd * y = x := by
+      apply split.injective
+      rw [map_mul, map_zpow, hπ, show split y = (1, (split x).2) from split.apply_symm_apply _]
+      refine Prod.ext ?_ (by simp)
+      change (Multiplicative.ofAdd (1 : ℤ)) ^ (ord x).toAdd * 1 = ord x
+      simpa only [mul_one] using hz
+    rw [← hx]
+    exact Subgroup.mul_mem _ (Subgroup.zpow_mem _ (Subgroup.subset_closure (Or.inr rfl)) _)
+      (Subgroup.subset_closure (Or.inl hy))
+  let topEquiv : (⊤ : Subgroup G) ≃ₜ* G :=
+    { Subgroup.topEquiv with
+      continuous_toFun := continuous_subtype_val
+      continuous_invFun := continuous_id.subtype_mk _ }
+  let a : BruhatStructuralPair G := ⟨(⊤, OrderDual.toDual ord.ker), isOpen_univ,
+    isCompactlyGeneratedGroup_of_continuousMulEquiv topEquiv.symm hcg,
+    bruhatGood_of_compact_open _ hker_c hker_o, le_top⟩
+  let ordTop := ord.comp (⊤ : Subgroup G).subtype
+  let e₀ : a.quotient ≃* Multiplicative ℤ :=
+    QuotientGroup.quotientKerEquivOfSurjective ordTop
+      (fun z ↦ let ⟨x, hx⟩ := hsurj z; ⟨⟨x, trivial⟩, hx⟩)
+  let : DiscreteTopology a.quotient :=
+    QuotientGroup.discreteTopology (hker_o.preimage continuous_subtype_val)
+  let Y := ElementaryLieGroup 0 0 1 PUnit.{1}
+  let lattice : Y ≃+ ℤ :=
+    { toFun := fun y ↦ y.2.2.1 0
+      invFun := fun z ↦ (0, 0, fun _ ↦ z, PUnit.unit)
+      left_inv := fun y ↦ Prod.ext (Subsingleton.elim _ _) (Prod.ext (Subsingleton.elim _ _)
+        (Prod.ext (funext fun i ↦ congrArg y.2.2.1 (Subsingleton.elim 0 i)) (Subsingleton.elim _ _)))
+      right_inv := fun _ ↦ rfl
+      map_add' := fun _ _ ↦ rfl }
+  let e : ElementaryLCAPresentation a.quotient :=
+    ⟨0, 0, 1, PUnit, (e₀.trans lattice.toMultiplicative.symm).toContinuousMulEquiv
+      (fun S ↦ iff_of_true (isOpen_discrete _) (isOpen_discrete _))⟩
+  let g (y : Y) : ℂ := (((1 / 2 : ℝ) ^ (lattice y).natAbs : ℝ) : ℂ)
+  have hg : g ∈ elementarySchwartzSubmodule 0 0 1 PUnit := by
+    refine ⟨fun z b ↦ ?_, fun i ↦ ?_⟩
+    · have heq : (fun x ↦ g (elementaryCover x z b)) = fun _ ↦ g (elementaryCover 0 z b) :=
+        funext fun x ↦ congrArg (fun y ↦ g (elementaryCover y z b)) (Subsingleton.elim x 0)
+      rw [heq]
+      exact contDiff_const
+    · obtain ⟨α, β, γ, δ⟩ := i
+      obtain rfl : β = 0 := Subsingleton.elim _ _
+      obtain rfl : γ = 0 := Subsingleton.elim _ _
+      let b (n : ℕ) := (n : ℝ) ^ δ 0 * (1 / 2) ^ n
+      obtain ⟨C, hC⟩ : BddAbove (range b) :=
+        (tendsto_pow_const_mul_const_pow_of_lt_one (δ 0) (by norm_num : 0 ≤ (1 / 2 : ℝ))
+          (by norm_num)).bddAbove_range
+      refine lt_of_le_of_lt (b := ENNReal.ofReal C) ?_ ENNReal.ofReal_lt_top
+      simp only [elementarySchwartzBound, elementaryPartial_zero, Finset.univ_eq_empty,
+        Finset.prod_empty, one_mul, Fin.prod_univ_one, iSup_le_iff]
+      intro xt z b₀
+      rw [← ENNReal.ofReal_coe_nnreal, coe_nnNorm]
+      apply ENNReal.ofReal_le_ofReal
+      change ‖(z 0 : ℂ) ^ δ 0 * (((1 / 2 : ℝ) ^ (z 0).natAbs : ℝ) : ℂ)‖ ≤ C
+      rw [norm_mul, norm_pow, Complex.norm_intCast, ← Int.cast_abs, ← Nat.cast_natAbs,
+        Complex.norm_of_nonneg (pow_nonneg (by norm_num : 0 ≤ (1 / 2 : ℝ)) _)]
+      exact hC (mem_range_self (z 0).natAbs)
+  let s : SchwartzBruhatStage e := ⟨g, hg⟩
+  let f : SchwartzBruhat G := schwartzBruhatStageInclusion a e s
+  have hf (x : G) : f x ≠ 0 := by
+    rw [schwartzBruhatStageInclusion_apply, schwartzBruhatStageRealization_apply,
+      dite_eq_left (show x ∈ a.val.1 from trivial)]
+    exact Complex.ofReal_ne_zero.mpr (pow_ne_zero _ (by norm_num))
+  intro heq
+  have hmem : f.val ∈ (schwartzBruhatSubmodule G : Set (G → ℂ)) := f.property
+  have hcompact : f.val ∈ {f : G → ℂ | IsBruhatSmooth f ∧ HasCompactSupport f} := heq.symm ▸ hmem
+  have hc : HasCompactSupport f.val := hcompact.2
+  have htop : IsCompact (univ : Set G) := by
+    have hs : Function.support f.val = univ := eq_univ_of_forall hf
+    simpa only [HasCompactSupport, tsupport, hs, closure_univ] using hc
+  have hz : IsCompact (univ : Set (Multiplicative ℤ)) := by
+    simpa only [image_univ, range_eq_univ.mpr hsurj] using htop.image hord
+  exact Set.infinite_univ.not_finite hz.finite_of_discrete
+
+open scoped WithZero in
+/-- Paper: Remark 2.1.2.2, p. 19. One cofinal sequence of structural pairs has support
+π⁻ʲ𝒪 and period πʲ𝒪 at its j-th stage. -/
+theorem finitePlaceSchwartz_cofinal_pairs (w : Places(F)) (π : w.adicCompletion F)
+    (hπ : Valued.v π = WithZero.exp (-1 : ℤ)) :
+    ∃ b : ℕ → BruhatStructuralPair (Multiplicative (w.adicCompletion F)),
+      Monotone b ∧ (∀ a, ∃ j, a ≤ b j) ∧ ∀ j,
+        (∀ x : w.adicCompletion F, Multiplicative.ofAdd x ∈ (b j).val.1 ↔
+          ∃ z : w.adicCompletionIntegers F, x = π ^ (-(j : ℤ)) * z.val) ∧
+        (∀ x : w.adicCompletion F, Multiplicative.ofAdd x ∈ OrderDual.ofDual (b j).val.2 ↔
+          ∃ z : w.adicCompletionIntegers F, x = π ^ j * z.val) := by
+  let K := w.adicCompletion F
+  let O := w.adicCompletionIntegers F
+  let G := Multiplicative K
+  let ν : Valuation K (WithZero (Multiplicative ℤ)) := Valued.v
+  let : LocallyCompactSpace K := locallyCompactSpace_adicCompletion w
+  let : CompactSpace O := compactSpace_adicCompletionIntegers w
+  have hπ₀ : π ≠ 0 := by
+    intro h
+    rw [h, map_zero] at hπ
+    exact WithZero.exp_ne_zero hπ.symm
+  have hπn (n : ℤ) : ν (π ^ n) = WithZero.exp (-n) := by
+    rw [map_zpow₀, show ν π = _ from hπ, ← WithZero.exp_zsmul]
+    simp
+  let B (n : ℤ) : AddSubgroup K :=
+    { carrier := {x | ν x ≤ WithZero.exp (-n)}
+      zero_mem' := by change ν 0 ≤ _; simp
+      add_mem' := fun hx hy ↦ ν.map_add_le hx hy
+      neg_mem' := fun {x} hx ↦ by
+        change ν (-x) ≤ _
+        rw [ν.map_neg]
+        exact hx }
+  let H (n : ℤ) : Subgroup G := (B n).toSubgroup
+  have hInt (n : ℤ) (x : K) : π ^ (-n) * x ∈ O ↔ Multiplicative.ofAdd x ∈ H n := by
+    change ν (π ^ (-n) * x) ≤ 1 ↔ ν x ≤ WithZero.exp (-n)
+    rw [map_mul, zpow_neg, map_inv₀, hπn,
+      inv_mul_le_iff₀ (show 0 < WithZero.exp (-n) from WithZero.exp_pos), mul_one]
+  have hmem (n : ℤ) (x : K) : Multiplicative.ofAdd x ∈ H n ↔
+      ∃ z : O, x = π ^ n * z.val := by
+    constructor
+    · intro hx
+      refine ⟨⟨π ^ (-n) * x, (hInt n x).mpr hx⟩, ?_⟩
+      rw [← mul_assoc, ← zpow_add₀ hπ₀, add_neg_cancel, zpow_zero, one_mul]
+    · rintro ⟨z, rfl⟩
+      apply (hInt n _).mp
+      rw [← mul_assoc, ← zpow_add₀ hπ₀, neg_add_cancel, zpow_zero, one_mul]
+      exact z.property
+  have hOpen (n : ℤ) : IsOpen (H n : Set G) := by
+    change IsOpen (B n : Set K)
+    rw [show (B n : Set K) = (fun x ↦ π ^ (-n) * x) ⁻¹' (O : Set K) from
+      Set.ext fun x ↦ (hInt n x).symm]
+    exact (Valued.isOpen_valuationSubring K).preimage (continuous_const.mul continuous_id)
+  have hCompact (n : ℤ) : IsCompact (H n : Set G) := by
+    rw [show (H n : Set G) = range (fun z : O ↦ Multiplicative.ofAdd (π ^ n * z.val)) by
+      ext x
+      constructor
+      · intro hx
+        obtain ⟨z, hz⟩ := (hmem n x.toAdd).mp hx
+        exact ⟨z, congrArg Multiplicative.ofAdd hz.symm⟩
+      · rintro ⟨z, rfl⟩
+        exact (hmem n _).mpr ⟨z, rfl⟩]
+    exact isCompact_range (continuous_ofAdd.comp (continuous_const.mul continuous_subtype_val))
+  have hAnti : Antitone H := by
+    intro n k h x hx
+    exact (show ν x.toAdd ≤ WithZero.exp (-k) from hx).trans
+      (WithZero.exp_le_exp.mpr (neg_le_neg h))
+  let b (j : ℕ) : BruhatStructuralPair G := by
+    let : CompactSpace (H (-(j : ℤ))) := isCompact_iff_compactSpace.mp (hCompact _)
+    exact ⟨(H (-(j : ℤ)), OrderDual.toDual (H j)), hOpen _, isCompactlyGeneratedGroup_of_compact,
+      bruhatGood_of_compact_open _ (hCompact _) (hOpen _), hAnti (by omega)⟩
+  refine ⟨b, fun i j hij ↦ ⟨hAnti (neg_le_neg (Int.ofNat_le.mpr hij)),
+    hAnti (Int.ofNat_le.mpr hij)⟩, ?_, fun j ↦ ⟨fun x ↦ hmem _ x, fun x ↦ ?_⟩⟩
+  · intro a
+    have hcov : (a.val.1 : Set G) ⊆ ⋃ j : ℕ, (H (-(j : ℤ)) : Set G) := by
+      intro x _
+      obtain ⟨j, hj⟩ := exists_nat_ge (WithZero.log (ν x.toAdd))
+      apply mem_iUnion.mpr ⟨j, ?_⟩
+      change ν x.toAdd ≤ WithZero.exp (-(-(j : ℤ)))
+      rw [neg_neg]
+      exact WithZero.le_exp_log.trans (WithZero.exp_le_exp.mpr hj)
+    have hmono : Monotone (fun j : ℕ ↦ (H (-(j : ℤ)) : Set G)) :=
+      fun i j hij ↦ hAnti (neg_le_neg (Int.ofNat_le.mpr hij))
+    obtain ⟨i, hi⟩ := (finitePlace_bruhatSubgroup_compact F w a).elim_directed_cover _ (fun _ ↦ hOpen _)
+      hcov hmono.directed_le
+    let k := OrderDual.ofDual a.val.2
+    let : DiscreteTopology (G ⧸ k) := bruhatGood_quotient_discrete k a.property.2.2.1
+    have hk : IsOpen (k : Set G) := by
+      have hker : (QuotientGroup.mk : G → G ⧸ k) ⁻¹' {1} = (k : Set G) := by
+        ext x
+        exact QuotientGroup.eq_one_iff x
+      rw [← hker]
+      exact (isOpen_discrete _).preimage QuotientGroup.continuous_mk
+    have hpre : Multiplicative.ofAdd ⁻¹' (k : Set G) ∈ 𝓝 (0 : K) :=
+      (hk.preimage continuous_ofAdd).mem_nhds k.one_mem
+    obtain ⟨γ, hγ⟩ := Valued.mem_nhds_zero.mp hpre
+    obtain ⟨j, hj⟩ := WithZero.exists_exp_neg_natCast_lt
+      (MonoidWithZeroHom.ValueGroup₀.embedding_unit_ne_zero γ)
+    have hsub : H j ≤ k := by
+      intro x hx
+      change x.toAdd ∈ Multiplicative.ofAdd ⁻¹' (k : Set G)
+      apply hγ
+      exact ν.restrict_lt_iff_lt_embedding.mpr
+        ((show ν x.toAdd ≤ WithZero.exp (-(j : ℤ)) from hx).trans_lt hj)
+    exact ⟨max i j, hi.trans (hmono (le_max_left _ _)),
+      (hAnti (Int.ofNat_le.mpr (le_max_right i j))).trans hsub⟩
+  · change Multiplicative.ofAdd x ∈ H (j : ℤ) ↔ _
+    simpa only [zpow_natCast] using hmem (j : ℤ) x
+
+/-- Paper: Remark 2.1.2.7, p. 21. Each elementary Schwartz stage of the additive finite completion
+is finite-dimensional because its structural quotient is compact and discrete.
+The topology induced by these stages is given by `schwartzBruhat_topology_eq_final`. -/
+theorem finitePlace_bruhatStage_finiteDimensional (w : Places(F))
     (a : BruhatStructuralPair (Multiplicative (w.adicCompletion F)))
     (e : ElementaryLCAPresentation a.quotient) : FiniteDimensional ℂ (SchwartzBruhatStage e) := by
   let : CompactSpace a.val.1 :=
@@ -2672,8 +4073,8 @@ private theorem finitePlace_bruhatStage_finiteDimensional (w : Places(F))
   change FiniteDimensional ℂ (elementarySchwartzSubmodule _ _ _ _)
   infer_instance
 
-/-- Paper: Proposition 2.1.2.4(1), p. 64. The local Schwartz–Bruhat topology
-is the finest locally convex topology. -/
+/-- Paper: Proposition 2.1.2.4(1), p. 20. The local Schwartz–Bruhat topology
+is the finest locally convex topology, as described in Remark 2.1.2.3. -/
 theorem finitePlaceSchwartz_finestTopology (w : Places(F)) :
     (inferInstance : TopologicalSpace ℬ(w.adicCompletion F)) =
       (inferInstance : TopologicalSpace (FinestLocallyConvex ℬ(w.adicCompletion F))) := by
@@ -2783,7 +4184,7 @@ private theorem finitePlaceSchwartz_countableSpanningSet (w : Places(F)) :
   exact Submodule.sum_mem _ fun a _ ↦ Submodule.smul_mem _ _
     (Submodule.subset_span (mem_range_self (U a)))
 
-/-- Paper: Proposition 2.1.2.4(1), p. 64. The local Schwartz–Bruhat space has countable
+/-- Paper: Proposition 2.1.2.4(1), p. 20. The local Schwartz–Bruhat space has countable
 complex dimension. -/
 theorem finitePlaceSchwartz_countableRank (w : Places(F)) :
     Module.rank ℂ ℬ(w.adicCompletion F) ≤ ℵ₀ := by
@@ -2832,7 +4233,7 @@ private theorem finestLocallyConvex_strictLF_of_countable_span
     have hfinal := (withGeneratingSeminorms_spec W P).topologicalSpace_eq_iInf
     exact hfinest.topologicalSpace_eq_iInf.trans ((hP.iInf_comp t).symm.trans hfinal.symm)
 
-/-- Paper: Proposition 2.1.2.4(1), p. 64. The local Schwartz–Bruhat space is a strict
+/-- Paper: Proposition 2.1.2.4(1), p. 20. The local Schwartz–Bruhat space is a strict
 LF-space. -/
 theorem finitePlaceSchwartz_strictLF (w : Places(F)) :
     IsStrictLFSpace ℬ(w.adicCompletion F) := by
@@ -2864,7 +4265,7 @@ private theorem completeSpace_of_strictLF {E : Type*} [AddCommGroup E] [Module �
   exact (strictLCLimit_complete_nonmetrizable hcomplete hlim fun n ↦
     IsEmbedding.of_comp (j n).continuous continuous_subtype_val IsEmbedding.subtypeVal).1
 
-/-- Paper: Proposition 2.1.2.4(2), p. 64. The local Schwartz–Bruhat space is complete. -/
+/-- Paper: Proposition 2.1.2.4(2), p. 20. The local Schwartz–Bruhat space is complete. -/
 theorem finitePlaceSchwartz_complete (w : Places(F)) :
     CompleteSpace ℬ(w.adicCompletion F) :=
   completeSpace_of_strictLF (finitePlaceSchwartz_strictLF F w)
@@ -2945,7 +4346,7 @@ private theorem finestLocallyConvex_nuclear_of_countable_span
       simpa only [← Finsupp.linearCombination_apply, b.linearCombination_repr] using hsum
     · rw [show φ n = 0 from extend_apply' _ _ _ hn, LinearMap.zero_apply, zero_smul]
 
-/-- Paper: Proposition 2.1.2.4(2), p. 64. The local Schwartz–Bruhat space is Hausdorff
+/-- Paper: Proposition 2.1.2.4(2), p. 20. The local Schwartz–Bruhat space is Hausdorff
 locally convex and nuclear. -/
 theorem finitePlaceSchwartz_nuclear (w : Places(F)) :
     IsNuclearTVS.{v} ℬ(w.adicCompletion F) := by
@@ -2993,7 +4394,7 @@ private theorem finestLocallyConvex_montel (E : Type*) [AddCommGroup E] [Module 
 
 end FinestMontel
 
-/-- Paper: Proposition 2.1.2.4(2), p. 64. The local Schwartz–Bruhat space is Montel. -/
+/-- Paper: Proposition 2.1.2.4(2), p. 20. The local Schwartz–Bruhat space is Montel. -/
 theorem finitePlaceSchwartz_montel (w : Places(F)) :
     BarrelledSpace ℂ ℬ(w.adicCompletion F) ∧ MontelSpace ℂ ℬ(w.adicCompletion F) := by
   let E := ↥(schwartzBruhatSubmodule (Multiplicative (w.adicCompletion F)))
@@ -3008,7 +4409,7 @@ theorem finitePlaceSchwartz_montel (w : Places(F)) :
     exact Eq.mpr (congrArg (fun t ↦ @MontelSpace ℂ E _ _ _ t) htop)
       (finestLocallyConvex_montel E)
 
-/-- Paper: Proposition C.2.5.1(6), p. 692. With the finest locally convex topology,
+/-- Paper: Proposition C.2.5.1(6), p. 889. With the finest locally convex topology,
 a countable-dimensional space has Fréchet strong dual, via evaluation on a basis. -/
 private theorem finestLocallyConvex_dual_frechet_of_countableRank
     (E : Type*) [AddCommGroup E] [Module ℂ E] (hE : Module.rank ℂ E ≤ ℵ₀) :
@@ -3079,7 +4480,7 @@ private theorem finestLocallyConvex_dual_frechet_of_countableRank
   exact (AddMonoidHom.isUniformInducing_of_isInducing (f := dualEquiv.toLinearEquiv.toAddMonoidHom)
     hInd).completeSpace_congr dualEquiv.surjective |>.mpr inferInstance
 
-/-- Paper: Proposition 2.1.2.4(2), p. 64. The local strong dual is Fréchet. -/
+/-- Paper: Proposition 2.1.2.4(2), p. 20. The local strong dual is Fréchet. -/
 theorem finitePlaceSchwartz_strongDual_frechet (w : Places(F)) :
     IsFrechetTVS (StrongDual ℂ ℬ(w.adicCompletion F)) := by
   let E := ↥(schwartzBruhatSubmodule (Multiplicative (w.adicCompletion F)))
@@ -3092,7 +4493,7 @@ theorem finitePlaceSchwartz_strongDual_frechet (w : Places(F)) :
     IsFrechetTVS (StrongDual ℂ E)) htop)
     (finestLocallyConvex_dual_frechet_of_countableRank E (finitePlaceSchwartz_countableRank F w))
 
-/-- Paper: Proposition C.2.5.1(6), p. 692. The strong dual of a space with its finest
+/-- Paper: Proposition C.2.5.1(6), p. 889. The strong dual of a space with its finest
 locally convex topology is nuclear. Each bounded set of the primal space lies in a
 finite-dimensional subspace, so uniform convergence on that set follows from
 convergence on finitely many basis vectors.
@@ -3143,7 +4544,7 @@ private theorem finestLocallyConvex_strongDual_nuclear
   rw [htop]
   exact isNuclearTVS_weakDual W
 
-/-- Paper: Proposition 2.1.2.4(2), p. 64. The local strong dual is nuclear. -/
+/-- Paper: Proposition 2.1.2.4(2), p. 20. The local strong dual is nuclear. -/
 theorem finitePlaceSchwartz_strongDual_nuclear (w : Places(F)) :
     IsNuclearTVS.{v} (StrongDual ℂ ℬ(w.adicCompletion F)) := by
   let E := ↥(schwartzBruhatSubmodule (Multiplicative (w.adicCompletion F)))
@@ -3155,7 +4556,7 @@ theorem finitePlaceSchwartz_strongDual_nuclear (w : Places(F)) :
   rw [htop]
   exact finestLocallyConvex_strongDual_nuclear E
 
-/-- Paper: Proposition 2.1.2.4(3), p. 64. Every linear subspace of the local Schwartz–Bruhat
+/-- Paper: Proposition 2.1.2.4(3), p. 20. Every linear subspace of the local Schwartz–Bruhat
 space has a continuous linear retraction. -/
 theorem finitePlaceSchwartz_complemented (w : Places(F))
     (W : Submodule ℂ ℬ(w.adicCompletion F)) : W.ClosedComplemented := by
@@ -3163,22 +4564,498 @@ theorem finitePlaceSchwartz_complemented (w : Places(F))
     (finitePlaceSchwartz_finestTopology F w)).mpr
     (finestLocallyConvex_submodule_closedComplemented W)
 
--- TODO(paper-gap): Examples 2.1.2.5–6 assert that every open subset is a finite union
--- of balls. The whole local field is open and noncompact. The assertion applies
--- to compact open subsets, which suffice for the displayed expansion.
+/-- The ring of p-adic integers is compact (complete and totally bounded by residue classes
+modulo `p ^ k`). -/
+private theorem padicInt_compactSpace (p : ℕ) [hp : Fact p.Prime] : CompactSpace ℤ_[p] := by
+  rw [← isCompact_univ_iff, isCompact_iff_totallyBounded_isComplete]
+  refine ⟨Metric.totallyBounded_iff.mpr fun ε hε ↦ ?_, isComplete_univ⟩
+  obtain ⟨k, hk⟩ := PadicInt.exists_pow_neg_lt p hε
+  refine ⟨Nat.cast '' (Finset.range (p ^ k) : Set ℕ), Set.toFinite _, fun z _ ↦ ?_⟩
+  let δ : ℝ := (p : ℝ) ^ (-(k : ℤ))
+  have hp_pos : (0 : ℝ) < (p : ℝ) := by exact_mod_cast hp.out.pos
+  have hp_gt : (1 : ℝ) < (p : ℝ) := by exact_mod_cast hp.out.one_lt
+  have hδ : 0 < δ := zpow_pos hp_pos _
+  have hδ1 : δ ≤ 1 := zpow_le_one_of_nonpos₀ hp_gt.le (by omega)
+  obtain ⟨r, hr⟩ := Padic.rat_dense p (z : ℚ_[p]) hδ
+  have hr1 : ‖(r : ℚ_[p])‖ ≤ 1 := by
+    have h1 : (r : ℚ_[p]) = (z : ℚ_[p]) + ((r : ℚ_[p]) - (z : ℚ_[p])) := by ring
+    rw [h1]
+    refine (Padic.nonarchimedean _ _).trans (max_le (PadicInt.norm_le_one z) ?_)
+    rw [norm_sub_rev]
+    exact hr.le.trans hδ1
+  have hden_unit : IsUnit (r.den : ℤ_[p]) := PadicInt.isUnit_den r hr1
+  have hden_norm : ‖(r.den : ℚ_[p])‖ = 1 := by
+    rw [← PadicInt.coe_natCast, PadicInt.norm_coe]
+    exact PadicInt.isUnit_iff.mp hden_unit
+  have hcop : p.Coprime r.den :=
+    PadicInt.norm_natCast_eq_one_iff.mp (PadicInt.isUnit_iff.mp hden_unit)
+  have hcop_pow : (p ^ k).Coprime r.den := hcop.pow_left k
+  have hgcd : Int.gcd (r.den : ℤ) (p ^ k : ℤ) = 1 := by
+    rw [show (p ^ k : ℤ) = ((p ^ k : ℕ) : ℤ) by push_cast; rfl, Int.gcd_natCast_natCast,
+      Nat.gcd_comm]
+    exact hcop_pow
+  let u : ℤ := Int.gcdA (r.den : ℤ) (p ^ k : ℤ)
+  let v : ℤ := Int.gcdB (r.den : ℤ) (p ^ k : ℤ)
+  have huv : (r.den : ℤ) * u + (p ^ k : ℤ) * v = 1 := by
+    have h := Int.gcd_eq_gcd_ab (r.den : ℤ) (p ^ k : ℤ)
+    rw [hgcd] at h
+    exact h.symm
+  have hpk_pos : (0 : ℤ) < (p ^ k : ℤ) := pow_pos (by exact_mod_cast hp.out.pos) k
+  let mInt : ℤ := (r.num * u) % (p ^ k : ℤ)
+  have hm_nonneg : 0 ≤ mInt := Int.emod_nonneg _ hpk_pos.ne'
+  have hm_lt : mInt < (p ^ k : ℤ) := Int.emod_lt_of_pos _ hpk_pos
+  let m : ℕ := mInt.toNat
+  have hm_eq : (m : ℤ) = mInt := Int.toNat_of_nonneg hm_nonneg
+  have hm_range : m ∈ Finset.range (p ^ k) := by
+    rw [Finset.mem_range]
+    have : (m : ℤ) < ((p ^ k : ℕ) : ℤ) := by
+      rw [hm_eq]; simpa using hm_lt
+    exact_mod_cast this
+  have hdvd1 : (p ^ k : ℤ) ∣ (m : ℤ) - r.num * u := by
+    rw [hm_eq]
+    exact ⟨-(r.num * u / (p ^ k : ℤ)), by linarith [Int.mul_ediv_add_emod (r.num * u) (p ^ k : ℤ)]⟩
+  have hdvd2 : (p ^ k : ℤ) ∣ (m : ℤ) * (r.den : ℤ) - r.num := by
+    obtain ⟨q, hq⟩ := hdvd1
+    refine ⟨q * r.den - r.num * v, ?_⟩
+    have h1 : (m : ℤ) = r.num * u + (p ^ k : ℤ) * q := by linarith
+    have h2 : (r.den : ℤ) * u = 1 - (p ^ k : ℤ) * v := by linarith
+    calc (m : ℤ) * (r.den : ℤ) - r.num
+        = (r.num * u + (p ^ k : ℤ) * q) * (r.den : ℤ) - r.num := by rw [h1]
+      _ = r.num * ((r.den : ℤ) * u) + (p ^ k : ℤ) * (q * r.den) - r.num := by ring
+      _ = r.num * (1 - (p ^ k : ℤ) * v) + (p ^ k : ℤ) * (q * r.den) - r.num := by rw [h2]
+      _ = (p ^ k : ℤ) * (q * r.den - r.num * v) := by ring
+  have hnorm_diff : ‖(m : ℚ_[p]) - (r : ℚ_[p])‖ ≤ δ := by
+    have hden_ne : (r.den : ℚ_[p]) ≠ 0 := by
+      intro h0
+      rw [h0, norm_zero] at hden_norm
+      exact zero_ne_one hden_norm
+    have hrat : (r : ℚ_[p]) = (r.num : ℚ_[p]) / (r.den : ℚ_[p]) := Rat.cast_def r
+    have hsub : (m : ℚ_[p]) - (r : ℚ_[p]) =
+        ((((m : ℤ) * (r.den : ℤ) - r.num : ℤ) : ℚ_[p])) / (r.den : ℚ_[p]) := by
+      rw [hrat]
+      push_cast
+      field_simp [hden_ne]
+    rw [hsub, norm_div, hden_norm, div_one]
+    have hle := (PadicInt.norm_int_le_pow_iff_dvd (p := p)).mpr hdvd2
+    exact (PadicInt.norm_intCast_eq_padic_norm ((m : ℤ) * (r.den : ℤ) - r.num)).symm.trans_le hle
+  refine Set.mem_iUnion₂.mpr ⟨(m : ℤ_[p]), ⟨m, hm_range, rfl⟩, ?_⟩
+  rw [Metric.mem_ball, dist_eq_norm]
+  change ‖(z : ℚ_[p]) - (m : ℚ_[p])‖ < ε
+  have htri : (z : ℚ_[p]) - (m : ℚ_[p]) =
+      ((z : ℚ_[p]) - (r : ℚ_[p])) + ((r : ℚ_[p]) - (m : ℚ_[p])) := by ring
+  rw [htri]
+  refine (Padic.nonarchimedean _ _).trans_lt ?_
+  rw [max_lt_iff]
+  refine ⟨hr.trans hk, ?_⟩
+  rw [norm_sub_rev]
+  exact hnorm_diff.trans_lt hk
+
+/-- Every closed ball around zero in `ℚ_[p]` is compact. -/
+private theorem padic_isCompact_closedBall (p : ℕ) [hp : Fact p.Prime] (r : ℝ) :
+    IsCompact (Metric.closedBall (0 : ℚ_[p]) r) := by
+  have : CompactSpace ℤ_[p] := padicInt_compactSpace p
+  obtain ⟨N, hN⟩ := exists_nat_gt (max r 0)
+  have hrN : r ≤ (p : ℝ) ^ N := by
+    have h1 : (N : ℝ) ≤ (p : ℝ) ^ N := by
+      exact_mod_cast (Nat.lt_pow_self hp.out.one_lt (n := N)).le
+    exact (le_max_left r 0).trans (hN.le.trans h1)
+  let scale : ℤ_[p] → ℚ_[p] := fun z ↦ (p : ℚ_[p]) ^ (-(N : ℤ)) * (z : ℚ_[p])
+  have hcont : Continuous scale := continuous_const.mul continuous_subtype_val
+  refine (isCompact_range hcont).of_isClosed_subset Metric.isClosed_closedBall ?_
+  intro x hx
+  rw [Metric.mem_closedBall, dist_zero_right] at hx
+  have hpN_ne : (p : ℚ_[p]) ^ (-(N : ℤ)) ≠ 0 :=
+    zpow_ne_zero _ (Nat.cast_ne_zero.mpr hp.out.ne_zero)
+  have hnorm_pN : ‖(p : ℚ_[p]) ^ (-(N : ℤ))‖ = (p : ℝ) ^ N := by
+    rw [Padic.norm_p_zpow, neg_neg, zpow_natCast]
+  have hz : ‖x / (p : ℚ_[p]) ^ (-(N : ℤ))‖ ≤ 1 := by
+    rw [norm_div, hnorm_pN, div_le_one (pow_pos (by exact_mod_cast hp.out.pos) N)]
+    exact hx.trans hrN
+  exact ⟨⟨x / (p : ℚ_[p]) ^ (-(N : ℤ)), hz⟩, by
+    change (p : ℚ_[p]) ^ (-(N : ℤ)) * (x / (p : ℚ_[p]) ^ (-(N : ℤ))) = x
+    exact mul_div_cancel₀ _ hpN_ne⟩
+
+/-- The additive group `ℚ_[p]` is locally compact. -/
+private theorem padic_locallyCompactSpace (p : ℕ) [Fact p.Prime] :
+    LocallyCompactSpace ℚ_[p] :=
+  (padic_isCompact_closedBall p 1).locallyCompactSpace_of_mem_nhds_of_addGroup
+    (Metric.closedBall_mem_nhds 0 zero_lt_one)
+
+/-- Every compact subset of the additive `p`-adic field lies in a compact open subgroup. -/
+private theorem padic_exists_compactOpenSubgroup (p : ℕ) [Fact p.Prime]
+    {s : Set (Multiplicative ℚ_[p])} (hs : IsCompact s) :
+    ∃ H : OpenSubgroup (Multiplicative ℚ_[p]),
+      IsCompact (H : Set (Multiplicative ℚ_[p])) ∧ s ⊆ H := by
+  have hs' : IsCompact (Multiplicative.toAdd '' s) := hs.image continuous_toAdd
+  obtain ⟨r, hr⟩ := (Metric.isBounded_iff_subset_closedBall 0).1 hs'.isBounded
+  let B := IsUltrametricDist.closedBall_openAddSubgroup ℚ_[p]
+    (lt_max_of_lt_right (zero_lt_one' ℝ) : 0 < max r 1)
+  let H : OpenSubgroup (Multiplicative ℚ_[p]) := ⟨B.toAddSubgroup.toSubgroup, B.isOpen⟩
+  refine ⟨H, padic_isCompact_closedBall p (max r 1), fun x hx ↦ ?_⟩
+  exact Metric.closedBall_subset_closedBall (le_max_left r _) (hr (mem_image_of_mem _ hx))
+
+/-- The open subgroup of a structural pair on `Multiplicative ℚ_[p]` is compact. -/
+private theorem padic_bruhatSubgroup_compact (p : ℕ) [Fact p.Prime]
+    (a : BruhatStructuralPair (Multiplicative ℚ_[p])) :
+    IsCompact (a.val.1 : Set (Multiplicative ℚ_[p])) := by
+  obtain ⟨U, -, hU, hgen⟩ := a.property.2.1
+  obtain ⟨H, hH, hUH⟩ :=
+    padic_exists_compactOpenSubgroup p (hU.image continuous_subtype_val)
+  refine hH.of_isClosed_subset (a.val.1.isClosed_of_isOpen a.property.1) ?_
+  have h := ((H.toSubgroup.comap a.val.1.subtype).closure_le).2
+    (fun x hx ↦ hUH (mem_image_of_mem _ hx))
+  rw [hgen] at h
+  exact fun x hx ↦ h (Subgroup.mem_top (x := (⟨x, hx⟩ : a.val.1)))
+
+/-- Every elementary quotient in a structural pair for `Multiplicative ℚ_[p]` is discrete. -/
+private theorem padic_bruhatQuotient_discrete (p : ℕ) [Fact p.Prime]
+    (a : BruhatStructuralPair (Multiplicative ℚ_[p]))
+    (e : ElementaryLCAPresentation a.quotient) : DiscreteTopology a.quotient := by
+  let G := Multiplicative ℚ_[p]
+  let : NonarchimedeanGroup a.quotient := {
+    is_nonarchimedean := fun U hU ↦ by
+      let q := QuotientGroup.mk' ((OrderDual.ofDual a.val.2).comap a.val.1.subtype)
+      have hq : Continuous q := QuotientGroup.continuous_mk
+      have hpre : q ⁻¹' U ∈ 𝓝 (1 : a.val.1) :=
+        hq.continuousAt.preimage_mem_nhds (by simpa only [map_one] using hU)
+      change q ⁻¹' U ∈ 𝓝 (⟨1, a.val.1.one_mem⟩ : a.val.1) at hpre
+      rw [nhds_subtype_eq_comap] at hpre
+      obtain ⟨V, hV, hsub⟩ := mem_comap.mp hpre
+      have hV' : Multiplicative.ofAdd ⁻¹' V ∈ 𝓝 (0 : ℚ_[p]) :=
+        continuous_ofAdd.continuousAt.preimage_mem_nhds hV
+      obtain ⟨ε, hε, hball⟩ := Metric.mem_nhds_iff.mp hV'
+      let B := IsUltrametricDist.closedBall_openAddSubgroup ℚ_[p] (half_pos hε)
+      have hB : (B : Set ℚ_[p]) ⊆ Multiplicative.ofAdd ⁻¹' V := fun x hx ↦
+        hball (lt_of_le_of_lt hx (half_lt_self hε))
+      let H := OpenSubgroup.comap a.val.1.subtype continuous_subtype_val
+        (⟨B.toAddSubgroup.toSubgroup, B.isOpen⟩ : OpenSubgroup G)
+      refine ⟨⟨H.toSubgroup.map q, QuotientGroup.isOpenMap_coe _ H.isOpen⟩, ?_⟩
+      rintro _ ⟨x, hx, rfl⟩
+      exact hsub (hB hx) }
+  have : T1Space a.quotient := QuotientGroup.t1Space_iff.2
+    (a.property.2.2.1.1.preimage continuous_subtype_val)
+  have : T2Space a.quotient := inferInstance
+  have : LocallyConnectedSpace (AddCircle (1 : ℝ)) :=
+    (QuotientAddGroup.isQuotientMap_mk _).isCoinducing.locallyConnectedSpace
+  have : LocallyConnectedSpace (Multiplicative
+      (ElementaryLieGroup e.realDim e.torusDim e.latticeRank e.finiteFactor)) := by
+    change LocallyConnectedSpace
+      (ElementaryLieGroup e.realDim e.torusDim e.latticeRank e.finiteFactor)
+    infer_instance
+  have : LocallyConnectedSpace a.quotient :=
+    e.equiv.symm.toHomeomorph.isQuotientMap.isCoinducing.locallyConnectedSpace
+  refine discreteTopology_iff_isOpen_singleton_one.2 ?_
+  rw [← totallyDisconnectedSpace_iff_connectedComponent_singleton.1 inferInstance (1 : a.quotient)]
+  exact isOpen_connectedComponent
+
+/-- Each realized stage on `Multiplicative ℚ_[p]` is locally constant and compactly supported. -/
+private theorem padic_bruhatStage_locallyConstant_compactSupport (p : ℕ) [Fact p.Prime]
+    (a : BruhatStructuralPair (Multiplicative ℚ_[p]))
+    (e : ElementaryLCAPresentation a.quotient) (s : SchwartzBruhatStage e) :
+    IsLocallyConstant (schwartzBruhatStageRealization a e s) ∧
+      HasCompactSupport (schwartzBruhatStageRealization a e s) := by
+  classical
+  have := padic_bruhatQuotient_discrete p a e
+  refine ⟨(IsLocallyConstant.iff_exists_open _).2 fun x ↦ ?_, ?_⟩
+  · by_cases hx : x ∈ a.val.1
+    · let q : a.val.1 → a.quotient := QuotientGroup.mk
+      let V := q ⁻¹' {q ⟨x, hx⟩}
+      have hV : IsOpen V := (isOpen_discrete _).preimage QuotientGroup.continuous_mk
+      refine ⟨Subtype.val '' V, a.property.1.isOpenEmbedding_subtypeVal.isOpenMap _ hV,
+        ⟨⟨x, hx⟩, rfl, rfl⟩, ?_⟩
+      rintro _ ⟨y, hy, rfl⟩
+      have heq : q y = q ⟨x, hx⟩ := hy
+      simp only [schwartzBruhatStageRealization_apply, dite_eq_left y.property, dite_eq_left hx]
+      exact congrArg (fun z ↦ s (Multiplicative.toAdd (e.equiv z))) heq
+    · refine ⟨(a.val.1 : Set (Multiplicative ℚ_[p]))ᶜ,
+        (a.val.1.isClosed_of_isOpen a.property.1).isOpen_compl, hx, ?_⟩
+      intro y hy
+      change y ∉ a.val.1 at hy
+      simp only [schwartzBruhatStageRealization_apply, dite_eq_right hy, dite_eq_right hx]
+  · apply HasCompactSupport.of_support_subset_isCompact (padic_bruhatSubgroup_compact p a)
+    intro x hx
+    by_contra h
+    change x ∉ a.val.1 at h
+    exact hx (by simp only [schwartzBruhatStageRealization_apply, dite_eq_right h])
+
+open Classical in
+/-- Every function on a finite cyclic structural quotient of `Multiplicative ℚ_[p]` belongs to
+the Schwartz–Bruhat submodule. -/
+private theorem padic_mem_cyclicStage (p : ℕ) [Fact p.Prime]
+    (a : BruhatStructuralPair (Multiplicative ℚ_[p]))
+    [Finite a.quotient] [DiscreteTopology a.quotient] (ha : IsCyclic a.quotient)
+    (f : a.quotient → ℂ) :
+    (fun x : Multiplicative ℚ_[p] ↦ if hx : x ∈ a.val.1 then f (QuotientGroup.mk ⟨x, hx⟩) else 0) ∈
+      schwartzBruhatSubmodule (Multiplicative ℚ_[p]) := by
+  classical
+  let n := Nat.card a.quotient
+  have : NeZero n := ⟨Nat.card_ne_zero.mpr ⟨inferInstance, inferInstance⟩⟩
+  let j : a.quotient ≃* Multiplicative (ZMod n) := (zmodCyclicMulEquiv ha).symm
+  let kAdd : ZMod n ≃+ ElementaryLieGroup 0 0 0 (ZMod n) :=
+    { toFun := fun z ↦ (0, 0, 0, z)
+      invFun := fun q ↦ q.2.2.2
+      left_inv := fun _ ↦ rfl
+      right_inv := fun ⟨_, _, _, _⟩ ↦
+        Prod.ext (Subsingleton.elim _ _) (Prod.ext (Subsingleton.elim _ _)
+          (Prod.ext (Subsingleton.elim _ _) rfl))
+      map_add' := fun _ _ ↦
+        Prod.ext (Subsingleton.elim _ _) (Prod.ext (Subsingleton.elim _ _)
+          (Prod.ext (Subsingleton.elim _ _) rfl)) }
+  let k : Multiplicative (ZMod n) ≃* Multiplicative (ElementaryLieGroup 0 0 0 (ZMod n)) :=
+    kAdd.toMultiplicative
+  have : DiscreteTopology (Multiplicative (ElementaryLieGroup 0 0 0 (ZMod n))) := by
+    change DiscreteTopology (ElementaryLieGroup 0 0 0 (ZMod n))
+    infer_instance
+  let e : ElementaryLCAPresentation a.quotient :=
+    { realDim := 0, torusDim := 0, latticeRank := 0, finiteFactor := ZMod n
+      equiv := (j.trans k).toContinuousMulEquiv
+        (fun _ ↦ iff_of_true (isOpen_discrete _) (isOpen_discrete _)) }
+  let g : ElementaryLieGroup 0 0 0 (ZMod n) → ℂ := fun z ↦ f (e.equiv.symm (Multiplicative.ofAdd z))
+  have hg : g ∈ elementarySchwartzSubmodule 0 0 0 (ZMod n) := by
+    refine ⟨fun z b ↦ ?_, fun i ↦ ?_⟩
+    · have heq : (fun x ↦ g (elementaryCover x z b)) = fun _ ↦ g (elementaryCover 0 z b) :=
+        funext fun x ↦ congrArg (fun y ↦ g (elementaryCover y z b)) (Subsingleton.elim x 0)
+      rw [heq]
+      exact contDiff_const
+    · rw [Subsingleton.elim i (0, 0, 0, 0), elementarySchwartzBound_zero]
+      let M := Finset.univ.sup fun z ↦ ‖g z‖₊
+      exact (iSup_le fun z ↦ ENNReal.coe_le_coe.2 (Finset.le_sup (Finset.mem_univ z))).trans_lt
+        (ENNReal.coe_lt_top (r := M))
+  let s : SchwartzBruhatStage e := ⟨g, hg⟩
+  apply Submodule.mem_iSup_of_mem a
+  apply Submodule.mem_iSup_of_mem e
+  refine ⟨s, funext fun x ↦ ?_⟩
+  by_cases hx : x ∈ a.val.1
+  · simp only [schwartzBruhatStageRealization_apply, dite_eq_left hx]
+    exact congrArg f (e.equiv.symm_apply_apply (QuotientGroup.mk ⟨x, hx⟩))
+  · simp only [schwartzBruhatStageRealization_apply, dite_eq_right hx]
+
+open Classical in
+/-- A character on a finite quotient of a compact open subgroup of `Multiplicative ℚ_[p]`,
+extended by zero, belongs to the Schwartz–Bruhat submodule. -/
+private theorem padic_mem_characterStage (p : ℕ) [Fact p.Prime]
+    (H : OpenSubgroup (Multiplicative ℚ_[p])) (hH : IsCompact (H : Set (Multiplicative ℚ_[p])))
+    (L : Subgroup H.toSubgroup) (hL : IsOpen (L : Set H.toSubgroup))
+    (ψ : AddChar (Additive (H.toSubgroup ⧸ L)) ℂ) :
+    (fun x : Multiplicative ℚ_[p] ↦ if hx : x ∈ H.toSubgroup then ψ (QuotientGroup.mk ⟨x, hx⟩) else 0) ∈
+      schwartzBruhatSubmodule (Multiplicative ℚ_[p]) := by
+  classical
+  let G := Multiplicative ℚ_[p]
+  have : LocallyCompactSpace G := padic_locallyCompactSpace p
+  let Q := H.toSubgroup ⧸ L
+  have : DiscreteTopology Q := QuotientGroup.discreteTopology hL
+  let φ : H.toSubgroup →* ℂ := ψ.toMonoidHom.comp (QuotientGroup.mk' L)
+  let K := φ.ker.map H.toSubgroup.subtype
+  have hKopen : IsOpen (K : Set G) := by
+    apply H.isOpen.isOpenEmbedding_subtypeVal.isOpenMap
+    change IsOpen ((QuotientGroup.mk : H.toSubgroup → Q) ⁻¹' (ψ ⁻¹' {1}))
+    exact (isOpen_discrete _).preimage QuotientGroup.continuous_mk
+  have hKH : K ≤ H.toSubgroup := fun _ ⟨x, _, hx⟩ ↦ hx ▸ x.property
+  have hKclosed := K.isClosed_of_isOpen hKopen
+  have : CompactSpace H.toSubgroup := isCompact_iff_compactSpace.1 hH
+  have : CompactSpace (lcaAnnihilator K) :=
+    isCompact_iff_compactSpace.1 (isCompact_lcaAnnihilator K hKopen)
+  let a : BruhatStructuralPair G :=
+    ⟨⟨H.toSubgroup, OrderDual.toDual K⟩, H.isOpen, isCompactlyGeneratedGroup_of_compact,
+      ⟨hKclosed, isOpen_lcaAnnihilator K (hH.of_isClosed_subset hKclosed hKH),
+        (show IsCompactlyGeneratedGroup (lcaAnnihilator K) from
+          isCompactlyGeneratedGroup_of_compact)⟩, hKH⟩
+  have : DiscreteTopology a.quotient :=
+    QuotientGroup.discreteTopology (hKopen.preimage continuous_subtype_val)
+  have : Finite a.quotient := finite_of_compact_of_discrete
+  have hker : K.comap H.toSubgroup.subtype = φ.ker :=
+    Subgroup.comap_map_eq_self_of_injective Subtype.val_injective _
+  let i : a.quotient →* ℂ := QuotientGroup.lift _ φ hker.le
+  have hi : Injective i := (QuotientGroup.injective_lift_iff _ φ hker.le).2 hker
+  exact padic_mem_cyclicStage p a (isCyclic_of_injective_ringHom i hi) i
+
+/-- Paper: Example 2.1.2.5, p. 21. On the additive p-adic field the Schwartz–Bruhat
+functions are exactly the locally constant functions of compact support. -/
+theorem mem_padicSchwartz_iff (p : ℕ) [Fact p.Prime] (f : ℚ_[p] → ℂ) :
+    (∃ g : ℬ(ℚ_[p]), ∀ x, g (Multiplicative.ofAdd x) = f x) ↔
+      IsLocallyConstant f ∧ HasCompactSupport f := by
+  classical
+  let G := Multiplicative ℚ_[p]
+  change (∃ g : SchwartzBruhat G, ∀ x : G, g x = f x) ↔ _
+  constructor
+  · rintro ⟨g, hg⟩
+    let S : Submodule ℂ (G → ℂ) :=
+      { carrier := {h | IsLocallyConstant h ∧ HasCompactSupport h}
+        zero_mem' := ⟨IsLocallyConstant.const 0, HasCompactSupport.zero⟩
+        add_mem' := fun hf hh ↦ ⟨hf.1.comp₂ hh.1 (· + ·), hf.2.add hh.2⟩
+        smul_mem' := fun c _ hf ↦ ⟨hf.1.comp (c • ·), hf.2.smul_left⟩ }
+    have hle : schwartzBruhatSubmodule G ≤ S := by
+      refine iSup_le fun a ↦ iSup_le fun e ↦ ?_
+      rintro _ ⟨s, rfl⟩
+      exact padic_bruhatStage_locallyConstant_compactSupport p a e s
+    have hmem := hle (show (g : G → ℂ) ∈ schwartzBruhatSubmodule G from g.property)
+    rwa [funext hg] at hmem
+  · rintro ⟨hf, hc⟩
+    let fG : G → ℂ := fun x ↦ f x.toAdd
+    have hfG : IsLocallyConstant fG := hf
+    have hcG : HasCompactSupport fG := hc
+    obtain ⟨H, hH, hs⟩ := padic_exists_compactOpenSubgroup p hcG
+    have hO : IsOpen {q : G × G | fG (q.1 * q.2) = fG q.1} := by
+      have hloc : IsLocallyConstant (fun q : G × G ↦ fG (q.1 * q.2) = fG q.1) :=
+        (hfG.comp_continuous (continuous_mul (M := G))).comp₂
+          (hfG.comp_continuous (continuous_fst (X := G) (Y := G))) Eq
+      simpa only [eq_iff_iff, iff_true] using hloc.isOpen_fiber True
+    obtain ⟨_, V, _, hV, hHV, h1V, hprod⟩ := generalized_tube_lemma hH isCompact_singleton hO
+      (show (H : Set G) ×ˢ ({1} : Set G) ⊆ _ by
+        rintro ⟨x, y⟩ ⟨_, hy⟩
+        obtain rfl := mem_singleton_iff.mp hy
+        simp)
+    have hnhds : Multiplicative.ofAdd ⁻¹' V ∈ 𝓝 (0 : ℚ_[p]) :=
+      continuous_ofAdd.continuousAt.preimage_mem_nhds (hV.mem_nhds (h1V (mem_singleton 1)))
+    obtain ⟨ε, hε, hball⟩ := Metric.mem_nhds_iff.mp hnhds
+    let B := IsUltrametricDist.closedBall_openAddSubgroup ℚ_[p] (half_pos hε)
+    have hB : (B : Set ℚ_[p]) ⊆ Multiplicative.ofAdd ⁻¹' V := fun x hx ↦
+      hball (lt_of_le_of_lt hx (half_lt_self hε))
+    let L := B.toAddSubgroup.toSubgroup.comap H.toSubgroup.subtype
+    let Q := H.toSubgroup ⧸ L
+    have hL : IsOpen (L : Set H.toSubgroup) := B.isOpen.preimage continuous_subtype_val
+    have : CompactSpace H.toSubgroup := isCompact_iff_compactSpace.1 hH
+    have : DiscreteTopology Q := QuotientGroup.discreteTopology hL
+    have : Finite Q := finite_of_compact_of_discrete
+    let f₀ : Additive Q → ℂ :=
+      Quotient.lift (fun x : H.toSubgroup ↦ fG x.val) (by
+        intro x y hxy
+        have heq : (QuotientGroup.mk x : Q) = QuotientGroup.mk y := Quotient.sound hxy
+        have hmem : x⁻¹ * y ∈ L := (QuotientGroup.eq (s := L)).mp heq
+        have hmemV : (x : G)⁻¹ * (y : G) ∈ V := hB hmem
+        have hh := hprod (mk_mem_prod (hHV x.property) hmemV)
+        simpa only [mem_ofPred_eq, mul_inv_cancel_left] using hh.symm)
+    let extend : (Additive Q → ℂ) →ₗ[ℂ] (G → ℂ) :=
+      LinearMap.pi fun x ↦ if hx : x ∈ H.toSubgroup then
+        LinearMap.proj (Additive.ofMul (QuotientGroup.mk ⟨x, hx⟩ : Q)) else 0
+    have hextend (g : Additive Q → ℂ) (x : G) :
+        extend g x = if hx : x ∈ H.toSubgroup then g (QuotientGroup.mk ⟨x, hx⟩) else 0 := by
+      dsimp only [extend]
+      rw [LinearMap.pi_apply]
+      split_ifs <;> rfl
+    have hle : ⊤ ≤ (schwartzBruhatSubmodule G).comap extend := by
+      rw [← (AddChar.complexBasis (Additive Q)).span_eq]
+      refine Submodule.span_le.mpr ?_
+      rintro _ ⟨ψ, rfl⟩
+      rw [AddChar.complexBasis_apply]
+      change extend (ψ : Additive Q → ℂ) ∈ schwartzBruhatSubmodule G
+      rw [funext (hextend _)]
+      exact padic_mem_characterStage p H hH L hL ψ
+    have hmem : extend f₀ ∈ schwartzBruhatSubmodule G := hle Submodule.mem_top
+    have hEq : extend f₀ = fG := funext fun x ↦ by
+      rw [hextend]
+      split_ifs with hx
+      · rfl
+      · exact (notMem_support.mp (fun h ↦ hx (hs (subset_tsupport fG h)))).symm
+    rw [hEq] at hmem
+    exact ⟨⟨fG, hmem⟩, fun _ ↦ rfl⟩
+
+/-- Paper: Example 2.1.2.5, p. 21. A p-adic test has a disjoint ball expansion
+with a common exponent. The expansion for zero can be taken empty. -/
+theorem padicSchwartz_sum_indicators (p : ℕ) [Fact p.Prime] (f : ℬ(ℚ_[p])) :
+    ∃ (N : ℤ) (n : ℕ) (c : Fin n → ℂ) (a : Fin n → ℚ_[p]),
+      let ball (i : Fin n) := {y | ∃ z : ℤ_[p], y = a i + (p : ℚ_[p]) ^ N * (z : ℚ_[p])}
+      (f = 0 → n = 0) ∧ Pairwise (fun i j ↦ Disjoint (ball i) (ball j)) ∧
+        ∀ x, f (Multiplicative.ofAdd x) = ∑ i, c i * (ball i).indicator (fun _ ↦ 1) x := by
+  classical
+  have hp : p.Prime := Fact.out
+  by_cases hf0 : f = 0
+  · refine ⟨0, 0, Fin.elim0, Fin.elim0, fun _ ↦ rfl, by simp, fun x ↦ ?_⟩
+    subst hf0
+    simp
+  let g : ℚ_[p] → ℂ := fun x ↦ f (Multiplicative.ofAdd x)
+  obtain ⟨hg, hc⟩ := (mem_padicSchwartz_iff p g).1 ⟨f, fun _ ↦ rfl⟩
+  have hopen : IsOpen {q : ℚ_[p] × ℚ_[p] | g (q.1 + q.2) = g q.1} := by
+    have hloc : IsLocallyConstant (fun q : ℚ_[p] × ℚ_[p] ↦ g (q.1 + q.2) = g q.1) :=
+      (hg.comp_continuous continuous_add).comp₂ (hg.comp_continuous continuous_fst) Eq
+    simpa only [eq_iff_iff, iff_true] using hloc.isOpen_fiber True
+  obtain ⟨U, V, _, hV, hU, hzero, hUV⟩ :=
+    generalized_tube_lemma hc (isCompact_singleton (x := (0 : ℚ_[p]))) hopen (by
+      rintro ⟨x, y⟩ ⟨_, hy⟩
+      obtain rfl := mem_singleton_iff.mp hy
+      change g (x + 0) = g x
+      rw [add_zero])
+  obtain ⟨ε, hε, hball⟩ := Metric.mem_nhds_iff.mp (hV.mem_nhds (hzero (mem_singleton 0)))
+  obtain ⟨N₀, hN₀⟩ := PadicInt.exists_pow_neg_lt p hε
+  let N : ℤ := N₀
+  have hp_pos : (0 : ℝ) < (p : ℝ) := by exact_mod_cast hp.pos
+  have hnorm_pN : ‖(p : ℚ_[p]) ^ N‖ = (p : ℝ) ^ (-N) := Padic.norm_p_zpow N
+  have hlt : ‖(p : ℚ_[p]) ^ N‖ < ε := by
+    rw [hnorm_pN]
+    exact hN₀
+  have hpos : 0 < ‖(p : ℚ_[p]) ^ N‖ := by
+    rw [hnorm_pN]
+    exact zpow_pos hp_pos _
+  let L := IsUltrametricDist.closedBall_openAddSubgroup ℚ_[p] hpos
+  have hL : (L : Set ℚ_[p]) ⊆ V := fun x hx ↦ hball (lt_of_le_of_lt hx hlt)
+  let q : ℚ_[p] → ℚ_[p] ⧸ L.toAddSubgroup := QuotientAddGroup.mk
+  have : DiscreteTopology (ℚ_[p] ⧸ L.toAddSubgroup) := QuotientAddGroup.discreteTopology L.isOpen
+  let A := q '' tsupport g
+  have hfinite : A.Finite := (hc.image QuotientAddGroup.continuous_mk).finite_of_discrete
+  let : Fintype A := hfinite.fintype
+  let e := (Fintype.equivFin A).symm
+  let a (i : Fin (Fintype.card A)) : ℚ_[p] := (e i).property.choose
+  have ha (i : Fin (Fintype.card A)) : a i ∈ tsupport g ∧ q (a i) = (e i).val :=
+    (e i).property.choose_spec
+  have hfiber (x y : ℚ_[p]) :
+      (∃ z : ℤ_[p], x = y + (p : ℚ_[p]) ^ N * (z : ℚ_[p])) ↔ q x = q y := by
+    have hpN_ne : (p : ℚ_[p]) ^ N ≠ 0 :=
+      zpow_ne_zero _ (Nat.cast_ne_zero.mpr hp.ne_zero)
+    rw [QuotientAddGroup.eq_iff_sub_mem]
+    constructor
+    · rintro ⟨z, rfl⟩
+      change dist (y + (p : ℚ_[p]) ^ N * (z : ℚ_[p]) - y) 0 ≤ ‖(p : ℚ_[p]) ^ N‖
+      rw [dist_zero_right, add_sub_cancel_left, norm_mul]
+      exact mul_le_of_le_one_right (norm_nonneg _) (PadicInt.norm_le_one z)
+    · intro hx
+      have hx' : ‖x - y‖ ≤ ‖(p : ℚ_[p]) ^ N‖ := by
+        simpa only [dist_zero_right] using (show dist (x - y) 0 ≤ ‖(p : ℚ_[p]) ^ N‖ from hx)
+      have hz : ‖(x - y) / (p : ℚ_[p]) ^ N‖ ≤ 1 := by
+        rw [norm_div, div_le_one hpos]
+        exact hx'
+      exact ⟨⟨(x - y) / (p : ℚ_[p]) ^ N, hz⟩, by
+        change x = y + (p : ℚ_[p]) ^ N * ((x - y) / (p : ℚ_[p]) ^ N)
+        rw [mul_div_cancel₀ _ hpN_ne, add_sub_cancel]⟩
+  refine ⟨N, _, fun i ↦ g (a i), a, fun h ↦ absurd h hf0, ?_, fun x ↦ ?_⟩
+  · intro i j hij
+    apply Set.disjoint_left.mpr
+    intro x hi hj
+    exact hij (e.injective (Subtype.ext ((ha i).2.symm.trans
+      (((hfiber x (a i)).mp hi).symm.trans (((hfiber x (a j)).mp hj).trans (ha j).2)))))
+  change g x = _
+  simp only [Set.indicator, Set.mem_ofPred_eq, hfiber, fun i ↦ (ha i).2]
+  by_cases hx : q x ∈ A
+  · let i := e.symm ⟨q x, hx⟩
+    have hi : (e i).val = q x := congrArg Subtype.val (e.apply_symm_apply ⟨q x, hx⟩)
+    rw [Finset.sum_eq_single_of_mem i (Finset.mem_univ _)]
+    · rw [ite_eq_left hi.symm, mul_one]
+      have hmem : x - a i ∈ L.toAddSubgroup :=
+        QuotientAddGroup.eq_iff_sub_mem.mp (show q x = q (a i) from hi.symm.trans (ha i).2.symm)
+      have heq : g (a i + (x - a i)) = g (a i) :=
+        hUV (mk_mem_prod (hU (ha i).1) (hL hmem))
+      simpa only [add_sub_cancel] using heq
+    · intro j _ hj
+      have hne : q x ≠ (e j).val := fun h ↦ hj (e.injective (Subtype.ext (h.symm.trans hi.symm)))
+      rw [ite_eq_right hne, mul_zero]
+  · have hgx : g x = 0 := notMem_support.mp fun hs ↦ hx ⟨x, subset_tsupport g hs, rfl⟩
+    rw [hgx]
+    symm
+    apply Finset.sum_eq_zero
+    intro i _
+    have hne : q x ≠ (e i).val := fun h ↦ hx (h.symm ▸ (e i).property)
+    rw [ite_eq_right hne, mul_zero]
 
 open scoped WithZero in
-/-- Paper: Example 2.1.2.6, p. 65. A local Schwartz–Bruhat function is a finite linear
-combination of indicators of translates of nonzero powers of the maximal ideal.
+/-- Paper: Example 2.1.2.6, p. 21. A local Schwartz–Bruhat function is a finite linear
+combination of indicators of disjoint cosets of one power of the uniformizer times the integer ring.
 Deviation: The uniformizer is specified by its normalized valuation. -/
 theorem finitePlaceSchwartz_sum_indicators (w : Places(F)) (f : ℬ(w.adicCompletion F))
     (π : w.adicCompletion F)
     (hπ : Valued.v π = WithZero.exp (-1 : ℤ)) :
-    ∃ (n : ℕ) (c : Fin n → ℂ) (a : Fin n → w.adicCompletion F) (N : Fin n → ℤ),
-      (∀ i, N i ≠ 0) ∧ ∀ x : w.adicCompletion F,
-        f (Multiplicative.ofAdd x) =
-          ∑ i, c i * Set.indicator
-            {y | ∃ z : w.adicCompletionIntegers F, y = a i + π ^ N i * z.val} (fun _ ↦ 1) x := by
+    ∃ (N : ℤ) (n : ℕ) (c : Fin n → ℂ) (a : Fin n → w.adicCompletion F),
+      let ball (i : Fin n) := {y | ∃ z : w.adicCompletionIntegers F, y = a i + π ^ N * z.val}
+      Pairwise (fun i j ↦ Disjoint (ball i) (ball j)) ∧
+        ∀ x, f (Multiplicative.ofAdd x) = ∑ i, c i * (ball i).indicator (fun _ ↦ 1) x := by
   classical
   let K := w.adicCompletion F
   let g : K → ℂ := fun x ↦ f (Multiplicative.ofAdd x)
@@ -3199,7 +5076,6 @@ theorem finitePlaceSchwartz_sum_indicators (w : Places(F)) (f : ℬ(w.adicComple
   let r : ℤᵐ⁰ := MonoidWithZeroHom.ValueGroup₀.embedding γ.val
   have hr : r ≠ 0 := by simp [r]
   let N : ℤ := max 1 (1 - WithZero.log r)
-  have hN : 0 < N := lt_of_lt_of_le zero_lt_one (le_max_left _ _)
   have hpow : ν (π ^ N) = WithZero.exp (-N) := by
     rw [map_zpow₀ ν, show ν π = _ from hπ, ← WithZero.exp_zsmul]
     simp
@@ -3243,7 +5119,12 @@ theorem finitePlaceSchwartz_sum_indicators (w : Places(F)) (f : ℬ(w.adicComple
       exact ⟨⟨_, hz⟩, by
         change x = y + π ^ N * ((x - y) / π ^ N)
         rw [mul_comm (π ^ N), div_mul_cancel₀ _ hp, add_sub_cancel]⟩
-  refine ⟨_, fun i ↦ g (a i), a, fun _ ↦ N, fun _ ↦ hN.ne', fun x ↦ ?_⟩
+  refine ⟨N, _, fun i ↦ g (a i), a, ?_, fun x ↦ ?_⟩
+  · intro i j hij
+    apply Set.disjoint_left.mpr
+    intro x hi hj
+    exact hij (e.injective (Subtype.ext ((ha i).2.symm.trans
+      (((hfiber x (a i)).mp hi).symm.trans (((hfiber x (a j)).mp hj).trans (ha j).2)))))
   change g x = _
   simp only [Set.indicator, Set.mem_ofPred_eq, hfiber, fun i ↦ (ha i).2]
   by_cases hx : q x ∈ A
@@ -3267,13 +5148,13 @@ theorem finitePlaceSchwartz_sum_indicators (w : Places(F)) (f : ℬ(w.adicComple
     have hne : q x ≠ (e i).val := fun h ↦ hx (h.symm ▸ (e i).property)
     rw [ite_eq_right hne, mul_zero]
 
-/-- Paper: Proposition 2.1.2.8, p. 65. The finite adelic tail is the restricted product
+/-- Paper: Proposition 2.1.2.8, p. 21. The finite adelic tail is the restricted product
 of the finite completions outside the chosen finite set, relative to their integer rings. -/
 abbrev FiniteAdeleTail (S : Finset (Places(F))) :=
   Πʳ w : {w : Places(F) // w ∉ S},
     [w.val.adicCompletion F, w.val.adicCompletionIntegers F]
 
-/-- Paper: Proposition 2.1.2.8, p. 65. When no finite places are omitted, the tail is
+/-- Paper: Proposition 2.1.2.8, p. 21. When no finite places are omitted, the tail is
 the finite adele ring, with its usual topology and coordinate projections.
 Deviation: This is a sanity check for the restricted product over the complement. -/
 theorem finiteAdeleTail_empty :
@@ -3300,11 +5181,11 @@ theorem finiteAdeleTail_empty :
       RestrictedProduct.mapAlong_continuous _ _ _ hg _ (.of_forall fun _ ↦ Set.mapsTo_id _)
         fun _ ↦ continuous_id⟩
 
-/-- Paper: Proposition 2.1.2.8, p. 65. This product retains exactly the finite
+/-- Paper: Proposition 2.1.2.8, p. 21. This product retains exactly the finite
 completions at the chosen places, with the finite product topology. -/
 abbrev FinitePlaceProduct (S : Finset (Places(F))) := ∀ w : S, w.val.adicCompletion F
 
-/-- Paper: Proposition 2.1.2.8, p. 65. The one-place product identifies with
+/-- Paper: Proposition 2.1.2.8, p. 21. The one-place product identifies with
 that place's completion by evaluation.
 Deviation: This is a sanity check on the product indexing. -/
 theorem finitePlaceProduct_singleton (w : Places(F)) :
@@ -3316,9 +5197,6 @@ local instance (S : Finset (Places(F))) :
     Fact (∀ w : {w : Places(F) // w ∉ S},
       IsOpen (w.val.adicCompletionIntegers F : Set (w.val.adicCompletion F))) :=
   ⟨fun w ↦ Valued.isOpen_valuationSubring (w.val.adicCompletion F)⟩
-
--- TODO(paper-gap): The cofinal family in the proof of Proposition 2.1.2.8 only
--- shrinks inside the integral product. It cannot exhaust the ambient group.
 
 /-- For a totally disconnected group whose compact sets fit in compact subgroups, each
 elementary stage is realized by locally constant functions with compact support. -/
@@ -3529,7 +5407,7 @@ private theorem finiteAdeleTail_compact_subset_subgroup (T : Finset (Places(F)))
     · rw [hD_out w hw]
       exact hs (mem_image_of_mem _ hx) w hw
 
-/-- Paper: Proposition 2.1.2.8(1), p. 65. The finite-product and tail Schwartz–Bruhat
+/-- Paper: Proposition 2.1.2.8(1), p. 21. The finite-product and tail Schwartz–Bruhat
 spaces have countable complex dimension. -/
 theorem finiteProduct_tailSchwartz_countableRank (S T : Finset (Places(F))) :
     Module.rank ℂ ℬ((FinitePlaceProduct F S)) ≤ ℵ₀ ∧
@@ -4042,7 +5920,7 @@ private theorem finiteAdeleTail_smallSubgroups (T : Finset (Places(F)))
     rw [← hxy]
     exact hyU
 
-/-- Paper: Proposition 2.1.2.8(1), p. 65. Both Schwartz–Bruhat spaces carry
+/-- Paper: Proposition 2.1.2.8(1), p. 21. Both Schwartz–Bruhat spaces carry
 the finest locally convex topology. -/
 theorem finiteProduct_tailSchwartz_finestTopology (S T : Finset (Places(F))) :
     (inferInstance : TopologicalSpace ℬ((FinitePlaceProduct F S))) =
@@ -4088,7 +5966,7 @@ private theorem strictLF_of_countableRank_of_finestTopology
   exact Eq.mpr (congrArg (fun t' ↦ @IsStrictLFSpace E _ _ t') hTop)
     (finestLocallyConvex_strictLF_of_countable_span E (countable_range b) b.span_eq)
 
-/-- Paper: Proposition 2.1.2.8(1), p. 65. Both Schwartz–Bruhat spaces are strict LF-spaces.
+/-- Paper: Proposition 2.1.2.8(1), p. 21. Both Schwartz–Bruhat spaces are strict LF-spaces.
 Their bornological property is stated in `schwartzBruhat_bornological`. -/
 theorem finiteProduct_tailSchwartz_strictLF (S T : Finset (Places(F))) :
     IsStrictLFSpace ℬ((FinitePlaceProduct F S)) ∧ IsStrictLFSpace ℬ(FiniteAdeleTail F T) := by
@@ -4097,14 +5975,14 @@ theorem finiteProduct_tailSchwartz_strictLF (S T : Finset (Places(F))) :
   exact ⟨strictLF_of_countableRank_of_finestTopology ℬ((FinitePlaceProduct F S)) hRank.1 hTop.1,
     strictLF_of_countableRank_of_finestTopology ℬ(FiniteAdeleTail F T) hRank.2 hTop.2⟩
 
-/-- Paper: Proposition 2.1.2.8(2), p. 65. The finite-product and tail Schwartz–Bruhat
+/-- Paper: Proposition 2.1.2.8(2), p. 21. The finite-product and tail Schwartz–Bruhat
 spaces are complete. -/
 theorem finiteProduct_tailSchwartz_complete (S T : Finset (Places(F))) :
     CompleteSpace ℬ((FinitePlaceProduct F S)) ∧ CompleteSpace ℬ(FiniteAdeleTail F T) := by
   have h := finiteProduct_tailSchwartz_strictLF F S T
   exact ⟨completeSpace_of_strictLF h.1, completeSpace_of_strictLF h.2⟩
 
-/-- Paper: Proposition 2.1.2.8(2), p. 65. Both Schwartz–Bruhat spaces are Hausdorff,
+/-- Paper: Proposition 2.1.2.8(2), p. 21. Both Schwartz–Bruhat spaces are Hausdorff,
 locally convex and nuclear. -/
 theorem finiteProduct_tailSchwartz_nuclear (S T : Finset (Places(F))) :
     IsNuclearTVS.{v} ℬ((FinitePlaceProduct F S)) ∧ IsNuclearTVS.{v} ℬ(FiniteAdeleTail F T) := by
@@ -4122,7 +6000,7 @@ theorem finiteProduct_tailSchwartz_nuclear (S T : Finset (Places(F))) :
   exact ⟨of_finest ℬ((FinitePlaceProduct F S)) _ hRank.1 hTop.1,
     of_finest ℬ(FiniteAdeleTail F T) _ hRank.2 hTop.2⟩
 
-/-- Paper: Proposition 2.1.2.8(2), p. 65. Both Schwartz–Bruhat spaces are Montel. -/
+/-- Paper: Proposition 2.1.2.8(2), p. 21. Both Schwartz–Bruhat spaces are Montel. -/
 theorem finiteProduct_tailSchwartz_montel (S T : Finset (Places(F))) :
     (BarrelledSpace ℂ ℬ((FinitePlaceProduct F S)) ∧ MontelSpace ℂ ℬ((FinitePlaceProduct F S))) ∧
       (BarrelledSpace ℂ ℬ(FiniteAdeleTail F T) ∧ MontelSpace ℂ ℬ(FiniteAdeleTail F T)) := by
@@ -4135,7 +6013,7 @@ theorem finiteProduct_tailSchwartz_montel (S T : Finset (Places(F))) :
   exact ⟨of_finest ℬ((FinitePlaceProduct F S)) _ hTop.1,
     of_finest ℬ(FiniteAdeleTail F T) _ hTop.2⟩
 
-/-- Paper: Proposition 2.1.2.8(2), p. 65. Both strong duals are Fréchet. -/
+/-- Paper: Proposition 2.1.2.8(2), p. 21. Both strong duals are Fréchet. -/
 theorem finiteProduct_tailSchwartz_strongDual_frechet (S T : Finset (Places(F))) :
     IsFrechetTVS (StrongDual ℂ ℬ((FinitePlaceProduct F S))) ∧
       IsFrechetTVS (StrongDual ℂ ℬ(FiniteAdeleTail F T)) := by
@@ -4151,7 +6029,7 @@ theorem finiteProduct_tailSchwartz_strongDual_frechet (S T : Finset (Places(F)))
   have hTop := finiteProduct_tailSchwartz_finestTopology F S T
   exact ⟨of_finest _ hRank.1 hTop.1, of_finest _ hRank.2 hTop.2⟩
 
-/-- Paper: Proposition 2.1.2.8(2), p. 65. Both strong duals are nuclear. -/
+/-- Paper: Proposition 2.1.2.8(2), p. 21. Both strong duals are nuclear. -/
 theorem finiteProduct_tailSchwartz_strongDual_nuclear (S T : Finset (Places(F))) :
     IsNuclearTVS.{v} (StrongDual ℂ ℬ((FinitePlaceProduct F S))) ∧
       IsNuclearTVS.{v} (StrongDual ℂ ℬ(FiniteAdeleTail F T)) := by
@@ -4165,7 +6043,7 @@ theorem finiteProduct_tailSchwartz_strongDual_nuclear (S T : Finset (Places(F)))
   have hTop := finiteProduct_tailSchwartz_finestTopology F S T
   exact ⟨of_finest _ hTop.1, of_finest _ hTop.2⟩
 
-/-- Paper: Proposition 2.1.2.8(3), p. 65. Every linear subspace in either Schwartz–Bruhat
+/-- Paper: Proposition 2.1.2.8(3), p. 21. Every linear subspace in either Schwartz–Bruhat
 space has a continuous linear retraction. -/
 theorem finiteProduct_tailSchwartz_complemented (S T : Finset (Places(F))) :
     (∀ W : Submodule ℂ ℬ((FinitePlaceProduct F S)), W.ClosedComplemented) ∧
@@ -4176,9 +6054,337 @@ theorem finiteProduct_tailSchwartz_complemented (S T : Finset (Places(F))) :
     fun W ↦ (congrArg (fun t ↦ @Submodule.ClosedComplemented ℂ _ _ t _ _ W)
     hTop.2).mpr (finestLocallyConvex_submodule_closedComplemented W)⟩
 
--- TODO(paper-gap): Remark 2.1.2.9 claims countable dimension under separability
--- for arbitrary locally profinite groups. A separable uncountable product of
--- two-element groups has uncountably many linearly independent coordinate characters.
+/-- The discrete additive integers admit a maximal structural pair `(⊤, ⊥)` whose stage
+identifies topologically with `ℬ(ℤ)` via `ElementarySchwartz 0 0 1 Unit`. -/
+private theorem intSchwartz_exists_equiv :
+    Nonempty (ElementarySchwartz 0 0 1 Unit ≃L[ℂ] ℬ(ℤ)) := by
+  let G := Multiplicative ℤ
+  have htop_cg : IsCompactlyGeneratedGroup (⊤ : Subgroup G) := by
+    let g1 : (⊤ : Subgroup G) := ⟨Multiplicative.ofAdd (1 : ℤ), trivial⟩
+    let U : Set (⊤ : Subgroup G) := {1, g1}
+    refine ⟨U, (isOpen_discrete U).mem_nhds (by simp [U]), (Set.toFinite U).isCompact, ?_⟩
+    apply top_unique
+    intro x _
+    have hx : g1 ^ (Multiplicative.toAdd x.val) = x := by
+      apply Subtype.ext
+      change (Multiplicative.ofAdd (1 : ℤ)) ^ (Multiplicative.toAdd x.val) = x.val
+      simp [← ofAdd_zsmul]
+    rw [← hx]
+    exact zpow_mem (Subgroup.subset_closure (by simp [U])) _
+  have hann_top : lcaAnnihilator (⊥ : Subgroup G) = ⊤ := by
+    apply top_unique
+    intro χ _
+    rw [mem_lcaAnnihilator_iff]
+    intro x
+    have hx : x.val = 1 := Subgroup.mem_bot.mp x.property
+    rw [hx, map_one]
+  have hgood : IsBruhatGoodSubgroup (⊥ : Subgroup G) := by
+    refine ⟨isClosed_discrete _, ?_, ?_⟩
+    · rw [hann_top]; exact isOpen_univ
+    · have hcomp : IsCompact (lcaAnnihilator (⊥ : Subgroup G) : Set (PontryaginDual G)) :=
+        isCompact_lcaAnnihilator (⊥ : Subgroup G) (isOpen_discrete _)
+      have : CompactSpace (lcaAnnihilator (⊥ : Subgroup G)) :=
+        isCompact_iff_compactSpace.mp hcomp
+      exact isCompactlyGeneratedGroup_of_compact
+  let a₀ : BruhatStructuralPair G := ⟨(⊤, OrderDual.toDual ⊥), isOpen_univ, htop_cg, hgood, bot_le⟩
+  have ha₀_top (a : BruhatStructuralPair G) : a ≤ a₀ :=
+    ⟨le_top, show (⊥ : Subgroup G) ≤ OrderDual.ofDual a.val.2 from bot_le⟩
+  let K : Subgroup (⊤ : Subgroup G) := (⊥ : Subgroup G).comap (⊤ : Subgroup G).subtype
+  have : DiscreteTopology a₀.quotient := QuotientGroup.discreteTopology (isOpen_discrete _)
+  let φ : a₀.quotient →* G :=
+    QuotientGroup.lift K (⊤ : Subgroup G).subtype (fun x hx ↦ Subgroup.mem_bot.mp hx)
+  let ψ : G →* a₀.quotient :=
+    { toFun := fun x ↦ QuotientGroup.mk ⟨x, trivial⟩
+      map_one' := rfl
+      map_mul' := fun _ _ ↦ rfl }
+  let e1 : a₀.quotient ≃* G :=
+    { toFun := φ
+      invFun := ψ
+      left_inv := fun q ↦ QuotientGroup.induction_on q fun _ ↦ rfl
+      right_inv := fun _ ↦ rfl
+      map_mul' := φ.map_mul }
+  let e2add : ℤ ≃+ ElementaryLieGroup 0 0 1 Unit :=
+    { toFun := fun k ↦ (0, 0, fun _ ↦ k, ())
+      invFun := fun p ↦ p.2.2.1 0
+      left_inv := fun _ ↦ rfl
+      right_inv := fun ⟨_, _, _, _⟩ ↦
+        Prod.ext (Subsingleton.elim _ _) (Prod.ext (Subsingleton.elim _ _)
+          (Prod.ext (funext fun i ↦ by fin_cases i; rfl) (Subsingleton.elim _ _)))
+      map_add' := fun _ _ ↦
+        Prod.ext (Subsingleton.elim _ _) (Prod.ext (Subsingleton.elim _ _)
+          (Prod.ext (funext fun i ↦ by fin_cases i; rfl) (Subsingleton.elim _ _))) }
+  let e2 : G ≃* Multiplicative (ElementaryLieGroup 0 0 1 Unit) := e2add.toMultiplicative
+  have : DiscreteTopology (Multiplicative (ElementaryLieGroup 0 0 1 Unit)) := by
+    change DiscreteTopology (ElementaryLieGroup 0 0 1 Unit)
+    infer_instance
+  let e₀ : ElementaryLCAPresentation a₀.quotient :=
+    { realDim := 0
+      torusDim := 0
+      latticeRank := 1
+      finiteFactor := Unit
+      equiv := (e1.trans e2).toContinuousMulEquiv
+        (fun _ ↦ iff_of_true (isOpen_discrete _) (isOpen_discrete _)) }
+  let F : ElementarySchwartz 0 0 1 Unit →ₗ[ℂ] ℬ(ℤ) := SchwartzBruhat.ofStage a₀ e₀
+  have hFcont : Continuous F := SchwartzBruhat.continuous_ofStage a₀ e₀
+  have hFinj : Injective F := by
+    intro f g hfg
+    apply schwartzBruhatStageRealization_injective a₀ e₀
+    funext x
+    exact congrArg (fun s : ℬ(ℤ) ↦ s x) hfg
+  have hFsurj : Surjective F := by
+    intro s
+    have hrange : schwartzBruhatSubmodule G ≤ (schwartzBruhatStageRealization a₀ e₀).range := by
+      unfold schwartzBruhatSubmodule
+      refine iSup_le fun a ↦ iSup_le fun e ↦ ?_
+      rintro _ ⟨f, rfl⟩
+      obtain ⟨j, hj, -⟩ := schwartzBruhatStage_transition (ha₀_top a) e e₀
+      exact ⟨j f, hj f⟩
+    obtain ⟨f, hf⟩ := hrange (SchwartzBruhat.toSubmodule _ s).property
+    exact ⟨f, SchwartzBruhat.ext fun x ↦ congrFun hf x⟩
+  let E : ElementarySchwartz 0 0 1 Unit ≃ₗ[ℂ] ℬ(ℤ) :=
+    LinearEquiv.ofBijective F ⟨hFinj, hFsurj⟩
+  have hInvCont : Continuous E.symm.toLinearMap := by
+    apply SchwartzBruhat.continuous_of_continuous_comp_ofStage
+    intro a e
+    obtain ⟨j, hj, -⟩ := schwartzBruhatStage_transition (ha₀_top a) e e₀
+    let j' : SchwartzBruhatStage e →L[ℂ] ElementarySchwartz 0 0 1 Unit := j
+    have heq : (E.symm.toLinearMap ∘ SchwartzBruhat.ofStage a e) = j' := by
+      funext f
+      apply E.injective
+      change E (E.symm (SchwartzBruhat.ofStage a e f)) = E (j' f)
+      rw [E.apply_symm_apply]
+      apply SchwartzBruhat.ext
+      intro x
+      exact (congrFun (hj f) x).symm
+    rw [heq]
+    exact j'.continuous
+  exact ⟨⟨E, hFcont, hInvCont⟩⟩
+
+/-- Point masses on `ℕ ⊆ ℤ` form a linearly independent sequence in `ElementarySchwartz 0 0 1 Unit`
+with polynomial seminorm bounds. -/
+private theorem intDelta_exists :
+    ∃ δ : ℕ → ElementarySchwartz 0 0 1 Unit,
+      LinearIndependent ℂ δ ∧
+      ∀ n i, elementarySchwartzSeminorm i (δ n) ≤ (n : ℝ) ^ (i.2.2.2 0) := by
+  classical
+  let f (n : ℕ) : ElementaryLieGroup 0 0 1 Unit → ℂ :=
+    fun p ↦ if p.2.2.1 0 = (n : ℤ) then 1 else 0
+  have hbound (n : ℕ) (i : ElementarySchwartzIndex 0 0 1) :
+      elementarySchwartzBound (f n) i ≤ (((n : NNReal) ^ (i.2.2.2 0) : NNReal) : ENNReal) := by
+    refine iSup_le fun xt ↦ iSup_le fun a ↦ iSup_le fun b ↦ ?_
+    have hβ : i.2.1 = 0 := Subsingleton.elim _ _
+    have hγ : i.2.2.1 = 0 := Subsingleton.elim _ _
+    rw [hβ, hγ, elementaryPartial_zero]
+    simp only [Finset.univ_eq_empty, Finset.prod_empty, one_mul, Fin.prod_univ_one,
+      elementaryCover, f]
+    by_cases ha : a 0 = (n : ℤ)
+    · rw [ite_eq_left ha, mul_one, ha]
+      simp
+    · rw [ite_eq_right ha, mul_zero, nnNorm_zero]
+      exact zero_le
+  let δ (n : ℕ) : ElementarySchwartz 0 0 1 Unit :=
+    ⟨f n, fun a b ↦ by
+      have hconst : (fun x ↦ f n (elementaryCover x a b)) = fun _ ↦ f n (elementaryCover 0 a b) :=
+        funext fun x ↦ congrArg (fun y ↦ f n (elementaryCover y a b)) (Subsingleton.elim x 0)
+      rw [hconst]
+      exact contDiff_const,
+     fun i ↦ (hbound n i).trans_lt ENNReal.coe_lt_top⟩
+  refine ⟨δ, ?_, fun n i ↦ ?_⟩
+  · rw [linearIndependent_iff']
+    intro s g hg k hk
+    have hsum (t : Finset ℕ) :
+        (∑ i ∈ t, g i • δ i).val (0, 0, fun _ ↦ (k : ℤ), ()) =
+          ∑ i ∈ t, g i * (δ i).val (0, 0, fun _ ↦ (k : ℤ), ()) := by
+      induction t using Finset.induction_on with
+      | empty => rfl
+      | insert a t ha ih =>
+        rw [Finset.sum_insert ha, Finset.sum_insert ha]
+        exact congrArg (g a * (δ a).val (0, 0, fun _ ↦ (k : ℤ), ()) + ·) ih
+    have hev : (∑ i ∈ s, g i • δ i).val (0, 0, fun _ ↦ (k : ℤ), ()) = 0 :=
+      congrArg (fun u : ElementarySchwartz 0 0 1 Unit ↦ u.val (0, 0, fun _ ↦ (k : ℤ), ())) hg
+    rw [hsum s] at hev
+    rw [Finset.sum_eq_single k] at hev
+    · simpa [δ, f] using hev
+    · intro b _ hbk
+      have hne : (k : ℤ) ≠ (b : ℤ) := by exact_mod_cast hbk.symm
+      simp [δ, f, hne]
+    · intro hkn; exact absurd hk hkn
+  · change (elementarySchwartzBound (f n) i).toReal ≤ (n : ℝ) ^ (i.2.2.2 0)
+    have htr := ENNReal.toReal_mono ENNReal.coe_ne_top (hbound n i)
+    simpa using htr
+
+/-- An infinite-dimensional complex Fréchet space has uncountable Hamel dimension by Baire's
+category theorem. -/
+private theorem uncountableRank_of_isFrechetTVS {E : Type} [AddCommGroup E] [Module ℂ E]
+    [TopologicalSpace E] (hF : IsFrechetTVS E) {v : ℕ → E} (hv : LinearIndependent ℂ v) :
+    ℵ₀ < Module.rank ℂ E := by
+  obtain ⟨hAdd, hPoly, hMet, hComp⟩ := hF
+  have : IsTopologicalAddGroup E := hAdd
+  have : PolynormableSpace ℂ E := hPoly
+  have : TopologicalSpace.MetrizableSpace E := hMet
+  have : ContinuousSMul ℂ E := (PolynormableSpace.withSeminorms ℂ E).continuousSMul
+  let : UniformSpace E := IsTopologicalAddGroup.rightUniformSpace E
+  have : IsUniformAddGroup E := isUniformAddGroup_of_addCommGroup
+  have : CompleteSpace E := hComp
+  have : (uniformity E).IsCountablyGenerated := IsUniformAddGroup.uniformity_countably_generated
+  have : TopologicalSpace.IsCompletelyPseudoMetrizableSpace E :=
+    TopologicalSpace.IsCompletelyPseudoMetrizableSpace.of_completeSpace_pseudometrizable
+  have : BaireSpace E := BaireSpace.of_completelyPseudoMetrizable
+  by_contra hle
+  rw [not_lt] at hle
+  let b := Module.Free.chooseBasis ℂ E
+  let ι := Module.Free.ChooseBasisIndex ℂ E
+  have hCount : Countable ι := Cardinal.mk_le_aleph0_iff.mp (b.mk_eq_rank''.trans_le hle)
+  have hInf : ¬ FiniteDimensional ℂ E := by
+    intro hFin
+    have hcard : Cardinal.mk ℕ ≤ Module.rank ℂ E := hv.cardinal_le_rank
+    have hlt : Module.rank ℂ E < ℵ₀ := Module.rank_lt_aleph0 ℂ E
+    exact not_lt_of_ge (Cardinal.mk_nat ▸ hcard) hlt
+  have hNonempty : Nonempty ι := by
+    by_contra hEmpty
+    rw [not_nonempty_iff] at hEmpty
+    exact hInf (Module.Finite.of_basis b)
+  obtain ⟨f, hf⟩ := exists_surjective_nat ι
+  let S (n : ℕ) : Submodule ℂ E := Submodule.span ℂ (b '' (f '' Set.Iio n))
+  have hFinS (n : ℕ) : FiniteDimensional ℂ (S n) :=
+    FiniteDimensional.span_of_finite ℂ (((Set.finite_Iio n).image f).image b)
+  have hClosed (n : ℕ) : IsClosed (S n : Set E) := by
+    have := hFinS n
+    exact Submodule.isClosed_of_finiteDimensional (S n)
+  have hProper (n : ℕ) : S n ≠ ⊤ := by
+    intro htop
+    have hfd : FiniteDimensional ℂ E := by
+      have := hFinS n
+      exact Module.Finite.equiv
+        (Submodule.topEquiv.symm.trans (LinearEquiv.ofEq ⊤ (S n) htop.symm)).symm
+    exact hInf hfd
+  have hIntEmpty (n : ℕ) : interior (S n : Set E) = ∅ := by
+    by_contra hne
+    obtain ⟨x, hx⟩ := Set.nonempty_iff_ne_empty.mpr hne
+    have hnhds : (S n : Set E) ∈ 𝓝 x := mem_interior_iff_mem_nhds.mp hx
+    have hxS : x ∈ S n := interior_subset hx
+    have h0 : (S n : Set E) ∈ 𝓝 (0 : E) := by
+      have hcont : Continuous (fun y : E ↦ x + y) := continuous_const.add continuous_id
+      have hpre := (hcont.continuousAt (x := 0)).preimage_mem_nhds (by simpa using hnhds)
+      filter_upwards [hpre] with y hy
+      have : (x + y) - x ∈ S n := (S n).sub_mem hy hxS
+      simpa using this
+    apply hProper n
+    apply top_unique
+    intro y _
+    have htend : Tendsto (fun t : ℂ ↦ t • y) (𝓝 0) (𝓝 0) := by
+      rw [← zero_smul ℂ y]
+      exact (continuous_id.smul continuous_const : Continuous (fun t : ℂ ↦ t • y)).continuousAt
+    have hev : ∀ᶠ t : ℂ in 𝓝 0, t • y ∈ S n := htend.eventually h0
+    obtain ⟨δ, hδ, hball⟩ := Metric.eventually_nhds_iff.mp hev
+    let t : ℂ := ((δ / 2 : ℝ) : ℂ)
+    have htne : t ≠ 0 := by
+      simp [t, hδ.ne']
+    have htdist : dist t 0 < δ := by
+      simp [t, abs_of_pos hδ]
+      linarith
+    have hty : t • y ∈ S n := hball htdist
+    have : t⁻¹ • (t • y) ∈ S n := (S n).smul_mem t⁻¹ hty
+    rwa [inv_smul_smul₀ htne] at this
+  have hDense (n : ℕ) : Dense (S n : Set E)ᶜ := by
+    rw [dense_iff_closure_eq, closure_compl, hIntEmpty n, compl_empty]
+  have hInterDense : Dense (⋂ n : ℕ, (S n : Set E)ᶜ) :=
+    dense_iInter_of_isOpen_nat (fun n ↦ (hClosed n).isOpen_compl) hDense
+  obtain ⟨z, hz⟩ := hInterDense.nonempty
+  let supp := (b.repr z).support
+  choose k hk using fun i : ι ↦ hf i
+  let N : ℕ := supp.sup k + 1
+  have hzS : z ∈ S N := by
+    rw [← b.linearCombination_repr z, Finsupp.linearCombination_apply, Finsupp.sum]
+    refine Submodule.sum_mem _ fun i hi ↦ Submodule.smul_mem _ _ (Submodule.subset_span ?_)
+    refine ⟨i, ⟨k i, ?_, hk i⟩, rfl⟩
+    exact Nat.lt_succ_of_le (Finset.le_sup (f := k) hi)
+  exact (Set.mem_iInter.mp hz N) hzS
+
+/-- Transport continuity across an equality of topologies on the domain. -/
+private theorem continuous_of_domain_top_eq {X Y : Type*} [TopologicalSpace Y]
+    {t₁ t₂ : TopologicalSpace X} (ht : t₁ = t₂) {f : X → Y}
+    (hf : @Continuous X Y t₂ _ f) : @Continuous X Y t₁ _ f := by
+  subst ht
+  exact hf
+
+/-- Paper: Remark 2.1.2.9, p. 21. The Schwartz space of the discrete additive
+integers is Fréchet. -/
+theorem intSchwartz_frechet : IsFrechetTVS ℬ(ℤ) := by
+  obtain ⟨e⟩ := intSchwartz_exists_equiv
+  obtain ⟨_, _, hMet, hComp⟩ := elementarySchwartz_isFrechet (m := 0) (n := 0) (r := 1) (F := Unit)
+  refine ⟨inferInstance, inferInstance, e.symm.toHomeomorph.isEmbedding.metrizableSpace, ?_⟩
+  rw [IsUniformAddGroup.rightUniformSpace_eq (G := ℬ(ℤ))]
+  have hComp' : CompleteSpace (ElementarySchwartz 0 0 1 Unit) := by
+    rw [IsUniformAddGroup.rightUniformSpace_eq (G := ElementarySchwartz 0 0 1 Unit)] at hComp
+    exact hComp
+  exact (AddMonoidHom.isUniformInducing_of_isInducing
+    (f := e.toLinearEquiv.toAddMonoidHom) e.toHomeomorph.isInducing).completeSpace_congr
+      e.surjective |>.mp hComp'
+
+/-- Paper: Remark 2.1.2.9, p. 21. The Hamel dimension of the Schwartz space of the
+discrete additive integers is uncountable. -/
+theorem intSchwartz_uncountableRank : ℵ₀ < Module.rank ℂ ℬ(ℤ) := by
+  obtain ⟨e⟩ := intSchwartz_exists_equiv
+  obtain ⟨δ, hδ_li, -⟩ := intDelta_exists
+  exact uncountableRank_of_isFrechetTVS intSchwartz_frechet
+    (hδ_li.map' e.toLinearMap (LinearMap.ker_eq_bot.mpr e.injective))
+
+/-- Paper: Remark 2.1.2.9, p. 21. The Schwartz topology on the discrete additive
+integers differs from the finest locally convex topology. -/
+theorem intSchwartz_ne_finestTopology :
+    (inferInstance : TopologicalSpace ℬ(ℤ)) ≠
+      (inferInstance : TopologicalSpace (FinestLocallyConvex ℬ(ℤ))) := by
+  intro htop
+  obtain ⟨e⟩ := intSchwartz_exists_equiv
+  obtain ⟨δ, hδ_li, hδ_bound⟩ := intDelta_exists
+  let u (n : ℕ) : ℬ(ℤ) := ((2 : ℂ) ^ n)⁻¹ • e (δ n)
+  have hu_tend : Tendsto u atTop (𝓝 0) := by
+    have hv_tend : Tendsto (fun n : ℕ ↦ ((2 : ℂ) ^ n)⁻¹ • δ n) atTop (𝓝 0) := by
+      rw [(elementarySchwartz_withSeminorms (m := 0) (n := 0) (r := 1) (F := Unit)).tendsto_nhds_atTop]
+      intro i ε hε
+      have hpow : Tendsto (fun n : ℕ ↦ (n : ℝ) ^ (i.2.2.2 0) / (2 : ℝ) ^ n) atTop (𝓝 0) :=
+        tendsto_pow_const_div_const_pow_of_one_lt (i.2.2.2 0) (by norm_num : (1 : ℝ) < 2)
+      obtain ⟨N, hN⟩ := Filter.eventually_atTop.mp (hpow.eventually_lt_const hε)
+      refine ⟨N, fun n hn ↦ ?_⟩
+      have hsub :
+          ((((2 : ℂ) ^ n)⁻¹ • δ n - (0 : ElementarySchwartz 0 0 1 Unit)) :
+            ↥(elementarySchwartzSubmodule 0 0 1 Unit)) =
+          ((2 : ℂ) ^ n)⁻¹ • (δ n : ↥(elementarySchwartzSubmodule 0 0 1 Unit)) := by
+        rw [sub_zero]
+      have hbound : ‖((2 : ℂ) ^ n)⁻¹‖ * elementarySchwartzSeminorm i (δ n) < ε := by
+        simp only [norm_inv, norm_pow, Complex.norm_ofNat]
+        calc ((2 : ℝ) ^ n)⁻¹ * elementarySchwartzSeminorm i (δ n)
+            ≤ ((2 : ℝ) ^ n)⁻¹ * (n : ℝ) ^ (i.2.2.2 0) :=
+              mul_le_mul_of_nonneg_left (hδ_bound n i) (by positivity)
+          _ = (n : ℝ) ^ (i.2.2.2 0) / (2 : ℝ) ^ n := by ring
+          _ < ε := hN n hn
+      exact lt_of_eq_of_lt
+        ((congrArg (elementarySchwartzSeminorm i) hsub).trans
+          (map_smul_eq_mul (elementarySchwartzSeminorm i) _ _)) hbound
+    have hcomp := (e.continuous.tendsto 0).comp hv_tend
+    simpa [u, Function.comp_def] using hcomp
+  have hu_li : LinearIndependent ℂ u := by
+    have h1 : LinearIndependent ℂ (fun n : ℕ ↦ e (δ n)) :=
+      hδ_li.map' e.toLinearMap (LinearMap.ker_eq_bot.mpr e.injective)
+    exact h1.units_smul (fun n ↦ Units.mk0 (((2 : ℂ) ^ n)⁻¹)
+      (inv_ne_zero (pow_ne_zero n (by norm_num : (2 : ℂ) ≠ 0))))
+  let B := Module.Basis.span hu_li
+  let ℓ₀ : Submodule.span ℂ (range u) →ₗ[ℂ] ℂ := B.constr ℂ (fun _ ↦ (1 : ℂ))
+  obtain ⟨ℓ, hℓ⟩ := ℓ₀.exists_extend
+  have hℓu (n : ℕ) : ℓ (u n) = 1 := by
+    have hmem : u n ∈ Submodule.span ℂ (range u) := Submodule.subset_span ⟨n, rfl⟩
+    have h1 : ℓ (u n) = ℓ₀ ⟨u n, hmem⟩ := LinearMap.congr_fun hℓ ⟨u n, hmem⟩
+    rw [h1]
+    have h2 : B n = ⟨u n, hmem⟩ := by simp [B]
+    rw [← h2]
+    exact B.constr_basis ℂ (fun _ ↦ (1 : ℂ)) n
+  have hℓcont : Continuous (ℓ : ℬ(ℤ) → ℂ) :=
+    continuous_of_domain_top_eq htop (continuous_of_finestLocallyConvex ℬ(ℤ) ℓ)
+  have h10 : Tendsto (fun _ : ℕ ↦ (1 : ℂ)) atTop (𝓝 0) := by
+    have h := (hℓcont.tendsto 0).comp hu_tend
+    simp [Function.comp_def, hℓu] at h
+  exact one_ne_zero (tendsto_nhds_unique tendsto_const_nhds h10)
 
 section UnitAction
 
@@ -4277,7 +6483,7 @@ private theorem schwartzBruhat_pullback_mem {A B : Type*} [CommGroup A] [CommGro
     exact (schwartzBruhatStageInclusion a' p' (j s)).property
   exact h f.property
 
-/-- Paper: (2.1.2.2), p. 65. Pullback by multiplication by an inverse unit
+/-- Paper: (2.1.2.2), p. 22. Pullback by multiplication by an inverse unit
 preserves additive Schwartz–Bruhat functions.
 Deviation: The common membership check is stated for any commutative topological ring. -/
 theorem schwartzBruhat_unitTranslate_mem (g : Rˣ) (f : ℬ(R)) :
@@ -4293,12 +6499,12 @@ theorem schwartzBruhat_unitTranslate_mem (g : Rˣ) (f : ℬ(R)) :
       continuous_invFun := continuous_ofAdd.comp (continuous_const.mul continuous_toAdd) }
   exact schwartzBruhat_pullback_mem e f
 
-/-- Paper: (2.1.2.2), p. 65. A unit acts on a Schwartz–Bruhat function by
+/-- Paper: (2.1.2.2), p. 22. A unit acts on a Schwartz–Bruhat function by
 pullback along multiplication by its inverse. -/
 def schwartzBruhatUnitTranslate (g : Rˣ) (f : ℬ(R)) : ℬ(R) :=
   ⟨_, schwartzBruhat_unitTranslate_mem g f⟩
 
-/-- Paper: (2.1.2.2), p. 65. At an input x the transformed function has
+/-- Paper: (2.1.2.2), p. 22. At an input x the transformed function has
 the original value at the product of the inverse unit and x. -/
 theorem schwartzBruhatUnitTranslate_apply (g : Rˣ) (f : ℬ(R)) (x : R) :
     schwartzBruhatUnitTranslate g f (Multiplicative.ofAdd x) =
@@ -4397,7 +6603,7 @@ private theorem unitTranslate_tendsto_of_compact {R : Type*} [CommRing R] [Topol
     (fun x ↦ finite_unit_dilates C hC x (hfun x).1 (hfun x).2) ht f l hf p ε hε
   exact h.mono fun n hn g hg hi ↦ hn ⟨g, hg, hi⟩
 
-/-- Paper: Lemma 2.1.2.10(1), p. 66. Local unit translations of a converging
+/-- Paper: Lemma 2.1.2.10(1), p. 22. Local unit translations of a converging
 sequence converge uniformly over the integer units, for each continuous seminorm.
 Deviation: Uniform convergence is expressed by its eventual epsilon bounds. -/
 theorem finitePlaceSchwartz_unitTranslate_tendsto (w : Places(F))
@@ -4431,9 +6637,8 @@ private theorem schwartzBruhat_locallyConstant_compactSupport {G : Type*}
     exact bruhatStage_locallyConstant_compactSupport hcompact a p x
   exact hle f.property
 
-/-- Paper: Lemma 2.1.2.10(2), p. 66. For a finite product of local fields,
-convergence is uniform over the product of integer unit groups.
-Deviation: The limit used in the displayed formula is made explicit. -/
+/-- Paper: Lemma 2.1.2.10(2), p. 22. For a finite product of local fields,
+convergence is uniform over the product of integer unit groups. -/
 theorem finiteProductSchwartz_unitTranslate_tendsto (S : Finset (Places(F)))
     (f : ℕ → ℬ((FinitePlaceProduct F S))) (l : ℬ((FinitePlaceProduct F S)))
     (hf : Tendsto f atTop (𝓝 l)) (p : Seminorm ℂ ℬ((FinitePlaceProduct F S))) (hp : Continuous p)
@@ -4465,10 +6670,8 @@ private theorem finiteAdeleTail_isCompact_integral (S : Finset (Places(F))) :
   ext x
   exact ⟨fun hx ↦ ⟨fun w ↦ ⟨x w, hx w⟩, rfl⟩, fun ⟨a, ha⟩ w ↦ ha ▸ (a w).property⟩
 
-/-- Paper: Lemma 2.1.2.10(3), p. 66. For a restricted product of local fields,
-convergence is uniform over the full product of integer unit groups.
-Deviation: The proof and Remark 2.1.2.12 specify the unit group in (2.1.2.5).
-The continuous seminorm used in the displayed formula is made explicit. -/
+/-- Paper: Lemma 2.1.2.10(3), p. 22. For a restricted product of local fields,
+convergence is uniform over the full product of integer unit groups for every continuous seminorm. -/
 theorem finiteAdeleTailSchwartz_unitTranslate_tendsto (S : Finset (Places(F)))
     (f : ℕ → ℬ(FiniteAdeleTail F S)) (l : ℬ(FiniteAdeleTail F S))
     (hf : Tendsto f atTop (𝓝 l)) (p : Seminorm ℂ ℬ(FiniteAdeleTail F S)) (hp : Continuous p)
@@ -4492,9 +6695,411 @@ theorem finiteAdeleTailSchwartz_unitTranslate_tendsto (S : Finset (Places(F)))
     (finiteProduct_tailSchwartz_finestTopology F ∅ S).2 f l hf p ε hε
   exact h.mono fun n hn g hg ↦ hn g (fun w ↦ (hg w).1) (fun w ↦ (hg w).2)
 
--- TODO(later): needs §4.3.3 and §D.2 for the application in Remark 2.1.2.12.
--- TODO(paper-gap): The remark also allows arbitrary closed subspaces for the
--- quotient action. Such a subspace must be invariant under the acting group.
+section
+
+/-- Paper: Remark 2.1.2.11, p. 23. Under a jointly continuous linear action of a
+compact group, the orbit maps of a convergent net converge uniformly on the group. -/
+theorem compactLinearAction_tendstoUniformly {G E ι : Type*}
+    [Group G] [TopologicalSpace G] [IsTopologicalGroup G] [CompactSpace G]
+    [AddCommGroup E] [Module ℂ E] [UniformSpace E] [IsUniformAddGroup E]
+    [ContinuousSMul ℂ E] [LocallyConvexSpace ℝ E]
+    (ρ : G →* (E →L[ℂ] E)) (hρ : Continuous (fun z : G × E ↦ ρ z.1 z.2))
+    {l : Filter ι} {f : ι → E} {u : E} (hf : Tendsto f l (𝓝 u)) :
+    TendstoUniformly (fun i g ↦ ρ g (f i)) (fun g ↦ ρ g u) l := by
+  intro U hU
+  rw [uniformity_eq_comap_nhds_zero E, mem_comap] at hU
+  obtain ⟨W, hW, hWU⟩ := hU
+  obtain ⟨W₀, hW₀W, hW₀open, h0W₀⟩ := mem_nhds_iff.mp hW
+  let O : Set (G × E) := (fun z : G × E ↦ ρ z.1 z.2) ⁻¹' W₀
+  have hO : IsOpen O := hW₀open.preimage hρ
+  obtain ⟨U₁, V, _, hVopen, hU₁, h0V, hUV⟩ :=
+    generalized_tube_lemma isCompact_univ (isCompact_singleton (x := (0 : E))) hO (by
+      rintro ⟨g, x⟩ ⟨_, hx⟩
+      obtain rfl := mem_singleton_iff.mp hx
+      simpa [O] using h0W₀)
+  have hV : V ∈ 𝓝 (0 : E) := hVopen.mem_nhds (h0V (mem_singleton 0))
+  have hsub : Tendsto (fun i ↦ f i - u) l (𝓝 0) := sub_self u ▸ hf.sub_const u
+  filter_upwards [hsub.eventually hV] with i hi g
+  apply hWU
+  change ρ g (f i) - ρ g u ∈ W
+  rw [← map_sub]
+  exact hW₀W (hUV (mk_mem_prod (hU₁ (mem_univ g)) hi))
+
+end
+
+/-- A linear action on a space with the finest locally convex topology is jointly continuous
+once every orbit is finite and every orbit map is locally constant. -/
+private theorem continuous_action_finestLocallyConvex {U E : Type*}
+    [TopologicalSpace U] [AddCommGroup E] [Module ℂ E]
+    (L : U → FinestLocallyConvex E →ₗ[ℂ] FinestLocallyConvex E)
+    (hfin : ∀ x : FinestLocallyConvex E, (range fun g : U ↦ L g x).Finite)
+    (hloc : ∀ g₀ : U, ∀ x₀ : FinestLocallyConvex E, ∀ᶠ g in 𝓝 g₀, L g x₀ = L g₀ x₀) :
+    Continuous (fun z : U × FinestLocallyConvex E ↦ L z.1 z.2) := by
+  let W := FinestLocallyConvex E
+  have hW := finestLocallyConvex_withSeminorms E
+  have : IsTopologicalAddGroup W := hW.isTopologicalAddGroup
+  rw [continuous_iff_continuousAt]
+  rintro ⟨g₀, x₀⟩
+  rw [ContinuousAt, hW.tendsto_nhds]
+  intro p ε hε
+  let q (g : U) : Seminorm ℂ W := p.comp (L g)
+  have hq : BddAbove (range q) := by
+    apply Seminorm.bddAbove_range_iff.mpr
+    intro x
+    have h : (range fun g : U ↦ q g x).Finite :=
+      ((hfin x).image (p : W → ℝ)).subset (by rintro _ ⟨g, rfl⟩; exact ⟨L g x, ⟨g, rfl⟩, rfl⟩)
+    exact h.bddAbove
+  let Q : Seminorm ℂ W := ⨆ g : U, q g
+  have hQcont : Continuous (Q : W → ℝ) := hW.continuous_seminorm Q
+  have hEnbhd : {x : W | Q (x - x₀) < ε} ∈ 𝓝 x₀ := by
+    have h0 : ContinuousAt (fun x : W ↦ Q (x - x₀)) x₀ :=
+      (hQcont.comp (continuous_id.sub continuous_const)).continuousAt
+    exact h0.eventually_lt_const (by simpa using hε)
+  have hprod : {g : U | L g x₀ = L g₀ x₀} ×ˢ {x : W | Q (x - x₀) < ε} ∈ 𝓝 (g₀, x₀) := by
+    rw [nhds_prod_eq]
+    exact Filter.prod_mem_prod (hloc g₀ x₀) hEnbhd
+  filter_upwards [hprod] with ⟨g, x⟩ ⟨hg, hx⟩
+  change p (L g x - L g₀ x₀) < ε
+  rw [← hg, ← map_sub]
+  exact ((le_ciSup hq g : q g ≤ Q) (x - x₀)).trans_lt hx
+
+/-- Transport joint continuity of an action across an equality of topologies on the target space. -/
+private theorem continuous_action_of_top_eq {U E : Type*} [TopologicalSpace U]
+    {t₁ t₂ : TopologicalSpace E} (ht : t₁ = t₂) {f : U × E → E}
+    (hf : @Continuous (U × E) E (letI := t₂; inferInstance) t₂ f) :
+    @Continuous (U × E) E (letI := t₁; inferInstance) t₁ f := by
+  subst ht
+  exact hf
+
+/-- Completeness of `FinestLocallyConvex E` for its right additive uniformity. -/
+private theorem completeSpace_rightUniformSpace_finestLocallyConvex (E : Type*)
+    [AddCommGroup E] [Module ℂ E] :
+    @CompleteSpace (FinestLocallyConvex E)
+      (@IsTopologicalAddGroup.rightUniformSpace (FinestLocallyConvex E) _ _
+        (finestLocallyConvex_withSeminorms E).isTopologicalAddGroup) := by
+  have hu : (inferInstance : UniformSpace (FinestLocallyConvex E)) =
+      @IsTopologicalAddGroup.rightUniformSpace (FinestLocallyConvex E) _ _
+        (finestLocallyConvex_withSeminorms E).isTopologicalAddGroup :=
+    IsUniformAddGroup.rightUniformSpace_eq.symm
+  rw [← hu]
+  exact finestLocallyConvex_completeSpace
+
+/-- Transport completeness for the right additive uniformity across equal topologies. -/
+private theorem completeSpace_rightUniformSpace_congr {E : Type*} [AddCommGroup E]
+    {t₁ t₂ : TopologicalSpace E} (ht : t₁ = t₂)
+    (h₁ : @IsTopologicalAddGroup E t₁ _) (h₂ : @IsTopologicalAddGroup E t₂ _)
+    (hc : @CompleteSpace E (@IsTopologicalAddGroup.rightUniformSpace E _ t₂ h₂)) :
+    @CompleteSpace E (@IsTopologicalAddGroup.rightUniformSpace E _ t₁ h₁) := by
+  subst ht
+  convert hc
+
+/-- Transport completeness of a quotient's right additive uniformity across equal ambient topologies. -/
+private theorem quotient_complete_of_finestTopology {E : Type*} [AddCommGroup E] [Module ℂ E]
+    {t : TopologicalSpace E} (h : @IsTopologicalAddGroup E t _)
+    (ht : t = (inferInstance : TopologicalSpace (FinestLocallyConvex E)))
+    (V : Submodule ℂ E) :
+    @CompleteSpace (E ⧸ V) (@IsTopologicalAddGroup.rightUniformSpace (E ⧸ V) _
+      (letI := t; inferInstance) (letI := t; letI := h; inferInstance)) := by
+  let V' : Submodule ℂ (FinestLocallyConvex E) := V
+  have hF : @CompleteSpace (FinestLocallyConvex E ⧸ V')
+      (@IsTopologicalAddGroup.rightUniformSpace (FinestLocallyConvex E ⧸ V') _ _ _) :=
+    completeSpace_rightUniformSpace_congr
+      (finestLocallyConvex_quotient_topology (E := E) V') _
+      (finestLocallyConvex_withSeminorms (FinestLocallyConvex E ⧸ V')).isTopologicalAddGroup
+      (completeSpace_rightUniformSpace_finestLocallyConvex (FinestLocallyConvex E ⧸ V'))
+  have htr : ∀ {t₁ t₂ : TopologicalSpace E} (heq : t₁ = t₂)
+      (h₁ : @IsTopologicalAddGroup E t₁ _) (h₂ : @IsTopologicalAddGroup E t₂ _),
+      @CompleteSpace (E ⧸ V) (@IsTopologicalAddGroup.rightUniformSpace (E ⧸ V) _
+        (letI := t₂; inferInstance) (letI := t₂; letI := h₂; inferInstance)) →
+      @CompleteSpace (E ⧸ V) (@IsTopologicalAddGroup.rightUniformSpace (E ⧸ V) _
+        (letI := t₁; inferInstance) (letI := t₁; letI := h₁; inferInstance)) := by
+    rintro t₁ _ rfl h₁ h₂ hc
+    convert hc
+  exact htr ht h (finestLocallyConvex_withSeminorms E).isTopologicalAddGroup hF
+
+/-- Paper: Remark 2.1.2.12, p. 23. The integral units act jointly continuously on
+the local test space. -/
+theorem finitePlaceSchwartz_integralUnitAction_continuous (w : Places(F)) :
+    Continuous (fun z : ↥((w.adicCompletionIntegers F).units) × ℬ(w.adicCompletion F) ↦
+      schwartzBruhatUnitTranslate z.1.val z.2) := by
+  let K := w.adicCompletion F
+  let O := w.adicCompletionIntegers F
+  let U := ↥(O.units)
+  let E := ℬ(K)
+  have hC : IsCompact (O : Set K) :=
+    isCompact_iff_compactSpace.mpr (compactSpace_adicCompletionIntegers w)
+  have hinv_cont : Continuous (fun g : U ↦ (↑g.val⁻¹ : K)) :=
+    Units.continuous_coe_inv.comp continuous_subtype_val
+  let L (g : U) : FinestLocallyConvex E →ₗ[ℂ] FinestLocallyConvex E :=
+    { toFun := schwartzBruhatUnitTranslate g.val
+      map_add' := fun _ _ ↦ rfl
+      map_smul' := fun _ _ ↦ rfl }
+  refine continuous_action_of_top_eq (finitePlaceSchwartz_finestTopology F w)
+    (continuous_action_finestLocallyConvex L ?_ ?_)
+  · intro (f : E)
+    obtain ⟨hf, hc⟩ := (mem_finitePlaceSchwartz_iff F w _).mp ⟨f, fun _ ↦ rfl⟩
+    refine (finite_unit_dilates (O : Set K) hC f hf hc).subset ?_
+    rintro _ ⟨g, rfl⟩
+    exact ⟨⟨g.val, g.property.1, g.property.2⟩, rfl⟩
+  · intro g₀ (f₀ : E)
+    let F₀ : K → ℂ := fun x ↦ f₀ (Multiplicative.ofAdd x)
+    obtain ⟨hF₀, hC₀⟩ := (mem_finitePlaceSchwartz_iff F w F₀).mp ⟨f₀, fun _ ↦ rfl⟩
+    let D : Set K := Set.image2 (· * ·) (O : Set K) (tsupport F₀)
+    have hD : IsCompact D := hC.mul hC₀
+    have hzero (g : U) (x : K) (hx : x ∉ D) :
+        schwartzBruhatUnitTranslate g.val f₀ (Multiplicative.ofAdd x) = 0 := by
+      apply notMem_support.mp
+      intro hs
+      apply hx
+      refine ⟨g.val, g.property.1, (↑g.val⁻¹ : K) * x, subset_tsupport F₀ hs, ?_⟩
+      simp
+    let W : Set (K × K) := {z | F₀ (z.1 * z.2) = F₀ ((↑g₀.val⁻¹ : K) * z.2)}
+    have hW : IsOpen W :=
+      ((hF₀.comp_continuous continuous_mul).prodMk
+        (hF₀.comp_continuous (continuous_const.mul continuous_snd))) {q | q.1 = q.2}
+    obtain ⟨V₁, V₂, hV₁open, _, hg₀V₁, hDV₂, hV₁₂⟩ :=
+      generalized_tube_lemma (isCompact_singleton (x := (↑g₀.val⁻¹ : K))) hD hW
+        (by rintro ⟨_, y⟩ ⟨rfl, _⟩; rfl)
+    filter_upwards [(hV₁open.preimage hinv_cont).mem_nhds (hg₀V₁ (mem_singleton _))] with g hg
+    apply SchwartzBruhat.ext
+    intro x
+    by_cases hx : x.toAdd ∈ D
+    · exact hV₁₂ (mk_mem_prod hg (hDV₂ hx))
+    · exact (hzero g x.toAdd hx).trans (hzero g₀ x.toAdd hx).symm
+
+/-- Paper: Remark 2.1.2.12, p. 23. A quotient of the local test space is complete
+because every linear subspace is closed and complemented. -/
+theorem finitePlaceSchwartz_quotient_complete (w : Places(F)) (V : Submodule ℂ ℬ(w.adicCompletion F)) :
+    @CompleteSpace (ℬ(w.adicCompletion F) ⧸ V) (IsTopologicalAddGroup.rightUniformSpace _) :=
+  quotient_complete_of_finestTopology inferInstance (finitePlaceSchwartz_finestTopology F w) V
+
+/-- Paper: Remark 2.1.2.12, p. 23. On the quotient by an invariant local subspace,
+the dilation action is induced on representatives and is jointly continuous. -/
+theorem finitePlaceSchwartz_integralUnitAction_quotient (w : Places(F))
+    (V : Submodule ℂ ℬ(w.adicCompletion F))
+    (hV : ∀ g : ↥((w.adicCompletionIntegers F).units), ∀ f ∈ V,
+      schwartzBruhatUnitTranslate g.val f ∈ V) :
+    let Q := ℬ(w.adicCompletion F) ⧸ V
+    ∃ ρ : ↥((w.adicCompletionIntegers F).units) →* (Q →L[ℂ] Q),
+      Continuous (fun z : ↥((w.adicCompletionIntegers F).units) × (ℬ(w.adicCompletion F) ⧸ V) ↦
+        ρ z.1 z.2) ∧ ∀ g f, ρ g (V.mkQ f) = V.mkQ (schwartzBruhatUnitTranslate g.val f) := by
+  let U := ↥((w.adicCompletionIntegers F).units)
+  let E := ℬ(w.adicCompletion F)
+  let Q := E ⧸ V
+  have hact : Continuous (fun z : U × E ↦ schwartzBruhatUnitTranslate z.1.val z.2) :=
+    finitePlaceSchwartz_integralUnitAction_continuous F w
+  let T (g : U) : E →ₗ[ℂ] E :=
+    { toFun := schwartzBruhatUnitTranslate g.val
+      map_add' := fun _ _ ↦ rfl
+      map_smul' := fun _ _ ↦ rfl }
+  have hTcont (g : U) : Continuous (T g) :=
+    hact.comp (continuous_const.prodMk continuous_id)
+  let ρL (g : U) : Q →ₗ[ℂ] Q := Submodule.mapQ V V (T g) (fun f hf ↦ hV g f hf)
+  have hρcont (g : U) : Continuous (ρL g) := by
+    rw [(V.isOpenQuotientMap_mkQ.isQuotientMap).continuous_iff]
+    exact (V.isOpenQuotientMap_mkQ.continuous).comp (hTcont g)
+  let ρCLM (g : U) : Q →L[ℂ] Q := ⟨ρL g, hρcont g⟩
+  let ρ : U →* (Q →L[ℂ] Q) :=
+    { toFun := ρCLM
+      map_one' := by
+        ext ⟨x⟩
+        change V.mkQ (schwartzBruhatUnitTranslate (1 : (w.adicCompletion F)ˣ) x) = V.mkQ x
+        congr 1
+        ext y
+        change x (Multiplicative.ofAdd (1 * y.toAdd)) = x y
+        simp
+      map_mul' := fun g₁ g₂ ↦ by
+        ext ⟨x⟩
+        change V.mkQ (schwartzBruhatUnitTranslate (g₁.val * g₂.val) x) =
+          V.mkQ (schwartzBruhatUnitTranslate g₁.val (schwartzBruhatUnitTranslate g₂.val x))
+        congr 1
+        ext y
+        change x (Multiplicative.ofAdd (((↑(g₁.val * g₂.val)⁻¹ : w.adicCompletion F) * y.toAdd))) =
+          x (Multiplicative.ofAdd ((↑g₂.val⁻¹ : w.adicCompletion F) *
+            ((↑g₁.val⁻¹ : w.adicCompletion F) * y.toAdd)))
+        simp [mul_inv_rev, mul_assoc] }
+  refine ⟨ρ, ?_, fun g f ↦ rfl⟩
+  have hq : Topology.IsQuotientMap (Prod.map (id : U → U) (V.mkQ : E → Q)) :=
+    (IsOpenMap.id.prodMap V.isOpenQuotientMap_mkQ.isOpenMap).isQuotientMap
+      (continuous_id.prodMap V.isOpenQuotientMap_mkQ.continuous)
+      (surjective_id.prodMap V.mkQ_surjective)
+  rw [hq.continuous_iff]
+  exact V.isOpenQuotientMap_mkQ.continuous.comp hact
+
+section
+
+variable (S : Finset (Places(F)))
+
+/-- Paper: Remark 2.1.2.12, p. 23. The integral unit group of the adelic tail
+consists of the units integral, with integral inverse, at every remaining place. -/
+def finiteAdeleTailIntegralUnits : Subgroup (FiniteAdeleTail F S)ˣ :=
+  ⨅ w : {w : Places(F) // w ∉ S}, (w.val.adicCompletionIntegers F).units.comap
+    (Units.map (RestrictedProduct.evalRingHom
+      (fun v : {v : Places(F) // v ∉ S} ↦ v.val.adicCompletion F) w).toMonoidHom)
+
+/-- Paper: Remark 2.1.2.12, p. 23. Membership tests both coordinates of a unit
+at every place of the tail. -/
+theorem mem_finiteAdeleTailIntegralUnits_iff (g : (FiniteAdeleTail F S)ˣ) :
+    g ∈ finiteAdeleTailIntegralUnits F S ↔ ∀ w,
+      g.val w ∈ w.val.adicCompletionIntegers F ∧ g.inv w ∈ w.val.adicCompletionIntegers F := by
+  unfold finiteAdeleTailIntegralUnits
+  simp only [Subgroup.mem_iInf, Subgroup.mem_comap]
+  refine forall_congr' fun w ↦ ?_
+  rw [Submonoid.mem_units_iff, ← map_inv, Units.coe_map, Units.coe_map]
+  rfl
+
+local notation "Uₜ" => (finiteAdeleTailIntegralUnits F S)
+
+/-- Paper: Remark 2.1.2.12, p. 23. The integral units of the tail form a compact
+group in the topology induced from the tail units. -/
+theorem finiteAdeleTailIntegralUnits_compactSpace : CompactSpace Uₜ := by
+  let K := FiniteAdeleTail F S
+  let : IsTopologicalRing K :=
+    RestrictedProduct.isTopologicalRing (fun w : {w // w ∉ S} ↦ w.val.adicCompletion F)
+  let : T2Space K := inferInstanceAs (T2Space (Πʳ w : {w : Places(F) // w ∉ S},
+    [w.val.adicCompletion F, w.val.adicCompletionIntegers F]))
+  let C : Set K := {x | ∀ w, x w ∈ w.val.adicCompletionIntegers F}
+  have hC : IsCompact C := finiteAdeleTail_isCompact_integral F S
+  have hset : (Uₜ : Set Kˣ) =
+      Units.embedProduct K ⁻¹' (C ×ˢ (MulOpposite.opHomeomorph '' C)) := by
+    ext g
+    change g ∈ finiteAdeleTailIntegralUnits F S ↔ _
+    rw [mem_finiteAdeleTailIntegralUnits_iff, forall_and]
+    simp only [Set.mem_preimage, Set.mem_prod, Units.embedProduct_apply, Set.mem_image,
+      MulOpposite.opHomeomorph_apply, MulOpposite.op_inj, exists_eq_right, C, Set.mem_ofPred_eq]
+    rfl
+  refine isCompact_iff_compactSpace.mp ?_
+  change IsCompact (Uₜ : Set Kˣ)
+  rw [hset]
+  exact Units.isClosedEmbedding_embedProduct.isCompact_preimage
+    (hC.prod (hC.image MulOpposite.opHomeomorph.continuous))
+
+/-- Paper: Remark 2.1.2.12, p. 23. The product of the integral unit groups acts
+jointly continuously on the complementary tail test space. -/
+theorem finiteAdeleTailSchwartz_integralUnitAction_continuous :
+    Continuous (fun z : Uₜ × ℬ(FiniteAdeleTail F S) ↦ schwartzBruhatUnitTranslate z.1.val z.2) := by
+  let K := FiniteAdeleTail F S
+  let : IsTopologicalRing K :=
+    RestrictedProduct.isTopologicalRing (fun w : {w // w ∉ S} ↦ w.val.adicCompletion F)
+  let : T2Space (Multiplicative K) := inferInstanceAs (T2Space (Πʳ w : {w : Places(F) // w ∉ S},
+    [w.val.adicCompletion F, w.val.adicCompletionIntegers F]))
+  let : TotallyDisconnectedSpace (Multiplicative K) :=
+    ⟨isTotallyDisconnected_of_image
+      (RestrictedProduct.continuous_coe.comp continuous_toAdd).continuousOn
+      (DFunLike.coe_injective.comp Multiplicative.toAdd.injective)
+      (isTotallyDisconnected_of_totallyDisconnectedSpace _)⟩
+  let C : Set K := {x | ∀ w, x w ∈ w.val.adicCompletionIntegers F}
+  have hC : IsCompact C := finiteAdeleTail_isCompact_integral F S
+  let U := ↥Uₜ
+  let E := ℬ(K)
+  have hinv_cont : Continuous (fun g : U ↦ (↑g.val⁻¹ : K)) :=
+    Units.continuous_coe_inv.comp continuous_subtype_val
+  let L (g : U) : FinestLocallyConvex E →ₗ[ℂ] FinestLocallyConvex E :=
+    { toFun := schwartzBruhatUnitTranslate g.val
+      map_add' := fun _ _ ↦ rfl
+      map_smul' := fun _ _ ↦ rfl }
+  refine continuous_action_of_top_eq (finiteProduct_tailSchwartz_finestTopology F ∅ S).2
+    (continuous_action_finestLocallyConvex L ?_ ?_)
+  · intro (f : E)
+    obtain ⟨hf, hc⟩ :=
+      schwartzBruhat_locallyConstant_compactSupport (finiteAdeleTail_compact_subset_subgroup F S) f
+    refine (finite_unit_dilates C hC f hf hc).subset ?_
+    rintro _ ⟨g, rfl⟩
+    have hg := (mem_finiteAdeleTailIntegralUnits_iff F S g.val).mp g.property
+    exact ⟨⟨g.val, fun w ↦ (hg w).1, fun w ↦ (hg w).2⟩, rfl⟩
+  · intro g₀ (f₀ : E)
+    let F₀ : K → ℂ := fun x ↦ f₀ (Multiplicative.ofAdd x)
+    obtain ⟨(hF₀ : IsLocallyConstant F₀), (hC₀ : HasCompactSupport F₀)⟩ :=
+      schwartzBruhat_locallyConstant_compactSupport (finiteAdeleTail_compact_subset_subgroup F S) f₀
+    let D : Set K := Set.image2 (· * ·) C (tsupport F₀)
+    have hD : IsCompact D := hC.mul hC₀
+    have hzero (g : U) (x : K) (hx : x ∉ D) :
+        schwartzBruhatUnitTranslate g.val f₀ (Multiplicative.ofAdd x) = 0 := by
+      apply notMem_support.mp
+      intro hs
+      apply hx
+      have hg := (mem_finiteAdeleTailIntegralUnits_iff F S g.val).mp g.property
+      refine ⟨g.val, fun w ↦ (hg w).1, (↑g.val⁻¹ : K) * x, subset_tsupport F₀ hs, ?_⟩
+      simp
+    let W : Set (K × K) := {z | F₀ (z.1 * z.2) = F₀ ((↑g₀.val⁻¹ : K) * z.2)}
+    have hW : IsOpen W :=
+      ((hF₀.comp_continuous continuous_mul).prodMk
+        (hF₀.comp_continuous (continuous_const.mul continuous_snd))) {q | q.1 = q.2}
+    obtain ⟨V₁, V₂, hV₁open, _, hg₀V₁, hDV₂, hV₁₂⟩ :=
+      generalized_tube_lemma (isCompact_singleton (x := (↑g₀.val⁻¹ : K))) hD hW
+        (by rintro ⟨_, y⟩ ⟨rfl, _⟩; rfl)
+    filter_upwards [(hV₁open.preimage hinv_cont).mem_nhds (hg₀V₁ (mem_singleton _))] with g hg
+    apply SchwartzBruhat.ext
+    intro x
+    by_cases hx : x.toAdd ∈ D
+    · exact hV₁₂ (mk_mem_prod hg (hDV₂ hx))
+    · exact (hzero g x.toAdd hx).trans (hzero g₀ x.toAdd hx).symm
+
+/-- Paper: Remark 2.1.2.12, p. 23. The tail test space has complete quotients
+by its closed complemented subspaces. -/
+theorem finiteAdeleTailSchwartz_quotient_complete (V : Submodule ℂ ℬ(FiniteAdeleTail F S)) :
+    @CompleteSpace (ℬ(FiniteAdeleTail F S) ⧸ V) (IsTopologicalAddGroup.rightUniformSpace _) :=
+  quotient_complete_of_finestTopology inferInstance
+    (finiteProduct_tailSchwartz_finestTopology F ∅ S).2 V
+
+/-- Paper: Remark 2.1.2.12, p. 23. On the tail quotient by any invariant subspace,
+unit dilation descends to continuous linear maps and the action is jointly continuous. -/
+theorem finiteAdeleTailSchwartz_integralUnitAction_quotient
+    (V : Submodule ℂ ℬ(FiniteAdeleTail F S))
+    (hV : ∀ g : Uₜ, ∀ f ∈ V, schwartzBruhatUnitTranslate g.val f ∈ V) :
+    let Q := ℬ(FiniteAdeleTail F S) ⧸ V
+    ∃ ρ : Uₜ →* (Q →L[ℂ] Q),
+      Continuous (fun z : Uₜ × (ℬ(FiniteAdeleTail F S) ⧸ V) ↦ ρ z.1 z.2) ∧
+        ∀ g f, ρ g (V.mkQ f) = V.mkQ (schwartzBruhatUnitTranslate g.val f) := by
+  let K := FiniteAdeleTail F S
+  let : IsTopologicalRing K :=
+    RestrictedProduct.isTopologicalRing (fun w : {w // w ∉ S} ↦ w.val.adicCompletion F)
+  let U := ↥Uₜ
+  let E := ℬ(K)
+  let Q := E ⧸ V
+  have hact : Continuous (fun z : U × E ↦ schwartzBruhatUnitTranslate z.1.val z.2) :=
+    finiteAdeleTailSchwartz_integralUnitAction_continuous F S
+  let T (g : U) : E →ₗ[ℂ] E :=
+    { toFun := schwartzBruhatUnitTranslate g.val
+      map_add' := fun _ _ ↦ rfl
+      map_smul' := fun _ _ ↦ rfl }
+  have hTcont (g : U) : Continuous (T g) :=
+    hact.comp (continuous_const.prodMk continuous_id)
+  let ρL (g : U) : Q →ₗ[ℂ] Q := Submodule.mapQ V V (T g) (fun f hf ↦ hV g f hf)
+  have hρcont (g : U) : Continuous (ρL g) := by
+    rw [(V.isOpenQuotientMap_mkQ.isQuotientMap).continuous_iff]
+    exact (V.isOpenQuotientMap_mkQ.continuous).comp (hTcont g)
+  let ρCLM (g : U) : Q →L[ℂ] Q := ⟨ρL g, hρcont g⟩
+  let ρ : U →* (Q →L[ℂ] Q) :=
+    { toFun := ρCLM
+      map_one' := by
+        ext ⟨x⟩
+        change V.mkQ (schwartzBruhatUnitTranslate (1 : Kˣ) x) = V.mkQ x
+        congr 1
+        ext y
+        change x (Multiplicative.ofAdd (1 * y.toAdd)) = x y
+        simp
+      map_mul' := fun g₁ g₂ ↦ by
+        ext ⟨x⟩
+        change V.mkQ (schwartzBruhatUnitTranslate (g₁.val * g₂.val) x) =
+          V.mkQ (schwartzBruhatUnitTranslate g₁.val (schwartzBruhatUnitTranslate g₂.val x))
+        congr 1
+        ext y
+        change x (Multiplicative.ofAdd ((↑(g₁.val * g₂.val)⁻¹ : K) * y.toAdd)) =
+          x (Multiplicative.ofAdd ((↑g₂.val⁻¹ : K) * ((↑g₁.val⁻¹ : K) * y.toAdd)))
+        simp [mul_inv_rev, mul_assoc] }
+  refine ⟨ρ, ?_, fun g f ↦ rfl⟩
+  have hq : Topology.IsQuotientMap (Prod.map (id : U → U) (V.mkQ : E → Q)) :=
+    (IsOpenMap.id.prodMap V.isOpenQuotientMap_mkQ.isOpenMap).isQuotientMap
+      (continuous_id.prodMap V.isOpenQuotientMap_mkQ.continuous)
+      (surjective_id.prodMap V.mkQ_surjective)
+  rw [hq.continuous_iff]
+  exact V.isOpenQuotientMap_mkQ.continuous.comp hact
+
+end
+
+-- Completeness and uniform convergence of the quotient orbits give the hypotheses
+-- of the compact-group averaging lemma in §7.3.3.
 
 end FinitePlaces
 
@@ -4643,58 +7248,6 @@ private theorem schwartzBruhat_strictLF_of_secondCountable {G : Type*}
     have hc := hseq.choose_spec.2 b.1
     exact ⟨hc.choose, hfac b (s hc.choose) hc.choose_spec⟩
 
-/-- Paper: Lemma 2.1.3.2(1), p. 68. The finite and global adelic Schwartz–Bruhat
-spaces are strict LF-spaces.
-Deviation: The nuclearity statements below imply that every strict Fréchet
-presentation has nuclear stages by Remark C.1.5.12. -/
-theorem adeleSchwartz_strictLF :
-    IsStrictLFSpace ℬ(𝔸ᶠ[F]) ∧ IsStrictLFSpace ℬ(𝔸[F]) := by
-  exact ⟨schwartzBruhat_strictLF_of_secondCountable, schwartzBruhat_strictLF_of_secondCountable⟩
-
-/-- A seminorm on the adelic Schwartz–Bruhat space is continuous if it is bounded
-on every von Neumann bounded set. -/
-theorem adeleSchwartz_bornological :
-    ∀ p : Seminorm ℂ ℬ(𝔸[F]),
-      (∀ B : Set ℬ(𝔸[F]), IsVonNBounded ℂ B → BddAbove (p '' B)) → Continuous p :=
-  schwartzBruhat_bornological (G := Multiplicative 𝔸[F])
-
-/-- Paper: Lemma 2.1.3.2(1), p. 68. The finite and global adelic Schwartz–Bruhat
-spaces are complete. -/
-theorem adeleSchwartz_complete :
-    CompleteSpace ℬ(𝔸ᶠ[F]) ∧ CompleteSpace ℬ(𝔸[F]) := by
-  exact ⟨schwartzBruhat_complete, schwartzBruhat_complete⟩
-
-/-- Paper: Lemma 2.1.3.2(1), p. 68. The finite and global adelic Schwartz–Bruhat
-spaces are Hausdorff, locally convex and nuclear. -/
-theorem adeleSchwartz_nuclear :
-    IsNuclearTVS.{v} ℬ(𝔸ᶠ[F]) ∧ IsNuclearTVS.{v} ℬ(𝔸[F]) := by
-  exact ⟨schwartzBruhat_nuclear, schwartzBruhat_nuclear⟩
-
-/-- Paper: Lemma 2.1.3.2(1), p. 68. Both adelic Schwartz–Bruhat spaces are Montel. -/
-theorem adeleSchwartz_montel :
-    (BarrelledSpace ℂ ℬ(𝔸ᶠ[F]) ∧ MontelSpace ℂ ℬ(𝔸ᶠ[F])) ∧
-      (BarrelledSpace ℂ ℬ(𝔸[F]) ∧ MontelSpace ℂ ℬ(𝔸[F])) := by
-  exact ⟨⟨schwartzBruhat_barrelled, schwartzBruhat_montel⟩, ⟨schwartzBruhat_barrelled, schwartzBruhat_montel⟩⟩
-
-/-- Paper: Lemma 2.1.3.2(1), p. 68. Both adelic strong duals are complete. -/
-theorem adeleSchwartz_strongDual_complete :
-    CompleteSpace (StrongDual ℂ ℬ(𝔸ᶠ[F])) ∧
-      CompleteSpace (StrongDual ℂ ℬ(𝔸[F])) := by
-  exact ⟨schwartzBruhat_strongDual_complete, schwartzBruhat_strongDual_complete⟩
-
-/-- Paper: Lemma 2.1.3.2(1), p. 68. Both adelic strong duals are Hausdorff,
-locally convex and nuclear. -/
-theorem adeleSchwartz_strongDual_nuclear :
-    IsNuclearTVS.{v} (StrongDual ℂ ℬ(𝔸ᶠ[F])) ∧
-      IsNuclearTVS.{v} (StrongDual ℂ ℬ(𝔸[F])) := by
-  exact ⟨schwartzBruhat_strongDual_nuclear, schwartzBruhat_strongDual_nuclear⟩
-
-/-- Paper: Lemma 2.1.3.2(1), p. 68. Both adelic strong duals are Montel. -/
-theorem adeleSchwartz_strongDual_montel :
-    (BarrelledSpace ℂ (StrongDual ℂ ℬ(𝔸ᶠ[F])) ∧ MontelSpace ℂ (StrongDual ℂ ℬ(𝔸ᶠ[F]))) ∧
-      (BarrelledSpace ℂ (StrongDual ℂ ℬ(𝔸[F])) ∧ MontelSpace ℂ (StrongDual ℂ ℬ(𝔸[F]))) := by
-  exact ⟨⟨schwartzBruhat_strongDual_barrelled, schwartzBruhat_strongDual_montel⟩, ⟨schwartzBruhat_strongDual_barrelled, schwartzBruhat_strongDual_montel⟩⟩
-
 private def schwartzBruhatPullbackLinear {X Y : Type*} [CommGroup X] [CommGroup Y] [TopologicalSpace X] [TopologicalSpace Y]
       [IsTopologicalGroup X] [IsTopologicalGroup Y] (d : X ≃ₜ* Y) :
       SchwartzBruhat Y →ₗ[ℂ] SchwartzBruhat X :=
@@ -4738,14 +7291,6 @@ private def finiteAdeleSchwartzEquivTail :
     ⟨d.toAddEquiv.toMultiplicative, hd.continuous, hd.homeomorph.symm.continuous.congr
       fun x ↦ d.injective (hd.homeomorph.apply_symm_apply x |>.trans (d.apply_symm_apply x).symm)⟩
   exact schwartzBruhatPullbackEquiv e
-
-/-- Paper: Lemma 2.1.3.2(1), p. 68. The strong dual of the finite adelic
-Schwartz–Bruhat space is Fréchet. -/
-theorem finiteAdeleSchwartz_strongDual_frechet :
-    IsFrechetTVS (StrongDual ℂ ℬ(𝔸ᶠ[F])) := by
-  let u := (finiteAdeleSchwartzEquivTail F).symm
-  exact frechet_of_equiv (u.arrowCongr (ContinuousLinearEquiv.refl ℂ ℂ))
-    (finiteProduct_tailSchwartz_strongDual_frechet F ∅ ∅).2
 
 /-- The empty-tail reindexing transports the countable rank and continuity of
 all seminorms to the finite adele ring. -/
@@ -4949,7 +7494,1209 @@ private theorem schwartzBruhat_kernel_of_finest {G H K : Type*}
   exact (congrArg (fun t : SchwartzBruhat (G × H) ↦ t (d x)) (hn.choose_spec _)).trans
     (hk.choose_spec f g (d x).1 (d x).2)
 
-/-- Paper: Lemma 2.1.3.2(2), p. 68. The canonical map from the uncompleted
+/-- Finite adelic test functions are locally constant with compact support. -/
+private theorem finiteAdele_locallyConstant_compactSupport (f : ℬ(𝔸ᶠ[F])) :
+    IsLocallyConstant (fun x : 𝔸ᶠ[F] ↦ f (Multiplicative.ofAdd x)) ∧
+      HasCompactSupport (fun x : 𝔸ᶠ[F] ↦ f (Multiplicative.ofAdd x)) := by
+  let : TotallyDisconnectedSpace (Multiplicative 𝔸ᶠ[F]) :=
+    ⟨isTotallyDisconnected_of_image
+      (RestrictedProduct.continuous_coe.comp continuous_toAdd).continuousOn
+      (DFunLike.coe_injective.comp Multiplicative.toAdd.injective)
+      (isTotallyDisconnected_of_totallyDisconnectedSpace _)⟩
+  apply schwartzBruhat_locallyConstant_compactSupport _ f
+  intro C hC
+  have h := finiteAdeleTail_empty F
+  let d := h.choose
+  have hd := h.choose_spec.1
+  let e := d.toAddEquiv.toMultiplicative
+  have he : @IsHomeomorph (Multiplicative (FiniteAdeleTail F ∅)) (Multiplicative 𝔸ᶠ[F]) _ _ e := hd
+  obtain ⟨L, hL, hsub⟩ := finiteAdeleTail_compact_subset_subgroup F ∅ (e ⁻¹' C)
+    (he.homeomorph.isCompact_preimage.mpr hC)
+  refine ⟨L.map e.toMonoidHom, hL.image he.continuous, fun x hx ↦ ?_⟩
+  exact ⟨e.symm x, hsub (show e (e.symm x) ∈ C from (e.apply_symm_apply x).symm ▸ hx), e.apply_symm_apply x⟩
+
+/-- Representatives of the finitely many support cosets give a finite indicator
+expansion when translating within the subgroup fixes values on the support. -/
+private theorem sum_quotient_indicators {X : Type*} [AddCommGroup X] [TopologicalSpace X]
+    [IsTopologicalAddGroup X] (g : X → ℂ) (hc : HasCompactSupport g) (L : AddSubgroup X)
+    (ho : IsOpen (L : Set X)) (hinv : ∀ x ∈ tsupport g, ∀ y ∈ L, g (x + y) = g x) :
+    ∃ (n : ℕ) (a : Fin n → X), ∀ x, g x =
+      ∑ i, g (a i) * Set.indicator {z : X | z - a i ∈ L} (fun _ ↦ (1 : ℂ)) x := by
+  classical
+  let q : X → X ⧸ L := QuotientAddGroup.mk
+  let : DiscreteTopology (X ⧸ L) := QuotientAddGroup.discreteTopology ho
+  let A := q '' tsupport g
+  have hfinite : A.Finite := (hc.image QuotientAddGroup.continuous_mk).finite_of_discrete
+  let : Fintype A := hfinite.fintype
+  let e := (Fintype.equivFin A).symm
+  let a (i : Fin (Fintype.card A)) : X := (e i).property.choose
+  have ha (i : Fin (Fintype.card A)) : a i ∈ tsupport g ∧ q (a i) = (e i).val :=
+    (e i).property.choose_spec
+  have hfiber (x y : X) : x-y ∈ L ↔ q x = q y := QuotientAddGroup.eq_iff_sub_mem.symm
+  refine ⟨_, a, fun x ↦ ?_⟩
+  simp only [Set.indicator, Set.mem_ofPred_eq, hfiber, fun i ↦ (ha i).2]
+  by_cases hx : q x ∈ A
+  · let i := e.symm ⟨q x, hx⟩
+    have hi : (e i).val = q x := congrArg Subtype.val (e.apply_symm_apply ⟨q x, hx⟩)
+    rw [Finset.sum_eq_single_of_mem i (Finset.mem_univ _)]
+    · rw [ite_eq_left hi.symm, mul_one]
+      have hmem := (hfiber x (a i)).mpr (hi.symm.trans (ha i).2.symm)
+      simpa only [add_sub_cancel] using hinv (a i) (ha i).1 (x-a i) hmem
+    · intro j _ hj
+      have hne : q x ≠ (e j).val := fun h ↦ hj (e.injective (Subtype.ext (h.symm.trans hi.symm)))
+      rw [ite_eq_right hne, mul_zero]
+  · have hgx : g x = 0 := notMem_support.mp fun hs ↦ hx ⟨x, subset_tsupport g hs, rfl⟩
+    rw [hgx]
+    symm
+    apply Finset.sum_eq_zero
+    intro i _
+    have hne : q x ≠ (e i).val := fun h ↦ hx (h.symm ▸ (e i).property)
+    rw [ite_eq_right hne, mul_zero]
+
+private theorem locallyConstant_fix_support {X : Type*} [AddCommGroup X] [TopologicalSpace X]
+    [IsTopologicalAddGroup X] {u : X → ℂ} (hl : IsLocallyConstant u) (hc : HasCompactSupport u) :
+    ∃ V ∈ 𝓝 (0 : X), ∀ x ∈ tsupport u, ∀ y ∈ V, u (x+y) = u x := by
+  have hopen : IsOpen {p : X × X | u (p.1 + p.2) = u p.1} :=
+    ((hl.comp_continuous continuous_add).prodMk (hl.comp_continuous continuous_fst)) {z | z.1 = z.2}
+  obtain ⟨U,V,_,ho,hU,hV,hUV⟩ := generalized_tube_lemma hc (isCompact_singleton (x := (0 : X))) hopen
+    (show tsupport u ×ˢ {0} ⊆ _ by rintro ⟨x, y⟩ ⟨_, rfl⟩; exact congrArg u (add_zero x))
+  exact ⟨V, ho.mem_nhds (hV rfl), fun x hx y hy ↦ hUV (mk_mem_prod (hU hx) hy)⟩
+
+/-- Integral finite adeles form a compact set. -/
+private theorem finiteAdele_isCompact_integral :
+    IsCompact {x : 𝔸ᶠ[F] | ∀ v, x v ∈ v.adicCompletionIntegers F} := by
+  let (v : Places(F)) : CompactSpace (v.adicCompletionIntegers F) :=
+    compactSpace_adicCompletionIntegers v
+  let K (v : Places(F)) := v.adicCompletion F
+  let A (v : Places(F)) : Set (K v) := (v.adicCompletionIntegers F : Set (K v))
+  let J := Πʳ v, [K v, A v]_[𝓟 (univ : Set (Places(F)))]
+  have hu : Filter.cofinite ≤ 𝓟 (univ : Set (Places(F))) := by rw [principal_univ]; exact le_top
+  let j₀ (a : ∀ v : Places(F), v.adicCompletionIntegers F) : J :=
+    ⟨fun v ↦ (a v).val, Filter.eventually_principal.mpr fun v _ ↦ (a v).property⟩
+  have hj₀ : Continuous j₀ :=
+    (RestrictedProduct.isEmbedding_coe_of_principal (R := K) (A := A)).continuous_iff.mpr
+      (continuous_pi fun v ↦ continuous_subtype_val.comp (continuous_apply v))
+  let j : (∀ v : Places(F), v.adicCompletionIntegers F) → 𝔸ᶠ[F] :=
+    RestrictedProduct.inclusion K A hu ∘ j₀
+  have hj : Continuous j := (RestrictedProduct.continuous_inclusion hu).comp hj₀
+  convert isCompact_range hj using 1
+  ext x
+  exact ⟨fun hx ↦ ⟨fun v ↦ ⟨x v, hx v⟩, rfl⟩, fun ⟨a, ha⟩ v ↦ ha ▸ (a v).property⟩
+
+/-- Positive integral multiples of the integral finite adeles form a zero-neighborhood basis. -/
+private theorem finiteAdele_nat_nhds_zero_hasBasis :
+    (𝓝 (0 : 𝔸ᶠ[F])).HasBasis (fun n : ℕ ↦ 0 < n) (fun n ↦
+      (fun x : 𝔸ᶠ[F] ↦ n • x) '' {x | ∀ v, x v ∈ v.adicCompletionIntegers F}) := by
+  classical
+  let : Fact (∀ w : Places(F), IsOpen (w.adicCompletionIntegers F : Set (w.adicCompletion F))) :=
+    ⟨fun _ ↦ Valued.isOpen_valuationSubring _⟩
+  let : IsTopologicalRing 𝔸ᶠ[F] := RestrictedProduct.isTopologicalRing _
+  let Ohat : Set 𝔸ᶠ[F] := {x | ∀ v, x v ∈ v.adicCompletionIntegers F}
+  have hOhat : IsOpen Ohat :=
+    RestrictedProduct.isOpen_forall_mem fun v ↦ Valued.isOpen_valuationSubring _
+  rw [Filter.hasBasis_iff]
+  intro U
+  constructor
+  · intro hU
+    let K (v : Places(F)) := v.adicCompletion F
+    let A (v : Places(F)) : Set (K v) := (v.adicCompletionIntegers F : Set (K v))
+    let J := Πʳ v, [K v, A v]_[𝓟 (univ : Set (Places(F)))]
+    have hu : Filter.cofinite ≤ 𝓟 (univ : Set (Places(F))) := by
+      rw [principal_univ]; exact le_top
+    let i : J → 𝔸ᶠ[F] := RestrictedProduct.inclusion K A hu
+    have hz : i 0 = 0 := by ext; rfl
+    have hpre : i ⁻¹' U ∈ 𝓝 (0 : J) :=
+      (RestrictedProduct.continuous_inclusion hu).continuousAt.preimage_mem_nhds
+        (show U ∈ 𝓝 (i 0) by rw [hz]; exact hU)
+    rw [(RestrictedProduct.isEmbedding_coe_of_principal (R := K) (A := A)).nhds_eq_comap] at hpre
+    obtain ⟨W, hW, hWU⟩ := Filter.mem_comap.mp hpre
+    rw [nhds_pi] at hW
+    obtain ⟨I, hI, t, ht, hsub⟩ := Filter.mem_pi.mp hW
+    have hex (v : Places(F)) : ∃ k : ℕ, ∀ x : v.adicCompletionIntegers F, ∀ m : ℕ,
+        ((v.asIdeal.absNorm ^ k * m : ℕ) : v.adicCompletion F) * x.val ∈ t v := by
+      obtain ⟨r, hr, hrt⟩ := Metric.mem_nhds_iff.mp (ht v)
+      have hnorm_lt : ‖(v.asIdeal.absNorm : v.adicCompletion F)‖ < 1 := by
+        have hmem : (v.asIdeal.absNorm : 𝓞 F) ∈ v.asIdeal := Ideal.absNorm_mem v.asIdeal
+        have hlt := (FinitePlace.norm_lt_one_iff_mem F (v := v) (v.asIdeal.absNorm : 𝓞 F)).mpr hmem
+        simpa only [map_natCast] using hlt
+      have htend : Tendsto (fun k : ℕ ↦ ‖(v.asIdeal.absNorm : v.adicCompletion F)‖ ^ k) atTop (𝓝 0) :=
+        tendsto_pow_atTop_nhds_zero_of_lt_one (norm_nonneg _) hnorm_lt
+      obtain ⟨k, hk⟩ := (htend.eventually (gt_mem_nhds hr)).exists
+      refine ⟨k, fun x m ↦ hrt ?_⟩
+      change dist (((v.asIdeal.absNorm ^ k * m : ℕ) : v.adicCompletion F) * x.val) 0 < r
+      rw [dist_zero_right]
+      have hm : ‖(m : v.adicCompletion F)‖ ≤ 1 := by
+        simpa only [map_natCast] using FinitePlace.norm_le_one F (v := v) (m : 𝓞 F)
+      have hx : ‖(x.val : v.adicCompletion F)‖ ≤ 1 :=
+        Valued.toNormedField.norm_le_one_iff.mpr x.property
+      calc ‖((v.asIdeal.absNorm ^ k * m : ℕ) : v.adicCompletion F) * x.val‖
+          = ‖(v.asIdeal.absNorm : v.adicCompletion F)‖ ^ k * ‖(m : v.adicCompletion F)‖ * ‖x.val‖ := by
+            push_cast; rw [norm_mul, norm_mul, norm_pow]
+        _ ≤ ‖(v.asIdeal.absNorm : v.adicCompletion F)‖ ^ k * 1 * 1 := by gcongr
+        _ < r := by simpa using hk
+    choose k hk using hex
+    let n : ℕ := ∏ v ∈ hI.toFinset, v.asIdeal.absNorm ^ k v
+    have hn : 0 < n :=
+      Finset.prod_pos fun v _ ↦ pow_pos (lt_trans zero_lt_one (HeightOneSpectrum.one_lt_absNorm v)) _
+    refine ⟨n, hn, ?_⟩
+    rintro _ ⟨x, hx, rfl⟩
+    let y : J := ⟨fun v ↦ (n • x) v, Filter.eventually_principal.mpr fun v _ ↦
+      (v.adicCompletionIntegers F).toAddSubgroup.nsmul_mem (hx v) n⟩
+    have hiy : i y = n • x := by ext v; rfl
+    dsimp only
+    rw [← hiy]
+    apply hWU
+    apply hsub
+    intro v hv
+    have hdvd : v.asIdeal.absNorm ^ k v ∣ n :=
+      Finset.dvd_prod_of_mem _ (hI.mem_toFinset.mpr hv)
+    obtain ⟨m, hm⟩ := hdvd
+    change (n • x) v ∈ t v
+    have hval : (n • x) v = ((v.asIdeal.absNorm ^ k v * m : ℕ) : v.adicCompletion F) * x v := by
+      rw [← hm, nsmul_eq_mul]
+      rfl
+    rw [hval]
+    exact hk v ⟨x v, hx v⟩ m
+  · rintro ⟨n, hn, hsub⟩
+    have hn0 : (n : F) ≠ 0 := Nat.cast_ne_zero.mpr hn.ne'
+    let invN : 𝔸ᶠ[F] := algebraMap F 𝔸ᶠ[F] (n : F)⁻¹
+    have hinv_mul : invN * (n : 𝔸ᶠ[F]) = 1 := by
+      rw [← map_natCast (algebraMap F 𝔸ᶠ[F]) n, ← map_mul, inv_mul_cancel₀ hn0, map_one]
+    have hmul_inv : (n : 𝔸ᶠ[F]) * invN = 1 := by rw [mul_comm, hinv_mul]
+    have himg : (fun x : 𝔸ᶠ[F] ↦ n • x) '' Ohat = (fun y : 𝔸ᶠ[F] ↦ invN * y) ⁻¹' Ohat := by
+      ext y
+      constructor
+      · rintro ⟨x, hx, rfl⟩
+        change invN * (n • x) ∈ Ohat
+        rw [nsmul_eq_mul, ← mul_assoc, hinv_mul, one_mul]
+        exact hx
+      · intro hy
+        refine ⟨invN * y, hy, ?_⟩
+        change n • (invN * y) = y
+        rw [nsmul_eq_mul, ← mul_assoc, hmul_inv, one_mul]
+    have hopen : IsOpen ((fun x : 𝔸ᶠ[F] ↦ n • x) '' Ohat) := by
+      rw [himg]
+      exact hOhat.preimage (continuous_const.mul continuous_id)
+    have h0 : (0 : 𝔸ᶠ[F]) ∈ (fun x : 𝔸ᶠ[F] ↦ n • x) '' Ohat :=
+      ⟨0, fun v ↦ (v.adicCompletionIntegers F).zero_mem, nsmul_zero n⟩
+    exact mem_of_superset (hopen.mem_nhds h0) hsub
+
+/-- Paper: Example 2.1.3.1, p. 24. The positive integral multiples of the product
+of all p-adic integer rings form a zero-neighborhood basis in the rational finite adeles. -/
+theorem ratFiniteAdele_nhds_zero_hasBasis :
+    (𝓝 (0 : 𝔸ᶠ[ℚ])).HasBasis (fun n : ℕ ↦ 0 < n) (fun n ↦
+      (fun x : 𝔸ᶠ[ℚ] ↦ n • x) '' {x | ∀ v, x v ∈ v.adicCompletionIntegers ℚ}) :=
+  finiteAdele_nat_nhds_zero_hasBasis ℚ
+
+/-- Paper: Example 2.1.3.1, p. 24. Each compact open additive subgroup of the
+rational finite adeles contains a product of compact open local subgroups with finite
+index. The local factors are the integer rings away from finitely many primes. -/
+theorem ratFiniteAdele_exists_finiteIndex_product (H : OpenAddSubgroup 𝔸ᶠ[ℚ])
+    (hH : IsCompact (H : Set 𝔸ᶠ[ℚ])) :
+    ∃ (K : AddSubgroup 𝔸ᶠ[ℚ]) (L : (v : Places(ℚ)) → OpenAddSubgroup (v.adicCompletion ℚ)),
+      K ≤ H.toAddSubgroup ∧ Finite (H ⧸ K.comap H.toAddSubgroup.subtype) ∧
+      (∀ x, x ∈ K ↔ ∀ v, x v ∈ L v) ∧ (∀ v, IsCompact (L v : Set (v.adicCompletion ℚ))) ∧
+      ∀ᶠ v in cofinite, (L v : Set (v.adicCompletion ℚ)) = v.adicCompletionIntegers ℚ := by
+  let : Fact (∀ w : Places(ℚ), IsOpen (w.adicCompletionIntegers ℚ : Set (w.adicCompletion ℚ))) :=
+    ⟨fun _ ↦ Valued.isOpen_valuationSubring _⟩
+  let : IsTopologicalRing 𝔸ᶠ[ℚ] := RestrictedProduct.isTopologicalRing _
+  obtain ⟨n, hn, hsub⟩ := ratFiniteAdele_nhds_zero_hasBasis.mem_iff.mp
+    (H.isOpen.mem_nhds H.zero_mem)
+  have hn0 : (n : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr hn.ne'
+  let c (v : Places(ℚ)) : v.adicCompletion ℚ := (n : v.adicCompletion ℚ)
+  have hc0 (v : Places(ℚ)) : c v ≠ 0 := by
+    have h := (map_ne_zero_iff (algebraMap ℚ (v.adicCompletion ℚ))
+      (algebraMap ℚ (v.adicCompletion ℚ)).injective).mpr hn0
+    simpa only [c, map_natCast] using h
+  let L (v : Places(ℚ)) : OpenAddSubgroup (v.adicCompletion ℚ) :=
+    { carrier := {y | (c v)⁻¹ * y ∈ v.adicCompletionIntegers ℚ}
+      zero_mem' := by simp
+      add_mem' := fun {a b} ha hb ↦ by
+        change (c v)⁻¹ * (a + b) ∈ v.adicCompletionIntegers ℚ
+        rw [mul_add]
+        exact add_mem ha hb
+      neg_mem' := fun {a} ha ↦ by
+        change (c v)⁻¹ * (-a) ∈ v.adicCompletionIntegers ℚ
+        rw [mul_neg]
+        exact neg_mem ha
+      isOpen' := (Valued.isOpen_valuationSubring _).preimage (continuous_const.mul continuous_id) }
+  let K : AddSubgroup 𝔸ᶠ[ℚ] :=
+    { carrier := {x | ∀ v, x v ∈ L v}
+      zero_mem' := fun v ↦ (L v).zero_mem
+      add_mem' := fun hx hy v ↦ (L v).add_mem (hx v) (hy v)
+      neg_mem' := fun hx v ↦ (L v).neg_mem (hx v) }
+  have hKeq : (K : Set 𝔸ᶠ[ℚ]) =
+      (fun x : 𝔸ᶠ[ℚ] ↦ n • x) '' {x | ∀ v, x v ∈ v.adicCompletionIntegers ℚ} := by
+    ext x
+    constructor
+    · intro hx
+      let y : 𝔸ᶠ[ℚ] := ⟨fun v ↦ (c v)⁻¹ * x v, .of_forall fun v ↦ hx v⟩
+      refine ⟨y, fun v ↦ hx v, ?_⟩
+      apply RestrictedProduct.ext
+      intro v
+      have h1 : (n • y) v = c v * ((c v)⁻¹ * x v) := by rw [nsmul_eq_mul]; rfl
+      exact h1.trans (mul_inv_cancel_left₀ (hc0 v) (x v))
+    · rintro ⟨y, hy, rfl⟩ v
+      have h1 : (n • y) v = c v * y v := by rw [nsmul_eq_mul]; rfl
+      show (c v)⁻¹ * ((n • y) v) ∈ v.adicCompletionIntegers ℚ
+      rw [h1, inv_mul_cancel_left₀ (hc0 v)]
+      exact hy v
+  have hKH : K ≤ H.toAddSubgroup := fun x hx ↦ hsub (hKeq ▸ hx)
+  have hKopen : IsOpen (K : Set 𝔸ᶠ[ℚ]) := by
+    let invN : 𝔸ᶠ[ℚ] := algebraMap ℚ 𝔸ᶠ[ℚ] (n : ℚ)⁻¹
+    have hinv_mul : invN * (n : 𝔸ᶠ[ℚ]) = 1 := by
+      rw [← map_natCast (algebraMap ℚ 𝔸ᶠ[ℚ]) n, ← map_mul, inv_mul_cancel₀ hn0, map_one]
+    have hmul_inv : (n : 𝔸ᶠ[ℚ]) * invN = 1 := by rw [mul_comm, hinv_mul]
+    rw [hKeq]
+    have himg : (fun x : 𝔸ᶠ[ℚ] ↦ n • x) '' {x : 𝔸ᶠ[ℚ] | ∀ v, x v ∈ v.adicCompletionIntegers ℚ} =
+        (fun y : 𝔸ᶠ[ℚ] ↦ invN * y) ⁻¹' {x : 𝔸ᶠ[ℚ] | ∀ v, x v ∈ v.adicCompletionIntegers ℚ} := by
+      ext y
+      constructor
+      · rintro ⟨x, hx, rfl⟩
+        show invN * (n • x) ∈ {x : 𝔸ᶠ[ℚ] | ∀ v, x v ∈ v.adicCompletionIntegers ℚ}
+        rw [nsmul_eq_mul, ← mul_assoc, hinv_mul, one_mul]
+        exact hx
+      · intro hy
+        refine ⟨invN * y, hy, ?_⟩
+        change n • (invN * y) = y
+        rw [nsmul_eq_mul, ← mul_assoc, hmul_inv, one_mul]
+    rw [himg]
+    have hcm : Continuous (fun y : 𝔸ᶠ[ℚ] ↦ invN * y) :=
+      (continuous_const (X := 𝔸ᶠ[ℚ]) (y := invN)).mul continuous_id
+    exact (RestrictedProduct.isOpen_forall_mem fun v ↦ Valued.isOpen_valuationSubring _).preimage hcm
+  have hK'open : IsOpen (K.comap H.toAddSubgroup.subtype : Set H) :=
+    hKopen.preimage continuous_subtype_val
+  have hfin : Finite (H ⧸ K.comap H.toAddSubgroup.subtype) := by
+    let : CompactSpace H := isCompact_iff_compactSpace.mp hH
+    let : IsTopologicalAddGroup H := inferInstanceAs (IsTopologicalAddGroup H.toAddSubgroup)
+    let : DiscreteTopology (H ⧸ K.comap H.toAddSubgroup.subtype) :=
+      QuotientAddGroup.discreteTopology hK'open
+    have hc : IsCompact (Set.univ : Set (H ⧸ K.comap H.toAddSubgroup.subtype)) := by
+      rw [← Set.image_univ_of_surjective QuotientAddGroup.mk_surjective]
+      exact isCompact_univ.image QuotientAddGroup.continuous_mk
+    exact Set.finite_univ_iff.mp hc.finite_of_discrete
+  refine ⟨K, L, hKH, hfin, fun _ ↦ Iff.rfl, fun v ↦ ?_, ?_⟩
+  · have hLv : (L v : Set (v.adicCompletion ℚ)) =
+        (fun z ↦ c v * z) '' (v.adicCompletionIntegers ℚ : Set (v.adicCompletion ℚ)) := by
+      ext y
+      constructor
+      · intro hy
+        exact ⟨(c v)⁻¹ * y, hy, mul_inv_cancel_left₀ (hc0 v) y⟩
+      · rintro ⟨z, hz, rfl⟩
+        show (c v)⁻¹ * (c v * z) ∈ v.adicCompletionIntegers ℚ
+        rw [inv_mul_cancel_left₀ (hc0 v)]
+        exact hz
+    rw [hLv]
+    exact (isCompact_iff_compactSpace.mpr (compactSpace_adicCompletionIntegers v)).image
+      (continuous_const.mul continuous_id)
+  · have hinv : ∀ᶠ v : Places(ℚ) in cofinite,
+        (algebraMap ℚ 𝔸ᶠ[ℚ] (n : ℚ)⁻¹) v ∈ v.adicCompletionIntegers ℚ :=
+      (algebraMap ℚ 𝔸ᶠ[ℚ] (n : ℚ)⁻¹).cofinite_mem_adicCompletionIntegers
+    refine hinv.mono fun v hv ↦ ?_
+    have hcv_inv : (c v)⁻¹ ∈ v.adicCompletionIntegers ℚ := by
+      have h1 : (algebraMap ℚ 𝔸ᶠ[ℚ] (n : ℚ)⁻¹) v = (c v)⁻¹ := by
+        change algebraMap ℚ (v.adicCompletion ℚ) (n : ℚ)⁻¹ = (c v)⁻¹
+        rw [map_inv₀, map_natCast]
+      rwa [h1] at hv
+    have hcv : c v ∈ v.adicCompletionIntegers ℚ := natCast_mem (v.adicCompletionIntegers ℚ) n
+    ext y
+    change (c v)⁻¹ * y ∈ v.adicCompletionIntegers ℚ ↔ y ∈ v.adicCompletionIntegers ℚ
+    exact ⟨fun hy ↦ mul_inv_cancel_left₀ (hc0 v) y ▸ mul_mem hcv hy,
+      fun hy ↦ mul_mem hcv_inv hy⟩
+
+/-- Paper: Example 2.1.3.1, p. 24. Rational finite-adelic Schwartz–Bruhat
+functions are exactly the compactly supported locally constant functions. -/
+theorem mem_ratFiniteAdeleSchwartz_iff (f : 𝔸ᶠ[ℚ] → ℂ) :
+    (∃ g : ℬ(𝔸ᶠ[ℚ]), ∀ x, g (Multiplicative.ofAdd x) = f x) ↔
+      IsLocallyConstant f ∧ HasCompactSupport f := by
+  constructor
+  · rintro ⟨g, hg⟩
+    have h := finiteAdele_locallyConstant_compactSupport ℚ g
+    rwa [funext hg] at h
+  · rintro ⟨hf, hc⟩
+    let : TotallyDisconnectedSpace (Multiplicative 𝔸ᶠ[ℚ]) :=
+      ⟨isTotallyDisconnected_of_image
+        (RestrictedProduct.continuous_coe.comp continuous_toAdd).continuousOn
+        (DFunLike.coe_injective.comp Multiplicative.toAdd.injective)
+        (isTotallyDisconnected_of_totallyDisconnectedSpace _)⟩
+    let F₀ : Multiplicative 𝔸ᶠ[ℚ] → ℂ := fun x ↦ f x.toAdd
+    have hF₀_lc : IsLocallyConstant F₀ := hf.comp_continuous continuous_toAdd
+    have hF₀_cs : HasCompactSupport F₀ := hc
+    exact ⟨⟨F₀, bruhat_mem_of_locallyConstant_compactSupport hF₀_lc hF₀_cs⟩, fun _ ↦ rfl⟩
+
+/-- Functoriality of the inductive tensor product in the left factor. -/
+private theorem inductiveTensor_congrLeft {E₁ E₂ V : Type*}
+    [AddCommGroup E₁] [Module ℂ E₁] [TopologicalSpace E₁] [PolynormableSpace ℂ E₁] [T2Space E₁]
+    [AddCommGroup E₂] [Module ℂ E₂] [TopologicalSpace E₂] [PolynormableSpace ℂ E₂] [T2Space E₂]
+    [AddCommGroup V] [Module ℂ V] [TopologicalSpace V] [PolynormableSpace ℂ V] [T2Space V]
+    (e : E₁ ≃L[ℂ] E₂) :
+    ∃ φ : InductiveTensor E₁ V ≃L[ℂ] InductiveTensor E₂ V,
+      ∀ x y, φ (x ⊗ₜ[ℂ] y) = e x ⊗ₜ[ℂ] y := by
+  let L : InductiveTensor E₁ V ≃ₗ[ℂ] InductiveTensor E₂ V :=
+    TensorProduct.congr e.toLinearEquiv (LinearEquiv.refl ℂ V)
+  have hbil₂ := (continuous_inductiveTensor_iff (E := E₂) (F := V)
+    (LinearMap.id : InductiveTensor E₂ V →ₗ[ℂ] InductiveTensor E₂ V)).mp continuous_id
+  have hbil₁ := (continuous_inductiveTensor_iff (E := E₁) (F := V)
+    (LinearMap.id : InductiveTensor E₁ V →ₗ[ℂ] InductiveTensor E₁ V)).mp continuous_id
+  have hcont : Continuous L := by
+    apply (continuous_inductiveTensor_iff (E := E₁) (F := V) L.toLinearMap).mpr
+    exact ⟨fun x ↦ hbil₂.1 (e x), fun y ↦ (hbil₂.2 y).comp e.continuous⟩
+  have hcont' : Continuous L.symm := by
+    apply (continuous_inductiveTensor_iff (E := E₂) (F := V) L.symm.toLinearMap).mpr
+    exact ⟨fun x ↦ hbil₁.1 (e.symm x), fun y ↦ (hbil₁.2 y).comp e.symm.continuous⟩
+  exact ⟨⟨L, hcont, hcont'⟩, fun _ _ ↦ rfl⟩
+
+/-- Paper: Example 2.1.3.1, p. 24. The real Schwartz space and the finite-adelic
+test space have inductive tensor product canonically isomorphic to the rational adelic
+test space, by multiplication on pure tensors. -/
+theorem ratAdeleSchwartz_inductiveTensor_equiv :
+    ∃ e : InductiveTensor (SchwartzMap ℝ ℂ) ℬ(𝔸ᶠ[ℚ]) ≃L[ℂ] ℬ(𝔸[ℚ]),
+      ∀ (a : SchwartzMap ℝ ℂ) (b : ℬ(𝔸ᶠ[ℚ])) (x : 𝔸[ℚ]),
+        e (a ⊗ₜ[ℂ] b) (Multiplicative.ofAdd x) =
+          a (InfinitePlace.Completion.extensionEmbeddingOfIsReal Rat.isReal_infinitePlace
+            (x.1 Rat.infinitePlace)) * b (Multiplicative.ofAdd x.2) := by
+  let : Unique (InfinitePlace ℚ) := ⟨⟨Rat.infinitePlace⟩, fun w ↦ Subsingleton.elim w _⟩
+  let r := InfinitePlace.Completion.isometryEquivRealOfIsReal Rat.isReal_infinitePlace
+  let rRing := InfinitePlace.Completion.ringEquivRealOfIsReal Rat.isReal_infinitePlace
+  let eInf : InfiniteAdeleRing ℚ ≃+ ℝ :=
+    (AddEquiv.piUnique (fun w : InfinitePlace ℚ ↦ w.Completion)).trans rRing.toAddEquiv
+  have eInfCont : Continuous eInf :=
+    r.continuous.comp (continuous_apply Rat.infinitePlace)
+  have eInfSymmCont : Continuous eInf.symm :=
+    (Homeomorph.piUnique (fun w : InfinitePlace ℚ ↦ w.Completion)).symm.continuous.comp r.symm.continuous
+  let d : Multiplicative 𝔸[ℚ] ≃ₜ* Multiplicative ℝ × Multiplicative 𝔸ᶠ[ℚ] :=
+    { toFun := fun x ↦ (Multiplicative.ofAdd (eInf x.toAdd.1), Multiplicative.ofAdd x.toAdd.2)
+      invFun := fun p ↦ Multiplicative.ofAdd (eInf.symm p.1.toAdd, p.2.toAdd)
+      left_inv := fun x ↦ Multiplicative.ext (Prod.ext (eInf.symm_apply_apply x.toAdd.1) rfl)
+      right_inv := fun p ↦ Prod.ext (Multiplicative.ext (eInf.apply_symm_apply p.1.toAdd)) rfl
+      map_mul' := fun x y ↦ Prod.ext (Multiplicative.ext (map_add eInf x.toAdd.1 y.toAdd.1)) rfl
+      continuous_toFun :=
+        (continuous_ofAdd.comp (eInfCont.comp (continuous_fst.comp continuous_toAdd))).prodMk
+          (continuous_ofAdd.comp (continuous_snd.comp continuous_toAdd))
+      continuous_invFun := continuous_ofAdd.comp
+        ((eInfSymmCont.comp (continuous_toAdd.comp continuous_fst)).prodMk
+          (continuous_toAdd.comp continuous_snd)) }
+  have hcf := finiteAdeleSchwartz_countable_finest ℚ
+  obtain ⟨eK, heK⟩ := schwartzBruhat_kernel_of_finest d hcf.1 hcf.2
+  obtain ⟨eR, heR⟩ := realSchwartzBruhat_equiv
+  let : PolynormableSpace ℂ (SchwartzMap ℝ ℂ) := (schwartz_withSeminorms ℂ ℝ ℂ).toPolynormableSpace
+  let : T2Space ℬ(ℝ) := schwartzBruhat_t2
+  let : T2Space ℬ(𝔸ᶠ[ℚ]) := schwartzBruhat_t2
+  obtain ⟨eL, heL⟩ := inductiveTensor_congrLeft (V := ℬ(𝔸ᶠ[ℚ])) eR
+  refine ⟨eL.trans eK, fun a b x ↦ ?_⟩
+  change eK (eL (a ⊗ₜ[ℂ] b)) (Multiplicative.ofAdd x) = _
+  rw [heL, heK]
+  exact congrArg (· * b (Multiplicative.ofAdd x.2)) (heR a _)
+
+/-- At any finite place of ℚ, the absolute norm of the prime ideal is a rational prime
+that generates the ideal. -/
+private theorem rat_finitePlace_absNorm_prime (v : Places(ℚ)) :
+    Nat.Prime v.asIdeal.absNorm ∧ ∀ m : ℕ, (m : 𝓞 ℚ) ∈ v.asIdeal ↔ v.asIdeal.absNorm ∣ m := by
+  let e : 𝓞 ℚ ≃+* ℤ := Rat.ringOfIntegersEquiv
+  let J : Ideal ℤ := Ideal.map e.toRingHom v.asIdeal
+  have hJp : J.IsPrime := Ideal.map_isPrime_of_equiv e
+  have hJne : J ≠ ⊥ := by
+    intro h
+    apply v.ne_bot
+    have := congrArg (Ideal.map e.symm.toRingHom) h
+    simpa [J, Ideal.map_map] using this
+  obtain ⟨g, hg⟩ := IsPrincipalIdealRing.principal J
+  let p : ℕ := g.natAbs
+  have hJp_span : J = Ideal.span {(p : ℤ)} := by
+    rw [hg]
+    exact (Int.span_natAbs g).symm
+  have hp_prime : Nat.Prime p := by
+    have hgp : Prime (p : ℤ) := by
+      have hp0 : (p : ℤ) ≠ 0 := by
+        intro h0
+        apply hJne
+        rw [hJp_span, h0, Ideal.span_singleton_eq_bot]
+      exact (Ideal.span_singleton_prime hp0).mp (hJp_span ▸ hJp)
+    simpa only [Int.natAbs_natCast] using Int.prime_iff_natAbs_prime.mp hgp
+  have habs : v.asIdeal.absNorm = p := by
+    rw [Ideal.absNorm_of_ne_bot v.ne_bot]
+    let q1 : (𝓞 ℚ ⧸ v.asIdeal) ≃+* (ℤ ⧸ J) := Ideal.quotientEquiv v.asIdeal J e rfl
+    let q2 : (ℤ ⧸ J) ≃+* ZMod p :=
+      (Ideal.quotEquivOfEq hJp_span).trans (Int.quotientSpanNatEquivZMod p)
+    exact (Nat.card_congr (q1.trans q2).toEquiv).trans (Nat.card_zmod p)
+  rw [habs]
+  refine ⟨hp_prime, fun m ↦ ?_⟩
+  have hmem : (m : 𝓞 ℚ) ∈ v.asIdeal ↔ e (m : 𝓞 ℚ) ∈ J := by
+    constructor
+    · exact fun h ↦ Ideal.mem_map_of_mem e.toRingHom h
+    · intro h
+      have h' := Ideal.mem_map_of_mem e.symm.toRingHom h
+      simpa [J, Ideal.map_map] using h'
+  rw [hmem, map_natCast, hJp_span, Ideal.mem_span_singleton, Int.natCast_dvd_natCast]
+
+/-- Locally at a finite place of ℚ, multiplication by a positive integer scales the
+valuation ring by the prime power dividing that integer. -/
+private theorem rat_finitePlace_nat_mul_eq_pow (v : Places(ℚ)) (n : ℕ) (hn : 0 < n) :
+    let p := v.asIdeal.absNorm
+    let e : ℤ := (n.factorization p : ℤ)
+    ∀ y : v.adicCompletion ℚ,
+      (∃ z : v.adicCompletionIntegers ℚ, y = (n : v.adicCompletion ℚ) * z.val) ↔
+        (∃ z : v.adicCompletionIntegers ℚ, y = (p : v.adicCompletion ℚ) ^ e * z.val) := by
+  intro p e y
+  obtain ⟨hp_prime, hp_dvd⟩ := rat_finitePlace_absNorm_prime v
+  have hdvd : p ^ (n.factorization p) ∣ n := Nat.ordProj_dvd n p
+  let m := n / p ^ (n.factorization p)
+  have hfac : p ^ (n.factorization p) * m = n := Nat.mul_div_cancel' hdvd
+  have hndvd : ¬ p ∣ m := by
+    intro hpm
+    obtain ⟨k, hk⟩ := hpm
+    have hpow : p ^ (n.factorization p + 1) ∣ n := by
+      refine ⟨k, ?_⟩
+      rw [pow_succ, mul_assoc, ← hk, hfac]
+    have hle := (hp_prime.pow_dvd_iff_le_factorization hn.ne').mp hpow
+    exact Nat.not_succ_le_self _ hle
+  have hm_notMem : (m : 𝓞 ℚ) ∉ v.asIdeal := by rwa [hp_dvd]
+  have hm_norm : ‖(m : v.adicCompletion ℚ)‖ = 1 := by
+    have h1 := (FinitePlace.norm_eq_one_iff_notMem ℚ (v := v) (m : 𝓞 ℚ)).mpr hm_notMem
+    simpa only [map_natCast] using h1
+  have hm0 : (m : v.adicCompletion ℚ) ≠ 0 := by
+    intro h0; rw [h0, norm_zero] at hm_norm; norm_num at hm_norm
+  have hm_int : (m : v.adicCompletion ℚ) ∈ v.adicCompletionIntegers ℚ :=
+    natCast_mem (v.adicCompletionIntegers ℚ) m
+  have hm_inv_int : (m : v.adicCompletion ℚ)⁻¹ ∈ v.adicCompletionIntegers ℚ := by
+    change Valued.v ((m : v.adicCompletion ℚ)⁻¹) ≤ 1
+    apply Valued.toNormedField.norm_le_one_iff.mp
+    rw [norm_inv, hm_norm, inv_one]
+  have hn_eq : (n : v.adicCompletion ℚ) = (p : v.adicCompletion ℚ) ^ e * (m : v.adicCompletion ℚ) := by
+    rw [← hfac, Nat.cast_mul, Nat.cast_pow, zpow_natCast]
+  constructor
+  · rintro ⟨z, rfl⟩
+    refine ⟨⟨(m : v.adicCompletion ℚ) * z.val, mul_mem hm_int z.property⟩, ?_⟩
+    rw [hn_eq, mul_assoc]
+  · rintro ⟨z, rfl⟩
+    refine ⟨⟨(m : v.adicCompletion ℚ)⁻¹ * z.val, mul_mem hm_inv_int z.property⟩, ?_⟩
+    rw [hn_eq, mul_assoc, ← mul_assoc (m : v.adicCompletion ℚ), mul_inv_cancel₀ hm0, one_mul]
+
+/-- Paper: Example 2.1.3.1, p. 24. Every rational adelic test is a finite sum
+of real Schwartz factors times products of p-adic ball indicators. Each rectangle
+has the integer-ring factor at all but finitely many primes. -/
+theorem ratAdeleSchwartz_eq_sum_ball_rectangles (f : ℬ(𝔸[ℚ])) :
+    ∃ (r : ℕ) (a : Fin r → SchwartzMap ℝ ℂ)
+      (b : Fin r → (v : Places(ℚ)) → v.adicCompletion ℚ) (N : Fin r → Places(ℚ) → ℤ),
+      let ball (i : Fin r) (v : Places(ℚ)) :=
+        {y | ∃ z : v.adicCompletionIntegers ℚ,
+          y = b i v + (v.asIdeal.absNorm : v.adicCompletion ℚ) ^ N i v * z.val}
+      (∀ i, ∀ᶠ v in cofinite, ball i v = (v.adicCompletionIntegers ℚ : Set (v.adicCompletion ℚ))) ∧
+        ∀ x : 𝔸[ℚ], f (Multiplicative.ofAdd x) =
+          ∑ i, a i (InfinitePlace.Completion.extensionEmbeddingOfIsReal Rat.isReal_infinitePlace
+            (x.1 Rat.infinitePlace)) *
+            Set.indicator {y : 𝔸ᶠ[ℚ] | ∀ v, y v ∈ ball i v} (fun _ ↦ 1) x.2 := by
+  obtain ⟨e, he⟩ := ratAdeleSchwartz_inductiveTensor_equiv
+  suffices h : ∀ z : InductiveTensor (SchwartzMap ℝ ℂ) ℬ(𝔸ᶠ[ℚ]),
+      ∃ (r : ℕ) (a : Fin r → SchwartzMap ℝ ℂ)
+        (b : Fin r → (v : Places(ℚ)) → v.adicCompletion ℚ) (N : Fin r → Places(ℚ) → ℤ),
+        let ball (i : Fin r) (v : Places(ℚ)) :=
+          {y | ∃ z : v.adicCompletionIntegers ℚ,
+            y = b i v + (v.asIdeal.absNorm : v.adicCompletion ℚ) ^ N i v * z.val}
+        (∀ i, ∀ᶠ v in cofinite, ball i v = (v.adicCompletionIntegers ℚ : Set (v.adicCompletion ℚ))) ∧
+          ∀ x : 𝔸[ℚ], e z (Multiplicative.ofAdd x) =
+            ∑ i, a i (InfinitePlace.Completion.extensionEmbeddingOfIsReal Rat.isReal_infinitePlace
+              (x.1 Rat.infinitePlace)) *
+              Set.indicator {y : 𝔸ᶠ[ℚ] | ∀ v, y v ∈ ball i v} (fun _ ↦ 1) x.2 by
+    simpa only [e.apply_symm_apply] using h (e.symm f)
+  intro z
+  induction z using TensorProduct.inductionOn with
+  | add z₁ z₂ h₁ h₂ =>
+    obtain ⟨r₁, a₁, b₁, N₁, hfin₁, hval₁⟩ := h₁
+    obtain ⟨r₂, a₂, b₂, N₂, hfin₂, hval₂⟩ := h₂
+    refine ⟨r₁ + r₂, Fin.addCases a₁ a₂, Fin.addCases b₁ b₂, Fin.addCases N₁ N₂, ?_, ?_⟩
+    · intro i
+      cases i using Fin.addCases with
+      | left i => simpa only [Fin.addCases_left] using hfin₁ i
+      | right i => simpa only [Fin.addCases_right] using hfin₂ i
+    · intro x
+      have hadd : e (z₁ + z₂) (Multiplicative.ofAdd x) =
+          e z₁ (Multiplicative.ofAdd x) + e z₂ (Multiplicative.ofAdd x) := by
+        have h1 : e (z₁ + z₂) = e z₁ + e z₂ := map_add e z₁ z₂
+        rw [h1]
+        rfl
+      rw [hadd, Fin.sum_univ_add, hval₁ x, hval₂ x]
+      simp only [Fin.addCases_left, Fin.addCases_right]
+  | tmul a₀ g₀ =>
+    let : Fact (∀ w : Places(ℚ), IsOpen (w.adicCompletionIntegers ℚ : Set (w.adicCompletion ℚ))) :=
+      ⟨fun _ ↦ Valued.isOpen_valuationSubring _⟩
+    let : IsTopologicalRing 𝔸ᶠ[ℚ] := RestrictedProduct.isTopologicalRing _
+    let u : 𝔸ᶠ[ℚ] → ℂ := fun y ↦ g₀ (Multiplicative.ofAdd y)
+    have hu : IsLocallyConstant u ∧ HasCompactSupport u :=
+      (mem_ratFiniteAdeleSchwartz_iff u).mp ⟨g₀, fun _ ↦ rfl⟩
+    obtain ⟨V, hV, hfix⟩ := locallyConstant_fix_support hu.1 hu.2
+    obtain ⟨n, hn, hsub⟩ := ratFiniteAdele_nhds_zero_hasBasis.mem_iff.mp hV
+    have hn0 : (n : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr hn.ne'
+    let c (v : Places(ℚ)) : v.adicCompletion ℚ := (n : v.adicCompletion ℚ)
+    have hc0 (v : Places(ℚ)) : c v ≠ 0 := by
+      have h := (map_ne_zero_iff (algebraMap ℚ (v.adicCompletion ℚ))
+        (algebraMap ℚ (v.adicCompletion ℚ)).injective).mpr hn0
+      simpa only [c, map_natCast] using h
+    let K : AddSubgroup 𝔸ᶠ[ℚ] :=
+      { carrier := {y | ∀ v, (c v)⁻¹ * y v ∈ v.adicCompletionIntegers ℚ}
+        zero_mem' := fun v ↦ by
+          change (c v)⁻¹ * 0 ∈ v.adicCompletionIntegers ℚ
+          rw [mul_zero]
+          exact zero_mem _
+        add_mem' := fun {x y} hx hy v ↦ by
+          change (c v)⁻¹ * (x v + y v) ∈ v.adicCompletionIntegers ℚ
+          rw [mul_add]
+          exact add_mem (hx v) (hy v)
+        neg_mem' := fun {x} hx v ↦ by
+          change (c v)⁻¹ * (-x v) ∈ v.adicCompletionIntegers ℚ
+          rw [mul_neg]
+          exact neg_mem (hx v) }
+    have hKeq : (K : Set 𝔸ᶠ[ℚ]) =
+        (fun x : 𝔸ᶠ[ℚ] ↦ n • x) '' {x | ∀ v, x v ∈ v.adicCompletionIntegers ℚ} := by
+      ext x
+      constructor
+      · intro hx
+        let y : 𝔸ᶠ[ℚ] := ⟨fun v ↦ (c v)⁻¹ * x v, .of_forall fun v ↦ hx v⟩
+        refine ⟨y, fun v ↦ hx v, ?_⟩
+        apply RestrictedProduct.ext
+        intro v
+        have h1 : (n • y) v = c v * ((c v)⁻¹ * x v) := by rw [nsmul_eq_mul]; rfl
+        exact h1.trans (mul_inv_cancel_left₀ (hc0 v) (x v))
+      · rintro ⟨y, hy, rfl⟩ v
+        have h1 : (n • y) v = c v * y v := by rw [nsmul_eq_mul]; rfl
+        show (c v)⁻¹ * ((n • y) v) ∈ v.adicCompletionIntegers ℚ
+        rw [h1, inv_mul_cancel_left₀ (hc0 v)]
+        exact hy v
+    have hKopen : IsOpen (K : Set 𝔸ᶠ[ℚ]) := by
+      let invN : 𝔸ᶠ[ℚ] := algebraMap ℚ 𝔸ᶠ[ℚ] (n : ℚ)⁻¹
+      have hinv_mul : invN * (n : 𝔸ᶠ[ℚ]) = 1 := by
+        rw [← map_natCast (algebraMap ℚ 𝔸ᶠ[ℚ]) n, ← map_mul, inv_mul_cancel₀ hn0, map_one]
+      have hmul_inv : (n : 𝔸ᶠ[ℚ]) * invN = 1 := by rw [mul_comm, hinv_mul]
+      rw [hKeq]
+      have himg : (fun x : 𝔸ᶠ[ℚ] ↦ n • x) '' {x : 𝔸ᶠ[ℚ] | ∀ v, x v ∈ v.adicCompletionIntegers ℚ} =
+          (fun y : 𝔸ᶠ[ℚ] ↦ invN * y) ⁻¹' {x : 𝔸ᶠ[ℚ] | ∀ v, x v ∈ v.adicCompletionIntegers ℚ} := by
+        ext y
+        constructor
+        · rintro ⟨x, hx, rfl⟩
+          show invN * (n • x) ∈ {x : 𝔸ᶠ[ℚ] | ∀ v, x v ∈ v.adicCompletionIntegers ℚ}
+          rw [nsmul_eq_mul, ← mul_assoc, hinv_mul, one_mul]
+          exact hx
+        · intro hy
+          refine ⟨invN * y, hy, ?_⟩
+          change n • (invN * y) = y
+          rw [nsmul_eq_mul, ← mul_assoc, hmul_inv, one_mul]
+      rw [himg]
+      have hcm : Continuous (fun y : 𝔸ᶠ[ℚ] ↦ invN * y) :=
+        (continuous_const (X := 𝔸ᶠ[ℚ]) (y := invN)).mul continuous_id
+      exact (RestrictedProduct.isOpen_forall_mem fun v ↦ Valued.isOpen_valuationSubring _).preimage hcm
+    obtain ⟨r, b₀, hb₀⟩ := sum_quotient_indicators u hu.2 K hKopen
+      (fun y hy w hw ↦ hfix y hy w (hsub (hKeq ▸ hw)))
+    let N₀ (v : Places(ℚ)) : ℤ := (n.factorization v.asIdeal.absNorm : ℤ)
+    have hball_eq (i : Fin r) (y : 𝔸ᶠ[ℚ]) : y - b₀ i ∈ K ↔
+        ∀ v : Places(ℚ), y v ∈ {w | ∃ z : v.adicCompletionIntegers ℚ,
+          w = b₀ i v + (v.asIdeal.absNorm : v.adicCompletion ℚ) ^ N₀ v * z.val} := by
+      refine forall_congr' fun v ↦ ?_
+      change (c v)⁻¹ * (y v - b₀ i v) ∈ v.adicCompletionIntegers ℚ ↔
+        ∃ z : v.adicCompletionIntegers ℚ,
+          y v = b₀ i v + (v.asIdeal.absNorm : v.adicCompletion ℚ) ^ N₀ v * z.val
+      have hstep1 : (c v)⁻¹ * (y v - b₀ i v) ∈ v.adicCompletionIntegers ℚ ↔
+          ∃ z : v.adicCompletionIntegers ℚ, y v - b₀ i v = c v * z.val := by
+        constructor
+        · intro hmem
+          exact ⟨⟨(c v)⁻¹ * (y v - b₀ i v), hmem⟩, (mul_inv_cancel_left₀ (hc0 v) _).symm⟩
+        · rintro ⟨z, hz⟩
+          rw [hz, inv_mul_cancel_left₀ (hc0 v)]
+          exact z.property
+      rw [hstep1, rat_finitePlace_nat_mul_eq_pow v n hn (y v - b₀ i v)]
+      exact exists_congr fun z ↦ sub_eq_iff_eq_add'
+    refine ⟨r, fun i ↦ u (b₀ i) • a₀, fun i v ↦ b₀ i v, fun _ v ↦ N₀ v, ?_, ?_⟩
+    · intro i
+      have hinv : ∀ᶠ v : Places(ℚ) in cofinite,
+          (algebraMap ℚ 𝔸ᶠ[ℚ] (n : ℚ)⁻¹) v ∈ v.adicCompletionIntegers ℚ :=
+        (algebraMap ℚ 𝔸ᶠ[ℚ] (n : ℚ)⁻¹).cofinite_mem_adicCompletionIntegers
+      filter_upwards [(b₀ i).cofinite_mem_adicCompletionIntegers, hinv] with v hbv hnv
+      have hcv_inv : (c v)⁻¹ ∈ v.adicCompletionIntegers ℚ := by
+        have h1 : (algebraMap ℚ 𝔸ᶠ[ℚ] (n : ℚ)⁻¹) v = (c v)⁻¹ := by
+          change algebraMap ℚ (v.adicCompletion ℚ) (n : ℚ)⁻¹ = (c v)⁻¹
+          rw [map_inv₀, map_natCast]
+        rwa [h1] at hnv
+      have hcnorm : ‖c v‖ = 1 := by
+        have hle1 : ‖c v‖ ≤ 1 := by
+          simpa only [c, map_natCast] using FinitePlace.norm_le_one ℚ (v := v) (n : 𝓞 ℚ)
+        have hle2 : ‖(c v)⁻¹‖ ≤ 1 := Valued.toNormedField.norm_le_one_iff.mpr hcv_inv
+        rw [norm_inv] at hle2
+        have hpos : 0 < ‖c v‖ := norm_pos_iff.mpr (hc0 v)
+        have hge1 : 1 ≤ ‖c v‖ := by
+          rw [inv_le_one₀ hpos] at hle2
+          exact hle2
+        exact le_antisymm hle1 hge1
+      have hnotMem : (n : 𝓞 ℚ) ∉ v.asIdeal := by
+        rw [← FinitePlace.norm_eq_one_iff_notMem ℚ (v := v) (n : 𝓞 ℚ)]
+        simpa only [c, map_natCast] using hcnorm
+      have hndvd : ¬ v.asIdeal.absNorm ∣ n := by
+        rwa [← (rat_finitePlace_absNorm_prime v).2 n]
+      have hN0 : N₀ v = 0 := by
+        simp [N₀, Nat.factorization_eq_zero_of_not_dvd hndvd]
+      ext w
+      simp only [Set.mem_ofPred_eq, hN0, zpow_zero, one_mul, SetLike.mem_coe]
+      constructor
+      · rintro ⟨z, rfl⟩
+        exact add_mem hbv z.property
+      · intro hw
+        exact ⟨⟨w - b₀ i v, sub_mem hw hbv⟩, (add_sub_cancel _ _).symm⟩
+    · intro x
+      rw [he a₀ g₀ x]
+      change a₀ (InfinitePlace.Completion.extensionEmbeddingOfIsReal Rat.isReal_infinitePlace
+        (x.1 Rat.infinitePlace)) * u x.2 = _
+      rw [hb₀ x.2, Finset.mul_sum]
+      refine Finset.sum_congr rfl fun i _ ↦ ?_
+      have hset : {y : 𝔸ᶠ[ℚ] | y - b₀ i ∈ K} = {y : 𝔸ᶠ[ℚ] | ∀ v, y v ∈
+          {w | ∃ z : v.adicCompletionIntegers ℚ,
+            w = b₀ i v + (v.asIdeal.absNorm : v.adicCompletion ℚ) ^ N₀ v * z.val}} :=
+        Set.ext (hball_eq i)
+      rw [hset]
+      change a₀ _ * (u (b₀ i) * _) = (u (b₀ i) * a₀ _) * _
+      ring
+
+/-- Paper: Lemma 2.1.3.2, p. 27. Let K be the product of the integer rings at all finite
+places. The pairs with finite support (m!)⁻¹K and finite period m!K for m ≥ 1 are cofinal
+among global structural pairs. Their Archimedean support is full and their Archimedean period is zero. -/
+theorem adeleSchwartz_factorial_cofinal_pairs :
+    ∃ b : ℕ → BruhatStructuralPair (Multiplicative 𝔸[F]),
+      Monotone b ∧ (∀ a, ∃ j, a ≤ b j) ∧ ∀ j,
+        let d := (j + 1).factorial
+        (∀ x : 𝔸[F], Multiplicative.ofAdd x ∈ (b j).val.1 ↔
+          d • x ∈ integralAdelesOutside F ∅) ∧
+        (∀ x : 𝔸[F], Multiplicative.ofAdd x ∈ OrderDual.ofDual (b j).val.2 ↔
+          ∃ y : 𝔸[F], y.1 = 0 ∧ y ∈ integralAdelesOutside F ∅ ∧ x = d • y) := by
+  classical
+  let : Fact (∀ w : Places(F), IsOpen (w.adicCompletionIntegers F : Set (w.adicCompletion F))) :=
+    ⟨fun _ ↦ Valued.isOpen_valuationSubring _⟩
+  let : IsTopologicalRing 𝔸ᶠ[F] := RestrictedProduct.isTopologicalRing _
+  let Ohat : Set 𝔸ᶠ[F] := {z | ∀ v, z v ∈ v.adicCompletionIntegers F}
+  have hOhat_open : IsOpen Ohat :=
+    RestrictedProduct.isOpen_forall_mem fun v ↦ Valued.isOpen_valuationSubring _
+  have hOhat_compact : IsCompact Ohat := finiteAdele_isCompact_integral F
+  have hmem_int (x : 𝔸[F]) : x ∈ integralAdelesOutside F ∅ ↔ x.2 ∈ Ohat := by
+    simp only [integralAdelesOutside, Subring.mem_iInf, Finset.notMem_empty, not_false_eq_true,
+      forall_const, Subring.mem_comap, Ohat, Set.mem_ofPred_eq]
+    rfl
+  have hclosedBall_comp (w : InfinitePlace F) :
+      IsCompact (Metric.closedBall (0 : w.Completion) 1) := by
+    by_cases hw : w.IsReal
+    · let e := InfinitePlace.Completion.isometryEquivRealOfIsReal hw
+      have he0 : e 0 = 0 := map_zero (InfinitePlace.Completion.ringEquivRealOfIsReal hw)
+      have he0' : e.symm 0 = 0 := map_zero (InfinitePlace.Completion.ringEquivRealOfIsReal hw).symm
+      have heq : Metric.closedBall (0 : w.Completion) 1 = e.symm '' Metric.closedBall (0 : ℝ) 1 := by
+        ext x
+        constructor
+        · intro hx
+          refine ⟨e x, ?_, e.symm_apply_apply x⟩
+          rw [Metric.mem_closedBall, ← he0, e.dist_eq]
+          exact hx
+        · rintro ⟨r, hr, rfl⟩
+          rw [Metric.mem_closedBall, ← he0', e.symm.dist_eq]
+          exact hr
+      rw [heq]
+      exact (isCompact_closedBall (0 : ℝ) 1).image e.symm.continuous
+    · let e := InfinitePlace.Completion.isometryEquivComplexOfIsComplex
+        (InfinitePlace.not_isReal_iff_isComplex.mp hw)
+      have he0 : e 0 = 0 := map_zero (InfinitePlace.Completion.ringEquivComplexOfIsComplex
+        (InfinitePlace.not_isReal_iff_isComplex.mp hw))
+      have he0' : e.symm 0 = 0 := map_zero (InfinitePlace.Completion.ringEquivComplexOfIsComplex
+        (InfinitePlace.not_isReal_iff_isComplex.mp hw)).symm
+      have heq : Metric.closedBall (0 : w.Completion) 1 = e.symm '' Metric.closedBall (0 : ℂ) 1 := by
+        ext x
+        constructor
+        · intro hx
+          refine ⟨e x, ?_, e.symm_apply_apply x⟩
+          rw [Metric.mem_closedBall, ← he0, e.dist_eq]
+          exact hx
+        · rintro ⟨r, hr, rfl⟩
+          rw [Metric.mem_closedBall, ← he0', e.symm.dist_eq]
+          exact hr
+      rw [heq]
+      exact (isCompact_closedBall (0 : ℂ) 1).image e.symm.continuous
+  let InfBox : Set (InfiniteAdeleRing F) := {a | ∀ w, ‖a w‖ ≤ 1}
+  have hInfBox_eq : InfBox = Set.univ.pi (fun w : InfinitePlace F ↦ Metric.closedBall (0 : w.Completion) 1) := by
+    ext a
+    change (∀ w : InfinitePlace F, ‖a w‖ ≤ 1) ↔ ∀ w ∈ Set.univ, a w ∈ Metric.closedBall (0 : w.Completion) 1
+    simp [Metric.mem_closedBall]
+  have hInfBox_comp : IsCompact InfBox := hInfBox_eq ▸ isCompact_univ_pi hclosedBall_comp
+  have hInfBox_nhds : InfBox ∈ 𝓝 (0 : InfiniteAdeleRing F) :=
+    hInfBox_eq ▸ set_pi_mem_nhds Set.finite_univ fun w _ ↦ Metric.closedBall_mem_nhds 0 zero_lt_one
+  let InfOpenBox : Set (InfiniteAdeleRing F) := {a | ∀ w, ‖a w‖ < 1}
+  have hInfOpenBox_open : IsOpen InfOpenBox := by
+    have heq : InfOpenBox = Set.univ.pi (fun w : InfinitePlace F ↦ Metric.ball (0 : w.Completion) 1) := by
+      ext a
+      change (∀ w : InfinitePlace F, ‖a w‖ < 1) ↔ ∀ w ∈ Set.univ, a w ∈ Metric.ball (0 : w.Completion) 1
+      simp [Metric.mem_ball]
+    rw [heq]
+    exact isOpen_set_pi Set.finite_univ fun w _ ↦ Metric.isOpen_ball
+  have hnsmul_coord (k : ℕ) (w : InfinitePlace F) (z : w.Completion) :
+      ‖k • z‖ = (k : ℝ) * ‖z‖ := by
+    have hi := InfinitePlace.Completion.isometry_extensionEmbedding w
+    rw [← hi.norm_map_of_map_zero (map_zero _), ← hi.norm_map_of_map_zero (map_zero _),
+      map_nsmul, nsmul_eq_mul, norm_mul, Complex.norm_natCast]
+  have hcont_nsmul_fin (d : ℕ) : Continuous (fun z : 𝔸ᶠ[F] ↦ d • z) := by
+    have heq : (fun z : 𝔸ᶠ[F] ↦ d • z) = fun z : 𝔸ᶠ[F] ↦ (d : 𝔸ᶠ[F]) * z :=
+      funext fun z ↦ nsmul_eq_mul d z
+    rw [heq]
+    exact (continuous_const (X := 𝔸ᶠ[F]) (y := (d : 𝔸ᶠ[F]))).mul continuous_id
+  let H (j : ℕ) : Subgroup (Multiplicative 𝔸[F]) :=
+    { carrier := {x | (j + 1).factorial • x.toAdd ∈ integralAdelesOutside F ∅}
+      one_mem' := by
+        change (j + 1).factorial • (0 : 𝔸[F]) ∈ integralAdelesOutside F ∅
+        rw [nsmul_zero]
+        exact (integralAdelesOutside F ∅).zero_mem
+      mul_mem' := fun {a b} ha hb ↦ by
+        change (j + 1).factorial • (a.toAdd + b.toAdd) ∈ integralAdelesOutside F ∅
+        rw [smul_add]
+        exact (integralAdelesOutside F ∅).add_mem ha hb
+      inv_mem' := fun {a} ha ↦ by
+        change (j + 1).factorial • (-a.toAdd) ∈ integralAdelesOutside F ∅
+        rw [smul_neg]
+        exact (integralAdelesOutside F ∅).neg_mem ha }
+  let L (j : ℕ) : Subgroup (Multiplicative 𝔸[F]) :=
+    { carrier := {x | ∃ y : 𝔸[F], y.1 = 0 ∧ y ∈ integralAdelesOutside F ∅ ∧
+        x.toAdd = (j + 1).factorial • y}
+      one_mem' := ⟨0, rfl, (integralAdelesOutside F ∅).zero_mem, (nsmul_zero _).symm⟩
+      mul_mem' := by
+        rintro a b ⟨y₁, hy₁1, hy₁, ha⟩ ⟨y₂, hy₂1, hy₂, hb⟩
+        refine ⟨y₁ + y₂, ?_, (integralAdelesOutside F ∅).add_mem hy₁ hy₂, ?_⟩
+        · change y₁.1 + y₂.1 = 0; rw [hy₁1, hy₂1, add_zero]
+        · change a.toAdd + b.toAdd = (j + 1).factorial • (y₁ + y₂)
+          rw [smul_add, ha, hb]
+      inv_mem' := by
+        rintro a ⟨y, hy1, hy, ha⟩
+        refine ⟨-y, ?_, (integralAdelesOutside F ∅).neg_mem hy, ?_⟩
+        · change -y.1 = 0; rw [hy1, neg_zero]
+        · change -a.toAdd = (j + 1).factorial • (-y)
+          rw [smul_neg, ha] }
+  have hHopen (j : ℕ) : IsOpen (H j : Set (Multiplicative 𝔸[F])) := by
+    have hset : (H j : Set (Multiplicative 𝔸[F])) =
+        (fun x : Multiplicative 𝔸[F] ↦ (j + 1).factorial • x.toAdd.2) ⁻¹' Ohat := by
+      ext x
+      change (j + 1).factorial • x.toAdd ∈ integralAdelesOutside F ∅ ↔ _
+      rw [hmem_int]
+      rfl
+    rw [hset]
+    exact hOhat_open.preimage ((hcont_nsmul_fin _).comp (continuous_snd.comp continuous_toAdd))
+  have hHcg (j : ℕ) : IsCompactlyGeneratedGroup (H j) := by
+    let d := (j + 1).factorial
+    have hd0 : (d : F) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero _)
+    let invD : 𝔸ᶠ[F] := algebraMap F 𝔸ᶠ[F] (d : F)⁻¹
+    have hinv_mul : invD * (d : 𝔸ᶠ[F]) = 1 := by
+      rw [← map_natCast (algebraMap F 𝔸ᶠ[F]) d, ← map_mul, inv_mul_cancel₀ hd0, map_one]
+    have hmul_inv : (d : 𝔸ᶠ[F]) * invD = 1 := by rw [mul_comm, hinv_mul]
+    let U : Set (H j) := {x | x.val.toAdd.1 ∈ InfBox}
+    refine ⟨U, ?_, ?_, ?_⟩
+    · have hcont : Continuous (fun x : H j ↦ x.val.toAdd.1) :=
+        continuous_fst.comp (continuous_toAdd.comp continuous_subtype_val)
+      exact hcont.continuousAt.preimage_mem_nhds hInfBox_nhds
+    · have himg : Subtype.val '' U =
+          Multiplicative.ofAdd '' (InfBox ×ˢ ((fun z : 𝔸ᶠ[F] ↦ invD * z) '' Ohat)) := by
+        ext x
+        constructor
+        · rintro ⟨⟨x, hx⟩, hxU, rfl⟩
+          refine ⟨x.toAdd, ⟨hxU, ?_⟩, rfl⟩
+          have hx' : d • x.toAdd.2 ∈ Ohat := (hmem_int (d • x.toAdd)).mp hx
+          refine ⟨d • x.toAdd.2, hx', ?_⟩
+          change invD * (d • x.toAdd.2) = x.toAdd.2
+          rw [nsmul_eq_mul, ← mul_assoc, hinv_mul, one_mul]
+        · rintro ⟨⟨a, z⟩, ⟨ha, ⟨w, hw, rfl⟩⟩, rfl⟩
+          have hmem : Multiplicative.ofAdd (a, invD * w) ∈ H j := by
+            change d • (a, invD * w) ∈ integralAdelesOutside F ∅
+            rw [hmem_int]
+            change d • (invD * w) ∈ Ohat
+            rw [nsmul_eq_mul, ← mul_assoc, hmul_inv, one_mul]
+            exact hw
+          exact ⟨⟨Multiplicative.ofAdd (a, invD * w), hmem⟩, ha, rfl⟩
+      rw [Topology.IsInducing.subtypeVal.isCompact_iff]
+      change IsCompact ((Subtype.val : H j → Multiplicative 𝔸[F]) '' U)
+      rw [himg]
+      exact (hInfBox_comp.prod
+        (hOhat_compact.image (continuous_const.mul continuous_id))).image continuous_ofAdd
+    · rw [eq_top_iff]
+      rintro ⟨x, hx⟩ _
+      let M : ℝ := Finset.univ.sup' Finset.univ_nonempty (fun w : InfinitePlace F ↦ ‖x.toAdd.1 w‖)
+      obtain ⟨n, hn⟩ := exists_nat_ge M
+      let m := max n 1
+      have hm1 : (1 : ℝ) ≤ m := by exact_mod_cast le_max_right n 1
+      have hmpos : (0 : ℝ) < m := lt_of_lt_of_le zero_lt_one hm1
+      have hmn (w : InfinitePlace F) : ‖x.toAdd.1 w‖ ≤ m := by
+        have h1 : ‖x.toAdd.1 w‖ ≤ M := Finset.le_sup' (fun w : InfinitePlace F ↦ ‖x.toAdd.1 w‖)
+          (Finset.mem_univ w)
+        exact h1.trans (hn.trans (by exact_mod_cast le_max_left n 1))
+      let xFin : H j := ⟨Multiplicative.ofAdd (0, x.toAdd.2), by
+        change d • ((0 : InfiniteAdeleRing F), x.toAdd.2) ∈ integralAdelesOutside F ∅
+        rw [hmem_int]
+        exact (hmem_int (d • x.toAdd)).mp hx⟩
+      have hxFinU : xFin ∈ U := fun w ↦ by change ‖(0 : w.Completion)‖ ≤ 1; simp
+      let scale (a : InfiniteAdeleRing F) : InfiniteAdeleRing F := fun w ↦
+        (m : w.Completion)⁻¹ * a w
+      have hm_ne (w : InfinitePlace F) : (m : w.Completion) ≠ 0 := by
+        intro h0
+        have h1 := congrArg (InfinitePlace.Completion.extensionEmbedding w) h0
+        simp only [map_natCast, map_zero, Nat.cast_eq_zero] at h1
+        have : m ≠ 0 := by omega
+        exact this h1
+      have hscale_add : m • scale x.toAdd.1 = x.toAdd.1 := by
+        funext w
+        change m • ((m : w.Completion)⁻¹ * x.toAdd.1 w) = x.toAdd.1 w
+        rw [nsmul_eq_mul, ← mul_assoc, mul_inv_cancel₀ (hm_ne w), one_mul]
+      have hscale_norm : scale x.toAdd.1 ∈ InfBox := by
+        intro w
+        have hi := InfinitePlace.Completion.isometry_extensionEmbedding w
+        rw [← hi.norm_map_of_map_zero (map_zero _)]
+        change ‖InfinitePlace.Completion.extensionEmbedding w
+            ((m : w.Completion)⁻¹ * x.toAdd.1 w)‖ ≤ 1
+        rw [map_mul, map_inv₀, map_natCast, norm_mul, norm_inv, Complex.norm_natCast,
+          hi.norm_map_of_map_zero (map_zero _)]
+        calc (m : ℝ)⁻¹ * ‖x.toAdd.1 w‖ ≤ (m : ℝ)⁻¹ * m := by gcongr; exact hmn w
+          _ = 1 := inv_mul_cancel₀ hmpos.ne'
+      let xInf : H j := ⟨Multiplicative.ofAdd (scale x.toAdd.1, 0), by
+        change d • (scale x.toAdd.1, (0 : 𝔸ᶠ[F])) ∈ integralAdelesOutside F ∅
+        rw [hmem_int]
+        change d • (0 : 𝔸ᶠ[F]) ∈ Ohat
+        rw [nsmul_zero]
+        exact fun v ↦ (v.adicCompletionIntegers F).zero_mem⟩
+      have hxInfU : xInf ∈ U := hscale_norm
+      have heq : (⟨x, hx⟩ : H j) = xFin * xInf ^ m := by
+        apply Subtype.ext
+        apply Multiplicative.toAdd.injective
+        change x.toAdd = (0, x.toAdd.2) + m • (scale x.toAdd.1, 0)
+        apply Prod.ext
+        · change x.toAdd.1 = 0 + m • scale x.toAdd.1
+          rw [zero_add, hscale_add]
+        · change x.toAdd.2 = x.toAdd.2 + m • 0
+          rw [nsmul_zero, add_zero]
+      rw [heq]
+      exact Subgroup.mul_mem _ (Subgroup.subset_closure hxFinU)
+        (Subgroup.pow_mem _ (Subgroup.subset_closure hxInfU) m)
+  have hLcomp (j : ℕ) : IsCompact (L j : Set (Multiplicative 𝔸[F])) := by
+    have himg : (L j : Set (Multiplicative 𝔸[F])) =
+        (fun z : 𝔸ᶠ[F] ↦ Multiplicative.ofAdd (0, (j + 1).factorial • z)) '' Ohat := by
+      ext x
+      constructor
+      · rintro ⟨y, hy1, hy, hx⟩
+        refine ⟨y.2, (hmem_int y).mp hy, ?_⟩
+        apply Multiplicative.toAdd.injective
+        rw [hx]
+        apply Prod.ext
+        · change (0 : InfiniteAdeleRing F) = (j + 1).factorial • y.1
+          rw [hy1, nsmul_zero]
+        · rfl
+      · rintro ⟨z, hz, rfl⟩
+        exact ⟨(0, z), rfl, (hmem_int (0, z)).mpr hz,
+          Prod.ext (by change (0 : InfiniteAdeleRing F) = (j + 1).factorial • 0; rw [nsmul_zero]) rfl⟩
+    rw [himg]
+    exact hOhat_compact.image
+      (continuous_ofAdd.comp (continuous_const.prodMk (hcont_nsmul_fin _)))
+  have hLgood (j : ℕ) : IsBruhatGoodSubgroup (L j) := by
+    rw [isBruhatGoodSubgroup_iff_compact_locallyEuclidean]
+    refine ⟨hLcomp j, ?_⟩
+    let Q := Multiplicative 𝔸[F] ⧸ L j
+    let : T1Space Q := QuotientGroup.t1Space_iff.mpr (hLcomp j).isClosed
+    let : T2Space Q := inferInstance
+    let : LocallyCompactSpace Q := (QuotientGroup.isOpenQuotientMap_mk (N := L j)).locallyCompactSpace
+    let d := (j + 1).factorial
+    have hdpos : 0 < d := Nat.factorial_pos _
+    have hDopen : IsOpen ((fun z : 𝔸ᶠ[F] ↦ d • z) '' Ohat) := by
+      have hd0 : (d : F) ≠ 0 := Nat.cast_ne_zero.mpr hdpos.ne'
+      let invD : 𝔸ᶠ[F] := algebraMap F 𝔸ᶠ[F] (d : F)⁻¹
+      have hinv_mul : invD * (d : 𝔸ᶠ[F]) = 1 := by
+        rw [← map_natCast (algebraMap F 𝔸ᶠ[F]) d, ← map_mul, inv_mul_cancel₀ hd0, map_one]
+      have hmul_inv : (d : 𝔸ᶠ[F]) * invD = 1 := by rw [mul_comm, hinv_mul]
+      have himg : (fun z : 𝔸ᶠ[F] ↦ d • z) '' Ohat = (fun z : 𝔸ᶠ[F] ↦ invD * z) ⁻¹' Ohat := by
+        ext y
+        constructor
+        · rintro ⟨x, hx, rfl⟩
+          change invD * (d • x) ∈ Ohat
+          rw [nsmul_eq_mul, ← mul_assoc, hinv_mul, one_mul]
+          exact hx
+        · intro hy
+          exact ⟨invD * y, hy, by change d • (invD * y) = y; rw [nsmul_eq_mul, ← mul_assoc, hmul_inv, one_mul]⟩
+      rw [himg]
+      exact hOhat_open.preimage (continuous_const.mul continuous_id)
+    let U : Set (Multiplicative 𝔸[F]) :=
+      Multiplicative.ofAdd '' (InfOpenBox ×ˢ ((fun z : 𝔸ᶠ[F] ↦ d • z) '' Ohat))
+    have hUopen : IsOpen U := by
+      have heq : U = Multiplicative.toAdd ⁻¹' (InfOpenBox ×ˢ ((fun z : 𝔸ᶠ[F] ↦ d • z) '' Ohat)) := by
+        ext x
+        simp only [U, Set.mem_image, Set.mem_preimage]
+        exact ⟨fun ⟨a, ha, hax⟩ ↦ hax ▸ ha, fun hx ↦ ⟨x.toAdd, hx, rfl⟩⟩
+      rw [heq]
+      exact (hInfOpenBox_open.prod hDopen).preimage continuous_toAdd
+    have h1U : (1 : Multiplicative 𝔸[F]) ∈ U :=
+      ⟨0, ⟨fun w ↦ by change ‖(0 : w.Completion)‖ < 1; simp,
+        0, fun v ↦ (v.adicCompletionIntegers F).zero_mem, nsmul_zero d⟩, rfl⟩
+    let W : Set Q := QuotientGroup.mk '' U
+    have hW : W ∈ 𝓝 (1 : Q) :=
+      (QuotientGroup.isOpenQuotientMap_mk.isOpenMap U hUopen).mem_nhds ⟨1, h1U, rfl⟩
+    refine isLocallyEuclidean_of_noSmallCyclicSubgroups hW ?_
+    intro q hq
+    obtain ⟨x, rfl⟩ := QuotientGroup.mk_surjective q
+    have hxk (k : ℕ) : ∃ u : 𝔸[F], u ∈ InfOpenBox ×ˢ ((fun z : 𝔸ᶠ[F] ↦ d • z) '' Ohat) ∧
+        Multiplicative.ofAdd (k • x.toAdd - u) ∈ L j := by
+      obtain ⟨u, hu, heq⟩ := hq k
+      obtain ⟨u', hu', rfl⟩ := hu
+      refine ⟨u', hu', ?_⟩
+      have h1 : (QuotientGroup.mk (x ^ k) : Q) = QuotientGroup.mk (Multiplicative.ofAdd u') := heq.symm
+      rw [QuotientGroup.eq] at h1
+      have h3 : (x ^ k)⁻¹ * Multiplicative.ofAdd u' = (Multiplicative.ofAdd (k • x.toAdd - u'))⁻¹ := by
+        apply Multiplicative.toAdd.injective
+        change -(k • x.toAdd) + u' = -(k • x.toAdd - u')
+        abel
+      rw [h3] at h1
+      exact (L j).inv_mem_iff.mp h1
+    have hx1 : x.toAdd.1 = 0 := by
+      funext w
+      by_contra hne
+      have hpos : 0 < ‖x.toAdd.1 w‖ := norm_pos_iff.mpr hne
+      obtain ⟨k, hk⟩ := exists_nat_gt (1 / ‖x.toAdd.1 w‖)
+      obtain ⟨u, hu, hmem⟩ := hxk k
+      obtain ⟨y, hy1, -, heq⟩ := hmem
+      have hku : k • x.toAdd.1 = u.1 := by
+        have h1 := congrArg Prod.fst heq
+        change k • x.toAdd.1 - u.1 = d • y.1 at h1
+        rw [hy1, nsmul_zero, sub_eq_zero] at h1
+        exact h1
+      have hlt : ‖k • x.toAdd.1 w‖ < 1 := by
+        calc ‖k • x.toAdd.1 w‖ = ‖(k • x.toAdd.1) w‖ := rfl
+          _ = ‖u.1 w‖ := by rw [hku]
+          _ < 1 := hu.1 w
+      rw [hnsmul_coord] at hlt
+      have hge : 1 < (k : ℝ) * ‖x.toAdd.1 w‖ := (div_lt_iff₀ hpos).mp (by simpa using hk)
+      linarith
+    have hx2 : x.toAdd.2 ∈ (fun z : 𝔸ᶠ[F] ↦ d • z) '' Ohat := by
+      obtain ⟨u, hu, hmem⟩ := hxk 1
+      obtain ⟨y, -, hy, heq⟩ := hmem
+      obtain ⟨z, hz, hzu⟩ := hu.2
+      refine ⟨y.2 + z, fun v ↦ add_mem ((hmem_int y).mp hy v) (hz v), ?_⟩
+      have h2 := congrArg Prod.snd heq
+      change 1 • x.toAdd.2 - u.2 = d • y.2 at h2
+      rw [one_smul, ← hzu, sub_eq_iff_eq_add] at h2
+      change d • (y.2 + z) = x.toAdd.2
+      rw [smul_add, ← h2]
+    obtain ⟨z, hz, hzx⟩ := hx2
+    rw [QuotientGroup.eq_one_iff]
+    refine ⟨(0, z), rfl, (hmem_int (0, z)).mpr hz, ?_⟩
+    apply Prod.ext
+    · change x.toAdd.1 = d • 0
+      rw [nsmul_zero, hx1]
+    · exact hzx.symm
+  have hLH (j : ℕ) : L j ≤ H j := by
+    rintro x ⟨y, -, hy, hx⟩
+    change (j + 1).factorial • x.toAdd ∈ integralAdelesOutside F ∅
+    rw [hx, ← mul_nsmul']
+    exact (integralAdelesOutside F ∅).toAddSubgroup.nsmul_mem hy _
+  let b (j : ℕ) : BruhatStructuralPair (Multiplicative 𝔸[F]) :=
+    ⟨(H j, OrderDual.toDual (L j)), hHopen j, hHcg j, hLgood j, hLH j⟩
+  have hbmono : Monotone b := by
+    intro i j hij
+    have hdvd : (i + 1).factorial ∣ (j + 1).factorial :=
+      Nat.factorial_dvd_factorial (Nat.add_le_add_right hij 1)
+    obtain ⟨m, hm⟩ := hdvd
+    refine ⟨fun x hx ↦ ?_, fun x hx ↦ ?_⟩
+    · change (j + 1).factorial • x.toAdd ∈ integralAdelesOutside F ∅
+      rw [hm, mul_comm, mul_nsmul']
+      exact (integralAdelesOutside F ∅).toAddSubgroup.nsmul_mem hx m
+    · obtain ⟨y, hy1, hy, hxy⟩ := hx
+      refine ⟨m • y, ?_, (integralAdelesOutside F ∅).toAddSubgroup.nsmul_mem hy m, ?_⟩
+      · change m • y.1 = 0; rw [hy1, nsmul_zero]
+      · rw [hxy, hm, mul_nsmul']
+  refine ⟨b, hbmono, ?_, fun j ↦ ⟨fun _ ↦ Iff.rfl, fun _ ↦ Iff.rfl⟩⟩
+  intro a
+  obtain ⟨U, -, hUcomp, hUgen⟩ := a.property.2.1
+  let C : Set 𝔸ᶠ[F] := (fun x : a.val.1 ↦ x.val.toAdd.2) '' U
+  have hCcomp : IsCompact C :=
+    hUcomp.image (continuous_snd.comp (continuous_toAdd.comp continuous_subtype_val))
+  let V (j : ℕ) : Set 𝔸ᶠ[F] := {z | (j + 1).factorial • z ∈ Ohat}
+  have hVopen (j : ℕ) : IsOpen (V j) :=
+    hOhat_open.preimage (hcont_nsmul_fin _)
+  have hVcover : C ⊆ ⋃ j : ℕ, V j := by
+    intro z _
+    have hfin : {v : Places(F) | z v ∉ v.adicCompletionIntegers F}.Finite :=
+      z.cofinite_mem_adicCompletionIntegers
+    have hex (v : Places(F)) : ∃ k : ℕ, ((v.asIdeal.absNorm ^ k : ℕ) : v.adicCompletion F) * z v ∈
+        v.adicCompletionIntegers F := by
+      have hnorm_lt : ‖(v.asIdeal.absNorm : v.adicCompletion F)‖ < 1 := by
+        have hmem : (v.asIdeal.absNorm : 𝓞 F) ∈ v.asIdeal := Ideal.absNorm_mem v.asIdeal
+        have hlt := (FinitePlace.norm_lt_one_iff_mem F (v := v) (v.asIdeal.absNorm : 𝓞 F)).mpr hmem
+        simpa only [map_natCast] using hlt
+      by_cases hz0 : z v = 0
+      · exact ⟨0, by simp [hz0]⟩
+      · have htend : Tendsto (fun k : ℕ ↦ ‖(v.asIdeal.absNorm : v.adicCompletion F)‖ ^ k * ‖z v‖)
+            atTop (𝓝 0) := by
+          simpa using (tendsto_pow_atTop_nhds_zero_of_lt_one (norm_nonneg _) hnorm_lt).mul_const ‖z v‖
+        obtain ⟨k, hk⟩ := (htend.eventually (gt_mem_nhds zero_lt_one)).exists
+        refine ⟨k, ?_⟩
+        change Valued.v (((v.asIdeal.absNorm ^ k : ℕ) : v.adicCompletion F) * z v) ≤ 1
+        apply Valued.toNormedField.norm_le_one_iff.mp
+        rw [norm_mul, Nat.cast_pow, norm_pow]
+        exact hk.le
+    choose k hk using hex
+    let N : ℕ := ∏ v ∈ hfin.toFinset, v.asIdeal.absNorm ^ k v
+    have hNpos : 0 < N :=
+      Finset.prod_pos fun v _ ↦ pow_pos (lt_trans zero_lt_one (HeightOneSpectrum.one_lt_absNorm v)) _
+    have hNmem : N • z ∈ Ohat := by
+      intro v
+      by_cases hv : z v ∈ v.adicCompletionIntegers F
+      · exact (v.adicCompletionIntegers F).toAddSubgroup.nsmul_mem hv N
+      · have hv' : v ∈ hfin.toFinset := hfin.mem_toFinset.mpr hv
+        obtain ⟨m, hm⟩ := Finset.dvd_prod_of_mem (fun w : Places(F) ↦ w.asIdeal.absNorm ^ k w) hv'
+        have hval : (N • z) v = (m : v.adicCompletion F) *
+            (((v.asIdeal.absNorm ^ k v : ℕ) : v.adicCompletion F) * z v) := by
+          rw [nsmul_eq_mul]
+          change ((∏ i ∈ hfin.toFinset, i.asIdeal.absNorm ^ k i : ℕ) : v.adicCompletion F) * z v = _
+          rw [hm, Nat.cast_mul]; ring
+        rw [hval]
+        exact mul_mem (natCast_mem (v.adicCompletionIntegers F) m) (hk v)
+    have hNdvd : N ∣ (N + 1).factorial :=
+      Nat.dvd_factorial hNpos (Nat.le_succ N)
+    obtain ⟨m, hm⟩ := hNdvd
+    refine mem_iUnion.mpr ⟨N, ?_⟩
+    change (N + 1).factorial • z ∈ Ohat
+    rw [hm, mul_comm, mul_nsmul']
+    intro v
+    exact (v.adicCompletionIntegers F).toAddSubgroup.nsmul_mem (hNmem v) m
+  obtain ⟨t, ht⟩ := hCcomp.elim_finite_subcover V hVopen hVcover
+  let j₁ : ℕ := t.sup id
+  have hHj₁ : a.val.1 ≤ H j₁ := by
+    have hUsub : U ⊆ (H j₁).comap a.val.1.subtype := by
+      intro u hu
+      obtain ⟨i, hi, hiv⟩ := mem_iUnion₂.mp (ht ⟨u, hu, rfl⟩)
+      have hij : i ≤ j₁ := Finset.le_sup (f := id) hi
+      obtain ⟨m, hm⟩ := Nat.factorial_dvd_factorial (Nat.add_le_add_right hij 1)
+      change (j₁ + 1).factorial • u.val.toAdd ∈ integralAdelesOutside F ∅
+      rw [hmem_int]
+      change (j₁ + 1).factorial • u.val.toAdd.2 ∈ Ohat
+      rw [hm, mul_comm, mul_nsmul']
+      intro v
+      exact (v.adicCompletionIntegers F).toAddSubgroup.nsmul_mem (hiv v) m
+    have htop : ⊤ ≤ (H j₁).comap a.val.1.subtype := hUgen ▸ (Subgroup.closure_le _).mpr hUsub
+    intro x hx
+    exact htop (Subgroup.mem_top ⟨x, hx⟩)
+  let : LocallyCompactSpace a.val.1 := a.property.1.locallyCompactSpace
+  let : T1Space a.quotient :=
+    QuotientGroup.t1Space_iff.mpr (a.property.2.2.1.1.preimage continuous_subtype_val)
+  let : T2Space a.quotient := inferInstance
+  let : LocallyCompactSpace a.quotient :=
+    (QuotientGroup.isOpenQuotientMap_mk (N := _)).locallyCompactSpace
+  let p : ElementaryLCAPresentation a.quotient := Classical.choice a.elementary
+  have hQle : IsLocallyEuclidean a.quotient := locallyEuclidean_of_elementaryPresentation p
+  obtain ⟨W, hW, hPow⟩ := exists_nhds_one_of_isLocallyEuclidean hQle
+  let q : a.val.1 →* a.quotient := QuotientGroup.mk' _
+  have hqcont : Continuous q := QuotientGroup.continuous_mk
+  have hpreW : q ⁻¹' W ∈ 𝓝 (1 : a.val.1) :=
+    hqcont.continuousAt.preimage_mem_nhds (by simpa [map_one] using hW)
+  have hGopen : IsOpen (a.val.1 : Set (Multiplicative 𝔸[F])) := a.property.1
+  have hpreA : Subtype.val '' (q ⁻¹' W) ∈ 𝓝 (1 : Multiplicative 𝔸[F]) :=
+    hGopen.isOpenEmbedding_subtypeVal.isOpenMap.image_mem_nhds hpreW
+  have hfin_nhds : {z : 𝔸ᶠ[F] | Multiplicative.ofAdd ((0 : InfiniteAdeleRing F), z) ∈
+      Subtype.val '' (q ⁻¹' W)} ∈ 𝓝 (0 : 𝔸ᶠ[F]) := by
+    have hcont : Continuous (fun z : 𝔸ᶠ[F] ↦ Multiplicative.ofAdd ((0 : InfiniteAdeleRing F), z)) :=
+      continuous_ofAdd.comp (continuous_const.prodMk continuous_id)
+    exact hcont.continuousAt.preimage_mem_nhds hpreA
+  obtain ⟨n, hn, hnsub⟩ := (finiteAdele_nat_nhds_zero_hasBasis F).mem_iff.mp hfin_nhds
+  let j₂ : ℕ := n
+  have hLj₂ : L j₂ ≤ OrderDual.ofDual a.val.2 := by
+    have hNdvd : n ∣ (j₂ + 1).factorial := Nat.dvd_factorial hn (Nat.le_succ n)
+    obtain ⟨m, hm⟩ := hNdvd
+    have hLsub : (L j₂ : Set (Multiplicative 𝔸[F])) ⊆ Subtype.val '' (q ⁻¹' W) := by
+      rintro x ⟨y, hy1, hy, hxy⟩
+      have hx2 : x.toAdd.2 ∈ (fun z : 𝔸ᶠ[F] ↦ n • z) '' Ohat := by
+        refine ⟨m • y.2, fun v ↦ (v.adicCompletionIntegers F).toAddSubgroup.nsmul_mem
+          ((hmem_int y).mp hy v) m, ?_⟩
+        have h2 := congrArg Prod.snd hxy
+        change x.toAdd.2 = (j₂ + 1).factorial • y.2 at h2
+        rw [h2, hm, mul_nsmul']
+      have hx1 : x.toAdd.1 = 0 := by
+        have h1 := congrArg Prod.fst hxy
+        change x.toAdd.1 = (j₂ + 1).factorial • y.1 at h1
+        rw [h1, hy1, nsmul_zero]
+      have hx_eq : x = Multiplicative.ofAdd ((0 : InfiniteAdeleRing F), x.toAdd.2) := by
+        apply Multiplicative.toAdd.injective
+        apply Prod.ext
+        · exact hx1
+        · rfl
+      rw [hx_eq]
+      exact hnsub hx2
+    intro x hx
+    have hxA : x ∈ a.val.1 := by
+      obtain ⟨y, _, hy⟩ := hLsub hx
+      exact hy ▸ y.property
+    have hq1 : q ⟨x, hxA⟩ = 1 := by
+      apply hPow
+      intro k
+      have hxk : x ^ k ∈ L j₂ := (L j₂).pow_mem hx k
+      obtain ⟨y, hyW, hyx⟩ := hLsub hxk
+      have hy_eq : y = (⟨x, hxA⟩ : a.val.1) ^ k := Subtype.ext hyx
+      rw [← map_pow, ← hy_eq]
+      exact hyW
+    exact (BruhatStructuralPair.quotient_mk_eq_one a ⟨x, hxA⟩).mp hq1
+  refine ⟨max j₁ j₂, ?_, ?_⟩
+  · exact hHj₁.trans (hbmono (le_max_left j₁ j₂)).1
+  · have h2 : L (max j₁ j₂) ≤ L j₂ := (hbmono (le_max_right j₁ j₂)).2
+    exact h2.trans hLj₂
+
+/-- Paper: Lemma 2.1.3.2(1), p. 25. The finite and global adelic Schwartz–Bruhat
+spaces are strict LF-spaces.
+Deviation: The nuclearity statements below imply that every strict Fréchet
+presentation has nuclear stages by Remark C.1.5.12. -/
+theorem adeleSchwartz_strictLF :
+    IsStrictLFSpace ℬ(𝔸ᶠ[F]) ∧ IsStrictLFSpace ℬ(𝔸[F]) := by
+  exact ⟨schwartzBruhat_strictLF_of_secondCountable, schwartzBruhat_strictLF_of_secondCountable⟩
+
+/-- A seminorm on the adelic Schwartz–Bruhat space is continuous if it is bounded
+on every von Neumann bounded set. -/
+theorem adeleSchwartz_bornological :
+    ∀ p : Seminorm ℂ ℬ(𝔸[F]),
+      (∀ B : Set ℬ(𝔸[F]), IsVonNBounded ℂ B → BddAbove (p '' B)) → Continuous p :=
+  schwartzBruhat_bornological (G := Multiplicative 𝔸[F])
+
+/-- Paper: Lemma 2.1.3.2(1), p. 25. The finite and global adelic Schwartz–Bruhat
+spaces are complete. -/
+theorem adeleSchwartz_complete :
+    CompleteSpace ℬ(𝔸ᶠ[F]) ∧ CompleteSpace ℬ(𝔸[F]) := by
+  exact ⟨schwartzBruhat_complete, schwartzBruhat_complete⟩
+
+/-- Paper: Lemma 2.1.3.2(1), p. 25. The finite and global adelic Schwartz–Bruhat
+spaces are Hausdorff, locally convex and nuclear. -/
+theorem adeleSchwartz_nuclear :
+    IsNuclearTVS.{v} ℬ(𝔸ᶠ[F]) ∧ IsNuclearTVS.{v} ℬ(𝔸[F]) := by
+  exact ⟨schwartzBruhat_nuclear, schwartzBruhat_nuclear⟩
+
+/-- Paper: Lemma 2.1.3.2(1), p. 25. Both adelic Schwartz–Bruhat spaces are Montel. -/
+theorem adeleSchwartz_montel :
+    (BarrelledSpace ℂ ℬ(𝔸ᶠ[F]) ∧ MontelSpace ℂ ℬ(𝔸ᶠ[F])) ∧
+      (BarrelledSpace ℂ ℬ(𝔸[F]) ∧ MontelSpace ℂ ℬ(𝔸[F])) := by
+  exact ⟨⟨schwartzBruhat_barrelled, schwartzBruhat_montel⟩, ⟨schwartzBruhat_barrelled, schwartzBruhat_montel⟩⟩
+
+/-- Paper: Lemma 2.1.3.2(1), p. 25. Both adelic strong duals are complete. -/
+theorem adeleSchwartz_strongDual_complete :
+    CompleteSpace (StrongDual ℂ ℬ(𝔸ᶠ[F])) ∧
+      CompleteSpace (StrongDual ℂ ℬ(𝔸[F])) := by
+  exact ⟨schwartzBruhat_strongDual_complete, schwartzBruhat_strongDual_complete⟩
+
+/-- Paper: Lemma 2.1.3.2(1), p. 25. Both adelic strong duals are Hausdorff,
+locally convex and nuclear. -/
+theorem adeleSchwartz_strongDual_nuclear :
+    IsNuclearTVS.{v} (StrongDual ℂ ℬ(𝔸ᶠ[F])) ∧
+      IsNuclearTVS.{v} (StrongDual ℂ ℬ(𝔸[F])) := by
+  exact ⟨schwartzBruhat_strongDual_nuclear, schwartzBruhat_strongDual_nuclear⟩
+
+/-- Paper: Lemma 2.1.3.2(1), p. 25. Both adelic strong duals are Montel. -/
+theorem adeleSchwartz_strongDual_montel :
+    (BarrelledSpace ℂ (StrongDual ℂ ℬ(𝔸ᶠ[F])) ∧ MontelSpace ℂ (StrongDual ℂ ℬ(𝔸ᶠ[F]))) ∧
+      (BarrelledSpace ℂ (StrongDual ℂ ℬ(𝔸[F])) ∧ MontelSpace ℂ (StrongDual ℂ ℬ(𝔸[F]))) := by
+  exact ⟨⟨schwartzBruhat_strongDual_barrelled, schwartzBruhat_strongDual_montel⟩, ⟨schwartzBruhat_strongDual_barrelled, schwartzBruhat_strongDual_montel⟩⟩
+
+/-- Paper: Lemma 2.1.3.2(1), p. 25. The strong dual of the finite adelic
+Schwartz–Bruhat space is Fréchet. -/
+theorem finiteAdeleSchwartz_strongDual_frechet :
+    IsFrechetTVS (StrongDual ℂ ℬ(𝔸ᶠ[F])) := by
+  let u := (finiteAdeleSchwartzEquivTail F).symm
+  exact frechet_of_equiv (u.arrowCongr (ContinuousLinearEquiv.refl ℂ ℂ))
+    (finiteProduct_tailSchwartz_strongDual_frechet F ∅ ∅).2
+
+/-- Paper: Lemma 2.1.3.2(2), p. 25. The canonical map from the uncompleted
 inductive tensor product to global adelic Schwartz–Bruhat functions is an
 isomorphism. On pure tensors the map multiplies the two evaluations. -/
 theorem adeleSchwartz_inductiveTensor_equiv :
@@ -4972,15 +8719,12 @@ private theorem completeSpace_of_linearHomeomorph {E V : Type*}
     (e : E ≃L[ℂ] V) (hc : CompleteSpace V) : CompleteSpace E :=
   (e.isUniformEmbedding.isUniformInducing.completeSpace_congr e.surjective).mpr hc
 
-/-- Paper: Lemma 2.1.3.2(2), p. 68. The inductive tensor product of the
+/-- Paper: Lemma 2.1.3.2(2), p. 25. The inductive tensor product of the
 Archimedean and finite adelic Schwartz–Bruhat spaces is complete. -/
 theorem adeleSchwartz_inductiveTensor_complete :
     CompleteSpace (InductiveTensor ℬ(InfiniteAdeleRing F) ℬ(𝔸ᶠ[F])) := by
   exact completeSpace_of_linearHomeomorph (adeleSchwartz_inductiveTensor_equiv F).choose
     (adeleSchwartz_complete F).2
-
--- ERRATA F11: Subgroup indicators are even in each finite coordinate.
--- The compact open subsets used below allow the coset indicators needed in the proof.
 
 /-- A zero neighborhood in the finite adeles contains a compact open product
 subgroup whose local factors are integral away from a finite set. -/
@@ -5048,65 +8792,6 @@ private theorem finiteAdele_small_rectangular_subgroup {V : Set 𝔸ᶠ[F]} (hV 
     exact hB w ((show x w ∈ O w ⊓ (B w).toAddSubgroup from (ite_eq_left hw : D w = _ ) ▸ hx w).2)
   · exact (show ∀ᶠ w in Filter.cofinite, w ∉ I from hI.compl_mem_cofinite).mono fun w hw ↦ (show (D w : Set (K w)) = (O w : Set (K w)) by rw [show D w = O w from ite_eq_right hw])
 
-/-- Finite adelic test functions are locally constant with compact support. -/
-private theorem finiteAdele_locallyConstant_compactSupport (f : ℬ(𝔸ᶠ[F])) :
-    IsLocallyConstant (fun x : 𝔸ᶠ[F] ↦ f (Multiplicative.ofAdd x)) ∧
-      HasCompactSupport (fun x : 𝔸ᶠ[F] ↦ f (Multiplicative.ofAdd x)) := by
-  let : TotallyDisconnectedSpace (Multiplicative 𝔸ᶠ[F]) :=
-    ⟨isTotallyDisconnected_of_image
-      (RestrictedProduct.continuous_coe.comp continuous_toAdd).continuousOn
-      (DFunLike.coe_injective.comp Multiplicative.toAdd.injective)
-      (isTotallyDisconnected_of_totallyDisconnectedSpace _)⟩
-  apply schwartzBruhat_locallyConstant_compactSupport _ f
-  intro C hC
-  have h := finiteAdeleTail_empty F
-  let d := h.choose
-  have hd := h.choose_spec.1
-  let e := d.toAddEquiv.toMultiplicative
-  have he : @IsHomeomorph (Multiplicative (FiniteAdeleTail F ∅)) (Multiplicative 𝔸ᶠ[F]) _ _ e := hd
-  obtain ⟨L, hL, hsub⟩ := finiteAdeleTail_compact_subset_subgroup F ∅ (e ⁻¹' C)
-    (he.homeomorph.isCompact_preimage.mpr hC)
-  refine ⟨L.map e.toMonoidHom, hL.image he.continuous, fun x hx ↦ ?_⟩
-  exact ⟨e.symm x, hsub (show e (e.symm x) ∈ C from (e.apply_symm_apply x).symm ▸ hx), e.apply_symm_apply x⟩
-
-/-- Representatives of the finitely many support cosets give a finite indicator
-expansion when translating within the subgroup fixes values on the support. -/
-private theorem sum_quotient_indicators {X : Type*} [AddCommGroup X] [TopologicalSpace X]
-    [IsTopologicalAddGroup X] (g : X → ℂ) (hc : HasCompactSupport g) (L : AddSubgroup X)
-    (ho : IsOpen (L : Set X)) (hinv : ∀ x ∈ tsupport g, ∀ y ∈ L, g (x + y) = g x) :
-    ∃ (n : ℕ) (a : Fin n → X), ∀ x, g x =
-      ∑ i, g (a i) * Set.indicator {z : X | z - a i ∈ L} (fun _ ↦ (1 : ℂ)) x := by
-  classical
-  let q : X → X ⧸ L := QuotientAddGroup.mk
-  let : DiscreteTopology (X ⧸ L) := QuotientAddGroup.discreteTopology ho
-  let A := q '' tsupport g
-  have hfinite : A.Finite := (hc.image QuotientAddGroup.continuous_mk).finite_of_discrete
-  let : Fintype A := hfinite.fintype
-  let e := (Fintype.equivFin A).symm
-  let a (i : Fin (Fintype.card A)) : X := (e i).property.choose
-  have ha (i : Fin (Fintype.card A)) : a i ∈ tsupport g ∧ q (a i) = (e i).val :=
-    (e i).property.choose_spec
-  have hfiber (x y : X) : x-y ∈ L ↔ q x = q y := QuotientAddGroup.eq_iff_sub_mem.symm
-  refine ⟨_, a, fun x ↦ ?_⟩
-  simp only [Set.indicator, Set.mem_ofPred_eq, hfiber, fun i ↦ (ha i).2]
-  by_cases hx : q x ∈ A
-  · let i := e.symm ⟨q x, hx⟩
-    have hi : (e i).val = q x := congrArg Subtype.val (e.apply_symm_apply ⟨q x, hx⟩)
-    rw [Finset.sum_eq_single_of_mem i (Finset.mem_univ _)]
-    · rw [ite_eq_left hi.symm, mul_one]
-      have hmem := (hfiber x (a i)).mpr (hi.symm.trans (ha i).2.symm)
-      simpa only [add_sub_cancel] using hinv (a i) (ha i).1 (x-a i) hmem
-    · intro j _ hj
-      have hne : q x ≠ (e j).val := fun h ↦ hj (e.injective (Subtype.ext (h.symm.trans hi.symm)))
-      rw [ite_eq_right hne, mul_zero]
-  · have hgx : g x = 0 := notMem_support.mp fun hs ↦ hx ⟨x, subset_tsupport g hs, rfl⟩
-    rw [hgx]
-    symm
-    apply Finset.sum_eq_zero
-    intro i _
-    have hne : q x ≠ (e i).val := fun h ↦ hx (h.symm ▸ (e i).property)
-    rw [ite_eq_right hne, mul_zero]
-
 open Classical in
 /-- The compact open subgroup indicator is the constant function on its trivial
 structural quotient, extended by zero. -/
@@ -5144,15 +8829,6 @@ private theorem exists_schwartzBruhat_indicator {G : Type*} [CommGroup G] [Topol
   · rw [dite_eq_left (show x ∈ a.val.1 from hx), ite_eq_left hx]
   · rw [dite_eq_right (show x ∉ a.val.1 from hx), ite_eq_right hx]
 
-private theorem locallyConstant_fix_support {X : Type*} [AddCommGroup X] [TopologicalSpace X]
-    [IsTopologicalAddGroup X] {u : X → ℂ} (hl : IsLocallyConstant u) (hc : HasCompactSupport u) :
-    ∃ V ∈ 𝓝 (0 : X), ∀ x ∈ tsupport u, ∀ y ∈ V, u (x+y) = u x := by
-  have hopen : IsOpen {p : X × X | u (p.1 + p.2) = u p.1} :=
-    ((hl.comp_continuous continuous_add).prodMk (hl.comp_continuous continuous_fst)) {z | z.1 = z.2}
-  obtain ⟨U,V,_,ho,hU,hV,hUV⟩ := generalized_tube_lemma hc (isCompact_singleton (x := (0 : X))) hopen
-    (show tsupport u ×ˢ {0} ⊆ _ by rintro ⟨x, y⟩ ⟨_, rfl⟩; exact congrArg u (add_zero x))
-  exact ⟨V, ho.mem_nhds (hV rfl), fun x hx y hy ↦ hUV (mk_mem_prod (hU hx) hy)⟩
-
 private theorem schwartzBruhat_eval_sum {G ι : Type*} [CommGroup G] [TopologicalSpace G] [Fintype ι]
     (c : ι → ℂ) (g : ι → SchwartzBruhat G) (x : G) :
     (∑ i, c i • g i : SchwartzBruhat G) x = ∑ i, c i * g i x := by
@@ -5164,7 +8840,8 @@ product subgroups. The coordinates of each translate are integral almost everywh
 private theorem finiteAdeleSchwartz_rectangle_sum (f : ℬ(𝔸ᶠ[F])) :
     ∃ (n : ℕ) (c : Fin n → ℂ) (K : Fin n → (w : Places(F)) → Set (w.adicCompletion F))
       (g : Fin n → ℬ(𝔸ᶠ[F])),
-      (∀ i, (∀ w, IsCompact (K i w) ∧ IsOpen (K i w)) ∧
+      (∀ i, (∀ w, ∃ (a : w.adicCompletion F) (H : OpenAddSubgroup (w.adicCompletion F)),
+          IsCompact (H : Set (w.adicCompletion F)) ∧ K i w = {z | z - a ∈ H}) ∧
         (∀ᶠ w in cofinite, K i w = (w.adicCompletionIntegers F : Set (w.adicCompletion F))) ∧
         ∀ x : 𝔸ᶠ[F], g i (Multiplicative.ofAdd x) =
           Set.indicator {y : 𝔸ᶠ[F] | ∀ w, y w ∈ K i w} (fun _ ↦ (1 : ℂ)) x) ∧
@@ -5187,9 +8864,6 @@ private theorem finiteAdeleSchwartz_rectangle_sum (f : ℬ(𝔸ᶠ[F])) :
   have hχ := exists_schwartzBruhat_indicator (G := Multiplicative 𝔸ᶠ[F]) L.toSubgroup hs.1 hs.2.1
   let g (i : Fin n) := schwartzBruhatTranslate (Multiplicative.ofAdd (a i)) hχ.choose
   let K (i : Fin n) (w : Places(F)) := {z : w.adicCompletion F | z - a i w ∈ D w}
-  have hK (i w) : IsCompact (K i w) ∧ IsOpen (K i w) :=
-    ⟨(Homeomorph.subRight (a i w)).isCompact_preimage.mpr (hD w).1,
-      (hD w).2.preimage (Homeomorph.subRight (a i w)).continuous⟩
   have he (i : Fin n) : ∀ᶠ w in cofinite, K i w = (w.adicCompletionIntegers F : Set (w.adicCompletion F)) := by
     filter_upwards [hev, (a i).cofinite_mem_adicCompletionIntegers] with w hw ha
     ext x
@@ -5203,7 +8877,7 @@ private theorem finiteAdeleSchwartz_rectangle_sum (f : ℬ(𝔸ᶠ[F])) :
     change hχ.choose (Multiplicative.ofAdd (-a i + x)) = _
     rw [show -a i + x = x - a i by abel]
     exact hχ.choose_spec _
-  refine ⟨n, fun i ↦ u (a i), K, g, fun i ↦ ⟨hK i, he i, fun x ↦ ?_⟩, ?_⟩
+  refine ⟨n, fun i ↦ u (a i), K, g, fun i ↦ ⟨fun w ↦ ⟨a i w, ⟨D w, (hD w).2⟩, (hD w).1, rfl⟩, he i, fun x ↦ ?_⟩, ?_⟩
   · change g i (Multiplicative.ofAdd x) = if ∀ w, x w ∈ K i w then 1 else 0
     rw [hg, hcos]
   · apply Subtype.ext
@@ -5250,18 +8924,16 @@ private theorem span_of_tensor_factors {X V E : Type*} [AddCommGroup X] [Module 
     | add x y hx hy => exact (map_add e x y).symm ▸ Submodule.add_mem _ hx hy
   exact e.apply_symm_apply f ▸ hm (e.symm f)
 
-/-- Paper: Lemma 2.1.3.2(3), p. 68. Every adelic Schwartz–Bruhat function is a
+/-- Paper: Lemma 2.1.3.2(3), p. 25. Every adelic Schwartz–Bruhat function is a
 finite linear combination of Archimedean Schwartz functions times finite adelic
-rectangle indicators. The rectangle is integral at all but finitely many places.
-
-Deviation: The statement says compact subgroups, and the proof on p. 70 uses compact subsets.
-Local constancy permits a decomposition using compact open cosets, as in Example 2.1.3.1.
-The local sets here are compact and open. -/
+rectangle indicators. Each local factor is a coset of a compact open additive subgroup
+and equals the integer ring at all but finitely many places. -/
 theorem adeleSchwartz_eq_sum_compactOpen_rectangles (f : ℬ(𝔸[F])) :
     ∃ (r : ℕ) (c : Fin r → ℂ) (arch : Fin r → ℬ(InfiniteAdeleRing F))
         (K : Fin r → (v : Places(F)) → Set (v.adicCompletion F)) (φ : Fin r → ℬ(𝔸[F])),
       1 ≤ r ∧
-      (∀ i, (∀ v, IsCompact (K i v) ∧ IsOpen (K i v)) ∧
+      (∀ i, (∀ v, ∃ (a : v.adicCompletion F) (H : OpenAddSubgroup (v.adicCompletion F)),
+          IsCompact (H : Set (v.adicCompletion F)) ∧ K i v = {z | z - a ∈ H}) ∧
         (∀ᶠ v in cofinite, K i v = (v.adicCompletionIntegers F : Set (v.adicCompletion F))) ∧
         ∀ x : 𝔸[F], φ i (Multiplicative.ofAdd x) =
           arch i (Multiplicative.ofAdd x.1) *
@@ -5270,12 +8942,15 @@ theorem adeleSchwartz_eq_sum_compactOpen_rectangles (f : ℬ(𝔸[F])) :
   classical
   let A : Set ℬ(𝔸[F]) := {φ | ∃ (a : ℬ(InfiniteAdeleRing F))
     (K : (w : Places(F)) → Set (w.adicCompletion F)),
-    (∀ w, IsCompact (K w) ∧ IsOpen (K w)) ∧
+    (∀ w, ∃ (a : w.adicCompletion F) (H : OpenAddSubgroup (w.adicCompletion F)),
+          IsCompact (H : Set (w.adicCompletion F)) ∧ K w = {z | z - a ∈ H}) ∧
       (∀ᶠ w in cofinite, K w = (w.adicCompletionIntegers F : Set (w.adicCompletion F))) ∧
       ∀ x : 𝔸[F], φ (Multiplicative.ofAdd x) = a (Multiplicative.ofAdd x.1) *
         Set.indicator {y : 𝔸ᶠ[F] | ∀ w, y w ∈ K w} (fun _ ↦ (1 : ℂ)) x.2}
   have hzero : (0 : ℬ(𝔸[F])) ∈ A := by
-    refine ⟨0, fun w ↦ w.adicCompletionIntegers F, fun w ↦ ⟨?_, Valued.isOpen_valuationSubring _⟩,
+    refine ⟨0, fun w ↦ w.adicCompletionIntegers F, fun w ↦
+      ⟨0, ⟨(w.adicCompletionIntegers F).toSubring.toAddSubgroup, Valued.isOpen_valuationSubring _⟩,
+        ?_, by ext z; change z ∈ w.adicCompletionIntegers F ↔ z - 0 ∈ w.adicCompletionIntegers F; rw [sub_zero]⟩,
       .of_forall (fun _ ↦ rfl), fun x ↦ (zero_mul _).symm⟩
     exact isCompact_iff_compactSpace.mpr (compactSpace_adicCompletionIntegers w)
   have h := adeleSchwartz_inductiveTensor_equiv F
@@ -5297,9 +8972,6 @@ theorem adeleSchwartz_eq_sum_compactOpen_rectangles (f : ℬ(𝔸[F])) :
   exact ⟨hs.choose,hs.choose_spec.choose,fun i ↦ (H i).choose,
     fun i ↦ (H i).choose_spec.choose,fun i ↦ (v i).val,hs.choose_spec.choose_spec.choose_spec.1,
     fun i ↦ (H i).choose_spec.choose_spec,hs.choose_spec.choose_spec.choose_spec.2⟩
-
--- TODO(paper-gap): The proof on p. 69 cites “Lemma ??” for second countability
--- and Proposition 2.1.2.8(6), which has only three parts.
 
 open scoped DirectSum in
 /-- The sum of one continuous seminorm per basis coordinate is continuous for the inductive tensor topology. -/
@@ -5547,7 +9219,7 @@ private theorem arch_projects_to_real :
     change q (Pi.single v (s x.toAdd) v) = x.toAdd
     rw [Pi.single_eq_same, hqs]⟩
 
-/-- Paper: Remark 2.1.3.3, pp. 68–69. The identity from the inductive to the
+/-- Paper: Remark 2.1.3.3, pp. 25–26. The identity from the inductive to the
 projective tensor product of the adelic factors fails to be a topological embedding.
 This identity is a linear bijection, and `continuous_inductiveTensor_to_projectiveTensor`
 gives its continuity. -/
@@ -5574,7 +9246,7 @@ private theorem reverse_identity_homeomorph {X : Type*} (t s : TopologicalSpace 
   subst t
   exact @IsHomeomorph.id X s
 
-/-- Paper: Remark 2.1.3.4, p. 70. The injective and projective tensor topologies
+/-- Paper: Remark 2.1.3.4, p. 28. The injective and projective tensor topologies
 on the tensor product of the adelic factors coincide. -/
 theorem adeleSchwartz_injectiveTensor_projectiveTensor :
     @IsHomeomorph (InjectiveTensor ℬ(InfiniteAdeleRing F) ℬ(𝔸ᶠ[F]))
@@ -5590,6 +9262,1131 @@ theorem adeleSchwartz_injectiveTensor_projectiveTensor :
     ℬ(𝔸ᶠ[F]) _ _ _ inferInstance inferInstance
   exact reverse_identity_homeomorph _ _ h
 
+/-- Paper: Remark 2.1.3.5, p. 28. Products of individual local tests, with the
+integer-ring indicator at every finite place outside a finite set. -/
+def adeleSchwartzLocalProducts : Set ℬ(𝔸[F]) :=
+  {f | ∃ (S : Finset (Places(F))) (a : (w : InfinitePlace F) → ℬ(w.Completion))
+      (b : (v : S) → ℬ(v.val.adicCompletion F)), ∀ x : 𝔸[F],
+    f (Multiplicative.ofAdd x) = (∏ w, a w (Multiplicative.ofAdd (x.1 w))) *
+      (∏ v : S, b v (Multiplicative.ofAdd (x.2 v.val))) *
+      Set.indicator {y : 𝔸ᶠ[F] | ∀ v ∉ S, y v ∈ v.adicCompletionIntegers F}
+        (fun _ ↦ (1 : ℂ)) x.2}
+
+/-- Polynomial root obstruction to writing a (r+1)×(r+1) Vandermonde matrix as a rank-≤r sum. -/
+private theorem vandermonde_not_rank_le (r : ℕ) (c : Fin (r + 1) → ℂ) (hc : Injective c)
+    (α β : Fin r → Fin (r + 1) → ℂ)
+    (h : ∀ j k : Fin (r + 1), (c j) ^ (k : ℕ) = ∑ i : Fin r, α i j * β i k) : False := by
+  let ev : (Fin (r + 1) → ℂ) →ₗ[ℂ] (Fin r → ℂ) :=
+    { toFun := fun v i ↦ ∑ k : Fin (r + 1), β i k * v k
+      map_add' := fun u v ↦ funext fun i ↦ by
+        simp only [Pi.add_apply, mul_add, Finset.sum_add_distrib]
+      map_smul' := fun s v ↦ funext fun i ↦ by
+        simp only [Pi.smul_apply, smul_eq_mul, RingHom.id_apply, Finset.mul_sum]
+        refine Finset.sum_congr rfl fun k _ ↦ by ring }
+  have hnotinj : ¬ Injective ev := by
+    intro hinj
+    have hle := LinearMap.finrank_le_finrank_of_injective hinj
+    simp only [Module.finrank_fin_fun] at hle
+    omega
+  rw [← LinearMap.ker_eq_bot, Submodule.eq_bot_iff] at hnotinj
+  have hex : ∃ v ∈ LinearMap.ker ev, v ≠ 0 := by
+    by_contra hall
+    exact hnotinj fun v hv ↦ by by_contra hne; exact hall ⟨v, hv, hne⟩
+  obtain ⟨v, hvker, hv0⟩ := hex
+  have hvsum (i : Fin r) : ∑ k : Fin (r + 1), β i k * v k = 0 := congrFun hvker i
+  let P : Polynomial ℂ := ∑ k : Fin (r + 1), Polynomial.C (v k) * Polynomial.X ^ (k : ℕ)
+  have hPcoeff (k : Fin (r + 1)) : P.coeff (k : ℕ) = v k := by
+    change Polynomial.lcoeff ℂ (k : ℕ) P = v k
+    rw [map_sum]
+    simp only [Polynomial.lcoeff_apply, Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
+    rw [Finset.sum_eq_single_of_mem k (Finset.mem_univ _)]
+    · simp
+    · intro l _ hlk
+      have hne : (k : ℕ) ≠ (l : ℕ) := fun he ↦ hlk (Fin.ext he.symm)
+      simp [hne]
+  have hPne : P ≠ 0 := by
+    intro h0
+    apply hv0
+    funext k
+    rw [← hPcoeff k, h0, Polynomial.coeff_zero]
+    rfl
+  have hPdeg : P.natDegree ≤ r := by
+    apply Polynomial.natDegree_sum_le_of_forall_le
+    intro k _
+    calc (Polynomial.C (v k) * Polynomial.X ^ (k : ℕ)).natDegree
+        ≤ (Polynomial.C (v k)).natDegree + (Polynomial.X ^ (k : ℕ)).natDegree :=
+          Polynomial.natDegree_mul_le
+      _ ≤ 0 + (k : ℕ) := by
+          rw [Polynomial.natDegree_C]
+          exact Nat.add_le_add_left (Polynomial.natDegree_X_pow_le (k : ℕ)) 0
+      _ = (k : ℕ) := zero_add _
+      _ ≤ r := Nat.lt_succ_iff.mp k.isLt
+  have hProot (j : Fin (r + 1)) : c j ∈ P.roots := by
+    rw [Polynomial.mem_roots hPne, Polynomial.IsRoot.def]
+    change Polynomial.evalRingHom (c j) P = 0
+    rw [map_sum]
+    simp only [map_mul, map_pow, Polynomial.coe_evalRingHom, Polynomial.eval_C, Polynomial.eval_X]
+    calc ∑ k : Fin (r + 1), v k * (c j) ^ (k : ℕ)
+        = ∑ k : Fin (r + 1), v k * (∑ i : Fin r, α i j * β i k) := by
+          refine Finset.sum_congr rfl fun k _ ↦ by rw [h j k]
+      _ = ∑ k : Fin (r + 1), ∑ i : Fin r, α i j * (β i k * v k) := by
+          refine Finset.sum_congr rfl fun k _ ↦ by
+            rw [Finset.mul_sum]; refine Finset.sum_congr rfl fun i _ ↦ by ring
+      _ = ∑ i : Fin r, α i j * (∑ k : Fin (r + 1), β i k * v k) := by
+          rw [Finset.sum_comm]
+          refine Finset.sum_congr rfl fun i _ ↦ (Finset.mul_sum ..).symm
+      _ = 0 := by simp [hvsum]
+  have hsub : (Finset.univ.image c).val ≤ P.roots := by
+    rw [Multiset.le_iff_subset (Finset.univ.image c).nodup]
+    intro z hz
+    obtain ⟨j, _, rfl⟩ := Finset.mem_image.mp (Finset.mem_def.mpr hz)
+    exact hProot j
+  have hcard : r + 1 ≤ P.natDegree := by
+    calc r + 1 = Fintype.card (Fin (r + 1)) := (Fintype.card_fin (r + 1)).symm
+      _ = (Finset.univ : Finset (Fin (r + 1))).card := rfl
+      _ = (Finset.univ.image c).card := (Finset.card_image_of_injective _ hc).symm
+      _ = Multiset.card (Finset.univ.image c).val := rfl
+      _ ≤ Multiset.card P.roots := Multiset.card_le_card hsub
+      _ ≤ P.natDegree := Polynomial.card_roots' P
+  omega
+
+/-- The 0-th Hermite function gives an explicit complex Schwartz function on ℝ with Gaussian values. -/
+private theorem exists_real_gaussian_schwartz :
+    ∃ (C : ℂ) (g : ℬ(ℝ)), C ≠ 0 ∧
+      ∀ t : ℝ, g (Multiplicative.ofAdd t) = C * Complex.exp (-(t : ℂ) ^ 2 / 2) := by
+  obtain ⟨eR, heR⟩ := realSchwartzBruhat_equiv
+  obtain ⟨h0, hh0⟩ := GaussianField.hermiteFunction_schwartz 0
+  let g : ℬ(ℝ) := eR (h0.postcompCLM Complex.ofRealCLM)
+  refine ⟨(GaussianField.hermiteFunctionNormConst 0 : ℂ), g, ?_, fun t ↦ ?_⟩
+  · have hpos : 0 < GaussianField.hermiteFunctionNormConst 0 := by
+      unfold GaussianField.hermiteFunctionNormConst
+      exact Real.sqrt_pos.mpr (inv_pos.mpr (mul_pos (by positivity) (Real.sqrt_pos.mpr Real.pi_pos)))
+    exact Complex.ofReal_ne_zero.mpr hpos.ne'
+  · rw [heR]
+    change ((h0 t : ℝ) : ℂ) = _
+    rw [hh0 t]
+    unfold GaussianField.hermiteFunction
+    have hH0 : ((Polynomial.hermite 0).map (Int.castRingHom ℝ)).eval (t * Real.sqrt 2) = 1 := by
+      simp [Polynomial.hermite_zero]
+    rw [hH0, mul_one, Complex.ofReal_mul, Complex.ofReal_exp]
+    congr 2
+    push_cast
+    ring
+
+/-- At every infinite place there is a local Schwartz–Bruhat function restricting to a
+nonzero Gaussian along a complemented real line. -/
+private theorem local_infinite_gaussian (w : InfinitePlace F) :
+    ∃ (C : ℂ) (g : ℬ(w.Completion)) (q : w.Completion →+ ℝ) (s : ℝ →+ w.Completion),
+      C ≠ 0 ∧ Continuous q ∧ Continuous s ∧ RightInverse s q ∧
+      ∀ t : ℝ, g (Multiplicative.ofAdd (s t)) = C * Complex.exp (-(t : ℂ) ^ 2 / 2) := by
+  obtain ⟨C₀, g₀, hC₀, hg₀⟩ := exists_real_gaussian_schwartz
+  by_cases hw : w.IsReal
+  · let e := InfinitePlace.Completion.ringEquivRealOfIsReal hw
+    let h := InfinitePlace.Completion.isometryEquivRealOfIsReal hw
+    let d : Multiplicative w.Completion ≃ₜ* Multiplicative ℝ :=
+      { toFun := fun x ↦ Multiplicative.ofAdd (e x.toAdd)
+        invFun := fun t ↦ Multiplicative.ofAdd (e.symm t.toAdd)
+        left_inv := fun x ↦ Multiplicative.ext (e.symm_apply_apply x.toAdd)
+        right_inv := fun t ↦ Multiplicative.ext (e.apply_symm_apply t.toAdd)
+        map_mul' := fun x y ↦ Multiplicative.ext (map_add e x.toAdd y.toAdd)
+        continuous_toFun := continuous_ofAdd.comp (h.continuous.comp continuous_toAdd)
+        continuous_invFun := continuous_ofAdd.comp (h.symm.continuous.comp continuous_toAdd) }
+    let g : ℬ(w.Completion) := schwartzBruhatPullbackEquiv d g₀
+    refine ⟨C₀, g, e.toAddMonoidHom, e.symm.toAddMonoidHom, hC₀, h.continuous, h.symm.continuous,
+      e.apply_symm_apply, fun t ↦ ?_⟩
+    change g₀ (Multiplicative.ofAdd (e (e.symm t))) = _
+    rw [e.apply_symm_apply, hg₀]
+  · have hw' : w.IsComplex := InfinitePlace.not_isReal_iff_isComplex.mp hw
+    let e := InfinitePlace.Completion.ringEquivComplexOfIsComplex hw'
+    let h := InfinitePlace.Completion.isometryEquivComplexOfIsComplex hw'
+    let d : Multiplicative w.Completion ≃ₜ* Multiplicative ℝ × Multiplicative ℝ :=
+      { toFun := fun x ↦ (Multiplicative.ofAdd (e x.toAdd).re, Multiplicative.ofAdd (e x.toAdd).im)
+        invFun := fun p ↦ Multiplicative.ofAdd (e.symm ⟨p.1.toAdd, p.2.toAdd⟩)
+        left_inv := fun x ↦ Multiplicative.ext (by
+          change e.symm ⟨(e x.toAdd).re, (e x.toAdd).im⟩ = x.toAdd
+          rw [Complex.eta, e.symm_apply_apply])
+        right_inv := fun p ↦ Prod.ext
+          (Multiplicative.ext (by
+            change (e (e.symm ⟨p.1.toAdd, p.2.toAdd⟩)).re = p.1.toAdd
+            rw [e.apply_symm_apply]))
+          (Multiplicative.ext (by
+            change (e (e.symm ⟨p.1.toAdd, p.2.toAdd⟩)).im = p.2.toAdd
+            rw [e.apply_symm_apply]))
+        map_mul' := fun x y ↦ Prod.ext
+          (Multiplicative.ext (by
+            change (e (x.toAdd + y.toAdd)).re = (e x.toAdd).re + (e y.toAdd).re
+            rw [map_add, Complex.add_re]))
+          (Multiplicative.ext (by
+            change (e (x.toAdd + y.toAdd)).im = (e x.toAdd).im + (e y.toAdd).im
+            rw [map_add, Complex.add_im]))
+        continuous_toFun :=
+          (continuous_ofAdd.comp (Complex.continuous_re.comp (h.continuous.comp continuous_toAdd))).prodMk
+            (continuous_ofAdd.comp (Complex.continuous_im.comp (h.continuous.comp continuous_toAdd)))
+        continuous_invFun := continuous_ofAdd.comp (h.symm.continuous.comp
+          (Complex.continuous_ofReal.comp (continuous_toAdd.comp continuous_fst) |>.add
+            ((Complex.continuous_ofReal.comp (continuous_toAdd.comp continuous_snd)).mul
+              (continuous_const (y := Complex.I))) |>.congr
+            fun p ↦ by
+              apply Complex.ext <;> simp [Complex.mul_re, Complex.mul_im])) }
+    obtain ⟨ek, hek⟩ := schwartzBruhat_kernel_equiv (G := Multiplicative ℝ) (H := Multiplicative ℝ)
+    let g₂ : SchwartzBruhat (Multiplicative ℝ × Multiplicative ℝ) :=
+      ek (UniformSpace.Completion.coe' (g₀ ⊗ₜ[ℂ] g₀))
+    let g : ℬ(w.Completion) := schwartzBruhatPullbackEquiv d g₂
+    let q : w.Completion →+ ℝ := (⟨⟨Complex.re, rfl⟩, fun _ _ ↦ rfl⟩ : ℂ →+ ℝ).comp e.toAddMonoidHom
+    let s : ℝ →+ w.Completion := e.symm.toAddMonoidHom.comp Complex.ofRealHom.toAddMonoidHom
+    refine ⟨C₀ * C₀, g, q, s, mul_ne_zero hC₀ hC₀,
+      Complex.continuous_re.comp h.continuous,
+      h.symm.continuous.comp Complex.continuous_ofReal,
+      fun t ↦ by
+        change (e (e.symm (t : ℂ))).re = t
+        rw [e.apply_symm_apply, Complex.ofReal_re],
+      fun t ↦ ?_⟩
+    change g₂ (d (Multiplicative.ofAdd (e.symm (t : ℂ)))) = _
+    have hd : d (Multiplicative.ofAdd (e.symm (t : ℂ))) =
+        (Multiplicative.ofAdd t, Multiplicative.ofAdd (0 : ℝ)) := by
+      apply Prod.ext
+      · apply Multiplicative.ext
+        change (e (e.symm (t : ℂ))).re = t
+        rw [e.apply_symm_apply, Complex.ofReal_re]
+      · apply Multiplicative.ext
+        change (e (e.symm (t : ℂ))).im = 0
+        rw [e.apply_symm_apply, Complex.ofReal_im]
+    rw [hd, hek g₀ g₀, hg₀ t, hg₀ 0]
+    simp only [Complex.ofReal_zero, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow,
+      neg_zero, zero_div, Complex.exp_zero, mul_one]
+    ring
+
+/-- The Archimedean Schwartz–Bruhat space is Fréchet, since `(⊤, ⊥)` is a top structural pair. -/
+private theorem archSchwartz_frechet : IsFrechetTVS ℬ(InfiniteAdeleRing F) := by
+  classical
+  let G := Multiplicative (InfiniteAdeleRing F)
+  let : T2Space G := inferInstanceAs (T2Space ((w : InfinitePlace F) → w.Completion))
+  let : LocallyCompactSpace G :=
+    inferInstanceAs (LocallyCompactSpace ((w : InfinitePlace F) → w.Completion))
+  have hclosedBall_comp (w : InfinitePlace F) :
+      IsCompact (Metric.closedBall (0 : w.Completion) 1) := by
+    by_cases hw : w.IsReal
+    · let e := InfinitePlace.Completion.isometryEquivRealOfIsReal hw
+      have he0 : e 0 = 0 := map_zero (InfinitePlace.Completion.ringEquivRealOfIsReal hw)
+      have he0' : e.symm 0 = 0 := map_zero (InfinitePlace.Completion.ringEquivRealOfIsReal hw).symm
+      have heq : Metric.closedBall (0 : w.Completion) 1 = e.symm '' Metric.closedBall (0 : ℝ) 1 := by
+        ext x
+        constructor
+        · intro hx
+          refine ⟨e x, ?_, e.symm_apply_apply x⟩
+          rw [Metric.mem_closedBall, ← he0, e.dist_eq]; exact hx
+        · rintro ⟨r, hr, rfl⟩
+          rw [Metric.mem_closedBall, ← he0', e.symm.dist_eq]; exact hr
+      rw [heq]; exact (isCompact_closedBall (0 : ℝ) 1).image e.symm.continuous
+    · let e := InfinitePlace.Completion.isometryEquivComplexOfIsComplex
+        (InfinitePlace.not_isReal_iff_isComplex.mp hw)
+      have he0 : e 0 = 0 := map_zero (InfinitePlace.Completion.ringEquivComplexOfIsComplex
+        (InfinitePlace.not_isReal_iff_isComplex.mp hw))
+      have he0' : e.symm 0 = 0 := map_zero (InfinitePlace.Completion.ringEquivComplexOfIsComplex
+        (InfinitePlace.not_isReal_iff_isComplex.mp hw)).symm
+      have heq : Metric.closedBall (0 : w.Completion) 1 = e.symm '' Metric.closedBall (0 : ℂ) 1 := by
+        ext x
+        constructor
+        · intro hx
+          refine ⟨e x, ?_, e.symm_apply_apply x⟩
+          rw [Metric.mem_closedBall, ← he0, e.dist_eq]; exact hx
+        · rintro ⟨r, hr, rfl⟩
+          rw [Metric.mem_closedBall, ← he0', e.symm.dist_eq]; exact hr
+      rw [heq]; exact (isCompact_closedBall (0 : ℂ) 1).image e.symm.continuous
+  let InfBox : Set (InfiniteAdeleRing F) := {a | ∀ w, ‖a w‖ ≤ 1}
+  have hInfBox_eq : InfBox = Set.univ.pi (fun w : InfinitePlace F ↦ Metric.closedBall (0 : w.Completion) 1) := by
+    ext a
+    change (∀ w : InfinitePlace F, ‖a w‖ ≤ 1) ↔ ∀ w ∈ Set.univ, a w ∈ Metric.closedBall (0 : w.Completion) 1
+    simp [Metric.mem_closedBall]
+  have hInfBox_comp : IsCompact InfBox := hInfBox_eq ▸ isCompact_univ_pi hclosedBall_comp
+  have hInfBox_nhds : InfBox ∈ 𝓝 (0 : InfiniteAdeleRing F) :=
+    hInfBox_eq ▸ set_pi_mem_nhds Set.finite_univ fun w _ ↦ Metric.closedBall_mem_nhds 0 zero_lt_one
+  let InfOpenBox : Set (InfiniteAdeleRing F) := {a | ∀ w, ‖a w‖ < 1}
+  have hInfOpenBox_open : IsOpen InfOpenBox := by
+    have heq : InfOpenBox = Set.univ.pi (fun w : InfinitePlace F ↦ Metric.ball (0 : w.Completion) 1) := by
+      ext a
+      change (∀ w : InfinitePlace F, ‖a w‖ < 1) ↔ ∀ w ∈ Set.univ, a w ∈ Metric.ball (0 : w.Completion) 1
+      simp [Metric.mem_ball]
+    rw [heq]
+    exact isOpen_set_pi Set.finite_univ fun w _ ↦ Metric.isOpen_ball
+  have hnsmul_coord (k : ℕ) (w : InfinitePlace F) (z : w.Completion) :
+      ‖k • z‖ = (k : ℝ) * ‖z‖ := by
+    have hi := InfinitePlace.Completion.isometry_extensionEmbedding w
+    rw [← hi.norm_map_of_map_zero (map_zero _), ← hi.norm_map_of_map_zero (map_zero _),
+      map_nsmul, nsmul_eq_mul, norm_mul, Complex.norm_natCast]
+  have hTop_cg : IsCompactlyGeneratedGroup (⊤ : Subgroup G) := by
+    let U : Set (⊤ : Subgroup G) := {x | x.val.toAdd ∈ InfBox}
+    refine ⟨U, ?_, ?_, ?_⟩
+    · exact (continuous_toAdd.comp continuous_subtype_val).continuousAt.preimage_mem_nhds hInfBox_nhds
+    · rw [Topology.IsInducing.subtypeVal.isCompact_iff]
+      have himg : (Subtype.val : (⊤ : Subgroup G) → G) '' U = Multiplicative.ofAdd '' InfBox := by
+        ext x
+        exact ⟨fun ⟨⟨y, _⟩, hy, hxy⟩ ↦ hxy ▸ ⟨y.toAdd, hy, rfl⟩,
+          fun ⟨a, ha, hax⟩ ↦ hax ▸ ⟨⟨Multiplicative.ofAdd a, Subgroup.mem_top _⟩, ha, rfl⟩⟩
+      change IsCompact ((Subtype.val : (⊤ : Subgroup G) → G) '' U)
+      rw [himg]
+      exact hInfBox_comp.image continuous_ofAdd
+    · rw [eq_top_iff]
+      rintro ⟨x, hx⟩ _
+      let M : ℝ := Finset.univ.sup' Finset.univ_nonempty (fun w : InfinitePlace F ↦ ‖x.toAdd w‖)
+      obtain ⟨n, hn⟩ := exists_nat_ge M
+      let m := max n 1
+      have hmpos : (0 : ℝ) < m := lt_of_lt_of_le zero_lt_one (by exact_mod_cast le_max_right n 1)
+      have hmn (w : InfinitePlace F) : ‖x.toAdd w‖ ≤ m :=
+        (Finset.le_sup' (fun w : InfinitePlace F ↦ ‖x.toAdd w‖) (Finset.mem_univ w)).trans
+          (hn.trans (by exact_mod_cast le_max_left n 1))
+      have hm_ne (w : InfinitePlace F) : (m : w.Completion) ≠ 0 := by
+        intro h0
+        have h1 := congrArg (InfinitePlace.Completion.extensionEmbedding w) h0
+        simp only [map_natCast, map_zero, Nat.cast_eq_zero] at h1
+        have : m ≠ 0 := by omega
+        exact this h1
+      let y : InfiniteAdeleRing F := fun w ↦ (m : w.Completion)⁻¹ * x.toAdd w
+      have hy_add : m • y = x.toAdd := by
+        funext w
+        change m • ((m : w.Completion)⁻¹ * x.toAdd w) = x.toAdd w
+        rw [nsmul_eq_mul, ← mul_assoc, mul_inv_cancel₀ (hm_ne w), one_mul]
+      have hyU : (⟨Multiplicative.ofAdd y, Subgroup.mem_top _⟩ : (⊤ : Subgroup G)) ∈ U := by
+        intro w
+        have hi := InfinitePlace.Completion.isometry_extensionEmbedding w
+        rw [← hi.norm_map_of_map_zero (map_zero _)]
+        change ‖InfinitePlace.Completion.extensionEmbedding w ((m : w.Completion)⁻¹ * x.toAdd w)‖ ≤ 1
+        rw [map_mul, map_inv₀, map_natCast, norm_mul, norm_inv, Complex.norm_natCast,
+          hi.norm_map_of_map_zero (map_zero _)]
+        calc (m : ℝ)⁻¹ * ‖x.toAdd w‖ ≤ (m : ℝ)⁻¹ * m := by gcongr; exact hmn w
+          _ = 1 := inv_mul_cancel₀ hmpos.ne'
+      have heq : (⟨x, hx⟩ : (⊤ : Subgroup G)) = ⟨Multiplicative.ofAdd y, Subgroup.mem_top _⟩ ^ m := by
+        apply Subtype.ext; apply Multiplicative.toAdd.injective; exact hy_add.symm
+      rw [heq]
+      exact Subgroup.pow_mem _ (Subgroup.subset_closure hyU) m
+  have hGle : IsLocallyEuclidean G := by
+    let W : Set G := Multiplicative.toAdd ⁻¹' InfOpenBox
+    have hW : W ∈ 𝓝 (1 : G) :=
+      (hInfOpenBox_open.preimage continuous_toAdd).mem_nhds
+        (fun w ↦ by change ‖(0 : w.Completion)‖ < 1; simp)
+    refine isLocallyEuclidean_of_noSmallCyclicSubgroups hW ?_
+    intro x hx
+    apply Multiplicative.toAdd.injective
+    funext w
+    by_contra hne
+    have hpos : 0 < ‖x.toAdd w‖ := norm_pos_iff.mpr hne
+    obtain ⟨k, hk⟩ := exists_nat_gt (1 / ‖x.toAdd w‖)
+    have hlt : ‖k • x.toAdd w‖ < 1 := hx k w
+    rw [hnsmul_coord] at hlt
+    have hge : 1 < (k : ℝ) * ‖x.toAdd w‖ := (div_lt_iff₀ hpos).mp (by simpa using hk)
+    linarith
+  have hBot_good : IsBruhatGoodSubgroup (⊥ : Subgroup G) := isBruhatGoodSubgroup_bot_iff.mpr hGle
+  let a₀ : BruhatStructuralPair G :=
+    ⟨(⊤, OrderDual.toDual ⊥), isOpen_univ, hTop_cg, hBot_good, bot_le⟩
+  let p₀ : ElementaryLCAPresentation a₀.quotient := Classical.choice a₀.elementary
+  let i : SchwartzBruhatStage p₀ →ₗ[ℂ] ℬ(InfiniteAdeleRing F) := schwartzBruhatStageInclusion a₀ p₀
+  have hi_emb : IsEmbedding i := schwartzBruhatStage_isEmbedding a₀ p₀
+  have hi_surj : Surjective i := by
+    intro f
+    have hf := (mem_schwartzBruhatSubmodule_iff _).mp (show schwartzBruhatSubmodule G from f).property
+    obtain ⟨c, p, x, hx⟩ := hf
+    have hle : c ≤ a₀ := ⟨le_top, show ⊥ ≤ OrderDual.ofDual c.val.2 from bot_le⟩
+    obtain ⟨j, hj, _⟩ := schwartzBruhatStage_transition hle p p₀
+    exact ⟨j x, Subtype.ext ((hj x).trans hx)⟩
+  let eL := LinearEquiv.ofBijective i ⟨hi_emb.injective, hi_surj⟩
+  let e : SchwartzBruhatStage p₀ ≃L[ℂ] ℬ(InfiniteAdeleRing F) :=
+    ⟨eL, hi_emb.continuous, hi_emb.isInducing.continuous_iff.mpr
+      (continuous_id.congr fun z ↦ (eL.apply_symm_apply z).symm)⟩
+  exact frechet_of_equiv e elementarySchwartz_isFrechet
+
+/-- Locally constant finite-place functions times the integral tail indicator give a finite adelic
+Schwartz–Bruhat function. -/
+private theorem finiteAdele_tailIndicator_mul_mem (S : Finset (Places(F)))
+    (b : (v : S) → ℬ(v.val.adicCompletion F)) :
+    ∃ g : ℬ(𝔸ᶠ[F]), ∀ y : 𝔸ᶠ[F], g (Multiplicative.ofAdd y) =
+      (∏ v : S, b v (Multiplicative.ofAdd (y v.val))) *
+        Set.indicator {y : 𝔸ᶠ[F] | ∀ v ∉ S, y v ∈ v.adicCompletionIntegers F}
+          (fun _ ↦ (1 : ℂ)) y := by
+  classical
+  let : Fact (∀ w : Places(F), IsOpen (w.adicCompletionIntegers F : Set (w.adicCompletion F))) :=
+    ⟨fun _ ↦ Valued.isOpen_valuationSubring _⟩
+  let : IsTopologicalRing 𝔸ᶠ[F] := RestrictedProduct.isTopologicalRing _
+  let U_S : AddSubgroup 𝔸ᶠ[F] :=
+    { carrier := {y | ∀ v ∉ S, y v ∈ v.adicCompletionIntegers F}
+      zero_mem' := fun v _ ↦ (v.adicCompletionIntegers F).zero_mem
+      add_mem' := fun hx hy v hv ↦ add_mem (hx v hv) (hy v hv)
+      neg_mem' := fun hx v hv ↦ neg_mem (hx v hv) }
+  have hOhat_open : IsOpen {y : 𝔸ᶠ[F] | ∀ v, y v ∈ v.adicCompletionIntegers F} :=
+    RestrictedProduct.isOpen_forall_mem fun v ↦ Valued.isOpen_valuationSubring _
+  have h0_mem : (0 : 𝔸ᶠ[F]) ∈ {y : 𝔸ᶠ[F] | ∀ v, y v ∈ v.adicCompletionIntegers F} :=
+    fun v ↦ (v.adicCompletionIntegers F).zero_mem
+  have hU_open : IsOpen (U_S : Set 𝔸ᶠ[F]) :=
+    AddSubgroup.isOpen_of_mem_nhds U_S (mem_of_superset (hOhat_open.mem_nhds h0_mem)
+      fun y hy v _ ↦ hy v)
+  have hU_closed : IsClosed (U_S : Set 𝔸ᶠ[F]) := U_S.isClosed_of_isOpen hU_open
+  have hind_lc : IsLocallyConstant ((U_S : Set 𝔸ᶠ[F]).indicator (fun _ ↦ (1 : ℂ))) := by
+    rw [IsLocallyConstant.iff_exists_open]
+    intro y
+    by_cases hy : y ∈ (U_S : Set 𝔸ᶠ[F])
+    · refine ⟨(U_S : Set 𝔸ᶠ[F]), hU_open, hy, fun z hz ↦ ?_⟩
+      simp [Set.indicator_of_mem hy, Set.indicator_of_mem hz]
+    · refine ⟨(U_S : Set 𝔸ᶠ[F])ᶜ, hU_closed.isOpen_compl, hy, fun z hz ↦ ?_⟩
+      simp [Set.indicator_of_notMem hy, Set.indicator_of_notMem hz]
+  have hb_prop (v : S) :
+      IsLocallyConstant (fun z : v.val.adicCompletion F ↦ b v (Multiplicative.ofAdd z)) ∧
+        HasCompactSupport (fun z : v.val.adicCompletion F ↦ b v (Multiplicative.ofAdd z)) :=
+    (mem_finitePlaceSchwartz_iff F v.val _).mp ⟨b v, fun _ ↦ rfl⟩
+  have hprod_lc : IsLocallyConstant (fun y : 𝔸ᶠ[F] ↦ ∏ v : S, b v (Multiplicative.ofAdd (y v.val))) := by
+    let f (v : S) : 𝔸ᶠ[F] → ℂ := fun y ↦ b v (Multiplicative.ofAdd (y v.val))
+    have hf (v : S) : IsLocallyConstant (f v) :=
+      (hb_prop v).1.comp_continuous ((continuous_apply v.val).comp RestrictedProduct.continuous_coe)
+    change IsLocallyConstant (fun y : 𝔸ᶠ[F] ↦ ∏ v ∈ (Finset.univ : Finset S), f v y)
+    induction (Finset.univ : Finset S) using Finset.induction_on with
+    | empty =>
+      simp only [Finset.prod_empty]
+      exact IsLocallyConstant.const (1 : ℂ)
+    | insert v t hv ih =>
+      simp_rw [Finset.prod_insert hv]
+      exact (hf v).mul ih
+  let u : 𝔸ᶠ[F] → ℂ := fun y ↦
+    (∏ v : S, b v (Multiplicative.ofAdd (y v.val))) *
+      Set.indicator (U_S : Set 𝔸ᶠ[F]) (fun _ ↦ (1 : ℂ)) y
+  have hu_lc : IsLocallyConstant u := hprod_lc.mul hind_lc
+  let C (v : S) : Set (v.val.adicCompletion F) :=
+    tsupport (fun z : v.val.adicCompletion F ↦ b v (Multiplicative.ofAdd z))
+  let B : Set 𝔸ᶠ[F] := {y | (∀ v : S, y v.val ∈ C v) ∧ y ∈ U_S}
+  have hB_comp : IsCompact B := by
+    let (v : S) : CompactSpace (C v) := isCompact_iff_compactSpace.mp (hb_prop v).2
+    let (v : {v : Places(F) // v ∉ S}) : CompactSpace (v.val.adicCompletionIntegers F) :=
+      compactSpace_adicCompletionIntegers v.val
+    let K (v : Places(F)) := v.adicCompletion F
+    let A (v : Places(F)) : Set (K v) := (v.adicCompletionIntegers F : Set (K v))
+    let J := Πʳ v, [K v, A v]_[𝓟 (Sᶜ : Set (Places(F)))]
+    have hu : Filter.cofinite ≤ 𝓟 (Sᶜ : Set (Places(F))) :=
+      Filter.le_principal_iff.mpr S.finite_toSet.compl_mem_cofinite
+    let X := (∀ v : S, C v) × (∀ v : {v : Places(F) // v ∉ S}, v.val.adicCompletionIntegers F)
+    let j₀ (p : X) : J :=
+      ⟨fun v ↦ if hv : v ∈ S then (p.1 ⟨v, hv⟩).val else (p.2 ⟨v, hv⟩).val,
+        Filter.eventually_principal.mpr fun v hv ↦ by
+          have hv' : v ∉ S := by simpa using hv
+          simp only [dite_eq_right hv']
+          exact (p.2 ⟨v, hv'⟩).property⟩
+    have hj₀ : Continuous j₀ := by
+      apply (RestrictedProduct.isEmbedding_coe_of_principal (R := K) (A := A)).continuous_iff.mpr
+      apply continuous_pi
+      intro v
+      by_cases hv : v ∈ S
+      · have hfun : (fun p : X ↦ (j₀ p) v) = fun p ↦ (p.1 ⟨v, hv⟩).val :=
+          funext fun p ↦ by change (if h : v ∈ S then _ else _) = _; simp only [dite_eq_left hv]
+        change Continuous (fun p : X ↦ (j₀ p) v)
+        rw [hfun]
+        exact continuous_subtype_val.comp ((continuous_apply (⟨v, hv⟩ : S)).comp continuous_fst)
+      · have hfun : (fun p : X ↦ (j₀ p) v) = fun p ↦ (p.2 ⟨v, hv⟩).val :=
+          funext fun p ↦ by change (if h : v ∈ S then _ else _) = _; simp only [dite_eq_right hv]
+        change Continuous (fun p : X ↦ (j₀ p) v)
+        rw [hfun]
+        exact continuous_subtype_val.comp
+          ((continuous_apply (⟨v, hv⟩ : {v : Places(F) // v ∉ S})).comp continuous_snd)
+    let j : X → 𝔸ᶠ[F] := RestrictedProduct.inclusion K A hu ∘ j₀
+    have hj : Continuous j := (RestrictedProduct.continuous_inclusion hu).comp hj₀
+    convert isCompact_range hj using 1
+    ext y
+    constructor
+    · rintro ⟨hyS, hyU⟩
+      refine ⟨(fun v : S ↦ (⟨y v.val, hyS v⟩ : C v),
+        fun v : {v : Places(F) // v ∉ S} ↦ (⟨y v.val, hyU v.val v.property⟩ : v.val.adicCompletionIntegers F)), ?_⟩
+      apply RestrictedProduct.ext
+      intro v
+      by_cases hv : v ∈ S
+      · change (if h : v ∈ S then y v else _) = y v
+        simp only [dite_eq_left hv]
+      · change (if h : v ∈ S then _ else y v) = y v
+        simp only [dite_eq_right hv]
+    · rintro ⟨⟨p, q⟩, rfl⟩
+      refine ⟨fun v ↦ ?_, fun v hv ↦ ?_⟩
+      · change (if h : v.val ∈ S then (p ⟨v.val, h⟩).val else _) ∈ C v
+        simp only [dite_eq_left v.property]
+        exact (p v).property
+      · change (if h : v ∈ S then _ else (q ⟨v, h⟩).val) ∈ v.adicCompletionIntegers F
+        simp only [dite_eq_right hv]
+        exact (q ⟨v, hv⟩).property
+  have hu_cs : HasCompactSupport u := by
+    apply HasCompactSupport.of_support_subset_isCompact hB_comp
+    intro y hy
+    have hy' : u y ≠ 0 := mem_support.mp hy
+    refine ⟨fun v ↦ ?_, ?_⟩
+    · apply subset_tsupport
+      intro hv0
+      apply hy'
+      simp only [u]
+      rw [Finset.prod_eq_zero (Finset.mem_univ v) hv0, zero_mul]
+    · by_contra hnot
+      apply hy'
+      simp [u, Set.indicator_of_notMem hnot]
+  let : TotallyDisconnectedSpace (Multiplicative 𝔸ᶠ[F]) :=
+    ⟨isTotallyDisconnected_of_image
+      (RestrictedProduct.continuous_coe.comp continuous_toAdd).continuousOn
+      (DFunLike.coe_injective.comp Multiplicative.toAdd.injective)
+      (isTotallyDisconnected_of_totallyDisconnectedSpace _)⟩
+  let F₀ : Multiplicative 𝔸ᶠ[F] → ℂ := fun x ↦ u x.toAdd
+  have hF₀_lc : IsLocallyConstant F₀ := hu_lc.comp_continuous continuous_toAdd
+  have hF₀_cs : HasCompactSupport F₀ := hu_cs
+  exact ⟨⟨F₀, bruhat_mem_of_locallyConstant_compactSupport hF₀_lc hF₀_cs⟩, fun _ ↦ rfl⟩
+
+/-- Expressing a compact-open rectangle indicator on the finite adeles as a product of
+finitely many local tests times the standard integral tail indicator. -/
+private theorem finiteAdele_rectangle_as_localProduct
+    (K : (v : Places(F)) → Set (v.adicCompletion F))
+    (hK : ∀ v, ∃ (a : v.adicCompletion F) (H : OpenAddSubgroup (v.adicCompletion F)),
+      IsCompact (H : Set (v.adicCompletion F)) ∧ K v = {z | z - a ∈ H})
+    (hcof : ∀ᶠ v in cofinite, K v = (v.adicCompletionIntegers F : Set (v.adicCompletion F))) :
+    ∃ (S : Finset (Places(F))) (b : (v : S) → ℬ(v.val.adicCompletion F)) (g : ℬ(𝔸ᶠ[F])),
+      (∀ y : 𝔸ᶠ[F], g (Multiplicative.ofAdd y) =
+        (∏ v : S, b v (Multiplicative.ofAdd (y v.val))) *
+          Set.indicator {y : 𝔸ᶠ[F] | ∀ v ∉ S, y v ∈ v.adicCompletionIntegers F}
+            (fun _ ↦ (1 : ℂ)) y) ∧
+      (∀ y : 𝔸ᶠ[F], g (Multiplicative.ofAdd y) =
+        Set.indicator {y : 𝔸ᶠ[F] | ∀ v, y v ∈ K v} (fun _ ↦ (1 : ℂ)) y) := by
+  classical
+  have hfin : {v : Places(F) | K v ≠ (v.adicCompletionIntegers F : Set (v.adicCompletion F))}.Finite :=
+    hcof
+  let S : Finset (Places(F)) := hfin.toFinset
+  have hOutside (v : Places(F)) (hv : v ∉ S) :
+      K v = (v.adicCompletionIntegers F : Set (v.adicCompletion F)) := by
+    by_contra hne
+    exact hv (hfin.mem_toFinset.mpr hne)
+  have hb_ex (v : S) : ∃ bv : ℬ(v.val.adicCompletion F),
+      ∀ z : v.val.adicCompletion F, bv (Multiplicative.ofAdd z) =
+        Set.indicator (K v.val) (fun _ ↦ (1 : ℂ)) z := by
+    obtain ⟨a, H, hHc, hKv⟩ := hK v.val
+    have hKopen : IsOpen (K v.val) := by
+      rw [hKv]
+      exact H.isOpen.preimage (continuous_id.sub continuous_const)
+    have hKclosed : IsClosed (K v.val) := by
+      rw [hKv]
+      exact (H.toAddSubgroup.isClosed_of_isOpen H.isOpen).preimage (continuous_id.sub continuous_const)
+    have hKcomp : IsCompact (K v.val) := by
+      have himg : K v.val = (fun z ↦ z + a) '' (H : Set (v.val.adicCompletion F)) := by
+        ext z
+        rw [hKv]
+        constructor
+        · intro hz
+          exact ⟨z - a, hz, sub_add_cancel z a⟩
+        · rintro ⟨w, hw, rfl⟩
+          change w + a - a ∈ H
+          rw [add_sub_cancel_right]
+          exact hw
+      rw [himg]
+      exact hHc.image (continuous_id.add continuous_const)
+    have hlc : IsLocallyConstant (Set.indicator (K v.val) (fun _ ↦ (1 : ℂ))) := by
+      rw [IsLocallyConstant.iff_exists_open]
+      intro z
+      by_cases hz : z ∈ K v.val
+      · refine ⟨K v.val, hKopen, hz, fun w hw ↦ ?_⟩
+        simp [Set.indicator_of_mem hz, Set.indicator_of_mem hw]
+      · refine ⟨(K v.val)ᶜ, hKclosed.isOpen_compl, hz, fun w hw ↦ ?_⟩
+        simp [Set.indicator_of_notMem hz, Set.indicator_of_notMem hw]
+    have hcs : HasCompactSupport (Set.indicator (K v.val) (fun _ ↦ (1 : ℂ))) :=
+      HasCompactSupport.of_support_subset_isCompact hKcomp Set.support_indicator_subset
+    exact (mem_finitePlaceSchwartz_iff F v.val _).mpr ⟨hlc, hcs⟩
+  choose b hb using hb_ex
+  obtain ⟨g, hg⟩ := finiteAdele_tailIndicator_mul_mem F S b
+  refine ⟨S, b, g, hg, fun y ↦ ?_⟩
+  rw [hg y]
+  by_cases hy : ∀ v, y v ∈ K v
+  · rw [Set.indicator_of_mem (s := {y : 𝔸ᶠ[F] | ∀ v, y v ∈ K v}) hy]
+    have h1 : (∏ v : S, b v (Multiplicative.ofAdd (y v.val))) = 1 := by
+      apply Finset.prod_eq_one
+      intro v _
+      rw [hb v, Set.indicator_of_mem (hy v.val)]
+    have h2 : y ∈ {y : 𝔸ᶠ[F] | ∀ v ∉ S, y v ∈ v.adicCompletionIntegers F} := fun v hv ↦ by
+      have h := hy v
+      rw [hOutside v hv] at h
+      exact h
+    rw [h1, Set.indicator_of_mem h2, mul_one]
+  · rw [Set.indicator_of_notMem (s := {y : 𝔸ᶠ[F] | ∀ v, y v ∈ K v}) hy]
+    have hex : ∃ v, y v ∉ K v := by
+      by_contra hall
+      exact hy fun v ↦ by by_contra hnv; exact hall ⟨v, hnv⟩
+    obtain ⟨v₀, hv₀⟩ := hex
+    by_cases hvS : v₀ ∈ S
+    · have h0 : b ⟨v₀, hvS⟩ (Multiplicative.ofAdd (y v₀)) = 0 := by
+        rw [hb ⟨v₀, hvS⟩, Set.indicator_of_notMem hv₀]
+      rw [Finset.prod_eq_zero (Finset.mem_univ (⟨v₀, hvS⟩ : S)) h0, zero_mul]
+    · have hnot : y ∉ {y : 𝔸ᶠ[F] | ∀ v ∉ S, y v ∈ v.adicCompletionIntegers F} := by
+        intro hmem
+        exact hv₀ (hOutside v₀ hvS ▸ hmem v₀ hvS)
+      rw [Set.indicator_of_notMem hnot, mul_zero]
+
+open Classical in
+/-- Helper for inserting an element into a finite product over a subtype. -/
+private theorem prod_subtype_insert_arch {ι : Type*} (S : Finset ι) (v : ι) (hv : v ∉ S)
+    (g : ↥(insert v S) → ℂ) :
+    (∏ w : S, g ⟨w.val, Finset.mem_insert_of_mem w.property⟩) * g ⟨v, Finset.mem_insert_self ..⟩ =
+      ∏ w, g w := by
+  let f (w : ι) := if h : w ∈ insert v S then g ⟨w, h⟩ else 1
+  have h1 : (∏ w : S, g ⟨w.val, Finset.mem_insert_of_mem w.property⟩) = ∏ w ∈ S, f w := by
+    rw [← Finset.prod_attach S]
+    refine Finset.prod_congr rfl fun w _ ↦ ?_
+    simp [f]
+  have h2 : (∏ w : ↥(insert v S), g w) = ∏ w ∈ insert v S, f w := by
+    rw [← Finset.prod_attach (insert v S)]
+    refine Finset.prod_congr rfl fun w _ ↦ ?_
+    change g w = if h : w.val ∈ insert v S then g ⟨w.val, h⟩ else 1
+    rw [dite_eq_left w.property]
+  rw [h1, h2, Finset.prod_insert hv, mul_comm]
+  congr 1
+  simp [f]
+
+/-- Existence and density of pure local products on any finite subset of infinite places. -/
+private theorem archProduct_exists_and_dense (T : Finset (InfinitePlace F)) :
+    (∀ a : (w : T) → ℬ(w.val.Completion),
+      ∃ h : ℬ(∀ w : T, w.val.Completion),
+        ∀ x : (w : T) → w.val.Completion,
+          h (Multiplicative.ofAdd x) = ∏ w : T, a w (Multiplicative.ofAdd (x w))) ∧
+    Dense (Submodule.span ℂ {h : ℬ(∀ w : T, w.val.Completion) |
+      ∃ a : (w : T) → ℬ(w.val.Completion),
+        ∀ x : (w : T) → w.val.Completion,
+          h (Multiplicative.ofAdd x) = ∏ w : T, a w (Multiplicative.ofAdd (x w))} :
+      Set ℬ(∀ w : T, w.val.Completion)) := by
+  classical
+  induction T using Finset.induction_on with
+  | empty =>
+    let G := Multiplicative (∀ w : (∅ : Finset (InfinitePlace F)), w.val.Completion)
+    have : Subsingleton G :=
+      inferInstanceAs (Subsingleton (∀ w : (∅ : Finset (InfinitePlace F)), w.val.Completion))
+    have : CompactSpace G :=
+      inferInstanceAs (CompactSpace (∀ w : (∅ : Finset (InfinitePlace F)), w.val.Completion))
+    obtain ⟨c, hc0⟩ := exists_schwartzBruhat_indicator (G := G) ⊤ isOpen_univ isCompact_univ
+    have hc (x : G) : c x = 1 := (hc0 x).trans (ite_eq_left (Subgroup.mem_top x))
+    refine ⟨fun a ↦ ⟨c, fun x ↦ by simp [hc]⟩, ?_⟩
+    have hc_mem : c ∈ {h : SchwartzBruhat G | ∃ a : (w : (∅ : Finset (InfinitePlace F))) → ℬ(w.val.Completion),
+        ∀ x, h (Multiplicative.ofAdd x) = ∏ w : (∅ : Finset (InfinitePlace F)), a w (Multiplicative.ofAdd (x w))} :=
+      ⟨fun w ↦ (Finset.notMem_empty w.val w.property).elim, fun x ↦ by simp [hc]⟩
+    have htop : Submodule.span ℂ {h : SchwartzBruhat G | ∃ a : (w : (∅ : Finset (InfinitePlace F))) → ℬ(w.val.Completion),
+        ∀ x, h (Multiplicative.ofAdd x) = ∏ w : (∅ : Finset (InfinitePlace F)), a w (Multiplicative.ofAdd (x w))} = ⊤ := by
+      rw [eq_top_iff]
+      intro f _
+      have hf : f = f 1 • c := by
+        apply Subtype.ext; funext x
+        change f x = f 1 * c x
+        rw [hc, mul_one, Subsingleton.elim x 1]
+      rw [hf]
+      exact Submodule.smul_mem _ _ (Submodule.subset_span hc_mem)
+    rw [htop]
+    exact dense_univ
+  | insert v T hv ih =>
+    let P₁ := ∀ w : T, w.val.Completion
+    let P₂ := ∀ w : ↥(insert v T), w.val.Completion
+    let : T2Space (Multiplicative P₁) := inferInstanceAs (T2Space P₁)
+    let : LocallyCompactSpace (Multiplicative P₁) := inferInstanceAs (LocallyCompactSpace P₁)
+    let : SecondCountableTopology (Multiplicative P₁) := inferInstanceAs (SecondCountableTopology P₁)
+    let : T2Space (Multiplicative v.Completion) := inferInstanceAs (T2Space v.Completion)
+    let : LocallyCompactSpace (Multiplicative v.Completion) := inferInstanceAs (LocallyCompactSpace v.Completion)
+    let : SecondCountableTopology (Multiplicative v.Completion) := inferInstanceAs (SecondCountableTopology v.Completion)
+    let i : ↥(insert v T) := ⟨v, Finset.mem_insert_self ..⟩
+    let C := {w : ↥(insert v T) // w ≠ i}
+    let b : T ≃ C :=
+      { toFun := fun w ↦ ⟨⟨w.val, Finset.mem_insert_of_mem w.property⟩,
+          fun h ↦ hv ((show w.val = v from congrArg Subtype.val h) ▸ w.property)⟩
+        invFun := fun w ↦ ⟨w.val.val, (Finset.mem_insert.mp w.val.property).resolve_left
+          (fun h ↦ w.property (Subtype.ext h))⟩
+        left_inv := fun _ ↦ rfl
+        right_inv := fun _ ↦ rfl }
+    let r := (Homeomorph.piCongrLeft (Y := fun w : C ↦ w.val.val.Completion) b).symm
+    let h := (Homeomorph.piSplitAt i (fun w : ↥(insert v T) ↦ w.val.Completion)).trans
+      ((Homeomorph.prodComm ..).trans (r.prodCongr (Homeomorph.refl _)))
+    let d : Multiplicative P₂ ≃ₜ* Multiplicative P₁ × Multiplicative v.Completion :=
+      { toEquiv := h.toEquiv, map_mul' := fun _ _ ↦ rfl,
+        continuous_toFun := h.continuous, continuous_invFun := h.symm.continuous }
+    obtain ⟨ek, hek⟩ := schwartzBruhat_kernel_equiv (G := Multiplicative P₁) (H := Multiplicative v.Completion)
+    let W := InductiveTensor ℬ(P₁) ℬ(v.Completion)
+    let : ContinuousSMul ℂ W := (withGeneratingSeminorms_spec _ _).continuousSMul
+    let : UniformContinuousConstSMul ℂ W := uniformContinuousConstSMul_of_continuousConstSMul ℂ W
+    let e : UniformSpace.Completion W ≃L[ℂ] ℬ(P₂) := ek.trans (schwartzBruhatPullbackEquiv d)
+    have he (g : ℬ(P₁)) (k : ℬ(v.Completion)) (x : P₂) :
+        e (UniformSpace.Completion.coe' (g ⊗ₜ[ℂ] k)) (Multiplicative.ofAdd x) =
+          g (Multiplicative.ofAdd fun w : T ↦ x ⟨w.val, Finset.mem_insert_of_mem w.property⟩) *
+            k (Multiplicative.ofAdd (x ⟨v, Finset.mem_insert_self ..⟩)) :=
+      hek g k _ _
+    constructor
+    · intro a
+      obtain ⟨g, hg⟩ := ih.1 (fun w : T ↦ a ⟨w.val, Finset.mem_insert_of_mem w.property⟩)
+      refine ⟨e (UniformSpace.Completion.coe' (g ⊗ₜ[ℂ] a ⟨v, Finset.mem_insert_self ..⟩)), fun x ↦ ?_⟩
+      rw [he, hg]
+      exact prod_subtype_insert_arch T v hv (fun w ↦ a w (Multiplicative.ofAdd (x w)))
+    · let S₁ := Submodule.span ℂ {h : ℬ(P₁) | ∃ a : (w : T) → ℬ(w.val.Completion),
+        ∀ x : P₁, h (Multiplicative.ofAdd x) = ∏ w : T, a w (Multiplicative.ofAdd (x w))}
+      let S₂ := Submodule.span ℂ {h : ℬ(P₂) | ∃ a : (w : ↥(insert v T)) → ℬ(w.val.Completion),
+        ∀ x : P₂, h (Multiplicative.ofAdd x) = ∏ w : ↥(insert v T), a w (Multiplicative.ofAdd (x w))}
+      let K : Submodule ℂ ℬ(P₂) := S₂.topologicalClosure
+      have hKclosed : IsClosed (K : Set ℬ(P₂)) := S₂.isClosed_topologicalClosure
+      have htmul (g : ℬ(P₁)) (k : ℬ(v.Completion)) :
+          e (UniformSpace.Completion.coe' (g ⊗ₜ[ℂ] k)) ∈ K := by
+        let : T2Space ℬ(P₁) := schwartzBruhat_t2
+        let : T2Space ℬ(v.Completion) := schwartzBruhat_t2
+        have hbil := (continuous_inductiveTensor_iff (E := ℬ(P₁)) (F := ℬ(v.Completion))
+          (LinearMap.id : InductiveTensor ℬ(P₁) ℬ(v.Completion) →ₗ[ℂ]
+            InductiveTensor ℬ(P₁) ℬ(v.Completion))).mp continuous_id
+        let Φ : ℬ(P₁) →ₗ[ℂ] ℬ(P₂) :=
+          e.toLinearMap.comp (UniformSpace.Completion.toComplL.toLinearMap.comp
+            ((TensorProduct.mk ℂ ℬ(P₁) ℬ(v.Completion)).flip k))
+        have hΦcont : Continuous Φ :=
+          e.continuous.comp ((UniformSpace.Completion.continuous_coe _).comp (hbil.2 k))
+        have hΦS₁ : S₁ ≤ K.comap Φ := by
+          rw [Submodule.span_le]
+          rintro g' ⟨a', ha'⟩
+          apply S₂.le_topologicalClosure
+          apply Submodule.subset_span
+          let a₂ (w : ↥(insert v T)) : ℬ(w.val.Completion) :=
+            if hw : w.val = v then
+              @Eq.ndrec (InfinitePlace F) v (fun u ↦ ℬ(u.Completion)) k w.val hw.symm
+            else
+              a' ⟨w.val, (Finset.mem_insert.mp w.property).resolve_left hw⟩
+          refine ⟨a₂, fun x ↦ ?_⟩
+          change e (UniformSpace.Completion.coe' (g' ⊗ₜ[ℂ] k)) (Multiplicative.ofAdd x) = _
+          rw [he, ha']
+          have hval := prod_subtype_insert_arch T v hv
+            (fun w : ↥(insert v T) ↦ a₂ w (Multiplicative.ofAdd (x w)))
+          rw [← hval]
+          congr 1
+          · refine Finset.prod_congr rfl fun w _ ↦ ?_
+            have hne : w.val ≠ v := fun h ↦ hv (h ▸ w.property)
+            simp [a₂, hne]
+          · simp [a₂]
+        have hpre : (S₁ : Set ℬ(P₁)) ⊆ Φ ⁻¹' (K : Set ℬ(P₂)) := fun g' hg' ↦ hΦS₁ hg'
+        have hcl : closure (S₁ : Set ℬ(P₁)) ⊆ Φ ⁻¹' (K : Set ℬ(P₂)) :=
+          closure_minimal hpre (hKclosed.preimage hΦcont)
+        rw [ih.2.closure_eq] at hcl
+        exact hcl (Set.mem_univ g)
+      let ψ : W →ₗ[ℂ] ℬ(P₂) := e.toLinearMap.comp UniformSpace.Completion.toComplL.toLinearMap
+      have hall_ind (z : W) : ψ z ∈ K := by
+        induction z using TensorProduct.inductionOn with
+        | tmul g k => exact htmul g k
+        | add z₁ z₂ h₁ h₂ =>
+          exact (map_add ψ z₁ z₂).symm ▸ K.add_mem h₁ h₂
+      have hdense : DenseRange ψ :=
+        e.surjective.denseRange.comp UniformSpace.Completion.denseRange_coe e.continuous
+      have hKuniv : (K : Set ℬ(P₂)) = Set.univ := by
+        rw [Set.eq_univ_iff_forall]
+        intro f
+        have hsub : Set.range ψ ⊆ (K : Set ℬ(P₂)) := by
+          rintro _ ⟨z, rfl⟩; exact hall_ind z
+        have hcl := closure_minimal hsub hKclosed
+        rw [hdense.closure_range] at hcl
+        exact hcl (Set.mem_univ f)
+      rw [Dense]
+      intro f
+      change f ∈ (K : Set ℬ(P₂))
+      rw [hKuniv]
+      exact Set.mem_univ f
+
+/-- Existence and density of pure local products on the full Archimedean factor `InfiniteAdeleRing F`. -/
+private theorem archSchwartz_exists_and_dense :
+    (∀ a : (w : InfinitePlace F) → ℬ(w.Completion),
+      ∃ h : ℬ(InfiniteAdeleRing F), ∀ x : InfiniteAdeleRing F,
+        h (Multiplicative.ofAdd x) = ∏ w : InfinitePlace F, a w (Multiplicative.ofAdd (x w))) ∧
+    Dense (Submodule.span ℂ {h : ℬ(InfiniteAdeleRing F) |
+      ∃ a : (w : InfinitePlace F) → ℬ(w.Completion), ∀ x : InfiniteAdeleRing F,
+        h (Multiplicative.ofAdd x) = ∏ w : InfinitePlace F, a w (Multiplicative.ofAdd (x w))} :
+      Set ℬ(InfiniteAdeleRing F)) := by
+  let U := (Finset.univ : Finset (InfinitePlace F))
+  let P := ∀ w : U, w.val.Completion
+  let eUniv : Multiplicative (InfiniteAdeleRing F) ≃ₜ* Multiplicative P :=
+    { toFun := fun x ↦ Multiplicative.ofAdd fun w : U ↦ x.toAdd w.val
+      invFun := fun y ↦ Multiplicative.ofAdd fun w : InfinitePlace F ↦ y.toAdd ⟨w, Finset.mem_univ w⟩
+      left_inv := fun _ ↦ rfl
+      right_inv := fun _ ↦ rfl
+      map_mul' := fun _ _ ↦ rfl
+      continuous_toFun := continuous_ofAdd.comp
+        (continuous_pi fun w : U ↦ (continuous_apply w.val).comp continuous_toAdd)
+      continuous_invFun := continuous_ofAdd.comp
+        (continuous_pi fun w : InfinitePlace F ↦
+          (continuous_apply (⟨w, Finset.mem_univ w⟩ : U)).comp continuous_toAdd) }
+  let eqU : ℬ(P) ≃L[ℂ] ℬ(InfiniteAdeleRing F) := schwartzBruhatPullbackEquiv eUniv
+  let eqW : ↥U ≃ InfinitePlace F :=
+    ⟨Subtype.val, fun w ↦ ⟨w, Finset.mem_univ w⟩, fun _ ↦ rfl, fun _ ↦ rfl⟩
+  have hU := archProduct_exists_and_dense F U
+  constructor
+  · intro a
+    obtain ⟨h, hh⟩ := hU.1 (fun w : U ↦ a w.val)
+    refine ⟨eqU h, fun x ↦ ?_⟩
+    change h (Multiplicative.ofAdd fun w : U ↦ x w.val) = _
+    rw [hh]
+    exact Fintype.prod_equiv eqW _ _ fun _ ↦ rfl
+  · let S₁ := Submodule.span ℂ {h : ℬ(P) | ∃ a : (w : U) → ℬ(w.val.Completion),
+      ∀ x : P, h (Multiplicative.ofAdd x) = ∏ w : U, a w (Multiplicative.ofAdd (x w))}
+    let S₂ := Submodule.span ℂ {h : ℬ(InfiniteAdeleRing F) |
+      ∃ a : (w : InfinitePlace F) → ℬ(w.Completion), ∀ x : InfiniteAdeleRing F,
+        h (Multiplicative.ofAdd x) = ∏ w : InfinitePlace F, a w (Multiplicative.ofAdd (x w))}
+    have hmap : S₁ ≤ S₂.comap eqU.toLinearMap := by
+      rw [Submodule.span_le]
+      rintro g ⟨a, ha⟩
+      apply Submodule.subset_span
+      refine ⟨fun w ↦ a ⟨w, Finset.mem_univ w⟩, fun x ↦ ?_⟩
+      change g (Multiplicative.ofAdd fun w : U ↦ x w.val) = _
+      rw [ha]
+      exact Fintype.prod_equiv eqW _ _ fun _ ↦ rfl
+    have hcl_pre : closure (S₁ : Set ℬ(P)) ⊆ eqU ⁻¹' closure (S₂ : Set ℬ(InfiniteAdeleRing F)) :=
+      closure_minimal (fun g hg ↦ subset_closure (hmap hg)) (isClosed_closure.preimage eqU.continuous)
+    rw [hU.2.closure_eq] at hcl_pre
+    rw [dense_iff_closure_eq, Set.eq_univ_iff_forall]
+    intro f
+    have hmem := hcl_pre (Set.mem_univ (eqU.symm f))
+    simpa only [Set.mem_preimage, ContinuousLinearEquiv.apply_symm_apply] using hmem
+
+/-- Paper: Remark 2.1.3.5, p. 28. Every choice of local factors and the standard
+integral tail gives a global Schwartz–Bruhat function with those values. -/
+theorem adeleSchwartz_exists_localProduct (S : Finset (Places(F)))
+    (a : (w : InfinitePlace F) → ℬ(w.Completion)) (b : (v : S) → ℬ(v.val.adicCompletion F)) :
+    ∃ f ∈ adeleSchwartzLocalProducts F, ∀ x : 𝔸[F],
+      f (Multiplicative.ofAdd x) = (∏ w, a w (Multiplicative.ofAdd (x.1 w))) *
+        (∏ v : S, b v (Multiplicative.ofAdd (x.2 v.val))) *
+        Set.indicator {y : 𝔸ᶠ[F] | ∀ v ∉ S, y v ∈ v.adicCompletionIntegers F}
+          (fun _ ↦ (1 : ℂ)) x.2 := by
+  obtain ⟨hInf, hhInf⟩ := (archSchwartz_exists_and_dense F).1 a
+  obtain ⟨gFin, hgFin⟩ := finiteAdele_tailIndicator_mul_mem F S b
+  obtain ⟨e, he⟩ := adeleSchwartz_inductiveTensor_equiv F
+  let f : ℬ(𝔸[F]) := e (hInf ⊗ₜ[ℂ] gFin)
+  have hf (x : 𝔸[F]) : f (Multiplicative.ofAdd x) =
+      (∏ w, a w (Multiplicative.ofAdd (x.1 w))) *
+        (∏ v : S, b v (Multiplicative.ofAdd (x.2 v.val))) *
+        Set.indicator {y : 𝔸ᶠ[F] | ∀ v ∉ S, y v ∈ v.adicCompletionIntegers F}
+          (fun _ ↦ (1 : ℂ)) x.2 := by
+    change e (hInf ⊗ₜ[ℂ] gFin) (Multiplicative.ofAdd x) = _
+    rw [he, hhInf, hgFin, mul_assoc]
+  exact ⟨f, ⟨S, a, b, hf⟩, hf⟩
+
+/-- Paper: Remark 2.1.3.5, p. 28. Every global test is a sequential limit of
+finite linear combinations of products of local tests. -/
+theorem adeleSchwartz_localProducts_seqClosure :
+    seqClosure (Submodule.span ℂ (adeleSchwartzLocalProducts F) : Set ℬ(𝔸[F])) = Set.univ := by
+  classical
+  let ArchPure : Set ℬ(InfiniteAdeleRing F) :=
+    {h | ∃ a : (w : InfinitePlace F) → ℬ(w.Completion), ∀ x : InfiniteAdeleRing F,
+      h (Multiplicative.ofAdd x) = ∏ w : InfinitePlace F, a w (Multiplicative.ofAdd (x w))}
+  let : TopologicalSpace.MetrizableSpace ℬ(InfiniteAdeleRing F) := (archSchwartz_frechet F).2.2.1
+  let : FirstCountableTopology ℬ(InfiniteAdeleRing F) := inferInstance
+  have hArchSeq : seqClosure (Submodule.span ℂ ArchPure : Set ℬ(InfiniteAdeleRing F)) = Set.univ :=
+    (seqClosure_eq_closure _).trans (archSchwartz_exists_and_dense F).2.closure_eq
+  obtain ⟨e, he⟩ := adeleSchwartz_inductiveTensor_equiv F
+  let : T2Space (Multiplicative (InfiniteAdeleRing F)) :=
+    inferInstanceAs (T2Space ((w : InfinitePlace F) → w.Completion))
+  let : T2Space ℬ(InfiniteAdeleRing F) := schwartzBruhat_t2
+  let : T2Space ℬ(𝔸ᶠ[F]) := schwartzBruhat_t2
+  have hbil := (continuous_inductiveTensor_iff (E := ℬ(InfiniteAdeleRing F)) (F := ℬ(𝔸ᶠ[F]))
+    (LinearMap.id : InductiveTensor ℬ(InfiniteAdeleRing F) ℬ(𝔸ᶠ[F]) →ₗ[ℂ]
+      InductiveTensor ℬ(InfiniteAdeleRing F) ℬ(𝔸ᶠ[F]))).mp continuous_id
+  ext f
+  simp only [Set.mem_univ, iff_true]
+  obtain ⟨r, c, arch, K, φ, _, hrect, rfl⟩ := adeleSchwartz_eq_sum_compactOpen_rectangles F f
+  have hterm (i : Fin r) : ∃ u : ℕ → ℬ(𝔸[F]),
+      (∀ n, u n ∈ Submodule.span ℂ (adeleSchwartzLocalProducts F)) ∧
+        Tendsto u atTop (𝓝 (φ i)) := by
+    obtain ⟨S, b, g, hg1, hg2⟩ :=
+      finiteAdele_rectangle_as_localProduct F (K i) (hrect i).1 (hrect i).2.1
+    have hφeq : φ i = e (arch i ⊗ₜ[ℂ] g) := by
+      apply Subtype.ext; funext x
+      have h1 := (hrect i).2.2 x.toAdd
+      have h2 := he (arch i) g x.toAdd
+      rw [hg2 x.toAdd.2] at h2
+      exact h1.trans h2.symm
+    let L : ℬ(InfiniteAdeleRing F) →ₗ[ℂ] ℬ(𝔸[F]) :=
+      e.toLinearMap.comp ((TensorProduct.mk ℂ ℬ(InfiniteAdeleRing F) ℬ(𝔸ᶠ[F])).flip g)
+    have hLcont : Continuous L := e.continuous.comp (hbil.2 g)
+    have hLspan : Submodule.span ℂ ArchPure ≤ (Submodule.span ℂ (adeleSchwartzLocalProducts F)).comap L := by
+      rw [Submodule.span_le]
+      rintro h ⟨a, ha⟩
+      apply Submodule.subset_span
+      refine ⟨S, a, b, fun x ↦ ?_⟩
+      change e (h ⊗ₜ[ℂ] g) (Multiplicative.ofAdd x) = _
+      rw [he, ha, hg1, mul_assoc]
+    have hmem : arch i ∈ seqClosure (Submodule.span ℂ ArchPure : Set ℬ(InfiniteAdeleRing F)) :=
+      hArchSeq ▸ Set.mem_univ (arch i)
+    obtain ⟨u₀, hu₀mem, hu₀tend⟩ := hmem
+    refine ⟨fun n ↦ L (u₀ n), fun n ↦ hLspan (hu₀mem n), ?_⟩
+    rw [hφeq]
+    exact (hLcont.tendsto (arch i)).comp hu₀tend
+  choose u humem hutend using hterm
+  refine ⟨fun n ↦ ∑ i : Fin r, c i • u i n, fun n ↦ ?_, ?_⟩
+  · exact Submodule.sum_mem _ fun i _ ↦ Submodule.smul_mem _ _ (humem i n)
+  · have hsum (s : Finset (Fin r)) :
+        Tendsto (fun n ↦ ∑ i ∈ s, c i • u i n) atTop (𝓝 (∑ i ∈ s, c i • φ i)) := by
+      induction s using Finset.induction_on with
+      | empty =>
+        simp only [Finset.sum_empty]
+        exact tendsto_const_nhds
+      | insert i s hi ih =>
+        simp only [Finset.sum_insert hi]
+        exact ((hutend i).const_smul (c i)).add ih
+    exact hsum Finset.univ
+
+/-- Paper: Remark 2.1.3.5, p. 28. Local products span algebraically exactly for
+fields with one Archimedean place, namely the rationals and imaginary quadratic fields. -/
+theorem adeleSchwartz_localProducts_span_eq_top_iff :
+    Submodule.span ℂ (adeleSchwartzLocalProducts F) = ⊤ ↔ Fintype.card (InfinitePlace F) = 1 := by
+  classical
+  constructor
+  · intro htop
+    by_contra hcard
+    have hgt : 1 < Fintype.card (InfinitePlace F) := by
+      have hpos : 0 < Fintype.card (InfinitePlace F) := Fintype.card_pos
+      omega
+    obtain ⟨w₁, w₂, hw⟩ := Fintype.one_lt_card_iff.mp hgt
+    choose C g q s hC hqc hsc hsq hg using fun w : InfinitePlace F ↦ local_infinite_gaussian F w
+    obtain ⟨g₀, hg₀⟩ := (archSchwartz_exists_and_dense F).1 g
+    let φ : w₂.Completion →+ w₁.Completion := (s w₁).comp (q w₂)
+    have hφc : Continuous φ := (hsc w₁).comp (hqc w₂)
+    let shear (x : InfiniteAdeleRing F) : InfiniteAdeleRing F := fun w ↦
+      x w + Pi.single (M := fun u : InfinitePlace F ↦ u.Completion) w₁ (φ (x w₂)) w
+    let shearInv (x : InfiniteAdeleRing F) : InfiniteAdeleRing F := fun w ↦
+      x w - Pi.single (M := fun u : InfinitePlace F ↦ u.Completion) w₁ (φ (x w₂)) w
+    have hshear_cont : Continuous shear := by
+      refine continuous_pi fun w ↦ ?_
+      by_cases h : w = w₁
+      · rcases h.symm with rfl
+        simp only [shear, Pi.single_eq_same]
+        exact (continuous_apply w₁).add (hφc.comp (continuous_apply w₂))
+      · simp only [shear, Pi.single_eq_of_ne h, add_zero]
+        exact continuous_apply w
+    have hshearInv_cont : Continuous shearInv := by
+      refine continuous_pi fun w ↦ ?_
+      by_cases h : w = w₁
+      · rcases h.symm with rfl
+        simp only [shearInv, Pi.single_eq_same]
+        exact (continuous_apply w₁).sub (hφc.comp (continuous_apply w₂))
+      · simp only [shearInv, Pi.single_eq_of_ne h, sub_zero]
+        exact continuous_apply w
+    let T : Multiplicative (InfiniteAdeleRing F) ≃ₜ* Multiplicative (InfiniteAdeleRing F) :=
+      { toFun := fun x ↦ Multiplicative.ofAdd (shear x.toAdd)
+        invFun := fun x ↦ Multiplicative.ofAdd (shearInv x.toAdd)
+        left_inv := fun x ↦ Multiplicative.ext (funext fun w ↦ by
+          change shear x.toAdd w - Pi.single (M := fun u : InfinitePlace F ↦ u.Completion)
+            w₁ (φ (shear x.toAdd w₂)) w = x.toAdd w
+          have hw2 : shear x.toAdd w₂ = x.toAdd w₂ := by
+            change x.toAdd w₂ + Pi.single (M := fun u : InfinitePlace F ↦ u.Completion) w₁ _ w₂ = _
+            rw [Pi.single_eq_of_ne hw.symm, add_zero]
+          rw [hw2]
+          change x.toAdd w + _ - _ = x.toAdd w
+          abel)
+        right_inv := fun x ↦ Multiplicative.ext (funext fun w ↦ by
+          change shearInv x.toAdd w + Pi.single (M := fun u : InfinitePlace F ↦ u.Completion)
+            w₁ (φ (shearInv x.toAdd w₂)) w = x.toAdd w
+          have hw2 : shearInv x.toAdd w₂ = x.toAdd w₂ := by
+            change x.toAdd w₂ - Pi.single (M := fun u : InfinitePlace F ↦ u.Completion) w₁ _ w₂ = _
+            rw [Pi.single_eq_of_ne hw.symm, sub_zero]
+          rw [hw2]
+          change x.toAdd w - _ + _ = x.toAdd w
+          abel)
+        map_mul' := fun x y ↦ Multiplicative.ext (funext fun w ↦ by
+          change (x.toAdd w + y.toAdd w) +
+            Pi.single (M := fun u : InfinitePlace F ↦ u.Completion) w₁ (φ (x.toAdd w₂ + y.toAdd w₂)) w =
+            (x.toAdd w + Pi.single (M := fun u : InfinitePlace F ↦ u.Completion) w₁ (φ (x.toAdd w₂)) w) +
+            (y.toAdd w + Pi.single (M := fun u : InfinitePlace F ↦ u.Completion) w₁ (φ (y.toAdd w₂)) w)
+          rw [map_add, Pi.single_add]
+          change (x.toAdd w + y.toAdd w) + (_ + _) = _
+          abel)
+        continuous_toFun := continuous_ofAdd.comp (hshear_cont.comp continuous_toAdd)
+        continuous_invFun := continuous_ofAdd.comp (hshearInv_cont.comp continuous_toAdd) }
+    let ψ : ℬ(InfiniteAdeleRing F) := schwartzBruhatPullbackEquiv T g₀
+    let OhatSub : AddSubgroup 𝔸ᶠ[F] :=
+      { carrier := {y | ∀ v, y v ∈ v.adicCompletionIntegers F}
+        zero_mem' := fun v ↦ (v.adicCompletionIntegers F).zero_mem
+        add_mem' := fun hx hy v ↦ add_mem (hx v) (hy v)
+        neg_mem' := fun hx v ↦ neg_mem (hx v) }
+    have hOhat_open : IsOpen (OhatSub.toSubgroup : Set (Multiplicative 𝔸ᶠ[F])) :=
+      RestrictedProduct.isOpen_forall_mem fun v ↦ Valued.isOpen_valuationSubring _
+    have hOhat_comp : IsCompact (OhatSub.toSubgroup : Set (Multiplicative 𝔸ᶠ[F])) :=
+      finiteAdele_isCompact_integral F
+    obtain ⟨χ, hχ⟩ := exists_schwartzBruhat_indicator (G := Multiplicative 𝔸ᶠ[F])
+      OhatSub.toSubgroup hOhat_open hOhat_comp
+    have hχ0 : χ (Multiplicative.ofAdd 0) = 1 :=
+      (hχ (Multiplicative.ofAdd 0)).trans (ite_eq_left OhatSub.zero_mem)
+    obtain ⟨e, he⟩ := adeleSchwartz_inductiveTensor_equiv F
+    let Φ : ℬ(𝔸[F]) := e (ψ ⊗ₜ[ℂ] χ)
+    have hΦmem : Φ ∈ Submodule.span ℂ (adeleSchwartzLocalProducts F) := htop ▸ Submodule.mem_top
+    rw [Finsupp.mem_span_iff_linearCombination] at hΦmem
+    obtain ⟨l, hl⟩ := hΦmem
+    let supp := l.support
+    let r := Fintype.card supp
+    let eqF : Fin r ≃ supp := (Fintype.equivFin supp).symm
+    let fi (i : Fin r) : ℬ(𝔸[F]) := (eqF i).val.val
+    let ci (i : Fin r) : ℂ := l (eqF i).val
+    have hΦsum : Φ = ∑ i : Fin r, ci i • fi i := by
+      rw [← hl, Finsupp.linearCombination_apply, Finsupp.sum, ← Finset.sum_attach supp]
+      exact (Fintype.sum_equiv eqF _ _ fun i ↦ rfl).symm
+    have hfi_mem (i : Fin r) : fi i ∈ adeleSchwartzLocalProducts F := (eqF i).val.property
+    choose Si ai bi hfi_eq using hfi_mem
+    let xInf (u v : ℝ) : InfiniteAdeleRing F := fun w ↦
+      Pi.single (M := fun u' : InfinitePlace F ↦ u'.Completion) w₁ (s w₁ u) w +
+      Pi.single (M := fun u' : InfinitePlace F ↦ u'.Completion) w₂ (s w₂ v) w
+    have hxInf_w₁ (u v : ℝ) : xInf u v w₁ = s w₁ u := by
+      simp only [xInf, Pi.single_eq_same, Pi.single_eq_of_ne hw, add_zero]
+    have hxInf_w₂ (u v : ℝ) : xInf u v w₂ = s w₂ v := by
+      simp only [xInf, Pi.single_eq_of_ne hw.symm, Pi.single_eq_same, zero_add]
+    have hxInf_other (u v : ℝ) (w : InfinitePlace F) (h1 : w ≠ w₁) (h2 : w ≠ w₂) :
+        xInf u v w = 0 := by
+      simp only [xInf, Pi.single_eq_of_ne h1, Pi.single_eq_of_ne h2, add_zero]
+    have hLHS (u v : ℝ) : Φ (Multiplicative.ofAdd (xInf u v, 0)) =
+        (∏ w : InfinitePlace F, C w) *
+          Complex.exp (-(u : ℂ) ^ 2 / 2) * Complex.exp (-(v : ℂ) ^ 2) *
+          Complex.exp (-((u : ℂ) * (v : ℂ))) := by
+      change e (ψ ⊗ₜ[ℂ] χ) (Multiplicative.ofAdd (xInf u v, 0)) = _
+      rw [he, hχ0, mul_one]
+      change g₀ (Multiplicative.ofAdd (shear (xInf u v))) = _
+      rw [hg₀]
+      have hprod : ∏ w : InfinitePlace F, g w (Multiplicative.ofAdd (shear (xInf u v) w)) =
+          (∏ w : InfinitePlace F, C w) *
+            (Complex.exp (-((u + v : ℝ) : ℂ) ^ 2 / 2) * Complex.exp (-(v : ℂ) ^ 2 / 2)) := by
+        have hterm (w : InfinitePlace F) :
+            g w (Multiplicative.ofAdd (shear (xInf u v) w)) =
+              C w * (if w = w₁ then Complex.exp (-((u + v : ℝ) : ℂ) ^ 2 / 2)
+                else if w = w₂ then Complex.exp (-(v : ℂ) ^ 2 / 2) else 1) := by
+          by_cases h1 : w = w₁
+          · rcases h1.symm with rfl
+            have hs1 : shear (xInf u v) w₁ = s w₁ (u + v) := by
+              change xInf u v w₁ + Pi.single (M := fun u' : InfinitePlace F ↦ u'.Completion)
+                w₁ (s w₁ (q w₂ (xInf u v w₂))) w₁ = s w₁ (u + v)
+              rw [hxInf_w₁, hxInf_w₂, Pi.single_eq_same, hsq w₂ v, map_add]
+            rw [hs1, hg w₁ (u + v), ite_eq_left rfl]
+          · by_cases h2 : w = w₂
+            · rcases h2.symm with rfl
+              have hs2 : shear (xInf u v) w₂ = s w₂ v := by
+                change xInf u v w₂ + Pi.single (M := fun u' : InfinitePlace F ↦ u'.Completion)
+                  w₁ _ w₂ = s w₂ v
+                rw [hxInf_w₂, Pi.single_eq_of_ne hw.symm, add_zero]
+              rw [hs2, hg w₂ v, ite_eq_right h1, ite_eq_left rfl]
+            · have hs3 : shear (xInf u v) w = s w 0 := by
+                change xInf u v w + Pi.single (M := fun u' : InfinitePlace F ↦ u'.Completion)
+                  w₁ _ w = s w 0
+                rw [hxInf_other u v w h1 h2, Pi.single_eq_of_ne h1, add_zero, map_zero]
+              rw [hs3, hg w 0, ite_eq_right h1, ite_eq_right h2]
+              simp
+        simp_rw [hterm, Finset.prod_mul_distrib]
+        congr 1
+        rw [← Finset.mul_prod_erase Finset.univ _ (Finset.mem_univ w₁)]
+        simp only [↓reduceIte]
+        congr 1
+        have hw2mem : w₂ ∈ Finset.univ.erase w₁ := Finset.mem_erase.mpr ⟨hw.symm, Finset.mem_univ _⟩
+        rw [← Finset.mul_prod_erase (Finset.univ.erase w₁) _ hw2mem]
+        simp only [hw.symm, ↓reduceIte]
+        have hrest : ∏ w ∈ (Finset.univ.erase w₁).erase w₂,
+            (if w = w₁ then Complex.exp (-((u + v : ℝ) : ℂ) ^ 2 / 2)
+              else if w = w₂ then Complex.exp (-(v : ℂ) ^ 2 / 2) else 1) = 1 := by
+          apply Finset.prod_eq_one
+          intro w hw'
+          have hne2 : w ≠ w₂ := (Finset.mem_erase.mp hw').1
+          have hne1 : w ≠ w₁ := (Finset.mem_erase.mp (Finset.mem_erase.mp hw').2).1
+          simp [hne1, hne2]
+        rw [hrest, mul_one]
+      rw [hprod]
+      rw [mul_assoc (∏ w : InfinitePlace F, C w), mul_assoc (∏ w : InfinitePlace F, C w)]
+      congr 1
+      rw [← Complex.exp_add, ← Complex.exp_add, ← Complex.exp_add]
+      congr 1
+      push_cast
+      ring
+    let constPart (i : Fin r) : ℂ :=
+      ci i * (∏ w ∈ (Finset.univ.erase w₁).erase w₂, ai i w (Multiplicative.ofAdd 0)) *
+        (∏ v : Si i, bi i v (Multiplicative.ofAdd ((0 : 𝔸ᶠ[F]) v.val))) *
+        Set.indicator {y : 𝔸ᶠ[F] | ∀ v ∉ Si i, y v ∈ v.adicCompletionIntegers F} (fun _ ↦ (1 : ℂ)) 0
+    let α (i : Fin r) (u' : ℝ) : ℂ := constPart i * ai i w₁ (Multiplicative.ofAdd (s w₁ u'))
+    let β (i : Fin r) (v' : ℝ) : ℂ := ai i w₂ (Multiplicative.ofAdd (s w₂ v'))
+    have hαβ (u' v' : ℝ) : Φ (Multiplicative.ofAdd (xInf u' v', 0)) = ∑ i : Fin r, α i u' * β i v' := by
+      have heval : Φ (Multiplicative.ofAdd (xInf u' v', 0)) =
+          ∑ i : Fin r, ci i * fi i (Multiplicative.ofAdd (xInf u' v', 0)) := by
+        rw [hΦsum]
+        exact schwartzBruhat_eval_sum ci fi _
+      rw [heval]
+      refine Finset.sum_congr rfl fun i _ ↦ ?_
+      rw [hfi_eq i (xInf u' v', 0)]
+      have harch_split : (∏ w : InfinitePlace F, ai i w (Multiplicative.ofAdd (xInf u' v' w))) =
+          ai i w₁ (Multiplicative.ofAdd (s w₁ u')) *
+            ai i w₂ (Multiplicative.ofAdd (s w₂ v')) *
+            (∏ w ∈ (Finset.univ.erase w₁).erase w₂, ai i w (Multiplicative.ofAdd 0)) := by
+        rw [← Finset.mul_prod_erase Finset.univ _ (Finset.mem_univ w₁)]
+        have hw2mem : w₂ ∈ Finset.univ.erase w₁ := Finset.mem_erase.mpr ⟨hw.symm, Finset.mem_univ _⟩
+        rw [← Finset.mul_prod_erase (Finset.univ.erase w₁) _ hw2mem]
+        rw [hxInf_w₁, hxInf_w₂, mul_assoc]
+        congr 1
+        congr 1
+        refine Finset.prod_congr rfl fun w hw' ↦ ?_
+        have hne2 : w ≠ w₂ := (Finset.mem_erase.mp hw').1
+        have hne1 : w ≠ w₁ := (Finset.mem_erase.mp (Finset.mem_erase.mp hw').2).1
+        rw [hxInf_other u' v' w hne1 hne2]
+      rw [harch_split]
+      simp only [α, β, constPart]
+      ring
+    have hCprod : (∏ w : InfinitePlace F, C w) ≠ 0 :=
+      Finset.prod_ne_zero_iff.mpr fun w _ ↦ hC w
+    let c (j : Fin (r + 1)) : ℂ := Complex.exp (-(j : ℂ))
+    have hc_inj : Injective c := by
+      intro j₁ j₂ heq
+      have hre : Real.exp (-(j₁ : ℝ)) = Real.exp (-(j₂ : ℝ)) := by
+        have h1 : c j₁ = ((Real.exp (-(j₁ : ℝ)) : ℝ) : ℂ) := by
+          simp only [c, Complex.ofReal_exp, Complex.ofReal_neg, Complex.ofReal_natCast]
+        have h2 : c j₂ = ((Real.exp (-(j₂ : ℝ)) : ℝ) : ℂ) := by
+          simp only [c, Complex.ofReal_exp, Complex.ofReal_neg, Complex.ofReal_natCast]
+        exact Complex.ofReal_injective (h1.symm.trans (heq.trans h2))
+      have hnat : (j₁ : ℝ) = (j₂ : ℝ) := neg_injective (Real.exp_injective hre)
+      exact Fin.ext (Nat.cast_injective hnat)
+    let α' (i : Fin r) (j : Fin (r + 1)) : ℂ :=
+      (∏ w : InfinitePlace F, C w)⁻¹ * Complex.exp ((j : ℂ) ^ 2 / 2) * α i (j : ℝ)
+    let β' (i : Fin r) (k : Fin (r + 1)) : ℂ :=
+      Complex.exp ((k : ℂ) ^ 2) * β i (k : ℝ)
+    exact vandermonde_not_rank_le r c hc_inj α' β' fun j k ↦ by
+      have heq := (hLHS (j : ℝ) (k : ℝ)).symm.trans (hαβ (j : ℝ) (k : ℝ))
+      simp only [Complex.ofReal_natCast] at heq
+      have hpow : (c j) ^ (k : ℕ) = Complex.exp (-((j : ℂ) * (k : ℂ))) := by
+        simp only [c, ← Complex.exp_nat_mul]
+        congr 1; ring
+      rw [hpow]
+      have hfactor : Complex.exp (-((j : ℂ) * (k : ℂ))) =
+          ((∏ w : InfinitePlace F, C w)⁻¹ * Complex.exp ((j : ℂ) ^ 2 / 2) * Complex.exp ((k : ℂ) ^ 2)) *
+            ((∏ w : InfinitePlace F, C w) * Complex.exp (-(j : ℂ) ^ 2 / 2) *
+              Complex.exp (-(k : ℂ) ^ 2) * Complex.exp (-((j : ℂ) * (k : ℂ)))) := by
+        have h1 : (∏ w : InfinitePlace F, C w)⁻¹ * (∏ w : InfinitePlace F, C w) = 1 :=
+          inv_mul_cancel₀ hCprod
+        have h2 : Complex.exp ((j : ℂ) ^ 2 / 2) * Complex.exp (-(j : ℂ) ^ 2 / 2) = 1 := by
+          rw [← Complex.exp_add, show (j : ℂ) ^ 2 / 2 + -(j : ℂ) ^ 2 / 2 = 0 by ring, Complex.exp_zero]
+        have h3 : Complex.exp ((k : ℂ) ^ 2) * Complex.exp (-(k : ℂ) ^ 2) = 1 := by
+          rw [← Complex.exp_add, show (k : ℂ) ^ 2 + -(k : ℂ) ^ 2 = 0 by ring, Complex.exp_zero]
+        calc Complex.exp (-((j : ℂ) * (k : ℂ)))
+            = 1 * 1 * 1 * Complex.exp (-((j : ℂ) * (k : ℂ))) := by ring
+          _ = ((∏ w : InfinitePlace F, C w)⁻¹ * (∏ w : InfinitePlace F, C w)) *
+                (Complex.exp ((j : ℂ) ^ 2 / 2) * Complex.exp (-(j : ℂ) ^ 2 / 2)) *
+                (Complex.exp ((k : ℂ) ^ 2) * Complex.exp (-(k : ℂ) ^ 2)) *
+                Complex.exp (-((j : ℂ) * (k : ℂ))) := by rw [h1, h2, h3]
+          _ = _ := by ring
+      rw [hfactor, heq, Finset.mul_sum]
+      refine Finset.sum_congr rfl fun i _ ↦ ?_
+      simp only [α', β']
+      ring
+  · intro hcard
+    have : Subsingleton (InfinitePlace F) := Fintype.card_le_one_iff_subsingleton.mp hcard.le
+    let w₀ : InfinitePlace F := Classical.choice inferInstance
+    let : Unique (InfinitePlace F) := ⟨⟨w₀⟩, fun w ↦ Subsingleton.elim w w₀⟩
+    rw [eq_top_iff]
+    intro f _
+    obtain ⟨r, c, arch, K, φ, _, hrect, rfl⟩ := adeleSchwartz_eq_sum_compactOpen_rectangles F f
+    refine Submodule.sum_mem _ fun i _ ↦ Submodule.smul_mem _ _ (Submodule.subset_span ?_)
+    obtain ⟨S, b, g, hg1, hg2⟩ :=
+      finiteAdele_rectangle_as_localProduct F (K i) (hrect i).1 (hrect i).2.1
+    let d (w : InfinitePlace F) : Multiplicative w.Completion ≃ₜ* Multiplicative (InfiniteAdeleRing F) :=
+      let : Unique (InfinitePlace F) := ⟨⟨w⟩, fun u ↦ Subsingleton.elim u w⟩
+      { toFun := fun z ↦ Multiplicative.ofAdd ((AddEquiv.piUnique (fun u : InfinitePlace F ↦ u.Completion)).symm z.toAdd)
+        invFun := fun x ↦ Multiplicative.ofAdd (x.toAdd w)
+        left_inv := fun z ↦ Multiplicative.ext ((AddEquiv.piUnique (fun u : InfinitePlace F ↦ u.Completion)).apply_symm_apply z.toAdd)
+        right_inv := fun x ↦ Multiplicative.ext ((AddEquiv.piUnique (fun u : InfinitePlace F ↦ u.Completion)).symm_apply_apply x.toAdd)
+        map_mul' := fun z₁ z₂ ↦ Multiplicative.ext (map_add (AddEquiv.piUnique (fun u : InfinitePlace F ↦ u.Completion)).symm z₁.toAdd z₂.toAdd)
+        continuous_toFun := continuous_ofAdd.comp
+          ((Homeomorph.piUnique (fun u : InfinitePlace F ↦ u.Completion)).symm.continuous.comp continuous_toAdd)
+        continuous_invFun := continuous_ofAdd.comp ((continuous_apply w).comp continuous_toAdd) }
+    let a (w : InfinitePlace F) : ℬ(w.Completion) := schwartzBruhatPullbackEquiv (d w) (arch i)
+    refine ⟨S, a, b, fun x ↦ ?_⟩
+    rw [(hrect i).2.2 x, ← hg2 x.2, hg1 x.2, mul_assoc]
+    congr 1
+    rw [Fintype.prod_unique]
+    change _ = arch i (d w₀ (Multiplicative.ofAdd (x.1 w₀)))
+    have hdw₀ : d w₀ (Multiplicative.ofAdd (x.1 w₀)) = Multiplicative.ofAdd x.1 :=
+      Multiplicative.ext ((AddEquiv.piUnique (fun u : InfinitePlace F ↦ u.Completion)).symm_apply_apply x.1)
+    rw [hdw₀]
+
 end Adeles
 
 section SAdeles
@@ -5598,13 +10395,13 @@ variable (F : Type u) [Field F] [NumberField F]
 
 local notation "𝒮(" S ")" => ℬ(SAdeleRing F S)
 
-/-- Paper: (2.1.4.5), p. 71. This coordinate helper for `sAdeleSchwartzToGlobal`
+/-- Paper: (2.1.4.5), p. 29. This coordinate helper for `sAdeleSchwartzToGlobal`
 restricts a finite adele to the coordinates outside the chosen set of places. -/
 def finiteAdeleTailProjection (S : Finset (Places(F))) (x : 𝔸ᶠ[F]) : FiniteAdeleTail F S :=
   RestrictedProduct.mk (fun w ↦ x w.val)
     (Subtype.val_injective.tendsto_cofinite.eventually x.cofinite_mem_adicCompletionIntegers)
 
-/-- Paper: (2.1.4.5), p. 71. In the complementary coordinate projection used by
+/-- Paper: (2.1.4.5), p. 29. In the complementary coordinate projection used by
 `sAdeleSchwartzToGlobal`, each omitted place retains its original coordinate. -/
 theorem finiteAdeleTailProjection_apply (S : Finset (Places(F))) (x : 𝔸ᶠ[F])
     (w : {w : Places(F) // w ∉ S}) :
@@ -5892,11 +10689,10 @@ private theorem archFiniteProductEquiv_fst (S : Finset (Places(F))) (x : SAdeleR
 private theorem archFiniteProductEquiv_snd (S : Finset (Places(F))) (x : SAdeleRing F S) :
     ((archFiniteProductEquiv F S) (Multiplicative.ofAdd x)).2.toAdd = x.2 := rfl
 
-/-- Paper: Proposition 2.1.4.1(1), p. 71. The inductive tensor product of the
+/-- Paper: Proposition 2.1.4.1(1), p. 28. The inductive tensor product of the
 Archimedean factor with the finite tensor product of the local factors is
 canonically the Schwartz–Bruhat space of the S-adeles.
-Deviation: The finite tensor product uses its finest locally convex topology,
-which is its inductive tensor topology by Lemma C.2.5.2. -/
+The finite tensor product carries its finest locally convex topology. -/
 theorem sAdeleSchwartz_inductiveTensor_equiv (S : Finset (Places(F))) :
     let V := FinestLocallyConvex (⨂[ℂ] w : S, ℬ(w.val.adicCompletion F))
     ∃ e : InductiveTensor ℬ(InfiniteAdeleRing F) V ≃L[ℂ] 𝒮(S),
@@ -5938,7 +10734,7 @@ local instance (S : Finset (Places(F))) : T2Space (Multiplicative (SAdeleRing F 
   change T2Space (((w : InfinitePlace F) → w.Completion) × FinitePlaceProduct F S)
   infer_instance
 
-/-- Paper: Proposition 2.1.4.1(2), p. 71. The S-adelic Schwartz–Bruhat space is a strict
+/-- Paper: Proposition 2.1.4.1(2), p. 28. The S-adelic Schwartz–Bruhat space is a strict
 LF-space.
 Deviation: Nuclearity below implies that its strict Fréchet stages are nuclear
 by Remark C.1.5.12. -/
@@ -5953,42 +10749,42 @@ theorem sAdeleSchwartz_bornological (S : Finset (Places(F))) :
       (∀ B : Set 𝒮(S), IsVonNBounded ℂ B → BddAbove (p '' B)) → Continuous p :=
   schwartzBruhat_bornological (G := Multiplicative (SAdeleRing F S))
 
-/-- Paper: Proposition 2.1.4.1(2), p. 71. The S-adelic Schwartz–Bruhat space is complete. -/
+/-- Paper: Proposition 2.1.4.1(2), p. 28. The S-adelic Schwartz–Bruhat space is complete. -/
 theorem sAdeleSchwartz_complete (S : Finset (Places(F))) :
     CompleteSpace 𝒮(S) := by
   exact schwartzBruhat_complete
 
-/-- Paper: Proposition 2.1.4.1(2), p. 71. The S-adelic Schwartz–Bruhat space is
+/-- Paper: Proposition 2.1.4.1(2), p. 28. The S-adelic Schwartz–Bruhat space is
 Hausdorff, locally convex and nuclear. -/
 theorem sAdeleSchwartz_nuclear (S : Finset (Places(F))) :
     IsNuclearTVS.{v} 𝒮(S) := by
   exact schwartzBruhat_nuclear
 
-/-- Paper: Proposition 2.1.4.1(2), p. 71. The S-adelic Schwartz–Bruhat space is Montel. -/
+/-- Paper: Proposition 2.1.4.1(2), p. 28. The S-adelic Schwartz–Bruhat space is Montel. -/
 theorem sAdeleSchwartz_montel (S : Finset (Places(F))) :
     BarrelledSpace ℂ 𝒮(S) ∧ MontelSpace ℂ 𝒮(S) := by
   exact ⟨schwartzBruhat_barrelled, schwartzBruhat_montel⟩
 
-/-- Paper: Proposition 2.1.4.1(2), p. 71. The strong dual of the S-adelic
+/-- Paper: Proposition 2.1.4.1(2), p. 28. The strong dual of the S-adelic
 Schwartz–Bruhat space is complete. -/
 theorem sAdeleSchwartz_strongDual_complete (S : Finset (Places(F))) :
     CompleteSpace (StrongDual ℂ 𝒮(S)) := by
   exact schwartzBruhat_strongDual_complete
 
-/-- Paper: Proposition 2.1.4.1(2), p. 71. The strong dual of the S-adelic
+/-- Paper: Proposition 2.1.4.1(2), p. 28. The strong dual of the S-adelic
 Schwartz–Bruhat space is Hausdorff, locally convex and nuclear. -/
 theorem sAdeleSchwartz_strongDual_nuclear (S : Finset (Places(F))) :
     IsNuclearTVS.{v} (StrongDual ℂ 𝒮(S)) := by
   exact schwartzBruhat_strongDual_nuclear
 
-/-- Paper: Proposition 2.1.4.1(2), p. 71. The strong dual of the S-adelic
+/-- Paper: Proposition 2.1.4.1(2), p. 28. The strong dual of the S-adelic
 Schwartz–Bruhat space is Montel. -/
 theorem sAdeleSchwartz_strongDual_montel (S : Finset (Places(F))) :
     BarrelledSpace ℂ (StrongDual ℂ 𝒮(S)) ∧ MontelSpace ℂ (StrongDual ℂ 𝒮(S)) := by
   exact ⟨schwartzBruhat_strongDual_barrelled, schwartzBruhat_strongDual_montel⟩
 
 open Classical in
-/-- Paper: (2.1.4.3), p. 71. The extension formula gives a linear map into
+/-- Paper: (2.1.4.3), p. 28. The extension formula gives a linear map into
 the space of all functions, before restricting its range to Schwartz–Bruhat functions. -/
 def sAdeleSchwartzTransitionFunctions {S T : Finset (Places(F))} (hST : S ⊆ T) :
     𝒮(S) →ₗ[ℂ] (Multiplicative (SAdeleRing F T) → ℂ) :=
@@ -6100,7 +10896,7 @@ private theorem sAdeleDifference_indicator_slice {S T : Finset (Places(F))} (hST
       fun h w ↦ h ⟨w.val, (Finset.mem_sdiff.mp w.property).1⟩ (Finset.mem_sdiff.mp w.property).2⟩
   exact mul_indicator_value iff_mem (f (Multiplicative.ofAdd z))
 
-/-- Paper: (2.1.4.3), p. 71. Multiplying the pulled-back function by the
+/-- Paper: (2.1.4.3), p. 28. Multiplying the pulled-back function by the
 integer-coordinate indicators at newly selected places gives a Schwartz–Bruhat function. -/
 theorem sAdeleSchwartz_transition_mem {S T : Finset (Places(F))} (hST : S ⊆ T) (f : 𝒮(S)) :
     sAdeleSchwartzTransitionFunctions F hST f ∈
@@ -6108,7 +10904,7 @@ theorem sAdeleSchwartz_transition_mem {S T : Finset (Places(F))} (hST : S ⊆ T)
   have h := sAdeleDifference_indicator_slice F hST
   exact (h.choose_spec.choose_spec.2 f) ▸ (h.choose (f ⊗ₜ[ℂ] h.choose_spec.choose)).property
 
-/-- Paper: (2.1.4.2)–(2.1.4.3), p. 71. The transition map keeps the old variables
+/-- Paper: (2.1.4.2)–(2.1.4.3), p. 28. The transition map keeps the old variables
 and multiplies by the indicator that every new place's coordinate is integral. -/
 def sAdeleSchwartzTransition {S T : Finset (Places(F))} (hST : S ⊆ T) :
     𝒮(S) →ₗ[ℂ] 𝒮(T) :=
@@ -6117,7 +10913,7 @@ def sAdeleSchwartzTransition {S T : Finset (Places(F))} (hST : S ⊆ T) :
     (sAdeleSchwartz_transition_mem F hST)
 
 open Classical in
-/-- Paper: (2.1.4.3), p. 71. The transition map evaluates to the old function on
+/-- Paper: (2.1.4.3), p. 28. The transition map evaluates to the old function on
 the old coordinates if all new coordinates are integral, and to zero otherwise. -/
 theorem sAdeleSchwartzTransition_apply {S T : Finset (Places(F))} (hST : S ⊆ T)
     (f : 𝒮(S)) (x : SAdeleRing F T) :
@@ -6209,7 +11005,7 @@ private theorem finitePlaceProduct_slice_embedding (D S T : Finset (Places(F)))
     (finiteProduct_tailSchwartz_finestTopology F D ∅).1 hs
   exact isEmbedding_of_linear_retraction (X := 𝒮(S)) (E := 𝒮(T)) j h
 
-/-- Paper: Proposition 2.1.4.1(3)–(4), p. 71. The transition map is a topological
+/-- Paper: Proposition 2.1.4.1(3)–(4), p. 28. The transition map is a topological
 embedding, so it is continuous and injective and induces the intrinsic topology. -/
 theorem sAdeleSchwartzTransition_isEmbedding {S T : Finset (Places(F))} (hST : S ⊆ T) :
     IsEmbedding (sAdeleSchwartzTransition F hST) := by
@@ -6217,7 +11013,7 @@ theorem sAdeleSchwartzTransition_isEmbedding {S T : Finset (Places(F))} (hST : S
   exact finitePlaceProduct_slice_embedding F (T \ S) S T (sAdeleSchwartzTransition F hST)
     (sAdeleSchwartzTransitionFunctions F hST) (fun _ ↦ rfl) (sAdeleDifference_indicator_slice F hST)
 
-/-- Paper: Proposition 2.1.4.1(1), p. 71. Enlarging the place set inserts the
+/-- Paper: Proposition 2.1.4.1(1), p. 28. Enlarging the place set inserts the
 integer indicators in a pure tensor. The functions realizing the two tensors
 are related by the canonical transition map. -/
 theorem sAdeleSchwartzTransition_pure {S T : Finset (Places(F))} (hST : S ⊆ T)
@@ -6247,7 +11043,7 @@ theorem sAdeleSchwartzTransition_pure {S T : Finset (Places(F))} (hST : S ⊆ T)
       (by rw [hg w hwS, Set.indicator_of_notMem hx]), mul_zero]
 
 open Classical in
-/-- Paper: (2.1.4.5), p. 71. The global extension formula gives a linear map into
+/-- Paper: (2.1.4.5), p. 29. The global extension formula gives a linear map into
 the space of all functions, before restricting its range to Schwartz–Bruhat functions. -/
 def sAdeleSchwartzToGlobalFunctions (S : Finset (Places(F))) :
     𝒮(S) →ₗ[ℂ] (Multiplicative 𝔸[F] → ℂ) :=
@@ -6330,7 +11126,7 @@ private theorem sAdeleTail_indicator_slice (S : Finset (Places(F))) :
     ⟨fun h w hw ↦ h ⟨w, hw⟩, fun h w ↦ h w.val w.property⟩
   exact mul_indicator_value iff_mem (f (Multiplicative.ofAdd z))
 
-/-- Paper: (2.1.4.5), p. 71. The pullback of an S-adelic test function
+/-- Paper: (2.1.4.5), p. 29. The pullback of an S-adelic test function
 multiplied by the indicator of integral coordinates outside S is Schwartz–Bruhat. -/
 theorem sAdeleSchwartz_toGlobal_mem (S : Finset (Places(F))) (f : 𝒮(S)) :
     sAdeleSchwartzToGlobalFunctions F S f ∈
@@ -6338,14 +11134,14 @@ theorem sAdeleSchwartz_toGlobal_mem (S : Finset (Places(F))) (f : 𝒮(S)) :
   have h := sAdeleTail_indicator_slice F S
   exact (h.choose_spec.choose_spec.2 f) ▸ (h.choose (f ⊗ₜ[ℂ] h.choose_spec.choose)).property
 
-/-- Paper: (2.1.4.5), p. 71. The global inclusion extends an S-adelic
+/-- Paper: (2.1.4.5), p. 29. The global inclusion extends an S-adelic
 function by the indicator of the product of integer rings outside S. -/
 def sAdeleSchwartzToGlobal (S : Finset (Places(F))) : 𝒮(S) →ₗ[ℂ] ℬ(𝔸[F]) :=
   (sAdeleSchwartzToGlobalFunctions F S).codRestrict (schwartzBruhatSubmodule (Multiplicative 𝔸[F]))
     (sAdeleSchwartz_toGlobal_mem F S)
 
 open Classical in
-/-- Paper: (2.1.4.5), p. 71. The global inclusion evaluates to the local function
+/-- Paper: (2.1.4.5), p. 29. The global inclusion evaluates to the local function
 on the retained coordinates when all other coordinates are integral. -/
 theorem sAdeleSchwartzToGlobal_apply (S : Finset (Places(F))) (f : 𝒮(S)) (x : 𝔸[F]) :
     sAdeleSchwartzToGlobal F S f (Multiplicative.ofAdd x) =
@@ -6367,13 +11163,13 @@ private theorem sAdeleSchwartzToGlobal_retraction (S : Finset (Places(F))) :
     (Multiplicative.ofAdd (0 : FiniteAdeleTail F S))
     (finiteProduct_tailSchwartz_finestTopology F ∅ S).2 (sAdeleTail_indicator_slice F S)
 
-/-- Paper: Proposition 2.1.4.1(5), p. 71. Each S-local space embeds topologically
+/-- Paper: Proposition 2.1.4.1(5), p. 28. Each S-local space embeds topologically
 in the global Schwartz–Bruhat space by extension with the integer indicator. -/
 theorem sAdeleSchwartzToGlobal_isEmbedding (S : Finset (Places(F))) :
     IsEmbedding (sAdeleSchwartzToGlobal F S) := by
   exact isEmbedding_of_linear_retraction _ (sAdeleSchwartzToGlobal_retraction F S)
 
-/-- Paper: Proposition 2.1.4.1(5), p. 71. The global inclusions are compatible
+/-- Paper: Proposition 2.1.4.1(5), p. 28. The global inclusions are compatible
 with the transition maps, so they induce the canonical colimit map. -/
 theorem sAdeleSchwartzToGlobal_comp {S T : Finset (Places(F))} (hST : S ⊆ T) :
     (sAdeleSchwartzToGlobal F T).comp (sAdeleSchwartzTransition F hST) =
@@ -6455,31 +11251,30 @@ private theorem rectangle_mem_sAdele_range (S : Finset (Places(F))) (a : ℬ(Inf
   exact (sAdeleSchwartzToGlobal_apply F S y b).trans
     ((congrArg (fun v : ℂ ↦ if ∀ w ∉ S, Q w then v else 0) hterm).trans (hsplit.trans (hφ b).symm))
 
-/-- Paper: Proposition 2.1.4.1(5), p. 71. Every global Schwartz–Bruhat function
+/-- Paper: Proposition 2.1.4.1(5), p. 28. Every global Schwartz–Bruhat function
 lies in one of the embedded S-local spaces.
 Deviation: The algebraic colimit of the injective system is expressed as the
 directed union of the images. -/
 theorem sAdeleSchwartzToGlobal_exhaustive (f : ℬ(𝔸[F])) :
     ∃ S : Finset (Places(F)), f ∈ LinearMap.range (sAdeleSchwartzToGlobal F S) := by
   classical
-  have decomp := adeleSchwartz_eq_sum_compactOpen_rectangles F f
-  let r := decomp.choose
-  let c := decomp.choose_spec.choose
-  let a := decomp.choose_spec.choose_spec.choose
-  let K := decomp.choose_spec.choose_spec.choose_spec.choose
-  let φ := decomp.choose_spec.choose_spec.choose_spec.choose_spec.choose
-  have h := decomp.choose_spec.choose_spec.choose_spec.choose_spec.choose_spec
+  obtain ⟨r, c, a, K, φ, _, h, hsum⟩ := adeleSchwartz_eq_sum_compactOpen_rectangles F f
   have he : ∀ᶠ w in cofinite, ∀ i : Fin r, K i w = (w.adicCompletionIntegers F : Set (w.adicCompletion F)) :=
-    eventually_all.mpr fun i ↦ (h.2.1 i).2.1
+    eventually_all.mpr fun i ↦ (h i).2.1
   let bad := (Filter.eventually_cofinite.mp he).toFinset
   have hbad (w) (hw : w ∉ bad) (i : Fin r) :
       K i w = (w.adicCompletionIntegers F : Set (w.adicCompletion F)) := by
     by_contra hn
     exact hw ((Filter.eventually_cofinite.mp he).mem_toFinset.mpr fun hall ↦ hn (hall i))
+  have hK (i : Fin r) (w : Places(F)) : IsCompact (K i w) ∧ IsOpen (K i w) := by
+    obtain ⟨b, H, hc, heq⟩ := (h i).1 w
+    rw [heq]
+    exact ⟨(Homeomorph.subRight b).isCompact_preimage.mpr hc,
+      H.isOpen.preimage (Homeomorph.subRight b).continuous⟩
   have hm (i : Fin r) : φ i ∈ (sAdeleSchwartzToGlobal F bad).range :=
-    rectangle_mem_sAdele_range F bad (a i) (K i) (φ i) (h.2.1 i).1 (fun w hw ↦ hbad w hw i) (h.2.1 i).2.2
+    rectangle_mem_sAdele_range F bad (a i) (K i) (φ i) (hK i) (fun w hw ↦ hbad w hw i) (h i).2.2
   refine ⟨bad, ?_⟩
-  rw [h.2.2]
+  rw [hsum]
   exact Submodule.sum_mem _ fun i _ ↦ Submodule.smul_mem _ _ (hm i)
 
 attribute [local instance] adeleGroupSecondCountable adeleGroupLocallyCompact adeleGroupT2
@@ -6567,7 +11362,7 @@ private theorem schwartzBruhat_final_of_factors {G ι : Type*} [CommGroup G] [To
   exact (withGeneratingSeminorms_spec (schwartzBruhatSubmodule G)
     (Subtype.val : P → _)).continuous_seminorm ⟨q, h⟩
 
-/-- Paper: Proposition 2.1.4.1(5), p. 71. The global Schwartz–Bruhat topology is
+/-- Paper: Proposition 2.1.4.1(5), p. 28. The global Schwartz–Bruhat topology is
 the locally convex final topology of the S-local embeddings.
 Deviation: Together with the directed union of the images, this states the
 canonical colimit isomorphism on the global carrier. -/
@@ -6578,7 +11373,7 @@ theorem sAdeleSchwartzToGlobal_finalTopology :
     (sAdeleSchwartzToGlobal F) (fun S ↦ (sAdeleSchwartzToGlobal_isEmbedding F S).continuous)
     (schwartzBruhatStage_factors_sAdele F)
 
-/-- Paper: Corollary 2.1.4.2, p. 72. Multiplying S-local and complementary
+/-- Paper: Corollary 2.1.4.2, p. 30. Multiplying S-local and complementary
 test functions identifies their inductive tensor product with global test functions. -/
 theorem sAdeleTailSchwartz_inductiveTensor_equiv (S : Finset (Places(F))) :
     ∃ e : InductiveTensor 𝒮(S) ℬ(FiniteAdeleTail F S) ≃L[ℂ] ℬ(𝔸[F]),
@@ -6589,7 +11384,7 @@ theorem sAdeleTailSchwartz_inductiveTensor_equiv (S : Finset (Places(F))) :
   exact sAdeleTail_kernel F S
 
 open Classical in
-/-- Paper: Corollary 2.1.4.2, p. 72. Multiplication of test functions in the old
+/-- Paper: Corollary 2.1.4.2, p. 30. Multiplication of test functions in the old
 and new variables identifies their inductive tensor product with the enlarged S-local space. -/
 theorem sAdeleDifferenceSchwartz_inductiveTensor_equiv
     {S T : Finset (Places(F))} (hST : S ⊆ T) :
@@ -6601,7 +11396,7 @@ theorem sAdeleDifferenceSchwartz_inductiveTensor_equiv
   by
   exact sAdeleDifference_kernel F hST
 
-/-- Paper: Corollary 2.1.4.2, p. 72. The inductive tensor product of the
+/-- Paper: Corollary 2.1.4.2, p. 30. The inductive tensor product of the
 S-adelic and complementary Schwartz–Bruhat spaces is complete. -/
 theorem sAdeleTailSchwartz_inductiveTensor_complete (S : Finset (Places(F))) :
     CompleteSpace (InductiveTensor 𝒮(S) ℬ(FiniteAdeleTail F S)) := by
@@ -6609,18 +11404,13 @@ theorem sAdeleTailSchwartz_inductiveTensor_complete (S : Finset (Places(F))) :
     (adeleSchwartz_complete F).2
 
 open Classical in
-/-- Paper: Corollary 2.1.4.2, p. 72. The inductive tensor product for the
+/-- Paper: Corollary 2.1.4.2, p. 30. The inductive tensor product for the
 old and added places is complete. -/
 theorem sAdeleDifferenceSchwartz_inductiveTensor_complete (S T : Finset (Places(F)))
     (_hST : S ⊆ T) :
     CompleteSpace (InductiveTensor 𝒮(S) ℬ(FinitePlaceProduct F (T \ S))) := by
   exact completeSpace_of_linearHomeomorph (sAdeleDifferenceSchwartz_inductiveTensor_equiv F _hST).choose
     (sAdeleSchwartz_complete F T)
-
--- TODO(paper-gap): Lemma 2.1.4.3(1) cites (2.1.4.4) for the complemented image.
--- The image in the projection statement is that of the stage map (2.1.4.5).
--- The proof also switches from the inductive to the projective tensor topology
--- when identifying the image, although Corollary 2.1.4.2 uses the inductive topology.
 
 private theorem projection_of_linear_retraction {X E : Type*}
     [AddCommGroup X] [Module ℂ X] [TopologicalSpace X] [AddCommGroup E] [Module ℂ E] [TopologicalSpace E]
@@ -6634,7 +11424,7 @@ private theorem projection_of_linear_retraction {X E : Type*}
     (fun _ ⟨x, hx⟩ ↦ ⟨j x, (hfix x).trans hx⟩), LinearMap.ext hfix,
     ContinuousLinearMap.ext (fun x ↦ hfix (r x))⟩
 
-/-- Paper: Lemma 2.1.4.3(1), p. 73. Each global stage inclusion has a continuous
+/-- Paper: Lemma 2.1.4.3(1), p. 30. Each global stage inclusion has a continuous
 projection onto its range, acting as the identity there and idempotent on the whole space. -/
 theorem sAdeleSchwartzToGlobal_projection (S : Finset (Places(F))) :
     ∃ P : ℬ(𝔸[F]) →L[ℂ] ℬ(𝔸[F]),
@@ -6678,7 +11468,7 @@ private theorem projection_factors_of_embedding {X Y E : Type*}
     obtain ⟨y, hy⟩ := hmem x
     exact (congrArg Q hy.symm).trans ((hfixed y).trans hy)
 
-/-- Paper: Lemma 2.1.4.3(2), p. 73. A global projection onto the S-stage
+/-- Paper: Lemma 2.1.4.3(2), p. 30. A global projection onto the S-stage
 restricts to an idempotent projection on each larger stage, with the S-stage as its image. -/
 theorem sAdeleSchwartz_projection_factors {S T : Finset (Places(F))} (hST : S ⊆ T)
     (P : ℬ(𝔸[F]) →L[ℂ] ℬ(𝔸[F]))
@@ -6711,17 +11501,13 @@ private theorem complemented_of_factoring_projections {X Y E : Type*}
         Q.toLinearMap.range = k.range ∧ Q.comp Q = Q) : k.range.ClosedComplemented :=
   (factor P hp hi).elim fun Q h ↦ closedComplemented_of_projection Q h.2.1 h.2.2
 
-/-- Paper: Lemma 2.1.4.3(2), p. 73. The image of a transition map admits a
+/-- Paper: Lemma 2.1.4.3(2), p. 30. The image of a transition map admits a
 continuous linear retraction. -/
 theorem sAdeleSchwartzTransition_complemented {S T : Finset (Places(F))} (hST : S ⊆ T) :
     (LinearMap.range (sAdeleSchwartzTransition F hST)).ClosedComplemented := by
   have h := sAdeleSchwartzToGlobal_projection F S
   exact complemented_of_factoring_projections _ _ _ h.choose h.choose_spec.1 h.choose_spec.2.1
     (sAdeleSchwartz_projection_factors F hST)
-
--- TODO(paper-gap): Equation (2.1.4.13) equates maps with different codomains.
--- The preceding factorization and the compatible global inclusions identify
--- the transition map that is missing on its left side.
 
 private theorem compatible_of_common_projection {X Y E : Type*}
     [AddCommGroup X] [Module ℂ X] [TopologicalSpace X]
@@ -6736,10 +11522,8 @@ private theorem compatible_of_common_projection {X Y E : Type*}
   exact (DFunLike.congr_fun hcomp (Q x)).trans ((DFunLike.congr_fun hQ x).trans
     ((congrArg P (DFunLike.congr_fun hcomp x).symm).trans (DFunLike.congr_fun hR (j x)).symm))
 
-/-- Paper: Lemma 2.1.4.3(3), p. 73. Stage projections factoring the same global
-projection commute with enlargement of the containing stage.
-Deviation: The left side of (2.1.4.13) is composed with the transition to the
-larger codomain. This is the compatibility given by the factorization in part (2). -/
+/-- Paper: Lemma 2.1.4.3(3), p. 30. Stage projections factoring the same global
+projection commute with enlargement of the containing stage, as maps into the larger stage. -/
 theorem sAdeleSchwartz_projection_compatible {T U : Finset (Places(F))} (hTU : T ⊆ U)
     (P : ℬ(𝔸[F]) →L[ℂ] ℬ(𝔸[F]))
     (Q : 𝒮(T) →L[ℂ] 𝒮(T)) (R : 𝒮(U) →L[ℂ] 𝒮(U))
@@ -6814,7 +11598,18 @@ private theorem uniform_limit_of_stage_projections {ι E : Type*} [Preorder ι] 
   filter_upwards [eventually_ge_atTop i] with t ht
   exact fun x hx ↦ fixed_on_earlier_range (j i) (j t) (k ht) (hk ht) (P t) (hP t) (hi hx)
 
-/-- Paper: Corollary 2.1.4.4, p. 74. Any net of continuous projections onto the
+/-- Paper: Corollary 2.1.4.4, p. 32. A bounded global family is
+the image of a bounded family of tests at one finite set of places. -/
+theorem sAdeleSchwartzToGlobal_bounded_image (B : Set ℬ(𝔸[F])) (hB : IsVonNBounded ℂ B) :
+    ∃ (S : Finset (Places(F))) (C : Set 𝒮(S)),
+      IsVonNBounded ℂ C ∧ sAdeleSchwartzToGlobal F S '' C = B := by
+  obtain ⟨a, p, D, hD, hDB⟩ := schwartzBruhat_bounded_image_stage hB
+  obtain ⟨S, j, hj⟩ := schwartzBruhatStage_factors_sAdele F a p
+  refine ⟨S, j '' D, hD.image j, ?_⟩
+  rw [Set.image_image, ← hDB]
+  exact Set.image_congr (fun x _ ↦ hj x)
+
+/-- Paper: Corollary 2.1.4.4, p. 32. Any net of continuous projections onto the
 S-adelic images tends to the identity in the topology of uniform convergence
 on von Neumann bounded subsets. -/
 theorem sAdeleSchwartz_projections_tendsto

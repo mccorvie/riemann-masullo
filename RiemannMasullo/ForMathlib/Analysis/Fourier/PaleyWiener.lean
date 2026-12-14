@@ -485,7 +485,7 @@ private theorem memLp_dilate {g : ℝ → ℂ} (h : MemLp g 2) {r : ℝ} (hr : r
     exact h.smul_measure ENNReal.ofReal_ne_top
   exact (memLp_map_measure_iff hm.aestronglyMeasurable (measurable_const_smul _).aemeasurable).mp hm
 
-/-- Paper: Theorem 4.2.2.1, p. 170. The interval Fourier integral realizes the entire functions of the
+/-- Paper: Theorem 7.2.2.1, p. 322. The interval Fourier integral realizes the entire functions of the
 given exponential type whose restriction to the real line is square integrable.
 The kernel here uses angular frequency, without a factor of two pi. -/
 theorem paleyWiener_interval (A : ℝ) (hA : 0 < A) (f : ℂ → ℂ) (hf : Differentiable ℂ f) :

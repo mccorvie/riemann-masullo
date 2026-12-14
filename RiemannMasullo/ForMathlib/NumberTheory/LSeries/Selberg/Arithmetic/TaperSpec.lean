@@ -8,7 +8,7 @@ namespace RiemannMasullo.Selberg
 
 /-- Card 1. For N ≥ 2 the logarithmic taper has first coefficient one, and its coefficients
 through N have absolute value at most one.
-Titchmarsh, §10.9, pp. 268–269. -/
+Titchmarsh, the draft's §10.9, pp. 268–269. -/
 theorem taper_spec (N : ℕ) (hN : 2 ≤ N) :
     beta N 1 = 1 ∧ bd N (beta N) := by
   have hN_real : 1 < (N : ℝ) := by exact_mod_cast (show 1 < N from hN)
