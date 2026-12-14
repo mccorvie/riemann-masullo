@@ -9675,6 +9675,64 @@ theorem tendsto_nuclear_apply_of_weak_zero
       (g := fun _ ↦ (0 : F)) (hc.mul_right (C * M * D)) hterm (Eventually.of_forall hdom)
   exact hlim.congr fun i ↦ (hseries (v i)).tsum_eq
 
+/-- Reconstruction for §12.3, p. 514. Two recentered nuclear cutoff
+defects make a mixed term with vanishing trace norm if the intervening
+operator becomes weakly null in the two different centers. -/
+theorem tendsto_traceNorm_sandwich_of_weak_zero
+    {H ι : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    [Preorder ι] [IsDirectedOrder ι] [Nonempty ι]
+    (D : ι → H →L[ℂ] H) {M N : ℝ} (hM : 0 ≤ M) (hD : ∀ i, ‖D i‖ ≤ M)
+    (hweak : ∀ (x : H) (f : H →L[ℂ] ℂ), Tendsto (fun i ↦ f (D i x)) atTop (𝓝 0))
+    (A B : ι → nuclearEndomorphisms H) (A₀ B₀ : nuclearEndomorphisms H)
+    (hA : Tendsto (fun i ↦ traceNorm (A i - A₀)) atTop (𝓝 0))
+    (hB : Tendsto (fun i ↦ traceNorm (B i - B₀)) atTop (𝓝 0))
+    (hBnorm : ∀ i, ‖(B i).val‖ ≤ N) :
+    let right (T : nuclearEndomorphisms H) (R : H →L[ℂ] H) : nuclearEndomorphisms H :=
+      ⟨T.val * R, mul_mem_nuclearEndomorphisms_right R T⟩
+    Tendsto (fun i ↦ traceNorm (right (right (A i) (D i)) (B i).val)) atTop (𝓝 0) := by
+  intro right
+  let sandwich (i : ι) (T S : nuclearEndomorphisms H) := right (right T (D i)) S.val
+  change Tendsto (fun i ↦ traceNorm (sandwich i (A i) (B i))) atTop (𝓝 0)
+  let E (i : ι) := A₀.val * D i
+  have hEnorm (i : ι) : ‖E i‖ ≤ ‖A₀.val‖ * M :=
+    (norm_mul_le _ _).trans (mul_le_mul_of_nonneg_left (hD i) (norm_nonneg _))
+  have hE (x : H) : Tendsto (fun i ↦ E i x) atTop (𝓝 0) := by
+    exact tendsto_nuclear_apply_of_weak_zero A₀.val A₀.property (fun i ↦ D i x)
+      (M * ‖x‖) (mul_nonneg hM (norm_nonneg _))
+      (fun i ↦ ((D i).le_opNorm x).trans
+        (mul_le_mul_of_nonneg_right (hD i) (norm_nonneg _))) (hweak x)
+  have hfixed : Tendsto (fun i ↦ traceNorm (sandwich i A₀ B₀)) atTop (𝓝 0) :=
+    tendsto_traceNorm_mul_left_of_strong_zero E _ hEnorm hE B₀
+  let : Norm (nuclearEndomorphisms H) := ⟨traceNorm⟩
+  have hcore := (traceNorm_normedSpaceCore (H := H)).toCore
+  have h₁ (i : ι) : traceNorm (sandwich i (A i - A₀) (B i)) ≤
+      (N * M) * traceNorm (A i - A₀) := by
+    have hn : 0 ≤ N := (norm_nonneg (B i).val).trans (hBnorm i)
+    calc
+      _ ≤ ‖(B i).val‖ * traceNorm (right (A i - A₀) (D i)) := traceNorm_mul_right_le _ _
+      _ ≤ N * (M * traceNorm (A i - A₀)) := by
+        apply mul_le_mul (hBnorm i) _ (hcore.norm_nonneg _) hn
+        exact (traceNorm_mul_right_le _ _).trans
+          (mul_le_mul_of_nonneg_right (hD i) (hcore.norm_nonneg _))
+      _ = _ := by rw [mul_assoc]
+  have h₂ (i : ι) : traceNorm (sandwich i A₀ (B i - B₀)) ≤
+      (‖A₀.val‖ * M) * traceNorm (B i - B₀) :=
+    (traceNorm_mul_left_le (E i) (B i - B₀)).trans
+      (mul_le_mul_of_nonneg_right (hEnorm i) (hcore.norm_nonneg _))
+  have hsplit (i : ι) : sandwich i (A i) (B i) =
+      sandwich i (A i - A₀) (B i) + sandwich i A₀ (B i - B₀) + sandwich i A₀ B₀ := by
+    apply Subtype.ext
+    simp only [sandwich, right, Submodule.coe_add, Submodule.coe_sub, sub_mul, mul_sub]
+    abel
+  have hbound (i : ι) : traceNorm (sandwich i (A i) (B i)) ≤
+      (N * M) * traceNorm (A i - A₀) + (‖A₀.val‖ * M) * traceNorm (B i - B₀) +
+        traceNorm (sandwich i A₀ B₀) := by
+    rw [hsplit i]
+    exact (hcore.norm_triangle _ _).trans
+      (add_le_add ((hcore.norm_triangle _ _).trans (add_le_add (h₁ i) (h₂ i))) le_rfl)
+  have hlim := ((hA.const_mul (N * M)).add (hB.const_mul (‖A₀.val‖ * M))).add hfixed
+  exact squeeze_zero (fun i ↦ hcore.norm_nonneg _) hbound (by simpa using hlim)
+
 /-- If a translated adjoint approaches an operator with dense range, nuclearity
 of the original product forces the other adjoint to vanish on the translated vectors. -/
 theorem tendsto_adjoint_translate_of_nuclear_comp
