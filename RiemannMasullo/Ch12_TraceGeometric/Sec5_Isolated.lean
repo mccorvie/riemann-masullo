@@ -44351,6 +44351,186 @@ end RiemannMasullo.Isolated
 end CofinalStageAveraging
 
 
+section ReflectedStageSampling
+
+open MeasureTheory Set
+open scoped FourierTransform BigOperators ArithmeticFunction.Moebius
+
+namespace RiemannMasullo.Isolated
+
+private theorem eq_pow_of_all_prime_divisors {q n : ℕ} (hq : q.Prime) (hn : n ≠ 0)
+    (h : ∀ p : ℕ, p.Prime → p ∣ n → p = q) : n = q ^ n.factorization q := by
+  apply Nat.eq_of_factorization_eq hn (pow_ne_zero _ hq.ne_zero)
+  intro p
+  rw [hq.factorization_pow]
+  by_cases hp : p = q
+  · subst p
+    simp
+  rw [Finsupp.single_eq_of_ne hp]
+  by_cases hpp : p.Prime
+  · exact Nat.factorization_eq_zero_of_not_dvd fun hd ↦ hp (h p hpp hd)
+  · exact Nat.factorization_eq_zero_of_not_prime n hpp
+
+/-- Reconstruction for (12.5.1.4), p. 520. On an absolute receiver an
+absolutely summable coefficient sequence gives just the logarithmic samples
+of the lag, with the exponential tilt included in the Schwartz test. -/
+theorem integral_logarithmicFourierSamples (f : _root_.SchwartzMap ℝ ℂ) (c : ℕ → ℂ)
+    (hc : Summable c) (u : ℝ) :
+    (∫ τ : ℝ, (∑' n : ℕ, c n * (Real.fourierChar (τ * (u - Real.log n)) : ℂ)) *
+      (𝓕 f) τ) = ∑' n : ℕ, c n * f (u - Real.log n) := by
+  let G (n : ℕ) (τ : ℝ) :=
+    (c n * (Real.fourierChar (τ * (u - Real.log n)) : ℂ)) * (𝓕 f) τ
+  have hn (n : ℕ) (τ : ℝ) : ‖G n τ‖ = ‖c n‖ * ‖(𝓕 f) τ‖ := by
+    simp [G]
+  have hi (n : ℕ) : Integrable (G n) := by
+    refine ((𝓕 f).integrable.norm.const_mul ‖c n‖).mono' ?_ ?_
+    · unfold G
+      fun_prop
+    · exact ae_of_all _ fun τ ↦ (hn n τ).le
+  have hs : Summable fun n : ℕ ↦ ∫ τ : ℝ, ‖G n τ‖ := by
+    simp_rw [hn, integral_const_mul]
+    exact hc.norm.mul_right _
+  calc
+    _ = ∫ τ : ℝ, ∑' n : ℕ, G n τ := by
+      apply integral_congr_ae
+      filter_upwards [] with τ
+      rw [← tsum_mul_right]
+    _ = ∑' n : ℕ, ∫ τ : ℝ, G n τ := (integral_tsum_of_summable_integral_norm hi hs).symm
+    _ = _ := by
+      apply tsum_congr
+      intro n
+      have hf : 𝓕⁻ ((𝓕 f : _root_.SchwartzMap ℝ ℂ) : ℝ → ℂ) (u - Real.log n) =
+          f (u - Real.log n) := by
+        rw [← _root_.SchwartzMap.fourierInv_coe, FourierTransform.fourierInv_fourier_eq]
+      rw [Real.fourierInv_eq] at hf
+      simp only [G, mul_assoc, integral_const_mul]
+      exact congrArg (c n * ·) (by
+        simpa only [Real.inner_apply, Circle.smul_def, smul_eq_mul] using hf)
+
+/-- A saturated base and a single omitted prime norm leave no positive
+short-lag samples of a finite reflected delay. -/
+theorem tateCleared_logarithmicSamples_eq_zero {q d j : ℕ} (hq : q.Prime)
+    (hj : j ≤ d) (c : ℕ → ℂ) (h0 : c 0 = 0)
+    (hs : ∀ n : ℕ, 0 < n → n < q ^ d → c n ≠ 0 →
+      ∀ p : ℕ, p.Prime → p ∣ n → p = q)
+    (f : ℝ → ℂ) (hf : ∀ u, u ∉ Ioo 0 (Real.log 2) → f u = 0) :
+    (∑' n : ℕ, c n * f ((j : ℝ) * Real.log q - Real.log n)) = 0 := by
+  suffices hh : ∀ n : ℕ, c n * f ((j : ℝ) * Real.log q - Real.log n) = 0 by
+    simp [hh]
+  intro n
+  by_cases hn : n = 0
+  · simp [hn, h0]
+  by_cases hc : c n = 0
+  · simp [hc]
+  have hnpos : 0 < (n : ℝ) := by exact_mod_cast Nat.pos_of_ne_zero hn
+  have hqpos : 0 < (q : ℝ) := by exact_mod_cast hq.pos
+  have hqge : Real.log 2 ≤ Real.log (q : ℝ) :=
+    Real.log_le_log (by norm_num) (by exact_mod_cast hq.two_le)
+  have hqlog : 0 < Real.log (q : ℝ) := Real.log_pos (by exact_mod_cast hq.one_lt)
+  have hnone : (j : ℝ) * Real.log q - Real.log n ∉ Ioo 0 (Real.log 2) := by
+    intro ht
+    have hlt : Real.log (n : ℝ) < Real.log ((q : ℝ) ^ j) := by
+      rw [Real.log_pow]
+      exact sub_pos.mp ht.1
+    have hnj : n < q ^ j := by
+      exact_mod_cast (Real.log_lt_log_iff hnpos (pow_pos hqpos _)).mp hlt
+    have hnd : n < q ^ d := hnj.trans_le (pow_le_pow_right' hq.pos hj)
+    obtain he := eq_pow_of_all_prime_divisors hq hn (hs n (Nat.pos_of_ne_zero hn) hnd hc)
+    have hkj : n.factorization q < j := by
+      rw [he] at hnj
+      exact (pow_lt_pow_iff_right₀ hq.one_lt).mp hnj
+    have hint : (n.factorization q : ℝ) + 1 ≤ j := by exact_mod_cast hkj
+    have hnlog : Real.log (n : ℝ) = (n.factorization q : ℝ) * Real.log q := by
+      conv_lhs => rw [he, Nat.cast_pow, Real.log_pow]
+    rw [hnlog] at ht
+    have hd := mul_le_mul_of_nonneg_right hint hqlog.le
+    linarith only [ht.2, hd, hqge]
+  rw [hf _ hnone, mul_zero]
+
+/-- With two omitted primes, saturation below five still leaves the term
+from three in the delay at five. This is an exact absolute-rail sample. -/
+theorem roughMoebius_log_five_sample (z : ℂ) (f : ℝ → ℂ)
+    (hf : ∀ u, u ∉ Ioo 0 (Real.log 2) → f u = 0) :
+    (∑' n : ℕ, LSeries.term (roughCoprimePart 2 (μ : ArithmeticFunction ℂ)) z n *
+      f (Real.log 5 - Real.log n)) =
+      -1 / (3 : ℂ) ^ z * f (Real.log 5 - Real.log 3) := by
+  rw [tsum_eq_single 3]
+  · have hp : (3 : ℕ).Prime := by decide
+    have hc : Odd (3 : ℕ) := by decide
+    simp [LSeries.term, roughCoprimePart, hp, hc, ArithmeticFunction.moebius_apply_prime]
+  · intro n hn
+    by_cases hzero : n = 0
+    · simp [hzero]
+    by_cases hnfive : 5 ≤ n
+    · have hlog : Real.log 5 ≤ Real.log (n : ℝ) :=
+        Real.log_le_log (by norm_num) (by exact_mod_cast hnfive)
+      rw [hf _ (fun h ↦ not_lt_of_ge (sub_nonpos.mpr hlog) h.1), mul_zero]
+    have hn' : n = 1 ∨ n = 2 ∨ n = 4 := by omega
+    rcases hn' with rfl | rfl | rfl
+    · have hlog : Real.log 2 < Real.log 5 := Real.log_lt_log (by norm_num) (by norm_num)
+      rw [Nat.cast_one, Real.log_one, sub_zero, hf _ (fun h ↦ not_lt_of_ge hlog.le h.2), mul_zero]
+    · simp [LSeries.term, roughCoprimePart]
+    · have hnot : ¬Odd (4 : ℕ) := by decide
+      simp [LSeries.term, roughCoprimePart, hnot]
+
+/-- The absolute right integral for a single saturated omission vanishes
+for each of the finite reflected shifts in the clearing polynomial. -/
+theorem integral_tateCleared_reflected_eq_zero {q d j : ℕ} (hq : q.Prime)
+    (hj : j ≤ d) (c : ℕ → ℂ) (hc : Summable c) (h0 : c 0 = 0)
+    (hs : ∀ n : ℕ, 0 < n → n < q ^ d → c n ≠ 0 →
+      ∀ p : ℕ, p.Prime → p ∣ n → p = q)
+    (f : _root_.SchwartzMap ℝ ℂ) (hf : ∀ u, u ∉ Ioo 0 (Real.log 2) → f u = 0) :
+    (∫ τ : ℝ,
+      (∑' n : ℕ, c n * (Real.fourierChar (τ * ((j : ℝ) * Real.log q - Real.log n)) : ℂ)) *
+        (𝓕 f) τ) = 0 := by
+  rw [integral_logarithmicFourierSamples f c hc]
+  exact tateCleared_logarithmicSamples_eq_zero hq hj c h0 hs f hf
+
+/-- Advance terms of the cleared polynomial have zero absolute-line
+samples at every stage when the reflected lag misses contact. -/
+theorem integral_tateCleared_forward_eq_zero (c : ℕ → ℂ) (hc : Summable c)
+    (h0 : c 0 = 0) (f : _root_.SchwartzMap ℝ ℂ) (hf : ∀ u ≤ 0, f u = 0)
+    {u : ℝ} (hu : u ≤ 0) :
+    (∫ τ : ℝ, (∑' n : ℕ, c n * (Real.fourierChar (τ * (u - Real.log n)) : ℂ)) *
+      (𝓕 f) τ) = 0 := by
+  rw [integral_logarithmicFourierSamples f c hc]
+  suffices hh : ∀ n : ℕ, c n * f (u - Real.log n) = 0 by simp [hh]
+  intro n
+  by_cases hn : n = 0
+  · simp [hn, h0]
+  have hn' : 1 ≤ (n : ℝ) := by exact_mod_cast Nat.pos_of_ne_zero hn
+  rw [hf _ (sub_nonpos_of_le (hu.trans (Real.log_nonneg hn'))), mul_zero]
+
+
+/-- After multiplying the reflected correction by the product of the
+forward variables, the entire split fiber has a polynomial in advances.
+The constant `r` is the reciprocal prime norm in the Tate application. -/
+theorem stageInsertion_clearedFiberAdvance {ι : Type*} (V : Finset ι) (s r : ℂ)
+    (x y : ι → ℂ) (hx : ∀ v ∈ V, 1 - x v ≠ 0) (hy : ∀ v ∈ V, 1 - y v ≠ 0)
+    (hxy : ∀ v ∈ V, x v * y v = r) :
+    let Bx := ∏ v ∈ V, (1 - x v)
+    let By := ∏ v ∈ V, (1 - y v)
+    (∏ v ∈ V, x v) * (Bx * By) *
+        ((1 + s * (By⁻¹ - 1)) - (1 + s * (Bx⁻¹ - 1))) =
+      s * ((∏ v ∈ V, x v) * Bx - ∏ v ∈ V, (x v - r)) := by
+  dsimp only
+  set Bx := ∏ v ∈ V, (1 - x v)
+  set By := ∏ v ∈ V, (1 - y v) with hByDef
+  have hBx : Bx ≠ 0 := Finset.prod_ne_zero_iff.mpr hx
+  have hBy : By ≠ 0 := Finset.prod_ne_zero_iff.mpr hy
+  have hprod : (∏ v ∈ V, x v) * By = ∏ v ∈ V, (x v - r) := by
+    rw [hByDef, ← Finset.prod_mul_distrib]
+    refine Finset.prod_congr rfl fun v hv ↦ ?_
+    rw [mul_sub, mul_one, hxy v hv]
+  rw [← hprod]
+  field_simp [hBx, hBy]
+  ring
+
+end RiemannMasullo.Isolated
+
+end ReflectedStageSampling
+
+
 section DirichletInversePolynomial
 
 open scoped BigOperators
