@@ -44630,6 +44630,227 @@ end RiemannMasullo.Isolated
 end PrimeInsertionDepthMoment
 
 
+section PrimeDepthWindowComparisons
+
+open Filter Topology MeasureTheory Set
+open scoped Interval
+
+namespace RiemannMasullo.Isolated
+
+/-- The first moment of a difference of two translated depth profiles. -/
+theorem integral_depth_mul_sub_translate (f : ℝ → ℂ) (d : ℝ)
+    (hf : Integrable f) (hdepth : Integrable fun t ↦ t • f t) :
+    (∫ t, t • (f t - f (t - d))) = -d • ∫ t, f t := by
+  have htrans : Integrable (fun t ↦ t • f (t - d)) := by
+    have h := (hdepth.comp_sub_right d).add ((hf.comp_sub_right d).fun_smul d)
+    convert h using 1
+    funext t
+    change t • f (t - d) = (t - d) • f (t - d) + d • f (t - d)
+    rw [← add_smul, sub_add_cancel]
+  have heq : (∫ t, t • f (t - d)) = (∫ t, t • f t) + d • (∫ t, f t) := by
+    calc
+      _ = ∫ t, ((t - d) • f (t - d)) + d • f (t - d) := by
+        apply integral_congr_ae
+        filter_upwards [] with t
+        rw [← add_smul, sub_add_cancel]
+      _ = _ := by
+        rw [integral_add (hdepth.comp_sub_right d) ((hf.comp_sub_right d).fun_smul d),
+          integral_smul, integral_sub_right_eq_self (fun t ↦ t • f t) d,
+          integral_sub_right_eq_self f d]
+  simp_rw [smul_sub]
+  rw [integral_sub hdepth htrans, heq, neg_smul]
+  abel
+
+/-- For an observation ending before the translated remainder begins, the difference between
+its unweighted integral and the normalized first depth moment is exactly the tail integral. -/
+theorem integral_depth_mul_sub_translate_add_cumulative (f : ℝ → ℂ) (d R : ℝ)
+    (hf : Integrable f) (hdepth : Integrable fun t ↦ t • f t)
+    (hleft : ∀ t ≤ R - d, f t = 0) :
+    (∫ t, t • (f t - f (t - d))) + d • (∫ t in Iic R, f t - f (t - d)) =
+      -d • (∫ t in Ioi R, f t) := by
+  have hcut : (∫ t in Iic R, f t - f (t - d)) = ∫ t in Iic R, f t := by
+    apply setIntegral_congr_fun measurableSet_Iic
+    intro t ht
+    change f t - f (t - d) = f t
+    rw [hleft _ (sub_le_sub_right ht d), sub_zero]
+  have hsplit : (∫ t in Iic R, f t) + (∫ t in Ioi R, f t) = ∫ t, f t := by
+    simpa [compl_Iic] using integral_add_compl (s := Iic R) measurableSet_Iic hf
+  rw [integral_depth_mul_sub_translate f d hf hdepth, hcut, ← hsplit, neg_smul, smul_add]
+  rw [neg_smul]
+  abel
+
+/-- Integrating the signed difference of two shifted squared moduli leaves the two end windows. -/
+theorem integral_shifted_square_norm_sub (g : ℝ → ℂ) (hg : Continuous g) (r T R : ℝ) :
+    (∫ t in T..R, ‖g (t - r)‖ ^ 2 - ‖g (t + r)‖ ^ 2) =
+      (∫ t in (T - r)..(T + r), ‖g t‖ ^ 2) - ∫ t in (R - r)..(R + r), ‖g t‖ ^ 2 := by
+  let f : ℝ → ℝ := fun t ↦ ‖g t‖ ^ 2
+  have hf : Continuous f := hg.norm.pow _
+  change (∫ t in T..R, f (t - r) - f (t + r)) = _
+  rw [intervalIntegral.integral_sub (by apply Continuous.intervalIntegrable; fun_prop)
+    (by apply Continuous.intervalIntegrable; fun_prop), intervalIntegral.integral_comp_sub_right,
+    intervalIntegral.integral_comp_add_right]
+  exact intervalIntegral.integral_interval_sub_interval_comm
+    (hf.intervalIntegrable _ _) (hf.intervalIntegrable _ _) (hf.intervalIntegrable _ _)
+
+/-- A one-sided bound on the cumulative signed shift bounds the local squared mass. -/
+theorem integral_square_norm_window_le_of_cumulative_shift (g : ℝ → ℂ) (hg : Continuous g)
+    (hzero : Tendsto g atTop (𝓝 0)) {r : ℝ} (hr : 0 < r) (T C : ℝ)
+    (hbound : ∀ R ≥ T, (∫ t in T..R, ‖g (t - r)‖ ^ 2 - ‖g (t + r)‖ ^ 2) ≤ C) :
+    ∫ t in (T - r)..(T + r), ‖g t‖ ^ 2 ≤ C := by
+  have hnorm : Tendsto (fun t ↦ ‖g t‖ ^ 2) atTop (𝓝 0) := by
+    simpa using hzero.norm.pow 2
+  have htail : Tendsto (fun R : ℝ ↦ ∫ t in (R - r)..(R + r), ‖g t‖ ^ 2) atTop (𝓝 0) := by
+    refine tendsto_order.2 ⟨?_, ?_⟩
+    · intro l hl
+      exact Eventually.of_forall fun R ↦ hl.trans_le (intervalIntegral.integral_nonneg
+        (by linarith) fun t _ ↦ sq_nonneg _)
+    · intro u hu
+      obtain ⟨L, hL⟩ := eventually_atTop.1 (hnorm (Iio_mem_nhds (show 0 < u / (4 * r) by positivity)))
+      filter_upwards [eventually_ge_atTop (L + r)] with R hR
+      have hlen : 0 ≤ (R + r) - (R - r) := by linarith
+      have hn := intervalIntegral.norm_integral_le_of_norm_le_const
+        (f := fun t ↦ ‖g t‖ ^ 2) (a := R - r) (b := R + r) (C := u / (4 * r)) fun t ht ↦ by
+          rw [uIoc_of_le (sub_nonneg.mp hlen)] at ht
+          rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _)]
+          exact (hL t (by linarith [ht.1])).le
+      have hc : u / (4 * r) * |(R + r) - (R - r)| = u / 2 := by
+        rw [abs_of_nonneg hlen]
+        field_simp
+        ring
+      rw [hc, Real.norm_eq_abs] at hn
+      exact (le_abs_self _).trans_lt (hn.trans_lt (by linarith))
+  have hlim : Tendsto (fun R : ℝ ↦ C + ∫ t in (R - r)..(R + r), ‖g t‖ ^ 2) atTop (𝓝 C) := by
+    simpa using tendsto_const_nhds.add htail
+  refine ge_of_tendsto hlim ?_
+  filter_upwards [eventually_ge_atTop T] with R hR
+  have h := hbound R hR
+  rw [integral_shifted_square_norm_sub g hg] at h
+  linarith
+
+/-- Finite positive moment weights exist when every linear upper bound at the nodes
+also holds after integrating the moment curve. -/
+theorem exists_positive_depth_moment_weights {E : Type*} [NormedAddCommGroup E]
+    [NormedSpace ℝ E] [CompleteSpace E] (nodes : Finset E) (f : ℝ → E)
+    (hf : IntervalIntegrable f volume 0 1)
+    (h : ∀ (L : E →L[ℝ] ℝ) (c : ℝ), (∀ x ∈ nodes, L x ≤ c) →
+      (∫ t in (0 : ℝ)..1, L (f t)) ≤ c) :
+    ∃ w : E → ℝ, (∀ x ∈ nodes, 0 ≤ w x) ∧ (∑ x ∈ nodes, w x = 1) ∧
+      (∑ x ∈ nodes, w x • x) = ∫ t in (0 : ℝ)..1, f t := by
+  apply Finset.mem_convexHull'.mp
+  by_contra hn
+  obtain ⟨L, c, hL, hc⟩ := geometric_hahn_banach_closed_point
+    (convex_convexHull ℝ (nodes : Set E)) (nodes.finite_toSet.isClosed_convexHull ℝ) hn
+  have hle := h L c fun x hx ↦ (hL x (subset_convexHull ℝ _ hx)).le
+  rw [L.intervalIntegral_comp_comm hf] at hle
+  exact (not_lt_of_ge hle) hc
+
+/-- Positive quadrature transfers a one-sided node estimate through a uniform approximation. -/
+theorem integral_le_of_positive_depth_quadrature {ι : Type*} (nodes : Finset ι)
+    (x w : ι → ℝ) {a b C ε : ℝ} (hab : a ≤ b)
+    (f p : ℝ → ℝ) (hf : IntervalIntegrable f volume a b)
+    (hp : IntervalIntegrable p volume a b)
+    (hx : ∀ i ∈ nodes, x i ∈ Icc a b)
+    (hw : ∀ i ∈ nodes, 0 ≤ w i) (hs : ∑ i ∈ nodes, w i = b - a)
+    (hquad : ∫ t in a..b, p t = ∑ i ∈ nodes, w i * p (x i))
+    (ha : ∀ t ∈ Icc a b, |f t - p t| ≤ ε) (hnode : ∀ i ∈ nodes, f (x i) ≤ C) :
+    ∫ t in a..b, f t ≤ (b - a) * (C + 2 * ε) := by
+  have hdiff : (∫ t in a..b, f t) - (∫ t in a..b, p t) ≤ ε * (b - a) := by
+    rw [← intervalIntegral.integral_sub hf hp]
+    apply le_trans (le_abs_self _)
+    simpa only [Real.norm_eq_abs, abs_of_nonneg (sub_nonneg.mpr hab)] using
+      (intervalIntegral.norm_integral_le_of_norm_le_const (f := fun t ↦ f t - p t)
+        (C := ε) (a := a) (b := b) fun t ht ↦ by
+          rw [uIoc_of_le hab] at ht
+          simpa [Real.norm_eq_abs] using ha t (Ioc_subset_Icc_self ht))
+  have hpol : (∫ t in a..b, p t) ≤ (b - a) * (C + ε) := by
+    rw [hquad, ← hs, Finset.sum_mul]
+    apply Finset.sum_le_sum
+    intro i hi
+    apply mul_le_mul_of_nonneg_left _ (hw i hi)
+    have hp' := (abs_le.mp (ha _ (hx i hi))).1
+    linarith [hnode i hi]
+  linarith
+
+/-- The order-zero native value row places this exact fraction of its squared norm
+beyond a positive logarithmic aperture. -/
+theorem orderZeroNativeValueRow_tail {a b T : ℝ} (ha : 0 ≤ a) (hab : a < b)
+    (hT : 0 ≤ T) :
+    (∫ t in Ioi T, Real.exp (2 * a * t - 2 * b * |t|)) /
+        (∫ t : ℝ, Real.exp (2 * a * t - 2 * b * |t|)) =
+      (a + b) / (2 * b) * Real.exp (-2 * (b - a) * T) := by
+  let f : ℝ → ℝ := fun t ↦ Real.exp (2 * a * t - 2 * b * |t|)
+  have hplus : 2 * (a + b) > 0 := by linarith
+  have hminus : -2 * (b - a) < 0 := by linarith
+  have hpos : EqOn f (fun t ↦ Real.exp (-2 * (b - a) * t)) (Ici 0) := by
+    intro t ht
+    have ht' : 0 ≤ t := ht
+    dsimp [f]
+    rw [abs_of_nonneg ht']
+    congr 1
+    ring
+  have hneg : EqOn f (fun t ↦ Real.exp (2 * (a + b) * t)) (Iic 0) := by
+    intro t ht
+    have ht' : t ≤ 0 := ht
+    dsimp [f]
+    rw [abs_of_nonpos ht']
+    congr 1
+    ring
+  have hfi : Integrable f := by
+    have h₁ : IntegrableOn f (Iic 0) :=
+      (integrableOn_exp_mul_Iic hplus 0).congr_fun hneg.symm measurableSet_Iic
+    have h₂ : IntegrableOn f (Ioi 0) :=
+      (integrableOn_exp_mul_Ioi hminus 0).congr_fun
+        (hpos.mono Ioi_subset_Ici_self).symm measurableSet_Ioi
+    have h := integrableOn_union.mpr ⟨h₁, h₂⟩
+    rwa [Iic_union_Ioi, integrableOn_univ] at h
+  have htail : (∫ t in Ioi T, f t) = -Real.exp (-2 * (b - a) * T) / (-2 * (b - a)) := by
+    rw [setIntegral_congr_fun measurableSet_Ioi
+      (hpos.mono fun t ht ↦ le_trans hT ht.le), integral_exp_mul_Ioi hminus]
+  have hwhole : (∫ t, f t) = 1 / (2 * (a + b)) + 1 / (2 * (b - a)) := by
+    rw [← integral_add_compl (s := Iic 0) measurableSet_Iic hfi, compl_Iic,
+      setIntegral_congr_fun measurableSet_Iic hneg,
+      setIntegral_congr_fun measurableSet_Ioi (hpos.mono Ioi_subset_Ici_self),
+      integral_exp_mul_Iic hplus, integral_exp_mul_Ioi hminus]
+    simp [div_neg, neg_div]
+  change (∫ t in Ioi T, f t) / (∫ t, f t) = _
+  rw [htail, hwhole]
+  have hb : 0 < b := ha.trans_lt hab
+  have hab' : 0 < b - a := sub_pos.mpr hab
+  have hsum : 0 < 1 / (2*(a+b)) + 1 / (2*(b-a)) := by positivity
+  field_simp [ne_of_gt hplus, ne_of_gt hb, ne_of_gt hab', ne_of_gt hsum]
+  ring
+
+/-- Reconstruction for (12.5.1.4), p. 520. If the width approaches a positive edge
+and the logarithmic aperture grows at the reciprocal rate, the normalized
+order-zero tail converges to the corresponding exponential fraction. -/
+theorem tendsto_orderZeroNativeValueRow_tail_reciprocal_width {a κ : ℝ} (ha : 0 < a)
+    (hκ : 0 ≤ κ) :
+    Tendsto (fun b : ℝ ↦
+      (∫ t in Ioi (κ / (b - a)), Real.exp (2 * a * t - 2 * b * |t|)) /
+        (∫ t : ℝ, Real.exp (2 * a * t - 2 * b * |t|))) (𝓝[>] a)
+      (𝓝 (Real.exp (-2 * κ))) := by
+  have hcont : ContinuousAt (fun b : ℝ ↦ (a + b) / (2 * b) * Real.exp (-2 * κ)) a := by
+    have hb : (2 : ℝ) * a ≠ 0 := by positivity
+    exact ((continuous_const.add continuous_id).continuousAt.div
+      ((continuous_const.mul continuous_id).continuousAt) hb).mul continuousAt_const
+  have hratio : (a + a) / (2 * a) = 1 := by
+    rw [← two_mul, div_self (by positivity : 2 * a ≠ 0)]
+  have hlim : Tendsto (fun b : ℝ ↦ (a + b) / (2 * b) * Real.exp (-2 * κ)) (𝓝[>] a)
+      (𝓝 (Real.exp (-2 * κ))) := by
+    simpa only [hratio, one_mul] using hcont.tendsto.mono_left nhdsWithin_le_nhds
+  refine hlim.congr' ?_
+  filter_upwards [self_mem_nhdsWithin] with b hb
+  have hab : a < b := hb
+  have hd : 0 < b - a := sub_pos.mpr hab
+  have he : -2 * (b - a) * (κ / (b - a)) = -2 * κ := by
+    field_simp [hd.ne']
+  rw [orderZeroNativeValueRow_tail ha.le hab (div_nonneg hκ hd.le), he]
+
+end RiemannMasullo.Isolated
+
+end PrimeDepthWindowComparisons
+
+
 section DirichletInversePolynomial
 
 open scoped BigOperators
