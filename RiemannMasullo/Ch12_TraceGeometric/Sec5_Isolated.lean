@@ -40,6 +40,7 @@ import Mathlib.Analysis.SpecialFunctions.Complex.LogBounds
 import Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv
 import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 import Mathlib.Analysis.SpecialFunctions.Gamma.Basic
+import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 import Mathlib.Analysis.SpecialFunctions.Integrability.Log
 import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
@@ -45058,6 +45059,148 @@ theorem tendsto_quarticPrimeResidue_windowCombination (m : ℕ) :
 end RiemannMasullo.Isolated
 
 end TailoredPrimeResidue
+
+
+section ExteriorCapFlux
+
+namespace RiemannMasullo.Isolated
+
+open Filter MeasureTheory Set Topology
+
+private theorem integrate_exteriorCapPolynomial_bound {d : ℝ} (hd : 0 < d) :
+    IntegrableOn (fun s : ℝ ↦ Real.exp (-d*s) * (2*(1+s^2))^2) (Ioi 0) := by
+  have h (n : ℕ) : IntegrableOn (fun s : ℝ ↦ s^n * Real.exp (-d*s)) (Ioi 0) := by
+    have hn : (-1 : ℝ) < (n : ℝ) := lt_of_lt_of_le (by norm_num) (Nat.cast_nonneg n)
+    simpa [Real.rpow_natCast, Real.rpow_one] using
+      (integrableOn_rpow_mul_exp_neg_mul_rpow (p := 1) (s := (n : ℝ))
+        hn (by norm_num) hd)
+  exact ((((h 0).add ((h 2).const_mul 2)).add (h 4)).const_mul 4).congr
+    (ae_of_all _ fun s ↦ by simp only [Pi.add_apply, pow_zero]; ring)
+
+/-- Reconstruction for (12.5.1.4), p. 520. The positive wing of a capped
+exterior value row at order four has exponential growth with the stated
+polynomial normalization. Here `d` is twice the exterior slope gap. -/
+theorem tendsto_integral_exteriorCapOrderFour {d : ℝ} (hd : 0 < d) :
+    Tendsto (fun u : ℝ ↦ Real.exp (-d*u) * (1+u^2)^2 *
+      (∫ t in (0 : ℝ)..u, Real.exp (d*t)/(1+t^2)^2)) atTop (𝓝 (1/d)) := by
+  let F (u x : ℝ) := (Iic u).indicator
+    (fun s ↦ Real.exp (-d*s) * ((1+u^2)/(1+(u-s)^2))^2) x
+  have hlim : ∀ x : ℝ, Tendsto (fun u ↦ F u x) atTop (𝓝 (Real.exp (-d*x))) := by
+    intro x
+    have hi : Tendsto (fun u : ℝ ↦ u⁻¹) atTop (𝓝 0) := tendsto_inv_atTop_zero
+    have hb : Tendsto (fun u ↦ 1 - x*u⁻¹) atTop (𝓝 1) := by
+      simpa using (tendsto_const_nhds.sub (hi.const_mul x) :
+        Tendsto (fun u : ℝ ↦ 1-x*u⁻¹) atTop (𝓝 (1-x*0)))
+    have hnum : Tendsto (fun u : ℝ ↦ (u⁻¹)^2 + 1) atTop (𝓝 1) := by
+      simpa using (hi.pow 2).add_const 1
+    have hden : Tendsto (fun u : ℝ ↦ (u⁻¹)^2 + (1 - x*u⁻¹)^2) atTop (𝓝 1) := by
+      simpa using (hi.pow 2).add (hb.pow 2)
+    have hr := ((hnum.div hden one_ne_zero).pow 2).const_mul (Real.exp (-d*x))
+    rw [div_self one_ne_zero, one_pow, mul_one] at hr
+    apply hr.congr'
+    filter_upwards [eventually_ge_atTop x, eventually_gt_atTop (0 : ℝ)] with u hxu hu
+    dsimp only [F]
+    rw [indicator_of_mem (show x ∈ Iic u from hxu)]
+    have hscale : u^2 * ((u⁻¹)^2 + 1) = 1+u^2 := by field_simp [hu.ne']
+    have hscale' : u^2 * ((u⁻¹)^2 + (1 - x*u⁻¹)^2) = 1+(u-x)^2 := by
+      field_simp [hu.ne']
+    rw [← hscale, ← hscale', mul_div_mul_left _ _ (pow_ne_zero _ hu.ne')]
+    rfl
+  have hdc : Tendsto (fun u ↦ ∫ x in Ioi (0 : ℝ), F u x) atTop
+      (𝓝 (∫ x in Ioi (0 : ℝ), Real.exp (-d*x))) := by
+    apply tendsto_integral_filter_of_dominated_convergence
+      (fun x ↦ Real.exp (-d*x) * (2*(1+x^2))^2)
+    · refine Eventually.of_forall fun u ↦ ?_
+      have hm : Measurable (fun s : ℝ ↦ Real.exp (-d*s) * ((1+u^2)/(1+(u-s)^2))^2) := by
+        fun_prop
+      exact (hm.indicator measurableSet_Iic).aestronglyMeasurable
+    · refine Eventually.of_forall fun u ↦ ae_of_all _ fun x ↦ ?_
+      by_cases hx : x ≤ u
+      · have hb : 1+u^2 ≤ 2*(1+x^2)*(1+(u-x)^2) := by
+          nlinarith [sq_nonneg (u-2*x), mul_nonneg (sq_nonneg x) (sq_nonneg (u-x))]
+        have hr := (div_le_iff₀ (show 0 < 1+(u-x)^2 by positivity)).2 hb
+        dsimp only [F]
+        rw [indicator_of_mem (show x ∈ Iic u from hx), Real.norm_of_nonneg (by positivity)]
+        gcongr
+      · dsimp only [F]
+        rw [indicator_of_notMem (show x ∉ Iic u from hx), norm_zero]
+        positivity
+    · exact integrate_exteriorCapPolynomial_bound hd
+    · exact ae_of_all _ hlim
+  rw [integral_exp_mul_Ioi (neg_neg_of_pos hd), mul_zero, Real.exp_zero, div_neg, neg_div, neg_neg] at hdc
+  apply hdc.congr'
+  filter_upwards [eventually_ge_atTop (0 : ℝ)] with u hu
+  dsimp only [F]
+  rw [setIntegral_indicator measurableSet_Iic, show (Ioi (0 : ℝ)) ∩ Iic u = Ioc 0 u by rfl,
+    ← intervalIntegral.integral_of_le hu]
+  have hrev : (∫ x in (0 : ℝ)..u, Real.exp (d*(u-x))/(1+(u-x)^2)^2) =
+      ∫ x in (0 : ℝ)..u, Real.exp (d*x)/(1+x^2)^2 := by
+    simpa using intervalIntegral.integral_comp_sub_left
+      (f := fun x ↦ Real.exp (d*x)/(1+x^2)^2) (a := 0) (b := u) u
+  rw [← hrev, ← intervalIntegral.integral_const_mul]
+  apply intervalIntegral.integral_congr
+  intro x _
+  dsimp only
+  rw [div_pow]
+  have h : Real.exp (-d*u) * Real.exp (d*(u-x)) = Real.exp (-d*x) := by
+    rw [← Real.exp_add]
+    congr 1
+    ring
+  rw [← h]
+  ring
+
+/-- Reconstruction for (12.5.1.4), p. 520. The scalar Hankel tail of a single
+exterior mode uses `d` equal to twice its receiving slope gap. -/
+theorem integral_Ioi_sub_mul_exp_exteriorTail {d : ℝ} (hd : 0 < d) (A : ℝ) :
+    (∫ t in Ioi A, (t-A) * Real.exp (-d*t)) = Real.exp (-d*A) / d^2 := by
+  let g (t : ℝ) := (t-A) * Real.exp (-d*t)
+  have hchange : (∫ t in Ioi A, g t) = ∫ s in Ioi (0 : ℝ), g (s+A) := by
+    rw [← integral_indicator measurableSet_Ioi, ← integral_indicator measurableSet_Ioi,
+      ← integral_add_right_eq_self (indicator (Ioi A) g) A]
+    apply integral_congr_ae
+    filter_upwards [] with x
+    by_cases hx : 0 < x
+    · have hAx : A < x+A := by linarith
+      rw [indicator_of_mem hAx, indicator_of_mem hx]
+    · have hAx : ¬ A < x+A := by linarith
+      rw [indicator_of_notMem hAx, indicator_of_notMem hx]
+  have hGamma : Real.Gamma 2 = 1 := by simp
+  have hbase : (∫ t in Ioi (0 : ℝ), t * Real.exp (-d*t)) = 1 / d^2 := by
+    have h := Real.integral_rpow_mul_exp_neg_mul_Ioi (a := 2) (r := d) (by norm_num) hd
+    norm_num [hGamma, div_pow] at h ⊢
+    exact h
+  change (∫ t in Ioi A, g t) = _
+  rw [hchange]
+  simp_rw [g, add_sub_cancel_right, show ∀ x : ℝ, -d*(x+A) = -d*x + -d*A by intro x; ring,
+    Real.exp_add, ← mul_assoc]
+  rw [integral_mul_const, hbase]
+  ring
+
+/-- Reconstruction for (12.5.1.4), p. 520. Gluing two advances gives an exact
+positive rectangular difference of the one-site exterior Hankel tail. -/
+theorem positive_rectangular_exteriorHankelTail {d : ℝ} (hd : 0 < d) (A l r : ℝ)
+    (hl : 0 ≤ l) (hr : 0 ≤ r) :
+    let J (B : ℝ) := ∫ t in Ioi B, (t-B) * Real.exp (-d*t)
+    J A - J (A+l) - J (A+r) + J (A+l+r) =
+        (Real.exp (-d*A) / d^2) * (1-Real.exp (-d*l)) * (1-Real.exp (-d*r)) ∧
+      0 ≤ J A - J (A+l) - J (A+r) + J (A+l+r) := by
+  intro J
+  have hJ (B : ℝ) : J B = Real.exp (-d*B) / d^2 := integral_Ioi_sub_mul_exp_exteriorTail hd B
+  have hl' : 0 ≤ 1 - Real.exp (-d*l) := by
+    rw [sub_nonneg, ← Real.exp_zero, Real.exp_le_exp]
+    nlinarith [mul_nonneg hd.le hl]
+  have hr' : 0 ≤ 1 - Real.exp (-d*r) := by
+    rw [sub_nonneg, ← Real.exp_zero, Real.exp_le_exp]
+    nlinarith [mul_nonneg hd.le hr]
+  have hrect : J A - J (A+l) - J (A+r) + J (A+l+r) =
+      (Real.exp (-d*A) / d^2) * (1-Real.exp (-d*l)) * (1-Real.exp (-d*r)) := by
+    simp only [hJ, mul_add, Real.exp_add]
+    ring
+  exact ⟨hrect, hrect.ge.trans' (mul_nonneg (mul_nonneg (by positivity) hl') hr')⟩
+
+end RiemannMasullo.Isolated
+
+end ExteriorCapFlux
 
 
 section DirichletInversePolynomial
