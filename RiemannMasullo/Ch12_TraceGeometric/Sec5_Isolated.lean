@@ -21084,6 +21084,222 @@ theorem traceFormula_exteriorZeros_of_shiftedCauchyPairing_deficit
   have hlarge := (tendsto_order.1 hnlim).1 q hq
   exact hfreq (hlarge.mono fun _ hd ↦ not_le.mpr hd)
 
+private theorem tendsto_shiftedCauchyFactor_at_inf {l : Filter ℝ}
+    (hinv : Tendsto (fun x : ℝ ↦ x⁻¹) l (𝓝 0)) (hne : ∀ᶠ x in l, x ≠ 0) :
+    Tendsto shiftedCauchyFactor l (𝓝 1) := by
+  have hC : Tendsto (fun x : ℝ ↦ ((x⁻¹ : ℝ) : ℂ)) l (𝓝 0) := by
+    simpa using hinv.ofReal
+  have hnum := (tendsto_const_nhds (x := Complex.I)).sub hC
+  have hden := (tendsto_const_nhds (x := Complex.I)).add hC
+  have hlim : Tendsto (fun x : ℝ ↦
+      (Complex.I - ((x⁻¹ : ℝ) : ℂ)) / (Complex.I + ((x⁻¹ : ℝ) : ℂ))) l (𝓝 1) := by
+    change Tendsto ((fun x : ℝ ↦ Complex.I - ((x⁻¹ : ℝ) : ℂ)) /
+      fun x : ℝ ↦ Complex.I + ((x⁻¹ : ℝ) : ℂ)) l (𝓝 1)
+    simpa [Complex.I_ne_zero] using hnum.div hden (by simp [Complex.I_ne_zero])
+  apply hlim.congr'
+  filter_upwards [hne] with x hx
+  have hden' : Complex.I + ((x⁻¹ : ℝ) : ℂ) ≠ 0 := by
+    intro hz
+    simpa using congrArg Complex.im hz
+  simp only [shiftedCauchyFactor, shiftedCauchyDepth, Complex.ofReal_inv]
+  field_simp [Complex.ofReal_ne_zero.mpr hx, shiftedCauchy_plus_ne_zero x,
+    show Complex.I + (x : ℂ)⁻¹ ≠ 0 by simpa using hden']
+
+private theorem hasDerivAt_shiftedCauchyFactor (x : ℝ) :
+    HasDerivAt shiftedCauchyFactor (((1 + x ^ 2)⁻¹ : ℝ) •
+      (-2 * Complex.I * shiftedCauchyFactor x)) x := by
+  have h := (Complex.ofRealCLM.hasDerivAt (x := x)).mul_const Complex.I
+  have hd := (h.sub_const 1).fun_div (h.add_const 1) (shiftedCauchy_plus_ne_zero x)
+  convert hd using 1
+  · funext y
+    rfl
+  simp only [shiftedCauchyFactor, shiftedCauchyDepth, Complex.ofRealCLM_apply,
+    Complex.ofReal_one, one_mul, Complex.real_smul, Complex.ofReal_inv, Complex.ofReal_add,
+    Complex.ofReal_pow]
+  have hc : (1 : ℂ) + (x : ℂ) ^ 2 = -(((x : ℂ) * Complex.I - 1) * ((x : ℂ) * Complex.I + 1)) := by
+    calc
+      _ = -(((x : ℂ) * Complex.I) ^ 2 - 1) := by rw [mul_pow, Complex.I_sq]; ring
+      _ = _ := by ring
+  rw [hc]
+  have hminus : (-1 : ℂ) + (x : ℂ) * Complex.I ≠ 0 := by
+    simpa [shiftedCauchyDepth, sub_eq_add_neg, add_comm] using shiftedCauchyDepth_ne_zero x
+  field_simp [shiftedCauchy_plus_ne_zero x, shiftedCauchyDepth_ne_zero x, hminus]
+  ring_nf
+  calc
+    _ = ((-1 + (x : ℂ) * Complex.I) * (-1 + (x : ℂ) * Complex.I)⁻¹) * 2 := by ring
+    _ = _ := by rw [mul_inv_cancel₀ hminus, one_mul]
+
+private theorem integral_shiftedCauchyFactor_pow (m : ℕ) (hm : 0 < m) :
+    (∫ x : ℝ, (Real.pi * (1 + x ^ 2))⁻¹ • shiftedCauchyFactor x ^ m) = 0 := by
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hm.ne'
+  let c : ℂ := -2 * Complex.I * (k + 1 : ℕ) * (Real.pi : ℂ)
+  let f : ℝ → ℂ := fun x ↦ (Real.pi * (1 + x ^ 2))⁻¹ • shiftedCauchyFactor x ^ (k + 1)
+  have hc : c ≠ 0 := by
+    dsimp [c]
+    exact mul_ne_zero (mul_ne_zero (mul_ne_zero (by norm_num) Complex.I_ne_zero)
+      (by exact_mod_cast Nat.succ_ne_zero k))
+      (Complex.ofReal_ne_zero.mpr Real.pi_ne_zero)
+  have hdiff : ∀ x : ℝ, HasDerivAt (fun y ↦ shiftedCauchyFactor y ^ (k + 1)) (c * f x) x := by
+    intro x
+    convert (hasDerivAt_shiftedCauchyFactor x).fun_pow (k + 1) using 1
+    simp only [f, c, Complex.real_smul, Nat.cast_add, Nat.cast_one, Nat.add_sub_cancel,
+      mul_inv_rev, Complex.ofReal_mul, Complex.ofReal_inv]
+    rw [pow_succ]
+    field_simp [Complex.ofReal_ne_zero.mpr Real.pi_ne_zero]
+    ring
+
+  have hw (x : ℝ) : 0 ≤ (Real.pi * (1 + x ^ 2))⁻¹ := by positivity
+  have hwi : Integrable (fun x : ℝ ↦ (Real.pi * (1 + x ^ 2))⁻¹) := by
+    simpa [mul_inv_rev, mul_comm] using integrable_inv_one_add_sq.const_mul Real.pi⁻¹
+  have hfi : Integrable f := by
+    refine hwi.mono' ?_ (ae_of_all _ fun x ↦ ?_)
+    · exact (by unfold f shiftedCauchyFactor shiftedCauchyDepth; fun_prop :
+        Measurable f).aestronglyMeasurable
+    · simp only [f, norm_smul, Real.norm_of_nonneg (hw x), norm_pow, shiftedCauchy_norm,
+        one_pow, mul_one, le_refl]
+  have hbot : Tendsto shiftedCauchyFactor atBot (𝓝 1) :=
+    tendsto_shiftedCauchyFactor_at_inf tendsto_inv_atBot_zero
+      ((eventually_lt_atBot (0 : ℝ)).mono fun _ h ↦ ne_of_lt h)
+  have htop : Tendsto shiftedCauchyFactor atTop (𝓝 1) :=
+    tendsto_shiftedCauchyFactor_at_inf tendsto_inv_atTop_zero
+      ((eventually_gt_atTop (0 : ℝ)).mono fun _ h ↦ ne_of_gt h)
+  have h := integral_of_hasDerivAt_of_tendsto hdiff (hfi.const_mul c)
+    (hbot.pow (k + 1)) (htop.pow (k + 1))
+  rw [integral_const_mul, sub_self] at h
+  exact (mul_eq_zero.mp h).resolve_left hc
+
+private def shiftedCauchyWeight (x : ℝ) : ℝ := (Real.pi * (1 + x ^ 2))⁻¹
+
+private theorem shiftedCauchyWeight_nonneg (x : ℝ) : 0 ≤ shiftedCauchyWeight x := by
+  unfold shiftedCauchyWeight
+  positivity
+
+private theorem integrable_shiftedCauchyWeight : Integrable shiftedCauchyWeight := by
+  change Integrable (fun x : ℝ ↦ (Real.pi * (1 + x ^ 2))⁻¹)
+  simpa [mul_inv_rev, mul_comm] using integrable_inv_one_add_sq.const_mul Real.pi⁻¹
+
+private theorem integrable_shiftedCauchyWeighted {P : ℝ → ℂ} (hP : Measurable P) {M : ℝ}
+    (hM : ∀ x, ‖P x‖ ≤ M) :
+    Integrable (fun x ↦ shiftedCauchyWeight x • P x) := by
+  refine (integrable_shiftedCauchyWeight.mul_const M).mono' ?_ (ae_of_all _ fun x ↦ ?_)
+  · have hw : Measurable shiftedCauchyWeight := by unfold shiftedCauchyWeight; fun_prop
+    exact (hw.smul hP).aestronglyMeasurable
+  · rw [norm_smul, Real.norm_of_nonneg (shiftedCauchyWeight_nonneg x)]
+    exact mul_le_mul_of_nonneg_left (hM x) (shiftedCauchyWeight_nonneg x)
+
+private theorem measurable_shiftedCauchyFactor : Measurable shiftedCauchyFactor := by
+  unfold shiftedCauchyFactor shiftedCauchyDepth
+  fun_prop
+
+private theorem integral_shiftedCauchyPolynomial_mul (m : ℕ) (hm : 0 < m)
+    (s : Finset ℕ) (c : ℕ → ℂ) :
+    (∫ x : ℝ, shiftedCauchyWeight x •
+      ((∑ j ∈ s, c j * shiftedCauchyFactor x ^ j) * shiftedCauchyFactor x ^ m)) = 0 := by
+  have heq (x : ℝ) :
+      shiftedCauchyWeight x • ((∑ j ∈ s, c j * shiftedCauchyFactor x ^ j) *
+        shiftedCauchyFactor x ^ m) =
+        ∑ j ∈ s, c j * (shiftedCauchyWeight x • shiftedCauchyFactor x ^ (j+m)) := by
+    simp_rw [Finset.sum_mul, Finset.smul_sum, mul_assoc, ← pow_add, ← mul_smul_comm]
+  have hi (j : ℕ) : Integrable (fun x ↦ shiftedCauchyWeight x • shiftedCauchyFactor x ^ j) :=
+    integrable_shiftedCauchyWeighted (M := 1) (measurable_shiftedCauchyFactor.pow_const j)
+      (fun x ↦ by simp [norm_pow, shiftedCauchy_norm])
+  rw [integral_congr_ae (ae_of_all _ heq),
+    integral_finsetSum s (fun j _ ↦ (hi (j+m)).const_mul (c j))]
+  refine Finset.sum_eq_zero fun j _ ↦ ?_
+  rw [integral_const_mul]
+  change c j * (∫ x : ℝ, (Real.pi * (1 + x ^ 2))⁻¹ • shiftedCauchyFactor x ^ (j+m)) = 0
+  rw [integral_shiftedCauchyFactor_pow (j+m) (by omega), mul_zero]
+
+/-- Poisson-weighted phase error against a causal polynomial in the Cayley coordinate
+on the shifted receiving rail. -/
+def shiftedCauchyPhasePolynomialError (L : ℂ → ℂ) (ρ : ℂ) (d : ℝ)
+    (s : Finset ℕ) (c : ℕ → ℂ) : ℝ :=
+  ∫ x : ℝ,
+    let z := (x : ℂ) * Complex.I
+    let value := L (ρ + (d : ℂ) * (z - 1))
+    (Real.pi * (1 + x ^ 2))⁻¹ *
+      ‖star value / value - (∑ j ∈ s, c j * ((z - 1) / (z + 1)) ^ j)‖
+
+/-- A causal polynomial contributes zero to every positive-order Cauchy pairing.
+Its weighted phase error therefore bounds the selected-order pairing, even when
+the polynomial and its degree vary with the depth. -/
+theorem norm_shiftedCauchyPairing_le_phasePolynomialError {L : ℂ → ℂ} (hL : Meromorphic L)
+    (ρ : ℂ) {m : ℕ} (hm : 0 < m) (d : ℝ) (s : Finset ℕ) (c : ℕ → ℂ) :
+    ‖shiftedCauchyPairing L ρ m d‖ ≤ shiftedCauchyPhasePolynomialError L ρ d s c := by
+  let P (x : ℝ) := star (L (ρ + (d : ℂ) * shiftedCauchyDepth x)) /
+    L (ρ + (d : ℂ) * shiftedCauchyDepth x)
+  let Q (x : ℝ) := ∑ j ∈ s, c j * shiftedCauchyFactor x ^ j
+  let f (x : ℝ) := shiftedCauchyWeight x • (P x * shiftedCauchyFactor x ^ m)
+  let g (x : ℝ) := shiftedCauchyWeight x • (Q x * shiftedCauchyFactor x ^ m)
+  have hp0 : Measurable (fun x ↦ L (ρ + (d : ℂ) * shiftedCauchyDepth x)) := by
+    refine hL.measurable.comp ?_
+    unfold shiftedCauchyDepth
+    fun_prop
+  have hp : Measurable P :=
+    (continuous_star.measurable.comp hp0).div hp0
+  have hq : Measurable Q := by
+    refine Finset.measurable_sum s fun j _ ↦ ?_
+    exact (measurable_shiftedCauchyFactor.pow_const j).const_mul (c j)
+  have hf : Integrable f := by
+    refine integrable_shiftedCauchyWeighted (M := 1)
+      (hp.mul (measurable_shiftedCauchyFactor.pow_const m)) ?_
+    intro x
+    simp only [norm_mul, norm_pow, shiftedCauchy_norm, one_pow, mul_one, P, norm_div, norm_star]
+    exact div_self_le_one _
+  have hg : Integrable g := by
+    refine integrable_shiftedCauchyWeighted (M := ∑ j ∈ s, ‖c j‖)
+      (hq.mul (measurable_shiftedCauchyFactor.pow_const m)) ?_
+    intro x
+    simp only [norm_mul, norm_pow, shiftedCauchy_norm, one_pow, mul_one, Q]
+    simpa [norm_mul, norm_pow, shiftedCauchy_norm] using
+      (norm_sum_le (s := s) (f := fun j ↦ c j * shiftedCauchyFactor x ^ j))
+  calc
+    ‖shiftedCauchyPairing L ρ m d‖ = ‖∫ x, f x - g x‖ := by
+      rw [integral_sub hf hg, show (∫ x, g x) = 0 from
+        integral_shiftedCauchyPolynomial_mul m hm s c, sub_zero]
+      exact congrArg norm (integral_congr_ae (ae_of_all _ fun _ ↦ rfl))
+    _ ≤ ∫ x, ‖f x - g x‖ := norm_integral_le_integral_norm _
+    _ = _ := by
+      unfold shiftedCauchyPhasePolynomialError
+      refine integral_congr_ae (ae_of_all _ fun x ↦ ?_)
+      dsimp only [f, g]
+      rw [← smul_sub, ← sub_mul, norm_smul, norm_mul, norm_pow, shiftedCauchy_norm,
+        one_pow, mul_one, Real.norm_of_nonneg (shiftedCauchyWeight_nonneg x)]
+      rfl
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: an approximation of the true shifted phase by causal
+polynomials with weighted error strictly below one at arbitrarily small
+depths suffices for exterior cancellation. The same approximation at
+each depth works for all positive orders. -/
+theorem traceFormula_exteriorZeros_of_causal_phase_approximation
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport C𝔽)
+    (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α)
+    (hcompare : ∀ χ : PontryaginDual C𝔽, (∀ t, χ (τ t) = 1) →
+      ∀ ρ : ℂ, 1 / 2 < ρ.re →
+        ∃ q : ℝ, q < 1 ∧ ∃ᶠ d : ℝ in 𝓝[Set.Ioi 0] 0,
+          ∃ (s : Finset ℕ) (c : ℕ → ℂ),
+            shiftedCauchyPhasePolynomialError (continuedCompletedHeckeL χ) ρ d s c ≤ q) :
+    let Z := {z : {χ : PontryaginDual C𝔽 // ∀ t, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.1.val) univ z.2 ∧
+        α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.val.1.val) univ z.val.2 : ℂ) *
+        modulatedFourierMellin m𝔽 univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩
+          μ𝔽 φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_shiftedCauchyPairing_deficit τ hτ φ hφ hα
+  intro χ hχ ρ hρ m hm
+  obtain ⟨q, hq, hfreq⟩ := hcompare χ hχ ρ hρ
+  refine ⟨q, hq, hfreq.mono ?_⟩
+  intro d hd
+  obtain ⟨s, c, herr⟩ := hd
+  have hL : Meromorphic (continuedCompletedHeckeL χ) :=
+    fun z ↦ (continuedCompletedHeckeL_spec χ).1.meromorphicOn z (mem_univ z)
+  exact (norm_shiftedCauchyPairing_le_phasePolynomialError hL ρ hm d s c).trans herr
+
 end ShiftedCauchyPairing
 
 /-- Paper: Theorem 12.5.1.1, pp. 519–520.
