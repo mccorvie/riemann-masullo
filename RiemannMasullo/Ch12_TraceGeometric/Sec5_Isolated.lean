@@ -20893,6 +20893,199 @@ theorem traceFormula_exteriorZeros_of_normalized_right_bound
   rw [Complex.sub_re, Complex.one_re] at hl
   exact (not_lt_of_ge hbound) (abs_lt.mpr ⟨by linarith, hr χ hχ z hz⟩)
 
+section ShiftedCauchyPairing
+
+open Filter
+open scoped Topology
+
+private def shiftedCauchyDepth (x : ℝ) : ℂ :=
+  (x : ℂ) * Complex.I - 1
+
+private def shiftedCauchyFactor (x : ℝ) : ℂ :=
+  shiftedCauchyDepth x / ((x : ℂ) * Complex.I + 1)
+
+private theorem shiftedCauchyDepth_ne_zero (x : ℝ) : shiftedCauchyDepth x ≠ 0 := by
+  intro h
+  have hr := congrArg Complex.re h
+  norm_num [shiftedCauchyDepth, Complex.mul_re] at hr
+
+private theorem shiftedCauchy_plus_ne_zero (x : ℝ) :
+    (x : ℂ) * Complex.I + 1 ≠ 0 := by
+  intro h
+  have hr := congrArg Complex.re h
+  norm_num [Complex.mul_re] at hr
+
+private theorem shiftedCauchy_norm : ∀ x : ℝ, ‖shiftedCauchyFactor x‖ = 1 := by
+  intro x
+  have hc : star (shiftedCauchyDepth x) = -((x : ℂ) * Complex.I + 1) := by
+    apply Complex.ext <;> simp [shiftedCauchyDepth, Complex.mul_re, Complex.mul_im]
+  have hn := congrArg norm hc
+  rw [norm_star, norm_neg] at hn
+  rw [shiftedCauchyFactor, norm_div, hn,
+    div_self (norm_ne_zero_iff.mpr (shiftedCauchy_plus_ne_zero x))]
+
+/-- The selected-order matrix entry for the reflection-normalized boundary
+phase on the line a distance `d` to the left of `ρ`, in Cauchy coordinates. -/
+def shiftedCauchyPairing (L : ℂ → ℂ) (ρ : ℂ) (m : ℕ) (d : ℝ) : ℂ :=
+  ∫ x : ℝ,
+    let z := (x : ℂ) * Complex.I
+    let value := L (ρ + (d : ℂ) * (z - 1))
+    (Real.pi * (1 + x ^ 2))⁻¹ • (star value / value * ((z - 1) / (z + 1)) ^ m)
+
+private theorem shiftedCauchy_phase_cancel (x d : ℝ) (hd : d ≠ 0) (g : ℂ) (m : ℕ) :
+    star (((d : ℂ) * shiftedCauchyDepth x) ^ m * g) /
+        (((d : ℂ) * shiftedCauchyDepth x) ^ m * g) * shiftedCauchyFactor x ^ m =
+      (-1 : ℂ) ^ m * (star g / g) := by
+  have hc : star (shiftedCauchyDepth x) = -((x : ℂ) * Complex.I + 1) := by
+    apply Complex.ext <;> simp [shiftedCauchyDepth, Complex.mul_re, Complex.mul_im]
+  have hd' : (d : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hd
+  have hs : star ((d : ℂ) * shiftedCauchyDepth x) =
+      -((d : ℂ) * ((x : ℂ) * Complex.I + 1)) := by
+    rw [star_mul, show star (d : ℂ) = (d : ℂ) from Complex.conj_ofReal d, hc]
+    rw [neg_mul, mul_comm ((x : ℂ) * Complex.I + 1)]
+  have hkey : -((d : ℂ) * ((x : ℂ) * Complex.I + 1)) /
+      ((d : ℂ) * shiftedCauchyDepth x) * shiftedCauchyFactor x = -1 := by
+    unfold shiftedCauchyFactor
+    field_simp [hd', shiftedCauchyDepth_ne_zero x, shiftedCauchy_plus_ne_zero x]
+  rw [star_mul, star_pow, hs, mul_comm (star g), mul_div_mul_comm, ← div_pow,
+    mul_right_comm, ← mul_pow, hkey]
+
+private theorem shiftedCauchy_integrand_tendsto
+    {L g : ℂ → ℂ} {ρ : ℂ} {m : ℕ} (hg : AnalyticAt ℂ g ρ) (hg0 : g ρ ≠ 0)
+    (hfactor : ∀ᶠ z in 𝓝[({ρ} : Set ℂ)ᶜ] ρ, L z = (z - ρ) ^ m * g z)
+    (x c : ℝ) :
+    Tendsto (fun d : ℝ ↦ c •
+      ((star (L (ρ + (d : ℂ) * shiftedCauchyDepth x)) /
+        L (ρ + (d : ℂ) * shiftedCauchyDepth x)) * shiftedCauchyFactor x ^ m))
+      (𝓝[Set.Ioi 0] 0) (𝓝 (c • ((-1 : ℂ) ^ m * (star (g ρ) / g ρ)))) := by
+  let A (d : ℝ) := ρ + (d : ℂ) * shiftedCauchyDepth x
+  have hc : Continuous A := continuous_const.add (Complex.continuous_ofReal.mul continuous_const)
+  have hA0 : A 0 = ρ := by simp [A]
+  have harg : Tendsto A (𝓝[Set.Ioi 0] 0) (𝓝 ρ) :=
+    hA0 ▸ hc.continuousAt.tendsto.mono_left nhdsWithin_le_nhds
+  have hpunctured : Tendsto A (𝓝[Set.Ioi 0] 0) (𝓝[({ρ} : Set ℂ)ᶜ] ρ) := by
+    refine tendsto_inf.2 ⟨harg, tendsto_principal.2 ?_⟩
+    filter_upwards [self_mem_nhdsWithin] with d hd
+    have hd' : (d : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (ne_of_gt hd)
+    simpa [A] using mul_ne_zero hd' (shiftedCauchyDepth_ne_zero x)
+  have hgconv : Tendsto (fun d ↦ g (A d)) (𝓝[Set.Ioi 0] 0) (𝓝 (g ρ)) :=
+    hg.continuousAt.tendsto.comp harg
+  have hphconv := (hgconv.star.div hgconv hg0).const_mul ((-1 : ℂ) ^ m)
+  apply ((tendsto_const_nhds (x := c)).smul hphconv).congr'
+  filter_upwards [hpunctured.eventually hfactor, self_mem_nhdsWithin] with d hdg hd
+  have hdecomp : L (A d) = ((d : ℂ) * shiftedCauchyDepth x) ^ m * g (A d) := by
+    simpa [A] using hdg
+  change c • ((-1 : ℂ) ^ m * (star (g (A d)) / g (A d))) =
+    c • (star (L (A d)) / L (A d) * shiftedCauchyFactor x ^ m)
+  rw [hdecomp, shiftedCauchy_phase_cancel x d (ne_of_gt hd)]
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520. The shifted reflection-normalized
+Cauchy pairing at a site with a given order has a limit of modulus one.
+The local zero factor cancels the opposing Hardy probe exactly. -/
+theorem tendsto_shiftedCauchyPairing_of_order {L : ℂ → ℂ} (hL : Meromorphic L)
+    {ρ : ℂ} {m : ℕ} (hm : meromorphicOrderAt L ρ = (m : ℤ)) :
+    ∃ η : ℂ, ‖η‖ = 1 ∧
+      Tendsto (shiftedCauchyPairing L ρ m) (𝓝[Set.Ioi 0] 0) (𝓝 η) := by
+  obtain ⟨g, hg, hg0, hfactor⟩ :=
+    (meromorphicOrderAt_eq_int_iff (hL ρ)).1 hm
+  let η : ℂ := (-1 : ℂ) ^ m * (star (g ρ) / g ρ)
+  have hη : ‖η‖ = 1 := by
+    simp [η, norm_ne_zero_iff.mpr hg0]
+  refine ⟨η, hη, ?_⟩
+  let w : ℝ → ℝ := fun x ↦ (Real.pi * (1 + x ^ 2))⁻¹
+  have hw (x : ℝ) : 0 ≤ w x := by dsimp [w]; positivity
+  have hwform : w = fun x ↦ Real.pi⁻¹ * (1 + x ^ 2)⁻¹ := by
+    funext x
+    simp [w, mul_inv_rev, mul_comm]
+  have hwint : Integrable w := hwform ▸ integrable_inv_one_add_sq.const_mul Real.pi⁻¹
+  have hwmass : (∫ x, w x) = 1 := by
+    rw [hwform, integral_const_mul, integral_univ_inv_one_add_sq,
+      inv_mul_cancel₀ Real.pi_ne_zero]
+  let f : ℝ → ℝ → ℂ := fun d x ↦ (w x) •
+    ((star (L (ρ + (d : ℂ) * shiftedCauchyDepth x)) /
+        L (ρ + (d : ℂ) * shiftedCauchyDepth x)) * shiftedCauchyFactor x ^ m)
+  have hlimit : Tendsto (fun d ↦ ∫ x, f d x) (𝓝[Set.Ioi 0] 0)
+      (𝓝 (∫ x, w x • η)) := by
+    apply tendsto_integral_filter_of_dominated_convergence w
+    · refine Eventually.of_forall fun d ↦ ?_
+      have harg : Continuous (fun x : ℝ ↦ ρ + (d : ℂ) * shiftedCauchyDepth x) := by
+        unfold shiftedCauchyDepth
+        fun_prop
+      have hLm : Measurable (fun x : ℝ ↦ L (ρ + (d : ℂ) * shiftedCauchyDepth x)) :=
+        hL.measurable.comp harg.measurable
+      have hmeas : Measurable (f d) := by
+        unfold f w shiftedCauchyFactor shiftedCauchyDepth
+        unfold shiftedCauchyDepth at hLm
+        fun_prop
+      exact hmeas.aestronglyMeasurable
+    · refine Eventually.of_forall fun d ↦ ae_of_all _ fun x ↦ ?_
+      have hphase (z : ℂ) : ‖star z / z‖ ≤ 1 := by
+        rw [norm_div, norm_star]
+        exact div_self_le_one _
+      simpa only [f, norm_smul, Real.norm_of_nonneg (hw x), norm_mul, norm_pow,
+        shiftedCauchy_norm, one_pow, mul_one] using
+        mul_le_of_le_one_right (hw x) (hphase (L (ρ + (d : ℂ) * shiftedCauchyDepth x)))
+    · exact hwint
+    · exact ae_of_all _ fun x ↦ shiftedCauchy_integrand_tendsto hg hg0
+        (hfactor.mono fun z hz ↦ by simpa [zpow_natCast] using hz) x (w x)
+  have heq : (∫ x, w x • η) = η := by
+    rw [integral_smul_const, hwmass, one_smul]
+  rw [heq] at hlimit
+  have hp : shiftedCauchyPairing L ρ m = fun d ↦ ∫ x, f d x := by
+    funext d
+    unfold shiftedCauchyPairing
+    exact integral_congr_ae (ae_of_all _ fun _ ↦ rfl)
+  rw [hp]
+  exact hlimit
+
+/-- Paper: Theorem 12.5.1.1, pp. 519–520.
+Reconstruction: it suffices to obtain a strict deficit along arbitrarily
+small positive depths for the shifted Cauchy pairing at each right-hand
+site. The selected-order pairing rules out a positive divisor there. -/
+theorem traceFormula_exteriorZeros_of_shiftedCauchyPairing_deficit
+    (τ : ℝ≥0ˣ →ₜ* C𝔽) (hτ : RightInverse τ (ideleClassNorm F))
+    (φ : BruhatCompactSupport C𝔽)
+    (hφ : ∀ g : (ideleClassNorm F).ker, φ.val g = 0)
+    {α : ℝ} (hα : 0 < α)
+    (hcut : ∀ χ : PontryaginDual C𝔽, (∀ t, χ (τ t) = 1) →
+      ∀ ρ : ℂ, 1 / 2 < ρ.re → ∀ m : ℕ, 0 < m →
+        ∃ q : ℝ, q < 1 ∧ ∃ᶠ d : ℝ in 𝓝[Set.Ioi 0] 0,
+          ‖shiftedCauchyPairing (continuedCompletedHeckeL χ) ρ m d‖ ≤ q) :
+    let Z := {z : {χ : PontryaginDual C𝔽 // ∀ t, χ (τ t) = 1} × ℂ //
+      0 < MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.1.val) univ z.2 ∧
+        α ≤ |z.2.re - 1 / 2|}
+    HasSum (fun z : Z ↦
+      (MeromorphicOn.divisor (continuedCompletedHeckeL (F := F) z.val.1.val) univ z.val.2 : ℂ) *
+        modulatedFourierMellin m𝔽 univ
+          ⟨isProperMap_ideleClassNorm F, ideleClassNorm_ne_one (F := F)⟩
+          μ𝔽 φ.val
+          (ideleClassNormTwist z.val.1.val (z.val.2 - 1 / 2))) 0 := by
+  apply traceFormula_exteriorZeros_of_normalized_right_bound τ hτ φ hφ
+  intro χ hχ ρ hdiv
+  by_contra! hright
+  let L := continuedCompletedHeckeL χ
+  have hLOn : MeromorphicOn L univ := (continuedCompletedHeckeL_spec χ).1.meromorphicOn
+  have hL : Meromorphic L := fun s ↦ hLOn s (mem_univ s)
+  let n := meromorphicOrderAt L ρ
+  have hn : 0 < n.untop₀ := by
+    simpa only [L, n, MeromorphicOn.divisor_apply hLOn (mem_univ ρ)] using hdiv
+  have hnfinite : n ≠ ⊤ := by
+    intro ht
+    simp [ht] at hn
+  let m := n.untop₀.toNat
+  have hmcast : (m : ℤ) = n.untop₀ := Int.toNat_of_nonneg hn.le
+  have hmpos : 0 < m := by omega
+  have hm : meromorphicOrderAt L ρ = (m : ℤ) := by
+    rw [hmcast, WithTop.coe_untop₀_of_ne_top hnfinite]
+  obtain ⟨η, hη, hlim⟩ := tendsto_shiftedCauchyPairing_of_order hL hm
+  obtain ⟨q, hq, hfreq⟩ := hcut χ hχ ρ (by linarith) m hmpos
+  have hnlim : Tendsto (fun d ↦ ‖shiftedCauchyPairing L ρ m d‖)
+      (𝓝[Set.Ioi 0] 0) (𝓝 1) := by simpa only [hη] using hlim.norm
+  have hlarge := (tendsto_order.1 hnlim).1 q hq
+  exact hfreq (hlarge.mono fun _ hd ↦ not_le.mpr hd)
+
+end ShiftedCauchyPairing
+
 /-- Paper: Theorem 12.5.1.1, pp. 519–520.
 Reconstruction: integrate the real part of the vertical weight across the
 horizontal displacement of a zero to the right of the critical line. -/
