@@ -64,6 +64,7 @@ import Mathlib.MeasureTheory.Group.Integral
 import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Mathlib.MeasureTheory.Integral.ExpDecay
+import Mathlib.MeasureTheory.Integral.Gamma
 import Mathlib.MeasureTheory.Integral.IntegralEqImproper
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.IntegrationByParts
@@ -81,6 +82,7 @@ public import Mathlib.RingTheory.PowerSeries.Inverse
 public import Mathlib.RingTheory.PowerSeries.WellKnown
 import Mathlib.Topology.Algebra.Group.OpenMapping
 import Mathlib.Topology.Algebra.Group.Units
+import Mathlib.Topology.Algebra.InfiniteSum.TsumUniformlyOn
 import Mathlib.Topology.Algebra.IsOpenUnits
 import Mathlib.Tactic.Abel
 import Mathlib.Tactic.NoncommRing
@@ -1691,6 +1693,106 @@ theorem eq_zero_of_hasSum_sparseExteriorPolynomialMoments
     simpa [g] using tendsto_nhds_unique hlim (tendsto_const_nhds (x := (0 : ℂ)))
   exact (mul_eq_zero.mp hz).resolve_right hd
 
+private theorem expSum_eq_zero_on_ball_of_moments
+    {ι : Type*} (w b : ι → ℂ) {η : ℝ}
+    (hdecay : Summable (fun i ↦ ‖b i‖ * Real.exp (η * ‖w i‖)))
+    (hmoment : ∀ n : ℕ, HasSum (fun i ↦ b i * w i ^ n) 0)
+    {z : ℂ} (hz : ‖z‖ ≤ η) : (∑' i, b i * Complex.exp (w i * z)) = 0 := by
+  let f (i : ι) (n : ℕ) := b i * ((w i * z) ^ n / (n.factorial : ℂ))
+  have hf (i : ι) : HasSum (f i) (b i * Complex.exp (w i * z)) := by
+    simpa only [f, Complex.exp_eq_exp_ℂ] using
+      (NormedSpace.expSeries_div_hasSum_exp (w i * z)).mul_left (b i)
+  have hn (i : ι) : HasSum (fun n ↦ ‖f i n‖) (‖b i‖ * Real.exp (‖w i‖ * ‖z‖)) := by
+    simpa only [f, norm_mul, norm_div, norm_pow, Complex.norm_natCast, Real.exp_eq_exp_ℝ] using
+      (NormedSpace.expSeries_div_hasSum_exp (‖w i‖ * ‖z‖)).mul_left ‖b i‖
+  have hs : Summable (Function.uncurry f) := by
+    apply Summable.of_norm
+    refine (summable_prod_of_nonneg (fun _ ↦ norm_nonneg _)).mpr ⟨fun i ↦ (hn i).summable, ?_⟩
+    simp only [Function.uncurry, fun i ↦ (hn i).tsum_eq]
+    exact hdecay.of_nonneg_of_le (fun _ ↦ by positivity) fun i ↦
+      mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr
+        (by simpa only [mul_comm η] using mul_le_mul_of_nonneg_left hz (norm_nonneg (w i))))
+        (norm_nonneg _)
+  calc
+    _ = ∑' i, ∑' n, f i n := tsum_congr fun i ↦ (hf i).tsum_eq.symm
+    _ = ∑' n, ∑' i, f i n := hs.tsum_comm.symm
+    _ = ∑' _ : ℕ, (0 : ℂ) := by
+      apply tsum_congr
+      intro n
+      have hm := ((hmoment n).mul_right (z ^ n / (n.factorial : ℂ))).tsum_eq
+      simpa only [f, mul_pow, ← mul_div_assoc, mul_assoc, zero_mul, zero_div] using hm
+    _ = 0 := tsum_zero
+
+/-- Reconstruction for (12.5.1.4), p. 520. Exponentially weighted moments
+separate a real comparison row together with finitely many complex sites.
+The real row may extend without bound to the left. -/
+theorem eq_zero_of_hasSum_exponentialWeightedMoments
+    {ι : Type*} (w b : ι → ℂ) (hw : Function.Injective w)
+    (hdisc : ∀ z : ℂ, ∀ᶠ u in nhdsWithin z ({z} : Set ℂ)ᶜ, u ∉ range w)
+    (hre : ∀ i, (w i).re ≤ 1 / 2) {η : ℝ} (hη : 0 < η)
+    (hdecay : Summable (fun i ↦ ‖b i‖ * Real.exp (η * ‖w i‖)))
+    (hmoment : ∀ n : ℕ, HasSum (fun i ↦ b i * w i ^ n) 0) : ∀ i, b i = 0 := by
+  have hb : Summable b := hdecay.of_norm_bounded fun i ↦
+    le_mul_of_one_le_right (norm_nonneg _) (Real.one_le_exp (by positivity))
+  apply eq_zero_of_hasSum_exp_eq_zero w b hw hdisc hre hb
+  intro t ht
+  let U := Complex.re ⁻¹' Ioo (-η / 2) (t + 1) ∩ Complex.im ⁻¹' Ioo (-η / 2) (η / 2)
+  have hU : IsOpen U := (isOpen_Ioo.preimage Complex.continuous_re).inter
+    (isOpen_Ioo.preimage Complex.continuous_im)
+  have hUcv : Convex ℝ U :=
+    ((convex_Ioo _ _).linear_preimage Complex.reCLM.toLinearMap).inter
+      ((convex_Ioo _ _).linear_preimage Complex.imCLM.toLinearMap)
+  have hzero : (0 : ℂ) ∈ U := by
+    simp only [U, mem_inter_iff, mem_preimage, mem_Ioo, Complex.zero_re, Complex.zero_im]
+    constructor <;> constructor <;> linarith
+  have htU : (t : ℂ) ∈ U := by
+    simp only [U, mem_inter_iff, mem_preimage, mem_Ioo, Complex.ofReal_re, Complex.ofReal_im]
+    constructor <;> constructor <;> linarith
+  let f (i : ι) (z : ℂ) := b i * Complex.exp (w i * z)
+  have hnorm (i : ι) (z : ℂ) (hz : z ∈ U) : ‖f i z‖ ≤
+      ‖b i‖ * Real.exp (η * ‖w i‖) * Real.exp ((t + 1) / 2) := by
+    have hzre : z.re ∈ Ioo (-η / 2) (t + 1) := hz.1
+    have hzim : z.im ∈ Ioo (-η / 2) (η / 2) := hz.2
+    have him : -(w i).im * z.im ≤ (η / 2) * ‖w i‖ := by
+      calc
+        _ ≤ |-(w i).im * z.im| := le_abs_self _
+        _ = |(w i).im| * |z.im| := by rw [abs_mul, abs_neg]
+        _ ≤ ‖w i‖ * (η / 2) := mul_le_mul (Complex.abs_im_le_norm _) (abs_le.mpr
+          ⟨by linarith [hzim.1], hzim.2.le⟩) (abs_nonneg _) (norm_nonneg _)
+        _ = _ := mul_comm _ _
+    have hre' : (w i).re * z.re ≤ (t + 1) / 2 + (η / 2) * ‖w i‖ := by
+      by_cases hzpos : 0 ≤ z.re
+      · have : (w i).re * z.re ≤ (1 / 2) * (t + 1) :=
+          (mul_le_mul_of_nonneg_right (hre i) hzpos).trans
+            (mul_le_mul_of_nonneg_left hzre.2.le (by norm_num))
+        linarith [mul_nonneg (show 0 ≤ η / 2 by positivity) (norm_nonneg (w i))]
+      · calc
+          _ ≤ |(w i).re * z.re| := le_abs_self _
+          _ = |(w i).re| * |z.re| := abs_mul _ _
+          _ ≤ ‖w i‖ * (η / 2) := mul_le_mul (Complex.abs_re_le_norm _) (abs_le.mpr
+            ⟨by linarith [hzre.1], by linarith⟩) (abs_nonneg _) (norm_nonneg _)
+          _ ≤ _ := by linarith
+    change ‖b i * Complex.exp (w i * z)‖ ≤ _
+    rw [norm_mul, Complex.norm_exp, mul_assoc, ← Real.exp_add]
+    apply mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr _) (norm_nonneg _)
+    rw [Complex.mul_re, sub_eq_add_neg, ← neg_mul]
+    linarith
+  have hsum := HasSumUniformlyOn.of_norm_le_summable
+    (hdecay.mul_right (Real.exp ((t + 1) / 2))) hnorm
+  have han : AnalyticOnNhd ℂ (fun z ↦ ∑' i, f i z) U := by
+    apply DifferentiableOn.analyticOnNhd _ hU
+    refine (hasSumUniformlyOn_iff_tendstoUniformlyOn.mp hsum).tendstoLocallyUniformlyOn.differentiableOn
+      (Eventually.of_forall fun S ↦ ?_) hU
+    exact DifferentiableOn.fun_sum (fun i _ ↦ by dsimp [f]; fun_prop)
+  have hnear : ∀ᶠ z : ℂ in 𝓝 (0 : ℂ), (∑' i, f i z) = 0 := by
+    filter_upwards [Metric.ball_mem_nhds (0 : ℂ) hη] with z hz
+    exact expSum_eq_zero_on_ball_of_moments w b hdecay hmoment
+      (by simpa only [dist_zero_right] using (Metric.mem_ball.mp hz).le)
+  have hz := han.eqOn_zero_of_preconnected_of_frequently_eq_zero hUcv.isPreconnected hzero
+    (hnear.filter_mono nhdsWithin_le_nhds).frequently htU
+  change (∑' i, f i (t : ℂ)) = 0 at hz
+  rw [← hz]
+  exact hsum.hasSum htU
 
 section ExponentialAverage
 
@@ -6846,6 +6948,89 @@ section GaussianEdgePeak
 
 open Filter
 open scoped Topology
+
+private theorem integral_gaussian_second_moment {b : ℝ} (hb : 0 < b) :
+    ∫ x : ℝ, x ^ 2 * Real.exp (-b * x ^ 2) = Real.sqrt (Real.pi / b) / (2 * b) := by
+  have h := integral_rpow_mul_exp_neg_mul_rpow (p := 2) (q := 2) (b := b)
+    (by norm_num) (by norm_num) hb
+  have hγ : Real.Gamma ((2 + 1) / 2 : ℝ) = Real.sqrt Real.pi / 2 := by
+    rw [show ((2 + 1) / 2 : ℝ) = 1 / 2 + 1 by ring,
+      Real.Gamma_add_one (by norm_num), Real.Gamma_one_half_eq]
+    ring
+  have hpow : b ^ (-(2 + 1) / 2 : ℝ) = (b * Real.sqrt b)⁻¹ := by
+    rw [show (-(2 + 1) / 2 : ℝ) = -(1 + 1 / 2) by ring,
+      Real.rpow_neg (le_of_lt hb), Real.rpow_add hb, Real.rpow_one, ← Real.sqrt_eq_rpow]
+  calc
+    _ = ∫ x : ℝ, |x| ^ 2 * Real.exp (-b * |x| ^ 2) := by simp
+    _ = 2 * ∫ x in Ioi (0 : ℝ), x ^ 2 * Real.exp (-b * x ^ 2) := by
+      exact integral_comp_abs (f := fun x : ℝ => x ^ 2 * Real.exp (-b * x ^ 2))
+    _ = Real.sqrt (Real.pi / b) / (2 * b) := by
+      simp only [Real.rpow_two, hγ, hpow] at h
+      rw [h, Real.sqrt_div Real.pi_nonneg]
+      have hn : Real.sqrt b ≠ 0 := (Real.sqrt_pos.2 hb).ne'
+      field_simp
+
+/-- The Gaussian integral with the quadratic multiplier of an auxiliary polar repair. -/
+theorem integral_realGaussian_polar (d k : ℝ) (hd : 0 < d) :
+    ∫ x : ℝ, (1 - 2 * Real.pi * k * x ^ 2) * Real.exp (-(Real.pi * d) * x ^ 2) =
+      (d - k) / (d * Real.sqrt d) := by
+  have hb : 0 < Real.pi * d := mul_pos Real.pi_pos hd
+  have h₀ := integrable_exp_neg_mul_sq hb
+  have h₂ : Integrable fun x : ℝ => x ^ 2 * Real.exp (-(Real.pi * d) * x ^ 2) := by
+    simpa only [Real.rpow_two] using
+      integrable_rpow_mul_exp_neg_mul_sq hb (s := 2) (by norm_num)
+  have heq : (fun x : ℝ => (1 - 2 * Real.pi * k * x ^ 2) *
+      Real.exp (-(Real.pi * d) * x ^ 2)) =
+      (fun x => Real.exp (-(Real.pi * d) * x ^ 2) -
+        (2 * Real.pi * k) * (x ^ 2 * Real.exp (-(Real.pi * d) * x ^ 2))) := by
+    funext x
+    ring
+  rw [heq, integral_sub h₀ (h₂.const_mul _), integral_const_mul, integral_gaussian,
+    integral_gaussian_second_moment hb]
+  have hr : Real.pi / (Real.pi * d) = d⁻¹ := by
+    field_simp [Real.pi_ne_zero]
+  rw [hr, Real.sqrt_inv]
+  have hn : Real.sqrt d ≠ 0 := (Real.sqrt_pos.2 hd).ne'
+  field_simp [Real.pi_ne_zero]
+
+/-- The Gaussian moment used by the mass and origin repairs. -/
+def gaussianPolarIntegral (d k : ℝ) : ℝ :=
+  ∫ x : ℝ, (1 - 2 * Real.pi * k * x ^ 2) * Real.exp (-(Real.pi * d) * x ^ 2)
+
+/-- Scaling the auxiliary Gaussian cutoffs preserves their normalized polar moment. -/
+theorem gaussianPolarIntegral_mul_scale (r d k : ℝ) (hr : 0 < r) :
+    r * gaussianPolarIntegral (r ^ 2 * d) (r ^ 2 * k) = gaussianPolarIntegral d k := by
+  unfold gaussianPolarIntegral
+  have h := MeasureTheory.Measure.integral_comp_mul_left (fun x : ℝ =>
+    (1 - 2 * Real.pi * k * x ^ 2) * Real.exp (-(Real.pi * d) * x ^ 2)) r
+  have hf : (fun x : ℝ => (1 - 2 * Real.pi * k * (r * x) ^ 2) *
+      Real.exp (-(Real.pi * d) * (r * x) ^ 2)) =
+      (fun x : ℝ => (1 - 2 * Real.pi * (r ^ 2 * k) * x ^ 2) *
+        Real.exp (-(Real.pi * (r ^ 2 * d)) * x ^ 2)) := by
+    funext x
+    ring_nf
+  rw [hf, abs_of_pos (inv_pos.mpr hr), smul_eq_mul] at h
+  rw [h, ← mul_assoc, mul_inv_cancel₀ hr.ne', one_mul]
+
+/-- Reconstruction for (12.4.1.23), p. 518. At inverse aperture product `z`,
+the auxiliary Gaussian caps give two single polar moments and their cross term. -/
+theorem gaussianPolarIntegral_normalized_ranks (a z : ℝ) (hz : 0 < z) :
+    gaussianPolarIntegral (a ^ 2 + z + z ^ 2) z =
+      (a ^ 2 + z ^ 2) / ((a ^ 2 + z + z ^ 2) * √(a ^ 2 + z + z ^ 2)) ∧
+    gaussianPolarIntegral (1 + a ^ 2 * z + z ^ 2) (a ^ 2 * z) =
+      (1 + z ^ 2) / ((1 + a ^ 2 * z + z ^ 2) * √(1 + a ^ 2 * z + z ^ 2)) ∧
+    gaussianPolarIntegral (a ^ 2 + z) (a ^ 2) * gaussianPolarIntegral (1 + z) 1 =
+      z ^ 2 / (((a ^ 2 + z) * √(a ^ 2 + z)) * ((1 + z) * √(1 + z))) := by
+  unfold gaussianPolarIntegral
+  rw [integral_realGaussian_polar _ _ (by positivity),
+    integral_realGaussian_polar _ _ (by positivity),
+    integral_realGaussian_polar _ _ (by positivity),
+    integral_realGaussian_polar _ _ (by positivity)]
+  refine ⟨?_, ?_, ?_⟩
+  · rw [show a ^ 2 + z + z ^ 2 - z = a ^ 2 + z ^ 2 by ring]
+  · rw [show 1 + a ^ 2 * z + z ^ 2 - a ^ 2 * z = 1 + z ^ 2 by ring]
+  · rw [show a ^ 2 + z - a ^ 2 = z by ring, show 1 + z - 1 = z by ring,
+      div_mul_div_comm, ← pow_two]
 
 /-- A rescaled local profile with an integrable Gaussian bound contributes its Gaussian
 mass to the normalized integral. This is the local integration step for a zero on the
