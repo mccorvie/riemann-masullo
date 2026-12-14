@@ -6943,6 +6943,148 @@ theorem tendsto_zero_of_subexponential_vertical_boundary
   apply tendsto_zero_iff_norm_tendsto_zero.mpr
   exact squeeze_zero' (Eventually.of_forall fun _ ↦ norm_nonneg _) hbound hdecay
 
+open Complex
+
+/-- A receiving-line factorization by a bilateral Laplace transform extends across the
+strip of integrability. This is the continuation step for the inverse contact in
+(12.5.1.4), p. 520. The exponential moment on the negative lags determines how far the
+factorization extends. -/
+theorem inverseContact_eq_mul_bilateralLaplace {b c : ℝ} (hbc : b < c)
+    (g : ℝ → ℂ) (hgm : AEStronglyMeasurable g)
+    (hgi : Integrable (fun t : ℝ ↦
+      Real.exp ((c - b) * max (-t) 0) * (1 + |t|) * ‖g t‖))
+    (A N : ℂ → ℂ) (hA : DiffContOnCl ℂ A (verticalStrip b c))
+    (hN : DiffContOnCl ℂ N (verticalStrip b c))
+    (hAb : BddAbove ((fun z ↦ ‖Complex.exp (z ^ 2) * A z‖) '' verticalClosedStrip b c))
+    (hNb : BddAbove ((fun z ↦ ‖Complex.exp (z ^ 2) * N z‖) '' verticalClosedStrip b c))
+    (hboundary : ∀ z : ℂ, z.re = b → N z = A z * bilateralLaplace g ((b : ℂ) - z))
+    {w : ℂ} (hwb : b < w.re) (hwc : w.re < c) :
+    N w = A w * bilateralLaplace g ((b : ℂ) - w) := by
+  let d (t : ℝ) := Real.exp ((c - b) * max (-t) 0) * (1 + |t|) * ‖g t‖
+  let K (z : ℂ) (t : ℝ) := Complex.exp (-((z - (b : ℂ)) * (t : ℂ))) * g t
+  let L (z : ℂ) := ∫ t : ℝ, K z t
+  have hLeq (z : ℂ) : L z = bilateralLaplace g ((b : ℂ) - z) := by
+    apply integral_congr_ae
+    refine Eventually.of_forall fun t ↦ ?_
+    dsimp [K]
+    rw [← neg_mul, neg_sub, mul_comm]
+  have hm (z : ℂ) : AEStronglyMeasurable (K z) := by
+    have he : Continuous (fun t : ℝ ↦ Complex.exp (-((z - (b : ℂ)) * (t : ℂ)))) :=
+      by fun_prop
+    exact he.aestronglyMeasurable.mul hgm
+  have hk (z : ℂ) (hz : z ∈ verticalClosedStrip b c) (t : ℝ) :
+      ‖K z t‖ ≤ Real.exp ((c - b) * max (-t) 0) * ‖g t‖ := by
+    change b ≤ z.re ∧ z.re ≤ c at hz
+    simp only [K, norm_mul, Complex.norm_exp, neg_re, mul_re, ofReal_re, ofReal_im,
+      mul_zero, sub_zero, sub_re]
+    gcongr
+    by_cases ht : 0 ≤ t
+    · rw [max_eq_right (neg_nonpos.mpr ht), mul_zero]
+      exact neg_nonpos.mpr (mul_nonneg (sub_nonneg.mpr hz.1) ht)
+    · rw [max_eq_left (neg_nonneg.mpr (le_of_not_ge ht)), ← neg_mul_eq_mul_neg]
+      simpa only [mul_neg] using
+        (mul_le_mul_of_nonneg_right (sub_le_sub_right hz.2 b) (neg_nonneg.mpr (le_of_not_ge ht)))
+  have hd (z : ℂ) (hz : z ∈ verticalClosedStrip b c) (t : ℝ) : ‖K z t‖ ≤ d t :=
+    (hk z hz t).trans (by
+      dsimp [d]
+      exact mul_le_mul_of_nonneg_right
+        (le_mul_of_one_le_right (Real.exp_pos _).le (le_add_of_nonneg_right (abs_nonneg t)))
+        (norm_nonneg _))
+  have hLcont : ContinuousOn L (verticalClosedStrip b c) := by
+    refine continuousOn_of_dominated (bound := d) (fun z _ ↦ hm z)
+      (fun z hz ↦ Eventually.of_forall (hd z hz)) hgi ?_
+    exact Eventually.of_forall fun t ↦ (show Continuous (fun z ↦ K z t) by dsimp [K]; fun_prop).continuousOn
+  have hLdiff : DifferentiableOn ℂ L (verticalStrip b c) := by
+    intro z hz
+    have hcz : z ∈ verticalClosedStrip b c := ⟨hz.1.le, hz.2.le⟩
+    have hnhds : verticalStrip b c ∈ 𝓝 z :=
+      (isOpen_Ioo.preimage Complex.continuous_re).mem_nhds hz
+    have hLp := (hasDerivAt_integral_of_dominated_loc_of_deriv_le
+      (F := K) (F' := fun w t ↦ (-(t : ℂ)) * K w t) (bound := d) hnhds
+      (Eventually.of_forall hm) (hgi.mono' (hm z) (Eventually.of_forall (hd z hcz)))
+      ((by fun_prop : Continuous (fun t : ℝ ↦ -(t : ℂ))).aestronglyMeasurable.mul (hm z))
+      (Eventually.of_forall fun t w hw ↦ ?_) hgi
+      (Eventually.of_forall fun t w _ ↦ ?_)).2
+    · exact hLp.differentiableAt.differentiableWithinAt
+    · simp only [norm_mul, norm_neg, Complex.norm_real, Real.norm_eq_abs]
+      calc
+        |t| * ‖K w t‖ ≤ |t| * (Real.exp ((c - b) * max (-t) 0) * ‖g t‖) :=
+          mul_le_mul_of_nonneg_left (hk w ⟨hw.1.le, hw.2.le⟩ t) (abs_nonneg t)
+        _ = Real.exp ((c - b) * max (-t) 0) * |t| * ‖g t‖ := by ring
+        _ ≤ d t := by
+          dsimp [d]
+          gcongr
+          linarith
+    · have h := ((((hasDerivAt_id w).sub_const (b : ℂ)).mul_const (t : ℂ)).neg.cexp).mul_const (g t)
+      simpa [K, id, mul_assoc, mul_comm, mul_left_comm] using h
+  have hLhol : DiffContOnCl ℂ L (verticalStrip b c) := by
+    refine ⟨hLdiff, ?_⟩
+    simpa [verticalStrip, verticalClosedStrip, closure_preimage_re, closure_Ioo hbc.ne] using hLcont
+  let H (z : ℂ) := Complex.exp (z ^ 2) * A z * L z - Complex.exp (z ^ 2) * N z
+  have hE : DiffContOnCl ℂ (fun z : ℂ ↦ Complex.exp (z ^ 2)) (verticalStrip b c) :=
+    (show Differentiable ℂ (fun z : ℂ ↦ Complex.exp (z ^ 2)) by fun_prop).diffContOnCl
+  have hHhol : DiffContOnCl ℂ H (verticalStrip b c) :=
+    ⟨((hE.1.mul hA.1).mul hLhol.1).sub (hE.1.mul hN.1),
+      ((hE.2.mul hA.2).mul hLhol.2).sub (hE.2.mul hN.2)⟩
+  obtain ⟨MA, hMA⟩ := hAb
+  obtain ⟨MN, hMN⟩ := hNb
+  have hM0 : 0 ≤ MA := le_trans (norm_nonneg _) (hMA (mem_image_of_mem _ (show
+      (b : ℂ) ∈ verticalClosedStrip b c from by simp [verticalClosedStrip, hbc.le])))
+  have hH (z : ℂ) (hz : z ∈ verticalClosedStrip b c) : ‖H z‖ ≤ MA * (∫ t, d t) + MN := by
+    have hL : ‖L z‖ ≤ ∫ t, d t := (norm_integral_le_integral_norm _).trans
+      (integral_mono_ae ((hgi.mono' (hm z) (Eventually.of_forall (hd z hz))).norm) hgi
+        (Eventually.of_forall (hd z hz)))
+    apply (norm_sub_le _ _).trans
+    rw [norm_mul]
+    exact add_le_add (mul_le_mul (hMA (mem_image_of_mem _ hz)) hL (norm_nonneg _) hM0)
+      (hMN (mem_image_of_mem _ hz))
+  have hHbdd : BddAbove ((norm ∘ H) '' verticalClosedStrip b c) := by
+    refine ⟨MA * (∫ t, d t) + MN, ?_⟩
+    rintro _ ⟨z, hz, rfl⟩
+    exact hH z hz
+  have hHw := norm_le_interp_of_mem_verticalClosedStrip' hbc
+    (show w ∈ verticalClosedStrip b c from ⟨hwb.le, hwc.le⟩) hHhol hHbdd
+    (a := 0) (b := MA * (∫ t, d t) + MN)
+    (fun z hz ↦ by
+      change z.re = b at hz
+      simp [H, hLeq, hboundary z hz, mul_assoc])
+    (fun z hz ↦ by
+      change z.re = c at hz
+      exact hH z ⟨hz ▸ hbc.le, hz.le⟩)
+  have hp : 1 - (w.re - b) / (c - b) ≠ 0 := by
+    have := (div_lt_one (sub_pos.mpr hbc)).2 (sub_lt_sub_right hwc b)
+    linarith
+  rw [Real.zero_rpow hp, zero_mul] at hHw
+  have h0 := norm_le_zero_iff.mp hHw
+  change Complex.exp (w ^ 2) * A w * L w - Complex.exp (w ^ 2) * N w = 0 at h0
+  rw [sub_eq_zero, mul_assoc] at h0
+  rw [← hLeq w]
+  exact ((mul_right_inj' (Complex.exp_ne_zero _)).mp h0).symm
+
+/-- If the smoothed inverse contact is supported on nonnegative lags, a point strictly
+to the right of the receiving ray where its numerator survives cannot be a zero of
+the denominator. The argument does not require separating or counting the other poles. -/
+theorem ne_zero_of_inverseContact_causal {b c : ℝ} (hbc : b < c)
+    (g : ℝ → ℂ) (hgm : AEStronglyMeasurable g)
+    (hgi : Integrable (fun t : ℝ ↦ (1 + |t|) * ‖g t‖))
+    (hcausal : ∀ t < 0, g t = 0)
+    (A N : ℂ → ℂ) (hA : DiffContOnCl ℂ A (verticalStrip b c))
+    (hN : DiffContOnCl ℂ N (verticalStrip b c))
+    (hAb : BddAbove ((fun z ↦ ‖Complex.exp (z ^ 2) * A z‖) '' verticalClosedStrip b c))
+    (hNb : BddAbove ((fun z ↦ ‖Complex.exp (z ^ 2) * N z‖) '' verticalClosedStrip b c))
+    (hboundary : ∀ z : ℂ, z.re = b → N z = A z * bilateralLaplace g ((b : ℂ) - z))
+    {w : ℂ} (hwb : b < w.re) (hwc : w.re < c) (hNw : N w ≠ 0) : A w ≠ 0 := by
+  have hweighted : Integrable (fun t : ℝ ↦
+      Real.exp ((c - b) * max (-t) 0) * (1 + |t|) * ‖g t‖) := by
+    refine hgi.congr (Eventually.of_forall fun t ↦ ?_)
+    rcases lt_or_ge t 0 with ht | ht
+    · simp [hcausal t ht]
+    · simp [max_eq_right (neg_nonpos.mpr ht)]
+  intro hAw
+  apply hNw
+  rw [inverseContact_eq_mul_bilateralLaplace hbc g hgm hweighted A N hA hN hAb hNb hboundary hwb hwc,
+    hAw, zero_mul]
+
 end VerticalBoundaryDecay
 
 section GaussianEdgePeak
