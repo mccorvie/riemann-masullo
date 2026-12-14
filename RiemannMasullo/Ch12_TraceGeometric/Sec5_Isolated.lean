@@ -45067,6 +45067,41 @@ namespace RiemannMasullo.Isolated
 
 open Filter MeasureTheory Set Topology
 
+open scoped InnerProductSpace in
+/-- Reconstruction for (12.5.1.4), p. 520. The loss of a capped exterior
+projection splits into the ambient cap loss, the old return component,
+and the component in the newly available theta returns. -/
+theorem norm_sq_exteriorCapLoss_eq {H : Type*}
+    [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (W Θ U : Submodule ℂ H)
+    [W.HasOrthogonalProjection] [Θ.HasOrthogonalProjection] [U.HasOrthogonalProjection]
+    (hΘ : Θ ≤ W) (hU : U ≤ Θ) (x : H) :
+    ‖x - (W.starProjection x - Θ.starProjection x)‖ ^ 2 =
+      ‖x - W.starProjection x‖ ^ 2 + ‖U.starProjection x‖ ^ 2 +
+        ‖Θ.starProjection x - U.starProjection x‖ ^ 2 := by
+  have hw : x - W.starProjection x ∈ Wᗮ := W.sub_starProjection_mem_orthogonal x
+  have horth : ⟪Θ.starProjection x, x - W.starProjection x⟫_ℂ = 0 :=
+    (W.mem_orthogonal _).mp hw _ (hΘ (Θ.starProjection_apply_mem x))
+  have hcomp : U.starProjection (Θ.starProjection x) = U.starProjection x :=
+    DFunLike.congr_fun (Submodule.starProjection_comp_starProjection_of_le hU) x
+  have hreturn : Θ.starProjection x - U.starProjection x ∈ Uᗮ := by
+    rw [← hcomp]
+    exact U.sub_starProjection_mem_orthogonal (Θ.starProjection x)
+  have horth' : ⟪U.starProjection x, Θ.starProjection x - U.starProjection x⟫_ℂ = 0 :=
+    (U.mem_orthogonal _).mp hreturn _ (U.starProjection_apply_mem x)
+  have hsplit : ‖Θ.starProjection x‖ ^ 2 =
+      ‖U.starProjection x‖ ^ 2 + ‖Θ.starProjection x - U.starProjection x‖ ^ 2 := by
+    nth_rw 1 [show Θ.starProjection x = U.starProjection x +
+      (Θ.starProjection x - U.starProjection x) by abel]
+    simpa only [pow_two] using norm_add_sq_eq_norm_sq_add_norm_sq_of_inner_eq_zero _ _ horth'
+  rw [show x - (W.starProjection x - Θ.starProjection x) =
+    Θ.starProjection x + (x - W.starProjection x) by abel]
+  have hsplit' : ‖Θ.starProjection x + (x - W.starProjection x)‖ ^ 2 =
+      ‖Θ.starProjection x‖ ^ 2 + ‖x - W.starProjection x‖ ^ 2 := by
+    simpa only [pow_two] using norm_add_sq_eq_norm_sq_add_norm_sq_of_inner_eq_zero _ _ horth
+  rw [hsplit', hsplit]
+  abel
+
 private theorem integrate_exteriorCapPolynomial_bound {d : ℝ} (hd : 0 < d) :
     IntegrableOn (fun s : ℝ ↦ Real.exp (-d*s) * (2*(1+s^2))^2) (Ioi 0) := by
   have h (n : ℕ) : IntegrableOn (fun s : ℝ ↦ s^n * Real.exp (-d*s)) (Ioi 0) := by
