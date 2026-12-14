@@ -10238,6 +10238,54 @@ theorem tendsto_starProjection_iInf_of_antitone
   rw [hsub (⨅ i, K i)] at hc
   exact hc.congr fun i ↦ hsub (K i)
 
+open scoped InnerProductSpace in
+/-- Projections in a changing metric converge after transport to a common Hilbert space.
+The dense core gives approximants in the moving ranges. The adjoints of the inverse
+metric maps give approximants in their orthogonal complements. This is the strong
+projection step for the moving supported theta range at (12.5.1.4), p. 520. -/
+theorem tendsto_starProjection_of_moving_range
+    {𝕜 H ι : Type*} [RCLike 𝕜] [NormedAddCommGroup H] [InnerProductSpace 𝕜 H]
+    [CompleteSpace H] {l : Filter ι} (K : ClosedSubmodule 𝕜 H) (K' : ι → ClosedSubmodule 𝕜 H)
+    (D : Set H) (hD : (K : Set H) ⊆ closure D)
+    (hcore : ∀ y ∈ D, ∃ f : ι → H, (∀ᶠ i in l, f i ∈ K' i) ∧ Tendsto f l (𝓝 y))
+    (J : ι → H →L[𝕜] H) (hJK : ∀ i y, y ∈ K' i → J i y ∈ K)
+    (hJ : ∀ y, Tendsto (fun i ↦ (J i).adjoint y) l (𝓝 y)) (x : H) :
+    Tendsto (fun i ↦ (K' i).toSubmodule.starProjection x) l
+      (𝓝 (K.toSubmodule.starProjection x)) := by
+  have hnear (y : H) (hy : y ∈ K) :
+      Tendsto (fun i ↦ (K' i).toSubmodule.starProjection y) l (𝓝 y) := by
+    refine Metric.tendsto_nhds.mpr fun ε hε ↦ ?_
+    obtain ⟨v, hv, hyv⟩ := Metric.mem_closure_iff.mp (hD hy) (ε / 2) (half_pos hε)
+    obtain ⟨f, hf, hfv⟩ := hcore v hv
+    filter_upwards [hf, Metric.tendsto_nhds.mp hfv (ε / 2) (half_pos hε)] with i hi hfi
+    rw [dist_comm, (K' i).toSubmodule.dist_starProjection_eq_infDist]
+    refine (Metric.infDist_le_dist_of_mem hi).trans_lt ?_
+    linarith [dist_triangle y v (f i), dist_comm v (f i)]
+  have hfar (y : H) (hy : y ∈ K.toSubmoduleᗮ) :
+      Tendsto (fun i ↦ (K' i).toSubmodule.starProjection y) l (𝓝 0) := by
+    have ho (i : ι) : (J i).adjoint y ∈ (K' i).toSubmoduleᗮ := by
+      refine ((K' i).toSubmodule.mem_orthogonal _).2 fun v hv ↦ ?_
+      rw [ContinuousLinearMap.adjoint_inner_right]
+      exact (K.toSubmodule.mem_orthogonal y).1 hy (J i v) (hJK i v hv)
+    have hb (i : ι) : ‖(K' i).toSubmodule.starProjection y‖ ≤ ‖y - (J i).adjoint y‖ := by
+      have heq : (K' i).toSubmodule.starProjection (y - (J i).adjoint y) =
+          (K' i).toSubmodule.starProjection y := by
+        rw [map_sub, (K' i).toSubmodule.starProjection_apply_eq_zero_iff.mpr (ho i), sub_zero]
+      rw [← heq]
+      exact (K' i).toSubmodule.norm_starProjection_apply_le _
+    have ht : Tendsto (fun i ↦ ‖y - (J i).adjoint y‖) l (𝓝 0) := by
+      simpa only [sub_self, norm_zero] using ((tendsto_const_nhds (x := y)).sub (hJ y)).norm
+    apply tendsto_zero_iff_norm_tendsto_zero.mpr
+    exact squeeze_zero' (Eventually.of_forall fun _ ↦ norm_nonneg _)
+      (Eventually.of_forall hb) ht
+  let p := K.toSubmodule.starProjection x
+  have hp : p ∈ K := K.toSubmodule.starProjection_apply_mem x
+  have hxp : x - p ∈ K.toSubmoduleᗮ := by
+    exact Submodule.sub_starProjection_mem_orthogonal _
+  have ht := (hnear p hp).add (hfar (x - p) hxp)
+  simp only [← map_add, add_sub_cancel, add_zero] at ht
+  exact ht
+
 open scoped TensorProduct in
 /-- Left multiplication by a uniformly bounded strongly null family converges
 to zero in trace norm on a nuclear endomorphism. -/
