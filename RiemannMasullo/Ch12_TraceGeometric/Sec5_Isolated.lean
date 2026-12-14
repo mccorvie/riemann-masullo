@@ -30,6 +30,7 @@ import Mathlib.Analysis.InnerProductSpace.Positive
 import Mathlib.Analysis.InnerProductSpace.Projection.Reflection
 import Mathlib.Analysis.InnerProductSpace.Trace
 import Mathlib.Analysis.Matrix.PosDef
+import Mathlib.Analysis.MeanInequalitiesPow
 import Mathlib.Analysis.Meromorphic.IsolatedZeros
 import Mathlib.Analysis.Normed.Group.Tannery
 import Mathlib.Analysis.Normed.Operator.Extend
@@ -1576,6 +1577,120 @@ theorem tendsto_movingHalfTurnLength_div (u : ι → ℝ)
   simpa only [f, movingHalfTurnLength, tsum_div_const, tsum_zero] using ht
 
 end
+
+private theorem log_one_add_le_rpow_div {s x : ℝ} (hs : 0 < s) (hs₁ : s ≤ 1)
+    (hx : 0 ≤ x) : Real.log (1 + x) ≤ (1 / s) * x ^ s := by
+  have hpos : 0 < 1 + x := by positivity
+  rw [div_mul_eq_mul_div, le_div_iff₀ hs, mul_comm, ← Real.log_rpow hpos]
+  calc
+    _ ≤ (1 + x) ^ s - 1 := Real.log_le_sub_one_of_pos (Real.rpow_pos_of_pos hpos _)
+    _ ≤ 1 * x ^ s := by
+      have h := Real.rpow_add_le_add_rpow (by norm_num : (0 : ℝ) ≤ 1) hx hs.le hs₁
+      rw [Real.one_rpow] at h
+      simpa only [one_mul] using (show (1 + x) ^ s - 1 ≤ x ^ s by linarith)
+
+/-- Reconstruction for (12.5.1.4), p. 520. For sparse exterior sites and a
+rapidly decaying observer, vanishing of every power moment forces every
+weighted coefficient to vanish. Powers of the Mellin variable are supplied
+by derivatives of the same observer, preserving its log support. -/
+theorem eq_zero_of_hasSum_sparseExteriorPolynomialMoments
+    {ι : Type*} (w a : ι → ℂ) (hw : Function.Injective w) (h₀ : ∀ i, w i ≠ 0)
+    {s : ℝ} (hs : 0 < s) (hs₁ : s ≤ 1)
+    (hfreq : Summable (fun i ↦ ‖(w i)⁻¹‖ ^ s))
+    (hdecay : Summable (fun i ↦ ‖a i‖ * Real.exp ((1 / s) *
+      (∑' j, ‖(w j)⁻¹‖ ^ s) * ‖w i‖ ^ s)))
+    (hmoment : ∀ n : ℕ, HasSum (fun i ↦ a i * w i ^ n) 0) :
+    ∀ i, a i = 0 := by
+  classical
+  intro i₀
+  have hinv : Summable (fun i ↦ ‖(w i)⁻¹‖) := by
+    apply hfreq.of_norm_bounded_eventually
+    filter_upwards [hfreq.tendsto_cofinite_zero.eventually_le_const one_pos] with i hi
+    have hi₁ := (Real.rpow_le_rpow_iff (norm_nonneg ((w i)⁻¹)) zero_le_one hs).mp
+      (by simpa only [Real.one_rpow] using hi)
+    simpa only [Real.norm_of_nonneg (norm_nonneg _), Real.rpow_one] using
+      Real.rpow_le_rpow_of_exponent_ge' (norm_nonneg ((w i)⁻¹)) hi₁ hs.le hs₁
+  have hpoly (p : Polynomial ℂ) : HasSum (fun i ↦ a i * p.eval (w i)) 0 := by
+    have h := hasSum_sum (s := Finset.range (p.natDegree + 1))
+      (fun n _ ↦ (hmoment n).mul_left (p.coeff n))
+    convert h using 1
+    · ext i
+      simp only [Polynomial.eval_eq_sum_range, Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro n hn
+      ac_rfl
+    · simp
+  let J := {i : ι // i ≠ i₀}
+  let p (S : Finset J) : Polynomial ℂ :=
+    ∏ j ∈ S, (1 - Polynomial.C ((w j.val)⁻¹) * Polynomial.X)
+  have heval (S : Finset J) (i : ι) : (p S).eval (w i) =
+      ∏ j ∈ S, (1 + -(w j.val)⁻¹ * w i) := by
+    simp [p, Polynomial.eval_prod, sub_eq_add_neg, neg_mul]
+  have hfac (i : ι) (j : J) : ‖1 + -(w j.val)⁻¹ * w i‖ ≤
+      Real.exp ((1 / s) * (‖(w j.val)⁻¹‖ ^ s * ‖w i‖ ^ s)) := by
+    calc
+      _ ≤ 1 + ‖(w j.val)⁻¹‖ * ‖w i‖ := by
+        simpa [norm_mul] using (norm_add_le (1 : ℂ) (-(w j.val)⁻¹ * w i))
+      _ ≤ _ := by
+        rw [← Real.mul_rpow (norm_nonneg _) (norm_nonneg _), ← Real.log_le_iff_le_exp (by positivity)]
+        exact log_one_add_le_rpow_div hs hs₁ (by positivity)
+  have hprod (S : Finset J) (i : ι) : ‖(p S).eval (w i)‖ ≤
+      Real.exp ((1 / s) * (∑' j, ‖(w j)⁻¹‖ ^ s) * ‖w i‖ ^ s) := by
+    rw [heval, norm_prod]
+    calc
+      _ ≤ ∏ j ∈ S, Real.exp ((1 / s) * (‖(w j.val)⁻¹‖ ^ s * ‖w i‖ ^ s)) :=
+        Finset.prod_le_prod₀ (fun _ _ ↦ norm_nonneg _) (fun j _ ↦ hfac i j)
+      _ = Real.exp ((1 / s) * (∑ j ∈ S, ‖(w j.val)⁻¹‖ ^ s) * ‖w i‖ ^ s) := by
+        rw [← Real.exp_sum, Finset.mul_sum, Finset.sum_mul]
+        simp only [mul_assoc]
+      _ ≤ _ := by
+        have hsS : (∑ j ∈ S, ‖(w j.val)⁻¹‖ ^ s) ≤ ∑' j, ‖(w j)⁻¹‖ ^ s := by
+          calc
+            _ ≤ ∑' j : J, ‖(w j.val)⁻¹‖ ^ s :=
+              (hfreq.subtype _).sum_le_tsum S (fun _ _ ↦ by positivity)
+            _ ≤ _ := (hfreq.subtype _).tsum_le_tsum_of_inj Subtype.val Subtype.val_injective
+              (fun _ _ ↦ by positivity) (fun _ ↦ le_rfl) hfreq
+        exact Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_right
+          (mul_le_mul_of_nonneg_left hsS (by positivity)) (by positivity))
+  let u (j : J) := -(w j.val)⁻¹ * w i₀
+  have hu : Summable (fun j ↦ ‖u j‖) := by
+    simpa [u, norm_mul] using (hinv.subtype (fun i ↦ i ≠ i₀)).mul_right ‖w i₀‖
+  have hun (j : J) : 1 + u j ≠ 0 := by
+    intro h
+    apply j.property
+    apply hw
+    have he : (w j.val)⁻¹ * w i₀ = 1 := by
+      simp only [u, neg_mul] at h
+      linear_combination -h
+    calc
+      w j.val = w j.val * ((w j.val)⁻¹ * w i₀) := by rw [he, mul_one]
+      _ = w i₀ := by rw [← mul_assoc, mul_inv_cancel₀ (h₀ _), one_mul]
+  let d := ∏' j, (1 + u j)
+  have hd : d ≠ 0 := tprod_one_add_ne_zero_of_summable hun hu
+  let g (i : ι) := if i = i₀ then a i₀ * d else 0
+  have hpoint (i : ι) : Tendsto (fun S : Finset J ↦ a i * (p S).eval (w i)) atTop (𝓝 (g i)) := by
+    by_cases hi : i = i₀
+    · subst i
+      simp only [g, ite_eq_left rfl, heval]
+      exact ((multipliable_one_add_of_summable hu).hasProd).const_mul (a i₀)
+    · have hJ : ∀ᶠ S : Finset J in atTop, ⟨i, hi⟩ ∈ S :=
+        (eventually_ge_atTop ({⟨i, hi⟩} : Finset J)).mono fun _ h ↦ h (by simp)
+      have hz : ∀ᶠ S : Finset J in atTop, a i * (p S).eval (w i) = 0 := hJ.mono fun S hS ↦ by
+        rw [heval, Finset.prod_eq_zero hS, mul_zero]
+        change 1 + -(w i)⁻¹ * w i = 0
+        rw [neg_mul, inv_mul_cancel₀ (h₀ _), add_neg_cancel]
+      simpa only [g, ite_eq_right hi] using (tendsto_congr' hz).2 tendsto_const_nhds
+  have hlim := tendsto_tsum_of_dominated_convergence hdecay hpoint
+    (Eventually.of_forall fun S i ↦ by
+      rw [norm_mul]
+      exact mul_le_mul_of_nonneg_left (hprod S i) (norm_nonneg _))
+  have hconstant : (fun S : Finset J ↦ ∑' i, a i * (p S).eval (w i)) = fun _ ↦ 0 :=
+    funext fun S ↦ (hpoly (p S)).tsum_eq
+  rw [hconstant, tsum_eq_single i₀ (fun i hi ↦ by simp [g, hi])] at hlim
+  have hz : a i₀ * d = 0 := by
+    simpa [g] using tendsto_nhds_unique hlim (tendsto_const_nhds (x := (0 : ℂ)))
+  exact (mul_eq_zero.mp hz).resolve_right hd
+
 
 section ExponentialAverage
 
