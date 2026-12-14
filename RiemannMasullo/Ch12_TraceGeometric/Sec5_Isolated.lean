@@ -44,6 +44,7 @@ import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 import Mathlib.Analysis.SpecialFunctions.Integrability.Log
 import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import Mathlib.Analysis.SpecialFunctions.JapaneseBracket
+import Mathlib.Analysis.SpecialFunctions.Log.Summable
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
 import Mathlib.Analysis.SpecificLimits.Normed
@@ -44176,6 +44177,174 @@ theorem hasDerivAt_stageInsertionEulerIntegral {X : Type*} [MeasurableSpace X]
     funext fun z ↦ (stageInsertionMean_integral_euler μ P D S K z hK).symm
   rw [he]
   exact hasDerivAt_stageInsertionMean P S _ t
+
+open MeasureTheory in
+/-- Reconstruction for (12.5.1.4), p. 520. The conditional signed change
+for one inserted fiber has its own Euler factor and averages over the
+remaining fibers. -/
+theorem stageInsertionMean_singleEulerInsertion {X : Type*} [MeasurableSpace X]
+    (μ : MeasureTheory.Measure X) (P : ι → ℂ) (D : ι → X → ℂ)
+    {S : Finset ι} {p : ι} (hp : p ∈ S) (K : X → ℂ) (t : ℂ)
+    (hK : ∀ J ⊆ S, Integrable (fun x ↦ K x * ∏ q ∈ J, D q x) μ) :
+    stageInsertionMean P (S.erase p)
+        (fun J ↦ (∫ x, K x * ∏ q ∈ insert p J, D q x ∂μ) -
+          ∫ x, K x * ∏ q ∈ J, D q x ∂μ) t =
+      ∫ x, (K x * (D p x - 1)) * ∏ q ∈ S.erase p, (1 + t * P q * (D q x - 1)) ∂μ := by
+  let G (J : Finset ι) (x : X) := K x * ∏ q ∈ J, D q x
+  let V (J : Finset ι) (x : X) := (K x * (D p x - 1)) * ∏ q ∈ J, D q x
+  have hsub {J : Finset ι} (hJ : J ⊆ S.erase p) : J ⊆ S :=
+    hJ.trans (Finset.erase_subset _ _)
+  have hins {J : Finset ι} (hJ : J ⊆ S.erase p) : insert p J ⊆ S :=
+    Finset.insert_subset_iff.mpr ⟨hp, hsub hJ⟩
+  have hfun {J : Finset ι} (hJ : J ⊆ S.erase p) (x : X) : G (insert p J) x - G J x = V J x := by
+    have hpJ : p ∉ J := fun h ↦ Finset.notMem_erase p S (hJ h)
+    simp only [G, V, Finset.prod_insert hpJ]
+    ring
+  have hV : ∀ J ⊆ S.erase p, Integrable (V J) μ := fun J hJ ↦
+    ((hK (insert p J) (hins hJ)).sub (hK J (hsub hJ))).congr (ae_of_all _ (hfun hJ))
+  trans stageInsertionMean P (S.erase p) (fun J ↦ ∫ x, V J x ∂μ) t
+  · simp only [stageInsertionMean]
+    refine Finset.sum_congr rfl fun J hJ ↦ congrArg (_ * ·) ?_
+    have hJ' := Finset.mem_powerset.mp hJ
+    change (∫ x, G (insert p J) x ∂μ) - (∫ x, G J x ∂μ) = ∫ x, V J x ∂μ
+    rw [← integral_sub (hK _ (hins hJ')) (hK _ (hsub hJ'))]
+    exact integral_congr_ae (ae_of_all _ (hfun hJ'))
+  exact stageInsertionMean_integral_euler μ P D (S.erase p) _ t hV
+
+/-- Ratio of the expectation of the same-bit paired Euler factor to
+the product of the two separate leg expectations. -/
+noncomputable def stageInsertionTatePairRatio (s x y : ℂ) : ℂ :=
+  (1 + s * ((1 - x)⁻¹ * (1 - y)⁻¹ - 1)) /
+    ((1 + s * ((1 - x)⁻¹ - 1)) * (1 + s * ((1 - y)⁻¹ - 1)))
+
+/-- The extra contribution from using one common bit has a factor `x * y`.
+For paired unramified Tate variables this is the reciprocal prime norm. -/
+theorem stageInsertionTatePairRatio_sub_one (s x y : ℂ)
+    (hx : 1 - x ≠ 0) (hy : 1 - y ≠ 0)
+    (hxs : 1 - (1 - s) * x ≠ 0) (hys : 1 - (1 - s) * y ≠ 0) :
+    stageInsertionTatePairRatio s x y - 1 =
+      s * (1 - s) * (x * y) / ((1 - (1 - s) * x) * (1 - (1 - s) * y)) := by
+  have hm (z : ℂ) (hz : 1 - z ≠ 0) :
+      1 + s * ((1 - z)⁻¹ - 1) = (1 - (1 - s) * z) / (1 - z) := by
+    field_simp [hz]
+    ring
+  have hA := mul_ne_zero hxs hys
+  rw [stageInsertionTatePairRatio, hm x hx, hm y hy, div_mul_div_comm, div_div_eq_mul_div,
+    sub_eq_iff_eq_add]
+  apply (div_eq_iff hA).2
+  conv_rhs => rw [add_mul, div_mul_cancel₀ _ hA, one_mul]
+  field_simp [hx, hy]
+  ring
+
+/-- The normalized covariance is bounded by four times the insertion
+weight times the product of the two local Tate variable norms. -/
+theorem norm_stageInsertionTatePairRatio_sub_one_le {s : ℝ} (hs : s ∈ Set.Icc 0 1)
+    {x y : ℂ} (hx : ‖x‖ ≤ 1 / 2) (hy : ‖y‖ ≤ 1 / 2) :
+    ‖stageInsertionTatePairRatio (s : ℂ) x y - 1‖ ≤ 4 * s * ‖x * y‖ := by
+  have hs_nonneg := hs.1
+  have hs0 : ‖(s : ℂ)‖ = s := by simp [Real.norm_eq_abs, abs_of_nonneg hs.1]
+  have hs1 : ‖(1 - (s : ℂ))‖ = 1 - s := calc
+    ‖1 - (s : ℂ)‖ = ‖((1 - s : ℝ) : ℂ)‖ := by rw [Complex.ofReal_sub, Complex.ofReal_one]
+    _ = 1 - s := (Complex.norm_real _).trans (Real.norm_of_nonneg (sub_nonneg.mpr hs.2))
+  have hs1' : 1 - s ≤ 1 := by linarith [hs.1]
+  have hn {z : ℂ} (hz : ‖z‖ ≤ 1 / 2) : 1 - z ≠ 0 := by
+    intro he
+    have eq : z = 1 := (sub_eq_zero.mp he).symm
+    rw [eq, norm_one] at hz
+    norm_num at hz
+  have hd {z : ℂ} (hz : ‖z‖ ≤ 1 / 2) : 1 / 2 ≤ ‖1 - (1 - (s : ℂ)) * z‖ := by
+    have hb : ‖(1 - (s : ℂ)) * z‖ ≤ 1 / 2 := by
+      rw [norm_mul, hs1]
+      nlinarith [mul_le_mul_of_nonneg_right hs1' (norm_nonneg z)]
+    have hh := norm_sub_norm_le (1 : ℂ) ((1 - (s : ℂ)) * z)
+    rw [norm_one] at hh
+    linarith
+  have hdx := hd hx
+  have hdy := hd hy
+  have hne {z : ℂ} (hz : 1 / 2 ≤ ‖1 - (1 - (s : ℂ)) * z‖) :
+      1 - (1 - (s : ℂ)) * z ≠ 0 := by
+    intro he
+    rw [he, norm_zero] at hz
+    norm_num at hz
+  rw [stageInsertionTatePairRatio_sub_one _ _ _ (hn hx) (hn hy) (hne hdx) (hne hdy)]
+  simp only [norm_div, norm_mul, hs0, hs1]
+  have hlow :
+      1 / 4 ≤ ‖1 - (1 - (s : ℂ)) * x‖ * ‖1 - (1 - (s : ℂ)) * y‖ := by
+    have hh := mul_le_mul hdx hdy (by norm_num : (0 : ℝ) ≤ 1 / 2)
+      (by positivity : 0 ≤ ‖1 - (1 - (s : ℂ)) * x‖)
+    linarith
+  have hpos : 0 < ‖1 - (1 - (s : ℂ)) * x‖ * ‖1 - (1 - (s : ℂ)) * y‖ := by linarith
+  apply (div_le_iff₀ hpos).2
+  calc
+    _ ≤ s * (‖x‖ * ‖y‖) := by
+      have hh := mul_le_mul_of_nonneg_left hs1' hs.1
+      simpa only [mul_one] using mul_le_mul_of_nonneg_right hh (by positivity : 0 ≤ ‖x‖ * ‖y‖)
+    _ = (4 * s * (‖x‖ * ‖y‖)) * (1 / 4) := by ring
+    _ ≤ _ := mul_le_mul_of_nonneg_left hlow (by positivity)
+
+omit [DecidableEq ι] in
+/-- Across a finite pool, the normalized paired-error budget is controlled
+by the sum of the local reciprocal-norm costs. -/
+theorem norm_prod_stageInsertionTatePairRatio_sub_one_le
+    (S : Finset ι) (s : ι → ℝ) (x y : ι → ℂ)
+    (hs : ∀ p ∈ S, s p ∈ Set.Icc 0 1)
+    (hx : ∀ p ∈ S, ‖x p‖ ≤ 1 / 2) (hy : ∀ p ∈ S, ‖y p‖ ≤ 1 / 2) :
+    ‖(∏ p ∈ S, stageInsertionTatePairRatio (s p : ℂ) (x p) (y p)) - 1‖ ≤
+      Real.exp (4 * ∑ p ∈ S, s p * ‖x p * y p‖) - 1 := by
+  let e (p : ι) := stageInsertionTatePairRatio (s p : ℂ) (x p) (y p) - 1
+  have he (p : ι) : 1 + e p = stageInsertionTatePairRatio (s p : ℂ) (x p) (y p) := by
+    dsimp [e]
+    ring
+  simp_rw [← he]
+  refine (S.norm_prod_one_add_sub_one_le e).trans ?_
+  apply sub_le_sub_right
+  apply Real.exp_le_exp.mpr
+  rw [Finset.mul_sum]
+  exact Finset.sum_le_sum fun p hp ↦ by
+    simpa only [e, mul_assoc] using norm_stageInsertionTatePairRatio_sub_one_le
+      (hs p hp) (hx p hp) (hy p hp)
+
+/-- A finite delay filter for the reflected leg. The factor `1 - y`
+also removes the local pole at `y = 1`. -/
+theorem stageInsertion_reflectedFilter_mul_leg (s y : ℂ) (N : ℕ) (hy : 1 - y ≠ 0) :
+    ((1 - y) * ∑ k ∈ Finset.range (N + 1), ((1 - s) * y) ^ k) *
+        (1 + s * ((1 - y)⁻¹ - 1)) =
+      1 - ((1 - s) * y) ^ (N + 1) := by
+  have hm : 1 + s * ((1 - y)⁻¹ - 1) = (1 - (1 - s) * y) / (1 - y) := by
+    field_simp [hy]
+    ring
+  rw [hm]
+  calc
+    _ = (∑ k ∈ Finset.range (N + 1), ((1 - s) * y) ^ k) * (1 - (1 - s) * y) := by
+      field_simp [hy]
+    _ = _ := geom_sum_mul_neg _ _
+
+/-- After finite filtering, the paired factor retains the incoming
+average with a finite tail and a reciprocal-norm covariance term. -/
+theorem stageInsertion_reflectedFilter_mul_pair (s x y : ℂ) (N : ℕ)
+    (hx : 1 - x ≠ 0) (hy : 1 - y ≠ 0) :
+    ((1 - y) * ∑ k ∈ Finset.range (N + 1), ((1 - s) * y) ^ k) *
+        (1 + s * ((1 - x)⁻¹ * (1 - y)⁻¹ - 1)) =
+      (1 + s * ((1 - x)⁻¹ - 1)) * (1 - ((1 - s) * y) ^ (N + 1)) +
+        (s * (1 - s) * (x * y) / (1 - x)) *
+          ∑ k ∈ Finset.range (N + 1), ((1 - s) * y) ^ k := by
+  let A (z : ℂ) := 1 + s * ((1 - z)⁻¹ - 1)
+  let G := ∑ k ∈ Finset.range (N + 1), ((1 - s) * y) ^ k
+  let V := s * (1 - s) * (x * y)
+  have hc : 1 + s * ((1 - x)⁻¹ * (1 - y)⁻¹ - 1) = A x * A y + V / ((1 - x) * (1 - y)) := by
+    dsimp [A, V]
+    field_simp [hx, hy]
+    ring
+  change (1 - y) * G * (1 + s * ((1 - x)⁻¹ * (1 - y)⁻¹ - 1)) =
+    A x * (1 - ((1 - s) * y) ^ (N + 1)) + V / (1 - x) * G
+  rw [hc]
+  calc
+    _ = A x * (((1 - y) * G) * A y) + ((1 - y) * G) * (V / ((1 - x) * (1 - y))) := by ring
+    _ = _ := by
+      rw [show (1 - y) * G * A y = 1 - ((1 - s) * y) ^ (N + 1) from
+        stageInsertion_reflectedFilter_mul_leg s y N hy]
+      congr 1
+      field_simp [hx, hy]
 
 end RiemannMasullo.Isolated
 
